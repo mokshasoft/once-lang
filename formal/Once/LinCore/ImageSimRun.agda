@@ -151,14 +151,15 @@ mutual
       (preR o i-untag (calledR o (around o i-elift (simI r p (ctx (vw mone []ᵉ) refl []ˢ _ (frm {t = nothing} k es os ρ))))))
   -- ★ a fold: a call; the block frees the node, folds each child (calls),
   -- runs the algebra
-  simI (r-cata rm (go-on {o = o} ra)) (pm , pa) (ctx es eq os k ρ) =
+  simI (r-cata rm (go-on {o = o} ra)) (_ , pm , pa) (ctx es eq os k ρ) =
     calledRω o (thenR o (leaf (i-prim r-Outμ) (k-free ∷ []))
                         (thenR o (simMI rm pm (ctx (vw (see es) []ᵉ) eq []ˢ _ (frm {t = just _} k es os ρ)))
                                  (simI ra pa (ctx (vw (see es) []ᵉ) eq []ˢ end (frm {t = just _} k es os ρ)))))
-  simI (r-cata {e = e} rm stopped) pm (ctx es eq os k ρ) =
+  simI (r-cata {e = e} rm stopped) (_ , pm) (ctx es eq os k ρ) =
     calledH _ i-call (thenH _ (leaf (i-prim r-Outμ) (k-free ∷ [])) (P-[]H _ (simMI rm pm (ctx (vw (see es) []ᵉ) eq []ˢ _ (frm {t = just _} k es os ρ)))))
   simI (r-cata-reuse rm th) () (ctx es eq os k ρ)
-  simI (r-cata-late rm th) () (ctx es eq os k ρ)
+  simI (r-cata-late rm (go-on ra)) ((_ , ()) , _) (ctx es eq os k ρ)
+  simI (r-cata-late rm stopped) ((_ , ()) , _) (ctx es eq os k ρ)
   simI (r-lend {x = x} (fm-gives r)) fr (ctx es refl os k ρ) =
     pre i-elend (after (simI r fr (ctx (ln (see es) x es) refl os _ ρ)) i-eunlend)
   simI (r-lend {x = x} (fm-stop r)) fr (ctx es refl os k ρ) = preH _ i-elend (simI r fr (ctx (ln (see es) x es) refl os _ ρ))

@@ -62,6 +62,7 @@ open import Data.Product using (_×_)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Nat using (ℕ; zero; suc)
 open import Data.Bool using (Bool; true; false; _∨_)
+open import Data.Maybe using (Maybe; just; nothing)
 open import Agda.Builtin.Equality using (_≡_; refl)
 import Once.LinCore.Flat
 open import Once.Spec.Numerics using (TargetNum)
@@ -589,6 +590,55 @@ hasId (Kb b)   = false
 hasId (Kμ G)   = false
 hasId (G ⊕f H) = hasId G ∨ hasId H
 hasId (G ⊗f H) = hasId G ∨ hasId H
+
+-- ★ D507: a LIST's layer, `1 + K b × Id` (stage 1: base elements, so the element's
+-- type is `Bt b` at every carrier): its fold is a loop by pointer reversal (the
+-- image's `foldᴵ`), its run the late-free rule
+data LoopL : LF → Set where
+  l-list : ∀ {b} → LoopL (Kone ⊕f (Kb b ⊗f Idf))
+
+private
+  loopP : (G : LF) → Maybe (LoopL (Kone ⊕f G))
+  loopP ((Kb b) ⊗f Idf) = just l-list
+  loopP Idf        = nothing
+  loopP Kone       = nothing
+  loopP Kzero      = nothing
+  loopP (Kb b)     = nothing
+  loopP (Kμ G)     = nothing
+  loopP (G ⊕f H)   = nothing
+  loopP (Idf ⊗f H)      = nothing
+  loopP (Kone ⊗f H)     = nothing
+  loopP (Kzero ⊗f H)    = nothing
+  loopP ((Kμ G) ⊗f H)   = nothing
+  loopP ((G ⊕f K) ⊗f H) = nothing
+  loopP ((G ⊗f K) ⊗f H) = nothing
+  loopP ((Kb b) ⊗f Kone)     = nothing
+  loopP ((Kb b) ⊗f Kzero)    = nothing
+  loopP ((Kb b) ⊗f (Kb c))   = nothing
+  loopP ((Kb b) ⊗f (Kμ G))   = nothing
+  loopP ((Kb b) ⊗f (G ⊕f H)) = nothing
+  loopP ((Kb b) ⊗f (G ⊗f H)) = nothing
+
+loopL? : (F : LF) → Maybe (LoopL F)
+loopL? (Kone ⊕f G) = loopP G
+loopL? Idf         = nothing
+loopL? Kone        = nothing
+loopL? Kzero       = nothing
+loopL? (Kb b)      = nothing
+loopL? (Kμ G)      = nothing
+loopL? (G ⊗f H)    = nothing
+loopL? (Idf ⊕f G)      = nothing
+loopL? (Kzero ⊕f G)    = nothing
+loopL? ((Kb b) ⊕f G)   = nothing
+loopL? ((Kμ H) ⊕f G)   = nothing
+loopL? ((H ⊕f K) ⊕f G) = nothing
+loopL? ((H ⊗f K) ⊕f G) = nothing
+
+-- ★ D507: which folds compile to the loop. The SWITCH: `nothing` until the loop's
+-- simulation of `r-cata-late` lands (then `loopL? F`), so the chain stays proved at
+-- every step of building it
+foldPick : (F : LF) → Maybe (LoopL F)
+foldPick F = nothing
 
 -- ★ D496: the coalgebra OWNED into the layer: a seed position takes it, a
 -- constant frees it, a sum distributes it; a product gives it to the side

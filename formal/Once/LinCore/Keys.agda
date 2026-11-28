@@ -910,6 +910,15 @@ module In (U : Univ) where
   keyω-in {ds = ds ▸ bω _ _} g (there p) = keyω-in (⊹ˡ g) p
   keyω-in {ds = ds ▸ bω b γ} g here      = bodyω-in {ds = ds} {b = b} {γ = γ} (⊹ʳ (⊹ʳ g))
 
+  -- ★ D507: a fold's block, the loop or a call per child
+  fold-in : ∀ {Γ} {ds : Defs Γ} F {E A} {alg : Tm Γ E (LF∙ F A) A} (m : Maybe (LoopL F))
+          → (_ , kfold ds F alg) ∈ allK U
+          → (∀ {Es S T} {k : Codeᴵ (E ∷ Es ∣ A ∷ S) T} → CIn k → CIn (compᴵ ds alg k))
+          → CIn (foldᴵ ds F alg m)
+  fold-in F nothing        mk ca = tt , travI-in F mk (ca tt)
+  fold-in _ (just l-list) mk ca = _ , _ , _ , _ , _ , _ , _ , ca (_ , _ , _ , _ , back , _)
+    where back = _ , _ , _ , (_ , _ , _ , _ , _ , _ , _ , _ , ca _)
+
   -- ★ D488: the same evidence for EVERY key at once, in one pass over the term (what the compiler
   -- runs: a block's evidence is looked up in it, not searched for from its membership proof, which
   -- rebuilt every enclosing subterm's key list per block; docs/performance-patterns.md B1, B2)
@@ -918,7 +927,7 @@ module In (U : Univ) where
   tm-all (f ⊗l h) d g     = ++⁺ (tm-all f d (⊹ˡ g)) (tm-all h d (⊹ʳ g))
   tm-all (lcase f h) d g  = ++⁺ (tm-all f d (⊹ˡ g)) (tm-all h d (⊹ʳ g))
   tm-all (bcaseE f h) d g = ++⁺ (tm-all f d (⊹ˡ g)) (tm-all h d (⊹ʳ g))
-  tm-all (lcata F alg) d g = (tt , travI-in F (inK (gk g (here refl))) (comp-in _ alg (!!-⊑ (⊹ʳ g)) tt)) ∷ tm-all alg d (!!-⊑ (⊹ʳ g))
+  tm-all (lcata F alg) d g = fold-in F (foldPick F) (inK (gk g (here refl))) (comp-in _ alg (!!-⊑ (⊹ʳ g))) ∷ tm-all alg d (!!-⊑ (⊹ʳ g))
   tm-all (liter f φ) d g  = tm-all f d g
   tm-all (lend b) d g     = tm-all b d g
   tm-all (blift f) d g    = tm-all f d g

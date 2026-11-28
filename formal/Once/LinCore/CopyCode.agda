@@ -184,10 +184,18 @@ module Good (lc : LTy → Bool) where
   free-c (Fn k g A B) = _
   free-c (Nu F)       = _
 
+  -- ★ D507: a fold's block, the loop or a call per child
+  fold-c : ∀ {Γ} (ds : Defs Γ) F {E A} (alg : Tm Γ E (LF∙ F A) A) (m : Maybe (LoopL F))
+         → CFD lc ds → CF lc alg → CC (foldᴵ ds F alg m)
+  fold-c ds F alg nothing d c = (d , tt) , trav-c ds F alg F (d , c) (comp-c ds alg d c tt)
+  fold-c ds _ alg (just l-list) d c =
+    _ , _ , _ , _ , _ , _ , _ , comp-c ds alg d c (_ , (d , _) , _ , _ , back-c , _)
+    where back-c = _ , _ , _ , (_ , _ , _ , _ , _ , _ , _ , _ , comp-c ds alg d c (_ , (d , _) , _))
+
   block-c : ∀ {σ} (κ : Key σ) → GoodK κ → CC (blockᴵ κ)
   block-c (kbody1 ds b γ)  (d , c) = tt , comp-c ds b d c (tt , tt)
   block-c (kbodyω ds b γ)  (d , c) = comp-c ds b d c tt
-  block-c (kfold ds F alg) (d , c) = (d , tt) , trav-c ds F alg F (d , c) (comp-c ds alg d c tt)
+  block-c (kfold ds F alg) (d , c) = fold-c ds F alg (foldPick F) d c
   block-c (kobs ds F S)    (d , t) = tt , comp-c ds (obsT F S) d (cf-obsT lc F S t) (tt , tt)
   block-c (kcopy A)        n       = copy-c A n
   block-c (kfree A)        _       = free-c A

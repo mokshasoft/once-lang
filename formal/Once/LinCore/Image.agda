@@ -33,7 +33,7 @@ open import Data.List using (List; []; _∷_)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Product using (_×_; Σ; _,_)
 import Data.Bool
-open import Relation.Binary.PropositionalEquality using (_≡_)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 import Data.Unit
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.LinCore.Flat using (Base)
@@ -359,11 +359,43 @@ freeᴵ (Ct l X)     = untag₁ ⨾ call (kfree X) ⨾ end
 freeᴵ (Fn k g A B) = cfree ⨾ end
 freeᴵ (Nu F)       = nfree ⨾ end
 
+-- ★ D507: the fold over a LIST as a loop by pointer reversal, constant stack.
+-- DOWN, on (node , carried layer): the node takes the carried layer (`xchg`: its
+-- link now points back), its old layer gives the next node and the next carried
+-- layer `inr (c , node)`; at the base node the loop ends. BACK, on (accumulator ,
+-- carried layer): `inr (c , node)` is the algebra on `inr (c , acc)`, then the node
+-- opened (freed, after its algebra step: `r-cata-late`), its layer carried on; the
+-- first node's carried layer `inl unit` ends the loop.
+module _ {b : Base} where
+  private
+    Fl = Kone ⊕f (Kb b ⊗f Idf)
+    Ll = LF∙ Fl (μt Fl)
+
+  downᴵ : ∀ {E} → Codeᴵ (E ∷ [] ∣ (μt Fl ⊗t Ll) ∷ []) (E ∷ [] ∣ (μt Fl ⊕t (μt Fl ⊗t Ll)) ∷ [])
+  downᴵ = unpair ⨾ xchg refl ⨾ swap ⨾
+          case (pair ⨾ prim ε lul ⨾ prim ε linl ⨾ end)
+               (unpair ⨾ swap ⨾ pair ⨾ pair ⨾ prim ε lassoc ⨾ unpair ⨾ swap ⨾ prim ε linr ⨾ swap ⨾ pair ⨾ prim ε linr ⨾ end)
+
+  backᴵ : ∀ {Γ} (ds : Defs Γ) {E A} → Tm Γ E (LF∙ Fl A) A → Codeᴵ (E ∷ [] ∣ (A ⊗t Ll) ∷ []) (E ∷ [] ∣ (A ⊕t (A ⊗t Ll)) ∷ [])
+  backᴵ ds alg = unpair ⨾ swap ⨾
+                 case (pair ⨾ prim ε lul ⨾ prim ε linl ⨾ end)
+                      (unpair ⨾ swap ⨾ pair ⨾ pair ⨾ prim ε lassoc ⨾ unpair ⨾ swap ⨾ prim ε linr ⨾
+                       compᴵ ds alg (swap ⨾ prim ds lOutμ ⨾ swap ⨾ pair ⨾ prim ε linr ⨾ end))
+
+  loopᴵ : ∀ {Γ} (ds : Defs Γ) {E A} → Tm Γ E (LF∙ Fl A) A → Block (bsig (just E) (μt Fl) A)
+  loopᴵ ds alg = unit ⨾ prim ε linl ⨾ swap ⨾ pair ⨾ loop downᴵ ⨾
+                 unit ⨾ prim ε linl ⨾ compᴵ ds alg (swap ⨾ prim ds lOutμ ⨾ swap ⨾ pair ⨾ loop (backᴵ ds alg) ⨾ end)
+
+-- a fold's block: the loop where its layer is a list's, else a call per child
+foldᴵ : ∀ {Γ} (ds : Defs Γ) F {E A} (alg : Tm Γ E (LF∙ F A) A) → Maybe (LoopL F) → Block (bsig (just E) (μt F) A)
+foldᴵ ds F alg nothing        = prim ds lOutμ ⨾ travᴵ ds F alg F (compᴵ ds alg end)
+foldᴵ ds _ alg (just l-list) = loopᴵ ds alg
+
 -- ★ THE BLOCKS: each key's code
 blockᴵ : ∀ {σ} → Key σ → Block σ
 blockᴵ (kbody1 ds b γ)  = elift ⨾ compᴵ ds b (epop ⨾ end)
 blockᴵ (kbodyω ds b γ)  = compᴵ ds b end
-blockᴵ (kfold ds F alg) = prim ds lOutμ ⨾ travᴵ ds F alg F (compᴵ ds alg end)
+blockᴵ (kfold ds F alg) = foldᴵ ds F alg (foldPick F)
 blockᴵ (kobs ds F S)    = elift ⨾ compᴵ ds (obsT F S) (epop ⨾ end)
 blockᴵ (kcopy A)        = copyᴵ A
 blockᴵ (kfree A)        = freeᴵ A

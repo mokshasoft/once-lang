@@ -268,8 +268,8 @@ module Budget (Cut : ∀ {s : Sig} {x : MV ⌜ sdom s ⌝} {t} → OpPath (opF s
     spends-plain (r-case₁ r) s u = spends-plain r s u
     spends-plain (r-case₂ r) s u = spends-plain r s u
     spends-plain (r-app q r) s u = spends-plain r s u
-    spends-plain (r-cata rm (go-on ra)) (m , s₁ , s₂) (u₁ , u₂) = spends-plainM rm s₁ u₁ , spends-plain ra s₂ u₂
-    spends-plain (r-cata rm stopped) s u = spends-plainM rm s u
+    spends-plain (r-cata rm (go-on ra)) (m , s₁ , s₂) (u₁ , u₂) = refl , spends-plainM rm s₁ u₁ , spends-plain ra s₂ u₂
+    spends-plain (r-cata rm stopped) s u = refl , spends-plainM rm s u
     spends-plain (r-cata-reuse rm th) () u
     spends-plain (r-cata-late rm th)  () u
     spends-plain (r-lend (fm-gives r)) s u = spends-plain r s u

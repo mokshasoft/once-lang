@@ -201,10 +201,16 @@ NT _            = ⊤
 NTk : AKey → Set
 NTk (_ , κ) = NT κ
 
+-- ★ D507: a fold's block, the loop or a call per child
+fold-nc : ∀ {Γ} (ds : Defs Γ) F {E A} (alg : Tm Γ E (LF∙ F A) A) (m : Maybe (LoopL F)) → NoCellC (foldᴵ ds F alg m)
+fold-nc ds F alg nothing        = tt , trav-nc ds F alg F (comp-nc ds alg tt)
+fold-nc ds _ alg (just l-list) = _ , _ , _ , _ , _ , _ , _ , comp-nc ds alg (_ , _ , _ , _ , back , _)
+  where back = _ , _ , _ , (_ , _ , _ , _ , _ , _ , _ , _ , comp-nc ds alg _)
+
 block-nc : ∀ {σ} (κ : Key σ) → NT κ → NoCellC (blockᴵ κ)
 block-nc (kbody1 ds b γ)  _ = tt , comp-nc ds b (tt , tt)
 block-nc (kbodyω ds b γ)  _ = comp-nc ds b tt
-block-nc (kfold ds F alg) _ = tt , trav-nc ds F alg F (comp-nc ds alg tt)
+block-nc (kfold ds F alg) _ = fold-nc ds F alg (foldPick F)
 block-nc (kobs ds F S)    _ = tt , comp-nc ds (obsT F S) (tt , tt)
 block-nc (kcopy A)        _ = copy-nc A
 block-nc (kfree A)        _ = free-nc A

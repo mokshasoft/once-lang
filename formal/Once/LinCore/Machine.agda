@@ -43,6 +43,7 @@ open import Data.Product using (_×_)
 open import Data.Unit using (⊤; tt)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Bool using (Bool; true; false)
+open import Data.Maybe using (nothing; just)
 open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _≤_; z≤n; s≤s; _≟_)
 open import Data.Nat.Properties using (n∸n≡0)
 open import Data.List using (List; []; _∷_; _++_; map)
@@ -356,60 +357,81 @@ done∅ = out [] [] done w-[] bal∅
 -- place (A8, `r-cata-reuse`) is the compiler's other choice, which this
 -- lowering does not make. Stated of the run, not the term: a closure's body
 -- comes from the data (D428 part 3), and its run is part of the run.
+-- (D507) the image's runs (`true`) and A16's reference machine's (`false`): the image's
+-- fold of a list is the loop, so its run is the late-free rule there and the plain fold
+-- elsewhere; the reference machine has no loop, so its folds are all plain
+CataOK : Bool → LF → Set
+CataOK true  F = foldPick F ≡ nothing
+CataOK false F = ⊤
+
+LateOK : Bool → LF → Set
+LateOK true  F = Σ (LoopL F) λ l → foldPick F ≡ just l
+LateOK false F = ⊥
+
+
 mutual
-  Plain : ∀ {Γ} {ds : Defs Γ} {E A B} {f : Tm Γ E A B} {e v n o t} → Run ds f e v n o t → Set
-  Plain (r-∘ rg (go-on rf))             = Plain rg × Plain rf
-  Plain (r-∘ rg stopped)                = Plain rg
-  Plain (r-⊗ rf (go-on (fm-gives rg)))  = Plain rf × Plain rg
-  Plain (r-⊗ rf (go-on (fm-stop rg)))   = Plain rf × Plain rg
-  Plain (r-⊗ rf stopped)                = Plain rf
-  Plain (r-case₁ r)                     = Plain r
-  Plain (r-case₂ r)                     = Plain r
-  Plain (r-app q r)                     = Plain r
-  Plain (r-cata rm (go-on ra))          = PlainM rm × Plain ra
-  Plain (r-cata rm stopped)             = PlainM rm
-  Plain (r-cata-reuse rm th)            = ⊥
-  Plain (r-cata-late rm th)             = ⊥
-  Plain (r-lend (fm-gives r))           = Plain r
-  Plain (r-lend (fm-stop r))            = Plain r
-  Plain (r-lift r)                      = Plain r
-  Plain (r-fst r)                       = Plain r
-  Plain (r-snd r)                       = Plain r
-  Plain (r-caseE₁ r)                    = Plain r
-  Plain (r-caseE₂ r)                    = Plain r
-  Plain (r-out r)                       = Plain r
-  Plain (r-bapp q r)                    = Plain r
-  Plain (r-ev r)                        = Plain r
-  Plain (r-bev r)                       = Plain r
-  Plain (r-bevᶜ r)                      = Plain r
-  Plain (r-evωᶜ r)                      = Plain r
-  Plain (r-evω r)                       = Plain r
-  Plain (r-nout r)                      = Plain r
-  Plain (r-iter r (go-on done))         = Plain r
-  Plain (r-iter r (go-on (again rn)))   = Plain r × Plain rn
-  Plain (r-iter r stopped)              = Plain r
+  PlainB : Bool → ∀ {Γ} {ds : Defs Γ} {E A B} {f : Tm Γ E A B} {e v n o t} → Run ds f e v n o t → Set
+  PlainB b (r-∘ rg (go-on rf))             = PlainB b rg × PlainB b rf
+  PlainB b (r-∘ rg stopped)                = PlainB b rg
+  PlainB b (r-⊗ rf (go-on (fm-gives rg)))  = PlainB b rf × PlainB b rg
+  PlainB b (r-⊗ rf (go-on (fm-stop rg)))   = PlainB b rf × PlainB b rg
+  PlainB b (r-⊗ rf stopped)                = PlainB b rf
+  PlainB b (r-case₁ r)                     = PlainB b r
+  PlainB b (r-case₂ r)                     = PlainB b r
+  PlainB b (r-app q r)                     = PlainB b r
+  PlainB b (r-cata {F = F} rm (go-on ra))  = CataOK b F × PlainMB b rm × PlainB b ra
+  PlainB b (r-cata {F = F} rm stopped)     = CataOK b F × PlainMB b rm
+  PlainB b (r-cata-reuse rm th)            = ⊥
+  PlainB b (r-cata-late {F = F} rm (go-on ra)) = LateOK b F × PlainMB b rm × PlainB b ra
+  PlainB b (r-cata-late {F = F} rm stopped)    = LateOK b F × PlainMB b rm
+  PlainB b (r-lend (fm-gives r))           = PlainB b r
+  PlainB b (r-lend (fm-stop r))            = PlainB b r
+  PlainB b (r-lift r)                      = PlainB b r
+  PlainB b (r-fst r)                       = PlainB b r
+  PlainB b (r-snd r)                       = PlainB b r
+  PlainB b (r-caseE₁ r)                    = PlainB b r
+  PlainB b (r-caseE₂ r)                    = PlainB b r
+  PlainB b (r-out r)                       = PlainB b r
+  PlainB b (r-bapp q r)                    = PlainB b r
+  PlainB b (r-ev r)                        = PlainB b r
+  PlainB b (r-bev r)                       = PlainB b r
+  PlainB b (r-bevᶜ r)                      = PlainB b r
+  PlainB b (r-evωᶜ r)                      = PlainB b r
+  PlainB b (r-evω r)                       = PlainB b r
+  PlainB b (r-nout r)                      = PlainB b r
+  PlainB b (r-iter r (go-on done))         = PlainB b r
+  PlainB b (r-iter r (go-on (again rn)))   = PlainB b r × PlainB b rn
+  PlainB b (r-iter r stopped)              = PlainB b r
   -- D449: a cut is the budget's, at a loop (`r-exh`); a cut anywhere (`r-cut`) is not the lowering's
-  Plain (r-cut r q)                     = ⊥
-  Plain (r-tmp r w p)                   = Plain r
+  PlainB b (r-cut r q)                     = ⊥
+  PlainB b (r-tmp r w p)                   = PlainB b r
   -- (D448) a call the world left unanswered: not the lowering's run (a linked program's)
-  Plain (r-opend {w = exhausted} p)     = ⊥
+  PlainB b (r-opend {w = exhausted} p)     = ⊥
   -- every other rule has no sub-run, or none that holds a fold
   {-# CATCHALL #-}
-  Plain _                               = ⊤
+  PlainB b _                               = ⊤
 
-  PlainM : ∀ {Γ} {ds : Defs Γ} {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {G x n o t}
+  PlainMB : Bool → ∀ {Γ} {ds : Defs Γ} {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {G x n o t}
          → RunMap ds F alg e G x n o t → Set
-  PlainM (m-id r)                           = Plain r
-  PlainM (m-inl (fm-gives r))               = PlainM r
-  PlainM (m-inl (fm-stop r))                = PlainM r
-  PlainM (m-inr (fm-gives r))               = PlainM r
-  PlainM (m-inr (fm-stop r))                = PlainM r
-  PlainM (m-pair r (go-on (fm-gives r′)))   = PlainM r × PlainM r′
-  PlainM (m-pair r (go-on (fm-stop r′)))    = PlainM r × PlainM r′
-  PlainM (m-pair r stopped)                 = PlainM r
+  PlainMB b (m-id r)                           = PlainB b r
+  PlainMB b (m-inl (fm-gives r))               = PlainMB b r
+  PlainMB b (m-inl (fm-stop r))                = PlainMB b r
+  PlainMB b (m-inr (fm-gives r))               = PlainMB b r
+  PlainMB b (m-inr (fm-stop r))                = PlainMB b r
+  PlainMB b (m-pair r (go-on (fm-gives r′)))   = PlainMB b r × PlainMB b r′
+  PlainMB b (m-pair r (go-on (fm-stop r′)))    = PlainMB b r × PlainMB b r′
+  PlainMB b (m-pair r stopped)                 = PlainMB b r
   -- the constant positions: no sub-run
   {-# CATCHALL #-}
-  PlainM _                                  = ⊤
+  PlainMB b _                                  = ⊤
+
+
+-- the image's
+Plain : ∀ {Γ} {ds : Defs Γ} {E A B} {f : Tm Γ E A B} {e v n o t} → Run ds f e v n o t → Set
+Plain = PlainB true
+
+PlainM : ∀ {Γ} {ds : Defs Γ} {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {G x n o t} → RunMap ds F alg e G x n o t → Set
+PlainM = PlainMB true
 
 look-body : ∀ {Γ Δ l g X A B} {ds : Defs Γ} {p : Γ ∋[ l ] sg once g X A B} {ds′ : Defs Δ} {b : LTm Δ (X ⊗t A) B} {γ : Gd g b}
           → Look ds p ds′ (b1 b γ) → ∀ {Es S T} (k : Code (One ∷ Es ∣ B ∷ S) T) → body ds p k ≡ comp ds′ b k
@@ -422,7 +444,7 @@ look-bodyω lk-here      k = refl
 look-bodyω (lk-there q) k = look-bodyω q k
 
 simM : ∀ {Γ} {ds : Defs Γ} {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {G x o n t}
-     → (rm : RunMap ds F alg e G x n o t) → PlainM rm
+     → (rm : RunMap ds F alg e G x n o t) → PlainMB false rm
      → ∀ {Es S T} (es : Slots (E ∷ Es)) → see es ≡ e → (os : Stk S) (k : Code (E ∷ Es ∣ LF∙ G A ∷ S) T)
      → SimR o (trav ds F alg G k) (es ∥ x ∷ˢ os) n t k es os
 
@@ -436,7 +458,7 @@ op-NoT p-cut      = []
 -- ★ the machine runs the compiled code as the term runs, for every outcome;
 -- the environment's top slot shows the run's lent value
 sim : ∀ {Γ} {ds : Defs Γ} {E A B} {f : Tm Γ E A B} {e v o n t}
-    → (r : Run ds f e v n o t) → Plain r
+    → (r : Run ds f e v n o t) → PlainB false r
     → ∀ {Es S T} (es : Slots (E ∷ Es)) → see es ≡ e → (os : Stk S) (k : Code (E ∷ Es ∣ B ∷ S) T)
     → SimR o (comp ds f k) (es ∥ v ∷ˢ os) n t k es os
 sim r-id fr es eq os k = done∅
@@ -468,12 +490,13 @@ sim r-clo   fr es eq os k = leaf (s-prim r-clo) []
 sim (r-app {o = o} q r) p es eq os k =
   sim-code (cong (λ c → untag ⨾ enter ⨾ elift ⨾ c) (sym (look-body q {Es = _ ∷ _} (epop ⨾ leave ⨾ k))))
     (preR o s-untag (framedR o (around o s-elift (sim r p (vw mone es) refl os _))))
-sim (r-cata rm (go-on {o = o} ra)) (pm , pa) es eq os k =
+sim (r-cata rm (go-on {o = o} ra)) (_ , pm , pa) es eq os k =
   thenR o (leaf s-fold (k-free ∷ [])) (framedR o (thenR o (simM rm pm es eq os _) (sim ra pa es eq os (leave ⨾ k))))
-sim (r-cata rm stopped) pm es eq os k =
+sim (r-cata rm stopped) (_ , pm) es eq os k =
   thenP (leaf s-fold (k-free ∷ [])) (framedP (P-[] (simM rm pm es eq os _)))
 sim (r-cata-reuse rm th) () es eq os k
-sim (r-cata-late rm th) () es eq os k
+sim (r-cata-late rm (go-on ra)) (() , _) es eq os k
+sim (r-cata-late rm stopped) (() , _) es eq os k
 sim (r-lend {x = x} (fm-gives r)) fr es refl os k = pre s-elend (after (sim r fr (ln (see es) x es) refl os _) s-eunlend)
 sim (r-lend {x = x} (fm-stop r))  fr es refl os k = preP s-elend (sim r fr (ln (see es) x es) refl os _)
 sim (r-lift {o = o} r) fr es eq os k = around o s-elift (sim r fr (vw mone es) refl os _)
@@ -559,7 +582,7 @@ start = vw mone []ᵉ ∥ mone ∷ˢ []ˢ
 -- a finished run of a closed program: the machine on its compiled code is
 -- legal on the cell heap, leaves it empty, and frees every frame it entered
 machine-noleak : ∀ {Γ} {ds : Defs Γ} {f : LTm Γ One One} {n′ t}
-               → (run : Run ds f mone mone 0 (gives mone n′) t) → Plain run
+               → (run : Run ds f mone mone 0 (gives mone n′) t) → PlainB false run
                → Σ Trace λ mt → Steps (comp ds f end) start 0 mt end start n′
                  × OK mt (λ _ → 0) × (∀ i → play mt (λ _ → 0) i ≡ 0) × TBal mt
 machine-noleak {ds = ds} {f = f} {n′ = n′} {t = t} run fr = at (sim run fr (vw mone []ᵉ) refl []ˢ end)
@@ -579,7 +602,7 @@ machine-noleak {ds = ds} {f = f} {n′ = n′} {t = t} run fr = at (sim run fr (
 -- and what it did up to the run's last event is legal on the cell heap, with
 -- legal frames
 machine-legal : ∀ {Γ} {ds : Defs Γ} {f : LTm Γ One One} {y t}
-              → (run : Run ds f mone mone 0 (stop y) t) → Plain run
+              → (run : Run ds f mone mone 0 (stop y) t) → PlainB false run
               → Σ Trace λ mt′ → Σ (List TEv) λ ts′ → Weave tmp (erase t) ts′ mt′
                  × OK mt′ (λ _ → 0) × TLeg mt′
                  × Σ Trace λ mt → mt′ ≼ mt × Σ Sh λ sh → Σ (Code sh (_ ∣ _)) λ c′ → Σ (Cfg sh) λ m′ → Σ ℕ λ n′
