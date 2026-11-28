@@ -42,11 +42,11 @@ open import Once.IR.Semantics.Trace using (T)
 open import Once.LinCore.NbEPLinCore fmt ans
 open import Once.LinCore.Events fmt ans bw
 open import Once.LinCore.Values fmt bw
-open import Once.LinCore.Code fmt bw using (Sh; _∣_; Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; see; Cfg; _∥_)
+open import Once.LinCore.Code fmt bw using (Sh; _∣_; Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; see; Cfg; _∥_; start)
 open import Once.LinCore.Image fmt bw
 open BSig using (top)
 open import Once.LinCore.ImageRun fmt ans bw
-open import Once.LinCore.ImageSim fmt ans bw using (StepsI; done; _⟫_; start)
+open import Once.LinCore.ImageSim fmt ans bw using (StepsI; done; _⟫_)
 open import Once.LinCore.Keys fmt bw
 open Univ using (tys; nus; cts; lct)
 open import Data.Bool using (true)

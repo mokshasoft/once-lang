@@ -37,7 +37,7 @@ open import Once.LinCore.Events fmt ans bw using (OpPath; Outcome; Run; RunMap; 
 open import Once.LinCore.Values fmt bw using (MV; Trace; module MV)
 open import Data.Unit using (tt)
 open import Data.Product using (_,_; proj₁; proj₂)
-open import Once.LinCore.Machine fmt ans bw using (Plain; PlainM)
+open import Once.LinCore.Plain fmt ans bw using (Plain; PlainM)
 
 -- ★ a run that met no call the world left unanswered (an op's path cut): what a linked program's runs are
 mutual

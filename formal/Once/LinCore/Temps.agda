@@ -111,6 +111,13 @@ erase = concatMap keep
 NoT : Trace → Set
 NoT = All Kept
 
+-- ★ B1.2: an op's path has no temporaries
+op-NoT : ∀ {X} {b : T X} {t r} → OpPath b t r → NoT t
+op-NoT p-ret      = []
+op-NoT (p-call q) = k-io ∷ op-NoT q
+op-NoT p-halt     = k-stp ∷ []
+op-NoT p-cut      = []
+
 -- the laws, from the free monoid's (`Free`)
 erase-++ : ∀ t₁ t₂ → erase (t₁ ++ t₂) ≡ erase t₁ ++ erase t₂
 erase-++ = cmap-++ keep

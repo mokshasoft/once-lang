@@ -39,9 +39,9 @@ open import Once.LinCore.Events fmt ans bw using (Outcome; Run; RunMap; gives; s
   halted; exhausted; ios; ios-weave; io-call; io-halt; OK; OK-weave; Pre; play; play-weave; lent₀)
 open import Once.LinCore.Frame fmt ans bw using (exchange; noleak)
 open import Once.LinCore.Values fmt bw using (MV; mpair; Trace; TBal; TEv; TLeg; alloc; free; peek; io; stp; tmp; mone)
-open import Once.LinCore.Temps fmt ans bw using (NoT-Bal; TOK-≼; erase; erase-NoT; erase-clean; k-alloc; k-free; k-peek; plain; weave-post)
-open import Once.LinCore.Machine fmt ans bw using (Plain; PlainM; op-NoT)
-open import Once.LinCore.Code fmt bw using (Sh; _∣_; Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; see; Cfg; _∥_)
+open import Once.LinCore.Temps fmt ans bw using (NoT-Bal; TOK-≼; erase; erase-NoT; erase-clean; k-alloc; k-free; k-peek; op-NoT; plain; weave-post)
+open import Once.LinCore.Plain fmt ans bw using (Plain; PlainM)
+open import Once.LinCore.Code fmt bw using (Sh; _∣_; Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; see; Cfg; _∥_; start)
 open import Once.LinCore.Spends fmt ans bw using (rounds; roundsM)
 open import Once.LinCore.Image fmt bw using (Codeᴵ; compᴵ; travᴵ; _⨾_; end; halted; call; untag; eapp; epop; eout; openω; kbodyω; pair; swap; IsLid; is-lid; isLid?; rightᴵ)
 open import Once.LinCore.ImageRun fmt ans bw using (Ret; []ʳ; frm;
@@ -51,7 +51,7 @@ open import Once.LinCore.ImageRun fmt ans bw using (Ret; []ʳ; frm;
 open import Once.LinCore.ObsTable fmt ans bw using (TF; tf-id; tf-∘; tf-⊗; tf-case; tf-inl; tf-inr; tf-lul; tf-lul⁻; tf-drop; tf-lend; tf-bsnd; tf-bcopy; tf-bev; tf-unf; tf-dist; tf-α; tf-α⁻; tf-swap; rt; obsT-tf; rt-obsT)
 open import Once.LinCore.ImageSim fmt ans bw using (StepsI; done; loops; oneI; PausedI; paused; OutI; out; HaltIf; SimRI; sim-code;
   pre; preH; preR; preL; preLH; preLR; after; leaf; then; thenH; thenR; called′; calledH; calledR; calledR′; calledRω; around; tmpR;
-  P-[]H; O-[]; doneO; copyS; freeS; look-key1; look-keyω; start)
+  P-[]H; O-[]; doneO; copyS; freeS; look-key1; look-keyω)
 
 ------------------------------------------------------------------------
 -- 6. ★ THE SIMULATION: the image runs the compiled code as the term runs,

@@ -30,7 +30,7 @@ open import Once.LinCore.Flat using (Base)
 open import Once.LinCore.NbEPLinCore fmt ans
 open import Once.LinCore.Events fmt ans bw
 open import Once.LinCore.Values fmt bw
-open import Once.LinCore.Machine fmt ans bw using (Plain)
+open import Once.LinCore.Plain fmt ans bw using (Plain)
 open import Data.Unit using (tt)
 open import Data.Bool using (true; false)
 open import Data.Product using (_,_)

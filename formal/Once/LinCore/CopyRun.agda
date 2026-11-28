@@ -36,7 +36,7 @@ open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst; sym)
 
 open import Once.LinCore.Core fmt
-open import Once.LinCore.Code fmt bw using (Sh; _∣_)
+open import Once.LinCore.Code fmt bw using (Sh; _∣_; start)
 open import Once.LinCore.Image fmt bw
 open import Once.LinCore.CopyFree fmt
 open import Once.LinCore.CopyCode fmt bw
@@ -52,7 +52,7 @@ open import Once.LinCore.Values fmt bw
 open import Once.LinCore.Code fmt bw using (Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; see; Cfg; _∥_)
 open BSig using (top)
 open import Once.LinCore.ImageRun fmt ans bw
-open import Once.LinCore.ImageSim fmt ans bw using (StepsI; done; _⟫_; start)
+open import Once.LinCore.ImageSim fmt ans bw using (StepsI; done; _⟫_)
 open import Once.LinCore.Keys fmt bw
 open Univ using (tys; nus; cts; lct)
 import Once.LinCore.KeysRun

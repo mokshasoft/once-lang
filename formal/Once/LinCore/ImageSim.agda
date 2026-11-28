@@ -49,7 +49,7 @@ open import Once.LinCore.NbEPLinCore fmt ans
 open import Once.LinCore.Events fmt ans bw
 open import Once.LinCore.Values fmt bw
 open import Once.LinCore.Temps fmt ans bw
-open import Once.LinCore.Machine fmt ans bw using (Plain; PlainM; op-NoT)
+open import Once.LinCore.Plain fmt ans bw using (Plain; PlainM)
 open import Once.LinCore.Code fmt bw using (Sh; _∣_; Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; see; Cfg; _∥_; fsz)
 open import Once.LinCore.Spends fmt ans bw using (rounds; roundsM)
 open import Once.LinCore.Image fmt bw
@@ -530,11 +530,3 @@ look-keyω : ∀ {Γ Δ l g X A B} {ds : Defs Γ} {p : Γ ∋[ l ] sg many g X A
           → Look ds p ds′ (bω b γ) → keyω ds p ≡ kbodyω ds′ b γ
 look-keyω lk-here      = refl
 look-keyω (lk-there q) = look-keyω q
-
-------------------------------------------------------------------------
--- 6. The start (the simulation is `ImageSimRun`)
-------------------------------------------------------------------------
-
--- a closed program starts with nothing lent and nothing given
-start : Cfg (One ∷ [] ∣ One ∷ [])
-start = vw mone []ᵉ ∥ mone ∷ˢ []ˢ

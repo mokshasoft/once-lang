@@ -31,11 +31,10 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst; sym
 open import Once.LinCore.Core fmt
 open import Once.LinCore.Values fmt bw
 open import Once.LinCore.Events fmt ans bw
-open import Once.LinCore.Code fmt bw using (Sh; _∣_; Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; see; Cfg; _∥_)
+open import Once.LinCore.Code fmt bw using (Sh; _∣_; Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; see; Cfg; _∥_; start)
 open import Once.LinCore.Image fmt bw using (Codeᴵ; topv; _⊳_)
 open import Once.LinCore.ImageRun fmt ans bw
 open import Once.LinCore.Sized fmt ans bw using (WS; ws-run)
-open import Once.LinCore.Machine fmt ans bw using (start)
 
 WSE : ∀ {Es} → Slots Es → Set
 WSE []ᵉ         = ⊤

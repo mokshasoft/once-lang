@@ -42,10 +42,10 @@ open import Once.LinCore.Core fmt
 open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
 open import Once.IR.Semantics.Trace using (T)
 open import Once.LinCore.NbEPLinCore fmt ans
-open import Once.LinCore.Code fmt bw using (Sh; Cfg; _∣_)
+open import Once.LinCore.Code fmt bw using (Sh; Cfg; _∣_; start)
 open import Once.LinCore.Image fmt bw using (Codeᴵ; end; halted)
 open import Once.LinCore.ImageRun fmt ans bw using (Ret; []ʳ)
-open import Once.LinCore.ImageSim fmt ans bw using (StepsI; start)
+open import Once.LinCore.ImageSim fmt ans bw using (StepsI)
 open import Once.LinCore.ImagePt fmt ans bw using (at)
 open import Once.LinCore.Labels fmt ans bw using (module NoLabels)
 open import Once.LinCore.Keys fmt bw using (module Program)

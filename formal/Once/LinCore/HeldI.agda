@@ -50,13 +50,13 @@ open import Once.LinCore.Events fmt ans bw
 open import Once.LinCore.Frame fmt ans bw using (exchange)
 open import Once.LinCore.Values fmt bw
 open import Once.LinCore.SizedI fmt ans bw using (WSC; WSR; ws-stepI; ws-start)
-open import Once.LinCore.Machine fmt ans bw using (op-NoT)
-open import Once.LinCore.Code fmt bw using (Sh; _∣_; Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; see; Cfg; _∥_; fsz)
+open import Once.LinCore.Temps fmt ans bw using (op-NoT)
+open import Once.LinCore.Code fmt bw using (Sh; _∣_; Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; see; Cfg; _∥_; fsz; start)
 open import Once.LinCore.Held fmt ans bw using (own; held; Owned; Within)
 open import Once.LinCore.Image fmt bw
 open BSig using (top)
 open import Once.LinCore.ImageRun fmt ans bw
-open import Once.LinCore.ImageSim fmt ans bw using (StepsI; done; _⟫_; start)
+open import Once.LinCore.ImageSim fmt ans bw using (StepsI; done; _⟫_)
 
 ------------------------------------------------------------------------
 -- 1. THE FRAMES: what the saved frames hold, what their slots own.
