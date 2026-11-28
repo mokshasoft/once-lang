@@ -26078,3 +26078,18 @@ The loop's code (all instructions proved): entry `unit; linl; swap; pair`; DOWN 
 swap; pair; linr` (continue with `(next , inr (c , node))`); base `unit; linl; ⟨alg⟩; swap; lOutμ; swap; pair`;
 BACK round `unpair; swap; case` — `inl`: `pair; lul; linl` (exit with the accumulator) — `inr`: `unpair; swap; pair;
 pair; lα; unpair; swap; linr; ⟨alg⟩; swap; lOutμ; swap; pair; linr`.
+
+**D508 (decided by the user, 2026-11-28) — UNTANGLE THE LINEAR CORE'S PROOFS before D507 goes on: features
+must land orthogonally, not as cross-cutting sweeps.** Measured: one run rule (`r-cata-late`) touched 22 files, one
+image instruction (`xchg`) 14, owned writes 12. `Run` has ~45 rules, one per generator, and ~16 modules recurse on
+it by hand (~1,300 case clauses, most trivial: Spends alone 382). The user: "so what if we get a few modules over
+60 s, but adding features goes in orthogonally rather than touching 22 files". Steps, each green at its commit
+(D507 parked behind `foldPick = nothing`): (1) retire A16's model machine (`Machine.Step`/`sim`/`machine-noleak`,
+Held's machine part), off the apex path — keep `Plain`, `op-NoT`, `start`; (2) one fold rule `r-fold` with a mode
+(`first | reuse | late`, later borrow and tree), its trace by the mode; (3) one rule for the 15 pure moves
+(`r-move`, a `Move f` classifying them); (4) one rule each for fixed-trace leaves, views and closure calls;
+(5) an eliminator over `Run` with defaults, and trace properties (closed under `++`, true on leaves) proved once:
+NoHalt, Sized, RunOps, Events' mono/below/ios, CopyRun, KeysRun, ObsTable over it; (6) Spends/UnCut/BudgetSound
+over the eliminator; (7) image: every `StepI` property through StepKinds' eliminators, cell-local instructions
+one class, one shared simulation context (`Ctx`/`SimK`/`wkR`/`simT`), one combinator family; (8) D507 resumed on
+it (the late fold a mode). The 60 s module cap is relaxed during the refactor (the user's call), restored after.
