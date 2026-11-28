@@ -63,6 +63,10 @@ red₃z : {Γ : Cx} (sb : RTm (Γ ∙ ∙ ∙ ∙ ∙ ∙ ∙)) (i : RTm (Γ ∙
       ⟶* app (app i (w (w PAIRᶻ))) (w (w CERTᶻ))
 red₃z sb i = ⟶*-trans (⟶*-appˡ (step (natrec-zero _ _) done)) (step (β _ i) done)
 
+-- leaf 3's successor branch, named: a `_` here is seen only through `subTm`
+sb₃ : {Γ : Cx} → RTm (Γ ∙ ∙ ∙ ∙ ∙ ∙ ∙)
+sb₃ = subTm (extS (extS (single nzero))) (renTm (extR (extR vs)) G3s)
+
 -- ⚠ Same treatment as leaf 4: the `where` block is gone, every piece is a
 --   top-level Def.  Measured: 43s as one term, and that was the CHEAP leaf.
 
@@ -86,7 +90,7 @@ private
            Prv (Θ₃' Γ)
                (Id (El ⌜Nat⌝) (app (w (w (w F₃))) (var (vs (vs vz))))
                               (app (w (w (w F₃))) (var (vs vz))))
-  idPrf₃ = idOfRed (red₃z _ (var (vs (vs vz)))) (red₃z _ (var (vs vz)))
+  idPrf₃ = idOfRed (red₃z sb₃ (var (vs (vs vz)))) (red₃z sb₃ (var (vs vz)))
                    (prv _ (pwElim (⊢-cast (pwT-w _ _ _) (⊢var here))
                                   (⊢wk (⊢wk ⊢PAIRᶻ))
                                   (⊢wk (⊢wk ⊢CERTᶻ))))

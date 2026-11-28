@@ -44,7 +44,7 @@ open import DirectedHoTT.Examples.Gcd.Step
   using ( PAIRᶻ; ⊢PAIRᶻ; CERTᶻ; ⊢CERTᶻ; gcdIH; ⊢gcdIH; msr )
 open import DirectedHoTT.Examples.Gcd.StepExt
   using ( f₃; gcdIH-w; gcdIH-w²; appGcdIH )
-open import DirectedHoTT.Examples.Gcd.StepExtL using ( red₃z )
+open import DirectedHoTT.Examples.Gcd.StepExtL using ( red₃z; sb₃ )
 
 private
 
@@ -110,7 +110,7 @@ private
                                         (app (w (w (w F₃))) (var (vs vz)))))
   inner =
     prv _ (⊢conv (prvOk (gcdLeaf-le dA₈ dB₈ dV dEq (⊢Q-fst dcall) (⊢Q-snd dcall)))
-                 (csymᵀ (QCode-conv A₈ B₈ (red₃z _ (var (vs vz))))))
+                 (csymᵀ (QCode-conv A₈ B₈ (red₃z sb₃ (var (vs vz))))))
 
 leafI₃z : {Γ : Ctx} → Prv (ΘI₃ Γ) (subTy (single nzero) MI₃)
 leafI₃z =
