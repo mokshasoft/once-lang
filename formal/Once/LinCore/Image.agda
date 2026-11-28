@@ -376,15 +376,25 @@ module _ {b : Base} where
           case (pair ⨾ prim ε lul ⨾ prim ε linl ⨾ end)
                (unpair ⨾ swap ⨾ pair ⨾ pair ⨾ prim ε lassoc ⨾ unpair ⨾ swap ⨾ prim ε linr ⨾ swap ⨾ pair ⨾ prim ε linr ⨾ end)
 
+  -- a back round after its algebra step: the node opened (freed), its layer carried on
+  backKᴵ : ∀ {Γ} (ds : Defs Γ) {E A} → Codeᴵ (E ∷ [] ∣ A ∷ μt Fl ∷ []) (E ∷ [] ∣ (A ⊕t (A ⊗t Ll)) ∷ [])
+  backKᴵ ds = swap ⨾ prim ds lOutμ ⨾ swap ⨾ pair ⨾ prim ε linr ⨾ end
+
   backᴵ : ∀ {Γ} (ds : Defs Γ) {E A} → Tm Γ E (LF∙ Fl A) A → Codeᴵ (E ∷ [] ∣ (A ⊗t Ll) ∷ []) (E ∷ [] ∣ (A ⊕t (A ⊗t Ll)) ∷ [])
   backᴵ ds alg = unpair ⨾ swap ⨾
                  case (pair ⨾ prim ε lul ⨾ prim ε linl ⨾ end)
-                      (unpair ⨾ swap ⨾ pair ⨾ pair ⨾ prim ε lassoc ⨾ unpair ⨾ swap ⨾ prim ε linr ⨾
-                       compᴵ ds alg (swap ⨾ prim ds lOutμ ⨾ swap ⨾ pair ⨾ prim ε linr ⨾ end))
+                      (unpair ⨾ swap ⨾ pair ⨾ pair ⨾ prim ε lassoc ⨾ unpair ⨾ swap ⨾ prim ε linr ⨾ compᴵ ds alg (backKᴵ ds))
+
+  -- after the base's algebra step: the base node opened (freed), the back loop
+  baseKᴵ : ∀ {Γ} (ds : Defs Γ) {E A} → Tm Γ E (LF∙ Fl A) A → Codeᴵ (E ∷ [] ∣ A ∷ μt Fl ∷ []) (E ∷ [] ∣ A ∷ [])
+  baseKᴵ ds alg = swap ⨾ prim ds lOutμ ⨾ swap ⨾ pair ⨾ loop (backᴵ ds alg) ⨾ end
+
+  -- after the down loop: the base's algebra step, then on
+  baseᴵ : ∀ {Γ} (ds : Defs Γ) {E A} → Tm Γ E (LF∙ Fl A) A → Codeᴵ (E ∷ [] ∣ μt Fl ∷ []) (E ∷ [] ∣ A ∷ [])
+  baseᴵ ds alg = unit ⨾ prim ε linl ⨾ compᴵ ds alg (baseKᴵ ds alg)
 
   loopᴵ : ∀ {Γ} (ds : Defs Γ) {E A} → Tm Γ E (LF∙ Fl A) A → Block (bsig (just E) (μt Fl) A)
-  loopᴵ ds alg = unit ⨾ prim ε linl ⨾ swap ⨾ pair ⨾ loop downᴵ ⨾
-                 unit ⨾ prim ε linl ⨾ compᴵ ds alg (swap ⨾ prim ds lOutμ ⨾ swap ⨾ pair ⨾ loop (backᴵ ds alg) ⨾ end)
+  loopᴵ ds alg = unit ⨾ prim ε linl ⨾ swap ⨾ pair ⨾ loop downᴵ ⨾ baseᴵ ds alg
 
 -- a fold's block: the loop where its layer is a list's, else a call per child
 foldᴵ : ∀ {Γ} (ds : Defs Γ) F {E A} (alg : Tm Γ E (LF∙ F A) A) → Maybe (LoopL F) → Block (bsig (just E) (μt F) A)
