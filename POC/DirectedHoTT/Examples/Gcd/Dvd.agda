@@ -391,9 +391,10 @@ leafI₂z =
   prv _ (⊢lam (⊢gcdIH dμ)
           (⊢lam (⊢indPWT (⊢wk dμ) (⊢-cast (gcdIH-w _) (⊢var here)))
                 (⊢conv (prvOk (gcdLeaf-a0 db))
-                       (csymᵀ (QCode-conv nzero _ (redI₂z _ (var (vs vz))))))))
+                       (csymᵀ (QCode-conv nzero _ (redI₂z sbI₂ (var (vs vz))))))))
   where
     dμ = ⊢plus ⊢nzero (⊢nsuc (⊢var (there here)))
+    sbI₂ = subTm (extS (extS (single nzero))) (renTm (extR (extR vs)) gcdInn2)
     db = ⊢var (there (there (there here)))
 
 ------------------------------------------------------------------------
