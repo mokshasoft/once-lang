@@ -20,6 +20,10 @@ for s in src.values():
         rigid |= set(re.findall(r'^\s+(\S+)\s*:', blk, re.M))
 rigid |= {'var', 'vz', 'vs', '_≡_', '_⟶*_', '_⟶_', '_⊢_∷_', 'Prv', 'El', 'Id', 'Π', 'Σ', 'Hom', '_∷_'}
 
+defined = set()
+for _s in src.values():
+    defined |= set(re.findall(r'^\s*(\S+) : ', _s, re.M))
+defined -= rigid
 TOK = re.compile(r'\(|\)|\{|\}|[^\s(){}]+')
 
 def toks(s): return TOK.findall(s)
@@ -56,7 +60,7 @@ def flex_only(ty, x):
                 walk(inner, spine_flex); continue
             if head is None:
                 head = t
-                spine_flex = under_flex or (t not in rigid and not t[0].isupper() and t != x)
+                spine_flex = under_flex or (t in defined and t not in rigid and t != x)
                 if t == x:
                     occ += 1; rig += not under_flex
                 i += 1; continue
