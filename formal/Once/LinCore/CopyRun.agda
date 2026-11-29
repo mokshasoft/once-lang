@@ -69,16 +69,11 @@ module Keep′ (U : Univ) where
   LamC (cωᶜ {g = g} {X = X} {A} {B} ds b₀ γ) =
     CFD (lct U) ds × CF (lct U) b₀ × (T (not (lct U (Fn many g A B))) ⊎ NC X)
 
+  vcAt : PwAt
+  vcAt = record { atμ = λ F i P → P ; atfn = λ i c P → LamC c × P ; atν = λ F S i P → T (not (coCopies F)) × P }
+
   VC : ∀ {A} → MV A → Set
-  VC mone                  = ⊤
-  VC (mpair a b)           = VC a × VC b
-  VC (minl a)              = VC a
-  VC (minr b)              = VC b
-  VC (mbase x)             = ⊤
-  VC (mmu i v)             = VC v
-  VC (mct x)               = VC x
-  VC (mfn i lam x)         = LamC lam × VC x
-  VC (mnu {F} {S} i p)     = T (not (coCopies F)) × VC p
+  VC = Pw vcAt
 
   SC : ∀ {S} → Stk S → Set
   SC []ˢ       = ⊤
@@ -109,14 +104,7 @@ module Keep′ (U : Univ) where
   seen-c {es = es} eq E = subst VC eq (see-c es E)
 
   tag-c : ∀ {l X} F (x : MV (LF∙ F X)) → VC x → VC (tag {l = l} F x)
-  tag-c Idf      x            v = v
-  tag-c Kone     x            v = v
-  tag-c Kzero    ()
-  tag-c (Kb b)   x            v = v
-  tag-c (Kμ G)   x            v = v
-  tag-c (G ⊕f H) (minl x)     v = tag-c G x v
-  tag-c (G ⊕f H) (minr x)     v = tag-c H x v
-  tag-c (G ⊗f H) (mpair x x′) (v , v′) = tag-c G x v , tag-c H x′ v′
+  tag-c = pw-tag vcAt
 
   vc-subst : ∀ {A B} (e : A ≡ B) (x : MV A) → VC x → VC (subst MV e x)
   vc-subst refl x p = p
@@ -133,28 +121,15 @@ module Keep′ (U : Univ) where
   prim-c : ∀ {Γ} {ds : Defs Γ} {E A B} {g : Tm Γ E A B} {e v w n n′ t}
          → Run ds g e v n (gives w n′) t → PrimIn ds g → CFD (lct U) ds → CF (lct U) g → VC v → VC w
   prim-c (r-tmp run _ _) p d c v = prim-c run p d c v
-  prim-c r-ρ   p d c (a , _)        = a
-  prim-c r-ρ⁻  p d c a              = a , tt
-  prim-c r-λ   p d c (_ , a)        = a
-  prim-c r-λ⁻  p d c a              = tt , a
-  prim-c r-α   p d c ((a , b) , e)  = a , (b , e)
-  prim-c r-α⁻  p d c (a , (b , e))  = (a , b) , e
-  prim-c r-swap p d c (a , b)       = b , a
+  prim-c (r-move π) p d c v = pw-mv vcAt π v
   prim-c r-drop p d c v             = tt
-  prim-c r-inl p d c a              = a
-  prim-c r-dist₁ p d c v            = v
-  prim-c r-dist₂ p d c v            = v
-  prim-c r-inr p d c b              = b
   prim-c r-In  p d c v              = v
   prim-c r-Outμ p d c v             = v
-  prim-c (r-move (mv-clo {F = F} {x = x})) p d c v = tag-c F x v
   prim-c r-lam  p d c v             = (d , c) , v
   prim-c r-lamω p d c v             = (d , c) , v
   prim-c r-lamωᶜ p d (cb , o) v     = (d , cb , o) , v
   prim-c r-unf  p d c v             = c , v
-  prim-c r-const p d c v            = tt
   prim-c (r-op {s = s} {y = y} _) p d c v = mvF-c (scod s) y
-  prim-c r-id () d c v
   prim-c (r-∘ _ _) () d c v
   prim-c (r-⊗ _ _) () d c v
   prim-c r-dup () d c v

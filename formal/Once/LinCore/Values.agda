@@ -223,6 +223,41 @@ tag (G ⊕f H) (minl x)     = minl (tag G x)
 tag (G ⊕f H) (minr x)     = minr (tag H x)
 tag (G ⊗f H) (mpair x x′) = mpair (tag G x) (tag H x′)
 
+-- ★ D508: A POINTWISE PREDICATE on values — what holds at each cell (`PwAt`: a
+-- μ node's, a closure's, a ν's condition, given the contents'), nothing at a
+-- word or a unit, both parts at a pair, the part at an injection or a tag. Each
+-- such predicate (sized ids, closures' terms, keys, copies) is one `Pw`, so a
+-- fact that only moves or tags values (`pw-tag`, `Events.pw-mv`) is proved once.
+-- (The condition is a transformer of the contents', so `Pw` reduces exactly as
+-- a predicate written by hand: no `⊤ ×` where a cell has no condition.)
+record PwAt : Set₁ where
+  field
+    atμ  : LF → Id → Set → Set
+    atfn : ∀ {k g X A B} → Id → Lam k g X A B → Set → Set
+    atν  : LF → LTy → Id → Set → Set
+
+Pw : PwAt → ∀ {A} → MV A → Set
+Pw N mone              = ⊤
+Pw N (mpair a b)       = Pw N a × Pw N b
+Pw N (minl a)          = Pw N a
+Pw N (minr b)          = Pw N b
+Pw N (mbase _)         = ⊤
+Pw N (mmu {F} i v)     = PwAt.atμ N F i (Pw N v)
+Pw N (mct x)           = Pw N x
+Pw N (mfn i c x)       = PwAt.atfn N i c (Pw N x)
+Pw N (mnu {F} {S} i p) = PwAt.atν N F S i (Pw N p)
+
+-- tagging a layer's environments keeps any pointwise predicate
+pw-tag : ∀ N {l X} F (x : MV (LF∙ F X)) → Pw N x → Pw N (tag {l = l} F x)
+pw-tag N Idf      x            z        = z
+pw-tag N Kone     x            z        = z
+pw-tag N Kzero    ()
+pw-tag N (Kb b)   x            z        = z
+pw-tag N (Kμ G)   x            z        = z
+pw-tag N (G ⊕f H) (minl x)     z        = pw-tag N G x z
+pw-tag N (G ⊕f H) (minr x)     z        = pw-tag N H x z
+pw-tag N (G ⊗f H) (mpair x x′) (z , z′) = (pw-tag N G x z , pw-tag N H x′ z′)
+
 ------------------------------------------------------------------------
 -- 2½. ★ A13 (D426): TEMPORARIES. The lowering may allocate heap blocks the
 -- run does not have (a fold's work stack), if the same generator frees them

@@ -7,8 +7,8 @@
 -- Once.LinCore.SizedI
 --
 -- ★ D471 on the image: every cell a configuration and its saved frames hold
--- is well-sized (`Sized.WS`), step by step (`ws-stepI`): a step moves values
--- (or views them), runs a primitive (`ws-run`), or builds a cell of its
+-- is well-sized (`Events.Sized`), step by step (`ws-stepI`): a step moves values
+-- (or views them), runs a primitive (`sized`), or builds a cell of its
 -- type's size (`i-reclose`).
 ------------------------------------------------------------------------
 
@@ -34,16 +34,15 @@ open import Once.LinCore.Events fmt ans bw
 open import Once.LinCore.Code fmt bw using (Sh; _∣_; Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; see; Cfg; _∥_; start)
 open import Once.LinCore.Image fmt bw using (Codeᴵ; topv; _⊳_)
 open import Once.LinCore.ImageRun fmt ans bw
-open import Once.LinCore.Sized fmt ans bw using (WS; ws-run)
 
 WSE : ∀ {Es} → Slots Es → Set
 WSE []ᵉ         = ⊤
-WSE (vw e es)   = WS e × WSE es
-WSE (ln e x es) = (WS e × WS x) × WSE es
+WSE (vw e es)   = Sized e × WSE es
+WSE (ln e x es) = (Sized e × Sized x) × WSE es
 
 WSS : ∀ {S} → Stk S → Set
 WSS []ˢ       = ⊤
-WSS (v ∷ˢ os) = WS v × WSS os
+WSS (v ∷ˢ os) = Sized v × WSS os
 
 WSC : ∀ {sh} → Cfg sh → Set
 WSC (es ∥ os) = WSE es × WSS os
@@ -54,17 +53,17 @@ WSR (frm k es os r) = WSE es × (WSS os × WSR r)
 WSR (k ∷ⁱ r)        = WSR r
 
 -- (D505: an exchange keeps the node's id and its functor, so its size)
-ws-subst : ∀ {A B} (e : A ≡ B) (x : MV A) → WS x → WS (subst MV e x)
+ws-subst : ∀ {A B} (e : A ≡ B) (x : MV A) → Sized x → Sized (subst MV e x)
 ws-subst refl x p = p
 
-ws-xchg : ∀ {F L} {e : LF∙ F (μt F) ≡ L} {x x′ : MV (μt F)} {a a′ : MV L} → Xchg e x a x′ a′ → WS x → WS a → WS x′ × WS a′
+ws-xchg : ∀ {F L} {e : LF∙ F (μt F) ≡ L} {x x′ : MV (μt F)} {a a′ : MV L} → Xchg e x a x′ a′ → Sized x → Sized a → Sized x′ × Sized a′
 ws-xchg {e = e} (xg {v = v} {w = w}) (sz , wv) wa = (sz , ws-subst (sym e) w wa) , ws-subst e v wv
 
-ws-see : ∀ {E Es} (es : Slots (E ∷ Es)) → WSE es → WS (see es)
+ws-see : ∀ {E Es} (es : Slots (E ∷ Es)) → WSE es → Sized (see es)
 ws-see (vw e es)   (w , _) = w
 ws-see (ln e x es) (w , _) = w
 
-seen : ∀ {E Es} (es : Slots (E ∷ Es)) {v : MV E} → see es ≡ v → WSE es → WS v
+seen : ∀ {E Es} (es : Slots (E ∷ Es)) {v : MV E} → see es ≡ v → WSE es → Sized v
 seen es refl w = ws-see es w
 
 ws-topv : ∀ t {Es} (es : Slots (t ⊳ Es)) → WSE es → WSE (topv t es)
@@ -83,7 +82,7 @@ ws-stepI i-pair (we , (wa , (wb , wo))) wr = (we , ((wa , wb) , wo)) , wr
 ws-stepI i-swap (we , (wa , (wb , wo))) wr = (we , (wb , (wa , wo))) , wr
 ws-stepI (i-xchg g) (we , (wa , (wb , wo))) wr = (we , (proj₁ (ws-xchg g wa wb) , (proj₂ (ws-xchg g wa wb) , wo))) , wr
 ws-stepI i-unit (we , wo) wr = (we , (tt , wo)) , wr
-ws-stepI (i-prim run) (we , (wv , wo)) wr = (we , (ws-run run tt wv , wo)) , wr
+ws-stepI (i-prim run) (we , (wv , wo)) wr = (we , (sized run tt wv , wo)) , wr
 ws-stepI (i-opend _) (we , (_ , wo)) wr = (we , wo) , wr
 ws-stepI i-untag c wr = c , wr
 ws-stepI i-oncify c wr = c , wr

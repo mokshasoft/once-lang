@@ -71,16 +71,11 @@ module Keep (U : Univ) where
   lam-X (cω ds b γ) (_ , x , _) = x
   lam-X (cωᶜ ds b₀ γ) (_ , x , _) = x
 
+  vinAt : PwAt
+  vinAt = record { atμ = λ F i P → P ; atfn = λ i c P → LamIn c × P ; atν = λ F S i P → (F , S) ∈ nus U × P }
+
   VIn : ∀ {A} → MV A → Set
-  VIn mone                  = ⊤
-  VIn (mpair a b)           = VIn a × VIn b
-  VIn (minl a)              = VIn a
-  VIn (minr b)              = VIn b
-  VIn (mbase x)             = ⊤
-  VIn (mmu i v)             = VIn v
-  VIn (mct x)               = VIn x
-  VIn (mfn i lam x)         = LamIn lam × VIn x
-  VIn (mnu {F} {S} i p)     = (F , S) ∈ nus U × VIn p
+  VIn = Pw vinAt
 
   SIn : ∀ {S} → Stk S → Set
   SIn []ˢ       = ⊤
@@ -114,14 +109,7 @@ module Keep (U : Univ) where
   seen {es = es} eq E = subst VIn eq (see-in es E)
 
   tag-in : ∀ {l X} F (x : MV (LF∙ F X)) → VIn x → VIn (tag {l = l} F x)
-  tag-in Idf      x            v = v
-  tag-in Kone     x            v = v
-  tag-in Kzero    ()
-  tag-in (Kb b)   x            v = v
-  tag-in (Kμ G)   x            v = v
-  tag-in (G ⊕f H) (minl x)     v = tag-in G x v
-  tag-in (G ⊕f H) (minr x)     v = tag-in H x v
-  tag-in (G ⊗f H) (mpair x x′) (v , v′) = tag-in G x v , tag-in H x′ v′
+  tag-in = pw-tag vinAt
 
   -- (D505: a value moved across its layer's equation is as inside)
   vin-subst : ∀ {A B} (e : A ≡ B) (x : MV A) → VIn x → VIn (subst MV e x)
@@ -139,28 +127,15 @@ module Keep (U : Univ) where
   prim-in : ∀ {Γ} {ds : Defs Γ} {E A B} {g : Tm Γ E A B} {e v w n n′ t}
           → Run ds g e v n (gives w n′) t → PrimIn ds g → VIn v → VIn w
   prim-in (r-tmp run _ _) p v = prim-in run p v
-  prim-in r-ρ   p (a , _)        = a
-  prim-in r-ρ⁻  p a              = a , tt
-  prim-in r-λ   p (_ , a)        = a
-  prim-in r-λ⁻  p a              = tt , a
-  prim-in r-α   p ((a , b) , c)  = a , (b , c)
-  prim-in r-α⁻  p (a , (b , c))  = (a , b) , c
-  prim-in r-swap p (a , b)       = b , a
+  prim-in (r-move π) p v = pw-mv vinAt π v
   prim-in r-drop p v             = tt
-  prim-in r-inl p a              = a
-  prim-in r-dist₁ p v            = v
-  prim-in r-dist₂ p v            = v
-  prim-in r-inr p b              = b
   prim-in r-In  p v              = v
   prim-in r-Outμ p v             = v
-  prim-in (r-move (mv-clo {F = F} {x = x})) p v = tag-in F x v
   prim-in r-lam  p v             = p , v
   prim-in r-lamω p v             = p , v
   prim-in r-lamωᶜ p v            = p , v
   prim-in r-unf  p v             = proj₁ p , v
-  prim-in r-const p v            = tt
   prim-in (r-op {s = s} {y = y} _) p v = mvF-in (scod s) y
-  prim-in r-id () v
   prim-in (r-∘ _ _) () v
   prim-in (r-⊗ _ _) () v
   prim-in r-dup () v

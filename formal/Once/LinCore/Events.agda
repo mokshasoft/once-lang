@@ -707,16 +707,13 @@ sound-map (m-pair {t₁ = t₁} {t₂} r stopped)              = rb-++ t₁ t₂
 -- the size the block was allocated with (the `free` names the same block).
 ------------------------------------------------------------------------
 
+sizedAt : PwAt
+sizedAt = record { atμ  = λ F i P → fst i ≡ szμ F × P
+                 ; atfn = λ {k} {g} {X} i c P → fst i ≡ szc X × P
+                 ; atν  = λ F S i P → fst i ≡ szν F S × P }
+
 Sized : ∀ {A} → MV A → Set
-Sized mone              = ⊤
-Sized (mpair a b)       = Sized a × Sized b
-Sized (minl a)          = Sized a
-Sized (minr b)          = Sized b
-Sized (mbase x)         = ⊤
-Sized (mmu {F} i v)     = fst i ≡ szμ F × Sized v
-Sized (mct x)           = Sized x
-Sized (mfn {X = X} i c x) = fst i ≡ szc X × Sized x
-Sized (mnu {F} {S} i p) = fst i ≡ szν F S × Sized p
+Sized = Pw sizedAt
 
 -- a copy is sized, whatever it copied: its cells are fresh, named by the type
 copy-sized : ∀ {A} (v : MV A) n → Sized (fst (copy v n))
@@ -739,36 +736,30 @@ mvF-sized (a f+ b) (inj₁ x) = mvF-sized a x
 mvF-sized (a f+ b) (inj₂ y) = mvF-sized b y
 
 tag-sized : ∀ {l X} F (x : MV (LF∙ F X)) → Sized x → Sized (tag {l} F x)
-tag-sized Idf      x            z        = z
-tag-sized Kone     x            z        = z
-tag-sized Kzero    ()
-tag-sized (Kb b)   x            z        = z
-tag-sized (Kμ G)   x            z        = z
-tag-sized (G ⊕f H) (minl x)     z        = tag-sized G x z
-tag-sized (G ⊕f H) (minr x)     z        = tag-sized H x z
-tag-sized (G ⊗f H) (mpair x x′) (z , z′) = (tag-sized G x z , tag-sized H x′ z′)
+tag-sized = pw-tag sizedAt
 
 sized-map : ∀ {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {G x n y n′ t}
           → RunMap ds F alg e G x n (gives y n′) t → Sized e → Sized x → Sized y
 
-sized-mv : ∀ {E A B} {f : Tm Γ E A B} {v w} → Move f v w → Sized v → Sized w
-sized-mv mv-id sv = sv
-sized-mv mv-ρ (sa , _) = sa
-sized-mv mv-ρ⁻ sa = (sa , tt)
-sized-mv mv-λ (_ , sa) = sa
-sized-mv mv-λ⁻ sa = (tt , sa)
-sized-mv mv-α ((sa , sb) , sc) = (sa , (sb , sc))
-sized-mv mv-α⁻ (sa , (sb , sc)) = ((sa , sb) , sc)
-sized-mv mv-swap (sa , sb) = (sb , sa)
-sized-mv mv-inl sv = sv
-sized-mv mv-dist₁ sv = sv
-sized-mv mv-dist₂ sv = sv
-sized-mv mv-inr sv = sv
-sized-mv (mv-clo {F = F} {x = x}) sv = tag-sized F x sv
-sized-mv mv-const sv = tt
+-- ★ D508: a move keeps every pointwise predicate
+pw-mv : ∀ N {E A B} {f : Tm Γ E A B} {v w} → Move f v w → Pw N v → Pw N w
+pw-mv N mv-id sv = sv
+pw-mv N mv-ρ (sa , _) = sa
+pw-mv N mv-ρ⁻ sa = (sa , tt)
+pw-mv N mv-λ (_ , sa) = sa
+pw-mv N mv-λ⁻ sa = (tt , sa)
+pw-mv N mv-α ((sa , sb) , sc) = (sa , (sb , sc))
+pw-mv N mv-α⁻ (sa , (sb , sc)) = ((sa , sb) , sc)
+pw-mv N mv-swap (sa , sb) = (sb , sa)
+pw-mv N mv-inl sv = sv
+pw-mv N mv-dist₁ sv = sv
+pw-mv N mv-dist₂ sv = sv
+pw-mv N mv-inr sv = sv
+pw-mv N (mv-clo {F = F} {x = x}) sv = pw-tag N F x sv
+pw-mv N mv-const sv = tt
 
 sized : ∀ {E A B} {f : Tm Γ E A B} {e v w n n′ t} → Run ds f e v n (gives w n′) t → Sized e → Sized v → Sized w
-sized (r-move π) se sv = sized-mv π sv
+sized (r-move π) se sv = pw-mv sizedAt π sv
 sized (r-∘ rg (go-on rf)) se sv = sized rf se (sized rg se sv)
 sized (r-⊗ rf (go-on (fm-gives rg))) se (sa , sc) = (sized rf se sa , sized rg se sc)
 sized (r-dup {v = v} {n}) se sv = (sv , copy-sized v n)
