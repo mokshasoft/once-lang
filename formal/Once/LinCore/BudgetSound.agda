@@ -290,7 +290,7 @@ module S (ι : Interp) where
     soundₖ (r-case₂ r) sp u w = soundₖ r sp u w
     soundₖ (r-In {F = F} {n = n}) sp u w = leaf (alloc (szμ F , n) ∷ []) refl sp refl w
     soundₖ (r-Outμ {F = F} {v = v} {i = i}) sp u w = leaf (free i ∷ []) (coh⁻¹∘coh F (μt F) (er v)) sp refl w
-    soundₖ (r-clo {F = F} {x = x}) sp u w = leaf [] (sym (tag-er F x)) sp refl w
+    soundₖ (r-move (mv-clo {F = F} {x = x})) sp u w = leaf [] (sym (tag-er F x)) sp refl w
     soundₖ (r-app {g = g} {ds′ = ds′} {b = b} {γ = γ} {x = x} {a = a} {o = o} {t = t} q r) {k} sp u {h} w =
       let (e₁ , hi) = soundₖ r sp u w in
            trans (cong (λ m → TM.run ι h (approx k (up g m))) (lookup-look q (er x) (er a)))

@@ -174,30 +174,18 @@ op-erase p-cut      = p-cut
 
 -- ★ a run without its temporaries: the same term, values and cell events
 plain : ∀ {E A B} {f : Tm Γ E A B} {e v n o t} → Run ds f e v n o t → Run ds f e v n o (erase t)
-plain r-id = r-id
+plain (r-move π) = r-move π
 plain (r-∘ {t₁ = t₁} {t₂} rg (go-on rf)) = retrace (sym (erase-++ t₁ t₂)) (r-∘ (plain rg) (go-on (plain rf)))
 plain (r-∘ {t₁ = t₁} rg stopped) = retrace (sym (erase-++ t₁ [])) (r-∘ (plain rg) stopped)
 plain (r-⊗ {t₁ = t₁} {t₂} rf (go-on (fm-gives rg))) = retrace (sym (erase-++ t₁ t₂)) (r-⊗ (plain rf) (go-on (fm-gives (plain rg))))
 plain (r-⊗ {t₁ = t₁} {t₂} rf (go-on (fm-stop rg))) = retrace (sym (erase-++ t₁ t₂)) (r-⊗ (plain rf) (go-on (fm-stop (plain rg))))
 plain (r-⊗ {t₁ = t₁} rf stopped) = retrace (sym (erase-++ t₁ [])) (r-⊗ (plain rf) stopped)
-plain r-ρ = r-ρ
-plain r-ρ⁻ = r-ρ⁻
-plain r-λ = r-λ
-plain r-λ⁻ = r-λ⁻
-plain r-α = r-α
-plain r-α⁻ = r-α⁻
-plain r-swap = r-swap
-plain r-dist₁ = r-dist₁
-plain r-dist₂ = r-dist₂
 plain (r-dup {v = v} {n}) = retrace (sym (erase-NoT _ (NoT-copy v n))) r-dup
 plain (r-drop {v = v}) = retrace (sym (erase-NoT _ (NoT-freeAll v))) r-drop
-plain r-inl = r-inl
-plain r-inr = r-inr
 plain (r-case₁ r) = r-case₁ (plain r)
 plain (r-case₂ r) = r-case₂ (plain r)
 plain r-In = r-In
 plain r-Outμ = r-Outμ
-plain r-clo = r-clo
 plain (r-app q r) = r-app q (plain r)
 plain (r-cata {i = i} {t₁ = t₁} {t₂} w rm (go-on {o = o} ra)) =
   retrace (cata-erase w i t₁ t₂ o) (r-cata w (plain-map rm) (go-on (plain ra)))
@@ -228,7 +216,6 @@ plain (r-evωᶜ r) = r-evωᶜ (plain r)
 plain (r-bevᶜ r) = r-bevᶜ (plain r)
 plain r-unf = r-unf
 plain (r-nout r) = r-nout (plain r)
-plain r-const = r-const
 plain (r-op p) = r-op (op-erase p)
 plain (r-opend p) = r-opend (op-erase p)
 plain (r-iter {t₁ = t₁} r (go-on done)) = retrace (sym (erase-++ t₁ [])) (r-iter (plain r) (go-on done))
@@ -501,30 +488,18 @@ op-tplay p-halt     k = refl
 op-tplay p-cut      k = refl
 
 tsound : ∀ {E A B} {f : Tm Γ E A B} {e v n o t} → Run ds f e v n o t → TPost o t
-tsound r-id = bal[]
+tsound (r-move _) = bal[]
 tsound (r-∘ {t₁ = t₁} {t₂} rg (go-on {o = o} rf)) = Bal-++ o t₁ t₂ (tsound rg) (tsound rf)
 tsound (r-∘ {t₁ = t₁} rg stopped) = leg-[] t₁ (tsound rg)
 tsound (r-⊗ {t₁ = t₁} {t₂} rf (go-on (fm-gives rg))) = IsSubmonoid.∙-∈ balanced {t₁} {t₂} (tsound rf) (tsound rg)
 tsound (r-⊗ {t₁ = t₁} {t₂} rf (go-on (fm-stop rg))) = IsSubmonoid.∙-∈ legal {t₁} {t₂} (fst (tsound rf)) (tsound rg)
 tsound (r-⊗ {t₁ = t₁} rf stopped) = leg-[] t₁ (tsound rf)
-tsound r-ρ = bal[]
-tsound r-ρ⁻ = bal[]
-tsound r-λ = bal[]
-tsound r-λ⁻ = bal[]
-tsound r-α = bal[]
-tsound r-α⁻ = bal[]
-tsound r-swap = bal[]
-tsound r-dist₁ = bal[]
-tsound r-dist₂ = bal[]
 tsound (r-dup {v = v} {n}) = NoT-Bal (snd (snd (copy v n))) (NoT-copy v n)
 tsound (r-drop {v = v}) = NoT-Bal (freeAll v) (NoT-freeAll v)
-tsound r-inl = bal[]
-tsound r-inr = bal[]
 tsound (r-case₁ r) = tsound r
 tsound (r-case₂ r) = tsound r
 tsound r-In = ((tt , tt) , λ k → refl)
 tsound r-Outμ = ((tt , tt) , λ k → refl)
-tsound r-clo = bal[]
 tsound (r-app q r) = tsound r
 tsound (r-cata {i = i} {t₁ = t₁} {t₂} w rm (go-on {o = o} ra)) = TPost-cata w o i t₁ t₂ (Bal-++ o t₁ t₂ (tsound-map rm) (tsound ra))
 tsound (r-cata {A = A} {i = i} {t₁ = t₁} w rm (stopped {y = y})) = TPost-cata w (stop {A} y) i t₁ [] (leg-[] t₁ (tsound-map rm))
@@ -551,7 +526,6 @@ tsound (r-evωᶜ {i = i} {o = o} {t = t} r) = TPost-free o i t (tsound r)
 tsound (r-bevᶜ {i = i} {o = o} {t = t} r) = TPost-peek o i t (tsound r)
 tsound r-unf = ((tt , tt) , λ k → refl)
 tsound (r-nout {i = i} {o = o} {t = t} r) = TPost-free o i t (tsound r)
-tsound r-const = bal[]
 tsound (r-op p) = (op-TLeg p , op-tplay p)
 tsound (r-opend p) = op-TLeg p
 tsound (r-iter {t₁ = t₁} r (go-on done)) = IsSubmonoid.∙-∈ balanced {t₁} {[]} (tsound r) bal[]

@@ -147,7 +147,7 @@ module Keep′ (U : Univ) where
   prim-c r-inr p d c b              = b
   prim-c r-In  p d c v              = v
   prim-c r-Outμ p d c v             = v
-  prim-c (r-clo {F = F} {x = x}) p d c v = tag-c F x v
+  prim-c (r-move (mv-clo {F = F} {x = x})) p d c v = tag-c F x v
   prim-c r-lam  p d c v             = (d , c) , v
   prim-c r-lamω p d c v             = (d , c) , v
   prim-c r-lamωᶜ p d (cb , o) v     = (d , cb , o) , v

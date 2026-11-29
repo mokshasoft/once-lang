@@ -143,7 +143,7 @@ private
 
 exchange : ∀ {E A B} {f : Tm Γ E A B} {e v o n t} → Run ds f e v n o t → ∀ {h r} → Pre h n v r → Lent e r
          → OK t h × Post t h (cnt v) o
-exchange r-id pre lent = (tt , λ i → refl)
+exchange (r-move π) {h} pre lent = (tt , λ i → cong (h i +_) (cnt-mv π i))
 exchange (r-∘ {v = v} {t₁ = t₁} {t₂} rg (go-on {u = u} {o = o} rf)) {h} pre lent =
   let (okg , eqg) = exchange rg pre lent
       (okf , eqf) = exchange rf (post rg pre okg eqg) lent
@@ -161,23 +161,12 @@ exchange (r-⊗ {c = c} {t₁ = t₁} {t₂} rf (go-on {u = a′} (fm-stop rg)))
   let (oka , eqa) = exchange rf (pre-l pre) (lent-w (cnt c) lent)
   in ( OK-++ t₁ t₂ h oka (fst (exchange rg (pre-r {a′ = a′} {c} {r} (post rf (pre-l pre) oka eqa)) (lent-w (cnt a′) lent)))
      , tt )
-exchange (r-ρ {a = a}) {h} pre lent = (tt , λ i → cong (h i +_) (+0 (cnt a i)))
-exchange (r-ρ⁻ {a = a}) {h} pre lent = (tt , λ i → cong (h i +_) (sym (+0 (cnt a i))))
-exchange r-λ pre lent = (tt , λ i → refl)
-exchange r-λ⁻ pre lent = (tt , λ i → refl)
-exchange (r-α {a = a} {b} {c}) {h} pre lent = (tt , λ i → cong (h i +_) (assoc (cnt a i) (cnt b i) (cnt c i)))
-exchange (r-α⁻ {a = a} {b} {c}) {h} pre lent = (tt , λ i → cong (h i +_) (sym (assoc (cnt a i) (cnt b i) (cnt c i))))
-exchange (r-swap {a = a} {b}) {h} pre lent = (tt , λ i → cong (h i +_) (comm (cnt a i) (cnt b i)))
 exchange (r-dup {v = v} {n}) {h} pre lent =
   let (ok , eq) = copy-ok v n h (above pre) in (ok , λ i → trans (cong (_+ cnt v i) (eq i)) (r4 (h i) (cnt (fst (copy v n)) i) (cnt v i)))
   where r4 : ∀ H C V → (H + C) + V ≡ H + (V + C)
         r4 = solve-∀
 exchange (r-drop {v = v}) {h} {r} pre lent =
   let (ok , eq) = free-ok v h r (le1 pre) (sub pre) in (ok , λ i → trans (eq i) (sym (+0 (h i))))
-exchange r-inl pre lent = (tt , λ i → refl)
-exchange r-dist₁ pre lent = (tt , λ i → refl)
-exchange r-dist₂ pre lent = (tt , λ i → refl)
-exchange r-inr pre lent = (tt , λ i → refl)
 exchange (r-case₁ r) pre lent = exchange r record { le1 = le1 pre ; above = above pre ; sub = sub pre } lent
 exchange (r-case₂ r) pre lent = exchange r record { le1 = le1 pre ; above = above pre ; sub = sub pre } lent
 exchange (r-In {F = F} {v = v}) pre lent = alloc1 (szμ F) (cnt v) pre
@@ -188,7 +177,6 @@ exchange (r-Outμ {v = v} {i = j}) {h} {r} pre lent =
 -- ★ D424: a closure is its environment: building one is no event, and
 -- applying one is running its body on the environment and the argument.
 -- D425: so is a ν, built (`lana`) or observed (`lobs`): no event of its own
-exchange (r-clo {F = F} {x = x}) {h} pre lent = (tt , λ i → cong (h i +_) (sym (cnt-tag F x i)))
 exchange (r-app q r) pre lent =
   exchange r record { le1 = le1 pre ; above = above pre ; sub = sub pre } lent₀
 exchange (r-cata {i = j} {v} {t₁ = t₁} {t₂} now rm (go-on {u = u} {o = o} ra)) {h} {r} pre lent =
@@ -329,7 +317,6 @@ exchange (r-bevᶜ {ds′ = ds′} {b₀ = b} {γ = γ} {i = i} {x} {a} {o} {t =
   let (ok , eq) = exchange r pre (λ j p → lent j (≤-trans p (m≤n+m (cnt x j) (δ i j))))
   in ( (peek-live {a = a} {e = mfn i (cωᶜ ds′ b γ) x} pre lent i (subst (λ z → 1 ≤ z + cnt x i) (sym (δ-same i)) (s≤s z≤n)) , ok)
      , peekP o i t h (cnt a) eq )
-exchange r-const pre lent = (tt , λ i → refl)
 exchange (r-op {s = s} {x = x} {y = y} p) {h} pre lent =
   ( op-OK p h
   , λ i → trans (cong (λ g → g i + cnt x i) (op-play p h))

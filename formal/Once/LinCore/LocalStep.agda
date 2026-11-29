@@ -245,7 +245,7 @@ module Steps {FS : FrameSemantics} (U : Univ)
   prim-step s ld r-lamω   _ H refl fr = out1 (st-lamω s H (lp-fresh fr) (lp-fal fr _ Data.Nat.Properties.≤-refl)) (lp-fal fr) refl
   prim-step s ld r-lamωᶜ  _ H refl fr = out1 (st-lamωᶜ s H (lp-fresh fr) (lp-fal fr _ Data.Nat.Properties.≤-refl)) (lp-fal fr) refl
   prim-step s ld r-unf    _ H refl fr = out1 (st-unf s H (lp-fresh fr) (lp-fal fr _ Data.Nat.Properties.≤-refl)) (lp-fal fr) refl
-  prim-step s {fs = fs} ld (r-const {v = v}) _ H nx fr = out00 (st-const s (ld v fs) H) nx
+  prim-step s {fs = fs} ld (r-move (mv-const {v = v})) _ H nx fr = out00 (st-const s (ld v fs) H) nx
   prim-step s ld (r-op _) () H nx fr
   prim-step s ld (r-tmp r w _) no H nx fr = out-weave w (prim-step s ld r no H nx fr)
   -- not primitives: no lowering evidence

@@ -62,27 +62,15 @@ private
 
 mutual
   gives-nh : ∀ {Γ} {ds : Defs Γ} {E A B} {f : Tm Γ E A B} {e v n w n′ t} → Run ds f e v n (gives w n′) t → NoHalt t
-  gives-nh r-id = []
+  gives-nh (r-move _) = []
   gives-nh (r-∘ {t₁ = t₁} {t₂} rg (go-on rf)) = nh-++ t₁ t₂ (gives-nh′ rg) (gives-nh rf)
   gives-nh (r-⊗ {t₁ = t₁} {t₂} rf (go-on (fm-gives rg))) = nh-++ t₁ t₂ (gives-nh′ rf) (gives-nh rg)
-  gives-nh r-ρ = []
-  gives-nh r-ρ⁻ = []
-  gives-nh r-λ = []
-  gives-nh r-λ⁻ = []
-  gives-nh r-α = []
-  gives-nh r-α⁻ = []
-  gives-nh r-swap = []
-  gives-nh r-dist₁ = []
-  gives-nh r-dist₂ = []
   gives-nh (r-dup {v = v} {n}) = nh-[] (proj₂ (proj₂ (copy v n))) (ios-copy v n)
   gives-nh (r-drop {v = v}) = nh-[] (freeAll v) (ios-freeAll v)
-  gives-nh r-inl = []
-  gives-nh r-inr = []
   gives-nh (r-case₁ r) = gives-nh r
   gives-nh (r-case₂ r) = gives-nh r
   gives-nh r-In = []
   gives-nh r-Outμ = []
-  gives-nh r-clo = []
   gives-nh (r-app q r) = gives-nh r
   gives-nh (r-cata {i = i} {o = o} {t₁ = t₁} {t₂} w rm (go-on ra)) = nh-cata w i o t₁ t₂ (nh-++ t₁ t₂ (gives-nhM′ rm) (gives-nh ra))
   gives-nh (r-cata-reuse {t₁ = t₁} {t₂} rm (go-on (fm-gives rg))) = nh-++ t₁ t₂ (gives-nhM′ rm) (gives-nh rg)
@@ -105,7 +93,6 @@ mutual
   gives-nh (r-bevᶜ r) = gives-nh r
   gives-nh r-unf = []
   gives-nh (r-nout r) = gives-nh r
-  gives-nh r-const = []
   gives-nh (r-op p) = path-nh p
   gives-nh (r-iter {t₁ = t₁} r (go-on done)) = nh-++ t₁ [] (gives-nh r) []
   gives-nh (r-iter {t₁ = t₁} {t₂} r (go-on (again rn))) = nh-++ t₁ t₂ (gives-nh r) (gives-nh rn)

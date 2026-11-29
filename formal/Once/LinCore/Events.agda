@@ -170,6 +170,29 @@ data Fmap {B C : LTy} (f : MV B → MV C) (R : Outcome B → Trace → Set) : Ou
   fm-gives : ∀ {u n t} → R (gives u n) t → Fmap f R (gives (f u) n) t
   fm-stop  : ∀ {y t} → R (stop y) t → Fmap f R (stop y) t
 
+-- ★ D508: THE MOVES — the generators that rearrange a value with no event and
+-- no cell: the SMC's structure, the injections, distributivity, a closure's
+-- tag (D424: no event; D425: likewise a ν's seeds), a constant (A15: a word).
+-- One rule (`r-move`) runs them all, so a fact about runs states a move's case
+-- once, from a fact about `Move`; the old rules' names are pattern synonyms.
+data Move {Γ : Cx} : ∀ {E A B} → Tm Γ E A B → MV A → MV B → Set where
+  mv-id    : ∀ {E A} {v : MV A} → Move (lid {E = E}) v v
+  mv-ρ     : ∀ {E A} {a : MV A} → Move (ρl {E = E}) (mpair a mone) a
+  mv-ρ⁻    : ∀ {E A} {a : MV A} → Move (ρl⁻ {E = E}) a (mpair a mone)
+  mv-λ     : ∀ {E A} {a : MV A} → Move (lul {E = E}) (mpair mone a) a
+  mv-λ⁻    : ∀ {E A} {a : MV A} → Move (lul⁻ {E = E}) a (mpair mone a)
+  mv-α     : ∀ {E A B C} {a : MV A} {b : MV B} {c : MV C}
+           → Move (lassoc {E = E}) (mpair (mpair a b) c) (mpair a (mpair b c))
+  mv-α⁻    : ∀ {E A B C} {a : MV A} {b : MV B} {c : MV C}
+           → Move (lassoc⁻ {E = E}) (mpair a (mpair b c)) (mpair (mpair a b) c)
+  mv-swap  : ∀ {E A B} {a : MV A} {b : MV B} → Move (lswap {E = E}) (mpair a b) (mpair b a)
+  mv-inl   : ∀ {E A B} {a : MV A} → Move (linl {A = A} {B = B} {E = E}) a (minl a)
+  mv-inr   : ∀ {E A B} {b : MV B} → Move (linr {A = A} {B = B} {E = E}) b (minr b)
+  mv-dist₁ : ∀ {E X A B} {x : MV X} {a : MV A} → Move (ldist {B = B} {E = E}) (mpair x (minl a)) (minl (mpair x a))
+  mv-dist₂ : ∀ {E X A B} {x : MV X} {b : MV B} → Move (ldist {A = A} {E = E}) (mpair x (minr b)) (minr (mpair x b))
+  mv-clo   : ∀ {E F l k g X A B} {p : Γ ∋[ l ] sg k g X A B} {x : MV (LF∙ F X)} → Move (lclo F {E = E} p) x (tag F x)
+  mv-const : ∀ {E b} {v : Lit b} → Move (lconst {E = E} v) mone (mbase (lit v))
+
 data Run {Γ : Cx} (ds : Defs Γ) : ∀ {E A B} → Tm Γ E A B → MV E → MV A → ℕ → Outcome B → Trace → Set
 
 -- after a loop's round: done, or the loop again from the next state
@@ -182,7 +205,8 @@ data RunMap {Γ : Cx} (ds : Defs Γ) {E A : LTy} (F : LF) (alg : Tm Γ E (LF∙ 
   : (G : LF) → MV (LF∙ G (μt F)) → ℕ → Outcome (LF∙ G A) → Trace → Set
 
 data Run {Γ} ds where
-  r-id    : ∀ {E A} {e : MV E} {v : MV A} {n} → Run ds lid e v n (gives v n) []
+  -- ★ D508: a MOVE (`Move`): a value rearranged, no event, no cell
+  r-move  : ∀ {E A B} {f : Tm Γ E A B} {e : MV E} {v w n} → Move f v w → Run ds f e v n (gives w n) []
   -- ★ sequencing is the outcome monad's bind: `f` runs on what `g` gave
   r-∘     : ∀ {E A B C} {f : Tm Γ E B C} {g : Tm Γ E A B} {e v o₁ o n t₁ t₂}
           → Run ds g e v n o₁ t₁ → Then (Run ds f e) o₁ o t₂ → Run ds (f ∘l g) e v n o (t₁ ++ t₂)
@@ -190,34 +214,15 @@ data Run {Γ} ds where
   r-⊗     : ∀ {E A B C D} {f : Tm Γ E A B} {g : Tm Γ E C D} {e a c o₁ o n t₁ t₂}
           → Run ds f e a n o₁ t₁ → Then (λ a′ n₁ → Fmap (mpair a′) (Run ds g e c n₁)) o₁ o t₂
           → Run ds (f ⊗l g) e (mpair a c) n o (t₁ ++ t₂)
-  r-ρ     : ∀ {E A} {e : MV E} {a : MV A} {n} → Run ds ρl e (mpair a mone) n (gives a n) []
-  r-ρ⁻    : ∀ {E A} {e : MV E} {a : MV A} {n} → Run ds ρl⁻ e a n (gives (mpair a mone) n) []
-  r-λ     : ∀ {E A} {e : MV E} {a : MV A} {n} → Run ds lul e (mpair mone a) n (gives a n) []
-  r-λ⁻    : ∀ {E A} {e : MV E} {a : MV A} {n} → Run ds lul⁻ e a n (gives (mpair mone a) n) []
-  r-α     : ∀ {E A B C} {e : MV E} {a : MV A} {b : MV B} {c : MV C} {n}
-          → Run ds lassoc e (mpair (mpair a b) c) n (gives (mpair a (mpair b c)) n) []
-  r-α⁻    : ∀ {E A B C} {e : MV E} {a : MV A} {b : MV B} {c : MV C} {n}
-          → Run ds lassoc⁻ e (mpair a (mpair b c)) n (gives (mpair (mpair a b) c) n) []
-  r-swap  : ∀ {E A B} {e : MV E} {a : MV A} {b : MV B} {n} → Run ds lswap e (mpair a b) n (gives (mpair b a) n) []
   r-dup   : ∀ {E A} {e : MV E} {v : MV A} {n} → Run ds dup e v n (gives (mpair v (fst (copy v n))) (fst (snd (copy v n)))) (snd (snd (copy v n)))
   r-drop  : ∀ {E A} {e : MV E} {v : MV A} {n} → Run ds drop e v n (gives mone n) (freeAll v)
-  r-inl   : ∀ {E A B} {e : MV E} {a : MV A} {n} → Run ds (linl {A = A} {B = B}) e a n (gives (minl a) n) []
-  r-inr   : ∀ {E A B} {e : MV E} {b : MV B} {n} → Run ds (linr {A = A} {B = B}) e b n (gives (minr b) n) []
   r-case₁ : ∀ {E A B C} {f : Tm Γ E A C} {g : Tm Γ E B C} {e a o n t}
           → Run ds f e a n o t → Run ds (lcase f g) e (minl a) n o t
   r-case₂ : ∀ {E A B C} {f : Tm Γ E A C} {g : Tm Γ E B C} {e b o n t}
           → Run ds g e b n o t → Run ds (lcase f g) e (minr b) n o t
-  r-dist₁ : ∀ {E X A B} {e : MV E} {x : MV X} {a : MV A} {n}
-          → Run ds (ldist {B = B}) e (mpair x (minl a)) n (gives (minl (mpair x a)) n) []
-  r-dist₂ : ∀ {E X A B} {e : MV E} {x : MV X} {b : MV B} {n}
-          → Run ds (ldist {A = A}) e (mpair x (minr b)) n (gives (minr (mpair x b)) n) []
   r-In    : ∀ {E F} {e : MV E} {v : MV (LF∙ F (μt F))} {n}
           → Run ds (lIn {F = F}) e v n (gives (mmu (szμ F , n) v) (suc n)) (alloc (szμ F , n) ∷ [])
   r-Outμ  : ∀ {E F} {e : MV E} {v : MV (LF∙ F (μt F))} {i n} → Run ds (lOutμ {F = F}) e (mmu i v) n (gives v n) (free i ∷ [])
-  -- ★ D424: building a closure is tagging its environment: no event (D425:
-  -- likewise the seeds of a layer, which is building a ν, or observing one)
-  r-clo   : ∀ {E F l k g X A B} {p : Γ ∋[ l ] sg k g X A B} {e : MV E} {x : MV (LF∙ F X)} {n}
-          → Run ds (lclo F p) e x n (gives (tag F x) n) []
   -- applying one calls its label's body, over the body's own prefix of the
   -- table, with the environment and the argument (the body owns both)
   r-app   : ∀ {E l g X A B Δ} {p : Γ ∋[ l ] sg once g X A B} {ds′ : Defs Δ} {b : LTm Δ (X ⊗t A) B}
@@ -295,7 +300,6 @@ data Run {Γ} ds where
           → Run ds (lunf {F = F} {S}) e p n (gives (mnu (szν F S , n) p) (suc n)) (alloc (szν F S , n) ∷ [])
   r-nout  : ∀ {E F S} {e : MV E} {i} {p : MV (Coalg F S ⊗t S)} {o n t}
           → Run ds (obsT F S) mone p n o t → Run ds (lout {F = F}) e (mnu i p) n o (free i ∷ t)
-  r-const : ∀ {E b} {v : Lit b} {e : MV E} {n} → Run ds (lconst v) e mone n (gives (mbase (lit v)) n) []
   -- ★ A11, B1.2: a SigOp follows its contract's block (`opF`): its calls are
   -- events, each answered as the world chooses; it gives a flat value (no
   -- cell), or a halting op ends the run
@@ -333,6 +337,22 @@ data RunMap {Γ} ds {E} {A} F alg e where
 data Next {Γ} ds f φ e where
   done  : ∀ {b n} → Next ds f φ e (minl b) n (gives b n) []
   again : ∀ {a o n t} → Run ds (liter f φ) e a n o t → Next ds f φ e (minr a) n o t
+
+-- the moves under their old rules' names (D508)
+pattern r-id    = r-move mv-id
+pattern r-ρ     = r-move mv-ρ
+pattern r-ρ⁻    = r-move mv-ρ⁻
+pattern r-λ     = r-move mv-λ
+pattern r-λ⁻    = r-move mv-λ⁻
+pattern r-α     = r-move mv-α
+pattern r-α⁻    = r-move mv-α⁻
+pattern r-swap  = r-move mv-swap
+pattern r-inl   = r-move mv-inl
+pattern r-inr   = r-move mv-inr
+pattern r-dist₁ = r-move mv-dist₁
+pattern r-dist₂ = r-move mv-dist₂
+pattern r-clo   = r-move mv-clo
+pattern r-const = r-move mv-const
 
 ------------------------------------------------------------------------
 -- 4. SOUNDNESS: a run is a path through the term's meaning.
@@ -581,31 +601,35 @@ sound-map : ∀ {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {G x n o t} →
 rb-++ : ∀ {X} {b : T (X ⊎ T∞ X)} {r : Res X} t₁ t₂ → RB b (ios t₁ ++ ios t₂) r → RB b (ios (t₁ ++ t₂)) r
 rb-++ {b = b} {r} t₁ t₂ = subst (λ z → RB b z r) (sym (ios-++ t₁ t₂))
 
+sound-mv : ∀ {E A B} {f : Tm Γ E A B} {e : MV E} {v w} → Move f v w → RB (block (Lᶜ ⟦ ds ⟧D f (er e) (er v))) [] (erO (gives w 0))
+sound-mv mv-id = b-ret
+sound-mv mv-ρ    = b-ret
+sound-mv mv-ρ⁻   = b-ret
+sound-mv mv-λ    = b-ret
+sound-mv mv-λ⁻   = b-ret
+sound-mv mv-α    = b-ret
+sound-mv mv-α⁻   = b-ret
+sound-mv mv-swap = b-ret
+sound-mv mv-inl  = b-ret
+sound-mv mv-dist₁ = b-ret
+sound-mv mv-dist₂ = b-ret
+sound-mv mv-inr  = b-ret
+sound-mv (mv-clo {F = F} {x = x}) = ret-eq (tag-er F x) refl
+sound-mv mv-const = b-ret
+
 sound : ∀ {E A B} {f : Tm Γ E A B} {e v o n t} → Run ds f e v n o t → RB (block (Lᶜ ⟦ ds ⟧D f (er e) (er v))) (ios t) (erO o)
-sound r-id = b-ret
+sound (r-move {e = e} π) = sound-mv {e = e} π
 sound (r-∘ {t₁ = t₁} {t₂} rg (go-on rf)) = rb-++ t₁ t₂ (bind-ret (sound rg) (sound rf))
 sound (r-∘ {t₁ = t₁} {t₂} rg stopped)    = rb-++ t₁ t₂ (++[] (bind-end (sound rg)))
 sound (r-⊗ {t₁ = t₁} {t₂} rf (go-on (fm-gives rg))) = rb-++ t₁ t₂ (bind-ret (sound rf) (fmap-ret (sound rg)))
 sound (r-⊗ {t₁ = t₁} {t₂} rf (go-on (fm-stop rg)))  = rb-++ t₁ t₂ (bind-ret (sound rf) (bind-end (sound rg)))
 sound (r-⊗ {t₁ = t₁} {t₂} rf stopped)              = rb-++ t₁ t₂ (++[] (bind-end (sound rf)))
-sound r-ρ    = b-ret
-sound r-ρ⁻   = b-ret
-sound r-λ    = b-ret
-sound r-λ⁻   = b-ret
-sound r-α    = b-ret
-sound r-α⁻   = b-ret
-sound r-swap = b-ret
 sound (r-dup {v = v} {n}) = ret-eq (cong (er v ,_) (copy-er v n)) (ios-copy v n)
 sound (r-drop {v = v}) = ret-eq refl (ios-freeAll v)
-sound r-inl  = b-ret
-sound r-dist₁ = b-ret
-sound r-dist₂ = b-ret
-sound r-inr  = b-ret
 sound (r-case₁ r) = sound r
 sound (r-case₂ r) = sound r
 sound r-In   = b-ret
 sound (r-Outμ {F = F} {v = v}) = ret-eq (sym (coh⁻¹∘coh F (μt F) (er v))) refl
-sound (r-clo {F = F} {x = x}) = ret-eq (tag-er F x) refl
 sound (r-app {g = g} {ds′ = ds′} {b = b} {γ = γ} {x = x} {a = a} {o = o} {t = t} q r) =
   subst (λ m → RB (block (up g m)) (ios t) (erO o)) (sym (lookup-look q (er x) (er a)))
         (up-Lg g ⟦ ds′ ⟧D b γ tt (er x , er a) (sound r))
@@ -652,7 +676,6 @@ sound (r-evω {g = g} {X = X} {B = B} {ds′ = ds′} {b = b} {γ = γ} {x = x} 
 sound r-unf = b-ret
 sound {ds = ds} (r-nout {E = E} {F} {S} {e = e} {p = p} r) =
   RB-Bl (block≈ (obs-coh ⟦ ds ⟧D F S (fst (er p)) (snd (er p)) {E} (er e))) (sound r)
-sound r-const = b-ret
 sound (r-op {s = s} {y = y} p) = subst (λ z → RB _ _ (returns z)) (sym (er-mvF (scod s) y)) (op-ret p)
 sound (r-opend p) = op-halt p
 sound (r-iter {t₁ = t₁} {t₂} r (go-on done))       = rb-++ t₁ t₂ (++[] (iter-done (sound r)))
@@ -728,28 +751,32 @@ tag-sized (G ⊗f H) (mpair x x′) (z , z′) = (tag-sized G x z , tag-sized H 
 sized-map : ∀ {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {G x n y n′ t}
           → RunMap ds F alg e G x n (gives y n′) t → Sized e → Sized x → Sized y
 
+sized-mv : ∀ {E A B} {f : Tm Γ E A B} {v w} → Move f v w → Sized v → Sized w
+sized-mv mv-id sv = sv
+sized-mv mv-ρ (sa , _) = sa
+sized-mv mv-ρ⁻ sa = (sa , tt)
+sized-mv mv-λ (_ , sa) = sa
+sized-mv mv-λ⁻ sa = (tt , sa)
+sized-mv mv-α ((sa , sb) , sc) = (sa , (sb , sc))
+sized-mv mv-α⁻ (sa , (sb , sc)) = ((sa , sb) , sc)
+sized-mv mv-swap (sa , sb) = (sb , sa)
+sized-mv mv-inl sv = sv
+sized-mv mv-dist₁ sv = sv
+sized-mv mv-dist₂ sv = sv
+sized-mv mv-inr sv = sv
+sized-mv (mv-clo {F = F} {x = x}) sv = tag-sized F x sv
+sized-mv mv-const sv = tt
+
 sized : ∀ {E A B} {f : Tm Γ E A B} {e v w n n′ t} → Run ds f e v n (gives w n′) t → Sized e → Sized v → Sized w
-sized r-id se sv = sv
+sized (r-move π) se sv = sized-mv π sv
 sized (r-∘ rg (go-on rf)) se sv = sized rf se (sized rg se sv)
 sized (r-⊗ rf (go-on (fm-gives rg))) se (sa , sc) = (sized rf se sa , sized rg se sc)
-sized r-ρ se (sa , _) = sa
-sized r-ρ⁻ se sa = (sa , tt)
-sized r-λ se (_ , sa) = sa
-sized r-λ⁻ se sa = (tt , sa)
-sized r-α se ((sa , sb) , sc) = (sa , (sb , sc))
-sized r-α⁻ se (sa , (sb , sc)) = ((sa , sb) , sc)
-sized r-swap se (sa , sb) = (sb , sa)
 sized (r-dup {v = v} {n}) se sv = (sv , copy-sized v n)
 sized r-drop se sv = tt
-sized r-inl se sv = sv
-sized r-dist₁ se sv = sv
-sized r-dist₂ se sv = sv
-sized r-inr se sv = sv
 sized (r-case₁ r) se sv = sized r se sv
 sized (r-case₂ r) se sv = sized r se sv
 sized r-In se sv = (refl , sv)
 sized r-Outμ se (_ , sv) = sv
-sized (r-clo {F = F} {x = x}) se sv = tag-sized F x sv
 sized (r-app q r) se (sx , sa) = sized r tt (sx , sa)
 sized (r-cata w rm (go-on ra)) se (_ , sv) = sized ra se (sized-map rm se sv)
 sized (r-cata-reuse rm (go-on (fm-gives rg))) se (p , sv) = (p , sized rg se (sized-map rm se sv))
@@ -772,7 +799,6 @@ sized (r-bevᶜ r) (_ , sx) sv = sized r sx sv
 sized (r-evωᶜ r) se ((_ , sx) , sa) = sized r tt (sx , sa)
 sized r-unf se sp = (refl , sp)
 sized (r-nout r) se (_ , sp) = sized r tt sp
-sized r-const se sv = tt
 sized (r-op {s = s} {y = y} _) se sv = mvF-sized (scod s) y
 sized (r-iter r (go-on done)) se sv = sized r se sv
 sized (r-iter r (go-on (again rn))) se sv = sized rn se (sized r se sv)
@@ -1249,27 +1275,15 @@ mono-map : ∀ {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {G x n y n′ t}
 below-map : ∀ {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {G x n y n′ t} → RunMap ds F alg e G x n (gives y n′) t → Below x n → Below y n′
 
 mono : ∀ {E A B} {f : Tm Γ E A B} {e v w n n′ t} → Run ds f e v n (gives w n′) t → n ≤ n′
-mono r-id          = ≤-refl
+mono (r-move _)   = ≤-refl
 mono (r-∘ rg (go-on rf))   = ≤-trans (mono rg) (mono rf)
 mono (r-⊗ rf (go-on (fm-gives rg)))   = ≤-trans (mono rf) (mono rg)
-mono r-ρ           = ≤-refl
-mono r-ρ⁻          = ≤-refl
-mono r-λ           = ≤-refl
-mono r-λ⁻          = ≤-refl
-mono r-α           = ≤-refl
-mono r-α⁻          = ≤-refl
-mono r-swap        = ≤-refl
 mono (r-dup {v = v} {n}) = copy-mono v n
 mono r-drop        = ≤-refl
-mono r-inl         = ≤-refl
-mono r-dist₁       = ≤-refl
-mono r-dist₂       = ≤-refl
-mono r-inr         = ≤-refl
 mono (r-case₁ r)   = mono r
 mono (r-case₂ r)   = mono r
 mono r-In          = n≤1+n _
 mono r-Outμ        = ≤-refl
-mono r-clo         = ≤-refl
 mono (r-app q r)   = mono r
 mono (r-cata w rm (go-on ra)) = ≤-trans (mono-map rm) (mono ra)
 mono (r-cata-reuse rm (go-on (fm-gives rg))) = ≤-trans (mono-map rm) (mono rg)
@@ -1292,7 +1306,6 @@ mono (r-bevᶜ r)    = mono r
 mono (r-evωᶜ r)    = mono r
 mono r-unf         = n≤1+n _
 mono (r-nout r)    = mono r
-mono r-const       = ≤-refl
 mono (r-op _)      = ≤-refl
 mono (r-iter r (go-on done))    = mono r
 mono (r-iter r (go-on (again rn))) = ≤-trans (mono r) (mono rn)
@@ -1306,30 +1319,35 @@ mono-map (m-inl (fm-gives r))     = mono-map r
 mono-map (m-inr (fm-gives r))     = mono-map r
 mono-map (m-pair r (go-on (fm-gives r′))) = ≤-trans (mono-map r) (mono-map r′)
 
+-- ★ D508: a move keeps the value's cells
+cnt-mv : ∀ {E A B} {f : Tm Γ E A B} {v w} → Move f v w → ∀ i → cnt v i ≡ cnt w i
+cnt-mv mv-id i = refl
+cnt-mv (mv-ρ {a = a}) i = +0 (cnt a i)
+cnt-mv (mv-ρ⁻ {a = a}) i = sym (+0 (cnt a i))
+cnt-mv mv-λ i = refl
+cnt-mv mv-λ⁻ i = refl
+cnt-mv (mv-α {a = a} {b} {c}) i = assoc (cnt a i) (cnt b i) (cnt c i)
+cnt-mv (mv-α⁻ {a = a} {b} {c}) i = sym (assoc (cnt a i) (cnt b i) (cnt c i))
+cnt-mv (mv-swap {a = a} {b}) i = comm (cnt a i) (cnt b i)
+cnt-mv mv-inl i = refl
+cnt-mv mv-inr i = refl
+cnt-mv mv-dist₁ i = refl
+cnt-mv mv-dist₂ i = refl
+cnt-mv (mv-clo {F = F} {x = x}) i = sym (cnt-tag F x i)
+cnt-mv mv-const i = refl
+
 below : ∀ {E A B} {f : Tm Γ E A B} {e v w n n′ t} → Run ds f e v n (gives w n′) t → Below v n → Below w n′
-below r-id b = b
+below (r-move π) b i le = trans (sym (cnt-mv π i)) (b i le)
 below (r-∘ rg (go-on rf)) b = below rf (below rg b)
 below (r-⊗ {a = a} {c = c} rf (go-on (fm-gives rg))) b i le =
   cong₂ _+_ (below rf (λ j l → +≡0ˡ (cnt a j) (cnt c j) (b j l)) i (≤-trans (mono rg) le))
             (below rg (λ j l → +≡0ʳ (cnt a j) (cnt c j) (b j (≤-trans (mono rf) l))) i le)
-below (r-ρ {a = a}) b i le = +≡0ˡ (cnt a i) 0 (b i le)
-below r-ρ⁻ b i le = trans (+0 _) (b i le)
-below r-λ b = b
-below r-λ⁻ b = b
-below (r-α {a = a} {b = bb} {c = c}) b i le = trans (sym (assoc (cnt a i) (cnt bb i) (cnt c i))) (b i le)
-below (r-α⁻ {a = a} {b = bb} {c = c}) b i le = trans (assoc (cnt a i) (cnt bb i) (cnt c i)) (b i le)
-below (r-swap {a = a} {b = bb}) b i le = trans (comm (cnt bb i) (cnt a i)) (b i le)
 below (r-dup {v = v} {n}) b i le = cong₂ _+_ (b i (≤-trans (copy-mono v n) le)) (copy-below v n i le)
 below r-drop b i le = refl
-below r-inl b = b
-below r-dist₁ b = b
-below r-dist₂ b = b
-below r-inr b = b
 below (r-case₁ r) b = below r b
 below (r-case₂ r) b = below r b
 below (r-In {n = n}) b i le = cong₂ _+_ (δ-fresh le) (b i (≤-trans (n≤1+n n) le))
 below (r-Outμ {v = v} {i = j}) b i le = +≡0ʳ (δ j i) (cnt v i) (b i le)
-below (r-clo {F = F} {x = x}) b i le = trans (cnt-tag F x i) (b i le)
 below (r-app q r) b = below r b
 below (r-cata {i = j} {v} w rm (go-on ra)) b = below ra (below-map rm (λ i le → +≡0ʳ (δ j i) (cnt v i) (b i le)))
 below (r-cata-reuse {i = j} {v} rm (go-on (fm-gives rg))) b i le =
@@ -1362,7 +1380,6 @@ below (r-evωᶜ {i = j} {x} {a} r) b =
 below (r-bevᶜ r) b = below r b
 below (r-unf {n = n}) b i le = cong₂ _+_ (δ-fresh le) (b i (≤-trans (n≤1+n n) le))
 below (r-nout {i = j} {p} r) b = below r (λ k le → +≡0ʳ (δ j k) (cnt p k) (b k le))
-below r-const b i le = refl
 below (r-op {s = s} {y = y} _) b i le = cnt-flat (scod s) (mvF (scod s) y) i
 below (r-iter r (go-on done)) b = below r b
 below (r-iter r (go-on (again rn))) b = below rn (below r b)

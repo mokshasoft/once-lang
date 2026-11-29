@@ -33,7 +33,7 @@ module Once.LinCore.Spends
 open import Once.LinCore.Core fmt using (_⊕t_; Blk; Defs; LF∙; Sig; Tm; liter; sdom; toF; ⌜_⌝; module Blk; module Defs; module Sig; module Tm)
 open import Once.LinCore.Flat using (Base)
 open import Once.LinCore.NbEPLinCore fmt ans using (opF)
-open import Once.LinCore.Events fmt ans bw using (now; late; OpPath; Outcome; Run; RunMap; Why; again; done; ds; er; exhausted; fm-gives; fm-stop; gives; go-on; halted; m-b; m-id; m-inl; m-inr; m-one; m-pair; m-μ; r-In; r-Outμ; r-app; r-bapp; r-bev; r-lamωᶜ; r-bevᶜ; r-evωᶜ; r-evω; r-caseE₁; r-caseE₂; r-case₁; r-case₂; r-cata; r-cata-reuse; r-clo; r-const; r-copy; r-cut; r-drop; r-dup; r-ev; r-exh; r-fst; r-id; r-inl; r-inr; r-iter; r-lam; r-lamω; r-lend; r-lift; r-nout; r-op; r-opend; r-out; r-snd; r-swap; r-dist₁; r-dist₂; r-tmp; r-unf; r-α; r-α⁻; r-λ; r-λ⁻; r-ρ; r-ρ⁻; r-∘; r-⊗; stop; stopped; Γ; module OpPath; module Outcome; module Run; module RunMap; module Why)
+open import Once.LinCore.Events fmt ans bw using (now; late; r-move; OpPath; Outcome; Run; RunMap; Why; again; done; ds; er; exhausted; fm-gives; fm-stop; gives; go-on; halted; m-b; m-id; m-inl; m-inr; m-one; m-pair; m-μ; r-In; r-Outμ; r-app; r-bapp; r-bev; r-lamωᶜ; r-bevᶜ; r-evωᶜ; r-evω; r-caseE₁; r-caseE₂; r-case₁; r-case₂; r-cata; r-cata-reuse; r-clo; r-const; r-copy; r-cut; r-drop; r-dup; r-ev; r-exh; r-fst; r-id; r-inl; r-inr; r-iter; r-lam; r-lamω; r-lend; r-lift; r-nout; r-op; r-opend; r-out; r-snd; r-swap; r-dist₁; r-dist₂; r-tmp; r-unf; r-α; r-α⁻; r-λ; r-λ⁻; r-ρ; r-ρ⁻; r-∘; r-⊗; stop; stopped; Γ; module OpPath; module Outcome; module Run; module RunMap; module Why)
 open import Once.LinCore.Values fmt bw using (MV; Trace; module MV)
 open import Data.Unit using (tt)
 open import Data.Product using (_,_; proj₁; proj₂)
@@ -292,23 +292,11 @@ module Budget (Cut : ∀ {s : Sig} {x : MV ⌜ sdom s ⌝} {t} → OpPath (opF s
     spends-plain r-exh () u
     spends-plain (r-cut r q) () u
     spends-plain (r-tmp r w p) s u = spends-plain r s u
-    spends-plain r-id s u = tt
-    spends-plain r-ρ s u = tt
-    spends-plain r-ρ⁻ s u = tt
-    spends-plain r-λ s u = tt
-    spends-plain r-λ⁻ s u = tt
-    spends-plain r-α s u = tt
-    spends-plain r-α⁻ s u = tt
-    spends-plain r-swap s u = tt
-    spends-plain r-dist₁ s u = tt
-    spends-plain r-dist₂ s u = tt
+    spends-plain (r-move _) s u = tt
     spends-plain r-dup s u = tt
     spends-plain r-drop s u = tt
-    spends-plain r-inl s u = tt
-    spends-plain r-inr s u = tt
     spends-plain r-In s u = tt
     spends-plain r-Outμ s u = tt
-    spends-plain r-clo s u = tt
     spends-plain r-copy s u = tt
     spends-plain r-lam s u = tt
     spends-plain r-lamω s u = tt
@@ -317,7 +305,6 @@ module Budget (Cut : ∀ {s : Sig} {x : MV ⌜ sdom s ⌝} {t} → OpPath (opF s
     spends-plain r-lamωᶜ s u = tt
     spends-plain (r-evω r) s u = spends-plain r s u
     spends-plain r-unf s u = tt
-    spends-plain r-const s u = tt
     spends-plain (r-op p) s u = tt
     spends-plain (r-opend {w = halted} p) s u = tt
     spends-plain (r-opend {w = exhausted} p) s ()
@@ -377,29 +364,16 @@ module Budget (Cut : ∀ {s : Sig} {x : MV ⌜ sdom s ⌝} {t} → OpPath (opF s
         spends-uncut r-exh () u
         spends-uncut (r-cut r q) () u
         spends-uncut (r-tmp r w p) s u = spends-uncut r s u
-        spends-uncut r-id s u = tt
-        spends-uncut r-ρ s u = tt
-        spends-uncut r-ρ⁻ s u = tt
-        spends-uncut r-λ s u = tt
-        spends-uncut r-λ⁻ s u = tt
-        spends-uncut r-α s u = tt
-        spends-uncut r-α⁻ s u = tt
-        spends-uncut r-swap s u = tt
-        spends-uncut r-dist₁ s u = tt
-        spends-uncut r-dist₂ s u = tt
+        spends-uncut (r-move _) s u = tt
         spends-uncut r-dup s u = tt
         spends-uncut r-drop s u = tt
-        spends-uncut r-inl s u = tt
-        spends-uncut r-inr s u = tt
         spends-uncut r-In s u = tt
         spends-uncut r-Outμ s u = tt
-        spends-uncut r-clo s u = tt
         spends-uncut r-copy s u = tt
         spends-uncut r-lam s u = tt
         spends-uncut r-lamω s u = tt
         spends-uncut r-lamωᶜ s u = tt
         spends-uncut r-unf s u = tt
-        spends-uncut r-const s u = tt
         spends-uncut (r-op p) s u = tt
         spends-uncut (r-opend {w = halted} p) s u = tt
         spends-uncut (r-opend {s = s} {x = x} {w = exhausted} p) (c , _) m = no-cut {s = s} {x = x} {p = p} c m
@@ -474,29 +448,16 @@ module Budget (Cut : ∀ {s : Sig} {x : MV ⌜ sdom s ⌝} {t} → OpPath (opF s
     spent-rounds r-exh ()
     spent-rounds (r-cut r q) ()
     spent-rounds (r-tmp r w p) s = spent-rounds r s
-    spent-rounds r-id s = same s
-    spent-rounds r-ρ s = same s
-    spent-rounds r-ρ⁻ s = same s
-    spent-rounds r-λ s = same s
-    spent-rounds r-λ⁻ s = same s
-    spent-rounds r-α s = same s
-    spent-rounds r-α⁻ s = same s
-    spent-rounds r-swap s = same s
-    spent-rounds r-dist₁ s = same s
-    spent-rounds r-dist₂ s = same s
+    spent-rounds (r-move _) s = same s
     spent-rounds r-dup s = same s
     spent-rounds r-drop s = same s
-    spent-rounds r-inl s = same s
-    spent-rounds r-inr s = same s
     spent-rounds r-In s = same s
     spent-rounds r-Outμ s = same s
-    spent-rounds r-clo s = same s
     spent-rounds r-copy s = same s
     spent-rounds r-lam s = same s
     spent-rounds r-lamω s = same s
     spent-rounds r-lamωᶜ s = same s
     spent-rounds r-unf s = same s
-    spent-rounds r-const s = same s
     spent-rounds (r-op p) s = same s
     spent-rounds (r-opend {w = halted} p) s = same s
     spent-rounds (r-opend {w = exhausted} p) (_ , s) = same s
@@ -564,28 +525,15 @@ module Budget (Cut : ∀ {s : Sig} {x : MV ⌜ sdom s ⌝} {t} → OpPath (opF s
     cut-zero r-exh () u e
     cut-zero (r-cut r q) () u e
     cut-zero (r-tmp r w p) s u e = cut-zero r s u e
-    cut-zero r-id s u ()
-    cut-zero r-ρ s u ()
-    cut-zero r-ρ⁻ s u ()
-    cut-zero r-λ s u ()
-    cut-zero r-λ⁻ s u ()
-    cut-zero r-α s u ()
-    cut-zero r-α⁻ s u ()
-    cut-zero r-swap s u ()
-    cut-zero r-dist₁ s u ()
-    cut-zero r-dist₂ s u ()
+    cut-zero (r-move _) s u ()
     cut-zero r-dup s u ()
     cut-zero r-drop s u ()
-    cut-zero r-inl s u ()
-    cut-zero r-inr s u ()
     cut-zero r-In s u ()
     cut-zero r-Outμ s u ()
-    cut-zero r-clo s u ()
     cut-zero r-copy s u ()
     cut-zero r-lam s u ()
     cut-zero r-lamω s u ()
     cut-zero r-unf s u ()
-    cut-zero r-const s u ()
     cut-zero (r-op p) s u ()
     cut-zero (r-opend {w = halted} p) s u ()
     cut-zero (r-opend {w = exhausted} p) s () e

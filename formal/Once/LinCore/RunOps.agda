@@ -256,7 +256,7 @@ module _ (D : Sig → Set) where
     run-ok {ds = ds} (r-case₂ {f = f} {g = g} r) (tf , td) ek vk = run-ok r (okʳ {tmGot ds f} {tmGot ds g} tf , td) ek vk
     run-ok r-In _ ek vk = tt , vk
     run-ok r-Outμ _ ek vk = tt , vk
-    run-ok (r-clo {F = F} {x = x}) _ ek vk = tt , tag-ok F x vk
+    run-ok (r-move (mv-clo {F = F} {x = x})) _ ek vk = tt , tag-ok F x vk
     run-ok (r-app {b = b} q r) (_ , td) ek (vx , va) =
       let (td′ , tb) = look-ok q td in run-ok r (tb , td′) tt (vx , va)
     run-ok {ds = ds} (r-cata {F = F} {alg = alg} _ rm (go-on ra)) (tf , td) ek vk =

@@ -153,7 +153,7 @@ module Keep (U : Univ) where
   prim-in r-inr p b              = b
   prim-in r-In  p v              = v
   prim-in r-Outμ p v             = v
-  prim-in (r-clo {F = F} {x = x}) p v = tag-in F x v
+  prim-in (r-move (mv-clo {F = F} {x = x})) p v = tag-in F x v
   prim-in r-lam  p v             = p , v
   prim-in r-lamω p v             = p , v
   prim-in r-lamωᶜ p v            = p , v
