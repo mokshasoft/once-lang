@@ -78,9 +78,10 @@ open import Once.IR.Semantics.Trace using (T; ret; call; halt; CallOp; HaltOp)
 open import Once.IR.Semantics.Iterative using (T∞; return∞; bindBlock; iterBlock)
 open import Once.LinCore.NbEPLinCore fmt ans
 open Sem using (Lᶜ; travC; Lg)
-open import Once.LinCore.Bisim fmt ans using (Bl; ≈ret; ≈step; ≈call; ≈halt; module _≈_; pair-drop; ownω-≈)
+open import Once.LinCore.Bisim fmt ans using (≈-trans; Bl; ≈ret; ≈step; ≈call; ≈halt; module _≈_; pair-drop; ownω-≈)
 open _≈_ using (block≈)
 open import Once.LinCore.Grade fmt ans using (blk-coh; obs-coh)
+open import Once.LinCore.TableFree fmt ans using (obs-den)
 open import Once.LinCore.Values fmt bw
 
 -- ★ D424: every statement is over the program's label table `ds`
@@ -253,8 +254,9 @@ data Call {Γ : Cx} (ds : Defs Γ) : ∀ {E A B Δ E′ A′} → Tm Γ E A B �
           → Call ds (levω {g = g}) e (mpair (mfn i (cωᶜ ds′ b₀ γ) x) a) ds′ b₀ mone (mpair x a) (free i ∷ [])
   cl-evω  : ∀ {E g X A B Δ} {ds′ : Defs Δ} {b : Tm Δ X A B} {γ : Gd g b} {e : MV E} {i x a}
           → Call ds (levω {g = g}) e (mpair (mfn i (cω ds′ b γ) x) a) ds′ (ownω b) mone (mpair x a) (free i ∷ [])
+  -- D512: a ν is observed at the EMPTY table (D442: its meaning is the same at any)
   cl-nout : ∀ {E F S} {e : MV E} {i} {p : MV (Coalg F S ⊗t S)}
-          → Call ds (lout {F = F}) e (mnu i p) ds (obsT F S) mone p (free i ∷ [])
+          → Call ds (lout {F = F}) e (mnu i p) ε (obsT F S) mone p (free i ∷ [])
 
 data Run {Γ : Cx} (ds : Defs Γ) : ∀ {E A B} → Tm Γ E A B → MV E → MV A → ℕ → Outcome B → Trace → Set
 
@@ -715,7 +717,7 @@ sound-call (cl-evωᶜ {g = g} {ds′ = ds′} {b₀ = b₀} {γ = γ} {x = x} {
 sound-call (cl-evω {g = g} {ds′ = ds′} {b = b} {γ = γ} {x = x} {a = a}) rb =
   up-Lg g ⟦ ds′ ⟧D b γ (er x) (er a) (RB-Bl (block≈ (ownω-≈ ⟦ ds′ ⟧D b (er x) (er a))) rb)
 sound-call {ds = ds} (cl-nout {E = E} {F} {S} {e = e} {p = p}) rb =
-  RB-Bl (block≈ (obs-coh ⟦ ds ⟧D F S (fst (er p)) (snd (er p)) {E} (er e))) rb
+  RB-Bl (block≈ (≈-trans (obs-den ⟦ ε ⟧D ⟦ ds ⟧D F S (er p)) (obs-coh ⟦ ds ⟧D F S (fst (er p)) (snd (er p)) {E} (er e)))) rb
 
 -- ★ D508: a leaf shows the world nothing; nor does a view's or a call's own
 -- prefix (a cell read or freed), so its run shows what its sub-run shows

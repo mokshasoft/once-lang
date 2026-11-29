@@ -51,7 +51,7 @@ open import Once.LinCore.NbEPLinCore fmt ans
 open Sem using (Lᶜ; travC; Lg)
 open import Once.LinCore.Events fmt ans bw
 open import Once.LinCore.Values fmt bw
-open import Once.LinCore.Bisim fmt ans using (_≈_; Bl; ≈ret; ≈step; ≈call; ≈halt; module _≈_; pair-drop; ownω-≈)
+open import Once.LinCore.Bisim fmt ans using (_≈_; ≈-trans; Bl; ≈ret; ≈step; ≈call; ≈halt; module _≈_; pair-drop; ownω-≈)
 open _≈_ using (block≈)
 open import Once.LinCore.Total fmt ans bw using (World; WTr)
 open import Once.LinCore.Spends fmt ans bw using (UnCut; UnCutM)
@@ -213,6 +213,7 @@ module S (ι : Interp) where
   cata-wtr late i o t₁ t₂ {h} wt =
     let (h₁ , w₁ , w₂) = wtr-split (t₁ ++ t₂) wt in subst (WTr Wι h (t₁ ++ t₂)) (sym (wtr-quiet-eq (lateFree i o) (late-quiet i o) w₂)) w₁
   open import Once.LinCore.Grade fmt ans using (blk-coh; obs-coh)
+  open import Once.LinCore.TableFree fmt ans using (obs-den)
 
   private
     evs-q : ∀ t → ios t ≡ [] → evsOf t ≡ []
@@ -323,7 +324,7 @@ module S (ι : Interp) where
     call-run (cl-evω {g = g} {ds′ = ds′} {b = b} {γ = γ} {x = x} {a = a}) k h =
       trans (up-run g ⟦ ds′ ⟧D b γ (er x) (er a) k h) (sym (run-≈ k (ownω-≈ ⟦ ds′ ⟧D b (er x) (er a)) h))
     call-run {ds = ds} (cl-nout {E = E} {F} {S} {e = e} {p = p}) k h =
-      sym (run-≈ k (obs-coh ⟦ ds ⟧D F S (proj₁ (er p)) (proj₂ (er p)) {E} (er e)) h)
+      sym (run-≈ k (≈-trans (obs-den ⟦ ε ⟧D ⟦ ds ⟧D F S (er p)) (obs-coh ⟦ ds ⟧D F S (proj₁ (er p)) (proj₂ (er p)) {E} (er e))) h)
 
   mutual
     soundₖ : ∀ {Γ} {ds : Defs Γ} {E A B} {f : Tm Γ E A B} {e v o n t} (r : Run ds f e v n o t) {k l}

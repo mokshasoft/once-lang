@@ -26151,3 +26151,25 @@ continuation carries the pending algebra steps. The first-free fold's simulation
 (count a 200000-element list) aborted before (a frame per element), now exits 64 in 0.03 s, 4.6 MB; 300000 runs,
 400000 runs out — as building and dropping the list alone does (`free-long-list` at 400000): the fold's only limit
 is now the cells' room. Counters (`Kone ⊕f Idf`) and other layers keep the recursion.
+
+**D511 (proposed — unattended, for the user's review) — ONE FOLD LOOP FOR EVERY LAYER `1 + G` THAT `LoopL`
+NAMES; the counter's layer `1 + Id` is the second.** Counters (Nat, fuel) matter beyond D507: D509's merge and meld
+are Nat folds over fuel. Rather than a second copy of the loop, `Image`'s loop is parameterized by its layer
+(`LoopL (Kone ⊕f G)`): a layer's own part is only its `inr` branches (`downInrᴵ`, `backInrᴵ`: a list's
+`inr (c , next)`, a counter's `inr next`, its carried layer `inr node`); entry, exits, base and the back round's
+free are shared. Likewise the simulation: `ImageSimLoop.Rounds` (shared rounds, `BackK`, `exitK`, `nilL`) and
+per layer only the cons rounds (`ListRounds`, `NatRounds`: `downCons`, `backCons`, `backL`); `ImageSimRun.lateSim`
+one function, a layer's own clauses its cons node's. `Keys`/`CopyCode`/`NoCell` take a clause per layer (their
+evidence is the code's shape). `Core.l-nat`, `loopP Idf = just l-nat`. Alternative weighed: a copy of the list's
+loop for counters (≈150 lines, a third layer a third copy). Test: `compiler/test/fold-long-nat.once` (a counter of
+200000 folded back to an Int).
+
+**D512 (proposed — unattended, for the user's review) — A ν IS OBSERVED AT THE EMPTY TABLE IN THE RUN, as in the
+image (D442's `kobs ε`).** `Events.cl-nout` ran the observation's body `obsT F S` at the caller's table while the
+image runs it at `ε`; `ImageSimRun.simTF` (with `rightTF`/`rightTFS`, a second copy of `simI` for table-free
+terms) bridged the two, and cost the module 21–27 s of coverage checking (every run rule unified against every
+`TF` former) — the module stood at 55 s before D511 and 62 s with it, over the cap. Now the rule observes at `ε`;
+its soundness is `TableFree.obs-den` (a table-free term means the same at every table, `tf-den`, by induction on
+`TF`: no former reads the table) composed with `Grade.obs-coh`; `Total` builds the observation's runs at `ε`;
+`simI` simulates the observation directly. `simTF`, `rightTF`, `rightTFS` and `ObsTable` (the run transport between
+tables, needed only for that bridge) are gone; `TF`, `rt` and `rt-obsT` moved to `LinCore.TableFree`.

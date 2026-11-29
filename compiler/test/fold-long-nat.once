@@ -1,0 +1,35 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+-- Plan 0.157 D511: A DEEP COUNTER IS FOLDED IN CONSTANT STACK. A loop builds the
+-- counter 200000 (a cell per successor), then a fold turns it back into an Int.
+-- A counter's layer `K Unit + Id` takes the same pointer-reversal loop as a
+-- list's (`Image.loopᴵ l-nat`), so the run's only limit is the cells' room.
+--
+-- Expected: exit code 64 (200000 mod 256).
+
+import I.Linux.Syscalls as S
+
+zeroI : Unit -> Int
+zeroI _ = 0
+
+inc : Int -> Int
+inc x = x + 1
+
+toInt : Mu (K Unit + Id) -> Int
+toInt = cata (case zeroI inc)
+
+stop : Int * Mu (K Unit + Id) -> Unit -> Int + Void
+stop p _ = inl (toInt (snd p) % 256)
+
+next : Int * Mu (K Unit + Id) -> Unit -> Void + Int * Mu (K Unit + Id)
+next p _ = inr (fst p - 1, In (inr (snd p)))
+
+step : Int * Mu (K Unit + Id) -> Int + Int * Mu (K Unit + Id)
+step p = case (next p) (stop p) (fst p == 0)
+
+build : Eff (Int * Mu (K Unit + Id)) Int
+build = ana step
+
+main : Eff Unit Void
+main = exit@S . (build . (\_ -> (200000, In (inl unit))))

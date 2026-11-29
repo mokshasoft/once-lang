@@ -366,40 +366,58 @@ freeᴵ (Nu F)       = nfree ⨾ end
 -- carried layer): `inr (c , node)` is the algebra on `inr (c , acc)`, then the node
 -- opened (freed, after its algebra step: `r-cata late`), its layer carried on; the
 -- first node's carried layer `inl unit` ends the loop.
-module _ {b : Base} where
+-- D511: one loop for every layer `1 + G` that `LoopL` names; a layer's own part is
+-- only the `inr` branches (`downInrᴵ`, `backInrᴵ`): for a list `inr (c , next)`, for
+-- a counter `inr next` (the carried layer `inr node`).
+module _ {G : LF} where
   private
-    Fl = Kone ⊕f (Kb b ⊗f Idf)
+    Fl = Kone ⊕f G
     Ll = LF∙ Fl (μt Fl)
-
-  downᴵ : ∀ {E} → Codeᴵ (E ∷ [] ∣ (μt Fl ⊗t Ll) ∷ []) (E ∷ [] ∣ (μt Fl ⊕t (μt Fl ⊗t Ll)) ∷ [])
-  downᴵ = unpair ⨾ xchg refl ⨾ swap ⨾
-          case (pair ⨾ prim ε lul ⨾ prim ε linl ⨾ end)
-               (unpair ⨾ swap ⨾ pair ⨾ pair ⨾ prim ε lassoc ⨾ unpair ⨾ swap ⨾ prim ε linr ⨾ swap ⨾ pair ⨾ prim ε linr ⨾ end)
 
   -- a back round after its algebra step: the node opened (freed), its layer carried on
   backKᴵ : ∀ {Γ} (ds : Defs Γ) {E A} → Codeᴵ (E ∷ [] ∣ A ∷ μt Fl ∷ []) (E ∷ [] ∣ (A ⊕t (A ⊗t Ll)) ∷ [])
   backKᴵ ds = swap ⨾ prim ds lOutμ ⨾ swap ⨾ pair ⨾ prim ε linr ⨾ end
 
-  backᴵ : ∀ {Γ} (ds : Defs Γ) {E A} → Tm Γ E (LF∙ Fl A) A → Codeᴵ (E ∷ [] ∣ (A ⊗t Ll) ∷ []) (E ∷ [] ∣ (A ⊕t (A ⊗t Ll)) ∷ [])
-  backᴵ ds alg = unpair ⨾ swap ⨾
-                 case (pair ⨾ prim ε lul ⨾ prim ε linl ⨾ end)
-                      (unpair ⨾ swap ⨾ pair ⨾ pair ⨾ prim ε lassoc ⨾ unpair ⨾ swap ⨾ prim ε linr ⨾ compᴵ ds alg (backKᴵ ds))
+  -- DOWN at a node whose old layer is `inr p` (the rewired node under it): the next state
+  downInrᴵ : ∀ {E} → LoopL Fl → Codeᴵ (E ∷ [] ∣ LF∙ G (μt Fl) ∷ μt Fl ∷ []) (E ∷ [] ∣ (μt Fl ⊕t (μt Fl ⊗t Ll)) ∷ [])
+  downInrᴵ l-list = unpair ⨾ swap ⨾ pair ⨾ pair ⨾ prim ε lassoc ⨾ unpair ⨾ swap ⨾ prim ε linr ⨾ swap ⨾ pair ⨾ prim ε linr ⨾ end
+  downInrᴵ l-nat  = swap ⨾ prim ε linr ⨾ swap ⨾ pair ⨾ prim ε linr ⨾ end
+
+  -- BACK at a carried layer `inr p` (the accumulator under it): the algebra on `inr` of
+  -- the accumulator in the node's place, the node under it
+  backInrᴵ : ∀ {Γ} → LoopL Fl → (ds : Defs Γ) → ∀ {E A} → Tm Γ E (LF∙ Fl A) A
+           → Codeᴵ (E ∷ [] ∣ LF∙ G (μt Fl) ∷ A ∷ []) (E ∷ [] ∣ (A ⊕t (A ⊗t Ll)) ∷ [])
+  backInrᴵ l-list ds alg = unpair ⨾ swap ⨾ pair ⨾ pair ⨾ prim ε lassoc ⨾ unpair ⨾ swap ⨾ prim ε linr ⨾ compᴵ ds alg (backKᴵ ds)
+  backInrᴵ l-nat  ds alg = swap ⨾ prim ε linr ⨾ compᴵ ds alg (backKᴵ ds)
+
+  downᴵ : ∀ {E} → LoopL Fl → Codeᴵ (E ∷ [] ∣ (μt Fl ⊗t Ll) ∷ []) (E ∷ [] ∣ (μt Fl ⊕t (μt Fl ⊗t Ll)) ∷ [])
+  downᴵ l = unpair ⨾ xchg refl ⨾ swap ⨾ case (pair ⨾ prim ε lul ⨾ prim ε linl ⨾ end) (downInrᴵ l)
+
+  backᴵ : ∀ {Γ} → LoopL Fl → (ds : Defs Γ) → ∀ {E A} → Tm Γ E (LF∙ Fl A) A → Codeᴵ (E ∷ [] ∣ (A ⊗t Ll) ∷ []) (E ∷ [] ∣ (A ⊕t (A ⊗t Ll)) ∷ [])
+  backᴵ l ds alg = unpair ⨾ swap ⨾ case (pair ⨾ prim ε lul ⨾ prim ε linl ⨾ end) (backInrᴵ l ds alg)
 
   -- after the base's algebra step: the base node opened (freed), the back loop
-  baseKᴵ : ∀ {Γ} (ds : Defs Γ) {E A} → Tm Γ E (LF∙ Fl A) A → Codeᴵ (E ∷ [] ∣ A ∷ μt Fl ∷ []) (E ∷ [] ∣ A ∷ [])
-  baseKᴵ ds alg = swap ⨾ prim ds lOutμ ⨾ swap ⨾ pair ⨾ loop (backᴵ ds alg) ⨾ end
+  baseKᴵ : ∀ {Γ} → LoopL Fl → (ds : Defs Γ) → ∀ {E A} → Tm Γ E (LF∙ Fl A) A → Codeᴵ (E ∷ [] ∣ A ∷ μt Fl ∷ []) (E ∷ [] ∣ A ∷ [])
+  baseKᴵ l ds alg = swap ⨾ prim ds lOutμ ⨾ swap ⨾ pair ⨾ loop (backᴵ l ds alg) ⨾ end
 
   -- after the down loop: the base's algebra step, then on
-  baseᴵ : ∀ {Γ} (ds : Defs Γ) {E A} → Tm Γ E (LF∙ Fl A) A → Codeᴵ (E ∷ [] ∣ μt Fl ∷ []) (E ∷ [] ∣ A ∷ [])
-  baseᴵ ds alg = unit ⨾ prim ε linl ⨾ compᴵ ds alg (baseKᴵ ds alg)
+  baseᴵ : ∀ {Γ} → LoopL Fl → (ds : Defs Γ) → ∀ {E A} → Tm Γ E (LF∙ Fl A) A → Codeᴵ (E ∷ [] ∣ μt Fl ∷ []) (E ∷ [] ∣ A ∷ [])
+  baseᴵ l ds alg = unit ⨾ prim ε linl ⨾ compᴵ ds alg (baseKᴵ l ds alg)
 
-  loopᴵ : ∀ {Γ} (ds : Defs Γ) {E A} → Tm Γ E (LF∙ Fl A) A → Block (bsig (just E) (μt Fl) A)
-  loopᴵ ds alg = unit ⨾ prim ε linl ⨾ swap ⨾ pair ⨾ loop downᴵ ⨾ baseᴵ ds alg
+  loopᴵ : ∀ {Γ} → LoopL Fl → (ds : Defs Γ) → ∀ {E A} → Tm Γ E (LF∙ Fl A) A → Block (bsig (just E) (μt Fl) A)
+  loopᴵ l ds alg = unit ⨾ prim ε linl ⨾ swap ⨾ pair ⨾ loop (downᴵ l) ⨾ baseᴵ l ds alg
 
 -- a fold's block: the loop where its layer is a list's, else a call per child
 foldᴵ : ∀ {Γ} (ds : Defs Γ) F {E A} (alg : Tm Γ E (LF∙ F A) A) → Maybe (LoopL F) → Block (bsig (just E) (μt F) A)
 foldᴵ ds F alg nothing        = prim ds lOutμ ⨾ travᴵ ds F alg F (compᴵ ds alg end)
-foldᴵ ds _ alg (just l-list) = loopᴵ ds alg
+foldᴵ ds _ alg (just l@l-list) = loopᴵ l ds alg
+foldᴵ ds _ alg (just l@l-nat)  = loopᴵ l ds alg
+
+-- the loop's block, for any loop layer
+fold-loop : ∀ {Γ} (ds : Defs Γ) {G E A} (alg : Tm Γ E (LF∙ (Kone ⊕f G) A) A) (l : LoopL (Kone ⊕f G))
+          → foldᴵ ds (Kone ⊕f G) alg (just l) ≡ loopᴵ l ds alg
+fold-loop ds alg l-list = refl
+fold-loop ds alg l-nat  = refl
 
 -- ★ THE BLOCKS: each key's code
 blockᴵ : ∀ {σ} → Key σ → Block σ

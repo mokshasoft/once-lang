@@ -56,7 +56,6 @@ open import Once.LinCore.Image fmt bw
 open BSig using (top; cod)
 open import Once.LinCore.ImageRun fmt ans bw
 -- a ν is observed at the empty table (D442)
-open import Once.LinCore.ObsTable fmt ans bw using (TF; tf-id; tf-∘; tf-⊗; tf-case; tf-inl; tf-inr; tf-lul; tf-lul⁻; tf-drop; tf-lend; tf-bsnd; tf-bcopy; tf-bev; tf-unf; rt; obsT-tf; rt-obsT)
 
 ------------------------------------------------------------------------
 -- 1. RUNS OF THE IMAGE.

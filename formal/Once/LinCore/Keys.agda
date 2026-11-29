@@ -918,6 +918,8 @@ module In (U : Univ) where
   fold-in F nothing        mk ca = tt , travI-in F mk (ca tt)
   fold-in _ (just l-list) mk ca = _ , _ , _ , _ , _ , _ , _ , ca (_ , _ , _ , _ , back , _)
     where back = _ , _ , _ , (_ , _ , _ , _ , _ , _ , _ , _ , ca _)
+  fold-in _ (just l-nat) mk ca = _ , _ , _ , _ , _ , _ , _ , ca (_ , _ , _ , _ , back , _)
+    where back = _ , _ , _ , (_ , _ , ca _)
 
   -- ★ D488: the same evidence for EVERY key at once, in one pass over the term (what the compiler
   -- runs: a block's evidence is looked up in it, not searched for from its membership proof, which

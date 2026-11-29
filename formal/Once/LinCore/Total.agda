@@ -574,12 +574,12 @@ module _ (W : World) where
         ( ran (stop y) _ (r-nout (r-∘ (r-∘ (r-lend (fm-stop (r-snd (r-bev rb)))) stopped) stopped))
               σ₁ cz l sp sps (wtr-[] ((peek j ∷ t) ++ []) (wtr-[] (peek j ∷ t) wo))
         , tt )
-      (ran (gives w n₁) t rb σ₁ _ l sp sps wo , gw) → case strORun ds F (mfn j (cω ds′ b γ) x) gc w gw n₁ of λ where
+      (ran (gives w n₁) t rb σ₁ _ l sp sps wo , gw) → case strORun ε F (mfn j (cω ds′ b γ) x) gc w gw n₁ of λ where
         (gaveP {w = w₂} {n′ = n₂} {t = t₂} r₂ g₂ fr₂ q₂) →
-          ( ran _ _ (r-nout (r-∘ (r-∘ (r-lend (fm-gives (r-snd (r-bev rb)))) (go-on r₂)) (go-on (snd (mapRun ds {F} {S} F w₂ n₂)))))
-                σ₁ tt l sp (l , (l , sps , fr₂ l) , map-free ds {F} {S} F w₂ n₂ l)
+          ( ran _ _ (r-nout (r-∘ (r-∘ (r-lend (fm-gives (r-snd (r-bev rb)))) (go-on r₂)) (go-on (snd (mapRun ε {F} {S} F w₂ n₂)))))
+                σ₁ tt l sp (l , (l , sps , fr₂ l) , map-free ε {F} {S} F w₂ n₂ l)
                 (wtr-++ ((peek j ∷ t) ++ t₂) (wtr-++ (peek j ∷ t) wo (wtr-quiet t₂ q₂))
-                        (wtr-quiet (fst (mapRun ds {F} {S} F w₂ n₂)) (map-quiet ds {F} {S} F w₂ n₂)))
+                        (wtr-quiet (fst (mapRun ε {F} {S} F w₂ n₂)) (map-quiet ε {F} {S} F w₂ n₂)))
           , layerGood F w₂ g₂ n₂ )
 
     observe {F} {S} (mpair (mfn j (cωᶜ ds′ b₀ γ) x) s) (gc , gs) i ds e k n σ = case cinRanG (gc (fst (copy x n)) (copy-~ x n) k s (fst (snd (copy x n))) σ gs) of λ where
@@ -587,12 +587,12 @@ module _ (W : World) where
         ( ran (stop y) _ (r-nout (r-∘ (r-∘ (r-lend (fm-stop (r-snd (r-bevᶜ rb)))) stopped) stopped))
               σ₁ cz l sp sps (wtr-[] ((peek j ∷ t) ++ []) (wtr-[] (peek j ∷ t) wo))
         , tt )
-      (ran (gives w n₁) t rb σ₁ _ l sp sps wo , gw) → case strORun ds F (mfn j (cωᶜ ds′ b₀ γ) x) gc w gw n₁ of λ where
+      (ran (gives w n₁) t rb σ₁ _ l sp sps wo , gw) → case strORun ε F (mfn j (cωᶜ ds′ b₀ γ) x) gc w gw n₁ of λ where
         (gaveP {w = w₂} {n′ = n₂} {t = t₂} r₂ g₂ fr₂ q₂) →
-          ( ran _ _ (r-nout (r-∘ (r-∘ (r-lend (fm-gives (r-snd (r-bevᶜ rb)))) (go-on r₂)) (go-on (snd (mapRun ds {F} {S} F w₂ n₂)))))
-                σ₁ tt l sp (l , (l , sps , fr₂ l) , map-free ds {F} {S} F w₂ n₂ l)
+          ( ran _ _ (r-nout (r-∘ (r-∘ (r-lend (fm-gives (r-snd (r-bevᶜ rb)))) (go-on r₂)) (go-on (snd (mapRun ε {F} {S} F w₂ n₂)))))
+                σ₁ tt l sp (l , (l , sps , fr₂ l) , map-free ε {F} {S} F w₂ n₂ l)
                 (wtr-++ ((peek j ∷ t) ++ t₂) (wtr-++ (peek j ∷ t) wo (wtr-quiet t₂ q₂))
-                        (wtr-quiet (fst (mapRun ds {F} {S} F w₂ n₂)) (map-quiet ds {F} {S} F w₂ n₂)))
+                        (wtr-quiet (fst (mapRun ε {F} {S} F w₂ n₂)) (map-quiet ε {F} {S} F w₂ n₂)))
           , layerGood F w₂ g₂ n₂ )
 
     -- the layer's νs good again (the corecursive calls, in head position)

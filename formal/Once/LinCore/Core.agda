@@ -596,11 +596,13 @@ hasId (G ⊗f H) = hasId G ∨ hasId H
 -- image's `foldᴵ`), its run the late-free rule
 data LoopL : LF → Set where
   l-list : ∀ {b} → LoopL (Kone ⊕f (Kb b ⊗f Idf))
+  -- D511: a COUNTER's layer `1 + Id` (Nat, fuel): the same loop, its node's layer the child alone
+  l-nat  : LoopL (Kone ⊕f Idf)
 
 private
   loopP : (G : LF) → Maybe (LoopL (Kone ⊕f G))
   loopP ((Kb b) ⊗f Idf) = just l-list
-  loopP Idf        = nothing
+  loopP Idf        = just l-nat
   loopP Kone       = nothing
   loopP Kzero      = nothing
   loopP (Kb b)     = nothing

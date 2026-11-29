@@ -191,6 +191,9 @@ module Good (lc : LTy → Bool) where
   fold-c ds _ alg (just l-list) d c =
     _ , _ , _ , _ , _ , _ , _ , comp-c ds alg d c (_ , (d , _) , _ , _ , back-c , _)
     where back-c = _ , _ , _ , (_ , _ , _ , _ , _ , _ , _ , _ , comp-c ds alg d c (_ , (d , _) , _))
+  fold-c ds _ alg (just l-nat) d c =
+    _ , _ , _ , _ , _ , _ , _ , comp-c ds alg d c (_ , (d , _) , _ , _ , back-c , _)
+    where back-c = _ , _ , _ , (_ , _ , comp-c ds alg d c (_ , (d , _) , _))
 
   block-c : ∀ {σ} (κ : Key σ) → GoodK κ → CC (blockᴵ κ)
   block-c (kbody1 ds b γ)  (d , c) = tt , comp-c ds b d c (tt , tt)

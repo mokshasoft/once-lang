@@ -206,6 +206,8 @@ fold-nc : ∀ {Γ} (ds : Defs Γ) F {E A} (alg : Tm Γ E (LF∙ F A) A) (m : May
 fold-nc ds F alg nothing        = tt , trav-nc ds F alg F (comp-nc ds alg tt)
 fold-nc ds _ alg (just l-list) = _ , _ , _ , _ , _ , _ , _ , comp-nc ds alg (_ , _ , _ , _ , back , _)
   where back = _ , _ , _ , (_ , _ , _ , _ , _ , _ , _ , _ , comp-nc ds alg _)
+fold-nc ds _ alg (just l-nat) = _ , _ , _ , _ , _ , _ , _ , comp-nc ds alg (_ , _ , _ , _ , back , _)
+  where back = _ , _ , _ , (_ , _ , comp-nc ds alg _)
 
 block-nc : ∀ {σ} (κ : Key σ) → NT κ → NoCellC (blockᴵ κ)
 block-nc (kbody1 ds b γ)  _ = tt , comp-nc ds b (tt , tt)

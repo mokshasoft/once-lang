@@ -246,7 +246,7 @@ module _ (D : Sig → Set) where
   call-tm cl-evωᶜ _ ek ((lk , _) , _) = lk
   call-tm (cl-evω {ds′ = ds′} {b = b}) _ ek (((ok₀ , td) , _) , _) =
     subst (λ t → Ok (tmGot ds′ t)) (sym (ownω-≡ b)) (ok-own ds′ (ownOf b) ok₀) , td
-  call-tm {ds = ds} (cl-nout {F = F} {S = S}) (_ , td) ek vk = obsT-ok ds F S , td
+  call-tm (cl-nout {F = F} {S = S}) (_ , td) ek vk = obsT-ok ε F S , (λ ())
 
   mutual
     run-ok : ∀ {Γ} {ds : Defs Γ} {E A B} {f : Tm Γ E A B} {e v n o t} (r : Run ds f e v n o t)
