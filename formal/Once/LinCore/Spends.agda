@@ -39,115 +39,47 @@ open import Data.Unit using (tt)
 open import Data.Product using (_,_; proj₁; proj₂)
 open import Once.LinCore.Plain fmt ans bw using (Plain; PlainM)
 
--- ★ a run that met no call the world left unanswered (an op's path cut): what a linked program's runs are
-mutual
-  UnCut : ∀ {Γ} {ds : Defs Γ} {E A B} {f : Tm Γ E A B} {e v n o t} → Run ds f e v n o t → Set
-  UnCut (r-∘ rg (go-on rf))             = UnCut rg × UnCut rf
-  UnCut (r-∘ rg stopped)                = UnCut rg
-  UnCut (r-⊗ rf (go-on (fm-gives rg)))  = UnCut rf × UnCut rg
-  UnCut (r-⊗ rf (go-on (fm-stop rg)))   = UnCut rf × UnCut rg
-  UnCut (r-⊗ rf stopped)                = UnCut rf
-  UnCut (r-view _ r)                    = UnCut r
-  UnCut (r-call _ r)                    = UnCut r
-  UnCut (r-cata _ rm (go-on ra))          = UnCutM rm × UnCut ra
-  UnCut (r-cata _ rm stopped)             = UnCutM rm
-  UnCut (r-cata-reuse rm th)            = ⊥
-  UnCut (r-lend (fm-gives r))           = UnCut r
-  UnCut (r-lend (fm-stop r))            = UnCut r
-  UnCut (r-iter r (go-on done))         = UnCut r
-  UnCut (r-iter r (go-on (again rn)))   = UnCut r × UnCut rn
-  UnCut (r-iter r stopped)              = UnCut r
-  UnCut (r-opend {w = exhausted} p)     = ⊥
-  UnCut (r-cut r q)                     = UnCut r
-  UnCut (r-tmp r w p)                   = UnCut r
-  {-# CATCHALL #-}
-  UnCut _                               = ⊤
+open import Once.LinCore.RunFold fmt ans bw using (RunAlg; foldRun; foldMap)
 
-  UnCutM : ∀ {Γ} {ds : Defs Γ} {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {G x n o t}
-         → RunMap ds F alg e G x n o t → Set
-  UnCutM (m-id r)                           = UnCut r
-  UnCutM (m-inl (fm-gives r))               = UnCutM r
-  UnCutM (m-inl (fm-stop r))                = UnCutM r
-  UnCutM (m-inr (fm-gives r))               = UnCutM r
-  UnCutM (m-inr (fm-stop r))                = UnCutM r
-  UnCutM (m-pair r (go-on (fm-gives r′)))   = UnCutM r × UnCutM r′
-  UnCutM (m-pair r (go-on (fm-stop r′)))    = UnCutM r × UnCutM r′
-  UnCutM (m-pair r stopped)                 = UnCutM r
-  {-# CATCHALL #-}
-  UnCutM _                                  = ⊤
+-- ★ D508: three facts that gather their sub-runs' (`RunFold`)
 
--- ★ a run's loop entries (each round started), as the image takes them (`ImageSim.loops`, D449)
-mutual
-  rounds : ∀ {Γ} {ds : Defs Γ} {E A B} {f : Tm Γ E A B} {e v n o t} → Run ds f e v n o t → ℕ
-  rounds (r-∘ rg (go-on rf))             = rounds rg + rounds rf
-  rounds (r-∘ rg stopped)                = rounds rg
-  rounds (r-⊗ rf (go-on (fm-gives rg)))  = rounds rf + rounds rg
-  rounds (r-⊗ rf (go-on (fm-stop rg)))   = rounds rf + rounds rg
-  rounds (r-⊗ rf stopped)                = rounds rf
-  rounds (r-view _ r)                    = rounds r
-  rounds (r-call _ r)                    = rounds r
-  rounds (r-cata _ rm (go-on ra))          = roundsM rm + rounds ra
-  rounds (r-cata _ rm stopped)             = roundsM rm
-  rounds (r-lend (fm-gives r))           = rounds r
-  rounds (r-lend (fm-stop r))            = rounds r
-  rounds (r-iter r (go-on done))         = suc (rounds r)
-  rounds (r-iter r (go-on (again rn)))   = suc (rounds r + rounds rn)
-  rounds (r-iter r stopped)              = suc (rounds r)
-  rounds (r-cut r q)                     = rounds r
-  rounds (r-tmp r w p)                   = rounds r
-  {-# CATCHALL #-}
-  rounds _                               = 0
+-- a run that met no call the world left unanswered (an op's path cut): what a
+-- linked program's runs are (no in-place rebuild either: the lowering's runs)
+uncutAlg : RunAlg Set
+uncutAlg = record { unit = ⊤ ; _⊕_ = _×_ ; cataC = λ w F P → P ; reuseC = ⊥
+                  ; iterC = λ P → P ; cutC = λ P → P ; opendC = λ _ → ⊥ }
 
-  roundsM : ∀ {Γ} {ds : Defs Γ} {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {G x n o t}
-          → RunMap ds F alg e G x n o t → ℕ
-  roundsM (m-id r)                           = rounds r
-  roundsM (m-inl (fm-gives r))               = roundsM r
-  roundsM (m-inl (fm-stop r))                = roundsM r
-  roundsM (m-inr (fm-gives r))               = roundsM r
-  roundsM (m-inr (fm-stop r))                = roundsM r
-  roundsM (m-pair r (go-on (fm-gives r′)))   = roundsM r + roundsM r′
-  roundsM (m-pair r (go-on (fm-stop r′)))    = roundsM r + roundsM r′
-  roundsM (m-pair r stopped)                 = roundsM r
-  {-# CATCHALL #-}
-  roundsM _                                  = 0
+UnCut : ∀ {Γ} {ds : Defs Γ} {E A B} {f : Tm Γ E A B} {e v n o t} → Run ds f e v n o t → Set
+UnCut = foldRun uncutAlg
 
--- ★ a run whose cut ops are all P's (D450: the program's)
+UnCutM : ∀ {Γ} {ds : Defs Γ} {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {G x n o t}
+       → RunMap ds F alg e G x n o t → Set
+UnCutM = foldMap uncutAlg
+
+-- a run's loop entries (each round started), as the image takes them (`ImageSim.loops`, D449)
+roundsAlg : RunAlg ℕ
+roundsAlg = record { unit = 0 ; _⊕_ = _+_ ; cataC = λ w F k → k ; reuseC = 0
+                   ; iterC = suc ; cutC = λ k → k ; opendC = λ _ → 0 }
+
+rounds : ∀ {Γ} {ds : Defs Γ} {E A B} {f : Tm Γ E A B} {e v n o t} → Run ds f e v n o t → ℕ
+rounds = foldRun roundsAlg
+
+roundsM : ∀ {Γ} {ds : Defs Γ} {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {G x n o t}
+        → RunMap ds F alg e G x n o t → ℕ
+roundsM = foldMap roundsAlg
+
+-- a run whose cut ops are all P's (D450: the program's)
 module _ (P : Sig → Set) where
-  mutual
-    CutsIn : ∀ {Γ} {ds : Defs Γ} {E A B} {f : Tm Γ E A B} {e v n o t} → Run ds f e v n o t → Set
-    CutsIn (r-∘ rg (go-on rf))             = CutsIn rg × CutsIn rf
-    CutsIn (r-∘ rg stopped)                = CutsIn rg
-    CutsIn (r-⊗ rf (go-on (fm-gives rg)))  = CutsIn rf × CutsIn rg
-    CutsIn (r-⊗ rf (go-on (fm-stop rg)))   = CutsIn rf × CutsIn rg
-    CutsIn (r-⊗ rf stopped)                = CutsIn rf
-    CutsIn (r-view _ r)                    = CutsIn r
-    CutsIn (r-call _ r)                    = CutsIn r
-    CutsIn (r-cata _ rm (go-on ra))          = CutsInM rm × CutsIn ra
-    CutsIn (r-cata _ rm stopped)             = CutsInM rm
-    CutsIn (r-cata-reuse rm th)            = ⊤
-    CutsIn (r-lend (fm-gives r))           = CutsIn r
-    CutsIn (r-lend (fm-stop r))            = CutsIn r
-    CutsIn (r-iter r (go-on done))         = CutsIn r
-    CutsIn (r-iter r (go-on (again rn)))   = CutsIn r × CutsIn rn
-    CutsIn (r-iter r stopped)              = CutsIn r
-    CutsIn (r-opend {s = s} {w = exhausted} p) = P s
-    CutsIn (r-cut r q)                     = CutsIn r
-    CutsIn (r-tmp r w p)                   = CutsIn r
-    {-# CATCHALL #-}
-    CutsIn _                               = ⊤
+  cutsAlg : RunAlg Set
+  cutsAlg = record { unit = ⊤ ; _⊕_ = _×_ ; cataC = λ w F Q → Q ; reuseC = ⊤
+                   ; iterC = λ Q → Q ; cutC = λ Q → Q ; opendC = P }
 
-    CutsInM : ∀ {Γ} {ds : Defs Γ} {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {G x n o t}
-           → RunMap ds F alg e G x n o t → Set
-    CutsInM (m-id r)                           = CutsIn r
-    CutsInM (m-inl (fm-gives r))               = CutsInM r
-    CutsInM (m-inl (fm-stop r))                = CutsInM r
-    CutsInM (m-inr (fm-gives r))               = CutsInM r
-    CutsInM (m-inr (fm-stop r))                = CutsInM r
-    CutsInM (m-pair r (go-on (fm-gives r′)))   = CutsInM r × CutsInM r′
-    CutsInM (m-pair r (go-on (fm-stop r′)))    = CutsInM r × CutsInM r′
-    CutsInM (m-pair r stopped)                 = CutsInM r
-    {-# CATCHALL #-}
-    CutsInM _                                  = ⊤
+  CutsIn : ∀ {Γ} {ds : Defs Γ} {E A B} {f : Tm Γ E A B} {e v n o t} → Run ds f e v n o t → Set
+  CutsIn = foldRun cutsAlg
+
+  CutsInM : ∀ {Γ} {ds : Defs Γ} {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {G x n o t}
+          → RunMap ds F alg e G x n o t → Set
+  CutsInM = foldMap cutsAlg
 
 -- ★ the budget, given why an op's path may be cut (`Cut`: the evaluator's world gave no answer, D450)
 module Budget (Cut : ∀ {s : Sig} {x : MV ⌜ sdom s ⌝} {t} → OpPath (opF s (toF (sdom s) (er x))) t (inj₂ exhausted) → Set) where

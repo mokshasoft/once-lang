@@ -32,7 +32,8 @@ module Once.LinCore.Plain
   where
 
 open import Once.LinCore.Core fmt using (Defs; LF; LF∙; LoopL; Tm; foldPick)
-open import Once.LinCore.Events fmt ans bw using (Run; RunMap; When; now; late; again; done; exhausted; fm-gives; fm-stop; go-on; m-id; m-inl; m-inr; m-pair; r-view; r-call; r-cata; r-cata-reuse; r-cut; r-iter; r-lend; r-opend; r-tmp; r-∘; r-⊗; stopped)
+open import Once.LinCore.Events fmt ans bw using (Run; RunMap; When; now; late)
+open import Once.LinCore.RunFold fmt ans bw using (RunAlg; foldRun; foldMap)
 open import Once.LinCore.Values fmt bw using (MV)
 
 -- the fold the image's block chose for a layer
@@ -47,42 +48,19 @@ FoldOK : When → LF → Set
 FoldOK now  = CataOK
 FoldOK late = LateOK
 
-mutual
-  Plain : ∀ {Γ} {ds : Defs Γ} {E A B} {f : Tm Γ E A B} {e v n o t} → Run ds f e v n o t → Set
-  Plain (r-∘ rg (go-on rf))             = Plain rg × Plain rf
-  Plain (r-∘ rg stopped)                = Plain rg
-  Plain (r-⊗ rf (go-on (fm-gives rg)))  = Plain rf × Plain rg
-  Plain (r-⊗ rf (go-on (fm-stop rg)))   = Plain rf × Plain rg
-  Plain (r-⊗ rf stopped)                = Plain rf
-  Plain (r-view vw r)                   = Plain r
-  Plain (r-call c r)                    = Plain r
-  Plain (r-cata {F = F} w rm (go-on ra))  = FoldOK w F × PlainM rm × Plain ra
-  Plain (r-cata {F = F} w rm stopped)     = FoldOK w F × PlainM rm
-  Plain (r-cata-reuse rm th)            = ⊥
-  Plain (r-lend (fm-gives r))           = Plain r
-  Plain (r-lend (fm-stop r))            = Plain r
-  Plain (r-iter r (go-on done))         = Plain r
-  Plain (r-iter r (go-on (again rn)))   = Plain r × Plain rn
-  Plain (r-iter r stopped)              = Plain r
-  -- D449: a cut is the budget's, at a loop (`r-exh`); a cut anywhere (`r-cut`) is not the lowering's
-  Plain (r-cut r q)                     = ⊥
-  Plain (r-tmp r w p)                   = Plain r
-  -- (D448) a call the world left unanswered: not the lowering's run (a linked program's)
-  Plain (r-opend {w = exhausted} p)     = ⊥
-  -- every other rule has no sub-run, or none that holds a fold
-  {-# CATCHALL #-}
-  Plain _                               = ⊤
 
-  PlainM : ∀ {Γ} {ds : Defs Γ} {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {G x n o t}
-         → RunMap ds F alg e G x n o t → Set
-  PlainM (m-id r)                           = Plain r
-  PlainM (m-inl (fm-gives r))               = PlainM r
-  PlainM (m-inl (fm-stop r))                = PlainM r
-  PlainM (m-inr (fm-gives r))               = PlainM r
-  PlainM (m-inr (fm-stop r))                = PlainM r
-  PlainM (m-pair r (go-on (fm-gives r′)))   = PlainM r × PlainM r′
-  PlainM (m-pair r (go-on (fm-stop r′)))    = PlainM r × PlainM r′
-  PlainM (m-pair r stopped)                 = PlainM r
-  -- the constant positions: no sub-run
-  {-# CATCHALL #-}
-  PlainM _                                  = ⊤
+-- ★ D508: a fact that gathers its sub-runs' (`RunFold`): every fold the
+-- lowering's schedule for its layer; no in-place rebuild (the compiler's other
+-- choice); a cut is the budget's, at a loop (`r-exh`), never inside a run
+-- (`r-cut`, D449); no call the world left unanswered (D448: not the lowering's
+-- run, a linked program's)
+plainAlg : RunAlg Set
+plainAlg = record { unit = ⊤ ; _⊕_ = _×_ ; cataC = λ w F P → FoldOK w F × P ; reuseC = ⊥
+                  ; iterC = λ P → P ; cutC = λ _ → ⊥ ; opendC = λ _ → ⊥ }
+
+Plain : ∀ {Γ} {ds : Defs Γ} {E A B} {f : Tm Γ E A B} {e v n o t} → Run ds f e v n o t → Set
+Plain = foldRun plainAlg
+
+PlainM : ∀ {Γ} {ds : Defs Γ} {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {G x n o t}
+       → RunMap ds F alg e G x n o t → Set
+PlainM = foldMap plainAlg
