@@ -32,7 +32,7 @@ open import DirectedHoTT.Spec.Base using ( Ctx; _▹_; here; nrs; single; there;
 module DirectedHoTT.Examples.Gcd.IndG where
 import DirectedHoTT.Examples.Lib0 as Lib0
 open import DirectedHoTT.Spec.Syntax using ( ∅ᴷ )
-open import DirectedHoTT.Prelude using ( _≡_; refl; sym; trans; cong; cong₂ )
+open import DirectedHoTT.Prelude using ( _≡_; refl; sym; trans; cong; cong₂; subst )
 open import DirectedHoTT.Spec.Scope using ( Cx; _∙; vz; vs )
 open import DirectedHoTT.Spec.Syntax
   using ( RTy; RTm; El; U; Nat; Hom; Π; var; fst; snd; app; nzero; nsuc; natrec; ⌜Nat⌝; subTm; subTy; renTm; renTy; Ren; Sub; extR; extS )
@@ -42,7 +42,7 @@ open Lib0.Spec-Typing using ( _⊢_∷_; _⊢ty_; ⊢var; ⊢fst; ⊢snd; ⊢nze
 open Lib0.Metatheory-RedCong using ( red→≅ᵀ; ⟶ᵀ*-Πʳ; ⟶ᵀ*-El; doneᵀ )
 open Lib0.Metatheory-RedCong using ( ⟶*-trans; ⟶*-appˡ; ⟶*-ren )
 open Lib0.Metatheory-TySub using ( ⊢wk; ⊢-cast; Ren⊢; ⊢[] )
-open Lib0.Lib-Wk using ( w; sub-w; sub-w²; ren-w; cong₃; cong₄; pw1; sub-w-single )
+open Lib0.Lib-Wk using ( w; sub-w; sub-w²; ren-w; cong₃; cong₄; pw1; sub-w-single; w²-single )
 open Lib0.Lib-Pair using ( PairT; ⊢PairT; asN )
 open Lib0.Lib-Nat using ( plusTm; ⊢plus )
 open Lib0.Lib-Monus using ( monusTm; ⊢monus )
@@ -64,7 +64,7 @@ open import DirectedHoTT.Examples.Gcd.StepExt
   using ( appGcdIH; gcdIH-w; gcdIH-w²; gcdAt; red-β; μ₁; f₁; μ₂; f₂; μ₃; f₃
         ; probe₁-s; probe₂-s )
 open import DirectedHoTT.Examples.Gcd.StepExtE using ( gcdIH-sub )
-open import DirectedHoTT.Examples.Gcd.StepExtL using ( red₃z )
+open import DirectedHoTT.Examples.Gcd.StepExtL using ( red₃z; sb₃ )
 open import DirectedHoTT.Examples.Gcd.StepExtLs using ( red₃s )
 open Lib0.Lib-ArithMonus using ( ⊢desc-left )
 open Lib0.Lib-Pair using ( msrPair )
@@ -385,10 +385,11 @@ module Plumb (M : Motive) where
                       (natrec G1z gcdInn1 nzero) (fst (var vz)) nzero)
   leafI₁z =
     prv _ (⊢lam (⊢gcdIH dμ)
-            (⊢lam (⊢indPWT (⊢wk dμ) (⊢-cast (gcdIH-w _) (⊢var here)))
+            (⊢lam (⊢indPWT (⊢wk dμ) (⊢-cast (gcdIH-w μI₁) (⊢var here)))
                   (⊢conv (prvOk (leaf-b0 du))
                          (csymᵀ (PC-conv _ nzero (redI₁z (var (vs vz))))))))
     where
+      μI₁ = plusTm (fst (var vz)) nzero
       dμ = ⊢plus (⊢fst (⊢var here)) ⊢nzero
       du = ⊢fst (⊢var (there (there here)))
 
@@ -407,12 +408,14 @@ module Plumb (M : Motive) where
     --   `Lib/Amrec.prv-cast`, in a file that already imports it.
     prv-cast (sym (indG-sub μ₂ f₂ (var vz) (nsuc (var (vs (vs vz))))))
       (prv _ (⊢lam (⊢gcdIH dμ)
-               (⊢lam (⊢indPWT (⊢wk dμ) (⊢-cast (gcdIH-w _) (⊢var here)))
+               (⊢lam (⊢indPWT (⊢wk dμ) (⊢-cast (gcdIH-w μI₂) (⊢var here)))
                      (⊢conv (prvOk (leaf-a0 db))
                             (csymᵀ (PC-conv nzero _
-                                     (redI₂z _ (var (vs vz)))))))))
+                                     (redI₂z sbI₂ (var (vs vz)))))))))
     where
+      μI₂ = plusTm nzero (nsuc (var (vs vz)))
       dμ = ⊢plus ⊢nzero (⊢nsuc (⊢var (there here)))
+      sbI₂ = subTm (extS (extS (single nzero))) (renTm (extR (extR vs)) gcdInn2)
       db = ⊢var (there (there (there here)))
 
 
@@ -480,7 +483,8 @@ module Plumb (M : Motive) where
   dcall =
     ⊢conv (indPWElim (⊢-cast (indPWT-w (w (w B₃)) (var vz)) (⊢var here))
                      dPAIR dCERT)
-          (PC-convU _ (step (βfst _ _) done) (step (βsnd _ _) done))
+          (PC-convU (app (app (var (vs vz)) (w (w PAIRᶻ))) (w (w CERTᶻ)))
+                    (step (βfst _ _) done) (step (βsnd _ _) done))
 
   dEq : {Γ : Ctx} → Θ₃L Γ ⊢ var (vs (vs vz)) ∷ IdN (monusTm A₈ B₈) nzero
   dEq = ⊢var (there (there here))
@@ -488,7 +492,7 @@ module Plumb (M : Motive) where
   innerI₃z : {Γ : Ctx} → Prv (Θ₃L Γ) (El (PC A₈ B₈ (app (w (w (w F₃))) (var (vs vz)))))
   innerI₃z =
     prv _ (⊢conv (prvOk (leaf-le dA₈ dB₈ dV dEq dcall))
-                 (csymᵀ (PC-conv A₈ B₈ (red₃z _ (var (vs vz))))))
+                 (csymᵀ (PC-conv A₈ B₈ (red₃z sb₃ (var (vs vz))))))
 
   -- ★ the two inner binders, at the SUBSTITUTED `indG` — stated exactly as
   --   `indG-sub`'s right-hand side so the cast below lines up by construction.
@@ -624,7 +628,8 @@ module Plumb (M : Motive) where
   dcalls =
     ⊢conv (indPWElim (⊢-cast (indPWT-w (w (w B₄)) (var vz)) (⊢var here))
                      dPAIRs dCERTs)
-          (PC-convU _ (step (βfst _ _) done) (step (βsnd _ _) done))
+          (PC-convU (app (app (var (vs vz)) (w (w PAIRˢ))) (w (w CERTˢ)))
+                    (step (βfst _ _) done) (step (βsnd _ _) done))
 
   dEqs : {Γ : Ctx} → Θ₄ Γ ⊢ var (vs (vs vz)) ∷ IdN (monusTm A₁₀ B₁₀) (nsuc P₁₀)
   dEqs = ⊢var (there (there here))
@@ -660,24 +665,46 @@ module Plumb (M : Motive) where
   -- ★★ THE THREE MOTIVES, TYPED.
   ------------------------------------------------------------------------
 
+  -- ⚠ EVERY implicit of `⊢indG` and `⊢natrec-var` PINNED: they occur only
+  --   under `w`/`renTm`/`PC`, FUNCTIONS on the generic syntax, and solving
+  --   them computed the renamings through `f₁`/`f₂`/`f₃` on both sides —
+  --   `⊢MI₁`+`⊢MI₂` alone OOM-killed the module (>5.5 GB; 18 s / 0.8 GB
+  --   without them).
   ⊢MI₁ : {Γ : Ctx} → ((Γ ▹ PairT) ▹ Nat) ⊢ty MI₁
-  ⊢MI₁ = ⊢indG (⊢plus (⊢fst (⊢var (there here))) (⊢var here))
-               (⊢natrec-var ⊢G1 ⊢G1z ⊢gcdInn1)
+  ⊢MI₁ = ⊢indG {μx = μ₁} {f = f₁} {u₁ = fst (var (vs vz))} {u₂ = var vz}
+               (⊢plus (⊢fst (⊢var (there here))) (⊢var here))
+               (⊢natrec-var {M = G1} {z = G1z} {s = gcdInn1} ⊢G1 ⊢G1z ⊢gcdInn1)
                (⊢fst (⊢var (there here))) (⊢var here)
 
   ⊢MI₂ : {Γ : Ctx} → (ΘI₂ Γ ▹ Nat) ⊢ty MI₂
-  ⊢MI₂ = ⊢indG (⊢plus (⊢var here) (⊢nsuc (⊢var (there (there here)))))
-               (⊢natrec-var ⊢G2 ⊢G2z ⊢gcdInn2)
+  ⊢MI₂ = ⊢indG {μx = μ₂} {f = f₂} {u₁ = var vz} {u₂ = nsuc (var (vs (vs vz)))}
+               (⊢plus (⊢var here) (⊢nsuc (⊢var (there (there here)))))
+               (⊢natrec-var {M = G2} {z = G2z} {s = gcdInn2} ⊢G2 ⊢G2z ⊢gcdInn2)
                (⊢var here) (⊢nsuc (⊢var (there (there here))))
+
+  -- ⚠ `⊢MI₃`'s two big pieces NAMED at the inner context, types stated,
+  --   and weakened by a CAST (`⊢indG`'s own pattern).  `⊢wk` applied
+  --   inline asked Agda to solve `renTy vs (gcdG ?μ) = gcdG (w (w B₃))`:
+  --   on the generic syntax the renaming does not invert, and the module
+  --   OOM-killed (>5.5 GB; everything above checks in 18 s at 0.8 GB).
+  gcdG-w : {Γ : Cx} (μ : RTm Γ) → renTy vs (gcdG μ) ≡ gcdG (w μ)
+  gcdG-w μ = cong (λ T → Π T (El ⌜Nat⌝)) (gcdIH-w μ)
+
+  ⊢B₃I : {Γ : Ctx} → (ΘI₃ Γ ▹ Nat) ⊢ w B₃ ∷ Nat
+  ⊢B₃I = ⊢plus (⊢nsuc (⊢var (there (there here))))
+               (⊢nsuc (⊢var (there (there (there (there here))))))
+
+  ⊢F₃I : {Γ : Ctx} → (ΘI₃ Γ ▹ Nat) ⊢ f₃ ∷ gcdG (w B₃)
+  ⊢F₃I = ⊢natrec-var {M = G3} {z = G3z} {s = G3s} ⊢G3 ⊢G3z ⊢G3s
 
   ⊢MI₃ : {Γ : Ctx} → (ΘI₃ Γ ▹ Nat) ⊢ty MI₃
   ⊢MI₃ =
     ty-Π (⊢tyIdN (⊢monus (⊢nsuc (⊢var (there (there here))))
                          (⊢nsuc (⊢var (there (there (there (there here)))))))
                  (⊢var here))
-         (⊢indG (⊢wk (⊢plus (⊢nsuc (⊢var (there (there here))))
-                            (⊢nsuc (⊢var (there (there (there (there here))))))))
-                (⊢wk (⊢natrec-var ⊢G3 ⊢G3z ⊢G3s))
+         (⊢indG {μx = w (w B₃)} {f = w f₃} {u₁ = w (w uA₃)} {u₂ = w (w uB₃)}
+                (⊢wk ⊢B₃I)
+                (⊢-cast (gcdG-w (w B₃)) (⊢wk ⊢F₃I))
                 (⊢wk (⊢nsuc (⊢var (there (there here)))))
                 (⊢wk (⊢nsuc (⊢var (there (there (there (there here))))))))
 
@@ -686,8 +713,10 @@ module Plumb (M : Motive) where
   -- ★★★ THE THREE SPLITS — the nested `natrec`s.
   ------------------------------------------------------------------------
 
+  -- ⚠ `prvNatrec`'s `M`/`n` PINNED at all three splits: they occur only
+  --   under `subTy (single n) M`, a FUNCTION on the generic syntax.
   split3 : {Γ : Ctx} → Prv (ΘI₃ Γ) (subTy (single μAB) MI₃)
-  split3 = prvNatrec ⊢MI₃ leafI₃z leafI₃s
+  split3 = prvNatrec {M = MI₃} {n = μAB} ⊢MI₃ leafI₃z leafI₃s
                      (⊢monus (⊢nsuc (⊢var (there here)))
                              (⊢nsuc (⊢var (there (there (there here))))))
 
@@ -741,20 +770,33 @@ module Plumb (M : Motive) where
   --   `indG-red probe₂-s` alone, because `subTy nrs (indG …)` unfolds when
   --   the motive is `QCode`.  With `PC` a parameter it is STUCK, so
   --   `indG-sub` has to be cited before the reduction can apply.
+  --   ⚠ `indG-red`'s `μ`/`u₁`/`u₂` PINNED (here and in `conv₁I`) to
+  --   `indG-sub`'s right-hand side: unpinned, they solve under `w`/`PC`.
   eq→≅ᵀ : {Γ : Cx} {T T' : RTy Γ} → T ≡ T' → T ≅ᵀ T'
   eq→≅ᵀ refl = red→≅ᵀ doneᵀ
 
   conv₂I : {Γ : Cx} →
            subTy nrs (MI₂ {Γ})
          ≅ᵀ indG (plusTm uA₃ uB₃) (subTm (single μAB) f₃) uA₃ uB₃
-  conv₂I = ctrnᵀ (eq→≅ᵀ (indG-sub {σ = nrs} μ₂ f₂ (var vz) (nsuc (var (vs (vs vz))))))
-                 (indG-red probe₂-s)
+  conv₂I {Γ} =
+    ctrnᵀ (eq→≅ᵀ (indG-sub {σ = nrs} μ₂ f₂ (var vz) (nsuc (var (vs (vs vz))))))
+          (indG-red {μ = subTm nrs μ₂} {u₁ = subTm nrs (var vz)}
+                    {u₂ = subTm nrs (nsuc (var (vs (vs vz))))} probe₂μ)
+    where
+      -- ⚠ `probe₂-s` ends at `single (monusTm …)`, the goal at `single μAB`:
+      --   equal only after `μAB` unfolds, so the syntactic check fails and
+      --   Agda pushes both substitutions through all of `f₃`.  Retarget
+      --   the probe by a `refl` on the SMALL term instead.
+      probe₂μ : subTm nrs (f₂ {Γ}) ⟶* subTm (single μAB) f₃
+      probe₂μ = subst (λ x → subTm nrs (f₂ {Γ}) ⟶* subTm (single x) f₃)
+                      {x = monusTm (nsuc (var (vs vz))) (nsuc (var (vs (vs (vs vz)))))}
+                      {y = μAB} refl probe₂-s
 
   -- ⚠ `{⌊ Γ ⌋}` PINNED: `MI₂` is a DEFINED function and `⌊_⌋` is not
   --   injective, so the raw context never solves from the expected type.
   split2 : {Γ : Ctx} →
            Prv (ΘI₂ Γ) (subTy (single (fst (var (vs (vs vz))))) MI₂)
-  split2 {Γ} = prvNatrec ⊢MI₂ leafI₂z
+  split2 {Γ} = prvNatrec {M = MI₂} {n = fst (var (vs (vs vz)))} ⊢MI₂ leafI₂z
                          (prv _ (⊢conv (prvOk split3app) (csymᵀ (conv₂I {⌊ Γ ⌋}))))
                          (⊢fst (⊢var (there (there here))))
 
@@ -762,7 +804,8 @@ module Plumb (M : Motive) where
            subTy nrs (MI₁ {Γ}) ≅ᵀ subTy (single (fst (var (vs (vs vz))))) MI₂
   conv₁I =
     ctrnᵀ (eq→≅ᵀ (indG-sub {σ = nrs} μ₁ f₁ (fst (var (vs vz))) (var vz)))
-      (ctrnᵀ (indG-red probe₁-s)
+      (ctrnᵀ (indG-red {μ = subTm nrs μ₁} {u₁ = subTm nrs (fst (var (vs vz)))}
+                       {u₂ = subTm nrs (var vz)} probe₁-s)
              (eq→≅ᵀ (sym (indG-sub {σ = single (fst (var (vs (vs vz))))}
                             μ₂ f₂ (var vz) (nsuc (var (vs (vs vz))))))))
 
@@ -778,7 +821,7 @@ module Plumb (M : Motive) where
         Prv (Γ ▹ PairT) (indG msr gcdBody (fst (var vz)) (snd (var vz)))
   ind {Γ} =
     prv-cast peel
-      (prvNatrec ⊢MI₁
+      (prvNatrec {M = MI₁} {n = snd (var vz)} ⊢MI₁
                  (prv-cast (sym peelz) leafI₁z)
                  (prv _ (⊢conv (prvOk split2) (csymᵀ (conv₁I {⌊ Γ ⌋}))))
                  (⊢snd (⊢var here)))
@@ -789,8 +832,13 @@ module Plumb (M : Motive) where
       --   computation; generically `indG-sub` must bridge them.
       --   (`leafI₂z` already carries its own `⊢-castPrv` for this.)
       peelz = indG-sub {σ = single nzero} μ₁ f₁ (fst (var (vs vz))) (var vz)
+      -- ⚠ `f₁`'s step to `gcdBody` by FUSION, not by `refl`: `refl` made
+      --   Agda push `single N` through all of `gcdInn1` under two binders.
+      ef : subTm (single N) f₁ ≡ gcdBody
+      ef = cong₂ (λ z s → natrec z s (snd (var vz)))
+                 (wk-single {v = N} G1z) (w²-single {x = N} gcdInn1)
       peel = trans (indG-sub {σ = single N} μ₁ f₁ (fst (var (vs vz))) (var vz))
-                   (cong₄ indG refl refl refl refl)
+                   (cong₄ indG refl ef refl refl)
 
   ------------------------------------------------------------------------
   -- ★★★★★★ …AND `IndStep`, DISCHARGED — MOTIVE-GENERIC.
