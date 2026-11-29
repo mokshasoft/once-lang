@@ -339,10 +339,10 @@ inv-stepH (i-copen {i = j} {x} {es} eq) inv =
 inv-stepH (i-copenν {i = j} {p} {es} eq) inv =
   (tt , same inv (λ i → refl) (inside es {x = p} _ eq (λ i q → ≤-trans q (m≤n+m (cnt p i) (δ j i))) (i-sees inv) , i-sees inv))
 -- a fresh cell with the viewed cell's code words: the closure's or ν's build
-inv-stepH (i-reclose {lam = c1 ds b γ} eq) inv = prim-inv (r-lam {ds = ds}) inv
-inv-stepH (i-reclose {lam = cω ds b γ} eq) inv = prim-inv (r-lamω {ds = ds}) inv
-inv-stepH (i-reclose {lam = cωᶜ ds b₀ γ} eq) inv = prim-inv (r-lamωᶜ {ds = ds}) inv
-inv-stepH (i-recloseν eq) inv = prim-inv (r-unf {ds = ε}) inv
+inv-stepH (i-reclose {lam = c1 ds b γ} eq) inv = prim-inv (r-leaf {ds = ds} lf-lam) inv
+inv-stepH (i-reclose {lam = cω ds b γ} eq) inv = prim-inv (r-leaf {ds = ds} lf-lamω) inv
+inv-stepH (i-reclose {lam = cωᶜ ds b₀ γ} eq) inv = prim-inv (r-leaf {ds = ds} lf-lamωᶜ) inv
+inv-stepH (i-recloseν eq) inv = prim-inv (r-leaf {ds = ε} lf-unf) inv
 inv-stepH (i-fopen {es = es} {i = j} {x = x} {os}) inv =
   freed j inv (λ i → r (own es i) (δ j i) (cnt x i) (held os i)) (i-sees inv)
   where r : ∀ O D X H → O + ((D + X) + H) ≡ D + (O + (X + H))

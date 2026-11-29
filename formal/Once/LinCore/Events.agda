@@ -193,6 +193,69 @@ data Move {Γ : Cx} : ∀ {E A B} → Tm Γ E A B → MV A → MV B → Set wher
   mv-clo   : ∀ {E F l k g X A B} {p : Γ ∋[ l ] sg k g X A B} {x : MV (LF∙ F X)} → Move (lclo F {E = E} p) x (tag F x)
   mv-const : ∀ {E b} {v : Lit b} → Move (lconst {E = E} v) mone (mbase (lit v))
 
+-- ★ D508: THE LEAVES — the generators whose value and events are fixed by
+-- what they are given, with no run inside: a copy (`dup`, a lent `copy`), a
+-- drop, a cell built (a node, a closure, a ν) or opened (a node). One rule
+-- (`r-leaf`); a fact about runs states a leaf's case once, from a fact about
+-- `Leaf`. (A SigOp is no leaf: the world chooses its events.) D428 part 3:
+-- a closure's cell holds its environment beside its code; a ν's (the final
+-- coalgebra) its coalgebra and seed; D480's closure keeps its owned body.
+data Leaf {Γ : Cx} (ds : Defs Γ) : ∀ {E A B} → Tm Γ E A B → MV E → MV A → ℕ → MV B → ℕ → Trace → Set where
+  lf-dup   : ∀ {E A} {e : MV E} {v : MV A} {n}
+           → Leaf ds dup e v n (mpair v (fst (copy v n))) (fst (snd (copy v n))) (snd (snd (copy v n)))
+  lf-drop  : ∀ {E A} {e : MV E} {v : MV A} {n} → Leaf ds drop e v n mone n (freeAll v)
+  lf-In    : ∀ {E F} {e : MV E} {v : MV (LF∙ F (μt F))} {n}
+           → Leaf ds (lIn {F = F}) e v n (mmu (szμ F , n) v) (suc n) (alloc (szμ F , n) ∷ [])
+  lf-Outμ  : ∀ {E F} {e : MV E} {v : MV (LF∙ F (μt F))} {i n} → Leaf ds (lOutμ {F = F}) e (mmu i v) n v n (free i ∷ [])
+  lf-copy  : ∀ {E} {e : MV E} {n}
+           → Leaf ds bcopy e mone n (fst (copy e n)) (fst (snd (copy e n))) (snd (snd (copy e n)))
+  lf-lam   : ∀ {E g X A B} {b : Tm Γ One (X ⊗t A) B} {γ : Gd g b} {e : MV E} {x : MV X} {n}
+           → Leaf ds (llam b γ) e x n (mfn (szc X , n) (c1 ds b γ) x) (suc n) (alloc (szc X , n) ∷ [])
+  lf-lamω  : ∀ {E g X A B} {b : Tm Γ X A B} {γ : Gd g b} {e : MV E} {x : MV X} {n}
+           → Leaf ds (llamω b γ) e x n (mfn (szc X , n) (cω ds b γ) x) (suc n) (alloc (szc X , n) ∷ [])
+  lf-lamωᶜ : ∀ {E g X A B} {b₀ : Tm Γ One (X ⊗t A) B} {γ : Gd g b₀} {e : MV E} {x : MV X} {n}
+           → Leaf ds (llamωᶜ b₀ γ) e x n (mfn (szc X , n) (cωᶜ ds b₀ γ) x) (suc n) (alloc (szc X , n) ∷ [])
+  lf-unf   : ∀ {E F S} {e : MV E} {p : MV (Coalg F S ⊗t S)} {n}
+           → Leaf ds (lunf {F = F} {S}) e p n (mnu (szν F S , n) p) (suc n) (alloc (szν F S , n) ∷ [])
+
+-- ★ D508: THE VIEWS — a term that runs one of its own sub-terms, in the same
+-- table, on a part of what it holds: a branch of a sum (the argument's, or the
+-- lent environment's), a side of the lent pair, nothing lent, the contents of
+-- a lent node (reading its cell: the only event, before the sub-run's). One
+-- rule (`r-view`).
+data View {Γ : Cx} : ∀ {E A B E′ A′} → Tm Γ E A B → MV E → MV A → Tm Γ E′ A′ B → MV E′ → MV A′ → Trace → Set where
+  vw-case₁  : ∀ {E A B C} {f : Tm Γ E A C} {g : Tm Γ E B C} {e : MV E} {a} → View (lcase f g) e (minl a) f e a []
+  vw-case₂  : ∀ {E A B C} {f : Tm Γ E A C} {g : Tm Γ E B C} {e : MV E} {b} → View (lcase f g) e (minr b) g e b []
+  vw-lift   : ∀ {E A B} {f : LTm Γ A B} {e : MV E} {a} → View (blift f) e a f mone a []
+  vw-fst    : ∀ {E₁ E₂ A B} {f : Tm Γ E₁ A B} {e₁ : MV E₁} {e₂ : MV E₂} {a} → View (bfst f) (mpair e₁ e₂) a f e₁ a []
+  vw-snd    : ∀ {E₁ E₂ A B} {f : Tm Γ E₂ A B} {e₁ : MV E₁} {e₂ : MV E₂} {a} → View (bsnd f) (mpair e₁ e₂) a f e₂ a []
+  vw-caseE₁ : ∀ {E₁ E₂ A B} {f : Tm Γ E₁ A B} {g : Tm Γ E₂ A B} {e : MV E₁} {a} → View (bcaseE f g) (minl e) a f e a []
+  vw-caseE₂ : ∀ {E₁ E₂ A B} {f : Tm Γ E₁ A B} {g : Tm Γ E₂ A B} {e : MV E₂} {a} → View (bcaseE f g) (minr e) a g e a []
+  vw-out    : ∀ {F A B} {f : Tm Γ (LF∙ F (μt F)) A B} {i v a} → View (bout {F = F} f) (mmu i v) a f v a (peek i ∷ [])
+
+-- ★ D508: THE CALLS — a body run from a table (its label's prefix, or the one
+-- a closure was built over) on the environment and argument it is handed: a
+-- label applied (one-shot, or lent many-use), a closure applied (its cell
+-- freed when owned, read when lent; D480's kept owned body), a ν observed (its
+-- cell freed, `obsT` on the coalgebra and seed). One rule (`r-call`).
+data Call {Γ : Cx} (ds : Defs Γ) : ∀ {E A B Δ E′ A′} → Tm Γ E A B → MV E → MV A → Defs Δ → Tm Δ E′ A′ B → MV E′ → MV A′ → Trace → Set where
+  cl-app  : ∀ {E l g X A B Δ} {p : Γ ∋[ l ] sg once g X A B} {ds′ : Defs Δ} {b : LTm Δ (X ⊗t A) B} {γ : Gd g b} {e : MV E} {x a}
+          → Look ds p ds′ (b1 b γ) → Call ds (lapp p) e (mpair (mct x) a) ds′ b mone (mpair x a) []
+  cl-bapp : ∀ {l g X A B Δ} {p : Γ ∋[ l ] sg many g X A B} {ds′ : Defs Δ} {b : Tm Δ X A B} {γ : Gd g b} {x a}
+          → Look ds p ds′ (bω b γ) → Call ds (bapp p) (mct x) a ds′ b x a []
+  cl-ev   : ∀ {E g X A B Δ} {ds′ : Defs Δ} {b : Tm Δ One (X ⊗t A) B} {γ : Gd g b} {e : MV E} {i x a}
+          → Call ds (lev {g = g}) e (mpair (mfn i (c1 ds′ b γ) x) a) ds′ b mone (mpair x a) (free i ∷ [])
+  cl-bev  : ∀ {g X A B Δ} {ds′ : Defs Δ} {b : Tm Δ X A B} {γ : Gd g b} {i x a}
+          → Call ds (bev {g = g}) (mfn i (cω ds′ b γ) x) a ds′ b x a (peek i ∷ [])
+  cl-bevᶜ : ∀ {g X A B Δ} {ds′ : Defs Δ} {b₀ : Tm Δ One (X ⊗t A) B} {γ : Gd g b₀} {i x a}
+          → Call ds (bev {g = g}) (mfn i (cωᶜ ds′ b₀ γ) x) a ds′ (cin b₀) x a (peek i ∷ [])
+  cl-evωᶜ : ∀ {E g X A B Δ} {ds′ : Defs Δ} {b₀ : Tm Δ One (X ⊗t A) B} {γ : Gd g b₀} {e : MV E} {i x a}
+          → Call ds (levω {g = g}) e (mpair (mfn i (cωᶜ ds′ b₀ γ) x) a) ds′ b₀ mone (mpair x a) (free i ∷ [])
+  cl-evω  : ∀ {E g X A B Δ} {ds′ : Defs Δ} {b : Tm Δ X A B} {γ : Gd g b} {e : MV E} {i x a}
+          → Call ds (levω {g = g}) e (mpair (mfn i (cω ds′ b γ) x) a) ds′ (ownω b) mone (mpair x a) (free i ∷ [])
+  cl-nout : ∀ {E F S} {e : MV E} {i} {p : MV (Coalg F S ⊗t S)}
+          → Call ds (lout {F = F}) e (mnu i p) ds (obsT F S) mone p (free i ∷ [])
+
 data Run {Γ : Cx} (ds : Defs Γ) : ∀ {E A B} → Tm Γ E A B → MV E → MV A → ℕ → Outcome B → Trace → Set
 
 -- after a loop's round: done, or the loop again from the next state
@@ -214,21 +277,14 @@ data Run {Γ} ds where
   r-⊗     : ∀ {E A B C D} {f : Tm Γ E A B} {g : Tm Γ E C D} {e a c o₁ o n t₁ t₂}
           → Run ds f e a n o₁ t₁ → Then (λ a′ n₁ → Fmap (mpair a′) (Run ds g e c n₁)) o₁ o t₂
           → Run ds (f ⊗l g) e (mpair a c) n o (t₁ ++ t₂)
-  r-dup   : ∀ {E A} {e : MV E} {v : MV A} {n} → Run ds dup e v n (gives (mpair v (fst (copy v n))) (fst (snd (copy v n)))) (snd (snd (copy v n)))
-  r-drop  : ∀ {E A} {e : MV E} {v : MV A} {n} → Run ds drop e v n (gives mone n) (freeAll v)
-  r-case₁ : ∀ {E A B C} {f : Tm Γ E A C} {g : Tm Γ E B C} {e a o n t}
-          → Run ds f e a n o t → Run ds (lcase f g) e (minl a) n o t
-  r-case₂ : ∀ {E A B C} {f : Tm Γ E A C} {g : Tm Γ E B C} {e b o n t}
-          → Run ds g e b n o t → Run ds (lcase f g) e (minr b) n o t
-  r-In    : ∀ {E F} {e : MV E} {v : MV (LF∙ F (μt F))} {n}
-          → Run ds (lIn {F = F}) e v n (gives (mmu (szμ F , n) v) (suc n)) (alloc (szμ F , n) ∷ [])
-  r-Outμ  : ∀ {E F} {e : MV E} {v : MV (LF∙ F (μt F))} {i n} → Run ds (lOutμ {F = F}) e (mmu i v) n (gives v n) (free i ∷ [])
-  -- applying one calls its label's body, over the body's own prefix of the
-  -- table, with the environment and the argument (the body owns both)
-  r-app   : ∀ {E l g X A B Δ} {p : Γ ∋[ l ] sg once g X A B} {ds′ : Defs Δ} {b : LTm Δ (X ⊗t A) B}
-              {γ : Gd g b} {e : MV E} {x a o n t}
-          → Look ds p ds′ (b1 b γ) → Run ds′ b mone (mpair x a) n o t
-          → Run ds (lapp p) e (mpair (mct x) a) n o t
+  -- ★ D508: a LEAF (`Leaf`): its value and events fixed by its input
+  r-leaf  : ∀ {E A B} {f : Tm Γ E A B} {e : MV E} {v w n n′ t} → Leaf ds f e v n w n′ t → Run ds f e v n (gives w n′) t
+  -- ★ D508: a VIEW (`View`): a sub-term run on a part, after the view's events
+  r-view  : ∀ {E A B E′ A′} {f : Tm Γ E A B} {g : Tm Γ E′ A′ B} {e v e′ v′ o n t t₀}
+          → View f e v g e′ v′ t₀ → Run ds g e′ v′ n o t → Run ds f e v n o (t₀ ++ t)
+  -- ★ D508: a CALL (`Call`): a body run from its table, after the call's events
+  r-call  : ∀ {E A B Δ E′ A′} {f : Tm Γ E A B} {ds′ : Defs Δ} {g : Tm Δ E′ A′ B} {e v e′ v′ o n t t₀}
+          → Call ds f e v ds′ g e′ v′ t₀ → Run ds′ g e′ v′ n o t → Run ds f e v n o (t₀ ++ t)
   -- the fold folds the node's positions and runs the algebra, reading `e` at
   -- every layer; it frees the node when `w` says (D508: first, or — D505/D507,
   -- the fold loop — after its algebra step; during the fold the cell is then
@@ -247,59 +303,6 @@ data Run {Γ} ds where
   -- comes back as it was
   r-lend  : ∀ {E X A B} {b : Tm Γ (E ⊗t X) A B} {e : MV E} {x : MV X} {a o n t}
           → Fmap (mpair x) (Run ds b (mpair e x) a n) o t → Run ds (lend b) e (mpair x a) n o t
-  r-lift  : ∀ {E A B} {f : LTm Γ A B} {e : MV E} {a o n t} → Run ds f mone a n o t → Run ds (blift f) e a n o t
-  r-fst   : ∀ {E₁ E₂ A B} {f : Tm Γ E₁ A B} {e₁ : MV E₁} {e₂ : MV E₂} {a o n t}
-          → Run ds f e₁ a n o t → Run ds (bfst f) (mpair e₁ e₂) a n o t
-  r-snd   : ∀ {E₁ E₂ A B} {f : Tm Γ E₂ A B} {e₁ : MV E₁} {e₂ : MV E₂} {a o n t}
-          → Run ds f e₂ a n o t → Run ds (bsnd f) (mpair e₁ e₂) a n o t
-  r-caseE₁ : ∀ {E₁ E₂ A B} {f : Tm Γ E₁ A B} {g : Tm Γ E₂ A B} {e : MV E₁} {a o n t}
-          → Run ds f e a n o t → Run ds (bcaseE f g) (minl e) a n o t
-  r-caseE₂ : ∀ {E₁ E₂ A B} {f : Tm Γ E₁ A B} {g : Tm Γ E₂ A B} {e : MV E₂} {a o n t}
-          → Run ds g e a n o t → Run ds (bcaseE f g) (minr e) a n o t
-  -- looking inside a lent node reads its cell
-  r-out   : ∀ {F A B} {f : Tm Γ (LF∙ F (μt F)) A B} {i v a o n t}
-          → Run ds f v a n o t → Run ds (bout {F = F} f) (mmu i v) a n o (peek i ∷ t)
-  -- keeping the lent value: a copy
-  r-copy  : ∀ {E} {e : MV E} {n}
-          → Run ds bcopy e mone n (gives (fst (copy e n)) (fst (snd (copy e n)))) (snd (snd (copy e n)))
-  -- applying a lent many-use closure lends its environment on to its body
-  r-bapp  : ∀ {l g X A B Δ} {p : Γ ∋[ l ] sg many g X A B} {ds′ : Defs Δ} {b : Tm Δ X A B} {γ : Gd g b} {x a o n t}
-          → Look ds p ds′ (bω b γ) → Run ds′ b x a n o t → Run ds (bapp p) (mct x) a n o t
-  -- ★ D428 part 3, THE EXPONENTIAL: building a closure moves its environment
-  -- into a fresh cell beside its code; applying a one-shot one frees the
-  -- cell and runs the code on the environment and the argument (the body owns
-  -- both); applying a lent many-use one reads the cell and lends the
-  -- environment on to the body
-  r-lam   : ∀ {E g X A B} {b : Tm Γ One (X ⊗t A) B} {γ : Gd g b} {e : MV E} {x : MV X} {n}
-          → Run ds (llam b γ) e x n (gives (mfn (szc X , n) (c1 ds b γ) x) (suc n)) (alloc (szc X , n) ∷ [])
-  r-lamω  : ∀ {E g X A B} {b : Tm Γ X A B} {γ : Gd g b} {e : MV E} {x : MV X} {n}
-          → Run ds (llamω b γ) e x n (gives (mfn (szc X , n) (cω ds b γ) x) (suc n)) (alloc (szc X , n) ∷ [])
-  r-ev    : ∀ {E g X A B Δ} {ds′ : Defs Δ} {b : Tm Δ One (X ⊗t A) B} {γ : Gd g b} {e : MV E} {i x a o n t}
-          → Run ds′ b mone (mpair x a) n o t
-          → Run ds (lev {g = g}) e (mpair (mfn i (c1 ds′ b γ) x) a) n o (free i ∷ t)
-  r-bev   : ∀ {g X A B Δ} {ds′ : Defs Δ} {b : Tm Δ X A B} {γ : Gd g b} {i x a o n t}
-          → Run ds′ b x a n o t → Run ds (bev {g = g}) (mfn i (cω ds′ b γ) x) a n o (peek i ∷ t)
-  -- ★ D480: a closure that keeps its owned body: built as any other; lent, it
-  -- runs the body on a copy of its environment; applied owned, it frees the
-  -- cell and runs the body on the environment moved in. Applied owned, a plain
-  -- many-use closure runs lent and is freed after (what lending then dropping it does)
-  r-lamωᶜ : ∀ {E g X A B} {b₀ : Tm Γ One (X ⊗t A) B} {γ : Gd g b₀} {e : MV E} {x : MV X} {n}
-          → Run ds (llamωᶜ b₀ γ) e x n (gives (mfn (szc X , n) (cωᶜ ds b₀ γ) x) (suc n)) (alloc (szc X , n) ∷ [])
-  r-bevᶜ  : ∀ {g X A B Δ} {ds′ : Defs Δ} {b₀ : Tm Δ One (X ⊗t A) B} {γ : Gd g b₀} {i x a o n t}
-          → Run ds′ (cin b₀) x a n o t → Run ds (bev {g = g}) (mfn i (cωᶜ ds′ b₀ γ) x) a n o (peek i ∷ t)
-  r-evωᶜ  : ∀ {E g X A B Δ} {ds′ : Defs Δ} {b₀ : Tm Δ One (X ⊗t A) B} {γ : Gd g b₀} {e : MV E} {i x a o n t}
-          → Run ds′ b₀ mone (mpair x a) n o t
-          → Run ds (levω {g = g}) e (mpair (mfn i (cωᶜ ds′ b₀ γ) x) a) n o (free i ∷ t)
-  r-evω   : ∀ {E g X A B Δ} {ds′ : Defs Δ} {b : Tm Δ X A B} {γ : Gd g b} {e : MV E} {i x a o n t}
-          → Run ds′ (ownω b) mone (mpair x a) n o t
-          → Run ds (levω {g = g}) e (mpair (mfn i (cω ds′ b γ) x) a) n o (free i ∷ t)
-  -- ★ THE FINAL COALGEBRA: building a ν moves its coalgebra and seed into a
-  -- fresh cell; observing one frees the cell and runs `obsT` on them (the
-  -- coalgebra on the seed, a copy of it beside each new seed, each a ν again)
-  r-unf   : ∀ {E F S} {e : MV E} {p : MV (Coalg F S ⊗t S)} {n}
-          → Run ds (lunf {F = F} {S}) e p n (gives (mnu (szν F S , n) p) (suc n)) (alloc (szν F S , n) ∷ [])
-  r-nout  : ∀ {E F S} {e : MV E} {i} {p : MV (Coalg F S ⊗t S)} {o n t}
-          → Run ds (obsT F S) mone p n o t → Run ds (lout {F = F}) e (mnu i p) n o (free i ∷ t)
   -- ★ A11, B1.2: a SigOp follows its contract's block (`opF`): its calls are
   -- events, each answered as the world chooses; it gives a flat value (no
   -- cell), or a halting op ends the run
@@ -353,6 +356,53 @@ pattern r-dist₁ = r-move mv-dist₁
 pattern r-dist₂ = r-move mv-dist₂
 pattern r-clo   = r-move mv-clo
 pattern r-const = r-move mv-const
+
+-- the leaves, views and calls under their old rules' names (D508), each with
+-- its old rule's hidden arguments in its order, so a run written against the
+-- old rule reads the same
+pattern r-dup {E} {A} {e} {v} {n} = r-leaf (lf-dup {E} {A} {e} {v} {n})
+pattern r-drop {E} {A} {e} {v} {n} = r-leaf (lf-drop {E} {A} {e} {v} {n})
+pattern r-In {E} {F} {e} {v} {n} = r-leaf (lf-In {E} {F} {e} {v} {n})
+pattern r-Outμ {E} {F} {e} {v} {i} {n} = r-leaf (lf-Outμ {E} {F} {e} {v} {i} {n})
+pattern r-copy {E} {e} {n} = r-leaf (lf-copy {E} {e} {n})
+pattern r-lam {E} {g} {X} {A} {B} {b} {γ} {e} {x} {n} = r-leaf (lf-lam {E} {g} {X} {A} {B} {b} {γ} {e} {x} {n})
+pattern r-lamω {E} {g} {X} {A} {B} {b} {γ} {e} {x} {n} = r-leaf (lf-lamω {E} {g} {X} {A} {B} {b} {γ} {e} {x} {n})
+pattern r-lamωᶜ {E} {g} {X} {A} {B} {b₀} {γ} {e} {x} {n} = r-leaf (lf-lamωᶜ {E} {g} {X} {A} {B} {b₀} {γ} {e} {x} {n})
+pattern r-unf {E} {F} {S} {e} {p} {n} = r-leaf (lf-unf {E} {F} {S} {e} {p} {n})
+
+pattern r-case₁ {E} {A} {B} {C} {f} {g} {e} {a} {o} {n} {t} r =
+  r-view {o = o} {n = n} {t = t} (vw-case₁ {E} {A} {B} {C} {f} {g} {e} {a}) r
+pattern r-case₂ {E} {A} {B} {C} {f} {g} {e} {b} {o} {n} {t} r =
+  r-view {o = o} {n = n} {t = t} (vw-case₂ {E} {A} {B} {C} {f} {g} {e} {b}) r
+pattern r-lift {E} {A} {B} {f} {e} {a} {o} {n} {t} r =
+  r-view {o = o} {n = n} {t = t} (vw-lift {E} {A} {B} {f} {e} {a}) r
+pattern r-fst {E₁} {E₂} {A} {B} {f} {e₁} {e₂} {a} {o} {n} {t} r =
+  r-view {o = o} {n = n} {t = t} (vw-fst {E₁} {E₂} {A} {B} {f} {e₁} {e₂} {a}) r
+pattern r-snd {E₁} {E₂} {A} {B} {f} {e₁} {e₂} {a} {o} {n} {t} r =
+  r-view {o = o} {n = n} {t = t} (vw-snd {E₁} {E₂} {A} {B} {f} {e₁} {e₂} {a}) r
+pattern r-caseE₁ {E₁} {E₂} {A} {B} {f} {g} {e} {a} {o} {n} {t} r =
+  r-view {o = o} {n = n} {t = t} (vw-caseE₁ {E₁} {E₂} {A} {B} {f} {g} {e} {a}) r
+pattern r-caseE₂ {E₁} {E₂} {A} {B} {f} {g} {e} {a} {o} {n} {t} r =
+  r-view {o = o} {n = n} {t = t} (vw-caseE₂ {E₁} {E₂} {A} {B} {f} {g} {e} {a}) r
+pattern r-out {F} {A} {B} {f} {i} {v} {a} {o} {n} {t} r =
+  r-view {o = o} {n = n} {t = t} (vw-out {F} {A} {B} {f} {i} {v} {a}) r
+
+pattern r-app {E} {l} {g} {X} {A} {B} {Δ} {p} {ds′} {b} {γ} {e} {x} {a} {o} {n} {t} q r =
+  r-call {o = o} {n = n} {t = t} (cl-app {E} {l} {g} {X} {A} {B} {Δ} {p} {ds′} {b} {γ} {e} {x} {a} q) r
+pattern r-bapp {l} {g} {X} {A} {B} {Δ} {p} {ds′} {b} {γ} {x} {a} {o} {n} {t} q r =
+  r-call {o = o} {n = n} {t = t} (cl-bapp {l} {g} {X} {A} {B} {Δ} {p} {ds′} {b} {γ} {x} {a} q) r
+pattern r-ev {E} {g} {X} {A} {B} {Δ} {ds′} {b} {γ} {e} {i} {x} {a} {o} {n} {t} r =
+  r-call {o = o} {n = n} {t = t} (cl-ev {E} {g} {X} {A} {B} {Δ} {ds′} {b} {γ} {e} {i} {x} {a}) r
+pattern r-bev {g} {X} {A} {B} {Δ} {ds′} {b} {γ} {i} {x} {a} {o} {n} {t} r =
+  r-call {o = o} {n = n} {t = t} (cl-bev {g} {X} {A} {B} {Δ} {ds′} {b} {γ} {i} {x} {a}) r
+pattern r-bevᶜ {g} {X} {A} {B} {Δ} {ds′} {b₀} {γ} {i} {x} {a} {o} {n} {t} r =
+  r-call {o = o} {n = n} {t = t} (cl-bevᶜ {g} {X} {A} {B} {Δ} {ds′} {b₀} {γ} {i} {x} {a}) r
+pattern r-evωᶜ {E} {g} {X} {A} {B} {Δ} {ds′} {b₀} {γ} {e} {i} {x} {a} {o} {n} {t} r =
+  r-call {o = o} {n = n} {t = t} (cl-evωᶜ {E} {g} {X} {A} {B} {Δ} {ds′} {b₀} {γ} {e} {i} {x} {a}) r
+pattern r-evω {E} {g} {X} {A} {B} {Δ} {ds′} {b} {γ} {e} {i} {x} {a} {o} {n} {t} r =
+  r-call {o = o} {n = n} {t = t} (cl-evω {E} {g} {X} {A} {B} {Δ} {ds′} {b} {γ} {e} {i} {x} {a}) r
+pattern r-nout {E} {F} {S} {e} {i} {p} {o} {n} {t} r =
+  r-call {o = o} {n = n} {t = t} (cl-nout {E} {F} {S} {e} {i} {p}) r
 
 ------------------------------------------------------------------------
 -- 4. SOUNDNESS: a run is a path through the term's meaning.
