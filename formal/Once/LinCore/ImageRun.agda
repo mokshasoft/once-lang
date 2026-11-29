@@ -264,6 +264,29 @@ pattern i-copen {Es} {kd} {g} {X} {A} {B} {S} {U} {k} {r} {lam} {i} {x} {es} {os
 pattern i-copenν {Es} {F} {S} {S′} {U} {k} {r} {i} {p} {es} {os} {n} eq =
   i-shuffle {U = U} {k = k} {r = r} {n = n} (sh-copenν {Es} {F} {S} {S′} {i} {p} {es} {os} eq)
 
+-- a shuffle shows the world nothing (a viewed cell read is no SigOp)
+shuffle-quiet : ∀ {sh sh′} {ins : Insᴵ sh sh′} {m m′ t₀} → Shuffle ins m m′ t₀ → ios t₀ ≡ []
+shuffle-quiet sh-unpair = refl
+shuffle-quiet sh-pair = refl
+shuffle-quiet sh-swap = refl
+shuffle-quiet sh-unit = refl
+shuffle-quiet sh-untag = refl
+shuffle-quiet sh-untag₁ = refl
+shuffle-quiet sh-tag₁ = refl
+shuffle-quiet sh-elend = refl
+shuffle-quiet sh-eunlend = refl
+shuffle-quiet sh-elift = refl
+shuffle-quiet (sh-efst _) = refl
+shuffle-quiet (sh-esnd _) = refl
+shuffle-quiet (sh-eout _) = refl
+shuffle-quiet (sh-eoutq _) = refl
+shuffle-quiet (sh-eapp _) = refl
+shuffle-quiet sh-epop = refl
+shuffle-quiet (sh-eword _) = refl
+shuffle-quiet (sh-openω _) = refl
+shuffle-quiet (sh-copen _) = refl
+shuffle-quiet (sh-copenν _) = refl
+
 -- a halted image takes no step (the one absurd split on a step at `halted`, here
 -- in a small context: a split of `StepI` costs ~10 s in a large module)
 halted-stuck : ∀ {T sh U sh′ U′} {c : Codeᴵ sh U} {r : Ret U T} {m n t} {c′ : Codeᴵ sh′ U′} {r′ : Ret U′ T} {m′ n′}

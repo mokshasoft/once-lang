@@ -36,7 +36,7 @@ open import Once.LinCore.Events fmt ans bw using (Run; r-move; r-leaf; leaf-ios;
 open import Once.LinCore.Values fmt bw using (MV; Trace; mone; module MV)
 open import Once.LinCore.Code fmt bw using (Cfg; _∣_)
 open import Once.LinCore.Image fmt bw using (Codeᴵ; _⨾_; prim)
-open import Once.LinCore.ImageRun fmt ans bw using (Ret; StepI; i-call; i-case₁; i-case₂; i-ccopy; i-cfree; i-copen; i-copenν; i-eapp; i-ecase₁; i-ecase₂; i-efst; i-elend; i-elift; i-eout; i-eoutq; i-epop; i-esnd; i-eunlend; i-eword; i-fopen; i-fopenν; i-icall; i-icallω; i-oncify; i-iobs; i-loop; i-ncopy; i-nfree; i-nopen; i-open1; i-opend; i-openω; i-pair; i-prim; i-reclose; i-recloseν; i-ret; i-reti; i-swap; i-xchg; i-tag₁; i-unit; i-unpair; i-untag; i-untag₁; module Ret; module StepI)
+open import Once.LinCore.ImageRun fmt ans bw using (Ret; StepI; i-shuffle; shuffle-quiet; i-call; i-case₁; i-case₂; i-ccopy; i-cfree; i-copen; i-copenν; i-eapp; i-ecase₁; i-ecase₂; i-efst; i-elend; i-elift; i-eout; i-eoutq; i-epop; i-esnd; i-eunlend; i-eword; i-fopen; i-fopenν; i-icall; i-icallω; i-oncify; i-iobs; i-loop; i-ncopy; i-nfree; i-nopen; i-open1; i-opend; i-openω; i-pair; i-prim; i-reclose; i-recloseν; i-ret; i-reti; i-swap; i-xchg; i-tag₁; i-unit; i-unpair; i-untag; i-untag₁; module Ret; module StepI)
 open import Once.LinCore.Keys fmt bw using (Univ; module In; module Program)
 open import Once.LinCore.Labels fmt ans bw using (module NoLabels)
 open import Once.LinCore.PointAt fmt ans bw using (module Ctl)
@@ -90,21 +90,11 @@ module IosG {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                → (st : StepI c r m n t c′ r′ m′ n′) → StraightC c → Related c r m n fs → ios t ≡ []
   straight-ios (i-prim run) l G = prim-ios U (here-prim (Related.g-pt G) (Related.g-here G)) l run
   straight-ios (i-opend _) () G
-  straight-ios i-unpair _ _ = refl
-  straight-ios i-pair _ _ = refl
-  straight-ios i-swap _ _ = refl
+  straight-ios (i-shuffle s) _ _ = shuffle-quiet s
   straight-ios (i-xchg _) _ _ = refl
-  straight-ios i-unit _ _ = refl
-  straight-ios i-untag _ _ = refl
   straight-ios i-oncify _ _ = refl
-  straight-ios i-untag₁ _ _ = refl
-  straight-ios i-tag₁ _ _ = refl
   straight-ios i-case₁ _ _ = refl
   straight-ios i-case₂ _ _ = refl
-  straight-ios i-elend _ _ = refl
-  straight-ios i-eunlend _ _ = refl
-  straight-ios i-elift _ _ = refl
-  straight-ios i-epop _ _ = refl
   straight-ios i-call _ _ = refl
   straight-ios i-ret _ _ = refl
   straight-ios i-reti _ _ = refl
@@ -117,19 +107,10 @@ module IosG {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   straight-ios i-nopen _ _ = refl
   straight-ios i-fopen _ _ = refl
   straight-ios i-fopenν _ _ = refl
-  straight-ios (i-efst _) _ _ = refl
-  straight-ios (i-esnd _) _ _ = refl
-  straight-ios (i-eout _) _ _ = refl
-  straight-ios (i-eoutq _) _ _ = refl
   straight-ios (i-ecase₁ _) _ _ = refl
   straight-ios (i-ecase₂ _) _ _ = refl
-  straight-ios (i-eapp _) _ _ = refl
-  straight-ios (i-eword _) _ _ = refl
   straight-ios (i-icallω _) _ _ = refl
   straight-ios (i-ccopy _) _ _ = refl
   straight-ios (i-ncopy _) _ _ = refl
-  straight-ios (i-openω _) _ _ = refl
-  straight-ios (i-copen _) _ _ = refl
-  straight-ios (i-copenν _) _ _ = refl
   straight-ios (i-reclose _) _ _ = refl
   straight-ios (i-recloseν _) _ _ = refl

@@ -156,31 +156,15 @@ module Places {sh₀ U₀} (c₀ : Codeᴵ sh₀ U₀) where
 
   place : ∀ {T sh U sh′ U′} {c : Codeᴵ sh U} {r : Ret U T} {c′ : Codeᴵ sh′ U′} {r′ : Ret U′ T} {m m′ n n′ t}
         → StepI c r m n t c′ r′ m′ n′ → Placed c → RPl r → Placed c′ × RPl r′
-  place i-unpair      P R = nxt P , R
-  place i-pair        P R = nxt P , R
-  place i-swap        P R = nxt P , R
+  place (i-shuffle _) P R = nxt P , R
   place (i-xchg _)    P R = nxt P , R
-  place i-unit        P R = nxt P , R
   place (i-prim _)    P R = nxt P , R
   place (i-opend _)   P R = halt , R
-  place i-untag       P R = nxt P , R
   place i-oncify      P R = nxt P , R
-  place i-untag₁      P R = nxt P , R
-  place i-tag₁        P R = nxt P , R
   place i-case₁       P R = cs₁ P , R
   place i-case₂       P R = cs₂ P , R
-  place i-elend       P R = nxt P , R
-  place i-eunlend     P R = nxt P , R
-  place i-elift       P R = nxt P , R
-  place (i-efst _)    P R = nxt P , R
-  place (i-esnd _)    P R = nxt P , R
-  place (i-eout _)    P R = nxt P , R
-  place (i-eoutq _)   P R = nxt P , R
   place (i-ecase₁ _)  P R = ecs₁ P , R
   place (i-ecase₂ _)  P R = ecs₂ P , R
-  place (i-eapp _)    P R = nxt P , R
-  place i-epop        P R = nxt P , R
-  place (i-eword _)   P R = nxt P , R
   -- ★ a call: the block's start, the return point after the call
   place (i-call {κ = κ}) P R = entry κ , nxt P , R
   place i-ret         P (K , R) = K , R
@@ -196,10 +180,7 @@ module Places {sh₀ U₀} (c₀ : Codeᴵ sh₀ U₀) where
   place (i-cfree {X = X})       P R = entry (ktrf X _) , nxt P , R
   place (i-nfree {F = F} {S = S}) P R = entry (ktrf (Coalg F S ⊗t S) (Nu F)) , nxt P , R
   place i-open1       P R = nxt P , R
-  place (i-openω _)   P R = nxt P , R
   place i-nopen       P R = nxt P , R
-  place (i-copen _)   P R = nxt P , R
-  place (i-copenν _)  P R = nxt P , R
   place (i-reclose _) P R = nxt P , R
   place (i-recloseν _) P R = nxt P , R
   place i-fopen       P R = nxt P , R

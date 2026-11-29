@@ -26128,3 +26128,10 @@ generic value step plus a per-instruction code fact only where the code changes 
 (c) HeldI's heap invariant and the trace facts (StepIos, StepOp) through `StepKinds.local-elim`/`covered-elim`
 as the Global simulations already are. Open for the user: whether (b)'s split is worth changing the shape of
 KeysRun's and CopyRun's invariants (D498/D501's) now, or only (a) and (c).
+**D510, as built (2026-11-29).** (a) and (b) as decided (`ImageRun.Shuffle`, `PwImage`). (c): StepIos, StepOp and
+ImagePt take one shuffle clause (`ImageRun.shuffle-quiet`: a shuffle shows the world nothing). Kept per shuffle,
+on purpose: HeldI's `inv-stepH` (each shuffle's own count equation and "views stay inside" fact — a lemma over
+`Shuffle` would hold the same 20 clauses), StepCov's `step-covered` (`CoveredC (ins ⨾ k)` reduces only at a known
+instruction), and StepKinds' `LocalCases` fields (the Global simulations would split on the shuffle themselves).
+A saved frame's invariant (KeysRun's `RIn`, CopyRun's `RC`) already holds its code fact beside its values
+(`PwE`/`PwS`), so (b) needed no change to D498/D501's frame shape.
