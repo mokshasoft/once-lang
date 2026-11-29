@@ -371,7 +371,7 @@ G1–G4 are the core of R5. G5–G7 can run in any order once G3 is green.
 | D1 | Usages in the raw syntax (on Π, λ, Σ), as master's `lam A q π t`? | Yes: checking needs them, and conversion compares them syntactically |
 | D2 | Σ graded on its first component? | Yes: erased-length vectors and every "value with a proof" need it |
 | D3 | Effect axis: now, or with the first effectful former? | With the first effectful former (G7) |
-| D4 | A pure ν at 0: in R5, or later? | Later: only reifying `eff` needs it, after the `dπ` spike |
+| D4 | A pure ν at 0: in R5, or later? | Later: only reifying `eff` needs it, after the `dπ` spike. Condition (ROADMAP §3 invariant 2): conversion never unfolds it |
 | D5 | Binary naturals: a datatype, or primitive literals with computation rules? | A datatype, if conversion on `2^w` is fast enough when measured. Primitive literals add trusted code |
 | D6 | Words: a library model, or a kernel primitive `Word w`? | A library model taken from master's `Spec/Word`. Extraction maps it to master's `Int` at the target's width |
 | D7 | Type-level subtyping: in the kernel, or inserted by the elaborator? | Inserted by the elaborator, after the cost check in §9 |
