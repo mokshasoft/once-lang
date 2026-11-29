@@ -154,6 +154,18 @@ lateFree : ∀ {B} → Id → Outcome B → Trace
 lateFree i (gives _ _) = free i ∷ []
 lateFree i (stop _)    = []
 
+-- ★ D508: WHEN a fold frees its node — first (the plain fold), or after its
+-- algebra step (D507, the fold loop: the node rewired on the way down, freed on
+-- the way back). One rule, `r-cata w`; its events are `cataTrace w`. A new
+-- schedule is a constructor here and its case in `cataTrace` (and in the few
+-- lemmas below that read the trace), not a new rule.
+data When : Set where
+  now late : When
+
+cataTrace : ∀ {B} → When → Id → Outcome B → Trace → Trace → Trace
+cataTrace now  i o t₁ t₂ = free i ∷ (t₁ ++ t₂)
+cataTrace late i o t₁ t₂ = (t₁ ++ t₂) ++ lateFree i o
+
 data Fmap {B C : LTy} (f : MV B → MV C) (R : Outcome B → Trace → Set) : Outcome C → Trace → Set where
   fm-gives : ∀ {u n t} → R (gives u n) t → Fmap f R (gives (f u) n) t
   fm-stop  : ∀ {y t} → R (stop y) t → Fmap f R (stop y) t
@@ -212,11 +224,13 @@ data Run {Γ} ds where
               {γ : Gd g b} {e : MV E} {x a o n t}
           → Look ds p ds′ (b1 b γ) → Run ds′ b mone (mpair x a) n o t
           → Run ds (lapp p) e (mpair (mct x) a) n o t
-  -- the fold frees the node, folds its positions, runs the algebra; it reads
-  -- `e` at every layer
-  r-cata  : ∀ {E F A} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {i v o₁ o n t₁ t₂}
+  -- the fold folds the node's positions and runs the algebra, reading `e` at
+  -- every layer; it frees the node when `w` says (D508: first, or — D505/D507,
+  -- the fold loop — after its algebra step; during the fold the cell is then
+  -- live and referenced by no value). The compiler picks.
+  r-cata  : ∀ {E F A} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {i v o₁ o n t₁ t₂} (w : When)
           → RunMap ds F alg e F v n o₁ t₁ → Then (Run ds alg e) o₁ o t₂
-          → Run ds (lcata F alg) e (mmu i v) n o (free i ∷ (t₁ ++ t₂))
+          → Run ds (lcata F alg) e (mmu i v) n o (cataTrace w i o t₁ t₂)
   -- ★ A8, IN-PLACE REUSE: a fold that rebuilds each node with the same functor
   -- (`lIn ∘l g`) may keep the consumed node's cell for the rebuilt node — no
   -- `free i`, no fresh `alloc`. The other rule (`r-cata`) still applies; the
@@ -224,13 +238,6 @@ data Run {Γ} ds where
   r-cata-reuse : ∀ {E F} {g : Tm Γ E (LF∙ F (μt F)) (LF∙ F (μt F))} {e : MV E} {i v o₁ o n t₁ t₂}
           → RunMap ds F (lIn ∘l g) e F v n o₁ t₁ → Then (λ u n₁ → Fmap (mmu i) (Run ds g e u n₁)) o₁ o t₂
           → Run ds (lcata F (lIn ∘l g)) e (mmu i v) n o (t₁ ++ t₂)
-  -- ★ D505/D507, THE FREE LATE: the fold of `r-cata` with the node freed after its
-  -- algebra step (the fold loop: the node's cell, rewired on the way down, freed on
-  -- the way back). The other rules still apply; the compiler picks. During the fold,
-  -- cell `i` is live and referenced by no value.
-  r-cata-late : ∀ {E F A} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {i v o₁ o n t₁ t₂}
-          → RunMap ds F alg e F v n o₁ t₁ → Then (Run ds alg e) o₁ o t₂
-          → Run ds (lcata F alg) e (mmu i v) n o ((t₁ ++ t₂) ++ lateFree i o)
   -- A2: the scope lends `x` to the body, beside what was lent already; `x`
   -- comes back as it was
   r-lend  : ∀ {E X A B} {b : Tm Γ (E ⊗t X) A B} {e : MV E} {x : MV X} {a o n t}
@@ -362,6 +369,11 @@ ios-≼ = cmap-≼ ioOf
 ios-late : ∀ {B} t i (o : Outcome B) → ios (t ++ lateFree i o) ≡ ios t
 ios-late t i (gives _ _) = trans (ios-++ t (free i ∷ [])) (++-identityʳ (ios t))
 ios-late t i (stop _)    = cong ios (++-identityʳ t)
+
+-- D508: a fold's free shows the world nothing, whenever it is
+ios-cata : ∀ {B} w i (o : Outcome B) t₁ t₂ → ios (cataTrace w i o t₁ t₂) ≡ ios (t₁ ++ t₂)
+ios-cata now  i o t₁ t₂ = refl
+ios-cata late i o t₁ t₂ = ios-late (t₁ ++ t₂) i o
 
 ios-weave : ∀ {t ts t′} → Weave tmp t ts t′ → ios t′ ≡ ios t
 ios-weave = cmap-weave ioOf (λ _ → refl)
@@ -597,16 +609,12 @@ sound (r-clo {F = F} {x = x}) = ret-eq (tag-er F x) refl
 sound (r-app {g = g} {ds′ = ds′} {b = b} {γ = γ} {x = x} {a = a} {o = o} {t = t} q r) =
   subst (λ m → RB (block (up g m)) (ios t) (erO o)) (sym (lookup-look q (er x) (er a)))
         (up-Lg g ⟦ ds′ ⟧D b γ tt (er x , er a) (sound r))
-sound (r-cata {F = F} {A} {alg} {e} {t₁ = t₁} {t₂} rm (go-on {u = u} {o = o} ra)) =
-  rb-++ t₁ t₂ (bind-ret (sound-map rm)
-           (subst (λ z → RB (block (Lᶜ _ alg (er e) z)) (ios t₂) (erO o)) (sym (coh⁻¹∘coh F A (er u))) (sound ra)))
-sound (r-cata {t₁ = t₁} {t₂} rm stopped) = rb-++ t₁ t₂ (++[] (bind-end (sound-map rm)))
-sound (r-cata-late {F = F} {A} {alg} {e} {i = i} {t₁ = t₁} {t₂} rm (go-on {u = u} {o = o} ra)) =
-  rb-eq (ios-late (t₁ ++ t₂) i o)
+sound (r-cata {F = F} {A} {alg} {e} {i = i} {t₁ = t₁} {t₂} w rm (go-on {u = u} {o = o} ra)) =
+  rb-eq (ios-cata w i o t₁ t₂)
     (rb-++ t₁ t₂ (bind-ret (sound-map rm)
              (subst (λ z → RB (block (Lᶜ _ alg (er e) z)) (ios t₂) (erO o)) (sym (coh⁻¹∘coh F A (er u))) (sound ra))))
-sound (r-cata-late {t₁ = t₁} {t₂} rm stopped) =
-  rb-++ (t₁ ++ t₂) [] (++[] (rb-++ t₁ t₂ (++[] (bind-end (sound-map rm)))))
+sound (r-cata {i = i} {t₁ = t₁} w rm (stopped {y = y})) =
+  rb-eq (ios-cata w i (stop y) t₁ []) (rb-++ t₁ [] (++[] (bind-end (sound-map rm))))
 sound (r-cata-reuse {F = F} {g} {e} {t₁ = t₁} {t₂} rm (go-on {u = u} (fm-gives {u = u′} rg))) =
   rb-++ t₁ t₂ (bind-ret (sound-map rm)
            (subst (λ z → RB (block (Lᶜ _ (lIn ∘l g) (er e) z)) (ios t₂) (returns (inμ (coh F (μt F) (er u′)))))
@@ -743,8 +751,7 @@ sized r-In se sv = (refl , sv)
 sized r-Outμ se (_ , sv) = sv
 sized (r-clo {F = F} {x = x}) se sv = tag-sized F x sv
 sized (r-app q r) se (sx , sa) = sized r tt (sx , sa)
-sized (r-cata rm (go-on ra)) se (_ , sv) = sized ra se (sized-map rm se sv)
-sized (r-cata-late rm (go-on ra)) se (_ , sv) = sized ra se (sized-map rm se sv)
+sized (r-cata w rm (go-on ra)) se (_ , sv) = sized ra se (sized-map rm se sv)
 sized (r-cata-reuse rm (go-on (fm-gives rg))) se (p , sv) = (p , sized rg se (sized-map rm se sv))
 sized (r-lend (fm-gives r)) se (sx , sa) = (sx , sized r (se , sx) sa)
 sized (r-lift r) se sv = sized r tt sv
@@ -1264,8 +1271,7 @@ mono r-In          = n≤1+n _
 mono r-Outμ        = ≤-refl
 mono r-clo         = ≤-refl
 mono (r-app q r)   = mono r
-mono (r-cata rm (go-on ra)) = ≤-trans (mono-map rm) (mono ra)
-mono (r-cata-late rm (go-on ra)) = ≤-trans (mono-map rm) (mono ra)
+mono (r-cata w rm (go-on ra)) = ≤-trans (mono-map rm) (mono ra)
 mono (r-cata-reuse rm (go-on (fm-gives rg))) = ≤-trans (mono-map rm) (mono rg)
 mono (r-lend (fm-gives r))    = mono r
 mono (r-lift r)    = mono r
@@ -1325,8 +1331,7 @@ below (r-In {n = n}) b i le = cong₂ _+_ (δ-fresh le) (b i (≤-trans (n≤1+n
 below (r-Outμ {v = v} {i = j}) b i le = +≡0ʳ (δ j i) (cnt v i) (b i le)
 below (r-clo {F = F} {x = x}) b i le = trans (cnt-tag F x i) (b i le)
 below (r-app q r) b = below r b
-below (r-cata {i = j} {v} rm (go-on ra)) b = below ra (below-map rm (λ i le → +≡0ʳ (δ j i) (cnt v i) (b i le)))
-below (r-cata-late {i = j} {v} rm (go-on ra)) b = below ra (below-map rm (λ i le → +≡0ʳ (δ j i) (cnt v i) (b i le)))
+below (r-cata {i = j} {v} w rm (go-on ra)) b = below ra (below-map rm (λ i le → +≡0ʳ (δ j i) (cnt v i) (b i le)))
 below (r-cata-reuse {i = j} {v} rm (go-on (fm-gives rg))) b i le =
   cong₂ _+_ (+≡0ˡ (δ j i) (cnt v i) (b i (≤-trans (≤-trans (mono-map rm) (mono rg)) le)))
             (below rg (below-map rm (λ k l → +≡0ʳ (δ j k) (cnt v k) (b k l))) i le)

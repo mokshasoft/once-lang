@@ -3,7 +3,7 @@
 
 ------------------------------------------------------------------------
 -- Once.LinCore.ImageSimLoop — plan 0.157 D507: the image runs a list's fold
--- loop (`Image.loopᴵ`) as the late-free rule (`r-cata-late`) runs the fold.
+-- loop (`Image.loopᴵ`) as the late-free rule (`r-cata late`) runs the fold.
 -- DOWN, each round rewires a node (`xchg`) and steps on; BACK, each round is
 -- the node's algebra step and its free. Split from `ImageSimRun` (the module
 -- time cap): the algebra's runs come in simulated (`ImageSimRun`'s `simI`),

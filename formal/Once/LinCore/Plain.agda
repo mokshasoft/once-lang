@@ -6,8 +6,8 @@
 -- A16's retired model machine, where it was stated).
 --
 -- Every fold is the one the lowering chose for its layer: the plain fold
--- (`r-cata`) where the image's block is the old one, the late-free rule
--- (`r-cata-late`, D507) where it is the loop. A fold that rebuilds in place (A8,
+-- (`r-cata now`) where the image's block is the old one, the late free
+-- (`r-cata late`, D507) where it is the loop. A fold that rebuilds in place (A8,
 -- `r-cata-reuse`) is the compiler's other choice, which this lowering does not
 -- make. Stated of the run, not the term: a closure's body comes from the data
 -- (D428 part 3), and its run is part of the run.
@@ -32,7 +32,7 @@ module Once.LinCore.Plain
   where
 
 open import Once.LinCore.Core fmt using (Defs; LF; LF∙; LoopL; Tm; foldPick)
-open import Once.LinCore.Events fmt ans bw using (Run; RunMap; again; done; exhausted; fm-gives; fm-stop; go-on; m-id; m-inl; m-inr; m-pair; r-app; r-bapp; r-bev; r-bevᶜ; r-case₁; r-case₂; r-caseE₁; r-caseE₂; r-cata; r-cata-late; r-cata-reuse; r-cut; r-ev; r-evω; r-evωᶜ; r-fst; r-iter; r-lend; r-lift; r-nout; r-opend; r-out; r-snd; r-tmp; r-∘; r-⊗; stopped)
+open import Once.LinCore.Events fmt ans bw using (Run; RunMap; When; now; late; again; done; exhausted; fm-gives; fm-stop; go-on; m-id; m-inl; m-inr; m-pair; r-app; r-bapp; r-bev; r-bevᶜ; r-case₁; r-case₂; r-caseE₁; r-caseE₂; r-cata; r-cata-reuse; r-cut; r-ev; r-evω; r-evωᶜ; r-fst; r-iter; r-lend; r-lift; r-nout; r-opend; r-out; r-snd; r-tmp; r-∘; r-⊗; stopped)
 open import Once.LinCore.Values fmt bw using (MV)
 
 -- the fold the image's block chose for a layer
@@ -41,6 +41,11 @@ CataOK F = foldPick F ≡ nothing
 
 LateOK : LF → Set
 LateOK F = Σ (LoopL F) λ l → foldPick F ≡ just l
+
+-- D508: the fold's schedule the lowering chose for the layer
+FoldOK : When → LF → Set
+FoldOK now  = CataOK
+FoldOK late = LateOK
 
 mutual
   Plain : ∀ {Γ} {ds : Defs Γ} {E A B} {f : Tm Γ E A B} {e v n o t} → Run ds f e v n o t → Set
@@ -52,11 +57,9 @@ mutual
   Plain (r-case₁ r)                     = Plain r
   Plain (r-case₂ r)                     = Plain r
   Plain (r-app q r)                     = Plain r
-  Plain (r-cata {F = F} rm (go-on ra))  = CataOK F × PlainM rm × Plain ra
-  Plain (r-cata {F = F} rm stopped)     = CataOK F × PlainM rm
+  Plain (r-cata {F = F} w rm (go-on ra))  = FoldOK w F × PlainM rm × Plain ra
+  Plain (r-cata {F = F} w rm stopped)     = FoldOK w F × PlainM rm
   Plain (r-cata-reuse rm th)            = ⊥
-  Plain (r-cata-late {F = F} rm (go-on ra)) = LateOK F × PlainM rm × Plain ra
-  Plain (r-cata-late {F = F} rm stopped)    = LateOK F × PlainM rm
   Plain (r-lend (fm-gives r))           = Plain r
   Plain (r-lend (fm-stop r))            = Plain r
   Plain (r-lift r)                      = Plain r

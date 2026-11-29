@@ -49,6 +49,10 @@ private
   nh-++ : ∀ t₁ t₂ → NoHalt t₁ → NoHalt t₂ → NoHalt (t₁ ++ t₂)
   nh-++ t₁ t₂ a b = subst (All IsCall) (sym (ios-++ t₁ t₂)) (++⁺ a b)
 
+  -- D508: a fold's free, whenever it is, shows nothing
+  nh-cata : ∀ {B} w i (o : Outcome B) t₁ t₂ → NoHalt (t₁ ++ t₂) → NoHalt (cataTrace w i o t₁ t₂)
+  nh-cata w i o t₁ t₂ = subst (All IsCall) (sym (ios-cata w i o t₁ t₂))
+
   nh-[] : ∀ t → ios t ≡ [] → NoHalt t
   nh-[] t q = subst (All IsCall) (sym q) []
 
@@ -80,8 +84,7 @@ mutual
   gives-nh r-Outμ = []
   gives-nh r-clo = []
   gives-nh (r-app q r) = gives-nh r
-  gives-nh (r-cata {t₁ = t₁} {t₂} rm (go-on ra)) = nh-++ t₁ t₂ (gives-nhM′ rm) (gives-nh ra)
-  gives-nh (r-cata-late {i = i} {t₁ = t₁} {t₂} rm (go-on ra)) = nh-++ (t₁ ++ t₂) (free i ∷ []) (nh-++ t₁ t₂ (gives-nhM′ rm) (gives-nh ra)) []
+  gives-nh (r-cata {i = i} {o = o} {t₁ = t₁} {t₂} w rm (go-on ra)) = nh-cata w i o t₁ t₂ (nh-++ t₁ t₂ (gives-nhM′ rm) (gives-nh ra))
   gives-nh (r-cata-reuse {t₁ = t₁} {t₂} rm (go-on (fm-gives rg))) = nh-++ t₁ t₂ (gives-nhM′ rm) (gives-nh rg)
   gives-nh (r-lend (fm-gives r)) = gives-nh r
   gives-nh (r-lift r) = gives-nh r

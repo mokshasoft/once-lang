@@ -130,6 +130,11 @@ erase-late i (stop _)    = refl
 late-erase : ∀ {B} i t₁ t₂ (o : Outcome B) → (erase t₁ ++ erase t₂) ++ lateFree i o ≡ erase ((t₁ ++ t₂) ++ lateFree i o)
 late-erase i t₁ t₂ o = sym (trans (erase-++ (t₁ ++ t₂) (lateFree i o)) (cong₂ _++_ (erase-++ t₁ t₂) (erase-late i o)))
 
+-- D508: a fold's free is kept, whenever it is
+cata-erase : ∀ {B} w i t₁ t₂ (o : Outcome B) → cataTrace w i o (erase t₁) (erase t₂) ≡ erase (cataTrace w i o t₁ t₂)
+cata-erase now  i t₁ t₂ o = cong (free i ∷_) (sym (erase-++ t₁ t₂))
+cata-erase late i t₁ t₂ o = late-erase i t₁ t₂ o
+
 erase-≼ : ∀ {t′ t} → t′ ≼ t → erase t′ ≼ erase t
 erase-≼ = cmap-≼ keep
 
@@ -194,14 +199,10 @@ plain r-In = r-In
 plain r-Outμ = r-Outμ
 plain r-clo = r-clo
 plain (r-app q r) = r-app q (plain r)
-plain (r-cata {i = i} {t₁ = t₁} {t₂} rm (go-on ra)) =
-  retrace (cong (free i ∷_) (sym (erase-++ t₁ t₂))) (r-cata (plain-map rm) (go-on (plain ra)))
-plain (r-cata {i = i} {t₁ = t₁} rm stopped) =
-  retrace (cong (free i ∷_) (sym (erase-++ t₁ []))) (r-cata (plain-map rm) stopped)
-plain (r-cata-late {i = i} {t₁ = t₁} {t₂} rm (go-on {o = o} ra)) =
-  retrace (late-erase i t₁ t₂ o) (r-cata-late (plain-map rm) (go-on (plain ra)))
-plain (r-cata-late {A = A} {i = i} {t₁ = t₁} rm (stopped {y = y})) =
-  retrace (late-erase i t₁ [] (stop {A} y)) (r-cata-late (plain-map rm) stopped)
+plain (r-cata {i = i} {t₁ = t₁} {t₂} w rm (go-on {o = o} ra)) =
+  retrace (cata-erase w i t₁ t₂ o) (r-cata w (plain-map rm) (go-on (plain ra)))
+plain (r-cata {A = A} {i = i} {t₁ = t₁} w rm (stopped {y = y})) =
+  retrace (cata-erase w i t₁ [] (stop {A} y)) (r-cata w (plain-map rm) stopped)
 plain (r-cata-reuse {t₁ = t₁} {t₂} rm (go-on (fm-gives rg))) =
   retrace (sym (erase-++ t₁ t₂)) (r-cata-reuse (plain-map rm) (go-on (fm-gives (plain rg))))
 plain (r-cata-reuse {t₁ = t₁} {t₂} rm (go-on (fm-stop rg))) =
@@ -417,6 +418,11 @@ TPost-late : ∀ {B} (o : Outcome B) i t → TPost o t → TPost o (t ++ lateFre
 TPost-late o@(gives _ _) i t p = IsSubmonoid.∙-∈ balanced {t} {free i ∷ []} p (TPost-free o i [] (IsSubmonoid.ε-∈ balanced))
 TPost-late (stop _)      i t p = IsSubmonoid.∙-∈ legal {t} {[]} p tt
 
+-- D508: a fold's free keeps the claim, whenever it is
+TPost-cata : ∀ {B} w (o : Outcome B) i t₁ t₂ → TPost o (t₁ ++ t₂) → TPost o (cataTrace w i o t₁ t₂)
+TPost-cata now  o i t₁ t₂ = TPost-free o i (t₁ ++ t₂)
+TPost-cata late o i t₁ t₂ = TPost-late o i (t₁ ++ t₂)
+
 TPost-peek : ∀ {B} (o : Outcome B) i t → TPost o t → TPost o (peek i ∷ t)
 TPost-peek (gives _ _) i t (ok , z) = ((tt , ok) , z)
 TPost-peek (stop _)    i t ok      = (tt , ok)
@@ -520,10 +526,8 @@ tsound r-In = ((tt , tt) , λ k → refl)
 tsound r-Outμ = ((tt , tt) , λ k → refl)
 tsound r-clo = bal[]
 tsound (r-app q r) = tsound r
-tsound (r-cata {i = i} {t₁ = t₁} {t₂} rm (go-on {o = o} ra)) = TPost-free o i (t₁ ++ t₂) (Bal-++ o t₁ t₂ (tsound-map rm) (tsound ra))
-tsound (r-cata {A = A} {i = i} {t₁ = t₁} rm (stopped {y = y})) = TPost-free (stop {A} y) i (t₁ ++ []) (leg-[] t₁ (tsound-map rm))
-tsound (r-cata-late {i = i} {t₁ = t₁} {t₂} rm (go-on {o = o} ra)) = TPost-late o i (t₁ ++ t₂) (Bal-++ o t₁ t₂ (tsound-map rm) (tsound ra))
-tsound (r-cata-late {A = A} {i = i} {t₁ = t₁} rm (stopped {y = y})) = TPost-late (stop {A} y) i (t₁ ++ []) (leg-[] t₁ (tsound-map rm))
+tsound (r-cata {i = i} {t₁ = t₁} {t₂} w rm (go-on {o = o} ra)) = TPost-cata w o i t₁ t₂ (Bal-++ o t₁ t₂ (tsound-map rm) (tsound ra))
+tsound (r-cata {A = A} {i = i} {t₁ = t₁} w rm (stopped {y = y})) = TPost-cata w (stop {A} y) i t₁ [] (leg-[] t₁ (tsound-map rm))
 tsound (r-cata-reuse {t₁ = t₁} {t₂} rm (go-on (fm-gives rg))) = IsSubmonoid.∙-∈ balanced {t₁} {t₂} (tsound-map rm) (tsound rg)
 tsound (r-cata-reuse {t₁ = t₁} {t₂} rm (go-on (fm-stop rg))) = IsSubmonoid.∙-∈ legal {t₁} {t₂} (fst (tsound-map rm)) (tsound rg)
 tsound (r-cata-reuse {t₁ = t₁} rm stopped) = leg-[] t₁ (tsound-map rm)

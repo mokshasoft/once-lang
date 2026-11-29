@@ -167,9 +167,8 @@ module Keep (U : Univ) where
   prim-in (r-case₁ _) () v
   prim-in (r-case₂ _) () v
   prim-in (r-app _ _) () v
-  prim-in (r-cata _ _) () v
+  prim-in (r-cata _ _ _) () v
   prim-in (r-cata-reuse _ _) () v
-  prim-in (r-cata-late _ _) () v
   prim-in (r-lend _) () v
   prim-in (r-lift _) () v
   prim-in (r-fst _) () v

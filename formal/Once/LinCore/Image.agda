@@ -364,7 +364,7 @@ freeᴵ (Nu F)       = nfree ⨾ end
 -- link now points back), its old layer gives the next node and the next carried
 -- layer `inr (c , node)`; at the base node the loop ends. BACK, on (accumulator ,
 -- carried layer): `inr (c , node)` is the algebra on `inr (c , acc)`, then the node
--- opened (freed, after its algebra step: `r-cata-late`), its layer carried on; the
+-- opened (freed, after its algebra step: `r-cata late`), its layer carried on; the
 -- first node's carried layer `inl unit` ends the loop.
 module _ {b : Base} where
   private

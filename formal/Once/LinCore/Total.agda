@@ -860,9 +860,9 @@ module _ (W : World) where
       cata : ∀ {E A} (k : ℕ) F (alg : Tm Γ E (LF∙ F A) A) (e : MV E) (x : MV (μt F)) (n : ℕ) (σ : WSt)
            → Good E e → Ran⁺ ds (lcata F alg) e x n k σ
       cata k F alg e (mmu i v) n σ ge = case fold k F alg e F v n σ ge of λ where
-        (ranM (stop y) t rm σ₁ c l s sp wo , _) → (ran (stop y) (free i ∷ (t ++ [])) (r-cata rm stopped) σ₁ c l s sp (wtr-[] t wo) , tt)
+        (ranM (stop y) t rm σ₁ c l s sp wo , _) → (ran (stop y) (free i ∷ (t ++ [])) (r-cata now rm stopped) σ₁ c l s sp (wtr-[] t wo) , tt)
         (ranM (gives u n₁) t₁ rm σ₁ _ l₁ s₁ sp₁ wo₁ , gu) → case go l₁ alg e u n₁ σ₁ ge gu of λ where
-          (ran o t₂ ra σ₂ c l₂ s₂ sp₂ wo₂ , gw) → (ran o (free i ∷ (t₁ ++ t₂)) (r-cata rm (go-on ra)) σ₂ c l₂ (≤-trans s₂ s₁) (l₁ , sp₁ , sp₂) (wtr-++ t₁ wo₁ wo₂) , gw)
+          (ran o t₂ ra σ₂ c l₂ s₂ sp₂ wo₂ , gw) → (ran o (free i ∷ (t₁ ++ t₂)) (r-cata now rm (go-on ra)) σ₂ c l₂ (≤-trans s₂ s₁) (l₁ , sp₁ , sp₂) (wtr-++ t₁ wo₁ wo₂) , gw)
 
       fold : ∀ {E A} (k : ℕ) F (alg : Tm Γ E (LF∙ F A) A) (e : MV E) G (x : MV (LF∙ G (μt F))) (n : ℕ) (σ : WSt)
            → Good E e → RanM⁺ ds F alg e G x n k σ

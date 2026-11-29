@@ -635,7 +635,7 @@ loopL? ((H ⊕f K) ⊕f G) = nothing
 loopL? ((H ⊗f K) ⊕f G) = nothing
 
 -- ★ D507: which folds compile to the loop. The SWITCH: `nothing` until the loop's
--- simulation of `r-cata-late` lands (then `loopL? F`), so the chain stays proved at
+-- simulation of `r-cata late` lands (then `loopL? F`), so the chain stays proved at
 -- every step of building it
 foldPick : (F : LF) → Maybe (LoopL F)
 foldPick F = nothing

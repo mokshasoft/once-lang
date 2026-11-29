@@ -191,18 +191,18 @@ exchange (r-Outμ {v = v} {i = j}) {h} {r} pre lent =
 exchange (r-clo {F = F} {x = x}) {h} pre lent = (tt , λ i → cong (h i +_) (sym (cnt-tag F x i)))
 exchange (r-app q r) pre lent =
   exchange r record { le1 = le1 pre ; above = above pre ; sub = sub pre } lent₀
-exchange (r-cata {i = j} {v} {t₁ = t₁} {t₂} rm (go-on {u = u} {o = o} ra)) {h} {r} pre lent =
+exchange (r-cata {i = j} {v} {t₁ = t₁} {t₂} now rm (go-on {u = u} {o = o} ra)) {h} {r} pre lent =
   let (hj , le′ , sb′ , back) = free-step j (cnt v) h r (le1 pre) (sub pre)
       (okm , eqm) = exchange-map rm {step (free j) h} {r} (pre-free {v′ = v} j pre le′ sb′) lent
       (oka , eqa) = exchange ra (post-gen {v = v} {w = u} {t = t₁} {r = r} (mono-map rm) (below-map rm) (pre-free {v′ = v} j pre le′ sb′) okm eqm) lent
   in ( (hj , OK-++ t₁ t₂ (step (free j) h) okm oka)
      , freeP o j (t₁ ++ t₂) h (cnt v) back (seqP o t₁ t₂ (step (free j) h) (cnt v) (cnt u) eqm eqa) )
-exchange (r-cata {i = j} {v} {t₁ = t₁} rm stopped) {h} {r} pre lent =
+exchange (r-cata {i = j} {v} {t₁ = t₁} now rm stopped) {h} {r} pre lent =
   let (hj , le′ , sb′ , back) = free-step j (cnt v) h r (le1 pre) (sub pre)
   in ((hj , OK-++ t₁ [] _ (fst (exchange-map rm {step (free j) h} {r} (pre-free {v′ = v} j pre le′ sb′) lent)) tt) , tt)
 
 -- ★ D507: the node sits in the frame while it is folded (as A8's), then is freed
-exchange (r-cata-late {i = j} {v} {t₁ = t₁} {t₂} rm (go-on {u = u} {o = gives w n′} ra)) {h} {r} pre lent =
+exchange (r-cata {i = j} {v} {t₁ = t₁} {t₂} late rm (go-on {u = u} {o = gives w n′} ra)) {h} {r} pre lent =
   let pre′ = pre-reuse pre
       lent′ = lent-w (δ j) lent
       (okm , eqm) = exchange-map rm pre′ lent′
@@ -222,13 +222,13 @@ exchange (r-cata-late {i = j} {v} {t₁ = t₁} {t₂} rm (go-on {u = u} {o = gi
         sw = solve-∀
         ra3 : ∀ S D V → S + (D + V) ≡ (S + D) + V
         ra3 = solve-∀
-exchange (r-cata-late {i = j} {v} {t₁ = t₁} {t₂} rm (go-on {u = u} {o = stop y} ra)) {h} {r} pre lent =
+exchange (r-cata {i = j} {v} {t₁ = t₁} {t₂} late rm (go-on {u = u} {o = stop y} ra)) {h} {r} pre lent =
   let pre′ = pre-reuse pre
       lent′ = lent-w (δ j) lent
       (okm , eqm) = exchange-map rm pre′ lent′
       pre₁ = post-gen {v = v} {w = u} {t = t₁} {r = λ i → δ j i + r i} (mono-map rm) (below-map rm) pre′ okm eqm
   in (subst (λ t → OK t h) (sym (++-identityʳ (t₁ ++ t₂))) (OK-++ t₁ t₂ h okm (fst (exchange ra pre₁ lent′))) , tt)
-exchange (r-cata-late {i = j} {t₁ = t₁} rm stopped) {h} pre lent =
+exchange (r-cata {i = j} {t₁ = t₁} late rm stopped) {h} pre lent =
   (subst (λ t → OK t h) (sym (trans (++-identityʳ (t₁ ++ [])) (++-identityʳ t₁))) (fst (exchange-map rm (pre-reuse pre) (lent-w (δ j) lent))) , tt)
 
 -- ★ A8: the reused cell sits in the frame while the node is folded and rebuilt

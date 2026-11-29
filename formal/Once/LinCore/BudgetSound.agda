@@ -295,9 +295,9 @@ module S (ι : Interp) where
       let (e₁ , hi) = soundₖ r sp u w in
            trans (cong (λ m → TM.run ι h (approx k (up g m))) (lookup-look q (er x) (er a)))
                           (trans (up-run g ⟦ ds′ ⟧D b γ tt (er x , er a) k h) e₁) , hi
-    soundₖ (r-cata rm th) sp u w = soundCata rm th sp u w
+    soundₖ (r-cata now rm th) sp u w = soundCata rm th sp u w
     soundₖ (r-cata-reuse rm th) () u w
-    soundₖ (r-cata-late rm th) () u w
+    soundₖ (r-cata late rm th) () u w
     soundₖ {ds = ds} (r-lend {b = b} {e = e} {x = x} {a = a} (fm-gives {t = t} r)) {k} sp u {h} w = let (e₁ , hi) = soundₖ r sp u w in
          trans (run-fmap h k (Lᶜ ⟦ ds ⟧D b (er e , er x) (er a)) (er x ,_)) (cong (mapAp (er x ,_)) e₁) , hi
     soundₖ {ds = ds} (r-lend {b = b} {e = e} {x = x} {a = a} (fm-stop {y = y} {t = t} r)) {k} sp u {h} w = let (e₁ , hi) = soundₖ r sp u w in
@@ -480,7 +480,7 @@ module S (ι : Interp) where
     -- the fold: its positions folded (`soundMₖ`), then the algebra
     soundCata : ∀ {Γ} {ds : Defs Γ} {E F A} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {i v o₁ o n t₁ t₂}
                 (rm : RunMap ds F alg e F v n o₁ t₁) (th : Then (Run ds alg e) o₁ o t₂) {k l}
-              → Spends (r-cata {i = i} rm th) k l → UnCut (r-cata {i = i} rm th) → ∀ {h h′} → WTr Wι h (free i ∷ (t₁ ++ t₂)) h′
+              → Spends (r-cata {i = i} now rm th) k l → UnCut (r-cata {i = i} now rm th) → ∀ {h h′} → WTr Wι h (free i ∷ (t₁ ++ t₂)) h′
               → (TM.run ι h (approx k (Lᶜ ⟦ ds ⟧D (lcata F alg) (er e) (er (mmu i v)))) ≡ (evsOf (free i ∷ (t₁ ++ t₂)) , outAp o l))
                 × GivesHist o h (free i ∷ (t₁ ++ t₂)) h′
     soundCata {ds = ds} {F = F} {A} {alg} {e} {v = v} {t₁ = t₁} {t₂} rm (go-on {u = u} ra) {k} {l} (m , s₁ , s₂) (u₁ , u₂) {h} w =
