@@ -26173,3 +26173,18 @@ its soundness is `TableFree.obs-den` (a table-free term means the same at every 
 `TF`: no former reads the table) composed with `Grade.obs-coh`; `Total` builds the observation's runs at `ε`;
 `simI` simulates the observation directly. `simTF`, `rightTF`, `rightTFS` and `ObsTable` (the run transport between
 tables, needed only for that bridge) are gone; `TF`, `rt` and `rt-obsT` moved to `LinCore.TableFree`.
+
+**D513 (decided by the user, 2026-11-29: "Borrow rule first") — the borrow rule before the list copy loop; the copy's
+pointer reversal (D503) as an atomic step of the image.** The last stage-1 item, a list's COPY as a loop, writes
+BORROWED cells for a while (D503: links reversed on the way down, restored on the way back); D506 lets only owned cells
+be written. Options were: (a) the borrow rule first (plan S2 step 5, D2/D7), then the copy on it; (b) a reversed copy
+then an in-place flip (owned writes only, but a second copy schedule in the run); (c) park the copy. The user chose (a).
+*The shape (unattended refinement, for review).* (1) **D2/D7 over the runs** (`Frame`, beside `exchange`): a run keeps
+what is not its own — at EVERY prefix of its trace each cell of the frame's rest (the lent and the saved, `Pre`'s `r`)
+is still live (`r i ≤ play t′ h i`): no free, reuse or write of a lent cell, only reads. Proved once, by the same
+induction as `exchange` (one clause per kind, D508), cited by every in-place pass of S3. (2) **The copy loop**: at the
+run level a copy only reads the lent value and allocates (its events are `Events.copy`'s, unchanged), so the rewiring is
+an implementation detail; the copy of a list layer becomes ONE image step (an atomic primitive, as `xchg` is one
+instruction), its flat lowering the pointer-reversal loop, proved at the flat level (as `LowerSimX.xchg-sim`): between
+image steps no lent cell differs, so HeldI, KeysRun, CopyRun and the frames' apartness (`AwayR`) are untouched. The
+flat proof's obligation is local: the loop's end heap is the start's plus the copy's cells, the lent blocks as they were.
