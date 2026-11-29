@@ -26,7 +26,7 @@ open import DirectedHoTT.Prelude using ( _≡_; refl; sym; trans; cong; cong₂ 
 open import DirectedHoTT.Spec.Scope using ( Cx; _∙; vz; vs )
 open import DirectedHoTT.Spec.Syntax
   using ( RTy; RTm; El; Nat; Hom; var; nzero; nsuc; fst; snd; app; subTm; subTy )
-open Lib0.Spec-Typing using ( _⊢_∷_; _⊢ty_; ⊢var; ⊢nzero; ⊢nsuc; ⊢lam; ⊢conv; csymᵀ; _⟶*_; step
+open Lib0.Spec-Typing using ( _⊢_∷_; _⊢ty_; ⊢var; ⊢nzero; ⊢nsuc; ⊢lam; ⊢conv; csymᵀ; _≅ᵀ_; _⟶*_; step
         ; done; βfst; βsnd; natrec-suc )
 open Lib0.Metatheory-TySub using ( ⊢wk; ⊢-cast )
 open Lib0.Lib-Wk using ( w )
@@ -37,6 +37,7 @@ open Lib0.Lib-ArithComm using ( IdN; ⊢tyIdN )
 open Lib0.Lib-Amrec using ( Prv; prv; prvOk )
 open Lib0.Lib-DvdArith
   using ( QCode; QCode-conv; QCode-convU; ⊢Q-fst; ⊢Q-snd )
+open Lib0.Lib-Dvd using ( dvdT )
 open import DirectedHoTT.Examples.Gcd.Step
   using ( PAIRˢ; CERTˢ; KS; NS; gcdIH; ⊢gcdIH; msr; G3s )
 open Lib0.Spec-Typing using ( ⊢pair; ty-Nat )
@@ -145,17 +146,41 @@ private
   dcall =
     ⊢conv (indPWElim (⊢-cast (indPWT-w (w (w B₄)) (var vz)) (⊢var here))
                      dPAIR dCERT)
-          (QCode-convU _ (step (βfst _ _) done) (step (βsnd _ _) done))
+          (QCode-convU (app (app (var (vs vz)) (w (w PAIRˢ))) (w (w CERTˢ)))
+                       (step (βfst _ _) done) (step (βsnd _ _) done))
 
   dEq : {Γ : Ctx} → Θ₄ Γ ⊢ var (vs (vs vz)) ∷ IdN (monusTm A₁₀ B₁₀) (nsuc P₁₀)
   dEq = ⊢var (there (there here))
 
+  -- ⚠ named pieces: as one expression this leaf OOM-killed (>5.5 GB) on the
+  --   generic syntax; each piece's type is stated, so nothing is re-inferred.
+  V₁₀ : {Γ : Cx} → RTm (Γ ∙ ∙ ∙ ∙ ∙ ∙ ∙ ∙ ∙ ∙)
+  V₁₀ = app (app (var (vs vz)) (w (w PAIRˢ))) (w (w CERTˢ))
+
+  -- ⚠ every implicit pinned: `QCode` and `dvdT` are FUNCTIONS, so
+  --   `⊢Q-fst`'s `u₁ u₂ v`, read off `dcall`'s `El (QCode …)`, made Agda
+  --   unfold `QCode` and invert `w` through the generic traversal (>5.5 GB).
+  H₁₀ : {Γ : Cx} → RTm (Γ ∙ ∙ ∙ ∙ ∙ ∙ ∙ ∙ ∙ ∙)
+  H₁₀ = app (app (var vz) (w (w PAIRˢ))) (w (w CERTˢ))
+
+  dH₁ : {Γ : Ctx} → Θ₄ Γ ⊢ fst H₁₀ ∷ dvdT V₁₀ (monusTm A₁₀ B₁₀)
+  dH₁ = ⊢Q-fst {u₁ = monusTm A₁₀ B₁₀} {u₂ = B₁₀} {v = V₁₀} {h = H₁₀} dcall
+
+  dH₂ : {Γ : Ctx} → Θ₄ Γ ⊢ snd H₁₀ ∷ dvdT V₁₀ B₁₀
+  dH₂ = ⊢Q-snd {u₁ = monusTm A₁₀ B₁₀} {u₂ = B₁₀} {v = V₁₀} {h = H₁₀} dcall
+
+  leaf₁₀ : {Γ : Ctx} → Prv (Θ₄ Γ) (El (QCode A₁₀ B₁₀ V₁₀))
+  leaf₁₀ = gcdLeaf-gt {a = A₁₀} {b = B₁₀} {v = V₁₀} {p = P₁₀}
+                      {h₁ = fst H₁₀} {h₂ = snd H₁₀} {e = var (vs (vs vz))}
+                      dA₁₀ dB₁₀ dV dP₁₀ dEq dH₁ dH₂
+
+  conv₁₀ : {Γ : Cx} → El (QCode A₁₀ B₁₀ (V₁₀ {Γ}))
+                    ≅ᵀ El (QCode A₁₀ B₁₀ (app (w (w (w F₄))) (var (vs vz))))
+  conv₁₀ = csymᵀ (QCode-conv A₁₀ B₁₀ (red₃s rr₄ (var (vs vz))))
+
   inner : {Γ : Ctx} → Prv (Θ₄ Γ) (El (QCode A₁₀ B₁₀
                                        (app (w (w (w F₄))) (var (vs vz)))))
-  inner =
-    prv _ (⊢conv (prvOk (gcdLeaf-gt dA₁₀ dB₁₀ dV dP₁₀ dEq
-                                    (⊢Q-fst dcall) (⊢Q-snd dcall)))
-                 (csymᵀ (QCode-conv A₁₀ B₁₀ (red₃s rr₄ (var (vs vz))))))
+  inner = prv _ (⊢conv (prvOk leaf₁₀) conv₁₀)
 
 leafI₃s : {Γ : Ctx} → Prv ((ΘI₃ Γ ▹ Nat) ▹ MI₃) (subTy nrs MI₃)
 leafI₃s =
