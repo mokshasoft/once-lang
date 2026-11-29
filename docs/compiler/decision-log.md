@@ -26111,3 +26111,20 @@ the abstract trace language (the linear core) and expose it as a `prim`, called 
 code the way an Interpretation is called, but pure. It stays principled only if it is proved against the pure
 meaning (its result is the sorted permutation of its input) and against `NoLeak`/the space claim, so it adds
 no trusted code. Each fallback taken is a finding about what the language lacks, recorded with the reason.
+
+**D510 (proposed, for the user's review — D508 step 7's shape) — the image's instructions by kind, and its
+invariants split into a code half and a value half.** D508 steps 1–6 are done for runs: `Run` has 16 rules (moves,
+leaves, views, calls by classifying types), each property states a kind once, and `RunFold` gathers the facts
+that only combine sub-runs. `ImageSimRun.simI` stays per generator: it follows the lowering, which differs per
+term. What still spreads is a new image instruction: `StepI` has 45 rules, and SizedI, HeldI, KeysRun, CopyRun,
+StepIos, StepOp, StepCov and ImagePt each split on all of them by hand (`xchg` touched 14 files). Proposed:
+(a) a `Shuffle` class for the instructions that only rearrange slots and the stack, with no event and no cell
+(unpair, pair, swap, unit, the tags, the environment views and pops, the cell-part opens): one rule `i-shuffle`, its
+old names pattern synonyms, and one fact `pw-shuffle` (a shuffle keeps every pointwise predicate on the
+configuration and saved frames: `PwE`/`PwS`/`PwC`/`PwR` over `Values.Pw`) — the image's `pw-mv`; (b) each image
+invariant split into its value half, pointwise (SizedI's `WSC`, KeysRun's `MIn`, CopyRun's `MC`, by `PwC` of their
+`PwAt`), and its code half (KeysRun's `CIn` and the code saved in `RIn`, CopyRun's `CC`), so a step lemma is the
+generic value step plus a per-instruction code fact only where the code changes (calls, returns, loops, cases);
+(c) HeldI's heap invariant and the trace facts (StepIos, StepOp) through `StepKinds.local-elim`/`covered-elim`
+as the Global simulations already are. Open for the user: whether (b)'s split is worth changing the shape of
+KeysRun's and CopyRun's invariants (D498/D501's) now, or only (a) and (c).
