@@ -141,6 +141,88 @@ private
   lent-w : ∀ {C r : Heap} (K : Heap) → (∀ i → 1 ≤ C i → 1 ≤ r i) → ∀ i → 1 ≤ C i → 1 ≤ K i + r i
   lent-w {r = r} K lent i p = ≤-trans (lent i p) (m≤n+m (r i) (K i))
 
+-- the frame rule of a run on `v` lent `e`, as a fact (a sub-run's, handed to the rules below)
+Ex : ∀ {E A B} (e : MV E) (v : MV A) (n : ℕ) (o : Outcome B) (t : Trace) → Set
+Ex e v n o t = ∀ {h r} → Pre h n v r → Lent e r → OK t h × Post t h (cnt v) o
+
+-- ★ D508: a leaf copies, frees, or builds or opens one cell (D428 part 3: a
+-- closure's holds its environment; a ν's its coalgebra and seed)
+exchange-leaf : ∀ {E A B} {f : Tm Γ E A B} {e v w n n′ t} → Leaf ds f e v n w n′ t → Ex e v n (gives w n′) t
+exchange-leaf (lf-dup {v = v} {n}) {h} pre lent =
+  let (ok , eq) = copy-ok v n h (above pre) in (ok , λ i → trans (cong (_+ cnt v i) (eq i)) (r4 (h i) (cnt (fst (copy v n)) i) (cnt v i)))
+  where r4 : ∀ H C V → (H + C) + V ≡ H + (V + C)
+        r4 = solve-∀
+exchange-leaf (lf-drop {v = v}) {h} {r} pre lent =
+  let (ok , eq) = free-ok v h r (le1 pre) (sub pre) in (ok , λ i → trans (eq i) (sym (+0 (h i))))
+exchange-leaf (lf-In {F = F} {v = v}) pre lent = alloc1 (szμ F) (cnt v) pre
+exchange-leaf (lf-Outμ {v = v} {i = j}) {h} {r} pre lent =
+  let (hj , _ , _ , back) = free-step j (cnt v) h r (le1 pre) (sub pre) in ((hj , tt) , λ i → trans (r5 (step (free j) h i) (δ j i) (cnt v i)) (cong (_+ cnt v i) (back i)))
+  where r5 : ∀ P D V → P + (D + V) ≡ (P + D) + V
+        r5 = solve-∀
+exchange-leaf (lf-copy {e = e} {n}) {h} pre lent =
+  let (ok , eq) = copy-ok e n h (above pre) in (ok , λ i → trans (+0 _) (eq i))
+exchange-leaf (lf-lam {X = X} {x = x}) pre lent = alloc1 (szc X) (cnt x) pre
+exchange-leaf (lf-lamω {X = X} {x = x}) pre lent = alloc1 (szc X) (cnt x) pre
+exchange-leaf (lf-lamωᶜ {X = X} {x = x}) pre lent = alloc1 (szc X) (cnt x) pre
+exchange-leaf (lf-unf {F = F} {S} {p = p}) pre lent = alloc1 (szν F S) (cnt p) pre
+
+-- ★ D508: a view lends on a part of what was lent (its sub-run's frame is the
+-- view's), reading a lent node's cell first
+exchange-view : ∀ {E A B E′ A′} {f : Tm Γ E A B} {g : Tm Γ E′ A′ B} {e v e′ v′ t₀ n} {o : Outcome B} {t}
+              → View f e v g e′ v′ t₀ → Ex e′ v′ n o t → Ex e v n o (t₀ ++ t)
+exchange-view vw-case₁ ex pre lent = ex record { le1 = le1 pre ; above = above pre ; sub = sub pre } lent
+exchange-view vw-case₂ ex pre lent = ex record { le1 = le1 pre ; above = above pre ; sub = sub pre } lent
+exchange-view vw-lift ex pre lent = ex pre lent₀
+exchange-view (vw-fst {e₁ = e₁} {e₂}) ex pre lent = ex pre (λ i p → lent i (≤-trans p (m≤m+n (cnt e₁ i) (cnt e₂ i))))
+exchange-view (vw-snd {e₁ = e₁} {e₂}) ex pre lent = ex pre (λ i p → lent i (≤-trans p (m≤n+m (cnt e₂ i) (cnt e₁ i))))
+exchange-view vw-caseE₁ ex pre lent = ex pre lent
+exchange-view vw-caseE₂ ex pre lent = ex pre lent
+exchange-view {o = o} {t} (vw-out {i = i} {v} {a}) ex {h} pre lent =
+  let (ok , eq) = ex pre (λ j p → lent j (≤-trans p (m≤n+m (cnt v j) (δ i j))))
+  in ((peek-live {a = a} {e = mmu i v} pre lent i (subst (λ x → 1 ≤ x + cnt v i) (sym (δ-same i)) (s≤s z≤n)) , ok) , peekP o i t h (cnt a) eq)
+
+-- ★ D508 (D424, D428 part 3, D480): a call runs its body on the environment
+-- and the argument — reading nothing lent (a label, or an owned closure whose
+-- cell it frees first; likewise a ν observed), or lent on (a lent many-use
+-- closure, its live cell read first)
+exchange-call : ∀ {E A B Δ E′ A′} {f : Tm Γ E A B} {ds′ : Defs Δ} {g : Tm Δ E′ A′ B} {e v e′ v′ t₀ n} {o : Outcome B} {t}
+              → Call ds f e v ds′ g e′ v′ t₀ → Ex e′ v′ n o t → Ex e v n o (t₀ ++ t)
+exchange-call (cl-app _) ex pre lent = ex record { le1 = le1 pre ; above = above pre ; sub = sub pre } lent₀
+exchange-call (cl-bapp _) ex pre lent = ex pre lent
+exchange-call {o = o} {t} (cl-ev {i = j} {x} {a}) ex {h} {rf} pre lent =
+  let (hj , le′ , sb′ , back) = free-step j (λ k → cnt x k + cnt a k) h rf (le1 pre)
+                                  (λ k → subst (λ z → z + rf k ≤ h k) (assoc (δ j k) (cnt x k) (cnt a k)) (sub pre k))
+      (ok , po) = ex (pre-free {v′ = mpair x a} j pre le′ sb′) lent₀
+  in ( (hj , ok)
+     , postV o (free j ∷ t) h (λ k → sym (assoc (δ j k) (cnt x k) (cnt a k)))
+         (freeP o j t h (λ k → cnt x k + cnt a k) back po) )
+exchange-call {o = o} {t} (cl-evω {i = j} {x} {a}) ex {h} {rf} pre lent =
+  let (hj , le′ , sb′ , back) = free-step j (λ k → cnt x k + cnt a k) h rf (le1 pre)
+                                  (λ k → subst (λ z → z + rf k ≤ h k) (assoc (δ j k) (cnt x k) (cnt a k)) (sub pre k))
+      (ok , po) = ex (pre-free {v′ = mpair x a} j pre le′ sb′) lent₀
+  in ( (hj , ok)
+     , postV o (free j ∷ t) h (λ k → sym (assoc (δ j k) (cnt x k) (cnt a k)))
+         (freeP o j t h (λ k → cnt x k + cnt a k) back po) )
+exchange-call {o = o} {t} (cl-evωᶜ {i = j} {x} {a}) ex {h} {rf} pre lent =
+  let (hj , le′ , sb′ , back) = free-step j (λ k → cnt x k + cnt a k) h rf (le1 pre)
+                                  (λ k → subst (λ z → z + rf k ≤ h k) (assoc (δ j k) (cnt x k) (cnt a k)) (sub pre k))
+      (ok , po) = ex (pre-free {v′ = mpair x a} j pre le′ sb′) lent₀
+  in ( (hj , ok)
+     , postV o (free j ∷ t) h (λ k → sym (assoc (δ j k) (cnt x k) (cnt a k)))
+         (freeP o j t h (λ k → cnt x k + cnt a k) back po) )
+exchange-call {o = o} {t} (cl-nout {i = j} {p}) ex {h} {rf} pre lent =
+  let (hj , le′ , sb′ , back) = free-step j (cnt p) h rf (le1 pre) (sub pre)
+      (ok , po) = ex (pre-free {v′ = p} j pre le′ sb′) lent₀
+  in ((hj , ok) , freeP o j t h (cnt p) back po)
+exchange-call {o = o} {t} (cl-bev {ds′ = ds′} {b = b} {γ = γ} {i = i} {x} {a}) ex {h} pre lent =
+  let (ok , eq) = ex pre (λ j p → lent j (≤-trans p (m≤n+m (cnt x j) (δ i j))))
+  in ( (peek-live {a = a} {e = mfn i (cω ds′ b γ) x} pre lent i (subst (λ z → 1 ≤ z + cnt x i) (sym (δ-same i)) (s≤s z≤n)) , ok)
+     , peekP o i t h (cnt a) eq )
+exchange-call {o = o} {t} (cl-bevᶜ {ds′ = ds′} {b₀ = b} {γ = γ} {i = i} {x} {a}) ex {h} pre lent =
+  let (ok , eq) = ex pre (λ j p → lent j (≤-trans p (m≤n+m (cnt x j) (δ i j))))
+  in ( (peek-live {a = a} {e = mfn i (cωᶜ ds′ b γ) x} pre lent i (subst (λ z → 1 ≤ z + cnt x i) (sym (δ-same i)) (s≤s z≤n)) , ok)
+     , peekP o i t h (cnt a) eq )
+
 exchange : ∀ {E A B} {f : Tm Γ E A B} {e v o n t} → Run ds f e v n o t → ∀ {h r} → Pre h n v r → Lent e r
          → OK t h × Post t h (cnt v) o
 exchange (r-move π) {h} pre lent = (tt , λ i → cong (h i +_) (cnt-mv π i))
@@ -161,24 +243,9 @@ exchange (r-⊗ {c = c} {t₁ = t₁} {t₂} rf (go-on {u = a′} (fm-stop rg)))
   let (oka , eqa) = exchange rf (pre-l pre) (lent-w (cnt c) lent)
   in ( OK-++ t₁ t₂ h oka (fst (exchange rg (pre-r {a′ = a′} {c} {r} (post rf (pre-l pre) oka eqa)) (lent-w (cnt a′) lent)))
      , tt )
-exchange (r-dup {v = v} {n}) {h} pre lent =
-  let (ok , eq) = copy-ok v n h (above pre) in (ok , λ i → trans (cong (_+ cnt v i) (eq i)) (r4 (h i) (cnt (fst (copy v n)) i) (cnt v i)))
-  where r4 : ∀ H C V → (H + C) + V ≡ H + (V + C)
-        r4 = solve-∀
-exchange (r-drop {v = v}) {h} {r} pre lent =
-  let (ok , eq) = free-ok v h r (le1 pre) (sub pre) in (ok , λ i → trans (eq i) (sym (+0 (h i))))
-exchange (r-case₁ r) pre lent = exchange r record { le1 = le1 pre ; above = above pre ; sub = sub pre } lent
-exchange (r-case₂ r) pre lent = exchange r record { le1 = le1 pre ; above = above pre ; sub = sub pre } lent
-exchange (r-In {F = F} {v = v}) pre lent = alloc1 (szμ F) (cnt v) pre
-exchange (r-Outμ {v = v} {i = j}) {h} {r} pre lent =
-  let (hj , _ , _ , back) = free-step j (cnt v) h r (le1 pre) (sub pre) in ((hj , tt) , λ i → trans (r5 (step (free j) h i) (δ j i) (cnt v i)) (cong (_+ cnt v i) (back i)))
-  where r5 : ∀ P D V → P + (D + V) ≡ (P + D) + V
-        r5 = solve-∀
--- ★ D424: a closure is its environment: building one is no event, and
--- applying one is running its body on the environment and the argument.
--- D425: so is a ν, built (`lana`) or observed (`lobs`): no event of its own
-exchange (r-app q r) pre lent =
-  exchange r record { le1 = le1 pre ; above = above pre ; sub = sub pre } lent₀
+exchange (r-leaf l) pre lent = exchange-leaf l pre lent
+exchange (r-view vw r) pre lent = exchange-view vw (exchange r) pre lent
+exchange (r-call c r) pre lent = exchange-call c (exchange r) pre lent
 exchange (r-cata {i = j} {v} {t₁ = t₁} {t₂} now rm (go-on {u = u} {o = o} ra)) {h} {r} pre lent =
   let (hj , le′ , sb′ , back) = free-step j (cnt v) h r (le1 pre) (sub pre)
       (okm , eqm) = exchange-map rm {step (free j) h} {r} (pre-free {v′ = v} j pre le′ sb′) lent
@@ -262,61 +329,6 @@ exchange (r-lend {e = e} {x} {a} (fm-stop r)) {h} {rf} pre lent =
   , tt )
   where sw : ∀ E A R → (E + A) + R ≡ A + (E + R)
         sw = solve-∀
-exchange (r-lift r) pre lent = exchange r pre lent₀
-exchange (r-fst {e₁ = e₁} {e₂} r) pre lent = exchange r pre (λ i p → lent i (≤-trans p (m≤m+n (cnt e₁ i) (cnt e₂ i))))
-exchange (r-snd {e₁ = e₁} {e₂} r) pre lent = exchange r pre (λ i p → lent i (≤-trans p (m≤n+m (cnt e₂ i) (cnt e₁ i))))
-exchange (r-caseE₁ r) pre lent = exchange r pre lent
-exchange (r-caseE₂ r) pre lent = exchange r pre lent
-exchange (r-out {i = i} {v} {a} {o} {t = t} r) {h} pre lent =
-  let (ok , eq) = exchange r pre (λ j p → lent j (≤-trans p (m≤n+m (cnt v j) (δ i j))))
-  in ((peek-live {a = a} {e = mmu i v} pre lent i (subst (λ x → 1 ≤ x + cnt v i) (sym (δ-same i)) (s≤s z≤n)) , ok) , peekP o i t h (cnt a) eq)
-exchange (r-copy {e = e} {n}) {h} pre lent =
-  let (ok , eq) = copy-ok e n h (above pre) in (ok , λ i → trans (+0 _) (eq i))
--- ★ D424: a lent closure is its lent environment, lent on to the body
-exchange (r-bapp q r) pre lent = exchange r pre lent
--- ★ D428 part 3: building a closure allocates its cell, holding the environment
-exchange (r-lam {X = X} {x = x}) pre lent = alloc1 (szc X) (cnt x) pre
-exchange (r-lamω {X = X} {x = x}) pre lent = alloc1 (szc X) (cnt x) pre
--- applying a one-shot closure frees its cell; the body takes the environment
--- and the argument, and reads nothing lent
-exchange (r-ev {i = j} {x} {a} {o} {t = t} r) {h} {rf} pre lent =
-  let (hj , le′ , sb′ , back) = free-step j (λ k → cnt x k + cnt a k) h rf (le1 pre)
-                                  (λ k → subst (λ z → z + rf k ≤ h k) (assoc (δ j k) (cnt x k) (cnt a k)) (sub pre k))
-      (ok , po) = exchange r (pre-free {v′ = mpair x a} j pre le′ sb′) lent₀
-  in ( (hj , ok)
-     , postV o (free j ∷ t) h (λ k → sym (assoc (δ j k) (cnt x k) (cnt a k)))
-         (freeP o j t h (λ k → cnt x k + cnt a k) back po) )
--- ★ building a ν allocates its cell, holding coalgebra and seed; observing one
--- frees the cell, and `obsT` takes both, reading nothing lent
-exchange (r-unf {F = F} {S} {p = p}) pre lent = alloc1 (szν F S) (cnt p) pre
-exchange (r-nout {i = j} {p} {o} {t = t} r) {h} {rf} pre lent =
-  let (hj , le′ , sb′ , back) = free-step j (cnt p) h rf (le1 pre) (sub pre)
-      (ok , po) = exchange r (pre-free {v′ = p} j pre le′ sb′) lent₀
-  in ((hj , ok) , freeP o j t h (cnt p) back po)
--- applying a lent many-use closure reads its live cell, lends the environment on
-exchange (r-bev {ds′ = ds′} {b = b} {γ = γ} {i = i} {x} {a} {o} {t = t} r) {h} pre lent =
-  let (ok , eq) = exchange r pre (λ j p → lent j (≤-trans p (m≤n+m (cnt x j) (δ i j))))
-  in ( (peek-live {a = a} {e = mfn i (cω ds′ b γ) x} pre lent i (subst (λ z → 1 ≤ z + cnt x i) (sym (δ-same i)) (s≤s z≤n)) , ok)
-     , peekP o i t h (cnt a) eq )
-exchange (r-evω {i = j} {x} {a} {o} {t = t} r) {h} {rf} pre lent =
-  let (hj , le′ , sb′ , back) = free-step j (λ k → cnt x k + cnt a k) h rf (le1 pre)
-                                  (λ k → subst (λ z → z + rf k ≤ h k) (assoc (δ j k) (cnt x k) (cnt a k)) (sub pre k))
-      (ok , po) = exchange r (pre-free {v′ = mpair x a} j pre le′ sb′) lent₀
-  in ( (hj , ok)
-     , postV o (free j ∷ t) h (λ k → sym (assoc (δ j k) (cnt x k) (cnt a k)))
-         (freeP o j t h (λ k → cnt x k + cnt a k) back po) )
-exchange (r-lamωᶜ {X = X} {x = x}) pre lent = alloc1 (szc X) (cnt x) pre
-exchange (r-evωᶜ {i = j} {x} {a} {o} {t = t} r) {h} {rf} pre lent =
-  let (hj , le′ , sb′ , back) = free-step j (λ k → cnt x k + cnt a k) h rf (le1 pre)
-                                  (λ k → subst (λ z → z + rf k ≤ h k) (assoc (δ j k) (cnt x k) (cnt a k)) (sub pre k))
-      (ok , po) = exchange r (pre-free {v′ = mpair x a} j pre le′ sb′) lent₀
-  in ( (hj , ok)
-     , postV o (free j ∷ t) h (λ k → sym (assoc (δ j k) (cnt x k) (cnt a k)))
-         (freeP o j t h (λ k → cnt x k + cnt a k) back po) )
-exchange (r-bevᶜ {ds′ = ds′} {b₀ = b} {γ = γ} {i = i} {x} {a} {o} {t = t} r) {h} pre lent =
-  let (ok , eq) = exchange r pre (λ j p → lent j (≤-trans p (m≤n+m (cnt x j) (δ i j))))
-  in ( (peek-live {a = a} {e = mfn i (cωᶜ ds′ b γ) x} pre lent i (subst (λ z → 1 ≤ z + cnt x i) (sym (δ-same i)) (s≤s z≤n)) , ok)
-     , peekP o i t h (cnt a) eq )
 exchange (r-op {s = s} {x = x} {y = y} p) {h} pre lent =
   ( op-OK p h
   , λ i → trans (cong (λ g → g i + cnt x i) (op-play p h))
