@@ -26135,3 +26135,19 @@ on purpose: HeldI's `inv-stepH` (each shuffle's own count equation and "views st
 instruction), and StepKinds' `LocalCases` fields (the Global simulations would split on the shuffle themselves).
 A saved frame's invariant (KeysRun's `RIn`, CopyRun's `RC`) already holds its code fact beside its values
 (`PwE`/`PwS`), so (b) needed no change to D498/D501's frame shape.
+
+**D507, as built (2026-11-29; D508 step 8, on the untangled core).** A list's fold (`Kone ⊕f (Kb b ⊗f Idf)`) is the
+pointer-reversal loop: `Core.foldPick F = loopL? F`. The chain, each part one place: *the run* — `Total.cataW`
+picks the schedule from `foldPick F` and builds `r-cata late` (the node freed after its algebra step) where the
+loop is emitted, `r-cata now` elsewhere; *the budget* — `Spends` gives a fold one clause for both schedules,
+carrying its schedule's evidence (`Plain.FoldOK w F`), which `spends-plain` hands to `Plain`; `BudgetSound` one
+fold clause (a fold's free, first or late, shows the world nothing: `evs-cata`, `cata-wtr`); *the image* —
+`ImageSimRun.lateSim` walks the late run node by node inside `simI`'s own recursion (so each node's algebra run
+is `simI`'s), in continuation form: from the DOWN state (node, carried layer) to `ImageSimLoop.Rounds.BackK`
+(the BACK loop from the node's result, the same carried layer; nothing if the fold stopped); the rounds are
+`ImageSimLoop`'s (`downCons`, `downNil`, `backL`, `nilL`, `exitK`). No spine data type was needed: the
+continuation carries the pending algebra steps. The first-free fold's simulation transports its block along
+`foldPick F ≡ nothing` (`Plain`'s evidence). Measured (x86_64, one 8 MiB region): `compiler/test/fold-long-list.once`
+(count a 200000-element list) aborted before (a frame per element), now exits 64 in 0.03 s, 4.6 MB; 300000 runs,
+400000 runs out — as building and dropping the list alone does (`free-long-list` at 400000): the fold's only limit
+is now the cells' room. Counters (`Kone ⊕f Idf`) and other layers keep the recursion.

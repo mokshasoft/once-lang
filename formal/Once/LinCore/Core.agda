@@ -634,11 +634,11 @@ loopL? ((Kμ H) ⊕f G)   = nothing
 loopL? ((H ⊕f K) ⊕f G) = nothing
 loopL? ((H ⊗f K) ⊕f G) = nothing
 
--- ★ D507: which folds compile to the loop. The SWITCH: `nothing` until the loop's
--- simulation of `r-cata late` lands (then `loopL? F`), so the chain stays proved at
--- every step of building it
+-- ★ D507: which folds compile to the loop: a list's (`loopL?`). The run takes the
+-- late free there (`Total.cataW`), the image the loop (`Image.foldᴵ`), and the
+-- simulation of one by the other is `ImageSimRun.lateSim`
 foldPick : (F : LF) → Maybe (LoopL F)
-foldPick F = nothing
+foldPick F = loopL? F
 
 -- ★ D496: the coalgebra OWNED into the layer: a seed position takes it, a
 -- constant frees it, a sum distributes it; a product gives it to the side

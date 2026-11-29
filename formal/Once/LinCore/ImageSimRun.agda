@@ -156,12 +156,14 @@ mutual
       (preR o i-untag (calledR o (around o i-elift (simI r p (ctx (vw mone []ᵉ) refl []ˢ _ (frm {t = nothing} k es os ρ))))))
   -- ★ a fold: a call; the block frees the node, folds each child (calls),
   -- runs the algebra
-  simI (r-cata now rm (go-on {o = o} ra)) (_ , pm , pa) (ctx es eq os k ρ) =
-    calledRω o (thenR o (leaf (i-prim r-Outμ) (k-free ∷ []))
+  simI {ds = ds} (r-cata {F = F} {alg = alg} now rm (go-on {o = o} ra)) (cn , pm , pa) (ctx es eq os k ρ) =
+    calledRω o (sim-code (cong (foldᴵ ds F alg) (sym cn))
+                (thenR o (leaf (i-prim r-Outμ) (k-free ∷ []))
                         (thenR o (simMI rm pm (ctx (vw (see es) []ᵉ) eq []ˢ _ (frm {t = just _} k es os ρ)))
-                                 (simI ra pa (ctx (vw (see es) []ᵉ) eq []ˢ end (frm {t = just _} k es os ρ)))))
-  simI (r-cata {e = e} now rm stopped) (_ , pm) (ctx es eq os k ρ) =
-    calledH _ i-call (thenH _ (leaf (i-prim r-Outμ) (k-free ∷ [])) (P-[]H _ (simMI rm pm (ctx (vw (see es) []ᵉ) eq []ˢ _ (frm {t = just _} k es os ρ)))))
+                                 (simI ra pa (ctx (vw (see es) []ᵉ) eq []ˢ end (frm {t = just _} k es os ρ))))))
+  simI {ds = ds} (r-cata {F = F} {alg = alg} {e = e} now rm (stopped {y = y})) (cn , pm) (ctx es eq os k ρ) =
+    calledH _ i-call (sim-code {o = stop y} {k = end} {r′ = frm {t = just _} k es os ρ} {es = vw (see es) []ᵉ} {os = []ˢ} (cong (foldᴵ ds F alg) (sym cn))
+      (thenH _ (leaf (i-prim r-Outμ) (k-free ∷ [])) (P-[]H _ (simMI rm pm (ctx (vw (see es) []ᵉ) eq []ˢ _ (frm {t = just _} k es os ρ))))))
   simI (r-cata-reuse rm th) () (ctx es eq os k ρ)
   -- ★ D507: a list's late fold: the call, the loop's entry (the first node's carried
   -- layer `inl unit`), the loop — DOWN to the base, BACK to the first node
