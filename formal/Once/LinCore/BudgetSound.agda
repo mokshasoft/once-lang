@@ -268,33 +268,62 @@ module S (ι : Interp) where
   outApM-Idf (gives _ _) l = refl
   outApM-Idf (stop _)    l = refl
 
+  -- ★ D508: each kind at the budget, from its meaning (`Events.move-den`,
+  -- `leaf-den`, `view-den`) or, for a call, from how its body runs (`call-run`)
+  private
+    -- a quiet prefix leaves the world's log as it was, and shows it nothing
+    wtr-pre : ∀ {h h′} t₀ {t} → ios t₀ ≡ [] → WTr Wι h (t₀ ++ t) h′ → WTr Wι h t h′
+    wtr-pre {h′ = h′} t₀ {t} q w = let (h₁ , w₀ , w₁) = wtr-split t₀ w in subst (λ z → WTr Wι z t h′) (wtr-quiet-eq t₀ q w₀) w₁
+
+    evs-pre : ∀ t₀ t → ios t₀ ≡ [] → evsOf (t₀ ++ t) ≡ evsOf t
+    evs-pre t₀ t q = cong (map ioEvent) (quiet-pre t₀ t q)
+
+    -- a run that is a value, at the budget
+    den-run : ∀ {B} (M : T∞ ⟦ B ⟧) (w : MV B) {n} t {k l h h′}
+            → M ≡ return∞ (er w) → l ≡ k → ios t ≡ [] → WTr Wι h t h′
+            → (TM.run ι h (approx k M) ≡ (evsOf t , outAp (gives w n) l)) × GivesHist (gives w n) h t h′
+    den-run M v t {k} {h = h} q sp qt w =
+      let (e₁ , hi) = leaf t refl sp qt w in subst (λ m → TM.run ι h (approx k m) ≡ _) (sym q) e₁ , hi
+
+    -- a run handing on to a sub-run of the same result, after a quiet prefix
+    pre-run : ∀ {B} {M : T∞ ⟦ B ⟧} {M′ : T∞ ⟦ B ⟧} {o : Outcome B} t₀ t {k l h h′} → ios t₀ ≡ []
+            → (∀ k h → TM.run ι h (approx k M) ≡ TM.run ι h (approx k M′))
+            → (WTr Wι h t h′ → (TM.run ι h (approx k M′) ≡ (evsOf t , outAp o l)) × GivesHist o h t h′)
+            → WTr Wι h (t₀ ++ t) h′ → (TM.run ι h (approx k M) ≡ (evsOf (t₀ ++ t) , outAp o l)) × GivesHist o h (t₀ ++ t) h′
+    pre-run {o = o} t₀ t {k} {l} {h} q eq ih w =
+      let (e₁ , hi) = ih (wtr-pre t₀ q w) in
+      trans (eq k h) (trans e₁ (cong (λ z → (z , outAp o l)) (sym (evs-pre t₀ t q)))) , hist-cong o (sym (evs-pre t₀ t q)) hi
+
+    -- a call runs as its body: a label's (looked up; at its grade), a closure's, a ν's observation
+    call-run : ∀ {Γ} {ds : Defs Γ} {E A B Δ E′ A′} {f : Tm Γ E A B} {ds′ : Defs Δ} {g : Tm Δ E′ A′ B} {e v e′ v′ t₀}
+             → Call ds f e v ds′ g e′ v′ t₀
+             → ∀ k h → TM.run ι h (approx k (Lᶜ ⟦ ds ⟧D f (er e) (er v))) ≡ TM.run ι h (approx k (Lᶜ ⟦ ds′ ⟧D g (er e′) (er v′)))
+    call-run (cl-app {g = g} {ds′ = ds′} {b = b} {γ = γ} {x = x} {a = a} q) k h =
+      trans (cong (λ m → TM.run ι h (approx k (up g m))) (lookup-look q (er x) (er a))) (up-run g ⟦ ds′ ⟧D b γ tt (er x , er a) k h)
+    call-run (cl-bapp {g = g} {ds′ = ds′} {b = b} {γ = γ} {x = x} {a = a} q) k h =
+      trans (cong (λ m → TM.run ι h (approx k (up g m))) (lookup-look q (er x) (er a))) (up-run g ⟦ ds′ ⟧D b γ (er x) (er a) k h)
+    call-run (cl-ev {g = g} {ds′ = ds′} {b = b} {γ = γ} {x = x} {a = a}) k h = up-run g ⟦ ds′ ⟧D b γ tt (er x , er a) k h
+    call-run (cl-bev {g = g} {ds′ = ds′} {b = b} {γ = γ} {x = x} {a = a}) k h = up-run g ⟦ ds′ ⟧D b γ (er x) (er a) k h
+    call-run (cl-bevᶜ {g = g} {ds′ = ds′} {b₀ = b} {γ = γ} {x = x} {a = a}) k h = up-run-cin g ⟦ ds′ ⟧D b γ (er x) (er a) k h
+    call-run (cl-evωᶜ {g = g} {ds′ = ds′} {b₀ = b} {γ = γ} {x = x} {a = a}) k h = up-run g ⟦ ds′ ⟧D b γ tt (er x , er a) k h
+    call-run (cl-evω {g = g} {ds′ = ds′} {b = b} {γ = γ} {x = x} {a = a}) k h =
+      trans (up-run g ⟦ ds′ ⟧D b γ (er x) (er a) k h) (sym (run-≈ k (ownω-≈ ⟦ ds′ ⟧D b (er x) (er a)) h))
+    call-run {ds = ds} (cl-nout {E = E} {F} {S} {e = e} {p = p}) k h =
+      sym (run-≈ k (obs-coh ⟦ ds ⟧D F S (proj₁ (er p)) (proj₂ (er p)) {E} (er e)) h)
+
   mutual
     soundₖ : ∀ {Γ} {ds : Defs Γ} {E A B} {f : Tm Γ E A B} {e v o n t} (r : Run ds f e v n o t) {k l}
            → Spends r k l → UnCut r → ∀ {h h′} → WTr Wι h t h′
            → (TM.run ι h (approx k (Lᶜ ⟦ ds ⟧D f (er e) (er v))) ≡ (evsOf t , outAp o l)) × GivesHist o h t h′
-    soundₖ r-id sp u w = leaf [] refl sp refl w
-    soundₖ r-ρ sp u w = leaf [] refl sp refl w
-    soundₖ r-ρ⁻ sp u w = leaf [] refl sp refl w
-    soundₖ r-λ sp u w = leaf [] refl sp refl w
-    soundₖ r-λ⁻ sp u w = leaf [] refl sp refl w
-    soundₖ r-α sp u w = leaf [] refl sp refl w
-    soundₖ r-α⁻ sp u w = leaf [] refl sp refl w
-    soundₖ r-swap sp u w = leaf [] refl sp refl w
-    soundₖ r-dist₁ sp u w = leaf [] refl sp refl w
-    soundₖ r-dist₂ sp u w = leaf [] refl sp refl w
-    soundₖ (r-dup {v = v} {n}) sp u w = leaf (proj₂ (proj₂ (copy v n))) (cong (er v ,_) (sym (copy-er v n))) sp (ios-copy v n) w
-    soundₖ (r-drop {v = v}) sp u w = leaf (freeAll v) refl sp (ios-freeAll v) w
-    soundₖ r-inl sp u w = leaf [] refl sp refl w
-    soundₖ r-inr sp u w = leaf [] refl sp refl w
-    soundₖ (r-case₁ r) sp u w = soundₖ r sp u w
-    soundₖ (r-case₂ r) sp u w = soundₖ r sp u w
-    soundₖ (r-In {F = F} {n = n}) sp u w = leaf (alloc (szμ F , n) ∷ []) refl sp refl w
-    soundₖ (r-Outμ {F = F} {v = v} {i = i}) sp u w = leaf (free i ∷ []) (coh⁻¹∘coh F (μt F) (er v)) sp refl w
-    soundₖ (r-move (mv-clo {F = F} {x = x})) sp u w = leaf [] (sym (tag-er F x)) sp refl w
-    soundₖ (r-app {g = g} {ds′ = ds′} {b = b} {γ = γ} {x = x} {a = a} {o = o} {t = t} q r) {k} sp u {h} w =
-      let (e₁ , hi) = soundₖ r sp u w in
-           trans (cong (λ m → TM.run ι h (approx k (up g m))) (lookup-look q (er x) (er a)))
-                          (trans (up-run g ⟦ ds′ ⟧D b γ tt (er x , er a) k h) e₁) , hi
+    soundₖ {ds = ds} {f = f} {e = e} {v = v} (r-move {w = w′} {n = n} π) sp u w =
+      den-run (Lᶜ ⟦ ds ⟧D f (er e) (er v)) w′ {n} [] (move-den {e = e} π) sp refl w
+    soundₖ {ds = ds} {f = f} {e = e} {v = v} (r-leaf {w = w′} {n′ = n′} {t = t} l) sp u w =
+      den-run (Lᶜ ⟦ ds ⟧D f (er e) (er v)) w′ {n′} t (leaf-den l) sp (leaf-ios l) w
+    soundₖ {ds = ds} {f = f} {e = e} {v = v} (r-view {g = g} {e′ = e′} {v′ = v′} {t = t} {t₀ = t₀} vw r) sp u w =
+      pre-run {M = Lᶜ ⟦ ds ⟧D f (er e) (er v)} {M′ = Lᶜ ⟦ ds ⟧D g (er e′) (er v′)} t₀ t (view-quiet vw)
+              (λ k h → cong (λ m → TM.run ι h (approx k m)) (view-den vw)) (soundₖ r sp u) w
+    soundₖ {ds = ds} {f = f} {e = e} {v = v} (r-call {ds′ = ds′} {g = g} {e′ = e′} {v′ = v′} {t = t} {t₀ = t₀} c r) sp u w =
+      pre-run {M = Lᶜ ⟦ ds ⟧D f (er e) (er v)} {M′ = Lᶜ ⟦ ds′ ⟧D g (er e′) (er v′)} t₀ t (call-quiet c) (call-run c) (soundₖ r sp u) w
     soundₖ (r-cata now rm th) sp u w = soundCata rm th sp u w
     soundₖ (r-cata-reuse rm th) () u w
     soundₖ (r-cata late rm th) () u w
@@ -302,37 +331,6 @@ module S (ι : Interp) where
          trans (run-fmap h k (Lᶜ ⟦ ds ⟧D b (er e , er x) (er a)) (er x ,_)) (cong (mapAp (er x ,_)) e₁) , hi
     soundₖ {ds = ds} (r-lend {b = b} {e = e} {x = x} {a = a} (fm-stop {y = y} {t = t} r)) {k} sp u {h} w = let (e₁ , hi) = soundₖ r sp u w in
          trans (run-fmap h k (Lᶜ ⟦ ds ⟧D b (er e , er x) (er a)) (er x ,_)) (trans (cong (mapAp (er x ,_)) e₁) (map-stop (er x ,_) (evsOf t) y)) , tt
-    soundₖ (r-lift r) sp u w = soundₖ r sp u w
-    soundₖ (r-fst r) sp u w = soundₖ r sp u w
-    soundₖ (r-snd r) sp u w = soundₖ r sp u w
-    soundₖ (r-caseE₁ r) sp u w = soundₖ r sp u w
-    soundₖ (r-caseE₂ r) sp u w = soundₖ r sp u w
-    soundₖ (r-out {F} {f = f} {v = v} {a = a} r) {k} sp u {h} w = let (e₁ , hi) = soundₖ r sp u w in
-         trans (cong (λ z → TM.run ι h (approx k (Lᶜ _ f z (er a)))) (coh⁻¹∘coh F (μt F) (er v))) e₁ , hist-cong _ refl hi
-    soundₖ (r-copy {e = e} {n}) sp u w = leaf (proj₂ (proj₂ (copy e n))) (sym (copy-er e n)) sp (ios-copy e n) w
-    soundₖ (r-bapp {g = g} {ds′ = ds′} {b = b} {γ = γ} {x = x} {a = a} q r) {k} sp u {h} w =
-      let (e₁ , hi) = soundₖ r sp u w in
-           trans (cong (λ m → TM.run ι h (approx k (up g m))) (lookup-look q (er x) (er a)))
-                          (trans (up-run g ⟦ ds′ ⟧D b γ (er x) (er a) k h) e₁) , hi
-    soundₖ (r-lam {X = X} {n = n}) sp u w = leaf (alloc (szc X , n) ∷ []) refl sp refl w
-    soundₖ (r-lamω {X = X} {n = n}) sp u w = leaf (alloc (szc X , n) ∷ []) refl sp refl w
-    soundₖ (r-ev {g = g} {ds′ = ds′} {b = b} {γ = γ} {x = x} {a = a} r) {k} sp u {h} w = let (e₁ , hi) = soundₖ r sp u w in
-         trans (up-run g ⟦ ds′ ⟧D b γ tt (er x , er a) k h) e₁ , hist-cong _ refl hi
-    soundₖ (r-bev {g = g} {ds′ = ds′} {b = b} {γ = γ} {x = x} {a = a} r) {k} sp u {h} w = let (e₁ , hi) = soundₖ r sp u w in
-         trans (up-run g ⟦ ds′ ⟧D b γ (er x) (er a) k h) e₁ , hist-cong _ refl hi
-    soundₖ (r-lamωᶜ {X = X} {n = n}) sp u w = leaf (alloc (szc X , n) ∷ []) refl sp refl w
-    soundₖ (r-evωᶜ {g = g} {ds′ = ds′} {b₀ = b} {γ = γ} {x = x} {a = a} r) {k} sp u {h} w = let (e₁ , hi) = soundₖ r sp u w in
-         trans (up-run g ⟦ ds′ ⟧D b γ tt (er x , er a) k h) e₁ , hist-cong _ refl hi
-    soundₖ (r-bevᶜ {g = g} {ds′ = ds′} {b₀ = b} {γ = γ} {x = x} {a = a} r) {k} sp u {h} w = let (e₁ , hi) = soundₖ r sp u w in
-         trans (up-run-cin g ⟦ ds′ ⟧D b γ (er x) (er a) k h) e₁ , hist-cong _ refl hi
-    soundₖ (r-evω {g = g} {X = X} {B = B} {ds′ = ds′} {b = b} {γ = γ} {x = x} {a = a} r) {k} sp u {h} w = let (e₁ , hi) = soundₖ r sp u w in
-         trans (up-run g ⟦ ds′ ⟧D b γ (er x) (er a) k h)
-           (trans (sym (run-≈ k (ownω-≈ ⟦ ds′ ⟧D b (er x) (er a)) h)) e₁)
-         , hist-cong _ refl hi
-    soundₖ (r-unf {F = F} {S = S} {n = n}) sp u w = leaf (alloc (szν F S , n) ∷ []) refl sp refl w
-    soundₖ {ds = ds} (r-nout {E = E} {F} {S} {e = e} {p = p} r) {k} sp u {h} w = let (e₁ , hi) = soundₖ r sp u w in
-         trans (sym (run-≈ k (obs-coh ⟦ ds ⟧D F S (proj₁ (er p)) (proj₂ (er p)) {E} (er e)) h)) e₁ , hist-cong _ refl hi
-    soundₖ r-const sp u w = leaf [] refl sp refl w
     soundₖ (r-op {s = s} {x = x} {y = y} {t = t} p) {k} refl u {h} w = let (e₁ , hi) = op-ret-run p w in
          trans (run-embB k (opB s (er x)) h)
                         (trans (cong (tagRun k) (run-fmapT (fromF (scod s)) (opF s (toF (sdom s) (er x))) h))

@@ -651,47 +651,51 @@ sound-map : ∀ {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {G x n o t} →
 rb-++ : ∀ {X} {b : T (X ⊎ T∞ X)} {r : Res X} t₁ t₂ → RB b (ios t₁ ++ ios t₂) r → RB b (ios (t₁ ++ t₂)) r
 rb-++ {b = b} {r} t₁ t₂ = subst (λ z → RB b z r) (sym (ios-++ t₁ t₂))
 
-sound-mv : ∀ {E A B} {f : Tm Γ E A B} {e : MV E} {v w} → Move f v w → RB (block (Lᶜ ⟦ ds ⟧D f (er e) (er v))) [] (erO (gives w 0))
-sound-mv mv-id = b-ret
-sound-mv mv-ρ    = b-ret
-sound-mv mv-ρ⁻   = b-ret
-sound-mv mv-λ    = b-ret
-sound-mv mv-λ⁻   = b-ret
-sound-mv mv-α    = b-ret
-sound-mv mv-α⁻   = b-ret
-sound-mv mv-swap = b-ret
-sound-mv mv-inl  = b-ret
-sound-mv mv-dist₁ = b-ret
-sound-mv mv-dist₂ = b-ret
-sound-mv mv-inr  = b-ret
-sound-mv (mv-clo {F = F} {x = x}) = ret-eq (tag-er F x) refl
-sound-mv mv-const = b-ret
+-- ★ D508: WHAT EACH KIND MEANS, stated once: a move or a leaf means its value
+-- (no SigOp, no step); a view means its sub-term on the part it hands on. The
+-- soundness theorems (`sound` here, `BudgetSound.soundₖ` at each budget) are
+-- read off these, so a new move, leaf or view adds its meaning here, once.
+move-den : ∀ {E A B} {f : Tm Γ E A B} {e : MV E} {v w} → Move f v w → Lᶜ ⟦ ds ⟧D f (er e) (er v) ≡ return∞ (er w)
+move-den mv-id = refl
+move-den mv-ρ = refl
+move-den mv-ρ⁻ = refl
+move-den mv-λ = refl
+move-den mv-λ⁻ = refl
+move-den mv-α = refl
+move-den mv-α⁻ = refl
+move-den mv-swap = refl
+move-den mv-inl = refl
+move-den mv-dist₁ = refl
+move-den mv-dist₂ = refl
+move-den mv-inr = refl
+move-den (mv-clo {F = F} {x = x}) = cong return∞ (sym (tag-er F x))
+move-den mv-const = refl
 
--- ★ D508: a leaf's meaning is its value; a view's or a call's is its sub-run's
-sound-leaf : ∀ {E A B} {f : Tm Γ E A B} {e v w n n′ t} → Leaf ds f e v n w n′ t
-           → RB (block (Lᶜ ⟦ ds ⟧D f (er e) (er v))) (ios t) (erO (gives w n′))
-sound-leaf (lf-dup {v = v} {n}) = ret-eq (cong (er v ,_) (copy-er v n)) (ios-copy v n)
-sound-leaf (lf-drop {v = v}) = ret-eq refl (ios-freeAll v)
-sound-leaf lf-In = b-ret
-sound-leaf (lf-Outμ {F = F} {v = v}) = ret-eq (sym (coh⁻¹∘coh F (μt F) (er v))) refl
-sound-leaf (lf-copy {e = e} {n}) = ret-eq (copy-er e n) (ios-copy e n)
-sound-leaf lf-lam = b-ret
-sound-leaf lf-lamω = b-ret
-sound-leaf lf-lamωᶜ = b-ret
-sound-leaf lf-unf = b-ret
+leaf-den : ∀ {E A B} {f : Tm Γ E A B} {e v w n n′ t} → Leaf ds f e v n w n′ t → Lᶜ ⟦ ds ⟧D f (er e) (er v) ≡ return∞ (er w)
+leaf-den (lf-dup {v = v} {n}) = cong (λ z → return∞ (er v , z)) (sym (copy-er v n))
+leaf-den lf-drop = refl
+leaf-den lf-In = refl
+leaf-den (lf-Outμ {F = F} {v = v}) = cong return∞ (coh⁻¹∘coh F (μt F) (er v))
+leaf-den (lf-copy {e = e} {n}) = cong return∞ (sym (copy-er e n))
+leaf-den lf-lam = refl
+leaf-den lf-lamω = refl
+leaf-den lf-lamωᶜ = refl
+leaf-den lf-unf = refl
 
-sound-view : ∀ {E A B E′ A′} {f : Tm Γ E A B} {g : Tm Γ E′ A′ B} {e v e′ v′ t₀} → View f e v g e′ v′ t₀
-           → ∀ {o : Outcome B} {t} → RB (block (Lᶜ ⟦ ds ⟧D g (er e′) (er v′))) (ios t) (erO o)
-           → RB (block (Lᶜ ⟦ ds ⟧D f (er e) (er v))) (ios (t₀ ++ t)) (erO o)
-sound-view vw-case₁ rb = rb
-sound-view vw-case₂ rb = rb
-sound-view vw-lift rb = rb
-sound-view vw-fst rb = rb
-sound-view vw-snd rb = rb
-sound-view vw-caseE₁ rb = rb
-sound-view vw-caseE₂ rb = rb
-sound-view (vw-out {F} {f = f} {v = v} {a}) {o} {t} rb =
-  subst (λ z → RB (block (Lᶜ _ f z (er a))) (ios t) (erO o)) (sym (coh⁻¹∘coh F (μt F) (er v))) rb
+view-den : ∀ {E A B E′ A′} {f : Tm Γ E A B} {g : Tm Γ E′ A′ B} {e v e′ v′ t₀} → View f e v g e′ v′ t₀
+         → Lᶜ ⟦ ds ⟧D f (er e) (er v) ≡ Lᶜ ⟦ ds ⟧D g (er e′) (er v′)
+view-den vw-case₁ = refl
+view-den vw-case₂ = refl
+view-den vw-lift = refl
+view-den vw-fst = refl
+view-den vw-snd = refl
+view-den vw-caseE₁ = refl
+view-den vw-caseE₂ = refl
+view-den (vw-out {F} {f = f} {v = v} {a}) = cong (λ z → Lᶜ _ f z (er a)) (coh⁻¹∘coh F (μt F) (er v))
+
+-- a computation that is a value shows nothing and returns it
+den-RB : ∀ {X} {m : T∞ X} {x : X} {p : List Io} → m ≡ return∞ x → p ≡ [] → RB (block m) p (returns x)
+den-RB refl refl = b-ret
 
 sound-call : ∀ {E A B Δ E′ A′} {f : Tm Γ E A B} {ds′ : Defs Δ} {g : Tm Δ E′ A′ B} {e v e′ v′ t₀}
            → Call ds f e v ds′ g e′ v′ t₀
@@ -726,27 +730,54 @@ leaf-ios lf-lamω = refl
 leaf-ios lf-lamωᶜ = refl
 leaf-ios lf-unf = refl
 
+view-quiet : ∀ {E A B E′ A′} {f : Tm Γ E A B} {g : Tm Γ E′ A′ B} {e v e′ v′ t₀}
+           → View f e v g e′ v′ t₀ → ios t₀ ≡ []
+view-quiet vw-case₁ = refl
+view-quiet vw-case₂ = refl
+view-quiet vw-lift = refl
+view-quiet vw-fst = refl
+view-quiet vw-snd = refl
+view-quiet vw-caseE₁ = refl
+view-quiet vw-caseE₂ = refl
+view-quiet vw-out = refl
+
+call-quiet : ∀ {E A B Δ E′ A′} {f : Tm Γ E A B} {ds′ : Defs Δ} {g : Tm Δ E′ A′ B} {e v e′ v′ t₀}
+           → Call ds f e v ds′ g e′ v′ t₀ → ios t₀ ≡ []
+call-quiet (cl-app _) = refl
+call-quiet (cl-bapp _) = refl
+call-quiet cl-ev = refl
+call-quiet cl-bev = refl
+call-quiet cl-bevᶜ = refl
+call-quiet cl-evωᶜ = refl
+call-quiet cl-evω = refl
+call-quiet cl-nout = refl
+
+-- a quiet prefix shows nothing in front of the rest
+quiet-pre : ∀ t₀ t → ios t₀ ≡ [] → ios (t₀ ++ t) ≡ ios t
+quiet-pre t₀ t q = trans (ios-++ t₀ t) (cong (_++ ios t) q)
+
 view-ios : ∀ {E A B E′ A′} {f : Tm Γ E A B} {g : Tm Γ E′ A′ B} {e v e′ v′ t₀}
          → View f e v g e′ v′ t₀ → ∀ t → ios (t₀ ++ t) ≡ ios t
-view-ios vw-case₁ t = refl
-view-ios vw-case₂ t = refl
-view-ios vw-lift t = refl
-view-ios vw-fst t = refl
-view-ios vw-snd t = refl
-view-ios vw-caseE₁ t = refl
-view-ios vw-caseE₂ t = refl
-view-ios vw-out t = refl
+view-ios {t₀ = t₀} vw t = quiet-pre t₀ t (view-quiet vw)
 
 call-ios : ∀ {E A B Δ E′ A′} {f : Tm Γ E A B} {ds′ : Defs Δ} {g : Tm Δ E′ A′ B} {e v e′ v′ t₀}
          → Call ds f e v ds′ g e′ v′ t₀ → ∀ t → ios (t₀ ++ t) ≡ ios t
-call-ios (cl-app _) t = refl
-call-ios (cl-bapp _) t = refl
-call-ios cl-ev t = refl
-call-ios cl-bev t = refl
-call-ios cl-bevᶜ t = refl
-call-ios cl-evωᶜ t = refl
-call-ios cl-evω t = refl
-call-ios cl-nout t = refl
+call-ios {t₀ = t₀} c t = quiet-pre t₀ t (call-quiet c)
+
+-- the soundness of a move, a leaf and a view, read off their meanings
+sound-mv : ∀ {E A B} {f : Tm Γ E A B} {e : MV E} {v w} → Move f v w → RB (block (Lᶜ ⟦ ds ⟧D f (er e) (er v))) [] (erO (gives w 0))
+sound-mv {e = e} π = den-RB (move-den {e = e} π) refl
+
+sound-leaf : ∀ {E A B} {f : Tm Γ E A B} {e v w n n′ t} → Leaf ds f e v n w n′ t
+           → RB (block (Lᶜ ⟦ ds ⟧D f (er e) (er v))) (ios t) (erO (gives w n′))
+sound-leaf l = den-RB (leaf-den l) (leaf-ios l)
+
+sound-view : ∀ {E A B E′ A′} {f : Tm Γ E A B} {g : Tm Γ E′ A′ B} {e v e′ v′ t₀} → View f e v g e′ v′ t₀
+           → ∀ {o : Outcome B} {t} → RB (block (Lᶜ ⟦ ds ⟧D g (er e′) (er v′))) (ios t) (erO o)
+           → RB (block (Lᶜ ⟦ ds ⟧D f (er e) (er v))) (ios (t₀ ++ t)) (erO o)
+sound-view {t₀ = t₀} vw {o} {t} rb =
+  subst (λ m → RB (block m) (ios (t₀ ++ t)) (erO o)) (sym (view-den vw))
+        (subst (λ p → RB _ p (erO o)) (sym (view-ios vw t)) rb)
 
 sound : ∀ {E A B} {f : Tm Γ E A B} {e v o n t} → Run ds f e v n o t → RB (block (Lᶜ ⟦ ds ⟧D f (er e) (er v))) (ios t) (erO o)
 sound (r-move {e = e} π) = sound-mv {e = e} π
