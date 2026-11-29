@@ -69,20 +69,60 @@ data Xchg {F L} (e : LF∙ F (μt F) ≡ L) : MV (μt F) → MV L → MV (μt F)
   xg : ∀ {i} {v : MV (LF∙ F (μt F))} {w : MV L} → Xchg e (mmu i v) w (mmu i (subst MV (sym e) w)) (subst MV e v)
 
 
+-- ★ D510 (a): THE SHUFFLES — the instructions that only rearrange the slots
+-- and the stack: no cell built or freed, no call, the counter as it was; their
+-- one event, if any, a viewed cell read (`eout`, `openω`). One rule
+-- (`i-shuffle`), so a fact about steps states a shuffle once, from a fact about
+-- `Shuffle` (`PwImage.pw-shuffle`: every pointwise predicate kept); the old
+-- rules' names are pattern synonyms.
+data Shuffle : ∀ {sh sh′} → Insᴵ sh sh′ → Cfg sh → Cfg sh′ → Trace → Set where
+  sh-unpair  : ∀ {Es A B S} {es : Slots Es} {a : MV A} {b : MV B} {os : Stk S}
+             → Shuffle unpair (es ∥ mpair a b ∷ˢ os) (es ∥ a ∷ˢ b ∷ˢ os) []
+  sh-pair    : ∀ {Es A B S} {es : Slots Es} {a : MV A} {b : MV B} {os : Stk S}
+             → Shuffle pair (es ∥ a ∷ˢ b ∷ˢ os) (es ∥ mpair a b ∷ˢ os) []
+  sh-swap    : ∀ {Es A B S} {es : Slots Es} {a : MV A} {b : MV B} {os : Stk S}
+             → Shuffle swap (es ∥ a ∷ˢ b ∷ˢ os) (es ∥ b ∷ˢ a ∷ˢ os) []
+  sh-unit    : ∀ {Es S} {es : Slots Es} {os : Stk S} → Shuffle unit (es ∥ os) (es ∥ mone ∷ˢ os) []
+  sh-untag   : ∀ {Es l X A S} {es : Slots Es} {x : MV X} {a : MV A} {os : Stk S}
+             → Shuffle (untag {l = l}) (es ∥ mpair (mct x) a ∷ˢ os) (es ∥ mpair x a ∷ˢ os) []
+  sh-untag₁  : ∀ {Es l X S} {es : Slots Es} {x : MV X} {os : Stk S}
+             → Shuffle (untag₁ {l = l}) (es ∥ mct x ∷ˢ os) (es ∥ x ∷ˢ os) []
+  sh-tag₁    : ∀ {Es l X S} {es : Slots Es} {x : MV X} {os : Stk S}
+             → Shuffle (tag₁ {l = l}) (es ∥ x ∷ˢ os) (es ∥ mct x ∷ˢ os) []
+  sh-elend   : ∀ {E Es X A S} {es : Slots (E ∷ Es)} {x : MV X} {a : MV A} {os : Stk S}
+             → Shuffle elend (es ∥ mpair x a ∷ˢ os) (ln (see es) x es ∥ a ∷ˢ os) []
+  sh-eunlend : ∀ {E Es X B S} {e : MV E} {es : Slots (E ∷ Es)} {x : MV X} {w : MV B} {os : Stk S}
+             → Shuffle eunlend (ln e x es ∥ w ∷ˢ os) (es ∥ mpair x w ∷ˢ os) []
+  sh-elift   : ∀ {Es S} {es : Slots Es} {os : Stk S} → Shuffle elift (es ∥ os) (vw mone es ∥ os) []
+  sh-efst    : ∀ {E₁ E₂ Es S} {e₁ : MV E₁} {e₂ : MV E₂} {es : Slots ((E₁ ⊗t E₂) ∷ Es)} {os : Stk S}
+             → see es ≡ mpair e₁ e₂ → Shuffle efst (es ∥ os) (vw e₁ es ∥ os) []
+  sh-esnd    : ∀ {E₁ E₂ Es S} {e₁ : MV E₁} {e₂ : MV E₂} {es : Slots ((E₁ ⊗t E₂) ∷ Es)} {os : Stk S}
+             → see es ≡ mpair e₁ e₂ → Shuffle esnd (es ∥ os) (vw e₂ es ∥ os) []
+  sh-eout    : ∀ {F Es S} {i v} {es : Slots (μt F ∷ Es)} {os : Stk S}
+             → see es ≡ mmu i v → Shuffle eout (es ∥ os) (vw v es ∥ os) (peek i ∷ [])
+  sh-eoutq   : ∀ {F Es S} {i v} {es : Slots (μt F ∷ Es)} {os : Stk S}
+             → see es ≡ mmu i v → Shuffle eoutq (es ∥ os) (vw v es ∥ os) []
+  sh-eapp    : ∀ {l X Es S} {x : MV X} {es : Slots (Ct l X ∷ Es)} {os : Stk S}
+             → see es ≡ mct x → Shuffle eapp (es ∥ os) (vw x es ∥ os) []
+  sh-epop    : ∀ {E Es S} {e : MV E} {es : Slots Es} {os : Stk S} → Shuffle epop (vw e es ∥ os) (es ∥ os) []
+  sh-eword   : ∀ {b Es S} {x} {es : Slots (Bt b ∷ Es)} {os : Stk S}
+             → see es ≡ mbase x → Shuffle eword (es ∥ mone ∷ˢ os) (es ∥ mbase x ∷ˢ os) []
+  sh-openω   : ∀ {Es g X A B S} {lam : Lam many g X A B} {i x} {es : Slots (Fn many g A B ∷ Es)} {os : Stk S}
+             → see es ≡ mfn i lam x → Shuffle openω (es ∥ os) (vw x es ∥ os) (peek i ∷ [])
+  sh-copen   : ∀ {Es kd g X A B S} {lam : Lam kd g X A B} {i x} {es : Slots (Fn kd g A B ∷ Es)} {os : Stk S}
+             → see es ≡ mfn i lam x → Shuffle copen (es ∥ os) (vw x es ∥ os) []
+  sh-copenν  : ∀ {Es F S S′} {i} {p : MV (Coalg F S ⊗t S)} {es : Slots (Nu F ∷ Es)} {os : Stk S′}
+             → see es ≡ mnu i p → Shuffle copen (es ∥ os) (vw p es ∥ os) []
+
 data StepI {T : Sh} : ∀ {sh U sh′ U′} → Codeᴵ sh U → Ret U T → Cfg sh → ℕ → Trace
                     → Codeᴵ sh′ U′ → Ret U′ T → Cfg sh′ → ℕ → Set where
-  i-unpair : ∀ {Es A B S U} {k : Codeᴵ (Es ∣ A ∷ B ∷ S) U} {r : Ret U T} {es} {a : MV A} {b : MV B} {os n}
-           → StepI (unpair ⨾ k) r (es ∥ mpair a b ∷ˢ os) n [] k r (es ∥ a ∷ˢ b ∷ˢ os) n
+  -- ★ D510 (a): a SHUFFLE (`Shuffle`): slots and stack rearranged, the counter kept
+  i-shuffle : ∀ {sh sh′ U} {ins : Insᴵ sh sh′} {k : Codeᴵ sh′ U} {r : Ret U T} {m m′ n t₀}
+            → Shuffle ins m m′ t₀ → StepI (ins ⨾ k) r m n t₀ k r m′ n
   -- ★ D505: the exchange — the node keeps its id; no event
   i-xchg   : ∀ {Es F L S U} {e : LF∙ F (μt F) ≡ L} {k : Codeᴵ (Es ∣ μt F ∷ L ∷ S) U} {r : Ret U T} {es}
                {x x′ : MV (μt F)} {a a′ : MV L} {os n}
            → Xchg e x a x′ a′ → StepI (xchg e ⨾ k) r (es ∥ x ∷ˢ a ∷ˢ os) n [] k r (es ∥ x′ ∷ˢ a′ ∷ˢ os) n
-  i-pair   : ∀ {Es A B S U} {k : Codeᴵ (Es ∣ (A ⊗t B) ∷ S) U} {r : Ret U T} {es} {a : MV A} {b : MV B} {os n}
-           → StepI (pair ⨾ k) r (es ∥ a ∷ˢ b ∷ˢ os) n [] k r (es ∥ mpair a b ∷ˢ os) n
-  i-swap   : ∀ {Es A B S U} {k : Codeᴵ (Es ∣ B ∷ A ∷ S) U} {r : Ret U T} {es} {a : MV A} {b : MV B} {os n}
-           → StepI (swap ⨾ k) r (es ∥ a ∷ˢ b ∷ˢ os) n [] k r (es ∥ b ∷ˢ a ∷ˢ os) n
-  i-unit   : ∀ {Es S U} {k : Codeᴵ (Es ∣ One ∷ S) U} {r : Ret U T} {es os n}
-           → StepI (unit ⨾ k) r (es ∥ os) n [] k r (es ∥ mone ∷ˢ os) n
   i-prim   : ∀ {Γ} {ds : Defs Γ} {Es A B S U} {g : LTm Γ A B} {k : Codeᴵ (Es ∣ B ∷ S) U} {r : Ret U T} {es v w os n n′ t}
            → Run ds g mone v n (gives w n′) t → StepI (prim ds g ⨾ k) r (es ∥ v ∷ˢ os) n t k r (es ∥ w ∷ˢ os) n′
   -- an op whose block HALTS: the image stops there (D448: a call left unanswered is not a halt)
@@ -90,43 +130,16 @@ data StepI {T : Sh} : ∀ {sh U sh′ U′} → Codeᴵ sh U → Ret U T → Cfg
                {x : MV ⌜ sdom s ⌝} {os n t}
            → OpPath (opF s (toF (sdom s) (er x))) t (inj₂ halted)
            → StepI (prim ds (lop s) ⨾ k) r (es ∥ x ∷ˢ os) n t halted r (es ∥ os) n
-  i-untag  : ∀ {Es l X A S U} {k : Codeᴵ (Es ∣ (X ⊗t A) ∷ S) U} {r : Ret U T} {es} {x : MV X} {a : MV A} {os n}
-           → StepI (untag {l = l} ⨾ k) r (es ∥ mpair (mct x) a ∷ˢ os) n [] k r (es ∥ mpair x a ∷ˢ os) n
-  i-untag₁ : ∀ {Es l X S U} {k : Codeᴵ (Es ∣ X ∷ S) U} {r : Ret U T} {es} {x : MV X} {os n}
-           → StepI (untag₁ {l = l} ⨾ k) r (es ∥ mct x ∷ˢ os) n [] k r (es ∥ x ∷ˢ os) n
-  i-tag₁   : ∀ {Es l X S U} {k : Codeᴵ (Es ∣ Ct l X ∷ S) U} {r : Ret U T} {es} {x : MV X} {os n}
-           → StepI (tag₁ ⨾ k) r (es ∥ x ∷ˢ os) n [] k r (es ∥ mct x ∷ˢ os) n
   i-case₁  : ∀ {Es A B S U} {c₁ : Codeᴵ (Es ∣ A ∷ S) U} {c₂ : Codeᴵ (Es ∣ B ∷ S) U} {r : Ret U T} {es a os n}
            → StepI (case c₁ c₂) r (es ∥ minl a ∷ˢ os) n [] c₁ r (es ∥ a ∷ˢ os) n
   i-case₂  : ∀ {Es A B S U} {c₁ : Codeᴵ (Es ∣ A ∷ S) U} {c₂ : Codeᴵ (Es ∣ B ∷ S) U} {r : Ret U T} {es b os n}
            → StepI (case c₁ c₂) r (es ∥ minr b ∷ˢ os) n [] c₂ r (es ∥ b ∷ˢ os) n
-  i-elend  : ∀ {E Es X A S U} {k : Codeᴵ ((E ⊗t X) ∷ E ∷ Es ∣ A ∷ S) U} {r : Ret U T} {es : Slots (E ∷ Es)} {x : MV X} {a : MV A} {os n}
-           → StepI (elend ⨾ k) r (es ∥ mpair x a ∷ˢ os) n [] k r (ln (see es) x es ∥ a ∷ˢ os) n
-  i-eunlend : ∀ {E Es X B S U} {k : Codeᴵ (E ∷ Es ∣ (X ⊗t B) ∷ S) U} {r : Ret U T} {e : MV E} {es : Slots (E ∷ Es)}
-                {x : MV X} {w : MV B} {os n}
-           → StepI (eunlend ⨾ k) r (ln e x es ∥ w ∷ˢ os) n [] k r (es ∥ mpair x w ∷ˢ os) n
-  i-elift  : ∀ {Es S U} {k : Codeᴵ (One ∷ Es ∣ S) U} {r : Ret U T} {es os n}
-           → StepI (elift ⨾ k) r (es ∥ os) n [] k r (vw mone es ∥ os) n
-  i-efst   : ∀ {E₁ E₂ Es S U} {k : Codeᴵ (E₁ ∷ (E₁ ⊗t E₂) ∷ Es ∣ S) U} {r : Ret U T} {e₁ : MV E₁} {e₂ : MV E₂} {es os n}
-           → see es ≡ mpair e₁ e₂ → StepI (efst ⨾ k) r (es ∥ os) n [] k r (vw e₁ es ∥ os) n
-  i-esnd   : ∀ {E₁ E₂ Es S U} {k : Codeᴵ (E₂ ∷ (E₁ ⊗t E₂) ∷ Es ∣ S) U} {r : Ret U T} {e₁ : MV E₁} {e₂ : MV E₂} {es os n}
-           → see es ≡ mpair e₁ e₂ → StepI (esnd ⨾ k) r (es ∥ os) n [] k r (vw e₂ es ∥ os) n
-  i-eout   : ∀ {F Es S U} {k : Codeᴵ (LF∙ F (μt F) ∷ μt F ∷ Es ∣ S) U} {r : Ret U T} {i v} {es : Slots (μt F ∷ Es)} {os n}
-           → see es ≡ mmu i v → StepI (eout ⨾ k) r (es ∥ os) n (peek i ∷ []) k r (vw v es ∥ os) n
-  i-eoutq  : ∀ {F Es S U} {k : Codeᴵ (LF∙ F (μt F) ∷ μt F ∷ Es ∣ S) U} {r : Ret U T} {i v} {es : Slots (μt F ∷ Es)} {os n}
-           → see es ≡ mmu i v → StepI (eoutq ⨾ k) r (es ∥ os) n [] k r (vw v es ∥ os) n
   i-ecase₁ : ∀ {E₁ E₂ Es S U} {c₁ : Codeᴵ (E₁ ∷ (E₁ ⊕t E₂) ∷ Es ∣ S) U} {c₂ : Codeᴵ (E₂ ∷ (E₁ ⊕t E₂) ∷ Es ∣ S) U}
                {r : Ret U T} {e es os n}
            → see es ≡ minl e → StepI (ecase c₁ c₂) r (es ∥ os) n [] c₁ r (vw e es ∥ os) n
   i-ecase₂ : ∀ {E₁ E₂ Es S U} {c₁ : Codeᴵ (E₁ ∷ (E₁ ⊕t E₂) ∷ Es ∣ S) U} {c₂ : Codeᴵ (E₂ ∷ (E₁ ⊕t E₂) ∷ Es ∣ S) U}
                {r : Ret U T} {e es os n}
            → see es ≡ minr e → StepI (ecase c₁ c₂) r (es ∥ os) n [] c₂ r (vw e es ∥ os) n
-  i-eapp   : ∀ {l X Es S U} {k : Codeᴵ (X ∷ Ct l X ∷ Es ∣ S) U} {r : Ret U T} {x : MV X} {es os n}
-           → see es ≡ mct x → StepI (eapp ⨾ k) r (es ∥ os) n [] k r (vw x es ∥ os) n
-  i-epop   : ∀ {E Es S U} {k : Codeᴵ (Es ∣ S) U} {r : Ret U T} {e : MV E} {es os n}
-           → StepI (epop ⨾ k) r (vw e es ∥ os) n [] k r (es ∥ os) n
-  i-eword  : ∀ {b Es S U} {k : Codeᴵ (Bt b ∷ Es ∣ Bt b ∷ S) U} {r : Ret U T} {x} {es : Slots (Bt b ∷ Es)} {os n}
-           → see es ≡ mbase x → StepI (eword ⨾ k) r (es ∥ mone ∷ˢ os) n [] k r (es ∥ mbase x ∷ˢ os) n
   -- ★ a call opens a frame of its own (D434): the caller's top view and the
   -- argument; reaching the end of a block returns its result to the caller
   i-call   : ∀ {σ Es S U} {κ : Key σ} {k : Codeᴵ (top σ ⊳ Es ∣ cod σ ∷ S) U} {r : Ret U T}
@@ -188,20 +201,11 @@ data StepI {T : Sh} : ∀ {sh U sh′ U′} → Codeᴵ sh U → Ret U T → Cfg
            → StepI (open1 ⨾ k) r (es ∥ mpair (mfn i lam x) a ∷ˢ os) n (free i ∷ []) k r (es ∥ mpair x a ∷ˢ os) n
   -- ★ D480: a many-use closure applied owned: its environment out, the cell freed
   -- a many-use closure: its environment viewed
-  i-openω  : ∀ {Es g X A B S U} {k : Codeᴵ (X ∷ Fn many g A B ∷ Es ∣ S) U} {r : Ret U T}
-               {lam : Lam many g X A B} {i x} {es : Slots (Fn many g A B ∷ Es)} {os n}
-           → see es ≡ mfn i lam x → StepI (openω ⨾ k) r (es ∥ os) n (peek i ∷ []) k r (vw x es ∥ os) n
   -- a ν: its coalgebra and seed, the cell freed
   i-nopen  : ∀ {Es F S S′ U} {k : Codeᴵ (Es ∣ (Coalg F S ⊗t S) ∷ S′) U} {r : Ret U T} {es i}
                {p : MV (Coalg F S ⊗t S)} {os n}
            → StepI (nopen ⨾ k) r (es ∥ mnu i p ∷ˢ os) n (free i ∷ []) k r (es ∥ p ∷ˢ os) n
   -- a copy: the viewed cell's contents viewed …
-  i-copen  : ∀ {Es kd g X A B S U} {k : Codeᴵ (X ∷ Fn kd g A B ∷ Es ∣ S) U} {r : Ret U T}
-               {lam : Lam kd g X A B} {i x} {es : Slots (Fn kd g A B ∷ Es)} {os n}
-           → see es ≡ mfn i lam x → StepI (copen ⨾ k) r (es ∥ os) n [] k r (vw x es ∥ os) n
-  i-copenν : ∀ {Es F S S′ U} {k : Codeᴵ ((Coalg F S ⊗t S) ∷ Nu F ∷ Es ∣ S′) U} {r : Ret U T}
-               {i} {p : MV (Coalg F S ⊗t S)} {es : Slots (Nu F ∷ Es)} {os n}
-           → see es ≡ mnu i p → StepI (copen ⨾ k) r (es ∥ os) n [] k r (vw p es ∥ os) n
   -- … then a fresh cell around their copy, with the viewed cell's code words
   i-reclose : ∀ {Es kd g X A B S U} {k : Codeᴵ (Fn kd g A B ∷ Es ∣ Fn kd g A B ∷ S) U} {r : Ret U T}
                 {lam : Lam kd g X A B} {i x} {es : Slots (Fn kd g A B ∷ Es)} {x′ : MV X} {os n}
@@ -216,6 +220,49 @@ data StepI {T : Sh} : ∀ {sh U sh′ U′} → Codeᴵ sh U → Ret U T → Cfg
            → StepI (fopen ⨾ k) r (es ∥ mfn i lam x ∷ˢ os) n (free i ∷ []) k r (es ∥ x ∷ˢ os) n
   i-fopenν : ∀ {Es F S S′ U} {k : Codeᴵ (Es ∣ (Coalg F S ⊗t S) ∷ S′) U} {r : Ret U T} {es i} {p : MV (Coalg F S ⊗t S)} {os n}
            → StepI (fopen ⨾ k) r (es ∥ mnu i p ∷ˢ os) n (free i ∷ []) k r (es ∥ p ∷ˢ os) n
+
+-- the shuffles under their old rules' names (D510), each with its old rule's
+-- hidden arguments in its order
+pattern i-unpair {Es} {A} {B} {S} {U} {k} {r} {es} {a} {b} {os} {n} =
+  i-shuffle {U = U} {k = k} {r = r} {n = n} (sh-unpair {Es} {A} {B} {S} {es} {a} {b} {os})
+pattern i-pair {Es} {A} {B} {S} {U} {k} {r} {es} {a} {b} {os} {n} =
+  i-shuffle {U = U} {k = k} {r = r} {n = n} (sh-pair {Es} {A} {B} {S} {es} {a} {b} {os})
+pattern i-swap {Es} {A} {B} {S} {U} {k} {r} {es} {a} {b} {os} {n} =
+  i-shuffle {U = U} {k = k} {r = r} {n = n} (sh-swap {Es} {A} {B} {S} {es} {a} {b} {os})
+pattern i-unit {Es} {S} {U} {k} {r} {es} {os} {n} =
+  i-shuffle {U = U} {k = k} {r = r} {n = n} (sh-unit {Es} {S} {es} {os})
+pattern i-untag {Es} {l} {X} {A} {S} {U} {k} {r} {es} {x} {a} {os} {n} =
+  i-shuffle {U = U} {k = k} {r = r} {n = n} (sh-untag {Es} {l} {X} {A} {S} {es} {x} {a} {os})
+pattern i-untag₁ {Es} {l} {X} {S} {U} {k} {r} {es} {x} {os} {n} =
+  i-shuffle {U = U} {k = k} {r = r} {n = n} (sh-untag₁ {Es} {l} {X} {S} {es} {x} {os})
+pattern i-tag₁ {Es} {l} {X} {S} {U} {k} {r} {es} {x} {os} {n} =
+  i-shuffle {U = U} {k = k} {r = r} {n = n} (sh-tag₁ {Es} {l} {X} {S} {es} {x} {os})
+pattern i-elend {E} {Es} {X} {A} {S} {U} {k} {r} {es} {x} {a} {os} {n} =
+  i-shuffle {U = U} {k = k} {r = r} {n = n} (sh-elend {E} {Es} {X} {A} {S} {es} {x} {a} {os})
+pattern i-eunlend {E} {Es} {X} {B} {S} {U} {k} {r} {e} {es} {x} {w} {os} {n} =
+  i-shuffle {U = U} {k = k} {r = r} {n = n} (sh-eunlend {E} {Es} {X} {B} {S} {e} {es} {x} {w} {os})
+pattern i-elift {Es} {S} {U} {k} {r} {es} {os} {n} =
+  i-shuffle {U = U} {k = k} {r = r} {n = n} (sh-elift {Es} {S} {es} {os})
+pattern i-efst {E₁} {E₂} {Es} {S} {U} {k} {r} {e₁} {e₂} {es} {os} {n} eq =
+  i-shuffle {U = U} {k = k} {r = r} {n = n} (sh-efst {E₁} {E₂} {Es} {S} {e₁} {e₂} {es} {os} eq)
+pattern i-esnd {E₁} {E₂} {Es} {S} {U} {k} {r} {e₁} {e₂} {es} {os} {n} eq =
+  i-shuffle {U = U} {k = k} {r = r} {n = n} (sh-esnd {E₁} {E₂} {Es} {S} {e₁} {e₂} {es} {os} eq)
+pattern i-eout {F} {Es} {S} {U} {k} {r} {i} {v} {es} {os} {n} eq =
+  i-shuffle {U = U} {k = k} {r = r} {n = n} (sh-eout {F} {Es} {S} {i} {v} {es} {os} eq)
+pattern i-eoutq {F} {Es} {S} {U} {k} {r} {i} {v} {es} {os} {n} eq =
+  i-shuffle {U = U} {k = k} {r = r} {n = n} (sh-eoutq {F} {Es} {S} {i} {v} {es} {os} eq)
+pattern i-eapp {l} {X} {Es} {S} {U} {k} {r} {x} {es} {os} {n} eq =
+  i-shuffle {U = U} {k = k} {r = r} {n = n} (sh-eapp {l} {X} {Es} {S} {x} {es} {os} eq)
+pattern i-epop {E} {Es} {S} {U} {k} {r} {e} {es} {os} {n} =
+  i-shuffle {U = U} {k = k} {r = r} {n = n} (sh-epop {E} {Es} {S} {e} {es} {os})
+pattern i-eword {b} {Es} {S} {U} {k} {r} {x} {es} {os} {n} eq =
+  i-shuffle {U = U} {k = k} {r = r} {n = n} (sh-eword {b} {Es} {S} {x} {es} {os} eq)
+pattern i-openω {Es} {g} {X} {A} {B} {S} {U} {k} {r} {lam} {i} {x} {es} {os} {n} eq =
+  i-shuffle {U = U} {k = k} {r = r} {n = n} (sh-openω {Es} {g} {X} {A} {B} {S} {lam} {i} {x} {es} {os} eq)
+pattern i-copen {Es} {kd} {g} {X} {A} {B} {S} {U} {k} {r} {lam} {i} {x} {es} {os} {n} eq =
+  i-shuffle {U = U} {k = k} {r = r} {n = n} (sh-copen {Es} {kd} {g} {X} {A} {B} {S} {lam} {i} {x} {es} {os} eq)
+pattern i-copenν {Es} {F} {S} {S′} {U} {k} {r} {i} {p} {es} {os} {n} eq =
+  i-shuffle {U = U} {k = k} {r = r} {n = n} (sh-copenν {Es} {F} {S} {S′} {i} {p} {es} {os} eq)
 
 -- a halted image takes no step (the one absurd split on a step at `halted`, here
 -- in a small context: a split of `StepI` costs ~10 s in a large module)

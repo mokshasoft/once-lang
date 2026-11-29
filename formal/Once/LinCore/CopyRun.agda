@@ -52,6 +52,7 @@ open import Once.LinCore.Values fmt bw
 open import Once.LinCore.Code fmt bw using (Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; see; Cfg; _∥_)
 open BSig using (top)
 open import Once.LinCore.ImageRun fmt ans bw
+open import Once.LinCore.PwImage fmt ans bw using (PwE; PwS; PwC; pw-see; pw-shuffle)
 open import Once.LinCore.ImageSim fmt ans bw using (StepsI; done; _⟫_)
 open import Once.LinCore.Keys fmt bw
 open Univ using (tys; nus; cts; lct)
@@ -76,17 +77,15 @@ module Keep′ (U : Univ) where
   VC : ∀ {A} → MV A → Set
   VC = Pw vcAt
 
+  -- ★ D510 (b): the value half, pointwise (`PwImage`); a saved frame's code is the code half
   SC : ∀ {S} → Stk S → Set
-  SC []ˢ       = ⊤
-  SC (v ∷ˢ os) = VC v × SC os
+  SC = PwS vcAt
 
   EC : ∀ {Es} → Slots Es → Set
-  EC []ᵉ          = ⊤
-  EC (vw e es)    = VC e × EC es
-  EC (ln e x es)  = VC e × VC x × EC es
+  EC = PwE vcAt
 
   MC : ∀ {sh} → Cfg sh → Set
-  MC (es ∥ os) = EC es × SC os
+  MC = PwC vcAt
 
   RC : ∀ {U′ T} → Ret U′ T → Set
   RC []ʳ             = ⊤
@@ -94,8 +93,7 @@ module Keep′ (U : Univ) where
   RC (k ∷ⁱ r)        = CC k × RC r
 
   see-c : ∀ {E Es} (es : Slots (E ∷ Es)) → EC es → VC (see es)
-  see-c (vw e es)   (v , _)     = v
-  see-c (ln e x es) (v , w , _) = v , w
+  see-c = pw-see vcAt
 
   topv-c : ∀ t {Es} (es : Slots (t ⊳ Es)) → EC es → EC (topv t es)
   topv-c nothing  es E = tt
@@ -165,34 +163,18 @@ module Keep′ (U : Univ) where
   -- (`KeysRun.keep`, case for case; its `CIn` for a prim's and a lent call's facts)
   keep′ : ∀ {T sh U′ sh′ U″} {c : Codeᴵ sh U′} {r : Ret U′ T} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T} {m m′ n n′ t}
         → StepI c r m n t c′ r′ m′ n′ → CIn c → CC c → RC r → MC m → CC c′ × RC r′ × MC m′
-  keep′ i-unpair K (_ , ck) R (E , (a , b) , os) = ck , R , E , a , b , os
-  keep′ i-pair   K (_ , ck) R (E , a , b , os)   = ck , R , E , (a , b) , os
-  keep′ i-swap   K (_ , ck) R (E , a , b , os)   = ck , R , E , b , a , os
+  keep′ (i-shuffle s) K (_ , ck) R M = ck , R , pw-shuffle vcAt s M
   keep′ (i-xchg {e = e} (xg {v = v} {w = w})) K (_ , ck) R (E , a , b , os) = ck , R , E , vc-subst (sym e) w b , vc-subst e v a , os
-  keep′ i-unit   K (_ , ck) R (E , os)           = ck , R , E , tt , os
   keep′ (i-prim run) (p , _) ((d , c) , ck) R (E , v , os) = ck , R , E , prim-c run p d c v , os
   keep′ (i-opend _) K (_ , ck) R (E , v , os)    = tt , R , E , os
-  keep′ i-untag  K (_ , ck) R (E , (x , a) , os) = ck , R , E , (x , a) , os
   keep′ (i-oncify {lam = cω ds b γ}) K (_ , ck) R (E , (((d , c) , vx) , va) , os) =
     ck , R , E , (((d , cf-ownω (lct U) b c) , vx) , va) , os
   keep′ (i-oncify {lam = cωᶜ ds b₀ γ}) K (_ , ck) R (E , (((d , c , o) , vx) , va) , os) =
     ck , R , E , (((d , c) , vx) , va) , os
-  keep′ i-untag₁ K (_ , ck) R (E , x , os)       = ck , R , E , x , os
-  keep′ i-tag₁   K (_ , ck) R (E , x , os)       = ck , R , E , x , os
   keep′ i-case₁  K (c₁ , _) R (E , a , os)       = c₁ , R , E , a , os
   keep′ i-case₂  K (_ , c₂) R (E , b , os)       = c₂ , R , E , b , os
-  keep′ (i-elend {es = es}) K (_ , ck) R (E , (x , a) , os) = ck , R , (see-c es E , x , E) , a , os
-  keep′ i-eunlend K (_ , ck) R ((e , x , E) , w , os)       = ck , R , E , (x , w) , os
-  keep′ i-elift  K (_ , ck) R (E , os)           = ck , R , (tt , E) , os
-  keep′ (i-efst eq) K (_ , ck) R (E , os)        = ck , R , (proj₁ (seen-c eq E) , E) , os
-  keep′ (i-esnd eq) K (_ , ck) R (E , os)        = ck , R , (proj₂ (seen-c eq E) , E) , os
-  keep′ (i-eout eq) K (_ , ck) R (E , os)        = ck , R , (seen-c eq E , E) , os
-  keep′ (i-eoutq eq) K (_ , ck) R (E , os)       = ck , R , (seen-c eq E , E) , os
   keep′ (i-ecase₁ eq) K (c₁ , _) R (E , os)      = c₁ , R , (seen-c eq E , E) , os
   keep′ (i-ecase₂ eq) K (_ , c₂) R (E , os)      = c₂ , R , (seen-c eq E , E) , os
-  keep′ (i-eapp eq) K (_ , ck) R (E , os)        = ck , R , (seen-c eq E , E) , os
-  keep′ i-epop   K (_ , ck) R ((_ , E) , os)     = ck , R , E , os
-  keep′ (i-eword _) K (_ , ck) R (E , _ , os)    = ck , R , E , tt , os
   -- ★ a call: a good key's block is good code
   keep′ (i-call {σ = σ} {κ = κ} {es = es}) K (g , ck) R (E , a , os) =
     block-c κ g , (ck , E , os , R) , topv-c (top σ) es E , a , tt
@@ -214,10 +196,7 @@ module Keep′ (U : Univ) where
   keep′ i-nfree K (_ , ck) R (E , (n , p) , os) = (tt , tt , tt) , (ck , E , os , R) , tt , (n , p) , tt
   -- a trampoline's cell part
   keep′ i-open1  K (_ , ck) R (E , ((l , x) , a) , os) = ck , R , E , (x , a) , os
-  keep′ (i-openω eq) K (_ , ck) R (E , os)       = ck , R , (proj₂ (seen-c eq E) , E) , os
   keep′ i-nopen  K (_ , ck) R (E , (n , p) , os) = ck , R , E , p , os
-  keep′ (i-copen eq) K (_ , ck) R (E , os)       = ck , R , (proj₂ (seen-c eq E) , E) , os
-  keep′ (i-copenν eq) K (_ , ck) R (E , os)      = ck , R , (proj₂ (seen-c eq E) , E) , os
   keep′ (i-reclose eq) K (_ , ck) R (E , x′ , os)  = ck , R , E , (proj₁ (seen-c eq E) , x′) , os
   keep′ (i-recloseν eq) K (_ , ck) R (E , p′ , os) = ck , R , E , (proj₁ (seen-c eq E) , p′) , os
   keep′ i-fopen  K (_ , ck) R (E , (l , x) , os) = ck , R , E , x , os

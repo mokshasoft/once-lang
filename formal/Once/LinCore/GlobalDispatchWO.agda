@@ -101,7 +101,7 @@ module DispWO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Cells {FS} U wordOf using (FreshR; away-[])
   open import Once.LinCore.Moves {FS} using (Old)
   open FrameSemantics FS using (≺-trans; ≺-irrefl)
-  open import Once.LinCore.ImageRun fmt ans bw using (StepI)
+  open import Once.LinCore.ImageRun fmt ans bw using (StepI; Shuffle)
   open import Once.LinCore.LocalStep fmt ans bw using (module Steps)
   open import Once.LinCore.StepKinds fmt ans bw using (Local; LocalC; StraightC; straight-local; CoveredC; covered-elim)
   open import Once.LinCore.HeldI fmt ans bw using (InvI)
@@ -167,7 +167,7 @@ module DispWO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                                ; g-fal = fresh-after Fa (al-of (fx Rn)) } , k-log (r-keep Rn)
     where
       E = vw (mfn i lam x) []ᵉ
-      st₁ = StepI.i-openω {k = k} {r = r} {lam = lam} {i = i} {x = x} {es = E} {os = o ∷ˢ []ˢ} {n = n} refl
+      st₁ = StepI.i-shuffle {k = k} {r = r} {n = n} (Shuffle.sh-openω {lam = lam} {i = i} {x = x} {es = E} {os = o ∷ˢ []ˢ} refl)
       no-al : ∀ {j} → ¬ (alloc j ∈ (peek i ∷ []))
       no-al (here ())
       no-al (there ())

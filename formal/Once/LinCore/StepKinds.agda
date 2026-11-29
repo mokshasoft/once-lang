@@ -213,7 +213,7 @@ module _ {ℓ : Level} {T : Sh} where
       opω : ∀ {Es g X A B S U} {k : Codeᴵ (X ∷ Fn many g A B ∷ Es ∣ S) U} {r : Ret U T}
               {lam : Lam many g X A B} {i x} {es : Slots (Fn many g A B ∷ Es)} {os : Stk S} {n}
               (eq : see es ≡ mfn i lam x)
-          → P (i-openω {k = k} {r = r} {lam = lam} {i = i} {x = x} {es = es} {os = os} {n = n} eq)
+          → P (i-shuffle {k = k} {r = r} {n = n} (sh-openω {lam = lam} {i = i} {x = x} {es = es} {os = os} eq))
       cc  : ∀ {Es kd g X A B S U} {k : Codeᴵ (Fn kd g A B ∷ Es ∣ Fn kd g A B ∷ S) U} {r : Ret U T}
               {lam : Lam kd g X A B} {i x} {es : Slots (Fn kd g A B ∷ Es)} {os : Stk S} {n}
               (eq : see es ≡ mfn i lam x)
@@ -225,11 +225,11 @@ module _ {ℓ : Level} {T : Sh} where
       co  : ∀ {Es kd g X A B S U} {k : Codeᴵ (X ∷ Fn kd g A B ∷ Es ∣ S) U} {r : Ret U T}
               {lam : Lam kd g X A B} {i x} {es : Slots (Fn kd g A B ∷ Es)} {os : Stk S} {n}
               (eq : see es ≡ mfn i lam x)
-          → P (i-copen {k = k} {r = r} {lam = lam} {i = i} {x = x} {es = es} {os = os} {n = n} eq)
+          → P (i-shuffle {k = k} {r = r} {n = n} (sh-copen {lam = lam} {i = i} {x = x} {es = es} {os = os} eq))
       coν : ∀ {Es F S S′ U} {k : Codeᴵ ((Coalg F S ⊗t S) ∷ Nu F ∷ Es ∣ S′) U} {r : Ret U T}
               {i} {p : MV (Coalg F S ⊗t S)} {es : Slots (Nu F ∷ Es)} {os : Stk S′} {n}
               (eq : see es ≡ mnu i p)
-          → P (i-copenν {k = k} {r = r} {i = i} {p = p} {es = es} {os = os} {n = n} eq)
+          → P (i-shuffle {k = k} {r = r} {n = n} (sh-copenν {i = i} {p = p} {es = es} {os = os} eq))
       rc  : ∀ {Es kd g X A B S U} {k : Codeᴵ (Fn kd g A B ∷ Es ∣ Fn kd g A B ∷ S) U} {r : Ret U T}
               {lam : Lam kd g X A B} {i x} {es : Slots (Fn kd g A B ∷ Es)} {x′ : MV X} {os : Stk S} {n}
               (eq : see es ≡ mfn i lam x)
@@ -302,49 +302,49 @@ module _ {ℓ : Level} {T : Sh} where
     field
       P       : Motive
       unpair′ : ∀ {Es A B S U} {k : Codeᴵ (Es ∣ A ∷ B ∷ S) U} {r : Ret U T} {es : Slots Es} {a : MV A} {b : MV B} {os : Stk S} {n}
-              → P (i-unpair {k = k} {r = r} {es = es} {a = a} {b = b} {os = os} {n = n})
+              → P (i-shuffle {k = k} {r = r} {n = n} (sh-unpair {es = es} {a = a} {b = b} {os = os}))
       pair′ : ∀ {Es A B S U} {k : Codeᴵ (Es ∣ (A ⊗t B) ∷ S) U} {r : Ret U T} {es : Slots Es} {a : MV A} {b : MV B} {os : Stk S} {n}
-            → P (i-pair {k = k} {r = r} {es = es} {a = a} {b = b} {os = os} {n = n})
+            → P (i-shuffle {k = k} {r = r} {n = n} (sh-pair {es = es} {a = a} {b = b} {os = os}))
       swap′ : ∀ {Es A B S U} {k : Codeᴵ (Es ∣ B ∷ A ∷ S) U} {r : Ret U T} {es : Slots Es} {a : MV A} {b : MV B} {os : Stk S} {n}
-            → P (i-swap {k = k} {r = r} {es = es} {a = a} {b = b} {os = os} {n = n})
+            → P (i-shuffle {k = k} {r = r} {n = n} (sh-swap {es = es} {a = a} {b = b} {os = os}))
       -- (D505: the exchange)
       xchg′ : ∀ {Es F L S U} {e : LF∙ F (μt F) ≡ L} {k : Codeᴵ (Es ∣ μt F ∷ L ∷ S) U} {r : Ret U T} {es : Slots Es}
                 {x x′ : MV (μt F)} {a a′ : MV L} {os : Stk S} {n} (g : Xchg e x a x′ a′)
             → P (i-xchg {k = k} {r = r} {es = es} {os = os} {n = n} g)
       unit′ : ∀ {Es S U} {k : Codeᴵ (Es ∣ One ∷ S) U} {r : Ret U T} {es : Slots Es} {os : Stk S} {n}
-            → P (i-unit {k = k} {r = r} {es = es} {os = os} {n = n})
+            → P (i-shuffle {k = k} {r = r} {n = n} (sh-unit {es = es} {os = os}))
       prim′ : ∀ {Γ} {ds : Defs Γ} {Es A B S U} {g : LTm Γ A B} {k : Codeᴵ (Es ∣ B ∷ S) U} {r : Ret U T} {es : Slots Es}
                 {v : MV A} {w : MV B} {os : Stk S} {n n′ t} (run : Run ds g mone v n (gives w n′) t) → NotOp g
             → P (i-prim {k = k} {r = r} {es = es} {os = os} run)
       untag′ : ∀ {Es l X A S U} {k : Codeᴵ (Es ∣ (X ⊗t A) ∷ S) U} {r : Ret U T} {es : Slots Es} {x : MV X} {a : MV A} {os : Stk S} {n}
-             → P (i-untag {l = l} {k = k} {r = r} {es = es} {x = x} {a = a} {os = os} {n = n})
+             → P (i-shuffle {k = k} {r = r} {n = n} (sh-untag {l = l} {es = es} {x = x} {a = a} {os = os}))
       untag₁′ : ∀ {Es l X S U} {k : Codeᴵ (Es ∣ X ∷ S) U} {r : Ret U T} {es : Slots Es} {x : MV X} {os : Stk S} {n}
-              → P (i-untag₁ {l = l} {k = k} {r = r} {es = es} {x = x} {os = os} {n = n})
+              → P (i-shuffle {k = k} {r = r} {n = n} (sh-untag₁ {l = l} {es = es} {x = x} {os = os}))
       tag₁′ : ∀ {Es l X S U} {k : Codeᴵ (Es ∣ Ct l X ∷ S) U} {r : Ret U T} {es : Slots Es} {x : MV X} {os : Stk S} {n}
-            → P (i-tag₁ {k = k} {r = r} {es = es} {x = x} {os = os} {n = n})
+            → P (i-shuffle {k = k} {r = r} {n = n} (sh-tag₁ {es = es} {x = x} {os = os}))
       case₁′ : ∀ {Es A B S U} {c₁ : Codeᴵ (Es ∣ A ∷ S) U} {c₂ : Codeᴵ (Es ∣ B ∷ S) U} {r : Ret U T} {es : Slots Es} {a : MV A} {os : Stk S} {n}
              → P (i-case₁ {c₁ = c₁} {c₂ = c₂} {r = r} {es = es} {a = a} {os = os} {n = n})
       case₂′ : ∀ {Es A B S U} {c₁ : Codeᴵ (Es ∣ A ∷ S) U} {c₂ : Codeᴵ (Es ∣ B ∷ S) U} {r : Ret U T} {es : Slots Es} {b : MV B} {os : Stk S} {n}
              → P (i-case₂ {c₁ = c₁} {c₂ = c₂} {r = r} {es = es} {b = b} {os = os} {n = n})
       elend′ : ∀ {E Es X A S U} {k : Codeᴵ ((E ⊗t X) ∷ E ∷ Es ∣ A ∷ S) U} {r : Ret U T} {es : Slots (E ∷ Es)} {x : MV X} {a : MV A} {os : Stk S} {n}
-             → P (i-elend {k = k} {r = r} {es = es} {x = x} {a = a} {os = os} {n = n})
+             → P (i-shuffle {k = k} {r = r} {n = n} (sh-elend {es = es} {x = x} {a = a} {os = os}))
       eunlend′ : ∀ {E Es X B S U} {k : Codeᴵ (E ∷ Es ∣ (X ⊗t B) ∷ S) U} {r : Ret U T} {e : MV E} {es : Slots (E ∷ Es)}
                    {x : MV X} {w : MV B} {os : Stk S} {n}
-               → P (i-eunlend {k = k} {r = r} {e = e} {es = es} {x = x} {w = w} {os = os} {n = n})
+               → P (i-shuffle {k = k} {r = r} {n = n} (sh-eunlend {e = e} {es = es} {x = x} {w = w} {os = os}))
       elift′ : ∀ {Es S U} {k : Codeᴵ (One ∷ Es ∣ S) U} {r : Ret U T} {es : Slots Es} {os : Stk S} {n}
-             → P (i-elift {k = k} {r = r} {es = es} {os = os} {n = n})
+             → P (i-shuffle {k = k} {r = r} {n = n} (sh-elift {es = es} {os = os}))
       efst′ : ∀ {E₁ E₂ Es S U} {k : Codeᴵ (E₁ ∷ (E₁ ⊗t E₂) ∷ Es ∣ S) U} {r : Ret U T} {e₁ : MV E₁} {e₂ : MV E₂}
                 {es : Slots ((E₁ ⊗t E₂) ∷ Es)} {os : Stk S} {n} (eq : see es ≡ mpair e₁ e₂)
-            → P (i-efst {k = k} {r = r} {es = es} {os = os} {n = n} eq)
+            → P (i-shuffle {k = k} {r = r} {n = n} (sh-efst {es = es} {os = os} eq))
       esnd′ : ∀ {E₁ E₂ Es S U} {k : Codeᴵ (E₂ ∷ (E₁ ⊗t E₂) ∷ Es ∣ S) U} {r : Ret U T} {e₁ : MV E₁} {e₂ : MV E₂}
                 {es : Slots ((E₁ ⊗t E₂) ∷ Es)} {os : Stk S} {n} (eq : see es ≡ mpair e₁ e₂)
-            → P (i-esnd {k = k} {r = r} {es = es} {os = os} {n = n} eq)
+            → P (i-shuffle {k = k} {r = r} {n = n} (sh-esnd {es = es} {os = os} eq))
       eout′ : ∀ {F Es S U} {k : Codeᴵ (LF∙ F (μt F) ∷ μt F ∷ Es ∣ S) U} {r : Ret U T} {i v} {es : Slots (μt F ∷ Es)} {os : Stk S} {n}
                 (eq : see es ≡ mmu i v)
-            → P (i-eout {k = k} {r = r} {es = es} {os = os} {n = n} eq)
+            → P (i-shuffle {k = k} {r = r} {n = n} (sh-eout {es = es} {os = os} eq))
       eoutq′ : ∀ {F Es S U} {k : Codeᴵ (LF∙ F (μt F) ∷ μt F ∷ Es ∣ S) U} {r : Ret U T} {i v} {es : Slots (μt F ∷ Es)} {os : Stk S} {n}
                  (eq : see es ≡ mmu i v)
-             → P (i-eoutq {k = k} {r = r} {es = es} {os = os} {n = n} eq)
+             → P (i-shuffle {k = k} {r = r} {n = n} (sh-eoutq {es = es} {os = os} eq))
       ecase₁′ : ∀ {E₁ E₂ Es S U} {c₁ : Codeᴵ (E₁ ∷ (E₁ ⊕t E₂) ∷ Es ∣ S) U} {c₂ : Codeᴵ (E₂ ∷ (E₁ ⊕t E₂) ∷ Es ∣ S) U}
                   {r : Ret U T} {e : MV E₁} {es : Slots ((E₁ ⊕t E₂) ∷ Es)} {os : Stk S} {n} (eq : see es ≡ minl e)
               → P (i-ecase₁ {c₁ = c₁} {c₂ = c₂} {r = r} {es = es} {os = os} {n = n} eq)
@@ -353,12 +353,12 @@ module _ {ℓ : Level} {T : Sh} where
               → P (i-ecase₂ {c₁ = c₁} {c₂ = c₂} {r = r} {es = es} {os = os} {n = n} eq)
       eapp′ : ∀ {l X Es S U} {k : Codeᴵ (X ∷ Ct l X ∷ Es ∣ S) U} {r : Ret U T} {x : MV X} {es : Slots (Ct l X ∷ Es)} {os : Stk S} {n}
                 (eq : see es ≡ mct x)
-            → P (i-eapp {k = k} {r = r} {es = es} {os = os} {n = n} eq)
+            → P (i-shuffle {k = k} {r = r} {n = n} (sh-eapp {es = es} {os = os} eq))
       epop′ : ∀ {E Es S U} {k : Codeᴵ (Es ∣ S) U} {r : Ret U T} {e : MV E} {es : Slots Es} {os : Stk S} {n}
-            → P (i-epop {k = k} {r = r} {e = e} {es = es} {os = os} {n = n})
+            → P (i-shuffle {k = k} {r = r} {n = n} (sh-epop {e = e} {es = es} {os = os}))
       eword′ : ∀ {b Es S U} {k : Codeᴵ (Bt b ∷ Es ∣ Bt b ∷ S) U} {r : Ret U T} {x} {es : Slots (Bt b ∷ Es)} {os : Stk S} {n}
                  (eq : see es ≡ mbase x)
-             → P (i-eword {k = k} {r = r} {es = es} {os = os} {n = n} eq)
+             → P (i-shuffle {k = k} {r = r} {n = n} (sh-eword {es = es} {os = os} eq))
       -- ★ D480: a many-use cell made one-shot (its word 4 into its word 1)
       oncify′ : ∀ {Es g X A B S U} {k : Codeᴵ (Es ∣ (Fn once g A B ⊗t A) ∷ S) U} {r : Ret U T} {es : Slots Es} {i}
                   {lam : Lam many g X A B} {x : MV X} {a : MV A} {os : Stk S} {n}

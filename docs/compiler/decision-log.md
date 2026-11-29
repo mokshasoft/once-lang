@@ -26112,7 +26112,7 @@ code the way an Interpretation is called, but pure. It stays principled only if 
 meaning (its result is the sorted permutation of its input) and against `NoLeak`/the space claim, so it adds
 no trusted code. Each fallback taken is a finding about what the language lacks, recorded with the reason.
 
-**D510 (proposed, for the user's review — D508 step 7's shape) — the image's instructions by kind, and its
+**D510 (decided by the user, 2026-11-29: all of (a), (b) and (c) — D508 step 7's shape) — the image's instructions by kind, and its
 invariants split into a code half and a value half.** D508 steps 1–6 are done for runs: `Run` has 16 rules (moves,
 leaves, views, calls by classifying types), each property states a kind once, and `RunFold` gathers the facts
 that only combine sub-runs. `ImageSimRun.simI` stays per generator: it follows the lowering, which differs per

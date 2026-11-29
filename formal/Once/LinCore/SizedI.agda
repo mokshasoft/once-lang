@@ -34,23 +34,20 @@ open import Once.LinCore.Events fmt ans bw
 open import Once.LinCore.Code fmt bw using (Sh; _∣_; Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; see; Cfg; _∥_; start)
 open import Once.LinCore.Image fmt bw using (Codeᴵ; topv; _⊳_)
 open import Once.LinCore.ImageRun fmt ans bw
+open import Once.LinCore.PwImage fmt ans bw using (PwE; PwS; PwC; PwR; pw-see; pw-seen; pw-shuffle)
 
+-- ★ D510 (b): well-sized is pointwise (`Events.sizedAt`), lifted by `PwImage`
 WSE : ∀ {Es} → Slots Es → Set
-WSE []ᵉ         = ⊤
-WSE (vw e es)   = Sized e × WSE es
-WSE (ln e x es) = (Sized e × Sized x) × WSE es
+WSE = PwE sizedAt
 
 WSS : ∀ {S} → Stk S → Set
-WSS []ˢ       = ⊤
-WSS (v ∷ˢ os) = Sized v × WSS os
+WSS = PwS sizedAt
 
 WSC : ∀ {sh} → Cfg sh → Set
-WSC (es ∥ os) = WSE es × WSS os
+WSC = PwC sizedAt
 
 WSR : ∀ {U T} → Ret U T → Set
-WSR []ʳ             = ⊤
-WSR (frm k es os r) = WSE es × (WSS os × WSR r)
-WSR (k ∷ⁱ r)        = WSR r
+WSR = PwR sizedAt
 
 -- (D505: an exchange keeps the node's id and its functor, so its size)
 ws-subst : ∀ {A B} (e : A ≡ B) (x : MV A) → Sized x → Sized (subst MV e x)
@@ -60,11 +57,10 @@ ws-xchg : ∀ {F L} {e : LF∙ F (μt F) ≡ L} {x x′ : MV (μt F)} {a a′ : 
 ws-xchg {e = e} (xg {v = v} {w = w}) (sz , wv) wa = (sz , ws-subst (sym e) w wa) , ws-subst e v wv
 
 ws-see : ∀ {E Es} (es : Slots (E ∷ Es)) → WSE es → Sized (see es)
-ws-see (vw e es)   (w , _) = w
-ws-see (ln e x es) (w , _) = w
+ws-see = pw-see sizedAt
 
 seen : ∀ {E Es} (es : Slots (E ∷ Es)) {v : MV E} → see es ≡ v → WSE es → Sized v
-seen es refl w = ws-see es w
+seen es eq w = pw-seen sizedAt {es = es} eq w
 
 ws-topv : ∀ t {Es} (es : Slots (t ⊳ Es)) → WSE es → WSE (topv t es)
 ws-topv nothing  es w = tt
@@ -77,31 +73,15 @@ ws-start = (tt , tt) , (tt , tt)
 -- ★ a step keeps every held cell well-sized
 ws-stepI : ∀ {T sh U sh′ U′} {c : Codeᴵ sh U} {r : Ret U T} {m n t} {c′ : Codeᴵ sh′ U′} {r′ : Ret U′ T} {m′ n′}
          → StepI c r m n t c′ r′ m′ n′ → WSC m → WSR r → WSC m′ × WSR r′
-ws-stepI i-unpair (we , ((wa , wb) , wo)) wr = (we , (wa , (wb , wo))) , wr
-ws-stepI i-pair (we , (wa , (wb , wo))) wr = (we , ((wa , wb) , wo)) , wr
-ws-stepI i-swap (we , (wa , (wb , wo))) wr = (we , (wb , (wa , wo))) , wr
+ws-stepI (i-shuffle s) c wr = pw-shuffle sizedAt s c , wr
 ws-stepI (i-xchg g) (we , (wa , (wb , wo))) wr = (we , (proj₁ (ws-xchg g wa wb) , (proj₂ (ws-xchg g wa wb) , wo))) , wr
-ws-stepI i-unit (we , wo) wr = (we , (tt , wo)) , wr
 ws-stepI (i-prim run) (we , (wv , wo)) wr = (we , (sized run tt wv , wo)) , wr
 ws-stepI (i-opend _) (we , (_ , wo)) wr = (we , wo) , wr
-ws-stepI i-untag c wr = c , wr
 ws-stepI i-oncify c wr = c , wr
-ws-stepI i-untag₁ c wr = c , wr
-ws-stepI i-tag₁ c wr = c , wr
 ws-stepI i-case₁ c wr = c , wr
 ws-stepI i-case₂ c wr = c , wr
-ws-stepI (i-elend {es = es}) (we , ((wx , wa) , wo)) wr = (((ws-see es we , wx) , we) , (wa , wo)) , wr
-ws-stepI i-eunlend (((_ , wx) , wes) , (ww , wo)) wr = (wes , ((wx , ww) , wo)) , wr
-ws-stepI i-elift (we , wo) wr = ((tt , we) , wo) , wr
-ws-stepI (i-efst {es = es} eq) (we , wo) wr = ((proj₁ (seen es eq we) , we) , wo) , wr
-ws-stepI (i-esnd {es = es} eq) (we , wo) wr = ((proj₂ (seen es eq we) , we) , wo) , wr
-ws-stepI (i-eout {es = es} eq) (we , wo) wr = ((proj₂ (seen es eq we) , we) , wo) , wr
-ws-stepI (i-eoutq {es = es} eq) (we , wo) wr = ((proj₂ (seen es eq we) , we) , wo) , wr
 ws-stepI (i-ecase₁ {es = es} eq) (we , wo) wr = ((seen es eq we , we) , wo) , wr
 ws-stepI (i-ecase₂ {es = es} eq) (we , wo) wr = ((seen es eq we , we) , wo) , wr
-ws-stepI (i-eapp {es = es} eq) (we , wo) wr = ((seen es eq we , we) , wo) , wr
-ws-stepI i-epop ((_ , we) , wo) wr = (we , wo) , wr
-ws-stepI (i-eword _) (we , (_ , wo)) wr = (we , (tt , wo)) , wr
 ws-stepI (i-call {es = es}) (we , (wa , wo)) wr = (ws-topv _ es we , (wa , tt)) , (we , (wo , wr))
 ws-stepI i-ret (_ , (wb , _)) (we , (wo , wr)) = (we , (wb , wo)) , wr
 ws-stepI i-reti c wr = c , wr
@@ -114,10 +94,7 @@ ws-stepI (i-ncopy {es = es} _) (we , (_ , wo)) wr = ((ws-see es we , tt) , (tt ,
 ws-stepI i-cfree (we , (wf , wo)) wr = (tt , (wf , tt)) , (we , (wo , wr))
 ws-stepI i-nfree (we , (wn , wo)) wr = (tt , (wn , tt)) , (we , (wo , wr))
 ws-stepI i-open1 (we , (((_ , wx) , wa) , wo)) wr = (we , ((wx , wa) , wo)) , wr
-ws-stepI (i-openω {es = es} eq) (we , wo) wr = ((proj₂ (seen es eq we) , we) , wo) , wr
 ws-stepI i-nopen (we , ((_ , wp) , wo)) wr = (we , (wp , wo)) , wr
-ws-stepI (i-copen {es = es} eq) (we , wo) wr = ((proj₂ (seen es eq we) , we) , wo) , wr
-ws-stepI (i-copenν {es = es} eq) (we , wo) wr = ((proj₂ (seen es eq we) , we) , wo) , wr
 ws-stepI (i-reclose _) (we , (wx , wo)) wr = (we , ((refl , wx) , wo)) , wr
 ws-stepI (i-recloseν _) (we , (wp , wo)) wr = (we , ((refl , wp) , wo)) , wr
 ws-stepI i-fopen (we , ((_ , wx) , wo)) wr = (we , (wx , wo)) , wr

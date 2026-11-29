@@ -98,7 +98,7 @@ module OpenC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Cells {FS} U wordOf using (FreshR; away-[])
   open import Once.LinCore.Moves {FS} using (Old)
   open FrameSemantics FS using (≺-trans; ≺-irrefl)
-  open import Once.LinCore.ImageRun fmt ans bw using (StepI)
+  open import Once.LinCore.ImageRun fmt ans bw using (StepI; Shuffle)
   open import Once.LinCore.LocalStep fmt ans bw using (module Steps)
   open import Once.LinCore.StepKinds fmt ans bw using (Local; LocalC; StraightC; straight-local; CoveredC; covered-elim)
   open import Once.LinCore.HeldI fmt ans bw using (InvI)
@@ -277,7 +277,7 @@ module OpenC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   gcopen-t {X = X} {k = k} {r = r} {lam = lam} {i} {x} {n = n} {fs = fs} (it-tc0 {C = C} p l) {es = vw cv []ᵉ} {os} refl inv T0 nx ok I lv Fa =
     fin (fn-inv (TrC0.c0-cv T0))
     where
-      st₁ = StepI.i-copen {k = k} {r = r} {lam = lam} {i = i} {x = x} {es = vw cv []ᵉ} {os = os} {n = n} refl
+      st₁ = StepI.i-shuffle {k = k} {r = r} {n = n} (Shuffle.sh-copen {lam = lam} {i = i} {x = x} {es = vw cv []ᵉ} {os = os} refl)
       fin : (cellPtr (TrC0.c0-i T0) ∷ [] ≡ cellPtr i ∷ []) × FnP (LocState.heapMem (floc fs)) i lam x → _
       fin (e , P) =
         case tc-open {X} {C} p l T0 (trans (TrC0.c0-s₂ T0) (cong just (hd-eq e))) (subst (VW (LocState.heapMem (floc fs)) cv) e (TrC0.c0-cv T0))
@@ -318,7 +318,7 @@ module OpenC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   gcopenν-t {F = F} {S′} {k = k} {r = r} {i} {q} {n = n} {fs = fs} (it-tc0 p l) {es = vw cv []ᵉ} {os} refl inv T0 nx ok I lv Fa =
     fin (nu-inv (TrC0.c0-cv T0))
     where
-      st₁ = StepI.i-copenν {k = k} {r = r} {i = i} {p = q} {es = vw cv []ᵉ} {os = os} {n = n} refl
+      st₁ = StepI.i-shuffle {k = k} {r = r} {n = n} (Shuffle.sh-copenν {i = i} {p = q} {es = vw cv []ᵉ} {os = os} refl)
       fin : (cellPtr (TrC0.c0-i T0) ∷ [] ≡ cellPtr i ∷ []) × NuP (LocState.heapMem (floc fs)) i q → _
       fin (e , P) =
         case tc-open {Coalg F S′ ⊗t S′} {Nu F} p l T0 (trans (TrC0.c0-s₂ T0) (cong just (hd-eq e))) (subst (VW (LocState.heapMem (floc fs)) cv) e (TrC0.c0-cv T0))
