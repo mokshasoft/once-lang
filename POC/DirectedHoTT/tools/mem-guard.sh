@@ -65,6 +65,15 @@ foreign_agda() {
   done
 }
 
+# agda PIDs IN process group $1
+own_agda() {
+  local p g
+  for p in $(pgrep -f "$AGDA_RE"); do
+    g=$(ps -o pgid= -p "$p" 2>/dev/null | tr -d ' ') || continue
+    [ "$g" = "$1" ] && echo "$p"
+  done
+}
+
 # resident memory of process group $1, in MB
 group_rss_mb() {
   ps -eo pgid=,rss= | awk -v g="$1" '$1 == g { s += $2 } END { print int(s / 1024) }'
@@ -120,6 +129,11 @@ while :; do
       continue
     fi
     r=$(group_rss_mb "$child")
+    # ⚠ no agda of ours alive ⇒ never "others need memory": that window is
+    #   our OWN cgroup OOM (agda swapped at the cap, then killed; check.sh is
+    #   still reporting it).  Stopping there misread 4 OOMs as contention and
+    #   restarted them (2026-11-29, Gcd/DvdLs: 1 h 47 min to one rc=143).
+    [ -n "$(own_agda "$child")" ] || continue
     if [ $((a + r)) -lt "$STOP_MB" ]; then
       reason="others need memory (MemAvailable ${a} MB + ours ${r} MB < ${STOP_MB} MB)"; break
     fi
