@@ -154,6 +154,43 @@ NoT-copy v n = All.map mem-kept (copy-mem v n)
 NoT-freeAll : ∀ {A} (v : MV A) → NoT (freeAll v)
 NoT-freeAll v = All.map mem-kept (freeAll-mem v)
 
+-- ★ D508: a leaf's events, and a view's or a call's own, are no temporaries
+leaf-NoT : ∀ {E A B} {f : Tm Γ E A B} {e v w n n′ t} → Leaf ds f e v n w n′ t → NoT t
+leaf-NoT (lf-dup {v = v} {n}) = NoT-copy v n
+leaf-NoT (lf-drop {v = v}) = NoT-freeAll v
+leaf-NoT lf-In = k-alloc ∷ []
+leaf-NoT lf-Outμ = k-free ∷ []
+leaf-NoT (lf-copy {e = e} {n}) = NoT-copy e n
+leaf-NoT lf-lam = k-alloc ∷ []
+leaf-NoT lf-lamω = k-alloc ∷ []
+leaf-NoT lf-lamωᶜ = k-alloc ∷ []
+leaf-NoT lf-unf = k-alloc ∷ []
+
+view-NoT : ∀ {E A B E′ A′} {f : Tm Γ E A B} {g : Tm Γ E′ A′ B} {e v e′ v′ t₀} → View f e v g e′ v′ t₀ → NoT t₀
+view-NoT vw-case₁ = []
+view-NoT vw-case₂ = []
+view-NoT vw-lift = []
+view-NoT vw-fst = []
+view-NoT vw-snd = []
+view-NoT vw-caseE₁ = []
+view-NoT vw-caseE₂ = []
+view-NoT vw-out = k-peek ∷ []
+
+call-NoT : ∀ {E A B Δ E′ A′} {f : Tm Γ E A B} {ds′ : Defs Δ} {g : Tm Δ E′ A′ B} {e v e′ v′ t₀}
+         → Call ds f e v ds′ g e′ v′ t₀ → NoT t₀
+call-NoT (cl-app _) = []
+call-NoT (cl-bapp _) = []
+call-NoT cl-ev = k-free ∷ []
+call-NoT cl-bev = k-peek ∷ []
+call-NoT cl-bevᶜ = k-peek ∷ []
+call-NoT cl-evωᶜ = k-free ∷ []
+call-NoT cl-evω = k-free ∷ []
+call-NoT cl-nout = k-free ∷ []
+
+-- a prefix with no temporaries stays in front of the erased rest
+pre-erase : ∀ t₀ t → NoT t₀ → t₀ ++ erase t ≡ erase (t₀ ++ t)
+pre-erase t₀ t n = sym (trans (erase-++ t₀ t) (cong (_++ erase t) (erase-NoT t₀ n)))
+
 private
   retrace : ∀ {E A B} {f : Tm Γ E A B} {e v n o t t′} → t ≡ t′ → Run ds f e v n o t → Run ds f e v n o t′
   retrace refl r = r
@@ -180,13 +217,9 @@ plain (r-∘ {t₁ = t₁} rg stopped) = retrace (sym (erase-++ t₁ [])) (r-∘
 plain (r-⊗ {t₁ = t₁} {t₂} rf (go-on (fm-gives rg))) = retrace (sym (erase-++ t₁ t₂)) (r-⊗ (plain rf) (go-on (fm-gives (plain rg))))
 plain (r-⊗ {t₁ = t₁} {t₂} rf (go-on (fm-stop rg))) = retrace (sym (erase-++ t₁ t₂)) (r-⊗ (plain rf) (go-on (fm-stop (plain rg))))
 plain (r-⊗ {t₁ = t₁} rf stopped) = retrace (sym (erase-++ t₁ [])) (r-⊗ (plain rf) stopped)
-plain (r-dup {v = v} {n}) = retrace (sym (erase-NoT _ (NoT-copy v n))) r-dup
-plain (r-drop {v = v}) = retrace (sym (erase-NoT _ (NoT-freeAll v))) r-drop
-plain (r-case₁ r) = r-case₁ (plain r)
-plain (r-case₂ r) = r-case₂ (plain r)
-plain r-In = r-In
-plain r-Outμ = r-Outμ
-plain (r-app q r) = r-app q (plain r)
+plain (r-leaf l) = retrace (sym (erase-NoT _ (leaf-NoT l))) (r-leaf l)
+plain (r-view {t = t} {t₀ = t₀} vw r) = retrace (pre-erase t₀ t (view-NoT vw)) (r-view vw (plain r))
+plain (r-call {t = t} {t₀ = t₀} c r) = retrace (pre-erase t₀ t (call-NoT c)) (r-call c (plain r))
 plain (r-cata {i = i} {t₁ = t₁} {t₂} w rm (go-on {o = o} ra)) =
   retrace (cata-erase w i t₁ t₂ o) (r-cata w (plain-map rm) (go-on (plain ra)))
 plain (r-cata {A = A} {i = i} {t₁ = t₁} w rm (stopped {y = y})) =
@@ -198,24 +231,6 @@ plain (r-cata-reuse {t₁ = t₁} {t₂} rm (go-on (fm-stop rg))) =
 plain (r-cata-reuse {t₁ = t₁} rm stopped) = retrace (sym (erase-++ t₁ [])) (r-cata-reuse (plain-map rm) stopped)
 plain (r-lend (fm-gives r)) = r-lend (fm-gives (plain r))
 plain (r-lend (fm-stop r))  = r-lend (fm-stop (plain r))
-plain (r-lift r) = r-lift (plain r)
-plain (r-fst r) = r-fst (plain r)
-plain (r-snd r) = r-snd (plain r)
-plain (r-caseE₁ r) = r-caseE₁ (plain r)
-plain (r-caseE₂ r) = r-caseE₂ (plain r)
-plain (r-out r) = r-out (plain r)
-plain (r-copy {e = e} {n}) = retrace (sym (erase-NoT _ (NoT-copy e n))) r-copy
-plain (r-bapp q r) = r-bapp q (plain r)
-plain r-lam = r-lam
-plain r-lamω = r-lamω
-plain (r-ev r) = r-ev (plain r)
-plain (r-bev r) = r-bev (plain r)
-plain (r-evω r) = r-evω (plain r)
-plain r-lamωᶜ = r-lamωᶜ
-plain (r-evωᶜ r) = r-evωᶜ (plain r)
-plain (r-bevᶜ r) = r-bevᶜ (plain r)
-plain r-unf = r-unf
-plain (r-nout r) = r-nout (plain r)
 plain (r-op p) = r-op (op-erase p)
 plain (r-opend p) = r-opend (op-erase p)
 plain (r-iter {t₁ = t₁} r (go-on done)) = retrace (sym (erase-++ t₁ [])) (r-iter (plain r) (go-on done))
@@ -487,20 +502,39 @@ op-tplay (p-call q) k = op-tplay q k
 op-tplay p-halt     k = refl
 op-tplay p-cut      k = refl
 
+-- ★ D508: a view's or a call's own events (a cell read or freed) keep its sub-run's post
+view-TPost : ∀ {E A B E′ A′} {f : Tm Γ E A B} {g : Tm Γ E′ A′ B} {e v e′ v′ t₀}
+           → View f e v g e′ v′ t₀ → ∀ (o : Outcome B) t → TPost o t → TPost o (t₀ ++ t)
+view-TPost vw-case₁ o t p = p
+view-TPost vw-case₂ o t p = p
+view-TPost vw-lift o t p = p
+view-TPost vw-fst o t p = p
+view-TPost vw-snd o t p = p
+view-TPost vw-caseE₁ o t p = p
+view-TPost vw-caseE₂ o t p = p
+view-TPost (vw-out {i = i}) o t p = TPost-peek o i t p
+
+call-TPost : ∀ {E A B Δ E′ A′} {f : Tm Γ E A B} {ds′ : Defs Δ} {g : Tm Δ E′ A′ B} {e v e′ v′ t₀}
+           → Call ds f e v ds′ g e′ v′ t₀ → ∀ (o : Outcome B) t → TPost o t → TPost o (t₀ ++ t)
+call-TPost (cl-app _) o t p = p
+call-TPost (cl-bapp _) o t p = p
+call-TPost (cl-ev {i = i}) o t p = TPost-free o i t p
+call-TPost (cl-bev {i = i}) o t p = TPost-peek o i t p
+call-TPost (cl-bevᶜ {i = i}) o t p = TPost-peek o i t p
+call-TPost (cl-evωᶜ {i = i}) o t p = TPost-free o i t p
+call-TPost (cl-evω {i = i}) o t p = TPost-free o i t p
+call-TPost (cl-nout {i = i}) o t p = TPost-free o i t p
+
 tsound : ∀ {E A B} {f : Tm Γ E A B} {e v n o t} → Run ds f e v n o t → TPost o t
 tsound (r-move _) = bal[]
+tsound (r-leaf {t = t} l) = NoT-Bal t (leaf-NoT l)
+tsound (r-view {o = o} {t = t} vw r) = view-TPost vw o t (tsound r)
+tsound (r-call {o = o} {t = t} c r) = call-TPost c o t (tsound r)
 tsound (r-∘ {t₁ = t₁} {t₂} rg (go-on {o = o} rf)) = Bal-++ o t₁ t₂ (tsound rg) (tsound rf)
 tsound (r-∘ {t₁ = t₁} rg stopped) = leg-[] t₁ (tsound rg)
 tsound (r-⊗ {t₁ = t₁} {t₂} rf (go-on (fm-gives rg))) = IsSubmonoid.∙-∈ balanced {t₁} {t₂} (tsound rf) (tsound rg)
 tsound (r-⊗ {t₁ = t₁} {t₂} rf (go-on (fm-stop rg))) = IsSubmonoid.∙-∈ legal {t₁} {t₂} (fst (tsound rf)) (tsound rg)
 tsound (r-⊗ {t₁ = t₁} rf stopped) = leg-[] t₁ (tsound rf)
-tsound (r-dup {v = v} {n}) = NoT-Bal (snd (snd (copy v n))) (NoT-copy v n)
-tsound (r-drop {v = v}) = NoT-Bal (freeAll v) (NoT-freeAll v)
-tsound (r-case₁ r) = tsound r
-tsound (r-case₂ r) = tsound r
-tsound r-In = ((tt , tt) , λ k → refl)
-tsound r-Outμ = ((tt , tt) , λ k → refl)
-tsound (r-app q r) = tsound r
 tsound (r-cata {i = i} {t₁ = t₁} {t₂} w rm (go-on {o = o} ra)) = TPost-cata w o i t₁ t₂ (Bal-++ o t₁ t₂ (tsound-map rm) (tsound ra))
 tsound (r-cata {A = A} {i = i} {t₁ = t₁} w rm (stopped {y = y})) = TPost-cata w (stop {A} y) i t₁ [] (leg-[] t₁ (tsound-map rm))
 tsound (r-cata-reuse {t₁ = t₁} {t₂} rm (go-on (fm-gives rg))) = IsSubmonoid.∙-∈ balanced {t₁} {t₂} (tsound-map rm) (tsound rg)
@@ -508,24 +542,6 @@ tsound (r-cata-reuse {t₁ = t₁} {t₂} rm (go-on (fm-stop rg))) = IsSubmonoid
 tsound (r-cata-reuse {t₁ = t₁} rm stopped) = leg-[] t₁ (tsound-map rm)
 tsound (r-lend (fm-gives r)) = tsound r
 tsound (r-lend (fm-stop r))  = tsound r
-tsound (r-lift r) = tsound r
-tsound (r-fst r) = tsound r
-tsound (r-snd r) = tsound r
-tsound (r-caseE₁ r) = tsound r
-tsound (r-caseE₂ r) = tsound r
-tsound (r-out {i = i} {o = o} {t = t} r) = TPost-peek o i t (tsound r)
-tsound (r-copy {e = e} {n}) = NoT-Bal (snd (snd (copy e n))) (NoT-copy e n)
-tsound (r-bapp q r) = tsound r
-tsound r-lam = ((tt , tt) , λ k → refl)
-tsound r-lamω = ((tt , tt) , λ k → refl)
-tsound (r-ev {i = i} {o = o} {t = t} r) = TPost-free o i t (tsound r)
-tsound (r-bev {i = i} {o = o} {t = t} r) = TPost-peek o i t (tsound r)
-tsound (r-evω {i = i} {o = o} {t = t} r) = TPost-free o i t (tsound r)
-tsound r-lamωᶜ = ((tt , tt) , λ k → refl)
-tsound (r-evωᶜ {i = i} {o = o} {t = t} r) = TPost-free o i t (tsound r)
-tsound (r-bevᶜ {i = i} {o = o} {t = t} r) = TPost-peek o i t (tsound r)
-tsound r-unf = ((tt , tt) , λ k → refl)
-tsound (r-nout {i = i} {o = o} {t = t} r) = TPost-free o i t (tsound r)
 tsound (r-op p) = (op-TLeg p , op-tplay p)
 tsound (r-opend p) = op-TLeg p
 tsound (r-iter {t₁ = t₁} r (go-on done)) = IsSubmonoid.∙-∈ balanced {t₁} {[]} (tsound r) bal[]

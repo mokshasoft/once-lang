@@ -65,34 +65,12 @@ mutual
   gives-nh (r-move _) = []
   gives-nh (r-∘ {t₁ = t₁} {t₂} rg (go-on rf)) = nh-++ t₁ t₂ (gives-nh′ rg) (gives-nh rf)
   gives-nh (r-⊗ {t₁ = t₁} {t₂} rf (go-on (fm-gives rg))) = nh-++ t₁ t₂ (gives-nh′ rf) (gives-nh rg)
-  gives-nh (r-dup {v = v} {n}) = nh-[] (proj₂ (proj₂ (copy v n))) (ios-copy v n)
-  gives-nh (r-drop {v = v}) = nh-[] (freeAll v) (ios-freeAll v)
-  gives-nh (r-case₁ r) = gives-nh r
-  gives-nh (r-case₂ r) = gives-nh r
-  gives-nh r-In = []
-  gives-nh r-Outμ = []
-  gives-nh (r-app q r) = gives-nh r
+  gives-nh {t = t} (r-leaf l) = nh-[] t (leaf-ios l)
+  gives-nh (r-view {t = t} vw r) = subst (All IsCall) (sym (view-ios vw t)) (gives-nh r)
+  gives-nh (r-call {t = t} c r) = subst (All IsCall) (sym (call-ios c t)) (gives-nh r)
   gives-nh (r-cata {i = i} {o = o} {t₁ = t₁} {t₂} w rm (go-on ra)) = nh-cata w i o t₁ t₂ (nh-++ t₁ t₂ (gives-nhM′ rm) (gives-nh ra))
   gives-nh (r-cata-reuse {t₁ = t₁} {t₂} rm (go-on (fm-gives rg))) = nh-++ t₁ t₂ (gives-nhM′ rm) (gives-nh rg)
   gives-nh (r-lend (fm-gives r)) = gives-nh r
-  gives-nh (r-lift r) = gives-nh r
-  gives-nh (r-fst r) = gives-nh r
-  gives-nh (r-snd r) = gives-nh r
-  gives-nh (r-caseE₁ r) = gives-nh r
-  gives-nh (r-caseE₂ r) = gives-nh r
-  gives-nh (r-out r) = gives-nh r
-  gives-nh (r-copy {e = e} {n}) = nh-[] (proj₂ (proj₂ (copy e n))) (ios-copy e n)
-  gives-nh (r-bapp q r) = gives-nh r
-  gives-nh r-lam = []
-  gives-nh r-lamω = []
-  gives-nh (r-ev r) = gives-nh r
-  gives-nh (r-bev r) = gives-nh r
-  gives-nh (r-evω r) = gives-nh r
-  gives-nh r-lamωᶜ = []
-  gives-nh (r-evωᶜ r) = gives-nh r
-  gives-nh (r-bevᶜ r) = gives-nh r
-  gives-nh r-unf = []
-  gives-nh (r-nout r) = gives-nh r
   gives-nh (r-op p) = path-nh p
   gives-nh (r-iter {t₁ = t₁} r (go-on done)) = nh-++ t₁ [] (gives-nh r) []
   gives-nh (r-iter {t₁ = t₁} {t₂} r (go-on (again rn))) = nh-++ t₁ t₂ (gives-nh r) (gives-nh rn)

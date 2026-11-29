@@ -667,6 +667,87 @@ sound-mv mv-inr  = b-ret
 sound-mv (mv-clo {F = F} {x = x}) = ret-eq (tag-er F x) refl
 sound-mv mv-const = b-ret
 
+-- ★ D508: a leaf's meaning is its value; a view's or a call's is its sub-run's
+sound-leaf : ∀ {E A B} {f : Tm Γ E A B} {e v w n n′ t} → Leaf ds f e v n w n′ t
+           → RB (block (Lᶜ ⟦ ds ⟧D f (er e) (er v))) (ios t) (erO (gives w n′))
+sound-leaf (lf-dup {v = v} {n}) = ret-eq (cong (er v ,_) (copy-er v n)) (ios-copy v n)
+sound-leaf (lf-drop {v = v}) = ret-eq refl (ios-freeAll v)
+sound-leaf lf-In = b-ret
+sound-leaf (lf-Outμ {F = F} {v = v}) = ret-eq (sym (coh⁻¹∘coh F (μt F) (er v))) refl
+sound-leaf (lf-copy {e = e} {n}) = ret-eq (copy-er e n) (ios-copy e n)
+sound-leaf lf-lam = b-ret
+sound-leaf lf-lamω = b-ret
+sound-leaf lf-lamωᶜ = b-ret
+sound-leaf lf-unf = b-ret
+
+sound-view : ∀ {E A B E′ A′} {f : Tm Γ E A B} {g : Tm Γ E′ A′ B} {e v e′ v′ t₀} → View f e v g e′ v′ t₀
+           → ∀ {o : Outcome B} {t} → RB (block (Lᶜ ⟦ ds ⟧D g (er e′) (er v′))) (ios t) (erO o)
+           → RB (block (Lᶜ ⟦ ds ⟧D f (er e) (er v))) (ios (t₀ ++ t)) (erO o)
+sound-view vw-case₁ rb = rb
+sound-view vw-case₂ rb = rb
+sound-view vw-lift rb = rb
+sound-view vw-fst rb = rb
+sound-view vw-snd rb = rb
+sound-view vw-caseE₁ rb = rb
+sound-view vw-caseE₂ rb = rb
+sound-view (vw-out {F} {f = f} {v = v} {a}) {o} {t} rb =
+  subst (λ z → RB (block (Lᶜ _ f z (er a))) (ios t) (erO o)) (sym (coh⁻¹∘coh F (μt F) (er v))) rb
+
+sound-call : ∀ {E A B Δ E′ A′} {f : Tm Γ E A B} {ds′ : Defs Δ} {g : Tm Δ E′ A′ B} {e v e′ v′ t₀}
+           → Call ds f e v ds′ g e′ v′ t₀
+           → ∀ {o : Outcome B} {t} → RB (block (Lᶜ ⟦ ds′ ⟧D g (er e′) (er v′))) (ios t) (erO o)
+           → RB (block (Lᶜ ⟦ ds ⟧D f (er e) (er v))) (ios (t₀ ++ t)) (erO o)
+sound-call (cl-app {g = g} {ds′ = ds′} {b = b} {γ = γ} {x = x} {a = a} q) {o} {t} rb =
+  subst (λ m → RB (block (up g m)) (ios t) (erO o)) (sym (lookup-look q (er x) (er a)))
+        (up-Lg g ⟦ ds′ ⟧D b γ tt (er x , er a) rb)
+sound-call (cl-bapp {g = g} {ds′ = ds′} {b = b} {γ = γ} {x = x} {a = a} q) {o} {t} rb =
+  subst (λ m → RB (block (up g m)) (ios t) (erO o)) (sym (lookup-look q (er x) (er a)))
+        (up-Lg g ⟦ ds′ ⟧D b γ (er x) (er a) rb)
+sound-call (cl-ev {g = g} {ds′ = ds′} {b = b} {γ = γ} {x = x} {a = a}) rb = up-Lg g ⟦ ds′ ⟧D b γ tt (er x , er a) rb
+sound-call (cl-bev {g = g} {ds′ = ds′} {b = b} {γ = γ} {x = x} {a = a}) rb = up-Lg g ⟦ ds′ ⟧D b γ (er x) (er a) rb
+sound-call (cl-bevᶜ {g = g} {ds′ = ds′} {b₀ = b₀} {γ = γ} {x = x} {a = a}) rb =
+  up-cin g ⟦ ds′ ⟧D b₀ γ (er x) (er a) (up-Lg g ⟦ ds′ ⟧D (cin b₀) (cin-gd b₀ γ) (er x) (er a) rb)
+sound-call (cl-evωᶜ {g = g} {ds′ = ds′} {b₀ = b₀} {γ = γ} {x = x} {a = a}) rb = up-Lg g ⟦ ds′ ⟧D b₀ γ tt (er x , er a) rb
+sound-call (cl-evω {g = g} {ds′ = ds′} {b = b} {γ = γ} {x = x} {a = a}) rb =
+  up-Lg g ⟦ ds′ ⟧D b γ (er x) (er a) (RB-Bl (block≈ (ownω-≈ ⟦ ds′ ⟧D b (er x) (er a))) rb)
+sound-call {ds = ds} (cl-nout {E = E} {F} {S} {e = e} {p = p}) rb =
+  RB-Bl (block≈ (obs-coh ⟦ ds ⟧D F S (fst (er p)) (snd (er p)) {E} (er e))) rb
+
+-- ★ D508: a leaf shows the world nothing; nor does a view's or a call's own
+-- prefix (a cell read or freed), so its run shows what its sub-run shows
+leaf-ios : ∀ {E A B} {f : Tm Γ E A B} {e v w n n′ t} → Leaf ds f e v n w n′ t → ios t ≡ []
+leaf-ios (lf-dup {v = v} {n}) = ios-copy v n
+leaf-ios (lf-drop {v = v}) = ios-freeAll v
+leaf-ios lf-In = refl
+leaf-ios lf-Outμ = refl
+leaf-ios (lf-copy {e = e} {n}) = ios-copy e n
+leaf-ios lf-lam = refl
+leaf-ios lf-lamω = refl
+leaf-ios lf-lamωᶜ = refl
+leaf-ios lf-unf = refl
+
+view-ios : ∀ {E A B E′ A′} {f : Tm Γ E A B} {g : Tm Γ E′ A′ B} {e v e′ v′ t₀}
+         → View f e v g e′ v′ t₀ → ∀ t → ios (t₀ ++ t) ≡ ios t
+view-ios vw-case₁ t = refl
+view-ios vw-case₂ t = refl
+view-ios vw-lift t = refl
+view-ios vw-fst t = refl
+view-ios vw-snd t = refl
+view-ios vw-caseE₁ t = refl
+view-ios vw-caseE₂ t = refl
+view-ios vw-out t = refl
+
+call-ios : ∀ {E A B Δ E′ A′} {f : Tm Γ E A B} {ds′ : Defs Δ} {g : Tm Δ E′ A′ B} {e v e′ v′ t₀}
+         → Call ds f e v ds′ g e′ v′ t₀ → ∀ t → ios (t₀ ++ t) ≡ ios t
+call-ios (cl-app _) t = refl
+call-ios (cl-bapp _) t = refl
+call-ios cl-ev t = refl
+call-ios cl-bev t = refl
+call-ios cl-bevᶜ t = refl
+call-ios cl-evωᶜ t = refl
+call-ios cl-evω t = refl
+call-ios cl-nout t = refl
+
 sound : ∀ {E A B} {f : Tm Γ E A B} {e v o n t} → Run ds f e v n o t → RB (block (Lᶜ ⟦ ds ⟧D f (er e) (er v))) (ios t) (erO o)
 sound (r-move {e = e} π) = sound-mv {e = e} π
 sound (r-∘ {t₁ = t₁} {t₂} rg (go-on rf)) = rb-++ t₁ t₂ (bind-ret (sound rg) (sound rf))
@@ -674,15 +755,9 @@ sound (r-∘ {t₁ = t₁} {t₂} rg stopped)    = rb-++ t₁ t₂ (++[] (bind-e
 sound (r-⊗ {t₁ = t₁} {t₂} rf (go-on (fm-gives rg))) = rb-++ t₁ t₂ (bind-ret (sound rf) (fmap-ret (sound rg)))
 sound (r-⊗ {t₁ = t₁} {t₂} rf (go-on (fm-stop rg)))  = rb-++ t₁ t₂ (bind-ret (sound rf) (bind-end (sound rg)))
 sound (r-⊗ {t₁ = t₁} {t₂} rf stopped)              = rb-++ t₁ t₂ (++[] (bind-end (sound rf)))
-sound (r-dup {v = v} {n}) = ret-eq (cong (er v ,_) (copy-er v n)) (ios-copy v n)
-sound (r-drop {v = v}) = ret-eq refl (ios-freeAll v)
-sound (r-case₁ r) = sound r
-sound (r-case₂ r) = sound r
-sound r-In   = b-ret
-sound (r-Outμ {F = F} {v = v}) = ret-eq (sym (coh⁻¹∘coh F (μt F) (er v))) refl
-sound (r-app {g = g} {ds′ = ds′} {b = b} {γ = γ} {x = x} {a = a} {o = o} {t = t} q r) =
-  subst (λ m → RB (block (up g m)) (ios t) (erO o)) (sym (lookup-look q (er x) (er a)))
-        (up-Lg g ⟦ ds′ ⟧D b γ tt (er x , er a) (sound r))
+sound (r-leaf l) = sound-leaf l
+sound (r-view vw r) = sound-view vw (sound r)
+sound (r-call c r) = sound-call c (sound r)
 sound (r-cata {F = F} {A} {alg} {e} {i = i} {t₁ = t₁} {t₂} w rm (go-on {u = u} {o = o} ra)) =
   rb-eq (ios-cata w i o t₁ t₂)
     (rb-++ t₁ t₂ (bind-ret (sound-map rm)
@@ -702,30 +777,6 @@ sound (r-cata-reuse {F = F} {g} {e} {t₁ = t₁} {t₂} rm (go-on {u = u} (fm-s
 sound (r-cata-reuse {t₁ = t₁} {t₂} rm stopped) = rb-++ t₁ t₂ (++[] (bind-end (sound-map rm)))
 sound (r-lend (fm-gives r)) = fmap-ret (sound r)
 sound (r-lend (fm-stop r))  = bind-end (sound r)
-sound (r-lift r) = sound r
-sound (r-fst r) = sound r
-sound (r-snd r) = sound r
-sound (r-caseE₁ r) = sound r
-sound (r-caseE₂ r) = sound r
-sound (r-out {F} {f = f} {v = v} {a} {o} {t = t} r) =
-  subst (λ z → RB (block (Lᶜ _ f z (er a))) (ios t) (erO o)) (sym (coh⁻¹∘coh F (μt F) (er v))) (sound r)
-sound (r-copy {e = e} {n}) = ret-eq (copy-er e n) (ios-copy e n)
-sound (r-bapp {g = g} {ds′ = ds′} {b = b} {γ = γ} {x = x} {a = a} {o = o} {t = t} q r) =
-  subst (λ m → RB (block (up g m)) (ios t) (erO o)) (sym (lookup-look q (er x) (er a)))
-        (up-Lg g ⟦ ds′ ⟧D b γ (er x) (er a) (sound r))
-sound r-lam  = b-ret
-sound r-lamω = b-ret
-sound (r-ev {g = g} {ds′ = ds′} {b = b} {γ = γ} {x = x} {a = a} r) = up-Lg g ⟦ ds′ ⟧D b γ tt (er x , er a) (sound r)
-sound (r-bev {g = g} {ds′ = ds′} {b = b} {γ = γ} {x = x} {a = a} r) = up-Lg g ⟦ ds′ ⟧D b γ (er x) (er a) (sound r)
-sound r-lamωᶜ = b-ret
-sound (r-bevᶜ {g = g} {ds′ = ds′} {b₀ = b₀} {γ = γ} {x = x} {a = a} r) = up-cin g ⟦ ds′ ⟧D b₀ γ (er x) (er a) (up-Lg g ⟦ ds′ ⟧D (cin b₀) (cin-gd b₀ γ) (er x) (er a) (sound r))
-sound (r-evωᶜ {g = g} {ds′ = ds′} {b₀ = b₀} {γ = γ} {x = x} {a = a} r) = up-Lg g ⟦ ds′ ⟧D b₀ γ tt (er x , er a) (sound r)
-sound (r-evω {g = g} {X = X} {B = B} {ds′ = ds′} {b = b} {γ = γ} {x = x} {a = a} r) =
-  up-Lg g ⟦ ds′ ⟧D b γ (er x) (er a)
-    (RB-Bl (block≈ (ownω-≈ ⟦ ds′ ⟧D b (er x) (er a))) (sound r))
-sound r-unf = b-ret
-sound {ds = ds} (r-nout {E = E} {F} {S} {e = e} {p = p} r) =
-  RB-Bl (block≈ (obs-coh ⟦ ds ⟧D F S (fst (er p)) (snd (er p)) {E} (er e))) (sound r)
 sound (r-op {s = s} {y = y} p) = subst (λ z → RB _ _ (returns z)) (sym (er-mvF (scod s) y)) (op-ret p)
 sound (r-opend p) = op-halt p
 sound (r-iter {t₁ = t₁} {t₂} r (go-on done))       = rb-++ t₁ t₂ (++[] (iter-done (sound r)))
@@ -760,7 +811,8 @@ sound-map (m-pair {t₁ = t₁} {t₂} r stopped)              = rb-++ t₁ t₂
 sizedAt : PwAt
 sizedAt = record { atμ  = λ F i P → fst i ≡ szμ F × P
                  ; atfn = λ {k} {g} {X} i c P → fst i ≡ szc X × P
-                 ; atν  = λ F S i P → fst i ≡ szν F S × P }
+                 ; atν  = λ F S i P → fst i ≡ szν F S × P
+                 ; unμ  = λ (_ , p) → p ; unfn = λ (_ , p) → p ; unν = λ (_ , p) → p }
 
 Sized : ∀ {A} → MV A → Set
 Sized = Pw sizedAt
@@ -808,38 +860,52 @@ pw-mv N mv-inr sv = sv
 pw-mv N (mv-clo {F = F} {x = x}) sv = pw-tag N F x sv
 pw-mv N mv-const sv = tt
 
+-- ★ D508: a view or a call hands its sub-run parts of what it holds (a cell it
+-- opens gives its contents, `PwAt.unμ`/`unfn`/`unν`), so it keeps every
+-- pointwise predicate
+pw-view : ∀ N {E A B E′ A′} {f : Tm Γ E A B} {g : Tm Γ E′ A′ B} {e v e′ v′ t₀}
+        → View f e v g e′ v′ t₀ → Pw N e → Pw N v → Pw N e′ × Pw N v′
+pw-view N vw-case₁ se sv = se , sv
+pw-view N vw-case₂ se sv = se , sv
+pw-view N vw-lift se sv = tt , sv
+pw-view N vw-fst (se₁ , _) sv = se₁ , sv
+pw-view N vw-snd (_ , se₂) sv = se₂ , sv
+pw-view N vw-caseE₁ se sv = se , sv
+pw-view N vw-caseE₂ se sv = se , sv
+pw-view N vw-out se sv = PwAt.unμ N se , sv
+
+pw-call : ∀ N {E A B Δ E′ A′} {f : Tm Γ E A B} {ds′ : Defs Δ} {g : Tm Δ E′ A′ B} {e v e′ v′ t₀}
+        → Call ds f e v ds′ g e′ v′ t₀ → Pw N e → Pw N v → Pw N e′ × Pw N v′
+pw-call N (cl-app _) se (sx , sa) = tt , (sx , sa)
+pw-call N (cl-bapp _) sx sv = sx , sv
+pw-call N cl-ev se (sf , sa) = tt , (PwAt.unfn N sf , sa)
+pw-call N cl-bev sf sv = PwAt.unfn N sf , sv
+pw-call N cl-bevᶜ sf sv = PwAt.unfn N sf , sv
+pw-call N cl-evωᶜ se (sf , sa) = tt , (PwAt.unfn N sf , sa)
+pw-call N cl-evω se (sf , sa) = tt , (PwAt.unfn N sf , sa)
+pw-call N cl-nout se sp = tt , PwAt.unν N sp
+
+sized-leaf : ∀ {E A B} {f : Tm Γ E A B} {e v w n n′ t} → Leaf ds f e v n w n′ t → Sized e → Sized v → Sized w
+sized-leaf (lf-dup {v = v} {n}) se sv = (sv , copy-sized v n)
+sized-leaf lf-drop se sv = tt
+sized-leaf lf-In se sv = (refl , sv)
+sized-leaf lf-Outμ se (_ , sv) = sv
+sized-leaf (lf-copy {e = e} {n}) se sv = copy-sized e n
+sized-leaf lf-lam se sv = (refl , sv)
+sized-leaf lf-lamω se sv = (refl , sv)
+sized-leaf lf-lamωᶜ se sv = (refl , sv)
+sized-leaf lf-unf se sp = (refl , sp)
+
 sized : ∀ {E A B} {f : Tm Γ E A B} {e v w n n′ t} → Run ds f e v n (gives w n′) t → Sized e → Sized v → Sized w
 sized (r-move π) se sv = pw-mv sizedAt π sv
 sized (r-∘ rg (go-on rf)) se sv = sized rf se (sized rg se sv)
 sized (r-⊗ rf (go-on (fm-gives rg))) se (sa , sc) = (sized rf se sa , sized rg se sc)
-sized (r-dup {v = v} {n}) se sv = (sv , copy-sized v n)
-sized r-drop se sv = tt
-sized (r-case₁ r) se sv = sized r se sv
-sized (r-case₂ r) se sv = sized r se sv
-sized r-In se sv = (refl , sv)
-sized r-Outμ se (_ , sv) = sv
-sized (r-app q r) se (sx , sa) = sized r tt (sx , sa)
+sized (r-leaf l) se sv = sized-leaf l se sv
+sized (r-view vw r) se sv = let (se′ , sv′) = pw-view sizedAt vw se sv in sized r se′ sv′
+sized (r-call c r) se sv = let (se′ , sv′) = pw-call sizedAt c se sv in sized r se′ sv′
 sized (r-cata w rm (go-on ra)) se (_ , sv) = sized ra se (sized-map rm se sv)
 sized (r-cata-reuse rm (go-on (fm-gives rg))) se (p , sv) = (p , sized rg se (sized-map rm se sv))
 sized (r-lend (fm-gives r)) se (sx , sa) = (sx , sized r (se , sx) sa)
-sized (r-lift r) se sv = sized r tt sv
-sized (r-fst r) (se₁ , _) sv = sized r se₁ sv
-sized (r-snd r) (_ , se₂) sv = sized r se₂ sv
-sized (r-caseE₁ r) se sv = sized r se sv
-sized (r-caseE₂ r) se sv = sized r se sv
-sized (r-out r) (_ , se) sv = sized r se sv
-sized (r-copy {e = e} {n}) se sv = copy-sized e n
-sized (r-bapp q r) sx sv = sized r sx sv
-sized r-lam se sv = (refl , sv)
-sized r-lamω se sv = (refl , sv)
-sized (r-ev r) se ((_ , sx) , sa) = sized r tt (sx , sa)
-sized (r-bev r) (_ , sx) sv = sized r sx sv
-sized (r-evω r) se ((_ , sx) , sa) = sized r tt (sx , sa)
-sized r-lamωᶜ se sv = (refl , sv)
-sized (r-bevᶜ r) (_ , sx) sv = sized r sx sv
-sized (r-evωᶜ r) se ((_ , sx) , sa) = sized r tt (sx , sa)
-sized r-unf se sp = (refl , sp)
-sized (r-nout r) se (_ , sp) = sized r tt sp
 sized (r-op {s = s} {y = y} _) se sv = mvF-sized (scod s) y
 sized (r-iter r (go-on done)) se sv = sized r se sv
 sized (r-iter r (go-on (again rn))) se sv = sized rn se (sized r se sv)
@@ -1315,38 +1381,27 @@ Below v n = ∀ i → n ≤ serial i → cnt v i ≡ 0
 mono-map : ∀ {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {G x n y n′ t} → RunMap ds F alg e G x n (gives y n′) t → n ≤ n′
 below-map : ∀ {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {G x n y n′ t} → RunMap ds F alg e G x n (gives y n′) t → Below x n → Below y n′
 
+mono-leaf : ∀ {E A B} {f : Tm Γ E A B} {e v w n n′ t} → Leaf ds f e v n w n′ t → n ≤ n′
+mono-leaf (lf-dup {v = v} {n}) = copy-mono v n
+mono-leaf lf-drop  = ≤-refl
+mono-leaf lf-In    = n≤1+n _
+mono-leaf lf-Outμ  = ≤-refl
+mono-leaf (lf-copy {e = e} {n}) = copy-mono e n
+mono-leaf lf-lam   = n≤1+n _
+mono-leaf lf-lamω  = n≤1+n _
+mono-leaf lf-lamωᶜ = n≤1+n _
+mono-leaf lf-unf   = n≤1+n _
+
 mono : ∀ {E A B} {f : Tm Γ E A B} {e v w n n′ t} → Run ds f e v n (gives w n′) t → n ≤ n′
 mono (r-move _)   = ≤-refl
+mono (r-leaf l)   = mono-leaf l
+mono (r-view _ r) = mono r
+mono (r-call _ r) = mono r
 mono (r-∘ rg (go-on rf))   = ≤-trans (mono rg) (mono rf)
 mono (r-⊗ rf (go-on (fm-gives rg)))   = ≤-trans (mono rf) (mono rg)
-mono (r-dup {v = v} {n}) = copy-mono v n
-mono r-drop        = ≤-refl
-mono (r-case₁ r)   = mono r
-mono (r-case₂ r)   = mono r
-mono r-In          = n≤1+n _
-mono r-Outμ        = ≤-refl
-mono (r-app q r)   = mono r
 mono (r-cata w rm (go-on ra)) = ≤-trans (mono-map rm) (mono ra)
 mono (r-cata-reuse rm (go-on (fm-gives rg))) = ≤-trans (mono-map rm) (mono rg)
 mono (r-lend (fm-gives r))    = mono r
-mono (r-lift r)    = mono r
-mono (r-fst r)     = mono r
-mono (r-snd r)     = mono r
-mono (r-caseE₁ r)  = mono r
-mono (r-caseE₂ r)  = mono r
-mono (r-out r)     = mono r
-mono (r-copy {e = e} {n}) = copy-mono e n
-mono (r-bapp q r)  = mono r
-mono r-lam         = n≤1+n _
-mono r-lamω        = n≤1+n _
-mono (r-ev r)      = mono r
-mono (r-bev r)     = mono r
-mono (r-evω r)      = mono r
-mono r-lamωᶜ       = n≤1+n _
-mono (r-bevᶜ r)    = mono r
-mono (r-evωᶜ r)    = mono r
-mono r-unf         = n≤1+n _
-mono (r-nout r)    = mono r
 mono (r-op _)      = ≤-refl
 mono (r-iter r (go-on done))    = mono r
 mono (r-iter r (go-on (again rn))) = ≤-trans (mono r) (mono rn)
@@ -1377,19 +1432,55 @@ cnt-mv mv-dist₂ i = refl
 cnt-mv (mv-clo {F = F} {x = x}) i = sym (cnt-tag F x i)
 cnt-mv mv-const i = refl
 
+below-leaf : ∀ {E A B} {f : Tm Γ E A B} {e v w n n′ t} → Leaf ds f e v n w n′ t → Below v n → Below w n′
+below-leaf (lf-dup {v = v} {n}) b i le = cong₂ _+_ (b i (≤-trans (copy-mono v n) le)) (copy-below v n i le)
+below-leaf lf-drop b i le = refl
+below-leaf (lf-In {n = n}) b i le = cong₂ _+_ (δ-fresh le) (b i (≤-trans (n≤1+n n) le))
+below-leaf (lf-Outμ {v = v} {i = j}) b i le = +≡0ʳ (δ j i) (cnt v i) (b i le)
+below-leaf (lf-copy {e = e} {n}) b = copy-below e n
+below-leaf (lf-lam {n = n}) b i le = cong₂ _+_ (δ-fresh le) (b i (≤-trans (n≤1+n n) le))
+below-leaf (lf-lamω {n = n}) b i le = cong₂ _+_ (δ-fresh le) (b i (≤-trans (n≤1+n n) le))
+below-leaf (lf-lamωᶜ {n = n}) b i le = cong₂ _+_ (δ-fresh le) (b i (≤-trans (n≤1+n n) le))
+below-leaf (lf-unf {n = n}) b i le = cong₂ _+_ (δ-fresh le) (b i (≤-trans (n≤1+n n) le))
+
+-- a view or a call allocates nothing: what its sub-run is given is below where its argument was
+below-view : ∀ {E A B E′ A′} {f : Tm Γ E A B} {g : Tm Γ E′ A′ B} {e v e′ v′ t₀ n}
+           → View f e v g e′ v′ t₀ → Below v n → Below v′ n
+below-view vw-case₁ b = b
+below-view vw-case₂ b = b
+below-view vw-lift b = b
+below-view vw-fst b = b
+below-view vw-snd b = b
+below-view vw-caseE₁ b = b
+below-view vw-caseE₂ b = b
+below-view vw-out b = b
+
+below-call : ∀ {E A B Δ E′ A′} {f : Tm Γ E A B} {ds′ : Defs Δ} {g : Tm Δ E′ A′ B} {e v e′ v′ t₀ n}
+           → Call ds f e v ds′ g e′ v′ t₀ → Below v n → Below v′ n
+below-call (cl-app _) b = b
+below-call (cl-bapp _) b = b
+below-call (cl-ev {i = j} {x} {a}) b k le =
+  cong₂ _+_ (+≡0ʳ (δ j k) (cnt x k) (+≡0ˡ (δ j k + cnt x k) (cnt a k) (b k le)))
+            (+≡0ʳ (δ j k + cnt x k) (cnt a k) (b k le))
+below-call cl-bev b = b
+below-call cl-bevᶜ b = b
+below-call (cl-evωᶜ {i = j} {x} {a}) b k le =
+  cong₂ _+_ (+≡0ʳ (δ j k) (cnt x k) (+≡0ˡ (δ j k + cnt x k) (cnt a k) (b k le)))
+            (+≡0ʳ (δ j k + cnt x k) (cnt a k) (b k le))
+below-call (cl-evω {i = j} {x} {a}) b k le =
+  cong₂ _+_ (+≡0ʳ (δ j k) (cnt x k) (+≡0ˡ (δ j k + cnt x k) (cnt a k) (b k le)))
+            (+≡0ʳ (δ j k + cnt x k) (cnt a k) (b k le))
+below-call (cl-nout {i = j} {p}) b k le = +≡0ʳ (δ j k) (cnt p k) (b k le)
+
 below : ∀ {E A B} {f : Tm Γ E A B} {e v w n n′ t} → Run ds f e v n (gives w n′) t → Below v n → Below w n′
 below (r-move π) b i le = trans (sym (cnt-mv π i)) (b i le)
+below (r-leaf l) b = below-leaf l b
+below (r-view vw r) b = below r (below-view vw b)
+below (r-call c r) b = below r (below-call c b)
 below (r-∘ rg (go-on rf)) b = below rf (below rg b)
 below (r-⊗ {a = a} {c = c} rf (go-on (fm-gives rg))) b i le =
   cong₂ _+_ (below rf (λ j l → +≡0ˡ (cnt a j) (cnt c j) (b j l)) i (≤-trans (mono rg) le))
             (below rg (λ j l → +≡0ʳ (cnt a j) (cnt c j) (b j (≤-trans (mono rf) l))) i le)
-below (r-dup {v = v} {n}) b i le = cong₂ _+_ (b i (≤-trans (copy-mono v n) le)) (copy-below v n i le)
-below r-drop b i le = refl
-below (r-case₁ r) b = below r b
-below (r-case₂ r) b = below r b
-below (r-In {n = n}) b i le = cong₂ _+_ (δ-fresh le) (b i (≤-trans (n≤1+n n) le))
-below (r-Outμ {v = v} {i = j}) b i le = +≡0ʳ (δ j i) (cnt v i) (b i le)
-below (r-app q r) b = below r b
 below (r-cata {i = j} {v} w rm (go-on ra)) b = below ra (below-map rm (λ i le → +≡0ʳ (δ j i) (cnt v i) (b i le)))
 below (r-cata-reuse {i = j} {v} rm (go-on (fm-gives rg))) b i le =
   cong₂ _+_ (+≡0ˡ (δ j i) (cnt v i) (b i (≤-trans (≤-trans (mono-map rm) (mono rg)) le)))
@@ -1397,30 +1488,6 @@ below (r-cata-reuse {i = j} {v} rm (go-on (fm-gives rg))) b i le =
 below (r-lend {x = x} {a} (fm-gives r)) b i le =
   cong₂ _+_ (+≡0ˡ (cnt x i) (cnt a i) (b i (≤-trans (mono r) le)))
             (below r (λ j l → +≡0ʳ (cnt x j) (cnt a j) (b j l)) i le)
-below (r-lift r) b = below r b
-below (r-fst r) b = below r b
-below (r-snd r) b = below r b
-below (r-caseE₁ r) b = below r b
-below (r-caseE₂ r) b = below r b
-below (r-out r) b = below r b
-below (r-copy {e = e} {n}) b = copy-below e n
-below (r-bapp q r) b = below r b
-below (r-lam {n = n}) b i le = cong₂ _+_ (δ-fresh le) (b i (≤-trans (n≤1+n n) le))
-below (r-lamω {n = n}) b i le = cong₂ _+_ (δ-fresh le) (b i (≤-trans (n≤1+n n) le))
-below (r-ev {i = j} {x} {a} r) b =
-  below r (λ k le → cong₂ _+_ (+≡0ʳ (δ j k) (cnt x k) (+≡0ˡ (δ j k + cnt x k) (cnt a k) (b k le)))
-                              (+≡0ʳ (δ j k + cnt x k) (cnt a k) (b k le)))
-below (r-bev r) b = below r b
-below (r-evω {i = j} {x} {a} r) b =
-  below r (λ k le → cong₂ _+_ (+≡0ʳ (δ j k) (cnt x k) (+≡0ˡ (δ j k + cnt x k) (cnt a k) (b k le)))
-                              (+≡0ʳ (δ j k + cnt x k) (cnt a k) (b k le)))
-below (r-lamωᶜ {n = n}) b i le = cong₂ _+_ (δ-fresh le) (b i (≤-trans (n≤1+n n) le))
-below (r-evωᶜ {i = j} {x} {a} r) b =
-  below r (λ k le → cong₂ _+_ (+≡0ʳ (δ j k) (cnt x k) (+≡0ˡ (δ j k + cnt x k) (cnt a k) (b k le)))
-                              (+≡0ʳ (δ j k + cnt x k) (cnt a k) (b k le)))
-below (r-bevᶜ r) b = below r b
-below (r-unf {n = n}) b i le = cong₂ _+_ (δ-fresh le) (b i (≤-trans (n≤1+n n) le))
-below (r-nout {i = j} {p} r) b = below r (λ k le → +≡0ʳ (δ j k) (cnt p k) (b k le))
 below (r-op {s = s} {y = y} _) b i le = cnt-flat (scod s) (mvF (scod s) y) i
 below (r-iter r (go-on done)) b = below r b
 below (r-iter r (go-on (again rn))) b = below rn (below r b)

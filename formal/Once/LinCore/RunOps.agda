@@ -106,7 +106,8 @@ module _ (D : Sig → Set) where
   LamOk (cωᶜ ds b₀ γ) = TmOK ds b₀
 
   vokAt : PwAt
-  vokAt = record { atμ = λ F i P → P ; atfn = λ i c P → LamOk c × P ; atν = λ F S i P → P }
+  vokAt = record { atμ = λ F i P → P ; atfn = λ i c P → LamOk c × P ; atν = λ F S i P → P
+                 ; unμ = λ p → p ; unfn = λ (_ , p) → p ; unν = λ p → p }
 
   VOk : ∀ {A} → MV A → Set
   VOk = Pw vokAt
@@ -209,6 +210,44 @@ module _ (D : Sig → Set) where
       (λ m′ → either (ps (tmGot ds (strO F F S))) m′ (strO-ok ds F F S) (λ ()))
 
   -- ★★ a run of D's ops on D's values cuts only at D's ops, and gives D's values
+  -- ★ D508: a leaf's value has its closures' terms; a view's sub-term is in
+  -- the term, a call's body in the table or the closure
+  leaf-ok : ∀ {Γ} {ds : Defs Γ} {E A B} {f : Tm Γ E A B} {e v w n n′ t}
+          → Leaf ds f e v n w n′ t → TmOK ds f → VOk e → VOk v → VOk w
+  leaf-ok (lf-dup {v = v} {n}) _ ek vk = vk , vok-~ (copy-~ v n) vk
+  leaf-ok lf-drop _ ek vk = tt
+  leaf-ok lf-In _ ek vk = vk
+  leaf-ok lf-Outμ _ ek vk = vk
+  leaf-ok (lf-copy {e = e} {n}) _ ek vk = vok-~ (copy-~ e n) ek
+  leaf-ok lf-lam (tf , td) ek vk = (tf , td) , vk
+  leaf-ok {ds = ds} (lf-lamω {b = b} {γ = γ}) (tf , td) ek vk =
+    (okˡ {tmGot ds b} {k! (_ , kbody1 ds (ownω b) (own-gdb b γ))} tf , td) , vk
+  leaf-ok {ds = ds} (lf-lamωᶜ {b₀ = b₀} {γ = γ}) (tf , td) ek vk = (okˡ {tmGot ds b₀} {k! (_ , kbody1 ds b₀ γ)} tf , td) , vk
+  leaf-ok lf-unf _ ek vk = vk
+
+  view-tm : ∀ {Γ} {ds : Defs Γ} {E A B E′ A′} {f : Tm Γ E A B} {g : Tm Γ E′ A′ B} {e v e′ v′ t₀}
+          → View f e v g e′ v′ t₀ → TmOK ds f → TmOK ds g
+  view-tm {ds = ds} (vw-case₁ {f = f} {g = g}) (tf , td) = okˡ {tmGot ds f} {tmGot ds g} tf , td
+  view-tm {ds = ds} (vw-case₂ {f = f} {g = g}) (tf , td) = okʳ {tmGot ds f} {tmGot ds g} tf , td
+  view-tm vw-lift tm = tm
+  view-tm vw-fst tm = tm
+  view-tm vw-snd tm = tm
+  view-tm {ds = ds} (vw-caseE₁ {f = f} {g = g}) (tf , td) = okˡ {tmGot ds f} {tmGot ds g} tf , td
+  view-tm {ds = ds} (vw-caseE₂ {f = f} {g = g}) (tf , td) = okʳ {tmGot ds f} {tmGot ds g} tf , td
+  view-tm vw-out tm = tm
+
+  call-tm : ∀ {Γ} {ds : Defs Γ} {E A B Δ E′ A′} {f : Tm Γ E A B} {ds′ : Defs Δ} {g : Tm Δ E′ A′ B} {e v e′ v′ t₀}
+          → Call ds f e v ds′ g e′ v′ t₀ → TmOK ds f → VOk e → VOk v → TmOK ds′ g
+  call-tm (cl-app q) (_ , td) ek vk = let (td′ , tb) = look-ok q td in tb , td′
+  call-tm (cl-bapp q) (_ , td) ek vk = let (td′ , tb) = look-ok q td in tb , td′
+  call-tm cl-ev _ ek ((lk , _) , _) = lk
+  call-tm cl-bev _ (lk , _) va = lk
+  call-tm (cl-bevᶜ {ds′ = ds′} {b₀ = b₀}) _ ((ok₀ , td) , _) va = ok-cin ds′ b₀ ok₀ , td
+  call-tm cl-evωᶜ _ ek ((lk , _) , _) = lk
+  call-tm (cl-evω {ds′ = ds′} {b = b}) _ ek (((ok₀ , td) , _) , _) =
+    subst (λ t → Ok (tmGot ds′ t)) (sym (ownω-≡ b)) (ok-own ds′ (ownOf b) ok₀) , td
+  call-tm {ds = ds} (cl-nout {F = F} {S = S}) (_ , td) ek vk = obsT-ok ds F S , td
+
   mutual
     run-ok : ∀ {Γ} {ds : Defs Γ} {E A B} {f : Tm Γ E A B} {e v n o t} (r : Run ds f e v n o t)
            → TmOK ds f → VOk e → VOk v → CutsIn D r × OutOK o
@@ -227,14 +266,9 @@ module _ (D : Sig → Set) where
       (proj₁ (run-ok rf (okˡ {tmGot ds f} {tmGot ds g} tf , td) ek va) , proj₁ (run-ok rg (okʳ {tmGot ds f} {tmGot ds g} tf , td) ek vc)) , tt
     run-ok {ds = ds} (r-⊗ {f = f} {g = g} rf stopped) (tf , td) ek (va , vc) =
       proj₁ (run-ok rf (okˡ {tmGot ds f} {tmGot ds g} tf , td) ek va) , tt
-    run-ok (r-dup {v = v} {n}) _ ek vk = tt , (vk , vok-~ (copy-~ v n) vk)
-    run-ok r-drop _ ek vk = tt , tt
-    run-ok {ds = ds} (r-case₁ {f = f} {g = g} r) (tf , td) ek vk = run-ok r (okˡ {tmGot ds f} {tmGot ds g} tf , td) ek vk
-    run-ok {ds = ds} (r-case₂ {f = f} {g = g} r) (tf , td) ek vk = run-ok r (okʳ {tmGot ds f} {tmGot ds g} tf , td) ek vk
-    run-ok r-In _ ek vk = tt , vk
-    run-ok r-Outμ _ ek vk = tt , vk
-    run-ok (r-app {b = b} q r) (_ , td) ek (vx , va) =
-      let (td′ , tb) = look-ok q td in run-ok r (tb , td′) tt (vx , va)
+    run-ok (r-leaf l) tm ek vk = tt , leaf-ok l tm ek vk
+    run-ok (r-view vw r) tm ek vk = let (ek′ , vk′) = pw-view vokAt vw ek vk in run-ok r (view-tm vw tm) ek′ vk′
+    run-ok (r-call c r) tm ek vk = let (ek′ , vk′) = pw-call vokAt c ek vk in run-ok r (call-tm c tm ek vk) ek′ vk′
     run-ok {ds = ds} (r-cata {F = F} {alg = alg} _ rm (go-on ra)) (tf , td) ek vk =
       let (c₁ , ou) = map-ok rm (tf , td) ek vk
           (c₂ , ow) = run-ok ra (tf , td) ek ou
@@ -246,24 +280,6 @@ module _ (D : Sig → Set) where
     run-ok (r-cata-reuse rm stopped) tm ek vk = tt , tt
     run-ok (r-lend (fm-gives r)) tm ek (vx , va) = let (c , ow) = run-ok r tm (ek , vx) va in c , (vx , ow)
     run-ok (r-lend (fm-stop r)) tm ek (vx , va) = proj₁ (run-ok r tm (ek , vx) va) , tt
-    run-ok (r-lift r) tm ek vk = run-ok r tm tt vk
-    run-ok (r-fst r) tm (e₁ , e₂) vk = run-ok r tm e₁ vk
-    run-ok (r-snd r) tm (e₁ , e₂) vk = run-ok r tm e₂ vk
-    run-ok {ds = ds} (r-caseE₁ {f = f} {g = g} r) (tf , td) ek vk = run-ok r (okˡ {tmGot ds f} {tmGot ds g} tf , td) ek vk
-    run-ok {ds = ds} (r-caseE₂ {f = f} {g = g} r) (tf , td) ek vk = run-ok r (okʳ {tmGot ds f} {tmGot ds g} tf , td) ek vk
-    run-ok (r-out r) tm ek vk = run-ok r tm ek vk
-    run-ok (r-copy {e = e} {n}) _ ek vk = tt , vok-~ (copy-~ e n) ek
-    run-ok (r-bapp q r) (_ , td) ek vk = let (td′ , tb) = look-ok q td in run-ok r (tb , td′) ek vk
-    run-ok {ds = ds} (r-lam {X = X} {b = b}) (tf , td) ek vk = tt , ((tf , td) , vk)
-    run-ok {ds = ds} (r-lamω {X = X} {b = b} {γ = γ}) (tf , td) ek vk = tt , ((okˡ {tmGot ds b} {k! (_ , kbody1 ds (ownω b) (own-gdb b γ))} tf , td) , vk)
-    run-ok {ds = ds} (r-lamωᶜ {X = X} {b₀ = b₀} {γ = γ}) (tf , td) ek vk = tt , ((okˡ {tmGot ds b₀} {k! (_ , kbody1 ds b₀ γ)} tf , td) , vk)
-    run-ok (r-ev r) _ ek ((lk , vx) , va) = run-ok r lk tt (vx , va)
-    run-ok (r-bev r) _ (lk , vx) va = run-ok r lk vx va
-    run-ok {ds = ds} (r-bevᶜ {ds′ = ds′} {b₀ = b₀} r) _ ((ok₀ , td) , vx) va = run-ok r (ok-cin ds′ b₀ ok₀ , td) vx va
-    run-ok (r-evωᶜ r) _ ek ((lk , vx) , va) = run-ok r lk tt (vx , va)
-    run-ok (r-evω {ds′ = ds′} {b = b} r) _ ek (((ok₀ , td) , vx) , va) = run-ok r (subst (λ t → Ok (tmGot ds′ t)) (sym (ownω-≡ b)) (ok-own ds′ (ownOf b) ok₀) , td) tt (vx , va)
-    run-ok r-unf _ ek vk = tt , vk
-    run-ok {ds = ds} (r-nout {F = F} {S = S} r) (_ , td) ek vk = run-ok r (obsT-ok ds F S , td) tt vk
     run-ok (r-op {s = s} {y = y} p) _ ek vk = tt , mvF-ok (scod s) y
     run-ok (r-opend {w = halted} p) _ ek vk = tt , tt
     run-ok (r-opend {w = exhausted} p) (tf , _) ek vk = tf (here refl) , tt

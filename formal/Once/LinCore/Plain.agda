@@ -32,7 +32,7 @@ module Once.LinCore.Plain
   where
 
 open import Once.LinCore.Core fmt using (Defs; LF; LF∙; LoopL; Tm; foldPick)
-open import Once.LinCore.Events fmt ans bw using (Run; RunMap; When; now; late; again; done; exhausted; fm-gives; fm-stop; go-on; m-id; m-inl; m-inr; m-pair; r-app; r-bapp; r-bev; r-bevᶜ; r-case₁; r-case₂; r-caseE₁; r-caseE₂; r-cata; r-cata-reuse; r-cut; r-ev; r-evω; r-evωᶜ; r-fst; r-iter; r-lend; r-lift; r-nout; r-opend; r-out; r-snd; r-tmp; r-∘; r-⊗; stopped)
+open import Once.LinCore.Events fmt ans bw using (Run; RunMap; When; now; late; again; done; exhausted; fm-gives; fm-stop; go-on; m-id; m-inl; m-inr; m-pair; r-view; r-call; r-cata; r-cata-reuse; r-cut; r-iter; r-lend; r-opend; r-tmp; r-∘; r-⊗; stopped)
 open import Once.LinCore.Values fmt bw using (MV)
 
 -- the fold the image's block chose for a layer
@@ -54,27 +54,13 @@ mutual
   Plain (r-⊗ rf (go-on (fm-gives rg)))  = Plain rf × Plain rg
   Plain (r-⊗ rf (go-on (fm-stop rg)))   = Plain rf × Plain rg
   Plain (r-⊗ rf stopped)                = Plain rf
-  Plain (r-case₁ r)                     = Plain r
-  Plain (r-case₂ r)                     = Plain r
-  Plain (r-app q r)                     = Plain r
+  Plain (r-view vw r)                   = Plain r
+  Plain (r-call c r)                    = Plain r
   Plain (r-cata {F = F} w rm (go-on ra))  = FoldOK w F × PlainM rm × Plain ra
   Plain (r-cata {F = F} w rm stopped)     = FoldOK w F × PlainM rm
   Plain (r-cata-reuse rm th)            = ⊥
   Plain (r-lend (fm-gives r))           = Plain r
   Plain (r-lend (fm-stop r))            = Plain r
-  Plain (r-lift r)                      = Plain r
-  Plain (r-fst r)                       = Plain r
-  Plain (r-snd r)                       = Plain r
-  Plain (r-caseE₁ r)                    = Plain r
-  Plain (r-caseE₂ r)                    = Plain r
-  Plain (r-out r)                       = Plain r
-  Plain (r-bapp q r)                    = Plain r
-  Plain (r-ev r)                        = Plain r
-  Plain (r-bev r)                       = Plain r
-  Plain (r-bevᶜ r)                      = Plain r
-  Plain (r-evωᶜ r)                      = Plain r
-  Plain (r-evω r)                       = Plain r
-  Plain (r-nout r)                      = Plain r
   Plain (r-iter r (go-on done))         = Plain r
   Plain (r-iter r (go-on (again rn)))   = Plain r × Plain rn
   Plain (r-iter r stopped)              = Plain r

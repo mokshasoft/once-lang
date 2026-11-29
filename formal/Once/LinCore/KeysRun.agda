@@ -72,7 +72,8 @@ module Keep (U : Univ) where
   lam-X (cωᶜ ds b₀ γ) (_ , x , _) = x
 
   vinAt : PwAt
-  vinAt = record { atμ = λ F i P → P ; atfn = λ i c P → LamIn c × P ; atν = λ F S i P → (F , S) ∈ nus U × P }
+  vinAt = record { atμ = λ F i P → P ; atfn = λ i c P → LamIn c × P ; atν = λ F S i P → (F , S) ∈ nus U × P
+                 ; unμ = λ p → p ; unfn = λ (_ , p) → p ; unν = λ (_ , p) → p }
 
   VIn : ∀ {A} → MV A → Set
   VIn = Pw vinAt

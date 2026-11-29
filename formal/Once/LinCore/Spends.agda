@@ -33,7 +33,7 @@ module Once.LinCore.Spends
 open import Once.LinCore.Core fmt using (_⊕t_; Blk; Defs; LF∙; Sig; Tm; liter; sdom; toF; ⌜_⌝; module Blk; module Defs; module Sig; module Tm)
 open import Once.LinCore.Flat using (Base)
 open import Once.LinCore.NbEPLinCore fmt ans using (opF)
-open import Once.LinCore.Events fmt ans bw using (now; late; r-move; OpPath; Outcome; Run; RunMap; Why; again; done; ds; er; exhausted; fm-gives; fm-stop; gives; go-on; halted; m-b; m-id; m-inl; m-inr; m-one; m-pair; m-μ; r-In; r-Outμ; r-app; r-bapp; r-bev; r-lamωᶜ; r-bevᶜ; r-evωᶜ; r-evω; r-caseE₁; r-caseE₂; r-case₁; r-case₂; r-cata; r-cata-reuse; r-clo; r-const; r-copy; r-cut; r-drop; r-dup; r-ev; r-exh; r-fst; r-id; r-inl; r-inr; r-iter; r-lam; r-lamω; r-lend; r-lift; r-nout; r-op; r-opend; r-out; r-snd; r-swap; r-dist₁; r-dist₂; r-tmp; r-unf; r-α; r-α⁻; r-λ; r-λ⁻; r-ρ; r-ρ⁻; r-∘; r-⊗; stop; stopped; Γ; module OpPath; module Outcome; module Run; module RunMap; module Why)
+open import Once.LinCore.Events fmt ans bw using (now; late; r-move; OpPath; Outcome; Run; RunMap; Why; again; done; ds; er; exhausted; fm-gives; fm-stop; gives; go-on; halted; m-b; m-id; m-inl; m-inr; m-one; m-pair; m-μ; r-In; r-Outμ; r-app; r-bapp; r-bev; r-lamωᶜ; r-bevᶜ; r-evωᶜ; r-evω; r-caseE₁; r-caseE₂; r-case₁; r-case₂; r-cata; r-cata-reuse; r-clo; r-const; r-copy; r-cut; r-drop; r-dup; r-ev; r-exh; r-fst; r-id; r-inl; r-inr; r-iter; r-lam; r-lamω; r-lend; r-lift; r-nout; r-op; r-opend; r-out; r-snd; r-swap; r-dist₁; r-dist₂; r-tmp; r-unf; r-α; r-α⁻; r-λ; r-λ⁻; r-ρ; r-ρ⁻; r-∘; r-⊗; stop; stopped; Γ; module OpPath; module Outcome; module Run; module RunMap; module Why; r-view; r-call)
 open import Once.LinCore.Values fmt bw using (MV; Trace; module MV)
 open import Data.Unit using (tt)
 open import Data.Product using (_,_; proj₁; proj₂)
@@ -98,26 +98,12 @@ mutual
   rounds (r-⊗ rf (go-on (fm-gives rg)))  = rounds rf + rounds rg
   rounds (r-⊗ rf (go-on (fm-stop rg)))   = rounds rf + rounds rg
   rounds (r-⊗ rf stopped)                = rounds rf
-  rounds (r-case₁ r)                     = rounds r
-  rounds (r-case₂ r)                     = rounds r
-  rounds (r-app q r)                     = rounds r
+  rounds (r-view _ r)                    = rounds r
+  rounds (r-call _ r)                    = rounds r
   rounds (r-cata _ rm (go-on ra))          = roundsM rm + rounds ra
   rounds (r-cata _ rm stopped)             = roundsM rm
   rounds (r-lend (fm-gives r))           = rounds r
   rounds (r-lend (fm-stop r))            = rounds r
-  rounds (r-lift r)                      = rounds r
-  rounds (r-fst r)                       = rounds r
-  rounds (r-snd r)                       = rounds r
-  rounds (r-caseE₁ r)                    = rounds r
-  rounds (r-caseE₂ r)                    = rounds r
-  rounds (r-out r)                       = rounds r
-  rounds (r-bapp q r)                    = rounds r
-  rounds (r-ev r)                        = rounds r
-  rounds (r-bev r)                       = rounds r
-  rounds (r-bevᶜ r)                       = rounds r
-  rounds (r-evωᶜ r)                       = rounds r
-  rounds (r-evω r)                       = rounds r
-  rounds (r-nout r)                      = rounds r
   rounds (r-iter r (go-on done))         = suc (rounds r)
   rounds (r-iter r (go-on (again rn)))   = suc (rounds r + rounds rn)
   rounds (r-iter r stopped)              = suc (rounds r)
@@ -148,27 +134,13 @@ module _ (P : Sig → Set) where
     CutsIn (r-⊗ rf (go-on (fm-gives rg)))  = CutsIn rf × CutsIn rg
     CutsIn (r-⊗ rf (go-on (fm-stop rg)))   = CutsIn rf × CutsIn rg
     CutsIn (r-⊗ rf stopped)                = CutsIn rf
-    CutsIn (r-case₁ r)                     = CutsIn r
-    CutsIn (r-case₂ r)                     = CutsIn r
-    CutsIn (r-app q r)                     = CutsIn r
+    CutsIn (r-view _ r)                    = CutsIn r
+    CutsIn (r-call _ r)                    = CutsIn r
     CutsIn (r-cata _ rm (go-on ra))          = CutsInM rm × CutsIn ra
     CutsIn (r-cata _ rm stopped)             = CutsInM rm
     CutsIn (r-cata-reuse rm th)            = ⊤
     CutsIn (r-lend (fm-gives r))           = CutsIn r
     CutsIn (r-lend (fm-stop r))            = CutsIn r
-    CutsIn (r-lift r)                      = CutsIn r
-    CutsIn (r-fst r)                       = CutsIn r
-    CutsIn (r-snd r)                       = CutsIn r
-    CutsIn (r-caseE₁ r)                    = CutsIn r
-    CutsIn (r-caseE₂ r)                    = CutsIn r
-    CutsIn (r-out r)                       = CutsIn r
-    CutsIn (r-bapp q r)                    = CutsIn r
-    CutsIn (r-ev r)                        = CutsIn r
-    CutsIn (r-bev r)                       = CutsIn r
-    CutsIn (r-bevᶜ r)                       = CutsIn r
-    CutsIn (r-evωᶜ r)                       = CutsIn r
-    CutsIn (r-evω r)                       = CutsIn r
-    CutsIn (r-nout r)                      = CutsIn r
     CutsIn (r-iter r (go-on done))         = CutsIn r
     CutsIn (r-iter r (go-on (again rn)))   = CutsIn r × CutsIn rn
     CutsIn (r-iter r stopped)              = CutsIn r

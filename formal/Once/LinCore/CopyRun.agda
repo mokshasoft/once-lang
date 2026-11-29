@@ -70,7 +70,8 @@ module Keep′ (U : Univ) where
     CFD (lct U) ds × CF (lct U) b₀ × (T (not (lct U (Fn many g A B))) ⊎ NC X)
 
   vcAt : PwAt
-  vcAt = record { atμ = λ F i P → P ; atfn = λ i c P → LamC c × P ; atν = λ F S i P → T (not (coCopies F)) × P }
+  vcAt = record { atμ = λ F i P → P ; atfn = λ i c P → LamC c × P ; atν = λ F S i P → T (not (coCopies F)) × P
+                 ; unμ = λ p → p ; unfn = λ (_ , p) → p ; unν = λ (_ , p) → p }
 
   VC : ∀ {A} → MV A → Set
   VC = Pw vcAt

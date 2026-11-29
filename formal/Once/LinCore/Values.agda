@@ -235,6 +235,10 @@ record PwAt : Set₁ where
     atμ  : LF → Id → Set → Set
     atfn : ∀ {k g X A B} → Id → Lam k g X A B → Set → Set
     atν  : LF → LTy → Id → Set → Set
+    -- a cell's condition gives its contents' (opening a cell keeps the predicate)
+    unμ  : ∀ {F i P} → atμ F i P → P
+    unfn : ∀ {k g X A B i} {c : Lam k g X A B} {P} → atfn i c P → P
+    unν  : ∀ {F S i P} → atν F S i P → P
 
 Pw : PwAt → ∀ {A} → MV A → Set
 Pw N mone              = ⊤
