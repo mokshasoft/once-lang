@@ -26093,3 +26093,21 @@ NoHalt, Sized, RunOps, Events' mono/below/ios, CopyRun, KeysRun, ObsTable over i
 over the eliminator; (7) image: every `StepI` property through StepKinds' eliminators, cell-local instructions
 one class, one shared simulation context (`Ctx`/`SimK`/`wkR`/`simT`), one combinator family; (8) D507 resumed on
 it (the late fold a mode). The 60 s module cap is relaxed during the refactor (the user's call), restored after.
+
+**D509 (decided by the user, 2026-11-29) — SORTING AS DOGFOOD for the linear core's in-place passes (plan 0.157
+S5).** Real algorithms, not benchmarks shaped to the passes, test whether ownership, reuse, borrows and fuel
+compose. Each is written in Once from folds over μ types only (no ν, no new construct). A step that walks two
+structures at once (merge, meld) is a Nat fold over fuel, the combined length (`docs/design/para-bounded-hylo.md`).
+The set: **bubble sort** (one pass a fold that floats the minimum to the front, swapping the node with the
+processed tail's head; n passes counted by a length taken in place), **insertion sort** (a fold of inserts:
+Hinze, Wu and Gibbons' fold of unfolds), **bottom-up merge sort** (runs, then rounds of pairwise merges, fuel n
+rounds: a round over one run costs O(1), so O(n log n) worst case, stable; the merge relinks the input's
+cells), **leftist-heap sort** (a fold builds the heap, a fuelled fold drains it; the bialgebra dual). Each is
+measured for: the exit tests on three arches (the sorted result checked); `--require-linear` (no copy at a
+type with cells); allocations per element (the target: merge sort and bubble sort allocate no list cell after
+S3's reuse, so heap use stays flat in n); runtime, code size and memory against master (D484's three fronts).
+**Fallback (the user's), if a sort cannot be made in-place or within its bound in the language:** write it in
+the abstract trace language (the linear core) and expose it as a `prim`, called from pure `Strata/Derived`
+code the way an Interpretation is called, but pure. It stays principled only if it is proved against the pure
+meaning (its result is the sorted permutation of its input) and against `NoLeak`/the space claim, so it adds
+no trusted code. Each fallback taken is a finding about what the language lacks, recorded with the reason.
