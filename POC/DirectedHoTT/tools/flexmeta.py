@@ -3,11 +3,21 @@
 every occurrence sits under a defined function (subTm, w, …), never rigidly under a
 constructor/former.  Agda cannot invert such an occurrence, so it must solve the `_`
 by unfolding and comparing — the pattern behind the Gcd/StepExt unsolved meta and the
-Gcd/Dvd 5.5 GB OOM.  Usage: flexmeta.py ROOT [FILE…]  (FILEs: report only those)."""
+Gcd/Dvd 5.5 GB OOM.  Usage: flexmeta.py [--implicits] ROOT [FILE…]  (FILEs: report only those).
+
+--implicits also reports a call that leaves an IMPLICIT unpinned when the lemma's type sees
+that implicit only under functions (2026-11-29: Gcd/DvdLs's `⊢Q-fst dcall`, whose
+`u₁ u₂ v` occur only in `El (QCode u₁ u₂ v)` and `dvdT v u₁`: >5.5 GB, pinned 0.7 GB).
+⚠ NOISY (~190 hits in Examples/Gcd, most in green modules: DvdL passes the same unpinned
+`⊢Q-fst` at depth 8).  Whether a site costs depends on the term's depth, which a text scan
+cannot see: use it on a module ALREADY KNOWN to be slow or OOM, as a list of suspects."""
 import re, sys, os, glob
 
-ROOT = sys.argv[1]
-only = set(os.path.abspath(f) for f in sys.argv[2:])
+args = sys.argv[1:]
+IMPL = '--implicits' in args
+args = [x for x in args if x != '--implicits']
+ROOT = args[0]
+only = set(os.path.abspath(f) for f in args[1:])
 files = glob.glob(os.path.join(ROOT, '**/*.agda'), recursive=True)
 files += [f for f in only if f not in map(os.path.abspath, files)]
 src = {f: open(f, encoding='utf-8').read() for f in files}
@@ -41,7 +51,7 @@ def group(ts, i):
         return ts[i], ts[i+1:j], j + 1
     return 'tok', [ts[i]], i + 1
 
-def flex_only(ty, x):
+def flex_only(ty, x, bound=()):
     """True if x occurs in ty and every occurrence has a non-rigid application head
     somewhere above it (inside the same parenthesised spine)."""
     ts = toks(ty)
@@ -60,7 +70,8 @@ def flex_only(ty, x):
                 walk(inner, spine_flex); continue
             if head is None:
                 head = t
-                spine_flex = under_flex or (t in defined and t not in rigid and t != x)
+                spine_flex = under_flex or (t in defined and t not in rigid and t != x
+                                            and t not in bound)   # a bound variable is a RIGID head
                 if t == x:
                     occ += 1; rig += not under_flex
                 i += 1; continue
@@ -84,9 +95,16 @@ for f, s in src.items():
         ty = ' '.join(body).split('--')[0]
         # explicit binders, in order: (x y : T) → …   and plain arrows A → … (unnamed: skip)
         ts, i, pos, explicit = toks(ty), 0, 0, []
+        implicit, bound = [], set()
+        for g in re.findall(r'[({]([^(){}:]*):', ty): bound |= set(g.split())
         while i < len(ts):
             if ts[i] == '{':
-                _, _, i = group(ts, i); continue
+                _, inner, i = group(ts, i)
+                # term-level implicits only: a scope (`Γ : Ctx`) is matched against the
+                # SAME expression at the use site, which is cheap
+                if ':' in inner and inner[inner.index(':') + 1:][:1] in (['RTm'], ['RTy']):
+                    implicit += inner[:inner.index(':')]
+                continue
             if ts[i] == '∀':
                 i += 1; continue
             if ts[i] == '(':
@@ -108,8 +126,15 @@ for f, s in src.items():
             explicit += [None] * cnt
             break
         flagged = [p for p, n in enumerate(explicit) if n and flex_only(ty.split(':', 1)[-1] if False else ty[ty.find(n) + len(n):], n)]
+        def after(n):
+            # the type past n's binder group (n's own `: T` is not an occurrence)
+            m2 = re.search(r'\{[^{}]*\b' + re.escape(n) + r'\b[^{}]*\}', ty)
+            return ty[m2.end():] if m2 else ty
+        flagged_imp = [n for n in implicit if flex_only(after(n), n, bound)]
         if name not in rigid:
-            sigs.setdefault(name, []).append((f, k + 1, explicit, flagged, ind))
+            sigs.setdefault(name, []).append((f, k + 1, explicit, flagged, ind, flagged_imp))
+
+sig_lines = {(c[0], c[1]) for cs in sigs.values() for c in cs}
 
 # call sites: NAME a₁ a₂ … with `_` at a flagged explicit position
 hits = 0
@@ -119,12 +144,24 @@ for f, s in src.items():
     if only and os.path.abspath(f) not in only: continue
     for ln, l in enumerate(s.split('\n'), 1):
         if l.lstrip().startswith('--'): continue
+        if 'using' in l or l.lstrip().startswith(('open', 'import', ';', ')')): continue   # import lists
         ts = toks(l.split('--')[0])
         for i, t in enumerate(ts):
             if t not in sigs: continue
             cand = [c for c in sigs[t] if c[0] == f] or sigs[t]
             if len(cand) != 1 or (cand[0][0] != f and cand[0][4] > 0): continue   # ambiguous, or a local of another file
-            df, dl, explicit, flagged, _ = cand[0]
+            df, dl, explicit, flagged, _, flagged_imp = cand[0]
+            if IMPL and flagged_imp and not (i == 0 and '=' in ts) and (f, ln) not in sig_lines:
+                named, positional, j = set(), False, i + 1
+                while j < len(ts) and ts[j] == '{':
+                    k, inner, j = group(ts, j)
+                    if '=' in inner: named.add(inner[0])
+                    else: positional = True
+                miss = [n for n in flagged_imp if n not in named]
+                if miss and not positional and (f, ln, t, 'imp') not in seen:
+                    seen.add((f, ln, t, 'imp')); hits += 1
+                    print(f'{rel(f)}:{ln}: `{t}` leaves implicit(s) {" ".join(miss)} unpinned; '
+                          f'its type sees them only under a function ({rel(df)}:{dl})')
             if not flagged: continue
             j, p = i + 1, 0
             while j < len(ts) and p < len(explicit) and ts[j] not in (')', '}', '=', '→', ';'):
