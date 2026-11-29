@@ -183,6 +183,11 @@ module _ (W : World) where
   wtr-[] : ∀ {σ σ′} t → WTr σ t σ′ → WTr σ (t ++ []) σ′
   wtr-[] t w = wtr-++ t w refl
 
+  -- D507: a fold's late free shows the world nothing
+  wtr-late : ∀ {σ B} i (o : Outcome B) → WTr σ (lateFree i o) σ
+  wtr-late i (gives _ _) = refl
+  wtr-late i (stop _)    = refl
+
   -- a trace with no call leaves the world as it is
   wtr-quiet : ∀ {σ} t → ios t ≡ [] → WTr σ t σ
   wtr-quiet []               _ = refl
@@ -856,13 +861,25 @@ module _ (W : World) where
           (ran o t₂ rn σ₂ c l₂ s₂ sp₂ wo₂ , gw) →
             (ran o (t₁ ++ t₂) (r-iter r (go-on (again rn))) σ₂ c l₂ (≤-trans s₂ (≤-trans (n≤1+n l) s)) (suc l , sp , sp₂) (wtr-++ t₁ wo wo₂) , gw)
 
-      -- the fold: free the node, fold its positions, run the algebra
+      -- the fold: fold its positions, run the algebra; the node freed first, or (D507,
+      -- where the compiler emits the loop: `foldPick`) after the algebra step
       cata : ∀ {E A} (k : ℕ) F (alg : Tm Γ E (LF∙ F A) A) (e : MV E) (x : MV (μt F)) (n : ℕ) (σ : WSt)
            → Good E e → Ran⁺ ds (lcata F alg) e x n k σ
-      cata k F alg e (mmu i v) n σ ge = case fold k F alg e F v n σ ge of λ where
-        (ranM (stop y) t rm σ₁ c l s sp wo , _) → (ran (stop y) (free i ∷ (t ++ [])) (r-cata now rm stopped) σ₁ c l s sp (wtr-[] t wo) , tt)
+      cata k F alg e (mmu i v) n σ ge = cataW k F alg e i v n σ ge (foldPick F) refl
+
+      cataW : ∀ {E A} (k : ℕ) F (alg : Tm Γ E (LF∙ F A) A) (e : MV E) i (v : MV (LF∙ F (μt F))) (n : ℕ) (σ : WSt)
+            → Good E e → (m : Maybe (LoopL F)) → foldPick F ≡ m → Ran⁺ ds (lcata F alg) e (mmu i v) n k σ
+      cataW k F alg e i v n σ ge nothing pk = case fold k F alg e F v n σ ge of λ where
+        (ranM (stop y) t rm σ₁ c l s sp wo , _) → (ran (stop y) (free i ∷ (t ++ [])) (r-cata now rm stopped) σ₁ c l s (pk , sp) (wtr-[] t wo) , tt)
         (ranM (gives u n₁) t₁ rm σ₁ _ l₁ s₁ sp₁ wo₁ , gu) → case go l₁ alg e u n₁ σ₁ ge gu of λ where
-          (ran o t₂ ra σ₂ c l₂ s₂ sp₂ wo₂ , gw) → (ran o (free i ∷ (t₁ ++ t₂)) (r-cata now rm (go-on ra)) σ₂ c l₂ (≤-trans s₂ s₁) (l₁ , sp₁ , sp₂) (wtr-++ t₁ wo₁ wo₂) , gw)
+          (ran o t₂ ra σ₂ c l₂ s₂ sp₂ wo₂ , gw) → (ran o (free i ∷ (t₁ ++ t₂)) (r-cata now rm (go-on ra)) σ₂ c l₂ (≤-trans s₂ s₁) (pk , l₁ , sp₁ , sp₂) (wtr-++ t₁ wo₁ wo₂) , gw)
+      cataW k F alg e i v n σ ge (just lp) pk = case fold k F alg e F v n σ ge of λ where
+        (ranM (stop y) t rm σ₁ c l s sp wo , _) →
+          (ran (stop y) ((t ++ []) ++ []) (r-cata late rm stopped) σ₁ c l s ((lp , pk) , sp) (wtr-[] (t ++ []) (wtr-[] t wo)) , tt)
+        (ranM (gives u n₁) t₁ rm σ₁ _ l₁ s₁ sp₁ wo₁ , gu) → case go l₁ alg e u n₁ σ₁ ge gu of λ where
+          (ran o t₂ ra σ₂ c l₂ s₂ sp₂ wo₂ , gw) →
+            (ran o ((t₁ ++ t₂) ++ lateFree i o) (r-cata late rm (go-on ra)) σ₂ c l₂ (≤-trans s₂ s₁) ((lp , pk) , l₁ , sp₁ , sp₂)
+                 (wtr-++ (t₁ ++ t₂) (wtr-++ t₁ wo₁ wo₂) (wtr-late i o)) , gw)
 
       fold : ∀ {E A} (k : ℕ) F (alg : Tm Γ E (LF∙ F A) A) (e : MV E) G (x : MV (LF∙ G (μt F))) (n : ℕ) (σ : WSt)
            → Good E e → RanM⁺ ds F alg e G x n k σ

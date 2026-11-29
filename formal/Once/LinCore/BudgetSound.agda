@@ -198,6 +198,20 @@ module S (ι : Interp) where
   open import Once.LinCore.Spends fmt ans bw using (module Budget)
   open import Once.LinCore.Total fmt ans bw using (CutOp)
   open Budget (λ {s} {x} {t} p → CutOp Wι {s} {x} {t} p) using (Spends; SpendsM; Again)
+
+  -- ★ D507: a fold's free, first or late, shows the world nothing
+  private
+    late-quiet : ∀ {B} i (o : Outcome B) → ios (lateFree i o) ≡ []
+    late-quiet i (gives _ _) = refl
+    late-quiet i (stop _)    = refl
+
+  evs-cata : ∀ {B} w i (o : Outcome B) t₁ t₂ → evsOf (cataTrace w i o t₁ t₂) ≡ evsOf (t₁ ++ t₂)
+  evs-cata w i o t₁ t₂ = cong (map ioEvent) (ios-cata w i o t₁ t₂)
+
+  cata-wtr : ∀ {B} w i (o : Outcome B) t₁ t₂ {h h′} → WTr Wι h (cataTrace w i o t₁ t₂) h′ → WTr Wι h (t₁ ++ t₂) h′
+  cata-wtr now  i o t₁ t₂ wt = wt
+  cata-wtr late i o t₁ t₂ {h} wt =
+    let (h₁ , w₁ , w₂) = wtr-split (t₁ ++ t₂) wt in subst (WTr Wι h (t₁ ++ t₂)) (sym (wtr-quiet-eq (lateFree i o) (late-quiet i o) w₂)) w₁
   open import Once.LinCore.Grade fmt ans using (blk-coh; obs-coh)
 
   private
@@ -324,9 +338,11 @@ module S (ι : Interp) where
               (λ k h → cong (λ m → TM.run ι h (approx k m)) (view-den vw)) (soundₖ r sp u) w
     soundₖ {ds = ds} {f = f} {e = e} {v = v} (r-call {ds′ = ds′} {g = g} {e′ = e′} {v′ = v′} {t = t} {t₀ = t₀} c r) sp u w =
       pre-run {M = Lᶜ ⟦ ds ⟧D f (er e) (er v)} {M′ = Lᶜ ⟦ ds′ ⟧D g (er e′) (er v′)} t₀ t (call-quiet c) (call-run c) (soundₖ r sp u) w
-    soundₖ (r-cata now rm th) sp u w = soundCata rm th sp u w
+    -- ★ D508/D507: a fold by either schedule: its free shows the world nothing
+    soundₖ (r-cata {i = i} {o = o} {t₁ = t₁} {t₂} w rm th) {l = l} sp u wt =
+      let (e₁ , hi) = soundCata {w = w} rm th sp u (cata-wtr w i o t₁ t₂ wt) in
+      trans e₁ (cong (λ z → (z , outAp o l)) (sym (evs-cata w i o t₁ t₂))) , hist-cong o (sym (evs-cata w i o t₁ t₂)) hi
     soundₖ (r-cata-reuse rm th) () u w
-    soundₖ (r-cata late rm th) () u w
     soundₖ {ds = ds} (r-lend {b = b} {e = e} {x = x} {a = a} (fm-gives {t = t} r)) {k} sp u {h} w = let (e₁ , hi) = soundₖ r sp u w in
          trans (run-fmap h k (Lᶜ ⟦ ds ⟧D b (er e , er x) (er a)) (er x ,_)) (cong (mapAp (er x ,_)) e₁) , hi
     soundₖ {ds = ds} (r-lend {b = b} {e = e} {x = x} {a = a} (fm-stop {y = y} {t = t} r)) {k} sp u {h} w = let (e₁ , hi) = soundₖ r sp u w in
@@ -476,12 +492,12 @@ module S (ι : Interp) where
     again-zero (r-tmp _ _ _) () k
 
     -- the fold: its positions folded (`soundMₖ`), then the algebra
-    soundCata : ∀ {Γ} {ds : Defs Γ} {E F A} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {i v o₁ o n t₁ t₂}
+    soundCata : ∀ {Γ} {ds : Defs Γ} {E F A} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {w i v o₁ o n t₁ t₂}
                 (rm : RunMap ds F alg e F v n o₁ t₁) (th : Then (Run ds alg e) o₁ o t₂) {k l}
-              → Spends (r-cata {i = i} now rm th) k l → UnCut (r-cata {i = i} now rm th) → ∀ {h h′} → WTr Wι h (free i ∷ (t₁ ++ t₂)) h′
-              → (TM.run ι h (approx k (Lᶜ ⟦ ds ⟧D (lcata F alg) (er e) (er (mmu i v)))) ≡ (evsOf (free i ∷ (t₁ ++ t₂)) , outAp o l))
-                × GivesHist o h (free i ∷ (t₁ ++ t₂)) h′
-    soundCata {ds = ds} {F = F} {A} {alg} {e} {v = v} {t₁ = t₁} {t₂} rm (go-on {u = u} ra) {k} {l} (m , s₁ , s₂) (u₁ , u₂) {h} w =
+              → Spends (r-cata {i = i} w rm th) k l → UnCut (r-cata {i = i} w rm th) → ∀ {h h′} → WTr Wι h (t₁ ++ t₂) h′
+              → (TM.run ι h (approx k (Lᶜ ⟦ ds ⟧D (lcata F alg) (er e) (er (mmu i v)))) ≡ (evsOf (t₁ ++ t₂) , outAp o l))
+                × GivesHist o h (t₁ ++ t₂) h′
+    soundCata {ds = ds} {F = F} {A} {alg} {e} {v = v} {t₁ = t₁} {t₂} rm (go-on {u = u} ra) {k} {l} (_ , m , s₁ , s₂) (u₁ , u₂) {h} w =
       let (h₁ , w₁ , w₂) = wtr-split t₁ w in
            let (e₁ , hi₁) = soundMₖ rm s₁ u₁ w₁ in
              let (e₂ , hi₂) = soundₖ ra s₂ u₂ w₂ in
@@ -495,7 +511,7 @@ module S (ι : Interp) where
               , hist-cong _ refl (hist-seq _ t₁ t₂ hi₁ hi₂)
       where
         alg′ = λ z → Lᶜ ⟦ ds ⟧D alg (er e) (coh⁻¹ F A z)
-    soundCata {ds = ds} {F = F} {A} {alg} {e} {v = v} {t₁ = t₁} rm (stopped {y = y}) {k} {l} s₁ u₁ {h} w =
+    soundCata {ds = ds} {F = F} {A} {alg} {e} {v = v} {t₁ = t₁} rm (stopped {y = y}) {k} {l} (_ , s₁) u₁ {h} w =
       let (h₁ , w₁ , w₂) = wtr-split t₁ w in
            let (e₁ , _) = soundMₖ rm s₁ u₁ w₁ in
             

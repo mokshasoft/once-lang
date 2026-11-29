@@ -37,7 +37,7 @@ open import Once.LinCore.Events fmt ans bw using (now; late; r-move; OpPath; Out
 open import Once.LinCore.Values fmt bw using (MV; Trace; module MV)
 open import Data.Unit using (tt)
 open import Data.Product using (_,_; proj₁; proj₂)
-open import Once.LinCore.Plain fmt ans bw using (Plain; PlainM)
+open import Once.LinCore.Plain fmt ans bw using (Plain; PlainM; FoldOK)
 
 open import Once.LinCore.RunFold fmt ans bw using (RunAlg; foldRun; foldMap)
 
@@ -92,10 +92,9 @@ module Budget (Cut : ∀ {s : Sig} {x : MV ⌜ sdom s ⌝} {t} → OpPath (opF s
     Spends (r-⊗ rf stopped)                k l = Spends rf k l
     Spends (r-view _ r)                    k l = Spends r k l
     Spends (r-call _ r)                    k l = Spends r k l
-    Spends (r-cata now rm (go-on ra))          k l = Σ ℕ λ m → SpendsM rm k m × Spends ra m l
-    Spends (r-cata now rm stopped)             k l = SpendsM rm k l
+    Spends (r-cata {F = F} w rm (go-on ra))    k l = FoldOK w F × Σ ℕ λ m → SpendsM rm k m × Spends ra m l
+    Spends (r-cata {F = F} w rm stopped)       k l = FoldOK w F × SpendsM rm k l
     Spends (r-cata-reuse rm th)            k l = ⊥
-    Spends (r-cata late rm th)             k l = ⊥
     Spends (r-lend (fm-gives r))           k l = Spends r k l
     Spends (r-lend (fm-stop r))            k l = Spends r k l
     Spends (r-iter r (go-on done))         k l = Spends r k l
@@ -141,10 +140,9 @@ module Budget (Cut : ∀ {s : Sig} {x : MV ⌜ sdom s ⌝} {t} → OpPath (opF s
     spends-plain (r-⊗ rf stopped) s u = spends-plain rf s u
     spends-plain (r-view _ r) s u = spends-plain r s u
     spends-plain (r-call _ r) s u = spends-plain r s u
-    spends-plain (r-cata now rm (go-on ra)) (m , s₁ , s₂) (u₁ , u₂) = refl , spends-plainM rm s₁ u₁ , spends-plain ra s₂ u₂
-    spends-plain (r-cata now rm stopped) s u = refl , spends-plainM rm s u
+    spends-plain (r-cata w rm (go-on ra)) (ok , m , s₁ , s₂) (u₁ , u₂) = ok , spends-plainM rm s₁ u₁ , spends-plain ra s₂ u₂
+    spends-plain (r-cata w rm stopped) (ok , s) u = ok , spends-plainM rm s u
     spends-plain (r-cata-reuse rm th) () u
-    spends-plain (r-cata late rm th)  () u
     spends-plain (r-lend (fm-gives r)) s u = spends-plain r s u
     spends-plain (r-lend (fm-stop r)) s u = spends-plain r s u
     spends-plain (r-iter r (go-on done)) s u = spends-plain r s u
@@ -188,10 +186,9 @@ module Budget (Cut : ∀ {s : Sig} {x : MV ⌜ sdom s ⌝} {t} → OpPath (opF s
         spends-uncut (r-⊗ rf stopped) s u = spends-uncut rf s u
         spends-uncut (r-view _ r) s u = spends-uncut r s u
         spends-uncut (r-call _ r) s u = spends-uncut r s u
-        spends-uncut (r-cata now rm (go-on ra)) (m , s₁ , s₂) (u₁ , u₂) = spends-uncutM rm s₁ u₁ , spends-uncut ra s₂ u₂
-        spends-uncut (r-cata now rm stopped) s u = spends-uncutM rm s u
+        spends-uncut (r-cata w rm (go-on ra)) (_ , m , s₁ , s₂) (u₁ , u₂) = spends-uncutM rm s₁ u₁ , spends-uncut ra s₂ u₂
+        spends-uncut (r-cata w rm stopped) (_ , s) u = spends-uncutM rm s u
         spends-uncut (r-cata-reuse rm th) () u
-        spends-uncut (r-cata late rm th)  () u
         spends-uncut (r-lend (fm-gives r)) s u = spends-uncut r s u
         spends-uncut (r-lend (fm-stop r)) s u = spends-uncut r s u
         spends-uncut (r-iter r (go-on done)) s u = spends-uncut r s u
@@ -246,10 +243,9 @@ module Budget (Cut : ∀ {s : Sig} {x : MV ⌜ sdom s ⌝} {t} → OpPath (opF s
     spent-rounds (r-⊗ rf stopped) s = spent-rounds rf s
     spent-rounds (r-view _ r) s = spent-rounds r s
     spent-rounds (r-call _ r) s = spent-rounds r s
-    spent-rounds (r-cata now rm (go-on ra)) (m , s₁ , s₂) = seq (spent-roundsM rm s₁) (spent-rounds ra s₂)
-    spent-rounds (r-cata now rm stopped) s = spent-roundsM rm s
+    spent-rounds (r-cata w rm (go-on ra)) (_ , m , s₁ , s₂) = seq (spent-roundsM rm s₁) (spent-rounds ra s₂)
+    spent-rounds (r-cata w rm stopped) (_ , s) = spent-roundsM rm s
     spent-rounds (r-cata-reuse rm th) ()
-    spent-rounds (r-cata late rm th)  ()
     spent-rounds (r-lend (fm-gives r)) s = spent-rounds r s
     spent-rounds (r-lend (fm-stop r)) s = spent-rounds r s
     spent-rounds (r-iter r (go-on done)) s = up1 {a = rounds r} (spent-rounds r s)
@@ -305,10 +301,9 @@ module Budget (Cut : ∀ {s : Sig} {x : MV ⌜ sdom s ⌝} {t} → OpPath (opF s
     cut-zero (r-⊗ rf stopped) s u e = cut-zero rf s u e
     cut-zero (r-view _ r) s u e = cut-zero r s u e
     cut-zero (r-call _ r) s u e = cut-zero r s u e
-    cut-zero (r-cata now rm (go-on ra)) (m , s₁ , s₂) (u₁ , u₂) e = cut-zero ra s₂ u₂ e
-    cut-zero (r-cata now rm stopped) s u e = cut-zeroM rm s u e
+    cut-zero (r-cata w rm (go-on ra)) (_ , m , s₁ , s₂) (u₁ , u₂) e = cut-zero ra s₂ u₂ e
+    cut-zero (r-cata w rm stopped) (_ , s) u e = cut-zeroM rm s u e
     cut-zero (r-cata-reuse rm th) () u e
-    cut-zero (r-cata late rm th)  () u e
     cut-zero (r-lend (fm-gives r)) s u ()
     cut-zero (r-lend (fm-stop r)) s u e = cut-zero r s u e
     cut-zero (r-iter r (go-on done)) s u ()
