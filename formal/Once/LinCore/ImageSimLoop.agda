@@ -16,6 +16,9 @@ open import Data.Nat using (ℕ; suc; _+_; _≤_; z≤n)
 open import Data.List using (List; []; _∷_; _++_)
 open import Data.List.Relation.Unary.All using ([]; _∷_)
 open import Agda.Builtin.Equality using (_≡_; refl)
+open import Relation.Binary.PropositionalEquality using (sym; cong)
+open import Data.Nat.Properties using (≤-trans; +-identityʳ)
+open import Data.List.Properties using (++-identityʳ)
 open import Agda.Builtin.Sigma using (Σ; _,_; fst; snd)
 open import Data.Unit using (tt)
 open import Data.Product using (_×_)
@@ -29,7 +32,7 @@ module Once.LinCore.ImageSimLoop
   where
 
 open import Once.LinCore.Core fmt using (Defs; LF; LF∙; LTy; One; Tm; ε; _⊗t_; _⊕t_; μt; Kone; Kb; Idf; _⊕f_; _⊗f_)
-open import Once.LinCore.Events fmt ans bw using (Outcome; Why; gives; stop; halted; exhausted; r-λ; r-α; r-inl; r-inr; r-Outμ)
+open import Once.LinCore.Events fmt ans bw using (Outcome; Why; lateFree; gives; stop; halted; exhausted; r-λ; r-α; r-inl; r-inr; r-Outμ)
 open import Once.LinCore.Values fmt bw using (MV; mpair; minl; minr; mmu; mone; mbase; Trace; free)
 open import Once.LinCore.Temps fmt ans bw using (k-free)
 open import Once.LinCore.Code fmt bw using (Sh; _∣_; Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; see; Cfg; _∥_)
@@ -73,6 +76,18 @@ wkR (stop exhausted) (paused c′ r′ m′ n′ ts mt t₀ st w p cl l lp , ht)
 simT : ∀ {T sh U Es B S V} {o : Outcome B} {c : Codeᴵ sh U} {r : Ret U T} {m n t t′} {k : Codeᴵ (Es ∣ B ∷ S) V} {ρ : Ret V T} {es os j}
      → t ≡ t′ → SimRI o c r m n t k ρ es os j → SimRI o c r m n t′ k ρ es os j
 simT refl s = s
+
+-- the same loop entries, written differently
+simJ : ∀ {T sh U Es B S V} (o : Outcome B) {c : Codeᴵ sh U} {r : Ret U T} {m n t} {k : Codeᴵ (Es ∣ B ∷ S) V} {ρ : Ret V T} {es os j j′}
+     → j ≡ j′ → SimRI o c r m n t k ρ es os j → SimRI o c r m n t k ρ es os j′
+simJ o refl s = s
+
+-- fewer loop entries claimed
+wkS : ∀ {T sh U Es B S V} (o : Outcome B) {c : Codeᴵ sh U} {r : Ret U T} {m n t} {k : Codeᴵ (Es ∣ B ∷ S) V} {ρ : Ret V T} {es os j j′}
+    → j′ ≤ j → SimRI o c r m n t k ρ es os j → SimRI o c r m n t k ρ es os j′
+wkS (gives _ _) le s = wkO le s
+wkS (stop halted) le (paused c′ r′ m′ n′ ts mt t₀ st w p cl l lp , h) = paused c′ r′ m′ n′ ts mt t₀ st w p cl l (≤-trans le lp) , h
+wkS (stop exhausted) le (paused c′ r′ m′ n′ ts mt t₀ st w p cl l lp , h) = paused c′ r′ m′ n′ ts mt t₀ st w p cl l (≤-trans le lp) , h
 
 ------------------------------------------------------------------------
 -- 1. ★ THE ROUNDS, each its silent steps (the base's and the back's exits
@@ -143,3 +158,45 @@ module Rounds {Γ} (ds : Defs Γ) {b : Base} {E A : LTy} (alg : Tm Γ E (LF∙ (
             → Σ (PausedI (compᴵ ds alg (baseKᴵ ds alg)) ρ₀ (es₀ ∥ minl mone ∷ˢ mmu i cr ∷ˢ []ˢ) n t₂ j₁) (HaltIf y)
             → Σ (PausedI (baseᴵ ds alg) ρ₀ (es₀ ∥ mmu i cr ∷ˢ []ˢ) n t₂ j₁) (HaltIf y)
   baseStepH y sa = preH y i-unit (preH y (i-prim r-inl) sa)
+
+  ------------------------------------------------------------------------
+  -- 2. ★ WHAT FOLLOWS A NODE'S FOLD (D507): the loop runs a node's whole fold
+  -- from the DOWN state (the node, a carried layer `cr`) to the BACK state (its
+  -- result, the same `cr`); what follows is the BACK loop from there — or, if
+  -- the fold stopped, nothing (the run stopped there too).
+  ------------------------------------------------------------------------
+
+  BackK : (of : Outcome A) → MV Ll → Outcome A → Trace → ℕ → Set
+  BackK of cr (gives w n′) t j = SimRI of (loop (backᴵ ds alg) ⨾ end) ρ₀ (es₀ ∥ mpair w cr ∷ˢ []ˢ) n′ t end ρ₀ es₀ []ˢ j
+  BackK of cr (stop y)     t j = (of ≡ stop y) × ((t ≡ []) × (j ≡ 0))
+
+  -- the first node's carried layer `inl unit`: the BACK loop's exit
+  exitJ : Outcome A → ℕ
+  exitJ (gives _ _) = 1
+  exitJ (stop _)    = 0
+
+  exitK : ∀ o → BackK o (minl mone) o [] (exitJ o)
+  exitK (gives _ _) = backExit
+  exitK (stop _)    = refl , (refl , refl)
+
+  -- ★ a node's algebra step on the way BACK (its simulation given), then its
+  -- free: what follows the child's fold
+  backL : ∀ (of o : Outcome A) {t₂ t j j₁} {i} {x : ⟦ b ⟧b} {cr : MV Ll} {a : MV A} {n}
+        → SimRI o (compᴵ ds alg (backKᴵ ds)) ρb (es₀ ∥ minr (mpair (mbase x) a) ∷ˢ mmu i cr ∷ˢ []ˢ) n t₂ (backKᴵ ds) ρb es₀ (mmu i cr ∷ˢ []ˢ) j₁
+        → BackK of cr o t j
+        → BackK of (minr (mpair (mbase x) (mmu i cr))) (gives a n) (t₂ ++ (lateFree i o ++ t)) (suc (j₁ + j))
+  backL of (gives _ _) sa s = backCons of sa s
+  backL .(stop y) (stop y) {t₂} {j₁ = j₁} sa (refl , (refl , refl)) =
+    simT {o = stop y} {k = end} {ρ = ρ₀} {es = es₀} {os = []ˢ} (sym (++-identityʳ t₂))
+      (simJ (stop y) {k = end} {ρ = ρ₀} {es = es₀} {os = []ˢ} (sym (cong suc (+-identityʳ j₁))) (backConsH y sa))
+
+  -- ★ the base node: its layer `inl unit` taken, its algebra step (its
+  -- simulation given), its free, the BACK loop entered
+  nilL : ∀ (of o : Outcome A) {t₂ t j j₁} {i} {cr : MV Ll} {n}
+       → SimRI o (compᴵ ds alg (baseKᴵ ds alg)) ρ₀ (es₀ ∥ minl mone ∷ˢ mmu i cr ∷ˢ []ˢ) n t₂ (baseKᴵ ds alg) ρ₀ es₀ (mmu i cr ∷ˢ []ˢ) j₁
+       → BackK of cr o t j
+       → SimRI of (loop (downᴵ {b}) ⨾ baseᴵ ds alg) ρ₀ (es₀ ∥ mpair (mmu i (minl mone)) cr ∷ˢ []ˢ) n (t₂ ++ (lateFree i o ++ t)) end ρ₀ es₀ []ˢ (suc (j₁ + j))
+  nilL of (gives _ _) sa s = downNil of (baseStep of sa s)
+  nilL .(stop y) (stop y) {t₂} {j₁ = j₁} sa (refl , (refl , refl)) =
+    simT {o = stop y} {k = end} {ρ = ρ₀} {es = es₀} {os = []ˢ} (sym (++-identityʳ t₂))
+      (simJ (stop y) {k = end} {ρ = ρ₀} {es = es₀} {os = []ˢ} (sym (cong suc (+-identityʳ j₁))) (downNil (stop y) (baseStepH y sa)))
