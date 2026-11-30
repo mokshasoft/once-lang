@@ -153,7 +153,7 @@ module Last {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
           → serial i < AllocState.next-heap-ref (falloc fs)
           → AllocState.freed (falloc fs) (AllocState.next-heap-ref (falloc fs)) ≡ false
           → let n = AllocState.next-heap-ref (falloc fs) in
-            Σ FlatState λ fs′ → Go fs fs′ × Seg prog (fpc fs′) Rest₅
+            Σ FlatState λ fs′ → Go fs fs′ × Seg prog (fpc fs′) Rest₅ × fpc fs′ ≡ suc o₅
               × AllocState.next-heap-ref (falloc fs′) ≡ suc n × AllocState.block-size (falloc fs′) n ≡ 1 ⊔ wl
               × slot fs′ a ≡ just (cellPtr (szμ F , n))
               × At (heapMem (floc fs′)) i 0 (SV-Tag 1 ∷ ew l x ++ wc ∷ [])
@@ -235,6 +235,7 @@ module Last {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
                                   (FlatSteps-++ st₆ (FlatSteps-++ st₇ (FlatSteps-++ st₈ (FlatSteps-++ st₉ (FlatSteps-++ st₁₀ st₁₁))))))))))
                                  (keep-trans K₁₀ (s-keep S₁₁))
                           , subst (λ z → Seg prog z Rest₅) (sym (s-pc S₁₁)) (proj₂ g₁₀)
+                          , trans (s-pc S₁₁) (cong suc pc₁₀)
                           , trans (cong AllocState.next-heap-ref (trans (s-alloc S₁₁) A₁₀)) (trans (RanW.r-next Rn) (cong suc nx₈))
                           , trans (cong (λ al → AllocState.block-size al (AllocState.next-heap-ref (falloc fs))) (trans (s-alloc S₁₁) A₁₀))
                                   (subst (λ m → AllocState.block-size (falloc fs₉) m ≡ 1 ⊔ wl) nx₈ (proj₁ (RanW.r-born Rn)))

@@ -130,7 +130,7 @@ module UpM {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b →
               → Dist (rsers l pre ++ sers l C)
               → (∀ s → s ∈ rsers l pre → Live fs s) → (∀ s → s ∈ rsers l pre ++ sers l C → s < n₀)
               → (∀ r → AllocState.next-heap-ref (falloc fs) ≤ r → AllocState.freed (falloc fs) r ≡ false)
-              → Σ FlatState λ fs′ → Go fs fs′ × Seg prog (fpc fs′) X₅
+              → Σ FlatState λ fs′ → Go fs fs′ × Seg prog (fpc fs′) X₅ × fpc fs′ ≡ suc o₅
                   × Sp (heapMem (floc fs′)) l (rebuild l pre C) × Sp (heapMem (floc fs′)) l (proj₁ (copy (rebuild l pre C) n₀))
                   × slot fs′ a ≡ just (ptrOf (proj₁ (copy (rebuild l pre C) n₀)))
                   × AllocState.next-heap-ref (falloc fs′) ≡ proj₁ (proj₂ (copy (rebuild l pre C) n₀))
@@ -144,13 +144,13 @@ module UpM {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b →
     back-loop n₀ ((i , x) ∷ []) fu fle {C} fs sgB h top ep ec ea (lk , ai0) spC spA nx ds lv lo fz =
       case LS.last-it fs {i} {x} {o₃} {o₅} {lk} {ptrOf C} {ptrOf A} _ X₃ X₅ sgB fl₃ s₃ fl₅ s₅ h top ep ec ea ai0
                       (proj₁ lv-i) (proj₁ (proj₂ lv-i)) (proj₂ (proj₂ lv-i)) (fz _ Data.Nat.Properties.≤-refl) of λ where
-        (fs₁ , G₁ , S₁ , nx₁ , sz₁ , a₁ , ati , atn , hf₁ , out₁) →
+        (fs₁ , G₁ , S₁ , pc₁ , nx₁ , sz₁ , a₁ , ati , atn , hf₁ , out₁) →
           let cc = copy-cons l i x C n₀
               spC₁ = sp-cons ati (sp-frame (λ s m → kC s m hf₁) spC)
               spA₁ = sp-cons (subst (λ m → At (heapMem (floc fs₁)) (szμ F , m) 0 (SV-Tag 1 ∷ ew l x ++ ptrOf A ∷ [])) nx atn)
                              (sp-frame (λ s m → kA s m hf₁) spA)
           in
-          fs₁ , G₁ , S₁ , spC₁ , subst (Sp (heapMem (floc fs₁)) l) (sym (proj₁ cc)) spA₁
+          fs₁ , G₁ , S₁ , pc₁ , spC₁ , subst (Sp (heapMem (floc fs₁)) l) (sym (proj₁ cc)) spA₁
           , trans a₁ (cong (λ z → just (ptrOf z)) (trans (cong (λ m → mmu (szμ F , m) (consV l x A)) nx) (sym (proj₁ cc))))
           , trans nx₁ (trans (cong suc nx) (sym (proj₂ cc)))
           , (λ r le lt′ → subst (λ m → AllocState.block-size (falloc fs₁) m ≡ 1 ⊔ wl) (sym (one le (subst (r <_) nx₁ lt′))) sz₁)
@@ -200,8 +200,8 @@ module UpM {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b →
                  rv₁ spC₁ (subst (Sp (heapMem (floc fs₁)) l) (sym (proj₁ cc)) spA₁)
                  (trans nx₁ (trans (cong suc nx) (sym (proj₂ cc)))) ds₁
                  (λ s m → live-keep K₁ (lv s (∈-++⁺ˡ m))) (λ s m → lo s (mem m)) (fz-keep K₁ fz) of λ where
-            (fs₂ , G₂ , S₂ , spV , spCp , a₂ , nx₂ , sz₂ , hf₂ , out₂) →
-              fs₂ , go-trans G₁ G₂ , S₂ , spV , spCp , a₂ , nx₂
+            (fs₂ , G₂ , S₂ , pc₂ , spV , spCp , a₂ , nx₂ , sz₂ , hf₂ , out₂) →
+              fs₂ , go-trans G₁ G₂ , S₂ , pc₂ , spV , spCp , a₂ , nx₂
               , (λ r le lt′ → case Data.Nat.Properties.m≤n⇒m<n∨m≡n le of λ where
                    (inj₁ n<r) → sz₂ r (subst (_≤ r) (sym nx₁) n<r) lt′
                    (inj₂ refl) → trans (Keep.k-size (g-keep G₂) n (subst (n <_) (sym nx₁) (Data.Nat.Properties.n<1+n n))) sz₁)

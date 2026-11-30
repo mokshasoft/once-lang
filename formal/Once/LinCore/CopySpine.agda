@@ -22,8 +22,8 @@ open import Data.List using (List; []; _∷_; _++_; length)
 open import Data.Maybe using (Maybe; just)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Unit using (⊤; tt)
-open import Data.Empty using (⊥)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong)
+open import Data.Empty using (⊥; ⊥-elim)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Function using (case_of_)
 open import Relation.Nullary using (¬_)
 open import Data.List.Properties using (++-assoc)
@@ -34,7 +34,8 @@ open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
-open import Once.CCC.Machine.SMCore using (StoredValue; SV-Tag)
+open import Once.CCC.Machine.SMCore using (StoredValue; SV-Tag; SV-Ptr)
+open import Once.CCC.Machine.Locations using (AtDynamic)
 open import Once.Memory.HeapAddress using (HeapLocation; heap-loc; mkHeapRef)
 
 module Once.LinCore.CopySpine
@@ -288,3 +289,85 @@ module Spine {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
   consSers-rebuild l ((i , x) ∷ pre) s =
     trans (consSers-rebuild l pre (mmu i (consV l x s)))
       (trans (cong (rsers l pre ++_) (consSers-cons l i x s)) (sym (++-assoc (rsers l pre) (serial i ∷ []) (consSers l s))))
+
+  ----------------------------------------------------------------------
+  -- ★ A SPINE'S NODES ARE ALL DIFFERENT (from the heap alone): two nodes of
+  -- one serial share a block, so their words, so their spines (same length);
+  -- a node in its own tail would make the list longer than itself.
+  ----------------------------------------------------------------------
+
+  -- a value's head node
+  hid : ∀ {F} → MV (μt F) → Id
+  hid (mmu i _) = i
+
+  private
+    just-inj : ∀ {A : Set} {x y : A} → just x ≡ just y → x ≡ y
+    just-inj refl = refl
+
+    tag01 : SV-Tag {FS} 0 ≡ SV-Tag 1 → ⊥
+    tag01 ()
+
+    ptr-inj : ∀ {s s′} → SV-Ptr {FS} (AtDynamic (heap-loc (mkHeapRef s) 0)) ≡ SV-Ptr (AtDynamic (heap-loc (mkHeapRef s′) 0)) → s ≡ s′
+    ptr-inj refl = refl
+
+    -- the word at an offset of a block, by its serial
+    at-word : ∀ {rd i o} (ws : List W) → At rd i o ws → ∀ k → k Data.Nat.< length ws
+            → Σ W λ w → rd (cellLoc i (k + o)) ≡ just w
+    at-word (w ∷ ws) (e , _) zero _ = w , e
+    at-word {rd} {i} {o} (w ∷ ws) (_ , a) (suc k) (Data.Nat.s≤s k<) = case at-word ws a k k< of λ where
+      (w′ , e′) → w′ , trans (cong (λ z → rd (cellLoc i z)) (sym (Data.Nat.Properties.+-suc k o))) e′
+
+    -- two blocks of one serial hold the same words
+    same-at : ∀ {rd i j o} → serial i ≡ serial j → (ws ws′ : List W) → At rd i o ws → At rd j o ws′
+            → length ws ≡ length ws′ → ws ≡ ws′
+    same-at e []       []         _ _ _ = refl
+    same-at {rd} {i} {j} {o} e (w ∷ ws) (w′ ∷ ws′) (a , as) (b , bs) len =
+      cong₂ _∷_ (just-inj (trans (sym a) (trans (cong (λ s → rd (heap-loc (mkHeapRef s) o)) e) b)))
+                (same-at e ws ws′ as bs (Data.Nat.Properties.suc-injective len))
+
+    last-of : ∀ {xs ys : List W} {x y : W} → xs ++ x ∷ [] ≡ ys ++ y ∷ [] → length xs ≡ length ys → x ≡ y
+    last-of {[]}     {[]}     refl _ = refl
+    last-of {_ ∷ xs} {_ ∷ ys} e    len = last-of {xs} {ys} (proj₂ (∷-inj e)) (Data.Nat.Properties.suc-injective len)
+      where ∷-inj : ∀ {a b : W} {as bs} → a ∷ as ≡ b ∷ bs → (a ≡ b) × (as ≡ bs)
+            ∷-inj refl = refl , refl
+
+  -- ★ two spines whose heads share a serial have as many nodes
+  same-len : ∀ {rd F} {l : LoopL F} {A B} → Sp rd l A → Sp rd l B → serial (hid A) ≡ serial (hid B)
+           → length (sers l A) ≡ length (sers l B)
+  same-len {l = l-list} (sp-nil _ _) (sp-nil _ _) e = refl
+  same-len {l = l-nat}  (sp-nil _ _) (sp-nil _ _) e = refl
+  same-len {rd} {l = l-list} (sp-nil _ a) (sp-cons b _) e = ⊥-elim (tag01 (just-inj (trans (sym (proj₁ a)) (trans (cong (λ s → rd (heap-loc (mkHeapRef s) 0)) e) (proj₁ b)))))
+  same-len {rd} {l = l-nat}  (sp-nil _ a) (sp-cons b _) e = ⊥-elim (tag01 (just-inj (trans (sym (proj₁ a)) (trans (cong (λ s → rd (heap-loc (mkHeapRef s) 0)) e) (proj₁ b)))))
+  same-len {rd} {l = l-list} (sp-cons a _) (sp-nil _ b) e = ⊥-elim (tag01 (just-inj (trans (sym (proj₁ b)) (trans (cong (λ s → rd (heap-loc (mkHeapRef s) 0)) (sym e)) (proj₁ a)))))
+  same-len {rd} {l = l-nat}  (sp-cons a _) (sp-nil _ b) e = ⊥-elim (tag01 (just-inj (trans (sym (proj₁ b)) (trans (cong (λ s → rd (heap-loc (mkHeapRef s) 0)) (sym e)) (proj₁ a)))))
+  same-len {rd} {l = l-list} (sp-cons {i = iA} {x = x} {s = mmu jA wA} a spA) (sp-cons {i = iB} {x = y} {s = mmu jB wB} b spB) e =
+    cong suc (same-len {rd} {A = mmu jA wA} {B = mmu jB wB} spA spB (ptr-inj (last-of {SV-Tag 1 ∷ ew l-list x} {SV-Tag 1 ∷ ew l-list y}
+               (same-at {rd} {iA} {iB} {0} e (SV-Tag 1 ∷ ew l-list x ++ cellPtr jA ∷ []) (SV-Tag 1 ∷ ew l-list y ++ cellPtr jB ∷ []) a b refl) refl)))
+  same-len {rd} {l = l-nat} (sp-cons {i = iA} {x = x} {s = mmu jA wA} a spA) (sp-cons {i = iB} {x = y} {s = mmu jB wB} b spB) e =
+    cong suc (same-len {rd} {A = mmu jA wA} {B = mmu jB wB} spA spB (ptr-inj (last-of {SV-Tag 1 ∷ ew l-nat x} {SV-Tag 1 ∷ ew l-nat y}
+               (same-at {rd} {iA} {iB} {0} e (SV-Tag 1 ∷ ew l-nat x ++ cellPtr jA ∷ []) (SV-Tag 1 ∷ ew l-nat y ++ cellPtr jB ∷ []) a b refl) refl)))
+
+  -- a node of a spine: a suffix spine headed by it, no longer
+  suffix : ∀ {rd F} {l : LoopL F} {V} → Sp rd l V → ∀ {s} → s ∈ sers l V
+         → Σ (MV (μt F)) λ B → Sp rd l B × (serial (hid B) ≡ s) × (length (sers l B) Data.Nat.≤ length (sers l V))
+  suffix {l = l-list} sp@(sp-nil _ _) (here refl) = _ , sp , refl , Data.Nat.Properties.≤-refl
+  suffix {l = l-nat}  sp@(sp-nil _ _) (here refl) = _ , sp , refl , Data.Nat.Properties.≤-refl
+  suffix {l = l-list} sp@(sp-cons _ _) (here refl) = _ , sp , refl , Data.Nat.Properties.≤-refl
+  suffix {l = l-nat}  sp@(sp-cons _ _) (here refl) = _ , sp , refl , Data.Nat.Properties.≤-refl
+  suffix {l = l-list} (sp-cons _ sp) (there m) = case suffix sp m of λ where
+    (B , spB , e , le) → B , spB , e , Data.Nat.Properties.≤-trans le (Data.Nat.Properties.n≤1+n _)
+  suffix {l = l-nat}  (sp-cons _ sp) (there m) = case suffix sp m of λ where
+    (B , spB , e , le) → B , spB , e , Data.Nat.Properties.≤-trans le (Data.Nat.Properties.n≤1+n _)
+
+  -- the head is in no tail: else its suffix spine, as long as the list, fits in the tail
+  no-loop : ∀ {rd F} {l : LoopL F} {i x s} → Sp rd l (mmu i (consV l x s)) → Sp rd l s → ¬ (serial i ∈ sers l s)
+  no-loop {l = l} {i} {x} {s} spV spS m = case suffix spS m of λ where
+    (B , spB , e , le) → Data.Nat.Properties.1+n≰n
+      (subst (Data.Nat._≤ length (sers l s)) (trans (sym (same-len spV spB (sym e))) (cong length (sers-cons l i x s))) le)
+
+  -- ★ the nodes all different
+  sp-dist : ∀ {rd F} {l : LoopL F} {V} → Sp rd l V → Dist (sers l V)
+  sp-dist {l = l-list} (sp-nil _ _) = (λ ()) , tt
+  sp-dist {l = l-nat}  (sp-nil _ _) = (λ ()) , tt
+  sp-dist {l = l-list} sp@(sp-cons a spS) = no-loop sp spS , sp-dist spS
+  sp-dist {l = l-nat}  sp@(sp-cons a spS) = no-loop sp spS , sp-dist spS

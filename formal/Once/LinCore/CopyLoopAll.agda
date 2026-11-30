@@ -139,7 +139,8 @@ module AllM {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
              (s₃ : Seg prog o₃ (instr-ctrl (c-label (L 3)) ∷ rd p ++ tag 1 ++ mvSS c q 1 ++ wr p ++ mvSS a q 1 ++ new
                                  ++ instr-ctrl (c-jmp (L 5)) ∷ X₃))
              (s₄ : Seg prog o₄ (instr-ctrl (c-label (L 4)) ∷ rd c ++ new ++ instr-ctrl (c-label (L 5)) ∷ X₅))
-             (s₅ : Seg prog o₅ (instr-ctrl (c-label (L 5)) ∷ X₅)) where
+             (s₅ : Seg prog o₅ (instr-ctrl (c-label (L 5)) ∷ X₅))
+             (uniq₅ : ∀ q′ → Seg prog q′ (instr-ctrl (c-label (L 5)) ∷ []) → q′ ≡ o₅) where
     open Loops X₀ X₂ X₃ X₅ fl₀ fl₁ fl₂ fl₃ fl₅ sD s₁ sB s₃ s₅ using (down-loop; DownOut; module DownOut)
     open Up X₂ X₃ X₅ fl₂ fl₃ fl₅ sB s₃ s₅ using (back-loop)
 
@@ -152,7 +153,7 @@ module AllM {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
              → (∀ s → s ∈ sers l V → Live fs s)
              → (∀ r → AllocState.next-heap-ref (falloc fs) ≤ r → AllocState.freed (falloc fs) r ≡ false)
              → let n₀ = AllocState.next-heap-ref (falloc fs) in
-               Σ FlatState λ fs′ → Go fs fs′ × Seg prog (fpc fs′) X₅
+               Σ FlatState λ fs′ → Go fs fs′ × Seg prog (fpc fs′) X₅ × fpc fs′ ≡ suc o₅
                  × slot fs′ a ≡ just (ptrOf (proj₁ (copy V n₀))) × Sp (heapMem (floc fs′)) l (proj₁ (copy V n₀))
                  × AllocState.next-heap-ref (falloc fs′) ≡ proj₁ (proj₂ (copy V n₀))
                  × (∀ r → n₀ ≤ r → r < AllocState.next-heap-ref (falloc fs′) → AllocState.block-size (falloc fs′) r ≡ 1 ⊔ wl)
@@ -168,6 +169,7 @@ module AllM {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
                   H₂ = Same.s-heap SS₂ ; A₂ = Same.s-alloc SS₂ in
               fs₂ , go-trans G₁ (go 1 st₂ (Same.s-keep SS₂))
               , subst (λ z → Seg prog z X₅) (sym (Same.s-pc SS₂)) (proj₂ S₁)
+              , trans (Same.s-pc SS₂) (cong suc (uniq₅ (fpc fs₁) (proj₁ S₁ , tt)))
               , trans (sl₂ a) (trans a₁ (cong (λ z → just (ptrOf z)) (sym (proj₁ cn))))
               , subst (Sp (heapMem (floc fs₂)) l) (sym (proj₁ cn))
                   (sp-nil len (subst (λ m → At m (szμ F , n₀) 0 (SV-Tag 0 ∷ pad)) (sym H₂) cp₁))
@@ -214,7 +216,7 @@ module AllM {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
                      (subst (suc a ≤_) (sym (Keep.k-slots K₂)) top) (DownOut.d-p D) (DownOut.d-c D) a₂ (DownOut.d-rv D)
                      (sp-nil (DownOut.d-len D) (DownOut.d-at D)) spCN nx₂ ds₂
                      (λ s m → live-keep K₂ (lv s (memV (∈-++⁺ˡ m)))) (λ s m → proj₂ (proj₂ (lv s (memV m)))) (fz-keep K₂ fz) of λ where
-                (fs₃ , G₃ , S₃ , spV , spCp , a₃ , nx₃ , sz₃ , hf₃ , out₃) →
+                (fs₃ , G₃ , S₃ , pc₃ , spV , spCp , a₃ , nx₃ , sz₃ , hf₃ , out₃) →
                   let spV₃ = subst (Sp (heapMem (floc fs₃)) l) vEq spV
                       nx₂′ = trans nx₂ (proj₂ cn)
                       n₀≤₂ : n₀ ≤ AllocState.next-heap-ref (falloc fs₂)
@@ -231,7 +233,7 @@ module AllM {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
                           (trans (DownOut.d-heap D hl (λ s m k′ k′< eq → nw s (⊆C′ m) k′ k′< eq) (subst (_ <_) (sym n₁) lt′))
                                  (hf₁ hl (λ k′ k′< eq → nw (serial i) here-in k′ k′< eq)))
                   in
-                  fs₃ , go-trans G₁ (go-trans G₂ G₃) , S₃
+                  fs₃ , go-trans G₁ (go-trans G₂ G₃) , S₃ , pc₃
                   , subst (λ v → slot fs₃ a ≡ just (ptrOf (proj₁ (copy v n₀)))) vEq a₃
                   , subst (λ v → Sp (heapMem (floc fs₃)) l (proj₁ (copy v n₀))) vEq spCp
                   , subst (λ v → AllocState.next-heap-ref (falloc fs₃) ≡ proj₁ (proj₂ (copy v n₀))) vEq nx₃
