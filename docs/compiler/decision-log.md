@@ -26264,3 +26264,15 @@ the closure register points inside the cell: pointer dataflow, which only the wo
 `NoCopy` goes by the plan's own route (D501 route (3): the image-level result carried by the word layer, through
 each image step's flat chunk), with NO statement change; D514's static route stays for `BoundedStack` only (control
 alone). `NoLeak` shares the word-layer route (step 8).
+
+**D516 (proposed, unattended; for the user's review) — ORDER: the flat `NoCopy` and `NoLeak` after S3.** Both
+need what D514's static route cannot give: facts INSIDE each image step's flat chunk (`NoCopy`: which code word a
+closure call reads, D515 withdrawn; `NoLeak`: every live block reachable at every flat step, D474). That is a
+per-step facility in the word layer: a covering lemma (every flat step of the run lies in the chunk of some image
+step; progress: an infinite image run has infinitely many non-empty chunks) and per-chunk facts threaded through the
+step theorem (`WordStep.Owes`, `Along Q` over each chunk's `FlatSteps`), i.e. through every simulation (61 LinCore
+modules build `FlatSteps`). S2 step 7 stage 2 (trees by pointer reversal, D503) and S3's first item (a fold over
+owned data in the input's own cells, `kfree`/`kcopy` in place, a borrowed fold by a heap worklist) rewrite exactly
+the lowerings those simulations cover; building the facility first would thread it through code about to be
+replaced. So: S3's in-place work next (with stage 2), the flat `NoCopy`/`NoLeak` over the final lowerings, then S5.
+`BoundedStack` is done (D514, control only). The plan's "done when" is unchanged (both flat forms are owed).
