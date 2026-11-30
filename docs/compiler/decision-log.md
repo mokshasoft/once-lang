@@ -26255,3 +26255,12 @@ word layer (D501 route (3), the one D514 avoids). **Proposal**: `Implementation.
 exist to start the store invariants off). The claim stays about every run of the emitted image from the machine's
 start; `EntryLike` itself is unchanged (it is the arch layer's, read positionally). Alternative kept open: the word
 layer, without the premise.
+
+**D515 WITHDRAWN (2026-11-30, same night).** The value invariant cannot decide a closure call's target even with the
+premise: a closure's and a ν's cell holds its COPY trampoline's code word too (`Lower`: the cell header loads
+`tl jb`, `tl jc`, `tl jf`, `tl jo`), so every linear program's heap holds bad code words, and what keeps good code
+off them is WHICH word its call reads (the body's, never the copy's: `CopyCode.CC` — no `ccopy`/`ncopy`), i.e. where
+the closure register points inside the cell: pointer dataflow, which only the word layer's relation knows. So
+`NoCopy` goes by the plan's own route (D501 route (3): the image-level result carried by the word layer, through
+each image step's flat chunk), with NO statement change; D514's static route stays for `BoundedStack` only (control
+alone). `NoLeak` shares the word-layer route (step 8).
