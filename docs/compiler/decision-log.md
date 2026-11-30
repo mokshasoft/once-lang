@@ -26240,3 +26240,18 @@ them, a trampoline names nothing), so a jump and its label's place have the same
 `jl-inj` on the two tags). `LinCore.StackImage`: the image's tags (the start's code `j₀`, each block's code `j`:
 `LabelsI.blockOk`, `Jumps.lowC-cov`; no opener in a code: `Ok.ne` + `EmittableI`); `StackApex` at `EmittedImage`;
 `Certified` packs `Run.FramesAt`. Modules: StackBound 10 s, StackTag 10 s, StackImage 18 s, StackApex 21 s.
+
+**D515 (proposed, unattended; for the user's review) — `NoCopy`'s start state holds no code word.** D514's route for
+`NoCopy` (a region invariant: the pc's segment and every pending return's are a good key's, D501's call-closed set)
+needs, for a closure call, that the code word in the closure's cell names a good key's trampoline: a VALUE invariant
+— every `SV-Code ℓ` in a register, a frame slot or a heap cell names one (`instr-load-code-addr` in good code makes
+only those; every other instruction copies values or makes none). `EntryLike` says the start's heap and stack are
+empty and its registers hold no pointer and no literal, but not "no code word": a start state with a copy
+trampoline's code word planted in a register the code stores before writing would refute the claim as stated,
+although no run of the machine starts so (`mkFlat`/`entry-regs`: every register and the closure register hold the tag
+filler `SV-Tag 0`). Ruling that out from the code alone needs a definite-assignment analysis of the flat code, or the
+word layer (D501 route (3), the one D514 avoids). **Proposal**: `Implementation.NoCopy` gains the premise
+`∀ r ℓ → readReg (regs (floc fs₀)) r ≡ SV-Code ℓ → ⊥` (as `EntryLike`'s "no pointer"/"no literal" components, which
+exist to start the store invariants off). The claim stays about every run of the emitted image from the machine's
+start; `EntryLike` itself is unchanged (it is the arch layer's, read positionally). Alternative kept open: the word
+layer, without the premise.
