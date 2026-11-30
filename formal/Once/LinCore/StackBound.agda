@@ -33,6 +33,8 @@ open import Once.Type using (fits-int; fits-float)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Machine.SMPrimitives using (module InstrPrimitives)
+open import Once.CCC.Codegen.StackDepth using (kind; entry-k)
+open import Once.CCC.Codegen.RoomChecksFacts using (module NoFall)
 
 module Once.LinCore.StackBound {FS : FrameSemantics} where
 
@@ -42,6 +44,7 @@ open AllocState using (frame-slots; saved-frames)
 open LocState using (halted)
 open AbstractExec {FS} using (exec-abstract; exec-load-from-slot-with-value; exec-restore-input-with-value)
 open InstrPrimitives {FS} using (exec-abstract-preserves-saved)
+open NoFall {FS} using (FF; leaves?)
 
 ------------------------------------------------------------------------
 -- 1. A straight instruction keeps the frame's size
@@ -115,26 +118,26 @@ opm : Maybe AbstractInstr → Maybe ℕ
 opm nothing  = nothing
 opm (just i) = opens i
 
--- an instruction that does not fall through
+-- an instruction that does not fall through (a jump, a return, the leave:
+-- `RoomChecksFacts.NoFall`'s)
 stops : AbstractInstr → Bool
-stops (instr-ctrl (c-jmp _)) = true
-stops (instr-ctrl (c-ret _)) = true
-stops (instr-ctrl c-leave)   = true
-{-# CATCHALL #-}
-stops _                      = false
+stops = leaves?
 
-pick : Maybe ℕ → ℕ → ℕ
-pick (just b) _ = b
-pick nothing  g = g
+pickB : Maybe ℕ → ℕ → ℕ
+pickB (just b) _ = b
+pickB nothing  g = g
 
 zap : Maybe ℕ → ℕ → ℕ
 zap (just _) _ = 0
 zap nothing  g = g
 
--- the budget of the last opener strictly before `p`
+-- the budget of the last opener strictly before `p`, `g` if none
+Gf : ℕ → AbstractTrace → ℕ → ℕ
+Gf g prog zero    = g
+Gf g prog (suc p) = pickB (opm (fetch prog p)) (Gf g prog p)
+
 G : AbstractTrace → ℕ → ℕ
-G prog zero    = 0
-G prog (suc p) = pick (opm (fetch prog p)) (G prog p)
+G = Gf 0
 
 -- ★ the frame a state at `p` holds: 0 at an opener, else its segment's budget
 F : AbstractTrace → ℕ → ℕ
@@ -193,8 +196,8 @@ private
   zap-n : ∀ {m : Maybe ℕ} (g : ℕ) → m ≡ nothing → zap m g ≡ g
   zap-n g refl = refl
 
-  pick-n : ∀ {m : Maybe ℕ} (g : ℕ) → m ≡ nothing → pick m g ≡ g
-  pick-n g refl = refl
+  pickB-n : ∀ {m : Maybe ℕ} (g : ℕ) → m ≡ nothing → pickB m g ≡ g
+  pickB-n g refl = refl
 
   zap0 : ∀ (m : Maybe ℕ) → zap m 0 ≡ 0
   zap0 (just _) = refl
@@ -217,12 +220,9 @@ record Seg (prog : AbstractTrace) : Set where
   field
     -- the start is at 0 only
     start0  : ∀ p b r → fetch prog p ≡ just (instr-ctrl (c-start b r)) → p ≡ 0
-    -- nothing falls into an entry (`RunContext.GuardAt`'s form, `Emitted.em-guard`)
-    guard   : ∀ p (ℓ : EntryId) (bb : ℕ) → fetch prog p ≡ just (instr-ctrl (c-entry ℓ bb))
-            → Σ ℕ (λ q → (p ≡ suc q)
-                  × ((Σ LabelId (λ m → fetch prog q ≡ just (instr-ctrl (c-jmp m))))
-                     ⊎ (Σ ℕ (λ b → fetch prog q ≡ just (instr-ctrl (c-ret b))))
-                     ⊎ (fetch prog q ≡ just (instr-ctrl c-leave))))
+    -- nothing falls into an entry (`RoomChecksFacts.NoFall.FF`: what the room-checks
+    -- pass keeps of `Emitted.em-guard`)
+    guard   : FF prog
     -- a jump or a branch lands in its own segment
     jumps   : ∀ p n t → fetch prog p ≡ just (instr-ctrl (c-jmp n)) → find-label prog n ≡ just t → G prog t ≡ G prog p
     branches : ∀ p n t → fetch prog p ≡ just (instr-ctrl (c-branch-tag-zero n)) → find-label prog n ≡ just t → G prog t ≡ G prog p
@@ -254,16 +254,10 @@ module Steps (prog : AbstractTrace) (S : Seg prog) where
   next-closed : ∀ p i → fetch prog p ≡ just i → stops i ≡ false → opm (fetch prog (suc p)) ≡ nothing
   next-closed p i fe ns = go (fetch prog (suc p)) refl
     where
-      stop-at : ∀ q → p ≡ q
-              → ((Σ LabelId (λ m → fetch prog q ≡ just (instr-ctrl (c-jmp m))))
-                 ⊎ (Σ ℕ (λ b → fetch prog q ≡ just (instr-ctrl (c-ret b))))
-                 ⊎ (fetch prog q ≡ just (instr-ctrl c-leave))) → ⊥
-      stop-at q refl (inj₁ (m , e))        = t≢f (trans (cong stops (just-inj (trans (sym e) fe))) ns)
-      stop-at q refl (inj₂ (inj₁ (b , e))) = t≢f (trans (cong stops (just-inj (trans (sym e) fe))) ns)
-      stop-at q refl (inj₂ (inj₂ e))       = t≢f (trans (cong stops (just-inj (trans (sym e) fe))) ns)
-
       view : ∀ j → OpView j → fetch prog (suc p) ≡ just j → opens j ≡ nothing
-      view _ (ov-entry ℓ bb) e = let (q , sq , st) = guard (suc p) ℓ bb e in ⊥-elim (stop-at q (suc-inj sq) st)
+      view _ (ov-entry ℓ bb) e =
+        let (y , fy , ly) = guard p (instr-ctrl (c-entry ℓ bb)) e refl
+        in ⊥-elim (t≢f (trans (sym ly) (trans (cong stops (just-inj (trans (sym fy) fe))) ns)))
       view _ (ov-start b r)  e = ⊥-elim (suc≢0 (start0 (suc p) b r e))
         where suc≢0 : suc p ≡ 0 → ⊥
               suc≢0 ()
@@ -277,14 +271,14 @@ module Steps (prog : AbstractTrace) (S : Seg prog) where
   fall : ∀ p i → fetch prog p ≡ just i → opens i ≡ nothing → stops i ≡ false → F prog (suc p) ≡ F prog p
   fall p i fe on ns =
     trans (zap-n (G prog (suc p)) (next-closed p i fe ns))
-          (trans (pick-n (G prog p) at) (sym (zap-n (G prog p) at)))
+          (trans (pickB-n (G prog p) at) (sym (zap-n (G prog p) at)))
     where at : opm (fetch prog p) ≡ nothing
           at = trans (cong opm fe) on
 
   -- past an opener, its budget
   opened : ∀ p i b → fetch prog p ≡ just i → opens i ≡ just b → stops i ≡ false → F prog (suc p) ≡ b
   opened p i b fe ob ns =
-    trans (zap-n (G prog (suc p)) (next-closed p i fe ns)) (cong (λ m → pick m (G prog p)) (trans (cong opm fe) ob))
+    trans (zap-n (G prog (suc p)) (next-closed p i fe ns)) (cong (λ m → pickB m (G prog p)) (trans (cong opm fe) ob))
 
   -- at a label, its segment's budget
   at-label : ∀ t n → fetch prog t ≡ just (instr-ctrl (c-label n)) → F prog t ≡ G prog t
