@@ -279,3 +279,12 @@ module Spine {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
     copy-le sp n , Data.Nat.Properties.n<1+n _
   copy-sers {l = l-nat} (sp-cons {s = v} a sp) n s (there m) =
     case copy-sers sp n s m of λ where (le , lt) → le , Data.Nat.Properties.<-trans lt (Data.Nat.Properties.n<1+n _)
+  consSers-nil : ∀ {F} (l : LoopL F) i → consSers l (mmu i (nilV l)) ≡ []
+  consSers-nil l-list i = refl
+  consSers-nil l-nat  i = refl
+
+  consSers-rebuild : ∀ {F} (l : LoopL F) pre s → consSers l (rebuild l pre s) ≡ rsers l pre ++ consSers l s
+  consSers-rebuild l []              s = refl
+  consSers-rebuild l ((i , x) ∷ pre) s =
+    trans (consSers-rebuild l pre (mmu i (consV l x s)))
+      (trans (cong (rsers l pre ++_) (consSers-cons l i x s)) (sym (++-assoc (rsers l pre) (serial i ∷ []) (consSers l s))))
