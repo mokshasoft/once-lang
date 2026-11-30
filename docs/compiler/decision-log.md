@@ -26207,7 +26207,7 @@ invariants: `HeldI.copy-inv` (`copy-ok` + the frame rule's `post` on the leaf), 
 `Jumps.copy-cov`, `ImageAll.copy-ok`), `ImageSim.copyB` (a list's copy block is one `i-lcopy` leaf), `Keys`/`NoCell`
 over the switch's evidence. Measured (x86_64, one 8 MiB region): `compiler/test/copy-long-list.once` (a list of 150000
 used twice: a `dup`, then both counted) exits 224 in 0.04 s, 7 MB; 170000 runs; two lists of 200000 exceed the region's
-cells (the copy's only limit). Apex cone 896 modules.
+cells (the copy's only limit). The step before (19a03ffb2, a call per node) aborts at 50000 already (exit 134, 0.13 s). `tests/perf-compare.sh` against it: the corpus unchanged (112 programs, run median 1.00x, `.text` 1.00x, benchmarks equal), its one outlier `copy-long-list` (2.45x: the step before aborts partway). Apex cone 896 modules.
 
 **D514 (proposed, unattended; for the user's review) — plan 0.157 S2 step 8: `BoundedStack` and `NoCopy` by a
 STATIC REGION INVARIANT on the flat run; `NoLeak` by the word layer.** The plan says the three flat forms are each an
