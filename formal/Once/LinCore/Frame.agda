@@ -101,45 +101,45 @@ exchange-map : ∀ {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {G x n o t} 
 -- ★ The theorem.
 ------------------------------------------------------------------------
 
-private
-  -- one cell allocated at the counter, holding `V`
-  alloc1 : ∀ {h n A} {v : MV A} {r} k (V : Heap) → Pre h n v r
-         → OK (alloc (k , n) ∷ []) h × (∀ i → play (alloc (k , n) ∷ []) h i + V i ≡ h i + (δ (k , n) i + V i))
-  alloc1 {h} {n} k V pre = (((λ j e → above pre j (≤-reflexive (sym e))) , tt) , λ i → assoc (h i) (δ (k , n) i) (V i))
+-- (D513: exported, for `Borrow`)
+-- one cell allocated at the counter, holding `V`
+alloc1 : ∀ {h n A} {v : MV A} {r} k (V : Heap) → Pre h n v r
+       → OK (alloc (k , n) ∷ []) h × (∀ i → play (alloc (k , n) ∷ []) h i + V i ≡ h i + (δ (k , n) i + V i))
+alloc1 {h} {n} k V pre = (((λ j e → above pre j (≤-reflexive (sym e))) , tt) , λ i → assoc (h i) (δ (k , n) i) (V i))
 
-  -- the precondition after the first event freed cell `j`
-  pre-free : ∀ {h n A B} {v : MV A} {v′ : MV B} {r} j → Pre h n v r → (∀ i → step (free j) h i ≤ 1)
-           → (∀ i → cnt v′ i + r i ≤ step (free j) h i) → Pre (step (free j) h) n v′ r
-  pre-free {h} j pre le′ sb′ = record
-    { le1 = le′
-    ; above = λ i le → ≤0 (subst (step (free j) h i ≤_) (above pre i le) (m∸n≤m (h i) (δ j i)))
-    ; sub = sb′ }
+-- the precondition after the first event freed cell `j`
+pre-free : ∀ {h n A B} {v : MV A} {v′ : MV B} {r} j → Pre h n v r → (∀ i → step (free j) h i ≤ 1)
+         → (∀ i → cnt v′ i + r i ≤ step (free j) h i) → Pre (step (free j) h) n v′ r
+pre-free {h} j pre le′ sb′ = record
+  { le1 = le′
+  ; above = λ i le → ≤0 (subst (step (free j) h i ≤_) (above pre i le) (m∸n≤m (h i) (δ j i)))
+  ; sub = sb′ }
 
-  -- the left half of a pair, its right half in the frame
-  pre-l : ∀ {h n A B} {a : MV A} {c : MV B} {r} → Pre h n (mpair a c) r → Pre h n a (λ i → cnt c i + r i)
-  pre-l {h} {a = a} {c} {r} pre = record
-    { le1 = le1 pre ; above = above pre
-    ; sub = λ i → subst (_≤ h i) (assoc (cnt a i) (cnt c i) (r i)) (sub pre i) }
+-- the left half of a pair, its right half in the frame
+pre-l : ∀ {h n A B} {a : MV A} {c : MV B} {r} → Pre h n (mpair a c) r → Pre h n a (λ i → cnt c i + r i)
+pre-l {h} {a = a} {c} {r} pre = record
+  { le1 = le1 pre ; above = above pre
+  ; sub = λ i → subst (_≤ h i) (assoc (cnt a i) (cnt c i) (r i)) (sub pre i) }
 
-  -- then the right half, the left half's result in the frame
-  pre-r : ∀ {h n A B} {a′ : MV A} {c : MV B} {r} → Pre h n a′ (λ i → cnt c i + r i) → Pre h n c (λ i → cnt a′ i + r i)
-  pre-r {h} {a′ = a′} {c} {r} pre = record
-    { le1 = le1 pre ; above = above pre
-    ; sub = λ i → subst (_≤ h i) (sw (cnt a′ i) (cnt c i) (r i)) (sub pre i) }
-    where sw : ∀ A′ B R → A′ + (B + R) ≡ B + (A′ + R)
-          sw = solve-∀
+-- then the right half, the left half's result in the frame
+pre-r : ∀ {h n A B} {a′ : MV A} {c : MV B} {r} → Pre h n a′ (λ i → cnt c i + r i) → Pre h n c (λ i → cnt a′ i + r i)
+pre-r {h} {a′ = a′} {c} {r} pre = record
+  { le1 = le1 pre ; above = above pre
+  ; sub = λ i → subst (_≤ h i) (sw (cnt a′ i) (cnt c i) (r i)) (sub pre i) }
+  where sw : ∀ A′ B R → A′ + (B + R) ≡ B + (A′ + R)
+        sw = solve-∀
 
-  -- a reused cell in the frame, beside the node's contents
-  pre-reuse : ∀ {h n F} {j} {v : MV (LF∙ F (μt F))} {r} → Pre h n (mmu j v) r → Pre h n v (λ i → δ j i + r i)
-  pre-reuse {h} {j = j} {v} {r} pre = record
-    { le1 = le1 pre ; above = above pre
-    ; sub = λ i → subst (_≤ h i) (sw (δ j i) (cnt v i) (r i)) (sub pre i) }
-    where sw : ∀ D V R → (D + V) + R ≡ V + (D + R)
-          sw = solve-∀
+-- a reused cell in the frame, beside the node's contents
+pre-reuse : ∀ {h n F} {j} {v : MV (LF∙ F (μt F))} {r} → Pre h n (mmu j v) r → Pre h n v (λ i → δ j i + r i)
+pre-reuse {h} {j = j} {v} {r} pre = record
+  { le1 = le1 pre ; above = above pre
+  ; sub = λ i → subst (_≤ h i) (sw (δ j i) (cnt v i) (r i)) (sub pre i) }
+  where sw : ∀ D V R → (D + V) + R ≡ V + (D + R)
+        sw = solve-∀
 
-  -- a frame that grows keeps what is lent
-  lent-w : ∀ {C r : Heap} (K : Heap) → (∀ i → 1 ≤ C i → 1 ≤ r i) → ∀ i → 1 ≤ C i → 1 ≤ K i + r i
-  lent-w {r = r} K lent i p = ≤-trans (lent i p) (m≤n+m (r i) (K i))
+-- a frame that grows keeps what is lent
+lent-w : ∀ {C r : Heap} (K : Heap) → (∀ i → 1 ≤ C i → 1 ≤ r i) → ∀ i → 1 ≤ C i → 1 ≤ K i + r i
+lent-w {r = r} K lent i p = ≤-trans (lent i p) (m≤n+m (r i) (K i))
 
 -- the frame rule of a run on `v` lent `e`, as a fact (a sub-run's, handed to the rules below)
 Ex : ∀ {E A B} (e : MV E) (v : MV A) (n : ℕ) (o : Outcome B) (t : Trace) → Set
