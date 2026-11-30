@@ -726,6 +726,8 @@ module In (U : Univ) where
   IIn (loop c)       = CIn c
   -- ★ D498: a lent call through a code word is at a lent-called type (its closure has a lent entry)
   IIn (icallω {g = g} {A} {B}) = lct U (Fn many g A B) ≡ true
+  -- ★ D513: a list's copy loop only where the switch picks it
+  IIn (lcopy {F = F} l) = copyPick F ≡ just l
   {-# CATCHALL #-}
   IIn _              = ⊤
 

@@ -61,6 +61,7 @@ module Good (lc : LTy → Bool) where
   IC (loop c)    = CC c
   IC ccopy       = ⊥
   IC ncopy       = ⊥
+  IC (lcopy _)   = ⊥
   {-# CATCHALL #-}
   IC _           = ⊤
 

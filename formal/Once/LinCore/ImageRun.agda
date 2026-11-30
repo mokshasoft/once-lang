@@ -186,6 +186,13 @@ data StepI {T : Sh} : ∀ {sh U sh′ U′} → Codeᴵ sh U → Ret U T → Cfg
            → see es ≡ mnu i p
            → StepI (ncopy ⨾ k) r (es ∥ mone ∷ˢ os) n (tmp (tnew fsz) ∷ [])
                    (blockᴵ (ktrc (Coalg F S ⊗t S) (Nu F))) (frm {t = just _} k es os r) (vw (see es) []ᵉ ∥ mone ∷ˢ []ˢ) n
+  -- ★ D513: a list's copy in one step: `Values.copy`'s value, events and counter (the core's
+  -- `bcopy` leaf at the viewed list); only where the switch picks it
+  i-lcopy  : ∀ {Es F S U} {l : LoopL F} {k : Codeᴵ (μt F ∷ Es ∣ μt F ∷ S) U} {r : Ret U T}
+               {es : Slots (μt F ∷ Es)} {os : Stk S} {n}
+           → copyPick F ≡ just l
+           → StepI (lcopy l ⨾ k) r (es ∥ mone ∷ˢ os) n (proj₂ (proj₂ (copy (see es) n)))
+                   k r (es ∥ proj₁ (copy (see es) n) ∷ˢ os) (proj₁ (proj₂ (copy (see es) n)))
   i-cfree  : ∀ {Es kd g X A B S U} {c : Codeᴵ (Es ∣ One ∷ S) U} {r : Ret U T} {es : Slots Es} {i}
                {lam : Lam kd g X A B} {x : MV X} {os : Stk S} {n}
            → StepI (cfree ⨾ c) r (es ∥ mfn i lam x ∷ˢ os) n (tmp (tnew fsz) ∷ [])

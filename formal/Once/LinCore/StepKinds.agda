@@ -58,6 +58,7 @@ LocalI unpair       = ⊤
 LocalI pair         = ⊤
 LocalI swap         = ⊤
 LocalI (xchg _)     = ⊤
+LocalI (lcopy _)    = ⊤
 LocalI unit         = ⊤
 LocalI (prim ds g)  = NotOp g
 LocalI untag        = ⊤
@@ -259,6 +260,7 @@ module _ {ℓ : Level} {T : Sh} where
   covered-elim C st@i-pair        v = CoveredCases.loc C st v
   covered-elim C st@i-swap        v = CoveredCases.loc C st v
   covered-elim C st@(i-xchg _)    v = CoveredCases.loc C st v
+  covered-elim C (i-lcopy ())     v
   covered-elim C st@i-unit        v = CoveredCases.loc C st v
   covered-elim C st@(i-prim _)    (pc-loc v) = CoveredCases.loc C st v
   covered-elim C (i-prim run)     pc-op      = CoveredCases.op C run
@@ -370,6 +372,7 @@ module _ {ℓ : Level} {T : Sh} where
   local-elim C i-pair                    _ = LocalCases.pair′ C
   local-elim C i-swap                    _ = LocalCases.swap′ C
   local-elim C (i-xchg g)                _ = LocalCases.xchg′ C g
+  local-elim C (i-lcopy ())              _
   local-elim C i-unit                    _ = LocalCases.unit′ C
   local-elim C (i-prim run)              l = LocalCases.prim′ C run l
   local-elim C i-untag                   _ = LocalCases.untag′ C

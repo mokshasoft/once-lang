@@ -91,6 +91,7 @@ flatB = flat
 ------------------------------------------------------------------------
 
 open import Once.LinCore.MoveCode
+open import Once.LinCore.CopyLoop using (copyLoop; copyLabels)
 
 ------------------------------------------------------------------------
 -- 2. NAMES: a block by its index, its jump labels, its trampoline.
@@ -336,6 +337,11 @@ module Lowering (U : Univ)
   lowI φ j m (ccopy {Es} {S = S}) ev =
     restore-input (ws Es) ∷ addr-at 1 ∷ mov-to-input ∷ instr-save-closure-reg
     ∷ lea-slot (Tp φ S ∸ 1) ∷ mov-to-input ∷ load-from-slot (ws Es) ∷ instr-call-closure ∷ [] , m
+  -- ★ D513: a list's copy, the pointer-reversal loop (`CopyLoop`): the lent list's pointer in
+  -- the view's slot, the scratch below the stack (`b`, `peakI`), the copy into the top slot
+  lowI φ j m (lcopy {Es} {F} {S} l) ev =
+    let wL = wsz (LF∙ F (μt F))
+    in copyLoop (λ k → jl j (m + k)) (ws Es) (Tp φ S ∸ (4 + wL)) wL , m + copyLabels
   lowI φ j m (ncopy {Es} {S = S}) ev =
     restore-input (ws Es) ∷ addr-at 1 ∷ mov-to-input ∷ instr-save-closure-reg
     ∷ lea-slot (Tp φ S ∸ 1) ∷ mov-to-input ∷ load-from-slot (ws Es) ∷ instr-call-closure ∷ [] , m

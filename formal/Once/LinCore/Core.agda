@@ -642,6 +642,11 @@ loopL? ((H ⊗f K) ⊕f G) = nothing
 foldPick : (F : LF) → Maybe (LoopL F)
 foldPick F = loopL? F
 
+-- ★ D513: which copies compile to the copy loop (`Image.lcopy`, its flat code `CopyLoop`, proved
+-- by `CopyLoopAll.copy-all`). THE SWITCH: nothing until the step's proof is wired (then `loopL? F`)
+copyPick : (F : LF) → Maybe (LoopL F)
+copyPick F = nothing
+
 -- ★ D496: the coalgebra OWNED into the layer: a seed position takes it, a
 -- constant frees it, a sum distributes it; a product gives it to the side
 -- with seed positions (the right if it has some) and lends it to the other,

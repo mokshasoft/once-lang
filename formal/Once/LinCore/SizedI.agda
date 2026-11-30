@@ -90,6 +90,7 @@ ws-stepI i-icall (we , (wf , wo)) wr = (tt , (wf , tt)) , (we , (wo , wr))
 ws-stepI (i-icallω {es = es} _) (we , (wa , wo)) wr = ((ws-see es we , tt) , (wa , tt)) , (we , (wo , wr))
 ws-stepI i-iobs (we , (wn , wo)) wr = (tt , (wn , tt)) , (we , (wo , wr))
 ws-stepI (i-ccopy {es = es} _) (we , (_ , wo)) wr = ((ws-see es we , tt) , (tt , tt)) , (we , (wo , wr))
+ws-stepI (i-lcopy ()) w wr
 ws-stepI (i-ncopy {es = es} _) (we , (_ , wo)) wr = ((ws-see es we , tt) , (tt , tt)) , (we , (wo , wr))
 ws-stepI i-cfree (we , (wf , wo)) wr = (tt , (wf , tt)) , (we , (wo , wr))
 ws-stepI i-nfree (we , (wn , wo)) wr = (tt , (wn , tt)) , (we , (wo , wr))

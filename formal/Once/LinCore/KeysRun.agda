@@ -169,6 +169,7 @@ module Keep (U : Univ) where
          → StepI c r m n t c′ r′ m′ n′ → CIn c → RIn r → MIn m → CIn c′ × RIn r′ × MIn m′
     keep (i-shuffle s) (_ , ck) R M = ck , R , pw-shuffle vinAt s M
     keep (i-xchg {e = e} (xg {v = v} {w = w})) (_ , ck) R (E , a , b , os) = ck , R , E , vin-subst (sym e) w b , vin-subst e v a , os
+    keep (i-lcopy ()) c R M
     keep (i-prim run) (p , ck) R (E , v , os)   = ck , R , E , prim-in run p v , os
     keep (i-opend _) (_ , ck) R (E , v , os)    = tt , R , E , os
     -- (D480: the one-shot closure of the owned body: its body's key, the owned one)

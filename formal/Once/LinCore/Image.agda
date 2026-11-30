@@ -164,6 +164,9 @@ data Insᴵ : Sh → Sh → Set where
   iobs    : ∀ {Γ} (ds : Defs Γ) {Es F S} → Insᴵ (Es ∣ Nu F ∷ S) (Es ∣ LF∙ F (Nu F) ∷ S)
   ccopy   : ∀ {Es k g A B S} → Insᴵ (Fn k g A B ∷ Es ∣ One ∷ S) (Fn k g A B ∷ Es ∣ Fn k g A B ∷ S)
   ncopy   : ∀ {Es F S} → Insᴵ (Nu F ∷ Es ∣ One ∷ S) (Nu F ∷ Es ∣ Nu F ∷ S)
+  -- ★ D513: the viewed LIST copied in one step (a layer of `LoopL`); its flat code the
+  -- pointer-reversal loop (`CopyLoop`): between image steps the lent list is as it was
+  lcopy   : ∀ {Es F S} → LoopL F → Insᴵ (μt F ∷ Es ∣ One ∷ S) (μt F ∷ Es ∣ μt F ∷ S)
   cfree   : ∀ {Es k g A B S} → Insᴵ (Es ∣ Fn k g A B ∷ S) (Es ∣ One ∷ S)
   nfree   : ∀ {Es F S} → Insᴵ (Es ∣ Nu F ∷ S) (Es ∣ One ∷ S)
   -- ★ a trampoline's cell part (D436): a one-shot closure's environment out
@@ -284,13 +287,19 @@ travᴵ ds F alg (G ⊗f H) k = unpair ⨾ travᴵ ds F alg G (swap ⨾ travᴵ 
 
 -- a COPY of the viewed value, by its type: what a cell holds first, then
 -- the cell (`Events.copy`, post-order)
+-- ★ D513: a μ's copy: a list's one step where the switch picks it (`Core.copyPick`), else
+-- the node's layer copied (a call) and a fresh node built
+copyμ : ∀ F → Maybe (LoopL F) → Block (bsig (just (μt F)) One (μt F))
+copyμ F (just l) = lcopy l ⨾ end
+copyμ F nothing  = eoutq ⨾ call (kcopy (LF∙ F (μt F))) ⨾ epop ⨾ prim ε lIn ⨾ end
+
 copyᴵ : ∀ A → Block (bsig (just A) One A)
 copyᴵ One          = end
 copyᴵ Zero         = stuck ⨾ end
 copyᴵ (A ⊗t B)     = efst ⨾ call (kcopy A) ⨾ epop ⨾ unit ⨾ esnd ⨾ call (kcopy B) ⨾ epop ⨾ swap ⨾ pair ⨾ end
 copyᴵ (A ⊕t B)     = ecase (call (kcopy A) ⨾ epop ⨾ prim ε linl ⨾ end) (call (kcopy B) ⨾ epop ⨾ prim ε linr ⨾ end)
 copyᴵ (Bt b)       = eword ⨾ end
-copyᴵ (μt F)       = eoutq ⨾ call (kcopy (LF∙ F (μt F))) ⨾ epop ⨾ prim ε lIn ⨾ end
+copyᴵ (μt F)       = copyμ F (copyPick F)
 copyᴵ (Ct l X)     = eapp ⨾ call (kcopy X) ⨾ epop ⨾ tag₁ ⨾ end
 copyᴵ (Fn k g A B) = ccopy ⨾ end
 copyᴵ (Nu F)       = ncopy ⨾ end

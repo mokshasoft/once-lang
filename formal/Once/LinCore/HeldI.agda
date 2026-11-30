@@ -316,6 +316,7 @@ inv-stepH (i-icall {es = es} {i = j} {x = x} {a} {os}) inv = enter-inv nothing e
 inv-stepH (i-icallω {es = es} {a = a} {os} eq) inv = enter-inv (just _) es a os inv
 inv-stepH (i-iobs {es = es} {os = os}) inv = enter-inv nothing es _ os inv
 inv-stepH (i-ccopy {es = es} {os = os} eq) inv = enter-inv (just _) es mone os inv
+inv-stepH (i-lcopy ()) inv
 inv-stepH (i-ncopy {es = es} {os = os} eq) inv = enter-inv (just _) es mone os inv
 inv-stepH (i-cfree {es = es} {os = os}) inv = enter-inv nothing es _ os inv
 inv-stepH (i-nfree {es = es} {os = os}) inv = enter-inv nothing es _ os inv
