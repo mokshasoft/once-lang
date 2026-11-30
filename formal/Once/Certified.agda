@@ -95,6 +95,9 @@ open import Once.Inspect.Proof using (VerifiedInspector; verifiedInspector)
 open import Once.Extract.Names.Proof using (VerifiedLoader; verifiedLoader)
 open import Once.Adequacy.SpecCheck using (VerifiedChecker; verifiedChecker)
 open import Once.Implementation using (NoLeak; NoCopy; BoundedStack)
+import Once.LinCore.StackApex
+import Once.LinCore.StackBound
+open import Data.Product using (_,_; proj₁; proj₂)
 
 -- The correctness theorem, on the Spec (plan 0.121, D332): the compiler's own
 -- (`Compile.correctᵈ`, over its working language) carried to the Spec's source,
@@ -124,6 +127,25 @@ record CertifiedBuild : Set₁ where
     -- `once check` accepts exactly the sources the Spec types as a module,
     -- libraries included (`Spec.Source._⊢ᴹ_`, D355)
     checker     : VerifiedChecker
+    -- the stack never slowly grows: at every step of every run of the emitted
+    -- image the frames in use are a static function of where the run is
+    -- (`Implementation.BoundedStack`, plan 0.157 D502, D514)
+    bounded-stack : BoundedStack
+
+-- Plan 0.157 D502 (the user's) — THE STACK NEVER SLOWLY GROWS, PROVED (D514):
+-- at every step the stack in use is exactly the active calls' frames, each a
+-- static size of the point it is at. `F` is the budget of the segment the pc is
+-- in (0 at an entry, which reserves), and every flat instruction keeps the frames
+-- at `F` or halts (`LinCore.StackBound`); the emitted image has segments: jumps
+-- stay in their block, nothing falls into an entry, no frame moves
+-- (`LinCore.StackImage`, across the room checks: `LinCore.StackTag`).
+once-bounded-stack : BoundedStack
+once-bounded-stack FS m srcs _ pm _ =
+  Once.LinCore.StackBound.F {FS} SA.P ,
+  λ fs₀ el z k h →
+    let I = SA.bounded fs₀ (proj₁ el) z (proj₁ (proj₂ (proj₂ (proj₂ el)))) (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ el))))) k h
+    in record { current = Once.LinCore.StackBound.Inv.cur I ; saved = Once.LinCore.StackBound.Inv.svd I }
+  where module SA = Once.LinCore.StackApex.At FS srcs pm
 
 -- plan 0.135 S5 — UNCONDITIONAL AGAIN, AND NOT VACUOUS ON THIS ACCOUNT.
 --
@@ -147,6 +169,7 @@ once-certified = record
   ; inspector   = verifiedInspector
   ; loader      = verifiedLoader
   ; checker     = verifiedChecker
+  ; bounded-stack = once-bounded-stack
   }
 
 -- Plan 0.123 B.0 — THE SECOND CLAIM, STATED AND OWED: the compiler emits no
@@ -174,10 +197,3 @@ import Once.LinCore.NoCopyImage
 
 once-no-copy : Set₁
 once-no-copy = NoCopy
-
--- Plan 0.157 D502 (the user's) — THE STACK NEVER SLOWLY GROWS
--- (`Implementation.BoundedStack`: at every step the stack in use is exactly the
--- active calls' frames, each a static size of the point it is at). Stated and
--- owed, beside `NoLeak` and `NoCopy` (plan 0.157 S2 step 8, the flat forms).
-once-bounded-stack : Set₁
-once-bounded-stack = BoundedStack

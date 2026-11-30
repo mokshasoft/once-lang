@@ -26224,3 +26224,19 @@ call-closed set of D501 route (1)" (calls and code words only name such keys). `
 every live block), so it stays on the word layer, each simulation exposing its intermediate states. Statements
 unchanged; only the route. (A deviation from the plan's wording, principled: the claims are about control, and control
 is static here.)
+
+**D514 as built: `BoundedStack` PROVED (2026-11-30)** — `CertifiedBuild.bounded-stack`. `F prog p` is a scan of the
+program: 0 at an opener (`c-entry`, `c-start`: a call enters an empty frame, the opener reserves), else `G` — the budget
+of the last opener before `p`. `LinCore.StackBound`: the invariant (current frame `F pc`, each saved frame `F` of its
+pending return) is kept or the run halts, one case per flat instruction (`Steps.step`: a straight step keeps
+`frame-slots` — `slots-ea` — and the saved frames; a call lands on an entry; an opener reserves; a return restores; a
+jump or branch lands where `G` is its own), so `bounded` from a start state at every non-halted step. The program owes
+`Seg`: the start at 0 only; nothing falls into an entry (`NoFall.FF`); jumps and branches stay in their segment; no
+frame op. `LinCore.StackTag`: `Seg (room-checks t)` from `t`'s facts — the checks open nothing and name no label, so
+the scan, the start's place, the frame-free code and the guard cross the pass (`back-room`: every non-check of the
+checked image is `t`'s at `φ`; `G-room`; `FF-room`); jumps by TAGS: every label, jump or branch naming block `j`'s
+label stands where `G` is `Bud j` (composes over `++`, a segment's code with no opener and its block's names has
+them, a trampoline names nothing), so a jump and its label's place have the same `G` (label uniqueness NOT needed:
+`jl-inj` on the two tags). `LinCore.StackImage`: the image's tags (the start's code `j₀`, each block's code `j`:
+`LabelsI.blockOk`, `Jumps.lowC-cov`; no opener in a code: `Ok.ne` + `EmittableI`); `StackApex` at `EmittedImage`;
+`Certified` packs `Run.FramesAt`. Modules: StackBound 10 s, StackTag 10 s, StackImage 18 s, StackApex 21 s.
