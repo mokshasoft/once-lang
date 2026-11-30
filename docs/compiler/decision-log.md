@@ -26276,3 +26276,35 @@ owned data in the input's own cells, `kfree`/`kcopy` in place, a borrowed fold b
 the lowerings those simulations cover; building the facility first would thread it through code about to be
 replaced. So: S3's in-place work next (with stage 2), the flat `NoCopy`/`NoLeak` over the final lowerings, then S5.
 `BoundedStack` is done (D514, control only). The plan's "done when" is unchanged (both flat forms are owed).
+
+**D517 (decided by the user, 2026-11-30) — DATA-DEEP RECURSION OFF THE STACK BY THE ALGEBRA'S SHAPE; PERFORMANCE
+FIRST; NO NEW FOLDS IN THE LANGUAGE.** Replaces D503's later-stage wording ("trees by pointer reversal — a free by
+rotating the tree in place") and S3's "a fold over borrowed data by a heap worklist". The user: performance is
+_very_ important here, the reason to move away from recursion and per-layer heap; a heap chunk per cata would be
+acceptable, a heap cell per layer not; the solution must fit S3's in-place writes of linear data; parity with C on
+stack, heap and time is the target, measured after it is built.
+Measured first (a C prototype, balanced binary tree of 8.4M cells, a fold needing each pending child result and a
+free, best of 7, ns per cell, cells in order / scattered): native recursion 5.9/37 (fold), 5.2/32 (free); an
+explicit stack in one chunk 6.2/43, 7.1/42; pointer reversal 10.0/52, 10.5/53; rotation free 7.4/56. Reversal pays
+two writes per link and an index decode per return: 1.4–2× recursion; the explicit stack is within 5–35% (call/ret
+prediction and registers), untuned. A cata is a right fold: a general algebra needs its children's results, so
+the pending level per node is inherent for a node with two or more recursive positions (C recurses there too); a
+doubly linked list or parent pointers do not remove a pass, cost a word per cell for life and break ownership.
+The decision: no new fold forms in the language (an accumulator fold or a cata into a function type stays a later
+question); the compiler picks the lowering from the ALGEBRA'S SHAPE (as D507, D511, D513 began):
+1. **Destination passing** for an algebra that stores a recursive result in a field of the cell it builds (copy,
+   map-like catas; "tail recursion modulo cons"): one forward pass, the new cell allocated with its recursive
+   field a hole the loop continues into; no stack, no reversal, the input only read when borrowed. Over owned
+   data with S3's reuse the same pass overwrites each cell in place. This covers a list completely (it replaces
+   D513's reversal copy when built) and one recursive position of each tree node.
+2. **The traversal region** for the other recursive positions: one region reserved at the start (its size a
+   compile setting; folds nest on it, an inner one above the outer's entries), an explicit stack of statically
+   sized entries (node, visit index, pending results), tuned (the top entry in registers, entries per tag). No
+   allocation, not even per cata. Pending results live in the entry, so an owned cell is free to be overwritten
+   in place as soon as its children are done.
+3. **Pointer reversal as the fallback** when the region is full (the visit index in the tag word of the innermost
+   sum above the position: in an inhabited layer every recursive position lies under a sum, or the μ is empty):
+   a free never allocates and never fails (D502, D503's rejection of a free that allocates kept); a copy reverses
+   in its OUTPUT, never the borrowed input. The region's size then changes speed only, never correctness.
+After it is built: compare against C on stack, heap and time (the same programs, hand-written C), and find where
+the remaining gap is (traversal or general code generation: frame slots, trampolines).
