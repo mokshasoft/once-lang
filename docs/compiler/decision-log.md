@@ -26208,3 +26208,19 @@ invariants: `HeldI.copy-inv` (`copy-ok` + the frame rule's `post` on the leaf), 
 over the switch's evidence. Measured (x86_64, one 8 MiB region): `compiler/test/copy-long-list.once` (a list of 150000
 used twice: a `dup`, then both counted) exits 224 in 0.04 s, 7 MB; 170000 runs; two lists of 200000 exceed the region's
 cells (the copy's only limit). Apex cone 896 modules.
+
+**D514 (proposed, unattended; for the user's review) — plan 0.157 S2 step 8: `BoundedStack` and `NoCopy` by a
+STATIC REGION INVARIANT on the flat run; `NoLeak` by the word layer.** The plan says the three flat forms are each an
+image-level invariant carried by the word layer. Two of them are about CONTROL only — where the pc is, which frames
+exist, which entries run — and the emitted image fixes that statically: each block is a contiguous code region that
+begins with its entry (whose budget is the block's frame size), its jumps and branches target labels of the same block
+(`Jumps.Cov`, `LabelsC`), its calls target the entries of keys (`ImageSyms`), and it ends in a return. So: an invariant
+on flat states — the pc inside a block's region, `frame-slots` that block's budget, each saved frame its pending
+return's block's budget, every pending return inside a block — preserved by EVERY flat instruction, the proof one case
+per instruction kind (about thirty), independent of the image's simulation lemmas. It holds at every flat step, the
+ones inside an image step's lowering included, which the word layer's `FlatSteps` do not expose. `BoundedStack`'s `F`
+is "the budget of the block whose region holds the pc"; `NoCopy` adds "every block a run can be in is a key of the
+call-closed set of D501 route (1)" (calls and code words only name such keys). `NoLeak` needs data (reachability of
+every live block), so it stays on the word layer, each simulation exposing its intermediate states. Statements
+unchanged; only the route. (A deviation from the plan's wording, principled: the claims are about control, and control
+is static here.)
