@@ -20,6 +20,8 @@ module Once.LinCore.CopyLoop where
 
 open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _⊔_)
 open import Data.List using (List; []; _∷_; _++_)
+open import Data.List.Properties using (++-assoc)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; cong)
 open import Once.CCC.Label using (LabelId)
 open import Once.CCC.Machine.SMCore
   using ( AbstractTrace; instr-ctrl; c-label; c-jmp; c-branch-tag-zero; store-at-slot; restore-input
@@ -56,38 +58,43 @@ module Pieces (b wL : ℕ) where
   br : ℕ → LabelId → AbstractTrace
   br x L = restore-input x ∷ instr-ctrl (c-branch-tag-zero L) ∷ []
 
-  -- the head (a cons): marked by tag 0, the chain's top; the cursor its link
-  head : AbstractTrace
-  head = rd c ++ mvSS c p 1 ++ mvSS q c 1 ++ tag 0 ++ wr p
+  -- ★ a round down (label 0): the cursor's link turned to the chain, the cursor onto the chain
+  downB : (ℕ → LabelId) → AbstractTrace
+  downB L = instr-ctrl (c-label (L 0)) ∷ br c (L 1) ++ rd c ++ mvSS q t 1 ++ mvSS p q 1 ++ mvSS c p 1 ++ mvSS t c 1
+            ++ wr p ++ instr-ctrl (c-jmp (L 0)) ∷ []
 
-  -- a step down: the cursor's link turned to the chain, the cursor onto the chain
-  down : AbstractTrace
-  down = rd c ++ mvSS q t 1 ++ mvSS p q 1 ++ mvSS c p 1 ++ mvSS t c 1 ++ wr p
+  -- ★ a round back (label 2): the chain's top's link restored to the cursor, its copy built
+  backB : (ℕ → LabelId) → AbstractTrace
+  backB L = instr-ctrl (c-label (L 2)) ∷ br p (L 3) ++ rd p ++ mvSS q t 1 ++ mvSS c q 1 ++ mvSS p c 1 ++ mvSS t p 1
+            ++ wr c ++ mvSS a q 1 ++ new ++ instr-ctrl (c-jmp (L 2)) ∷ []
 
-  -- a step back: the chain's top's link restored to the cursor, its copy built
-  back : AbstractTrace
-  back = rd p ++ mvSS q t 1 ++ mvSS c q 1 ++ mvSS p c 1 ++ mvSS t p 1 ++ wr c ++ mvSS a q 1 ++ new
+-- code as a list of pieces, joined onto a continuation
+cat : List AbstractTrace → AbstractTrace → AbstractTrace
+cat []       K = K
+cat (P ∷ Ps) K = P ++ cat Ps K
 
-  -- the head, last: its tag and link restored, its copy built
-  last : AbstractTrace
-  last = rd p ++ tag 1 ++ mvSS c q 1 ++ wr p ++ mvSS a q 1 ++ new
+cat-++ : ∀ Ps K → cat Ps [] ++ K ≡ cat Ps K
+cat-++ []       K = refl
+cat-++ (P ∷ Ps) K = trans (++-assoc P (cat Ps []) K) (cong (P ++_) (cat-++ Ps K))
 
--- ★ the copy of the list `e`'s slot points at, into slot `a`; labels `L 0 … L 5`
-copyLoop : (ℕ → LabelId) → (e b wL : ℕ) → AbstractTrace
-copyLoop L e b wL =
-  mvSS e c 1 ++ br c (L 4)
-  ++ head
-  ++ instr-ctrl (c-label (L 0)) ∷ br c (L 1)
-  ++ down ++ instr-ctrl (c-jmp (L 0)) ∷ []
-  ++ instr-ctrl (c-label (L 1)) ∷ rd c ++ new
-  ++ instr-ctrl (c-label (L 2)) ∷ br p (L 3)
-  ++ back ++ instr-ctrl (c-jmp (L 2)) ∷ []
-  ++ instr-ctrl (c-label (L 3)) ∷ last ++ instr-ctrl (c-jmp (L 5)) ∷ []
-  ++ instr-ctrl (c-label (L 4)) ∷ rd c ++ new
-  ++ instr-ctrl (c-label (L 5)) ∷ []
+-- ★ the pieces: the entry (the head marked by tag 0), the round down (label 0), the bottom (1),
+-- the round back (2), the last (3), the empty list (4), the end (5)
+copyPieces : (ℕ → LabelId) → (e b wL : ℕ) → List AbstractTrace
+copyPieces L e b wL =
+  mvSS e c 1 ∷ br c (L 4) ∷ rd c ∷ mvSS c p 1 ∷ mvSS q c 1 ∷ tag 0 ∷ wr p
+  ∷ downB L
+  ∷ (instr-ctrl (c-label (L 1)) ∷ []) ∷ rd c ∷ new
+  ∷ backB L
+  ∷ (instr-ctrl (c-label (L 3)) ∷ []) ∷ rd p ∷ tag 1 ∷ mvSS c q 1 ∷ wr p ∷ mvSS a q 1 ∷ new
+  ∷ (instr-ctrl (c-jmp (L 5)) ∷ instr-ctrl (c-label (L 4)) ∷ []) ∷ rd c ∷ new
+  ∷ (instr-ctrl (c-label (L 5)) ∷ []) ∷ []
   where
     open Slots b wL
     open Pieces b wL
+
+-- ★ the copy of the list `e`'s slot points at, into slot `a`; labels `L 0 … L 5`
+copyLoop : (ℕ → LabelId) → (e b wL : ℕ) → AbstractTrace
+copyLoop L e b wL = cat (copyPieces L e b wL) []
 
 -- its labels
 copyLabels : ℕ

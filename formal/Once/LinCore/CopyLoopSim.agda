@@ -194,8 +194,7 @@ module Rounds {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b 
   ----------------------------------------------------------------------
 
   Down : AbstractTrace
-  Down = instr-ctrl (c-label (L 0)) ∷ br c (L 1) ++ rd c ++ mvSS q t 1 ++ mvSS p q 1 ++ mvSS c p 1 ++ mvSS t c 1
-         ++ wr p ++ instr-ctrl (c-jmp (L 0)) ∷ []
+  Down = downB L
 
   down-it : ∀ (fs : FlatState) {o₀ i j x} {ws : W}
           → Seg prog (fpc fs) Down → find-label prog (L 0) ≡ just o₀

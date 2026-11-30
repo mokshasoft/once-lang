@@ -70,8 +70,7 @@ module Back {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
   open Same
 
   Back : AbstractTrace
-  Back = instr-ctrl (c-label (L 2)) ∷ br p (L 3) ++ rd p ++ mvSS q t 1 ++ mvSS c q 1 ++ mvSS p c 1 ++ mvSS t p 1
-         ++ wr c ++ mvSS a q 1 ++ new ++ instr-ctrl (c-jmp (L 2)) ∷ []
+  Back = backB L
 
   back-it : ∀ (fs : FlatState) {o₂ i j x} {wc wa : W}
           → Seg prog (fpc fs) Back → find-label prog (L 2) ≡ just o₂
