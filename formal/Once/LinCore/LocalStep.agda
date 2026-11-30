@@ -285,6 +285,7 @@ module Steps {FS : FrameSemantics} (U : Univ)
     ; pair′    = λ s → record { sub = next s ; carry = λ P x → x }
     ; swap′    = λ s → record { sub = next s ; carry = λ P x → x }
     ; xchg′    = λ _ s → record { sub = next s ; carry = λ P x → x }
+    ; lcopy′   = λ _ s → record { sub = next s ; carry = λ P x → x }
     ; unit′    = λ s → record { sub = next s ; carry = λ P x → x }
     ; prim′    = λ _ _ s → record { sub = next s ; carry = λ P x → x }
     ; untag′   = λ s → record { sub = next s ; carry = λ P x → x }
@@ -342,6 +343,9 @@ module Steps {FS : FrameSemantics} (U : Univ)
     ; pair′    = λ _ s H nx fr → out00 (st-pair s H) nx
     ; swap′    = λ _ s H nx fr → out00 (st-swap s H) nx
     ; xchg′    = λ g _ s H nx fr → xchg-step s g H nx fr
+    -- (D513: off while the switch is — `copyPick F ≡ just l` empty; the step's flat proof is
+    -- CopyLoopAll.copy-all, wired here when the switch flips)
+    ; lcopy′   = λ ()
     ; unit′    = λ _ s H nx fr → out00 (st-unit s H) nx
     ; prim′    = λ run no _ s H nx fr → prim-step s ld run no H nx fr
     ; untag′   = λ _ s H nx fr → out00 (st-untag s H) nx

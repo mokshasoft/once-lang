@@ -109,7 +109,7 @@ step-covered (i-eapp _) = tt
 step-covered (i-eword _) = tt
 step-covered (i-icallω _) = tt
 step-covered (i-ccopy _) = tt
-step-covered (i-lcopy ())
+step-covered (i-lcopy _) = tt
 step-covered (i-ncopy _) = tt
 step-covered (i-openω _) = tt
 step-covered (i-copen _) = tt

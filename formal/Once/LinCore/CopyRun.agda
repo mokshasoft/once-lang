@@ -165,7 +165,7 @@ module Keep′ (U : Univ) where
         → StepI c r m n t c′ r′ m′ n′ → CIn c → CC c → RC r → MC m → CC c′ × RC r′ × MC m′
   keep′ (i-shuffle s) K (_ , ck) R M = ck , R , pw-shuffle vcAt s M
   keep′ (i-xchg {e = e} (xg {v = v} {w = w})) K (_ , ck) R (E , a , b , os) = ck , R , E , vc-subst (sym e) w b , vc-subst e v a , os
-  keep′ (i-lcopy ()) K c R M
+  keep′ (i-lcopy _) K (() , _) R M
   keep′ (i-prim run) (p , _) ((d , c) , ck) R (E , v , os) = ck , R , E , prim-c run p d c v , os
   keep′ (i-opend _) K (_ , ck) R (E , v , os)    = tt , R , E , os
   keep′ (i-oncify {lam = cω ds b γ}) K (_ , ck) R (E , (((d , c) , vx) , va) , os) =

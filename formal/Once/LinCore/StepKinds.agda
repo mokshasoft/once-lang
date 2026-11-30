@@ -20,6 +20,7 @@ open import Data.Empty using (⊥)
 open import Data.Unit using (⊤; tt)
 open import Data.List using ([]; _∷_)
 open import Data.Sum using (inj₁; inj₂)
+open import Data.Maybe using (just)
 open import Relation.Binary.PropositionalEquality using (_≡_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
@@ -260,7 +261,7 @@ module _ {ℓ : Level} {T : Sh} where
   covered-elim C st@i-pair        v = CoveredCases.loc C st v
   covered-elim C st@i-swap        v = CoveredCases.loc C st v
   covered-elim C st@(i-xchg _)    v = CoveredCases.loc C st v
-  covered-elim C (i-lcopy ())     v
+  covered-elim C st@(i-lcopy _)   v = CoveredCases.loc C st v
   covered-elim C st@i-unit        v = CoveredCases.loc C st v
   covered-elim C st@(i-prim _)    (pc-loc v) = CoveredCases.loc C st v
   covered-elim C (i-prim run)     pc-op      = CoveredCases.op C run
@@ -313,6 +314,10 @@ module _ {ℓ : Level} {T : Sh} where
       xchg′ : ∀ {Es F L S U} {e : LF∙ F (μt F) ≡ L} {k : Codeᴵ (Es ∣ μt F ∷ L ∷ S) U} {r : Ret U T} {es : Slots Es}
                 {x x′ : MV (μt F)} {a a′ : MV L} {os : Stk S} {n} (g : Xchg e x a x′ a′)
             → P (i-xchg {k = k} {r = r} {es = es} {os = os} {n = n} g)
+      -- (D513: a list's copy, one step)
+      lcopy′ : ∀ {Es F S U} {l : LoopL F} {k : Codeᴵ (μt F ∷ Es ∣ μt F ∷ S) U} {r : Ret U T} {es : Slots (μt F ∷ Es)}
+                 {os : Stk S} {n} (g : copyPick F ≡ just l)
+             → P (i-lcopy {l = l} {k = k} {r = r} {es = es} {os = os} {n = n} g)
       unit′ : ∀ {Es S U} {k : Codeᴵ (Es ∣ One ∷ S) U} {r : Ret U T} {es : Slots Es} {os : Stk S} {n}
             → P (i-shuffle {k = k} {r = r} {n = n} (sh-unit {es = es} {os = os}))
       prim′ : ∀ {Γ} {ds : Defs Γ} {Es A B S U} {g : LTm Γ A B} {k : Codeᴵ (Es ∣ B ∷ S) U} {r : Ret U T} {es : Slots Es}
@@ -372,7 +377,7 @@ module _ {ℓ : Level} {T : Sh} where
   local-elim C i-pair                    _ = LocalCases.pair′ C
   local-elim C i-swap                    _ = LocalCases.swap′ C
   local-elim C (i-xchg g)                _ = LocalCases.xchg′ C g
-  local-elim C (i-lcopy ())              _
+  local-elim C (i-lcopy g)               _ = LocalCases.lcopy′ C g
   local-elim C i-unit                    _ = LocalCases.unit′ C
   local-elim C (i-prim run)              l = LocalCases.prim′ C run l
   local-elim C i-untag                   _ = LocalCases.untag′ C

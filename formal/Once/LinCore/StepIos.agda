@@ -32,9 +32,9 @@ module Once.LinCore.StepIos
 open import Once.LinCore.Core fmt using (Defs; FS; LTm; One; module Defs)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
 open import Once.IR.Semantics.Trace using (T)
-open import Once.LinCore.Events fmt ans bw using (Run; r-move; r-leaf; leaf-ios; ds; gives; ios; ios-freeAll; ios-weave; r-app; r-case₁; r-case₂; r-cata; r-cata-reuse; r-clo; r-const; r-ev; r-id; r-inl; r-inr; r-iter; r-lend; r-lift; r-nout; r-op; r-swap; r-dist₁; r-dist₂; r-tmp; r-α; r-α⁻; r-λ; r-λ⁻; r-ρ; r-ρ⁻; r-∘; r-⊗; Γ; module Run)
+open import Once.LinCore.Events fmt ans bw using (Run; r-move; r-leaf; leaf-ios; ds; gives; ios; ios-freeAll; ios-weave; ios-mem; copy-mem; r-app; r-case₁; r-case₂; r-cata; r-cata-reuse; r-clo; r-const; r-ev; r-id; r-inl; r-inr; r-iter; r-lend; r-lift; r-nout; r-op; r-swap; r-dist₁; r-dist₂; r-tmp; r-α; r-α⁻; r-λ; r-λ⁻; r-ρ; r-ρ⁻; r-∘; r-⊗; Γ; module Run)
 open import Once.LinCore.Values fmt bw using (MV; Trace; mone; module MV)
-open import Once.LinCore.Code fmt bw using (Cfg; _∣_)
+open import Once.LinCore.Code fmt bw using (Cfg; _∣_; see)
 open import Once.LinCore.Image fmt bw using (Codeᴵ; _⨾_; prim)
 open import Once.LinCore.ImageRun fmt ans bw using (Ret; StepI; i-shuffle; shuffle-quiet; i-call; i-case₁; i-case₂; i-ccopy; i-lcopy; i-cfree; i-copen; i-copenν; i-eapp; i-ecase₁; i-ecase₂; i-efst; i-elend; i-elift; i-eout; i-eoutq; i-epop; i-esnd; i-eunlend; i-eword; i-fopen; i-fopenν; i-icall; i-icallω; i-oncify; i-iobs; i-loop; i-ncopy; i-nfree; i-nopen; i-open1; i-opend; i-openω; i-pair; i-prim; i-reclose; i-recloseν; i-ret; i-reti; i-swap; i-xchg; i-tag₁; i-unit; i-unpair; i-untag; i-untag₁; module Ret; module StepI)
 open import Once.LinCore.Keys fmt bw using (Univ; module In; module Program)
@@ -111,7 +111,7 @@ module IosG {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   straight-ios (i-ecase₂ _) _ _ = refl
   straight-ios (i-icallω _) _ _ = refl
   straight-ios (i-ccopy _) _ _ = refl
-  straight-ios (i-lcopy ()) _ _
+  straight-ios (i-lcopy {es = es} {n = n} _) _ _ = ios-mem (copy-mem (see es) n)
   straight-ios (i-ncopy _) _ _ = refl
   straight-ios (i-reclose _) _ _ = refl
   straight-ios (i-recloseν _) _ _ = refl

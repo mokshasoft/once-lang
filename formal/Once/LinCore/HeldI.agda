@@ -211,6 +211,31 @@ prim-inv {r = r} {es = es} {v = v} {w = w} {os = os} {n = n} {t = t} {h = h} run
     x = exchange run pr lent₀
     pr′ = post run pr (fst x) (snd x)
 
+-- ★ D513: a list's copy in one step: the core's `bcopy` leaf at the viewed list (fresh cells
+-- from the counter, `copy-ok`; the frame rule's `post`)
+copy-inv : ∀ {T Es F S U} {r : Ret U T} (es : Slots (μt F ∷ Es)) (os : Stk S) {n h}
+         → InvH (es ∥ mone ∷ˢ os) r n h
+         → OK (snd (snd (copy (see es) n))) h
+           × InvH (es ∥ fst (copy (see es) n) ∷ˢ os) r (fst (snd (copy (see es) n))) (play (snd (snd (copy (see es) n))) h)
+copy-inv {r = r} es os {n} {h} inv =
+  ( ok
+  , record { i-le1 = Pre.le1 pr′ ; i-above = Pre.above pr′ ; i-ser = OK-ser t h ok (i-ser inv)
+           ; i-exact = λ i → xch _ (cnt v i) (own es i) (held os i) (OwnR r i) (cnt w i)
+                               (trans (x′ i) (cong (_+ cnt w i) (i-exact inv i)))
+           ; i-sees = i-sees inv ; i-seesR = i-seesR inv } )
+  where
+    v : MV One
+    v = mone
+    w = fst (copy (see es) n)
+    t = snd (snd (copy (see es) n))
+    ok = fst (copy-ok (see es) n h (i-above inv))
+    x′ : ∀ i → play t h i + cnt v i ≡ h i + cnt w i
+    x′ i = trans (Data.Nat.Properties.+-identityʳ _) (snd (copy-ok (see es) n h (i-above inv)) i)
+    pr : Pre h n v (λ i → (own es i + held os i) + OwnR r i)
+    pr = record { le1 = i-le1 inv ; above = i-above inv
+                 ; sub = λ i → ≤-reflexive (sym (trans (i-exact inv i) (topᵒ es v os (OwnR r i) i))) }
+    pr′ = post (r-leaf {ds = ε} (lf-copy {e = see es} {n = n})) pr ok x′
+
 -- ★ a frame opened (a call, a dispatch into a trampoline): the caller's
 -- configuration saved below its top view and the operand
 enter-inv : ∀ {T} t {Es A B S U} {k : Codeᴵ (t ⊳ Es ∣ B ∷ S) U} {r : Ret U T} (es : Slots (t ⊳ Es)) (a : MV A)
@@ -316,7 +341,7 @@ inv-stepH (i-icall {es = es} {i = j} {x = x} {a} {os}) inv = enter-inv nothing e
 inv-stepH (i-icallω {es = es} {a = a} {os} eq) inv = enter-inv (just _) es a os inv
 inv-stepH (i-iobs {es = es} {os = os}) inv = enter-inv nothing es _ os inv
 inv-stepH (i-ccopy {es = es} {os = os} eq) inv = enter-inv (just _) es mone os inv
-inv-stepH (i-lcopy ()) inv
+inv-stepH (i-lcopy {es = es} {os = os} _) inv = copy-inv es os inv
 inv-stepH (i-ncopy {es = es} {os = os} eq) inv = enter-inv (just _) es mone os inv
 inv-stepH (i-cfree {es = es} {os = os}) inv = enter-inv nothing es _ os inv
 inv-stepH (i-nfree {es = es} {os = os}) inv = enter-inv nothing es _ os inv

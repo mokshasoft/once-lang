@@ -123,6 +123,18 @@ module Keep (U : Univ) where
   mvF-in (a f+ b) (inj₂ y) = mvF-in b y
 
   -- ★ a `prim` keeps its operand inside: a closure or a ν it builds is named
+  -- ★ D513: a copy's cells are the original's but their ids (keys are by type and term)
+  vin-copy : ∀ {A} (v : MV A) n → VIn v → VIn (proj₁ (copy v n))
+  vin-copy mone          n p        = tt
+  vin-copy (mpair a b)   n (pa , pb) = vin-copy a n pa , vin-copy b (proj₁ (proj₂ (copy a n))) pb
+  vin-copy (minl a)      n p        = vin-copy a n p
+  vin-copy (minr b)      n p        = vin-copy b n p
+  vin-copy (mbase x)     n p        = tt
+  vin-copy (mmu i v)     n p        = vin-copy v n p
+  vin-copy (mct x)       n p        = vin-copy x n p
+  vin-copy (mfn i c x)   n (lc , p) = lc , vin-copy x n p
+  vin-copy (mnu i q)     n (m , p)  = m , vin-copy q n p
+
   prim-in : ∀ {Γ} {ds : Defs Γ} {E A B} {g : Tm Γ E A B} {e v w n n′ t}
           → Run ds g e v n (gives w n′) t → PrimIn ds g → VIn v → VIn w
   prim-in (r-tmp run _ _) p v = prim-in run p v
@@ -169,7 +181,7 @@ module Keep (U : Univ) where
          → StepI c r m n t c′ r′ m′ n′ → CIn c → RIn r → MIn m → CIn c′ × RIn r′ × MIn m′
     keep (i-shuffle s) (_ , ck) R M = ck , R , pw-shuffle vinAt s M
     keep (i-xchg {e = e} (xg {v = v} {w = w})) (_ , ck) R (E , a , b , os) = ck , R , E , vin-subst (sym e) w b , vin-subst e v a , os
-    keep (i-lcopy ()) c R M
+    keep (i-lcopy {es = es} {n = n} _) (_ , ck) R (E , _ , os) = ck , R , E , vin-copy (see es) n (see-in es E) , os
     keep (i-prim run) (p , ck) R (E , v , os)   = ck , R , E , prim-in run p v , os
     keep (i-opend _) (_ , ck) R (E , v , os)    = tt , R , E , os
     -- (D480: the one-shot closure of the owned body: its body's key, the owned one)

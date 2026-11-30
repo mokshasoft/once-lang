@@ -459,6 +459,11 @@ mem-io : ∀ {x} → Mem x → ioOf x ≡ []
 mem-io m-alloc = refl
 mem-io m-free  = refl
 
+-- (D513: a run of cell events — a copy's, a free's — shows the world nothing)
+ios-mem : ∀ {t} → All Mem t → ios t ≡ []
+ios-mem []       = refl
+ios-mem (m ∷ ms) = trans (cong (_++ _) (mem-io m)) (ios-mem ms)
+
 copy-mem : ∀ {A} (v : MV A) n → All Mem (snd (snd (copy v n)))
 copy-mem mone n = []
 copy-mem (mpair a b) n = ++⁺ (copy-mem a n) (copy-mem b (fst (snd (copy a n))))
