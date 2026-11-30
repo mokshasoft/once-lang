@@ -404,7 +404,19 @@ mutual
       (pre i-unit (pre (i-esnd e) (after (after (after (copyS b refl (fst (copy a n) ∷ˢ []ˢ) (fst (snd (copy a n)))) i-epop) i-swap) i-pair))))
   copyB (minl a) e n = pre (i-ecase₁ e) (thenL (after (copyS a refl []ˢ n) i-epop) (leaf (i-prim r-inl) []))
   copyB (minr b) e n = pre (i-ecase₂ e) (thenL (after (copyS b refl []ˢ n) i-epop) (leaf (i-prim r-inr) []))
-  copyB (mmu i v) e n = pre (i-eoutq e) (then (after (copyS v refl []ˢ n) i-epop) (leaf (i-prim r-In) (k-alloc ∷ [])))
+  -- (D513: a list's copy, one step where the switch picks it; else the layer copied, a node built)
+  copyB (mmu {F} i v) {es} e {r} n = pick (copyPick F) refl
+    where
+      Goal : Maybe (LoopL F) → Set
+      Goal mp = OutI (copyμ F mp) r (es ∥ mone ∷ˢ []ˢ) n (snd (snd (copy (mmu i v) n)))
+                     end r (es ∥ fst (copy (mmu i v) n) ∷ˢ []ˢ) (fst (snd (copy (mmu i v) n))) 0
+      pick : ∀ mp → copyPick F ≡ mp → Goal (copyPick F)
+      pick (just l) eq = subst Goal (sym eq)
+        (subst (λ V → OutI (lcopy l ⨾ end) r (es ∥ mone ∷ˢ []ˢ) n (snd (snd (copy V n)))
+                           end r (es ∥ fst (copy V n) ∷ˢ []ˢ) (fst (snd (copy V n))) 0)
+               e (leaf (i-lcopy eq) (NoT-copy (see es) n)))
+      pick nothing  eq = subst Goal (sym eq)
+        (pre (i-eoutq e) (then (after (copyS v refl []ˢ n) i-epop) (leaf (i-prim r-In) (k-alloc ∷ []))))
   copyB (mct x) e n = pre (i-eapp e) (after (after (copyS x refl []ˢ n) i-epop) i-tag₁)
   -- ★ a cell: its trampoline (D436) views the contents, copies them, and
   -- builds a cell with the same code words

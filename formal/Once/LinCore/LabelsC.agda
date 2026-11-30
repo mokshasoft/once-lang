@@ -50,7 +50,10 @@ open Univ using (tys; nus)
 open import Once.LinCore.Layout fmt bw
 open import Once.LinCore.Values fmt bw using (wsz)
 open import Once.LinCore.Lower fmt bw
-open import Once.LinCore.MoveCode using (mvSS; mvSSd)
+open import Once.LinCore.MoveCode using (mvSS; mvSSd; mvPS; mvSP)
+import Once.LinCore.CopyLoop
+import Data.Nat.Properties
+open import Relation.Nullary using (¬_)
 open import Once.LinCore.Labels fmt ans bw
 
 module LabsC {FS : FrameSemantics} where
@@ -162,6 +165,54 @@ module LabsC {FS : FrameSemantics} where
     open Lowering U ncty ldConst
     open Free U ncty ldConst ld-nl
 
+    -- ★ D513: a list's copy loop: its six labels `m + 0 … m + 5`, in order, distinct, every
+    -- other piece label-free
+    copy-good : ∀ j m e b wL → Good j m (Once.LinCore.CopyLoop.copyLoop (λ k → jl j (m + k)) e b wL , m + 6)
+    copy-good j m e b wL = Data.Nat.Properties.m≤m+n m 6 ,
+      ok-pre (mvSS e c 1) (mvSS-nl e c 1) (ok-pre (br c (L 4)) br-nl (ok-pre (rd c) rd-nl
+        (ok-pre (mvSS c p 1) (mvSS-nl c p 1) (ok-pre (mvSS q c 1) (mvSS-nl q c 1) (ok-pre (tag 0) tag-nl (ok-pre (wr p) wr-nl O7))))))
+      where
+        open Once.LinCore.CopyLoop.Slots b wL
+        open Once.LinCore.CopyLoop.Pieces b wL
+        L : ℕ → _
+        L k = jl j (m + k)
+        lt : ∀ k → k < 6 → m + k < m + 6
+        lt k k< = Data.Nat.Properties.+-monoʳ-< m k<
+        neq : ∀ {i k} → ¬ i ≡ k → ¬ m + i ≡ m + k
+        neq n e = n (Data.Nat.Properties.+-cancelˡ-≡ m _ _ e)
+        br-nl : ∀ {x l} → NoLab (br x l)
+        br-nl = refl ∷ refl ∷ []
+        rd-nl : ∀ {x} → NoLab (rd x)
+        rd-nl = refl ∷ mvPS-nl 0 b wL
+        wr-nl : ∀ {x} → NoLab (wr x)
+        wr-nl = refl ∷ mvSP-nl b 0 wL
+        new-nl : NoLab new
+        new-nl = refl ∷ refl ∷ nl (mvSP b 0 wL) (mvSP-nl b 0 wL) (refl ∷ refl ∷ [])
+        tag-nl : ∀ {k} → NoLab (tag k)
+        tag-nl = refl ∷ refl ∷ []
+        D′ = br c (L 1) ++ rd c ++ mvSS q t 1 ++ mvSS p q 1 ++ mvSS c p 1 ++ mvSS t c 1 ++ wr p ++ instr-ctrl (c-jmp (L 0)) ∷ []
+        d-nl : NoLab D′
+        d-nl = nl (br c (L 1)) br-nl (nl (rd c) rd-nl (nl (mvSS q t 1) (mvSS-nl q t 1) (nl (mvSS p q 1) (mvSS-nl p q 1)
+                 (nl (mvSS c p 1) (mvSS-nl c p 1) (nl (mvSS t c 1) (mvSS-nl t c 1) (nl (wr p) wr-nl (refl ∷ [])))))))
+        B′ = br p (L 3) ++ rd p ++ mvSS q t 1 ++ mvSS c q 1 ++ mvSS p c 1 ++ mvSS t p 1 ++ wr c ++ mvSS a q 1 ++ new
+             ++ instr-ctrl (c-jmp (L 2)) ∷ []
+        b-nl : NoLab B′
+        b-nl = nl (br p (L 3)) br-nl (nl (rd p) rd-nl (nl (mvSS q t 1) (mvSS-nl q t 1) (nl (mvSS c q 1) (mvSS-nl c q 1)
+                 (nl (mvSS p c 1) (mvSS-nl p c 1) (nl (mvSS t p 1) (mvSS-nl t p 1) (nl (wr c) wr-nl
+                   (nl (mvSS a q 1) (mvSS-nl a q 1) (nl new new-nl (refl ∷ [])))))))))
+        O22 = ok-lab {j} {m} {m + 6} (m + 5) (Data.Nat.Properties.m≤m+n m 5) (lt 5 (s≤s (s≤s (s≤s (s≤s (s≤s (s≤s z≤n))))))) (ok-nl {xs = []} []) []
+        O20 = ok-pre (rd c) rd-nl (ok-pre new new-nl O22)
+        O19 = ok-pre (instr-ctrl (c-jmp (L 5)) ∷ []) (refl ∷ [])
+                (ok-lab (m + 4) (Data.Nat.Properties.m≤m+n m 4) (lt 4 (s≤s (s≤s (s≤s (s≤s (s≤s z≤n)))))) O20 (neq (λ ()) ∷ []))
+        O13 = ok-pre (rd p) rd-nl (ok-pre (tag 1) tag-nl (ok-pre (mvSS c q 1) (mvSS-nl c q 1) (ok-pre (wr p) wr-nl
+                (ok-pre (mvSS a q 1) (mvSS-nl a q 1) (ok-pre new new-nl O19)))))
+        O12 = ok-lab (m + 3) (Data.Nat.Properties.m≤m+n m 3) (lt 3 (s≤s (s≤s (s≤s (s≤s z≤n))))) O13 (neq (λ ()) ∷ neq (λ ()) ∷ [])
+        O11 = ok-lab (m + 2) (Data.Nat.Properties.m≤m+n m 2) (lt 2 (s≤s (s≤s (s≤s z≤n)))) (ok-pre B′ b-nl O12) (neq (λ ()) ∷ neq (λ ()) ∷ neq (λ ()) ∷ [])
+        O9 = ok-pre (rd c) rd-nl (ok-pre new new-nl O11)
+        O8 = ok-lab (m + 1) (Data.Nat.Properties.m≤m+n m 1) (lt 1 (s≤s (s≤s z≤n))) O9 (neq (λ ()) ∷ neq (λ ()) ∷ neq (λ ()) ∷ neq (λ ()) ∷ [])
+        O7 = ok-lab (m + 0) (Data.Nat.Properties.m≤m+n m 0) (lt 0 (s≤s z≤n)) (ok-pre D′ d-nl O8)
+               (neq (λ ()) ∷ neq (λ ()) ∷ neq (λ ()) ∷ neq (λ ()) ∷ neq (λ ()) ∷ [])
+
     -- one stretch, then the next
     seqG : ∀ {j m xs ys n n′} → Good j m (xs , n) → Good j n (ys , n′) → Good j m (xs ++ ys , n′)
     seqG {j} (l₁ , o₁) (l₂ , o₂) =
@@ -194,7 +245,8 @@ module LabsC {FS : FrameSemantics} where
       lowI-ok φ j m i@stuck ei   = plainOk refl (lowI-nl φ j m i ei tt)
       lowI-ok φ j m i@swap ei    = plainOk refl (lowI-nl φ j m i ei tt)
       lowI-ok φ j m i@(xchg _) ei = plainOk refl (lowI-nl φ j m i ei tt)
-      lowI-ok φ j m (lcopy _) ()
+      lowI-ok φ j m (lcopy {Es} {F} {S} l) ei =
+        copy-good j m (ws Es) (Tp φ S ∸ (4 + wsz (LF∙ F (μt F)))) (wsz (LF∙ F (μt F)))
       lowI-ok φ j m i@(prim ds g) ei = plainOk refl (lowI-nl φ j m i ei tt)
       lowI-ok φ j m i@elend ei   = plainOk refl (lowI-nl φ j m i ei tt)
       lowI-ok φ j m i@eunlend ei = plainOk refl (lowI-nl φ j m i ei tt)

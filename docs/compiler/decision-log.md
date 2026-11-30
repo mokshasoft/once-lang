@@ -26188,3 +26188,23 @@ an implementation detail; the copy of a list layer becomes ONE image step (an at
 instruction), its flat lowering the pointer-reversal loop, proved at the flat level (as `LowerSimX.xchg-sim`): between
 image steps no lent cell differs, so HeldI, KeysRun, CopyRun and the frames' apartness (`AwayR`) are untouched. The
 flat proof's obligation is local: the loop's end heap is the start's plus the copy's cells, the lent blocks as they were.
+
+**D513 as built (2026-11-30).** (1) `LinCore.Borrow`: `Spare r t`, by exchange's induction (eff649fa7). (2) The list
+copy is ONE image step, `Image.lcopy : LoopL F → Insᴵ (μt F ∷ Es ∣ One ∷ S) (μt F ∷ Es ∣ μt F ∷ S)`, its run rule
+`ImageRun.i-lcopy` the core's `bcopy` leaf at the viewed list (`Values.copy`'s value, events, counter); `copyᴵ (μt F) =
+copyμ F (copyPick F)`, `Core.copyPick F = loopL? F` (lists and counters). Its flat code `CopyLoop.copyLoop`: the head
+marked by tag 0 (the reversed chain's end, so no sentinel and no counter), the links reversed down, restored back while
+the copy is built from its tail (post-order, as `Values.copy` allocates); scratch below the stack (`Layout.peakI`), six
+labels `jl j (m + k)`. Its proof is at the flat level only: `CopyLoopAll.copy-all` (the rounds `CopyLoopSim/Back/Head/
+Last`, the loops `CopyLoopRun/Up` by induction with a fuel bound) gives the copy's spine (`CopySpine.Sp`) and the
+RESTORATION — every block below the counter as it was: a cons node's words are its value's, read from the spine at the
+start and at the end (`sp-agree`); every other word never written. The lent list's nodes are all different from the
+spine ALONE (`CopySpine.sp-dist`: two nodes of one serial share a block, so their spines are equally long; a node in its
+own tail would make the list longer than itself) — no count invariant needed. `CopyStepSim.step-out` runs copy-all at a
+path (`Labelled` + `catIn` give each label's block; `pc-end`), `LocalStep.lcopy-step` is the local case. The image
+invariants: `HeldI.copy-inv` (`copy-ok` + the frame rule's `post` on the leaf), `SizedI`, `KeysRun.vin-copy`, `CopyRun`
+(copy-free code never copies: `IC (lcopy _) = ⊥`), the label/jump/symbol modules (`LabelsC.copy-good`,
+`Jumps.copy-cov`, `ImageAll.copy-ok`), `ImageSim.copyB` (a list's copy block is one `i-lcopy` leaf), `Keys`/`NoCell`
+over the switch's evidence. Measured (x86_64, one 8 MiB region): `compiler/test/copy-long-list.once` (a list of 150000
+used twice: a `dup`, then both counted) exits 224 in 0.04 s, 7 MB; 170000 runs; two lists of 200000 exceed the region's
+cells (the copy's only limit). Apex cone 896 modules.

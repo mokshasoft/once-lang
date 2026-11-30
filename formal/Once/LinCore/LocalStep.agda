@@ -41,7 +41,7 @@ open import Once.IR.Semantics.Trace using (T)
 open import Once.LinCore.NbEPLinCore fmt ans
 open import Once.LinCore.Events fmt ans bw
 open import Once.LinCore.Values fmt bw
-open import Once.LinCore.Code fmt bw using (Sh; _∣_; Stk; _∷ˢ_; Slots; Cfg; _∥_)
+open import Once.LinCore.Code fmt bw using (Sh; _∣_; Stk; _∷ˢ_; Slots; Cfg; _∥_; see)
 open import Once.LinCore.Image fmt bw
 open import Once.LinCore.ImageRun fmt ans bw
 open import Once.LinCore.Keys fmt bw
@@ -61,7 +61,9 @@ open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁻)
 open import Relation.Nullary using (¬_)
 open import Data.Sum using ([_,_]′)
-open import Once.LinCore.SizedI fmt ans bw using (WSC)
+open import Once.LinCore.SizedI fmt ans bw using (WSC; ws-see)
+open import Once.LinCore.CopyStepSim fmt ans bw using (module CS)
+open import Function using (case_of_)
 open import Once.LinCore.LiveRun fmt ans bw using (LiveId; FreshAl; StepFx; kt)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Bool using (Bool; true; false)
@@ -330,6 +332,20 @@ module Steps {FS : FrameSemantics} (U : Univ)
       top = top1 (cntE es i) i (cntS (w ∷ˢ os) i)
       lv = trans (proj₁ (lp-live fr i top)) (proj₁ (proj₁ (proj₂ (lp-ws fr)))) , proj₂ (lp-live fr i top)
 
+  -- ★ D513: a list's copy, one step: its flat code the copy loop (`CopyStepSim.step-out`,
+  -- `CopyLoopAll.copy-all`), the lent list restored, the copy's cells fresh
+  module CSm = CS {FS} U ncty ldConst wordOf prog root j L₀ R
+
+  lcopy-step : ∀ {Es F S V} {l : LoopL F} {k : Codeᴵ (μt F ∷ Es ∣ μt F ∷ S) V} (s : Sub root (lcopy l ⨾ k))
+                 {es : Slots (μt F ∷ Es)} {os : Stk S} {n fs} {U′ T} {r : Ret U′ T}
+             → Labelled → Here s (es ∥ mone ∷ˢ os) fs → AllocState.next-heap-ref (falloc fs) ≡ n
+             → LocPre (es ∥ mone ∷ˢ os) r n fs
+             → Out (next s) fs (proj₁ (proj₂ (copy (see es) n))) (es ∥ proj₁ (copy (see es) n) ∷ˢ os) (proj₂ (proj₂ (copy (see es) n)))
+  lcopy-step s {es} lab H refl fr =
+    case CSm.AtCopy.Step.step-out s lab H (λ x c → lp-live fr x c) (ws-see es (proj₁ (lp-ws fr))) (lp-fal fr)
+                                  (held-below (lp-inv fr)) of λ where
+      (N , fs′ , st , H′ , fx , nx , old , tp) → N , fs′ , st , H′ , fx , nx , ([] , (λ ()) , old) , tp
+
   -- what a local step owes: from `Here` at its path, `Here` at the next
   StepM : ∀ {T} → Motive {Level.zero} {T}
   StepM {c = c} {r = r} {m = m} {n = n} {t = t} {m′ = m′} {n′ = n′} st =
@@ -343,9 +359,7 @@ module Steps {FS : FrameSemantics} (U : Univ)
     ; pair′    = λ _ s H nx fr → out00 (st-pair s H) nx
     ; swap′    = λ _ s H nx fr → out00 (st-swap s H) nx
     ; xchg′    = λ g _ s H nx fr → xchg-step s g H nx fr
-    -- (D513: off while the switch is — `copyPick F ≡ just l` empty; the step's flat proof is
-    -- CopyLoopAll.copy-all, wired here when the switch flips)
-    ; lcopy′   = λ ()
+    ; lcopy′   = λ _ _ s H nx fr → lcopy-step s lab H nx fr
     ; unit′    = λ _ s H nx fr → out00 (st-unit s H) nx
     ; prim′    = λ run no _ s H nx fr → prim-step s ld run no H nx fr
     ; untag′   = λ _ s H nx fr → out00 (st-untag s H) nx

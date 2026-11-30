@@ -643,9 +643,9 @@ foldPick : (F : LF) → Maybe (LoopL F)
 foldPick F = loopL? F
 
 -- ★ D513: which copies compile to the copy loop (`Image.lcopy`, its flat code `CopyLoop`, proved
--- by `CopyLoopAll.copy-all`). THE SWITCH: nothing until the step's proof is wired (then `loopL? F`)
+-- by `CopyLoopAll.copy-all`, wired in `LocalStep.lcopy-step`): a list's layer
 copyPick : (F : LF) → Maybe (LoopL F)
-copyPick F = nothing
+copyPick F = loopL? F
 
 -- ★ D496: the coalgebra OWNED into the layer: a seed position takes it, a
 -- constant frees it, a sum distributes it; a product gives it to the side

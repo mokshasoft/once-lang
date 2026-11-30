@@ -1,0 +1,38 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+-- Plan 0.157 D513: A LONG LIST IS COPIED IN CONSTANT STACK. A loop conses 150000
+-- cells; the list is used twice, so it is copied once (a `dup`, the copy the
+-- compiler warns of), and each copy is counted. The copy block was a call per
+-- node (a frame per element); for a list's layer it is now one image step whose
+-- flat code reverses the lent list's links on the way down and restores them on
+-- the way back, building the copy from its tail (`CopyLoop`), so the run's only
+-- limit is the cells' room.
+--
+-- Expected: exit code 224 (300000 mod 256; two lists of 150000 fit the 8 MiB region of cells).
+
+import I.Linux.Syscalls as S
+
+zeroI : Unit -> Int
+zeroI _ = 0
+
+addOne : Int * Int -> Int
+addOne p = snd p + 1
+
+countList : Mu (K Unit + K Int * Id) -> Int
+countList = cata (case zeroI addOne)
+
+stop : Int * Mu (K Unit + K Int * Id) -> Unit -> Int + Void
+stop p _ = inl ((countList (snd p) + countList (snd p)) % 256)
+
+next : Int * Mu (K Unit + K Int * Id) -> Unit -> Void + Int * Mu (K Unit + K Int * Id)
+next p _ = inr (fst p - 1, In (inr (fst p, snd p)))
+
+step : Int * Mu (K Unit + K Int * Id) -> Int + Int * Mu (K Unit + K Int * Id)
+step p = case (next p) (stop p) (fst p == 0)
+
+build : Eff (Int * Mu (K Unit + K Int * Id)) Int
+build = ana step
+
+main : Eff Unit Void
+main = exit@S . (build . (\_ -> (150000, In (inl unit))))

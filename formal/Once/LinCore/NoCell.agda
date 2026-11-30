@@ -154,7 +154,12 @@ copy-nc Zero         = tt , tt
 copy-nc (A ⊗t B)     = tt , tt , tt , tt , tt , tt , tt , tt , tt , tt
 copy-nc (A ⊕t B)     = (tt , tt , tt , tt) , (tt , tt , tt , tt)
 copy-nc (Bt b)       = tt , tt
-copy-nc (μt F)       = tt , tt , tt , tt , tt
+copy-nc (μt F)       = copyμ-nc (copyPick F)
+  where
+    -- (D513: a list's one step, or the layer copied and a node built)
+    copyμ-nc : ∀ mp → NoCellC (copyμ F mp)
+    copyμ-nc (just l) = tt , tt
+    copyμ-nc nothing  = tt , tt , tt , tt , tt
 copy-nc (Ct l X)     = tt , tt , tt , tt , tt
 copy-nc (Fn k g A B) = tt , tt
 copy-nc (Nu F)       = tt , tt

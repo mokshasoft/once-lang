@@ -813,7 +813,12 @@ module In (U : Univ) where
   copy-in (A ⊗t B)     h = tt , inC (h (here refl)) , tt , tt , tt , inC (h (there (here refl))) , tt , tt , tt , tt
   copy-in (A ⊕t B)     h = (inC (h (here refl)) , tt , tt , tt) , (inC (h (there (here refl))) , tt , tt , tt)
   copy-in (Bt b)       h = tt , tt
-  copy-in (μt F)       h = tt , inC (h (here refl)) , tt , tt , tt
+  copy-in (μt F)       h = copyμ-in (copyPick F) refl
+    where
+      -- (D513: a list's one step, inside by the switch's own evidence)
+      copyμ-in : ∀ mp → copyPick F ≡ mp → CIn (copyμ F (copyPick F))
+      copyμ-in (just l) eq = subst (λ z → CIn (copyμ F z)) (sym eq) (eq , tt)
+      copyμ-in nothing  eq = subst (λ z → CIn (copyμ F z)) (sym eq) (tt , inC (h (here refl)) , tt , tt , tt)
   copy-in (Ct l X)     h = tt , inC (h (here refl)) , tt , tt , tt
   copy-in (Fn k g A B) h = tt , tt
   copy-in (Nu F)       h = tt , tt

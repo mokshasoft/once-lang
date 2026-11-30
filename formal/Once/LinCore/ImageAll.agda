@@ -71,6 +71,8 @@ open import Once.LinCore.Layout fmt bw
 open import Once.LinCore.Values fmt bw using (wsz; hdr)
 open import Once.LinCore.Lower fmt bw
 open import Once.LinCore.MoveCode using (mvPS; mvSP; mvSS; mvSSd; stores; swapMv)
+import Once.LinCore.CopyLoop
+import Once.CCC.Label
 open import Once.LinCore.Labels fmt ans bw using (module NoLabels)
 open import Once.LinCore.EntriesI fmt ans bw using (module ImgE)
 
@@ -286,6 +288,32 @@ module Ok (nm : CanonicalName) (U : Univ)
     lowP-ok ds (lop s) φ S p      = lowOp-ok s p (cmpOf s) refl (Tp φ S)
     lowP-ok ds (liter _ _) φ S p  = []
 
+    -- ★ D513: a list's copy loop: each piece's instructions (a fresh cell's allocation as `lIn`'s)
+    allcat : ∀ Ps → All (All OK) Ps → All OK (Once.LinCore.CopyLoop.cat Ps [])
+    allcat []       []       = []
+    allcat (P ∷ Ps) (o ∷ os) = ++⁺ o (allcat Ps os)
+
+    copy-ok : ∀ (L : ℕ → Once.CCC.Label.LabelId) e b wL → All OK (Once.LinCore.CopyLoop.copyLoop L e b wL)
+    copy-ok L e b wL =
+      allcat (Once.LinCore.CopyLoop.copyPieces L e b wL) (m1 e c ∷ bro ∷ rdo ∷ m1 c p ∷ m1 q c ∷ tago ∷ wro ∷ downo ∷ (✓ ∷ []) ∷ rdo ∷ newo ∷ backo ∷ (✓ ∷ [])
+               ∷ rdo ∷ tago ∷ m1 c q ∷ wro ∷ m1 a q ∷ newo ∷ (✓ ∷ ✓ ∷ []) ∷ rdo ∷ newo ∷ (✓ ∷ []) ∷ [])
+      where
+        open Once.LinCore.CopyLoop.Slots b wL
+        m1 : ∀ x y → All OK (mvSS x y 1)
+        m1 x y = mvSS-ok x y 1
+        rdo : ∀ {x} → All OK (restore-input x ∷ mvPS 0 b wL)
+        rdo = ✓ ∷ mvPS-ok 0 b wL
+        wro : ∀ {x} → All OK (restore-input x ∷ mvSP b 0 wL)
+        wro = ✓ ∷ mvSP-ok b 0 wL
+        newo : All OK (instr-alloc-heap (1 ⊔ wL) ∷ mov-to-input ∷ mvSP b 0 wL ++ mov-to-output ∷ store-at-slot a ∷ [])
+        newo = (tt , m≤m⊔n 1 wL , tt) ∷ ✓ ∷ ++⁺ (mvSP-ok b 0 wL) (✓ ∷ ✓ ∷ [])
+        tago : ∀ {k} → All OK (instr-load-tag-lit k ∷ store-at-slot b ∷ [])
+        tago = ✓ ∷ ✓ ∷ []
+        bro : ∀ {x l} → All OK (restore-input x ∷ instr-ctrl (c-branch-tag-zero l) ∷ [])
+        bro = ✓ ∷ ✓ ∷ []
+        downo = ✓ ∷ ++⁺ bro (++⁺ rdo (++⁺ (m1 q t) (++⁺ (m1 p q) (++⁺ (m1 c p) (++⁺ (m1 t c) (++⁺ wro (✓ ∷ [])))))))
+        backo = ✓ ∷ ++⁺ bro (++⁺ rdo (++⁺ (m1 q t) (++⁺ (m1 c q) (++⁺ (m1 p c) (++⁺ (m1 t p) (++⁺ wro (++⁺ (m1 a q) (++⁺ newo (✓ ∷ [])))))))))
+
     mutual
       lowI-ok : ∀ φ j m {sh sh′} (i : Insᴵ sh sh′) (ei : IIn i) → All OK (proj₁ (lowI φ j m i ei))
       lowI-ok φ j m unpair ei  = []
@@ -299,7 +327,8 @@ module Ok (nm : CanonicalName) (U : Univ)
       lowI-ok φ j m stuck ei   = []
       lowI-ok φ j m (swap {A = A} {B} {S}) ei =
         swapMv-ok (Tp φ (A ∷ B ∷ S)) (wsz A) (wsz B)
-      lowI-ok φ j m (lcopy _) ()
+      lowI-ok φ j m (lcopy {Es} {F} {S} l) ei =
+        copy-ok (λ k → jl j (m + k)) (ws Es) (Tp φ S ∸ (4 + wsz (LF∙ F (μt F)))) (wsz (LF∙ F (μt F)))
       lowI-ok φ j m (xchg {F = F} {L} {S} e) ei =
         let bot = Tp φ S ; wL = wsz L ; p = (bot ∸ wL) ∸ 1 ; sc = p ∸ wL
         in ✓ ∷ ++⁺ (mvPS-ok 0 sc wL) (++⁺ (mvSP-ok (bot ∸ wL) 0 wL) (mvSS-ok sc (bot ∸ wL) wL))

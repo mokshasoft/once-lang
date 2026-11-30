@@ -56,6 +56,9 @@ open import Once.LinCore.Layout fmt bw
 open import Once.LinCore.Values fmt bw using (wsz; hdr)
 open import Once.LinCore.Lower fmt bw
 open import Once.LinCore.MoveCode using (mvPS; mvSP; mvSS; mvSSd; stores; swapMv)
+import Data.List
+open import Once.LinCore.CopyLoop using (cat; copyLoop; copyPieces)
+import Once.LinCore.CopyLoop
 open import Once.LinCore.LabelsC fmt ans bw using (module LabsC)
 
 ------------------------------------------------------------------------
@@ -230,6 +233,7 @@ module Free (U : Univ)
 
   NotLoop : ∀ {sh sh′} → Insᴵ sh sh′ → Set
   NotLoop (loop _) = ⊥
+  NotLoop (lcopy _) = ⊥
   {-# CATCHALL #-}
   NotLoop _        = ⊤
 
@@ -245,7 +249,7 @@ module Free (U : Univ)
   lowI-nj φ j m stuck ei _   = []
   lowI-nj φ j m (swap {A = A} {B} {S}) ei _ =
     swapMv-nj (Tp φ (A ∷ B ∷ S)) (wsz A) (wsz B)
-  lowI-nj φ j m (lcopy _) () _
+  lowI-nj φ j m (lcopy _) ei ()
   lowI-nj φ j m (xchg {F = F} {L} {S} e) ei _ =
     let bot = Tp φ S ; wL = wsz L ; p = (bot ∸ wL) ∸ 1 ; sc = p ∸ wL
     in refl ∷ nj (mvPS 0 sc wL) (mvPS-nj 0 sc wL) (nj (mvSP (bot ∸ wL) 0 wL) (mvSP-nj (bot ∸ wL) 0 wL) (mvSS-nj sc (bot ∸ wL) wL))
@@ -395,6 +399,56 @@ module Closed {FS : FrameSemantics} where
       plain : ∀ φ j m {sh sh′} (i : Insᴵ sh sh′) (ei : IIn i) → NotLoop i → ∀ {E} → Cov (Labs (proj₁ (lowI φ j m i ei))) E (proj₁ (lowI φ j m i ei))
       plain φ j m i ei nl = cov-nj (lowI-nj φ j m i ei nl)
 
+      -- ★ D513: a list's copy loop: its branches and jumps all to its own six labels
+      lab-cat : ∀ (Ps : List AbstractTrace) k {l} → l ∈ Labs (cat (Data.List.drop k Ps) []) → l ∈ Labs (cat Ps [])
+      lab-cat Ps       zero    m = m
+      lab-cat []       (suc k) m = m
+      lab-cat (P ∷ Ps) (suc k) m = in-suf P (cat Ps []) (lab-cat Ps k m)
+
+      cov-cat : ∀ (Ps : List AbstractTrace) {L E} → All (Cov L E) Ps → Cov L E (cat Ps [])
+      cov-cat []       []       = []
+      cov-cat (P ∷ Ps) (c ∷ cs) = cov-app P (cat Ps []) c (cov-cat Ps cs)
+
+      copy-cov : ∀ j m e b wL {E} → Cov (Labs (copyLoop (λ k → jl j (m + k)) e b wL)) E (copyLoop (λ k → jl j (m + k)) e b wL)
+      copy-cov j m e b wL {E} =
+        cov-cat pcs (cov-nj (mvSS-nj e c 1) ∷ (inj₁ L4∈ ∷ []) ∷ cov-nj (rd-nj c) ∷ cov-nj (mvSS-nj c p 1) ∷ cov-nj (mvSS-nj q c 1)
+                     ∷ cov-nj (tag-nj 0) ∷ cov-nj (wr-nj p) ∷ downC ∷ cov-nj {xs = instr-ctrl (c-label (L 1)) ∷ []} (refl ∷ []) ∷ cov-nj (rd-nj c) ∷ cov-nj new-nj ∷ backC
+                     ∷ cov-nj {xs = instr-ctrl (c-label (L 3)) ∷ []} (refl ∷ []) ∷ cov-nj (rd-nj p) ∷ cov-nj (tag-nj 1) ∷ cov-nj (mvSS-nj c q 1) ∷ cov-nj (wr-nj p) ∷ cov-nj (mvSS-nj a q 1)
+                     ∷ cov-nj new-nj ∷ (inj₁ L5∈ ∷ []) ∷ cov-nj (rd-nj c) ∷ cov-nj new-nj ∷ cov-nj {xs = instr-ctrl (c-label (L 5)) ∷ []} (refl ∷ []) ∷ [])
+        where
+          open Once.LinCore.CopyLoop.Slots b wL
+          open Once.LinCore.CopyLoop.Pieces b wL
+          L : ℕ → LabelId
+          L k = jl j (m + k)
+          pcs = copyPieces L e b wL
+          W = Labs (copyLoop L e b wL)
+          rd-nj : ∀ x → NoJ (rd x)
+          rd-nj x = refl ∷ mvPS-nj 0 b wL
+          wr-nj : ∀ x → NoJ (wr x)
+          wr-nj x = refl ∷ mvSP-nj b 0 wL
+          new-nj : NoJ new
+          new-nj = refl ∷ refl ∷ nj (mvSP b 0 wL) (mvSP-nj b 0 wL) (refl ∷ refl ∷ [])
+          tag-nj : ∀ k → NoJ (tag k)
+          tag-nj k = refl ∷ refl ∷ []
+          -- each label, in its piece
+          L0∈ = lab-cat pcs 7 (in-pre (downB L) (cat (Data.List.drop 8 pcs) []) (here refl))
+          L1∈ = lab-cat pcs 8 (here refl)
+          L2∈ = lab-cat pcs 11 (in-pre (backB L) (cat (Data.List.drop 12 pcs) []) (here refl))
+          L3∈ = lab-cat pcs 12 (here refl)
+          L4∈ = lab-cat pcs 19 (here refl)
+          L5∈ = lab-cat pcs 22 (here refl)
+          -- (a round's block: its atoms)
+          downC : Cov W E (downB L)
+          downC = cov-cat ((instr-ctrl (c-label (L 0)) ∷ br c (L 1)) ∷ rd c ∷ mvSS q t 1 ∷ mvSS p q 1 ∷ mvSS c p 1 ∷ mvSS t c 1 ∷ wr p
+                           ∷ (instr-ctrl (c-jmp (L 0)) ∷ []) ∷ [])
+                    ((inj₁ L1∈ ∷ []) ∷ cov-nj (rd-nj c) ∷ cov-nj (mvSS-nj q t 1) ∷ cov-nj (mvSS-nj p q 1) ∷ cov-nj (mvSS-nj c p 1)
+                     ∷ cov-nj (mvSS-nj t c 1) ∷ cov-nj (wr-nj p) ∷ (inj₁ L0∈ ∷ []) ∷ [])
+          backC : Cov W E (backB L)
+          backC = cov-cat ((instr-ctrl (c-label (L 2)) ∷ br p (L 3)) ∷ rd p ∷ mvSS q t 1 ∷ mvSS c q 1 ∷ mvSS p c 1 ∷ mvSS t p 1 ∷ wr c
+                           ∷ mvSS a q 1 ∷ new ∷ (instr-ctrl (c-jmp (L 2)) ∷ []) ∷ [])
+                    ((inj₁ L3∈ ∷ []) ∷ cov-nj (rd-nj p) ∷ cov-nj (mvSS-nj q t 1) ∷ cov-nj (mvSS-nj c q 1) ∷ cov-nj (mvSS-nj p c 1)
+                     ∷ cov-nj (mvSS-nj t p 1) ∷ cov-nj (wr-nj c) ∷ cov-nj (mvSS-nj a q 1) ∷ cov-nj new-nj ∷ (inj₁ L2∈ ∷ []) ∷ [])
+
     mutual
       -- ★ an instruction's code is closed: it jumps only to labels it defines
       lowI-cov : ∀ φ j m {sh sh′} (i : Insᴵ sh sh′) (ei : IIn i) → ∀ {E} → Cov (Labs (proj₁ (lowI φ j m i ei))) E (proj₁ (lowI φ j m i ei))
@@ -409,7 +463,7 @@ module Closed {FS : FrameSemantics} where
       lowI-cov φ j m i@stuck ei   = plain φ j m i ei tt
       lowI-cov φ j m i@swap ei    = plain φ j m i ei tt
       lowI-cov φ j m i@(xchg _) ei = plain φ j m i ei tt
-      lowI-cov φ j m (lcopy _) ()
+      lowI-cov φ j m (lcopy {Es} {F} {S} l) ei = copy-cov j m (ws Es) (Tp φ S ∸ (4 + wsz (LF∙ F (μt F)))) (wsz (LF∙ F (μt F)))
       lowI-cov φ j m i@(prim ds g) ei = plain φ j m i ei tt
       lowI-cov φ j m i@elend ei   = plain φ j m i ei tt
       lowI-cov φ j m i@eunlend ei = plain φ j m i ei tt
