@@ -770,44 +770,32 @@ module Plumb (M : Motive) where
   --   `indG-red probe₂-s` alone, because `subTy nrs (indG …)` unfolds when
   --   the motive is `QCode`.  With `PC` a parameter it is STUCK, so
   --   `indG-sub` has to be cited before the reduction can apply.
-  --   ⚠ `indG-red`'s `μ`/`u₁`/`u₂` PINNED (here and in `conv₁I`) to
+  --   ⚠ `indG-red`'s `μ`/`u₁`/`u₂` PINNED (in `split2` and `ind`) to
   --   `indG-sub`'s right-hand side: unpinned, they solve under `w`/`PC`.
   eq→≅ᵀ : {Γ : Cx} {T T' : RTy Γ} → T ≡ T' → T ≅ᵀ T'
   eq→≅ᵀ refl = red→≅ᵀ doneᵀ
 
-  conv₂I : {Γ : Cx} →
-           subTy nrs (MI₂ {Γ})
-         ≅ᵀ indG (plusTm uA₃ uB₃) (subTm (single μAB) f₃) uA₃ uB₃
-  conv₂I {Γ} =
-    ctrnᵀ (eq→≅ᵀ (indG-sub {σ = nrs} μ₂ f₂ (var vz) (nsuc (var (vs (vs vz))))))
-          (indG-red {μ = subTm nrs μ₂} {u₁ = subTm nrs (var vz)}
-                    {u₂ = subTm nrs (nsuc (var (vs (vs vz))))} probe₂μ)
-    where
-      -- ⚠ `probe₂-s` ends at `single (monusTm …)`, the goal at `single μAB`:
-      --   equal only after `μAB` unfolds, so the syntactic check fails and
-      --   Agda pushes both substitutions through all of `f₃`.  Retarget
-      --   the probe by a `refl` on the SMALL term instead.
-      probe₂μ : subTm nrs (f₂ {Γ}) ⟶* subTm (single μAB) f₃
-      probe₂μ = subst (λ x → subTm nrs (f₂ {Γ}) ⟶* subTm (single x) f₃)
-                      {x = monusTm (nsuc (var (vs vz))) (nsuc (var (vs (vs (vs vz)))))}
-                      {y = μAB} refl probe₂-s
+  -- ⚠ THE TWO CONVERSIONS (`split2`, `ind`) ARE WRITTEN INLINE, AT THE
+  --   ARGUMENT POSITION, WITH NO CONTEXT PINNED.  Stated as lemmas over
+  --   `{Γ : Cx}` and called at `{⌊ Γ ⌋}`, their endpoints carried
+  --   `⌊ Γ ⌋ ∙ ∙ ∙ ∙ ∙` while `split3app`/`prvNatrec` carry `⌊ ΘI₃ Γ ⌋` /
+  --   their own form: convertible, not syntactically equal, so Agda unfolded
+  --   `subTm (single μAB) f₃` on both sides (`context-form-mismatch-opaque`).
+  --   NOT in a `where` either: a where-definition is checked BEFORE the
+  --   body and lifted over `Γ`, so its forms cannot flow from the goal.
 
-  -- ⚠ `{⌊ Γ ⌋}` PINNED: `MI₂` is a DEFINED function and `⌊_⌋` is not
-  --   injective, so the raw context never solves from the expected type.
   split2 : {Γ : Ctx} →
            Prv (ΘI₂ Γ) (subTy (single (fst (var (vs (vs vz))))) MI₂)
-  split2 {Γ} = prvNatrec {M = MI₂} {n = fst (var (vs (vs vz)))} ⊢MI₂ leafI₂z
-                         (prv _ (⊢conv (prvOk split3app) (csymᵀ (conv₂I {⌊ Γ ⌋}))))
-                         (⊢fst (⊢var (there (there here))))
-
-  conv₁I : {Γ : Cx} →
-           subTy nrs (MI₁ {Γ}) ≅ᵀ subTy (single (fst (var (vs (vs vz))))) MI₂
-  conv₁I =
-    ctrnᵀ (eq→≅ᵀ (indG-sub {σ = nrs} μ₁ f₁ (fst (var (vs vz))) (var vz)))
-      (ctrnᵀ (indG-red {μ = subTm nrs μ₁} {u₁ = subTm nrs (fst (var (vs vz)))}
-                       {u₂ = subTm nrs (var vz)} probe₁-s)
-             (eq→≅ᵀ (sym (indG-sub {σ = single (fst (var (vs (vs vz))))}
-                            μ₂ f₂ (var vz) (nsuc (var (vs (vs vz))))))))
+  split2 {Γ} =
+    prvNatrec {M = MI₂} {n = fst (var (vs (vs vz)))} ⊢MI₂ leafI₂z
+      (prv _ (⊢conv (prvOk split3app)
+        (csymᵀ (ctrnᵀ (eq→≅ᵀ (indG-sub {σ = nrs} μ₂ f₂ (var vz) (nsuc (var (vs (vs vz))))))
+                      (indG-red {μ = subTm nrs μ₂} {u₁ = subTm nrs (var vz)}
+                                {u₂ = subTm nrs (nsuc (var (vs (vs vz))))}
+                                (subst (λ x → subTm nrs f₂ ⟶* subTm (single x) f₃)
+                                       {x = monusTm (nsuc (var (vs vz))) (nsuc (var (vs (vs (vs vz)))))}
+                                       {y = μAB} refl probe₂-s))))))
+      (⊢fst (⊢var (there (there here))))
 
   ------------------------------------------------------------------------
   -- ★★★★★ THE INDUCTION, AT THE GENERIC CARRIER.
@@ -823,7 +811,12 @@ module Plumb (M : Motive) where
     prv-cast peel
       (prvNatrec {M = MI₁} {n = snd (var vz)} ⊢MI₁
                  (prv-cast (sym peelz) leafI₁z)
-                 (prv _ (⊢conv (prvOk split2) (csymᵀ (conv₁I {⌊ Γ ⌋}))))
+                 (prv _ (⊢conv (prvOk split2)
+                   (csymᵀ (ctrnᵀ (eq→≅ᵀ (indG-sub {σ = nrs} μ₁ f₁ (fst (var (vs vz))) (var vz)))
+                     (ctrnᵀ (indG-red {μ = subTm nrs μ₁} {u₁ = subTm nrs (fst (var (vs vz)))}
+                                      {u₂ = subTm nrs (var vz)} probe₁-s)
+                            (eq→≅ᵀ (sym (indG-sub {σ = single (fst (var (vs (vs vz))))}
+                                           μ₂ f₂ (var vz) (nsuc (var (vs (vs vz))))))))))))
                  (⊢snd (⊢var here)))
     where
       N = snd (var vz)
