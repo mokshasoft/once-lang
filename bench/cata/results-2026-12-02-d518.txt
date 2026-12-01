@@ -1,0 +1,18 @@
+bench/cata after D518/D521 (cf8be0865): the superlinear rows, at two sizes (instructions, x86_64, room checks on).
+
+row            mode      size      once          c-rec       c-best
+list-rev       owned     5000      8643582       339583      368320
+list-rev       owned     10000     17283875      510878      568360
+list-rev       owned     20000     34564466      853466      968438      (before D518: 51 G)
+list-rev       borrowed  20000     45725463      1293619     1328571
+list-rev       *         40000     exit 134: the closure-per-element carrier exhausts the region (S3/S4)
+tree-map       owned     D13       17622923      2012687     2037310
+tree-map       owned     D14       35229039      3774177     3823379
+tree-mirror    owned     D13       17573778      1963540     2037288
+tree-mirror    owned     D14       35130741      3675876     3823356
+tree-flatten   owned     D13       16190057      1994401     1930918
+tree-flatten   owned     D14       32362829      3737533     3610555
+
+Every row doubles with n: linear. The rows' algebras warn nothing; the remaining warnings are
+the harness's tree grower (`gSucc` shares both subtrees under the next node: a genuine, O(n)
+copy of the input) and the borrowed rows' second use of the input (D520).
