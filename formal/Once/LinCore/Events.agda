@@ -78,7 +78,7 @@ open import Once.LinCore.Flat using (funit; fvoid; fw; _f*_; _f+_; Base; Lit)
 open import Once.IR.Semantics.Trace using (T; ret; call; halt; CallOp; HaltOp)
 open import Once.IR.Semantics.Iterative using (T∞; return∞; bindBlock; iterBlock)
 open import Once.LinCore.NbEPLinCore fmt ans
-open Sem using (Lᶜ; travC; Lg)
+open Sem using (Lᶜ; travC; travS; Lg)
 open import Once.LinCore.Bisim fmt ans using (≈-trans; Bl; ≈ret; ≈step; ≈call; ≈halt; module _≈_; pair-drop; ownω-≈)
 open _≈_ using (block≈)
 open import Once.LinCore.Grade fmt ans using (blk-coh; obs-coh)
@@ -674,6 +674,9 @@ erOver f (stop y)    = ended y
 erO : ∀ {B} → Outcome B → Res ⟦ B ⟧
 erO = erOver er
 
+sound-mapB : ∀ {E A F p} {alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A} {e : MV E} {G x n o t} → RunMapB ds F p alg e G x n o t
+          → RB (block (travS ⟦ ds ⟧D F G (λ w z → Lᶜ ⟦ ds ⟧D alg (er e , coh⁻¹ F (μt F) w) (coh⁻¹ (shapeF F) A z)) (coh G (μt F) (er x)))) (ios t)
+               (erOver (λ y → coh (shapeF G) A (er y)) o)
 sound-map : ∀ {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {G x n o t} → RunMap ds F alg e G x n o t
           → RB (block (travC ⟦ ds ⟧D F G (λ z → Lᶜ ⟦ ds ⟧D alg (er e) (coh⁻¹ F A z)) (coh G (μt F) (er x)))) (ios t)
                (erOver (λ y → coh G A (er y)) o)
@@ -837,6 +840,13 @@ sound (r-cata-reuse {F = F} {g} {e} {t₁ = t₁} {t₂} rm (go-on {u = u} (fm-s
                   (sym (coh⁻¹∘coh F (μt F) (er u)))
                   (bind-end (sound rg))))
 sound (r-cata-reuse {t₁ = t₁} {t₂} rm stopped) = rb-++ t₁ t₂ (++[] (bind-end (sound-map rm)))
+sound (r-bcata {F = F} {A} {alg = alg} {e} {v = v} {t₁ = t₁} {t₂} rm (go-on {u = u} {o = o} ra)) =
+  rb-++ t₁ t₂ (bind-ret (sound-mapB rm)
+    (subst (λ z → RB (block (Lᶜ _ alg z (coh⁻¹ (shapeF F) A (coh (shapeF F) A (er u))))) (ios t₂) (erO o))
+           (sym (cong (er e ,_) (coh⁻¹∘coh F (μt F) (er v))))
+           (subst (λ z → RB (block (Lᶜ _ alg (er e , er v) z)) (ios t₂) (erO o))
+                  (sym (coh⁻¹∘coh (shapeF F) A (er u))) (sound ra))))
+sound (r-bcata {t₁ = t₁} rm stopped) = rb-++ t₁ [] (++[] (bind-end (sound-mapB rm)))
 sound (r-lend (fm-gives r)) = fmap-ret (sound r)
 sound (r-lend (fm-stop r))  = bind-end (sound r)
 sound (r-op {s = s} {y = y} p) = subst (λ z → RB _ _ (returns z)) (sym (er-mvF (scod s) y)) (op-ret p)
@@ -860,6 +870,18 @@ sound-map (m-inr (fm-stop r))  = bind-end (sound-map r)
 sound-map (m-pair {t₁ = t₁} {t₂} r (go-on (fm-gives r′))) = rb-++ t₁ t₂ (bind-ret (sound-map r) (fmap-ret (sound-map r′)))
 sound-map (m-pair {t₁ = t₁} {t₂} r (go-on (fm-stop r′)))  = rb-++ t₁ t₂ (bind-ret (sound-map r) (bind-end (sound-map r′)))
 sound-map (m-pair {t₁ = t₁} {t₂} r stopped)              = rb-++ t₁ t₂ (++[] (bind-end (sound-map r)))
+
+sound-mapB (b-id r)       = sound r
+sound-mapB b-one          = b-ret
+sound-mapB b-b            = b-ret
+sound-mapB b-μ            = b-ret
+sound-mapB (b-inl (fm-gives r)) = fmap-ret (sound-mapB r)
+sound-mapB (b-inl (fm-stop r))  = bind-end (sound-mapB r)
+sound-mapB (b-inr (fm-gives r)) = fmap-ret (sound-mapB r)
+sound-mapB (b-inr (fm-stop r))  = bind-end (sound-mapB r)
+sound-mapB (b-pair {t₁ = t₁} {t₂} r (go-on (fm-gives r′))) = rb-++ t₁ t₂ (bind-ret (sound-mapB r) (fmap-ret (sound-mapB r′)))
+sound-mapB (b-pair {t₁ = t₁} {t₂} r (go-on (fm-stop r′)))  = rb-++ t₁ t₂ (bind-ret (sound-mapB r) (bind-end (sound-mapB r′)))
+sound-mapB (b-pair {t₁ = t₁} {t₂} r stopped)              = rb-++ t₁ t₂ (++[] (bind-end (sound-mapB r)))
 
 ------------------------------------------------------------------------
 -- 4½. ★ A12: SIZES ARE DECIDED BY THE TYPE.
@@ -904,6 +926,8 @@ tag-sized = pw-tag sizedAt
 
 sized-map : ∀ {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {G x n y n′ t}
           → RunMap ds F alg e G x n (gives y n′) t → Sized e → Sized x → Sized y
+sized-mapB : ∀ {E A F p} {alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A} {e : MV E} {G x n y n′ t}
+           → RunMapB ds F p alg e G x n (gives y n′) t → Sized e → Sized x → Sized y
 
 -- ★ D508: a move keeps every pointwise predicate
 pw-mv : ∀ N {E A B} {f : Tm Γ E A B} {v w} → Move f v w → Pw N v → Pw N w
@@ -967,6 +991,7 @@ sized (r-view vw r) se sv = let (se′ , sv′) = pw-view sizedAt vw se sv in si
 sized (r-call c r) se sv = let (se′ , sv′) = pw-call sizedAt c se sv in sized r se′ sv′
 sized (r-cata w rm (go-on ra)) se (_ , sv) = sized ra se (sized-map rm se sv)
 sized (r-cata-reuse rm (go-on (fm-gives rg))) se (p , sv) = (p , sized rg se (sized-map rm se sv))
+sized (r-bcata rm (go-on ra)) (se , (_ , sv)) _ = sized ra (se , sv) (sized-mapB rm se sv)
 sized (r-lend (fm-gives r)) se (sx , sa) = (sx , sized r (se , sx) sa)
 sized (r-op {s = s} {y = y} _) se sv = mvF-sized (scod s) y
 sized (r-iter r (go-on done)) se sv = sized r se sv
@@ -980,6 +1005,14 @@ sized-map m-μ se sx = sx
 sized-map (m-inl (fm-gives r)) se sx = sized-map r se sx
 sized-map (m-inr (fm-gives r)) se sx = sized-map r se sx
 sized-map (m-pair r (go-on (fm-gives r′))) se (sx , sx′) = (sized-map r se sx , sized-map r′ se sx′)
+
+sized-mapB (b-id r) se sx = sized r (se , sx) tt
+sized-mapB b-one se sx = tt
+sized-mapB b-b se sx = tt
+sized-mapB b-μ se sx = tt
+sized-mapB (b-inl (fm-gives r)) se sx = sized-mapB r se sx
+sized-mapB (b-inr (fm-gives r)) se sx = sized-mapB r se sx
+sized-mapB (b-pair r (go-on (fm-gives r′))) se (sx , sx′) = (sized-mapB r se sx , sized-mapB r′ se sx′)
 
 ------------------------------------------------------------------------
 -- 5. ★ THE MEMORY THEOREM (stage 2).
@@ -1442,6 +1475,9 @@ Below v n = ∀ i → n ≤ serial i → cnt v i ≡ 0
 
 mono-map : ∀ {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {G x n y n′ t} → RunMap ds F alg e G x n (gives y n′) t → n ≤ n′
 below-map : ∀ {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {G x n y n′ t} → RunMap ds F alg e G x n (gives y n′) t → Below x n → Below y n′
+-- ★ D520: a lent layer's results come from runs on a unit: below their counter, whatever is lent
+mono-mapB : ∀ {E A F p} {alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A} {e : MV E} {G x n y n′ t} → RunMapB ds F p alg e G x n (gives y n′) t → n ≤ n′
+below-mapB : ∀ {E A F p} {alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A} {e : MV E} {G x n y n′ t} → RunMapB ds F p alg e G x n (gives y n′) t → Below y n′
 
 mono-leaf : ∀ {E A B} {f : Tm Γ E A B} {e v w n n′ t} → Leaf ds f e v n w n′ t → n ≤ n′
 mono-leaf (lf-dup {v = v} {n}) = copy-mono v n
@@ -1463,6 +1499,7 @@ mono (r-∘ rg (go-on rf))   = ≤-trans (mono rg) (mono rf)
 mono (r-⊗ rf (go-on (fm-gives rg)))   = ≤-trans (mono rf) (mono rg)
 mono (r-cata w rm (go-on ra)) = ≤-trans (mono-map rm) (mono ra)
 mono (r-cata-reuse rm (go-on (fm-gives rg))) = ≤-trans (mono-map rm) (mono rg)
+mono (r-bcata rm (go-on ra)) = ≤-trans (mono-mapB rm) (mono ra)
 mono (r-lend (fm-gives r))    = mono r
 mono (r-op _)      = ≤-refl
 mono (r-iter r (go-on done))    = mono r
@@ -1476,6 +1513,14 @@ mono-map m-μ           = ≤-refl
 mono-map (m-inl (fm-gives r))     = mono-map r
 mono-map (m-inr (fm-gives r))     = mono-map r
 mono-map (m-pair r (go-on (fm-gives r′))) = ≤-trans (mono-map r) (mono-map r′)
+
+mono-mapB (b-id r)      = mono r
+mono-mapB b-one         = ≤-refl
+mono-mapB b-b           = ≤-refl
+mono-mapB b-μ           = ≤-refl
+mono-mapB (b-inl (fm-gives r))     = mono-mapB r
+mono-mapB (b-inr (fm-gives r))     = mono-mapB r
+mono-mapB (b-pair r (go-on (fm-gives r′))) = ≤-trans (mono-mapB r) (mono-mapB r′)
 
 -- ★ D508: a move keeps the value's cells
 cnt-mv : ∀ {E A B} {f : Tm Γ E A B} {v w} → Move f v w → ∀ i → cnt v i ≡ cnt w i
@@ -1547,6 +1592,7 @@ below (r-cata {i = j} {v} w rm (go-on ra)) b = below ra (below-map rm (λ i le �
 below (r-cata-reuse {i = j} {v} rm (go-on (fm-gives rg))) b i le =
   cong₂ _+_ (+≡0ˡ (δ j i) (cnt v i) (b i (≤-trans (≤-trans (mono-map rm) (mono rg)) le)))
             (below rg (below-map rm (λ k l → +≡0ʳ (δ j k) (cnt v k) (b k l))) i le)
+below (r-bcata rm (go-on ra)) b = below ra (below-mapB rm)
 below (r-lend {x = x} {a} (fm-gives r)) b i le =
   cong₂ _+_ (+≡0ˡ (cnt x i) (cnt a i) (b i (≤-trans (mono r) le)))
             (below r (λ j l → +≡0ʳ (cnt x j) (cnt a j) (b j l)) i le)
@@ -1564,6 +1610,14 @@ below-map (m-inr (fm-gives r)) b = below-map r b
 below-map (m-pair {x = x} {x′} r (go-on (fm-gives r′))) b i le =
   cong₂ _+_ (below-map r (λ j l → +≡0ˡ (cnt x j) (cnt x′ j) (b j l)) i (≤-trans (mono-map r′) le))
             (below-map r′ (λ j l → +≡0ʳ (cnt x j) (cnt x′ j) (b j (≤-trans (mono-map r) l))) i le)
+
+below-mapB (b-id r) = below r (λ i le → refl)
+below-mapB b-one i le = refl
+below-mapB b-b i le = refl
+below-mapB b-μ i le = refl
+below-mapB (b-inl (fm-gives r)) = below-mapB r
+below-mapB (b-inr (fm-gives r)) = below-mapB r
+below-mapB (b-pair r (go-on (fm-gives r′))) i le = cong₂ _+_ (below-mapB r i (≤-trans (mono-mapB r′) le)) (below-mapB r′ i le)
 
 pre-below : ∀ {h n A} {v : MV A} {r} → Pre h n v r → Below v n
 pre-below {h} {v = v} {r} pre i le = +≡0ˡ (cnt v i) (r i) (≤0 (subst (cnt v i + r i ≤_) (above pre i le) (sub pre i)))

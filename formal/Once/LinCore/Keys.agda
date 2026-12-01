@@ -386,7 +386,7 @@ tmGot ds (f ∘l g)            = tmGot ds f ⊹ tmGot ds g
 tmGot ds (f ⊗l g)            = tmGot ds f ⊹ tmGot ds g
 tmGot ds (lcase f g)         = tmGot ds f ⊹ tmGot ds g
 tmGot ds (lcata F owns alg)       = k! (_ , kfold ds F alg) ⊹ !! (tmGot ds alg)
-tmGot ds (lcata F (borrows ()) alg)
+tmGot ds (lcata F (borrows p) alg) = k! (_ , kbfold ds F p alg) ⊹ !! (tmGot ds alg)
 tmGot ds (liter f φ)         = tmGot ds f
 tmGot ds (lapp p)            = k! (_ , key1 ds p)
 tmGot ds (lend b)            = tmGot ds b
@@ -750,7 +750,7 @@ module In (U : Univ) where
   comp-in ds (f ⊗l h) g ck       = tt , comp-in ds f (⊹ˡ g) (right-in ds h (isLid? h) (⊹ʳ g) (tt , ck))
   comp-in ds (lcase f h) g ck    = comp-in ds f (⊹ˡ g) ck , comp-in ds h (⊹ʳ g) ck
   comp-in ds (lcata F owns alg) g ck  = inK (gk g (here refl)) , ck
-  comp-in ds (lcata F (borrows ()) alg) g ck
+  comp-in ds (lcata F (borrows p) alg) g ck = inK (gk g (here refl)) , ck
   comp-in ds (liter f φ) g ck    = comp-in ds f g tt , ck
   comp-in ds (lapp p) g ck       = tt , inK (gk g (here refl)) , ck
   comp-in ds (lend b) g ck       = tt , comp-in ds b g (tt , ck)
@@ -807,6 +807,24 @@ module In (U : Univ) where
   travI-in (Kμ G)   m ck = ck
   travI-in (G ⊕f H) m ck = travI-in G m (tt , ck) , travI-in H m (tt , ck)
   travI-in (G ⊗f H) m ck = tt , travI-in G m (tt , travI-in H m (tt , tt , ck))
+
+  -- ★ D520: a lent fold's layer walk: its one call is the fold's own block
+  travB-in : ∀ {Γ} {ds : Defs Γ} {F E A p} {alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A} G {Es S T}
+             (q : (E ⊗t μt F) ∈ Es) {k : Codeᴵ (LF∙ G (μt F) ∷ Es ∣ LF∙ (shapeF G) A ∷ S) T}
+           → (_ , kbfold ds F p alg) ∈ allK U → CIn k → CIn (travBᴵ ds F p alg G q k)
+  travB-in Idf      q m ck = tt , tt , m , tt , ck
+  travB-in Kone     q m ck = tt , ck
+  travB-in Kzero    q m ck = tt , ck
+  travB-in (Kb b)   q m ck = tt , ck
+  travB-in (Kμ G)   q m ck = tt , ck
+  travB-in (G ⊕f H) q m ck = travB-in G _ m (tt , tt , ck) , travB-in H _ m (tt , tt , ck)
+  travB-in (G ⊗f H) q m ck = tt , travB-in G _ m (tt , tt , travB-in H _ m (tt , tt , tt , ck))
+
+  bfold-in : ∀ {Γ} {ds : Defs Γ} F {E A p} {alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A}
+           → (_ , kbfold ds F p alg) ∈ allK U
+           → (∀ {Es S T} {k : Codeᴵ ((E ⊗t LF∙ F (μt F)) ∷ Es ∣ A ∷ S) T} → CIn k → CIn (compᴵ ds alg k))
+           → CIn (bfoldᴵ ds F p alg)
+  bfold-in F mk ca = tt , tt , travB-in F _ mk (tt , ca (tt , tt , tt , tt , tt , tt))
 
   -- a copy or a free of a type is inside when the copies or frees of its parts are
   copy-in : ∀ T → comps T ⊆ tys U → BIn (kc T)
@@ -939,7 +957,7 @@ module In (U : Univ) where
   tm-all (lcase f h) d g  = ++⁺ (tm-all f d (⊹ˡ g)) (tm-all h d (⊹ʳ g))
   tm-all (bcaseE f h) d g = ++⁺ (tm-all f d (⊹ˡ g)) (tm-all h d (⊹ʳ g))
   tm-all (lcata F owns alg) d g = fold-in F (foldPick F) (inK (gk g (here refl))) (comp-in _ alg (!!-⊑ (⊹ʳ g))) ∷ tm-all alg d (!!-⊑ (⊹ʳ g))
-  tm-all (lcata F (borrows ()) alg) d g
+  tm-all (lcata F (borrows p) alg) d g = bfold-in F (inK (gk g (here refl))) (comp-in _ alg (!!-⊑ (⊹ʳ g))) ∷ tm-all alg d (!!-⊑ (⊹ʳ g))
   tm-all (liter f φ) d g  = tm-all f d g
   tm-all (lend b) d g     = tm-all b d g
   tm-all (blift f) d g    = tm-all f d g
@@ -1000,7 +1018,7 @@ module In (U : Univ) where
   tm-allL (lcase f h) d g  = ++⁺ (tm-allL f d (⊹ˡ g)) (tm-allL h d (⊹ʳ g))
   tm-allL (bcaseE f h) d g = ++⁺ (tm-allL f d (⊹ˡ g)) (tm-allL h d (⊹ʳ g))
   tm-allL (lcata F owns alg) d g = tm-allL alg d (!!-⊑ (⊹ʳ g))
-  tm-allL (lcata F (borrows ()) alg) d g
+  tm-allL (lcata F (borrows p) alg) d g = tm-allL alg d (!!-⊑ (⊹ʳ g))
   tm-allL (liter f φ) d g  = tm-allL f d g
   tm-allL (lend b) d g     = tm-allL b d g
   tm-allL (blift f) d g    = tm-allL f d g

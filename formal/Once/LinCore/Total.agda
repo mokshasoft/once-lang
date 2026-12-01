@@ -149,7 +149,7 @@ module _ (W : World) where
   CutOp : ∀ {s : Sig} {x : MV ⌜ sdom s ⌝} {t} → OpPath (opF s (toF (sdom s) (er x))) t (inj₂ exhausted) → Set
   CutOp {s} {x} p = CutAt (opF s (toF (sdom s) (er x))) p
 
-  open Budget (λ {s} {x} {t} p → CutOp {s} {x} {t} p) using (Spends; SpendsM; Again)
+  open Budget (λ {s} {x} {t} p → CutOp {s} {x} {t} p) using (Spends; SpendsM; SpendsMB; Again)
 
   -- what an op's run ended by
   OpCause : ∀ {X} {b : T X} {t} {r : X ⊎ Why} → OpPath b t r → Set
@@ -279,6 +279,21 @@ module _ (W : World) where
       spends : SpendsM run k left
       world  : WTr σ₀ trace after
 
+  -- ★ D520: a lent layer's walk found
+  record RanMB {Γ} (ds : Defs Γ) {E A} (F : LF) (p : lentOn ≡ true) (alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A)
+               (e : MV E) (G : LF) (x : MV (LF∙ G (μt F))) (n : ℕ) (k : ℕ) (σ₀ : WSt) : Set where
+    constructor ranMB
+    field
+      out   : Outcome (LF∙ (shapeF G) A)
+      trace : Trace
+      run   : RunMapB ds F p alg e G x n out trace
+      after : WSt
+      cause : Cause out
+      left  : ℕ
+      spent : left ≤ k
+      spends : SpendsMB run k left
+      world  : WTr σ₀ trace after
+
   ----------------------------------------------------------------------
   -- 1. ★ TAIT: GOOD VALUES, by recursion on the type. A closure is good when
   -- its code, on any environment the same as its own up to names (a copy)
@@ -349,6 +364,10 @@ module _ (W : World) where
   RanM⁺ : ∀ {Γ} (ds : Defs Γ) {E A} (F : LF) (alg : Tm Γ E (LF∙ F A) A) (e : MV E)
           (G : LF) (x : MV (LF∙ G (μt F))) (n : ℕ) (k : ℕ) (σ : WSt) → Set
   RanM⁺ ds {A = A} F alg e G x n k σ = Σ (RanM ds F alg e G x n k σ) (λ r → GoodO (LF∙ G A) (RanM.out r))
+
+  RanMB⁺ : ∀ {Γ} (ds : Defs Γ) {E A} (F : LF) (p : lentOn ≡ true) (alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A)
+           (e : MV E) (G : LF) (x : MV (LF∙ G (μt F))) (n : ℕ) (k : ℕ) (σ : WSt) → Set
+  RanMB⁺ ds {A = A} F p alg e G x n k σ = Σ (RanMB ds F p alg e G x n k σ) (λ r → GoodO (LF∙ (shapeF G) A) (RanMB.out r))
 
   -- goodness depends on the value, not on its cells' names
   good-~ : ∀ {A} {v v′ : MV A} → v′ ~ v → Good A v → Good A v′
@@ -739,7 +758,7 @@ module _ (W : World) where
       go k lIn e v n σ ge gv = (ran _ _ r-In σ tt k ≤-refl refl refl , tt)
       go k (lOutμ {F}) e (mmu i v) n σ ge gv = (ran _ _ r-Outμ σ tt k ≤-refl refl refl , goodμ F v)
       go k (lcata F owns alg) e x n σ ge gx = cata k F alg e x n σ ge
-      go k (lcata F (borrows ()) alg) e x n σ ge gx
+      go k (lcata F (borrows p) alg) (mpair e (mmu i v)) mone n σ (ge , _) gx = bcata k F p alg e i v n σ ge
       go k (lclo F p) e x n σ ge gx = (ran _ _ r-clo σ tt k ≤-refl refl refl , good-tag F x gx)
       go k (lapp p) e (mpair (mct x) a) n σ ge (gx , ga) = case find ρ p of λ where
         (found {b = b1 b _} q r) → case r k x a n σ gx ga of λ where
@@ -881,6 +900,37 @@ module _ (W : World) where
           (ran o t₂ ra σ₂ c l₂ s₂ sp₂ wo₂ , gw) →
             (ran o ((t₁ ++ t₂) ++ lateFree i o) (r-cata late rm (go-on ra)) σ₂ c l₂ (≤-trans s₂ s₁) ((lp , pk) , l₁ , sp₁ , sp₂)
                  (wtr-++ (t₁ ++ t₂) (wtr-++ t₁ wo₁ wo₂) (wtr-late i o)) , gw)
+
+      -- ★ D520: the lent fold: walk the lent layer, run the algebra on `e` and the layer; nothing freed
+      bcata : ∀ {E A} (k : ℕ) F (p : lentOn ≡ true) (alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A) (e : MV E) i
+              (v : MV (LF∙ F (μt F))) (n : ℕ) (σ : WSt) → Good E e → Ran⁺ ds (lcata F (borrows p) alg) (mpair e (mmu i v)) mone n k σ
+      bcata k F p alg e i v n σ ge = case bfold k F p alg e F v n σ ge of λ where
+        (ranMB (stop y) t rm σ₁ c l s sp wo , _) → (ran (stop y) (t ++ []) (r-bcata rm stopped) σ₁ c l s sp (wtr-[] t wo) , tt)
+        (ranMB (gives u n₁) t₁ rm σ₁ _ l₁ s₁ sp₁ wo₁ , gu) → case go l₁ alg (mpair e v) u n₁ σ₁ (ge , goodμ F v) gu of λ where
+          (ran o t₂ ra σ₂ c l₂ s₂ sp₂ wo₂ , gw) →
+            (ran o (t₁ ++ t₂) (r-bcata rm (go-on ra)) σ₂ c l₂ (≤-trans s₂ s₁) (l₁ , sp₁ , sp₂) (wtr-++ t₁ wo₁ wo₂) , gw)
+
+      bfold : ∀ {E A} (k : ℕ) F (p : lentOn ≡ true) (alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A) (e : MV E) G
+              (x : MV (LF∙ G (μt F))) (n : ℕ) (σ : WSt) → Good E e → RanMB⁺ ds F p alg e G x n k σ
+      bfold k F p alg e Idf (mmu i v) n σ ge = case bcata k F p alg e i v n σ ge of λ where
+        (ran o t r σ₁ c l s sp wo , gw) → (ranMB o t (b-id r) σ₁ c l s sp wo , gw)
+      bfold k F p alg e Kone x n σ ge = (ranMB _ _ b-one σ tt k ≤-refl refl refl , tt)
+      bfold k F p alg e Kzero () n σ ge
+      bfold k F p alg e (Kb b) x n σ ge = (ranMB _ _ b-b σ tt k ≤-refl refl refl , tt)
+      bfold k F p alg e (Kμ G) x n σ ge = (ranMB _ _ b-μ σ tt k ≤-refl refl refl , tt)
+      bfold k F p alg e (G ⊕f H) (minl x) n σ ge = case bfold k F p alg e G x n σ ge of λ where
+        (ranMB (gives y n′) t r σ₁ _ l s sp wo , gy) → (ranMB _ t (b-inl (fm-gives r)) σ₁ tt l s sp wo , gy)
+        (ranMB (stop w) t r σ₁ c l s sp wo , _) → (ranMB (stop w) t (b-inl (fm-stop r)) σ₁ c l s sp wo , tt)
+      bfold k F p alg e (G ⊕f H) (minr x) n σ ge = case bfold k F p alg e H x n σ ge of λ where
+        (ranMB (gives y n′) t r σ₁ _ l s sp wo , gy) → (ranMB _ t (b-inr (fm-gives r)) σ₁ tt l s sp wo , gy)
+        (ranMB (stop w) t r σ₁ c l s sp wo , _) → (ranMB (stop w) t (b-inr (fm-stop r)) σ₁ c l s sp wo , tt)
+      bfold k F p alg e (G ⊗f H) (mpair x x′) n σ ge = case bfold k F p alg e G x n σ ge of λ where
+        (ranMB (stop w) t r σ₁ c l s sp wo , _) → (ranMB (stop w) (t ++ []) (b-pair r stopped) σ₁ c l s sp (wtr-[] t wo) , tt)
+        (ranMB (gives y n₁) t₁ r σ₁ _ l₁ s₁ sp₁ wo₁ , gy) → case bfold l₁ F p alg e H x′ n₁ σ₁ ge of λ where
+          (ranMB (gives y′ n₂) t₂ r′ σ₂ _ l₂ s₂ sp₂ wo₂ , gy′) →
+            (ranMB _ (t₁ ++ t₂) (b-pair r (go-on (fm-gives r′))) σ₂ tt l₂ (≤-trans s₂ s₁) (l₁ , sp₁ , sp₂) (wtr-++ t₁ wo₁ wo₂) , (gy , gy′))
+          (ranMB (stop w) t₂ r′ σ₂ c l₂ s₂ sp₂ wo₂ , _) →
+            (ranMB (stop w) (t₁ ++ t₂) (b-pair r (go-on (fm-stop r′))) σ₂ c l₂ (≤-trans s₂ s₁) (l₁ , sp₁ , sp₂) (wtr-++ t₁ wo₁ wo₂) , tt)
 
       fold : ∀ {E A} (k : ℕ) F (alg : Tm Γ E (LF∙ F A) A) (e : MV E) G (x : MV (LF∙ G (μt F))) (n : ℕ) (σ : WSt)
            → Good E e → RanM⁺ ds F alg e G x n k σ

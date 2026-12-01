@@ -28,6 +28,7 @@ open import Data.Product using (_×_; _,_; proj₁; proj₂; Σ)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst)
+open import Data.List.Membership.Propositional using (_∈_)
 
 open import Once.LinCore.Core fmt
 open import Once.LinCore.Code fmt bw using (Sh; _∣_)
@@ -44,6 +45,7 @@ module Good (lc : LTy → Bool) where
   GoodK (kbody1 ds b γ)  = CFD lc ds × CF lc b
   GoodK (kbodyω ds b γ)  = CFD lc ds × CF lc b
   GoodK (kfold ds F alg) = CFD lc ds × CF lc alg
+  GoodK (kbfold ds F p alg) = CFD lc ds × CF lc alg
   GoodK (kobs ds F S)    = CFD lc ds × T (not (coCopies F))
   GoodK (kcopy A)        = NC A
   GoodK (kfree A)        = ⊤
@@ -97,7 +99,7 @@ module Good (lc : LTy → Bool) where
   comp-c ds (f ⊗l g) d (cf , cg) ck  = tt , comp-c ds f d cf (right-c ds g (isLid? g) d cg (tt , ck))
   comp-c ds (lcase f g) d (cf , cg) ck = comp-c ds f d cf ck , comp-c ds g d cg ck
   comp-c ds (lcata F owns alg) d c ck     = (d , c) , ck
-  comp-c ds (lcata F (borrows ()) alg) d c ck
+  comp-c ds (lcata F (borrows p) alg) d c ck = (d , c) , ck
   comp-c ds (liter f φ) d c ck       = comp-c ds f d c tt , ck
   comp-c ds (lapp p) d c ck          = tt , good-key1 ds p d , ck
   comp-c ds (lend b) d c ck          = tt , comp-c ds b d c (tt , ck)
@@ -187,6 +189,22 @@ module Good (lc : LTy → Bool) where
   free-c (Nu F)       = _
 
   -- ★ D507: a fold's block, the loop or a call per child
+  -- ★ D520: the lent fold's block: views, its own calls, the algebra; no copy
+  travB-c : ∀ {Γ} (ds : Defs Γ) F {E A p} (alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A) G {Es S T}
+            (q : (E ⊗t μt F) ∈ Es) {k : Codeᴵ (LF∙ G (μt F) ∷ Es ∣ LF∙ (shapeF G) A ∷ S) T}
+          → GoodK (kbfold ds F p alg) → CC k → CC (travBᴵ ds F p alg G q k)
+  travB-c ds F alg Idf      q g ck = tt , tt , g , tt , ck
+  travB-c ds F alg Kone     q g ck = tt , ck
+  travB-c ds F alg Kzero    q g ck = tt , ck
+  travB-c ds F alg (Kb _)   q g ck = tt , ck
+  travB-c ds F alg (Kμ _)   q g ck = tt , ck
+  travB-c ds F alg (G ⊕f H) q g ck = travB-c ds F alg G _ g ((tt , tt) , tt , ck) , travB-c ds F alg H _ g ((tt , tt) , tt , ck)
+  travB-c ds F alg (G ⊗f H) q g ck = tt , travB-c ds F alg G _ g (tt , tt , travB-c ds F alg H _ g (tt , tt , tt , ck))
+
+  bfold-c : ∀ {Γ} (ds : Defs Γ) F {E A} (p : lentOn ≡ true) (alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A)
+          → CFD lc ds → CF lc alg → CC (bfoldᴵ ds F p alg)
+  bfold-c ds F p alg d c = tt , tt , travB-c ds F alg F _ (d , c) (tt , comp-c ds alg d c (tt , tt , tt , tt , (tt , tt) , tt))
+
   fold-c : ∀ {Γ} (ds : Defs Γ) F {E A} (alg : Tm Γ E (LF∙ F A) A) (m : Maybe (LoopL F))
          → CFD lc ds → CF lc alg → CC (foldᴵ ds F alg m)
   fold-c ds F alg nothing d c = (d , tt) , trav-c ds F alg F (d , c) (comp-c ds alg d c tt)
@@ -201,6 +219,7 @@ module Good (lc : LTy → Bool) where
   block-c (kbody1 ds b γ)  (d , c) = tt , comp-c ds b d c (tt , tt)
   block-c (kbodyω ds b γ)  (d , c) = comp-c ds b d c tt
   block-c (kfold ds F alg) (d , c) = fold-c ds F alg (foldPick F) d c
+  block-c (kbfold ds F p alg) (d , c) = bfold-c ds F p alg d c
   block-c (kobs ds F S)    (d , t) = tt , comp-c ds (obsT F S) d (cf-obsT lc F S t) (tt , tt)
   block-c (kcopy A)        n       = copy-c A n
   block-c (kfree A)        _       = free-c A

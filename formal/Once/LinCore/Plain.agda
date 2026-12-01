@@ -31,9 +31,9 @@ module Once.LinCore.Plain
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt using (Defs; LF; LF∙; LoopL; Tm; foldPick)
-open import Once.LinCore.Events fmt ans bw using (Run; RunMap; When; now; late)
-open import Once.LinCore.RunFold fmt ans bw using (RunAlg; foldRun; foldMap)
+open import Once.LinCore.Core fmt using (Defs; LF; LF∙; LoopL; Tm; foldPick; _⊗t_; μt; shapeF)
+open import Once.LinCore.Events fmt ans bw using (Run; RunMap; RunMapB; When; now; late)
+open import Once.LinCore.RunFold fmt ans bw using (RunAlg; foldRun; foldMap; foldMapB)
 open import Once.LinCore.Values fmt bw using (MV)
 
 -- the fold the image's block chose for a layer
@@ -64,3 +64,7 @@ Plain = foldRun plainAlg
 PlainM : ∀ {Γ} {ds : Defs Γ} {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {G x n o t}
        → RunMap ds F alg e G x n o t → Set
 PlainM = foldMap plainAlg
+
+PlainMB : ∀ {Γ} {ds : Defs Γ} {E A F p} {alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A} {e : MV E} {G x n o t}
+        → RunMapB ds F p alg e G x n o t → Set
+PlainMB = foldMapB plainAlg

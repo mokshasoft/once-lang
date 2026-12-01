@@ -199,8 +199,14 @@ private
            → RunMap ds F alg e G x n o t → RunMap ds F alg e G x n o t′
   retraceM refl r = r
 
+  retraceMB : ∀ {E A F p} {alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A} {e : MV E} {G x n o t t′} → t ≡ t′
+            → RunMapB ds F p alg e G x n o t → RunMapB ds F p alg e G x n o t′
+  retraceMB refl r = r
+
 plain-map : ∀ {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {G x n o t}
           → RunMap ds F alg e G x n o t → RunMap ds F alg e G x n o (erase t)
+plain-mapB : ∀ {E A F p} {alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A} {e : MV E} {G x n o t}
+           → RunMapB ds F p alg e G x n o t → RunMapB ds F p alg e G x n o (erase t)
 
 -- ★ B1.2: an op's path has no temporaries
 op-erase : ∀ {X} {b : T X} {t r} → OpPath b t r → OpPath b (erase t) r
@@ -229,6 +235,8 @@ plain (r-cata-reuse {t₁ = t₁} {t₂} rm (go-on (fm-gives rg))) =
 plain (r-cata-reuse {t₁ = t₁} {t₂} rm (go-on (fm-stop rg))) =
   retrace (sym (erase-++ t₁ t₂)) (r-cata-reuse (plain-map rm) (go-on (fm-stop (plain rg))))
 plain (r-cata-reuse {t₁ = t₁} rm stopped) = retrace (sym (erase-++ t₁ [])) (r-cata-reuse (plain-map rm) stopped)
+plain (r-bcata {t₁ = t₁} {t₂} rm (go-on ra)) = retrace (sym (erase-++ t₁ t₂)) (r-bcata (plain-mapB rm) (go-on (plain ra)))
+plain (r-bcata {t₁ = t₁} rm stopped) = retrace (sym (erase-++ t₁ [])) (r-bcata (plain-mapB rm) stopped)
 plain (r-lend (fm-gives r)) = r-lend (fm-gives (plain r))
 plain (r-lend (fm-stop r))  = r-lend (fm-stop (plain r))
 plain (r-op p) = r-op (op-erase p)
@@ -253,6 +261,20 @@ plain-map (m-pair {t₁ = t₁} {t₂} r (go-on (fm-gives r′))) =
 plain-map (m-pair {t₁ = t₁} {t₂} r (go-on (fm-stop r′))) =
   retraceM (sym (erase-++ t₁ t₂)) (m-pair (plain-map r) (go-on (fm-stop (plain-map r′))))
 plain-map (m-pair {t₁ = t₁} r stopped) = retraceM (sym (erase-++ t₁ [])) (m-pair (plain-map r) stopped)
+
+plain-mapB (b-id r) = b-id (plain r)
+plain-mapB b-one = b-one
+plain-mapB b-b = b-b
+plain-mapB b-μ = b-μ
+plain-mapB (b-inl (fm-gives r)) = b-inl (fm-gives (plain-mapB r))
+plain-mapB (b-inl (fm-stop r))  = b-inl (fm-stop (plain-mapB r))
+plain-mapB (b-inr (fm-gives r)) = b-inr (fm-gives (plain-mapB r))
+plain-mapB (b-inr (fm-stop r))  = b-inr (fm-stop (plain-mapB r))
+plain-mapB (b-pair {t₁ = t₁} {t₂} r (go-on (fm-gives r′))) =
+  retraceMB (sym (erase-++ t₁ t₂)) (b-pair (plain-mapB r) (go-on (fm-gives (plain-mapB r′))))
+plain-mapB (b-pair {t₁ = t₁} {t₂} r (go-on (fm-stop r′))) =
+  retraceMB (sym (erase-++ t₁ t₂)) (b-pair (plain-mapB r) (go-on (fm-stop (plain-mapB r′))))
+plain-mapB (b-pair {t₁ = t₁} r stopped) = retraceMB (sym (erase-++ t₁ [])) (b-pair (plain-mapB r) stopped)
 
 ------------------------------------------------------------------------
 -- 2. THE LEDGER of live temporaries, by size: what one event does, then
@@ -488,6 +510,8 @@ private
   leg-[] t l = IsSubmonoid.∙-∈ legal {t} {[]} l tt
 tsound-map : ∀ {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {G x n o t}
            → RunMap ds F alg e G x n o t → TPost o t
+tsound-mapB : ∀ {E A F p} {alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A} {e : MV E} {G x n o t}
+            → RunMapB ds F p alg e G x n o t → TPost o t
 
 -- ★ B1.2: an op's path is legal, and balanced when it gives a value
 op-TLeg : ∀ {X} {b : T X} {t r} → OpPath b t r → TLeg t
@@ -540,6 +564,8 @@ tsound (r-cata {A = A} {i = i} {t₁ = t₁} w rm (stopped {y = y})) = TPost-cat
 tsound (r-cata-reuse {t₁ = t₁} {t₂} rm (go-on (fm-gives rg))) = IsSubmonoid.∙-∈ balanced {t₁} {t₂} (tsound-map rm) (tsound rg)
 tsound (r-cata-reuse {t₁ = t₁} {t₂} rm (go-on (fm-stop rg))) = IsSubmonoid.∙-∈ legal {t₁} {t₂} (fst (tsound-map rm)) (tsound rg)
 tsound (r-cata-reuse {t₁ = t₁} rm stopped) = leg-[] t₁ (tsound-map rm)
+tsound (r-bcata {t₁ = t₁} {t₂} rm (go-on {o = o} ra)) = Bal-++ o t₁ t₂ (tsound-mapB rm) (tsound ra)
+tsound (r-bcata {t₁ = t₁} rm stopped) = leg-[] t₁ (tsound-mapB rm)
 tsound (r-lend (fm-gives r)) = tsound r
 tsound (r-lend (fm-stop r))  = tsound r
 tsound (r-op p) = (op-TLeg p , op-tplay p)
@@ -562,3 +588,15 @@ tsound-map (m-inr (fm-stop r))  = tsound-map r
 tsound-map (m-pair {t₁ = t₁} {t₂} r (go-on (fm-gives r′))) = IsSubmonoid.∙-∈ balanced {t₁} {t₂} (tsound-map r) (tsound-map r′)
 tsound-map (m-pair {t₁ = t₁} {t₂} r (go-on (fm-stop r′))) = IsSubmonoid.∙-∈ legal {t₁} {t₂} (fst (tsound-map r)) (tsound-map r′)
 tsound-map (m-pair {t₁ = t₁} r stopped) = leg-[] t₁ (tsound-map r)
+
+tsound-mapB (b-id r) = tsound r
+tsound-mapB b-one = bal[]
+tsound-mapB b-b = bal[]
+tsound-mapB b-μ = bal[]
+tsound-mapB (b-inl (fm-gives r)) = tsound-mapB r
+tsound-mapB (b-inl (fm-stop r))  = tsound-mapB r
+tsound-mapB (b-inr (fm-gives r)) = tsound-mapB r
+tsound-mapB (b-inr (fm-stop r))  = tsound-mapB r
+tsound-mapB (b-pair {t₁ = t₁} {t₂} r (go-on (fm-gives r′))) = IsSubmonoid.∙-∈ balanced {t₁} {t₂} (tsound-mapB r) (tsound-mapB r′)
+tsound-mapB (b-pair {t₁ = t₁} {t₂} r (go-on (fm-stop r′))) = IsSubmonoid.∙-∈ legal {t₁} {t₂} (fst (tsound-mapB r)) (tsound-mapB r′)
+tsound-mapB (b-pair {t₁ = t₁} r stopped) = leg-[] t₁ (tsound-mapB r)

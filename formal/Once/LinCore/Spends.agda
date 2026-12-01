@@ -30,16 +30,16 @@ module Once.LinCore.Spends
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt using (_⊕t_; Blk; Defs; LF∙; Sig; Tm; liter; sdom; toF; ⌜_⌝; module Blk; module Defs; module Sig; module Tm)
+open import Once.LinCore.Core fmt using (_⊕t_; _⊗t_; μt; shapeF; Blk; Defs; LF∙; Sig; Tm; liter; sdom; toF; ⌜_⌝; module Blk; module Defs; module Sig; module Tm)
 open import Once.LinCore.Flat using (Base)
 open import Once.LinCore.NbEPLinCore fmt ans using (opF)
-open import Once.LinCore.Events fmt ans bw using (now; late; r-move; OpPath; Outcome; Run; RunMap; Why; again; done; ds; er; exhausted; fm-gives; fm-stop; gives; go-on; halted; m-b; m-id; m-inl; m-inr; m-one; m-pair; m-μ; r-In; r-Outμ; r-app; r-bapp; r-bev; r-lamωᶜ; r-bevᶜ; r-evωᶜ; r-evω; r-caseE₁; r-caseE₂; r-case₁; r-case₂; r-cata; r-cata-reuse; r-clo; r-const; r-copy; r-cut; r-drop; r-dup; r-ev; r-exh; r-fst; r-id; r-inl; r-inr; r-iter; r-lam; r-lamω; r-lend; r-lift; r-nout; r-op; r-opend; r-out; r-snd; r-swap; r-dist₁; r-dist₂; r-tmp; r-unf; r-α; r-α⁻; r-λ; r-λ⁻; r-ρ; r-ρ⁻; r-∘; r-⊗; stop; stopped; Γ; module OpPath; module Outcome; module Run; module RunMap; module Why; r-leaf; r-view; r-call)
+open import Once.LinCore.Events fmt ans bw using (now; late; r-move; OpPath; Outcome; Run; RunMap; RunMapB; r-bcata; b-id; b-inl; b-inr; b-pair; b-one; b-b; b-μ; Why; again; done; ds; er; exhausted; fm-gives; fm-stop; gives; go-on; halted; m-b; m-id; m-inl; m-inr; m-one; m-pair; m-μ; r-In; r-Outμ; r-app; r-bapp; r-bev; r-lamωᶜ; r-bevᶜ; r-evωᶜ; r-evω; r-caseE₁; r-caseE₂; r-case₁; r-case₂; r-cata; r-cata-reuse; r-clo; r-const; r-copy; r-cut; r-drop; r-dup; r-ev; r-exh; r-fst; r-id; r-inl; r-inr; r-iter; r-lam; r-lamω; r-lend; r-lift; r-nout; r-op; r-opend; r-out; r-snd; r-swap; r-dist₁; r-dist₂; r-tmp; r-unf; r-α; r-α⁻; r-λ; r-λ⁻; r-ρ; r-ρ⁻; r-∘; r-⊗; stop; stopped; Γ; module OpPath; module Outcome; module Run; module RunMap; module Why; r-leaf; r-view; r-call)
 open import Once.LinCore.Values fmt bw using (MV; Trace; module MV)
 open import Data.Unit using (tt)
 open import Data.Product using (_,_; proj₁; proj₂)
-open import Once.LinCore.Plain fmt ans bw using (Plain; PlainM; FoldOK)
+open import Once.LinCore.Plain fmt ans bw using (Plain; PlainM; PlainMB; FoldOK)
 
-open import Once.LinCore.RunFold fmt ans bw using (RunAlg; foldRun; foldMap)
+open import Once.LinCore.RunFold fmt ans bw using (RunAlg; foldRun; foldMap; foldMapB)
 
 -- ★ D508: three facts that gather their sub-runs' (`RunFold`)
 
@@ -56,6 +56,10 @@ UnCutM : ∀ {Γ} {ds : Defs Γ} {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV E
        → RunMap ds F alg e G x n o t → Set
 UnCutM = foldMap uncutAlg
 
+UnCutMB : ∀ {Γ} {ds : Defs Γ} {E A F p} {alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A} {e : MV E} {G x n o t}
+        → RunMapB ds F p alg e G x n o t → Set
+UnCutMB = foldMapB uncutAlg
+
 -- a run's loop entries (each round started), as the image takes them (`ImageSim.loops`, D449)
 roundsAlg : RunAlg ℕ
 roundsAlg = record { unit = 0 ; _⊕_ = _+_ ; cataC = λ w F k → k ; reuseC = 0
@@ -67,6 +71,10 @@ rounds = foldRun roundsAlg
 roundsM : ∀ {Γ} {ds : Defs Γ} {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {G x n o t}
         → RunMap ds F alg e G x n o t → ℕ
 roundsM = foldMap roundsAlg
+
+roundsMB : ∀ {Γ} {ds : Defs Γ} {E A F p} {alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A} {e : MV E} {G x n o t}
+         → RunMapB ds F p alg e G x n o t → ℕ
+roundsMB = foldMapB roundsAlg
 
 -- a run whose cut ops are all P's (D450: the program's)
 module _ (P : Sig → Set) where
@@ -80,6 +88,10 @@ module _ (P : Sig → Set) where
   CutsInM : ∀ {Γ} {ds : Defs Γ} {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {G x n o t}
           → RunMap ds F alg e G x n o t → Set
   CutsInM = foldMap cutsAlg
+
+  CutsInMB : ∀ {Γ} {ds : Defs Γ} {E A F p} {alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A} {e : MV E} {G x n o t}
+           → RunMapB ds F p alg e G x n o t → Set
+  CutsInMB = foldMapB cutsAlg
 
 -- ★ the budget, given why an op's path may be cut (`Cut`: the evaluator's world gave no answer, D450)
 module Budget (Cut : ∀ {s : Sig} {x : MV ⌜ sdom s ⌝} {t} → OpPath (opF s (toF (sdom s) (er x))) t (inj₂ exhausted) → Set) where
@@ -95,6 +107,8 @@ module Budget (Cut : ∀ {s : Sig} {x : MV ⌜ sdom s ⌝} {t} → OpPath (opF s
     Spends (r-cata {F = F} w rm (go-on ra))    k l = FoldOK w F × Σ ℕ λ m → SpendsM rm k m × Spends ra m l
     Spends (r-cata {F = F} w rm stopped)       k l = FoldOK w F × SpendsM rm k l
     Spends (r-cata-reuse rm th)            k l = ⊥
+    Spends (r-bcata rm (go-on ra))         k l = Σ ℕ λ m → SpendsMB rm k m × Spends ra m l
+    Spends (r-bcata rm stopped)            k l = SpendsMB rm k l
     Spends (r-lend (fm-gives r))           k l = Spends r k l
     Spends (r-lend (fm-stop r))            k l = Spends r k l
     Spends (r-iter r (go-on done))         k l = Spends r k l
@@ -130,6 +144,20 @@ module Budget (Cut : ∀ {s : Sig} {x : MV ⌜ sdom s ⌝} {t} → OpPath (opF s
     {-# CATCHALL #-}
     SpendsM _                                  k l = l ≡ k
 
+    SpendsMB : ∀ {Γ} {ds : Defs Γ} {E A F p} {alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A} {e : MV E} {G x n o t}
+             → RunMapB ds F p alg e G x n o t → ℕ → ℕ → Set
+    SpendsMB (b-id r)                           k l = Spends r k l
+    SpendsMB (b-inl (fm-gives r))               k l = SpendsMB r k l
+    SpendsMB (b-inl (fm-stop r))                k l = SpendsMB r k l
+    SpendsMB (b-inr (fm-gives r))               k l = SpendsMB r k l
+    SpendsMB (b-inr (fm-stop r))                k l = SpendsMB r k l
+    SpendsMB (b-pair r (go-on (fm-gives r′)))   k l = Σ ℕ λ m → SpendsMB r k m × SpendsMB r′ m l
+    SpendsMB (b-pair r (go-on (fm-stop r′)))    k l = Σ ℕ λ m → SpendsMB r k m × SpendsMB r′ m l
+    SpendsMB (b-pair r stopped)                 k l = SpendsMB r k l
+    SpendsMB b-one                              k l = l ≡ k
+    SpendsMB b-b                                k l = l ≡ k
+    SpendsMB b-μ                                k l = l ≡ k
+
   -- ★ a run that spends as the budget says is the lowering's: every fold plain (`Machine.Plain`)
   mutual
     spends-plain : ∀ {Γ} {ds : Defs Γ} {E A B} {f : Tm Γ E A B} {e v n o t} (r : Run ds f e v n o t) {k l} → Spends r k l → UnCut r → Plain r
@@ -143,6 +171,8 @@ module Budget (Cut : ∀ {s : Sig} {x : MV ⌜ sdom s ⌝} {t} → OpPath (opF s
     spends-plain (r-cata w rm (go-on ra)) (ok , m , s₁ , s₂) (u₁ , u₂) = ok , spends-plainM rm s₁ u₁ , spends-plain ra s₂ u₂
     spends-plain (r-cata w rm stopped) (ok , s) u = ok , spends-plainM rm s u
     spends-plain (r-cata-reuse rm th) () u
+    spends-plain (r-bcata rm (go-on ra)) (m , s₁ , s₂) (u₁ , u₂) = spends-plainMB rm s₁ u₁ , spends-plain ra s₂ u₂
+    spends-plain (r-bcata rm stopped) s u = spends-plainMB rm s u
     spends-plain (r-lend (fm-gives r)) s u = spends-plain r s u
     spends-plain (r-lend (fm-stop r)) s u = spends-plain r s u
     spends-plain (r-iter r (go-on done)) s u = spends-plain r s u
@@ -175,6 +205,20 @@ module Budget (Cut : ∀ {s : Sig} {x : MV ⌜ sdom s ⌝} {t} → OpPath (opF s
     spends-plainM m-b s u = tt
     spends-plainM m-μ s u = tt
 
+    spends-plainMB : ∀ {Γ} {ds : Defs Γ} {E A F p} {alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A} {e : MV E} {G x n o t}
+                    (rm : RunMapB ds F p alg e G x n o t) {k l} → SpendsMB rm k l → UnCutMB rm → PlainMB rm
+    spends-plainMB (b-id r) s u = spends-plain r s u
+    spends-plainMB (b-inl (fm-gives r)) s u = spends-plainMB r s u
+    spends-plainMB (b-inl (fm-stop r)) s u = spends-plainMB r s u
+    spends-plainMB (b-inr (fm-gives r)) s u = spends-plainMB r s u
+    spends-plainMB (b-inr (fm-stop r)) s u = spends-plainMB r s u
+    spends-plainMB (b-pair r (go-on (fm-gives r′))) (m , s₁ , s₂) (u₁ , u₂) = spends-plainMB r s₁ u₁ , spends-plainMB r′ s₂ u₂
+    spends-plainMB (b-pair r (go-on (fm-stop r′))) (m , s₁ , s₂) (u₁ , u₂) = spends-plainMB r s₁ u₁ , spends-plainMB r′ s₂ u₂
+    spends-plainMB (b-pair r stopped) s u = spends-plainMB r s u
+    spends-plainMB b-one s u = tt
+    spends-plainMB b-b s u = tt
+    spends-plainMB b-μ s u = tt
+
   -- ★ a run cut only at P's ops, where no P op can be cut, met no cut (D450)
   module _ {P : Sig → Set} (no-cut : ∀ {s : Sig} {x : MV ⌜ sdom s ⌝} {t} {p : OpPath (opF s (toF (sdom s) (er x))) t (inj₂ exhausted)} → Cut {s = s} {x = x} p → P s → ⊥) where
     mutual
@@ -189,6 +233,8 @@ module Budget (Cut : ∀ {s : Sig} {x : MV ⌜ sdom s ⌝} {t} → OpPath (opF s
         spends-uncut (r-cata w rm (go-on ra)) (_ , m , s₁ , s₂) (u₁ , u₂) = spends-uncutM rm s₁ u₁ , spends-uncut ra s₂ u₂
         spends-uncut (r-cata w rm stopped) (_ , s) u = spends-uncutM rm s u
         spends-uncut (r-cata-reuse rm th) () u
+        spends-uncut (r-bcata rm (go-on ra)) (m , s₁ , s₂) (u₁ , u₂) = spends-uncutMB rm s₁ u₁ , spends-uncut ra s₂ u₂
+        spends-uncut (r-bcata rm stopped) s u = spends-uncutMB rm s u
         spends-uncut (r-lend (fm-gives r)) s u = spends-uncut r s u
         spends-uncut (r-lend (fm-stop r)) s u = spends-uncut r s u
         spends-uncut (r-iter r (go-on done)) s u = spends-uncut r s u
@@ -221,6 +267,20 @@ module Budget (Cut : ∀ {s : Sig} {x : MV ⌜ sdom s ⌝} {t} → OpPath (opF s
         spends-uncutM m-b s u = tt
         spends-uncutM m-μ s u = tt
 
+        spends-uncutMB : ∀ {Γ} {ds : Defs Γ} {E A F p} {alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A} {e : MV E} {G x n o t}
+                        (rm : RunMapB ds F p alg e G x n o t) {k l} → SpendsMB rm k l → CutsInMB P rm → UnCutMB rm
+        spends-uncutMB (b-id r) s u = spends-uncut r s u
+        spends-uncutMB (b-inl (fm-gives r)) s u = spends-uncutMB r s u
+        spends-uncutMB (b-inl (fm-stop r)) s u = spends-uncutMB r s u
+        spends-uncutMB (b-inr (fm-gives r)) s u = spends-uncutMB r s u
+        spends-uncutMB (b-inr (fm-stop r)) s u = spends-uncutMB r s u
+        spends-uncutMB (b-pair r (go-on (fm-gives r′))) (m , s₁ , s₂) (u₁ , u₂) = spends-uncutMB r s₁ u₁ , spends-uncutMB r′ s₂ u₂
+        spends-uncutMB (b-pair r (go-on (fm-stop r′))) (m , s₁ , s₂) (u₁ , u₂) = spends-uncutMB r s₁ u₁ , spends-uncutMB r′ s₂ u₂
+        spends-uncutMB (b-pair r stopped) s u = spends-uncutMB r s u
+        spends-uncutMB b-one s u = tt
+        spends-uncutMB b-b s u = tt
+        spends-uncutMB b-μ s u = tt
+
   -- ★ what a run spends is at most the rounds it starts (the first round of a loop is free; every
   -- other spends a unit): `k ≤ rounds r + l`
   private
@@ -246,6 +306,8 @@ module Budget (Cut : ∀ {s : Sig} {x : MV ⌜ sdom s ⌝} {t} → OpPath (opF s
     spent-rounds (r-cata w rm (go-on ra)) (_ , m , s₁ , s₂) = seq (spent-roundsM rm s₁) (spent-rounds ra s₂)
     spent-rounds (r-cata w rm stopped) (_ , s) = spent-roundsM rm s
     spent-rounds (r-cata-reuse rm th) ()
+    spent-rounds (r-bcata rm (go-on ra)) (m , s₁ , s₂) = seq (spent-roundsMB rm s₁) (spent-rounds ra s₂)
+    spent-rounds (r-bcata rm stopped) s = spent-roundsMB rm s
     spent-rounds (r-lend (fm-gives r)) s = spent-rounds r s
     spent-rounds (r-lend (fm-stop r)) s = spent-rounds r s
     spent-rounds (r-iter r (go-on done)) s = up1 {a = rounds r} (spent-rounds r s)
@@ -282,6 +344,20 @@ module Budget (Cut : ∀ {s : Sig} {x : MV ⌜ sdom s ⌝} {t} → OpPath (opF s
     spent-roundsM m-b s = same s
     spent-roundsM m-μ s = same s
 
+    spent-roundsMB : ∀ {Γ} {ds : Defs Γ} {E A F p} {alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A} {e : MV E} {G x n o t}
+                    (rm : RunMapB ds F p alg e G x n o t) {k l} → SpendsMB rm k l → k ≤ roundsMB rm + l
+    spent-roundsMB (b-id r) s = spent-rounds r s
+    spent-roundsMB (b-inl (fm-gives r)) s = spent-roundsMB r s
+    spent-roundsMB (b-inl (fm-stop r)) s = spent-roundsMB r s
+    spent-roundsMB (b-inr (fm-gives r)) s = spent-roundsMB r s
+    spent-roundsMB (b-inr (fm-stop r)) s = spent-roundsMB r s
+    spent-roundsMB (b-pair r (go-on (fm-gives r′))) (m , s₁ , s₂) = seq (spent-roundsMB r s₁) (spent-roundsMB r′ s₂)
+    spent-roundsMB (b-pair r (go-on (fm-stop r′))) (m , s₁ , s₂) = seq (spent-roundsMB r s₁) (spent-roundsMB r′ s₂)
+    spent-roundsMB (b-pair r stopped) s = spent-roundsMB r s
+    spent-roundsMB b-one s = same s
+    spent-roundsMB b-b s = same s
+    spent-roundsMB b-μ s = same s
+
   -- ★ a run the budget cut (meeting no unanswered call) has spent it all
   ExhW : Why → Set
   ExhW exhausted = ⊤
@@ -304,6 +380,8 @@ module Budget (Cut : ∀ {s : Sig} {x : MV ⌜ sdom s ⌝} {t} → OpPath (opF s
     cut-zero (r-cata w rm (go-on ra)) (_ , m , s₁ , s₂) (u₁ , u₂) e = cut-zero ra s₂ u₂ e
     cut-zero (r-cata w rm stopped) (_ , s) u e = cut-zeroM rm s u e
     cut-zero (r-cata-reuse rm th) () u e
+    cut-zero (r-bcata rm (go-on ra)) (m , s₁ , s₂) (u₁ , u₂) e = cut-zero ra s₂ u₂ e
+    cut-zero (r-bcata rm stopped) s u e = cut-zeroMB rm s u e
     cut-zero (r-lend (fm-gives r)) s u ()
     cut-zero (r-lend (fm-stop r)) s u e = cut-zero r s u e
     cut-zero (r-iter r (go-on done)) s u ()
@@ -335,3 +413,17 @@ module Budget (Cut : ∀ {s : Sig} {x : MV ⌜ sdom s ⌝} {t} → OpPath (opF s
     cut-zeroM m-one s u ()
     cut-zeroM m-b s u ()
     cut-zeroM m-μ s u ()
+
+    cut-zeroMB : ∀ {Γ} {ds : Defs Γ} {E A F p} {alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A} {e : MV E} {G x n o t}
+                (rm : RunMapB ds F p alg e G x n o t) {k l} → SpendsMB rm k l → UnCutMB rm → Exh o → l ≡ 0
+    cut-zeroMB (b-id r) s u e = cut-zero r s u e
+    cut-zeroMB (b-inl (fm-gives r)) s u ()
+    cut-zeroMB (b-inl (fm-stop r)) s u e = cut-zeroMB r s u e
+    cut-zeroMB (b-inr (fm-gives r)) s u ()
+    cut-zeroMB (b-inr (fm-stop r)) s u e = cut-zeroMB r s u e
+    cut-zeroMB (b-pair r (go-on (fm-gives r′))) s u ()
+    cut-zeroMB (b-pair r (go-on (fm-stop r′))) (m , s₁ , s₂) (u₁ , u₂) e = cut-zeroMB r′ s₂ u₂ e
+    cut-zeroMB (b-pair r stopped) s u e = cut-zeroMB r s u e
+    cut-zeroMB b-one s u ()
+    cut-zeroMB b-b s u ()
+    cut-zeroMB b-μ s u ()

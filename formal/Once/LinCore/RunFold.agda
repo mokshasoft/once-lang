@@ -26,9 +26,9 @@ module Once.LinCore.RunFold
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt using (Defs; LF; LF∙; Sig; Tm)
+open import Once.LinCore.Core fmt using (Defs; LF; LF∙; Sig; Tm; μt; _⊗t_; shapeF)
 open import Once.LinCore.Values fmt bw using (MV)
-open import Once.LinCore.Events fmt ans bw using (Run; RunMap; When; again; done; exhausted; halted; fm-gives; fm-stop; go-on; m-id; m-inl; m-inr; m-pair; m-one; m-b; m-μ; r-move; r-leaf; r-view; r-call; r-cata; r-cata-reuse; r-cut; r-exh; r-iter; r-lend; r-op; r-opend; r-tmp; r-∘; r-⊗; stopped)
+open import Once.LinCore.Events fmt ans bw using (Run; RunMap; RunMapB; b-id; b-inl; b-inr; b-pair; b-one; b-b; b-μ; r-bcata; When; again; done; exhausted; halted; fm-gives; fm-stop; go-on; m-id; m-inl; m-inr; m-pair; m-one; m-b; m-μ; r-move; r-leaf; r-view; r-call; r-cata; r-cata-reuse; r-cut; r-exh; r-iter; r-lend; r-op; r-opend; r-tmp; r-∘; r-⊗; stopped)
 
 -- what a gathering fact does where it is more than its sub-runs' together
 record RunAlg {a} (C : Set a) : Set a where
@@ -58,6 +58,9 @@ module _ {a} {C : Set a} (Al : RunAlg C) where
     foldRun (r-cata {F = F} w rm (go-on ra)) = cataC w F (foldMap rm ⊕ foldRun ra)
     foldRun (r-cata {F = F} w rm stopped)  = cataC w F (foldMap rm)
     foldRun (r-cata-reuse rm th)           = reuseC
+    -- ★ D520: a lent fold frees and allocates nothing of its own: its sub-runs' together
+    foldRun (r-bcata rm (go-on ra))        = foldMapB rm ⊕ foldRun ra
+    foldRun (r-bcata rm stopped)           = foldMapB rm
     foldRun (r-lend (fm-gives r))          = foldRun r
     foldRun (r-lend (fm-stop r))           = foldRun r
     foldRun (r-op _)                       = unit
@@ -83,3 +86,17 @@ module _ {a} {C : Set a} (Al : RunAlg C) where
     foldMap m-one                            = unit
     foldMap m-b                              = unit
     foldMap m-μ                              = unit
+
+    foldMapB : ∀ {Γ} {ds : Defs Γ} {E A F p} {alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A} {e : MV E} {G x n o t}
+             → RunMapB ds F p alg e G x n o t → C
+    foldMapB (b-id r)                         = foldRun r
+    foldMapB (b-inl (fm-gives r))             = foldMapB r
+    foldMapB (b-inl (fm-stop r))              = foldMapB r
+    foldMapB (b-inr (fm-gives r))             = foldMapB r
+    foldMapB (b-inr (fm-stop r))              = foldMapB r
+    foldMapB (b-pair r (go-on (fm-gives r′))) = foldMapB r ⊕ foldMapB r′
+    foldMapB (b-pair r (go-on (fm-stop r′)))  = foldMapB r ⊕ foldMapB r′
+    foldMapB (b-pair r stopped)               = foldMapB r
+    foldMapB b-one                            = unit
+    foldMapB b-b                              = unit
+    foldMapB b-μ                              = unit

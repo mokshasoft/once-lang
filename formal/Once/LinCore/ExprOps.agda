@@ -68,7 +68,7 @@ module _ (D : Sig → Set) where
   ok-ps ds (f ⊗l g)      (of , og) m = either (ps (tmGot ds f)) m (ok-ps ds f of) (ok-ps ds g og)
   ok-ps ds (lcase f g)   (of , og) m = either (ps (tmGot ds f)) m (ok-ps ds f of) (ok-ps ds g og)
   ok-ps ds (lcata F owns alg) o   m = ok-ps ds alg o m
-  ok-ps ds (lcata F (borrows ()) alg) o m
+  ok-ps ds (lcata F (borrows p) alg) o m = ok-ps ds alg o m
   ok-ps ds (liter f φ)   o         m = ok-ps ds f o m
   ok-ps ds (lend b)      o         m = ok-ps ds b o m
   ok-ps ds (blift f)     o         m = ok-ps ds f o m

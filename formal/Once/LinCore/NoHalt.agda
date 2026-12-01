@@ -70,6 +70,7 @@ mutual
   gives-nh (r-call {t = t} c r) = subst (All IsCall) (sym (call-ios c t)) (gives-nh r)
   gives-nh (r-cata {i = i} {o = o} {t₁ = t₁} {t₂} w rm (go-on ra)) = nh-cata w i o t₁ t₂ (nh-++ t₁ t₂ (gives-nhM′ rm) (gives-nh ra))
   gives-nh (r-cata-reuse {t₁ = t₁} {t₂} rm (go-on (fm-gives rg))) = nh-++ t₁ t₂ (gives-nhM′ rm) (gives-nh rg)
+  gives-nh (r-bcata {t₁ = t₁} {t₂} rm (go-on ra)) = nh-++ t₁ t₂ (gives-nhB′ rm) (gives-nh ra)
   gives-nh (r-lend (fm-gives r)) = gives-nh r
   gives-nh (r-op p) = path-nh p
   gives-nh (r-iter {t₁ = t₁} r (go-on done)) = nh-++ t₁ [] (gives-nh r) []
@@ -89,6 +90,16 @@ mutual
   gives-nhM′ (m-inl (fm-gives r)) = gives-nhM′ r
   gives-nhM′ (m-inr (fm-gives r)) = gives-nhM′ r
   gives-nhM′ (m-pair {t₁ = t₁} {t₂} r (go-on (fm-gives r′))) = nh-++ t₁ t₂ (gives-nhM′ r) (gives-nhM′ r′)
+
+  gives-nhB′ : ∀ {Γ} {ds : Defs Γ} {E A F p} {alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A} {e : MV E} {G x n w n′ t}
+             → RunMapB ds F p alg e G x n (gives w n′) t → NoHalt t
+  gives-nhB′ (b-id r) = gives-nh r
+  gives-nhB′ b-one = []
+  gives-nhB′ b-b = []
+  gives-nhB′ b-μ = []
+  gives-nhB′ (b-inl (fm-gives r)) = gives-nhB′ r
+  gives-nhB′ (b-inr (fm-gives r)) = gives-nhB′ r
+  gives-nhB′ (b-pair {t₁ = t₁} {t₂} r (go-on (fm-gives r′))) = nh-++ t₁ t₂ (gives-nhB′ r) (gives-nhB′ r′)
 
 ------------------------------------------------------------------------
 -- 2. An op's giving run: its contract path, under temporaries woven in.

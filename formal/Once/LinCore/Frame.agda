@@ -96,6 +96,15 @@ private
 
 exchange-map : ∀ {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {G x n o t} → RunMap ds F alg e G x n o t
              → ∀ {h r} → Pre h n x r → Lent e r → OK t h × Post t h (cnt x) o
+-- ★ D520: a lent layer's walk owns nothing coming in (its layer is lent beside `e`); each
+-- result is reserved while the next child is folded
+exchange-mapB : ∀ {E A F p} {alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A} {e : MV E} {G x n o t}
+              → RunMapB ds F p alg e G x n o t
+              → ∀ {h r} → Pre h n mone r → Lent (mpair e x) r → OK t h × Post t h (cnt mone) o
+
+-- what is lent covers what a part of it holds
+lent-sub : ∀ {A B} {a : MV A} {b : MV B} {r : Heap} → Lent a r → (∀ i → cnt b i ≤ cnt a i) → Lent b r
+lent-sub lent le i p = lent i (≤-trans p (le i))
 
 ------------------------------------------------------------------------
 -- ★ The theorem.
@@ -308,6 +317,18 @@ exchange (r-cata-reuse {i = j} {v} {t₁ = t₁} {t₂} rm (go-on {u = u} (fm-st
          (fst (exchange rg (post-gen {v = v} {w = u} {t = t₁} {r = λ i → δ j i + r i} (mono-map rm) (below-map rm) (pre-reuse pre) okm eqm)
                            (lent-w (δ j) lent)))
      , tt )
+-- ★ D520: the lent fold: the node and its layer stay lent (nothing freed, nothing copied); the
+-- layer's walk, then the algebra on the results
+exchange (r-bcata {e = e} {i = j} {v} {t₁ = t₁} {t₂} rm (go-on {u = u} {o = o} ra)) {h} {r} pre lent =
+  let lv   = lent-sub {a = mpair e (mmu j v)} {b = mpair e v} lent
+               (λ i → Data.Nat.Properties.+-monoʳ-≤ (cnt e i) (m≤n+m (cnt v i) (δ j i)))
+      (okm , eqm) = exchange-mapB rm pre lv
+      (oka , eqa) = exchange ra (post-gen {v = mone} {w = u} {t = t₁} (mono-mapB rm) (λ _ → below-mapB rm) pre okm eqm) lv
+  in (OK-++ t₁ t₂ h okm oka , seqP o t₁ t₂ h (cnt mone) (cnt u) eqm eqa)
+exchange (r-bcata {e = e} {i = j} {v} {t₁ = t₁} rm stopped) {h} {r} pre lent =
+  let lv = lent-sub {a = mpair e (mmu j v)} {b = mpair e v} lent
+             (λ i → Data.Nat.Properties.+-monoʳ-≤ (cnt e i) (m≤n+m (cnt v i) (δ j i)))
+  in (OK-++ t₁ [] h (fst (exchange-mapB rm pre lv)) tt , tt)
 -- ★ A2: the body reads `x` from the frame; `x`'s cells are neither freed nor copied
 exchange (r-lend {e = e} {x} {a} (fm-gives {u = w} r)) {h} {rf} pre lent =
   let (ok , eq) = exchange r {h} {λ i → cnt x i + rf i}
@@ -369,6 +390,34 @@ exchange-map (m-pair {x = x} {x′} {t₁ = t₁} {t₂} r (go-on {u = y} (fm-st
   in ( OK-++ t₁ t₂ h ok₁
          (fst (exchange-map r′ (pre-r {a′ = y} {x′} {rf} (post-gen {v = x} {w = y} {t = t₁} {r = λ i → cnt x′ i + rf i} (mono-map r) (below-map r) (pre-l pre) ok₁ eq₁))
                                (lent-w (cnt y) lent)))
+     , tt )
+
+exchange-mapB (b-id r) pre lent = exchange r pre lent
+exchange-mapB b-one pre lent = (tt , λ i → refl)
+exchange-mapB b-b pre lent = (tt , λ i → refl)
+exchange-mapB b-μ pre lent = (tt , λ i → refl)
+exchange-mapB (b-inl (fm-gives r)) pre lent = exchange-mapB r pre lent
+exchange-mapB (b-inl (fm-stop r)) pre lent = exchange-mapB r pre lent
+exchange-mapB (b-inr (fm-gives r)) pre lent = exchange-mapB r pre lent
+exchange-mapB (b-inr (fm-stop r)) pre lent = exchange-mapB r pre lent
+exchange-mapB {e = e} (b-pair {x = x} {x′} {t₁ = t₁} {t₂} r (go-on {u = y} (fm-gives {u = y′} r′))) {h} {rf} pre lent =
+  let l₁ = lent-sub {a = mpair e (mpair x x′)} {b = mpair e x} lent (λ i → Data.Nat.Properties.+-monoʳ-≤ (cnt e i) (m≤m+n (cnt x i) (cnt x′ i)))
+      l₂ = lent-sub {a = mpair e (mpair x x′)} {b = mpair e x′} lent (λ i → Data.Nat.Properties.+-monoʳ-≤ (cnt e i) (m≤n+m (cnt x′ i) (cnt x i)))
+      (ok₁ , eq₁) = exchange-mapB r pre l₁
+      p₁ = post-gen {v = mone} {w = y} {t = t₁} {r = rf} (mono-mapB r) (λ _ → below-mapB r) pre ok₁ eq₁
+      (ok₂ , eq₂) = exchange-mapB r′ (pre-l {a = mone} {c = y} (record { le1 = le1 p₁ ; above = above p₁ ; sub = sub p₁ })) (lent-w (cnt y) l₂)
+  in ( OK-++ t₁ t₂ h ok₁ ok₂
+     , λ i → trans (cong (λ z → z i + cnt mone i) (play-++ t₁ t₂ h))
+               (chain⊗ (play t₂ (play t₁ h) i) 0 (play t₁ h i) (cnt y′ i) 0 (h i) (cnt y i) (eq₂ i) (eq₁ i)) )
+exchange-mapB {e = e} (b-pair {x = x} {x′} {t₁ = t₁} r stopped) {h} pre lent =
+  (OK-++ t₁ [] h (fst (exchange-mapB r pre (lent-sub {a = mpair e (mpair x x′)} {b = mpair e x} lent
+                         (λ i → Data.Nat.Properties.+-monoʳ-≤ (cnt e i) (m≤m+n (cnt x i) (cnt x′ i)))))) tt , tt)
+exchange-mapB {e = e} (b-pair {x = x} {x′} {t₁ = t₁} {t₂} r (go-on {u = y} (fm-stop r′))) {h} {rf} pre lent =
+  let l₁ = lent-sub {a = mpair e (mpair x x′)} {b = mpair e x} lent (λ i → Data.Nat.Properties.+-monoʳ-≤ (cnt e i) (m≤m+n (cnt x i) (cnt x′ i)))
+      l₂ = lent-sub {a = mpair e (mpair x x′)} {b = mpair e x′} lent (λ i → Data.Nat.Properties.+-monoʳ-≤ (cnt e i) (m≤n+m (cnt x′ i) (cnt x i)))
+      (ok₁ , eq₁) = exchange-mapB r pre l₁
+      p₁ = post-gen {v = mone} {w = y} {t = t₁} {r = rf} (mono-mapB r) (λ _ → below-mapB r) pre ok₁ eq₁
+  in ( OK-++ t₁ t₂ h ok₁ (fst (exchange-mapB r′ (pre-l {a = mone} {c = y} (record { le1 = le1 p₁ ; above = above p₁ ; sub = sub p₁ })) (lent-w (cnt y) l₂)))
      , tt )
 
 -- ★ NoLeak, for a run that returns: a whole program, from the empty heap,

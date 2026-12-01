@@ -251,6 +251,9 @@ module NoLabels {FS : FrameSemantics} where
       in nl (mvSS e (e + wE) wE) (mvSS-nl e (e + wE) wE) (mvSS-nl (Tp φ ((X ⊗t A) ∷ S)) (e + wE + wE) (wsz X))
     lowI-nl φ j m (eunlend {E} {Es} {X} {B} {S}) ei _ =
       let e = ws Es ; wE = wsz E in mvSS-nl (e + wE + wE) (Tp φ (B ∷ S) ∸ wsz X) (wsz X)
+    lowI-nl φ j m (epair {E} {Y} {X} {Es} p q) ei _ =
+      let x = ws Es ; wX = wsz X
+      in nl (mvSS (eoff q) (x + wX) (wsz E)) (mvSS-nl (eoff q) (x + wX) (wsz E)) (mvSS-nl x (x + wX + wsz E) wX)
     lowI-nl φ j m (efst {E₁} {E₂} {Es}) ei _ = mvSS-nl (ws Es) (ws Es + wsz (E₁ ⊗t E₂)) (wsz E₁)
     lowI-nl φ j m (esnd {E₁} {E₂} {Es}) ei _ = mvSS-nl (ws Es + wsz E₁) (ws Es + wsz (E₁ ⊗t E₂)) (wsz E₂)
     lowI-nl φ j m (eout {F} {Es}) ei _  = refl ∷ mvPS-nl 0 (suc (ws Es)) (wsz (LF∙ F (μt F)))

@@ -271,6 +271,11 @@ module Lowering (U : Univ)
   {-# CATCHALL #-}
   lowP ds g φ S p = []
 
+  -- ★ D520: an environment entry's offset (the entries below it, in words)
+  eoff : ∀ {T Es} → T ∈ Es → ℕ
+  eoff (here {xs = Es} _) = ws Es
+  eoff (there q)          = eoff q
+
   -- ★ an instruction and a code, at their shapes, in block `j`'s frame;
   -- `m` the next jump label; `fin` what the code's `end` becomes
   lowI : ∀ {sh sh′} → Frame → ℕ → ℕ → (i : Insᴵ sh sh′) → IIn i → AbstractTrace × ℕ
@@ -298,6 +303,11 @@ module Lowering (U : Univ)
   lowI φ j m (eunlend {E} {Es} {X} {B} {S}) ev =
     let e = ws Es ; wE = wsz E
     in mvSS (e + wE + wE) (Tp φ (B ∷ S) ∸ wsz X) (wsz X) , m
+  -- ★ D520: a pair of views: `E`'s words from the entry `q` names, then the top view's, into a
+  -- new entry above the top (words only: a μ's view is its pointer)
+  lowI φ j m (epair {E} {Y} {X} {Es} p q) ev =
+    let x = ws Es ; wX = wsz X
+    in mvSS (eoff q) (x + wX) (wsz E) ++ mvSS x (x + wX + wsz E) wX , m
   lowI φ j m (efst {E₁} {E₂} {Es}) ev =
     let e = ws Es in mvSS e (e + wsz (E₁ ⊗t E₂)) (wsz E₁) , m
   lowI φ j m (esnd {E₁} {E₂} {Es}) ev =
@@ -507,6 +517,7 @@ module Lowering (U : Univ)
   tramp j (kfree T₀) = if liveT j then trampF j T₀ else []
   -- a fold is never called through a cell
   tramp j (kfold ds F alg) = []
+  tramp j (kbfold ds F p alg) = []
   -- the image's trampoline keys (D436) are not in the universe: their
   -- blocks' flat code is the code above, at their block's key
   tramp j (ktr1 ds b γ) = []

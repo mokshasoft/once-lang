@@ -55,7 +55,7 @@ d_imageAt_10 ::
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2430]
 d_imageAt_10 v0 v1 v2 v3
   = coe
-      MAlonzo.Code.Once.LinCore.Lower.du_image_3270 (coe v0)
+      MAlonzo.Code.Once.LinCore.Lower.du_image_3324 (coe v0)
       (coe MAlonzo.Code.Once.LinCore.Loader.d_bw_6)
       (coe
          MAlonzo.Code.Once.LinCore.ExprBuild.d_L_1402
@@ -77,7 +77,7 @@ d_imageAt_10 v0 v1 v2 v3
          (coe v2) (coe v3))
       (coe MAlonzo.Code.Once.LinCore.Loader.d_ldConst_10)
       (coe
-         MAlonzo.Code.Once.LinCore.Keys.d_univ_2948 (coe v0)
+         MAlonzo.Code.Once.LinCore.Keys.d_univ_2950 (coe v0)
          (coe MAlonzo.Code.Once.LinCore.Loader.d_bw_6)
          (coe
             MAlonzo.Code.Once.LinCore.ExprBuild.d_L_1402
@@ -111,7 +111,7 @@ d_blocksAt_18 v0 v1 v2 v3
   = coe
       MAlonzo.Code.Once.LinCore.ImageBlocks.du_imageBlocks_70
       (coe
-         MAlonzo.Code.Once.LinCore.Keys.d_univ_2948 (coe v0)
+         MAlonzo.Code.Once.LinCore.Keys.d_univ_2950 (coe v0)
          (coe MAlonzo.Code.Once.LinCore.Loader.d_bw_6)
          (coe
             MAlonzo.Code.Once.LinCore.ExprBuild.d_L_1402
@@ -244,9 +244,9 @@ d_lc_98 ::
   MAlonzo.Code.Once.LinCore.Core.T_LTy_178 -> Bool
 d_lc_98 v0 v1 v2 v3
   = coe
-      MAlonzo.Code.Once.LinCore.Keys.d_lct_2658
+      MAlonzo.Code.Once.LinCore.Keys.d_lct_2660
       (coe
-         MAlonzo.Code.Once.LinCore.Keys.d_univ_2948 (coe v0)
+         MAlonzo.Code.Once.LinCore.Keys.d_univ_2950 (coe v0)
          (coe MAlonzo.Code.Once.LinCore.Loader.d_bw_6)
          (coe
             MAlonzo.Code.Once.LinCore.ExprBuild.d_L_1402
@@ -413,9 +413,9 @@ d_cellCopies_144 v0 v1 v2 v3
   = coe
       du_cellCopyIdx_124
       (coe
-         MAlonzo.Code.Once.LinCore.Keys.du_allK_2936
+         MAlonzo.Code.Once.LinCore.Keys.du_allK_2938
          (coe
-            MAlonzo.Code.Once.LinCore.Keys.d_univ_2948 (coe v0)
+            MAlonzo.Code.Once.LinCore.Keys.d_univ_2950 (coe v0)
             (coe MAlonzo.Code.Once.LinCore.Loader.d_bw_6)
             (coe
                MAlonzo.Code.Once.LinCore.ExprBuild.d_L_1402

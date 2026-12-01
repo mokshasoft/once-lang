@@ -98,7 +98,7 @@ comp-nc ds (f ∘l g)      n = comp-nc ds g (comp-nc ds f n)
 comp-nc ds (f ⊗l g)      n = tt , comp-nc ds f (right-nc ds g (isLid? g) (tt , n))
 comp-nc ds (lcase f g)   n = comp-nc ds f n , comp-nc ds g n
 comp-nc ds (lcata F owns alg) n = tt , n
-comp-nc ds (lcata F (borrows ()) alg) n
+comp-nc ds (lcata F (borrows p) alg) n = tt , n
 comp-nc ds (liter f φ)   n = comp-nc ds f tt , n
 comp-nc ds (lapp p)      n = tt , tt , n
 comp-nc ds (lend b)      n = tt , comp-nc ds b (tt , n)
@@ -242,7 +242,7 @@ tm-nt ds (f ∘l g)      = ++⁺ (tm-nt ds f) (tm-nt ds g)
 tm-nt ds (f ⊗l g)      = ++⁺ (tm-nt ds f) (tm-nt ds g)
 tm-nt ds (lcase f g)   = ++⁺ (tm-nt ds f) (tm-nt ds g)
 tm-nt ds (lcata F owns alg) = ++⁺ (tt All.∷ All.[]) (tm-nt ds alg)
-tm-nt ds (lcata F (borrows ()) alg)
+tm-nt ds (lcata F (borrows p) alg) = ++⁺ (tt All.∷ All.[]) (tm-nt ds alg)
 tm-nt ds (liter f φ)   = tm-nt ds f
 tm-nt ds (lapp p)      = key1-nt ds p All.∷ All.[]
 tm-nt ds (lend b)      = tm-nt ds b
