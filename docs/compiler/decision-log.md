@@ -26383,3 +26383,27 @@ words (`cutR`, `wkR`, `weakR`, `spWR`, `spSR`, `splitR`, `vatR`, `navR`, `bindR`
 (`FromExprOk.rt-pure`) are each one induction on the word; `ovl? u v = cpC (spSR u v)`. Removed: ~120 lines of
 per-function `k-`/`ok-`/`cf-`/`-pure` clauses and the hand value functions' clauses; the `-W` proofs unchanged
 (the word values reduce by projections as the old ones did). `make certified` green, 1033 tests pass.
+
+**D520 (proposed, unattended, 2026-12-02; for the user's review before it is built) — A FOLD OVER A LENT STRUCTURE:
+the borrowed input is walked, never copied and never freed; what the algebra keeps of a lent payload is copied out
+(plan 0.146 A2's Choice A).** Found by `bench/cata`'s borrowed rows: a variable folded and used again is `dup`ed
+whole first (the split's copy, D518 cannot help: a μ is a sum, it has no parts), so every borrowed row copies its
+input. The user (2026-12-01): "Why is a borrow a copy? It shouldn't be … only if a Borrowed is transformed to
+Owned". *Meaning.* A μ value is immutable, so folding it lent means what copying it and folding the copy means
+(`cataC` over the same value); only the events differ: no copy's allocations, no input cell freed — the fold's trace
+is its algebra's. The frame rule (D513's `Borrow.Spare`) already says a run keeps the lent cells live.
+*The shape.* (1) Core: `bcata F alg : Tm Γ (μt F) X A` — the structure is the LENT environment, `X` the owned input
+the algebra reads at every layer (the algebra's closure, lent to it as `lcata`'s environment is), `alg` over the
+layer with the recursive positions replaced by results. Its run rule: one algebra run per layer, children first
+(`cataC`'s order); stage 1 the layers whose payloads own no cells (lists and trees of words: the suite, the
+corpus's folds) — a payload is then words, copied out for free; a payload with cells is the stage after, by Choice A
+(copied out where the algebra keeps it, a copy site the checker reports). (2) Bridge: `app (cata alg) x` with `x` a
+PATH whose variable the rest of the context also uses (`sharedP?`) becomes the lent fold over the path's slot
+(`Rp`'s navigation, as `rdx?` reads a path in place): the algebra's closure owned, the structure lent, no split copy;
+`Linear.appSite` stops reporting it. (3) Image and lowering: stage 1 a call per layer (as the tree folds today), the
+list's pointer-reversal walk (D513's copy loop, links reversed down, restored back, the algebra on the way back) is
+S3/S4's. *Done when* every `bench/cata` borrowed row allocates only its output (instructions within the owned row's
+plus the second use's), `make certified` green. *Alternatives weighed.* A `bcopy`-then-`lcata` (today's cost, the
+copy made explicit — rejected: the copy is the problem); a lent fold that lends payloads to the algebra too (no
+Choice A copy at all — rejected for stage 1: the algebra's input would mix lent and owned positions per layer, a
+second environment shape for every pass; Choice A is the D402/A2 decision already on record).
