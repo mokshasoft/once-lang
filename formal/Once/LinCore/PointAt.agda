@@ -125,6 +125,7 @@ module Ctl {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   trFin j (kbody1 _ _ _) = []
   trFin j (kbodyω _ _ _) = []
   trFin j (kfold _ _ _)  = []
+  trFin j (kbfold _ _ _ _) = []
   trFin j (kobs _ _ _)   = []
   trFin j (kcopy _)      = []
   trFin j (kfree _)      = []

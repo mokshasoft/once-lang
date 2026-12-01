@@ -20,6 +20,8 @@ open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Data.List.Membership.Propositional using (_∈_)
+import Data.List.Relation.Unary.Any as Any
 open import Relation.Nullary using (¬_)
 import Data.Empty
 open import Function using (case_of_)
@@ -43,7 +45,7 @@ open Sg using (env)
 open import Once.LinCore.NbEPLinCore fmt ans
 open import Once.LinCore.Events fmt ans bw
 open import Once.LinCore.Values fmt bw
-open import Once.LinCore.Code fmt bw using (Sh; _∣_; Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; see; Cfg; _∥_)
+open import Once.LinCore.Code fmt bw using (Sh; _∣_; Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; see; seeAt; tailˢ; Cfg; _∥_)
 open import Once.LinCore.Image fmt bw
 open import Once.LinCore.Keys fmt bw
 open import Once.LinCore.Layout fmt bw
@@ -619,6 +621,99 @@ module Sim {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b →
               sb : SlotsAt (slot fs₂) (length we + ws (E ∷ Es)) wx
               sb = subst (λ z → SlotsAt (slot fs₂) z wx) (sym (trans (cong (_+ ws (E ∷ Es)) (vw-len pe)) (lend-buf (ws Es) (wsz E))))
                      (slots-moved wx M₂ (slots-frame {slot fs} {slot fs₁} wx (λ k _ → kept₁ (k + t) (m≤n+m t k)) sx) (vw-len px))
+
+  -- ★ D520: an entry below the top holds its words at its offset
+  open Relation.Binary.PropositionalEquality using (subst₂)
+  envW-tail : ∀ {rd sm E Es} (es : Slots (E ∷ Es)) → EnvW rd sm es → EnvW rd sm (tailˢ es)
+  envW-tail (vw e es)   (_ , ev) = ev
+  envW-tail (ln e x es) (_ , ev) = ev
+
+  atW : ∀ {rd sm T Es} (q : T ∈ Es) (es : Slots Es) → EnvW rd sm es
+      → Σ (List W) λ w → VW rd (seeAt q es) w × SlotsAt sm (eoff q) w
+  atW (Any.here refl) es ev = topW es ev
+  atW (Any.there q) (vw e es) ev = atW q es (envW-tail (vw e es) ev)
+  atW (Any.there q) (ln e x es) ev = atW q es (envW-tail (ln e x es) ev)
+
+  eoff-fit : ∀ {T Es} (q : T ∈ Es) → eoff q + wsz T ≤ ws Es
+  eoff-fit {T} (Any.here {xs = Es} refl) = Data.Nat.Properties.≤-reflexive (+-comm (ws Es) (wsz T))
+    where import Data.Nat.Properties
+  eoff-fit {T} (Any.there {x = X} {xs = Es} q) = ≤-trans (eoff-fit q) (m≤n+m (ws Es) (wsz X))
+
+  -- two views on top, one beside the other in the words, are one view of their pair
+  merge-pair : ∀ {rd sm φ E X Es S} {e : MV E} {x : MV X} {es : Slots (X ∷ Es)} {os : Stk S}
+             → CfgW rd sm φ (vw x (vw e es) ∥ os) → ws ((E ⊗t X) ∷ X ∷ Es) ≤ EP φ
+             → CfgW rd sm φ (vw (mpair e x) es ∥ os)
+  merge-pair {sm = sm} {E = E} {X} {Es} C fit =
+    let ((wx , px , sx) , ((we , pe , se) , ev)) = c-env C in
+    record { c-env  = (we ++ wx , vpair pe px
+                      , slots-join we wx se (subst (λ z → SlotsAt sm z wx) (cong (_+ ws (X ∷ Es)) (sym (vw-len pe))) sx)) , ev
+           ; c-stk  = c-stk C ; c-efit = fit ; c-sfit = c-sfit C }
+
+  -- ★ `epair` (D520): two new views, `E`'s words from the entry `q` names, then the top's; they are
+  -- one view of the pair
+  epair-sim : ∀ prog (fs : FlatState) (φ : Frame) {E Y X Es S} (q : (E ⊗t Y) ∈ Es) {es : Slots (X ∷ Es)} {os : Stk S}
+                {e : MV E} {y : MV Y}
+            → seeAt q (tailˢ es) ≡ mpair e y
+            → Seg prog (fpc fs) (mvSS (eoff q) (ws Es + wsz X) (wsz E) ++ mvSS (ws Es) (ws Es + wsz X + wsz E) (wsz X))
+            → fhalted (floc fs) ≡ false → budget φ ≤ Fr fs
+            → CfgW (heapMem (floc fs)) (slot fs) φ (es ∥ os)
+            → ws ((E ⊗t X) ∷ X ∷ Es) ≤ EP φ
+            → Σ FlatState λ fs₂ → FlatSteps prog (nsteps (wsz E) + nsteps (wsz X)) fs fs₂
+                × CfgW (heapMem (floc fs₂)) (slot fs₂) φ (vw (mpair e (see es)) es ∥ os)
+                × Ran (nsteps (wsz E) + nsteps (wsz X)) [] [] (AllocState.next-heap-ref (falloc fs)) (budget φ) fs fs₂
+  epair-sim prog fs φ {E} {Y} {X} {Es} {S} q {es} {os} {e} {y} eq s h B C fit =
+    case atW q (tailˢ es) (envW-tail es (c-env C)) of λ where
+      (w , pw , sw) → case vpair-inv (subst (λ z → VW (heapMem (floc fs)) z w) eq pw) of λ where
+        (wa , wb , refl , pa , pb) → case slots-++ {slot fs} wa wb sw of λ where
+          (sa , _) → step₂ (view-sim prog fs φ {X} {E} {Es} {es = es} {os = os} {v′ = e} (eoff q) wa pa sa in₁
+                              (Seg-++ˡ prog (fpc fs) (mvSS (eoff q) (ws Es + wsz X) (wsz E)) _ s) h B C fit₁)
+    where
+      import Data.Nat.Properties
+      tot : ws ((E ⊗t X) ∷ X ∷ Es) ≡ ((ws Es + wsz X) + wsz E) + wsz X
+      tot = solve-tot (ws Es) (wsz X) (wsz E)
+        where solve-tot : ∀ a b c → (c + b) + (b + a) ≡ ((a + b) + c) + b
+              solve-tot = solve-∀
+      in₁ : eoff q + wsz E ≤ ws (X ∷ Es)
+      in₁ = ≤-trans (Data.Nat.Properties.+-monoʳ-≤ (eoff q) (m≤m+n (wsz E) (wsz Y)))
+              (≤-trans (eoff-fit q) (m≤n+m (ws Es) (wsz X)))
+      fit₁ : ws (E ∷ X ∷ Es) ≤ EP φ
+      fit₁ = ≤-trans (Data.Nat.Properties.+-monoˡ-≤ (ws (X ∷ Es)) (m≤m+n (wsz E) (wsz X))) fit
+      fit₂ : ws (X ∷ E ∷ X ∷ Es) ≤ EP φ
+      fit₂ = ≤-trans (Data.Nat.Properties.≤-reflexive (solve-fit (wsz X) (wsz E) (ws (X ∷ Es)))) fit
+        where solve-fit : ∀ a b c → a + (b + c) ≡ (b + a) + c
+              solve-fit = solve-∀
+      in₂ : ws Es + wsz X ≤ ws (E ∷ X ∷ Es)
+      in₂ = ≤-trans (Data.Nat.Properties.≤-reflexive (+-comm (ws Es) (wsz X))) (m≤n+m (ws (X ∷ Es)) (wsz E))
+      b₁ : (ws Es + wsz X) + wsz E ≤ budget φ
+      b₁ = ≤-trans (m≤m+n _ (wsz X)) (≤-trans (Data.Nat.Properties.≤-reflexive (sym tot)) (env-in φ fit))
+      b₂ : ((ws Es + wsz X) + wsz E) + wsz X ≤ budget φ
+      b₂ = ≤-trans (Data.Nat.Properties.≤-reflexive (sym tot)) (env-in φ fit)
+      Goal : Set
+      Goal = Σ FlatState λ fs₂ → FlatSteps prog (nsteps (wsz E) + nsteps (wsz X)) fs fs₂
+               × CfgW (heapMem (floc fs₂)) (slot fs₂) φ (vw (mpair e (see es)) es ∥ os)
+               × Ran (nsteps (wsz E) + nsteps (wsz X)) [] [] (AllocState.next-heap-ref (falloc fs)) (budget φ) fs fs₂
+      step₂ : Σ FlatState (λ fs₁ → FlatSteps prog (nsteps (wsz E)) fs fs₁
+                × CfgW (heapMem (floc fs₁)) (slot fs₁) φ (vw e es ∥ os) × MovedS fs fs₁ (eoff q) (ws Es + wsz X) (wsz E))
+            → Goal
+      step₂ (fs₁ , st₁ , C₁ , M₁) =
+        let (wx , px , sx) = topW es (proj₂ (c-env C₁))
+        in fin (view-sim prog fs₁ φ {E} {X} {X ∷ Es} {es = vw e es} {os = os} {v′ = see es} (ws Es) wx px sx in₂
+                         seg₂ (trans (m-halt M₁) h) B₁ C₁ fit₂)
+        where
+          B₁ : budget φ ≤ Fr fs₁
+          B₁ = subst (budget φ ≤_) (sym (cong AllocState.frame-slots (MovedS.m-alloc M₁))) B
+          seg₂ : Seg prog (fpc fs₁) (mvSS (ws Es) (ws (X ∷ Es) + wsz E) (wsz X))
+          seg₂ = subst₂ (λ z d → Seg prog z (mvSS (ws Es) d (wsz X)))
+                   (trans (cong (fpc fs +_) (len-mvSS (eoff q) (ws Es + wsz X) (wsz E)))
+                          (trans (+-comm (fpc fs) (nsteps (wsz E))) (sym (m-pc M₁))))
+                   (cong (_+ wsz E) (+-comm (ws Es) (wsz X)))
+                   (Seg-++ʳ prog (fpc fs) (mvSS (eoff q) (ws Es + wsz X) (wsz E)) _ s)
+          fin : Σ FlatState (λ fs₂ → FlatSteps prog (nsteps (wsz X)) fs₁ fs₂
+                  × CfgW (heapMem (floc fs₂)) (slot fs₂) φ (vw (see es) (vw e es) ∥ os) × MovedS fs₁ fs₂ (ws Es) (ws (X ∷ Es) + wsz E) (wsz X))
+              → Goal
+          fin (fs₂ , st₂ , C₂ , M₂) =
+            fs₂ , FlatSteps-++ st₁ st₂ , merge-pair C₂ fit
+            , ran-trans (ranS M₁ b₁) (ranS M₂ (subst (λ z → z + wsz X ≤ budget φ) (cong (_+ wsz E) (+-comm (ws Es) (wsz X))) b₂))
 
   -- ★ `eunlend`: the lent value's words, from the lend's buffer back onto the
   -- stack below the body's result: the pair again

@@ -237,6 +237,7 @@ module StepR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       local-0 elend l = refl
       local-0 eunlend l = refl
       local-0 elift l = refl
+      local-0 (epair _ _) l = refl
       local-0 efst l = refl
       local-0 esnd l = refl
       local-0 eout l = refl

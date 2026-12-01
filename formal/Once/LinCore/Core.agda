@@ -418,7 +418,7 @@ shapeF (F ⊗f G) = shapeF F ⊗f shapeF G
 
 -- ★ D520's switch: the lent fold stays refuted until its image and proofs are in
 lentOn : Bool
-lentOn = false
+lentOn = true
 
 -- ★ D520: WHO HOLDS a fold's structure (a mode, as D508's `When`: a pass that only
 -- recurses on the fold takes it unchanged). `owns`: the fold's input, freed (`When`).

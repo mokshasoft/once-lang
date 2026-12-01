@@ -432,6 +432,7 @@ module Ok (nm : CanonicalName) (U : Univ)
        let w = wsz T₀
        in ✓ ∷ ✓ ∷ ✓ ∷ ++⁺ (mvPS-ok hdr 0 w) (fr ∷ ✓ ∷ ✓ ∷ callAt p e ∷ ✓ ∷ [])
     tramp-ok j (kfold ds F alg) p e = []
+    tramp-ok j (kbfold ds F q alg) p e = []
     tramp-ok j (ktr1 ds b γ) p e = []
     tramp-ok j (ktrω ds b γ) p e = []
     tramp-ok j (ktro ds F S) p e = []

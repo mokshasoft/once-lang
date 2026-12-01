@@ -927,7 +927,7 @@ d_lentOn_766 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 -> Bool
 d_lentOn_766 ~v0 = du_lentOn_766
 du_lentOn_766 :: Bool
-du_lentOn_766 = coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8
+du_lentOn_766 = coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10
 -- Once.LinCore.Core.Hold
 d_Hold_772 a0 a1 a2 a3 a4 = ()
 data T_Hold_772 = C_owns_778 | C_borrows_780

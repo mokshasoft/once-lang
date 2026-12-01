@@ -32,9 +32,9 @@ module Once.LinCore.ImageSimRun
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt using (Defs; LF; LF∙; LTm; LTy; One; Tm; ε; cin; cin-gd; lid; _⊗t_; lcata; owns; μt; Kone; Kb; Idf; _⊕f_; _⊗f_; LoopL; l-list; l-nat; foldPick)
+open import Once.LinCore.Core fmt using (Defs; LF; LF∙; LTm; LTy; One; Tm; ε; cin; cin-gd; lid; ρl; _⊗t_; lcata; owns; borrows; shapeF; lentOn; μt; Kone; Kb; Idf; _⊕f_; _⊗f_; LoopL; l-list; l-nat; foldPick)
 open import Once.LinCore.Events fmt ans bw using (now; late; lateFree; cataTrace; Outcome; Run; RunMap; gives; stop; go-on; stopped; again; done; fm-gives; fm-stop;
-  m-id; m-one; m-b; m-μ; m-inl; m-inr; m-pair;
+  m-id; m-one; m-b; m-μ; m-inl; m-inr; m-pair; RunMapB; r-bcata; b-id; b-one; b-b; b-μ; b-inl; b-inr; b-pair;
   r-id; r-∘; r-⊗; r-ρ; r-ρ⁻; r-λ; r-λ⁻; r-α; r-α⁻; r-swap; r-dup; r-drop; r-inl; r-inr; r-dist₁; r-dist₂; r-case₁; r-case₂; r-In; r-Outμ; r-clo;
   r-app; r-cata; r-cata-reuse; r-lend; r-lift; r-fst; r-snd; r-caseE₁; r-caseE₂; r-out; r-copy; r-bapp; r-lam; r-lamω; r-unf;
   r-nout; r-ev; r-bev; r-lamωᶜ; r-bevᶜ; r-evωᶜ; r-evω; r-const; r-op; r-opend; r-iter; r-exh; r-cut; r-tmp;
@@ -42,13 +42,16 @@ open import Once.LinCore.Events fmt ans bw using (now; late; lateFree; cataTrace
 open import Once.LinCore.Frame fmt ans bw using (exchange; noleak)
 open import Once.LinCore.Values fmt bw using (MV; mpair; mmu; mbase; Trace; TBal; TEv; TLeg; alloc; free; peek; io; stp; tmp; mone)
 open import Once.LinCore.Temps fmt ans bw using (NoT-Bal; TOK-≼; erase; erase-NoT; erase-clean; k-alloc; k-free; k-peek; op-NoT; plain; weave-post)
-open import Once.LinCore.Plain fmt ans bw using (Plain; PlainM)
-open import Once.LinCore.Code fmt bw using (Sh; _∣_; Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; see; Cfg; _∥_; start)
-open import Once.LinCore.Spends fmt ans bw using (rounds; roundsM)
-open import Once.LinCore.Image fmt bw using (Codeᴵ; compᴵ; travᴵ; foldᴵ; fold-loop; loop; downᴵ; baseᴵ; baseKᴵ; backKᴵ; _⨾_; end; halted; call; untag; eapp; epop; eout; openω; kbodyω; pair; swap; IsLid; is-lid; isLid?; rightᴵ)
+open import Once.LinCore.Plain fmt ans bw using (Plain; PlainM; PlainMB)
+open import Once.LinCore.Code fmt bw using (Sh; _∣_; Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; see; seeAt; tailˢ; Cfg; _∥_; start)
+open import Data.List.Membership.Propositional using (_∈_)
+import Data.List.Relation.Unary.Any as Any
+open import Data.Bool using (true)
+open import Once.LinCore.Spends fmt ans bw using (rounds; roundsM; roundsMB)
+open import Once.LinCore.Image fmt bw using (Codeᴵ; compᴵ; travᴵ; foldᴵ; travBᴵ; bfoldᴵ; kbfold; prim; fold-loop; loop; downᴵ; baseᴵ; baseKᴵ; backKᴵ; _⨾_; end; halted; call; untag; eapp; epop; eout; openω; kbodyω; pair; swap; IsLid; is-lid; isLid?; rightᴵ)
 open import Once.LinCore.ImageRun fmt ans bw using (Ret; []ʳ; frm;
   i-unpair; i-pair; i-swap; i-unit; i-prim; i-opend; i-untag; i-case₁; i-case₂; i-elend; i-eunlend; i-elift; i-efst; i-esnd;
-  i-eout; i-ecase₁; i-ecase₂; i-eapp; i-epop; i-call; i-reti; i-icall; i-icallω; i-oncify; i-iobs; i-nopen; i-open1; i-openω)
+  i-eout; i-eoutq; i-shuffle; sh-epair; i-ecase₁; i-ecase₂; i-eapp; i-epop; i-call; i-reti; i-icall; i-icallω; i-oncify; i-iobs; i-nopen; i-open1; i-openω)
 open import Once.LinCore.ImageSim fmt ans bw using (StepsI; done; loops; oneI; PausedI; paused; OutI; out; HaltIf; SimRI; sim-code;
   pre; preH; preR; preL; preLH; preLR; after; leaf; then; thenH; thenR; called′; calledH; calledR; calledR′; calledRω; around; tmpR;
   P-[]H; O-[]; doneO; copyS; freeS; look-key1; look-keyω)
@@ -95,6 +98,15 @@ private
            → o ≡ stop exhausted → t ≡ [] → j ≡ 0 → SimRI o c r m n t k ρ es os j
   late-exh .(stop exhausted) {r = r} refl refl refl = (paused _ r _ _ [] [] [] done w-[] []≼ [] tt z≤n , refl)
 
+-- ★ D520: the lent fold's block after its algebra: the three views popped, the result paired with
+-- the unit input and the unit dropped
+bpost : ∀ {T sh U E L M A X} (o : Outcome A) {c : Codeᴵ sh U} {r : Ret U T} {m n t j}
+          {e₀ : MV E} {l : MV L} {μ : MV M} {es₀ : Slots (X ∷ [])} {ρ : Ret (X ∷ [] ∣ A ∷ []) T}
+      → SimRI o c r m n t (epop ⨾ epop ⨾ epop ⨾ pair ⨾ prim ε (ρl {A = A}) ⨾ end) ρ (vw e₀ (vw l (vw μ es₀))) (mone ∷ˢ []ˢ) j
+      → SimRI o c r m n t end ρ es₀ []ˢ j
+bpost (gives _ _) s = after (after (after (after (after s i-epop) i-epop) i-epop) i-pair) (i-prim r-ρ)
+bpost (stop _)    s = s
+
 mutual
   simMI : ∀ {Γ} {ds : Defs Γ} {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {G x o n t}
         → (rm : RunMap ds F alg e G x n o t) → PlainM rm
@@ -113,6 +125,31 @@ mutual
   simMI (m-pair {x′ = x′} r (go-on {u = y} (fm-stop r′))) (p , p′) (ctx es eq os k ρ) =
     preH _ i-unpair (thenH _ (simMI r p (ctx es eq (x′ ∷ˢ os) _ ρ)) (preH _ i-swap (simMI r′ p′ (ctx es eq (y ∷ˢ os) _ ρ))))
   simMI (m-pair {x′ = x′} r stopped) p (ctx es eq os k ρ) = P-[]H _ (preH _ i-unpair (simMI r p (ctx es eq (x′ ∷ˢ os) _ ρ)))
+
+  -- ★ D520: a lent layer's walk: the layer's view on top, the lent `E ⊗ node` entry at `q`
+  simMBI : ∀ {Γ} {ds : Defs Γ} {E A F p} {alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A} {e : MV E} {G x o n t}
+         → (rm : RunMapB ds F p alg e G x n o t) → PlainMB rm
+         → ∀ {Es S Tr U} {y : MV (μt F)} (q : (E ⊗t μt F) ∈ Es) {es : Slots (LF∙ G (μt F) ∷ Es)}
+         → see es ≡ x → seeAt q (tailˢ es) ≡ mpair e y
+         → (os : Stk S) (k : Codeᴵ (LF∙ G (μt F) ∷ Es ∣ LF∙ (shapeF G) A ∷ S) U) (ρ : Ret U Tr)
+         → SimRI o (travBᴵ ds F p alg G q k) ρ (es ∥ os) n t k ρ es os (roundsMB rm)
+  simMBI {e = e} (b-id {o = o} r) pr q {es} ex eq os k ρ =
+    around o (i-shuffle (sh-epair eq)) (preR o i-unit (simI r pr (ctx (vw (mpair e (see es)) es) (cong (mpair e) ex) os _ ρ)))
+  simMBI b-one pr q ex eq os k ρ = pre i-unit doneO
+  simMBI b-b pr q ex eq os k ρ = pre i-unit doneO
+  simMBI b-μ pr q ex eq os k ρ = pre i-unit doneO
+  simMBI (b-inl (fm-gives r)) pr q ex eq os k ρ =
+    pre (i-ecase₁ ex) (after (after (simMBI r pr (Any.there q) refl eq os _ ρ) (i-prim r-inl)) i-epop)
+  simMBI (b-inl (fm-stop r)) pr q ex eq os k ρ = preH _ (i-ecase₁ ex) (simMBI r pr (Any.there q) refl eq os _ ρ)
+  simMBI (b-inr (fm-gives r)) pr q ex eq os k ρ =
+    pre (i-ecase₂ ex) (after (after (simMBI r pr (Any.there q) refl eq os _ ρ) (i-prim r-inr)) i-epop)
+  simMBI (b-inr (fm-stop r)) pr q ex eq os k ρ = preH _ (i-ecase₂ ex) (simMBI r pr (Any.there q) refl eq os _ ρ)
+  simMBI (b-pair {x = x} {x′} r (go-on {u = y} (fm-gives r′))) (p , p′) q ex eq os k ρ =
+    pre (i-efst ex) (then (simMBI r p (Any.there q) refl eq os _ ρ)
+                          (pre i-epop (pre (i-esnd ex) (after (after (after (simMBI r′ p′ (Any.there q) refl eq (y ∷ˢ os) _ ρ) i-epop) i-swap) i-pair))))
+  simMBI (b-pair r (go-on {u = y} (fm-stop r′))) (p , p′) q ex eq os k ρ =
+    preH _ (i-efst ex) (thenH _ (simMBI r p (Any.there q) refl eq os _ ρ) (preH _ i-epop (preH _ (i-esnd ex) (simMBI r′ p′ (Any.there q) refl eq (y ∷ˢ os) _ ρ))))
+  simMBI (b-pair r stopped) p q ex eq os k ρ = P-[]H _ (preH _ (i-efst ex) (simMBI r p (Any.there q) refl eq os _ ρ))
 
   simI : ∀ {Γ} {ds : Defs Γ} {E A B} {f : Tm Γ E A B} {e v o n t}
        → (r : Run ds f e v n o t) → Plain r
@@ -163,6 +200,15 @@ mutual
     calledH _ i-call (sim-code {o = stop y} {k = end} {r′ = frm {t = just _} k es os ρ} {es = vw (see es) []ᵉ} {os = []ˢ} (cong (foldᴵ ds F alg) (sym cn))
       (thenH _ (leaf (i-prim r-Outμ) (k-free ∷ [])) (P-[]H _ (simMI rm pm (ctx (vw (see es) []ᵉ) eq []ˢ _ (frm {t = just _} k es os ρ))))))
   simI (r-cata-reuse rm th) () (ctx es eq os k ρ)
+  -- ★ D520: a lent fold: a call; the block views the node and its layer, walks the layer, pairs `E`
+  -- with the layer, runs the algebra, pops the views; nothing freed
+  simI (r-bcata {e = e} {i = i} {v = v} rm (go-on {o = o} ra)) (pm , pa) (ctx es eq os k ρ) =
+    calledRω o (preR o (i-esnd eq) (preR o (i-eoutq refl)
+      (thenR o (simMBI rm pm (Any.there (Any.here refl)) refl eq (mone ∷ˢ []ˢ) _ _)
+        (preR o (i-shuffle (sh-epair eq))
+          (bpost o (simI ra pa (ctx (vw (mpair e v) (vw v (vw (mmu i v) (vw (see es) []ᵉ)))) refl (mone ∷ˢ []ˢ) _ _)))))))
+  simI (r-bcata rm stopped) pm (ctx es eq os k ρ) =
+    calledH _ i-call (preH _ (i-esnd eq) (preH _ (i-eoutq refl) (P-[]H _ (simMBI rm pm (Any.there (Any.here refl)) refl eq (mone ∷ˢ []ˢ) _ _))))
   -- ★ D507: a list's late fold: the call, the loop's entry (the first node's carried
   -- layer `inl unit`), the loop — DOWN to the base, BACK to the first node
   simI r@(r-cata late rm (go-on ra)) p@((l@l-list , pk) , _) κ = lateTop l r p pk κ

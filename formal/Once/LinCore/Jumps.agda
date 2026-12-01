@@ -323,6 +323,7 @@ module Free (U : Univ)
      let w = wsz T₀
      in refl ∷ refl ∷ refl ∷ nj (mvPS hdr 0 w) (mvPS-nj hdr 0 w) (refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ [])
   tramp-nj j (kfold ds F alg) = []
+  tramp-nj j (kbfold ds F p alg) = []
   tramp-nj j (ktr1 ds b γ) = []
   tramp-nj j (ktrω ds b γ) = []
   tramp-nj j (ktro ds F S) = []

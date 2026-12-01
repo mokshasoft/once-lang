@@ -22,6 +22,8 @@
 
 open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _⊔_)
 open import Data.List using (List; []; _∷_)
+open import Data.List.Membership.Propositional using (_∈_)
+import Data.List.Relation.Unary.Any as Any
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.LinCore.Flat using (Base)
@@ -48,6 +50,11 @@ open import Once.LinCore.Values fmt bw using (wsz)
 ws : List LTy → ℕ
 ws []       = 0
 ws (A ∷ As) = wsz A + ws As
+
+-- ★ D520: an environment entry's offset (the entries below it, in words)
+eoff : ∀ {T Es} → T ∈ Es → ℕ
+eoff (Any.here {xs = Es} _) = ws Es
+eoff (Any.there q)          = eoff q
 
 -- a shape's: its environment's, its operand stack's
 envW : Sh → ℕ

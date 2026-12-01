@@ -271,11 +271,6 @@ module Lowering (U : Univ)
   {-# CATCHALL #-}
   lowP ds g φ S p = []
 
-  -- ★ D520: an environment entry's offset (the entries below it, in words)
-  eoff : ∀ {T Es} → T ∈ Es → ℕ
-  eoff (here {xs = Es} _) = ws Es
-  eoff (there q)          = eoff q
-
   -- ★ an instruction and a code, at their shapes, in block `j`'s frame;
   -- `m` the next jump label; `fin` what the code's `end` becomes
   lowI : ∀ {sh sh′} → Frame → ℕ → ℕ → (i : Insᴵ sh sh′) → IIn i → AbstractTrace × ℕ
