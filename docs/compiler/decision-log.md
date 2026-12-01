@@ -26340,3 +26340,19 @@ bridge's relation becomes: each core leaf relates (`W`) to the same projection o
 `FromExprOk` is restated over it, and `Linear.agda`'s warning, `LinearCF`, `NoCopyCore` follow the leafwise split.
 Measured after: the suite's tree map/mirror/flatten linear, list reverse linear, no copy warning in their rows.
 Plan 0.159.
+
+**D519 (decided by the user, 2026-12-01: "interface-first … keeping the structure of the compiler as principled as
+possible is a big win in the long run") — THE BRIDGE'S CONTEXT IS AN INTERFACE.** Found while building D518: changing
+how the bridge holds its context (per variable → per part) forced a restatement of every clause of the bridge's proof
+(`FromExprOk.Main`, ~1200 lines), including clauses whose logic did not change (`pair`, `app`, `comp'`), because each
+clause unfolded the concrete plumbing (`split`, `weak`, `var-at`, `bindL`, the lent-read lemmas `rt-eq`/`lv-eq`).
+Borrowing (D520, the lent fold) changes the context again. The principled shape: the clauses of the bridge's proof
+talk to the context only through a fixed set of laws — the context's restriction, its split by two uses, a variable or
+path read, a binder (owned or erased), a lent read, a closure over the context, and the usage relabelled by an
+equation — each stated as a relation between the core's term and the IR's (`restrictEnv`, `projUsed`, `bindEnv`,
+`elaborate` of a read). `FromExprPath` is that interface (`RelU`, `rel-pairU`, `rel-restrictU`, `rel-weakU`, `bind-U`,
+`bind0-U`, `path-ok`, `read-ok`, `rel-cloGU`, `rel-cloLU`, `rel-substU`); `FromExprMain` imports only those laws and
+never unfolds the plumbing (`split⁺`, `spS`, `πP`, `sv⁺` stay inside the interface). A later change of representation
+(lent contexts, D520) re-proves the laws, not the clauses. Next step on the same principle, before D520: the
+non-linear warning (`Linear.agda`, today a hand mirror of the bridge's split sites, proved equal by `LinearCF`) is
+computed from the same split (the copies the split emits), so the routing decision exists once.
