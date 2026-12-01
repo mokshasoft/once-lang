@@ -1,0 +1,10 @@
+
+-- list-drop: the BASELINE, no cata of the row's own. Owned: the list is dropped
+-- (the compiler frees it): build + free. Borrowed: consumed by the sum.
+-- Subtract it from a row to see the row's cata alone.
+
+owned : Mu (K Unit + K Int * Id) -> Int
+owned xs = 0
+
+borrowed : Mu (K Unit + K Int * Id) -> Int
+borrowed xs = sumL xs

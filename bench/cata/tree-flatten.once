@@ -1,0 +1,30 @@
+
+-- tree-flatten: in-order to a list, a cata into a FUNCTION type (an accumulator
+-- list): node l v r ↦ \acc -> l (v : r acc). A SHAPE CHANGE: tree cells (4 words)
+-- in, list cells (3 words) out. Applied at once it is a traversal pushing each
+-- payload onto acc right to left (the traversal stack for the left children).
+-- Owned: each tree cell freed (or reused as a list cell, one word to spare).
+
+nilL : Unit -> Mu (K Unit + K Int * Id)
+nilL _ = In (inl unit)
+
+chkCons : Int * Int -> Int
+chkCons p = snd p * 31 + fst p
+
+chkL : Mu (K Unit + K Int * Id) -> Int
+chkL = cata (case zeroI chkCons)
+
+flLeaf : Unit -> Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+flLeaf _ acc = acc
+
+flNode : (Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)) * (Int * (Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id))) -> Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+flNode t acc = fst t (In (inr (fst (snd t), snd (snd t) acc)))
+
+flattenT : Mu (K Unit + Id * (K Int * Id)) -> Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+flattenT = cata (case flLeaf flNode)
+
+owned : Mu (K Unit + Id * (K Int * Id)) -> Int
+owned t = chkL (flattenT t (nilL unit))
+
+borrowed : Mu (K Unit + Id * (K Int * Id)) -> Int
+borrowed t = chkL (flattenT t (nilL unit)) + 1000 * sumT t

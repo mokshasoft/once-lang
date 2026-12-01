@@ -1,0 +1,24 @@
+
+-- tree-prune: a node whose payload is a multiple of 3 becomes a leaf, its
+-- children's results dropped (a tree filter). As a cata the children are done
+-- before the node decides; a pre-order check could skip them, but that reads
+-- the node first (a different shape). Owned: kept cells in place, cut
+-- subtrees freed. Borrowed: a fresh cell per kept node.
+
+keepN : (Mu (K Unit + Id * (K Int * Id))) * (Int * Mu (K Unit + Id * (K Int * Id))) -> Unit -> Mu (K Unit + Id * (K Int * Id))
+keepN t _ = In (inr t)
+
+cutN : (Mu (K Unit + Id * (K Int * Id))) * (Int * Mu (K Unit + Id * (K Int * Id))) -> Unit -> Mu (K Unit + Id * (K Int * Id))
+cutN t _ = leafT unit
+
+pruneNode : (Mu (K Unit + Id * (K Int * Id))) * (Int * Mu (K Unit + Id * (K Int * Id))) -> Mu (K Unit + Id * (K Int * Id))
+pruneNode t = case (keepN t) (cutN t) (fst (snd t) % 3 == 0)
+
+pruneT : Mu (K Unit + Id * (K Int * Id)) -> Mu (K Unit + Id * (K Int * Id))
+pruneT = cata (case leafT pruneNode)
+
+owned : Mu (K Unit + Id * (K Int * Id)) -> Int
+owned t = chkT (pruneT t)
+
+borrowed : Mu (K Unit + Id * (K Int * Id)) -> Int
+borrowed t = chkT (pruneT t) + 1000 * sumT t

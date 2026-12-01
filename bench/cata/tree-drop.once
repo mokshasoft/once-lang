@@ -1,0 +1,9 @@
+
+-- tree-drop: the BASELINE, no cata of the row's own. Owned: the tree is dropped
+-- (the compiler frees it): grow + free. Borrowed: consumed by the sum.
+
+owned : Mu (K Unit + Id * (K Int * Id)) -> Int
+owned t = 0
+
+borrowed : Mu (K Unit + Id * (K Int * Id)) -> Int
+borrowed t = sumT t

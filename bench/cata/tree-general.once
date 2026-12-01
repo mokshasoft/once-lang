@@ -1,0 +1,16 @@
+
+-- tree-general: a fold that needs BOTH children's results, (l * l + v + 3 * r) % 1009.
+-- A pending result per level: an explicit stack of (node, visit, left result)
+-- (D517 2.) or native recursion; depth-bounded, never per-node heap.
+
+genNode : Int * (Int * Int) -> Int
+genNode t = (fst t * fst t + fst (snd t) + 3 * snd (snd t)) % 1009
+
+genT : Mu (K Unit + Id * (K Int * Id)) -> Int
+genT = cata (case zeroI genNode)
+
+owned : Mu (K Unit + Id * (K Int * Id)) -> Int
+owned t = genT t
+
+borrowed : Mu (K Unit + Id * (K Int * Id)) -> Int
+borrowed t = genT t + 1000 * sumT t

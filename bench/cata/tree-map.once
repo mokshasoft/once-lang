@@ -1,0 +1,16 @@
+
+-- tree-map: the algebra stores both children's results in the cell it builds.
+-- Owned: in place (each payload rewritten, no allocation; any traversal order).
+-- Borrowed: destination passing for one child, the traversal stack for the other.
+
+mapNode : (Mu (K Unit + Id * (K Int * Id))) * (Int * Mu (K Unit + Id * (K Int * Id))) -> Mu (K Unit + Id * (K Int * Id))
+mapNode t = In (inr (fst t, (fst (snd t) * 3 + 1, snd (snd t))))
+
+mapT : Mu (K Unit + Id * (K Int * Id)) -> Mu (K Unit + Id * (K Int * Id))
+mapT = cata (case leafT mapNode)
+
+owned : Mu (K Unit + Id * (K Int * Id)) -> Int
+owned t = chkT (mapT t)
+
+borrowed : Mu (K Unit + Id * (K Int * Id)) -> Int
+borrowed t = chkT (mapT t) + 1000 * sumT t
