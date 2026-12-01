@@ -26308,3 +26308,35 @@ question); the compiler picks the lowering from the ALGEBRA'S SHAPE (as D507, D5
    in its OUTPUT, never the borrowed input. The region's size then changes speed only, never correctness.
 After it is built: compare against C on stack, heap and time (the same programs, hand-written C), and find where
 the remaining gap is (traversal or general code generation: frame slots, trampolines).
+
+**D518 (decided by the user, 2026-12-01) — THE BRIDGE SPLITS A CONTEXT BY PATHS, NOT BY VARIABLES: a product
+variable used through disjoint projections is moved apart, never copied; an overlap copies only the overlapping
+component.** Found by the cata suite (`bench/cata/`, 3315ca262): `(fst t, snd t)` with both parts owning cells
+warns "the two components of a pair" and `dup`s all of `t`; in a tree algebra that is a subtree copied at every node
+(tree map, mirror: O(n log n), 3700 instructions per node), and `snd p (… fst p …)` in a cata into a function type
+copies the rest of the closure chain at every step (list reverse: O(n²), 51 G instructions at n = 20000; tree
+flatten O(n log n)). The cause: `FromExpr.split` routes the context PER VARIABLE (`Co Γ Ψ = ⟪ ⌊ ⟦ Γ ↾ Ψ ⟧ᶜ ⌋ ⟫`,
+`Ψ` the Spec's per-variable usage), so a variable both sides touch is `dup`ed whole, and each side's `fst`/`snd`
+then drops the half it does not use: the copy is made and thrown away. Only a case's arms knew better
+(`splitP pj-fst pj-snd = lid`, D494).
+*Why it is principled.* The Spec's product is cartesian (`fst`, `snd`, pairing; η: `t = (fst t, snd t)` in its
+meaning); the core's is the tensor `A ⊗ B`, two slots side by side. The bridge turns cartesian uses into tensor uses;
+`dup x ; drop snd | drop fst` and the tensor's own elimination (the two slots routed apart) have the same meaning
+and differ only by a copy that is allocated and freed. Which part of a variable each use reaches is compile-time
+knowledge (GOAL.md: nothing known at compile time is kept at run time), so the copy is made at the finest
+granularity known statically: disjoint paths move, an overlapping path (`fst t` used twice) copies only that
+component. A SUM has no parts to split: which side it is is known only at run time, and its eliminator `case`
+already distributes the context to its branches (no `dup`); a payload in a branch is a product again, so taking a μ
+layer apart (case, then projections) reaches every field without a copy. A sum- or μ-typed variable really used
+twice is genuine sharing: that is the borrow's (D519, to come: a fold over a lent structure, A2's "read-only scopes
+cost nothing"), not this entry's.
+*The shape.* Compiler-internal; no Spec change; the IR side (`elaborate`) unchanged. The bridge computes a PATH
+USAGE per subexpression (per variable, a tree along its product type: a leaf with a quantity, or a node of the two
+components' path usages), refining the Spec's usage (its erasure is `Ψ`). The context object holds the used
+leaves: `Co` at a path usage is the IR environment's type with each variable restricted to its used paths, so at
+the all-whole path usage it is today's `Co Γ Ψ`. `split`, `weak`, `var-at`, `bindL` work leafwise: a leaf one side
+uses goes to it; a leaf both use is `dup`ed (only that leaf); a path read (`fst (snd t)`) is its leaf's slot. The
+bridge's relation becomes: each core leaf relates (`W`) to the same projection of the IR's variable; every clause of
+`FromExprOk` is restated over it, and `Linear.agda`'s warning, `LinearCF`, `NoCopyCore` follow the leafwise split.
+Measured after: the suite's tree map/mirror/flatten linear, list reverse linear, no copy warning in their rows.
+Plan 0.159.
