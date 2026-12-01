@@ -26375,3 +26375,11 @@ construct; only the copy decision moves). *Why principled.* Plumbing is the symm
 copying and discarding; its properties follow from the structure, not from each word (the stdlib-structures rule:
 one fold, not per-function lemmas). It also serves D520: a lent context adds routing (`bfst`/`bsnd` navigation) as
 words, not new lemma sets. Compiler-internal, no Spec change.
+*Built (2026-12-02, still for review).* `LinCore/Route.agda`: `Rw d A B`, the index `d` saying the word may copy
+(only `rdup` needs `true`), so a MOVE (`Mv = Rw false`: cut, restriction, binder, variable, navigation, erasure) is
+copy-free by `cf-mv` with no premise, and only the split (`Rw true`) is checked, by `cpC`. `FromExpr`'s plumbing is
+words (`cutR`, `wkR`, `weakR`, `spWR`, `spSR`, `splitR`, `vatR`, `navR`, `bindR`, `eraseR`); the terms, block shapes
+(`k-rt`), ops (`ExprOps.ok-rt`), copies (`cf-rt`/`cf-mv`, `LinearCF.split-nc`), values (`⟦_⟧ᵛ`) and `Pure` lemmas
+(`FromExprOk.rt-pure`) are each one induction on the word; `ovl? u v = cpC (spSR u v)`. Removed: ~120 lines of
+per-function `k-`/`ok-`/`cf-`/`-pure` clauses and the hand value functions' clauses; the `-W` proofs unchanged
+(the word values reduce by projections as the old ones did). `make certified` green, 1033 tests pass.

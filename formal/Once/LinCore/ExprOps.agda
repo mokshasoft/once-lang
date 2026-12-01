@@ -142,7 +142,7 @@ import Once.Context
 import Once.Spec.Grade as G
 import Data.Fin
 open import Once.LinCore.FromExpr fmt
-  using (cutS; wkS; weak⁺; spW; spS; split⁺; vatP; navO; bindP; eraseL⁺; navC; lvNav; pthS; pvar; pcOf; pathRd; pathPU; pu; agree; mpath?;
+  using (weakR; splitR; vatR; navR; bindR; eraseR; eraseL⁺; navC; lvNav; pthS; pvar; pcOf; pathRd; pathPU; pu; agree; mpath?;
          apω; dist; cast; appS; bind0; atEmpty; Lfst; Lsnd; Lmorph;
          Pth; p-var; p-fst; p-snd; p-mfst; p-msnd; Rd; rd-path; rd-int; rd-float; rd-num; rd-pair; rd-coe; rd-app; coeRd; rdw?; rdx?; pth?; Rp; Rt; lentS; scrutL; pairL; scrutA; appL; appR; cp?; CP; cp;
          IsPj; pj-id; pj-fst; pj-snd; PjL; pjl; Arm; arm-map; arm-comp; arm?; splitP; ArmD; armOf)
@@ -151,6 +151,8 @@ open import Once.LinCore.PathUse
          ⊑ᵖ-+ˡ; ⊑ᵖ-+ʳ; ⊑ᵖ-trans; ⊑ᵖ-hdw; hdP; tlP; PC; here; inL; inR; plug; pathAt; agree-hd0)
 open import Once.Spec.Type using (Ty)
 open import Data.Maybe using (Maybe; just; nothing)
+open import Once.LinCore.Route fmt using (Rw; rid; _∘r_; _⊗r_; rρ; rρ⁻; rul; rul⁻; rassoc; rassoc⁻; rswap; rdup; rdrop; ⟦_⟧ʳ)
+open import Data.Bool using (false)
 open import Once.LinCore.PassTr fmt using (copyIn)
 
 module Ops (Σι : ISig) where
@@ -162,72 +164,20 @@ module Ops (Σι : ISig) where
   ok-cast : ∀ {L E A A′ B B′} (p : A ≡ A′) (q : B ≡ B′) {t : Tm L E A B} → OK Dc t → OK Dc (cast p q t)
   ok-cast refl refl o = o
 
-  -- ★ D518: the bridge's plumbing runs no op (each lemma its term's shape)
-  ok-cutS : ∀ {L E m} {A : Ty m} (u : LU A) → OK Dc (cutS {L} {E} u)
-  ok-cutS whole        = tt
-  ok-cutS (onlyL u)    = ok-cutS u , _
-  ok-cutS (onlyR v)    = ok-cutS v , _
-  ok-cutS (bothLR u v) = ok-cutS u , ok-cutS v
-
-  ok-wkS : ∀ {L E m} {A : Ty m} {u v : LU A} (s : u ⊑ₗ v) → OK Dc (wkS {L} {E} s)
-  ok-wkS (⊑w {u = u}) = ok-cutS u
-  ok-wkS (⊑L s)       = ok-wkS s
-  ok-wkS (⊑LB s)      = ok-wkS s , _
-  ok-wkS (⊑R s)       = ok-wkS s
-  ok-wkS (⊑RB s)      = ok-wkS s , _
-  ok-wkS (⊑B s t)     = ok-wkS s , ok-wkS t
-
-  ok-weak⁺ : ∀ {L E m n} {Γ : Ctx m n} {P Q : PUse Γ} (s : P ⊑ᵖ Q) → OK Dc (weak⁺ {L} {E} {Γ = Γ} s)
-  ok-weak⁺ {Γ = SC.∅}       []                        = tt
-  ok-weak⁺ {Γ = Γ SC.▸ A} (⊑none {y = nothing} ∷ s) = ok-weak⁺ {Γ = Γ} s
-  ok-weak⁺ {Γ = Γ SC.▸ A} (⊑none {y = just v} ∷ s)  = tt , (ok-weak⁺ {Γ = Γ} s , tt)
-  ok-weak⁺ {Γ = Γ SC.▸ A} (⊑just r ∷ s)            = ok-weak⁺ {Γ = Γ} s , ok-wkS r
-
-  ok-spW : ∀ {L E m} {A : Ty m} (u : LU A) → OK Dc (spW {L} {E} u)
-  ok-spW whole        = tt
-  ok-spW (onlyL u)    = _ , (ok-spW u , _)
-  ok-spW (onlyR v)    = _ , (_ , (_ , (_ , ok-spW v)))
-  ok-spW (bothLR u v) = _ , (ok-spW u , ok-spW v)
-
-  ok-spS : ∀ {L E m} {A : Ty m} (u v : LU A) → OK Dc (spS {L} {E} u v)
-  ok-spS {A = A} whole v            = _ , ok-spW {A = A} v
-  ok-spS {A = A} (onlyL u) whole    = ok-spW {A = A} (onlyL u)
-  ok-spS (onlyL u)    (onlyL u′)     = ok-spS u u′
-  ok-spS (onlyL u)    (onlyR v)      = tt
-  ok-spS (onlyL u)    (bothLR u′ v)  = _ , (ok-spS u u′ , _)
-  ok-spS {A = A} (onlyR v) whole    = ok-spW {A = A} (onlyR v)
-  ok-spS (onlyR v)    (onlyL u)      = tt
-  ok-spS (onlyR v)    (onlyR v′)     = ok-spS v v′
-  ok-spS (onlyR v)    (bothLR u v′)  = _ , (_ , (_ , (_ , ok-spS v v′)))
-  ok-spS {A = A} (bothLR u v) whole = ok-spW {A = A} (bothLR u v)
-  ok-spS (bothLR u v) (onlyL u′)     = _ , (ok-spS u u′ , _)
-  ok-spS (bothLR u v) (onlyR v′)     = _ , (_ , ok-spS v v′)
-  ok-spS (bothLR u v) (bothLR u′ v′) = _ , (ok-spS u u′ , ok-spS v v′)
-
-  ok-split⁺ : ∀ {L E m n} (Γ : Ctx m n) (P Q : PUse Γ) → OK Dc (split⁺ {L} {E} Γ P Q)
-  ok-split⁺ SC.∅          []            []            = tt
-  ok-split⁺ (Γ SC.▸ A) (nothing ∷ P) (nothing ∷ Q) = ok-split⁺ Γ P Q
-  ok-split⁺ (Γ SC.▸ A) (nothing ∷ P) (just v ∷ Q)  = _ , (ok-split⁺ Γ P Q , _)
-  ok-split⁺ (Γ SC.▸ A) (just u ∷ P)  (nothing ∷ Q) = _ , (ok-split⁺ Γ P Q , _)
-  ok-split⁺ (Γ SC.▸ A) (just u ∷ P)  (just v ∷ Q)  = _ , (ok-split⁺ Γ P Q , ok-spS u v)
-
-  ok-vatP : ∀ {L E m n} {Γ : Ctx m n} (i : Data.Fin.Fin n) (u : LU (SC.lookup Γ i)) → OK Dc (vatP {L} {E} {Γ = Γ} i u)
-  ok-vatP {Γ = Γ SC.▸ A} Data.Fin.zero    u = _
-  ok-vatP {Γ = Γ SC.▸ A} (Data.Fin.suc i) u = ok-vatP {Γ = Γ} i u
-
-  ok-navO : ∀ {L E m} {A B : Ty m} (pc : PC A B) → OK Dc (navO {L} {E} pc)
-  ok-navO here     = tt
-  ok-navO (inL pc) = ok-navO pc
-  ok-navO (inR pc) = ok-navO pc
-
-  ok-bindP : ∀ {L E m n} {Γ : Ctx m n} {A : Ty m} (P : PUse (Γ SC.▸ A)) → OK Dc (bindP {L} {E} {Γ = Γ} P)
-  ok-bindP (nothing ∷ P) = _
-  ok-bindP (just u ∷ P)  = tt , ok-cutS u
-
-  ok-eraseL⁺ : ∀ {L E m n} (Γ : Ctx m n) (P : PUse Γ) → OK Dc (eraseL⁺ {L} {E} Γ P)
-  ok-eraseL⁺ SC.∅          []            = tt
-  ok-eraseL⁺ (Γ SC.▸ A) (nothing ∷ P) = ok-eraseL⁺ Γ P , _
-  ok-eraseL⁺ (Γ SC.▸ A) (just u ∷ P)  = ok-eraseL⁺ Γ P , ok-cutS u
+  -- ★ D518, D521: the bridge's plumbing is routing words, and a word runs no op
+  ok-rt : ∀ {d L E A B} (r : Rw d A B) → OK Dc (⟦_⟧ʳ {L = L} {E = E} r)
+  ok-rt rid      = tt
+  ok-rt (f ∘r g) = ok-rt f , ok-rt g
+  ok-rt (f ⊗r g) = ok-rt f , ok-rt g
+  ok-rt rρ       = tt
+  ok-rt rρ⁻      = tt
+  ok-rt rul      = tt
+  ok-rt rul⁻     = tt
+  ok-rt rassoc   = tt
+  ok-rt rassoc⁻  = tt
+  ok-rt rswap    = tt
+  ok-rt rdrop    = tt
+  ok-rt (rdup _) = tt
 
   open import Once.LinCore.FromExpr fmt
     using (ty; Rs; Lq; opL; numL; sigL; mapT; callM; refL; coeL; coeR; clo; wrap; wrap₀; layerEq; lamOr; rdl?)
@@ -426,10 +376,10 @@ module Ops (Σι : ISig) where
 
     ok-lentS : ∀ {m n} {Γ : Ctx m n} {Ψs : Usage n} {Φ : PUse Γ} {S : Ty m} {s : S.Expr Γ Ψs S} (d : Rd s)
              → OK Dc (lentS {L} {Γ = Γ} {Φ = Φ} {s = s} d)
-    ok-lentS {Γ = Γ} {Φ = Φ} {s = s} d = (ok-weak⁺ {Γ = Γ} (⊑ᵖ-+ʳ (pu s) Φ) , tt) , (ok-Rt d (⊑ᵖ-+ˡ (pu s) Φ) , tt)
+    ok-lentS {Γ = Γ} {Φ = Φ} {s = s} d = (ok-rt (weakR {d = false} {Γ = Γ} (⊑ᵖ-+ʳ (pu s) Φ)) , tt) , (ok-Rt d (⊑ᵖ-+ˡ (pu s) Φ) , tt)
 
     ok-pathRd : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} {e : S.Expr Γ Ψ A} (d : Pth e) → OK Dc (pathRd rs {Γ = Γ} d)
-    ok-pathRd {Γ = Γ} d = ok-navO (pcOf d) , ok-vatP {Γ = Γ} (pvar d) (plug (pcOf d))
+    ok-pathRd {Γ = Γ} d = ok-rt (navR {d = false} (pcOf d)) , ok-rt (vatR {d = false} {Γ = Γ} (pvar d) (plug (pcOf d)))
 
     ok-bind0 : ∀ {m n} {Γ : Ctx m n} {A : Ty m} (P : PUse (Γ SC.▸ A)) (h : hdP P ≡ nothing) → OK Dc (bind0 rs {Γ = Γ} P h)
     ok-bind0 (nothing ∷ P) refl = tt
@@ -439,12 +389,12 @@ module Ops (Σι : ISig) where
 
     ok-scrutL : ∀ {m n} {Γ : Ctx m n} {Ψs : Usage n} {Φ : PUse Γ} {S : Ty m} (s : S.Expr Γ Ψs S) (d : Maybe (Rd s))
               → OK Dc (Lq rs s) → OK Dc (scrutL rs {Γ = Γ} {Φ = Φ} s d)
-    ok-scrutL {Γ = Γ} {Φ = Φ} s nothing  o = (tt , o) , (tt , ok-split⁺ Γ (pu s) Φ)
+    ok-scrutL {Γ = Γ} {Φ = Φ} s nothing  o = (tt , o) , (tt , ok-rt (splitR Γ (pu s) Φ))
     ok-scrutL {Γ = Γ} {Φ = Φ} s (just d) o = ok-lentS {Γ = Γ} {Φ = Φ} {s = s} d
 
     ok-pairL : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (a : S.Expr Γ Ψ₁ A) (b : S.Expr Γ Ψ₂ B) (d : Maybe (Rd a))
              → OK Dc (Lq rs a) → OK Dc (Lq rs b) → OK Dc (pairL rs {Γ = Γ} a b d)
-    ok-pairL {Γ = Γ} a b nothing  oa ob = (oa , ob) , ok-split⁺ Γ (pu a) (pu b)
+    ok-pairL {Γ = Γ} a b nothing  oa ob = (oa , ob) , ok-rt (splitR Γ (pu a) (pu b))
     ok-pairL {Γ = Γ} a b (just d) oa ob = (tt , ob) , (tt , ok-lentS {Γ = Γ} {Φ = pu b} {s = a} d)
 
     -- ★ D494: a fork's routing runs no op
@@ -476,7 +426,7 @@ module Ops (Σι : ISig) where
     ok-armOf f nothing r = ok-Lq f r , tt
     ok-armOf _ (just (arm-map (pjl p))) r = tt , tt
     ok-armOf {Γ = Γ} (S.comp' h g) (just (arm-comp h (pjl p))) (rh , _) =
-      (ok-Lq h rh , ok-weak⁺ {Γ = Γ} (⊑ᵖ-+ˡ (pu h) (pu g))) , tt
+      (ok-Lq h rh , ok-rt (weakR {d = false} {Γ = Γ} (⊑ᵖ-+ˡ (pu h) (pu g)))) , tt
 
     -- a projection read along its path, or the projection of the whole
     ok-Lfst : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A B : Ty m} (p : S.Expr Γ Ψ (A ST.* B)) (md : Maybe (Pth (S.fst' p)))
@@ -497,53 +447,53 @@ module Ops (Σι : ISig) where
     -- D481 B1: an argument as a scrutinee, and an application at `Many` (a branch where `appL` makes one)
     ok-scrutA : ∀ {m n} {Γ : Ctx m n} {Φ : PUse Γ} {Ψs : Usage n} {S : Ty m} (s : S.Expr Γ Ψs S) (d : Maybe (Rd s))
               → OK Dc (Lq rs s) → OK Dc (scrutA rs {Γ = Γ} {Φ = Φ} s d)
-    ok-scrutA {Γ = Γ} {Φ} s nothing  o = (tt , o) , ok-split⁺ Γ Φ (pu s)
+    ok-scrutA {Γ = Γ} {Φ} s nothing  o = (tt , o) , ok-rt (splitR Γ Φ (pu s))
     ok-scrutA {Γ = Γ} {Φ} s (just d) o =
-      (ok-weak⁺ {Γ = Γ} (⊑ᵖ-+ˡ Φ (pu s)) , tt) , (ok-Rt d (⊑ᵖ-+ʳ Φ (pu s)) , tt)
+      (ok-rt (weakR {d = false} {Γ = Γ} (⊑ᵖ-+ˡ Φ (pu s))) , tt) , (ok-Rt d (⊑ᵖ-+ʳ Φ (pu s)) , tt)
 
     ok-appS : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : S.Expr Γ Ψ₁ (A ST.⇒[ G.mk-kind G.Many G.pure ] B)) (x : S.Expr Γ Ψ₂ A)
             → DRefs f → DRefs x → OK Dc (appS rs {Γ = Γ} f x)
-    ok-appS {Γ = Γ} f x rf rx = _ , ((ok-Lq f rf , ok-Lq x rx) , ok-split⁺ Γ (pu f) (pu x))
+    ok-appS {Γ = Γ} f x rf rx = _ , ((ok-Lq f rf , ok-Lq x rx) , ok-rt (splitR Γ (pu f) (pu x)))
 
     ok-appL : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : S.Expr Γ Ψ₁ (A ST.⇒[ G.mk-kind G.Many G.pure ] B)) (x : S.Expr Γ Ψ₂ A)
               (d : Maybe (CP f)) → DRefs f → DRefs x → OK Dc (appL rs {Γ = Γ} f x d)
     ok-appR : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : S.Expr Γ Ψ₁ (A ST.⇒[ G.mk-kind G.Many G.pure ] B)) (x : S.Expr Γ Ψ₂ A)
               (p : Maybe (Pth f)) (d : Maybe (Rd x)) → DRefs f → DRefs x → OK Dc (appR rs {Γ = Γ} f x p d)
-    ok-Lq {Γ = Γ} (S.var i) r = ok-vatP {Γ = Γ} i whole
+    ok-Lq {Γ = Γ} (S.var i) r = ok-rt (vatR {d = false} {Γ = Γ} i whole)
     ok-Lq {Γ = Γ} (S.lam {q' = G.Zero} G.Zero _ e) r = ok-clo (ok-Lq e r , (ok-bind0 {Γ = Γ} (pu e) (agree-hd0 (agree e)) , _))
     ok-Lq {Γ = Γ} (S.lam {q' = G.Zero} G.One  _ e) r = ok-clo (ok-Lq e r , (ok-bind0 {Γ = Γ} (pu e) (agree-hd0 (agree e)) , _))
     ok-Lq {Γ = Γ} (S.lam {q' = G.Zero} G.Many _ e) r = ok-clo (ok-Lq e r , (ok-bind0 {Γ = Γ} (pu e) (agree-hd0 (agree e)) , _))
     ok-Lq {Γ = Γ} (S.lam {q' = G.One}  {π = π} G.One  _ e) r =
-      ok-lamOr π (rdl? (tlP (pu e)) e) (ok-Lq e r , ok-bindP {Γ = Γ} (pu e)) (λ d → ok-Rt d (⊑ᵖ-hdw (pu e)))
+      ok-lamOr π (rdl? (tlP (pu e)) e) (ok-Lq e r , ok-rt (bindR {d = false} {Γ = Γ} (pu e))) (λ d → ok-Rt d (⊑ᵖ-hdw (pu e)))
     ok-Lq {Γ = Γ} (S.lam {q' = G.One}  {π = π} G.Many _ e) r =
-      ok-lamOr π (rdl? (tlP (pu e)) e) (ok-Lq e r , ok-bindP {Γ = Γ} (pu e)) (λ d → ok-Rt d (⊑ᵖ-hdw (pu e)))
+      ok-lamOr π (rdl? (tlP (pu e)) e) (ok-Lq e r , ok-rt (bindR {d = false} {Γ = Γ} (pu e))) (λ d → ok-Rt d (⊑ᵖ-hdw (pu e)))
     ok-Lq {Γ = Γ} (S.lam {q' = G.Many} {π = π} G.Many _ e) r =
-      ok-lamOr π (rdl? (tlP (pu e)) e) (ok-Lq e r , ok-bindP {Γ = Γ} (pu e)) (λ d → ok-Rt d (⊑ᵖ-hdw (pu e)))
+      ok-lamOr π (rdl? (tlP (pu e)) e) (ok-Lq e r , ok-rt (bindR {d = false} {Γ = Γ} (pu e))) (λ d → ok-Rt d (⊑ᵖ-hdw (pu e)))
     ok-Lq (S.app {q = G.Zero} f x) (rf , rx) = _ , ((ok-Lq f rf , tt) , tt)
-    ok-Lq {Γ = Γ} (S.app {q = G.One} f x) (rf , rx) = _ , ((ok-Lq f rf , ok-Lq x rx) , ok-split⁺ Γ (pu f) (pu x))
+    ok-Lq {Γ = Γ} (S.app {q = G.One} f x) (rf , rx) = _ , ((ok-Lq f rf , ok-Lq x rx) , ok-rt (splitR Γ (pu f) (pu x)))
     ok-Lq {Γ = Γ} (S.app {q = G.Many} f x) (rf , rx) = ok-appL {Γ = Γ} f x (cp? f) rf rx
     ok-Lq (S.effApp {q = G.Zero} f x) (rf , rx) = ok-clo ((_ , ((ok-Lq f rf , tt) , tt)) , tt)
     ok-Lq {Γ = Γ} (S.effApp {q = G.One} f x) (rf , rx) =
-      ok-clo ((_ , ((ok-Lq f rf , ok-Lq x rx) , ok-split⁺ Γ (pu f) (pu x))) , tt)
+      ok-clo ((_ , ((ok-Lq f rf , ok-Lq x rx) , ok-rt (splitR Γ (pu f) (pu x)))) , tt)
     ok-Lq {Γ = Γ} (S.effApp {q = G.Many} f x) (rf , rx) =
-      ok-clo ((_ , ((ok-Lq f rf , ok-Lq x rx) , ok-split⁺ Γ (pu f) (pu x))) , tt)
+      ok-clo ((_ , ((ok-Lq f rf , ok-Lq x rx) , ok-rt (splitR Γ (pu f) (pu x)))) , tt)
     ok-Lq {Γ = Γ} (S.pair a b) (ra , rb) = ok-pairL {Γ = Γ} a b (rdw? a) (ok-Lq a ra) (ok-Lq b rb)
     ok-Lq (S.fst' p) r = ok-Lfst p (pth? (S.fst' p)) r
     ok-Lq (S.snd' p) r = ok-Lsnd p (pth? (S.snd' p)) r
     ok-Lq (S.inl' a) r = tt , ok-Lq a r
     ok-Lq (S.inr' b) r = tt , ok-Lq b r
     ok-Lq {Γ = Γ} (S.case' s l r′) (rs′ , rl , rr) =
-      ((ok-Lq l rl , (ok-bindP {Γ = Γ} (pu l) , (ok-weak⁺ {Γ = Γ} (⊑ᵖ-+ˡ (tlP (pu l)) (tlP (pu r′))) , tt))) ,
-       (ok-Lq r′ rr , (ok-bindP {Γ = Γ} (pu r′) , (ok-weak⁺ {Γ = Γ} (⊑ᵖ-+ʳ (tlP (pu l)) (tlP (pu r′))) , tt)))) ,
+      ((ok-Lq l rl , (ok-rt (bindR {d = false} {Γ = Γ} (pu l)) , (ok-rt (weakR {d = false} {Γ = Γ} (⊑ᵖ-+ˡ (tlP (pu l)) (tlP (pu r′)))) , tt))) ,
+       (ok-Lq r′ rr , (ok-rt (bindR {d = false} {Γ = Γ} (pu r′)) , (ok-rt (weakR {d = false} {Γ = Γ} (⊑ᵖ-+ʳ (tlP (pu l)) (tlP (pu r′)))) , tt)))) ,
       (_ , ok-scrutL {Γ = Γ} {Φ = tlP (pu l) +ᵖ tlP (pu r′)} s (rdw? s) (ok-Lq s rs′))
     ok-Lq S.unit r = tt
     ok-Lq (S.absurd v) r = tt , ok-Lq v r
     ok-Lq {Γ = Γ} (S.let' {q = G.Zero} e1 e2) (r1 , r2) =
       ok-Lq e2 r2 , ok-bind0 {Γ = Γ} (pu e2) (agree-hd0 (agree e2))
     ok-Lq {Γ = Γ} (S.let' {q = G.One} e1 e2) (r1 , r2) =
-      ok-Lq e2 r2 , (ok-bindP {Γ = Γ} (pu e2) , ((tt , ok-Lq e1 r1) , ok-split⁺ Γ (tlP (pu e2)) (pu e1)))
+      ok-Lq e2 r2 , (ok-rt (bindR {d = false} {Γ = Γ} (pu e2)) , ((tt , ok-Lq e1 r1) , ok-rt (splitR Γ (tlP (pu e2)) (pu e1))))
     ok-Lq {Γ = Γ} (S.let' {q = G.Many} e1 e2) (r1 , r2) =
-      ok-Lq e2 r2 , (ok-bindP {Γ = Γ} (pu e2) , ((tt , ok-Lq e1 r1) , ok-split⁺ Γ (tlP (pu e2)) (pu e1)))
+      ok-Lq e2 r2 , (ok-rt (bindR {d = false} {Γ = Γ} (pu e2)) , ((tt , ok-Lq e1 r1) , ok-rt (splitR Γ (tlP (pu e2)) (pu e1))))
     ok-Lq (S.int n) r = tt , tt
     ok-Lq (S.float d) r = tt , tt
     ok-Lq (S.num h o e) r = ok-numL′ h o , ok-Lq e r
@@ -555,14 +505,14 @@ module Ops (Σι : ISig) where
     ok-Lq (S.lift-morphism mp) r = ok-clo (ok-mapT mp r , _)
     ok-Lq (S.morph-app mp x) r = ok-Lmorph mp x (mpath? mp (pth? x)) r
     ok-Lq {Γ = Γ} (S.comp' f g) (rf , rg) =
-      _ , ((ok-Lq f rf , ok-Lq g rg) , ok-split⁺ Γ (pu f) (pu g))
+      _ , ((ok-Lq f rf , ok-Lq g rg) , ok-rt (splitR Γ (pu f) (pu g)))
     ok-Lq {Γ = Γ} (S.copair' f g) (rf , rg) =
-      _ , ((ok-Lq f rf , ok-Lq g rg) , ok-split⁺ Γ (pu f) (pu g))
+      _ , ((ok-Lq f rf , ok-Lq g rg) , ok-rt (splitR Γ (pu f) (pu g)))
     ok-Lq {Γ = Γ} (S.fork' f g) (rf , rg) =
       (((proj₂ (ok-armOf f (arm? f) rf) , proj₂ (ok-armOf g (arm? g) rg))
          , ok-splitP (ArmD.pj (armOf rs f (arm? f))) (ArmD.pj (armOf rs g (arm? g))))
        , (proj₁ (ok-armOf f (arm? f) rf) , proj₁ (ok-armOf g (arm? g) rg)))
-      , ok-split⁺ Γ (pu f) (pu g)
+      , ok-rt (splitR Γ (pu f) (pu g))
     ok-Lq (S.curry' f) r = ok-clo (ok-clo (_ , tt)) , ok-Lq f r
     ok-Lq (S.cata {F = F} {A = A} wfF alg) r =
       ok-cast (layerEq F wfF A) refl {t = bev} tt , ok-Lq alg r
@@ -572,7 +522,7 @@ module Ops (Σι : ISig) where
 
     ok-appL {Γ = Γ} f x nothing rf rx = ok-appR {Γ = Γ} f x (pth? f) (rdx? (pu f) (pu x) x) rf rx
     ok-appL {Γ = Γ} (S.copair' f g) x (just (cp _ _)) (rf , rg) rx =
-      ((_ , ((ok-Lq f rf , ok-weak⁺ {Γ = Γ} (⊑ᵖ-+ˡ (pu f) (pu g))) , tt)) , (_ , ((ok-Lq g rg , ok-weak⁺ {Γ = Γ} (⊑ᵖ-+ʳ (pu f) (pu g))) , tt))) ,
+      ((_ , ((ok-Lq f rf , ok-rt (weakR {d = false} {Γ = Γ} (⊑ᵖ-+ˡ (pu f) (pu g)))) , tt)) , (_ , ((ok-Lq g rg , ok-rt (weakR {d = false} {Γ = Γ} (⊑ᵖ-+ʳ (pu f) (pu g)))) , tt))) ,
       (_ , ok-scrutA {Γ = Γ} {Φ = pu f +ᵖ pu g} x (rdw? x) (ok-Lq x rx))
 
     -- ★ D495: an argument read in place, or the split
@@ -625,7 +575,7 @@ module Table (Σι : ISig) where
 
   ok-val : ∀ {L T} (rs : Rs L) (s : Src T) → Refs (DeclIn Σι) (λ _ _ → ⊤) (λ _ _ → ⊤) (Src.expr s) → OK Dc (ET.val rs s)
   ok-val rs (src {Γ = Γ} {Ψ = Ψ} δ₀ m opt e) r =
-    ok-cast (cong ⟪_⟫ (cong ⌊_⌋ δ₀)) refl {t = Lq rs e ∘l eraseL⁺ Γ (pu e)} (ok-Lq rs e r , ok-eraseL⁺ Γ (pu e))
+    ok-cast (cong ⟪_⟫ (cong ⌊_⌋ δ₀)) refl {t = Lq rs e ∘l eraseL⁺ Γ (pu e)} (ok-Lq rs e r , ok-rt (eraseR {d = false} Γ (pu e)))
 
   -- ★ the table
   ok-table : ∀ cs → ET.SrcsDecl Σι cs → DefsOK Dc (ET.ETProg.defs (ET.exprTable cs))

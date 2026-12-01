@@ -115,7 +115,7 @@ d_ty_754 ::
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.LinCore.Core.T_LTy_178
 d_ty_754 v0
-  = coe MAlonzo.Code.Once.LinCore.FromExpr.d_ty_764 (coe v0)
+  = coe MAlonzo.Code.Once.LinCore.FromExpr.d_ty_826 (coe v0)
 -- Once.LinCore.ExprBuild._.grade
 d_grade_758 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
@@ -267,7 +267,7 @@ du_dc_894 v0 v1 v2
                                     MAlonzo.Code.Once.LinCore.FromIR.d_'10218'_'10219'_972 (coe v0)
                                     (coe MAlonzo.Code.Once.IRTy.C_Unit_16))
                                  (coe
-                                    MAlonzo.Code.Once.LinCore.FromExpr.d_ty_764 (coe v0)
+                                    MAlonzo.Code.Once.LinCore.FromExpr.d_ty_826 (coe v0)
                                     (coe (0 :: Integer)) (coe du_dcCod_790 (coe v1))))
                               (coe
                                  MAlonzo.Code.Once.LinCore.FromIR.d_'10218'_'10219'_972 (coe v0)
@@ -300,7 +300,7 @@ du_dc_894 v0 v1 v2
                                        MAlonzo.Code.Once.IRTy.d_'8970'_'8971'_56
                                        (coe (0 :: Integer)) (coe v3)))
                                  (coe
-                                    MAlonzo.Code.Once.LinCore.FromExpr.d_ty_764 (coe v0)
+                                    MAlonzo.Code.Once.LinCore.FromExpr.d_ty_826 (coe v0)
                                     (coe (0 :: Integer)) (coe du_dcCod_790 (coe v1))))
                               (coe
                                  MAlonzo.Code.Once.LinCore.FromIR.d_'10218'_'10219'_972 (coe v0)
@@ -337,7 +337,7 @@ du_dc_894 v0 v1 v2
                                        MAlonzo.Code.Once.IRTy.d_'8970'_'8971'_56
                                        (coe (0 :: Integer)) (coe v3)))
                                  (coe
-                                    MAlonzo.Code.Once.LinCore.FromExpr.d_ty_764 (coe v0)
+                                    MAlonzo.Code.Once.LinCore.FromExpr.d_ty_826 (coe v0)
                                     (coe (0 :: Integer)) (coe du_dcCod_790 (coe v1))))
                               (coe
                                  MAlonzo.Code.Once.LinCore.FromIR.d_'10218'_'10219'_972 (coe v0)
@@ -586,19 +586,19 @@ d_val_1178 v0 v1 v2 v3 v4
         -> coe
              MAlonzo.Code.Once.LinCore.Core.C__'8728'l__796
              (coe
-                MAlonzo.Code.Once.LinCore.FromExpr.du_Co'8314'_774 (coe v0)
+                MAlonzo.Code.Once.LinCore.FromExpr.du_Co'8314'_836 (coe v0)
                 (coe (0 :: Integer)) (coe v6)
                 (coe
-                   MAlonzo.Code.Once.LinCore.FromExpr.du_pu_2980 (coe v6) (coe v2)
+                   MAlonzo.Code.Once.LinCore.FromExpr.du_pu_3012 (coe v6) (coe v2)
                    (coe v11)))
-             (MAlonzo.Code.Once.LinCore.FromExpr.d_Lq_4890
+             (MAlonzo.Code.Once.LinCore.FromExpr.d_Lq_4922
                 (coe v0) (coe v1) (coe v3) (coe (0 :: Integer)) (coe v5) (coe v6)
                 (coe v7) (coe v2) (coe v11))
              (coe
-                MAlonzo.Code.Once.LinCore.FromExpr.du_eraseL'8314'_1420 (coe v0)
+                MAlonzo.Code.Once.LinCore.FromExpr.du_eraseL'8314'_1366 (coe v0)
                 (coe (0 :: Integer)) (coe v6)
                 (coe
-                   MAlonzo.Code.Once.LinCore.FromExpr.du_pu_2980 (coe v6) (coe v2)
+                   MAlonzo.Code.Once.LinCore.FromExpr.du_pu_3012 (coe v6) (coe v2)
                    (coe v11)))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.ExprBuild.k-val
@@ -618,14 +618,14 @@ d_k'45'val_1202 v0 v1 v2 v3 v4
       MAlonzo.Code.Once.CompileSrc.C_src_38 v5 v6 v7 v9 v10 v11
         -> coe
              MAlonzo.Code.Once.LinCore.Core.C_k'45''8728'_1166
-             (MAlonzo.Code.Once.LinCore.FromExpr.d_Lq'45'blk_4904
+             (MAlonzo.Code.Once.LinCore.FromExpr.d_Lq'45'blk_4936
                 (coe v0) (coe v1) (coe v3) (coe (0 :: Integer)) (coe v5) (coe v6)
                 (coe v7) (coe v2) (coe v11))
              (coe
-                MAlonzo.Code.Once.LinCore.FromExpr.du_k'45'eraseL'8314'_1444
-                (coe v6)
+                MAlonzo.Code.Once.LinCore.FromExpr.du_k'45'eraseL'8314'_1540
+                (coe v0) (coe (0 :: Integer)) (coe v6)
                 (coe
-                   MAlonzo.Code.Once.LinCore.FromExpr.du_pu_2980 (coe v6) (coe v2)
+                   MAlonzo.Code.Once.LinCore.FromExpr.du_pu_3012 (coe v6) (coe v2)
                    (coe v11)))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.ExprBuild.sgOf
@@ -642,13 +642,13 @@ d_sgOf_1218 v0 v1
          (coe MAlonzo.Code.Once.CompileSrc.d_csType_1022 (coe v1)))
       (coe MAlonzo.Code.Once.LinCore.Core.C_One_180)
       (coe
-         MAlonzo.Code.Once.LinCore.FromExpr.d_ty_764 (coe v0)
+         MAlonzo.Code.Once.LinCore.FromExpr.d_ty_826 (coe v0)
          (coe (0 :: Integer))
          (coe
             du_dcDom_788
             (coe MAlonzo.Code.Once.CompileSrc.d_csType_1022 (coe v1))))
       (coe
-         MAlonzo.Code.Once.LinCore.FromExpr.d_ty_764 (coe v0)
+         MAlonzo.Code.Once.LinCore.FromExpr.d_ty_826 (coe v0)
          (coe (0 :: Integer))
          (coe
             du_dcCod_790
@@ -669,7 +669,7 @@ d_bodyOf_1228 v0 v1 v2 v3
       MAlonzo.Code.Once.LinCore.Core.C_b1_2466
       (coe
          MAlonzo.Code.Once.LinCore.Core.C__'8728'l__796
-         (MAlonzo.Code.Once.LinCore.FromExpr.d_ty_764
+         (MAlonzo.Code.Once.LinCore.FromExpr.d_ty_826
             (coe v0) (coe (0 :: Integer))
             (coe
                du_dcDom_788
@@ -1109,7 +1109,7 @@ du_mainCore_1604 v0 v1 v2 v3
              (coe MAlonzo.Code.Once.LinCore.Core.C_Zero_182)
              (coe MAlonzo.Code.Once.LinCore.Core.C_lzero_904)
              (coe
-                MAlonzo.Code.Once.LinCore.FromExpr.du_callM_2176
+                MAlonzo.Code.Once.LinCore.FromExpr.du_callM_2262
                 (coe MAlonzo.Code.Once.LinCore.Core.C_act_158)
                 (coe
                    MAlonzo.Code.Once.LinCore.FromIR.d_'10218'_'10219'_972 (coe v0)
@@ -1136,7 +1136,7 @@ du_mainCore_1604 v0 v1 v2 v3
                                   (coe MAlonzo.Code.Once.LinCore.Core.C_Zero_182)
                                   (coe MAlonzo.Code.Once.LinCore.Core.C_lzero_904)
                                   (coe
-                                     MAlonzo.Code.Once.LinCore.FromExpr.du_callM_2176
+                                     MAlonzo.Code.Once.LinCore.FromExpr.du_callM_2262
                                      (coe MAlonzo.Code.Once.LinCore.FromIR.du_grade_970 (coe v18))
                                      (coe
                                         MAlonzo.Code.Once.LinCore.FromIR.d_'10218'_'10219'_972
@@ -1155,7 +1155,7 @@ du_mainCore_1604 v0 v1 v2 v3
                                            (coe v18))))
                            MAlonzo.Code.Once.Spec.Sub.C_sub'45'unit_20
                              -> coe
-                                  MAlonzo.Code.Once.LinCore.FromExpr.du_callM_2176
+                                  MAlonzo.Code.Once.LinCore.FromExpr.du_callM_2262
                                   (coe MAlonzo.Code.Once.LinCore.FromIR.du_grade_970 (coe v18))
                                   (coe
                                      MAlonzo.Code.Once.LinCore.FromIR.d_'10218'_'10219'_972 (coe v0)

@@ -35,7 +35,7 @@ open import Once.LinCore.PathUse
   using (LU; whole; onlyL; onlyR; bothLR; rt; _∪_; _⊑ₗ_; ⊑w; ⊑L; ⊑LB; ⊑R; ⊑RB; ⊑B; PC; here; inL; inR; snocL; snocR; plug; pathAt;
          PUse; []; _∷_; _⊑ₘ_; ⊑none; ⊑just; _⊑ᵖ_; _↾⁺_; Agree; ag-zero; ag-one; ag-many; _+ᵖ_; hdP; tlP)
 open import Once.LinCore.FromExpr fmt
-  using (ty; Co⁺; pfstT; psndT; cutS; wkS; weak⁺; spW; spS; split⁺; vatP; navO; bindP; bind0; Rs; pathRd; Pth; p-var; p-fst; p-snd; p-mfst; p-msnd; pvar; pcOf; agree-path; navC; lvNav; pu; agree; Rp; Rt; pthS; lentS; scrutA; scrutL; pairL; Lq; Rd; cast; pathPU; apω; readB; readClo; eraseL⁺)
+  using (ty; Co⁺; pfstT; psndT; cutS; wkS; weak⁺; spW; spS; split⁺; vatP; navO; bindP; bind0; Rs; pathRd; Pth; p-var; p-fst; p-snd; p-mfst; p-msnd; pvar; pcOf; agree-path; navC; lvNav; pu; agree; Rp; Rt; pthS; lentS; scrutA; scrutL; pairL; Lq; Rd; cast; pathPU; apω; readB; readClo; eraseL⁺; eraseR)
 import Once.LinCore.PathUse as PU
 open import Once.Surface.Syntax using (Expr; app)
 open import Once.Surface.Elaborate using (elaborate; projUsed; bindEnv; eraseCtx)
@@ -53,7 +53,9 @@ open import Once.Surface.Elaborate using (restrictEnv)
 open import Once.Denotation.DenotTrace using (evalᴰ; CallEnv)
 open import Once.IRTy using (IRTy)
 open import Relation.Binary.PropositionalEquality using (cong; subst; sym)
-open import Once.LinCore.FromExprOk fmt ans using (Pure; bind-pure; p-id; p-∘; p-⊗; p-ρ; p-lul; p-drop; rv; rv-trans; carry-pure; mix-pure; restrict-pure; module RelM)
+open import Once.LinCore.FromExprOk fmt ans using (Pure; rt-pure; bind-pure; p-id; p-∘; p-⊗; p-ρ; p-lul; p-drop; rv; rv-trans; carry-pure; mix-pure; restrict-pure; module RelM)
+open import Once.LinCore.Route fmt using (⟦_⟧ᵛ)
+open import Data.Bool using (false)
 open import Once.LinCore.Grade fmt ans using (blk-coh)
 open import Once.LinCore.FromIR fmt using (grade)
 open import Once.IR.Semantics.Iterative using (_>>=∞_)
@@ -387,14 +389,10 @@ module Laws {L : Cx} (rs : Rs L) (δ : Env L) (ρ : CallEnv) (am : M.AllocMode) 
   ------------------------------------------------------------------------
 
   ev⁺ : ∀ {m n} (Γ : Ctx m n) (P : PUse Γ) → ⟦ ⟪ ⌊ ⟦ Γ ⟧ᶜ ⌋ ⟫ ⟧ → ⟦ Co⁺ Γ P ⟧
-  ev⁺ SC.∅          []            x = x
-  ev⁺ (Γ SC.▸ A) (nothing ∷ P) x = ev⁺ Γ P (fst x)
-  ev⁺ (Γ SC.▸ A) (just u ∷ P)  x = ev⁺ Γ P (fst x) , cutv u (snd x)
+  ev⁺ Γ P = ⟦ eraseR {d = false} Γ P ⟧ᵛ
 
   ev⁺-pure : ∀ {m n} (Γ : Ctx m n) (P : PUse Γ) → Pure δ (eraseL⁺ {L} {One} Γ P) (ev⁺ Γ P)
-  ev⁺-pure SC.∅          []            e x       = ≈-refl
-  ev⁺-pure (Γ SC.▸ A) (nothing ∷ P) e (x , a) = ≈-trans (bind-pure (p-pfst δ {E = One} {X = ⟪ ⌊ ⟦ Γ ⟧ᶜ ⌋ ⟫} {Y = ty A} e (x , a))) (ev⁺-pure Γ P e x)
-  ev⁺-pure (Γ SC.▸ A) (just u ∷ P)  e (x , a) = ≈-trans (bind-pure (ev⁺-pure Γ P e x)) (bind-pure (cut-pure δ {E = One} {A = A} u e a))
+  ev⁺-pure Γ P = rt-pure δ {d = false} {E = One} (eraseR Γ P)
 
   -- the IR's erasure, as a value
   rv-er : ∀ {m n} (Γ : Ctx m n) (Ψ : Usage n) → ⟦ ⌊ ⟦ Γ ⟧ᶜ ⌋ ⟧ᴰᴵ → ⟦ ⌊ ⟦ Γ ↾ Ψ ⟧ᶜ ⌋ ⟧ᴰᴵ

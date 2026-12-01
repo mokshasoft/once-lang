@@ -78,6 +78,7 @@ library
       MAlonzo.Code.Once.LinCore.Lent
       MAlonzo.Code.Once.LinCore.Linear
       MAlonzo.Code.Once.LinCore.PathUse
+      MAlonzo.Code.Once.LinCore.Route
       MAlonzo.Code.Once.LinCore.CopyFree
       MAlonzo.Code.Once.LinCore.CopyLoop
       MAlonzo.Code.Once.LinCore.Loader

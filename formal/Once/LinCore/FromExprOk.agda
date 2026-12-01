@@ -69,6 +69,7 @@ open import Once.IR.Semantics.Iterative using (T∞; return∞; _>>=∞_; bindBl
 open import Once.LinCore.NbEPLinCore fmt ans
 open Sem using (Lᶜ; cataC; travC)
 open import Once.LinCore.FromExpr fmt using (ty; carryL; mixL; apω; Rs; opL; numL; sigL; cast; clo; callM; refL; mapT; layerEq; dist; coeL; coeR)
+open import Once.LinCore.Route fmt using (Rw; rid; _∘r_; _⊗r_; rρ; rρ⁻; rul; rul⁻; rassoc; rassoc⁻; rswap; rdup; rdrop; ⟦_⟧ʳ; ⟦_⟧ᵛ)
 open import Once.LinCore.FromExpr fmt using (Pth; p-var; p-fst; p-snd; p-mfst; p-msnd; mq; Rd; rd-path; rd-int; rd-float; rd-num; rd-pair; rd-coe; rd-app; coeRd; rd?; rdw?; rdx?; pth?)
 open import Once.LinCore.FromExpr fmt using (Im; im-var; im-lam; im-closed; im-coe; im-app1; im-appω; ImF; imf-lam; imf-closed; CP; cp; cp?; appL; appR; appS; scrutA; lamOr; rdl?)
 open import Once.LinCore.FromExpr fmt using (IsPj; pj-id; pj-fst; pj-snd; PjL; pjl; Arm; arm-map; arm-comp; arm?; pjT; rdFst; rdSnd; splitP; ArmD; armOf; forkB; forkL)
@@ -163,6 +164,21 @@ module _ {L : Cx} (δ : Env L) where
 
   p-drop : ∀ {E A} → Pure (drop {A = A} {E}) (λ _ → tt)
   p-drop e a = ≈-refl
+
+  -- ★ D521: a routing word returns its value
+  rt-pure : ∀ {d E A B} (r : Rw d A B) → Pure (⟦_⟧ʳ {L = L} {E = E} r) ⟦ r ⟧ᵛ
+  rt-pure {E = E} {A = A} rid = p-id {E = E} {A = A}
+  rt-pure {E = E} (f ∘r g)    = p-∘ {E = E} {f = ⟦ f ⟧ʳ} {g = ⟦ g ⟧ʳ} (rt-pure f) (rt-pure g)
+  rt-pure {E = E} (f ⊗r g)    = p-⊗ {E = E} {f = ⟦ f ⟧ʳ} {g = ⟦ g ⟧ʳ} (rt-pure f) (rt-pure g)
+  rt-pure {E = E} (rρ {A = A})  = p-ρ {E = E} {A = A}
+  rt-pure {E = E} (rρ⁻ {A = A}) = p-ρ⁻ {E = E} {A = A}
+  rt-pure {E = E} (rul {A = A}) = p-lul {E = E} {A = A}
+  rt-pure rul⁻                = λ e a → ≈-refl
+  rt-pure {E = E} (rassoc {A = A} {B} {C})  = p-assoc {E = E} {A = A} {B} {C}
+  rt-pure {E = E} (rassoc⁻ {A = A} {B} {C}) = p-assoc⁻ {E = E} {A = A} {B} {C}
+  rt-pure {E = E} (rswap {A = A} {B})       = p-swap {E = E} {A = A} {B}
+  rt-pure {E = E} (rdrop {A = A})           = p-drop {E = E} {A = A}
+  rt-pure {E = E} (rdup {A = A} _)          = p-dup {E = E} {A = A}
 
   -- ★ D494: a projection, a half read beside the whole, and the fork's routing
   p-pjT : ∀ {m E} {A B : Ty m} {mp : Map A B} (p : IsPj mp) → Pure (pjT {L} {E = E} p) (pjv p)

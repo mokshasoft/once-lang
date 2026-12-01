@@ -70,6 +70,8 @@ open import Once.LinCore.Flat using (⟦_⟧F; int; float)
 open import Once.IR.Semantics.Trace using (T)
 open import Once.LinCore.FromIR fmt using (⟪_⟫; lf; grade; ⟪⟫-TI; ⟪⌊⌋⟫-flat; unlinked-i)
 open import Once.LinCore.PassTr fmt using (dropl; k-dropl)
+open import Once.LinCore.Route fmt
+  using (Rw; Mv; rid; _∘r_; _⊗r_; rρ; rρ⁻; rul; rul⁻; rassoc; rassoc⁻; rswap; rdup; rdrop; ⟦_⟧ʳ; k-rt; cpC)
 open import Once.LinCore.PathUse
   using (LU; whole; onlyL; onlyR; bothLR; rt; _∪_; _⊑ₗ_; ⊑w; ⊑L; ⊑LB; ⊑R; ⊑RB; ⊑B;
          PUse; []; _∷_; zeroP; pathAt; _∪ₘ_; _+ᵖ_; _⊑ₘ_; ⊑none; ⊑just; _⊑ᵖ_; ⊑ᵖ-refl; ⊑ᵖ-+ˡ; ⊑ᵖ-+ʳ; ⊑ᵖ-trans;
@@ -90,187 +92,190 @@ Co⁺ : ∀ {m n} (Γ : Ctx m n) → PUse Γ → LTy
 Co⁺ Γ P = ⟪ ⌊ ⟦ Γ ↾⁺ P ⟧ᶜ ⌋ ⟫
 
 ------------------------------------------------------------------------
--- 2. ROUTING: a slot carried across a pair, the middle-four interchange.
+-- 2. ★ D518, D521: THE CONTEXT BY PATHS, AS ROUTING WORDS. A slot holds the
+-- parts of its variable the path usage reaches (`rt`); restriction drops parts,
+-- the split routes them, and a `dup` copies only a part both sides reach. Each
+-- is a word (`Route.Rw`): its term, block shape, value and copies are the
+-- word's (`⟦_⟧ʳ`, `k-rt`, `⟦_⟧ᵛ`, `cpC`), so they are written once.
 ------------------------------------------------------------------------
 
+-- the two projections
+pfstR : ∀ {d} {X Y} → Rw d (X ⊗t Y) X
+pfstR = rρ ∘r (rid ⊗r rdrop)
+
+psndR : ∀ {d} {X Y} → Rw d (X ⊗t Y) Y
+psndR = rul ∘r (rdrop ⊗r rid)
+
+-- carrying a slot into the left half (into the right half is `rassoc`)
+carryR : ∀ {d} {X Y Z} → Rw d ((X ⊗t Y) ⊗t Z) ((X ⊗t Z) ⊗t Y)
+carryR = rassoc⁻ ∘r (rid ⊗r rswap) ∘r rassoc
+
+-- the middle-four interchange
+mixR : ∀ {d} {X Y Z W} → Rw d ((X ⊗t Y) ⊗t (Z ⊗t W)) ((X ⊗t Z) ⊗t (Y ⊗t W))
+mixR = rassoc⁻ ∘r (rid ⊗r (rassoc ∘r (rswap ⊗r rid) ∘r rassoc⁻)) ∘r rassoc
+
+-- a value cut to the parts a use reaches (the rest dropped)
+cutR : ∀ {d} {m} {A : Ty m} (u : LU A) → Rw d (ty A) (ty (rt u))
+cutR whole        = rid
+cutR (onlyL u)    = cutR u ∘r pfstR
+cutR (onlyR v)    = cutR v ∘r psndR
+cutR (bothLR u v) = cutR u ⊗r cutR v
+
+-- a restriction of a slot: the parts the smaller use leaves out dropped
+wkR : ∀ {d} {m} {A : Ty m} {u v : LU A} → u ⊑ₗ v → Rw d (ty (rt v)) (ty (rt u))
+wkR (⊑w {u = u}) = cutR u
+wkR (⊑L s)       = wkR s
+wkR (⊑LB s)      = wkR s ∘r pfstR
+wkR (⊑R s)       = wkR s
+wkR (⊑RB s)      = wkR s ∘r psndR
+wkR (⊑B s t)     = wkR s ⊗r wkR t
+
+-- ★ restriction of the context
+weakR : ∀ {d} {m n} {Γ : Ctx m n} {P Q : PUse Γ} → P ⊑ᵖ Q → Rw d (Co⁺ Γ Q) (Co⁺ Γ P)
+weakR {Γ = SC.∅}       []                        = rid
+weakR {Γ = Γ SC.▸ A} (⊑none {y = nothing} ∷ s) = weakR {Γ = Γ} s
+weakR {Γ = Γ SC.▸ A} (⊑none {y = just v} ∷ s)  = rρ ∘r (weakR {Γ = Γ} s ⊗r rdrop)
+weakR {Γ = Γ SC.▸ A} (⊑just r ∷ s)            = weakR {Γ = Γ} s ⊗r wkR r
+
+-- a use's parts copied out beside the whole value (the parts a whole use shares)
+spWR : ∀ {m} {A : Ty m} (u : LU A) → Rw true (ty A) (ty (rt u) ⊗t ty A)
+spWR whole        = rdup tt
+spWR (onlyL u)    = rassoc ∘r (spWR u ⊗r rid)
+spWR (onlyR v)    = rassoc ∘r (rswap ⊗r rid) ∘r rassoc⁻ ∘r (rid ⊗r spWR v)
+spWR (bothLR u v) = mixR ∘r (spWR u ⊗r spWR v)
+
+-- ★ a slot routed to two uses: disjoint parts moved apart, only a shared part copied
+spSR : ∀ {m} {A : Ty m} (u v : LU A) → Rw true (ty (rt (u ∪ v))) (ty (rt u) ⊗t ty (rt v))
+spSR {A = A} whole v           = rswap ∘r spWR {A = A} v
+spSR {A = A} (onlyL u) whole   = spWR {A = A} (onlyL u)
+spSR (onlyL u)    (onlyL u′)    = spSR u u′
+spSR (onlyL u)    (onlyR v)     = rid
+spSR (onlyL u)    (bothLR u′ v) = rassoc ∘r (spSR u u′ ⊗r rid)
+spSR {A = A} (onlyR v) whole   = spWR {A = A} (onlyR v)
+spSR (onlyR v)    (onlyL u)     = rswap
+spSR (onlyR v)    (onlyR v′)    = spSR v v′
+spSR (onlyR v)    (bothLR u v′) = rassoc ∘r (rswap ⊗r rid) ∘r rassoc⁻ ∘r (rid ⊗r spSR v v′)
+spSR {A = A} (bothLR u v) whole = spWR {A = A} (bothLR u v)
+spSR (bothLR u v) (onlyL u′)    = carryR ∘r (spSR u u′ ⊗r rid)
+spSR (bothLR u v) (onlyR v′)    = rassoc⁻ ∘r (rid ⊗r spSR v v′)
+spSR (bothLR u v) (bothLR u′ v′) = mixR ∘r (spSR u u′ ⊗r spSR v v′)
+
+-- ★ THE SPLIT BY PATHS: `_+ᵖ_` as a routing table, slot by slot
+splitR : ∀ {m n} (Γ : Ctx m n) (P Q : PUse Γ) → Rw true (Co⁺ Γ (P +ᵖ Q)) (Co⁺ Γ P ⊗t Co⁺ Γ Q)
+splitR SC.∅          []            []            = rρ⁻
+splitR (Γ SC.▸ A) (nothing ∷ P) (nothing ∷ Q) = splitR Γ P Q
+splitR (Γ SC.▸ A) (nothing ∷ P) (just v ∷ Q)  = rassoc ∘r (splitR Γ P Q ⊗r rid)
+splitR (Γ SC.▸ A) (just u ∷ P)  (nothing ∷ Q) = carryR ∘r (splitR Γ P Q ⊗r rid)
+splitR (Γ SC.▸ A) (just u ∷ P)  (just v ∷ Q)  = mixR ∘r (splitR Γ P Q ⊗r spSR u v)
+
+-- a variable at a use of it: its slot, the rest absent
+vatR : ∀ {d} {m n} {Γ : Ctx m n} (i : Data.Fin.Fin n) (u : LU (SC.lookup Γ i)) → Rw d (Co⁺ Γ (pathAt i u)) (ty (rt u))
+vatR {Γ = Γ SC.▸ A} Data.Fin.zero    u = psndR
+vatR {Γ = Γ SC.▸ A} (Data.Fin.suc i) u = vatR {Γ = Γ} i u
+
+-- a path's end, moved out of its slot (the slot IS the end: no projection runs)
+navR : ∀ {d} {m} {A B : Ty m} (pc : PC A B) → Rw d (ty (rt (plug pc))) (ty B)
+navR here     = rid
+navR (inL pc) = navR pc
+navR (inR pc) = navR pc
+
+-- ★ a binder's slot, by the body's use of it: the parts it reaches kept, the rest dropped
+bindR : ∀ {d} {m n} {Γ : Ctx m n} {A : Ty m} (P : PUse (Γ SC.▸ A)) → Rw d (Co⁺ Γ (tlP P) ⊗t ty A) (Co⁺ (Γ SC.▸ A) P)
+bindR (nothing ∷ P) = pfstR
+bindR (just u ∷ P)  = rid ⊗r cutR u
+
+-- ★ a definition's environment cut to the parts its body reaches (the rest dropped)
+eraseR : ∀ {d} {m n} (Γ : Ctx m n) (P : PUse Γ) → Rw d ⟪ ⌊ ⟦ Γ ⟧ᶜ ⌋ ⟫ (Co⁺ Γ P)
+eraseR SC.∅          []            = rid
+eraseR (Γ SC.▸ A) (nothing ∷ P) = eraseR Γ P ∘r pfstR
+eraseR (Γ SC.▸ A) (just u ∷ P)  = eraseR Γ P ⊗r cutR u
+
+-- the words as terms (any lent environment), and their block shapes
 module _ {L : Cx} {E : LTy} where
 
-  -- carrying a slot into the left half (into the right half is `lassoc`)
-  carryL : ∀ {X Y Z} → Tm L E ((X ⊗t Y) ⊗t Z) ((X ⊗t Z) ⊗t Y)
-  carryL = lassoc⁻ ∘l (lid ⊗l lswap) ∘l lassoc
-
-  k-carryL : ∀ {X Y Z} → Blk (carryL {X} {Y} {Z})
-  k-carryL = k-∘ k-assoc⁻ (k-∘ (k-⊗ k-id k-swap) k-assoc)
-
-  -- the middle-four interchange
-  mixL : ∀ {X Y Z W} → Tm L E ((X ⊗t Y) ⊗t (Z ⊗t W)) ((X ⊗t Z) ⊗t (Y ⊗t W))
-  mixL = lassoc⁻ ∘l (lid ⊗l (lassoc ∘l (lswap ⊗l lid) ∘l lassoc⁻)) ∘l lassoc
-
-  k-mixL : ∀ {X Y Z W} → Blk (mixL {X} {Y} {Z} {W})
-  k-mixL = k-∘ k-assoc⁻ (k-∘ (k-⊗ k-id (k-∘ k-assoc (k-∘ (k-⊗ k-swap k-id) k-assoc⁻))) k-assoc)
-
-------------------------------------------------------------------------
--- 2b. ★ D518: THE CONTEXT BY PATHS. A slot holds the parts of its variable
--- the path usage reaches (`rt`); restriction drops parts, the split routes
--- them, and a `dup` copies only a part both sides reach.
-------------------------------------------------------------------------
-
-module _ {L : Cx} {E : LTy} where
-
-  -- the two projections, under any lent environment
   pfstT : ∀ {X Y} → Tm L E (X ⊗t Y) X
-  pfstT = ρl ∘l (lid ⊗l drop)
+  pfstT = ⟦ pfstR {d = false} ⟧ʳ
 
   psndT : ∀ {X Y} → Tm L E (X ⊗t Y) Y
-  psndT = lul ∘l (drop ⊗l lid)
+  psndT = ⟦ psndR {d = false} ⟧ʳ
+
+  carryL : ∀ {X Y Z} → Tm L E ((X ⊗t Y) ⊗t Z) ((X ⊗t Z) ⊗t Y)
+  carryL = ⟦ carryR {d = false} ⟧ʳ
+
+  mixL : ∀ {X Y Z W} → Tm L E ((X ⊗t Y) ⊗t (Z ⊗t W)) ((X ⊗t Z) ⊗t (Y ⊗t W))
+  mixL = ⟦ mixR {d = false} ⟧ʳ
+
+  cutS : ∀ {m} {A : Ty m} (u : LU A) → Tm L E (ty A) (ty (rt u))
+  cutS u = ⟦ cutR {d = false} u ⟧ʳ
+
+  wkS : ∀ {m} {A : Ty m} {u v : LU A} → u ⊑ₗ v → Tm L E (ty (rt v)) (ty (rt u))
+  wkS s = ⟦ wkR {d = false} s ⟧ʳ
+
+  weak⁺ : ∀ {m n} {Γ : Ctx m n} {P Q : PUse Γ} → P ⊑ᵖ Q → Tm L E (Co⁺ Γ Q) (Co⁺ Γ P)
+  weak⁺ {Γ = Γ} s = ⟦ weakR {d = false} {Γ = Γ} s ⟧ʳ
+
+  spW : ∀ {m} {A : Ty m} (u : LU A) → Tm L E (ty A) (ty (rt u) ⊗t ty A)
+  spW u = ⟦ spWR u ⟧ʳ
+
+  spS : ∀ {m} {A : Ty m} (u v : LU A) → Tm L E (ty (rt (u ∪ v))) (ty (rt u) ⊗t ty (rt v))
+  spS u v = ⟦ spSR u v ⟧ʳ
+
+  split⁺ : ∀ {m n} (Γ : Ctx m n) (P Q : PUse Γ) → Tm L E (Co⁺ Γ (P +ᵖ Q)) (Co⁺ Γ P ⊗t Co⁺ Γ Q)
+  split⁺ Γ P Q = ⟦ splitR Γ P Q ⟧ʳ
+
+  vatP : ∀ {m n} {Γ : Ctx m n} (i : Data.Fin.Fin n) (u : LU (SC.lookup Γ i)) → Tm L E (Co⁺ Γ (pathAt i u)) (ty (rt u))
+  vatP {Γ = Γ} i u = ⟦ vatR {d = false} {Γ = Γ} i u ⟧ʳ
+
+  navO : ∀ {m} {A B : Ty m} (pc : PC A B) → Tm L E (ty (rt (plug pc))) (ty B)
+  navO pc = ⟦ navR {d = false} pc ⟧ʳ
+
+  bindP : ∀ {m n} {Γ : Ctx m n} {A : Ty m} (P : PUse (Γ SC.▸ A)) → Tm L E (Co⁺ Γ (tlP P) ⊗t ty A) (Co⁺ (Γ SC.▸ A) P)
+  bindP {Γ = Γ} P = ⟦ bindR {d = false} {Γ = Γ} P ⟧ʳ
+
+  eraseL⁺ : ∀ {m n} (Γ : Ctx m n) (P : PUse Γ) → Tm L E ⟪ ⌊ ⟦ Γ ⟧ᶜ ⌋ ⟫ (Co⁺ Γ P)
+  eraseL⁺ Γ P = ⟦ eraseR {d = false} Γ P ⟧ʳ
 
   k-pfstT : ∀ {X Y} → Blk (pfstT {X} {Y})
-  k-pfstT = k-∘ k-ρ (k-⊗ k-id k-drop)
+  k-pfstT = k-rt (pfstR {d = false})
 
   k-psndT : ∀ {X Y} → Blk (psndT {X} {Y})
-  k-psndT = k-∘ k-lul (k-⊗ k-drop k-id)
+  k-psndT = k-rt (psndR {d = false})
 
-  -- a value cut to the parts a use reaches (the rest dropped)
-  cutS : ∀ {m} {A : Ty m} (u : LU A) → Tm L E (ty A) (ty (rt u))
-  cutS whole        = lid
-  cutS (onlyL u)    = cutS u ∘l pfstT
-  cutS (onlyR v)    = cutS v ∘l psndT
-  cutS (bothLR u v) = cutS u ⊗l cutS v
+  k-carryL : ∀ {X Y Z} → Blk (carryL {X} {Y} {Z})
+  k-carryL = k-rt (carryR {d = false})
+
+  k-mixL : ∀ {X Y Z W} → Blk (mixL {X} {Y} {Z} {W})
+  k-mixL = k-rt (mixR {d = false})
 
   k-cutS : ∀ {m} {A : Ty m} (u : LU A) → Blk (cutS u)
-  k-cutS whole        = k-id
-  k-cutS (onlyL u)    = k-∘ (k-cutS u) k-pfstT
-  k-cutS (onlyR v)    = k-∘ (k-cutS v) k-psndT
-  k-cutS (bothLR u v) = k-⊗ (k-cutS u) (k-cutS v)
-
-  -- a restriction of a slot: the parts the smaller use leaves out dropped
-  wkS : ∀ {m} {A : Ty m} {u v : LU A} → u ⊑ₗ v → Tm L E (ty (rt v)) (ty (rt u))
-  wkS (⊑w {u = u}) = cutS u
-  wkS (⊑L s)       = wkS s
-  wkS (⊑LB s)      = wkS s ∘l pfstT
-  wkS (⊑R s)       = wkS s
-  wkS (⊑RB s)      = wkS s ∘l psndT
-  wkS (⊑B s t)     = wkS s ⊗l wkS t
+  k-cutS u = k-rt (cutR {d = false} u)
 
   k-wkS : ∀ {m} {A : Ty m} {u v : LU A} (s : u ⊑ₗ v) → Blk (wkS s)
-  k-wkS (⊑w {u = u}) = k-cutS u
-  k-wkS (⊑L s)       = k-wkS s
-  k-wkS (⊑LB s)      = k-∘ (k-wkS s) k-pfstT
-  k-wkS (⊑R s)       = k-wkS s
-  k-wkS (⊑RB s)      = k-∘ (k-wkS s) k-psndT
-  k-wkS (⊑B s t)     = k-⊗ (k-wkS s) (k-wkS t)
-
-  -- ★ restriction of the context
-  weak⁺ : ∀ {m n} {Γ : Ctx m n} {P Q : PUse Γ} → P ⊑ᵖ Q → Tm L E (Co⁺ Γ Q) (Co⁺ Γ P)
-  weak⁺ {Γ = SC.∅}       []                    = lid
-  weak⁺ {Γ = Γ SC.▸ A} (⊑none {y = nothing} ∷ s) = weak⁺ {Γ = Γ} s
-  weak⁺ {Γ = Γ SC.▸ A} (⊑none {y = just v} ∷ s)  = ρl ∘l (weak⁺ {Γ = Γ} s ⊗l drop)
-  weak⁺ {Γ = Γ SC.▸ A} (⊑just r ∷ s)            = weak⁺ {Γ = Γ} s ⊗l wkS r
+  k-wkS s = k-rt (wkR {d = false} s)
 
   k-weak⁺ : ∀ {m n} {Γ : Ctx m n} {P Q : PUse Γ} (s : P ⊑ᵖ Q) → Blk (weak⁺ {Γ = Γ} s)
-  k-weak⁺ {Γ = SC.∅}       []                    = k-id
-  k-weak⁺ {Γ = Γ SC.▸ A} (⊑none {y = nothing} ∷ s) = k-weak⁺ {Γ = Γ} s
-  k-weak⁺ {Γ = Γ SC.▸ A} (⊑none {y = just v} ∷ s)  = k-∘ k-ρ (k-⊗ (k-weak⁺ {Γ = Γ} s) k-drop)
-  k-weak⁺ {Γ = Γ SC.▸ A} (⊑just r ∷ s)            = k-⊗ (k-weak⁺ {Γ = Γ} s) (k-wkS r)
-
-  -- a use's parts copied out beside the whole value (the parts a whole use shares)
-  spW : ∀ {m} {A : Ty m} (u : LU A) → Tm L E (ty A) (ty (rt u) ⊗t ty A)
-  spW whole        = dup
-  spW (onlyL u)    = lassoc ∘l (spW u ⊗l lid)
-  spW (onlyR v)    = lassoc ∘l (lswap ⊗l lid) ∘l lassoc⁻ ∘l (lid ⊗l spW v)
-  spW (bothLR u v) = mixL ∘l (spW u ⊗l spW v)
+  k-weak⁺ {Γ = Γ} s = k-rt (weakR {d = false} {Γ = Γ} s)
 
   k-spW : ∀ {m} {A : Ty m} (u : LU A) → Blk (spW u)
-  k-spW whole        = k-dup
-  k-spW (onlyL u)    = k-∘ k-assoc (k-⊗ (k-spW u) k-id)
-  k-spW (onlyR v)    = k-∘ k-assoc (k-∘ (k-⊗ k-swap k-id) (k-∘ k-assoc⁻ (k-⊗ k-id (k-spW v))))
-  k-spW (bothLR u v) = k-∘ k-mixL (k-⊗ (k-spW u) (k-spW v))
-
-  -- ★ a slot routed to two uses: disjoint parts moved apart, only a shared part copied
-  spS : ∀ {m} {A : Ty m} (u v : LU A) → Tm L E (ty (rt (u ∪ v))) (ty (rt u) ⊗t ty (rt v))
-  spS {A = A} whole v           = lswap ∘l spW {A = A} v
-  spS {A = A} (onlyL u) whole   = spW {A = A} (onlyL u)
-  spS (onlyL u)    (onlyL u′)    = spS u u′
-  spS (onlyL u)    (onlyR v)     = lid
-  spS (onlyL u)    (bothLR u′ v) = lassoc ∘l (spS u u′ ⊗l lid)
-  spS {A = A} (onlyR v) whole   = spW {A = A} (onlyR v)
-  spS (onlyR v)    (onlyL u)     = lswap
-  spS (onlyR v)    (onlyR v′)    = spS v v′
-  spS (onlyR v)    (bothLR u v′) = lassoc ∘l (lswap ⊗l lid) ∘l lassoc⁻ ∘l (lid ⊗l spS v v′)
-  spS {A = A} (bothLR u v) whole = spW {A = A} (bothLR u v)
-  spS (bothLR u v) (onlyL u′)    = carryL ∘l (spS u u′ ⊗l lid)
-  spS (bothLR u v) (onlyR v′)    = lassoc⁻ ∘l (lid ⊗l spS v v′)
-  spS (bothLR u v) (bothLR u′ v′) = mixL ∘l (spS u u′ ⊗l spS v v′)
+  k-spW u = k-rt (spWR u)
 
   k-spS : ∀ {m} {A : Ty m} (u v : LU A) → Blk (spS u v)
-  k-spS {A = A} whole v           = k-∘ k-swap (k-spW {A = A} v)
-  k-spS {A = A} (onlyL u) whole   = k-spW {A = A} (onlyL u)
-  k-spS (onlyL u)    (onlyL u′)    = k-spS u u′
-  k-spS (onlyL u)    (onlyR v)     = k-id
-  k-spS (onlyL u)    (bothLR u′ v) = k-∘ k-assoc (k-⊗ (k-spS u u′) k-id)
-  k-spS {A = A} (onlyR v) whole   = k-spW {A = A} (onlyR v)
-  k-spS (onlyR v)    (onlyL u)     = k-swap
-  k-spS (onlyR v)    (onlyR v′)    = k-spS v v′
-  k-spS (onlyR v)    (bothLR u v′) = k-∘ k-assoc (k-∘ (k-⊗ k-swap k-id) (k-∘ k-assoc⁻ (k-⊗ k-id (k-spS v v′))))
-  k-spS {A = A} (bothLR u v) whole = k-spW {A = A} (bothLR u v)
-  k-spS (bothLR u v) (onlyL u′)    = k-∘ k-carryL (k-⊗ (k-spS u u′) k-id)
-  k-spS (bothLR u v) (onlyR v′)    = k-∘ k-assoc⁻ (k-⊗ k-id (k-spS v v′))
-  k-spS (bothLR u v) (bothLR u′ v′) = k-∘ k-mixL (k-⊗ (k-spS u u′) (k-spS v v′))
-
-  -- ★ THE SPLIT BY PATHS: `_+ᵖ_` as a routing table, slot by slot
-  split⁺ : ∀ {m n} (Γ : Ctx m n) (P Q : PUse Γ) → Tm L E (Co⁺ Γ (P +ᵖ Q)) (Co⁺ Γ P ⊗t Co⁺ Γ Q)
-  split⁺ SC.∅          []            []            = ρl⁻
-  split⁺ (Γ SC.▸ A) (nothing ∷ P) (nothing ∷ Q) = split⁺ Γ P Q
-  split⁺ (Γ SC.▸ A) (nothing ∷ P) (just v ∷ Q)  = lassoc ∘l (split⁺ Γ P Q ⊗l lid)
-  split⁺ (Γ SC.▸ A) (just u ∷ P)  (nothing ∷ Q) = carryL ∘l (split⁺ Γ P Q ⊗l lid)
-  split⁺ (Γ SC.▸ A) (just u ∷ P)  (just v ∷ Q)  = mixL ∘l (split⁺ Γ P Q ⊗l spS u v)
+  k-spS u v = k-rt (spSR u v)
 
   k-split⁺ : ∀ {m n} (Γ : Ctx m n) (P Q : PUse Γ) → Blk (split⁺ Γ P Q)
-  k-split⁺ SC.∅          []            []            = k-ρ⁻
-  k-split⁺ (Γ SC.▸ A) (nothing ∷ P) (nothing ∷ Q) = k-split⁺ Γ P Q
-  k-split⁺ (Γ SC.▸ A) (nothing ∷ P) (just v ∷ Q)  = k-∘ k-assoc (k-⊗ (k-split⁺ Γ P Q) k-id)
-  k-split⁺ (Γ SC.▸ A) (just u ∷ P)  (nothing ∷ Q) = k-∘ k-carryL (k-⊗ (k-split⁺ Γ P Q) k-id)
-  k-split⁺ (Γ SC.▸ A) (just u ∷ P)  (just v ∷ Q)  = k-∘ k-mixL (k-⊗ (k-split⁺ Γ P Q) (k-spS u v))
-
-  -- a variable at a use of it: its slot, the rest absent
-  vatP : ∀ {m n} {Γ : Ctx m n} (i : Data.Fin.Fin n) (u : LU (SC.lookup Γ i)) → Tm L E (Co⁺ Γ (pathAt i u)) (ty (rt u))
-  vatP {Γ = Γ SC.▸ A} Data.Fin.zero    u = dropl
-  vatP {Γ = Γ SC.▸ A} (Data.Fin.suc i) u = vatP {Γ = Γ} i u
+  k-split⁺ Γ P Q = k-rt (splitR Γ P Q)
 
   k-vatP : ∀ {m n} {Γ : Ctx m n} (i : Data.Fin.Fin n) (u : LU (SC.lookup Γ i)) → Blk (vatP {Γ = Γ} i u)
-  k-vatP {Γ = Γ SC.▸ A} Data.Fin.zero    u = k-dropl
-  k-vatP {Γ = Γ SC.▸ A} (Data.Fin.suc i) u = k-vatP {Γ = Γ} i u
-
-  -- a path's end, moved out of its slot (the slot IS the end: no projection runs)
-  navO : ∀ {m} {A B : Ty m} (pc : PC A B) → Tm L E (ty (rt (plug pc))) (ty B)
-  navO here     = lid
-  navO (inL pc) = navO pc
-  navO (inR pc) = navO pc
+  k-vatP {Γ = Γ} i u = k-rt (vatR {d = false} {Γ = Γ} i u)
 
   k-navO : ∀ {m} {A B : Ty m} (pc : PC A B) → Blk (navO pc)
-  k-navO here     = k-id
-  k-navO (inL pc) = k-navO pc
-  k-navO (inR pc) = k-navO pc
-
-  -- ★ a binder's slot, by the body's use of it: the parts it reaches kept, the rest dropped
-  bindP : ∀ {m n} {Γ : Ctx m n} {A : Ty m} (P : PUse (Γ SC.▸ A)) → Tm L E (Co⁺ Γ (tlP P) ⊗t ty A) (Co⁺ (Γ SC.▸ A) P)
-  bindP (nothing ∷ P) = pfstT
-  bindP (just u ∷ P)  = lid ⊗l cutS u
+  k-navO pc = k-rt (navR {d = false} pc)
 
   k-bindP : ∀ {m n} {Γ : Ctx m n} {A : Ty m} (P : PUse (Γ SC.▸ A)) → Blk (bindP {Γ = Γ} P)
-  k-bindP (nothing ∷ P) = k-pfstT
-  k-bindP (just u ∷ P)  = k-⊗ k-id (k-cutS u)
-
-  -- ★ a definition's environment cut to the parts its body reaches (the rest dropped)
-  eraseL⁺ : ∀ {m n} (Γ : Ctx m n) (P : PUse Γ) → Tm L E ⟪ ⌊ ⟦ Γ ⟧ᶜ ⌋ ⟫ (Co⁺ Γ P)
-  eraseL⁺ SC.∅          []            = lid
-  eraseL⁺ (Γ SC.▸ A) (nothing ∷ P) = eraseL⁺ Γ P ∘l pfstT
-  eraseL⁺ (Γ SC.▸ A) (just u ∷ P)  = eraseL⁺ Γ P ⊗l cutS u
+  k-bindP {Γ = Γ} P = k-rt (bindR {d = false} {Γ = Γ} P)
 
   k-eraseL⁺ : ∀ {m n} (Γ : Ctx m n) (P : PUse Γ) → Blk (eraseL⁺ Γ P)
-  k-eraseL⁺ SC.∅          []            = k-id
-  k-eraseL⁺ (Γ SC.▸ A) (nothing ∷ P) = k-∘ (k-eraseL⁺ Γ P) k-pfstT
-  k-eraseL⁺ (Γ SC.▸ A) (just u ∷ P)  = k-⊗ (k-eraseL⁺ Γ P) (k-cutS u)
+  k-eraseL⁺ Γ P = k-rt (eraseR {d = false} Γ P)
 
 ------------------------------------------------------------------------
 -- 3. CLOSURES: applied owned, and the grade of a body.
@@ -640,22 +645,11 @@ keepRd calls nothing  = nothing
 rdw? : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} (e : Expr Γ Ψ A) → Maybe (Rd e)
 rdw? e = keepRd false (rd? e)
 
--- ★ D495, D518: two uses share cells only where a part both
--- reach owns cells (disjoint parts are moved apart, not copied).
+-- ★ D495, D518, D521: two uses share cells only where the split copies a part
+-- that owns cells (disjoint parts are moved apart, not copied): read off the
+-- split's own word, so the routing decision exists once.
 ovl? : ∀ {m} {A : Ty m} → LU A → LU A → Bool
-ovl? whole        v              = not (flat? (rt v))
-ovl? (onlyL u)    whole          = not (flat? (rt u))
-ovl? (onlyL u)    (onlyL u′)     = ovl? u u′
-ovl? (onlyL u)    (onlyR v)      = false
-ovl? (onlyL u)    (bothLR u′ v)  = ovl? u u′
-ovl? (onlyR v)    whole          = not (flat? (rt v))
-ovl? (onlyR v)    (onlyL u)      = false
-ovl? (onlyR v)    (onlyR v′)     = ovl? v v′
-ovl? (onlyR v)    (bothLR u v′)  = ovl? v v′
-ovl? (bothLR u v) whole          = not (flat? (rt u)) ∨ not (flat? (rt v))
-ovl? (bothLR u v) (onlyL u′)     = ovl? u u′
-ovl? (bothLR u v) (onlyR v′)     = ovl? v v′
-ovl? (bothLR u v) (bothLR u′ v′) = ovl? u u′ ∨ ovl? v v′
+ovl? u v = cpC (spSR u v)
 
 sharedP? : ∀ {m n} {Γ : Ctx m n} → PUse Γ → PUse Γ → Bool
 sharedP? []             []             = false

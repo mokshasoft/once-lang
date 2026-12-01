@@ -40,7 +40,7 @@ open import Once.LinCore.PathUse
   using (LU; whole; onlyL; onlyR; bothLR; rt; _∪_; _⊑ₗ_; ⊑w; ⊑L; ⊑LB; ⊑R; ⊑RB; ⊑B; PC; here; inL; inR; snocL; snocR; plug; pathAt;
          PUse; []; _∷_; _⊑ₘ_; ⊑none; ⊑just; _⊑ᵖ_; _↾⁺_; Agree; ag-zero; ag-one; ag-many; _+ᵖ_; hdP; tlP)
 open import Once.LinCore.FromExpr fmt
-  using (ty; Co⁺; pfstT; psndT; cutS; wkS; weak⁺; spW; spS; split⁺; vatP; navO; bindP; bind0; Rs; pathRd; Pth; p-var; p-fst; p-snd; p-mfst; p-msnd; pvar; pcOf; agree-path; navC; lvNav; pu; agree)
+  using (ty; Co⁺; pfstT; psndT; pfstR; psndR; cutR; wkR; weakR; spWR; spSR; splitR; vatR; navR; bindR; cutS; wkS; weak⁺; spW; spS; split⁺; vatP; navO; bindP; bind0; Rs; pathRd; Pth; p-var; p-fst; p-snd; p-mfst; p-msnd; pvar; pcOf; agree-path; navC; lvNav; pu; agree)
 import Once.LinCore.PathUse as PU
 open import Once.Surface.Syntax using (Expr)
 open import Once.Surface.Elaborate using (elaborate; projUsed; bindEnv)
@@ -54,11 +54,13 @@ import Once.IR as M
 open import Once.LinCore.NbEPLinCore fmt ans
 open Sem using (Lᶜ)
 open import Once.LinCore.FromIR fmt using (⟪_⟫)
+open import Once.LinCore.Route fmt using (⟦_⟧ᵛ)
+open import Data.Bool using (false)
 open import Once.Surface.Elaborate using (restrictEnv)
 open import Once.Denotation.DenotTrace using (evalᴰ; CallEnv)
 open import Once.IRTy using (IRTy)
 open import Relation.Binary.PropositionalEquality using (cong; subst; sym)
-open import Once.LinCore.FromExprOk fmt ans using (Pure; bind-pure; p-id; p-∘; p-⊗; p-ρ; p-lul; p-drop; rv; carry-pure; mix-pure; restrict-pure; module RelM)
+open import Once.LinCore.FromExprOk fmt ans using (Pure; rt-pure; bind-pure; p-id; p-∘; p-⊗; p-ρ; p-lul; p-drop; rv; carry-pure; mix-pure; restrict-pure; module RelM)
 open import Once.LinCore.Grade fmt ans using (blk-coh)
 open import Once.LinCore.FromIR fmt using (grade)
 import Once.IRTy as I
@@ -74,12 +76,9 @@ prU (onlyL u)    x = prU u (proj₁ x)
 prU (onlyR v)    x = prU v (proj₂ x)
 prU (bothLR u v) x = prU u (proj₁ x) , prU v (proj₂ x)
 
--- the core's cut, as a value
+-- the core's cut, as a value (D521: its word's)
 cutv : ∀ {m} {A : Ty m} (u : LU A) → ⟦ ty A ⟧ → ⟦ ty (rt u) ⟧
-cutv whole        x = x
-cutv (onlyL u)    x = cutv u (fst x)
-cutv (onlyR v)    x = cutv v (snd x)
-cutv (bothLR u v) x = cutv u (fst x) , cutv v (snd x)
+cutv u = ⟦ cutR {d = false} u ⟧ᵛ
 
 -- ★ a cut value is the IR's projection
 cut-W : ∀ {m} {A : Ty m} (u : LU A) {x x′} → W ⌊ A ⌋ x x′ → W ⌊ rt u ⌋ (cutv u x) (prU u x′)
@@ -90,12 +89,7 @@ cut-W (bothLR u v) (w , w′) = cut-W u w , cut-W v w′
 
 -- a restriction of a slot, as a value
 wkv : ∀ {m} {A : Ty m} {u v : LU A} → u ⊑ₗ v → ⟦ ty (rt v) ⟧ → ⟦ ty (rt u) ⟧
-wkv (⊑w {u = u}) x = cutv u x
-wkv (⊑L s)       x = wkv s x
-wkv (⊑LB s)      x = wkv s (fst x)
-wkv (⊑R s)       x = wkv s x
-wkv (⊑RB s)      x = wkv s (snd x)
-wkv (⊑B s t)     x = wkv s (fst x) , wkv t (snd x)
+wkv s = ⟦ wkR {d = false} s ⟧ᵛ
 
 -- ★ a restricted slot is the IR's projection onto the smaller use
 wk-W : ∀ {m} {A : Ty m} {u v : LU A} (s : u ⊑ₗ v) {x x′} → W ⌊ rt v ⌋ x (prU v x′) → W ⌊ rt u ⌋ (wkv s x) (prU u x′)
@@ -128,10 +122,7 @@ agree-irr (ag-many ∷ a) (ag-many ∷ b) = Relation.Binary.PropositionalEqualit
 
 -- the core's restriction of the context, as a value
 wv⁺ : ∀ {m n} {Γ : Ctx m n} {P Q : PUse Γ} → P ⊑ᵖ Q → ⟦ Co⁺ Γ Q ⟧ → ⟦ Co⁺ Γ P ⟧
-wv⁺ {Γ = SC.∅}       []                        x = x
-wv⁺ {Γ = Γ SC.▸ A} (⊑none {y = nothing} ∷ s) x = wv⁺ {Γ = Γ} s x
-wv⁺ {Γ = Γ SC.▸ A} (⊑none {y = just v} ∷ s)  x = wv⁺ {Γ = Γ} s (fst x)
-wv⁺ {Γ = Γ SC.▸ A} (⊑just r ∷ s)            x = wv⁺ {Γ = Γ} s (fst x) , wkv r (snd x)
+wv⁺ {Γ = Γ} s = ⟦ weakR {d = false} {Γ = Γ} s ⟧ᵛ
 
 -- ★ the core's restriction against the IR's: each by its own usage
 weak⁺-W : ∀ {m n} {Γ : Ctx m n} {P Q : PUse Γ} {Ψ Ψ′ : Usage n} (s : P ⊑ᵖ Q) (aP : Agree P Ψ) (aQ : Agree Q Ψ′) (p : Ψ ⊑ᵘ Ψ′)
@@ -150,31 +141,21 @@ weak⁺-W {Γ = Γ SC.▸ A} (⊑just r ∷ s)            (ag-many ∷ aP) (ag-m
 
 module _ {L : Cx} (δ : Env L) {E : LTy} where
 
+  -- (D521: each is its word's `rt-pure`)
   p-pfst : ∀ {X Y} → Pure δ (pfstT {L} {E} {X} {Y}) fst
-  p-pfst e (x , y) = bind-pure (≈-trans ret-bind ret-bind)
+  p-pfst {X} {Y} = rt-pure δ {d = false} {E = E} (pfstR {X = X} {Y = Y})
 
   p-psnd : ∀ {X Y} → Pure δ (psndT {L} {E} {X} {Y}) snd
-  p-psnd e (x , y) = bind-pure (≈-trans ret-bind ret-bind)
+  p-psnd {X} {Y} = rt-pure δ {d = false} {E = E} (psndR {X = X} {Y = Y})
 
   cut-pure : ∀ {m} {A : Ty m} (u : LU A) → Pure δ (cutS {L} {E} u) (cutv u)
-  cut-pure whole        e x       = ≈-refl
-  cut-pure (onlyL {A = X} {B = Y} u) e x = ≈-trans (bind-pure (p-pfst {X = ty X} {Y = ty Y} e x)) (cut-pure u e (fst x))
-  cut-pure (onlyR {A = X} {B = Y} v) e x = ≈-trans (bind-pure (p-psnd {X = ty X} {Y = ty Y} e x)) (cut-pure v e (snd x))
-  cut-pure (bothLR u v) e (x , y) = ≈-trans (bind-pure (cut-pure u e x)) (bind-pure (cut-pure v e y))
+  cut-pure u = rt-pure δ {d = false} {E = E} (cutR u)
 
   wk-pure : ∀ {m} {A : Ty m} {u v : LU A} (s : u ⊑ₗ v) → Pure δ (wkS {L} {E} s) (wkv s)
-  wk-pure (⊑w {u = u}) e x       = cut-pure u e x
-  wk-pure (⊑L s)       e x       = wk-pure s e x
-  wk-pure (⊑LB {u′ = u′} {v = v} s) e x = ≈-trans (bind-pure (p-pfst {X = ty (rt u′)} {Y = ty (rt v)} e x)) (wk-pure s e (fst x))
-  wk-pure (⊑R s)       e x       = wk-pure s e x
-  wk-pure (⊑RB {u = u} {v′ = v′} s) e x = ≈-trans (bind-pure (p-psnd {X = ty (rt u)} {Y = ty (rt v′)} e x)) (wk-pure s e (snd x))
-  wk-pure (⊑B s t)     e (x , y) = ≈-trans (bind-pure (wk-pure s e x)) (bind-pure (wk-pure t e y))
+  wk-pure s = rt-pure δ {d = false} {E = E} (wkR s)
 
   weak⁺-pure : ∀ {m n} {Γ : Ctx m n} {P Q : PUse Γ} (s : P ⊑ᵖ Q) → Pure δ (weak⁺ {L} {E} {Γ = Γ} s) (wv⁺ {Γ = Γ} s)
-  weak⁺-pure {Γ = SC.∅}       []                        e x       = ≈-refl
-  weak⁺-pure {Γ = Γ SC.▸ A} (⊑none {y = nothing} ∷ s) e x       = weak⁺-pure {Γ = Γ} s e x
-  weak⁺-pure {Γ = Γ SC.▸ A} (⊑none {y = just v} ∷ s)  e (x , a) = bind-pure (≈-trans (bind-pure (weak⁺-pure {Γ = Γ} s e x)) ret-bind)
-  weak⁺-pure {Γ = Γ SC.▸ A} (⊑just r ∷ s)            e (x , a) = ≈-trans (bind-pure (weak⁺-pure {Γ = Γ} s e x)) (bind-pure (wk-pure r e a))
+  weak⁺-pure {Γ = Γ} s = rt-pure δ {d = false} {E = E} (weakR {Γ = Γ} s)
 
 ------------------------------------------------------------------------
 -- 4. ★ THE SPLIT BY PARTS: each half is the IR's projection of the same value.
@@ -182,10 +163,7 @@ module _ {L : Cx} (δ : Env L) {E : LTy} where
 
 -- a use's parts beside the whole, as a value
 swv : ∀ {m} {A : Ty m} (u : LU A) → ⟦ ty A ⟧ → ⟦ ty (rt u) ⟧ × ⟦ ty A ⟧
-swv whole        x = x , x
-swv (onlyL u)    x = fst (swv u (fst x)) , (snd (swv u (fst x)) , snd x)
-swv (onlyR v)    x = fst (swv v (snd x)) , (fst x , snd (swv v (snd x)))
-swv (bothLR u v) x = (fst (swv u (fst x)) , fst (swv v (snd x))) , (snd (swv u (fst x)) , snd (swv v (snd x)))
+swv u = ⟦ spWR u ⟧ᵛ
 
 swv-W : ∀ {m} {A : Ty m} (u : LU A) {x x′} → W ⌊ A ⌋ x x′
       → W ⌊ rt u ⌋ (fst (swv u x)) (prU u x′) × W ⌊ A ⌋ (snd (swv u x)) x′
@@ -196,19 +174,7 @@ swv-W (bothLR u v) (w , w′) = (proj₁ (swv-W u w) , proj₁ (swv-W v w′)) ,
 
 -- a slot routed to two uses, as a value
 svS : ∀ {m} {A : Ty m} (u v : LU A) → ⟦ ty (rt (u ∪ v)) ⟧ → ⟦ ty (rt u) ⟧ × ⟦ ty (rt v) ⟧
-svS {A = A} whole v x = snd (swv {A = A} v x) , fst (swv {A = A} v x)
-svS {A = A} (onlyL u) whole x = swv {A = A} (onlyL u) x
-svS (onlyL u)    (onlyL u′)     x = svS u u′ x
-svS (onlyL u)    (onlyR v)      x = x
-svS (onlyL u)    (bothLR u′ v)  x = fst (svS u u′ (fst x)) , (snd (svS u u′ (fst x)) , snd x)
-svS {A = A} (onlyR v) whole x = swv {A = A} (onlyR v) x
-svS (onlyR v)    (onlyL u)      x = snd x , fst x
-svS (onlyR v)    (onlyR v′)     x = svS v v′ x
-svS (onlyR v)    (bothLR u v′)  x = fst (svS v v′ (snd x)) , (fst x , snd (svS v v′ (snd x)))
-svS {A = A} (bothLR u v) whole x = swv {A = A} (bothLR u v) x
-svS (bothLR u v) (onlyL u′)     x = (fst (svS u u′ (fst x)) , snd x) , snd (svS u u′ (fst x))
-svS (bothLR u v) (onlyR v′)     x = (fst x , fst (svS v v′ (snd x))) , snd (svS v v′ (snd x))
-svS (bothLR u v) (bothLR u′ v′) x = (fst (svS u u′ (fst x)) , fst (svS v v′ (snd x))) , (snd (svS u u′ (fst x)) , snd (svS v v′ (snd x)))
+svS u v = ⟦ spSR u v ⟧ᵛ
 
 -- ★ the two halves of a routed slot are the IR value's two projections
 svS-W : ∀ {m} {A : Ty m} (u v : LU A) {x x′} → W ⌊ rt (u ∪ v) ⌋ x (prU (u ∪ v) x′)
@@ -229,40 +195,11 @@ svS-W (bothLR u v) (bothLR u′ v′) (w , w′) = (proj₁ (svS-W u u′ w) , p
 
 module _ {L : Cx} (δ : Env L) {E : LTy} where
 
-  -- (each case on its own term, as `FromExprOk.p-splitP`)
   spW-pure : ∀ {m} {A : Ty m} (u : LU A) → Pure δ (spW {L} {E} {A = A} u) (swv u)
-  spW-pure whole        e x       = ≈-refl
-  spW-pure (onlyL u)    e (a , b) = ≈-trans (bind-pure (≈-trans (bind-pure (spW-pure u e a)) (bind-pure ≈-refl))) ≈-refl
-  spW-pure (onlyR v)    e (a , b) =
-    ≈-trans (bind-pure (≈-trans (bind-pure (≈-trans (bind-pure (≈-trans (bind-pure ≈-refl) (bind-pure (spW-pure v e b)))) ≈-refl))
-                                (≈-trans (bind-pure ≈-refl) (bind-pure ≈-refl))))
-            ≈-refl
-  spW-pure (bothLR {A = X′} {B = Y′} u v) e (a , b) =
-    ≈-trans (bind-pure (≈-trans (bind-pure (spW-pure u e a)) (bind-pure (spW-pure v e b))))
-            (mix-pure δ {E = E} {X = ty (rt u)} {Y = ty X′} {Z = ty (rt v)} {U = ty Y′} e ((fst (swv u a) , snd (swv u a)) , (fst (swv v b) , snd (swv v b))))
+  spW-pure u = rt-pure δ {E = E} (spWR u)
 
   spS-pure : ∀ {m} {A : Ty m} (u v : LU A) → Pure δ (spS {L} {E} {A = A} u v) (svS u v)
-  spS-pure {A = A} whole v e x = ≈-trans (bind-pure (spW-pure {A = A} v e x)) ≈-refl
-  spS-pure {A = A} (onlyL u) whole e x = spW-pure {A = A} (onlyL u) e x
-  spS-pure (onlyL u)    (onlyL u′)     e x       = spS-pure u u′ e x
-  spS-pure (onlyL u)    (onlyR v)      e x       = ≈-refl
-  spS-pure (onlyL u)    (bothLR u′ v)  e (a , b) = ≈-trans (bind-pure (≈-trans (bind-pure (spS-pure u u′ e a)) (bind-pure ≈-refl))) ≈-refl
-  spS-pure {A = A} (onlyR v) whole e x = spW-pure {A = A} (onlyR v) e x
-  spS-pure (onlyR v)    (onlyL u)      e x       = ≈-refl
-  spS-pure (onlyR v)    (onlyR v′)     e x       = spS-pure v v′ e x
-  spS-pure (onlyR v)    (bothLR u v′)  e (a , b) =
-    ≈-trans (bind-pure (≈-trans (bind-pure (≈-trans (bind-pure (≈-trans (bind-pure ≈-refl) (bind-pure (spS-pure v v′ e b)))) ≈-refl))
-                                (≈-trans (bind-pure ≈-refl) (bind-pure ≈-refl))))
-            ≈-refl
-  spS-pure {A = A} (bothLR u v) whole e x = spW-pure {A = A} (bothLR u v) e x
-  spS-pure (bothLR u v) (onlyL u′)     e (a , b) =
-    ≈-trans (bind-pure (≈-trans (bind-pure (spS-pure u u′ e a)) (bind-pure ≈-refl)))
-            (carry-pure δ {E = E} {X = ty (rt u)} {Y = ty (rt u′)} {Z = ty (rt v)} e ((fst (svS u u′ a) , snd (svS u u′ a)) , b))
-  spS-pure (bothLR u v) (onlyR v′)     e (a , b) =
-    ≈-trans (bind-pure (≈-trans (bind-pure ≈-refl) (bind-pure (spS-pure v v′ e b)))) ≈-refl
-  spS-pure (bothLR u v) (bothLR u′ v′) e (a , b) =
-    ≈-trans (bind-pure (≈-trans (bind-pure (spS-pure u u′ e a)) (bind-pure (spS-pure v v′ e b))))
-            (mix-pure δ {E = E} {X = ty (rt u)} {Y = ty (rt u′)} {Z = ty (rt v)} {U = ty (rt v′)} e ((fst (svS u u′ a) , snd (svS u u′ a)) , (fst (svS v v′ b) , snd (svS v v′ b))))
+  spS-pure u v = rt-pure δ {E = E} (spSR u v)
 
 ------------------------------------------------------------------------
 -- 5. ★ THE SPLIT OF THE CONTEXT: each half is the IR's environment,
@@ -270,12 +207,7 @@ module _ {L : Cx} (δ : Env L) {E : LTy} where
 ------------------------------------------------------------------------
 
 sv⁺ : ∀ {m n} (Γ : Ctx m n) (P Q : PUse Γ) → ⟦ Co⁺ Γ (P +ᵖ Q) ⟧ → ⟦ Co⁺ Γ P ⟧ × ⟦ Co⁺ Γ Q ⟧
-sv⁺ SC.∅          []            []            x = x , tt
-sv⁺ (Γ SC.▸ A) (nothing ∷ P) (nothing ∷ Q) x = sv⁺ Γ P Q x
-sv⁺ (Γ SC.▸ A) (nothing ∷ P) (just v ∷ Q)  x = fst (sv⁺ Γ P Q (fst x)) , (snd (sv⁺ Γ P Q (fst x)) , snd x)
-sv⁺ (Γ SC.▸ A) (just u ∷ P)  (nothing ∷ Q) x = (fst (sv⁺ Γ P Q (fst x)) , snd x) , snd (sv⁺ Γ P Q (fst x))
-sv⁺ (Γ SC.▸ A) (just u ∷ P)  (just v ∷ Q)  x =
-  (fst (sv⁺ Γ P Q (fst x)) , fst (svS u v (snd x))) , (snd (sv⁺ Γ P Q (fst x)) , snd (svS u v (snd x)))
+sv⁺ Γ P Q = ⟦ splitR Γ P Q ⟧ᵛ
 
 -- ★ (any agreement of the sum, any restriction to each side's usage)
 split⁺-W : ∀ {m n} (Γ : Ctx m n) (P Q : PUse Γ) {Σᵘ Ψ₁ Ψ₂ : Usage n}
@@ -312,17 +244,7 @@ split⁺-W (Γ SC.▸ A) (just u ∷ P) (just v ∷ Q) (ag-many ∷ aS) (ag-many
 module _ {L : Cx} (δ : Env L) {E : LTy} where
 
   split⁺-pure : ∀ {m n} (Γ : Ctx m n) (P Q : PUse Γ) → Pure δ (split⁺ {L} {E} Γ P Q) (sv⁺ Γ P Q)
-  split⁺-pure SC.∅          []            []            e x       = ≈-refl
-  split⁺-pure (Γ SC.▸ A) (nothing ∷ P) (nothing ∷ Q) e x       = split⁺-pure Γ P Q e x
-  split⁺-pure (Γ SC.▸ A) (nothing ∷ P) (just v ∷ Q)  e (x , a) =
-    ≈-trans (bind-pure (≈-trans (bind-pure (split⁺-pure Γ P Q e x)) (bind-pure ≈-refl))) ≈-refl
-  split⁺-pure (Γ SC.▸ A) (just u ∷ P)  (nothing ∷ Q) e (x , a) =
-    ≈-trans (bind-pure (≈-trans (bind-pure (split⁺-pure Γ P Q e x)) (bind-pure ≈-refl)))
-            (carry-pure δ {E = E} {X = Co⁺ Γ P} {Y = Co⁺ Γ Q} {Z = ty (rt u)} e ((fst (sv⁺ Γ P Q x) , snd (sv⁺ Γ P Q x)) , a))
-  split⁺-pure (Γ SC.▸ A) (just u ∷ P)  (just v ∷ Q)  e (x , a) =
-    ≈-trans (bind-pure (≈-trans (bind-pure (split⁺-pure Γ P Q e x)) (bind-pure (spS-pure δ {E = E} u v e a))))
-            (mix-pure δ {E = E} {X = Co⁺ Γ P} {Y = Co⁺ Γ Q} {Z = ty (rt u)} {U = ty (rt v)} e
-                      ((fst (sv⁺ Γ P Q x) , snd (sv⁺ Γ P Q x)) , (fst (svS u v a) , snd (svS u v a))))
+  split⁺-pure Γ P Q = rt-pure δ {E = E} (splitR Γ P Q)
 
 ------------------------------------------------------------------------
 -- 6. A RESTRICTION OF THE IR's environment keeps the parts the path usage
@@ -412,8 +334,7 @@ vvI {Γ = Γ SC.▸ A} (Data.Fin.suc i) (ag-zero ∷ a) x′ = vvI {Γ = Γ} i a
 
 -- the core's slot of a variable at a use of it
 slotv : ∀ {m n} {Γ : Ctx m n} (i : Data.Fin.Fin n) (u : LU (SC.lookup Γ i)) → ⟦ Co⁺ Γ (pathAt {Γ = Γ} i u) ⟧ → ⟦ ty (rt u) ⟧
-slotv {Γ = Γ SC.▸ A} Data.Fin.zero    u x = snd x
-slotv {Γ = Γ SC.▸ A} (Data.Fin.suc i) u x = slotv {Γ = Γ} i u x
+slotv {Γ = Γ} i u = ⟦ vatR {d = false} {Γ = Γ} i u ⟧ᵛ
 
 slot-W : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} (i : Data.Fin.Fin n) (u : LU (SC.lookup Γ i)) (a : Agree (pathAt {Γ = Γ} i u) Ψ)
        → ∀ {x x′} → WP a x x′ → W ⌊ rt u ⌋ (slotv {Γ = Γ} i u x) (prU u (vvI {Γ = Γ} i a x′))
@@ -456,9 +377,7 @@ projPC-snocR (inR pc) a = projPC-snocR pc (proj₂ a)
 
 -- the core moves the path's slot out unchanged: its end IS the IR's projection
 navOv : ∀ {m} {A B : Ty m} (pc : PC A B) → ⟦ ty (rt (plug pc)) ⟧ → ⟦ ty B ⟧
-navOv here     s = s
-navOv (inL pc) s = navOv pc s
-navOv (inR pc) s = navOv pc s
+navOv pc = ⟦ navR {d = false} pc ⟧ᵛ
 
 navO-W : ∀ {m} {A B : Ty m} (pc : PC A B) {s a′} → W ⌊ rt (plug pc) ⌋ s (prU (plug pc) a′) → W ⌊ B ⌋ (navOv pc s) (projPC pc a′)
 navO-W here     w = w
@@ -468,13 +387,10 @@ navO-W (inR pc) w = navO-W pc w
 module _ {L : Cx} (δ : Env L) {E : LTy} where
 
   vatP-pure : ∀ {m n} {Γ : Ctx m n} (i : Data.Fin.Fin n) (u : LU (SC.lookup Γ i)) → Pure δ (vatP {L} {E} {Γ = Γ} i u) (slotv {Γ = Γ} i u)
-  vatP-pure {Γ = Γ SC.▸ A} Data.Fin.zero    u e x = bind-pure (≈-trans ret-bind ret-bind)
-  vatP-pure {Γ = Γ SC.▸ A} (Data.Fin.suc i) u e x = vatP-pure {Γ = Γ} i u e x
+  vatP-pure {Γ = Γ} i u = rt-pure δ {d = false} {E = E} (vatR {Γ = Γ} i u)
 
   navO-pure : ∀ {m} {A B : Ty m} (pc : PC A B) → Pure δ (navO {L} {E} pc) (navOv pc)
-  navO-pure here     e s = ≈-refl
-  navO-pure (inL pc) e s = navO-pure pc e s
-  navO-pure (inR pc) e s = navO-pure pc e s
+  navO-pure pc = rt-pure δ {d = false} {E = E} (navR pc)
 
 ------------------------------------------------------------------------
 -- 9. ★ A PATH, related: the IR's elaboration of a path returns the
@@ -623,15 +539,13 @@ module _ {L : Cx} (δ : Env L) where
 ------------------------------------------------------------------------
 
 bindPv : ∀ {m n} {Γ : Ctx m n} {A : Ty m} (P : PUse (Γ SC.▸ A)) → ⟦ Co⁺ Γ (PU.tlP P) ⊗t ty A ⟧ → ⟦ Co⁺ (Γ SC.▸ A) P ⟧
-bindPv (nothing ∷ P) x = fst x
-bindPv (just u ∷ P)  x = fst x , cutv u (snd x)
+bindPv {Γ = Γ} P = ⟦ bindR {d = false} {Γ = Γ} P ⟧ᵛ
 
 module RelBind {L : Cx} (δ : Env L) (ρ : CallEnv) (am : M.AllocMode) where
   open RelU δ ρ am
 
   bindP-pure : ∀ {m n} {Γ : Ctx m n} {A : Ty m} (P : PUse (Γ SC.▸ A)) → Pure δ (bindP {L} {One} {Γ = Γ} P) (bindPv {Γ = Γ} P)
-  bindP-pure {Γ = Γ} {A = A} (nothing ∷ P) e x = p-pfst δ {E = One} {X = Co⁺ Γ P} {Y = ty A} e x
-  bindP-pure {Γ = Γ} {A = A} (just u ∷ P) e (x , a) = ≈-trans (bind-pure ≈-refl) (bind-pure (cut-pure δ {E = One} {A = A} u e a))
+  bindP-pure {Γ = Γ} P = rt-pure δ {d = false} {E = One} (bindR {Γ = Γ} P)
 
   -- ★ the binder's run against `bindEnv`'s, on the body's agreement
   bind-W : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} {q : G.Quantity} (P : PUse (Γ SC.▸ A)) (a : Agree P (q ∷ Ψ))
