@@ -26407,3 +26407,25 @@ plus the second use's), `make certified` green. *Alternatives weighed.* A `bcopy
 copy made explicit — rejected: the copy is the problem); a lent fold that lends payloads to the algebra too (no
 Choice A copy at all — rejected for stage 1: the algebra's input would mix lent and owned positions per layer, a
 second environment shape for every pass; Choice A is the D402/A2 decision already on record).
+
+**D520, revised (decided by the user, 2026-12-02) — THE LENT FOLD IS A MODE OF THE FOLD, AND IT LENDS THE WHOLE
+LAYER: no copy for reading a payload, of any type.** The user: Choice 1 option 2 (a mode on `lcata`, not a new
+constructor), and "copy does not sound good… the whole reason we are doing this is to increase performance". Two
+changes to the entry above. (1) *Orthogonal, as D508's `When`.* `Tm` has no eliminator (37 constructors), and
+`lcata` is matched in 21 modules: a separate `bcata` would be the 22-file sweep D508 set out to stop. So the fold
+takes an ownership mode `Own`: `owned` is today's `lcata` (the structure the owned input, freed by `When`); `lent`
+takes the structure from the lent environment, `Tm Γ (E ⊗t μt F) _ A`, and never frees it (a new `When`, its
+`cataTrace` the algebra's events only). A pass that only recurses on the fold takes the mode for free; the cases
+are where ownership matters (typing, trace, the image's free, the heap invariant, the bridge). A full `Tm`
+eliminator (a D508 for terms) waits until a second new form appears. (2) *No Choice A copy.* At each layer the
+lent fold lends the algebra the NODE ITSELF (its environment `E ⊗t` the lent layer) and gives it as owned input only
+the results, at the layer's shape with its payloads erased (`F` with every `Kb` made `One`: the sum's tag and the
+recursive positions). The algebra reads a payload through the lent environment's views, as any lent read: a word
+by the flat lent read (free), a payload with cells by navigation, never copied. This answers the objection recorded
+above (a mixed lent/owned input): lent things are all in the environment, owned things all in the input, one shape
+for every payload type, so there is no word-only stage 1. A copy remains only where the algebra's RESULT keeps a
+cell payload: that is a Borrowed value turned Owned (the user's rule, 2026-12-01: "only if a Borrowed is
+transformed to Owned"), an explicit `bcopy` the checker reports. Avoiding even that needs results that are
+themselves lent (a lifetime on the result type), a Spec change, out of this plan's scope. Unchanged: the bridge
+lends a shared path to an applied cata (`sharedP?`, `Rp`'s navigation); a call per layer first, the pointer-reversal
+walk S3/S4; done when every `bench/cata` borrowed row allocates only its output.
