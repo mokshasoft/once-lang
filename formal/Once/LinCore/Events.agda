@@ -45,6 +45,7 @@ open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Unit using (⊤; tt)
+open import Data.Bool using (true)
 open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _⊔_; _≤_; _<_; z≤n; s≤s; _≟_)
 open import Relation.Nullary using (Dec)
 open import Data.Nat.Properties using (≤-refl; ≤-reflexive; ≤-trans; n≤1+n; m∸n≤m; m∸n+n≡m; n≤0⇒n≡0; ≤-antisym; m≤m+n; m≤n+m; <⇒≢)
@@ -269,6 +270,12 @@ data Next {Γ : Cx} (ds : Defs Γ) {E A B : LTy} (f : Tm Γ E A (B ⊕t A)) (φ 
 data RunMap {Γ : Cx} (ds : Defs Γ) {E A : LTy} (F : LF) (alg : Tm Γ E (LF∙ F A) A) (e : MV E)
   : (G : LF) → MV (LF∙ G (μt F)) → ℕ → Outcome (LF∙ G A) → Trace → Set
 
+-- ★ D520: folding the recursive positions of a LENT layer: each child folded lent (beside
+-- `e`), every payload a unit (the algebra reads it through the lent node: no copy)
+data RunMapB {Γ : Cx} (ds : Defs Γ) {E A : LTy} (F : LF) (p : lentOn ≡ true)
+  (alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A) (e : MV E)
+  : (G : LF) → MV (LF∙ G (μt F)) → ℕ → Outcome (LF∙ (shapeF G) A) → Trace → Set
+
 data Run {Γ} ds where
   -- ★ D508: a MOVE (`Move`): a value rearranged, no event, no cell
   r-move  : ∀ {E A B} {f : Tm Γ E A B} {e : MV E} {v w n} → Move f v w → Run ds f e v n (gives w n) []
@@ -301,6 +308,12 @@ data Run {Γ} ds where
   r-cata-reuse : ∀ {E F} {g : Tm Γ E (LF∙ F (μt F)) (LF∙ F (μt F))} {e : MV E} {i v o₁ o n t₁ t₂}
           → RunMap ds F (lIn ∘l g) e F v n o₁ t₁ → Then (λ u n₁ → Fmap (mmu i) (Run ds g e u n₁)) o₁ o t₂
           → Run ds (lcata F owns (lIn ∘l g)) e (mmu i v) n o (t₁ ++ t₂)
+  -- ★ D520, THE LENT FOLD: the node is read where it lies, beside `e`; the children are
+  -- folded lent, the algebra reads `e` and the layer lent and owns only the results.
+  -- Nothing is freed and nothing copied: its events are its algebra's.
+  r-bcata : ∀ {E F A p} {alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A} {e : MV E} {i v o₁ o n t₁ t₂}
+          → RunMapB ds F p alg e F v n o₁ t₁ → Then (Run ds alg (mpair e v)) o₁ o t₂
+          → Run ds (lcata F (borrows p) alg) (mpair e (mmu i v)) mone n o (t₁ ++ t₂)
   -- A2: the scope lends `x` to the body, beside what was lent already; `x`
   -- comes back as it was
   r-lend  : ∀ {E X A B} {b : Tm Γ (E ⊗t X) A B} {e : MV E} {x : MV X} {a o n t}
@@ -338,6 +351,17 @@ data RunMap {Γ} ds {E} {A} F alg e where
   m-pair : ∀ {G H x x′ o₁ o n t₁ t₂}
          → RunMap ds F alg e G x n o₁ t₁ → Then (λ y n₁ → Fmap (mpair y) (RunMap ds F alg e H x′ n₁)) o₁ o t₂
          → RunMap ds F alg e (G ⊗f H) (mpair x x′) n o (t₁ ++ t₂)
+
+data RunMapB {Γ} ds {E} {A} F p alg e where
+  b-id   : ∀ {x o n t} → Run ds (lcata F (borrows p) alg) (mpair e x) mone n o t → RunMapB ds F p alg e Idf x n o t
+  b-one  : ∀ {x n} → RunMapB ds F p alg e Kone x n (gives mone n) []
+  b-b    : ∀ {b x n} → RunMapB ds F p alg e (Kb b) x n (gives mone n) []
+  b-μ    : ∀ {G x n} → RunMapB ds F p alg e (Kμ G) x n (gives mone n) []
+  b-inl  : ∀ {G H x o n t} → Fmap minl (RunMapB ds F p alg e G x n) o t → RunMapB ds F p alg e (G ⊕f H) (minl x) n o t
+  b-inr  : ∀ {G H x o n t} → Fmap minr (RunMapB ds F p alg e H x n) o t → RunMapB ds F p alg e (G ⊕f H) (minr x) n o t
+  b-pair : ∀ {G H x x′ o₁ o n t₁ t₂}
+         → RunMapB ds F p alg e G x n o₁ t₁ → Then (λ y n₁ → Fmap (mpair y) (RunMapB ds F p alg e H x′ n₁)) o₁ o t₂
+         → RunMapB ds F p alg e (G ⊗f H) (mpair x x′) n o (t₁ ++ t₂)
 
 data Next {Γ} ds f φ e where
   done  : ∀ {b n} → Next ds f φ e (minl b) n (gives b n) []
