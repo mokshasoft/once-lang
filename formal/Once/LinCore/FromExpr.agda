@@ -70,6 +70,12 @@ open import Once.LinCore.Flat using (⟦_⟧F; int; float)
 open import Once.IR.Semantics.Trace using (T)
 open import Once.LinCore.FromIR fmt using (⟪_⟫; lf; grade; ⟪⟫-TI; ⟪⌊⌋⟫-flat; unlinked-i)
 open import Once.LinCore.PassTr fmt using (dropl; k-dropl)
+open import Once.LinCore.PathUse
+  using (LU; whole; onlyL; onlyR; bothLR; rt; _∪_; _⊑ₗ_; ⊑w; ⊑L; ⊑LB; ⊑R; ⊑RB; ⊑B;
+         PUse; []; _∷_; zeroP; pathAt; _∪ₘ_; _+ᵖ_; _⊑ₘ_; ⊑none; ⊑just; _⊑ᵖ_; ⊑ᵖ-refl; ⊑ᵖ-+ˡ; ⊑ᵖ-+ʳ; ⊑ᵖ-trans;
+         ⊑ᵖ-hdw; ⊑ᵖ-zero; _↾⁺_; hdP; tlP; PC; here; inL; inR; snocL; snocR; plug; Agree; AgreeQ;
+         ag-zero; ag-one; ag-many)
+import Once.LinCore.PathUse as PU
 
 ------------------------------------------------------------------------
 -- 1. THE OBJECTS: a type, and the context object of a usage.
@@ -78,34 +84,16 @@ open import Once.LinCore.PassTr fmt using (dropl; k-dropl)
 ty : ∀ {m} → Ty m → LTy
 ty A = ⟪ ⌊ A ⌋ ⟫
 
--- the variables `Ψ` uses, as `elaborate`'s environment `⟦ Γ ↾ Ψ ⟧ᶜ`
-Co : ∀ {m n} → Ctx m n → Usage n → LTy
-Co Γ Ψ = ⟪ ⌊ ⟦ Γ ↾ Ψ ⟧ᶜ ⌋ ⟫
+-- ★ D518: the PARTS a path usage reaches, each variable restricted to them
+-- (`elaborate`'s environment `⟦ Γ ↾ Ψ ⟧ᶜ` at the all-whole usage)
+Co⁺ : ∀ {m n} (Γ : Ctx m n) → PUse Γ → LTy
+Co⁺ Γ P = ⟪ ⌊ ⟦ Γ ↾⁺ P ⟧ᶜ ⌋ ⟫
 
 ------------------------------------------------------------------------
--- 2. THE CONTEXT, LINEARLY: restriction, and the split.
+-- 2. ROUTING: a slot carried across a pair, the middle-four interchange.
 ------------------------------------------------------------------------
 
 module _ {L : Cx} {E : LTy} where
-
-  -- ★ restriction: the slots the smaller usage leaves out are dropped
-  weak : ∀ {m n} {Γ : Ctx m n} {Ψ Ψ′ : Usage n} → Ψ ⊑ᵘ Ψ′ → Tm L E (Co Γ Ψ′) (Co Γ Ψ)
-  weak {Γ = SC.∅}       []           = lid
-  weak {Γ = Γ SC.▸ A} (z≤z ⊑∷ p) = weak {Γ = Γ} p
-  weak {Γ = Γ SC.▸ A} (z≤o ⊑∷ p) = ρl ∘l (weak {Γ = Γ} p ⊗l drop)
-  weak {Γ = Γ SC.▸ A} (z≤m ⊑∷ p) = ρl ∘l (weak {Γ = Γ} p ⊗l drop)
-  weak {Γ = Γ SC.▸ A} (o≤o ⊑∷ p) = weak {Γ = Γ} p ⊗l lid
-  weak {Γ = Γ SC.▸ A} (o≤m ⊑∷ p) = weak {Γ = Γ} p ⊗l lid
-  weak {Γ = Γ SC.▸ A} (m≤m ⊑∷ p) = weak {Γ = Γ} p ⊗l lid
-
-  k-weak : ∀ {m n} {Γ : Ctx m n} {Ψ Ψ′ : Usage n} (p : Ψ ⊑ᵘ Ψ′) → Blk (weak {Γ = Γ} p)
-  k-weak {Γ = SC.∅}       []           = k-id
-  k-weak {Γ = Γ SC.▸ A} (z≤z ⊑∷ p) = k-weak {Γ = Γ} p
-  k-weak {Γ = Γ SC.▸ A} (z≤o ⊑∷ p) = k-∘ k-ρ (k-⊗ (k-weak {Γ = Γ} p) k-drop)
-  k-weak {Γ = Γ SC.▸ A} (z≤m ⊑∷ p) = k-∘ k-ρ (k-⊗ (k-weak {Γ = Γ} p) k-drop)
-  k-weak {Γ = Γ SC.▸ A} (o≤o ⊑∷ p) = k-⊗ (k-weak {Γ = Γ} p) k-id
-  k-weak {Γ = Γ SC.▸ A} (o≤m ⊑∷ p) = k-⊗ (k-weak {Γ = Γ} p) k-id
-  k-weak {Γ = Γ SC.▸ A} (m≤m ⊑∷ p) = k-⊗ (k-weak {Γ = Γ} p) k-id
 
   -- carrying a slot into the left half (into the right half is `lassoc`)
   carryL : ∀ {X Y Z} → Tm L E ((X ⊗t Y) ⊗t Z) ((X ⊗t Z) ⊗t Y)
@@ -121,52 +109,168 @@ module _ {L : Cx} {E : LTy} where
   k-mixL : ∀ {X Y Z W} → Blk (mixL {X} {Y} {Z} {W})
   k-mixL = k-∘ k-assoc⁻ (k-∘ (k-⊗ k-id (k-∘ k-assoc (k-∘ (k-⊗ k-swap k-id) k-assoc⁻))) k-assoc)
 
-  -- ★ THE SPLIT: `_+ᵘ_` as a routing table. A slot used by one side goes to
-  -- it; a `dup` only where both use it, and then the sum is `Many`.
-  split : ∀ {m n} (Γ : Ctx m n) (Ψ₁ Ψ₂ : Usage n) → Tm L E (Co Γ (Ψ₁ +ᵘ Ψ₂)) (Co Γ Ψ₁ ⊗t Co Γ Ψ₂)
-  split SC.∅          []          []          = ρl⁻
-  split (Γ SC.▸ A) (G.Zero ∷ Ψ₁) (G.Zero ∷ Ψ₂) = split Γ Ψ₁ Ψ₂
-  split (Γ SC.▸ A) (G.Zero ∷ Ψ₁) (G.One  ∷ Ψ₂) = lassoc ∘l (split Γ Ψ₁ Ψ₂ ⊗l lid)
-  split (Γ SC.▸ A) (G.Zero ∷ Ψ₁) (G.Many ∷ Ψ₂) = lassoc ∘l (split Γ Ψ₁ Ψ₂ ⊗l lid)
-  split (Γ SC.▸ A) (G.One  ∷ Ψ₁) (G.Zero ∷ Ψ₂) = carryL ∘l (split Γ Ψ₁ Ψ₂ ⊗l lid)
-  split (Γ SC.▸ A) (G.Many ∷ Ψ₁) (G.Zero ∷ Ψ₂) = carryL ∘l (split Γ Ψ₁ Ψ₂ ⊗l lid)
-  split (Γ SC.▸ A) (G.One  ∷ Ψ₁) (G.One  ∷ Ψ₂) = mixL ∘l (split Γ Ψ₁ Ψ₂ ⊗l dup)
-  split (Γ SC.▸ A) (G.One  ∷ Ψ₁) (G.Many ∷ Ψ₂) = mixL ∘l (split Γ Ψ₁ Ψ₂ ⊗l dup)
-  split (Γ SC.▸ A) (G.Many ∷ Ψ₁) (G.One  ∷ Ψ₂) = mixL ∘l (split Γ Ψ₁ Ψ₂ ⊗l dup)
-  split (Γ SC.▸ A) (G.Many ∷ Ψ₁) (G.Many ∷ Ψ₂) = mixL ∘l (split Γ Ψ₁ Ψ₂ ⊗l dup)
+------------------------------------------------------------------------
+-- 2b. ★ D518: THE CONTEXT BY PATHS. A slot holds the parts of its variable
+-- the path usage reaches (`rt`); restriction drops parts, the split routes
+-- them, and a `dup` copies only a part both sides reach.
+------------------------------------------------------------------------
 
-  k-split : ∀ {m n} (Γ : Ctx m n) (Ψ₁ Ψ₂ : Usage n) → Blk (split Γ Ψ₁ Ψ₂)
-  k-split SC.∅          []          []          = k-ρ⁻
-  k-split (Γ SC.▸ A) (G.Zero ∷ Ψ₁) (G.Zero ∷ Ψ₂) = k-split Γ Ψ₁ Ψ₂
-  k-split (Γ SC.▸ A) (G.Zero ∷ Ψ₁) (G.One  ∷ Ψ₂) = k-∘ k-assoc (k-⊗ (k-split Γ Ψ₁ Ψ₂) k-id)
-  k-split (Γ SC.▸ A) (G.Zero ∷ Ψ₁) (G.Many ∷ Ψ₂) = k-∘ k-assoc (k-⊗ (k-split Γ Ψ₁ Ψ₂) k-id)
-  k-split (Γ SC.▸ A) (G.One  ∷ Ψ₁) (G.Zero ∷ Ψ₂) = k-∘ k-carryL (k-⊗ (k-split Γ Ψ₁ Ψ₂) k-id)
-  k-split (Γ SC.▸ A) (G.Many ∷ Ψ₁) (G.Zero ∷ Ψ₂) = k-∘ k-carryL (k-⊗ (k-split Γ Ψ₁ Ψ₂) k-id)
-  k-split (Γ SC.▸ A) (G.One  ∷ Ψ₁) (G.One  ∷ Ψ₂) = k-∘ k-mixL (k-⊗ (k-split Γ Ψ₁ Ψ₂) k-dup)
-  k-split (Γ SC.▸ A) (G.One  ∷ Ψ₁) (G.Many ∷ Ψ₂) = k-∘ k-mixL (k-⊗ (k-split Γ Ψ₁ Ψ₂) k-dup)
-  k-split (Γ SC.▸ A) (G.Many ∷ Ψ₁) (G.One  ∷ Ψ₂) = k-∘ k-mixL (k-⊗ (k-split Γ Ψ₁ Ψ₂) k-dup)
-  k-split (Γ SC.▸ A) (G.Many ∷ Ψ₁) (G.Many ∷ Ψ₂) = k-∘ k-mixL (k-⊗ (k-split Γ Ψ₁ Ψ₂) k-dup)
+module _ {L : Cx} {E : LTy} where
 
-  -- a variable: its slot, the rest absent
-  var-at : ∀ {m n} {Γ : Ctx m n} (i : Data.Fin.Fin n) → Tm L E (Co Γ (singleUse i G.One)) (ty (SC.lookup Γ i))
-  var-at {Γ = Γ SC.▸ A} Data.Fin.zero    = dropl
-  var-at {Γ = Γ SC.▸ A} (Data.Fin.suc i) = var-at {Γ = Γ} i
+  -- the two projections, under any lent environment
+  pfstT : ∀ {X Y} → Tm L E (X ⊗t Y) X
+  pfstT = ρl ∘l (lid ⊗l drop)
 
-  k-var-at : ∀ {m n} {Γ : Ctx m n} (i : Data.Fin.Fin n) → Blk (var-at {Γ = Γ} i)
-  k-var-at {Γ = Γ SC.▸ A} Data.Fin.zero    = k-dropl
-  k-var-at {Γ = Γ SC.▸ A} (Data.Fin.suc i) = k-var-at {Γ = Γ} i
+  psndT : ∀ {X Y} → Tm L E (X ⊗t Y) Y
+  psndT = lul ∘l (drop ⊗l lid)
 
-  -- a binder's slot, by its usage in the body (`elaborate`'s `bindEnv`)
-  bindL : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} (q : G.Quantity)
-        → Tm L E (Co Γ Ψ ⊗t ty A) (Co (Γ SC.▸ A) (q ∷ Ψ))
-  bindL G.Zero = ρl ∘l (lid ⊗l drop)
-  bindL G.One  = lid
-  bindL G.Many = lid
+  k-pfstT : ∀ {X Y} → Blk (pfstT {X} {Y})
+  k-pfstT = k-∘ k-ρ (k-⊗ k-id k-drop)
 
-  k-bindL : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} (q : G.Quantity) → Blk (bindL {Γ = Γ} {Ψ} {A} q)
-  k-bindL G.Zero = k-∘ k-ρ (k-⊗ k-id k-drop)
-  k-bindL G.One  = k-id
-  k-bindL G.Many = k-id
+  k-psndT : ∀ {X Y} → Blk (psndT {X} {Y})
+  k-psndT = k-∘ k-lul (k-⊗ k-drop k-id)
+
+  -- a value cut to the parts a use reaches (the rest dropped)
+  cutS : ∀ {m} {A : Ty m} (u : LU A) → Tm L E (ty A) (ty (rt u))
+  cutS whole        = lid
+  cutS (onlyL u)    = cutS u ∘l pfstT
+  cutS (onlyR v)    = cutS v ∘l psndT
+  cutS (bothLR u v) = cutS u ⊗l cutS v
+
+  k-cutS : ∀ {m} {A : Ty m} (u : LU A) → Blk (cutS u)
+  k-cutS whole        = k-id
+  k-cutS (onlyL u)    = k-∘ (k-cutS u) k-pfstT
+  k-cutS (onlyR v)    = k-∘ (k-cutS v) k-psndT
+  k-cutS (bothLR u v) = k-⊗ (k-cutS u) (k-cutS v)
+
+  -- a restriction of a slot: the parts the smaller use leaves out dropped
+  wkS : ∀ {m} {A : Ty m} {u v : LU A} → u ⊑ₗ v → Tm L E (ty (rt v)) (ty (rt u))
+  wkS (⊑w {u = u}) = cutS u
+  wkS (⊑L s)       = wkS s
+  wkS (⊑LB s)      = wkS s ∘l pfstT
+  wkS (⊑R s)       = wkS s
+  wkS (⊑RB s)      = wkS s ∘l psndT
+  wkS (⊑B s t)     = wkS s ⊗l wkS t
+
+  k-wkS : ∀ {m} {A : Ty m} {u v : LU A} (s : u ⊑ₗ v) → Blk (wkS s)
+  k-wkS (⊑w {u = u}) = k-cutS u
+  k-wkS (⊑L s)       = k-wkS s
+  k-wkS (⊑LB s)      = k-∘ (k-wkS s) k-pfstT
+  k-wkS (⊑R s)       = k-wkS s
+  k-wkS (⊑RB s)      = k-∘ (k-wkS s) k-psndT
+  k-wkS (⊑B s t)     = k-⊗ (k-wkS s) (k-wkS t)
+
+  -- ★ restriction of the context
+  weak⁺ : ∀ {m n} {Γ : Ctx m n} {P Q : PUse Γ} → P ⊑ᵖ Q → Tm L E (Co⁺ Γ Q) (Co⁺ Γ P)
+  weak⁺ {Γ = SC.∅}       []                    = lid
+  weak⁺ {Γ = Γ SC.▸ A} (⊑none {y = nothing} ∷ s) = weak⁺ {Γ = Γ} s
+  weak⁺ {Γ = Γ SC.▸ A} (⊑none {y = just v} ∷ s)  = ρl ∘l (weak⁺ {Γ = Γ} s ⊗l drop)
+  weak⁺ {Γ = Γ SC.▸ A} (⊑just r ∷ s)            = weak⁺ {Γ = Γ} s ⊗l wkS r
+
+  k-weak⁺ : ∀ {m n} {Γ : Ctx m n} {P Q : PUse Γ} (s : P ⊑ᵖ Q) → Blk (weak⁺ {Γ = Γ} s)
+  k-weak⁺ {Γ = SC.∅}       []                    = k-id
+  k-weak⁺ {Γ = Γ SC.▸ A} (⊑none {y = nothing} ∷ s) = k-weak⁺ {Γ = Γ} s
+  k-weak⁺ {Γ = Γ SC.▸ A} (⊑none {y = just v} ∷ s)  = k-∘ k-ρ (k-⊗ (k-weak⁺ {Γ = Γ} s) k-drop)
+  k-weak⁺ {Γ = Γ SC.▸ A} (⊑just r ∷ s)            = k-⊗ (k-weak⁺ {Γ = Γ} s) (k-wkS r)
+
+  -- a use's parts copied out beside the whole value (the parts a whole use shares)
+  spW : ∀ {m} {A : Ty m} (u : LU A) → Tm L E (ty A) (ty (rt u) ⊗t ty A)
+  spW whole        = dup
+  spW (onlyL u)    = lassoc ∘l (spW u ⊗l lid)
+  spW (onlyR v)    = lassoc ∘l (lswap ⊗l lid) ∘l lassoc⁻ ∘l (lid ⊗l spW v)
+  spW (bothLR u v) = mixL ∘l (spW u ⊗l spW v)
+
+  k-spW : ∀ {m} {A : Ty m} (u : LU A) → Blk (spW u)
+  k-spW whole        = k-dup
+  k-spW (onlyL u)    = k-∘ k-assoc (k-⊗ (k-spW u) k-id)
+  k-spW (onlyR v)    = k-∘ k-assoc (k-∘ (k-⊗ k-swap k-id) (k-∘ k-assoc⁻ (k-⊗ k-id (k-spW v))))
+  k-spW (bothLR u v) = k-∘ k-mixL (k-⊗ (k-spW u) (k-spW v))
+
+  -- ★ a slot routed to two uses: disjoint parts moved apart, only a shared part copied
+  spS : ∀ {m} {A : Ty m} (u v : LU A) → Tm L E (ty (rt (u ∪ v))) (ty (rt u) ⊗t ty (rt v))
+  spS {A = A} whole v           = lswap ∘l spW {A = A} v
+  spS {A = A} (onlyL u) whole   = spW {A = A} (onlyL u)
+  spS (onlyL u)    (onlyL u′)    = spS u u′
+  spS (onlyL u)    (onlyR v)     = lid
+  spS (onlyL u)    (bothLR u′ v) = lassoc ∘l (spS u u′ ⊗l lid)
+  spS {A = A} (onlyR v) whole   = spW {A = A} (onlyR v)
+  spS (onlyR v)    (onlyL u)     = lswap
+  spS (onlyR v)    (onlyR v′)    = spS v v′
+  spS (onlyR v)    (bothLR u v′) = lassoc ∘l (lswap ⊗l lid) ∘l lassoc⁻ ∘l (lid ⊗l spS v v′)
+  spS {A = A} (bothLR u v) whole = spW {A = A} (bothLR u v)
+  spS (bothLR u v) (onlyL u′)    = carryL ∘l (spS u u′ ⊗l lid)
+  spS (bothLR u v) (onlyR v′)    = lassoc⁻ ∘l (lid ⊗l spS v v′)
+  spS (bothLR u v) (bothLR u′ v′) = mixL ∘l (spS u u′ ⊗l spS v v′)
+
+  k-spS : ∀ {m} {A : Ty m} (u v : LU A) → Blk (spS u v)
+  k-spS {A = A} whole v           = k-∘ k-swap (k-spW {A = A} v)
+  k-spS {A = A} (onlyL u) whole   = k-spW {A = A} (onlyL u)
+  k-spS (onlyL u)    (onlyL u′)    = k-spS u u′
+  k-spS (onlyL u)    (onlyR v)     = k-id
+  k-spS (onlyL u)    (bothLR u′ v) = k-∘ k-assoc (k-⊗ (k-spS u u′) k-id)
+  k-spS {A = A} (onlyR v) whole   = k-spW {A = A} (onlyR v)
+  k-spS (onlyR v)    (onlyL u)     = k-swap
+  k-spS (onlyR v)    (onlyR v′)    = k-spS v v′
+  k-spS (onlyR v)    (bothLR u v′) = k-∘ k-assoc (k-∘ (k-⊗ k-swap k-id) (k-∘ k-assoc⁻ (k-⊗ k-id (k-spS v v′))))
+  k-spS {A = A} (bothLR u v) whole = k-spW {A = A} (bothLR u v)
+  k-spS (bothLR u v) (onlyL u′)    = k-∘ k-carryL (k-⊗ (k-spS u u′) k-id)
+  k-spS (bothLR u v) (onlyR v′)    = k-∘ k-assoc⁻ (k-⊗ k-id (k-spS v v′))
+  k-spS (bothLR u v) (bothLR u′ v′) = k-∘ k-mixL (k-⊗ (k-spS u u′) (k-spS v v′))
+
+  -- ★ THE SPLIT BY PATHS: `_+ᵖ_` as a routing table, slot by slot
+  split⁺ : ∀ {m n} (Γ : Ctx m n) (P Q : PUse Γ) → Tm L E (Co⁺ Γ (P +ᵖ Q)) (Co⁺ Γ P ⊗t Co⁺ Γ Q)
+  split⁺ SC.∅          []            []            = ρl⁻
+  split⁺ (Γ SC.▸ A) (nothing ∷ P) (nothing ∷ Q) = split⁺ Γ P Q
+  split⁺ (Γ SC.▸ A) (nothing ∷ P) (just v ∷ Q)  = lassoc ∘l (split⁺ Γ P Q ⊗l lid)
+  split⁺ (Γ SC.▸ A) (just u ∷ P)  (nothing ∷ Q) = carryL ∘l (split⁺ Γ P Q ⊗l lid)
+  split⁺ (Γ SC.▸ A) (just u ∷ P)  (just v ∷ Q)  = mixL ∘l (split⁺ Γ P Q ⊗l spS u v)
+
+  k-split⁺ : ∀ {m n} (Γ : Ctx m n) (P Q : PUse Γ) → Blk (split⁺ Γ P Q)
+  k-split⁺ SC.∅          []            []            = k-ρ⁻
+  k-split⁺ (Γ SC.▸ A) (nothing ∷ P) (nothing ∷ Q) = k-split⁺ Γ P Q
+  k-split⁺ (Γ SC.▸ A) (nothing ∷ P) (just v ∷ Q)  = k-∘ k-assoc (k-⊗ (k-split⁺ Γ P Q) k-id)
+  k-split⁺ (Γ SC.▸ A) (just u ∷ P)  (nothing ∷ Q) = k-∘ k-carryL (k-⊗ (k-split⁺ Γ P Q) k-id)
+  k-split⁺ (Γ SC.▸ A) (just u ∷ P)  (just v ∷ Q)  = k-∘ k-mixL (k-⊗ (k-split⁺ Γ P Q) (k-spS u v))
+
+  -- a variable at a use of it: its slot, the rest absent
+  vatP : ∀ {m n} {Γ : Ctx m n} (i : Data.Fin.Fin n) (u : LU (SC.lookup Γ i)) → Tm L E (Co⁺ Γ (pathAt i u)) (ty (rt u))
+  vatP {Γ = Γ SC.▸ A} Data.Fin.zero    u = dropl
+  vatP {Γ = Γ SC.▸ A} (Data.Fin.suc i) u = vatP {Γ = Γ} i u
+
+  k-vatP : ∀ {m n} {Γ : Ctx m n} (i : Data.Fin.Fin n) (u : LU (SC.lookup Γ i)) → Blk (vatP {Γ = Γ} i u)
+  k-vatP {Γ = Γ SC.▸ A} Data.Fin.zero    u = k-dropl
+  k-vatP {Γ = Γ SC.▸ A} (Data.Fin.suc i) u = k-vatP {Γ = Γ} i u
+
+  -- a path's end, moved out of its slot (the slot IS the end: no projection runs)
+  navO : ∀ {m} {A B : Ty m} (pc : PC A B) → Tm L E (ty (rt (plug pc))) (ty B)
+  navO here     = lid
+  navO (inL pc) = navO pc
+  navO (inR pc) = navO pc
+
+  k-navO : ∀ {m} {A B : Ty m} (pc : PC A B) → Blk (navO pc)
+  k-navO here     = k-id
+  k-navO (inL pc) = k-navO pc
+  k-navO (inR pc) = k-navO pc
+
+  -- ★ a binder's slot, by the body's use of it: the parts it reaches kept, the rest dropped
+  bindP : ∀ {m n} {Γ : Ctx m n} {A : Ty m} (P : PUse (Γ SC.▸ A)) → Tm L E (Co⁺ Γ (tlP P) ⊗t ty A) (Co⁺ (Γ SC.▸ A) P)
+  bindP (nothing ∷ P) = pfstT
+  bindP (just u ∷ P)  = lid ⊗l cutS u
+
+  k-bindP : ∀ {m n} {Γ : Ctx m n} {A : Ty m} (P : PUse (Γ SC.▸ A)) → Blk (bindP {Γ = Γ} P)
+  k-bindP (nothing ∷ P) = k-pfstT
+  k-bindP (just u ∷ P)  = k-⊗ k-id (k-cutS u)
+
+  -- ★ a definition's environment cut to the parts its body reaches (the rest dropped)
+  eraseL⁺ : ∀ {m n} (Γ : Ctx m n) (P : PUse Γ) → Tm L E ⟪ ⌊ ⟦ Γ ⟧ᶜ ⌋ ⟫ (Co⁺ Γ P)
+  eraseL⁺ SC.∅          []            = lid
+  eraseL⁺ (Γ SC.▸ A) (nothing ∷ P) = eraseL⁺ Γ P ∘l pfstT
+  eraseL⁺ (Γ SC.▸ A) (just u ∷ P)  = eraseL⁺ Γ P ⊗l cutS u
+
+  k-eraseL⁺ : ∀ {m n} (Γ : Ctx m n) (P : PUse Γ) → Blk (eraseL⁺ Γ P)
+  k-eraseL⁺ SC.∅          []            = k-id
+  k-eraseL⁺ (Γ SC.▸ A) (nothing ∷ P) = k-∘ (k-eraseL⁺ Γ P) k-pfstT
+  k-eraseL⁺ (Γ SC.▸ A) (just u ∷ P)  = k-⊗ (k-eraseL⁺ Γ P) (k-cutS u)
 
 ------------------------------------------------------------------------
 -- 3. CLOSURES: applied owned, and the grade of a body.
@@ -536,29 +640,193 @@ keepRd calls nothing  = nothing
 rdw? : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} (e : Expr Γ Ψ A) → Maybe (Rd e)
 rdw? e = keepRd false (rd? e)
 
--- ★ D495: two shares that both hold a variable whose values own cells (the split `dup`s it)
-used? : G.Quantity → Bool
-used? G.Zero = false
-used? G.One  = true
-used? G.Many = true
+-- ★ D495, D518: two uses share cells only where a part both
+-- reach owns cells (disjoint parts are moved apart, not copied).
+ovl? : ∀ {m} {A : Ty m} → LU A → LU A → Bool
+ovl? whole        v              = not (flat? (rt v))
+ovl? (onlyL u)    whole          = not (flat? (rt u))
+ovl? (onlyL u)    (onlyL u′)     = ovl? u u′
+ovl? (onlyL u)    (onlyR v)      = false
+ovl? (onlyL u)    (bothLR u′ v)  = ovl? u u′
+ovl? (onlyR v)    whole          = not (flat? (rt v))
+ovl? (onlyR v)    (onlyL u)      = false
+ovl? (onlyR v)    (onlyR v′)     = ovl? v v′
+ovl? (onlyR v)    (bothLR u v′)  = ovl? v v′
+ovl? (bothLR u v) whole          = not (flat? (rt u)) ∨ not (flat? (rt v))
+ovl? (bothLR u v) (onlyL u′)     = ovl? u u′
+ovl? (bothLR u v) (onlyR v′)     = ovl? v v′
+ovl? (bothLR u v) (bothLR u′ v′) = ovl? u u′ ∨ ovl? v v′
 
-shared? : ∀ {m n} (Γ : Ctx m n) → Usage n → Usage n → Bool
-shared? SC.∅          []          []          = false
-shared? (Γ SC.▸ A) (q₁ ∷ Ψ₁) (q₂ ∷ Ψ₂) = (used? q₁ ∧ used? q₂ ∧ not (flat? A)) ∨ shared? Γ Ψ₁ Ψ₂
+sharedP? : ∀ {m n} {Γ : Ctx m n} → PUse Γ → PUse Γ → Bool
+sharedP? []             []             = false
+sharedP? (just u ∷ P)   (just v ∷ Q)   = ovl? u v ∨ sharedP? P Q
+sharedP? (nothing ∷ P)  (y ∷ Q)        = sharedP? P Q
+sharedP? (just u ∷ P)   (nothing ∷ Q)  = sharedP? P Q
 
--- a read that may call: only where it saves the copy of a shared variable with cells
+-- the parts a use reaches own cells
+capCellsP? : ∀ {m n} {Γ : Ctx m n} → PUse Γ → Bool
+capCellsP? []           = false
+capCellsP? (nothing ∷ P) = capCellsP? P
+capCellsP? (just u ∷ P)  = not (flat? (rt u)) ∨ capCellsP? P
+
+-- a read that may call: only where it saves the copy of a part with cells both sides reach
 -- (a lent call of a closure that owns its environment copies that environment)
-rdx? : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} (Ψa Ψb : Usage n) (e : Expr Γ Ψ A) → Maybe (Rd e)
-rdx? {Γ = Γ} Ψa Ψb e = if shared? Γ Ψa Ψb then keepRd true (rd? e) else nothing
+rdx? : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} (P Q : PUse Γ) (e : Expr Γ Ψ A) → Maybe (Rd e)
+rdx? P Q e = if sharedP? P Q then keepRd true (rd? e) else nothing
 
--- ★ D499: a lambda's captures, some owning cells (a lent call of a closure that owns them copies them)
-capCells? : ∀ {m n} (Γ : Ctx m n) → Usage n → Bool
-capCells? SC.∅          []      = false
-capCells? (Γ SC.▸ A) (q ∷ Ψ) = (used? q ∧ not (flat? A)) ∨ capCells? Γ Ψ
+-- a lambda's body as a read of its captures and argument: only where the parts of the
+-- captures it reaches (`P`) own cells
+rdl? : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A B : Ty m} {q′} (P : PUse Γ) (e : Expr (Γ SC.▸ A) (q′ ∷ Ψ) B) → Maybe (Rd e)
+rdl? P e = if capCellsP? P then keepRd true (rd? e) else nothing
 
--- a lambda's body as a read of its captures and argument: only where the captures own cells
-rdl? : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A B : Ty m} {q′} (e : Expr (Γ SC.▸ A) (q′ ∷ Ψ) B) → Maybe (Rd e)
-rdl? {Γ = Γ} {Ψ} e = if capCells? Γ Ψ then keepRd true (rd? e) else nothing
+------------------------------------------------------------------------
+-- 5b′. ★ D518: WHICH PARTS AN EXPRESSION REACHES (`pu`), clause for clause `Lq`.
+-- A path (`fst (snd x)`) reaches one part of its variable; a lent read of it
+-- walks the slot as far as the slot still holds both components.
+------------------------------------------------------------------------
+
+-- a path's variable, and its route from the variable's type, root first
+pvar : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} {e : Expr Γ Ψ A} → Pth e → Data.Fin.Fin n
+pvar (p-var i)  = i
+pvar (p-fst d)  = pvar d
+pvar (p-snd d)  = pvar d
+pvar (p-mfst d) = pvar d
+pvar (p-msnd d) = pvar d
+
+pcOf : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} {e : Expr Γ Ψ A} (d : Pth e) → PC (SC.lookup Γ (pvar d)) A
+pcOf (p-var i)  = here
+pcOf (p-fst d)  = snocL (pcOf d)
+pcOf (p-snd d)  = snocR (pcOf d)
+pcOf (p-mfst d) = snocL (pcOf d)
+pcOf (p-msnd d) = snocR (pcOf d)
+
+-- the path's use of the context
+pathPU : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} {e : Expr Γ Ψ A} → Pth e → PUse Γ
+pathPU d = pathAt (pvar d) (plug (pcOf d))
+
+-- a path's use where the expression is a path, else the given one
+orPath : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} {e : Expr Γ Ψ A} → Maybe (Pth e) → PUse Γ → PUse Γ
+orPath (just d) P = pathPU d
+orPath nothing  P = P
+
+-- a structure map that is a projection of a path is a path
+mpath? : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A B : Ty m} (mp : Map A B) {x : Expr Γ Ψ A}
+       → Maybe (Pth x) → Maybe (Pth (morph-app mp x))
+mpath? mp-fst (just d) = just (p-mfst d)
+mpath? mp-snd (just d) = just (p-msnd d)
+{-# CATCHALL #-}
+mpath? mp     _        = nothing
+
+-- ★ the parts each variable an expression reaches
+pu : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} → Expr Γ Ψ A → PUse Γ
+pu (var i)                    = pathAt i whole
+pu (lam q p e)                = tlP (pu e)
+pu (app {q = G.Zero} f x)     = pu f
+pu (app {q = G.One} f x)      = pu f +ᵖ pu x
+pu (app {q = G.Many} f x)     = pu f +ᵖ pu x
+pu (effApp {q = G.Zero} f x)  = pu f
+pu (effApp {q = G.One} f x)   = pu f +ᵖ pu x
+pu (effApp {q = G.Many} f x)  = pu f +ᵖ pu x
+pu (pair a b)                 = pu a +ᵖ pu b
+pu (fst' p)                   = orPath (pth? (fst' p)) (pu p)
+pu (snd' p)                   = orPath (pth? (snd' p)) (pu p)
+pu (inl' a)                   = pu a
+pu (inr' b)                   = pu b
+pu (case' s l r)              = pu s +ᵖ (tlP (pu l) +ᵖ tlP (pu r))
+pu unit                       = zeroP
+pu (absurd v)                 = pu v
+pu (let' {q = G.Zero} e1 e2)  = tlP (pu e2)
+pu (let' {q = G.One} e1 e2)   = tlP (pu e2) +ᵖ pu e1
+pu (let' {q = G.Many} e1 e2)  = tlP (pu e2) +ᵖ pu e1
+pu (int z)                    = zeroP
+pu (float d)                  = zeroP
+pu (num h o e)                = pu e
+pu (coerce c f)               = pu f
+pu (sigOp name c)             = zeroP
+pu (closure name)             = zeroP
+pu (poly name T)              = zeroP
+pu (closed e)                 = zeroP
+pu (lift-morphism mp)         = zeroP
+pu (morph-app mp x)           = orPath (mpath? mp (pth? x)) (pu x)
+pu (comp' f g)                = pu f +ᵖ pu g
+pu (copair' f g)              = pu f +ᵖ pu g
+pu (fork' f g)                = pu f +ᵖ pu g
+pu (curry' f)                 = pu f
+pu (cata w alg)               = pu alg
+pu (ana w coalg)              = pu coalg
+pu (loop round)               = pu round
+
+-- a path is found
+pth?-just : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} {e : Expr Γ Ψ A} (d : Pth e) → pth? e ≡ just d
+pth?-just (p-var i)  = refl
+pth?-just (p-fst d)  = cong (Data.Maybe.map p-fst) (pth?-just d)
+pth?-just (p-snd d)  = cong (Data.Maybe.map p-snd) (pth?-just d)
+pth?-just (p-mfst d) = cong (Data.Maybe.map p-mfst) (pth?-just d)
+pth?-just (p-msnd d) = cong (Data.Maybe.map p-msnd) (pth?-just d)
+
+-- ★ a path reaches its path's part
+pu-path : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} {e : Expr Γ Ψ A} (d : Pth e) → pu e ≡ pathPU d
+pu-path (p-var i)            = refl
+pu-path (p-fst {p = p} d) = cong (λ md → orPath md (pu p)) (pth?-just (p-fst d))
+pu-path (p-snd {p = p} d) = cong (λ md → orPath md (pu p)) (pth?-just (p-snd d))
+pu-path (p-mfst {p = x} d) = cong (λ md → orPath (mpath? mp-fst md) (pu x)) (pth?-just d)
+pu-path (p-msnd {p = x} d) = cong (λ md → orPath (mpath? mp-snd md) (pu x)) (pth?-just d)
+
+-- ★ a path usage AGREES with the expression's usage: the same variables present
+agree-path : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} {e : Expr Γ Ψ A} (d : Pth e) → Agree (pathPU d) Ψ
+agree-path {Γ = Γ} (p-var i) = PU.agree-pathAt {Γ = Γ} i whole
+agree-path {Γ = Γ} (p-fst d) = PU.agree-pathAt′ {Γ = Γ} (pvar d) (plug (pcOf d)) (plug (snocL (pcOf d))) (agree-path d)
+agree-path {Γ = Γ} (p-snd d) = PU.agree-pathAt′ {Γ = Γ} (pvar d) (plug (pcOf d)) (plug (snocR (pcOf d))) (agree-path d)
+agree-path {Γ = Γ} (p-mfst d) =
+  subst (λ P → Agree P _) (PU.zero-+ᵖ (pathPU (p-mfst d)))
+        (PU.agree-+ PU.agree-zero (PU.agree-*Many (PU.agree-pathAt′ {Γ = Γ} (pvar d) (plug (pcOf d)) (plug (snocL (pcOf d))) (agree-path d))))
+agree-path {Γ = Γ} (p-msnd d) =
+  subst (λ P → Agree P _) (PU.zero-+ᵖ (pathPU (p-msnd d)))
+        (PU.agree-+ PU.agree-zero (PU.agree-*Many (PU.agree-pathAt′ {Γ = Γ} (pvar d) (plug (pcOf d)) (plug (snocR (pcOf d))) (agree-path d))))
+
+agree-or : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} {e : Expr Γ Ψ A} (md : Maybe (Pth e)) {P : PUse Γ}
+         → Agree P Ψ → Agree (orPath md P) Ψ
+agree-or (just d) a = agree-path d
+agree-or nothing  a = a
+
+agree : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} (e : Expr Γ Ψ A) → Agree (pu e) Ψ
+agree {Γ = Γ} (var i)        = PU.agree-pathAt {Γ = Γ} i whole
+agree (lam q p e)            = PU.agree-tl (agree e)
+agree (app {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} {q = G.Zero} f x) = subst (Agree (pu f)) (sym (erase-arg-usage Ψ₁ Ψ₂)) (agree f)
+agree (app {q = G.One} f x)  = PU.agree-+ (agree f) (PU.agree-*One (agree x))
+agree (app {q = G.Many} f x) = PU.agree-+ (agree f) (PU.agree-*Many (agree x))
+agree (effApp {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} {q = G.Zero} f x) = subst (Agree (pu f)) (sym (erase-arg-usage Ψ₁ Ψ₂)) (agree f)
+agree (effApp {q = G.One} f x)  = PU.agree-+ (agree f) (PU.agree-*One (agree x))
+agree (effApp {q = G.Many} f x) = PU.agree-+ (agree f) (PU.agree-*Many (agree x))
+agree (pair a b)             = PU.agree-+ (agree a) (agree b)
+agree (fst' p)               = agree-or (pth? (fst' p)) (agree p)
+agree (snd' p)               = agree-or (pth? (snd' p)) (agree p)
+agree (inl' a)               = agree a
+agree (inr' b)               = agree b
+agree (case' s l r)          = PU.agree-+ (agree s) (PU.agree-⊔ (PU.agree-tl (agree l)) (PU.agree-tl (agree r)))
+agree unit                   = PU.agree-zero
+agree (absurd v)             = agree v
+agree (let' {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} {q = G.Zero} e1 e2) = subst (Agree (tlP (pu e2))) (sym (erase-arg-usage Ψ₂ Ψ₁)) (PU.agree-tl (agree e2))
+agree (let' {q = G.One} e1 e2)  = PU.agree-+ (PU.agree-tl (agree e2)) (PU.agree-*One (agree e1))
+agree (let' {q = G.Many} e1 e2) = PU.agree-+ (PU.agree-tl (agree e2)) (PU.agree-*Many (agree e1))
+agree (int z)                = PU.agree-zero
+agree (float d)              = PU.agree-zero
+agree (num h o e)            = agree e
+agree (coerce c f)           = agree f
+agree (sigOp name c)         = PU.agree-zero
+agree (closure name)         = PU.agree-zero
+agree (poly name T)          = PU.agree-zero
+agree (closed e)             = PU.agree-zero
+agree (lift-morphism mp)     = PU.agree-zero
+agree (morph-app mp x)       =
+  agree-or (mpath? mp (pth? x)) (subst (λ P → Agree P _) (PU.zero-+ᵖ (pu x)) (PU.agree-+ PU.agree-zero (PU.agree-*Many (agree x))))
+agree (comp' f g)            = PU.agree-+ (agree f) (PU.agree-*Many (agree g))
+agree (copair' f g)          = PU.agree-+ (agree f) (agree g)
+agree (fork' f g)            = PU.agree-+ (agree f) (agree g)
+agree (curry' f)             = agree f
+agree (cata w alg)           = PU.agree-*Many (agree alg)
+agree (ana w coalg)          = PU.agree-*Many (agree coalg)
+agree (loop round)           = PU.agree-*Many (agree round)
 
 ------------------------------------------------------------------------
 -- 5c. ★ D481 (B1): WHAT EVALUATES AT ONCE. The IR builds both arms of a case
@@ -666,39 +934,49 @@ arm? _ = nothing
 
 module _ {L : Cx} where
 
-  -- the variable's slot, inside a lent context: `t` reads it
-  lv : ∀ {m n} {Γ : Ctx m n} {Φ : Usage n} {X C : LTy} (i : Data.Fin.Fin n) → singleUse i G.One ⊑ᵘ Φ
-     → Tm L (ty (SC.lookup Γ i)) X C → Tm L (Co Γ Φ) X C
-  lv {Γ = Γ SC.▸ A} Data.Fin.zero    (o≤o ⊑∷ q) t = bsnd t
-  lv {Γ = Γ SC.▸ A} Data.Fin.zero    (o≤m ⊑∷ q) t = bsnd t
-  lv {Γ = Γ SC.▸ A} (Data.Fin.suc i) (z≤z ⊑∷ q) t = lv {Γ = Γ} i q t
-  lv {Γ = Γ SC.▸ A} (Data.Fin.suc i) (z≤o ⊑∷ q) t = bfst (lv {Γ = Γ} i q t)
-  lv {Γ = Γ SC.▸ A} (Data.Fin.suc i) (z≤m ⊑∷ q) t = bfst (lv {Γ = Γ} i q t)
+  -- ★ D518: a path's end read inside a slot that holds (at least) the parts the
+  -- path reaches: a projection runs only where the slot still holds both components
+  navC : ∀ {m} {A B : Ty m} {X C : LTy} (pc : PC A B) {u : LU A} → plug pc ⊑ₗ u
+       → Tm L (ty B) X C → Tm L (ty (rt u)) X C
+  navC here     ⊑w      t = t
+  navC (inL pc) ⊑w      t = bfst (navC pc ⊑w t)
+  navC (inL pc) (⊑L s)  t = navC pc s t
+  navC (inL pc) (⊑LB s) t = bfst (navC pc s t)
+  navC (inR pc) ⊑w      t = bsnd (navC pc ⊑w t)
+  navC (inR pc) (⊑R s)  t = navC pc s t
+  navC (inR pc) (⊑RB s) t = bsnd (navC pc s t)
 
-  k-lv : ∀ {m n} {Γ : Ctx m n} {Φ : Usage n} {X C : LTy} (i : Data.Fin.Fin n) (q : singleUse i G.One ⊑ᵘ Φ)
-       {t : Tm L (ty (SC.lookup Γ i)) X C} → Blk t → Blk (lv {Γ = Γ} i q t)
-  k-lv {Γ = Γ SC.▸ A} Data.Fin.zero    (o≤o ⊑∷ q) β = k-snd β
-  k-lv {Γ = Γ SC.▸ A} Data.Fin.zero    (o≤m ⊑∷ q) β = k-snd β
-  k-lv {Γ = Γ SC.▸ A} (Data.Fin.suc i) (z≤z ⊑∷ q) β = k-lv {Γ = Γ} i q β
-  k-lv {Γ = Γ SC.▸ A} (Data.Fin.suc i) (z≤o ⊑∷ q) β = k-fst (k-lv {Γ = Γ} i q β)
-  k-lv {Γ = Γ SC.▸ A} (Data.Fin.suc i) (z≤m ⊑∷ q) β = k-fst (k-lv {Γ = Γ} i q β)
+  k-navC : ∀ {m} {A B : Ty m} {X C : LTy} (pc : PC A B) {u : LU A} (s : plug pc ⊑ₗ u)
+         {t : Tm L (ty B) X C} → Blk t → Blk (navC pc s t)
+  k-navC here     ⊑w      β = β
+  k-navC (inL pc) ⊑w      β = k-fst (k-navC pc ⊑w β)
+  k-navC (inL pc) (⊑L s)  β = k-navC pc s β
+  k-navC (inL pc) (⊑LB s) β = k-fst (k-navC pc s β)
+  k-navC (inR pc) ⊑w      β = k-snd (k-navC pc ⊑w β)
+  k-navC (inR pc) (⊑R s)  β = k-navC pc s β
+  k-navC (inR pc) (⊑RB s) β = k-snd (k-navC pc s β)
+
+  -- the variable's slot, inside a lent context, walked along the path: `t` reads its end
+  lvNav : ∀ {m n} {Γ : Ctx m n} {Φ : PUse Γ} {B : Ty m} {X C : LTy} (i : Data.Fin.Fin n) (pc : PC (SC.lookup Γ i) B)
+        → pathAt {Γ = Γ} i (plug pc) ⊑ᵖ Φ → Tm L (ty B) X C → Tm L (Co⁺ Γ Φ) X C
+  lvNav {Γ = Γ SC.▸ A} Data.Fin.zero    pc (⊑just r ∷ s)            t = bsnd (navC pc r t)
+  lvNav {Γ = Γ SC.▸ A} (Data.Fin.suc i) pc (⊑none {y = nothing} ∷ s) t = lvNav {Γ = Γ} i pc s t
+  lvNav {Γ = Γ SC.▸ A} (Data.Fin.suc i) pc (⊑none {y = just v} ∷ s)  t = bfst (lvNav {Γ = Γ} i pc s t)
+
+  k-lvNav : ∀ {m n} {Γ : Ctx m n} {Φ : PUse Γ} {B : Ty m} {X C : LTy} (i : Data.Fin.Fin n) (pc : PC (SC.lookup Γ i) B)
+          (s : pathAt {Γ = Γ} i (plug pc) ⊑ᵖ Φ) {t : Tm L (ty B) X C} → Blk t → Blk (lvNav {Γ = Γ} i pc s t)
+  k-lvNav {Γ = Γ SC.▸ A} Data.Fin.zero    pc (⊑just r ∷ s)            β = k-snd (k-navC pc r β)
+  k-lvNav {Γ = Γ SC.▸ A} (Data.Fin.suc i) pc (⊑none {y = nothing} ∷ s) β = k-lvNav {Γ = Γ} i pc s β
+  k-lvNav {Γ = Γ SC.▸ A} (Data.Fin.suc i) pc (⊑none {y = just v} ∷ s)  β = k-fst (k-lvNav {Γ = Γ} i pc s β)
 
   -- a path's end, inside a lent context: `t` reads it
-  Rp : ∀ {m n} {Γ : Ctx m n} {Ψ Φ : Usage n} {A : Ty m} {X C : LTy} {e : Expr Γ Ψ A} → Pth e → Ψ ⊑ᵘ Φ
-     → Tm L (ty A) X C → Tm L (Co Γ Φ) X C
-  Rp {Γ = Γ} (p-var i) q t = lv {Γ = Γ} i q t
-  Rp (p-fst d) q t = Rp d q (bfst t)
-  Rp (p-snd d) q t = Rp d q (bsnd t)
-  Rp (p-mfst {Ψ = Ψ} d) q t = Rp d (⊑ᵘ-trans (mq Ψ) q) (bfst t)
-  Rp (p-msnd {Ψ = Ψ} d) q t = Rp d (⊑ᵘ-trans (mq Ψ) q) (bsnd t)
+  Rp : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {Φ : PUse Γ} {A : Ty m} {X C : LTy} {e : Expr Γ Ψ A} (d : Pth e)
+     → pathPU d ⊑ᵖ Φ → Tm L (ty A) X C → Tm L (Co⁺ Γ Φ) X C
+  Rp {Γ = Γ} d s t = lvNav {Γ = Γ} (pvar d) (pcOf d) s t
 
-  k-Rp : ∀ {m n} {Γ : Ctx m n} {Ψ Φ : Usage n} {A : Ty m} {X C : LTy} {e : Expr Γ Ψ A} (d : Pth e) (q : Ψ ⊑ᵘ Φ)
-       {t : Tm L (ty A) X C} → Blk t → Blk (Rp d q t)
-  k-Rp {Γ = Γ} (p-var i) q β = k-lv {Γ = Γ} i q β
-  k-Rp (p-fst d) q β = k-Rp d q (k-fst β)
-  k-Rp (p-snd d) q β = k-Rp d q (k-snd β)
-  k-Rp (p-mfst {Ψ = Ψ} d) q β = k-Rp d (⊑ᵘ-trans (mq Ψ) q) (k-fst β)
-  k-Rp (p-msnd {Ψ = Ψ} d) q β = k-Rp d (⊑ᵘ-trans (mq Ψ) q) (k-snd β)
+  k-Rp : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {Φ : PUse Γ} {A : Ty m} {X C : LTy} {e : Expr Γ Ψ A} (d : Pth e)
+       (s : pathPU d ⊑ᵖ Φ) {t : Tm L (ty A) X C} → Blk t → Blk (Rp {Γ = Γ} d s t)
+  k-Rp {Γ = Γ} d s β = k-lvNav {Γ = Γ} (pvar d) (pcOf d) s β
 
   -- a read converted, as `coeR` converts a term
   coeRd : ∀ {m X} {A B : Ty m} (c : A <: B) → Relation.Nullary.Dec (VoidFree c) → Tm L X One (ty A) → Tm L X One (ty B)
@@ -709,35 +987,45 @@ module _ {L : Cx} where
   k-coeRd c (yes vf) β = k-cast refl (cong ⟪_⟫ (erase-eq c vf)) β
   k-coeRd c (no _)   β = k-∘ (k-lift (k-coeL c)) β
 
-  -- ★ the read, over the lent context
-  Rt : ∀ {m n} {Γ : Ctx m n} {Ψ Φ : Usage n} {A : Ty m} {e : Expr Γ Ψ A} → Rd e → Ψ ⊑ᵘ Φ → Tm L (Co Γ Φ) One (ty A)
-  Rt (rd-path d) q = Rp d q bcopy
+  -- a path read's use, moved along its equation
+  pthS : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {Φ : PUse Γ} {A : Ty m} {e : Expr Γ Ψ A} (d : Pth e)
+       → pu e ⊑ᵖ Φ → pathPU d ⊑ᵖ Φ
+  pthS {Φ = Φ} d q = subst (λ P → P ⊑ᵖ Φ) (pu-path d) q
+
+  -- ★ the read, over the lent context (any context holding the parts it reaches)
+  Rt : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {Φ : PUse Γ} {A : Ty m} {e : Expr Γ Ψ A} → Rd e → pu e ⊑ᵖ Φ
+     → Tm L (Co⁺ Γ Φ) One (ty A)
+  Rt {Γ = Γ} (rd-path d) q = Rp {Γ = Γ} d (pthS d q) bcopy
   Rt (rd-int z) q = blift (lconst {b = int} z)
   Rt (rd-float d) q = blift (lconst {b = float} d)
   Rt (rd-num h o d) q = blift (numL h o) ∘l Rt d q
   Rt (rd-coe c d) q = coeRd c (voidFree? c) (Rt d q)
-  Rt (rd-pair {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} da db) q =
-    (Rt da (⊑ᵘ-trans (⊑ᵘ-+ˡ Ψ₁ Ψ₂) q) ⊗l Rt db (⊑ᵘ-trans (⊑ᵘ-+ʳ Ψ₁ Ψ₂) q)) ∘l lul⁻
-  Rt (rd-app {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} p d) q =
-    Rp p (⊑ᵘ-trans (⊑ᵘ-+ˡ Ψ₁ (G.Many *ᵘ Ψ₂)) q) bev ∘l Rt d (⊑ᵘ-trans (⊑ᵘ-*Many Ψ₂) (⊑ᵘ-trans (⊑ᵘ-+ʳ Ψ₁ (G.Many *ᵘ Ψ₂)) q))
+  Rt (rd-pair {a = a} {b = b} da db) q =
+    (Rt da (⊑ᵖ-trans (⊑ᵖ-+ˡ (pu a) (pu b)) q) ⊗l Rt db (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu a) (pu b)) q)) ∘l lul⁻
+  Rt {Γ = Γ} (rd-app {f = f} {x = x} p d) q =
+    Rp {Γ = Γ} p (pthS p (⊑ᵖ-trans (⊑ᵖ-+ˡ (pu f) (pu x)) q)) bev ∘l Rt d (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q)
 
-  k-Rt : ∀ {m n} {Γ : Ctx m n} {Ψ Φ : Usage n} {A : Ty m} {e : Expr Γ Ψ A} (d : Rd e) (q : Ψ ⊑ᵘ Φ) → Blk (Rt {Γ = Γ} d q)
-  k-Rt (rd-path d) q = k-Rp d q k-copy
+  k-Rt : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {Φ : PUse Γ} {A : Ty m} {e : Expr Γ Ψ A} (d : Rd e) (q : pu e ⊑ᵖ Φ)
+       → Blk (Rt {Γ = Γ} d q)
+  k-Rt {Γ = Γ} (rd-path d) q = k-Rp {Γ = Γ} d (pthS d q) k-copy
   k-Rt (rd-int z) q = k-lift k-const
   k-Rt (rd-float d) q = k-lift k-const
   k-Rt (rd-num h o d) q = k-∘ (k-lift (k-numL h o)) (k-Rt d q)
   k-Rt (rd-coe c d) q = k-coeRd c (voidFree? c) (k-Rt d q)
-  k-Rt (rd-pair {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} da db) q = k-∘ (k-⊗ (k-Rt da (⊑ᵘ-trans (⊑ᵘ-+ˡ Ψ₁ Ψ₂) q)) (k-Rt db (⊑ᵘ-trans (⊑ᵘ-+ʳ Ψ₁ Ψ₂) q))) k-lul⁻
-  k-Rt (rd-app {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} p d) q =
-    k-∘ (k-Rp p (⊑ᵘ-trans (⊑ᵘ-+ˡ Ψ₁ (G.Many *ᵘ Ψ₂)) q) k-bev) (k-Rt d (⊑ᵘ-trans (⊑ᵘ-*Many Ψ₂) (⊑ᵘ-trans (⊑ᵘ-+ʳ Ψ₁ (G.Many *ᵘ Ψ₂)) q)))
+  k-Rt (rd-pair {a = a} {b = b} da db) q =
+    k-∘ (k-⊗ (k-Rt da (⊑ᵖ-trans (⊑ᵖ-+ˡ (pu a) (pu b)) q)) (k-Rt db (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu a) (pu b)) q))) k-lul⁻
+  k-Rt {Γ = Γ} (rd-app {f = f} {x = x} p d) q =
+    k-∘ (k-Rp {Γ = Γ} p (pthS p (⊑ᵖ-trans (⊑ᵖ-+ˡ (pu f) (pu x)) q)) k-bev) (k-Rt d (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q))
 
   -- ★ a scrutinee read in place: the context lent to it, then the arms' share kept
-  lentS : ∀ {m n} {Γ : Ctx m n} {Ψs Φ : Usage n} {S : Ty m} {s : Expr Γ Ψs S} → Rd s
-        → LTm L (Co Γ (Ψs +ᵘ Φ)) (Co Γ Φ ⊗t ty S)
-  lentS {Γ = Γ} {Ψs} {Φ} d = (weak {Γ = Γ} (⊑ᵘ-+ʳ Ψs Φ) ⊗l lid) ∘l lend (bsnd (Rt d (⊑ᵘ-+ˡ Ψs Φ))) ∘l ρl⁻
+  lentS : ∀ {m n} {Γ : Ctx m n} {Ψs : Usage n} {Φ : PUse Γ} {S : Ty m} {s : Expr Γ Ψs S} → Rd s
+        → LTm L (Co⁺ Γ (pu s +ᵖ Φ)) (Co⁺ Γ Φ ⊗t ty S)
+  lentS {Γ = Γ} {Φ = Φ} {s = s} d = (weak⁺ {Γ = Γ} (⊑ᵖ-+ʳ (pu s) Φ) ⊗l lid) ∘l lend (bsnd (Rt d (⊑ᵖ-+ˡ (pu s) Φ))) ∘l ρl⁻
 
-  k-lentS : ∀ {m n} {Γ : Ctx m n} {Ψs Φ : Usage n} {S : Ty m} {s : Expr Γ Ψs S} (d : Rd s) → Blk (lentS {Γ = Γ} {Ψs} {Φ} d)
-  k-lentS {Γ = Γ} {Ψs} {Φ} d = k-∘ (k-⊗ (k-weak {Γ = Γ} (⊑ᵘ-+ʳ Ψs Φ)) k-id) (k-∘ (k-lend (k-snd (k-Rt d (⊑ᵘ-+ˡ Ψs Φ)))) k-ρ⁻)
+  k-lentS : ∀ {m n} {Γ : Ctx m n} {Ψs : Usage n} {Φ : PUse Γ} {S : Ty m} {s : Expr Γ Ψs S} (d : Rd s)
+          → Blk (lentS {Γ = Γ} {Φ = Φ} {s = s} d)
+  k-lentS {Γ = Γ} {Φ = Φ} {s = s} d =
+    k-∘ (k-⊗ (k-weak⁺ {Γ = Γ} (⊑ᵖ-+ʳ (pu s) Φ)) k-id) (k-∘ (k-lend (k-snd (k-Rt d (⊑ᵖ-+ˡ (pu s) Φ)))) k-ρ⁻)
 
   -- ★ D494: a projection, under any lent environment
   pjT : ∀ {m E} {A B : Ty m} {mp : Map A B} → IsPj mp → Tm L E (ty A) (ty B)
@@ -797,14 +1085,6 @@ module _ {L : Cx} where
 
 module _ {L : Cx} (rs : Rs L) where
 
-  -- a usage relabelled along an equation (`elaborate`'s `subst` at an
-  -- erased argument, `erase-arg-usage`)
-  castΦ : ∀ {m n} {Γ : Ctx m n} {Φ Φ′ : Usage n} {B} → Φ ≡ Φ′ → LTm L (Co Γ Φ) B → LTm L (Co Γ Φ′) B
-  castΦ {Γ = Γ} {B = B} e t = subst (λ Φ → LTm L (Co Γ Φ) B) e t
-
-  k-castΦ : ∀ {m n} {Γ : Ctx m n} {Φ Φ′ : Usage n} {B} (e : Φ ≡ Φ′) {t : LTm L (Co Γ Φ) B} → Blk t → Blk (castΦ {Γ = Γ} e t)
-  k-castΦ refl β = β
-
   -- ★ D499: a closure whose body READS its captures (lent) beside its argument, then frees the
   -- argument: a lent call of it copies nothing
   readB : ∀ {X A B} (r : Tm L (X ⊗t A) One B) → Tm L X A B
@@ -824,170 +1104,215 @@ module _ {L : Cx} (rs : Rs L) where
   k-lamOr π b β nothing  rt kt = k-lamωᶜ
   k-lamOr π b β (just d) rt kt = k-lamω
 
+  -- ★ D518: an erased binder has no slot (`agree`)
+  bind0 : ∀ {m n} {Γ : Ctx m n} {A : Ty m} (P : PUse (Γ SC.▸ A)) → hdP P ≡ nothing → LTm L (Co⁺ Γ (tlP P)) (Co⁺ (Γ SC.▸ A) P)
+  bind0 (nothing ∷ P) refl = lid
+
+  k-bind0 : ∀ {m n} {Γ : Ctx m n} {A : Ty m} (P : PUse (Γ SC.▸ A)) (e : hdP P ≡ nothing) → Blk (bind0 {Γ = Γ} P e)
+  k-bind0 (nothing ∷ P) refl = k-id
+
+  -- a closed term, at the empty context's object
+  atEmpty : ∀ {m B} (P : PUse {m} SC.∅) → LTm L (Co⁺ SC.∅ P) B → LTm L One B
+  atEmpty [] t = t
+
+  k-atEmpty : ∀ {m B} (P : PUse {m} SC.∅) {t : LTm L (Co⁺ SC.∅ P) B} → Blk t → Blk (atEmpty P t)
+  k-atEmpty [] β = β
+
   -- ★ D494: a fork's arm as the fork runs it: the projection it takes of the
   -- argument, what the fork's closure keeps for it, and its run on that part
-  record ArmD {m n} (Γ : Ctx m n) (Ψ : Usage n) (A B : Ty m) (π : G.Purity) : Set where
+  record ArmD {m n} (Γ : Ctx m n) (P : PUse Γ) (A B : Ty m) (π : G.Purity) : Set where
     constructor armD
     field
       Ap    : Ty m
       pm    : Map A Ap
       pj    : IsPj pm
       Ek    : LTy
-      env   : LTm L (Co Γ Ψ) Ek
+      env   : LTm L (Co⁺ Γ P) Ek
       k-env : Blk env
       ap    : Tm L Ek (ty Ap) (ty B)
       k-ap  : ∀ {φ} → π ≡ G.fin φ → Blk ap
 
   -- the fork's body: the argument routed by the arms' projections, each arm run on its part
-  forkB : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B C : Ty m} {π} (af : ArmD Γ Ψ₁ A B π) (ag : ArmD Γ Ψ₂ A C π)
+  forkB : ∀ {m n} {Γ : Ctx m n} {P₁ P₂ : PUse Γ} {A B C : Ty m} {π} (af : ArmD Γ P₁ A B π) (ag : ArmD Γ P₂ A C π)
         → Tm L (ArmD.Ek af ⊗t ArmD.Ek ag) (ty A) (ty B ⊗t ty C)
   forkB af ag = (bfst (ArmD.ap af) ⊗l bsnd (ArmD.ap ag)) ∘l splitP (ArmD.pj af) (ArmD.pj ag)
 
-  k-forkB : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B C : Ty m} {π} (af : ArmD Γ Ψ₁ A B π) (ag : ArmD Γ Ψ₂ A C π)
+  k-forkB : ∀ {m n} {Γ : Ctx m n} {P₁ P₂ : PUse Γ} {A B C : Ty m} {π} (af : ArmD Γ P₁ A B π) (ag : ArmD Γ P₂ A C π)
           → ∀ {φ} → π ≡ G.fin φ → Blk (forkB af ag)
   k-forkB af ag e = k-∘ (k-⊗ (k-fst (ArmD.k-ap af e)) (k-snd (ArmD.k-ap ag e))) (k-splitP (ArmD.pj af) (ArmD.pj ag))
 
   -- the fork: a closure that reads what it keeps (`llamω`), over what each arm keeps
-  forkL : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B C : Ty m} (π : G.Purity) (af : ArmD Γ Ψ₁ A B π) (ag : ArmD Γ Ψ₂ A C π)
-        → LTm L (Co Γ Ψ₁ ⊗t Co Γ Ψ₂) (Fn many (grade π) (ty A) (ty B ⊗t ty C))
+  forkL : ∀ {m n} {Γ : Ctx m n} {P₁ P₂ : PUse Γ} {A B C : Ty m} (π : G.Purity) (af : ArmD Γ P₁ A B π) (ag : ArmD Γ P₂ A C π)
+        → LTm L (Co⁺ Γ P₁ ⊗t Co⁺ Γ P₂) (Fn many (grade π) (ty A) (ty B ⊗t ty C))
   forkL π af ag = llamω (forkB af ag) (gdL π (k-forkB af ag)) ∘l (ArmD.env af ⊗l ArmD.env ag)
 
-  k-forkL : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B C : Ty m} (π : G.Purity) (af : ArmD Γ Ψ₁ A B π) (ag : ArmD Γ Ψ₂ A C π)
+  k-forkL : ∀ {m n} {Γ : Ctx m n} {P₁ P₂ : PUse Γ} {A B C : Ty m} (π : G.Purity) (af : ArmD Γ P₁ A B π) (ag : ArmD Γ P₂ A C π)
           → Blk (forkL π af ag)
   k-forkL π af ag = k-∘ k-lamω (k-⊗ (ArmD.k-env af) (ArmD.k-env ag))
 
-  Lq : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} → Expr Γ Ψ A → LTm L (Co Γ Ψ) (ty A)
+  -- ★ D518: a path, moved out of the context (its slot is its end)
+  pathRd : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} {e : Expr Γ Ψ A} (d : Pth e) → LTm L (Co⁺ Γ (pathPU d)) (ty A)
+  pathRd {Γ = Γ} d = navO (pcOf d) ∘l vatP {Γ = Γ} (pvar d) (plug (pcOf d))
+
+  k-pathRd : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} {e : Expr Γ Ψ A} (d : Pth e) → Blk (pathRd {Γ = Γ} d)
+  k-pathRd {Γ = Γ} d = k-∘ (k-navO (pcOf d)) (k-vatP {Γ = Γ} (pvar d) (plug (pcOf d)))
+
+  Lq : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} → (e : Expr Γ Ψ A) → LTm L (Co⁺ Γ (pu e)) (ty A)
   Lq-blk : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} (e : Expr Γ Ψ A) → Blk (Lq e)
   -- ★ D494: an arm, by what it takes (`arm?`); else the whole closure, on the whole argument
   armOf : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A B : Ty m} {π} (f : Expr Γ Ψ (A ⇒[ G.mk-kind G.Many π ] B))
-        → Maybe (Arm f) → ArmD Γ Ψ A B π
+        → Maybe (Arm f) → ArmD Γ (pu f) A B π
   armOf f nothing = armD _ mp-id pj-id _ (Lq f) (Lq-blk f) bev (λ { refl → k-bev })
   armOf _ (just (arm-map (pjl p))) = armD _ _ p _ lid k-id lid (λ _ → k-id)
-  armOf {Γ = Γ} _ (just (arm-comp {Ψ₁ = Ψ} h (pjl p))) =
-    armD _ _ p _ (Lq h ∘l weak {Γ = Γ} (⊑ᵘ-+ˡ Ψ (G.Many *ᵘ zeroUsage)))
-         (k-∘ (Lq-blk h) (k-weak {Γ = Γ} (⊑ᵘ-+ˡ Ψ (G.Many *ᵘ zeroUsage)))) bev (λ { refl → k-bev })
+  armOf {Γ = Γ} (comp' h g) (just (arm-comp h (pjl p))) =
+    armD _ _ p _ (Lq h ∘l weak⁺ {Γ = Γ} (⊑ᵖ-+ˡ (pu h) (pu g)))
+         (k-∘ (Lq-blk h) (k-weak⁺ {Γ = Γ} (⊑ᵖ-+ˡ (pu h) (pu g)))) bev (λ { refl → k-bev })
+  -- a projection of a path is a path; else the projection after the term
+  Lfst : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A B : Ty m} (p : Expr Γ Ψ (A ST.* B)) (md : Maybe (Pth (fst' p)))
+       → LTm L (Co⁺ Γ (orPath md (pu p))) (ty A)
+  k-Lfst : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A B : Ty m} (p : Expr Γ Ψ (A ST.* B)) (md : Maybe (Pth (fst' p)))
+         → Blk (Lfst p md)
+  Lsnd : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A B : Ty m} (p : Expr Γ Ψ (A ST.* B)) (md : Maybe (Pth (snd' p)))
+       → LTm L (Co⁺ Γ (orPath md (pu p))) (ty B)
+  k-Lsnd : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A B : Ty m} (p : Expr Γ Ψ (A ST.* B)) (md : Maybe (Pth (snd' p)))
+         → Blk (Lsnd p md)
+  Lmorph : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A B : Ty m} (mp : Map A B) (x : Expr Γ Ψ A) (md : Maybe (Pth (morph-app mp x)))
+         → LTm L (Co⁺ Γ (orPath md (pu x))) (ty B)
+  k-Lmorph : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A B : Ty m} (mp : Map A B) (x : Expr Γ Ψ A) (md : Maybe (Pth (morph-app mp x)))
+           → Blk (Lmorph mp x md)
   -- a case's scrutinee and the arms' share beside it: read in place (D477), else split off
-  scrutL : ∀ {m n} {Γ : Ctx m n} {Ψs Φ : Usage n} {S : Ty m} (s : Expr Γ Ψs S) → Maybe (Rd s)
-         → LTm L (Co Γ (Ψs +ᵘ Φ)) (Co Γ Φ ⊗t ty S)
-  k-scrutL : ∀ {m n} {Γ : Ctx m n} {Ψs Φ : Usage n} {S : Ty m} (s : Expr Γ Ψs S) (d : Maybe (Rd s))
+  scrutL : ∀ {m n} {Γ : Ctx m n} {Ψs : Usage n} {Φ : PUse Γ} {S : Ty m} (s : Expr Γ Ψs S) → Maybe (Rd s)
+         → LTm L (Co⁺ Γ (pu s +ᵖ Φ)) (Co⁺ Γ Φ ⊗t ty S)
+  k-scrutL : ∀ {m n} {Γ : Ctx m n} {Ψs : Usage n} {Φ : PUse Γ} {S : Ty m} (s : Expr Γ Ψs S) (d : Maybe (Rd s))
            → Blk (scrutL {Γ = Γ} {Φ = Φ} s d)
 
   -- a pair whose first component reads in place (D477): read over the lent context, which
   -- then goes whole to the second (the first still runs first, as in the IR)
   pairL : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (a : Expr Γ Ψ₁ A) (b : Expr Γ Ψ₂ B) → Maybe (Rd a)
-        → LTm L (Co Γ (Ψ₁ +ᵘ Ψ₂)) (ty A ⊗t ty B)
+        → LTm L (Co⁺ Γ (pu a +ᵖ pu b)) (ty A ⊗t ty B)
   k-pairL : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (a : Expr Γ Ψ₁ A) (b : Expr Γ Ψ₂ B) (d : Maybe (Rd a))
           → Blk (pairL {Γ = Γ} a b d)
-  pairL {Γ = Γ} {Ψ₁} {Ψ₂} a b nothing  = (Lq a ⊗l Lq b) ∘l split Γ Ψ₁ Ψ₂
-  pairL {Γ = Γ} {Ψ₁} {Ψ₂} a b (just d) = (lid ⊗l Lq b) ∘l lswap ∘l lentS {Γ = Γ} {Ψ₁} {Ψ₂} d
-  k-pairL {Γ = Γ} {Ψ₁} {Ψ₂} a b nothing  = k-∘ (k-⊗ (Lq-blk a) (Lq-blk b)) (k-split Γ Ψ₁ Ψ₂)
-  k-pairL {Γ = Γ} {Ψ₁} {Ψ₂} a b (just d) = k-∘ (k-⊗ k-id (Lq-blk b)) (k-∘ k-swap (k-lentS {Γ = Γ} {Ψ₁} {Ψ₂} d))
+  pairL {Γ = Γ} a b nothing  = (Lq a ⊗l Lq b) ∘l split⁺ Γ (pu a) (pu b)
+  pairL {Γ = Γ} a b (just d) = (lid ⊗l Lq b) ∘l lswap ∘l lentS {Γ = Γ} {Φ = pu b} {s = a} d
+  k-pairL {Γ = Γ} a b nothing  = k-∘ (k-⊗ (Lq-blk a) (Lq-blk b)) (k-split⁺ Γ (pu a) (pu b))
+  k-pairL {Γ = Γ} a b (just d) = k-∘ (k-⊗ k-id (Lq-blk b)) (k-∘ k-swap (k-lentS {Γ = Γ} {Φ = pu b} {s = a} d))
 
   -- an application's argument as a scrutinee, the function's share beside it:
   -- read in place (D477), else split off
-  scrutA : ∀ {m n} {Γ : Ctx m n} {Φ Ψs : Usage n} {S : Ty m} (s : Expr Γ Ψs S) → Maybe (Rd s)
-         → LTm L (Co Γ (Φ +ᵘ (G.Many *ᵘ Ψs))) (Co Γ Φ ⊗t ty S)
-  k-scrutA : ∀ {m n} {Γ : Ctx m n} {Φ Ψs : Usage n} {S : Ty m} (s : Expr Γ Ψs S) (d : Maybe (Rd s))
+  scrutA : ∀ {m n} {Γ : Ctx m n} {Φ : PUse Γ} {Ψs : Usage n} {S : Ty m} (s : Expr Γ Ψs S) → Maybe (Rd s)
+         → LTm L (Co⁺ Γ (Φ +ᵖ pu s)) (Co⁺ Γ Φ ⊗t ty S)
+  k-scrutA : ∀ {m n} {Γ : Ctx m n} {Φ : PUse Γ} {Ψs : Usage n} {S : Ty m} (s : Expr Γ Ψs S) (d : Maybe (Rd s))
            → Blk (scrutA {Γ = Γ} {Φ = Φ} s d)
-  scrutA {Γ = Γ} {Φ} {Ψs} s nothing  = (lid ⊗l (Lq s ∘l weak {Γ = Γ} (⊑ᵘ-*Many Ψs))) ∘l split Γ Φ (G.Many *ᵘ Ψs)
-  scrutA {Γ = Γ} {Φ} {Ψs} s (just d) =
-    (weak {Γ = Γ} (⊑ᵘ-+ˡ Φ (G.Many *ᵘ Ψs)) ⊗l lid) ∘l lend (bsnd (Rt d (⊑ᵘ-trans (⊑ᵘ-*Many Ψs) (⊑ᵘ-+ʳ Φ (G.Many *ᵘ Ψs))))) ∘l ρl⁻
-  k-scrutA {Γ = Γ} {Φ} {Ψs} s nothing  = k-∘ (k-⊗ k-id (k-∘ (Lq-blk s) (k-weak {Γ = Γ} (⊑ᵘ-*Many Ψs)))) (k-split Γ Φ (G.Many *ᵘ Ψs))
-  k-scrutA {Γ = Γ} {Φ} {Ψs} s (just d) =
-    k-∘ (k-⊗ (k-weak {Γ = Γ} (⊑ᵘ-+ˡ Φ (G.Many *ᵘ Ψs))) k-id) (k-∘ (k-lend (k-snd (k-Rt d (⊑ᵘ-trans (⊑ᵘ-*Many Ψs) (⊑ᵘ-+ʳ Φ (G.Many *ᵘ Ψs)))))) k-ρ⁻)
+  scrutA {Γ = Γ} {Φ} s nothing  = (lid ⊗l Lq s) ∘l split⁺ Γ Φ (pu s)
+  scrutA {Γ = Γ} {Φ} s (just d) =
+    (weak⁺ {Γ = Γ} (⊑ᵖ-+ˡ Φ (pu s)) ⊗l lid) ∘l lend (bsnd (Rt d (⊑ᵖ-+ʳ Φ (pu s)))) ∘l ρl⁻
+  k-scrutA {Γ = Γ} {Φ} s nothing  = k-∘ (k-⊗ k-id (Lq-blk s)) (k-split⁺ Γ Φ (pu s))
+  k-scrutA {Γ = Γ} {Φ} s (just d) =
+    k-∘ (k-⊗ (k-weak⁺ {Γ = Γ} (⊑ᵖ-+ˡ Φ (pu s))) k-id) (k-∘ (k-lend (k-snd (k-Rt d (⊑ᵖ-+ʳ Φ (pu s))))) k-ρ⁻)
 
   -- ★ D481 (B1): an application at `Many`; a case combinator whose arms evaluate
   -- at once is a BRANCH: the argument first, then only the chosen arm built, on
   -- the arms' context distributed (each arm's share kept by `weak`)
   appL : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)) (x : Expr Γ Ψ₂ A)
-       → Maybe (CP f) → LTm L (Co Γ (Ψ₁ +ᵘ (G.Many *ᵘ Ψ₂))) (ty B)
+       → Maybe (CP f) → LTm L (Co⁺ Γ (pu f +ᵖ pu x)) (ty B)
   k-appL : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)) (x : Expr Γ Ψ₂ A)
          (d : Maybe (CP f)) → Blk (appL {Γ = Γ} f x d)
   appR : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)) (x : Expr Γ Ψ₂ A)
-       → Maybe (Pth f) → Maybe (Rd x) → LTm L (Co Γ (Ψ₁ +ᵘ (G.Many *ᵘ Ψ₂))) (ty B)
+       → Maybe (Pth f) → Maybe (Rd x) → LTm L (Co⁺ Γ (pu f +ᵖ pu x)) (ty B)
   k-appR : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)) (x : Expr Γ Ψ₂ A)
          (p : Maybe (Pth f)) (d : Maybe (Rd x)) → Blk (appR {Γ = Γ} f x p d)
   appS : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)) (x : Expr Γ Ψ₂ A)
-       → LTm L (Co Γ (Ψ₁ +ᵘ (G.Many *ᵘ Ψ₂))) (ty B)
+       → LTm L (Co⁺ Γ (pu f +ᵖ pu x)) (ty B)
   k-appS : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)) (x : Expr Γ Ψ₂ A)
          → Blk (appS {Γ = Γ} f x)
-  appL {Γ = Γ} {Ψ₁} {Ψ₂} f x nothing = appR {Γ = Γ} f x (pth? f) (rdx? Ψ₁ Ψ₂ x)
-  appL {Γ = Γ} (copair' {Ψ₁ = Ψf} {Ψ₂ = Ψg} f g) x (just (cp _ _)) =
-    lcase (apω ∘l ((Lq f ∘l weak {Γ = Γ} (⊑ᵘ-+ˡ Ψf Ψg)) ⊗l lid))
-          (apω ∘l ((Lq g ∘l weak {Γ = Γ} (⊑ᵘ-+ʳ Ψf Ψg)) ⊗l lid))
-    ∘l dist ∘l scrutA {Γ = Γ} {Φ = Ψf +ᵘ Ψg} x (rdw? x)
-  k-appL {Γ = Γ} {Ψ₁} {Ψ₂} f x nothing = k-appR {Γ = Γ} f x (pth? f) (rdx? Ψ₁ Ψ₂ x)
-  k-appL {Γ = Γ} (copair' {Ψ₁ = Ψf} {Ψ₂ = Ψg} f g) x (just (cp _ _)) =
-    k-∘ (k-case (k-∘ k-apω (k-⊗ (k-∘ (Lq-blk f) (k-weak {Γ = Γ} (⊑ᵘ-+ˡ Ψf Ψg))) k-id))
-                (k-∘ k-apω (k-⊗ (k-∘ (Lq-blk g) (k-weak {Γ = Γ} (⊑ᵘ-+ʳ Ψf Ψg))) k-id)))
-        (k-∘ k-dist (k-scrutA {Γ = Γ} {Φ = Ψf +ᵘ Ψg} x (rdw? x)))
+  appL {Γ = Γ} f x nothing = appR {Γ = Γ} f x (pth? f) (rdx? (pu f) (pu x) x)
+  appL {Γ = Γ} (copair' f g) x (just (cp _ _)) =
+    lcase (apω ∘l ((Lq f ∘l weak⁺ {Γ = Γ} (⊑ᵖ-+ˡ (pu f) (pu g))) ⊗l lid))
+          (apω ∘l ((Lq g ∘l weak⁺ {Γ = Γ} (⊑ᵖ-+ʳ (pu f) (pu g))) ⊗l lid))
+    ∘l dist ∘l scrutA {Γ = Γ} {Φ = pu f +ᵖ pu g} x (rdw? x)
+  k-appL {Γ = Γ} f x nothing = k-appR {Γ = Γ} f x (pth? f) (rdx? (pu f) (pu x) x)
+  k-appL {Γ = Γ} (copair' f g) x (just (cp _ _)) =
+    k-∘ (k-case (k-∘ k-apω (k-⊗ (k-∘ (Lq-blk f) (k-weak⁺ {Γ = Γ} (⊑ᵖ-+ˡ (pu f) (pu g)))) k-id))
+                (k-∘ k-apω (k-⊗ (k-∘ (Lq-blk g) (k-weak⁺ {Γ = Γ} (⊑ᵖ-+ʳ (pu f) (pu g)))) k-id)))
+        (k-∘ k-dist (k-scrutA {Γ = Γ} {Φ = pu f +ᵖ pu g} x (rdw? x)))
   -- ★ D495: a function read off a path, its argument read in place over the lent
   -- context first (the function evaluates at once, so the order is the IR's),
-  -- then the function's share: a variable both use is lent to the argument, not copied
-  appR {Γ = Γ} {Ψ₁} {Ψ₂} f x (just p) (just d) = apω ∘l (Lq f ⊗l lid) ∘l scrutA {Γ = Γ} {Φ = Ψ₁} x (just d)
-  appR {Γ = Γ} {Ψ₁} {Ψ₂} f x (just p) nothing = appS {Γ = Γ} f x
-  appR {Γ = Γ} {Ψ₁} {Ψ₂} f x nothing  md      = appS {Γ = Γ} f x
-  k-appR {Γ = Γ} {Ψ₁} {Ψ₂} f x (just p) (just d) = k-∘ k-apω (k-∘ (k-⊗ (Lq-blk f) k-id) (k-scrutA {Γ = Γ} {Φ = Ψ₁} x (just d)))
-  k-appR {Γ = Γ} {Ψ₁} {Ψ₂} f x (just p) nothing = k-appS {Γ = Γ} f x
-  k-appR {Γ = Γ} {Ψ₁} {Ψ₂} f x nothing  md      = k-appS {Γ = Γ} f x
-  -- the application as the IR has it: the context split
-  appS {Γ = Γ} {Ψ₁} {Ψ₂} f x = apω ∘l (Lq f ⊗l (Lq x ∘l weak {Γ = Γ} (⊑ᵘ-*Many Ψ₂))) ∘l split Γ Ψ₁ (G.Many *ᵘ Ψ₂)
-  k-appS {Γ = Γ} {Ψ₁} {Ψ₂} f x =
-    k-∘ k-apω (k-∘ (k-⊗ (Lq-blk f) (k-∘ (Lq-blk x) (k-weak {Γ = Γ} (⊑ᵘ-*Many Ψ₂)))) (k-split Γ Ψ₁ (G.Many *ᵘ Ψ₂)))
+  -- then the function's share: a part both use is lent to the argument, not copied
+  appR {Γ = Γ} f x (just p) (just d) = apω ∘l (Lq f ⊗l lid) ∘l scrutA {Γ = Γ} {Φ = pu f} x (just d)
+  appR {Γ = Γ} f x (just p) nothing  = appS {Γ = Γ} f x
+  appR {Γ = Γ} f x nothing  md       = appS {Γ = Γ} f x
+  k-appR {Γ = Γ} f x (just p) (just d) = k-∘ k-apω (k-∘ (k-⊗ (Lq-blk f) k-id) (k-scrutA {Γ = Γ} {Φ = pu f} x (just d)))
+  k-appR {Γ = Γ} f x (just p) nothing  = k-appS {Γ = Γ} f x
+  k-appR {Γ = Γ} f x nothing  md       = k-appS {Γ = Γ} f x
+  -- the application as the IR has it: the context split (by parts)
+  appS {Γ = Γ} f x = apω ∘l (Lq f ⊗l Lq x) ∘l split⁺ Γ (pu f) (pu x)
+  k-appS {Γ = Γ} f x = k-∘ k-apω (k-∘ (k-⊗ (Lq-blk f) (Lq-blk x)) (k-split⁺ Γ (pu f) (pu x)))
 
-  scrutL {Γ = Γ} {Ψs} {Φ} s nothing  = (lid ⊗l Lq s) ∘l lswap ∘l split Γ Ψs Φ
-  scrutL {Γ = Γ} {Ψs} {Φ} s (just d) = lentS {Γ = Γ} {Ψs} {Φ} d
-  k-scrutL {Γ = Γ} {Ψs} {Φ} s nothing  = k-∘ (k-⊗ k-id (Lq-blk s)) (k-∘ k-swap (k-split Γ Ψs Φ))
-  k-scrutL {Γ = Γ} {Ψs} {Φ} s (just d) = k-lentS {Γ = Γ} {Ψs} {Φ} d
+  scrutL {Γ = Γ} {Φ = Φ} s nothing  = (lid ⊗l Lq s) ∘l lswap ∘l split⁺ Γ (pu s) Φ
+  scrutL {Γ = Γ} {Φ = Φ} s (just d) = lentS {Γ = Γ} {Φ = Φ} {s = s} d
+  k-scrutL {Γ = Γ} {Φ = Φ} s nothing  = k-∘ (k-⊗ k-id (Lq-blk s)) (k-∘ k-swap (k-split⁺ Γ (pu s) Φ))
+  k-scrutL {Γ = Γ} {Φ = Φ} s (just d) = k-lentS {Γ = Γ} {Φ = Φ} {s = s} d
 
+  Lfst p (just d) = pathRd d
+  Lfst p nothing  = pfstT ∘l Lq p
+  k-Lfst p (just d) = k-pathRd d
+  k-Lfst p nothing  = k-∘ k-pfstT (Lq-blk p)
+  Lsnd p (just d) = pathRd d
+  Lsnd p nothing  = dropl ∘l Lq p
+  k-Lsnd p (just d) = k-pathRd d
+  k-Lsnd p nothing  = k-∘ k-dropl (Lq-blk p)
+  Lmorph mp x (just d) = pathRd d
+  Lmorph mp x nothing  = mapT mp ∘l Lq x
+  k-Lmorph mp x (just d) = k-pathRd d
+  k-Lmorph mp x nothing  = k-∘ (k-mapT mp) (Lq-blk x)
 
-  Lq {Γ = Γ} (var i) = var-at {Γ = Γ} i
-  -- a lambda: a closure over the variables its body uses; an unused argument
-  -- is dropped on entry
-  Lq (lam {q' = G.Zero} {π = π} G.Zero _ e) = clo π (Lq e ∘l ρl ∘l (lid ⊗l drop)) (k-∘ (Lq-blk e) (k-∘ k-ρ (k-⊗ k-id k-drop)))
-  Lq (lam {q' = G.Zero} {π = π} G.One  _ e) = clo π (Lq e ∘l ρl ∘l (lid ⊗l drop)) (k-∘ (Lq-blk e) (k-∘ k-ρ (k-⊗ k-id k-drop)))
-  Lq (lam {q' = G.Zero} {π = π} G.Many _ e) = clo π (Lq e ∘l ρl ∘l (lid ⊗l drop)) (k-∘ (Lq-blk e) (k-∘ k-ρ (k-⊗ k-id k-drop)))
-  Lq (lam {q' = G.One}  {π = π} G.One  _ e) = lamOr π (Lq e) (Lq-blk e) (rdl? e) (λ d → Rt d (⊑ᵘ-refl _)) (λ d → k-Rt d (⊑ᵘ-refl _))
-  Lq (lam {q' = G.One}  {π = π} G.Many _ e) = lamOr π (Lq e) (Lq-blk e) (rdl? e) (λ d → Rt d (⊑ᵘ-refl _)) (λ d → k-Rt d (⊑ᵘ-refl _))
-  Lq (lam {q' = G.Many} {π = π} G.Many _ e) = lamOr π (Lq e) (Lq-blk e) (rdl? e) (λ d → Rt d (⊑ᵘ-refl _)) (λ d → k-Rt d (⊑ᵘ-refl _))
-  -- an application: the context SPLIT between the function and the argument
-  Lq {Γ = Γ} (app {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} {q = G.Zero} f x) =
-    castΦ {Γ = Γ} (sym (erase-arg-usage Ψ₁ Ψ₂)) (apω ∘l (Lq f ⊗l lid) ∘l ρl⁻)
-  Lq {Γ = Γ} (app {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} {q = G.One} f x) =
-    apω ∘l (Lq f ⊗l (Lq x ∘l weak {Γ = Γ} (⊑ᵘ-*One Ψ₂))) ∘l split Γ Ψ₁ (G.One *ᵘ Ψ₂)
+  Lq {Γ = Γ} (var i) = vatP {Γ = Γ} i whole
+  -- a lambda: a closure over the parts of the variables its body reaches; the
+  -- argument cut to the parts the body reaches on entry
+  Lq {Γ = Γ} (lam {q' = G.Zero} {π = π} G.Zero _ e) = clo π (Lq e ∘l bind0 {Γ = Γ} (pu e) (PU.agree-hd0 (agree e)) ∘l ρl ∘l (lid ⊗l drop)) (k-∘ (Lq-blk e) (k-∘ (k-bind0 {Γ = Γ} (pu e) (PU.agree-hd0 (agree e))) (k-∘ k-ρ (k-⊗ k-id k-drop))))
+  Lq {Γ = Γ} (lam {q' = G.Zero} {π = π} G.One  _ e) = clo π (Lq e ∘l bind0 {Γ = Γ} (pu e) (PU.agree-hd0 (agree e)) ∘l ρl ∘l (lid ⊗l drop)) (k-∘ (Lq-blk e) (k-∘ (k-bind0 {Γ = Γ} (pu e) (PU.agree-hd0 (agree e))) (k-∘ k-ρ (k-⊗ k-id k-drop))))
+  Lq {Γ = Γ} (lam {q' = G.Zero} {π = π} G.Many _ e) = clo π (Lq e ∘l bind0 {Γ = Γ} (pu e) (PU.agree-hd0 (agree e)) ∘l ρl ∘l (lid ⊗l drop)) (k-∘ (Lq-blk e) (k-∘ (k-bind0 {Γ = Γ} (pu e) (PU.agree-hd0 (agree e))) (k-∘ k-ρ (k-⊗ k-id k-drop))))
+  Lq {Γ = Γ} (lam {q' = G.One}  {π = π} G.One  _ e) =
+    lamOr π (Lq e ∘l bindP {Γ = Γ} (pu e)) (k-∘ (Lq-blk e) (k-bindP {Γ = Γ} (pu e))) (rdl? (tlP (pu e)) e)
+          (λ d → Rt d (⊑ᵖ-hdw (pu e))) (λ d → k-Rt d (⊑ᵖ-hdw (pu e)))
+  Lq {Γ = Γ} (lam {q' = G.One}  {π = π} G.Many _ e) =
+    lamOr π (Lq e ∘l bindP {Γ = Γ} (pu e)) (k-∘ (Lq-blk e) (k-bindP {Γ = Γ} (pu e))) (rdl? (tlP (pu e)) e)
+          (λ d → Rt d (⊑ᵖ-hdw (pu e))) (λ d → k-Rt d (⊑ᵖ-hdw (pu e)))
+  Lq {Γ = Γ} (lam {q' = G.Many} {π = π} G.Many _ e) =
+    lamOr π (Lq e ∘l bindP {Γ = Γ} (pu e)) (k-∘ (Lq-blk e) (k-bindP {Γ = Γ} (pu e))) (rdl? (tlP (pu e)) e)
+          (λ d → Rt d (⊑ᵖ-hdw (pu e))) (λ d → k-Rt d (⊑ᵖ-hdw (pu e)))
+  -- an application: the context SPLIT between the function and the argument, by parts
+  Lq (app {q = G.Zero} f x) = apω ∘l (Lq f ⊗l lid) ∘l ρl⁻
+  Lq {Γ = Γ} (app {q = G.One} f x) = apω ∘l (Lq f ⊗l Lq x) ∘l split⁺ Γ (pu f) (pu x)
   Lq {Γ = Γ} (app {q = G.Many} f x) = appL {Γ = Γ} f x (cp? f)
   -- an effectful application, suspended: a closure on `tt` that applies
-  Lq {Γ = Γ} (effApp {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} {q = G.Zero} {π = π} f x) =
-    castΦ {Γ = Γ} (sym (erase-arg-usage Ψ₁ Ψ₂))
-      (llamωᶜ ((apω ∘l (Lq f ⊗l lid) ∘l ρl⁻) ∘l ρl)
-             (gdB π (λ { refl → k-∘ (k-∘ k-apω (k-∘ (k-⊗ (Lq-blk f) k-id) k-ρ⁻)) k-ρ })))
-  Lq {Γ = Γ} (effApp {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} {q = G.One} {π = π} f x) =
-    llamωᶜ ((apω ∘l (Lq f ⊗l (Lq x ∘l weak {Γ = Γ} (⊑ᵘ-*One Ψ₂))) ∘l split Γ Ψ₁ (G.One *ᵘ Ψ₂)) ∘l ρl)
-          (gdB π (λ { refl → k-∘ (k-∘ k-apω (k-∘ (k-⊗ (Lq-blk f) (k-∘ (Lq-blk x) (k-weak {Γ = Γ} (⊑ᵘ-*One Ψ₂))))
-                                                    (k-split Γ Ψ₁ (G.One *ᵘ Ψ₂)))) k-ρ }))
-  Lq {Γ = Γ} (effApp {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} {q = G.Many} {π = π} f x) =
-    llamωᶜ ((apω ∘l (Lq f ⊗l (Lq x ∘l weak {Γ = Γ} (⊑ᵘ-*Many Ψ₂))) ∘l split Γ Ψ₁ (G.Many *ᵘ Ψ₂)) ∘l ρl)
-          (gdB π (λ { refl → k-∘ (k-∘ k-apω (k-∘ (k-⊗ (Lq-blk f) (k-∘ (Lq-blk x) (k-weak {Γ = Γ} (⊑ᵘ-*Many Ψ₂))))
-                                                    (k-split Γ Ψ₁ (G.Many *ᵘ Ψ₂)))) k-ρ }))
+  Lq (effApp {q = G.Zero} {π = π} f x) =
+    llamωᶜ ((apω ∘l (Lq f ⊗l lid) ∘l ρl⁻) ∘l ρl)
+           (gdB π (λ { refl → k-∘ (k-∘ k-apω (k-∘ (k-⊗ (Lq-blk f) k-id) k-ρ⁻)) k-ρ }))
+  Lq {Γ = Γ} (effApp {q = G.One} {π = π} f x) =
+    llamωᶜ ((apω ∘l (Lq f ⊗l Lq x) ∘l split⁺ Γ (pu f) (pu x)) ∘l ρl)
+           (gdB π (λ { refl → k-∘ (k-∘ k-apω (k-∘ (k-⊗ (Lq-blk f) (Lq-blk x)) (k-split⁺ Γ (pu f) (pu x)))) k-ρ }))
+  Lq {Γ = Γ} (effApp {q = G.Many} {π = π} f x) =
+    llamωᶜ ((apω ∘l (Lq f ⊗l Lq x) ∘l split⁺ Γ (pu f) (pu x)) ∘l ρl)
+           (gdB π (λ { refl → k-∘ (k-∘ k-apω (k-∘ (k-⊗ (Lq-blk f) (Lq-blk x)) (k-split⁺ Γ (pu f) (pu x)))) k-ρ }))
   Lq {Γ = Γ} (pair a b) = pairL {Γ = Γ} a b (rdw? a)
-  Lq (fst' p) = (ρl ∘l (lid ⊗l drop)) ∘l Lq p
-  Lq (snd' p) = dropl ∘l Lq p
+  Lq (fst' p) = Lfst p (pth? (fst' p))
+  Lq (snd' p) = Lsnd p (pth? (snd' p))
   Lq (inl' a) = linl ∘l Lq a
   Lq (inr' b) = linr ∘l Lq b
   -- a case: the scrutinee's share split off, the arms' context distributed
-  Lq {Γ = Γ} (case' {Ψs = Ψs} {Ψₗ = Ψₗ} {Ψᵣ = Ψᵣ} {qℓ = qℓ} {qr = qr} {A = A} {B = B} s l r) =
-    lcase (Lq l ∘l bindL {Γ = Γ} {A = A} qℓ ∘l (weak {Γ = Γ} (⊑ᵘ-⊔ˡ Ψₗ Ψᵣ) ⊗l lid))
-          (Lq r ∘l bindL {Γ = Γ} {A = B} qr ∘l (weak {Γ = Γ} (⊑ᵘ-⊔ʳ Ψₗ Ψᵣ) ⊗l lid))
-    ∘l dist ∘l scrutL {Γ = Γ} {Φ = Ψₗ ⊔ᵘ Ψᵣ} s (rdw? s)
+  Lq {Γ = Γ} (case' s l r) =
+    lcase (Lq l ∘l bindP {Γ = Γ} (pu l) ∘l (weak⁺ {Γ = Γ} (⊑ᵖ-+ˡ (tlP (pu l)) (tlP (pu r))) ⊗l lid))
+          (Lq r ∘l bindP {Γ = Γ} (pu r) ∘l (weak⁺ {Γ = Γ} (⊑ᵖ-+ʳ (tlP (pu l)) (tlP (pu r))) ⊗l lid))
+    ∘l dist ∘l scrutL {Γ = Γ} {Φ = tlP (pu l) +ᵖ tlP (pu r)} s (rdw? s)
   Lq unit = drop
   Lq (absurd v) = lzero ∘l Lq v
-  -- a let: an erased binding is never evaluated
-  Lq {Γ = Γ} (let' {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} {q = G.Zero} e1 e2) =
-    castΦ {Γ = Γ} (sym (erase-arg-usage Ψ₂ Ψ₁)) (Lq e2)
-  Lq {Γ = Γ} (let' {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} {q = G.One} {A = A} e1 e2) =
-    Lq e2 ∘l bindL {Γ = Γ} {A = A} G.One ∘l (lid ⊗l (Lq e1 ∘l weak {Γ = Γ} (⊑ᵘ-*One Ψ₁))) ∘l split Γ Ψ₂ (G.One *ᵘ Ψ₁)
-  Lq {Γ = Γ} (let' {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} {q = G.Many} {A = A} e1 e2) =
-    Lq e2 ∘l bindL {Γ = Γ} {A = A} G.Many ∘l (lid ⊗l (Lq e1 ∘l weak {Γ = Γ} (⊑ᵘ-*Many Ψ₁))) ∘l split Γ Ψ₂ (G.Many *ᵘ Ψ₁)
+  -- a let: an erased binding is never evaluated (and its binder has no slot)
+  Lq {Γ = Γ} (let' {q = G.Zero} e1 e2) = Lq e2 ∘l bind0 {Γ = Γ} (pu e2) (PU.agree-hd0 (agree e2))
+  Lq {Γ = Γ} (let' {q = G.One} e1 e2) =
+    Lq e2 ∘l bindP {Γ = Γ} (pu e2) ∘l (lid ⊗l Lq e1) ∘l split⁺ Γ (tlP (pu e2)) (pu e1)
+  Lq {Γ = Γ} (let' {q = G.Many} e1 e2) =
+    Lq e2 ∘l bindP {Γ = Γ} (pu e2) ∘l (lid ⊗l Lq e1) ∘l split⁺ Γ (tlP (pu e2)) (pu e1)
   Lq (int n) = lconst {b = int} n ∘l drop
   Lq (float d) = lconst {b = float} d ∘l drop
   Lq (num h o e) = numL h o ∘l Lq e
@@ -995,74 +1320,74 @@ module _ {L : Cx} (rs : Rs L) where
   Lq (sigOp {A = A} name c) = cast refl (cong ⟪_⟫ (sym (⌊wk₀⌋ A))) (sigL A name c ∘l drop)
   Lq {A = A} (closure name) = refL rs A (bare name) ∘l drop
   Lq {A = A} (poly name _) = refL rs A (bare name) ∘l drop
-  Lq (closed e) = Lq e ∘l drop
+  Lq {m = m} (closed e) = atEmpty {m = m} (pu e) (Lq e) ∘l drop
   Lq (lift-morphism {π = π} mp) = clo π (mapT mp ∘l dropl) (k-∘ (k-mapT mp) k-dropl)
-  Lq {Γ = Γ} (morph-app {Ψ = Ψ} mp x) =
-    mapT mp ∘l Lq x ∘l weak {Γ = Γ} (⊑ᵘ-trans (⊑ᵘ-*Many Ψ) (⊑ᵘ-+ʳ zeroUsage (G.Many *ᵘ Ψ)))
+  Lq (morph-app mp x) = Lmorph mp x (mpath? mp (pth? x))
   -- the combinators: closures over the closures they combine
   -- (plan 0.157 S2, D480 amended: a combinator's body READS the closures it holds —
   -- `llamω`, applied lent with `bev` — so a lent call of it copies nothing)
-  Lq {Γ = Γ} (comp' {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} {π = π} f g) =
+  Lq {Γ = Γ} (comp' {π = π} f g) =
     llamω (bfst bev ∘l bsnd bev) (gdL π (λ { refl → k-∘ (k-fst k-bev) (k-snd k-bev) }))
-    ∘l (Lq f ⊗l (Lq g ∘l weak {Γ = Γ} (⊑ᵘ-*Many Ψ₂))) ∘l split Γ Ψ₁ (G.Many *ᵘ Ψ₂)
-  Lq {Γ = Γ} (copair' {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} {π = π} f g) =
+    ∘l (Lq f ⊗l Lq g) ∘l split⁺ Γ (pu f) (pu g)
+  Lq {Γ = Γ} (copair' {π = π} f g) =
     llamω (lcase (bfst bev) (bsnd bev)) (gdL π (λ { refl → k-case (k-fst k-bev) (k-snd k-bev) }))
-    ∘l (Lq f ⊗l Lq g) ∘l split Γ Ψ₁ Ψ₂
+    ∘l (Lq f ⊗l Lq g) ∘l split⁺ Γ (pu f) (pu g)
   -- ★ D494: the fork, by what its arms take of the argument
-  Lq {Γ = Γ} (fork' {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} {π = π} f g) =
-    forkL π (armOf f (arm? f)) (armOf g (arm? g)) ∘l split Γ Ψ₁ Ψ₂
+  Lq {Γ = Γ} (fork' {π = π} f g) =
+    forkL π (armOf f (arm? f)) (armOf g (arm? g)) ∘l split⁺ Γ (pu f) (pu g)
   Lq (curry' {π₀ = π₀} {π = π} f) =
     clo π₀ (llamωᶜ (apω ∘l lassoc) (gdB π (λ { refl → k-∘ k-apω k-assoc }))) k-lamωᶜ
     ∘l Lq f
   -- the fold: the algebra LENT to every layer, no copy per layer (the closure reads it: `llamω`)
-  Lq {Γ = Γ} (cata {Ψ = Ψ} {F = F} {A = A} {π = π} wfF alg) =
+  Lq (cata {F = F} {A = A} {π = π} wfF alg) =
     llamω (lcata (lf (I.eraseF F)) (cast (layerEq F wfF A) refl bev))
           (gdL π (λ { refl → k-cata (k-cast (layerEq F wfF A) refl k-bev) }))
-    ∘l Lq alg ∘l weak {Γ = Γ} (⊑ᵘ-*Many Ψ)
+    ∘l Lq alg
   -- the unfold: the coalgebra and the seed, a ν
-  Lq {Γ = Γ} (ana {Ψ = Ψ} {F = F} {A = A} {π₀ = π₀} wfF coalg) =
+  Lq (ana {F = F} {A = A} {π₀ = π₀} wfF coalg) =
     clo π₀ (lunf ∘l (cast refl (cong (Fn many act (ty A)) (layerEq F wfF A)) lid ⊗l lid))
            (k-∘ k-unf (k-⊗ (k-cast refl (cong (Fn many act (ty A)) (layerEq F wfF A)) k-id) k-id))
-    ∘l Lq coalg ∘l weak {Γ = Γ} (⊑ᵘ-*Many Ψ)
+    ∘l Lq coalg
   -- the loop: the round LENT to every round
-  Lq {Γ = Γ} (loop {Ψ = Ψ} round) =
+  Lq (loop round) =
     llamω (liter bev k-bev) tt
-    ∘l Lq round ∘l weak {Γ = Γ} (⊑ᵘ-*Many Ψ)
+    ∘l Lq round
 
-  Lq-blk {Γ = Γ} (var i) = k-var-at {Γ = Γ} i
+  Lq-blk {Γ = Γ} (var i) = k-vatP {Γ = Γ} i whole
   Lq-blk (lam {q' = G.Zero} G.Zero _ e) = k-lamωᶜ
   Lq-blk (lam {q' = G.Zero} G.One  _ e) = k-lamωᶜ
   Lq-blk (lam {q' = G.Zero} G.Many _ e) = k-lamωᶜ
-  Lq-blk (lam {q' = G.One}  {π = π} G.One  _ e) = k-lamOr π (Lq e) (Lq-blk e) (rdl? e) (λ d → Rt d (⊑ᵘ-refl _)) (λ d → k-Rt d (⊑ᵘ-refl _))
-  Lq-blk (lam {q' = G.One}  {π = π} G.Many _ e) = k-lamOr π (Lq e) (Lq-blk e) (rdl? e) (λ d → Rt d (⊑ᵘ-refl _)) (λ d → k-Rt d (⊑ᵘ-refl _))
-  Lq-blk (lam {q' = G.Many} {π = π} G.Many _ e) = k-lamOr π (Lq e) (Lq-blk e) (rdl? e) (λ d → Rt d (⊑ᵘ-refl _)) (λ d → k-Rt d (⊑ᵘ-refl _))
-  Lq-blk {Γ = Γ} (app {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} {q = G.Zero} f x) =
-    k-castΦ {Γ = Γ} (sym (erase-arg-usage Ψ₁ Ψ₂)) (k-∘ k-apω (k-∘ (k-⊗ (Lq-blk f) k-id) k-ρ⁻))
-  Lq-blk {Γ = Γ} (app {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} {q = G.One} f x) =
-    k-∘ k-apω (k-∘ (k-⊗ (Lq-blk f) (k-∘ (Lq-blk x) (k-weak {Γ = Γ} (⊑ᵘ-*One Ψ₂)))) (k-split Γ Ψ₁ (G.One *ᵘ Ψ₂)))
+  Lq-blk {Γ = Γ} (lam {q' = G.One}  {π = π} G.One  _ e) =
+    k-lamOr π (Lq e ∘l bindP {Γ = Γ} (pu e)) (k-∘ (Lq-blk e) (k-bindP {Γ = Γ} (pu e))) (rdl? (tlP (pu e)) e)
+            (λ d → Rt d (⊑ᵖ-hdw (pu e))) (λ d → k-Rt d (⊑ᵖ-hdw (pu e)))
+  Lq-blk {Γ = Γ} (lam {q' = G.One}  {π = π} G.Many _ e) =
+    k-lamOr π (Lq e ∘l bindP {Γ = Γ} (pu e)) (k-∘ (Lq-blk e) (k-bindP {Γ = Γ} (pu e))) (rdl? (tlP (pu e)) e)
+            (λ d → Rt d (⊑ᵖ-hdw (pu e))) (λ d → k-Rt d (⊑ᵖ-hdw (pu e)))
+  Lq-blk {Γ = Γ} (lam {q' = G.Many} {π = π} G.Many _ e) =
+    k-lamOr π (Lq e ∘l bindP {Γ = Γ} (pu e)) (k-∘ (Lq-blk e) (k-bindP {Γ = Γ} (pu e))) (rdl? (tlP (pu e)) e)
+            (λ d → Rt d (⊑ᵖ-hdw (pu e))) (λ d → k-Rt d (⊑ᵖ-hdw (pu e)))
+  Lq-blk (app {q = G.Zero} f x) = k-∘ k-apω (k-∘ (k-⊗ (Lq-blk f) k-id) k-ρ⁻)
+  Lq-blk {Γ = Γ} (app {q = G.One} f x) = k-∘ k-apω (k-∘ (k-⊗ (Lq-blk f) (Lq-blk x)) (k-split⁺ Γ (pu f) (pu x)))
   Lq-blk {Γ = Γ} (app {q = G.Many} f x) = k-appL {Γ = Γ} f x (cp? f)
-  Lq-blk {Γ = Γ} (effApp {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} {q = G.Zero} f x) = k-castΦ {Γ = Γ} (sym (erase-arg-usage Ψ₁ Ψ₂)) k-lamωᶜ
+  Lq-blk (effApp {q = G.Zero} f x) = k-lamωᶜ
   Lq-blk (effApp {q = G.One} f x) = k-lamωᶜ
   Lq-blk (effApp {q = G.Many} f x) = k-lamωᶜ
   Lq-blk {Γ = Γ} (pair a b) = k-pairL {Γ = Γ} a b (rdw? a)
-  Lq-blk (fst' p) = k-∘ (k-∘ k-ρ (k-⊗ k-id k-drop)) (Lq-blk p)
-  Lq-blk (snd' p) = k-∘ k-dropl (Lq-blk p)
+  Lq-blk (fst' p) = k-Lfst p (pth? (fst' p))
+  Lq-blk (snd' p) = k-Lsnd p (pth? (snd' p))
   Lq-blk (inl' a) = k-∘ k-inl (Lq-blk a)
   Lq-blk (inr' b) = k-∘ k-inr (Lq-blk b)
-  Lq-blk {Γ = Γ} (case' {Ψs = Ψs} {Ψₗ = Ψₗ} {Ψᵣ = Ψᵣ} {qℓ = qℓ} {qr = qr} {A = A} {B = B} s l r) =
-    k-∘ (k-case (k-∘ (Lq-blk l) (k-∘ (k-bindL {Γ = Γ} {A = A} qℓ) (k-⊗ (k-weak {Γ = Γ} (⊑ᵘ-⊔ˡ Ψₗ Ψᵣ)) k-id)))
-                (k-∘ (Lq-blk r) (k-∘ (k-bindL {Γ = Γ} {A = B} qr) (k-⊗ (k-weak {Γ = Γ} (⊑ᵘ-⊔ʳ Ψₗ Ψᵣ)) k-id))))
-        (k-∘ k-dist (k-scrutL {Γ = Γ} {Φ = Ψₗ ⊔ᵘ Ψᵣ} s (rdw? s)))
+  Lq-blk {Γ = Γ} (case' s l r) =
+    k-∘ (k-case (k-∘ (Lq-blk l) (k-∘ (k-bindP {Γ = Γ} (pu l)) (k-⊗ (k-weak⁺ {Γ = Γ} (⊑ᵖ-+ˡ (tlP (pu l)) (tlP (pu r)))) k-id)))
+                (k-∘ (Lq-blk r) (k-∘ (k-bindP {Γ = Γ} (pu r)) (k-⊗ (k-weak⁺ {Γ = Γ} (⊑ᵖ-+ʳ (tlP (pu l)) (tlP (pu r)))) k-id))))
+        (k-∘ k-dist (k-scrutL {Γ = Γ} {Φ = tlP (pu l) +ᵖ tlP (pu r)} s (rdw? s)))
   Lq-blk unit = k-drop
   Lq-blk (absurd v) = k-∘ k-zero (Lq-blk v)
-  Lq-blk {Γ = Γ} (let' {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} {q = G.Zero} e1 e2) =
-    k-castΦ {Γ = Γ} (sym (erase-arg-usage Ψ₂ Ψ₁)) (Lq-blk e2)
-  Lq-blk {Γ = Γ} (let' {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} {q = G.One} {A = A} e1 e2) =
-    k-∘ (Lq-blk e2) (k-∘ (k-bindL {Γ = Γ} {A = A} G.One)
-      (k-∘ (k-⊗ k-id (k-∘ (Lq-blk e1) (k-weak {Γ = Γ} (⊑ᵘ-*One Ψ₁)))) (k-split Γ Ψ₂ (G.One *ᵘ Ψ₁))))
-  Lq-blk {Γ = Γ} (let' {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} {q = G.Many} {A = A} e1 e2) =
-    k-∘ (Lq-blk e2) (k-∘ (k-bindL {Γ = Γ} {A = A} G.Many)
-      (k-∘ (k-⊗ k-id (k-∘ (Lq-blk e1) (k-weak {Γ = Γ} (⊑ᵘ-*Many Ψ₁)))) (k-split Γ Ψ₂ (G.Many *ᵘ Ψ₁))))
+  Lq-blk {Γ = Γ} (let' {q = G.Zero} e1 e2) = k-∘ (Lq-blk e2) (k-bind0 {Γ = Γ} (pu e2) (PU.agree-hd0 (agree e2)))
+  Lq-blk {Γ = Γ} (let' {q = G.One} e1 e2) =
+    k-∘ (Lq-blk e2) (k-∘ (k-bindP {Γ = Γ} (pu e2)) (k-∘ (k-⊗ k-id (Lq-blk e1)) (k-split⁺ Γ (tlP (pu e2)) (pu e1))))
+  Lq-blk {Γ = Γ} (let' {q = G.Many} e1 e2) =
+    k-∘ (Lq-blk e2) (k-∘ (k-bindP {Γ = Γ} (pu e2)) (k-∘ (k-⊗ k-id (Lq-blk e1)) (k-split⁺ Γ (tlP (pu e2)) (pu e1))))
   Lq-blk (int n) = k-∘ k-const k-drop
   Lq-blk (float d) = k-∘ k-const k-drop
   Lq-blk (num h o e) = k-∘ (k-numL h o) (Lq-blk e)
@@ -1070,16 +1395,14 @@ module _ {L : Cx} (rs : Rs L) where
   Lq-blk (sigOp {A = A} name c) = k-cast refl (cong ⟪_⟫ (sym (⌊wk₀⌋ A))) (k-∘ (k-sigL A name c) k-drop)
   Lq-blk {A = A} (closure name) = k-∘ (k-refL rs A (bare name)) k-drop
   Lq-blk {A = A} (poly name _) = k-∘ (k-refL rs A (bare name)) k-drop
-  Lq-blk (closed e) = k-∘ (Lq-blk e) k-drop
+  Lq-blk {m = m} (closed e) = k-∘ (k-atEmpty {m = m} (pu e) (Lq-blk e)) k-drop
   Lq-blk (lift-morphism mp) = k-lamωᶜ
-  Lq-blk {Γ = Γ} (morph-app {Ψ = Ψ} mp x) =
-    k-∘ (k-mapT mp) (k-∘ (Lq-blk x) (k-weak {Γ = Γ} (⊑ᵘ-trans (⊑ᵘ-*Many Ψ) (⊑ᵘ-+ʳ zeroUsage (G.Many *ᵘ Ψ)))))
-  Lq-blk {Γ = Γ} (comp' {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} f g) =
-    k-∘ k-lamω (k-∘ (k-⊗ (Lq-blk f) (k-∘ (Lq-blk g) (k-weak {Γ = Γ} (⊑ᵘ-*Many Ψ₂)))) (k-split Γ Ψ₁ (G.Many *ᵘ Ψ₂)))
-  Lq-blk {Γ = Γ} (copair' {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} f g) = k-∘ k-lamω (k-∘ (k-⊗ (Lq-blk f) (Lq-blk g)) (k-split Γ Ψ₁ Ψ₂))
-  Lq-blk {Γ = Γ} (fork' {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} {π = π} f g) =
-    k-∘ (k-forkL π (armOf f (arm? f)) (armOf g (arm? g))) (k-split Γ Ψ₁ Ψ₂)
+  Lq-blk (morph-app mp x) = k-Lmorph mp x (mpath? mp (pth? x))
+  Lq-blk {Γ = Γ} (comp' f g) = k-∘ k-lamω (k-∘ (k-⊗ (Lq-blk f) (Lq-blk g)) (k-split⁺ Γ (pu f) (pu g)))
+  Lq-blk {Γ = Γ} (copair' f g) = k-∘ k-lamω (k-∘ (k-⊗ (Lq-blk f) (Lq-blk g)) (k-split⁺ Γ (pu f) (pu g)))
+  Lq-blk {Γ = Γ} (fork' {π = π} f g) =
+    k-∘ (k-forkL π (armOf f (arm? f)) (armOf g (arm? g))) (k-split⁺ Γ (pu f) (pu g))
   Lq-blk (curry' f) = k-∘ k-lamωᶜ (Lq-blk f)
-  Lq-blk {Γ = Γ} (cata {Ψ = Ψ} wfF alg) = k-∘ k-lamω (k-∘ (Lq-blk alg) (k-weak {Γ = Γ} (⊑ᵘ-*Many Ψ)))
-  Lq-blk {Γ = Γ} (ana {Ψ = Ψ} wfF coalg) = k-∘ k-lamωᶜ (k-∘ (Lq-blk coalg) (k-weak {Γ = Γ} (⊑ᵘ-*Many Ψ)))
-  Lq-blk {Γ = Γ} (loop {Ψ = Ψ} round) = k-∘ k-lamω (k-∘ (Lq-blk round) (k-weak {Γ = Γ} (⊑ᵘ-*Many Ψ)))
+  Lq-blk (cata wfF alg) = k-∘ k-lamω (Lq-blk alg)
+  Lq-blk (ana wfF coalg) = k-∘ k-lamωᶜ (Lq-blk coalg)
+  Lq-blk (loop round) = k-∘ k-lamω (Lq-blk round)

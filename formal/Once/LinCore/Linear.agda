@@ -45,7 +45,8 @@ open import Once.LinCore.Core fmt using (LTy; Fn; many; One; Nu)
 open import Once.LinCore.CopyFree fmt using (coCopies)
 open import Once.LinCore.FromIR fmt using (grade)
 open import Once.LinCore.FromExpr fmt
-  using (ty; flat?; used?; capCells?; rdl?; rdw?; rdx?; pth?; cp?; CP; cp; arm?; Arm; arm-map; arm-comp; PjL; pjl; IsPj; pj-id; pj-fst; pj-snd)
+  using (ty; flat?; rdl?; rdw?; rdx?; pth?; cp?; CP; cp; arm?; Arm; arm-map; arm-comp; PjL; pjl; IsPj; pj-id; pj-fst; pj-snd; pu; ovl?)
+open import Once.LinCore.PathUse using (PUse; []; _∷_; rt; tlP; _+ᵖ_)
 
 ------------------------------------------------------------------------
 -- 1. A SITE: what is owned twice, and which variables (de Bruijn, innermost 0).
@@ -54,23 +55,26 @@ open import Once.LinCore.FromExpr fmt
 Site : Set
 Site = String × List ℕ
 
--- the variables both shares hold whose types own cells
-sharedIx : ∀ {m n} (Γ : Ctx m n) → Usage n → Usage n → List ℕ
-sharedIx SC.∅          []        []        = []
-sharedIx (Γ SC.▸ A) (q₁ ∷ Ψ₁) (q₂ ∷ Ψ₂) =
-  (if used? q₁ ∧ used? q₂ ∧ not (flat? A) then 0 ∷ [] else []) ++ map suc (sharedIx Γ Ψ₁ Ψ₂)
-
--- the captures whose types own cells
-capIx : ∀ {m n} (Γ : Ctx m n) → Usage n → List ℕ
-capIx SC.∅          []      = []
-capIx (Γ SC.▸ A) (q ∷ Ψ) = (if used? q ∧ not (flat? A) then 0 ∷ [] else []) ++ map suc (capIx Γ Ψ)
-
 site : String → List ℕ → List Site
 site k []         = []
 site k vs@(_ ∷ _) = (k , vs) ∷ []
 
-splitSite : ∀ {m n} (Γ : Ctx m n) → String → Usage n → Usage n → List Site
-splitSite Γ k Ψ₁ Ψ₂ = site k (sharedIx Γ Ψ₁ Ψ₂)
+-- ★ D518: the variables where both sides reach a part with cells
+-- (`FromExpr.split⁺` copies exactly those parts: `spS`)
+sharedIxP : ∀ {m n} {Γ : Ctx m n} → PUse Γ → PUse Γ → List ℕ
+sharedIxP []            []            = []
+sharedIxP (just u ∷ P)  (just v ∷ Q)  = (if ovl? u v then 0 ∷ [] else []) ++ map suc (sharedIxP P Q)
+sharedIxP (nothing ∷ P) (y ∷ Q)       = map suc (sharedIxP P Q)
+sharedIxP (just u ∷ P)  (nothing ∷ Q) = map suc (sharedIxP P Q)
+
+-- the captures whose reached parts own cells
+capIxP : ∀ {m n} {Γ : Ctx m n} → PUse Γ → List ℕ
+capIxP []            = []
+capIxP (nothing ∷ P) = map suc (capIxP P)
+capIxP (just u ∷ P)  = (if not (flat? (rt u)) then 0 ∷ [] else []) ++ map suc (capIxP P)
+
+splitSiteP : ∀ {m n} {Γ : Ctx m n} → String → PUse Γ → PUse Γ → List Site
+splitSiteP k P Q = site k (sharedIxP P Q)
 
 isJust : ∀ {X : Set} → Maybe X → Bool
 isJust (just _) = true
@@ -113,22 +117,23 @@ module _ where
 module _ (lc : LTy → Bool) where
 
   -- a closure over captures: does it consume them where that copies?
-  cloSite : ∀ {m n} (Γ : Ctx m n) (Ψ : Usage n) (q : G.Quantity) (read : Bool) (T : LTy) → List Site
-  cloSite Γ Ψ q read T =
+  -- (D518: the captures are the parts of the variables the body reaches)
+  cloSite : ∀ {m n} {Γ : Ctx m n} (P : PUse Γ) (q : G.Quantity) (read : Bool) (T : LTy) → List Site
+  cloSite P q read T =
     -- (only a LENT call copies them, D498: owned, the closure is applied once and consumed)
     if not read ∧ lc T
-    then site "a closure consumes its captures and the program calls closures of its type lent" (capIx Γ Ψ)
+    then site "a closure consumes its captures and the program calls closures of its type lent" (capIxP P)
     else []
 
   -- an application at `Many`: a case combinator branches (its arms distributed; the argument
   -- read or split off); else the argument read in place where it saves a copy (`appR`), or the split
   appSite : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B))
             (x : Expr Γ Ψ₂ A) → Maybe (CP f) → List Site
-  appSite {Γ = Γ} {Ψ₁} {Ψ₂} f x (just _) =
-    if isJust (rdw? x) then [] else splitSite Γ "a case combinator and its argument" Ψ₁ (G.Many *ᵘ Ψ₂)
-  appSite {Γ = Γ} {Ψ₁} {Ψ₂} f x nothing =
-    if isJust (pth? f) ∧ isJust (rdx? Ψ₁ Ψ₂ x) then []
-    else splitSite Γ "the function and the argument of an application" Ψ₁ (G.Many *ᵘ Ψ₂)
+  appSite f x (just _) =
+    if isJust (rdw? x) then [] else splitSiteP "a case combinator and its argument" (pu f) (pu x)
+  appSite f x nothing =
+    if isJust (pth? f) ∧ isJust (rdx? (pu f) (pu x) x) then []
+    else splitSiteP "the function and the argument of an application" (pu f) (pu x)
 
   -- a closure whose environment holds a closure or a ν (so owns cells), at type `T`
   heldSite : String → LTy → List Site
@@ -155,40 +160,40 @@ module _ (lc : LTy → Bool) where
 
   sites : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} → Expr Γ Ψ A → List Site
   sites (var i) = []
-  sites {Γ = Γ} (lam {Ψ = Ψ} {q' = G.Zero} {π = π} {A = A} {B = B} q _ e) =
-    sites e ++ cloSite Γ Ψ q false (ty (A ⇒[ G.mk-kind q π ] B))
-  sites {Γ = Γ} (lam {Ψ = Ψ} {q' = G.One} {π = π} {A = A} {B = B} q _ e) =
-    sites e ++ cloSite Γ Ψ q (isJust (rdl? e)) (ty (A ⇒[ G.mk-kind q π ] B))
-  sites {Γ = Γ} (lam {Ψ = Ψ} {q' = G.Many} {π = π} {A = A} {B = B} q _ e) =
-    sites e ++ cloSite Γ Ψ q (isJust (rdl? e)) (ty (A ⇒[ G.mk-kind q π ] B))
+  sites (lam {q' = G.Zero} {π = π} {A = A} {B = B} q _ e) =
+    sites e ++ cloSite (tlP (pu e)) q false (ty (A ⇒[ G.mk-kind q π ] B))
+  sites (lam {q' = G.One} {π = π} {A = A} {B = B} q _ e) =
+    sites e ++ cloSite (tlP (pu e)) q (isJust (rdl? (tlP (pu e)) e)) (ty (A ⇒[ G.mk-kind q π ] B))
+  sites (lam {q' = G.Many} {π = π} {A = A} {B = B} q _ e) =
+    sites e ++ cloSite (tlP (pu e)) q (isJust (rdl? (tlP (pu e)) e)) (ty (A ⇒[ G.mk-kind q π ] B))
   sites (app {q = G.Zero} f x) = sites f
-  sites {Γ = Γ} (app {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} {q = G.One} f x) =
-    sites f ++ sites x ++ splitSite Γ "the function and the argument of an application" Ψ₁ (G.One *ᵘ Ψ₂)
+  sites (app {q = G.One} f x) =
+    sites f ++ sites x ++ splitSiteP "the function and the argument of an application" (pu f) (pu x)
   sites (app {q = G.Many} f x) = sitesFn f (cp? f) ++ sites x ++ appSite f x (cp? f)
-  sites {Γ = Γ} (effApp {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} {B = B} {q = G.Zero} {π = π} f x) =
-    sites f ++ cloSite Γ Ψ₁ G.One false (Fn many (grade π) One (ty B))
-  sites {Γ = Γ} (effApp {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} {B = B} {q = G.One} {π = π} f x) =
-    sites f ++ sites x ++ splitSite Γ "the function and the argument of a suspended application" Ψ₁ (G.One *ᵘ Ψ₂)
-    ++ cloSite Γ (Ψ₁ +ᵘ (G.One *ᵘ Ψ₂)) G.One false (Fn many (grade π) One (ty B))
-  sites {Γ = Γ} (effApp {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} {B = B} {q = G.Many} {π = π} f x) =
-    sites f ++ sites x ++ splitSite Γ "the function and the argument of a suspended application" Ψ₁ (G.Many *ᵘ Ψ₂)
-    ++ cloSite Γ (Ψ₁ +ᵘ (G.Many *ᵘ Ψ₂)) G.One false (Fn many (grade π) One (ty B))
-  sites {Γ = Γ} (pair {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} a b) =
-    sites a ++ sites b ++ (if isJust (rdw? a) then [] else splitSite Γ "the two components of a pair" Ψ₁ Ψ₂)
+  sites (effApp {B = B} {q = G.Zero} {π = π} f x) =
+    sites f ++ cloSite (pu f) G.One false (Fn many (grade π) One (ty B))
+  sites (effApp {B = B} {q = G.One} {π = π} f x) =
+    sites f ++ sites x ++ splitSiteP "the function and the argument of a suspended application" (pu f) (pu x)
+    ++ cloSite (pu f +ᵖ pu x) G.One false (Fn many (grade π) One (ty B))
+  sites (effApp {B = B} {q = G.Many} {π = π} f x) =
+    sites f ++ sites x ++ splitSiteP "the function and the argument of a suspended application" (pu f) (pu x)
+    ++ cloSite (pu f +ᵖ pu x) G.One false (Fn many (grade π) One (ty B))
+  sites (pair a b) =
+    sites a ++ sites b ++ (if isJust (rdw? a) then [] else splitSiteP "the two components of a pair" (pu a) (pu b))
   sites (fst' p) = sites p
   sites (snd' p) = sites p
   sites (inl' a) = sites a
   sites (inr' b) = sites b
-  sites {Γ = Γ} (case' {Ψs = Ψs} {Ψₗ = Ψₗ} {Ψᵣ = Ψᵣ} s l r) =
+  sites (case' s l r) =
     sites s ++ sites l ++ sites r
-    ++ (if isJust (rdw? s) then [] else splitSite Γ "a case's scrutinee and its arms" Ψs (Ψₗ ⊔ᵘ Ψᵣ))
+    ++ (if isJust (rdw? s) then [] else splitSiteP "a case's scrutinee and its arms" (pu s) (tlP (pu l) +ᵖ tlP (pu r)))
   sites unit = []
   sites (absurd v) = sites v
   sites (let' {q = G.Zero} e1 e2) = sites e2
-  sites {Γ = Γ} (let' {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} {q = G.One} e1 e2) =
-    sites e1 ++ sites e2 ++ splitSite Γ "a let's body and its binding" Ψ₂ (G.One *ᵘ Ψ₁)
-  sites {Γ = Γ} (let' {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} {q = G.Many} e1 e2) =
-    sites e1 ++ sites e2 ++ splitSite Γ "a let's body and its binding" Ψ₂ (G.Many *ᵘ Ψ₁)
+  sites (let' {q = G.One} e1 e2) =
+    sites e1 ++ sites e2 ++ splitSiteP "a let's body and its binding" (tlP (pu e2)) (pu e1)
+  sites (let' {q = G.Many} e1 e2) =
+    sites e1 ++ sites e2 ++ splitSiteP "a let's body and its binding" (tlP (pu e2)) (pu e1)
   sites (int n) = []
   sites (float d) = []
   sites (num h o e) = sites e
@@ -199,12 +204,12 @@ module _ (lc : LTy → Bool) where
   sites (closed e) = sites e
   sites (lift-morphism mp) = mapSite mp
   sites (morph-app mp x) = sites x ++ mapSite mp
-  sites {Γ = Γ} (comp' {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} f g) =
-    sites f ++ sites g ++ splitSite Γ "the two closures of a composition" Ψ₁ (G.Many *ᵘ Ψ₂)
-  sites {Γ = Γ} (copair' {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} f g) =
-    sites f ++ sites g ++ splitSite Γ "the two arms of a case combinator" Ψ₁ Ψ₂
-  sites {Γ = Γ} (fork' {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} f g) =
-    sites f ++ sites g ++ splitSite Γ "the two arms of a fork" Ψ₁ Ψ₂
+  sites (comp' f g) =
+    sites f ++ sites g ++ splitSiteP "the two closures of a composition" (pu f) (pu g)
+  sites (copair' f g) =
+    sites f ++ sites g ++ splitSiteP "the two arms of a case combinator" (pu f) (pu g)
+  sites (fork' f g) =
+    sites f ++ sites g ++ splitSiteP "the two arms of a fork" (pu f) (pu g)
     ++ (if armK (arm? f) (λ p → armK (arm? g) (λ q → ov p q))
         then ("a fork's two arms take overlapping parts of its argument" , []) ∷ [] else [])
   sites (curry' {A = A} {B = B} {C = C} {π₀ = π₀} {π = π} f) =

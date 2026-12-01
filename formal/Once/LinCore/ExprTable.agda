@@ -49,15 +49,17 @@ open import Once.IR.Semantics.Iterative using (T∞)
 open Sg using (gr)
 open import Once.LinCore.NbEPLinCore fmt ans
 open Sem using (Lᶜ; Lg)
-open import Once.LinCore.FromExpr fmt using (ty; Co; apω; k-apω; cast; k-cast; gdB)
+open import Once.LinCore.FromExpr fmt using (ty; apω; k-apω; cast; k-cast; gdB)
 open import Once.LinCore.FromIR fmt using (grade)
 open import Relation.Binary.PropositionalEquality using (cong; subst)
 open import Once.LinCore.FromIR fmt using (⟪_⟫)
 open import Once.LinCore.Bridge fmt ans using (W)
 open import Once.LinCore.Bisim fmt ans using (_≈_; _≈[_]_; ret-bind; ≈-refl; ≈-trans; ≈-sym; ret≈R; ≈-≈R; ≈R-≈; >>=-congR; >>=-cong; ≈haltR; module _≈[_]_)
 open _≈[_]_ using (blockR)
-open import Once.LinCore.FromExprOk fmt ans using (Pure; PureI; bind-pure; module RelM; module Main; module RelClo; module RelGen)
-open import Once.LinCore.FromExpr fmt using (Rs; Lq; Lq-blk; callM; refL)
+open import Once.LinCore.FromExprOk fmt ans using (Pure; PureI; bind-pure; module RelM; module RelClo; module RelGen)
+open import Once.LinCore.FromExprMain fmt ans using (module Main)
+open import Once.LinCore.FromExprLaws fmt ans using (module Laws)
+open import Once.LinCore.FromExpr fmt using (Rs; Lq; Lq-blk; callM; refL; pu; agree)
 open import Once.IR.Ref using (refIR)
 open import Once.Spec.Name using (bare)
 open import Data.String using (String)
@@ -87,52 +89,6 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Product using (_×_)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.IRTy using (IRTy)
-
--- the erasure's value on each side
-ev-er : ∀ {m n} (Γ : Ctx m n) (Ψ : Usage n) → ⟦ ⟪ ⌊ ⟦ Γ ⟧ᶜ ⌋ ⟫ ⟧ → ⟦ Co Γ Ψ ⟧
-ev-er SC.∅          []           x       = x
-ev-er (Γ SC.▸ A) (G.Zero ∷ Ψ) (x , a) = ev-er Γ Ψ x
-ev-er (Γ SC.▸ A) (G.One  ∷ Ψ) (x , a) = ev-er Γ Ψ x , a
-ev-er (Γ SC.▸ A) (G.Many ∷ Ψ) (x , a) = ev-er Γ Ψ x , a
-
-rv-er : ∀ {m n} (Γ : Ctx m n) (Ψ : Usage n) → ⟦ ⌊ ⟦ Γ ⟧ᶜ ⌋ ⟧ᴰᴵ → ⟦ ⌊ ⟦ Γ ↾ Ψ ⟧ᶜ ⌋ ⟧ᴰᴵ
-rv-er SC.∅          []           x = x
-rv-er (Γ SC.▸ A) (G.Zero ∷ Ψ) x = rv-er Γ Ψ (proj₁ x)
-rv-er (Γ SC.▸ A) (G.One  ∷ Ψ) x = rv-er Γ Ψ (proj₁ x) , proj₂ x
-rv-er (Γ SC.▸ A) (G.Many ∷ Ψ) x = rv-er Γ Ψ (proj₁ x) , proj₂ x
-
-er-W : ∀ {m n} (Γ : Ctx m n) (Ψ : Usage n) {x x′} → W ⌊ ⟦ Γ ⟧ᶜ ⌋ x x′ → W ⌊ ⟦ Γ ↾ Ψ ⟧ᶜ ⌋ (ev-er Γ Ψ x) (rv-er Γ Ψ x′)
-er-W SC.∅          []           w        = w
-er-W (Γ SC.▸ A) (G.Zero ∷ Ψ) (w , _)  = er-W Γ Ψ w
-er-W (Γ SC.▸ A) (G.One  ∷ Ψ) (w , wa) = er-W Γ Ψ w , wa
-er-W (Γ SC.▸ A) (G.Many ∷ Ψ) (w , wa) = er-W Γ Ψ w , wa
-
-module _ {L : Cx} (δ : Env L) where
-
-  erase-pure : ∀ {E m n} (Γ : Ctx m n) (Ψ : Usage n) → Pure δ (eraseL {L} {E} Γ Ψ) (ev-er Γ Ψ)
-  erase-pure SC.∅          []           e x       = ≈-refl
-  erase-pure (Γ SC.▸ A) (G.Zero ∷ Ψ) e (x , a) =
-    ≈-trans (bind-pure (bind-pure (≈-trans ret-bind ret-bind))) (erase-pure Γ Ψ e x)
-  erase-pure (Γ SC.▸ A) (G.One  ∷ Ψ) e (x , a) = ≈-trans (bind-pure (erase-pure Γ Ψ e x)) ret-bind
-  erase-pure (Γ SC.▸ A) (G.Many ∷ Ψ) e (x , a) = ≈-trans (bind-pure (erase-pure Γ Ψ e x)) ret-bind
-
-module _ (ρ : CallEnv) (am : M.AllocMode) where
-
-  eraseCtx-pure : ∀ {m n} (Γ : Ctx m n) (Ψ : Usage n) → PureI ρ (eraseCtx {Γ = Γ} am Ψ) (rv-er Γ Ψ)
-  eraseCtx-pure SC.∅          []           x = ≈-refl
-  eraseCtx-pure (Γ SC.▸ A) (G.Zero ∷ Ψ) x = ≈-trans ret-bind (eraseCtx-pure Γ Ψ (proj₁ x))
-  eraseCtx-pure (Γ SC.▸ A) (G.One  ∷ Ψ) x =
-    ≈-trans (bind-pure (≈-trans ret-bind (eraseCtx-pure Γ Ψ (proj₁ x)))) ret-bind
-  eraseCtx-pure (Γ SC.▸ A) (G.Many ∷ Ψ) x =
-    ≈-trans (bind-pure (≈-trans ret-bind (eraseCtx-pure Γ Ψ (proj₁ x)))) ret-bind
-
-module Erase {L : Cx} (δ : Env L) (ρ : CallEnv) (am : M.AllocMode) where
-  open RelM δ ρ
-
-  -- ★ the erasure against `eraseCtx`
-  rel-erase : ∀ {m n} (Γ : Ctx m n) (Ψ : Usage n) → Rel (eraseL Γ Ψ) (eraseCtx {Γ = Γ} am Ψ)
-  rel-erase Γ Ψ = rel-pure {t = eraseL Γ Ψ} {t′ = eraseCtx {Γ = Γ} am Ψ}
-                           (erase-pure δ {E = One} Γ Ψ) (eraseCtx-pure ρ am Γ Ψ) (er-W Γ Ψ)
 
 module DefRel {L : Cx} (δ : Env L) (ρ : CallEnv) where
   open RelM δ ρ
@@ -171,7 +127,9 @@ module ValRel {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : I
           → Refs (λ _ _ → Data.Unit.⊤) (Main.RefOK rs δ cs (am s)) (Main.RefOK rs δ cs (am s)) (expr s)
           → RelM.Rel δ (callEnv cs ans) (val rs s) (srcIR s)
   rel-val (src {Γ = Γ} {Ψ = Ψ} δ₀ m Data.Bool.false e) refl refs =
-    rel-dom′ (cong ⌊_⌋ δ₀) (RelM.rel-∘ δ (callEnv cs ans) (Main.Lq-ok rs δ cs m e refs) (Erase.rel-erase δ (callEnv cs ans) m Γ Ψ))
+    rel-dom′ (cong ⌊_⌋ δ₀)
+      (RelM.mkRel (Laws.relGOf rs δ (callEnv cs ans) m
+        (Laws.rel-∘GG rs δ (callEnv cs ans) m (Main.Lq-ok rs δ cs m e refs) (Laws.rel-eraseU rs δ (callEnv cs ans) m Γ (pu e) (agree e)))))
 
 ------------------------------------------------------------------------
 -- 5. ★ THE TABLE'S TWO MEANINGS: a resolved call is master's lookup, a key

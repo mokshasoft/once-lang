@@ -31,11 +31,12 @@ open import Once.IRTy using (⌊_⌋)
 import Once.IR as M
 open import Once.LinCore.Core fmt
 open import Once.IR.Semantics.Trace using (T)
-open import Once.LinCore.FromExpr fmt using (ty; Co; apω; k-apω; cast; k-cast; gdB)
+open import Once.LinCore.FromExpr fmt using (ty; apω; k-apω; cast; k-cast; gdB)
 open import Once.LinCore.FromIR fmt using (grade)
 open import Relation.Binary.PropositionalEquality using (cong; subst)
 open import Once.LinCore.FromIR fmt using (⟪_⟫)
-open import Once.LinCore.FromExpr fmt using (Rs; Lq; Lq-blk; callM; refL)
+open import Once.LinCore.FromExpr fmt using (Rs; Lq; Lq-blk; callM; refL; Co⁺; cutS; k-cutS; pu; eraseL⁺; k-eraseL⁺)
+open import Once.LinCore.PathUse using (PUse; []; _∷_)
 open import Once.Spec.Name using (bare)
 open import Data.String using (String)
 open import Once.CompileSrc using (CompiledSrc; module CompiledSrc)
@@ -58,26 +59,7 @@ open import Once.Spec.Name using (CanonicalName)
 open import Once.IRTy using (IRTy)
 
 ------------------------------------------------------------------------
--- 1. ERASURE: the variables a usage leaves out, dropped (`eraseCtx`).
-------------------------------------------------------------------------
-
-module _ {L : Cx} {E : LTy} where
-
-  eraseL : ∀ {m n} (Γ : Ctx m n) (Ψ : Usage n) → Tm L E ⟪ ⌊ ⟦ Γ ⟧ᶜ ⌋ ⟫ (Co Γ Ψ)
-  eraseL SC.∅          []           = lid
-  eraseL (Γ SC.▸ A) (G.Zero ∷ Ψ) = eraseL Γ Ψ ∘l (ρl ∘l (lid ⊗l drop))
-  eraseL (Γ SC.▸ A) (G.One  ∷ Ψ) = eraseL Γ Ψ ⊗l lid
-  eraseL (Γ SC.▸ A) (G.Many ∷ Ψ) = eraseL Γ Ψ ⊗l lid
-
-  k-eraseL : ∀ {m n} (Γ : Ctx m n) (Ψ : Usage n) → Blk (eraseL Γ Ψ)
-  k-eraseL SC.∅          []           = k-id
-  k-eraseL (Γ SC.▸ A) (G.Zero ∷ Ψ) = k-∘ (k-eraseL Γ Ψ) (k-∘ k-ρ (k-⊗ k-id k-drop))
-  k-eraseL (Γ SC.▸ A) (G.One  ∷ Ψ) = k-⊗ (k-eraseL Γ Ψ) k-id
-  k-eraseL (Γ SC.▸ A) (G.Many ∷ Ψ) = k-⊗ (k-eraseL Γ Ψ) k-id
-
-
-------------------------------------------------------------------------
--- 2. A DEFINITION'S BODY, in `Compile.directCallIR`'s shape: an arrow's
+-- 1. A DEFINITION'S BODY, in `Compile.directCallIR`'s shape: an arrow's
 -- closure applied to the argument, any other value on `tt`.
 ------------------------------------------------------------------------
 
@@ -189,20 +171,20 @@ dc-eq (ST.var ()) ir
 
 
 ------------------------------------------------------------------------
--- 3. A SOURCE'S VALUE: its bridge after erasure, at the unit context.
+-- 2. A SOURCE'S VALUE: its bridge after erasure (`FromExpr.eraseL⁺`), at the unit context.
 ------------------------------------------------------------------------
 
 val : ∀ {L T} → Rs L → Src T → LTm L One (ty T)
-val rs (src {Γ = Γ} {Ψ = Ψ} δ₀ m opt e) = cast (cong ⟪_⟫ (cong ⌊_⌋ δ₀)) refl (Lq rs e ∘l eraseL Γ Ψ)
+val rs (src {Γ = Γ} {Ψ = Ψ} δ₀ m opt e) = cast (cong ⟪_⟫ (cong ⌊_⌋ δ₀)) refl (Lq rs e ∘l eraseL⁺ Γ (pu e))
 
 
 ------------------------------------------------------------------------
--- 4. THE TABLE: the definitions, oldest first (the list's last), each body
+-- 3. THE TABLE: the definitions, oldest first (the list's last), each body
 -- over the labels before it; the resolver keyed with the grade (D462).
 ------------------------------------------------------------------------
 
 k-val : ∀ {L T} (rs : Rs L) (s : Src T) → Blk (val rs s)
-k-val rs (src {Γ = Γ} {Ψ = Ψ} δ₀ m opt e) = k-cast (cong ⟪_⟫ (cong ⌊_⌋ δ₀)) refl (k-∘ (Lq-blk rs e) (k-eraseL Γ Ψ))
+k-val rs (src {Γ = Γ} {Ψ = Ψ} δ₀ m opt e) = k-cast (cong ⟪_⟫ (cong ⌊_⌋ δ₀)) refl (k-∘ (Lq-blk rs e) (k-eraseL⁺ Γ (pu e)))
 
 -- a definition's label
 sgOf : CompiledSrc → Sg
@@ -289,7 +271,7 @@ SrcsDecl σ (c ∷ cs) = Refs (DeclIn σ) (λ _ _ → Data.Unit.⊤) (λ _ _ →
 
 
 ------------------------------------------------------------------------
--- 8. MASTER'S TABLE is the sources', in `Compile.tableOf`'s order.
+-- 4. MASTER'S TABLE is the sources', in `Compile.tableOf`'s order.
 ------------------------------------------------------------------------
 
 -- `tableOf`'s order: the last compiled definition first

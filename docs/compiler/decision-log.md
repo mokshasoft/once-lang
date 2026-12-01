@@ -26350,9 +26350,28 @@ Borrowing (D520, the lent fold) changes the context again. The principled shape:
 talk to the context only through a fixed set of laws — the context's restriction, its split by two uses, a variable or
 path read, a binder (owned or erased), a lent read, a closure over the context, and the usage relabelled by an
 equation — each stated as a relation between the core's term and the IR's (`restrictEnv`, `projUsed`, `bindEnv`,
-`elaborate` of a read). `FromExprPath` is that interface (`RelU`, `rel-pairU`, `rel-restrictU`, `rel-weakU`, `bind-U`,
+`elaborate` of a read). `FromExprLaws` is that interface, `FromExprPath` its proofs (`RelU`, `rel-pairU`, `rel-restrictU`, `rel-weakU`, `bind-U`,
 `bind0-U`, `path-ok`, `read-ok`, `rel-cloGU`, `rel-cloLU`, `rel-substU`); `FromExprMain` imports only those laws and
-never unfolds the plumbing (`split⁺`, `spS`, `πP`, `sv⁺` stay inside the interface). A later change of representation
+never unfolds the plumbing (`split⁺`, `spS`, `πP`, `sv⁺` stay behind the interface; built: `FromExprMain` checks in 40 s). A later change of representation
 (lent contexts, D520) re-proves the laws, not the clauses. Next step on the same principle, before D520: the
 non-linear warning (`Linear.agda`, today a hand mirror of the bridge's split sites, proved equal by `LinearCF`) is
 computed from the same split (the copies the split emits), so the routing decision exists once.
+
+**D521 (proposed, unattended, 2026-12-02; for the user's review) — THE BRIDGE'S PLUMBING IS A ROUTING TERM: its
+copies, its block shape, its ops and its value are read off one description.** D519's next step (the warning from
+the split, the routing decision once) at work: today the decision "which parts the split copies" is written three
+times — `FromExpr.spS` emits the `dup`s, `FromExpr.ovl?` re-derives where they fall (read by `Linear.sharedIxP`,
+`sharedP?`, `rdx?`), and `LinearCF.cf-spS` proves the two agree; and every plumbing function (`cutS`, `wkS`,
+`weak⁺`, `spW`, `spS`, `split⁺`, `vatP`, `bindP`, `eraseL⁺`) carries its own block lemma (`k-`), op lemma
+(`ExprOps.ok-`), copy lemma (`LinearCF.cf-`) and value (`FromExprPath`'s `cutv`, `svS`, … and their `-pure`), each a
+copy of the function's clauses. All of these terms are routing: identities, swaps, associations, `dup`, `drop`,
+tensor and composition — no op, no closure, no cell built. *The shape.* A small data type of routing words
+`Rt A B` (those constructors), one interpretation `⟦_⟧ʳ : Rt A B → Tm L E A B`, and once, by induction on `Rt`: its
+block lemma, its op lemma (none), its value `⟦_⟧ʳᵛ` with the `Pure` lemma, and its COPIES (the types it `dup`s) with
+`All (no cells) (copies r) → CF lc ⟦ r ⟧ʳ`. The plumbing functions build words; `ovl? u v` becomes "a type in
+`copies (spS u v)` owns cells", so the split's sites are computed from the split itself, and `cf-spS`, `cf-spW`,
+`ok-cutS` … disappear. The warning keeps its source-level wording (`Linear.sites` stays per clause: it names the
+construct; only the copy decision moves). *Why principled.* Plumbing is the symmetric-monoidal structure with
+copying and discarding; its properties follow from the structure, not from each word (the stdlib-structures rule:
+one fold, not per-function lemmas). It also serves D520: a lent context adds routing (`bfst`/`bsnd` navigation) as
+words, not new lemma sets. Compiler-internal, no Spec change.

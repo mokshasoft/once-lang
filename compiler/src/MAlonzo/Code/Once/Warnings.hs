@@ -640,7 +640,7 @@ du_byMain_396 v0 v1 v2
                        MAlonzo.Code.Once.LinCore.ExprImage.d_linearSites_88
                        (coe du_fmt_390 (coe v0))
                        (coe
-                          MAlonzo.Code.Once.LinCore.ExprBuild.du_srcOrder_1614 (coe v1)
+                          MAlonzo.Code.Once.LinCore.ExprBuild.du_srcOrder_1560 (coe v1)
                           (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))
                        (coe v4) (coe v5))
              _ -> MAlonzo.RTE.mazUnreachableError

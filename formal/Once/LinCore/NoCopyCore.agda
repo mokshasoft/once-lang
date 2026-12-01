@@ -39,11 +39,13 @@ open import Once.CompileSrc using (CompiledSrc; module CompiledSrc; Src; src; mo
 
 open import Once.LinCore.Core fmt
 open import Once.LinCore.FromIR fmt using (⟪_⟫; grade)
-open import Once.LinCore.FromExpr fmt using (Rs; ty)
-open import Once.LinCore.ExprBuild fmt using (eraseL; dc; val; bodyOf; exprTable; ETProg; module ETProg; mainCore; srcOrder)
+open import Once.LinCore.FromExpr fmt using (Rs; ty; pu; eraseL⁺)
+open import Once.LinCore.PathUse using (PUse; []; _∷_)
+open import Data.Maybe using (just; nothing)
+open import Once.LinCore.ExprBuild fmt using (dc; val; bodyOf; exprTable; ETProg; module ETProg; mainCore; srcOrder)
 open import Once.LinCore.Linear fmt using (sites)
 open import Once.LinCore.CopyFree fmt using (CF; CFD)
-open import Once.LinCore.LinearCF fmt using (linear-cf; cf-cast; cf-callM; ++-[])
+open import Once.LinCore.LinearCF fmt using (linear-cf; cf-cast; cf-callM; cf-cutS; ++-[])
 open import Once.LinCore.Loader using (bw)
 import Once.LinCore.Keys
 import Once.LinCore.ExprImage
@@ -54,11 +56,11 @@ module _ (lc : LTy → Bool) where
   LinearSrc : CompiledSrc → Set
   LinearSrc c = sites lc (Src.expr (CompiledSrc.csSrc c)) ≡ []
 
-  cf-eraseL : ∀ {L E m n} (Γ : Ctx m n) (Ψ : Usage n) → CF lc (eraseL {L} {E} Γ Ψ)
-  cf-eraseL SC.∅          []           = tt
-  cf-eraseL (Γ SC.▸ A) (G.Zero ∷ Ψ) = cf-eraseL Γ Ψ , _
-  cf-eraseL (Γ SC.▸ A) (G.One  ∷ Ψ) = cf-eraseL Γ Ψ , tt
-  cf-eraseL (Γ SC.▸ A) (G.Many ∷ Ψ) = cf-eraseL Γ Ψ , tt
+  -- the environment cut to the parts the body reaches: no copy (D518)
+  cf-eraseL⁺ : ∀ {L E m n} (Γ : Ctx m n) (P : PUse Γ) → CF lc (eraseL⁺ {L} {E} Γ P)
+  cf-eraseL⁺ SC.∅          []            = tt
+  cf-eraseL⁺ (Γ SC.▸ A) (nothing ∷ P) = cf-eraseL⁺ Γ P , _
+  cf-eraseL⁺ {L} (Γ SC.▸ A) (just u ∷ P)  = cf-eraseL⁺ Γ P , cf-cutS lc {L} u
 
   cf-dc : ∀ {L} (T : Type) {v : LTm L One (ty T)} → CF lc v → CF lc (dc {L} T v)
   cf-dc (A ⇒[ G.mk-kind G.Zero π ] B) c = tt , ((c , tt) , tt)
@@ -76,7 +78,7 @@ module _ (lc : LTy → Bool) where
 
   cf-val : ∀ {L T} (rs : Rs L) (s : Src T) → sites lc (Src.expr s) ≡ [] → CF lc (val rs s)
   cf-val {L} rs (src {Γ = Γ} {Ψ = Ψ} δ₀ m opt e) h =
-    cf-cast lc {L} (cong ⟪_⟫ (cong ⌊_⌋ δ₀)) refl (linear-cf lc rs e h , cf-eraseL Γ Ψ)
+    cf-cast lc {L} (cong ⟪_⟫ (cong ⌊_⌋ δ₀)) refl (linear-cf lc rs e h , cf-eraseL⁺ Γ (pu e))
 
   -- ★ the table of a program whose definitions the checker passes
   cf-table : ∀ (tl : List CompiledSrc) → All LinearSrc tl → CFD lc (ETProg.defs (exprTable tl))

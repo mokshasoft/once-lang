@@ -58,21 +58,21 @@ d_imageAt_10 v0 v1 v2 v3
       MAlonzo.Code.Once.LinCore.Lower.du_image_3238 (coe v0)
       (coe MAlonzo.Code.Once.LinCore.Loader.d_bw_6)
       (coe
-         MAlonzo.Code.Once.LinCore.ExprBuild.d_L_1436
+         MAlonzo.Code.Once.LinCore.ExprBuild.d_L_1382
          (coe
-            MAlonzo.Code.Once.LinCore.ExprBuild.d_exprTable_1444 (coe v0)
+            MAlonzo.Code.Once.LinCore.ExprBuild.d_exprTable_1390 (coe v0)
             (coe v1)))
       (coe
-         MAlonzo.Code.Once.LinCore.ExprBuild.d_defs_1438
+         MAlonzo.Code.Once.LinCore.ExprBuild.d_defs_1384
          (coe
-            MAlonzo.Code.Once.LinCore.ExprBuild.d_exprTable_1444 (coe v0)
+            MAlonzo.Code.Once.LinCore.ExprBuild.d_exprTable_1390 (coe v0)
             (coe v1)))
       (coe
-         MAlonzo.Code.Once.LinCore.ExprBuild.du_mainCore_1658 (coe v0)
+         MAlonzo.Code.Once.LinCore.ExprBuild.du_mainCore_1604 (coe v0)
          (coe
-            MAlonzo.Code.Once.LinCore.ExprBuild.d_rs_1440
+            MAlonzo.Code.Once.LinCore.ExprBuild.d_rs_1386
             (coe
-               MAlonzo.Code.Once.LinCore.ExprBuild.d_exprTable_1444 (coe v0)
+               MAlonzo.Code.Once.LinCore.ExprBuild.d_exprTable_1390 (coe v0)
                (coe v1)))
          (coe v2) (coe v3))
       (coe MAlonzo.Code.Once.LinCore.Loader.d_ldConst_10)
@@ -80,24 +80,24 @@ d_imageAt_10 v0 v1 v2 v3
          MAlonzo.Code.Once.LinCore.Keys.d_univ_2910 (coe v0)
          (coe MAlonzo.Code.Once.LinCore.Loader.d_bw_6)
          (coe
-            MAlonzo.Code.Once.LinCore.ExprBuild.d_L_1436
+            MAlonzo.Code.Once.LinCore.ExprBuild.d_L_1382
             (coe
-               MAlonzo.Code.Once.LinCore.ExprBuild.d_exprTable_1444 (coe v0)
+               MAlonzo.Code.Once.LinCore.ExprBuild.d_exprTable_1390 (coe v0)
                (coe v1)))
          (coe
-            MAlonzo.Code.Once.LinCore.ExprBuild.d_defs_1438
+            MAlonzo.Code.Once.LinCore.ExprBuild.d_defs_1384
             (coe
-               MAlonzo.Code.Once.LinCore.ExprBuild.d_exprTable_1444 (coe v0)
+               MAlonzo.Code.Once.LinCore.ExprBuild.d_exprTable_1390 (coe v0)
                (coe v1)))
          (coe MAlonzo.Code.Once.LinCore.Core.C_One_180)
          (coe MAlonzo.Code.Once.LinCore.Core.C_One_180)
          (coe MAlonzo.Code.Once.LinCore.Core.C_One_180)
          (coe
-            MAlonzo.Code.Once.LinCore.ExprBuild.du_mainCore_1658 (coe v0)
+            MAlonzo.Code.Once.LinCore.ExprBuild.du_mainCore_1604 (coe v0)
             (coe
-               MAlonzo.Code.Once.LinCore.ExprBuild.d_rs_1440
+               MAlonzo.Code.Once.LinCore.ExprBuild.d_rs_1386
                (coe
-                  MAlonzo.Code.Once.LinCore.ExprBuild.d_exprTable_1444 (coe v0)
+                  MAlonzo.Code.Once.LinCore.ExprBuild.d_exprTable_1390 (coe v0)
                   (coe v1)))
             (coe v2) (coe v3)))
 -- Once.LinCore.ExprImage.blocksAt
@@ -114,24 +114,24 @@ d_blocksAt_18 v0 v1 v2 v3
          MAlonzo.Code.Once.LinCore.Keys.d_univ_2910 (coe v0)
          (coe MAlonzo.Code.Once.LinCore.Loader.d_bw_6)
          (coe
-            MAlonzo.Code.Once.LinCore.ExprBuild.d_L_1436
+            MAlonzo.Code.Once.LinCore.ExprBuild.d_L_1382
             (coe
-               MAlonzo.Code.Once.LinCore.ExprBuild.d_exprTable_1444 (coe v0)
+               MAlonzo.Code.Once.LinCore.ExprBuild.d_exprTable_1390 (coe v0)
                (coe v1)))
          (coe
-            MAlonzo.Code.Once.LinCore.ExprBuild.d_defs_1438
+            MAlonzo.Code.Once.LinCore.ExprBuild.d_defs_1384
             (coe
-               MAlonzo.Code.Once.LinCore.ExprBuild.d_exprTable_1444 (coe v0)
+               MAlonzo.Code.Once.LinCore.ExprBuild.d_exprTable_1390 (coe v0)
                (coe v1)))
          (coe MAlonzo.Code.Once.LinCore.Core.C_One_180)
          (coe MAlonzo.Code.Once.LinCore.Core.C_One_180)
          (coe MAlonzo.Code.Once.LinCore.Core.C_One_180)
          (coe
-            MAlonzo.Code.Once.LinCore.ExprBuild.du_mainCore_1658 (coe v0)
+            MAlonzo.Code.Once.LinCore.ExprBuild.du_mainCore_1604 (coe v0)
             (coe
-               MAlonzo.Code.Once.LinCore.ExprBuild.d_rs_1440
+               MAlonzo.Code.Once.LinCore.ExprBuild.d_rs_1386
                (coe
-                  MAlonzo.Code.Once.LinCore.ExprBuild.d_exprTable_1444 (coe v0)
+                  MAlonzo.Code.Once.LinCore.ExprBuild.d_exprTable_1390 (coe v0)
                   (coe v1)))
             (coe v2) (coe v3)))
 -- Once.LinCore.ExprImage.imageAtˣ
@@ -249,24 +249,24 @@ d_lc_98 v0 v1 v2 v3
          MAlonzo.Code.Once.LinCore.Keys.d_univ_2910 (coe v0)
          (coe MAlonzo.Code.Once.LinCore.Loader.d_bw_6)
          (coe
-            MAlonzo.Code.Once.LinCore.ExprBuild.d_L_1436
+            MAlonzo.Code.Once.LinCore.ExprBuild.d_L_1382
             (coe
-               MAlonzo.Code.Once.LinCore.ExprBuild.d_exprTable_1444 (coe v0)
+               MAlonzo.Code.Once.LinCore.ExprBuild.d_exprTable_1390 (coe v0)
                (coe v1)))
          (coe
-            MAlonzo.Code.Once.LinCore.ExprBuild.d_defs_1438
+            MAlonzo.Code.Once.LinCore.ExprBuild.d_defs_1384
             (coe
-               MAlonzo.Code.Once.LinCore.ExprBuild.d_exprTable_1444 (coe v0)
+               MAlonzo.Code.Once.LinCore.ExprBuild.d_exprTable_1390 (coe v0)
                (coe v1)))
          (coe MAlonzo.Code.Once.LinCore.Core.C_One_180)
          (coe MAlonzo.Code.Once.LinCore.Core.C_One_180)
          (coe MAlonzo.Code.Once.LinCore.Core.C_One_180)
          (coe
-            MAlonzo.Code.Once.LinCore.ExprBuild.du_mainCore_1658 (coe v0)
+            MAlonzo.Code.Once.LinCore.ExprBuild.du_mainCore_1604 (coe v0)
             (coe
-               MAlonzo.Code.Once.LinCore.ExprBuild.d_rs_1440
+               MAlonzo.Code.Once.LinCore.ExprBuild.d_rs_1386
                (coe
-                  MAlonzo.Code.Once.LinCore.ExprBuild.d_exprTable_1444 (coe v0)
+                  MAlonzo.Code.Once.LinCore.ExprBuild.d_exprTable_1390 (coe v0)
                   (coe v1)))
             (coe v2) (coe v3)))
 -- Once.LinCore.ExprImage._.nameOf
@@ -345,7 +345,7 @@ d_perDef_110 v0 v1 v2 v3 v4
                                     (coe du_vars_104 (coe v7)) (")" :: Data.Text.Text))))))
               _ -> MAlonzo.RTE.mazUnreachableError))
       (coe
-         MAlonzo.Code.Once.LinCore.Linear.d_sites_370 (coe v0)
+         MAlonzo.Code.Once.LinCore.Linear.du_sites_360 (coe v0)
          (coe d_lc_98 (coe v0) (coe v1) (coe v2) (coe v3))
          (coe (0 :: Integer))
          (coe
@@ -353,9 +353,6 @@ d_perDef_110 v0 v1 v2 v3 v4
             (coe MAlonzo.Code.Once.CompileSrc.d_csSrc_1024 (coe v4)))
          (coe
             MAlonzo.Code.Once.CompileSrc.d_Γ_26
-            (coe MAlonzo.Code.Once.CompileSrc.d_csSrc_1024 (coe v4)))
-         (coe
-            MAlonzo.Code.Once.CompileSrc.d_Ψ_28
             (coe MAlonzo.Code.Once.CompileSrc.d_csSrc_1024 (coe v4)))
          (coe MAlonzo.Code.Once.CompileSrc.d_csType_1022 (coe v4))
          (coe
@@ -421,24 +418,24 @@ d_cellCopies_144 v0 v1 v2 v3
             MAlonzo.Code.Once.LinCore.Keys.d_univ_2910 (coe v0)
             (coe MAlonzo.Code.Once.LinCore.Loader.d_bw_6)
             (coe
-               MAlonzo.Code.Once.LinCore.ExprBuild.d_L_1436
+               MAlonzo.Code.Once.LinCore.ExprBuild.d_L_1382
                (coe
-                  MAlonzo.Code.Once.LinCore.ExprBuild.d_exprTable_1444 (coe v0)
+                  MAlonzo.Code.Once.LinCore.ExprBuild.d_exprTable_1390 (coe v0)
                   (coe v1)))
             (coe
-               MAlonzo.Code.Once.LinCore.ExprBuild.d_defs_1438
+               MAlonzo.Code.Once.LinCore.ExprBuild.d_defs_1384
                (coe
-                  MAlonzo.Code.Once.LinCore.ExprBuild.d_exprTable_1444 (coe v0)
+                  MAlonzo.Code.Once.LinCore.ExprBuild.d_exprTable_1390 (coe v0)
                   (coe v1)))
             (coe MAlonzo.Code.Once.LinCore.Core.C_One_180)
             (coe MAlonzo.Code.Once.LinCore.Core.C_One_180)
             (coe MAlonzo.Code.Once.LinCore.Core.C_One_180)
             (coe
-               MAlonzo.Code.Once.LinCore.ExprBuild.du_mainCore_1658 (coe v0)
+               MAlonzo.Code.Once.LinCore.ExprBuild.du_mainCore_1604 (coe v0)
                (coe
-                  MAlonzo.Code.Once.LinCore.ExprBuild.d_rs_1440
+                  MAlonzo.Code.Once.LinCore.ExprBuild.d_rs_1386
                   (coe
-                     MAlonzo.Code.Once.LinCore.ExprBuild.d_exprTable_1444 (coe v0)
+                     MAlonzo.Code.Once.LinCore.ExprBuild.d_exprTable_1390 (coe v0)
                      (coe v1)))
                (coe v2) (coe v3))))
       (coe (0 :: Integer))

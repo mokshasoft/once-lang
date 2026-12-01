@@ -27,6 +27,7 @@ TREE_D=${TREE_D:-14}
 CC=${CC:-gcc}
 ONCE=${ONCE:-$(cd "$ROOT/compiler" && cabal list-bin once 2>/dev/null)}
 OUT=${OUT:-$(mktemp -d)}
+mkdir -p "$OUT"
 command -v perf >/dev/null || { echo "run.sh: needs perf" >&2; exit 2; }
 [ -x "$ONCE" ] || { echo "run.sh: no once compiler ($ONCE)" >&2; exit 2; }
 
