@@ -16,3 +16,7 @@ tree-flatten   owned     D14       32362829      3737533     3610555
 Every row doubles with n: linear. The rows' algebras warn nothing; the remaining warnings are
 the harness's tree grower (`gSucc` shares both subtrees under the next node: a genuine, O(n)
 copy of the input) and the borrowed rows' second use of the input (D520).
+
+tests/perf-compare.sh, 3315ca262 (before D518) -> cf8be0865: 112 corpus programs, run 0.98x
+(per program min 0.94x, median 1.00x, max 1.01x), .text 1.00x, every emitted kind 1.00x;
+the benchmarks list-build-sum and loop-sum 0.99x at each N.
