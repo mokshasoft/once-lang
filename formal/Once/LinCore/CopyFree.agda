@@ -62,7 +62,7 @@ module _ (lc : LTy → Bool) where
   CF (f ∘l g)          = CF f × CF g
   CF (f ⊗l g)          = CF f × CF g
   CF (lcase f g)       = CF f × CF g
-  CF (lcata F f)       = CF f
+  CF (lcata F w f)       = CF f
   CF (lend f)          = CF f
   CF (blift f)         = CF f
   CF (bfst f)          = CF f

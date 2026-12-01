@@ -404,6 +404,39 @@ data _∋[_]_ : Cx → ℕ → Sg → Set where
   here  : ∀ {Γ σ} → (Γ ▸ σ) ∋[ len Γ ] σ
   there : ∀ {Γ σ τ l} → Γ ∋[ l ] σ → (Γ ▸ τ) ∋[ l ] σ
 
+-- ★ D520: a layer's SHAPE — its sum tags and recursive positions, every payload erased
+-- (`Kb`, `Kμ` made `Kone`): what a lent fold's algebra owns of a layer; it reads the
+-- payloads through the lent node
+shapeF : LF → LF
+shapeF Idf      = Idf
+shapeF Kone     = Kone
+shapeF Kzero    = Kzero
+shapeF (Kb _)   = Kone
+shapeF (Kμ _)   = Kone
+shapeF (F ⊕f G) = shapeF F ⊕f shapeF G
+shapeF (F ⊗f G) = shapeF F ⊗f shapeF G
+
+-- ★ D520's switch: the lent fold stays refuted until its image and proofs are in
+lentOn : Bool
+lentOn = false
+
+-- ★ D520: WHO HOLDS a fold's structure (a mode, as D508's `When`: a pass that only
+-- recurses on the fold takes it unchanged). `owns`: the fold's input, freed (`When`).
+-- `borrows`: a part of the lent environment, beside `E`, never freed; the algebra reads the
+-- node lent beside `E` and owns only the results, at the layer's shape (`shapeF`)
+data Hold (F : LF) (E : LTy) : LTy → LTy → Set where
+  owns    : Hold F E E (μt F)
+  borrows : lentOn ≡ true → Hold F E (E ⊗t μt F) One
+
+-- the algebra's lent environment and functor, by the mode
+algE : ∀ {F E E′ I} → Hold F E E′ I → LTy
+algE {E = E} owns     = E
+algE {F} {E} (borrows _) = E ⊗t LF∙ F (μt F)
+
+algF : ∀ {F E E′ I} → Hold F E E′ I → LF
+algF {F} owns      = F
+algF {F} (borrows _) = shapeF F
+
 -- ★ plan 0.146 A10: ONE term language.  `Tm E A B` is a morphism `A → B` that
 -- OWNS its input and may READ a lent `E`: never frees it, never keeps it.  What
 -- a result keeps of `E` is copied out (`bcopy`, D402's choice A), so the owner
@@ -447,7 +480,7 @@ data Tm Γ where
   -- with no copy of `E`)
   lIn     : ∀ {F E} → Tm Γ E (LF∙ F (μt F)) (μt F)
   lOutμ   : ∀ {F E} → Tm Γ E (μt F) (LF∙ F (μt F))
-  lcata   : ∀ F {A E} → Tm Γ E (LF∙ F A) A → Tm Γ E (μt F) A
+  lcata   : ∀ F {A E E′ I} (w : Hold F E E′ I) → Tm Γ (algE w) (LF∙ (algF w) A) A → Tm Γ E′ I A
   -- ★ D424, closed structure, defunctionalised: a closure of label `l` is its
   -- environment, tagged (no event); applying it calls `l`'s body directly.
   -- A one-shot closure is applied owned, a many-use one (D131) lent.
@@ -528,7 +561,7 @@ data Blk {Γ} where
   k-dist   : ∀ {X A B E} → Blk (ldist {X = X} {A} {B} {E})
   k-in     : ∀ {F E} → Blk (lIn {F = F} {E})
   k-out    : ∀ {F E} → Blk (lOutμ {F = F} {E})
-  k-cata   : ∀ {F A E} {alg : Tm Γ E (LF∙ F A) A} → Blk alg → Blk (lcata F alg)
+  k-cata   : ∀ {F A E E′ I} {w : Hold F E E′ I} {alg : Tm Γ (algE w) (LF∙ (algF w) A) A} → Blk alg → Blk (lcata F w alg)
   k-clo    : ∀ {F l k g X A B E} {p : Γ ∋[ l ] sg k g X A B} → Blk (lclo F {E = E} p)
   k-app    : ∀ {l X A B E} {p : Γ ∋[ l ] sg once act X A B} → Blk (lapp {E = E} p)
   k-lend   : ∀ {E X A B} {b : Tm Γ (E ⊗t X) A B} → Blk b → Blk (lend b)

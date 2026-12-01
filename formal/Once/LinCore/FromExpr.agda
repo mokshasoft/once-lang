@@ -1334,7 +1334,7 @@ module _ {L : Cx} (rs : Rs L) where
     ∘l Lq f
   -- the fold: the algebra LENT to every layer, no copy per layer (the closure reads it: `llamω`)
   Lq (cata {F = F} {A = A} {π = π} wfF alg) =
-    llamω (lcata (lf (I.eraseF F)) (cast (layerEq F wfF A) refl bev))
+    llamω (lcata (lf (I.eraseF F)) owns (cast (layerEq F wfF A) refl bev))
           (gdL π (λ { refl → k-cata (k-cast (layerEq F wfF A) refl k-bev) }))
     ∘l Lq alg
   -- the unfold: the coalgebra and the seed, a ν

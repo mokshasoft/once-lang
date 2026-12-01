@@ -496,7 +496,7 @@ module S (ι : Interp) where
     soundCata : ∀ {Γ} {ds : Defs Γ} {E F A} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {w i v o₁ o n t₁ t₂}
                 (rm : RunMap ds F alg e F v n o₁ t₁) (th : Then (Run ds alg e) o₁ o t₂) {k l}
               → Spends (r-cata {i = i} w rm th) k l → UnCut (r-cata {i = i} w rm th) → ∀ {h h′} → WTr Wι h (t₁ ++ t₂) h′
-              → (TM.run ι h (approx k (Lᶜ ⟦ ds ⟧D (lcata F alg) (er e) (er (mmu i v)))) ≡ (evsOf (t₁ ++ t₂) , outAp o l))
+              → (TM.run ι h (approx k (Lᶜ ⟦ ds ⟧D (lcata F owns alg) (er e) (er (mmu i v)))) ≡ (evsOf (t₁ ++ t₂) , outAp o l))
                 × GivesHist o h (t₁ ++ t₂) h′
     soundCata {ds = ds} {F = F} {A} {alg} {e} {v = v} {t₁ = t₁} {t₂} rm (go-on {u = u} ra) {k} {l} (_ , m , s₁ , s₂) (u₁ , u₂) {h} w =
       let (h₁ , w₁ , w₂) = wtr-split t₁ w in

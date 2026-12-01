@@ -32,7 +32,7 @@ module Once.LinCore.ImageSimRun
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt using (Defs; LF; LF∙; LTm; LTy; One; Tm; ε; cin; cin-gd; lid; _⊗t_; lcata; μt; Kone; Kb; Idf; _⊕f_; _⊗f_; LoopL; l-list; l-nat; foldPick)
+open import Once.LinCore.Core fmt using (Defs; LF; LF∙; LTm; LTy; One; Tm; ε; cin; cin-gd; lid; _⊗t_; lcata; owns; μt; Kone; Kb; Idf; _⊕f_; _⊗f_; LoopL; l-list; l-nat; foldPick)
 open import Once.LinCore.Events fmt ans bw using (now; late; lateFree; cataTrace; Outcome; Run; RunMap; gives; stop; go-on; stopped; again; done; fm-gives; fm-stop;
   m-id; m-one; m-b; m-μ; m-inl; m-inr; m-pair;
   r-id; r-∘; r-⊗; r-ρ; r-ρ⁻; r-λ; r-λ⁻; r-α; r-α⁻; r-swap; r-dup; r-drop; r-inl; r-inr; r-dist₁; r-dist₂; r-case₁; r-case₂; r-In; r-Outμ; r-clo;
@@ -243,9 +243,9 @@ mutual
   simI (r-tmp {o = o} r w p) fr (ctx es eq os k ρ) = tmpR o w (simI r fr (ctx es eq os k ρ))
 
   lateTop : ∀ {Γ} {ds : Defs Γ} {G E A} (l : LoopL (Kone ⊕f G)) {alg : Tm Γ E (LF∙ (Kone ⊕f G) A) A} {e : MV E} {x o n t}
-          → (r : Run ds (lcata (Kone ⊕f G) alg) e x n o t) → Plain r
+          → (r : Run ds (lcata (Kone ⊕f G) owns alg) e x n o t) → Plain r
           → foldPick (Kone ⊕f G) ≡ just l
-          → (κ : Ctx e A) → SimK o (compᴵ ds (lcata (Kone ⊕f G) alg)) x n t (rounds r) κ
+          → (κ : Ctx e A) → SimK o (compᴵ ds (lcata (Kone ⊕f G) owns alg)) x n t (rounds r) κ
   lateTop {ds = ds} l {alg = alg} {o = o} {t = t} r p pk (ctx es eq os k ρ) =
     calledRω o (sim-code (trans (sym (fold-loop ds alg l)) (cong (foldᴵ ds _ alg) (sym pk)))
       (preR o i-unit (preR o (i-prim r-inl) (preR o i-swap (preR o i-pair
@@ -260,7 +260,7 @@ mutual
   -- and free (`backL`); at the base, the algebra step on `inl unit` (`nilL`). D511: any
   -- loop layer; a layer's own clauses are its cons node's (`ListRounds`, `NatRounds`)
   lateSim : ∀ {Γ} {ds : Defs Γ} {G E A} (l : LoopL (Kone ⊕f G)) {alg : Tm Γ E (LF∙ (Kone ⊕f G) A) A} {e : MV E} {x o n t}
-          → (r : Run ds (lcata (Kone ⊕f G) alg) e x n o t) → Plain r
+          → (r : Run ds (lcata (Kone ⊕f G) owns alg) e x n o t) → Plain r
           → foldPick (Kone ⊕f G) ≡ just l
           → ∀ {T} (ρ₀ : Ret (E ∷ [] ∣ A ∷ []) T) (es₀ : Slots (E ∷ [])) → see es₀ ≡ e
           → (of : Outcome A) → ∀ {cr : MV (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)))} {t′ j}

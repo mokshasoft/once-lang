@@ -51,7 +51,7 @@ tm : ∀ {Γ E A B} → Tm Γ E A B → Copies
 tm (f ∘l g)          = tm f ⊞ tm g
 tm (f ⊗l g)          = tm f ⊞ tm g
 tm (lcase f g)       = tm f ⊞ tm g
-tm (lcata F f)       = tm f
+tm (lcata F w f)       = tm f
 tm (lend f)          = tm f
 tm (blift f)         = tm f
 tm (bfst f)          = tm f
@@ -103,7 +103,7 @@ private
   sitesT (f ∘l g)          = sitesT f L.++ sitesT g
   sitesT (f ⊗l g)          = sitesT f L.++ sitesT g
   sitesT (lcase f g)       = sitesT f L.++ sitesT g
-  sitesT (lcata F f)       = sitesT f
+  sitesT (lcata F w f)       = sitesT f
   sitesT (lend f)          = sitesT f
   sitesT (blift f)         = sitesT f
   sitesT (bfst f)          = sitesT f
@@ -155,7 +155,7 @@ private
   facts (f ∘l g)          = facts f L.++ facts g
   facts (f ⊗l g)          = facts f L.++ facts g
   facts (lcase f g)       = facts f L.++ facts g
-  facts (lcata F f)       = facts f
+  facts (lcata F w f)       = facts f
   facts (lend f)          = facts f
   facts (blift f)         = facts f
   facts (bfst f)          = facts f
@@ -194,7 +194,7 @@ private
   closT (f ∘l g)          = closT f L.++ closT g
   closT (f ⊗l g)          = closT f L.++ closT g
   closT (lcase f g)       = closT f L.++ closT g
-  closT (lcata F f)       = closT f
+  closT (lcata F w f)       = closT f
   closT (lend f)          = closT f
   closT (blift f)         = closT f
   closT (bfst f)          = closT f

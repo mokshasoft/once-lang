@@ -293,14 +293,14 @@ data Run {Γ} ds where
   -- live and referenced by no value). The compiler picks.
   r-cata  : ∀ {E F A} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {i v o₁ o n t₁ t₂} (w : When)
           → RunMap ds F alg e F v n o₁ t₁ → Then (Run ds alg e) o₁ o t₂
-          → Run ds (lcata F alg) e (mmu i v) n o (cataTrace w i o t₁ t₂)
+          → Run ds (lcata F owns alg) e (mmu i v) n o (cataTrace w i o t₁ t₂)
   -- ★ A8, IN-PLACE REUSE: a fold that rebuilds each node with the same functor
   -- (`lIn ∘l g`) may keep the consumed node's cell for the rebuilt node — no
   -- `free i`, no fresh `alloc`. The other rule (`r-cata`) still applies; the
   -- compiler picks. During the fold, cell `i` is live and referenced by no value.
   r-cata-reuse : ∀ {E F} {g : Tm Γ E (LF∙ F (μt F)) (LF∙ F (μt F))} {e : MV E} {i v o₁ o n t₁ t₂}
           → RunMap ds F (lIn ∘l g) e F v n o₁ t₁ → Then (λ u n₁ → Fmap (mmu i) (Run ds g e u n₁)) o₁ o t₂
-          → Run ds (lcata F (lIn ∘l g)) e (mmu i v) n o (t₁ ++ t₂)
+          → Run ds (lcata F owns (lIn ∘l g)) e (mmu i v) n o (t₁ ++ t₂)
   -- A2: the scope lends `x` to the body, beside what was lent already; `x`
   -- comes back as it was
   r-lend  : ∀ {E X A B} {b : Tm Γ (E ⊗t X) A B} {e : MV E} {x : MV X} {a o n t}
@@ -329,7 +329,7 @@ data Run {Γ} ds where
           → Run ds f e v n o t → Weave tmp t ts t′ → TPost o (tmps ts) → Run ds f e v n o t′
 
 data RunMap {Γ} ds {E} {A} F alg e where
-  m-id   : ∀ {x o n t} → Run ds (lcata F alg) e x n o t → RunMap ds F alg e Idf x n o t
+  m-id   : ∀ {x o n t} → Run ds (lcata F owns alg) e x n o t → RunMap ds F alg e Idf x n o t
   m-one  : ∀ {x n} → RunMap ds F alg e Kone x n (gives x n) []
   m-b    : ∀ {b x n} → RunMap ds F alg e (Kb b) x n (gives x n) []
   m-μ    : ∀ {G x n} → RunMap ds F alg e (Kμ G) x n (gives x n) []

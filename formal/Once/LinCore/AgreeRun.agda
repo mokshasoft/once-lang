@@ -174,7 +174,7 @@ module AR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       prim-ok {g = lzero} _ _ _ _ = tt
       prim-ok {g = lIn} _ _ _ _ = tt
       prim-ok {g = lOutμ} _ _ _ _ = tt
-      prim-ok {g = lcata _ _} _ _ _ _ = tt
+      prim-ok {g = lcata _ _ _} _ _ _ _ = tt
       prim-ok {g = lclo _ _} _ _ _ _ = tt
       prim-ok {g = lapp _} _ _ _ _ = tt
       prim-ok {g = lend _} _ _ _ _ = tt

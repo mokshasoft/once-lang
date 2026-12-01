@@ -211,7 +211,7 @@ module Free (U : Univ)
   lowP-nj ds (lOutμ {F = F}) φ S p =
     let bot = Tp φ S ; wL = wsz (LF∙ F (μt F))
     in refl ∷ nj (mvPS 0 (bot ∸ wL) wL) (mvPS-nj 0 (bot ∸ wL) wL) (refl ∷ [])
-  lowP-nj ds (lcata _ _) φ S p  = []
+  lowP-nj ds (lcata _ _ _) φ S p  = []
   lowP-nj ds (lclo _ _) φ S p   = []
   lowP-nj ds (lapp _) φ S p     = []
   lowP-nj ds (lend _) φ S p     = []

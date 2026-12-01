@@ -100,7 +100,8 @@ module _ {Γ : Cx} (ρ : Env Γ) where
     blk-coh k-dist          e (x , inj₂ b)  = ret≈
     blk-coh k-in            e x             = ret≈
     blk-coh k-out           e x             = ret≈
-    blk-coh (k-cata {F} φ)  e x             = cata-coh F (λ y → blk-coh φ e (coh⁻¹ F _ y)) x
+    blk-coh (k-cata {F} {w = owns} φ) e x  = cata-coh F (λ y → blk-coh φ e (coh⁻¹ F _ y)) x
+    blk-coh (k-cata {w = borrows ()} φ) e x
     blk-coh k-clo           e x             = ret≈
     blk-coh k-app           e (x , a)       = ≈-refl
     blk-coh (k-lend φ)      e (x , a)       = fmap≈ (x ,_) (blk-coh φ (e , x) a)

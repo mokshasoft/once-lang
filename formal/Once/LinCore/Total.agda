@@ -738,7 +738,8 @@ module _ (W : World) where
       go k ldist e (mpair x (minr b)) n σ ge (gx , gb) = (ran _ _ r-dist₂ σ tt k ≤-refl refl refl , (gx , gb))
       go k lIn e v n σ ge gv = (ran _ _ r-In σ tt k ≤-refl refl refl , tt)
       go k (lOutμ {F}) e (mmu i v) n σ ge gv = (ran _ _ r-Outμ σ tt k ≤-refl refl refl , goodμ F v)
-      go k (lcata F alg) e x n σ ge gx = cata k F alg e x n σ ge
+      go k (lcata F owns alg) e x n σ ge gx = cata k F alg e x n σ ge
+      go k (lcata F (borrows ()) alg) e x n σ ge gx
       go k (lclo F p) e x n σ ge gx = (ran _ _ r-clo σ tt k ≤-refl refl refl , good-tag F x gx)
       go k (lapp p) e (mpair (mct x) a) n σ ge (gx , ga) = case find ρ p of λ where
         (found {b = b1 b _} q r) → case r k x a n σ gx ga of λ where
@@ -864,11 +865,11 @@ module _ (W : World) where
       -- the fold: fold its positions, run the algebra; the node freed first, or (D507,
       -- where the compiler emits the loop: `foldPick`) after the algebra step
       cata : ∀ {E A} (k : ℕ) F (alg : Tm Γ E (LF∙ F A) A) (e : MV E) (x : MV (μt F)) (n : ℕ) (σ : WSt)
-           → Good E e → Ran⁺ ds (lcata F alg) e x n k σ
+           → Good E e → Ran⁺ ds (lcata F owns alg) e x n k σ
       cata k F alg e (mmu i v) n σ ge = cataW k F alg e i v n σ ge (foldPick F) refl
 
       cataW : ∀ {E A} (k : ℕ) F (alg : Tm Γ E (LF∙ F A) A) (e : MV E) i (v : MV (LF∙ F (μt F))) (n : ℕ) (σ : WSt)
-            → Good E e → (m : Maybe (LoopL F)) → foldPick F ≡ m → Ran⁺ ds (lcata F alg) e (mmu i v) n k σ
+            → Good E e → (m : Maybe (LoopL F)) → foldPick F ≡ m → Ran⁺ ds (lcata F owns alg) e (mmu i v) n k σ
       cataW k F alg e i v n σ ge nothing pk = case fold k F alg e F v n σ ge of λ where
         (ranM (stop y) t rm σ₁ c l s sp wo , _) → (ran (stop y) (free i ∷ (t ++ [])) (r-cata now rm stopped) σ₁ c l s (pk , sp) (wtr-[] t wo) , tt)
         (ranM (gives u n₁) t₁ rm σ₁ _ l₁ s₁ sp₁ wo₁ , gu) → case go l₁ alg e u n₁ σ₁ ge gu of λ where

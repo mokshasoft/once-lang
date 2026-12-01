@@ -385,7 +385,8 @@ tmGotO : ∀ {Γ} → Defs Γ → ∀ {X A B} (b : Tm Γ X A B) → Own b → Go
 tmGot ds (f ∘l g)            = tmGot ds f ⊹ tmGot ds g
 tmGot ds (f ⊗l g)            = tmGot ds f ⊹ tmGot ds g
 tmGot ds (lcase f g)         = tmGot ds f ⊹ tmGot ds g
-tmGot ds (lcata F alg)       = k! (_ , kfold ds F alg) ⊹ !! (tmGot ds alg)
+tmGot ds (lcata F owns alg)       = k! (_ , kfold ds F alg) ⊹ !! (tmGot ds alg)
+tmGot ds (lcata F (borrows ()) alg)
 tmGot ds (liter f φ)         = tmGot ds f
 tmGot ds (lapp p)            = k! (_ , key1 ds p)
 tmGot ds (lend b)            = tmGot ds b
@@ -748,7 +749,8 @@ module In (U : Univ) where
   comp-in ds (f ∘l h) g ck       = comp-in ds h (⊹ʳ g) (comp-in ds f (⊹ˡ g) ck)
   comp-in ds (f ⊗l h) g ck       = tt , comp-in ds f (⊹ˡ g) (right-in ds h (isLid? h) (⊹ʳ g) (tt , ck))
   comp-in ds (lcase f h) g ck    = comp-in ds f (⊹ˡ g) ck , comp-in ds h (⊹ʳ g) ck
-  comp-in ds (lcata F alg) g ck  = inK (gk g (here refl)) , ck
+  comp-in ds (lcata F owns alg) g ck  = inK (gk g (here refl)) , ck
+  comp-in ds (lcata F (borrows ()) alg) g ck
   comp-in ds (liter f φ) g ck    = comp-in ds f g tt , ck
   comp-in ds (lapp p) g ck       = tt , inK (gk g (here refl)) , ck
   comp-in ds (lend b) g ck       = tt , comp-in ds b g (tt , ck)
@@ -936,7 +938,8 @@ module In (U : Univ) where
   tm-all (f ⊗l h) d g     = ++⁺ (tm-all f d (⊹ˡ g)) (tm-all h d (⊹ʳ g))
   tm-all (lcase f h) d g  = ++⁺ (tm-all f d (⊹ˡ g)) (tm-all h d (⊹ʳ g))
   tm-all (bcaseE f h) d g = ++⁺ (tm-all f d (⊹ˡ g)) (tm-all h d (⊹ʳ g))
-  tm-all (lcata F alg) d g = fold-in F (foldPick F) (inK (gk g (here refl))) (comp-in _ alg (!!-⊑ (⊹ʳ g))) ∷ tm-all alg d (!!-⊑ (⊹ʳ g))
+  tm-all (lcata F owns alg) d g = fold-in F (foldPick F) (inK (gk g (here refl))) (comp-in _ alg (!!-⊑ (⊹ʳ g))) ∷ tm-all alg d (!!-⊑ (⊹ʳ g))
+  tm-all (lcata F (borrows ()) alg) d g
   tm-all (liter f φ) d g  = tm-all f d g
   tm-all (lend b) d g     = tm-all b d g
   tm-all (blift f) d g    = tm-all f d g
@@ -996,7 +999,8 @@ module In (U : Univ) where
   tm-allL (f ⊗l h) d g     = ++⁺ (tm-allL f d (⊹ˡ g)) (tm-allL h d (⊹ʳ g))
   tm-allL (lcase f h) d g  = ++⁺ (tm-allL f d (⊹ˡ g)) (tm-allL h d (⊹ʳ g))
   tm-allL (bcaseE f h) d g = ++⁺ (tm-allL f d (⊹ˡ g)) (tm-allL h d (⊹ʳ g))
-  tm-allL (lcata F alg) d g = tm-allL alg d (!!-⊑ (⊹ʳ g))
+  tm-allL (lcata F owns alg) d g = tm-allL alg d (!!-⊑ (⊹ʳ g))
+  tm-allL (lcata F (borrows ()) alg) d g
   tm-allL (liter f φ) d g  = tm-allL f d g
   tm-allL (lend b) d g     = tm-allL b d g
   tm-allL (blift f) d g    = tm-allL f d g

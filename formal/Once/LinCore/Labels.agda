@@ -201,7 +201,7 @@ module NoLabels {FS : FrameSemantics} where
     lowP-nl ds (lOutμ {F = F}) φ S p =
       let bot = Tp φ S ; wL = wsz (LF∙ F (μt F))
       in refl ∷ nl (mvPS 0 (bot ∸ wL) wL) (mvPS-nl 0 (bot ∸ wL) wL) (refl ∷ [])
-    lowP-nl ds (lcata _ _) φ S p  = []
+    lowP-nl ds (lcata _ _ _) φ S p  = []
     lowP-nl ds (lclo _ _) φ S p   = []
     lowP-nl ds (lapp _) φ S p     = []
     lowP-nl ds (lend _) φ S p     = []

@@ -294,7 +294,7 @@ module _ (D : Sig → Set) where
     run-ok (r-tmp r w p) tm ek vk = run-ok r tm ek vk
 
     map-ok : ∀ {Γ} {ds : Defs Γ} {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {G x n o t}
-             (rm : RunMap ds F alg e G x n o t) → TmOK ds (lcata F alg) → VOk e → VOk x → CutsInM D rm × OutOK o
+             (rm : RunMap ds F alg e G x n o t) → TmOK ds (lcata F owns alg) → VOk e → VOk x → CutsInM D rm × OutOK o
     map-ok (m-id r) tm ek vx = run-ok r tm ek vx
     map-ok m-one tm ek vx = tt , vx
     map-ok m-b tm ek vx = tt , vx

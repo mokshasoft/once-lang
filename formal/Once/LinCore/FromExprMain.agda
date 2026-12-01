@@ -1019,7 +1019,7 @@ module Main {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : IRT
 
   rel-foldL : ∀ {m} {Δ : KCtx m} (F : Fun m) (wf : WFFun Δ F) (A : Ty m) {π} {e e′}
             → W (⌊ ST.⟦ F ⟧F A ⌋ I.⇛[ π ] ⌊ A ⌋) e e′ → ∀ {x x′} → W ⌊ ST.μ F ⌋ x x′
-            → Lᶜ δ (lcata (lf (I.eraseF F)) (cast (layerEq F wf A) refl (bev {g = grade π} {ty (ST.⟦ F ⟧F A)} {ty A}))) e x
+            → Lᶜ δ (lcata (lf (I.eraseF F)) owns (cast (layerEq F wf A) refl (bev {g = grade π} {ty (ST.⟦ F ⟧F A)} {ty A}))) e x
               ≈[ W ⌊ A ⌋ ] evalᴰ fmt ρ (M.Cata (wf-⌊⌋ wf) (subst (λ o → M.IR ((⌊ ST.⟦ F ⟧F A ⌋ I.⇛[ π ] ⌊ A ⌋) I.* o) ⌊ A ⌋) (⌊⟧T-commute F A) (M.apply M.∘ M.⟨ M.fst , M.snd ⟩))) (e′ , x′)
   rel-foldL F wf A {π} {e} {e′} we {x} {x′} wx =
     ≈-≈R (cataC-≡ (lf (I.eraseF F))

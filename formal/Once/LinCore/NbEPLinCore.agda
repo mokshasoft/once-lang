@@ -92,7 +92,8 @@ module Sem {Γ : Cx} (ρ : Env Γ) where
     Lᶜ ldist          e         (x , inj₂ b)   = return∞ (inj₂ (x , b))
     Lᶜ (lIn {F})      e         x              = return∞ (inμ (coh F (μt F) x))
     Lᶜ (lOutμ {F})    e         x              = return∞ (coh⁻¹ F (μt F) (outμ x))
-    Lᶜ (lcata F alg)  e         x              = cataC F (λ y → Lᶜ alg e (coh⁻¹ F _ y)) x
+    Lᶜ (lcata F owns alg)   e         x              = cataC F (λ y → Lᶜ alg e (coh⁻¹ F _ y)) x
+    Lᶜ (lcata F (borrows ()) alg) e x
     Lᶜ (lclo F {l = l} {X = X} p) e x        = return∞ (coh⁻¹ F (Ct l X) (coh F X x))
     Lᶜ (lapp {g = g} p) e       (x , a)        = up g (lookup ρ p x a)
     Lᶜ (lend b)       e         (x , a)        = fmap∞ (x ,_) (Lᶜ b (e , x) a)
@@ -163,7 +164,8 @@ module Sem {Γ : Cx} (ρ : Env Γ) where
     Lᴮ k-dist        e         (x , inj₂ b)  = ret (inj₂ (x , b))
     Lᴮ (k-in {F})    e         x             = ret (inμ (coh F (μt F) x))
     Lᴮ (k-out {F})   e         x             = ret (coh⁻¹ F (μt F) (outμ x))
-    Lᴮ (k-cata {F} φ) e        x             = cataB F (λ y → Lᴮ φ e (coh⁻¹ F _ y)) x
+    Lᴮ (k-cata {F} {w = owns} φ) e x        = cataB F (λ y → Lᴮ φ e (coh⁻¹ F _ y)) x
+    Lᴮ (k-cata {w = borrows ()} φ) e x
     Lᴮ (k-clo {F} {l} {X = X}) e x           = ret (coh⁻¹ F (Ct l X) (coh F X x))
     Lᴮ (k-app {p = p}) e       (x , a)       = lookup ρ p x a
     Lᴮ (k-lend φ)    e         (x , a)       = fmapT (x ,_) (Lᴮ φ (e , x) a)

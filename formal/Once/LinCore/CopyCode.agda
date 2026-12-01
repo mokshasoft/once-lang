@@ -96,7 +96,8 @@ module Good (lc : LTy → Bool) where
   comp-c ds (f ∘l g) d (cf , cg) ck  = comp-c ds g d cg (comp-c ds f d cf ck)
   comp-c ds (f ⊗l g) d (cf , cg) ck  = tt , comp-c ds f d cf (right-c ds g (isLid? g) d cg (tt , ck))
   comp-c ds (lcase f g) d (cf , cg) ck = comp-c ds f d cf ck , comp-c ds g d cg ck
-  comp-c ds (lcata F alg) d c ck     = (d , c) , ck
+  comp-c ds (lcata F owns alg) d c ck     = (d , c) , ck
+  comp-c ds (lcata F (borrows ()) alg) d c ck
   comp-c ds (liter f φ) d c ck       = comp-c ds f d c tt , ck
   comp-c ds (lapp p) d c ck          = tt , good-key1 ds p d , ck
   comp-c ds (lend b) d c ck          = tt , comp-c ds b d c (tt , ck)

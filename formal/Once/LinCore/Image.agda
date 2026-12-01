@@ -230,7 +230,8 @@ mutual
  compᴵ ds (f ∘l g) k       = compᴵ ds g (compᴵ ds f k)
  compᴵ ds (f ⊗l g) k       = unpair ⨾ compᴵ ds f (rightᴵ ds g (isLid? g) (pair ⨾ k))
  compᴵ ds (lcase f g) k    = case (compᴵ ds f k) (compᴵ ds g k)
- compᴵ ds (lcata F alg) k  = call (kfold ds F alg) ⨾ k
+ compᴵ ds (lcata F owns alg) k  = call (kfold ds F alg) ⨾ k
+ compᴵ ds (lcata F (borrows ()) alg) k
  compᴵ ds (liter f φ) k    = loop (compᴵ ds f end) ⨾ k
  compᴵ ds (lapp p) k       = untag ⨾ call (key1 ds p) ⨾ k
  compᴵ ds (lend b) k       = elend ⨾ compᴵ ds b (eunlend ⨾ k)

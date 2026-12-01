@@ -182,7 +182,7 @@ tr (curry g f γ) = llamω (copyIn (tr f)) (tr-gd g γ)
 tr apply        = dropl ∘l lend (bsnd bev)
 tr (In F)       = lIn
 tr (out-μ F)    = lOutμ
-tr (Cata F alg) = dropl ∘l lend (lcata F (withE (tr alg)))
+tr (Cata F alg) = dropl ∘l lend (lcata F owns (withE (tr alg)))
 -- the environment moves into the coalgebra's cell, beside the seed
 tr (Ana F c φ)  = lunf ∘l (llamω (copyIn (tr c)) (k-copyIn (tr-blk φ)) ⊗l lid)
 tr (Out F)      = lout

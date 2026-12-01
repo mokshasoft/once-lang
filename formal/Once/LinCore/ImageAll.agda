@@ -267,7 +267,7 @@ module Ok (nm : CanonicalName) (U : Univ)
     lowP-ok ds (lOutμ {F = F}) φ S p =
       let bot = Tp φ S ; wL = wsz (LF∙ F (μt F))
       in ✓ ∷ ++⁺ (mvPS-ok 0 (bot ∸ wL) wL) ((tt , m≤m⊔n 1 wL , tt) ∷ [])
-    lowP-ok ds (lcata _ _) φ S p  = []
+    lowP-ok ds (lcata _ _ _) φ S p  = []
     lowP-ok ds (lclo _ _) φ S p   = []
     lowP-ok ds (lapp _) φ S p     = []
     lowP-ok ds (lend _) φ S p     = []
