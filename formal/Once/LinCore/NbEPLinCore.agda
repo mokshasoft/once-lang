@@ -93,7 +93,7 @@ module Sem {Γ : Cx} (ρ : Env Γ) where
     Lᶜ (lIn {F})      e         x              = return∞ (inμ (coh F (μt F) x))
     Lᶜ (lOutμ {F})    e         x              = return∞ (coh⁻¹ F (μt F) (outμ x))
     Lᶜ (lcata F owns alg)   e         x              = cataC F (λ y → Lᶜ alg e (coh⁻¹ F _ y)) x
-    Lᶜ (lcata F (borrows ()) alg) e x
+    Lᶜ (lcata F (borrows p) alg) (e , x) _    = bcataC F (λ w y → Lᶜ alg (e , coh⁻¹ F _ w) (coh⁻¹ (shapeF F) _ y)) x
     Lᶜ (lclo F {l = l} {X = X} p) e x        = return∞ (coh⁻¹ F (Ct l X) (coh F X x))
     Lᶜ (lapp {g = g} p) e       (x , a)        = up g (lookup ρ p x a)
     Lᶜ (lend b)       e         (x , a)        = fmap∞ (x ,_) (Lᶜ b (e , x) a)
@@ -135,6 +135,21 @@ module Sem {Γ : Cx} (ρ : Env Γ) where
     travC F (G ⊕f H) alg (inj₂ z) = fmap∞ inj₂ (travC F H alg z)
     travC F (G ⊗f H) alg (y , z)  = travC F G alg y >>=∞ λ u → fmap∞ (u ,_) (travC F H alg z)
 
+    -- ★ D520: the LENT fold: the algebra sees the node's layer (read, not consumed) and
+    -- the results at the layer's shape (each payload a unit)
+    bcataC : ∀ F {X : Set} → (FS F (Mu F) → FS (shapeF F) X → T∞ X) → Mu F → T∞ X
+    bcataC F alg (inμ w) = travS F F alg w >>=∞ alg w
+
+    travS : ∀ F G {X : Set} → (FS F (Mu F) → FS (shapeF F) X → T∞ X) → FS G (Mu F) → T∞ (FS (shapeF G) X)
+    travS F Idf      alg y        = bcataC F alg y
+    travS F Kone     alg y        = return∞ tt
+    travS F Kzero    alg ()
+    travS F (Kb _)   alg y        = return∞ tt
+    travS F (Kμ _)   alg y        = return∞ tt
+    travS F (G ⊕f H) alg (inj₁ y) = fmap∞ inj₁ (travS F G alg y)
+    travS F (G ⊕f H) alg (inj₂ z) = fmap∞ inj₂ (travS F H alg z)
+    travS F (G ⊗f H) alg (y , z)  = travS F G alg y >>=∞ λ u → fmap∞ (u ,_) (travS F H alg z)
+
     -- ★ a body at its arrow's grade: a block means a `T` (the Spec's `M act`)
     Lg : ∀ g {E A B} (t : Tm Γ E A B) → Gd g t → ⟦ E ⟧ → ⟦ A ⟧ → Mg g ⟦ B ⟧
     Lg act t φ = Lᴮ φ
@@ -165,7 +180,7 @@ module Sem {Γ : Cx} (ρ : Env Γ) where
     Lᴮ (k-in {F})    e         x             = ret (inμ (coh F (μt F) x))
     Lᴮ (k-out {F})   e         x             = ret (coh⁻¹ F (μt F) (outμ x))
     Lᴮ (k-cata {F} {w = owns} φ) e x        = cataB F (λ y → Lᴮ φ e (coh⁻¹ F _ y)) x
-    Lᴮ (k-cata {w = borrows ()} φ) e x
+    Lᴮ (k-cata {F} {w = borrows p} φ) (e , x) _ = bcataB F (λ w y → Lᴮ φ (e , coh⁻¹ F _ w) (coh⁻¹ (shapeF F) _ y)) x
     Lᴮ (k-clo {F} {l} {X = X}) e x           = ret (coh⁻¹ F (Ct l X) (coh F X x))
     Lᴮ (k-app {p = p}) e       (x , a)       = lookup ρ p x a
     Lᴮ (k-lend φ)    e         (x , a)       = fmapT (x ,_) (Lᴮ φ (e , x) a)
@@ -200,6 +215,19 @@ module Sem {Γ : Cx} (ρ : Env Γ) where
     travB F (G ⊕f H) alg (inj₁ y) = fmapT inj₁ (travB F G alg y)
     travB F (G ⊕f H) alg (inj₂ z) = fmapT inj₂ (travB F H alg z)
     travB F (G ⊗f H) alg (y , z)  = bindT (travB F G alg y) λ u → fmapT (u ,_) (travB F H alg z)
+
+    bcataB : ∀ F {X : Set} → (FS F (Mu F) → FS (shapeF F) X → T X) → Mu F → T X
+    bcataB F alg (inμ w) = bindT (travSB F F alg w) (alg w)
+
+    travSB : ∀ F G {X : Set} → (FS F (Mu F) → FS (shapeF F) X → T X) → FS G (Mu F) → T (FS (shapeF G) X)
+    travSB F Idf      alg y        = bcataB F alg y
+    travSB F Kone     alg y        = ret tt
+    travSB F Kzero    alg ()
+    travSB F (Kb _)   alg y        = ret tt
+    travSB F (Kμ _)   alg y        = ret tt
+    travSB F (G ⊕f H) alg (inj₁ y) = fmapT inj₁ (travSB F G alg y)
+    travSB F (G ⊕f H) alg (inj₂ z) = fmapT inj₂ (travSB F H alg z)
+    travSB F (G ⊗f H) alg (y , z)  = bindT (travSB F G alg y) λ u → fmapT (u ,_) (travSB F H alg z)
 
 open Sem
 

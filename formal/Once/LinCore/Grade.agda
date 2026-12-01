@@ -39,7 +39,7 @@ open import Once.LinCore.Core fmt
 open import Once.IR.Semantics.Trace using (T; ret; call; halt)
 open import Once.IR.Semantics.Iterative using (T∞; return∞; _>>=∞_; bindBlock; fmap∞; iter∞)
 open import Once.LinCore.NbEPLinCore fmt ans
-open Sem using (Lᶜ; cataC; travC; Lᴮ; cataB; travB)
+open Sem using (Lᶜ; cataC; travC; Lᴮ; cataB; travB; bcataC; travS; bcataB; travSB)
 open import Once.LinCore.Bisim fmt ans
   using (_≈_; module _≈_; Bl; ≈ret; ≈call; ≈halt; ≈-refl; ≈-trans; ≈-blk; Bl-refl; >>=-cong; iter-cong)
 open import Data.Bool using (true; false)
@@ -101,7 +101,7 @@ module _ {Γ : Cx} (ρ : Env Γ) where
     blk-coh k-in            e x             = ret≈
     blk-coh k-out           e x             = ret≈
     blk-coh (k-cata {F} {w = owns} φ) e x  = cata-coh F (λ y → blk-coh φ e (coh⁻¹ F _ y)) x
-    blk-coh (k-cata {w = borrows ()} φ) e x
+    blk-coh (k-cata {F} {w = borrows p} φ) (e , x) _ = bcata-coh F (λ w y → blk-coh φ (e , coh⁻¹ F _ w) (coh⁻¹ (shapeF F) _ y)) x
     blk-coh k-clo           e x             = ret≈
     blk-coh k-app           e (x , a)       = ≈-refl
     blk-coh (k-lend φ)      e (x , a)       = fmap≈ (x ,_) (blk-coh φ (e , x) a)
@@ -139,6 +139,22 @@ module _ {Γ : Cx} (ρ : Env Γ) where
     trav-coh F (G ⊕f H) fa (inj₁ y) = fmap≈ inj₁ (trav-coh F G fa y)
     trav-coh F (G ⊕f H) fa (inj₂ z) = fmap≈ inj₂ (trav-coh F H fa z)
     trav-coh F (G ⊗f H) fa (y , z)  = bind≈ (trav-coh F G fa y) (λ u → fmap≈ (u ,_) (trav-coh F H fa z))
+
+    -- ★ D520: the same for the lent fold
+    bcata-coh : ∀ F {X : Set} {alg : FS F (Mu F) → FS (shapeF F) X → T∞ X} {algB : FS F (Mu F) → FS (shapeF F) X → T X}
+              → (∀ w y → alg w y ≈ emb (algB w y)) → ∀ x → bcataC ρ F alg x ≈ emb (bcataB ρ F algB x)
+    bcata-coh F fa (inμ w) = bind≈ (travS-coh F F fa w) (fa w)
+
+    travS-coh : ∀ F G {X : Set} {alg : FS F (Mu F) → FS (shapeF F) X → T∞ X} {algB : FS F (Mu F) → FS (shapeF F) X → T X}
+              → (∀ w y → alg w y ≈ emb (algB w y)) → ∀ y → travS ρ F G alg y ≈ emb (travSB ρ F G algB y)
+    travS-coh F Idf      fa y        = bcata-coh F fa y
+    travS-coh F Kone     fa y        = ret≈
+    travS-coh F Kzero    fa ()
+    travS-coh F (Kb _)   fa y        = ret≈
+    travS-coh F (Kμ _)   fa y        = ret≈
+    travS-coh F (G ⊕f H) fa (inj₁ y) = fmap≈ inj₁ (travS-coh F G fa y)
+    travS-coh F (G ⊕f H) fa (inj₂ z) = fmap≈ inj₂ (travS-coh F H fa z)
+    travS-coh F (G ⊗f H) fa (y , z)  = bind≈ (travS-coh F G fa y) (λ u → fmap≈ (u ,_) (travS-coh F H fa z))
 
 ------------------------------------------------------------------------
 -- 3. So a block means a FINITE computation: the first block, with no silent
