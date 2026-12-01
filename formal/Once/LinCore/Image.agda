@@ -34,6 +34,8 @@ open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Product using (_×_; Σ; _,_)
 import Data.Bool
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
+open import Data.List.Membership.Propositional using (_∈_)
+import Data.List.Relation.Unary.Any as Any
 import Data.Unit
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.LinCore.Flat using (Base)
@@ -77,6 +79,10 @@ data Key : BSig → Set where
   -- a fold of an algebra: the node's cell freed, each child folded (the
   -- block calling itself), the algebra on the layer
   kfold  : ∀ {Γ} → Defs Γ → ∀ F {E A} → Tm Γ E (LF∙ F A) A → Key (bsig (just E) (μt F) A)
+  -- ★ D520: a LENT fold: the node in the top view beside `E`, each child folded lent (the
+  -- block calling itself), the algebra on `E` and the layer lent; nothing freed
+  kbfold : ∀ {Γ} → Defs Γ → ∀ F {E A} → lentOn ≡ Data.Bool.true
+         → Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A → Key (bsig (just (E ⊗t μt F)) One A)
   -- a ν's observation: `obsT` on its coalgebra and seed
   kobs   : ∀ {Γ} → Defs Γ → ∀ F S → Key (bsig nothing (Coalg F S ⊗t S) (LF∙ F (Nu F)))
   -- a COPY of the value the top view sees (`dup`'s, D422: deep), and the
@@ -146,6 +152,9 @@ data Insᴵ : Sh → Sh → Set where
   eapp    : ∀ {l X Es S} → Insᴵ (Ct l X ∷ Es ∣ S) (X ∷ Ct l X ∷ Es ∣ S)
   epop    : ∀ {E Es S} → Insᴵ (E ∷ Es ∣ S) (Es ∣ S)
   eword   : ∀ {b Es S} → Insᴵ (Bt b ∷ Es ∣ One ∷ S) (Bt b ∷ Es ∣ Bt b ∷ S)
+  -- ★ D520: a PAIR of views: the top view beside the first part of an entry below (a view
+  -- is words, a μ's a pointer: its words copied, no cell, no event)
+  epair   : ∀ {E Y X Es S} → lentOn ≡ Data.Bool.true → (E ⊗t Y) ∈ Es → Insᴵ (X ∷ Es ∣ S) ((E ⊗t X) ∷ X ∷ Es ∣ S)
   -- ★ a CALL: a block, in a frame of its own, on the caller's environment
   call    : ∀ {σ Es S} → Key σ → Insᴵ (top σ ⊳ Es ∣ dom σ ∷ S) (top σ ⊳ Es ∣ cod σ ∷ S)
   -- ★ THROUGH A CELL'S CODE WORD (D436): a call of the trampoline the cell
@@ -231,7 +240,7 @@ mutual
  compᴵ ds (f ⊗l g) k       = unpair ⨾ compᴵ ds f (rightᴵ ds g (isLid? g) (pair ⨾ k))
  compᴵ ds (lcase f g) k    = case (compᴵ ds f k) (compᴵ ds g k)
  compᴵ ds (lcata F owns alg) k  = call (kfold ds F alg) ⨾ k
- compᴵ ds (lcata F (borrows ()) alg) k
+ compᴵ ds (lcata F (borrows p) alg) k = call (kbfold ds F p alg) ⨾ k
  compᴵ ds (liter f φ) k    = loop (compᴵ ds f end) ⨾ k
  compᴵ ds (lapp p) k       = untag ⨾ call (key1 ds p) ⨾ k
  compᴵ ds (lend b) k       = elend ⨾ compᴵ ds b (eunlend ⨾ k)
@@ -285,6 +294,29 @@ travᴵ ds F alg (Kb _)   k = k
 travᴵ ds F alg (Kμ _)   k = k
 travᴵ ds F alg (G ⊕f H) k = case (travᴵ ds F alg G (prim ε linl ⨾ k)) (travᴵ ds F alg H (prim ε linr ⨾ k))
 travᴵ ds F alg (G ⊗f H) k = unpair ⨾ travᴵ ds F alg G (swap ⨾ travᴵ ds F alg H (swap ⨾ pair ⨾ k))
+
+-- ★ D520: a lent fold's layer, walked by views: each child folded lent beside `E` (the
+-- entry `q` names), each payload a unit; the results at the layer's shape
+travBᴵ : ∀ {Γ} (ds : Defs Γ) F {E A} (p : lentOn ≡ Data.Bool.true) (alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A) G
+       → ∀ {Es S T} → (E ⊗t μt F) ∈ Es
+       → Codeᴵ (LF∙ G (μt F) ∷ Es ∣ LF∙ (shapeF G) A ∷ S) T → Codeᴵ (LF∙ G (μt F) ∷ Es ∣ S) T
+travBᴵ ds F p alg Idf      q k = epair p q ⨾ unit ⨾ call (kbfold ds F p alg) ⨾ epop ⨾ k
+travBᴵ ds F p alg Kone     q k = unit ⨾ k
+travBᴵ ds F p alg Kzero    q k = stuck ⨾ k
+travBᴵ ds F p alg (Kb _)   q k = unit ⨾ k
+travBᴵ ds F p alg (Kμ _)   q k = unit ⨾ k
+travBᴵ ds F p alg (G ⊕f H) q k =
+  ecase (travBᴵ ds F p alg G (Any.there q) (prim ε linl ⨾ epop ⨾ k)) (travBᴵ ds F p alg H (Any.there q) (prim ε linr ⨾ epop ⨾ k))
+travBᴵ ds F p alg (G ⊗f H) q k =
+  efst ⨾ travBᴵ ds F p alg G (Any.there q) (epop ⨾ esnd ⨾ travBᴵ ds F p alg H (Any.there q) (epop ⨾ swap ⨾ pair ⨾ k))
+
+-- ★ D520: the lent fold's block: the node viewed, its layer walked, the algebra on `E`
+-- and the layer (paired views), the views popped; the unit input kept under the result
+bfoldᴵ : ∀ {Γ} (ds : Defs Γ) F {E A} (p : lentOn ≡ Data.Bool.true) (alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A)
+       → Block (bsig (just (E ⊗t μt F)) One A)
+bfoldᴵ ds F p alg =
+  esnd ⨾ eoutq ⨾ travBᴵ ds F p alg F (Any.there (Any.here refl))
+    (epair p (Any.there (Any.here refl)) ⨾ compᴵ ds alg (epop ⨾ epop ⨾ epop ⨾ pair ⨾ prim ε ρl ⨾ end))
 
 -- a COPY of the viewed value, by its type: what a cell holds first, then
 -- the cell (`Events.copy`, post-order)
@@ -434,6 +466,7 @@ blockᴵ : ∀ {σ} → Key σ → Block σ
 blockᴵ (kbody1 ds b γ)  = elift ⨾ compᴵ ds b (epop ⨾ end)
 blockᴵ (kbodyω ds b γ)  = compᴵ ds b end
 blockᴵ (kfold ds F alg) = foldᴵ ds F alg (foldPick F)
+blockᴵ (kbfold ds F p alg) = bfoldᴵ ds F p alg
 blockᴵ (kobs ds F S)    = elift ⨾ compᴵ ds (obsT F S) (epop ⨾ end)
 blockᴵ (kcopy A)        = copyᴵ A
 blockᴵ (kfree A)        = freeᴵ A
