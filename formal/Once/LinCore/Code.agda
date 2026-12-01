@@ -20,6 +20,8 @@ open import Data.Bool using (Bool; true; false)
 open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _≤_; z≤n; s≤s; _≟_)
 open import Data.Nat.Properties using (n∸n≡0)
 open import Data.List using (List; []; _∷_; _++_; map)
+open import Data.List.Membership.Propositional using (_∈_)
+import Data.List.Relation.Unary.Any as Any
 open import Data.List.Properties using (++-assoc; ++-identityʳ; map-++)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.All.Properties using (++⁺)
@@ -72,6 +74,16 @@ data Slots : List LTy → Set where
 see : ∀ {E Es} → Slots (E ∷ Es) → MV E
 see (vw e _)   = e
 see (ln e x _) = mpair e x
+
+-- the slots below the top one
+tailˢ : ∀ {E Es} → Slots (E ∷ Es) → Slots Es
+tailˢ (vw _ es)   = es
+tailˢ (ln _ _ es) = es
+
+-- ★ D520: what an entry below the top shows, by its place
+seeAt : ∀ {T Es} → T ∈ Es → Slots Es → MV T
+seeAt (Any.here refl) es = see es
+seeAt (Any.there q)   es = seeAt q (tailˢ es)
 
 infix 4 _∥_
 record Cfg (sh : Sh) : Set where

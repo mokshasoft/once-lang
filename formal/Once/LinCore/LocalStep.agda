@@ -298,6 +298,7 @@ module Steps {FS : FrameSemantics} (U : Univ)
     ; elend′   = λ s → record { sub = next s ; carry = λ P x → x }
     ; eunlend′ = λ s → record { sub = next s ; carry = λ P x → x }
     ; elift′   = λ s → record { sub = next s ; carry = λ P x → x }
+    ; epair′   = λ _ s → record { sub = next s ; carry = λ P x → x }
     ; efst′    = λ _ s → record { sub = next s ; carry = λ P x → x }
     ; esnd′    = λ _ s → record { sub = next s ; carry = λ P x → x }
     ; eout′    = λ _ s → record { sub = next s ; carry = λ P x → x }
@@ -370,6 +371,8 @@ module Steps {FS : FrameSemantics} (U : Univ)
     ; elend′   = λ _ s H nx fr → out00 (st-elend s H) nx
     ; eunlend′ = λ _ s H nx fr → out00 (st-eunlend s H) nx
     ; elift′   = λ _ s H nx fr → out00 (st-elift s H) nx
+    -- ★ D520: the pair of views' flat code (two word moves) is not yet simulated: refuted by the switch
+    ; epair′   = λ { {p = ()} }
     ; efst′    = λ eq _ s H nx fr → out00 (st-efst s eq H) nx
     ; esnd′    = λ eq _ s H nx fr → out00 (st-esnd s eq H) nx
     ; eout′    = λ eq _ s H nx fr → out0 (st-eout s eq H) (λ ()) (λ ()) (λ _ → λ { (here ()) ; (there ()) }) nx

@@ -338,6 +338,8 @@ module Ok (nm : CanonicalName) (U : Univ)
         in ++⁺ (mvSS-ok e (e + wE) wE) (mvSS-ok (Tp φ ((X ⊗t A) ∷ S)) (e + wE + wE) (wsz X))
       lowI-ok φ j m (eunlend {E} {Es} {X} {B} {S}) ei =
         let e = ws Es ; wE = wsz E in mvSS-ok (e + wE + wE) (Tp φ (B ∷ S) ∸ wsz X) (wsz X)
+      lowI-ok φ j m (epair {E} {Y} {X} {Es} p q) ei =
+        let x = ws Es ; wX = wsz X in ++⁺ (mvSS-ok (eoff q) (x + wX) (wsz E)) (mvSS-ok x (x + wX + wsz E) wX)
       lowI-ok φ j m (efst {E₁} {E₂} {Es}) ei = mvSS-ok (ws Es) (ws Es + wsz (E₁ ⊗t E₂)) (wsz E₁)
       lowI-ok φ j m (esnd {E₁} {E₂} {Es}) ei = mvSS-ok (ws Es + wsz E₁) (ws Es + wsz (E₁ ⊗t E₂)) (wsz E₂)
       lowI-ok φ j m (eout {F} {Es}) ei  = ✓ ∷ mvPS-ok 0 (suc (ws Es)) (wsz (LF∙ F (μt F)))

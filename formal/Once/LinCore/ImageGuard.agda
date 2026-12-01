@@ -199,6 +199,7 @@ module G {FS : FrameSemantics} where
       trampC-last T₀ = (▸ ▸ ▸ ▸ ▸ ▸ ▸ ▸ ▸ ▸ ▸ ▸ ▸ ▸ ▸ ▸ ▸ ▸ ▸ ▸ ▸ ▸ ▸ ▸ ▸ ▸ ▸ ▸ ▸ ▸ ▸ lastG-cat (mvSP 0 hdr (wsz T₀)) (lg refl g-ret))
     tramp-last j (kfree T₀) = if-last (liveT j) (▸ ▸ ▸ lastG-cat (mvPS hdr 0 (wsz T₀)) (lg refl g-ret))
     tramp-last j (kfold ds F alg) = inj₁ refl
+    tramp-last j (kbfold ds F p alg) = inj₁ refl
     tramp-last j (ktr1 ds b γ) = inj₁ refl
     tramp-last j (ktrω ds b γ) = inj₁ refl
     tramp-last j (ktro ds F S) = inj₁ refl

@@ -18,6 +18,7 @@ import MAlonzo.RTE (coe, erased, AgdaAny, addInt, subInt, mulInt,
 import qualified MAlonzo.RTE
 import qualified Data.Text
 import qualified MAlonzo.Code.Agda.Builtin.Sigma
+import qualified MAlonzo.Code.Data.List.Relation.Unary.Any
 import qualified MAlonzo.Code.Once.LinCore.Core
 import qualified MAlonzo.Code.Once.LinCore.Flat
 import qualified MAlonzo.Code.Once.LinCore.Values
@@ -80,30 +81,68 @@ du_see_984 v0
       C_ln_978 v4 v5 v6
         -> coe MAlonzo.Code.Once.LinCore.Values.C_mpair_984 v4 v5
       _ -> MAlonzo.RTE.mazUnreachableError
--- Once.LinCore.Code.Cfg
-d_Cfg_994 a0 a1 a2 = ()
-data T_Cfg_994 = C__'8741'__1006 T_Slots_962 T_Stk_952
--- Once.LinCore.Code.Cfg.envs
-d_envs_1002 :: T_Cfg_994 -> T_Slots_962
-d_envs_1002 v0
+-- Once.LinCore.Code.tailˢ
+d_tail'738'_996 ::
+  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
+  (MAlonzo.Code.Once.LinCore.Flat.T_Base_46 -> Integer) ->
+  MAlonzo.Code.Once.LinCore.Core.T_LTy_178 ->
+  [MAlonzo.Code.Once.LinCore.Core.T_LTy_178] ->
+  T_Slots_962 -> T_Slots_962
+d_tail'738'_996 ~v0 ~v1 ~v2 ~v3 v4 = du_tail'738'_996 v4
+du_tail'738'_996 :: T_Slots_962 -> T_Slots_962
+du_tail'738'_996 v0
   = case coe v0 of
-      C__'8741'__1006 v1 v2 -> coe v1
+      C_vw_970 v3 v4 -> coe v4
+      C_ln_978 v4 v5 v6 -> coe v6
+      _ -> MAlonzo.RTE.mazUnreachableError
+-- Once.LinCore.Code.seeAt
+d_seeAt_1006 ::
+  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
+  (MAlonzo.Code.Once.LinCore.Flat.T_Base_46 -> Integer) ->
+  MAlonzo.Code.Once.LinCore.Core.T_LTy_178 ->
+  [MAlonzo.Code.Once.LinCore.Core.T_LTy_178] ->
+  MAlonzo.Code.Data.List.Relation.Unary.Any.T_Any_34 ->
+  T_Slots_962 -> MAlonzo.Code.Once.LinCore.Values.T_MV_976
+d_seeAt_1006 ~v0 ~v1 ~v2 v3 v4 v5 = du_seeAt_1006 v3 v4 v5
+du_seeAt_1006 ::
+  [MAlonzo.Code.Once.LinCore.Core.T_LTy_178] ->
+  MAlonzo.Code.Data.List.Relation.Unary.Any.T_Any_34 ->
+  T_Slots_962 -> MAlonzo.Code.Once.LinCore.Values.T_MV_976
+du_seeAt_1006 v0 v1 v2
+  = case coe v1 of
+      MAlonzo.Code.Data.List.Relation.Unary.Any.C_here_46 v5
+        -> coe du_see_984 (coe v2)
+      MAlonzo.Code.Data.List.Relation.Unary.Any.C_there_54 v5
+        -> case coe v0 of
+             (:) v6 v7
+               -> coe
+                    du_seeAt_1006 (coe v7) (coe v5) (coe du_tail'738'_996 (coe v2))
+             _ -> MAlonzo.RTE.mazUnreachableError
+      _ -> MAlonzo.RTE.mazUnreachableError
+-- Once.LinCore.Code.Cfg
+d_Cfg_1016 a0 a1 a2 = ()
+data T_Cfg_1016 = C__'8741'__1028 T_Slots_962 T_Stk_952
+-- Once.LinCore.Code.Cfg.envs
+d_envs_1024 :: T_Cfg_1016 -> T_Slots_962
+d_envs_1024 v0
+  = case coe v0 of
+      C__'8741'__1028 v1 v2 -> coe v1
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.Code.Cfg.opds
-d_opds_1004 :: T_Cfg_994 -> T_Stk_952
-d_opds_1004 v0
+d_opds_1026 :: T_Cfg_1016 -> T_Stk_952
+d_opds_1026 v0
   = case coe v0 of
-      C__'8741'__1006 v1 v2 -> coe v2
+      C__'8741'__1028 v1 v2 -> coe v2
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.Code.start
-d_start_1008 ::
+d_start_1030 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
-  (MAlonzo.Code.Once.LinCore.Flat.T_Base_46 -> Integer) -> T_Cfg_994
-d_start_1008 ~v0 ~v1 = du_start_1008
-du_start_1008 :: T_Cfg_994
-du_start_1008
+  (MAlonzo.Code.Once.LinCore.Flat.T_Base_46 -> Integer) -> T_Cfg_1016
+d_start_1030 ~v0 ~v1 = du_start_1030
+du_start_1030 :: T_Cfg_1016
+du_start_1030
   = coe
-      C__'8741'__1006
+      C__'8741'__1028
       (coe
          C_vw_970 (coe MAlonzo.Code.Once.LinCore.Values.C_mone_978)
          (coe C_'91''93''7497'_964))

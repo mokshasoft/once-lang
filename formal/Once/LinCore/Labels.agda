@@ -321,6 +321,7 @@ module NoLabels {FS : FrameSemantics} where
        let w = wsz T₀
        in inj₂ (_ , _ , refl , refl ∷ refl ∷ nl (mvPS hdr 0 w) (mvPS-nl hdr 0 w) (refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ []))
     tramp-nl j (kfold ds F alg) = inj₁ refl
+    tramp-nl j (kbfold ds F p alg) = inj₁ refl
     tramp-nl j (ktr1 ds b γ) = inj₁ refl
     tramp-nl j (ktrω ds b γ) = inj₁ refl
     tramp-nl j (ktro ds F S) = inj₁ refl

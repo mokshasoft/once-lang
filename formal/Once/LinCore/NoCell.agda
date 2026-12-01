@@ -215,10 +215,23 @@ fold-nc ds _ alg (just l-list) = _ , _ , _ , _ , _ , _ , _ , comp-nc ds alg (_ ,
 fold-nc ds _ alg (just l-nat) = _ , _ , _ , _ , _ , _ , _ , comp-nc ds alg (_ , _ , _ , _ , back , _)
   where back = _ , _ , _ , (_ , _ , comp-nc ds alg _)
 
+-- ★ D520: the lent fold's block: views, its own calls, the algebra
+travB-nc : ∀ {Γ} (ds : Defs Γ) F {E A p} (alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A) G {Es S T}
+           (q : (E ⊗t μt F) ∈ Es) {k : Codeᴵ (LF∙ G (μt F) ∷ Es ∣ LF∙ (shapeF G) A ∷ S) T}
+         → NoCellC k → NoCellC (travBᴵ ds F p alg G q k)
+travB-nc ds F alg Idf      q n = tt , tt , tt , tt , n
+travB-nc ds F alg Kone     q n = tt , n
+travB-nc ds F alg Kzero    q n = tt , n
+travB-nc ds F alg (Kb _)   q n = tt , n
+travB-nc ds F alg (Kμ _)   q n = tt , n
+travB-nc ds F alg (G ⊕f H) q n = travB-nc ds F alg G _ (tt , tt , n) , travB-nc ds F alg H _ (tt , tt , n)
+travB-nc ds F alg (G ⊗f H) q n = tt , travB-nc ds F alg G _ (tt , tt , travB-nc ds F alg H _ (tt , tt , tt , n))
+
 block-nc : ∀ {σ} (κ : Key σ) → NT κ → NoCellC (blockᴵ κ)
 block-nc (kbody1 ds b γ)  _ = tt , comp-nc ds b (tt , tt)
 block-nc (kbodyω ds b γ)  _ = comp-nc ds b tt
 block-nc (kfold ds F alg) _ = fold-nc ds F alg (foldPick F)
+block-nc (kbfold ds F p alg) _ = tt , tt , travB-nc ds F alg F _ (tt , comp-nc ds alg (tt , tt , tt , tt , tt , tt))
 block-nc (kobs ds F S)    _ = tt , comp-nc ds (obsT F S) (tt , tt)
 block-nc (kcopy A)        _ = copy-nc A
 block-nc (kfree A)        _ = free-nc A
@@ -290,7 +303,7 @@ tm-ntL ds (f ∘l g)      = ++⁺ (tm-ntL ds f) (tm-ntL ds g)
 tm-ntL ds (f ⊗l g)      = ++⁺ (tm-ntL ds f) (tm-ntL ds g)
 tm-ntL ds (lcase f g)   = ++⁺ (tm-ntL ds f) (tm-ntL ds g)
 tm-ntL ds (lcata F owns alg) = tm-ntL ds alg
-tm-ntL ds (lcata F (borrows ()) alg)
+tm-ntL ds (lcata F (borrows p) alg) = tm-ntL ds alg
 tm-ntL ds (liter f φ)   = tm-ntL ds f
 tm-ntL ds (lend b)      = tm-ntL ds b
 tm-ntL ds (blift f)     = tm-ntL ds f

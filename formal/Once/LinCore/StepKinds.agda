@@ -38,7 +38,8 @@ open Sg using (kd; dom; cod)
 open import Once.LinCore.NbEPLinCore fmt ans
 open import Once.LinCore.Events fmt ans bw
 open import Once.LinCore.Values fmt bw
-open import Once.LinCore.Code fmt bw using (Sh; _∣_; Stk; _∷ˢ_; Slots; Cfg; _∥_; see)
+open import Once.LinCore.Code fmt bw using (Sh; _∣_; Stk; _∷ˢ_; Slots; Cfg; _∥_; see; seeAt; tailˢ)
+open import Data.List.Membership.Propositional using (_∈_)
 open import Once.LinCore.Image fmt bw
 open BSig using (top; dom; cod)
 open import Once.LinCore.ImageRun fmt ans bw
@@ -68,6 +69,7 @@ LocalI tag₁         = ⊤
 LocalI elend        = ⊤
 LocalI eunlend      = ⊤
 LocalI elift        = ⊤
+LocalI (epair _ _)  = ⊤
 LocalI efst         = ⊤
 LocalI esnd         = ⊤
 LocalI eout         = ⊤
@@ -271,6 +273,7 @@ module _ {ℓ : Level} {T : Sh} where
   covered-elim C st@i-elend       v = CoveredCases.loc C st v
   covered-elim C st@i-eunlend     v = CoveredCases.loc C st v
   covered-elim C st@i-elift       v = CoveredCases.loc C st v
+  covered-elim C st@(i-shuffle (sh-epair _)) v = CoveredCases.loc C st v
   covered-elim C st@(i-efst _)    v = CoveredCases.loc C st v
   covered-elim C st@(i-esnd _)    v = CoveredCases.loc C st v
   covered-elim C st@(i-eout _)    v = CoveredCases.loc C st v
@@ -340,6 +343,10 @@ module _ {ℓ : Level} {T : Sh} where
                → P (i-shuffle {k = k} {r = r} {n = n} (sh-eunlend {e = e} {es = es} {x = x} {w = w} {os = os}))
       elift′ : ∀ {Es S U} {k : Codeᴵ (One ∷ Es ∣ S) U} {r : Ret U T} {es : Slots Es} {os : Stk S} {n}
              → P (i-shuffle {k = k} {r = r} {n = n} (sh-elift {es = es} {os = os}))
+      -- ★ D520
+      epair′ : ∀ {E Y X Es S U} {p} {q : (E ⊗t Y) ∈ Es} {k : Codeᴵ ((E ⊗t X) ∷ X ∷ Es ∣ S) U} {r : Ret U T} {e : MV E} {y : MV Y}
+                 {es : Slots (X ∷ Es)} {os : Stk S} {n} (eq : seeAt q (tailˢ es) ≡ mpair e y)
+             → P (i-shuffle {k = k} {r = r} {n = n} (sh-epair {p = p} {q = q} {es = es} {os = os} eq))
       efst′ : ∀ {E₁ E₂ Es S U} {k : Codeᴵ (E₁ ∷ (E₁ ⊗t E₂) ∷ Es ∣ S) U} {r : Ret U T} {e₁ : MV E₁} {e₂ : MV E₂}
                 {es : Slots ((E₁ ⊗t E₂) ∷ Es)} {os : Stk S} {n} (eq : see es ≡ mpair e₁ e₂)
             → P (i-shuffle {k = k} {r = r} {n = n} (sh-efst {es = es} {os = os} eq))
@@ -388,6 +395,7 @@ module _ {ℓ : Level} {T : Sh} where
   local-elim C i-elend                   _ = LocalCases.elend′ C
   local-elim C i-eunlend                 _ = LocalCases.eunlend′ C
   local-elim C i-elift                   _ = LocalCases.elift′ C
+  local-elim C (i-shuffle (sh-epair {q = q} {es = es} eq)) _ = LocalCases.epair′ C {q = q} {es = es} eq
   local-elim C (i-efst {es = es} eq)     _ = LocalCases.efst′ C {es = es} eq
   local-elim C (i-esnd {es = es} eq)     _ = LocalCases.esnd′ C {es = es} eq
   local-elim C (i-eout {es = es} eq)     _ = LocalCases.eout′ C {es = es} eq

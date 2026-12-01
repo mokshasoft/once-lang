@@ -250,6 +250,7 @@ module LabsC {FS : FrameSemantics} where
       lowI-ok φ j m i@(prim ds g) ei = plainOk refl (lowI-nl φ j m i ei tt)
       lowI-ok φ j m i@elend ei   = plainOk refl (lowI-nl φ j m i ei tt)
       lowI-ok φ j m i@eunlend ei = plainOk refl (lowI-nl φ j m i ei tt)
+      lowI-ok φ j m i@(epair _ _) ei = plainOk refl (lowI-nl φ j m i ei tt)
       lowI-ok φ j m i@efst ei    = plainOk refl (lowI-nl φ j m i ei tt)
       lowI-ok φ j m i@esnd ei    = plainOk refl (lowI-nl φ j m i ei tt)
       lowI-ok φ j m i@eout ei    = plainOk refl (lowI-nl φ j m i ei tt)

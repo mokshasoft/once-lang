@@ -30,7 +30,7 @@ open import Data.Unit using (⊤; tt)
 open import Data.Maybe using (just; nothing)
 open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _≤_; z≤n; s≤s)
 open import Data.Nat.Properties
-  using (≤-refl; ≤-trans; ≤-reflexive; ≤-antisym; m≤m+n; m≤n+m; 0∸n≡0; +-comm; +-identityʳ; suc-injective; +-mono-≤)
+  using (≤-refl; ≤-trans; ≤-reflexive; ≤-antisym; m≤m+n; m≤n+m; 0∸n≡0; +-comm; +-identityʳ; suc-injective; +-mono-≤; +-monoˡ-≤)
 open import Data.Nat.Tactic.RingSolver using (solve-∀)
 open import Data.List using (List; []; _∷_)
 open import Once.Spec.Numerics using (TargetNum)
@@ -51,7 +51,9 @@ open import Once.LinCore.Frame fmt ans bw using (exchange)
 open import Once.LinCore.Values fmt bw
 open import Once.LinCore.SizedI fmt ans bw using (WSC; WSR; ws-stepI; ws-start)
 open import Once.LinCore.Temps fmt ans bw using (op-NoT)
-open import Once.LinCore.Code fmt bw using (Sh; _∣_; Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; see; Cfg; _∥_; fsz; start)
+open import Once.LinCore.Code fmt bw using (Sh; _∣_; Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; see; tailˢ; seeAt; Cfg; _∥_; fsz; start)
+open import Data.List.Membership.Propositional using (_∈_)
+import Data.List.Relation.Unary.Any as Any
 open import Once.LinCore.Held fmt ans bw using (own; held; Owned; Within)
 open import Once.LinCore.Image fmt bw
 open BSig using (top)
@@ -183,6 +185,27 @@ private
          → (∀ i → 1 ≤ cnt x i → 1 ≤ cnt v i) → Sees′ O es → Within (cnt x) (λ i → own es i + O i)
   inside es v eq sub s i p = see-own′ es s i (subst (λ z → 1 ≤ cnt z i) (sym eq) (sub i p))
 
+  -- ★ D520: an entry below the top sees only cells owned below it
+  sees-tail : ∀ {E Es O} (es : Slots (E ∷ Es)) → Sees′ O es → Sees′ O (tailˢ es)
+  sees-tail (vw e es)   (_ , s) = s
+  sees-tail (ln e x es) (_ , s) = s
+
+  own-tail : ∀ {E Es} (es : Slots (E ∷ Es)) i → own (tailˢ es) i ≤ own es i
+  own-tail (vw e es)   i = ≤-refl
+  own-tail (ln e x es) i = m≤n+m (own es i) (cnt x i)
+
+  seeAt-within : ∀ {T Es O} (q : T ∈ Es) (es : Slots Es) → Sees′ O es → Within (cnt (seeAt q es)) (λ i → own es i + O i)
+  seeAt-within (Any.here refl) es s = see-own′ es s
+  seeAt-within {O = O} (Any.there q) (vw e es) s i p = seeAt-within q es (sees-tail (vw e es) s) i p
+  seeAt-within {O = O} (Any.there q) (ln e x es) s i p =
+    ≤-trans (seeAt-within q es (sees-tail (ln e x es) s) i p) (+-monoˡ-≤ (O i) (m≤n+m (own es i) (cnt x i)))
+
+  within-+ : ∀ {V W U : Heap} → Within V U → Within W U → Within (λ i → V i + W i) U
+  within-+ {V} {W} {U} f g i p = go (V i) (f i) (g i) p
+    where go : ∀ a → (1 ≤ a → 1 ≤ U i) → (1 ≤ W i → 1 ≤ U i) → 1 ≤ a + W i → 1 ≤ U i
+          go zero    f′ g′ p′ = g′ p′
+          go (suc a) f′ g′ p′ = f′ (s≤s z≤n)
+
   -- what the top view sees is live
   alive : ∀ {E Es S U T} (es : Slots (E ∷ Es)) (os : Stk S) (r : Ret U T) {n h} → InvH (es ∥ os) r n h
         → ∀ j → 1 ≤ cnt (see es) j → 1 ≤ h j
@@ -298,6 +321,13 @@ inv-stepH (i-eunlend {es = es} {x = x} {w = w} {os = os}) inv =
   where r : ∀ O X W H → (X + O) + (W + H) ≡ O + ((X + W) + H)
         r = solve-∀
 inv-stepH i-elift inv = (tt , same inv (λ i → refl) ((λ i ()) , i-sees inv))
+inv-stepH (i-shuffle (sh-epair {q = q} {e = e} {y = y} {es = es} eq)) inv =
+  (tt , same inv (λ i → refl) (within-+ {V = cnt e} {W = cnt (see es)} pe (see-own′ es (i-sees inv)) , i-sees inv))
+  where
+    pe : Within (cnt e) _
+    pe i p = ≤-trans (seeAt-within q (tailˢ es) (sees-tail es (i-sees inv)) i
+                       (subst (λ z → 1 ≤ cnt z i) (sym eq) (≤-trans p (m≤m+n (cnt e i) (cnt y i)))))
+                     (+-monoˡ-≤ _ (own-tail es i))
 inv-stepH (i-efst {e₁ = e₁} {e₂} {es} {os} eq) inv =
   (tt , same inv (λ i → refl) (inside es {x = e₁} _ eq (λ i p → ≤-trans p (m≤m+n (cnt e₁ i) (cnt e₂ i))) (i-sees inv) , i-sees inv))
 inv-stepH (i-esnd {e₁ = e₁} {e₂} {es} {os} eq) inv =

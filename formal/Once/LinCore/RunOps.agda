@@ -37,7 +37,7 @@ open import Once.LinCore.Events fmt ans bw
 open import Once.LinCore.Values fmt bw
 open import Once.LinCore.Keys fmt bw using (Got; _⊹_; ∅; k!; t!; ps; tmGot; defsGot)
 open import Once.LinCore.Image fmt bw using (kbody1)
-open import Once.LinCore.Spends fmt ans bw using (CutsIn; CutsInM)
+open import Once.LinCore.Spends fmt ans bw using (CutsIn; CutsInM; CutsInMB)
 open import Once.LinCore.Total fmt ans bw using (_~_; ~one; ~pair; ~inl; ~inr; ~base; ~mu; ~ct; ~fn; ~nu; copy-~)
 
 module _ (D : Sig → Set) where
@@ -278,6 +278,11 @@ module _ (D : Sig → Set) where
       tt , proj₂ (run-ok rg (tf , td) ek (proj₂ (map-ok rm (tf , td) ek vk)))
     run-ok (r-cata-reuse rm (go-on (fm-stop rg))) tm ek vk = tt , tt
     run-ok (r-cata-reuse rm stopped) tm ek vk = tt , tt
+    run-ok (r-bcata rm (go-on ra)) tm (ek , ev) vk =
+      let (c₁ , ou) = map-okB rm tm ek ev
+          (c₂ , ow) = run-ok ra tm (ek , ev) ou
+      in (c₁ , c₂) , ow
+    run-ok (r-bcata rm stopped) tm (ek , ev) vk = proj₁ (map-okB rm tm ek ev) , tt
     run-ok (r-lend (fm-gives r)) tm ek (vx , va) = let (c , ow) = run-ok r tm (ek , vx) va in c , (vx , ow)
     run-ok (r-lend (fm-stop r)) tm ek (vx , va) = proj₁ (run-ok r tm (ek , vx) va) , tt
     run-ok (r-op {s = s} {y = y} p) _ ek vk = tt , mvF-ok (scod s) y
@@ -309,3 +314,21 @@ module _ (D : Sig → Set) where
       in (c₁ , c₂) , (oy , oy′)
     map-ok (m-pair r (go-on (fm-stop r′))) tm ek (va , vb) = (proj₁ (map-ok r tm ek va) , proj₁ (map-ok r′ tm ek vb)) , tt
     map-ok (m-pair r stopped) tm ek (va , vb) = proj₁ (map-ok r tm ek va) , tt
+
+    -- ★ D520: a lent layer's walk: each child's run on `e` and the child, a unit given
+    map-okB : ∀ {Γ} {ds : Defs Γ} {E A F p} {alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A} {e : MV E} {G x n o t}
+              (rm : RunMapB ds F p alg e G x n o t) → TmOK ds (lcata F (borrows p) alg) → VOk e → VOk x → CutsInMB D rm × OutOK o
+    map-okB (b-id r) tm ek vx = run-ok r tm (ek , vx) tt
+    map-okB b-one tm ek vx = tt , tt
+    map-okB b-b tm ek vx = tt , tt
+    map-okB b-μ tm ek vx = tt , tt
+    map-okB (b-inl (fm-gives r)) tm ek vx = map-okB r tm ek vx
+    map-okB (b-inl (fm-stop r)) tm ek vx = proj₁ (map-okB r tm ek vx) , tt
+    map-okB (b-inr (fm-gives r)) tm ek vx = map-okB r tm ek vx
+    map-okB (b-inr (fm-stop r)) tm ek vx = proj₁ (map-okB r tm ek vx) , tt
+    map-okB (b-pair r (go-on (fm-gives r′))) tm ek (va , vb) =
+      let (c₁ , oy) = map-okB r tm ek va
+          (c₂ , oy′) = map-okB r′ tm ek vb
+      in (c₁ , c₂) , (oy , oy′)
+    map-okB (b-pair r (go-on (fm-stop r′))) tm ek (va , vb) = (proj₁ (map-okB r tm ek va) , proj₁ (map-okB r′ tm ek vb)) , tt
+    map-okB (b-pair r stopped) tm ek (va , vb) = proj₁ (map-okB r tm ek va) , tt

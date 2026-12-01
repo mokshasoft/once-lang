@@ -64,6 +64,7 @@ under (ktrf X C)             = _ , kfree X
 under κ@(kbody1 _ _ _)       = _ , κ
 under κ@(kbodyω _ _ _)       = _ , κ
 under κ@(kfold _ _ _)        = _ , κ
+under κ@(kbfold _ _ _ _)     = _ , κ
 under κ@(kobs _ _ _)         = _ , κ
 under κ@(kcopy _)            = _ , κ
 under κ@(kfree _)            = _ , κ
@@ -173,6 +174,7 @@ module Tr (U : Univ)
   trAt j (kbody1 _ _ _) d = []
   trAt j (kbodyω _ _ _) d = []
   trAt j (kfold _ _ _)  d = []
+  trAt j (kbfold _ _ _ _) d = []
   trAt j (kobs _ _ _)   d = []
   trAt j (kcopy _)      d = []
   trAt j (kfree _)      d = []
@@ -225,6 +227,7 @@ module Tr (U : Univ)
   tr-in j (kbody1 _ _ _) d = in-[] _
   tr-in j (kbodyω _ _ _) d = in-[] _
   tr-in j (kfold _ _ _)  d = in-[] _
+  tr-in j (kbfold _ _ _ _) d = in-[] _
   tr-in j (kobs _ _ _)   d = in-[] _
   tr-in j (kcopy _)      d = in-[] _
   tr-in j (kfree _)      d = in-[] _

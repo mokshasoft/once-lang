@@ -99,6 +99,7 @@ step-covered i-open1 = tt
 step-covered i-nopen = tt
 step-covered i-fopen = tt
 step-covered i-fopenν = tt
+step-covered (i-shuffle (sh-epair _)) = tt
 step-covered (i-efst _) = tt
 step-covered (i-esnd _) = tt
 step-covered (i-eout _) = tt
