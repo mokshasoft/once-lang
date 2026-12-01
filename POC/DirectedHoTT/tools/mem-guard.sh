@@ -30,6 +30,14 @@
 #
 # SHARE=0 restores the old policy: never run beside a foreign agda.
 #
+# STARVATION: after MAX_STOPS stops IN A ROW, each of a run shorter than
+# MIN_RUN seconds, the guard gives up and exits 75 ("starved"), so whoever
+# waits on it is TOLD instead of left waiting.  A run that lasted MIN_RUN
+# or longer resets the count (a sweep that progresses between stops is
+# not starved).  MAX_STOPS=0 never gives up.  2026-12-01: a neighbour's
+# module-by-module check passed the start bar in its gaps and killed ours
+# within 40–120 s of every start — 12 starts in 2 h, no notification.
+#
 # Restarting from scratch is cheap for the sweep: finished interfaces are
 # reused, only the module in flight is lost.  CMD's output and the guard's
 # events ("mem-guard: …") are both appended to LOG.
@@ -39,7 +47,7 @@
 #
 # Tunables (env): START_MB (1500), SHARE_START_MB (3000), STOP_MB (1500 — never above START_MB, or a start stops at once),
 # RESERVE_MB (1500),
-# SETTLE (60), POLL (3), SHARE (1).
+# SETTLE (60), POLL (3), SHARE (1), MAX_STOPS (3), MIN_RUN (300).
 set -u
 set -m   # job control: each run of CMD gets its own process group, pgid = its pid
 [ "$#" -ge 3 ] && [ "$2" = "--" ] || { echo "usage: $0 LOG -- CMD [ARGS...]" >&2; exit 2; }
@@ -51,6 +59,8 @@ SHARE_START_MB="${SHARE_START_MB:-3000}"
 SHARE="${SHARE:-1}"
 SETTLE="${SETTLE:-60}"
 POLL="${POLL:-3}"
+MAX_STOPS="${MAX_STOPS:-3}"
+MIN_RUN="${MIN_RUN:-300}"
 AGDA_RE="${AGDA_RE:-^/nix/store/[^ ]*-Agda-[^ ]*/bin/agda }"   # overridable for testing
 
 say() { echo "mem-guard: $(date '+%F %T') $*" >> "$LOG"; }
@@ -92,6 +102,7 @@ trap 'say "guard terminated"; stop_child; exit 130' INT TERM
 
 run=0
 backoff="$SETTLE"   # settle time beside a foreign agda
+short_stops=0       # consecutive stops of runs shorter than MIN_RUN
 while :; do
   # wait for enough free memory (and, with SHARE=0, no foreign agda),
   # held for SETTLE seconds
@@ -112,6 +123,7 @@ while :; do
   run=$((run + 1))
   f=$(foreign_agda "")
   say "start #$run (MemAvailable ${a} MB${f:+, sharing with agda $(echo $f | tr '\n' ' ')}): $*"
+  started=$(date +%s)
   "$@" >> "$LOG" 2>&1 &
   child=$!
 
@@ -142,6 +154,15 @@ while :; do
   if [ -n "$reason" ]; then
     say "stop #$run: $reason"
     stop_child
+    if [ $(( $(date +%s) - started )) -lt "$MIN_RUN" ]; then
+      short_stops=$((short_stops + 1))
+    else
+      short_stops=0
+    fi
+    if [ "$MAX_STOPS" -gt 0 ] && [ "$short_stops" -ge "$MAX_STOPS" ]; then
+      say "starved: $short_stops stops in a row, each run < ${MIN_RUN} s; giving up (rc=75)"
+      exit 75
+    fi
     continue
   fi
   wait "$child"; rc=$?; child=
