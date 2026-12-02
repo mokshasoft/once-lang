@@ -26566,3 +26566,51 @@ per-word location list; `swap`, `lswap`, `lassoc`, `ldist`, the tags become map 
 restored (a parallel move, the `Output` register the cycle's temporary) only at calls, a loop's head and the
 block's end (a case's arms already lower their own copy of the continuation). Registers (D2 (b)) are the
 continuation: the map's codomain becomes registers. No arch code: `Lower` and `LowerSim*` are generic.
+
+**D524 (2026-12-02; the user: "lets start with the registers solution, but for archs that don't have enough I
+guess we still need the slot version? But of course we do not need all the copying and moving"; GOAL.md "A
+functional interface, assembly performance", 7edb7876f) — THE REGISTER CODEGEN: VIRTUAL WORDS, A CHECKED
+ALLOCATOR, A REGISTER FILE IN THE FLAT ISA.** D523's stage (d) is not proved on its own: its proof would be a
+re-indexing of `LowerSim*` that registers replace. Settled by principle (GOAL: generic layers proved once, the
+arch supplying only its instructions and its registers; no work that a later step redoes):
+(1) THE LAYERS. `Image → VCode ℕ → VCode Loc → AbstractTrace (+ registers) → arch`. `VCode N` is one syntax over
+its name type: every WORD of every value is a name (a value of type `T` is `wsz T` names); a block has parameters
+(a join's, a loop head's: block arguments, no φ), a jump passes arguments; instructions: a word move, a load/store
+of a word at a name's pointer plus an offset, a cell's allocation and free, a constant/tag/code address into a
+name, a sigop over argument names to result names, a call by label or through a cell's code word over argument
+and result name lists, a branch on a tag word, the host's leave. Its semantics is generic in `N`: an environment
+`N → word` over the flat machine's heap (the same words and cells the existing relation `Words` uses).
+(2) PLUMBING IS RENAMING. `VLower` (Image → `VCode ℕ`) keeps a compile-time map from the image's shape (`Es ∣ S`)
+to name lists: `unpair`/`pair`/`swap`/`unit`/the tags/`efst`/`esnd`/`eapp`/`elift`/`epop`/`elend`/`eunlend`/
+`ecase`'s aliasing/`lswap`/`lassoc`/`ldist`/… update the map and emit nothing; `xchg` renames the old layer (it
+emits only the node's stores); a `case`'s arms take the payload's names (the tag is a name, branched on).
+(3) ALLOCATION IS CHECKED, NOT PROVED. A generic allocator (unproved Agda, extracted: liveness, a loop head's
+locations chosen as the round's fixpoint, coalescing of jump arguments with parameters) maps names to `Loc =
+reg i (i < k) ∣ slot s`; a PROVED CHECKER validates its output from a certificate (the live names at each
+point): a definition's location holds no other live name; a jump's moves are a parallel move onto the target's
+parameters (sequenced with one scratch); no live name sits in a register across a call or sigop that may clobber
+it. A rejected allocation falls back to every name in its own slot, which the checker provably accepts — so the
+compile stays total, and the allocator is tuned (or swapped) without touching a proof. This is a proved pass,
+not D523's rejected (a): there an unproved backend's output was validated per arch; here the checker is part of
+the proof and the domain is generic. FEW REGISTERS (x86-32): the same allocator with a smaller `k`; what does not
+fit lives in slots, and only where the values really do not fit — the plumbing is renaming on every target, so
+there is no separate slot version.
+(4) THE FLAT ISA gains a register file `Gp i` and the forms the allocated code needs, each one instruction on
+every arch: register move; load/store a frame slot; load/store a word at a register's pointer plus an offset;
+a constant, tag or code address into a register; a frame slot's address into a register; branch on a register's
+tag; moves between `Gp i` and `Input1`/`Output` (the sigop and closure conventions stay). The arch supplies its
+ALLOCATABLE list (a `RegConvention` class `alloc`, proved disjoint from the arith blocks' budget and the
+io/ccc roles, so an arith block preserves them — sigops do not clobber the allocated registers) and, per form,
+its instruction and its simulation lemma (`ArchSim`). x86-64: rdx, r13, r14 now, rbx/rcx/rsi freed from `ccc`
+where the flat code no longer uses them; riscv64: its free s/t registers; x86-32: what is left after io/ccc.
+(5) CALLS between blocks: generic convention — an argument's and a result's first words in `Gp 0..`, the rest in
+the caller's area as now; views are words like any other. Phase 1: every register caller-saved (a name live
+across a call is placed in a slot by the allocator, which the checker enforces); callee-saved registers after
+measuring. Sigops keep `Input1`/`Output` (a scalar argument moved there, a structured one stored to a frame
+buffer); scalar prims inline as register instructions only after measuring (they are arith blocks today, D447).
+(6) THE PROOFS replace `LowerSim*` (and the offsets in `Global*`): `VLowerSim` (an image state relates to a name
+environment through the compile-time map), `AllocCheck` (the checker's soundness: `VCode ℕ` and `VCode Loc` run
+alike), `EmitSim` (`VCode Loc` on the flat machine, instruction by instruction). TOP-DOWN (the workflow, no
+islands): first the apex's consumption of the lowering becomes an INTERFACE (what `FlatTop` uses of `Lower`:
+the start, the image's steps run on the flat machine, the end), discharged by the current `Lower`; the register
+path is a second instance, switched in when complete; then `Lower`/`LowerSim*` are deleted.
