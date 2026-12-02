@@ -407,6 +407,8 @@ module _ (lc : LTy → Bool) {L : Cx} where
     cf-forkS {A = A} f g (just (arm-comp h (pjl p))) (just (arm-comp k (pjl q))) t {E} = cf-splitP {E = E} p q t
 
     cf-Lq : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} (e : Expr Γ Ψ A) → sites lc e ≡ [] → CF lc (Lq rs e)
+    cf-appC : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)) (x : Expr Γ Ψ₂ A)
+              (c : Maybe (CL f)) → sitesFn lc f nothing ≡ [] → sites lc x ≡ [] → appSite lc f x nothing ≡ [] → CF lc (appC rs {Γ = Γ} f x c)
     cf-appL : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)) (x : Expr Γ Ψ₂ A)
               (c : Maybe (CP f)) → sitesFn lc f c ≡ [] → sites lc x ≡ [] → appSite lc f x c ≡ [] → CF lc (appL rs {Γ = Γ} f x c)
     cf-armOf : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A B : Ty m} {π} (f : Expr Γ Ψ (A ⇒[ G.mk-kind G.Many π ] B)) (a : Maybe (Arm f))
@@ -433,12 +435,18 @@ module _ (lc : LTy → Bool) {L : Cx} where
     cf-armOf {Γ = Γ} (comp' h g) (just (arm-comp h (pjl p))) s =
       (cf-Lq h (proj₁ (++-[] (sites lc h) s)) , cf-mv lc (weakR {d = false} {Γ = Γ} (⊑ᵖ-+ˡ (pu h) (pu g)))) , tt
 
-    cf-appL {Γ = Γ} f x nothing sf sx sa =
-      cf-appR {Γ = Γ} f x (pth? f) (rdx? (pu f) (pu x) x) (rdx-flat (pu f) (pu x) x) (cf-Lq f sf) (cf-Lq x sx) sa
+    cf-appL {Γ = Γ} f x nothing sf sx sa = cf-appC {Γ = Γ} f x (cl? f) sf sx sa
     cf-appL {Γ = Γ} (copair' f g) x (just (cp _ _)) sf sx sa =
       ((tt , ((cf-Lq f (proj₁ (++-[] (sites lc f) sf)) , cf-mv lc (weakR {d = false} {Γ = Γ} (⊑ᵖ-+ˡ (pu f) (pu g)))) , tt))
       , (tt , ((cf-Lq g (proj₂ (++-[] (sites lc f) sf)) , cf-mv lc (weakR {d = false} {Γ = Γ} (⊑ᵖ-+ʳ (pu f) (pu g)))) , tt)))
       , (tt , cf-scrutA {Γ = Γ} {Φ = pu f +ᵖ pu g} x (rdw? x) (rdw-flat x) (cf-Lq x sx) sa)
+    -- ★ D522: a definition called directly copies nothing the split does not
+    cf-appC {Γ = Γ} {A = A} {B} f x (just (cl-def name)) sf sx sa =
+      cf-callM (rs (bare name) ⌊ A ⌋ ⌊ B ⌋ (grade G.pure)) , (tt , ((tt , cf-Lq x sx) , proj₂ (proj₂ (cf-appS {Γ = Γ} f x (cf-Lq f sf) (cf-Lq x sx) sa))))
+    cf-appC {Γ = Γ} {A = A} {B} f x (just (cl-poly name _)) sf sx sa =
+      cf-callM (rs (bare name) ⌊ A ⌋ ⌊ B ⌋ (grade G.pure)) , (tt , ((tt , cf-Lq x sx) , proj₂ (proj₂ (cf-appS {Γ = Γ} f x (cf-Lq f sf) (cf-Lq x sx) sa))))
+    cf-appC {Γ = Γ} f x nothing sf sx sa =
+      cf-appR {Γ = Γ} f x (pth? f) (rdx? (pu f) (pu x) x) (rdx-flat (pu f) (pu x) x) (cf-Lq f sf) (cf-Lq x sx) sa
 
     cf-Lq {Γ = Γ} (var i) s = cf-mv lc (vatR {d = false} {Γ = Γ} i whole)
     cf-Lq {Γ = Γ} (lam {q' = G.Zero} G.Zero _ e) s =

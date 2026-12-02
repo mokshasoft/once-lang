@@ -181,7 +181,7 @@ module Ops (Σι : ISig) where
   ok-rt (rdup _) = tt
 
   open import Once.LinCore.FromExpr fmt
-    using (ty; Rs; Lq; opL; numL; sigL; mapT; callM; refL; coeL; coeR; clo; wrap; wrap₀; layerEq; lamOr; rdl?)
+    using (ty; Rs; Lq; opL; numL; sigL; mapT; callM; refL; coeL; coeR; clo; wrap; wrap₀; layerEq; lamOr; rdl?; CL; cl-def; cl-poly; cl?; appC)
   open import Once.Surface.Elaborate using (elaborate; numIR; sigOpIR)
   open import Once.TypeCheck.Table using (mapIR)
   open import Once.Surface.Map
@@ -456,6 +456,8 @@ module Ops (Σι : ISig) where
             → DRefs f → DRefs x → OK Dc (appS rs {Γ = Γ} f x)
     ok-appS {Γ = Γ} f x rf rx = _ , ((ok-Lq f rf , ok-Lq x rx) , ok-rt (splitR Γ (pu f) (pu x)))
 
+    ok-appC : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : S.Expr Γ Ψ₁ (A ST.⇒[ G.mk-kind G.Many G.pure ] B)) (x : S.Expr Γ Ψ₂ A)
+              (c : Maybe (CL f)) → DRefs f → DRefs x → OK Dc (appC rs {Γ = Γ} f x c)
     ok-appL : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : S.Expr Γ Ψ₁ (A ST.⇒[ G.mk-kind G.Many G.pure ] B)) (x : S.Expr Γ Ψ₂ A)
               (d : Maybe (CP f)) → DRefs f → DRefs x → OK Dc (appL rs {Γ = Γ} f x d)
     ok-appR : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : S.Expr Γ Ψ₁ (A ST.⇒[ G.mk-kind G.Many G.pure ] B)) (x : S.Expr Γ Ψ₂ A)
@@ -521,10 +523,16 @@ module Ops (Σι : ISig) where
       ok-clo (tt , (ok-cast refl (cong (Fn many act (ty A)) (layerEq F wfF A)) {t = lid} tt , tt)) , ok-Lq coalg r
     ok-Lq (S.loop round) r = _ , ok-Lq round r
 
-    ok-appL {Γ = Γ} f x nothing rf rx = ok-appR {Γ = Γ} f x (pth? f) (rdx? (pu f) (pu x) x) rf rx
+    ok-appL {Γ = Γ} f x nothing rf rx = ok-appC {Γ = Γ} f x (cl? f) rf rx
     ok-appL {Γ = Γ} (S.copair' f g) x (just (cp _ _)) (rf , rg) rx =
       ((_ , ((ok-Lq f rf , ok-rt (weakR {d = false} {Γ = Γ} (⊑ᵖ-+ˡ (pu f) (pu g)))) , tt)) , (_ , ((ok-Lq g rg , ok-rt (weakR {d = false} {Γ = Γ} (⊑ᵖ-+ʳ (pu f) (pu g)))) , tt))) ,
       (_ , ok-scrutA {Γ = Γ} {Φ = pu f +ᵖ pu g} x (rdw? x) (ok-Lq x rx))
+    -- ★ D522: a definition called directly: its label's call, no op
+    ok-appC {Γ = Γ} {A = A} {B} f x (just (cl-def name)) rf rx =
+      ok-callM (rs (bare name) ⌊ A ⌋ ⌊ B ⌋ (grade G.pure)) , (_ , ((_ , ok-Lq x rx) , ok-rt (splitR Γ (pu f) (pu x))))
+    ok-appC {Γ = Γ} {A = A} {B} f x (just (cl-poly name _)) rf rx =
+      ok-callM (rs (bare name) ⌊ A ⌋ ⌊ B ⌋ (grade G.pure)) , (_ , ((_ , ok-Lq x rx) , ok-rt (splitR Γ (pu f) (pu x))))
+    ok-appC {Γ = Γ} f x nothing rf rx = ok-appR {Γ = Γ} f x (pth? f) (rdx? (pu f) (pu x) x) rf rx
 
     -- ★ D495: an argument read in place, or the split
     ok-appR {Γ = Γ} f x (just p) (just d) rf rx =

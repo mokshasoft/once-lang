@@ -573,6 +573,17 @@ data Rd {m n} {Γ : Ctx m n} : ∀ {Ψ : Usage n} {A : Ty m} → Expr Γ Ψ A �
 mq : ∀ {n} (Ψ : Usage n) → Ψ ⊑ᵘ (zeroUsage +ᵘ (G.Many *ᵘ Ψ))
 mq Ψ = ⊑ᵘ-trans (⊑ᵘ-*Many Ψ) (⊑ᵘ-+ʳ zeroUsage (G.Many *ᵘ Ψ))
 
+-- ★ D522: a definition named in function position: called directly, no closure built
+data CL {m n} {Γ : Ctx m n} : ∀ {Ψ : Usage n} {A : Ty m} → Expr Γ Ψ A → Set where
+  cl-def  : ∀ {A} name → CL (closure {Γ = Γ} {A = A} name)
+  cl-poly : ∀ name T → CL (poly {Γ = Γ} name T)
+
+cl? : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} (e : Expr Γ Ψ A) → Maybe (CL e)
+cl? (closure name) = just (cl-def name)
+cl? (poly name T)  = just (cl-poly name T)
+{-# CATCHALL #-}
+cl? _              = nothing
+
 -- which expressions read in place (decided: the rest is split as before)
 pth? : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} (e : Expr Γ Ψ A) → Maybe (Pth e)
 pth? (var i)  = just (p-var i)
@@ -1217,14 +1228,18 @@ module _ {L : Cx} (rs : Rs L) where
          (p : Maybe (Pth f)) (d : Maybe (Rd x)) → Blk (appR {Γ = Γ} f x p d)
   appS : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)) (x : Expr Γ Ψ₂ A)
        → LTm L (Co⁺ Γ (pu f +ᵖ pu x)) (ty B)
+  appC : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)) (x : Expr Γ Ψ₂ A)
+       → Maybe (CL f) → LTm L (Co⁺ Γ (pu f +ᵖ pu x)) (ty B)
+  k-appC : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)) (x : Expr Γ Ψ₂ A)
+         (c : Maybe (CL f)) → Blk (appC {Γ = Γ} f x c)
   k-appS : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)) (x : Expr Γ Ψ₂ A)
          → Blk (appS {Γ = Γ} f x)
-  appL {Γ = Γ} f x nothing = appR {Γ = Γ} f x (pth? f) (rdx? (pu f) (pu x) x)
+  appL {Γ = Γ} f x nothing = appC {Γ = Γ} f x (cl? f)
   appL {Γ = Γ} (copair' f g) x (just (cp _ _)) =
     lcase (apω ∘l ((Lq f ∘l weak⁺ {Γ = Γ} (⊑ᵖ-+ˡ (pu f) (pu g))) ⊗l lid))
           (apω ∘l ((Lq g ∘l weak⁺ {Γ = Γ} (⊑ᵖ-+ʳ (pu f) (pu g))) ⊗l lid))
     ∘l dist ∘l scrutA {Γ = Γ} {Φ = pu f +ᵖ pu g} x (rdw? x)
-  k-appL {Γ = Γ} f x nothing = k-appR {Γ = Γ} f x (pth? f) (rdx? (pu f) (pu x) x)
+  k-appL {Γ = Γ} f x nothing = k-appC {Γ = Γ} f x (cl? f)
   k-appL {Γ = Γ} (copair' f g) x (just (cp _ _)) =
     k-∘ (k-case (k-∘ k-apω (k-⊗ (k-∘ (Lq-blk f) (k-weak⁺ {Γ = Γ} (⊑ᵖ-+ˡ (pu f) (pu g)))) k-id))
                 (k-∘ k-apω (k-⊗ (k-∘ (Lq-blk g) (k-weak⁺ {Γ = Γ} (⊑ᵖ-+ʳ (pu f) (pu g)))) k-id)))
@@ -1238,6 +1253,18 @@ module _ {L : Cx} (rs : Rs L) where
   k-appR {Γ = Γ} f x (just p) (just d) = k-∘ k-apω (k-∘ (k-⊗ (Lq-blk f) k-id) (k-scrutA {Γ = Γ} {Φ = pu f} x (just d)))
   k-appR {Γ = Γ} f x (just p) nothing  = k-appS {Γ = Γ} f x
   k-appR {Γ = Γ} f x nothing  md       = k-appS {Γ = Γ} f x
+  -- ★ D522: a definition applied: its label called directly on the argument (the context split
+  -- with the reference's empty share: a move), no closure built, no call through a code word
+  appC {Γ = Γ} {A = A} {B} f x (just (cl-def name)) =
+    callM (rs (bare name) ⌊ A ⌋ ⌊ B ⌋ (grade G.pure)) ∘l lul ∘l (drop ⊗l Lq x) ∘l split⁺ Γ (pu f) (pu x)
+  appC {Γ = Γ} {A = A} {B} f x (just (cl-poly name _)) =
+    callM (rs (bare name) ⌊ A ⌋ ⌊ B ⌋ (grade G.pure)) ∘l lul ∘l (drop ⊗l Lq x) ∘l split⁺ Γ (pu f) (pu x)
+  appC {Γ = Γ} f x nothing = appR {Γ = Γ} f x (pth? f) (rdx? (pu f) (pu x) x)
+  k-appC {Γ = Γ} {A = A} {B} f x (just (cl-def name)) =
+    k-∘ (k-callM (rs (bare name) ⌊ A ⌋ ⌊ B ⌋ (grade G.pure))) (k-∘ k-lul (k-∘ (k-⊗ k-drop (Lq-blk x)) (k-split⁺ Γ (pu f) (pu x))))
+  k-appC {Γ = Γ} {A = A} {B} f x (just (cl-poly name _)) =
+    k-∘ (k-callM (rs (bare name) ⌊ A ⌋ ⌊ B ⌋ (grade G.pure))) (k-∘ k-lul (k-∘ (k-⊗ k-drop (Lq-blk x)) (k-split⁺ Γ (pu f) (pu x))))
+  k-appC {Γ = Γ} f x nothing = k-appR {Γ = Γ} f x (pth? f) (rdx? (pu f) (pu x) x)
   -- the application as the IR has it: the context split (by parts)
   appS {Γ = Γ} f x = apω ∘l (Lq f ⊗l Lq x) ∘l split⁺ Γ (pu f) (pu x)
   k-appS {Γ = Γ} f x = k-∘ k-apω (k-∘ (k-⊗ (Lq-blk f) (Lq-blk x)) (k-split⁺ Γ (pu f) (pu x)))

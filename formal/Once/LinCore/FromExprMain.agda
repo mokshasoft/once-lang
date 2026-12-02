@@ -68,9 +68,9 @@ open import Once.IR.Semantics.Trace using (T; ret; call; halt)
 open import Once.IR.Semantics.Iterative using (T∞; return∞; _>>=∞_; bindBlock)
 open import Once.LinCore.NbEPLinCore fmt ans
 open Sem using (Lᶜ; cataC; travC)
-open import Once.LinCore.FromExpr fmt using (ty; Co⁺; carryL; mixL; apω; Rs; Lq; opL; numL; sigL; cast; clo; callM; refL; mapT; layerEq; dist; coeL; coeR; pu; agree; split⁺; weak⁺; bindP; bind0; atEmpty; pathRd; Lfst; Lsnd; Lmorph; mpath?; orPath; agree-or; agree-path; pth?-just; pu-path; pfstT)
+open import Once.LinCore.FromExpr fmt using (ty; Co⁺; carryL; mixL; apω; Rs; Lq; opL; numL; sigL; cast; clo; callM; k-callM; refL; mapT; layerEq; dist; coeL; coeR; pu; agree; split⁺; weak⁺; bindP; bind0; atEmpty; pathRd; Lfst; Lsnd; Lmorph; mpath?; orPath; agree-or; agree-path; pth?-just; pu-path; pfstT)
 open import Once.LinCore.FromExpr fmt using (Pth; p-var; p-fst; p-snd; p-mfst; p-msnd; mq; Rd; rd-path; rd-int; rd-float; rd-num; rd-pair; rd-coe; rd-app; coeRd; k-Rt; rd?; rdw?; rdx?; pth?; Rp; Rt; lentS; scrutL; pairL; navC; lvNav; pthS; pvar; pcOf)
-open import Once.LinCore.FromExpr fmt using (Im; im-var; im-lam; im-closed; im-coe; im-app1; im-appω; ImF; imf-lam; imf-closed; CP; cp; cp?; appL; appR; appS; scrutA; lamOr; rdl?)
+open import Once.LinCore.FromExpr fmt using (Im; im-var; im-lam; im-closed; im-coe; im-app1; im-appω; ImF; imf-lam; imf-closed; CP; cp; cp?; CL; cl-def; cl-poly; cl?; appC; appL; appR; appS; scrutA; lamOr; rdl?)
 open import Once.LinCore.FromExpr fmt using (IsPj; pj-id; pj-fst; pj-snd; PjL; pjl; Arm; arm-map; arm-comp; arm?; pjT; rdFst; rdSnd; splitP; ArmD; armOf; forkB; forkL)
 open import Once.Surface.Elaborate using (copairIR; envˡ; envʳω)
 open import Once.Context using (_⊔ᵘ_; ⊑ᵘ-⊔ˡ; ⊑ᵘ-⊔ʳ; ⊑ᵘ-refl)
@@ -902,6 +902,70 @@ module Main {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : IRT
       (rel-pairU Γ (pu f) (pu x) (agree (app {q = G.Many} f x)) (agree f) (agree x)
                  (⊑ᵘ-+ˡ Ψ₁ (G.Many *ᵘ Ψ₂)) (⊑ᵘ-trans (⊑ᵘ-*Many Ψ₂) (⊑ᵘ-+ʳ Ψ₁ (G.Many *ᵘ Ψ₂))) rf rx)
 
+  -- ★ D522: a definition called directly means its reference's closure applied: both sides
+  -- reassociate to the split, then the argument, then the label's call (`ret-bind` past the
+  -- reference's closure, its owned call, `blk-coh` its block back to `callM ∘ dropl`)
+  direct≈ : ∀ {m n} {Γ : Ctx m n} {Ψ₂ : Usage n} {A B : Ty m} (name : String) (x : Expr Γ Ψ₂ A) c
+          → Lᶜ δ (appC rs {Γ = Γ} (closure {A = A ⇒[ G.mk-kind G.Many G.pure ] B} name) x (just (cl-def name))) tt c
+            ≈ Lᶜ δ (appS rs {Γ = Γ} (closure {A = A ⇒[ G.mk-kind G.Many G.pure ] B} name) x) tt c
+  direct≈ {Γ = Γ} {A = A} {B} name x c =
+    ≈-trans (≈-trans (bind-assoc _ _ _) (bind-assoc _ _ _))
+      (≈-trans (>>=-cong ≈-refl (λ p → inner p)) (≈-sym (bind-assoc _ _ _)))
+    where
+      Fd = closure {Γ = Γ} {A = A ⇒[ G.mk-kind G.Many G.pure ] B} name
+      r = rs (bare name) ⌊ A ⌋ ⌊ B ⌋ (grade G.pure)
+      CM : ⟦ ty A ⟧ → T∞ ⟦ ty B ⟧
+      CM w = Lᶜ δ (callM r) tt w
+      X : ⟦ Co⁺ Γ (pu x) ⟧ → T∞ ⟦ ty A ⟧
+      X cx = Lᶜ δ (Lq rs x) tt cx
+      lhs : ∀ (cf : ⟦ Co⁺ Γ (pu Fd) ⟧) cx
+          → (Lᶜ δ (drop {A = Co⁺ Γ (pu Fd)} {E = One} ⊗l Lq rs x) tt (cf , cx) >>=∞ λ y → Lᶜ δ (lul {A = ty A} {E = One}) tt y >>=∞ CM) ≈ (X cx >>=∞ CM)
+      lhs cf cx = ≈-trans (>>=-cong ret-bind (λ _ → ≈-refl))
+                    (≈-trans (bind-assoc _ _ _) (>>=-cong ≈-refl (λ w → ≈-trans ret-bind ret-bind)))
+      rhs : ∀ (cf : ⟦ Co⁺ Γ (pu Fd) ⟧) cx
+          → (Lᶜ δ (Lq rs Fd ⊗l Lq rs x) tt (cf , cx) >>=∞ Lᶜ δ (apω {E = One} {g = act} {ty A} {ty B}) tt) ≈ (X cx >>=∞ CM)
+      rhs cf cx = ≈-trans (>>=-cong (≈-trans (>>=-cong ret-bind (λ _ → ≈-refl)) ret-bind) (λ _ → ≈-refl))
+                    (≈-trans (bind-assoc _ _ _)
+                      (>>=-cong ≈-refl (λ w → ≈-trans ret-bind
+                        (≈-trans (≈-sym (blk-coh δ (k-∘ (k-callM r) (Once.LinCore.PassTr.k-dropl fmt {E = One} {A = One})) tt (tt , w)))
+                                 (≈-trans (>>=-cong (≈-trans (>>=-cong (≈-trans ret-bind ret-bind) (λ _ → ≈-refl)) ret-bind) (λ _ → ≈-refl)) ret-bind)))))
+      inner : ∀ (p : ⟦ Co⁺ Γ (pu Fd) ⟧ × ⟦ Co⁺ Γ (pu x) ⟧)
+            → (Lᶜ δ (drop {A = Co⁺ Γ (pu Fd)} {E = One} ⊗l Lq rs x) tt p >>=∞ λ y → Lᶜ δ (lul {A = ty A} {E = One}) tt y >>=∞ CM)
+              ≈ (Lᶜ δ (Lq rs Fd ⊗l Lq rs x) tt p >>=∞ Lᶜ δ (apω {E = One} {g = act} {ty A} {ty B}) tt)
+      inner (cf , cx) = ≈-trans (lhs cf cx) (≈-sym (rhs cf cx))
+
+  -- ★ D522: the same for a reference at its scheme (`poly`)
+  -- reassociate to the split, then the argument, then the label's call (`ret-bind` past the
+  -- reference's closure, its owned call, `blk-coh` its block back to `callM ∘ dropl`)
+  directP≈ : ∀ {m n} {Γ : Ctx m n} {Ψ₂ : Usage n} {A B : Ty m} (name : String) (T : Ty m) (x : Expr Γ Ψ₂ A) c
+          → Lᶜ δ (appC rs {Γ = Γ} (poly name (A ⇒[ G.mk-kind G.Many G.pure ] B)) x (just (cl-poly name (A ⇒[ G.mk-kind G.Many G.pure ] B)))) tt c
+            ≈ Lᶜ δ (appS rs {Γ = Γ} (poly name (A ⇒[ G.mk-kind G.Many G.pure ] B)) x) tt c
+  directP≈ {Γ = Γ} {A = A} {B} name T x c =
+    ≈-trans (≈-trans (bind-assoc _ _ _) (bind-assoc _ _ _))
+      (≈-trans (>>=-cong ≈-refl (λ p → inner p)) (≈-sym (bind-assoc _ _ _)))
+    where
+      Fd = poly {Γ = Γ} name (A ⇒[ G.mk-kind G.Many G.pure ] B)
+      r = rs (bare name) ⌊ A ⌋ ⌊ B ⌋ (grade G.pure)
+      CM : ⟦ ty A ⟧ → T∞ ⟦ ty B ⟧
+      CM w = Lᶜ δ (callM r) tt w
+      X : ⟦ Co⁺ Γ (pu x) ⟧ → T∞ ⟦ ty A ⟧
+      X cx = Lᶜ δ (Lq rs x) tt cx
+      lhs : ∀ (cf : ⟦ Co⁺ Γ (pu Fd) ⟧) cx
+          → (Lᶜ δ (drop {A = Co⁺ Γ (pu Fd)} {E = One} ⊗l Lq rs x) tt (cf , cx) >>=∞ λ y → Lᶜ δ (lul {A = ty A} {E = One}) tt y >>=∞ CM) ≈ (X cx >>=∞ CM)
+      lhs cf cx = ≈-trans (>>=-cong ret-bind (λ _ → ≈-refl))
+                    (≈-trans (bind-assoc _ _ _) (>>=-cong ≈-refl (λ w → ≈-trans ret-bind ret-bind)))
+      rhs : ∀ (cf : ⟦ Co⁺ Γ (pu Fd) ⟧) cx
+          → (Lᶜ δ (Lq rs Fd ⊗l Lq rs x) tt (cf , cx) >>=∞ Lᶜ δ (apω {E = One} {g = act} {ty A} {ty B}) tt) ≈ (X cx >>=∞ CM)
+      rhs cf cx = ≈-trans (>>=-cong (≈-trans (>>=-cong ret-bind (λ _ → ≈-refl)) ret-bind) (λ _ → ≈-refl))
+                    (≈-trans (bind-assoc _ _ _)
+                      (>>=-cong ≈-refl (λ w → ≈-trans ret-bind
+                        (≈-trans (≈-sym (blk-coh δ (k-∘ (k-callM r) (Once.LinCore.PassTr.k-dropl fmt {E = One} {A = One})) tt (tt , w)))
+                                 (≈-trans (>>=-cong (≈-trans (>>=-cong (≈-trans ret-bind ret-bind) (λ _ → ≈-refl)) ret-bind) (λ _ → ≈-refl)) ret-bind)))))
+      inner : ∀ (p : ⟦ Co⁺ Γ (pu Fd) ⟧ × ⟦ Co⁺ Γ (pu x) ⟧)
+            → (Lᶜ δ (drop {A = Co⁺ Γ (pu Fd)} {E = One} ⊗l Lq rs x) tt p >>=∞ λ y → Lᶜ δ (lul {A = ty A} {E = One}) tt y >>=∞ CM)
+              ≈ (Lᶜ δ (Lq rs Fd ⊗l Lq rs x) tt p >>=∞ Lᶜ δ (apω {E = One} {g = act} {ty A} {ty B}) tt)
+      inner (cf , cx) = ≈-trans (lhs cf cx) (≈-sym (rhs cf cx))
+
   -- ★ D495: a function off a path, its argument read in place first, against the
   -- IR's function-then-argument: the function's elaboration returns at once
   rel-appR : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m}
@@ -1222,6 +1286,10 @@ module Main {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : IRT
   armOk f nothing r = armOk-all f (Lq-ok f r)
   armOk {Γ = Γ} {π = π} _ (just (arm-map (pjl p))) r = armOk-map {Γ = Γ} {π = π} p
   armOk _ (just (arm-comp h (pjl p))) (rh , _) = armOk-comp h p (Lq-ok h rh)
+  ok-appC : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m}
+              (f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)) (x : Expr Γ Ψ₂ A) (c : Maybe (CL f))
+          → Refs (λ _ _ → ⊤) RefOK RefOK f → Refs (λ _ _ → ⊤) RefOK RefOK x
+          → RelU (agree (app {q = G.Many} f x)) (appC rs {Γ = Γ} f x c) (elaborate am (app f x))
   -- an application at `Many`, a branch where `appL` makes one (D481 B1)
   ok-appL : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m}
               (f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)) (x : Expr Γ Ψ₂ A) (md : Maybe (CP f))
@@ -1272,7 +1340,15 @@ module Main {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : IRT
   Lq-ok (ana wf c) r = ok-ana wf c (Lq-ok c r)
   Lq-ok (loop round) r = ok-loop round (Lq-ok round r)
 
-  ok-appL {Γ = Γ} f x nothing rf rx =
-    rel-appR {Γ = Γ} f x (pth? f) (rdx? (pu f) (pu x) x) (Lq-ok f rf) (Lq-ok x rx)
+  ok-appL {Γ = Γ} f x nothing rf rx = ok-appC {Γ = Γ} f x (cl? f) rf rx
   ok-appL {Γ = Γ} (copair' f g) x (just (cp i j)) (rf , rg) rx =
     rel-appB {Γ = Γ} f g x i j (Lq-ok f rf) (Lq-ok g rg) (Lq-ok x rx)
+  -- ★ D522: a definition called directly: the closure applied (`appS-U`), the same meaning
+  ok-appC {Γ = Γ} {A = A} {B} f x (just (cl-def name)) rf rx =
+    let r = appS-U {Γ = Γ} f x (Lq-ok f rf) (Lq-ok x rx)
+    in mkRelG λ {c} w → ≈-≈R (direct≈ {Γ = Γ} {A = A} {B = B} name x c) (relGOf r w)
+  ok-appC {Γ = Γ} {A = A} {B} f x (just (cl-poly name _)) rf rx =
+    let r = appS-U {Γ = Γ} f x (Lq-ok f rf) (Lq-ok x rx)
+    in mkRelG λ {c} w → ≈-≈R (directP≈ {Γ = Γ} {A = A} {B = B} name (A ⇒[ G.mk-kind G.Many G.pure ] B) x c) (relGOf r w)
+  ok-appC {Γ = Γ} f x nothing rf rx =
+    rel-appR {Γ = Γ} f x (pth? f) (rdx? (pu f) (pu x) x) (Lq-ok f rf) (Lq-ok x rx)
