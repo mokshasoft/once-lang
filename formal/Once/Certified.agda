@@ -200,5 +200,7 @@ once-no-copy = NoCopy
 
 -- Plan 0.159 R1–R4 (D524) — THE REGISTER LOWERING, UNDER CONSTRUCTION: its layers
 -- are checked with the artefact on every run until R5 gives `LinCore.Lowered`
--- from them and the apex switches to it (code over named words: `LinCore.VCode`).
+-- from them and the apex switches to it (code over named words: `LinCore.VCode`;
+-- the image to it, plumbing as renaming: `LinCore.VLower`).
 import Once.LinCore.VCode
+import Once.LinCore.VLower
