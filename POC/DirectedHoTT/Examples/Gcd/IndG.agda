@@ -64,6 +64,7 @@ open import DirectedHoTT.Examples.Gcd.StepExt
   using ( appGcdIH; gcdIH-w; gcdIH-w²; gcdAt; red-β; μ₁; f₁; μ₂; f₂; μ₃; f₃
         ; probe₁-s; probe₂-s )
 open import DirectedHoTT.Examples.Gcd.StepExtE using ( gcdIH-sub )
+open import DirectedHoTT.Examples.Gcd.Splits using ( module Shape )
 open import DirectedHoTT.Examples.Gcd.StepExtL using ( red₃z; sb₃ )
 open import DirectedHoTT.Examples.Gcd.StepExtLs using ( red₃s )
 open Lib0.Lib-ArithMonus using ( ⊢desc-left )
@@ -335,40 +336,17 @@ module Plumb (M : Motive) where
   -- ⚠⚠ THE BOUNDARIES ARE NO LONGER `refl` — THAT IS GENERICITY'S PRICE.
   --   At the concrete motive every `subTy` COMPUTED (`…GcdDvd`'s
   --   `probeI₁-at = refl`).  With `PC` opaque each one costs an
-  --   `indG-sub`.  Four probes, four rewrites — and nothing else changed.
+  --   `indG-sub` — supplied ONCE, as the customer's `Mot-sub`.
   ------------------------------------------------------------------------
 
-  MI₁ : {Γ : Cx} → RTy (Γ ∙ ∙)
-  MI₁ = indG μ₁ f₁ (fst (var (vs vz))) (var vz)
-
-  ΘI₂ : Ctx → Ctx
-  ΘI₂ Γ = ((Γ ▹ PairT) ▹ Nat) ▹ MI₁
-
-  MI₂ : {Γ : Cx} → RTy (Γ ∙ ∙ ∙ ∙)
-  MI₂ = indG μ₂ f₂ (var vz) (nsuc (var (vs (vs vz))))
-
-  ΘI₃ : Ctx → Ctx
-  ΘI₃ Γ = (ΘI₂ Γ ▹ Nat) ▹ MI₂
-
-  uA₃ uB₃ μAB : {Γ : Cx} → RTm (Γ ∙ ∙ ∙ ∙ ∙)
-  uA₃ = nsuc (var (vs vz))
-  uB₃ = nsuc (var (vs (vs (vs vz))))
-  μAB = monusTm uA₃ uB₃
+  -- ★ split motives 1–2, their contexts and split 3's arguments come from
+  --   `Gcd/Splits`, instantiated at `indG`; split 3's motive is ours (it
+  --   carries the scrutinee evidence the `le`/`gt` leaves need).
+  open Shape indG
 
   MI₃ : {Γ : Cx} → RTy (Γ ∙ ∙ ∙ ∙ ∙ ∙)
   MI₃ = Π (IdN (w μAB) (var vz))
           (indG (w (w (plusTm uA₃ uB₃))) (w f₃) (w (w uA₃)) (w (w uB₃)))
-
-  probeI₁-at : {Γ : Cx} →
-               subTy (single (snd (var vz))) (MI₁ {Γ})
-             ≡ indG msr gcdBody (fst (var vz)) (snd (var vz))
-  probeI₁-at = indG-sub μ₁ f₁ (fst (var (vs vz))) (var vz)
-
-  probeI₁-z : {Γ : Cx} →
-              subTy (single nzero) (MI₁ {Γ})
-            ≡ indG (plusTm (fst (var vz)) nzero)
-                   (natrec G1z gcdInn1 nzero) (fst (var vz)) nzero
-  probeI₁-z = indG-sub μ₁ f₁ (fst (var (vs vz))) (var vz)
 
   ------------------------------------------------------------------------
   -- ★ LEAF 1 — `snd x = 0`.  IH-free: `G1z` returns `fst x` on the nose.
@@ -402,7 +380,7 @@ module Plumb (M : Motive) where
          ⟶* nsuc (var (vs (vs (vs vz))))
   redI₂z sb i = ⟶*-trans (⟶*-appˡ (step (natrec-zero _ _) done)) (step (β _ i) done)
 
-  leafI₂z : {Γ : Ctx} → Prv (ΘI₂ Γ) (subTy (single nzero) MI₂)
+  leafI₂z : {Γ : Ctx} → Prv (Θ₂ˢ Γ) (subTy (single nzero) M₂ˢ)
   leafI₂z =
     -- ⚠ was a LOCALLY re-derived `⊢-castPrv`, character-for-character
     --   `Lib/Amrec.prv-cast`, in a file that already imports it.
@@ -439,7 +417,7 @@ module Plumb (M : Motive) where
   B₃ : {Γ : Cx} → RTm (Γ ∙ ∙ ∙ ∙ ∙)
   B₃ = plusTm uA₃ uB₃
 
-  ⊢B₃ : {Γ : Ctx} → ΘI₃ Γ ⊢ B₃ ∷ Nat
+  ⊢B₃ : {Γ : Ctx} → Θ₃ˢ Γ ⊢ B₃ ∷ Nat
   ⊢B₃ = ⊢plus (⊢nsuc (⊢var (there here)))
               (⊢nsuc (⊢var (there (there (there here)))))
 
@@ -447,7 +425,7 @@ module Plumb (M : Motive) where
   F₃ = subTm (single nzero) f₃
 
   Θ₃E : Ctx → Ctx
-  Θ₃E Γ = ΘI₃ Γ ▹ IdN μAB nzero
+  Θ₃E Γ = Θ₃ˢ Γ ▹ IdN μAB nzero
 
   Θ₃L : Ctx → Ctx
   Θ₃L Γ = (Θ₃E Γ ▹ gcdIH (w B₃)) ▹ indPWT (w (w B₃)) (var vz)
@@ -497,7 +475,7 @@ module Plumb (M : Motive) where
   -- ★ the two inner binders, at the SUBSTITUTED `indG` — stated exactly as
   --   `indG-sub`'s right-hand side so the cast below lines up by construction.
   bodyI₃z : {Γ : Ctx} →
-            Prv (ΘI₃ Γ ▹ IdN μAB nzero)
+            Prv (Θ₃ˢ Γ ▹ IdN μAB nzero)
                 (indG (subTm (extS (single nzero)) (w (w B₃)))
                       (subTm (extS (single nzero)) (w f₃))
                       (subTm (extS (single nzero)) (w (w uA₃)))
@@ -515,7 +493,7 @@ module Plumb (M : Motive) where
                            (⊢-cast (gcdIH-w (w B₃)) (⊢var here)))
                   (prvOk innerI₃z)))
 
-  leafI₃z : {Γ : Ctx} → Prv (ΘI₃ Γ) (subTy (single nzero) MI₃)
+  leafI₃z : {Γ : Ctx} → Prv (Θ₃ˢ Γ) (subTy (single nzero) MI₃)
   leafI₃z =
     -- ⚠⚠ THE GENERIC TAX, PRECISELY.  Concretely `subTm σ (QCode …)` UNFOLDS
     --   — `QCode` is a definition, so Agda pushes the substitution in
@@ -548,7 +526,7 @@ module Plumb (M : Motive) where
   F₄ : {Γ : Cx} → RTm (Γ ∙ ∙ ∙ ∙ ∙ ∙ ∙)
   F₄ = subTm nrs f₃
 
-  ⊢B₄ : {Γ : Ctx} → ((ΘI₃ Γ ▹ Nat) ▹ MI₃) ⊢ B₄ ∷ Nat
+  ⊢B₄ : {Γ : Ctx} → ((Θ₃ˢ Γ ▹ Nat) ▹ MI₃) ⊢ B₄ ∷ Nat
   ⊢B₄ = ⊢plus (⊢nsuc (⊢var (there (there (there here)))))
               (⊢nsuc (⊢var (there (there (there (there (there here)))))))
 
@@ -560,13 +538,13 @@ module Plumb (M : Motive) where
                      (nsuc (var (vs (vs (vs (vs (vs vz))))))))
             (nsuc (var (vs vz)))
 
-  ⊢EqT : {Γ : Ctx} → ((ΘI₃ Γ ▹ Nat) ▹ MI₃) ⊢ty EqT
+  ⊢EqT : {Γ : Ctx} → ((Θ₃ˢ Γ ▹ Nat) ▹ MI₃) ⊢ty EqT
   ⊢EqT = ⊢tyIdN (⊢monus (⊢nsuc (⊢var (there (there (there here)))))
                         (⊢nsuc (⊢var (there (there (there (there (there here))))))))
                 (⊢nsuc (⊢var (there here)))
 
   Θ₄E : Ctx → Ctx
-  Θ₄E Γ = (((ΘI₃ Γ ▹ Nat) ▹ MI₃) ▹ EqT)
+  Θ₄E Γ = (((Θ₃ˢ Γ ▹ Nat) ▹ MI₃) ▹ EqT)
 
   Θ₄ : Ctx → Ctx
   Θ₄ Γ = ((Θ₄E Γ) ▹ gcdIH (w B₄)) ▹ indPWT (w (w B₄)) (var vz)
@@ -653,7 +631,7 @@ module Plumb (M : Motive) where
                            (⊢-cast (gcdIH-w (w B₄)) (⊢var here)))
                   (prvOk innerI₃s)))
 
-  leafI₃s : {Γ : Ctx} → Prv ((ΘI₃ Γ ▹ Nat) ▹ MI₃) (subTy nrs MI₃)
+  leafI₃s : {Γ : Ctx} → Prv ((Θ₃ˢ Γ ▹ Nat) ▹ MI₃) (subTy nrs MI₃)
   leafI₃s =
     prv _ (⊢lam ⊢EqT
             (⊢-cast (sym (indG-sub {σ = extS nrs}
@@ -662,26 +640,14 @@ module Plumb (M : Motive) where
 
 
   ------------------------------------------------------------------------
-  -- ★★ THE THREE MOTIVES, TYPED.
+  -- ★★ SPLIT 3's MOTIVE, TYPED (splits 1–2: `Gcd/Splits`).
   ------------------------------------------------------------------------
 
   -- ⚠ EVERY implicit of `⊢indG` and `⊢natrec-var` PINNED: they occur only
   --   under `w`/`renTm`/`PC`, FUNCTIONS on the generic syntax, and solving
   --   them computed the renamings through `f₁`/`f₂`/`f₃` on both sides —
-  --   `⊢MI₁`+`⊢MI₂` alone OOM-killed the module (>5.5 GB; 18 s / 0.8 GB
-  --   without them).
-  ⊢MI₁ : {Γ : Ctx} → ((Γ ▹ PairT) ▹ Nat) ⊢ty MI₁
-  ⊢MI₁ = ⊢indG {μx = μ₁} {f = f₁} {u₁ = fst (var (vs vz))} {u₂ = var vz}
-               (⊢plus (⊢fst (⊢var (there here))) (⊢var here))
-               (⊢natrec-var {M = G1} {z = G1z} {s = gcdInn1} ⊢G1 ⊢G1z ⊢gcdInn1)
-               (⊢fst (⊢var (there here))) (⊢var here)
-
-  ⊢MI₂ : {Γ : Ctx} → (ΘI₂ Γ ▹ Nat) ⊢ty MI₂
-  ⊢MI₂ = ⊢indG {μx = μ₂} {f = f₂} {u₁ = var vz} {u₂ = nsuc (var (vs (vs vz)))}
-               (⊢plus (⊢var here) (⊢nsuc (⊢var (there (there here)))))
-               (⊢natrec-var {M = G2} {z = G2z} {s = gcdInn2} ⊢G2 ⊢G2z ⊢gcdInn2)
-               (⊢var here) (⊢nsuc (⊢var (there (there here))))
-
+  --   the split-1/2 typings alone OOM-killed the module (>5.5 GB; 18 s /
+  --   0.8 GB pinned).
   -- ⚠ `⊢MI₃`'s two big pieces NAMED at the inner context, types stated,
   --   and weakened by a CAST (`⊢indG`'s own pattern).  `⊢wk` applied
   --   inline asked Agda to solve `renTy vs (gcdG ?μ) = gcdG (w (w B₃))`:
@@ -690,14 +656,14 @@ module Plumb (M : Motive) where
   gcdG-w : {Γ : Cx} (μ : RTm Γ) → renTy vs (gcdG μ) ≡ gcdG (w μ)
   gcdG-w μ = cong (λ T → Π T (El ⌜Nat⌝)) (gcdIH-w μ)
 
-  ⊢B₃I : {Γ : Ctx} → (ΘI₃ Γ ▹ Nat) ⊢ w B₃ ∷ Nat
+  ⊢B₃I : {Γ : Ctx} → (Θ₃ˢ Γ ▹ Nat) ⊢ w B₃ ∷ Nat
   ⊢B₃I = ⊢plus (⊢nsuc (⊢var (there (there here))))
                (⊢nsuc (⊢var (there (there (there (there here))))))
 
-  ⊢F₃I : {Γ : Ctx} → (ΘI₃ Γ ▹ Nat) ⊢ f₃ ∷ gcdG (w B₃)
+  ⊢F₃I : {Γ : Ctx} → (Θ₃ˢ Γ ▹ Nat) ⊢ f₃ ∷ gcdG (w B₃)
   ⊢F₃I = ⊢natrec-var {M = G3} {z = G3z} {s = G3s} ⊢G3 ⊢G3z ⊢G3s
 
-  ⊢MI₃ : {Γ : Ctx} → (ΘI₃ Γ ▹ Nat) ⊢ty MI₃
+  ⊢MI₃ : {Γ : Ctx} → (Θ₃ˢ Γ ▹ Nat) ⊢ty MI₃
   ⊢MI₃ =
     ty-Π (⊢tyIdN (⊢monus (⊢nsuc (⊢var (there (there here))))
                          (⊢nsuc (⊢var (there (there (there (there here)))))))
@@ -712,14 +678,6 @@ module Plumb (M : Motive) where
   ------------------------------------------------------------------------
   -- ★★★ THE THREE SPLITS — the nested `natrec`s.
   ------------------------------------------------------------------------
-
-  -- ⚠ `prvNatrec`'s `M`/`n` PINNED at all three splits: they occur only
-  --   under `subTy (single n) M`, a FUNCTION on the generic syntax.
-  split3 : {Γ : Ctx} → Prv (ΘI₃ Γ) (subTy (single μAB) MI₃)
-  split3 = prvNatrec {M = MI₃} {n = μAB} ⊢MI₃ leafI₃z leafI₃s
-                     (⊢monus (⊢nsuc (⊢var (there here)))
-                             (⊢nsuc (⊢var (there (there (there here))))))
-
 
   -- ⚠ `probeI₃-at` IS `refl` IN THE CONCRETE DEVELOPMENT AND CANNOT BE HERE.
   --   `subTm σ (QCode …)` UNFOLDS, so Agda pushes the substitution through
@@ -739,9 +697,9 @@ module Plumb (M : Motive) where
 
 
   -- ⚠ THE STEP `StepExt` DOES NOT HAVE: discharge the equation with `reflN`.
-  split3app : {Γ : Ctx} →
-              Prv (ΘI₃ Γ) (indG (plusTm uA₃ uB₃) (subTm (single μAB) f₃) uA₃ uB₃)
-  split3app {Γ} =
+  close₃I : {Γ : Ctx} → Prv (Θ₃ˢ Γ) (subTy (single μAB) MI₃) →
+            Prv (Θ₃ˢ Γ) (indG (plusTm uA₃ uB₃) (subTm (single μAB) f₃) uA₃ uB₃)
+  close₃I {Γ} split3 =
     prv _ (⊢-cast peel
             (⊢app (⊢-cast probeI₃-atP (prvOk split3))
                   (⊢reflN (⊢monus (⊢nsuc (⊢var (there here)))
@@ -749,7 +707,7 @@ module Plumb (M : Motive) where
     where
       R = reflN (μAB {Γ = ⌊ Γ ⌋})
 
-      pk : (t : RTm ⌊ ΘI₃ Γ ⌋) →
+      pk : (t : RTm ⌊ Θ₃ˢ Γ ⌋) →
            subTm (single R) (subTm (extS (single μAB)) (w (w t))) ≡ t
       pk t = trans (cong (subTm (single R)) (pw1 {u = μAB} t)) (wk-single {v = R} t)
 
@@ -766,72 +724,25 @@ module Plumb (M : Motive) where
                    (cong₄ indG (pk (plusTm uA₃ uB₃)) pf (pk uA₃) (pk uB₃))
 
 
-  -- ⚠ ONE MORE STEP THAN THE CONCRETE VERSION.  `…GcdDvdA` writes this as
-  --   `indG-red probe₂-s` alone, because `subTy nrs (indG …)` unfolds when
-  --   the motive is `QCode`.  With `PC` a parameter it is STUCK, so
-  --   `indG-sub` has to be cited before the reduction can apply.
-  --   ⚠ `indG-red`'s `μ`/`u₁`/`u₂` PINNED (in `split2` and `ind`) to
-  --   `indG-sub`'s right-hand side: unpinned, they solve under `w`/`PC`.
-  eq→≅ᵀ : {Γ : Cx} {T T' : RTy Γ} → T ≡ T' → T ≅ᵀ T'
-  eq→≅ᵀ refl = red→≅ᵀ doneᵀ
-
-  -- ⚠ THE TWO CONVERSIONS (`split2`, `ind`) ARE WRITTEN INLINE, AT THE
-  --   ARGUMENT POSITION, WITH NO CONTEXT PINNED.  Stated as lemmas over
-  --   `{Γ : Cx}` and called at `{⌊ Γ ⌋}`, their endpoints carried
-  --   `⌊ Γ ⌋ ∙ ∙ ∙ ∙ ∙` while `split3app`/`prvNatrec` carry `⌊ ΘI₃ Γ ⌋` /
-  --   their own form: convertible, not syntactically equal, so Agda unfolded
-  --   `subTm (single μAB) f₃` on both sides (`context-form-mismatch-opaque`).
-  --   NOT in a `where` either: a where-definition is checked BEFORE the
-  --   body and lifted over `Γ`, so its forms cannot flow from the goal.
-
-  split2 : {Γ : Ctx} →
-           Prv (ΘI₂ Γ) (subTy (single (fst (var (vs (vs vz))))) MI₂)
-  split2 {Γ} =
-    prvNatrec {M = MI₂} {n = fst (var (vs (vs vz)))} ⊢MI₂ leafI₂z
-      (prv _ (⊢conv (prvOk split3app)
-        (csymᵀ (ctrnᵀ (eq→≅ᵀ (indG-sub {σ = nrs} μ₂ f₂ (var vz) (nsuc (var (vs (vs vz))))))
-                      (indG-red {μ = subTm nrs μ₂} {u₁ = subTm nrs (var vz)}
-                                {u₂ = subTm nrs (nsuc (var (vs (vs vz))))}
-                                (subst (λ x → subTm nrs f₂ ⟶* subTm (single x) f₃)
-                                       {x = monusTm (nsuc (var (vs vz))) (nsuc (var (vs (vs (vs vz)))))}
-                                       {y = μAB} refl probe₂-s))))))
-      (⊢fst (⊢var (there (there here))))
-
   ------------------------------------------------------------------------
-  -- ★★★★★ THE INDUCTION, AT THE GENERIC CARRIER.
+  -- ★★★★★ THE INDUCTION — `Gcd/Splits`' assembly, at `indG`.
   ------------------------------------------------------------------------
 
-  -- ⚠ THE CAST THE CONCRETE VERSION DOES NOT NEED.  `⊢natrec` lands at
-  --   `subTy (single (snd (var vz))) MI₁`; concretely that REDUCES to the
-  --   `indG` form because `QCode` unfolds, so `…GcdDvdA` states the result
-  --   directly.  Generically `subTm σ (PC …)` is stuck — cite `indG-sub`.
-  ind : {Γ : Ctx} →
-        Prv (Γ ▹ PairT) (indG msr gcdBody (fst (var vz)) (snd (var vz)))
-  ind {Γ} =
-    prv-cast peel
-      (prvNatrec {M = MI₁} {n = snd (var vz)} ⊢MI₁
-                 (prv-cast (sym peelz) leafI₁z)
-                 (prv _ (⊢conv (prvOk split2)
-                   (csymᵀ (ctrnᵀ (eq→≅ᵀ (indG-sub {σ = nrs} μ₁ f₁ (fst (var (vs vz))) (var vz)))
-                     (ctrnᵀ (indG-red {μ = subTm nrs μ₁} {u₁ = subTm nrs (fst (var (vs vz)))}
-                                      {u₂ = subTm nrs (var vz)} probe₁-s)
-                            (eq→≅ᵀ (sym (indG-sub {σ = single (fst (var (vs (vs vz))))}
-                                           μ₂ f₂ (var vz) (nsuc (var (vs (vs vz))))))))))))
-                 (⊢snd (⊢var here)))
-    where
-      N = snd (var vz)
-      -- ⚠ `leafI₁z` is stated in the SUBSTITUTED form; `⊢natrec` wants
-      --   `subTy (single nzero) MI₁`.  Concretely those coincide by
-      --   computation; generically `indG-sub` must bridge them.
-      --   (`leafI₂z` already carries its own `⊢-castPrv` for this.)
-      peelz = indG-sub {σ = single nzero} μ₁ f₁ (fst (var (vs vz))) (var vz)
-      -- ⚠ `f₁`'s step to `gcdBody` by FUSION, not by `refl`: `refl` made
-      --   Agda push `single N` through all of `gcdInn1` under two binders.
-      ef : subTm (single N) f₁ ≡ gcdBody
-      ef = cong₂ (λ z s → natrec z s (snd (var vz)))
-                 (wk-single {v = N} G1z) (w²-single {x = N} gcdInn1)
-      peel = trans (indG-sub {σ = single N} μ₁ f₁ (fst (var (vs vz))) (var vz))
-                   (cong₄ indG refl ef refl refl)
+  customer : Customer
+  customer = record
+    { ⊢Mot    = ⊢indG
+    ; Mot-sub = indG-sub
+    ; Mot-red = indG-red
+    ; M₃      = MI₃
+    ; ⊢M₃     = ⊢MI₃
+    ; close₃  = close₃I
+    ; leaf₁z  = leafI₁z
+    ; leaf₂z  = leafI₂z
+    ; leaf₃z  = leafI₃z
+    ; leaf₃s  = leafI₃s
+    }
+
+  open Assemble customer using ( ind )
 
   ------------------------------------------------------------------------
   -- ★★★★★★ …AND `IndStep`, DISCHARGED — MOTIVE-GENERIC.

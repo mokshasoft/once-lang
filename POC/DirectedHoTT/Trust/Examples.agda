@@ -59,6 +59,7 @@ import DirectedHoTT.Examples.Gcd.MaxSpec
 import DirectedHoTT.Examples.Gcd.Motives
 import DirectedHoTT.Examples.Gcd.Rec
 import DirectedHoTT.Examples.Gcd.Spec
+import DirectedHoTT.Examples.Gcd.Splits
 import DirectedHoTT.Examples.Gcd.Step
 import DirectedHoTT.Examples.Gcd.StepExt
 import DirectedHoTT.Examples.Gcd.StepExtA
