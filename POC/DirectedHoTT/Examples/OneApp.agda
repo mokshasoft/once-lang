@@ -2,7 +2,7 @@
 -- Copyright (C) 2025-2026 Jonas Claesson
 
 ------------------------------------------------------------------------
--- OCP-0009 — DOES **ONE** FORCED APPLICATION OF `gcdStepExt` FIT?
+-- OCP-0009 — DOES **ONE** FORCED APPLICATION OF `gcdStepExtC` FIT?
 --
 -- ⚠ THE SUB-QUESTION THAT DECIDES THE NEXT REFACTOR.  The ladder showed the
 --   cost is the `StepExt` PROOF, not the step term: `irr-ind` applies `ext`
@@ -18,9 +18,11 @@
 --
 -- ★ Every premise is a PARAMETER, so nothing here builds a `StepPW` or a
 --   renaming — the module measures exactly one thing: forcing the result of
---   `gcdStepExt` open, via `prvOk`.
+--   `gcdStepExtC` open, via `prvOk`.
 ------------------------------------------------------------------------
 
+-- ⚠ REPOINTED 2026-12-02 (PLAN-CASE) at the `caseNat` step (`GcdCase/Step`,
+--   `GcdCase/Ext`); the measurements in this header were taken on the old step.
 {-# OPTIONS --safe #-}
 open import DirectedHoTT.Spec.Base using ( Ctx; _▹_; here; single; there; wk-single; ⌊_⌋; ◇ )
 module DirectedHoTT.Examples.OneApp where
@@ -35,8 +37,9 @@ open Lib0.Metatheory-TySub using ( Ren⊢ )
 open Lib0.Lib-Rec using ( aIHTat )
 open Lib0.Lib-Amrec using ( prvTm; prvOk; StepPW )
 open Lib0.Lib-Pair using ( PairT )
-open import DirectedHoTT.Examples.Gcd.Step using ( gcdStp; msr )
-open import DirectedHoTT.Examples.Gcd.StepExtA using ( gcdStepExt )
+open import DirectedHoTT.Examples.Gcd.Step using ( msr )
+open import DirectedHoTT.Examples.GcdCase.Step using ( gcdStpC )
+open import DirectedHoTT.Examples.GcdCase.Ext using ( gcdStepExtC )
 open Lib0.Lib-Amrec using ( module AmTΠ; Prv; wR )
 open Lib0.Spec-Typing using ( _⊢ty_; ⊢nzero; ⊢nsuc; ⊢var )
 open import DirectedHoTT.Spec.Scope using ( vs; vz )
@@ -44,7 +47,8 @@ open import DirectedHoTT.Spec.Syntax using ( nzero; nsuc; var; Π; Nat )
 open Lib0.Lib-Wk using ( w )
 open Lib0.Lib-Pair using ( ⊢PairT )
 open Lib0.Spec-Typing using ( ⊢⌜Nat⌝ )
-open import DirectedHoTT.Examples.Gcd.Step using ( ⊢msr; ⊢gcdStp )
+open import DirectedHoTT.Examples.Gcd.Step using ( ⊢msr )
+open import DirectedHoTT.Examples.GcdCase.Step using ( ⊢gcdStpC )
 
 -- the IH type at the carrier, spelled exactly as `StepExt` spells it
 IHTy : {Δ Θ : Ctx} (ρ : Ren ⌊ Δ ⌋ ⌊ Θ ⌋) (a : RTm ⌊ Θ ⌋) → RTy ⌊ Θ ⌋
@@ -60,11 +64,11 @@ oneApp : {Δ Θ : Ctx} {ρ : Ren ⌊ Δ ⌋ ⌊ Θ ⌋} (hρ : Ren⊢ Δ Θ ρ)
          (da : Θ ⊢ a ∷ renTy ρ PairT)
          (d₁ : Θ ⊢ ih₁ ∷ IHTy ρ a) (d₂ : Θ ⊢ ih₂ ∷ IHTy ρ a)
          (pw : StepPW Δ PairT ⌜Nat⌝ msr Θ ρ a ih₁ ih₂) →
-         Θ ⊢ prvTm (gcdStepExt hρ a ih₁ ih₂ da d₁ d₂ pw)
+         Θ ⊢ prvTm (gcdStepExtC hρ a ih₁ ih₂ da d₁ d₂ pw)
            ∷ Id (El (subTm (single a) (renTm (extR ρ) ⌜Nat⌝)))
-                (app (app (renTm ρ gcdStp) a) ih₁)
-                (app (app (renTm ρ gcdStp) a) ih₂)
-oneApp hρ a ih₁ ih₂ da d₁ d₂ pw = prvOk (gcdStepExt hρ a ih₁ ih₂ da d₁ d₂ pw)
+                (app (app (renTm ρ gcdStpC) a) ih₁)
+                (app (app (renTm ρ gcdStpC) a) ih₂)
+oneApp hρ a ih₁ ih₂ da d₁ d₂ pw = prvOk (gcdStepExtC hρ a ih₁ ih₂ da d₁ d₂ pw)
 
 ------------------------------------------------------------------------
 -- ★★★ WHICH LEAF?  Three of `irr-ind`'s four are EX FALSO (`pwZ`); only
@@ -74,7 +78,7 @@ oneApp hρ a ih₁ ih₂ da d₁ d₂ pw = prvOk (gcdStepExt hρ a ih₁ ih₂ d
 
 module LeafAt (Δ : Ctx) where
 
-  open AmTΠ Δ PairT ⌜Nat⌝ msr gcdStp ⊢PairT ⊢⌜Nat⌝ ⊢msr ⊢gcdStp public
+  open AmTΠ Δ PairT ⌜Nat⌝ msr gcdStpC ⊢PairT ⊢⌜Nat⌝ ⊢msr ⊢gcdStpC public
     using ( irr-zz; irr-zs; irr-sz; irr-ss; irrT; vsθ; irrSplit
           ; irrT-sub; ⊢irrT )
 
@@ -82,7 +86,7 @@ module LeafAt (Δ : Ctx) where
   leafZZ : {Θ : Ctx} {θ : Ren ⌊ Δ ⌋ ⌊ Θ ⌋} (h : Ren⊢ Δ Θ θ)
            {x y : RTm ⌊ Δ ⌋} (dx : Δ ⊢ x ∷ PairT) (dy : Δ ⊢ y ∷ PairT) →
            Prv Θ (irrT θ x y nzero nzero)
-  leafZZ h dx dy = irr-zz gcdStepExt h dx dy
+  leafZZ h dx dy = irr-zz gcdStepExtC h dx dy
 
   -- ★ one bound zero, one a successor — still ex falso, but the successor
   --   side goes through `⊢ihS-atR` rather than `⊢ihZ-atR`
@@ -90,7 +94,7 @@ module LeafAt (Δ : Ctx) where
            {x y : RTm ⌊ Δ ⌋} (dx : Δ ⊢ x ∷ PairT) (dy : Δ ⊢ y ∷ PairT)
            {k : RTm ⌊ Θ ⌋} (dk : Θ ⊢ k ∷ Nat) →
            Prv Θ (irrT θ x y nzero (nsuc k))
-  leafZS h dx dy dk = irr-zs gcdStepExt h dx dy dk
+  leafZS h dx dy dk = irr-zs gcdStepExtC h dx dy dk
 
   -- ★★ THE ONLY LEAF WITH CONTENT: both bounds successors, so the pointwise
   --    hypothesis is instantiated at the recursive call rather than being
@@ -100,7 +104,7 @@ module LeafAt (Δ : Ctx) where
            {k₁ k₂ t : RTm ⌊ Θ ⌋} (dk₁ : Θ ⊢ k₁ ∷ Nat) (dk₂ : Θ ⊢ k₂ ∷ Nat)
            (dih : Θ ⊢ t ∷ Π Nat (irrT (vsθ θ) x y (w k₁) (var vz))) →
            Prv Θ (irrT θ x y (nsuc k₁) (nsuc k₂))
-  leafSS h dx dy dk₁ dk₂ dih = irr-ss gcdStepExt h dx dy dk₁ dk₂ dih
+  leafSS h dx dy dk₁ dk₂ dih = irr-ss gcdStepExtC h dx dy dk₁ dk₂ dih
 
   -- ★★★ THE INNER ASSEMBLY.  `irr-ind` builds `ZP` exactly like this: an
   --     `irrSplit` over the SECOND bound, combining the two ex-falso leaves.
@@ -110,8 +114,8 @@ module LeafAt (Δ : Ctx) where
             Prv (Δ ▹ Nat) (irrT vs x y nzero (var vz))
   splitZP dx dy =
     irrSplit there dx dy ⊢nzero
-             (irr-zz gcdStepExt there dx dy)
-             (irr-zs gcdStepExt (wR (wR there)) dx dy (⊢var (there here)))
+             (irr-zz gcdStepExtC there dx dy)
+             (irr-zs gcdStepExtC (wR (wR there)) dx dy (⊢var (there here)))
 
   ------------------------------------------------------------------------
   -- ★★ SPLITTING `irrSplit` INTO ITS TWO HALVES.
@@ -178,7 +182,7 @@ module LeafAt (Δ : Ctx) where
 -- Controlled A/B, two modules identical but for a TWO-LINE diff in
 -- `splitZP`'s two leaf arguments:
 --
---   A  irrSplit … (irr-zz gcdStepExt there dx dy) (irr-zs gcdStepExt …)
+--   A  irrSplit … (irr-zz gcdStepExtC there dx dy) (irr-zs gcdStepExtC …)
 --   B  irrSplit … (leafZZ there dx dy)            (leafZS …)
 --
 -- where `leafZZ`/`leafZS` are named Defs with explicit `Prv Θ (irrT …)`
@@ -187,18 +191,18 @@ module LeafAt (Δ : Ctx) where
 --
 --   A = 15.3s   B = 16.5s   ⇒ no effect (B slower, inside the ±12% floor).
 --
--- ★ WHY, and it is worth keeping: `irr-zz gcdStepExt there dx dy` was
---   ALREADY small syntactically — `gcdStepExt` is a Def REFERENCE, not an
+-- ★ WHY, and it is worth keeping: `irr-zz gcdStepExtC there dx dy` was
+--   ALREADY small syntactically — `gcdStepExtC` is a Def REFERENCE, not an
 --   inlined body — so there was no duplication for hoisting to remove.  A
 --   further Def layer is unfolded during conversion just the same.
 --
 -- ⇒ THE MECHANISM IS NOW PINNED FROM BOTH SIDES.  The cost is the
---   conversion check FORCING `gcdStepExt`'s body.  It does not scale with
+--   conversion check FORCING `gcdStepExtC`'s body.  It does not scale with
 --   the number of syntactic references (hoisting: nil) and it does not
 --   scale with STEP-TERM size (`IrrProbe` rung 2, a bigger step under a
 --   3-line ext: nil, 4.4s for both rungs).  It scales with the EXT PROOF.
 --
--- ⇒ ONE LEVER REMAINS UNTRIED: make `gcdStepExt`'s proof term SMALLER.
+-- ⇒ ONE LEVER REMAINS UNTRIED: make `gcdStepExtC`'s proof term SMALLER.
 --   All eight attempts so far changed how Agda HANDLES a fixed ~600-line
 --   proof across ten modules; none shrank the proof.  The trivial-ext
 --   probes are free and gcd's OOMs, so the term is the whole variable.
@@ -211,22 +215,22 @@ module LeafAt (Δ : Ctx) where
 -- PARAMETER (a variable Agda cannot unfold), measured cold:
 --
 --     stp        ext             time
---     gcdStp     gcdStepExt      15.3s
---     gcdStp     ABSTRACT        17.5s
+--     gcdStpC     gcdStepExtC      15.3s
+--     gcdStpC     ABSTRACT        17.5s
 --     ABSTRACT   ABSTRACT         5.4s   ← bare module overhead
 --
 -- ⇒ THE EXT PROOF IS NOT THE DRIVER.  Removing it entirely (HoistP) does
---   not move the number.  Shrinking `gcdStepExt` would buy NOTHING; do not
+--   not move the number.  Shrinking `gcdStepExtC` would buy NOTHING; do not
 --   spend effort there.
 --
 -- ⇒ THE COST IS IN THE TYPE, NOT THE PROOF.  With `ext` abstract there are
 --   no expensive proof values left, yet merely STATING and converting
---   `irrT θ x y n₁ n₂` at a concrete `gcdStp` still costs 17.5s.  Any
+--   `irrT θ x y n₁ n₂` at a concrete `gcdStpC` still costs 17.5s.  Any
 --   client that writes that type pays.  `irrT` mentions `auxAt`, `auxAt`
 --   mentions `auxS x`, and `auxS` carries the step.
 --
 -- ⚠ AND `IrrProbe` RUNG 2 WAS UNDERPOWERED, not decisive.  `stpB` is far
---   smaller than `gcdStp`, so "bigger step term costs nothing" was a null
+--   smaller than `gcdStpC`, so "bigger step term costs nothing" was a null
 --   result from a weak test, and it wrongly retired this mechanism once.
 --   Vary the step by a parameter, not by a slightly larger term.
 --

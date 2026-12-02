@@ -16,18 +16,18 @@
 --      ------------------------------------------------------
 --      (Q)       ABSTRACT   ABSTRACT      5.4s    —  (overhead)
 --      (R)       ABSTRACT   ABSTRACT      7.1s    1.7s   ← THIS MODULE
---                then INSTANTIATED at gcdStp and FORCED
---      (P)       gcdStp     ABSTRACT     17.5s   12.1s
---      (A)       gcdStp     gcdStepExt   15.3s    9.9s
+--                then INSTANTIATED at gcdStpC and FORCED
+--      (P)       gcdStpC     ABSTRACT     17.5s   12.1s
+--      (A)       gcdStpC     gcdStepExtC   15.3s    9.9s
 --
 -- ⇒ THE EXT PROOF IS NOT THE COST.  (P) removes it entirely and the number
---   does not move.  Shrinking `gcdStepExt` — ~600 lines over ten modules —
+--   does not move.  Shrinking `gcdStepExtC` — ~600 lines over ten modules —
 --   would have bought NOTHING.  That target is retired.
 --
 -- ⇒ THE COST IS THE CONCRETE STEP TERM, IN THE TYPE.  `irrT` mentions
 --   `auxAt`, `auxAt` mentions `auxS x`, `auxS` carries the step.  In (P)
 --   there are no expensive proof VALUES left at all, yet merely stating and
---   converting `irrT θ x y n₁ n₂` at a concrete `gcdStp` costs 17.5s.
+--   converting `irrT θ x y n₁ n₂` at a concrete `gcdStpC` costs 17.5s.
 --
 -- ⭐ AND THE REMEDY MEASURES POSITIVE — the first one that has.  Check the
 --   assembly ONCE at an abstract step, then instantiate: marginal cost
@@ -48,6 +48,8 @@
 --   one of the three that cannot dodge the work.
 ------------------------------------------------------------------------
 
+-- ⚠ REPOINTED 2026-12-02 (PLAN-CASE) at the `caseNat` step (`GcdCase/Step`,
+--   `GcdCase/Ext`); the measurements in this header were taken on the old step.
 {-# OPTIONS --safe #-}
 open import DirectedHoTT.Spec.Base using ( Ctx; _▹_; here; single; there; wk-single; ⌊_⌋; ◇ )
 module DirectedHoTT.Examples.AbsProbe where
@@ -62,8 +64,9 @@ open Lib0.Metatheory-TySub using ( Ren⊢ )
 open Lib0.Lib-Rec using ( aIHTat )
 open Lib0.Lib-Amrec using ( prvTm; prvOk; StepPW )
 open Lib0.Lib-Pair using ( PairT )
-open import DirectedHoTT.Examples.Gcd.Step using ( gcdStp; msr )
-open import DirectedHoTT.Examples.Gcd.StepExtA using ( gcdStepExt )
+open import DirectedHoTT.Examples.Gcd.Step using ( msr )
+open import DirectedHoTT.Examples.GcdCase.Step using ( gcdStpC )
+open import DirectedHoTT.Examples.GcdCase.Ext using ( gcdStepExtC )
 open Lib0.Lib-Amrec using ( module AmTΠ; Prv; wR )
 open Lib0.Spec-Typing using ( _⊢ty_; ⊢nzero; ⊢nsuc; ⊢var )
 open import DirectedHoTT.Spec.Scope using ( vs; vz )
@@ -71,7 +74,8 @@ open import DirectedHoTT.Spec.Syntax using ( nzero; nsuc; var; Π; Nat )
 open Lib0.Lib-Wk using ( w )
 open Lib0.Lib-Pair using ( ⊢PairT )
 open Lib0.Spec-Typing using ( ⊢⌜Nat⌝ )
-open import DirectedHoTT.Examples.Gcd.Step using ( ⊢msr; ⊢gcdStp )
+open import DirectedHoTT.Examples.Gcd.Step using ( ⊢msr )
+open import DirectedHoTT.Examples.GcdCase.Step using ( ⊢gcdStpC )
 open Lib0.Lib-Amrec using ( StepExt; aStepT )
 open Lib0.Spec-Typing using ( ⊢app )
 
@@ -92,10 +96,10 @@ module LeafAt (Δ : Ctx) (stp : RTm ⌊ Δ ⌋)
              (irr-zs ext (wR (wR there)) dx dy (⊢var (there here)))
 
 ------------------------------------------------------------------------
--- ★★★ THE MILESTONE: INSTANTIATE THAT ABSTRACT ASSEMBLY AT `gcdStp`.
+-- ★★★ THE MILESTONE: INSTANTIATE THAT ABSTRACT ASSEMBLY AT `gcdStpC`.
 --
 --   HoistQ (abstract, never instantiated)   5.4s
---   HoistA (assembly checked AT gcdStp)    15.3s
+--   HoistA (assembly checked AT gcdStpC)    15.3s
 --
 --   If this lands near 5s, the refactor WINS: the assembly is checked once
 --   generically and instantiation is cheap.  If it lands near 17s, the
@@ -105,7 +109,7 @@ module LeafAt (Δ : Ctx) (stp : RTm ⌊ Δ ⌋)
 
 module Inst (Δ : Ctx) where
 
-  open LeafAt Δ gcdStp ⊢gcdStp gcdStepExt public
+  open LeafAt Δ gcdStpC ⊢gcdStpC gcdStepExtC public
 
   forced : {x y : RTm ⌊ Δ ⌋} (dx : Δ ⊢ x ∷ PairT) (dy : Δ ⊢ y ∷ PairT) →
            Prv (Δ ▹ Nat) (irrT vs x y nzero (var vz))
