@@ -26464,3 +26464,11 @@ the entry below. *Cost.* A lent entry is a second body per such definition (code
 call names it; a lent call copies nothing and allocates one closure cell per call for the algebra (freed after).
 *Alternatives.* Inline a `cata` definition at its call sites (code size per site, only literal catas); a core
 generator pairing two views (a new term form where swapping the order suffices).
+**D522, first step (the user, 2026-12-02: "A direct call, where its possible, which should be most places, should
+be a lot more performant!") — A DEFINITION IN APPLICATION POSITION IS CALLED DIRECTLY.** Today a reference
+`closure f` compiles by `FromExpr.refL` to a many-use closure whose body calls `f`'s label, and `app (closure f) x`
+applies it (`apω`): every call of a definition allocates a closure cell, calls through its code word and frees it.
+D246 already reads a reference as a call of the entry; a closure is needed only where the definition is used as a
+VALUE (passed, stored, returned). So `appL` gains a case before the split: `app (closure f) x` is `callM` (the
+label's direct call: no cell, no indirect call) on `x`, the context split with `f`'s empty share (a move). The
+lent call of D522 then needs no closure either: the path's view, then the lent entry called directly (`bcall`).

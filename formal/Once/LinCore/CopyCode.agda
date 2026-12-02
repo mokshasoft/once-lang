@@ -190,8 +190,8 @@ module Good (lc : LTy → Bool) where
 
   -- ★ D507: a fold's block, the loop or a call per child
   -- ★ D520: the lent fold's block: views, its own calls, the algebra; no copy
-  travB-c : ∀ {Γ} (ds : Defs Γ) F {E A p} (alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A) G {Es S T}
-            (q : (E ⊗t μt F) ∈ Es) {k : Codeᴵ (LF∙ G (μt F) ∷ Es ∣ LF∙ (shapeF G) A ∷ S) T}
+  travB-c : ∀ {Γ} (ds : Defs Γ) F {E A p} (alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A) G {Es S T}
+            (q : (μt F ⊗t E) ∈ Es) {k : Codeᴵ (LF∙ G (μt F) ∷ Es ∣ LF∙ (shapeF G) A ∷ S) T}
           → GoodK (kbfold ds F p alg) → CC k → CC (travBᴵ ds F p alg G q k)
   travB-c ds F alg Idf      q g ck = tt , tt , g , tt , ck
   travB-c ds F alg Kone     q g ck = tt , ck
@@ -201,7 +201,7 @@ module Good (lc : LTy → Bool) where
   travB-c ds F alg (G ⊕f H) q g ck = travB-c ds F alg G _ g ((tt , tt) , tt , ck) , travB-c ds F alg H _ g ((tt , tt) , tt , ck)
   travB-c ds F alg (G ⊗f H) q g ck = tt , travB-c ds F alg G _ g (tt , tt , travB-c ds F alg H _ g (tt , tt , tt , ck))
 
-  bfold-c : ∀ {Γ} (ds : Defs Γ) F {E A} (p : lentOn ≡ true) (alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A)
+  bfold-c : ∀ {Γ} (ds : Defs Γ) F {E A} (p : lentOn ≡ true) (alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A)
           → CFD lc ds → CF lc alg → CC (bfoldᴵ ds F p alg)
   bfold-c ds F p alg d c = tt , tt , travB-c ds F alg F _ (d , c) (tt , comp-c ds alg d c (tt , tt , tt , tt , (tt , tt) , tt))
 

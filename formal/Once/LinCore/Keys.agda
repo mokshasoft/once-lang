@@ -809,8 +809,8 @@ module In (U : Univ) where
   travI-in (G ⊗f H) m ck = tt , travI-in G m (tt , travI-in H m (tt , tt , ck))
 
   -- ★ D520: a lent fold's layer walk: its one call is the fold's own block
-  travB-in : ∀ {Γ} {ds : Defs Γ} {F E A p} {alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A} G {Es S T}
-             (q : (E ⊗t μt F) ∈ Es) {k : Codeᴵ (LF∙ G (μt F) ∷ Es ∣ LF∙ (shapeF G) A ∷ S) T}
+  travB-in : ∀ {Γ} {ds : Defs Γ} {F E A p} {alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A} G {Es S T}
+             (q : (μt F ⊗t E) ∈ Es) {k : Codeᴵ (LF∙ G (μt F) ∷ Es ∣ LF∙ (shapeF G) A ∷ S) T}
            → (_ , kbfold ds F p alg) ∈ allK U → CIn k → CIn (travBᴵ ds F p alg G q k)
   travB-in Idf      q m ck = tt , tt , m , tt , ck
   travB-in Kone     q m ck = tt , ck
@@ -820,9 +820,9 @@ module In (U : Univ) where
   travB-in (G ⊕f H) q m ck = travB-in G _ m (tt , tt , ck) , travB-in H _ m (tt , tt , ck)
   travB-in (G ⊗f H) q m ck = tt , travB-in G _ m (tt , tt , travB-in H _ m (tt , tt , tt , ck))
 
-  bfold-in : ∀ {Γ} {ds : Defs Γ} F {E A p} {alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A}
+  bfold-in : ∀ {Γ} {ds : Defs Γ} F {E A p} {alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A}
            → (_ , kbfold ds F p alg) ∈ allK U
-           → (∀ {Es S T} {k : Codeᴵ ((E ⊗t LF∙ F (μt F)) ∷ Es ∣ A ∷ S) T} → CIn k → CIn (compᴵ ds alg k))
+           → (∀ {Es S T} {k : Codeᴵ ((LF∙ F (μt F) ⊗t E) ∷ Es ∣ A ∷ S) T} → CIn k → CIn (compᴵ ds alg k))
            → CIn (bfoldᴵ ds F p alg)
   bfold-in F mk ca = tt , tt , travB-in F _ mk (tt , ca (tt , tt , tt , tt , tt , tt))
 

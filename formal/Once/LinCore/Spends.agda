@@ -56,7 +56,7 @@ UnCutM : ∀ {Γ} {ds : Defs Γ} {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV E
        → RunMap ds F alg e G x n o t → Set
 UnCutM = foldMap uncutAlg
 
-UnCutMB : ∀ {Γ} {ds : Defs Γ} {E A F p} {alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A} {e : MV E} {G x n o t}
+UnCutMB : ∀ {Γ} {ds : Defs Γ} {E A F p} {alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A} {e : MV E} {G x n o t}
         → RunMapB ds F p alg e G x n o t → Set
 UnCutMB = foldMapB uncutAlg
 
@@ -72,7 +72,7 @@ roundsM : ∀ {Γ} {ds : Defs Γ} {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV 
         → RunMap ds F alg e G x n o t → ℕ
 roundsM = foldMap roundsAlg
 
-roundsMB : ∀ {Γ} {ds : Defs Γ} {E A F p} {alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A} {e : MV E} {G x n o t}
+roundsMB : ∀ {Γ} {ds : Defs Γ} {E A F p} {alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A} {e : MV E} {G x n o t}
          → RunMapB ds F p alg e G x n o t → ℕ
 roundsMB = foldMapB roundsAlg
 
@@ -89,7 +89,7 @@ module _ (P : Sig → Set) where
           → RunMap ds F alg e G x n o t → Set
   CutsInM = foldMap cutsAlg
 
-  CutsInMB : ∀ {Γ} {ds : Defs Γ} {E A F p} {alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A} {e : MV E} {G x n o t}
+  CutsInMB : ∀ {Γ} {ds : Defs Γ} {E A F p} {alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A} {e : MV E} {G x n o t}
            → RunMapB ds F p alg e G x n o t → Set
   CutsInMB = foldMapB cutsAlg
 
@@ -144,7 +144,7 @@ module Budget (Cut : ∀ {s : Sig} {x : MV ⌜ sdom s ⌝} {t} → OpPath (opF s
     {-# CATCHALL #-}
     SpendsM _                                  k l = l ≡ k
 
-    SpendsMB : ∀ {Γ} {ds : Defs Γ} {E A F p} {alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A} {e : MV E} {G x n o t}
+    SpendsMB : ∀ {Γ} {ds : Defs Γ} {E A F p} {alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A} {e : MV E} {G x n o t}
              → RunMapB ds F p alg e G x n o t → ℕ → ℕ → Set
     SpendsMB (b-id r)                           k l = Spends r k l
     SpendsMB (b-inl (fm-gives r))               k l = SpendsMB r k l
@@ -205,7 +205,7 @@ module Budget (Cut : ∀ {s : Sig} {x : MV ⌜ sdom s ⌝} {t} → OpPath (opF s
     spends-plainM m-b s u = tt
     spends-plainM m-μ s u = tt
 
-    spends-plainMB : ∀ {Γ} {ds : Defs Γ} {E A F p} {alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A} {e : MV E} {G x n o t}
+    spends-plainMB : ∀ {Γ} {ds : Defs Γ} {E A F p} {alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A} {e : MV E} {G x n o t}
                     (rm : RunMapB ds F p alg e G x n o t) {k l} → SpendsMB rm k l → UnCutMB rm → PlainMB rm
     spends-plainMB (b-id r) s u = spends-plain r s u
     spends-plainMB (b-inl (fm-gives r)) s u = spends-plainMB r s u
@@ -267,7 +267,7 @@ module Budget (Cut : ∀ {s : Sig} {x : MV ⌜ sdom s ⌝} {t} → OpPath (opF s
         spends-uncutM m-b s u = tt
         spends-uncutM m-μ s u = tt
 
-        spends-uncutMB : ∀ {Γ} {ds : Defs Γ} {E A F p} {alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A} {e : MV E} {G x n o t}
+        spends-uncutMB : ∀ {Γ} {ds : Defs Γ} {E A F p} {alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A} {e : MV E} {G x n o t}
                         (rm : RunMapB ds F p alg e G x n o t) {k l} → SpendsMB rm k l → CutsInMB P rm → UnCutMB rm
         spends-uncutMB (b-id r) s u = spends-uncut r s u
         spends-uncutMB (b-inl (fm-gives r)) s u = spends-uncutMB r s u
@@ -344,7 +344,7 @@ module Budget (Cut : ∀ {s : Sig} {x : MV ⌜ sdom s ⌝} {t} → OpPath (opF s
     spent-roundsM m-b s = same s
     spent-roundsM m-μ s = same s
 
-    spent-roundsMB : ∀ {Γ} {ds : Defs Γ} {E A F p} {alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A} {e : MV E} {G x n o t}
+    spent-roundsMB : ∀ {Γ} {ds : Defs Γ} {E A F p} {alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A} {e : MV E} {G x n o t}
                     (rm : RunMapB ds F p alg e G x n o t) {k l} → SpendsMB rm k l → k ≤ roundsMB rm + l
     spent-roundsMB (b-id r) s = spent-rounds r s
     spent-roundsMB (b-inl (fm-gives r)) s = spent-roundsMB r s
@@ -414,7 +414,7 @@ module Budget (Cut : ∀ {s : Sig} {x : MV ⌜ sdom s ⌝} {t} → OpPath (opF s
     cut-zeroM m-b s u ()
     cut-zeroM m-μ s u ()
 
-    cut-zeroMB : ∀ {Γ} {ds : Defs Γ} {E A F p} {alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A} {e : MV E} {G x n o t}
+    cut-zeroMB : ∀ {Γ} {ds : Defs Γ} {E A F p} {alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A} {e : MV E} {G x n o t}
                 (rm : RunMapB ds F p alg e G x n o t) {k l} → SpendsMB rm k l → UnCutMB rm → Exh o → l ≡ 0
     cut-zeroMB (b-id r) s u e = cut-zero r s u e
     cut-zeroMB (b-inl (fm-gives r)) s u ()

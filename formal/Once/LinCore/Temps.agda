@@ -199,13 +199,13 @@ private
            → RunMap ds F alg e G x n o t → RunMap ds F alg e G x n o t′
   retraceM refl r = r
 
-  retraceMB : ∀ {E A F p} {alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A} {e : MV E} {G x n o t t′} → t ≡ t′
+  retraceMB : ∀ {E A F p} {alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A} {e : MV E} {G x n o t t′} → t ≡ t′
             → RunMapB ds F p alg e G x n o t → RunMapB ds F p alg e G x n o t′
   retraceMB refl r = r
 
 plain-map : ∀ {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {G x n o t}
           → RunMap ds F alg e G x n o t → RunMap ds F alg e G x n o (erase t)
-plain-mapB : ∀ {E A F p} {alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A} {e : MV E} {G x n o t}
+plain-mapB : ∀ {E A F p} {alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A} {e : MV E} {G x n o t}
            → RunMapB ds F p alg e G x n o t → RunMapB ds F p alg e G x n o (erase t)
 
 -- ★ B1.2: an op's path has no temporaries
@@ -510,7 +510,7 @@ private
   leg-[] t l = IsSubmonoid.∙-∈ legal {t} {[]} l tt
 tsound-map : ∀ {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {G x n o t}
            → RunMap ds F alg e G x n o t → TPost o t
-tsound-mapB : ∀ {E A F p} {alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A} {e : MV E} {G x n o t}
+tsound-mapB : ∀ {E A F p} {alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A} {e : MV E} {G x n o t}
             → RunMapB ds F p alg e G x n o t → TPost o t
 
 -- ★ B1.2: an op's path is legal, and balanced when it gives a value

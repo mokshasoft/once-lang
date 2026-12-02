@@ -397,13 +397,13 @@ module Loc {FS : FrameSemantics} (U : Univ)
       (λ sg h Bf C → eunlend-sim prog fs φ sg h Bf C (proj₂ (shape-fits (next s))))
 
   -- ★ D520: a pair of views
-  st-epair : ∀ {E Y X Es S V} {p} {q : (E ⊗t Y) ∈ Es} {k : Codeᴵ ((E ⊗t X) ∷ X ∷ Es ∣ S) V} (s : Sub root (epair p q ⨾ k))
+  st-epair : ∀ {E Y X Es S V} {p} {q : (Y ⊗t E) ∈ Es} {k : Codeᴵ ((X ⊗t E) ∷ X ∷ Es ∣ S) V} (s : Sub root (epair p q ⨾ k))
                {es : Slots (X ∷ Es)} {os : Stk S} {e : MV E} {y : MV Y} {fs}
-           → seeAt q (tailˢ es) ≡ mpair e y → Here s (es ∥ os) fs → Moved (next s) fs [] [] (vw (mpair e (see es)) es ∥ os)
+           → seeAt q (tailˢ es) ≡ mpair y e → Here s (es ∥ os) fs → Moved (next s) fs [] [] (vw (mpair (see es) e) es ∥ os)
   st-epair {E} {Y} {X} {Es} {q = q} s {fs = fs} eq H =
     straight s H _ []
-      (sym (trans (length-++ (mvSS (eoff q) (ws Es + wsz X) (wsz E)) {mvSS (ws Es) (ws Es + wsz X + wsz E) (wsz X)})
-                  (cong₂ _+_ (len-mvSS (eoff q) (ws Es + wsz X) (wsz E)) (len-mvSS (ws Es) (ws Es + wsz X + wsz E) (wsz X)))))
+      (sym (trans (length-++ (mvSS (ws Es) (ws Es + wsz X) (wsz X)) {mvSS (wsz Y + eoff q) (ws Es + wsz X + wsz X) (wsz E)})
+                  (cong₂ _+_ (len-mvSS (ws Es) (ws Es + wsz X) (wsz X)) (len-mvSS (wsz Y + eoff q) (ws Es + wsz X + wsz X) (wsz E)))))
       (λ sg h Bf C → epair-sim prog fs φ q eq sg h Bf C (proj₁ (shape-fits (next s))))
 
   st-efst : ∀ {E₁ E₂ Es S V} {k : Codeᴵ (E₁ ∷ (E₁ ⊗t E₂) ∷ Es ∣ S) V} (s : Sub root (efst ⨾ k))

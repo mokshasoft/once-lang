@@ -91,7 +91,7 @@ mutual
   gives-nhM′ (m-inr (fm-gives r)) = gives-nhM′ r
   gives-nhM′ (m-pair {t₁ = t₁} {t₂} r (go-on (fm-gives r′))) = nh-++ t₁ t₂ (gives-nhM′ r) (gives-nhM′ r′)
 
-  gives-nhB′ : ∀ {Γ} {ds : Defs Γ} {E A F p} {alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A} {e : MV E} {G x n w n′ t}
+  gives-nhB′ : ∀ {Γ} {ds : Defs Γ} {E A F p} {alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A} {e : MV E} {G x n w n′ t}
              → RunMapB ds F p alg e G x n (gives w n′) t → NoHalt t
   gives-nhB′ (b-id r) = gives-nh r
   gives-nhB′ b-one = []

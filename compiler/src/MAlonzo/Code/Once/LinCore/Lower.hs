@@ -2079,8 +2079,8 @@ d_lowI_2214 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11
                                                    (coe
                                                       MAlonzo.Code.Once.LinCore.MoveCode.d_mvSS_6
                                                       (coe
-                                                         MAlonzo.Code.Once.LinCore.Layout.du_eoff_1146
-                                                         (coe v22) (coe v18))
+                                                         MAlonzo.Code.Once.LinCore.Layout.du_ws_1136
+                                                         (coe v22))
                                                       (coe
                                                          addInt
                                                          (coe
@@ -2091,12 +2091,17 @@ d_lowI_2214 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11
                                                             (coe v21)))
                                                       (coe
                                                          MAlonzo.Code.Once.LinCore.Values.du_wsz_814
-                                                         (coe v27)))
+                                                         (coe v21)))
                                                    (coe
                                                       MAlonzo.Code.Once.LinCore.MoveCode.d_mvSS_6
                                                       (coe
-                                                         MAlonzo.Code.Once.LinCore.Layout.du_ws_1136
-                                                         (coe v22))
+                                                         addInt
+                                                         (coe
+                                                            MAlonzo.Code.Once.LinCore.Layout.du_eoff_1146
+                                                            (coe v22) (coe v18))
+                                                         (coe
+                                                            MAlonzo.Code.Once.LinCore.Values.du_wsz_814
+                                                            (coe v13)))
                                                       (coe
                                                          addInt
                                                          (coe
@@ -2109,10 +2114,10 @@ d_lowI_2214 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11
                                                                (coe v21)))
                                                          (coe
                                                             MAlonzo.Code.Once.LinCore.Values.du_wsz_814
-                                                            (coe v27)))
+                                                            (coe v21)))
                                                       (coe
                                                          MAlonzo.Code.Once.LinCore.Values.du_wsz_814
-                                                         (coe v21))))
+                                                         (coe v28))))
                                                 (coe v9)
                                          _ -> MAlonzo.RTE.mazUnreachableError
                                   _ -> MAlonzo.RTE.mazUnreachableError

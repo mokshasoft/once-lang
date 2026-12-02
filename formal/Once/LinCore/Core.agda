@@ -426,12 +426,12 @@ lentOn = true
 -- node lent beside `E` and owns only the results, at the layer's shape (`shapeF`)
 data Hold (F : LF) (E : LTy) : LTy → LTy → Set where
   owns    : Hold F E E (μt F)
-  borrows : lentOn ≡ true → Hold F E (E ⊗t μt F) One
+  borrows : lentOn ≡ true → Hold F E (μt F ⊗t E) One
 
 -- the algebra's lent environment and functor, by the mode
 algE : ∀ {F E E′ I} → Hold F E E′ I → LTy
 algE {E = E} owns     = E
-algE {F} {E} (borrows _) = E ⊗t LF∙ F (μt F)
+algE {F} {E} (borrows _) = LF∙ F (μt F) ⊗t E
 
 algF : ∀ {F E E′ I} → Hold F E E′ I → LF
 algF {F} owns      = F

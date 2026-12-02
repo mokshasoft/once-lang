@@ -344,8 +344,8 @@ module _ {ℓ : Level} {T : Sh} where
       elift′ : ∀ {Es S U} {k : Codeᴵ (One ∷ Es ∣ S) U} {r : Ret U T} {es : Slots Es} {os : Stk S} {n}
              → P (i-shuffle {k = k} {r = r} {n = n} (sh-elift {es = es} {os = os}))
       -- ★ D520
-      epair′ : ∀ {E Y X Es S U} {p} {q : (E ⊗t Y) ∈ Es} {k : Codeᴵ ((E ⊗t X) ∷ X ∷ Es ∣ S) U} {r : Ret U T} {e : MV E} {y : MV Y}
-                 {es : Slots (X ∷ Es)} {os : Stk S} {n} (eq : seeAt q (tailˢ es) ≡ mpair e y)
+      epair′ : ∀ {E Y X Es S U} {p} {q : (Y ⊗t E) ∈ Es} {k : Codeᴵ ((X ⊗t E) ∷ X ∷ Es ∣ S) U} {r : Ret U T} {e : MV E} {y : MV Y}
+                 {es : Slots (X ∷ Es)} {os : Stk S} {n} (eq : seeAt q (tailˢ es) ≡ mpair y e)
              → P (i-shuffle {k = k} {r = r} {n = n} (sh-epair {p = p} {q = q} {es = es} {os = os} eq))
       efst′ : ∀ {E₁ E₂ Es S U} {k : Codeᴵ (E₁ ∷ (E₁ ⊗t E₂) ∷ Es ∣ S) U} {r : Ret U T} {e₁ : MV E₁} {e₂ : MV E₂}
                 {es : Slots ((E₁ ⊗t E₂) ∷ Es)} {os : Stk S} {n} (eq : see es ≡ mpair e₁ e₂)

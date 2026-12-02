@@ -99,9 +99,9 @@ data Shuffle : ∀ {sh sh′} → Insᴵ sh sh′ → Cfg sh → Cfg sh′ → T
              → see es ≡ mpair e₁ e₂ → Shuffle efst (es ∥ os) (vw e₁ es ∥ os) []
   sh-esnd    : ∀ {E₁ E₂ Es S} {e₁ : MV E₁} {e₂ : MV E₂} {es : Slots ((E₁ ⊗t E₂) ∷ Es)} {os : Stk S}
              → see es ≡ mpair e₁ e₂ → Shuffle esnd (es ∥ os) (vw e₂ es ∥ os) []
-  -- ★ D520: a pair of views: the first part of an entry below beside the top view
-  sh-epair   : ∀ {E Y X Es S} {p} {q : (E ⊗t Y) ∈ Es} {e : MV E} {y : MV Y} {es : Slots (X ∷ Es)} {os : Stk S}
-             → seeAt q (tailˢ es) ≡ mpair e y → Shuffle (epair p q) (es ∥ os) (vw (mpair e (see es)) es ∥ os) []
+  -- ★ D520: a pair of views: the top view beside the second part of an entry below
+  sh-epair   : ∀ {E Y X Es S} {p} {q : (Y ⊗t E) ∈ Es} {e : MV E} {y : MV Y} {es : Slots (X ∷ Es)} {os : Stk S}
+             → seeAt q (tailˢ es) ≡ mpair y e → Shuffle (epair p q) (es ∥ os) (vw (mpair (see es) e) es ∥ os) []
   sh-eout    : ∀ {F Es S} {i v} {es : Slots (μt F ∷ Es)} {os : Stk S}
              → see es ≡ mmu i v → Shuffle eout (es ∥ os) (vw v es ∥ os) (peek i ∷ [])
   sh-eoutq   : ∀ {F Es S} {i v} {es : Slots (μt F ∷ Es)} {os : Stk S}

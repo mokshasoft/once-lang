@@ -280,7 +280,7 @@ module _ (W : World) where
       world  : WTr σ₀ trace after
 
   -- ★ D520: a lent layer's walk found
-  record RanMB {Γ} (ds : Defs Γ) {E A} (F : LF) (p : lentOn ≡ true) (alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A)
+  record RanMB {Γ} (ds : Defs Γ) {E A} (F : LF) (p : lentOn ≡ true) (alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A)
                (e : MV E) (G : LF) (x : MV (LF∙ G (μt F))) (n : ℕ) (k : ℕ) (σ₀ : WSt) : Set where
     constructor ranMB
     field
@@ -365,7 +365,7 @@ module _ (W : World) where
           (G : LF) (x : MV (LF∙ G (μt F))) (n : ℕ) (k : ℕ) (σ : WSt) → Set
   RanM⁺ ds {A = A} F alg e G x n k σ = Σ (RanM ds F alg e G x n k σ) (λ r → GoodO (LF∙ G A) (RanM.out r))
 
-  RanMB⁺ : ∀ {Γ} (ds : Defs Γ) {E A} (F : LF) (p : lentOn ≡ true) (alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A)
+  RanMB⁺ : ∀ {Γ} (ds : Defs Γ) {E A} (F : LF) (p : lentOn ≡ true) (alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A)
            (e : MV E) (G : LF) (x : MV (LF∙ G (μt F))) (n : ℕ) (k : ℕ) (σ : WSt) → Set
   RanMB⁺ ds {A = A} F p alg e G x n k σ = Σ (RanMB ds F p alg e G x n k σ) (λ r → GoodO (LF∙ (shapeF G) A) (RanMB.out r))
 
@@ -758,7 +758,7 @@ module _ (W : World) where
       go k lIn e v n σ ge gv = (ran _ _ r-In σ tt k ≤-refl refl refl , tt)
       go k (lOutμ {F}) e (mmu i v) n σ ge gv = (ran _ _ r-Outμ σ tt k ≤-refl refl refl , goodμ F v)
       go k (lcata F owns alg) e x n σ ge gx = cata k F alg e x n σ ge
-      go k (lcata F (borrows p) alg) (mpair e (mmu i v)) mone n σ (ge , _) gx = bcata k F p alg e i v n σ ge
+      go k (lcata F (borrows p) alg) (mpair (mmu i v) e) mone n σ (_ , ge) gx = bcata k F p alg e i v n σ ge
       go k (lclo F p) e x n σ ge gx = (ran _ _ r-clo σ tt k ≤-refl refl refl , good-tag F x gx)
       go k (lapp p) e (mpair (mct x) a) n σ ge (gx , ga) = case find ρ p of λ where
         (found {b = b1 b _} q r) → case r k x a n σ gx ga of λ where
@@ -902,15 +902,15 @@ module _ (W : World) where
                  (wtr-++ (t₁ ++ t₂) (wtr-++ t₁ wo₁ wo₂) (wtr-late i o)) , gw)
 
       -- ★ D520: the lent fold: walk the lent layer, run the algebra on `e` and the layer; nothing freed
-      bcata : ∀ {E A} (k : ℕ) F (p : lentOn ≡ true) (alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A) (e : MV E) i
-              (v : MV (LF∙ F (μt F))) (n : ℕ) (σ : WSt) → Good E e → Ran⁺ ds (lcata F (borrows p) alg) (mpair e (mmu i v)) mone n k σ
+      bcata : ∀ {E A} (k : ℕ) F (p : lentOn ≡ true) (alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A) (e : MV E) i
+              (v : MV (LF∙ F (μt F))) (n : ℕ) (σ : WSt) → Good E e → Ran⁺ ds (lcata F (borrows p) alg) (mpair (mmu i v) e) mone n k σ
       bcata k F p alg e i v n σ ge = case bfold k F p alg e F v n σ ge of λ where
         (ranMB (stop y) t rm σ₁ c l s sp wo , _) → (ran (stop y) (t ++ []) (r-bcata rm stopped) σ₁ c l s sp (wtr-[] t wo) , tt)
-        (ranMB (gives u n₁) t₁ rm σ₁ _ l₁ s₁ sp₁ wo₁ , gu) → case go l₁ alg (mpair e v) u n₁ σ₁ (ge , goodμ F v) gu of λ where
+        (ranMB (gives u n₁) t₁ rm σ₁ _ l₁ s₁ sp₁ wo₁ , gu) → case go l₁ alg (mpair v e) u n₁ σ₁ (goodμ F v , ge) gu of λ where
           (ran o t₂ ra σ₂ c l₂ s₂ sp₂ wo₂ , gw) →
             (ran o (t₁ ++ t₂) (r-bcata rm (go-on ra)) σ₂ c l₂ (≤-trans s₂ s₁) (l₁ , sp₁ , sp₂) (wtr-++ t₁ wo₁ wo₂) , gw)
 
-      bfold : ∀ {E A} (k : ℕ) F (p : lentOn ≡ true) (alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A) (e : MV E) G
+      bfold : ∀ {E A} (k : ℕ) F (p : lentOn ≡ true) (alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A) (e : MV E) G
               (x : MV (LF∙ G (μt F))) (n : ℕ) (σ : WSt) → Good E e → RanMB⁺ ds F p alg e G x n k σ
       bfold k F p alg e Idf (mmu i v) n σ ge = case bcata k F p alg e i v n σ ge of λ where
         (ran o t r σ₁ c l s sp wo , gw) → (ranMB o t (b-id r) σ₁ c l s sp wo , gw)

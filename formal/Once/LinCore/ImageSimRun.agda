@@ -127,14 +127,14 @@ mutual
   simMI (m-pair {x′ = x′} r stopped) p (ctx es eq os k ρ) = P-[]H _ (preH _ i-unpair (simMI r p (ctx es eq (x′ ∷ˢ os) _ ρ)))
 
   -- ★ D520: a lent layer's walk: the layer's view on top, the lent `E ⊗ node` entry at `q`
-  simMBI : ∀ {Γ} {ds : Defs Γ} {E A F p} {alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A} {e : MV E} {G x o n t}
+  simMBI : ∀ {Γ} {ds : Defs Γ} {E A F p} {alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A} {e : MV E} {G x o n t}
          → (rm : RunMapB ds F p alg e G x n o t) → PlainMB rm
-         → ∀ {Es S Tr U} {y : MV (μt F)} (q : (E ⊗t μt F) ∈ Es) {es : Slots (LF∙ G (μt F) ∷ Es)}
-         → see es ≡ x → seeAt q (tailˢ es) ≡ mpair e y
+         → ∀ {Es S Tr U} {y : MV (μt F)} (q : (μt F ⊗t E) ∈ Es) {es : Slots (LF∙ G (μt F) ∷ Es)}
+         → see es ≡ x → seeAt q (tailˢ es) ≡ mpair y e
          → (os : Stk S) (k : Codeᴵ (LF∙ G (μt F) ∷ Es ∣ LF∙ (shapeF G) A ∷ S) U) (ρ : Ret U Tr)
          → SimRI o (travBᴵ ds F p alg G q k) ρ (es ∥ os) n t k ρ es os (roundsMB rm)
   simMBI {e = e} (b-id {o = o} r) pr q {es} ex eq os k ρ =
-    around o (i-shuffle (sh-epair eq)) (preR o i-unit (simI r pr (ctx (vw (mpair e (see es)) es) (cong (mpair e) ex) os _ ρ)))
+    around o (i-shuffle (sh-epair eq)) (preR o i-unit (simI r pr (ctx (vw (mpair (see es) e) es) (cong (λ z → mpair z e) ex) os _ ρ)))
   simMBI b-one pr q ex eq os k ρ = pre i-unit doneO
   simMBI (b-b {x = mbase _}) pr q ex eq os k ρ = pre i-unit (pre (i-eword ex) doneO)
   simMBI b-μ pr q ex eq os k ρ = pre i-unit doneO
@@ -203,12 +203,12 @@ mutual
   -- ★ D520: a lent fold: a call; the block views the node and its layer, walks the layer, pairs `E`
   -- with the layer, runs the algebra, pops the views; nothing freed
   simI (r-bcata {e = e} {i = i} {v = v} rm (go-on {o = o} ra)) (pm , pa) (ctx es eq os k ρ) =
-    calledRω o (preR o (i-esnd eq) (preR o (i-eoutq refl)
+    calledRω o (preR o (i-efst eq) (preR o (i-eoutq refl)
       (thenR o (simMBI rm pm (Any.there (Any.here refl)) refl eq (mone ∷ˢ []ˢ) _ _)
         (preR o (i-shuffle (sh-epair eq))
-          (bpost o (simI ra pa (ctx (vw (mpair e v) (vw v (vw (mmu i v) (vw (see es) []ᵉ)))) refl (mone ∷ˢ []ˢ) _ _)))))))
+          (bpost o (simI ra pa (ctx (vw (mpair v e) (vw v (vw (mmu i v) (vw (see es) []ᵉ)))) refl (mone ∷ˢ []ˢ) _ _)))))))
   simI (r-bcata rm stopped) pm (ctx es eq os k ρ) =
-    calledH _ i-call (preH _ (i-esnd eq) (preH _ (i-eoutq refl) (P-[]H _ (simMBI rm pm (Any.there (Any.here refl)) refl eq (mone ∷ˢ []ˢ) _ _))))
+    calledH _ i-call (preH _ (i-efst eq) (preH _ (i-eoutq refl) (P-[]H _ (simMBI rm pm (Any.there (Any.here refl)) refl eq (mone ∷ˢ []ˢ) _ _))))
   -- ★ D507: a list's late fold: the call, the loop's entry (the first node's carried
   -- layer `inl unit`), the loop — DOWN to the base, BACK to the first node
   simI r@(r-cata late rm (go-on ra)) p@((l@l-list , pk) , _) κ = lateTop l r p pk κ

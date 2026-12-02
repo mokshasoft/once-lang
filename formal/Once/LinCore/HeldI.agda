@@ -322,11 +322,11 @@ inv-stepH (i-eunlend {es = es} {x = x} {w = w} {os = os}) inv =
         r = solve-∀
 inv-stepH i-elift inv = (tt , same inv (λ i → refl) ((λ i ()) , i-sees inv))
 inv-stepH (i-shuffle (sh-epair {q = q} {e = e} {y = y} {es = es} eq)) inv =
-  (tt , same inv (λ i → refl) (within-+ {V = cnt e} {W = cnt (see es)} pe (see-own′ es (i-sees inv)) , i-sees inv))
+  (tt , same inv (λ i → refl) (within-+ {V = cnt (see es)} {W = cnt e} (see-own′ es (i-sees inv)) pe , i-sees inv))
   where
     pe : Within (cnt e) _
     pe i p = ≤-trans (seeAt-within q (tailˢ es) (sees-tail es (i-sees inv)) i
-                       (subst (λ z → 1 ≤ cnt z i) (sym eq) (≤-trans p (m≤m+n (cnt e i) (cnt y i)))))
+                       (subst (λ z → 1 ≤ cnt z i) (sym eq) (≤-trans p (m≤n+m (cnt e i) (cnt y i)))))
                      (+-monoˡ-≤ _ (own-tail es i))
 inv-stepH (i-efst {e₁ = e₁} {e₂} {es} {os} eq) inv =
   (tt , same inv (λ i → refl) (inside es {x = e₁} _ eq (λ i p → ≤-trans p (m≤m+n (cnt e₁ i) (cnt e₂ i))) (i-sees inv) , i-sees inv))

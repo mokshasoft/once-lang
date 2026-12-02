@@ -594,10 +594,10 @@ module S (ι : Interp) where
         alg′ = λ z → Lᶜ ⟦ ds ⟧D alg (er e) (coh⁻¹ F A z)
 
     -- ★ D520: the lent fold: its layer walked (`soundMBₖ`), then the algebra on `e` and the layer
-    soundBCata : ∀ {Γ} {ds : Defs Γ} {E F A p} {alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A} {e : MV E} {i v o₁ o n t₁ t₂}
-                 (rm : RunMapB ds F p alg e F v n o₁ t₁) (th : Then (Run ds alg (mpair e v)) o₁ o t₂) {k l}
+    soundBCata : ∀ {Γ} {ds : Defs Γ} {E F A p} {alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A} {e : MV E} {i v o₁ o n t₁ t₂}
+                 (rm : RunMapB ds F p alg e F v n o₁ t₁) (th : Then (Run ds alg (mpair v e)) o₁ o t₂) {k l}
                → Spends (r-bcata {i = i} rm th) k l → UnCut (r-bcata {i = i} rm th) → ∀ {h h′} → WTr Wι h (t₁ ++ t₂) h′
-               → (TM.run ι h (approx k (Lᶜ ⟦ ds ⟧D (lcata F (borrows p) alg) (er e , er (mmu i v)) tt)) ≡ (evsOf (t₁ ++ t₂) , outAp o l))
+               → (TM.run ι h (approx k (Lᶜ ⟦ ds ⟧D (lcata F (borrows p) alg) (er (mmu i v) , er e) tt)) ≡ (evsOf (t₁ ++ t₂) , outAp o l))
                  × GivesHist o h (t₁ ++ t₂) h′
     soundBCata {ds = ds} {F = F} {A} {alg = alg} {e} {v = v} {t₁ = t₁} {t₂} rm (go-on {u = u} ra) {k} {l} (m , s₁ , s₂) (u₁ , u₂) {h} w =
       let (h₁ , w₁ , w₂) = wtr-split t₁ w in
@@ -606,13 +606,13 @@ module S (ι : Interp) where
               trans (run-approx-bind ι h k (travS ⟦ ds ⟧D F F alg′ (coh F (μt F) (er v))) (alg′ (coh F (μt F) (er v))))
                 (trans (cong (λ R → thenAp ι h (proj₁ R) (proj₂ R) (alg′ (coh F (μt F) (er v)))) e₁)
                   (trans (cong (λ z → appE (evsOf t₁) (TM.run ι z (approx m (alg′ (coh F (μt F) (er v)) (coh (shapeF F) A (er u)))))) (sym hi₁))
-                    (trans (cong₂ (λ z z′ → appE (evsOf t₁) (TM.run ι h₁ (approx m (Lᶜ ⟦ ds ⟧D alg (er e , z′) z))))
+                    (trans (cong₂ (λ z z′ → appE (evsOf t₁) (TM.run ι h₁ (approx m (Lᶜ ⟦ ds ⟧D alg (z′ , er e) z))))
                                   (coh⁻¹∘coh (shapeF F) A (er u)) (coh⁻¹∘coh F (μt F) (er v)))
                       (trans (cong (appE (evsOf t₁)) e₂)
                         (cong (λ z → (z , _)) (sym (evsOf-++ t₁ t₂)))))))
               , hist-cong _ refl (hist-seq _ t₁ t₂ hi₁ hi₂)
       where
-        alg′ = λ w′ z → Lᶜ ⟦ ds ⟧D alg (er e , coh⁻¹ F (μt F) w′) (coh⁻¹ (shapeF F) A z)
+        alg′ = λ w′ z → Lᶜ ⟦ ds ⟧D alg (coh⁻¹ F (μt F) w′ , er e) (coh⁻¹ (shapeF F) A z)
     soundBCata {ds = ds} {F = F} {A} {alg = alg} {e} {v = v} {t₁ = t₁} rm (stopped {y = y}) {k} {l} s₁ u₁ {h} w =
       let (h₁ , w₁ , w₂) = wtr-split t₁ w in
            let (e₁ , _) = soundMBₖ rm s₁ u₁ w₁ in
@@ -622,11 +622,11 @@ module S (ι : Interp) where
                   (cong (λ z → (z , stopAp y)) (sym (evs-[] t₁)))))
             , tt
       where
-        alg′ = λ w′ z → Lᶜ ⟦ ds ⟧D alg (er e , coh⁻¹ F (μt F) w′) (coh⁻¹ (shapeF F) A z)
+        alg′ = λ w′ z → Lᶜ ⟦ ds ⟧D alg (coh⁻¹ F (μt F) w′ , er e) (coh⁻¹ (shapeF F) A z)
 
-    soundMBₖ : ∀ {Γ} {ds : Defs Γ} {E A F p} {alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A} {e : MV E} {G x n o t}
+    soundMBₖ : ∀ {Γ} {ds : Defs Γ} {E A F p} {alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A} {e : MV E} {G x n o t}
               (rm : RunMapB ds F p alg e G x n o t) {k l} → SpendsMB rm k l → UnCutMB rm → ∀ {h h′} → WTr Wι h t h′
-            → (TM.run ι h (approx k (travS ⟦ ds ⟧D F G (λ w′ z → Lᶜ ⟦ ds ⟧D alg (er e , coh⁻¹ F (μt F) w′) (coh⁻¹ (shapeF F) A z)) (coh G (μt F) (er x))))
+            → (TM.run ι h (approx k (travS ⟦ ds ⟧D F G (λ w′ z → Lᶜ ⟦ ds ⟧D alg (coh⁻¹ F (μt F) w′ , er e) (coh⁻¹ (shapeF F) A z)) (coh G (μt F) (er x))))
                 ≡ (evsOf t , outApM (shapeF G) o l))
               × GivesHist o h t h′
     soundMBₖ (b-id {o = o} {t = t} r) {k} {l} sp u w = let (e₁ , hi) = soundₖ r sp u w in
@@ -636,19 +636,19 @@ module S (ι : Interp) where
     soundMBₖ (b-μ {x = x}) refl u {h} refl = refl , sym (++-identityʳ h)
     soundMBₖ {ds = ds} {A = A} {F = F} {alg = alg} {e = e} {G = G ⊕f H} {x = minl x} {t = t} (b-inl (fm-gives {u = y} r)) {k} {l} sp u {h} w =
       let (e₁ , hi) = soundMBₖ r sp u w in
-           trans (run-fmap h k (travS ⟦ ds ⟧D F G (λ w′ z → Lᶜ ⟦ ds ⟧D alg (er e , coh⁻¹ F (μt F) w′) (coh⁻¹ (shapeF F) A z)) (coh G (μt F) (er x))) inj₁)
+           trans (run-fmap h k (travS ⟦ ds ⟧D F G (λ w′ z → Lᶜ ⟦ ds ⟧D alg (coh⁻¹ F (μt F) w′ , er e) (coh⁻¹ (shapeF F) A z)) (coh G (μt F) (er x))) inj₁)
                           (cong (mapAp inj₁) e₁) , hi
     soundMBₖ {ds = ds} {A = A} {F = F} {alg = alg} {e = e} {G = G ⊕f H} {x = minl x} {t = t} (b-inl (fm-stop {y = y′} r)) {k} {l} sp u {h} w =
       let (e₁ , _) = soundMBₖ r sp u w in
-           trans (run-fmap h k (travS ⟦ ds ⟧D F G (λ w′ z → Lᶜ ⟦ ds ⟧D alg (er e , coh⁻¹ F (μt F) w′) (coh⁻¹ (shapeF F) A z)) (coh G (μt F) (er x))) inj₁)
+           trans (run-fmap h k (travS ⟦ ds ⟧D F G (λ w′ z → Lᶜ ⟦ ds ⟧D alg (coh⁻¹ F (μt F) w′ , er e) (coh⁻¹ (shapeF F) A z)) (coh G (μt F) (er x))) inj₁)
                          (trans (cong (mapAp inj₁) e₁) (map-stop inj₁ (evsOf t) y′)) , tt
     soundMBₖ {ds = ds} {A = A} {F = F} {alg = alg} {e = e} {G = G ⊕f H} {x = minr x} {t = t} (b-inr (fm-gives {u = y} r)) {k} {l} sp u {h} w =
       let (e₁ , hi) = soundMBₖ r sp u w in
-           trans (run-fmap h k (travS ⟦ ds ⟧D F H (λ w′ z → Lᶜ ⟦ ds ⟧D alg (er e , coh⁻¹ F (μt F) w′) (coh⁻¹ (shapeF F) A z)) (coh H (μt F) (er x))) inj₂)
+           trans (run-fmap h k (travS ⟦ ds ⟧D F H (λ w′ z → Lᶜ ⟦ ds ⟧D alg (coh⁻¹ F (μt F) w′ , er e) (coh⁻¹ (shapeF F) A z)) (coh H (μt F) (er x))) inj₂)
                           (cong (mapAp inj₂) e₁) , hi
     soundMBₖ {ds = ds} {A = A} {F = F} {alg = alg} {e = e} {G = G ⊕f H} {x = minr x} {t = t} (b-inr (fm-stop {y = y′} r)) {k} {l} sp u {h} w =
       let (e₁ , _) = soundMBₖ r sp u w in
-           trans (run-fmap h k (travS ⟦ ds ⟧D F H (λ w′ z → Lᶜ ⟦ ds ⟧D alg (er e , coh⁻¹ F (μt F) w′) (coh⁻¹ (shapeF F) A z)) (coh H (μt F) (er x))) inj₂)
+           trans (run-fmap h k (travS ⟦ ds ⟧D F H (λ w′ z → Lᶜ ⟦ ds ⟧D alg (coh⁻¹ F (μt F) w′ , er e) (coh⁻¹ (shapeF F) A z)) (coh H (μt F) (er x))) inj₂)
                          (trans (cong (mapAp inj₂) e₁) (map-stop inj₂ (evsOf t) y′)) , tt
     soundMBₖ {ds = ds} {A = A} {F = F} {alg = alg} {e = e} {G = G ⊗f H} {x = mpair x x′} {t = _} (b-pair {t₁ = t₁} {t₂} r (go-on {u = y} (fm-gives {u = y′} {n = n₂} r′))) {k} {l}
             (m , s₁ , s₂) (u₁ , u₂) {h} w =
@@ -664,7 +664,7 @@ module S (ι : Interp) where
                       (cong (λ z → (z , _)) (sym (evsOf-++ t₁ t₂))))))
               , hist-seq (gives (mpair y y′) n₂) t₁ t₂ hi₁ hi₂
       where
-        alg′ = λ w′ z → Lᶜ ⟦ ds ⟧D alg (er e , coh⁻¹ F (μt F) w′) (coh⁻¹ (shapeF F) A z)
+        alg′ = λ w′ z → Lᶜ ⟦ ds ⟧D alg (coh⁻¹ F (μt F) w′ , er e) (coh⁻¹ (shapeF F) A z)
     soundMBₖ {ds = ds} {A = A} {F = F} {alg = alg} {e = e} {G = G ⊗f H} {x = mpair x x′} (b-pair {t₁ = t₁} {t₂} r (go-on {u = y} (fm-stop {y = y′} r′))) {k} {l}
             (m , s₁ , s₂) (u₁ , u₂) {h} w =
       let (h₁ , w₁ , w₂) = wtr-split t₁ w in
@@ -679,7 +679,7 @@ module S (ι : Interp) where
                       (cong (λ z → (z , stopAp y′)) (sym (evsOf-++ t₁ t₂))))))
               , tt
       where
-        alg′ = λ w′ z → Lᶜ ⟦ ds ⟧D alg (er e , coh⁻¹ F (μt F) w′) (coh⁻¹ (shapeF F) A z)
+        alg′ = λ w′ z → Lᶜ ⟦ ds ⟧D alg (coh⁻¹ F (μt F) w′ , er e) (coh⁻¹ (shapeF F) A z)
     soundMBₖ {ds = ds} {A = A} {F = F} {alg = alg} {e = e} {G = G ⊗f H} {x = mpair x x′} (b-pair {t₁ = t₁} r (stopped {y = y′})) {k} {l} s₁ u₁ {h} w =
       let (h₁ , w₁ , w₂) = wtr-split t₁ w in
            let (e₁ , _) = soundMBₖ r s₁ u₁ w₁ in
@@ -690,4 +690,4 @@ module S (ι : Interp) where
                   (cong (λ z → (z , stopAp y′)) (sym (evs-[] t₁)))))
             , tt
       where
-        alg′ = λ w′ z → Lᶜ ⟦ ds ⟧D alg (er e , coh⁻¹ F (μt F) w′) (coh⁻¹ (shapeF F) A z)
+        alg′ = λ w′ z → Lᶜ ⟦ ds ⟧D alg (coh⁻¹ F (μt F) w′ , er e) (coh⁻¹ (shapeF F) A z)

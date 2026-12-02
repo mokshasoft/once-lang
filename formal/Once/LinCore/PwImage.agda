@@ -82,7 +82,7 @@ module _ (N : PwAt) where
   pw-shuffle sh-eunlend ((_ , x , E) , w , os) = E , (x , w) , os
   pw-shuffle sh-elift (E , os) = (tt , E) , os
   pw-shuffle (sh-epair {q = q} {es = es} eq) (E , os) =
-    ((proj₁ (subst (Pw N) eq (pw-seeAt q (tailˢ es) (pw-tail es E))) , pw-see es E) , E) , os
+    ((pw-see es E , proj₂ (subst (Pw N) eq (pw-seeAt q (tailˢ es) (pw-tail es E)))) , E) , os
   pw-shuffle (sh-efst eq) (E , os) = (proj₁ (pw-seen eq E) , E) , os
   pw-shuffle (sh-esnd eq) (E , os) = (proj₂ (pw-seen eq E) , E) , os
   pw-shuffle (sh-eout eq) (E , os) = (PwAt.unμ N (pw-seen eq E) , E) , os

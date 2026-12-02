@@ -943,8 +943,8 @@ du_algE_792 v0 v1 v2
       C_owns_780 -> coe v1
       C_borrows_782
         -> coe
-             C__'8855't__184 (coe v1)
-             (coe du_LF'8729'_198 (coe v0) (coe C_μt_194 (coe v0)))
+             C__'8855't__184
+             (coe du_LF'8729'_198 (coe v0) (coe C_μt_194 (coe v0))) (coe v1)
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.Core.algF
 d_algF_808 ::

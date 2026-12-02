@@ -216,8 +216,8 @@ fold-nc ds _ alg (just l-nat) = _ , _ , _ , _ , _ , _ , _ , comp-nc ds alg (_ , 
   where back = _ , _ , _ , (_ , _ , comp-nc ds alg _)
 
 -- ★ D520: the lent fold's block: views, its own calls, the algebra
-travB-nc : ∀ {Γ} (ds : Defs Γ) F {E A p} (alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A) G {Es S T}
-           (q : (E ⊗t μt F) ∈ Es) {k : Codeᴵ (LF∙ G (μt F) ∷ Es ∣ LF∙ (shapeF G) A ∷ S) T}
+travB-nc : ∀ {Γ} (ds : Defs Γ) F {E A p} (alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A) G {Es S T}
+           (q : (μt F ⊗t E) ∈ Es) {k : Codeᴵ (LF∙ G (μt F) ∷ Es ∣ LF∙ (shapeF G) A ∷ S) T}
          → NoCellC k → NoCellC (travBᴵ ds F p alg G q k)
 travB-nc ds F alg Idf      q n = tt , tt , tt , tt , n
 travB-nc ds F alg Kone     q n = tt , n

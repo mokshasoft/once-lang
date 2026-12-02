@@ -260,7 +260,7 @@ module Free (U : Univ)
   lowI-nj φ j m (eunlend {E} {Es} {X} {B} {S}) ei _ =
     let e = ws Es ; wE = wsz E in mvSS-nj (e + wE + wE) (Tp φ (B ∷ S) ∸ wsz X) (wsz X)
   lowI-nj φ j m (epair {E} {Y} {X} {Es} p q) ei _ =
-    let x = ws Es ; wX = wsz X in nj (mvSS (eoff q) (x + wX) (wsz E)) (mvSS-nj (eoff q) (x + wX) (wsz E)) (mvSS-nj x (x + wX + wsz E) wX)
+    let x = ws Es ; wX = wsz X in nj (mvSS x (x + wX) wX) (mvSS-nj x (x + wX) wX) (mvSS-nj (wsz Y + eoff q) (x + wX + wX) (wsz E))
   lowI-nj φ j m (efst {E₁} {E₂} {Es}) ei _ = mvSS-nj (ws Es) (ws Es + wsz (E₁ ⊗t E₂)) (wsz E₁)
   lowI-nj φ j m (esnd {E₁} {E₂} {Es}) ei _ = mvSS-nj (ws Es + wsz E₁) (ws Es + wsz (E₁ ⊗t E₂)) (wsz E₂)
   lowI-nj φ j m (eout {F} {Es}) ei _  = refl ∷ mvPS-nj 0 (suc (ws Es)) (wsz (LF∙ F (μt F)))

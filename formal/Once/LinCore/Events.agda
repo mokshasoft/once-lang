@@ -273,7 +273,7 @@ data RunMap {Γ : Cx} (ds : Defs Γ) {E A : LTy} (F : LF) (alg : Tm Γ E (LF∙ 
 -- ★ D520: folding the recursive positions of a LENT layer: each child folded lent (beside
 -- `e`), every payload a unit (the algebra reads it through the lent node: no copy)
 data RunMapB {Γ : Cx} (ds : Defs Γ) {E A : LTy} (F : LF) (p : lentOn ≡ true)
-  (alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A) (e : MV E)
+  (alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A) (e : MV E)
   : (G : LF) → MV (LF∙ G (μt F)) → ℕ → Outcome (LF∙ (shapeF G) A) → Trace → Set
 
 data Run {Γ} ds where
@@ -311,9 +311,9 @@ data Run {Γ} ds where
   -- ★ D520, THE LENT FOLD: the node is read where it lies, beside `e`; the children are
   -- folded lent, the algebra reads `e` and the layer lent and owns only the results.
   -- Nothing is freed and nothing copied: its events are its algebra's.
-  r-bcata : ∀ {E F A p} {alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A} {e : MV E} {i v o₁ o n t₁ t₂}
-          → RunMapB ds F p alg e F v n o₁ t₁ → Then (Run ds alg (mpair e v)) o₁ o t₂
-          → Run ds (lcata F (borrows p) alg) (mpair e (mmu i v)) mone n o (t₁ ++ t₂)
+  r-bcata : ∀ {E F A p} {alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A} {e : MV E} {i v o₁ o n t₁ t₂}
+          → RunMapB ds F p alg e F v n o₁ t₁ → Then (Run ds alg (mpair v e)) o₁ o t₂
+          → Run ds (lcata F (borrows p) alg) (mpair (mmu i v) e) mone n o (t₁ ++ t₂)
   -- A2: the scope lends `x` to the body, beside what was lent already; `x`
   -- comes back as it was
   r-lend  : ∀ {E X A B} {b : Tm Γ (E ⊗t X) A B} {e : MV E} {x : MV X} {a o n t}
@@ -353,7 +353,7 @@ data RunMap {Γ} ds {E} {A} F alg e where
          → RunMap ds F alg e (G ⊗f H) (mpair x x′) n o (t₁ ++ t₂)
 
 data RunMapB {Γ} ds {E} {A} F p alg e where
-  b-id   : ∀ {x o n t} → Run ds (lcata F (borrows p) alg) (mpair e x) mone n o t → RunMapB ds F p alg e Idf x n o t
+  b-id   : ∀ {x o n t} → Run ds (lcata F (borrows p) alg) (mpair x e) mone n o t → RunMapB ds F p alg e Idf x n o t
   b-one  : ∀ {x n} → RunMapB ds F p alg e Kone x n (gives mone n) []
   b-b    : ∀ {b x n} → RunMapB ds F p alg e (Kb b) x n (gives x n) []
   b-μ    : ∀ {G x n} → RunMapB ds F p alg e (Kμ G) x n (gives mone n) []
@@ -674,8 +674,8 @@ erOver f (stop y)    = ended y
 erO : ∀ {B} → Outcome B → Res ⟦ B ⟧
 erO = erOver er
 
-sound-mapB : ∀ {E A F p} {alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A} {e : MV E} {G x n o t} → RunMapB ds F p alg e G x n o t
-          → RB (block (travS ⟦ ds ⟧D F G (λ w z → Lᶜ ⟦ ds ⟧D alg (er e , coh⁻¹ F (μt F) w) (coh⁻¹ (shapeF F) A z)) (coh G (μt F) (er x)))) (ios t)
+sound-mapB : ∀ {E A F p} {alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A} {e : MV E} {G x n o t} → RunMapB ds F p alg e G x n o t
+          → RB (block (travS ⟦ ds ⟧D F G (λ w z → Lᶜ ⟦ ds ⟧D alg (coh⁻¹ F (μt F) w , er e) (coh⁻¹ (shapeF F) A z)) (coh G (μt F) (er x)))) (ios t)
                (erOver (λ y → coh (shapeF G) A (er y)) o)
 sound-map : ∀ {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {G x n o t} → RunMap ds F alg e G x n o t
           → RB (block (travC ⟦ ds ⟧D F G (λ z → Lᶜ ⟦ ds ⟧D alg (er e) (coh⁻¹ F A z)) (coh G (μt F) (er x)))) (ios t)
@@ -843,8 +843,8 @@ sound (r-cata-reuse {t₁ = t₁} {t₂} rm stopped) = rb-++ t₁ t₂ (++[] (bi
 sound (r-bcata {F = F} {A} {alg = alg} {e} {v = v} {t₁ = t₁} {t₂} rm (go-on {u = u} {o = o} ra)) =
   rb-++ t₁ t₂ (bind-ret (sound-mapB rm)
     (subst (λ z → RB (block (Lᶜ _ alg z (coh⁻¹ (shapeF F) A (coh (shapeF F) A (er u))))) (ios t₂) (erO o))
-           (sym (cong (er e ,_) (coh⁻¹∘coh F (μt F) (er v))))
-           (subst (λ z → RB (block (Lᶜ _ alg (er e , er v) z)) (ios t₂) (erO o))
+           (sym (cong (_, er e) (coh⁻¹∘coh F (μt F) (er v))))
+           (subst (λ z → RB (block (Lᶜ _ alg (er v , er e) z)) (ios t₂) (erO o))
                   (sym (coh⁻¹∘coh (shapeF F) A (er u))) (sound ra))))
 sound (r-bcata {t₁ = t₁} rm stopped) = rb-++ t₁ [] (++[] (bind-end (sound-mapB rm)))
 sound (r-lend (fm-gives r)) = fmap-ret (sound r)
@@ -926,7 +926,7 @@ tag-sized = pw-tag sizedAt
 
 sized-map : ∀ {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {G x n y n′ t}
           → RunMap ds F alg e G x n (gives y n′) t → Sized e → Sized x → Sized y
-sized-mapB : ∀ {E A F p} {alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A} {e : MV E} {G x n y n′ t}
+sized-mapB : ∀ {E A F p} {alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A} {e : MV E} {G x n y n′ t}
            → RunMapB ds F p alg e G x n (gives y n′) t → Sized e → Sized x → Sized y
 
 -- ★ D508: a move keeps every pointwise predicate
@@ -991,7 +991,7 @@ sized (r-view vw r) se sv = let (se′ , sv′) = pw-view sizedAt vw se sv in si
 sized (r-call c r) se sv = let (se′ , sv′) = pw-call sizedAt c se sv in sized r se′ sv′
 sized (r-cata w rm (go-on ra)) se (_ , sv) = sized ra se (sized-map rm se sv)
 sized (r-cata-reuse rm (go-on (fm-gives rg))) se (p , sv) = (p , sized rg se (sized-map rm se sv))
-sized (r-bcata rm (go-on ra)) (se , (_ , sv)) _ = sized ra (se , sv) (sized-mapB rm se sv)
+sized (r-bcata rm (go-on ra)) ((_ , sv) , se) _ = sized ra (sv , se) (sized-mapB rm se sv)
 sized (r-lend (fm-gives r)) se (sx , sa) = (sx , sized r (se , sx) sa)
 sized (r-op {s = s} {y = y} _) se sv = mvF-sized (scod s) y
 sized (r-iter r (go-on done)) se sv = sized r se sv
@@ -1006,7 +1006,7 @@ sized-map (m-inl (fm-gives r)) se sx = sized-map r se sx
 sized-map (m-inr (fm-gives r)) se sx = sized-map r se sx
 sized-map (m-pair r (go-on (fm-gives r′))) se (sx , sx′) = (sized-map r se sx , sized-map r′ se sx′)
 
-sized-mapB (b-id r) se sx = sized r (se , sx) tt
+sized-mapB (b-id r) se sx = sized r (sx , se) tt
 sized-mapB b-one se sx = tt
 sized-mapB b-b se sx = sx
 sized-mapB b-μ se sx = tt
@@ -1476,8 +1476,8 @@ Below v n = ∀ i → n ≤ serial i → cnt v i ≡ 0
 mono-map : ∀ {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {G x n y n′ t} → RunMap ds F alg e G x n (gives y n′) t → n ≤ n′
 below-map : ∀ {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {G x n y n′ t} → RunMap ds F alg e G x n (gives y n′) t → Below x n → Below y n′
 -- ★ D520: a lent layer's results come from runs on a unit: below their counter, whatever is lent
-mono-mapB : ∀ {E A F p} {alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A} {e : MV E} {G x n y n′ t} → RunMapB ds F p alg e G x n (gives y n′) t → n ≤ n′
-below-mapB : ∀ {E A F p} {alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A} {e : MV E} {G x n y n′ t} → RunMapB ds F p alg e G x n (gives y n′) t → Below y n′
+mono-mapB : ∀ {E A F p} {alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A} {e : MV E} {G x n y n′ t} → RunMapB ds F p alg e G x n (gives y n′) t → n ≤ n′
+below-mapB : ∀ {E A F p} {alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A} {e : MV E} {G x n y n′ t} → RunMapB ds F p alg e G x n (gives y n′) t → Below y n′
 
 mono-leaf : ∀ {E A B} {f : Tm Γ E A B} {e v w n n′ t} → Leaf ds f e v n w n′ t → n ≤ n′
 mono-leaf (lf-dup {v = v} {n}) = copy-mono v n

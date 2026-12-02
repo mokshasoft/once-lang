@@ -87,7 +87,7 @@ module _ {a} {C : Set a} (Al : RunAlg C) where
     foldMap m-b                              = unit
     foldMap m-μ                              = unit
 
-    foldMapB : ∀ {Γ} {ds : Defs Γ} {E A F p} {alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A} {e : MV E} {G x n o t}
+    foldMapB : ∀ {Γ} {ds : Defs Γ} {E A F p} {alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A} {e : MV E} {G x n o t}
              → RunMapB ds F p alg e G x n o t → C
     foldMapB (b-id r)                         = foldRun r
     foldMapB (b-inl (fm-gives r))             = foldMapB r

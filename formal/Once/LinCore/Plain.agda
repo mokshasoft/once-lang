@@ -65,6 +65,6 @@ PlainM : ∀ {Γ} {ds : Defs Γ} {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV E
        → RunMap ds F alg e G x n o t → Set
 PlainM = foldMap plainAlg
 
-PlainMB : ∀ {Γ} {ds : Defs Γ} {E A F p} {alg : Tm Γ (E ⊗t LF∙ F (μt F)) (LF∙ (shapeF F) A) A} {e : MV E} {G x n o t}
+PlainMB : ∀ {Γ} {ds : Defs Γ} {E A F p} {alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A} {e : MV E} {G x n o t}
         → RunMapB ds F p alg e G x n o t → Set
 PlainMB = foldMapB plainAlg

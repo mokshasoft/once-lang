@@ -298,11 +298,11 @@ module Lowering (U : Univ)
   lowI φ j m (eunlend {E} {Es} {X} {B} {S}) ev =
     let e = ws Es ; wE = wsz E
     in mvSS (e + wE + wE) (Tp φ (B ∷ S) ∸ wsz X) (wsz X) , m
-  -- ★ D520: a pair of views: `E`'s words from the entry `q` names, then the top view's, into a
-  -- new entry above the top (words only: a μ's view is its pointer)
+  -- ★ D520: a pair of views: the top view's words, then `E`'s from the entry `q` names (after its
+  -- first part), into a new entry above the top (words only: a μ's view is its pointer)
   lowI φ j m (epair {E} {Y} {X} {Es} p q) ev =
     let x = ws Es ; wX = wsz X
-    in mvSS (eoff q) (x + wX) (wsz E) ++ mvSS x (x + wX + wsz E) wX , m
+    in mvSS x (x + wX) wX ++ mvSS (wsz Y + eoff q) (x + wX + wX) (wsz E) , m
   lowI φ j m (efst {E₁} {E₂} {Es}) ev =
     let e = ws Es in mvSS e (e + wsz (E₁ ⊗t E₂)) (wsz E₁) , m
   lowI φ j m (esnd {E₁} {E₂} {Es}) ev =
