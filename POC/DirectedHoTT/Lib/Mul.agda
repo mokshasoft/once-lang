@@ -22,7 +22,7 @@ open import DirectedHoTT.Spec.Base using ( Ctx; _▹_; here; single; wk-single; 
 module DirectedHoTT.Lib.Mul (𝒮 : Defs) (n : ℕ) where
 open import DirectedHoTT.Prelude
   using ( _≡_; refl; sym; trans; cong; cong₂; subst )
-open import DirectedHoTT.Spec.Scope using ( Cx; _∙; vz )
+open import DirectedHoTT.Spec.Scope using ( Cx; _∙; vz; vs )
 open import DirectedHoTT.Spec.Syntax
   using ( RTm; var; nzero; nsuc; natrec; Nat; Sub; subTm; Ren; renTm; extS )
 import DirectedHoTT.Spec.Typing 𝒮 n as ᴵTyping
@@ -31,6 +31,7 @@ open ᴵTyping using ( _⊢_∷_; ⊢var; ⊢nzero; ⊢natrec; ty-Nat; _⟶*_; d
 open import DirectedHoTT.Metatheory.TySub 𝒮 n using ( ⊢wk )
 open import DirectedHoTT.Lib.Wk 𝒮 n using ( w; sub-w; sub-w²; ren-sub )
 open import DirectedHoTT.Lib.Nat 𝒮 n using ( plusTm; ⊢plus )
+open import DirectedHoTT.Metatheory.RedCong 𝒮 using ( ⟶*-natrecⁿ; ⟶*-natrecˢ; ⟶*-ren )
 
 mulTm : {Γ : Cx} → RTm Γ → RTm Γ → RTm Γ
 mulTm m n = natrec nzero (plusTm (w (w n)) (var vz)) m
@@ -78,3 +79,9 @@ mulTm-ren {ρ = ρ} m n =
   trans (ren-sub (mulTm m n))
     (trans (mulTm-sub {σ = λ v → var (ρ v)} m n)
            (cong₂ mulTm (sym (ren-sub m)) (sym (ren-sub n))))
+
+-- ★ the second factor REDUCES under `mulTm` (moved from `Lib/DvdArith`,
+--   2026-12-02, with `dvdCode-red`, which needs it).
+mulTm-red : {Γ : Cx} {n n' : RTm Γ} (m : RTm Γ) →
+            n ⟶* n' → mulTm m n ⟶* mulTm m n'
+mulTm-red m r = ⟶*-natrecˢ (⟶*-natrecⁿ (⟶*-ren vs (⟶*-ren vs r)))

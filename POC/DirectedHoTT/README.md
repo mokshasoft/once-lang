@@ -30,8 +30,17 @@ so directed is strictly the richer primitive.
 | `Algorithm/` | Eval, ConvLazy, CheckA, Elab, SigBuild, Surface, … | executable artifacts + their correctness (CheckA certifies; Elab is untrusted) |
 | `Lib/` | Syn, SynTrav, Sugar, NatCode, Amrec, AmrecInd, … | derived combinators |
 | `Examples/` | Knot/, SigCore, Gcd/, Amrec, Id, … | evidence you can program in it; `Knot/` is the kernel described in itself |
-| `Comparison/` | gcd three ways; the concrete IndStep | benchmarks — **built**, reported apart |
+| `Comparison/` | gcd three ways (the concrete IndStep was removed 2026-12-02, see below) | benchmarks — **built**, reported apart |
 | `Negative/` | the lexrec track | refuted — **not built** |
+
+⚠ **`Comparison/GcdIndStepConcrete` (removed 2026-12-02).** It measured the
+concrete divisibility plumbing (`Gcd/Dvd`'s second half, `Gcd/DvdL`, `Gcd/DvdLs`)
+against the generic `Gcd/IndG`: ~157 s when it fit (PERF.md), the concrete side's
+advantage being that every motive boundary was `refl` because `subTm` computed
+through `dvdCode`. Sealing `dvdCode` (`Lib/Dvd`, MASTER-DT-ABSTRACTIONS §4a) made
+those boundaries cite `dvdCode-sub` like the generic ones, so the comparison no
+longer compared anything; the concrete copy was dead as proof (the live path is
+`Gcd/Motives`' `dvdMotive` → `Gcd/IndG` → `Gcd/Spec`). In git history before that date.
 
 ⚠ **`Variance` is `Spec/`, not `Metatheory/`** — `Typing` imports its
 syntactic predicates, so the variance judgment is part of what the theory

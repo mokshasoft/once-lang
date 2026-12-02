@@ -27,7 +27,6 @@
 {-# OPTIONS --safe #-}
 module DirectedHoTT.Trust.Comparison where
 
-import DirectedHoTT.Comparison.GcdIndStepConcrete
 import DirectedHoTT.Comparison.GcdRoute1Agda
 import DirectedHoTT.Comparison.GcdRoute2Kernel
 import DirectedHoTT.Comparison.GcdRoute3Combinator

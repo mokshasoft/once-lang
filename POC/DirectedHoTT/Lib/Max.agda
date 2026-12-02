@@ -42,8 +42,9 @@ open import DirectedHoTT.Lib.Wk 𝒮 n
   using ( w; sub-w; sub-w²; sub-w³; ren-w; ren-w²; ren-w³; cong₃ )
 open import DirectedHoTT.Lib.Pair 𝒮 n using ( asN )
 open import DirectedHoTT.Lib.Mul 𝒮 n using ( mulTm; mulTm-sub; mulTm-ren )
-open import DirectedHoTT.Lib.Dvd 𝒮 n using ( dvdT; ⊢dvdT; dvdCode; ⊢dvdCode )
-open import DirectedHoTT.Lib.DvdArith 𝒮 n using ( dvdCode-sub; dvdCode-ren; El-dvd; dvdCode-redN )
+open import DirectedHoTT.Lib.Dvd 𝒮 n
+  using ( dvdT; ⊢dvdT; dvdCode; ⊢dvdCode; dvdT-sub; dvdT-ren
+        ; dvdCode-sub; dvdCode-ren; El-dvd; dvdCode-redN )
 open import DirectedHoTT.Lib.MonusArith 𝒮 n using ( ⊢dvd-monus; dvdMonus )
 open import DirectedHoTT.Lib.Monus 𝒮 n using ( monusTm; ⊢monus )
 open ᴵRedCong using ( ⟶*-trans; ⟶*-ren )
@@ -53,21 +54,7 @@ open import DirectedHoTT.Lib.ArithComm 𝒮 n using ( IdN )
 -- ★ `dvdT`'s naturality — the TYPE twin of `dvdCode-sub`/`-ren`.
 ------------------------------------------------------------------------
 
-dvdT-sub : {Γ Γ' : Cx} {σ : Sub Γ Γ'} (d n : RTm Γ) →
-           subTy σ (dvdT d n) ≡ dvdT (subTm σ d) (subTm σ n)
-dvdT-sub {σ = σ} d n =
-  cong₂ (λ u v → Σ' Nat (IdN u v))
-        (sub-w {σ = σ} n)
-        (trans (mulTm-sub {σ = extS σ} (var vz) (w d))
-               (cong (mulTm (var vz)) (sub-w {σ = σ} d)))
 
-dvdT-ren : {Γ Γ' : Cx} {ρ : Ren Γ Γ'} (d n : RTm Γ) →
-           renTy ρ (dvdT d n) ≡ dvdT (renTm ρ d) (renTm ρ n)
-dvdT-ren {ρ = ρ} d n =
-  cong₂ (λ u v → Σ' Nat (IdN u v))
-        (ren-w {ρ = ρ} n)
-        (trans (mulTm-ren {ρ = extR ρ} (var vz) (w d))
-               (cong (mulTm (var vz)) (ren-w {ρ = ρ} d)))
 
 ------------------------------------------------------------------------
 -- ★★ THE MOTIVE — as a TYPE and as a CODE, and the bridge.

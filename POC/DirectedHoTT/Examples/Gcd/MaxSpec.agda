@@ -105,16 +105,12 @@ gcdGreatest : {Δ : Ctx} {x e h₁ h₂ : RTm ⌊ Δ ⌋} →
               Δ ⊢ x ∷ PairT → Δ ⊢ e ∷ Nat →
               Δ ⊢ h₁ ∷ dvdT e (fst x) → Δ ⊢ h₂ ∷ dvdT e (snd x) →
               Prv Δ (dvdT e (app (gcdTm Δ) x))
--- ★ ONE PIN, measured (2026-12-02; `MaxT` sealed in `Lib/Max`):
---     no pins 45 s · all seven 9 s · `e`/`h₁`/`h₂` 47 s · `t` 55 s · `v` 8.8 s.
---   Sealing `MaxT` removed the failure: unsealed, `⊢MaxElim`'s implicits
---   were solved by inverting the FUNCTION `MaxT` through renamings 13
---   binders deep, and stayed unsolved.  `v` is still solved from the
---   conclusion `dvdT e ?v`, and `dvdT` is still a transparent function:
---   Agda reduces both sides and picks `?v` up UNFOLDED (the whole gcd term).
---   ⬜ Sealing `dvdT` (`Lib/Dvd`) should make this pin unnecessary too.
+-- ★ NO PINS (2026-12-02).  Measured on the way here: with `MaxT` and
+--   `dvdT` transparent FUNCTIONS, unpinned failed (unsolved metas, 268 s /
+--   3.7 GB) and all seven pins took 16 s.  `MaxT` sealed: unpinned 45 s,
+--   `v` alone pinned 8.8 s — `v` was solved from `dvdT e ?v` by reducing
+--   both sides.  `dvdT` sealed too: both are rigid heads, nothing to pin.
 gcdGreatest {Δ} {x} dx de d1 d2 =
-  prv _ (⊢MaxElim {v = app (gcdTm Δ) x}
-                  (⊢conv (prvOk (gcdMax dx))
+  prv _ (⊢MaxElim (⊢conv (prvOk (gcdMax dx))
                          (red→≅ᵀ (El-max (fst x) (snd x) (app (gcdTm Δ) x))))
                   de d1 d2)

@@ -49,8 +49,6 @@ import DirectedHoTT.Examples.DvdArith
 import DirectedHoTT.Examples.Elab
 import DirectedHoTT.Examples.Gcd.Cert
 import DirectedHoTT.Examples.Gcd.Dvd
-import DirectedHoTT.Examples.Gcd.DvdL
-import DirectedHoTT.Examples.Gcd.DvdLs
 import DirectedHoTT.Examples.Gcd.Eqs
 import DirectedHoTT.Examples.Gcd.IndG
 import DirectedHoTT.Examples.Gcd.LeEq

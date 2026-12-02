@@ -44,7 +44,8 @@ open import DirectedHoTT.Spec.Typing 𝒮 n
         ; ξ-⌜Σ⌝ˡ; ξ-⌜Σ⌝ʳ; ξ-⌜Id⌝ʳ; ξ-⌜Id⌝ˡ; _⟶*_; step; done )
 import DirectedHoTT.Metatheory.RedCong 𝒮 as ᴵRedCong
 open ᴵRedCong using ( red→≅ᵀ; stepᵀ; doneᵀ; ⟶ᵀ*-Idˡ; ⟶ᵀ*-Idʳ; _⟶ᵀ*_; ⟶ᵀ*-El )
-open ᴵRedCong using ( ⟶*-trans; ⟶*-natrecⁿ; ⟶*-natrecᶻ; ⟶*-natrecˢ; ⟶*-ren )
+open ᴵRedCong using ( ⟶*-trans; ⟶*-natrecⁿ; ⟶*-natrecᶻ; ⟶*-natrecˢ; ⟶*-ren
+                    ; ⟶*-⌜Σ⌝ˡ; ⟶*-⌜Σ⌝ʳ; ⟶*-⌜Id⌝ˡ; ⟶*-⌜Id⌝ʳ )
 open import DirectedHoTT.Metatheory.TySub 𝒮 n using ( ⊢wk; ⊢-cast )
 open import DirectedHoTT.Lib.Wk 𝒮 n
   using ( w; nrs-w; ren-sub; sub-w; cong₃; ren-w²; ren-w³; ren-w )
@@ -58,7 +59,8 @@ open import DirectedHoTT.Lib.ArithComm 𝒮 n
 open import DirectedHoTT.Lib.Mul 𝒮 n
   using ( mulTm; ⊢mul; mulTm-sub; mul-zero; mul-suc; mulTm-ren )
 open import DirectedHoTT.Lib.Dvd 𝒮 n
-  using ( dvdT; dvd-intro; dvd-wit; dvd-eq; dvdCode; ⊢dvdCode )
+  using ( dvdT; dvd-intro; dvd-wit; dvd-eq; dvdCode; ⊢dvdCode
+        ; dvdCode-sub; dvdCode-ren; dvdCode-red; dvdCode-redN; El-dvd )
 open import DirectedHoTT.Lib.Monus 𝒮 n
   using ( predTm; monusTm; ⊢pred; ⊢monus; pred-suc; monus-zero; monus-suc )
 
@@ -618,21 +620,7 @@ QCode u₁ u₂ v = ⌜Σ⌝ (dvdCode v u₁) (w (dvdCode v u₂))
          Γ ⊢ QCode u₁ u₂ v ∷ U
 ⊢QCode d1 d2 dv = ⊢⌜Σ⌝ (⊢dvdCode dv d1) (⊢wk (⊢dvdCode dv d2))
 
-dvdCode-sub : {Γ Γ' : Cx} {σ : Sub Γ Γ'} (d n : RTm Γ) →
-              subTm σ (dvdCode d n) ≡ dvdCode (subTm σ d) (subTm σ n)
-dvdCode-sub {σ = σ} d n =
-  cong₂ (λ u v → ⌜Σ⌝ ⌜Nat⌝ (⌜Id⌝ ⌜Nat⌝ u v))
-        (sub-w {σ = σ} n)
-        (trans (mulTm-sub {σ = extS σ} (var vz) (w d))
-               (cong (mulTm (var vz)) (sub-w {σ = σ} d)))
 
-dvdCode-ren : {Γ Γ' : Cx} {ρ : Ren Γ Γ'} (d n : RTm Γ) →
-              renTm ρ (dvdCode d n) ≡ dvdCode (renTm ρ d) (renTm ρ n)
-dvdCode-ren {ρ = ρ} d n =
-  cong₂ (λ u v → ⌜Σ⌝ ⌜Nat⌝ (⌜Id⌝ ⌜Nat⌝ u v))
-        (ren-w {ρ = ρ} n)
-        (trans (mulTm-ren {ρ = extR ρ} (var vz) (w d))
-               (cong (mulTm (var vz)) (ren-w {ρ = ρ} d)))
 
 QCode-sub : {Γ Γ' : Cx} {σ : Sub Γ Γ'} (u₁ u₂ v : RTm Γ) →
             subTm σ (QCode u₁ u₂ v)
@@ -663,11 +651,6 @@ QCode-ren {ρ = ρ} u₁ u₂ v =
 --   derivation gets big enough to OOM.
 ------------------------------------------------------------------------
 
-El-dvd : {Γ : Cx} (d n : RTm Γ) → El (dvdCode d n) ⟶ᵀ* dvdT d n
-El-dvd d n =
-  stepᵀ (El-⌜Σ⌝ _ _)
-    (stepᵀ (ξ-Σˡ El-⌜Nat⌝)
-      (stepᵀ (ξ-Σʳ (El-⌜Id⌝ _ _ _)) doneᵀ))
 
 ⊢Q-intro : {Γ : Ctx} {u₁ u₂ v h₁ h₂ : RTm ⌊ Γ ⌋} →
            Γ ⊢ u₂ ∷ Nat → Γ ⊢ v ∷ Nat →
@@ -739,28 +722,10 @@ dvdCongTm d h p = jsub (dvdCode (w d) (var vz)) p h
 --   `⟶*-ren vs`.  That chain is the whole of `mulTm-red`.
 ------------------------------------------------------------------------
 
-⟶*-⌜Σ⌝ˡ : {Γ : Cx} {c c' : RTm Γ} {d : RTm (Γ ∙)} →
-          c ⟶* c' → ⌜Σ⌝ c d ⟶* ⌜Σ⌝ c' d
-⟶*-⌜Σ⌝ˡ done       = done
-⟶*-⌜Σ⌝ˡ (step r p) = step (ξ-⌜Σ⌝ˡ r) (⟶*-⌜Σ⌝ˡ p)
 
-⟶*-⌜Σ⌝ʳ : {Γ : Cx} {c : RTm Γ} {d d' : RTm (Γ ∙)} →
-          d ⟶* d' → ⌜Σ⌝ c d ⟶* ⌜Σ⌝ c d'
-⟶*-⌜Σ⌝ʳ done       = done
-⟶*-⌜Σ⌝ʳ (step r p) = step (ξ-⌜Σ⌝ʳ r) (⟶*-⌜Σ⌝ʳ p)
 
-⟶*-⌜Id⌝ʳ : {Γ : Cx} {c a b b' : RTm Γ} →
-           b ⟶* b' → ⌜Id⌝ c a b ⟶* ⌜Id⌝ c a b'
-⟶*-⌜Id⌝ʳ done       = done
-⟶*-⌜Id⌝ʳ (step r p) = step (ξ-⌜Id⌝ʳ r) (⟶*-⌜Id⌝ʳ p)
 
-mulTm-red : {Γ : Cx} {n n' : RTm Γ} (m : RTm Γ) →
-            n ⟶* n' → mulTm m n ⟶* mulTm m n'
-mulTm-red m r = ⟶*-natrecˢ (⟶*-natrecⁿ (⟶*-ren vs (⟶*-ren vs r)))
 
-dvdCode-red : {Γ : Cx} {d d' : RTm Γ} (n : RTm Γ) →
-              d ⟶* d' → dvdCode d n ⟶* dvdCode d' n
-dvdCode-red n r = ⟶*-⌜Σ⌝ʳ (⟶*-⌜Id⌝ʳ (mulTm-red (var vz) (⟶*-ren vs r)))
 
 QCode-red : {Γ : Cx} {v v' : RTm Γ} (u₁ u₂ : RTm Γ) →
             v ⟶* v' → QCode u₁ u₂ v ⟶* QCode u₁ u₂ v'
@@ -779,14 +744,7 @@ QCode-conv u₁ u₂ r = red→≅ᵀ (⟶ᵀ*-El (QCode-red u₁ u₂ r))
 --   the projections' REDUCTS.  ⚠ A component sits in `⌜Id⌝`'s LEFT slot
 --   (as `w n`), not under the `mulTm` — hence `ξ-⌜Id⌝ˡ`, one `⟶*-ren`,
 --   and no `natrec` congruence at all.
-⟶*-⌜Id⌝ˡ : {Γ : Cx} {c a a' b : RTm Γ} →
-           a ⟶* a' → ⌜Id⌝ c a b ⟶* ⌜Id⌝ c a' b
-⟶*-⌜Id⌝ˡ done       = done
-⟶*-⌜Id⌝ˡ (step r p) = step (ξ-⌜Id⌝ˡ r) (⟶*-⌜Id⌝ˡ p)
 
-dvdCode-redN : {Γ : Cx} {n n' : RTm Γ} (d : RTm Γ) →
-               n ⟶* n' → dvdCode d n ⟶* dvdCode d n'
-dvdCode-redN d r = ⟶*-⌜Σ⌝ʳ (⟶*-⌜Id⌝ˡ (⟶*-ren vs r))
 
 QCode-redU : {Γ : Cx} {u₁ u₁' u₂ u₂' : RTm Γ} (v : RTm Γ) →
              u₁ ⟶* u₁' → u₂ ⟶* u₂' →
