@@ -44,7 +44,7 @@ open Lib0.Lib-Max
 open Lib0.Lib-Dvd using ( dvdT )
 open Lib0.Spec-Typing using ( ⊢conv )
 open Lib0.Metatheory-RedCong using ( red→≅ᵀ )
-open Lib0.Lib-Amrec using ( Prv; prv; prvTm; prvOk; prv-cast )
+open Lib0.Lib-Amrec using ( Prv; prv; prvOk; prv-cast )
 open Lib0.Lib-AmrecInd using ( module Concl )
 open import DirectedHoTT.Examples.Gcd.Step using ( msr; ⊢msr; gcdStp; ⊢gcdStp )
 open import DirectedHoTT.Examples.Gcd.StepExtA using ( gcdStepExt )
@@ -105,12 +105,16 @@ gcdGreatest : {Δ : Ctx} {x e h₁ h₂ : RTm ⌊ Δ ⌋} →
               Δ ⊢ x ∷ PairT → Δ ⊢ e ∷ Nat →
               Δ ⊢ h₁ ∷ dvdT e (fst x) → Δ ⊢ h₂ ∷ dvdT e (snd x) →
               Prv Δ (dvdT e (app (gcdTm Δ) x))
--- ⚠ `⊢MaxElim`'s implicits PINNED (generic syntax, 2026-12-02): `MaxT`/
---   `dvdT` are FUNCTIONS, so solving them from the types went through
---   renamings 13 binders deep that do not invert — unsolved metas.
-gcdGreatest {Δ} {x} {e} {h₁} {h₂} dx de d1 d2 =
-  prv _ (⊢MaxElim {u₁ = fst x} {u₂ = snd x} {v = app (gcdTm Δ) x}
-                  {t = prvTm (gcdMax dx)} {e = e} {h₁ = h₁} {h₂ = h₂}
+-- ★ ONE PIN, measured (2026-12-02; `MaxT` sealed in `Lib/Max`):
+--     no pins 45 s · all seven 9 s · `e`/`h₁`/`h₂` 47 s · `t` 55 s · `v` 8.8 s.
+--   Sealing `MaxT` removed the failure: unsealed, `⊢MaxElim`'s implicits
+--   were solved by inverting the FUNCTION `MaxT` through renamings 13
+--   binders deep, and stayed unsolved.  `v` is still solved from the
+--   conclusion `dvdT e ?v`, and `dvdT` is still a transparent function:
+--   Agda reduces both sides and picks `?v` up UNFOLDED (the whole gcd term).
+--   ⬜ Sealing `dvdT` (`Lib/Dvd`) should make this pin unnecessary too.
+gcdGreatest {Δ} {x} dx de d1 d2 =
+  prv _ (⊢MaxElim {v = app (gcdTm Δ) x}
                   (⊢conv (prvOk (gcdMax dx))
                          (red→≅ᵀ (El-max (fst x) (snd x) (app (gcdTm Δ) x))))
                   de d1 d2)

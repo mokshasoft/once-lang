@@ -73,32 +73,32 @@ dvdT-ren {ρ = ρ} d n =
 -- ★★ THE MOTIVE — as a TYPE and as a CODE, and the bridge.
 ------------------------------------------------------------------------
 
-MaxT : {Γ : Cx} (u₁ u₂ v : RTm Γ) → RTy Γ
-MaxT u₁ u₂ v =
+MaxT₀ : {Γ : Cx} (u₁ u₂ v : RTm Γ) → RTy Γ
+MaxT₀ u₁ u₂ v =
   Π Nat
     (Π (dvdT (var vz) (w u₁))
        (Π (dvdT (var (vs vz)) (w (w u₂)))
           (dvdT (var (vs (vs vz))) (w (w (w v))))))
 
-⊢MaxT : {Γ : Ctx} {u₁ u₂ v : RTm ⌊ Γ ⌋} →
-        Γ ⊢ u₁ ∷ Nat → Γ ⊢ u₂ ∷ Nat → Γ ⊢ v ∷ Nat → Γ ⊢ty MaxT u₁ u₂ v
-⊢MaxT d1 d2 dv =
+⊢MaxT₀ : {Γ : Ctx} {u₁ u₂ v : RTm ⌊ Γ ⌋} →
+        Γ ⊢ u₁ ∷ Nat → Γ ⊢ u₂ ∷ Nat → Γ ⊢ v ∷ Nat → Γ ⊢ty MaxT₀ u₁ u₂ v
+⊢MaxT₀ d1 d2 dv =
   ty-Π ty-Nat
     (ty-Π (⊢dvdT (⊢var here) (⊢wk d1))
        (ty-Π (⊢dvdT (⊢var (there here)) (⊢wk (⊢wk d2)))
              (⊢dvdT (⊢var (there (there here))) (⊢wk (⊢wk (⊢wk dv))))))
 
-MaxCode : {Γ : Cx} (u₁ u₂ v : RTm Γ) → RTm Γ
-MaxCode u₁ u₂ v =
+MaxCode₀ : {Γ : Cx} (u₁ u₂ v : RTm Γ) → RTm Γ
+MaxCode₀ u₁ u₂ v =
   ⌜Π⌝ ⌜Nat⌝
     (⌜Π⌝ (dvdCode (var vz) (w u₁))
        (⌜Π⌝ (dvdCode (var (vs vz)) (w (w u₂)))
             (dvdCode (var (vs (vs vz))) (w (w (w v))))))
 
-⊢MaxCode : {Γ : Ctx} {u₁ u₂ v : RTm ⌊ Γ ⌋} →
+⊢MaxCode₀ : {Γ : Ctx} {u₁ u₂ v : RTm ⌊ Γ ⌋} →
            Γ ⊢ u₁ ∷ Nat → Γ ⊢ u₂ ∷ Nat → Γ ⊢ v ∷ Nat →
-           Γ ⊢ MaxCode u₁ u₂ v ∷ U
-⊢MaxCode d1 d2 dv =
+           Γ ⊢ MaxCode₀ u₁ u₂ v ∷ U
+⊢MaxCode₀ d1 d2 dv =
   ⊢⌜Π⌝ ⊢⌜Nat⌝
     (⊢⌜Π⌝ (⊢dvdCode (asN (⊢var here)) (⊢wk d1))
        (⊢⌜Π⌝ (⊢dvdCode (asN (⊢var (there here))) (⊢wk (⊢wk d2)))
@@ -106,9 +106,9 @@ MaxCode u₁ u₂ v =
                        (⊢wk (⊢wk (⊢wk dv))))))
 
 -- ★ the decode, three `El-⌜Π⌝`s deep.
-El-max : {Γ : Cx} (u₁ u₂ v : RTm Γ) →
-         El (MaxCode u₁ u₂ v) ⟶ᵀ* MaxT u₁ u₂ v
-El-max u₁ u₂ v =
+El-max₀ : {Γ : Cx} (u₁ u₂ v : RTm Γ) →
+         El (MaxCode₀ u₁ u₂ v) ⟶ᵀ* MaxT₀ u₁ u₂ v
+El-max₀ u₁ u₂ v =
   ⟶ᵀ*-trans (stepᵀ (El-⌜Π⌝ _ _) (stepᵀ (ξ-Πˡ El-⌜Nat⌝) doneᵀ))
     (⟶ᵀ*-Πʳ
       (⟶ᵀ*-trans (stepᵀ (El-⌜Π⌝ _ _) doneᵀ)
@@ -127,11 +127,11 @@ El-max u₁ u₂ v =
 --   both recursive leaves use it.
 ------------------------------------------------------------------------
 
-⊢MaxElim : {Γ : Ctx} {u₁ u₂ v t e h₁ h₂ : RTm ⌊ Γ ⌋} →
-           Γ ⊢ t ∷ MaxT u₁ u₂ v → Γ ⊢ e ∷ Nat →
+⊢MaxElim₀ : {Γ : Ctx} {u₁ u₂ v t e h₁ h₂ : RTm ⌊ Γ ⌋} →
+           Γ ⊢ t ∷ MaxT₀ u₁ u₂ v → Γ ⊢ e ∷ Nat →
            Γ ⊢ h₁ ∷ dvdT e u₁ → Γ ⊢ h₂ ∷ dvdT e u₂ →
            Γ ⊢ app (app (app t e) h₁) h₂ ∷ dvdT e v
-⊢MaxElim {u₁ = u₁} {u₂ = u₂} {v = v} {e = e} {h₁ = h₁} {h₂ = h₂} dt de d1 d2 =
+⊢MaxElim₀ {u₁ = u₁} {u₂ = u₂} {v = v} {e = e} {h₁ = h₁} {h₂ = h₂} dt de d1 d2 =
   ⊢-cast eq3 (⊢app (⊢-cast eq2 (⊢app (⊢-cast eq1 (⊢app dt de)) d1)) d2)
   where
     eq1 : subTy (single e)
@@ -176,8 +176,8 @@ El-max u₁ u₂ v =
 ------------------------------------------------------------------------
 
 MaxT-ren : {Γ Γ' : Cx} {ρ : Ren Γ Γ'} (u₁ u₂ v : RTm Γ) →
-           renTy ρ (MaxT u₁ u₂ v)
-         ≡ MaxT (renTm ρ u₁) (renTm ρ u₂) (renTm ρ v)
+           renTy ρ (MaxT₀ u₁ u₂ v)
+         ≡ MaxT₀ (renTm ρ u₁) (renTm ρ u₂) (renTm ρ v)
 MaxT-ren {ρ = ρ} u₁ u₂ v =
   cong (Π Nat)
     (cong₂ Π
@@ -190,10 +190,10 @@ MaxT-ren {ρ = ρ} u₁ u₂ v =
                          (var (vs (vs vz))) (w (w (w v))))
                (cong (dvdT (var (vs (vs vz)))) (ren-w³ {ρ = ρ} v)))))
 
-MaxCode-sub : {Γ Γ' : Cx} {σ : Sub Γ Γ'} (u₁ u₂ v : RTm Γ) →
-              subTm σ (MaxCode u₁ u₂ v)
-            ≡ MaxCode (subTm σ u₁) (subTm σ u₂) (subTm σ v)
-MaxCode-sub {σ = σ} u₁ u₂ v =
+MaxCode-sub₀ : {Γ Γ' : Cx} {σ : Sub Γ Γ'} (u₁ u₂ v : RTm Γ) →
+              subTm σ (MaxCode₀ u₁ u₂ v)
+            ≡ MaxCode₀ (subTm σ u₁) (subTm σ u₂) (subTm σ v)
+MaxCode-sub₀ {σ = σ} u₁ u₂ v =
   cong (⌜Π⌝ ⌜Nat⌝)
     (cong₂ ⌜Π⌝
       (trans (dvdCode-sub {σ = extS σ} (var vz) (w u₁))
@@ -205,10 +205,10 @@ MaxCode-sub {σ = σ} u₁ u₂ v =
                             (var (vs (vs vz))) (w (w (w v))))
                (cong (dvdCode (var (vs (vs vz)))) (sub-w³ {σ = σ} v)))))
 
-MaxCode-ren : {Γ Γ' : Cx} {ρ : Ren Γ Γ'} (u₁ u₂ v : RTm Γ) →
-              renTm ρ (MaxCode u₁ u₂ v)
-            ≡ MaxCode (renTm ρ u₁) (renTm ρ u₂) (renTm ρ v)
-MaxCode-ren {ρ = ρ} u₁ u₂ v =
+MaxCode-ren₀ : {Γ Γ' : Cx} {ρ : Ren Γ Γ'} (u₁ u₂ v : RTm Γ) →
+              renTm ρ (MaxCode₀ u₁ u₂ v)
+            ≡ MaxCode₀ (renTm ρ u₁) (renTm ρ u₂) (renTm ρ v)
+MaxCode-ren₀ {ρ = ρ} u₁ u₂ v =
   cong (⌜Π⌝ ⌜Nat⌝)
     (cong₂ ⌜Π⌝
       (trans (dvdCode-ren {ρ = extR ρ} (var vz) (w u₁))
@@ -233,33 +233,33 @@ MaxCode-ren {ρ = ρ} u₁ u₂ v =
 ⟶*-⌜Π⌝ʳ done       = done
 ⟶*-⌜Π⌝ʳ (step r p) = step (ξ-⌜Π⌝ʳ r) (⟶*-⌜Π⌝ʳ p)
 
-MaxCode-red : {Γ : Cx} {v v' : RTm Γ} (u₁ u₂ : RTm Γ) →
-              v ⟶* v' → MaxCode u₁ u₂ v ⟶* MaxCode u₁ u₂ v'
-MaxCode-red u₁ u₂ r =
+MaxCode-red₀ : {Γ : Cx} {v v' : RTm Γ} (u₁ u₂ : RTm Γ) →
+              v ⟶* v' → MaxCode₀ u₁ u₂ v ⟶* MaxCode₀ u₁ u₂ v'
+MaxCode-red₀ u₁ u₂ r =
   ⟶*-⌜Π⌝ʳ (⟶*-⌜Π⌝ʳ (⟶*-⌜Π⌝ʳ
     (dvdCode-redN (var (vs (vs vz)))
                   (⟶*-ren vs (⟶*-ren vs (⟶*-ren vs r))))))
 
-MaxCode-conv : {Γ : Cx} {v v' : RTm Γ} (u₁ u₂ : RTm Γ) →
-               v ⟶* v' → El (MaxCode u₁ u₂ v) ≅ᵀ El (MaxCode u₁ u₂ v')
-MaxCode-conv u₁ u₂ r = red→≅ᵀ (⟶ᵀ*-El (MaxCode-red u₁ u₂ r))
+MaxCode-conv₀ : {Γ : Cx} {v v' : RTm Γ} (u₁ u₂ : RTm Γ) →
+               v ⟶* v' → El (MaxCode₀ u₁ u₂ v) ≅ᵀ El (MaxCode₀ u₁ u₂ v')
+MaxCode-conv₀ u₁ u₂ r = red→≅ᵀ (⟶ᵀ*-El (MaxCode-red₀ u₁ u₂ r))
 
-MaxCode-redU : {Γ : Cx} {u₁ u₁' u₂ u₂' : RTm Γ} (v : RTm Γ) →
+MaxCode-redU₀ : {Γ : Cx} {u₁ u₁' u₂ u₂' : RTm Γ} (v : RTm Γ) →
                u₁ ⟶* u₁' → u₂ ⟶* u₂' →
-               MaxCode u₁ u₂ v ⟶* MaxCode u₁' u₂' v
+               MaxCode₀ u₁ u₂ v ⟶* MaxCode₀ u₁' u₂' v
 -- ⚠ the two COMPONENTS sit in a `⌜Π⌝`'s LEFT slot (they are the
 --   hypotheses' types), the VALUE in the innermost body.  Three different
 --   depths, two different sides.
-MaxCode-redU v r₁ r₂ =
+MaxCode-redU₀ v r₁ r₂ =
   ⟶*-trans
     (⟶*-⌜Π⌝ʳ (⟶*-⌜Π⌝ˡ (dvdCode-redN (var vz) (⟶*-ren vs r₁))))
     (⟶*-⌜Π⌝ʳ (⟶*-⌜Π⌝ʳ (⟶*-⌜Π⌝ˡ
        (dvdCode-redN (var (vs vz)) (⟶*-ren vs (⟶*-ren vs r₂))))))
 
-MaxCode-convU : {Γ : Cx} {u₁ u₁' u₂ u₂' : RTm Γ} (v : RTm Γ) →
+MaxCode-convU₀ : {Γ : Cx} {u₁ u₁' u₂ u₂' : RTm Γ} (v : RTm Γ) →
                 u₁ ⟶* u₁' → u₂ ⟶* u₂' →
-                El (MaxCode u₁ u₂ v) ≅ᵀ El (MaxCode u₁' u₂' v)
-MaxCode-convU v r₁ r₂ = red→≅ᵀ (⟶ᵀ*-El (MaxCode-redU v r₁ r₂))
+                El (MaxCode₀ u₁ u₂ v) ≅ᵀ El (MaxCode₀ u₁' u₂' v)
+MaxCode-convU₀ v r₁ r₂ = red→≅ᵀ (⟶ᵀ*-El (MaxCode-redU₀ v r₁ r₂))
 
 ------------------------------------------------------------------------
 -- ★★★★ THE FOUR LEAVES.
@@ -272,9 +272,9 @@ MaxCode-convU v r₁ r₂ = red→≅ᵀ (⟶ᵀ*-El (MaxCode-redU v r₁ r₂))
 ------------------------------------------------------------------------
 
 -- 1.  b = 0 :  gcd (a,0) = a.   Take h₁.
-maxLeaf-b0 : {Γ : Ctx} {u : RTm ⌊ Γ ⌋} → Γ ⊢ u ∷ Nat →
-             Γ ⊢ lam (lam (lam (var (vs vz)))) ∷ MaxT u nzero u
-maxLeaf-b0 {u = u} du =
+maxLeaf-b0₀ : {Γ : Ctx} {u : RTm ⌊ Γ ⌋} → Γ ⊢ u ∷ Nat →
+             Γ ⊢ lam (lam (lam (var (vs vz)))) ∷ MaxT₀ u nzero u
+maxLeaf-b0₀ {u = u} du =
   ⊢lam ty-Nat
     (⊢lam (⊢dvdT (⊢var here) (⊢wk du))
       (⊢lam (⊢dvdT (⊢var (there here)) ⊢nzero)
@@ -284,9 +284,9 @@ maxLeaf-b0 {u = u} du =
                  (dvdT-ren {ρ = vs} (var (vs vz)) (w (w u)))
 
 -- 2.  a = 0, b = suc b' :  gcd (0,b) = b.   Take h₂.
-maxLeaf-a0 : {Γ : Ctx} {b : RTm ⌊ Γ ⌋} → Γ ⊢ b ∷ Nat →
-             Γ ⊢ lam (lam (lam (var vz))) ∷ MaxT nzero (nsuc b) (nsuc b)
-maxLeaf-a0 {b = b} db =
+maxLeaf-a0₀ : {Γ : Ctx} {b : RTm ⌊ Γ ⌋} → Γ ⊢ b ∷ Nat →
+             Γ ⊢ lam (lam (lam (var vz))) ∷ MaxT₀ nzero (nsuc b) (nsuc b)
+maxLeaf-a0₀ {b = b} db =
   ⊢lam ty-Nat
     (⊢lam (⊢dvdT (⊢var here) ⊢nzero)
       (⊢lam (⊢dvdT (⊢var (there here)) (⊢nsuc (⊢wk (⊢wk db))))
@@ -295,8 +295,8 @@ maxLeaf-a0 {b = b} db =
 
 -- ★ `MaxT` three binders deep — the IH arrives under the leaf's own lams.
 MaxT-w³ : {Γ : Cx} (u₁ u₂ v : RTm Γ) →
-          renTy vs (renTy vs (renTy vs (MaxT u₁ u₂ v)))
-        ≡ MaxT (w (w (w u₁))) (w (w (w u₂))) (w (w (w v)))
+          renTy vs (renTy vs (renTy vs (MaxT₀ u₁ u₂ v)))
+        ≡ MaxT₀ (w (w (w u₁))) (w (w (w u₂))) (w (w (w v)))
 MaxT-w³ u₁ u₂ v =
   trans (cong (λ T → renTy vs (renTy vs T)) (MaxT-ren {ρ = vs} u₁ u₂ v))
     (trans (cong (renTy vs) (MaxT-ren {ρ = vs} (w u₁) (w u₂) (w v)))
@@ -328,18 +328,18 @@ maxLeafTm ih dm =
                           (var (vs vz)))
                      dm)))
 
-maxLeaf-le : {Γ : Ctx} {a b v ih : RTm ⌊ Γ ⌋} →
+maxLeaf-le₀ : {Γ : Ctx} {a b v ih : RTm ⌊ Γ ⌋} →
              Γ ⊢ a ∷ Nat → Γ ⊢ b ∷ Nat → Γ ⊢ v ∷ Nat →
-             Γ ⊢ ih ∷ MaxT a (monusTm b a) v →
+             Γ ⊢ ih ∷ MaxT₀ a (monusTm b a) v →
              Γ ⊢ maxLeafTm ih (dvdMonus (var (vs (vs vz)))
                                         (w (w (w b))) (w (w (w a)))
                                         (var vz) (var (vs vz)))
-               ∷ MaxT a b v
-maxLeaf-le {a = a} {b = b} {v = v} da db dv dih =
+               ∷ MaxT₀ a b v
+maxLeaf-le₀ {a = a} {b = b} {v = v} da db dv dih =
   ⊢lam ty-Nat
     (⊢lam (⊢dvdT (⊢var here) (⊢wk da))
       (⊢lam (⊢dvdT (⊢var (there here)) (⊢wk (⊢wk db)))
-            (⊢MaxElim dIH dE dH₁ (⊢dvd-monus dE dB dA dH₂ dH₁))))
+            (⊢MaxElim₀ dIH dE dH₁ (⊢dvd-monus dE dB dA dH₂ dH₁))))
   where
     dE  = ⊢var (there (there here))
     dH₁ = ⊢-cast (h₁Peel a) (⊢var (there here))
@@ -354,20 +354,20 @@ maxLeaf-le {a = a} {b = b} {v = v} da db dv dih =
 --   one `⊢dvd-monus` rebuilds.
 ------------------------------------------------------------------------
 
-maxLeaf-gt : {Γ : Ctx} {a b v ih : RTm ⌊ Γ ⌋} →
+maxLeaf-gt₀ : {Γ : Ctx} {a b v ih : RTm ⌊ Γ ⌋} →
              Γ ⊢ a ∷ Nat → Γ ⊢ b ∷ Nat → Γ ⊢ v ∷ Nat →
-             Γ ⊢ ih ∷ MaxT (monusTm a b) b v →
+             Γ ⊢ ih ∷ MaxT₀ (monusTm a b) b v →
              Γ ⊢ lam (lam (lam (app (app (app (w (w (w ih))) (var (vs (vs vz))))
                                          (dvdMonus (var (vs (vs vz)))
                                                    (w (w (w a))) (w (w (w b)))
                                                    (var (vs vz)) (var vz)))
                                     (var vz))))
-               ∷ MaxT a b v
-maxLeaf-gt {a = a} {b = b} {v = v} da db dv dih =
+               ∷ MaxT₀ a b v
+maxLeaf-gt₀ {a = a} {b = b} {v = v} da db dv dih =
   ⊢lam ty-Nat
     (⊢lam (⊢dvdT (⊢var here) (⊢wk da))
       (⊢lam (⊢dvdT (⊢var (there here)) (⊢wk (⊢wk db)))
-            (⊢MaxElim dIH dE (⊢dvd-monus dE dA dB dH₁ dH₂) dH₂)))
+            (⊢MaxElim₀ dIH dE (⊢dvd-monus dE dA dB dH₁ dH₂) dH₂)))
   where
     dE  = ⊢var (there (there here))
     dH₁ = ⊢-cast (h₁Peel a) (⊢var (there here))
@@ -375,3 +375,105 @@ maxLeaf-gt {a = a} {b = b} {v = v} da db dv dih =
     dA  = ⊢wk (⊢wk (⊢wk da))
     dB  = ⊢wk (⊢wk (⊢wk db))
     dIH = ⊢-cast (MaxT-w³ (monusTm a b) b v) (⊢wk (⊢wk (⊢wk dih)))
+
+------------------------------------------------------------------------
+-- ★★★★★ THE SEALED INTERFACE — what clients import.
+--
+-- ⚠ `MaxT`/`MaxCode` are OPAQUE aliases of the definitions `MaxT₀`/
+--   `MaxCode₀`, and every lemma above is re-stated here at the sealed names
+--   (2026-12-02, generic-syntax sweep).  An opaque former is a RIGID head:
+--   `MaxT ?u₁ ?u₂ ?v = MaxT a b c` solves by comparing arguments, where the
+--   transparent FUNCTION had to be inverted through the generic syntax's
+--   renamings (unsolved metas / OOM at the use sites).
+-- ⚠ WHY TWO NAMES, not one opaque block around the definitions: inside an
+--   opaque block the body unfolds with `w` already reduced to `KT.ren`, so
+--   proofs written against the transparent forms (`⊢wk`'s `w ?n`) stopped
+--   matching (measured: the leaves failed with unsolved metas).  Here the
+--   proofs stay at `MaxT₀` and each restatement is `N = N₀`: unfolding
+--   `MaxT` gives `MaxT₀ u₁ u₂ v` SYNTACTICALLY.
+------------------------------------------------------------------------
+
+opaque
+  MaxT : {Γ : Cx} (u₁ u₂ v : RTm Γ) → RTy Γ
+  MaxT = MaxT₀
+
+  MaxCode : {Γ : Cx} (u₁ u₂ v : RTm Γ) → RTm Γ
+  MaxCode = MaxCode₀
+
+  ⊢MaxT : {Γ : Ctx} {u₁ u₂ v : RTm ⌊ Γ ⌋} →
+          Γ ⊢ u₁ ∷ Nat → Γ ⊢ u₂ ∷ Nat → Γ ⊢ v ∷ Nat → Γ ⊢ty MaxT u₁ u₂ v
+  ⊢MaxT = ⊢MaxT₀
+
+  ⊢MaxCode : {Γ : Ctx} {u₁ u₂ v : RTm ⌊ Γ ⌋} →
+             Γ ⊢ u₁ ∷ Nat → Γ ⊢ u₂ ∷ Nat → Γ ⊢ v ∷ Nat →
+             Γ ⊢ MaxCode u₁ u₂ v ∷ U
+  ⊢MaxCode = ⊢MaxCode₀
+
+  MaxCode-sub : {Γ Γ' : Cx} {σ : Sub Γ Γ'} (u₁ u₂ v : RTm Γ) →
+                subTm σ (MaxCode u₁ u₂ v)
+              ≡ MaxCode (subTm σ u₁) (subTm σ u₂) (subTm σ v)
+  MaxCode-sub = MaxCode-sub₀
+
+  MaxCode-ren : {Γ Γ' : Cx} {ρ : Ren Γ Γ'} (u₁ u₂ v : RTm Γ) →
+                renTm ρ (MaxCode u₁ u₂ v)
+              ≡ MaxCode (renTm ρ u₁) (renTm ρ u₂) (renTm ρ v)
+  MaxCode-ren = MaxCode-ren₀
+
+  MaxCode-red : {Γ : Cx} {v v' : RTm Γ} (u₁ u₂ : RTm Γ) →
+                v ⟶* v' → MaxCode u₁ u₂ v ⟶* MaxCode u₁ u₂ v'
+  MaxCode-red = MaxCode-red₀
+
+  MaxCode-redU : {Γ : Cx} {u₁ u₁' u₂ u₂' : RTm Γ} (v : RTm Γ) →
+                 u₁ ⟶* u₁' → u₂ ⟶* u₂' →
+                 MaxCode u₁ u₂ v ⟶* MaxCode u₁' u₂' v
+  -- ⚠ the two COMPONENTS sit in a `⌜Π⌝`'s LEFT slot (they are the
+  --   hypotheses' types), the VALUE in the innermost body.  Three different
+  --   depths, two different sides.
+  MaxCode-redU = MaxCode-redU₀
+
+  MaxCode-conv : {Γ : Cx} {v v' : RTm Γ} (u₁ u₂ : RTm Γ) →
+                 v ⟶* v' → El (MaxCode u₁ u₂ v) ≅ᵀ El (MaxCode u₁ u₂ v')
+  MaxCode-conv = MaxCode-conv₀
+
+  MaxCode-convU : {Γ : Cx} {u₁ u₁' u₂ u₂' : RTm Γ} (v : RTm Γ) →
+                  u₁ ⟶* u₁' → u₂ ⟶* u₂' →
+                  El (MaxCode u₁ u₂ v) ≅ᵀ El (MaxCode u₁' u₂' v)
+  MaxCode-convU = MaxCode-convU₀
+
+  El-max : {Γ : Cx} (u₁ u₂ v : RTm Γ) →
+           El (MaxCode u₁ u₂ v) ⟶ᵀ* MaxT u₁ u₂ v
+  El-max = El-max₀
+
+  ⊢MaxElim : {Γ : Ctx} {u₁ u₂ v t e h₁ h₂ : RTm ⌊ Γ ⌋} →
+             Γ ⊢ t ∷ MaxT u₁ u₂ v → Γ ⊢ e ∷ Nat →
+             Γ ⊢ h₁ ∷ dvdT e u₁ → Γ ⊢ h₂ ∷ dvdT e u₂ →
+             Γ ⊢ app (app (app t e) h₁) h₂ ∷ dvdT e v
+  ⊢MaxElim = ⊢MaxElim₀
+
+  maxLeaf-b0 : {Γ : Ctx} {u : RTm ⌊ Γ ⌋} → Γ ⊢ u ∷ Nat →
+               Γ ⊢ lam (lam (lam (var (vs vz)))) ∷ MaxT u nzero u
+  maxLeaf-b0 = maxLeaf-b0₀
+
+  maxLeaf-a0 : {Γ : Ctx} {b : RTm ⌊ Γ ⌋} → Γ ⊢ b ∷ Nat →
+               Γ ⊢ lam (lam (lam (var vz))) ∷ MaxT nzero (nsuc b) (nsuc b)
+  maxLeaf-a0 = maxLeaf-a0₀
+
+  maxLeaf-le : {Γ : Ctx} {a b v ih : RTm ⌊ Γ ⌋} →
+               Γ ⊢ a ∷ Nat → Γ ⊢ b ∷ Nat → Γ ⊢ v ∷ Nat →
+               Γ ⊢ ih ∷ MaxT a (monusTm b a) v →
+               Γ ⊢ maxLeafTm ih (dvdMonus (var (vs (vs vz)))
+                                          (w (w (w b))) (w (w (w a)))
+                                          (var vz) (var (vs vz)))
+                 ∷ MaxT a b v
+  maxLeaf-le = maxLeaf-le₀
+
+  maxLeaf-gt : {Γ : Ctx} {a b v ih : RTm ⌊ Γ ⌋} →
+               Γ ⊢ a ∷ Nat → Γ ⊢ b ∷ Nat → Γ ⊢ v ∷ Nat →
+               Γ ⊢ ih ∷ MaxT (monusTm a b) b v →
+               Γ ⊢ lam (lam (lam (app (app (app (w (w (w ih))) (var (vs (vs vz))))
+                                           (dvdMonus (var (vs (vs vz)))
+                                                     (w (w (w a))) (w (w (w b)))
+                                                     (var (vs vz)) (var vz)))
+                                      (var vz))))
+                 ∷ MaxT a b v
+  maxLeaf-gt = maxLeaf-gt₀
