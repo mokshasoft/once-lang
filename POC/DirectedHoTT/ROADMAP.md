@@ -214,6 +214,8 @@ Not transferable:
   signature, one kit traversal; runs before PLAN-GRADED's G1 (D11).
 - `PLAN-GRADED.md`: R5 — the graded dependent judgment, extraction into
   master's core, and the DT-side items of MASTER-DT-ABSTRACTIONS.
+- `PLAN-CASE.md` (2026-12-02): case analysis with evidence (`caseNat`), so
+  gcd's proofs stop replaying its `natrec` encoding; spike C1–C5 decides it.
 - `MASTER-DT-ABSTRACTIONS.md` (2026-11-27): each difference from master, which
   abstraction is better and which way it moves; the erasure stance (§0).
 - `docs/compiler/decision-log.md`: decisions D490–D501 (OCP-0009 entries). The
