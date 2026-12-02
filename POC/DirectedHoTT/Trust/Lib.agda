@@ -37,6 +37,7 @@ import DirectedHoTT.Lib.ArithLe
 import DirectedHoTT.Lib.ArithMonus
 import DirectedHoTT.Lib.BoolNum
 import DirectedHoTT.Lib.Case
+import DirectedHoTT.Lib.CaseInd
 import DirectedHoTT.Lib.CaseRules
 import DirectedHoTT.Lib.CongMacro
 import DirectedHoTT.Lib.Decode
