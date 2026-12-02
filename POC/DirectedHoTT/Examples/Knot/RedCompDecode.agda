@@ -970,7 +970,7 @@ cd⟶tr₍7₎ᴸ2 {Γ} a0 a2 x0ᵢ1 x1ᵢ0 x1ᵢ1 x1ᵢ2 u {q} dq nq =
   ▷ λ { (E2 , eqE2) →
   quoteTm-inj a0 (⌜Hom⌝ E0 E1 E2) (nf-≅ (quoteTm-normal {Γ = Γ ∙} a0) (quoteTm-normal {Γ = Γ ∙} (⌜Hom⌝ E0 E1 E2)) (subst (λ z → f0 ≅ (kcHom (quoteTm E0) (quoteTm E1) z)) eqE2 (subst (λ z → f0 ≅ (kcHom (quoteTm E0) z e2)) eqE1 (subst (λ z → f0 ≅ (kcHom z e1 e2)) eqE0 (idrefl-decᶜ de3 ne3)))))
   ▷ λ eqM3 →
-  (subst (λ z → (tr z (hrefl (⌜IMu⌝ x1ᵢ0 x1ᵢ1 x1ᵢ2) x0ᵢ1) a2) ⟶ u) (sym eqM3) (close (tr-J-IMu {_} {x1ᵢ0} {x1ᵢ1} {x1ᵢ2} E0 E1 E2 x0ᵢ1 a2) (idrefl-decᶜ dF nF))) } } } } } } } }
+  (subst (λ z → (tr z (hrefl (⌜IMu⌝ x1ᵢ0 x1ᵢ1 x1ᵢ2) x0ᵢ1) a2) ⟶ u) (sym eqM3) (close (tr-J-IMu {x1ᵢ0} {x1ᵢ1} {x1ᵢ2} E0 E1 E2 x0ᵢ1 a2) (idrefl-decᶜ dF nF))) } } } } } } } }
   where
     j f0 f1 f2 a0ᵢ0 a0ᵢ1 a1ᵢ0 a1ᵢ1 a1ᵢ2 p c q0 q1 cv0 cv1 : RTm ε
     j = dep Γ
@@ -1054,7 +1054,7 @@ cd⟶tr₍8₎ᴸ2 {Γ} a0 a2 x0ᵢ1 x1ᵢ0 u {q} dq nq =
   ▷ λ { (E2 , eqE2) →
   quoteTm-inj a0 (⌜Hom⌝ E0 E1 E2) (nf-≅ (quoteTm-normal {Γ = Γ ∙} a0) (quoteTm-normal {Γ = Γ ∙} (⌜Hom⌝ E0 E1 E2)) (subst (λ z → f0 ≅ (kcHom (quoteTm E0) (quoteTm E1) z)) eqE2 (subst (λ z → f0 ≅ (kcHom (quoteTm E0) z e2)) eqE1 (subst (λ z → f0 ≅ (kcHom z e1 e2)) eqE0 (idrefl-decᶜ de3 ne3)))))
   ▷ λ eqM3 →
-  (subst (λ z → (tr z (hrefl (⌜Fin⌝ x1ᵢ0) x0ᵢ1) a2) ⟶ u) (sym eqM3) (close (tr-J-Fin {_} {x1ᵢ0} E0 E1 E2 x0ᵢ1 a2) (idrefl-decᶜ dF nF))) } } } } } } } }
+  (subst (λ z → (tr z (hrefl (⌜Fin⌝ x1ᵢ0) x0ᵢ1) a2) ⟶ u) (sym eqM3) (close (tr-J-Fin {x1ᵢ0} E0 E1 E2 x0ᵢ1 a2) (idrefl-decᶜ dF nF))) } } } } } } } }
   where
     j f0 f1 f2 a0ᵢ0 a0ᵢ1 a1ᵢ0 p c q0 q1 cv0 cv1 : RTm ε
     j = dep Γ
@@ -2225,7 +2225,7 @@ cd⟶ᵀEl₍7₎ᴸ1 : {Γ : Cx} (x0ᵢ0 : RTm (Γ)) (x0ᵢ1 : RTm (Γ)) (x0ᵢ
 cd⟶ᵀEl₍7₎ᴸ1 {Γ} x0ᵢ0 x0ᵢ1 x0ᵢ2 u {q} dq nq =
   pay-σ (⊢conv dq (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ R₀)))) done nq
   ▷ λ { (_ , (_ , (_ , ((dF , _) , (nF , _))))) →
-  (closeᵀ (El-⌜IMu⌝ {_} {x0ᵢ0} {x0ᵢ1} {x0ᵢ2}) (idrefl-decᶜ dF nF)) }
+  (closeᵀ (El-⌜IMu⌝ {x0ᵢ0} {x0ᵢ1} {x0ᵢ2}) (idrefl-decᶜ dF nF)) }
   where
     j f0 a0ᵢ0 a0ᵢ1 a0ᵢ2 p c q0 cv0 : RTm ε
     j = dep Γ
@@ -2262,7 +2262,7 @@ cd⟶ᵀEl₍8₎ᴸ1 : {Γ : Cx} (x0ᵢ0 : RTm (Γ)) (u : RTy Γ) {q : RTm ε} 
 cd⟶ᵀEl₍8₎ᴸ1 {Γ} x0ᵢ0 u {q} dq nq =
   pay-σ (⊢conv dq (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ R₀)))) done nq
   ▷ λ { (_ , (_ , (_ , ((dF , _) , (nF , _))))) →
-  (closeᵀ (El-⌜Fin⌝ {_} {x0ᵢ0}) (idrefl-decᶜ dF nF)) }
+  (closeᵀ (El-⌜Fin⌝ {x0ᵢ0}) (idrefl-decᶜ dF nF)) }
   where
     j f0 a0ᵢ0 p c q0 cv0 : RTm ε
     j = dep Γ

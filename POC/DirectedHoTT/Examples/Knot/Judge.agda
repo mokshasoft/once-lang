@@ -47,7 +47,6 @@ open ᴵNatCode using ( ⊢isuc )
 open import DirectedHoTT.Examples.Knot.Ctors 𝒮 wf
 open import DirectedHoTT.Examples.Knot.Ren 𝒮 wf using ( wk; wk-sub; ⊢wkS )
 open import DirectedHoTT.Lib.Tel 𝒮 (Defs.size 𝒮) (Entries.okᵂ 𝒮 wf)
-open import DirectedHoTT.Lib.Sorted 𝒮 (Defs.size 𝒮) (Entries.okᵂ 𝒮 wf) using ( ⊢sortOf )
 open import DirectedHoTT.Lib.Syn 𝒮 (Defs.size 𝒮) (Entries.okᵂ 𝒮 wf)
 open import DirectedHoTT.Lib.SynFib 𝒮 (Defs.size 𝒮) (Entries.okᵂ 𝒮 wf) using ( Row; module Fib; ⊢conRow )
 open import DirectedHoTT.Examples.Knot.Sig 𝒮 wf
@@ -154,7 +153,7 @@ module _ {Γ : Ctx} {q : RTm ⌊ Γ ⌋} (dq : Γ ⊢ q ∷ El ⌜TSig⌝) where
     open UnJ dv
     M = FIBMₒ (renTm vs q)
     dI : Ξ ⊢ ielim KD i0 M t0 ∷ iinst i0 t0 FM
-    dI = ⊢ielim {Ξ} {SI 2} {KD} {FM} {M} {i0} {t0} ⊢SI ⊢KD ⊢FM (⊢FIBMₒ (wkT dq)) di0 dt0
+    dI = ⊢ielim {Ξ} {SI 2} {KD} {FM} {M} {i0} {t0} ⊢KI ⊢KD ⊢FM (⊢FIBMₒ (wkT dq)) di0 dt0
     eI : iinst i0 t0 FM ≡ Π (El (CTat i0)) (Desc JT)
     eI = trans {x = iinst i0 t0 FM} {y = subTy (single t0 ∘ₛ extS (single i0)) FM} {z = Π (El (CTat i0)) (Desc JT)}
                (subTy-subTy {τ = single t0} {σ = extS (single i0)} FM)

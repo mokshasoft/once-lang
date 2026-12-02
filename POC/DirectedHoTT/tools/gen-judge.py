@@ -823,7 +823,8 @@ def gen_alt(al):
                 return fieldtyp(fsm, base, nest_sort(rc, p[1]), p[2])
             raise ValueError(p)
         if p == "J": return "dj"
-        if p == "G": return "(⊢gI %s dc)" % shape_name(al.n) if case else "(⊢ctxOf dc)"
+        # the sort is PINNED: on the generic syntax `tag` does not invert (fzero/fsuc are both `KS.node`)
+        if p == "G": return "(⊢gI %s dc)" % shape_name(al.n) if case else "(⊢ctxOf {s = %d} dc)" % FAM["S"]
         if p == "X": return FAM["X"]
         if p[0] == "f": return fieldtyp(rc.fields, dP, FAM["S"], p[1])
         if p[0] == "q": return fieldtyp(rc.tfields, "dq", 0, p[1])
@@ -1623,7 +1624,8 @@ def gen_pseg(i):
         "open import DirectedHoTT.Prelude using ( _×_; _,_ )",
         "open import Agda.Builtin.Nat using ( zero; suc; _+_ ) renaming ( Nat to ℕ )",
         "open import Agda.Builtin.List using ( List; []; _∷_ )",
-        "open import DirectedHoTT.Spec.Syntax using ( Defs; Cx; ε )",
+        "open import DirectedHoTT.Spec.Scope using ( Cx; ε )",
+        "open import DirectedHoTT.Spec.Syntax using ( Defs )",
         "open import DirectedHoTT.Metatheory.Signature using ( WfSig; wf→K )",
         "open import DirectedHoTT.Spec.Signature using ( kernel )",
         "open import DirectedHoTT.Spec.SigWf using ( WfK )",
@@ -1794,7 +1796,7 @@ def gen_preds():
     L.append("ixₚ d c = Predₘ.ixJ (pair (tag 1) d) c unit")
     L.append("")
     L.append("⊢ixₚ : {Ξ : Ctx} {d c : RTm ⌊ Ξ ⌋} → Ξ ⊢ d ∷ El ⌜Nat⌝ → Ξ ⊢ c ∷ K 1 d → Ξ ⊢ ixₚ d c ∷ El Predₘ.J")
-    L.append("⊢ixₚ dd dc = Predₘ.⊢ixJ (⊢ix (lt-s lt-z) dd) (⊢SK→IMu {sg = KSig} dc) (⊢conv ⊢unit (csymᵀ (credᵀ El-⌜Unit⌝)))")
+    L.append("⊢ixₚ dd dc = Predₘ.⊢ixJ (⊢kix (lt-s lt-z) dd) (⊢SK→IMu {sg = KSig} dc) (⊢conv ⊢unit (csymᵀ (credᵀ El-⌜Unit⌝)))")
     L.append("")
     if PCORE:
         L += [
@@ -2015,6 +2017,7 @@ module DirectedHoTT.Examples.Knot.PwCore (𝒮 : Defs) (wf : WfK 𝒮) (core : C
 
 open import DirectedHoTT.Prelude using ( _≡_; refl; sym; trans; cong; ⊤; tt; ⊥ )
 open import Agda.Builtin.Nat using ( zero; suc ) renaming ( Nat to ℕ )
+open import DirectedHoTT.Spec.Scope
 open import DirectedHoTT.Spec.Syntax
 open import DirectedHoTT.Spec.Typing 𝒮 (Defs.size 𝒮)
 open import DirectedHoTT.Examples.Knot.CoreRef 𝒮 wf core using ( _≅ᶜ_; byNbE; lift≅; below; ⊢core )
@@ -2048,6 +2051,7 @@ module DirectedHoTT.Examples.Knot.Preds where
 
 open import DirectedHoTT.Prelude using ( _≡_; refl; cong; cong₂; tt )
 open import Agda.Builtin.Nat using ( zero; suc ) renaming ( Nat to ℕ )
+open import DirectedHoTT.Spec.Scope
 open import DirectedHoTT.Spec.Syntax
 open import DirectedHoTT.Spec.Typing hiding ( _×_; _,,_ )
 open import DirectedHoTT.Algorithm.ConvLazy using ( cong≅ᵗ )
@@ -2283,6 +2287,7 @@ module DirectedHoTT.Examples.Knot.MODNAME where
 
 open import DirectedHoTT.Prelude using ( _≡_; refl; sym; trans; cong; cong₂; subst )
 open import Agda.Builtin.Nat using ( zero; suc ) renaming ( Nat to ℕ )
+open import DirectedHoTT.Spec.Scope
 open import DirectedHoTT.Spec.Syntax
 open import DirectedHoTT.Spec.Typing hiding ( _×_; _,,_ )
 open import DirectedHoTT.Metatheory.TySub using ( ⊢wk; wk-cancel-tm )
@@ -2420,6 +2425,7 @@ GHDR = """----------------------------------------------------------------------
 module DirectedHoTT.Examples.Knot.GenHelpers where
 
 open import DirectedHoTT.Prelude using ( _≡_; refl; trans; cong )
+open import DirectedHoTT.Spec.Scope
 open import DirectedHoTT.Spec.Syntax
 open import DirectedHoTT.Metatheory.SubjectReductionBase using () renaming ( wk-sub to wkS )
 open import DirectedHoTT.Lib.Sugar using ( Cons; []; _∷_ )
@@ -2445,6 +2451,7 @@ module DirectedHoTT.Examples.Knot.JudgeRowsGen where
 
 open import DirectedHoTT.Prelude using ( _≡_; refl; sym; trans; cong; cong₂; subst )
 open import Agda.Builtin.Nat using ( zero; suc ) renaming ( Nat to ℕ )
+open import DirectedHoTT.Spec.Scope
 open import DirectedHoTT.Spec.Syntax
 open import DirectedHoTT.Spec.Typing hiding ( _×_; _,,_ )
 open import DirectedHoTT.Metatheory.TySub using ( ⊢wk; wk-cancel-tm )
@@ -2610,6 +2617,7 @@ module DirectedHoTT.Examples.Knot.PredsDecode where
 
 open import DirectedHoTT.Prelude using ( _≡_; refl; Σ; _,_; _×_; ⊥; ⊥-elim )
 open import Agda.Builtin.Nat using ( zero; suc ) renaming ( Nat to ℕ )
+open import DirectedHoTT.Spec.Scope
 open import DirectedHoTT.Spec.Syntax
 open import DirectedHoTT.Spec.Typing hiding ( _×_; _,,_ )
 open import DirectedHoTT.Spec.Variance using ( 𝔹; true; false; stkA?; stkC?; flat?; NoNatC; nnc-base; nnc-Unit; nnc-Fin; nnc-Σ; nnc-Id; nnc-Π; nnc-Hom )
@@ -2751,6 +2759,7 @@ module DirectedHoTT.Examples.Knot.RedDecode where
 
 open import DirectedHoTT.Prelude using ( _≡_; refl; sym; trans; cong; cong₂; subst; Σ; _,_; _×_; ⊥; ⊥-elim )
 open import Agda.Builtin.Nat using ( zero; suc ) renaming ( Nat to ℕ )
+open import DirectedHoTT.Spec.Scope
 open import DirectedHoTT.Spec.Syntax
 open import DirectedHoTT.Spec.Typing hiding ( _×_; _,,_ )
 open import DirectedHoTT.Spec.Variance using ( 𝔹; true; false; pw?; pwBody; stkA?; stkC? )
@@ -3049,6 +3058,7 @@ module DirectedHoTT.Examples.Knot.RedCompDecode where
 
 open import DirectedHoTT.Prelude using ( _≡_; refl; sym; trans; cong; subst; Σ; _,_; _×_ )
 open import Agda.Builtin.Nat using ( zero; suc ) renaming ( Nat to ℕ )
+open import DirectedHoTT.Spec.Scope
 open import DirectedHoTT.Spec.Syntax
 open import DirectedHoTT.Spec.Typing hiding ( _×_; _,,_ )
 open import DirectedHoTT.Spec.Variance using ( 𝔹; true; false; pw?; pwBody; stkA?; stkC? )
@@ -3416,6 +3426,7 @@ module DirectedHoTT.Examples.Knot.MODNAME where
 
 open import DirectedHoTT.Prelude using ( _≡_; refl; sym; trans; cong; cong₂; subst; Σ; _,_; _×_ )
 open import Agda.Builtin.Nat using ( zero; suc ) renaming ( Nat to ℕ )
+open import DirectedHoTT.Spec.Scope
 open import DirectedHoTT.Spec.Syntax
 open import DirectedHoTT.Spec.Typing hiding ( _×_; _,,_ )
 -- ★ the ENCODED judgement is the one at the bound 𝓃 (PLAN-REF K4); the
@@ -3820,6 +3831,7 @@ module DirectedHoTT.Examples.Knot.JudgeDecode where
 
 open import DirectedHoTT.Prelude using ( _≡_; refl; Σ; _,_; ⊥-elim )
 open import Agda.Builtin.Nat using ( zero; suc ) renaming ( Nat to ℕ )
+open import DirectedHoTT.Spec.Scope
 open import DirectedHoTT.Spec.Syntax
 open import DirectedHoTT.Spec.Typing hiding ( _×_; _,,_ )
 -- ★ the ENCODED judgement is the one at the bound 𝓃 (PLAN-REF K4); the
@@ -3965,6 +3977,7 @@ module DirectedHoTT.Examples.Knot.PwAgree where
 
 open import DirectedHoTT.Prelude using ( _≡_; refl )
 open import Agda.Builtin.Nat using ( zero; suc ) renaming ( Nat to ℕ )
+open import DirectedHoTT.Spec.Scope
 open import DirectedHoTT.Spec.Syntax
 open import DirectedHoTT.Spec.Typing hiding ( _×_; _,,_ )
 open import DirectedHoTT.Spec.Variance using ( 𝔹; true; false; pw?; pwBody )
@@ -4003,6 +4016,7 @@ module DirectedHoTT.Examples.Knot.PredsAgree where
 
 open import DirectedHoTT.Prelude using ( _≡_; refl )
 open import Agda.Builtin.Nat using ( zero; suc ) renaming ( Nat to ℕ )
+open import DirectedHoTT.Spec.Scope
 open import DirectedHoTT.Spec.Syntax
 open import DirectedHoTT.Spec.Typing hiding ( _×_; _,,_ )
 open import DirectedHoTT.Spec.Variance using ( 𝔹; true; false; NoNatC; nnc-base; nnc-Unit; nnc-Fin; nnc-Σ; nnc-Id; nnc-Π; nnc-Hom; stkA?; stkC?; flat? )
@@ -4015,8 +4029,81 @@ open import DirectedHoTT.Examples.Knot.PredsCon
 
 
 # ------------------------------------------------------------ the adequacy map for ⟶ (PLAN-FAITHFUL F5)
+def _generic_red_ctors(data):
+    r"""SPIKE-GENERIC-SYNTAX: `Spec/Reduction` is generic — contractions are the
+    constructors `Xʳ` of ONE `data _⊳_`, every rule is a pattern synonym
+    (`pattern X … = ⟶head (Xʳ …)` or `… = RedK.⟶cong {c = Sx.\`C} {xs} {ys} …`).
+    Rebuild the old typed constructor text `(name, type-text)` of `_⟶_` /
+    `_⟶ᵀ_`: a contraction keeps its `_⊳_` text with `⊳` read as the relation of
+    its sort; a congruence is `{xs-binders} → x ⟶ x' → C xs ⟶ C ys`, binder
+    sorts and depths from `kfields`."""
+    syn = open(os.path.join(ROOT, "Spec", "Syntax.agda"), encoding="utf-8").read()
+    m = re.search(r"^data KCon : Srt → Set where\n(.*?)(?=^\S)", syn, re.S | re.M)
+    body = re.sub(r"--[^\n]*", "", m.group(1))
+    sort = {}
+    for names, srt in re.findall(r"((?:\s*`[^\s:]+)+)\s*:\s*KCon (ty|tm)", body):
+        for n in names.split(): sort[n[1:]] = srt
+    kf = {}
+    for c, spec in re.findall(r"^kfields `(\S+)\s*=\s*(.*?)\s*$", syn, re.M):
+        kf[c] = [f.strip() for f in spec.split("∷") if f.strip() != "[]"]
+    pat = {}   # former name -> (con, argnames) from the Syntax pattern synonyms
+    for nm, args, con in re.findall(r"^pattern (\S+) \{Γ\}((?: \S+)*?)\s*= KS\.node \{Γ = Γ\} `(\S+)", syn, re.M):
+        pat[con] = nm
+    def fty(f):
+        mm = re.match(r"^fld (ty|tm) (\d+)$", f)
+        d = int(mm.group(2))
+        g = "Γ" if d == 0 else "(Γ ∙)" if d == 1 else "((Γ ∙) ∙)"
+        return ("RTy " if mm.group(1) == "ty" else "RTm ") + g, mm.group(1)
+    red = open(os.path.join(ROOT, "Spec", "Reduction.agda"), encoding="utf-8").read()
+    # the `_⊳_` constructors, with their (possibly multi-line) types
+    i = red.index("data _⊳_ ")
+    heads, cur = {}, None
+    for l in red[i:].split("\n")[1:]:
+        if l and not l.startswith(" "): break
+        l = l.split("--")[0].rstrip()
+        if not l.strip(): continue
+        mm = re.match(r"^  (\S+)\s+:\s*(.*)$", l)
+        if mm and not l.startswith("   "):
+            cur = mm.group(1); heads[cur] = mm.group(2)
+        elif cur: heads[cur] += " " + l.strip()
+    want = "ty" if data == "_⟶ᵀ_" else "tm"
+    rel = {"ty": "⟶ᵀ", "tm": "⟶"}
+    out = []
+    for l in red.split("\n"):
+        mh = re.match(r"^pattern (\S+)((?: \{\S+\})*)(?: [^=]*)?= ⟶head \((\S+)ʳ", l)
+        if mh and mh.group(1) != "⟶head":
+            ty = re.sub(r"\s+", " ", heads[mh.group(3) + "ʳ"])
+            lhs = re.split(r"→ ", ty)[-1].split("⊳")[0].strip()
+            hd = lhs.split()[0].lstrip("(")
+            srt = sort[{v: k for k, v in pat.items()}.get(hd, hd)] if hd in pat.values() else sort.get(hd, "tm")
+            if srt == want: out.append([mh.group(1), ty.replace("⊳", rel[srt])])
+            continue
+        mc = re.match(r"^pattern (\S+)((?: \{\S+\})+) r = RedK\.⟶cong \{c = Sx\.`(\S+)\} \{xs = \((.*?)G\.⟨⟩\)\} \{ys = \((.*?)G\.⟨⟩\)\}", l)
+        if not mc: continue
+        name, con = mc.group(1), mc.group(3)
+        if sort[con] != want: continue
+        xs = [x.strip() for x in mc.group(4).split("G.,ᶠ") if x.strip()]
+        ys = [y.strip() for y in mc.group(5).split("G.,ᶠ") if y.strip()]
+        k = [j for j, y in enumerate(ys) if y != "_" and y != xs[j]][0]
+        T, fs = fty(kf[con][k])
+        vty = {x: fty(kf[con][j])[0] for j, x in enumerate(xs)}
+        vty[ys[k]] = vty[xs[k]]
+        grp = []   # the pattern's implicit order; consecutive binders of one type share a group
+        for v in re.findall(r"\{(\S+?)\}", mc.group(2)):
+            t = vty[v]
+            if grp and grp[-1][1] == t: grp[-1][0].append(v)
+            else: grp.append(([v], t))
+        bnd = ["{%s : %s}" % (" ".join(vs), t) for vs, t in grp]
+        ys2 = [ys[j] if j == k else xs[j] for j in range(len(xs))]
+        f = pat[con]
+        out.append([name, "%s → %s %s %s %s → %s %s %s %s" % (" ".join(bnd), xs[k], rel[fs], ys[k], "",
+                     f, " ".join(xs), rel[sort[con]], f + " " + " ".join(ys2))])
+    return [[n, re.sub(r"\s+", " ", t).strip()] for n, t in out]
+
 def spec_ctors(data):
     """the constructors of a Spec data block: [(name, type-text)]"""
+    if data in ("_⟶_", "_⟶ᵀ_") and "data %s " % data not in open(os.path.join(ROOT, "Spec", "Reduction.agda"), encoding="utf-8").read():
+        return _generic_red_ctors(data)
     # PLAN-REF: reduction lives in Spec/Reduction, typing in Spec/Typing
     for f in ("Reduction.agda", "Typing.agda"):
         txt = open(os.path.join(ROOT, "Spec", f), encoding="utf-8").read()
@@ -4107,11 +4194,12 @@ RED_COMP = [
      "(⟶≡ (cong (λ X → quoteTm X) (inst-single2 x y b)) (inst-agree x y b))"),
 ]
 
-# the reduction constructors' FIRST implicit is the generalised `Γ`
-# (`variable Γ : Cx` in Spec/Typing): a positional `{x}` would bind it
+# SPIKE-GENERIC-SYNTAX: the reduction rules are PATTERN SYNONYMS whose
+# implicits are exactly the named ones (`pattern ξ-lam {t} {t'} r`, `pattern
+# tr-J-IMu {I} {D} {iˣ} …`); the old constructors' leading generalised `Γ`
+# (skipped with `{_}`) is gone, so a pattern is used as written.
 def hidΓ(spat):
-    h, _, rest = spat.partition(" ")
-    return "%s {_} %s" % (h, rest) if rest.startswith("{") else spat
+    return spat
 
 def gen_enred():
     fam = "⟶"
@@ -4136,7 +4224,7 @@ def gen_enred():
         rank = [k for k, f in enumerate(fs) if f[0] == "rec"].index(i) + 1
         con = "con⟶%s%s" % (h, alt_tag(h, rank, n_xi + n_comp))
         bs = binders(ty)
-        pat = "(%s {_} %s r)" % (name, " ".join("{%s}" % b for b in bs))
+        pat = "(%s %s r)" % (name, " ".join("{%s}" % b for b in bs))
         fty = lambda k, x: "(⊢quoteTm %s)" % x if fs[k][0] == "rec" else "(⊢quoteℕ %s)" % x
         args = " ".join([fty(k, largs[k]) for k in range(len(fs))] + ["(⊢quoteTm %s)" % rargs[i], "(Σ.snd (enRed r))"])
         L.append("enRed {Γ} %s = _ , %s ⊢q𝒮 (⊢dep' Γ) %s" % (pat, con, args))
@@ -4174,6 +4262,7 @@ module DirectedHoTT.Examples.Knot.RedAgree where
 
 open import DirectedHoTT.Prelude using ( _≡_; refl; cong; subst; Σ; _,_ )
 open import Agda.Builtin.Nat using ( zero; suc ) renaming ( Nat to ℕ )
+open import DirectedHoTT.Spec.Scope
 open import DirectedHoTT.Spec.Syntax
 open import DirectedHoTT.Spec.Typing hiding ( _×_; _,,_ )
 open import DirectedHoTT.Spec.Variance using ( pwBody )
@@ -4245,7 +4334,7 @@ def gen_enredT():
         n_xi, n_comp = alts[h]
         rank = [k for k, f in enumerate(fs) if f[0] == "rec"].index(i) + 1
         con = "con⟶ᵀ%s%s" % (h, alt_tag(h, rank, n_xi + n_comp))
-        pat = "(%s {_} %s r)" % (name, " ".join("{%s}" % b for b in binders(ty)))
+        pat = "(%s %s r)" % (name, " ".join("{%s}" % b for b in binders(ty)))
         fty = lambda k, x: ("(⊢quoteTy %s)" if fs[k][1] == 0 else "(⊢quoteTm %s)") % x if fs[k][0] == "rec" else "(⊢quoteℕ %s)" % x
         if fs[i][1] == 0:
             tail = ["(⊢quoteTy %s)" % rargs[i], "(Σ.snd (enRedT r))"]
@@ -4275,6 +4364,7 @@ module DirectedHoTT.Examples.Knot.RedTAgree where
 
 open import DirectedHoTT.Prelude using ( _≡_; refl; Σ; _,_ )
 open import Agda.Builtin.Nat using ( zero; suc ) renaming ( Nat to ℕ )
+open import DirectedHoTT.Spec.Scope
 open import DirectedHoTT.Spec.Syntax
 open import DirectedHoTT.Spec.Typing hiding ( _×_; _,,_ )
 open import DirectedHoTT.Metatheory.RedCong using ( red→≅ᵀ; ⟶ᵀ*-IMu; ⟶*-pairʳ; ⟶*-trans )
@@ -4303,6 +4393,7 @@ module DirectedHoTT.Examples.Knot.PredsCon where
 
 open import DirectedHoTT.Prelude using ( _≡_; refl; cong )
 open import Agda.Builtin.Nat using ( zero; suc ) renaming ( Nat to ℕ )
+open import DirectedHoTT.Spec.Scope
 open import DirectedHoTT.Spec.Syntax
 open import DirectedHoTT.Spec.Typing hiding ( _×_; _,,_ )
 open import DirectedHoTT.Metatheory.RedCong using ( red→≅ᵀ; ⟶ᵀ*-El; ⟶*-dpayᶜ )

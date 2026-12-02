@@ -73,7 +73,7 @@ PS-sub σ (s , sh ∷ˢ st) d =
 
 ⊢PS : {Ξ : Ctx} {st : Stk} {d : RTm ⌊ Ξ ⌋} → StkOK st → Ξ ⊢ d ∷ El ⌜Nat⌝ → Ξ ⊢ PS st d ∷ U
 ⊢PS []ᵒ dd = ⊢⌜Unit⌝
-⊢PS (ok∷ lt shok okst) dd = ⊢⌜Σ⌝ (⊢dpay ⊢SI ⊢KD (⊢tel ⊢SI (telOK shok (⊢ix lt dd)))) (⊢PS okst (⊢wk dd))
+⊢PS (ok∷ lt shok okst) dd = ⊢⌜Σ⌝ (⊢dpay ⊢KI ⊢KD (⊢tel ⊢KI (telOK shok (⊢kix lt dd)))) (⊢PS okst (⊢wk dd))
 
 ------------------------------------------------------------------------
 -- 2. Its normal form, and the depth read off an index.
@@ -111,7 +111,7 @@ module _ {Ξ : Ctx} {s : ℕ} {sh : Shape} {st : Stk} {d v : RTm ⌊ Ξ ⌋} whe
   ⊢psMk : {a w : RTm ⌊ Ξ ⌋} → Ξ ⊢ a ∷ PayV sh ((tag s) ,ₚ d) (SI 2) (SD KSig) → Ξ ⊢ w ∷ PSV st d →
           (Ξ ▹ PayV sh ((tag s) ,ₚ d) (SI 2) (SD KSig)) ⊢ty PSV st (renTm vs d) →
           Ξ ⊢ pair a w ∷ PSV (s , sh ∷ˢ st) d
-  ⊢psMk {a} {w} da dw ty = ⊢pair ty da (⊢-cast (sym (trans (PSV-sub (single a) st (renTm vs d)) (cong (PSV st) (wk-cancel-tm a d)))) dw)
+  ⊢psMk {a} {w} da dw dT = ⊢pair dT da (⊢-cast (sym (trans (PSV-sub (single a) st (renTm vs d)) (cong (PSV st) (wk-cancel-tm a d)))) dw)
 
 ------------------------------------------------------------------------
 -- 3. ★ THE CONVOY over the scrutinee's index: the target, then the stack.
@@ -129,7 +129,7 @@ NC-sub {Δ} {Θ} S st σ =
     c3 refl refl refl = refl
 
 ⊢NC : {S : ℕ} {st : Stk} → Lt S 2 → StkOK st → {Γ : Ctx} → (Γ ▹ El (SI 2)) ⊢ NC S st ∷ U
-⊢NC lt okst = ⊢⌜Σ⌝ (⊢⌜IMu⌝ ⊢SI ⊢KD (⊢ix lt (⊢depth (⊢var here)))) (⊢PS okst (⊢depth (⊢var (there here))))
+⊢NC lt okst = ⊢⌜Σ⌝ (⊢⌜IMu⌝ ⊢KI ⊢KD (⊢kix lt (⊢kdepth (⊢var here)))) (⊢PS okst (⊢kdepth (⊢var (there here))))
 
 NCat : ℕ → Stk → RTm Δ → RTm Δ
 NCat S st i = subTm (single i) (NC S st)
@@ -181,7 +181,7 @@ module _ {Ξ : Ctx} {j : RTm ⌊ Ξ ⌋} (S s₀ : ℕ) (st : Stk) where
              (csymᵀ (credᵀ (El-⌜Σ⌝ _ _))))
     where
       tyB : (Ξ ▹ El (⌜IMu⌝ (SI 2) KD ((tag S) ,ₚ (snd ix)))) ⊢ty El B
-      tyB = ty-El (⊢PS okst (⊢depth (⊢wk (⊢ix lt dj))))
+      tyB = ty-El (⊢PS okst (⊢kdepth (⊢wk (⊢kix lt dj))))
 
 ------------------------------------------------------------------------
 -- 4. Stack values BUILT at the code (the tails' well-formedness is the

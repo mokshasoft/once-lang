@@ -33,7 +33,6 @@ open ᴵNatCode using ( ⊢isuc )
 open import DirectedHoTT.Examples.Knot.Ctors 𝒮 wf
 open import DirectedHoTT.Examples.Knot.Ren 𝒮 wf using ( wk; wk-sub; ⊢wkS )
 open import DirectedHoTT.Lib.Tel 𝒮 (Defs.size 𝒮) (Entries.okᵂ 𝒮 wf)
-open import DirectedHoTT.Lib.Sorted 𝒮 (Defs.size 𝒮) (Entries.okᵂ 𝒮 wf) using ( ⊢sortOf )
 open import DirectedHoTT.Lib.Syn 𝒮 (Defs.size 𝒮) (Entries.okᵂ 𝒮 wf)
 open import DirectedHoTT.Lib.SynFib 𝒮 (Defs.size 𝒮) (Entries.okᵂ 𝒮 wf) using ( Row; module Fib; ⊢conRow )
 open import DirectedHoTT.Examples.Knot.Sig 𝒮 wf
@@ -61,8 +60,8 @@ CT-sub {Δ} σ =
         (CtxD-sub (extS σ)) (⌜Ty⌝-sub (extS (extS (extS σ))) (snd v₂))
 
 ⊢CT : {Γ : Ctx} → (Γ ▹ El (SI 2)) ⊢ CT ∷ U
-⊢CT = ⊢⌜Σ⌝ (⊢⌜IMu⌝ ⊢⌜Nat⌝ ⊢CtxD (⊢depth (⊢var here)))
-           (⊢fcase ty-U (⊢sortOf (⊢var (there here))) ⊢⌜Unit⌝ (⊢⌜Ty⌝ (⊢depth (⊢var (there (there here))))))
+⊢CT = ⊢⌜Σ⌝ (⊢⌜IMu⌝ ⊢⌜Nat⌝ ⊢CtxD (⊢kdepth (⊢var here)))
+           (⊢fcase ty-U (⊢ksort (⊢var (there here))) ⊢⌜Unit⌝ (⊢⌜Ty⌝ (⊢kdepth (⊢var (there (there here))))))
 
 -- (i , t , c)
 JT : RTm Δ
@@ -85,7 +84,7 @@ JT-ren ρ = trans (sym (subTm-var ρ JT)) (JT-sub ⟨ ρ ⟩ᵣ)
 ⊢wkCT {Γ} = ⊢wk {Γ ▹ El (SI 2)} {El (⌜IMu⌝ (SI 2) KD v₀)} {CT} {U} ⊢CT
 
 ⊢JT : {Γ : Ctx} → Γ ⊢ JT ∷ U
-⊢JT = ⊢⌜Σ⌝ ⊢SI (⊢⌜Σ⌝ (⊢⌜IMu⌝ ⊢SI ⊢KD (⊢var here)) ⊢wkCT)
+⊢JT = ⊢⌜Σ⌝ ⊢KI (⊢⌜Σ⌝ (⊢⌜IMu⌝ ⊢KI ⊢KD (⊢var here)) ⊢wkCT)
 
 -- the convoy's code at an index
 CTat : RTm Δ → RTm Δ
@@ -110,7 +109,7 @@ ixJ i t c = pair i (t ,ₚ c)
     e2 : subTy (single t) (El B2) ≡ El (CTat i)
     e2 = cong El (wk-cancel-tm t (CTat i))
     tyB1 : (Ξ ▹ El (SI 2)) ⊢ty El B1
-    tyB1 = ty-El (⊢⌜Σ⌝ (⊢⌜IMu⌝ ⊢SI ⊢KD (⊢var here)) ⊢wkCT)
+    tyB1 = ty-El (⊢⌜Σ⌝ (⊢⌜IMu⌝ ⊢KI ⊢KD (⊢var here)) ⊢wkCT)
     tyB2 : (Ξ ▹ El (⌜IMu⌝ (SI 2) KD i)) ⊢ty El B2
     tyB2 = ty-El (⊢wk {Ξ} {El (⌜IMu⌝ (SI 2) KD i)} {CTat i} {U} (sub-lemma' ⊢CT di))
       where
@@ -218,9 +217,9 @@ module _ {Ξ : Ctx} {s : ℕ} {j g u : RTm ⌊ Ξ ⌋} (lt : Lt s 2) (dj : Ξ �
     ix : RTm ⌊ Ξ ⌋
     ix = pair (tag s) j
     dix : Ξ ⊢ ix ∷ El (SI 2)
-    dix = ⊢ix lt dj
+    dix = ⊢kix lt dj
     tyF : (Ξ ▹ El (⌜Ctx⌝ (snd ix))) ⊢ty El (FT ix)
-    tyF = ty-El (⊢fcase ty-U (⊢sortOf (⊢wk dix)) ⊢⌜Unit⌝ (⊢⌜Ty⌝ (⊢depth (⊢wk (⊢wk dix)))))
+    tyF = ty-El (⊢fcase ty-U (⊢ksort (⊢wk dix)) ⊢⌜Unit⌝ (⊢⌜Ty⌝ (⊢kdepth (⊢wk (⊢wk dix)))))
   -- a convoy from its two halves
   ⊢conv₂ : Ξ ⊢ g ∷ KCtx j → Ξ ⊢ u ∷ El (fcase (fst ((tag s) ,ₚ j)) ⌜Unit⌝ (⌜Ty⌝ (snd (renTm vs ((tag s) ,ₚ j))))) →
            Ξ ⊢ pair g u ∷ El (CTat ((tag s) ,ₚ j))
@@ -250,11 +249,11 @@ tmIx : RTm Δ → RTm Δ → RTm Δ → RTm Δ → RTm Δ
 tmIx j g t A = ixJ ((tag 1) ,ₚ j) t (g ,ₚ A)
 
 ⊢tyIx : {Ξ : Ctx} {j g A : RTm ⌊ Ξ ⌋} → Ξ ⊢ j ∷ El ⌜Nat⌝ → Ξ ⊢ g ∷ KCtx j → Ξ ⊢ A ∷ K 0 j → Ξ ⊢ tyIx j g A ∷ El JT
-⊢tyIx dj dg dA = ⊢ixJ (⊢ix lt-z dj) (⊢SK→IMu {sg = KSig} dA) (⊢cTy dj dg)
+⊢tyIx dj dg dA = ⊢ixJ (⊢kix lt-z dj) (⊢SK→IMu {sg = KSig} dA) (⊢cTy dj dg)
 
 ⊢tmIx : {Ξ : Ctx} {j g t A : RTm ⌊ Ξ ⌋} → Ξ ⊢ j ∷ El ⌜Nat⌝ → Ξ ⊢ g ∷ KCtx j → Ξ ⊢ t ∷ K 1 j → Ξ ⊢ A ∷ K 0 j →
         Ξ ⊢ tmIx j g t A ∷ El JT
-⊢tmIx dj dg dt dA = ⊢ixJ (⊢ix (lt-s lt-z) dj) (⊢SK→IMu {sg = KSig} dt) (⊢cTm dj dg dA)
+⊢tmIx dj dg dt dA = ⊢ixJ (⊢kix (lt-s lt-z) dj) (⊢SK→IMu {sg = KSig} dt) (⊢cTm dj dg dA)
 
 
 ------------------------------------------------------------------------
@@ -311,7 +310,7 @@ opaque
   El-⌜Tm⌝ = El-⌜SK⌝
 
   ⊢⌜Tm⌝ : {Ξ : Ctx} {d : RTm ⌊ Ξ ⌋} → Ξ ⊢ d ∷ El ⌜Nat⌝ → Ξ ⊢ ⌜Tm⌝ d ∷ U
-  ⊢⌜Tm⌝ dd = ⊢⌜IMu⌝ ⊢SI ⊢KD (⊢ix (lt-s lt-z) dd)
+  ⊢⌜Tm⌝ dd = ⊢⌜IMu⌝ ⊢KI ⊢KD (⊢kix (lt-s lt-z) dd)
 
 ⌜Tm⌝-ren : (ρ : Ren Δ Θ) (d : RTm Δ) → renTm ρ (⌜Tm⌝ d) ≡ ⌜Tm⌝ (renTm ρ d)
 ⌜Tm⌝-ren ρ d = trans (sym (subTm-var ρ (⌜Tm⌝ d))) (trans (⌜Tm⌝-sub ⟨ ρ ⟩ᵣ d)
@@ -336,4 +335,4 @@ rNone = record { R = λ q j p c → rows [] ; R-sub = λ σ q j p c → refl }
 ⊢payK : {Ξ : Ctx} {s : ℕ} {j p : RTm ⌊ Ξ ⌋} {sh : Shape} → Lt s 2 → ShOK 2 sh → Ξ ⊢ j ∷ El ⌜Nat⌝ →
         Args Ξ 2 KSig j sh p → Ξ ⊢ p ∷ PayV sh ((tag s) ,ₚ j) (SI 2) (SD KSig)
 ⊢payK {s = s} {j = j} {sh = sh} lt ok dj as =
-  ⊢conv (⊢payArgs ⊢KD ok (⊢ix lt dj) (step (βsnd (tag s) j) done) as) (red→≅ᵀ (payV-red sh ((tag s) ,ₚ j) (SI 2) (SD KSig)))
+  ⊢conv (⊢payArgs ⊢KD ok (⊢kix lt dj) (step (βsnd (tag s) j) done) as) (red→≅ᵀ (payV-red sh ((tag s) ,ₚ j) (SI 2) (SD KSig)))

@@ -57,8 +57,8 @@ CI-sub {Δ} {Θ} sh σ = c3 (CtxD-sub (extS σ)) (SD-sub (extS (extS σ)) KSig) 
     c3 refl refl refl = refl
 
 ⊢CI : {sh : Shape} → ShOK 2 sh → {Γ : Ctx} → (Γ ▹ El (SI 2)) ⊢ CI sh ∷ U
-⊢CI shok = ⊢⌜Σ⌝ (⊢⌜IMu⌝ ⊢⌜Nat⌝ ⊢CtxD (⊢depth (⊢var here)))
-                (⊢dpay ⊢SI ⊢KD (⊢tel ⊢SI (telOK shok (⊢ix (lt-s lt-z) (⊢depth (⊢var (there here)))))))
+⊢CI shok = ⊢⌜Σ⌝ (⊢⌜IMu⌝ ⊢⌜Nat⌝ ⊢CtxD (⊢kdepth (⊢var here)))
+                (⊢dpay ⊢KI ⊢KD (⊢tel ⊢KI (telOK shok (⊢kix (lt-s lt-z) (⊢kdepth (⊢var (there here)))))))
 
 ------------------------------------------------------------------------
 -- The convoy at a type index `(0 , j)`: its two halves.
@@ -116,6 +116,6 @@ module _ {Ξ : Ctx} {j : RTm ⌊ Ξ ⌋} (sh : Shape) where
              (csymᵀ (credᵀ (El-⌜Σ⌝ (⌜Ctx⌝ (snd ix)) B))))
     where
       dix : Ξ ⊢ ix ∷ El (SI 2)
-      dix = ⊢ix lt-z dj
+      dix = ⊢kix lt-z dj
       tyB : (Ξ ▹ El (⌜Ctx⌝ (snd ix))) ⊢ty El B
-      tyB = ty-El (⊢dpay ⊢SI ⊢KD (⊢tel ⊢SI (telOK shok (⊢ix (lt-s lt-z) (⊢depth (⊢wk dix))))))
+      tyB = ty-El (⊢dpay ⊢KI ⊢KD (⊢tel ⊢KI (telOK shok (⊢kix (lt-s lt-z) (⊢kdepth (⊢wk dix))))))

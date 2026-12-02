@@ -31,7 +31,7 @@ module DirectedHoTT.Lib.SynUnq (𝒮 : Defs) (wf : WfK 𝒮) where
 
 
 
-open import DirectedHoTT.Prelude using ( _≡_; refl; sym; trans; cong; cong₂; subst; Σ; _,_; _×_; ⊥; ⊥-elim; _⊎_; inj₁; inj₂ )
+open import DirectedHoTT.Prelude using ( _≡_; refl; sym; trans; cong; cong₂; subst; Σ; _,_; _×_; ⊥; ⊥-elim; _⊎_; inj₁; inj₂; tt )
 open import Agda.Builtin.Nat using ( zero; suc; _+_ ) renaming ( Nat to ℕ )
 open import DirectedHoTT.Spec.Scope
 open import DirectedHoTT.Spec.Syntax
@@ -224,24 +224,26 @@ syn-unquote ok {d = d} {t = t} ng dt nrm = syn-unq ok (sz t) {d = d} ng ≤-refl
 -- 5. ★ Quotes are NORMAL: built from introduction forms only.
 ------------------------------------------------------------------------
 
+-- An introduction form is normal when its fields are: no kernel rule has an
+-- introduction form at its head (`λ ()`), and the generic `node-normal`
+-- covers every congruence at once.  (On the generic syntax a per-congruence
+-- enumeration would also owe the head and past-the-last-field cases.)
+pair-normal : {a b : RTm Θ} → IsNormal a → IsNormal b → IsNormal (pair a b)
+pair-normal na nb = RedK.node-normal (λ ()) (na , (nb , tt))
+
 tag-normal : (k : ℕ) → IsNormal (tag {Θ} k)
-tag-normal zero    ()
-tag-normal (suc k) (ξ-fsuc r) = tag-normal k r
+tag-normal zero    = RedK.node-normal (λ ()) tt
+tag-normal (suc k) = RedK.node-normal (λ ()) (tag-normal k , tt)
 
 num-normal : (m : ℕ) → IsNormal (num {Θ} m)
-num-normal zero    ()
-num-normal (suc m) (ξ-nsuc r) = num-normal m r
+num-normal zero    = RedK.node-normal (λ ()) tt
+num-normal (suc m) = RedK.node-normal (λ ()) (num-normal m , tt)
 
 ⌜⌝ˢ-normal : {sg : Sig n} (x : STm sg s d) → IsNormal (⌜ x ⌝ˢ {Θ})
 ⌜⌝ᵃ-normal : {sg : Sig n} {sh : Shape} (as : SArgs sg d sh) → IsNormal (⌜ as ⌝ᵃ {Θ})
-⌜⌝ˢ-normal (node {k = k} _ _ as) (ξ-con (ξ-pairˡ r)) = tag-normal k r
-⌜⌝ˢ-normal (node _ _ as) (ξ-con (ξ-pairʳ r)) = ⌜⌝ᵃ-normal as r
-⌜⌝ᵃ-normal s[] ()
-⌜⌝ᵃ-normal (s-rec t as) (ξ-pairˡ r) = ⌜⌝ˢ-normal t r
-⌜⌝ᵃ-normal (s-rec t as) (ξ-pairʳ r) = ⌜⌝ᵃ-normal as r
-⌜⌝ᵃ-normal (s-nat m as) (ξ-pairˡ r) = num-normal m r
-⌜⌝ᵃ-normal (s-nat m as) (ξ-pairʳ r) = ⌜⌝ᵃ-normal as r
-⌜⌝ᵃ-normal (s-cls t as) (ξ-pairˡ r) = ⌜⌝ˢ-normal t r
-⌜⌝ᵃ-normal (s-cls t as) (ξ-pairʳ r) = ⌜⌝ᵃ-normal as r
-⌜⌝ᵃ-normal (s-v i l) (ξ-pairˡ r) = tag-normal i r
-⌜⌝ᵃ-normal (s-v i l) (ξ-pairʳ ())
+⌜⌝ˢ-normal (node {k = k} _ _ as) = RedK.node-normal (λ ()) (pair-normal (tag-normal k) (⌜⌝ᵃ-normal as) , tt)
+⌜⌝ᵃ-normal s[]          = RedK.node-normal (λ ()) tt
+⌜⌝ᵃ-normal (s-rec t as) = pair-normal (⌜⌝ˢ-normal t) (⌜⌝ᵃ-normal as)
+⌜⌝ᵃ-normal (s-nat m as) = pair-normal (num-normal m) (⌜⌝ᵃ-normal as)
+⌜⌝ᵃ-normal (s-cls t as) = pair-normal (⌜⌝ˢ-normal t) (⌜⌝ᵃ-normal as)
+⌜⌝ᵃ-normal (s-v i l)    = pair-normal (tag-normal i) (RedK.node-normal (λ ()) tt)

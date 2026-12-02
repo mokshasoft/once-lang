@@ -38,7 +38,7 @@
 --
 -- ★ GENERIC SYNTAX (SPIKE-GENERIC-SYNTAX, branch spike-generic-syntax,
 --   2026-11-27): `RTy`/`RTm` are the two sorts of ONE binding signature,
---   `KSig` below, over `Spec/Bind`'s generic scoped syntax. Every former is a
+--   `KBSig` below, over `Spec/Bind`'s generic scoped syntax. Every former is a
 --   pattern synonym (implicit `{Γ}` included), so the API is unchanged.
 --   Renaming and substitution are the generic traversal at two kits, and
 --   the congruence, fusion and identity lemmas below are corollaries of the
@@ -143,15 +143,15 @@ kfields `⌜Fin⌝  = fld tm 0 ∷ []
 kfields `⌜Unit⌝ = []
 kfields `ref    = fnat ∷ []
 
-KSig : G.BSig
-KSig = record { Sort = Srt ; vsort = tm ; Con = KCon ; fields = kfields }
+KBSig : G.BSig
+KBSig = record { Sort = Srt ; vsort = tm ; Con = KCon ; fields = kfields }
 
 -- the syntax at the kernel's signature, applied ONCE
-module KS = G.Syn KSig
+module KS = G.Syn KBSig
 
 RTy RTm : Cx → Set
-RTy = G.Tm KSig ty
-RTm = G.Tm KSig tm
+RTy = G.Tm KBSig ty
+RTm = G.Tm KBSig tm
 
 -- ★ the formers, as pattern synonyms (they read, match and apply as the
 --   old constructors did, implicit scope included)
@@ -218,7 +218,7 @@ module RTy where
   pattern Fin {Γ} n = KS.node {Γ = Γ} `Fin (n ,ᵃ ∎ᵃ)
 
 -- the generic traversal, instantiated ONCE, here
-module KT = G.Trav KSig
+module KT = G.Trav KBSig
 
 private
   variable

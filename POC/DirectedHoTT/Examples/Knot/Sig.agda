@@ -20,8 +20,11 @@ open import Agda.Builtin.Nat using ( zero; suc ) renaming ( Nat to ℕ )
 open import DirectedHoTT.Spec.Scope
 open import DirectedHoTT.Spec.Syntax hiding ( Fin )
 open import DirectedHoTT.Spec.Typing 𝒮 (Defs.size 𝒮)
-open import DirectedHoTT.Lib.Sugar 𝒮 (Defs.size 𝒮) (Entries.okᵂ 𝒮 wf) using ( conₗ; lt-z; lt-s; _,ₚ_ )
+open import DirectedHoTT.Lib.Sugar 𝒮 (Defs.size 𝒮) (Entries.okᵂ 𝒮 wf) using ( conₗ; tag; Lt; lt-z; lt-s; _,ₚ_ )
 open import DirectedHoTT.Lib.Syn 𝒮 (Defs.size 𝒮) (Entries.okᵂ 𝒮 wf)
+open import DirectedHoTT.Lib.Sorted 𝒮 (Defs.size 𝒮) (Entries.okᵂ 𝒮 wf) using ( ⊢sortOf )
+open import DirectedHoTT.Lib.NatNum 𝒮 (Defs.size 𝒮) using ( num )
+import DirectedHoTT.Spec.Syntax as Sx
 
 ------------------------------------------------------------------------
 -- 1. ONE SHAPE PER CONSTRUCTOR.
@@ -364,6 +367,24 @@ K = SK KSig
 
 ⊢KD : {Γ : Ctx} → Γ ⊢ KD ∷ DescF (SI 2)
 ⊢KD = ⊢SD KOK
+
+-- ★ the Knot's INDEX type `SI 2` (sort, depth), typed with its ℕ PINNED: on
+--   the generic syntax every former is one constructor `KS.node`, so `num` is
+--   no longer constructor-headed and Agda cannot recover `2` from `num 2`
+--   (`num ?n = nsuc (num 1)` stays blocked).  Use sites cite these, never the
+--   bare `⊢SI`/`⊢ix`.
+⊢KI : {Γ : Ctx} → Γ ⊢ SI 2 ∷ U
+⊢KI = ⊢SI {n = 2}
+
+⊢kix : {Γ : Ctx} {s : ℕ} {d : RTm ⌊ Γ ⌋} → Lt s 2 → Γ ⊢ d ∷ El ⌜Nat⌝ → Γ ⊢ pair (tag s) d ∷ El (SI 2)
+⊢kix = ⊢ix {n = 2}
+
+-- an index's sort and depth
+⊢ksort : {Γ : Ctx} {i : RTm ⌊ Γ ⌋} → Γ ⊢ i ∷ El (SI 2) → Γ ⊢ fst i ∷ Sx.Fin (num 2)
+⊢ksort = ⊢sortOf {n = 2} {J = ⌜Nat⌝}
+
+⊢kdepth : {Γ : Ctx} {i : RTm ⌊ Γ ⌋} → Γ ⊢ i ∷ El (SI 2) → Γ ⊢ snd i ∷ El ⌜Nat⌝
+⊢kdepth = ⊢depth {n = 2}
 
 ------------------------------------------------------------------------
 -- 2. THE TERM FORMERS (typed by `Lib/Syn.⊢conSyn`).

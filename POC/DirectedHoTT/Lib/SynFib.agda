@@ -437,7 +437,7 @@ module Fib {sg : Sig n} (ok : SigOK n sg)
           app D i ⟶* dσ (⌜Fin⌝ (num 1)) (selF (C ∷ [])) → Ξ ⊢ C ∷ Desc I → Ξ ⊢ p ∷ El (dpay I D C) → Ξ ⊢ conₗ 0 p ∷ IMu I D i
 ⊢conRow {Ξ} {I} {D} {i} {C} {p} dI dD di r dC dp =
   ⊢con-fib dI dD di r
-    (⊢pay-σ dI dD (⊢selF dI (dC ∷ᵈ []ᵈ)) (⊢conv (⊢tag lt-z) (csymᵀ (credᵀ El-⌜Fin⌝)))
+    (⊢pay-σ dI dD (⊢selF dI (dC ∷ᵈ []ᵈ)) (⊢conv (⊢tag {n = 1} lt-z) (csymᵀ (credᵀ El-⌜Fin⌝)))
             (⊢conv dp (csymᵀ (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ (selF-β {Cs = C ∷ []} nth-z)))))))
 
 

@@ -231,17 +231,19 @@ opaque
 -- 3. ★ THE COMPOSITE CODES a row's index cites.
 ------------------------------------------------------------------------
 
--- reduction in a node's i-th field
-node-1 : {k : ℕ} {a a' r : RTm Θ} → a ⟶* a' → conₗ k (a ,ₚ r) ⟶* conₗ k (a' ,ₚ r)
+-- reduction in a node's i-th field.  Stated over the node's HEAD `h` (a
+-- variable), not `conₗ k`: on the generic syntax `tag` does not invert, so a
+-- `k` read off `tag k` stays unsolved — and the congruence never needed it.
+node-1 : {h a a' r : RTm Θ} → a ⟶* a' → con (pair h (a ,ₚ r)) ⟶* con (pair h (a' ,ₚ r))
 node-1 r = ⟶*-con (⟶*-pairʳ (⟶*-pairˡ r))
 
-node-2 : {k : ℕ} {a b b' r : RTm Θ} → b ⟶* b' → conₗ k (a ,ₚ b ,ₚ r) ⟶* conₗ k (a ,ₚ b' ,ₚ r)
+node-2 : {h a b b' r : RTm Θ} → b ⟶* b' → con (pair h (a ,ₚ b ,ₚ r)) ⟶* con (pair h (a ,ₚ b' ,ₚ r))
 node-2 r = ⟶*-con (⟶*-pairʳ (⟶*-pairʳ (⟶*-pairˡ r)))
 
-node-3 : {k : ℕ} {a b c c' r : RTm Θ} → c ⟶* c' → conₗ k (a ,ₚ b ,ₚ c ,ₚ r) ⟶* conₗ k (a ,ₚ b ,ₚ c' ,ₚ r)
+node-3 : {h a b c c' r : RTm Θ} → c ⟶* c' → con (pair h (a ,ₚ b ,ₚ c ,ₚ r)) ⟶* con (pair h (a ,ₚ b ,ₚ c' ,ₚ r))
 node-3 r = ⟶*-con (⟶*-pairʳ (⟶*-pairʳ (⟶*-pairʳ (⟶*-pairˡ r))))
 
-node-4 : {k : ℕ} {a b c d d' r : RTm Θ} → d ⟶* d' → conₗ k (a ,ₚ b ,ₚ c ,ₚ d ,ₚ r) ⟶* conₗ k (a ,ₚ b ,ₚ c ,ₚ d' ,ₚ r)
+node-4 : {h a b c d d' r : RTm Θ} → d ⟶* d' → con (pair h (a ,ₚ b ,ₚ c ,ₚ d ,ₚ r)) ⟶* con (pair h (a ,ₚ b ,ₚ c ,ₚ d' ,ₚ r))
 node-4 r = ⟶*-con (⟶*-pairʳ (⟶*-pairʳ (⟶*-pairʳ (⟶*-pairʳ (⟶*-pairˡ r)))))
 
 opaque
@@ -268,7 +270,7 @@ opaque
       wD = KR.wk 1 j (quoteTm D)
       wwD' = KR.wk 1 (nsuc j) wD
       wwD : wwD' ⟶* quoteTm (renTm vs (renTm vs D))
-      wwD = ⟶*-trans (TRR.trav-t-mono (wk-agree-tm D)) (wk-agree-tm (renTm vs D))
+      wwD = ⟶*-trans (TRR.trav-t-mono {s = 1} (wk-agree-tm D)) (wk-agree-tm (renTm vs D))
       A2r : kEl (kdpay (KR.wk 1 j (quoteTm I)) wD (kapp wD v0))
             ⟶* quoteTy (El (dpay (renTm vs I) (renTm vs D) (app (renTm vs D) v₀)))
       A2r = node-1 (⟶*-trans (node-1 (wk-agree-tm I)) (⟶*-trans (node-2 (wk-agree-tm D)) (node-3 (node-1 (wk-agree-tm D)))))

@@ -189,7 +189,7 @@ okT⊢tyPi⁽0⁾ : {Ξ : Ctx} {J G F0 F1 : RTm ⌊ Ξ ⌋} → Ξ ⊢ J ∷ El 
 okT⊢tyPi⁽0⁾ {Ξ} {J} {G} {F0} {F1} dJ dG dF0 dF1 = (okT⊢tyPiI {_} {J} {G} {F0} {F1} dJ dG dF0 dF1)
 
 okT⊢tyPi : {Ξ : Ctx} {qs j p c : RTm ⌊ Ξ ⌋} → Ξ ⊢ qs ∷ El ⌜TSig⌝ → Ξ ⊢ j ∷ El ⌜Nat⌝ → Ξ ⊢ p ∷ PayV sh-kPi ((tag 0) ,ₚ j) (SI 2) (SD KSig) → Ξ ⊢ c ∷ El (CTat ((tag 0) ,ₚ j)) → TelOK Ξ JT (T⊢tyPi qs j p c)
-okT⊢tyPi {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢tyPi⁽0⁾ {_} {j} {(fst c)} {(fst p)} {(fst (snd p))} dj (⊢ctxOf dc) (⊢atDepthSK {sg = KSig} {a = tag 0} {j = j} {s = 0} {k = 0} (⊢recFst {s = 0} {k = 0} {sh = (rec 0 1 ∷ʰ []ʰ)} dp)) (⊢atDepthSK {sg = KSig} {a = tag 0} {j = j} {s = 0} {k = 1} (⊢recFst {s = 0} {k = 1} {sh = ([]ʰ)} (⊢recSnd {s = 0} {k = 0} {sh = (rec 0 1 ∷ʰ []ʰ)} dp))))
+okT⊢tyPi {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢tyPi⁽0⁾ {_} {j} {(fst c)} {(fst p)} {(fst (snd p))} dj (⊢ctxOf {s = 0} dc) (⊢atDepthSK {sg = KSig} {a = tag 0} {j = j} {s = 0} {k = 0} (⊢recFst {s = 0} {k = 0} {sh = (rec 0 1 ∷ʰ []ʰ)} dp)) (⊢atDepthSK {sg = KSig} {a = tag 0} {j = j} {s = 0} {k = 1} (⊢recFst {s = 0} {k = 1} {sh = ([]ʰ)} (⊢recSnd {s = 0} {k = 0} {sh = (rec 0 1 ∷ʰ []ʰ)} dp))))
 
 r⊢tyPi : Row
 r⊢tyPi = record { R = λ qs j p c → rows (⌜ T⊢tyPi qs j p c ⌝ᵗ ∷ []) ; R-sub = λ σ qs j p c → trans (rows-sub' σ (⌜ T⊢tyPi qs j p c ⌝ᵗ ∷ [])) (cong (λ X → rows (X ∷ [])) {x = subTm σ (⌜ T⊢tyPi qs j p c ⌝ᵗ)} {y = ⌜ T⊢tyPi (subTm σ qs) (subTm σ j) (subTm σ p) (subTm σ c) ⌝ᵗ} (T⊢tyPi-law σ qs j p c)) }
@@ -236,7 +236,7 @@ okT⊢tySg⁽0⁾ : {Ξ : Ctx} {J G F0 F1 : RTm ⌊ Ξ ⌋} → Ξ ⊢ J ∷ El 
 okT⊢tySg⁽0⁾ {Ξ} {J} {G} {F0} {F1} dJ dG dF0 dF1 = (okT⊢tySgI {_} {J} {G} {F0} {F1} dJ dG dF0 dF1)
 
 okT⊢tySg : {Ξ : Ctx} {qs j p c : RTm ⌊ Ξ ⌋} → Ξ ⊢ qs ∷ El ⌜TSig⌝ → Ξ ⊢ j ∷ El ⌜Nat⌝ → Ξ ⊢ p ∷ PayV sh-kSg ((tag 0) ,ₚ j) (SI 2) (SD KSig) → Ξ ⊢ c ∷ El (CTat ((tag 0) ,ₚ j)) → TelOK Ξ JT (T⊢tySg qs j p c)
-okT⊢tySg {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢tySg⁽0⁾ {_} {j} {(fst c)} {(fst p)} {(fst (snd p))} dj (⊢ctxOf dc) (⊢atDepthSK {sg = KSig} {a = tag 0} {j = j} {s = 0} {k = 0} (⊢recFst {s = 0} {k = 0} {sh = (rec 0 1 ∷ʰ []ʰ)} dp)) (⊢atDepthSK {sg = KSig} {a = tag 0} {j = j} {s = 0} {k = 1} (⊢recFst {s = 0} {k = 1} {sh = ([]ʰ)} (⊢recSnd {s = 0} {k = 0} {sh = (rec 0 1 ∷ʰ []ʰ)} dp))))
+okT⊢tySg {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢tySg⁽0⁾ {_} {j} {(fst c)} {(fst p)} {(fst (snd p))} dj (⊢ctxOf {s = 0} dc) (⊢atDepthSK {sg = KSig} {a = tag 0} {j = j} {s = 0} {k = 0} (⊢recFst {s = 0} {k = 0} {sh = (rec 0 1 ∷ʰ []ʰ)} dp)) (⊢atDepthSK {sg = KSig} {a = tag 0} {j = j} {s = 0} {k = 1} (⊢recFst {s = 0} {k = 1} {sh = ([]ʰ)} (⊢recSnd {s = 0} {k = 0} {sh = (rec 0 1 ∷ʰ []ʰ)} dp))))
 
 r⊢tySg : Row
 r⊢tySg = record { R = λ qs j p c → rows (⌜ T⊢tySg qs j p c ⌝ᵗ ∷ []) ; R-sub = λ σ qs j p c → trans (rows-sub' σ (⌜ T⊢tySg qs j p c ⌝ᵗ ∷ [])) (cong (λ X → rows (X ∷ [])) {x = subTm σ (⌜ T⊢tySg qs j p c ⌝ᵗ)} {y = ⌜ T⊢tySg (subTm σ qs) (subTm σ j) (subTm σ p) (subTm σ c) ⌝ᵗ} (T⊢tySg-law σ qs j p c)) }
@@ -283,7 +283,7 @@ okT⊢tyEl⁽0⁾ : {Ξ : Ctx} {J G F0 : RTm ⌊ Ξ ⌋} → Ξ ⊢ J ∷ El ⌜
 okT⊢tyEl⁽0⁾ {Ξ} {J} {G} {F0} dJ dG dF0 = (okT⊢tyElI {_} {J} {G} {F0} dJ dG dF0)
 
 okT⊢tyEl : {Ξ : Ctx} {qs j p c : RTm ⌊ Ξ ⌋} → Ξ ⊢ qs ∷ El ⌜TSig⌝ → Ξ ⊢ j ∷ El ⌜Nat⌝ → Ξ ⊢ p ∷ PayV sh-kEl ((tag 0) ,ₚ j) (SI 2) (SD KSig) → Ξ ⊢ c ∷ El (CTat ((tag 0) ,ₚ j)) → TelOK Ξ JT (T⊢tyEl qs j p c)
-okT⊢tyEl {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢tyEl⁽0⁾ {_} {j} {(fst c)} {(fst p)} dj (⊢ctxOf dc) (⊢atDepthSK {sg = KSig} {a = tag 0} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = ([]ʰ)} dp)))
+okT⊢tyEl {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢tyEl⁽0⁾ {_} {j} {(fst c)} {(fst p)} dj (⊢ctxOf {s = 0} dc) (⊢atDepthSK {sg = KSig} {a = tag 0} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = ([]ʰ)} dp)))
 
 r⊢tyEl : Row
 r⊢tyEl = record { R = λ qs j p c → rows (⌜ T⊢tyEl qs j p c ⌝ᵗ ∷ []) ; R-sub = λ σ qs j p c → trans (rows-sub' σ (⌜ T⊢tyEl qs j p c ⌝ᵗ ∷ [])) (cong (λ X → rows (X ∷ [])) {x = subTm σ (⌜ T⊢tyEl qs j p c ⌝ᵗ)} {y = ⌜ T⊢tyEl (subTm σ qs) (subTm σ j) (subTm σ p) (subTm σ c) ⌝ᵗ} (T⊢tyEl-law σ qs j p c)) }
@@ -330,7 +330,7 @@ okT⊢tyHom⁽0⁾ : {Ξ : Ctx} {J G F0 F1 F2 : RTm ⌊ Ξ ⌋} → Ξ ⊢ J ∷
 okT⊢tyHom⁽0⁾ {Ξ} {J} {G} {F0} {F1} {F2} dJ dG dF0 dF1 dF2 = (okT⊢tyHomI {_} {J} {G} {F0} {F1} {F2} dJ dG dF0 dF1 dF2)
 
 okT⊢tyHom : {Ξ : Ctx} {qs j p c : RTm ⌊ Ξ ⌋} → Ξ ⊢ qs ∷ El ⌜TSig⌝ → Ξ ⊢ j ∷ El ⌜Nat⌝ → Ξ ⊢ p ∷ PayV sh-kHom ((tag 0) ,ₚ j) (SI 2) (SD KSig) → Ξ ⊢ c ∷ El (CTat ((tag 0) ,ₚ j)) → TelOK Ξ JT (T⊢tyHom qs j p c)
-okT⊢tyHom {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢tyHom⁽0⁾ {_} {j} {(fst c)} {(fst p)} {(fst (snd p))} {(fst (snd (snd p)))} dj (⊢ctxOf dc) (⊢atDepthSK {sg = KSig} {a = tag 0} {j = j} {s = 0} {k = 0} (⊢recFst {s = 0} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp)) (⊢atDepthSK {sg = KSig} {a = tag 0} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 0} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp))) (⊢atDepthSK {sg = KSig} {a = tag 0} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = ([]ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 0} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp)))))
+okT⊢tyHom {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢tyHom⁽0⁾ {_} {j} {(fst c)} {(fst p)} {(fst (snd p))} {(fst (snd (snd p)))} dj (⊢ctxOf {s = 0} dc) (⊢atDepthSK {sg = KSig} {a = tag 0} {j = j} {s = 0} {k = 0} (⊢recFst {s = 0} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp)) (⊢atDepthSK {sg = KSig} {a = tag 0} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 0} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp))) (⊢atDepthSK {sg = KSig} {a = tag 0} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = ([]ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 0} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp)))))
 
 r⊢tyHom : Row
 r⊢tyHom = record { R = λ qs j p c → rows (⌜ T⊢tyHom qs j p c ⌝ᵗ ∷ []) ; R-sub = λ σ qs j p c → trans (rows-sub' σ (⌜ T⊢tyHom qs j p c ⌝ᵗ ∷ [])) (cong (λ X → rows (X ∷ [])) {x = subTm σ (⌜ T⊢tyHom qs j p c ⌝ᵗ)} {y = ⌜ T⊢tyHom (subTm σ qs) (subTm σ j) (subTm σ p) (subTm σ c) ⌝ᵗ} (T⊢tyHom-law σ qs j p c)) }
@@ -471,7 +471,7 @@ okT⊢tyId⁽0⁾ : {Ξ : Ctx} {J G F0 F1 F2 : RTm ⌊ Ξ ⌋} → Ξ ⊢ J ∷ 
 okT⊢tyId⁽0⁾ {Ξ} {J} {G} {F0} {F1} {F2} dJ dG dF0 dF1 dF2 = (okT⊢tyIdI {_} {J} {G} {F0} {F1} {F2} dJ dG dF0 dF1 dF2)
 
 okT⊢tyId : {Ξ : Ctx} {qs j p c : RTm ⌊ Ξ ⌋} → Ξ ⊢ qs ∷ El ⌜TSig⌝ → Ξ ⊢ j ∷ El ⌜Nat⌝ → Ξ ⊢ p ∷ PayV sh-kId ((tag 0) ,ₚ j) (SI 2) (SD KSig) → Ξ ⊢ c ∷ El (CTat ((tag 0) ,ₚ j)) → TelOK Ξ JT (T⊢tyId qs j p c)
-okT⊢tyId {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢tyId⁽0⁾ {_} {j} {(fst c)} {(fst p)} {(fst (snd p))} {(fst (snd (snd p)))} dj (⊢ctxOf dc) (⊢atDepthSK {sg = KSig} {a = tag 0} {j = j} {s = 0} {k = 0} (⊢recFst {s = 0} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp)) (⊢atDepthSK {sg = KSig} {a = tag 0} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 0} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp))) (⊢atDepthSK {sg = KSig} {a = tag 0} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = ([]ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 0} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp)))))
+okT⊢tyId {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢tyId⁽0⁾ {_} {j} {(fst c)} {(fst p)} {(fst (snd p))} {(fst (snd (snd p)))} dj (⊢ctxOf {s = 0} dc) (⊢atDepthSK {sg = KSig} {a = tag 0} {j = j} {s = 0} {k = 0} (⊢recFst {s = 0} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp)) (⊢atDepthSK {sg = KSig} {a = tag 0} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 0} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp))) (⊢atDepthSK {sg = KSig} {a = tag 0} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = ([]ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 0} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp)))))
 
 r⊢tyId : Row
 r⊢tyId = record { R = λ qs j p c → rows (⌜ T⊢tyId qs j p c ⌝ᵗ ∷ []) ; R-sub = λ σ qs j p c → trans (rows-sub' σ (⌜ T⊢tyId qs j p c ⌝ᵗ ∷ [])) (cong (λ X → rows (X ∷ [])) {x = subTm σ (⌜ T⊢tyId qs j p c ⌝ᵗ)} {y = ⌜ T⊢tyId (subTm σ qs) (subTm σ j) (subTm σ p) (subTm σ c) ⌝ᵗ} (T⊢tyId-law σ qs j p c)) }
@@ -518,7 +518,7 @@ okT⊢tyIMu⁽0⁾ : {Ξ : Ctx} {J G F0 F1 F2 : RTm ⌊ Ξ ⌋} → Ξ ⊢ J ∷
 okT⊢tyIMu⁽0⁾ {Ξ} {J} {G} {F0} {F1} {F2} dJ dG dF0 dF1 dF2 = (okT⊢tyIMuI {_} {J} {G} {F0} {F1} {F2} dJ dG dF0 dF1 dF2)
 
 okT⊢tyIMu : {Ξ : Ctx} {qs j p c : RTm ⌊ Ξ ⌋} → Ξ ⊢ qs ∷ El ⌜TSig⌝ → Ξ ⊢ j ∷ El ⌜Nat⌝ → Ξ ⊢ p ∷ PayV sh-kIMu ((tag 0) ,ₚ j) (SI 2) (SD KSig) → Ξ ⊢ c ∷ El (CTat ((tag 0) ,ₚ j)) → TelOK Ξ JT (T⊢tyIMu qs j p c)
-okT⊢tyIMu {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢tyIMu⁽0⁾ {_} {j} {(fst c)} {(fst p)} {(fst (snd p))} {(fst (snd (snd p)))} dj (⊢ctxOf dc) (⊢atDepthSK {sg = KSig} {a = tag 0} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp)) (⊢atDepthSK {sg = KSig} {a = tag 0} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp))) (⊢atDepthSK {sg = KSig} {a = tag 0} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = ([]ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp)))))
+okT⊢tyIMu {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢tyIMu⁽0⁾ {_} {j} {(fst c)} {(fst p)} {(fst (snd p))} {(fst (snd (snd p)))} dj (⊢ctxOf {s = 0} dc) (⊢atDepthSK {sg = KSig} {a = tag 0} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp)) (⊢atDepthSK {sg = KSig} {a = tag 0} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp))) (⊢atDepthSK {sg = KSig} {a = tag 0} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = ([]ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp)))))
 
 r⊢tyIMu : Row
 r⊢tyIMu = record { R = λ qs j p c → rows (⌜ T⊢tyIMu qs j p c ⌝ᵗ ∷ []) ; R-sub = λ σ qs j p c → trans (rows-sub' σ (⌜ T⊢tyIMu qs j p c ⌝ᵗ ∷ [])) (cong (λ X → rows (X ∷ [])) {x = subTm σ (⌜ T⊢tyIMu qs j p c ⌝ᵗ)} {y = ⌜ T⊢tyIMu (subTm σ qs) (subTm σ j) (subTm σ p) (subTm σ c) ⌝ᵗ} (T⊢tyIMu-law σ qs j p c)) }
@@ -565,7 +565,7 @@ okT⊢tyDesc⁽0⁾ : {Ξ : Ctx} {J G F0 : RTm ⌊ Ξ ⌋} → Ξ ⊢ J ∷ El �
 okT⊢tyDesc⁽0⁾ {Ξ} {J} {G} {F0} dJ dG dF0 = (okT⊢tyDescI {_} {J} {G} {F0} dJ dG dF0)
 
 okT⊢tyDesc : {Ξ : Ctx} {qs j p c : RTm ⌊ Ξ ⌋} → Ξ ⊢ qs ∷ El ⌜TSig⌝ → Ξ ⊢ j ∷ El ⌜Nat⌝ → Ξ ⊢ p ∷ PayV sh-kDesc ((tag 0) ,ₚ j) (SI 2) (SD KSig) → Ξ ⊢ c ∷ El (CTat ((tag 0) ,ₚ j)) → TelOK Ξ JT (T⊢tyDesc qs j p c)
-okT⊢tyDesc {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢tyDesc⁽0⁾ {_} {j} {(fst c)} {(fst p)} dj (⊢ctxOf dc) (⊢atDepthSK {sg = KSig} {a = tag 0} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = ([]ʰ)} dp)))
+okT⊢tyDesc {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢tyDesc⁽0⁾ {_} {j} {(fst c)} {(fst p)} dj (⊢ctxOf {s = 0} dc) (⊢atDepthSK {sg = KSig} {a = tag 0} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = ([]ʰ)} dp)))
 
 r⊢tyDesc : Row
 r⊢tyDesc = record { R = λ qs j p c → rows (⌜ T⊢tyDesc qs j p c ⌝ᵗ ∷ []) ; R-sub = λ σ qs j p c → trans (rows-sub' σ (⌜ T⊢tyDesc qs j p c ⌝ᵗ ∷ [])) (cong (λ X → rows (X ∷ [])) {x = subTm σ (⌜ T⊢tyDesc qs j p c ⌝ᵗ)} {y = ⌜ T⊢tyDesc (subTm σ qs) (subTm σ j) (subTm σ p) (subTm σ c) ⌝ᵗ} (T⊢tyDesc-law σ qs j p c)) }
@@ -646,7 +646,7 @@ okT⊢tyDIh⁽0⁾ : {Ξ : Ctx} {J G F0 F1 F2 F3 : RTm ⌊ Ξ ⌋} → Ξ ⊢ J 
 okT⊢tyDIh⁽0⁾ {Ξ} {J} {G} {F0} {F1} {F2} {F3} dJ dG dF0 dF1 dF2 dF3 = okσJ (okC⊢tyDIh_0I {_} {J} dJ) (okT⊢tyDIh⁽1⁾ {_} {(w1 J)} {(w1 G)} {(w1 F0)} {(w1 F1)} {(w1 F2)} {(w1 F3)} {v₀} (wkN {t = J} dJ) (wkG {d = J} {g = G} dG) (wkK {s = 1} {d = J} {t = F0} dF0) (wkK {s = 0} {d = (nsuc (nsuc J))} {t = F1} dF1) (wkK {s = 1} {d = J} {t = F2} dF2) (wkK {s = 1} {d = J} {t = F3} dF3) (hereTm {m = J}))
 
 okT⊢tyDIh : {Ξ : Ctx} {qs j p c : RTm ⌊ Ξ ⌋} → Ξ ⊢ qs ∷ El ⌜TSig⌝ → Ξ ⊢ j ∷ El ⌜Nat⌝ → Ξ ⊢ p ∷ PayV sh-kDIh ((tag 0) ,ₚ j) (SI 2) (SD KSig) → Ξ ⊢ c ∷ El (CTat ((tag 0) ,ₚ j)) → TelOK Ξ JT (T⊢tyDIh qs j p c)
-okT⊢tyDIh {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢tyDIh⁽0⁾ {_} {j} {(fst c)} {(fst p)} {(fst (snd p))} {(fst (snd (snd p)))} {(fst (snd (snd (snd p))))} dj (⊢ctxOf dc) (⊢atDepthSK {sg = KSig} {a = tag 0} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 0 2 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp)) (⊢atDepthSK {sg = KSig} {a = tag 0} {j = j} {s = 0} {k = 2} (⊢recFst {s = 0} {k = 2} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 0 2 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp))) (⊢atDepthSK {sg = KSig} {a = tag 0} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 0} {k = 2} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 0 2 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp)))) (⊢atDepthSK {sg = KSig} {a = tag 0} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = ([]ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 0} {k = 2} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 0 2 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp))))))
+okT⊢tyDIh {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢tyDIh⁽0⁾ {_} {j} {(fst c)} {(fst p)} {(fst (snd p))} {(fst (snd (snd p)))} {(fst (snd (snd (snd p))))} dj (⊢ctxOf {s = 0} dc) (⊢atDepthSK {sg = KSig} {a = tag 0} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 0 2 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp)) (⊢atDepthSK {sg = KSig} {a = tag 0} {j = j} {s = 0} {k = 2} (⊢recFst {s = 0} {k = 2} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 0 2 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp))) (⊢atDepthSK {sg = KSig} {a = tag 0} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 0} {k = 2} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 0 2 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp)))) (⊢atDepthSK {sg = KSig} {a = tag 0} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = ([]ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 0} {k = 2} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 0 2 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp))))))
 
 r⊢tyDIh : Row
 r⊢tyDIh = record { R = λ qs j p c → rows (⌜ T⊢tyDIh qs j p c ⌝ᵗ ∷ []) ; R-sub = λ σ qs j p c → trans (rows-sub' σ (⌜ T⊢tyDIh qs j p c ⌝ᵗ ∷ [])) (cong (λ X → rows (X ∷ [])) {x = subTm σ (⌜ T⊢tyDIh qs j p c ⌝ᵗ)} {y = ⌜ T⊢tyDIh (subTm σ qs) (subTm σ j) (subTm σ p) (subTm σ c) ⌝ᵗ} (T⊢tyDIh-law σ qs j p c)) }
@@ -693,7 +693,7 @@ okT⊢tyFin⁽0⁾ : {Ξ : Ctx} {J G F0 : RTm ⌊ Ξ ⌋} → Ξ ⊢ J ∷ El �
 okT⊢tyFin⁽0⁾ {Ξ} {J} {G} {F0} dJ dG dF0 = (okT⊢tyFinI {_} {J} {G} {F0} dJ dG dF0)
 
 okT⊢tyFin : {Ξ : Ctx} {qs j p c : RTm ⌊ Ξ ⌋} → Ξ ⊢ qs ∷ El ⌜TSig⌝ → Ξ ⊢ j ∷ El ⌜Nat⌝ → Ξ ⊢ p ∷ PayV sh-kFin ((tag 0) ,ₚ j) (SI 2) (SD KSig) → Ξ ⊢ c ∷ El (CTat ((tag 0) ,ₚ j)) → TelOK Ξ JT (T⊢tyFin qs j p c)
-okT⊢tyFin {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢tyFin⁽0⁾ {_} {j} {(fst c)} {(fst p)} dj (⊢ctxOf dc) (⊢atDepthSK {sg = KSig} {a = tag 0} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = ([]ʰ)} dp)))
+okT⊢tyFin {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢tyFin⁽0⁾ {_} {j} {(fst c)} {(fst p)} dj (⊢ctxOf {s = 0} dc) (⊢atDepthSK {sg = KSig} {a = tag 0} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = ([]ʰ)} dp)))
 
 r⊢tyFin : Row
 r⊢tyFin = record { R = λ qs j p c → rows (⌜ T⊢tyFin qs j p c ⌝ᵗ ∷ []) ; R-sub = λ σ qs j p c → trans (rows-sub' σ (⌜ T⊢tyFin qs j p c ⌝ᵗ ∷ [])) (cong (λ X → rows (X ∷ [])) {x = subTm σ (⌜ T⊢tyFin qs j p c ⌝ᵗ)} {y = ⌜ T⊢tyFin (subTm σ qs) (subTm σ j) (subTm σ p) (subTm σ c) ⌝ᵗ} (T⊢tyFin-law σ qs j p c)) }
@@ -774,7 +774,7 @@ okT⊢var⁽0⁾ : {Ξ : Ctx} {J G X F0 : RTm ⌊ Ξ ⌋} → Ξ ⊢ J ∷ El �
 okT⊢var⁽0⁾ {Ξ} {J} {G} {X} {F0} dJ dG dX dF0 = okσJ (okC⊢var_0I {_} {J} {G} {X} {F0} dJ dG dX dF0) (okT⊢var⁽1⁾ {_} {(w1 J)} {(w1 G)} {(w1 X)} {(w1 F0)} {v₀} )
 
 okT⊢var : {Ξ : Ctx} {qs j p c : RTm ⌊ Ξ ⌋} → Ξ ⊢ qs ∷ El ⌜TSig⌝ → Ξ ⊢ j ∷ El ⌜Nat⌝ → Ξ ⊢ p ∷ PayV sh-kvar ((tag 1) ,ₚ j) (SI 2) (SD KSig) → Ξ ⊢ c ∷ El (CTat ((tag 1) ,ₚ j)) → TelOK Ξ JT (T⊢var qs j p c)
-okT⊢var {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢var⁽0⁾ {_} {j} {(fst c)} {(snd c)} {(fst p)} dj (⊢ctxOf dc) (⊢tyOf dc) (⊢varOf {j = j} dp))
+okT⊢var {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢var⁽0⁾ {_} {j} {(fst c)} {(snd c)} {(fst p)} dj (⊢ctxOf {s = 1} dc) (⊢tyOf dc) (⊢varOf {j = j} dp))
 
 r⊢var : Row
 r⊢var = record { R = λ qs j p c → rows (⌜ T⊢var qs j p c ⌝ᵗ ∷ ⌜ TCVat 0 qs j p c ⌝ᵗ ∷ [])
@@ -943,7 +943,7 @@ okT⊢app⁽0⁾ : {Ξ : Ctx} {J G X F0 F1 : RTm ⌊ Ξ ⌋} → Ξ ⊢ J ∷ El
 okT⊢app⁽0⁾ {Ξ} {J} {G} {X} {F0} {F1} dJ dG dX dF0 dF1 = okσJ (okC⊢app_0I {_} {J} dJ) (okT⊢app⁽1⁾ {_} {(w1 J)} {(w1 G)} {(w1 X)} {(w1 F0)} {(w1 F1)} {v₀} (wkN {t = J} dJ) (wkG {d = J} {g = G} dG) (wkK {s = 0} {d = J} {t = X} dX) (wkK {s = 1} {d = J} {t = F0} dF0) (wkK {s = 1} {d = J} {t = F1} dF1) (hereTy {m = J}))
 
 okT⊢app : {Ξ : Ctx} {qs j p c : RTm ⌊ Ξ ⌋} → Ξ ⊢ qs ∷ El ⌜TSig⌝ → Ξ ⊢ j ∷ El ⌜Nat⌝ → Ξ ⊢ p ∷ PayV sh-kapp ((tag 1) ,ₚ j) (SI 2) (SD KSig) → Ξ ⊢ c ∷ El (CTat ((tag 1) ,ₚ j)) → TelOK Ξ JT (T⊢app qs j p c)
-okT⊢app {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢app⁽0⁾ {_} {j} {(fst c)} {(snd c)} {(fst p)} {(fst (snd p))} dj (⊢ctxOf dc) (⊢tyOf dc) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} dp)) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = ([]ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} dp))))
+okT⊢app {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢app⁽0⁾ {_} {j} {(fst c)} {(snd c)} {(fst p)} {(fst (snd p))} dj (⊢ctxOf {s = 1} dc) (⊢tyOf dc) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} dp)) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = ([]ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} dp))))
 
 r⊢app : Row
 r⊢app = record { R = λ qs j p c → rows (⌜ T⊢app qs j p c ⌝ᵗ ∷ ⌜ TCVat 2 qs j p c ⌝ᵗ ∷ [])
@@ -1044,7 +1044,7 @@ okT⊢absurd⁽0⁾ : {Ξ : Ctx} {J G X F0 F1 : RTm ⌊ Ξ ⌋} → Ξ ⊢ J ∷
 okT⊢absurd⁽0⁾ {Ξ} {J} {G} {X} {F0} {F1} dJ dG dX dF0 dF1 = (okT⊢absurdI {_} {J} {G} {X} {F0} {F1} dJ dG dX dF0 dF1)
 
 okT⊢absurd : {Ξ : Ctx} {qs j p c : RTm ⌊ Ξ ⌋} → Ξ ⊢ qs ∷ El ⌜TSig⌝ → Ξ ⊢ j ∷ El ⌜Nat⌝ → Ξ ⊢ p ∷ PayV sh-kabsurd ((tag 1) ,ₚ j) (SI 2) (SD KSig) → Ξ ⊢ c ∷ El (CTat ((tag 1) ,ₚ j)) → TelOK Ξ JT (T⊢absurd qs j p c)
-okT⊢absurd {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢absurd⁽0⁾ {_} {j} {(fst c)} {(snd c)} {(fst p)} {(fst (snd p))} dj (⊢ctxOf dc) (⊢tyOf dc) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} dp)) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = ([]ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} dp))))
+okT⊢absurd {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢absurd⁽0⁾ {_} {j} {(fst c)} {(snd c)} {(fst p)} {(fst (snd p))} dj (⊢ctxOf {s = 1} dc) (⊢tyOf dc) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} dp)) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = ([]ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} dp))))
 
 r⊢absurd : Row
 r⊢absurd = record { R = λ qs j p c → rows (⌜ T⊢absurd qs j p c ⌝ᵗ ∷ ⌜ TCVat 4 qs j p c ⌝ᵗ ∷ [])
@@ -1092,7 +1092,7 @@ okT⊢ordtr⁽0⁾ : {Ξ : Ctx} {J G X F0 F1 F2 F3 F4 : RTm ⌊ Ξ ⌋} → Ξ �
 okT⊢ordtr⁽0⁾ {Ξ} {J} {G} {X} {F0} {F1} {F2} {F3} {F4} dJ dG dX dF0 dF1 dF2 dF3 dF4 = (okT⊢ordtrI {_} {J} {G} {X} {F0} {F1} {F2} {F3} {F4} dJ dG dX dF0 dF1 dF2 dF3 dF4)
 
 okT⊢ordtr : {Ξ : Ctx} {qs j p c : RTm ⌊ Ξ ⌋} → Ξ ⊢ qs ∷ El ⌜TSig⌝ → Ξ ⊢ j ∷ El ⌜Nat⌝ → Ξ ⊢ p ∷ PayV sh-kordtr ((tag 1) ,ₚ j) (SI 2) (SD KSig) → Ξ ⊢ c ∷ El (CTat ((tag 1) ,ₚ j)) → TelOK Ξ JT (T⊢ordtr qs j p c)
-okT⊢ordtr {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢ordtr⁽0⁾ {_} {j} {(fst c)} {(snd c)} {(fst p)} {(fst (snd p))} {(fst (snd (snd p)))} {(fst (snd (snd (snd p))))} {(fst (snd (snd (snd (snd p)))))} dj (⊢ctxOf dc) (⊢tyOf dc) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp)) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp))) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp)))) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp))))) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = ([]ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp)))))))
+okT⊢ordtr {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢ordtr⁽0⁾ {_} {j} {(fst c)} {(snd c)} {(fst p)} {(fst (snd p))} {(fst (snd (snd p)))} {(fst (snd (snd (snd p))))} {(fst (snd (snd (snd (snd p)))))} dj (⊢ctxOf {s = 1} dc) (⊢tyOf dc) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp)) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp))) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp)))) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp))))) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = ([]ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp)))))))
 
 r⊢ordtr : Row
 r⊢ordtr = record { R = λ qs j p c → rows (⌜ T⊢ordtr qs j p c ⌝ᵗ ∷ ⌜ TCVat 5 qs j p c ⌝ᵗ ∷ [])
@@ -1174,7 +1174,7 @@ okT⊢fst⁽0⁾ : {Ξ : Ctx} {J G X F0 : RTm ⌊ Ξ ⌋} → Ξ ⊢ J ∷ El �
 okT⊢fst⁽0⁾ {Ξ} {J} {G} {X} {F0} dJ dG dX dF0 = okσJ (okC⊢fst_0I {_} {J} dJ) (okT⊢fst⁽1⁾ {_} {(w1 J)} {(w1 G)} {(w1 X)} {(w1 F0)} {v₀} (wkN {t = J} dJ) (wkG {d = J} {g = G} dG) (wkK {s = 0} {d = J} {t = X} dX) (wkK {s = 1} {d = J} {t = F0} dF0) (hereTy {m = (nsuc J)}))
 
 okT⊢fst : {Ξ : Ctx} {qs j p c : RTm ⌊ Ξ ⌋} → Ξ ⊢ qs ∷ El ⌜TSig⌝ → Ξ ⊢ j ∷ El ⌜Nat⌝ → Ξ ⊢ p ∷ PayV sh-kfst ((tag 1) ,ₚ j) (SI 2) (SD KSig) → Ξ ⊢ c ∷ El (CTat ((tag 1) ,ₚ j)) → TelOK Ξ JT (T⊢fst qs j p c)
-okT⊢fst {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢fst⁽0⁾ {_} {j} {(fst c)} {(snd c)} {(fst p)} dj (⊢ctxOf dc) (⊢tyOf dc) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = ([]ʰ)} dp)))
+okT⊢fst {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢fst⁽0⁾ {_} {j} {(fst c)} {(snd c)} {(fst p)} dj (⊢ctxOf {s = 1} dc) (⊢tyOf dc) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = ([]ʰ)} dp)))
 
 r⊢fst : Row
 r⊢fst = record { R = λ qs j p c → rows (⌜ T⊢fst qs j p c ⌝ᵗ ∷ ⌜ TCVat 6 qs j p c ⌝ᵗ ∷ [])
@@ -1290,7 +1290,7 @@ okT⊢snd⁽0⁾ : {Ξ : Ctx} {J G X F0 : RTm ⌊ Ξ ⌋} → Ξ ⊢ J ∷ El �
 okT⊢snd⁽0⁾ {Ξ} {J} {G} {X} {F0} dJ dG dX dF0 = okσJ (okC⊢snd_0I {_} {J} dJ) (okT⊢snd⁽1⁾ {_} {(w1 J)} {(w1 G)} {(w1 X)} {(w1 F0)} {v₀} (wkN {t = J} dJ) (wkG {d = J} {g = G} dG) (wkK {s = 0} {d = J} {t = X} dX) (wkK {s = 1} {d = J} {t = F0} dF0) (hereTy {m = J}))
 
 okT⊢snd : {Ξ : Ctx} {qs j p c : RTm ⌊ Ξ ⌋} → Ξ ⊢ qs ∷ El ⌜TSig⌝ → Ξ ⊢ j ∷ El ⌜Nat⌝ → Ξ ⊢ p ∷ PayV sh-ksnd ((tag 1) ,ₚ j) (SI 2) (SD KSig) → Ξ ⊢ c ∷ El (CTat ((tag 1) ,ₚ j)) → TelOK Ξ JT (T⊢snd qs j p c)
-okT⊢snd {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢snd⁽0⁾ {_} {j} {(fst c)} {(snd c)} {(fst p)} dj (⊢ctxOf dc) (⊢tyOf dc) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = ([]ʰ)} dp)))
+okT⊢snd {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢snd⁽0⁾ {_} {j} {(fst c)} {(snd c)} {(fst p)} dj (⊢ctxOf {s = 1} dc) (⊢tyOf dc) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = ([]ʰ)} dp)))
 
 r⊢snd : Row
 r⊢snd = record { R = λ qs j p c → rows (⌜ T⊢snd qs j p c ⌝ᵗ ∷ ⌜ TCVat 7 qs j p c ⌝ᵗ ∷ [])
@@ -1550,7 +1550,7 @@ okT⊢hrefl⁽0⁾ : {Ξ : Ctx} {J G X F0 F1 : RTm ⌊ Ξ ⌋} → Ξ ⊢ J ∷ 
 okT⊢hrefl⁽0⁾ {Ξ} {J} {G} {X} {F0} {F1} dJ dG dX dF0 dF1 = (okT⊢hreflI {_} {J} {G} {X} {F0} {F1} dJ dG dX dF0 dF1)
 
 okT⊢hrefl : {Ξ : Ctx} {qs j p c : RTm ⌊ Ξ ⌋} → Ξ ⊢ qs ∷ El ⌜TSig⌝ → Ξ ⊢ j ∷ El ⌜Nat⌝ → Ξ ⊢ p ∷ PayV sh-khrefl ((tag 1) ,ₚ j) (SI 2) (SD KSig) → Ξ ⊢ c ∷ El (CTat ((tag 1) ,ₚ j)) → TelOK Ξ JT (T⊢hrefl qs j p c)
-okT⊢hrefl {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢hrefl⁽0⁾ {_} {j} {(fst c)} {(snd c)} {(fst p)} {(fst (snd p))} dj (⊢ctxOf dc) (⊢tyOf dc) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} dp)) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = ([]ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} dp))))
+okT⊢hrefl {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢hrefl⁽0⁾ {_} {j} {(fst c)} {(snd c)} {(fst p)} {(fst (snd p))} dj (⊢ctxOf {s = 1} dc) (⊢tyOf dc) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} dp)) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = ([]ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} dp))))
 
 r⊢hrefl : Row
 r⊢hrefl = record { R = λ qs j p c → rows (⌜ T⊢hrefl qs j p c ⌝ᵗ ∷ ⌜ TCVat 12 qs j p c ⌝ᵗ ∷ [])
@@ -1700,7 +1700,7 @@ okT⊢tr₁⁽0⁾ : {Ξ : Ctx} {J G X F0 F1 F2 : RTm ⌊ Ξ ⌋} → Ξ ⊢ J �
 okT⊢tr₁⁽0⁾ {Ξ} {J} {G} {X} {F0} {F1} {F2} dJ dG dX dF0 dF1 dF2 = okσJ (okC⊢tr₁_0I {_} {J} dJ) (okT⊢tr₁⁽1⁾ {_} {(w1 J)} {(w1 G)} {(w1 X)} {(w1 F0)} {(w1 F1)} {(w1 F2)} {v₀} (wkN {t = J} dJ) (wkG {d = J} {g = G} dG) (wkK {s = 0} {d = J} {t = X} dX) (wkK {s = 1} {d = (nsuc J)} {t = F0} dF0) (wkK {s = 1} {d = J} {t = F1} dF1) (wkK {s = 1} {d = J} {t = F2} dF2) (hereTm {m = J}))
 
 okT⊢tr₁ : {Ξ : Ctx} {qs j p c : RTm ⌊ Ξ ⌋} → Ξ ⊢ qs ∷ El ⌜TSig⌝ → Ξ ⊢ j ∷ El ⌜Nat⌝ → Ξ ⊢ p ∷ PayV sh-ktr ((tag 1) ,ₚ j) (SI 2) (SD KSig) → Ξ ⊢ c ∷ El (CTat ((tag 1) ,ₚ j)) → TelOK Ξ JT (T⊢tr₁ qs j p c)
-okT⊢tr₁ {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢tr₁⁽0⁾ {_} {j} {(fst c)} {(snd c)} {(fst p)} {(fst (snd p))} {(fst (snd (snd p)))} dj (⊢ctxOf dc) (⊢tyOf dc) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 1} (⊢recFst {s = 1} {k = 1} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp)) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 1} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp))) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = ([]ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 1} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp)))))
+okT⊢tr₁ {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢tr₁⁽0⁾ {_} {j} {(fst c)} {(snd c)} {(fst p)} {(fst (snd p))} {(fst (snd (snd p)))} dj (⊢ctxOf {s = 1} dc) (⊢tyOf dc) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 1} (⊢recFst {s = 1} {k = 1} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp)) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 1} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp))) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = ([]ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 1} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp)))))
 
 C⊢tr₂_0A : RTm Δ → RTm Δ → RTm Δ
 C⊢tr₂_0A J A0 = A0
@@ -1977,7 +1977,7 @@ okT⊢tr₂⁽0⁾ : {Ξ : Ctx} {J G X F0 F1 F2 : RTm ⌊ Ξ ⌋} → Ξ ⊢ J �
 okT⊢tr₂⁽0⁾ {Ξ} {J} {G} {X} {F0} {F1} {F2} dJ dG dX dF0 dF1 dF2 = okσJ (okC⊢tr₂_0I {_} {J} dJ) (okT⊢tr₂⁽1⁾ {_} {(w1 J)} {(w1 G)} {(w1 X)} {(w1 F0)} {(w1 F1)} {(w1 F2)} {v₀} (wkN {t = J} dJ) (wkG {d = J} {g = G} dG) (wkK {s = 0} {d = J} {t = X} dX) (wkK {s = 1} {d = (nsuc J)} {t = F0} dF0) (wkK {s = 1} {d = J} {t = F1} dF1) (wkK {s = 1} {d = J} {t = F2} dF2) (hereTy {m = J}))
 
 okT⊢tr₂ : {Ξ : Ctx} {qs j p c : RTm ⌊ Ξ ⌋} → Ξ ⊢ qs ∷ El ⌜TSig⌝ → Ξ ⊢ j ∷ El ⌜Nat⌝ → Ξ ⊢ p ∷ PayV sh-ktr ((tag 1) ,ₚ j) (SI 2) (SD KSig) → Ξ ⊢ c ∷ El (CTat ((tag 1) ,ₚ j)) → TelOK Ξ JT (T⊢tr₂ qs j p c)
-okT⊢tr₂ {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢tr₂⁽0⁾ {_} {j} {(fst c)} {(snd c)} {(fst p)} {(fst (snd p))} {(fst (snd (snd p)))} dj (⊢ctxOf dc) (⊢tyOf dc) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 1} (⊢recFst {s = 1} {k = 1} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp)) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 1} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp))) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = ([]ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 1} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp)))))
+okT⊢tr₂ {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢tr₂⁽0⁾ {_} {j} {(fst c)} {(snd c)} {(fst p)} {(fst (snd p))} {(fst (snd (snd p)))} dj (⊢ctxOf {s = 1} dc) (⊢tyOf dc) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 1} (⊢recFst {s = 1} {k = 1} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp)) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 1} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp))) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = ([]ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 1} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp)))))
 
 r⊢tr : Row
 r⊢tr = record { R = λ qs j p c → rows (⌜ T⊢tr₁ qs j p c ⌝ᵗ ∷ ⌜ T⊢tr₂ qs j p c ⌝ᵗ ∷ ⌜ TCVat 13 qs j p c ⌝ᵗ ∷ [])
@@ -2161,7 +2161,7 @@ okT⊢ap⁽0⁾ : {Ξ : Ctx} {J G X F0 F1 F2 : RTm ⌊ Ξ ⌋} → Ξ ⊢ J ∷ 
 okT⊢ap⁽0⁾ {Ξ} {J} {G} {X} {F0} {F1} {F2} dJ dG dX dF0 dF1 dF2 = okσJ (okC⊢ap_0I {_} {J} dJ) (okT⊢ap⁽1⁾ {_} {(w1 J)} {(w1 G)} {(w1 X)} {(w1 F0)} {(w1 F1)} {(w1 F2)} {v₀} (wkN {t = J} dJ) (wkG {d = J} {g = G} dG) (wkK {s = 0} {d = J} {t = X} dX) (wkK {s = 1} {d = J} {t = F0} dF0) (wkK {s = 1} {d = (nsuc J)} {t = F1} dF1) (wkK {s = 1} {d = J} {t = F2} dF2) (hereTm {m = J}))
 
 okT⊢ap : {Ξ : Ctx} {qs j p c : RTm ⌊ Ξ ⌋} → Ξ ⊢ qs ∷ El ⌜TSig⌝ → Ξ ⊢ j ∷ El ⌜Nat⌝ → Ξ ⊢ p ∷ PayV sh-kap ((tag 1) ,ₚ j) (SI 2) (SD KSig) → Ξ ⊢ c ∷ El (CTat ((tag 1) ,ₚ j)) → TelOK Ξ JT (T⊢ap qs j p c)
-okT⊢ap {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢ap⁽0⁾ {_} {j} {(fst c)} {(snd c)} {(fst p)} {(fst (snd p))} {(fst (snd (snd p)))} dj (⊢ctxOf dc) (⊢tyOf dc) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 1 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp)) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 1} (⊢recFst {s = 1} {k = 1} {sh = (rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 1 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp))) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = ([]ʰ)} (⊢recSnd {s = 1} {k = 1} {sh = (rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 1 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp)))))
+okT⊢ap {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢ap⁽0⁾ {_} {j} {(fst c)} {(snd c)} {(fst p)} {(fst (snd p))} {(fst (snd (snd p)))} dj (⊢ctxOf {s = 1} dc) (⊢tyOf dc) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 1 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp)) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 1} (⊢recFst {s = 1} {k = 1} {sh = (rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 1 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp))) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = ([]ʰ)} (⊢recSnd {s = 1} {k = 1} {sh = (rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 1 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp)))))
 
 r⊢ap : Row
 r⊢ap = record { R = λ qs j p c → rows (⌜ T⊢ap qs j p c ⌝ᵗ ∷ ⌜ TCVat 14 qs j p c ⌝ᵗ ∷ [])
@@ -2262,7 +2262,7 @@ okT⊢idrefl⁽0⁾ : {Ξ : Ctx} {J G X F0 F1 : RTm ⌊ Ξ ⌋} → Ξ ⊢ J ∷
 okT⊢idrefl⁽0⁾ {Ξ} {J} {G} {X} {F0} {F1} dJ dG dX dF0 dF1 = (okT⊢idreflI {_} {J} {G} {X} {F0} {F1} dJ dG dX dF0 dF1)
 
 okT⊢idrefl : {Ξ : Ctx} {qs j p c : RTm ⌊ Ξ ⌋} → Ξ ⊢ qs ∷ El ⌜TSig⌝ → Ξ ⊢ j ∷ El ⌜Nat⌝ → Ξ ⊢ p ∷ PayV sh-kidrefl ((tag 1) ,ₚ j) (SI 2) (SD KSig) → Ξ ⊢ c ∷ El (CTat ((tag 1) ,ₚ j)) → TelOK Ξ JT (T⊢idrefl qs j p c)
-okT⊢idrefl {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢idrefl⁽0⁾ {_} {j} {(fst c)} {(snd c)} {(fst p)} {(fst (snd p))} dj (⊢ctxOf dc) (⊢tyOf dc) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} dp)) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = ([]ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} dp))))
+okT⊢idrefl {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢idrefl⁽0⁾ {_} {j} {(fst c)} {(snd c)} {(fst p)} {(fst (snd p))} dj (⊢ctxOf {s = 1} dc) (⊢tyOf dc) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} dp)) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = ([]ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} dp))))
 
 r⊢idrefl : Row
 r⊢idrefl = record { R = λ qs j p c → rows (⌜ T⊢idrefl qs j p c ⌝ᵗ ∷ ⌜ TCVat 16 qs j p c ⌝ᵗ ∷ [])
@@ -2412,7 +2412,7 @@ okT⊢jsub⁽0⁾ : {Ξ : Ctx} {J G X F0 F1 F2 : RTm ⌊ Ξ ⌋} → Ξ ⊢ J �
 okT⊢jsub⁽0⁾ {Ξ} {J} {G} {X} {F0} {F1} {F2} dJ dG dX dF0 dF1 dF2 = okσJ (okC⊢jsub_0I {_} {J} dJ) (okT⊢jsub⁽1⁾ {_} {(w1 J)} {(w1 G)} {(w1 X)} {(w1 F0)} {(w1 F1)} {(w1 F2)} {v₀} (wkN {t = J} dJ) (wkG {d = J} {g = G} dG) (wkK {s = 0} {d = J} {t = X} dX) (wkK {s = 1} {d = (nsuc J)} {t = F0} dF0) (wkK {s = 1} {d = J} {t = F1} dF1) (wkK {s = 1} {d = J} {t = F2} dF2) (hereTy {m = J}))
 
 okT⊢jsub : {Ξ : Ctx} {qs j p c : RTm ⌊ Ξ ⌋} → Ξ ⊢ qs ∷ El ⌜TSig⌝ → Ξ ⊢ j ∷ El ⌜Nat⌝ → Ξ ⊢ p ∷ PayV sh-kjsub ((tag 1) ,ₚ j) (SI 2) (SD KSig) → Ξ ⊢ c ∷ El (CTat ((tag 1) ,ₚ j)) → TelOK Ξ JT (T⊢jsub qs j p c)
-okT⊢jsub {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢jsub⁽0⁾ {_} {j} {(fst c)} {(snd c)} {(fst p)} {(fst (snd p))} {(fst (snd (snd p)))} dj (⊢ctxOf dc) (⊢tyOf dc) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 1} (⊢recFst {s = 1} {k = 1} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp)) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 1} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp))) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = ([]ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 1} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp)))))
+okT⊢jsub {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢jsub⁽0⁾ {_} {j} {(fst c)} {(snd c)} {(fst p)} {(fst (snd p))} {(fst (snd (snd p)))} dj (⊢ctxOf {s = 1} dc) (⊢tyOf dc) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 1} (⊢recFst {s = 1} {k = 1} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp)) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 1} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp))) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = ([]ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 1} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp)))))
 
 r⊢jsub : Row
 r⊢jsub = record { R = λ qs j p c → rows (⌜ T⊢jsub qs j p c ⌝ᵗ ∷ ⌜ TCVat 17 qs j p c ⌝ᵗ ∷ [])
@@ -2653,7 +2653,7 @@ okT⊢natrec⁽0⁾ : {Ξ : Ctx} {J G X F0 F1 F2 : RTm ⌊ Ξ ⌋} → Ξ ⊢ J 
 okT⊢natrec⁽0⁾ {Ξ} {J} {G} {X} {F0} {F1} {F2} dJ dG dX dF0 dF1 dF2 = okσJ (okC⊢natrec_0I {_} {J} dJ) (okT⊢natrec⁽1⁾ {_} {(w1 J)} {(w1 G)} {(w1 X)} {(w1 F0)} {(w1 F1)} {(w1 F2)} {v₀} (wkN {t = J} dJ) (wkG {d = J} {g = G} dG) (wkK {s = 0} {d = J} {t = X} dX) (wkK {s = 1} {d = J} {t = F0} dF0) (wkK {s = 1} {d = (nsuc (nsuc J))} {t = F1} dF1) (wkK {s = 1} {d = J} {t = F2} dF2) (hereTy {m = (nsuc J)}))
 
 okT⊢natrec : {Ξ : Ctx} {qs j p c : RTm ⌊ Ξ ⌋} → Ξ ⊢ qs ∷ El ⌜TSig⌝ → Ξ ⊢ j ∷ El ⌜Nat⌝ → Ξ ⊢ p ∷ PayV sh-knatrec ((tag 1) ,ₚ j) (SI 2) (SD KSig) → Ξ ⊢ c ∷ El (CTat ((tag 1) ,ₚ j)) → TelOK Ξ JT (T⊢natrec qs j p c)
-okT⊢natrec {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢natrec⁽0⁾ {_} {j} {(fst c)} {(snd c)} {(fst p)} {(fst (snd p))} {(fst (snd (snd p)))} dj (⊢ctxOf dc) (⊢tyOf dc) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 2 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp)) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 2} (⊢recFst {s = 1} {k = 2} {sh = (rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 2 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp))) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = ([]ʰ)} (⊢recSnd {s = 1} {k = 2} {sh = (rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 2 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp)))))
+okT⊢natrec {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢natrec⁽0⁾ {_} {j} {(fst c)} {(snd c)} {(fst p)} {(fst (snd p))} {(fst (snd (snd p)))} dj (⊢ctxOf {s = 1} dc) (⊢tyOf dc) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 2 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp)) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 2} (⊢recFst {s = 1} {k = 2} {sh = (rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 2 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp))) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = ([]ʰ)} (⊢recSnd {s = 1} {k = 2} {sh = (rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 2 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp)))))
 
 r⊢natrec : Row
 r⊢natrec = record { R = λ qs j p c → rows (⌜ T⊢natrec qs j p c ⌝ᵗ ∷ ⌜ TCVat 21 qs j p c ⌝ᵗ ∷ [])
@@ -2822,7 +2822,7 @@ okT⊢ielim⁽0⁾ : {Ξ : Ctx} {J G X F0 F1 F2 F3 : RTm ⌊ Ξ ⌋} → Ξ ⊢ 
 okT⊢ielim⁽0⁾ {Ξ} {J} {G} {X} {F0} {F1} {F2} {F3} dJ dG dX dF0 dF1 dF2 dF3 = okσJ (okC⊢ielim_0I {_} {J} dJ) (okT⊢ielim⁽1⁾ {_} {(w1 J)} {(w1 G)} {(w1 X)} {(w1 F0)} {(w1 F1)} {(w1 F2)} {(w1 F3)} {v₀} (wkN {t = J} dJ) (wkG {d = J} {g = G} dG) (wkK {s = 0} {d = J} {t = X} dX) (wkK {s = 1} {d = J} {t = F0} dF0) (wkK {s = 1} {d = J} {t = F1} dF1) (wkK {s = 1} {d = J} {t = F2} dF2) (wkK {s = 1} {d = J} {t = F3} dF3) (hereTm {m = J}))
 
 okT⊢ielim : {Ξ : Ctx} {qs j p c : RTm ⌊ Ξ ⌋} → Ξ ⊢ qs ∷ El ⌜TSig⌝ → Ξ ⊢ j ∷ El ⌜Nat⌝ → Ξ ⊢ p ∷ PayV sh-kielim ((tag 1) ,ₚ j) (SI 2) (SD KSig) → Ξ ⊢ c ∷ El (CTat ((tag 1) ,ₚ j)) → TelOK Ξ JT (T⊢ielim qs j p c)
-okT⊢ielim {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢ielim⁽0⁾ {_} {j} {(fst c)} {(snd c)} {(fst p)} {(fst (snd p))} {(fst (snd (snd p)))} {(fst (snd (snd (snd p))))} dj (⊢ctxOf dc) (⊢tyOf dc) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp)) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp))) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp)))) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = ([]ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp))))))
+okT⊢ielim {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢ielim⁽0⁾ {_} {j} {(fst c)} {(snd c)} {(fst p)} {(fst (snd p))} {(fst (snd (snd p)))} {(fst (snd (snd (snd p))))} dj (⊢ctxOf {s = 1} dc) (⊢tyOf dc) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp)) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp))) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp)))) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = ([]ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp))))))
 
 r⊢ielim : Row
 r⊢ielim = record { R = λ qs j p c → rows (⌜ T⊢ielim qs j p c ⌝ᵗ ∷ ⌜ TCVat 23 qs j p c ⌝ᵗ ∷ [])
@@ -3150,7 +3150,7 @@ okT⊢dih⁽0⁾ : {Ξ : Ctx} {J G X F0 F1 F2 F3 : RTm ⌊ Ξ ⌋} → Ξ ⊢ J 
 okT⊢dih⁽0⁾ {Ξ} {J} {G} {X} {F0} {F1} {F2} {F3} dJ dG dX dF0 dF1 dF2 dF3 = okσJ (okC⊢dih_0I {_} {J} dJ) (okT⊢dih⁽1⁾ {_} {(w1 J)} {(w1 G)} {(w1 X)} {(w1 F0)} {(w1 F1)} {(w1 F2)} {(w1 F3)} {v₀} (wkN {t = J} dJ) (wkG {d = J} {g = G} dG) (wkK {s = 0} {d = J} {t = X} dX) (wkK {s = 1} {d = J} {t = F0} dF0) (wkK {s = 1} {d = J} {t = F1} dF1) (wkK {s = 1} {d = J} {t = F2} dF2) (wkK {s = 1} {d = J} {t = F3} dF3) (hereTm {m = J}))
 
 okT⊢dih : {Ξ : Ctx} {qs j p c : RTm ⌊ Ξ ⌋} → Ξ ⊢ qs ∷ El ⌜TSig⌝ → Ξ ⊢ j ∷ El ⌜Nat⌝ → Ξ ⊢ p ∷ PayV sh-kdih ((tag 1) ,ₚ j) (SI 2) (SD KSig) → Ξ ⊢ c ∷ El (CTat ((tag 1) ,ₚ j)) → TelOK Ξ JT (T⊢dih qs j p c)
-okT⊢dih {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢dih⁽0⁾ {_} {j} {(fst c)} {(snd c)} {(fst p)} {(fst (snd p))} {(fst (snd (snd p)))} {(fst (snd (snd (snd p))))} dj (⊢ctxOf dc) (⊢tyOf dc) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp)) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp))) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp)))) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = ([]ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp))))))
+okT⊢dih {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢dih⁽0⁾ {_} {j} {(fst c)} {(snd c)} {(fst p)} {(fst (snd p))} {(fst (snd (snd p)))} {(fst (snd (snd (snd p))))} dj (⊢ctxOf {s = 1} dc) (⊢tyOf dc) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp)) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp))) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp)))) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = ([]ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 0 ∷ʰ rec 1 0 ∷ʰ []ʰ)} dp))))))
 
 r⊢dih : Row
 r⊢dih = record { R = λ qs j p c → rows (⌜ T⊢dih qs j p c ⌝ᵗ ∷ ⌜ TCVat 28 qs j p c ⌝ᵗ ∷ [])
@@ -3232,7 +3232,7 @@ okT⊢fzero⁽0⁾ : {Ξ : Ctx} {J G X : RTm ⌊ Ξ ⌋} → Ξ ⊢ J ∷ El ⌜
 okT⊢fzero⁽0⁾ {Ξ} {J} {G} {X} dJ dG dX = okσJ (okC⊢fzero_0I {_} {J} dJ) (okT⊢fzero⁽1⁾ {_} {(w1 J)} {(w1 G)} {(w1 X)} {v₀} (wkN {t = J} dJ) (wkG {d = J} {g = G} dG) (wkK {s = 0} {d = J} {t = X} dX) (hereTm {m = J}))
 
 okT⊢fzero : {Ξ : Ctx} {qs j p c : RTm ⌊ Ξ ⌋} → Ξ ⊢ qs ∷ El ⌜TSig⌝ → Ξ ⊢ j ∷ El ⌜Nat⌝ → Ξ ⊢ p ∷ PayV sh-kfzero ((tag 1) ,ₚ j) (SI 2) (SD KSig) → Ξ ⊢ c ∷ El (CTat ((tag 1) ,ₚ j)) → TelOK Ξ JT (T⊢fzero qs j p c)
-okT⊢fzero {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢fzero⁽0⁾ {_} {j} {(fst c)} {(snd c)} dj (⊢ctxOf dc) (⊢tyOf dc))
+okT⊢fzero {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢fzero⁽0⁾ {_} {j} {(fst c)} {(snd c)} dj (⊢ctxOf {s = 1} dc) (⊢tyOf dc))
 
 r⊢fzero : Row
 r⊢fzero = record { R = λ qs j p c → rows (⌜ T⊢fzero qs j p c ⌝ᵗ ∷ ⌜ TCVat 29 qs j p c ⌝ᵗ ∷ [])
@@ -3314,7 +3314,7 @@ okT⊢fsuc⁽0⁾ : {Ξ : Ctx} {J G X F0 : RTm ⌊ Ξ ⌋} → Ξ ⊢ J ∷ El �
 okT⊢fsuc⁽0⁾ {Ξ} {J} {G} {X} {F0} dJ dG dX dF0 = okσJ (okC⊢fsuc_0I {_} {J} dJ) (okT⊢fsuc⁽1⁾ {_} {(w1 J)} {(w1 G)} {(w1 X)} {(w1 F0)} {v₀} (wkN {t = J} dJ) (wkG {d = J} {g = G} dG) (wkK {s = 0} {d = J} {t = X} dX) (wkK {s = 1} {d = J} {t = F0} dF0) (hereTm {m = J}))
 
 okT⊢fsuc : {Ξ : Ctx} {qs j p c : RTm ⌊ Ξ ⌋} → Ξ ⊢ qs ∷ El ⌜TSig⌝ → Ξ ⊢ j ∷ El ⌜Nat⌝ → Ξ ⊢ p ∷ PayV sh-kfsuc ((tag 1) ,ₚ j) (SI 2) (SD KSig) → Ξ ⊢ c ∷ El (CTat ((tag 1) ,ₚ j)) → TelOK Ξ JT (T⊢fsuc qs j p c)
-okT⊢fsuc {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢fsuc⁽0⁾ {_} {j} {(fst c)} {(snd c)} {(fst p)} dj (⊢ctxOf dc) (⊢tyOf dc) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = ([]ʰ)} dp)))
+okT⊢fsuc {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢fsuc⁽0⁾ {_} {j} {(fst c)} {(snd c)} {(fst p)} dj (⊢ctxOf {s = 1} dc) (⊢tyOf dc) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = ([]ʰ)} dp)))
 
 r⊢fsuc : Row
 r⊢fsuc = record { R = λ qs j p c → rows (⌜ T⊢fsuc qs j p c ⌝ᵗ ∷ ⌜ TCVat 30 qs j p c ⌝ᵗ ∷ [])
@@ -3430,7 +3430,7 @@ okT⊢fcase⁽0⁾ : {Ξ : Ctx} {J G X F0 F1 F2 : RTm ⌊ Ξ ⌋} → Ξ ⊢ J �
 okT⊢fcase⁽0⁾ {Ξ} {J} {G} {X} {F0} {F1} {F2} dJ dG dX dF0 dF1 dF2 = okσJ (okC⊢fcase_0I {_} {J} dJ) (okT⊢fcase⁽1⁾ {_} {(w1 J)} {(w1 G)} {(w1 X)} {(w1 F0)} {(w1 F1)} {(w1 F2)} {v₀} (wkN {t = J} dJ) (wkG {d = J} {g = G} dG) (wkK {s = 0} {d = J} {t = X} dX) (wkK {s = 1} {d = J} {t = F0} dF0) (wkK {s = 1} {d = J} {t = F1} dF1) (wkK {s = 1} {d = (nsuc J)} {t = F2} dF2) (hereTm {m = J}))
 
 okT⊢fcase : {Ξ : Ctx} {qs j p c : RTm ⌊ Ξ ⌋} → Ξ ⊢ qs ∷ El ⌜TSig⌝ → Ξ ⊢ j ∷ El ⌜Nat⌝ → Ξ ⊢ p ∷ PayV sh-kfcase ((tag 1) ,ₚ j) (SI 2) (SD KSig) → Ξ ⊢ c ∷ El (CTat ((tag 1) ,ₚ j)) → TelOK Ξ JT (T⊢fcase qs j p c)
-okT⊢fcase {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢fcase⁽0⁾ {_} {j} {(fst c)} {(snd c)} {(fst p)} {(fst (snd p))} {(fst (snd (snd p)))} dj (⊢ctxOf dc) (⊢tyOf dc) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 1 ∷ʰ []ʰ)} dp)) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 1 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 1 ∷ʰ []ʰ)} dp))) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 1} (⊢recFst {s = 1} {k = 1} {sh = ([]ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 1 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 1 ∷ʰ []ʰ)} dp)))))
+okT⊢fcase {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢fcase⁽0⁾ {_} {j} {(fst c)} {(snd c)} {(fst p)} {(fst (snd p))} {(fst (snd (snd p)))} dj (⊢ctxOf {s = 1} dc) (⊢tyOf dc) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 1 ∷ʰ []ʰ)} dp)) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = (rec 1 1 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 1 ∷ʰ []ʰ)} dp))) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 1} (⊢recFst {s = 1} {k = 1} {sh = ([]ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 1 ∷ʰ []ʰ)} (⊢recSnd {s = 1} {k = 0} {sh = (rec 1 0 ∷ʰ rec 1 1 ∷ʰ []ʰ)} dp)))))
 
 r⊢fcase : Row
 r⊢fcase = record { R = λ qs j p c → rows (⌜ T⊢fcase qs j p c ⌝ᵗ ∷ ⌜ TCVat 31 qs j p c ⌝ᵗ ∷ [])
@@ -3512,7 +3512,7 @@ okT⊢fcase0⁽0⁾ : {Ξ : Ctx} {J G X F0 : RTm ⌊ Ξ ⌋} → Ξ ⊢ J ∷ El
 okT⊢fcase0⁽0⁾ {Ξ} {J} {G} {X} {F0} dJ dG dX dF0 = okσJ (okC⊢fcase0_0I {_} {J} dJ) (okT⊢fcase0⁽1⁾ {_} {(w1 J)} {(w1 G)} {(w1 X)} {(w1 F0)} {v₀} (wkN {t = J} dJ) (wkG {d = J} {g = G} dG) (wkK {s = 0} {d = J} {t = X} dX) (wkK {s = 1} {d = J} {t = F0} dF0) (hereTy {m = (nsuc J)}))
 
 okT⊢fcase0 : {Ξ : Ctx} {qs j p c : RTm ⌊ Ξ ⌋} → Ξ ⊢ qs ∷ El ⌜TSig⌝ → Ξ ⊢ j ∷ El ⌜Nat⌝ → Ξ ⊢ p ∷ PayV sh-kfcase0 ((tag 1) ,ₚ j) (SI 2) (SD KSig) → Ξ ⊢ c ∷ El (CTat ((tag 1) ,ₚ j)) → TelOK Ξ JT (T⊢fcase0 qs j p c)
-okT⊢fcase0 {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢fcase0⁽0⁾ {_} {j} {(fst c)} {(snd c)} {(fst p)} dj (⊢ctxOf dc) (⊢tyOf dc) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = ([]ʰ)} dp)))
+okT⊢fcase0 {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢fcase0⁽0⁾ {_} {j} {(fst c)} {(snd c)} {(fst p)} dj (⊢ctxOf {s = 1} dc) (⊢tyOf dc) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = ([]ʰ)} dp)))
 
 r⊢fcase0 : Row
 r⊢fcase0 = record { R = λ qs j p c → rows (⌜ T⊢fcase0 qs j p c ⌝ᵗ ∷ ⌜ TCVat 32 qs j p c ⌝ᵗ ∷ [])
@@ -3662,7 +3662,7 @@ okT⊢psplit⁽0⁾ : {Ξ : Ctx} {J G X F0 F1 : RTm ⌊ Ξ ⌋} → Ξ ⊢ J ∷
 okT⊢psplit⁽0⁾ {Ξ} {J} {G} {X} {F0} {F1} dJ dG dX dF0 dF1 = okσJ (okC⊢psplit_0I {_} {J} dJ) (okT⊢psplit⁽1⁾ {_} {(w1 J)} {(w1 G)} {(w1 X)} {(w1 F0)} {(w1 F1)} {v₀} (wkN {t = J} dJ) (wkG {d = J} {g = G} dG) (wkK {s = 0} {d = J} {t = X} dX) (wkK {s = 1} {d = (nsuc (nsuc J))} {t = F0} dF0) (wkK {s = 1} {d = J} {t = F1} dF1) (hereTy {m = J}))
 
 okT⊢psplit : {Ξ : Ctx} {qs j p c : RTm ⌊ Ξ ⌋} → Ξ ⊢ qs ∷ El ⌜TSig⌝ → Ξ ⊢ j ∷ El ⌜Nat⌝ → Ξ ⊢ p ∷ PayV sh-kpsplit ((tag 1) ,ₚ j) (SI 2) (SD KSig) → Ξ ⊢ c ∷ El (CTat ((tag 1) ,ₚ j)) → TelOK Ξ JT (T⊢psplit qs j p c)
-okT⊢psplit {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢psplit⁽0⁾ {_} {j} {(fst c)} {(snd c)} {(fst p)} {(fst (snd p))} dj (⊢ctxOf dc) (⊢tyOf dc) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 2} (⊢recFst {s = 1} {k = 2} {sh = (rec 1 0 ∷ʰ []ʰ)} dp)) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = ([]ʰ)} (⊢recSnd {s = 1} {k = 2} {sh = (rec 1 0 ∷ʰ []ʰ)} dp))))
+okT⊢psplit {Ξ} {qs} {j} {p} {c} dqs dj dp dc = (okT⊢psplit⁽0⁾ {_} {j} {(fst c)} {(snd c)} {(fst p)} {(fst (snd p))} dj (⊢ctxOf {s = 1} dc) (⊢tyOf dc) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 2} (⊢recFst {s = 1} {k = 2} {sh = (rec 1 0 ∷ʰ []ʰ)} dp)) (⊢atDepthSK {sg = KSig} {a = tag 1} {j = j} {s = 1} {k = 0} (⊢recFst {s = 1} {k = 0} {sh = ([]ʰ)} (⊢recSnd {s = 1} {k = 2} {sh = (rec 1 0 ∷ʰ []ʰ)} dp))))
 
 r⊢psplit : Row
 r⊢psplit = record { R = λ qs j p c → rows (⌜ T⊢psplit qs j p c ⌝ᵗ ∷ ⌜ TCVat 33 qs j p c ⌝ᵗ ∷ [])

@@ -61,10 +61,10 @@ opaque
   ⌜Tm⌝₀-sub σ = cong (λ D → ⌜IMu⌝ (SI 2) D ((tag 1) ,ₚ nzero)) (SD-sub σ KSig)
 
   ⊢⌜Ty⌝₀ : {Γ : Ctx} → Γ ⊢ ⌜Ty⌝₀ ∷ U
-  ⊢⌜Ty⌝₀ = ⊢⌜IMu⌝ ⊢SI ⊢KD (⊢ix lt-z (toI ⊢nzero))
+  ⊢⌜Ty⌝₀ = ⊢⌜IMu⌝ ⊢KI ⊢KD (⊢kix lt-z (toI ⊢nzero))
 
   ⊢⌜Tm⌝₀ : {Γ : Ctx} → Γ ⊢ ⌜Tm⌝₀ ∷ U
-  ⊢⌜Tm⌝₀ = ⊢⌜IMu⌝ ⊢SI ⊢KD (⊢ix (lt-s lt-z) (toI ⊢nzero))
+  ⊢⌜Tm⌝₀ = ⊢⌜IMu⌝ ⊢KI ⊢KD (⊢kix (lt-s lt-z) (toI ⊢nzero))
 
   El-⌜Ty⌝₀ : El (⌜Ty⌝₀ {Δ}) ⟶ᵀ K 0 nzero
   El-⌜Ty⌝₀ = El-⌜SK⌝

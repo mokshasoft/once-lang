@@ -85,7 +85,7 @@ opaque
     ⟶*-trans ES.lift-s (step (ξ-appˡ (β _ _)) (step (β _ _)
       (subst (λ z → KR.trav 1 z (app f (quoteVar x)) (nsuc z) KR.WKρ ⟶* quoteTm (renTm vs (σ x)))
              (sym (dep-wk (app f (quoteVar x)) Δ))
-             (⟶*-trans (TRR.trav-t-mono (r x)) (ren-agree-tm (σ x) repR-wk)))))
+             (⟶*-trans (TRR.trav-t-mono {s = 1} (r x)) (ren-agree-tm (σ x) repR-wk)))))
 
 extSⁿ : (k : ℕ) → Sub Γ Δ → Sub (Γ ∙ⁿ k) (Δ ∙ⁿ k)
 extSⁿ zero    σ = σ

@@ -50,7 +50,7 @@ opaque
   CR-sub {Δ} σ = cong (λ D → ⌜IMu⌝ (SI 2) D v₀) (SD-sub (extS σ) KSig)
 
   ⊢CR : {Γ : Ctx} → (Γ ▹ El (SI 2)) ⊢ CR ∷ U
-  ⊢CR = ⊢⌜IMu⌝ ⊢SI ⊢KD (⊢var here)
+  ⊢CR = ⊢⌜IMu⌝ ⊢KI ⊢KD (⊢var here)
 
   -- the convoy at an index IS a Knot term there
   eCR : (i : RTm Δ) → subTm (single i) (CR {Δ}) ≡ ⌜IMu⌝ (SI 2) KD i
@@ -78,10 +78,10 @@ ix⟶ d t u = Redₘ.ixJ ((tag 1) ,ₚ d) t u
 ix⟶ᵀ d A B = RedTₘ.ixJ ((tag 0) ,ₚ d) A B
 
 ⊢ix⟶ : {Ξ : Ctx} {d t u : RTm ⌊ Ξ ⌋} → Ξ ⊢ d ∷ El ⌜Nat⌝ → Ξ ⊢ t ∷ K 1 d → Ξ ⊢ u ∷ K 1 d → Ξ ⊢ ix⟶ d t u ∷ El Redₘ.J
-⊢ix⟶ dd dt du = Redₘ.⊢ixJ (⊢ix (lt-s lt-z) dd) (⊢SK→IMu {sg = KSig} dt) (⊢toCR du)
+⊢ix⟶ dd dt du = Redₘ.⊢ixJ (⊢kix (lt-s lt-z) dd) (⊢SK→IMu {sg = KSig} dt) (⊢toCR du)
 
 ⊢ix⟶ᵀ : {Ξ : Ctx} {d A B : RTm ⌊ Ξ ⌋} → Ξ ⊢ d ∷ El ⌜Nat⌝ → Ξ ⊢ A ∷ K 0 d → Ξ ⊢ B ∷ K 0 d → Ξ ⊢ ix⟶ᵀ d A B ∷ El RedTₘ.J
-⊢ix⟶ᵀ dd dA dB = RedTₘ.⊢ixJ (⊢ix lt-z dd) (⊢SK→IMu {sg = KSig} dA) (⊢toCR dB)
+⊢ix⟶ᵀ dd dA dB = RedTₘ.⊢ixJ (⊢kix lt-z dd) (⊢SK→IMu {sg = KSig} dA) (⊢toCR dB)
 
 -- ★ the CONVERSIONS `t ≅ u` / `A ≅ᵀ B`: the same index; their rules
 --   (red, refl, sym, trans) have a bare-variable subject, so they sit in
@@ -94,10 +94,10 @@ ix≅ d t u = Convₘ.ixJ ((tag 1) ,ₚ d) t u
 ix≅ᵀ d A B = ConvTₘ.ixJ ((tag 0) ,ₚ d) A B
 
 ⊢ix≅ : {Ξ : Ctx} {d t u : RTm ⌊ Ξ ⌋} → Ξ ⊢ d ∷ El ⌜Nat⌝ → Ξ ⊢ t ∷ K 1 d → Ξ ⊢ u ∷ K 1 d → Ξ ⊢ ix≅ d t u ∷ El Convₘ.J
-⊢ix≅ dd dt du = Convₘ.⊢ixJ (⊢ix (lt-s lt-z) dd) (⊢SK→IMu {sg = KSig} dt) (⊢toCR du)
+⊢ix≅ dd dt du = Convₘ.⊢ixJ (⊢kix (lt-s lt-z) dd) (⊢SK→IMu {sg = KSig} dt) (⊢toCR du)
 
 ⊢ix≅ᵀ : {Ξ : Ctx} {d A B : RTm ⌊ Ξ ⌋} → Ξ ⊢ d ∷ El ⌜Nat⌝ → Ξ ⊢ A ∷ K 0 d → Ξ ⊢ B ∷ K 0 d → Ξ ⊢ ix≅ᵀ d A B ∷ El ConvTₘ.J
-⊢ix≅ᵀ dd dA dB = ConvTₘ.⊢ixJ (⊢ix lt-z dd) (⊢SK→IMu {sg = KSig} dA) (⊢toCR dB)
+⊢ix≅ᵀ dd dA dB = ConvTₘ.⊢ixJ (⊢kix lt-z dd) (⊢SK→IMu {sg = KSig} dA) (⊢toCR dB)
 
 -- ★ `pwBody`'s GRAPH on the codes `pw?` accepts (`Spec/Variance`): fibred
 --   by the code, the convoy is the BODY — a Knot term ONE BINDER deeper
@@ -109,7 +109,7 @@ opaque
   CP-sub {Δ} σ = cong₂ (λ D t → ⌜IMu⌝ (SI 2) D (t ,ₚ (nsuc (snd v₀)))) (SD-sub (extS σ) KSig) (tag-sub (extS σ) 1)
 
   ⊢CP : {Γ : Ctx} → (Γ ▹ El (SI 2)) ⊢ CP ∷ U
-  ⊢CP = ⊢⌜IMu⌝ ⊢SI ⊢KD (⊢ix (lt-s lt-z) (⊢isuc (⊢depth (⊢var here))))
+  ⊢CP = ⊢⌜IMu⌝ ⊢KI ⊢KD (⊢kix (lt-s lt-z) (⊢isuc (⊢kdepth (⊢var here))))
 
   eCP : (j : RTm Δ) → subTm (single ((tag 1) ,ₚ j)) (CP {Δ}) ≡ ⌜IMu⌝ (SI 2) KD ((tag 1) ,ₚ (nsuc (snd ((tag 1) ,ₚ j))))
   eCP {Δ} j = cong₂ (λ D t → ⌜IMu⌝ (SI 2) D (t ,ₚ (nsuc (snd ((tag 1) ,ₚ j))))) (SD-sub (single ((tag 1) ,ₚ j)) KSig) (tag-sub (single ((tag 1) ,ₚ j)) 1)
@@ -137,4 +137,4 @@ ixPw : RTm Δ → RTm Δ → RTm Δ → RTm Δ
 ixPw d c b = Pwₘ.ixJ ((tag 1) ,ₚ d) c b
 
 ⊢ixPw : {Ξ : Ctx} {d c b : RTm ⌊ Ξ ⌋} → Ξ ⊢ d ∷ El ⌜Nat⌝ → Ξ ⊢ c ∷ K 1 d → Ξ ⊢ b ∷ K 1 (nsuc d) → Ξ ⊢ ixPw d c b ∷ El Pwₘ.J
-⊢ixPw dd dc db = Pwₘ.⊢ixJ (⊢ix (lt-s lt-z) dd) (⊢SK→IMu {sg = KSig} dc) (⊢toCP db)
+⊢ixPw dd dc db = Pwₘ.⊢ixJ (⊢kix (lt-s lt-z) dd) (⊢SK→IMu {sg = KSig} dc) (⊢toCP db)

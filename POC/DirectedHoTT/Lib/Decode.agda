@@ -282,7 +282,8 @@ rows-dec {I = I} {D} {Cs = Cs} r dx nrm with con-dec dx nrm
 
 -- a fibre with no rule is empty
 rows-none : {I D i x : RTm ε} → app D i ⟶* dσ (⌜Fin⌝ (num 0)) (selF ([] {ε})) → ◇ ⊢ x ∷ IMu I D i → IsNormal x → ⊥
-rows-none r dx nrm with rows-dec r dx nrm
+-- (m, Cs pinned: `num` does not invert on the generic syntax)
+rows-none r dx nrm with rows-dec {m = 0} {Cs = []} r dx nrm
 ... | _ , (_ , (_ , (() , _)))
 
 ------------------------------------------------------------------------
@@ -297,5 +298,5 @@ x ▷ f = f x
 -- a payload at an EMPTY rule list (`dσ (⌜Fin⌝ 0) …`) has no inhabitant
 pay-none : {p I D C f : RTm ε} → ◇ ⊢ p ∷ El (dpay I D C) → C ⟶* dσ (⌜Fin⌝ (num 0)) f → IsNormal p → ⊥
 pay-none dp r np with pay-σ dp r np
-... | t , (_ , (_ , ((dt , _) , (nt , _)))) with tag-decᶜ dt nt
+... | t , (_ , (_ , ((dt , _) , (nt , _)))) with tag-decᶜ {n = 0} dt nt
 ...   | _ , (() , _)

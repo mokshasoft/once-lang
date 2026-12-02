@@ -89,7 +89,7 @@ okTCVat : {c₀ k : ℕ} {shs : Shapes c₀} {sh : Shape} → NthG KSig 1 shs �
           {Ξ : Ctx} {q j p c : RTm ⌊ Ξ ⌋} → Ξ ⊢ q ∷ El ⌜TSig⌝ → Ξ ⊢ j ∷ El ⌜Nat⌝ →
           Ξ ⊢ p ∷ PayV sh ((tag 1) ,ₚ j) (SI 2) (SD KSig) → Ξ ⊢ c ∷ El (CTat ((tag 1) ,ₚ j)) →
           TelOK Ξ JT (TCVat k q j p c)
-okTCVat ng nh dq dj dp dc = okTCV dq dj (⊢ctxOf dc) (⊢conP KOK ng nh dj dp) (⊢tyOf dc)
+okTCVat ng nh dq dj dp dc = okTCV dq dj (⊢ctxOf {s = 1} dc) (⊢conP KOK ng nh dj dp) (⊢tyOf dc)
 
 -- ★ its CONSTRUCTOR's payload `(A , r , e)`, typed ONCE for every head and
 --   any description over `JT`: built at the values, read at the sources

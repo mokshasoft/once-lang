@@ -29,7 +29,7 @@ module DirectedHoTT.Examples.Knot.Core (𝒮 : Defs) (wf : WfK 𝒮) where
 
 
 open import Agda.Builtin.Nat using ( zero; suc ) renaming ( Nat to ℕ )
-open import DirectedHoTT.Spec.Scope using ( ε; vz; vs )
+open import DirectedHoTT.Spec.Scope using ( Cx; ε; _∙; vz; vs )
 import DirectedHoTT.Spec.Syntax as R
 import DirectedHoTT.Spec.Base as B
 open import DirectedHoTT.Metatheory.Signature using ( WfSig )
@@ -41,9 +41,9 @@ open import DirectedHoTT.Lib.NatFib 𝒮 (Defs.size 𝒮) (Entries.okᵂ 𝒮 wf
 
 private
   -- a kernel term, its annotations left for the elaborator
-  ↑ : {Γ : R.Cx} → R.RTm Γ → STm Γ
+  ↑ : {Γ : Cx} → R.RTm Γ → STm Γ
   ↑ = holesTm
-  ↑ᵀ : {Γ : R.Cx} → R.RTy Γ → STy Γ
+  ↑ᵀ : {Γ : Cx} → R.RTy Γ → STy Γ
   ↑ᵀ = holesTy
 
   pattern v₀ = var vz
@@ -53,10 +53,10 @@ private
   -- the index codes: a sort tag and a depth; a depth
   -- contexts, with the code of types ABSTRACTED as a variable: the Lib
   -- builds the description, the variable becomes `ref #Ty` below
-  CtxDᵛ : R.RTm (ε R.∙)
+  CtxDᵛ : R.RTm (ε ∙)
   CtxDᵛ = DN ⌜ tι ∷ᵗ []ᵗ ⌝ₛ ⌜ tρ (R.var vz) (tσ (R.app (R.var (vs vz)) (R.var vz)) tι) ∷ᵗ []ᵗ ⌝ₛ
 
-  SI₂ ⌜ℕ⌝ : {Γ : R.Cx} → STm Γ
+  SI₂ ⌜ℕ⌝ : {Γ : Cx} → STm Γ
   SI₂ = ↑ (SI 2)
   ⌜ℕ⌝ = ⌜Nat⌝
 

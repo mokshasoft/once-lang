@@ -86,7 +86,7 @@ record _⊗_ (A B : Set) : Set where
     fstᶠ : A
     sndᶠ : B
 
--- named, so a signature can be applied ONCE (`module KS = Syn KSig`): its
+-- named, so a signature can be applied ONCE (`module KS = Syn KBSig`): its
 -- `node`/`var` then fix the signature, which pattern synonyms cannot name
 module Syn (Σ : BSig) where
   data Tm : Sort Σ → Cx → Set

@@ -56,7 +56,7 @@ ixₚ : RTm Δ → RTm Δ → RTm Δ
 ixₚ d c = Predₘ.ixJ ((tag 1) ,ₚ d) c unit
 
 ⊢ixₚ : {Ξ : Ctx} {d c : RTm ⌊ Ξ ⌋} → Ξ ⊢ d ∷ El ⌜Nat⌝ → Ξ ⊢ c ∷ K 1 d → Ξ ⊢ ixₚ d c ∷ El Predₘ.J
-⊢ixₚ dd dc = Predₘ.⊢ixJ (⊢ix (lt-s lt-z) dd) (⊢SK→IMu {sg = KSig} dc) (⊢conv ⊢unit (csymᵀ (credᵀ El-⌜Unit⌝)))
+⊢ixₚ dd dc = Predₘ.⊢ixJ (⊢kix (lt-s lt-z) dd) (⊢SK→IMu {sg = KSig} dc) (⊢conv ⊢unit (csymᵀ (credᵀ El-⌜Unit⌝)))
 
 -- ★ the core's shared index `#PJ` IS the Knot's: decided ONCE, closed, by NbE
 opaque

@@ -125,7 +125,7 @@ module CaseRow (sh : Shape) (shok : ShOK 2 sh) (h : ℕ) (r : Row) where
         Ξ ⊢ p ∷ PayV sh ((tag 1) ,ₚ j) (SI 2) (SD KSig) → Ξ ⊢ c ∷ El (CTat ((tag 1) ,ₚ j)) →
         Ξ ⊢ CX q j p c ∷ Desc JT
   ⊢CX rok {Ξ} {q} {j} {p} {c} dq dj dp dc =
-    ⊢CASE {Ξ} {q} {j} {snd c} {pair (fst c) p} rok lt-z dq dj (⊢tyOf dc) (⊢cI sh shok dj (⊢ctxOf dc) dp)
+    ⊢CASE {Ξ} {q} {j} {snd c} {pair (fst c) p} rok lt-z dq dj (⊢tyOf dc) (⊢cI sh shok dj (⊢ctxOf {s = 1} dc) dp)
 
   okX : RowOK 0 (lookSh KSig 0 h) r → RowOKₒ 1 sh rX
   okX rok {Ξ} {q} {j} {p} {c} dq dj dp dc = ⊢rows {Ξ} {JT} {1} {CX q j p c ∷ []} ⊢JT (⊢CX rok {Ξ} {q} {j} {p} {c} dq dj dp dc ∷ᵈ []ᵈ)

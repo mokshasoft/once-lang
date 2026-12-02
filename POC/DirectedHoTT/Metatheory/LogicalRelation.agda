@@ -50,7 +50,7 @@ open import DirectedHoTT.Prelude
 open import Agda.Builtin.Nat using ( zero; suc ) renaming ( Nat to ℕ )
 import DirectedHoTT.Spec.Reduction 𝒮 as ᴵReduction
 open ᴵReduction using ( δref )
-open ᴵReduction.R using ( node-normal )
+open ᴵReduction.RedK using ( node-normal )
 open import DirectedHoTT.Spec.Scope using ( Cx; ε; _∙; Var; vz; vs )
 open import DirectedHoTT.Spec.Syntax
   using ( module KS; KCon; ⌜Nat⌝; ⌜Unit⌝; ty; `base; `U; `Π; `Σ'; `El; `Hom; `Unit; `Nat; `Id; `IMu; `Desc; `DIh; `Fin; RTy; base; U; Π; Σ'; El; Hom; RTm; var; lam; app; pair; fst; snd; absurd; ordtr; ⌜base⌝; ⌜Π⌝; ⌜Σ⌝; ⌜Hom⌝; hrefl; tr; ap; Id; ⌜Id⌝; idrefl; jsub; Unit; Nat; unit; nzero; nsuc; natrec; natrec-cong₃; Ren; extR; Sub; subTy; subTm; extS; renTm; subTm-renTm; subTm-id; Hom-cong₃; ⌜Hom⌝-cong₃; Desc; con; dι; dρ; εwkTy; IMu; ielim; ⌜IMu⌝; εwkTm; DIh; Fin; ⌜Fin⌝; dσ; dpay; dih; fzero; fsuc; fcase; fcase0; psplit; cong₄; cong₃; ref )

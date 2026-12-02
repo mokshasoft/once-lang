@@ -47,7 +47,7 @@ opaque
   ⌜Ty⌝ d = ⌜IMu⌝ (SI 2) KD ((tag 0) ,ₚ d)
 
   ⊢⌜Ty⌝ : {Γ : Ctx} {d : RTm ⌊ Γ ⌋} → Γ ⊢ d ∷ El ⌜Nat⌝ → Γ ⊢ ⌜Ty⌝ d ∷ U
-  ⊢⌜Ty⌝ dd = ⊢⌜IMu⌝ ⊢SI ⊢KD (⊢ix lt-z dd)
+  ⊢⌜Ty⌝ dd = ⊢⌜IMu⌝ ⊢KI ⊢KD (⊢kix lt-z dd)
 
   ⌜Ty⌝-sub : {Δ Θ : Cx} (σ : Sub Δ Θ) (d : RTm Δ) → subTm σ (⌜Ty⌝ d) ≡ ⌜Ty⌝ (subTm σ d)
   ⌜Ty⌝-sub σ d = cong (λ D → ⌜IMu⌝ (SI 2) D ((tag 0) ,ₚ (subTm σ d))) (SD-sub σ KSig)

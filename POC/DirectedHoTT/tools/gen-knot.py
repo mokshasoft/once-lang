@@ -151,10 +151,14 @@ def gen_sig(rows):
     L = [HDR, """{-# OPTIONS --safe #-}
 module DirectedHoTT.Examples.Knot.Sig where
 open import Agda.Builtin.Nat using ( zero; suc ) renaming ( Nat to ℕ )
+open import DirectedHoTT.Spec.Scope
 open import DirectedHoTT.Spec.Syntax hiding ( Fin )
 open import DirectedHoTT.Spec.Typing hiding ( _×_; _,,_ )
-open import DirectedHoTT.Lib.Sugar using ( conₗ; lt-z; lt-s )
+open import DirectedHoTT.Lib.Sugar using ( conₗ; tag; Lt; lt-z; lt-s )
 open import DirectedHoTT.Lib.Syn
+open import DirectedHoTT.Lib.Sorted using ( ⊢sortOf )
+open import DirectedHoTT.Lib.NatNum using ( num )
+import DirectedHoTT.Spec.Syntax as Sx
 
 ------------------------------------------------------------------------
 -- 1. ONE SHAPE PER CONSTRUCTOR.
@@ -194,6 +198,24 @@ K = SK KSig
 ⊢KD : {Γ : Ctx} → Γ ⊢ KD ∷ DescF (SI 2)
 ⊢KD = ⊢SD KOK
 
+-- ★ the Knot's INDEX type `SI 2` (sort, depth), typed with its ℕ PINNED: on
+--   the generic syntax every former is one constructor `KS.node`, so `num` is
+--   no longer constructor-headed and Agda cannot recover `2` from `num 2`
+--   (`num ?n = nsuc (num 1)` stays blocked).  Use sites cite these, never the
+--   bare `⊢SI`/`⊢ix`.
+⊢KI : {Γ : Ctx} → Γ ⊢ SI 2 ∷ U
+⊢KI = ⊢SI {n = 2}
+
+⊢kix : {Γ : Ctx} {s : ℕ} {d : RTm ⌊ Γ ⌋} → Lt s 2 → Γ ⊢ d ∷ El ⌜Nat⌝ → Γ ⊢ pair (tag s) d ∷ El (SI 2)
+⊢kix = ⊢ix {n = 2}
+
+-- an index's sort and depth
+⊢ksort : {Γ : Ctx} {i : RTm ⌊ Γ ⌋} → Γ ⊢ i ∷ El (SI 2) → Γ ⊢ fst i ∷ Sx.Fin (num 2)
+⊢ksort = ⊢sortOf {n = 2} {J = ⌜Nat⌝}
+
+⊢kdepth : {Γ : Ctx} {i : RTm ⌊ Γ ⌋} → Γ ⊢ i ∷ El (SI 2) → Γ ⊢ snd i ∷ El ⌜Nat⌝
+⊢kdepth = ⊢depth {n = 2}
+
 ------------------------------------------------------------------------
 -- 2. THE TERM FORMERS (typed by `Lib/Syn.⊢conSyn`).
 ------------------------------------------------------------------------
@@ -213,6 +235,7 @@ def gen_terms(rows):
     L = [HDR, """{-# OPTIONS --safe #-}
 module DirectedHoTT.Examples.Knot.Terms where
 open import Agda.Builtin.Nat using ( zero; suc ) renaming ( Nat to ℕ )
+open import DirectedHoTT.Spec.Scope
 open import DirectedHoTT.Spec.Syntax
 open import DirectedHoTT.Spec.Typing hiding ( _×_; _,,_ )
 open import DirectedHoTT.Lib.NatCode using ( toI; fromI; ⊢isuc )
@@ -300,6 +323,7 @@ def gen_ctors(rows):
     L = [HDR, """{-# OPTIONS --safe #-}
 module DirectedHoTT.Examples.Knot.Ctors where
 open import Agda.Builtin.Nat using ( zero; suc ) renaming ( Nat to ℕ )
+open import DirectedHoTT.Spec.Scope
 open import DirectedHoTT.Spec.Syntax
 open import DirectedHoTT.Spec.Typing hiding ( _×_; _,,_ )
 open import DirectedHoTT.Lib.Syn
@@ -396,6 +420,7 @@ module DirectedHoTT.Examples.Knot.RenAgree where
 
 open import DirectedHoTT.Prelude using ( _≡_; refl; cong )
 open import Agda.Builtin.Nat using ( zero; suc ) renaming ( Nat to ℕ )
+open import DirectedHoTT.Spec.Scope
 open import DirectedHoTT.Spec.Syntax
 open import DirectedHoTT.Spec.Typing hiding ( _×_; _,,_ )
 open import DirectedHoTT.Metatheory.RedCong using ( ⟶*-trans; ⟶*-appʳ; ⟶*-pairˡ; ⟶*-pairʳ; ⟶*-con; ⟶*-fsuc )
@@ -468,6 +493,7 @@ module DirectedHoTT.Examples.Knot.SubAgree where
 
 open import DirectedHoTT.Prelude using ( _≡_; refl; cong; sym; subst )
 open import Agda.Builtin.Nat using ( zero; suc ) renaming ( Nat to ℕ )
+open import DirectedHoTT.Spec.Scope
 open import DirectedHoTT.Spec.Syntax
 open import DirectedHoTT.Spec.Typing hiding ( _×_; _,,_ )
 open import DirectedHoTT.Metatheory.RedCong using ( ⟶*-trans; ⟶*-appʳ; ⟶*-pairˡ; ⟶*-pairʳ; ⟶*-con; ⟶*-fsuc )
@@ -532,7 +558,7 @@ opaque
     ⟶*-trans ES.lift-s (step (ξ-appˡ (β _ _)) (step (β _ _)
       (subst (λ z → KR.trav 1 z (app f (quoteVar x)) (nsuc z) KR.WKρ ⟶* quoteTm (renTm vs (σ x)))
              (sym (dep-wk (app f (quoteVar x)) Δ))
-             (⟶*-trans (TRR.trav-t-mono (r x)) (ren-agree-tm (σ x) repR-wk)))))
+             (⟶*-trans (TRR.trav-t-mono {s = 1} (r x)) (ren-agree-tm (σ x) repR-wk)))))
 
 extSⁿ : (k : ℕ) → Sub Γ Δ → Sub (Γ ∙ⁿ k) (Δ ∙ⁿ k)
 extSⁿ zero    σ = σ
@@ -564,6 +590,7 @@ module DirectedHoTT.Examples.Knot.QView where
 
 open import DirectedHoTT.Prelude using ( _≡_; refl )
 open import Agda.Builtin.Nat using ( zero; suc ) renaming ( Nat to ℕ )
+open import DirectedHoTT.Spec.Scope
 open import DirectedHoTT.Spec.Syntax
 open import DirectedHoTT.Spec.Typing hiding ( _×_; _,,_ )
 open import DirectedHoTT.Lib.Sugar using ( tag; conₗ; lt-z; lt-s )
@@ -698,6 +725,7 @@ module DirectedHoTT.Examples.Knot.Unquote where
 
 open import DirectedHoTT.Prelude using ( _≡_; refl; sym; trans; cong; cong₂; subst; Σ; _,_ )
 open import Agda.Builtin.Nat using ( zero; suc ) renaming ( Nat to ℕ )
+open import DirectedHoTT.Spec.Scope
 open import DirectedHoTT.Spec.Syntax
 open import DirectedHoTT.Spec.Typing hiding ( _×_; _,,_ )
 open import DirectedHoTT.Metatheory.TySub using ( ⊢-cast )
