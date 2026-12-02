@@ -26429,3 +26429,38 @@ transformed to Owned"), an explicit `bcopy` the checker reports. Avoiding even t
 themselves lent (a lifetime on the result type), a Spec change, out of this plan's scope. Unchanged: the bridge
 lends a shared path to an applied cata (`sharedP?`, `Rp`'s navigation); a call per layer first, the pointer-reversal
 walk S3/S4; done when every `bench/cata` borrowed row allocates only its output.
+
+**D520, as built (2026-12-02).** The term is one `lcata` with a holding mode (`Core.Hold`: `owns | borrows`); the run
+is a rule of its own (`Events.r-bcata` over `RunMapB`): the owned and lent folds differ in environment and input, so
+one rule would split every owned-fold proof on the mode. Cost of that choice: about a dozen `-mapB` lemmas parallel
+to the `-map` ones (Events, Temps, NoHalt, Frame, Spends, BudgetSound, RunOps, Total); a layer walk parameterised by
+the recursive call and the payload treatment would remove them (a D508 for maps; a candidate refactor). The fold
+eliminator (`RunFold`) needed no new field: a lent fold frees and allocates nothing of its own. The image: a block
+`kbfold` (top `E ⊗ node`, a unit in) walking the lent layer by views (`travBᴵ`), each child folded by a call with
+its environment PAIRED from two views (`Insᴵ.epair`: two word moves, no cell, no event; `LowerSim.epair-sim` = two
+`view-sim`s merged into one view of the pair). Words are copied into the algebra's input (`shapeF` keeps `Kb`,
+`eword`: a word is copied for free), so for a word-payload functor the algebra's input is the Spec layer and the
+bridge reuses the owned fold's algebra; a payload that owns cells (`Kμ`) stays lent and erased from the input.
+Staged behind `Core.lentOn` (refuted by coverage while false), switched on at 9501060e1 with the certified cone
+green.
+
+**D522 (unattended, 2026-12-02; for the user's review) — D500 STAGE 2: LENT PARAMETERS. A definition whose
+parameter is only read gets a lent entry; a call whose argument is a shared path reads in place through it.**
+Found by S2: the bench's borrowed rows are `borrowed xs = sumL xs + 1000 * sumL xs` with `sumL = cata alg` a
+module definition, so the copy is where the shared `xs` is passed OWNED to `sumL` (a definition's argument is
+owned), not at a local `app (cata alg) xs`. Settled by D500 (the user, 2026-11-27): a READ includes "passing the
+value to a function that only reads it, computed over the whole program", which "needs functions that take a
+parameter LENT — a calling convention the bridge does not have"; D500 staged it after `Linear₀`. The user
+(2026-12-02): "we decided a long time ago that only reads was not making a type non-linear (so it should be
+lent/borrowed)". *The shape.* (1) The table: a definition of arrow type whose body reads its parameter only
+(`Rd`, extended by the lent fold of the parameter) gets, beside its owned entry, a lent entry: a many-use body
+over the parameter lent, a unit in. (2) The core: a lent call of a label's many-use body on the current lent
+environment (`bcall`, as `bapp` without the closure tag), a view like `bapp`. (3) The read forms: `rd-call` — a
+definition with a lent entry applied to a path is read in place (`Rt`: the path's view, then the lent call), so
+`sumL xs + 1000 * sumL xs` reads in place as a whole (its result is flat). `Linear` stops reporting these sites.
+(4) To meet `lend`'s order inside a lent entry (the parameter lent first, the algebra's closure lent beside it),
+the lent fold's environment becomes `μ ⊗ E` (was `E ⊗ μ`), and `epair` pairs the top view with the SECOND part of
+the entry below. *Cost.* A lent entry is a second body per such definition (code size), emitted only where a lent
+call names it; a lent call copies nothing and allocates one closure cell per call for the algebra (freed after).
+*Alternatives.* Inline a `cata` definition at its call sites (code size per site, only literal catas); a core
+generator pairing two views (a new term form where swapping the order suffices).

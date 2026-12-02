@@ -144,7 +144,7 @@ module Sem {Γ : Cx} (ρ : Env Γ) where
     travS F Idf      alg y        = bcataC F alg y
     travS F Kone     alg y        = return∞ tt
     travS F Kzero    alg ()
-    travS F (Kb _)   alg y        = return∞ tt
+    travS F (Kb _)   alg y        = return∞ y
     travS F (Kμ _)   alg y        = return∞ tt
     travS F (G ⊕f H) alg (inj₁ y) = fmap∞ inj₁ (travS F G alg y)
     travS F (G ⊕f H) alg (inj₂ z) = fmap∞ inj₂ (travS F H alg z)
@@ -223,7 +223,7 @@ module Sem {Γ : Cx} (ρ : Env Γ) where
     travSB F Idf      alg y        = bcataB F alg y
     travSB F Kone     alg y        = ret tt
     travSB F Kzero    alg ()
-    travSB F (Kb _)   alg y        = ret tt
+    travSB F (Kb _)   alg y        = ret y
     travSB F (Kμ _)   alg y        = ret tt
     travSB F (G ⊕f H) alg (inj₁ y) = fmapT inj₁ (travSB F G alg y)
     travSB F (G ⊕f H) alg (inj₂ z) = fmapT inj₂ (travSB F H alg z)

@@ -355,7 +355,7 @@ data RunMap {Γ} ds {E} {A} F alg e where
 data RunMapB {Γ} ds {E} {A} F p alg e where
   b-id   : ∀ {x o n t} → Run ds (lcata F (borrows p) alg) (mpair e x) mone n o t → RunMapB ds F p alg e Idf x n o t
   b-one  : ∀ {x n} → RunMapB ds F p alg e Kone x n (gives mone n) []
-  b-b    : ∀ {b x n} → RunMapB ds F p alg e (Kb b) x n (gives mone n) []
+  b-b    : ∀ {b x n} → RunMapB ds F p alg e (Kb b) x n (gives x n) []
   b-μ    : ∀ {G x n} → RunMapB ds F p alg e (Kμ G) x n (gives mone n) []
   b-inl  : ∀ {G H x o n t} → Fmap minl (RunMapB ds F p alg e G x n) o t → RunMapB ds F p alg e (G ⊕f H) (minl x) n o t
   b-inr  : ∀ {G H x o n t} → Fmap minr (RunMapB ds F p alg e H x n) o t → RunMapB ds F p alg e (G ⊕f H) (minr x) n o t
@@ -1008,7 +1008,7 @@ sized-map (m-pair r (go-on (fm-gives r′))) se (sx , sx′) = (sized-map r se s
 
 sized-mapB (b-id r) se sx = sized r (se , sx) tt
 sized-mapB b-one se sx = tt
-sized-mapB b-b se sx = tt
+sized-mapB b-b se sx = sx
 sized-mapB b-μ se sx = tt
 sized-mapB (b-inl (fm-gives r)) se sx = sized-mapB r se sx
 sized-mapB (b-inr (fm-gives r)) se sx = sized-mapB r se sx
@@ -1613,7 +1613,7 @@ below-map (m-pair {x = x} {x′} r (go-on (fm-gives r′))) b i le =
 
 below-mapB (b-id r) = below r (λ i le → refl)
 below-mapB b-one i le = refl
-below-mapB b-b i le = refl
+below-mapB (b-b {x = mbase _}) i le = refl
 below-mapB b-μ i le = refl
 below-mapB (b-inl (fm-gives r)) = below-mapB r
 below-mapB (b-inr (fm-gives r)) = below-mapB r

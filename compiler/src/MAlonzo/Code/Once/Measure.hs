@@ -509,11 +509,11 @@ d_tbl_96 ::
   [MAlonzo.Code.Once.CompileSrc.T_CompiledSrc_1012] ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Sub.T__'60''58'__8 ->
-  MAlonzo.Code.Once.LinCore.Core.T_Defs_2548
+  MAlonzo.Code.Once.LinCore.Core.T_Defs_2550
 d_tbl_96 v0 ~v1 ~v2 = du_tbl_96 v0
 du_tbl_96 ::
   [MAlonzo.Code.Once.CompileSrc.T_CompiledSrc_1012] ->
-  MAlonzo.Code.Once.LinCore.Core.T_Defs_2548
+  MAlonzo.Code.Once.LinCore.Core.T_Defs_2550
 du_tbl_96 v0
   = coe
       MAlonzo.Code.Once.LinCore.ExprBuild.d_defs_1404

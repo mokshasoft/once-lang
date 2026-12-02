@@ -196,7 +196,7 @@ module Good (lc : LTy → Bool) where
   travB-c ds F alg Idf      q g ck = tt , tt , g , tt , ck
   travB-c ds F alg Kone     q g ck = tt , ck
   travB-c ds F alg Kzero    q g ck = tt , ck
-  travB-c ds F alg (Kb _)   q g ck = tt , ck
+  travB-c ds F alg (Kb _)   q g ck = tt , tt , ck
   travB-c ds F alg (Kμ _)   q g ck = tt , ck
   travB-c ds F alg (G ⊕f H) q g ck = travB-c ds F alg G _ g ((tt , tt) , tt , ck) , travB-c ds F alg H _ g ((tt , tt) , tt , ck)
   travB-c ds F alg (G ⊗f H) q g ck = tt , travB-c ds F alg G _ g (tt , tt , travB-c ds F alg H _ g (tt , tt , tt , ck))

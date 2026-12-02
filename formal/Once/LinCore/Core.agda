@@ -404,14 +404,14 @@ data _∋[_]_ : Cx → ℕ → Sg → Set where
   here  : ∀ {Γ σ} → (Γ ▸ σ) ∋[ len Γ ] σ
   there : ∀ {Γ σ τ l} → Γ ∋[ l ] σ → (Γ ▸ τ) ∋[ l ] σ
 
--- ★ D520: a layer's SHAPE — its sum tags and recursive positions, every payload erased
--- (`Kb`, `Kμ` made `Kone`): what a lent fold's algebra owns of a layer; it reads the
--- payloads through the lent node
+-- ★ D520: a layer's SHAPE — its sum tags, recursive positions and words; a payload that owns
+-- cells erased (`Kμ` made `Kone`): what a lent fold's algebra owns of a layer (a word is
+-- copied for free, `eword`); it reads the other payloads through the lent node
 shapeF : LF → LF
 shapeF Idf      = Idf
 shapeF Kone     = Kone
 shapeF Kzero    = Kzero
-shapeF (Kb _)   = Kone
+shapeF (Kb b)   = Kb b
 shapeF (Kμ _)   = Kone
 shapeF (F ⊕f G) = shapeF F ⊕f shapeF G
 shapeF (F ⊗f G) = shapeF F ⊗f shapeF G

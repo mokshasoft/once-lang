@@ -200,7 +200,7 @@ d_peakI_1182 v0 v1 v2 v3 v4
                                 -> case coe v18 of
                                      (:) v19 v20
                                        -> case coe v12 of
-                                            MAlonzo.Code.Once.LinCore.Core.C_lswap_916
+                                            MAlonzo.Code.Once.LinCore.Core.C_lswap_918
                                               -> case coe v15 of
                                                    MAlonzo.Code.Once.LinCore.Core.C__'8855't__184 v24 v25
                                                      -> case coe v19 of
@@ -216,7 +216,7 @@ d_peakI_1182 v0 v1 v2 v3 v4
                                                                        (coe v24)))
                                                           _ -> coe v5
                                                    _ -> coe v5
-                                            MAlonzo.Code.Once.LinCore.Core.C_ldist_970
+                                            MAlonzo.Code.Once.LinCore.Core.C_ldist_972
                                               -> case coe v15 of
                                                    MAlonzo.Code.Once.LinCore.Core.C__'8855't__184 v25 v26
                                                      -> case coe v26 of

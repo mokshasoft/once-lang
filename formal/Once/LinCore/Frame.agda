@@ -394,7 +394,7 @@ exchange-map (m-pair {x = x} {x′} {t₁ = t₁} {t₂} r (go-on {u = y} (fm-st
 
 exchange-mapB (b-id r) pre lent = exchange r pre lent
 exchange-mapB b-one pre lent = (tt , λ i → refl)
-exchange-mapB b-b pre lent = (tt , λ i → refl)
+exchange-mapB (b-b {x = mbase _}) pre lent = (tt , λ i → refl)
 exchange-mapB b-μ pre lent = (tt , λ i → refl)
 exchange-mapB (b-inl (fm-gives r)) pre lent = exchange-mapB r pre lent
 exchange-mapB (b-inl (fm-stop r)) pre lent = exchange-mapB r pre lent

@@ -303,7 +303,7 @@ travBᴵ : ∀ {Γ} (ds : Defs Γ) F {E A} (p : lentOn ≡ Data.Bool.true) (alg 
 travBᴵ ds F p alg Idf      q k = epair p q ⨾ unit ⨾ call (kbfold ds F p alg) ⨾ epop ⨾ k
 travBᴵ ds F p alg Kone     q k = unit ⨾ k
 travBᴵ ds F p alg Kzero    q k = stuck ⨾ k
-travBᴵ ds F p alg (Kb _)   q k = unit ⨾ k
+travBᴵ ds F p alg (Kb _)   q k = unit ⨾ eword ⨾ k
 travBᴵ ds F p alg (Kμ _)   q k = unit ⨾ k
 travBᴵ ds F p alg (G ⊕f H) q k =
   ecase (travBᴵ ds F p alg G (Any.there q) (prim ε linl ⨾ epop ⨾ k)) (travBᴵ ds F p alg H (Any.there q) (prim ε linr ⨾ epop ⨾ k))

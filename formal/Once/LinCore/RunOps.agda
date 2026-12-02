@@ -320,7 +320,7 @@ module _ (D : Sig → Set) where
               (rm : RunMapB ds F p alg e G x n o t) → TmOK ds (lcata F (borrows p) alg) → VOk e → VOk x → CutsInMB D rm × OutOK o
     map-okB (b-id r) tm ek vx = run-ok r tm (ek , vx) tt
     map-okB b-one tm ek vx = tt , tt
-    map-okB b-b tm ek vx = tt , tt
+    map-okB b-b tm ek vx = tt , vx
     map-okB b-μ tm ek vx = tt , tt
     map-okB (b-inl (fm-gives r)) tm ek vx = map-okB r tm ek vx
     map-okB (b-inl (fm-stop r)) tm ek vx = proj₁ (map-okB r tm ek vx) , tt

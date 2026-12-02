@@ -222,7 +222,7 @@ travB-nc : ∀ {Γ} (ds : Defs Γ) F {E A p} (alg : Tm Γ (E ⊗t LF∙ F (μt F
 travB-nc ds F alg Idf      q n = tt , tt , tt , tt , n
 travB-nc ds F alg Kone     q n = tt , n
 travB-nc ds F alg Kzero    q n = tt , n
-travB-nc ds F alg (Kb _)   q n = tt , n
+travB-nc ds F alg (Kb _)   q n = tt , tt , n
 travB-nc ds F alg (Kμ _)   q n = tt , n
 travB-nc ds F alg (G ⊕f H) q n = travB-nc ds F alg G _ (tt , tt , n) , travB-nc ds F alg H _ (tt , tt , n)
 travB-nc ds F alg (G ⊗f H) q n = tt , travB-nc ds F alg G _ (tt , tt , travB-nc ds F alg H _ (tt , tt , tt , n))

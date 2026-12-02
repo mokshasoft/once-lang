@@ -815,7 +815,7 @@ module In (U : Univ) where
   travB-in Idf      q m ck = tt , tt , m , tt , ck
   travB-in Kone     q m ck = tt , ck
   travB-in Kzero    q m ck = tt , ck
-  travB-in (Kb b)   q m ck = tt , ck
+  travB-in (Kb b)   q m ck = tt , tt , ck
   travB-in (Kμ G)   q m ck = tt , ck
   travB-in (G ⊕f H) q m ck = travB-in G _ m (tt , tt , ck) , travB-in H _ m (tt , tt , ck)
   travB-in (G ⊗f H) q m ck = tt , travB-in G _ m (tt , tt , travB-in H _ m (tt , tt , tt , ck))

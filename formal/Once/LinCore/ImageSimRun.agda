@@ -51,7 +51,7 @@ open import Once.LinCore.Spends fmt ans bw using (rounds; roundsM; roundsMB)
 open import Once.LinCore.Image fmt bw using (Codeᴵ; compᴵ; travᴵ; foldᴵ; travBᴵ; bfoldᴵ; kbfold; prim; fold-loop; loop; downᴵ; baseᴵ; baseKᴵ; backKᴵ; _⨾_; end; halted; call; untag; eapp; epop; eout; openω; kbodyω; pair; swap; IsLid; is-lid; isLid?; rightᴵ)
 open import Once.LinCore.ImageRun fmt ans bw using (Ret; []ʳ; frm;
   i-unpair; i-pair; i-swap; i-unit; i-prim; i-opend; i-untag; i-case₁; i-case₂; i-elend; i-eunlend; i-elift; i-efst; i-esnd;
-  i-eout; i-eoutq; i-shuffle; sh-epair; i-ecase₁; i-ecase₂; i-eapp; i-epop; i-call; i-reti; i-icall; i-icallω; i-oncify; i-iobs; i-nopen; i-open1; i-openω)
+  i-eout; i-eoutq; i-eword; i-shuffle; sh-epair; i-ecase₁; i-ecase₂; i-eapp; i-epop; i-call; i-reti; i-icall; i-icallω; i-oncify; i-iobs; i-nopen; i-open1; i-openω)
 open import Once.LinCore.ImageSim fmt ans bw using (StepsI; done; loops; oneI; PausedI; paused; OutI; out; HaltIf; SimRI; sim-code;
   pre; preH; preR; preL; preLH; preLR; after; leaf; then; thenH; thenR; called′; calledH; calledR; calledR′; calledRω; around; tmpR;
   P-[]H; O-[]; doneO; copyS; freeS; look-key1; look-keyω)
@@ -136,7 +136,7 @@ mutual
   simMBI {e = e} (b-id {o = o} r) pr q {es} ex eq os k ρ =
     around o (i-shuffle (sh-epair eq)) (preR o i-unit (simI r pr (ctx (vw (mpair e (see es)) es) (cong (mpair e) ex) os _ ρ)))
   simMBI b-one pr q ex eq os k ρ = pre i-unit doneO
-  simMBI b-b pr q ex eq os k ρ = pre i-unit doneO
+  simMBI (b-b {x = mbase _}) pr q ex eq os k ρ = pre i-unit (pre (i-eword ex) doneO)
   simMBI b-μ pr q ex eq os k ρ = pre i-unit doneO
   simMBI (b-inl (fm-gives r)) pr q ex eq os k ρ =
     pre (i-ecase₁ ex) (after (after (simMBI r pr (Any.there q) refl eq os _ ρ) (i-prim r-inl)) i-epop)
