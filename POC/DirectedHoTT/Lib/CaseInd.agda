@@ -40,11 +40,34 @@ open import DirectedHoTT.Lib.Wk 𝒮 n
         ; wᶠ-single; wᶠ¹-single; w²-single )
 open import DirectedHoTT.Lib.Amrec 𝒮 n using ( Prv; prv )
 open import DirectedHoTT.Lib.ArithComm 𝒮 n using ( IdN; ⊢tyIdN; reflN; ⊢reflN )
-open import DirectedHoTT.Lib.Case 𝒮 n using ( Fat; ⊢Fat; Fat-sub; caseNat; caseNat-def; dropIH )
+open import DirectedHoTT.Lib.Case 𝒮 n using ( Fat; ⊢Fat; Fat-sub; caseNat; caseNat-def; caseNat-sub; dropIH )
 
 -- a propositional equality of types, as a conversion
 eq→≅ᵀ : {Γ : Cx} {T T' : RTy Γ} → T ≡ T' → T ≅ᵀ T'
 eq→≅ᵀ refl = red→≅ᵀ doneᵀ
+
+------------------------------------------------------------------------
+-- ★ RENAMING moves into the sealed `caseNat` (from `caseNat-sub`: a
+--   renaming IS a substitution, pointwise).
+------------------------------------------------------------------------
+
+caseNat-ren : {Γ Δ : Cx} (ρ : Ren Γ Δ) (m : RTm Γ) (z : RTm (Γ ∙)) (s : RTm ((Γ ∙) ∙)) →
+              renTm ρ (caseNat m z s)
+            ≡ caseNat (renTm ρ m) (renTm (extR ρ) z) (renTm (extR (extR ρ)) s)
+caseNat-ren ρ m z s =
+  trans (ren-sub (caseNat m z s))
+    (trans (caseNat-sub m z s)
+      (cong₃ caseNat (sym (ren-sub m))
+                     (trans (subTm-cong pt₁ z) (sym (ren-sub z)))
+                     (trans (subTm-cong pt₂ s) (sym (ren-sub s)))))
+  where
+    pt₁ : ∀ x → _ ≡ _
+    pt₁ vz     = refl
+    pt₁ (vs x) = refl
+    pt₂ : ∀ x → _ ≡ _
+    pt₂ vz          = refl
+    pt₂ (vs vz)     = refl
+    pt₂ (vs (vs x)) = refl
 
 ------------------------------------------------------------------------
 -- ★ THE RECURSOR, applied to ANY evidence `q`: it computes at constructors.

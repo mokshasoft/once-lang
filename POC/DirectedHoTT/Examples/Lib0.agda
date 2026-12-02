@@ -28,6 +28,7 @@ import DirectedHoTT.Lib.ArithLe
 import DirectedHoTT.Lib.ArithMonus
 import DirectedHoTT.Lib.Case
 import DirectedHoTT.Lib.CaseRules
+import DirectedHoTT.Lib.CaseInd
 import DirectedHoTT.Lib.Dvd
 import DirectedHoTT.Lib.DvdArith
 import DirectedHoTT.Lib.IHCall
@@ -73,6 +74,7 @@ module Inst where
   module Lib-ArithMonus = DirectedHoTT.Lib.ArithMonus ∅ᴷ 0
   module Lib-Case = DirectedHoTT.Lib.Case ∅ᴷ 0
   module Lib-CaseRules = DirectedHoTT.Lib.CaseRules ∅ᴷ 0
+  module Lib-CaseInd = DirectedHoTT.Lib.CaseInd ∅ᴷ 0
   module Lib-Dvd = DirectedHoTT.Lib.Dvd ∅ᴷ 0
   module Lib-DvdArith = DirectedHoTT.Lib.DvdArith ∅ᴷ 0
   module Lib-IHCall = DirectedHoTT.Lib.IHCall ∅ᴷ 0

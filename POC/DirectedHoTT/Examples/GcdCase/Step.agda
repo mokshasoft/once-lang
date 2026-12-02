@@ -82,6 +82,21 @@ certLe x a b e₁ e₂ =
   trHomʳ (nsuc (plusTm (nsuc a) (monusTm (nsuc b) (nsuc a))))
          (eqSum x a b e₁ e₂) (plusMonoTm (monusLtTm b a) (nsuc a))
 
+⊢leY : {Γ : Ctx} {a b : RTm ⌊ Γ ⌋} → Γ ⊢ a ∷ Nat → Γ ⊢ b ∷ Nat → Γ ⊢ leY a b ∷ PairT
+⊢leY da db = ⊢pair ty-Nat (⊢nsuc da) (⊢monus (⊢nsuc db) (⊢nsuc da))
+
+-- the certificate, at the IH's bound `fst x + snd x`
+⊢certLe : {Γ : Ctx} {x a b e₁ e₂ : RTm ⌊ Γ ⌋} →
+          Γ ⊢ x ∷ PairT → Γ ⊢ a ∷ Nat → Γ ⊢ b ∷ Nat →
+          Γ ⊢ e₁ ∷ IdN (snd x) (nsuc b) → Γ ⊢ e₂ ∷ IdN (fst x) (nsuc a) →
+          Γ ⊢ certLe x a b e₁ e₂
+            ∷ Hom Nat (nsuc (plusTm (fst (leY a b)) (snd (leY a b)))) (plusTm (fst x) (snd x))
+⊢certLe {a = a} {b = b} dx da db de₁ de₂ =
+  ⊢conv (⊢trHomʳ (⊢plus (⊢nsuc da) (⊢nsuc db)) (⊢plus (⊢fst dx) (⊢snd dx))
+                 (⊢nsuc (⊢plus (⊢nsuc da) (⊢monus (⊢nsuc db) (⊢nsuc da))))
+                 (⊢eqSum dx da db de₁ de₂) (⊢desc-right da db))
+        (csymᵀ (msrPair (nsuc a) (monusTm (nsuc b) (nsuc a)) _))
+
 leCall : {Γ : Cx} (x a b ih e₁ e₂ : RTm Γ) → RTm Γ
 leCall x a b ih e₁ e₂ = app (app ih (leY a b)) (certLe x a b e₁ e₂)
 
@@ -90,12 +105,8 @@ leCall x a b ih e₁ e₂ = app (app ih (leY a b)) (certLe x a b e₁ e₂)
           Γ ⊢ ih ∷ gcdIH (plusTm (fst x) (snd x)) →
           Γ ⊢ e₁ ∷ IdN (snd x) (nsuc b) → Γ ⊢ e₂ ∷ IdN (fst x) (nsuc a) →
           Γ ⊢ leCall x a b ih e₁ e₂ ∷ El ⌜Nat⌝
-⊢leCall {a = a} {b = b} dx da db dih de₁ de₂ =
-  appGcdIH dih (⊢pair ty-Nat (⊢nsuc da) (⊢monus (⊢nsuc db) (⊢nsuc da)))
-    (⊢conv (⊢trHomʳ (⊢plus (⊢nsuc da) (⊢nsuc db)) (⊢plus (⊢fst dx) (⊢snd dx))
-                    (⊢nsuc (⊢plus (⊢nsuc da) (⊢monus (⊢nsuc db) (⊢nsuc da))))
-                    (⊢eqSum dx da db de₁ de₂) (⊢desc-right da db))
-           (csymᵀ (msrPair (nsuc a) (monusTm (nsuc b) (nsuc a)) _)))
+⊢leCall dx da db dih de₁ de₂ =
+  appGcdIH dih (⊢leY da db) (⊢certLe dx da db de₁ de₂)
 
 -- `a > b` : recurse on `(suc a ∸ suc b , suc b)`
 gtY : {Γ : Cx} (a b : RTm Γ) → RTm Γ
@@ -107,6 +118,20 @@ certGt x a b e₁ e₂ =
          (eqSum x a b e₁ e₂)
          (plusMonoLTm (monusTm (nsuc a) (nsuc b)) (nsuc a) (nsuc b) (monusLtTm a b))
 
+⊢gtY : {Γ : Ctx} {a b : RTm ⌊ Γ ⌋} → Γ ⊢ a ∷ Nat → Γ ⊢ b ∷ Nat → Γ ⊢ gtY a b ∷ PairT
+⊢gtY da db = ⊢pair ty-Nat (⊢monus (⊢nsuc da) (⊢nsuc db)) (⊢nsuc db)
+
+⊢certGt : {Γ : Ctx} {x a b e₁ e₂ : RTm ⌊ Γ ⌋} →
+          Γ ⊢ x ∷ PairT → Γ ⊢ a ∷ Nat → Γ ⊢ b ∷ Nat →
+          Γ ⊢ e₁ ∷ IdN (snd x) (nsuc b) → Γ ⊢ e₂ ∷ IdN (fst x) (nsuc a) →
+          Γ ⊢ certGt x a b e₁ e₂
+            ∷ Hom Nat (nsuc (plusTm (fst (gtY a b)) (snd (gtY a b)))) (plusTm (fst x) (snd x))
+⊢certGt {a = a} {b = b} dx da db de₁ de₂ =
+  ⊢conv (⊢trHomʳ (⊢plus (⊢nsuc da) (⊢nsuc db)) (⊢plus (⊢fst dx) (⊢snd dx))
+                 (⊢nsuc (⊢plus (⊢monus (⊢nsuc da) (⊢nsuc db)) (⊢nsuc db)))
+                 (⊢eqSum dx da db de₁ de₂) (⊢desc-left da db))
+        (csymᵀ (msrPair (monusTm (nsuc a) (nsuc b)) (nsuc b) _))
+
 gtCall : {Γ : Cx} (x a b ih e₁ e₂ : RTm Γ) → RTm Γ
 gtCall x a b ih e₁ e₂ = app (app ih (gtY a b)) (certGt x a b e₁ e₂)
 
@@ -115,12 +140,8 @@ gtCall x a b ih e₁ e₂ = app (app ih (gtY a b)) (certGt x a b e₁ e₂)
           Γ ⊢ ih ∷ gcdIH (plusTm (fst x) (snd x)) →
           Γ ⊢ e₁ ∷ IdN (snd x) (nsuc b) → Γ ⊢ e₂ ∷ IdN (fst x) (nsuc a) →
           Γ ⊢ gtCall x a b ih e₁ e₂ ∷ El ⌜Nat⌝
-⊢gtCall {a = a} {b = b} dx da db dih de₁ de₂ =
-  appGcdIH dih (⊢pair ty-Nat (⊢monus (⊢nsuc da) (⊢nsuc db)) (⊢nsuc db))
-    (⊢conv (⊢trHomʳ (⊢plus (⊢nsuc da) (⊢nsuc db)) (⊢plus (⊢fst dx) (⊢snd dx))
-                    (⊢nsuc (⊢plus (⊢monus (⊢nsuc da) (⊢nsuc db)) (⊢nsuc db)))
-                    (⊢eqSum dx da db de₁ de₂) (⊢desc-left da db))
-           (csymᵀ (msrPair (monusTm (nsuc a) (nsuc b)) (nsuc b) _)))
+⊢gtCall dx da db dih de₁ de₂ =
+  appGcdIH dih (⊢gtY da db) (⊢certGt dx da db de₁ de₂)
 
 ------------------------------------------------------------------------
 -- ★★ THE STEP.  ctx of the body: [0]=ih [1]=x.  Every branch is a
