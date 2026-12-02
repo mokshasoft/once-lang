@@ -204,3 +204,4 @@ once-no-copy = NoCopy
 -- the image to it, plumbing as renaming: `LinCore.VLower`).
 import Once.LinCore.VCode
 import Once.LinCore.VLower
+import Once.LinCore.VAlloc

@@ -1,0 +1,36 @@
+# bench/cata, default vs --vcode with VAlloc (D524 R3: liveness, conflicts, coalescing colouring; every colour a slot), x86_64
+# row mode exit default/vcode instr default/vcode
+list-drop owned exit 0/0 instr 32901694/32551877
+list-drop borrowed exit 40/40 instr 54352427/51052686
+list-expand owned exit 176/176 instr 106053403/91903723
+list-expand borrowed exit 240/240 instr 133954578/117804947
+list-filter owned exit 25/25 instr 65469409/60453116
+list-filter borrowed exit 89/89 instr 93370585/86354341
+list-foldl owned exit 134/134 instr 51668096/48750185
+list-foldl borrowed exit 134/134 instr 54159704/52333463
+list-general owned exit 10/10 instr 59852428/56452687
+list-general borrowed exit 74/74 instr 77904698/75654315
+list-map owned exit 8/8 instr 77253107/68653427
+list-map borrowed exit 72/72 instr 105154282/94554655
+list-rev owned exit 134/134 instr 51336186/47823602
+list-rev borrowed exit 134/134 instr 53918555/51660467
+list-scan owned exit 232/232 instr 87953246/73253537
+list-scan borrowed exit 40/40 instr 115854418/99154761
+list-sum owned exit 40/40 instr 54352428/51052687
+list-sum borrowed exit 104/104 instr 72404694/70254314
+tree-drop owned exit 0/0 instr 15386109/16593004
+tree-drop borrowed exit 225/225 instr 24905203/26276041
+tree-flatten owned exit 255/255 instr 32360783/32552118
+tree-flatten borrowed exit 231/231 instr 49596535/50557965
+tree-general owned exit 20/20 instr 27051376/28700725
+tree-general borrowed exit 252/252 instr 39617756/41299926
+tree-height owned exit 14/14 instr 27346270/29388812
+tree-height borrowed exit 246/246 instr 39912650/41988011
+tree-map owned exit 220/220 instr 35227070/36827375
+tree-map borrowed exit 196/196 instr 52462822/54833223
+tree-mirror owned exit 19/19 instr 35128771/36204820
+tree-mirror borrowed exit 251/251 instr 52364526/54210670
+tree-prune owned exit 235/235 instr 26421939/28193137
+tree-prune borrowed exit 211/211 instr 43657691/46133451
+tree-sum owned exit 225/225 instr 24905201/26276041
+tree-sum borrowed exit 201/201 instr 37471583/38875241

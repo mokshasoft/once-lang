@@ -17,7 +17,8 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _⊔_)
+open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _⊔_; _≡ᵇ_)
+open import Data.Bool using (if_then_else_)
 open import Data.List using (List; []; _∷_; _++_; length)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Once.Spec.Numerics using (TargetNum)
@@ -36,6 +37,7 @@ module Once.LinCore.VEmit (fmt : TargetNum) where
 
 open import Once.LinCore.Core fmt using (Sig; module Sig)
 open import Once.LinCore.VCode fmt
+open import Once.LinCore.VAlloc fmt using (allocF)
 
 module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) where
 
@@ -102,9 +104,10 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) where
   -- ★ the code, in a function's frame `B` (the buffer's size; the save slot `B`, name `n` at `suc B + n`)
   ----------------------------------------------------------------------
 
-  module InFun (owner : CanonicalName) (B : ℕ) (fb : ℕ) where
+  module InFun (owner : CanonicalName) (B : ℕ) (fb : ℕ) (col : ℕ → ℕ) where
+    -- a name's slot: its location number's (`VAlloc.allocF`), past the buffer and the save slot
     sl : ℕ → ℕ
-    sl n = suc (B + n)
+    sl n = suc (B + col n)
 
     -- a block's label, a branch stub's
     lab : ℕ → LabelId
@@ -119,9 +122,16 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) where
     fromBuf k []       = []
     fromBuf k (n ∷ ns) = load-from-slot k ∷ store-at-slot (sl n) ∷ fromBuf (suc k) ns
 
+    -- the argument/parameter pairs whose slots differ
+    differ : List ℕ → List ℕ → List ℕ × List ℕ
+    differ (a ∷ as) (p ∷ ps) = let r = differ as ps in if sl a ≡ᵇ sl p then r else (a ∷ proj₁ r , p ∷ proj₂ r)
+    differ []       ps       = [] , []
+    differ (a ∷ as) []       = [] , []
+
     -- a jump: its arguments onto the target's parameters, through the buffer
     jumpTo : (ℕ → List ℕ) → ℕ → List ℕ → AbstractTrace
-    jumpTo ps l as = toBuf 0 as ++ fromBuf 0 (ps l) ++ instr-ctrl (c-jmp (lab l)) ∷ []
+    -- (only the pairs whose slots differ: a coalesced move costs nothing)
+    jumpTo ps l as = let d = differ as (ps l) in toBuf 0 (proj₁ d) ++ fromBuf 0 (proj₂ d) ++ instr-ctrl (c-jmp (lab l)) ∷ []
 
     -- the sigop's code (`VCode.Step.opRun`)
     argC : Kind → List ℕ → AbstractTrace
@@ -146,7 +156,7 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) where
     callArea as = toBuf 0 as ++ lea-slot 0 ∷ mov-to-input ∷ []
 
     insC : VIns ℕ → AbstractTrace
-    insC (vmov d s)     = load-from-slot (sl s) ∷ store-at-slot (sl d) ∷ []
+    insC (vmov d s)     = if sl s ≡ᵇ sl d then [] else load-from-slot (sl s) ∷ store-at-slot (sl d) ∷ []
     insC (vld d p k)    = restore-input (sl p) ∷ load-at k ∷ store-at-slot (sl d) ∷ []
     insC (vst p k s)    = restore-input (sl p) ∷ load-from-slot (sl s) ∷ store-at k ∷ []
     insC (vaddr d p k)  = restore-input (sl p) ∷ addr-at k ∷ store-at-slot (sl d) ∷ []
@@ -209,14 +219,17 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) where
 
   bufOf frOf : VFun ℕ → ℕ
   bufOf f = 1 ⊔ proj₂ (sizeF f)
-  frOf f  = suc (bufOf f) + proj₁ (sizeF f)
+  frOf f  = suc (bufOf f) + proj₂ (allocF f)
+
+  colOf : VFun ℕ → ℕ → ℕ
+  colOf f = proj₁ (allocF f)
 
   -- ★ a function: its entry (the area saved, the parameters copied in), its code
   funC : VFun ℕ → AbstractTrace
   funC f =
     instr-ctrl (c-entry (VFun.name f) (frOf f)) ∷ mov-to-output ∷ store-at-slot (bufOf f)
-    ∷ InFun.paramsIn (ownerOf (VFun.name f)) (bufOf f) (frOf f) 0 (VFun.params f)
-    ++ InFun.bodyC (ownerOf (VFun.name f)) (bufOf f) (frOf f) f
+    ∷ InFun.paramsIn (ownerOf (VFun.name f)) (bufOf f) (frOf f) (colOf f) 0 (VFun.params f)
+    ++ InFun.bodyC (ownerOf (VFun.name f)) (bufOf f) (frOf f) (colOf f) f
 
   funsC : List (VFun ℕ) → AbstractTrace
   funsC []       = []
@@ -225,5 +238,5 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) where
   -- ★ the program: main from the start, then every function
   progC : VFun ℕ → List (VFun ℕ) → AbstractTrace
   progC mainF fs =
-    instr-ctrl (c-start (frOf mainF) start-stack-words) ∷ InFun.bodyC (ownerOf (VFun.name mainF)) (bufOf mainF) (frOf mainF) mainF
+    instr-ctrl (c-start (frOf mainF) start-stack-words) ∷ InFun.bodyC (ownerOf (VFun.name mainF)) (bufOf mainF) (frOf mainF) (colOf mainF) mainF
     ++ funsC fs
