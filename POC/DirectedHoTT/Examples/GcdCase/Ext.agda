@@ -27,7 +27,7 @@ open import DirectedHoTT.Prelude using ( _≡_; refl; sym; trans; cong; subst )
 open import DirectedHoTT.Spec.Scope using ( Cx; _∙; vz; vs )
 open import DirectedHoTT.Spec.Syntax
   using ( RTy; RTm; El; Nat; Id; var; lam; app; fst; snd; nzero; nsuc; ⌜Nat⌝
-        ; renTm; subTm; extR; extS; Ren; renTm-renTm; subTm-renTm )
+        ; renTm; subTm; extR; extS; Ren; Sub; renTm-renTm; subTm-renTm )
 open Lib0.Spec-Typing
   using ( _⊢_∷_; ⊢var; ⊢lam; ⊢fst; ⊢snd; ⊢nsuc; ty-El; ⊢⌜Nat⌝; ⊢idrefl
         ; _⟶*_; step; done; β; ξ-appˡ )
@@ -268,6 +268,17 @@ gcdStpC-ren ρ =
         (trans (caseNat-ren (extR (extR (extR (extR ρ)))) (fst (var (vs (vs (vs vz))))) Z2 S2)
           (cong (caseNat (fst (var (vs (vs (vs vz))))) Z2)
                 (caseNat-ren (extR (extR (extR (extR (extR (extR ρ))))))
+                             (monusTm (nsuc (var (vs vz))) (nsuc (var (vs (vs (vs vz)))))) Z3 S3)))))
+
+-- … and substitution leaves it too (the twin, by `caseNat-sub`)
+gcdStpC-sub : {Γ Δ : Cx} (σ : Sub Γ Δ) → subTm σ (gcdStpC {Γ}) ≡ gcdStpC {Δ}
+gcdStpC-sub σ =
+  cong (λ t → lam (lam t))
+    (trans (caseNat-sub {σ = extS (extS σ)} (snd (var (vs vz))) Z1 S1)
+      (cong (caseNat (snd (var (vs vz))) Z1)
+        (trans (caseNat-sub {σ = extS (extS (extS (extS σ)))} (fst (var (vs (vs (vs vz))))) Z2 S2)
+          (cong (caseNat (fst (var (vs (vs (vs vz))))) Z2)
+                (caseNat-sub {σ = extS (extS (extS (extS (extS (extS σ)))))}
                              (monusTm (nsuc (var (vs vz))) (nsuc (var (vs (vs (vs vz)))))) Z3 S3)))))
 
 redβ : {Γ : Cx} (a ih : RTm Γ) → app (app gcdStpC a) ih ⟶* app (subTm (single a) f) ih
