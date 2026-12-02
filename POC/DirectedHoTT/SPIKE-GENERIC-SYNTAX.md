@@ -30,7 +30,7 @@
 | S5 | The Knot link: the Knot's object-level signature and the Spec's syntax as two interpretations of ONE signature; one generic decoder (object term → meta term) and one agreement theorem, for every signature | proved for the fragment, with no per-constructor clause | 🟡 part 1 ✅ 2026-11-27: the Knot's object level is ALREADY generic (`Lib/SynTravRed`, `Lib/SynUnq` over trees `STm`); what is per former is the BRIDGE from the Spec's hand-written `RTm`/`RTy` (generated `Terms`, `Unquote` 2445 lines, `RenAgree`, `SubAgree`, from rows parsed out of `Spec/Syntax`). `tmp/GenSynQuote.agda`: the quotation of the generic syntax into the kernel's own terms in `Lib/SynUnq`'s exact encoding, ONE definition for every signature, with closedness and injectivity proved once. A signature supplies only an `Enum` (tag, decoder, round trip: three lines per former, no case analysis on pairs). `tmp/GenSynQuoteFrag.agda`: the fragment's `Enum`, `lam`/`Π`+`El`/`ref` quotations by `refl`, injectivity as an instance; `tmp/GenSynQuoteNeg.agda` (swapped tags) fails on conversion. Design note: the Spec keeps O(1) named tags; `STm`'s positional `NthG`/`NthSh` proofs (unary, up to ~50 deep per node) stay object-side. Part 2 ✅ 2026-11-27: `tmp/GenSynAgree.agda`, RENAMING AGREES (the Knot's renaming traversal at `⌜ t ⌝` reduces to `⌜ ren ρ t ⌝`) as ONE induction over the generic arguments, for every signature, over `Lib/SynTravRed` (5.6 s). The generated `Knot/RenAgree` has one 2–7-line case per former; here the constructor case is one line (`trav-con` at the node, then a field-by-field induction) and the variable case is `RenAgree`'s, plus ONE cast: at an abstract variable tag the substitutions β leaves are closed only propositionally (`tag-sub`), where the generated version had the concrete tag `0`. `tmp/GenSynAgreeFrag.agda` (5.0 s): the fragment's object signature (each shape `toShape` of the constructor's own fields), a position table (`atᵍ`/`atʰ`, one per former), well-formedness from one generic function over fields, and the agreement as one application. Left for the switch: substitution agreement (`SubAgree`, the same pattern with the substitution kit), and deriving the object signature and position table from the `Enum` so that a signature writes only its constructors and fields. Finding: `tag`/`num`/`conₗ` are signature-free but live in parameterised Lib modules (instance copies); the generic quotation must use the same instance as `trav-con`, so the switch moves them to a non-parameterised module |
 | S8 | (2026-11-27, after the switch stalled at `Fundamental/Syntactic`) Are the failures an ABSTRACTION gap? The anti-renaming proofs matched derivations at `renTm ρ t` and relied on Agda inverting the old constructor-headed `renTm` (a hidden invariant). Generic relations instead: (1) "renaming reflects formers" proved once; (2) reduction as ONE congruence rule plus a table of contractions; (3) preservation, reflection and SN anti-renaming, stated with EQUATIONS `v ≡ ren ρ t`, proved once | no per-former congruence clause; no reliance on Agda inverting a traversal; real kernel signature | ✅ `tmp/RedGen.agda` (generic, every signature) and `tmp/RedKern.agda` (the real KSig with β, natrec's zero rule, and a GUARDED transport rule `tr d (hrefl c t) e ▷ e` when `flat? c`, its side condition asking one question of the tag). Each rule supplies only its own preservation and reflection (explicit inversion via `ren-node`). Measured on `Spec/Reduction`: 150 constructors, 88 of them congruence, and the congruence is UNIFORM (every former, every subterm position: 68 for terms, 20 for types), so one generic rule replaces the 88 exactly and adds no reduction |
 | S6 | Measure at scale, AT THE USE SITES: (a) a fresh cold-sweep baseline first (the last `sweep-cold.log` was in `/tmp` and did not survive the power cut); (b) the full kernel signature, `Spec/Syntax` switched on a scratch branch with pattern synonyms keeping its API; (c) cold times of the metatheory (`Confluence`, `SubjectReduction`, `TySub`) and of the Knot's heaviest modules (`RedCompDecode` 211 s, `RedDecodeXi` 177 s, `JudgeDecodeTm` 141 s, `RedXiConGen` 122 s, `JudgeConGen` 66 s) against (a); (d) where slower, `agda-profile.sh` on that module before any verdict | no module slower beyond the ±12% noise floor; or, where slower, a profiled cause with a fix | ⬜ |
-| S7 | Inventory of the libraries: for each of the 66 `Lib/` modules and the Knot's families, does it (i) disappear (a per-former fact the generic layer now proves), (ii) shrink, (iii) stay as is, or (iv) need rework; with line counts before and after for (i)–(ii) | a table; every (iv) with a reason | ⬜ |
+| S7 | Inventory of the libraries: for each of the 66 `Lib/` modules and the Knot's families, does it (i) disappear (a per-former fact the generic layer now proves), (ii) shrink, (iii) stay as is, or (iv) need rework; with line counts before and after for (i)–(ii) | a table; every (iv) with a reason | ✅ 2026-12-03, §4 |
 
 ## 2. Why the Knot would simplify (to be confirmed by S5)
 
@@ -147,3 +147,51 @@ replacements.
   commuting and typing lemmas come from the generic ones. That makes flat
   levels (no change to `ref`'s syntax, the NbE table, or the Knot) the
   recommended option, instead of segment-relative addresses.
+
+## 4. S7: the library inventory (2026-12-03)
+
+Line counts against `dt-dhott-poc` (`90fa6e904`), after the S6(b) sweep
+(`7bb730cbb`, `3d98c1391`):
+
+| area | base | spike | Δ |
+|---|---|---|---|
+| Spec | 5 342 | 5 279 | −63 (`Syntax` 1 284 → 607; new `Bind` 432, `BindRed` 171, `Scope` +25) |
+| Metatheory | 26 436 | 23 191 | −3 245 (`LogicalRelation` 9 228 → 5 819; new `Stuck` 158) |
+| Lib | 19 965 | 20 838 | +873 (of which PLAN-CASE's `Case`/`CaseRules`/`CaseInd` +842 and the `Max`/`Dvd` sealing +210, both NOT caused by the syntax: without them −179) |
+| Knot (71 modules) | 42 155 | 42 239 | +84 |
+
+Per module:
+
+- **(i) disappear**: `Lib/CongMacro` (144 lines). It was a per-former
+  congruence table (`quote app ↦ ⟶*-appˡ`); on the generic syntax a
+  congruence is one rule at a field position, and the formers (pattern
+  synonyms) cannot be quoted. It had no user.
+- **(ii) shrink**: `Lib/DvdArith` (54 → 8 removed lines: duplicate
+  congruences, now one law each in `Lib/Dvd`).
+- **(iii) stay as is**: every other Lib module (~60). Each changed by 1–4
+  lines: an explicit `Spec.Scope` import (`Spec/Syntax` no longer re-exports
+  `Cx`/`∙`). The Knot's 71 modules also stay, apart from small edits: their
+  per-former code (`Terms`, `Unquote`, `RenAgree`, `SubAgree`, the decoders)
+  is GENERATED from the Spec's rows and unchanged in size. Its disappearance
+  is S5's switch (§1, S5 "left for the switch"), not something S6 could show.
+- **(iv) rework**, each for a reason the generic syntax forces:
+  - `Lib/SynUnq`: normality of quotes now goes through the generic
+    `RedK.node-normal (λ ())`, one line per form. A per-ξ enumeration would
+    also owe the head and past-the-last-field cases of the generic `Step`.
+  - `Lib/Decode`, `Lib/SynFib`, Knot `Sig`/`OpAgree`/`SubAgree`/`JudgeCase`,
+    and Examples `Mutual`/`Vec`/`MuNest`/`KripkeIx`/`WkTm`: `num`/`tag`/`sel`
+    are no longer constructor-headed (every former is `KS.node`), so an
+    implicit read back off `num n`/`tag k` stays unsolved. The fixes, in
+    order of preference: state the lemma over a head VARIABLE when the number
+    is unused (`node-n`, `⟶*-arg₁`); give a family with one fixed index
+    pinned typings once (`⊢KI`/`⊢kix`/`⊢ksort`/`⊢kdepth`, Mutual's
+    `⊢I`/`⊢ixI`); else pin at the call.
+  - `Metatheory/FormerCensus`: the formers are `KCon`'s constructors, and the
+    classifiers are keyed (`Metatheory/Stuck`), so the catch-all gates count
+    per key (`spineK` 17, unchanged; `stablecdK`→`introcd` 13).
+  - `Examples/Signature`: the kernel syntax is imported qualified, because a
+    pattern synonym cannot be disambiguated from `Spec/Annotated`'s
+    constructors by type.
+  - Two generators: `gen-knot.py` (the meta signature renamed `KBSig`; the
+    Knot's index interface `⊢KI`…), `gen-judge.py` (its rule parser rebuilds
+    the old typed texts from `_⊳_` and the ξ pattern synonyms; no `{_}` Γ-skip).
