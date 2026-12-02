@@ -1656,6 +1656,46 @@ CCC's contribution is making this practical: the traces are simple enough for hu
 
 ---
 
+## Grounding Without Confluence: the Evaluator Route
+
+The Level-0 argument above reads "fixpoint ⟹ normal form ⟹ unique ⟹ correct", which rests on
+confluence and strong normalization of `_⟶_`. In the `bootstrap/` development those are not
+available: weak normalization fails (`WeakNormalizationFails`), and confluence was only postulated.
+A verified trace can carry two claims, and the one the minimal-trust argument needs depends on
+neither.
+
+- **Claim A — the result means the same as the input.** Each `_⟶_` rule is an instance of a CCC
+  equational law, so a verified trace is a derivation in the CCC equational theory and `t₀ = R`
+  holds in every CCC. This needs rule soundness only: one witnessing path (no confluence), a finite
+  observed trace (no strong normalization), no uniqueness, and no model. "Result = verified trace
+  content" rests on Claim A.
+- **Claim B — the result is THE normal form `⌜nf t₀⌝`.** Stronger and optional. It follows from
+  soundness of `_⟶_` against the model `eval`, adequacy, and injectivity of `eval` on encodings
+  (encodings are first-order data), never from confluence or strong normalization.
+
+The denotational model has two roles: it is the machine-checked consistency witness (the calculus
+has a non-degenerate CCC model, so equality of traces is not vacuous), and, with adequacy and
+encoding injectivity, it gives the optional Claim B.
+
+What counts as trusted differs by stage. Agda `--safe` (no postulates) is the exploration standard.
+The end-state base is mathematics, which may include standard principles such as function
+extensionality, but never the false confluence and strong-normalization axioms.
+
+State in `bootstrap/` (June 2026): the normalizer `normalize = cata TermF normalize-step` is
+denotationally correct on every encoded input (`NormalizeFullCorrectness.normalize-correct-all`)
+and idempotent (`Idempotence.idempotent`), under `--safe`, over a first-order functor universe with
+a strictly positive `Fix` and a structural `cata-Set`. Modules disturbed by that model change and
+not migrated: `CataTerminates` (redundant), `RefoldFixpoint`/`RefoldFullCorrectness` (superseded),
+`EvalSound` and `RealNormalizerFixpoint` (function extensionality), and the TCB0 syntactic
+`fmap-KK-id` callers.
+
+Gaps from there to the end state: state the rules as CCC laws (Claim A); the self-fixpoint of the
+real normalizer; trace emission and a verifier `V` written as a `cata`, with micro-verifiers; the
+meta-trace renderer, an audited encoding of at most about 50 lines, and the one-time human check;
+the C3PU execution bridge; and Agda out of the loop.
+
+---
+
 ## Limitations and Caveats
 
 ### What We Still Trust
