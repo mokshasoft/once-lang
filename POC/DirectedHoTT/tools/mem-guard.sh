@@ -31,12 +31,16 @@
 # SHARE=0 restores the old policy: never run beside a foreign agda.
 #
 # STARVATION: after MAX_STOPS stops IN A ROW, each of a run shorter than
-# MIN_RUN seconds, the guard gives up and exits 75 ("starved"), so whoever
-# waits on it is TOLD instead of left waiting.  A run that lasted MIN_RUN
-# or longer resets the count (a sweep that progresses between stops is
-# not starved).  MAX_STOPS=0 never gives up.  2026-12-01: a neighbour's
-# module-by-module check passed the start bar in its gaps and killed ours
-# within 40–120 s of every start — 12 starts in 2 h, no notification.
+# MIN_RUN seconds, the guard logs "starved" and from then on (re)starts
+# only on an IDLE machine — no foreign agda, START_MB free for SETTLE s.
+# While running it still shares (yields only below RESERVE_MB).  It never
+# gives up: waiting is free, only doomed restarts cost.  Watch LOG (e.g.
+# a Monitor on "^mem-guard: .*(stop|starved|done)") to see events live.
+# A run of MIN_RUN or longer resets the count.  MAX_STOPS=0 never switches.
+# 2026-12-01: a neighbour's module-by-module check passed the share bar in
+# its gaps and killed ours within 40–120 s of every start (12 starts in
+# 2 h).  The first fix EXITED (rc=75) after 3 stops — and then the box
+# was idle all night with nothing running.  Hence idle-wait, not exit.
 #
 # Restarting from scratch is cheap for the sweep: finished interfaces are
 # reused, only the module in flight is lost.  CMD's output and the guard's
@@ -103,6 +107,7 @@ trap 'say "guard terminated"; stop_child; exit 130' INT TERM
 run=0
 backoff="$SETTLE"   # settle time beside a foreign agda
 short_stops=0       # consecutive stops of runs shorter than MIN_RUN
+idle_only=0         # 1 after starvation: start only with no foreign agda
 while :; do
   # wait for enough free memory (and, with SHARE=0, no foreign agda),
   # held for SETTLE seconds
@@ -111,7 +116,7 @@ while :; do
     f=$(foreign_agda ""); a=$(avail_mb)
     if [ -z "$f" ]; then backoff="$SETTLE"; need="$SETTLE"; bar="$START_MB"
     else need="$backoff"; bar="$SHARE_START_MB"; fi
-    if { [ "$SHARE" = 1 ] || [ -z "$f" ]; } && [ "$a" -ge "$bar" ]; then
+    if { { [ "$SHARE" = 1 ] && [ "$idle_only" = 0 ]; } || [ -z "$f" ]; } && [ "$a" -ge "$bar" ]; then
       now=$(date +%s); clear_since=${clear_since:-$now}
       [ $((now - clear_since)) -ge "$need" ] && break
     else
@@ -159,9 +164,9 @@ while :; do
     else
       short_stops=0
     fi
-    if [ "$MAX_STOPS" -gt 0 ] && [ "$short_stops" -ge "$MAX_STOPS" ]; then
-      say "starved: $short_stops stops in a row, each run < ${MIN_RUN} s; giving up (rc=75)"
-      exit 75
+    if [ "$MAX_STOPS" -gt 0 ] && [ "$short_stops" -ge "$MAX_STOPS" ] && [ "$idle_only" = 0 ]; then
+      idle_only=1
+      say "starved: $short_stops stops in a row, each run < ${MIN_RUN} s; from now on starting only on an idle machine (no foreign agda)"
     fi
     continue
   fi
