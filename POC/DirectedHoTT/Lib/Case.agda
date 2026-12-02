@@ -27,7 +27,7 @@ open import DirectedHoTT.Spec.Syntax using ( Defs; _<ˢ_; _<ˢ?_ )
 open import Agda.Builtin.Nat using () renaming ( Nat to ℕ )
 open import DirectedHoTT.Spec.Base using ( Ctx; _▹_; here; there; nrs; single; wk-single; ⌊_⌋ )
 module DirectedHoTT.Lib.Case (𝒮 : Defs) (n : ℕ) where
-open import DirectedHoTT.Prelude using ( _≡_; refl; sym; trans; cong; cong₂ )
+open import DirectedHoTT.Prelude using ( _≡_; refl; sym; trans; cong; cong₂; subst )
 open import DirectedHoTT.Spec.Scope using ( Cx; _∙; vz; vs )
 open import DirectedHoTT.Spec.Syntax
   using ( RTy; RTm; Nat; Π; var; lam; app; natrec; nzero; nsuc
@@ -55,8 +55,19 @@ caseM m A = Π (IdN (w m) (var vz)) (wT (wT A))
 Fat : {Γ : Cx} (z : RTm (Γ ∙)) (s : RTm ((Γ ∙) ∙)) (x : RTm Γ) → RTm Γ
 Fat z s x = natrec (lam z) (lam (renTm (extR vs) s)) x
 
-caseNat : {Γ : Cx} (m : RTm Γ) (z : RTm (Γ ∙)) (s : RTm ((Γ ∙) ∙)) → RTm Γ
-caseNat m z s = app (Fat z s m) (reflN m)
+-- ⚠ SEALED (2026-12-02).  Transparent, `⊢caseNat`'s implicit branches were
+--   solved from `caseNat ?m ?z ?s = caseNat m z s` by unfolding to
+--   `… lam (renTm (extR vs) ?s) …` and inverting `renTm` through the whole
+--   nested body: `GcdCase/Step` (three nested `caseNat`s) OOM-killed at
+--   4.9 GB + 2 GB swap.  Opaque, `caseNat` is a RIGID head; the body is
+--   available as `caseNat-def` (MASTER-DT-ABSTRACTIONS §4a).
+opaque
+  caseNat : {Γ : Cx} (m : RTm Γ) (z : RTm (Γ ∙)) (s : RTm ((Γ ∙) ∙)) → RTm Γ
+  caseNat m z s = app (Fat z s m) (reflN m)
+
+  caseNat-def : {Γ : Cx} (m : RTm Γ) (z : RTm (Γ ∙)) (s : RTm ((Γ ∙) ∙)) →
+                caseNat m z s ≡ app (Fat z s m) (reflN m)
+  caseNat-def m z s = refl
 
 ------------------------------------------------------------------------
 -- ★ ITS TYPING.  Each branch is typed at a SHALLOW context: the evidence
@@ -111,8 +122,9 @@ caseNat m z s = app (Fat z s m) (reflN m)
            (Γ ▹ IdN m nzero) ⊢ z ∷ wT A →
            ((Γ ▹ Nat) ▹ IdN (w m) (nsuc (var vz))) ⊢ s ∷ wT (wT A) →
            Γ ⊢ caseNat m z s ∷ A
-⊢caseNat {A = A} dA dm dz ds =
-  ⊢-cast (wk-singleTy A) (⊢app (⊢Fat dA dm dz ds dm) (⊢reflN dm))
+⊢caseNat {Γ} {A} {m} {z} {s} dA dm dz ds =
+  subst (λ t → Γ ⊢ t ∷ A) (sym (caseNat-def m z s))
+        (⊢-cast (wk-singleTy A) (⊢app (⊢Fat dA dm dz ds dm) (⊢reflN dm)))
 
 ------------------------------------------------------------------------
 -- ★ β AT CONSTRUCTORS — the scrutinee is a constructor, so it COMPUTES,
@@ -121,11 +133,18 @@ caseNat m z s = app (Fat z s m) (reflN m)
 
 caseNat-zero : {Γ : Cx} (z : RTm (Γ ∙)) (s : RTm ((Γ ∙) ∙)) →
                caseNat nzero z s ⟶* subTm (single (reflN nzero)) z
-caseNat-zero z s = step (ξ-appˡ (natrec-zero _ _)) (step (β _ _) done)
+caseNat-zero z s =
+  subst (λ t → t ⟶* subTm (single (reflN nzero)) z) (sym (caseNat-def nzero z s))
+        (step (ξ-appˡ (natrec-zero _ _)) (step (β _ _) done))
 
 caseNat-suc : {Γ : Cx} (p : RTm Γ) (z : RTm (Γ ∙)) (s : RTm ((Γ ∙) ∙)) →
               caseNat (nsuc p) z s
             ⟶* subTm (single (reflN (nsuc p)))
                  (subTm (extS (single (natrec (lam z) (lam (renTm (extR vs) s)) p)))
                    (subTm (extS (extS (single p))) (renTm (extR vs) s)))
-caseNat-suc p z s = step (ξ-appˡ (natrec-suc _ _ _)) (step (β _ _) done)
+caseNat-suc p z s =
+  subst (λ t → t ⟶* subTm (single (reflN (nsuc p)))
+                       (subTm (extS (single (natrec (lam z) (lam (renTm (extR vs) s)) p)))
+                         (subTm (extS (extS (single p))) (renTm (extR vs) s))))
+        (sym (caseNat-def (nsuc p) z s))
+        (step (ξ-appˡ (natrec-suc _ _ _)) (step (β _ _) done))

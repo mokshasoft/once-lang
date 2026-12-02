@@ -55,7 +55,7 @@ open import DirectedHoTT.Lib.Strong 𝒮 n using ( natAsEl )
 open import DirectedHoTT.Lib.Pair 𝒮 n using ( asN )
 open import DirectedHoTT.Lib.Amrec 𝒮 n using ( Prv; prv )
 open import DirectedHoTT.Lib.ArithComm 𝒮 n using ( IdN; ⊢tyIdN; reflN; ⊢reflN; symN; ⊢symN; elIdN )
-open import DirectedHoTT.Lib.Case 𝒮 n using ( Fat; ⊢Fat; caseNat )
+open import DirectedHoTT.Lib.Case 𝒮 n using ( Fat; ⊢Fat; caseNat; caseNat-def )
 
 -- a propositional equality of types, as a conversion
 eq→≅ᵀ : {Γ : Cx} {T T' : RTy Γ} → T ≡ T' → T ≅ᵀ T'
@@ -161,7 +161,8 @@ module ZeroRule {Γ : Ctx} {a m e : RTm ⌊ Γ ⌋}
     where
       fin : subTy (single (reflN m)) (Id (El (w a)) (app (w (Fat z s m)) (var vz)) (w ze))
           ≡ Id (El a) (caseNat m z s) ze
-      fin = cong₃ (λ a' f z' → Id (El a') (app f (reflN m)) z')
+      fin = cong₃ (λ a' f z' → Id (El a') f z')
                   (wk-single {v = reflN m} a)
-                  (wk-single {v = reflN m} (Fat z s m))
+                  (trans (cong (λ f → app f (reflN m)) (wk-single {v = reflN m} (Fat z s m)))
+                         (sym (caseNat-def m z s)))
                   (wk-single {v = reflN m} ze)

@@ -64,6 +64,7 @@ import DirectedHoTT.Examples.Gcd.StepExtA
 import DirectedHoTT.Examples.Gcd.StepExtE
 import DirectedHoTT.Examples.Gcd.StepExtL
 import DirectedHoTT.Examples.Gcd.StepExtLs
+import DirectedHoTT.Examples.GcdCase.Step
 import DirectedHoTT.Examples.IHCallAgree
 import DirectedHoTT.Examples.Id
 import DirectedHoTT.Examples.IrrProbe
