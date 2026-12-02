@@ -37,48 +37,45 @@ open import DirectedHoTT.Spec.Syntax using ( Defs; _<ˢ_; _<ˢ?_ )
 open import Agda.Builtin.Nat using () renaming ( Nat to ℕ )
 open import DirectedHoTT.Spec.Base using ( Ctx; _▹_; here; there; single; wk-single; ⌊_⌋ )
 module DirectedHoTT.Lib.CaseRules (𝒮 : Defs) (n : ℕ) where
-open import DirectedHoTT.Prelude using ( _≡_; refl; sym; trans; cong; cong₂ )
+open import DirectedHoTT.Prelude using ( _≡_; refl; sym; trans; cong; cong₂; subst )
 open import DirectedHoTT.Spec.Scope using ( Cx; _∙; vz; vs )
 open import DirectedHoTT.Spec.Syntax
   using ( RTy; RTm; Nat; Π; Id; El; U; var; lam; app; natrec; nzero; nsuc; jsub
-        ; ⌜Π⌝; ⌜Id⌝; ⌜Nat⌝; renTy; renTm; subTy; subTm; extR; extS; Sub )
+        ; ⌜Π⌝; ⌜Id⌝; ⌜Nat⌝; renTy; renTm; subTy; subTm; extR; extS; Sub; subTm-subTm; subTm-renTm; subTm-cong )
 open import DirectedHoTT.Spec.Typing 𝒮 n
   using ( _⊢_∷_; _⊢ty_; ⊢var; ⊢lam; ⊢app; ⊢nzero; ty-El; ⊢conv; csymᵀ; _≅ᵀ_
         ; ⊢⌜Π⌝; ⊢⌜Id⌝; ⊢⌜Nat⌝; ⊢jsub
-        ; _⟶*_; step; done; β; natrec-zero; ξ-appˡ; El-⌜Π⌝; El-⌜Id⌝; ξ-Πˡ; ξ-Πʳ )
+        ; ⊢nsuc; _⟶*_; step; done; β; natrec-zero; natrec-suc; ξ-appˡ; El-⌜Π⌝; El-⌜Id⌝; ξ-Πˡ; ξ-Πʳ )
 open import DirectedHoTT.Metatheory.RedCong 𝒮 using ( red→≅ᵀ; stepᵀ; doneᵀ; ⟶ᵀ*-Idˡ )
 open import DirectedHoTT.Metatheory.TySub 𝒮 n
-  using ( ⊢wk; ⊢-cast; ren-lemma; Ren⊢-ext; ⊢[]; conv-ctx )
+  using ( ⊢wk; ⊢-cast; ren-lemma; Ren⊢-ext; ⊢[]; conv-ctx; sub-lemma; Sub⊢-ext; ⊢single )
 open import DirectedHoTT.Lib.Wk 𝒮 n
-  using ( w; wᶠ; cong₃; cong₄; sub-w; sub-w-single; wᶠ-sub; wᶠ-single; wᶠ¹-single; w²-single; ren-w; ren-w² )
+  using ( w; wᶠ; cong₃; cong₄; sub-w; sub-w-single; ren-wᶠ; wᶠ-sub; wᶠ-single; wᶠ¹-single; w²-single; ren-w; ren-w² )
 open import DirectedHoTT.Lib.Strong 𝒮 n using ( natAsEl )
 open import DirectedHoTT.Lib.Pair 𝒮 n using ( asN )
 open import DirectedHoTT.Lib.Amrec 𝒮 n using ( Prv; prv )
 open import DirectedHoTT.Lib.ArithComm 𝒮 n using ( IdN; ⊢tyIdN; reflN; ⊢reflN; symN; ⊢symN; elIdN )
-open import DirectedHoTT.Lib.Case 𝒮 n using ( Fat; ⊢Fat; Fat-sub; caseNat; caseNat-def )
+open import DirectedHoTT.Lib.Case 𝒮 n using ( Fat; ⊢Fat; Fat-sub; caseNat; caseNat-def; dropIH )
 
 -- a propositional equality of types, as a conversion
 eq→≅ᵀ : {Γ : Cx} {T T' : RTy Γ} → T ≡ T' → T ≅ᵀ T'
 eq→≅ᵀ refl = red→≅ᵀ doneᵀ
 
 ------------------------------------------------------------------------
--- ★ THE ZERO RULE.
+-- ★ THE CORE, shared by both rules: the recursor at a FRESH scrutinee,
+--   the motive `D x = Π (q : IdN m x). Id A (app (Fat x) q) t` as a CODE,
+--   and the closing step: from `D x₀` and evidence `m = x₀`, transport to
+--   `D m` and apply it to `reflN m`.  Each rule supplies `t`, `x₀` and the
+--   element of `D x₀`, where the recursor COMPUTES.
 ------------------------------------------------------------------------
 
-module ZeroRule {Γ : Ctx} {a m e : RTm ⌊ Γ ⌋}
-                {z : RTm (⌊ Γ ⌋ ∙)} {s : RTm ((⌊ Γ ⌋ ∙) ∙)} {hz : RTm (⌊ Γ ⌋ ∙)}
-                (da : Γ ⊢ a ∷ U) (dm : Γ ⊢ m ∷ Nat) (de : Γ ⊢ e ∷ IdN m nzero)
-                (dz : (Γ ▹ IdN m nzero) ⊢ z ∷ El (w a))
-                (ds : ((Γ ▹ Nat) ▹ IdN (w m) (nsuc (var vz))) ⊢ s ∷ El (w (w a)))
-                -- the branch's irrelevance, POINTED at `e`
-                (dhz : (Γ ▹ IdN m nzero) ⊢ hz ∷ Id (El (w a)) z (w (subTm (single e) z)))
-                where
-
-  ze : RTm ⌊ Γ ⌋
-  ze = subTm (single e) z
-
-  dze : Γ ⊢ ze ∷ El a
-  dze = ⊢-cast (cong El (wk-single {v = e} a)) (⊢[] dz de)
+module Core {Γ : Ctx} {a m : RTm ⌊ Γ ⌋}
+            {z : RTm (⌊ Γ ⌋ ∙)} {s : RTm ((⌊ Γ ⌋ ∙) ∙)}
+            (da : Γ ⊢ a ∷ U) (dm : Γ ⊢ m ∷ Nat)
+            (dz : (Γ ▹ IdN m nzero) ⊢ z ∷ El (w a))
+            (ds : ((Γ ▹ Nat) ▹ IdN (w m) (nsuc (var vz))) ⊢ s ∷ El (w (w a)))
+            {t : RTm ⌊ Γ ⌋} (dt : Γ ⊢ t ∷ El a)
+            where
 
   -- ★ the recursor at a FRESH scrutinee `x` (the motive's variable)
   Fv : RTm (⌊ Γ ⌋ ∙)
@@ -98,11 +95,11 @@ module ZeroRule {Γ : Ctx} {a m e : RTm ⌊ Γ ⌋}
   -- ★ the motive, as a CODE
   d : RTm (⌊ Γ ⌋ ∙)
   d = ⌜Π⌝ (⌜Id⌝ ⌜Nat⌝ (w m) (var vz))
-          (⌜Id⌝ (w (w a)) (app (w Fv) (var vz)) (w (w ze)))
+          (⌜Id⌝ (w (w a)) (app (w Fv) (var vz)) (w (w t)))
 
   dd : (Γ ▹ El ⌜Nat⌝) ⊢ d ∷ U
   dd = ⊢⌜Π⌝ (⊢⌜Id⌝ ⊢⌜Nat⌝ (natAsEl (⊢wk dm)) (⊢var here))
-            (⊢⌜Id⌝ (⊢wk (⊢wk da)) dApp (⊢wk (⊢wk dze)))
+            (⊢⌜Id⌝ (⊢wk (⊢wk da)) dApp (⊢wk (⊢wk dt)))
     where
       dApp : ((Γ ▹ El ⌜Nat⌝) ▹ El (⌜Id⌝ ⌜Nat⌝ (w m) (var vz)))
                ⊢ app (w Fv) (var vz) ∷ El (w (w a))
@@ -112,7 +109,7 @@ module ZeroRule {Γ : Ctx} {a m e : RTm ⌊ Γ ⌋}
 
   -- ★ the motive at any point, peeled
   dAt : RTm ⌊ Γ ⌋ → RTm ⌊ Γ ⌋
-  dAt x = ⌜Π⌝ (⌜Id⌝ ⌜Nat⌝ m x) (⌜Id⌝ (w a) (app (w (Fat z s x)) (var vz)) (w ze))
+  dAt x = ⌜Π⌝ (⌜Id⌝ ⌜Nat⌝ m x) (⌜Id⌝ (w a) (app (w (Fat z s x)) (var vz)) (w t))
 
   peelF : (x : RTm ⌊ Γ ⌋) → subTm (single x) Fv ≡ Fat z s x
   peelF x = trans (Fat-sub {σ = single x} (wᶠ z) (renTm (extR (extR vs)) s) (var vz))
@@ -124,15 +121,53 @@ module ZeroRule {Γ : Ctx} {a m e : RTm ⌊ Γ ⌋}
           (wk-single {v = x} m)
           (sub-w-single {v = x} a)
           (trans (sub-w {σ = single x} Fv) (cong w (peelF x)))
-          (sub-w-single {v = x} ze)
+          (sub-w-single {v = x} t)
 
-  -- `El (dAt x)` decodes to `Π (IdN m x) (Id (El (w a)) (app (w (Fat z s x)) q) (w ze))`
+  -- `El (dAt x)` decodes to `Π (IdN m x) (Id (El (w a)) (app (w (Fat z s x)) q) (w t))`
   decode : (x : RTm ⌊ Γ ⌋) →
-           El (dAt x) ≅ᵀ Π (IdN m x) (Id (El (w a)) (app (w (Fat z s x)) (var vz)) (w ze))
+           El (dAt x) ≅ᵀ Π (IdN m x) (Id (El (w a)) (app (w (Fat z s x)) (var vz)) (w t))
   decode x = red→≅ᵀ (stepᵀ (El-⌜Π⌝ _ _) (stepᵀ (ξ-Πˡ (El-⌜Id⌝ _ _ _))
                      (stepᵀ (ξ-Πʳ (El-⌜Id⌝ _ _ _)) doneᵀ)))
 
-  -- ★ D 0: the recursor computes, and the branch's irrelevance is the body
+  -- ★★ CLOSE: transport `D x₀` along `symN ev : IdN x₀ m`, apply to `reflN m`.
+  close : {x₀ ev h : RTm ⌊ Γ ⌋} → Γ ⊢ x₀ ∷ Nat → Γ ⊢ ev ∷ IdN m x₀ →
+          Γ ⊢ h ∷ El (subTm (single x₀) d) →
+          Prv Γ (Id (El a) (caseNat m z s) t)
+  close {x₀} {ev} dx₀ dev dh =
+    prv _ (⊢-cast fin (⊢app (⊢conv (⊢-cast (cong El (peel m))
+                                           (⊢jsub dd (natAsEl dx₀) (natAsEl dm) (⊢symN dm dx₀ dev) dh))
+                                   (decode m))
+                            (⊢reflN dm)))
+    where
+      fin : subTy (single (reflN m)) (Id (El (w a)) (app (w (Fat z s m)) (var vz)) (w t))
+          ≡ Id (El a) (caseNat m z s) t
+      fin = cong₃ (λ a' f z' → Id (El a') f z')
+                  (wk-single {v = reflN m} a)
+                  (trans (cong (λ f → app f (reflN m)) (wk-single {v = reflN m} (Fat z s m)))
+                         (sym (caseNat-def m z s)))
+                  (wk-single {v = reflN m} t)
+
+------------------------------------------------------------------------
+-- ★ THE ZERO RULE.  `D 0`: `app (Fat 0) q ⟶* z[q]`, and the branch's
+--   irrelevance (POINTED at `e`) is the body.
+------------------------------------------------------------------------
+
+module ZeroRule {Γ : Ctx} {a m e : RTm ⌊ Γ ⌋}
+                {z : RTm (⌊ Γ ⌋ ∙)} {s : RTm ((⌊ Γ ⌋ ∙) ∙)} {hz : RTm (⌊ Γ ⌋ ∙)}
+                (da : Γ ⊢ a ∷ U) (dm : Γ ⊢ m ∷ Nat) (de : Γ ⊢ e ∷ IdN m nzero)
+                (dz : (Γ ▹ IdN m nzero) ⊢ z ∷ El (w a))
+                (ds : ((Γ ▹ Nat) ▹ IdN (w m) (nsuc (var vz))) ⊢ s ∷ El (w (w a)))
+                (dhz : (Γ ▹ IdN m nzero) ⊢ hz ∷ Id (El (w a)) z (w (subTm (single e) z)))
+                where
+
+  ze : RTm ⌊ Γ ⌋
+  ze = subTm (single e) z
+
+  dze : Γ ⊢ ze ∷ El a
+  dze = ⊢-cast (cong El (wk-single {v = e} a)) (⊢[] dz de)
+
+  open Core da dm dz ds dze
+
   red0 : app (w (Fat z s nzero)) (var vz) ⟶* subTm (single (var vz)) (wᶠ z)
   red0 = step (ξ-appˡ (natrec-zero _ _)) (step (β _ _) done)
 
@@ -143,18 +178,70 @@ module ZeroRule {Γ : Ctx} {a m e : RTm ⌊ Γ ⌋}
                              (csymᵀ (red→≅ᵀ (⟶ᵀ*-Idˡ red0)))))
                 (csymᵀ (decode nzero)))
 
-  -- ★ D m, by transport along `symN e : IdN 0 m`
-  dmT : Γ ⊢ jsub d (symN m e) (lam hz) ∷ El (subTm (single m) d)
-  dmT = ⊢jsub dd (natAsEl ⊢nzero) (natAsEl dm) (⊢symN dm ⊢nzero de) d0
-
-  -- ★★ THE RULE: apply `D m` to `reflN m`.
   rule : Prv Γ (Id (El a) (caseNat m z s) ze)
-  rule = prv _ (⊢-cast fin (⊢app (⊢conv (⊢-cast (cong El (peel m)) dmT) (decode m)) (⊢reflN dm)))
+  rule = close ⊢nzero de d0
+
+------------------------------------------------------------------------
+-- ★ THE SUC RULE.  `D (suc p)`: `app (Fat (suc p)) q ⟶* s[p, q]` (natrec-suc,
+--   β, and the IH slot drops), and the branch's irrelevance is the body.
+------------------------------------------------------------------------
+
+module SucRule {Γ : Ctx} {a m p e : RTm ⌊ Γ ⌋}
+               {z : RTm (⌊ Γ ⌋ ∙)} {s : RTm ((⌊ Γ ⌋ ∙) ∙)} {hs : RTm (⌊ Γ ⌋ ∙)}
+               (da : Γ ⊢ a ∷ U) (dm : Γ ⊢ m ∷ Nat) (dp : Γ ⊢ p ∷ Nat)
+               (de : Γ ⊢ e ∷ IdN m (nsuc p))
+               (dz : (Γ ▹ IdN m nzero) ⊢ z ∷ El (w a))
+               (ds : ((Γ ▹ Nat) ▹ IdN (w m) (nsuc (var vz))) ⊢ s ∷ El (w (w a)))
+               -- the branch at `p`, as a function of its evidence `q`
+               (dhs : (Γ ▹ IdN m (nsuc p)) ⊢ hs
+                        ∷ Id (El (w a)) (subTm (extS (single p)) s)
+                                        (w (subTm (single e) (subTm (extS (single p)) s))))
+               where
+
+  se : RTm ⌊ Γ ⌋
+  se = subTm (single e) (subTm (extS (single p)) s)
+
+  -- the branch at `p`, typed at the evidence binder
+  dsp : (Γ ▹ IdN m (nsuc p)) ⊢ subTm (extS (single p)) s ∷ El (w a)
+  dsp = conv-ctx (eq→≅ᵀ (cong (λ t → IdN t (nsuc p)) (wk-single {v = p} m)))
+          (⊢-cast (cong El (sub-w-single {v = p} a)) (sub-lemma ds (Sub⊢-ext (⊢single dp))))
+
+  dse : Γ ⊢ se ∷ El a
+  dse = ⊢-cast (cong El (wk-single {v = e} a)) (⊢[] dsp de)
+
+  open Core da dm dz ds dse
+
+  -- the recursor weakened is the recursor of the weakened branches
+  Fat-w : (x : RTm ⌊ Γ ⌋) → w (Fat z s x) ≡ Fat (wᶠ z) (renTm (extR (extR vs)) s) (w x)
+  Fat-w x = cong (λ u → natrec (lam (wᶠ z)) (lam u) (w x)) (ren-wᶠ {ρ = extR vs} s)
+
+  -- at `suc p`, applied to the fresh evidence: β twice, the IH slot drops
+  redS : app (w (Fat z s (nsuc p))) (var vz) ⟶* subTm (extS (single p)) s
+  redS = subst (λ u → app u (var vz) ⟶* subTm (extS (single p)) s) (sym (Fat-w (nsuc p)))
+           (subst (λ u → app (Fat (wᶠ z) (renTm (extR (extR vs)) s) (nsuc (w p))) (var vz) ⟶* u)
+                  eqS
+                  (step (ξ-appˡ (natrec-suc _ _ _)) (step (β _ _) done)))
     where
-      fin : subTy (single (reflN m)) (Id (El (w a)) (app (w (Fat z s m)) (var vz)) (w ze))
-          ≡ Id (El a) (caseNat m z s) ze
-      fin = cong₃ (λ a' f z' → Id (El a') f z')
-                  (wk-single {v = reflN m} a)
-                  (trans (cong (λ f → app f (reflN m)) (wk-single {v = reflN m} (Fat z s m)))
-                         (sym (caseNat-def m z s)))
-                  (wk-single {v = reflN m} ze)
+      eqS : subTm (single (var vz))
+              (subTm (extS (single (Fat (wᶠ z) (renTm (extR (extR vs)) s) (w p))))
+                (subTm (extS (extS (single (w p)))) (renTm (extR vs) (renTm (extR (extR vs)) s))))
+          ≡ subTm (extS (single p)) s
+      eqS = trans (cong (subTm (single (var vz)))
+                        (dropIH (Fat (wᶠ z) (renTm (extR (extR vs)) s) (w p)) (w p)
+                                (renTm (extR (extR vs)) s)))
+                  (trans (subTm-subTm (renTm (extR (extR vs)) s))
+                         (trans (subTm-renTm s) (subTm-cong pt s)))
+        where
+          pt : ∀ x → _ ≡ _
+          pt vz          = refl
+          pt (vs vz)     = wk-single {v = var vz} (w p)
+          pt (vs (vs x)) = refl
+
+  dS : Γ ⊢ lam hs ∷ El (subTm (single (nsuc p)) d)
+  dS = ⊢-cast (sym (cong El (peel (nsuc p))))
+         (⊢conv (⊢lam (⊢tyIdN dm (⊢nsuc dp))
+                      (⊢conv dhs (csymᵀ (red→≅ᵀ (⟶ᵀ*-Idˡ redS)))))
+                (csymᵀ (decode (nsuc p))))
+
+  rule : Prv Γ (Id (El a) (caseNat m z s) se)
+  rule = close (⊢nsuc dp) de dS
