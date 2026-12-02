@@ -100,6 +100,13 @@ not touched until the spike has numbers.
   ✅ core 2026-12-02 (`Lib/Case`: definition, `⊢caseNat`, β at `0`/`suc`;
   1.1 s / 0.15 GB, first try). `-sub`/`-ren` and sealing still to do.
 - **C2** the propositional rules under branch irrelevance (§3.1 i–ii).
+  ✅ ZERO RULE 2026-12-02 (`Lib/CaseRules.ZeroRule.rule`, 2.3 s / 0.21 GB,
+  first try) — by a SIMPLER route than §3.1: ONE transport BACKWARDS along
+  `symN e : IdN 0 m`, motive `D x = Π (q : IdN m x). Id A (app (Fat x) q) (z[e])`.
+  At `x = 0` the recursor computes, so only the zero branch's irrelevance
+  (POINTED at `e`: `Id (z[q]) (z[e])`) is needed — no case split, no suc
+  case, no UIP. The suc rule is the same with `s`. `Lib/Case` refactored:
+  the recursor `Fat` is typed at any scrutinee (`⊢Fat`).
 - **C3** ~~`Hom Nat` is a proposition~~ — **BLOCKED, re-scoped (2026-12-02).**
   The kernel's `Unit` has formation and `unit` but NO eliminator and NO η, so
   `Π (c c' : Unit). Id c c'` is unprovable and `Hom Nat 0 n ⟶ Unit` stops the

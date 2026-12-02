@@ -51,23 +51,29 @@ wT = renTy vs
 caseM : {Γ : Cx} (m : RTm Γ) (A : RTy Γ) → RTy (Γ ∙)
 caseM m A = Π (IdN (w m) (var vz)) (wT (wT A))
 
+-- the recursor, at ANY scrutinee `x`: a function from `m = x` to `A`
+Fat : {Γ : Cx} (z : RTm (Γ ∙)) (s : RTm ((Γ ∙) ∙)) (x : RTm Γ) → RTm Γ
+Fat z s x = natrec (lam z) (lam (renTm (extR vs) s)) x
+
 caseNat : {Γ : Cx} (m : RTm Γ) (z : RTm (Γ ∙)) (s : RTm ((Γ ∙) ∙)) → RTm Γ
-caseNat m z s = app (natrec (lam z) (lam (renTm (extR vs) s)) m) (reflN m)
+caseNat m z s = app (Fat z s m) (reflN m)
 
 ------------------------------------------------------------------------
 -- ★ ITS TYPING.  Each branch is typed at a SHALLOW context: the evidence
---   is one binder, and `A` is the caller's own type, weakened.
+--   is one binder, and `A` is the caller's own type, weakened.  The
+--   recursor is typed at ANY scrutinee (`CaseRules` needs it at a fresh
+--   variable); `caseNat` is its instance at `m`, applied to `reflN m`.
 ------------------------------------------------------------------------
 
-⊢caseNat : {Γ : Ctx} {A : RTy ⌊ Γ ⌋} {m : RTm ⌊ Γ ⌋}
-           {z : RTm (⌊ Γ ⌋ ∙)} {s : RTm ((⌊ Γ ⌋ ∙) ∙)} →
-           Γ ⊢ty A → Γ ⊢ m ∷ Nat →
-           (Γ ▹ IdN m nzero) ⊢ z ∷ wT A →
-           ((Γ ▹ Nat) ▹ IdN (w m) (nsuc (var vz))) ⊢ s ∷ wT (wT A) →
-           Γ ⊢ caseNat m z s ∷ A
-⊢caseNat {Γ} {A} {m} {z} {s} dA dm dz ds =
-  ⊢-cast (wk-singleTy A)
-    (⊢app (⊢-cast atM (⊢natrec dM dZ dS dm)) (⊢reflN dm))
+⊢Fat : {Γ : Ctx} {A : RTy ⌊ Γ ⌋} {m x : RTm ⌊ Γ ⌋}
+       {z : RTm (⌊ Γ ⌋ ∙)} {s : RTm ((⌊ Γ ⌋ ∙) ∙)} →
+       Γ ⊢ty A → Γ ⊢ m ∷ Nat →
+       (Γ ▹ IdN m nzero) ⊢ z ∷ wT A →
+       ((Γ ▹ Nat) ▹ IdN (w m) (nsuc (var vz))) ⊢ s ∷ wT (wT A) →
+       Γ ⊢ x ∷ Nat →
+       Γ ⊢ Fat z s x ∷ Π (IdN m x) (wT A)
+⊢Fat {Γ} {A} {m} {x} {z} {s} dA dm dz ds dx =
+  ⊢-cast atX (⊢natrec dM dZ dS dx)
   where
     dM : (Γ ▹ Nat) ⊢ty caseM m A
     dM = ty-Π (⊢tyIdN (⊢wk dm) (⊢var here))
@@ -93,11 +99,20 @@ caseNat m z s = app (natrec (lam z) (lam (renTm (extR vs) s)) m) (reflN m)
                  (⊢-cast (ren-wTy {ρ = vs} (wT A))
                          (ren-lemma ds (Ren⊢-ext there))))
 
-    -- the natrec's type at `m`, peeled
-    atM : subTy (single m) (caseM m A) ≡ Π (IdN m m) (wT A)
-    atM = cong₂ Π (cong (λ t → IdN t m) (wk-single {v = m} m))
-                  (trans (sub-wTy {σ = single m} (wT A))
+    -- the natrec's type at `x`, peeled
+    atX : subTy (single x) (caseM m A) ≡ Π (IdN m x) (wT A)
+    atX = cong₂ Π (cong (λ t → IdN t x) (wk-single {v = x} m))
+                  (trans (sub-wTy {σ = single x} (wT A))
                          (cong wT (wk-singleTy A)))
+
+⊢caseNat : {Γ : Ctx} {A : RTy ⌊ Γ ⌋} {m : RTm ⌊ Γ ⌋}
+           {z : RTm (⌊ Γ ⌋ ∙)} {s : RTm ((⌊ Γ ⌋ ∙) ∙)} →
+           Γ ⊢ty A → Γ ⊢ m ∷ Nat →
+           (Γ ▹ IdN m nzero) ⊢ z ∷ wT A →
+           ((Γ ▹ Nat) ▹ IdN (w m) (nsuc (var vz))) ⊢ s ∷ wT (wT A) →
+           Γ ⊢ caseNat m z s ∷ A
+⊢caseNat {A = A} dA dm dz ds =
+  ⊢-cast (wk-singleTy A) (⊢app (⊢Fat dA dm dz ds dm) (⊢reflN dm))
 
 ------------------------------------------------------------------------
 -- ★ β AT CONSTRUCTORS — the scrutinee is a constructor, so it COMPUTES,
