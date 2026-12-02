@@ -37,7 +37,7 @@ open import Once.LinCore.PathUse
 open import Once.LinCore.FromExpr fmt
   using (ty; Co⁺; pfstT; psndT; cutS; wkS; weak⁺; spW; spS; split⁺; vatP; navO; bindP; bind0; Rs; pathRd; Pth; p-var; p-fst; p-snd; p-mfst; p-msnd; pvar; pcOf; agree-path; navC; lvNav; pu; agree; Rp; Rt; pthS; lentS; scrutA; scrutL; pairL; Lq; Rd; cast; pathPU; apω; readB; readClo; eraseL⁺; eraseR)
 import Once.LinCore.PathUse as PU
-open import Once.Surface.Syntax using (Expr; app)
+open import Once.Surface.Syntax using (Expr; app; closed)
 open import Once.Surface.Elaborate using (elaborate; projUsed; bindEnv; eraseCtx)
 open import Once.Context using (⊑ᵘ-trans; ⊑ᵘ-*Many; ⊑ᵘ-+ʳ; ⊑ᵘ-+ˡ; ⊑ᵘ-refl)
 open import Once.Spec.Context using (zeroUsage; singleUse; _*ᵘ_; _+ᵘ_)
@@ -273,6 +273,40 @@ module Laws {L : Cx} (rs : Rs L) (δ : Env L) (ρ : CallEnv) (am : M.AllocMode) 
                    (subst (λ v → evalᴰ fmt ρ (elaborate am x) (rv {Γ = Γ} q₂ z) ≈ evalᴰ fmt ρ (elaborate am x) v) (sym (rv-trans {Γ = Γ} q₂ p y′)) ≈-refl)
       irs : evalᴰ fmt ρ (elaborate am (app {q = G.Many} f x)) z ≈ (evalᴰ fmt ρ (elaborate am x) (rv {Γ = Γ} (⊑ᵘ-trans q₂ p) y′) >>=∞ cv)
       irs = ≈-trans (>>=-cong (bind-pure fc) (λ _ → ≈-refl)) (≈-trans (bind-assoc _ _ _) (>>=-cong xs (λ _ → ret-bind)))
+
+  -- ★ D522 (c): A FUNCTION WITH NO SHARE APPLIED TO A PATH, READ IN PLACE: a core term over
+  -- the path's end that means a closure `K` applied to it, `K` related to the function's
+  -- elaboration; against the application (the IR builds the closure first, then reads the path)
+  read-closed : ∀ {m n} {Γ : Ctx m n} {Φ : PUse Γ} {Σᵘ Ψ₂ : Usage n} {A B : Ty m}
+                  (f : Expr Γ zeroUsage (A ⇒[ G.mk-kind G.Many G.pure ] B)) (x x′ : Expr Γ Ψ₂ A) (px : Pth x′)
+                  (hx : elaborate am x ≡ elaborate am x′)
+                  (sx : pathPU px ⊑ᵖ Φ) (aΦ : Agree Φ Σᵘ) (p : (zeroUsage +ᵘ (G.Many *ᵘ Ψ₂)) ⊑ᵘ Σᵘ)
+                  (t : Tm L (ty A) One (ty B)) {K : LTm L One (ty (A ⇒[ G.mk-kind G.Many G.pure ] B))}
+              → (∀ z → Lᶜ δ K tt tt ≈[ W (⌊ A ⌋ I.⇛[ G.pure ] ⌊ B ⌋) ] evalᴰ fmt ρ (elaborate am f M.∘ restrictEnv {Γ = Γ} am (⊑ᵘ-+ˡ zeroUsage (G.Many *ᵘ Ψ₂))) z)
+              → (∀ v → Lᶜ δ t v tt ≈ (Lᶜ δ K tt tt >>=∞ λ cl → Lᶜ δ (apω {E = One} {g = act} {ty A} {ty B}) tt (cl , v)))
+              → ReadU aΦ p (Rp {Γ = Γ} {Φ = Φ} {X = One} {C = ty B} px sx t) (elaborate am (app {q = G.Many} f x))
+  read-closed {Γ = Γ} {Φ} {Σᵘ} {Ψ₂} {A} {B} f x x′ px hx sx aΦ p t {K} hK ht {y} {y′} w =
+    ≈-≈R (≈-trans (subst (λ z′ → Lᶜ δ (Rp {Γ = Γ} {Φ = Φ} {X = One} {C = ty B} px sx t) y tt ≈ z′)
+                         (lvNav-eq δ {Γ = Γ} {Φ = Φ} (pvar px) (pcOf px) sx t y tt) ≈-refl)
+                  (ht (endv {Γ = Γ} {Φ = Φ} (pvar px) (pcOf px) sx y)))
+      (≈R-≈ (>>=-congR (hK z) (λ wc → relOf (rel-apω {π = G.pure} {⌊ A ⌋} {⌊ B ⌋}) (wc , wx))) (≈-sym irs))
+    where
+      q₁ = ⊑ᵘ-+ˡ zeroUsage (G.Many *ᵘ Ψ₂)
+      q₂ = ⊑ᵘ-trans (⊑ᵘ-*Many Ψ₂) (⊑ᵘ-+ʳ zeroUsage (G.Many *ᵘ Ψ₂))
+      z = rv {Γ = Γ} p y′
+      cv = projPC (pcOf px) (vvΦ {Γ = Γ} {Φ = Φ} {Σᵘ = Σᵘ} (pvar px) (pcOf px) sx aΦ y′)
+      wx = endv-W {Γ = Γ} {Φ = Φ} {Σᵘ = Σᵘ} (pvar px) (pcOf px) sx aΦ w
+      xc′ : evalᴰ fmt ρ (elaborate am x′ M.∘ restrictEnv {Γ = Γ} am q₂) z ≈ return∞ cv
+      xc′ = ≈-trans (bind-pure (restrict-pure ρ am {Γ = Γ} q₂ z))
+             (ret≡ (pthv-eq {Γ = Γ} {e = x′} px (rv {Γ = Γ} q₂ z))
+                   (cong (projPC (pcOf px))
+                         (trans (cong (vvI {Γ = Γ} (pvar px) (agree-path px)) (sym (rv-trans {Γ = Γ} q₂ p y′)))
+                                (vvI-vvΦ {Γ = Γ} {Φ = Φ} (pvar px) (pcOf px) sx aΦ (agree-path px) (⊑ᵘ-trans q₂ p) y′))))
+      xc : evalᴰ fmt ρ (elaborate am x M.∘ restrictEnv {Γ = Γ} am q₂) z ≈ return∞ cv
+      xc = subst (λ T′ → evalᴰ fmt ρ (T′ M.∘ restrictEnv {Γ = Γ} am q₂) z ≈ return∞ cv) (sym hx) xc′
+      irs : evalᴰ fmt ρ (elaborate am (app {q = G.Many} f x)) z
+            ≈ (evalᴰ fmt ρ (elaborate am f M.∘ restrictEnv {Γ = Γ} am q₁) z >>=∞ λ c′ → evalᴰ fmt ρ (M.apply {⌊ A ⌋} {⌊ B ⌋} {G.pure}) (c′ , cv))
+      irs = ≈-trans (bind-assoc _ _ _) (>>=-cong ≈-refl (λ c′ → ≈-trans (>>=-cong (bind-pure xc) (λ _ → ≈-refl)) ret-bind))
 
   -- ★ A SCRUTINEE READ IN PLACE: the read over the lent context, the kept share beside it
   rel-lentG : ∀ {m n} {Γ : Ctx m n} {P Q : PUse Γ} {Φᵘ Σᵘ Ψs : Usage n} {S : IRTy}

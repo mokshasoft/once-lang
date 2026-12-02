@@ -26495,3 +26495,31 @@ the lambda's captures are only read, `readClo`'s choice); a linked definition, `
 on `bench/cata`: the list rows 4–13 % fewer instructions (`list-drop` owned 28.8x → 24.9x `c-rec`, `list-filter`
 32.8x → 28.4x), the tree rows that call a helper per node 4–7 % (`tree-height`, `tree-prune`), the others
 unchanged (no helper per node). Next: the applied fold `app (closed (cata alg)) x` (c above).
+
+**D522 (c), the fold read in place, as built (2026-12-02; unattended, for the user's review).** A linked fold
+applied to a path, `app (closed (cata wf alg)) x`, is a READ (D477): `FromExpr.Rd`'s new form `rd-fold` (`FDC`/`FC`:
+the algebra closed, the layer with no `Kμ`, `LentFold.NoMu`). `Rt` runs `foldRd` over the path's end: the
+algebra's closure built (`Lq alg`), lent beside the node (`μ ⊗ E`), D520's lent fold (`lcata … borrows`), the
+closure dropped. The algebra is the owned fold's (`bev` along `layerEq`), cast to the shape along
+`LentFold.shapeL` (a layer with no `Kμ` is its own shape: no code). So `pair (sumL xs) (1000 * sumL xs)` reads
+the first fold in place (`pairL`, `rdw?`), the second consumes `xs`: the borrowed rows' copy is gone.
+Choices made unattended: (1) `appRd (rd-fold …) = false` — D495 gated reads that call because a lent call of a
+closure that owns its environment copies it where an owned call moves it; the owned fold lends its algebra to
+every layer just the same, so the gate's reason does not apply, and the read saves the argument's copy.
+`flatRd (rd-fold …) = true`: nothing is copied out (D495's test is what a read copies out). (2) `Kμ` layers (a
+payload that owns cells) are left to the owned fold: their algebra needs the payload, which the lent fold keeps
+lent (D520); a copy there is what D520 refused. (3) `Rt`, `k-Rt`, `lentS` moved into `Rs`'s section (they call
+`Lq` for the algebra), mutual with `Lq`; `ok-Rt` takes `DRefs`, `cf-Rt` the expression's `sites ≡ []`,
+`read-ok` its `Refs` (each caller held them). Proofs: `LentFoldSem.bcata≈` (the lent fold whose algebra ignores
+the node means the owned fold over a `NoMu` layer, by a continuation lemma over the layer), `LentFold.subst-coh`;
+`FromExprLaws.read-closed` (a linked function applied to a path, read in place, against `apply ∘ ⟨_,_⟩`);
+`FromExprMain.foldCore` (the read means the owned fold's closure applied: `blk-coh`, `castIn′`), `read-ok`'s
+`rd-fold` case; ExprOps `ok-Rt`, LinearCF `cf-Rt`. Found while measuring (a trace of the extracted `fdc?`/`rdw?`):
+the checker wraps both sides in a coercion to their own type, the function in `sub-arr (<:-refl A) (<:-refl B) g`
+and the argument in its check-mode `coerce (μ F <: μ F)`. Both are read through: `FDC.fdc-coe`, `FA.fa-coe`
+(`_≟T_` decides the two types equal; void-free), proved the identity by UIP on `IRTy` (`coeId`,
+`Decidable⇒UIP`); `foldOf`, `read-closed` over any function with no share and an argument `x` with
+`elaborate x ≡ elaborate x′` for a path `x′`. Measured on `bench/cata`: the borrowed rows of the word-result
+folds 11–12 % fewer instructions (`list-sum` 50.8x → 44.7x `c-rec`, `list-general` 36.3x → 32.2x, `tree-sum`
+12.4x → 11.0x, `tree-height`, `tree-general`); the borrowed rows whose fold builds a structure read by
+another (`map`, `filter`, `drop`, …) unchanged: their read is not at the top of a pair or a scrutinee yet.

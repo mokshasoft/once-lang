@@ -30,6 +30,7 @@ open import Data.Sum using (_⊎_; inj₁; inj₂)
 import Data.Sum
 open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; cong)
+open import Once.LinCore.LentFold fmt using (shapeL)
 open import Relation.Nullary using (yes; no; Dec)
 import Data.Fin
 
@@ -268,21 +269,6 @@ module _ (lc : LTy → Bool) {L : Cx} where
           (s : pathPU d ⊑ᵖ Φ) {t : Tm L (ty A) X C} → CF lc t → CF lc (Rp {L} {Γ = Γ} d s t)
   cf-Rp {Γ = Γ} d s c = cf-lvNav {Γ = Γ} (pvar d) (pcOf d) s c
 
-  cf-Rt : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {Φ : PUse Γ} {A : Ty m} {e : Expr Γ Ψ A} (d : Rd e) (q : pu e ⊑ᵖ Φ)
-        → T (flatRd d) → CF lc (Rt {L} {Γ = Γ} d q)
-  cf-Rt {Γ = Γ} {A = A} (rd-path d) q f = cf-Rp {Γ = Γ} d (pthS {L = L} d q) (flatC A f)
-  cf-Rt (rd-int z)      q f = tt
-  cf-Rt (rd-float d)    q f = tt
-  cf-Rt (rd-num h o d)  q f = cf-numL h o , cf-Rt d q f
-  cf-Rt (rd-coe c d)    q f = cf-coeRd c (voidFree? c) (cf-Rt d q f)
-  cf-Rt (rd-pair {a = a} {b = b} da db) q f =
-    (cf-Rt da (⊑ᵖ-trans (⊑ᵖ-+ˡ (pu a) (pu b)) q) (proj₁ (T-∧ f)) , cf-Rt db (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu a) (pu b)) q) (proj₂ (T-∧ f))) , tt
-  cf-Rt {Γ = Γ} (rd-app {f = g} {x = x} p d) q f =
-    cf-Rp {Γ = Γ} p (pthS {L = L} p (⊑ᵖ-trans (⊑ᵖ-+ˡ (pu g) (pu x)) q)) tt , cf-Rt d (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu g) (pu x)) q) f
-
-  cf-lentS : ∀ {m n} {Γ : Ctx m n} {Ψs : Usage n} {Φ : PUse Γ} {S : Ty m} {s : Expr Γ Ψs S} (d : Rd s) → T (flatRd d)
-           → CF lc (lentS {L} {Γ = Γ} {Φ = Φ} {s = s} d)
-  cf-lentS {Γ = Γ} {Φ = Φ} {s = s} d f = (cf-mv lc (weakR {d = false} {Γ = Γ} (⊑ᵖ-+ʳ (pu s) Φ)) , tt) , (cf-Rt d (⊑ᵖ-+ˡ (pu s) Φ) f , tt)
 
   -- what the bridge reads in place is read at types without cells (`keepRd`)
   OnJust : ∀ {X : Set} → (X → Set) → Maybe X → Set
@@ -316,10 +302,6 @@ module _ (lc : LTy → Bool) {L : Cx} where
            → OnJust Flat (rdl? P e)
   rdl-flat P e = ifOn (capCellsP? P) (keep-flat true (rd? e))
 
-  onRt : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {Φ : PUse Γ} {A : Ty m} {e : Expr Γ Ψ A} (q : pu e ⊑ᵖ Φ) (md : Maybe (Rd e))
-       → OnJust Flat md → OnJust (λ d → CF lc (Rt {L} {Γ = Γ} d q)) md
-  onRt q nothing  _ = tt
-  onRt q (just d) f = cf-Rt d q f
 
 ------------------------------------------------------------------------
 -- 6. The closures and the fork's projections.
@@ -363,6 +345,46 @@ module _ (lc : LTy → Bool) {L : Cx} where
     cf-atEmpty : ∀ {m B} (P : PUse {m} SC.∅) {t : LTm L _ B} → CF lc t → CF lc (atEmpty rs P t)
     cf-atEmpty [] c = c
 
+    cf-Lq : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} (e : Expr Γ Ψ A) → sites lc e ≡ [] → CF lc (Lq rs e)
+
+    -- ★ D522 (c): the lent fold copies what its algebra's closure copies
+    cf-foldOf : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A B : Ty m} {f : Expr Γ Ψ (A ⇒[ G.mk-kind G.Many G.pure ] B)}
+                (c : FDC f) → sitesFn lc f (cp? f) ≡ [] → CF lc (foldOf rs c)
+    cf-foldOf (fdc (fc {F = F} {A = A} wf alg n)) s =
+      tt , ((tt , tt) , (cf-cast (sym (shapeL n (ty A))) refl (cf-cast (layerEq F wf A) refl tt) , (tt , cf-atEmpty (pu alg) (cf-Lq alg s))))
+    cf-foldOf (fdc-coe _ _ _ (fc {F = F} {A = A} wf alg n)) s =
+      tt , ((tt , tt) , (cf-cast (sym (shapeL n (ty A))) refl (cf-cast (layerEq F wf A) refl tt) , (tt , cf-atEmpty (pu alg) (cf-Lq alg s))))
+
+    -- ★ a read copies what its expression's sites allow (D522 (c): the fold's algebra is built as `Lq` builds it)
+    cf-Rt : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {Φ : PUse Γ} {A : Ty m} {e : Expr Γ Ψ A} (d : Rd e) (q : pu e ⊑ᵖ Φ)
+          → T (flatRd d) → sites lc e ≡ [] → CF lc (Rt rs {Γ = Γ} d q)
+    cf-Rt {Γ = Γ} {A = A} (rd-path d) q f s = cf-Rp {Γ = Γ} d (pthS {L = L} d q) (flatC A f)
+    cf-Rt (rd-int z)      q f s = tt
+    cf-Rt (rd-float d)    q f s = tt
+    cf-Rt (rd-num h o d)  q f s = cf-numL h o , cf-Rt d q f s
+    cf-Rt (rd-coe c d)    q f s = cf-coeRd c (voidFree? c) (cf-Rt d q f s)
+    cf-Rt (rd-pair {a = a} {b = b} da db) q f s =
+      (cf-Rt da (⊑ᵖ-trans (⊑ᵖ-+ˡ (pu a) (pu b)) q) (proj₁ (T-∧ f)) (proj₁ (++-[] (sites lc a) s))
+       , cf-Rt db (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu a) (pu b)) q) (proj₂ (T-∧ f)) (proj₁ (++-[] (sites lc b) (proj₂ (++-[] (sites lc a) s))))) , tt
+    cf-Rt {Γ = Γ} (rd-app {f = g} {x = x} p d) q f s =
+      cf-Rp {Γ = Γ} p (pthS {L = L} p (⊑ᵖ-trans (⊑ᵖ-+ˡ (pu g) (pu x)) q)) tt
+      , cf-Rt d (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu g) (pu x)) q) f (proj₁ (++-[] (sites lc x) (proj₂ (++-[] (sitesFn lc g (cp? g)) s))))
+    cf-Rt {Γ = Γ} (rd-fold {f = g} {x = x} c (fa-path px)) q f s =
+      cf-Rp {Γ = Γ} px (pthS {L = L} px (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu g) (pu x)) q)) (cf-foldOf c (proj₁ (++-[] (sitesFn lc g (cp? g)) s)))
+    cf-Rt {Γ = Γ} (rd-fold {f = g} {x = x} c (fa-coe k vf h px)) q f s =
+      cf-Rp {Γ = Γ} px (pthS {L = L} px (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu g) (pu x)) q)) (cf-foldOf c (proj₁ (++-[] (sitesFn lc g (cp? g)) s)))
+
+
+    cf-lentS : ∀ {m n} {Γ : Ctx m n} {Ψs : Usage n} {Φ : PUse Γ} {S : Ty m} {s : Expr Γ Ψs S} (d : Rd s) → T (flatRd d)
+             → sites lc s ≡ [] → CF lc (lentS rs {Γ = Γ} {Φ = Φ} {s = s} d)
+    cf-lentS {Γ = Γ} {Φ = Φ} {s = s} d f h = (cf-mv lc (weakR {d = false} {Γ = Γ} (⊑ᵖ-+ʳ (pu s) Φ)) , tt) , (cf-Rt d (⊑ᵖ-+ˡ (pu s) Φ) f h , tt)
+
+    onRt : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {Φ : PUse Γ} {A : Ty m} {e : Expr Γ Ψ A} (q : pu e ⊑ᵖ Φ) (md : Maybe (Rd e))
+         → OnJust Flat md → sites lc e ≡ [] → OnJust (λ d → CF lc (Rt rs {Γ = Γ} d q)) md
+    onRt q nothing  _ h = tt
+    onRt q (just d) f h = cf-Rt d q f h
+
+
     -- ★ D522: β's body copies what its lambda's closure copies
     cf-atEmpty⊗ : ∀ {m A B} (P : PUse {m} SC.∅) {t : LTm L _ B} → CF lc t → CF lc (atEmpty⊗ rs {A = A} P t)
     cf-atEmpty⊗ [] c = c
@@ -389,29 +411,29 @@ module _ (lc : LTy → Bool) {L : Cx} where
     cf-appS {Γ = Γ} f x cf cx s = tt , ((cf , cx) , cf-rt lc (splitR Γ (pu f) (pu x)) (split-nc Γ (pu f) (pu x) (site-[] _ _ s)))
 
     cf-scrutA : ∀ {m n} {Γ : Ctx m n} {Φ : PUse Γ} {Ψs : Usage n} {S : Ty m} (s : Expr Γ Ψs S) (d : Maybe (Rd s)) {k}
-              → OnJust Flat d → CF lc (Lq rs s)
+              → OnJust Flat d → sites lc s ≡ []
               → (if isJust d then [] else splitSiteP k Φ (pu s)) ≡ [] → CF lc (scrutA rs {Γ = Γ} {Φ = Φ} s d)
-    cf-scrutA {Γ = Γ} {Φ} s nothing  _ cs h = (tt , cs) , cf-rt lc (splitR Γ Φ (pu s)) (split-nc Γ Φ (pu s) (site-[] _ _ h))
-    cf-scrutA {Γ = Γ} {Φ} s (just d) f cs h = (cf-mv lc (weakR {d = false} {Γ = Γ} (⊑ᵖ-+ˡ Φ (pu s))) , tt) , (cf-Rt d (⊑ᵖ-+ʳ Φ (pu s)) f , tt)
+    cf-scrutA {Γ = Γ} {Φ} s nothing  _ cs h = (tt , cf-Lq s cs) , cf-rt lc (splitR Γ Φ (pu s)) (split-nc Γ Φ (pu s) (site-[] _ _ h))
+    cf-scrutA {Γ = Γ} {Φ} s (just d) f cs h = (cf-mv lc (weakR {d = false} {Γ = Γ} (⊑ᵖ-+ˡ Φ (pu s))) , tt) , (cf-Rt d (⊑ᵖ-+ʳ Φ (pu s)) f cs , tt)
 
     cf-appR : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)) (x : Expr Γ Ψ₂ A)
-              (p : Maybe (Pth f)) (d : Maybe (Rd x)) {k} → OnJust Flat d → CF lc (Lq rs f) → CF lc (Lq rs x)
+              (p : Maybe (Pth f)) (d : Maybe (Rd x)) {k} → OnJust Flat d → CF lc (Lq rs f) → sites lc x ≡ []
             → (if isJust p ∧ isJust d then [] else splitSiteP k (pu f) (pu x)) ≡ [] → CF lc (appR rs {Γ = Γ} f x p d)
     cf-appR {Γ = Γ} f x (just p) (just d) fd cf cx h = tt , ((cf , tt) , cf-scrutA {Γ = Γ} {Φ = pu f} x (just d) {k = "_"} fd cx refl)
-    cf-appR {Γ = Γ} f x (just p) nothing  fd cf cx h = cf-appS {Γ = Γ} f x cf cx h
-    cf-appR {Γ = Γ} f x nothing  md       fd cf cx h = cf-appS {Γ = Γ} f x cf cx h
+    cf-appR {Γ = Γ} f x (just p) nothing  fd cf cx h = cf-appS {Γ = Γ} f x cf (cf-Lq x cx) h
+    cf-appR {Γ = Γ} f x nothing  md       fd cf cx h = cf-appS {Γ = Γ} f x cf (cf-Lq x cx) h
 
     cf-scrutL : ∀ {m n} {Γ : Ctx m n} {Ψs : Usage n} {Φ : PUse Γ} {S : Ty m} (s : Expr Γ Ψs S) (d : Maybe (Rd s)) {k}
-              → OnJust Flat d → CF lc (Lq rs s)
+              → OnJust Flat d → sites lc s ≡ []
               → (if isJust d then [] else splitSiteP k (pu s) Φ) ≡ [] → CF lc (scrutL rs {Γ = Γ} {Φ = Φ} s d)
-    cf-scrutL {Γ = Γ} {Φ = Φ} s nothing  _ cs h = (tt , cs) , (tt , cf-rt lc (splitR Γ (pu s) Φ) (split-nc Γ (pu s) Φ (site-[] _ _ h)))
-    cf-scrutL {Γ = Γ} {Φ = Φ} s (just d) f cs h = cf-lentS {Γ = Γ} {Φ = Φ} {s = s} d f
+    cf-scrutL {Γ = Γ} {Φ = Φ} s nothing  _ cs h = (tt , cf-Lq s cs) , (tt , cf-rt lc (splitR Γ (pu s) Φ) (split-nc Γ (pu s) Φ (site-[] _ _ h)))
+    cf-scrutL {Γ = Γ} {Φ = Φ} s (just d) f cs h = cf-lentS {Γ = Γ} {Φ = Φ} {s = s} d f cs
 
     cf-pairL : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (a : Expr Γ Ψ₁ A) (b : Expr Γ Ψ₂ B) (d : Maybe (Rd a)) {k}
-             → OnJust Flat d → CF lc (Lq rs a) → CF lc (Lq rs b)
+             → OnJust Flat d → sites lc a ≡ [] → CF lc (Lq rs b)
              → (if isJust d then [] else splitSiteP k (pu a) (pu b)) ≡ [] → CF lc (pairL rs {Γ = Γ} a b d)
-    cf-pairL {Γ = Γ} a b nothing  _ ca cb h = (ca , cb) , cf-rt lc (splitR Γ (pu a) (pu b)) (split-nc Γ (pu a) (pu b) (site-[] _ _ h))
-    cf-pairL {Γ = Γ} a b (just d) f ca cb h = (tt , cb) , (tt , cf-lentS {Γ = Γ} {Φ = pu b} {s = a} d f)
+    cf-pairL {Γ = Γ} a b nothing  _ ca cb h = (cf-Lq a ca , cb) , cf-rt lc (splitR Γ (pu a) (pu b)) (split-nc Γ (pu a) (pu b) (site-[] _ _ h))
+    cf-pairL {Γ = Γ} a b (just d) f ca cb h = (tt , cb) , (tt , cf-lentS {Γ = Γ} {Φ = pu b} {s = a} d f ca)
 
     cf-forkS : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B C : Ty m} {π}
                (f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many π ] B)) (g : Expr Γ Ψ₂ (A ⇒[ G.mk-kind G.Many π ] C))
@@ -428,7 +450,6 @@ module _ (lc : LTy → Bool) {L : Cx} where
     cf-forkS {A = A} f g (just (arm-comp h (pjl p))) (just (arm-map (pjl q)))    t {E} = cf-splitP {E = E} p q t
     cf-forkS {A = A} f g (just (arm-comp h (pjl p))) (just (arm-comp k (pjl q))) t {E} = cf-splitP {E = E} p q t
 
-    cf-Lq : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} (e : Expr Γ Ψ A) → sites lc e ≡ [] → CF lc (Lq rs e)
     cf-appD : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)) (x : Expr Γ Ψ₂ A)
               (c : Maybe (CD f)) → sitesFn lc f nothing ≡ [] → sites lc x ≡ [] → appSite lc f x nothing ≡ [] → CF lc (appD rs {Γ = Γ} f x c)
     cf-appβ : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)) (x : Expr Γ Ψ₂ A)
@@ -467,7 +488,7 @@ module _ (lc : LTy → Bool) {L : Cx} where
     cf-appL {Γ = Γ} (copair' f g) x (just (cp _ _)) sf sx sa =
       ((tt , ((cf-Lq f (proj₁ (++-[] (sites lc f) sf)) , cf-mv lc (weakR {d = false} {Γ = Γ} (⊑ᵖ-+ˡ (pu f) (pu g)))) , tt))
       , (tt , ((cf-Lq g (proj₂ (++-[] (sites lc f) sf)) , cf-mv lc (weakR {d = false} {Γ = Γ} (⊑ᵖ-+ʳ (pu f) (pu g)))) , tt)))
-      , (tt , cf-scrutA {Γ = Γ} {Φ = pu f +ᵖ pu g} x (rdw? x) (rdw-flat x) (cf-Lq x sx) sa)
+      , (tt , cf-scrutA {Γ = Γ} {Φ = pu f +ᵖ pu g} x (rdw? x) (rdw-flat x) sx sa)
     -- ★ D522: a definition called directly copies nothing the split does not
     cf-appC {Γ = Γ} {A = A} {B} f x (just (cl-def name)) sf sx sa =
       cf-callM (rs (bare name) ⌊ A ⌋ ⌊ B ⌋ (grade G.pure)) , (tt , ((tt , cf-Lq x sx) , proj₂ (proj₂ (cf-appS {Γ = Γ} f x (cf-Lq f sf) (cf-Lq x sx) sa))))
@@ -489,7 +510,7 @@ module _ (lc : LTy → Bool) {L : Cx} where
     cf-appβ {Γ = Γ} f x (just l) sf sx sa =
       cf-lamB l sf , ((tt , cf-Lq x sx) , proj₂ (proj₂ (cf-appS {Γ = Γ} f x (cf-Lq f sf) (cf-Lq x sx) (noPathSplit f x (blNoPth l) sa))))
     cf-appβ {Γ = Γ} f x nothing sf sx sa =
-      cf-appR {Γ = Γ} f x (pth? f) (rdx? (pu f) (pu x) x) (rdx-flat (pu f) (pu x) x) (cf-Lq f sf) (cf-Lq x sx) sa
+      cf-appR {Γ = Γ} f x (pth? f) (rdx? (pu f) (pu x) x) (rdx-flat (pu f) (pu x) x) (cf-Lq f sf) sx sa
 
     cf-lamB (bl-lam {q' = G.Zero} p e) s = proj₁ (cf-Lq (lam {π = G.pure} G.Many p e) s)
     cf-lamB (bl-lam {q' = G.One} p e)  s = cf-orBody G.pure (rdl? (tlP (pu e)) e) (cf-Lq (lam {π = G.pure} G.Many p e) s)
@@ -507,15 +528,15 @@ module _ (lc : LTy → Bool) {L : Cx} where
       , cloC (tlP (pu e)) G.Many _ (proj₂ (++-[] (sites lc e) s))
     cf-Lq {Γ = Γ} (lam {q' = G.One} {π = π} {A = A} {B = B} G.One _ e) s =
       cf-lamOr rs {Γ = Γ} {P = tlP (pu e)} {A = A} {B = B} G.One π (Lq rs e ∘l bindP {Γ = Γ} (pu e)) (k-∘ (Lq-blk rs e) (k-bindP {Γ = Γ} (pu e)))
-               (rdl? (tlP (pu e)) e) _ _ (onRt (⊑ᵖ-hdw (pu e)) (rdl? (tlP (pu e)) e) (rdl-flat (tlP (pu e)) e))
+               (rdl? (tlP (pu e)) e) _ _ (onRt (⊑ᵖ-hdw (pu e)) (rdl? (tlP (pu e)) e) (rdl-flat (tlP (pu e)) e) (proj₁ (++-[] (sites lc e) s)))
                (cf-Lq e (proj₁ (++-[] (sites lc e) s)) , cf-mv lc (bindR {d = false} {Γ = Γ} (pu e))) (proj₂ (++-[] (sites lc e) s))
     cf-Lq {Γ = Γ} (lam {q' = G.One} {π = π} {A = A} {B = B} G.Many _ e) s =
       cf-lamOr rs {Γ = Γ} {P = tlP (pu e)} {A = A} {B = B} G.Many π (Lq rs e ∘l bindP {Γ = Γ} (pu e)) (k-∘ (Lq-blk rs e) (k-bindP {Γ = Γ} (pu e)))
-               (rdl? (tlP (pu e)) e) _ _ (onRt (⊑ᵖ-hdw (pu e)) (rdl? (tlP (pu e)) e) (rdl-flat (tlP (pu e)) e))
+               (rdl? (tlP (pu e)) e) _ _ (onRt (⊑ᵖ-hdw (pu e)) (rdl? (tlP (pu e)) e) (rdl-flat (tlP (pu e)) e) (proj₁ (++-[] (sites lc e) s)))
                (cf-Lq e (proj₁ (++-[] (sites lc e) s)) , cf-mv lc (bindR {d = false} {Γ = Γ} (pu e))) (proj₂ (++-[] (sites lc e) s))
     cf-Lq {Γ = Γ} (lam {q' = G.Many} {π = π} {A = A} {B = B} G.Many _ e) s =
       cf-lamOr rs {Γ = Γ} {P = tlP (pu e)} {A = A} {B = B} G.Many π (Lq rs e ∘l bindP {Γ = Γ} (pu e)) (k-∘ (Lq-blk rs e) (k-bindP {Γ = Γ} (pu e)))
-               (rdl? (tlP (pu e)) e) _ _ (onRt (⊑ᵖ-hdw (pu e)) (rdl? (tlP (pu e)) e) (rdl-flat (tlP (pu e)) e))
+               (rdl? (tlP (pu e)) e) _ _ (onRt (⊑ᵖ-hdw (pu e)) (rdl? (tlP (pu e)) e) (rdl-flat (tlP (pu e)) e) (proj₁ (++-[] (sites lc e) s)))
                (cf-Lq e (proj₁ (++-[] (sites lc e) s)) , cf-mv lc (bindR {d = false} {Γ = Γ} (pu e))) (proj₂ (++-[] (sites lc e) s))
     cf-Lq (app {q = G.Zero} f x) s = tt , ((cf-Lq f s , tt) , tt)
     cf-Lq {Γ = Γ} (app {q = G.One} f x) s =
@@ -537,7 +558,7 @@ module _ (lc : LTy → Bool) {L : Cx} where
       ((tt , ((cf-Lq f a , cf-Lq x b) , cf-rt lc (splitR Γ (pu f) (pu x)) (split-nc Γ (pu f) (pu x) (site-[] _ _ c)))) , tt) , cloC (pu f +ᵖ pu x) G.One _ d
     cf-Lq {Γ = Γ} (pair a b) s =
       let (x₁ , r) = ++-[] (sites lc a) s ; (x₂ , x₃) = ++-[] (sites lc b) r in
-      cf-pairL {Γ = Γ} a b (rdw? a) (rdw-flat a) (cf-Lq a x₁) (cf-Lq b x₂) x₃
+      cf-pairL {Γ = Γ} a b (rdw? a) (rdw-flat a) x₁ (cf-Lq b x₂) x₃
     cf-Lq (fst' p) s = cf-Lfst p (pth? (fst' p)) s
     cf-Lq (snd' p) s = cf-Lsnd p (pth? (snd' p)) s
     cf-Lq (inl' a) s = tt , cf-Lq a s
@@ -546,7 +567,7 @@ module _ (lc : LTy → Bool) {L : Cx} where
       let (a , h₁) = ++-[] (sites lc s) h ; (b , h₂) = ++-[] (sites lc l) h₁ ; (c , d) = ++-[] (sites lc r) h₂ in
       ((cf-Lq l b , (cf-mv lc (bindR {d = false} {Γ = Γ} (pu l)) , (cf-mv lc (weakR {d = false} {Γ = Γ} (⊑ᵖ-+ˡ (tlP (pu l)) (tlP (pu r)))) , tt)))
        , (cf-Lq r c , (cf-mv lc (bindR {d = false} {Γ = Γ} (pu r)) , (cf-mv lc (weakR {d = false} {Γ = Γ} (⊑ᵖ-+ʳ (tlP (pu l)) (tlP (pu r)))) , tt))))
-      , (tt , cf-scrutL {Γ = Γ} {Φ = tlP (pu l) +ᵖ tlP (pu r)} s (rdw? s) (rdw-flat s) (cf-Lq s a) d)
+      , (tt , cf-scrutL {Γ = Γ} {Φ = tlP (pu l) +ᵖ tlP (pu r)} s (rdw? s) (rdw-flat s) a d)
     cf-Lq unit s = tt
     cf-Lq (absurd v) s = tt , cf-Lq v s
     cf-Lq {Γ = Γ} (let' {q = G.Zero} e1 e2) s = cf-Lq e2 s , cf-bind0 {Γ = Γ} (pu e2) (agree-hd0 (agree e2))

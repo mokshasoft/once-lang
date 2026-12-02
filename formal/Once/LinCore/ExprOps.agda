@@ -128,6 +128,7 @@ module _ (D : Sig → Set) where
 ------------------------------------------------------------------------
 
 open import Relation.Binary.PropositionalEquality using (subst; subst₂)
+open import Once.LinCore.LentFold fmt using (shapeL)
 open import Once.Contract using (ISig)
 open import Once.Denotation.Program using (Declared; Leaves)
 open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo)
@@ -145,7 +146,7 @@ import Data.Fin
 open import Once.LinCore.FromExpr fmt
   using (weakR; splitR; vatR; navR; bindR; eraseR; eraseL⁺; navC; lvNav; pthS; pvar; pcOf; pathRd; pathPU; pu; agree; mpath?;
          apω; dist; cast; appS; bind0; atEmpty; Lfst; Lsnd; Lmorph;
-         Pth; p-var; p-fst; p-snd; p-mfst; p-msnd; Rd; rd-path; rd-int; rd-float; rd-num; rd-pair; rd-coe; rd-app; coeRd; rdw?; rdx?; pth?; Rp; Rt; lentS; scrutL; pairL; scrutA; appL; appR; cp?; CP; cp;
+         Pth; p-var; p-fst; p-snd; p-mfst; p-msnd; Rd; rd-path; rd-int; rd-float; rd-num; rd-pair; rd-coe; rd-app; rd-fold; fdc; fdc-coe; fc; fa-path; fa-coe; FDC; foldOf; coeRd; rdw?; rdx?; pth?; Rp; Rt; lentS; scrutL; pairL; scrutA; appL; appR; cp?; CP; cp;
          IsPj; pj-id; pj-fst; pj-snd; PjL; pjl; Arm; arm-map; arm-comp; arm?; splitP; ArmD; armOf)
 open import Once.LinCore.PathUse
   using (LU; whole; onlyL; onlyR; bothLR; _⊑ₗ_; ⊑w; ⊑L; ⊑LB; ⊑R; ⊑RB; ⊑B; PUse; []; _∷_; _+ᵖ_; ⊑none; ⊑just; _⊑ᵖ_;
@@ -362,26 +363,45 @@ module Ops (Σι : ISig) where
           → OK Dc t → OK Dc (Rp {L} {Γ = Γ} d s t)
     ok-Rp {Γ = Γ} d s o = ok-lvNav {Γ = Γ} (pvar d) (pcOf d) s o
 
+    ok-Lq : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} (e : S.Expr Γ Ψ A) → DRefs e → OK Dc (Lq rs e)
+
+    ok-atEmpty : ∀ {m B} (P : PUse {m} SC.∅) {t : LTm L _ B} → OK Dc t → OK Dc (atEmpty rs P t)
+    ok-atEmpty [] o = o
+
+    -- ★ D522 (c): the lent fold runs the algebra's closure, built as `Lq` builds it
+    ok-foldOf : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A B : Ty m} {f : S.Expr Γ Ψ (A ST.⇒[ G.mk-kind G.Many G.pure ] B)}
+                (c : FDC f) → DRefs f → OK Dc (foldOf rs c)
+    ok-foldOf (fdc (fc {F = F} {A = A} wf alg n)) ra =
+      tt , ((tt , tt) , (ok-cast {L} (sym (shapeL n (ty A))) refl (ok-cast {L} (layerEq F wf A) refl tt) , (tt , ok-atEmpty (pu alg) (ok-Lq alg ra))))
+    ok-foldOf (fdc-coe _ _ _ (fc {F = F} {A = A} wf alg n)) ra =
+      tt , ((tt , tt) , (ok-cast {L} (sym (shapeL n (ty A))) refl (ok-cast {L} (layerEq F wf A) refl tt) , (tt , ok-atEmpty (pu alg) (ok-Lq alg ra))))
+
     ok-Rt : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {Φ : PUse Γ} {A : Ty m} {e : S.Expr Γ Ψ A} (d : Rd e) (q : pu e ⊑ᵖ Φ)
-          → OK Dc (Rt {L} {Γ = Γ} d q)
-    ok-Rt {Γ = Γ} (rd-path d) q = ok-Rp {Γ = Γ} d (pthS {L = L} d q) tt
-    ok-Rt (rd-int z) q = tt
-    ok-Rt (rd-float d) q = tt
-    ok-Rt (rd-num h o d) q = ok-numL′ h o , ok-Rt d q
-    ok-Rt (rd-coe c d) q = ok-coeRd c (voidFree? c) (ok-Rt d q)
+          → DRefs e → OK Dc (Rt rs {Γ = Γ} d q)
+    ok-Rt {Γ = Γ} (rd-path d) q r = ok-Rp {Γ = Γ} d (pthS {L = L} d q) tt
+    ok-Rt (rd-int z) q r = tt
+    ok-Rt (rd-float d) q r = tt
+    ok-Rt (rd-num h o d) q r = ok-numL′ h o , ok-Rt d q r
+    ok-Rt (rd-coe c d) q r = ok-coeRd c (voidFree? c) (ok-Rt d q r)
       where
         ok-coeRd : ∀ {m X} {A B : Ty m} (c : A <: B) (dc : Dec (VoidFree c)) {t : Tm L X One _}
                  → OK Dc t → OK Dc (coeRd {L} c dc t)
         ok-coeRd c (yes vf) o = ok-cast refl (cong ⟪_⟫ (erase-eq c vf)) o
         ok-coeRd c (no _)   o = ok-coeL c , o
-    ok-Rt (rd-pair {a = a} {b = b} da db) q =
-      (ok-Rt da (⊑ᵖ-trans (⊑ᵖ-+ˡ (pu a) (pu b)) q) , ok-Rt db (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu a) (pu b)) q)) , tt
-    ok-Rt {Γ = Γ} (rd-app {f = f} {x = x} p d) q =
-      ok-Rp {Γ = Γ} p (pthS {L = L} p (⊑ᵖ-trans (⊑ᵖ-+ˡ (pu f) (pu x)) q)) tt , ok-Rt d (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q)
+    ok-Rt (rd-pair {a = a} {b = b} da db) q (ra , rb) =
+      (ok-Rt da (⊑ᵖ-trans (⊑ᵖ-+ˡ (pu a) (pu b)) q) ra , ok-Rt db (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu a) (pu b)) q) rb) , tt
+    ok-Rt {Γ = Γ} (rd-app {f = f} {x = x} p d) q (rf , rx) =
+      ok-Rp {Γ = Γ} p (pthS {L = L} p (⊑ᵖ-trans (⊑ᵖ-+ˡ (pu f) (pu x)) q)) tt , ok-Rt d (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q) rx
+    -- ★ D522 (c): the lent fold runs the algebra's closure, built as `Lq` builds it
+    ok-Rt {Γ = Γ} (rd-fold {f = f} {x = x} c (fa-path px)) q (ra , rx) =
+      ok-Rp {Γ = Γ} px (pthS {L = L} px (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q)) (ok-foldOf c ra)
+    ok-Rt {Γ = Γ} (rd-fold {f = f} {x = x} c (fa-coe k vf h px)) q (ra , rx) =
+      ok-Rp {Γ = Γ} px (pthS {L = L} px (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q)) (ok-foldOf c ra)
+
 
     ok-lentS : ∀ {m n} {Γ : Ctx m n} {Ψs : Usage n} {Φ : PUse Γ} {S : Ty m} {s : S.Expr Γ Ψs S} (d : Rd s)
-             → OK Dc (lentS {L} {Γ = Γ} {Φ = Φ} {s = s} d)
-    ok-lentS {Γ = Γ} {Φ = Φ} {s = s} d = (ok-rt (weakR {d = false} {Γ = Γ} (⊑ᵖ-+ʳ (pu s) Φ)) , tt) , (ok-Rt d (⊑ᵖ-+ˡ (pu s) Φ) , tt)
+             → DRefs s → OK Dc (lentS rs {Γ = Γ} {Φ = Φ} {s = s} d)
+    ok-lentS {Γ = Γ} {Φ = Φ} {s = s} d r = (ok-rt (weakR {d = false} {Γ = Γ} (⊑ᵖ-+ʳ (pu s) Φ)) , tt) , (ok-Rt d (⊑ᵖ-+ˡ (pu s) Φ) r , tt)
 
     ok-pathRd : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} {e : S.Expr Γ Ψ A} (d : Pth e) → OK Dc (pathRd rs {Γ = Γ} d)
     ok-pathRd {Γ = Γ} d = ok-rt (navR {d = false} (pcOf d)) , ok-rt (vatR {d = false} {Γ = Γ} (pvar d) (plug (pcOf d)))
@@ -389,8 +409,6 @@ module Ops (Σι : ISig) where
     ok-bind0 : ∀ {m n} {Γ : Ctx m n} {A : Ty m} (P : PUse (Γ SC.▸ A)) (h : hdP P ≡ nothing) → OK Dc (bind0 rs {Γ = Γ} P h)
     ok-bind0 (nothing ∷ P) refl = tt
 
-    ok-atEmpty : ∀ {m B} (P : PUse {m} SC.∅) {t : LTm L _ B} → OK Dc t → OK Dc (atEmpty rs P t)
-    ok-atEmpty [] o = o
 
     -- ★ D522: β's body has what its lambda's closure has
     ok-atEmpty⊗ : ∀ {m A B} (P : PUse {m} SC.∅) {t : LTm L _ B} → OK Dc t → OK Dc (atEmpty⊗ rs {A = A} P t)
@@ -402,14 +420,14 @@ module Ops (Σι : ISig) where
     ok-orBody π (just d) o = _ , ((_ , _) , o)
 
     ok-scrutL : ∀ {m n} {Γ : Ctx m n} {Ψs : Usage n} {Φ : PUse Γ} {S : Ty m} (s : S.Expr Γ Ψs S) (d : Maybe (Rd s))
-              → OK Dc (Lq rs s) → OK Dc (scrutL rs {Γ = Γ} {Φ = Φ} s d)
-    ok-scrutL {Γ = Γ} {Φ = Φ} s nothing  o = (tt , o) , (tt , ok-rt (splitR Γ (pu s) Φ))
-    ok-scrutL {Γ = Γ} {Φ = Φ} s (just d) o = ok-lentS {Γ = Γ} {Φ = Φ} {s = s} d
+              → DRefs s → OK Dc (scrutL rs {Γ = Γ} {Φ = Φ} s d)
+    ok-scrutL {Γ = Γ} {Φ = Φ} s nothing  r = (tt , ok-Lq s r) , (tt , ok-rt (splitR Γ (pu s) Φ))
+    ok-scrutL {Γ = Γ} {Φ = Φ} s (just d) r = ok-lentS {Γ = Γ} {Φ = Φ} {s = s} d r
 
     ok-pairL : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (a : S.Expr Γ Ψ₁ A) (b : S.Expr Γ Ψ₂ B) (d : Maybe (Rd a))
-             → OK Dc (Lq rs a) → OK Dc (Lq rs b) → OK Dc (pairL rs {Γ = Γ} a b d)
-    ok-pairL {Γ = Γ} a b nothing  oa ob = (oa , ob) , ok-rt (splitR Γ (pu a) (pu b))
-    ok-pairL {Γ = Γ} a b (just d) oa ob = (tt , ob) , (tt , ok-lentS {Γ = Γ} {Φ = pu b} {s = a} d)
+             → DRefs a → DRefs b → OK Dc (pairL rs {Γ = Γ} a b d)
+    ok-pairL {Γ = Γ} a b nothing  ra rb = (ok-Lq a ra , ok-Lq b rb) , ok-rt (splitR Γ (pu a) (pu b))
+    ok-pairL {Γ = Γ} a b (just d) ra rb = (tt , ok-Lq b rb) , (tt , ok-lentS {Γ = Γ} {Φ = pu b} {s = a} d ra)
 
     -- ★ D494: a fork's routing runs no op
     ok-splitP : ∀ {m E} {A Af Ag : Ty m} {pf : Map A Af} {pg : Map A Ag} (p : IsPj pf) (q : IsPj pg)
@@ -431,7 +449,6 @@ module Ops (Σι : ISig) where
     ok-lamOr π nothing  ob or = ok-clo ob
     ok-lamOr π (just d) ob or = ok-clo ((tt , (tt , tt)) , (or d , tt))
 
-    ok-Lq : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} (e : S.Expr Γ Ψ A) → DRefs e → OK Dc (Lq rs e)
 
     -- ★ D494: an arm's keep and its run
     ok-armOf : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A B : Ty m} {π} (f : S.Expr Γ Ψ (A ST.⇒[ G.mk-kind G.Many π ] B))
@@ -460,10 +477,10 @@ module Ops (Σι : ISig) where
 
     -- D481 B1: an argument as a scrutinee, and an application at `Many` (a branch where `appL` makes one)
     ok-scrutA : ∀ {m n} {Γ : Ctx m n} {Φ : PUse Γ} {Ψs : Usage n} {S : Ty m} (s : S.Expr Γ Ψs S) (d : Maybe (Rd s))
-              → OK Dc (Lq rs s) → OK Dc (scrutA rs {Γ = Γ} {Φ = Φ} s d)
-    ok-scrutA {Γ = Γ} {Φ} s nothing  o = (tt , o) , ok-rt (splitR Γ Φ (pu s))
-    ok-scrutA {Γ = Γ} {Φ} s (just d) o =
-      (ok-rt (weakR {d = false} {Γ = Γ} (⊑ᵖ-+ˡ Φ (pu s))) , tt) , (ok-Rt d (⊑ᵖ-+ʳ Φ (pu s)) , tt)
+              → DRefs s → OK Dc (scrutA rs {Γ = Γ} {Φ = Φ} s d)
+    ok-scrutA {Γ = Γ} {Φ} s nothing  r = (tt , ok-Lq s r) , ok-rt (splitR Γ Φ (pu s))
+    ok-scrutA {Γ = Γ} {Φ} s (just d) r =
+      (ok-rt (weakR {d = false} {Γ = Γ} (⊑ᵖ-+ˡ Φ (pu s))) , tt) , (ok-Rt d (⊑ᵖ-+ʳ Φ (pu s)) r , tt)
 
     ok-appS : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : S.Expr Γ Ψ₁ (A ST.⇒[ G.mk-kind G.Many G.pure ] B)) (x : S.Expr Γ Ψ₂ A)
             → DRefs f → DRefs x → OK Dc (appS rs {Γ = Γ} f x)
@@ -486,11 +503,11 @@ module Ops (Σι : ISig) where
     ok-Lq {Γ = Γ} (S.lam {q' = G.Zero} G.One  _ e) r = ok-clo (ok-Lq e r , (ok-bind0 {Γ = Γ} (pu e) (agree-hd0 (agree e)) , _))
     ok-Lq {Γ = Γ} (S.lam {q' = G.Zero} G.Many _ e) r = ok-clo (ok-Lq e r , (ok-bind0 {Γ = Γ} (pu e) (agree-hd0 (agree e)) , _))
     ok-Lq {Γ = Γ} (S.lam {q' = G.One}  {π = π} G.One  _ e) r =
-      ok-lamOr π (rdl? (tlP (pu e)) e) (ok-Lq e r , ok-rt (bindR {d = false} {Γ = Γ} (pu e))) (λ d → ok-Rt d (⊑ᵖ-hdw (pu e)))
+      ok-lamOr π (rdl? (tlP (pu e)) e) (ok-Lq e r , ok-rt (bindR {d = false} {Γ = Γ} (pu e))) (λ d → ok-Rt d (⊑ᵖ-hdw (pu e)) r)
     ok-Lq {Γ = Γ} (S.lam {q' = G.One}  {π = π} G.Many _ e) r =
-      ok-lamOr π (rdl? (tlP (pu e)) e) (ok-Lq e r , ok-rt (bindR {d = false} {Γ = Γ} (pu e))) (λ d → ok-Rt d (⊑ᵖ-hdw (pu e)))
+      ok-lamOr π (rdl? (tlP (pu e)) e) (ok-Lq e r , ok-rt (bindR {d = false} {Γ = Γ} (pu e))) (λ d → ok-Rt d (⊑ᵖ-hdw (pu e)) r)
     ok-Lq {Γ = Γ} (S.lam {q' = G.Many} {π = π} G.Many _ e) r =
-      ok-lamOr π (rdl? (tlP (pu e)) e) (ok-Lq e r , ok-rt (bindR {d = false} {Γ = Γ} (pu e))) (λ d → ok-Rt d (⊑ᵖ-hdw (pu e)))
+      ok-lamOr π (rdl? (tlP (pu e)) e) (ok-Lq e r , ok-rt (bindR {d = false} {Γ = Γ} (pu e))) (λ d → ok-Rt d (⊑ᵖ-hdw (pu e)) r)
     ok-Lq (S.app {q = G.Zero} f x) (rf , rx) = _ , ((ok-Lq f rf , tt) , tt)
     ok-Lq {Γ = Γ} (S.app {q = G.One} f x) (rf , rx) = _ , ((ok-Lq f rf , ok-Lq x rx) , ok-rt (splitR Γ (pu f) (pu x)))
     ok-Lq {Γ = Γ} (S.app {q = G.Many} f x) (rf , rx) = ok-appL {Γ = Γ} f x (cp? f) rf rx
@@ -499,7 +516,7 @@ module Ops (Σι : ISig) where
       ok-clo ((_ , ((ok-Lq f rf , ok-Lq x rx) , ok-rt (splitR Γ (pu f) (pu x)))) , tt)
     ok-Lq {Γ = Γ} (S.effApp {q = G.Many} f x) (rf , rx) =
       ok-clo ((_ , ((ok-Lq f rf , ok-Lq x rx) , ok-rt (splitR Γ (pu f) (pu x)))) , tt)
-    ok-Lq {Γ = Γ} (S.pair a b) (ra , rb) = ok-pairL {Γ = Γ} a b (rdw? a) (ok-Lq a ra) (ok-Lq b rb)
+    ok-Lq {Γ = Γ} (S.pair a b) (ra , rb) = ok-pairL {Γ = Γ} a b (rdw? a) ra rb
     ok-Lq (S.fst' p) r = ok-Lfst p (pth? (S.fst' p)) r
     ok-Lq (S.snd' p) r = ok-Lsnd p (pth? (S.snd' p)) r
     ok-Lq (S.inl' a) r = tt , ok-Lq a r
@@ -507,7 +524,7 @@ module Ops (Σι : ISig) where
     ok-Lq {Γ = Γ} (S.case' s l r′) (rs′ , rl , rr) =
       ((ok-Lq l rl , (ok-rt (bindR {d = false} {Γ = Γ} (pu l)) , (ok-rt (weakR {d = false} {Γ = Γ} (⊑ᵖ-+ˡ (tlP (pu l)) (tlP (pu r′)))) , tt))) ,
        (ok-Lq r′ rr , (ok-rt (bindR {d = false} {Γ = Γ} (pu r′)) , (ok-rt (weakR {d = false} {Γ = Γ} (⊑ᵖ-+ʳ (tlP (pu l)) (tlP (pu r′)))) , tt)))) ,
-      (_ , ok-scrutL {Γ = Γ} {Φ = tlP (pu l) +ᵖ tlP (pu r′)} s (rdw? s) (ok-Lq s rs′))
+      (_ , ok-scrutL {Γ = Γ} {Φ = tlP (pu l) +ᵖ tlP (pu r′)} s (rdw? s) rs′)
     ok-Lq S.unit r = tt
     ok-Lq (S.absurd v) r = tt , ok-Lq v r
     ok-Lq {Γ = Γ} (S.let' {q = G.Zero} e1 e2) (r1 , r2) =
@@ -545,7 +562,7 @@ module Ops (Σι : ISig) where
     ok-appL {Γ = Γ} f x nothing rf rx = ok-appD {Γ = Γ} f x (cd? f) rf rx
     ok-appL {Γ = Γ} (S.copair' f g) x (just (cp _ _)) (rf , rg) rx =
       ((_ , ((ok-Lq f rf , ok-rt (weakR {d = false} {Γ = Γ} (⊑ᵖ-+ˡ (pu f) (pu g)))) , tt)) , (_ , ((ok-Lq g rg , ok-rt (weakR {d = false} {Γ = Γ} (⊑ᵖ-+ʳ (pu f) (pu g)))) , tt))) ,
-      (_ , ok-scrutA {Γ = Γ} {Φ = pu f +ᵖ pu g} x (rdw? x) (ok-Lq x rx))
+      (_ , ok-scrutA {Γ = Γ} {Φ = pu f +ᵖ pu g} x (rdw? x) rx)
     -- ★ D522: a definition called directly: its label's call, no op
     ok-appC {Γ = Γ} {A = A} {B} f x (just (cl-def name)) rf rx =
       ok-callM (rs (bare name) ⌊ A ⌋ ⌊ B ⌋ (grade G.pure)) , (_ , ((_ , ok-Lq x rx) , ok-rt (splitR Γ (pu f) (pu x))))
@@ -572,7 +589,7 @@ module Ops (Σι : ISig) where
 
     -- ★ D495: an argument read in place, or the split
     ok-appR {Γ = Γ} f x (just p) (just d) rf rx =
-      _ , ((ok-Lq f rf , tt) , ok-scrutA {Γ = Γ} {Φ = pu f} x (just d) (ok-Lq x rx))
+      _ , ((ok-Lq f rf , tt) , ok-scrutA {Γ = Γ} {Φ = pu f} x (just d) rx)
     ok-appR {Γ = Γ} f x (just p) nothing rf rx = ok-appS {Γ = Γ} f x rf rx
     ok-appR {Γ = Γ} f x nothing  md      rf rx = ok-appS {Γ = Γ} f x rf rx
 

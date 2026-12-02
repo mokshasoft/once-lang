@@ -71,6 +71,8 @@ open import Once.LinCore.Flat using (⟦_⟧F; int; float)
 open import Once.IR.Semantics.Trace using (T)
 open import Once.LinCore.FromIR fmt using (⟪_⟫; lf; grade; ⟪⟫-TI; ⟪⌊⌋⟫-flat; unlinked-i)
 open import Once.LinCore.PassTr fmt using (dropl; k-dropl)
+open import Once.LinCore.LentFold fmt using (NoMu; noMu?; shapeL)
+open import Once.Type.DecEq using (_≟T_)
 open import Once.LinCore.Route fmt
   using (Rw; Mv; rid; _∘r_; _⊗r_; rρ; rρ⁻; rul; rul⁻; rassoc; rassoc⁻; rswap; rdup; rdrop; ⟦_⟧ʳ; k-rt; cpC)
 open import Once.LinCore.PathUse
@@ -564,6 +566,57 @@ data Pth {m n} {Γ : Ctx m n} : ∀ {Ψ : Usage n} {A : Ty m} → Expr Γ Ψ A �
   p-mfst : ∀ {Ψ A B} {p : Expr Γ Ψ (A ST.* B)} → Pth p → Pth (morph-app mp-fst p)
   p-msnd : ∀ {Ψ A B} {p : Expr Γ Ψ (A ST.* B)} → Pth p → Pth (morph-app mp-snd p)
 
+-- ★ D522 (c): a fold with a closed algebra over a layer with no `Kμ` (whose
+-- algebra serves the lent fold unchanged, `LentFold`); indexed at any usage so
+-- that matching a `cata` (at `Many *ᵘ Ψ`) is not stuck
+data FC {m} : ∀ {Ψ : Usage 0} {T : Ty m} → Expr SC.∅ Ψ T → Set where
+  fc : ∀ {F : ST.Fun m} {Δₖ : ST.KCtx m} {A : Ty m} (wf : ST.WFFun Δₖ F)
+         (alg : Expr SC.∅ [] (ST.⟦ F ⟧F A ⇒[ G.mk-kind G.Many G.pure ] A))
+     → NoMu (lf (I.eraseF F)) → FC (cata wf alg)
+
+fc? : ∀ {m} {Ψ : Usage 0} {T : Ty m} (e : Expr SC.∅ Ψ T) → Maybe (FC e)
+fc? (cata {Ψ = []} {F = F} {π = G.fin G.pureᶠ} wf alg) = Data.Maybe.map (fc wf alg) (noMu? (lf (I.eraseF F)))
+{-# CATCHALL #-}
+fc? _ = nothing
+
+-- a linked definition that is such a fold, or that fold under the coercion the
+-- checker inserts at a reference's use (`sub-arr (<:-refl A) (<:-refl B) g`: a
+-- void-free coercion from the fold's type to itself)
+data FDC {m n} {Γ : Ctx m n} : ∀ {Ψ : Usage n} {T : Ty m} → Expr Γ Ψ T → Set where
+  fdc     : ∀ {T} {e : Expr SC.∅ [] T} → FC e → FDC (closed {Γ = Γ} e)
+  fdc-coe : ∀ {A B} {e : Expr SC.∅ [] (A ⇒[ G.mk-kind G.Many G.pure ] B)}
+              (c : (A ⇒[ G.mk-kind G.Many G.pure ] B) <: (A ⇒[ G.mk-kind G.Many G.pure ] B)) (vf : VoidFree c)
+          → voidFree? c ≡ yes vf → FC e → FDC (coerce c (closed {Γ = Γ} e))
+
+-- (a coercion: void-free, from a pure many-use arrow to itself)
+coeVF : ∀ {m n} {Γ : Ctx m n} {A B : Ty m} {e : Expr SC.∅ [] (A ⇒[ G.mk-kind G.Many G.pure ] B)}
+          (c : (A ⇒[ G.mk-kind G.Many G.pure ] B) <: (A ⇒[ G.mk-kind G.Many G.pure ] B))
+          (d : Relation.Nullary.Dec (VoidFree c)) → voidFree? c ≡ d → Maybe (FDC (coerce c (closed {Γ = Γ} e)))
+coeVF {e = e} c (yes vf) h = Data.Maybe.map (fdc-coe c vf h) (fc? e)
+coeVF c (no _) h = nothing
+
+coeArr : ∀ {m n} {Γ : Ctx m n} {X : Ty m} (c : X <: X) (e : Expr SC.∅ [] X) → Maybe (FDC (coerce c (closed {Γ = Γ} e)))
+coeArr {X = A ⇒[ G.mk-kind G.Many (G.fin G.pureᶠ) ] B} c e = coeVF c (voidFree? c) refl
+{-# CATCHALL #-}
+coeArr c e = nothing
+
+coeEq : ∀ {m n} {Γ : Ctx m n} {X Y : Ty m} → Relation.Nullary.Dec (X ≡ Y) → (c : X <: Y) (e : Expr SC.∅ [] X)
+      → Maybe (FDC (coerce c (closed {Γ = Γ} e)))
+coeEq (yes refl) c e = coeArr c e
+coeEq (no _)     c e = nothing
+
+fdc? : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {T : Ty m} (f : Expr Γ Ψ T) → Maybe (FDC f)
+fdc? (closed e) = Data.Maybe.map fdc (fc? e)
+fdc? (coerce {A = X} {B = Y} c (closed e)) = coeEq (X ≟T Y) c e
+{-# CATCHALL #-}
+fdc? _ = nothing
+
+-- ★ D522 (c): the fold's argument: a path, or a path under the check-mode
+-- coercion to its own type (void-free: the identity)
+data FA {m n} {Γ : Ctx m n} : ∀ {Ψ : Usage n} {A : Ty m} → Expr Γ Ψ A → Set where
+  fa-path : ∀ {Ψ A} {x : Expr Γ Ψ A} → Pth x → FA x
+  fa-coe  : ∀ {Ψ A} {x : Expr Γ Ψ A} (c : A <: A) (vf : VoidFree c) → voidFree? c ≡ yes vf → Pth x → FA (coerce c x)
+
 -- what reads in place
 data Rd {m n} {Γ : Ctx m n} : ∀ {Ψ : Usage n} {A : Ty m} → Expr Γ Ψ A → Set where
   rd-path  : ∀ {Ψ A} {e : Expr Γ Ψ A} → Pth e → Rd e
@@ -577,6 +630,10 @@ data Rd {m n} {Γ : Ctx m n} : ∀ {Ψ : Usage n} {A : Ty m} → Expr Γ Ψ A �
   -- call, the closure neither copied nor consumed
   rd-app   : ∀ {Ψ₁ Ψ₂ A B} {f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)} {x : Expr Γ Ψ₂ A}
            → Pth f → Rd x → Rd (app {q = G.Many} f x)
+  -- ★ D522 (c): such a fold applied to a path: the lent fold over the path's
+  -- end, nothing copied out
+  rd-fold  : ∀ {Ψ₁ Ψ₂ A B} {f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)} {x : Expr Γ Ψ₂ A}
+           → FDC f → FA x → Rd (app {q = G.Many} f x)
 
 -- a morphism application's argument share (`Lq`'s `morph-app` clause restricts by it)
 mq : ∀ {n} (Ψ : Usage n) → Ψ ⊑ᵘ (zeroUsage +ᵘ (G.Many *ᵘ Ψ))
@@ -667,6 +724,22 @@ pth? (morph-app mp-snd p) = Data.Maybe.map p-msnd (pth? p)
 {-# CATCHALL #-}
 pth? _        = nothing
 
+-- ★ D522 (c): the fold's argument
+faVF : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} (c : A <: A) (d : Relation.Nullary.Dec (VoidFree c)) → voidFree? c ≡ d
+     → (x : Expr Γ Ψ A) → Maybe (FA (coerce c x))
+faVF c (yes vf) h x = Data.Maybe.map (fa-coe c vf h) (pth? x)
+faVF c (no _)   h x = nothing
+
+faEq : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {X Y : Ty m} → Relation.Nullary.Dec (X ≡ Y) → (c : X <: Y) (x : Expr Γ Ψ X)
+     → Maybe (FA (coerce c x))
+faEq (yes refl) c x = faVF c (voidFree? c) refl x
+faEq (no _)     c x = nothing
+
+fa? : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} (x : Expr Γ Ψ A) → Maybe (FA x)
+fa? (coerce {A = X} {B = Y} c x) = faEq (X ≟T Y) c x
+{-# CATCHALL #-}
+fa? x = Data.Maybe.map fa-path (pth? x)
+
 rd? : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} (e : Expr Γ Ψ A) → Maybe (Rd e)
 rd? (int z)     = just (rd-int z)
 rd? (float d)   = just (rd-float d)
@@ -678,12 +751,16 @@ rd? (pair a b)  = rdPair (rd? a) (rd? b)
     rdPair (just x) (just y) = just (rd-pair x y)
     {-# CATCHALL #-}
     rdPair _ _ = nothing
-rd? (app {q = G.Many} f x) = rdApp (pth? f) (rd? x)
+rd? (app {q = G.Many} f x) = rdApp (fdc? f) (fa? x) (pth? f) (rd? x)
   where
-    rdApp : Maybe (Pth f) → Maybe (Rd x) → Maybe (Rd (app f x))
-    rdApp (just p) (just y) = just (rd-app p y)
+    rdA : Maybe (Pth f) → Maybe (Rd x) → Maybe (Rd (app f x))
+    rdA (just p) (just y) = just (rd-app p y)
     {-# CATCHALL #-}
-    rdApp _ _ = nothing
+    rdA _ _ = nothing
+    rdApp : Maybe (FDC f) → Maybe (FA x) → Maybe (Pth f) → Maybe (Rd x) → Maybe (Rd (app f x))
+    rdApp (just c) (just px) mp my = just (rd-fold c px)
+    rdApp (just c) nothing   mp my = rdA mp my
+    rdApp nothing  mx        mp my = rdA mp my
 {-# CATCHALL #-}
 rd? e           = Data.Maybe.map rd-path (pth? e)
 
@@ -710,6 +787,7 @@ flatRd (rd-num h o d)  = flatRd d
 flatRd (rd-pair da db) = flatRd da ∧ flatRd db
 flatRd (rd-coe c d)    = flatRd d
 flatRd (rd-app p d)    = flatRd d
+flatRd (rd-fold c p)   = true
 
 -- a read that calls a closure
 appRd : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} {e : Expr Γ Ψ A} → Rd e → Bool
@@ -720,6 +798,8 @@ appRd (rd-num h o d)  = appRd d
 appRd (rd-pair da db) = appRd da ∨ appRd db
 appRd (rd-coe c d)    = appRd d
 appRd (rd-app p d)    = true
+-- (D522: the fold lends its algebra as the owned fold does: no cost to gate)
+appRd (rd-fold c p)   = false
 
 keepRd : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} {e : Expr Γ Ψ A} → Bool → Maybe (Rd e) → Maybe (Rd e)
 keepRd calls (just d) = if flatRd d ∧ (not (appRd d) ∨ calls) then just d else nothing
@@ -1070,41 +1150,6 @@ module _ {L : Cx} where
        → pu e ⊑ᵖ Φ → pathPU d ⊑ᵖ Φ
   pthS {Φ = Φ} d q = subst (λ P → P ⊑ᵖ Φ) (pu-path d) q
 
-  -- ★ the read, over the lent context (any context holding the parts it reaches)
-  Rt : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {Φ : PUse Γ} {A : Ty m} {e : Expr Γ Ψ A} → Rd e → pu e ⊑ᵖ Φ
-     → Tm L (Co⁺ Γ Φ) One (ty A)
-  Rt {Γ = Γ} (rd-path d) q = Rp {Γ = Γ} d (pthS d q) bcopy
-  Rt (rd-int z) q = blift (lconst {b = int} z)
-  Rt (rd-float d) q = blift (lconst {b = float} d)
-  Rt (rd-num h o d) q = blift (numL h o) ∘l Rt d q
-  Rt (rd-coe c d) q = coeRd c (voidFree? c) (Rt d q)
-  Rt (rd-pair {a = a} {b = b} da db) q =
-    (Rt da (⊑ᵖ-trans (⊑ᵖ-+ˡ (pu a) (pu b)) q) ⊗l Rt db (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu a) (pu b)) q)) ∘l lul⁻
-  Rt {Γ = Γ} (rd-app {f = f} {x = x} p d) q =
-    Rp {Γ = Γ} p (pthS p (⊑ᵖ-trans (⊑ᵖ-+ˡ (pu f) (pu x)) q)) bev ∘l Rt d (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q)
-
-  k-Rt : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {Φ : PUse Γ} {A : Ty m} {e : Expr Γ Ψ A} (d : Rd e) (q : pu e ⊑ᵖ Φ)
-       → Blk (Rt {Γ = Γ} d q)
-  k-Rt {Γ = Γ} (rd-path d) q = k-Rp {Γ = Γ} d (pthS d q) k-copy
-  k-Rt (rd-int z) q = k-lift k-const
-  k-Rt (rd-float d) q = k-lift k-const
-  k-Rt (rd-num h o d) q = k-∘ (k-lift (k-numL h o)) (k-Rt d q)
-  k-Rt (rd-coe c d) q = k-coeRd c (voidFree? c) (k-Rt d q)
-  k-Rt (rd-pair {a = a} {b = b} da db) q =
-    k-∘ (k-⊗ (k-Rt da (⊑ᵖ-trans (⊑ᵖ-+ˡ (pu a) (pu b)) q)) (k-Rt db (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu a) (pu b)) q))) k-lul⁻
-  k-Rt {Γ = Γ} (rd-app {f = f} {x = x} p d) q =
-    k-∘ (k-Rp {Γ = Γ} p (pthS p (⊑ᵖ-trans (⊑ᵖ-+ˡ (pu f) (pu x)) q)) k-bev) (k-Rt d (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q))
-
-  -- ★ a scrutinee read in place: the context lent to it, then the arms' share kept
-  lentS : ∀ {m n} {Γ : Ctx m n} {Ψs : Usage n} {Φ : PUse Γ} {S : Ty m} {s : Expr Γ Ψs S} → Rd s
-        → LTm L (Co⁺ Γ (pu s +ᵖ Φ)) (Co⁺ Γ Φ ⊗t ty S)
-  lentS {Γ = Γ} {Φ = Φ} {s = s} d = (weak⁺ {Γ = Γ} (⊑ᵖ-+ʳ (pu s) Φ) ⊗l lid) ∘l lend (bsnd (Rt d (⊑ᵖ-+ˡ (pu s) Φ))) ∘l ρl⁻
-
-  k-lentS : ∀ {m n} {Γ : Ctx m n} {Ψs : Usage n} {Φ : PUse Γ} {S : Ty m} {s : Expr Γ Ψs S} (d : Rd s)
-          → Blk (lentS {Γ = Γ} {Φ = Φ} {s = s} d)
-  k-lentS {Γ = Γ} {Φ = Φ} {s = s} d =
-    k-∘ (k-⊗ (k-weak⁺ {Γ = Γ} (⊑ᵖ-+ʳ (pu s) Φ)) k-id) (k-∘ (k-lend (k-snd (k-Rt d (⊑ᵖ-+ˡ (pu s) Φ)))) k-ρ⁻)
-
   -- ★ D494: a projection, under any lent environment
   pjT : ∀ {m E} {A B : Ty m} {mp : Map A B} → IsPj mp → Tm L E (ty A) (ty B)
   pjT pj-id  = lid
@@ -1255,6 +1300,71 @@ module _ {L : Cx} (rs : Rs L) where
 
   Lq : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} → (e : Expr Γ Ψ A) → LTm L (Co⁺ Γ (pu e)) (ty A)
   Lq-blk : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} (e : Expr Γ Ψ A) → Blk (Lq e)
+
+  -- ★ D522 (c): the fold read in place, over the lent node: its algebra's
+  -- closure built and lent beside it (`μ ⊗ E`), the owned fold's algebra cast
+  -- to the shape (`shapeL`), the closure freed after
+  foldRd : ∀ {m} {Ψ : Usage 0} {A B : Ty m} {e : Expr SC.∅ Ψ (A ⇒[ G.mk-kind G.Many G.pure ] B)} → FC e → Tm L (ty A) One (ty B)
+  foldRd (fc {F = F} {A = A} wf alg n) =
+    lul ∘l (drop ⊗l lid)
+    ∘l lend (lcata (lf (I.eraseF F)) (borrows refl)
+               (bsnd (cast (sym (shapeL n (ty A))) refl (cast (layerEq F wf A) refl (bev {g = act} {ty (ST.⟦ F ⟧F A)} {ty A})))))
+    ∘l ρl⁻ ∘l blift (atEmpty (pu alg) (Lq alg))
+
+  k-foldRd : ∀ {m} {Ψ : Usage 0} {A B : Ty m} {e : Expr SC.∅ Ψ (A ⇒[ G.mk-kind G.Many G.pure ] B)} (c : FC e) → Blk (foldRd c)
+  k-foldRd (fc {F = F} {A = A} wf alg n) =
+    k-∘ k-lul (k-∘ (k-⊗ k-drop k-id)
+      (k-∘ (k-lend (k-cata (k-snd (k-cast (sym (shapeL n (ty A))) refl (k-cast (layerEq F wf A) refl k-bev)))))
+           (k-∘ k-ρ⁻ (k-lift (k-atEmpty (pu alg) (Lq-blk alg))))))
+
+  -- either form of the linked fold
+  foldOf : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A B : Ty m} {f : Expr Γ Ψ (A ⇒[ G.mk-kind G.Many G.pure ] B)} → FDC f → Tm L (ty A) One (ty B)
+  foldOf (fdc c)            = foldRd c
+  foldOf (fdc-coe k vf h c) = foldRd c
+
+  k-foldOf : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A B : Ty m} {f : Expr Γ Ψ (A ⇒[ G.mk-kind G.Many G.pure ] B)} (c : FDC f) → Blk (foldOf c)
+  k-foldOf (fdc c)            = k-foldRd c
+  k-foldOf (fdc-coe k vf h c) = k-foldRd c
+
+  -- ★ the read, over the lent context (any context holding the parts it reaches)
+  Rt : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {Φ : PUse Γ} {A : Ty m} {e : Expr Γ Ψ A} → Rd e → pu e ⊑ᵖ Φ
+     → Tm L (Co⁺ Γ Φ) One (ty A)
+  Rt {Γ = Γ} (rd-path d) q = Rp {Γ = Γ} d (pthS {L = L} d q) bcopy
+  Rt (rd-int z) q = blift (lconst {b = int} z)
+  Rt (rd-float d) q = blift (lconst {b = float} d)
+  Rt (rd-num h o d) q = blift (numL h o) ∘l Rt d q
+  Rt (rd-coe c d) q = coeRd c (voidFree? c) (Rt d q)
+  Rt (rd-pair {a = a} {b = b} da db) q =
+    (Rt da (⊑ᵖ-trans (⊑ᵖ-+ˡ (pu a) (pu b)) q) ⊗l Rt db (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu a) (pu b)) q)) ∘l lul⁻
+  Rt {Γ = Γ} (rd-app {f = f} {x = x} p d) q =
+    Rp {Γ = Γ} p (pthS {L = L} p (⊑ᵖ-trans (⊑ᵖ-+ˡ (pu f) (pu x)) q)) bev ∘l Rt d (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q)
+  Rt {Γ = Γ} (rd-fold {f = f} {x = x} c (fa-path px)) q = Rp {Γ = Γ} px (pthS {L = L} px (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q)) (foldOf c)
+  Rt {Γ = Γ} (rd-fold {f = f} {x = x} c (fa-coe k vf h px)) q = Rp {Γ = Γ} px (pthS {L = L} px (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q)) (foldOf c)
+
+  k-Rt : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {Φ : PUse Γ} {A : Ty m} {e : Expr Γ Ψ A} (d : Rd e) (q : pu e ⊑ᵖ Φ)
+       → Blk (Rt {Γ = Γ} d q)
+  k-Rt {Γ = Γ} (rd-path d) q = k-Rp {Γ = Γ} d (pthS {L = L} d q) k-copy
+  k-Rt (rd-int z) q = k-lift k-const
+  k-Rt (rd-float d) q = k-lift k-const
+  k-Rt (rd-num h o d) q = k-∘ (k-lift (k-numL h o)) (k-Rt d q)
+  k-Rt (rd-coe c d) q = k-coeRd c (voidFree? c) (k-Rt d q)
+  k-Rt (rd-pair {a = a} {b = b} da db) q =
+    k-∘ (k-⊗ (k-Rt da (⊑ᵖ-trans (⊑ᵖ-+ˡ (pu a) (pu b)) q)) (k-Rt db (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu a) (pu b)) q))) k-lul⁻
+  k-Rt {Γ = Γ} (rd-app {f = f} {x = x} p d) q =
+    k-∘ (k-Rp {Γ = Γ} p (pthS {L = L} p (⊑ᵖ-trans (⊑ᵖ-+ˡ (pu f) (pu x)) q)) k-bev) (k-Rt d (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q))
+  k-Rt {Γ = Γ} (rd-fold {f = f} {x = x} c (fa-path px)) q = k-Rp {Γ = Γ} px (pthS {L = L} px (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q)) (k-foldOf c)
+  k-Rt {Γ = Γ} (rd-fold {f = f} {x = x} c (fa-coe k vf h px)) q = k-Rp {Γ = Γ} px (pthS {L = L} px (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q)) (k-foldOf c)
+
+  -- ★ a scrutinee read in place: the context lent to it, then the arms' share kept
+  lentS : ∀ {m n} {Γ : Ctx m n} {Ψs : Usage n} {Φ : PUse Γ} {S : Ty m} {s : Expr Γ Ψs S} → Rd s
+        → LTm L (Co⁺ Γ (pu s +ᵖ Φ)) (Co⁺ Γ Φ ⊗t ty S)
+  lentS {Γ = Γ} {Φ = Φ} {s = s} d = (weak⁺ {Γ = Γ} (⊑ᵖ-+ʳ (pu s) Φ) ⊗l lid) ∘l lend (bsnd (Rt d (⊑ᵖ-+ˡ (pu s) Φ))) ∘l ρl⁻
+
+  k-lentS : ∀ {m n} {Γ : Ctx m n} {Ψs : Usage n} {Φ : PUse Γ} {S : Ty m} {s : Expr Γ Ψs S} (d : Rd s)
+          → Blk (lentS {Γ = Γ} {Φ = Φ} {s = s} d)
+  k-lentS {Γ = Γ} {Φ = Φ} {s = s} d =
+    k-∘ (k-⊗ (k-weak⁺ {Γ = Γ} (⊑ᵖ-+ʳ (pu s) Φ)) k-id) (k-∘ (k-lend (k-snd (k-Rt d (⊑ᵖ-+ˡ (pu s) Φ)))) k-ρ⁻)
+
   -- ★ D494: an arm, by what it takes (`arm?`); else the whole closure, on the whole argument
   armOf : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A B : Ty m} {π} (f : Expr Γ Ψ (A ⇒[ G.mk-kind G.Many π ] B))
         → Maybe (Arm f) → ArmD Γ (pu f) A B π

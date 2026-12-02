@@ -69,7 +69,7 @@ open import Once.IR.Semantics.Iterative using (T∞; return∞; _>>=∞_; bindBl
 open import Once.LinCore.NbEPLinCore fmt ans
 open Sem using (Lᶜ; cataC; travC)
 open import Once.LinCore.FromExpr fmt using (ty; Co⁺; carryL; mixL; apω; Rs; Lq; opL; numL; sigL; cast; clo; callM; k-callM; refL; mapT; layerEq; dist; coeL; coeR; pu; agree; split⁺; weak⁺; bindP; bind0; atEmpty; pathRd; Lfst; Lsnd; Lmorph; mpath?; orPath; agree-or; agree-path; pth?-just; pu-path; pfstT)
-open import Once.LinCore.FromExpr fmt using (Pth; p-var; p-fst; p-snd; p-mfst; p-msnd; mq; Rd; rd-path; rd-int; rd-float; rd-num; rd-pair; rd-coe; rd-app; coeRd; k-Rt; rd?; rdw?; rdx?; pth?; Rp; Rt; lentS; scrutL; pairL; navC; lvNav; pthS; pvar; pcOf)
+open import Once.LinCore.FromExpr fmt using (Pth; p-var; p-fst; p-snd; p-mfst; p-msnd; mq; Rd; rd-path; rd-int; rd-float; rd-num; rd-pair; rd-coe; rd-app; rd-fold; fdc; fdc-coe; fc; fa-path; fa-coe; foldRd; coeRd; k-Rt; rd?; rdw?; rdx?; pth?; Rp; Rt; lentS; scrutL; pairL; navC; lvNav; pthS; pvar; pcOf)
 open import Once.LinCore.FromExpr fmt using (Im; im-var; im-lam; im-closed; im-coe; im-app1; im-appω; ImF; imf-lam; imf-closed; CP; cp; cp?; CL; cl-def; cl-poly; cl-coe; cl-coeC; cl?; appC; fnCast; CD; cd-β; cd?; appD; BL; bl-lam; bl?; appβ; lamB; k-lamB; orBody; atEmpty⊗; readClo; readB; appL; appR; appS; scrutA; lamOr; rdl?)
 open import Once.LinCore.FromExpr fmt using (IsPj; pj-id; pj-fst; pj-snd; PjL; pjl; Arm; arm-map; arm-comp; arm?; pjT; rdFst; rdSnd; splitP; ArmD; armOf; forkB; forkL)
 open import Once.Surface.Elaborate using (copairIR; envˡ; envʳω)
@@ -98,6 +98,10 @@ open import Once.LinCore.FromIR fmt using (⟪_⟫; grade)
 import Once.LinCore.PassTr
 open import Once.LinCore.PassTr fmt using (copyIn)
 open import Once.LinCore.Grade fmt ans using (blk-coh)
+open import Once.LinCore.LentFold fmt using (NoMu; shapeL; toFS; subst-coh)
+open import Once.LinCore.LentFoldSem fmt ans using (bcata≈)
+open import Axiom.UniquenessOfIdentityProofs using (module Decidable⇒UIP)
+open import Once.IRTy using (_≟IRTy_)
 open import Once.IRTy using (IRTy; _⇛[_]_)
 import Once.IRTy as I
 open import Once.LinCore.Bridge fmt ans using (W)
@@ -133,6 +137,18 @@ module Main {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : IRT
   -- the parts the expression reaches, against the IR's environment projected onto them
   Goal : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} → Expr Γ Ψ A → Set
   Goal e = RelU (agree e) (Lq rs e) (elaborate am e)
+
+  RefOK : ∀ {m} → String → Ty m → Set
+  RefOK x A = Rel (refL rs A (bare x)) (refIR A (bare x))
+
+  -- a closed term: at the empty context, then the context dropped
+  closedU : ∀ {m} {B : IRTy} (P : PUse {m} SC.∅) (a : Agree P []) {t : LTm L (Co⁺ SC.∅ P) ⟪ B ⟫} {t′ : M.IR I.Unit B}
+          → RelU a t t′ → RelG (W I.Unit) (W B) (atEmpty rs P t) t′
+  closedU [] [] r = r
+
+  -- an expression's references, related (the premise of `Lq-ok`)
+  RO : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} → Expr Γ Ψ A → Set
+  RO e = Refs (λ _ _ → ⊤) RefOK RefOK e
 
   -- ★ an erased binding: the body alone
   ok-let0 : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m}
@@ -784,44 +800,131 @@ module Main {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : IRT
   read-coe {Γ = Γ} {Φ} {Σᵘ} {Ψ} {aΦ} {p} c (yes vf) rr = read-cast {Γ = Γ} {Φ = Φ} {Σᵘ = Σᵘ} {Ψ = Ψ} {aΦ = aΦ} {p = p} (erase-eq c vf) rr
   read-coe {Γ = Γ} {Φ} {Σᵘ} {Ψ} {aΦ} {p} {A} {B} c (no _) {r} {t′} rr = read-lift {Γ = Γ} {Φ = Φ} {Σᵘ = Σᵘ} {Ψ = Ψ} {aΦ = aΦ} {p = p} {f = coeL c} {f′ = coeIR c} {r = r} {t′ = t′} (rel-coeL c) rr
 
+  Lq-ok : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} (e : Expr Γ Ψ A)
+        → Refs (λ _ _ → ⊤) RefOK RefOK e → Goal e
+
+  -- ★ D522 (c): a cast of the input means the term on the value moved back
+  castIn′ : ∀ {E X Y B : LTy} (q : Y ≡ X) (t : Tm L E X B) (e : ⟦ E ⟧) (y : ⟦ Y ⟧)
+          → Lᶜ δ (cast {L} {E} (sym q) refl t) e y ≡ Lᶜ δ t e (subst ⟦_⟧ q y)
+  castIn′ refl t e y = refl
+
+  -- ★ D522 (c): the fold read in place over a node means the owned fold's closure,
+  -- built from the algebra's closure, applied to it (`LentFoldSem.bcata≈`: no `Kμ`,
+  -- the algebra cast to the shape, `subst-coh`)
+  foldCore : ∀ {m} {F : ST.Fun m} {Δₖ : KCtx m} {A : Ty m} (wf : WFFun Δₖ F) (n : NoMu (lf (I.eraseF F)))
+               (P : PUse {m} SC.∅) (X : LTm L (Co⁺ SC.∅ P) (Fn many act (ty (ST.⟦ F ⟧F A)) (ty A)))
+               (γ : Blk (lcata (lf (I.eraseF F)) owns (cast {L} (layerEq F wf A) refl (bev {g = act} {ty (ST.⟦ F ⟧F A)} {ty A}))))
+               (v : Mu (lf (I.eraseF F)))
+           → Lᶜ δ (lul ∘l (drop ⊗l lid)
+                   ∘l lend (lcata (lf (I.eraseF F)) (borrows refl)
+                              (bsnd (cast {L} (sym (shapeL n (ty A))) refl (cast {L} (layerEq F wf A) refl (bev {g = act} {ty (ST.⟦ F ⟧F A)} {ty A})))))
+                   ∘l ρl⁻ ∘l blift (atEmpty rs P X)) v tt
+             ≈ (Lᶜ δ (atEmpty rs P (llamω (lcata (lf (I.eraseF F)) owns (cast {L} (layerEq F wf A) refl (bev {g = act} {ty (ST.⟦ F ⟧F A)} {ty A}))) γ ∘l X)) tt tt
+                >>=∞ λ cl → Lᶜ δ (apω {E = One} {g = act} {ty (ST.μ F)} {ty A}) tt (cl , v))
+  foldCore {F = F} {A = A} wf n [] X γ v =
+    ≈-trans (bind-assoc _ _ _)
+      (≈-trans (bind-assoc _ _ _)
+        (≈-trans (bind-assoc _ _ _)
+          (≈-trans (>>=-cong ≈-refl (λ x → ≈-trans ret-bind (body x)))
+            (≈-trans (>>=-cong ≈-refl (λ x → bcata≈ δ F′ n (algo x) _ (h x) v))
+              (≈-sym (≈-trans (bind-assoc _ _ _)
+                              (>>=-cong ≈-refl (λ x → ≈-trans ret-bind (≈-sym (blk-coh δ γ x v))))))))))
+    where
+      F′ = lf (I.eraseF F)
+      algO = cast {L} (layerEq F wf A) refl (bev {g = act} {ty (ST.⟦ F ⟧F A)} {ty A})
+      algo : ⟦ Fn many act (ty (ST.⟦ F ⟧F A)) (ty A) ⟧ → FS F′ ⟦ ty A ⟧ → T∞ ⟦ ty A ⟧
+      algo x z = Lᶜ δ algO x (coh⁻¹ F′ (ty A) z)
+      h : ∀ x w y → Lᶜ δ (cast {L} (sym (shapeL n (ty A))) refl algO) x (coh⁻¹ (shapeF F′) (ty A) y) ≡ algo x (toFS n y)
+      h x w y = trans (castIn′ (shapeL n (ty A)) algO x (coh⁻¹ (shapeF F′) (ty A) y)) (cong (Lᶜ δ algO x) (subst-coh n (ty A) y))
+      FnT = Fn many act (ty (ST.⟦ F ⟧F A)) (ty A)
+      K : ∀ (x : ⟦ FnT ⟧) (r : ⟦ ty A ⟧) → (Lᶜ δ (drop {A = FnT} {E = μt F′} ⊗l lid {A = ty A} {E = μt F′}) v (x , r) >>=∞ Lᶜ δ (lul {A = ty A} {E = μt F′}) v) ≈ return∞ r
+      K x r = ≈-trans (>>=-cong (≈-trans ret-bind ret-bind) (λ _ → ≈-refl)) ret-bind
+      body : ∀ x → (fmap∞ (x ,_) (Lᶜ δ (lcata F′ (borrows refl) (bsnd (cast {L} (sym (shapeL n (ty A))) refl algO))) (v , x) tt)
+                    >>=∞ λ y → Lᶜ δ (drop {A = FnT} {E = μt F′} ⊗l lid {A = ty A} {E = μt F′}) v y >>=∞ Lᶜ δ (lul {A = ty A} {E = μt F′}) v)
+                   ≈ Lᶜ δ (lcata F′ (borrows refl) (bsnd (cast {L} (sym (shapeL n (ty A))) refl algO))) (v , x) tt
+      body x = ≈-trans (bind-assoc _ _ _) (≈-trans (>>=-cong ≈-refl (λ r → ≈-trans ret-bind (K x r))) bind-return)
+
+  -- ★ D522 (c): a linked fold's closure, at the empty context, against its elaboration
+  -- after the application's restriction
+  closedK : ∀ {m n} {Γ : Ctx m n} {Ψ₂ : Usage n} {F : ST.Fun m} {Δₖ : KCtx m} {A : Ty m} (wf : WFFun Δₖ F)
+              (alg : Expr SC.∅ [] (ST.⟦ F ⟧F A ⇒[ G.mk-kind G.Many G.pure ] A)) → Goal (cata wf alg)
+          → ∀ z → Lᶜ δ (atEmpty rs (pu alg) (Lq rs (cata wf alg))) tt tt
+                  ≈[ W (⌊ ST.μ F ⌋ I.⇛[ G.pure ] ⌊ A ⌋) ] evalᴰ fmt ρ (elaborate am (closed {Γ = Γ} (cata wf alg)) M.∘ restrictEnv {Γ = Γ} am (⊑ᵘ-+ˡ SC.zeroUsage (G.Many *ᵘ Ψ₂))) z
+  closedK {Γ = Γ} {Ψ₂ = Ψ₂} wf alg g z =
+    ≈R-≈ (relGOf (closedU (pu alg) (PU.agree-*Many (agree alg)) g) {tt} {tt} tt)
+         (≈-sym (≈-trans (bind-pure (restrict-pure ρ am {Γ = Γ} (⊑ᵘ-+ˡ SC.zeroUsage (G.Many *ᵘ Ψ₂)) z)) ret-bind))
+
+  -- a void-free coercion from a type to itself is the identity (UIP on `IRTy`)
+  coeId : ∀ {m} {Y : IRTy} {X : Ty m} (c : X <: X) (vf : VoidFree c) → voidFree? c ≡ yes vf → (t′ : M.IR Y ⌊ X ⌋) → runCoe-dec c (voidFree? c) t′ ≡ t′
+  coeId c vf h t′ = trans (cong (λ d → runCoe-dec c d t′) h)
+                          (cong (λ q → subst (M.IR _) q t′) (Decidable⇒UIP.≡-irrelevant _≟IRTy_ (erase-eq c vf) refl))
+
   read-ok : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {Φ : PUse Γ} {Σᵘ : Usage n} {A : Ty m} {e : Expr Γ Ψ A}
-              (d : Rd e) (q : pu e ⊑ᵖ Φ) (aΦ : Agree Φ Σᵘ) (p : Ψ ⊑ᵘ Σᵘ) → ReadU aΦ p (Rt {Γ = Γ} d q) (elaborate am e)
-  read-ok (rd-path d) q aΦ p = read-path d q aΦ p
-  read-ok (rd-int z) q aΦ p w = ≈R-≈ (ret≈R refl) (≈-sym ret-bind)
-  read-ok (rd-float z) q aΦ p w = ≈R-≈ (ret≈R refl) (≈-sym ret-bind)
-  read-ok {Γ = Γ} {Ψ} {Φ} {Σᵘ} (rd-num h o {e = e} d) q aΦ p = read-lift {Γ = Γ} {Φ = Φ} {Σᵘ = Σᵘ} {Ψ = Ψ} {aΦ = aΦ} {p = p} {f = numL h o} {f′ = numIR h o} {r = Rt d q} {t′ = elaborate am e} (rel-num h o) (read-ok d q aΦ p)
-  read-ok {Γ = Γ} {Ψ} {Φ} {Σᵘ} (rd-coe c d) q aΦ p = read-coe {Γ = Γ} {Φ = Φ} {Σᵘ = Σᵘ} {Ψ = Ψ} {aΦ = aΦ} {p = p} c (voidFree? c) (read-ok d q aΦ p)
-  read-ok {Γ = Γ} (rd-pair {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} {a = a} {b = b} da db) q aΦ p =
-    read-pair {Γ = Γ} {aΦ = aΦ} p {r₁ = Rt da (PU.⊑ᵖ-trans (⊑ᵖ-+ˡ (pu a) (pu b)) q)} {a′ = elaborate am a} {r₂ = Rt db (PU.⊑ᵖ-trans (⊑ᵖ-+ʳ (pu a) (pu b)) q)} {b′ = elaborate am b} (read-ok da (PU.⊑ᵖ-trans (⊑ᵖ-+ˡ (pu a) (pu b)) q) aΦ (⊑ᵘ-trans (⊑ᵘ-+ˡ Ψ₁ Ψ₂) p))
-                        (read-ok db (PU.⊑ᵖ-trans (⊑ᵖ-+ʳ (pu a) (pu b)) q) aΦ (⊑ᵘ-trans (⊑ᵘ-+ʳ Ψ₁ Ψ₂) p))
-  read-ok {Γ = Γ} (rd-app {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} {f = f} {x = x} pth d) q aΦ p =
-    read-app pth x (pthS {L = L} pth (PU.⊑ᵖ-trans (⊑ᵖ-+ˡ (pu f) (pu x)) q)) aΦ p {r = Rt d (PU.⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q)}
-             (read-ok d (PU.⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q) aΦ (⊑ᵘ-trans (⊑ᵘ-trans (⊑ᵘ-*Many Ψ₂) (⊑ᵘ-+ʳ Ψ₁ (G.Many *ᵘ Ψ₂))) p))
+              (d : Rd e) (q : pu e ⊑ᵖ Φ) (aΦ : Agree Φ Σᵘ) (p : Ψ ⊑ᵘ Σᵘ) → RO e → ReadU aΦ p (Rt rs {Γ = Γ} d q) (elaborate am e)
+  read-ok (rd-path d) q aΦ p r = read-path d q aΦ p
+  read-ok (rd-int z) q aΦ p r w = ≈R-≈ (ret≈R refl) (≈-sym ret-bind)
+  read-ok (rd-float z) q aΦ p r w = ≈R-≈ (ret≈R refl) (≈-sym ret-bind)
+  read-ok {Γ = Γ} {Ψ} {Φ} {Σᵘ} (rd-num h o {e = e} d) q aΦ p r = read-lift {Γ = Γ} {Φ = Φ} {Σᵘ = Σᵘ} {Ψ = Ψ} {aΦ = aΦ} {p = p} {f = numL h o} {f′ = numIR h o} {r = Rt rs d q} {t′ = elaborate am e} (rel-num h o) (read-ok d q aΦ p r)
+  read-ok {Γ = Γ} {Ψ} {Φ} {Σᵘ} (rd-coe c d) q aΦ p r = read-coe {Γ = Γ} {Φ = Φ} {Σᵘ = Σᵘ} {Ψ = Ψ} {aΦ = aΦ} {p = p} c (voidFree? c) (read-ok d q aΦ p r)
+  read-ok {Γ = Γ} (rd-pair {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} {a = a} {b = b} da db) q aΦ p (ra , rb) =
+    read-pair {Γ = Γ} {aΦ = aΦ} p {r₁ = Rt rs da (PU.⊑ᵖ-trans (⊑ᵖ-+ˡ (pu a) (pu b)) q)} {a′ = elaborate am a} {r₂ = Rt rs db (PU.⊑ᵖ-trans (⊑ᵖ-+ʳ (pu a) (pu b)) q)} {b′ = elaborate am b} (read-ok da (PU.⊑ᵖ-trans (⊑ᵖ-+ˡ (pu a) (pu b)) q) aΦ (⊑ᵘ-trans (⊑ᵘ-+ˡ Ψ₁ Ψ₂) p) ra)
+                        (read-ok db (PU.⊑ᵖ-trans (⊑ᵖ-+ʳ (pu a) (pu b)) q) aΦ (⊑ᵘ-trans (⊑ᵘ-+ʳ Ψ₁ Ψ₂) p) rb)
+  read-ok {Γ = Γ} (rd-app {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} {f = f} {x = x} pth d) q aΦ p (rf , rx) =
+    read-app pth x (pthS {L = L} pth (PU.⊑ᵖ-trans (⊑ᵖ-+ˡ (pu f) (pu x)) q)) aΦ p {r = Rt rs d (PU.⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q)}
+             (read-ok d (PU.⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q) aΦ (⊑ᵘ-trans (⊑ᵘ-trans (⊑ᵘ-*Many Ψ₂) (⊑ᵘ-+ʳ Ψ₁ (G.Many *ᵘ Ψ₂))) p) rx)
+  -- ★ D522 (c): the fold read in place means the fold's closure applied to the path's end; the
+  -- checker's coercions from a type to itself, on the function or the argument, are the identity (`coeId`)
+  read-ok {Γ = Γ} (rd-fold {Ψ₂ = Ψ₂} {f = f} {x = x} (fdc (fc {F = F} {A = A} wf alg n)) (fa-path px)) q aΦ p (ra , rx) =
+    read-closed f x x px refl (pthS {L = L} px (PU.⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q)) aΦ p (foldRd rs (fc wf alg n))
+                {K = atEmpty rs (pu alg) (Lq rs (cata wf alg))}
+                (closedK {Γ = Γ} {Ψ₂ = Ψ₂} wf alg (Lq-ok (cata wf alg) ra))
+                (λ v → foldCore wf n (pu alg) (Lq rs alg) _ v)
+  read-ok {Γ = Γ} (rd-fold {Ψ₂ = Ψ₂} {f = f} {x = x} (fdc (fc {F = F} {A = A} wf alg n)) (fa-coe {x = x′} k vf h px)) q aΦ p (ra , rx) =
+    read-closed f x x′ px (coeId k vf h (elaborate am x′)) (pthS {L = L} px (PU.⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q)) aΦ p (foldRd rs (fc wf alg n))
+                {K = atEmpty rs (pu alg) (Lq rs (cata wf alg))}
+                (closedK {Γ = Γ} {Ψ₂ = Ψ₂} wf alg (Lq-ok (cata wf alg) ra))
+                (λ v → foldCore wf n (pu alg) (Lq rs alg) _ v)
+  read-ok {Γ = Γ} (rd-fold {Ψ₂ = Ψ₂} {f = f} {x = x} (fdc-coe cf vff hf (fc {F = F} {A = A} wf alg n)) (fa-path px)) q aΦ p (ra , rx) =
+    read-closed f x x px refl (pthS {L = L} px (PU.⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q)) aΦ p (foldRd rs (fc wf alg n))
+                {K = atEmpty rs (pu alg) (Lq rs (cata wf alg))}
+                (λ z → subst (λ T′ → Lᶜ δ (atEmpty rs (pu alg) (Lq rs (cata wf alg))) tt tt
+                                     ≈[ W (⌊ ST.μ F ⌋ I.⇛[ G.pure ] ⌊ A ⌋) ] evalᴰ fmt ρ (T′ M.∘ restrictEnv {Γ = Γ} am (⊑ᵘ-+ˡ SC.zeroUsage (G.Many *ᵘ Ψ₂))) z)
+                             (sym (coeId cf vff hf (elaborate am (closed {Γ = Γ} (cata wf alg)))))
+                             (closedK {Γ = Γ} {Ψ₂ = Ψ₂} wf alg (Lq-ok (cata wf alg) ra) z))
+                (λ v → foldCore wf n (pu alg) (Lq rs alg) _ v)
+  read-ok {Γ = Γ} (rd-fold {Ψ₂ = Ψ₂} {f = f} {x = x} (fdc-coe cf vff hf (fc {F = F} {A = A} wf alg n)) (fa-coe {x = x′} k vf h px)) q aΦ p (ra , rx) =
+    read-closed f x x′ px (coeId k vf h (elaborate am x′)) (pthS {L = L} px (PU.⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q)) aΦ p (foldRd rs (fc wf alg n))
+                {K = atEmpty rs (pu alg) (Lq rs (cata wf alg))}
+                (λ z → subst (λ T′ → Lᶜ δ (atEmpty rs (pu alg) (Lq rs (cata wf alg))) tt tt
+                                     ≈[ W (⌊ ST.μ F ⌋ I.⇛[ G.pure ] ⌊ A ⌋) ] evalᴰ fmt ρ (T′ M.∘ restrictEnv {Γ = Γ} am (⊑ᵘ-+ˡ SC.zeroUsage (G.Many *ᵘ Ψ₂))) z)
+                             (sym (coeId cf vff hf (elaborate am (closed {Γ = Γ} (cata wf alg)))))
+                             (closedK {Γ = Γ} {Ψ₂ = Ψ₂} wf alg (Lq-ok (cata wf alg) ra) z))
+                (λ v → foldCore wf n (pu alg) (Lq rs alg) _ v)
 
   -- ★ the case's scrutinee and the arms' share: split off, or read in place
   rel-scrutCase : ∀ {m n} {Γ : Ctx m n} {Ψs Φᵘ : Usage n} {Φ : PUse Γ} {S : Ty m} (s : Expr Γ Ψs S) (md : Maybe (Rd s))
-                    (aΦ : Agree Φ Φᵘ) → Goal s
+                    (aΦ : Agree Φ Φᵘ) → Goal s → RO s
                 → RelG (WP (PU.agree-+ (agree s) aΦ)) (λ c c′ → WP aΦ (fst c) (proj₁ c′) × W ⌊ S ⌋ (snd c) (proj₂ c′))
                        (scrutL rs {Γ = Γ} {Φ = Φ} s md)
                        M.⟨ restrictEnv {Γ = Γ} am (⊑ᵘ-+ʳ Ψs Φᵘ) , elaborate am s M.∘ restrictEnv {Γ = Γ} am (⊑ᵘ-+ˡ Ψs Φᵘ) ⟩
-  rel-scrutCase {Γ = Γ} {Ψs} {Φᵘ} {Φ} s nothing aΦ rs′ =
+  rel-scrutCase {Γ = Γ} {Ψs} {Φᵘ} {Φ} s nothing aΦ rs′ rr =
     rel-swapSplitU Γ (pu s) Φ (PU.agree-+ (agree s) aΦ) (agree s) aΦ (⊑ᵘ-+ˡ Ψs Φᵘ) (⊑ᵘ-+ʳ Ψs Φᵘ) rs′
-  rel-scrutCase {Γ = Γ} {Ψs} {Φᵘ} {Φ} s (just d) aΦ rs′ =
-    rel-lentG (⊑ᵖ-+ʳ (pu s) Φ) aΦ (PU.agree-+ (agree s) aΦ) (⊑ᵘ-+ʳ Ψs Φᵘ) (⊑ᵘ-+ˡ Ψs Φᵘ) {r = Rt d (⊑ᵖ-+ˡ (pu s) Φ)} {t′ = elaborate am s}
-              (read-ok d (⊑ᵖ-+ˡ (pu s) Φ) (PU.agree-+ (agree s) aΦ) (⊑ᵘ-+ˡ Ψs Φᵘ))
+  rel-scrutCase {Γ = Γ} {Ψs} {Φᵘ} {Φ} s (just d) aΦ rs′ rr =
+    rel-lentG (⊑ᵖ-+ʳ (pu s) Φ) aΦ (PU.agree-+ (agree s) aΦ) (⊑ᵘ-+ʳ Ψs Φᵘ) (⊑ᵘ-+ˡ Ψs Φᵘ) {r = Rt rs d (⊑ᵖ-+ˡ (pu s) Φ)} {t′ = elaborate am s}
+              (read-ok d (⊑ᵖ-+ˡ (pu s) Φ) (PU.agree-+ (agree s) aΦ) (⊑ᵘ-+ˡ Ψs Φᵘ) rr)
 
   -- ★ an application's argument and the function's share: split off, or read in place
   rel-scrutA : ∀ {m n} {Γ : Ctx m n} {Φᵘ Ψs : Usage n} {Φ : PUse Γ} {S : Ty m} (s : Expr Γ Ψs S) (md : Maybe (Rd s))
-                 (aΦ : Agree Φ Φᵘ) → Goal s
+                 (aΦ : Agree Φ Φᵘ) → Goal s → RO s
              → RelG (WP (PU.agree-+ aΦ (PU.agree-*Many (agree s)))) (λ c c′ → WP aΦ (fst c) (proj₁ c′) × W ⌊ S ⌋ (snd c) (proj₂ c′))
                     (scrutA rs {Γ = Γ} {Φ = Φ} s md)
                     M.⟨ M.id M.∘ restrictEnv {Γ = Γ} am (⊑ᵘ-+ˡ Φᵘ (G.Many *ᵘ Ψs))
                       , elaborate am s M.∘ restrictEnv {Γ = Γ} am (⊑ᵘ-trans (⊑ᵘ-*Many Ψs) (⊑ᵘ-+ʳ Φᵘ (G.Many *ᵘ Ψs))) ⟩
-  rel-scrutA {Γ = Γ} {Φᵘ} {Ψs} {Φ} s nothing aΦ rs′ =
+  rel-scrutA {Γ = Γ} {Φᵘ} {Ψs} {Φ} s nothing aΦ rs′ rr =
     rel-pairUR Γ Φ (pu s) (PU.agree-+ aΦ (PU.agree-*Many (agree s))) aΦ (agree s)
                (⊑ᵘ-+ˡ Φᵘ (G.Many *ᵘ Ψs)) (⊑ᵘ-trans (⊑ᵘ-*Many Ψs) (⊑ᵘ-+ʳ Φᵘ (G.Many *ᵘ Ψs))) (rel-ctxU aΦ) rs′
-  rel-scrutA {Γ = Γ} {Φᵘ} {Ψs} {Φ} s (just d) aΦ rs′ =
-    rel-≈ʳG (rel-lentG (⊑ᵖ-+ˡ Φ (pu s)) aΦ aS (⊑ᵘ-+ˡ Φᵘ (G.Many *ᵘ Ψs)) q₂ {r = Rt d (⊑ᵖ-+ʳ Φ (pu s))} {t′ = elaborate am s} (read-ok d (⊑ᵖ-+ʳ Φ (pu s)) aS q₂))
+  rel-scrutA {Γ = Γ} {Φᵘ} {Ψs} {Φ} s (just d) aΦ rs′ rr =
+    rel-≈ʳG (rel-lentG (⊑ᵖ-+ˡ Φ (pu s)) aΦ aS (⊑ᵘ-+ˡ Φᵘ (G.Many *ᵘ Ψs)) q₂ {r = Rt rs d (⊑ᵖ-+ʳ Φ (pu s))} {t′ = elaborate am s} (read-ok d (⊑ᵖ-+ʳ Φ (pu s)) aS q₂ rr))
             (λ y′ → >>=-cong (≈-sym bind-return) (λ _ → ≈-refl))
     where
       aS = PU.agree-+ aΦ (PU.agree-*Many (agree s))
@@ -832,12 +935,12 @@ module Main {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : IRT
   rel-appB : ∀ {m n} {Γ : Ctx m n} {Ψf Ψg Ψx : Usage n} {A B C : Ty m}
                (f : Expr Γ Ψf (A ⇒[ G.mk-kind G.Many G.pure ] C)) (g : Expr Γ Ψg (B ⇒[ G.mk-kind G.Many G.pure ] C))
                (x : Expr Γ Ψx (A + B)) (i : Im f) (j : Im g)
-           → Goal f → Goal g → Goal x
+           → Goal f → Goal g → Goal x → RO x
            → RelU (agree (app {q = G.Many} (copair' f g) x)) (appL rs {Γ = Γ} (copair' f g) x (just (cp i j))) (elaborate am (app (copair' f g) x))
-  rel-appB {Γ = Γ} {Ψf} {Ψg} {Ψx} {A} {B} {C} f g x i j rf rg rx =
+  rel-appB {Γ = Γ} {Ψf} {Ψg} {Ψx} {A} {B} {C} f g x i j rf rg rx rrx =
     rel-≈ʳG (rel-∘GG (rel-lcaseG (rel-∘G (rel-apω {π = G.pure}) (rel-sideWU (⊑ᵖ-+ˡ (pu f) (pu g)) (agree f) aFG pl rf))
                                  (rel-∘G (rel-apω {π = G.pure}) (rel-sideWU (⊑ᵖ-+ʳ (pu f) (pu g)) (agree g) aFG pr rg)))
-                     (rel-∘GG rel-distG (rel-scrutA {Γ = Γ} {Φ = pu f +ᵖ pu g} x (rdw? x) aFG rx)))
+                     (rel-∘GG rel-distG (rel-scrutA {Γ = Γ} {Φ = pu f +ᵖ pu g} x (rdw? x) aFG rx rrx)))
             eq
     where
       aFG = PU.agree-+ (agree f) (agree g)
@@ -1058,9 +1161,9 @@ module Main {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : IRT
   -- IR's function-then-argument: the function's elaboration returns at once
   rel-appR : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m}
                (f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)) (x : Expr Γ Ψ₂ A) (mp : Maybe (Pth f)) (md : Maybe (Rd x))
-           → Goal f → Goal x → RelU (agree (app {q = G.Many} f x)) (appR rs {Γ = Γ} f x mp md) (elaborate am (app {q = G.Many} f x))
-  rel-appR {Γ = Γ} {Ψ₁} {Ψ₂} {A} {B} f x (just p) (just d) rf rx =
-    rel-≈ʳG (rel-∘G (rel-apω {π = G.pure} {⌊ A ⌋} {⌊ B ⌋}) (rel-∘GG {Rm = WPA (agree f) ⌊ A ⌋} (rel-sideU {Γ = Γ} {P = pu f} {Ψ = Ψ₁} {a = agree f} {A = ⌊ A ⌋} {B = ⌊ A ⌋ I.⇛[ G.pure ] ⌊ B ⌋} rf) (rel-scrutA {Γ = Γ} {Φ = pu f} x (just d) (agree f) rx))) eq
+           → Goal f → Goal x → RO x → RelU (agree (app {q = G.Many} f x)) (appR rs {Γ = Γ} f x mp md) (elaborate am (app {q = G.Many} f x))
+  rel-appR {Γ = Γ} {Ψ₁} {Ψ₂} {A} {B} f x (just p) (just d) rf rx rrx =
+    rel-≈ʳG (rel-∘G (rel-apω {π = G.pure} {⌊ A ⌋} {⌊ B ⌋}) (rel-∘GG {Rm = WPA (agree f) ⌊ A ⌋} (rel-sideU {Γ = Γ} {P = pu f} {Ψ = Ψ₁} {a = agree f} {A = ⌊ A ⌋} {B = ⌊ A ⌋ I.⇛[ G.pure ] ⌊ B ⌋} rf) (rel-scrutA {Γ = Γ} {Φ = pu f} x (just d) (agree f) rx rrx))) eq
     where
       q₁ = ⊑ᵘ-+ˡ Ψ₁ (G.Many *ᵘ Ψ₂)
       q₂ = ⊑ᵘ-trans (⊑ᵘ-*Many Ψ₂) (⊑ᵘ-+ʳ Ψ₁ (G.Many *ᵘ Ψ₂))
@@ -1081,28 +1184,28 @@ module Main {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : IRT
           (≈-trans (bind-assoc _ _ _) (>>=-cong ≈-refl (λ _ → ret-bind)))
       eq : ∀ y → _ ≈ _
       eq y = ≈-trans (lhs y) (≈-sym (rhs y))
-  rel-appR {Γ = Γ} {Ψ₁} {Ψ₂} f x (just p) nothing rf rx = appS-U f x rf rx
-  rel-appR {Γ = Γ} {Ψ₁} {Ψ₂} f x nothing md rf rx      = appS-U f x rf rx
+  rel-appR {Γ = Γ} {Ψ₁} {Ψ₂} f x (just p) nothing rf rx rrx = appS-U f x rf rx
+  rel-appR {Γ = Γ} {Ψ₁} {Ψ₂} f x nothing md rf rx rrx  = appS-U f x rf rx
 
   -- ★ A PAIR: split by parts, or its first component read in place
   rel-pairLq : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (a : Expr Γ Ψ₁ A) (b : Expr Γ Ψ₂ B) (md : Maybe (Rd a))
-             → Goal a → Goal b → RelU (agree (pair a b)) (pairL rs {Γ = Γ} a b md) (elaborate am (pair a b))
-  rel-pairLq {Γ = Γ} {Ψ₁} {Ψ₂} a b nothing ra rb =
+             → Goal a → RO a → Goal b → RelU (agree (pair a b)) (pairL rs {Γ = Γ} a b md) (elaborate am (pair a b))
+  rel-pairLq {Γ = Γ} {Ψ₁} {Ψ₂} a b nothing ra rra rb =
     rel-pairU Γ (pu a) (pu b) (agree (pair a b)) (agree a) (agree b) (⊑ᵘ-+ˡ Ψ₁ Ψ₂) (⊑ᵘ-+ʳ Ψ₁ Ψ₂) ra rb
-  rel-pairLq {Γ = Γ} {Ψ₁} {Ψ₂} a b (just d) ra rb =
+  rel-pairLq {Γ = Γ} {Ψ₁} {Ψ₂} a b (just d) ra rra rb =
     rel-pairLU (⊑ᵖ-+ʳ (pu a) (pu b)) (agree b) (agree (pair a b)) (⊑ᵘ-+ˡ Ψ₁ Ψ₂) (⊑ᵘ-+ʳ Ψ₁ Ψ₂)
-               {r = Rt d (⊑ᵖ-+ˡ (pu a) (pu b))} {a′ = elaborate am a} {t = Lq rs b} {b′ = elaborate am b}
-               (read-ok d (⊑ᵖ-+ˡ (pu a) (pu b)) (agree (pair a b)) (⊑ᵘ-+ˡ Ψ₁ Ψ₂)) rb
+               {r = Rt rs d (⊑ᵖ-+ˡ (pu a) (pu b))} {a′ = elaborate am a} {t = Lq rs b} {b′ = elaborate am b}
+               (read-ok d (⊑ᵖ-+ˡ (pu a) (pu b)) (agree (pair a b)) (⊑ᵘ-+ˡ Ψ₁ Ψ₂) rra) rb
 
   -- ★ A CASE: the scrutinee's share split off (or read), the arms' share distributed,
   -- each arm on its share and the bound value cut to the parts it reaches
   ok-case : ∀ {m n} {Γ : Ctx m n} {Ψs Ψₗ Ψᵣ : Usage n} {qℓ qr : G.Quantity} {A B C : Ty m}
               (s : Expr Γ Ψs (A + B)) (l : Expr (Γ SC.▸ A) (qℓ ∷ Ψₗ) C) (r : Expr (Γ SC.▸ B) (qr ∷ Ψᵣ) C)
-            → Goal s → Goal l → Goal r → Goal (case' s l r)
-  ok-case {Γ = Γ} {Ψs} {Ψₗ} {Ψᵣ} {qℓ} {qr} {A} {B} s l r rs′ rl rr =
+            → Goal s → RO s → Goal l → Goal r → Goal (case' s l r)
+  ok-case {Γ = Γ} {Ψs} {Ψₗ} {Ψᵣ} {qℓ} {qr} {A} {B} s l r rs′ rrs rl rr =
     rel-∘GG (rel-lcaseG (rel-∘GG rl (rel-∘GG (bindArm-U (pu l) (agree l)) (weakArm-U (⊑ᵖ-+ˡ Tl Tr) (PU.agree-tl (agree l)) aΦ (⊑ᵘ-⊔ˡ Ψₗ Ψᵣ))))
                         (rel-∘GG rr (rel-∘GG (bindArm-U (pu r) (agree r)) (weakArm-U (⊑ᵖ-+ʳ Tl Tr) (PU.agree-tl (agree r)) aΦ (⊑ᵘ-⊔ʳ Ψₗ Ψᵣ)))))
-            (rel-∘GG rel-distG (rel-scrutCase {Γ = Γ} {Φ = Tl +ᵖ Tr} s (rdw? s) aΦ rs′))
+            (rel-∘GG rel-distG (rel-scrutCase {Γ = Γ} {Φ = Tl +ᵖ Tr} s (rdw? s) aΦ rs′ rrs))
     where
       Tl = tlP (pu l)
       Tr = tlP (pu r)
@@ -1138,19 +1241,18 @@ module Main {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : IRT
   ok-loop {Γ = Γ} {Ψ} r rr = rel-∘G (rel-cloL G.eff tt loopL) (rel-restrictU (agree r) (agree (loop r)) (⊑ᵘ-*Many Ψ) rr)
 
   -- ★ THE FOLD. A fold's congruence, for pointwise-equal algebras
-  mutual
-    cataC-≡ : ∀ F {X : Set} {a₁ a₂ : FS F X → T∞ X} → (∀ y → a₁ y ≡ a₂ y) → ∀ x → cataC δ F a₁ x ≈ cataC δ F a₂ x
-    cataC-≡ F {a₁ = a₁} h (inμ w) = >>=-cong (travC-≡ F F h w) (λ y → subst (λ m → a₁ y ≈ m) (h y) ≈-refl)
+  cataC-≡ : ∀ F {X : Set} {a₁ a₂ : FS F X → T∞ X} → (∀ y → a₁ y ≡ a₂ y) → ∀ x → cataC δ F a₁ x ≈ cataC δ F a₂ x
+  travC-≡ : ∀ F G {X : Set} {a₁ a₂ : FS F X → T∞ X} → (∀ y → a₁ y ≡ a₂ y) → ∀ w → travC δ F G a₁ w ≈ travC δ F G a₂ w
+  cataC-≡ F {a₁ = a₁} h (inμ w) = >>=-cong (travC-≡ F F h w) (λ y → subst (λ m → a₁ y ≈ m) (h y) ≈-refl)
 
-    travC-≡ : ∀ F G {X : Set} {a₁ a₂ : FS F X → T∞ X} → (∀ y → a₁ y ≡ a₂ y) → ∀ w → travC δ F G a₁ w ≈ travC δ F G a₂ w
-    travC-≡ F Idf      h y        = cataC-≡ F h y
-    travC-≡ F Kone     h y        = ≈-refl
-    travC-≡ F Kzero    h ()
-    travC-≡ F (Kb _)   h y        = ≈-refl
-    travC-≡ F (Kμ _)   h y        = ≈-refl
-    travC-≡ F (G ⊕f H) h (inj₁ y) = >>=-cong (travC-≡ F G h y) (λ _ → ≈-refl)
-    travC-≡ F (G ⊕f H) h (inj₂ z) = >>=-cong (travC-≡ F H h z) (λ _ → ≈-refl)
-    travC-≡ F (G ⊗f H) h (y , z)  = >>=-cong (travC-≡ F G h y) (λ _ → >>=-cong (travC-≡ F H h z) (λ _ → ≈-refl))
+  travC-≡ F Idf      h y        = cataC-≡ F h y
+  travC-≡ F Kone     h y        = ≈-refl
+  travC-≡ F Kzero    h ()
+  travC-≡ F (Kb _)   h y        = ≈-refl
+  travC-≡ F (Kμ _)   h y        = ≈-refl
+  travC-≡ F (G ⊕f H) h (inj₁ y) = >>=-cong (travC-≡ F G h y) (λ _ → ≈-refl)
+  travC-≡ F (G ⊕f H) h (inj₂ z) = >>=-cong (travC-≡ F H h z) (λ _ → ≈-refl)
+  travC-≡ F (G ⊗f H) h (y , z)  = >>=-cong (travC-≡ F G h y) (λ _ → >>=-cong (travC-≡ F H h z) (λ _ → ≈-refl))
 
   -- the core's lent algebra is the pass's `apply`, moved along the same type equation
   alg-eq : ∀ {g} {X₀ Z B : LTy} (p : X₀ ≡ Z) (f : ⟦ Fn many g X₀ B ⟧) (z : ⟦ Z ⟧)
@@ -1316,35 +1418,31 @@ module Main {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : IRT
 
   -- ★ A LAMBDA, its body owning the captures (the argument cut to the parts it reaches), or a read
   ok-lamOne : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A B : Ty m} {π} (e : Expr (Γ SC.▸ A) (G.One ∷ Ψ) B) (md : Maybe (Rd e)) {β : _}
-            → Goal e
+            → Goal e → RO e
             → RelU (PU.agree-tl (agree e))
-                   (lamOr rs π (Lq rs e ∘l bindP {Γ = Γ} (pu e)) β md (λ d → Rt d (⊑ᵖ-hdw (pu e))) (λ d → k-Rt d (⊑ᵖ-hdw (pu e))))
+                   (lamOr rs π (Lq rs e ∘l bindP {Γ = Γ} (pu e)) β md (λ d → Rt rs d (⊑ᵖ-hdw (pu e))) (λ d → k-Rt rs d (⊑ᵖ-hdw (pu e))))
                    (M.curry {π = π} (elaborate am e))
-  ok-lamOne {Γ = Γ} {Ψ} {A} {B} {π = π} e nothing re =
+  ok-lamOne {Γ = Γ} {Ψ} {A} {B} {π = π} e nothing re rre =
     rel-cloGU π {Γ = Γ} {P = tlP (pu e)} {Ψ = Ψ} {a = PU.agree-tl (agree e)} {A = ⌊ A ⌋} {B = ⌊ B ⌋} _ (rel-≈ʳG (rel-∘GG re (bindArm-U (pu e) (agree e))) (λ y → ret-bind))
-  ok-lamOne {Γ = Γ} {Ψ} {A} {B} {π = π} e (just d) re =
-    rel-readCloU {Γ = Γ} {T = tlP (pu e)} {Ψ = Ψ} {A = ⌊ A ⌋} {B = ⌊ B ⌋} π (PU.agree-tl (agree e)) (k-Rt d (⊑ᵖ-hdw (pu e))) λ {x} {x′} {u} {u′} w wu →
-      subst (λ v → Lᶜ δ (Rt d (⊑ᵖ-hdw (pu e))) (x , u) tt ≈[ W ⌊ B ⌋ ] evalᴰ fmt ρ (elaborate am e) v)
+  ok-lamOne {Γ = Γ} {Ψ} {A} {B} {π = π} e (just d) re rre =
+    rel-readCloU {Γ = Γ} {T = tlP (pu e)} {Ψ = Ψ} {A = ⌊ A ⌋} {B = ⌊ B ⌋} π (PU.agree-tl (agree e)) (k-Rt rs d (⊑ᵖ-hdw (pu e))) λ {x} {x′} {u} {u′} w wu →
+      subst (λ v → Lᶜ δ (Rt rs d (⊑ᵖ-hdw (pu e))) (x , u) tt ≈[ W ⌊ B ⌋ ] evalᴰ fmt ρ (elaborate am e) v)
             (rv-refl {Γ = Γ SC.▸ A} (G.One ∷ Ψ) (x′ , u′))
-            (read-ok d (⊑ᵖ-hdw (pu e)) (hdw-one (pu e) (agree e)) (⊑ᵘ-refl (G.One ∷ Ψ)) (hdw-one-W (pu e) (agree e) w wu))
+            (read-ok d (⊑ᵖ-hdw (pu e)) (hdw-one (pu e) (agree e)) (⊑ᵘ-refl (G.One ∷ Ψ)) rre (hdw-one-W (pu e) (agree e) w wu))
 
   ok-lamMany : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A B : Ty m} {π} (e : Expr (Γ SC.▸ A) (G.Many ∷ Ψ) B) (md : Maybe (Rd e)) {β : _}
-             → Goal e
+             → Goal e → RO e
              → RelU (PU.agree-tl (agree e))
-                    (lamOr rs π (Lq rs e ∘l bindP {Γ = Γ} (pu e)) β md (λ d → Rt d (⊑ᵖ-hdw (pu e))) (λ d → k-Rt d (⊑ᵖ-hdw (pu e))))
+                    (lamOr rs π (Lq rs e ∘l bindP {Γ = Γ} (pu e)) β md (λ d → Rt rs d (⊑ᵖ-hdw (pu e))) (λ d → k-Rt rs d (⊑ᵖ-hdw (pu e))))
                     (M.curry {π = π} (elaborate am e))
-  ok-lamMany {Γ = Γ} {Ψ} {A} {B} {π = π} e nothing re =
+  ok-lamMany {Γ = Γ} {Ψ} {A} {B} {π = π} e nothing re rre =
     rel-cloGU π {Γ = Γ} {P = tlP (pu e)} {Ψ = Ψ} {a = PU.agree-tl (agree e)} {A = ⌊ A ⌋} {B = ⌊ B ⌋} _ (rel-≈ʳG (rel-∘GG re (bindArm-U (pu e) (agree e))) (λ y → ret-bind))
-  ok-lamMany {Γ = Γ} {Ψ} {A} {B} {π = π} e (just d) re =
-    rel-readCloU {Γ = Γ} {T = tlP (pu e)} {Ψ = Ψ} {A = ⌊ A ⌋} {B = ⌊ B ⌋} π (PU.agree-tl (agree e)) (k-Rt d (⊑ᵖ-hdw (pu e))) λ {x} {x′} {u} {u′} w wu →
-      subst (λ v → Lᶜ δ (Rt d (⊑ᵖ-hdw (pu e))) (x , u) tt ≈[ W ⌊ B ⌋ ] evalᴰ fmt ρ (elaborate am e) v)
+  ok-lamMany {Γ = Γ} {Ψ} {A} {B} {π = π} e (just d) re rre =
+    rel-readCloU {Γ = Γ} {T = tlP (pu e)} {Ψ = Ψ} {A = ⌊ A ⌋} {B = ⌊ B ⌋} π (PU.agree-tl (agree e)) (k-Rt rs d (⊑ᵖ-hdw (pu e))) λ {x} {x′} {u} {u′} w wu →
+      subst (λ v → Lᶜ δ (Rt rs d (⊑ᵖ-hdw (pu e))) (x , u) tt ≈[ W ⌊ B ⌋ ] evalᴰ fmt ρ (elaborate am e) v)
             (rv-refl {Γ = Γ SC.▸ A} (G.Many ∷ Ψ) (x′ , u′))
-            (read-ok d (⊑ᵖ-hdw (pu e)) (hdw-many (pu e) (agree e)) (⊑ᵘ-refl (G.Many ∷ Ψ)) (hdw-many-W (pu e) (agree e) w wu))
+            (read-ok d (⊑ᵖ-hdw (pu e)) (hdw-many (pu e) (agree e)) (⊑ᵘ-refl (G.Many ∷ Ψ)) rre (hdw-many-W (pu e) (agree e) w wu))
 
-  -- a closed term: at the empty context, then the context dropped
-  closedU : ∀ {m} {B : IRTy} (P : PUse {m} SC.∅) (a : Agree P []) {t : LTm L (Co⁺ SC.∅ P) ⟪ B ⟫} {t′ : M.IR I.Unit B}
-          → RelU a t t′ → RelG (W I.Unit) (W B) (atEmpty rs P t) t′
-  closedU [] [] r = r
 
   -- a let's body and its binding: the body's share kept, the bound term on its share
   ok-let : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} {q : G.Quantity}
@@ -1362,12 +1460,8 @@ module Main {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : IRT
   -- ★ a reference, related: the program's obligation (a reference names its
   -- definition at its declared type, grade and all; `Calls.rel-ref` derives it
   -- from the table where it holds)
-  RefOK : ∀ {m} → String → Ty m → Set
-  RefOK x A = Rel (refL rs A (bare x)) (refIR A (bare x))
 
   -- ★★ THE BRIDGE'S MEANING: for every expression whose references are related
-  Lq-ok : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} (e : Expr Γ Ψ A)
-        → Refs (λ _ _ → ⊤) RefOK RefOK e → Goal e
   -- ★ D494: a fork's arm, by what it takes
   armOk : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A B : Ty m} {π} (f : Expr Γ Ψ (A ⇒[ G.mk-kind G.Many π ] B))
           (d : Maybe (Arm f)) → Refs (λ _ _ → ⊤) RefOK RefOK f → ArmOK f d
@@ -1395,9 +1489,9 @@ module Main {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : IRT
   Lq-ok (lam {q' = G.Zero} G.Zero _ e) r = ok-lam0 {Xa = I.Unit} G.Zero e _ (Lq-ok e r)
   Lq-ok (lam {q' = G.Zero} {A = A} G.One  _ e) r = ok-lam0 {Xa = ⌊ A ⌋} G.One e _ (Lq-ok e r)
   Lq-ok (lam {q' = G.Zero} {A = A} G.Many _ e) r = ok-lam0 {Xa = ⌊ A ⌋} G.Many e _ (Lq-ok e r)
-  Lq-ok (lam {q' = G.One}  G.One  _ e) r = ok-lamOne e (rdl? (tlP (pu e)) e) (Lq-ok e r)
-  Lq-ok (lam {q' = G.One}  G.Many _ e) r = ok-lamOne e (rdl? (tlP (pu e)) e) (Lq-ok e r)
-  Lq-ok (lam {q' = G.Many} G.Many _ e) r = ok-lamMany e (rdl? (tlP (pu e)) e) (Lq-ok e r)
+  Lq-ok (lam {q' = G.One}  G.One  _ e) r = ok-lamOne e (rdl? (tlP (pu e)) e) (Lq-ok e r) r
+  Lq-ok (lam {q' = G.One}  G.Many _ e) r = ok-lamOne e (rdl? (tlP (pu e)) e) (Lq-ok e r) r
+  Lq-ok (lam {q' = G.Many} G.Many _ e) r = ok-lamMany e (rdl? (tlP (pu e)) e) (Lq-ok e r) r
   Lq-ok (app {q = G.Zero} f x) (rf , rx) = ok-app0 f x (Lq-ok f rf)
   Lq-ok {Γ = Γ} (app {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} {A = A} {B = B} {q = G.One} f x) (rf , rx) =
     rel-∘G (rel-apω {π = G.pure} {⌊ A ⌋} {⌊ B ⌋})
@@ -1405,12 +1499,12 @@ module Main {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : IRT
                  (⊑ᵘ-+ˡ Ψ₁ (G.One *ᵘ Ψ₂)) (⊑ᵘ-trans (⊑ᵘ-*One Ψ₂) (⊑ᵘ-+ʳ Ψ₁ (G.One *ᵘ Ψ₂))) (Lq-ok f rf) (Lq-ok x rx))
   Lq-ok {Γ = Γ} (app {q = G.Many} f x) (rf , rx) = ok-appL {Γ = Γ} f x (cp? f) rf rx
   Lq-ok (effApp f x) (rf , rx) = ok-effApp f x (Lq-ok f rf) (Lq-ok x rx)
-  Lq-ok {Γ = Γ} (pair a b) (ra , rb) = rel-pairLq {Γ = Γ} a b (rdw? a) (Lq-ok a ra) (Lq-ok b rb)
+  Lq-ok {Γ = Γ} (pair a b) (ra , rb) = rel-pairLq {Γ = Γ} a b (rdw? a) (Lq-ok a ra) ra (Lq-ok b rb)
   Lq-ok (fst' p) r = Lfst-ok p (pth? (fst' p)) (Lq-ok p r)
   Lq-ok (snd' p) r = Lsnd-ok p (pth? (snd' p)) (Lq-ok p r)
   Lq-ok (inl' a) r = rel-∘G rel-inl (Lq-ok a r)
   Lq-ok (inr' b) r = rel-∘G rel-inr (Lq-ok b r)
-  Lq-ok (case' s l r) (rs′ , rl , rr) = ok-case s l r (Lq-ok s rs′) (Lq-ok l rl) (Lq-ok r rr)
+  Lq-ok (case' s l r) (rs′ , rl , rr) = ok-case s l r (Lq-ok s rs′) rs′ (Lq-ok l rl) (Lq-ok r rr)
   Lq-ok unit r = rel-dropG
   Lq-ok (absurd v) r = rel-∘G rel-zero (Lq-ok v r)
   Lq-ok (let' {q = G.Zero} e1 e2) (r1 , r2) = ok-let0 e1 e2 (Lq-ok e2 r2)
@@ -1438,7 +1532,7 @@ module Main {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : IRT
 
   ok-appL {Γ = Γ} f x nothing rf rx = ok-appD {Γ = Γ} f x (cd? f) rf rx
   ok-appL {Γ = Γ} (copair' f g) x (just (cp i j)) (rf , rg) rx =
-    rel-appB {Γ = Γ} f g x i j (Lq-ok f rf) (Lq-ok g rg) (Lq-ok x rx)
+    rel-appB {Γ = Γ} f g x i j (Lq-ok f rf) (Lq-ok g rg) (Lq-ok x rx) rx
   -- ★ D522: a definition called directly: the closure applied (`appS-U`), the same meaning
   ok-appC {Γ = Γ} {A = A} {B} f x (just (cl-def name)) rf rx =
     let r = appS-U {Γ = Γ} f x (Lq-ok f rf) (Lq-ok x rx)
@@ -1473,4 +1567,4 @@ module Main {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : IRT
     let r = appS-U {Γ = Γ} f x (Lq-ok f rf) (Lq-ok x rx)
     in mkRelG λ {c} w → ≈-≈R (βLB l (Lq rs x) (split⁺ Γ (pu f) (pu x)) c) (relGOf r w)
   ok-appβ {Γ = Γ} f x nothing rf rx =
-    rel-appR {Γ = Γ} f x (pth? f) (rdx? (pu f) (pu x) x) (Lq-ok f rf) (Lq-ok x rx)
+    rel-appR {Γ = Γ} f x (pth? f) (rdx? (pu f) (pu x) x) (Lq-ok f rf) (Lq-ok x rx) rx
