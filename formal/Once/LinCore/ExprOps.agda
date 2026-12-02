@@ -181,7 +181,7 @@ module Ops (Σι : ISig) where
   ok-rt (rdup _) = tt
 
   open import Once.LinCore.FromExpr fmt
-    using (ty; Rs; Lq; opL; numL; sigL; mapT; callM; refL; coeL; coeR; clo; wrap; wrap₀; layerEq; lamOr; rdl?; CL; cl-def; cl-poly; cl-coe; cl?; appC; fnCast)
+    using (ty; Rs; Lq; opL; numL; sigL; mapT; callM; refL; coeL; coeR; clo; wrap; wrap₀; layerEq; lamOr; rdl?; CL; cl-def; cl-poly; cl-coe; cl-coeC; cl?; appC; fnCast; CD; cd-β; cd?; appD; BL; bl-lam; bl?; appβ; lamB; orBody; atEmpty⊗)
   open import Once.Surface.Elaborate using (elaborate; numIR; sigOpIR)
   open import Once.TypeCheck.Table using (mapIR)
   open import Once.Surface.Map
@@ -392,6 +392,15 @@ module Ops (Σι : ISig) where
     ok-atEmpty : ∀ {m B} (P : PUse {m} SC.∅) {t : LTm L _ B} → OK Dc t → OK Dc (atEmpty rs P t)
     ok-atEmpty [] o = o
 
+    -- ★ D522: β's body has what its lambda's closure has
+    ok-atEmpty⊗ : ∀ {m A B} (P : PUse {m} SC.∅) {t : LTm L _ B} → OK Dc t → OK Dc (atEmpty⊗ rs {A = A} P t)
+    ok-atEmpty⊗ [] o = o
+
+    ok-orBody : ∀ {R : Set} {X A B} (π : G.Purity) {b : LTm L (X ⊗t A) B} {β : Blk b} (md : Maybe R)
+                {rt : R → Tm L (X ⊗t A) One B} {kt : ∀ d → Blk (rt d)} → OK Dc (lamOr rs π b β md rt kt) → OK Dc (orBody rs b md rt)
+    ok-orBody π nothing  o = o
+    ok-orBody π (just d) o = _ , ((_ , _) , o)
+
     ok-scrutL : ∀ {m n} {Γ : Ctx m n} {Ψs : Usage n} {Φ : PUse Γ} {S : Ty m} (s : S.Expr Γ Ψs S) (d : Maybe (Rd s))
               → OK Dc (Lq rs s) → OK Dc (scrutL rs {Γ = Γ} {Φ = Φ} s d)
     ok-scrutL {Γ = Γ} {Φ = Φ} s nothing  o = (tt , o) , (tt , ok-rt (splitR Γ (pu s) Φ))
@@ -462,6 +471,12 @@ module Ops (Σι : ISig) where
 
     ok-appC : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : S.Expr Γ Ψ₁ (A ST.⇒[ G.mk-kind G.Many G.pure ] B)) (x : S.Expr Γ Ψ₂ A)
               (c : Maybe (CL f)) → DRefs f → DRefs x → OK Dc (appC rs {Γ = Γ} f x c)
+    ok-appD : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : S.Expr Γ Ψ₁ (A ST.⇒[ G.mk-kind G.Many G.pure ] B)) (x : S.Expr Γ Ψ₂ A)
+              (c : Maybe (CD f)) → DRefs f → DRefs x → OK Dc (appD rs {Γ = Γ} f x c)
+    ok-appβ : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : S.Expr Γ Ψ₁ (A ST.⇒[ G.mk-kind G.Many G.pure ] B)) (x : S.Expr Γ Ψ₂ A)
+              (c : Maybe (BL f)) → DRefs f → DRefs x → OK Dc (appβ rs {Γ = Γ} f x c)
+    ok-lamB : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A B : Ty m} {f : S.Expr Γ Ψ (A ST.⇒[ G.mk-kind G.Many G.pure ] B)}
+              (l : BL f) → DRefs f → OK Dc (lamB rs {Γ = Γ} l)
     ok-appL : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : S.Expr Γ Ψ₁ (A ST.⇒[ G.mk-kind G.Many G.pure ] B)) (x : S.Expr Γ Ψ₂ A)
               (d : Maybe (CP f)) → DRefs f → DRefs x → OK Dc (appL rs {Γ = Γ} f x d)
     ok-appR : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : S.Expr Γ Ψ₁ (A ST.⇒[ G.mk-kind G.Many G.pure ] B)) (x : S.Expr Γ Ψ₂ A)
@@ -527,7 +542,7 @@ module Ops (Σι : ISig) where
       ok-clo (tt , (ok-cast refl (cong (Fn many act (ty A)) (layerEq F wfF A)) {t = lid} tt , tt)) , ok-Lq coalg r
     ok-Lq (S.loop round) r = _ , ok-Lq round r
 
-    ok-appL {Γ = Γ} f x nothing rf rx = ok-appC {Γ = Γ} f x (cl? f) rf rx
+    ok-appL {Γ = Γ} f x nothing rf rx = ok-appD {Γ = Γ} f x (cd? f) rf rx
     ok-appL {Γ = Γ} (S.copair' f g) x (just (cp _ _)) (rf , rg) rx =
       ((_ , ((ok-Lq f rf , ok-rt (weakR {d = false} {Γ = Γ} (⊑ᵖ-+ˡ (pu f) (pu g)))) , tt)) , (_ , ((ok-Lq g rg , ok-rt (weakR {d = false} {Γ = Γ} (⊑ᵖ-+ʳ (pu f) (pu g)))) , tt))) ,
       (_ , ok-scrutA {Γ = Γ} {Φ = pu f +ᵖ pu g} x (rdw? x) (ok-Lq x rx))
@@ -539,7 +554,21 @@ module Ops (Σι : ISig) where
     ok-appC {Γ = Γ} {A = A} {B} f x (just (cl-coe name {A′} {B′} {π′} p vf _)) rf rx =
       ok-fnCast (cong ⟪_⟫ (erase-eq p vf)) (ok-callM (rs (bare name) ⌊ A′ ⌋ ⌊ B′ ⌋ (grade π′)))
       , (_ , ((_ , ok-Lq x rx) , ok-rt (splitR Γ (pu f) (pu x))))
-    ok-appC {Γ = Γ} f x nothing rf rx = ok-appR {Γ = Γ} f x (pth? f) (rdx? (pu f) (pu x) x) rf rx
+    ok-appC {Γ = Γ} {A = A} {B} f x (just (cl-coeC name {A′} {B′} {π′} p vf _)) rf rx =
+      ok-fnCast (cong ⟪_⟫ (erase-eq p vf)) (ok-callM (rs (bare name) ⌊ A′ ⌋ ⌊ B′ ⌋ (grade π′)))
+      , (_ , ((_ , ok-Lq x rx) , ok-rt (splitR Γ (pu f) (pu x))))
+    ok-appC {Γ = Γ} f x nothing rf rx = ok-appβ {Γ = Γ} f x (bl? f) rf rx
+
+    -- ★ D522: a linked definition's closed lambda, β; a lambda, β
+    ok-appD {Γ = Γ} f x (just (cd-β {e = e} l)) rf rx = ok-atEmpty⊗ (pu e) (ok-lamB l rf) , ((_ , ok-Lq x rx) , ok-rt (splitR Γ (pu f) (pu x)))
+    ok-appD {Γ = Γ} f x nothing rf rx = ok-appC {Γ = Γ} f x (cl? f) rf rx
+
+    ok-appβ {Γ = Γ} f x (just l) rf rx = ok-lamB l rf , ((_ , ok-Lq x rx) , ok-rt (splitR Γ (pu f) (pu x)))
+    ok-appβ {Γ = Γ} f x nothing rf rx = ok-appR {Γ = Γ} f x (pth? f) (rdx? (pu f) (pu x) x) rf rx
+
+    ok-lamB (bl-lam {q' = G.Zero} p e) r = ok-Lq (S.lam {π = G.pure} G.Many p e) r
+    ok-lamB (bl-lam {q' = G.One} p e)  r = ok-orBody G.pure (rdl? (tlP (pu e)) e) (ok-Lq (S.lam {π = G.pure} G.Many p e) r)
+    ok-lamB (bl-lam {q' = G.Many} p e) r = ok-orBody G.pure (rdl? (tlP (pu e)) e) (ok-Lq (S.lam {π = G.pure} G.Many p e) r)
 
     -- ★ D495: an argument read in place, or the split
     ok-appR {Γ = Γ} f x (just p) (just d) rf rx =

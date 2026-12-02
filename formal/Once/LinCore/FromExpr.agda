@@ -40,6 +40,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst
 open import Relation.Nullary using (yes; no)
 
 import Once.Spec.Grade as G
+import Once.Type.Grade
 open import Once.Spec.Type using (Ty; Unit; _⇒[_]_; μ; ν)
 import Once.Spec.Type as ST
 open import Once.Spec.Name using (CanonicalName; bare)
@@ -589,6 +590,20 @@ data CL {m n} {Γ : Ctx m n} : ∀ {Ψ : Usage n} {A : Ty m} → Expr Γ Ψ A �
   -- to the identity where no `Void` is converted, `VoidFree`)
   cl-coe  : ∀ name {A′ B′ π′ U} (p : (A′ ⇒[ G.mk-kind G.Many π′ ] B′) <: U) (vf : VoidFree p) → voidFree? p ≡ yes vf
           → CL (coerce p (poly {Γ = Γ} name (A′ ⇒[ G.mk-kind G.Many π′ ] B′)))
+  cl-coeC : ∀ name {A′ B′ π′ U} (p : (A′ ⇒[ G.mk-kind G.Many π′ ] B′) <: U) (vf : VoidFree p) → voidFree? p ≡ yes vf
+          → CL (coerce p (closure {Γ = Γ} {A = A′ ⇒[ G.mk-kind G.Many π′ ] B′} name))
+
+-- ★ D522: a lambda applied at once (an inlined call): run as its body on the captures and the
+-- argument, no closure built (β)
+data BL {m n} {Γ : Ctx m n} : ∀ {Ψ : Usage n} {A : Ty m} → Expr Γ Ψ A → Set where
+  bl-lam : ∀ {Ψ q' A B} (p : (q' Once.Type.Grade.≤qᵇ G.Many) ≡ true) (e : Expr (Γ SC.▸ A) (q' ∷ Ψ) B)
+         → BL (lam {Γ = Γ} {q' = q'} {π = G.pure} G.Many p e)
+
+bl? : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {T : Ty m} (e : Expr Γ Ψ T) → Maybe (BL e)
+bl? (lam {π = G.fin G.pureᶠ} G.Many p e) = just (bl-lam p e)
+{-# CATCHALL #-}
+bl? _                = nothing
+
 
 -- (a coerced reference: the expression, then its type, in turn)
 coeCL : ∀ {m n} {Γ : Ctx m n} {A′ B′ : Ty m} {π′ U} name (p : (A′ ⇒[ G.mk-kind G.Many π′ ] B′) <: U)
@@ -601,8 +616,19 @@ clPoly name (A′ ⇒[ G.mk-kind G.Many π′ ] B′) p = coeCL name p (voidFree
 {-# CATCHALL #-}
 clPoly name T p = nothing
 
+coeCLC : ∀ {m n} {Γ : Ctx m n} {A′ B′ : Ty m} {π′ U} name (p : (A′ ⇒[ G.mk-kind G.Many π′ ] B′) <: U)
+       (d : Relation.Nullary.Dec (VoidFree p)) → voidFree? p ≡ d → Maybe (CL (coerce p (closure {Γ = Γ} {A = A′ ⇒[ G.mk-kind G.Many π′ ] B′} name)))
+coeCLC name p (yes vf) e = just (cl-coeC name p vf e)
+coeCLC name p (no _)   e = nothing
+
+clClo : ∀ {m n} {Γ : Ctx m n} {U : Ty m} name (T : Ty m) (p : T <: U) → Maybe (CL (coerce p (closure {Γ = Γ} {A = T} name)))
+clClo name (A′ ⇒[ G.mk-kind G.Many π′ ] B′) p = coeCLC name p (voidFree? p) refl
+{-# CATCHALL #-}
+clClo name T p = nothing
+
 clCoe : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {T U : Ty m} (p : T <: U) (e : Expr Γ Ψ T) → Maybe (CL (coerce p e))
 clCoe p (poly name T) = clPoly name T p
+clCoe {T = T} p (closure name) = clClo name T p
 {-# CATCHALL #-}
 clCoe p e = nothing
 
@@ -612,6 +638,24 @@ cl? (poly name T)  = just (cl-poly name T)
 cl? (coerce p e)   = clCoe p e
 {-# CATCHALL #-}
 cl? _              = nothing
+
+-- ★ D522: a LINKED definition applied: `Link` splices a definition's body in as a closed term
+-- (`closed e`), so an inlined call is `app (closed (lam …)) x` — β on the closed lambda
+data CD {m n} {Γ : Ctx m n} : ∀ {Ψ : Usage n} {T : Ty m} → Expr Γ Ψ T → Set where
+  cd-β : ∀ {A B} {e : Expr SC.∅ [] (A ⇒[ G.mk-kind G.Many G.pure ] B)} → BL e → CD (closed {Γ = Γ} e)
+
+cdBL : ∀ {m n} {Γ : Ctx m n} {A B : Ty m} (e : Expr SC.∅ [] (A ⇒[ G.mk-kind G.Many G.pure ] B)) → Maybe (CD (closed {Γ = Γ} e))
+cdBL e = Data.Maybe.map cd-β (bl? e)
+
+cdT : ∀ {m n} {Γ : Ctx m n} {T : Ty m} (e : Expr SC.∅ [] T) → Maybe (CD (closed {Γ = Γ} e))
+cdT {T = A ⇒[ G.mk-kind G.Many (G.fin G.pureᶠ) ] B} e = cdBL e
+{-# CATCHALL #-}
+cdT e = nothing
+
+cd? : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {T : Ty m} (f : Expr Γ Ψ T) → Maybe (CD f)
+cd? (closed e) = cdT e
+{-# CATCHALL #-}
+cd? _          = nothing
 
 -- which expressions read in place (decided: the rest is split as before)
 pth? : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} (e : Expr Γ Ψ A) → Maybe (Pth e)
@@ -1127,6 +1171,17 @@ module _ {L : Cx} (rs : Rs L) where
   readClo : ∀ {X A B} (π : G.Purity) (r : Tm L (X ⊗t A) One B) → Blk r → LTm L X (Fn many (grade π) A B)
   readClo π r ρ = llamω (readB r) (gdL π (λ { refl → k-∘ (k-∘ k-lul (k-⊗ k-drop k-id)) (k-∘ (k-lend ρ) k-ρ⁻) }))
 
+  -- ★ D522: the body a lambda's closure holds, run with no closure (β): the owned body, or the
+  -- read body with the captures lent to it and freed after (`levω`'s convention for `readClo`)
+  orBody : ∀ {R : Set} {X A B} (b : LTm L (X ⊗t A) B) → Maybe R → (R → Tm L (X ⊗t A) One B) → LTm L (X ⊗t A) B
+  orBody b nothing  rt = b
+  orBody b (just d) rt = lul ∘l (drop ⊗l lid) ∘l lend (bsnd (readB (rt d)))
+
+  k-orBody : ∀ {R : Set} {X A B} {b : LTm L (X ⊗t A) B} → Blk b → (md : Maybe R) {rt : R → Tm L (X ⊗t A) One B}
+           → (∀ d → Blk (rt d)) → Blk (orBody b md rt)
+  k-orBody β nothing  kt = β
+  k-orBody β (just d) kt = k-∘ k-lul (k-∘ (k-⊗ k-drop k-id) (k-lend (k-snd (k-∘ (k-∘ k-lul (k-⊗ k-drop k-id)) (k-∘ (k-lend (kt d)) k-ρ⁻)))))
+
   -- a lambda: read where its body is a read (`rdl?`), else its body owns the captures (`clo`)
   lamOr : ∀ {R : Set} {X A B} (π : G.Purity) (b : LTm L (X ⊗t A) B) → Blk b → Maybe R
         → (rt : R → Tm L (X ⊗t A) One B) → (∀ d → Blk (rt d)) → LTm L X (Fn many (grade π) A B)
@@ -1151,6 +1206,13 @@ module _ {L : Cx} (rs : Rs L) where
 
   k-atEmpty : ∀ {m B} (P : PUse {m} SC.∅) {t : LTm L (Co⁺ SC.∅ P) B} → Blk t → Blk (atEmpty P t)
   k-atEmpty [] β = β
+
+  -- ★ D522: the same beside an argument (a closed lambda's body: no captures)
+  atEmpty⊗ : ∀ {m A B} (P : PUse {m} SC.∅) → LTm L (Co⁺ SC.∅ P ⊗t A) B → LTm L (One ⊗t A) B
+  atEmpty⊗ [] t = t
+
+  k-atEmpty⊗ : ∀ {m A B} (P : PUse {m} SC.∅) {t : LTm L (Co⁺ SC.∅ P ⊗t A) B} → Blk t → Blk (atEmpty⊗ P t)
+  k-atEmpty⊗ [] β = β
 
   -- ★ D494: a fork's arm as the fork runs it: the projection it takes of the
   -- argument, what the fork's closure keeps for it, and its run on that part
@@ -1257,18 +1319,31 @@ module _ {L : Cx} (rs : Rs L) where
          (p : Maybe (Pth f)) (d : Maybe (Rd x)) → Blk (appR {Γ = Γ} f x p d)
   appS : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)) (x : Expr Γ Ψ₂ A)
        → LTm L (Co⁺ Γ (pu f +ᵖ pu x)) (ty B)
+  appD : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)) (x : Expr Γ Ψ₂ A)
+       → Maybe (CD f) → LTm L (Co⁺ Γ (pu f +ᵖ pu x)) (ty B)
+  k-appD : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)) (x : Expr Γ Ψ₂ A)
+         (c : Maybe (CD f)) → Blk (appD {Γ = Γ} f x c)
+  -- ★ D522: the body a lambda's closure holds (β): on its captures and its argument
+  lamB : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A B : Ty m} {f : Expr Γ Ψ (A ⇒[ G.mk-kind G.Many G.pure ] B)}
+       → BL f → LTm L (Co⁺ Γ (pu f) ⊗t ty A) (ty B)
+  k-lamB : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A B : Ty m} {f : Expr Γ Ψ (A ⇒[ G.mk-kind G.Many G.pure ] B)}
+         (l : BL f) → Blk (lamB {Γ = Γ} l)
+  appβ : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)) (x : Expr Γ Ψ₂ A)
+       → Maybe (BL f) → LTm L (Co⁺ Γ (pu f +ᵖ pu x)) (ty B)
+  k-appβ : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)) (x : Expr Γ Ψ₂ A)
+         (c : Maybe (BL f)) → Blk (appβ {Γ = Γ} f x c)
   appC : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)) (x : Expr Γ Ψ₂ A)
        → Maybe (CL f) → LTm L (Co⁺ Γ (pu f +ᵖ pu x)) (ty B)
   k-appC : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)) (x : Expr Γ Ψ₂ A)
          (c : Maybe (CL f)) → Blk (appC {Γ = Γ} f x c)
   k-appS : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)) (x : Expr Γ Ψ₂ A)
          → Blk (appS {Γ = Γ} f x)
-  appL {Γ = Γ} f x nothing = appC {Γ = Γ} f x (cl? f)
+  appL {Γ = Γ} f x nothing = appD {Γ = Γ} f x (cd? f)
   appL {Γ = Γ} (copair' f g) x (just (cp _ _)) =
     lcase (apω ∘l ((Lq f ∘l weak⁺ {Γ = Γ} (⊑ᵖ-+ˡ (pu f) (pu g))) ⊗l lid))
           (apω ∘l ((Lq g ∘l weak⁺ {Γ = Γ} (⊑ᵖ-+ʳ (pu f) (pu g))) ⊗l lid))
     ∘l dist ∘l scrutA {Γ = Γ} {Φ = pu f +ᵖ pu g} x (rdw? x)
-  k-appL {Γ = Γ} f x nothing = k-appC {Γ = Γ} f x (cl? f)
+  k-appL {Γ = Γ} f x nothing = k-appD {Γ = Γ} f x (cd? f)
   k-appL {Γ = Γ} (copair' f g) x (just (cp _ _)) =
     k-∘ (k-case (k-∘ k-apω (k-⊗ (k-∘ (Lq-blk f) (k-weak⁺ {Γ = Γ} (⊑ᵖ-+ˡ (pu f) (pu g)))) k-id))
                 (k-∘ k-apω (k-⊗ (k-∘ (Lq-blk g) (k-weak⁺ {Γ = Γ} (⊑ᵖ-+ʳ (pu f) (pu g)))) k-id)))
@@ -1284,6 +1359,11 @@ module _ {L : Cx} (rs : Rs L) where
   k-appR {Γ = Γ} f x nothing  md       = k-appS {Γ = Γ} f x
   -- ★ D522: a definition applied: its label called directly on the argument (the context split
   -- with the reference's empty share: a move), no closure built, no call through a code word
+  -- ★ D522: a linked definition applied: β on its closed lambda (no captures: the context's
+  -- share of it is empty), the argument its parameter
+  appD {Γ = Γ} f x (just (cd-β {e = e} l)) =
+    atEmpty⊗ (pu e) (lamB l) ∘l (drop ⊗l Lq x) ∘l split⁺ Γ (pu f) (pu x)
+  appD {Γ = Γ} f x nothing = appC {Γ = Γ} f x (cl? f)
   appC {Γ = Γ} {A = A} {B} f x (just (cl-def name)) =
     callM (rs (bare name) ⌊ A ⌋ ⌊ B ⌋ (grade G.pure)) ∘l lul ∘l (drop ⊗l Lq x) ∘l split⁺ Γ (pu f) (pu x)
   appC {Γ = Γ} {A = A} {B} f x (just (cl-poly name _)) =
@@ -1291,7 +1371,20 @@ module _ {L : Cx} (rs : Rs L) where
   appC {Γ = Γ} {A = A} {B} f x (just (cl-coe name {A′} {B′} {π′} p vf _)) =
     fnCast (cong ⟪_⟫ (erase-eq p vf)) (callM (rs (bare name) ⌊ A′ ⌋ ⌊ B′ ⌋ (grade π′)))
       ∘l lul ∘l (drop ⊗l Lq x) ∘l split⁺ Γ (pu f) (pu x)
-  appC {Γ = Γ} f x nothing = appR {Γ = Γ} f x (pth? f) (rdx? (pu f) (pu x) x)
+  appC {Γ = Γ} {A = A} {B} f x (just (cl-coeC name {A′} {B′} {π′} p vf _)) =
+    fnCast (cong ⟪_⟫ (erase-eq p vf)) (callM (rs (bare name) ⌊ A′ ⌋ ⌊ B′ ⌋ (grade π′)))
+      ∘l lul ∘l (drop ⊗l Lq x) ∘l split⁺ Γ (pu f) (pu x)
+  appC {Γ = Γ} f x nothing = appβ {Γ = Γ} f x (bl? f)
+  -- ★ D522: β — a lambda applied at once is its body, on the captures (split off as the closure
+  -- would have taken them) and the argument; the body the closure would hold (`lamOr`'s choice)
+  appβ {Γ = Γ} f x (just l) = lamB l ∘l (lid ⊗l Lq x) ∘l split⁺ Γ (pu f) (pu x)
+  appβ {Γ = Γ} f x nothing = appR {Γ = Γ} f x (pth? f) (rdx? (pu f) (pu x) x)
+  lamB {Γ = Γ} (bl-lam {q' = G.Zero} p e) = Lq e ∘l bind0 {Γ = Γ} (pu e) (PU.agree-hd0 (agree e)) ∘l ρl ∘l (lid ⊗l drop)
+  lamB {Γ = Γ} (bl-lam {q' = G.One} p e)  = orBody (Lq e ∘l bindP {Γ = Γ} (pu e)) (rdl? (tlP (pu e)) e) (λ d → Rt d (⊑ᵖ-hdw (pu e)))
+  lamB {Γ = Γ} (bl-lam {q' = G.Many} p e) = orBody (Lq e ∘l bindP {Γ = Γ} (pu e)) (rdl? (tlP (pu e)) e) (λ d → Rt d (⊑ᵖ-hdw (pu e)))
+  k-appD {Γ = Γ} f x (just (cd-β {e = e} l)) =
+    k-∘ (k-atEmpty⊗ (pu e) (k-lamB l)) (k-∘ (k-⊗ k-drop (Lq-blk x)) (k-split⁺ Γ (pu f) (pu x)))
+  k-appD {Γ = Γ} f x nothing = k-appC {Γ = Γ} f x (cl? f)
   k-appC {Γ = Γ} {A = A} {B} f x (just (cl-def name)) =
     k-∘ (k-callM (rs (bare name) ⌊ A ⌋ ⌊ B ⌋ (grade G.pure))) (k-∘ k-lul (k-∘ (k-⊗ k-drop (Lq-blk x)) (k-split⁺ Γ (pu f) (pu x))))
   k-appC {Γ = Γ} {A = A} {B} f x (just (cl-poly name _)) =
@@ -1299,7 +1392,18 @@ module _ {L : Cx} (rs : Rs L) where
   k-appC {Γ = Γ} {A = A} {B} f x (just (cl-coe name {A′} {B′} {π′} p vf _)) =
     k-∘ (k-fnCallM π′ (cong ⟪_⟫ (erase-eq p vf)) (rs (bare name) ⌊ A′ ⌋ ⌊ B′ ⌋ (grade π′)))
         (k-∘ k-lul (k-∘ (k-⊗ k-drop (Lq-blk x)) (k-split⁺ Γ (pu f) (pu x))))
-  k-appC {Γ = Γ} f x nothing = k-appR {Γ = Γ} f x (pth? f) (rdx? (pu f) (pu x) x)
+  k-appC {Γ = Γ} {A = A} {B} f x (just (cl-coeC name {A′} {B′} {π′} p vf _)) =
+    k-∘ (k-fnCallM π′ (cong ⟪_⟫ (erase-eq p vf)) (rs (bare name) ⌊ A′ ⌋ ⌊ B′ ⌋ (grade π′)))
+        (k-∘ k-lul (k-∘ (k-⊗ k-drop (Lq-blk x)) (k-split⁺ Γ (pu f) (pu x))))
+  k-appC {Γ = Γ} f x nothing = k-appβ {Γ = Γ} f x (bl? f)
+  k-appβ {Γ = Γ} f x (just l) = k-∘ (k-lamB l) (k-∘ (k-⊗ k-id (Lq-blk x)) (k-split⁺ Γ (pu f) (pu x)))
+  k-appβ {Γ = Γ} f x nothing = k-appR {Γ = Γ} f x (pth? f) (rdx? (pu f) (pu x) x)
+  k-lamB {Γ = Γ} (bl-lam {q' = G.Zero} p e) =
+    k-∘ (Lq-blk e) (k-∘ (k-bind0 {Γ = Γ} (pu e) (PU.agree-hd0 (agree e))) (k-∘ k-ρ (k-⊗ k-id k-drop)))
+  k-lamB {Γ = Γ} (bl-lam {q' = G.One} p e) =
+    k-orBody (k-∘ (Lq-blk e) (k-bindP {Γ = Γ} (pu e))) (rdl? (tlP (pu e)) e) (λ d → k-Rt d (⊑ᵖ-hdw (pu e)))
+  k-lamB {Γ = Γ} (bl-lam {q' = G.Many} p e) =
+    k-orBody (k-∘ (Lq-blk e) (k-bindP {Γ = Γ} (pu e))) (rdl? (tlP (pu e)) e) (λ d → k-Rt d (⊑ᵖ-hdw (pu e)))
   -- the application as the IR has it: the context split (by parts)
   appS {Γ = Γ} f x = apω ∘l (Lq f ⊗l Lq x) ∘l split⁺ Γ (pu f) (pu x)
   k-appS {Γ = Γ} f x = k-∘ k-apω (k-∘ (k-⊗ (Lq-blk f) (Lq-blk x)) (k-split⁺ Γ (pu f) (pu x)))

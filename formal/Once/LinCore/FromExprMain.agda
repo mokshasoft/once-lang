@@ -65,12 +65,12 @@ open import Once.Denotation.ValueDomain using (⟦_⟧ᴰᴵ)
 open import Once.LinCore.Core fmt
 open import Once.LinCore.Flat using (⟦_⟧F; int; float)
 open import Once.IR.Semantics.Trace using (T; ret; call; halt)
-open import Once.IR.Semantics.Iterative using (T∞; return∞; _>>=∞_; bindBlock)
+open import Once.IR.Semantics.Iterative using (T∞; return∞; _>>=∞_; bindBlock; fmap∞)
 open import Once.LinCore.NbEPLinCore fmt ans
 open Sem using (Lᶜ; cataC; travC)
 open import Once.LinCore.FromExpr fmt using (ty; Co⁺; carryL; mixL; apω; Rs; Lq; opL; numL; sigL; cast; clo; callM; k-callM; refL; mapT; layerEq; dist; coeL; coeR; pu; agree; split⁺; weak⁺; bindP; bind0; atEmpty; pathRd; Lfst; Lsnd; Lmorph; mpath?; orPath; agree-or; agree-path; pth?-just; pu-path; pfstT)
 open import Once.LinCore.FromExpr fmt using (Pth; p-var; p-fst; p-snd; p-mfst; p-msnd; mq; Rd; rd-path; rd-int; rd-float; rd-num; rd-pair; rd-coe; rd-app; coeRd; k-Rt; rd?; rdw?; rdx?; pth?; Rp; Rt; lentS; scrutL; pairL; navC; lvNav; pthS; pvar; pcOf)
-open import Once.LinCore.FromExpr fmt using (Im; im-var; im-lam; im-closed; im-coe; im-app1; im-appω; ImF; imf-lam; imf-closed; CP; cp; cp?; CL; cl-def; cl-poly; cl-coe; cl?; appC; fnCast; appL; appR; appS; scrutA; lamOr; rdl?)
+open import Once.LinCore.FromExpr fmt using (Im; im-var; im-lam; im-closed; im-coe; im-app1; im-appω; ImF; imf-lam; imf-closed; CP; cp; cp?; CL; cl-def; cl-poly; cl-coe; cl-coeC; cl?; appC; fnCast; CD; cd-β; cd?; appD; BL; bl-lam; bl?; appβ; lamB; k-lamB; orBody; atEmpty⊗; readClo; readB; appL; appR; appS; scrutA; lamOr; rdl?)
 open import Once.LinCore.FromExpr fmt using (IsPj; pj-id; pj-fst; pj-snd; PjL; pjl; Arm; arm-map; arm-comp; arm?; pjT; rdFst; rdSnd; splitP; ArmD; armOf; forkB; forkL)
 open import Once.Surface.Elaborate using (copairIR; envˡ; envʳω)
 open import Once.Context using (_⊔ᵘ_; ⊑ᵘ-⊔ˡ; ⊑ᵘ-⊔ʳ; ⊑ᵘ-refl)
@@ -905,6 +905,109 @@ module Main {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : IRT
   ≡→≈ : ∀ {X : Set} {m m′ : T∞ X} → m ≡ m′ → m ≈ m′
   ≡→≈ refl = ≈-refl
 
+  -- ★ D522 (β): a pair bound, then its parts used
+  bindPair : ∀ {X Y Z : Set} (M : T∞ X) (N : T∞ Y) (k : X × Y → T∞ Z)
+           → ((M >>=∞ λ x → fmap∞ (x ,_) N) >>=∞ k) ≈ (M >>=∞ λ x → N >>=∞ λ y → k (x , y))
+  bindPair M N k = ≈-trans (bind-assoc _ _ _) (>>=-cong ≈-refl (λ x → ≈-trans (bind-assoc _ _ _) (>>=-cong ≈-refl (λ y → ret-bind))))
+
+  -- ★ D522 (β): a lambda's closure applied means its body on the captures and the argument — the
+  -- closure of an owned body (`clo`), its captures from a term (`cap`, a linked lambda's: none)
+  -- or the context's share itself
+  βcloC : ∀ {Cin C₁ C₂ X A B} (b : LTm L (X ⊗t A) B) (β : Blk b) (cap : LTm L C₁ X) (t : LTm L C₂ A) (sp : LTm L Cin (C₁ ⊗t C₂)) c
+        → Lᶜ δ (b ∘l (cap ⊗l t) ∘l sp) tt c ≈ Lᶜ δ (apω {E = One} {g = act} ∘l ((clo {E = One} G.pure b β ∘l cap) ⊗l t) ∘l sp) tt c
+  βcloC {X = X} {A} {B} b β cap t sp c =
+    ≈-trans (bind-assoc _ _ _) (≈-trans (>>=-cong ≈-refl (λ { (c1 , c2) → inner c1 c2 })) (≈-sym (bind-assoc _ _ _)))
+    where
+      inner : ∀ c1 c2 → (Lᶜ δ (cap ⊗l t) tt (c1 , c2) >>=∞ Lᶜ δ b tt)
+                        ≈ (Lᶜ δ ((clo {E = One} G.pure b β ∘l cap) ⊗l t) tt (c1 , c2) >>=∞ Lᶜ δ (apω {E = One} {g = act} {A} {B}) tt)
+      inner c1 c2 = ≈-trans (bindPair (Lᶜ δ cap tt c1) (Lᶜ δ t tt c2) (Lᶜ δ b tt))
+                     (≈-sym (≈-trans (bindPair (Lᶜ δ cap tt c1 >>=∞ Lᶜ δ (clo {E = One} G.pure b β) tt) (Lᶜ δ t tt c2) (Lᶜ δ (apω {E = One} {g = act} {A} {B}) tt))
+                              (≈-trans (bind-assoc _ _ _)
+                                (>>=-cong ≈-refl (λ x → ≈-trans ret-bind (>>=-cong ≈-refl (λ a → ≈-sym (blk-coh δ β tt (x , a)))))))))
+
+  βcloB : ∀ {Cin C₂ X A B} (b : LTm L (X ⊗t A) B) (β : Blk b) (t : LTm L C₂ A) (sp : LTm L Cin (X ⊗t C₂)) c
+        → Lᶜ δ (b ∘l (lid ⊗l t) ∘l sp) tt c ≈ Lᶜ δ (apω {E = One} {g = act} ∘l ((clo {E = One} G.pure b β) ⊗l t) ∘l sp) tt c
+  βcloB {X = X} {A} {B} b β t sp c =
+    ≈-trans (bind-assoc _ _ _) (≈-trans (>>=-cong ≈-refl (λ { (c1 , c2) → inner c1 c2 })) (≈-sym (bind-assoc _ _ _)))
+    where
+      inner : ∀ c1 c2 → (Lᶜ δ (lid {A = X} ⊗l t) tt (c1 , c2) >>=∞ Lᶜ δ b tt)
+                        ≈ (Lᶜ δ ((clo {E = One} G.pure b β) ⊗l t) tt (c1 , c2) >>=∞ Lᶜ δ (apω {E = One} {g = act} {A} {B}) tt)
+      inner c1 c2 = ≈-trans (≈-trans (bindPair (return∞ c1) (Lᶜ δ t tt c2) (Lᶜ δ b tt)) ret-bind)
+                     (≈-sym (≈-trans (≈-trans (bindPair (Lᶜ δ (clo {E = One} G.pure b β) tt c1) (Lᶜ δ t tt c2) (Lᶜ δ (apω {E = One} {g = act} {A} {B}) tt)) ret-bind)
+                              (>>=-cong ≈-refl (λ a → ≈-sym (blk-coh δ β tt (c1 , a))))))
+
+  -- the read body (`readClo`): the captures lent to it, freed after
+  orJ : ∀ {X A B} {R : Set} (b : LTm L (X ⊗t A) B) (d : R) (rt : R → Tm L (X ⊗t A) One B) x a
+      → Lᶜ δ (orBody rs b (just d) rt) tt (x , a) ≈ Lᶜ δ (readB rs (rt d)) x a
+  orJ b d rt x a =
+    ≈-trans (bind-assoc _ _ _)
+      (≈-trans (bind-assoc _ _ _)
+        (≈-trans (>>=-cong ≈-refl (λ y → ≈-trans ret-bind (≈-trans (>>=-cong (≈-trans ret-bind ret-bind) (λ _ → ≈-refl)) ret-bind)))
+                 bind-return))
+
+  βreadC : ∀ {Cin C₁ C₂ X A B} (r : Tm L (X ⊗t A) One B) (ρ : Blk r) (b : LTm L (X ⊗t A) B) {R : Set} (d : R) (rt : R → Tm L (X ⊗t A) One B)
+             → rt d ≡ r → ∀ (cap : LTm L C₁ X) (t : LTm L C₂ A) (sp : LTm L Cin (C₁ ⊗t C₂)) c
+         → Lᶜ δ (orBody rs b (just d) rt ∘l (cap ⊗l t) ∘l sp) tt c ≈ Lᶜ δ (apω {E = One} {g = act} ∘l ((readClo rs G.pure r ρ ∘l cap) ⊗l t) ∘l sp) tt c
+  βreadC {X = X} {A} {B} r ρ b d rt refl cap t sp c =
+    ≈-trans (bind-assoc _ _ _) (≈-trans (>>=-cong ≈-refl (λ { (c1 , c2) → inner c1 c2 })) (≈-sym (bind-assoc _ _ _)))
+    where
+      inner : ∀ c1 c2 → (Lᶜ δ (cap ⊗l t) tt (c1 , c2) >>=∞ Lᶜ δ (orBody rs b (just d) rt) tt)
+                        ≈ (Lᶜ δ ((readClo rs G.pure r ρ ∘l cap) ⊗l t) tt (c1 , c2) >>=∞ Lᶜ δ (apω {E = One} {g = act} {A} {B}) tt)
+      inner c1 c2 = ≈-trans (bindPair (Lᶜ δ cap tt c1) (Lᶜ δ t tt c2) (Lᶜ δ (orBody rs b (just d) rt) tt))
+                     (≈-trans (>>=-cong ≈-refl (λ x → >>=-cong ≈-refl (λ a → orJ b d rt x a)))
+                     (≈-sym (≈-trans (bindPair (Lᶜ δ cap tt c1 >>=∞ Lᶜ δ (readClo rs G.pure r ρ) tt) (Lᶜ δ t tt c2) (Lᶜ δ (apω {E = One} {g = act} {A} {B}) tt))
+                              (≈-trans (bind-assoc _ _ _)
+                                (>>=-cong ≈-refl (λ x → ≈-trans ret-bind (>>=-cong ≈-refl (λ a →
+                                  ≈-sym (blk-coh δ (k-∘ (k-∘ k-lul (k-⊗ k-drop k-id)) (k-∘ (k-lend ρ) k-ρ⁻)) x a)))))))))
+
+  βreadB : ∀ {Cin C₂ X A B} (r : Tm L (X ⊗t A) One B) (ρ : Blk r) (b : LTm L (X ⊗t A) B) {R : Set} (d : R) (rt : R → Tm L (X ⊗t A) One B)
+             → rt d ≡ r → ∀ (t : LTm L C₂ A) (sp : LTm L Cin (X ⊗t C₂)) c
+         → Lᶜ δ (orBody rs b (just d) rt ∘l (lid ⊗l t) ∘l sp) tt c ≈ Lᶜ δ (apω {E = One} {g = act} ∘l ((readClo rs G.pure r ρ) ⊗l t) ∘l sp) tt c
+  βreadB {X = X} {A} {B} r ρ b d rt refl t sp c =
+    ≈-trans (bind-assoc _ _ _) (≈-trans (>>=-cong ≈-refl (λ { (c1 , c2) → inner c1 c2 })) (≈-sym (bind-assoc _ _ _)))
+    where
+      inner : ∀ c1 c2 → (Lᶜ δ (lid {A = X} ⊗l t) tt (c1 , c2) >>=∞ Lᶜ δ (orBody rs b (just d) rt) tt)
+                        ≈ (Lᶜ δ ((readClo rs G.pure r ρ) ⊗l t) tt (c1 , c2) >>=∞ Lᶜ δ (apω {E = One} {g = act} {A} {B}) tt)
+      inner c1 c2 = ≈-trans (≈-trans (bindPair (return∞ c1) (Lᶜ δ t tt c2) (Lᶜ δ (orBody rs b (just d) rt) tt)) ret-bind)
+                     (≈-trans (>>=-cong ≈-refl (λ a → orJ b d rt c1 a))
+                     (≈-sym (≈-trans (≈-trans (bindPair (Lᶜ δ (readClo rs G.pure r ρ) tt c1) (Lᶜ δ t tt c2) (Lᶜ δ (apω {E = One} {g = act} {A} {B}) tt)) ret-bind)
+                              (>>=-cong ≈-refl (λ a → ≈-sym (blk-coh δ (k-∘ (k-∘ k-lul (k-⊗ k-drop k-id)) (k-∘ (k-lend ρ) k-ρ⁻)) c1 a))))))
+
+  -- a `lamOr` lambda: by the body it chose
+  βOrC : ∀ {Cin C₁ C₂ X A B} {R : Set} (b : LTm L (X ⊗t A) B) (β : Blk b) (md : Maybe R) (rt : R → Tm L (X ⊗t A) One B) (kt : ∀ d → Blk (rt d))
+           (cap : LTm L C₁ X) (t : LTm L C₂ A) (sp : LTm L Cin (C₁ ⊗t C₂)) c
+       → Lᶜ δ (orBody rs b md rt ∘l (cap ⊗l t) ∘l sp) tt c ≈ Lᶜ δ (apω {E = One} {g = act} ∘l ((lamOr rs G.pure b β md rt kt ∘l cap) ⊗l t) ∘l sp) tt c
+  βOrC b β nothing  rt kt cap t sp c = βcloC b β cap t sp c
+  βOrC b β (just d) rt kt cap t sp c = βreadC (rt d) (kt d) b d rt refl cap t sp c
+
+  βOrB : ∀ {Cin C₂ X A B} {R : Set} (b : LTm L (X ⊗t A) B) (β : Blk b) (md : Maybe R) (rt : R → Tm L (X ⊗t A) One B) (kt : ∀ d → Blk (rt d))
+           (t : LTm L C₂ A) (sp : LTm L Cin (X ⊗t C₂)) c
+       → Lᶜ δ (orBody rs b md rt ∘l (lid ⊗l t) ∘l sp) tt c ≈ Lᶜ δ (apω {E = One} {g = act} ∘l ((lamOr rs G.pure b β md rt kt) ⊗l t) ∘l sp) tt c
+  βOrB b β nothing  rt kt t sp c = βcloB b β t sp c
+  βOrB b β (just d) rt kt t sp c = βreadB (rt d) (kt d) b d rt refl t sp c
+
+  -- a linked lambda (no captures: the empty context's use is empty)
+  closedβ : ∀ {m Cin C₁ C₂ A B} (P : PUse {m} SC.∅) {lb : LTm L (Co⁺ SC.∅ P ⊗t A) B} {K : LTm L (Co⁺ SC.∅ P) (Fn many act A B)}
+              (t : LTm L C₂ A) (sp : LTm L Cin (C₁ ⊗t C₂)) c
+          → (∀ (cap : LTm L C₁ (Co⁺ SC.∅ P)) {Cin′} (sp′ : LTm L Cin′ (C₁ ⊗t C₂)) c′ → Lᶜ δ (lb ∘l (cap ⊗l t) ∘l sp′) tt c′ ≈ Lᶜ δ (apω {E = One} {g = act} ∘l ((K ∘l cap) ⊗l t) ∘l sp′) tt c′)
+          → Lᶜ δ (atEmpty⊗ rs P lb ∘l (drop ⊗l t) ∘l sp) tt c ≈ Lᶜ δ (apω {E = One} {g = act} ∘l ((atEmpty rs P K ∘l drop) ⊗l t) ∘l sp) tt c
+  closedβ [] t sp c h = h drop sp c
+
+  -- ★ D522 (β): by the lambda's binder, its body and its closure as `Lq` builds them
+  βLC : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A B : Ty m} {f : Expr Γ Ψ (A ⇒[ G.mk-kind G.Many G.pure ] B)} {Cin C₁ C₂}
+          (l : BL f) (cap : LTm L C₁ (Co⁺ Γ (pu f))) (t : LTm L C₂ (ty A)) (sp : LTm L Cin (C₁ ⊗t C₂)) c
+      → Lᶜ δ (lamB rs l ∘l (cap ⊗l t) ∘l sp) tt c ≈ Lᶜ δ (apω {E = One} {g = act} ∘l ((Lq rs f ∘l cap) ⊗l t) ∘l sp) tt c
+  βLC {Γ = Γ} l@(bl-lam {q' = G.Zero} p e) cap t sp c = βcloC (lamB rs {Γ = Γ} l) (k-lamB rs {Γ = Γ} l) cap t sp c
+  βLC (bl-lam {q' = G.One} p e)  cap t sp c = βOrC _ _ (rdl? (tlP (pu e)) e) _ _ cap t sp c
+  βLC (bl-lam {q' = G.Many} p e) cap t sp c = βOrC _ _ (rdl? (tlP (pu e)) e) _ _ cap t sp c
+
+  βLB : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A B : Ty m} {f : Expr Γ Ψ (A ⇒[ G.mk-kind G.Many G.pure ] B)} {Cin C₂}
+          (l : BL f) (t : LTm L C₂ (ty A)) (sp : LTm L Cin (Co⁺ Γ (pu f) ⊗t C₂)) c
+      → Lᶜ δ (lamB rs l ∘l (lid ⊗l t) ∘l sp) tt c ≈ Lᶜ δ (apω {E = One} {g = act} ∘l (Lq rs f ⊗l t) ∘l sp) tt c
+  βLB {Γ = Γ} l@(bl-lam {q' = G.Zero} p e) t sp c = βcloB (lamB rs {Γ = Γ} l) (k-lamB rs {Γ = Γ} l) t sp c
+  βLB (bl-lam {q' = G.One} p e)  t sp c = βOrB _ _ (rdl? (tlP (pu e)) e) _ _ t sp c
+  βLB (bl-lam {q' = G.Many} p e) t sp c = βOrB _ _ (rdl? (tlP (pu e)) e) _ _ t sp c
+
   -- ★ D522: a label called directly means its reference's closure applied: both sides
   -- reassociate to the split, then the argument, then the label's call (`ret-bind` past the
   -- reference's closure, its owned call, `blk-coh` its block back to `callM ∘ dropl`)
@@ -1271,6 +1374,14 @@ module Main {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : IRT
   armOk f nothing r = armOk-all f (Lq-ok f r)
   armOk {Γ = Γ} {π = π} _ (just (arm-map (pjl p))) r = armOk-map {Γ = Γ} {π = π} p
   armOk _ (just (arm-comp h (pjl p))) (rh , _) = armOk-comp h p (Lq-ok h rh)
+  ok-appD : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m}
+              (f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)) (x : Expr Γ Ψ₂ A) (c : Maybe (CD f))
+          → Refs (λ _ _ → ⊤) RefOK RefOK f → Refs (λ _ _ → ⊤) RefOK RefOK x
+          → RelU (agree (app {q = G.Many} f x)) (appD rs {Γ = Γ} f x c) (elaborate am (app f x))
+  ok-appβ : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m}
+              (f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)) (x : Expr Γ Ψ₂ A) (c : Maybe (BL f))
+          → Refs (λ _ _ → ⊤) RefOK RefOK f → Refs (λ _ _ → ⊤) RefOK RefOK x
+          → RelU (agree (app {q = G.Many} f x)) (appβ rs {Γ = Γ} f x c) (elaborate am (app f x))
   ok-appC : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m}
               (f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)) (x : Expr Γ Ψ₂ A) (c : Maybe (CL f))
           → Refs (λ _ _ → ⊤) RefOK RefOK f → Refs (λ _ _ → ⊤) RefOK RefOK x
@@ -1325,7 +1436,7 @@ module Main {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : IRT
   Lq-ok (ana wf c) r = ok-ana wf c (Lq-ok c r)
   Lq-ok (loop round) r = ok-loop round (Lq-ok round r)
 
-  ok-appL {Γ = Γ} f x nothing rf rx = ok-appC {Γ = Γ} f x (cl? f) rf rx
+  ok-appL {Γ = Γ} f x nothing rf rx = ok-appD {Γ = Γ} f x (cd? f) rf rx
   ok-appL {Γ = Γ} (copair' f g) x (just (cp i j)) (rf , rg) rx =
     rel-appB {Γ = Γ} f g x i j (Lq-ok f rf) (Lq-ok g rg) (Lq-ok x rx)
   -- ★ D522: a definition called directly: the closure applied (`appS-U`), the same meaning
@@ -1342,5 +1453,24 @@ module Main {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : IRT
     in mkRelG λ {c} w → ≈-≈R (≈-trans (directGenC {Cin = Co⁺ Γ (pu f +ᵖ pu x)} {C₁ = Co⁺ Γ (pu f)} {C₂ = Co⁺ Γ (pu x)} name {A′ = A′} {B′ = B′} π′ e (Lq rs x) (split⁺ Γ (pu f) (pu x)) c)
                                         (≡→≈ (cong (λ (q : LTm L (Co⁺ Γ (pu f)) (ty (A ⇒[ G.mk-kind G.Many G.pure ] B))) → Lᶜ δ (apω {E = One} {g = act} ∘l (q ⊗l Lq rs x) ∘l split⁺ Γ (pu f) (pu x)) tt c) (sym lq≡))))
                              (relGOf r w)
-  ok-appC {Γ = Γ} f x nothing rf rx =
+  ok-appC {Γ = Γ} {A = A} {B} f x (just (cl-coeC name {A′} {B′} {π′} p vf deq)) rf rx =
+    let r = appS-U {Γ = Γ} f x (Lq-ok f rf) (Lq-ok x rx)
+        e = cong ⟪_⟫ (erase-eq p vf)
+        lq≡ = cong (λ d → coeR {Z = Co⁺ Γ (pu f)} p d (Lq rs (closure {Γ = Γ} {A = A′ ⇒[ G.mk-kind G.Many π′ ] B′} name))) deq
+    in mkRelG λ {c} w → ≈-≈R (≈-trans (directGenC {Cin = Co⁺ Γ (pu f +ᵖ pu x)} {C₁ = Co⁺ Γ (pu f)} {C₂ = Co⁺ Γ (pu x)} name {A′ = A′} {B′ = B′} π′ e (Lq rs x) (split⁺ Γ (pu f) (pu x)) c)
+                                        (≡→≈ (cong (λ (q : LTm L (Co⁺ Γ (pu f)) (ty (A ⇒[ G.mk-kind G.Many G.pure ] B))) → Lᶜ δ (apω {E = One} {g = act} ∘l (q ⊗l Lq rs x) ∘l split⁺ Γ (pu f) (pu x)) tt c) (sym lq≡))))
+                             (relGOf r w)
+  ok-appC {Γ = Γ} f x nothing rf rx = ok-appβ {Γ = Γ} f x (bl? f) rf rx
+
+  -- ★ D522: a linked definition's closed lambda, β (its closure applied, `appS-U`, the same meaning)
+  ok-appD {Γ = Γ} f x (just (cd-β {e = e} l)) rf rx =
+    let r = appS-U {Γ = Γ} f x (Lq-ok f rf) (Lq-ok x rx)
+    in mkRelG λ {c} w → ≈-≈R (closedβ (pu e) (Lq rs x) (split⁺ Γ (pu f) (pu x)) c (λ cap sp′ c′ → βLC l cap (Lq rs x) sp′ c′)) (relGOf r w)
+  ok-appD {Γ = Γ} f x nothing rf rx = ok-appC {Γ = Γ} f x (cl? f) rf rx
+
+  -- ★ D522: a lambda applied, β
+  ok-appβ {Γ = Γ} f x (just l) rf rx =
+    let r = appS-U {Γ = Γ} f x (Lq-ok f rf) (Lq-ok x rx)
+    in mkRelG λ {c} w → ≈-≈R (βLB l (Lq rs x) (split⁺ Γ (pu f) (pu x)) c) (relGOf r w)
+  ok-appβ {Γ = Γ} f x nothing rf rx =
     rel-appR {Γ = Γ} f x (pth? f) (rdx? (pu f) (pu x) x) (Lq-ok f rf) (Lq-ok x rx)

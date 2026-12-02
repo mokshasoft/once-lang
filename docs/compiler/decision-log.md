@@ -26483,3 +26483,15 @@ applied fold of a path (`Rd`: the lent environment narrowed to the path's view, 
 lent beside it, `μ ⊗ E`, the lent fold) — no lent entry and no `bcall`, which remain for imported definitions.
 (d) The per-element cost of `bench/cata` is the fold's own machinery (the algebra applied through its closure's
 code word, the case's arms through theirs), which is S3's codegen.
+
+**D522, β as built (2026-12-02).** A lambda applied at once is compiled as its body, with no closure built:
+`FromExpr.BL` (`bl-lam`) and `appβ` (`lamB`: the body `Lq` puts in the closure, or the read body `orBody` when
+the lambda's captures are only read, `readClo`'s choice); a linked definition, `app (closed (lam e)) x`, by `CD`
+(`cd-β`) and `appD` (the body at the empty context, `atEmpty⊗`). Dispatch: `appD` → `appC` (direct call) → `appβ`
+→ `appR`. Proofs: `FromExprMain.βcloC`/`βcloB`/`βreadC`/`βreadB` (a closure applied means its body, by
+`blk-coh`; a read body is the lend, the read, the drop), `βLC`/`βLB` by the binder's use, `closedβ`; `ok-appD`,
+`ok-appβ` rewrite the closure application's meaning (`appS-U`). ExprOps `ok-appD`/`ok-appβ`/`ok-lamB`, LinearCF
+`cf-appD`/`cf-appβ`/`cf-lamB` (a lambda is not a path: `blNoPth`, so β's split is the application's). Measured
+on `bench/cata`: the list rows 4–13 % fewer instructions (`list-drop` owned 28.8x → 24.9x `c-rec`, `list-filter`
+32.8x → 28.4x), the tree rows that call a helper per node 4–7 % (`tree-height`, `tree-prune`), the others
+unchanged (no helper per node). Next: the applied fold `app (closed (cata alg)) x` (c above).

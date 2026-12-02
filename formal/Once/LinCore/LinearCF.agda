@@ -363,8 +363,26 @@ module _ (lc : LTy → Bool) {L : Cx} where
     cf-atEmpty : ∀ {m B} (P : PUse {m} SC.∅) {t : LTm L _ B} → CF lc t → CF lc (atEmpty rs P t)
     cf-atEmpty [] c = c
 
+    -- ★ D522: β's body copies what its lambda's closure copies
+    cf-atEmpty⊗ : ∀ {m A B} (P : PUse {m} SC.∅) {t : LTm L _ B} → CF lc t → CF lc (atEmpty⊗ rs {A = A} P t)
+    cf-atEmpty⊗ [] c = c
+
+    cf-orBody : ∀ {R : Set} {X A B} (π : G.Purity) {b : LTm L (X ⊗t A) B} {β : Blk b} (md : Maybe R)
+                {rt : R → Tm L (X ⊗t A) One B} {kt : ∀ d → Blk (rt d)} → CF lc (lamOr rs π b β md rt kt) → CF lc (orBody rs b md rt)
+    cf-orBody π nothing  c = proj₁ c
+    cf-orBody π (just d) c = tt , ((tt , tt) , c)
+
     cf-pathRd : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} {e : Expr Γ Ψ A} (d : Pth e) → CF lc (pathRd rs {Γ = Γ} d)
     cf-pathRd {Γ = Γ} d = cf-mv lc (navR {d = false} (pcOf d)) , cf-mv lc (vatR {d = false} {Γ = Γ} (pvar d) (plug (pcOf d)))
+
+    -- ★ D522: a lambda is not a path, so β's split is the application's own
+    blNoPth : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A B : Ty m} {f : Expr Γ Ψ (A ⇒[ G.mk-kind G.Many G.pure ] B)} → BL f → pth? f ≡ nothing
+    blNoPth (bl-lam p e) = refl
+
+    noPathSplit : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)) (x : Expr Γ Ψ₂ A)
+                → pth? f ≡ nothing → appSite lc f x nothing ≡ [] → splitSiteP "the function and the argument of an application" (pu f) (pu x) ≡ []
+    noPathSplit f x e s =
+      Relation.Binary.PropositionalEquality.subst (λ m → (if isJust m ∧ isJust (rdx? (pu f) (pu x) x) then [] else splitSiteP "the function and the argument of an application" (pu f) (pu x)) ≡ []) e s
 
     cf-appS : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)) (x : Expr Γ Ψ₂ A) {k}
             → CF lc (Lq rs f) → CF lc (Lq rs x) → splitSiteP k (pu f) (pu x) ≡ [] → CF lc (appS rs {Γ = Γ} f x)
@@ -411,6 +429,12 @@ module _ (lc : LTy → Bool) {L : Cx} where
     cf-forkS {A = A} f g (just (arm-comp h (pjl p))) (just (arm-comp k (pjl q))) t {E} = cf-splitP {E = E} p q t
 
     cf-Lq : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} (e : Expr Γ Ψ A) → sites lc e ≡ [] → CF lc (Lq rs e)
+    cf-appD : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)) (x : Expr Γ Ψ₂ A)
+              (c : Maybe (CD f)) → sitesFn lc f nothing ≡ [] → sites lc x ≡ [] → appSite lc f x nothing ≡ [] → CF lc (appD rs {Γ = Γ} f x c)
+    cf-appβ : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)) (x : Expr Γ Ψ₂ A)
+              (c : Maybe (BL f)) → sitesFn lc f nothing ≡ [] → sites lc x ≡ [] → appSite lc f x nothing ≡ [] → CF lc (appβ rs {Γ = Γ} f x c)
+    cf-lamB : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A B : Ty m} {f : Expr Γ Ψ (A ⇒[ G.mk-kind G.Many G.pure ] B)}
+              (l : BL f) → sites lc f ≡ [] → CF lc (lamB rs {Γ = Γ} l)
     cf-appC : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)) (x : Expr Γ Ψ₂ A)
               (c : Maybe (CL f)) → sitesFn lc f nothing ≡ [] → sites lc x ≡ [] → appSite lc f x nothing ≡ [] → CF lc (appC rs {Γ = Γ} f x c)
     cf-appL : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)) (x : Expr Γ Ψ₂ A)
@@ -439,7 +463,7 @@ module _ (lc : LTy → Bool) {L : Cx} where
     cf-armOf {Γ = Γ} (comp' h g) (just (arm-comp h (pjl p))) s =
       (cf-Lq h (proj₁ (++-[] (sites lc h) s)) , cf-mv lc (weakR {d = false} {Γ = Γ} (⊑ᵖ-+ˡ (pu h) (pu g)))) , tt
 
-    cf-appL {Γ = Γ} f x nothing sf sx sa = cf-appC {Γ = Γ} f x (cl? f) sf sx sa
+    cf-appL {Γ = Γ} f x nothing sf sx sa = cf-appD {Γ = Γ} f x (cd? f) sf sx sa
     cf-appL {Γ = Γ} (copair' f g) x (just (cp _ _)) sf sx sa =
       ((tt , ((cf-Lq f (proj₁ (++-[] (sites lc f) sf)) , cf-mv lc (weakR {d = false} {Γ = Γ} (⊑ᵖ-+ˡ (pu f) (pu g)))) , tt))
       , (tt , ((cf-Lq g (proj₂ (++-[] (sites lc f) sf)) , cf-mv lc (weakR {d = false} {Γ = Γ} (⊑ᵖ-+ʳ (pu f) (pu g)))) , tt)))
@@ -452,8 +476,24 @@ module _ (lc : LTy → Bool) {L : Cx} where
     cf-appC {Γ = Γ} {A = A} {B} f x (just (cl-coe name {A′} {B′} {π′} p vf _)) sf sx sa =
       cf-fnCast (cong ⟪_⟫ (erase-eq p vf)) (cf-callM (rs (bare name) ⌊ A′ ⌋ ⌊ B′ ⌋ (grade π′)))
       , (tt , ((tt , cf-Lq x sx) , proj₂ (proj₂ (cf-appS {Γ = Γ} f x (cf-Lq f sf) (cf-Lq x sx) sa))))
-    cf-appC {Γ = Γ} f x nothing sf sx sa =
+    cf-appC {Γ = Γ} {A = A} {B} f x (just (cl-coeC name {A′} {B′} {π′} p vf _)) sf sx sa =
+      cf-fnCast (cong ⟪_⟫ (erase-eq p vf)) (cf-callM (rs (bare name) ⌊ A′ ⌋ ⌊ B′ ⌋ (grade π′)))
+      , (tt , ((tt , cf-Lq x sx) , proj₂ (proj₂ (cf-appS {Γ = Γ} f x (cf-Lq f sf) (cf-Lq x sx) sa))))
+    cf-appC {Γ = Γ} f x nothing sf sx sa = cf-appβ {Γ = Γ} f x (bl? f) sf sx sa
+
+    -- ★ D522: a linked definition's closed lambda, β; a lambda, β
+    cf-appD {Γ = Γ} f x (just (cd-β {e = e} l)) sf sx sa =
+      cf-atEmpty⊗ (pu e) (cf-lamB l sf) , ((tt , cf-Lq x sx) , proj₂ (proj₂ (cf-appS {Γ = Γ} f x (cf-Lq f sf) (cf-Lq x sx) (noPathSplit f x refl sa))))
+    cf-appD {Γ = Γ} f x nothing sf sx sa = cf-appC {Γ = Γ} f x (cl? f) sf sx sa
+
+    cf-appβ {Γ = Γ} f x (just l) sf sx sa =
+      cf-lamB l sf , ((tt , cf-Lq x sx) , proj₂ (proj₂ (cf-appS {Γ = Γ} f x (cf-Lq f sf) (cf-Lq x sx) (noPathSplit f x (blNoPth l) sa))))
+    cf-appβ {Γ = Γ} f x nothing sf sx sa =
       cf-appR {Γ = Γ} f x (pth? f) (rdx? (pu f) (pu x) x) (rdx-flat (pu f) (pu x) x) (cf-Lq f sf) (cf-Lq x sx) sa
+
+    cf-lamB (bl-lam {q' = G.Zero} p e) s = proj₁ (cf-Lq (lam {π = G.pure} G.Many p e) s)
+    cf-lamB (bl-lam {q' = G.One} p e)  s = cf-orBody G.pure (rdl? (tlP (pu e)) e) (cf-Lq (lam {π = G.pure} G.Many p e) s)
+    cf-lamB (bl-lam {q' = G.Many} p e) s = cf-orBody G.pure (rdl? (tlP (pu e)) e) (cf-Lq (lam {π = G.pure} G.Many p e) s)
 
     cf-Lq {Γ = Γ} (var i) s = cf-mv lc (vatR {d = false} {Γ = Γ} i whole)
     cf-Lq {Γ = Γ} (lam {q' = G.Zero} G.Zero _ e) s =
