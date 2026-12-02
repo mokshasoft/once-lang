@@ -27,6 +27,12 @@
 #         started taking memory (our own growth is check.sh's cgroup's job);
 #   * exits with CMD's exit code once CMD finishes without being stopped.
 #
+# The SETTLE wait guards RESTARTS (after a stop memory may be free only for a
+# moment) and starts beside a foreign agda (its gaps).  The FIRST start with
+# no foreign agda starts at once: a module-by-module sweep paid 60 s per
+# module for nothing (2026-12-02: ~65 s wall per 5 s check, a 173-module
+# sweep 3 h instead of ~1).
+#
 # After a stop while sharing, a restart beside a foreign agda waits twice
 # as long as the last one (SETTLE, 2·SETTLE, … up to 600 s): the other
 # check is evidently big, and re-running into it again costs both of us.
@@ -118,7 +124,10 @@ while :; do
   clear_since=
   while :; do
     f=$(foreign_agda ""); a=$(avail_mb)
-    if [ -z "$f" ]; then backoff="$SETTLE"; need="$SETTLE"; bar="$START_MB"
+    if [ -z "$f" ]; then backoff="$SETTLE"; bar="$START_MB"
+      # the FIRST start on an idle machine settles nothing: memory free now
+      # is free, and a later squeeze is the running phase's STOP_MB stop
+      if [ "$run" = 0 ]; then need=0; else need="$SETTLE"; fi
     else need="$backoff"; bar="$SHARE_START_MB"; fi
     if { { [ "$SHARE" = 1 ] && [ "$idle_only" = 0 ]; } || [ -z "$f" ]; } && [ "$a" -ge "$bar" ]; then
       now=$(date +%s); clear_since=${clear_since:-$now}
