@@ -26523,3 +26523,24 @@ and the argument in its check-mode `coerce (μ F <: μ F)`. Both are read throug
 folds 11–12 % fewer instructions (`list-sum` 50.8x → 44.7x `c-rec`, `list-general` 36.3x → 32.2x, `tree-sum`
 12.4x → 11.0x, `tree-height`, `tree-general`); the borrowed rows whose fold builds a structure read by
 another (`map`, `filter`, `drop`, …) unchanged: their read is not at the top of a pair or a scrutinee yet.
+
+**D522 (A1), a pair reads either component in place (2026-12-02; unattended, for the user's review — the user:
+"pass purity on if needed to reach performance").** A pair whose first component is not a read but whose second is
+a PURE read reads the second first, over the lent context, then the first owns it: `FromExpr.PairRd`
+(`pr-fst` | `pr-snd`), `pairRd?`, `pairL`'s `pr-snd` = `(Lq a ⊗l lid) ∘l scrutA {Φ = pu a} b (just d)`; Linear's
+pair site reads the same choice. Principle: a pure computation is central (D250, `Metatheory.Freyd`:
+`central-pure`), so the read commutes with the first component. Purity at the IR: the value domain is
+grade-blind (`⟦_⟧ᴰᴵ` of an arrow is `_ → T∞ _` at every grade), so a closure from the context does not carry its
+purity; a read is pure by its SHAPE (`PRd`: paths, literals, arithmetic, pairs, conversions, a linked fold whose
+algebra evaluates at once) — `rd-app` (a context closure called) is excluded. The general answer — an effect-
+soundness invariant on context values of pure arrow type — is the later generalization; the per-construct lemmas
+here are its cases. Choices: (1) one concept "evaluates at once" (`Im`/`ImF`, D481), widened (literals, `num`,
+`unit`, pairs, projections, injections; `ImF`: void-free coercions, `copair'`) instead of a second view — which
+also widens `cp?` (more case combinators compile as branches). (2) The second component only when the first is
+not a read (the first keeps D477's order). Proofs: `FromExprLaws.ret-inv` (a run related to a value is one),
+`rel-pairRU`; `FoldNow` (an IR fold whose algebra returns at once does: `seqE`, `cataE`, `algNow`, by
+`sem-cata-rel`); `FromExprMain` `pi-num`, `pf-copair`, `pf-cata`, `rdPI`, `foldPF`, `faPI`, `im-I`/`imf-I`
+cases, `rel-pairLq`'s `pr-snd`; ExprOps `ok-pairL`, LinearCF `cf-pairL` (`PFlat`, `pair-flat`). Measured: no change on `bench/cata` — traced: the folds' algebras are `copair'` of linked definitions
+(`coerce (closure name)`), applied through the call environment, which the bridge's proof takes as arbitrary; so
+`PRd` refuses them. Next for A1 (A1b): effect soundness from the Spec's graded meaning (D-entry "the mathematical
+definition of pureness": `M pure X = X`), a premise on the call environment discharged where the table is built.

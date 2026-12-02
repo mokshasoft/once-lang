@@ -146,7 +146,7 @@ import Data.Fin
 open import Once.LinCore.FromExpr fmt
   using (weakR; splitR; vatR; navR; bindR; eraseR; eraseL⁺; navC; lvNav; pthS; pvar; pcOf; pathRd; pathPU; pu; agree; mpath?;
          apω; dist; cast; appS; bind0; atEmpty; Lfst; Lsnd; Lmorph;
-         Pth; p-var; p-fst; p-snd; p-mfst; p-msnd; Rd; rd-path; rd-int; rd-float; rd-num; rd-pair; rd-coe; rd-app; rd-fold; fdc; fdc-coe; fc; fa-path; fa-coe; FDC; foldOf; coeRd; rdw?; rdx?; pth?; Rp; Rt; lentS; scrutL; pairL; scrutA; appL; appR; cp?; CP; cp;
+         Pth; p-var; p-fst; p-snd; p-mfst; p-msnd; Rd; rd-path; rd-int; rd-float; rd-num; rd-pair; rd-coe; rd-app; rd-fold; fdc; fdc-coe; fc; fa-path; fa-coe; FDC; foldOf; PairRd; pr-fst; pr-snd; pairRd?; coeRd; rdw?; rdx?; pth?; Rp; Rt; lentS; scrutL; pairL; scrutA; appL; appR; cp?; CP; cp;
          IsPj; pj-id; pj-fst; pj-snd; PjL; pjl; Arm; arm-map; arm-comp; arm?; splitP; ArmD; armOf)
 open import Once.LinCore.PathUse
   using (LU; whole; onlyL; onlyR; bothLR; _⊑ₗ_; ⊑w; ⊑L; ⊑LB; ⊑R; ⊑RB; ⊑B; PUse; []; _∷_; _+ᵖ_; ⊑none; ⊑just; _⊑ᵖ_;
@@ -424,10 +424,13 @@ module Ops (Σι : ISig) where
     ok-scrutL {Γ = Γ} {Φ = Φ} s nothing  r = (tt , ok-Lq s r) , (tt , ok-rt (splitR Γ (pu s) Φ))
     ok-scrutL {Γ = Γ} {Φ = Φ} s (just d) r = ok-lentS {Γ = Γ} {Φ = Φ} {s = s} d r
 
-    ok-pairL : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (a : S.Expr Γ Ψ₁ A) (b : S.Expr Γ Ψ₂ B) (d : Maybe (Rd a))
+    ok-scrutA : ∀ {m n} {Γ : Ctx m n} {Φ : PUse Γ} {Ψs : Usage n} {S : Ty m} (s : S.Expr Γ Ψs S) (d : Maybe (Rd s))
+              → DRefs s → OK Dc (scrutA rs {Γ = Γ} {Φ = Φ} s d)
+    ok-pairL : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (a : S.Expr Γ Ψ₁ A) (b : S.Expr Γ Ψ₂ B) (d : Maybe (PairRd a b))
              → DRefs a → DRefs b → OK Dc (pairL rs {Γ = Γ} a b d)
     ok-pairL {Γ = Γ} a b nothing  ra rb = (ok-Lq a ra , ok-Lq b rb) , ok-rt (splitR Γ (pu a) (pu b))
-    ok-pairL {Γ = Γ} a b (just d) ra rb = (tt , ok-Lq b rb) , (tt , ok-lentS {Γ = Γ} {Φ = pu b} {s = a} d ra)
+    ok-pairL {Γ = Γ} a b (just (pr-fst d)) ra rb = (tt , ok-Lq b rb) , (tt , ok-lentS {Γ = Γ} {Φ = pu b} {s = a} d ra)
+    ok-pairL {Γ = Γ} a b (just (pr-snd d p)) ra rb = (ok-Lq a ra , tt) , ok-scrutA {Γ = Γ} {Φ = pu a} b (just d) rb
 
     -- ★ D494: a fork's routing runs no op
     ok-splitP : ∀ {m E} {A Af Ag : Ty m} {pf : Map A Af} {pg : Map A Ag} (p : IsPj pf) (q : IsPj pg)
@@ -476,8 +479,6 @@ module Ops (Σι : ISig) where
     ok-Lmorph mp x nothing  (rm , rx) = ok-mapT mp rm , ok-Lq x rx
 
     -- D481 B1: an argument as a scrutinee, and an application at `Many` (a branch where `appL` makes one)
-    ok-scrutA : ∀ {m n} {Γ : Ctx m n} {Φ : PUse Γ} {Ψs : Usage n} {S : Ty m} (s : S.Expr Γ Ψs S) (d : Maybe (Rd s))
-              → DRefs s → OK Dc (scrutA rs {Γ = Γ} {Φ = Φ} s d)
     ok-scrutA {Γ = Γ} {Φ} s nothing  r = (tt , ok-Lq s r) , ok-rt (splitR Γ Φ (pu s))
     ok-scrutA {Γ = Γ} {Φ} s (just d) r =
       (ok-rt (weakR {d = false} {Γ = Γ} (⊑ᵖ-+ˡ Φ (pu s))) , tt) , (ok-Rt d (⊑ᵖ-+ʳ Φ (pu s)) r , tt)
@@ -516,7 +517,7 @@ module Ops (Σι : ISig) where
       ok-clo ((_ , ((ok-Lq f rf , ok-Lq x rx) , ok-rt (splitR Γ (pu f) (pu x)))) , tt)
     ok-Lq {Γ = Γ} (S.effApp {q = G.Many} f x) (rf , rx) =
       ok-clo ((_ , ((ok-Lq f rf , ok-Lq x rx) , ok-rt (splitR Γ (pu f) (pu x)))) , tt)
-    ok-Lq {Γ = Γ} (S.pair a b) (ra , rb) = ok-pairL {Γ = Γ} a b (rdw? a) ra rb
+    ok-Lq {Γ = Γ} (S.pair a b) (ra , rb) = ok-pairL {Γ = Γ} a b (pairRd? a b) ra rb
     ok-Lq (S.fst' p) r = ok-Lfst p (pth? (S.fst' p)) r
     ok-Lq (S.snd' p) r = ok-Lsnd p (pth? (S.snd' p)) r
     ok-Lq (S.inl' a) r = tt , ok-Lq a r

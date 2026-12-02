@@ -45,7 +45,7 @@ open import Once.LinCore.Core fmt using (LTy; Fn; many; One; Nu)
 open import Once.LinCore.CopyFree fmt using (coCopies)
 open import Once.LinCore.FromIR fmt using (grade)
 open import Once.LinCore.FromExpr fmt
-  using (ty; flat?; rdl?; rdw?; rdx?; pth?; cp?; CP; cp; arm?; Arm; arm-map; arm-comp; PjL; pjl; IsPj; pj-id; pj-fst; pj-snd; pu; ovl?)
+  using (ty; flat?; rdl?; rdw?; pairRd?; rdx?; pth?; cp?; CP; cp; arm?; Arm; arm-map; arm-comp; PjL; pjl; IsPj; pj-id; pj-fst; pj-snd; pu; ovl?)
 open import Once.LinCore.PathUse using (PUse; []; _∷_; rt; tlP; _+ᵖ_)
 
 ------------------------------------------------------------------------
@@ -179,7 +179,7 @@ module _ (lc : LTy → Bool) where
     sites f ++ sites x ++ splitSiteP "the function and the argument of a suspended application" (pu f) (pu x)
     ++ cloSite (pu f +ᵖ pu x) G.One false (Fn many (grade π) One (ty B))
   sites (pair a b) =
-    sites a ++ sites b ++ (if isJust (rdw? a) then [] else splitSiteP "the two components of a pair" (pu a) (pu b))
+    sites a ++ sites b ++ (if isJust (pairRd? a b) then [] else splitSiteP "the two components of a pair" (pu a) (pu b))
   sites (fst' p) = sites p
   sites (snd' p) = sites p
   sites (inl' a) = sites a

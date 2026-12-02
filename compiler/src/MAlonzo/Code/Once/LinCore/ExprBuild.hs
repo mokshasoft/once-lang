@@ -591,7 +591,7 @@ d_val_1198 v0 v1 v2 v3 v4
                 (coe
                    MAlonzo.Code.Once.LinCore.FromExpr.du_pu_3818 (coe v6) (coe v2)
                    (coe v11)))
-             (MAlonzo.Code.Once.LinCore.FromExpr.d_Lq_5618
+             (MAlonzo.Code.Once.LinCore.FromExpr.d_Lq_6194
                 (coe v0) (coe v1) (coe v3) (coe (0 :: Integer)) (coe v5) (coe v6)
                 (coe v7) (coe v2) (coe v11))
              (coe
@@ -618,7 +618,7 @@ d_k'45'val_1222 v0 v1 v2 v3 v4
       MAlonzo.Code.Once.CompileSrc.C_src_38 v5 v6 v7 v9 v10 v11
         -> coe
              MAlonzo.Code.Once.LinCore.Core.C_k'45''8728'_1230
-             (MAlonzo.Code.Once.LinCore.FromExpr.d_Lq'45'blk_5632
+             (MAlonzo.Code.Once.LinCore.FromExpr.d_Lq'45'blk_6208
                 (coe v0) (coe v1) (coe v3) (coe (0 :: Integer)) (coe v5) (coe v6)
                 (coe v7) (coe v2) (coe v11))
              (coe

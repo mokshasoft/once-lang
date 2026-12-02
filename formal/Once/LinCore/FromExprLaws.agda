@@ -42,9 +42,11 @@ open import Once.Surface.Elaborate using (elaborate; projUsed; bindEnv; eraseCtx
 open import Once.Context using (⊑ᵘ-trans; ⊑ᵘ-*Many; ⊑ᵘ-+ʳ; ⊑ᵘ-+ˡ; ⊑ᵘ-refl)
 open import Once.Spec.Context using (zeroUsage; singleUse; _*ᵘ_; _+ᵘ_)
 open import Once.IR.Semantics.Iterative using (T∞; return∞)
+import Once.IR.Semantics.Trace as Tr
+open import Data.Sum using (_⊎_; inj₁)
 open import Relation.Binary.PropositionalEquality using (trans)
 open import Once.LinCore.Bridge fmt ans using (W)
-open import Once.LinCore.Bisim fmt ans using (_≈_; ≈-refl; ≈-trans; ≈-sym; ret-bind; bind-assoc; bind-return; ≈-blk; >>=-cong; _≈[_]_; ret≈R; >>=-congR; ≈-≈R; ≈R-≈)
+open import Once.LinCore.Bisim fmt ans using (Bl; ≈ret; BlR; ≈retR; module _≈_; module _≈[_]_; _≈_; ≈-refl; ≈-trans; ≈-sym; ret-bind; bind-assoc; bind-return; ≈-blk; >>=-cong; _≈[_]_; ret≈R; >>=-congR; ≈-≈R; ≈R-≈)
 import Once.IR as M
 open import Once.LinCore.NbEPLinCore fmt ans
 open Sem using (Lᶜ)
@@ -348,6 +350,36 @@ module Laws {L : Cx} (rs : Rs L) (δ : Env L) (ρ : CallEnv) (am : M.AllocMode) 
 
   -- ★ A PAIR WHOSE FIRST COMPONENT IS READ IN PLACE: the read over the lent
   -- context, then the second component on its share
+  -- ★ D522 (A1): a run related to a value is a value
+  retInvB : ∀ {X Y : Set} {R : X → Y → Set} {y : Y} (b : Tr.T (X ⊎ T∞ X)) → BlR R b (Tr.ret (inj₁ y))
+          → Σ X (λ x → (b ≡ Tr.ret (inj₁ x)) × R x y)
+  retInvB _ (≈retR {x = x} r) = x , (refl , r)
+
+  ≈-ofBlock : ∀ {X : Set} {m : T∞ X} {x : X} → block m ≡ Tr.ret (inj₁ x) → m ≈ return∞ x
+  _≈_.block≈ (≈-ofBlock {x = x} e) = Relation.Binary.PropositionalEquality.subst (λ b → Bl b (Tr.ret (inj₁ x))) (Relation.Binary.PropositionalEquality.sym e) ≈ret
+
+  ret-inv : ∀ {X Y : Set} {R : X → Y → Set} {m : T∞ X} {y : Y} → m ≈[ R ] return∞ y → Σ X (λ x → (m ≈ return∞ x) × R x y)
+  ret-inv {m = m} h = fst q , (≈-ofBlock (proj₁ (snd q)) , proj₂ (snd q))
+    where q = retInvB (block m) (_≈[_]_.blockR h)
+
+  -- ★ D522 (A1): A PAIR, ITS SECOND COMPONENT READ IN PLACE FIRST. The read returns at once
+  -- (its elaboration does: `hb`), so it commutes with the first component (D250): the IR's
+  -- first-then-second meets the core's read-then-first
+  rel-pairRU : ∀ {m n} {Γ : Ctx m n} {P Q : PUse Γ} {Σᵘ Ψ₁ Ψ₂ : Usage n} {A B : IRTy}
+                 (s : P ⊑ᵖ Q) (aP : Agree P Ψ₁) (aQ : Agree Q Σᵘ) (p₁ : Ψ₁ ⊑ᵘ Σᵘ) (p₂ : Ψ₂ ⊑ᵘ Σᵘ)
+                 {t : LTm L (Co⁺ Γ P) ⟪ A ⟫} {a′ : M.IR ⌊ ⟦ Γ ↾ Ψ₁ ⟧ᶜ ⌋ A}
+                 {r : Tm L (Co⁺ Γ Q) One ⟪ B ⟫} {b′ : M.IR ⌊ ⟦ Γ ↾ Ψ₂ ⟧ᶜ ⌋ B} {bv : ⟦ ⌊ ⟦ Γ ↾ Ψ₂ ⟧ᶜ ⌋ ⟧ᴰᴵ → ⟦ B ⟧ᴰᴵ}
+             → RelU aP t a′ → ReadU aQ p₂ r b′ → (∀ z → evalᴰ fmt ρ b′ z ≈ return∞ (bv z))
+             → RelU aQ ((t ⊗l lid) ∘l ((weak⁺ {L} {One} {Γ = Γ} s ⊗l lid) ∘l lend (bsnd r) ∘l ρl⁻))
+                       M.⟨ a′ M.∘ restrictEnv {Γ = Γ} am p₁ , b′ M.∘ restrictEnv {Γ = Γ} am p₂ ⟩
+  rel-pairRU {Γ = Γ} s aP aQ p₁ p₂ {t} {a′} {r} {b′} {bv} rt rd hb = mkRelG λ {x} {x′} w →
+    let q = ret-inv (≈R-≈ (rd w) (hb (rv {Γ = Γ} p₂ x′))) in
+    ≈-≈R (≈-trans (>>=-cong (≈-trans (lent-≈ {Γ = Γ} s r x) (≈-trans (>>=-cong (proj₁ (snd q)) (λ _ → ≈-refl)) ret-bind)) (λ _ → ≈-refl))
+                  (≈-trans ret-bind (>>=-cong ≈-refl (λ _ → ret-bind))))
+      (≈R-≈ (>>=-congR (relGOf rt (weak⁺-W {Γ = Γ} s aP aQ p₁ w)) (λ wa → ret≈R (wa , proj₂ (snd q))))
+            (≈-sym (>>=-cong (bind-pure (restrict-pure ρ am {Γ = Γ} p₁ x′))
+                             (λ _ → ≈-trans (>>=-cong (≈-trans (bind-pure (restrict-pure ρ am {Γ = Γ} p₂ x′)) (hb _)) (λ _ → ≈-refl)) ret-bind))))
+
   rel-pairLU : ∀ {m n} {Γ : Ctx m n} {P Q : PUse Γ} {Σᵘ Ψ₁ Ψ₂ : Usage n} {A B : IRTy}
                  (s : P ⊑ᵖ Q) (aP : Agree P Ψ₂) (aQ : Agree Q Σᵘ) (p₁ : Ψ₁ ⊑ᵘ Σᵘ) (p₂ : Ψ₂ ⊑ᵘ Σᵘ)
                  {r : Tm L (Co⁺ Γ Q) One ⟪ A ⟫} {a′ : M.IR ⌊ ⟦ Γ ↾ Ψ₁ ⟧ᶜ ⌋ A}

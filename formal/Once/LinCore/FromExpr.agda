@@ -1007,12 +1007,30 @@ mutual
               → ImF f → Im x → Im (app f x)
     im-appω   : ∀ {n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B} {f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)} {x : Expr Γ Ψ₂ A}
               → ImF f → Im x → Im (app f x)
+    -- ★ D522 (A1): literals, arithmetic (a pure primitive: D055), pairs, projections, injections
+    im-int    : ∀ {n} {Γ : Ctx m n} z → Im (int {Γ = Γ} z)
+    im-float  : ∀ {n} {Γ : Ctx m n} d → Im (float {Γ = Γ} d)
+    im-unit   : ∀ {n} {Γ : Ctx m n} → Im (unit {Γ = Γ})
+    im-num    : ∀ {n} {Γ : Ctx m n} {Ψ : Usage n} {A U k} (h : Has A U) (o : Sym U k) {e : Expr Γ Ψ (Th.symDom A k)}
+              → Im e → Im (num h o e)
+    im-pair   : ∀ {n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B} {a : Expr Γ Ψ₁ A} {b : Expr Γ Ψ₂ B} → Im a → Im b → Im (pair a b)
+    im-fst    : ∀ {n} {Γ : Ctx m n} {Ψ : Usage n} {A B} {p : Expr Γ Ψ (A ST.* B)} → Im p → Im (fst' p)
+    im-snd    : ∀ {n} {Γ : Ctx m n} {Ψ : Usage n} {A B} {p : Expr Γ Ψ (A ST.* B)} → Im p → Im (snd' p)
+    im-mfst   : ∀ {n} {Γ : Ctx m n} {Ψ : Usage n} {A B} {p : Expr Γ Ψ (A ST.* B)} → Im p → Im (morph-app mp-fst p)
+    im-msnd   : ∀ {n} {Γ : Ctx m n} {Ψ : Usage n} {A B} {p : Expr Γ Ψ (A ST.* B)} → Im p → Im (morph-app mp-snd p)
+    im-inl    : ∀ {n} {Γ : Ctx m n} {Ψ : Usage n} {A B} {a : Expr Γ Ψ A} → Im a → Im (inl' {B = B} a)
+    im-inr    : ∀ {n} {Γ : Ctx m n} {Ψ : Usage n} {A B} {b : Expr Γ Ψ B} → Im b → Im (inr' {A = A} b)
 
   -- a function that evaluates at once to a closure whose application returns at once
   data ImF {m} : ∀ {n} {Γ : Ctx m n} {Ψ : Usage n} {T : Ty m} → Expr Γ Ψ T → Set where
     imf-lam    : ∀ {n} {Γ : Ctx m n} {Ψ : Usage n} {q′ π A B q} {p} {e : Expr (Γ SC.▸ A) (q′ ∷ Ψ) B}
                → Im e → ImF (lam {Ψ = Ψ} {q' = q′} {π = π} q p e)
     imf-closed : ∀ {n} {Γ : Ctx m n} {T} {e : Expr SC.∅ [] T} → ImF e → ImF (closed {Γ = Γ} e)
+    -- ★ D522 (A1): a void-free conversion (the identity, moved), and a case combinator
+    imf-coe    : ∀ {n} {Γ : Ctx m n} {Ψ : Usage n} {X Y} (c : X <: Y) (vf : VoidFree c) → voidFree? c ≡ yes vf
+               → {f : Expr Γ Ψ X} → ImF f → ImF (coerce c f)
+    imf-copair : ∀ {n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B C π} {f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many π ] C)}
+                   {g : Expr Γ Ψ₂ (B ⇒[ G.mk-kind G.Many π ] C)} → ImF f → ImF g → ImF (copair' f g)
 
 both : ∀ {X Y Z : Set} → (X → Y → Z) → Maybe X → Maybe Y → Maybe Z
 both h (just x) (just y) = just (h x y)
@@ -1027,19 +1045,84 @@ mutual
   im? (coerce c e)            = Data.Maybe.map (im-coe c) (im? e)
   im? (app {q = G.One} f x)   = both im-app1 (imf? f) (im? x)
   im? (app {q = G.Many} f x)  = both im-appω (imf? f) (im? x)
+  im? (int z)                 = just (im-int z)
+  im? (float d)               = just (im-float d)
+  im? unit                    = just im-unit
+  im? (num h o e)             = Data.Maybe.map (im-num h o) (im? e)
+  im? (pair a b)              = both im-pair (im? a) (im? b)
+  im? (fst' p)                = Data.Maybe.map im-fst (im? p)
+  im? (snd' p)                = Data.Maybe.map im-snd (im? p)
+  im? (morph-app mp-fst p)    = Data.Maybe.map im-mfst (im? p)
+  im? (morph-app mp-snd p)    = Data.Maybe.map im-msnd (im? p)
+  im? (inl' a)                = Data.Maybe.map im-inl (im? a)
+  im? (inr' b)                = Data.Maybe.map im-inr (im? b)
   {-# CATCHALL #-}
   im? _                       = nothing
 
   imf? : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {T : Ty m} (f : Expr Γ Ψ T) → Maybe (ImF f)
   imf? (lam q p e) = Data.Maybe.map imf-lam (im? e)
   imf? (closed e)  = Data.Maybe.map imf-closed (imf? e)
+  imf? (coerce c f) = imfCoe c (voidFree? c) refl f
+  imf? (copair' f g) = both imf-copair (imf? f) (imf? g)
   {-# CATCHALL #-}
   imf? _           = nothing
+
+  imfCoe : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {X Y : Ty m} (c : X <: Y) (d : Relation.Nullary.Dec (VoidFree c)) → voidFree? c ≡ d
+         → (f : Expr Γ Ψ X) → Maybe (ImF (coerce c f))
+  imfCoe c (yes vf) h f = Data.Maybe.map (imf-coe c vf h) (imf? f)
+  imfCoe c (no _)   h f = nothing
 
 -- a case combinator whose arms evaluate at once
 data CP {m n} {Γ : Ctx m n} : ∀ {Ψ : Usage n} {T : Ty m} → Expr Γ Ψ T → Set where
   cp : ∀ {Ψ₁ Ψ₂ : Usage n} {A B C π} {f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many π ] C)} {g : Expr Γ Ψ₂ (B ⇒[ G.mk-kind G.Many π ] C)}
      → Im f → Im g → CP (copair' f g)
+
+-- ★ D522 (A1): a read that returns at once (no closure from the context called: a
+-- grade-blind value does not carry its purity), so it commutes with any computation
+-- (D250, the Freyd reading): a pair may read its SECOND component before the first
+AlgIm : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A B : Ty m} {f : Expr Γ Ψ (A ⇒[ G.mk-kind G.Many G.pure ] B)} → FDC f → Set
+AlgIm (fdc (fc wf alg n))            = ImF alg
+AlgIm (fdc-coe _ _ _ (fc wf alg n)) = ImF alg
+
+algIm? : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A B : Ty m} {f : Expr Γ Ψ (A ⇒[ G.mk-kind G.Many G.pure ] B)} (c : FDC f) → Maybe (AlgIm c)
+algIm? (fdc (fc wf alg n))            = imf? alg
+algIm? (fdc-coe _ _ _ (fc wf alg n)) = imf? alg
+
+data PRd {m n} {Γ : Ctx m n} : ∀ {Ψ : Usage n} {A : Ty m} {e : Expr Γ Ψ A} → Rd e → Set where
+  pr-path  : ∀ {Ψ A} {e : Expr Γ Ψ A} {d : Pth e} → PRd (rd-path d)
+  pr-int   : ∀ {z} → PRd (rd-int {Γ = Γ} z)
+  pr-float : ∀ {d} → PRd (rd-float {Γ = Γ} d)
+  pr-num   : ∀ {Ψ A U k} {h : Has A U} {o : Sym U k} {e : Expr Γ Ψ (Th.symDom A k)} {d : Rd e} → PRd d → PRd (rd-num h o d)
+  pr-pair  : ∀ {Ψ₁ Ψ₂ A B} {a : Expr Γ Ψ₁ A} {b : Expr Γ Ψ₂ B} {da : Rd a} {db : Rd b} → PRd da → PRd db → PRd (rd-pair da db)
+  pr-coe   : ∀ {Ψ A B} {c : A <: B} {e : Expr Γ Ψ A} {d : Rd e} → PRd d → PRd (rd-coe c d)
+  pr-fold  : ∀ {Ψ₁ Ψ₂ A B} {f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)} {x : Expr Γ Ψ₂ A} {c : FDC f} {a : FA x}
+           → AlgIm c → PRd (rd-fold c a)
+
+prd? : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} {e : Expr Γ Ψ A} (d : Rd e) → Maybe (PRd d)
+prd? (rd-path d)     = just pr-path
+prd? (rd-int z)      = just pr-int
+prd? (rd-float d)    = just pr-float
+prd? (rd-num h o d)  = Data.Maybe.map pr-num (prd? d)
+prd? (rd-pair da db) = both pr-pair (prd? da) (prd? db)
+prd? (rd-coe c d)    = Data.Maybe.map pr-coe (prd? d)
+prd? (rd-app p d)    = nothing
+prd? (rd-fold c a)   = Data.Maybe.map pr-fold (algIm? c)
+
+-- which component of a pair is read in place: the first (D477), else the second when its read is pure
+data PairRd {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (a : Expr Γ Ψ₁ A) (b : Expr Γ Ψ₂ B) : Set where
+  pr-fst : Rd a → PairRd a b
+  pr-snd : (d : Rd b) → PRd d → PairRd a b
+
+prSnd : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} {a : Expr Γ Ψ₁ A} {b : Expr Γ Ψ₂ B} → Maybe (Rd b) → Maybe (PairRd a b)
+prSnd (just d) = Data.Maybe.map (pr-snd d) (prd? d)
+prSnd nothing  = nothing
+
+prFst : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} {a : Expr Γ Ψ₁ A} (b : Expr Γ Ψ₂ B) → Maybe (Rd a) → Maybe (PairRd a b)
+prFst b (just d) = just (pr-fst d)
+prFst b nothing  = prSnd (rdw? b)
+
+pairRd? : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (a : Expr Γ Ψ₁ A) (b : Expr Γ Ψ₂ B) → Maybe (PairRd a b)
+pairRd? a b = prFst b (rdw? a)
 
 cp? : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {T : Ty m} (e : Expr Γ Ψ T) → Maybe (CP e)
 cp? (copair' f g) = both cp (im? f) (im? g)
@@ -1394,21 +1477,23 @@ module _ {L : Cx} (rs : Rs L) where
 
   -- a pair whose first component reads in place (D477): read over the lent context, which
   -- then goes whole to the second (the first still runs first, as in the IR)
-  pairL : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (a : Expr Γ Ψ₁ A) (b : Expr Γ Ψ₂ B) → Maybe (Rd a)
-        → LTm L (Co⁺ Γ (pu a +ᵖ pu b)) (ty A ⊗t ty B)
-  k-pairL : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (a : Expr Γ Ψ₁ A) (b : Expr Γ Ψ₂ B) (d : Maybe (Rd a))
-          → Blk (pairL {Γ = Γ} a b d)
-  pairL {Γ = Γ} a b nothing  = (Lq a ⊗l Lq b) ∘l split⁺ Γ (pu a) (pu b)
-  pairL {Γ = Γ} a b (just d) = (lid ⊗l Lq b) ∘l lswap ∘l lentS {Γ = Γ} {Φ = pu b} {s = a} d
-  k-pairL {Γ = Γ} a b nothing  = k-∘ (k-⊗ (Lq-blk a) (Lq-blk b)) (k-split⁺ Γ (pu a) (pu b))
-  k-pairL {Γ = Γ} a b (just d) = k-∘ (k-⊗ k-id (Lq-blk b)) (k-∘ k-swap (k-lentS {Γ = Γ} {Φ = pu b} {s = a} d))
-
-  -- an application's argument as a scrutinee, the function's share beside it:
-  -- read in place (D477), else split off
   scrutA : ∀ {m n} {Γ : Ctx m n} {Φ : PUse Γ} {Ψs : Usage n} {S : Ty m} (s : Expr Γ Ψs S) → Maybe (Rd s)
          → LTm L (Co⁺ Γ (Φ +ᵖ pu s)) (Co⁺ Γ Φ ⊗t ty S)
   k-scrutA : ∀ {m n} {Γ : Ctx m n} {Φ : PUse Γ} {Ψs : Usage n} {S : Ty m} (s : Expr Γ Ψs S) (d : Maybe (Rd s))
            → Blk (scrutA {Γ = Γ} {Φ = Φ} s d)
+  pairL : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (a : Expr Γ Ψ₁ A) (b : Expr Γ Ψ₂ B) → Maybe (PairRd a b)
+        → LTm L (Co⁺ Γ (pu a +ᵖ pu b)) (ty A ⊗t ty B)
+  k-pairL : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (a : Expr Γ Ψ₁ A) (b : Expr Γ Ψ₂ B) (d : Maybe (PairRd a b))
+          → Blk (pairL {Γ = Γ} a b d)
+  pairL {Γ = Γ} a b nothing  = (Lq a ⊗l Lq b) ∘l split⁺ Γ (pu a) (pu b)
+  pairL {Γ = Γ} a b (just (pr-fst d)) = (lid ⊗l Lq b) ∘l lswap ∘l lentS {Γ = Γ} {Φ = pu b} {s = a} d
+  pairL {Γ = Γ} a b (just (pr-snd d p)) = (Lq a ⊗l lid) ∘l scrutA {Γ = Γ} {Φ = pu a} b (just d)
+  k-pairL {Γ = Γ} a b nothing  = k-∘ (k-⊗ (Lq-blk a) (Lq-blk b)) (k-split⁺ Γ (pu a) (pu b))
+  k-pairL {Γ = Γ} a b (just (pr-fst d)) = k-∘ (k-⊗ k-id (Lq-blk b)) (k-∘ k-swap (k-lentS {Γ = Γ} {Φ = pu b} {s = a} d))
+  k-pairL {Γ = Γ} a b (just (pr-snd d p)) = k-∘ (k-⊗ (Lq-blk a) k-id) (k-scrutA {Γ = Γ} {Φ = pu a} b (just d))
+
+  -- an application's argument as a scrutinee, the function's share beside it:
+  -- read in place (D477), else split off
   scrutA {Γ = Γ} {Φ} s nothing  = (lid ⊗l Lq s) ∘l split⁺ Γ Φ (pu s)
   scrutA {Γ = Γ} {Φ} s (just d) =
     (weak⁺ {Γ = Γ} (⊑ᵖ-+ˡ Φ (pu s)) ⊗l lid) ∘l lend (bsnd (Rt d (⊑ᵖ-+ʳ Φ (pu s)))) ∘l ρl⁻
@@ -1565,7 +1650,7 @@ module _ {L : Cx} (rs : Rs L) where
   Lq {Γ = Γ} (effApp {q = G.Many} {π = π} f x) =
     llamωᶜ ((apω ∘l (Lq f ⊗l Lq x) ∘l split⁺ Γ (pu f) (pu x)) ∘l ρl)
            (gdB π (λ { refl → k-∘ (k-∘ k-apω (k-∘ (k-⊗ (Lq-blk f) (Lq-blk x)) (k-split⁺ Γ (pu f) (pu x)))) k-ρ }))
-  Lq {Γ = Γ} (pair a b) = pairL {Γ = Γ} a b (rdw? a)
+  Lq {Γ = Γ} (pair a b) = pairL {Γ = Γ} a b (pairRd? a b)
   Lq (fst' p) = Lfst p (pth? (fst' p))
   Lq (snd' p) = Lsnd p (pth? (snd' p))
   Lq (inl' a) = linl ∘l Lq a
@@ -1642,7 +1727,7 @@ module _ {L : Cx} (rs : Rs L) where
   Lq-blk (effApp {q = G.Zero} f x) = k-lamωᶜ
   Lq-blk (effApp {q = G.One} f x) = k-lamωᶜ
   Lq-blk (effApp {q = G.Many} f x) = k-lamωᶜ
-  Lq-blk {Γ = Γ} (pair a b) = k-pairL {Γ = Γ} a b (rdw? a)
+  Lq-blk {Γ = Γ} (pair a b) = k-pairL {Γ = Γ} a b (pairRd? a b)
   Lq-blk (fst' p) = k-Lfst p (pth? (fst' p))
   Lq-blk (snd' p) = k-Lsnd p (pth? (snd' p))
   Lq-blk (inl' a) = k-∘ k-inl (Lq-blk a)

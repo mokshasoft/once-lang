@@ -302,6 +302,30 @@ module _ (lc : LTy → Bool) {L : Cx} where
            → OnJust Flat (rdl? P e)
   rdl-flat P e = ifOn (capCellsP? P) (keep-flat true (rd? e))
 
+  -- ★ D522 (A1): the read a pair takes is flat
+  PFlat : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} {a : Expr Γ Ψ₁ A} {b : Expr Γ Ψ₂ B} → Maybe (PairRd a b) → Set
+  PFlat (just (pr-fst d))   = Flat d
+  PFlat (just (pr-snd d p)) = Flat d
+  PFlat nothing             = ⊤
+
+  pfMap : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} {a : Expr Γ Ψ₁ A} {b : Expr Γ Ψ₂ B} (d : Rd b) (mp : Maybe (PRd d))
+        → Flat d → PFlat {a = a} (Data.Maybe.map (pr-snd d) mp)
+  pfMap d (just p) f = f
+  pfMap d nothing  f = tt
+
+  pfSnd : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} {a : Expr Γ Ψ₁ A} {b : Expr Γ Ψ₂ B} (md : Maybe (Rd b))
+        → OnJust Flat md → PFlat {a = a} (prSnd md)
+  pfSnd (just d) f = pfMap d (prd? d) f
+  pfSnd nothing  f = tt
+
+  pfFst : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} {a : Expr Γ Ψ₁ A} (b : Expr Γ Ψ₂ B) (md : Maybe (Rd a))
+        → OnJust Flat md → PFlat (prFst b md)
+  pfFst b (just d) f = f
+  pfFst b nothing  f = pfSnd (rdw? b) (rdw-flat b)
+
+  pair-flat : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (a : Expr Γ Ψ₁ A) (b : Expr Γ Ψ₂ B) → PFlat (pairRd? a b)
+  pair-flat a b = pfFst b (rdw? a) (rdw-flat a)
+
 
 ------------------------------------------------------------------------
 -- 6. The closures and the fork's projections.
@@ -429,11 +453,12 @@ module _ (lc : LTy → Bool) {L : Cx} where
     cf-scrutL {Γ = Γ} {Φ = Φ} s nothing  _ cs h = (tt , cf-Lq s cs) , (tt , cf-rt lc (splitR Γ (pu s) Φ) (split-nc Γ (pu s) Φ (site-[] _ _ h)))
     cf-scrutL {Γ = Γ} {Φ = Φ} s (just d) f cs h = cf-lentS {Γ = Γ} {Φ = Φ} {s = s} d f cs
 
-    cf-pairL : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (a : Expr Γ Ψ₁ A) (b : Expr Γ Ψ₂ B) (d : Maybe (Rd a)) {k}
-             → OnJust Flat d → sites lc a ≡ [] → CF lc (Lq rs b)
+    cf-pairL : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (a : Expr Γ Ψ₁ A) (b : Expr Γ Ψ₂ B) (d : Maybe (PairRd a b)) {k}
+             → PFlat d → sites lc a ≡ [] → sites lc b ≡ []
              → (if isJust d then [] else splitSiteP k (pu a) (pu b)) ≡ [] → CF lc (pairL rs {Γ = Γ} a b d)
-    cf-pairL {Γ = Γ} a b nothing  _ ca cb h = (cf-Lq a ca , cb) , cf-rt lc (splitR Γ (pu a) (pu b)) (split-nc Γ (pu a) (pu b) (site-[] _ _ h))
-    cf-pairL {Γ = Γ} a b (just d) f ca cb h = (tt , cb) , (tt , cf-lentS {Γ = Γ} {Φ = pu b} {s = a} d f ca)
+    cf-pairL {Γ = Γ} a b nothing  _ ca cb h = (cf-Lq a ca , cf-Lq b cb) , cf-rt lc (splitR Γ (pu a) (pu b)) (split-nc Γ (pu a) (pu b) (site-[] _ _ h))
+    cf-pairL {Γ = Γ} a b (just (pr-fst d)) f ca cb h = (tt , cf-Lq b cb) , (tt , cf-lentS {Γ = Γ} {Φ = pu b} {s = a} d f ca)
+    cf-pairL {Γ = Γ} a b (just (pr-snd d p)) f ca cb h = (cf-Lq a ca , tt) , cf-scrutA {Γ = Γ} {Φ = pu a} b (just d) {k = "_"} f cb refl
 
     cf-forkS : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B C : Ty m} {π}
                (f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many π ] B)) (g : Expr Γ Ψ₂ (A ⇒[ G.mk-kind G.Many π ] C))
@@ -558,7 +583,7 @@ module _ (lc : LTy → Bool) {L : Cx} where
       ((tt , ((cf-Lq f a , cf-Lq x b) , cf-rt lc (splitR Γ (pu f) (pu x)) (split-nc Γ (pu f) (pu x) (site-[] _ _ c)))) , tt) , cloC (pu f +ᵖ pu x) G.One _ d
     cf-Lq {Γ = Γ} (pair a b) s =
       let (x₁ , r) = ++-[] (sites lc a) s ; (x₂ , x₃) = ++-[] (sites lc b) r in
-      cf-pairL {Γ = Γ} a b (rdw? a) (rdw-flat a) x₁ (cf-Lq b x₂) x₃
+      cf-pairL {Γ = Γ} a b (pairRd? a b) (pair-flat a b) x₁ x₂ x₃
     cf-Lq (fst' p) s = cf-Lfst p (pth? (fst' p)) s
     cf-Lq (snd' p) s = cf-Lsnd p (pth? (snd' p)) s
     cf-Lq (inl' a) s = tt , cf-Lq a s
