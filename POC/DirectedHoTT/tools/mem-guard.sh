@@ -10,14 +10,18 @@
 #
 #   * STARTS (or restarts) CMD when MemAvailable ≥ START_MB has held for
 #     SETTLE seconds — also while a foreign agda runs, against the lower
-#     SHARE_START_MB (the RESERVE_MB stop below is what protects the other
-#     check, so the start bar only has to promise some useful work): idle
-#     memory is used, not waited out;
+#     SHARE_START_MB (the kernel, not the guard, protects the other check —
+#     see below — so the start bar only has to promise some useful work):
+#     idle memory is used, not waited out;
 #   * STOPS CMD (its whole process group, TERM then KILL) when
-#       - SHARING (a foreign agda is running): MemAvailable < RESERVE_MB.
-#         We are the guest: whoever is growing, ours yields, so the other
-#         session's check never meets an OOM because of us (both run at
-#         oom_score_adj 1000, so the kernel would kill the bigger one);
+#       - SHARING (a foreign agda is running): MemAvailable < RESERVE_MB,
+#         DEFAULT 0 = NEVER.  We are still the guest, but the KERNEL already
+#         makes us yield: check.sh runs ours at oom_score_adj 1000 in a
+#         5.5 GB cgroup, the neighbour's agda runs at 200 (measured
+#         2026-12-02), and the box has 7.6 GB swap — a real OOM kills ours.
+#         A positive reserve only killed ours EARLY: 1500 MB stopped every
+#         run at MemAvailable 1.40–1.47 GB with 6 GB swap free (2026-12-01:
+#         15 starts, none finished), 1000 MB likewise at 0.88–0.97 GB;
 #       - ALONE: the memory the rest of the machine leaves us (MemAvailable
 #         + our own RSS) drops below STOP_MB, i.e. some other process has
 #         started taking memory (our own growth is check.sh's cgroup's job);
@@ -33,7 +37,7 @@
 # STARVATION: after MAX_STOPS stops IN A ROW, each of a run shorter than
 # MIN_RUN seconds, the guard logs "starved" and from then on (re)starts
 # only on an IDLE machine — no foreign agda, START_MB free for SETTLE s.
-# While running it still shares (yields only below RESERVE_MB).  It never
+# While running it still shares (see RESERVE_MB).  It never
 # gives up: waiting is free, only doomed restarts cost.  Watch LOG (e.g.
 # a Monitor on "^mem-guard: .*(stop|starved|done)") to see events live.
 # A run of MIN_RUN or longer resets the count.  MAX_STOPS=0 never switches.
@@ -50,7 +54,7 @@
 # that process group only, never machine-wide.
 #
 # Tunables (env): START_MB (1500), SHARE_START_MB (3000), STOP_MB (1500 — never above START_MB, or a start stops at once),
-# RESERVE_MB (1500),
+# RESERVE_MB (0 = never stop while sharing),
 # SETTLE (60), POLL (3), SHARE (1), MAX_STOPS (3), MIN_RUN (300).
 set -u
 set -m   # job control: each run of CMD gets its own process group, pgid = its pid
@@ -58,7 +62,7 @@ set -m   # job control: each run of CMD gets its own process group, pgid = its p
 LOG="$1"; shift 2
 START_MB="${START_MB:-1500}"
 STOP_MB="${STOP_MB:-1500}"
-RESERVE_MB="${RESERVE_MB:-1500}"
+RESERVE_MB="${RESERVE_MB:-0}"
 SHARE_START_MB="${SHARE_START_MB:-3000}"
 SHARE="${SHARE:-1}"
 SETTLE="${SETTLE:-60}"
