@@ -278,6 +278,11 @@ def lint(mods, only=None):
     for n, m in mods.items():
         if only and n not in only: continue
         scope = set(m["exp"]) | set(m["loc"])
+        # ★ the file's OWN named module blocks: what they declare is in scope
+        #   inside them (`Spec/BindRed`'s `module Red … where data _⟶_` was
+        #   read as an unimported use of `Spec/Reduction`'s `_⟶_`).
+        for x in m["exp"]:
+            if x.startswith("module "): scope |= modblock(x.split()[1])
         for (mod, opened, using, hiding, ren, public, applied) in m["imps"]:
             if mod not in mods:                      # outside the project
                 if opened:
