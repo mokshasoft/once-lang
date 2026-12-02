@@ -18,7 +18,6 @@ module DirectedHoTT.Examples.Gcd.StepExtE where
 import DirectedHoTT.Examples.Lib0 as Lib0
 open import DirectedHoTT.Spec.Syntax using ( ∅ᴷ )
 open import DirectedHoTT.Examples.Gcd.StepExt public
-open import DirectedHoTT.Examples.Gcd.StepExtLs public
 
 open import DirectedHoTT.Prelude using ( _≡_; refl; trans; cong; cong₂; sym )
 open import DirectedHoTT.Spec.Scope using ( Cx; ε; _∙; vz; vs )

@@ -50,12 +50,9 @@ import DirectedHoTT.Examples.Elab
 import DirectedHoTT.Examples.Gcd.Dvd
 import DirectedHoTT.Examples.Gcd.IndG
 import DirectedHoTT.Examples.Gcd.Motives
-import DirectedHoTT.Examples.Gcd.Splits
 import DirectedHoTT.Examples.Gcd.Step
 import DirectedHoTT.Examples.Gcd.StepExt
 import DirectedHoTT.Examples.Gcd.StepExtE
-import DirectedHoTT.Examples.Gcd.StepExtL
-import DirectedHoTT.Examples.Gcd.StepExtLs
 import DirectedHoTT.Examples.GcdCase.Eq
 import DirectedHoTT.Examples.GcdCase.Ext
 import DirectedHoTT.Examples.GcdCase.Ind

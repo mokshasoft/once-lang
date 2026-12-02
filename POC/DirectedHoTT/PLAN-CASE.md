@@ -153,10 +153,21 @@ intermediate states, no context-depth-10 leaves. Two lessons on the way:
 SEAL the combinator (transparent `caseNat` OOM-killed `GcdCase/Step`);
 STATE AT VARIABLES (every substitution computes).
 
-**Left:** port `Rec`/`Eqs` (gap A on `gcdTm`), `OneApp`, `AbsProbe`; then
-DELETE the old step and its proofs (`Step`'s G-terms, `StepExt*`, `Splits`,
-`IndG`'s plumbing, `LeMid`, `LeEq`, `Cert`, old `Spec`/`MaxSpec`) and move
-`GcdCase` → `Gcd`.
+**Done since:** `GcdCase/Rec` — gap A on `gcdTm`, both recursive equations at
+any `a'`, `b'` given evidence (9 s); `OneApp`, `AbsProbe` repointed; DELETED
+`LeEq`, `LeMid`, `Eqs`, `Rec`, old `Spec`/`MaxSpec`, `StepExtA`, `Cert`,
+`Splits`, `StepExtL`, `StepExtLs`; `IndG` trimmed to the `Motive` record and its
+generic helpers (≈880 → 337 lines; 91 s → 8.7 s).
+
+**Left (open):**
+- trim the OLD step out of `Gcd/Step` (G-terms, `gcdStp`, certificates) and
+  `Gcd/StepExt` (`f₁₋₃`, probes, leaves), keeping their generic parts (`msr`,
+  `gcdIH`, `eqG`, `pwT`, …) — blocked on the next item;
+- **DECISION (user): `Comparison/GcdRoute2Kernel` / `Route3`** ("gcd three
+  ways") use the old step's numeral computations (`gcdStp`, `X20`,
+  `gcd-computes-b0`). Their premise (the kernel computing gcd at numerals) still
+  holds for the new step, so: port them to `gcdStpC`, or retire them?
+- rename `GcdCase` → `Gcd` once the old step is gone.
 
 **Success criterion:** C5 checks in a small fraction of `LeMid`'s 85 s (target
 ≤ 10 s) with no hand-written reduction chain and no typing of intermediate
