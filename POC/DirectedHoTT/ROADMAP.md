@@ -165,6 +165,13 @@ them, so they hold whichever is chosen):**
   references as projections). On the rebase onto master the POC entries were
   renumbered D490–D501 (old number + 419; each entry says what it was), and
   the compiler's numbers are unchanged. D499 here is the evaluator.
+- **Q6 — visibility of definitions: chosen at the IMPORT** (the user,
+  2026-12-02). Proposal in MASTER-DT-ABSTRACTIONS §4a: declarations by
+  default, bodies per name (`unfolding`), `using` as a separate namespace
+  axis; an import mode is the set of `ref`s conversion may δ-unfold. Answers
+  §4's "form of the visibility". Syntax deliberately open. Prompted by the
+  generic-syntax sweep, where every Gcd OOM was an implicit solved through a
+  transparent type former.
 - **Q4 — totality without fuel** (PLAN-BIDI `:983`, old PLAN-NF Phase 2).
   The certified evaluator should become total by the LR's normalization
   (`wnorm`), not by fuel. Owner: PLAN-EVAL E3.

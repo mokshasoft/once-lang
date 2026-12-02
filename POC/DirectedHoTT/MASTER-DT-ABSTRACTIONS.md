@@ -239,8 +239,77 @@ already decided: plan 0.147 §3.1.4 (one `abstract` attribute, the
 Mitchell–Plotkin reading) and §5 (δ scoped by segment). No new master plan;
 the work left is the DT kernel's δ visibility.
 
-**Open.** The form of the visibility (per segment, per entry, or by module
-boundary), and its interaction with D501's projections.
+**Open.** The form of the visibility, and its interaction with D501's
+projections. §4a proposes an answer: per import, per name.
+
+## 4a. Visibility is chosen at the import (proposal, 2026-12-02)
+
+> From the user, after the generic-syntax sweep (SPIKE-GENERIC-SYNTAX S6(b)).
+> A proposal, not a decision; the syntax is deliberately left open.
+
+**The problem it answers.** Marking a definition `opaque` (Agda), or
+`abstract` (master's plan 0.147), puts the choice on the DEFINITION. But
+whether the body is needed is a property of the USE: `Gcd/MaxSpec` needs
+`MaxT` to unfold (its decode `El-max`), `Gcd/IndG` never wants to see inside
+its motive. One definition serves both kinds of client, so a definition-site
+marker is always wrong for one of them.
+
+**Measured cost of the definition-site default** (generic-syntax sweep,
+2026-12-01/02). Every OOM or unsolved-meta failure in `Examples/Gcd` was one
+pattern: an implicit solved from a type built by a transparent FUNCTION
+(`subTy`, `MaxT`, `dvdT`, `QCode`, `PC`). The generic syntax's traversals do
+not invert, so Agda either computes through the gcd terms (OOM) or gives up
+(unsolved metas). About eight use-site patches (pins, named `_`, inlined
+conversions) were needed. Where the former was ABSTRACT, nothing had to be
+pinned: `Gcd/Splits`, with the split motive a module parameter, checks in
+10 s, and its two customers went from 254 s to 9 s (`StepExtA`) and from
+190 s / 5.3 GB to 102 s / 3.1 GB (`IndG`).
+
+**The proposal: three independent axes.**
+
+| axis | who decides | what it controls |
+|---|---|---|
+| export: is the body offered at all | the author | the contract (stability: clients that unfold a body break when it changes). Default: offered. Not offered: e.g. proofs, which sit at usage 0 and erase anyway. |
+| import: declaration, or declaration + body | the client, **per name** | conversion: which names may δ-reduce while checking this module |
+| `using`: which names are in scope | the client | the namespace: which names may be written |
+
+- **Default import = declarations only**; bodies are requested per name, e.g.
+  `import Gcd.Max unfolding (MaxT, dvdT)`. A body is never wanted without its
+  declaration, so this is one import with a refinement, not two kinds of
+  import. Name for the refinement: `unfolding` (says what you get: reduction
+  in conversion; Agda's own use-site word). Alternative: `reveal`.
+- **`unfolding` must not require `using`.** A lemma in scope can have a type
+  that mentions `A.dvdT`, and checking a use of it may need `dvdT` to reduce:
+  `unfolding (dvdT)` without `dvdT` in scope must be legal. Conversely,
+  `using` never brings in a body.
+- **Transitivity is explicit.** If `B` exports a lemma whose type only makes
+  sense with `A.f` unfolded, `B`'s clients must ask for `f`'s body themselves.
+- **A block-scoped form is needed too**: cost problems also arise within one
+  module (Agda `opaque … unfolding`, Lean `unseal`, Coq section-local
+  `Opaque`).
+
+**Soundness.** Either choice is sound: not unfolding only makes fewer
+conversions succeed, and unfolding a well-typed definition is valid.
+
+**Kernel fit.** Since S5 route B and D501 a definition is a `ref` that δ
+projects from the signature. An import mode is then just the SET OF REFS the
+conversion checker may unfold for this module: one parameter of conversion,
+no new former, and it controls conversion cost directly (invariant 2:
+conversion stays one evaluator; this only restricts which `ref` cases fire).
+
+**What it costs to encode in Agda today** (measured on `Lib/Max`,
+2026-12-02). An `opaque` block AROUND the definitions broke the module's own
+proofs: inside the block the body unfolds with `w` already reduced to
+`KT.ren`, so `⊢wk`'s `w ?n` stopped matching (unsolved metas in all four
+leaves). What works is the split done by hand: the definition `MaxT₀` stays
+transparent and all proofs stay against it; the exported `MaxT` is an opaque
+alias, with each interface lemma re-stated as `N = N₀` (`Lib/Max` 6.6 s).
+Two names per definition and a hand-written interface: exactly the
+bookkeeping an import-site `unfolding` would make the module system's job.
+
+**Direction.** A third design for both branches: it answers §4's open
+question (and plan 0.147 §5's "δ scoped by segment") with "δ scoped by
+import". Not yet in the decision log; ROADMAP §3 Q6.
 
 ## 5. Data: polynomial codes versus fibred descriptions
 
