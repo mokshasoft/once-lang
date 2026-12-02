@@ -188,6 +188,33 @@ module W (ι : Interp) where
       at (ca , refl) e₁ = trans (cong (TM.run-call ι h o a k) ca) (cong (consE (callEvent o a)) e₁)
   op-halt-run p-halt w = refl
 
+  -- the world's answers depend only on the calls
+  WTrIo : List SigOpEvent → List Io → List SigOpEvent → Set
+  WTrIo h []                  h′ = h′ ≡ h
+  WTrIo h (io-call o a y ∷ p) h′ = Σ (List SigOpEvent) λ h₁ → (World.answer Wι h o a ≡ just (y , h₁)) × WTrIo h₁ p h′
+  WTrIo h (io-halt _ _ ∷ p)   h′ = WTrIo h p h′
+
+  to-io : ∀ {h h′} t → WTr Wι h t h′ → WTrIo h (ios t) h′
+  to-io []              w = w
+  to-io (alloc _ ∷ t)   w = to-io t w
+  to-io (free _ ∷ t)    w = to-io t w
+  to-io (peek _ ∷ t)    w = to-io t w
+  to-io (tmp _ ∷ t)     w = to-io t w
+  to-io (io o a y ∷ t)  (h₁ , e , w) = h₁ , e , to-io t w
+  to-io (stp _ _ ∷ t)   w = to-io t w
+
+  from-io : ∀ {h h′} t → WTrIo h (ios t) h′ → WTr Wι h t h′
+  from-io []              w = w
+  from-io (alloc _ ∷ t)   w = from-io t w
+  from-io (free _ ∷ t)    w = from-io t w
+  from-io (peek _ ∷ t)    w = from-io t w
+  from-io (tmp _ ∷ t)     w = from-io t w
+  from-io (io o a y ∷ t)  (h₁ , e , w) = h₁ , e , from-io t w
+  from-io (stp _ _ ∷ t)   w = from-io t w
+
+  wtr-ios : ∀ {h h′} t t′ → ios t ≡ ios t′ → WTr Wι h t h′ → WTr Wι h t′ h′
+  wtr-ios t t′ e w = from-io t′ (subst (λ p → WTrIo _ p _) e (to-io t w))
+
 ------------------------------------------------------------------------
 -- ★★ THE BUDGETED SOUNDNESS
 ------------------------------------------------------------------------

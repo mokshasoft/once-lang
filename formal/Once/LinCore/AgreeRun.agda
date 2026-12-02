@@ -80,7 +80,7 @@ module AR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                 → OpPath (opF s (toF (sdom s) (er x))) tp (inj₂ halted) → WTr (BudgetSound.W.Wι ι) L tp L′
                 → ∀ fs → LocState.ev-log (FlatMachine.FlatState.floc {FS} fs) ≡ L
                 → Agree.OpHalt {FS} (Program.U ds f) wordOf s x (evsOf tp) fs) where
-  open BudgetSound.W ι using (Wι; answered; wtr-split; wtr-weave; op-ret-run)
+  open BudgetSound.W ι using (Wι; answered; wtr-split; wtr-weave; op-ret-run; WTrIo; to-io)
   open Agree {FS} (Program.U ds f) wordOf using (PrimOk; Agrees; OpVal; OpHalt; StepCase; sc-prim; sc-opend; sc-quiet; step-case)
   open RunW {FS} ds f ldConst ld-nl wordOf using (AgreesAll)
   open Relate {FS} ds f ldConst ld-nl wordOf using (Related; module Related)
@@ -100,33 +100,6 @@ module AR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       at : _ → _
       at (ca , refl) = trans (wtr-hist t w nh) (++-assoc L (callEvent o a ∷ []) (evsOf t))
   wtr-hist (stp _ _ ∷ t)      w    (() ∷ _)
-
-  -- the world's answers depend only on the calls
-  WTrIo : List SigOpEvent → List Io → List SigOpEvent → Set
-  WTrIo h []                  h′ = h′ ≡ h
-  WTrIo h (io-call o a y ∷ p) h′ = Σ (List SigOpEvent) λ h₁ → (World.answer Wι h o a ≡ just (y , h₁)) × WTrIo h₁ p h′
-  WTrIo h (io-halt _ _ ∷ p)   h′ = WTrIo h p h′
-
-  to-io : ∀ {h h′} t → WTr Wι h t h′ → WTrIo h (ios t) h′
-  to-io []              w = w
-  to-io (alloc _ ∷ t)   w = to-io t w
-  to-io (free _ ∷ t)    w = to-io t w
-  to-io (peek _ ∷ t)    w = to-io t w
-  to-io (tmp _ ∷ t)     w = to-io t w
-  to-io (io o a y ∷ t)  (h₁ , e , w) = h₁ , e , to-io t w
-  to-io (stp _ _ ∷ t)   w = to-io t w
-
-  from-io : ∀ {h h′} t → WTrIo h (ios t) h′ → WTr Wι h t h′
-  from-io []              w = w
-  from-io (alloc _ ∷ t)   w = from-io t w
-  from-io (free _ ∷ t)    w = from-io t w
-  from-io (peek _ ∷ t)    w = from-io t w
-  from-io (tmp _ ∷ t)     w = from-io t w
-  from-io (io o a y ∷ t)  (h₁ , e , w) = h₁ , e , from-io t w
-  from-io (stp _ _ ∷ t)   w = from-io t w
-
-  wtr-ios : ∀ {h h′} t t′ → ios t ≡ ios t′ → WTr Wι h t h′ → WTr Wι h t′ h′
-  wtr-ios t t′ e w = from-io t′ (subst (λ p → WTrIo _ p _) e (to-io t w))
 
   -- an op's run: its contract path, the machine's agreement, the history after
   prim-op : ∀ {Γ′} {ds′ : Defs Γ′} {s : Sig} {x : MV ⌜ sdom s ⌝} {y n n′ t L L₁}

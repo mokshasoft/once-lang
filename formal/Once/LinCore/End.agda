@@ -57,11 +57,10 @@ open import Once.LinCore.StepOp fmt ans bw using (evsOf)
 open import Once.LinCore.RunWord fmt ans bw using (module RunW)
 open import Once.LinCore.WordStep fmt ans bw using (module StepR)
 open import Once.LinCore.Start fmt ans bw using (module StartR)
+open import Once.LinCore.Lowered fmt ans bw using (Final; f-end; f-halt)
+import Once.LinCore.Lowered
+module Lowered = Once.LinCore.Lowered fmt ans bw
 
--- where a whole image run ends: main's `end` with nothing to return to, or `halted`
-data Final {T : Sh} : ∀ {sh U′} → Codeᴵ sh U′ → Ret U′ T → Set where
-  f-end  : Final (end {sh = T}) []ʳ
-  f-halt : ∀ {sh U′} {r : Ret U′ T} → Final (halted {sh} {U′}) r
 
 module EndR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             (ldConst : ∀ {b} → Lit b → AbstractInstr)
@@ -122,11 +121,7 @@ module EndR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
     -- how the run's end left the machine: by the start's way out, it has left
     EndLeft : ∀ {sh U′} {c′ : Codeᴵ sh U′} {r′ : Ret U′ (One ∷ [] ∣ One ∷ [])} → Final c′ r′ → FlatState → Set
-    -- (from a running state the start reaches: as it was, but for having left by the start's way out)
-    EndLeft f-end  fs′ = Σ FlatState λ fs₀ → Σ ℕ λ M → FlatSteps image M start-fs fs₀ × LocState.halted (floc fs₀) ≡ Data.Bool.false
-                           × ending (floc fs′) ≡ (true , LocState.faulted (floc fs₀))
-    EndLeft f-halt fs′ = Σ FlatState λ fs₀ → Σ ℕ λ M → FlatSteps image M start-fs fs₀ × LocState.halted (floc fs₀) ≡ Data.Bool.false
-                           × ending (floc fs′) ≡ ending (floc fs₀)
+    EndLeft = Lowered.EndLeft image start-fs
 
 
     ends : ∀ {sh U′ t} {c′ : Codeᴵ sh U′} {r′ : Ret U′ (One ∷ [] ∣ One ∷ [])} {m′ n′}
