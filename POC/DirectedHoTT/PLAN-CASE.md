@@ -97,9 +97,20 @@ New, isolated: `Lib/Case.agda` and `Examples/GcdCase/` — the existing gcd is
 not touched until the spike has numbers.
 
 - **C1** `caseNat`: definition, typing, `-sub`/`-ren`, β at `0`/`suc`; sealed.
+  ✅ core 2026-12-02 (`Lib/Case`: definition, `⊢caseNat`, β at `0`/`suc`;
+  1.1 s / 0.15 GB, first try). `-sub`/`-ren` and sealing still to do.
 - **C2** the propositional rules under branch irrelevance (§3.1 i–ii).
-- **C3** `Hom Nat` is a proposition (§3.2), and the congruence that makes a
-  branch `ih y (cert e)` irrelevant.
+- **C3** ~~`Hom Nat` is a proposition~~ — **BLOCKED, re-scoped (2026-12-02).**
+  The kernel's `Unit` has formation and `unit` but NO eliminator and NO η, so
+  `Π (c c' : Unit). Id c c'` is unprovable and `Hom Nat 0 n ⟶ Unit` stops the
+  induction at its first case. Instead the branch irrelevance gcd needs comes
+  from a hypothesis on the IH — certificate irrelevance,
+  `Π y c c'. Id (ih y c) (ih y c')` — which every equation proof already
+  takes `ih` alongside (`eq4-at-var`), the trivial IH satisfies by `refl`, and
+  `Lib/Amrec`'s derived irrelevance supplies for the real recursive call.
+  **Kernel finding, recorded:** `Unit` lacks an eliminator; a positive
+  `Unit` eliminator (untyped conversion rules out η, cf. D071's Σ) would make
+  `Hom Nat` a provable proposition.
 - **C4** `gcdStpC` written with `caseNat` (§3.3) + its typing.
 - **C5** the `le` defining equation of `gcdStpC` at VARIABLES `a'`, `b'` given
   `a' ≤ b'` — the statement `LeMid`+`LeEq` reach only on the diagonal.

@@ -1,0 +1,116 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+------------------------------------------------------------------------
+-- OCP-0009 · LIB — `caseNat`, CASE ANALYSIS WITH EVIDENCE (PLAN-CASE C1).
+--
+--     caseNat m z s   :  A
+--       z  under  e : IdN m 0
+--       s  under  p : Nat,  e : IdN m (suc p)
+--
+-- ★ WHY.  gcd uses `natrec` as a CASE and so forgets which case it is in
+--   (LESSONS: "`natrec` branches carry no scrutinee evidence"); every gcd
+--   proof then replays the encoding (PLAN-CASE §1–2: `Gcd/LeMid` is 85 s,
+--   90 % of it a hand-written reduction chain and typings of intermediate
+--   states).  Here the branches RECEIVE the evidence, so programs need no
+--   motive tricks and proofs use this module's rules instead of replaying
+--   the evaluator.
+--
+-- ★ DERIVED, not a kernel former: the CONVOY.  `natrec` at the motive
+--   `Π (IdN (w m) x) A`, applied to `reflN m` — the trick `Gcd/IndG`'s
+--   split 3 does by hand (its `Π (IdN μAB v)` premise and `split3app`'s
+--   `reflN`), made a combinator.
+------------------------------------------------------------------------
+
+{-# OPTIONS --safe #-}
+open import DirectedHoTT.Spec.Syntax using ( Defs; _<ˢ_; _<ˢ?_ )
+open import Agda.Builtin.Nat using () renaming ( Nat to ℕ )
+open import DirectedHoTT.Spec.Base using ( Ctx; _▹_; here; there; nrs; single; wk-single; ⌊_⌋ )
+module DirectedHoTT.Lib.Case (𝒮 : Defs) (n : ℕ) where
+open import DirectedHoTT.Prelude using ( _≡_; refl; sym; trans; cong; cong₂ )
+open import DirectedHoTT.Spec.Scope using ( Cx; _∙; vz; vs )
+open import DirectedHoTT.Spec.Syntax
+  using ( RTy; RTm; Nat; Π; var; lam; app; natrec; nzero; nsuc
+        ; renTy; renTm; subTy; subTm; extR; extS )
+open import DirectedHoTT.Spec.Typing 𝒮 n
+  using ( _⊢_∷_; _⊢ty_; ⊢var; ⊢lam; ⊢app; ⊢natrec; ⊢nzero; ⊢nsuc; ty-Π; ty-Nat
+        ; _⟶*_; step; done; β; natrec-zero; natrec-suc; ξ-appˡ )
+open import DirectedHoTT.Metatheory.TySub 𝒮 n using ( ⊢wk; ⊢-cast; ren-ty; ren-lemma; Ren⊢-ext )
+open import DirectedHoTT.Lib.Wk 𝒮 n using ( w; wk-singleTy; nrs-w; nrs-wTy; sub-wTy; ren-wTy )
+open import DirectedHoTT.Lib.ArithComm 𝒮 n using ( IdN; ⊢tyIdN; reflN; ⊢reflN )
+
+-- type-level weakening
+wT : {Γ : Cx} → RTy Γ → RTy (Γ ∙)
+wT = renTy vs
+
+------------------------------------------------------------------------
+-- ★ THE COMBINATOR.
+------------------------------------------------------------------------
+
+-- the convoy motive: at scrutinee `x`, a function from `m = x` to `A`
+caseM : {Γ : Cx} (m : RTm Γ) (A : RTy Γ) → RTy (Γ ∙)
+caseM m A = Π (IdN (w m) (var vz)) (wT (wT A))
+
+caseNat : {Γ : Cx} (m : RTm Γ) (z : RTm (Γ ∙)) (s : RTm ((Γ ∙) ∙)) → RTm Γ
+caseNat m z s = app (natrec (lam z) (lam (renTm (extR vs) s)) m) (reflN m)
+
+------------------------------------------------------------------------
+-- ★ ITS TYPING.  Each branch is typed at a SHALLOW context: the evidence
+--   is one binder, and `A` is the caller's own type, weakened.
+------------------------------------------------------------------------
+
+⊢caseNat : {Γ : Ctx} {A : RTy ⌊ Γ ⌋} {m : RTm ⌊ Γ ⌋}
+           {z : RTm (⌊ Γ ⌋ ∙)} {s : RTm ((⌊ Γ ⌋ ∙) ∙)} →
+           Γ ⊢ty A → Γ ⊢ m ∷ Nat →
+           (Γ ▹ IdN m nzero) ⊢ z ∷ wT A →
+           ((Γ ▹ Nat) ▹ IdN (w m) (nsuc (var vz))) ⊢ s ∷ wT (wT A) →
+           Γ ⊢ caseNat m z s ∷ A
+⊢caseNat {Γ} {A} {m} {z} {s} dA dm dz ds =
+  ⊢-cast (wk-singleTy A)
+    (⊢app (⊢-cast atM (⊢natrec dM dZ dS dm)) (⊢reflN dm))
+  where
+    dM : (Γ ▹ Nat) ⊢ty caseM m A
+    dM = ty-Π (⊢tyIdN (⊢wk dm) (⊢var here))
+              (ren-ty (ren-ty dA there) there)
+
+    -- the zero slot: `lam z`, at `Π (IdN m 0) (wT A)`
+    zEq : Π (IdN m nzero) (wT A) ≡ subTy (single nzero) (caseM m A)
+    zEq = cong₂ Π (cong (λ t → IdN t nzero) (sym (wk-single {v = nzero} m)))
+                  (sym (trans (sub-wTy {σ = single nzero} (wT A))
+                              (cong wT (wk-singleTy A))))
+    dZ : Γ ⊢ lam z ∷ subTy (single nzero) (caseM m A)
+    dZ = ⊢-cast zEq (⊢lam (⊢tyIdN dm ⊢nzero) dz)
+
+    -- the successor slot: `s` renamed past the IH binder `natrec` inserts
+    sEq : Π (IdN (w (w m)) (nsuc (var (vs vz)))) (wT (wT (wT A)))
+        ≡ subTy nrs (caseM m A)
+    sEq = cong₂ Π (cong (λ t → IdN t (nsuc (var (vs vz)))) (sym (nrs-w m)))
+                  (sym (trans (sub-wTy {σ = nrs} (wT A))
+                              (cong wT (nrs-wTy A))))
+    dS : ((Γ ▹ Nat) ▹ caseM m A) ⊢ lam (renTm (extR vs) s) ∷ subTy nrs (caseM m A)
+    dS = ⊢-cast sEq
+           (⊢lam (⊢tyIdN (⊢wk (⊢wk dm)) (⊢nsuc (⊢var (there here))))
+                 (⊢-cast (ren-wTy {ρ = vs} (wT A))
+                         (ren-lemma ds (Ren⊢-ext there))))
+
+    -- the natrec's type at `m`, peeled
+    atM : subTy (single m) (caseM m A) ≡ Π (IdN m m) (wT A)
+    atM = cong₂ Π (cong (λ t → IdN t m) (wk-single {v = m} m))
+                  (trans (sub-wTy {σ = single m} (wT A))
+                         (cong wT (wk-singleTy A)))
+
+------------------------------------------------------------------------
+-- ★ β AT CONSTRUCTORS — the scrutinee is a constructor, so it COMPUTES,
+--   and the branch receives `reflN`.
+------------------------------------------------------------------------
+
+caseNat-zero : {Γ : Cx} (z : RTm (Γ ∙)) (s : RTm ((Γ ∙) ∙)) →
+               caseNat nzero z s ⟶* subTm (single (reflN nzero)) z
+caseNat-zero z s = step (ξ-appˡ (natrec-zero _ _)) (step (β _ _) done)
+
+caseNat-suc : {Γ : Cx} (p : RTm Γ) (z : RTm (Γ ∙)) (s : RTm ((Γ ∙) ∙)) →
+              caseNat (nsuc p) z s
+            ⟶* subTm (single (reflN (nsuc p)))
+                 (subTm (extS (single (natrec (lam z) (lam (renTm (extR vs) s)) p)))
+                   (subTm (extS (extS (single p))) (renTm (extR vs) s)))
+caseNat-suc p z s = step (ξ-appˡ (natrec-suc _ _ _)) (step (β _ _) done)
