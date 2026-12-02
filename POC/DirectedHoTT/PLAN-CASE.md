@@ -134,6 +134,30 @@ not touched until the spike has numbers.
   hypothesis is NOT needed for `le` (only where a branch's certificate
   depends on the stuck case's own evidence).
 
+**PORT (2026-12-02): gcd's specification re-proved on the `caseNat` step.**
+Library: `Lib/Case` (sealed combinator + laws), `Lib/CaseRules` (`ZeroRule`,
+`SucRule`), `Lib/CaseInd` (`caseNat-cong`, `caseNat-ind`, `caseNat-ren`).
+Use sites (single module each, warm deps, shared box):
+
+| new (`Examples/GcdCase/`) | CPU | replaces (`Examples/Gcd/`) |
+|---|---|---|
+| `Step` (program + typing) | 28 s | `Step` 7.5 s (motive trick) |
+| `Eq` (`le` + `gt` equations, ANY `a`,`b`) | 9 s | `LeMid`+`LeEq` 85+13 s (`le`, diagonal only) |
+| `Ext` (`StepExt`) | 18 s | `StepExt`·`L`·`Ls`·`E`·`A` + `Splits` ≈ 7+10+14+9+9+9 s |
+| `Ind` (`IndStep`, any `Motive`) | 15 s | `IndG` plumbing 91 s / 3.0 GB |
+| `Spec`, `MaxSpec` | 8 s, 8 s | `Spec` 9 s, `MaxSpec` 10 s |
+
+Every proof FOLLOWS THE PROGRAM: one `caseNat` law per `caseNat` in the
+step; no split motives, no hand reduction chains, no typings of
+intermediate states, no context-depth-10 leaves. Two lessons on the way:
+SEAL the combinator (transparent `caseNat` OOM-killed `GcdCase/Step`);
+STATE AT VARIABLES (every substitution computes).
+
+**Left:** port `Rec`/`Eqs` (gap A on `gcdTm`), `OneApp`, `AbsProbe`; then
+DELETE the old step and its proofs (`Step`'s G-terms, `StepExt*`, `Splits`,
+`IndG`'s plumbing, `LeMid`, `LeEq`, `Cert`, old `Spec`/`MaxSpec`) and move
+`GcdCase` → `Gcd`.
+
 **Success criterion:** C5 checks in a small fraction of `LeMid`'s 85 s (target
 ≤ 10 s) with no hand-written reduction chain and no typing of intermediate
 states. Each of C1–C3 measured alone (they are the library; the use site is
