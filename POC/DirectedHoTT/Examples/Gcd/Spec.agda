@@ -36,7 +36,7 @@ open Lib0.Spec-Typing
 open Lib0.Lib-Pair using ( PairT; ⊢PairT )
 open Lib0.Lib-Dvd using ( dvdT )
 open Lib0.Lib-DvdArith using ( QCode; QCode-sub; ⊢Q-fst; ⊢Q-snd )
-open Lib0.Lib-Amrec using ( Prv; prvOk; prv-cast )
+open Lib0.Lib-Amrec using ( Prv; prvTm; prvOk; prv-cast )
 open Lib0.Lib-AmrecInd using ( module Concl )
 open import DirectedHoTT.Examples.Gcd.Step using ( msr; ⊢msr; gcdStp; ⊢gcdStp )
 open import DirectedHoTT.Examples.Gcd.StepExtA using ( gcdStepExt )
@@ -87,10 +87,17 @@ gcdSpec {Δ} {x} dx =
            (GcdC.amrecInd Δ gcdStepExt ⊢gcdP DvdPlumb.indStep dx)
 
 -- ★★ …and its two projections.
+-- ⚠ the projected term NAMED (`prvTm`, not `_`) and `⊢Q-fst`/`⊢Q-snd`'s
+--   implicits PINNED (generic syntax, 2026-12-02): `QCode`/`dvdT` are
+--   FUNCTIONS, so solving them from the types does not invert.
 gcd∣fst : {Δ : Ctx} {x : RTm ⌊ Δ ⌋} → (dx : Δ ⊢ x ∷ PairT) →
-          Δ ⊢ fst _ ∷ dvdT (app (gcdTm Δ) x) (fst x)
-gcd∣fst dx = ⊢Q-fst (prvOk (gcdSpec dx))
+          Δ ⊢ fst (prvTm (gcdSpec dx)) ∷ dvdT (app (gcdTm Δ) x) (fst x)
+gcd∣fst {Δ} {x} dx =
+  ⊢Q-fst {u₁ = fst x} {u₂ = snd x} {v = app (gcdTm Δ) x} {h = prvTm (gcdSpec dx)}
+         (prvOk (gcdSpec dx))
 
 gcd∣snd : {Δ : Ctx} {x : RTm ⌊ Δ ⌋} → (dx : Δ ⊢ x ∷ PairT) →
-          Δ ⊢ snd _ ∷ dvdT (app (gcdTm Δ) x) (snd x)
-gcd∣snd dx = ⊢Q-snd (prvOk (gcdSpec dx))
+          Δ ⊢ snd (prvTm (gcdSpec dx)) ∷ dvdT (app (gcdTm Δ) x) (snd x)
+gcd∣snd {Δ} {x} dx =
+  ⊢Q-snd {u₁ = fst x} {u₂ = snd x} {v = app (gcdTm Δ) x} {h = prvTm (gcdSpec dx)}
+         (prvOk (gcdSpec dx))
