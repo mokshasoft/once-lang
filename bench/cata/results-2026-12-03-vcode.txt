@@ -1,0 +1,44 @@
+# bench/cata, default vs --vcode (D525: VLower + VEmit, every name in a slot), x86_64, LIST_N=50000 TREE_D=14
+# row mode exit default/vcode instr default/vcode (134: region exhausted, as before)
+list-drop owned exit 0/0 instr 32901694/33351901
+list-drop borrowed exit 40/40 instr 54352427/53052729
+list-expand owned exit 176/176 instr 106053404/96303791
+list-expand borrowed exit 240/240 instr 133954579/123405043
+list-filter owned exit 25/25 instr 65469411/62853162
+list-filter borrowed exit 89/89 instr 93370586/89954414
+/tmp/nix-shell.vfLdPB/claude-1000/-home-whatever-Repo-mokshasoft-Once-once-lang4/37035bbe-ec2a-471e-9756-55de2d347a68/scratchpad/vb/cmp.sh: line 9: 977540 Aborted                    (core dumped) "$p.b" < /dev/null > /dev/null 2>&1
+/tmp/nix-shell.vfLdPB/claude-1000/-home-whatever-Repo-mokshasoft-Once-once-lang4/37035bbe-ec2a-471e-9756-55de2d347a68/scratchpad/vb/cmp.sh: line 9: 977545 Aborted                    timeout 60 "$p.v" < /dev/null > /dev/null 2>&1
+list-foldl owned exit 134/134 instr 51668098/49212053
+/tmp/nix-shell.vfLdPB/claude-1000/-home-whatever-Repo-mokshasoft-Once-once-lang4/37035bbe-ec2a-471e-9756-55de2d347a68/scratchpad/vb/cmp.sh: line 9: 977669 Aborted                    (core dumped) "$p.b" < /dev/null > /dev/null 2>&1
+/tmp/nix-shell.vfLdPB/claude-1000/-home-whatever-Repo-mokshasoft-Once-once-lang4/37035bbe-ec2a-471e-9756-55de2d347a68/scratchpad/vb/cmp.sh: line 9: 977674 Aborted                    timeout 60 "$p.v" < /dev/null > /dev/null 2>&1
+list-foldl borrowed exit 134/134 instr 54159703/53215666
+list-general owned exit 10/10 instr 59852429/58452734
+list-general borrowed exit 74/74 instr 77904695/77654946
+list-map owned exit 8/8 instr 77253105/71853494
+list-map borrowed exit 72/72 instr 105154280/98954745
+/tmp/nix-shell.vfLdPB/claude-1000/-home-whatever-Repo-mokshasoft-Once-once-lang4/37035bbe-ec2a-471e-9756-55de2d347a68/scratchpad/vb/cmp.sh: line 9: 978135 Aborted                    (core dumped) "$p.b" < /dev/null > /dev/null 2>&1
+/tmp/nix-shell.vfLdPB/claude-1000/-home-whatever-Repo-mokshasoft-Once-once-lang4/37035bbe-ec2a-471e-9756-55de2d347a68/scratchpad/vb/cmp.sh: line 9: 978140 Aborted                    timeout 60 "$p.v" < /dev/null > /dev/null 2>&1
+list-rev owned exit 134/134 instr 51336181/49267524
+/tmp/nix-shell.vfLdPB/claude-1000/-home-whatever-Repo-mokshasoft-Once-once-lang4/37035bbe-ec2a-471e-9756-55de2d347a68/scratchpad/vb/cmp.sh: line 9: 978263 Aborted                    (core dumped) "$p.b" < /dev/null > /dev/null 2>&1
+/tmp/nix-shell.vfLdPB/claude-1000/-home-whatever-Repo-mokshasoft-Once-once-lang4/37035bbe-ec2a-471e-9756-55de2d347a68/scratchpad/vb/cmp.sh: line 9: 978268 Aborted                    timeout 60 "$p.v" < /dev/null > /dev/null 2>&1
+list-rev borrowed exit 134/134 instr 53918554/53255822
+list-scan owned exit 232/232 instr 87953244/76653609
+list-scan borrowed exit 40/40 instr 115854419/103754857
+list-sum owned exit 40/40 instr 54352427/53052730
+list-sum borrowed exit 104/104 instr 72404694/72254945
+tree-drop owned exit 0/0 instr 15386108/16593716
+tree-drop borrowed exit 225/225 instr 24905203/26276753
+tree-flatten owned exit 255/255 instr 32360783/32946042
+tree-flatten borrowed exit 231/231 instr 49596537/50951891
+tree-general owned exit 20/20 instr 27051377/28701438
+tree-general borrowed exit 252/252 instr 39617756/41300632
+tree-height owned exit 14/14 instr 27346270/29389523
+tree-height borrowed exit 246/246 instr 39912650/41988719
+tree-map owned exit 220/220 instr 35227070/36828092
+tree-map borrowed exit 196/196 instr 52462823/54833932
+tree-mirror owned exit 19/19 instr 35128772/36205534
+tree-mirror borrowed exit 251/251 instr 52364524/54211377
+tree-prune owned exit 235/235 instr 26421940/28193845
+tree-prune borrowed exit 211/211 instr 43657692/46134154
+tree-sum owned exit 225/225 instr 24905204/26276755
+tree-sum borrowed exit 201/201 instr 37471584/38875949

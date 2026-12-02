@@ -30,6 +30,9 @@ open import Once.Target.Backend using (Backend; module Backend; file-table)
 open import Once.LinCore.Loader using (bw; ldConst)
 import Once.LinCore.ExprBuild
 import Once.LinCore.Lower
+import Once.LinCore.VLower
+import Once.LinCore.VEmit
+open import Relation.Binary.PropositionalEquality using (refl)
 import Once.LinCore.Keys
 import Once.LinCore.ImageBlocks
 import Once.LinCore.Image
@@ -78,6 +81,27 @@ fileAt B a inl tl pm ex = Backend.file B (room-checks (imageAtₘ inl a tl pm)) 
 -- verified bound (D488) removes the checks a bounded program does not need.
 fileAtᵘ : (B : Backend) → Once.CCC.Codegen.AllocExpandClasses.Alloc → Bool → List CompiledSrc → ∀ {T : Type} → T <: EffUU → List String → Backend.File B
 fileAtᵘ B a inl tl pm ex = Backend.file B (imageAtₘ inl a tl pm) (file-table (Backend.payload B) (blocksAt tl pm)) ex
+
+-- ★ D524, EXPERIMENTAL (`--vcode`, plan 0.159 R2): the image through the register lowering's first
+-- stage (`VLower`: plumbing as renaming; `VEmit`: every name in a slot of its own), its cells and room
+-- checks as the default's. OUTSIDE the proof (as `--unchecked`): for running the corpus and the
+-- benchmarks through it before `VLowerSim`; no theorem is about this file.
+imageAtV : List CompiledSrc → ∀ {T : Type} → T <: EffUU → AbstractTrace
+imageAtV tl pm =
+  let ds = Once.LinCore.ExprBuild.ETProg.defs (Once.LinCore.ExprBuild.exprTable fmt tl)
+      f  = Once.LinCore.ExprBuild.mainCore fmt (Once.LinCore.ExprBuild.ETProg.rs (Once.LinCore.ExprBuild.exprTable fmt tl)) pm
+  in Once.LinCore.VEmit.Emit.progC fmt ldConst
+       (Once.LinCore.VLower.ProgramV.mainV fmt bw ds f (Once.LinCore.Keys.univ fmt bw ds f) refl)
+       (Once.LinCore.VLower.ProgramV.vprog fmt bw ds f (Once.LinCore.Keys.univ fmt bw ds f) refl)
+
+imageAtVₘ : Bool → Once.CCC.Codegen.AllocExpandClasses.Alloc → List CompiledSrc → ∀ {T : Type} → T <: EffUU → AbstractTrace
+imageAtVₘ true  a tl pm = Once.CCC.Codegen.AllocExpand.expand (Once.CCC.Codegen.AllocExpandClasses.classes a (imageAtV tl pm)) (imageAtV tl pm)
+imageAtVₘ false a tl pm =
+  let o = Once.CCC.Codegen.AllocExpand.outline (Once.CCC.Codegen.AllocExpandClasses.dsizes (imageAtV tl pm)) (imageAtV tl pm)
+  in Once.CCC.Codegen.AllocExpand.expand (Once.CCC.Codegen.AllocExpandClasses.classes a o) o
+
+fileAtᵛ : (B : Backend) → Once.CCC.Codegen.AllocExpandClasses.Alloc → Bool → List CompiledSrc → ∀ {T : Type} → T <: EffUU → List String → Backend.File B
+fileAtᵛ B a inl tl pm ex = Backend.file B (room-checks (imageAtVₘ inl a tl pm)) (file-table (Backend.payload B) (blocksAt tl pm)) ex
 
 -- ★ D500: where the program is not linear (`Linear.sites`), by definition, at the program's
 -- lent-called closure types (D498: its universe's)

@@ -128,3 +128,30 @@ coreAfterᵘ arch a inl mod (inj₂ _) = coreAtᵘ arch a inl mod (moduleToIR mo
 
 assemblyCoreᵘ : Bool → Alloc → Bool → Arch → Resolved → String ⊎ String
 assemblyCoreᵘ doOpt a inl arch mod = printResult arch (coreAfterᵘ arch a inl mod (checkModule Heap doOpt arch mod))
+
+-- ★ D524, EXPERIMENTAL: `--vcode` — the same pipeline, the image through the register lowering's
+-- first stage (`ExprImage.fileAtᵛ`: plumbing as renaming, every name in a slot). OUTSIDE the proof
+-- (plan 0.159 R2): for running the corpus and the benchmarks through it before `VLowerSim`.
+fileOfᵛ : (B : Backend) (a : Alloc) (inl : Bool) (fmt : TargetNum) → List CompiledSrc → ∀ {T : Type} → T <: EffUU → Backend.File B
+fileOfᵛ B a inl fmt srcs pm =
+  Once.LinCore.ExprImage.fileAtᵛ fmt B a inl (Once.LinCore.ExprBuild.srcOrder fmt srcs []) pm
+    (image-externs (Once.LinCore.ExprImage.imageAtV fmt (Once.LinCore.ExprBuild.srcOrder fmt srcs []) pm))
+
+mainAtᵛ : (arch : Arch) → Alloc → Bool → List CompiledSrc → Maybe (Σ Type (λ T → T <: EffUU)) → String ⊎ FileOf arch
+mainAtᵛ arch a inl srcs (just (T , pm)) = inj₂ (toFileOf arch (fileOfᵛ (backend arch) a inl (arch-numerics arch) srcs pm))
+mainAtᵛ arch a inl srcs nothing         = inj₁ "internal error: the sources have no main the program has"
+
+srcsAtᵛ : (arch : Arch) → Alloc → Bool → String ⊎ List CompiledSrc → String ⊎ FileOf arch
+srcsAtᵛ arch a inl (inj₁ e)    = inj₁ e
+srcsAtᵛ arch a inl (inj₂ srcs) = mainAtᵛ arch a inl srcs (mainOf srcs)
+
+coreAtᵛ : (arch : Arch) → Alloc → Bool → Resolved → Maybe (IR ⌊ Once.Spec.Type.Unit {0} ⌋ ⌊ Once.Spec.Type.Unit {0} ⌋) → String ⊎ FileOf arch
+coreAtᵛ arch a inl mod nothing  = inj₂ (toFileOf arch (Backend.empty (backend arch)))
+coreAtᵛ arch a inl mod (just _) = srcsAtᵛ arch a inl (srcModule Heap false mod)
+
+coreAfterᵛ : (arch : Arch) → Alloc → Bool → Resolved → String ⊎ List CompiledFun → String ⊎ FileOf arch
+coreAfterᵛ arch a inl mod (inj₁ e) = inj₁ e
+coreAfterᵛ arch a inl mod (inj₂ _) = coreAtᵛ arch a inl mod (moduleToIR mod)
+
+assemblyCoreᵛ : Bool → Alloc → Bool → Arch → Resolved → String ⊎ String
+assemblyCoreᵛ doOpt a inl arch mod = printResult arch (coreAfterᵛ arch a inl mod (checkModule Heap doOpt arch mod))

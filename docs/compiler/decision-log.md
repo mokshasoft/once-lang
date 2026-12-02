@@ -26614,3 +26614,14 @@ alike), `EmitSim` (`VCode Loc` on the flat machine, instruction by instruction).
 islands): first the apex's consumption of the lowering becomes an INTERFACE (what `FlatTop` uses of `Lower`:
 the start, the image's steps run on the flat machine, the end), discharged by the current `Lower`; the register
 path is a second instance, switched in when complete; then `Lower`/`LowerSim*` are deleted.
+
+**D525 (2026-12-03, unattended under keep-going, for the user's review): `--vcode`, THE REGISTER LOWERING'S
+FIRST STAGE RUN BEFORE ITS PROOF — EXPERIMENTAL, OUTSIDE THE PROOF (as D489's `--unchecked`).** `VLower` (D524
+R2a) emitted onto the flat ISA as it is by `LinCore/VEmit` (every name in a frame slot of its own: the
+allocator's fallback; a call's arguments and results and a jump's parallel move through the frame's buffer),
+reached by `ExprImage.fileAtᵛ`/`Emit.assemblyCoreᵛ`/`Extract.Root.assembly-vcode` and the CLI's `--vcode`, which
+warns that the build is not covered. Principle: the plan's proof (`VLowerSim`) is the larger investment, so the
+design is validated by running it first (GOAL: no work redone). Result: every `bench/cata` row (15 × owned and
+borrowed) gives the default's answer (`bench/cata/results-2026-12-03-vcode.txt`); instructions −2…−13 % on the
+lists, +4…+7 % on the trees (calls through the buffer twice). So the renaming alone is not the gain: the gain
+needs registers and moves coalesced (R3/R4), as D524 says. Removed when R5 switches the apex.

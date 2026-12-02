@@ -76,6 +76,7 @@ data BuildConfig = BuildConfig
   , bcAlloc     :: Bridge.Alloc
   , bcInlineAlloc :: Bool
   , bcUnchecked :: Bool
+  , bcVCode :: Bool
   , bcRequireLinear :: Bool
   , bcStrata    :: Maybe String
   , bcInterp    :: Maybe String
@@ -94,6 +95,7 @@ defaultBuildConfig = BuildConfig
   , bcOptimize  = True
   , bcAlloc     = Bridge.AllocSlab
   , bcInlineAlloc = False  -- D482: the allocator is a call; `--inline-alloc` inlines it
+  , bcVCode = False        -- D524: `--vcode`, the register lowering's first stage (experimental)
   , bcUnchecked = False    -- D489: room checks on; `--unchecked` drops them (outside the proof)
   , bcRequireLinear = False  -- D500: `--require-linear` refuses a program that is not linear
   , bcStrata    = Nothing
@@ -122,6 +124,7 @@ parseBuild args = go args defaultBuildConfig
         , buildAlloc     = bcAlloc cfg
         , buildInlineAlloc = bcInlineAlloc cfg
         , buildUnchecked = bcUnchecked cfg
+        , buildVCode = bcVCode cfg
         , buildRequireLinear = bcRequireLinear cfg
         , buildStrata    = bcStrata cfg
         , buildInterp    = bcInterp cfg
@@ -140,6 +143,7 @@ parseBuild args = go args defaultBuildConfig
     go ("--alloc=pool" : rest) cfg = go rest cfg { bcAlloc = Bridge.AllocPool }
     go ("--inline-alloc" : rest) cfg = go rest cfg { bcInlineAlloc = True }
     go ("--unchecked" : rest) cfg = go rest cfg { bcUnchecked = True }
+    go ("--vcode" : rest) cfg = go rest cfg { bcVCode = True }
     go ("--require-linear" : rest) cfg = go rest cfg { bcRequireLinear = True }
     go ("--strata" : s : rest) cfg = go rest cfg { bcStrata = Just s }
     go ("--interp" : i : rest) cfg = go rest cfg { bcInterp = Just i }

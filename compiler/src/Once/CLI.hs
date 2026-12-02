@@ -140,6 +140,7 @@ data BuildOptions = BuildOptions
   , buildAlloc     :: Bridge.Alloc                -- ^ D470: the cell allocator (`--alloc`, default: slab)
   , buildInlineAlloc :: Bool                      -- ^ D482: inline the allocator at each site (`--inline-alloc`; default: a call)
   , buildUnchecked :: Bool                        -- ^ D489: no room checks (`--unchecked`): OUTSIDE the proof
+  , buildVCode     :: Bool                        -- ^ D524: the register lowering's first stage (`--vcode`): EXPERIMENTAL, OUTSIDE the proof
   , buildRequireLinear :: Bool                    -- ^ D500: refuse a program that is not linear (`--require-linear`)
   -- Future options (not yet wired to Agda)
   , buildStrata    :: Maybe FilePath              -- ^ Strata directory path
@@ -357,7 +358,9 @@ assemblyOf opts arch mod_ = do
     hPutStrLn stderr ("warning: --unchecked: the program has no room checks. Running out of memory (stack or "
                       ++ "cells) is not detected, so the verification does not cover this build: a run that "
                       ++ "runs out writes past its region.")
-  pure (Bridge.assemblyFromModule (buildOptimize opts) (buildAlloc opts) (buildInlineAlloc opts) (buildUnchecked opts) arch mod_)
+  when (buildVCode opts) $
+    hPutStrLn stderr "warning: --vcode: an experimental lowering (plan 0.159 R2), not yet covered by the verification."
+  pure (Bridge.assemblyFromModule (buildOptimize opts) (buildAlloc opts) (buildInlineAlloc opts) (buildUnchecked opts) (buildVCode opts) arch mod_)
 
 runVerifiedBuild :: BuildOptions -> FilePath -> Bridge.Arch -> T.Text -> Bridge.Resolved
                  -> FilePath -> [[T.Text]] -> IO ()
