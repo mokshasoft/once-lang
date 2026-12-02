@@ -509,6 +509,14 @@ module _ {L : Cx} where
   callM nothing        = lzero ∘l (lop (sig unlinked-i) ∘l drop)
 
   k-callM : ∀ {A B} (r : Maybe (Σ ℕ λ l → L ∋[ l ] sg once act One A B)) → Blk (callM r)
+  -- ★ D522: a direct call moved along the equation a reference's coercion casts by
+  fnCast : ∀ {g g′ X X′ Y Y′} → Fn many g X Y ≡ Fn many g′ X′ Y′ → LTm L X Y → LTm L X′ Y′
+  fnCast refl t = t
+  -- (the call is a block: the coerced arrow is at `act`, so the definition's is too)
+  k-fnCallM : ∀ {X X′ Y Y′} (π′ : G.Purity) (e : Fn many (grade π′) X Y ≡ Fn many act X′ Y′)
+              (r : Maybe (Σ ℕ λ l → L ∋[ l ] sg once (grade π′) One X Y)) → Blk (fnCast e (callM r))
+  k-fnCallM (G.fin _) refl r = k-callM r
+  k-fnCallM G.eff     ()   r
   k-callM (just (l , p)) = k-∘ k-app (k-∘ (k-⊗ k-clo k-id) k-lul⁻)
   k-callM nothing        = k-∘ k-zero (k-∘ k-op k-drop)
 
@@ -577,10 +585,31 @@ mq Ψ = ⊑ᵘ-trans (⊑ᵘ-*Many Ψ) (⊑ᵘ-+ʳ zeroUsage (G.Many *ᵘ Ψ))
 data CL {m n} {Γ : Ctx m n} : ∀ {Ψ : Usage n} {A : Ty m} → Expr Γ Ψ A → Set where
   cl-def  : ∀ {A} name → CL (closure {Γ = Γ} {A = A} name)
   cl-poly : ∀ name T → CL (poly {Γ = Γ} name T)
+  -- (a reference at its use: coerced along the subtyping the checker inserts, which erases
+  -- to the identity where no `Void` is converted, `VoidFree`)
+  cl-coe  : ∀ name {A′ B′ π′ U} (p : (A′ ⇒[ G.mk-kind G.Many π′ ] B′) <: U) (vf : VoidFree p) → voidFree? p ≡ yes vf
+          → CL (coerce p (poly {Γ = Γ} name (A′ ⇒[ G.mk-kind G.Many π′ ] B′)))
+
+-- (a coerced reference: the expression, then its type, in turn)
+coeCL : ∀ {m n} {Γ : Ctx m n} {A′ B′ : Ty m} {π′ U} name (p : (A′ ⇒[ G.mk-kind G.Many π′ ] B′) <: U)
+      (d : Relation.Nullary.Dec (VoidFree p)) → voidFree? p ≡ d → Maybe (CL (coerce p (poly {Γ = Γ} name (A′ ⇒[ G.mk-kind G.Many π′ ] B′))))
+coeCL name p (yes vf) e = just (cl-coe name p vf e)
+coeCL name p (no _)   e = nothing
+
+clPoly : ∀ {m n} {Γ : Ctx m n} {U : Ty m} name (T : Ty m) (p : T <: U) → Maybe (CL (coerce p (poly {Γ = Γ} name T)))
+clPoly name (A′ ⇒[ G.mk-kind G.Many π′ ] B′) p = coeCL name p (voidFree? p) refl
+{-# CATCHALL #-}
+clPoly name T p = nothing
+
+clCoe : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {T U : Ty m} (p : T <: U) (e : Expr Γ Ψ T) → Maybe (CL (coerce p e))
+clCoe p (poly name T) = clPoly name T p
+{-# CATCHALL #-}
+clCoe p e = nothing
 
 cl? : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} (e : Expr Γ Ψ A) → Maybe (CL e)
 cl? (closure name) = just (cl-def name)
 cl? (poly name T)  = just (cl-poly name T)
+cl? (coerce p e)   = clCoe p e
 {-# CATCHALL #-}
 cl? _              = nothing
 
@@ -1259,11 +1288,17 @@ module _ {L : Cx} (rs : Rs L) where
     callM (rs (bare name) ⌊ A ⌋ ⌊ B ⌋ (grade G.pure)) ∘l lul ∘l (drop ⊗l Lq x) ∘l split⁺ Γ (pu f) (pu x)
   appC {Γ = Γ} {A = A} {B} f x (just (cl-poly name _)) =
     callM (rs (bare name) ⌊ A ⌋ ⌊ B ⌋ (grade G.pure)) ∘l lul ∘l (drop ⊗l Lq x) ∘l split⁺ Γ (pu f) (pu x)
+  appC {Γ = Γ} {A = A} {B} f x (just (cl-coe name {A′} {B′} {π′} p vf _)) =
+    fnCast (cong ⟪_⟫ (erase-eq p vf)) (callM (rs (bare name) ⌊ A′ ⌋ ⌊ B′ ⌋ (grade π′)))
+      ∘l lul ∘l (drop ⊗l Lq x) ∘l split⁺ Γ (pu f) (pu x)
   appC {Γ = Γ} f x nothing = appR {Γ = Γ} f x (pth? f) (rdx? (pu f) (pu x) x)
   k-appC {Γ = Γ} {A = A} {B} f x (just (cl-def name)) =
     k-∘ (k-callM (rs (bare name) ⌊ A ⌋ ⌊ B ⌋ (grade G.pure))) (k-∘ k-lul (k-∘ (k-⊗ k-drop (Lq-blk x)) (k-split⁺ Γ (pu f) (pu x))))
   k-appC {Γ = Γ} {A = A} {B} f x (just (cl-poly name _)) =
     k-∘ (k-callM (rs (bare name) ⌊ A ⌋ ⌊ B ⌋ (grade G.pure))) (k-∘ k-lul (k-∘ (k-⊗ k-drop (Lq-blk x)) (k-split⁺ Γ (pu f) (pu x))))
+  k-appC {Γ = Γ} {A = A} {B} f x (just (cl-coe name {A′} {B′} {π′} p vf _)) =
+    k-∘ (k-fnCallM π′ (cong ⟪_⟫ (erase-eq p vf)) (rs (bare name) ⌊ A′ ⌋ ⌊ B′ ⌋ (grade π′)))
+        (k-∘ k-lul (k-∘ (k-⊗ k-drop (Lq-blk x)) (k-split⁺ Γ (pu f) (pu x))))
   k-appC {Γ = Γ} f x nothing = k-appR {Γ = Γ} f x (pth? f) (rdx? (pu f) (pu x) x)
   -- the application as the IR has it: the context split (by parts)
   appS {Γ = Γ} f x = apω ∘l (Lq f ⊗l Lq x) ∘l split⁺ Γ (pu f) (pu x)

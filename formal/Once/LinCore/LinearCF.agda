@@ -202,6 +202,10 @@ module _ (lc : LTy → Bool) {L : Cx} where
   cf-sigL _ name (con-base ib@(ST.b-* a b))   = cf-opL {E = One} (value-info name ST.b-Unit ib) , tt
   cf-sigL _ name (con-base ib@(ST.b-+ a b))   = cf-opL {E = One} (value-info name ST.b-Unit ib) , tt
 
+  -- ★ D522: a direct call moved along a coercion's equation copies what the call copies
+  cf-fnCast : ∀ {g g′ X X′ Y Y′} (e : Fn many g X Y ≡ Fn many g′ X′ Y′) {t : LTm L X Y} → CF lc t → CF lc (fnCast e t)
+  cf-fnCast refl c = c
+
   cf-callM : ∀ {g A B} (r : Maybe (Data.Product.Σ ℕ λ l → L ∋[ l ] sg once g One A B)) → CF lc (callM r)
   cf-callM (just (l , p)) = _
   cf-callM nothing        = _
@@ -445,6 +449,9 @@ module _ (lc : LTy → Bool) {L : Cx} where
       cf-callM (rs (bare name) ⌊ A ⌋ ⌊ B ⌋ (grade G.pure)) , (tt , ((tt , cf-Lq x sx) , proj₂ (proj₂ (cf-appS {Γ = Γ} f x (cf-Lq f sf) (cf-Lq x sx) sa))))
     cf-appC {Γ = Γ} {A = A} {B} f x (just (cl-poly name _)) sf sx sa =
       cf-callM (rs (bare name) ⌊ A ⌋ ⌊ B ⌋ (grade G.pure)) , (tt , ((tt , cf-Lq x sx) , proj₂ (proj₂ (cf-appS {Γ = Γ} f x (cf-Lq f sf) (cf-Lq x sx) sa))))
+    cf-appC {Γ = Γ} {A = A} {B} f x (just (cl-coe name {A′} {B′} {π′} p vf _)) sf sx sa =
+      cf-fnCast (cong ⟪_⟫ (erase-eq p vf)) (cf-callM (rs (bare name) ⌊ A′ ⌋ ⌊ B′ ⌋ (grade π′)))
+      , (tt , ((tt , cf-Lq x sx) , proj₂ (proj₂ (cf-appS {Γ = Γ} f x (cf-Lq f sf) (cf-Lq x sx) sa))))
     cf-appC {Γ = Γ} f x nothing sf sx sa =
       cf-appR {Γ = Γ} f x (pth? f) (rdx? (pu f) (pu x) x) (rdx-flat (pu f) (pu x) x) (cf-Lq f sf) (cf-Lq x sx) sa
 

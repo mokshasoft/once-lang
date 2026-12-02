@@ -181,7 +181,7 @@ module Ops (Σι : ISig) where
   ok-rt (rdup _) = tt
 
   open import Once.LinCore.FromExpr fmt
-    using (ty; Rs; Lq; opL; numL; sigL; mapT; callM; refL; coeL; coeR; clo; wrap; wrap₀; layerEq; lamOr; rdl?; CL; cl-def; cl-poly; cl?; appC)
+    using (ty; Rs; Lq; opL; numL; sigL; mapT; callM; refL; coeL; coeR; clo; wrap; wrap₀; layerEq; lamOr; rdl?; CL; cl-def; cl-poly; cl-coe; cl?; appC; fnCast)
   open import Once.Surface.Elaborate using (elaborate; numIR; sigOpIR)
   open import Once.TypeCheck.Table using (mapIR)
   open import Once.Surface.Map
@@ -225,6 +225,10 @@ module Ops (Σι : ISig) where
 
   ok-dist : ∀ {L E X A B} → OK Dc (dist {L} {E} {X} {A} {B})
   ok-dist = _
+
+  -- ★ D522: a direct call moved along a coercion's equation needs what the call needs
+  ok-fnCast : ∀ {L g g′ X X′ Y Y′} (e : Fn many g X Y ≡ Fn many g′ X′ Y′) {t : LTm L X Y} → OK Dc t → OK Dc (fnCast e t)
+  ok-fnCast refl o = o
 
   ok-callM : ∀ {L g A B} (r : Maybe (Σ ℕ λ l → L ∋[ l ] sg once g One A B)) → OK Dc (callM r)
   ok-callM (just (l , p)) = _
@@ -532,6 +536,9 @@ module Ops (Σι : ISig) where
       ok-callM (rs (bare name) ⌊ A ⌋ ⌊ B ⌋ (grade G.pure)) , (_ , ((_ , ok-Lq x rx) , ok-rt (splitR Γ (pu f) (pu x))))
     ok-appC {Γ = Γ} {A = A} {B} f x (just (cl-poly name _)) rf rx =
       ok-callM (rs (bare name) ⌊ A ⌋ ⌊ B ⌋ (grade G.pure)) , (_ , ((_ , ok-Lq x rx) , ok-rt (splitR Γ (pu f) (pu x))))
+    ok-appC {Γ = Γ} {A = A} {B} f x (just (cl-coe name {A′} {B′} {π′} p vf _)) rf rx =
+      ok-fnCast (cong ⟪_⟫ (erase-eq p vf)) (ok-callM (rs (bare name) ⌊ A′ ⌋ ⌊ B′ ⌋ (grade π′)))
+      , (_ , ((_ , ok-Lq x rx) , ok-rt (splitR Γ (pu f) (pu x))))
     ok-appC {Γ = Γ} f x nothing rf rx = ok-appR {Γ = Γ} f x (pth? f) (rdx? (pu f) (pu x) x) rf rx
 
     -- ★ D495: an argument read in place, or the split

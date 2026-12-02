@@ -26472,3 +26472,14 @@ D246 already reads a reference as a call of the entry; a closure is needed only 
 VALUE (passed, stored, returned). So `appL` gains a case before the split: `app (closure f) x` is `callM` (the
 label's direct call: no cell, no indirect call) on `x`, the context split with `f`'s empty share (a move). The
 lent call of D522 then needs no closure either: the path's view, then the lent entry called directly (`bcall`).
+**D522, found while measuring (2026-12-02).** The program's own definitions are INLINED at their uses
+(`SpecWitness.Pack.h-poly-inline`); only imported definitions are called (`h-imp-call`). So (a) the direct call
+(254949caa) fires for calls of imported definitions only; none of `bench/cata`'s rows has one, hence no change
+there. (b) An inlined call is a lambda applied at once (`apply . <curry(body), arg>` in the IR), which the bridge
+compiles by building the lambda's closure and applying it: the next step is β in the bridge, `app (lam e) x`
+compiled as a `let` (no closure), which matters where a helper is used inside a fold or a loop (the sorts). (c)
+The borrowed rows inline to `app (cata alg) xs`, D520's local form: they need a read-in-place form for an
+applied fold of a path (`Rd`: the lent environment narrowed to the path's view, the algebra's closure built and
+lent beside it, `μ ⊗ E`, the lent fold) — no lent entry and no `bcall`, which remain for imported definitions.
+(d) The per-element cost of `bench/cata` is the fold's own machinery (the algebra applied through its closure's
+code word, the case's arms through theirs), which is S3's codegen.
