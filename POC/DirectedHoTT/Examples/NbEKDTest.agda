@@ -14,7 +14,7 @@ module DirectedHoTT.Examples.NbEKDTest where
 open import DirectedHoTT.Prelude using ( _≡_; refl; sym )
 open import Agda.Builtin.Bool using ( Bool; true; false )
 open import Agda.Builtin.List using ( List; []; _∷_ )
-open import DirectedHoTT.Spec.Scope using ( ε )
+open import DirectedHoTT.Spec.Scope using ( Cx; ε )
 open import DirectedHoTT.Spec.Syntax using ( ∅ᴷ )
 import DirectedHoTT.Spec.Syntax as R
 open import DirectedHoTT.Examples.Sig0 using ( wf₀; ok₀ )
@@ -35,7 +35,7 @@ opaque
 
 -- negative control: the λ-calculus's description is not the Knot's
 private
-  differs : {Γ : R.Cx} → R.RTm Γ → R.RTm Γ → Bool
+  differs : {Γ : Cx} → R.RTm Γ → R.RTm Γ → Bool
   differs t u with t ≟Tm u
   ... | yes _ = false
   ... | no  _ = true
@@ -62,7 +62,7 @@ open import DirectedHoTT.Prelude using ( subst )
 -- generic in the terms: `nbe-sound`'s evaluator and `nfᴺ` are two
 --   instances of `Algorithm/NbE`, matched here on VARIABLES (one unfolding
 --   each); joined at the concrete `KD`, Agda evaluated both sides (OOM)
-byNbE : {Γ : R.Cx} (t u : R.RTm Γ) → nfᴺ t ≡ nfᴺ u → t ≅ u
+byNbE : {Γ : Cx} (t u : R.RTm Γ) → nfᴺ t ≡ nfᴺ u → t ≅ u
 byNbE t u e = ctrn (nbe-sound 100000 t) (subst (λ z → z ≅ u) (sym e) (csym (nbe-sound 100000 u)))
 
 kd-conv : (⟪ #SD ⟫ ⋆ (num 2 ∷ tag 1 ∷ ⟪ #KΣ ⟫ ∷ [])) ≅ KD {ε}

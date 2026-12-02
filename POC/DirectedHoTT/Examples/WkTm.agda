@@ -86,15 +86,15 @@ module _ {Γ : Ctx} where
 
   ⊢wkVar : Γ ⊢ wkVar ∷ MethK ⌜Nat⌝ TmD wkTmMot ⌜ varT ⌝ᵗ zero
   ⊢wkVar = ⊢methT {T = varT} {s = conₗ zero (var (vs vz))} ⊢⌜Nat⌝ ⊢TmD ⊢wkTmMot varOK
-             (⊢tvar (⊢isuc idx) (⊢wkFinTm idx (fromFin ⊢kV)))
+             (⊢tvar (⊢isuc (idx {T = varT})) (⊢wkFinTm (idx {T = varT}) (fromFin ⊢kV)))
 
   ⊢wkLam : Γ ⊢ wkLam ∷ MethK ⌜Nat⌝ TmD wkTmMot ⌜ lamT ⌝ᵗ (suc zero)
   ⊢wkLam = ⊢methT {T = lamT} {s = conₗ (suc zero) (var (vs vz))} ⊢⌜Nat⌝ ⊢TmD ⊢wkTmMot lamOK
-             (⊢tlam (⊢isuc idx) (⊢fst (⊢var here)))
+             (⊢tlam (⊢isuc (idx {T = lamT})) (⊢fst (⊢var here)))
 
   ⊢wkApp : Γ ⊢ wkApp ∷ MethK ⌜Nat⌝ TmD wkTmMot ⌜ appT ⌝ᵗ (suc (suc zero))
   ⊢wkApp = ⊢methT {T = appT} {s = conₗ (suc (suc zero)) (var (vs vz))} ⊢⌜Nat⌝ ⊢TmD ⊢wkTmMot appOK
-             (⊢tapp (⊢isuc idx) (⊢fst (⊢var here)) (⊢fst (⊢snd (⊢var here))))
+             (⊢tapp (⊢isuc (idx {T = appT})) (⊢fst (⊢var here)) (⊢fst (⊢snd (⊢var here))))
 
   perWk : PerK Γ ⌜Nat⌝ TmD wkTmMot (selF ⌜ TmTs ⌝ₛ) zero WkMs
   perWk = (selF-β {Cs = ⌜ TmTs ⌝ₛ} nth-z , ⊢wkVar)
@@ -120,8 +120,9 @@ wkTmTm n t = ielim TmD n (methₗ WkMs) t
 --    depth 1 becomes `fz` at depth 2 (`WkFin.wk-fz`).
 ------------------------------------------------------------------------
 
--- the first field of a constructor (`conₗ k (pair a …)`)
-⟶*-arg₁ : {Γ : Cx} {k : ℕ} {a a' r : RTm Γ} → a ⟶* a' → conₗ k (pair a r) ⟶* conₗ k (pair a' r)
+-- the first field of a constructor (`conₗ k (pair a …)`), stated over the
+-- node's head `h` (a variable): `tag k` does not invert on the generic syntax
+⟶*-arg₁ : {Γ : Cx} {h a a' r : RTm Γ} → a ⟶* a' → con (pair h (pair a r)) ⟶* con (pair h (pair a' r))
 ⟶*-arg₁ s = ⟶*-con (⟶*-pairʳ (⟶*-pairˡ s))
 
 wk-var : {Γ : Cx} → wkTmTm {Γ} (nsuc nzero) (tvar fz) ⟶* tvar fzero

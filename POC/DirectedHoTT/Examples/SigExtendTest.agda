@@ -15,7 +15,7 @@
 module DirectedHoTT.Examples.SigExtendTest where
 open import DirectedHoTT.Prelude using ( _≡_; refl )
 open import Agda.Builtin.Nat using ( zero; suc ) renaming ( Nat to ℕ )
-open import DirectedHoTT.Spec.Scope using ( ε; vz; vs )
+open import DirectedHoTT.Spec.Scope using ( Cx; ε; vz; vs )
 import DirectedHoTT.Spec.Syntax as R
 open import DirectedHoTT.Spec.Signature using ( Sig; kernel )
 open import DirectedHoTT.Metatheory.Signature using ( WfSig )
@@ -54,7 +54,7 @@ wf = fromJust wfSig _
 -- and the extended signature computes: four = 4 (evaluated at its table)
 open import DirectedHoTT.Algorithm.NbE (mkTbl (kernel S)) using ( nbe )
 
-⟪_⟫ : {Γ : R.Cx} → ℕ → R.RTm Γ
+⟪_⟫ : {Γ : Cx} → ℕ → R.RTm Γ
 ⟪ d ⟫ = R.ref d
 
 four : nbe {ε} 100000 ⟪ #four ⟫ ≡ num 4

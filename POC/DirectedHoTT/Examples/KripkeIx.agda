@@ -107,16 +107,16 @@ module _ {Γ : Ctx} where
 
   ⊢kVar : Γ ⊢ kVar ∷ MethK ⌜Nat⌝ TmD kMot ⌜ varT ⌝ᵗ zero
   ⊢kVar = ⊢methT {T = varT} {s = conₗ zero (var (vs vz))} ⊢⌜Nat⌝ ⊢TmD ⊢kMot varOK
-            (⊢lam ρTy (⊢app (⊢var here) (fromFin (⊢wk ⊢kV))))
+            (⊢lam (ρTy {T = varT}) (⊢app (⊢var here) (fromFin (⊢wk ⊢kV))))
 
   ⊢kLam : Γ ⊢ kLam ∷ MethK ⌜Nat⌝ TmD kMot ⌜ lamT ⌝ᵗ (suc zero)
   ⊢kLam = ⊢methT {T = lamT} {s = conₗ (suc zero) (var (vs vz))} ⊢⌜Nat⌝ ⊢TmD ⊢kMot lamOK
-            (⊢lam ρTy (⊢app (⊢fst (⊢var (there here)))
-                            (⊢lam (ty-Fin (fromI (⊢isuc (⊢wk idx)))) ⊢nzero)))
+            (⊢lam (ρTy {T = lamT}) (⊢app (⊢fst (⊢var (there here)))
+                            (⊢lam (ty-Fin (fromI (⊢isuc (⊢wk (idx {T = lamT}))))) ⊢nzero)))
 
   ⊢kApp : Γ ⊢ kApp ∷ MethK ⌜Nat⌝ TmD kMot ⌜ appT ⌝ᵗ (suc (suc zero))
   ⊢kApp = ⊢methT {T = appT} {s = conₗ (suc (suc zero)) (var (vs vz))} ⊢⌜Nat⌝ ⊢TmD ⊢kMot appOK
-            (⊢lam ρTy (⊢plus (⊢app (⊢fst (⊢var (there here))) (⊢var here))
+            (⊢lam (ρTy {T = appT}) (⊢plus (⊢app (⊢fst (⊢var (there here))) (⊢var here))
                              (⊢app (⊢fst (⊢snd (⊢var (there here)))) (⊢var here))))
 
   perK : PerK Γ ⌜Nat⌝ TmD kMot (selF ⌜ TmTs ⌝ₛ) zero KMs

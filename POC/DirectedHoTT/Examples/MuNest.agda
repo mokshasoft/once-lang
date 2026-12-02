@@ -159,7 +159,7 @@ module _ {Γ : Ctx} where
 --   field comes back as `n` weakened-then-instantiated: one `wk-single`.
 unwrap-wrap : {Γ : Cx} {n : RTm Γ} → unwrap (`wrap n) ⟶* n
 unwrap-wrap {n = n} =
-  ⟶*-trans (ιT {T = wrapT} (nth-⌜⌝ {Ts = WrapTs} nthᵗ-z) nth-z)
+  ⟶*-trans (ιT {T = wrapT} (nth-⌜⌝ {Ts = WrapTs} nthᵗ-z) (nth-z {Cs = []}))
     (step (ξ-appˡ (ξ-appˡ (β _ _))) (step (ξ-appˡ (β _ _)) (step (β _ _) (step (βfst _ _)
       (subst (λ t → t ⟶* n) (sym (wk-single n)) done)))))
 

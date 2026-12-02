@@ -18,7 +18,7 @@ module DirectedHoTT.Examples.NbESigSubKnotTest where
 open import DirectedHoTT.Prelude using ( _≡_; refl )
 open import Agda.Builtin.Nat using ( zero; suc ) renaming ( Nat to ℕ )
 open import Agda.Builtin.List using ( List; []; _∷_ )
-open import DirectedHoTT.Spec.Scope using ( ε; _∙; vz; vs )
+open import DirectedHoTT.Spec.Scope using ( Cx; ε; _∙; vz; vs )
 import DirectedHoTT.Spec.Syntax as R
 import DirectedHoTT.Spec.Base as Ty
 open import DirectedHoTT.Spec.Syntax using ( ∅ᴷ )
@@ -47,7 +47,7 @@ private
                           ∷ tag 1 ∷ num 1 ∷ t ∷ num 0 ∷ single u ∷ [])
 
   -- `(x₀ x₀) (nsuc x₀)` at depth 1
-  tS : R.RTm (ε R.∙)
+  tS : R.RTm (ε ∙)
   tS = R.app (R.app (R.var vz) (R.var vz)) (R.nsuc (R.var vz))
 
 -- ★★ substituting into the quotation IS quoting the substitution
@@ -56,7 +56,7 @@ sub-knot = refl
 
 private
   -- under a BINDER: `λ. x₁ x₀` at depth 1 (the kit's WK is a nested traversal)
-  tB : R.RTm (ε R.∙)
+  tB : R.RTm (ε ∙)
   tB = R.lam (R.app (R.var (vs vz)) (R.var vz))
 
 sub-knot-bind : nfᴺ (subKn (quoteTm (R.nsuc (R.nzero {ε}))) (quoteTm tB)) ≡ quoteTm (R.subTm (Ty.single (R.nsuc R.nzero)) tB)
@@ -67,7 +67,7 @@ sub-knot-bind = refl
 ------------------------------------------------------------------------
 
 private
-  differs : {Γ : R.Cx} → R.RTm Γ → R.RTm Γ → Bool
+  differs : {Γ : Cx} → R.RTm Γ → R.RTm Γ → Bool
   differs t u with t ≟Tm u
   ... | yes _ = false
   ... | no  _ = true

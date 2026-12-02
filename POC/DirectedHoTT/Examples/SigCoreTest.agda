@@ -28,13 +28,13 @@ open import DirectedHoTT.Examples.SigCoreEval
 
 private
   -- a sort and a variable depth
-  ixK : ℕ → R.RTm (ε R.∙)
+  ixK : ℕ → R.RTm (ε ∙)
   ixK s = R.pair (tag s) (R.var vz)
 
   -- constructor k of sort s: the core's telescope, and the Lib's
-  coreTel : ℕ → ℕ → ℕ → ℕ → ℕ → R.RTm (ε R.∙)
+  coreTel : ℕ → ℕ → ℕ → ℕ → ℕ → R.RTm (ε ∙)
   coreTel n v sg s k = ⟪ #tel ⟫ ⋆ (num n ∷ tag v ∷ tag s ∷ R.app (R.snd (R.app ⟪ sg ⟫ (tag s))) (tag k) ∷ ixK s ∷ [])
-  libTel : ℕ → L.Shape → R.RTm (ε R.∙)
+  libTel : ℕ → L.Shape → R.RTm (ε ∙)
   libTel s sh = ⌜ L.tel sh (ixK s) ⌝ᵗ
 
 -- (1) the Lib-form decoder IS the Lib's `SD` (the λ-calculus, whole)

@@ -156,6 +156,12 @@ t2 p = cong! p            -- ★ THREE deep, and the author writes NOTHING
 · wrong chain supplied → `u != t of type RTm Γ`, rc=42
 · former with no `congFor` entry (`lam`) → `Γ ∙ != Γ`, rc=42
 
+⛔ **RETIRED 2026-12-02** (SPIKE-GENERIC-SYNTAX): `Lib/CongMacro` deleted. It
+had no user (only the `Trust` root), and its content — a per-former table
+`quote app ↦ ⟶*-appˡ` — is exactly the per-former code the generic syntax
+removes: on `KS.node` a congruence is ONE rule at a field position. (`quote`
+of a former also stopped working: the formers are pattern synonyms.)
+
 ⛔⛔ **APPLIED TO A KNOT FILE, AND IT DOES NOT WORK THERE.**
 `Lib/CongMacro` is sound — `t1`/`t2` close three-deep, controls fail
 correctly — but **every Knot site fails**, even a single converted one:

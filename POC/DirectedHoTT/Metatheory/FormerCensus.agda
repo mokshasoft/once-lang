@@ -38,8 +38,10 @@ open import Agda.Builtin.List
 open import Agda.Builtin.Bool
 open import Agda.Builtin.Unit
 open import Agda.Builtin.Nat
+open import Agda.Builtin.Maybe using ( Maybe; just; nothing )
+open import DirectedHoTT.Metatheory.Stuck using ( stk; intro; introcd; spineK; stablecdK )
 open import Agda.Builtin.Equality
-open import DirectedHoTT.Spec.Syntax using ( RTm )
+open import DirectedHoTT.Spec.Syntax using ( KCon; tm )
 open import DirectedHoTT.Metatheory.LogicalRelation 𝒮
 -- ★ reflection reads the ORIGINAL clauses: the applied module's `spine?` is
 --   a one-clause copy delegating to them (PLAN-REF parameterised the LR)
@@ -85,6 +87,23 @@ consOf n = bindTC (getDefinition n) λ where
   (data-type _ cs) → returnTC cs
   _                → returnTC []
 
+-- ★ SPIKE-GENERIC-SYNTAX: `RTm` is no longer a datatype — the TERM formers are
+--   the constructors of `KCon` at sort `tm` (pattern synonyms expand to
+--   `KS.node` applied to them, so they are what reflection sees in
+--   constructor types and clause patterns).
+tmFormers : TC (List Name)
+tmFormers = bindTC (consOf (quote KCon)) keep
+  where
+    keep : List Name → TC (List Name)
+    keep []       = returnTC []
+    keep (c ∷ cs) = bindTC (getType c) λ t → bindTC (keep cs) λ r → returnTC (pick t c r)
+      where
+        pick : Term → Name → List Name → List Name
+        pick (def _ (arg _ (con s _) ∷ [])) c r with primQNameEquality s (quote tm)
+        ... | true  = c ∷ r
+        ... | false = r
+        pick _ _ r = r
+
 -- every name mentioned in any constructor type of any listed datatype
 mentionedIn : List Name → TC (List Name)
 mentionedIn []       = returnTC []
@@ -117,7 +136,7 @@ errs (n ∷ ns) = nameErr n ∷ errs ns
 macro
   snCoversRTm : Term → TC ⊤
   snCoversRTm hole =
-    bindTC (consOf (quote RTm)) λ cs →
+    bindTC tmFormers λ cs →
     bindTC (mentionedIn (quote SNe ∷ quote SN ∷ quote SNRed ∷ quote Ne ∷ [])) λ ms →
     check (orphans cs ms)
     where
@@ -169,32 +188,65 @@ count : List Name → Nat
 count []       = 0
 count (_ ∷ ns) = suc (count ns)
 
+------------------------------------------------------------------------
+-- ★ SPIKE-GENERIC-SYNTAX: the classifiers are KEYED (`Metatheory/Stuck`):
+--   `spine? = stk spineK`, one clause, so its catch-all moved.  `stk` has a
+--   row per ELIMINATOR-like former; every other former — an INTRODUCTION
+--   FORM — reaches `stk k (KS.node c _) = intro k c`, a table per key whose
+--   `_` row is the catch-all.  (`stablecdK` delegates to `introcd`.)
+--   A key's catch-all EXTENT = the introduction forms its table never names.
+------------------------------------------------------------------------
+
+-- the patterns of the clauses whose FIRST explicit pattern is the key `k`
+--   (`k = nothing`: every clause, for a one-argument table like `introcd`)
+keyNames : Maybe Name → List Clause → List Name
+keyNames k [] = []
+keyNames k (clause _ ps _ ∷ cs)      = pick k ps ++ keyNames k cs
+  where
+    pick : Maybe Name → List (Arg Pattern) → List Name
+    pick nothing  ps = patNames ps
+    pick (just k) (arg _ (con c _) ∷ rest) with primQNameEquality c k
+    ... | true  = patNames rest
+    ... | false = []
+    pick (just _) _ = []
+keyNames k (absurd-clause _ _ ∷ cs) = keyNames k cs
+
+keyTable : Maybe Name → Name → TC (List Name)
+keyTable k f = bindTC (getDefinition f) λ where
+  (function cs) → returnTC (keyNames k cs)
+  _             → returnTC []
+
+-- the introduction forms (term formers `stk` has no row for), less the ones
+-- the key's table names
+keyOrphans : Maybe Name → Name → TC (List Name)
+keyOrphans k f =
+  bindTC tmFormers        λ cs →
+  bindTC (matchedBy (quote stk)) λ elims →
+  bindTC (keyTable k f)   λ named →
+  returnTC (orphans (orphans cs elims) named)
+
 macro
-  -- how many constructors of `T` reach `f` ONLY through its catch-all
-  catchAllN : Name → Name → Term → TC ⊤
-  catchAllN f T hole =
-    bindTC (consOf T)    λ cs →
-    bindTC (matchedBy f) λ ms →
-    unify hole (lit (nat (count (orphans cs ms))))
+  catchAllK : Maybe Name → Name → Term → TC ⊤
+  catchAllK k f hole = bindTC (keyOrphans k f) λ os → unify hole (lit (nat (count os)))
+  catchAllKList : Maybe Name → Name → Term → TC ⊤
+  catchAllKList k f _ = bindTC (keyOrphans k f) λ os →
+    typeError (strErr "reached only by the catch-all:" ∷ errs os)
 
-  -- …the same, but NAMING them, for when the number moves
-  catchAllList : Name → Name → Term → TC ⊤
-  catchAllList f T _ =
-    bindTC (consOf T)    λ cs →
-    bindTC (matchedBy f) λ ms →
-    typeError (strErr "reached only by the catch-all:" ∷ errs (orphans cs ms))
-
--- ⚠ THESE NUMBERS ARE A DECISION, NOT AN OBSERVATION.  Each asserts
---   "every other `RTm` former was considered, and `false` is right".
---   ⇒ if one moves, do NOT just bump it — swap in `catchAllList`, read
---     the names, decide, and put the number back.
--- ★ LEVITATION (2026-09-26): 12 → 17, read by name.  The catch-all now
---   holds exactly the INTRODUCTION FORMS and codes that are no spine head:
---   lam pair ⌜base⌝ ⌜Σ⌝ unit nzero nsuc ⌜Nat⌝ ⌜Unit⌝ ⌜IMu⌝ con, and the new
---   ⌜Fin⌝ dι dσ dρ fzero fsuc (values of `Fin`/`Desc`, as `nsuc` is of
---   `Nat`).  Every eliminator of the levitated kernel has its own row.
-_ : catchAllN LR₀.spine? RTm ≡ 17
+-- ⚠ THESE NUMBERS ARE A DECISION, NOT AN OBSERVATION.  Each asserts "every
+--   other introduction form was considered, and the catch-all's answer is
+--   right".  ⇒ if one moves, do NOT just bump it — swap in `catchAllKList`,
+--   read the names, decide, and put the number back.
+-- ★ spineK, 17 (LEVITATION 2026-09-26, unchanged by the keyed port — read by
+--   name 2026-12-02): lam pair ⌜base⌝ ⌜Σ⌝ unit nzero nsuc ⌜Nat⌝ ⌜Unit⌝ ⌜IMu⌝
+--   con ⌜Fin⌝ dι dσ dρ fzero fsuc — introduction forms and codes that are no
+--   spine head (`false`).
+_ : catchAllK (just (quote spineK)) intro ≡ 17
 _ = refl
 
-_ : catchAllN LR₀.stablecd? RTm ≡ 7
+-- ★ stablecdK → `introcd`, 13 (read by name 2026-12-02): lam pair idrefl
+--   unit nzero nsuc con dι dσ dρ fzero fsuc ⌜Nat⌝ — values that never become
+--   a `⌜base⌝`/`⌜Σ⌝`-headed (J-able) code (`true`).  The old by-function
+--   count (7, on `stablecd?`'s own clauses) measured a different catch-all:
+--   these 13 were explicit `true` rows there.
+_ : catchAllK nothing introcd ≡ 13
 _ = refl

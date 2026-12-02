@@ -183,7 +183,7 @@ module _ {Γ : Ctx} where
 -- `length [] ⟶* 0`: ι, then the method's three β
 vlen-nil : {Γ : Cx} → vlen {Γ} nzero vnil ⟶* nzero
 vlen-nil =
-  ⟶*-trans (ιT {T = nilT} (nth-⌜⌝ {Ts = VecTs} nthᵗ-z) nth-z)
+  ⟶*-trans (ιT {T = nilT} (nth-⌜⌝ {Ts = VecTs} nthᵗ-z) (nth-z {Cs = mcons ∷ []}))
     (step (ξ-appˡ (ξ-appˡ (β _ _))) (step (ξ-appˡ (β _ _)) (step (β _ _) done)))
 
 -- ★ `length (cons m a xs) ⟶* suc (length xs)`, for ANY fields: the
@@ -192,7 +192,7 @@ vlen-nil =
 vlen-cons : {Γ : Cx} {m a xs : RTm Γ} →
             vlen (nsuc m) (vcons m a xs) ⟶* nsuc (vlen m xs)
 vlen-cons =
-  ⟶*-trans (ιT {T = consT} (nth-⌜⌝ {Ts = VecTs} (nthᵗ-s nthᵗ-z)) (nth-s nth-z))
+  ⟶*-trans (ιT {T = consT} (nth-⌜⌝ {Ts = VecTs} (nthᵗ-s nthᵗ-z)) (nth-s (nth-z {Cs = []})))
     (step (ξ-appˡ (ξ-appˡ (β _ _)))
     (step (ξ-appˡ (β _ _))
     (step (β _ _)

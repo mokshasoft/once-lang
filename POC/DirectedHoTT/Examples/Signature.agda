@@ -25,7 +25,10 @@ module DirectedHoTT.Examples.Signature where
 open import DirectedHoTT.Prelude using ( _≡_; refl; _,_; ⊤; tt; ⊥ )
 open import Agda.Builtin.Nat using ( zero; suc ) renaming ( Nat to ℕ )
 open import DirectedHoTT.Spec.Scope using ( Cx; ε; vz )
-open import DirectedHoTT.Spec.Syntax using ( RTm; lam; app; nsuc; nzero; var; ⌜Nat⌝; Nat; El; ref; <-here; <-there )
+-- ★ the kernel syntax QUALIFIED: its formers are pattern synonyms, which (unlike
+--   the old constructors) Agda cannot disambiguate from `Spec/Annotated`'s by type
+import DirectedHoTT.Spec.Syntax as K
+open K using ( RTm; <-here; <-there )
 open import DirectedHoTT.Spec.Annotated
 open import DirectedHoTT.Spec.Signature
 open import DirectedHoTT.Metatheory.Signature
@@ -35,7 +38,6 @@ import DirectedHoTT.Algorithm.CheckA as CA
 import DirectedHoTT.Spec.Reduction
 open import DirectedHoTT.Spec.Syntax using ( ∅ᴷ )
 open import DirectedHoTT.Examples.Sig0 using ( ok₀ )
-open import DirectedHoTT.Lib.Sugar ∅ᴷ 0 ok₀ using ( v₀ )
 open import DirectedHoTT.Algorithm.NbETable using ( mkTbl; mkTbl-ok )
 
 ------------------------------------------------------------------------
@@ -50,10 +52,10 @@ ty _ = Unit
 
 -- the bodies, ERASED (`wf` checks each against its annotated source)
 bd : ℕ → RTm ε
-bd 0 = lam (nsuc v₀)
-bd 1 = ⌜Nat⌝
-bd 2 = app (ref 0) nzero
-bd _ = nzero
+bd 0 = K.lam (K.nsuc (K.var vz))
+bd 1 = K.⌜Nat⌝
+bd 2 = K.app (K.ref 0) K.nzero
+bd _ = K.nzero
 
 -- a TELESCOPE: each entry over the ones before it
 Σ₃ : Sig
@@ -78,13 +80,13 @@ private
 
   -- `El (ref 1)`: one δ step (entry 1 is in range), then decode — over
   --   the prefix (where entry 2 is checked) and over the whole signature
-  Nat≅N₂ : {Γ : Cx} → R₂._≅ᵀ_ {Γ} Nat (El (ref 1))
+  Nat≅N₂ : {Γ : Cx} → R₂._≅ᵀ_ {Γ} K.Nat (K.El (K.ref 1))
   Nat≅N₂ = R₂.csymᵀ (R₂.ctrnᵀ (R₂.credᵀ (R₂.ξ-El (R₂.δref 1 <-here))) (R₂.credᵀ R₂.El-⌜Nat⌝))
 
-  N≅Nat : {Γ : Cx} → R₃._≅ᵀ_ {Γ} (El (ref 1)) Nat
+  N≅Nat : {Γ : Cx} → R₃._≅ᵀ_ {Γ} (K.El (K.ref 1)) K.Nat
   N≅Nat = R₃.ctrnᵀ (R₃.credᵀ (R₃.ξ-El (R₃.δref 1 (<-there <-here)))) (R₃.credᵀ R₃.El-⌜Nat⌝)
 
-  Nat≅N : {Γ : Cx} → R₃._≅ᵀ_ {Γ} Nat (El (ref 1))
+  Nat≅N : {Γ : Cx} → R₃._≅ᵀ_ {Γ} K.Nat (K.El (K.ref 1))
   Nat≅N = R₃.csymᵀ N≅Nat
 
 -- context formation: entry by entry, each over the telescope before it

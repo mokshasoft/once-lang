@@ -39,7 +39,6 @@ import DirectedHoTT.Lib.BoolNum
 import DirectedHoTT.Lib.Case
 import DirectedHoTT.Lib.CaseInd
 import DirectedHoTT.Lib.CaseRules
-import DirectedHoTT.Lib.CongMacro
 import DirectedHoTT.Lib.Decode
 import DirectedHoTT.Lib.Dvd
 import DirectedHoTT.Lib.DvdArith

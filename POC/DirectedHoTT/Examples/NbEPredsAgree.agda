@@ -23,7 +23,7 @@ module DirectedHoTT.Examples.NbEPredsAgree (𝒮 : Defs) (wf : WfK 𝒮) (core :
 open import DirectedHoTT.Prelude using ( _≡_; refl )
 open import Agda.Builtin.Nat using ( zero; suc ) renaming ( Nat to ℕ )
 open import Agda.Builtin.Bool using ( Bool; true; false )
-open import DirectedHoTT.Spec.Scope using ( ε; _∙; vz; vs )
+open import DirectedHoTT.Spec.Scope using ( Cx; ε; _∙; vz; vs )
 open import DirectedHoTT.Spec.Syntax using ( unit )
 import DirectedHoTT.Spec.Syntax as R
 open import DirectedHoTT.Algorithm.DecEq using ( Dec; _≟Tm_; yes; no )
@@ -39,7 +39,7 @@ open import DirectedHoTT.Examples.Knot.Preds 𝒮 wf core using ( module Predₘ
 import DirectedHoTT.Lib.Syn 𝒮 (Defs.size 𝒮) (Entries.okᵂ 𝒮 wf) as LS
 
 private
-  ⟪_⟫ : {Γ : R.Cx} → ℕ → R.RTm Γ
+  ⟪_⟫ : {Γ : Cx} → ℕ → R.RTm Γ
   ⟪ d ⟫ = R.ref d
 
   Γ₂ = (ε ∙) ∙

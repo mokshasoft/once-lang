@@ -45,7 +45,7 @@ open Lib0.Metatheory-RedCong using ( ⟶*-trans; ⟶*-nsuc )
 open Lib0.Metatheory-TySub using ( ⊢wk )
 open Lib0.Metatheory-Premises using ( mot-ren; ⊢wkD )
 open Lib0.Lib-Sugar
-  using ( Cons; []; _∷_; conₗ; tag; selF-β; nth-sub; nth-z; nth-s; lt-z; lt-s; AllD; _∷ᵈ_; []ᵈ )
+  using ( Cons; []; _∷_; conₗ; tag; Lt; selF-β; nth-sub; nth-z; nth-s; lt-z; lt-s; AllD; _∷ᵈ_; []ᵈ )
 open Lib0.Lib-Tel
 open Lib0.Lib-MethAt
 open Lib0.Lib-NatNum using ( num )
@@ -65,6 +65,15 @@ I = SortI ⌜Unit⌝ 2
 ⊢J : {Γ : Ctx} → (Γ ▹ El (⌜Fin⌝ (num 2))) ⊢ ⌜Unit⌝ ∷ U
 ⊢J = ⊢⌜Unit⌝
 
+-- ★ the index's typings with its sort count PINNED (on the generic syntax
+--   `num` does not invert, so `2` cannot be read back off `num 2`)
+⊢I : {Γ : Ctx} → Γ ⊢ I ∷ U
+⊢I = ⊢SortI {n = 2} ⊢J
+
+⊢ixI : {Γ : Ctx} {s : ℕ} {j : RTm ⌊ Γ ⌋} → Lt s 2 → Γ ⊢ j ∷ El (subTm (single (tag s)) ⌜Unit⌝) →
+       Γ ⊢ pair (tag s) j ∷ El I
+⊢ixI = ⊢ixₛ {n = 2} ⊢J
+
 ⊢u : {Γ : Ctx} → Γ ⊢ unit ∷ El ⌜Unit⌝
 ⊢u = ⊢conv ⊢unit (csymᵀ (credᵀ El-⌜Unit⌝))
 
@@ -73,11 +82,11 @@ sTy = pair (tag 0) unit
 sTm = pair (tag 1) unit
 
 ⊢sTy ⊢sTm : {Γ : Ctx} → Γ ⊢ pair (tag 0) unit ∷ El I
-⊢sTy = ⊢ixₛ ⊢J lt-z ⊢u
+⊢sTy = ⊢ixI lt-z ⊢u
 ⊢sTm = ⊢sTy
 
 ⊢sTm' : {Γ : Ctx} → Γ ⊢ sTm ∷ El I
-⊢sTm' = ⊢ixₛ ⊢J (lt-s lt-z) ⊢u
+⊢sTm' = ⊢ixI (lt-s lt-z) ⊢u
 
 ------------------------------------------------------------------------
 -- 1. THE FAMILY — two constructor lists, one per sort.
@@ -130,7 +139,7 @@ tann t a = conₗ (suc zero) (pair t (pair a unit))
 module _ {Γ : Ctx} where
   private
     ι₀ : Γ ⊢ unit ∷ El (dpay I TTD ⌜ tι ⌝ᵗ)
-    ι₀ = ⊢payι (⊢SortI ⊢J) ⊢TTD ⊢unit
+    ι₀ = ⊢payι ⊢I ⊢TTD ⊢unit
 
   ⊢tbase : Γ ⊢ tbase ∷ TT sTy
   ⊢tbase = ⊢conₛₜ ⊢J TTOK nthˢᵗ-z nthᵗ-z ⊢u ι₀
@@ -141,15 +150,15 @@ module _ {Γ : Ctx} where
   ⊢tarr : {a b : RTm ⌊ Γ ⌋} → Γ ⊢ a ∷ TT sTy → Γ ⊢ b ∷ TT sTy → Γ ⊢ tarr a b ∷ TT sTy
   ⊢tarr da db =
     ⊢conₛₜ ⊢J TTOK nthˢᵗ-z (nthᵗ-s nthᵗ-z) ⊢u
-      (⊢payρ (⊢SortI ⊢J) ⊢TTD (ok-ρ ⊢sTy (ok-ρ ⊢sTy ok-ι)) da
-        (⊢payρ (⊢SortI ⊢J) ⊢TTD (ok-ρ ⊢sTy ok-ι) db ι₀))
+      (⊢payρ ⊢I ⊢TTD (ok-ρ ⊢sTy (ok-ρ ⊢sTy ok-ι)) da
+        (⊢payρ ⊢I ⊢TTD (ok-ρ ⊢sTy ok-ι) db ι₀))
 
   -- ★★★ THE CROSS-SORT CONSTRUCTOR: a `Tm` field and a `Ty` field
   ⊢tann : {t a : RTm ⌊ Γ ⌋} → Γ ⊢ t ∷ TT sTm → Γ ⊢ a ∷ TT sTy → Γ ⊢ tann t a ∷ TT sTm
   ⊢tann dt da =
     ⊢conₛₜ ⊢J TTOK (nthˢᵗ-s nthˢᵗ-z) (nthᵗ-s nthᵗ-z) ⊢u
-      (⊢payρ (⊢SortI ⊢J) ⊢TTD (ok-ρ ⊢sTm' (ok-ρ ⊢sTy ok-ι)) dt
-        (⊢payρ (⊢SortI ⊢J) ⊢TTD (ok-ρ ⊢sTy ok-ι) da ι₀))
+      (⊢payρ ⊢I ⊢TTD (ok-ρ ⊢sTm' (ok-ρ ⊢sTy ok-ι)) dt
+        (⊢payρ ⊢I ⊢TTD (ok-ρ ⊢sTy ok-ι) da ι₀))
 
 -- `c : ι` — the smallest term that uses both sorts.
 annCι : {Γ : Cx} → RTm Γ
@@ -195,12 +204,12 @@ module _ {Γ : Ctx} where
   ⊢depthM : Γ ⊢ methAt TTEs ∷ MethTy I TTD Nat
   ⊢depthM =
     ⊢methₛ ⊢J ⊢TTD ty-Nat
-      (⊢sortMeth ⊢J (allSD (⊢SortI ⊢J) TTOK) ty-Nat (nth-⌜⌝ₛₛ {Tss = TTss} nthˢᵗ-z) perTy
-       ∷ₚ (⊢sortMeth ⊢J (allSD (⊢SortI ⊢J) TTOK) ty-Nat (nth-⌜⌝ₛₛ {Tss = TTss} (nthˢᵗ-s nthˢᵗ-z)) perTm
+      (⊢sortMeth ⊢J (allSD ⊢I TTOK) ty-Nat (nth-⌜⌝ₛₛ {Tss = TTss} nthˢᵗ-z) perTy
+       ∷ₚ (⊢sortMeth ⊢J (allSD ⊢I TTOK) ty-Nat (nth-⌜⌝ₛₛ {Tss = TTss} (nthˢᵗ-s nthˢᵗ-z)) perTm
        ∷ₚ []ₚ))
 
   ⊢depth : {s t : RTm ⌊ Γ ⌋} → Γ ⊢ s ∷ El I → Γ ⊢ t ∷ TT s → Γ ⊢ depth s t ∷ Nat
-  ⊢depth ds dt = ⊢ielim (⊢SortI ⊢J) ⊢TTD ty-Nat ⊢depthM ds dt
+  ⊢depth ds dt = ⊢ielim ⊢I ⊢TTD ty-Nat ⊢depthM ds dt
 
   -- ★ and `size`, the library fold — a sorted family folds like a flat one
   ⊢sizeM : Γ ⊢ methAt (sortFolds sizeAlg (TTss {⌊ Γ ⌋})) ∷ MethTy I TTD Nat
@@ -215,12 +224,12 @@ module _ {Γ : Ctx} where
 
 depth-base : {Γ : Cx} → depth {Γ} sTy tbase ⟶* nsuc nzero
 depth-base =
-  ⟶*-trans (ιₛT {Tss = TTss} nthˢᵗ-z nthᵗ-z nth-z nth-z)
+  ⟶*-trans (ιₛT {Tss = TTss} {Es = TTEs} {ms = mι ∷ marr ∷ []} nthˢᵗ-z nthᵗ-z nth-z nth-z)
     (step (ξ-appˡ (β _ _)) (step (β _ _) done))
 
 depth-annCι : {Γ : Cx} → depth {Γ} sTm annCι ⟶* nsuc (nsuc nzero)
 depth-annCι =
-  ⟶*-trans (ιₛT {Tss = TTss} (nthˢᵗ-s nthˢᵗ-z) (nthᵗ-s nthᵗ-z) (nth-s nth-z) (nth-s nth-z))
+  ⟶*-trans (ιₛT {Tss = TTss} {Es = TTEs} {ms = mc ∷ mann ∷ []} (nthˢᵗ-s nthˢᵗ-z) (nthᵗ-s nthᵗ-z) (nth-s nth-z) (nth-s nth-z))
     (step (ξ-appˡ (β _ _))
     (step (β _ _)
     (⟶*-nsuc

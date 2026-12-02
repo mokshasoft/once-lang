@@ -17,7 +17,7 @@ module DirectedHoTT.Examples.NbESigTravTest where
 open import DirectedHoTT.Prelude using ( _≡_; refl; _×_; _,_ )
 open import Agda.Builtin.Nat using ( zero; suc ) renaming ( Nat to ℕ )
 open import Agda.Builtin.List using ( List; []; _∷_ )
-open import DirectedHoTT.Spec.Scope using ( ε; _∙; vz; vs )
+open import DirectedHoTT.Spec.Scope using ( Cx; ε; _∙; vz; vs )
 import DirectedHoTT.Spec.Syntax as R
 import DirectedHoTT.Spec.Base as Ty
 open import DirectedHoTT.Spec.Syntax using ( ∅ᴷ )
@@ -38,11 +38,11 @@ open import DirectedHoTT.Algorithm.DecEq using ( _≟Tm_; yes; no )
 
 private
   -- the λ-calculus's nodes
-  varK : {Γ : R.Cx} → R.RTm Γ → R.RTm Γ
+  varK : {Γ : Cx} → R.RTm Γ → R.RTm Γ
   varK x = R.con (R.pair R.fzero (R.pair x R.unit))
-  lamK : {Γ : R.Cx} → R.RTm Γ → R.RTm Γ
+  lamK : {Γ : Cx} → R.RTm Γ → R.RTm Γ
   lamK b = R.con (R.pair (R.fsuc R.fzero) (R.pair b R.unit))
-  appK : {Γ : R.Cx} → R.RTm Γ → R.RTm Γ → R.RTm Γ
+  appK : {Γ : Cx} → R.RTm Γ → R.RTm Γ → R.RTm Γ
   appK f a = R.con (R.pair (R.fsuc (R.fsuc R.fzero)) (R.pair f (R.pair a R.unit)))
 
   -- weakening `λ x. fsuc x`, depth d → d + 1, sort s
@@ -54,7 +54,7 @@ private
                             ∷ tag s ∷ num d ∷ t ∷ num (suc d) ∷ R.lam (R.fsuc (R.var vz)) ∷ [])
 
   -- the kernel term `λ. (x₀ x₁) (ref 0)` at depth 1
-  tK : R.RTm (ε R.∙)
+  tK : R.RTm (ε ∙)
   tK = R.lam (R.app (R.app (R.var vz) (R.var (vs vz))) (R.ref 0))
 
 -- a free variable moves, the bound one stays (the environment is lifted)
@@ -116,7 +116,7 @@ sub-λ-bind = refl
 ------------------------------------------------------------------------
 
 private
-  differs : {Γ : R.Cx} → R.RTm Γ → R.RTm Γ → Bool
+  differs : {Γ : Cx} → R.RTm Γ → R.RTm Γ → Bool
   differs t u with t ≟Tm u
   ... | yes _ = false
   ... | no  _ = true
