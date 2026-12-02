@@ -31,12 +31,13 @@ open import DirectedHoTT.Prelude using ( _≡_; refl; sym; trans; cong; cong₂;
 open import DirectedHoTT.Spec.Scope using ( Cx; _∙; vz; vs )
 open import DirectedHoTT.Spec.Syntax
   using ( RTy; RTm; Nat; Π; var; lam; app; natrec; nzero; nsuc
-        ; renTy; renTm; subTy; subTm; extR; extS )
+        ; renTy; renTm; subTy; subTm; extR; extS; Sub; subTm-subTm; subTm-renTm; subTm-cong )
 open import DirectedHoTT.Spec.Typing 𝒮 n
   using ( _⊢_∷_; _⊢ty_; ⊢var; ⊢lam; ⊢app; ⊢natrec; ⊢nzero; ⊢nsuc; ty-Π; ty-Nat
         ; _⟶*_; step; done; β; natrec-zero; natrec-suc; ξ-appˡ )
 open import DirectedHoTT.Metatheory.TySub 𝒮 n using ( ⊢wk; ⊢-cast; ren-ty; ren-lemma; Ren⊢-ext )
-open import DirectedHoTT.Lib.Wk 𝒮 n using ( w; wk-singleTy; nrs-w; nrs-wTy; sub-wTy; ren-wTy )
+open import DirectedHoTT.Lib.Wk 𝒮 n using ( w; wk-singleTy; nrs-w; nrs-wTy; sub-wTy; ren-wTy; wᶠ-sub; sub-w-single )
+open import DirectedHoTT.Metatheory.RedCong 𝒮 using ( ⟶*-trans; ⟶*-appˡ; ⟶*-appʳ; ⟶*-natrecⁿ; ⟶*-idreflᵃ )
 open import DirectedHoTT.Lib.ArithComm 𝒮 n using ( IdN; ⊢tyIdN; reflN; ⊢reflN )
 
 -- type-level weakening
@@ -148,3 +149,55 @@ caseNat-suc p z s =
                          (subTm (extS (extS (single p))) (renTm (extR vs) s))))
         (sym (caseNat-def (nsuc p) z s))
         (step (ξ-appˡ (natrec-suc _ _ _)) (step (β _ _) done))
+
+------------------------------------------------------------------------
+-- ★ THE SEALED `caseNat`'s LAWS — what proofs use instead of unfolding it.
+------------------------------------------------------------------------
+
+-- the recursor's substitution law (moved here from `CaseRules`)
+Fat-sub : {Γ Δ : Cx} {σ : Sub Γ Δ} (z : RTm (Γ ∙)) (s : RTm ((Γ ∙) ∙)) (x : RTm Γ) →
+          subTm σ (Fat z s x)
+        ≡ Fat (subTm (extS σ) z) (subTm (extS (extS σ)) s) (subTm σ x)
+Fat-sub {σ = σ} z s x =
+  cong (λ t → natrec (lam (subTm (extS σ) z)) (lam t) (subTm σ x))
+       (wᶠ-sub {σ = extS σ} s)
+
+-- substitution moves into the scrutinee and under the branches' binders
+caseNat-sub : {Γ Δ : Cx} {σ : Sub Γ Δ} (m : RTm Γ) (z : RTm (Γ ∙)) (s : RTm ((Γ ∙) ∙)) →
+              subTm σ (caseNat m z s)
+            ≡ caseNat (subTm σ m) (subTm (extS σ) z) (subTm (extS (extS σ)) s)
+caseNat-sub {σ = σ} m z s =
+  trans (cong (subTm σ) (caseNat-def m z s))
+    (trans (cong (λ f → app f (reflN (subTm σ m))) (Fat-sub {σ = σ} z s m))
+           (sym (caseNat-def (subTm σ m) (subTm (extS σ) z) (subTm (extS (extS σ)) s))))
+
+-- reduction in the scrutinee (it occurs twice: the recursor's and `reflN`'s)
+caseNat-redM : {Γ : Cx} {m m' : RTm Γ} (z : RTm (Γ ∙)) (s : RTm ((Γ ∙) ∙)) →
+               m ⟶* m' → caseNat m z s ⟶* caseNat m' z s
+caseNat-redM {m = m} {m' = m'} z s r =
+  subst (λ t → t ⟶* caseNat m' z s) (sym (caseNat-def m z s))
+    (subst (λ t → app (Fat z s m) (reflN m) ⟶* t) (sym (caseNat-def m' z s))
+      (⟶*-trans (⟶*-appˡ (⟶*-natrecⁿ r)) (⟶*-appʳ (⟶*-idreflᵃ r))))
+
+-- ★ β at `suc`, CLEAN: the branch at `p` and `reflN (suc p)`; the IH slot
+--   `natrec` inserts drops out (pointwise `refl` except the `p` position).
+dropIH : {Γ : Cx} (X p : RTm Γ) (s : RTm ((Γ ∙) ∙)) →
+         subTm (extS (single X)) (subTm (extS (extS (single p))) (renTm (extR vs) s))
+       ≡ subTm (extS (single p)) s
+dropIH X p s =
+  trans (subTm-subTm (renTm (extR vs) s))
+    (trans (subTm-renTm s)
+           (subTm-cong pt s))
+  where
+    pt : ∀ x → _ ≡ _
+    pt vz           = refl
+    pt (vs vz)      = sub-w-single {v = X} p
+    pt (vs (vs x))  = refl
+
+caseNat-suc' : {Γ : Cx} (p : RTm Γ) (z : RTm (Γ ∙)) (s : RTm ((Γ ∙) ∙)) →
+               caseNat (nsuc p) z s
+             ⟶* subTm (single (reflN (nsuc p))) (subTm (extS (single p)) s)
+caseNat-suc' p z s =
+  subst (λ t → caseNat (nsuc p) z s ⟶* subTm (single (reflN (nsuc p))) t)
+        (dropIH (natrec (lam z) (lam (renTm (extR vs) s)) p) p s)
+        (caseNat-suc p z s)

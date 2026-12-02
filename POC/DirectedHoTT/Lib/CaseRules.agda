@@ -55,19 +55,11 @@ open import DirectedHoTT.Lib.Strong 𝒮 n using ( natAsEl )
 open import DirectedHoTT.Lib.Pair 𝒮 n using ( asN )
 open import DirectedHoTT.Lib.Amrec 𝒮 n using ( Prv; prv )
 open import DirectedHoTT.Lib.ArithComm 𝒮 n using ( IdN; ⊢tyIdN; reflN; ⊢reflN; symN; ⊢symN; elIdN )
-open import DirectedHoTT.Lib.Case 𝒮 n using ( Fat; ⊢Fat; caseNat; caseNat-def )
+open import DirectedHoTT.Lib.Case 𝒮 n using ( Fat; ⊢Fat; Fat-sub; caseNat; caseNat-def )
 
 -- a propositional equality of types, as a conversion
 eq→≅ᵀ : {Γ : Cx} {T T' : RTy Γ} → T ≡ T' → T ≅ᵀ T'
 eq→≅ᵀ refl = red→≅ᵀ doneᵀ
-
--- the recursor's substitution law
-Fat-sub : {Γ Δ : Cx} {σ : Sub Γ Δ} (z : RTm (Γ ∙)) (s : RTm ((Γ ∙) ∙)) (x : RTm Γ) →
-          subTm σ (Fat z s x)
-        ≡ Fat (subTm (extS σ) z) (subTm (extS (extS σ)) s) (subTm σ x)
-Fat-sub {σ = σ} z s x =
-  cong (λ t → natrec (lam (subTm (extS σ) z)) (lam t) (subTm σ x))
-       (wᶠ-sub {σ = extS σ} s)
 
 ------------------------------------------------------------------------
 -- ★ THE ZERO RULE.

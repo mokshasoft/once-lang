@@ -122,6 +122,18 @@ not touched until the spike has numbers.
 - **C5** the `le` defining equation of `gcdStpC` at VARIABLES `a'`, `b'` given
   `a' ≤ b'` — the statement `LeMid`+`LeEq` reach only on the diagonal.
 
+**RESULT (2026-12-02): SUCCESS.**
+- C4 `GcdCase/Step` 28.6 s / 2.1 GB — after SEALING `caseNat` (transparent it
+  OOM-killed: its implicit branches were solved under `renTm`).
+- C5 `GcdCase/Eq.gcd-le` **8.8 s / 0.64 GB, first try**, at ANY `a'`, `b'` given
+  `suc a' ∸ suc b' = 0` — vs `LeMid` + `LeEq` 85 s + 13 s / 4.9 GB, DIAGONAL only.
+  Chain: two βs, then per level `caseNat-sub` · `caseNat-redM` · `caseNat-suc'`
+  (generic laws in `Lib/Case`), then `ZeroRule.rule`. Stated over CONTEXT
+  VARIABLES, so every substitution computes. The third branch never mentions
+  its evidence, so the rule's irrelevance premise is `idrefl`: C3's IH
+  hypothesis is NOT needed for `le` (only where a branch's certificate
+  depends on the stuck case's own evidence).
+
 **Success criterion:** C5 checks in a small fraction of `LeMid`'s 85 s (target
 ≤ 10 s) with no hand-written reduction chain and no typing of intermediate
 states. Each of C1–C3 measured alone (they are the library; the use site is

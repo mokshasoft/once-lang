@@ -127,31 +127,44 @@ gtCall x a b ih e₁ e₂ = app (app ih (gtY a b)) (certGt x a b e₁ e₂)
 --   `caseNat` branch: one evidence binder (and the predecessor for `suc`).
 ------------------------------------------------------------------------
 
+-- the three levels' branches, NAMED (proofs state intermediate terms with them)
+
+-- suc a' ∸ suc b' = 0            [0]=e₃ [1]=e₂ [2]=a' [3]=e₁ [4]=b' [5]=ih [6]=x
+Z3 : {Γ : Cx} → RTm (Γ ∙ ∙ ∙ ∙ ∙ ∙ ∙)
+Z3 = leCall (var (vs (vs (vs (vs (vs (vs vz)))))))   -- x
+            (var (vs (vs vz)))                        -- a'
+            (var (vs (vs (vs (vs vz)))))              -- b'
+            (var (vs (vs (vs (vs (vs vz))))))         -- ih
+            (var (vs (vs (vs vz))))                   -- e₁
+            (var (vs vz))                             -- e₂
+
+-- suc a' ∸ suc b' = suc _        [0]=e₃ [1]=p [2]=e₂ [3]=a' [4]=e₁ [5]=b' [6]=ih [7]=x
+S3 : {Γ : Cx} → RTm (Γ ∙ ∙ ∙ ∙ ∙ ∙ ∙ ∙)
+S3 = gtCall (var (vs (vs (vs (vs (vs (vs (vs vz))))))))
+            (var (vs (vs (vs vz))))
+            (var (vs (vs (vs (vs (vs vz))))))
+            (var (vs (vs (vs (vs (vs (vs vz)))))))
+            (var (vs (vs (vs (vs vz)))))
+            (var (vs (vs vz)))
+
+-- fst x = 0                        [0]=e₂ [1]=e₁ [2]=b' [3]=ih [4]=x
+Z2 : {Γ : Cx} → RTm (Γ ∙ ∙ ∙ ∙ ∙)
+Z2 = nsuc (var (vs (vs vz)))
+
+-- fst x = suc a'                   [0]=e₂ [1]=a' [2]=e₁ [3]=b' [4]=ih [5]=x
+S2 : {Γ : Cx} → RTm (Γ ∙ ∙ ∙ ∙ ∙ ∙)
+S2 = caseNat (monusTm (nsuc (var (vs vz))) (nsuc (var (vs (vs (vs vz)))))) Z3 S3
+
+-- snd x = 0                        [0]=e₁ [1]=ih [2]=x
+Z1 : {Γ : Cx} → RTm (Γ ∙ ∙ ∙)
+Z1 = fst (var (vs (vs vz)))
+
+-- snd x = suc b'                   [0]=e₁ [1]=b' [2]=ih [3]=x
+S1 : {Γ : Cx} → RTm (Γ ∙ ∙ ∙ ∙)
+S1 = caseNat (fst (var (vs (vs (vs vz))))) Z2 S2
+
 gcdBodyC : {Γ : Cx} → RTm ((Γ ∙) ∙)
-gcdBodyC =
-  caseNat (snd (var (vs vz)))
-    -- snd x = 0                          [0]=e₁ [1]=ih [2]=x
-    (fst (var (vs (vs vz))))
-    -- snd x = suc b'                     [0]=e₁ [1]=b' [2]=ih [3]=x
-    (caseNat (fst (var (vs (vs (vs vz)))))
-      -- fst x = 0                        [0]=e₂ [1]=e₁ [2]=b' …
-      (nsuc (var (vs (vs vz))))
-      -- fst x = suc a'                   [0]=e₂ [1]=a' [2]=e₁ [3]=b' [4]=ih [5]=x
-      (caseNat (monusTm (nsuc (var (vs vz))) (nsuc (var (vs (vs (vs vz))))))
-        -- suc a' ∸ suc b' = 0            [0]=e₃ [1]=e₂ [2]=a' [3]=e₁ [4]=b' [5]=ih [6]=x
-        (leCall (var (vs (vs (vs (vs (vs (vs vz)))))))   -- x
-                (var (vs (vs vz)))                        -- a'
-                (var (vs (vs (vs (vs vz)))))              -- b'
-                (var (vs (vs (vs (vs (vs vz))))))         -- ih
-                (var (vs (vs (vs vz))))                   -- e₁
-                (var (vs vz)))                            -- e₂
-        -- suc a' ∸ suc b' = suc _        [0]=e₃ [1]=p [2]=e₂ [3]=a' [4]=e₁ [5]=b' [6]=ih [7]=x
-        (gtCall (var (vs (vs (vs (vs (vs (vs (vs vz))))))))
-                (var (vs (vs (vs vz))))
-                (var (vs (vs (vs (vs (vs vz))))))
-                (var (vs (vs (vs (vs (vs (vs vz)))))))
-                (var (vs (vs (vs (vs vz)))))
-                (var (vs (vs vz))))))
+gcdBodyC = caseNat (snd (var (vs vz))) Z1 S1
 
 gcdStpC : {Γ : Cx} → RTm Γ
 gcdStpC = lam (lam gcdBodyC)
