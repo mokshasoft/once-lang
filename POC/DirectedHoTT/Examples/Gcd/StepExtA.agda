@@ -88,13 +88,16 @@ open Lib0.Lib-Monus using ( monusTm; ⊢monus )
 --   elaborated and discarded separately.
 --   ⭐ Read `agda-cost-is-elaborated-term-size` before re-inlining any of it.
 
+-- ⚠ EVERY implicit of `⊢eqG` and `⊢natrec-var` PINNED: they occur only
+--   under `w`/`renTm`/`subTy`, FUNCTIONS on the generic syntax (`IndG`'s
+--   motive typings: pinning took a cut from OOM to 0.9 GB).
 ⊢M₁ : {Γ : Ctx} → ((Γ ▹ PairT) ▹ Nat) ⊢ty M₁
-⊢M₁ = ⊢eqG (⊢plus (⊢fst (⊢var (there here))) (⊢var here))
-           (⊢natrec-var ⊢G1 ⊢G1z ⊢gcdInn1)
+⊢M₁ = ⊢eqG {μx = μ₁} {f = f₁} (⊢plus (⊢fst (⊢var (there here))) (⊢var here))
+           (⊢natrec-var {M = G1} {z = G1z} {s = gcdInn1} ⊢G1 ⊢G1z ⊢gcdInn1)
 
 ⊢M₂ : {Γ : Ctx} → (Θ₂ Γ ▹ Nat) ⊢ty M₂
-⊢M₂ = ⊢eqG (⊢plus (⊢var here) (⊢nsuc (⊢var (there (there here)))))
-           (⊢natrec-var ⊢G2 ⊢G2z ⊢gcdInn2)
+⊢M₂ = ⊢eqG {μx = μ₂} {f = f₂} (⊢plus (⊢var here) (⊢nsuc (⊢var (there (there here)))))
+           (⊢natrec-var {M = G2} {z = G2z} {s = gcdInn2} ⊢G2 ⊢G2z ⊢gcdInn2)
 
 -- ══════════════════════════════════════════════════════════════════
 -- PART: …ExamplesGcdStepExtA2
@@ -117,9 +120,10 @@ open Lib0.Lib-Monus using ( monusTm; ⊢monus )
 --   ⭐ Read `agda-cost-is-elaborated-term-size` before re-inlining any of it.
 
 ⊢M₃ : {Γ : Ctx} → (Θ₃ Γ ▹ Nat) ⊢ty M₃
-⊢M₃ = ⊢eqG (⊢plus (⊢nsuc (⊢var (there (there here))))
+-- ⚠ pinned as `⊢M₁`.
+⊢M₃ = ⊢eqG {μx = μ₃} {f = f₃} (⊢plus (⊢nsuc (⊢var (there (there here))))
                   (⊢nsuc (⊢var (there (there (there (there here)))))))
-           (⊢natrec-var ⊢G3 ⊢G3z ⊢G3s)
+           (⊢natrec-var {M = G3} {z = G3z} {s = G3s} ⊢G3 ⊢G3z ⊢G3s)
 
 -- ══════════════════════════════════════════════════════════════════
 -- PART: …ExamplesGcdStepExtA3
@@ -169,21 +173,16 @@ split3 = prv _ (⊢natrec ⊢M₃ (prvOk leaf₃z) (prvOk leaf₃s)
 --   elaborated and discarded separately.
 --   ⭐ Read `agda-cost-is-elaborated-term-size` before re-inlining any of it.
 
--- ⚠ EACH CONVERSION IS ITS OWN Def, in its own module.  `eqG-red` pushes a
---   reduction of `f` through three `Π`s and BOTH `Id` sides, and `f` here is
---   the gcd `natrec` carrying `G3z`/`G3s` — inline inside the `⊢natrec` that
---   uses it, `split2` OOM-killed even alone in a module.
-
-conv₂ : {Γ : Cx} →
-        subTy nrs (M₂ {Γ})
-      ≅ᵀ subTy (single (monusTm (nsuc (var (vs vz)))
-                                (nsuc (var (vs (vs (vs vz))))))) (M₃ {Γ})
-conv₂ = eqG-red probe₂-s
-
-conv₁ : {Γ : Cx} →
-        subTy nrs (M₁ {Γ})
-      ≅ᵀ subTy (single (fst (var (vs (vs vz))))) (M₂ {Γ})
-conv₁ = eqG-red probe₁-s
+-- ⚠ THE TWO CONVERSIONS ARE WRITTEN INLINE, AT THE `⊢conv` ARGUMENT, WITH
+--   NO CONTEXT PINNED (generic syntax, 2026-12-02; as `Gcd/IndG`).  As
+--   lemmas over `{Γ : Cx}` their endpoints were elaborated at
+--   `Γ ∙ ∙ ∙ ∙ ∙` while the splits carry `⌊ Θ₃ Γ ⌋`: convertible, not
+--   syntactically equal, so Agda unfolded the gcd terms on both sides
+--   (`context-form-mismatch-opaque`); the module OOM-killed at 5.1 GB +
+--   2 GB swap.  NOT in a `where`: it is checked before the body and
+--   lifted over `Γ`, so its forms cannot flow from the goal.
+--   (The 2026-08-17 "inline OOM-killed" note was the CONCRETE syntax.)
+--   `eqG-red`'s `μ` PINNED: unpinned it solves under `subTy`.
 
 -- ══════════════════════════════════════════════════════════════════
 -- PART: …ExamplesGcdStepExtA4
@@ -208,7 +207,7 @@ conv₁ = eqG-red probe₁-s
 split2 : {Γ : Ctx} →
          Prv (Θ₂ Γ) (subTy (single (fst (var (vs (vs vz))))) M₂)
 split2 = prv _ (⊢natrec ⊢M₂ (prvOk leaf₂z)
-                        (⊢conv (prvOk split3) (csymᵀ conv₂))
+                        (⊢conv (prvOk split3) (csymᵀ (eqG-red {μ = subTm nrs μ₂} probe₂-s)))
                         (⊢fst (⊢var (there (there here)))))
 
 -- ══════════════════════════════════════════════════════════════════
@@ -233,7 +232,7 @@ split2 = prv _ (⊢natrec ⊢M₂ (prvOk leaf₂z)
 
 gcdExt : {Γ : Ctx} → Prv (Γ ▹ PairT) (eqG msr gcdBody)
 gcdExt = prv _ (⊢natrec ⊢M₁ (prvOk leaf₁z)
-                        (⊢conv (prvOk split2) (csymᵀ conv₁))
+                        (⊢conv (prvOk split2) (csymᵀ (eqG-red {μ = subTm nrs μ₁} probe₁-s)))
                         (⊢snd (⊢var here)))
 
 -- ══════════════════════════════════════════════════════════════════
