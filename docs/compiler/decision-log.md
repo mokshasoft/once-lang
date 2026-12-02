@@ -26544,3 +26544,25 @@ cases, `rel-pairLq`'s `pr-snd`; ExprOps `ok-pairL`, LinearCF `cf-pairL` (`PFlat`
 (`coerce (closure name)`), applied through the call environment, which the bridge's proof takes as arbitrary; so
 `PRd` refuses them. Next for A1 (A1b): effect soundness from the Spec's graded meaning (D-entry "the mathematical
 definition of pureness": `M pure X = X`), a premise on the call environment discharged where the table is built.
+
+**D523 (2026-12-02; the user: "so then there really is not decision point? But we have to do something about
+this: moving values between stack slots for structural plumbing ~45 %") — THE TWO FLOATED FORKS OF PLAN 0.159
+ARE SETTLED BY PRINCIPLE; D2 IS A STATIC-LOCATION LOWERING, IN TWO STAGES.**
+(1) Purity is in the type: `app` takes only a pure arrow (`Surface.Syntax.app`), an effectful one is suspended
+(`effApp` returns `Unit ⇒[π] B`, a value), and `Out` of an `Act` stream is a suspension (`TypeCheck.Table.outTIR
+actᶠ = curry …`). So evaluating an expression emits nothing; only running a suspension does (the Spec's
+`M pure X = X`). A1b is therefore a standard logical relation (a value at `A ⇒[pure] B` returns at once on
+related arguments), its fundamental lemma over `Expr`, a premise on the call environment discharged where the
+table is built — not a design fork. Body visibility (B1) takes the recorded GOAL route: small non-recursive
+definitions inlined at the linker, the threshold a compile-config knob (size/speed by configuration).
+(2) D2. The lowering's proof relates each value to a FIXED offset (`Layout`: an environment entry at `ws Es`, an
+operand at `budget − ws S`), which is what forces each view and each swap to copy words. Only the lowering knows
+which slots are dead (the shapes), so the fix is there, not a pass over the flat trace (which must assume every
+slot live at each `lea`/call). Stage 1, the environment: an entry's place is a compile-time START (a placement
+parallel to `Es`); `efst`/`esnd`/`eapp`/`elift`/`ecase` alias their parent's words and emit nothing; `elend`
+copies only `X` (and `E` only when `E` does not end at the region's bump pointer); `epop` restores the bump
+pointer; every entry stays contiguous, so a call's `lea` of the top view is unchanged. Stage 2, the operands: a
+per-word location list; `swap`, `lswap`, `lassoc`, `ldist`, the tags become map updates; the canonical layout is
+restored (a parallel move, the `Output` register the cycle's temporary) only at calls, a loop's head and the
+block's end (a case's arms already lower their own copy of the continuation). Registers (D2 (b)) are the
+continuation: the map's codomain becomes registers. No arch code: `Lower` and `LowerSim*` are generic.
