@@ -26645,3 +26645,23 @@ lemmas and, per arch, on one lowering and one simulation lemma per operand form,
 arch layer as small as possible). Then R4 proper adds the register operand. Kept from D524 (4): the register file
 in `Registers`, the branch on a register's tag as a `FlatCtrl` form, the arch's allocatable list. Not in scope:
 the arith compiler emitting through the traces (it writes its own instructions today) — later, if at all.
+
+**D527 (2026-12-03, unattended under keep-going, for the user's review): D526 (c)'s SHAPE — THE MOVES ARE
+`instr-load : Src → AbstractReg → AbstractInstr` AND `instr-store : AbstractReg → Place → AbstractInstr`.**
+Principle: the smallest form every target lowers to ONE instruction, and the form R4's register operand needs.
+A load/store split (a register on one side always) is that form: every move form today is one `mov` or `lea`
+between a register and an operand on x86-64 (`AbstractToX86.compile-abstract`), one load/store/move/`addi`/`li`
+on riscv64, while a general `move : Src → Dst` would allow memory-to-memory, which no target does in one
+instruction. `Place` (a word that can be read and written): `slot k` (the frame's slot), `at r k` (word k at
+register r's pointer, gated as `load-at`/`store-at` are), `rec k` (the allocator record's word). `Src`: `reg r`,
+`word p`, `addr-slot k`, `addr-at r k` (gated as `addr-at`), `tag n`, `const p v`, `code ℓ`. The old forms are
+these instances (kept as PATTERN SYNONYMS so the lowerings that emit them do not change): `mov-to-output` = load
+(reg Input1) Output, `mov-to-input` = load (reg Output) Input1, `load-from-slot k` = load (word (slot k)) Output,
+`restore-input k` = load (word (slot k)) Input1, `store-at-slot k` = store Output (slot k), `lea-slot k` = load
+(addr-slot k) Output, `load-at k`/`store-at k`/`addr-at k` over `at Input1 k`, `load-rec`/`store-rec` over `rec k`,
+`instr-load-tag-lit`/`instr-load-const`/`instr-load-code-addr` = load (tag/const/code) Output. Semantics and
+proofs are written once per `Src`/`Place` form, GENERIC IN THE REGISTER, so R4's `Gp n` adds a register, not
+forms. Not moves, kept: `instr-save-closure-reg` (the closure register is not modelled), the sigop, the call,
+the heap allocation and free, the room check, `out-nz`, control. Before it (D526 (a), second pass):
+`load-indirect`/`store-indirect` are deleted — no lowering emits them; `load-at 0`/`store-at 0` are the gated
+forms that replaced them.
