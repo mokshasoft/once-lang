@@ -435,3 +435,20 @@ decode an object derivation with ONE function. That replaces the
 per-rule `JudgeRowsGen`/`JudgeConGen`/`JudgeDecodeTm` layer. Since S9c
 shows inversion is the costly direction, S9d should measure its decoder
 per clause from the start.
+
+### 6.2 gcd on the base syntax vs the spike (2026-12-03)
+
+The 25 gcd modules (Lib/Natrec, Case*, Mul, Dvd*, Max, NatMax; Examples/Lib0,
+Gcd/*, GcdCase/*, AbsProbe, OneApp) were copied onto base `90fa6e904`
+(worktree `.s6base`, branch `exp-gcd-on-base`, uncommitted; the only edit
+is `Spec.Scope` → `Spec.Syntax` in the imports). They were checked one per
+process, interfaces deleted, and timed from mem-guard's start→done (the
+base run's wall times include mem-guard waiting while another agda was
+running: `Lib/Case` was 64 s of wall for 3 s of agda).
+
+- **All 25 check green on base, with the spike's source, pins included.**
+- The 23 modules other than the two below: base 195 s, spike 203 s (+4 %, noise).
+- `GcdCase/Step`: base 59, 56 s; spike 28, 30 s. `GcdCase/Ext`: base 77, 71 s; spike 19, 19 s. Two samples each, so the spike is 2–4× FASTER there. The cause has not been looked into.
+
+So on gcd the generic syntax costs nothing overall, and the GcdCase use site
+gets faster. Whether its pins are now removable on base was not tried.
