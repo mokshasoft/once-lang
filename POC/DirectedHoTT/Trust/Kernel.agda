@@ -82,9 +82,11 @@ import DirectedHoTT.Spec.Annotated
 import DirectedHoTT.Spec.AnnotatedDesc
 import DirectedHoTT.Spec.Base
 import DirectedHoTT.Spec.Bind
+import DirectedHoTT.Spec.BindCtx
 import DirectedHoTT.Spec.BindRed
 import DirectedHoTT.Spec.Grade
 import DirectedHoTT.Spec.Reduction
+import DirectedHoTT.Spec.Rule
 import DirectedHoTT.Spec.Scope
 import DirectedHoTT.Spec.SigExtend
 import DirectedHoTT.Spec.SigWf

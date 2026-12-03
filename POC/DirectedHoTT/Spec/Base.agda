@@ -20,7 +20,7 @@ open import DirectedHoTT.Prelude using ( _≡_; refl; sym; trans )
 open import Agda.Builtin.Nat using ( zero; suc ) renaming ( Nat to ℕ )
 open import DirectedHoTT.Spec.Scope using ( Cx; ε; _∙; Var; vz; vs )
 open import DirectedHoTT.Spec.Syntax
-  using ( RTy; base; U; Π; Σ'; El; Hom; RTm; var; lam; app; pair; fst; snd; absurd; ordtr; ⌜base⌝; ⌜Π⌝; ⌜Σ⌝; ⌜Hom⌝; hrefl; tr; ap; Id; ⌜Id⌝; idrefl; jsub; Unit; Nat; unit; nzero; nsuc; natrec; extS; ⌜Nat⌝; ⌜Unit⌝; Ren; extR; Sub; subTy; subTm; renTy; renTm; subTy-subTy; subTy-cong; renTy-subTy; subTm-renTm; subTm-id; εwkTy; εwk-ren; εwk-sub; εwkTm; IMu; Desc; DIh; Fin; ⌜IMu⌝; ⌜Fin⌝; con; ielim; dι; dσ; dρ; dpay; dih; fzero; fsuc; fcase; fcase0; psplit; ref; Defs; _<ˢ_ )
+  using ( KBSig; ty; RTy; base; U; Π; Σ'; El; Hom; RTm; var; lam; app; pair; fst; snd; absurd; ordtr; ⌜base⌝; ⌜Π⌝; ⌜Σ⌝; ⌜Hom⌝; hrefl; tr; ap; Id; ⌜Id⌝; idrefl; jsub; Unit; Nat; unit; nzero; nsuc; natrec; extS; ⌜Nat⌝; ⌜Unit⌝; Ren; extR; Sub; subTy; subTm; renTy; renTm; subTy-subTy; subTy-cong; renTy-subTy; subTm-renTm; subTm-id; εwkTy; εwk-ren; εwk-sub; εwkTm; IMu; Desc; DIh; Fin; ⌜IMu⌝; ⌜Fin⌝; con; ielim; dι; dσ; dρ; dpay; dih; fzero; fsuc; fcase; fcase0; psplit; ref; Defs; _<ˢ_ )
 open import DirectedHoTT.Spec.Variance
   using ( 𝔹; true; false; occTm; pw?; stkC?; stkA?; flat?; pwBody; pwShift
         ; NoNatC; nnc-base; nnc-Unit; nnc-Π; nnc-Σ; nnc-Hom; nnc-Id )
@@ -135,23 +135,7 @@ record _×_ (P Q : Set) : Set where
 -- Typed contexts (telescopes of types) and their underlying de Bruijn depth.
 ------------------------------------------------------------------------
 
-data Ctx : Set
-⌊_⌋ : Ctx → Cx
-
-data Ctx where
-  ◇   : Ctx
-  _▹_ : (Γ : Ctx) → RTy ⌊ Γ ⌋ → Ctx
-
-⌊ ◇ ⌋     = ε
-⌊ Γ ▹ A ⌋ = ⌊ Γ ⌋ ∙
-
-------------------------------------------------------------------------
--- Variable typing (looked-up types are weakened into the deeper context).
-------------------------------------------------------------------------
-
-infix 3 _∋_∷_
-data _∋_∷_ : (Γ : Ctx) → Var ⌊ Γ ⌋ → RTy ⌊ Γ ⌋ → Set where
-  here  : ∀ {Γ} {A : RTy ⌊ Γ ⌋} → (Γ ▹ A) ∋ vz ∷ renTy vs A
-  there : ∀ {Γ} {A B : RTy ⌊ Γ ⌋} {x} →
-          Γ ∋ x ∷ A → (Γ ▹ B) ∋ vs x ∷ renTy vs A
+-- ONE definition for every signature (`Spec/BindCtx`), here at the
+-- kernel's: the generic rule judgment (S10) types at these same contexts.
+open import DirectedHoTT.Spec.BindCtx KBSig ty public
 
