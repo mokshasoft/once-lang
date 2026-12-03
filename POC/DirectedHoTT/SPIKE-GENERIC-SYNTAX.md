@@ -248,6 +248,49 @@ still +118 % / +105 %, so there is a second, general cost.
   (which showed Canonicity at 2269 s).
 
 So NormTy's +504 % is mostly explained (41 s vs 28 s is still +46 %). The
-other 30 flagged modules share a different cause. Next: profile
-Fundamental/Syntactic (+118 %) and Confluence (+105 %, its source unchanged
-apart from imports).
+other 30 flagged modules share a different cause.
+
+**Cause 2, general: the signature indirection at concrete formers.**
+Confluence profiled on both branches (`agda-profile.sh`, base from the
+`.s6base` worktree with its own STAGE; light contention on both):
+
+| | base | spike |
+|---|---|---|
+| CPU | 20.8 s | 50.7 s |
+| unfoldings | 234 k | 767 k |
+| conversion checks | 38 k | 102 k |
+
+Per site, the growth is ~3× wherever concrete NESTED formers are matched or
+built: `tri-tr` 3.5 → 11.8 s, `tri-ord` 2.2 → 7.2, `stkA?-⟹` 0.7 → 2.1,
+`tri-dih`/`tri-dp`/`tri-hr` ~0.6 → ~1.9. The traversals over an abstract
+`c` are FLAT: `⟹-sub` 1.8 → 1.4, `⟹-ren` 1.2 → 1.4, `⟹→⟶*` 1.4 → 1.1.
+The new unfoldings are the encoding: `RTm` is now a function alias (108 k),
+`⟦_⟧` 65 k, `kfields` 55 k, `KBSig` 45 k (each `fields KBSig c` /
+`Con KBSig s` unfolds the record), `_⊗_` 19 k. New conversion checks:
+`KBSig` 26 k, `Srt.tm` 7.5 k, `_,ᶠ_` 5.4 k, `⟨⟩` 2.2 k, `KS.node` 1.9 k.
+That is, every concrete `node` pays `RTm` → `Syn.Tm KBSig` → `fields
+KBSig c` → `kfields c` → `⟦_⟧` field by field to η-records, at each nesting
+level, in each elaboration and comparison. There is no single hot site to
+refute once, as there was in NormTy.
+
+Fundamental/Syntactic, profiled the same way: CPU 106 → 237 s, of which
+ONE function, `snr-anti` (anti-renaming of a head reduction, inverts
+`SNRed (renTm ρ t) v` at each concrete `t`), 97 → 220 s. Unfoldings 0.86 M →
+4.07 M: `kfields` 631 k, `KBSig` 522 k, `Syn.Tm` 492 k, `Trav.renF` 365 k,
+`⟦_⟧` 359 k, `Trav.ren` 271 k (base: `RTm` 409 k, `renTm` 206 k). Conversion
+checks 228 k → 412 k, of which `KBSig` 133 k (32 %). Same mechanism, plus
+the generic renaming `renTm` → `Trav.ren` → `renF (fields KBSig c)` evaluated
+under every inversion.
+
+Levers, none tried yet:
+- unbundle `BSig` (Syn over `Sort`/`vsort`/`Con`/`fields` directly): removes
+  `KBSig`'s unfoldings (6 % in Confluence, 13 % in Syntactic) and its
+  conversion checks (26 % / 32 %); touches the 4 Spec files. Tried first.
+- per-former field types computed in one step (not `kfields` then `⟦_⟧`):
+  breaks the generic traversals' definitional link to `kfields`.
+- data products (no η): refuted in `6a4fcce29` (coverage by computation lost;
+  Injectivity 265 → 25 s WITH η).
+So, unless Fundamental/Syntactic (profiled next) shows a hotspot, the
++20 % is the price of the encoding at concrete-former sites, against
+S7's −3 245 lines and LogicalRelation's −35 %. That trade-off is the
+user's call (§3, "(2) only if S6 shows performance needs").
