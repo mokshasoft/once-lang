@@ -95,8 +95,4 @@ module At (o : CanonicalName) {B : Backend} (A : ArchSim o B) (tbl : List IRFun)
         ; em-guard = IG.em-guard }
     ; named-op = λ si m → Once.LinCore.ImageOwned.named-call (fs-numerics FS) bw U IT.canon si (IA.sigops si m)
     ; no-lrec = IAF.no-lrec ; no-srec = IAF.no-srec
-    ; img-path = IS.img-path ; jmp-path = IS.jmp-path ; br-path = IS.br-path
-    ; skip-apart = IS.skip-apart ; calls-apart = IS.calls-apart
-    ; image-wf = IS.image-wf
-    ; image-wfˣ = λ C → IS.Xp.image-wfˣ C
-    ; image-wfᶜ = λ C → IS.Xc.image-wfᶜ C }
+    ; sym-inv = IS.sym-inv }

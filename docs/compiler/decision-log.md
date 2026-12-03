@@ -26792,3 +26792,19 @@ it (D530: no clearing yet), so a name live across a call must not be in a `Gp` �
 call clobbers every register" (or the emission saves around calls); recorded for R3b, which the checker then
 checks. (4) The flat fields come from a `Lowered` through `FlatTop.Gen` (generic already: `Gen ds f₀ Lw`), so RT's
 register `Lowered` is the remaining large obligation, as planned.
+
+**D535 (2026-12-03, unattended under keep-going, the user's order of 2026-12-03): R0″ — THE PASSES' PRECONDITIONS
+OUT OF THE APEX'S RECORD: SYMBOL INVARIANTS, FACTS DERIVED ONCE.** D533's `ApexImage` held eight facts the later
+passes need (the file's symbols in each allocator mode, the expansion's label paths, the outlining's apart facts),
+each proved against the slot image. Reading `ImageSyms` showed they use the slot lowering only through six
+invariants of the image, so they move under them: `ImageSyms.Inv bs b t` (image `c-start b ∷ t`) states
+`RefI` — an instruction's references as the image has them (a call names `nameOf j` and the image finds its entry;
+a code word's thunk the image finds; an op `Named bs`; no record word; otherwise nothing) — and `SymInv`
+(`labs-shape`: labels `jl j k`; `ents-shape`: entries `e-fn (nameOf j)`/`e-thunk (tl j)`; `labs-dst`, `ents-dst`;
+`jumps-in`; `refs : All RefI t`); `Inv.With S` is the former body verbatim over them (`image-wf`, `Xp.image-wfˣ`,
+`Xc.image-wfᶜ`, `img-path`/`jmp-path`/`br-path`, `skip-apart`, `calls-apart`). `ImageSyms.Img` now only derives
+the invariants of the slot image (`sym-inv`; `toRef` maps `ImageAll.Ok.Ref`, stated against `Lower.tramp`, to
+`RefI`). `ApexImage` keeps `sym-inv` (plus `no-lrec`/`no-srec`, one line each); `Apex.NewImage` applies `With`.
+The register lowering proves the six invariants of its image — which its own `image-wf` needs anyway — and gets
+every file mode's symbols and the expansion's facts for free (VEmit's labels are `jl`-shaped, its entries
+`nameOf`/`tl`, D534).

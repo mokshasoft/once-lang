@@ -134,7 +134,7 @@ module NewImageCH (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.U
       ks-in q k e = OS.in-dsizes image (Data.Nat.suc q) k e
 
       emᵒ : Emitted imageᵒ
-      emᵒ = OE.emitted ksᶜ LI.budget start-stack-words LI.tail emitted ks-pos ks-in LI.calls-apart
+      emᵒ = OE.emitted ksᶜ LI.budget start-stack-words LI.tail emitted ks-pos ks-in SW.calls-apart
 
       -- an op the room-checked call image calls is one the room-checked image calls
       sig-backᶜ : ∀ {A B} (si : Once.SigOp.Info.SigOpInfo A B) → instr-sigop si ∈ P‴ → instr-sigop si ∈ P′

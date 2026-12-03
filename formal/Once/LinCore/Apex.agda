@@ -108,6 +108,9 @@ module NewImage (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Uni
   (L : ApexImage A tbl ir bf) where
   module BF = Once.LinCore.ExprBuild.Bridged bf
   module LI = ApexImage L
+  -- the symbol facts, from the invariants (D535)
+  module SW = Once.LinCore.ImageSyms.Inv.With (fs-numerics FS) (fs-ffi FS) bw {FS}
+                (Once.LinCore.ExprImage.blocksAt (fs-numerics FS) BF.tl BF.mpm) LI.budget LI.tail LI.sym-inv
 
   image : AbstractTrace
   image = LI.image
@@ -166,7 +169,7 @@ module NewImage (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Uni
   -- (`ApexImage.image-wf`), so the backend's file of it is (`ArchSim.file-wf`)
 
   file-wfᴺ : Backend.AsmWF B (Backend.file B P′ (file-table (Backend.payload B) bs) (image-externs image))
-  file-wfᴺ = wf-room _ _ _ bs (image-externs image) LI.image-wf
+  file-wfᴺ = wf-room _ _ _ bs (image-externs image) SW.image-wf
 
   -- …the file the compiler writes (`ExprImage.fileAt`, its externs the image's)
 

@@ -7,7 +7,7 @@
 --
 -- R0's `Lowered` is the flat theorem's interface; the apex reads more of the
 -- image (D532): the arch layer's `Emitted`, the arith table, the symbols'
--- well-formedness in each allocator mode, the alloc expansion's side facts,
+-- invariants (from which every file mode's symbols follow), the expansion's record-word facts,
 -- the flat theorem in the arch's terms, and that the image is the one the
 -- compiler writes (`ExprImage.imageAt`). `ApexImage` is all of it, for one
 -- bridged program on one arch; `StackFacts` is the bounded stack's, at the
@@ -32,7 +32,7 @@ open import Data.Empty using (⊥)
 open import Relation.Nullary using (¬_)
 open import Relation.Binary.PropositionalEquality using (_≡_)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; module FrameSemantics)
+open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi; module FrameSemantics)
 open import Once.CCC.Machine.SMCore
   using ( AbstractTrace; instr-ctrl; c-start; c-label; c-jmp; c-branch-tag-zero; c-call-fn; start-stack-words
         ; instr-load; instr-store; s-word; p-rec; instr-sigop; module LocState; module AllocState )
@@ -56,6 +56,8 @@ import Once.CCC.Codegen.AllocExpandClasses
 import Once.LinCore.ExprBuild
 import Once.LinCore.ExprImage
 import Once.LinCore.StackBound
+import Once.LinCore.ImageSyms
+open import Once.LinCore.Loader using (bw)
 import Once.IR
 import Once.IRTy
 
@@ -117,27 +119,15 @@ module _ {o : CanonicalName} {B : Backend} (A : ArchSim o B) (tbl : List IRFun) 
       named-op : ∀ {X Y} (si : SigOpInfo X Y) → instr-sigop si ∈ room-checks (shaped budget tail)
                → Named (Once.LinCore.ExprImage.blocksAt (fs-numerics FS) BF.tl BF.mpm) si
 
-      -- ★ what the allocator's expansion reads (`ExpandSim`, `ExpandSimCall`): no record word moves,
-      -- its jumps' and labels' owners are the image's, its jumps miss the skip label, its calls the routines
+      -- ★ what the allocator's expansion reads (`ExpandSim`): no record word moves
       no-lrec  : ∀ k w r → fetch (shaped budget tail) k ≡ just (instr-load (s-word (p-rec w)) r) → ⊥
       no-srec  : ∀ k w r → fetch (shaped budget tail) k ≡ just (instr-store r (p-rec w)) → ⊥
-      img-path : ∀ n m → fetch (shaped budget tail) n ≡ just (instr-ctrl (c-label m)) → Once.CCC.Codegen.AllocExpand.ImgL m
-      jmp-path : ∀ n m → fetch (shaped budget tail) n ≡ just (instr-ctrl (c-jmp m)) → Once.CCC.Codegen.AllocExpand.ImgL m
-      br-path  : ∀ n m → fetch (shaped budget tail) n ≡ just (instr-ctrl (c-branch-tag-zero m)) → Once.CCC.Codegen.AllocExpand.ImgL m
-      skip-apart  : ∀ q i m → fetch tail q ≡ just i → (i ≡ instr-ctrl (c-jmp m)) ⊎ (i ≡ instr-ctrl (c-branch-tag-zero m))
-                  → ¬ Once.CCC.Codegen.AllocExpand.skip-label ≡ m
-      calls-apart : ∀ q i f → fetch tail q ≡ just i → i ≡ instr-ctrl (c-call-fn f)
-                  → ∀ k → (¬ e-fn (Once.CCC.Codegen.AllocExpand.alloc-fn k) ≡ e-fn f) × (¬ e-fn (Once.CCC.Codegen.AllocExpand.free-fn k) ≡ e-fn f)
 
-      -- ★ the file's symbols are well-formed, in each mode (the image; its expansion; the expansion
-      -- of its outlining)
-      image-wf  : ImageWF (room-checks (shaped budget tail)) (Once.LinCore.ExprImage.blocksAt (fs-numerics FS) BF.tl BF.mpm)
-                          (image-externs (shaped budget tail))
-      image-wfˣ : ∀ C → ImageWF (room-checks (Once.CCC.Codegen.AllocExpand.expand C (shaped budget tail)))
-                                (Once.LinCore.ExprImage.blocksAt (fs-numerics FS) BF.tl BF.mpm) (image-externs (shaped budget tail))
-      image-wfᶜ : ∀ C → ImageWF (room-checks (Once.CCC.Codegen.AllocExpand.expand C
-                                  (Once.CCC.Codegen.AllocExpand.outline (Once.CCC.Codegen.AllocExpandClasses.dsizes (shaped budget tail)) (shaped budget tail))))
-                                (Once.LinCore.ExprImage.blocksAt (fs-numerics FS) BF.tl BF.mpm) (image-externs (shaped budget tail))
+      -- ★ the symbol invariants (D535: `ImageSyms.Inv`): labels and entries a block's or a trampoline's,
+      -- apart; jumps to its own labels; each instruction's references the image's. From them alone:
+      -- the three files' symbols, the expansion's label paths, the outlining's apart facts (`Inv.With`)
+      sym-inv : Once.LinCore.ImageSyms.Inv.SymInv (fs-numerics FS) (fs-ffi FS) bw {FS}
+                  (Once.LinCore.ExprImage.blocksAt (fs-numerics FS) BF.tl BF.mpm) budget tail
 
     image : AbstractTrace
     image = shaped budget tail

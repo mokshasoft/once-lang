@@ -101,8 +101,8 @@ module NewImageC (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Un
     conc-trᶜ O = XC.sim-call PLC.C PLC.small PLC.in-range PLC.fits (irProgram tbl ir) LI.budget start-stack-words LI.tail env
                    ksᶜ (CL.Sz imageᵒ) PLC.uniform
                    emitted LI.flat-sound
-                   ks-pos (λ k m → OS.outline-sz ksᶜ LI.budget start-stack-words LI.tail k m) ks-in LI.skip-apart LI.calls-apart
-                   LI.img-path LI.jmp-path LI.br-path LI.no-lrec LI.no-srec
+                   ks-pos (λ k m → OS.outline-sz ksᶜ LI.budget start-stack-words LI.tail k m) ks-in SW.skip-apart SW.calls-apart
+                   SW.img-path SW.jmp-path SW.br-path LI.no-lrec LI.no-srec
                    (table P‴ bs namedᶜ (ext-missᶜ O)) LI.flat-ir
 
     -- ★★ THE CALL MODE'S FILE (what the compiler writes by default) runs with the program's trace,
@@ -116,7 +116,7 @@ module NewImageC (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Un
             (subst (λ T → T ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)) (sym (file-runs P‴ bs ex)) (conc-trᶜ O))
 
     file-wfᶜ : Backend.AsmWF B (Backend.file B P‴ (file-table (Backend.payload B) bs) (image-externs image))
-    file-wfᶜ = wf-room _ _ _ bs (image-externs image) (LI.image-wfᶜ PLC.C)
+    file-wfᶜ = wf-room _ _ _ bs (image-externs image) (SW.Xc.image-wfᶜ PLC.C)
     file-wf-atᶜ : Backend.AsmWF B (Once.LinCore.ExprImage.fileAt (fs-numerics FS) B a false (FrameSemantics.fs-gp FS) BF.tl BF.mpm
                                      (image-externs (Once.LinCore.ExprImage.imageAt (fs-numerics FS) (FrameSemantics.fs-gp FS) BF.tl BF.mpm)))
     file-wf-atᶜ = subst (λ im → Backend.AsmWF B (Once.LinCore.ExprImage.fileOfImage (fs-numerics FS) B a false im bs (image-externs im)))
