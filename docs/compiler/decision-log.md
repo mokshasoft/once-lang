@@ -26733,3 +26733,18 @@ for it, each mismatch a D-entry; (RT) `Top.Lw-reg : RegObligations → Lowered` 
 explicit record of obligations (VLowerSim, the checker's soundness, EmitSim and the arch register lemmas), checked
 by `Certified` from the start while the apex stays on `Lower`; each later step discharges one field; R5 instantiates
 the record and switches the apex. `--vcode` is measured at each step.
+
+**D532 (2026-12-03, unattended under keep-going, for the user's review; RS's first finding): R0'S `Lowered` IS
+THE FLAT THEOREM'S INTERFACE, NOT THE APEX'S — WIDEN IT FIRST (R0′).** D524 R0 said the apex consumes a lowering
+through `LinCore.Lowered` (image, start, `ends`, `from-startC`). Reading the apex for RS shows it reads more of the
+image, each read proved against today's `Lower` image specifically: (1) `Emitted image` for the arch layer
+(`LinCore/Apex.NewImage.emitted`, from `ImageAll` and `ImageGuard`); (2) the arith table — every op call names one
+of the image's blocks (`named`, from `ImageAll.sigops`/`ImageOwned`); (3) the symbols' well-formedness for the
+assembler (`ImageSyms.image-wf` → `file-wfᴺ`); (4) the bounded stack (`StackApex`: `StackImage`'s segment facts over
+the room-checked image) — a field of `CertifiedBuild`; (5) the compiler's extraction is that image (`image-eq`,
+`blocks-eq`: `refl` against `ExprImage`); and, as named statements, `NoCopyImage`'s run invariant. A register
+lowering discharging `Lowered` alone would leave all of these on the old image: R5 could not switch. Decision
+(D531's top-down order applied to its own first finding): R0′ before the spike — one record of everything the
+apex reads of a lowering (`Lowered` plus the image facts (1)–(4) and the extraction equation), the apex
+(`Apex.NewImage`, `StackApex`) restated over it and discharged by today's lowering, `make certified` green. Then RS
+spikes the register path against the whole record, not part of it.
