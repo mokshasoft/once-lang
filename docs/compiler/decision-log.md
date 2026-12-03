@@ -26840,3 +26840,14 @@ compare locations. `ExprImage.imageAtV`/`imageAtVₘ`/`fileAtᵛ` and `Emit.file
 (`bench/cata/results-2026-12-03-vgp.txt`, LIST_N=20000): all 34 answers equal; vs the default image, list rows
 −17…−28 % instructions, tree rows −8…−14 % (two registers only; the call buffer copies and per-layer calls stay —
 R6's list: arguments in registers, callee-saved registers, a fold's loop without a call per layer).
+
+**D538 (2026-12-03, unattended under keep-going, for review): RT — THE TARGET STATED: `ApexOf.Obligations` →
+`ApexImage`.** What any lowering owes the apex, one record (`ApexOf.Obligations A tbl ir bf`): a `Lowered` of the
+bridged program's core whose image is the shaped `c-start b ∷ t` (`low-image`) and whose start is the arch's
+(`low-start`), plus `ApexImage`'s image facts (`image-eq`, `emitted`, `named-op`, `no-lrec`/`no-srec`, `sym-inv`).
+`apexOf` proves `ApexImage` of it (the flat fields by `FlatTop.ExprApexL`, D536, transported along the two
+equations). `ApexSlot.slot = apexOf … obligations` — today's lowering takes the same route (its equations `refl`),
+so the apex depends on a lowering only through `Obligations`. The register lowering's: `lowered = LayerSim.lowered-of
+V E` (R2b's `VLowered`, R3b+R4's `EmitSim`), its image's shape facts (D534/D535), and `image-eq` once R5 switches
+`ExprImage.imageAt`. This is the plan's `Lw-reg : RegObligations → ApexImage`: the obligations are record fields, no
+postulate; the apex stays on the slot lowering (a real theorem) until R5.

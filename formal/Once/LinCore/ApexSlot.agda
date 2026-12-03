@@ -6,8 +6,8 @@
 -- DISCHARGES THE APEX'S RECORD.
 --
 -- The slot lowering (`Lower.Program′.image`, the compiler's `ExprImage.imageAt`)
--- gives everything the apex reads (`ApexImage`): the flat theorem
--- (`FlatTop.ExprApex`), the shape facts (`ImageAll`, `ImageGuard`), the arith
+-- discharges what a lowering owes the apex (`ApexOf.Obligations`, D538): its
+-- `Lowered` (`FlatTop.Top.Lw`), the shape facts (`ImageAll`, `ImageGuard`), the arith
 -- table (`ImageOwned`), the symbols (`ImageSyms`), the bounded stack
 -- (`StackImage`). Each was proved before R0′; this module only packs them.
 ------------------------------------------------------------------------
@@ -42,6 +42,7 @@ import Once.LinCore.ImageOwned
 import Once.LinCore.ImageSyms
 import Once.LinCore.StackImage
 import Once.LinCore.Keys
+import Once.LinCore.ApexOf
 
 module Once.LinCore.ApexSlot where
 
@@ -88,11 +89,11 @@ module At (o : CanonicalName) {B : Backend} (A : ArchSim o B) (tbl : List IRFun)
   module XL = Once.LinCore.FlatTop.ExprApexL FS bw tbl ir bf ML.wordOf ML.w-int ML.w-float
   Lw = IT.XT.TP.Lw (λ v → ML.ld v image) XL.decl
 
-  slot : ApexImage A tbl ir bf
-  slot = record
+  -- ★ its obligations (D538: the route any lowering takes, `ApexOf`)
+  obligations : Once.LinCore.ApexOf.Obligations A tbl ir bf
+  obligations = record
     { budget = IA.em-budget ; tail = IA.tail ; image-eq = refl
-    ; flat-sound = XL.flat-sound Lw
-    ; flat-ir    = XL.flat-ir Lw
+    ; lowered = Lw ; low-image = refl ; low-start = refl
     ; emitted = record
         { em-budget = IA.em-budget ; em-zero = IAF.em-zero ; em-start = IAF.em-start
         ; em-image = IA.em-image ; em-alloc = IA.em-alloc
@@ -101,3 +102,6 @@ module At (o : CanonicalName) {B : Backend} (A : ArchSim o B) (tbl : List IRFun)
     ; named-op = λ si m → Once.LinCore.ImageOwned.named-call (fs-numerics FS) bw U IT.canon si (IA.sigops si m)
     ; no-lrec = IAF.no-lrec ; no-srec = IAF.no-srec
     ; sym-inv = IS.sym-inv }
+
+  slot : ApexImage A tbl ir bf
+  slot = Once.LinCore.ApexOf.apexOf A tbl ir bf obligations
