@@ -26698,3 +26698,15 @@ fact the allocation checker (R3b) establishes statically, read off the run inste
 total (the generic, register-polymorphic proofs of D527 are unchanged); `FlatCorr` relates `Gp i` only where valid
 and `i < k`; a SigOp's arith block preserves the allocatable registers (D524 (4): disjoint from its budget), so a
 sigop keeps the bits. `Input1`/`Output` keep their meaning and have no bit (always valid).
+
+**D531 (2026-12-03, the user): PLAN 0.159'S REGISTER PATH IS BUILT TOP-DOWN, ITS JOINT SPIKED FIRST.** The order
+R1 → R2 → R3 → R4 → R5 built the register path bottom-up: VCode, VLower and VAlloc are type-checked by `Certified`
+but connected to nothing the apex states, and only R5 would connect them to R0's `Lowered` interface, finding last
+whatever does not match (a call's clobbering of `Gp`, room checks and the budget, the event log, frames). Decision
+(the user: unknown details that must match before a high-level change are spiked, then the work goes top to bottom,
+so the target is not lost): after R4.1 (the register file, already in the flat machine and so in the apex's path),
+(RS) a spike in `Spikes/` takes one row through VLower → VAlloc → a `Gp` emission → flat and discharges `Lowered`
+for it, each mismatch a D-entry; (RT) `Top.Lw-reg : RegObligations → Lowered` states the target, conditional on an
+explicit record of obligations (VLowerSim, the checker's soundness, EmitSim and the arch register lemmas), checked
+by `Certified` from the start while the apex stays on `Lower`; each later step discharges one field; R5 instantiates
+the record and switches the apex. `--vcode` is measured at each step.
