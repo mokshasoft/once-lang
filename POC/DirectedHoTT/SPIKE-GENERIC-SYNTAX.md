@@ -452,3 +452,30 @@ running: `Lib/Case` was 64 s of wall for 3 s of agda).
 
 So on gcd the generic syntax costs nothing overall, and the GcdCase use site
 gets faster. Whether its pins are now removable on base was not tried.
+
+### 6.3 The criterion: how the proofs read (the user, 2026-12-03)
+
+"time is not the most important thing in regards to abstractions, what is
+important is how the proofs read to a proof engineer/mathmatician. If we
+can express these invariants very efficiently then we're onto something."
+
+Read that way, S9 has three layers:
+
+- **Use sites**: read exactly as with hand-written rules (`⊢natrec ty-Nat ⊢nzero (⊢app …) (⊢var here)`; inversion by `⊢lamᵖ a d`).
+- **Metatheory**: an invariant is stated ONCE, as its mathematical content. `pres` has 3 cases, and its one lemma `⟪⟫-trav` says "interpreting a rule commutes with substitution".
+- **The rules themselves**: these were the weak layer (`prem 2 ([]ᵗ ▸ nd `Nat []ᶠ ▸ mvi #3) tm (mvi #1) (mv #3 ([]ᵐ ,ᵐ nd `nsuc (lv (vs vz) ∷ᶠ []ᶠ)))`). They now read as inference rules (`tmp/GenRuleFrag.RuleDefs`, no change to the judgment), for example:
+
+```agda
+rules `natrec = rule (ty¹ ∷ [])
+                  ( ◇ ▸ Natᵉ ⊢ty M
+                  ∷ ◇ ⊢ z ∶ M[ zeroᵉ ]
+                  ∷ ◇ ▸ Natᵉ ▸ M ⊢ s ∶ M[ sucᵉ 𝑣₁ ]
+                  ∷ ◇ ⊢ n ∶ Natᵉ
+                  ∷ [])
+                  (M[ n ])
+```
+
+Since the rules are now the ONE place the invariants are written, this
+layer is what S9 is judged by. What is still not ideal: the `#k` positions in
+each rule's `where` (the metavariables are named once per rule, by
+position), and the `ᵉ` on formers inside rules.

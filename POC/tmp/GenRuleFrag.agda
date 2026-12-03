@@ -72,36 +72,81 @@ pattern #1 = there here
 pattern #2 = there (there here)
 pattern #3 = there (there (there here))
 
--- a premise with no context extension
-p0 : ∀ {Ψ} (s : FS) → Ex Ψ s 0 → ClE (fcls s) Ψ 0 → Prem Ψ
-p0 s e c = prem 0 []ᵗ s e c
+-- Notation in which a rule reads as its inference rule. A metavariable is
+-- named per rule (the node's fields first, then the rule's own); `M[ u ]`
+-- substitutes its one binder; `◇ ▸ A ▸ B` is a premise's context extension.
+module RuleNotation where
+  ◇ : ∀ {Ψ} → Tele Ψ 0
+  ◇ = []ᵗ
 
-rules : ∀ {s} (c : FC s) → Rule c
-rules `U   = rule [] [] tt
-rules `Nat = rule [] [] tt
--- El c : c ∷ U
-rules `El  = rule [] (p0 tm (mvi #0) (nd `U []ᶠ) ∷ []) tt
--- Π A B : ⊢ty A, (A) ⊢ty B
-rules `Π   = rule [] (p0 ty (mvi #0) tt ∷ prem 1 ([]ᵗ ▸ mvi #0) ty (mvi #1) tt ∷ []) tt
--- lam t ∷ Π A B : ⊢ty A, (A) ⊢ t ∷ B          (metas: t | A B)
-rules `lam = rule (mt ty 0 ∷ mt ty 1 ∷ [])
-  (p0 ty (mvi #1) tt ∷ prem 1 ([]ᵗ ▸ mvi #1) tm (mvi #0) (mvi #2) ∷ [])
-  (nd `Π (mvi #1 ∷ᶠ mvi #2 ∷ᶠ []ᶠ))
--- app t u ∷ B[u] : t ∷ Π A B, u ∷ A             (metas: t u | A B)
-rules `app = rule (mt ty 0 ∷ mt ty 1 ∷ [])
-  (p0 tm (mvi #0) (nd `Π (mvi #2 ∷ᶠ mvi #3 ∷ᶠ []ᶠ)) ∷ p0 tm (mvi #1) (mvi #2) ∷ [])
-  (mv #3 ([]ᵐ ,ᵐ mvi #1))
-rules `nzero = rule [] [] (nd `Nat []ᶠ)
-rules `nsuc  = rule [] (p0 tm (mvi #0) (nd `Nat []ᶠ) ∷ []) (nd `Nat []ᶠ)
--- natrec z s n ∷ M[n] : (Nat) ⊢ty M, z ∷ M[0], (Nat, M) ⊢ s ∷ M[suc 1], n ∷ Nat
---                                               (metas: z s n | M)
-rules `natrec = rule (mt ty 1 ∷ [])
-  ( prem 1 ([]ᵗ ▸ nd `Nat []ᶠ) ty (mvi #3) tt
-  ∷ p0 tm (mvi #0) (mv #3 ([]ᵐ ,ᵐ nd `nzero []ᶠ))
-  ∷ prem 2 ([]ᵗ ▸ nd `Nat []ᶠ ▸ mvi #3) tm (mvi #1) (mv #3 ([]ᵐ ,ᵐ nd `nsuc (lv (vs vz) ∷ᶠ []ᶠ)))
-  ∷ p0 tm (mvi #2) (nd `Nat []ᶠ)
-  ∷ [])
-  (mv #3 ([]ᵐ ,ᵐ mvi #2))
+  infix 6 _⊢ty_ _⊢_∶_
+  _⊢ty_ : ∀ {Ψ b} → Tele Ψ b → Ex Ψ ty b → Prem Ψ
+  _⊢ty_ {b = b} Δ A = prem b Δ ty A tt
+
+  _⊢_∶_ : ∀ {Ψ b} → Tele Ψ b → Ex Ψ tm b → Ex Ψ ty b → Prem Ψ
+  _⊢_∶_ {b = b} Δ t A = prem b Δ tm t A
+
+  pattern Uᵉ       = nd `U []ᶠ
+  pattern Natᵉ     = nd `Nat []ᶠ
+  pattern Πᵉ A B   = nd `Π (A ∷ᶠ B ∷ᶠ []ᶠ)
+  pattern zeroᵉ    = nd `nzero []ᶠ
+  pattern sucᵉ n   = nd `nsuc (n ∷ᶠ []ᶠ)
+
+  -- binders of a premise's own context, innermost first
+  pattern 𝑣₀ = lv vz
+  pattern 𝑣₁ = lv (vs vz)
+
+-- a judgment form with no classifier, and the schematic types of the rules
+ty⁰ ty¹ : Meta
+ty⁰ = mt ty 0
+ty¹ = mt ty 1
+
+module RuleDefs where
+  open RuleNotation
+
+  rules : ∀ {s} (c : FC s) → Rule c
+  rules `U      = rule [] [] tt
+  rules `Nat    = rule [] [] tt
+  rules `El     = rule [] (◇ ⊢ c ∶ Uᵉ ∷ []) tt
+    where pattern c = mvi #0
+  rules `Π      = rule [] (◇ ⊢ty A ∷ ◇ ▸ A ⊢ty B ∷ []) tt
+    where pattern A = mvi #0
+          pattern B = mvi #1
+  rules `lam    = rule (ty⁰ ∷ ty¹ ∷ [])
+                    ( ◇ ⊢ty A
+                    ∷ ◇ ▸ A ⊢ t ∶ B
+                    ∷ [])
+                    (Πᵉ A B)
+    where pattern t = mvi #0
+          pattern A = mvi #1
+          pattern B = mvi #2
+  rules `app    = rule (ty⁰ ∷ ty¹ ∷ [])
+                    ( ◇ ⊢ t ∶ Πᵉ A B
+                    ∷ ◇ ⊢ u ∶ A
+                    ∷ [])
+                    (B[ u ])
+    where pattern t = mvi #0
+          pattern u = mvi #1
+          pattern A = mvi #2
+          pattern B = mvi #3
+          pattern B[_] x = mv #3 ([]ᵐ ,ᵐ x)
+  rules `nzero  = rule [] [] Natᵉ
+  rules `nsuc   = rule [] (◇ ⊢ n ∶ Natᵉ ∷ []) Natᵉ
+    where pattern n = mvi #0
+  rules `natrec = rule (ty¹ ∷ [])
+                    ( ◇ ▸ Natᵉ ⊢ty M
+                    ∷ ◇ ⊢ z ∶ M[ zeroᵉ ]
+                    ∷ ◇ ▸ Natᵉ ▸ M ⊢ s ∶ M[ sucᵉ 𝑣₁ ]
+                    ∷ ◇ ⊢ n ∶ Natᵉ
+                    ∷ [])
+                    (M[ n ])
+    where pattern z = mvi #0
+          pattern s = mvi #1
+          pattern n = mvi #2
+          pattern M = mvi #3
+          pattern M[_] x = mv #3 ([]ᵐ ,ᵐ x)
+
+open RuleDefs using ( rules )
 
 ------------------------------------------------------------------------
 -- The judgment, and the hand-written rules as one-line smart constructors

@@ -192,7 +192,7 @@ data _∋_∷_ : ∀ {Γ} → Ctx Γ → Var Γ → Tm Σ tyS Γ → Set where
   there : ∀ {Γ} {G : Ctx Γ} {x A B} → G ∋ x ∷ A → (G ▹ B) ∋ vs x ∷ ren vs A
 
 -- a premise's context extension: types at 0, 1, … locals
-infixl 5 _▸_
+infixl 7 _▸_
 data Tele (Ψ : List Meta) : ℕ → Set where
   []ᵗ : Tele Ψ zero
   _▸_ : ∀ {k} → Tele Ψ k → Ex Ψ tyS k → Tele Ψ (suc k)
