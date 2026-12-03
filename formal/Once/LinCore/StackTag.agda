@@ -32,7 +32,8 @@ open import Once.CCC.Label using (LabelId; EntryId)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
-open import Once.CCC.Codegen.StackDepth using (kind; entry-k; Depths; Owner; own; o-start)
+open import Once.CCC.Machine.Footprint using (ctrl-of; FpView; fpView; fv-ctrl; fv-alloc; fv-free; fv-room; fv-other)
+open import Once.CCC.Codegen.StackDepth using (kind; entry-k; entry-other; Depths; Owner; own; o-start)
 open import Once.CCC.Codegen.RoomChecks using (room-checks; room-checks-def; re; reserve; room?; checks; boundary?; stretch; rsv-of; pick)
 open import Once.CCC.Codegen.RoomChecksFacts using (ψ; φ; bump; module NoFall)
 open import Once.CCC.Codegen.RoomReserve using (StartAt; re-same; re-inv; re-keep; start-back; module ReserveRun)
@@ -108,36 +109,24 @@ namesC (c-branch-tag-zero l) = just l
 namesC _                     = nothing
 
 -- the label a label, a jump or a branch names
+-- D528: a function of the footprint's `ctrl-of`
+names-at : Maybe FlatCtrl → Maybe LabelId
+names-at (just c) = namesC c
+names-at nothing  = nothing
+
 names : AbstractInstr → Maybe LabelId
-names (instr-ctrl c) = namesC c
-{-# CATCHALL #-}
-names _              = nothing
-
-data IV : AbstractInstr → Set where
-  iv-ctrl  : ∀ c → IV (instr-ctrl c)
-  iv-room  : ∀ k → IV (instr-room k)
-  iv-other : ∀ {i} → names i ≡ nothing → opens i ≡ nothing → room? i ≡ false → entry-k (kind i) ≡ false → IV i
-
-ivView : ∀ i → IV i
-ivView (instr-ctrl c)           = iv-ctrl c
-ivView (instr-room k)           = iv-room k
-ivView (instr-load _ _)         = iv-other refl refl refl refl
-ivView (instr-store _ _)        = iv-other refl refl refl refl
-ivView instr-call-closure       = iv-other refl refl refl refl
-ivView (instr-sigop _)          = iv-other refl refl refl refl
-ivView instr-save-closure-reg   = iv-other refl refl refl refl
-ivView (instr-alloc-heap _)     = iv-other refl refl refl refl
-ivView (instr-reg-op _)         = iv-other refl refl refl refl
-ivView (instr-free-heap _)      = iv-other refl refl refl refl
+names i = names-at (ctrl-of i)
 
 -- what names a label is no check
 names-nr : ∀ x {l} → names x ≡ just l → room? x ≡ false
-names-nr x n = go x (ivView x) n
+names-nr x n = go x (fpView x) n
   where
-    go : ∀ y {l} → IV y → names y ≡ just l → room? y ≡ false
-    go .(instr-ctrl c) (iv-ctrl c)        n = refl
-    go .(instr-room k) (iv-room k)        ()
-    go y               (iv-other nn _ _ _) n = ⊥-elim (just≢nothing (trans (sym n) nn))
+    go : ∀ y {l} → FpView y → names y ≡ just l → room? y ≡ false
+    go .(instr-ctrl c) (fv-ctrl c)        n = refl
+    go .(instr-room k) (fv-room k)        ()
+    go .(instr-alloc-heap k) (fv-alloc k) ()
+    go .(instr-free-heap k) (fv-free k)   ()
+    go y               (fv-other ct _ _)  n = ⊥-elim (just≢nothing (trans (sym n) (cong names-at ct)))
 
 ------------------------------------------------------------------------
 -- 3. ★ TAGS: where a block's label is named, the segment's budget is the block's
@@ -298,24 +287,26 @@ GuardT src = ∀ p (ℓ : EntryId) (bb : ℕ) → fetch src p ≡ just (instr-ct
                     ⊎ (fetch src q ≡ just (instr-ctrl c-leave))))
 
 private
-  is-entry : ∀ y → IV y → entry-k (kind y) ≡ true → Σ EntryId (λ m → Σ ℕ (λ b → y ≡ instr-ctrl (c-entry m b)))
-  is-entry .(instr-ctrl (c-entry m b)) (iv-ctrl (c-entry m b)) _ = m , b , refl
-  is-entry .(instr-ctrl (c-label _)) (iv-ctrl (c-label _)) ()
-  is-entry .(instr-ctrl (c-jmp _)) (iv-ctrl (c-jmp _)) ()
-  is-entry .(instr-ctrl (c-branch-tag-zero _)) (iv-ctrl (c-branch-tag-zero _)) ()
-  is-entry .(instr-ctrl (c-ret _)) (iv-ctrl (c-ret _)) ()
-  is-entry .(instr-ctrl (c-call-fn _)) (iv-ctrl (c-call-fn _)) ()
-  is-entry .(instr-ctrl (c-start _ _)) (iv-ctrl (c-start _ _)) ()
-  is-entry .(instr-ctrl c-leave) (iv-ctrl c-leave) ()
-  is-entry .(instr-room _) (iv-room _) ()
-  is-entry y (iv-other _ _ _ ne) e = ⊥-elim (t≢f (trans (sym e) ne))
+  is-entry : ∀ y → FpView y → entry-k (kind y) ≡ true → Σ EntryId (λ m → Σ ℕ (λ b → y ≡ instr-ctrl (c-entry m b)))
+  is-entry .(instr-ctrl (c-entry m b)) (fv-ctrl (c-entry m b)) _ = m , b , refl
+  is-entry .(instr-ctrl (c-label _)) (fv-ctrl (c-label _)) ()
+  is-entry .(instr-ctrl (c-jmp _)) (fv-ctrl (c-jmp _)) ()
+  is-entry .(instr-ctrl (c-branch-tag-zero _)) (fv-ctrl (c-branch-tag-zero _)) ()
+  is-entry .(instr-ctrl (c-ret _)) (fv-ctrl (c-ret _)) ()
+  is-entry .(instr-ctrl (c-call-fn _)) (fv-ctrl (c-call-fn _)) ()
+  is-entry .(instr-ctrl (c-start _ _)) (fv-ctrl (c-start _ _)) ()
+  is-entry .(instr-ctrl c-leave) (fv-ctrl c-leave) ()
+  is-entry .(instr-room _) (fv-room _) ()
+  is-entry .(instr-alloc-heap _) (fv-alloc _) ()
+  is-entry .(instr-free-heap _) (fv-free _) ()
+  is-entry y (fv-other ct _ _) e = ⊥-elim (t≢f (trans (sym e) (entry-other y ct)))
 
   suc-inj : ∀ {a b : ℕ} → suc a ≡ suc b → a ≡ b
   suc-inj refl = refl
 
 guard-ff : ∀ src → GuardT src → FF src
 guard-ff src g q x f e =
-  let (m , b , xe) = is-entry x (ivView x) e
+  let (m , b , xe) = is-entry x (fpView x) e
       (q′ , sq , st) = g (suc q) m b (trans f (cong just xe))
   in go st (suc-inj sq)
   where

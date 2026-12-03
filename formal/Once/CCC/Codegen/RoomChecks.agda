@@ -39,6 +39,8 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 open import Once.CCC.Machine.SMCore
   using (AbstractInstr; AbstractTrace; instr-ctrl; instr-room; instr-alloc-heap; instr-call-closure; instr-sigop
         ; c-label; c-entry; c-start; c-call-fn; Room; room; module Room)
+open import Once.CCC.Machine.Footprint using (room-of)
+open import Data.Maybe using (Maybe; just; nothing)
 open import Once.CCC.Codegen.StackDepth
   using (Depths; module Depths; Owner; o-start; own; before-from; Kind; kind; k-call; k-clo; k-sig; k-entry
         ; k-label; k-jump; k-branch; k-ret; k-start; k-none; chk; consistent?; T₀)
@@ -184,10 +186,13 @@ opaque
 -- follows it). The pass makes each check's `k` exactly this measure just past
 -- it (`RoomChecksFacts.check-k`), which is what the budget invariant runs on.
 ------------------------------------------------------------------------
+-- D528: a function of the footprint's `room-of`
+room-at : Maybe Room → Bool
+room-at (just _) = true
+room-at nothing  = false
+
 room? : AbstractInstr → Bool
-room? (instr-room _) = true
-{-# CATCHALL #-}
-room? _              = false
+room? i = room-at (room-of i)
 
 till-check : Depths → Owner → AbstractTrace → Room
 till-check T o []      = r0

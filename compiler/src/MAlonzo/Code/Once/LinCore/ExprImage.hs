@@ -164,12 +164,12 @@ d_imageAt'7580'_36 v0 v1 v2 v3 v4
       (MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.d_classes_384
          (coe v1)
          (coe
-            MAlonzo.Code.Once.CCC.Codegen.AllocExpand.d_outline_162
+            MAlonzo.Code.Once.CCC.Codegen.AllocExpand.d_outline_176
             (coe
                MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.d_dsizes_268
                (coe d_imageAt_10 (coe v0) (coe v2) (coe v3) (coe v4)))
             (coe d_imageAt_10 (coe v0) (coe v2) (coe v3) (coe v4))))
-      (MAlonzo.Code.Once.CCC.Codegen.AllocExpand.d_outline_162
+      (MAlonzo.Code.Once.CCC.Codegen.AllocExpand.d_outline_176
          (coe
             MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.d_dsizes_268
             (coe d_imageAt_10 (coe v0) (coe v2) (coe v3) (coe v4)))
@@ -348,12 +348,12 @@ d_imageAtV'8344'_100 v0 v1 v2 v3 v4 v5
              (MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.d_classes_384
                 (coe v2)
                 (coe
-                   MAlonzo.Code.Once.CCC.Codegen.AllocExpand.d_outline_162
+                   MAlonzo.Code.Once.CCC.Codegen.AllocExpand.d_outline_176
                    (coe
                       MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.d_dsizes_268
                       (coe d_imageAtV_88 (coe v0) (coe v3) (coe v4) (coe v5)))
                    (coe d_imageAtV_88 (coe v0) (coe v3) (coe v4) (coe v5))))
-             (MAlonzo.Code.Once.CCC.Codegen.AllocExpand.d_outline_162
+             (MAlonzo.Code.Once.CCC.Codegen.AllocExpand.d_outline_176
                 (coe
                    MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.d_dsizes_268
                    (coe d_imageAtV_88 (coe v0) (coe v3) (coe v4) (coe v5)))

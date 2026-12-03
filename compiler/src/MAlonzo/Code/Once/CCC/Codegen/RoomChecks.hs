@@ -20,11 +20,13 @@ import qualified Data.Text
 import qualified MAlonzo.Code.Agda.Builtin.Bool
 import qualified MAlonzo.Code.Agda.Builtin.Equality
 import qualified MAlonzo.Code.Agda.Builtin.List
+import qualified MAlonzo.Code.Agda.Builtin.Maybe
 import qualified MAlonzo.Code.Data.Bool.Base
 import qualified MAlonzo.Code.Data.List.Base
 import qualified MAlonzo.Code.Data.Nat.Base
 import qualified MAlonzo.Code.Once.CCC.Codegen.StackDepth
 import qualified MAlonzo.Code.Once.CCC.Codegen.StackDepthTable
+import qualified MAlonzo.Code.Once.CCC.Machine.Footprint
 import qualified MAlonzo.Code.Once.CCC.Machine.SMCore
 
 -- Once.CCC.Codegen.RoomChecks.entry-frame
@@ -102,7 +104,7 @@ d_cells_30 v0
          _ -> coe v1)
 -- Once.CCC.Codegen.RoomChecks.stack-k
 d_stack'45'k_34 ::
-  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Depths_256 ->
+  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Depths_282 ->
   MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_36 ->
   MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Kind_60 -> Integer
 d_stack'45'k_34 v0 v1 v2
@@ -111,28 +113,28 @@ d_stack'45'k_34 v0 v1 v2
         -> coe
              MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
              (coe
-                MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_chk_300 (coe v0)
+                MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_chk_326 (coe v0)
                 (coe v1) (coe v3))
              (coe
                 addInt (coe (1 :: Integer))
-                (coe MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_dep_276 v0 v3))
+                (coe MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_dep_302 v0 v3))
              (coe (0 :: Integer))
       MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_k'45'clo_64
         -> coe
              MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
              (coe
-                MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_clo'45'chk_282 v0 v1)
+                MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_clo'45'chk_308 v0 v1)
              (coe
                 addInt (coe (1 :: Integer))
                 (coe
-                   MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_clo'45'dep_284
+                   MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_clo'45'dep_310
                    (coe v0)))
              (coe (0 :: Integer))
       MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_k'45'sig_66 v3
         -> coe
              MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
              (coe
-                MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_sig'45'chk_286 (coe v0))
+                MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_sig'45'chk_312 (coe v0))
              (coe v3) (coe (0 :: Integer))
       MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_k'45'entry_68 v3 v4
         -> coe (0 :: Integer)
@@ -151,7 +153,7 @@ d_stack'45'k_34 v0 v1 v2
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.RoomChecks.spend
 d_spend_80 ::
-  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Depths_256 ->
+  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Depths_282 ->
   MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_36 ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2440 ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_Room_2400
@@ -161,7 +163,7 @@ d_spend_80 v0 v1 v2
       (coe d_cells_30 (coe v2))
       (coe
          d_stack'45'k_34 (coe v0) (coe v1)
-         (coe MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_kind_82 (coe v2)))
+         (coe MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_kind_108 (coe v2)))
 -- Once.CCC.Codegen.RoomChecks.boundary-k
 d_boundary'45'k_88 ::
   MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Kind_60 -> Bool
@@ -194,10 +196,10 @@ d_boundary'63'_90 ::
 d_boundary'63'_90 v0
   = coe
       d_boundary'45'k_88
-      (coe MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_kind_82 (coe v0))
+      (coe MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_kind_108 (coe v0))
 -- Once.CCC.Codegen.RoomChecks.stretch
 d_stretch_94 ::
-  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Depths_256 ->
+  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Depths_282 ->
   MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_36 ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2440] ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_Room_2400
@@ -210,7 +212,7 @@ d_stretch_94 v0 v1 v2
              (coe
                 d_spend_80 (coe v0)
                 (coe
-                   MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_own_126 (coe v1)
+                   MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_own_138 (coe v1)
                    (coe v3))
                 (coe v3))
              (coe
@@ -219,13 +221,13 @@ d_stretch_94 v0 v1 v2
                 (coe
                    d_stretch_94 (coe v0)
                    (coe
-                      MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_own_126 (coe v1)
+                      MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_own_138 (coe v1)
                       (coe v3))
                    (coe v4)))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.RoomChecks.checks
 d_checks_108 ::
-  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Depths_256 ->
+  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Depths_282 ->
   MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_36 ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2440] ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2440]
@@ -245,32 +247,32 @@ d_checks_108 v0 v1 v2
                       (coe
                          d_stretch_94 (coe v0)
                          (coe
-                            MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_own_126 (coe v1)
+                            MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_own_138 (coe v1)
                             (coe v3))
                          (coe v4)))
                    (coe
                       d_checks_108 (coe v0)
                       (coe
-                         MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_own_126 (coe v1)
+                         MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_own_138 (coe v1)
                          (coe v3))
                       (coe v4)))
                 (coe
                    d_checks_108 (coe v0)
                    (coe
-                      MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_own_126 (coe v1)
+                      MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_own_138 (coe v1)
                       (coe v3))
                    (coe v4)))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.RoomChecks.pick-by
 d_pick'45'by_122 ::
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2440] ->
-  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Depths_256 ->
-  Bool -> MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Depths_256
+  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Depths_282 ->
+  Bool -> MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Depths_282
 d_pick'45'by_122 v0 v1 v2
   = if coe v2
       then coe v1
       else coe
-             MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_T'8320'_996
+             MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_T'8320'_1022
              (coe d_max'45'entry_12 (coe v0))
 -- Once.CCC.Codegen.RoomChecks.re
 d_re_132 ::
@@ -306,18 +308,18 @@ d_reserve_142 v0 v1
 -- Once.CCC.Codegen.RoomChecks.pick-of
 d_pick'45'of_152 ::
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2440] ->
-  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Depths_256 ->
-  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Depths_256
+  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Depths_282 ->
+  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Depths_282
 d_pick'45'of_152 v0 v1
   = coe
       d_pick'45'by_122 (coe v0) (coe v1)
       (coe
-         MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_consistent'63'_464
+         MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_consistent'63'_490
          (coe v1)
          (coe
             d_reserve_142
             (coe
-               MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_past'8320'_280 (coe v1))
+               MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_past'8320'_306 (coe v1))
             (coe
                d_checks_108 (coe v1)
                (coe MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_o'45'start_38)
@@ -325,7 +327,7 @@ d_pick'45'of_152 v0 v1
 -- Once.CCC.Codegen.RoomChecks.pick
 d_pick_158 ::
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2440] ->
-  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Depths_256
+  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Depths_282
 d_pick_158 v0
   = coe
       d_pick'45'of_152 (coe v0)
@@ -338,7 +340,7 @@ d_rsv'45'of_162 ::
   Integer
 d_rsv'45'of_162 v0
   = coe
-      MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_past'8320'_280
+      MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_past'8320'_306
       (coe d_pick_158 (coe v0))
 -- Once.CCC.Codegen.RoomChecks.room-checks
 d_room'45'checks_166 ::
@@ -374,73 +376,81 @@ d_room'45'checks'45''8759'_190 ::
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2440] ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
 d_room'45'checks'45''8759'_190 = erased
+-- Once.CCC.Codegen.RoomChecks.room-at
+d_room'45'at_196 ::
+  Maybe MAlonzo.Code.Once.CCC.Machine.SMCore.T_Room_2400 -> Bool
+d_room'45'at_196 v0
+  = case coe v0 of
+      MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v1
+        -> coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10
+      MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
+        -> coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8
+      _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.RoomChecks.room?
-d_room'63'_196 ::
+d_room'63'_198 ::
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2440 -> Bool
-d_room'63'_196 v0
-  = let v1 = coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8 in
-    coe
-      (case coe v0 of
-         MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'room_2464 v2
-           -> coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10
-         _ -> coe v1)
+d_room'63'_198 v0
+  = coe
+      d_room'45'at_196
+      (coe
+         MAlonzo.Code.Once.CCC.Machine.Footprint.d_room'45'of_24 (coe v0))
 -- Once.CCC.Codegen.RoomChecks.till-check
-d_till'45'check_198 ::
-  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Depths_256 ->
+d_till'45'check_202 ::
+  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Depths_282 ->
   MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_36 ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2440] ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_Room_2400
-d_till'45'check_198 v0 v1 v2
+d_till'45'check_202 v0 v1 v2
   = case coe v2 of
       [] -> coe d_r0_24
       (:) v3 v4
         -> coe
              MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
-             (coe d_room'63'_196 (coe v3)) (coe d_r0_24)
+             (coe d_room'63'_198 (coe v3)) (coe d_r0_24)
              (coe
                 d__'8853''691'__18
                 (coe
                    d_spend_80 (coe v0)
                    (coe
-                      MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_own_126 (coe v1)
+                      MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_own_138 (coe v1)
                       (coe v3))
                    (coe v3))
                 (coe
-                   d_till'45'check_198 (coe v0)
+                   d_till'45'check_202 (coe v0)
                    (coe
-                      MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_own_126 (coe v1)
+                      MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_own_138 (coe v1)
                       (coe v3))
                    (coe v4)))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.RoomChecks.strip
-d_strip_212 ::
+d_strip_216 ::
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2440] ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2440]
-d_strip_212 v0
+d_strip_216 v0
   = case coe v0 of
       [] -> coe v0
       (:) v1 v2
         -> coe
              MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
-             (coe d_room'63'_196 (coe v1)) (coe d_strip_212 (coe v2))
+             (coe d_room'63'_198 (coe v1)) (coe d_strip_216 (coe v2))
              (coe
                 MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe v1)
-                (coe d_strip_212 (coe v2)))
+                (coe d_strip_216 (coe v2)))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.RoomChecks.tbl
-d_tbl_218 ::
+d_tbl_222 ::
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2440] ->
-  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Depths_256
-d_tbl_218 v0 = coe d_pick_158 (coe d_strip_212 (coe v0))
+  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Depths_282
+d_tbl_222 v0 = coe d_pick_158 (coe d_strip_216 (coe v0))
 -- Once.CCC.Codegen.RoomChecks.need
-d_need_222 ::
+d_need_226 ::
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2440] ->
   Integer -> MAlonzo.Code.Once.CCC.Machine.SMCore.T_Room_2400
-d_need_222 v0 v1
+d_need_226 v0 v1
   = coe
-      d_till'45'check_198 (coe d_tbl_218 (coe v0))
+      d_till'45'check_202 (coe d_tbl_222 (coe v0))
       (coe
-         MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_before'45'from_144
+         MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_before'45'from_170
          (coe MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_o'45'start_38)
          (coe v0) (coe v1))
       (coe MAlonzo.Code.Data.List.Base.du_drop_542 (coe v1) (coe v0))

@@ -52,7 +52,8 @@ open import Once.Adequacy.ArchCorrectness.FlatCore.RunContext o FS slot-size wor
   using (Emitted; module Emitted; RunAt; mkRunAt; module RunAt; reach-start; reach-step; run-sound)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RunWF o FS slot-size word-eq
   using (run-step-pc-pos; start-at-zero; run-link-at-thunk)
-open import Once.CCC.Codegen.AllocOutline {FS} using (module Out; NotR; RouI; ri-a; ri-f; rou; site-same; SiteView; sv-alloc; sv-free; sv-same; site-view)
+open import Once.CCC.Machine.Footprint using (HeapOpView; heapOpView; ho-alloc; ho-free; ho-none)
+open import Once.CCC.Codegen.AllocOutline {FS} using (module Out; NotR; RouI; ri-a; ri-f; rou; site-same)
 open import Once.Adequacy.ArchCorrectness.OutlineEmitted o FS slot-size word-eq using (emitted)
 import Once.Adequacy.ArchCorrectness.ExpandSim
 
@@ -181,20 +182,20 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
 
       -- a called site is no allocation and no free (those are calls)
       no-alloc : ∀ k x → ¬ instr-alloc-heap k ≡ site-call x
-      no-alloc k x e = nope (site-view x) e
-        where nope : ∀ {y} → SiteView y → ¬ instr-alloc-heap k ≡ site-call y
-              nope (sv-alloc k′) ()
-              nope (sv-free k′)  ()
-              nope {y} (sv-same s) e′ = clash (subst (λ z → site-call z ≡ z) (sym (trans e′ s)) s)
+      no-alloc k x e = nope (heapOpView x) e
+        where nope : ∀ {y} → HeapOpView y → ¬ instr-alloc-heap k ≡ site-call y
+              nope (ho-alloc k′) ()
+              nope (ho-free k′)  ()
+              nope {y} (ho-none h) e′ = clash (subst (λ z → site-call z ≡ z) (sym (trans e′ (site-none h))) (site-none h))
                 where clash : ¬ site-call (instr-alloc-heap k) ≡ instr-alloc-heap k
                       clash ()
 
       no-free : ∀ k x → ¬ instr-free-heap k ≡ site-call x
-      no-free k x e = nope (site-view x) e
-        where nope : ∀ {y} → SiteView y → ¬ instr-free-heap k ≡ site-call y
-              nope (sv-alloc k′) ()
-              nope (sv-free k′)  ()
-              nope {y} (sv-same s) e′ = clash (subst (λ z → site-call z ≡ z) (sym (trans e′ s)) s)
+      no-free k x e = nope (heapOpView x) e
+        where nope : ∀ {y} → HeapOpView y → ¬ instr-free-heap k ≡ site-call y
+              nope (ho-alloc k′) ()
+              nope (ho-free k′)  ()
+              nope {y} (ho-none h) e′ = clash (subst (λ z → site-call z ≡ z) (sym (trans e′ (site-none h))) (site-none h))
                 where clash : ¬ site-call (instr-free-heap k) ≡ instr-free-heap k
                       clash ()
 

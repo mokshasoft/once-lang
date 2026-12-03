@@ -48,7 +48,7 @@ open import Relation.Nullary using (Dec; yes; no)
 open import Once.CCC.FrameSemantics using (module FrameSemantics)
 open import Once.Target.Symbol using (showNat)
 open import Once.Adequacy.LabelSymbols using (showNat-inj)
-open import Once.CCC.Codegen.AllocExpand using (alloc-fn; free-fn; site-call; prim-routine; prim-routines; skip; skip-label; outline)
+open import Once.CCC.Codegen.AllocExpand using (alloc-fn; free-fn; site-call; site-none; prim-routine; prim-routines; skip; skip-label; outline)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Locations using (AtDynamic; AtStack)
 open import Once.Memory.HeapAddress using (sucHL)
@@ -60,6 +60,7 @@ open FlatEventTrace {FS} using (flat-events; flat-events-step; flat-events-fetch
                                ; flat-ctrls; flat-ctrls-step; flat-ctrls-fetch; ctrl-of; chain-ctrls; flat-ctrls-steps)
 open import Once.IR.Semantics.Out using (Out; _▹_)
 open import Data.Nat using (_≤_; z≤n; _<_)
+open import Once.CCC.Machine.Footprint using (HeapOpView; heapOpView; ho-alloc; ho-free; ho-none)
 open import Once.CCC.Codegen.AllocExpandEvents {FS} using (ev-unfold; ct-unfold; ev-none; ct-none; ev-halt; ct-halt; meet; chain-fault)
 open FlatStepsAPI {FS} using (Sound)
 open FlatMachine {FS}
@@ -185,52 +186,31 @@ alloc≢free k k′ e = a≢f (head-char (trans (sym (toList-++ "a" (showNat k))
 -- A site, viewed (`site-call`'s catch-all does not reduce on a variable instruction)
 ------------------------------------------------------------------------
 
-data SiteView : AbstractInstr → Set where
-  sv-alloc : ∀ k → SiteView (instr-alloc-heap k)
-  sv-free  : ∀ k → SiteView (instr-free-heap k)
-  sv-same  : ∀ {i} → site-call i ≡ i → SiteView i
-
-site-view : ∀ i → SiteView i
-site-view (instr-load s r)                 = sv-same refl
-site-view (instr-store r q)                = sv-same refl
-site-view instr-call-closure                 = sv-same refl
-site-view (instr-sigop si)                   = sv-same refl
-site-view instr-save-closure-reg             = sv-same refl
-site-view (instr-alloc-heap k)               = sv-alloc k
-site-view (instr-reg-op op)                  = sv-same refl
-site-view (instr-free-heap k)                = sv-free k
-site-view (instr-room k)                     = sv-same refl
-site-view (instr-ctrl (c-label l))           = sv-same refl
-site-view (instr-ctrl (c-jmp l))             = sv-same refl
-site-view (instr-ctrl (c-branch-tag-zero l)) = sv-same refl
-site-view (instr-ctrl (c-entry e b))         = sv-same refl
-site-view (instr-ctrl (c-call-fn f))         = sv-same refl
-site-view (instr-ctrl (c-ret b))             = sv-same refl
-site-view (instr-ctrl (c-start b rsv))           = sv-same refl
-site-view (instr-ctrl c-leave)               = sv-same refl
+-- (D528: the footprint's heap view, `Footprint.heapOpView`; `site-none` is a site
+-- that is its own call)
 
 -- a called site that is no call: the instruction itself
 site-same : ∀ {i′ j} → j ≡ site-call i′ → (∀ f → j ≡ instr-ctrl (c-call-fn f) → Data.Empty.⊥) → i′ ≡ j
-site-same {i′} {j} e nc = go (site-view i′) e
-  where go : ∀ {x} → SiteView x → j ≡ site-call x → x ≡ j
-        go (sv-alloc k) e′ = ⊥-elim (nc _ e′)
-        go (sv-free k)  e′ = ⊥-elim (nc _ e′)
-        go (sv-same s)  e′ = trans (sym s) (sym e′)
+site-same {i′} {j} e nc = go (heapOpView i′) e
+  where go : ∀ {x} → HeapOpView x → j ≡ site-call x → x ≡ j
+        go (ho-alloc k) e′ = ⊥-elim (nc _ e′)
+        go (ho-free k)  e′ = ⊥-elim (nc _ e′)
+        go (ho-none h)  e′ = trans (sym (site-none h)) (sym e′)
 
 -- a site, called, is no label and no entry
 label-site : ∀ i → label-of? (site-call i) ≡ label-of? i
-label-site i = go (site-view i)
-  where go : ∀ {i} → SiteView i → label-of? (site-call i) ≡ label-of? i
-        go (sv-alloc k) = refl
-        go (sv-free k)  = refl
-        go {i} (sv-same e) = cong label-of? e
+label-site i = go (heapOpView i)
+  where go : ∀ {i} → HeapOpView i → label-of? (site-call i) ≡ label-of? i
+        go (ho-alloc k) = refl
+        go (ho-free k)  = refl
+        go {i} (ho-none h) = cong label-of? (site-none h)
 
 entry-site : ∀ i → entry-of? (site-call i) ≡ entry-of? i
-entry-site i = go (site-view i)
-  where go : ∀ {i} → SiteView i → entry-of? (site-call i) ≡ entry-of? i
-        go (sv-alloc k) = refl
-        go (sv-free k)  = refl
-        go {i} (sv-same e) = cong entry-of? e
+entry-site i = go (heapOpView i)
+  where go : ∀ {i} → HeapOpView i → entry-of? (site-call i) ≡ entry-of? i
+        go (ho-alloc k) = refl
+        go (ho-free k)  = refl
+        go {i} (ho-none h) = cong entry-of? (site-none h)
 
 ------------------------------------------------------------------------
 -- The scans: called sites keep them; a scan begun `d` later finds `d` later
@@ -808,20 +788,20 @@ module Out (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
           1 , trans (ev-none 0 P′ fs′ (hg h) (trans (cong (fetch P′) (trans pc (cong (d +_) pq))) (trans (fetch-out q) (cong (Data.Maybe.map site-call) ft))))
                     (sym (ev-none n P fs h (trans (cong (fetch P) pq) ft)))
             , subst (_≤ flat-ctrls 1 P′ fs′) (sym (ct-none n P fs h (trans (cong (fetch P) pq) ft))) z≤n
-        at-q q pq h (just i) ft = view (site-view i) ft
+        at-q q pq h (just i) ft = view (heapOpView i) ft
           where
             fP : ∀ {j} → fetch T q ≡ just j → fetch P (fpc fs) ≡ just j
             fP e = trans (cong (fetch P) pq) e
-            view : ∀ {j} → SiteView j → fetch T q ≡ just j → Σ ℕ λ m → Same m fs′ (suc n) fs
-            view (sv-alloc k) e =
+            view : ∀ {j} → HeapOpView j → fetch T q ≡ just j → Σ ℕ λ m → Same m fs′ (suc n) fs
+            view (ho-alloc k) e =
               let (fs″ , c , ce , sh′) = alloc-site fs fs′ q k (sz q k (inj₁ e)) sh pq e h (g-link G (fP e) (not-entry-a k))
               in go h (fP e) c ce z≤n sh′
-            view (sv-free k) e =
+            view (ho-free k) e =
               let g = gate-true (gate-ok (instr-free-heap k) (floc fs) (falloc fs)) (instr-free-heap k) fs (g-nf G h (fP e))
                   (fs″ , c , ce , sh′) = free-site fs fs′ q k (sz q k (inj₂ e)) sh pq e h (g-link G (fP e) (not-entry-f k)) g
               in go h (fP e) c ce z≤n sh′
-            view {j} (sv-same se) e =
-              let (c , sh′) = plain-step fs fs′ q j sh pq e se h (λ m w → nj q j m e w) (λ f w → nc q j f e w)
+            view {j} (ho-none hn) e =
+              let (c , sh′) = plain-step fs fs′ q j sh pq e (site-none hn) h (λ m w → nj q j m e w) (λ f w → nc q j f e w)
               in go h (fP e) c (trans (Data.List.Properties.++-identityʳ _) (cong (λ L → FlatEventTrace.ev-of-loc {FS} j L) lo))
                     (subst (_≤ ctrl-of j + 0) refl (Data.Nat.Properties.m≤m+n (ctrl-of j) 0)) sh′
 
@@ -865,21 +845,21 @@ module Out (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
       where
         by-pc : ∀ p → fpc fs ≡ p → Σ ℕ λ N → Σ FlatState λ fs″ → FlatSteps P′ (suc N) fs′ fs″ × Shifted d fs″ (flat-exec-instr i P fs)
         by-pc zero    e = ⊥-elim (g-ns G (cong (fetch P) e))
-        by-pc (suc q) e = view (site-view i) ft f
+        by-pc (suc q) e = view (heapOpView i) ft f
           where
             ft : fetch T q ≡ just i
             ft = trans (sym (cong (fetch P) e)) f
-            view : ∀ {j} → SiteView j → fetch T q ≡ just j → fetch P (fpc fs) ≡ just j
+            view : ∀ {j} → HeapOpView j → fetch T q ≡ just j → fetch P (fpc fs) ≡ just j
                  → Σ ℕ λ N → Σ FlatState λ fs″ → FlatSteps P′ (suc N) fs′ fs″ × Shifted d fs″ (flat-exec-instr j P fs)
-            view (sv-alloc k) t fP =
+            view (ho-alloc k) t fP =
               let (fs″ , c , _ , sh′) = alloc-site fs fs′ q k (sz q k (inj₁ t)) sh e t h (g-link G fP (λ e′ bb ()))
               in 3 , fs″ , c , sh′
-            view (sv-free k) t fP =
+            view (ho-free k) t fP =
               let g = gate-true (gate-ok (instr-free-heap k) (floc fs) (falloc fs)) (instr-free-heap k) fs (g-nf G h fP)
                   (fs″ , c , _ , sh′) = free-site fs fs′ q k (sz q k (inj₂ t)) sh e t h (g-link G fP (λ e′ bb ())) g
               in 3 , fs″ , c , sh′
-            view {j} (sv-same se) t fP =
-              let (c , sh′) = plain-step fs fs′ q j sh e t se h (λ m w → nj q j m t w) (λ f′ w → nc q j f′ t w)
+            view {j} (ho-none hn) t fP =
+              let (c , sh′) = plain-step fs fs′ q j sh e t (site-none hn) h (λ m w → nj q j m t w) (λ f′ w → nc q j f′ t w)
               in 0 , _ , c , sh′
 
     -- ★★ THE OUTLINED RUN NEVER FAULTS, from a shifted good state that has not faulted

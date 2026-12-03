@@ -26665,3 +26665,20 @@ forms. Not moves, kept: `instr-save-closure-reg` (the closure register is not mo
 the heap allocation and free, the room check, `out-nz`, control. Before it (D526 (a), second pass):
 `load-indirect`/`store-indirect` are deleted — no lowering emits them; `load-at 0`/`store-at 0` are the gated
 forms that replaced them.
+
+**D528 (2026-12-03, unattended under keep-going, for the user's review): D526 (b)'s SHAPE, MEASURED AFTER (c) — THE
+FOOTPRINT IS THREE FIELDS, AND THE FOUR CLASSIFICATION VIEWS ARE TWO VIEWS OF IT.** After (a) and (c) the flat ISA
+has ten constructors, two of them the move families; 70 functions still split on all ten, but most are semantic
+lemmas (each instruction's effect on the state — they must split) or the per-arch `defs-step`/`refs-step`, which
+split because `compile-abstract` does (a footprint does not shorten them). What overlapped was CLASSIFICATION:
+`OpView` (StackBound), `SiteView` (AllocOutline), `AFView` (NoLeakFrees) and `StackTag.IV` each re-split every
+instruction to single out a few and give the rest an "other" witness, because a catch-all clause does not reduce on
+a variable instruction. Decision (principle: a classification is a function of what the instruction does, stated
+once): `Once.CCC.Machine.Footprint` — an instruction's footprint beyond the words it moves (those are its
+operands, D527) is its CONTROL op (`ctrl-of : … → Maybe FlatCtrl`), its HEAP op (`heap-of`: an allocation or a free
+of n words) and its ROOM check (`room-of`). `opens`, `names`, `room?`, `site-call`, `StackDepth.kind` (through
+`kindC` and `kind-plain`) are functions of those fields; ONE view `fpView` (control / allocation / free / room /
+other with the three `nothing`s) replaces `OpView` and `IV`, and its heap restriction `heapOpView` replaces
+`SiteView` and `AFView` (`site-none`, `no-alloc-of`, `no-free-of` turn the `nothing` into the old witnesses).
+Not done, optional: `label-of?`/`entry-of?`/`LeftFree`/`clab-of`/`AllocMinI` as field functions (a few clauses each,
+in the machine's hot modules); `LogFree` (the SigOp) has no field — a SigOp's footprint is its block.

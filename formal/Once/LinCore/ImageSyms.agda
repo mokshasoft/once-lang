@@ -943,8 +943,9 @@ module Img (nm : CanonicalName) {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   module Xc (C : Once.CCC.Codegen.AllocExpand.Classes) where
     open import Data.List.Membership.Propositional.Properties using (∈-++⁻; ∈-map⁻)
-    open import Once.CCC.Codegen.AllocExpand using (site-call; prim-routines; skip; skip-label; alloc-fn; free-fn)
-    open import Once.CCC.Codegen.AllocOutline {FS} using (RouI; ri-ae; ri-a; ri-r; ri-fe; ri-f; rou; SiteView; sv-alloc; sv-free; sv-same; site-view)
+    open import Once.CCC.Codegen.AllocExpand using (site-call; site-none; prim-routines; skip; skip-label; alloc-fn; free-fn)
+    open import Once.CCC.Codegen.AllocOutline {FS} using (RouI; ri-ae; ri-a; ri-r; ri-fe; ri-f; rou)
+    open import Once.CCC.Machine.Footprint using (HeapOpView; heapOpView; ho-alloc; ho-free; ho-none)
     import Once.CCC.Codegen.AllocOutlineSizes
     module XX = Once.LinCore.ImageSymsX.X fmt ans bw {FS} C
     module DLX = DL {FS}
@@ -1149,7 +1150,7 @@ module Img (nm : CanonicalName) {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                   in-skip (inj₁ r′) = rou-refs (in-rou ksᵒ r′) nA nF
                   in-skip (inj₂ (here refl)) = []
                   in-skip (inj₂ (there ()))
-          by (inj₂ r) = let (x , mx , e) = ∈-map⁻ site-call r in subst AllR (sym e) (site (site-view x) mx)
+          by (inj₂ r) = let (x , mx , e) = ∈-map⁻ site-call r in subst AllR (sym e) (site (heapOpView x) mx)
             where
               sz-of : ∀ {x k} → x ∈ IA.tail → (x ≡ instr-alloc-heap k) ⊎ (x ≡ instr-free-heap k) → k ∈ ksᵒ
               sz-of {x} {k} mx e = let (n , f) = ∈-fetchᵗ IA.tail mx in
@@ -1163,10 +1164,10 @@ module Img (nm : CanonicalName) {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                   cases (inj₁ refl) f′ = inj₁ f′
                   cases (inj₂ refl) f′ = inj₂ f′
 
-              site : ∀ {x} → SiteView x → x ∈ IA.tail → AllR (site-call x)
-              site (sv-alloc k) mx = entᵒ-Gᶜ (proj₁ (rents-in k (sz-of mx (inj₁ refl)))) ∷ []
-              site (sv-free k) mx  = entᵒ-Gᶜ (proj₂ (rents-in k (sz-of mx (inj₂ refl)))) ∷ []
-              site {x} (sv-same s) mx = subst AllR (sym s)
+              site : ∀ {x} → HeapOpView x → x ∈ IA.tail → AllR (site-call x)
+              site (ho-alloc k) mx = entᵒ-Gᶜ (proj₁ (rents-in k (sz-of mx (inj₁ refl)))) ∷ []
+              site (ho-free k) mx  = entᵒ-Gᶜ (proj₂ (rents-in k (sz-of mx (inj₂ refl)))) ∷ []
+              site {x} (ho-none h) mx = subst AllR (sym (site-none h))
                 (Data.List.Relation.Unary.All.map toᶜ (refs-ok x (ref-of (there mx)) (Data.List.Relation.Unary.All.lookup (jmp-pt image jumps-in) (there mx)) (there mx)))
       refs-c : ∀ i → i ∈ imageᶜ → AllR i
       refs-c i m = by (XX.in-exp 0 imageᵒ m)

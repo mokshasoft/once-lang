@@ -17,10 +17,13 @@ import MAlonzo.RTE (coe, erased, AgdaAny, addInt, subInt, mulInt,
                     rem64, lt64, eq64, word64FromNat, word64ToNat)
 import qualified MAlonzo.RTE
 import qualified Data.Text
+import qualified MAlonzo.Code.Agda.Builtin.Equality
 import qualified MAlonzo.Code.Agda.Builtin.List
+import qualified MAlonzo.Code.Agda.Builtin.Maybe
 import qualified MAlonzo.Code.Data.List.Base
 import qualified MAlonzo.Code.Data.String.Base
 import qualified MAlonzo.Code.Once.CCC.Label
+import qualified MAlonzo.Code.Once.CCC.Machine.Footprint
 import qualified MAlonzo.Code.Once.CCC.Machine.SMCore
 import qualified MAlonzo.Code.Once.Spec.Name
 import qualified MAlonzo.Code.Once.Target.Symbol
@@ -520,30 +523,51 @@ d_free'45'fn_132 v0
                ("f" :: Data.Text.Text)
                (coe MAlonzo.Code.Once.Target.Symbol.d_showNat_6 v0))
             (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)))
--- Once.CCC.Codegen.AllocExpand.site-call
-d_site'45'call_138 ::
+-- Once.CCC.Codegen.AllocExpand.site-at
+d_site'45'at_138 ::
+  Maybe MAlonzo.Code.Once.CCC.Machine.Footprint.T_HeapOp_8 ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2440 ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2440
-d_site'45'call_138 v0
+d_site'45'at_138 v0 v1
   = case coe v0 of
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'alloc'45'heap_2456 v1
-        -> coe
-             MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'ctrl_2460
-             (coe
-                MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'call'45'fn_2372
-                (coe d_alloc'45'fn_130 (coe v1)))
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'free'45'heap_2462 v1
-        -> coe
-             MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'ctrl_2460
-             (coe
-                MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'call'45'fn_2372
-                (coe d_free'45'fn_132 (coe v1)))
-      _ -> coe v0
+      MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v2
+        -> case coe v2 of
+             MAlonzo.Code.Once.CCC.Machine.Footprint.C_h'45'alloc_10 v3
+               -> coe
+                    MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'ctrl_2460
+                    (coe
+                       MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'call'45'fn_2372
+                       (coe d_alloc'45'fn_130 (coe v3)))
+             MAlonzo.Code.Once.CCC.Machine.Footprint.C_h'45'free_12 v3
+               -> coe
+                    MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'ctrl_2460
+                    (coe
+                       MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'call'45'fn_2372
+                       (coe d_free'45'fn_132 (coe v3)))
+             _ -> MAlonzo.RTE.mazUnreachableError
+      MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 -> coe v1
+      _ -> MAlonzo.RTE.mazUnreachableError
+-- Once.CCC.Codegen.AllocExpand.site-call
+d_site'45'call_146 ::
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2440 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2440
+d_site'45'call_146 v0
+  = coe
+      d_site'45'at_138
+      (coe
+         MAlonzo.Code.Once.CCC.Machine.Footprint.d_heap'45'of_18 (coe v0))
+      (coe v0)
+-- Once.CCC.Codegen.AllocExpand.site-none
+d_site'45'none_152 ::
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2440 ->
+  MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
+  MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
+d_site'45'none_152 = erased
 -- Once.CCC.Codegen.AllocExpand.prim-routine
-d_prim'45'routine_146 ::
+d_prim'45'routine_160 ::
   Integer ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2440]
-d_prim'45'routine_146 v0
+d_prim'45'routine_160 v0
   = coe
       MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
       (coe
@@ -590,21 +614,21 @@ d_prim'45'routine_146 v0
                            (coe (0 :: Integer))))
                      (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))))))
 -- Once.CCC.Codegen.AllocExpand.prim-routines
-d_prim'45'routines_150 ::
+d_prim'45'routines_164 ::
   [Integer] ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2440]
-d_prim'45'routines_150 v0
+d_prim'45'routines_164 v0
   = case coe v0 of
       [] -> coe v0
       (:) v1 v2
         -> coe
              MAlonzo.Code.Data.List.Base.du__'43''43'__32
-             (coe d_prim'45'routine_146 (coe v1))
-             (coe d_prim'45'routines_150 (coe v2))
+             (coe d_prim'45'routine_160 (coe v1))
+             (coe d_prim'45'routines_164 (coe v2))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.AllocExpand.skip-label
-d_skip'45'label_156 :: MAlonzo.Code.Once.CCC.Label.T_LabelId_6
-d_skip'45'label_156
+d_skip'45'label_170 :: MAlonzo.Code.Once.CCC.Label.T_LabelId_6
+d_skip'45'label_170
   = coe
       MAlonzo.Code.Once.CCC.Label.C_mkLabelId_20
       (coe
@@ -616,34 +640,34 @@ d_skip'45'label_156
       (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
       (coe (0 :: Integer))
 -- Once.CCC.Codegen.AllocExpand.skip
-d_skip_158 ::
+d_skip_172 ::
   [Integer] ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2440]
-d_skip_158 v0
+d_skip_172 v0
   = coe
       MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
       (coe
          MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'ctrl_2460
          (coe
             MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'jmp_2364
-            (coe d_skip'45'label_156)))
+            (coe d_skip'45'label_170)))
       (coe
          MAlonzo.Code.Data.List.Base.du__'43''43'__32
-         (coe d_prim'45'routines_150 (coe v0))
+         (coe d_prim'45'routines_164 (coe v0))
          (coe
             MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
             (coe
                MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'ctrl_2460
                (coe
                   MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'label_2362
-                  (coe d_skip'45'label_156)))
+                  (coe d_skip'45'label_170)))
             (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)))
 -- Once.CCC.Codegen.AllocExpand.outline
-d_outline_162 ::
+d_outline_176 ::
   [Integer] ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2440] ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2440]
-d_outline_162 v0 v1
+d_outline_176 v0 v1
   = case coe v1 of
       [] -> coe v1
       (:) v2 v3
@@ -651,19 +675,19 @@ d_outline_162 v0 v1
              MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe v2)
              (coe
                 MAlonzo.Code.Data.List.Base.du__'43''43'__32
-                (coe d_skip_158 (coe v0))
+                (coe d_skip_172 (coe v0))
                 (coe
-                   MAlonzo.Code.Data.List.Base.du_map_22 (coe d_site'45'call_138)
+                   MAlonzo.Code.Data.List.Base.du_map_22 (coe d_site'45'call_146)
                    (coe v3)))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.AllocExpand.expandₘ
-d_expand'8344'_172 ::
+d_expand'8344'_186 ::
   Bool ->
   T_Classes_8 ->
   [Integer] ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2440] ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2440]
-d_expand'8344'_172 v0 v1 v2 v3
+d_expand'8344'_186 v0 v1 v2 v3
   = if coe v0
       then coe d_expand_128 v1 v3
-      else coe d_expand_128 v1 (d_outline_162 (coe v2) (coe v3))
+      else coe d_expand_128 v1 (d_outline_176 (coe v2) (coe v3))

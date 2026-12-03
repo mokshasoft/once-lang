@@ -80,6 +80,7 @@ module Img (nm : CanonicalName) {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Closed {FS} using (Cov; cov-nj; cov-++)
   open import Once.LinCore.StackBound {FS}
   open import Once.LinCore.StackTag {FS}
+  open import Once.CCC.Machine.Footprint using (FpView; fpView; fv-ctrl; fv-alloc; fv-free; fv-room; fv-other)
 
   module IA  = Once.LinCore.ImageAll.Img fmt ans bw nm ds f ldConst ld-is
   module IAF = IA.Fetch {FS}
@@ -118,24 +119,26 @@ module Img (nm : CanonicalName) {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   ----------------------------------------------------------------------
 
   private
-    op-none : ∀ x → IV x → entry-of? x ≡ nothing → EmittableI x → opens x ≡ nothing
-    op-none .(instr-ctrl (c-entry e b)) (iv-ctrl (c-entry e b)) () _
-    op-none .(instr-ctrl (c-start b r)) (iv-ctrl (c-start b r)) _ ()
-    op-none .(instr-ctrl (c-label _)) (iv-ctrl (c-label _)) _ _ = refl
-    op-none .(instr-ctrl (c-jmp _)) (iv-ctrl (c-jmp _)) _ _ = refl
-    op-none .(instr-ctrl (c-branch-tag-zero _)) (iv-ctrl (c-branch-tag-zero _)) _ _ = refl
-    op-none .(instr-ctrl (c-ret _)) (iv-ctrl (c-ret _)) _ _ = refl
-    op-none .(instr-ctrl (c-call-fn _)) (iv-ctrl (c-call-fn _)) _ _ = refl
-    op-none .(instr-ctrl c-leave) (iv-ctrl c-leave) _ _ = refl
-    op-none .(instr-room _) (iv-room _) _ _ = refl
-    op-none x (iv-other _ o _ _) _ _ = o
+    op-none : ∀ x → FpView x → entry-of? x ≡ nothing → EmittableI x → opens x ≡ nothing
+    op-none .(instr-ctrl (c-entry e b)) (fv-ctrl (c-entry e b)) () _
+    op-none .(instr-ctrl (c-start b r)) (fv-ctrl (c-start b r)) _ ()
+    op-none .(instr-ctrl (c-label _)) (fv-ctrl (c-label _)) _ _ = refl
+    op-none .(instr-ctrl (c-jmp _)) (fv-ctrl (c-jmp _)) _ _ = refl
+    op-none .(instr-ctrl (c-branch-tag-zero _)) (fv-ctrl (c-branch-tag-zero _)) _ _ = refl
+    op-none .(instr-ctrl (c-ret _)) (fv-ctrl (c-ret _)) _ _ = refl
+    op-none .(instr-ctrl (c-call-fn _)) (fv-ctrl (c-call-fn _)) _ _ = refl
+    op-none .(instr-ctrl c-leave) (fv-ctrl c-leave) _ _ = refl
+    op-none .(instr-room _) (fv-room _) _ _ = refl
+    op-none .(instr-alloc-heap _) (fv-alloc _) _ _ = refl
+    op-none .(instr-free-heap _) (fv-free _) _ _ = refl
+    op-none x (fv-other ct _ _) _ _ = cong opens-at ct
 
   opens-none : ∀ r → All IOk.OK r → Ents r ≡ [] → All (λ i → opens i ≡ nothing) r
   opens-none []      _       _ = []
   opens-none (x ∷ r) (o ∷ a) e = go (entry-of? x) refl e
     where
       go : ∀ m → entry-of? x ≡ m → ent m (Ents r) ≡ [] → All (λ i → opens i ≡ nothing) (x ∷ r)
-      go nothing  em e′ = op-none x (ivView x) em (proj₁ o) ∷ opens-none r a e′
+      go nothing  em e′ = op-none x (fpView x) em (proj₁ o) ∷ opens-none r a e′
       go (just _) em ()
 
   ----------------------------------------------------------------------
@@ -154,19 +157,21 @@ module Img (nm : CanonicalName) {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   -- a name at a place is a label or a jump of the code
   pos-names : ∀ xs q {x} l → fetch xs q ≡ just x → names x ≡ just l → l ∈ Labs xs ⊎ l ∈ Jmps xs
   pos-names []       q       l () n
-  pos-names (y ∷ ys) zero    l refl n = at-head y (ivView y) n
+  pos-names (y ∷ ys) zero    l refl n = at-head y (fpView y) n
     where
-      at-head : ∀ z → IV z → names z ≡ just l → l ∈ Labs (z ∷ ys) ⊎ l ∈ Jmps (z ∷ ys)
-      at-head .(instr-ctrl (c-label m)) (iv-ctrl (c-label m)) n′ = inj₁ (here (sym (just-inj n′)))
-      at-head .(instr-ctrl (c-jmp m)) (iv-ctrl (c-jmp m)) n′ = inj₂ (here (sym (just-inj n′)))
-      at-head .(instr-ctrl (c-branch-tag-zero m)) (iv-ctrl (c-branch-tag-zero m)) n′ = inj₂ (here (sym (just-inj n′)))
-      at-head .(instr-ctrl (c-entry _ _)) (iv-ctrl (c-entry _ _)) ()
-      at-head .(instr-ctrl (c-ret _)) (iv-ctrl (c-ret _)) ()
-      at-head .(instr-ctrl (c-call-fn _)) (iv-ctrl (c-call-fn _)) ()
-      at-head .(instr-ctrl (c-start _ _)) (iv-ctrl (c-start _ _)) ()
-      at-head .(instr-ctrl c-leave) (iv-ctrl c-leave) ()
-      at-head .(instr-room _) (iv-room _) ()
-      at-head z (iv-other nn _ _ _) n′ = ⊥-elim (just≢nothing (trans (sym n′) nn))
+      at-head : ∀ z → FpView z → names z ≡ just l → l ∈ Labs (z ∷ ys) ⊎ l ∈ Jmps (z ∷ ys)
+      at-head .(instr-ctrl (c-label m)) (fv-ctrl (c-label m)) n′ = inj₁ (here (sym (just-inj n′)))
+      at-head .(instr-ctrl (c-jmp m)) (fv-ctrl (c-jmp m)) n′ = inj₂ (here (sym (just-inj n′)))
+      at-head .(instr-ctrl (c-branch-tag-zero m)) (fv-ctrl (c-branch-tag-zero m)) n′ = inj₂ (here (sym (just-inj n′)))
+      at-head .(instr-ctrl (c-entry _ _)) (fv-ctrl (c-entry _ _)) ()
+      at-head .(instr-ctrl (c-ret _)) (fv-ctrl (c-ret _)) ()
+      at-head .(instr-ctrl (c-call-fn _)) (fv-ctrl (c-call-fn _)) ()
+      at-head .(instr-ctrl (c-start _ _)) (fv-ctrl (c-start _ _)) ()
+      at-head .(instr-ctrl c-leave) (fv-ctrl c-leave) ()
+      at-head .(instr-room _) (fv-room _) ()
+      at-head .(instr-alloc-heap _) (fv-alloc _) ()
+      at-head .(instr-free-heap _) (fv-free _) ()
+      at-head z (fv-other ct _ _) n′ = ⊥-elim (just≢nothing (trans (sym n′) (cong names-at ct)))
   pos-names (y ∷ ys) (suc q) l e n = lift-in (pos-names ys q l e n)
     where
       lift-in : l ∈ Labs ys ⊎ l ∈ Jmps ys → l ∈ Labs (y ∷ ys) ⊎ l ∈ Jmps (y ∷ ys)

@@ -35,8 +35,10 @@ open import Data.Nat using (ℕ; zero; suc; _+_; _⊔_; _≤ᵇ_; _≤_; z≤n)
 open import Data.Nat.Properties using (≤ᵇ⇒≤; ≤-trans; +-identityʳ)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 open import Once.CCC.Machine.SMCore
-  using (AbstractInstr; AbstractTrace; instr-ctrl; instr-call-closure; instr-sigop
+  using (AbstractInstr; AbstractTrace; FlatCtrl; instr-ctrl; instr-call-closure; instr-sigop
+        ; instr-load; instr-store; instr-save-closure-reg; instr-alloc-heap; instr-reg-op; instr-free-heap; instr-room
         ; c-entry; c-call-fn; c-label; c-jmp; c-branch-tag-zero; c-start; c-ret; c-leave; start-stack-words)
+open import Once.CCC.Machine.Footprint using (ctrl-of)
 open import Once.CCC.Label using (EntryId; e-fn; e-thunk; _≡ᵇᴱ_; ≡ᵇᴱ-true; LabelId; _≡ᵇᴵ_)
 open import Once.CCC.Codegen.AllocExpand using (skip-label)
 open import Once.SigOp.Info using (SigOpSem; blockV; SigOpInfo; module SigOpInfo)
@@ -95,19 +97,30 @@ data Kind : Set where
   k-start : ℕ → Kind               -- the start (it reserves the stack: D491 stage 4, its words)
   k-none  : Kind
 
-kind : AbstractInstr → Kind
-kind (instr-ctrl (c-call-fn g))         = k-call (e-fn g)
-kind instr-call-closure                 = k-clo
-kind (instr-sigop si)                   = k-sig (sigop-need si)
-kind (instr-ctrl (c-entry e b))         = k-entry e b
-kind (instr-ctrl (c-label ℓ))           = k-label ℓ
-kind (instr-ctrl (c-jmp ℓ))             = k-jump ℓ
-kind (instr-ctrl (c-branch-tag-zero ℓ)) = k-branch ℓ
-kind (instr-ctrl (c-ret _))             = k-ret
-kind (instr-ctrl c-leave)               = k-ret
-kind (instr-ctrl (c-start _ r))           = k-start r
+-- D528: a control op's kind is its own; an instruction without one (its
+-- footprint's `ctrl-of` is `nothing`) is a call through a closure, a SigOp, or none
+kindC : FlatCtrl → Kind
+kindC (c-call-fn g)         = k-call (e-fn g)
+kindC (c-entry e b)         = k-entry e b
+kindC (c-label ℓ)           = k-label ℓ
+kindC (c-jmp ℓ)             = k-jump ℓ
+kindC (c-branch-tag-zero ℓ) = k-branch ℓ
+kindC (c-ret _)             = k-ret
+kindC c-leave               = k-ret
+kindC (c-start _ r)         = k-start r
+
+kind-plain : AbstractInstr → Kind
+kind-plain instr-call-closure = k-clo
+kind-plain (instr-sigop si)   = k-sig (sigop-need si)
 {-# CATCHALL #-}
-kind _                                  = k-none
+kind-plain _                  = k-none
+
+kind-at : Maybe FlatCtrl → AbstractInstr → Kind
+kind-at (just c) _ = kindC c
+kind-at nothing  i = kind-plain i
+
+kind : AbstractInstr → Kind
+kind i = kind-at (ctrl-of i) i
 
 -- the owner of an instruction, given the owner before it (an entry owns itself)
 own-k : Owner → Kind → Owner
@@ -139,6 +152,22 @@ entry-k (k-branch _)  = false
 entry-k k-ret         = false
 entry-k (k-start _)   = false
 entry-k k-none        = false
+
+-- an instruction without a control op is no entry
+entry-plain : ∀ i → entry-k (kind-plain i) ≡ false
+entry-plain (instr-load _ _)       = refl
+entry-plain (instr-store _ _)      = refl
+entry-plain instr-call-closure     = refl
+entry-plain (instr-sigop _)        = refl
+entry-plain instr-save-closure-reg = refl
+entry-plain (instr-alloc-heap _)   = refl
+entry-plain (instr-reg-op _)       = refl
+entry-plain (instr-ctrl _)         = refl
+entry-plain (instr-free-heap _)    = refl
+entry-plain (instr-room _)         = refl
+
+entry-other : ∀ i → ctrl-of i ≡ nothing → entry-k (kind i) ≡ false
+entry-other i ct = trans (cong (λ m → entry-k (kind-at m i)) ct) (entry-plain i)
 
 frame-k : Kind → ℕ
 frame-k (k-entry _ b) = b

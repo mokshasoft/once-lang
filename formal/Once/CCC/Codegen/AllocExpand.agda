@@ -44,7 +44,9 @@ open import Data.String using () renaming (_++_ to _++ˢ_)
 open import Once.Target.Symbol using (showNat)
 open import Data.Empty using (⊥)
 open import Data.Product using (Σ; _×_)
-open import Relation.Binary.PropositionalEquality using (_≡_)
+open import Relation.Binary.PropositionalEquality using (_≡_; cong)
+open import Data.Maybe using (Maybe; just; nothing)
+open import Once.CCC.Machine.Footprint using (HeapOp; h-alloc; h-free; heap-of)
 open import Once.Spec.Name using (canonical; CanonicalName)
 
 ------------------------------------------------------------------------
@@ -175,11 +177,18 @@ alloc-fn k = canonical ("once-alloc" ∷ ("a" ++ˢ showNat k) ∷ [])
 free-fn  k = canonical ("once-alloc" ∷ ("f" ++ˢ showNat k) ∷ [])
 
 -- a site, called
+-- (D528: a function of the footprint's heap op)
+site-at : Maybe HeapOp → AbstractInstr → AbstractInstr
+site-at (just (h-alloc k)) _ = instr-ctrl (c-call-fn (alloc-fn k))
+site-at (just (h-free k))  _ = instr-ctrl (c-call-fn (free-fn k))
+site-at nothing            i = i
+
 site-call : AbstractInstr → AbstractInstr
-site-call (instr-alloc-heap k) = instr-ctrl (c-call-fn (alloc-fn k))
-site-call (instr-free-heap k)  = instr-ctrl (c-call-fn (free-fn k))
-{-# CATCHALL #-}
-site-call i                    = i
+site-call i = site-at (heap-of i) i
+
+-- an instruction with no heap op is its own site
+site-none : ∀ {i} → heap-of i ≡ nothing → site-call i ≡ i
+site-none {i} h = cong (λ m → site-at m i) h
 
 -- a size's two primitive routines
 prim-routine : ℕ → AbstractTrace

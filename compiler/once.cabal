@@ -135,6 +135,7 @@ library
       MAlonzo.Code.Once.CCC.FrameSemantics
       MAlonzo.Code.Once.CCC.Label
       MAlonzo.Code.Once.CCC.Machine.Flat
+      MAlonzo.Code.Once.CCC.Machine.Footprint
       MAlonzo.Code.Once.CCC.Machine.InstrSlot
       MAlonzo.Code.Once.CCC.Machine.Locations
       MAlonzo.Code.Once.CCC.Machine.SMCore

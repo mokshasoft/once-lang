@@ -31,6 +31,7 @@ open import Once.CCC.Label using (LabelId; EntryId; e-fn; e-thunk)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.Type using (fits-int; fits-float)
 open import Once.CCC.Machine.SMCore
+open import Once.CCC.Machine.Footprint using (ctrl-of; FpView; fpView; fv-ctrl; fv-alloc; fv-free; fv-room; fv-other)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Machine.SMPrimitives using (module InstrPrimitives)
 open import Once.CCC.Codegen.StackDepth using (kind; entry-k)
@@ -84,10 +85,13 @@ opensC (c-start b _) = just b
 {-# CATCHALL #-}
 opensC _             = nothing
 
+-- D528: a function of the instruction's control op (its footprint)
+opens-at : Maybe FlatCtrl → Maybe ℕ
+opens-at (just c) = opensC c
+opens-at nothing  = nothing
+
 opens : AbstractInstr → Maybe ℕ
-opens (instr-ctrl c) = opensC c
-{-# CATCHALL #-}
-opens _              = nothing
+opens i = opens-at (ctrl-of i)
 
 opm : Maybe AbstractInstr → Maybe ℕ
 opm nothing  = nothing
@@ -118,29 +122,6 @@ G = Gf 0
 F : AbstractTrace → ℕ → ℕ
 F prog p = zap (opm (fetch prog p)) (G prog p)
 
-data OpView : AbstractInstr → Set where
-  ov-entry : ∀ e b → OpView (instr-ctrl (c-entry e b))
-  ov-start : ∀ b r → OpView (instr-ctrl (c-start b r))
-  ov-none  : ∀ {i} → opens i ≡ nothing → OpView i
-
-opView : ∀ i → OpView i
-opView (instr-load _ _) = ov-none refl
-opView (instr-store _ _) = ov-none refl
-opView (instr-ctrl (c-entry e b))         = ov-entry e b
-opView (instr-ctrl (c-start b r))         = ov-start b r
-opView (instr-ctrl (c-label _))           = ov-none refl
-opView (instr-ctrl (c-jmp _))             = ov-none refl
-opView (instr-ctrl (c-branch-tag-zero _)) = ov-none refl
-opView (instr-ctrl (c-ret _))             = ov-none refl
-opView (instr-ctrl (c-call-fn _))         = ov-none refl
-opView (instr-ctrl c-leave)               = ov-none refl
-opView instr-call-closure       = ov-none refl
-opView (instr-sigop _)          = ov-none refl
-opView instr-save-closure-reg   = ov-none refl
-opView (instr-alloc-heap _)     = ov-none refl
-opView (instr-reg-op _)         = ov-none refl
-opView (instr-free-heap _)      = ov-none refl
-opView (instr-room _)           = ov-none refl
 
 private
   zap-n : ∀ {m : Maybe ℕ} (g : ℕ) → m ≡ nothing → zap m g ≡ g
@@ -200,18 +181,30 @@ module Steps (prog : AbstractTrace) (S : Seg prog) where
   next-closed : ∀ p i → fetch prog p ≡ just i → stops i ≡ false → opm (fetch prog (suc p)) ≡ nothing
   next-closed p i fe ns = go (fetch prog (suc p)) refl
     where
-      view : ∀ j → OpView j → fetch prog (suc p) ≡ just j → opens j ≡ nothing
-      view _ (ov-entry ℓ bb) e =
+      viewC : ∀ c → fetch prog (suc p) ≡ just (instr-ctrl c) → opensC c ≡ nothing
+      viewC (c-entry ℓ bb) e =
         let (y , fy , ly) = guard p (instr-ctrl (c-entry ℓ bb)) e refl
         in ⊥-elim (t≢f (trans (sym ly) (trans (cong stops (just-inj (trans (sym fy) fe))) ns)))
-      view _ (ov-start b r)  e = ⊥-elim (suc≢0 (start0 (suc p) b r e))
+      viewC (c-start b r)  e = ⊥-elim (suc≢0 (start0 (suc p) b r e))
         where suc≢0 : suc p ≡ 0 → ⊥
               suc≢0 ()
-      view _ (ov-none o)     e = o
+      viewC (c-label _)           e = refl
+      viewC (c-jmp _)             e = refl
+      viewC (c-branch-tag-zero _) e = refl
+      viewC (c-ret _)             e = refl
+      viewC (c-call-fn _)         e = refl
+      viewC c-leave               e = refl
+
+      view : ∀ j → FpView j → fetch prog (suc p) ≡ just j → opens j ≡ nothing
+      view _ (fv-ctrl c)        e = viewC c e
+      view _ (fv-alloc _)       e = refl
+      view _ (fv-free _)        e = refl
+      view _ (fv-room _)        e = refl
+      view _ (fv-other ct _ _)  e = cong opens-at ct
 
       go : ∀ m → fetch prog (suc p) ≡ m → opm m ≡ nothing
       go nothing  e = refl
-      go (just j) e = view j (opView j) e
+      go (just j) e = view j (fpView j) e
 
   -- a fall-through keeps the frame
   fall : ∀ p i → fetch prog p ≡ just i → opens i ≡ nothing → stops i ≡ false → F prog (suc p) ≡ F prog p
