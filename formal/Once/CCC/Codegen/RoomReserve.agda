@@ -29,7 +29,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; con
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Machine.SMCore
-  using ( AbstractInstr; AbstractTrace; Room
+  using ( AbstractInstr; AbstractTrace; Room; instr-load; instr-store
         ; mov-to-output; mov-to-input; load-from-slot; store-at-slot
         ; lea-slot; restore-input; instr-call-closure; instr-sigop; instr-load-const; instr-load-code-addr
         ; instr-save-closure-reg; instr-load-tag-lit; instr-alloc-heap; instr-reg-op; instr-ctrl
@@ -46,26 +46,14 @@ StartAt : AbstractInstr → Set
 StartAt i = Σ ℕ (λ b → Σ ℕ (λ r → i ≡ instr-ctrl (c-start b r)))
 
 re-same : ∀ (n : ℕ) (i : AbstractInstr) → StartAt i ⊎ re n i ≡ i
-re-same n mov-to-output                   = inj₂ refl
-re-same n mov-to-input                    = inj₂ refl
-re-same n (load-from-slot _)              = inj₂ refl
-re-same n (store-at-slot _)               = inj₂ refl
-re-same n (lea-slot _)                    = inj₂ refl
-re-same n (restore-input _)               = inj₂ refl
+re-same n (instr-load _ _) = inj₂ refl
+re-same n (instr-store _ _) = inj₂ refl
 re-same n instr-call-closure              = inj₂ refl
 re-same n (instr-sigop _)                 = inj₂ refl
-re-same n (instr-load-const _ _)          = inj₂ refl
-re-same n (instr-load-code-addr _)        = inj₂ refl
 re-same n instr-save-closure-reg          = inj₂ refl
-re-same n (instr-load-tag-lit _)          = inj₂ refl
 re-same n (instr-alloc-heap _)            = inj₂ refl
 re-same n (instr-reg-op _)                = inj₂ refl
 re-same n (instr-free-heap _)             = inj₂ refl
-re-same n (load-at _)                     = inj₂ refl
-re-same n (store-at _)                    = inj₂ refl
-re-same n (addr-at _)                     = inj₂ refl
-re-same n (AbstractInstr.load-rec _)      = inj₂ refl
-re-same n (AbstractInstr.store-rec _)     = inj₂ refl
 re-same n (instr-room _)                  = inj₂ refl
 re-same n (instr-ctrl (c-label _))        = inj₂ refl
 re-same n (instr-ctrl (c-jmp _))          = inj₂ refl

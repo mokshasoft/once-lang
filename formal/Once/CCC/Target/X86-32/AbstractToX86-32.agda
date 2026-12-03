@@ -36,9 +36,9 @@ open import Once.Target.Symbol using (once-symbol-path)
 
 -- Import x86-32 syntax
 open import Once.CCC.Target.X86-32.Syntax
-  using (base; base+disp; abs-sym; reg; mem; imm; mov; lea; add; sub; sbb; cmp; push; pop; call; call-sym; ret; je; jbe-fwd; local-1; jbe-fwd2; local-2; label; call-l; mov-code; jmp-l; Program; slot-size; slots)
+  using (Operand; base; base+disp; abs-sym; reg; mem; imm; mov; lea; add; sub; sbb; cmp; push; pop; call; call-sym; ret; je; jbe-fwd; local-1; jbe-fwd2; local-2; label; call-l; mov-code; jmp-l; Program; slot-size; slots)
 open import Once.CCC.Label using (once; callee; e-fn)
-open import Once.Target.X86-32.PhysReg using (eax; ecx; edx; esp; esi; ebp; ebx)
+open import Once.Target.X86-32.PhysReg using (Reg; eax; ecx; edx; esp; esi; ebp; ebx)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.SigOp.Info using (SigOpInfo)
 open import Once.Type using (fits-int; fits-float)
@@ -50,7 +50,7 @@ module IntW = OnceWord.Width 32
 
 -- Import AbstractInstr from SMCore
 open import Once.CCC.Machine.SMCore
-  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; mov-to-output; mov-to-input; load-from-slot; store-at-slot; lea-slot; restore-input; instr-alloc-heap; instr-call-closure; instr-sigop; instr-load-const; instr-load-code-addr; instr-save-closure-reg; instr-load-tag-lit; instr-reg-op; instr-free-heap; instr-room; load-at; store-at; addr-at; load-rec; store-rec; instr-ctrl; out-nz; c-label; c-jmp; c-branch-tag-zero; c-ret; c-entry; c-call-fn; c-start; c-leave)
+  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; AbstractReg; Input1; Output; Place; p-slot; p-at; p-rec; Src; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code; instr-load; instr-store; instr-alloc-heap; instr-call-closure; instr-sigop; instr-save-closure-reg; instr-reg-op; instr-free-heap; instr-room; instr-ctrl; out-nz; c-label; c-jmp; c-branch-tag-zero; c-ret; c-entry; c-call-fn; c-start; c-leave)
 open import Once.CCC.Machine.Locations using (Slot)
 
 ------------------------------------------------------------------------
@@ -186,52 +186,35 @@ start-tail b rsv =
   sub (reg edx) (imm (slots rsv)) ∷
   mov (mem (abs-sym alloc-record-symbol 0)) (reg edx) ∷ []
 
+-- D527: the roles' registers (the argument in ecx, the result in eax)
+reg-for : AbstractReg → Reg
+reg-for Input1 = ecx
+reg-for Output = eax
+
+-- a place's memory operand: a slot esp-relative; a flat value's word k at 4k
+-- from its pointer (plan 0.123 B.4); the allocator record's word k at the
+-- record symbol plus 4k (D470/D472)
+place-of : Place → Operand
+place-of (p-slot k)  = mem (base+disp esp (slot-to-disp k))
+place-of (p-at r k)  = mem (base+disp (reg-for r) (slot-to-disp k))
+place-of (p-rec k)   = mem (abs-sym alloc-record-symbol (slot-to-disp k))
+
 compile-abstract : AbstractInstr → Program
 
--- mov-to-output: Output := Input1
--- x86-32: mov eax, ecx
-compile-abstract mov-to-output =
-  mov (reg eax) (reg ecx) ∷ []
-
--- mov-to-input: Input1 := Output (compose bridge)
--- x86-32: mov ecx, eax
-compile-abstract mov-to-input =
-  mov (reg ecx) (reg eax) ∷ []
-
--- load-indirect: Output := *Input1
--- x86-32: mov eax, [ecx]
-
--- load-indirect-suc: Output := *(sucLoc Input1)
--- x86-32: mov eax, [ecx + 4]
-
--- load-from-slot: Output := stack[slot]
--- x86-32: mov eax, [esp + slot*4]
-compile-abstract (load-from-slot n) =
-  mov (reg eax) (mem (base+disp esp (slot-to-disp n))) ∷ []
-
--- store-at-slot: stack[slot] := Output
--- x86-32: mov [esp + slot*4], eax
-compile-abstract (store-at-slot n) =
-  mov (mem (base+disp esp (slot-to-disp n))) (reg eax) ∷ []
-
--- store-indirect: *Input1 := Output
--- x86-32: mov [ecx], eax
-
--- store-indirect-suc: *(sucLoc Input1) := Output
--- x86-32: mov [ecx + 4], eax
-
--- lea-slot: Output := &stack[slot]
--- x86-32: lea eax, [esp + slot*4]
-compile-abstract (lea-slot n) =
-  lea eax (base+disp esp (slot-to-disp n)) ∷ []
-
--- restore-input: Input1 := stack[slot]
--- x86-32: mov ecx, [esp + slot*4]
-compile-abstract (restore-input n) =
-  mov (reg ecx) (mem (base+disp esp (slot-to-disp n))) ∷ []
-
--- instr-alloc-stack: allocate N slots on stack
--- x86-32: sub esp, N*4
+-- D527: a load is one `mov` or `lea` into the register, a store one `mov` from
+-- it. A FLOAT LITERAL IS SINGLE PRECISION HERE (plan 0.66, D109): on a 32-bit
+-- target a `Float` is single, as in every 32-bit ABI, so it loads like any other
+-- immediate (`enc-sv` uses the same encoder, the core's `fenc`). D115: an `Int`
+-- literal is materialised at 32 bits, two's complement.
+compile-abstract (instr-load (s-reg r′) r)              = mov (reg (reg-for r)) (reg (reg-for r′)) ∷ []
+compile-abstract (instr-load (s-word p) r)              = mov (reg (reg-for r)) (place-of p) ∷ []
+compile-abstract (instr-load (s-addr-slot k) r)         = lea (reg-for r) (base+disp esp (slot-to-disp k)) ∷ []
+compile-abstract (instr-load (s-addr-at r′ k) r)        = lea (reg-for r) (base+disp (reg-for r′) (slot-to-disp k)) ∷ []
+compile-abstract (instr-load (s-tag n) r)               = mov (reg (reg-for r)) (imm n) ∷ []
+compile-abstract (instr-load (s-const fits-int v) r)    = mov (reg (reg-for r)) (imm (IntW.fromℤ v)) ∷ []
+compile-abstract (instr-load (s-const fits-float v) r)  = mov (reg (reg-for r)) (imm (round binary32 v)) ∷ []
+compile-abstract (instr-load (s-code ℓ) r)              = mov-code (reg-for r) ℓ ∷ []
+compile-abstract (instr-store r p)                      = mov (place-of p) (reg (reg-for r)) ∷ []
 
 -- instr-alloc-heap: allocate a heap cell.
 -- Plan 0.53: mirror x86-64's r15 bump allocator with esi (i386 has no r15).
@@ -281,20 +264,6 @@ compile-abstract instr-call-closure =
 -- instr-free-heap: no code yet (plan 0.123 M2: the bump allocator never
 -- reuses a block; the free-list and pop code come with M3)
 compile-abstract (instr-free-heap n) = []
--- D470/D472: the allocator record's word k, at the program's record symbol plus 4k
--- x86-32: mov eax, [once_alloc_record + 4k] ; mov [once_alloc_record + 4k], eax
-compile-abstract (load-rec n) =
-  mov (reg eax) (mem (abs-sym alloc-record-symbol (slot-to-disp n))) ∷ []
-compile-abstract (store-rec n) =
-  mov (mem (abs-sym alloc-record-symbol (slot-to-disp n))) (reg eax) ∷ []
--- plan 0.123 B.4 α: a flat value's word k, by its offset from Input1.
--- x86-32: mov eax, [ecx + 4k] ; mov [ecx + 4k], eax ; lea eax, [ecx + 4k]
-compile-abstract (load-at n) =
-  mov (reg eax) (mem (base+disp ecx (slot-to-disp n))) ∷ []
-compile-abstract (store-at n) =
-  mov (mem (base+disp ecx (slot-to-disp n))) (reg eax) ∷ []
-compile-abstract (addr-at n) =
-  lea eax (base+disp ecx (slot-to-disp n)) ∷ []
 -- instr-room k (plan 0.123 A.4): the next k words fit iff the room between the
 -- frontier and the stack pointer holds them; if not, call the Host's
 -- `once_exhausted`, which ends the run. Every register has a role or is the
@@ -320,32 +289,12 @@ compile-abstract (instr-room r) = room-code′ (Room.room-h r) (Room.room-s r)
 -- Emit a single symbolic call; linker resolves the name at build time
 -- to the externally-defined function body. CCC stays name-agnostic.
 compile-abstract (instr-sigop si) = call-sym (once-symbol-path (SigOpInfo.name si)) ∷ []
--- Plan 0.53: const literal → load into Output (eax). Mirror x86-64.
--- D115: an `Int` literal's payload is a `ℤ` (source syntax), so the emitter
--- MATERIALISES it at this target's width — two's complement, 32 bits. Exactly
--- what the float case beside it does with `round`; before D115 the int case
--- could skip this only because literals were never negative.
-compile-abstract (instr-load-const fits-int   v) = mov (reg eax) (imm (IntW.fromℤ v)) ∷ []
--- A FLOAT LITERAL IS SINGLE PRECISION HERE (plan 0.66, D109). This used to be
--- `ud2` — it TRAPPED — because `float-bits` (as it was) is a 64-bit pattern and `%eax` is
--- 32 bits wide, which made every Once program containing a float literal fail
--- at runtime on i386 and made the correspondence unprovable at this
--- instruction. The premise to reject was that a `Float` is 64 bits everywhere:
--- on a 32-bit target it is SINGLE, as it is in every 32-bit ABI, and then it
--- loads like any other immediate. `enc-sv` uses the SAME encoder (the core's
--- `fenc` parameter), which is what makes the block-step `refl`.
-compile-abstract (instr-load-const fits-float v) =
-  mov (reg eax) (imm (round binary32 v)) ∷ []
--- Plan 0.53: closure-body code-addr load → Output (eax) := &.L_thunk_n.
-compile-abstract (instr-load-code-addr n) = mov-code eax n ∷ []
 -- Plan 0.2.4.2: save closure-register. On x86-32 the closure pointer
 -- lives in ebx (mirror of x86-64's r12); Input1 is in ecx. Move ecx
 -- into ebx so the subsequent `call [ebx + 4]` resolves correctly.
 compile-abstract instr-save-closure-reg =
   mov (reg ebx) (reg ecx) ∷ []
 
--- Plan 0.53: tag literal → Output (eax). Mirror x86-64.
-compile-abstract (instr-load-tag-lit n) = mov (reg eax) (imm n) ∷ []
 -- Plan 0.53 (mirror x86-64 M5): register ops (plan 0.135: `out-nz` is the
 -- one op left; ebx = closure, esi = heap, ecx = Input1, eax = Output,
 -- ebp = frame).

@@ -75,7 +75,7 @@ module Once.Adequacy.ArchCorrectness.FlatCore.EventDispatch
 open import Once.Adequacy.ArchCorrectness.FlatCore.EventEngine
   o FS slot-size word-eq Reg roles modulus E M T
 open CompiledCorrespondence using (CompiledCorr; BlockStep; store-guard; slot-heap-disj)
-open CompiledCorrespondence.BlockSteps using (bs-c-thunk; bs-c-ret; bs-call; bs-call-fn; bs-c-jmp; bs-c-branch-tag-zero; bs-c-branch-tag-nz; bs-out-nz; bs-load-from-slot; bs-restore-input; bs-load-at; bs-addr-at; bs-store-at; bs-mov-to-output; bs-mov-to-input; bs-store-at-slot; bs-alloc-heap; bs-load-const; bs-load-const-float; bs-lea-slot; bs-load-code-addr; bs-save-closure-reg; bs-load-tag-lit; bs-c-label; bs-load-at-stack; bs-store-at-stack; bs-free-heap; bs-load-rec; bs-store-rec)
+open CompiledCorrespondence.BlockSteps using (bs-c-thunk; bs-c-ret; bs-call; bs-call-fn; bs-c-jmp; bs-c-branch-tag-zero; bs-c-branch-tag-nz; bs-out-nz; bs-load-slot; bs-load-at; bs-addr-at; bs-store-at; bs-load-reg; bs-store-slot; bs-alloc-heap; bs-load-const; bs-load-const-float; bs-lea-slot; bs-load-code-addr; bs-save-closure-reg; bs-load-tag; bs-c-label; bs-load-at-stack; bs-store-at-stack; bs-free-heap; bs-load-rec; bs-store-rec)
 open CompiledCorrespondence.CompiledCorr using (dataCorr)
 open FlatComposition using (blk-len; blk-off; find-thunk-corr)
 open FlatInv using (inv-run; inv-ev; inv-env; inv-wf; inv-closure; inv-started; inv-left)
@@ -223,25 +223,13 @@ module Dispatch (sup : Supply) where
   -- closure 10 s).
   -- plan 0.119 D5: a step's control count is paid in concrete instructions.
   ctrl-le : ∀ i → ctrl-of i ≤ blk-len i
-  ctrl-le mov-to-output = z≤n
-  ctrl-le mov-to-input = z≤n
-  ctrl-le (load-from-slot _) = z≤n
-  ctrl-le (store-at-slot _) = z≤n
-  ctrl-le (lea-slot _) = z≤n
-  ctrl-le (restore-input _) = z≤n
+  ctrl-le (instr-load _ _) = z≤n
+  ctrl-le (instr-store _ _) = z≤n
   ctrl-le (instr-free-heap _) = z≤n
-  ctrl-le (load-at _) = z≤n
-  ctrl-le (store-at _) = z≤n
-  ctrl-le (addr-at _) = z≤n
-  ctrl-le (load-rec _) = z≤n
-  ctrl-le (store-rec _) = z≤n
   ctrl-le (instr-room _) = z≤n
   ctrl-le instr-call-closure = z≤n
   ctrl-le (instr-sigop _) = z≤n
-  ctrl-le (instr-load-const _ _) = z≤n
-  ctrl-le (instr-load-code-addr _) = z≤n
   ctrl-le instr-save-closure-reg = z≤n
-  ctrl-le (instr-load-tag-lit _) = z≤n
   ctrl-le (instr-alloc-heap _) = z≤n
   ctrl-le (instr-reg-op _) = z≤n
   ctrl-le (instr-ctrl c) = ctrl-len c
@@ -785,7 +773,7 @@ module Dispatch (sup : Supply) where
       go-loc (AtStack f k') v i-eq r-eq tc g =
         on-cell (AtStack f k') v i-eq g r-eq tc
           (subst (PtrB? (block-size (falloc fs))) r-eq (pb-stack pbwf f k'))
-          (CFC.stack-read 0 f k' v dc i-eq g r-eq)
+          (CFC.stack-read Input1 0 f k' v dc i-eq g r-eq)
 
   -- plan 0.108: `out-nz` — its block-step, at the word the shape discipline
   -- guarantees is in Output (`out-nz-output-word`).
@@ -814,63 +802,34 @@ module Dispatch (sup : Supply) where
 
   -- MEMORY load-indirect-suc: as load-indirect but the SECOND cell (sucHL hl).
 
-  -- STACK load-from-slot: J-bridge on the slot's abstract value. `just w` ⇒ the PROVEN
-  -- block-step-load-from-slot (the stack read pinned by stack-eq) ⇒ ccc-step-bs; the
-  -- empty-slot `nothing` ⇒ `load-from-slot-empty` (both machines halt — WF residual).
-  load-from-slot-step : ∀ {hv : HeapView} n → EventsIH n → ∀ (ev : RT.EvExtractor) (env : RT.ArithEnv)
-                          prog fs s slot → CompiledCorr hv prog fs s → Budget hv prog fs → FlatInv ev env prog fs → halted (floc fs) ≡ false
-                      → fetch prog (fpc fs) ≡ just (load-from-slot slot)
+  -- STACK slot load (D527: into any register): J-bridge on the slot's abstract value.
+  -- `just w` ⇒ the PROVEN `bs-load-slot` ⇒ ccc-step-bs; an empty slot is unreachable.
+  load-slot-step : ∀ {hv : HeapView} n → EventsIH n → ∀ (ev : RT.EvExtractor) (env : RT.ArithEnv)
+                          prog fs s (r : AbstractReg) slot → CompiledCorr hv prog fs s → Budget hv prog fs → FlatInv ev env prog fs → halted (floc fs) ≡ false
+                      → fetch prog (fpc fs) ≡ just (instr-load (s-word (p-slot slot)) r)
                       → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
-                            (event-of (load-from-slot slot) fs ▹ flat-events n prog (flat-exec-instr (load-from-slot slot) prog fs)) (ctrl-of (load-from-slot slot) + flat-ctrls n prog (flat-exec-instr (load-from-slot slot) prog fs)) M)
-  load-from-slot-step {hv} n IH ev env prog fs s slot cc bg wf h ftq =
+                            (event-of (instr-load (s-word (p-slot slot)) r) fs ▹ flat-events n prog (flat-exec-instr (instr-load (s-word (p-slot slot)) r) prog fs)) (ctrl-of (instr-load (s-word (p-slot slot)) r) + flat-ctrls n prog (flat-exec-instr (instr-load (s-word (p-slot slot)) r) prog fs)) M)
+  load-slot-step {hv} n IH ev env prog fs s r slot cc bg wf h ftq =
     go-mem (stackMem (floc fs) (current-frame (falloc fs)) slot) refl
     where go-mem : ∀ (mw : Maybe (StoredValue FS)) → stackMem (floc fs) (current-frame (falloc fs)) slot ≡ mw
                  → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
-                       (event-of (load-from-slot slot) fs ▹ flat-events n prog (flat-exec-instr (load-from-slot slot) prog fs)) (ctrl-of (load-from-slot slot) + flat-ctrls n prog (flat-exec-instr (load-from-slot slot) prog fs)) M)
+                       (event-of (instr-load (s-word (p-slot slot)) r) fs ▹ flat-events n prog (flat-exec-instr (instr-load (s-word (p-slot slot)) r) prog fs)) (ctrl-of (instr-load (s-word (p-slot slot)) r) + flat-ctrls n prog (flat-exec-instr (instr-load (s-word (p-slot slot)) r) prog fs)) M)
           go-mem (just w) st-eq =
-            ccc-step-bs {hv} n IH ev env prog fs s (load-from-slot slot)
-              (bs-load-from-slot bss prog fs s slot w cc h ftq (slot-read-in-frame prog fs slot _ (inv-run wf) h ftq refl) st-eq)
+            ccc-step-bs {hv} n IH ev env prog fs s (instr-load (s-word (p-slot slot)) r)
+              (bs-load-slot bss prog fs s r slot w cc h ftq (slot-read-in-frame prog fs slot _ (inv-run wf) h ftq refl) st-eq)
               (λ _ → bg-str _ bg ftq refl refl refl) wf ftq h refl tt tt hpost
-            where hgo : halted (floc (straight-go (load-from-slot slot) fs)) ≡ false
+            where hgo : halted (floc (straight-go (instr-load (s-word (p-slot slot)) r) fs)) ≡ false
                   hgo rewrite st-eq = h
-                  hpost : halted (floc (flat-exec-instr (load-from-slot slot) prog fs)) ≡ false
+                  hpost : halted (floc (flat-exec-instr (instr-load (s-word (p-slot slot)) r) prog fs)) ≡ false
                   hpost = subst (λ t → halted (floc t) ≡ false)
-                            (sym (slot-go (load-from-slot slot) prog fs refl (slot-read-in-frame prog fs slot _ (inv-run wf) h ftq refl))) hgo
+                            (sym (slot-go (instr-load (s-word (p-slot slot)) r) prog fs refl (slot-read-in-frame prog fs slot _ (inv-run wf) h ftq refl))) hgo
           go-mem nothing st-eq =
             -- UNREACHABLE (Plan 0.54 rung D, D367): reading an unwritten slot
             -- FAULTS, and the program's run never faults (`slot-read-written`)
             -- — which is what the old bidirectional `Window` used to paper
             -- over by declaring the concrete cell unmapped as well.
-            ⊥-elim (slot-read-written prog fs slot (load-from-slot slot) (inv-run wf) h ftq sr-load st-eq)
+            ⊥-elim (slot-read-written prog fs slot (instr-load (s-word (p-slot slot)) r) (inv-run wf) h ftq sr-load st-eq)
 
-  -- STACK restore-input: identical to load-from-slot but writes Input1 (rdi).
-  restore-input-step : ∀ {hv : HeapView} n → EventsIH n → ∀ (ev : RT.EvExtractor) (env : RT.ArithEnv)
-                         prog fs s slot → CompiledCorr hv prog fs s → Budget hv prog fs → FlatInv ev env prog fs → halted (floc fs) ≡ false
-                     → fetch prog (fpc fs) ≡ just (restore-input slot)
-                     → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
-                           (event-of (restore-input slot) fs ▹ flat-events n prog (flat-exec-instr (restore-input slot) prog fs)) (ctrl-of (restore-input slot) + flat-ctrls n prog (flat-exec-instr (restore-input slot) prog fs)) M)
-  restore-input-step {hv} n IH ev env prog fs s slot cc bg wf h ftq =
-    go-mem (stackMem (floc fs) (current-frame (falloc fs)) slot) refl
-    where go-mem : ∀ (mw : Maybe (StoredValue FS)) → stackMem (floc fs) (current-frame (falloc fs)) slot ≡ mw
-                 → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
-                       (event-of (restore-input slot) fs ▹ flat-events n prog (flat-exec-instr (restore-input slot) prog fs)) (ctrl-of (restore-input slot) + flat-ctrls n prog (flat-exec-instr (restore-input slot) prog fs)) M)
-          go-mem (just w) st-eq =
-            ccc-step-bs {hv} n IH ev env prog fs s (restore-input slot)
-              (bs-restore-input bss prog fs s slot w cc h ftq (slot-read-in-frame prog fs slot _ (inv-run wf) h ftq refl) st-eq)
-              (λ _ → bg-str _ bg ftq refl refl refl) wf ftq h refl tt tt hpost
-            where hgo : halted (floc (straight-go (restore-input slot) fs)) ≡ false
-                  hgo rewrite st-eq = h
-                  hpost : halted (floc (flat-exec-instr (restore-input slot) prog fs)) ≡ false
-                  hpost = subst (λ t → halted (floc t) ≡ false)
-                            (sym (slot-go (restore-input slot) prog fs refl (slot-read-in-frame prog fs slot _ (inv-run wf) h ftq refl))) hgo
-          go-mem nothing st-eq =
-            -- UNREACHABLE (Plan 0.54 rung D, D367): reading an unwritten slot
-            -- FAULTS, and the program's run never faults (`slot-read-written`)
-            -- — which is what the old bidirectional `Window` used to paper
-            -- over by declaring the concrete cell unmapped as well.
-            ⊥-elim (slot-read-written prog fs slot (restore-input slot) (inv-run wf) h ftq sr-restore st-eq)
-
-  -- STACK worklist-pop: identical to load-from-slot (same abstract sem + lowering).
 
   -- MEMORY store-indirect: case the Output-target pointer. A live dynamic pointer ⇒ the
   -- PROVEN block-step-store-indirect (HDom from dom-sized ∘ store-indirect-inbounds; the writeLoc↔heap
@@ -882,104 +841,104 @@ module Dispatch (sup : Supply) where
   -- faults); a stack one is refuted (`StackPtrWF`); a heap one reads a WRITTEN
   -- cell (`heap-load-at-written`), so a mapped one (`dom-written`).
   load-at-step : ∀ {hv : HeapView} n → EventsIH n → ∀ (ev : RT.EvExtractor) (env : RT.ArithEnv)
-                   prog fs s (k : ℕ) → CompiledCorr hv prog fs s → Budget hv prog fs → FlatInv ev env prog fs → halted (floc fs) ≡ false
-               → fetch prog (fpc fs) ≡ just (load-at k)
+                   prog fs s (r′ r : AbstractReg) (k : ℕ) → CompiledCorr hv prog fs s → Budget hv prog fs → FlatInv ev env prog fs → halted (floc fs) ≡ false
+               → fetch prog (fpc fs) ≡ just (instr-load (s-word (p-at r′ k)) r)
                → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
-                     (event-of (load-at k) fs ▹ flat-events n prog (flat-exec-instr (load-at k) prog fs)) (ctrl-of (load-at k) + flat-ctrls n prog (flat-exec-instr (load-at k) prog fs)) M)
-  load-at-step {hv} n IH ev env prog fs s k cc bg wf h ftq =
+                     (event-of (instr-load (s-word (p-at r′ k)) r) fs ▹ flat-events n prog (flat-exec-instr (instr-load (s-word (p-at r′ k)) r) prog fs)) (ctrl-of (instr-load (s-word (p-at r′ k)) r) + flat-ctrls n prog (flat-exec-instr (instr-load (s-word (p-at r′ k)) r) prog fs)) M)
+  load-at-step {hv} n IH ev env prog fs s r′ r k cc bg wf h ftq =
     go-loc (proj₁ wits) (proj₂ wits)
-    where wits = load-at-target-ptr prog fs k (inv-run wf) h ftq
-          go-mem : ∀ hl → readReg (regs (floc fs)) Input1 ≡ SV-Ptr (AtDynamic hl)
+    where wits = load-at-target-ptr prog fs r′ r k (inv-run wf) h ftq
+          go-mem : ∀ hl → readReg (regs (floc fs)) r′ ≡ SV-Ptr (AtDynamic hl)
                  → ∀ (mw : Maybe (StoredValue FS)) → heapMem (floc fs) (offsetHL hl k) ≡ mw
                  → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
-                       (event-of (load-at k) fs ▹ flat-events n prog (flat-exec-instr (load-at k) prog fs)) (ctrl-of (load-at k) + flat-ctrls n prog (flat-exec-instr (load-at k) prog fs)) M)
+                       (event-of (instr-load (s-word (p-at r′ k)) r) fs ▹ flat-events n prog (flat-exec-instr (instr-load (s-word (p-at r′ k)) r) prog fs)) (ctrl-of (instr-load (s-word (p-at r′ k)) r) + flat-ctrls n prog (flat-exec-instr (instr-load (s-word (p-at r′ k)) r) prog fs)) M)
           go-mem hl i-eq (just w) h-eq =
-            ccc-step-bs {hv} n IH ev env prog fs s (load-at k)
-              (bs-load-at bss prog fs s k hl w cc h ftq i-eq
+            ccc-step-bs {hv} n IH ev env prog fs s (instr-load (s-word (p-at r′ k)) r)
+              (bs-load-at bss prog fs s r′ r k hl w cc h ftq i-eq
                  (CFC.FlatCorr.dom-written (dataCorr cc) (offsetHL hl k) h-eq) h-eq)
               (λ _ → bg-str _ bg ftq refl refl refl) wf ftq h refl tt tt hpost
-            where hpost : halted (floc (flat-exec-instr (load-at k) prog fs)) ≡ false
+            where hpost : halted (floc (flat-exec-instr (instr-load (s-word (p-at r′ k)) r) prog fs)) ≡ false
                   hpost rewrite i-eq | h-eq = h
           go-mem hl i-eq nothing h-eq =
-            ⊥-elim (heap-load-at-written prog fs k hl (inv-run wf) h ftq i-eq h-eq)
-          go-stk : ∀ f j → readReg (regs (floc fs)) Input1 ≡ SV-Ptr (AtStack f j)
+            ⊥-elim (heap-load-at-written prog fs r′ r k hl (inv-run wf) h ftq i-eq h-eq)
+          go-stk : ∀ f j → readReg (regs (floc fs)) r′ ≡ SV-Ptr (AtStack f j)
                  → ExecFinal.frame-gate {FS} (falloc fs) k (just (AtStack f j)) ≡ just (AtStack f j)
                  → ∀ (mw : Maybe (StoredValue FS)) → LocState.stackMem (floc fs) f (k + j) ≡ mw
                  → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
-                       (event-of (load-at k) fs ▹ flat-events n prog (flat-exec-instr (load-at k) prog fs)) (ctrl-of (load-at k) + flat-ctrls n prog (flat-exec-instr (load-at k) prog fs)) M)
-          go-loc : ∀ (loc : ValueLocation FS) → readReg (regs (floc fs)) Input1 ≡ SV-Ptr loc
+                       (event-of (instr-load (s-word (p-at r′ k)) r) fs ▹ flat-events n prog (flat-exec-instr (instr-load (s-word (p-at r′ k)) r) prog fs)) (ctrl-of (instr-load (s-word (p-at r′ k)) r) + flat-ctrls n prog (flat-exec-instr (instr-load (s-word (p-at r′ k)) r) prog fs)) M)
+          go-loc : ∀ (loc : ValueLocation FS) → readReg (regs (floc fs)) r′ ≡ SV-Ptr loc
                  → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
-                       (event-of (load-at k) fs ▹ flat-events n prog (flat-exec-instr (load-at k) prog fs)) (ctrl-of (load-at k) + flat-ctrls n prog (flat-exec-instr (load-at k) prog fs)) M)
+                       (event-of (instr-load (s-word (p-at r′ k)) r) fs ▹ flat-events n prog (flat-exec-instr (instr-load (s-word (p-at r′ k)) r) prog fs)) (ctrl-of (instr-load (s-word (p-at r′ k)) r) + flat-ctrls n prog (flat-exec-instr (instr-load (s-word (p-at r′ k)) r) prog fs)) M)
           go-loc (AtDynamic hl) i-eq = go-mem hl i-eq (heapMem (floc fs) (offsetHL hl k)) refl
           -- D454: a STACK pointer — the slot of a live window, written
-          go-loc (AtStack f j)  i-eq = go-stk f j i-eq (load-at-gate prog fs k (AtStack f j) (inv-run wf) h ftq i-eq)
+          go-loc (AtStack f j)  i-eq = go-stk f j i-eq (load-at-gate prog fs r′ r k (AtStack f j) (inv-run wf) h ftq i-eq)
                                                (LocState.stackMem (floc fs) f (k + j)) refl
           go-stk f j i-eq g (just w) h-eq =
-            ccc-step-bs {hv} n IH ev env prog fs s (load-at k)
-              (bs-load-at-stack bss prog fs s k f j w cc h ftq i-eq g h-eq)
+            ccc-step-bs {hv} n IH ev env prog fs s (instr-load (s-word (p-at r′ k)) r)
+              (bs-load-at-stack bss prog fs s r′ r k f j w cc h ftq i-eq g h-eq)
               (λ _ → bg-str _ bg ftq refl refl refl) wf ftq h refl tt tt hpost
-            where hpost : halted (floc (flat-exec-instr (load-at k) prog fs)) ≡ false
+            where hpost : halted (floc (flat-exec-instr (instr-load (s-word (p-at r′ k)) r) prog fs)) ≡ false
                   hpost rewrite i-eq | ExecFinal.stack-gate-true {FS} _ (AtStack f j) g | h-eq = h
           go-stk f j i-eq g nothing h-eq =
-            ⊥-elim (stack-load-at-written prog fs k f j (inv-run wf) h ftq i-eq g h-eq)
+            ⊥-elim (stack-load-at-written prog fs r′ r k f j (inv-run wf) h ftq i-eq g h-eq)
 
   -- plan 0.123 B.4 α: addr-at k. The address is a cell of its block (D385), so
   -- a mapped one (`dom-sized`); the arch writes it to the Output role.
   addr-at-step : ∀ {hv : HeapView} n → EventsIH n → ∀ (ev : RT.EvExtractor) (env : RT.ArithEnv)
-                   prog fs s (k : ℕ) → CompiledCorr hv prog fs s → Budget hv prog fs → FlatInv ev env prog fs → halted (floc fs) ≡ false
-               → fetch prog (fpc fs) ≡ just (addr-at k)
+                   prog fs s (r′ r : AbstractReg) (k : ℕ) → CompiledCorr hv prog fs s → Budget hv prog fs → FlatInv ev env prog fs → halted (floc fs) ≡ false
+               → fetch prog (fpc fs) ≡ just (instr-load (s-addr-at r′ k) r)
                → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
-                     (event-of (addr-at k) fs ▹ flat-events n prog (flat-exec-instr (addr-at k) prog fs)) (ctrl-of (addr-at k) + flat-ctrls n prog (flat-exec-instr (addr-at k) prog fs)) M)
-  addr-at-step {hv} n IH ev env prog fs s k cc bg wf h ftq =
+                     (event-of (instr-load (s-addr-at r′ k) r) fs ▹ flat-events n prog (flat-exec-instr (instr-load (s-addr-at r′ k) r) prog fs)) (ctrl-of (instr-load (s-addr-at r′ k) r) + flat-ctrls n prog (flat-exec-instr (instr-load (s-addr-at r′ k) r) prog fs)) M)
+  addr-at-step {hv} n IH ev env prog fs s r′ r k cc bg wf h ftq =
     go-loc (proj₁ wits) (proj₂ wits)
-    where wits = addr-at-target-ptr prog fs k (inv-run wf) h ftq
-          go-loc : ∀ (loc : ValueLocation FS) → readReg (regs (floc fs)) Input1 ≡ SV-Ptr loc
+    where wits = addr-at-target-ptr prog fs r′ r k (inv-run wf) h ftq
+          go-loc : ∀ (loc : ValueLocation FS) → readReg (regs (floc fs)) r′ ≡ SV-Ptr loc
                  → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
-                       (event-of (addr-at k) fs ▹ flat-events n prog (flat-exec-instr (addr-at k) prog fs)) (ctrl-of (addr-at k) + flat-ctrls n prog (flat-exec-instr (addr-at k) prog fs)) M)
+                       (event-of (instr-load (s-addr-at r′ k) r) fs ▹ flat-events n prog (flat-exec-instr (instr-load (s-addr-at r′ k) r) prog fs)) (ctrl-of (instr-load (s-addr-at r′ k) r) + flat-ctrls n prog (flat-exec-instr (instr-load (s-addr-at r′ k) r) prog fs)) M)
           go-loc (AtDynamic hl) i-eq =
-            ccc-step-bs {hv} n IH ev env prog fs s (addr-at k)
-              (bs-addr-at bss prog fs s k hl cc h ftq i-eq
-                 (CFC.FlatCorr.dom-sized (dataCorr cc) (offsetHL hl k) (addr-at-inbounds prog fs k hl (inv-run wf) h ftq i-eq))
+            ccc-step-bs {hv} n IH ev env prog fs s (instr-load (s-addr-at r′ k) r)
+              (bs-addr-at bss prog fs s r′ r k hl cc h ftq i-eq
+                 (CFC.FlatCorr.dom-sized (dataCorr cc) (offsetHL hl k) (addr-at-inbounds prog fs r′ r k hl (inv-run wf) h ftq i-eq))
                  ib (inv-run wf))
               (λ _ → bg-str _ bg ftq refl refl refl) wf ftq h refl tt tt hpost
-            where ib = addr-at-in-block prog fs k hl (inv-run wf) h ftq i-eq
-                  hpost : halted (floc (flat-exec-instr (addr-at k) prog fs)) ≡ false
+            where ib = addr-at-in-block prog fs r′ r k hl (inv-run wf) h ftq i-eq
+                  hpost : halted (floc (flat-exec-instr (instr-load (s-addr-at r′ k) r) prog fs)) ≡ false
                   hpost rewrite i-eq | ib = h
           -- D454: an offset ADDRESS is a heap block's only
           go-loc (AtStack f j)  i-eq =
-            ⊥-elim (addr-at-not-stack prog fs k f j (inv-run wf) h ftq i-eq)
+            ⊥-elim (addr-at-not-stack prog fs r′ r k f j (inv-run wf) h ftq i-eq)
 
   -- plan 0.123 B.4 α: MEMORY store-at k. A heap pointer's offset cell is OF ITS
   -- BLOCK (D385: anything else faults), so mapped (`dom-sized`).
   store-at-step : ∀ {hv : HeapView} n → EventsIH n → ∀ (ev : RT.EvExtractor) (env : RT.ArithEnv)
-                    prog fs s (k : ℕ) → CompiledCorr hv prog fs s → Budget hv prog fs → FlatInv ev env prog fs → halted (floc fs) ≡ false
-                → fetch prog (fpc fs) ≡ just (store-at k)
+                    prog fs s (r′ r : AbstractReg) (k : ℕ) → CompiledCorr hv prog fs s → Budget hv prog fs → FlatInv ev env prog fs → halted (floc fs) ≡ false
+                → fetch prog (fpc fs) ≡ just (instr-store r (p-at r′ k))
                 → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
-                      (event-of (store-at k) fs ▹ flat-events n prog (flat-exec-instr (store-at k) prog fs)) (ctrl-of (store-at k) + flat-ctrls n prog (flat-exec-instr (store-at k) prog fs)) M)
-  store-at-step {hv} n IH ev env prog fs s k cc bg wf h ftq =
+                      (event-of (instr-store r (p-at r′ k)) fs ▹ flat-events n prog (flat-exec-instr (instr-store r (p-at r′ k)) prog fs)) (ctrl-of (instr-store r (p-at r′ k)) + flat-ctrls n prog (flat-exec-instr (instr-store r (p-at r′ k)) prog fs)) M)
+  store-at-step {hv} n IH ev env prog fs s r′ r k cc bg wf h ftq =
     go-loc (proj₁ wits) (proj₂ wits)
-    where wits = store-at-target-ptr prog fs k (inv-run wf) h ftq
-          go-loc : ∀ (loc : ValueLocation FS) → readReg (regs (floc fs)) Input1 ≡ SV-Ptr loc
+    where wits = store-at-target-ptr prog fs r′ r k (inv-run wf) h ftq
+          go-loc : ∀ (loc : ValueLocation FS) → readReg (regs (floc fs)) r′ ≡ SV-Ptr loc
                  → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
-                       (event-of (store-at k) fs ▹ flat-events n prog (flat-exec-instr (store-at k) prog fs)) (ctrl-of (store-at k) + flat-ctrls n prog (flat-exec-instr (store-at k) prog fs)) M)
+                       (event-of (instr-store r (p-at r′ k)) fs ▹ flat-events n prog (flat-exec-instr (instr-store r (p-at r′ k)) prog fs)) (ctrl-of (instr-store r (p-at r′ k)) + flat-ctrls n prog (flat-exec-instr (instr-store r (p-at r′ k)) prog fs)) M)
           go-loc (AtDynamic hl) i-eq =
-            ccc-step-bs {hv} n IH ev env prog fs s (store-at k)
-              (bs-store-at bss prog fs s k hl cc h ftq i-eq
-                 (CFC.FlatCorr.dom-sized (dataCorr cc) (offsetHL hl k) (store-at-inbounds prog fs k hl (inv-run wf) h ftq i-eq))
-                 ib (store-guard fs (offsetHL hl k)))
+            ccc-step-bs {hv} n IH ev env prog fs s (instr-store r (p-at r′ k))
+              (bs-store-at bss prog fs s r r′ k hl cc h ftq i-eq
+                 (CFC.FlatCorr.dom-sized (dataCorr cc) (offsetHL hl k) (store-at-inbounds prog fs r′ r k hl (inv-run wf) h ftq i-eq))
+                 ib (store-guard fs r (offsetHL hl k)))
               (λ _ → bg-str _ bg ftq refl refl refl) wf ftq h refl tt tt hpost
-            where ib = store-at-in-block prog fs k hl (inv-run wf) h ftq i-eq
-                  hpost : halted (floc (flat-exec-instr (store-at k) prog fs)) ≡ false
-                  hpost rewrite i-eq | ib = trans (writeLoc-halted (floc fs) (AtDynamic (offsetHL hl k)) (readReg (regs (floc fs)) Output)) h
+            where ib = store-at-in-block prog fs r′ r k hl (inv-run wf) h ftq i-eq
+                  hpost : halted (floc (flat-exec-instr (instr-store r (p-at r′ k)) prog fs)) ≡ false
+                  hpost rewrite i-eq | ib = trans (writeLoc-halted (floc fs) (AtDynamic (offsetHL hl k)) (readReg (regs (floc fs)) r)) h
           -- D454: a STACK pointer — the slot of a live window
           go-loc (AtStack f j)  i-eq =
-            ccc-step-bs {hv} n IH ev env prog fs s (store-at k)
-              (bs-store-at-stack bss prog fs s k f j cc h ftq i-eq g)
+            ccc-step-bs {hv} n IH ev env prog fs s (instr-store r (p-at r′ k))
+              (bs-store-at-stack bss prog fs s r r′ k f j cc h ftq i-eq g)
               (λ _ → bg-str _ bg ftq refl refl refl) wf ftq h refl tt tt hpost
-            where g = store-at-gate prog fs k (AtStack f j) (inv-run wf) h ftq i-eq
-                  hpost : halted (floc (flat-exec-instr (store-at k) prog fs)) ≡ false
+            where g = store-at-gate prog fs r′ r k (AtStack f j) (inv-run wf) h ftq i-eq
+                  hpost : halted (floc (flat-exec-instr (instr-store r (p-at r′ k)) prog fs)) ≡ false
                   hpost rewrite i-eq | ExecFinal.stack-gate-true {FS} _ (AtStack f j) g
-                    = trans (writeLoc-halted (floc fs) (AtStack f (k + j)) (readReg (regs (floc fs)) Output)) h
+                    = trans (writeLoc-halted (floc fs) (AtStack f (k + j)) (readReg (regs (floc fs)) r)) h
 
   -- EXTERNAL SIGOP engine: run-events-external EMITS `ev lbl s` then continues past the
   -- call (sigop-run-external, PROVEN); the external contract pins `ev ≡ event-of` and the
@@ -1136,53 +1095,51 @@ module Dispatch (sup : Supply) where
                          → fetch prog (fpc fs) ≡ just i
                          → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
                                (event-of i fs ▹ flat-events n prog (flat-exec-instr i prog fs)) (ctrl-of i + flat-ctrls n prog (flat-exec-instr i prog fs)) M)
-    -- The straight-line CCC cases: register moves / reg-ops / load-tag-lit / c-label all
+    -- The straight-line CCC cases: register moves / reg-ops / tag loads / c-label all
     -- leave `halted` untouched (exec-abstract is a `record {regs=…}` or flat-exec-instr
     -- just bumps fpc), so halted-post = h and event-of = [] (refl). Each feeds its PROVEN
     -- block-step lemma directly to ccc-step-bs (no block-step-any dispatcher — deleted).
-    events-running-fetch {hv} n ev env prog fs s mov-to-output          cc bg wf h ftq = ccc-step-bs n (events-agree n) ev env prog fs s mov-to-output          (bs-mov-to-output bss          prog fs s cc h ftq) (λ _ → bg-str _ bg ftq refl refl refl) wf ftq h refl tt tt h
-    events-running-fetch {hv} n ev env prog fs s mov-to-input           cc bg wf h ftq = ccc-step-bs n (events-agree n) ev env prog fs s mov-to-input           (bs-mov-to-input bss           prog fs s cc h ftq) (λ _ → bg-str _ bg ftq refl refl refl) wf ftq h refl tt tt h
+    events-running-fetch {hv} n ev env prog fs s (instr-load (s-reg r′) r) cc bg wf h ftq = ccc-step-bs n (events-agree n) ev env prog fs s (instr-load (s-reg r′) r) (bs-load-reg bss prog fs s r′ r cc h ftq) (λ _ → bg-str _ bg ftq refl refl refl) wf ftq h refl tt tt h
     events-running-fetch {hv} n ev env prog fs s (instr-reg-op out-nz) cc bg wf h ftq = out-nz-step n (events-agree n) ev env prog fs s cc bg wf h ftq
-    events-running-fetch {hv} n ev env prog fs s (load-from-slot slot) cc bg wf h ftq = load-from-slot-step n (events-agree n) ev env prog fs s slot cc bg wf h ftq
-    events-running-fetch {hv} n ev env prog fs s (store-at-slot slot) cc bg wf h ftq =
-      ccc-step-bs {hv} n (events-agree n) ev env prog fs s (store-at-slot slot)
-        (bs-store-at-slot bss prog fs s slot cc h ftq
-           (slot-read-in-frame prog fs slot (store-at-slot slot) (inv-run wf) h ftq refl)
+    events-running-fetch {hv} n ev env prog fs s (instr-load (s-word (p-slot slot)) r) cc bg wf h ftq = load-slot-step n (events-agree n) ev env prog fs s r slot cc bg wf h ftq
+    events-running-fetch {hv} n ev env prog fs s (instr-store r (p-slot slot)) cc bg wf h ftq =
+      ccc-step-bs {hv} n (events-agree n) ev env prog fs s (instr-store r (p-slot slot))
+        (bs-store-slot bss prog fs s r slot cc h ftq
+           (slot-read-in-frame prog fs slot (instr-store r (p-slot slot)) (inv-run wf) h ftq refl)
            (slot-heap-disj {hv} fs s (dataCorr cc) slot)) (λ _ → bg-str _ bg ftq refl refl refl) wf ftq h refl tt tt
         (subst (λ t → halted (floc t) ≡ false)
-               (sym (slot-go (store-at-slot slot) prog fs refl (slot-read-in-frame prog fs slot (store-at-slot slot) (inv-run wf) h ftq refl))) h)
-    events-running-fetch {hv} n ev env prog fs s (restore-input slot) cc bg wf h ftq = restore-input-step n (events-agree n) ev env prog fs s slot cc bg wf h ftq
+               (sym (slot-go (instr-store r (p-slot slot)) prog fs refl (slot-read-in-frame prog fs slot (instr-store r (p-slot slot)) (inv-run wf) h ftq refl))) h)
     -- THE FOUR FRAME OPS ARE UNREACHABLE (plan 0.54 rung D, item 2): `ir-to-trace`
     -- emits none of them, and `FlatInv` carries `Emitted prog`. See `FrameFree`.
     -- D470/D472: the allocator record's words. The record's gate is open (the
     -- record is mapped, so the counter is past it); a load reads a written cell
     -- (else it faults, and the run does not), a store one of the record's.
-    events-running-fetch {hv} n ev env prog fs s (load-rec k) cc bg wf h ftq =
+    events-running-fetch {hv} n ev env prog fs s (instr-load (s-word (p-rec k)) r) cc bg wf h ftq =
       go (heapMem (floc fs) (heap-loc (mkHeapRef 0) k)) refl
       where
         gate = CFC.rec-gate-open hv (dataCorr cc) k
         go : ∀ mw → heapMem (floc fs) (heap-loc (mkHeapRef 0) k) ≡ mw
            → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
-                 (event-of (load-rec k) fs ▹ flat-events n prog (flat-exec-instr (load-rec k) prog fs)) (ctrl-of (load-rec k) + flat-ctrls n prog (flat-exec-instr (load-rec k) prog fs)) M)
+                 (event-of (instr-load (s-word (p-rec k)) r) fs ▹ flat-events n prog (flat-exec-instr (instr-load (s-word (p-rec k)) r) prog fs)) (ctrl-of (instr-load (s-word (p-rec k)) r) + flat-ctrls n prog (flat-exec-instr (instr-load (s-word (p-rec k)) r) prog fs)) M)
         go (just w) h-eq =
-          ccc-step-bs {hv} n (events-agree n) ev env prog fs s (load-rec k)
-            (bs-load-rec bss prog fs s k w cc h ftq h-eq)
+          ccc-step-bs {hv} n (events-agree n) ev env prog fs s (instr-load (s-word (p-rec k)) r)
+            (bs-load-rec bss prog fs s r k w cc h ftq h-eq)
             (λ _ → bg-str _ bg ftq refl refl refl) wf ftq h refl tt tt
-            (trans (cong (λ m → halted (ExecFinal.exec-load-via-resolved {FS} Output m (floc fs))) gate)
-                   (trans (cong (λ mv → halted (ExecFinal.exec-load-with-value {FS} Output mv (floc fs))) h-eq) h))
+            (trans (cong (λ m → halted (ExecFinal.exec-load-via-resolved {FS} r m (floc fs))) gate)
+                   (trans (cong (λ mv → halted (ExecFinal.exec-load-with-value {FS} r mv (floc fs))) h-eq) h))
         go nothing h-eq =
-          ⊥-elim (true≢false (trans (sym (trans (cong (λ m → LocState.faulted (ExecFinal.exec-load-via-resolved {FS} Output m (floc fs))) gate)
-                                                (cong (λ mv → LocState.faulted (ExecFinal.exec-load-with-value {FS} Output mv (floc fs))) h-eq)))
-                                    (step-ok prog fs (load-rec k) (inv-run wf) h ftq)))
+          ⊥-elim (true≢false (trans (sym (trans (cong (λ m → LocState.faulted (ExecFinal.exec-load-via-resolved {FS} r m (floc fs))) gate)
+                                                (cong (λ mv → LocState.faulted (ExecFinal.exec-load-with-value {FS} r mv (floc fs))) h-eq)))
+                                    (step-ok prog fs (instr-load (s-word (p-rec k)) r) (inv-run wf) h ftq)))
           where
             true≢false : true ≡ false → ⊥
             true≢false ()
-    events-running-fetch {hv} n ev env prog fs s (store-rec k) cc bg wf h ftq =
-      ccc-step-bs {hv} n (events-agree n) ev env prog fs s (store-rec k)
-        (bs-store-rec bss prog fs s k cc h ftq (frame-op-absurd prog fs (store-rec k) (inv-run wf) ftq (λ _ ())))
+    events-running-fetch {hv} n ev env prog fs s (instr-store r (p-rec k)) cc bg wf h ftq =
+      ccc-step-bs {hv} n (events-agree n) ev env prog fs s (instr-store r (p-rec k))
+        (bs-store-rec bss prog fs s r k cc h ftq (frame-op-absurd prog fs (instr-store r (p-rec k)) (inv-run wf) ftq (λ _ ())))
         (λ _ → bg-str _ bg ftq refl refl refl) wf ftq h refl tt tt
-        (trans (cong (λ m → halted (ExecFinal.exec-store-via-resolved {FS} m (readReg (regs (floc fs)) Output) (floc fs))) (CFC.rec-gate-open hv (dataCorr cc) k))
-               (trans (writeLoc-halted (floc fs) (AtDynamic (heap-loc (mkHeapRef 0) k)) (readReg (regs (floc fs)) Output)) h))
+        (trans (cong (λ m → halted (ExecFinal.exec-store-via-resolved {FS} m (readReg (regs (floc fs)) r) (floc fs))) (CFC.rec-gate-open hv (dataCorr cc) k))
+               (trans (writeLoc-halted (floc fs) (AtDynamic (heap-loc (mkHeapRef 0) k)) (readReg (regs (floc fs)) r)) h))
     events-running-fetch {hv} n ev env prog fs s (instr-alloc-heap k) cc bg wf h ftq =
       ccc-step-bs n (events-agree n) ev env prog fs s (instr-alloc-heap k)
         (bs-alloc-heap bss prog fs s k cc h ftq
@@ -1202,49 +1159,49 @@ module Dispatch (sup : Supply) where
       where gk = free-gate prog fs k (inv-run wf) h ftq
             hpost : halted (floc (flat-exec-instr (instr-free-heap k) prog fs)) ≡ false
             hpost = subst (λ t → halted (floc t) ≡ false) (sym (FlatMachine.straight-pass (instr-free-heap k) fs gk)) h
-    events-running-fetch {hv} n ev env prog fs s (load-at k) cc bg wf h ftq =
-      load-at-step n (events-agree n) ev env prog fs s k cc bg wf h ftq
-    events-running-fetch {hv} n ev env prog fs s (store-at k) cc bg wf h ftq =
-      store-at-step n (events-agree n) ev env prog fs s k cc bg wf h ftq
-    events-running-fetch {hv} n ev env prog fs s (addr-at k) cc bg wf h ftq =
-      addr-at-step n (events-agree n) ev env prog fs s k cc bg wf h ftq
+    events-running-fetch {hv} n ev env prog fs s (instr-load (s-word (p-at r′ k)) r) cc bg wf h ftq =
+      load-at-step n (events-agree n) ev env prog fs s r′ r k cc bg wf h ftq
+    events-running-fetch {hv} n ev env prog fs s (instr-store r (p-at r′ k)) cc bg wf h ftq =
+      store-at-step n (events-agree n) ev env prog fs s r′ r k cc bg wf h ftq
+    events-running-fetch {hv} n ev env prog fs s (instr-load (s-addr-at r′ k) r) cc bg wf h ftq =
+      addr-at-step n (events-agree n) ev env prog fs s r′ r k cc bg wf h ftq
     events-running-fetch {hv} n ev env prog fs s (instr-room k) cc bg wf h ftq =
       room-check-step n (events-agree n) ev env prog fs s k cc bg wf h ftq
-    events-running-fetch {hv} n ev env prog fs s (instr-load-const fits-int v) cc bg wf h ftq =
-      ccc-step-bs {hv} n (events-agree n) ev env prog fs s (instr-load-const fits-int v)
-        (bs-load-const bss prog fs s v cc h ftq
-           (lit-fits prog fs s v (inv-run wf) cc ftq)) (λ _ → bg-str _ bg ftq refl refl refl) wf ftq h refl tt tt h
-    events-running-fetch {hv} n ev env prog fs s (instr-load-const fits-float v) cc bg wf h ftq =
-      ccc-step-bs {hv} n (events-agree n) ev env prog fs s (instr-load-const fits-float v)
-        (bs-load-const-float bss prog fs s v cc h ftq
-           (float-fits prog fs s v (inv-run wf) cc ftq)) (λ _ → bg-str _ bg ftq refl refl refl) wf ftq h refl tt tt h
+    events-running-fetch {hv} n ev env prog fs s (instr-load (s-const fits-int v) r) cc bg wf h ftq =
+      ccc-step-bs {hv} n (events-agree n) ev env prog fs s (instr-load (s-const fits-int v) r)
+        (bs-load-const bss prog fs s r v cc h ftq
+           (lit-fits prog fs s v r (inv-run wf) cc ftq)) (λ _ → bg-str _ bg ftq refl refl refl) wf ftq h refl tt tt h
+    events-running-fetch {hv} n ev env prog fs s (instr-load (s-const fits-float v) r) cc bg wf h ftq =
+      ccc-step-bs {hv} n (events-agree n) ev env prog fs s (instr-load (s-const fits-float v) r)
+        (bs-load-const-float bss prog fs s r v cc h ftq
+           (float-fits prog fs s v r (inv-run wf) cc ftq)) (λ _ → bg-str _ bg ftq refl refl refl) wf ftq h refl tt tt h
     -- plan 0.61: a stack POINTER now has an address, so lea-slot routes.
-    events-running-fetch {hv} n ev env prog fs s (lea-slot slot) cc bg wf h ftq =
-      ccc-step-bs {hv} n (events-agree n) ev env prog fs s (lea-slot slot)
-        (bs-lea-slot bss prog fs s slot cc h ftq (slot-read-in-frame prog fs slot (lea-slot slot) (inv-run wf) h ftq refl) (inv-run wf)) (λ _ → bg-str _ bg ftq refl refl refl) wf ftq h refl tt tt
+    events-running-fetch {hv} n ev env prog fs s (instr-load (s-addr-slot slot) r) cc bg wf h ftq =
+      ccc-step-bs {hv} n (events-agree n) ev env prog fs s (instr-load (s-addr-slot slot) r)
+        (bs-lea-slot bss prog fs s r slot cc h ftq (slot-read-in-frame prog fs slot (instr-load (s-addr-slot slot) r) (inv-run wf) h ftq refl) (inv-run wf)) (λ _ → bg-str _ bg ftq refl refl refl) wf ftq h refl tt tt
         (subst (λ t → halted (floc t) ≡ false)
-               (sym (slot-go (lea-slot slot) prog fs refl (slot-read-in-frame prog fs slot (lea-slot slot) (inv-run wf) h ftq refl))) h)
+               (sym (slot-go (instr-load (s-addr-slot slot) r) prog fs refl (slot-read-in-frame prog fs slot (instr-load (s-addr-slot slot) r) (inv-run wf) h ftq refl))) h)
     -- D096: the code address is RESOLVED now, so this dispatches on the scan
     -- exactly as `cjmp-step` does — and the two scans agree by `find-thunk-corr`,
     -- which has been sitting in `FlatComposition` waiting for its consumer since
     -- Plan 0.63. The missing-body route is ruled out by the emitter.
-    events-running-fetch {hv} n ev env prog fs s (instr-load-code-addr k) cc bg wf h ftq =
+    events-running-fetch {hv} n ev env prog fs s (instr-load (s-code k) r) cc bg wf h ftq =
       go (find-thunk prog k) refl
       where
         go : ∀ (mj : Maybe ℕ) → find-thunk prog k ≡ mj
            → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
-                 (event-of (instr-load-code-addr k) fs
-                   ▹ flat-events n prog (flat-exec-instr (instr-load-code-addr k) prog fs)) (ctrl-of (instr-load-code-addr k) + flat-ctrls n prog (flat-exec-instr (instr-load-code-addr k) prog fs)) M)
+                 (event-of (instr-load (s-code k) r) fs
+                   ▹ flat-events n prog (flat-exec-instr (instr-load (s-code k) r) prog fs)) (ctrl-of (instr-load (s-code k) r) + flat-ctrls n prog (flat-exec-instr (instr-load (s-code k) r) prog fs)) M)
         go (just j) fteq =
-          ccc-step-bs {hv} n (events-agree n) ev env prog fs s (instr-load-code-addr k)
-            (bs-load-code-addr bss prog fs s k (blk-off prog j) cc h ftq
+          ccc-step-bs {hv} n (events-agree n) ev env prog fs s (instr-load (s-code k) r)
+            (bs-load-code-addr bss prog fs s r k (blk-off prog j) cc h ftq
                (trans (find-label-def (compile-trace prog) (thunk k))
                       (find-thunk-corr prog (e-thunk k) 0 j fteq)))
             (λ _ → bg-str _ bg ftq refl refl refl) wf ftq h refl tt tt h
         go nothing fteq = ⊥-elim (no-body (proj₂ (has-body)))
           where
             has-body : Σ ℕ (λ j → find-thunk prog k ≡ just j)
-            has-body = code-addr-has-body prog fs k (inv-run wf) ftq
+            has-body = code-addr-has-body prog fs k r (inv-run wf) ftq
             no-body : ∀ {j : ℕ} → find-thunk prog k ≡ just j → ⊥
             no-body e = nj (trans (sym fteq) e)
               where nj : ∀ {A : Set} {j : ℕ} → nothing ≡ just j → A
@@ -1252,7 +1209,7 @@ module Dispatch (sup : Supply) where
     events-running-fetch {hv} n ev env prog fs s instr-save-closure-reg cc bg wf h ftq =
       ccc-step-bs {hv} n (events-agree n) ev env prog fs s instr-save-closure-reg (bs-save-closure-reg bss prog fs s cc h ftq) (λ _ → bg-plain bg ftq refl refl refl refl refl refl) wf ftq h refl tt tt h
     -- Trivial cata bookkeeping (blk-len 0, flat identity): proven block-step ⇒ ccc-step-bs.
-    events-running-fetch {hv} n ev env prog fs s (instr-load-tag-lit k) cc bg wf h ftq = ccc-step-bs n (events-agree n) ev env prog fs s (instr-load-tag-lit k) (bs-load-tag-lit bss prog fs s k cc h ftq (tag-fits prog fs s k (inv-run wf) cc ftq)) (λ _ → bg-str _ bg ftq refl refl refl) wf ftq h refl tt tt h
+    events-running-fetch {hv} n ev env prog fs s (instr-load (s-tag k) r) cc bg wf h ftq = ccc-step-bs n (events-agree n) ev env prog fs s (instr-load (s-tag k) r) (bs-load-tag bss prog fs s r k cc h ftq (tag-fits prog fs s k r (inv-run wf) cc ftq)) (λ _ → bg-str _ bg ftq refl refl refl) wf ftq h refl tt tt h
     events-running-fetch {hv} n ev env prog fs s (instr-ctrl (c-label m)) cc bg wf h ftq = ccc-step-bs n (events-agree n) ev env prog fs s (instr-ctrl (c-label m)) (bs-c-label bss prog fs s m cc h ftq) (λ _ → bg-plain bg ftq refl refl refl refl refl refl) wf ftq h refl tt tt h
     -- Plan 0.63 step 2a: NEITHER CLOSURE MARKER HAS A PRODUCER yet
     -- (`ir-to-trace` is main-only), and both now MOVE THE FRAME — the body's

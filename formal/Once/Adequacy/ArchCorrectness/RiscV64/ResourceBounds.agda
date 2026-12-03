@@ -45,7 +45,7 @@ import Once.Adequacy.ArchCorrectness.RiscV64.FlatSimulation as FSimr
 import Once.Adequacy.ArchCorrectness.FlatCore.RunLow as RLr
 import Once.CCC.Target.RiscV64.Semantics as R
 open import Once.CCC.Machine.SMCore
-  using (AbstractTrace; instr-ctrl; c-ret; c-start; start-stack-words; lea-slot; instr-load-tag-lit; instr-load-const; instr-room)
+  using (AbstractTrace; instr-ctrl; c-ret; c-start; start-stack-words; instr-load; s-addr-slot; s-tag; s-const; AbstractReg; instr-room)
 open import Once.CCC.Target.RiscV64.Syntax using (slots; slot-size)
 open import Once.Target.RiscV64.PhysReg using (sp; Reg)
 open import Once.CCC.Target.RiscV64.AbstractToRiscV using (slot-to-disp)
@@ -103,11 +103,11 @@ SlotAddrNoWrap : Set₁
 SlotAddrNoWrap =
   ∀ {hv : FCr.FlatCorrespondence.HeapView rv64-frame-semantics refl}
     (prog : AbstractTrace) (fs : FlatMachine.FlatState {rv64-frame-semantics})
-    (s : R.State) (slot : ℕ)
+    (s : R.State) (slot : ℕ) (r : AbstractReg)
   → RLr.RunLow o rv64-frame-semantics slot-size refl prog fs
   → FSimr.CompiledCorrespondence.CompiledCorr o rv64-frame-semantics refl refl hv prog fs s
   → FlatMachine.fetch {rv64-frame-semantics} prog
-      (FlatMachine.FlatState.fpc {rv64-frame-semantics} fs) ≡ just (lea-slot slot)
+      (FlatMachine.FlatState.fpc {rv64-frame-semantics} fs) ≡ just (instr-load (s-addr-slot slot) r)
   → R.readReg (R.State.regs s) sp + slot-to-disp slot < R.W.modulus
 
 ------------------------------------------------------------------------
@@ -169,21 +169,21 @@ record LitFits : Set₁ where
     tag-fits :
       ∀ {hv : FCr.FlatCorrespondence.HeapView rv64-frame-semantics refl}
         (prog : AbstractTrace) (fs : FlatMachine.FlatState {rv64-frame-semantics})
-        (s : R.State) (n : ℕ)
+        (s : R.State) (n : ℕ) (r : AbstractReg)
       → RLr.RunLow o rv64-frame-semantics slot-size refl prog fs
       → FSimr.CompiledCorrespondence.CompiledCorr o rv64-frame-semantics refl refl hv prog fs s
       → FlatMachine.fetch {rv64-frame-semantics} prog
-          (FlatMachine.FlatState.fpc {rv64-frame-semantics} fs) ≡ just (instr-load-tag-lit n)
+          (FlatMachine.FlatState.fpc {rv64-frame-semantics} fs) ≡ just (instr-load (s-tag n) r)
       → n < R.W.modulus
 
     lit-fits :
       ∀ {hv : FCr.FlatCorrespondence.HeapView rv64-frame-semantics refl}
         (prog : AbstractTrace) (fs : FlatMachine.FlatState {rv64-frame-semantics})
-        (s : R.State) (v : ℤ)
+        (s : R.State) (v : ℤ) (r : AbstractReg)
       → RLr.RunLow o rv64-frame-semantics slot-size refl prog fs
       → FSimr.CompiledCorrespondence.CompiledCorr o rv64-frame-semantics refl refl hv prog fs s
       → FlatMachine.fetch {rv64-frame-semantics} prog
-          (FlatMachine.FlatState.fpc {rv64-frame-semantics} fs) ≡ just (instr-load-const fits-int v)
+          (FlatMachine.FlatState.fpc {rv64-frame-semantics} fs) ≡ just (instr-load (s-const fits-int v) r)
       → Once.CCC.Machine.SMCore.AbstractExec.lit-value {rv64-frame-semantics} fits-int v < R.W.modulus
 
     -- (D488: `room-fits`/`start-fits` went: a need that is no word lowers to the call
@@ -206,11 +206,11 @@ record LitFits : Set₁ where
 float-fits :
   ∀ {hv : FCr.FlatCorrespondence.HeapView rv64-frame-semantics refl}
     (prog : AbstractTrace) (fs : FlatMachine.FlatState {rv64-frame-semantics})
-    (s : R.State) (v : Decimal)
+    (s : R.State) (v : Decimal) (r : AbstractReg)
   → RLr.RunLow o rv64-frame-semantics slot-size refl prog fs
   → FSimr.CompiledCorrespondence.CompiledCorr o rv64-frame-semantics refl refl hv prog fs s
   → FlatMachine.fetch {rv64-frame-semantics} prog
-      (FlatMachine.FlatState.fpc {rv64-frame-semantics} fs) ≡ just (instr-load-const fits-float v)
+      (FlatMachine.FlatState.fpc {rv64-frame-semantics} fs) ≡ just (instr-load (s-const fits-float v) r)
   → (round binary64) v < R.W.modulus
-float-fits _ _ _ v _ _ _ = round-fits binary64 v
+float-fits _ _ _ v _ _ _ _ = round-fits binary64 v
 

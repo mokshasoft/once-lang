@@ -861,13 +861,13 @@ module ExecFinal {FS : FrameSemantics} where
 
   -- D385: an address at an offset is a cell OF ITS BLOCK, or the step faults:
   -- a heap pointer always addresses a cell of its block (`PtrB`).
-  exec-addr-in-block : Bool → ValueLocation FS → LocState FS → LocState FS
-  exec-addr-in-block true  loc s = record s { regs = writeReg (regs s) Output (SV-Ptr loc) }
-  exec-addr-in-block false _   s = record s { halted = true ; faulted = true }
+  exec-addr-in-block : AbstractReg → Bool → ValueLocation FS → LocState FS → LocState FS
+  exec-addr-in-block dst true  loc s = record s { regs = writeReg (regs s) dst (SV-Ptr loc) }
+  exec-addr-in-block dst false _   s = record s { halted = true ; faulted = true }
 
-  exec-addr-at-resolved : (ℕ → ℕ) → ℕ → Maybe (ValueLocation FS) → LocState FS → LocState FS
-  exec-addr-at-resolved bs k (just loc) s = exec-addr-in-block (in-block? bs (offsetLoc loc k)) (offsetLoc loc k) s
-  exec-addr-at-resolved bs k nothing    s = record s { halted = true ; faulted = true }
+  exec-addr-at-resolved : AbstractReg → (ℕ → ℕ) → ℕ → Maybe (ValueLocation FS) → LocState FS → LocState FS
+  exec-addr-at-resolved dst bs k (just loc) s = exec-addr-in-block dst (in-block? bs (offsetLoc loc k)) (offsetLoc loc k) s
+  exec-addr-at-resolved dst bs k nothing    s = record s { halted = true ; faulted = true }
 
   -- D454: an offset access through a STACK pointer reaches a slot of a LIVE
   -- frame (the current one or a saved one), inside its window; anything else
@@ -1218,29 +1218,30 @@ record Room : Set where
   field
     room-h room-s : ℕ
 
+-- D527: a move is a LOAD into a register or a STORE from one. Every target
+-- lowers each to one instruction (x86 `mov`/`lea`, riscv load/store/`mv`/`addi`/
+-- `li`). A `Place` is a word that can be read and written; a `Src` is what a
+-- load reads. Both are generic in the register, so a register file (plan 0.159
+-- R4) adds registers, not forms.
+data Place : Set where
+  p-slot : Slot → Place                 -- the current frame's slot
+  p-at   : AbstractReg → ℕ → Place      -- word k at the register's pointer (gated, D454)
+  p-rec  : ℕ → Place                    -- the allocator record's word (D470)
+
+data Src : Set where
+  s-reg       : AbstractReg → Src                    -- a register
+  s-word      : Place → Src                          -- a place's word
+  s-addr-slot : Slot → Src                           -- a slot's address
+  s-addr-at   : AbstractReg → ℕ → Src                -- word k's address (gated, D385)
+  s-tag       : ℕ → Src                              -- a sum's tag
+  s-const     : ∀ {A : Type} (p : FitsInReg A) → LitPayload p → Src   -- a literal (plan 0.11)
+  s-code      : LabelId → Src                        -- a closure body's address
+
 data AbstractInstr : Set where
-  -- Register operations
-  mov-to-output      : AbstractInstr              -- Output := Input1
-  mov-to-input       : AbstractInstr              -- Input1 := Output (compose bridge)
-
-  -- (Plan 0.2.4.5 Stage C's `mov-output-to-input2` / `mov-input2-to-output`
-  -- were RETIRED with `Input2` by plan 0.66 — the split-input convention they
-  -- served was reverted, and `ir-to-trace` never emitted them.)
-
-  -- Memory load operations (slot-level, not physical address arithmetic)
-  load-from-slot     : Slot → AbstractInstr       -- Output := stack[slot]
-
-  -- Memory store operations
-  store-at-slot      : Slot → AbstractInstr       -- stack[slot] := Output
-
-  -- Address computation
-  lea-slot           : Slot → AbstractInstr       -- Output := &stack[slot]
-  restore-input      : Slot → AbstractInstr       -- Input1 := stack[slot]
-
-  -- (D526: `load-indirect-suc`/`store-indirect-suc`, `instr-alloc-stack`/
-  -- `instr-dealloc-stack`, `instr-reclaim-to`, `instr-push-frame`/
-  -- `instr-pop-frame` and the `worklist-*` forms were deleted: no lowering
-  -- emitted them.)
+  -- D527: the moves. (D526 deleted the forms no lowering emitted; the old
+  -- fixed-operand forms are the pattern synonyms below.)
+  instr-load  : Src → AbstractReg → AbstractInstr        -- r := src
+  instr-store : AbstractReg → Place → AbstractInstr      -- place := r
 
   instr-call-closure : AbstractInstr              -- jump to closure code
 
@@ -1256,16 +1257,6 @@ data AbstractInstr : Set where
   -- Type indices A, B are implicit and recoverable when needed by
   -- pattern-matching on `instr-sigop {A} {B} si`.
   instr-sigop : ∀ {A B : Type} → SigOpInfo A B → AbstractInstr
-
-  -- Plan 0.11: Load a primitive-typed constant into Output.
-  --
-  -- Carries `FitsInReg` evidence and the machine-level value
-  -- `v : ⟦ A ⟧`. Per-arch `compile-abstract` pattern-matches on the
-  -- evidence to emit the right load instruction (`mov $N, %rax` for
-  -- Int, etc.). CCC stays specific-primitive-type-agnostic; the
-  -- per-arch backend knows specific register-fittable types because
-  -- it has to emit specific machine instructions.
-  instr-load-const : ∀ {A : Type} (p : FitsInReg A) → LitPayload p → AbstractInstr
 
   -- Plan 0.2.4.2 Phase A: Load the address of a closure-body label
   -- into Output. The argument `n : ℕ` indexes into the parent
@@ -1287,20 +1278,7 @@ data AbstractInstr : Set where
   -- per-arch calling-convention concern.
   -- Used by `curry`'s codegen to set up the closure record's
   -- code-pointer slot.
-  instr-load-code-addr : LabelId → AbstractInstr
   instr-save-closure-reg : AbstractInstr
-
-  -- Plan 0.13.1 Phase 1 — sum tag handling (tag-aware abstract layer).
-  --
-  -- `instr-load-tag-lit n`: write `SV-Tag n` to Output. Used by
-  -- `run-inl` / `run-inr` to deposit the sum-discriminator (0 for
-  -- inl, 1 for inr) before storing it to the container's tag slot.
-  --
-  -- plan 0.135: the nested `instr-case-on-tag f g` (dispatch on the tag at
-  -- `*Input1` into one of two sub-traces) was RETIRED: the codegen branches
-  -- with flat `c-branch-tag-zero` control instead. With `instr-loop` also
-  -- gone, no instruction carries a sub-trace.
-  instr-load-tag-lit : ℕ → AbstractInstr
 
   -- Plan 0.14 Phase A — heap allocation primitive.
   --
@@ -1344,22 +1322,25 @@ data AbstractInstr : Set where
   -- stack words (`L + s ≤ sp`).
   instr-room : Room → AbstractInstr
 
-  -- Plan 0.123 B.4 R1 (D381): a FLAT value is its `Spec.ABI` words at
-  -- consecutive locations, so a field is a word at an OFFSET from the value's
-  -- address. `load-at k`: Output := *(Input1 + k); `store-at k`:
-  -- *(Input1 + k) := Output; `addr-at k`: Output := Input1 + k (a field's own
-  -- address, for a multi-word field). Each faults when Input1 is not a
-  -- pointer, as `load-indirect` does. They generalise the `-indirect` and
-  -- `-indirect-suc` pairs (offsets 0 and 1). Not emittable yet (`EmittableI`):
-  -- the joint rewrite emits them. Added LAST for MAlonzo ctor-index stability.
-  load-at store-at addr-at : ℕ → AbstractInstr
-
-  -- D470 (the expansion's shape): the cell allocator's record, at the reserved
-  -- ref 0 (the heap register's block per arch): `load-rec k`: Output := word `k`
-  -- of the record; `store-rec k`: word `k` := Output. The expansion of `alloc`/
-  -- `free` (the free lists' heads) is their only user. Added LAST for MAlonzo
-  -- ctor-index stability.
-  load-rec store-rec : ℕ → AbstractInstr
+-- D527: the fixed-operand forms the lowerings emit, as what they are. A flat
+-- value's word k is at an offset from Input1 (plan 0.123 B.4, D381: `load-at`,
+-- `store-at`, `addr-at`); the allocator record's word k (D470: `load-rec`,
+-- `store-rec`); a literal, a tag, a closure body's address (plans 0.11, 0.13.1,
+-- 0.2.4.2).
+pattern mov-to-output          = instr-load (s-reg Input1) Output
+pattern mov-to-input           = instr-load (s-reg Output) Input1
+pattern load-from-slot k       = instr-load (s-word (p-slot k)) Output
+pattern restore-input k        = instr-load (s-word (p-slot k)) Input1
+pattern store-at-slot k        = instr-store Output (p-slot k)
+pattern lea-slot k             = instr-load (s-addr-slot k) Output
+pattern load-at k              = instr-load (s-word (p-at Input1 k)) Output
+pattern store-at k             = instr-store Output (p-at Input1 k)
+pattern addr-at k              = instr-load (s-addr-at Input1 k) Output
+pattern load-rec k             = instr-load (s-word (p-rec k)) Output
+pattern store-rec k            = instr-store Output (p-rec k)
+pattern instr-load-tag-lit n   = instr-load (s-tag n) Output
+pattern instr-load-const p v   = instr-load (s-const p v) Output
+pattern instr-load-code-addr ℓ = instr-load (s-code ℓ) Output
 
 -- | A trace is a sequence of abstract instructions
 -- D245: the two CALLS, a closure call and a direct call of a program function.
@@ -1531,19 +1512,15 @@ module AbstractExec {FS : FrameSemantics} where
   -- Plan 0.13.2: read result is now `Maybe StoredValue`.
   exec-load-from-slot-with-value : Maybe (StoredValue FS) → LocState FS →
                                    AllocState {FS} → LocState FS × AllocState {FS}
-  exec-load-from-slot-with-value (just v) s alloc =
-    record s { regs = writeReg (regs s) Output v } , alloc
-  exec-load-from-slot-with-value nothing s alloc =
-    record s { halted = true ; faulted = true } , alloc
+  -- D527: the load of `s-word (p-slot k)` into Output (`load-src`), paired.
+  exec-load-from-slot-with-value mv s alloc = exec-load-with-value Output mv s , alloc
 
   -- Helper for restore-input: applies memory read result.
   -- Plan 0.13.2: read result is now `Maybe StoredValue`.
   exec-restore-input-with-value : Maybe (StoredValue FS) → LocState FS →
                                   AllocState {FS} → LocState FS × AllocState {FS}
-  exec-restore-input-with-value (just v) s alloc =
-    record s { regs = writeReg (regs s) Input1 v } , alloc
-  exec-restore-input-with-value nothing s alloc =
-    record s { halted = true ; faulted = true } , alloc
+  -- D527: the load of `s-word (p-slot k)` into Input1 (`load-src`), paired.
+  exec-restore-input-with-value mv s alloc = exec-load-with-value Input1 mv s , alloc
 
   -- Lemmas for load-from-slot helper
   exec-load-from-slot-just : ∀ v s alloc →
@@ -2155,6 +2132,26 @@ module AbstractExec {FS : FrameSemantics} where
   freeBlock : StoredValue FS → LocState FS → AllocState {FS} → LocState FS × AllocState {FS}
   freeBlock v s alloc = record s { heapMem = freeMem v (heapMem s) } , record alloc { freed = freeMark v (freed alloc) }
 
+  -- D527: what a load reads into register `r`, and what a store writes from it.
+  -- Generic in the register; each form is the old fixed-operand form's
+  -- semantics with its register a parameter.
+  load-src : Src → AbstractReg → LocState FS → AllocState {FS} → LocState FS
+  load-src (s-reg r′)           r s al = record s { regs = writeReg (regs s) r (readReg (regs s) r′) }
+  load-src (s-word (p-slot k))  r s al = exec-load-with-value r (readLoc s (AtStack (current-frame al) k)) s
+  load-src (s-word (p-at r′ k)) r s al = exec-load-at-resolved k r (frame-gate al k (sv-as-loc (readReg (regs s) r′))) s
+  load-src (s-word (p-rec k))   r s al = exec-load-via-resolved r (rec-gate al k) s
+  load-src (s-addr-slot k)      r s al = record s { regs = writeReg (regs s) r (SV-Ptr (AtStack (current-frame al) k)) }
+  load-src (s-addr-at r′ k)     r s al = exec-addr-at-resolved r (block-size al) k (heap-gate (sv-as-loc (readReg (regs s) r′))) s
+  load-src (s-tag n)            r s al = record s { regs = writeReg (regs s) r (SV-Tag n) }
+  load-src (s-const p v)        r s al = record s { regs = writeReg (regs s) r (SV-Lit p (lit-value p v)) }
+  load-src (s-code ℓ)           r s al = record s { regs = writeReg (regs s) r (SV-Code ℓ) }
+
+  store-place : AbstractReg → Place → LocState FS → AllocState {FS} → LocState FS
+  store-place r (p-slot k)  s al = writeLoc s (AtStack (current-frame al) k) (readReg (regs s) r)
+  store-place r (p-at r′ k) s al =
+    exec-store-at-resolved (live-size al) k (frame-gate al k (sv-as-loc (readReg (regs s) r′))) (readReg (regs s) r) s
+  store-place r (p-rec k)   s al = exec-store-via-resolved (rec-gate al k) (readReg (regs s) r) s
+
   -- | Execute one abstract instruction, and a trace. (Plan 0.13.1 made
   -- them mutually recursive for the nested case-on-tag/loop; plan 0.135
   -- retired both, so `exec-abstract` no longer calls `exec-trace`.)
@@ -2163,40 +2160,9 @@ module AbstractExec {FS : FrameSemantics} where
   exec-trace : AbstractTrace → LocState FS → AllocState {FS} →
                LocState FS × AllocState {FS}
 
-  -- mov-to-output: Output := Input1
-  exec-abstract mov-to-output s alloc =
-    record s { regs = writeReg (regs s) Output (readReg (regs s) Input1) } , alloc
-
-  -- mov-to-input: Input1 := Output (compose bridge)
-  exec-abstract mov-to-input s alloc =
-    record s { regs = writeReg (regs s) Input1 (readReg (regs s) Output) } , alloc
-
-  -- load-indirect: Output := *Input1.
-  -- Plan 0.13.2: Input1 holds StoredValue; only succeeds when it's
-  -- a pointer. sv-as-loc returns the address or `nothing`.
-  -- Plan 0.27: `with`-free (routes through exec-load-via-resolved) so a
-  -- `sv-as-loc … ≡ just loc` hypothesis reduces the result transparently.
-
-  -- load-from-slot: Output := stack[frame, slot]
-  exec-abstract (load-from-slot slot) s alloc =
-    exec-load-from-slot-with-value (readLoc s (AtStack (current-frame alloc) slot)) s alloc
-
-  -- store-at-slot: stack[frame, slot] := Output
-  exec-abstract (store-at-slot slot) s alloc =
-    writeLoc s (AtStack (current-frame alloc) slot) (readReg (regs s) Output) , alloc
-
-  -- store-indirect: *Input1 := Output.
-  -- Plan 0.13.2: Input1 holds StoredValue; only succeeds when it's
-  -- a pointer.  Plan 0.27: `with`-free (exec-store-via-resolved).
-
-  -- lea-slot: Output := &stack[frame, slot].
-  -- Plan 0.13.2: Output gets a `SV-Ptr` to the slot's address.
-  exec-abstract (lea-slot slot) s alloc =
-    record s { regs = writeReg (regs s) Output (SV-Ptr (AtStack (current-frame alloc) slot)) } , alloc
-
-  -- restore-input: Input1 := stack[frame, slot]
-  exec-abstract (restore-input slot) s alloc =
-    exec-restore-input-with-value (readLoc s (AtStack (current-frame alloc) slot)) s alloc
+  -- D527: the moves; neither changes the allocator.
+  exec-abstract (instr-load src r) s alloc = load-src src r s alloc , alloc
+  exec-abstract (instr-store r p)  s alloc = store-place r p s alloc , alloc
 
   -- instr-free-heap (D470): the block `Input1` points at is freed — its cells
   -- hold nothing and it is marked freed, so its address can serve a later block (the
@@ -2207,13 +2173,6 @@ module AbstractExec {FS : FrameSemantics} where
 
   -- instr-room: a no-op on the unbounded abstract memory (plan 0.123 A.4).
   exec-abstract (instr-room k) s alloc = s , alloc
-
-  -- load-at / store-at / addr-at: the offset forms (plan 0.123 B.4 R1).
-  exec-abstract (load-at k) s alloc  = exec-load-at-resolved k Output (frame-gate alloc k (sv-as-loc (readReg (regs s) Input1))) s , alloc
-  exec-abstract (store-at k) s alloc = exec-store-at-resolved (live-size alloc) k (frame-gate alloc k (sv-as-loc (readReg (regs s) Input1))) (readReg (regs s) Output) s , alloc
-  exec-abstract (addr-at k) s alloc  = exec-addr-at-resolved (block-size alloc) k (heap-gate (sv-as-loc (readReg (regs s) Input1))) s , alloc
-  exec-abstract (load-rec k) s alloc  = exec-load-via-resolved Output (rec-gate alloc k) s , alloc
-  exec-abstract (store-rec k) s alloc = exec-store-via-resolved (rec-gate alloc k) (readReg (regs s) Output) s , alloc
 
   -- instr-call-closure: transfer control to closure code
   -- This is a no-op at abstract level - the call happens via BodyCorrect.execute
@@ -2256,26 +2215,10 @@ module AbstractExec {FS : FrameSemantics} where
              ; ev-log   = ev-log s ++ sigop-events si s }
     , alloc
 
-  -- Plan 0.13.2: load a primitive constant into Output as `SV-Lit`.
-  -- Replaces the encode-const postulate. The FitsInReg evidence is
-  -- carried through to the cell so float vs int discrimination
-  -- happens via pattern-matching on `SV-Lit isPrim v`.
-  exec-abstract (instr-load-const isPrim v) s alloc =
-    record s { regs = writeReg (regs s) Output (SV-Lit isPrim (lit-value isPrim v)) } , alloc
-
-  -- Plan 0.13.2: load a closure-body label's address into Output as
-  -- `SV-Code n`. Replaces the encode-code-addr postulate.
-  exec-abstract (instr-load-code-addr n) s alloc =
-    record s { regs = writeReg (regs s) Output (SV-Code n) } , alloc
-
   -- Plan 0.2.4.2 Phase D follow-up: save Input1 to closure register.
   -- Identity at the abstract level — the closure register is purely
   -- a per-arch concern.
   exec-abstract instr-save-closure-reg s alloc = s , alloc
-
-  -- Plan 0.13.1 Phase 1: tag literal — write `SV-Tag n` to Output.
-  exec-abstract (instr-load-tag-lit n) s alloc =
-    record s { regs = writeReg (regs s) Output (SV-Tag n) } , alloc
 
   -- Plan 0.14: heap allocation routed through the abstract-allocator
   -- interface (Once.Allocator.AbstractInstance). The `next-heap-ref`

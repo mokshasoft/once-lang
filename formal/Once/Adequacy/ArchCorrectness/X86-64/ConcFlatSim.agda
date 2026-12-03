@@ -41,7 +41,7 @@ open import Once.Spec.Float.Dyadic using (binary64)
 open import Once.Spec.Float.Decimal using (Decimal)
 open import Data.Integer using (ℤ)
 open import Once.CCC.Machine.SMCore
-  using (AbstractTrace; instr-ctrl; c-ret; instr-load-tag-lit; instr-load-const; module Room)
+  using (AbstractTrace; instr-ctrl; c-ret; instr-load; s-tag; s-const; AbstractReg; module Room)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 import Once.CCC.Target.X86-64.Semantics as X
 import Once.Adequacy.ArchCorrectness.X86-64.FlatCorrespondence as FC
@@ -101,27 +101,27 @@ module Once.Adequacy.ArchCorrectness.X86-64.ConcFlatSim (o : CanonicalName)
   -- `…ResourceBounds.LitFits`'s three fields.
   (tag-fits : ∀ {hv : FC.FlatCorrespondence.HeapView FS word-eq}
                 (prog : AbstractTrace) (fs : FlatMachine.FlatState {FS})
-                (s : X.State) (n : ℕ)
+                (s : X.State) (n : ℕ) (r : AbstractReg)
             → RL.RunLow o FS slot-size word-eq prog fs
             → FSim.CompiledCorrespondence.CompiledCorr o FS word-eq fmt-eq hv prog fs s
             → FlatMachine.fetch {FS} prog (FlatMachine.FlatState.fpc {FS} fs)
-                ≡ just (instr-load-tag-lit n)
+                ≡ just (instr-load (s-tag n) r)
             → n < X.W.modulus)
   (lit-fits : ∀ {hv : FC.FlatCorrespondence.HeapView FS word-eq}
                 (prog : AbstractTrace) (fs : FlatMachine.FlatState {FS})
-                (s : X.State) (v : ℤ)
+                (s : X.State) (v : ℤ) (r : AbstractReg)
             → RL.RunLow o FS slot-size word-eq prog fs
             → FSim.CompiledCorrespondence.CompiledCorr o FS word-eq fmt-eq hv prog fs s
             → FlatMachine.fetch {FS} prog (FlatMachine.FlatState.fpc {FS} fs)
-                ≡ just (instr-load-const fits-int v)
+                ≡ just (instr-load (s-const fits-int v) r)
             → Once.CCC.Machine.SMCore.AbstractExec.lit-value {FS} fits-int v < X.W.modulus)
   (float-fits : ∀ {hv : FC.FlatCorrespondence.HeapView FS word-eq}
                   (prog : AbstractTrace) (fs : FlatMachine.FlatState {FS})
-                  (s : X.State) (v : Decimal)
+                  (s : X.State) (v : Decimal) (r : AbstractReg)
               → RL.RunLow o FS slot-size word-eq prog fs
               → FSim.CompiledCorrespondence.CompiledCorr o FS word-eq fmt-eq hv prog fs s
               → FlatMachine.fetch {FS} prog (FlatMachine.FlatState.fpc {FS} fs)
-                  ≡ just (instr-load-const fits-float v)
+                  ≡ just (instr-load (s-const fits-float v) r)
               → Once.CCC.Machine.SMCore.AbstractExec.lit-value {FS} fits-float v < X.W.modulus)
   where
 

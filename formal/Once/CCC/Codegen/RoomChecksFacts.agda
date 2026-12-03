@@ -293,7 +293,6 @@ Any-checks : ∀ {P : AbstractInstr → Set} (T : Depths) (o : Owner) (t : Abstr
 Any-checks T o (x ∷ t) (here p)  = here p
 Any-checks T o (x ∷ t) (there a) = there (any-after (boundary? x) (stretch T (own o x) t) (Any-checks T (own o x) t a))
 
-
 ------------------------------------------------------------------------
 -- WHAT A TRACE DEFINES: a fold to which a check contributes nothing (a check
 -- defines no label, entry or symbol) folds the image with checks to the same.
@@ -529,33 +528,21 @@ module CheckK {FS : FrameSemantics} where
 ------------------------------------------------------------------------
 open import Once.CCC.Machine.FrameFree using (ImageI)
 open import Once.CCC.Machine.SMCore
-  using ( mov-to-output; mov-to-input; load-from-slot; store-at-slot
+  using ( instr-load; instr-store; mov-to-output; mov-to-input; load-from-slot; store-at-slot
         ; lea-slot; restore-input; instr-call-closure; instr-sigop; instr-load-const; instr-load-code-addr
         ; instr-save-closure-reg; instr-load-tag-lit; instr-alloc-heap; instr-reg-op; instr-ctrl; instr-free-heap
         ; load-at; store-at; addr-at )
 
 imageI-noroom : ∀ (i : AbstractInstr) → ImageI i → room? i ≡ false
-imageI-noroom mov-to-output            _ = refl
-imageI-noroom mov-to-input             _ = refl
-imageI-noroom (load-from-slot _)       _ = refl
-imageI-noroom (store-at-slot _)        _ = refl
-imageI-noroom (lea-slot _)             _ = refl
-imageI-noroom (restore-input _)        _ = refl
+imageI-noroom (instr-load _ _) _ = refl
+imageI-noroom (instr-store _ _) _ = refl
 imageI-noroom instr-call-closure       _ = refl
 imageI-noroom (instr-sigop _)          _ = refl
-imageI-noroom (instr-load-const _ _)   _ = refl
-imageI-noroom (instr-load-code-addr _) _ = refl
 imageI-noroom instr-save-closure-reg   _ = refl
-imageI-noroom (instr-load-tag-lit _)   _ = refl
 imageI-noroom (instr-alloc-heap _)     _ = refl
 imageI-noroom (instr-reg-op _)         _ = refl
 imageI-noroom (instr-ctrl _)           _ = refl
 imageI-noroom (instr-free-heap _)      _ = refl
-imageI-noroom (load-at _)      _ = refl
-imageI-noroom (store-at _)      _ = refl
-imageI-noroom (addr-at _)      _ = refl
-imageI-noroom (AbstractInstr.load-rec _)  _ = refl
-imageI-noroom (AbstractInstr.store-rec _) _ = refl
 imageI-noroom (instr-room _)           ()
 
 image-noroom : ∀ (t : AbstractTrace) → All ImageI t → NoRoom t
@@ -627,6 +614,8 @@ module NeedFacts {FS : FrameSemantics} where
   -- a call is a boundary instruction (the pass checks past every one)
   open import Once.CCC.Machine.SMCore using (CallI; c-label; c-jmp; c-branch-tag-zero; c-ret; c-call-fn; c-start; c-leave)
   call-boundary : ∀ (c : AbstractInstr) → CallI c → boundary? c ≡ true
+  call-boundary (instr-load _ _) ()
+  call-boundary (instr-store _ _) ()
   call-boundary instr-call-closure                 _  = refl
   call-boundary (instr-ctrl (c-call-fn _))         _  = refl
   call-boundary (instr-ctrl (c-label _))           ()
@@ -636,23 +625,11 @@ module NeedFacts {FS : FrameSemantics} where
   call-boundary (instr-ctrl (c-ret _))             ()
   call-boundary (instr-ctrl (c-start _ _))           ()
   call-boundary (instr-ctrl c-leave)               ()
-  call-boundary mov-to-output            ()
-  call-boundary mov-to-input             ()
-  call-boundary (load-from-slot _)       ()
-  call-boundary (store-at-slot _)        ()
-  call-boundary (lea-slot _)             ()
-  call-boundary (restore-input _)        ()
   call-boundary (instr-sigop _)          ()
-  call-boundary (instr-load-const _ _)   ()
-  call-boundary (instr-load-code-addr _) ()
   call-boundary instr-save-closure-reg   ()
-  call-boundary (instr-load-tag-lit _)   ()
   call-boundary (instr-alloc-heap _)     ()
   call-boundary (instr-reg-op _)         ()
   call-boundary (instr-free-heap _)      ()
-  call-boundary (load-at _)      ()
-  call-boundary (store-at _)      ()
-  call-boundary (addr-at _)      ()
   call-boundary (instr-room _)           ()
 
 ------------------------------------------------------------------------

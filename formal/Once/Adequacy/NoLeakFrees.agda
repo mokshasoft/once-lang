@@ -26,7 +26,7 @@ import Once.CCC.Machine.Locations
 import Once.Memory.HeapAddress
 import Once.Type
 open import Once.CCC.Machine.SMCore
-open AbstractExec {FS} using (exec-abstract; exec-load-from-slot-with-value; exec-restore-input-with-value)
+open AbstractExec {FS} using (exec-abstract)
 open AllocState using (next-heap-ref; freed; block-size)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open FlatMachine {FS}
@@ -40,40 +40,17 @@ NoAlloc NoFree : AbstractInstr → Set
 NoAlloc i = ∀ n → i ≡ instr-alloc-heap n → ⊥
 NoFree  i = ∀ n → i ≡ instr-free-heap n → ⊥
 
-private
-  slot-hk : ∀ (mv : Maybe (StoredValue FS)) (s : LocState FS) (al : AllocState {FS})
-          → (next-heap-ref (proj₂ (exec-load-from-slot-with-value mv s al)) ≡ next-heap-ref al) × (freed (proj₂ (exec-load-from-slot-with-value mv s al)) ≡ freed al) × (block-size (proj₂ (exec-load-from-slot-with-value mv s al)) ≡ block-size al)
-  slot-hk (just v) s al = refl , refl , refl
-  slot-hk nothing  s al = refl , refl , refl
-
-  restore-hk : ∀ (mv : Maybe (StoredValue FS)) (s : LocState FS) (al : AllocState {FS})
-             → (next-heap-ref (proj₂ (exec-restore-input-with-value mv s al)) ≡ next-heap-ref al) × (freed (proj₂ (exec-restore-input-with-value mv s al)) ≡ freed al) × (block-size (proj₂ (exec-restore-input-with-value mv s al)) ≡ block-size al)
-  restore-hk (just v) s al = refl , refl , refl
-  restore-hk nothing  s al = refl , refl , refl
-
 abs-hk : ∀ i (s : LocState FS) (al : AllocState {FS}) → NoAlloc i → NoFree i
        → (next-heap-ref (proj₂ (exec-abstract i s al)) ≡ next-heap-ref al) × (freed (proj₂ (exec-abstract i s al)) ≡ freed al) × (block-size (proj₂ (exec-abstract i s al)) ≡ block-size al)
+abs-hk (instr-load _ _) s al na nf = refl , refl , refl
+abs-hk (instr-store _ _) s al na nf = refl , refl , refl
 abs-hk (instr-alloc-heap n) s al na nf = ⊥-elim (na n refl)
 abs-hk (instr-free-heap n)  s al na nf = ⊥-elim (nf n refl)
-abs-hk mov-to-output s al na nf = refl , refl , refl
-abs-hk mov-to-input s al na nf = refl , refl , refl
-abs-hk (load-from-slot k) s al na nf = slot-hk (LocState.stackMem s (AllocState.current-frame al) k) s al
-abs-hk (store-at-slot _) s al na nf = refl , refl , refl
-abs-hk (lea-slot _) s al na nf = refl , refl , refl
-abs-hk (restore-input k) s al na nf = restore-hk (LocState.stackMem s (AllocState.current-frame al) k) s al
 abs-hk instr-call-closure s al na nf = refl , refl , refl
 abs-hk (instr-sigop _) s al na nf = refl , refl , refl
-abs-hk (instr-load-const _ _) s al na nf = refl , refl , refl
-abs-hk (instr-load-code-addr _) s al na nf = refl , refl , refl
 abs-hk instr-save-closure-reg s al na nf = refl , refl , refl
-abs-hk (instr-load-tag-lit _) s al na nf = refl , refl , refl
 abs-hk (instr-reg-op _) s al na nf = refl , refl , refl
 abs-hk (instr-room _) s al na nf = refl , refl , refl
-abs-hk (load-at _) s al na nf = refl , refl , refl
-abs-hk (store-at _) s al na nf = refl , refl , refl
-abs-hk (addr-at _) s al na nf = refl , refl , refl
-abs-hk (load-rec _) s al na nf = refl , refl , refl
-abs-hk (store-rec _) s al na nf = refl , refl , refl
 abs-hk (instr-ctrl _) s al na nf = refl , refl , refl
 
 ------------------------------------------------------------------------
@@ -134,6 +111,8 @@ private
     in trans a₁ a₂ , trans b₁ b₂ , trans c₁ c₂
 
 step-hk : ∀ i prog fs → NoAlloc i → NoFree i → HK fs (flat-exec-instr i prog fs)
+step-hk (instr-load src r) prog fs na nf = straight-keeps (HK fs) (instr-load src r) fs (abs-hk (instr-load src r) (floc fs) (falloc fs) na nf) (refl , refl , refl)
+step-hk (instr-store r p) prog fs na nf = straight-keeps (HK fs) (instr-store r p) fs (abs-hk (instr-store r p) (floc fs) (falloc fs) na nf) (refl , refl , refl)
 step-hk (instr-alloc-heap n) prog fs na nf = ⊥-elim (na n refl)
 step-hk (instr-free-heap n)  prog fs na nf = ⊥-elim (nf n refl)
 step-hk (instr-ctrl (c-label _))           prog fs na nf = refl , refl , refl
@@ -147,22 +126,8 @@ step-hk (instr-ctrl (c-branch-tag-zero n)) prog fs na nf = test-hk (tag-test (fl
 step-hk (instr-reg-op out-nz)              prog fs na nf = nz-hk (readReg (LocState.regs (floc fs)) Output) fs
 step-hk instr-call-closure                 prog fs na nf = call-sv-hk prog (fclosure fs) fs
 step-hk instr-save-closure-reg             prog fs na nf = refl , refl , refl
-step-hk mov-to-output prog fs na nf = straight-keeps (HK fs) mov-to-output fs (abs-hk mov-to-output (floc fs) (falloc fs) na nf) (refl , refl , refl)
-step-hk mov-to-input prog fs na nf = straight-keeps (HK fs) mov-to-input fs (abs-hk mov-to-input (floc fs) (falloc fs) na nf) (refl , refl , refl)
-step-hk (load-from-slot k) prog fs na nf = straight-keeps (HK fs) (load-from-slot k) fs (abs-hk (load-from-slot k) (floc fs) (falloc fs) na nf) (refl , refl , refl)
-step-hk (store-at-slot k) prog fs na nf = straight-keeps (HK fs) (store-at-slot k) fs (abs-hk (store-at-slot k) (floc fs) (falloc fs) na nf) (refl , refl , refl)
-step-hk (lea-slot k) prog fs na nf = straight-keeps (HK fs) (lea-slot k) fs (abs-hk (lea-slot k) (floc fs) (falloc fs) na nf) (refl , refl , refl)
-step-hk (restore-input k) prog fs na nf = straight-keeps (HK fs) (restore-input k) fs (abs-hk (restore-input k) (floc fs) (falloc fs) na nf) (refl , refl , refl)
 step-hk (instr-sigop si) prog fs na nf = straight-keeps (HK fs) (instr-sigop si) fs (abs-hk (instr-sigop si) (floc fs) (falloc fs) na nf) (refl , refl , refl)
-step-hk (instr-load-const p v) prog fs na nf = straight-keeps (HK fs) (instr-load-const p v) fs (abs-hk (instr-load-const p v) (floc fs) (falloc fs) na nf) (refl , refl , refl)
-step-hk (instr-load-code-addr k) prog fs na nf = straight-keeps (HK fs) (instr-load-code-addr k) fs (abs-hk (instr-load-code-addr k) (floc fs) (falloc fs) na nf) (refl , refl , refl)
-step-hk (instr-load-tag-lit k) prog fs na nf = straight-keeps (HK fs) (instr-load-tag-lit k) fs (abs-hk (instr-load-tag-lit k) (floc fs) (falloc fs) na nf) (refl , refl , refl)
 step-hk (instr-room k) prog fs na nf = straight-keeps (HK fs) (instr-room k) fs (abs-hk (instr-room k) (floc fs) (falloc fs) na nf) (refl , refl , refl)
-step-hk (load-at k) prog fs na nf = straight-keeps (HK fs) (load-at k) fs (abs-hk (load-at k) (floc fs) (falloc fs) na nf) (refl , refl , refl)
-step-hk (store-at k) prog fs na nf = straight-keeps (HK fs) (store-at k) fs (abs-hk (store-at k) (floc fs) (falloc fs) na nf) (refl , refl , refl)
-step-hk (addr-at k) prog fs na nf = straight-keeps (HK fs) (addr-at k) fs (abs-hk (addr-at k) (floc fs) (falloc fs) na nf) (refl , refl , refl)
-step-hk (load-rec k) prog fs na nf = straight-keeps (HK fs) (load-rec k) fs (abs-hk (load-rec k) (floc fs) (falloc fs) na nf) (refl , refl , refl)
-step-hk (store-rec k) prog fs na nf = straight-keeps (HK fs) (store-rec k) fs (abs-hk (store-rec k) (floc fs) (falloc fs) na nf) (refl , refl , refl)
 
 ------------------------------------------------------------------------
 -- ★ Any step: the counter moves only by an allocation (by one); a block's
@@ -188,28 +153,16 @@ data AFView : AbstractInstr → Set where
   af-other : ∀ {i} → NoAlloc i → NoFree i → AFView i
 
 af-view : ∀ i → AFView i
+af-view (instr-load _ _) = af-other (λ _ ()) (λ _ ())
+af-view (instr-store _ _) = af-other (λ _ ()) (λ _ ())
 af-view (instr-alloc-heap n) = af-alloc n
 af-view (instr-free-heap n)  = af-free n
-af-view mov-to-output = af-other (λ _ ()) (λ _ ())
-af-view mov-to-input = af-other (λ _ ()) (λ _ ())
-af-view (load-from-slot _) = af-other (λ _ ()) (λ _ ())
-af-view (store-at-slot _) = af-other (λ _ ()) (λ _ ())
-af-view (lea-slot _) = af-other (λ _ ()) (λ _ ())
-af-view (restore-input _) = af-other (λ _ ()) (λ _ ())
 af-view instr-call-closure = af-other (λ _ ()) (λ _ ())
 af-view (instr-sigop _) = af-other (λ _ ()) (λ _ ())
-af-view (instr-load-const _ _) = af-other (λ _ ()) (λ _ ())
-af-view (instr-load-code-addr _) = af-other (λ _ ()) (λ _ ())
 af-view instr-save-closure-reg = af-other (λ _ ()) (λ _ ())
-af-view (instr-load-tag-lit _) = af-other (λ _ ()) (λ _ ())
 af-view (instr-reg-op _) = af-other (λ _ ()) (λ _ ())
 af-view (instr-ctrl _) = af-other (λ _ ()) (λ _ ())
 af-view (instr-room _) = af-other (λ _ ()) (λ _ ())
-af-view (load-at _) = af-other (λ _ ()) (λ _ ())
-af-view (store-at _) = af-other (λ _ ()) (λ _ ())
-af-view (addr-at _) = af-other (λ _ ()) (λ _ ())
-af-view (load-rec _) = af-other (λ _ ()) (λ _ ())
-af-view (store-rec _) = af-other (λ _ ()) (λ _ ())
 
 step-next : ∀ i prog fs → (next-heap-ref (falloc (flat-exec-instr i prog fs)) ≡ next-heap-ref (falloc fs))
                         ⊎ (Σ ℕ λ n → (i ≡ instr-alloc-heap n) × (next-heap-ref (falloc (flat-exec-instr i prog fs)) ≡ suc (next-heap-ref (falloc fs))))

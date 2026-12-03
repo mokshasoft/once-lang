@@ -205,16 +205,16 @@ slot-heap-disj {hv} fs s corr k =
     (≤-trans (CFC.sep corr) (m≤m+n (rreg s sp-reg) (k * slot-size)))
 
 -- A HEAP STORE THROUGH A DYNAMIC POINTER IS A HEAP STORE, for every value shape
--- the Output register can hold — the stack pointer included. Proven
+-- a register can hold — the stack pointer included. Proven
 -- unconditionally 2026-07-31 (it used to hold for four shapes of five, because
 -- `writeLoc` dropped a stack pointer); arch-free, so it belongs here.
-store-guard : ∀ (fs : FlatState) (hl : HeapLocation)
-            → writeLoc (floc fs) (AtDynamic hl) (readReg (regs (floc fs)) Output)
-              ≡ writeLocToHeap (floc fs) hl (readReg (regs (floc fs)) Output)
-store-guard fs hl = go (readReg (regs (floc fs)) Output) refl
-  where go : ∀ (v : StoredValue FS) → readReg (regs (floc fs)) Output ≡ v
-           → writeLoc (floc fs) (AtDynamic hl) (readReg (regs (floc fs)) Output)
-             ≡ writeLocToHeap (floc fs) hl (readReg (regs (floc fs)) Output)
+store-guard : ∀ (fs : FlatState) (r : AbstractReg) (hl : HeapLocation)
+            → writeLoc (floc fs) (AtDynamic hl) (readReg (regs (floc fs)) r)
+              ≡ writeLocToHeap (floc fs) hl (readReg (regs (floc fs)) r)
+store-guard fs r hl = go (readReg (regs (floc fs)) r) refl
+  where go : ∀ (v : StoredValue FS) → readReg (regs (floc fs)) r ≡ v
+           → writeLoc (floc fs) (AtDynamic hl) (readReg (regs (floc fs)) r)
+             ≡ writeLocToHeap (floc fs) hl (readReg (regs (floc fs)) r)
         go (SV-Tag t)             o-eq rewrite o-eq = refl
         go (SV-Lit p v)           o-eq rewrite o-eq = refl
         go (SV-Code c)            o-eq rewrite o-eq = refl
@@ -279,16 +279,12 @@ BlockStep hv = BlockStepAt hv hv
 -- `Set₁`: the fields quantify over `HeapView`, which is itself `Set₁`.
 record BlockSteps : Set₁ where
   field
-    bs-mov-to-output :
-      ∀ {hv : HeapView} prog fs s → CompiledCorr hv prog fs s
+    -- D527: a register's value into another
+    bs-load-reg :
+      ∀ {hv : HeapView} prog fs s r′ r → CompiledCorr hv prog fs s
       → halted (floc fs) ≡ false
-      → fetch prog (fpc fs) ≡ just mov-to-output
-      → BlockStep hv prog fs s mov-to-output
-    bs-mov-to-input :
-      ∀ {hv : HeapView} prog fs s → CompiledCorr hv prog fs s
-      → halted (floc fs) ≡ false
-      → fetch prog (fpc fs) ≡ just mov-to-input
-      → BlockStep hv prog fs s mov-to-input
+      → fetch prog (fpc fs) ≡ just (instr-load (s-reg r′) r)
+      → BlockStep hv prog fs s (instr-load (s-reg r′) r)
     bs-c-label :
       ∀ {hv : HeapView} prog fs s n → CompiledCorr hv prog fs s
       → halted (floc fs) ≡ false
@@ -327,12 +323,12 @@ record BlockSteps : Set₁ where
     -- now has the same shape as `HeapRoom`/`StackRoom`/`CallRoom`.
     ------------------------------------------------------------------
     bs-lea-slot :
-      ∀ {hv : HeapView} prog fs s slot → CompiledCorr hv prog fs s
+      ∀ {hv : HeapView} prog fs s r slot → CompiledCorr hv prog fs s
       → halted (floc fs) ≡ false
-      → fetch prog (fpc fs) ≡ just (lea-slot slot)
+      → fetch prog (fpc fs) ≡ just (instr-load (s-addr-slot slot) r)
       → slot < frame-slots (falloc fs)   -- B1.7b: the machine's slot gate, passed
       → CRL.RunLow prog fs
-      → BlockStep hv prog fs s (lea-slot slot)
+      → BlockStep hv prog fs s (instr-load (s-addr-slot slot) r)
     bs-save-closure-reg :
       ∀ {hv : HeapView} prog fs s → CompiledCorr hv prog fs s
       → halted (floc fs) ≡ false
@@ -346,12 +342,12 @@ record BlockSteps : Set₁ where
     -- Both arches' block-steps already take exactly this premise (D087 /
     -- plan 0.70 phase D: an elaborated tag is in range by construction, it is
     -- simply not threaded from the frontend yet).
-    bs-load-tag-lit :
-      ∀ {hv : HeapView} prog fs s n → CompiledCorr hv prog fs s
+    bs-load-tag :
+      ∀ {hv : HeapView} prog fs s r n → CompiledCorr hv prog fs s
       → halted (floc fs) ≡ false
-      → fetch prog (fpc fs) ≡ just (instr-load-tag-lit n)
+      → fetch prog (fpc fs) ≡ just (instr-load (s-tag n) r)
       → n < modulus
-      → BlockStep hv prog fs s (instr-load-tag-lit n)
+      → BlockStep hv prog fs s (instr-load (s-tag n) r)
     ------------------------------------------------------------------
     -- GROUP 3, the 5–8 band's first half — THE LOADS AND THE STORES.
     --
@@ -378,30 +374,23 @@ record BlockSteps : Set₁ where
     -- runtime frame, and it has been written — and they differ only in which
     -- register receives the value, which is the arch's business, not the
     -- engine's.
-    bs-load-from-slot :
-      ∀ {hv : HeapView} prog fs s slot w → CompiledCorr hv prog fs s
+    bs-load-slot :
+      ∀ {hv : HeapView} prog fs s r slot w → CompiledCorr hv prog fs s
       → halted (floc fs) ≡ false
-      → fetch prog (fpc fs) ≡ just (load-from-slot slot)
+      → fetch prog (fpc fs) ≡ just (instr-load (s-word (p-slot slot)) r)
       → slot < frame-slots (falloc fs)
       → stackMem (floc fs) (current-frame (falloc fs)) slot ≡ just w
-      → BlockStep hv prog fs s (load-from-slot slot)
-    bs-restore-input :
-      ∀ {hv : HeapView} prog fs s slot w → CompiledCorr hv prog fs s
-      → halted (floc fs) ≡ false
-      → fetch prog (fpc fs) ≡ just (restore-input slot)
-      → slot < frame-slots (falloc fs)
-      → stackMem (floc fs) (current-frame (falloc fs)) slot ≡ just w
-      → BlockStep hv prog fs s (restore-input slot)
+      → BlockStep hv prog fs s (instr-load (s-word (p-slot slot)) r)
     -- The two STACK WRITES: in-frame (D085) plus the heap disjointness, which
     -- is where a slot store differs from a slot read — the abstract write goes
     -- to the stack and must be shown not to disturb a live heap cell.
-    bs-store-at-slot :
-      ∀ {hv : HeapView} prog fs s slot → CompiledCorr hv prog fs s
+    bs-store-slot :
+      ∀ {hv : HeapView} prog fs s r slot → CompiledCorr hv prog fs s
       → halted (floc fs) ≡ false
-      → fetch prog (fpc fs) ≡ just (store-at-slot slot)
+      → fetch prog (fpc fs) ≡ just (instr-store r (p-slot slot))
       → slot < frame-slots (falloc fs)
       → (∀ hl' → HDom hv hl' → (rreg s sp-reg + slot * slot-size ≡ haddr hv hl') → ⊥)
-      → BlockStep hv prog fs s (store-at-slot slot)
+      → BlockStep hv prog fs s (instr-store r (p-slot slot))
     -- …and the four INDIRECT WRITES. The heap branches take the `store-guard`
     -- equation (this module's own helper — the guard IS arch-free); the stack
     -- branches take the disjointness instead, at their own slot.
@@ -410,67 +399,67 @@ record BlockSteps : Set₁ where
     -- store writes a cell of its block (D385), so a mapped one, and the
     -- abstract step is the write (`in-block?` holds).
     bs-load-at :
-      ∀ {hv : HeapView} prog fs s k hl w → CompiledCorr hv prog fs s
+      ∀ {hv : HeapView} prog fs s r′ r k hl w → CompiledCorr hv prog fs s
       → halted (floc fs) ≡ false
-      → fetch prog (fpc fs) ≡ just (load-at k)
-      → readReg (regs (floc fs)) Input1 ≡ SV-Ptr (AtDynamic hl)
+      → fetch prog (fpc fs) ≡ just (instr-load (s-word (p-at r′ k)) r)
+      → readReg (regs (floc fs)) r′ ≡ SV-Ptr (AtDynamic hl)
       → HDom hv (offsetHL hl k)
       → heapMem (floc fs) (offsetHL hl k) ≡ just w
-      → BlockStep hv prog fs s (load-at k)
+      → BlockStep hv prog fs s (instr-load (s-word (p-at r′ k)) r)
     bs-store-at :
-      ∀ {hv : HeapView} prog fs s k hl → CompiledCorr hv prog fs s
+      ∀ {hv : HeapView} prog fs s r r′ k hl → CompiledCorr hv prog fs s
       → halted (floc fs) ≡ false
-      → fetch prog (fpc fs) ≡ just (store-at k)
-      → readReg (regs (floc fs)) Input1 ≡ SV-Ptr (AtDynamic hl)
+      → fetch prog (fpc fs) ≡ just (instr-store r (p-at r′ k))
+      → readReg (regs (floc fs)) r′ ≡ SV-Ptr (AtDynamic hl)
       → HDom hv (offsetHL hl k)
       → in-block? (live-size (falloc fs)) (AtDynamic (offsetHL hl k)) ≡ true
-      → writeLoc (floc fs) (AtDynamic (offsetHL hl k)) (readReg (regs (floc fs)) Output)
-        ≡ writeLocToHeap (floc fs) (offsetHL hl k) (readReg (regs (floc fs)) Output)
-      → BlockStep hv prog fs s (store-at k)
+      → writeLoc (floc fs) (AtDynamic (offsetHL hl k)) (readReg (regs (floc fs)) r)
+        ≡ writeLocToHeap (floc fs) (offsetHL hl k) (readReg (regs (floc fs)) r)
+      → BlockStep hv prog fs s (instr-store r (p-at r′ k))
     -- D470/D472: the allocator record's words — a load reads a written record
     -- cell, a store writes one of the record's `rec-size` (mapped: `rec-dom`)
     bs-load-rec :
-      ∀ {hv : HeapView} prog fs s k w → CompiledCorr hv prog fs s
+      ∀ {hv : HeapView} prog fs s r k w → CompiledCorr hv prog fs s
       → halted (floc fs) ≡ false
-      → fetch prog (fpc fs) ≡ just (load-rec k)
+      → fetch prog (fpc fs) ≡ just (instr-load (s-word (p-rec k)) r)
       → heapMem (floc fs) (heap-loc (mkHeapRef 0) k) ≡ just w
-      → BlockStep hv prog fs s (load-rec k)
+      → BlockStep hv prog fs s (instr-load (s-word (p-rec k)) r)
     bs-store-rec :
-      ∀ {hv : HeapView} prog fs s k → CompiledCorr hv prog fs s
+      ∀ {hv : HeapView} prog fs s r k → CompiledCorr hv prog fs s
       → halted (floc fs) ≡ false
-      → fetch prog (fpc fs) ≡ just (store-rec k)
+      → fetch prog (fpc fs) ≡ just (instr-store r (p-rec k))
       → RecW k
-      → BlockStep hv prog fs s (store-rec k)
+      → BlockStep hv prog fs s (instr-store r (p-rec k))
     -- plan 0.123 B.4 α: an address at an offset, a cell of its block (D385),
     -- so a mapped one; the run is handed over for an arch whose address is a
     -- real add (riscv64's `addi`: its no-wrap is the frontier's register range).
     bs-addr-at :
-      ∀ {hv : HeapView} prog fs s k hl → CompiledCorr hv prog fs s
+      ∀ {hv : HeapView} prog fs s r′ r k hl → CompiledCorr hv prog fs s
       → halted (floc fs) ≡ false
-      → fetch prog (fpc fs) ≡ just (addr-at k)
-      → readReg (regs (floc fs)) Input1 ≡ SV-Ptr (AtDynamic hl)
+      → fetch prog (fpc fs) ≡ just (instr-load (s-addr-at r′ k) r)
+      → readReg (regs (floc fs)) r′ ≡ SV-Ptr (AtDynamic hl)
       → HDom hv (offsetHL hl k)
       → in-block? (block-size (falloc fs)) (AtDynamic (offsetHL hl k)) ≡ true
       → CRL.RunLow prog fs
-      → BlockStep hv prog fs s (addr-at k)
+      → BlockStep hv prog fs s (instr-load (s-addr-at r′ k) r)
     -- D454: a load and a store through a STACK pointer — a slot inside a live
     -- frame's window, the gate's outcome (the instruction is the heap's; an
     -- offset ADDRESS is a heap block's only)
     bs-load-at-stack :
-      ∀ {hv : HeapView} prog fs s k f j w → CompiledCorr hv prog fs s
+      ∀ {hv : HeapView} prog fs s r′ r k f j w → CompiledCorr hv prog fs s
       → halted (floc fs) ≡ false
-      → fetch prog (fpc fs) ≡ just (load-at k)
-      → readReg (regs (floc fs)) Input1 ≡ SV-Ptr (AtStack f j)
+      → fetch prog (fpc fs) ≡ just (instr-load (s-word (p-at r′ k)) r)
+      → readReg (regs (floc fs)) r′ ≡ SV-Ptr (AtStack f j)
       → ExecFinal.frame-gate {FS} (falloc fs) k (just (AtStack f j)) ≡ just (AtStack f j)
       → LocState.stackMem (floc fs) f (k + j) ≡ just w
-      → BlockStep hv prog fs s (load-at k)
+      → BlockStep hv prog fs s (instr-load (s-word (p-at r′ k)) r)
     bs-store-at-stack :
-      ∀ {hv : HeapView} prog fs s k f j → CompiledCorr hv prog fs s
+      ∀ {hv : HeapView} prog fs s r r′ k f j → CompiledCorr hv prog fs s
       → halted (floc fs) ≡ false
-      → fetch prog (fpc fs) ≡ just (store-at k)
-      → readReg (regs (floc fs)) Input1 ≡ SV-Ptr (AtStack f j)
+      → fetch prog (fpc fs) ≡ just (instr-store r (p-at r′ k))
+      → readReg (regs (floc fs)) r′ ≡ SV-Ptr (AtStack f j)
       → ExecFinal.frame-gate {FS} (falloc fs) k (just (AtStack f j)) ≡ just (AtStack f j)
-      → BlockStep hv prog fs s (store-at k)
+      → BlockStep hv prog fs s (instr-store r (p-at r′ k))
     ------------------------------------------------------------------
     -- GROUP 3b, the band's other half — CONTROL, `out-nz`, and the two frame
     -- markers.
@@ -600,28 +589,28 @@ record BlockSteps : Set₁ where
     -- the engine applies its own resource parameter and passes the result.
     ------------------------------------------------------------------
     bs-load-const :
-      ∀ {hv : HeapView} prog fs s (v : ℤ) → CompiledCorr hv prog fs s
+      ∀ {hv : HeapView} prog fs s r (v : ℤ) → CompiledCorr hv prog fs s
       → halted (floc fs) ≡ false
-      → fetch prog (fpc fs) ≡ just (instr-load-const fits-int v)
+      → fetch prog (fpc fs) ≡ just (instr-load (s-const fits-int v) r)
       → AbstractExec.lit-value {FS} fits-int v < modulus
-      → BlockStep hv prog fs s (instr-load-const fits-int v)
+      → BlockStep hv prog fs s (instr-load (s-const fits-int v) r)
     bs-load-const-float :
-      ∀ {hv : HeapView} prog fs s (v : Decimal) → CompiledCorr hv prog fs s
+      ∀ {hv : HeapView} prog fs s r (v : Decimal) → CompiledCorr hv prog fs s
       → halted (floc fs) ≡ false
-      → fetch prog (fpc fs) ≡ just (instr-load-const fits-float v)
+      → fetch prog (fpc fs) ≡ just (instr-load (s-const fits-float v) r)
       → AbstractExec.lit-value {FS} fits-float v < modulus
-      → BlockStep hv prog fs s (instr-load-const fits-float v)
+      → BlockStep hv prog fs s (instr-load (s-const fits-float v) r)
     -- READ THE CALL, NOT THE NAME: this field's label premise is the CONCRETE
     -- scan — this module's `find-label` parameter — where the jump family's is
     -- the abstract one. The engine supplies it from `find-thunk-corr` and
     -- instantiates `j` to `blk-off prog j₀`; `code-eq` is what turns it into
     -- the address the load must produce (D096).
     bs-load-code-addr :
-      ∀ {hv : HeapView} prog fs s n j → CompiledCorr hv prog fs s
+      ∀ {hv : HeapView} prog fs s r n j → CompiledCorr hv prog fs s
       → halted (floc fs) ≡ false
-      → fetch prog (fpc fs) ≡ just (instr-load-code-addr n)
+      → fetch prog (fpc fs) ≡ just (instr-load (s-code n) r)
       → find-label (compile-trace prog) (thunk n) ≡ just j
-      → BlockStep hv prog fs s (instr-load-code-addr n)
+      → BlockStep hv prog fs s (instr-load (s-code n) r)
     -- THE CALL (D098). The site's dataflow shape — closure pointer, code cell,
     -- the body it names — plus the descend-view quartet, which here reserves
     -- ONE slot (the return address) where `c-thunk` reserves the body's

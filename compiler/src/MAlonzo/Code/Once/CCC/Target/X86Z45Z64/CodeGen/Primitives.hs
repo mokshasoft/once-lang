@@ -60,29 +60,31 @@ d_compile'45'sigOp'45'length_24 = erased
 -- Once.CCC.Target.X86-64.CodeGen.Primitives.compile-const
 d_compile'45'const_30 ::
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
+  MAlonzo.Code.Once.Target.X86Z45Z64.PhysReg.T_Reg_8 ->
   MAlonzo.Code.Once.Type.T_FitsInReg_24 ->
   AgdaAny ->
   [MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.T_Instr_30]
-d_compile'45'const_30 ~v0 v1 v2 = du_compile'45'const_30 v1 v2
+d_compile'45'const_30 ~v0 v1 v2 v3
+  = du_compile'45'const_30 v1 v2 v3
 du_compile'45'const_30 ::
+  MAlonzo.Code.Once.Target.X86Z45Z64.PhysReg.T_Reg_8 ->
   MAlonzo.Code.Once.Type.T_FitsInReg_24 ->
   AgdaAny ->
   [MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.T_Instr_30]
-du_compile'45'const_30 v0 v1
-  = case coe v0 of
+du_compile'45'const_30 v0 v1 v2
+  = case coe v1 of
       MAlonzo.Code.Once.Type.C_fits'45'int_26
         -> coe
              MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
              (coe
                 MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_mov_32
                 (coe
-                   MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_reg_24
-                   (coe MAlonzo.Code.Once.Target.X86Z45Z64.PhysReg.C_rax_10))
+                   MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_reg_24 (coe v0))
                 (coe
                    MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_imm_28
                    (coe
                       MAlonzo.Code.Once.Spec.Word.d_fromℤ_22 (coe (64 :: Integer))
-                      (coe v1))))
+                      (coe v2))))
              (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
       MAlonzo.Code.Once.Type.C_fits'45'float_28
         -> coe
@@ -90,28 +92,28 @@ du_compile'45'const_30 v0 v1
              (coe
                 MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_mov_32
                 (coe
-                   MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_reg_24
-                   (coe MAlonzo.Code.Once.Target.X86Z45Z64.PhysReg.C_rax_10))
+                   MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_reg_24 (coe v0))
                 (coe
                    MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_imm_28
                    (coe
                       MAlonzo.Code.Once.Float.Word.d_round_58
-                      (coe MAlonzo.Code.Once.Spec.Float.Dyadic.d_binary64_52) (coe v1))))
+                      (coe MAlonzo.Code.Once.Spec.Float.Dyadic.d_binary64_52) (coe v2))))
              (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Target.X86-64.CodeGen.Primitives.compile-const-size
-d_compile'45'const'45'size_38 ::
+d_compile'45'const'45'size_42 ::
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Type.T_FitsInReg_24 -> Integer
-d_compile'45'const'45'size_38 ~v0 v1
-  = du_compile'45'const'45'size_38 v1
-du_compile'45'const'45'size_38 ::
+d_compile'45'const'45'size_42 ~v0 v1
+  = du_compile'45'const'45'size_42 v1
+du_compile'45'const'45'size_42 ::
   MAlonzo.Code.Once.Type.T_FitsInReg_24 -> Integer
-du_compile'45'const'45'size_38 v0
+du_compile'45'const'45'size_42 v0
   = coe seq (coe v0) (coe (1 :: Integer))
 -- Once.CCC.Target.X86-64.CodeGen.Primitives.compile-const-length
-d_compile'45'const'45'length_46 ::
+d_compile'45'const'45'length_52 ::
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
+  MAlonzo.Code.Once.Target.X86Z45Z64.PhysReg.T_Reg_8 ->
   MAlonzo.Code.Once.Type.T_FitsInReg_24 ->
   AgdaAny -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_compile'45'const'45'length_46 = erased
+d_compile'45'const'45'length_52 = erased

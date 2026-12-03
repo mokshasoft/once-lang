@@ -803,9 +803,9 @@ addr-step : ∀ (fs : FlatState) o {loc} → readReg (regs (floc fs)) Input1 ≡
             ≡ record fs { floc = record (floc fs) { regs = writeReg (regs (floc fs)) Output (SV-Ptr (offsetLoc loc o)) }
                         ; fpc = suc (fpc fs) }
 addr-step fs o {loc} e₁ g e₂ =
-  trans (cong (λ r → record fs { floc = exec-addr-at-resolved (block-size (falloc fs)) o (heap-gate (sv-as-loc r)) (floc fs) ; fpc = suc (fpc fs) }) e₁)
-    (trans (cong (λ m → record fs { floc = exec-addr-at-resolved (block-size (falloc fs)) o m (floc fs) ; fpc = suc (fpc fs) }) g)
-        (cong (λ q → record fs { floc = exec-addr-in-block q (offsetLoc loc o) (floc fs) ; fpc = suc (fpc fs) }) e₂))
+  trans (cong (λ r → record fs { floc = exec-addr-at-resolved Output (block-size (falloc fs)) o (heap-gate (sv-as-loc r)) (floc fs) ; fpc = suc (fpc fs) }) e₁)
+    (trans (cong (λ m → record fs { floc = exec-addr-at-resolved Output (block-size (falloc fs)) o m (floc fs) ; fpc = suc (fpc fs) }) g)
+        (cong (λ q → record fs { floc = exec-addr-in-block Output q (offsetLoc loc o) (floc fs) ; fpc = suc (fpc fs) }) e₂))
 
 -- ★ D443: every written heap word lies in its block, below the counter
 -- (so an address inside a cell the relation knows the words of is in it)

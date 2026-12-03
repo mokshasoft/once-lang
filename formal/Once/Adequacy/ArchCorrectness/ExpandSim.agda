@@ -75,8 +75,8 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
            (img      : ∀ n m → fetch P n ≡ just (instr-ctrl (c-label m)) → ImgL m)
            (jmp-lbl  : ∀ n m → fetch P n ≡ just (instr-ctrl (c-jmp m)) → ImgL m)
            (br-lbl   : ∀ n m → fetch P n ≡ just (instr-ctrl (c-branch-tag-zero m)) → ImgL m)
-           (no-lrec  : ∀ n k → fetch P n ≡ just (load-rec k) → ⊥)
-           (no-srec  : ∀ n k → fetch P n ≡ just (store-rec k) → ⊥)
+           (no-lrec  : ∀ n k r → fetch P n ≡ just (instr-load (s-word (p-rec k)) r) → ⊥)
+           (no-srec  : ∀ n k r → fetch P n ≡ just (instr-store r (p-rec k)) → ⊥)
            (em : Emitted P) (snd : Sound P start) where
     private
       module Ev = Once.CCC.Codegen.AllocExpandEvents {FS}
@@ -93,8 +93,8 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
                    , run-step-pc-pos P fs i r f , flat-wf-step i P fs wf , cl-step i P fs wf cl }
       ; g-em   = λ { {fs} {i} (r , _) f → frame-op-absurd P fs i (RunAt.run-em r) f }
       ; g-ns   = λ { {fs} {i} (r , ns , _) f b′ rsv′ e → ns (start-at-zero P (fpc fs) b′ rsv′ (RunAt.run-em r) (subst (λ j → fetch P (fpc fs) ≡ just j) e f)) }
-      ; g-nr   = λ { {fs} {i} _ f → (λ k e → no-lrec (fpc fs) k (subst (λ j → fetch P (fpc fs) ≡ just j) e f))
-                                   , (λ k e → no-srec (fpc fs) k (subst (λ j → fetch P (fpc fs) ≡ just j) e f)) }
+      ; g-nr   = λ { {fs} {i} _ f → (λ k r e → no-lrec (fpc fs) k r (subst (λ j → fetch P (fpc fs) ≡ just j) e f))
+                                   , (λ k r e → no-srec (fpc fs) k r (subst (λ j → fetch P (fpc fs) ≡ just j) e f)) }
       ; g-nf   = λ { {fs} {i} (r , _) h f → run-sound r ((h , f) ∷ []) }
       ; g-wf   = λ { (_ , _ , wf , _) → wf }
       ; g-cw   = λ { (_ , _ , _ , cl) → cl }

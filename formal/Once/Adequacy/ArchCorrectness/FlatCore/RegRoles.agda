@@ -40,6 +40,7 @@
 
 module Once.Adequacy.ArchCorrectness.FlatCore.RegRoles where
 
+open import Once.CCC.Machine.SMCore using (AbstractReg; Output; Input1)
 
 data Role : Set where
   -- the flat machine's own three
@@ -50,6 +51,11 @@ data Role : Set where
   role-out     : Role
   role-in1     : Role
 
+-- D527: the role an abstract register plays (the moves are generic in it)
+role-of : AbstractReg → Role
+role-of Output = role-out
+role-of Input1 = role-in1
+
 record RegRoles (Reg : Set) : Set where
   field
     reg-of : Role → Reg
@@ -59,3 +65,7 @@ record RegRoles (Reg : Set) : Set where
   heap-reg    = reg-of role-heap
   out-reg     = reg-of role-out
   in1-reg     = reg-of role-in1
+
+  -- the machine register an abstract one lives in
+  areg : AbstractReg → Reg
+  areg r = reg-of (role-of r)

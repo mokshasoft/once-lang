@@ -121,26 +121,14 @@ data IV : AbstractInstr → Set where
 ivView : ∀ i → IV i
 ivView (instr-ctrl c)           = iv-ctrl c
 ivView (instr-room k)           = iv-room k
-ivView mov-to-output            = iv-other refl refl refl refl
-ivView mov-to-input             = iv-other refl refl refl refl
-ivView (load-from-slot _)       = iv-other refl refl refl refl
-ivView (store-at-slot _)        = iv-other refl refl refl refl
-ivView (lea-slot _)             = iv-other refl refl refl refl
-ivView (restore-input _)        = iv-other refl refl refl refl
+ivView (instr-load _ _)         = iv-other refl refl refl refl
+ivView (instr-store _ _)        = iv-other refl refl refl refl
 ivView instr-call-closure       = iv-other refl refl refl refl
 ivView (instr-sigop _)          = iv-other refl refl refl refl
-ivView (instr-load-const _ _)   = iv-other refl refl refl refl
-ivView (instr-load-code-addr _) = iv-other refl refl refl refl
 ivView instr-save-closure-reg   = iv-other refl refl refl refl
-ivView (instr-load-tag-lit _)   = iv-other refl refl refl refl
 ivView (instr-alloc-heap _)     = iv-other refl refl refl refl
 ivView (instr-reg-op _)         = iv-other refl refl refl refl
 ivView (instr-free-heap _)      = iv-other refl refl refl refl
-ivView (load-at _)              = iv-other refl refl refl refl
-ivView (store-at _)             = iv-other refl refl refl refl
-ivView (addr-at _)              = iv-other refl refl refl refl
-ivView (load-rec _)             = iv-other refl refl refl refl
-ivView (store-rec _)            = iv-other refl refl refl refl
 
 -- what names a label is no check
 names-nr : ∀ x {l} → names x ≡ just l → room? x ≡ false

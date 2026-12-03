@@ -145,7 +145,6 @@ heap-gate-below n (just (AtDynamic hl)) b = b
 heap-gate-below n (just (AtStack f j))  b = tt
 heap-gate-below n nothing               b = b
 
-
 -- Same block ⇒ same ref-id, so offsets stay below.
 sucLoc-below : ∀ (n : ℕ) (loc : ValueLocation FS) → loc-below n loc → loc-below n (sucLoc loc)
 sucLoc-below n (AtDynamic (heap-loc r o)) b = b
@@ -303,14 +302,12 @@ wf-load-resolved : ∀ {n ls} (dst : AbstractReg) (mloc : Maybe (ValueLocation F
 wf-load-resolved dst (just loc) wf _ = wf-load-value dst (readLoc _ loc) wf (readLoc-below loc wf)
 wf-load-resolved dst nothing    wf _ = wf-fault wf
 
-
 wf-store-resolved : ∀ {n ls} (mloc : Maybe (ValueLocation FS)) (v : StoredValue FS)
                   → StoreWF n ls → mloc-below (n) mloc
                   → sv-below (n) v
                   → StoreWF n (exec-store-via-resolved mloc v ls)
 wf-store-resolved (just loc) v wf b bv = wf-write-loc loc v wf b bv
 wf-store-resolved nothing    v wf _ _  = wf-fault wf
-
 
 -- Plan 0.123 B.4 R1: the offset forms (same block ⇒ same ref-id).
 wf-load-at-resolved : ∀ {n ls} (k : ℕ) (dst : AbstractReg) (mloc : Maybe (ValueLocation FS))
@@ -334,19 +331,18 @@ wf-store-at-resolved {n} {ls} bs k (just loc) v wf b bv =
   wf-store-in-block (in-block? bs (offsetLoc loc k)) (offsetLoc loc k) v wf (offsetLoc-below n loc k b) bv
 wf-store-at-resolved bs k nothing v wf _ _ = wf-fault wf
 
-wf-addr-in-block : ∀ {n ls} (ok : Bool) (loc : ValueLocation FS)
+wf-addr-in-block : ∀ {n ls} (dst : AbstractReg) (ok : Bool) (loc : ValueLocation FS)
                  → StoreWF n ls → loc-below n loc
-                 → StoreWF n (exec-addr-in-block ok loc ls)
-wf-addr-in-block true  loc wf b = wf-write-reg Output (SV-Ptr loc) wf b
-wf-addr-in-block false loc wf _ = wf-fault wf
+                 → StoreWF n (exec-addr-in-block dst ok loc ls)
+wf-addr-in-block dst true  loc wf b = wf-write-reg dst (SV-Ptr loc) wf b
+wf-addr-in-block dst false loc wf _ = wf-fault wf
 
-wf-addr-at-resolved : ∀ {n ls} (bs : ℕ → ℕ) (k : ℕ) (mloc : Maybe (ValueLocation FS))
+wf-addr-at-resolved : ∀ {n ls} (dst : AbstractReg) (bs : ℕ → ℕ) (k : ℕ) (mloc : Maybe (ValueLocation FS))
                     → StoreWF n ls → mloc-below (n) mloc
-                    → StoreWF n (exec-addr-at-resolved bs k mloc ls)
-wf-addr-at-resolved {n} bs k (just loc) wf b =
-  wf-addr-in-block (in-block? bs (offsetLoc loc k)) (offsetLoc loc k) wf (offsetLoc-below n loc k b)
-wf-addr-at-resolved bs k nothing wf _ = wf-fault wf
-
+                    → StoreWF n (exec-addr-at-resolved dst bs k mloc ls)
+wf-addr-at-resolved {n} dst bs k (just loc) wf b =
+  wf-addr-in-block dst (in-block? bs (offsetLoc loc k)) (offsetLoc loc k) wf (offsetLoc-below n loc k b)
+wf-addr-at-resolved dst bs k nothing wf _ = wf-fault wf
 
 -- load-from-slot / restore-input share this shape (they also thread `alloc`).
 wf-slot-load : ∀ {n ls} (dst : AbstractReg) (mv : Maybe (StoredValue FS))
@@ -577,57 +573,56 @@ lit-word fits-int   z = WidthLaws.fromℤ-in-range (8 Data.Nat.* FrameSemantics.
   where import Data.Nat
 lit-word fits-float d = tt
 
+-- D527: a load or a store keeps the store well-formed, by its operand and
+-- whichever registers it uses
+wf-src : ∀ (src : Src) (r : AbstractReg) (ls : LocState FS) (alloc : AllocState {FS})
+       → StoreWF (next-heap-ref alloc) ls → StoreWF (next-heap-ref alloc) (load-src src r ls alloc)
+wf-src (s-reg r′) r ls alloc wf = wf-write-reg r (readReg (regs ls) r′) wf (wf-regs wf r′)
+wf-src (s-word (p-slot k)) r ls alloc wf =
+  wf-slot-load r (readLoc ls (AtStack (current-frame alloc) k)) wf (readLoc-below (AtStack (current-frame alloc) k) wf)
+wf-src (s-word (p-at r′ k)) r ls alloc wf =
+  wf-load-at-resolved k r (frame-gate alloc k (sv-as-loc (readReg (regs ls) r′))) wf
+    (gate-below (next-heap-ref alloc) alloc k (sv-as-loc (readReg (regs ls) r′)) (sv-as-loc-below (next-heap-ref alloc) (readReg (regs ls) r′) (wf-regs wf r′)))
+wf-src (s-word (p-rec k)) r ls alloc wf = wf-load-resolved r (rec-gate alloc k) wf (rec-below (next-heap-ref alloc) k)
+wf-src (s-addr-slot k) r ls alloc wf = wf-write-reg r (SV-Ptr (AtStack (current-frame alloc) k)) wf tt
+wf-src (s-addr-at r′ k) r ls alloc wf =
+  wf-addr-at-resolved r (AllocState.block-size alloc) k (heap-gate (sv-as-loc (readReg (regs ls) r′))) wf
+    (heap-gate-below (next-heap-ref alloc) (sv-as-loc (readReg (regs ls) r′)) (sv-as-loc-below (next-heap-ref alloc) (readReg (regs ls) r′) (wf-regs wf r′)))
+wf-src (s-tag n) r ls alloc wf = wf-write-reg r (SV-Tag n) wf tt
+-- D113: `exec-abstract` MATERIALISES the literal (`lit-value`), so the cell
+-- holds the target's representation, not the payload. Mirrors the machine.
+wf-src (s-const p v) r ls alloc wf = wf-write-reg r (SV-Lit p (lit-value p v)) wf (lit-word p v)
+wf-src (s-code ℓ) r ls alloc wf = wf-write-reg r (SV-Code ℓ) wf tt
+
+wf-place : ∀ (r : AbstractReg) (pl : Place) (ls : LocState FS) (alloc : AllocState {FS})
+         → StoreWF (next-heap-ref alloc) ls → StoreWF (next-heap-ref alloc) (store-place r pl ls alloc)
+wf-place r (p-slot k) ls alloc wf =
+  wf-write-loc (AtStack (current-frame alloc) k) (readReg (regs ls) r) wf tt (wf-regs wf r)
+wf-place r (p-at r′ k) ls alloc wf =
+  wf-store-at-resolved (live-size alloc) k (frame-gate alloc k (sv-as-loc (readReg (regs ls) r′))) (readReg (regs ls) r) wf
+    (gate-below (next-heap-ref alloc) alloc k (sv-as-loc (readReg (regs ls) r′)) (sv-as-loc-below (next-heap-ref alloc) (readReg (regs ls) r′) (wf-regs wf r′))) (wf-regs wf r)
+wf-place r (p-rec k) ls alloc wf =
+  wf-store-resolved (rec-gate alloc k) (readReg (regs ls) r) wf (rec-below (next-heap-ref alloc) k) (wf-regs wf r)
+
 mutual
   wf-abstract : ∀ (i : AbstractInstr) (ls : LocState FS) (alloc : AllocState {FS})
               → StoreWF (next-heap-ref alloc) ls → Preserves ls alloc (exec-abstract i ls alloc)
-  wf-abstract mov-to-output ls alloc wf =
-    wf-write-reg Output (readReg (regs ls) Input1) wf (wf-regs wf Input1) , ≤-refl
-  wf-abstract mov-to-input ls alloc wf =
-    wf-write-reg Input1 (readReg (regs ls) Output) wf (wf-regs wf Output) , ≤-refl
-  wf-abstract (load-from-slot slot) ls alloc wf =
-    wf-slot-load-out (readLoc ls (AtStack (current-frame alloc) slot)) ls alloc wf
-      (readLoc-below (AtStack (current-frame alloc) slot) wf)
-  wf-abstract (store-at-slot slot) ls alloc wf =
-    wf-write-loc (AtStack (current-frame alloc) slot) (readReg (regs ls) Output) wf tt
-      (wf-regs wf Output) , ≤-refl
-  wf-abstract (lea-slot slot) ls alloc wf =
-    wf-write-reg Output (SV-Ptr (AtStack (current-frame alloc) slot)) wf tt , ≤-refl
-  wf-abstract (restore-input slot) ls alloc wf =
-    wf-slot-load-in1 (readLoc ls (AtStack (current-frame alloc) slot)) ls alloc wf
-      (readLoc-below (AtStack (current-frame alloc) slot) wf)
   -- Plan 0.63: the frame ops no longer touch the LocState at all (the
   -- `stackSlot` mirror is gone), so these are the identity on the store.
   -- D470: a free clears its block's cells — an empty cell points nowhere and is fresh
+  wf-abstract (instr-load src r) ls alloc wf = wf-src src r ls alloc wf , ≤-refl
+  wf-abstract (instr-store r pl) ls alloc wf = wf-place r pl ls alloc wf , ≤-refl
   wf-abstract (instr-free-heap n) ls alloc wf =
     record { wf-regs  = wf-regs wf
            ; wf-heap  = λ hl → freeMem-keeps (svm-below (next-heap-ref alloc)) (readReg (regs ls) Input1) (heapMem ls) hl tt (wf-heap wf hl)
            ; wf-stack = wf-stack wf
            ; wf-fresh = λ hl le → freeMem-keeps (λ m → m ≡ nothing) (readReg (regs ls) Input1) (heapMem ls) hl refl (wf-fresh wf hl le) } , ≤-refl
   wf-abstract (instr-room n) ls alloc wf = wf , ≤-refl
-  wf-abstract (load-at k) ls alloc wf =
-    wf-load-at-resolved k Output (frame-gate alloc k (sv-as-loc (readReg (regs ls) Input1))) wf
-      (gate-below (next-heap-ref alloc) alloc k (sv-as-loc (readReg (regs ls) Input1)) (sv-as-loc-below (next-heap-ref alloc) (readReg (regs ls) Input1) (wf-regs wf Input1))) , ≤-refl
-  wf-abstract (store-at k) ls alloc wf =
-    wf-store-at-resolved (live-size alloc) k (frame-gate alloc k (sv-as-loc (readReg (regs ls) Input1))) (readReg (regs ls) Output) wf
-      (gate-below (next-heap-ref alloc) alloc k (sv-as-loc (readReg (regs ls) Input1)) (sv-as-loc-below (next-heap-ref alloc) (readReg (regs ls) Input1) (wf-regs wf Input1))) (wf-regs wf Output) , ≤-refl
-  wf-abstract (addr-at k) ls alloc wf =
-    wf-addr-at-resolved (AllocState.block-size alloc) k (heap-gate (sv-as-loc (readReg (regs ls) Input1))) wf
-      (heap-gate-below (next-heap-ref alloc) (sv-as-loc (readReg (regs ls) Input1)) (sv-as-loc-below (next-heap-ref alloc) (readReg (regs ls) Input1) (wf-regs wf Input1))) , ≤-refl
-  wf-abstract (load-rec k) ls alloc wf =
-    wf-load-resolved Output (rec-gate alloc k) wf (rec-below (next-heap-ref alloc) k) , ≤-refl
-  wf-abstract (store-rec k) ls alloc wf =
-    wf-store-resolved (rec-gate alloc k) (readReg (regs ls) Output) wf (rec-below (next-heap-ref alloc) k) (wf-regs wf Output) , ≤-refl
   wf-abstract instr-call-closure ls alloc wf = wf , ≤-refl
   wf-abstract (instr-sigop si) ls alloc wf =
     wf-write-reg-halt-on Output (exec-sigop-output si ls) (exec-sigop-halts si ls ∨ not (sigop-gate alloc si ls)) (exec-sigop-faults si ls ∨ (not (sigop-gate alloc si ls) ∨ LocState.faulted ls)) (ev-log ls ++ sigop-events si ls) wf
       (wf-sigop-store si wf) (sigop-output-below (next-heap-ref alloc) si ls wf) , ≤-refl
-  -- D113: `exec-abstract` MATERIALISES the literal (`lit-value`), so the cell
-  -- holds the target's representation, not the payload. Mirrors the machine.
-  wf-abstract (instr-load-const p v) ls alloc wf =
-    wf-write-reg Output (SV-Lit p (lit-value p v)) wf (lit-word p v) , ≤-refl
-  wf-abstract (instr-load-code-addr n) ls alloc wf = wf-write-reg Output (SV-Code n) wf tt , ≤-refl
   wf-abstract instr-save-closure-reg ls alloc wf = wf , ≤-refl
-  wf-abstract (instr-load-tag-lit n) ls alloc wf = wf-write-reg Output (SV-Tag n) wf tt , ≤-refl
   -- THE ALLOCATION: the fresh block is handed out (its ref is the OLD frontier,
   -- so it is below the NEW one), and every pre-existing value stays below by
   -- monotonicity. `wf-fresh` shrinks to the cells beyond the new frontier.
@@ -656,7 +651,6 @@ mutual
         rest = wf-trace is (proj₁ (exec-abstract i ls alloc)) (proj₂ (exec-abstract i ls alloc))
                         (proj₁ step)
     in proj₁ rest , ≤-trans (proj₂ step) (proj₂ rest)
-
 
 ------------------------------------------------------------------------
 -- Lifted to the FLAT machine: the same invariant, indexed by a FlatState.
@@ -804,6 +798,8 @@ cl-step : ∀ (i : AbstractInstr) (prog : AbstractTrace) (fs : FlatState) → Fl
         → sv-below (next-heap-ref (falloc fs)) (fclosure fs)
         → sv-below (next-heap-ref (falloc (flat-exec-instr i prog fs)))
                    (fclosure (flat-exec-instr i prog fs))
+cl-step (instr-load src r) prog fs wf b = cl-slot (instr-load src r) fs wf b
+cl-step (instr-store r pl) prog fs wf b = cl-slot (instr-store r pl) fs wf b
 cl-step (instr-ctrl (c-label m))               prog fs wf b = b
 cl-step (instr-ctrl (c-entry m bb))            prog fs wf b = b
 cl-step (instr-ctrl (c-start bb rsv))            prog fs wf b = b
@@ -816,30 +812,18 @@ cl-step (instr-ctrl (c-branch-tag-zero m))     prog fs wf b =
 cl-step instr-call-closure                     prog fs wf b = cl-call prog fs b
 -- the ONE writer: the register takes `Input1`, whose bound is `wf-regs`
 cl-step instr-save-closure-reg                 prog fs wf b = wf-regs wf Input1
-cl-step mov-to-output            prog fs wf b = sv-mono (fclosure fs) (proj₂ (wf-abstract mov-to-output (floc fs) (falloc fs) wf)) b
-cl-step mov-to-input             prog fs wf b = sv-mono (fclosure fs) (proj₂ (wf-abstract mov-to-input (floc fs) (falloc fs) wf)) b
-cl-step (load-from-slot k)       prog fs wf b = cl-slot (load-from-slot k) fs wf b
-cl-step (store-at-slot k)        prog fs wf b = cl-slot (store-at-slot k) fs wf b
-cl-step (load-rec k)             prog fs wf b = sv-mono (fclosure fs) (proj₂ (wf-abstract (load-rec k) (floc fs) (falloc fs) wf)) b
-cl-step (store-rec k)            prog fs wf b = sv-mono (fclosure fs) (proj₂ (wf-abstract (store-rec k) (floc fs) (falloc fs) wf)) b
-cl-step (lea-slot k)             prog fs wf b = cl-slot (lea-slot k) fs wf b
-cl-step (restore-input k)        prog fs wf b = cl-slot (restore-input k) fs wf b
 cl-step (instr-sigop si)         prog fs wf b = sv-mono (fclosure fs) (proj₂ (wf-abstract (instr-sigop si) (floc fs) (falloc fs) wf)) b
-cl-step (instr-load-const p v)   prog fs wf b = sv-mono (fclosure fs) (proj₂ (wf-abstract (instr-load-const p v) (floc fs) (falloc fs) wf)) b
-cl-step (instr-load-code-addr k) prog fs wf b = sv-mono (fclosure fs) (proj₂ (wf-abstract (instr-load-code-addr k) (floc fs) (falloc fs) wf)) b
-cl-step (instr-load-tag-lit k)   prog fs wf b = sv-mono (fclosure fs) (proj₂ (wf-abstract (instr-load-tag-lit k) (floc fs) (falloc fs) wf)) b
 cl-step (instr-alloc-heap k)     prog fs wf b = sv-mono (fclosure fs) (proj₂ (wf-abstract (instr-alloc-heap k) (floc fs) (falloc fs) wf)) b
 cl-step (instr-reg-op out-nz)    prog fs wf b = cl-nz (readReg (regs (floc fs)) Output) fs wf b
 cl-step (instr-free-heap n)      prog fs wf b = cl-slot (instr-free-heap n) fs wf b
 cl-step (instr-room n)           prog fs wf b = sv-mono (fclosure fs) (proj₂ (wf-abstract (instr-room n) (floc fs) (falloc fs) wf)) b
-cl-step (load-at n)           prog fs wf b = sv-mono (fclosure fs) (proj₂ (wf-abstract (load-at n) (floc fs) (falloc fs) wf)) b
-cl-step (store-at n)           prog fs wf b = sv-mono (fclosure fs) (proj₂ (wf-abstract (store-at n) (floc fs) (falloc fs) wf)) b
-cl-step (addr-at n)           prog fs wf b = sv-mono (fclosure fs) (proj₂ (wf-abstract (addr-at n) (floc fs) (falloc fs) wf)) b
 
 -- ONE flat step preserves store well-formedness. Control flow only moves the
 -- pc (or halts); everything else is `exec-abstract`, i.e. `wf-abstract`.
 flat-wf-step : ∀ (i : AbstractInstr) (prog : AbstractTrace) (fs : FlatState)
              → FlatWF fs → FlatWF (flat-exec-instr i prog fs)
+flat-wf-step (instr-load src r) prog fs wf = wf-slot (instr-load src r) fs wf
+flat-wf-step (instr-store r pl) prog fs wf = wf-slot (instr-store r pl) fs wf
 flat-wf-step (instr-ctrl (c-label m))               prog fs wf = wf
 flat-wf-step (instr-ctrl (c-entry m b))             prog fs wf = wf-thunk b fs wf
 flat-wf-step (instr-ctrl (c-start b rsv))             prog fs wf = wf-thunk b fs wf
@@ -849,16 +833,6 @@ flat-wf-step (instr-ctrl (c-ret b))                 prog fs wf = wf-ret b (fret 
 flat-wf-step (instr-ctrl (c-jmp m))                 prog fs wf = wf-jump (find-label prog m) fs wf
 flat-wf-step (instr-ctrl (c-branch-tag-zero m))     prog fs wf =
   wf-test (tag-test (flat-read-tag (falloc fs) (floc fs))) m prog fs wf
--- The straight-line cases are ENUMERATED (a catch-all would not reduce
--- `flat-exec-instr`'s own catch-all in the case tree); each is `wf-abstract`.
-flat-wf-step mov-to-output            prog fs wf = proj₁ (wf-abstract mov-to-output (floc fs) (falloc fs) wf)
-flat-wf-step mov-to-input             prog fs wf = proj₁ (wf-abstract mov-to-input (floc fs) (falloc fs) wf)
-flat-wf-step (load-from-slot k)       prog fs wf = wf-slot (load-from-slot k) fs wf
-flat-wf-step (store-at-slot k)        prog fs wf = wf-slot (store-at-slot k) fs wf
-flat-wf-step (load-rec k)             prog fs wf = proj₁ (wf-abstract (load-rec k) (floc fs) (falloc fs) wf)
-flat-wf-step (store-rec k)            prog fs wf = proj₁ (wf-abstract (store-rec k) (floc fs) (falloc fs) wf)
-flat-wf-step (lea-slot k)             prog fs wf = wf-slot (lea-slot k) fs wf
-flat-wf-step (restore-input k)        prog fs wf = wf-slot (restore-input k) fs wf
 -- Plan 0.61: the flat machine MOVES THE FRAME on dealloc-stack / pop-frame.
 -- `StoreWF` is indexed by the allocation FRONTIER and quantifies over ALL
 -- frames, so the move is invisible to it — only the frontier term has to be
@@ -866,14 +840,8 @@ flat-wf-step (restore-input k)        prog fs wf = wf-slot (restore-input k) fs 
 -- alloc-stack / push-frame need nothing).
 flat-wf-step instr-call-closure       prog fs wf = wf-call prog fs wf
 flat-wf-step (instr-sigop si)         prog fs wf = proj₁ (wf-abstract (instr-sigop si) (floc fs) (falloc fs) wf)
-flat-wf-step (instr-load-const p v)   prog fs wf = proj₁ (wf-abstract (instr-load-const p v) (floc fs) (falloc fs) wf)
-flat-wf-step (instr-load-code-addr k) prog fs wf = proj₁ (wf-abstract (instr-load-code-addr k) (floc fs) (falloc fs) wf)
 flat-wf-step instr-save-closure-reg   prog fs wf = proj₁ (wf-abstract instr-save-closure-reg (floc fs) (falloc fs) wf)
-flat-wf-step (instr-load-tag-lit k)   prog fs wf = proj₁ (wf-abstract (instr-load-tag-lit k) (floc fs) (falloc fs) wf)
 flat-wf-step (instr-alloc-heap k)     prog fs wf = proj₁ (wf-abstract (instr-alloc-heap k) (floc fs) (falloc fs) wf)
 flat-wf-step (instr-reg-op out-nz)    prog fs wf = wf-nz (readReg (regs (floc fs)) Output) fs wf
 flat-wf-step (instr-free-heap n)      prog fs wf = wf-slot (instr-free-heap n) fs wf
 flat-wf-step (instr-room n)           prog fs wf = proj₁ (wf-abstract (instr-room n) (floc fs) (falloc fs) wf)
-flat-wf-step (load-at n)           prog fs wf = proj₁ (wf-abstract (load-at n) (floc fs) (falloc fs) wf)
-flat-wf-step (store-at n)           prog fs wf = proj₁ (wf-abstract (store-at n) (floc fs) (falloc fs) wf)
-flat-wf-step (addr-at n)           prog fs wf = proj₁ (wf-abstract (addr-at n) (floc fs) (falloc fs) wf)

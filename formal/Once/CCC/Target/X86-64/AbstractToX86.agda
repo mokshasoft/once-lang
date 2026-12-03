@@ -27,8 +27,8 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong)
 
 -- Import X86 syntax
 open import Once.CCC.Target.X86-64.Syntax
-  using (base; base+disp; rip+label; rip+sym; reg; mem; imm; mov; lea; add; sub; sbb; cmp; push; pop; call; call-l; call-sym; ret; jmp; je; label; jbe-fwd; local-1; jbe-fwd2; local-2; Program; slot-size; slots)
-open import Once.Target.X86-64.PhysReg using (rax; rdi; rsp; r15; rbp; r12; r11)
+  using (Operand; base; base+disp; rip+label; rip+sym; reg; mem; imm; mov; lea; add; sub; sbb; cmp; push; pop; call; call-l; call-sym; ret; jmp; je; label; jbe-fwd; local-1; jbe-fwd2; local-2; Program; slot-size; slots)
+open import Once.Target.X86-64.PhysReg using (Reg; rax; rdi; rsp; r15; rbp; r12; r11)
 
 -- Import AbstractInstr from SMCore
 open import Once.CCC.Machine.SMCore
@@ -104,56 +104,33 @@ room-code : ℕ → ℕ → Program
 room-code h zero        = heap-code h
 room-code h s@(suc _)   = lower-code h s ++ heap-code h
 
+-- D527: the roles' registers (SysV: the argument in rdi, the result in rax)
+reg-for : AbstractReg → Reg
+reg-for Input1 = rdi
+reg-for Output = rax
+
+-- a place's memory operand. Plan 0.2.4.5 D1 (frameless): a slot is
+-- %rsp-relative, private to its function's frame; a flat value's word k is at
+-- 8k from its pointer (plan 0.123 B.4); the allocator record's word k at the
+-- program's record symbol plus 8k (D470/D472).
+place-of : Place → Operand
+place-of (p-slot k)  = mem (base+disp rsp (slot-to-disp k))
+place-of (p-at r k)  = mem (base+disp (reg-for r) (slot-to-disp k))
+place-of (p-rec k)   = mem (rip+sym alloc-record-symbol (slot-to-disp k))
+
 compile-abstract : AbstractInstr → Program
 
--- mov-to-output: Output := Input1
--- x86: mov rax, rdi
-compile-abstract mov-to-output =
-  mov (reg rax) (reg rdi) ∷ []
-
--- mov-to-input: Input1 := Output (compose bridge)
--- x86: mov rdi, rax
-compile-abstract mov-to-input =
-  mov (reg rdi) (reg rax) ∷ []
-
--- load-indirect: Output := *Input1
--- x86: mov rax, [rdi]
-
--- load-indirect-suc: Output := *(sucLoc Input1)
--- x86: mov rax, [rdi + 8]
-
--- load-from-slot: Output := stack[slot]
--- x86: mov rax, [rsp + slot*8]
--- Plan 0.2.4.5 D1 (frameless): all slot accesses are %rsp-relative.
--- Each compiled IR function shifts %rsp by its own stack-budget at
--- entry (sub) and back at exit (add), so slot offsets are private to
--- that function's frame. %rbp is no longer used.
-compile-abstract (load-from-slot n) =
-  mov (reg rax) (mem (base+disp rsp (slot-to-disp n))) ∷ []
-
--- store-at-slot: stack[slot] := Output
--- x86: mov [rsp + slot*8], rax
-compile-abstract (store-at-slot n) =
-  mov (mem (base+disp rsp (slot-to-disp n))) (reg rax) ∷ []
-
--- store-indirect: *Input1 := Output
--- x86: mov [rdi], rax
-
--- store-indirect-suc: *(sucLoc Input1) := Output
--- x86: mov [rdi + 8], rax
-
--- lea-slot: Output := &stack[slot]
--- x86: lea rax, [rsp + slot*8]
-compile-abstract (lea-slot n) =
-  lea rax (base+disp rsp (slot-to-disp n)) ∷ []
-
--- restore-input: Input1 := stack[slot]
--- x86: mov rdi, [rsp + slot*8]
-compile-abstract (restore-input n) =
-  mov (reg rdi) (mem (base+disp rsp (slot-to-disp n))) ∷ []
-
--- instr-alloc-stack: allocate N slots on stack
--- x86: sub rsp, N*8
+-- D527: a load is one `mov` or `lea` into the register, a store one `mov` from it.
+-- A literal is an immediate (gas promotes a wide `movq $big` to `movabs`), a tag
+-- a small immediate, a closure body's address RIP-relative (plan 0.2.4.2).
+compile-abstract (instr-load (s-reg r′) r)       = mov (reg (reg-for r)) (reg (reg-for r′)) ∷ []
+compile-abstract (instr-load (s-word p) r)       = mov (reg (reg-for r)) (place-of p) ∷ []
+compile-abstract (instr-load (s-addr-slot k) r)  = lea (reg-for r) (base+disp rsp (slot-to-disp k)) ∷ []
+compile-abstract (instr-load (s-addr-at r′ k) r) = lea (reg-for r) (base+disp (reg-for r′) (slot-to-disp k)) ∷ []
+compile-abstract (instr-load (s-tag n) r)        = mov (reg (reg-for r)) (imm n) ∷ []
+compile-abstract (instr-load (s-const p v) r)    = CompileX86-64.compile-const (reg-for r) p v
+compile-abstract (instr-load (s-code ℓ) r)       = lea (reg-for r) (rip+label ℓ) ∷ []
+compile-abstract (instr-store r p)               = mov (place-of p) (reg (reg-for r)) ∷ []
 
 -- instr-alloc-heap: bump-allocator implementation.
 -- Plan 0.14: r15 holds the heap top pointer (initialized by the runtime
@@ -207,23 +184,6 @@ compile-abstract instr-call-closure =
 -- instr-free-heap: no code yet (plan 0.123 M2: the bump allocator never
 -- reuses a block; the free-list and pop code come with M3)
 compile-abstract (instr-free-heap n) = []
--- D470/D472: the allocator record's word k, at the program's record symbol plus 8k
--- load-rec k:  Output := record[k]      x86: mov rax, [once_alloc_record + 8k]
--- store-rec k: record[k] := Output      x86: mov [once_alloc_record + 8k], rax
-compile-abstract (load-rec n) =
-  mov (reg rax) (mem (rip+sym alloc-record-symbol (slot-to-disp n))) ∷ []
-compile-abstract (store-rec n) =
-  mov (mem (rip+sym alloc-record-symbol (slot-to-disp n))) (reg rax) ∷ []
--- plan 0.123 B.4 α: a flat value's word k, by its offset from Input1.
--- load-at k:  Output := *(Input1 + k)      x86: mov rax, [rdi + 8k]
--- store-at k: *(Input1 + k) := Output      x86: mov [rdi + 8k], rax
--- addr-at k:  Output := Input1 + k         x86: lea rax, [rdi + 8k]
-compile-abstract (load-at n) =
-  mov (reg rax) (mem (base+disp rdi (slot-to-disp n))) ∷ []
-compile-abstract (store-at n) =
-  mov (mem (base+disp rdi (slot-to-disp n))) (reg rax) ∷ []
-compile-abstract (addr-at n) =
-  lea rax (base+disp rdi (slot-to-disp n)) ∷ []
 -- instr-room k (plan 0.123 A.4): the next k words fit iff the frontier plus
 -- them is at or below the stack pointer; if not, call the Host's `once_exhausted`,
 -- which ends the run. r11 is no role's, and `jbe 1f` skips the call.
@@ -240,30 +200,12 @@ compile-abstract (instr-room r) = room-code (Room.room-h r) (Room.room-s r)
 compile-abstract (instr-sigop si) =
   CompileX86-64.compile-sigOp (SigOpInfo.name si)
 
--- Plan 0.11: const literal codegen (per-primitive immediate load).
--- Delegates to the per-primitive helper in CodeGen/Compile.
-compile-abstract (instr-load-const p v) =
-  CompileX86-64.compile-const p v
-
--- Plan 0.2.4.2 Phase A: load closure-body label address into rax.
--- `lea .L_thunk_<n>(%rip), %rax` — RIP-relative load of the body's
--- absolute address. The body label is emitted by per-function
--- codegen (Phase B + C) inside the same parent function symbol.
-compile-abstract (instr-load-code-addr n) =
-  lea rax (rip+label n) ∷ []
-
 -- Plan 0.2.4.2 Phase D follow-up: save Input1 register to the
 -- closure register. On x86-64 SysV: rdi holds the apply argument
 -- (Input1), r12 is reserved as the closure pointer for the indirect
 -- call `call *0x8(%r12)`.
 compile-abstract instr-save-closure-reg =
   mov (reg r12) (reg rdi) ∷ []
-
--- Plan 0.13.1 Phase 1: tag literal — write SV-Tag n to Output (rax).
--- x86: mov $n, %rax (loads the small natural-number tag into rax as
--- an immediate; the StoredValue's SV-Tag wrapper is type-level only).
-compile-abstract (instr-load-tag-lit n) =
-  mov (reg rax) (imm n) ∷ []
 
 -- Plan 0.29 (M5): register ops (plan 0.135: `out-nz` is the one op left).
 -- plan 0.108: `out-nz` (Output := Output ≠ 0), branch-free: CF := (rax <u 1),

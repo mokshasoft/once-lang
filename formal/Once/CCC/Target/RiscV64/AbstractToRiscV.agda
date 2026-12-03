@@ -51,7 +51,7 @@ module IntW = OnceWord.Width 64
   using (fromℤ; modulus)
 open import Once.CCC.Target.RiscV64.Syntax
   using (ld; sd; sub; sltu; addi; li; lla; lla-sym; mv; beq; jal; jalr; j; ret; call-sym; bgeu-fwd; local-1; bgeu-fwd2; local-2; label; Program; slot-size; slots)
-open import Once.Target.RiscV64.PhysReg using (a0; t0; sp; s2; fp; t1; s1; ra; t2; zero)
+open import Once.Target.RiscV64.PhysReg using (Reg; a0; t0; sp; s2; fp; t1; s1; ra; t2; zero)
 open import Once.CCC.Label using (once; callee; e-fn)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.SigOp.Info using (SigOpInfo)
@@ -59,7 +59,7 @@ open import Once.Type using (fits-int; fits-float)
 
 -- Import AbstractInstr from SMCore
 open import Once.CCC.Machine.SMCore
-  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; mov-to-output; mov-to-input; load-from-slot; store-at-slot; lea-slot; restore-input; instr-alloc-heap; instr-call-closure; instr-sigop; instr-load-const; instr-load-code-addr; instr-save-closure-reg; instr-load-tag-lit; instr-reg-op; instr-free-heap; instr-room; load-at; store-at; addr-at; load-rec; store-rec; instr-ctrl; out-nz; c-label; c-jmp; c-branch-tag-zero; c-ret; c-entry; c-call-fn; c-start; c-leave)
+  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; AbstractReg; Input1; Output; Place; p-slot; p-at; p-rec; Src; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code; instr-load; instr-store; instr-alloc-heap; instr-call-closure; instr-sigop; instr-save-closure-reg; instr-reg-op; instr-free-heap; instr-room; instr-ctrl; out-nz; c-label; c-jmp; c-branch-tag-zero; c-ret; c-entry; c-call-fn; c-start; c-leave)
 open import Once.CCC.Machine.Locations using (Slot)
 
 ------------------------------------------------------------------------
@@ -191,58 +191,44 @@ start-tail b rsv =
   sd t2 t1 0 ∷ []
   where import Data.Integer
 
+-- D527: the roles' registers (the argument in t0, the result in a0)
+reg-for : AbstractReg → Reg
+reg-for Input1 = t0
+reg-for Output = a0
+
+-- a place's word as base register and offset, after the setup it needs: a slot
+-- is sp-relative; a flat value's word k is at 8k from its pointer (plan 0.123
+-- B.4; beyond the 12-bit immediate the assembler adds first, as for slots); the
+-- allocator record's word k is at 8k from the record symbol, whose address t1
+-- (no role's) holds (D470/D472; 8k < 512 fits the immediate).
+place-setup : Place → Program
+place-setup (p-slot _)  = []
+place-setup (p-at _ _)  = []
+place-setup (p-rec _)   = lla-sym t1 alloc-record-symbol ∷ []
+
+place-base : Place → Reg
+place-base (p-slot _)  = sp
+place-base (p-at r _)  = reg-for r
+place-base (p-rec _)   = t1
+
+place-off : Place → ℕ
+place-off (p-slot k)  = slot-to-disp k
+place-off (p-at _ k)  = slot-to-disp k
+place-off (p-rec k)   = slot-to-disp k
+
 compile-abstract : AbstractInstr → Program
 
--- mov-to-output: Output := Input1
--- Copy t0 (Input1) to a0 (Output)
-compile-abstract mov-to-output =
-  mv a0 t0 ∷ []
-
--- mov-to-input: Input1 := Output
--- Copy a0 (Output) to t0 (Input1)
-compile-abstract mov-to-input =
-  mv t0 a0 ∷ []
-
--- load-indirect: Output := *Input1
--- t0 holds address (Input1), load value into a0 (Output)
--- RV64: ld a0, 0(t0)
-
--- load-indirect-suc: Output := *(sucLoc Input1)
--- RV64: ld a0, 8(t0)
-
--- load-from-slot: Output := stack[slot]
--- Plan 0.53: frameless, sp-relative (match x86-64's %rsp model).
--- RV64: ld a0, slot*8(sp)
-compile-abstract (load-from-slot n) =
-  ld a0 sp (slot-to-disp n) ∷ []
-
--- store-at-slot: stack[slot] := Output
--- RV64: sd a0, slot*8(sp)
-compile-abstract (store-at-slot n) =
-  sd a0 sp (slot-to-disp n) ∷ []
-
--- store-indirect: *Input1 := Output
--- Need address and value, but both are a0!
--- Solution: address was saved to t0 by preceding instruction
--- RV64: sd a0, 0(t0)
-
--- store-indirect-suc: *(sucLoc Input1) := Output
--- RV64: sd a0, 8(t0)
-
--- lea-slot: Output := &stack[slot]
--- RV64: addi a0, sp, slot*8  (Plan 0.53 frameless)
-compile-abstract (lea-slot n) =
-  addi a0 sp (+ (slot-to-disp n)) ∷ []
-
--- restore-input: Input1 := stack[slot]
--- This restores a saved address for use by store-indirect
--- We load into t0 (not a0) to preserve current value
--- RV64: ld t0, slot*8(sp)  (Plan 0.53 frameless)
-compile-abstract (restore-input n) =
-  ld t0 sp (slot-to-disp n) ∷ []
-
--- instr-alloc-stack: allocate N slots on stack
--- RV64: addi sp, sp, -N*8
+-- D527: a load is `mv`, `ld`, `addi`, `li` or `lla` into the register; a store
+-- one `sd` from it (a record word's after its symbol's address).
+compile-abstract (instr-load (s-reg r′) r)              = mv (reg-for r) (reg-for r′) ∷ []
+compile-abstract (instr-load (s-word p) r)              = place-setup p ++ ld (reg-for r) (place-base p) (place-off p) ∷ []
+compile-abstract (instr-load (s-addr-slot k) r)         = addi (reg-for r) sp (+ (slot-to-disp k)) ∷ []
+compile-abstract (instr-load (s-addr-at r′ k) r)        = addi (reg-for r) (reg-for r′) (+ (slot-to-disp k)) ∷ []
+compile-abstract (instr-load (s-tag n) r)               = li (reg-for r) (+ n) ∷ []
+compile-abstract (instr-load (s-const fits-int v) r)    = li (reg-for r) (+ (IntW.fromℤ v)) ∷ []
+compile-abstract (instr-load (s-const fits-float v) r)  = li (reg-for r) (+ (round binary64 v)) ∷ []
+compile-abstract (instr-load (s-code ℓ) r)              = lla (reg-for r) ℓ ∷ []
+compile-abstract (instr-store r p)                      = place-setup p ++ sd (reg-for r) (place-base p) (place-off p) ∷ []
 
 -- instr-alloc-heap: allocate a heap cell.
 -- Plan 0.53: mirror x86-64's r15 bump allocator. s2 holds the heap top
@@ -325,23 +311,6 @@ compile-abstract instr-call-closure =
 -- instr-free-heap: no code yet (plan 0.123 M2: the bump allocator never
 -- reuses a block; the free-list and pop code come with M3)
 compile-abstract (instr-free-heap n) = []
--- D470/D472: the allocator record's word k, at the program's record symbol plus
--- 8k; t1 (no role's) holds the symbol's address (8k < 512 fits the immediate)
--- riscv64: lla t1, once_alloc_record ; ld a0, 8k(t1)   /   … ; sd a0, 8k(t1)
-compile-abstract (load-rec n) =
-  lla-sym t1 alloc-record-symbol ∷ ld a0 t1 (slot-to-disp n) ∷ []
-compile-abstract (store-rec n) =
-  lla-sym t1 alloc-record-symbol ∷ sd a0 t1 (slot-to-disp n) ∷ []
--- plan 0.123 B.4 α: a flat value's word k, by its offset from Input1.
--- riscv64: ld a0, 8k(t0) ; sd a0, 8k(t0) ; addi a0, t0, 8k (the offset is
--- unbounded in the model, as a slot's is; beyond the 12-bit immediate the
--- assembler needs an add first, which the slot accesses share)
-compile-abstract (load-at n) =
-  ld a0 t0 (slot-to-disp n) ∷ []
-compile-abstract (store-at n) =
-  sd a0 t0 (slot-to-disp n) ∷ []
-compile-abstract (addr-at n) =
-  addi a0 t0 (+ (slot-to-disp n)) ∷ []
 -- instr-room k (plan 0.123 A.4): the next k words fit iff the room between the
 -- frontier and the stack pointer holds them; if not, call the Host's
 -- `once_exhausted`, which ends the run. The room `sp − s2` is computed, not the
@@ -361,31 +330,12 @@ compile-abstract (instr-room r) = room-code′ (Room.room-h r) (Room.room-s r)
 -- Emit a single symbolic call; linker resolves the name at build time
 -- to the externally-defined function body. CCC stays name-agnostic.
 compile-abstract (instr-sigop si) = call-sym (once-symbol-path (SigOpInfo.name si)) ∷ []
--- Plan 0.53: const literal. Mirrors x86-64's `compile-const`.
--- D079 APPLIED TO riscv64 (2026-08-13, plan 0.65 G2): a float CONSTANT is a
--- 64-bit PATTERN, so it loads as an ordinary immediate — no FPU needed. This
--- was `unimp`, a TRAP, which made the machines diverge on this route exactly as
--- x86-64's `ud2` did before D079. `li` is the assembler's pseudo-instruction
--- and expands to the `lui`/`addi` sequence, which is the same trust seam as gas
--- promoting `movq $big` to `movabs`.
--- D115: an `Int` literal's payload is a `ℤ` (source syntax), so the emitter
--- MATERIALISES it at this target's width — two's complement, 64 bits. Exactly
--- what the float case beside it does with `round`; before D115 the int case
--- could skip this only because literals were never negative.
-compile-abstract (instr-load-const fits-int   v) = li a0 (+ (IntW.fromℤ v)) ∷ []
-compile-abstract (instr-load-const fits-float v) = li a0 (+ (round binary64 v)) ∷ []
--- Plan 0.53: closure-body code-addr load. Mirror x86-64's
--- `lea .L_thunk_n(%rip), %rax` — load the body label address into Output.
-compile-abstract (instr-load-code-addr n) = lla a0 n ∷ []
 -- Plan 0.2.4.2: save closure-register. On RV64 the closure pointer
 -- lives in s1; Input1 is in t0. Move t0 into s1 so the subsequent
 -- `ld t0, 8(s1); jalr ra, t0, 0` resolves correctly.
 compile-abstract instr-save-closure-reg =
   mv s1 t0 ∷ []
 
--- Plan 0.53: tag literal — write the tag n to Output (a0). Mirror x86-64's
--- `mov rax, imm n`.
-compile-abstract (instr-load-tag-lit n) = li a0 (+ n) ∷ []
 -- Plan 0.53 (mirror x86-64 M5): register ops (plan 0.135: `out-nz` is the
 -- one op left).
 -- plan 0.108: `out-nz` (Output := Output ≠ 0) is `snez a0, a0`.

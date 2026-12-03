@@ -74,8 +74,8 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
            (img    : ∀ n m → fetch P n ≡ just (instr-ctrl (c-label m)) → ImgL m)
            (jmp-lbl : ∀ n m → fetch P n ≡ just (instr-ctrl (c-jmp m)) → ImgL m)
            (br-lbl : ∀ n m → fetch P n ≡ just (instr-ctrl (c-branch-tag-zero m)) → ImgL m)
-           (no-lrec : ∀ n k → fetch P n ≡ just (load-rec k) → ⊥)
-           (no-srec : ∀ n k → fetch P n ≡ just (store-rec k) → ⊥)
+           (no-lrec : ∀ n k r → fetch P n ≡ just (instr-load (s-word (p-rec k)) r) → ⊥)
+           (no-srec : ∀ n k r → fetch P n ≡ just (instr-store r (p-rec k)) → ⊥)
            where
     private
       just-inj : ∀ {X : Set} {x y : X} → just x ≡ just y → x ≡ y
@@ -157,27 +157,27 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
               go (w-lab _ ())
               go (w-own q′ i′ _ ft ei) = br-lbl (suc q′) m (trans ft (cong just (site-same ei (λ f ()))))
 
-      no-lrec′ : ∀ n k → fetch P′ n ≡ just (load-rec k) → ⊥
-      no-lrec′ n k f = go (where-P′ n _ f)
-        where go : WhereP′ n (load-rec k) → ⊥
+      no-lrec′ : ∀ n k r → fetch P′ n ≡ just (instr-load (s-word (p-rec k)) r) → ⊥
+      no-lrec′ n k r f = go (where-P′ n _ f)
+        where go : WhereP′ n (instr-load (s-word (p-rec k)) r) → ⊥
               go (w-start _ ())
               go (w-jmp _ ())
-              go (w-rou j _ r) = no (rou ks j _ r)
-                where no : RouI ks (load-rec k) → ⊥
+              go (w-rou j _ rf) = no (rou ks j _ rf)
+                where no : RouI ks (instr-load (s-word (p-rec k)) r) → ⊥
                       no ()
               go (w-lab _ ())
-              go (w-own q′ i′ _ ft ei) = no-lrec (suc q′) k (trans ft (cong just (site-same ei (λ f ()))))
+              go (w-own q′ i′ _ ft ei) = no-lrec (suc q′) k r (trans ft (cong just (site-same ei (λ f ()))))
 
-      no-srec′ : ∀ n k → fetch P′ n ≡ just (store-rec k) → ⊥
-      no-srec′ n k f = go (where-P′ n _ f)
-        where go : WhereP′ n (store-rec k) → ⊥
+      no-srec′ : ∀ n k r → fetch P′ n ≡ just (instr-store r (p-rec k)) → ⊥
+      no-srec′ n k r f = go (where-P′ n _ f)
+        where go : WhereP′ n (instr-store r (p-rec k)) → ⊥
               go (w-start _ ())
               go (w-jmp _ ())
-              go (w-rou j _ r) = no (rou ks j _ r)
-                where no : RouI ks (store-rec k) → ⊥
+              go (w-rou j _ rf) = no (rou ks j _ rf)
+                where no : RouI ks (instr-store r (p-rec k)) → ⊥
                       no ()
               go (w-lab _ ())
-              go (w-own q′ i′ _ ft ei) = no-srec (suc q′) k (trans ft (cong just (site-same ei (λ f ()))))
+              go (w-own q′ i′ _ ft ei) = no-srec (suc q′) k r (trans ft (cong just (site-same ei (λ f ()))))
 
       -- a called site is no allocation and no free (those are calls)
       no-alloc : ∀ k x → ¬ instr-alloc-heap k ≡ site-call x

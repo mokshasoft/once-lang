@@ -47,7 +47,9 @@ open X.State using (memory) renaming (regs to xregs; halted to xhalted)
 open import Once.Target.X86-32.PhysReg using (Reg; esi; edx)
 open import Once.Adequacy.ArchCorrectness.X86-32.RegRoles using (x86-32-roles)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles
-  using (RegRoles; Role; role-sp; role-clos; role-heap; role-out; role-in1)
+  using (RegRoles; Role; role-sp; role-clos; role-heap; role-out; role-in1; role-of)
+open import Once.CCC.Machine.SMCore using (AbstractReg; Output; Input1)
+open import Once.CCC.Target.X86-32.AbstractToX86-32 using (reg-for)
 open RegRoles x86-32-roles using (reg-of)
 
 -- ONE accessor per observation, which is the whole interface the core needs.
@@ -57,7 +59,7 @@ rreg s r = X.readReg (X.State.regs s) r
 import Once.Adequacy.ArchCorrectness.FlatCore.FlatCorrespondence
 module FlatCorrespondence = Once.Adequacy.ArchCorrectness.FlatCore.FlatCorrespondence
        FS slot-size word-eq Reg x86-32-roles X.State rreg memory xhalted X.heap-base
-  using (FlatCorr; rec-cell; rec-cell-addr; sim-load-rec; sim-store-rec;  start-view; sim-set-lim; Floor; Fresh; mkFloor; mkFresh; module Floor; module Fresh; module KeepsRoles; GapNext; HeapView; KeepsRoles; RetAddrs; Sets2Roles; SetsMem; SetsRole; SetsRoleMem; Word; corr-store-gap; descend-view; enc-sv; extend-view; frames-of; haddr-offset; keep-all; lit-word; read-write-hit; read-write-miss; ret-agree-above; ret-head; ret-unlink; ret-write-in-frame; sep; sim-addr-at; sim-alloc-heap; sim-call-frame; sim-lea-slot; sim-load-at; sim-load-code-addr; sim-load-const; sim-load-const-float; sim-load-from-slot; sim-load-tag-lit; sim-mov-to-input; sim-mov-to-output; sim-out-nz; sim-restore-input; sim-ret; sim-save-closure-reg; sim-store-at; sim-store-at-slot; sim-thunk; slots; stack-eq-cur; windows-reanchor; writeMem; gate-win; ret-write-in-window; sim-load-at-stack; sim-store-at-stack; stack-addr; stack-read; range-win; stack-arg-read; Window; windows-leave; module FlatCorr; module HeapView; module SetsRole)
+  using (FlatCorr; rec-cell; rec-cell-addr; sim-load-rec; sim-store-rec;  start-view; sim-set-lim; Floor; Fresh; mkFloor; mkFresh; module Floor; module Fresh; module KeepsRoles; GapNext; HeapView; KeepsRoles; RetAddrs; Sets2Roles; SetsMem; SetsRole; SetsRoleMem; Word; corr-store-gap; descend-view; enc-sv; extend-view; frames-of; haddr-offset; keep-all; lit-word; read-write-hit; read-write-miss; ret-agree-above; ret-head; ret-unlink; ret-write-in-frame; sep; sim-addr-at; sim-alloc-heap; sim-call-frame; sim-lea-slot; sim-load-at; sim-load-code-addr; sim-load-const; sim-load-const-float; sim-load-slot; sim-load-tag; sim-load-reg; reg-eq; sim-out-nz;  sim-ret; sim-save-closure-reg; sim-store-at; sim-store-slot; sim-thunk; slots; stack-eq-cur; windows-reanchor; writeMem; gate-win; ret-write-in-window; sim-load-at-stack; sim-store-at-stack; stack-addr; stack-read; range-win; stack-arg-read; Window; windows-leave; module FlatCorr; module HeapView; module SetsRole)
 open FlatCorrespondence
 open SetsRole using (at-role; off-role)
 
@@ -175,6 +177,19 @@ sets-mem-x86 s a v fl p = record
   ; mem-regs = λ _ → refl
   ; mem-halt = refl
   }
+
+------------------------------------------------------------------------
+-- D527: the compiler's register for an abstract one (`AbstractToX86-32.reg-for`)
+-- IS its role's; a write to it sets that role.
+------------------------------------------------------------------------
+reg-for-areg : ∀ r → reg-for r ≡ RegRoles.areg x86-32-roles r
+reg-for-areg Output = refl
+reg-for-areg Input1 = refl
+
+sets-role-at : ∀ (s : X.State) (r : AbstractReg) (v : Word) (fl : X.Flags) (p : ℕ)
+  → SetsRole s (mkstate (xwriteReg (xregs s) (reg-for r) v) (memory s) fl p (xhalted s)) (role-of r) v
+sets-role-at s Output v fl p = sets-role-x86 s role-out v fl p
+sets-role-at s Input1 v fl p = sets-role-x86 s role-in1 v fl p
 
 
 -- The two combined shapes, realised the same way. `off-roles` reuses

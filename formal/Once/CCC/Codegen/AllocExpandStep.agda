@@ -112,7 +112,6 @@ open import Data.Bool using (Bool)
 open import Data.List using (List)
 open import Once.IR.Semantics.Event using (SigOpEvent)
 
-open import Once.Type using (FitsInReg)
 
 module L (ρ : ℕ → ℕ) (Lv : ℕ → Set) (inj : ∀ r r′ → Lv r → Lv r′ → ρ r ≡ ρ r′ → r ≡ r′) where
 
@@ -176,17 +175,7 @@ module L (ρ : ℕ → ℕ) (Lv : ℕ → Set) (inj : ∀ r r′ → Lv r → Lv
   -- are the same on both sides)
   ------------------------------------------------------------------------
 
-  open AbstractExec {FS} using (exec-load-from-slot-with-value; exec-restore-input-with-value; exec-abstract)
-
-  load-slot-rel : ∀ {s t} mv al al′ → LRel s t
-                → LRel (proj₁ (exec-load-from-slot-with-value mv s al)) (proj₁ (exec-load-from-slot-with-value (Data.Maybe.map (rv ρ) mv) t al′))
-  load-slot-rel (just v) al al′ R = lrel-reg Output v R
-  load-slot-rel nothing  al al′ R = lrel-fault R
-
-  restore-rel : ∀ {s t} mv al al′ → LRel s t
-              → LRel (proj₁ (exec-restore-input-with-value mv s al)) (proj₁ (exec-restore-input-with-value (Data.Maybe.map (rv ρ) mv) t al′))
-  restore-rel (just v) al al′ R = lrel-reg Input1 v R
-  restore-rel nothing  al al′ R = lrel-fault R
+  open AbstractExec {FS} using (load-src; store-place)
 
   -- the renamed value of a register, as the expanded side reads it
   reg-is : ∀ {s t} r → LRel s t → readReg (LocState.regs t) r ≡ rv ρ (readReg (LocState.regs s) r)
@@ -196,43 +185,6 @@ module L (ρ : ℕ → ℕ) (Lv : ℕ → Set) (inj : ∀ r r′ → Lv r → Lv
   subst-reg : ∀ {s t} r {v w} → v ≡ w → LRel s (record t { regs = writeReg (LocState.regs t) r v })
             → LRel s (record t { regs = writeReg (LocState.regs t) r w })
   subst-reg r refl R = R
-
-  -- the instructions whose effect is the registers and the current frame's slots
-  module Slots {al al′ : AllocState {FS}} (cf : AllocState.current-frame al′ ≡ AllocState.current-frame al) where
-    private
-      cf′ = AllocState.current-frame al
-
-    mov-out : ∀ {s t} → LRel s t → LRel (proj₁ (exec-abstract mov-to-output s al)) (proj₁ (exec-abstract mov-to-output t al′))
-    mov-out {s} {t} R = subst-reg {t = t} Output (sym (reg-is Input1 R)) (lrel-reg Output (readReg (LocState.regs s) Input1) R)
-
-    mov-in : ∀ {s t} → LRel s t → LRel (proj₁ (exec-abstract mov-to-input s al)) (proj₁ (exec-abstract mov-to-input t al′))
-    mov-in {s} {t} R = subst-reg {t = t} Input1 (sym (reg-is Output R)) (lrel-reg Input1 (readReg (LocState.regs s) Output) R)
-
-    from-slot : ∀ {s t} k → LRel s t → LRel (proj₁ (exec-abstract (load-from-slot k) s al)) (proj₁ (exec-abstract (load-from-slot k) t al′))
-    from-slot {s} {t} k R =
-      Relation.Binary.PropositionalEquality.subst (λ mv → LRel (proj₁ (exec-load-from-slot-with-value (readLoc s (AtStack cf′ k)) s al))
-                                                              (proj₁ (exec-load-from-slot-with-value mv t al′)))
-        (sym (trans (cong (λ f → readLoc t (AtStack f k)) cf) (read-stack cf′ k R)))
-        (load-slot-rel (readLoc s (AtStack cf′ k)) al al′ R)
-
-    restore : ∀ {s t} k → LRel s t → LRel (proj₁ (exec-abstract (restore-input k) s al)) (proj₁ (exec-abstract (restore-input k) t al′))
-    restore {s} {t} k R =
-      Relation.Binary.PropositionalEquality.subst (λ mv → LRel (proj₁ (exec-restore-input-with-value (readLoc s (AtStack cf′ k)) s al))
-                                                              (proj₁ (exec-restore-input-with-value mv t al′)))
-        (sym (trans (cong (λ f → readLoc t (AtStack f k)) cf) (read-stack cf′ k R)))
-        (restore-rel (readLoc s (AtStack cf′ k)) al al′ R)
-
-    to-slot : ∀ {s t} k → LRel s t → LRel (proj₁ (exec-abstract (store-at-slot k) s al)) (proj₁ (exec-abstract (store-at-slot k) t al′))
-    to-slot {s} {t} k R =
-      Relation.Binary.PropositionalEquality.subst₂ (λ f v → LRel (writeLocToStack s cf′ k (readReg (LocState.regs s) Output)) (writeLocToStack t f k v))
-        (sym cf) (sym (reg-is Output R))
-        (lrel-stack-write cf′ k (readReg (LocState.regs s) Output) R)
-
-    lea : ∀ {s t} k → LRel s t → LRel (proj₁ (exec-abstract (lea-slot k) s al)) (proj₁ (exec-abstract (lea-slot k) t al′))
-    lea {s} {t} k R =
-      Relation.Binary.PropositionalEquality.subst (λ f → LRel (record s { regs = writeReg (LocState.regs s) Output (SV-Ptr (AtStack cf′ k)) })
-                                                             (record t { regs = writeReg (LocState.regs t) Output (SV-Ptr (AtStack f k)) }))
-        (sym cf) (lrel-reg Output (SV-Ptr (AtStack cf′ k)) R)
 
   -- constants: the renaming fixes literals, tags and code
   const-rel : ∀ {s t} v → rv ρ v ≡ v → LRel s t
@@ -277,23 +229,23 @@ module L (ρ : ℕ → ℕ) (Lv : ℕ → Set) (inj : ∀ r r′ → Lv r → Lv
   -- cell, whose renamed cell holds the renamed value
   ------------------------------------------------------------------------
 
-  load-val-rel : ∀ {s t} mv mw → (∀ v → mv ≡ just v → mw ≡ just (rv ρ v)) → LocState.faulted (exec-load-with-value Output mv s) ≡ Data.Bool.false
-               → LRel s t → LRel (exec-load-with-value Output mv s) (exec-load-with-value Output mw t)
-  load-val-rel (just v) mw f _ R = Relation.Binary.PropositionalEquality.subst (λ m → LRel _ (exec-load-with-value Output m _)) (sym (f v refl)) (lrel-reg Output v R)
+  load-val-rel : ∀ {s t} dst mv mw → (∀ v → mv ≡ just v → mw ≡ just (rv ρ v)) → LocState.faulted (exec-load-with-value dst mv s) ≡ Data.Bool.false
+               → LRel s t → LRel (exec-load-with-value dst mv s) (exec-load-with-value dst mw t)
+  load-val-rel dst (just v) mw f _ R = Relation.Binary.PropositionalEquality.subst (λ m → LRel _ (exec-load-with-value dst m _)) (sym (f v refl)) (lrel-reg dst v R)
     where import Data.Bool
-  load-val-rel nothing  mw f () R
+  load-val-rel dst nothing  mw f () R
     where import Data.Bool
 
-  load-at-rel : ∀ {s t} k ml → LRel s t
-              → LocState.faulted (exec-load-at-resolved k Output ml s) ≡ Data.Bool.false
-              → LRel (exec-load-at-resolved k Output ml s) (exec-load-at-resolved k Output (Data.Maybe.map (rloc ρ) ml) t)
-  load-at-rel k nothing                R ()
+  load-at-rel : ∀ {s t} dst k ml → LRel s t
+              → LocState.faulted (exec-load-at-resolved k dst ml s) ≡ Data.Bool.false
+              → LRel (exec-load-at-resolved k dst ml s) (exec-load-at-resolved k dst (Data.Maybe.map (rloc ρ) ml) t)
+  load-at-rel dst k nothing                R ()
     where import Data.Bool
-  load-at-rel {s} {t} k (just (AtStack f j)) R h =
-    load-val-rel (readLoc s (AtStack f (k + j))) (readLoc t (AtStack f (k + j)))
+  load-at-rel {s} {t} dst k (just (AtStack f j)) R h =
+    load-val-rel dst (readLoc s (AtStack f (k + j))) (readLoc t (AtStack f (k + j)))
       (λ v e → trans (l-stack R f (k + j)) (cong (Data.Maybe.map (rv ρ)) e)) h R
-  load-at-rel {s} {t} k (just (AtDynamic hl)) R h =
-    load-val-rel (readLoc s (AtDynamic (offsetHL hl k))) (readLoc t (AtDynamic (offsetHL (rhl ρ hl) k)))
+  load-at-rel {s} {t} dst k (just (AtDynamic hl)) R h =
+    load-val-rel dst (readLoc s (AtDynamic (offsetHL hl k))) (readLoc t (AtDynamic (offsetHL (rhl ρ hl) k)))
       (λ v e → trans (cong (LocState.heapMem t) (sym (rhl-off ρ hl k)))
                      (l-heap R (offsetHL hl k) v (l-live R (offsetHL hl k) v e) e)) h R
 
@@ -355,49 +307,74 @@ module L (ρ : ℕ → ℕ) (Lv : ℕ → Set) (inj : ∀ r r′ → Lv r → Lv
   -- An address at an offset: inside the block on both sides
   ------------------------------------------------------------------------
 
-  addr-at-rel : ∀ {s t} (bs bs′ : ℕ → ℕ) k ml → LRel s t
+  addr-at-rel : ∀ {s t} (r : AbstractReg) (bs bs′ : ℕ → ℕ) k ml → LRel s t
               → (∀ hl → in-block? bs (AtDynamic hl) ≡ Data.Bool.true → in-block? bs′ (AtDynamic (rhl ρ hl)) ≡ Data.Bool.true)
-              → LocState.faulted (exec-addr-at-resolved bs k ml s) ≡ Data.Bool.false
-              → LRel (exec-addr-at-resolved bs k ml s) (exec-addr-at-resolved bs′ k (Data.Maybe.map (rloc ρ) ml) t)
-  addr-at-rel bs bs′ k nothing R mono ()
+              → LocState.faulted (exec-addr-at-resolved r bs k ml s) ≡ Data.Bool.false
+              → LRel (exec-addr-at-resolved r bs k ml s) (exec-addr-at-resolved r bs′ k (Data.Maybe.map (rloc ρ) ml) t)
+  addr-at-rel r bs bs′ k nothing R mono ()
     where import Data.Bool
-  addr-at-rel {s} {t} bs bs′ k (just (AtStack f j)) R mono h = lrel-reg Output (SV-Ptr (AtStack f (k + j))) R
-  addr-at-rel {s} {t} bs bs′ k (just (AtDynamic hl)) R mono h = go (in-block? bs (AtDynamic (offsetHL hl k))) refl h
+  addr-at-rel {s} {t} r bs bs′ k (just (AtStack f j)) R mono h = lrel-reg r (SV-Ptr (AtStack f (k + j))) R
+  addr-at-rel {s} {t} r bs bs′ k (just (AtDynamic hl)) R mono h = go (in-block? bs (AtDynamic (offsetHL hl k))) refl h
     where
       import Data.Bool
       go : ∀ b → in-block? bs (AtDynamic (offsetHL hl k)) ≡ b
-         → LocState.faulted (exec-addr-in-block b (AtDynamic (offsetHL hl k)) s) ≡ Data.Bool.false
-         → LRel (exec-addr-in-block b (AtDynamic (offsetHL hl k)) s)
-                (exec-addr-in-block (in-block? bs′ (AtDynamic (offsetHL (rhl ρ hl) k))) (AtDynamic (offsetHL (rhl ρ hl) k)) t)
+         → LocState.faulted (exec-addr-in-block r b (AtDynamic (offsetHL hl k)) s) ≡ Data.Bool.false
+         → LRel (exec-addr-in-block r b (AtDynamic (offsetHL hl k)) s)
+                (exec-addr-in-block r (in-block? bs′ (AtDynamic (offsetHL (rhl ρ hl) k))) (AtDynamic (offsetHL (rhl ρ hl) k)) t)
       go Data.Bool.false _ ()
       go Data.Bool.true  e _ =
         Relation.Binary.PropositionalEquality.subst
-          (λ b′ → LRel (record s { regs = writeReg (LocState.regs s) Output (SV-Ptr (AtDynamic (offsetHL hl k))) })
-                       (exec-addr-in-block b′ (AtDynamic (offsetHL (rhl ρ hl) k)) t))
+          (λ b′ → LRel (record s { regs = writeReg (LocState.regs s) r (SV-Ptr (AtDynamic (offsetHL hl k))) })
+                       (exec-addr-in-block r b′ (AtDynamic (offsetHL (rhl ρ hl) k)) t))
           (sym (trans (cong (λ q → in-block? bs′ (AtDynamic q)) (sym (rhl-off ρ hl k))) (mono (offsetHL hl k) e)))
           (Relation.Binary.PropositionalEquality.subst
-             (λ q → LRel (record s { regs = writeReg (LocState.regs s) Output (SV-Ptr (AtDynamic (offsetHL hl k))) })
-                         (record t { regs = writeReg (LocState.regs t) Output (SV-Ptr (AtDynamic q)) }))
+             (λ q → LRel (record s { regs = writeReg (LocState.regs s) r (SV-Ptr (AtDynamic (offsetHL hl k))) })
+                         (record t { regs = writeReg (LocState.regs t) r (SV-Ptr (AtDynamic q)) }))
              (rhl-off ρ hl k)
-             (lrel-reg Output (SV-Ptr (AtDynamic (offsetHL hl k))) R))
+             (lrel-reg r (SV-Ptr (AtDynamic (offsetHL hl k))) R))
 
   ------------------------------------------------------------------------
-  -- The constants and the worklist (slots of the current frame)
+  -- D527: the loads and the stores, generic in the register
   ------------------------------------------------------------------------
 
-  module Rest {al al′ : AllocState {FS}} (cf : AllocState.current-frame al′ ≡ AllocState.current-frame al) where
+  -- a register's value moved to another
+  reg-mov : ∀ {s t} r′ r → LRel s t
+          → LRel (record s { regs = writeReg (LocState.regs s) r (readReg (LocState.regs s) r′) })
+                 (record t { regs = writeReg (LocState.regs t) r (readReg (LocState.regs t) r′) })
+  reg-mov {s} {t} r′ r R = subst-reg {t = t} r (sym (reg-is r′ R)) (lrel-reg r (readReg (LocState.regs s) r′) R)
+
+  -- a constant the renaming fixes (a tag, a literal, a code address)
+  const-to : ∀ {s t} r v → rv ρ v ≡ v → LRel s t
+           → LRel (record s { regs = writeReg (LocState.regs s) r v }) (record t { regs = writeReg (LocState.regs t) r v })
+  const-to {s} {t} r v fix R = subst-reg {t = t} r fix (lrel-reg r v R)
+
+  -- a value read, or a fault, on both sides
+  load-with-rel : ∀ {s t} r mv → LRel s t → LRel (exec-load-with-value r mv s) (exec-load-with-value r (Data.Maybe.map (rv ρ) mv) t)
+  load-with-rel r (just v) R = lrel-reg r v R
+  load-with-rel r nothing  R = lrel-fault R
+
+  -- the current frame's slots (the frames are the same on both sides)
+  module Moves {al al′ : AllocState {FS}} (cf : AllocState.current-frame al′ ≡ AllocState.current-frame al) where
     private
       cf′ = AllocState.current-frame al
 
-    tag-lit : ∀ {s t} n → LRel s t → LRel (proj₁ (exec-abstract (instr-load-tag-lit n) s al)) (proj₁ (exec-abstract (instr-load-tag-lit n) t al′))
-    tag-lit n R = const-rel (SV-Tag n) refl R
+    slot-load : ∀ {s t} k r → LRel s t → LRel (load-src (s-word (p-slot k)) r s al) (load-src (s-word (p-slot k)) r t al′)
+    slot-load {s} {t} k r R =
+      Relation.Binary.PropositionalEquality.subst (λ mv → LRel (exec-load-with-value r (readLoc s (AtStack cf′ k)) s) (exec-load-with-value r mv t))
+        (sym (trans (cong (λ f → readLoc t (AtStack f k)) cf) (read-stack cf′ k R)))
+        (load-with-rel r (readLoc s (AtStack cf′ k)) R)
 
-    code-addr : ∀ {s t} l → LRel s t → LRel (proj₁ (exec-abstract (instr-load-code-addr l) s al)) (proj₁ (exec-abstract (instr-load-code-addr l) t al′))
-    code-addr l R = const-rel (SV-Code l) refl R
+    addr-slot : ∀ {s t} k r → LRel s t → LRel (load-src (s-addr-slot k) r s al) (load-src (s-addr-slot k) r t al′)
+    addr-slot {s} {t} k r R =
+      Relation.Binary.PropositionalEquality.subst (λ f → LRel (record s { regs = writeReg (LocState.regs s) r (SV-Ptr (AtStack cf′ k)) })
+                                                             (record t { regs = writeReg (LocState.regs t) r (SV-Ptr (AtStack f k)) }))
+        (sym cf) (lrel-reg r (SV-Ptr (AtStack cf′ k)) R)
 
-    load-const : ∀ {s t} {A} (p : FitsInReg A) v → LRel s t
-               → LRel (proj₁ (exec-abstract (instr-load-const p v) s al)) (proj₁ (exec-abstract (instr-load-const p v) t al′))
-    load-const p v R = const-rel (SV-Lit p (AbstractExec.lit-value {FS} p v)) refl R
+    slot-store : ∀ {s t} r k → LRel s t → LRel (store-place r (p-slot k) s al) (store-place r (p-slot k) t al′)
+    slot-store {s} {t} r k R =
+      Relation.Binary.PropositionalEquality.subst₂ (λ f v → LRel (writeLocToStack s cf′ k (readReg (LocState.regs s) r)) (writeLocToStack t f k v))
+        (sym cf) (sym (reg-is r R))
+        (lrel-stack-write cf′ k (readReg (LocState.regs s) r) R)
 
 
 ------------------------------------------------------------------------

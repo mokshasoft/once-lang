@@ -28,7 +28,7 @@ open SigOpInfo using (name)
 open import Once.Target.Symbol using (once-symbol-path)
 import Data.Nat
 open import Once.CCC.Machine.SMCore
-  using (AbstractInstr; AbstractTrace; FlatCtrl; module Room; instr-ctrl; instr-sigop; instr-load-code-addr; instr-room; load-rec; store-rec; c-label; c-jmp; c-branch-tag-zero; c-entry; c-ret; c-call-fn; c-start; c-leave)
+  using (AbstractInstr; AbstractTrace; FlatCtrl; module Room; instr-ctrl; instr-sigop; instr-room; Place; p-slot; p-at; p-rec; Src; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code; instr-load; instr-store; c-label; c-jmp; c-branch-tag-zero; c-entry; c-ret; c-call-fn; c-start; c-leave)
 open import Once.Target.SymbolFresh using (host-leave-symbol; host-exhausted-symbol; alloc-record-symbol)
 
 -- The program's portable entry (plan 0.123 C.5): the Host's `enter` (Linux:
@@ -75,18 +75,32 @@ stack-refs : Data.Nat.ℕ → List String
 stack-refs Data.Nat.zero    = []
 stack-refs (Data.Nat.suc _) = alloc-record-symbol ∷ host-exhausted-symbol ∷ alloc-record-symbol ∷ []
 
+-- D472: the allocator record is at its own symbol (the file defines it)
+place-refs : Place → List String
+place-refs (p-slot _) = []
+place-refs (p-at _ _) = []
+place-refs (p-rec _)  = alloc-record-symbol ∷ []
+
+-- plan 0.53: a closure body's address is its label's
+src-refs : Src → List String
+src-refs (s-reg _)       = []
+src-refs (s-word p)      = place-refs p
+src-refs (s-addr-slot _) = []
+src-refs (s-addr-at _ _) = []
+src-refs (s-tag _)       = []
+src-refs (s-const _ _)   = []
+src-refs (s-code n)      = thunkSym n ∷ []
+
 instr-refs : AbstractInstr → List String
 instr-refs (instr-ctrl c)           = ctrl-refs c
 instr-refs (instr-sigop si)         = once-symbol-path (name si) ∷ []
-instr-refs (instr-load-code-addr n) = thunkSym n ∷ []
+instr-refs (instr-load s _)         = src-refs s
+instr-refs (instr-store _ p)        = place-refs p
 -- plan 0.123 A.4: the room check calls the Host's `once_exhausted` when it fails.
 -- (D488 (a3): each part of a check reads the limit in the record, then may call; a part of
 -- no words has no code, D485. D491: the stack part first, as it may lower the limit
 -- the cells' part reads)
 instr-refs (instr-room r)           = stack-refs (Room.room-s r) ++ part-refs (Room.room-h r)
--- D472: the allocator record is at its own symbol (the file defines it)
-instr-refs (load-rec _)             = alloc-record-symbol ∷ []
-instr-refs (store-rec _)            = alloc-record-symbol ∷ []
 {-# CATCHALL #-}
 instr-refs _                        = []
 

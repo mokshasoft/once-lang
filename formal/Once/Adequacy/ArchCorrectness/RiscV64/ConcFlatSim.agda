@@ -37,7 +37,7 @@ import Once.Adequacy.ArchCorrectness.RiscV64.FlatCorrespondence as FCr
 import Once.Adequacy.ArchCorrectness.FlatCore.RunLow as RLr
 import Once.CCC.Target.RiscV64.Semantics as RS
 open import Once.CCC.Machine.SMCore using
-  (AbstractTrace; lea-slot; instr-ctrl; c-ret; c-start; start-stack-words; instr-load-tag-lit; instr-load-const; instr-room; instr-sigop; module Room)
+  (AbstractTrace; instr-load; s-addr-slot; s-addr-at; s-tag; s-const; AbstractReg; instr-ctrl; c-ret; c-start; start-stack-words; instr-room; instr-sigop; module Room)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Target.RiscV64.Syntax using (slots)
 open import Once.Target.RiscV64.PhysReg using (sp) renaming (Reg to Reg')
@@ -75,10 +75,10 @@ module Once.Adequacy.ArchCorrectness.RiscV64.ConcFlatSim
   -- not bound a slot INDEX; `RunAt` does. See `ResourceBounds.SlotAddrNoWrap`.
   (slot-addr-no-wrap :
      ∀ {hv : FCr.FlatCorrespondence.HeapView FS word-eq} (prog : AbstractTrace)
-       (fs : FlatMachine.FlatState {FS}) (s : RS.State) (slot : ℕ)
+       (fs : FlatMachine.FlatState {FS}) (s : RS.State) (slot : ℕ) (r : AbstractReg)
      → RLr.RunLow o FS slot-size word-eq prog fs
      → FSimr.CompiledCorrespondence.CompiledCorr o FS word-eq fmt-eq hv prog fs s
-     → FlatMachine.fetch {FS} prog (FlatMachine.FlatState.fpc {FS} fs) ≡ just (lea-slot slot)
+     → FlatMachine.fetch {FS} prog (FlatMachine.FlatState.fpc {FS} fs) ≡ just (instr-load (s-addr-slot slot) r)
      → RS.readReg (RS.State.regs s) sp + slot-to-disp slot < RS.W.modulus)
   -- …AND THE REST OF THE FAMILY (plan 0.65 G2). Bundled as the two records
   -- `RiscV64/ResourceBounds` defines, exactly as x86-64 threads them (the three
@@ -104,25 +104,25 @@ module Once.Adequacy.ArchCorrectness.RiscV64.ConcFlatSim
                    ≡ just (instr-ctrl (c-ret b))
                → RS.readReg (RS.State.regs s) sp + slots (suc b) < RS.W.modulus)
   (tag-fits : ∀ {hv : FCr.FlatCorrespondence.HeapView FS word-eq} (prog : AbstractTrace)
-                (fs : FlatMachine.FlatState {FS}) (s : RS.State) (n : ℕ)
+                (fs : FlatMachine.FlatState {FS}) (s : RS.State) (n : ℕ) (r : AbstractReg)
             → RLr.RunLow o FS slot-size word-eq prog fs
             → FSimr.CompiledCorrespondence.CompiledCorr o FS word-eq fmt-eq hv prog fs s
             → FlatMachine.fetch {FS} prog (FlatMachine.FlatState.fpc {FS} fs)
-                ≡ just (instr-load-tag-lit n)
+                ≡ just (instr-load (s-tag n) r)
             → n < RS.W.modulus)
   (lit-fits : ∀ {hv : FCr.FlatCorrespondence.HeapView FS word-eq} (prog : AbstractTrace)
-                (fs : FlatMachine.FlatState {FS}) (s : RS.State) (v : ℤ)
+                (fs : FlatMachine.FlatState {FS}) (s : RS.State) (v : ℤ) (r : AbstractReg)
             → RLr.RunLow o FS slot-size word-eq prog fs
             → FSimr.CompiledCorrespondence.CompiledCorr o FS word-eq fmt-eq hv prog fs s
             → FlatMachine.fetch {FS} prog (FlatMachine.FlatState.fpc {FS} fs)
-                ≡ just (instr-load-const fits-int v)
+                ≡ just (instr-load (s-const fits-int v) r)
             → Once.CCC.Machine.SMCore.AbstractExec.lit-value {FS} fits-int v < RS.W.modulus)
   (float-fits : ∀ {hv : FCr.FlatCorrespondence.HeapView FS word-eq} (prog : AbstractTrace)
-                  (fs : FlatMachine.FlatState {FS}) (s : RS.State) (v : Decimal)
+                  (fs : FlatMachine.FlatState {FS}) (s : RS.State) (v : Decimal) (r : AbstractReg)
               → RLr.RunLow o FS slot-size word-eq prog fs
               → FSimr.CompiledCorrespondence.CompiledCorr o FS word-eq fmt-eq hv prog fs s
               → FlatMachine.fetch {FS} prog (FlatMachine.FlatState.fpc {FS} fs)
-                  ≡ just (instr-load-const fits-float v)
+                  ≡ just (instr-load (s-const fits-float v) r)
               → Once.CCC.Machine.SMCore.AbstractExec.lit-value {FS} fits-float v < RS.W.modulus)
   where
 
@@ -389,11 +389,10 @@ open import Once.Adequacy.ArchCorrectness.FlatCore.FlatComposition FS Instr
 import Once.Adequacy.ArchCorrectness.RiscV64.FlatSimulation
 module FlatSimulation = Once.Adequacy.ArchCorrectness.RiscV64.FlatSimulation o FS word-eq fmt-eq using
   (block-step-lea-slot; room-step-riscv64; start-step-riscv64
-  ; block-step-mov-to-output; block-step-mov-to-input
+  ; block-step-load-reg
   ; block-step-c-label; block-step-free-heap
-  ; block-step-save-closure-reg; block-step-load-tag-lit
-  ; block-step-load-from-slot; block-step-restore-input
-  ; block-step-store-at-slot
+  ; block-step-save-closure-reg; block-step-load-tag
+  ; block-step-load-slot; block-step-store-slot
   ; block-step-load-at; block-step-store-at; block-step-load-rec; block-step-store-rec; block-step-addr-at; addr-at-no-wrap; block-step-load-at-stack; block-step-store-at-stack
   ; block-step-c-jmp
   ; block-step-c-branch-tag-zero; block-step-c-branch-tag-nz
@@ -425,30 +424,30 @@ open import Once.Adequacy.ArchCorrectness.FlatCore.SigOpFrame
   using (ArithRun; sigop-arith-step)
 open import Data.Nat.Properties using (+-comm)
 
-riscv64-lea-slot : ∀ {hv : HeapView} prog fs s slot → CompiledCorr hv prog fs s
+riscv64-lea-slot : ∀ {hv : HeapView} prog fs s r slot → CompiledCorr hv prog fs s
                  → halted (floc fs) ≡ false
-                 → fetch prog (fpc fs) ≡ just (lea-slot slot)
+                 → fetch prog (fpc fs) ≡ just (instr-load (s-addr-slot slot) r)
                  → slot < AllocState.frame-slots (falloc fs)
                  → RLr.RunLow o FS slot-size word-eq prog fs
-                 → BlockStep hv prog fs s (lea-slot slot)
-riscv64-lea-slot prog fs s slot cc h ft lt run =
-  block-step-lea-slot prog fs s slot cc h ft lt
-    (slot-addr-no-wrap prog fs s slot run cc ft)
+                 → BlockStep hv prog fs s (instr-load (s-addr-slot slot) r)
+riscv64-lea-slot prog fs s r slot cc h ft lt run =
+  block-step-lea-slot prog fs s r slot cc h ft lt
+    (slot-addr-no-wrap prog fs s slot r run cc ft)
 
 -- plan 0.123 B.4 α (D385): `addr-at k` is `addi t0, t0, 8k`; its no-wrap
 -- fact comes from the target being a mapped cell (below the frontier, which
 -- `reg-range` bounds as the heap register's value).
-riscv64-addr-at : ∀ {hv : HeapView} prog fs s k hl → CompiledCorr hv prog fs s
+riscv64-addr-at : ∀ {hv : HeapView} prog fs s r′ r k hl → CompiledCorr hv prog fs s
   → halted (floc fs) ≡ false
-  → fetch prog (fpc fs) ≡ just (addr-at k)
-  → readReg (regs (floc fs)) Input1 ≡ SV-Ptr (AtDynamic hl)
+  → fetch prog (fpc fs) ≡ just (instr-load (s-addr-at r′ k) r)
+  → readReg (regs (floc fs)) r′ ≡ SV-Ptr (AtDynamic hl)
   → FCr.FlatCorrespondence.HeapView.HDom hv (offsetHL hl k)
   → in-block? (block-size (falloc fs)) (AtDynamic (offsetHL hl k)) ≡ true
   → RLr.RunLow o FS slot-size word-eq prog fs
-  → BlockStep hv prog fs s (addr-at k)
-riscv64-addr-at prog fs s k hl cc h ft i-eq live ib run =
-  block-step-addr-at prog fs s k hl cc h ft i-eq ib
-    (addr-at-no-wrap prog fs s k hl cc i-eq live (λ r → reg-range prog fs s r run cc))
+  → BlockStep hv prog fs s (instr-load (s-addr-at r′ k) r)
+riscv64-addr-at prog fs s r′ r k hl cc h ft i-eq live ib run =
+  block-step-addr-at prog fs s r′ r k hl cc h ft i-eq ib
+    (addr-at-no-wrap prog fs s r′ k hl cc i-eq live (λ x → reg-range prog fs s x run cc))
 
 ------------------------------------------------------------------------
 -- THE TWO STUCK ROUTES (plan 0.65 G2).
@@ -535,18 +534,16 @@ riscv64-stuck-steps = record
 ------------------------------------------------------------------------
 riscv64-block-steps : BlockSteps
 riscv64-block-steps = record
-  { bs-mov-to-output        = block-step-mov-to-output
-  ; bs-mov-to-input         = block-step-mov-to-input
+  { bs-load-reg             = block-step-load-reg
   ; bs-c-label              = block-step-c-label
   ; bs-free-heap            = block-step-free-heap
   -- the ONE shape that differs: riscv64 computes a slot address with `addi`,
   -- so it converts the field's `RunAt` into its own range fact (see above)
   ; bs-lea-slot             = riscv64-lea-slot
   ; bs-save-closure-reg     = block-step-save-closure-reg
-  ; bs-load-tag-lit         = block-step-load-tag-lit
-  ; bs-load-from-slot           = block-step-load-from-slot
-  ; bs-restore-input            = block-step-restore-input
-  ; bs-store-at-slot            = block-step-store-at-slot
+  ; bs-load-tag             = block-step-load-tag
+  ; bs-load-slot                = block-step-load-slot
+  ; bs-store-slot               = block-step-store-slot
   ; bs-load-at                  = block-step-load-at
   ; bs-store-at                 = block-step-store-at
   ; bs-load-rec                 = block-step-load-rec

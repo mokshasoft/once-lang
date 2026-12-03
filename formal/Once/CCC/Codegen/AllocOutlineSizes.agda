@@ -44,27 +44,15 @@ data SizeV : AbstractInstr → Set where
   szv-none : ∀ {i} → size-of i ≡ [] → SizeV i
 
 size-view : ∀ i → SizeV i
-size-view mov-to-output                      = szv-none refl
-size-view mov-to-input                       = szv-none refl
-size-view (load-from-slot x)                 = szv-none refl
-size-view (store-at-slot x)                  = szv-none refl
-size-view (lea-slot x)                       = szv-none refl
-size-view (restore-input x)                  = szv-none refl
+size-view (instr-load _ _) = szv-none refl
+size-view (instr-store _ _) = szv-none refl
 size-view instr-call-closure                 = szv-none refl
 size-view (instr-sigop si)                   = szv-none refl
-size-view (instr-load-const p v)             = szv-none refl
-size-view (instr-load-code-addr l)           = szv-none refl
 size-view instr-save-closure-reg             = szv-none refl
-size-view (instr-load-tag-lit n)             = szv-none refl
 size-view (instr-alloc-heap k)               = szv-a k
 size-view (instr-reg-op op)                  = szv-none refl
 size-view (instr-free-heap k)                = szv-f k
 size-view (instr-room k)                     = szv-none refl
-size-view (load-at k)                        = szv-none refl
-size-view (store-at k)                       = szv-none refl
-size-view (addr-at k)                        = szv-none refl
-size-view (load-rec k)                       = szv-none refl
-size-view (store-rec k)                      = szv-none refl
 size-view (instr-ctrl (c-label l))           = szv-none refl
 size-view (instr-ctrl (c-jmp l))             = szv-none refl
 size-view (instr-ctrl (c-branch-tag-zero l)) = szv-none refl

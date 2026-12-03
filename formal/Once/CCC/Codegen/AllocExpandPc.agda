@@ -82,27 +82,15 @@ module _ (C : Classes) where
     ev-same  : ∀ {i} → expand-at C s i ≡ i ∷ [] → ExpView s i
 
   exp-view : ∀ s i → ExpView s i
-  exp-view s mov-to-output              = ev-same refl
-  exp-view s mov-to-input               = ev-same refl
-  exp-view s (load-from-slot x)         = ev-same refl
-  exp-view s (store-at-slot x)          = ev-same refl
-  exp-view s (lea-slot x)               = ev-same refl
-  exp-view s (restore-input x)          = ev-same refl
+  exp-view s (instr-load _ _) = ev-same refl
+  exp-view s (instr-store _ _) = ev-same refl
   exp-view s instr-call-closure         = ev-same refl
   exp-view s (instr-sigop si)           = ev-same refl
-  exp-view s (instr-load-const p v)     = ev-same refl
-  exp-view s (instr-load-code-addr l)   = ev-same refl
   exp-view s instr-save-closure-reg     = ev-same refl
-  exp-view s (instr-load-tag-lit n)     = ev-same refl
   exp-view s (instr-alloc-heap k)       = ev-alloc k
   exp-view s (instr-reg-op op)          = ev-same refl
   exp-view s (instr-free-heap k)        = ev-free k
   exp-view s (instr-room k)             = ev-same refl
-  exp-view s (load-at k)                = ev-same refl
-  exp-view s (store-at k)               = ev-same refl
-  exp-view s (addr-at k)                = ev-same refl
-  exp-view s (load-rec k)               = ev-same refl
-  exp-view s (store-rec k)              = ev-same refl
   exp-view s (instr-ctrl (c-label l))   = ev-same refl
   exp-view s (instr-ctrl (c-jmp l))     = ev-same refl
   exp-view s (instr-ctrl (c-branch-tag-zero l)) = ev-same refl

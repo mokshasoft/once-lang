@@ -85,6 +85,8 @@ private
 
 -- per instruction: its definitions are its labels' symbols…
 idefs : ∀ (i : AbstractInstr) → instr-defs i ≡ map labelSym (ilab i)
+idefs (instr-load _ _) = refl
+idefs (instr-store _ _) = refl
 idefs (instr-ctrl (c-label m)) = refl
 idefs (instr-ctrl (c-entry (e-thunk m) _)) = refl
 idefs (instr-ctrl (c-entry (e-fn f) _)) = refl
@@ -94,30 +96,18 @@ idefs (instr-ctrl (c-ret _)) = refl
 idefs (instr-ctrl (c-call-fn _)) = refl
 idefs (instr-ctrl (c-start _ _)) = refl
 idefs (instr-ctrl c-leave) = refl
-idefs mov-to-output = refl
-idefs mov-to-input = refl
-idefs (load-from-slot _) = refl
-idefs (store-at-slot _) = refl
-idefs (lea-slot _) = refl
-idefs (restore-input _) = refl
 idefs (instr-free-heap _) = refl
-idefs (load-at _) = refl
-idefs (store-at _) = refl
-idefs (addr-at _) = refl
-idefs (load-rec _) = refl
-idefs (store-rec _) = refl
 idefs (instr-room _) = refl
 idefs instr-call-closure = refl
 idefs (instr-sigop _) = refl
-idefs (instr-load-const _ _) = refl
-idefs (instr-load-code-addr _) = refl
 idefs instr-save-closure-reg = refl
-idefs (instr-load-tag-lit _) = refl
 idefs (instr-alloc-heap _) = refl
 idefs (instr-reg-op _) = refl
 
 -- …its labels are definitions…
 idefl : ∀ (i : AbstractInstr) → All DefL (ilab i)
+idefl (instr-load _ _) = []
+idefl (instr-store _ _) = []
 idefl (instr-ctrl (c-label m)) = d-once ∷ []
 idefl (instr-ctrl (c-entry (e-thunk m) _)) = d-callee ∷ []
 idefl (instr-ctrl (c-entry (e-fn f) _)) = d-callee ∷ []
@@ -127,30 +117,18 @@ idefl (instr-ctrl (c-ret _)) = []
 idefl (instr-ctrl (c-call-fn _)) = []
 idefl (instr-ctrl (c-start _ _)) = []
 idefl (instr-ctrl c-leave) = []
-idefl mov-to-output = []
-idefl mov-to-input = []
-idefl (load-from-slot _) = []
-idefl (store-at-slot _) = []
-idefl (lea-slot _) = []
-idefl (restore-input _) = []
 idefl (instr-free-heap _) = []
-idefl (load-at _) = []
-idefl (store-at _) = []
-idefl (addr-at _) = []
-idefl (load-rec _) = []
-idefl (store-rec _) = []
 idefl (instr-room _) = []
 idefl instr-call-closure = []
 idefl (instr-sigop _) = []
-idefl (instr-load-const _ _) = []
-idefl (instr-load-code-addr _) = []
 idefl instr-save-closure-reg = []
-idefl (instr-load-tag-lit _) = []
 idefl (instr-alloc-heap _) = []
 idefl (instr-reg-op _) = []
 
 -- …its counter labels are `clab-of`'s, its function entries `fdef-of`'s.
 ileft : ∀ (i : AbstractInstr) → lefts (map key (ilab i)) ≡ cl-at (clab-of i) []
+ileft (instr-load _ _) = refl
+ileft (instr-store _ _) = refl
 ileft (instr-ctrl (c-label m)) = refl
 ileft (instr-ctrl (c-entry (e-thunk m) _)) = refl
 ileft (instr-ctrl (c-entry (e-fn f) _)) = refl
@@ -160,29 +138,17 @@ ileft (instr-ctrl (c-ret _)) = refl
 ileft (instr-ctrl (c-call-fn _)) = refl
 ileft (instr-ctrl (c-start _ _)) = refl
 ileft (instr-ctrl c-leave) = refl
-ileft mov-to-output = refl
-ileft mov-to-input = refl
-ileft (load-from-slot _) = refl
-ileft (store-at-slot _) = refl
-ileft (lea-slot _) = refl
-ileft (restore-input _) = refl
 ileft (instr-free-heap _) = refl
-ileft (load-at _) = refl
-ileft (store-at _) = refl
-ileft (addr-at _) = refl
-ileft (load-rec _) = refl
-ileft (store-rec _) = refl
 ileft (instr-room _) = refl
 ileft instr-call-closure = refl
 ileft (instr-sigop _) = refl
-ileft (instr-load-const _ _) = refl
-ileft (instr-load-code-addr _) = refl
 ileft instr-save-closure-reg = refl
-ileft (instr-load-tag-lit _) = refl
 ileft (instr-alloc-heap _) = refl
 ileft (instr-reg-op _) = refl
 
 iright : ∀ (i : AbstractInstr) → rights (map key (ilab i)) ≡ map once-symbol-path (fdef-of i)
+iright (instr-load _ _) = refl
+iright (instr-store _ _) = refl
 iright (instr-ctrl (c-label m)) = refl
 iright (instr-ctrl (c-entry (e-thunk m) _)) = refl
 iright (instr-ctrl (c-entry (e-fn f) _)) = refl
@@ -192,25 +158,11 @@ iright (instr-ctrl (c-ret _)) = refl
 iright (instr-ctrl (c-call-fn _)) = refl
 iright (instr-ctrl (c-start _ _)) = refl
 iright (instr-ctrl c-leave) = refl
-iright mov-to-output = refl
-iright mov-to-input = refl
-iright (load-from-slot _) = refl
-iright (store-at-slot _) = refl
-iright (lea-slot _) = refl
-iright (restore-input _) = refl
 iright (instr-free-heap _) = refl
-iright (load-at _) = refl
-iright (store-at _) = refl
-iright (addr-at _) = refl
-iright (load-rec _) = refl
-iright (store-rec _) = refl
 iright (instr-room _) = refl
 iright instr-call-closure = refl
 iright (instr-sigop _) = refl
-iright (instr-load-const _ _) = refl
-iright (instr-load-code-addr _) = refl
 iright instr-save-closure-reg = refl
-iright (instr-load-tag-lit _) = refl
 iright (instr-alloc-heap _) = refl
 iright (instr-reg-op _) = refl
 
@@ -405,7 +357,6 @@ private
 
   hd≢ : ∀ {s t : String} {a b : Char} → shd s ≡ a → shd t ≡ b → a ≢ b → s ≢ t
   hd≢ hs ht a≢b refl = a≢b (trans (sym hs) ht)
-
 
 -- the entry is no canonical name's symbol (`SymbolFresh`: the prefix, then a letter)
 entry≢osp : ∀ (cn : CanonicalName) → entry-symbol ≢ once-symbol-path cn

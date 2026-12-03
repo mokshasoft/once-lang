@@ -120,17 +120,10 @@ shifted-instrᵍ : ∀ (d : ℕ) (i : AbstractInstr) (p p′ : AbstractTrace) (f
                → Agree d i p p′
                → Shifted d fs fs'
                → Shifted d (flat-exec-instr i p fs) (flat-exec-instr i p′ fs')
-shifted-instrᵍ d mov-to-output                          p p′ fs fs' _ sh = shifted-straight d mov-to-output fs fs' sh
-shifted-instrᵍ d mov-to-input                           p p′ fs fs' _ sh = shifted-straight d mov-to-input fs fs' sh
-shifted-instrᵍ d (load-from-slot k)                     p p′ fs fs' _ sh = shifted-straight d (load-from-slot k) fs fs' sh
-shifted-instrᵍ d (store-at-slot k)                      p p′ fs fs' _ sh = shifted-straight d (store-at-slot k) fs fs' sh
-shifted-instrᵍ d (lea-slot k)                           p p′ fs fs' _ sh = shifted-straight d (lea-slot k) fs fs' sh
-shifted-instrᵍ d (restore-input k)                      p p′ fs fs' _ sh = shifted-straight d (restore-input k) fs fs' sh
+shifted-instrᵍ d (instr-load s r) p p′ fs fs' _ sh = shifted-straight d (instr-load s r) fs fs' sh
+shifted-instrᵍ d (instr-store r q) p p′ fs fs' _ sh = shifted-straight d (instr-store r q) fs fs' sh
 shifted-instrᵍ d (instr-sigop k)                        p p′ fs fs' _ sh = shifted-straight d (instr-sigop k) fs fs' sh
-shifted-instrᵍ d (instr-load-const k j)                 p p′ fs fs' _ sh = shifted-straight d (instr-load-const k j) fs fs' sh
-shifted-instrᵍ d (instr-load-code-addr k)               p p′ fs fs' _ sh = shifted-straight d (instr-load-code-addr k) fs fs' sh
 shifted-instrᵍ d instr-save-closure-reg                 p p′ fs fs' _ sh = shifted-save-closure d fs fs' sh
-shifted-instrᵍ d (instr-load-tag-lit k)                 p p′ fs fs' _ sh = shifted-straight d (instr-load-tag-lit k) fs fs' sh
 shifted-instrᵍ d (instr-alloc-heap k)                   p p′ fs fs' _ sh = shifted-straight d (instr-alloc-heap k) fs fs' sh
 shifted-instrᵍ d (instr-reg-op out-nz)                  p p′ fs fs' _ sh@(lo , _) =
   subst (λ v → Shifted d (do-nz v fs) (do-nz (readReg (regs (floc fs')) Output) fs'))
@@ -138,11 +131,6 @@ shifted-instrᵍ d (instr-reg-op out-nz)                  p p′ fs fs' _ sh@(lo
         (shifted-nz d (readReg (regs (floc fs')) Output) fs fs' sh)
 shifted-instrᵍ d (instr-free-heap k)                    p p′ fs fs' _ sh = shifted-straight d (instr-free-heap k) fs fs' sh
 shifted-instrᵍ d (instr-room k)                         p p′ fs fs' _ sh = shifted-straight d (instr-room k) fs fs' sh
-shifted-instrᵍ d (load-at k)                         p p′ fs fs' _ sh = shifted-straight d (load-at k) fs fs' sh
-shifted-instrᵍ d (store-at k)                         p p′ fs fs' _ sh = shifted-straight d (store-at k) fs fs' sh
-shifted-instrᵍ d (addr-at k)                         p p′ fs fs' _ sh = shifted-straight d (addr-at k) fs fs' sh
-shifted-instrᵍ d (load-rec k)                        p p′ fs fs' _ sh = shifted-straight d (load-rec k) fs fs' sh
-shifted-instrᵍ d (store-rec k)                       p p′ fs fs' _ sh = shifted-straight d (store-rec k) fs fs' sh
 shifted-instrᵍ d (instr-ctrl (c-label _))               p p′ fs fs' _ sh = shifted-label d fs fs' sh
 shifted-instrᵍ d (instr-ctrl (c-entry _ b))             p p′ fs fs' _ sh = shifted-thunk d b fs fs' sh
 shifted-instrᵍ d (instr-ctrl (c-start b rsv))               p p′ fs fs' _ sh = shifted-thunk d b fs fs' sh
@@ -203,27 +191,15 @@ data SiteView : AbstractInstr → Set where
   sv-same  : ∀ {i} → site-call i ≡ i → SiteView i
 
 site-view : ∀ i → SiteView i
-site-view mov-to-output                      = sv-same refl
-site-view mov-to-input                       = sv-same refl
-site-view (load-from-slot x)                 = sv-same refl
-site-view (store-at-slot x)                  = sv-same refl
-site-view (lea-slot x)                       = sv-same refl
-site-view (restore-input x)                  = sv-same refl
+site-view (instr-load s r)                 = sv-same refl
+site-view (instr-store r q)                = sv-same refl
 site-view instr-call-closure                 = sv-same refl
 site-view (instr-sigop si)                   = sv-same refl
-site-view (instr-load-const p v)             = sv-same refl
-site-view (instr-load-code-addr l)           = sv-same refl
 site-view instr-save-closure-reg             = sv-same refl
-site-view (instr-load-tag-lit n)             = sv-same refl
 site-view (instr-alloc-heap k)               = sv-alloc k
 site-view (instr-reg-op op)                  = sv-same refl
 site-view (instr-free-heap k)                = sv-free k
 site-view (instr-room k)                     = sv-same refl
-site-view (load-at k)                        = sv-same refl
-site-view (store-at k)                       = sv-same refl
-site-view (addr-at k)                        = sv-same refl
-site-view (load-rec k)                       = sv-same refl
-site-view (store-rec k)                      = sv-same refl
 site-view (instr-ctrl (c-label l))           = sv-same refl
 site-view (instr-ctrl (c-jmp l))             = sv-same refl
 site-view (instr-ctrl (c-branch-tag-zero l)) = sv-same refl
@@ -694,27 +670,15 @@ module Out (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
   agree : ∀ i → (∀ m → (i ≡ instr-ctrl (c-jmp m)) ⊎ (i ≡ instr-ctrl (c-branch-tag-zero m)) → ¬ skip-label ≡ m)
         → (∀ f → i ≡ instr-ctrl (c-call-fn f) → NotR (e-fn f))
         → Agree d i P′ P
-  agree mov-to-output                         nj nc = tt
-  agree mov-to-input                          nj nc = tt
-  agree (load-from-slot x)                    nj nc = tt
-  agree (store-at-slot x)                     nj nc = tt
-  agree (lea-slot x)                          nj nc = tt
-  agree (restore-input x)                     nj nc = tt
+  agree (instr-load s r)                     nj nc = tt
+  agree (instr-store r q)                    nj nc = tt
   agree instr-call-closure                 nj nc = λ tg → find-entry-out (e-thunk tg) (λ k → (λ ()) , (λ ()))
   agree (instr-sigop si)                      nj nc = tt
-  agree (instr-load-const p v)                nj nc = tt
-  agree (instr-load-code-addr l)              nj nc = tt
   agree instr-save-closure-reg                nj nc = tt
-  agree (instr-load-tag-lit n)                nj nc = tt
   agree (instr-alloc-heap k)                  nj nc = tt
   agree (instr-reg-op op)                     nj nc = tt
   agree (instr-free-heap k)                   nj nc = tt
   agree (instr-room k)                        nj nc = tt
-  agree (load-at k)                           nj nc = tt
-  agree (store-at k)                          nj nc = tt
-  agree (addr-at k)                           nj nc = tt
-  agree (load-rec k)                          nj nc = tt
-  agree (store-rec k)                         nj nc = tt
   agree (instr-ctrl (c-label l))              nj nc = tt
   agree (instr-ctrl (c-jmp m))             nj nc = find-label-out m (nj m (inj₁ refl))
   agree (instr-ctrl (c-branch-tag-zero m)) nj nc = find-label-out m (nj m (inj₂ refl))

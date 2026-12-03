@@ -134,9 +134,6 @@ open HeadView′
 reg-op-no-label : ∀ (op : RegOp) → has-label (compile-abstract (instr-reg-op op)) ≡ false
 reg-op-no-label out-nz = refl
 
-const-no-label : ∀ {A} (p : FitsInReg A) (v : _) → has-label (compile-abstract (instr-load-const p v)) ≡ false
-const-no-label fits-int   v = refl
-const-no-label fits-float v = refl
 
 -- D488: a check is its code or its call, and the start that code then the frame and the limit:
 -- no label either way
@@ -170,26 +167,25 @@ room-no-label h k@(suc _) = by (room-fits? k)
     by false = hc-no-label h
 
 headView : ∀ (i : AbstractInstr) → HeadView i
-headView mov-to-output = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
-headView mov-to-input = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-load (s-reg _) _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-load (s-word (p-slot _)) _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-load (s-word (p-at _ _)) _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-load (s-word (p-rec _)) _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-load (s-addr-slot _) _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-load (s-addr-at _ _) _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-load (s-tag _) _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-load (s-const fits-int _) _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-load (s-const fits-float _) _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-load (s-code _) _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-store _ (p-slot _)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-store _ (p-at _ _)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-store _ (p-rec _)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView instr-call-closure = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView instr-save-closure-reg = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
-headView (load-from-slot _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
-headView (store-at-slot _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
-headView (lea-slot _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
-headView (restore-input _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView (instr-free-heap _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
-headView (load-at _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
-headView (store-at _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
-headView (addr-at _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
-headView (load-rec _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
-headView (store-rec _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView (instr-room q) = hv-plain (room-no-label (Room.room-h q) (Room.room-s q)) (λ _ _ _ → refl) (λ _ _ _ → refl)
-headView (instr-load-code-addr _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
-headView (instr-load-tag-lit _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView (instr-alloc-heap _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView (instr-sigop si) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
-headView (instr-load-const p v) = hv-plain (const-no-label p v) (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView (instr-reg-op op) = hv-plain (reg-op-no-label op) (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView (instr-ctrl (c-label m)) = hv-clabel m refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView (instr-ctrl (c-call-fn f)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)

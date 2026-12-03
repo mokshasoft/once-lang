@@ -105,17 +105,6 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
       (trans (cong (λ xs → off C 0 P (fpc fs) + length xs) ex)
         (trans (Data.Nat.Properties.+-comm (off C 0 P (fpc fs)) 1) (cong suc (sym (r-pc R)))))
 
-  step-mov-out : ∀ {fs gs} (R : Rel C P Sz fs gs) → fetch P (fpc fs) ≡ just mov-to-output
-               → Rel C P Sz (flat-exec-instr mov-to-output P fs) (flat-exec-instr mov-to-output E gs)
-  step-mov-out {fs} {gs} R f =
-    core-straight R _ _ (L.Slots.mov-out (ρ R) (Live (falloc fs)) (r-inj R) {al = falloc fs} {al′ = falloc gs} (r-frame R) (r-loc R))
-      (λ q _ → refl) (next-pc R mov-to-output f refl)
-
-  step-mov-in : ∀ {fs gs} (R : Rel C P Sz fs gs) → fetch P (fpc fs) ≡ just mov-to-input
-              → Rel C P Sz (flat-exec-instr mov-to-input P fs) (flat-exec-instr mov-to-input E gs)
-  step-mov-in {fs} {gs} R f =
-    core-straight R _ _ (L.Slots.mov-in (ρ R) (Live (falloc fs)) (r-inj R) {al = falloc fs} {al′ = falloc gs} (r-frame R) (r-loc R))
-      (λ q _ → refl) (next-pc R mov-to-input f refl)
 
   open FlatMachine {FS} using (straight-at; straight-go)
 
@@ -139,61 +128,9 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
       absurd : true ≡ false → Rel C P Sz (flat-exec-instr i P fs) (flat-exec-instr i E gs)
       absurd ()
 
-  step-from-slot : ∀ {fs gs} (R : Rel C P Sz fs gs) k → fetch P (fpc fs) ≡ just (load-from-slot k)
-                 → LocState.faulted (floc (flat-exec-instr (load-from-slot k) P fs)) ≡ false
-                 → Rel C P Sz (flat-exec-instr (load-from-slot k) P fs) (flat-exec-instr (load-from-slot k) E gs)
-  step-from-slot {fs} {gs} R k f nf =
-    gated-step R (load-from-slot k) _ _ _ _ refl refl (cong (k Data.Nat.<ᵇ_) (r-slots R)) (go-al fs) (go-al gs)
-      (L.Slots.from-slot (ρ R) (Live (falloc fs)) (r-inj R) {al = falloc fs} {al′ = falloc gs} (r-frame R) k (r-loc R))
-      (λ q _ → load-slot-heap (LocState.stackMem (floc gs) (AllocState.current-frame (falloc gs)) k) (floc gs) (falloc gs) q)
-      (next-pc R (load-from-slot k) f refl) nf
-    where
-      open import Once.CCC.Machine.SMCore using (module AbstractExec)
-      load-slot-heap : ∀ mv (s : LocState FS) al q → LocState.heapMem (proj₁ (AbstractExec.exec-load-from-slot-with-value {FS} mv s al)) q ≡ LocState.heapMem s q
-      load-slot-heap (just _) s al q = refl
-      load-slot-heap nothing  s al q = refl
-      slot-al : ∀ mv (s : LocState FS) al → proj₂ (AbstractExec.exec-load-from-slot-with-value {FS} mv s al) ≡ al
-      slot-al (just _) s al = refl
-      slot-al nothing  s al = refl
-      go-al : ∀ x → straight-go (load-from-slot k) x ≡ record x { floc = floc (straight-go (load-from-slot k) x) ; fpc = suc (fpc x) }
-      go-al x = cong (λ a → record x { floc = floc (straight-go (load-from-slot k) x) ; falloc = a ; fpc = suc (fpc x) })
-                     (slot-al (LocState.stackMem (floc x) (AllocState.current-frame (falloc x)) k) (floc x) (falloc x))
 
   -- the slot instructions with a definite allocator, and the constants
-  step-to-slot : ∀ {fs gs} (R : Rel C P Sz fs gs) k → fetch P (fpc fs) ≡ just (store-at-slot k)
-               → LocState.faulted (floc (flat-exec-instr (store-at-slot k) P fs)) ≡ false
-               → Rel C P Sz (flat-exec-instr (store-at-slot k) P fs) (flat-exec-instr (store-at-slot k) E gs)
-  step-to-slot {fs} {gs} R k f nf =
-    gated-step R (store-at-slot k) _ _ _ _ refl refl (cong (k Data.Nat.<ᵇ_) (r-slots R)) refl refl
-      (L.Slots.to-slot (ρ R) (Live (falloc fs)) (r-inj R) {al = falloc fs} {al′ = falloc gs} (r-frame R) k (r-loc R))
-      (λ q _ → refl) (next-pc R (store-at-slot k) f refl) nf
 
-  step-lea : ∀ {fs gs} (R : Rel C P Sz fs gs) k → fetch P (fpc fs) ≡ just (lea-slot k)
-           → LocState.faulted (floc (flat-exec-instr (lea-slot k) P fs)) ≡ false
-           → Rel C P Sz (flat-exec-instr (lea-slot k) P fs) (flat-exec-instr (lea-slot k) E gs)
-  step-lea {fs} {gs} R k f nf =
-    gated-step R (lea-slot k) _ _ _ _ refl refl (cong (k Data.Nat.<ᵇ_) (r-slots R)) refl refl
-      (L.Slots.lea (ρ R) (Live (falloc fs)) (r-inj R) {al = falloc fs} {al′ = falloc gs} (r-frame R) k (r-loc R))
-      (λ q _ → refl) (next-pc R (lea-slot k) f refl) nf
-
-
-  step-tag : ∀ {fs gs} (R : Rel C P Sz fs gs) n → fetch P (fpc fs) ≡ just (instr-load-tag-lit n)
-           → Rel C P Sz (flat-exec-instr (instr-load-tag-lit n) P fs) (flat-exec-instr (instr-load-tag-lit n) E gs)
-  step-tag {fs} {gs} R n f =
-    core-straight R _ _ (L.Rest.tag-lit (ρ R) (Live (falloc fs)) (r-inj R) {al = falloc fs} {al′ = falloc gs} (r-frame R) n (r-loc R))
-      (λ q _ → refl) (next-pc R (instr-load-tag-lit n) f refl)
-
-  step-code : ∀ {fs gs} (R : Rel C P Sz fs gs) l → fetch P (fpc fs) ≡ just (instr-load-code-addr l)
-            → Rel C P Sz (flat-exec-instr (instr-load-code-addr l) P fs) (flat-exec-instr (instr-load-code-addr l) E gs)
-  step-code {fs} {gs} R l f =
-    core-straight R _ _ (L.Rest.code-addr (ρ R) (Live (falloc fs)) (r-inj R) {al = falloc fs} {al′ = falloc gs} (r-frame R) l (r-loc R))
-      (λ q _ → refl) (next-pc R (instr-load-code-addr l) f refl)
-
-  step-const : ∀ {fs gs} (R : Rel C P Sz fs gs) {A} (p : Once.Type.FitsInReg A) v → fetch P (fpc fs) ≡ just (instr-load-const p v)
-             → Rel C P Sz (flat-exec-instr (instr-load-const p v) P fs) (flat-exec-instr (instr-load-const p v) E gs)
-  step-const {fs} {gs} R p v f =
-    core-straight R _ _ (L.Rest.load-const (ρ R) (Live (falloc fs)) (r-inj R) {al = falloc fs} {al′ = falloc gs} (r-frame R) p v (r-loc R))
-      (λ q _ → refl) (next-pc R (instr-load-const p v) f refl)
 
   ------------------------------------------------------------------------
   -- The heap instructions
@@ -209,41 +146,29 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
   frames-eq R = cong₂ _∷_ (cong₂ _,_ (r-frame R) (r-slots R)) (r-saved R)
 
   -- the expanded side's gate, by the primitive's
-  gate-is : ∀ {fs gs} (R : Rel C P Sz fs gs) k
-          → frame-gate (falloc gs) k (sv-as-loc (readReg (LocState.regs (floc gs)) Input1))
-            ≡ Data.Maybe.map (rloc (ρ R)) (frame-gate (falloc fs) k (sv-as-loc (readReg (LocState.regs (floc fs)) Input1)))
-  gate-is {fs} {gs} R k =
-    trans (cong (λ v → frame-gate (falloc gs) k (sv-as-loc v)) (L.LRel.l-regs (r-loc R) Input1))
-      (trans (cong (frame-gate (falloc gs) k) (L.as-loc-rv (ρ R) (Live (falloc fs)) (r-inj R) (readReg (LocState.regs (floc fs)) Input1)))
+  gate-is : ∀ {fs gs} (R : Rel C P Sz fs gs) r′ k
+          → frame-gate (falloc gs) k (sv-as-loc (readReg (LocState.regs (floc gs)) r′))
+            ≡ Data.Maybe.map (rloc (ρ R)) (frame-gate (falloc fs) k (sv-as-loc (readReg (LocState.regs (floc fs)) r′)))
+  gate-is {fs} {gs} R r′ k =
+    trans (cong (λ v → frame-gate (falloc gs) k (sv-as-loc v)) (L.LRel.l-regs (r-loc R) r′))
+      (trans (cong (frame-gate (falloc gs) k) (L.as-loc-rv (ρ R) (Live (falloc fs)) (r-inj R) (readReg (LocState.regs (floc fs)) r′)))
              (L.frame-gate-rv (ρ R) (Live (falloc fs)) (r-inj R) (falloc fs) (falloc gs) k (frames-eq R)
-                (sv-as-loc (readReg (LocState.regs (floc fs)) Input1))))
+                (sv-as-loc (readReg (LocState.regs (floc fs)) r′))))
 
   -- a load leaves the heap
-  la-heap : ∀ k ml (s : LocState FS) q → LocState.heapMem (exec-load-at-resolved k Output ml s) q ≡ LocState.heapMem s q
-  la-heap k (just loc) s q = lv-heap (readLoc s (offsetLoc loc k))
-    where
-      open MemOps {FS} using (readLoc)
-      lv-heap : ∀ mv → LocState.heapMem (exec-load-with-value Output mv s) q ≡ LocState.heapMem s q
-      lv-heap (just _) = refl
-      lv-heap nothing  = refl
-  la-heap k nothing s q = refl
+  lw-heap : ∀ r mv (s : LocState FS) q → LocState.heapMem (exec-load-with-value r mv s) q ≡ LocState.heapMem s q
+  lw-heap r (just _) s q = refl
+  lw-heap r nothing  s q = refl
 
-  step-load-at : ∀ {fs gs} (R : Rel C P Sz fs gs) k → fetch P (fpc fs) ≡ just (load-at k)
-               → LocState.faulted (floc (flat-exec-instr (load-at k) P fs)) ≡ false
-               → Rel C P Sz (flat-exec-instr (load-at k) P fs) (flat-exec-instr (load-at k) E gs)
-  step-load-at {fs} {gs} R k f nf =
-    core-straight R _ _
-      (subst (λ m → L.LRel (ρ R) (Live (falloc fs)) (r-inj R) (exec-load-at-resolved k Output ml (floc fs)) (exec-load-at-resolved k Output m (floc gs)))
-             (sym (gate-is R k))
-             (L.load-at-rel (ρ R) (Live (falloc fs)) (r-inj R) k ml (r-loc R) nf))
-      (λ q _ → la-heap k (frame-gate (falloc gs) k (sv-as-loc (readReg (LocState.regs (floc gs)) Input1))) (floc gs) q) (next-pc R (load-at k) f refl)
-    where
-      ml = frame-gate (falloc fs) k (sv-as-loc (readReg (LocState.regs (floc fs)) Input1))
+  la-heap : ∀ r k ml (s : LocState FS) q → LocState.heapMem (exec-load-at-resolved k r ml s) q ≡ LocState.heapMem s q
+  la-heap r k (just loc) s q = lw-heap r (MemOps.readLoc {FS} s (offsetLoc loc k)) s q
+  la-heap r k nothing s q = refl
+
 
   -- the store gate passed: a live block, inside its renamed block too
   open import Data.Nat using (_<ᵇ_; _≤_; z≤n; s≤s)
   open import Data.Nat.Properties using (<ᵇ⇒<; <⇒<ᵇ; <-≤-trans; ≤-trans; n≮0)
-  open import Data.Empty using (⊥-elim)
+  open import Data.Empty using (⊥; ⊥-elim)
   open import Data.Bool using (T)
 
   private
@@ -323,22 +248,6 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
                                                      (trans (sym (ref-off (rhl (ρ R) hl) k)) (cong ref-of eq)))
           other (Relation.Nullary.no _)   = refl
 
-  step-store-at : ∀ {fs gs} (R : Rel C P Sz fs gs) k → fetch P (fpc fs) ≡ just (store-at k)
-                → LocState.faulted (floc (flat-exec-instr (store-at k) P fs)) ≡ false
-                → Rel C P Sz (flat-exec-instr (store-at k) P fs) (flat-exec-instr (store-at k) E gs)
-  step-store-at {fs} {gs} R k f nf =
-    core-straight R _ _
-      (subst₂ (λ m w → L.LRel (ρ R) (Live (falloc fs)) (r-inj R) (exec-store-at-resolved (live-size (falloc fs)) k ml v (floc fs))
-                                (exec-store-at-resolved (live-size (falloc gs)) k m w (floc gs)))
-              (sym (gate-is R k)) (sym (L.LRel.l-regs (r-loc R) Output))
-              (L.store-at-rel (ρ R) (Live (falloc fs)) (r-inj R) (live-size (falloc fs)) (live-size (falloc gs)) k ml v (r-loc R)
-                 (ib-live R) (ib-mono R) nf))
-      (λ q miss → trans (cong (λ m → LocState.heapMem (exec-store-at-resolved (live-size (falloc gs)) k m (readReg (LocState.regs (floc gs)) Output) (floc gs)) q) (gate-is R k))
-                        (store-frame R k ml v (readReg (LocState.regs (floc gs)) Output) nf q miss))
-      (next-pc R (store-at k) f refl)
-    where
-      ml = frame-gate (falloc fs) k (sv-as-loc (readReg (LocState.regs (floc fs)) Input1))
-      v = readReg (LocState.regs (floc fs)) Output
 
   -- the address gate passed: a block handed out, inside its renamed block too
   ib-size : ∀ {fs gs} (R : Rel C P Sz fs gs) hl → in-block? (AllocState.block-size (falloc fs)) (AtDynamic hl) ≡ true
@@ -350,66 +259,92 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
       below : ref-of hl < AllocState.next-heap-ref (falloc fs)
       below = Data.Nat.Properties.≰⇒> λ ge → n≮0 (subst (HeapLocation.heap-offset hl <_) (r-unsized R (ref-of hl) ge) lt)
 
-  aa-heap : ∀ bs k ml (s : LocState FS) q → LocState.heapMem (exec-addr-at-resolved bs k ml s) q ≡ LocState.heapMem s q
-  aa-heap bs k (just loc) s q = ai (in-block? bs (offsetLoc loc k))
+  aa-heap : ∀ r bs k ml (s : LocState FS) q → LocState.heapMem (exec-addr-at-resolved r bs k ml s) q ≡ LocState.heapMem s q
+  aa-heap r bs k (just loc) s q = ai (in-block? bs (offsetLoc loc k))
     where
-      ai : ∀ b → LocState.heapMem (exec-addr-in-block b (offsetLoc loc k) s) q ≡ LocState.heapMem s q
+      ai : ∀ b → LocState.heapMem (exec-addr-in-block r b (offsetLoc loc k) s) q ≡ LocState.heapMem s q
       ai true  = refl
       ai false = refl
-  aa-heap bs k nothing s q = refl
+  aa-heap r bs k nothing s q = refl
 
   -- the expanded side's address gate, by the primitive's
-  hgate-is : ∀ {fs gs} (R : Rel C P Sz fs gs)
-           → heap-gate (sv-as-loc (readReg (LocState.regs (floc gs)) Input1))
-             ≡ Data.Maybe.map (rloc (ρ R)) (heap-gate (sv-as-loc (readReg (LocState.regs (floc fs)) Input1)))
-  hgate-is {fs} {gs} R =
-    trans (cong (λ v → heap-gate (sv-as-loc v)) (L.LRel.l-regs (r-loc R) Input1))
-      (trans (cong heap-gate (L.as-loc-rv (ρ R) (Live (falloc fs)) (r-inj R) (readReg (LocState.regs (floc fs)) Input1)))
-             (L.heap-gate-rv (ρ R) (Live (falloc fs)) (r-inj R) (sv-as-loc (readReg (LocState.regs (floc fs)) Input1))))
+  hgate-is : ∀ {fs gs} (R : Rel C P Sz fs gs) r′
+           → heap-gate (sv-as-loc (readReg (LocState.regs (floc gs)) r′))
+             ≡ Data.Maybe.map (rloc (ρ R)) (heap-gate (sv-as-loc (readReg (LocState.regs (floc fs)) r′)))
+  hgate-is {fs} {gs} R r′ =
+    trans (cong (λ v → heap-gate (sv-as-loc v)) (L.LRel.l-regs (r-loc R) r′))
+      (trans (cong heap-gate (L.as-loc-rv (ρ R) (Live (falloc fs)) (r-inj R) (readReg (LocState.regs (floc fs)) r′)))
+             (L.heap-gate-rv (ρ R) (Live (falloc fs)) (r-inj R) (sv-as-loc (readReg (LocState.regs (floc fs)) r′))))
 
-  step-addr-at : ∀ {fs gs} (R : Rel C P Sz fs gs) k → fetch P (fpc fs) ≡ just (addr-at k)
-               → LocState.faulted (floc (flat-exec-instr (addr-at k) P fs)) ≡ false
-               → Rel C P Sz (flat-exec-instr (addr-at k) P fs) (flat-exec-instr (addr-at k) E gs)
-  step-addr-at {fs} {gs} R k f nf =
+
+  ------------------------------------------------------------------------
+  -- ★ D527: a load and a store, generic in the register, by the operand
+  -- (the record words are the expansion's own: the primitive program has none)
+  ------------------------------------------------------------------------
+
+  step-load : ∀ {fs gs} (R : Rel C P Sz fs gs) src r → (∀ k → src ≡ s-word (p-rec k) → ⊥) → fetch P (fpc fs) ≡ just (instr-load src r)
+            → LocState.faulted (floc (flat-exec-instr (instr-load src r) P fs)) ≡ false
+            → Rel C P Sz (flat-exec-instr (instr-load src r) P fs) (flat-exec-instr (instr-load src r) E gs)
+  step-load {fs} {gs} R (s-reg r′) r nr f nf =
+    core-straight R _ _ (L.reg-mov (ρ R) (Live (falloc fs)) (r-inj R) r′ r (r-loc R)) (λ q _ → refl) (next-pc R _ f refl)
+  step-load {fs} {gs} R (s-word (p-slot k)) r nr f nf =
+    gated-step R (instr-load (s-word (p-slot k)) r) _ _ _ _ refl refl (cong (k Data.Nat.<ᵇ_) (r-slots R)) refl refl
+      (L.Moves.slot-load (ρ R) (Live (falloc fs)) (r-inj R) {al = falloc fs} {al′ = falloc gs} (r-frame R) k r (r-loc R))
+      (λ q _ → lw-heap r (LocState.stackMem (floc gs) (AllocState.current-frame (falloc gs)) k) (floc gs) q)
+      (next-pc R _ f refl) nf
+  step-load {fs} {gs} R (s-word (p-at r′ k)) r nr f nf =
     core-straight R _ _
-      (subst (λ m → L.LRel (ρ R) (Live (falloc fs)) (r-inj R) (exec-addr-at-resolved (AllocState.block-size (falloc fs)) k ml (floc fs))
-                       (exec-addr-at-resolved (AllocState.block-size (falloc gs)) k m (floc gs)))
-             (sym (hgate-is R))
-             (L.addr-at-rel (ρ R) (Live (falloc fs)) (r-inj R) (AllocState.block-size (falloc fs)) (AllocState.block-size (falloc gs)) k ml (r-loc R)
+      (subst (λ m → L.LRel (ρ R) (Live (falloc fs)) (r-inj R) (exec-load-at-resolved k r ml (floc fs)) (exec-load-at-resolved k r m (floc gs)))
+             (sym (gate-is R r′ k))
+             (L.load-at-rel (ρ R) (Live (falloc fs)) (r-inj R) r k ml (r-loc R) nf))
+      (λ q _ → la-heap r k (frame-gate (falloc gs) k (sv-as-loc (readReg (LocState.regs (floc gs)) r′))) (floc gs) q) (next-pc R _ f refl)
+    where
+      ml = frame-gate (falloc fs) k (sv-as-loc (readReg (LocState.regs (floc fs)) r′))
+  step-load R (s-word (p-rec k)) r nr f nf = ⊥-elim (nr k refl)
+  step-load {fs} {gs} R (s-addr-slot k) r nr f nf =
+    gated-step R (instr-load (s-addr-slot k) r) _ _ _ _ refl refl (cong (k Data.Nat.<ᵇ_) (r-slots R)) refl refl
+      (L.Moves.addr-slot (ρ R) (Live (falloc fs)) (r-inj R) {al = falloc fs} {al′ = falloc gs} (r-frame R) k r (r-loc R))
+      (λ q _ → refl) (next-pc R _ f refl) nf
+  step-load {fs} {gs} R (s-addr-at r′ k) r nr f nf =
+    core-straight R _ _
+      (subst (λ m → L.LRel (ρ R) (Live (falloc fs)) (r-inj R) (exec-addr-at-resolved r (AllocState.block-size (falloc fs)) k ml (floc fs))
+                       (exec-addr-at-resolved r (AllocState.block-size (falloc gs)) k m (floc gs)))
+             (sym (hgate-is R r′))
+             (L.addr-at-rel (ρ R) (Live (falloc fs)) (r-inj R) r (AllocState.block-size (falloc fs)) (AllocState.block-size (falloc gs)) k ml (r-loc R)
                 (ib-size R) nf))
-      (λ q _ → aa-heap (AllocState.block-size (falloc gs)) k (heap-gate (sv-as-loc (readReg (LocState.regs (floc gs)) Input1))) (floc gs) q)
-      (next-pc R (addr-at k) f refl)
+      (λ q _ → aa-heap r (AllocState.block-size (falloc gs)) k (heap-gate (sv-as-loc (readReg (LocState.regs (floc gs)) r′))) (floc gs) q)
+      (next-pc R _ f refl)
     where
-      ml = heap-gate (sv-as-loc (readReg (LocState.regs (floc fs)) Input1))
+      ml = heap-gate (sv-as-loc (readReg (LocState.regs (floc fs)) r′))
+  step-load {fs} {gs} R (s-tag n) r nr f nf =
+    core-straight R _ _ (L.const-to (ρ R) (Live (falloc fs)) (r-inj R) r (SV-Tag n) refl (r-loc R)) (λ q _ → refl) (next-pc R _ f refl)
+  step-load {fs} {gs} R (s-const p v) r nr f nf =
+    core-straight R _ _ (L.const-to (ρ R) (Live (falloc fs)) (r-inj R) r (SV-Lit p (AbstractExec.lit-value {FS} p v)) refl (r-loc R))
+      (λ q _ → refl) (next-pc R _ f refl)
+  step-load {fs} {gs} R (s-code l) r nr f nf =
+    core-straight R _ _ (L.const-to (ρ R) (Live (falloc fs)) (r-inj R) r (SV-Code l) refl (r-loc R)) (λ q _ → refl) (next-pc R _ f refl)
 
-  -- the slot reads into Input1 / Output (their allocator is the state's own)
-  private
-    module AE = Once.CCC.Machine.SMCore.AbstractExec {FS}
-    restore-al : ∀ mv (s : LocState FS) al → proj₂ (AE.exec-restore-input-with-value mv s al) ≡ al
-    restore-al (just _) s al = refl
-    restore-al nothing  s al = refl
-    restore-heap : ∀ mv (s : LocState FS) al q → LocState.heapMem (proj₁ (AE.exec-restore-input-with-value mv s al)) q ≡ LocState.heapMem s q
-    restore-heap (just _) s al q = refl
-    restore-heap nothing  s al q = refl
-    slot-al′ : ∀ mv (s : LocState FS) al → proj₂ (AE.exec-load-from-slot-with-value mv s al) ≡ al
-    slot-al′ (just _) s al = refl
-    slot-al′ nothing  s al = refl
-    slot-heap′ : ∀ mv (s : LocState FS) al q → LocState.heapMem (proj₁ (AE.exec-load-from-slot-with-value mv s al)) q ≡ LocState.heapMem s q
-    slot-heap′ (just _) s al q = refl
-    slot-heap′ nothing  s al q = refl
-
-  step-restore : ∀ {fs gs} (R : Rel C P Sz fs gs) k → fetch P (fpc fs) ≡ just (restore-input k)
-               → LocState.faulted (floc (flat-exec-instr (restore-input k) P fs)) ≡ false
-               → Rel C P Sz (flat-exec-instr (restore-input k) P fs) (flat-exec-instr (restore-input k) E gs)
-  step-restore {fs} {gs} R k f nf =
-    gated-step R (restore-input k) _ _ _ _ refl refl (cong (k Data.Nat.<ᵇ_) (r-slots R)) (go-al fs) (go-al gs)
-      (L.Slots.restore (ρ R) (Live (falloc fs)) (r-inj R) {al = falloc fs} {al′ = falloc gs} (r-frame R) k (r-loc R))
-      (λ q _ → restore-heap (LocState.stackMem (floc gs) (AllocState.current-frame (falloc gs)) k) (floc gs) (falloc gs) q)
-      (next-pc R (restore-input k) f refl) nf
+  step-store : ∀ {fs gs} (R : Rel C P Sz fs gs) r pl → (∀ k → pl ≡ p-rec k → ⊥) → fetch P (fpc fs) ≡ just (instr-store r pl)
+             → LocState.faulted (floc (flat-exec-instr (instr-store r pl) P fs)) ≡ false
+             → Rel C P Sz (flat-exec-instr (instr-store r pl) P fs) (flat-exec-instr (instr-store r pl) E gs)
+  step-store {fs} {gs} R r (p-slot k) nr f nf =
+    gated-step R (instr-store r (p-slot k)) _ _ _ _ refl refl (cong (k Data.Nat.<ᵇ_) (r-slots R)) refl refl
+      (L.Moves.slot-store (ρ R) (Live (falloc fs)) (r-inj R) {al = falloc fs} {al′ = falloc gs} (r-frame R) r k (r-loc R))
+      (λ q _ → refl) (next-pc R _ f refl) nf
+  step-store {fs} {gs} R r (p-at r′ k) nr f nf =
+    core-straight R _ _
+      (subst₂ (λ m w → L.LRel (ρ R) (Live (falloc fs)) (r-inj R) (exec-store-at-resolved (live-size (falloc fs)) k ml v (floc fs))
+                                (exec-store-at-resolved (live-size (falloc gs)) k m w (floc gs)))
+              (sym (gate-is R r′ k)) (sym (L.LRel.l-regs (r-loc R) r))
+              (L.store-at-rel (ρ R) (Live (falloc fs)) (r-inj R) (live-size (falloc fs)) (live-size (falloc gs)) k ml v (r-loc R)
+                 (ib-live R) (ib-mono R) nf))
+      (λ q miss → trans (cong (λ m → LocState.heapMem (exec-store-at-resolved (live-size (falloc gs)) k m (readReg (LocState.regs (floc gs)) r) (floc gs)) q) (gate-is R r′ k))
+                        (store-frame R k ml v (readReg (LocState.regs (floc gs)) r) nf q miss))
+      (next-pc R _ f refl)
     where
-      go-al : ∀ x → straight-go (restore-input k) x ≡ record x { floc = floc (straight-go (restore-input k) x) ; fpc = suc (fpc x) }
-      go-al x = cong (λ a → record x { floc = floc (straight-go (restore-input k) x) ; falloc = a ; fpc = suc (fpc x) })
-                     (restore-al (LocState.stackMem (floc x) (AllocState.current-frame (falloc x)) k) (floc x) (falloc x))
+      ml = frame-gate (falloc fs) k (sv-as-loc (readReg (LocState.regs (floc fs)) r′))
+      v = readReg (LocState.regs (floc fs)) r
+  step-store R r (p-rec k) nr f nf = ⊥-elim (nr k refl)
 
 
   -- the instructions that change nothing but the pc
@@ -587,7 +522,7 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
   read-tag-rel : ∀ {fs gs} (R : Rel C P Sz fs gs) → ¬ tag-test (flat-read-tag (falloc fs) (floc fs)) ≡ nothing
                → tag-test (flat-read-tag (falloc gs) (floc gs)) ≡ tag-test (flat-read-tag (falloc fs) (floc fs))
   read-tag-rel {fs} {gs} R nn =
-    trans (cong (λ m → tag-test (flat-read-at (floc gs) m)) (gate-is R 0)) (go ml refl nn)
+    trans (cong (λ m → tag-test (flat-read-at (floc gs) m)) (gate-is R Input1 0)) (go ml refl nn)
     where
       open MemOps {FS} using (readLoc)
       ml = frame-gate (falloc fs) 0 (sv-as-loc (readReg (LocState.regs (floc fs)) Input1))

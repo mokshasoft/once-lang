@@ -62,28 +62,16 @@ private
   ri-slots nothing  s a = refl
 
 slots-ea : ∀ (i : AbstractInstr) s (a : AllocState {FS}) → frame-slots (proj₂ (exec-abstract i s a)) ≡ frame-slots a
-slots-ea mov-to-output s a = refl
-slots-ea mov-to-input s a = refl
-slots-ea (load-from-slot k) s a = lfs-slots (LocState.stackMem s (AllocState.current-frame a) k) s a
-slots-ea (store-at-slot k) s a = refl
-slots-ea (lea-slot k) s a = refl
-slots-ea (restore-input k) s a = ri-slots (LocState.stackMem s (AllocState.current-frame a) k) s a
+slots-ea (instr-load _ _) s a = refl
+slots-ea (instr-store _ _) s a = refl
 slots-ea instr-call-closure s a = refl
 slots-ea (instr-sigop si) s a = refl
-slots-ea (instr-load-const p v) s a = refl
-slots-ea (instr-load-code-addr ℓ) s a = refl
 slots-ea instr-save-closure-reg s a = refl
-slots-ea (instr-load-tag-lit t) s a = refl
 slots-ea (instr-alloc-heap n) s a = refl
 slots-ea (instr-reg-op r) s a = refl
 slots-ea (instr-ctrl c) s a = refl
 slots-ea (instr-free-heap n) s a = refl
 slots-ea (instr-room k) s a = refl
-slots-ea (load-at k) s a = refl
-slots-ea (store-at k) s a = refl
-slots-ea (addr-at k) s a = refl
-slots-ea (load-rec k) s a = refl
-slots-ea (store-rec k) s a = refl
 
 ------------------------------------------------------------------------
 -- 2. The segments: the frame a point holds
@@ -136,6 +124,8 @@ data OpView : AbstractInstr → Set where
   ov-none  : ∀ {i} → opens i ≡ nothing → OpView i
 
 opView : ∀ i → OpView i
+opView (instr-load _ _) = ov-none refl
+opView (instr-store _ _) = ov-none refl
 opView (instr-ctrl (c-entry e b))         = ov-entry e b
 opView (instr-ctrl (c-start b r))         = ov-start b r
 opView (instr-ctrl (c-label _))           = ov-none refl
@@ -144,27 +134,13 @@ opView (instr-ctrl (c-branch-tag-zero _)) = ov-none refl
 opView (instr-ctrl (c-ret _))             = ov-none refl
 opView (instr-ctrl (c-call-fn _))         = ov-none refl
 opView (instr-ctrl c-leave)               = ov-none refl
-opView mov-to-output            = ov-none refl
-opView mov-to-input             = ov-none refl
-opView (load-from-slot _)       = ov-none refl
-opView (store-at-slot _)        = ov-none refl
-opView (lea-slot _)             = ov-none refl
-opView (restore-input _)        = ov-none refl
 opView instr-call-closure       = ov-none refl
 opView (instr-sigop _)          = ov-none refl
-opView (instr-load-const _ _)   = ov-none refl
-opView (instr-load-code-addr _) = ov-none refl
 opView instr-save-closure-reg   = ov-none refl
-opView (instr-load-tag-lit _)   = ov-none refl
 opView (instr-alloc-heap _)     = ov-none refl
 opView (instr-reg-op _)         = ov-none refl
 opView (instr-free-heap _)      = ov-none refl
 opView (instr-room _)           = ov-none refl
-opView (load-at _)              = ov-none refl
-opView (store-at _)             = ov-none refl
-opView (addr-at _)              = ov-none refl
-opView (load-rec _)             = ov-none refl
-opView (store-rec _)            = ov-none refl
 
 private
   zap-n : ∀ {m : Maybe ℕ} (g : ℕ) → m ≡ nothing → zap m g ≡ g
@@ -349,27 +325,15 @@ module Steps (prog : AbstractTrace) (S : Seg prog) where
 
   -- ★ ONE STEP: every instruction keeps the invariant, or halts the run
   step : ∀ i fs → Inv prog fs → fetch prog (fpc fs) ≡ just i → Good prog (flat-exec-instr i prog fs)
-  step mov-to-output            fs I fe = straight mov-to-output fs I fe refl refl
-  step mov-to-input             fs I fe = straight mov-to-input fs I fe refl refl
-  step (load-from-slot k)       fs I fe = straight (load-from-slot k) fs I fe refl refl
-  step (store-at-slot k)        fs I fe = straight (store-at-slot k) fs I fe refl refl
-  step (lea-slot k)             fs I fe = straight (lea-slot k) fs I fe refl refl
-  step (restore-input k)        fs I fe = straight (restore-input k) fs I fe refl refl
+  step (instr-load src r) fs I fe = straight (instr-load src r) fs I fe refl refl
+  step (instr-store r p) fs I fe = straight (instr-store r p) fs I fe refl refl
   step instr-call-closure       fs I fe = call-clo fs I fe
   step (instr-sigop si)         fs I fe = straight (instr-sigop si) fs I fe refl refl
-  step (instr-load-const p v)   fs I fe = straight (instr-load-const p v) fs I fe refl refl
-  step (instr-load-code-addr ℓ) fs I fe = straight (instr-load-code-addr ℓ) fs I fe refl refl
   step instr-save-closure-reg   fs I fe = inj₂ (mkInv (trans (cur I) (sym (fall (fpc fs) instr-save-closure-reg fe refl refl))) (svd I))
-  step (instr-load-tag-lit t)   fs I fe = straight (instr-load-tag-lit t) fs I fe refl refl
   step (instr-alloc-heap n)     fs I fe = straight (instr-alloc-heap n) fs I fe refl refl
   step (instr-reg-op out-nz)    fs I fe = nz fs (readReg (LocState.regs (floc fs)) Output) I fe
   step (instr-free-heap n)      fs I fe = straight (instr-free-heap n) fs I fe refl refl
   step (instr-room k)           fs I fe = straight (instr-room k) fs I fe refl refl
-  step (load-at k)              fs I fe = straight (load-at k) fs I fe refl refl
-  step (store-at k)             fs I fe = straight (store-at k) fs I fe refl refl
-  step (addr-at k)              fs I fe = straight (addr-at k) fs I fe refl refl
-  step (load-rec k)             fs I fe = straight (load-rec k) fs I fe refl refl
-  step (store-rec k)            fs I fe = straight (store-rec k) fs I fe refl refl
   step (instr-ctrl (c-label n)) fs I fe = inj₂ (next (instr-ctrl (c-label n)) fs I fe refl refl)
   step (instr-ctrl (c-jmp n))   fs I fe =
     jump fs (instr-ctrl (c-jmp n)) n (find-label prog n) I fe refl refl (λ t e → jumps (fpc fs) n t fe e)

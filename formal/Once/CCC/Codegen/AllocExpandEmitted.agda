@@ -284,11 +284,11 @@ module Code (C : Classes) (small : 3 + count C ≤ rec-size) (in-range : ∀ k �
               by : Cls k (instr-ctrl (c-call-fn f)) ⊎ Gen (instr-ctrl (c-call-fn f)) → Σ ℕ (λ j → find-fn E f ≡ just j)
               by (inj₁ (n , fP , _ , _)) = let (j , fj) = em-calls n f fP in _ , found (e-fn f) j fj
               by (inj₂ (g-ctrl _ ()))
-          code : ∀ p (ℓ : LabelId) → fetch E p ≡ just (instr-load-code-addr ℓ) → Σ ℕ (λ j → find-thunk E ℓ ≡ just j)
-          code p ℓ e = by (classify p e)
+          code : ∀ p (ℓ : LabelId) r → fetch E p ≡ just (instr-load (s-code ℓ) r) → Σ ℕ (λ j → find-thunk E ℓ ≡ just j)
+          code p ℓ r e = by (classify p e)
             where
-              by : Cls p (instr-load-code-addr ℓ) ⊎ Gen (instr-load-code-addr ℓ) → Σ ℕ (λ j → find-thunk E ℓ ≡ just j)
-              by (inj₁ (n , fP , _ , _)) = let (j , fj) = em-code n ℓ fP in _ , found (e-thunk ℓ) j fj
+              by : Cls p (instr-load (s-code ℓ) r) ⊎ Gen (instr-load (s-code ℓ) r) → Σ ℕ (λ j → find-thunk E ℓ ≡ just j)
+              by (inj₁ (n , fP , _ , _)) = let (j , fj) = em-code n ℓ r fP in _ , found (e-thunk ℓ) j fj
               by (inj₂ ())
           guard : GuardAt E
           guard p ℓ bb e = by (classify p e)

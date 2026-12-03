@@ -40,7 +40,7 @@ module W = W64.Width 64
   using (modulus)
 module WL = W64L.WidthLaws 64
 open import Once.CCC.Machine.SMCore
-  using (AbstractTrace; instr-ctrl; c-ret; instr-load-tag-lit; instr-load-const)
+  using (AbstractTrace; instr-ctrl; c-ret; instr-load; s-tag; s-const; AbstractReg)
 open import Once.Type using (fits-int; fits-float)
 open import Once.Spec.Float.Dyadic using (binary64)
 open import Once.Spec.Float.Decimal using (Decimal)
@@ -154,22 +154,22 @@ record LitFits : Set₁ where
     tag-fits :
       ∀ {hv : FCx.FlatCorrespondence.HeapView x86-64-frame-semantics refl}
         (prog : AbstractTrace) (fs : FlatMachine.FlatState {x86-64-frame-semantics})
-        (s : X.State) (n : ℕ)
+        (s : X.State) (n : ℕ) (r : AbstractReg)
       → RLx.RunLow o x86-64-frame-semantics slot-size refl prog fs
       → FSimx.CompiledCorrespondence.CompiledCorr o x86-64-frame-semantics refl refl hv prog fs s
       → FlatMachine.fetch {x86-64-frame-semantics} prog
-          (FlatMachine.FlatState.fpc {x86-64-frame-semantics} fs) ≡ just (instr-load-tag-lit n)
+          (FlatMachine.FlatState.fpc {x86-64-frame-semantics} fs) ≡ just (instr-load (s-tag n) r)
       → n < W.modulus
 
     -- `instr-load-const fits-int v` → `mov rax, imm v`: THE user literal.
     lit-fits :
       ∀ {hv : FCx.FlatCorrespondence.HeapView x86-64-frame-semantics refl}
         (prog : AbstractTrace) (fs : FlatMachine.FlatState {x86-64-frame-semantics})
-        (s : X.State) (v : ℤ)
+        (s : X.State) (v : ℤ) (r : AbstractReg)
       → RLx.RunLow o x86-64-frame-semantics slot-size refl prog fs
       → FSimx.CompiledCorrespondence.CompiledCorr o x86-64-frame-semantics refl refl hv prog fs s
       → FlatMachine.fetch {x86-64-frame-semantics} prog
-          (FlatMachine.FlatState.fpc {x86-64-frame-semantics} fs) ≡ just (instr-load-const fits-int v)
+          (FlatMachine.FlatState.fpc {x86-64-frame-semantics} fs) ≡ just (instr-load (s-const fits-int v) r)
       → Once.CCC.Machine.SMCore.AbstractExec.lit-value {x86-64-frame-semantics} fits-int v < W.modulus
 
 
@@ -189,11 +189,11 @@ record LitFits : Set₁ where
 float-fits :
   ∀ {hv : FCx.FlatCorrespondence.HeapView x86-64-frame-semantics refl}
     (prog : AbstractTrace) (fs : FlatMachine.FlatState {x86-64-frame-semantics})
-    (s : X.State) (v : Decimal)
+    (s : X.State) (v : Decimal) (r : AbstractReg)
   → RLx.RunLow o x86-64-frame-semantics slot-size refl prog fs
   → FSimx.CompiledCorrespondence.CompiledCorr o x86-64-frame-semantics refl refl hv prog fs s
   → FlatMachine.fetch {x86-64-frame-semantics} prog
-      (FlatMachine.FlatState.fpc {x86-64-frame-semantics} fs) ≡ just (instr-load-const fits-float v)
+      (FlatMachine.FlatState.fpc {x86-64-frame-semantics} fs) ≡ just (instr-load (s-const fits-float v) r)
   → (round binary64) v < W.modulus
-float-fits _ _ _ v _ _ _ = round-fits binary64 v
+float-fits _ _ _ v _ _ _ _ = round-fits binary64 v
 

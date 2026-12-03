@@ -154,19 +154,19 @@ module _ (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
                       (j , fj) = E.em-calls (suc q) f (trans ft′ (cong just e₀))
                   in _ , trans (find-entry-out (e-fn f) (nc q i′ f ft′ e₀)) (cong (Data.Maybe.map (d +_)) fj)
 
-        code : ∀ p (ℓ : LabelId) → fetch P′ p ≡ just (instr-load-code-addr ℓ) → Σ ℕ (λ j → find-thunk P′ ℓ ≡ just j)
-        code p ℓ fe = go (where-P′ p _ fe)
+        code : ∀ p (ℓ : LabelId) rd → fetch P′ p ≡ just (instr-load (s-code ℓ) rd) → Σ ℕ (λ j → find-thunk P′ ℓ ≡ just j)
+        code p ℓ rd fe = go (where-P′ p _ fe)
           where
-            go : WhereP′ p (instr-load-code-addr ℓ) → Σ ℕ (λ j → find-thunk P′ ℓ ≡ just j)
+            go : WhereP′ p (instr-load (s-code ℓ) rd) → Σ ℕ (λ j → find-thunk P′ ℓ ≡ just j)
             go (w-start _ ())
             go (w-jmp _ ())
             go (w-rou j _ r) = ⊥-elim (no-code (rou ks j _ r))
-              where no-code : RouI ks (instr-load-code-addr ℓ) → ⊥
+              where no-code : RouI ks (instr-load (s-code ℓ) rd) → ⊥
                     no-code ()
             go (w-lab _ ())
             go (w-own q i′ _ ft ei) =
               let e₀ = site-same ei (λ f ())
-                  (j , fj) = E.em-code (suc q) ℓ (trans ft (cong just e₀))
+                  (j , fj) = E.em-code (suc q) ℓ rd (trans ft (cong just e₀))
               in _ , trans (find-entry-out (e-thunk ℓ) (λ k → (λ ()) , (λ ()))) (cong (Data.Maybe.map (d +_)) fj)
 
         guard : GuardAt P′

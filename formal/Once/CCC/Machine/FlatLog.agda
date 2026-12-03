@@ -69,11 +69,9 @@ module LogPres {FS : FrameSemantics} where
   load-via-log dst (just loc) s = load-with-log dst (readLoc s loc) s
   load-via-log dst nothing    s = refl
 
-
   store-via-log : ∀ (ml : Maybe (ValueLocation FS)) v s → log (exec-store-via-resolved ml v s) ≡ log s
   store-via-log (just loc) v s = writeLoc-log s loc v
   store-via-log nothing    v s = refl
-
 
   -- Plan 0.123 B.4 R1: the offset forms.
   load-at-log : ∀ k dst (ml : Maybe (ValueLocation FS)) s → log (exec-load-at-resolved k dst ml s) ≡ log s
@@ -88,47 +86,43 @@ module LogPres {FS : FrameSemantics} where
   store-at-log bs k (just loc) v s = store-in-block-log (in-block? bs (offsetLoc loc k)) (offsetLoc loc k) v s
   store-at-log bs k nothing    v s = refl
 
-  addr-in-block-log : ∀ ok (loc : ValueLocation FS) s → log (exec-addr-in-block ok loc s) ≡ log s
-  addr-in-block-log true  loc s = refl
-  addr-in-block-log false loc s = refl
+  addr-in-block-log : ∀ dst ok (loc : ValueLocation FS) s → log (exec-addr-in-block dst ok loc s) ≡ log s
+  addr-in-block-log dst true  loc s = refl
+  addr-in-block-log dst false loc s = refl
 
-  addr-at-log : ∀ bs k (ml : Maybe (ValueLocation FS)) s → log (exec-addr-at-resolved bs k ml s) ≡ log s
-  addr-at-log bs k (just loc) s = addr-in-block-log (in-block? bs (offsetLoc loc k)) (offsetLoc loc k) s
-  addr-at-log bs k nothing    s = refl
+  addr-at-log : ∀ dst bs k (ml : Maybe (ValueLocation FS)) s → log (exec-addr-at-resolved dst bs k ml s) ≡ log s
+  addr-at-log dst bs k (just loc) s = addr-in-block-log dst (in-block? bs (offsetLoc loc k)) (offsetLoc loc k) s
+  addr-at-log dst bs k nothing    s = refl
 
+  -- D527: a load or a store, by its operand, whichever register it uses
+  src-log : ∀ (src : Src) r s alloc → log (load-src src r s alloc) ≡ log s
+  src-log (s-reg _)            r s alloc = refl
+  src-log (s-word (p-slot k))  r s alloc = load-with-log r (readLoc s (AtStack (current-frame alloc) k)) s
+  src-log (s-word (p-at r′ k)) r s alloc = load-at-log k r (ExecFinal.frame-gate {FS} alloc k (sv-as-loc (readReg (regs s) r′))) s
+  src-log (s-word (p-rec k))   r s alloc = load-via-log r (ExecFinal.rec-gate {FS} alloc k) s
+  src-log (s-addr-slot _)      r s alloc = refl
+  src-log (s-addr-at r′ k)     r s alloc = addr-at-log r (AllocState.block-size alloc) k (ExecFinal.heap-gate {FS} (sv-as-loc (readReg (regs s) r′))) s
+  src-log (s-tag _)            r s alloc = refl
+  src-log (s-const _ _)        r s alloc = refl
+  src-log (s-code _)           r s alloc = refl
 
-  load-slot-log : ∀ (mv : Maybe (StoredValue FS)) s alloc → log (proj₁ (exec-load-from-slot-with-value mv s alloc)) ≡ log s
-  load-slot-log (just v) s alloc = refl
-  load-slot-log nothing  s alloc = refl
-
-  restore-log : ∀ (mv : Maybe (StoredValue FS)) s alloc → log (proj₁ (exec-restore-input-with-value mv s alloc)) ≡ log s
-  restore-log (just v) s alloc = refl
-  restore-log nothing  s alloc = refl
+  place-log : ∀ r (pl : Place) s alloc → log (store-place r pl s alloc) ≡ log s
+  place-log r (p-slot k)  s alloc = writeLoc-log s (AtStack (current-frame alloc) k) (readReg (regs s) r)
+  place-log r (p-at r′ k) s alloc = store-at-log (ExecFinal.live-size {FS} alloc) k (ExecFinal.frame-gate {FS} alloc k (sv-as-loc (readReg (regs s) r′))) (readReg (regs s) r) s
+  place-log r (p-rec k)   s alloc = store-via-log (ExecFinal.rec-gate {FS} alloc k) (readReg (regs s) r) s
 
   -- ONE STEP OF THE STRUCTURED MACHINE leaves the log alone, unless it calls.
   exec-abstract-log : ∀ (i : AbstractInstr) → LogFree i → ∀ s alloc
                     → log (proj₁ (exec-abstract i s alloc)) ≡ log s
-  exec-abstract-log mov-to-output            _ s alloc = refl
-  exec-abstract-log mov-to-input             _ s alloc = refl
-  exec-abstract-log (load-from-slot slot)    _ s alloc = load-slot-log (readLoc s (AtStack (current-frame alloc) slot)) s alloc
-  exec-abstract-log (store-at-slot slot)     _ s alloc = writeLoc-log s (AtStack (current-frame alloc) slot) (readReg (regs s) Output)
-  exec-abstract-log (lea-slot slot)          _ s alloc = refl
-  exec-abstract-log (restore-input slot)     _ s alloc = restore-log (readLoc s (AtStack (current-frame alloc) slot)) s alloc
+  exec-abstract-log (instr-load src r) _ s alloc = src-log src r s alloc
+  exec-abstract-log (instr-store r pl) _ s alloc = place-log r pl s alloc
   exec-abstract-log instr-call-closure       _ s alloc = refl
   exec-abstract-log (instr-sigop si)         () s alloc
-  exec-abstract-log (instr-load-const p v)   _ s alloc = refl
-  exec-abstract-log (instr-load-code-addr n) _ s alloc = refl
   exec-abstract-log instr-save-closure-reg   _ s alloc = refl
-  exec-abstract-log (instr-load-tag-lit n)   _ s alloc = refl
   exec-abstract-log (instr-alloc-heap n)     _ s alloc = refl
   exec-abstract-log (instr-reg-op op)        _ s alloc = refl
   exec-abstract-log (instr-free-heap n)      _ s alloc = refl
   exec-abstract-log (instr-room n)      _ s alloc = refl
-  exec-abstract-log (load-at k)              _ s alloc = load-at-log k Output (ExecFinal.frame-gate {FS} alloc k (sv-as-loc (readReg (regs s) Input1))) s
-  exec-abstract-log (store-at k)             _ s alloc = store-at-log (ExecFinal.live-size {FS} alloc) k (ExecFinal.frame-gate {FS} alloc k (sv-as-loc (readReg (regs s) Input1))) (readReg (regs s) Output) s
-  exec-abstract-log (addr-at k)              _ s alloc = addr-at-log (AllocState.block-size alloc) k (ExecFinal.heap-gate {FS} (sv-as-loc (readReg (regs s) Input1))) s
-  exec-abstract-log (load-rec k)             _ s alloc = load-via-log Output (ExecFinal.rec-gate {FS} alloc k) s
-  exec-abstract-log (store-rec k)            _ s alloc = store-via-log (ExecFinal.rec-gate {FS} alloc k) (readReg (regs s) Output) s
   exec-abstract-log (instr-ctrl c)           _ s alloc = refl
 
   -- The control helpers of the flat machine, by their own cases.
@@ -180,6 +174,8 @@ module LogPres {FS : FrameSemantics} where
   -- ONE STEP OF THE FLAT MACHINE leaves the log alone, unless it calls.
   flat-exec-instr-log : ∀ (i : AbstractInstr) → LogFree i → ∀ prog fs
                       → flog (flat-exec-instr i prog fs) ≡ flog fs
+  flat-exec-instr-log (instr-load src r) lf prog fs = straight-keeps (λ t → flog t ≡ flog fs) (instr-load src r) fs (exec-abstract-log (instr-load src r) lf (floc fs) (falloc fs)) refl
+  flat-exec-instr-log (instr-store r pl) lf prog fs = straight-keeps (λ t → flog t ≡ flog fs) (instr-store r pl) fs (exec-abstract-log (instr-store r pl) lf (floc fs) (falloc fs)) refl
   flat-exec-instr-log (instr-ctrl (c-label _))               _ prog fs = refl
   flat-exec-instr-log (instr-ctrl (c-entry _ b))             _ prog fs = refl
   flat-exec-instr-log (instr-ctrl (c-start b rsv))             _ prog fs = refl
@@ -191,28 +187,7 @@ module LogPres {FS : FrameSemantics} where
     do-test-log (tag-test (flat-read-tag (falloc fs) (floc fs))) n prog fs
   flat-exec-instr-log instr-call-closure                     _ prog fs = do-call-sv-log prog (fclosure fs) fs
   flat-exec-instr-log instr-save-closure-reg                 _ prog fs = refl
-  flat-exec-instr-log mov-to-output            lf prog fs = exec-abstract-log mov-to-output lf (floc fs) (falloc fs)
-  flat-exec-instr-log mov-to-input             lf prog fs = exec-abstract-log mov-to-input lf (floc fs) (falloc fs)
-  flat-exec-instr-log (load-from-slot slot)    lf prog fs =
-    straight-keeps (λ t → flog t ≡ flog fs) (load-from-slot slot) fs
-      (exec-abstract-log (load-from-slot slot) lf (floc fs) (falloc fs))
-      refl
-  flat-exec-instr-log (store-at-slot slot)     lf prog fs =
-    straight-keeps (λ t → flog t ≡ flog fs) (store-at-slot slot) fs
-      (exec-abstract-log (store-at-slot slot) lf (floc fs) (falloc fs))
-      refl
-  flat-exec-instr-log (lea-slot slot)          lf prog fs =
-    straight-keeps (λ t → flog t ≡ flog fs) (lea-slot slot) fs
-      (exec-abstract-log (lea-slot slot) lf (floc fs) (falloc fs))
-      refl
-  flat-exec-instr-log (restore-input slot)     lf prog fs =
-    straight-keeps (λ t → flog t ≡ flog fs) (restore-input slot) fs
-      (exec-abstract-log (restore-input slot) lf (floc fs) (falloc fs))
-      refl
   flat-exec-instr-log (instr-sigop si)         () prog fs
-  flat-exec-instr-log (instr-load-const p v)   lf prog fs = exec-abstract-log (instr-load-const p v) lf (floc fs) (falloc fs)
-  flat-exec-instr-log (instr-load-code-addr n) lf prog fs = exec-abstract-log (instr-load-code-addr n) lf (floc fs) (falloc fs)
-  flat-exec-instr-log (instr-load-tag-lit n)   lf prog fs = exec-abstract-log (instr-load-tag-lit n) lf (floc fs) (falloc fs)
   flat-exec-instr-log (instr-alloc-heap n)     lf prog fs = exec-abstract-log (instr-alloc-heap n) lf (floc fs) (falloc fs)
   flat-exec-instr-log (instr-reg-op out-nz)    lf prog fs = do-nz-log (readReg (regs (floc fs)) Output) fs
   flat-exec-instr-log (instr-free-heap n)      lf prog fs =
@@ -220,8 +195,3 @@ module LogPres {FS : FrameSemantics} where
       (exec-abstract-log (instr-free-heap n) lf (floc fs) (falloc fs))
       refl
   flat-exec-instr-log (instr-room n)           lf prog fs = exec-abstract-log (instr-room n) lf (floc fs) (falloc fs)
-  flat-exec-instr-log (load-at n)           lf prog fs = exec-abstract-log (load-at n) lf (floc fs) (falloc fs)
-  flat-exec-instr-log (store-at n)           lf prog fs = exec-abstract-log (store-at n) lf (floc fs) (falloc fs)
-  flat-exec-instr-log (addr-at n)           lf prog fs = exec-abstract-log (addr-at n) lf (floc fs) (falloc fs)
-  flat-exec-instr-log (load-rec n)          lf prog fs = exec-abstract-log (load-rec n) lf (floc fs) (falloc fs)
-  flat-exec-instr-log (store-rec n)         lf prog fs = exec-abstract-log (store-rec n) lf (floc fs) (falloc fs)

@@ -177,7 +177,7 @@ record Emitted (prog : AbstractTrace) : Set where
     -- what precedes it does not fall through (a jump, a return, or the
     -- program's leave, which halts where it stands: D456)
     em-calls  : ∀ k f → fetch prog k ≡ just (instr-ctrl (c-call-fn f)) → Σ ℕ (λ j → find-fn prog f ≡ just j)
-    em-code   : ∀ p (ℓ : LabelId) → fetch prog p ≡ just (instr-load-code-addr ℓ) → Σ ℕ (λ j → find-thunk prog ℓ ≡ just j)
+    em-code   : ∀ p (ℓ : LabelId) r → fetch prog p ≡ just (instr-load (s-code ℓ) r) → Σ ℕ (λ j → find-thunk prog ℓ ≡ just j)
     em-guard  : GuardAt prog
     -- (B1.7b, D458: a slot in the frame, a closure call's cell, a return owed and its budget
     -- were run fields here; they are the machine's gates now, read off a sound run:

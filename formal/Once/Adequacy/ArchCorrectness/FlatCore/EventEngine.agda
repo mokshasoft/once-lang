@@ -573,16 +573,16 @@ record Supply : Set₁ where
                -- field's premise copied from the arch that needs the least.
                → rreg s sp-reg + slots (suc b) < modulus
     -- THE LITERAL SEAM: an emitted immediate fits in a machine word.
-    tag-fits : ∀ {hv : HeapView} prog fs s n → RunAt prog fs
+    tag-fits : ∀ {hv : HeapView} prog fs s n r → RunAt prog fs
             → CompiledCorr hv prog fs s
-            → fetch prog (fpc fs) ≡ just (instr-load-tag-lit n) → n < modulus
-    lit-fits : ∀ {hv : HeapView} prog fs s (v : ℤ) → RunAt prog fs
+            → fetch prog (fpc fs) ≡ just (instr-load (s-tag n) r) → n < modulus
+    lit-fits : ∀ {hv : HeapView} prog fs s (v : ℤ) r → RunAt prog fs
             → CompiledCorr hv prog fs s
-            → fetch prog (fpc fs) ≡ just (instr-load-const fits-int v)
+            → fetch prog (fpc fs) ≡ just (instr-load (s-const fits-int v) r)
             → AbstractExec.lit-value {FS} fits-int v < modulus
-    float-fits : ∀ {hv : HeapView} prog fs s (v : Decimal) → RunAt prog fs
+    float-fits : ∀ {hv : HeapView} prog fs s (v : Decimal) r → RunAt prog fs
               → CompiledCorr hv prog fs s
-              → fetch prog (fpc fs) ≡ just (instr-load-const fits-float v)
+              → fetch prog (fpc fs) ≡ just (instr-load (s-const fits-float v) r)
               → AbstractExec.lit-value {FS} fits-float v < modulus
     -- THE TWO SIGOP CONTRACTS (D061).
     arith-sigop-contract : ∀ {hv : HeapView} (env : RT.ArithEnv) prog fs s {A B}

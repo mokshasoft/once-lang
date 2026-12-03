@@ -249,6 +249,8 @@ module DL {FS : FrameSemantics} where
   le nothing  = []
 
   ilab-sv : ∀ (i : AbstractInstr) → ilab i ≡ lo (label-of? i) ++ le (entry-of? i)
+  ilab-sv (instr-load _ _) = refl
+  ilab-sv (instr-store _ _) = refl
   ilab-sv (instr-ctrl (c-label m)) = refl
   ilab-sv (instr-ctrl (c-entry (e-thunk m) _)) = refl
   ilab-sv (instr-ctrl (c-entry (e-fn f) _)) = refl
@@ -258,25 +260,11 @@ module DL {FS : FrameSemantics} where
   ilab-sv (instr-ctrl (c-call-fn _)) = refl
   ilab-sv (instr-ctrl (c-start _ _)) = refl
   ilab-sv (instr-ctrl c-leave) = refl
-  ilab-sv mov-to-output = refl
-  ilab-sv mov-to-input = refl
-  ilab-sv (load-from-slot _) = refl
-  ilab-sv (store-at-slot _) = refl
-  ilab-sv (lea-slot _) = refl
-  ilab-sv (restore-input _) = refl
   ilab-sv (instr-free-heap _) = refl
-  ilab-sv (load-at _) = refl
-  ilab-sv (store-at _) = refl
-  ilab-sv (addr-at _) = refl
-  ilab-sv (load-rec _) = refl
-  ilab-sv (store-rec _) = refl
   ilab-sv (instr-room _) = refl
   ilab-sv instr-call-closure = refl
   ilab-sv (instr-sigop _) = refl
-  ilab-sv (instr-load-const _ _) = refl
-  ilab-sv (instr-load-code-addr _) = refl
   ilab-sv instr-save-closure-reg = refl
-  ilab-sv (instr-load-tag-lit _) = refl
   ilab-sv (instr-alloc-heap _) = refl
   ilab-sv (instr-reg-op _) = refl
   private
@@ -733,6 +721,18 @@ module Img (nm : CanonicalName) {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   private
     refs-ok : ∀ (i : AbstractInstr) → IOk.Ref i → (∀ l → jump-of i ≡ just l → l ∈ Labs image) → i ∈ image → All G (instr-refs i)
+    refs-ok (instr-load (s-reg _) _) r jin m = []
+    refs-ok (instr-load (s-word (p-slot _)) _) r jin m = []
+    refs-ok (instr-load (s-word (p-at _ _)) _) r jin m = []
+    refs-ok (instr-load (s-word (p-rec _)) _) () jin m
+    refs-ok (instr-load (s-addr-slot _) _) r jin m = []
+    refs-ok (instr-load (s-addr-at _ _) _) r jin m = []
+    refs-ok (instr-load (s-tag _) _) r jin m = []
+    refs-ok (instr-load (s-const _ _) _) r jin m = []
+    refs-ok (instr-load (s-code _) _) ((σ , κ) , p , refl , (b , r , te)) jin m = tr-G p te ∷ []
+    refs-ok (instr-store _ (p-slot _)) r jin m = []
+    refs-ok (instr-store _ (p-at _ _)) r jin m = []
+    refs-ok (instr-store _ (p-rec _)) () jin m
     refs-ok (instr-ctrl (c-label _)) r jin m = []
     refs-ok (instr-ctrl (c-entry (e-thunk _) _)) r jin m = []
     refs-ok (instr-ctrl (c-entry (e-fn _) _)) r jin m = []
@@ -742,25 +742,11 @@ module Img (nm : CanonicalName) {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     refs-ok (instr-ctrl (c-call-fn _)) ((σ , κ) , p , refl) jin m = fn-G p ∷ []
     refs-ok (instr-ctrl (c-start _ _)) r jin m = inj₂ (there (here refl)) ∷ inj₁ (there (here refl)) ∷ []
     refs-ok (instr-ctrl c-leave) r jin m = inj₂ (here refl) ∷ []
-    refs-ok mov-to-output r jin m = []
-    refs-ok mov-to-input r jin m = []
-    refs-ok (load-from-slot _) r jin m = []
-    refs-ok (store-at-slot _) r jin m = []
-    refs-ok (lea-slot _) r jin m = []
-    refs-ok (restore-input _) r jin m = []
     refs-ok (instr-free-heap _) r jin m = []
-    refs-ok (load-at _) r jin m = []
-    refs-ok (store-at _) r jin m = []
-    refs-ok (addr-at _) r jin m = []
-    refs-ok (load-rec _) r jin m = inj₁ (there (here refl)) ∷ []
-    refs-ok (store-rec _) r jin m = inj₁ (there (here refl)) ∷ []
     refs-ok (instr-room q) r jin m = room-refs-G (inj₁ (there (here refl))) (inj₂ (there (here refl))) q
     refs-ok instr-call-closure r jin m = []
     refs-ok (instr-sigop si) r jin m = sig-G si r m ∷ []
-    refs-ok (instr-load-const _ _) r jin m = []
-    refs-ok (instr-load-code-addr _) ((σ , κ) , p , refl , (b , r , te)) jin m = tr-G p te ∷ []
     refs-ok instr-save-closure-reg r jin m = []
-    refs-ok (instr-load-tag-lit _) r jin m = []
     refs-ok (instr-alloc-heap _) r jin m = []
     refs-ok (instr-reg-op _) r jin m = []
   -- ★★ the file's references resolve

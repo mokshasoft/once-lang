@@ -39,10 +39,12 @@ open import Data.Empty using (⊥-elim)
 import Once.CCC.Target.RiscV64.Semantics as R
 open R using (mkstate) renaming (writeReg to rwriteReg)
 open R.State using (memory) renaming (regs to rregs; halted to rhalted)
-open import Once.Target.RiscV64.PhysReg using (Reg; ra; t1; t2; a0)
+open import Once.Target.RiscV64.PhysReg using (Reg; ra; t0; t1; t2; a0)
 open import Once.Adequacy.ArchCorrectness.RiscV64.RegRoles using (riscv64-roles)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles
-  using (RegRoles; Role; role-sp; role-clos; role-heap; role-out; role-in1)
+  using (RegRoles; Role; role-sp; role-clos; role-heap; role-out; role-in1; role-of)
+open import Once.CCC.Machine.SMCore using (AbstractReg; Output; Input1)
+open import Once.CCC.Target.RiscV64.AbstractToRiscV using (reg-for)
 open RegRoles riscv64-roles using (reg-of)
 
 rreg : R.State → Reg → ℕ
@@ -51,7 +53,7 @@ rreg s r = R.readReg (R.State.regs s) r
 import Once.Adequacy.ArchCorrectness.FlatCore.FlatCorrespondence
 module FlatCorrespondence = Once.Adequacy.ArchCorrectness.FlatCore.FlatCorrespondence
        FS slot-size word-eq Reg riscv64-roles R.State rreg memory rhalted R.heap-base
-  using (FlatCorr; rec-cell; rec-cell-addr; sim-load-rec; sim-store-rec;  start-view; sim-set-lim; Floor; Fresh; mkFloor; mkFresh; module Floor; module Fresh; module KeepsRoles; GapNext; HeapView; KeepsRoles; Memory; RetAddrs; Sets2Roles; SetsMem; SetsRole; SetsRoleMem; Word; corr-regs-agree; corr-store-gap; descend-view; enc-sv; extend-view; frames-of; haddr-offset; keep-all; lit-word; read-write-hit; read-write-miss; ret-agree-above; ret-agree-nothing; ret-head; ret-relk; ret-spill; ret-write-in-frame; sep; sim-addr-at; sim-alloc-heap; sim-call-frame; sim-lea-slot; sim-load-at; sim-load-code-addr; sim-load-const; sim-load-const-float; sim-load-from-slot; sim-load-tag-lit; sim-mov-to-input; sim-mov-to-output; sim-out-nz; sim-restore-input; sim-ret; sim-save-closure-reg; sim-store-at; sim-store-at-slot; sim-thunk; slots; stack-eq-cur; writeMem; gate-win; ret-write-in-window; sim-load-at-stack; sim-store-at-stack; stack-addr; stack-read; range-win; stack-arg-read; module FlatCorr; module HeapView; module SetsRole)
+  using (FlatCorr; rec-cell; rec-cell-addr; sim-load-rec; sim-store-rec;  start-view; sim-set-lim; Floor; Fresh; mkFloor; mkFresh; module Floor; module Fresh; module KeepsRoles; GapNext; HeapView; KeepsRoles; Memory; RetAddrs; Sets2Roles; SetsMem; SetsRole; SetsRoleMem; Word; corr-regs-agree; corr-store-gap; descend-view; enc-sv; extend-view; frames-of; haddr-offset; keep-all; lit-word; read-write-hit; read-write-miss; ret-agree-above; ret-agree-nothing; ret-head; ret-relk; ret-spill; ret-write-in-frame; sep; sim-addr-at; sim-alloc-heap; sim-call-frame; sim-lea-slot; sim-load-at; sim-load-code-addr; sim-load-const; sim-load-const-float; sim-load-slot; sim-load-tag; sim-load-reg; reg-eq; sim-out-nz;  sim-ret; sim-save-closure-reg; sim-store-at; sim-store-slot; sim-thunk; slots; stack-eq-cur; writeMem; gate-win; ret-write-in-window; sim-load-at-stack; sim-store-at-stack; stack-addr; stack-read; range-win; stack-arg-read; module FlatCorr; module HeapView; module SetsRole)
 open FlatCorrespondence
 open SetsRole using (at-role; off-role)
 
@@ -211,6 +213,39 @@ sets-role-riscv64 s ρ v p = record
     off role-in1     role-heap    _  = refl
     off role-in1     role-out     _  = refl
     off role-in1     role-in1     ne = ⊥-elim (ne refl)
+
+------------------------------------------------------------------------
+-- D527: the compiler's register for an abstract one (`AbstractToRiscV.reg-for`)
+-- IS its role's; a write to it sets that role (after `t1`, for a record word);
+-- `t1` is no role's.
+------------------------------------------------------------------------
+reg-for-areg : ∀ r → reg-for r ≡ RegRoles.areg riscv64-roles r
+reg-for-areg Output = refl
+reg-for-areg Input1 = refl
+
+sets-role-at : ∀ (s : R.State) (r : AbstractReg) (v : Word) (p : ℕ)
+  → SetsRole s (mkstate (rwriteReg (rregs s) (reg-for r) v) (memory s) p (rhalted s)) (role-of r) v
+sets-role-at s Output v p = sets-role-riscv64 s role-out v p
+sets-role-at s Input1 v p = sets-role-riscv64 s role-in1 v p
+
+sets-out-t1-at : ∀ (s : R.State) (r : AbstractReg) (a w : Word) (p : ℕ)
+  → SetsRole s (mkstate (rwriteReg (rwriteReg (rregs s) t1 a) (reg-for r) w) (memory s) p (rhalted s)) (role-of r) w
+sets-out-t1-at s Output a w p = sets-out-t1-riscv64 s a w p
+sets-out-t1-at s Input1 a w p = record
+  { at-role = refl ; off-role = off ; keeps-mem = refl ; keeps-halt = refl }
+  where
+    off : ∀ ρ' → ¬ (ρ' ≡ role-in1)
+        → R.readReg (rwriteReg (rwriteReg (rregs s) t1 a) t0 w) (reg-of ρ') ≡ R.readReg (rregs s) (reg-of ρ')
+    off role-sp   _ = refl
+    off role-clos _ = refl
+    off role-heap _ = refl
+    off role-out  _ = refl
+    off role-in1  ne = ⊥-elim (ne refl)
+
+t1-miss : ∀ rs (r : AbstractReg) a → R.readReg (rwriteReg rs t1 a) (reg-for r) ≡ R.readReg rs (reg-for r)
+t1-miss rs Output a = refl
+t1-miss rs Input1 a = refl
+
 
 sets-mem-riscv64 : ∀ (s : R.State) (a : ℕ) (v : Word) (p : ℕ)
   → SetsMem s (mkstate (rregs s) (writeMem (memory s) a v) p (rhalted s)) a v

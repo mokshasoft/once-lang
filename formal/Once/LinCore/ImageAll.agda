@@ -94,16 +94,27 @@ module Ok (nm : CanonicalName) (U : Univ)
   TrEntry : ∀ {σ} → ℕ → Key σ → Set
   TrEntry j κ = Σ ℕ λ b → Σ AbstractTrace λ r → tramp j κ ≡ instr-ctrl (c-entry (e-thunk (tl j)) b) ∷ r
 
+  -- D470: the image holds no allocator record word (the expansion adds them)
+  place-ref : Place → Set
+  place-ref (p-rec _) = ⊥
+  {-# CATCHALL #-}
+  place-ref _         = ⊤
+
+  -- a closure body's address is a key's trampoline (D527: whichever register)
+  src-ref : Src → Set
+  src-ref (s-code ℓ)  = Σ AKey λ a → Σ (a ∈ allK U) λ p → ℓ ≡ tl (idx p) × TrEntry (idx p) (proj₂ a)
+  src-ref (s-word pl) = place-ref pl
+  {-# CATCHALL #-}
+  src-ref _           = ⊤
+
   -- a name the image uses is a key's
   Ref : AbstractInstr → Set
   Ref (instr-ctrl (c-call-fn f))  = Σ AKey λ a → Σ (a ∈ allK U) λ p → f ≡ nameOf (idx p)
-  Ref (instr-load-code-addr ℓ)    = Σ AKey λ a → Σ (a ∈ allK U) λ p → ℓ ≡ tl (idx p) × TrEntry (idx p) (proj₂ a)
+  Ref (instr-load src _)          = src-ref src
+  Ref (instr-store _ pl)          = place-ref pl
   -- (D464) an op's call is what an op of the universe lowers to (itself, or a
   -- comparison's block: `opSig`), so its block is the image's (`ImageOwned`)
   Ref (instr-sigop si)            = Σ Sig λ s → s ∈ ops U × sig si ≡ opSig s (cmpOf s)
-  -- D470: the image holds no allocator record word (the expansion adds them)
-  Ref (load-rec _)                = ⊥
-  Ref (store-rec _)               = ⊥
   {-# CATCHALL #-}
   Ref _                           = ⊤
 
@@ -526,13 +537,13 @@ module Img (nm : CanonicalName) {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     em-start (suc k) b rsv e = ⊥-elim (proj₁ (fetch-All {P = OK} {prog = tail} {k = k} tail-ok e))
 
     -- D470: the image holds no allocator record word (the expansion adds them)
-    no-lrec : ∀ k w → fetch image k ≡ just (load-rec w) → ⊥
-    no-lrec zero    w ()
-    no-lrec (suc k) w e = proj₂ (proj₂ (fetch-All {P = OK} {prog = tail} {k = k} tail-ok e))
+    no-lrec : ∀ k w r → fetch image k ≡ just (instr-load (s-word (p-rec w)) r) → ⊥
+    no-lrec zero    w r ()
+    no-lrec (suc k) w r e = proj₂ (proj₂ (fetch-All {P = OK} {prog = tail} {k = k} tail-ok e))
 
-    no-srec : ∀ k w → fetch image k ≡ just (store-rec w) → ⊥
-    no-srec zero    w ()
-    no-srec (suc k) w e = proj₂ (proj₂ (fetch-All {P = OK} {prog = tail} {k = k} tail-ok e))
+    no-srec : ∀ k w r → fetch image k ≡ just (instr-store r (p-rec w)) → ⊥
+    no-srec zero    w r ()
+    no-srec (suc k) w r e = proj₂ (proj₂ (fetch-All {P = OK} {prog = tail} {k = k} tail-ok e))
 
     -- ★ a call names a block of the universe, and lands on it
     em-calls : ∀ k g → fetch image k ≡ just (instr-ctrl (c-call-fn g)) → Σ ℕ (λ j → find-fn image g ≡ just j)
@@ -542,9 +553,9 @@ module Img (nm : CanonicalName) {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             call-go (_ , p , e′) = subst (λ z → Σ ℕ (λ j → find-fn image z ≡ just j)) (sym e′) (_ , image-fn p)
 
     -- ★ a code word names a trampoline, and lands on it
-    em-code : ∀ k (ℓ : Once.CCC.Label.LabelId) → fetch image k ≡ just (instr-load-code-addr ℓ)
+    em-code : ∀ k (ℓ : Once.CCC.Label.LabelId) r → fetch image k ≡ just (instr-load (s-code ℓ) r)
             → Σ ℕ (λ j → find-thunk image ℓ ≡ just j)
-    em-code zero    ℓ ()
-    em-code (suc k) ℓ e = code-go (proj₂ (proj₂ (fetch-All {P = OK} {prog = tail} {k = k} tail-ok e)))
-      where code-go : Ref (instr-load-code-addr ℓ) → Σ ℕ (λ j → find-thunk image ℓ ≡ just j)
+    em-code zero    ℓ r ()
+    em-code (suc k) ℓ r e = code-go (proj₂ (proj₂ (fetch-All {P = OK} {prog = tail} {k = k} tail-ok e)))
+      where code-go : Ref (instr-load (s-code ℓ) r) → Σ ℕ (λ j → find-thunk image ℓ ≡ just j)
             code-go (_ , p , e′ , (_ , _ , te)) = subst (λ z → Σ ℕ (λ j → find-thunk image z ≡ just j)) (sym e′) (_ , image-tramp p te)

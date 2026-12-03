@@ -124,6 +124,8 @@ ss-mv-ri-saved nothing  ls alloc = refl
 flat-same-frames : ∀ (i : AbstractInstr) (prog : AbstractTrace) (fs : FlatState)
                  → FrameFreeI i
                  → SameFrames (flat-exec-instr i prog fs) fs
+flat-same-frames (instr-load src r) prog fs ff = straight-keeps (λ t → SameFrames t fs) (instr-load src r) fs (mkSameFrames refl refl refl) (mkSameFrames refl refl refl)
+flat-same-frames (instr-store r pl) prog fs ff = straight-keeps (λ t → SameFrames t fs) (instr-store r pl) fs (mkSameFrames refl refl refl) (mkSameFrames refl refl refl)
 flat-same-frames (instr-ctrl (c-label m))               prog fs ff = mkSameFrames refl refl refl
 flat-same-frames (instr-ctrl c-leave)                   prog fs ff = mkSameFrames refl refl refl
 flat-same-frames (instr-ctrl (c-thunk m b))             prog fs ()
@@ -133,42 +135,12 @@ flat-same-frames (instr-ctrl (c-branch-tag-zero m))     prog fs ff =
   sf-test (tag-test (flat-read-tag (falloc fs) (floc fs))) m prog fs
 flat-same-frames (instr-free-heap n) prog fs ff =
   straight-keeps (λ t → SameFrames t fs) (instr-free-heap n) fs (mkSameFrames refl refl refl) (mkSameFrames refl refl refl)
-flat-same-frames (load-at n) prog fs ff = mkSameFrames refl refl refl
-flat-same-frames (store-at n) prog fs ff = mkSameFrames refl refl refl
-flat-same-frames (addr-at n) prog fs ff = mkSameFrames refl refl refl
-flat-same-frames (load-rec n) prog fs ff = mkSameFrames refl refl refl
-flat-same-frames (store-rec n) prog fs ff = mkSameFrames refl refl refl
 flat-same-frames (instr-room n) prog fs ff = mkSameFrames refl refl refl
-flat-same-frames mov-to-output            prog fs ff = mkSameFrames refl refl refl
-flat-same-frames mov-to-input             prog fs ff = mkSameFrames refl refl refl
-flat-same-frames (load-from-slot k)       prog fs ff =
-  straight-keeps (λ t → SameFrames t fs) (load-from-slot k) fs
-    (mkSameFrames (ss-mv       (stackMem (floc fs) (current-frame (falloc fs)) k) (floc fs) (falloc fs))
-               (ss-mv-saved (stackMem (floc fs) (current-frame (falloc fs)) k) (floc fs) (falloc fs))
-               refl)
-    (mkSameFrames refl refl refl)
-flat-same-frames (store-at-slot k)        prog fs ff =
-  straight-keeps (λ t → SameFrames t fs) (store-at-slot k) fs
-    (mkSameFrames refl refl refl)
-    (mkSameFrames refl refl refl)
-flat-same-frames (lea-slot k)             prog fs ff =
-  straight-keeps (λ t → SameFrames t fs) (lea-slot k) fs
-    (mkSameFrames refl refl refl)
-    (mkSameFrames refl refl refl)
-flat-same-frames (restore-input k)        prog fs ff =
-  straight-keeps (λ t → SameFrames t fs) (restore-input k) fs
-    (mkSameFrames (ss-mv-ri       (stackMem (floc fs) (current-frame (falloc fs)) k) (floc fs) (falloc fs))
-               (ss-mv-ri-saved (stackMem (floc fs) (current-frame (falloc fs)) k) (floc fs) (falloc fs))
-               refl)
-    (mkSameFrames refl refl refl)
 -- D092: the call MOVES the frame stack (it pushes the caller's frame and the
 -- return pc), so it left `FrameFreeI` — the route is absurd like the markers'.
 flat-same-frames instr-call-closure       prog fs ()
 flat-same-frames (instr-sigop si)         prog fs ff = mkSameFrames refl refl refl
-flat-same-frames (instr-load-const p v)   prog fs ff = mkSameFrames refl refl refl
-flat-same-frames (instr-load-code-addr k) prog fs ff = mkSameFrames refl refl refl
 flat-same-frames instr-save-closure-reg   prog fs ff = mkSameFrames refl refl refl
-flat-same-frames (instr-load-tag-lit k)   prog fs ff = mkSameFrames refl refl refl
 flat-same-frames (instr-alloc-heap k)     prog fs ff = mkSameFrames refl refl refl
 flat-same-frames (instr-reg-op out-nz)    prog fs ff = sf-nz (readReg (regs (floc fs)) Output) fs
 
