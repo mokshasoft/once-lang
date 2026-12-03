@@ -31,6 +31,7 @@
 | S8 | (2026-11-27, after the switch stalled at `Fundamental/Syntactic`) Are the failures an ABSTRACTION gap? The anti-renaming proofs matched derivations at `renTm ρ t` and relied on Agda inverting the old constructor-headed `renTm` (a hidden invariant). Generic relations instead: (1) "renaming reflects formers" proved once; (2) reduction as ONE congruence rule plus a table of contractions; (3) preservation, reflection and SN anti-renaming, stated with EQUATIONS `v ≡ ren ρ t`, proved once | no per-former congruence clause; no reliance on Agda inverting a traversal; real kernel signature | ✅ `tmp/RedGen.agda` (generic, every signature) and `tmp/RedKern.agda` (the real KSig with β, natrec's zero rule, and a GUARDED transport rule `tr d (hrefl c t) e ▷ e` when `flat? c`, its side condition asking one question of the tag). Each rule supplies only its own preservation and reflection (explicit inversion via `ren-node`). Measured on `Spec/Reduction`: 150 constructors, 88 of them congruence, and the congruence is UNIFORM (every former, every subterm position: 68 for terms, 20 for types), so one generic rule replaces the 88 exactly and adds no reduction |
 | S6 | Measure at scale, AT THE USE SITES: (a) a fresh cold-sweep baseline first (the last `sweep-cold.log` was in `/tmp` and did not survive the power cut); (b) the full kernel signature, `Spec/Syntax` switched on a scratch branch with pattern synonyms keeping its API; (c) cold times of the metatheory (`Confluence`, `SubjectReduction`, `TySub`) and of the Knot's heaviest modules (`RedCompDecode` 211 s, `RedDecodeXi` 177 s, `JudgeDecodeTm` 141 s, `RedXiConGen` 122 s, `JudgeConGen` 66 s) against (a); (d) where slower, `agda-profile.sh` on that module before any verdict | no module slower beyond the ±12% noise floor; or, where slower, a profiled cause with a fix | ✅ (a)–(d) done 2026-12-03, §5: **+19.9 %** over 169 modules, 31 flagged. (d): cause 1 fixed (`NoHead`, NormTy 169 → 41 s); cause 2 = the encoding at concrete formers, no cheap fix (unbundling `BSig` refuted). **Accepted (the user, 2026-12-03)**: ~+17 % for the uniform metatheory. Open: a concrete use-site layer over it (§2b), since use sites (gcd, Knot) pay the cost |
 | S7 | Inventory of the libraries: for each of the 66 `Lib/` modules and the Knot's families, does it (i) disappear (a per-former fact the generic layer now proves), (ii) shrink, (iii) stay as is, or (iv) need rework; with line counts before and after for (i)–(ii) | a table; every (iv) with a reason | ✅ 2026-12-03, §4 |
+| S9 | (2026-12-03, the user: "could it be made even more generic? usually that is where it paid off most") The typing rules as DATA: a first-order rule signature (the data the Knot quotes), ONE generic judgment over it; is a use-site derivation as cheap as with hand-written rules, and does the Knot's per-rule layer become one theorem? | §6: (a)–(d) on the `tmp/` fragment | ⬜ planned 2026-12-03, §6 |
 
 ## 2. Why the Knot would simplify (to be confirmed by S5)
 
@@ -330,3 +331,42 @@ Metatheory 686 → 979 s (+42.7 %, before NormTy's fix), Lib 248 → 314 s,
 Algorithm 109 → 142 s, Spec 47 → 40 s. The Knot's use-site SIMPLIFICATION
 is still untested: its per-former code is generated and unchanged (+84
 lines); that is S5's switch.
+
+
+## 6. S9: the judgment as data (planned 2026-12-03)
+
+**Decided (the user, 2026-12-03):** take this path; §2b's concrete
+use-site layer is set aside ("put that aside for now and lets take the 2
+path instead").
+
+**Why.** Only the SYNTAX is generic. Reduction is half way (one
+congruence rule plus a table of 52 contractions, S8); typing is one
+hand-written constructor per rule. The Knot's bulk is PER RULE (my notes:
+13× the kernel, ~29 definitions per rule): `JudgeRowsGen` (3 951 lines),
+`JudgeConGen` (1 848), `JudgeDecodeTm` (1 788), `RedXiConGen`,
+`RedCompConGen`, the `*Decode` modules, about half of the Knot's 2 401 s.
+Their rules come from `tools/gen-judge.py` PARSING the Spec's Agda text:
+the rule signature exists, but in Python. Made an Agda datum, the kernel's
+judgment and the Knot's object judgment are two readings of ONE signature
+(S5, extended from syntax to judgments).
+
+**The second use-site lever** (S6's profile): the encoding costs ~3× only
+where nested CONCRETE terms are matched or built; over an abstract former
+or a variable it is flat. Use-site libraries state their laws at
+variables / abstract formers (PLAN-CASE did this for gcd: `IndG` 91 →
+8.7 s, `le` 85 + 13 → 8.8 s). S9 keeps that rule for its own API.
+
+**Steps, on a fragment (U, Nat, El, Π, lam, app, nzero, nsuc, natrec,
+var, conv: `tmp/GenSynTy`'s rules), over the REAL `Spec/Bind`:**
+
+| step | question | success criterion |
+|---|---|---|
+| S9a | A first-order rule language: per former, schematic metavariables (with binder arity), premises (a context extension, a subject, a type: meta-expressions with substitution), a conclusion type. ONE judgment `⊢var`/`⊢conv`/`⊢rule` interpreting it | strictly positive, `--safe`; per-rule smart constructors `⊢lam`, `⊢app`, `⊢natrec` with the hand-written types, and inversion, both by one-liners |
+| S9b | Typing preservation under every typed kit, proved ONCE for every rule (`tmp/GenSynTy.pres` has one case per rule) | one generic case: meta-expression interpretation commutes with the traversal (one lemma) |
+| S9c | Use-site cost: a gcd-shaped concrete derivation (a natrec program and its typing) through the smart constructors | within the ±12 % noise floor of the same derivation over `tmp/GenSynTy`'s hand-written judgment; no extra pins |
+| S9d | The Knot side: the rule signature quoted once into `Lib/Syn`'s object encoding; an object derivation decoded to a meta one by ONE function | proved for the fragment, no per-rule clause |
+
+Risks, from the record: computed indices are a SOLVE-ORDER cost
+(`computed-index-cost-is-solve-order`, 267×); the rule interpretation must
+not normalise at every concrete use (the Knot's description-normalisation
+trap; S6's cause 2). S9c measures exactly that before anything is switched.
