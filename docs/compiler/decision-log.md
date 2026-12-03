@@ -26966,3 +26966,17 @@ heaps stay equal pointwise with no lemma about blocks), `OutStep.put-core` (the 
 running state: `d`'s colour holds the `Output` word), `run-out`, `out-core` (`i ∷ put d` against the VCode
 machine's `i`: the allocators equal by `MemRel.al-eq`, so the words are), `out-step` (with `def-step`),
 `valloc-step`. `vlit` (D545) is this shape too; it keeps its own proof.
+
+**D549 (2026-12-03, unattended under keep-going): R4 — THE STRAIGHT-LINE STEP'S JOINT.**
+`LinCore.EmitJoint`, the per-instruction lemmas (D545–D548) put together at the level `EmitStep.StepSim` asks.
+Part 1: `runS-pc` (a stretch that did not halt moved the pc by its length), `Keeps`/`runS-keeps` (instructions
+keeping the frame's reservation and current frame keep them, faulted or not). Part 2, `Joint` (one function's
+frame: colouring, walk maps, the image, the frame's size `FR`, and the layout's facts `gpfit`/`slfit`):
+`Run σ fs` — THE RELATION while running: `MemRel`, running, the reservation `FR`, the names of the code's live-in
+set at their locations (`NamesAt` over `walk (code σ)`), the rest of the code's edges apart, a defined set `D` with
+`codeD D (code σ)` and every name of it defined, and the code's emission at the pc (`At image (fpc fs) (codeC …)`).
+`straight`: for an instruction defining one name, not a move (`InsFacts`: its code's instructions straight and
+frame-keeping, its step lemma, its environment), a flat chain with no control steps from `fs` to `runS (insC i) fs`,
+and `Run` of the VCode machine's next state there. Instances: `joint-vlit`, `joint-vtag`, `joint-vcode`,
+`joint-valloc`. Not yet in `Run` (each its own step): the suspended frames and the return stack (component (c)'s
+stack part), the halted disjunct, the control steps.

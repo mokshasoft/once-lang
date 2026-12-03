@@ -224,3 +224,5 @@ import Once.LinCore.EmitMov
 import Once.LinCore.EmitInto
 -- R4 (g) (D548): an `Output` instruction then `put d` (`valloc`)
 import Once.LinCore.EmitOut
+-- R4 (D549): the straight-line step's joint — the relation in one frame, the VCode step against its code's flat run
+import Once.LinCore.EmitJoint
