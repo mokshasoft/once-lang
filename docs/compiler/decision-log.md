@@ -26922,3 +26922,18 @@ a state with the list at its pc, a `FlatSteps` chain to `runS t` with no control
 the chain at the halted state, so `At` is asked only of a running state); `runS-++`, `runS-halted`. R4's step for a
 straight-line VCode instruction (its code `insC i`) is thereby a statement about `runS (insC i)` alone, and the
 emitted code of a code suffix is its first instruction's `insC` followed by the rest's (`At-++`).
+
+**D545 (2026-12-03, unattended under keep-going): R4 (a)+(g) SPIKE — THE MEMORY RELATION, AND `vlit`'S STEP.**
+`LinCore.EmitLit`. The VCode memory against the flat state (`Rel.MemRel B m fs`): allocators equal, halted/
+faulted/left/log equal, memory equal at every PUBLIC location (`Pub B cur`: the heap, and the current frame's
+buffer, slots below `B`). The rest — the save slot, the names' slots `suc (B + c)`, the `Gp` registers — is the
+emission's own, where the names live (`Names.rdC k B`: colour `c < k` the register `Gp c` when its validity bit
+is set, else slot `suc (B + c)` of the current frame). The ROLE REGISTERS ARE NOT RELATED: within one instruction
+the VCode machine writes each before reading it (found by the spike: no register agreement is needed at
+instruction boundaries). `LitStep.core`: the literal's load then `put d` from a related running state leaves a
+related running state, `d`'s colour its word, every other colour as it was; `vlit-step` (through `LoadConst`'s
+equation) composes it with `EmitNames.Def.def-step`: `MemRel` and `NamesAt … out` after `stepI (vlit d v)` and
+`runS (insC (vlit d v))`. The side conditions (`Fits`) are the layout's: a register colour is below the target's
+`fs-gp` (the emission's `k` is `arch-gp`), a slot colour's slot inside the frame's reservation (`checkF`'s
+`col n < m` and the emission's frame `suc B + m`). Pattern for the other straight-line instructions: each its
+`core` (the flat instructions' effect on related states) and the shared `def-step`.

@@ -215,3 +215,5 @@ import Once.LinCore.ReadLocal
 import Once.LinCore.EmitNames
 -- R4 (g) (D544): a straight-line stretch of the image runs as its instructions say
 import Once.LinCore.EmitFlat
+-- R4 (a)+(g) spike (D545): the memory relation, and `vlit`'s step against its code
+import Once.LinCore.EmitLit
