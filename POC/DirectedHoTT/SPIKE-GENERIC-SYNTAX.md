@@ -29,7 +29,7 @@
 | S4 | A semantic proof over the encoded syntax: one lemma that cases on terms (β subject reduction, or a parallel-reduction substitution lemma) | reads like the hand-written one; Agda time within the ±12% noise floor of a hand-written control on the same fragment | ✅ correctness and readability, 2026-11-27; timing below resolution at this size. Lemma: parallel reduction's substitution lemma (Takahashi), with β and natrec's two ι rules (one substitutes under two binders). Generic `tmp/GenSynPar.agda`: ONE congruence rule `⇒con` for every former, the lemma once for every kit with a value relation, renaming and substitution as instances; its β/ι cases read exactly like the hand-written ones, and all 14 formers' congruence is one line. Control `tmp/HandFrag.agda` + `tmp/HandPar.agda`: per-former renaming, substitution, four fusion lemmas, identity, four commutation lemmas, and the lemma twice. Non-blank lines: generic, signature-specific 54 + 92 = 146 vs hand 212 + 78 = 290; the generic infrastructure (`GenSyn` + `GenSynKit`, 244) is paid once for every signature. Per former: about 2 lines generic, about 17 by hand, so the infrastructure pays for itself from about 20 formers (the kernel has about 60). All three modules check in about 3 s wall-clock including start-up: too small to separate, so timing waits for S6 |
 | S5 | The Knot link: the Knot's object-level signature and the Spec's syntax as two interpretations of ONE signature; one generic decoder (object term → meta term) and one agreement theorem, for every signature | proved for the fragment, with no per-constructor clause | 🟡 part 1 ✅ 2026-11-27: the Knot's object level is ALREADY generic (`Lib/SynTravRed`, `Lib/SynUnq` over trees `STm`); what is per former is the BRIDGE from the Spec's hand-written `RTm`/`RTy` (generated `Terms`, `Unquote` 2445 lines, `RenAgree`, `SubAgree`, from rows parsed out of `Spec/Syntax`). `tmp/GenSynQuote.agda`: the quotation of the generic syntax into the kernel's own terms in `Lib/SynUnq`'s exact encoding, ONE definition for every signature, with closedness and injectivity proved once. A signature supplies only an `Enum` (tag, decoder, round trip: three lines per former, no case analysis on pairs). `tmp/GenSynQuoteFrag.agda`: the fragment's `Enum`, `lam`/`Π`+`El`/`ref` quotations by `refl`, injectivity as an instance; `tmp/GenSynQuoteNeg.agda` (swapped tags) fails on conversion. Design note: the Spec keeps O(1) named tags; `STm`'s positional `NthG`/`NthSh` proofs (unary, up to ~50 deep per node) stay object-side. Part 2 ✅ 2026-11-27: `tmp/GenSynAgree.agda`, RENAMING AGREES (the Knot's renaming traversal at `⌜ t ⌝` reduces to `⌜ ren ρ t ⌝`) as ONE induction over the generic arguments, for every signature, over `Lib/SynTravRed` (5.6 s). The generated `Knot/RenAgree` has one 2–7-line case per former; here the constructor case is one line (`trav-con` at the node, then a field-by-field induction) and the variable case is `RenAgree`'s, plus ONE cast: at an abstract variable tag the substitutions β leaves are closed only propositionally (`tag-sub`), where the generated version had the concrete tag `0`. `tmp/GenSynAgreeFrag.agda` (5.0 s): the fragment's object signature (each shape `toShape` of the constructor's own fields), a position table (`atᵍ`/`atʰ`, one per former), well-formedness from one generic function over fields, and the agreement as one application. Left for the switch: substitution agreement (`SubAgree`, the same pattern with the substitution kit), and deriving the object signature and position table from the `Enum` so that a signature writes only its constructors and fields. Finding: `tag`/`num`/`conₗ` are signature-free but live in parameterised Lib modules (instance copies); the generic quotation must use the same instance as `trav-con`, so the switch moves them to a non-parameterised module |
 | S8 | (2026-11-27, after the switch stalled at `Fundamental/Syntactic`) Are the failures an ABSTRACTION gap? The anti-renaming proofs matched derivations at `renTm ρ t` and relied on Agda inverting the old constructor-headed `renTm` (a hidden invariant). Generic relations instead: (1) "renaming reflects formers" proved once; (2) reduction as ONE congruence rule plus a table of contractions; (3) preservation, reflection and SN anti-renaming, stated with EQUATIONS `v ≡ ren ρ t`, proved once | no per-former congruence clause; no reliance on Agda inverting a traversal; real kernel signature | ✅ `tmp/RedGen.agda` (generic, every signature) and `tmp/RedKern.agda` (the real KSig with β, natrec's zero rule, and a GUARDED transport rule `tr d (hrefl c t) e ▷ e` when `flat? c`, its side condition asking one question of the tag). Each rule supplies only its own preservation and reflection (explicit inversion via `ren-node`). Measured on `Spec/Reduction`: 150 constructors, 88 of them congruence, and the congruence is UNIFORM (every former, every subterm position: 68 for terms, 20 for types), so one generic rule replaces the 88 exactly and adds no reduction |
-| S6 | Measure at scale, AT THE USE SITES: (a) a fresh cold-sweep baseline first (the last `sweep-cold.log` was in `/tmp` and did not survive the power cut); (b) the full kernel signature, `Spec/Syntax` switched on a scratch branch with pattern synonyms keeping its API; (c) cold times of the metatheory (`Confluence`, `SubjectReduction`, `TySub`) and of the Knot's heaviest modules (`RedCompDecode` 211 s, `RedDecodeXi` 177 s, `JudgeDecodeTm` 141 s, `RedXiConGen` 122 s, `JudgeConGen` 66 s) against (a); (d) where slower, `agda-profile.sh` on that module before any verdict | no module slower beyond the ±12% noise floor; or, where slower, a profiled cause with a fix | ⬜ |
+| S6 | Measure at scale, AT THE USE SITES: (a) a fresh cold-sweep baseline first (the last `sweep-cold.log` was in `/tmp` and did not survive the power cut); (b) the full kernel signature, `Spec/Syntax` switched on a scratch branch with pattern synonyms keeping its API; (c) cold times of the metatheory (`Confluence`, `SubjectReduction`, `TySub`) and of the Knot's heaviest modules (`RedCompDecode` 211 s, `RedDecodeXi` 177 s, `JudgeDecodeTm` 141 s, `RedXiConGen` 122 s, `JudgeConGen` 66 s) against (a); (d) where slower, `agda-profile.sh` on that module before any verdict | no module slower beyond the ±12% noise floor; or, where slower, a profiled cause with a fix | 🟡 (a)(b)(c) done 2026-12-03, §5: **+19.9 %** over 169 modules, 31 flagged; (d) profiling |
 | S7 | Inventory of the libraries: for each of the 66 `Lib/` modules and the Knot's families, does it (i) disappear (a per-former fact the generic layer now proves), (ii) shrink, (iii) stay as is, or (iv) need rework; with line counts before and after for (i)–(ii) | a table; every (iv) with a reason | ✅ 2026-12-03, §4 |
 
 ## 2. Why the Knot would simplify (to be confirmed by S5)
@@ -195,3 +195,34 @@ Per module:
   - Two generators: `gen-knot.py` (the meta signature renamed `KBSig`; the
     Knot's index interface `⊢KI`…), `gen-judge.py` (its rule parser rebuilds
     the old typed texts from `_⊳_` and the ξ pattern synonyms; no `{_}` Γ-skip).
+
+## 5. S6: measured at scale (2026-12-03)
+
+(a) Baseline: `dt-dhott-poc` (`90fa6e904`) in a worktree, the Knot closure
+(169 modules) cold, one module per process (`tools/check-seq.sh`): 3 928 s.
+(b) Every module green on the generic syntax (`7bb730cbb`, `3d98c1391`),
+except `Comparison/GcdRoute2Kernel` (OOM, old gcd step, user decision).
+(c) The same closure cold on the spike, same harness: **4 709 s, +19.9 %**
+(`tools/compare-sweeps.py`, flag = > 12 % AND > 5 s). 31 modules flagged; the
+worst:
+
+| module | base | spike |
+|---|---|---|
+| Metatheory/NormTy | 28 | 169 (+504 %) |
+| Examples/Knot/Judge | 15 | 89 (+493 %) |
+| Algorithm/Eval | 9 | 34 (+278 %) |
+| Examples/Knot/Sub | 25 | 71 (+184 %) |
+| Metatheory/Fundamental/Syntactic | 92 | 201 (+118 %) |
+| Lib/SynDecode | 34 | 71 (+109 %) |
+| Metatheory/Confluence | 21 | 43 (+105 %) |
+
+and one large WIN: Metatheory/LogicalRelation 274 → 178 (−35 %, the keyed
+`Stuck`). The Knot's heaviest decoders are +4…12 % (inside or at the noise
+floor). Logs: `handoff-tools/{base,spike-cold}.log`, `s6c.txt`.
+
+(d) In progress. A first suspect, before profiling: on the generic reduction
+a reduction out of an introduction form is refuted by
+`λ { (⟶head ()) ; (⟶cong ()) }` where it was `λ ()` — a pattern lambda that
+unifies against every `_⊳_` contraction. NormTy has 14, SR/Red 17,
+Canonicity 12. But Fundamental/Syntactic and Confluence have none and are
+still +118 % / +105 %, so there is a second, general cost.
