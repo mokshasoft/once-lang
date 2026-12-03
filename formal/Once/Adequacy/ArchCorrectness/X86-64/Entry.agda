@@ -64,7 +64,7 @@ entry-frame-x86-64 = stack-addr X.stack-top stack-top-in-stack , 0
 -- the entry state (`FlatFromObs`'s, `Interface.start-at`): outside every frame, nothing in its
 -- heap or log, every register the tag filler (D074)
 entry-regs : Registers x86-64-frame-semantics
-entry-regs = mkRegs (SV-Tag 0) (SV-Tag 0)
+entry-regs = mkRegs (SV-Tag 0) (SV-Tag 0) (λ _ → SV-Tag 0) (λ _ → false)
 
 entry-alloc : ℕ → AllocState {x86-64-frame-semantics}
 entry-alloc slots = mkAllocState entry-frame-x86-64 [] slots 0 1 (λ _ → 0) (λ _ → false)
@@ -91,7 +91,7 @@ import Once.Adequacy.ArchCorrectness.X86-64.FlatSimulation as FSimx
 import Once.Adequacy.ArchCorrectness.X86-64.RunContext as RCx
 
 open import Once.Adequacy.ArchCorrectness.X86-64.ConcFlatSim o
-  x86-64-frame-semantics refl refl
+  x86-64-frame-semantics refl refl refl
   x86-64-reg-range
   (RB.AddrNoWrap.ret-no-wrap x86-64-addr-no-wrap)
   (RB.LitFits.tag-fits x86-64-lit-fits) (RB.LitFits.lit-fits x86-64-lit-fits) (RB.float-fits o ι)
@@ -103,7 +103,7 @@ open FlatSimulation.CompiledCorrespondence using (CompiledCorr)
 open RunContext′ using ()
 open RunContext′.RunContext using (EntryLike)
 open import Once.CCC.Machine.FlatStoreWF x86-64-frame-semantics using (FlatWF; sv-below)
-open import Once.CCC.Machine.SMCore using (AbstractReg; AbstractTrace; Input1; Output; readReg; SV-Ptr; SV-Lit; module LocState)
+open import Once.CCC.Machine.SMCore using (AbstractReg; AbstractTrace; Input1; Output; Gp; readReg; SV-Ptr; SV-Lit; module LocState)
 open LocState using (regs)
 
 -- The heap address map is CARRIED by the correspondence and EXTENDED at each
@@ -189,7 +189,7 @@ entry-corr : ∀ (prog : AbstractTrace)
                           start-flat X.initState
 entry-corr prog = record
   { dataCorr = record
-      { in1-eq  = refl
+      { gp-eq = λ _ _ () ; in1-eq  = refl
       -- D097: the entry `%r12` is 0 and the entry `fclosure` is the D074 tag
       -- filler, which encodes to 0 — the same match the other registers make.
       ; clos-eq  = refl
@@ -252,6 +252,7 @@ entry-wf B = record
     reg-below : ∀ (r : AbstractReg) → sv-below 1 (readReg (regs entry-s) r)
     reg-below Input1  = tt
     reg-below Output  = tt
+    reg-below (Gp _)  = tt
 
 
 ------------------------------------------------------------------------

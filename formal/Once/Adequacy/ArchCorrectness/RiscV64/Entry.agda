@@ -138,7 +138,7 @@ entry-frame-riscv64 = stack-addr RS.stack-top stack-top-in-stack , 0
 -- the entry state (`FlatFromObs`'s, `Interface.start-at`): outside every frame, nothing in its
 -- heap or log, every register the tag filler (D074)
 entry-regs : Once.CCC.Machine.SMCore.Registers rv64-frame-semantics
-entry-regs = Once.CCC.Machine.SMCore.mkRegs (Once.CCC.Machine.SMCore.SV-Tag 0) (Once.CCC.Machine.SMCore.SV-Tag 0)
+entry-regs = Once.CCC.Machine.SMCore.mkRegs (Once.CCC.Machine.SMCore.SV-Tag 0) (Once.CCC.Machine.SMCore.SV-Tag 0) (λ _ → Once.CCC.Machine.SMCore.SV-Tag 0) (λ _ → false)
 
 entry-alloc : ℕ → Once.CCC.Machine.SMCore.AllocState {rv64-frame-semantics}
 entry-alloc slots = Once.CCC.Machine.SMCore.mkAllocState entry-frame-riscv64 [] slots 0 1 (λ _ → 0) (λ _ → false)
@@ -164,7 +164,7 @@ asR = arch-semantics riscv64
 -- with x86-64's application, field for field.
 ------------------------------------------------------------------------
 open import Once.Adequacy.ArchCorrectness.RiscV64.ConcFlatSim o
-  rv64-frame-semantics refl refl riscv64-slot-addr-no-wrap
+  rv64-frame-semantics refl refl refl riscv64-slot-addr-no-wrap
   riscv64-reg-range
   (RBr.AddrNoWrap.ret-no-wrap riscv64-addr-no-wrap)
   (RBr.LitFits.tag-fits riscv64-lit-fits) (RBr.LitFits.lit-fits riscv64-lit-fits)
@@ -178,7 +178,7 @@ open import Once.Adequacy.ArchCorrectness.FlatCore.RunContext o rv64-frame-seman
 open FlatMachine {rv64-frame-semantics} using (mkFlat)
 open import Once.CCC.Machine.FlatStoreWF rv64-frame-semantics using (FlatWF; sv-below)
 open import Once.CCC.Machine.SMCore using
-  (AbstractReg; AbstractTrace; Input1; Output; readReg; SV-Ptr; SV-Lit; module LocState)
+  (AbstractReg; AbstractTrace; Input1; Output; Gp; readReg; SV-Ptr; SV-Lit; module LocState)
 open LocState using (regs)
 
 ------------------------------------------------------------------------
@@ -264,7 +264,7 @@ entry-corr : ∀ (prog : AbstractTrace)
                           start-flat RS.initState
 entry-corr prog = record
   { dataCorr = record
-      { in1-eq = refl ; out-eq = refl
+      { gp-eq = λ _ _ () ; in1-eq = refl ; out-eq = refl
       ; clos-eq = refl
       ; halt-eq = refl
       -- initState's `sp` IS the entry frame's base — TRUE only since the model
@@ -299,6 +299,7 @@ entry-wf B = record
     reg-below : ∀ (r : AbstractReg) → sv-below 1 (readReg (regs entry-s) r)
     reg-below Input1  = tt
     reg-below Output  = tt
+    reg-below (Gp _)  = tt
 
 
 -- the loader's state is a legitimate starting state: first instruction, running,

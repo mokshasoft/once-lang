@@ -48,7 +48,7 @@ module FlatMachine {FS : FrameSemantics} where
   open MemOps {FS}
   open FrameSemantics FS using (Frame; shift-frame)
   open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst; cong₂)
-  open AbstractExec {FS} using (exec-abstract; exec-trace; exec-trace-cons)
+  open AbstractExec {FS} using (exec-abstract; exec-trace; exec-trace-cons; load-src; store-place; load-ok?; store-ok?; reg-guard)
 
   -- Flat machine state: the typed LocState + allocator + pc.
   -- Plan 0.34: no zero-flag — a conditional branch is one unit that
@@ -1055,6 +1055,15 @@ module FlatMachine {FS : FrameSemantics} where
   -- instruction addressing `k`, `k` is inside the frame.
   straight-pass : ∀ i fs → gate-ok i (floc fs) (falloc fs) ≡ true → flat-step-straight i fs ≡ straight-go i fs
   straight-pass i fs e = cong (λ b → straight-at b i fs) e
+
+  -- plan 0.159 R4 (D530): a move whose register check passed is the plain move
+  load-go : ∀ src r fs → load-ok? src r (floc fs) ≡ true
+          → straight-go (instr-load src r) fs ≡ record fs { floc = load-src src r (floc fs) (falloc fs) ; fpc = suc (fpc fs) }
+  load-go src r fs e = cong (λ b → record fs { floc = reg-guard b (floc fs) (load-src src r (floc fs) (falloc fs)) ; fpc = suc (fpc fs) }) e
+
+  store-go : ∀ r p fs → store-ok? r p (floc fs) ≡ true
+           → straight-go (instr-store r p) fs ≡ record fs { floc = store-place r p (floc fs) (falloc fs) ; fpc = suc (fpc fs) }
+  store-go r p fs e = cong (λ b → record fs { floc = reg-guard b (floc fs) (store-place r p (floc fs) (falloc fs)) ; fpc = suc (fpc fs) }) e
 
   straight-ok : ∀ i fs → LocState.faulted (floc (flat-step-straight i fs)) ≡ false → gate-ok i (floc fs) (falloc fs) ≡ true
   straight-ok i fs nf = go (gate-ok i (floc fs) (falloc fs)) refl

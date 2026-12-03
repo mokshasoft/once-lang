@@ -114,8 +114,8 @@ module LogPres {FS : FrameSemantics} where
   -- ONE STEP OF THE STRUCTURED MACHINE leaves the log alone, unless it calls.
   exec-abstract-log : ∀ (i : AbstractInstr) → LogFree i → ∀ s alloc
                     → log (proj₁ (exec-abstract i s alloc)) ≡ log s
-  exec-abstract-log (instr-load src r) _ s alloc = src-log src r s alloc
-  exec-abstract-log (instr-store r pl) _ s alloc = place-log r pl s alloc
+  exec-abstract-log (instr-load src r) _ s alloc = guard-keeps (λ x → log x ≡ log s) (load-ok? src r s) s (load-src src r s alloc) refl (src-log src r s alloc)
+  exec-abstract-log (instr-store r pl) _ s alloc = guard-keeps (λ x → log x ≡ log s) (store-ok? r pl s) s (store-place r pl s alloc) refl (place-log r pl s alloc)
   exec-abstract-log instr-call-closure       _ s alloc = refl
   exec-abstract-log (instr-sigop si)         () s alloc
   exec-abstract-log instr-save-closure-reg   _ s alloc = refl

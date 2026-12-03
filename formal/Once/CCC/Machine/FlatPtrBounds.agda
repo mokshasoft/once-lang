@@ -80,14 +80,10 @@ open import Once.CCC.Machine.FlatStoreWF FS
 open StoreWF using (wf-heap; wf-stack; wf-regs)
 
 -- Reading back a register after a write: either you get the written value, or
--- the write missed you. Enumerated, because `writeReg` dispatches on the
--- register, so each entry holds DEFINITIONALLY.
+-- the write missed you (`SMCore.writeReg-read`).
 readReg-write : ∀ (rf : Registers FS) (x r : AbstractReg) (v : StoredValue FS)
               → (readReg (writeReg rf x v) r ≡ v) ⊎ (readReg (writeReg rf x v) r ≡ readReg rf r)
-readReg-write rf Input1  Input1  v = inj₁ refl
-readReg-write rf Input1  Output  v = inj₂ refl
-readReg-write rf Output  Input1  v = inj₂ refl
-readReg-write rf Output  Output  v = inj₁ refl
+readReg-write rf x r v = writeReg-read rf x r v
 
 -- `writeLoc`'s `AtDynamic` clauses are ENUMERATED on the value (the store
 -- guard); fold them back into the one heap write they all are now.
@@ -464,8 +460,10 @@ pb-abstract : ∀ (i : AbstractInstr) (ls : LocState FS) (alloc : AllocState {FS
                     (proj₁ (exec-abstract i ls alloc))
 -- the frame ops are unemittable — `⊥` in `FrameFreeI`
 -- D470: a free clears its block's cells and keeps every size
-pb-abstract (instr-load src r) ls alloc ff am wfS wf = pb-src src r ls alloc wf
-pb-abstract (instr-store r pl) ls alloc ff am wfS wf = pb-place r pl ls alloc wf
+pb-abstract (instr-load src r) ls alloc ff am wfS wf =
+  guard-keeps (PBInv (block-size alloc)) (load-ok? src r ls) ls (load-src src r ls alloc) (pb-fault (block-size alloc) ls wf) (pb-src src r ls alloc wf)
+pb-abstract (instr-store r pl) ls alloc ff am wfS wf =
+  guard-keeps (PBInv (block-size alloc)) (store-ok? r pl ls) ls (store-place r pl ls alloc) (pb-fault (block-size alloc) ls wf) (pb-place r pl ls alloc wf)
 pb-abstract (instr-free-heap n)     ls alloc ff am wfS wf =
   mkPtrBounds (pb-regs wf)
               (λ hl → freeMem-keeps (PtrB? (block-size alloc)) (readReg (regs ls) Input1) (heapMem ls) hl tt (pb-heap wf hl))

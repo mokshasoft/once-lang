@@ -30,7 +30,7 @@ open import Data.Bool using (Bool; true; false; not)
 open import Data.Bool using () renaming (_∨_ to _∨_)
 open import Data.Empty using (⊥-elim)
 open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Sum using (inj₁; inj₂)
+open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Data.List using (List; []; _∷_; _++_)
 open import Data.Unit using (⊤; tt)
@@ -183,14 +183,16 @@ open StoreWF
 -- Structural helpers: one machine effect at a time.
 ------------------------------------------------------------------------
 
--- read-after-write on the two registers (both indices concrete ⇒ definitional).
+-- read-after-write: the written value or the old one (`writeReg-read`)
 rw-below : ∀ (n : ℕ) (rf : Registers FS) (x y : AbstractReg) (v : StoredValue FS)
          → sv-below n v → sv-below n (readReg rf y)
          → sv-below n (readReg (writeReg rf x v) y)
-rw-below n rf Input1  Input1  v bv _  = bv
-rw-below n rf Input1  Output  v _  bo = bo
-rw-below n rf Output  Input1  v _  bo = bo
-rw-below n rf Output  Output  v bv _  = bv
+rw-below n rf x y v bv bo = by (writeReg-read rf x y v)
+  where
+    by : (readReg (writeReg rf x v) y ≡ v) ⊎ (readReg (writeReg rf x v) y ≡ readReg rf y)
+       → sv-below n (readReg (writeReg rf x v) y)
+    by (inj₁ e) = subst (sv-below n) (sym e) bv
+    by (inj₂ e) = subst (sv-below n) (sym e) bo
 
 wf-write-reg : ∀ {n ls} (x : AbstractReg) (v : StoredValue FS)
              → StoreWF n ls → sv-below (n) v
@@ -610,8 +612,10 @@ mutual
   -- Plan 0.63: the frame ops no longer touch the LocState at all (the
   -- `stackSlot` mirror is gone), so these are the identity on the store.
   -- D470: a free clears its block's cells — an empty cell points nowhere and is fresh
-  wf-abstract (instr-load src r) ls alloc wf = wf-src src r ls alloc wf , ≤-refl
-  wf-abstract (instr-store r pl) ls alloc wf = wf-place r pl ls alloc wf , ≤-refl
+  wf-abstract (instr-load src r) ls alloc wf =
+    guard-keeps (StoreWF (next-heap-ref alloc)) (load-ok? src r ls) ls (load-src src r ls alloc) (wf-fault wf) (wf-src src r ls alloc wf) , ≤-refl
+  wf-abstract (instr-store r pl) ls alloc wf =
+    guard-keeps (StoreWF (next-heap-ref alloc)) (store-ok? r pl ls) ls (store-place r pl ls alloc) (wf-fault wf) (wf-place r pl ls alloc wf) , ≤-refl
   wf-abstract (instr-free-heap n) ls alloc wf =
     record { wf-regs  = wf-regs wf
            ; wf-heap  = λ hl → freeMem-keeps (svm-below (next-heap-ref alloc)) (readReg (regs ls) Input1) (heapMem ls) hl tt (wf-heap wf hl)

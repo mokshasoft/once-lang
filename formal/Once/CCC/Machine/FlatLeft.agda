@@ -123,8 +123,8 @@ module LeftPres {FS : FrameSemantics} where
   trace-left (i ∷ is) s alloc with halted s
   ... | true  = refl
   ... | false = trans (trace-left is (proj₁ (exec-abstract i s alloc)) (proj₂ (exec-abstract i s alloc))) (abs-left i s alloc)
-  abs-left (instr-load src r) s alloc = src-left src r s alloc
-  abs-left (instr-store r pl) s alloc = place-left r pl s alloc
+  abs-left (instr-load src r) s alloc = guard-keeps (λ x → lft x ≡ lft s) (load-ok? src r s) s (load-src src r s alloc) refl (src-left src r s alloc)
+  abs-left (instr-store r pl) s alloc = guard-keeps (λ x → lft x ≡ lft s) (store-ok? r pl s) s (store-place r pl s alloc) refl (place-left r pl s alloc)
   abs-left instr-call-closure s alloc = refl
   abs-left (instr-sigop si) s alloc = refl
   abs-left instr-save-closure-reg s alloc = refl
@@ -313,10 +313,15 @@ module FaultPres {FS : FrameSemantics} where
       go (Emits _) h′ = or-fault _ g (flt s) h′
       go Answers   h′ = or-fault _ g (flt s) h′
 
+  -- plan 0.159 R4 (D530): a move past its register check faults as the plain move
+  guard-flt : ∀ b (s x : LocState FS) → (hlt x ≡ false → flt x ≡ flt s) → hlt (reg-guard b s x) ≡ false → flt (reg-guard b s x) ≡ flt s
+  guard-flt true  s x f h = f h
+  guard-flt false s x f ()
+
   abs-fault : ∀ (i : AbstractInstr) (s : LocState FS) alloc → hlt (proj₁ (exec-abstract i s alloc)) ≡ false
             → flt (proj₁ (exec-abstract i s alloc)) ≡ flt s
-  abs-fault (instr-load src r) s alloc h = src-fault src r s alloc h
-  abs-fault (instr-store r pl) s alloc h = place-fault r pl s alloc h
+  abs-fault (instr-load src r) s alloc h = guard-flt (load-ok? src r s) s (load-src src r s alloc) (src-fault src r s alloc) h
+  abs-fault (instr-store r pl) s alloc h = guard-flt (store-ok? r pl s) s (store-place r pl s alloc) (place-fault r pl s alloc) h
   abs-fault instr-call-closure s alloc _ = refl
   abs-fault (instr-sigop si) s alloc h = sigop-fault si s (sigop-gate alloc si s) h
   abs-fault instr-save-closure-reg s alloc _ = refl

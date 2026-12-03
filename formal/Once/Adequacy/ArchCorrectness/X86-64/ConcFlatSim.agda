@@ -27,7 +27,7 @@ open import Once.CCC.Label using (once)
 open import Once.CCC.Target.X86-64.Syntax using
   (slot-size; slots; imm; mem; base+disp; mov; lea; add; sub; sbb; cmp; test; jmp; je; jne; call; call-sym; ret; push; pop; nop; ud2; syscall; label; call-l; jbe-fwd; local-1; jbe-fwd2; local-2)
 open import Once.Target.X86-64.PhysReg using (Reg; rsp; rdi; rax)
-open import Data.Nat using (ℕ; suc; _+_; _<_; _≤_; _≡ᵇ_)
+open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _≤_; _≡ᵇ_)
 open import Relation.Binary.PropositionalEquality using (_≡_)
 -- …and the pieces the RESOURCE parameter's type needs. Imported UNAPPLIED, so
 -- the module's own `FS`/`word-eq` can be threaded into them by Agda's
@@ -66,6 +66,9 @@ module Once.Adequacy.ArchCorrectness.X86-64.ConcFlatSim (o : CanonicalName)
   -- where the emitter's `round binary64` and the machine's `float-format FS`
   -- have to be shown to be the same number.
   (fmt-eq : FrameSemantics.float-format FS ≡ binary64)
+  -- …and its register count (plan 0.159 R4, D530): `fs-gp FS` is the `gp-k` of this
+  -- target's roles, so every register the flat machine admits is one it has
+  (gp-eq : FrameSemantics.fs-gp FS ≡ 2)
   -- PLAN 0.70 PHASE C: the machine is finite. Both D087-class. Spelled out
   -- against this module's own `FS`, as the bounds below are — the
   -- `…X86-64.ResourceBounds` copies pin `x86-64-frame-semantics` and are the
@@ -128,6 +131,10 @@ module Once.Adequacy.ArchCorrectness.X86-64.ConcFlatSim (o : CanonicalName)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Maybe.Properties using (just-injective)
 open import Data.Bool using (true; false)
+import Data.Bool
+import Data.Unit
+import Data.Nat
+import Data.Nat.Properties
 open import Relation.Binary.PropositionalEquality using (refl; sym; trans; cong)
 
 open import Once.CCC.Machine.SMCore
@@ -177,7 +184,7 @@ open import Once.Arith.Machine.Compile using (compile-abs; required-scratch; nor
 open import Once.Arith.Machine.IR using (mk-block)
 open import Once.Arith.Type using (NInt; NFloat)
 open import Once.CCC.Codegen.StackDepth using (sigop-scratch; sigop-need)
-open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (role-sp; role-clos; role-heap; role-in1; role-out)
+open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (role-sp; role-clos; role-heap; role-in1; role-out; role-gp)
 open import Data.Nat.Properties using (*-distribʳ-+; *-comm; +-monoˡ-≤; m≤m+n; m+n≤o⇒n≤o; ≤-trans; +-monoʳ-≤)
 open import Data.Nat using (_*_)
 open import Data.Empty using (⊥-elim)
@@ -675,7 +682,8 @@ private
   frame-run s n blk W v ok fits rm out = record
     { ar-out  = out
     ; ar-role = λ { role-sp _ → Sub.sub-rsp ; role-clos _ → Sub.sub-r12 ; role-heap _ → Sub.sub-r15
-                  ; role-in1 _ → Sub.sub-rdi ; role-out ne → ⊥-elim (ne refl) }
+                  ; role-in1 _ → Sub.sub-rdi ; role-out ne → ⊥-elim (ne refl)
+                  ; (role-gp zero) _ → Sub.sub-r13 ; (role-gp (suc _)) _ → Sub.sub-r14 }
     ; ar-mem  = Sub.sub-mem
     ; ar-halt = Sub.sub-halt }
     where module Sub = AF.Sub val-x86-64 n blk s W ok fits rm
@@ -801,6 +809,8 @@ x86-64-supply = record
   ; reg-range = reg-range ; ret-no-wrap = ret-no-wrap
   ; tag-fits = tag-fits ; lit-fits = lit-fits ; float-fits = float-fits
   ; arith-sigop-contract = arith-sigop-contract
+  ; regs-real = λ { Input1 _ → Data.Unit.tt ; Output _ → Data.Unit.tt
+                ; (Gp i) e → Data.Nat.Properties.<ᵇ⇒< i 2 (subst Data.Bool.T (sym (trans (cong (i Data.Nat.<ᵇ_) (sym gp-eq)) e)) Data.Unit.tt) }
   ; external-sigop-contract = external-sigop-contract
   }
 

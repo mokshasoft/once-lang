@@ -47,10 +47,10 @@ open X.State using (memory) renaming (regs to xregs; halted to xhalted)
 open import Once.Target.X86-32.PhysReg using (Reg; esi; edx)
 open import Once.Adequacy.ArchCorrectness.X86-32.RegRoles using (x86-32-roles)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles
-  using (RegRoles; Role; role-sp; role-clos; role-heap; role-out; role-in1; role-of)
-open import Once.CCC.Machine.SMCore using (AbstractReg; Output; Input1)
+  using (RegRoles; Role; role-sp; role-clos; role-heap; role-out; role-in1; role-gp; role-of)
+open import Once.CCC.Machine.SMCore using (AbstractReg; Output; Input1; Gp)
 open import Once.CCC.Target.X86-32.AbstractToX86-32 using (reg-for)
-open RegRoles x86-32-roles using (reg-of)
+open RegRoles x86-32-roles using (reg-of; Realised)
 
 -- ONE accessor per observation, which is the whole interface the core needs.
 rreg : X.State → Reg → ℕ
@@ -59,7 +59,7 @@ rreg s r = X.readReg (X.State.regs s) r
 import Once.Adequacy.ArchCorrectness.FlatCore.FlatCorrespondence
 module FlatCorrespondence = Once.Adequacy.ArchCorrectness.FlatCore.FlatCorrespondence
        FS slot-size word-eq Reg x86-32-roles X.State rreg memory xhalted X.heap-base
-  using (FlatCorr; rec-cell; rec-cell-addr; sim-load-rec; sim-store-rec;  start-view; sim-set-lim; Floor; Fresh; mkFloor; mkFresh; module Floor; module Fresh; module KeepsRoles; GapNext; HeapView; KeepsRoles; RetAddrs; Sets2Roles; SetsMem; SetsRole; SetsRoleMem; Word; corr-store-gap; descend-view; enc-sv; extend-view; frames-of; haddr-offset; keep-all; lit-word; read-write-hit; read-write-miss; ret-agree-above; ret-head; ret-unlink; ret-write-in-frame; sep; sim-addr-at; sim-alloc-heap; sim-call-frame; sim-lea-slot; sim-load-at; sim-load-code-addr; sim-load-const; sim-load-const-float; sim-load-slot; sim-load-tag; sim-load-reg; reg-eq; sim-out-nz;  sim-ret; sim-save-closure-reg; sim-store-at; sim-store-slot; sim-thunk; slots; stack-eq-cur; windows-reanchor; writeMem; gate-win; ret-write-in-window; sim-load-at-stack; sim-store-at-stack; stack-addr; stack-read; range-win; stack-arg-read; Window; windows-leave; module FlatCorr; module HeapView; module SetsRole)
+  using (FlatCorr; rec-cell; rec-cell-addr; sim-load-rec; sim-store-rec;  start-view; sim-set-lim; Floor; Fresh; mkFloor; mkFresh; module Floor; module Fresh; module KeepsRoles; GapNext; HeapView; KeepsRoles; RetAddrs; Sets2Roles; SetsMem; SetsRole; SetsRoleMem; Word; corr-store-gap; descend-view; enc-sv; extend-view; frames-of; haddr-offset; keep-all; lit-word; read-write-hit; read-write-miss; ret-agree-above; ret-head; ret-unlink; ret-write-in-frame; sep; sim-addr-at; sim-alloc-heap; sim-call-frame; sim-lea-slot; sim-load-at; sim-load-code-addr; sim-load-const; sim-load-const-float; sim-load-slot; sim-load-tag; sim-load-reg; reg-eq; sim-out-nz;  sim-ret; sim-save-closure-reg; sim-store-at; sim-store-slot; sim-thunk; slots; stack-eq-cur; windows-reanchor; writeMem; gate-win; ret-write-in-window; sim-load-at-stack; sim-store-at-stack; stack-addr; stack-read; range-win; stack-arg-read; Window; windows-leave; ValidReg; RegsReal; load-dst; load-src-valid; store-val-valid; store-at-valid; module FlatCorr; module HeapView; module SetsRole)
 open FlatCorrespondence
 open SetsRole using (at-role; off-role)
 
@@ -71,24 +71,26 @@ keeps-esi-x86 : ∀ (s : X.State) (v w : Word) (fl : X.Flags) (p : ℕ) → w �
   → KeepsRoles s (mkstate (xwriteReg (xwriteReg (xregs s) esi v) esi w) (memory s) fl p (xhalted s))
 keeps-esi-x86 s v w fl p weq = record { kr-role = kr ; kr-mem = refl ; kr-halt = refl }
   where
-    kr : ∀ ρ → X.readReg (xwriteReg (xwriteReg (xregs s) esi v) esi w) (reg-of ρ) ≡ rreg s (reg-of ρ)
+    kr : ∀ ρ → {Realised ρ} → X.readReg (xwriteReg (xwriteReg (xregs s) esi v) esi w) (reg-of ρ) ≡ rreg s (reg-of ρ)
     kr role-sp      = refl
     kr role-clos    = refl
     kr role-heap    = weq
     kr role-out     = refl
     kr role-in1     = refl
+    kr (role-gp _) {()}
 
 -- D488: the start sets the limit through `edx`, no role's register.
 keeps-edx-x86 : ∀ (s : X.State) (v : Word) (fl : X.Flags) (p : ℕ)
   → KeepsRoles s (mkstate (xwriteReg (xregs s) edx v) (memory s) fl p (xhalted s))
 keeps-edx-x86 s v fl p = record { kr-role = kr ; kr-mem = refl ; kr-halt = refl }
   where
-    kr : ∀ ρ → X.readReg (xwriteReg (xregs s) edx v) (reg-of ρ) ≡ rreg s (reg-of ρ)
+    kr : ∀ ρ → {Realised ρ} → X.readReg (xwriteReg (xregs s) edx v) (reg-of ρ) ≡ rreg s (reg-of ρ)
     kr role-sp      = refl
     kr role-clos    = refl
     kr role-heap    = refl
     kr role-out     = refl
     kr role-in1     = refl
+    kr (role-gp _) {()}
 
 -- D378: the wrap-free room check writes the frontier register four times
 -- (the room's complement, then back); the last value is the frontier again.
@@ -97,13 +99,14 @@ keeps-esi4-x86 : ∀ (s : X.State) (v₁ v₂ v₃ w : Word) (fl : X.Flags) (p :
                           (memory s) fl p (xhalted s))
 keeps-esi4-x86 s v₁ v₂ v₃ w fl p weq = record { kr-role = kr ; kr-mem = refl ; kr-halt = refl }
   where
-    kr : ∀ ρ → X.readReg (xwriteReg (xwriteReg (xwriteReg (xwriteReg (xregs s) esi v₁) esi v₂) esi v₃) esi w) (reg-of ρ)
+    kr : ∀ ρ → {Realised ρ} → X.readReg (xwriteReg (xwriteReg (xwriteReg (xwriteReg (xregs s) esi v₁) esi v₂) esi v₃) esi w) (reg-of ρ)
              ≡ rreg s (reg-of ρ)
     kr role-sp      = refl
     kr role-clos    = refl
     kr role-heap    = weq
     kr role-out     = refl
     kr role-in1     = refl
+    kr (role-gp _) {()}
 
 ------------------------------------------------------------------------
 -- x86-32 REALISES `SetsRole`: the state that writes one role's register and
@@ -123,10 +126,10 @@ keeps-esi4-x86 s v₁ v₂ v₃ w fl p weq = record { kr-role = kr ; kr-mem = re
 -- edi, 1` really does set flags, so a realiser that fixed `flags s` would only
 -- cover the moves. The core never learns there is such a field; the arch
 -- quantifies over it and the proof below does not mention it once.
-sets-role-x86 : ∀ (s : X.State) (ρ : Role) (v : Word) (fl : X.Flags) (p : ℕ)
+sets-role-x86 : ∀ (s : X.State) (ρ : Role) (v : Word) (fl : X.Flags) (p : ℕ) → {Realised ρ}
   → SetsRole s (mkstate (xwriteReg (xregs s) (reg-of ρ) v) (memory s) fl p (xhalted s)) ρ v
-sets-role-x86 s ρ v fl p = record
-  { at-role = at ρ ; off-role = off ρ ; keeps-mem = refl ; keeps-halt = refl }
+sets-role-x86 s ρ v fl p {re} = record
+  { at-role = at ρ ; off-role = off ρ re ; keeps-mem = refl ; keeps-halt = refl }
   where
     at : ∀ ρ₀ → X.readReg (xwriteReg (xregs s) (reg-of ρ₀) v) (reg-of ρ₀) ≡ v
     at role-sp = refl
@@ -134,35 +137,38 @@ sets-role-x86 s ρ v fl p = record
     at role-heap = refl
     at role-out = refl
     at role-in1 = refl
+    at (role-gp _) = refl
 
-    off : ∀ ρ₀ ρ' → ¬ (ρ' ≡ ρ₀)
+    off : ∀ ρ₀ → Realised ρ₀ → ∀ ρ' → {Realised ρ'} → ¬ (ρ' ≡ ρ₀)
         → X.readReg (xwriteReg (xregs s) (reg-of ρ₀) v) (reg-of ρ')
           ≡ rreg s (reg-of ρ')
-    off role-sp      role-sp      ne = ⊥-elim (ne refl)
-    off role-sp      role-clos    _  = refl
-    off role-sp      role-heap    _  = refl
-    off role-sp      role-out     _  = refl
-    off role-sp      role-in1     _  = refl
-    off role-clos    role-sp      _  = refl
-    off role-clos    role-clos    ne = ⊥-elim (ne refl)
-    off role-clos    role-heap    _  = refl
-    off role-clos    role-out     _  = refl
-    off role-clos    role-in1     _  = refl
-    off role-heap    role-sp      _  = refl
-    off role-heap    role-clos    _  = refl
-    off role-heap    role-heap    ne = ⊥-elim (ne refl)
-    off role-heap    role-out     _  = refl
-    off role-heap    role-in1     _  = refl
-    off role-out     role-sp      _  = refl
-    off role-out     role-clos    _  = refl
-    off role-out     role-heap    _  = refl
-    off role-out     role-out     ne = ⊥-elim (ne refl)
-    off role-out     role-in1     _  = refl
-    off role-in1     role-sp      _  = refl
-    off role-in1     role-clos    _  = refl
-    off role-in1     role-heap    _  = refl
-    off role-in1     role-out     _  = refl
-    off role-in1     role-in1     ne = ⊥-elim (ne refl)
+    off role-sp _      role-sp      ne = ⊥-elim (ne refl)
+    off role-sp _      role-clos    _  = refl
+    off role-sp _      role-heap    _  = refl
+    off role-sp _      role-out     _  = refl
+    off role-sp _      role-in1     _  = refl
+    off role-clos _    role-sp      _  = refl
+    off role-clos _    role-clos    ne = ⊥-elim (ne refl)
+    off role-clos _    role-heap    _  = refl
+    off role-clos _    role-out     _  = refl
+    off role-clos _    role-in1     _  = refl
+    off role-heap _    role-sp      _  = refl
+    off role-heap _    role-clos    _  = refl
+    off role-heap _    role-heap    ne = ⊥-elim (ne refl)
+    off role-heap _    role-out     _  = refl
+    off role-heap _    role-in1     _  = refl
+    off role-out _     role-sp      _  = refl
+    off role-out _     role-clos    _  = refl
+    off role-out _     role-heap    _  = refl
+    off role-out _     role-out     ne = ⊥-elim (ne refl)
+    off role-out _     role-in1     _  = refl
+    off role-in1 _     role-sp      _  = refl
+    off role-in1 _     role-clos    _  = refl
+    off role-in1 _     role-heap    _  = refl
+    off role-in1 _     role-out     _  = refl
+    off role-in1 _     role-in1     ne = ⊥-elim (ne refl)
+    off (role-gp _) () _ _
+    off _ _ (role-gp _) {()} _
 
 
 -- …and x86-32 realises `SetsMem` the same way, out of `writeMem`'s two
@@ -185,23 +191,25 @@ sets-mem-x86 s a v fl p = record
 reg-for-areg : ∀ r → reg-for r ≡ RegRoles.areg x86-32-roles r
 reg-for-areg Output = refl
 reg-for-areg Input1 = refl
+reg-for-areg (Gp _) = refl
 
-sets-role-at : ∀ (s : X.State) (r : AbstractReg) (v : Word) (fl : X.Flags) (p : ℕ)
+sets-role-at : ∀ (s : X.State) (r : AbstractReg) (v : Word) (fl : X.Flags) (p : ℕ) → {Realised (role-of r)}
   → SetsRole s (mkstate (xwriteReg (xregs s) (reg-for r) v) (memory s) fl p (xhalted s)) (role-of r) v
 sets-role-at s Output v fl p = sets-role-x86 s role-out v fl p
 sets-role-at s Input1 v fl p = sets-role-x86 s role-in1 v fl p
+sets-role-at s (Gp i) v fl p {()}
 
 
 -- The two combined shapes, realised the same way. `off-roles` reuses
 -- `sets-role-x86`'s enumeration twice rather than repeating 25 clauses: a
 -- double register write is two single writes, and the state it lands in is the
 -- one the inner write's realiser already describes.
-sets-role-mem-x86 : ∀ (s : X.State) (ρ : Role) (v : Word) (a : ℕ) (mv : Word) (fl : X.Flags) (p : ℕ)
+sets-role-mem-x86 : ∀ (s : X.State) (ρ : Role) (v : Word) (a : ℕ) (mv : Word) (fl : X.Flags) (p : ℕ) → {Realised ρ}
   → SetsRoleMem s (mkstate (xwriteReg (xregs s) (reg-of ρ) v)
                            (writeMem (memory s) a mv) fl p (xhalted s)) ρ v a mv
-sets-role-mem-x86 s ρ v a mv fl p = record
-  { rm-at-role  = at-role (sets-role-x86 s ρ v fl p)
-  ; rm-off-role = off-role (sets-role-x86 s ρ v fl p)
+sets-role-mem-x86 s ρ v a mv fl p {re} = record
+  { rm-at-role  = at-role (sets-role-x86 s ρ v fl p {re})
+  ; rm-off-role = off-role (sets-role-x86 s ρ v fl p {re})
   ; rm-at-addr  = read-write-hit (memory s) a mv
   ; rm-off-addr = λ a' ne → read-write-miss (memory s) a mv a' ne
   ; rm-halt     = refl
@@ -212,17 +220,17 @@ sets-role-mem-x86 s ρ v a mv fl p = record
 -- survive the second, which is false if they name one register. The call site
 -- passes literal constructors, so it discharges with `λ ()` — the same shape
 -- every `keep-*` use has.
-sets-2roles-x86 : ∀ (s : X.State) (ρ₁ ρ₂ : Role) (v₁ v₂ : Word) (fl : X.Flags) (p : ℕ)
+sets-2roles-x86 : ∀ (s : X.State) (ρ₁ ρ₂ : Role) (v₁ v₂ : Word) (fl : X.Flags) (p : ℕ) → {Realised ρ₁} → {Realised ρ₂}
   → ¬ (ρ₁ ≡ ρ₂)
   → Sets2Roles s (mkstate (xwriteReg (xwriteReg (xregs s) (reg-of ρ₁) v₁) (reg-of ρ₂) v₂)
                           (memory s) fl p (xhalted s)) ρ₁ ρ₂ v₁ v₂
-sets-2roles-x86 s ρ₁ ρ₂ v₁ v₂ fl p ne = record
-  { at-role₁ = trans (off-role (sets-role-x86 s' ρ₂ v₂ fl p) ρ₁ ne)
-                     (at-role (sets-role-x86 s ρ₁ v₁ fl p))
-  ; at-role₂ = at-role (sets-role-x86 s' ρ₂ v₂ fl p)
-  ; off-roles = λ ρ ne₁ ne₂ →
-      trans (off-role (sets-role-x86 s' ρ₂ v₂ fl p) ρ ne₂)
-            (off-role (sets-role-x86 s ρ₁ v₁ fl p) ρ ne₁)
+sets-2roles-x86 s ρ₁ ρ₂ v₁ v₂ fl p {re₁} {re₂} ne = record
+  { at-role₁ = trans (off-role (sets-role-x86 s' ρ₂ v₂ fl p {re₂}) ρ₁ {re₁} ne)
+                     (at-role (sets-role-x86 s ρ₁ v₁ fl p {re₁}))
+  ; at-role₂ = at-role (sets-role-x86 s' ρ₂ v₂ fl p {re₂})
+  ; off-roles = λ ρ {re} ne₁ ne₂ →
+      trans (off-role (sets-role-x86 s' ρ₂ v₂ fl p {re₂}) ρ {re} ne₂)
+            (off-role (sets-role-x86 s ρ₁ v₁ fl p {re₁}) ρ {re} ne₁)
   ; keeps-mem₂ = refl ; keeps-halt₂ = refl
   }
   where

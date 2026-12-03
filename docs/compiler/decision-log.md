@@ -26699,6 +26699,29 @@ total (the generic, register-polymorphic proofs of D527 are unchanged); `FlatCor
 and `i < k`; a SigOp's arith block preserves the allocatable registers (D524 (4): disjoint from its budget), so a
 sigop keeps the bits. `Input1`/`Output` keep their meaning and have no bit (always valid).
 
+**D530 (2026-12-03, unattended under keep-going, for the user's review): R4.1 AS BUILT — THE REGISTER COUNT IN
+`FrameSemantics`, THE CHECK IN THE MOVE, `RegsReal` AT THE ENGINE.** D529 settled the register file; building it fixed
+four things. (1) THE COUNT. `FrameSemantics.fs-gp : ℕ`: x86-64 2, x86-32 0, riscv64 0. The flat machine names `Gp i`
+for every `i`, and a move naming one past `fs-gp` faults. The arch's `RegRoles` has `gp-k` and `role-gp i`
+(x86-64: `Gp 0 ↦ r13`, `Gp 1 ↦ r14`) and `Realised ρ` (a fixed role, or `role-gp i` with `i < gp-k`). THIS CORRECTS
+D524's LIST: `rdx` is not free on x86-64 — the division block (`Xdiv`) uses it as scratch; r13 and r14 are, and the
+arith frame preserves them (`ArithFrame.block-r13/r14`). x86-32 and riscv64 have none yet (their free registers are
+R4-rest's, with the calling convention). (2) THE CHECK IS THE MOVE'S, NOT THE GATE'S. D529 put it under `gate-ok`;
+built that way every generic slot/free gate lemma and its callers changed. Instead `exec-abstract` guards each move
+(`SMCore.reg-guard (load-ok? src r s)` / `store-ok?`): a read of a register past `fs-gp` or with a clear validity
+bit, or a write past `fs-gp`, faults; on fixed registers the check is `true` and the move is the plain one by `refl`.
+`gate-ok` is unchanged. Every preservation lemma over a move goes through `guard-keeps`/`guard-flt` (the fault
+keeps everything but the flags). The run facts `RunWF`/`RunLow.load-regs`/`store-regs` read the check off a sound
+run (it did not fault). (3) A CALL DOES NOT CLEAR THE BITS YET. Both the flat and the hardware register files are
+global, and every call the arch layer emits today (arith blocks, room checks, the C routines) preserves r13/r14, so
+the flat↔arch correspondence needs no clearing; clearing (caller-saved `Gp`) is VCode's convention and enters with
+the register path's simulation (RS/RT, D531). `clear-gp` is defined, unused. (4) THE TARGET HAS THE REGISTERS.
+`FlatCorrespondence.RegsReal` (every register the check admits is realised) is a field of the engine's `Supply`,
+proved per arch from a `ConcFlatSim` parameter `gp-eq : fs-gp FS ≡ k` discharged by `refl` at `Entry`/`Sim` (the
+`fmt-eq` pattern); the block steps of the 15 moves take it and the passed check, `FlatCorr.gp-eq` relates a valid,
+realised `Gp i` to its machine register, the allocation step's well-formedness covers the `Gp`s, and the
+allocator expansion's relation (`AllocExpandStep.LRel`) carries the validity bits (`l-ok`). Nothing emits `Gp` yet.
+
 **D531 (2026-12-03, the user): PLAN 0.159'S REGISTER PATH IS BUILT TOP-DOWN, ITS JOINT SPIKED FIRST.** The order
 R1 → R2 → R3 → R4 → R5 built the register path bottom-up: VCode, VLower and VAlloc are type-checked by `Certified`
 but connected to nothing the apex states, and only R5 would connect them to R0's `Lowered` interface, finding last

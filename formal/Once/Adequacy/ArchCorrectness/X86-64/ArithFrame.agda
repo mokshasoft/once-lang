@@ -105,6 +105,128 @@ private
 step-rdi : ∀ i (f : Reg → Word) rf → readReg (step-of i f rf) rdi ≡ readReg rf rdi
 step-rdi i f rf = regs-rdi (map (λ r → r , f r) (writes i)) rf (map⁺ (writes-rdi i))
 
+-- plan 0.159 R4 (D530): the allocatable registers r13 and r14, kept the same way
+
+private
+  ar≢r13 : ∀ x → arith-reg x ≢ r13
+  ar≢r13 XR0 ()
+  ar≢r13 XR1 ()
+
+  writes-r13 : ∀ i → All (_≢ r13) (writes i)
+  writes-r13 (XI.Xmov-imm d _)         = ar≢r13 d ∷ []
+  writes-r13 (XI.Xmov-rr d _)          = ar≢r13 d ∷ []
+  writes-r13 (XI.Xmov-r-m _ _)         = []
+  writes-r13 (XI.Xmov-m-r d _)         = ar≢r13 d ∷ []
+  writes-r13 (XI.Xmov-arg d _ _)       = ar≢r13 d ∷ (λ ()) ∷ []
+  writes-r13 (XI.Xadd-rr d _)          = ar≢r13 d ∷ []
+  writes-r13 (XI.Xsub-rr d _)          = ar≢r13 d ∷ []
+  writes-r13 (XI.Ximul-rr d _)         = ar≢r13 d ∷ []
+  writes-r13 (XI.Xneg-r d)             = ar≢r13 d ∷ []
+  writes-r13 (XI.Xdiv-rrr d _ _)       = ar≢r13 d ∷ (λ ()) ∷ (λ ()) ∷ []
+  writes-r13 (XI.Xrem-rrr d _ _)       = ar≢r13 d ∷ (λ ()) ∷ (λ ()) ∷ []
+  writes-r13 (XI.Xdiv-safe-rrr d _ _)  = ar≢r13 d ∷ (λ ()) ∷ (λ ()) ∷ []
+  writes-r13 (XI.Xrem-safe-rrr d _ _)  = ar≢r13 d ∷ (λ ()) ∷ (λ ()) ∷ []
+  writes-r13 (XI.Xcmp-rrr _ d _ _)     = ar≢r13 d ∷ (λ ()) ∷ []
+  writes-r13 (XI.Xshl-rri d _ _)       = ar≢r13 d ∷ []
+  writes-r13 (XI.Xsdiv-pow2-rri d _ _) = ar≢r13 d ∷ (λ ()) ∷ []
+  writes-r13 (XI.Xfadd-rr d _)         = ar≢r13 d ∷ []
+  writes-r13 (XI.Xfsub-rr d _)         = ar≢r13 d ∷ []
+  writes-r13 (XI.Xfmul-rr d _)         = ar≢r13 d ∷ []
+  writes-r13 (XI.Xfdiv-rrr d _ _)      = ar≢r13 d ∷ []
+  writes-r13 (XI.Xfcmp-rrr _ d _ _)    = ar≢r13 d ∷ (λ ()) ∷ (λ ()) ∷ []
+  writes-r13 (XI.Xfsubr-rr d _)        = ar≢r13 d ∷ []
+  writes-r13 (XI.Xfneg-r d)            = ar≢r13 d ∷ []
+  writes-r13 (XI.Xi2f-r d _)           = ar≢r13 d ∷ []
+  writes-r13 (XI.Xmov-fimm d _)        = ar≢r13 d ∷ []
+  writes-r13 (XI.Xmov-farg d _ _)      = ar≢r13 d ∷ []
+  writes-r13 (XI.Xmov-out _)           = (λ ()) ∷ []
+
+  wr-r13 : ∀ rf w v → w ≢ r13 → readReg (writeReg rf w v) r13 ≡ readReg rf r13
+  wr-r13 rf rax v _ = refl
+  wr-r13 rf rbx v _ = refl
+  wr-r13 rf rcx v _ = refl
+  wr-r13 rf rdx v _ = refl
+  wr-r13 rf rsi v _ = refl
+  wr-r13 rf r13 v n = ⊥-elim (n refl)
+  wr-r13 rf rbp v _ = refl
+  wr-r13 rf rsp v _ = refl
+  wr-r13 rf r8  v _ = refl
+  wr-r13 rf r9  v _ = refl
+  wr-r13 rf r10 v _ = refl
+  wr-r13 rf r11 v _ = refl
+  wr-r13 rf r12 v _ = refl
+  wr-r13 rf rdi v _ = refl
+  wr-r13 rf r14 v _ = refl
+  wr-r13 rf r15 v _ = refl
+
+  regs-r13 : ∀ (ps : List (Reg × Word)) rf → All (λ p → proj₁ p ≢ r13) ps
+           → readReg (write-regs ps rf) r13 ≡ readReg rf r13
+  regs-r13 []             rf _          = refl
+  regs-r13 ((w , v) ∷ ps) rf (n ∷ ns) = trans (regs-r13 ps (writeReg rf w v) ns) (wr-r13 rf w v n)
+
+step-r13 : ∀ i (f : Reg → Word) rf → readReg (step-of i f rf) r13 ≡ readReg rf r13
+step-r13 i f rf = regs-r13 (map (λ r → r , f r) (writes i)) rf (map⁺ (writes-r13 i))
+
+private
+  ar≢r14 : ∀ x → arith-reg x ≢ r14
+  ar≢r14 XR0 ()
+  ar≢r14 XR1 ()
+
+  writes-r14 : ∀ i → All (_≢ r14) (writes i)
+  writes-r14 (XI.Xmov-imm d _)         = ar≢r14 d ∷ []
+  writes-r14 (XI.Xmov-rr d _)          = ar≢r14 d ∷ []
+  writes-r14 (XI.Xmov-r-m _ _)         = []
+  writes-r14 (XI.Xmov-m-r d _)         = ar≢r14 d ∷ []
+  writes-r14 (XI.Xmov-arg d _ _)       = ar≢r14 d ∷ (λ ()) ∷ []
+  writes-r14 (XI.Xadd-rr d _)          = ar≢r14 d ∷ []
+  writes-r14 (XI.Xsub-rr d _)          = ar≢r14 d ∷ []
+  writes-r14 (XI.Ximul-rr d _)         = ar≢r14 d ∷ []
+  writes-r14 (XI.Xneg-r d)             = ar≢r14 d ∷ []
+  writes-r14 (XI.Xdiv-rrr d _ _)       = ar≢r14 d ∷ (λ ()) ∷ (λ ()) ∷ []
+  writes-r14 (XI.Xrem-rrr d _ _)       = ar≢r14 d ∷ (λ ()) ∷ (λ ()) ∷ []
+  writes-r14 (XI.Xdiv-safe-rrr d _ _)  = ar≢r14 d ∷ (λ ()) ∷ (λ ()) ∷ []
+  writes-r14 (XI.Xrem-safe-rrr d _ _)  = ar≢r14 d ∷ (λ ()) ∷ (λ ()) ∷ []
+  writes-r14 (XI.Xcmp-rrr _ d _ _)     = ar≢r14 d ∷ (λ ()) ∷ []
+  writes-r14 (XI.Xshl-rri d _ _)       = ar≢r14 d ∷ []
+  writes-r14 (XI.Xsdiv-pow2-rri d _ _) = ar≢r14 d ∷ (λ ()) ∷ []
+  writes-r14 (XI.Xfadd-rr d _)         = ar≢r14 d ∷ []
+  writes-r14 (XI.Xfsub-rr d _)         = ar≢r14 d ∷ []
+  writes-r14 (XI.Xfmul-rr d _)         = ar≢r14 d ∷ []
+  writes-r14 (XI.Xfdiv-rrr d _ _)      = ar≢r14 d ∷ []
+  writes-r14 (XI.Xfcmp-rrr _ d _ _)    = ar≢r14 d ∷ (λ ()) ∷ (λ ()) ∷ []
+  writes-r14 (XI.Xfsubr-rr d _)        = ar≢r14 d ∷ []
+  writes-r14 (XI.Xfneg-r d)            = ar≢r14 d ∷ []
+  writes-r14 (XI.Xi2f-r d _)           = ar≢r14 d ∷ []
+  writes-r14 (XI.Xmov-fimm d _)        = ar≢r14 d ∷ []
+  writes-r14 (XI.Xmov-farg d _ _)      = ar≢r14 d ∷ []
+  writes-r14 (XI.Xmov-out _)           = (λ ()) ∷ []
+
+  wr-r14 : ∀ rf w v → w ≢ r14 → readReg (writeReg rf w v) r14 ≡ readReg rf r14
+  wr-r14 rf rax v _ = refl
+  wr-r14 rf rbx v _ = refl
+  wr-r14 rf rcx v _ = refl
+  wr-r14 rf rdx v _ = refl
+  wr-r14 rf rsi v _ = refl
+  wr-r14 rf r14 v n = ⊥-elim (n refl)
+  wr-r14 rf rbp v _ = refl
+  wr-r14 rf rsp v _ = refl
+  wr-r14 rf r8  v _ = refl
+  wr-r14 rf r9  v _ = refl
+  wr-r14 rf r10 v _ = refl
+  wr-r14 rf r11 v _ = refl
+  wr-r14 rf r12 v _ = refl
+  wr-r14 rf r13 v _ = refl
+  wr-r14 rf rdi v _ = refl
+  wr-r14 rf r15 v _ = refl
+
+  regs-r14 : ∀ (ps : List (Reg × Word)) rf → All (λ p → proj₁ p ≢ r14) ps
+           → readReg (write-regs ps rf) r14 ≡ readReg rf r14
+  regs-r14 []             rf _          = refl
+  regs-r14 ((w , v) ∷ ps) rf (n ∷ ns) = trans (regs-r14 ps (writeReg rf w v) ns) (wr-r14 rf w v n)
+
+step-r14 : ∀ i (f : Reg → Word) rf → readReg (step-of i f rf) r14 ≡ readReg rf r14
+step-r14 i f rf = regs-r14 (map (λ r → r , f r) (writes i)) rf (map⁺ (writes-r14 i))
+
 ------------------------------------------------------------------------
 -- A spill, or memory untouched.
 ------------------------------------------------------------------------
@@ -155,6 +277,14 @@ module _ (val : XInstr → State → Reg → Word) (N : ℕ) where
   block-rdi : ∀ blk s → readReg (regs (EA.ExecArithCore′.exec-arith-block val N blk s)) rdi ≡ readReg (regs s) rdi
   block-rdi []       s = refl
   block-rdi (i ∷ is) s = trans (block-rdi is (EA.exec1 val N i s)) (step-rdi i (val i s) (regs s))
+
+  block-r13 : ∀ blk s → readReg (regs (EA.ExecArithCore′.exec-arith-block val N blk s)) r13 ≡ readReg (regs s) r13
+  block-r13 []       s = refl
+  block-r13 (i ∷ is) s = trans (block-r13 is (EA.exec1 val N i s)) (step-r13 i (val i s) (regs s))
+
+  block-r14 : ∀ blk s → readReg (regs (EA.ExecArithCore′.exec-arith-block val N blk s)) r14 ≡ readReg (regs s) r14
+  block-r14 []       s = refl
+  block-r14 (i ∷ is) s = trans (block-r14 is (EA.exec1 val N i s)) (step-r14 i (val i s) (regs s))
 
   block-halt : ∀ blk s → halted (EA.ExecArithCore′.exec-arith-block val N blk s) ≡ halted s
   block-halt []       s = refl
@@ -209,6 +339,12 @@ module _ (val : XInstr → State → Reg → Word) where
 
     sub-rdi : readReg (regs s′) rdi ≡ readReg (regs s) rdi
     sub-rdi = block-rdi val (8 * n) blk (s₁ n s)
+
+    sub-r13 : readReg (regs s′) r13 ≡ readReg (regs s) r13
+    sub-r13 = block-r13 val (8 * n) blk (s₁ n s)
+
+    sub-r14 : readReg (regs s′) r14 ≡ readReg (regs s) r14
+    sub-r14 = block-r14 val (8 * n) blk (s₁ n s)
 
     sub-r12 : readReg (regs s′) r12 ≡ readReg (regs s) r12
     sub-r12 = sym (a-r12 (block-ccc val (8 * n) blk (s₁ n s)))

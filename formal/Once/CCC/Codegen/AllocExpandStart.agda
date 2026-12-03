@@ -215,12 +215,14 @@ module First (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) (x : FlatState
     ; r-slots = cong AllocState.frame-slots (h-alloc H) ; r-next-slot = cong AllocState.next-slot (h-alloc H)
     ; r-inj = λ r r′ l → ⊥-elim (none r l)
     ; r-loc = record
-        { l-regs = λ { Input1 → sym (rv-id I) ; Output → sym (rv-id O) }
+        { l-regs = λ { Input1 → sym (rv-id I) ; Output → sym (rv-id O)
+                     ; (Gp i) → trans (cong (λ rs → readReg rs (Gp i)) (h-regs H)) (sym (rv-id _)) }
         ; l-stack = λ f k → trans (cong (λ m → m f k) (h-stack H)) (sym (mrv-id (LocState.stackMem (floc x) f k)))
         ; l-heap = λ hl v l e → ⊥-elim (nothing≢ (trans (sym (s-heap hl)) e))
         ; l-live = λ hl v e → ⊥-elim (nothing≢ (trans (sym (s-heap hl)) e))
         ; l-halt = proj₁ (h-flags H) ; l-fault = proj₁ (proj₂ (h-flags H))
-        ; l-left = proj₁ (proj₂ (proj₂ (h-flags H))) ; l-log = proj₂ (proj₂ (proj₂ (h-flags H))) }
+        ; l-left = proj₁ (proj₂ (proj₂ (h-flags H))) ; l-log = proj₂ (proj₂ (proj₂ (h-flags H)))
+        ; l-ok = λ { Input1 → refl ; Output → refl ; (Gp i) → cong (λ rs → reg-ok rs (Gp i)) (h-regs H) } }
     ; r-clo = trans (proj₁ (proj₂ (h-rest H))) (sym (rv-id (fclosure x)))
     ; r-size = λ r _ → subst (_≤ AllocState.block-size (falloc z₆) r) (sym (s-size r)) z≤n
     ; r-below = λ r l → ⊥-elim (none r l)

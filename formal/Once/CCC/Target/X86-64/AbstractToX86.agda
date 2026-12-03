@@ -28,7 +28,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong)
 -- Import X86 syntax
 open import Once.CCC.Target.X86-64.Syntax
   using (Operand; base; base+disp; rip+label; rip+sym; reg; mem; imm; mov; lea; add; sub; sbb; cmp; push; pop; call; call-l; call-sym; ret; jmp; je; label; jbe-fwd; local-1; jbe-fwd2; local-2; Program; slot-size; slots)
-open import Once.Target.X86-64.PhysReg using (Reg; rax; rdi; rsp; r15; rbp; r12; r11)
+open import Once.Target.X86-64.PhysReg using (Reg; rax; rdi; rsp; r15; rbp; r12; r11; r13; r14)
 
 -- Import AbstractInstr from SMCore
 open import Once.CCC.Machine.SMCore
@@ -108,6 +108,9 @@ room-code h s@(suc _)   = lower-code h s ++ heap-code h
 reg-for : AbstractReg → Reg
 reg-for Input1 = rdi
 reg-for Output = rax
+-- D530: the allocatable registers
+reg-for (Gp zero)    = r13
+reg-for (Gp (suc _)) = r14
 
 -- a place's memory operand. Plan 0.2.4.5 D1 (frameless): a slot is
 -- %rsp-relative, private to its function's frame; a flat value's word k is at

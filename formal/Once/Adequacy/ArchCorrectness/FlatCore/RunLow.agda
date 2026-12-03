@@ -142,7 +142,7 @@ open HeapLocation using (heap-offset; heap-ref)
 open import Once.SigOp.Info using (SigOpInfo; effect; Pure)
 open SigOpInfo using (baseA)
 open import Data.Product using (∃)
-open AbstractExec {FS} using (decode-at; sigop-gate)
+open AbstractExec {FS} using (decode-at; sigop-gate; load-src; store-place; load-ok?; store-ok?; guard-fault; guard-true)
 open HeapRef using (ref-id)
 open import Once.Spec.Name using () renaming (CanonicalName to CN)
 open import Data.Nat using (_<_)
@@ -186,6 +186,36 @@ step-ok : ∀ prog (fs : FlatState) (i : AbstractInstr) → RunLow prog fs
         → LocState.halted (floc fs) ≡ false → fetch prog (fpc fs) ≡ just i
         → LocState.faulted (floc (flat-exec-instr i prog fs)) ≡ false
 step-ok prog fs i r h f = low-sound r (FlatStepsAPI._∷_ {FS} (h , f) FlatStepsAPI.[])
+
+-- plan 0.159 R4 (D530): a move of the run passed its register check, and the
+-- plain move did not fault (`RunWF.load-regs`/`load-ok-go`, of the lowered run)
+private
+  go-ok : ∀ prog (fs : FlatState) i → RunLow prog fs
+        → LocState.halted (floc fs) ≡ false → fetch prog (fpc fs) ≡ just i
+        → flat-exec-instr i prog fs ≡ straight-go i fs
+        → LocState.faulted (floc (straight-go i fs)) ≡ false
+  go-ok prog fs i r h f st = subst (λ t → LocState.faulted (floc t) ≡ false) st (step-ok prog fs i r h f)
+
+load-regs : ∀ prog (fs : FlatState) src rd → RunLow prog fs
+          → LocState.halted (floc fs) ≡ false → fetch prog (fpc fs) ≡ just (instr-load src rd)
+          → flat-exec-instr (instr-load src rd) prog fs ≡ straight-go (instr-load src rd) fs
+          → load-ok? src rd (floc fs) ≡ true
+load-regs prog fs src rd r h f st =
+  guard-true (load-ok? src rd (floc fs)) (floc fs) (load-src src rd (floc fs) (falloc fs)) (go-ok prog fs (instr-load src rd) r h f st)
+
+load-ok-go : ∀ prog (fs : FlatState) src rd → RunLow prog fs
+           → LocState.halted (floc fs) ≡ false → fetch prog (fpc fs) ≡ just (instr-load src rd)
+           → flat-exec-instr (instr-load src rd) prog fs ≡ straight-go (instr-load src rd) fs
+           → LocState.faulted (load-src src rd (floc fs) (falloc fs)) ≡ false
+load-ok-go prog fs src rd r h f st =
+  guard-fault (load-ok? src rd (floc fs)) (floc fs) (load-src src rd (floc fs) (falloc fs)) (go-ok prog fs (instr-load src rd) r h f st)
+
+store-regs : ∀ prog (fs : FlatState) rs p → RunLow prog fs
+           → LocState.halted (floc fs) ≡ false → fetch prog (fpc fs) ≡ just (instr-store rs p)
+           → flat-exec-instr (instr-store rs p) prog fs ≡ straight-go (instr-store rs p) fs
+           → store-ok? rs p (floc fs) ≡ true
+store-regs prog fs rs p r h f st =
+  guard-true (store-ok? rs p (floc fs)) (floc fs) (store-place rs p (floc fs) (falloc fs)) (go-ok prog fs (instr-store rs p) r h f st)
 
 slot-read-written : ∀ prog (fs : FlatState) (slot : Slot) (i : AbstractInstr) → RunLow prog fs
                   → LocState.halted (floc fs) ≡ false

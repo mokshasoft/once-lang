@@ -341,8 +341,8 @@ module _ {FS : FrameSemantics} where
     → FrameFreeI i
     → proj₁ (exec-abstract i s alloc)
       ≡ proj₁ (exec-abstract i s (record alloc { next-slot = k }))
-  exec-abstract-state-nsi (instr-load src r)      s alloc k _ = load-src-nsi src r s alloc k
-  exec-abstract-state-nsi (instr-store r pl)      s alloc k _ = store-place-nsi r pl s alloc k
+  exec-abstract-state-nsi (instr-load src r)      s alloc k _ = Relation.Binary.PropositionalEquality.cong (reg-guard (load-ok? src r s) s) (load-src-nsi src r s alloc k)
+  exec-abstract-state-nsi (instr-store r pl)      s alloc k _ = Relation.Binary.PropositionalEquality.cong (reg-guard (store-ok? r pl s) s) (store-place-nsi r pl s alloc k)
   exec-abstract-state-nsi (instr-free-heap _)      s alloc k _ = refl
   exec-abstract-state-nsi (instr-room _)      s alloc k _ = refl
   exec-abstract-state-nsi instr-call-closure       s alloc k _ = refl

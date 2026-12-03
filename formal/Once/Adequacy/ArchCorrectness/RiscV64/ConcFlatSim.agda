@@ -62,6 +62,9 @@ module Once.Adequacy.ArchCorrectness.RiscV64.ConcFlatSim
   -- where the emitter's `round binary64` and the machine's `float-format FS`
   -- have to be shown to be the same number.
   (fmt-eq : FrameSemantics.float-format FS ≡ binary64)
+  -- …and its register count (plan 0.159 R4, D530): `fs-gp FS` is the `gp-k` of this
+  -- target's roles, so every register the flat machine admits is one it has
+  (gp-eq : FrameSemantics.fs-gp FS ≡ 0)
   -- THE SLOT ADDRESS DOES NOT WRAP (plan 0.70 class, D087). riscv64 has no
   -- `lea`: it computes a slot's address with `addi`, a REAL add, so its
   -- `block-step-lea-slot` needs a range fact that x86-64's route never had.
@@ -128,6 +131,10 @@ module Once.Adequacy.ArchCorrectness.RiscV64.ConcFlatSim
 
 open import Data.Nat using (ℕ; suc; _+_)
 open import Data.Bool using (true; false)
+import Data.Bool
+import Data.Unit
+import Data.Nat
+import Data.Nat.Properties
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.List using (List)
 open import Data.Product using (_×_; _,_; uncurry)
@@ -157,7 +164,7 @@ open import Once.Arith.Machine.Compile using (compile-abs; required-scratch; nor
 open import Once.Arith.Machine.IR using (mk-block)
 open import Once.Arith.Type using (NInt; NFloat)
 open import Once.CCC.Codegen.StackDepth using (sigop-scratch; sigop-need)
-open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (role-sp; role-clos; role-heap; role-in1; role-out)
+open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (role-sp; role-clos; role-heap; role-in1; role-out; role-gp)
 open import Data.Nat.Properties using (*-distribʳ-+; *-comm; m≤n+m; m+n≤o⇒n≤o; ≤-trans; +-monoʳ-≤)
 open import Data.Nat using (_*_)
 open import Data.Empty using (⊥-elim)
@@ -429,10 +436,11 @@ riscv64-lea-slot : ∀ {hv : HeapView} prog fs s r slot → CompiledCorr hv prog
                  → fetch prog (fpc fs) ≡ just (instr-load (s-addr-slot slot) r)
                  → slot < AllocState.frame-slots (falloc fs)
                  → RLr.RunLow o FS slot-size word-eq prog fs
+                 → FCr.FlatCorrespondence.RegsReal FS word-eq → AbstractExec.load-ok? {FS} (s-addr-slot slot) r (floc fs) ≡ true
                  → BlockStep hv prog fs s (instr-load (s-addr-slot slot) r)
-riscv64-lea-slot prog fs s r slot cc h ft lt run =
+riscv64-lea-slot prog fs s r slot cc h ft lt run rr ok =
   block-step-lea-slot prog fs s r slot cc h ft lt
-    (slot-addr-no-wrap prog fs s slot r run cc ft)
+    (slot-addr-no-wrap prog fs s slot r run cc ft) rr ok
 
 -- plan 0.123 B.4 α (D385): `addr-at k` is `addi t0, t0, 8k`; its no-wrap
 -- fact comes from the target being a mapped cell (below the frontier, which
@@ -444,10 +452,11 @@ riscv64-addr-at : ∀ {hv : HeapView} prog fs s r′ r k hl → CompiledCorr hv 
   → FCr.FlatCorrespondence.HeapView.HDom hv (offsetHL hl k)
   → in-block? (block-size (falloc fs)) (AtDynamic (offsetHL hl k)) ≡ true
   → RLr.RunLow o FS slot-size word-eq prog fs
+  → FCr.FlatCorrespondence.RegsReal FS word-eq → AbstractExec.load-ok? {FS} (s-addr-at r′ k) r (floc fs) ≡ true
   → BlockStep hv prog fs s (instr-load (s-addr-at r′ k) r)
-riscv64-addr-at prog fs s r′ r k hl cc h ft i-eq live ib run =
+riscv64-addr-at prog fs s r′ r k hl cc h ft i-eq live ib run rr ok =
   block-step-addr-at prog fs s r′ r k hl cc h ft i-eq ib
-    (addr-at-no-wrap prog fs s r′ k hl cc i-eq live (λ x → reg-range prog fs s x run cc))
+    (addr-at-no-wrap prog fs s r′ k hl {FCr.FlatCorrespondence.load-src-valid FS word-eq rr (s-addr-at r′ k) r (floc fs) ok r′ refl} cc i-eq live (λ x → reg-range prog fs s x run cc)) rr ok
 
 ------------------------------------------------------------------------
 -- THE TWO STUCK ROUTES (plan 0.65 G2).
@@ -635,7 +644,8 @@ private
   frame-run s n blk W v ok fits rm out = record
     { ar-out  = out
     ; ar-role = λ { role-sp _ → Sub.sub-sp ; role-clos _ → Sub.sub-s1 ; role-heap _ → Sub.sub-s2
-                  ; role-in1 _ → Sub.sub-t0 ; role-out ne → ⊥-elim (ne refl) }
+                  ; role-in1 _ → Sub.sub-t0 ; role-out ne → ⊥-elim (ne refl)
+                  ; (role-gp _) {()} _ }
     ; ar-mem  = Sub.sub-mem
     ; ar-halt = Sub.sub-halt }
     where module Sub = AF.Sub val-riscv64 n blk s W ok fits rm
@@ -733,6 +743,8 @@ riscv64-supply = record
   ; reg-range = reg-range ; ret-no-wrap = ret-no-wrap
   ; tag-fits = tag-fits ; lit-fits = lit-fits ; float-fits = float-fits
   ; arith-sigop-contract = arith-sigop-contract
+  ; regs-real = λ { Input1 _ → Data.Unit.tt ; Output _ → Data.Unit.tt
+                ; (Gp i) e → Data.Nat.Properties.<ᵇ⇒< i 0 (subst Data.Bool.T (sym (trans (cong (i Data.Nat.<ᵇ_) (sym gp-eq)) e)) Data.Unit.tt) }
   ; external-sigop-contract = external-sigop-contract
   }
 

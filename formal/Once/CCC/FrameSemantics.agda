@@ -129,6 +129,11 @@ record FrameSemantics : Set₁ where
     -- be stated rather than assumed, and each frame instantiation says it.
     frame-word-pos : 0 < frame-word
 
+    -- | Plan 0.159 R4 (D529, D530): how many REGISTERS the target allocates —
+    -- the flat machine's `Gp i` for `i < fs-gp` is realised (the arch's
+    -- `RegRoles.gp-k`), and an image names no other `Gp`.
+    fs-gp : ℕ
+
     -- | Slots are LINEAR from the frame base — the target's `[sp + k·word]`.
     -- This is what lets a stack POINTER (`AtStack f k`) be given an address.
     slot-addr-linear : ∀ f k → slot-addr f k ≡ frame-base f + k * frame-word

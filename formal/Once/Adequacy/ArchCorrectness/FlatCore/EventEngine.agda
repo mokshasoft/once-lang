@@ -125,7 +125,7 @@ open import Once.Adequacy.ArchCorrectness.FlatCore.RunLow o FS slot-size word-eq
 -- already binds). Same application, hence the same types.
 import Once.Adequacy.ArchCorrectness.FlatCore.FlatCorrespondence as FC
 module CFC = FC FS slot-size word-eq Reg roles State rreg memory xhalted heap-base
-  using (HeapView; Floor; Fresh; mkFloor; mkFresh; enc-sv; slots; stack-eq-cur; stack-read; rec-gate-open; module FlatCorr; module HeapView)
+  using (HeapView; Floor; Fresh; mkFloor; mkFresh; enc-sv; slots; stack-eq-cur; stack-read; rec-gate-open; RegsReal; module FlatCorr; module HeapView)
 open CFC using (HeapView; slots)
 
 ------------------------------------------------------------------------
@@ -553,6 +553,9 @@ record Supply : Set₁ where
              → fetch prog (fpc fs) ≡ just (instr-room k)
              → RoomStep hv prog fs s k
     sts : StuckSteps
+    -- plan 0.159 R4 (D530): the target has every register the flat machine
+    -- admits (proved per arch from its `fs-gp FS ≡ gp-k`)
+    regs-real : CFC.RegsReal
     -- (MEMORY / STACK / CALL-DEPTH EXHAUSTION — `heap-room`, `stack-room`,
     -- `call-room` — stood here as resource parameters. Plan 0.123 A.4 step 5
     -- retired them: the room checks make running out observable, and the

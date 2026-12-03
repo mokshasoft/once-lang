@@ -68,6 +68,9 @@ module Once.Adequacy.ArchCorrectness.X86-32.ConcFlatSim (o : CanonicalName)
   -- where the emitter's `round binary32` and the machine's `float-format FS`
   -- have to be shown to be the same number.
   (fmt-eq : FrameSemantics.float-format FS ≡ binary32)
+  -- …and its register count (plan 0.159 R4, D530): `fs-gp FS` is the `gp-k` of this
+  -- target's roles, so every register the flat machine admits is one it has
+  (gp-eq : FrameSemantics.fs-gp FS ≡ 0)
   -- PLAN 0.70 PHASE C: the machine is finite. Both D087-class. Spelled out
   -- against this module's own `FS`, as the bounds below are — the
   -- `…X86-32.ResourceBounds` copies pin `x86-32-frame-semantics` and are the
@@ -132,6 +135,10 @@ module Once.Adequacy.ArchCorrectness.X86-32.ConcFlatSim (o : CanonicalName)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Maybe.Properties using (just-injective)
 open import Data.Bool using (true; false)
+import Data.Bool
+import Data.Unit
+import Data.Nat
+import Data.Nat.Properties
 open import Relation.Binary.PropositionalEquality using (refl; sym; trans; cong; subst)
 
 open import Once.CCC.Machine.SMCore
@@ -181,7 +188,7 @@ open import Once.Arith.Machine.Compile using (compile-abs; required-scratch; nor
 open import Once.Arith.Machine.IR using (mk-block)
 open import Once.Arith.Type using (NInt; NFloat)
 open import Once.CCC.Codegen.StackDepth using (sigop-scratch; sigop-need)
-open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (role-sp; role-clos; role-heap; role-in1; role-out)
+open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (role-sp; role-clos; role-heap; role-in1; role-out; role-gp)
 open import Data.Nat.Properties using (*-distribʳ-+; *-comm; m+n≤o⇒n≤o; ≤-reflexive; ≤-trans; +-monoʳ-≤)
 open import Data.Nat using (_*_)
 open import Data.Empty using (⊥-elim)
@@ -696,7 +703,8 @@ private
   frame-run s n blk W v ok fits rm out = record
     { ar-out  = out
     ; ar-role = λ { role-sp _ → Sub.sub-esp ; role-clos _ → Sub.sub-ebx ; role-heap _ → Sub.sub-esi
-                  ; role-in1 _ → Sub.sub-ecx ; role-out ne → ⊥-elim (ne refl) }
+                  ; role-in1 _ → Sub.sub-ecx ; role-out ne → ⊥-elim (ne refl)
+                  ; (role-gp _) {()} _ }
     ; ar-mem  = Sub.sub-mem
     ; ar-halt = Sub.sub-halt }
     where module Sub = AF.Sub val-x86-32 n blk s W ok fits rm
@@ -823,6 +831,8 @@ x86-32-supply = record
   ; reg-range = reg-range ; ret-no-wrap = ret-no-wrap
   ; tag-fits = tag-fits ; lit-fits = lit-fits ; float-fits = float-fits
   ; arith-sigop-contract = arith-sigop-contract
+  ; regs-real = λ { Input1 _ → Data.Unit.tt ; Output _ → Data.Unit.tt
+                ; (Gp i) e → Data.Nat.Properties.<ᵇ⇒< i 0 (subst Data.Bool.T (sym (trans (cong (i Data.Nat.<ᵇ_) (sym gp-eq)) e)) Data.Unit.tt) }
   ; external-sigop-contract = external-sigop-contract
   }
 

@@ -410,7 +410,7 @@ module Step (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
             ; r-frame = r-frame R ; r-saved = r-saved R ; r-slots = r-slots R ; r-next-slot = r-next-slot R
             ; r-inj = inj′
             ; r-loc = record
-                { l-regs = λ { Input1 → L.LRel.l-regs (r-loc R) Input1 ; Output → L.LRel.l-regs (r-loc R) Output }
+                { l-regs = λ { Input1 → L.LRel.l-regs (r-loc R) Input1 ; Output → L.LRel.l-regs (r-loc R) Output ; (Gp i) → L.LRel.l-regs (r-loc R) (Gp i) }
                 ; l-stack = L.LRel.l-stack (r-loc R)
                 ; l-heap = λ hl v l e′ → let tl = to′ (ref-of hl) l in
                     trans (kept (rhl (ρ R) hl) (proj₁ (r-below R (ref-of hl) (proj₁ tl)))
@@ -418,7 +418,7 @@ module Step (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
                           (L.LRel.l-heap (r-loc R) hl v (proj₁ tl) (trans (sym (free-miss (LocState.heapMem (floc fs)) r hl (proj₂ tl))) (trans (sym (heap′ hl)) e′)))
                 ; l-live = λ hl v e′ → live′ hl v e′
                 ; l-halt = L.LRel.l-halt (r-loc R) ; l-fault = L.LRel.l-fault (r-loc R)
-                ; l-left = L.LRel.l-left (r-loc R) ; l-log = L.LRel.l-log (r-loc R) }
+                ; l-left = L.LRel.l-left (r-loc R) ; l-log = L.LRel.l-log (r-loc R) ; l-ok = L.LRel.l-ok (r-loc R) }
             ; r-clo = r-clo R
             ; r-size = r-size R
             ; r-below = λ r′ l → r-below R r′ (proj₁ (to′ r′ l))

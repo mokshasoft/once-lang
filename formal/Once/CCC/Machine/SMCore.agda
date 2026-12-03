@@ -37,6 +37,7 @@ open import Data.List using (List; []; _∷_; _++_)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; cong; sym; trans)
 open import Data.List.Properties using (++-assoc)
 open import Relation.Nullary using (Dec; yes; no; ¬_)
+import Relation.Nullary.Decidable
 
 -- Import FrameSemantics for Frame type
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi; module FrameSemantics)
@@ -174,6 +175,10 @@ data OutsideOwned : HeapLocation → HeapOwnership → Set where
 data AbstractReg : Set where
   Input1 : AbstractReg    -- first argument location
   Output : AbstractReg    -- result location
+  -- plan 0.159 R4 (D524 (4), D529): THE REGISTER FILE. `Gp i` for every `i`;
+  -- an arch realises `Gp i` for `i` below its allocatable count, and only
+  -- those are ever emitted (an image fact). Caller-saved: a call clears them.
+  Gp     : ℕ → AbstractReg
   -- plan 0.135: the loop-private `Scratch` (rbx) and the descend tally
   -- `Count` (r14) were RETIRED with `instr-loop`/`lea-indexed`, the only
   -- instructions that read them; nothing had written them since the loop
@@ -302,56 +307,120 @@ HeapMem FS = HeapLocation → Maybe (StoredValue FS)
 ------------------------------------------------------------------------
 
 -- Decidable equality for AbstractReg
+private
+  gp-inj : ∀ {i j} → Gp i ≡ Gp j → i ≡ j
+  gp-inj refl = refl
+
 _≟R_ : DecidableEquality AbstractReg
 Input1 ≟R Input1 = yes refl
 Input1 ≟R Output = no (λ ())
+Input1 ≟R Gp _   = no (λ ())
 Output ≟R Input1 = no (λ ())
 Output ≟R Output = yes refl
+Output ≟R Gp _   = no (λ ())
+Gp _   ≟R Input1 = no (λ ())
+Gp _   ≟R Output = no (λ ())
+Gp i   ≟R Gp j   = Relation.Nullary.Decidable.map′ (cong Gp) gp-inj (i ≟ j)
 
 -- Plan 0.13.2: registers hold `StoredValue`, not `ValueLocation`.
 -- Real machines load tags / ints / pointers into the same registers
 -- and discriminate by what was loaded. So register state lifts to
 -- the same value type as memory cells.
+-- Plan 0.159 R4 (D529): the register file `gp`, and its VALIDITY bits `gp-ok`
+-- — a write sets a register's bit, a call clears them all (caller-saved), and
+-- reading a register whose bit is clear is a fault (the instruction's gate).
 record Registers (FS : FrameSemantics) : Set where
   constructor mkRegs
   field
     input1 output : StoredValue FS
+    gp            : ℕ → StoredValue FS
+    gp-ok         : ℕ → Bool
 
 open Registers
+
+-- a function updated at one index
+gp-upd : ∀ {A : Set} → ℕ → A → (ℕ → A) → ℕ → A
+gp-upd i v f j = if j ≡ᵇ i then v else f j
 
 readReg : ∀ {FS} → Registers FS → AbstractReg → StoredValue FS
 readReg r Input1 = input1 r
 readReg r Output = output r
+readReg r (Gp i) = gp r i
 
 writeReg : ∀ {FS} → Registers FS → AbstractReg → StoredValue FS → Registers FS
 writeReg r Input1 v = record r { input1 = v }
 writeReg r Output v = record r { output = v }
+writeReg r (Gp i) v = record r { gp = gp-upd i v (gp r) ; gp-ok = gp-upd i true (gp-ok r) }
 
-  where open import Data.Nat using ()
+-- a register's validity: `Input1`/`Output` always; `Gp i` by its bit
+reg-ok : ∀ {FS} → Registers FS → AbstractReg → Bool
+reg-ok r Input1 = true
+reg-ok r Output = true
+reg-ok r (Gp i) = gp-ok r i
+
+-- a call clobbers every `Gp` (D524 (5) phase 1: all caller-saved)
+clear-gp : ∀ {FS} → Registers FS → Registers FS
+clear-gp r = record r { gp-ok = λ _ → false }
+
+private
+  ≡ᵇ-refl : ∀ i → (i ≡ᵇ i) ≡ true
+  ≡ᵇ-refl zero    = refl
+  ≡ᵇ-refl (suc i) = ≡ᵇ-refl i
+
+  ≡ᵇ-ne : ∀ j i → (j ≡ i → ⊥) → (j ≡ᵇ i) ≡ false
+  ≡ᵇ-ne zero    zero    ne = ⊥-elim (ne refl)
+  ≡ᵇ-ne zero    (suc i) ne = refl
+  ≡ᵇ-ne (suc j) zero    ne = refl
+  ≡ᵇ-ne (suc j) (suc i) ne = ≡ᵇ-ne j i (λ e → ne (cong suc e))
+
+gp-upd-same : ∀ {A : Set} i (v : A) f → gp-upd i v f i ≡ v
+gp-upd-same i v f = cong (λ b → if b then v else f i) (≡ᵇ-refl i)
+
+gp-upd-other : ∀ {A : Set} i j (v : A) f → (j ≡ i → ⊥) → gp-upd i v f j ≡ f j
+gp-upd-other i j v f ne = cong (λ b → if b then v else f j) (≡ᵇ-ne j i ne)
+
+-- two register files whose validity bits agree still agree after the same write
+writeReg-ok : ∀ {FS} (rg rg′ : Registers FS) dst v v′ → (∀ r → reg-ok rg′ r ≡ reg-ok rg r)
+            → ∀ r → reg-ok (writeReg rg′ dst v′) r ≡ reg-ok (writeReg rg dst v) r
+writeReg-ok rg rg′ Input1 v v′ e Input1 = refl
+writeReg-ok rg rg′ Input1 v v′ e Output = refl
+writeReg-ok rg rg′ Input1 v v′ e (Gp i) = e (Gp i)
+writeReg-ok rg rg′ Output v v′ e Input1 = refl
+writeReg-ok rg rg′ Output v v′ e Output = refl
+writeReg-ok rg rg′ Output v v′ e (Gp i) = e (Gp i)
+writeReg-ok rg rg′ (Gp j) v v′ e Input1 = refl
+writeReg-ok rg rg′ (Gp j) v v′ e Output = refl
+writeReg-ok rg rg′ (Gp j) v v′ e (Gp i) = cong (λ b → if i ≡ᵇ j then true else b) (e (Gp i))
 
 -- Key lemma: writing to one register preserves others
 writeReg-preserves : ∀ {FS} (regs : Registers FS) dst r v →
   r ≢ dst →
   readReg (writeReg regs dst v) r ≡ readReg regs r
 writeReg-preserves regs Input1 Input1 v r≢dst = ⊥-elim (r≢dst refl)
-  where open import Data.Empty using (⊥-elim)
 writeReg-preserves regs Input1 Output v r≢dst = refl
+writeReg-preserves regs Input1 (Gp _) v r≢dst = refl
 writeReg-preserves regs Output Input1 v r≢dst = refl
 writeReg-preserves regs Output Output v r≢dst = ⊥-elim (r≢dst refl)
-  where open import Data.Empty using (⊥-elim)
+writeReg-preserves regs Output (Gp _) v r≢dst = refl
+writeReg-preserves regs (Gp i) Input1 v r≢dst = refl
+writeReg-preserves regs (Gp i) Output v r≢dst = refl
+writeReg-preserves regs (Gp i) (Gp j) v r≢dst = gp-upd-other i j v (gp regs) (λ e → r≢dst (cong Gp e))
 
 -- Key lemma: writing to a register and reading it back gives the written value
 writeReg-same : ∀ {FS} (regs : Registers FS) dst v →
   readReg (writeReg regs dst v) dst ≡ v
 writeReg-same regs Input1 v = refl
 writeReg-same regs Output v = refl
+writeReg-same regs (Gp i) v = gp-upd-same i v (gp regs)
 
-
--- Key lemma: writing twice to same register is same as writing once
-writeReg-overwrite : ∀ {FS} (regs : Registers FS) dst x y →
-  writeReg (writeReg regs dst x) dst y ≡ writeReg regs dst y
-writeReg-overwrite regs Input1 x y = refl
-writeReg-overwrite regs Output x y = refl
+-- ★ read after write, either way: the written value, or the old one
+writeReg-read : ∀ {FS} (regs : Registers FS) dst r v →
+  (readReg (writeReg regs dst v) r ≡ v) ⊎ (readReg (writeReg regs dst v) r ≡ readReg regs r)
+writeReg-read regs dst r v = by (r ≟R dst)
+  where
+    by : Dec (r ≡ dst) → (readReg (writeReg regs dst v) r ≡ v) ⊎ (readReg (writeReg regs dst v) r ≡ readReg regs r)
+    by (yes refl) = inj₁ (writeReg-same regs dst v)
+    by (no ne)    = inj₂ (writeReg-preserves regs dst r v ne)
 
 -- Plan 0.29 (M5): register pokes for recursion-scheme loop bodies.
 data RegOp : Set where
@@ -2135,6 +2204,44 @@ module AbstractExec {FS : FrameSemantics} where
   -- D527: what a load reads into register `r`, and what a store writes from it.
   -- Generic in the register; each form is the old fixed-operand form's
   -- semantics with its register a parameter.
+  -- plan 0.159 R4 (D529, D530): THE REGISTER CHECK of a move. The target has
+  -- `fs-gp` registers: a move faults if it writes a `Gp i` past them, or reads
+  -- one past them or not yet written (`reg-ok`, its validity bit). Every fixed
+  -- register passes, so on a move that names only those the check is `true`
+  -- and the move is the plain one by `refl`.
+  reg-in : AbstractReg → Bool
+  reg-in Input1 = true
+  reg-in Output = true
+  reg-in (Gp i) = i <ᵇ FrameSemantics.fs-gp FS
+
+  reg-rd : LocState FS → AbstractReg → Bool
+  reg-rd s r = reg-in r ∧ reg-ok (regs s) r
+
+  place-rd : Place → LocState FS → Bool
+  place-rd (p-at r _) s = reg-rd s r
+  place-rd (p-slot _) s = true
+  place-rd (p-rec _)  s = true
+
+  src-rd : Src → LocState FS → Bool
+  src-rd (s-reg r)       s = reg-rd s r
+  src-rd (s-word p)      s = place-rd p s
+  src-rd (s-addr-at r _) s = reg-rd s r
+  src-rd (s-addr-slot _) s = true
+  src-rd (s-tag _)       s = true
+  src-rd (s-const _ _)   s = true
+  src-rd (s-code _)      s = true
+
+  -- what a load reads and writes, and what a store reads, checked
+  load-ok? : Src → AbstractReg → LocState FS → Bool
+  load-ok? src r s = src-rd src s ∧ reg-in r
+
+  store-ok? : AbstractReg → Place → LocState FS → Bool
+  store-ok? r p s = reg-rd s r ∧ place-rd p s
+
+  reg-guard : Bool → LocState FS → LocState FS → LocState FS
+  reg-guard true  s x = x
+  reg-guard false s x = record s { halted = true ; faulted = true }
+
   load-src : Src → AbstractReg → LocState FS → AllocState {FS} → LocState FS
   load-src (s-reg r′)           r s al = record s { regs = writeReg (regs s) r (readReg (regs s) r′) }
   load-src (s-word (p-slot k))  r s al = exec-load-with-value r (readLoc s (AtStack (current-frame al) k)) s
@@ -2161,8 +2268,8 @@ module AbstractExec {FS : FrameSemantics} where
                LocState FS × AllocState {FS}
 
   -- D527: the moves; neither changes the allocator.
-  exec-abstract (instr-load src r) s alloc = load-src src r s alloc , alloc
-  exec-abstract (instr-store r p)  s alloc = store-place r p s alloc , alloc
+  exec-abstract (instr-load src r) s alloc = reg-guard (load-ok? src r s) s (load-src src r s alloc) , alloc
+  exec-abstract (instr-store r p)  s alloc = reg-guard (store-ok? r p s) s (store-place r p s alloc) , alloc
 
   -- instr-free-heap (D470): the block `Input1` points at is freed — its cells
   -- hold nothing and it is marked freed, so its address can serve a later block (the
@@ -2253,6 +2360,29 @@ module AbstractExec {FS : FrameSemantics} where
   ... | true  = s , alloc
   ... | false = let (s' , alloc') = exec-abstract i s alloc
                 in exec-trace is s' alloc'
+
+  -- plan 0.159 R4 (D530): a move whose check passed is the plain move; one that
+  -- did not fault passed it
+  load-pass : ∀ src r s alloc → load-ok? src r s ≡ true
+            → proj₁ (exec-abstract (instr-load src r) s alloc) ≡ load-src src r s alloc
+  load-pass src r s alloc e = cong (λ b → reg-guard b s (load-src src r s alloc)) e
+
+  store-pass : ∀ r p s alloc → store-ok? r p s ≡ true
+             → proj₁ (exec-abstract (instr-store r p) s alloc) ≡ store-place r p s alloc
+  store-pass r p s alloc e = cong (λ b → reg-guard b s (store-place r p s alloc)) e
+
+  guard-true : ∀ b s x → faulted (reg-guard b s x) ≡ false → b ≡ true
+  guard-true true  s x _ = refl
+  guard-true false s x ()
+
+  guard-fault : ∀ b s x → faulted (reg-guard b s x) ≡ false → faulted x ≡ false
+  guard-fault true  s x e = e
+  guard-fault false s x ()
+
+  -- what holds of both the move and the fault holds of the checked move
+  guard-keeps : ∀ (P : LocState FS → Set) b s x → P (record s { halted = true ; faulted = true }) → P x → P (reg-guard b s x)
+  guard-keeps P true  s x pf px = px
+  guard-keeps P false s x pf px = pf
 
 
   -- | Reduction lemma: when not halted, exec-trace reduces

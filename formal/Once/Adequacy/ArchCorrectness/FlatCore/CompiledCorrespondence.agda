@@ -137,7 +137,7 @@ import Once.Adequacy.ArchCorrectness.FlatCore.RunLow as RL
 -- application is by alias), so the two `RunAt`s are one type.
 private
   module CFC = FC FS slot-size word-eq Reg roles State rreg memory xhalted heap-base
-    using (FlatCorr; HeapView; RetAddrs; descend-view; Floor; Fresh; extend-view; frames-of; sep; slots; module FlatCorr; module HeapView)
+    using (FlatCorr; HeapView; RetAddrs; descend-view; Floor; Fresh; extend-view; frames-of; sep; slots; RegsReal; module FlatCorr; module HeapView)
   module CRC = RC o FS slot-size word-eq
   module CRL = RL o FS slot-size word-eq
     using (RunLow)
@@ -284,6 +284,7 @@ record BlockSteps : Set₁ where
       ∀ {hv : HeapView} prog fs s r′ r → CompiledCorr hv prog fs s
       → halted (floc fs) ≡ false
       → fetch prog (fpc fs) ≡ just (instr-load (s-reg r′) r)
+      → CFC.RegsReal → AbstractExec.load-ok? {FS} (s-reg r′) r (floc fs) ≡ true
       → BlockStep hv prog fs s (instr-load (s-reg r′) r)
     bs-c-label :
       ∀ {hv : HeapView} prog fs s n → CompiledCorr hv prog fs s
@@ -328,6 +329,7 @@ record BlockSteps : Set₁ where
       → fetch prog (fpc fs) ≡ just (instr-load (s-addr-slot slot) r)
       → slot < frame-slots (falloc fs)   -- B1.7b: the machine's slot gate, passed
       → CRL.RunLow prog fs
+      → CFC.RegsReal → AbstractExec.load-ok? {FS} (s-addr-slot slot) r (floc fs) ≡ true
       → BlockStep hv prog fs s (instr-load (s-addr-slot slot) r)
     bs-save-closure-reg :
       ∀ {hv : HeapView} prog fs s → CompiledCorr hv prog fs s
@@ -347,6 +349,7 @@ record BlockSteps : Set₁ where
       → halted (floc fs) ≡ false
       → fetch prog (fpc fs) ≡ just (instr-load (s-tag n) r)
       → n < modulus
+      → CFC.RegsReal → AbstractExec.load-ok? {FS} (s-tag n) r (floc fs) ≡ true
       → BlockStep hv prog fs s (instr-load (s-tag n) r)
     ------------------------------------------------------------------
     -- GROUP 3, the 5–8 band's first half — THE LOADS AND THE STORES.
@@ -380,6 +383,7 @@ record BlockSteps : Set₁ where
       → fetch prog (fpc fs) ≡ just (instr-load (s-word (p-slot slot)) r)
       → slot < frame-slots (falloc fs)
       → stackMem (floc fs) (current-frame (falloc fs)) slot ≡ just w
+      → CFC.RegsReal → AbstractExec.load-ok? {FS} (s-word (p-slot slot)) r (floc fs) ≡ true
       → BlockStep hv prog fs s (instr-load (s-word (p-slot slot)) r)
     -- The two STACK WRITES: in-frame (D085) plus the heap disjointness, which
     -- is where a slot store differs from a slot read — the abstract write goes
@@ -390,6 +394,7 @@ record BlockSteps : Set₁ where
       → fetch prog (fpc fs) ≡ just (instr-store r (p-slot slot))
       → slot < frame-slots (falloc fs)
       → (∀ hl' → HDom hv hl' → (rreg s sp-reg + slot * slot-size ≡ haddr hv hl') → ⊥)
+      → CFC.RegsReal → AbstractExec.store-ok? {FS} r (p-slot slot) (floc fs) ≡ true
       → BlockStep hv prog fs s (instr-store r (p-slot slot))
     -- …and the four INDIRECT WRITES. The heap branches take the `store-guard`
     -- equation (this module's own helper — the guard IS arch-free); the stack
@@ -405,6 +410,7 @@ record BlockSteps : Set₁ where
       → readReg (regs (floc fs)) r′ ≡ SV-Ptr (AtDynamic hl)
       → HDom hv (offsetHL hl k)
       → heapMem (floc fs) (offsetHL hl k) ≡ just w
+      → CFC.RegsReal → AbstractExec.load-ok? {FS} (s-word (p-at r′ k)) r (floc fs) ≡ true
       → BlockStep hv prog fs s (instr-load (s-word (p-at r′ k)) r)
     bs-store-at :
       ∀ {hv : HeapView} prog fs s r r′ k hl → CompiledCorr hv prog fs s
@@ -415,6 +421,7 @@ record BlockSteps : Set₁ where
       → in-block? (live-size (falloc fs)) (AtDynamic (offsetHL hl k)) ≡ true
       → writeLoc (floc fs) (AtDynamic (offsetHL hl k)) (readReg (regs (floc fs)) r)
         ≡ writeLocToHeap (floc fs) (offsetHL hl k) (readReg (regs (floc fs)) r)
+      → CFC.RegsReal → AbstractExec.store-ok? {FS} r (p-at r′ k) (floc fs) ≡ true
       → BlockStep hv prog fs s (instr-store r (p-at r′ k))
     -- D470/D472: the allocator record's words — a load reads a written record
     -- cell, a store writes one of the record's `rec-size` (mapped: `rec-dom`)
@@ -423,12 +430,14 @@ record BlockSteps : Set₁ where
       → halted (floc fs) ≡ false
       → fetch prog (fpc fs) ≡ just (instr-load (s-word (p-rec k)) r)
       → heapMem (floc fs) (heap-loc (mkHeapRef 0) k) ≡ just w
+      → CFC.RegsReal → AbstractExec.load-ok? {FS} (s-word (p-rec k)) r (floc fs) ≡ true
       → BlockStep hv prog fs s (instr-load (s-word (p-rec k)) r)
     bs-store-rec :
       ∀ {hv : HeapView} prog fs s r k → CompiledCorr hv prog fs s
       → halted (floc fs) ≡ false
       → fetch prog (fpc fs) ≡ just (instr-store r (p-rec k))
       → RecW k
+      → CFC.RegsReal → AbstractExec.store-ok? {FS} r (p-rec k) (floc fs) ≡ true
       → BlockStep hv prog fs s (instr-store r (p-rec k))
     -- plan 0.123 B.4 α: an address at an offset, a cell of its block (D385),
     -- so a mapped one; the run is handed over for an arch whose address is a
@@ -441,6 +450,7 @@ record BlockSteps : Set₁ where
       → HDom hv (offsetHL hl k)
       → in-block? (block-size (falloc fs)) (AtDynamic (offsetHL hl k)) ≡ true
       → CRL.RunLow prog fs
+      → CFC.RegsReal → AbstractExec.load-ok? {FS} (s-addr-at r′ k) r (floc fs) ≡ true
       → BlockStep hv prog fs s (instr-load (s-addr-at r′ k) r)
     -- D454: a load and a store through a STACK pointer — a slot inside a live
     -- frame's window, the gate's outcome (the instruction is the heap's; an
@@ -452,6 +462,7 @@ record BlockSteps : Set₁ where
       → readReg (regs (floc fs)) r′ ≡ SV-Ptr (AtStack f j)
       → ExecFinal.frame-gate {FS} (falloc fs) k (just (AtStack f j)) ≡ just (AtStack f j)
       → LocState.stackMem (floc fs) f (k + j) ≡ just w
+      → CFC.RegsReal → AbstractExec.load-ok? {FS} (s-word (p-at r′ k)) r (floc fs) ≡ true
       → BlockStep hv prog fs s (instr-load (s-word (p-at r′ k)) r)
     bs-store-at-stack :
       ∀ {hv : HeapView} prog fs s r r′ k f j → CompiledCorr hv prog fs s
@@ -459,6 +470,7 @@ record BlockSteps : Set₁ where
       → fetch prog (fpc fs) ≡ just (instr-store r (p-at r′ k))
       → readReg (regs (floc fs)) r′ ≡ SV-Ptr (AtStack f j)
       → ExecFinal.frame-gate {FS} (falloc fs) k (just (AtStack f j)) ≡ just (AtStack f j)
+      → CFC.RegsReal → AbstractExec.store-ok? {FS} r (p-at r′ k) (floc fs) ≡ true
       → BlockStep hv prog fs s (instr-store r (p-at r′ k))
     ------------------------------------------------------------------
     -- GROUP 3b, the band's other half — CONTROL, `out-nz`, and the two frame
@@ -593,12 +605,14 @@ record BlockSteps : Set₁ where
       → halted (floc fs) ≡ false
       → fetch prog (fpc fs) ≡ just (instr-load (s-const fits-int v) r)
       → AbstractExec.lit-value {FS} fits-int v < modulus
+      → CFC.RegsReal → AbstractExec.load-ok? {FS} (s-const fits-int v) r (floc fs) ≡ true
       → BlockStep hv prog fs s (instr-load (s-const fits-int v) r)
     bs-load-const-float :
       ∀ {hv : HeapView} prog fs s r (v : Decimal) → CompiledCorr hv prog fs s
       → halted (floc fs) ≡ false
       → fetch prog (fpc fs) ≡ just (instr-load (s-const fits-float v) r)
       → AbstractExec.lit-value {FS} fits-float v < modulus
+      → CFC.RegsReal → AbstractExec.load-ok? {FS} (s-const fits-float v) r (floc fs) ≡ true
       → BlockStep hv prog fs s (instr-load (s-const fits-float v) r)
     -- READ THE CALL, NOT THE NAME: this field's label premise is the CONCRETE
     -- scan — this module's `find-label` parameter — where the jump family's is
@@ -610,6 +624,7 @@ record BlockSteps : Set₁ where
       → halted (floc fs) ≡ false
       → fetch prog (fpc fs) ≡ just (instr-load (s-code n) r)
       → find-label (compile-trace prog) (thunk n) ≡ just j
+      → CFC.RegsReal → AbstractExec.load-ok? {FS} (s-code n) r (floc fs) ≡ true
       → BlockStep hv prog fs s (instr-load (s-code n) r)
     -- THE CALL (D098). The site's dataflow shape — closure pointer, code cell,
     -- the body it names — plus the descend-view quartet, which here reserves
@@ -674,6 +689,7 @@ record BlockSteps : Set₁ where
       → fetch prog (fpc fs) ≡ just (instr-alloc-heap n)
       → sv-below (next-heap-ref (falloc fs)) (readReg (regs (floc fs)) Input1)
       → sv-below (next-heap-ref (falloc fs)) (fclosure fs)
+      → (∀ i → sv-below (next-heap-ref (falloc fs)) (readReg (regs (floc fs)) (Gp i)))
       → (∀ hl → HDom hv hl → svm-below (next-heap-ref (falloc fs)) (heapMem (floc fs) hl))
       → (∀ (f : FrameSemantics.Frame FS) (k : Slot)
            → svm-below (next-heap-ref (falloc fs)) (stackMem (floc fs) f k))

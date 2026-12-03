@@ -40,7 +40,9 @@
 
 module Once.Adequacy.ArchCorrectness.FlatCore.RegRoles where
 
-open import Once.CCC.Machine.SMCore using (AbstractReg; Output; Input1)
+open import Data.Nat using (ℕ; _<_)
+open import Data.Unit using (⊤)
+open import Once.CCC.Machine.SMCore using (AbstractReg; Output; Input1; Gp)
 
 data Role : Set where
   -- the flat machine's own three
@@ -50,21 +52,37 @@ data Role : Set where
   -- the abstract machine's registers
   role-out     : Role
   role-in1     : Role
+  -- plan 0.159 R4 (D529, D530): the register file's `Gp i`
+  role-gp      : ℕ → Role
 
 -- D527: the role an abstract register plays (the moves are generic in it)
 role-of : AbstractReg → Role
 role-of Output = role-out
 role-of Input1 = role-in1
+role-of (Gp i) = role-gp i
 
 record RegRoles (Reg : Set) : Set where
   field
     reg-of : Role → Reg
+    -- D530: how many `Gp`s the arch realises (`reg-of (role-gp i)` for
+    -- `i < gp-k` are its allocatable registers, distinct from every other
+    -- role's and each other's; a larger `i` maps somewhere, unrelated)
+    gp-k   : ℕ
 
   sp-reg      = reg-of role-sp
   clos-reg    = reg-of role-clos
   heap-reg    = reg-of role-heap
   out-reg     = reg-of role-out
   in1-reg     = reg-of role-in1
+
+  -- a role the arch realises: every fixed role, and `Gp i` below `gp-k`
+  Realised : Role → Set
+  Realised (role-gp i) = i < gp-k
+  Realised role-sp     = ⊤
+  Realised role-clos   = ⊤
+  Realised role-heap   = ⊤
+  Realised role-out    = ⊤
+  Realised role-in1    = ⊤
 
   -- the machine register an abstract one lives in
   areg : AbstractReg → Reg

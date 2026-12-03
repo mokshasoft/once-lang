@@ -20,7 +20,7 @@ import Data.Maybe
 open import Data.Nat using (ℕ; zero; suc; _+_)
 import Data.Nat.Properties
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Relation.Nullary using (¬_; yes; no)
+open import Relation.Nullary using (¬_; yes; no; Dec)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂)
 open import Once.Memory.HeapAddress using (HeapLocation; heap-loc; mkHeapRef; module HeapLocation; module HeapRef; offsetHL; _≟HL_)
 open import Once.CCC.Machine.SMCore
@@ -109,6 +109,7 @@ module _ (ρ : ℕ → ℕ) (Lv : ℕ → Set)
 
 open MemOps {FS} using (writeStackMem; writeStackMem-aux; writeLocToStack; readLoc; writeLoc)
 open import Data.Bool using (Bool)
+import Data.Bool
 open import Data.List using (List)
 open import Once.IR.Semantics.Event using (SigOpEvent)
 
@@ -125,6 +126,8 @@ module L (ρ : ℕ → ℕ) (Lv : ℕ → Set) (inj : ∀ r r′ → Lv r → Lv
       l-fault : LocState.faulted t ≡ LocState.faulted s
       l-left  : LocState.left t ≡ LocState.left s
       l-log   : LocState.ev-log t ≡ LocState.ev-log s
+      -- plan 0.159 R4 (D530): the registers' validity bits agree (a move's check reads them)
+      l-ok    : ∀ r → reg-ok (LocState.regs t) r ≡ reg-ok (LocState.regs s) r
   open LRel public
 
   -- a register written on both sides, with the renamed value
@@ -132,20 +135,25 @@ module L (ρ : ℕ → ℕ) (Lv : ℕ → Set) (inj : ∀ r r′ → Lv r → Lv
            → LRel (record s { regs = writeReg (LocState.regs s) r v }) (record t { regs = writeReg (LocState.regs t) r (rv ρ v) })
   lrel-reg {s} {t} r v R = record
     { l-regs = regs′ r ; l-stack = l-stack R ; l-heap = l-heap R ; l-live = l-live R
-    ; l-halt = l-halt R ; l-fault = l-fault R ; l-left = l-left R ; l-log = l-log R }
+    ; l-halt = l-halt R ; l-fault = l-fault R ; l-left = l-left R ; l-log = l-log R
+    ; l-ok = writeReg-ok (LocState.regs s) (LocState.regs t) r v (rv ρ v) (l-ok R) }
     where
+      by : ∀ r₀ r′ → Dec (r′ ≡ r₀)
+         → readReg (writeReg (LocState.regs t) r₀ (rv ρ v)) r′ ≡ rv ρ (readReg (writeReg (LocState.regs s) r₀ v) r′)
+      by r₀ .r₀ (yes refl) =
+        trans (writeReg-same (LocState.regs t) r₀ (rv ρ v)) (cong (rv ρ) (sym (writeReg-same (LocState.regs s) r₀ v)))
+      by r₀ r′ (no ne) =
+        trans (writeReg-preserves (LocState.regs t) r₀ r′ (rv ρ v) ne)
+              (trans (l-regs R r′) (cong (rv ρ) (sym (writeReg-preserves (LocState.regs s) r₀ r′ v ne))))
       regs′ : ∀ r₀ r′ → readReg (writeReg (LocState.regs t) r₀ (rv ρ v)) r′ ≡ rv ρ (readReg (writeReg (LocState.regs s) r₀ v) r′)
-      regs′ Input1 Input1 = refl
-      regs′ Input1 Output = l-regs R Output
-      regs′ Output Input1 = l-regs R Input1
-      regs′ Output Output = refl
+      regs′ r₀ r′ = by r₀ r′ (r′ ≟R r₀)
 
   -- a fault on both sides
   lrel-fault : ∀ {s t} → LRel s t → LRel (record s { halted = Data.Bool.true ; faulted = Data.Bool.true })
                                           (record t { halted = Data.Bool.true ; faulted = Data.Bool.true })
   lrel-fault R = record
     { l-regs = l-regs R ; l-stack = l-stack R ; l-heap = l-heap R ; l-live = l-live R
-    ; l-halt = refl ; l-fault = refl ; l-left = l-left R ; l-log = l-log R }
+    ; l-halt = refl ; l-fault = refl ; l-left = l-left R ; l-log = l-log R ; l-ok = l-ok R }
     where import Data.Bool
 
   -- a stack slot written on both sides
@@ -153,7 +161,7 @@ module L (ρ : ℕ → ℕ) (Lv : ℕ → Set) (inj : ∀ r r′ → Lv r → Lv
                    → LRel (writeLocToStack s f k v) (writeLocToStack t f k (rv ρ v))
   lrel-stack-write {s} {t} f k v R = record
     { l-regs = l-regs R ; l-stack = stk ; l-heap = l-heap R ; l-live = l-live R
-    ; l-halt = l-halt R ; l-fault = l-fault R ; l-left = l-left R ; l-log = l-log R }
+    ; l-halt = l-halt R ; l-fault = l-fault R ; l-left = l-left R ; l-log = l-log R ; l-ok = l-ok R }
     where
       stk : ∀ f′ k′ → writeStackMem (LocState.stackMem t) f k (rv ρ v) f′ k′
                     ≡ Data.Maybe.map (rv ρ) (writeStackMem (LocState.stackMem s) f k v f′ k′)
@@ -165,6 +173,32 @@ module L (ρ : ℕ → ℕ) (Lv : ℕ → Set) (inj : ∀ r r′ → Lv r → Lv
           aux (no _)  _       = l-stack R f′ k′
           aux (yes _) (yes _) = refl
           aux (yes _) (no _)  = l-stack R f′ k′
+
+  -- plan 0.159 R4 (D530): a move's register check agrees on both sides (it reads only the validity bits)
+  private
+    module AE = AbstractExec {FS}
+  rd-agree : ∀ {s t} x → LRel s t → AE.reg-rd t x ≡ AE.reg-rd s x
+  rd-agree x R = cong (λ b → AE.reg-in x Data.Bool.∧ b) (l-ok R x)
+
+  place-agree : ∀ {s t} p → LRel s t → AE.place-rd p t ≡ AE.place-rd p s
+  place-agree (p-at r _) R = rd-agree r R
+  place-agree (p-slot _) R = refl
+  place-agree (p-rec _)  R = refl
+
+  src-agree : ∀ {s t} src → LRel s t → AE.src-rd src t ≡ AE.src-rd src s
+  src-agree (s-reg r)       R = rd-agree r R
+  src-agree (s-word p)      R = place-agree p R
+  src-agree (s-addr-at r _) R = rd-agree r R
+  src-agree (s-addr-slot _) R = refl
+  src-agree (s-tag _)       R = refl
+  src-agree (s-const _ _)   R = refl
+  src-agree (s-code _)      R = refl
+
+  load-ok-agree : ∀ {s t} src r → LRel s t → AE.load-ok? src r t ≡ AE.load-ok? src r s
+  load-ok-agree src r R = cong (λ b → b Data.Bool.∧ AE.reg-in r) (src-agree src R)
+
+  store-ok-agree : ∀ {s t} r p → LRel s t → AE.store-ok? r p t ≡ AE.store-ok? r p s
+  store-ok-agree r p R = cong₂ Data.Bool._∧_ (rd-agree r R) (place-agree p R)
 
   -- a slot's value, read on both sides
   read-stack : ∀ {s t} f k → LRel s t → readLoc t (AtStack f k) ≡ Data.Maybe.map (rv ρ) (readLoc s (AtStack f k))
@@ -270,7 +304,7 @@ module L (ρ : ℕ → ℕ) (Lv : ℕ → Set) (inj : ∀ r r′ → Lv r → Lv
     { l-regs = l-regs R ; l-stack = l-stack R
     ; l-heap = heap-write ρ Lv inj {h = LocState.heapMem s} {g = LocState.heapMem t} hl v lv (l-heap R)
     ; l-live = live′
-    ; l-halt = l-halt R ; l-fault = l-fault R ; l-left = l-left R ; l-log = l-log R }
+    ; l-halt = l-halt R ; l-fault = l-fault R ; l-left = l-left R ; l-log = l-log R ; l-ok = l-ok R }
     where
       live′ : ∀ hl′ v′ → MemOps.writeHeapMem {FS} (LocState.heapMem s) hl v hl′ ≡ just v′ → Lv (ref-of hl′)
       live′ hl′ v′ e = aux (hl ≟HL hl′) e
@@ -388,4 +422,4 @@ lrel-conv {ρ} to fro R = record
   { l-regs = L.LRel.l-regs R ; l-stack = L.LRel.l-stack R
   ; l-heap = λ hl v lv e → L.LRel.l-heap R hl v (to _ lv) e
   ; l-live = λ hl v e → fro _ (L.LRel.l-live R hl v e)
-  ; l-halt = L.LRel.l-halt R ; l-fault = L.LRel.l-fault R ; l-left = L.LRel.l-left R ; l-log = L.LRel.l-log R }
+  ; l-halt = L.LRel.l-halt R ; l-fault = L.LRel.l-fault R ; l-left = L.LRel.l-left R ; l-log = L.LRel.l-log R ; l-ok = L.LRel.l-ok R }

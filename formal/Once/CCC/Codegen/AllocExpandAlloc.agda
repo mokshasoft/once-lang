@@ -253,7 +253,7 @@ lrel-ρ {ρ} {ρ′} {Lv} {s = s} {t} n ag wf lb R = record
                            (trans (L.LRel.l-heap R hl v l e)
                                   (cong just (sym (rv-agree ρ ρ′ n v ag (subst (WF.svm-below n) e (WF.StoreWF.wf-heap wf hl))))))
   ; l-live = L.LRel.l-live R
-  ; l-halt = L.LRel.l-halt R ; l-fault = L.LRel.l-fault R ; l-left = L.LRel.l-left R ; l-log = L.LRel.l-log R }
+  ; l-halt = L.LRel.l-halt R ; l-fault = L.LRel.l-fault R ; l-left = L.LRel.l-left R ; l-log = L.LRel.l-log R ; l-ok = L.LRel.l-ok R }
   where
     hl-agree : ∀ hl → Lv (ref-of hl) → rhl ρ′ hl ≡ rhl ρ hl
     hl-agree hl l = cong (λ z → heap-loc (mkHeapRef z) (HeapLocation.heap-offset hl)) (ag (ref-of hl) (lb (ref-of hl) l))
@@ -472,12 +472,14 @@ module AStep (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
       ; r-inj = inj′
       ; r-loc = record
           { l-regs = λ { Input1 → trans (L.LRel.l-regs (r-loc R) Input1) (sym (rv-agree (ρ R) ρ′ p _ ag (WF.StoreWF.wf-regs wf Input1)))
-                       ; Output → cong blk (sym (ext-at (ρ R) p b)) }
+                       ; Output → cong blk (sym (ext-at (ρ R) p b))
+                       ; (Gp i) → trans (L.LRel.l-regs (r-loc R) (Gp i)) (sym (rv-agree (ρ R) ρ′ p _ ag (WF.StoreWF.wf-regs wf (Gp i)))) }
           ; l-stack = λ f′ k′ → trans (L.LRel.l-stack (r-loc R) f′ k′) (sym (mrv-agree (ρ R) ρ′ p (LocState.stackMem (floc fs) f′ k′) ag (WF.StoreWF.wf-stack wf f′ k′)))
           ; l-heap = heap′
           ; l-live = λ hl v e′ → FA.live-old (ref-of hl) (L.LRel.l-live (r-loc R) hl v e′)
           ; l-halt = L.LRel.l-halt (r-loc R) ; l-fault = L.LRel.l-fault (r-loc R)
-          ; l-left = L.LRel.l-left (r-loc R) ; l-log = L.LRel.l-log (r-loc R) }
+          ; l-left = L.LRel.l-left (r-loc R) ; l-log = L.LRel.l-log (r-loc R)
+          ; l-ok = λ { Input1 → refl ; Output → refl ; (Gp i) → L.LRel.l-ok (r-loc R) (Gp i) } }
       ; r-clo = trans (r-clo R) (sym (rv-agree (ρ R) ρ′ p (fclosure fs) ag cw))
       ; r-size = size′
       ; r-below = λ r l → below′ r (FA.live-new r l)
@@ -636,12 +638,14 @@ module AStep (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
       ; r-inj = inj′
       ; r-loc = record
           { l-regs = λ { Input1 → trans (L.LRel.l-regs (r-loc R) Input1) (sym (rv-agree (ρ R) ρ′ p _ ag (WF.StoreWF.wf-regs wf Input1)))
-                       ; Output → cong blk (sym (ext-at (ρ R) p q)) }
+                       ; Output → cong blk (sym (ext-at (ρ R) p q))
+                       ; (Gp i) → trans (L.LRel.l-regs (r-loc R) (Gp i)) (sym (rv-agree (ρ R) ρ′ p _ ag (WF.StoreWF.wf-regs wf (Gp i)))) }
           ; l-stack = λ f′ k′ → trans (L.LRel.l-stack (r-loc R) f′ k′) (sym (mrv-agree (ρ R) ρ′ p (LocState.stackMem (floc fs) f′ k′) ag (WF.StoreWF.wf-stack wf f′ k′)))
           ; l-heap = heap′
           ; l-live = λ hl v e′ → FA.live-old (ref-of hl) (L.LRel.l-live (r-loc R) hl v e′)
           ; l-halt = L.LRel.l-halt (r-loc R) ; l-fault = L.LRel.l-fault (r-loc R)
-          ; l-left = L.LRel.l-left (r-loc R) ; l-log = L.LRel.l-log (r-loc R) }
+          ; l-left = L.LRel.l-left (r-loc R) ; l-log = L.LRel.l-log (r-loc R)
+          ; l-ok = λ { Input1 → refl ; Output → refl ; (Gp i) → L.LRel.l-ok (r-loc R) (Gp i) } }
       ; r-clo = trans (r-clo R) (sym (rv-agree (ρ R) ρ′ p (fclosure fs) ag cw))
       ; r-size = size′
       ; r-below = λ r l → below′ r (FA.live-new r l)

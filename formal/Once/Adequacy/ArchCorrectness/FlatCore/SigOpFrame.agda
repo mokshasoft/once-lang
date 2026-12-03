@@ -25,7 +25,7 @@ open import Data.Maybe using (Maybe)
 open import Relation.Binary.PropositionalEquality using (_≡_)
 open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
 open FrameSemantics using (frame-word)
-open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (RegRoles; role-sp; role-clos; role-heap; role-out; role-in1)
+open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (RegRoles; role-sp; role-clos; role-heap; role-out; role-in1; role-gp)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Label using (Label)
 open import Once.Spec.Name using (CanonicalName)
@@ -72,7 +72,7 @@ open AbstractExec {FS} using (exec-sigop-output; exec-sigop-halts; decode-at; si
 open AllocState using (current-frame; frame-slots; saved-frames)
 open LocState using (regs; halted; heapMem; stackMem)
 open FrameSemantics FS using (Frame; frame-base)
-open RegRoles roles using (reg-of; sp-reg; out-reg)
+open RegRoles roles using (reg-of; sp-reg; out-reg; Realised)
 
 import Once.Adequacy.ArchCorrectness.FlatCore.FlatCorrespondence as FC
 import Once.Adequacy.ArchCorrectness.FlatCore.CompiledCorrespondence as CC
@@ -100,7 +100,7 @@ open CCC.CompiledCorr using (ret-eq; code-eq; dataCorr)
 record ArithRun (s s′ : State) (W : ℕ) (v : ℕ) : Set where
   field
     ar-out  : rreg s′ out-reg ≡ v
-    ar-role : ∀ ρ → ¬ (ρ ≡ role-out) → rreg s′ (reg-of ρ) ≡ rreg s (reg-of ρ)
+    ar-role : ∀ ρ → {Realised ρ} → ¬ (ρ ≡ role-out) → rreg s′ (reg-of ρ) ≡ rreg s (reg-of ρ)
     ar-mem  : ∀ a → (a < rreg s sp-reg ∸ W) ⊎ (rreg s sp-reg ≤ a)
             → readMem (memory s′) a ≡ readMem (memory s) a
     ar-halt : xhalted s′ ≡ xhalted s
@@ -157,6 +157,7 @@ sigop-arith-corr₀ : ∀ {hv : HeapView} (prog : AbstractTrace) (fs : FlatState
 sigop-arith-corr₀ {hv} prog fs s s′ si {W} {v} cc rm lk ar val hl pc′ = record
   { dataCorr = record
       { in1-eq      = trans (ar-role ar role-in1 (λ ())) (CFC.FlatCorr.in1-eq corr)
+      ; gp-eq       = λ i re ok → trans (ar-role ar (role-gp i) {re} (λ ())) (CFC.FlatCorr.gp-eq corr i re ok)
       ; out-eq      = trans (ar-out ar) val
       ; clos-eq     = trans (ar-role ar role-clos (λ ())) (CFC.FlatCorr.clos-eq corr)
       ; halt-eq     = trans (ar-halt ar) (trans (CFC.FlatCorr.halt-eq corr) (sym hl))

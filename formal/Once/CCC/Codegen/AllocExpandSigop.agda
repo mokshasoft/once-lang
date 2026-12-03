@@ -449,14 +449,15 @@ module Sig (ρ : ℕ → ℕ) (Lv : ℕ → Set) (inj : ∀ r r′ → Lv r → 
 
     step-rel : L.LRel ρ Lv inj (proj₁ (exec-abstract (instr-sigop si) s al)) (proj₁ (exec-abstract (instr-sigop si) t al′))
     step-rel = record
-      { l-regs = λ { Input1 → L.LRel.l-regs R Input1 ; Output → output-eq (effect si) }
+      { l-regs = λ { Input1 → L.LRel.l-regs R Input1 ; Output → output-eq (effect si) ; (Gp i) → L.LRel.l-regs R (Gp i) }
       ; l-stack = L.LRel.l-stack st-rel
       ; l-heap = L.LRel.l-heap st-rel
       ; l-live = L.LRel.l-live st-rel
       ; l-halt = Relation.Binary.PropositionalEquality.cong₂ (λ h g → h ∨ not g) (halts-eq (effect si)) gate-eq
       ; l-fault = c3 (faults-eq (effect si)) gate-eq (L.LRel.l-fault R)
       ; l-left = L.LRel.l-left R
-      ; l-log = Relation.Binary.PropositionalEquality.cong₂ Data.List._++_ (L.LRel.l-log R) (events-eq (effect si)) }
+      ; l-log = Relation.Binary.PropositionalEquality.cong₂ Data.List._++_ (L.LRel.l-log R) (events-eq (effect si))
+      ; l-ok = λ { Input1 → refl ; Output → refl ; (Gp i) → L.LRel.l-ok R (Gp i) } }
 
 -- an answer stored in a frame, or of no words, leaves the heap
 module Heap where
