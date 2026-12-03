@@ -31,7 +31,7 @@
 | S8 | (2026-11-27, after the switch stalled at `Fundamental/Syntactic`) Are the failures an ABSTRACTION gap? The anti-renaming proofs matched derivations at `renTm ρ t` and relied on Agda inverting the old constructor-headed `renTm` (a hidden invariant). Generic relations instead: (1) "renaming reflects formers" proved once; (2) reduction as ONE congruence rule plus a table of contractions; (3) preservation, reflection and SN anti-renaming, stated with EQUATIONS `v ≡ ren ρ t`, proved once | no per-former congruence clause; no reliance on Agda inverting a traversal; real kernel signature | ✅ `tmp/RedGen.agda` (generic, every signature) and `tmp/RedKern.agda` (the real KSig with β, natrec's zero rule, and a GUARDED transport rule `tr d (hrefl c t) e ▷ e` when `flat? c`, its side condition asking one question of the tag). Each rule supplies only its own preservation and reflection (explicit inversion via `ren-node`). Measured on `Spec/Reduction`: 150 constructors, 88 of them congruence, and the congruence is UNIFORM (every former, every subterm position: 68 for terms, 20 for types), so one generic rule replaces the 88 exactly and adds no reduction |
 | S6 | Measure at scale, AT THE USE SITES: (a) a fresh cold-sweep baseline first (the last `sweep-cold.log` was in `/tmp` and did not survive the power cut); (b) the full kernel signature, `Spec/Syntax` switched on a scratch branch with pattern synonyms keeping its API; (c) cold times of the metatheory (`Confluence`, `SubjectReduction`, `TySub`) and of the Knot's heaviest modules (`RedCompDecode` 211 s, `RedDecodeXi` 177 s, `JudgeDecodeTm` 141 s, `RedXiConGen` 122 s, `JudgeConGen` 66 s) against (a); (d) where slower, `agda-profile.sh` on that module before any verdict | no module slower beyond the ±12% noise floor; or, where slower, a profiled cause with a fix | ✅ (a)–(d) done 2026-12-03, §5: **+19.9 %** over 169 modules, 31 flagged. (d): cause 1 fixed (`NoHead`, NormTy 169 → 41 s); cause 2 = the encoding at concrete formers, no cheap fix (unbundling `BSig` refuted). **Accepted (the user, 2026-12-03)**: ~+17 % for the uniform metatheory. Open: a concrete use-site layer over it (§2b), since use sites (gcd, Knot) pay the cost |
 | S7 | Inventory of the libraries: for each of the 66 `Lib/` modules and the Knot's families, does it (i) disappear (a per-former fact the generic layer now proves), (ii) shrink, (iii) stay as is, or (iv) need rework; with line counts before and after for (i)–(ii) | a table; every (iv) with a reason | ✅ 2026-12-03, §4 |
-| S9 | (2026-12-03, the user: "could it be made even more generic? usually that is where it paid off most") The typing rules as DATA: a first-order rule signature (the data the Knot quotes), ONE generic judgment over it; is a use-site derivation as cheap as with hand-written rules, and does the Knot's per-rule layer become one theorem? | §6: (a)–(d) on the `tmp/` fragment | ⬜ planned 2026-12-03, §6 |
+| S9 | (2026-12-03, the user: "could it be made even more generic? usually that is where it paid off most") The typing rules as DATA: a first-order rule signature (the data the Knot quotes), ONE generic judgment over it; is a use-site derivation as cheap as with hand-written rules, and does the Knot's per-rule layer become one theorem? | §6: (a)–(d) on the `tmp/` fragment | S9a–c ✅ 2026-12-03 (§6.1): one-line smart constructors AND patterns, `pres` in 3 cases for every rule; construction +7 % (noise), inversion ~3.8× per function; S9d ⬜ |
 
 ## 2. Why the Knot would simplify (to be confirmed by S5)
 
@@ -370,3 +370,68 @@ Risks, from the record: computed indices are a SOLVE-ORDER cost
 (`computed-index-cost-is-solve-order`, 267×); the rule interpretation must
 not normalise at every concrete use (the Knot's description-normalisation
 trap; S6's cause 2). S9c measures exactly that before anything is switched.
+
+### 6.1 S9a–c results (2026-12-03)
+
+Files: `tmp/GenRule` (the rule language and the ONE judgment, 257 lines),
+`tmp/GenRuleFrag` (the fragment's signature, its rules as data, the smart
+constructors and patterns), `tmp/GenRulePres` (S9b), `tmp/GenRuleHand`
+(the hand-written control), `tmp/GenRuleUseG` / `tmp/GenRuleUseH` (the
+same use site against each; they differ in the import and the module name
+only). All `--safe`, no postulates.
+
+**S9a ✅.** A rule is `rule metas prems concl`. The metavariables are the
+node's own fields (`asgF`) followed by the rule's extra schematic ones (Π's
+`A B` for `lam`/`app`, the motive `M` for `natrec`). Expressions `Ex Ψ s k`
+have local variables, metavariables, metavariables under a substitution
+(`mv m args`, which gives `B[u]` and `M[suc n]`) and formers. A field binds
+at most 2 variables, enforced by `Small b`, a computed ⊤/⊥, so no transport
+is needed. The judgment has three constructors (`⊢var`, `⊢conv`,
+`⊢node`). Each smart constructor is ONE line with the hand-written type,
+e.g. `⊢natrec m z s n = ⊢node (M ∷ᵃ []) (m ∷ᵖ z ∷ᵖ s ∷ᵖ n ∷ᵖ []ᵖ) refl`,
+and so is each pattern (`pattern ⊢lamᵖ a d = ⊢node (_ ∷ᵃ _ ∷ᵃ []) (a ∷ᵖ d ∷ᵖ []ᵖ) refl`).
+
+*Found by S9c:* with COMPUTED indices (the conclusion `⟪ concl ⟫ θ`, a
+conversion at `clOf e B`), inversion at the use site fails with
+`UnificationStuck` (`clOf e B ≟ Nat`). Building derivations was fine;
+matching on them was not. The fix is that every index is a VARIABLE:
+`⊢conv` converts at the classifier (`Conv (cls s) A B`, ⊥ at an
+unclassified sort), and `⊢node` carries `C ≡ ⟪ concl ⟫ θ` (the "Henry
+Ford" form). The smart constructors pass `refl`, the patterns match
+`refl`, and the use-site code is unchanged.
+
+**S9b ✅.** `pres` has THREE cases for every rule signature (against one
+case per rule in `tmp/GenSynTy`). It is generic over a typed kit
+(`TKit`), and instantiated for weakening (`⊢wk`) and for substitution
+built on it (`⊢sub`). The one real lemma is `⟪⟫-trav` (interpreting an
+expression commutes with a traversal), by induction on expressions; its
+`mv` case is `square`.
+
+**S9c: construction ✅, inversion costs.** The use site is `add`/`mul`/`exp`
+as natrec programs with their typings, a nested tower, one program under a
+binder, one with a non-Nat motive (natrec into `Π Nat (Π Nat Nat)`),
+plus 80 generated derivations (towers of apps over numerals, half under a
+binder), and two inversion functions (`inv-suc`, `inv-lam`, through
+`⊢conv` with `_≅_ = _≡_`). Every implicit is left to Agda, with **no pins**
+on either side. Each module was timed alone with its `.agdai` deleted
+(`--profile=modules`, `+RTS -s`), alternating H/G:
+
+| | H (hand-written) | G (rules as data) | G/H |
+|---|---|---|---|
+| construction only, 2 runs each | 3 235, 3 230 ms; 4.92 GB alloc | 3 457, 3 444 ms; 5.57 GB | +7 % time (noise floor ±12 %), +13 % alloc |
+| with the 2 inversions, 3 runs each | 3 272–3 342 ms; 5.1–5.3 GB; 77–89 MB res. | 4 150–4 157 ms; 6.40 GB; 132 MB res. | +25 % |
+| `inv-lam` + `inv-suc` (`--profile=definitions`) | 44 + 28 = 72 ms | 182 + 91 = 273 ms | 3.8× |
+| `Typing.TypeSig` (`--profile=internal`), with/without the inversions | 664 / 643 ms | 971 / 691 ms | +280 ms, not yet attributed |
+
+So *building* a derivation through the rule data costs nothing measurable.
+*Inverting* one costs ~4× per inversion function at this size: the
+unifier must compute `⟪ concl ⟫ θ` once `θ` is split, to match the
+`refl`. A use site that inverts often (the Knot's decoders do) pays that
+per clause. What remains open is whether the cost grows with the rule's
+size or stays a constant per match; gcd-style use sites mostly build.
+
+**S9d ⬜** (next): quote `rules` into `Lib/Syn`'s object encoding and
+decode an object derivation with ONE function. That replaces the
+per-rule `JudgeRowsGen`/`JudgeConGen`/`JudgeDecodeTm` layer. Since S9c
+shows inversion is the costly direction, S9d should measure its decoder
+per clause from the start.
