@@ -213,3 +213,5 @@ import Once.LinCore.EmitStep
 import Once.LinCore.ReadLocal
 -- R4 (d) (D543): the names in their locations, a definition's step on the walk
 import Once.LinCore.EmitNames
+-- R4 (g) (D544): a straight-line stretch of the image runs as its instructions say
+import Once.LinCore.EmitFlat

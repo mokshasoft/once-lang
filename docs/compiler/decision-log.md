@@ -26913,3 +26913,12 @@ walk's live-in `unionN (useI i) (minusN out (defI i))`; `def-sep`: the checker's
 the walk's live set of the current code suffix and the suffix's edges, and the checker's verdict travels with
 the code. The Bool list lemmas (`mem-filter` through the stdlib's `filter-accept`/`-reject`: `filterᵇ` is
 `with`-defined; `mem-unionʳ`, `apart-one`, `all-++`) are written without `with`.
+
+**D544 (2026-12-03, unattended under keep-going): R4 (g) — A STRAIGHT-LINE STRETCH RUNS AS ITS INSTRUCTIONS SAY.**
+`LinCore.EmitFlat`: `At image pc t` (the list lies in the image from `pc`; `At-++ˡ`/`At-++ʳ`/`At-∷` its parts),
+`Straight i` (the flat machine steps it as `flat-step-straight`, and it is no control step; instances for the
+load/store moves, alloc, free, sigop), `runS t` (the list run in turn, stopping at a halt), and `run-straight`: from
+a state with the list at its pc, a `FlatSteps` chain to `runS t` with no control steps (a fault mid-stretch ends
+the chain at the halted state, so `At` is asked only of a running state); `runS-++`, `runS-halted`. R4's step for a
+straight-line VCode instruction (its code `insC i`) is thereby a statement about `runS (insC i)` alone, and the
+emitted code of a code suffix is its first instruction's `insC` followed by the rest's (`At-++`).
