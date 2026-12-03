@@ -50,7 +50,7 @@ private
   refs = Entries.refsOK 𝒮 n (λ p → p) wf
 
 open import DirectedHoTT.Prelude using ( _≡_; refl; sym; trans; cong; cong₂; subst; Σ; _,_; ¬_; ⊥
-        ; ⊥-elim )
+        ; ⊥-elim; tt )
 open import Agda.Builtin.Nat using () renaming ( Nat to ℕ )
 open import Agda.Builtin.Bool using ( Bool; true; false )
 open import DirectedHoTT.Spec.Variance using () renaming ( true to trueᵇ )
@@ -213,6 +213,66 @@ nf-su : {Γ : Cx} {m u : RTm Γ} → (u ≡ nzero → ⊥) → ((k : RTm Γ) →
 nf-su z s nt nu = λ { (ξ-Homᵀ (⟶head ())) ; (ξ-Homᵀ (⟶cong ())) ; (ξ-Homˡ q) → nt q ; (ξ-Homʳ q) → nu q
                    ; (Hom-Nat-sz _) → z refl ; (Hom-Nat-ss _ k) → s k refl }
 
+------------------------------------------------------------------------
+-- ★ STUCK-HEAD NORMALITY, PROVED ONCE (SPIKE-GENERIC-SYNTAX S6(d)).
+--   `El c` with `c` no code, and `Hom A t u` at an ambient where `Hom` does
+--   not compute, are normal when their fields are.  On the generic syntax a
+--   per-head pattern lambda `λ { (ξ-El q) → nc q }` makes Agda refute every
+--   `_⊳_` contraction through computed field types AT EACH HEAD (profiled:
+--   `elNF` 68 s, `homNF⁰`/`homNF` 33 s each, ~490 k unfoldings of `Syn.Tm`,
+--   `⟦_⟧`, `kfields`).  Here the contractions are refuted ONCE, against a
+--   Bool that each concrete head computes (`refl` at the use site).
+------------------------------------------------------------------------
+
+private
+  t≢f : true ≡ false → ⊥
+  t≢f ()
+
+-- the codes `El` decodes
+elCode? : {Γ : Cx} → RTm Γ → Bool
+elCode? ⌜base⌝          = true
+elCode? (⌜Π⌝ _ _)       = true
+elCode? (⌜Σ⌝ _ _)       = true
+elCode? (⌜Hom⌝ _ _ _)   = true
+elCode? (⌜Id⌝ _ _ _)    = true
+elCode? ⌜Nat⌝           = true
+elCode? (⌜IMu⌝ _ _ _)   = true
+elCode? (⌜Fin⌝ _)       = true
+elCode? ⌜Unit⌝          = true
+elCode? _               = false
+
+El-nohead : {Γ : Cx} {c : RTm Γ} {v : RTy Γ} → elCode? c ≡ false → El c ⊳ v → ⊥
+El-nohead h El-⌜base⌝ʳ        = t≢f h
+El-nohead h (El-⌜Π⌝ʳ _ _)     = t≢f h
+El-nohead h (El-⌜Σ⌝ʳ _ _)     = t≢f h
+El-nohead h (El-⌜Hom⌝ʳ _ _ _) = t≢f h
+El-nohead h (El-⌜Id⌝ʳ _ _ _)  = t≢f h
+El-nohead h El-⌜Nat⌝ʳ         = t≢f h
+El-nohead h El-⌜IMu⌝ʳ         = t≢f h
+El-nohead h El-⌜Fin⌝ʳ         = t≢f h
+El-nohead h El-⌜Unit⌝ʳ        = t≢f h
+
+El-normal : {Γ : Cx} {c : RTm Γ} → elCode? c ≡ false → IsNormal c → IsNormalᵀ (El c)
+El-normal h nc = RedK.node-normal (El-nohead h) (nc , tt)
+
+-- the ambients at which `Hom` computes
+homComp? : {Γ : Cx} → RTy Γ → Bool
+homComp? U         = true
+homComp? (Π _ _)   = true
+homComp? Nat       = true
+homComp? _         = false
+
+Hom-nohead : {Γ : Cx} {A : RTy Γ} {t u : RTm Γ} {v : RTy Γ} → homComp? A ≡ false → Hom A t u ⊳ v → ⊥
+Hom-nohead h (Hom-Nat-zʳ _)    = t≢f h
+Hom-nohead h (Hom-Nat-szʳ _)   = t≢f h
+Hom-nohead h (Hom-Nat-ssʳ _ _) = t≢f h
+Hom-nohead h (Hom-Uʳ _ _)      = t≢f h
+Hom-nohead h (Hom-Πʳ _ _ _ _)  = t≢f h
+
+Hom-normal : {Γ : Cx} {A : RTy Γ} {t u : RTm Γ} → homComp? A ≡ false →
+             IsNormalᵀ A → IsNormal t → IsNormal u → IsNormalᵀ (Hom A t u)
+Hom-normal h nA nt nu = RedK.node-normal (Hom-nohead h) (nA , (nt , (nu , tt)))
+
 homNF⁰ : {Γ : Ctx} → ⊢ctx Γ → (A : RTy ⌊ Γ ⌋) → Γ ⊢ty A → IsNormalᵀ A → NoU A →
          (t u : RTm ⌊ Γ ⌋) → Γ ⊢ t ∷ A → Γ ⊢ u ∷ A → IsNormal t → IsNormal u →
          WNᵁ (Hom A t u)
@@ -257,35 +317,35 @@ elNF wΓ (⌜IMu⌝ I D i) dc nc =
 elNF wΓ (⌜Fin⌝ n) dc nc = mkWNᵁ (Fin n) (stepᵀ El-⌜Fin⌝ doneᵀ) (λ { (ξ-Fin q) → nc (ξ-⌜Fin⌝ q) }) nu-Fin
 -- every other head: `El c` is stuck, and Agda refutes each decode rule by
 -- index mismatch.
-elNF wΓ c@(var _) dc nc = mkWNᵁ (El c) doneᵀ (λ { (ξ-El q) → nc q }) nu-El
-elNF wΓ c@(lam _) dc nc = mkWNᵁ (El c) doneᵀ (λ { (ξ-El q) → nc q }) nu-El
-elNF wΓ c@(app _ _) dc nc = mkWNᵁ (El c) doneᵀ (λ { (ξ-El q) → nc q }) nu-El
-elNF wΓ c@(pair _ _) dc nc = mkWNᵁ (El c) doneᵀ (λ { (ξ-El q) → nc q }) nu-El
-elNF wΓ c@(absurd _ _) dc nc = mkWNᵁ (El c) doneᵀ (λ { (ξ-El q) → nc q }) nu-El
-elNF wΓ c@(ordtr _ _ _ _ _) dc nc = mkWNᵁ (El c) doneᵀ (λ { (ξ-El q) → nc q }) nu-El
-elNF wΓ c@(fst _) dc nc = mkWNᵁ (El c) doneᵀ (λ { (ξ-El q) → nc q }) nu-El
-elNF wΓ c@(snd _) dc nc = mkWNᵁ (El c) doneᵀ (λ { (ξ-El q) → nc q }) nu-El
-elNF wΓ c@(hrefl _ _) dc nc = mkWNᵁ (El c) doneᵀ (λ { (ξ-El q) → nc q }) nu-El
-elNF wΓ c@(tr _ _ _) dc nc = mkWNᵁ (El c) doneᵀ (λ { (ξ-El q) → nc q }) nu-El
-elNF wΓ c@(ap _ _ _) dc nc = mkWNᵁ (El c) doneᵀ (λ { (ξ-El q) → nc q }) nu-El
-elNF wΓ c@(idrefl _ _) dc nc = mkWNᵁ (El c) doneᵀ (λ { (ξ-El q) → nc q }) nu-El
-elNF wΓ c@(jsub _ _ _) dc nc = mkWNᵁ (El c) doneᵀ (λ { (ξ-El q) → nc q }) nu-El
-elNF wΓ c@unit dc nc = mkWNᵁ (El c) doneᵀ (λ { (ξ-El q) → nc q }) nu-El
-elNF wΓ c@nzero dc nc = mkWNᵁ (El c) doneᵀ (λ { (ξ-El q) → nc q }) nu-El
-elNF wΓ c@(nsuc _) dc nc = mkWNᵁ (El c) doneᵀ (λ { (ξ-El q) → nc q }) nu-El
-elNF wΓ c@(natrec _ _ _) dc nc = mkWNᵁ (El c) doneᵀ (λ { (ξ-El q) → nc q }) nu-El
-elNF wΓ c@(con _) dc nc = mkWNᵁ (El c) doneᵀ (λ { (ξ-El q) → nc q }) nu-El
-elNF wΓ c@(ielim _ _ _ _) dc nc = mkWNᵁ (El c) doneᵀ (λ { (ξ-El q) → nc q }) nu-El
-elNF wΓ c@dι dc nc = mkWNᵁ (El c) doneᵀ (λ { (ξ-El q) → nc q }) nu-El
-elNF wΓ c@(dσ _ _) dc nc = mkWNᵁ (El c) doneᵀ (λ { (ξ-El q) → nc q }) nu-El
-elNF wΓ c@(dρ _ _) dc nc = mkWNᵁ (El c) doneᵀ (λ { (ξ-El q) → nc q }) nu-El
-elNF wΓ c@(dpay _ _ _) dc nc = mkWNᵁ (El c) doneᵀ (λ { (ξ-El q) → nc q }) nu-El
-elNF wΓ c@(dih _ _ _ _) dc nc = mkWNᵁ (El c) doneᵀ (λ { (ξ-El q) → nc q }) nu-El
-elNF wΓ c@fzero dc nc = mkWNᵁ (El c) doneᵀ (λ { (ξ-El q) → nc q }) nu-El
-elNF wΓ c@(fsuc _) dc nc = mkWNᵁ (El c) doneᵀ (λ { (ξ-El q) → nc q }) nu-El
-elNF wΓ c@(fcase _ _ _) dc nc = mkWNᵁ (El c) doneᵀ (λ { (ξ-El q) → nc q }) nu-El
-elNF wΓ c@(fcase0 _) dc nc = mkWNᵁ (El c) doneᵀ (λ { (ξ-El q) → nc q }) nu-El
-elNF wΓ c@(psplit _ _) dc nc = mkWNᵁ (El c) doneᵀ (λ { (ξ-El q) → nc q }) nu-El
+elNF wΓ c@(var _) dc nc = mkWNᵁ (El c) doneᵀ (El-normal refl nc) nu-El
+elNF wΓ c@(lam _) dc nc = mkWNᵁ (El c) doneᵀ (El-normal refl nc) nu-El
+elNF wΓ c@(app _ _) dc nc = mkWNᵁ (El c) doneᵀ (El-normal refl nc) nu-El
+elNF wΓ c@(pair _ _) dc nc = mkWNᵁ (El c) doneᵀ (El-normal refl nc) nu-El
+elNF wΓ c@(absurd _ _) dc nc = mkWNᵁ (El c) doneᵀ (El-normal refl nc) nu-El
+elNF wΓ c@(ordtr _ _ _ _ _) dc nc = mkWNᵁ (El c) doneᵀ (El-normal refl nc) nu-El
+elNF wΓ c@(fst _) dc nc = mkWNᵁ (El c) doneᵀ (El-normal refl nc) nu-El
+elNF wΓ c@(snd _) dc nc = mkWNᵁ (El c) doneᵀ (El-normal refl nc) nu-El
+elNF wΓ c@(hrefl _ _) dc nc = mkWNᵁ (El c) doneᵀ (El-normal refl nc) nu-El
+elNF wΓ c@(tr _ _ _) dc nc = mkWNᵁ (El c) doneᵀ (El-normal refl nc) nu-El
+elNF wΓ c@(ap _ _ _) dc nc = mkWNᵁ (El c) doneᵀ (El-normal refl nc) nu-El
+elNF wΓ c@(idrefl _ _) dc nc = mkWNᵁ (El c) doneᵀ (El-normal refl nc) nu-El
+elNF wΓ c@(jsub _ _ _) dc nc = mkWNᵁ (El c) doneᵀ (El-normal refl nc) nu-El
+elNF wΓ c@unit dc nc = mkWNᵁ (El c) doneᵀ (El-normal refl nc) nu-El
+elNF wΓ c@nzero dc nc = mkWNᵁ (El c) doneᵀ (El-normal refl nc) nu-El
+elNF wΓ c@(nsuc _) dc nc = mkWNᵁ (El c) doneᵀ (El-normal refl nc) nu-El
+elNF wΓ c@(natrec _ _ _) dc nc = mkWNᵁ (El c) doneᵀ (El-normal refl nc) nu-El
+elNF wΓ c@(con _) dc nc = mkWNᵁ (El c) doneᵀ (El-normal refl nc) nu-El
+elNF wΓ c@(ielim _ _ _ _) dc nc = mkWNᵁ (El c) doneᵀ (El-normal refl nc) nu-El
+elNF wΓ c@dι dc nc = mkWNᵁ (El c) doneᵀ (El-normal refl nc) nu-El
+elNF wΓ c@(dσ _ _) dc nc = mkWNᵁ (El c) doneᵀ (El-normal refl nc) nu-El
+elNF wΓ c@(dρ _ _) dc nc = mkWNᵁ (El c) doneᵀ (El-normal refl nc) nu-El
+elNF wΓ c@(dpay _ _ _) dc nc = mkWNᵁ (El c) doneᵀ (El-normal refl nc) nu-El
+elNF wΓ c@(dih _ _ _ _) dc nc = mkWNᵁ (El c) doneᵀ (El-normal refl nc) nu-El
+elNF wΓ c@fzero dc nc = mkWNᵁ (El c) doneᵀ (El-normal refl nc) nu-El
+elNF wΓ c@(fsuc _) dc nc = mkWNᵁ (El c) doneᵀ (El-normal refl nc) nu-El
+elNF wΓ c@(fcase _ _ _) dc nc = mkWNᵁ (El c) doneᵀ (El-normal refl nc) nu-El
+elNF wΓ c@(fcase0 _) dc nc = mkWNᵁ (El c) doneᵀ (El-normal refl nc) nu-El
+elNF wΓ c@(psplit _ _) dc nc = mkWNᵁ (El c) doneᵀ (El-normal refl nc) nu-El
 
 -- the U-free twin: the same clauses with `NoU` threaded and NO `U` clause —
 -- `NoU` has no `U` row, so Agda knows that case is impossible.
@@ -313,16 +373,16 @@ homNF⁰ wΓ Nat dA nA uA t u dt du nt nu with numV t | numV u
 ... | numS m    | numNe z s = mkWNᵁ (Hom Nat (nsuc m) u) doneᵀ (nf-su z s nt nu) nu-Hom
 ... | numNe z s | _         = mkWNᵁ (Hom Nat t u) doneᵀ (nf-t z s nt nu) nu-Hom
 -- every other normal ambient: `Hom` is stuck
-homNF⁰ wΓ A@base dA nA uA t u dt du nt nu = mkWNᵁ (Hom A t u) doneᵀ (λ { (ξ-Homᵀ q) → nA q ; (ξ-Homˡ q) → nt q ; (ξ-Homʳ q) → nu q }) nu-Hom
-homNF⁰ wΓ A@(Σ' _ _) dA nA uA t u dt du nt nu = mkWNᵁ (Hom A t u) doneᵀ (λ { (ξ-Homᵀ q) → nA q ; (ξ-Homˡ q) → nt q ; (ξ-Homʳ q) → nu q }) nu-Hom
-homNF⁰ wΓ A@(El _) dA nA uA t u dt du nt nu = mkWNᵁ (Hom A t u) doneᵀ (λ { (ξ-Homᵀ q) → nA q ; (ξ-Homˡ q) → nt q ; (ξ-Homʳ q) → nu q }) nu-Hom
-homNF⁰ wΓ A@(Hom _ _ _) dA nA uA t u dt du nt nu = mkWNᵁ (Hom A t u) doneᵀ (λ { (ξ-Homᵀ q) → nA q ; (ξ-Homˡ q) → nt q ; (ξ-Homʳ q) → nu q }) nu-Hom
-homNF⁰ wΓ A@Unit dA nA uA t u dt du nt nu = mkWNᵁ (Hom A t u) doneᵀ (λ { (ξ-Homᵀ q) → nA q ; (ξ-Homˡ q) → nt q ; (ξ-Homʳ q) → nu q }) nu-Hom
-homNF⁰ wΓ A@(Id _ _ _) dA nA uA t u dt du nt nu = mkWNᵁ (Hom A t u) doneᵀ (λ { (ξ-Homᵀ q) → nA q ; (ξ-Homˡ q) → nt q ; (ξ-Homʳ q) → nu q }) nu-Hom
-homNF⁰ wΓ A@(IMu _ _ _) dA nA uA t u dt du nt nu = mkWNᵁ (Hom A t u) doneᵀ (λ { (ξ-Homᵀ q) → nA q ; (ξ-Homˡ q) → nt q ; (ξ-Homʳ q) → nu q }) nu-Hom
-homNF⁰ wΓ A@(Desc _) dA nA uA t u dt du nt nu = mkWNᵁ (Hom A t u) doneᵀ (λ { (ξ-Homᵀ q) → nA q ; (ξ-Homˡ q) → nt q ; (ξ-Homʳ q) → nu q }) nu-Hom
-homNF⁰ wΓ A@(DIh _ _ _ _) dA nA uA t u dt du nt nu = mkWNᵁ (Hom A t u) doneᵀ (λ { (ξ-Homᵀ q) → nA q ; (ξ-Homˡ q) → nt q ; (ξ-Homʳ q) → nu q }) nu-Hom
-homNF⁰ wΓ A@(Fin _) dA nA uA t u dt du nt nu = mkWNᵁ (Hom A t u) doneᵀ (λ { (ξ-Homᵀ q) → nA q ; (ξ-Homˡ q) → nt q ; (ξ-Homʳ q) → nu q }) nu-Hom
+homNF⁰ wΓ A@base dA nA uA t u dt du nt nu = mkWNᵁ (Hom A t u) doneᵀ (Hom-normal refl nA nt nu) nu-Hom
+homNF⁰ wΓ A@(Σ' _ _) dA nA uA t u dt du nt nu = mkWNᵁ (Hom A t u) doneᵀ (Hom-normal refl nA nt nu) nu-Hom
+homNF⁰ wΓ A@(El _) dA nA uA t u dt du nt nu = mkWNᵁ (Hom A t u) doneᵀ (Hom-normal refl nA nt nu) nu-Hom
+homNF⁰ wΓ A@(Hom _ _ _) dA nA uA t u dt du nt nu = mkWNᵁ (Hom A t u) doneᵀ (Hom-normal refl nA nt nu) nu-Hom
+homNF⁰ wΓ A@Unit dA nA uA t u dt du nt nu = mkWNᵁ (Hom A t u) doneᵀ (Hom-normal refl nA nt nu) nu-Hom
+homNF⁰ wΓ A@(Id _ _ _) dA nA uA t u dt du nt nu = mkWNᵁ (Hom A t u) doneᵀ (Hom-normal refl nA nt nu) nu-Hom
+homNF⁰ wΓ A@(IMu _ _ _) dA nA uA t u dt du nt nu = mkWNᵁ (Hom A t u) doneᵀ (Hom-normal refl nA nt nu) nu-Hom
+homNF⁰ wΓ A@(Desc _) dA nA uA t u dt du nt nu = mkWNᵁ (Hom A t u) doneᵀ (Hom-normal refl nA nt nu) nu-Hom
+homNF⁰ wΓ A@(DIh _ _ _ _) dA nA uA t u dt du nt nu = mkWNᵁ (Hom A t u) doneᵀ (Hom-normal refl nA nt nu) nu-Hom
+homNF⁰ wΓ A@(Fin _) dA nA uA t u dt du nt nu = mkWNᵁ (Hom A t u) doneᵀ (Hom-normal refl nA nt nu) nu-Hom
 
 
 -- directed univalence: `Hom U c d ⟶ᵀ Π (El c) (El d↑)`
@@ -358,16 +418,16 @@ homNF wΓ Nat dA nA t u dt du nt nu with numV t | numV u
 ... | numS m    | numNe z s = mkWNᵀ (Hom Nat (nsuc m) u) doneᵀ (nf-su z s nt nu)
 ... | numNe z s | _         = mkWNᵀ (Hom Nat t u) doneᵀ (nf-t z s nt nu)
 -- every other normal ambient: `Hom` is stuck
-homNF wΓ A@base dA nA t u dt du nt nu = mkWNᵀ (Hom A t u) doneᵀ (λ { (ξ-Homᵀ q) → nA q ; (ξ-Homˡ q) → nt q ; (ξ-Homʳ q) → nu q })
-homNF wΓ A@(Σ' _ _) dA nA t u dt du nt nu = mkWNᵀ (Hom A t u) doneᵀ (λ { (ξ-Homᵀ q) → nA q ; (ξ-Homˡ q) → nt q ; (ξ-Homʳ q) → nu q })
-homNF wΓ A@(El _) dA nA t u dt du nt nu = mkWNᵀ (Hom A t u) doneᵀ (λ { (ξ-Homᵀ q) → nA q ; (ξ-Homˡ q) → nt q ; (ξ-Homʳ q) → nu q })
-homNF wΓ A@(Hom _ _ _) dA nA t u dt du nt nu = mkWNᵀ (Hom A t u) doneᵀ (λ { (ξ-Homᵀ q) → nA q ; (ξ-Homˡ q) → nt q ; (ξ-Homʳ q) → nu q })
-homNF wΓ A@Unit dA nA t u dt du nt nu = mkWNᵀ (Hom A t u) doneᵀ (λ { (ξ-Homᵀ q) → nA q ; (ξ-Homˡ q) → nt q ; (ξ-Homʳ q) → nu q })
-homNF wΓ A@(Id _ _ _) dA nA t u dt du nt nu = mkWNᵀ (Hom A t u) doneᵀ (λ { (ξ-Homᵀ q) → nA q ; (ξ-Homˡ q) → nt q ; (ξ-Homʳ q) → nu q })
-homNF wΓ A@(IMu _ _ _) dA nA t u dt du nt nu = mkWNᵀ (Hom A t u) doneᵀ (λ { (ξ-Homᵀ q) → nA q ; (ξ-Homˡ q) → nt q ; (ξ-Homʳ q) → nu q })
-homNF wΓ A@(Desc _) dA nA t u dt du nt nu = mkWNᵀ (Hom A t u) doneᵀ (λ { (ξ-Homᵀ q) → nA q ; (ξ-Homˡ q) → nt q ; (ξ-Homʳ q) → nu q })
-homNF wΓ A@(DIh _ _ _ _) dA nA t u dt du nt nu = mkWNᵀ (Hom A t u) doneᵀ (λ { (ξ-Homᵀ q) → nA q ; (ξ-Homˡ q) → nt q ; (ξ-Homʳ q) → nu q })
-homNF wΓ A@(Fin _) dA nA t u dt du nt nu = mkWNᵀ (Hom A t u) doneᵀ (λ { (ξ-Homᵀ q) → nA q ; (ξ-Homˡ q) → nt q ; (ξ-Homʳ q) → nu q })
+homNF wΓ A@base dA nA t u dt du nt nu = mkWNᵀ (Hom A t u) doneᵀ (Hom-normal refl nA nt nu)
+homNF wΓ A@(Σ' _ _) dA nA t u dt du nt nu = mkWNᵀ (Hom A t u) doneᵀ (Hom-normal refl nA nt nu)
+homNF wΓ A@(El _) dA nA t u dt du nt nu = mkWNᵀ (Hom A t u) doneᵀ (Hom-normal refl nA nt nu)
+homNF wΓ A@(Hom _ _ _) dA nA t u dt du nt nu = mkWNᵀ (Hom A t u) doneᵀ (Hom-normal refl nA nt nu)
+homNF wΓ A@Unit dA nA t u dt du nt nu = mkWNᵀ (Hom A t u) doneᵀ (Hom-normal refl nA nt nu)
+homNF wΓ A@(Id _ _ _) dA nA t u dt du nt nu = mkWNᵀ (Hom A t u) doneᵀ (Hom-normal refl nA nt nu)
+homNF wΓ A@(IMu _ _ _) dA nA t u dt du nt nu = mkWNᵀ (Hom A t u) doneᵀ (Hom-normal refl nA nt nu)
+homNF wΓ A@(Desc _) dA nA t u dt du nt nu = mkWNᵀ (Hom A t u) doneᵀ (Hom-normal refl nA nt nu)
+homNF wΓ A@(DIh _ _ _ _) dA nA t u dt du nt nu = mkWNᵀ (Hom A t u) doneᵀ (Hom-normal refl nA nt nu)
+homNF wΓ A@(Fin _) dA nA t u dt du nt nu = mkWNᵀ (Hom A t u) doneᵀ (Hom-normal refl nA nt nu)
 
 ------------------------------------------------------------------------
 -- 2. ★ EVERY WELL-FORMED TYPE HAS A NORMAL FORM — at every well-typed
