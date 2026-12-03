@@ -211,3 +211,5 @@ import Once.LinCore.LayerSim
 import Once.LinCore.EmitStep
 -- R4 (f) (D542): the flat reader and the sigop step are local
 import Once.LinCore.ReadLocal
+-- R4 (d) (D543): the names in their locations, a definition's step on the walk
+import Once.LinCore.EmitNames

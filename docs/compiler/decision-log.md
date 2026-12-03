@@ -26901,3 +26901,15 @@ shape; an answering sigop reads the log), and keeps every memory agreement `Agre
 changes each location as a function of that location's own old word; `typed-agree`, `store-agree`). Finding
 recorded: component (e) of the plan ("no stack pointer stored") is not needed for sigops — the reader never
 follows a pointer.
+
+**D543 (2026-12-03, unattended under keep-going): R4 (d) — THE NAMES IN THEIR LOCATIONS, A DEFINITION'S STEP.**
+`LinCore.EmitNames`, generic in the machine (a state reads a word per colour, `rdC`): `Def.NamesAt e s L` (every
+name of `L` the environment defines holds its word at its colour's location); `def-step` (a step writing `d`'s
+word at its location and touching no other colour's keeps it, for the live set after, given every name live
+after but `d` was live before and has another colour); `keep-step` (a step touching no location). `OnWalk`
+discharges both side conditions for a one-name, non-move definition from the walk itself (`def-live`: the
+walk's live-in `unionN (useI i) (minusN out (defI i))`; `def-sep`: the checker's `apart` on the walk's edges
+`pairs (defI i) (minusN out (copyOf i))`, and the rest of the code's edges still apart) — so R4's relation is over
+the walk's live set of the current code suffix and the suffix's edges, and the checker's verdict travels with
+the code. The Bool list lemmas (`mem-filter` through the stdlib's `filter-accept`/`-reject`: `filterᵇ` is
+`with`-defined; `mem-unionʳ`, `apart-one`, `all-++`) are written without `with`.
