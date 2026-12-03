@@ -53,28 +53,25 @@ RTy RTm : Cx → Set
 RTy = Tm FΣ ty
 RTm = Tm FΣ tm
 
-pattern U         = F.node `U ⟨⟩
-pattern Nat       = F.node `Nat ⟨⟩
-pattern El c      = F.node `El (c ,ᶠ ⟨⟩)
-pattern Π A B     = F.node `Π (A ,ᶠ B ,ᶠ ⟨⟩)
-pattern lam t     = F.node `lam (t ,ᶠ ⟨⟩)
-pattern app t u   = F.node `app (t ,ᶠ u ,ᶠ ⟨⟩)
-pattern nzero     = F.node `nzero ⟨⟩
-pattern nsuc n    = F.node `nsuc (n ,ᶠ ⟨⟩)
-pattern natrec z s n = F.node `natrec (z ,ᶠ s ,ᶠ n ,ᶠ ⟨⟩)
+pattern U         = node `U ⟨⟩
+pattern Nat       = node `Nat ⟨⟩
+pattern El c      = node `El (c ,ᶠ ⟨⟩)
+pattern Π A B     = node `Π (A ,ᶠ B ,ᶠ ⟨⟩)
+pattern lam t     = node `lam (t ,ᶠ ⟨⟩)
+pattern app t u   = node `app (t ,ᶠ u ,ᶠ ⟨⟩)
+pattern nzero     = node `nzero ⟨⟩
+pattern nsuc n    = node `nsuc (n ,ᶠ ⟨⟩)
+pattern natrec z s n = node `natrec (z ,ᶠ s ,ᶠ n ,ᶠ ⟨⟩)
 
 ------------------------------------------------------------------------
 -- The rules, as data
 ------------------------------------------------------------------------
 
-pattern #0 = here
-pattern #1 = there here
-pattern #2 = there (there here)
-pattern #3 = there (there (there here))
 
--- Notation in which a rule reads as its inference rule. A metavariable is
--- named per rule (the node's fields first, then the rule's own); `M[ u ]`
--- substitutes its one binder; `◇ ▸ A ▸ B` is a premise's context extension.
+-- Notation in which a rule reads as its inference rule. The formers are
+-- the SAME pattern synonyms as for terms (`Π`, `Nat`, `nsuc` overload Ex's
+-- constructors and Tm's); metavariables are bound by λ and applied to their
+-- binders (`M n`, `t 𝑣₀`); `◇ ▸ A ▸ B` is a premise's context extension.
 module RuleNotation where
   ◇ : ∀ {Ψ} → Tele Ψ 0
   ◇ = []ᵗ
@@ -86,17 +83,11 @@ module RuleNotation where
   _⊢_∶_ : ∀ {Ψ b} → Tele Ψ b → Ex Ψ tm b → Ex Ψ ty b → Prem Ψ
   _⊢_∶_ {b = b} Δ t A = prem b Δ tm t A
 
-  pattern Uᵉ       = nd `U []ᶠ
-  pattern Natᵉ     = nd `Nat []ᶠ
-  pattern Πᵉ A B   = nd `Π (A ∷ᶠ B ∷ᶠ []ᶠ)
-  pattern zeroᵉ    = nd `nzero []ᶠ
-  pattern sucᵉ n   = nd `nsuc (n ∷ᶠ []ᶠ)
-
-  -- binders of a premise's own context, innermost first
+  -- a premise's own binders, innermost first
   pattern 𝑣₀ = lv vz
   pattern 𝑣₁ = lv (vs vz)
 
--- a judgment form with no classifier, and the schematic types of the rules
+-- the schematic types the rules add (beyond the node's fields)
 ty⁰ ty¹ : Meta
 ty⁰ = mt ty 0
 ty¹ = mt ty 1
@@ -105,46 +96,33 @@ module RuleDefs where
   open RuleNotation
 
   rules : ∀ {s} (c : FC s) → Rule c
-  rules `U      = rule [] [] tt
-  rules `Nat    = rule [] [] tt
-  rules `El     = rule [] (◇ ⊢ c ∶ Uᵉ ∷ []) tt
-    where pattern c = mvi #0
-  rules `Π      = rule [] (◇ ⊢ty A ∷ ◇ ▸ A ⊢ty B ∷ []) tt
-    where pattern A = mvi #0
-          pattern B = mvi #1
-  rules `lam    = rule (ty⁰ ∷ ty¹ ∷ [])
-                    ( ◇ ⊢ty A
-                    ∷ ◇ ▸ A ⊢ t ∶ B
-                    ∷ [])
-                    (Πᵉ A B)
-    where pattern t = mvi #0
-          pattern A = mvi #1
-          pattern B = mvi #2
-  rules `app    = rule (ty⁰ ∷ ty¹ ∷ [])
-                    ( ◇ ⊢ t ∶ Πᵉ A B
-                    ∷ ◇ ⊢ u ∶ A
-                    ∷ [])
-                    (B[ u ])
-    where pattern t = mvi #0
-          pattern u = mvi #1
-          pattern A = mvi #2
-          pattern B = mvi #3
-          pattern B[_] x = mv #3 ([]ᵐ ,ᵐ x)
-  rules `nzero  = rule [] [] Natᵉ
-  rules `nsuc   = rule [] (◇ ⊢ n ∶ Natᵉ ∷ []) Natᵉ
-    where pattern n = mvi #0
-  rules `natrec = rule (ty¹ ∷ [])
-                    ( ◇ ▸ Natᵉ ⊢ty M
-                    ∷ ◇ ⊢ z ∶ M[ zeroᵉ ]
-                    ∷ ◇ ▸ Natᵉ ▸ M ⊢ s ∶ M[ sucᵉ 𝑣₁ ]
-                    ∷ ◇ ⊢ n ∶ Natᵉ
-                    ∷ [])
-                    (M[ n ])
-    where pattern z = mvi #0
-          pattern s = mvi #1
-          pattern n = mvi #2
-          pattern M = mvi #3
-          pattern M[_] x = mv #3 ([]ᵐ ,ᵐ x)
+  rules `U      = ruleΛ [] ([] ⟹ tt)
+  rules `Nat    = ruleΛ [] ([] ⟹ tt)
+  rules `El     = ruleΛ [] λ c →
+                    ◇ ⊢ c ∶ U
+                  ∷ [] ⟹ tt
+  rules `Π      = ruleΛ [] λ A B →
+                    ◇ ⊢ty A
+                  ∷ ◇ ▸ A ⊢ty B 𝑣₀
+                  ∷ [] ⟹ tt
+  rules `lam    = ruleΛ (ty⁰ ∷ ty¹ ∷ []) λ t A B →
+                    ◇ ⊢ty A
+                  ∷ ◇ ▸ A ⊢ t 𝑣₀ ∶ B 𝑣₀
+                  ∷ [] ⟹ Π A (B 𝑣₀)
+  rules `app    = ruleΛ (ty⁰ ∷ ty¹ ∷ []) λ t u A B →
+                    ◇ ⊢ t ∶ Π A (B 𝑣₀)
+                  ∷ ◇ ⊢ u ∶ A
+                  ∷ [] ⟹ B u
+  rules `nzero  = ruleΛ [] ([] ⟹ Nat)
+  rules `nsuc   = ruleΛ [] λ n →
+                    ◇ ⊢ n ∶ Nat
+                  ∷ [] ⟹ Nat
+  rules `natrec = ruleΛ (ty¹ ∷ []) λ z s n M →
+                    ◇ ▸ Nat ⊢ty M 𝑣₀
+                  ∷ ◇ ⊢ z ∶ M nzero
+                  ∷ ◇ ▸ Nat ▸ M 𝑣₀ ⊢ s 𝑣₁ 𝑣₀ ∶ M (nsuc 𝑣₁)
+                  ∷ ◇ ⊢ n ∶ Nat
+                  ∷ [] ⟹ M n
 
 open RuleDefs using ( rules )
 

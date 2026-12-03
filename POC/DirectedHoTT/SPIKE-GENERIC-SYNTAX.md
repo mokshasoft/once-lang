@@ -466,16 +466,34 @@ Read that way, S9 has three layers:
 - **The rules themselves**: these were the weak layer (`prem 2 ([]ᵗ ▸ nd `Nat []ᶠ ▸ mvi #3) tm (mvi #1) (mv #3 ([]ᵐ ,ᵐ nd `nsuc (lv (vs vz) ∷ᶠ []ᶠ)))`). They now read as inference rules (`tmp/GenRuleFrag.RuleDefs`, no change to the judgment), for example:
 
 ```agda
-rules `natrec = rule (ty¹ ∷ [])
-                  ( ◇ ▸ Natᵉ ⊢ty M
-                  ∷ ◇ ⊢ z ∶ M[ zeroᵉ ]
-                  ∷ ◇ ▸ Natᵉ ▸ M ⊢ s ∶ M[ sucᵉ 𝑣₁ ]
-                  ∷ ◇ ⊢ n ∶ Natᵉ
-                  ∷ [])
-                  (M[ n ])
+rules `lam    = ruleΛ (ty⁰ ∷ ty¹ ∷ []) λ t A B →
+                  ◇ ⊢ty A
+                ∷ ◇ ▸ A ⊢ t 𝑣₀ ∶ B 𝑣₀
+                ∷ [] ⟹ Π A (B 𝑣₀)
+rules `app    = ruleΛ (ty⁰ ∷ ty¹ ∷ []) λ t u A B →
+                  ◇ ⊢ t ∶ Π A (B 𝑣₀)
+                ∷ ◇ ⊢ u ∶ A
+                ∷ [] ⟹ B u
+rules `natrec = ruleΛ (ty¹ ∷ []) λ z s n M →
+                  ◇ ▸ Nat ⊢ty M 𝑣₀
+                ∷ ◇ ⊢ z ∶ M nzero
+                ∷ ◇ ▸ Nat ▸ M 𝑣₀ ⊢ s 𝑣₁ 𝑣₀ ∶ M (nsuc 𝑣₁)
+                ∷ ◇ ⊢ n ∶ Nat
+                ∷ [] ⟹ M n
 ```
 
-Since the rules are now the ONE place the invariants are written, this
-layer is what S9 is judged by. What is still not ideal: the `#k` positions in
-each rule's `where` (the metavariables are named once per rule, by
-position), and the `ᵉ` on formers inside rules.
+Two devices remove the earlier blemishes (positional metavariables
+`mvi #1`, and `ᵉ`-marked formers):
+
+- **Metavariables are λ-bound, and a metavariable with `j` binders is a
+  FUNCTION of `j` arguments** (`M n`, `t 𝑣₀`), as in the inference rule.
+  `ruleΛ` (in `tmp/GenRule`) instantiates them. Applied to exactly its own
+  binders, a metavariable IS the plain metavariable (`apM` checks this on
+  the closed rule data), so the rules interpret to the same terms
+  definitionally. The smart constructors are still `⊢node … refl`.
+- **One set of former names.** Ex's constructors are named like the term
+  syntax's (`node`, `_,ᶠ_`, `⟨⟩`), so the term pattern synonyms
+  (`Π`, `Nat`, `nsuc`, …) are overloaded and serve in the rules as well.
+
+What remains: binders inside a premise are de Bruijn (`𝑣₀`, `𝑣₁`). The
+λ-binder device could name those too (`◇ ▸ Nat ⊩ λ n → M n`).

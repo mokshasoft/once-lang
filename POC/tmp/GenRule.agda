@@ -130,12 +130,12 @@ data Ex Ψ where
   lv  : ∀ {k} → Var (ε ⋯ k) → Ex Ψ (vsort Σ) k                    -- a local variable
   mvi : ∀ {s k} → Ψ ∋ᴹ mt s k → Ex Ψ s k                           -- a metavariable in its own scope
   mv  : ∀ {s k j} → Ψ ∋ᴹ mt s j → MArgs Ψ k j → Ex Ψ s k          -- … with its binders substituted
-  nd  : ∀ {s k} (c : Con Σ s) → ExF Ψ k (fields Σ c) → Ex Ψ s k   -- a former
+  node : ∀ {s k} (c : Con Σ s) → ExF Ψ k (fields Σ c) → Ex Ψ s k   -- a former
 
-infixr 5 _∷ᶠ_ _∷ⁿᶠ_
+infixr 5 _,ᶠ_ _∷ⁿᶠ_
 data ExF Ψ k where
-  []ᶠ   : ExF Ψ k []
-  _∷ᶠ_  : ∀ {s b fs} {sm : Small b} → Ex Ψ s (k ⊕ b) → ExF Ψ k fs → ExF Ψ k (fld s b ∷ fs)
+  ⟨⟩   : ExF Ψ k []
+  _,ᶠ_  : ∀ {s b fs} {sm : Small b} → Ex Ψ s (k ⊕ b) → ExF Ψ k fs → ExF Ψ k (fld s b ∷ fs)
   _∷ⁿᶠ_ : ∀ {fs} → ℕ → ExF Ψ k fs → ExF Ψ k (fnat ∷ fs)
 
 infixl 5 _,ᵐ_
@@ -150,13 +150,13 @@ msub : ∀ {Ψ k j Γ} → MArgs Ψ k j → Asg Γ Ψ → Var (Γ ⋯ j) → T (
 ⟪ lv {k = k} x ⟫ θ = var (lift k x)
 ⟪ mvi m ⟫      θ = look m θ
 ⟪ mv m as ⟫    θ = sub (msub as θ) (look m θ)
-⟪ nd c es ⟫    θ = node c (⟪ es ⟫ᶠ θ)
+⟪ node c es ⟫    θ = node c (⟪ es ⟫ᶠ θ)
 
-⟪ []ᶠ ⟫ᶠ θ = ⟨⟩
-⟪ _∷ᶠ_ {b = zero} e es ⟫ᶠ                θ = ⟪ e ⟫ θ ,ᶠ ⟪ es ⟫ᶠ θ
-⟪ _∷ᶠ_ {b = suc zero} e es ⟫ᶠ            θ = ⟪ e ⟫ θ ,ᶠ ⟪ es ⟫ᶠ θ
-⟪ _∷ᶠ_ {b = suc (suc zero)} e es ⟫ᶠ      θ = ⟪ e ⟫ θ ,ᶠ ⟪ es ⟫ᶠ θ
-⟪ _∷ᶠ_ {b = suc (suc (suc b))} {sm = ()} e es ⟫ᶠ θ
+⟪ ⟨⟩ ⟫ᶠ θ = ⟨⟩
+⟪ _,ᶠ_ {b = zero} e es ⟫ᶠ                θ = ⟪ e ⟫ θ ,ᶠ ⟪ es ⟫ᶠ θ
+⟪ _,ᶠ_ {b = suc zero} e es ⟫ᶠ            θ = ⟪ e ⟫ θ ,ᶠ ⟪ es ⟫ᶠ θ
+⟪ _,ᶠ_ {b = suc (suc zero)} e es ⟫ᶠ      θ = ⟪ e ⟫ θ ,ᶠ ⟪ es ⟫ᶠ θ
+⟪ _,ᶠ_ {b = suc (suc (suc b))} {sm = ()} e es ⟫ᶠ θ
 ⟪ n ∷ⁿᶠ es ⟫ᶠ θ = n ,ᶠ ⟪ es ⟫ᶠ θ
 
 msub {k = k} []ᵐ θ = λ x → var (wkN k x)
@@ -218,6 +218,63 @@ record Rule {s : Sort Σ} (c : Con Σ s) : Set where
     prems : List (Prem (fms (fields Σ c) ++ metas))
     concl : ClE (cls s) (fms (fields Σ c) ++ metas) zero
 open Rule public
+
+------------------------------------------------------------------------
+-- Rules with NAMED metavariables: `ruleΛ ms λ t A B → prems ⟹ concl`
+------------------------------------------------------------------------
+
+-- A metavariable with `j` binders is a FUNCTION of `j` arguments, as in
+-- the inference rule (`M n`, `t x`). Applied to exactly its own binders it
+-- IS the metavariable (`mvi`), so a rule written this way interprets to
+-- the same terms, definitionally, as one written with positions.
+
+MFun : List Meta → Sort Σ → ℕ → ℕ → Set
+MFun Ψ s zero    k = Ex Ψ s k
+MFun Ψ s (suc j) k = Ex Ψ (vsort Σ) k → MFun Ψ s j k
+
+Arg : List Meta → Meta → Set
+Arg Ψ (mt s j) = ∀ {k} → MFun Ψ s j k
+Arg Ψ mn       = ⊤
+
+apM : ∀ {Ψ s j k} → Ψ ∋ᴹ mt s j → MArgs Ψ k j → Ex Ψ s k
+apM {j = zero}          {k = zero}          p []ᵐ                             = mvi p
+apM {j = suc zero}      {k = suc zero}      p ([]ᵐ ,ᵐ lv vz)                  = mvi p
+apM {j = suc (suc zero)} {k = suc (suc zero)} p ([]ᵐ ,ᵐ lv (vs vz) ,ᵐ lv vz) = mvi p
+apM p as = mv p as
+
+consᵐ : ∀ {Ψ k j} → Ex Ψ (vsort Σ) k → MArgs Ψ k j → MArgs Ψ k (suc j)
+consᵐ u []ᵐ       = []ᵐ ,ᵐ u
+consᵐ u (as ,ᵐ a) = consᵐ u as ,ᵐ a
+
+collect : ∀ {Ψ s} j {k} → (MArgs Ψ k j → Ex Ψ s k) → MFun Ψ s j k
+collect zero    f = f []ᵐ
+collect (suc j) f = λ u → collect j (λ as → f (consᵐ u as))
+
+mkArg : ∀ {Ψ m} → Ψ ∋ᴹ m → Arg Ψ m
+mkArg {m = mt s j} p = collect j (apM p)
+mkArg {m = mn}     p = tt
+
+Binds : List Meta → List Meta → Set → Set
+Binds Ψ []       X = X
+Binds Ψ (m ∷ ms) X = Arg Ψ m → Binds Ψ ms X
+
+inst : ∀ {Ψ X} ms → (∀ {m} → ms ∋ᴹ m → Ψ ∋ᴹ m) → Binds Ψ ms X → X
+inst []       e f = f
+inst (m ∷ ms) e f = inst ms (λ p → e (there p)) (f (mkArg (e here)))
+
+infix 3 _⟹_
+record Body (Ψ : List Meta) (m : Maybe (Sort Σ)) : Set where
+  constructor _⟹_
+  field
+    bprems : List (Prem Ψ)
+    bconcl : ClE m Ψ zero
+
+-- the node's fields are bound first, then the rule's own metavariables `ms`
+ruleΛ : ∀ {s} {c : Con Σ s} (ms : List Meta)
+      → Binds (fms (fields Σ c) ++ ms) (fms (fields Σ c) ++ ms) (Body (fms (fields Σ c) ++ ms) (cls s))
+      → Rule c
+ruleΛ {c = c} ms f = rule ms (Body.bprems b) (Body.bconcl b)
+  where b = inst (fms (fields Σ c) ++ ms) (λ p → p) f
 
 ------------------------------------------------------------------------
 -- THE judgment, for every rule signature

@@ -118,13 +118,13 @@ module Rules (rl : ∀ {s} (c : Con Σ s) → Rule c) where
     ⟪⟫-trav {k = k} ρ (mv {j = j} m as) θ =
       trans (square (msub as θ) (extN Kt k ρ) (extN Kt j ρ) (msub as (θ ^ ρ)) (msub-trav ρ as θ) (look m θ))
             (cong (sub (msub as (θ ^ ρ))) (sym (look-^ ρ m θ)))
-    ⟪⟫-trav ρ (nd c es) θ = cong (node c) (⟪⟫ᶠ-trav ρ es θ)
+    ⟪⟫-trav ρ (node c es) θ = cong (node c) (⟪⟫ᶠ-trav ρ es θ)
 
-    ⟪⟫ᶠ-trav ρ []ᶠ θ = refl
-    ⟪⟫ᶠ-trav ρ (_∷ᶠ_ {b = zero} e es)          θ = cong₂ _,ᶠ_ (⟪⟫-trav ρ e θ) (⟪⟫ᶠ-trav ρ es θ)
-    ⟪⟫ᶠ-trav ρ (_∷ᶠ_ {b = suc zero} e es)      θ = cong₂ _,ᶠ_ (⟪⟫-trav ρ e θ) (⟪⟫ᶠ-trav ρ es θ)
-    ⟪⟫ᶠ-trav ρ (_∷ᶠ_ {b = suc (suc zero)} e es) θ = cong₂ _,ᶠ_ (⟪⟫-trav ρ e θ) (⟪⟫ᶠ-trav ρ es θ)
-    ⟪⟫ᶠ-trav ρ (_∷ᶠ_ {b = suc (suc (suc b))} {sm = ()} e es) θ
+    ⟪⟫ᶠ-trav ρ ⟨⟩ θ = refl
+    ⟪⟫ᶠ-trav ρ (_,ᶠ_ {b = zero} e es)          θ = cong₂ _,ᶠ_ (⟪⟫-trav ρ e θ) (⟪⟫ᶠ-trav ρ es θ)
+    ⟪⟫ᶠ-trav ρ (_,ᶠ_ {b = suc zero} e es)      θ = cong₂ _,ᶠ_ (⟪⟫-trav ρ e θ) (⟪⟫ᶠ-trav ρ es θ)
+    ⟪⟫ᶠ-trav ρ (_,ᶠ_ {b = suc (suc zero)} e es) θ = cong₂ _,ᶠ_ (⟪⟫-trav ρ e θ) (⟪⟫ᶠ-trav ρ es θ)
+    ⟪⟫ᶠ-trav ρ (_,ᶠ_ {b = suc (suc (suc b))} {sm = ()} e es) θ
     ⟪⟫ᶠ-trav ρ (n ∷ⁿᶠ es) θ = cong (n ,ᶠ_) (⟪⟫ᶠ-trav ρ es θ)
 
     msub-trav {k = k} ρ []ᵐ θ x = wk-ext ρ k x
