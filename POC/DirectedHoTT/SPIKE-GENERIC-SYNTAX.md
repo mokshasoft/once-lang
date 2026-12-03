@@ -282,10 +282,19 @@ checks 228 k → 412 k, of which `KBSig` 133 k (32 %). Same mechanism, plus
 the generic renaming `renTm` → `Trav.ren` → `renF (fields KBSig c)` evaluated
 under every inversion.
 
-Levers, none tried yet:
-- unbundle `BSig` (Syn over `Sort`/`vsort`/`Con`/`fields` directly): removes
-  `KBSig`'s unfoldings (6 % in Confluence, 13 % in Syntactic) and its
-  conversion checks (26 % / 32 %); touches the 4 Spec files. Tried first.
+Levers:
+- ❌ unbundle `BSig` (Syn/Trav/BindRed over `Σv`/`Σc`/`Σf` directly, so
+  `fields KBSig c` is literally `kfields c`). Tried 2026-12-03, branch
+  `exp-unbundle-bsig` (4 Spec files, 61 lines; green through
+  Fundamental/Syntactic). `KBSig` left the profile (45 k unfoldings, 26 k
+  conversions), but conversion checks ROSE 102 k → 128 k (the four
+  components are compared one by one: `Srt` 26 k, `Srt.tm` 16 k, `KCon`
+  9.8 k, `kfields` 8.9 k), and allocation did not move: Confluence 80.9 G →
+  82.4 G. Check times (dependencies cached) Confluence 43 → 49 s,
+  Fundamental/Syntactic 201 → 229 s, against a box ~12 % slower today
+  (LogicalRelation 178 → 198 s with no change). REFUTED: the projection
+  was cheap; its unfold COUNT overstated its cost. The cost is the field
+  types themselves (`RTm` → `Syn.Tm`, `⟦_⟧`, `kfields`, `_⊗_`).
 - per-former field types computed in one step (not `kfields` then `⟦_⟧`):
   breaks the generic traversals' definitional link to `kfields`.
 - data products (no η): refuted in `6a4fcce29` (coverage by computation lost;
