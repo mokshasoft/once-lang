@@ -35,7 +35,7 @@ d_entry'45'frame_8 v0
   = let v1 = 0 :: Integer in
     coe
       (case coe v0 of
-         MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'ctrl_2446 v2
+         MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'ctrl_2442 v2
            -> case coe v2 of
                 MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'entry_2360 v3 v4
                   -> coe v4
@@ -97,7 +97,7 @@ d_cells_30 v0
   = let v1 = 0 :: Integer in
     coe
       (case coe v0 of
-         MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'alloc'45'heap_2442 v2
+         MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'alloc'45'heap_2438 v2
            -> coe v2
          _ -> coe v1)
 -- Once.CCC.Codegen.RoomChecks.stack-k
@@ -241,7 +241,7 @@ d_checks_108 v0 v1 v2
                 (coe
                    MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                    (coe
-                      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'room_2450
+                      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'room_2446
                       (coe
                          d_stretch_94 (coe v0)
                          (coe
@@ -279,11 +279,11 @@ d_re_132 ::
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2404
 d_re_132 v0 v1
   = case coe v1 of
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'ctrl_2446 v2
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'ctrl_2442 v2
         -> case coe v2 of
              MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'start_2366 v3 v4
                -> coe
-                    MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'ctrl_2446
+                    MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'ctrl_2442
                     (coe
                        MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'start_2366 (coe v3)
                        (coe v0))
@@ -381,7 +381,7 @@ d_room'63'_196 v0
   = let v1 = coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8 in
     coe
       (case coe v0 of
-         MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'room_2450 v2
+         MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'room_2446 v2
            -> coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10
          _ -> coe v1)
 -- Once.CCC.Codegen.RoomChecks.till-check

@@ -141,7 +141,6 @@ flat-same-frames (store-rec n) prog fs ff = mkSameFrames refl refl refl
 flat-same-frames (instr-room n) prog fs ff = mkSameFrames refl refl refl
 flat-same-frames mov-to-output            prog fs ff = mkSameFrames refl refl refl
 flat-same-frames mov-to-input             prog fs ff = mkSameFrames refl refl refl
-flat-same-frames load-indirect            prog fs ff = mkSameFrames refl refl refl
 flat-same-frames (load-from-slot k)       prog fs ff =
   straight-keeps (λ t → SameFrames t fs) (load-from-slot k) fs
     (mkSameFrames (ss-mv       (stackMem (floc fs) (current-frame (falloc fs)) k) (floc fs) (falloc fs))
@@ -152,7 +151,6 @@ flat-same-frames (store-at-slot k)        prog fs ff =
   straight-keeps (λ t → SameFrames t fs) (store-at-slot k) fs
     (mkSameFrames refl refl refl)
     (mkSameFrames refl refl refl)
-flat-same-frames store-indirect           prog fs ff = mkSameFrames refl refl refl
 flat-same-frames (lea-slot k)             prog fs ff =
   straight-keeps (λ t → SameFrames t fs) (lea-slot k) fs
     (mkSameFrames refl refl refl)

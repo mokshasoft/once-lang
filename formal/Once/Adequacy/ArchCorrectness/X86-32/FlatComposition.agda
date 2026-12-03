@@ -172,8 +172,6 @@ room-no-label h k@(suc _) = by (room-fits? k)
 headView : ∀ (i : AbstractInstr) → HeadView i
 headView mov-to-output = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView mov-to-input = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
-headView load-indirect = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
-headView store-indirect = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView instr-call-closure = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView instr-save-closure-reg = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView (load-from-slot _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)

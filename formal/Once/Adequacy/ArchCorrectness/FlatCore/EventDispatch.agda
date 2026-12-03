@@ -75,7 +75,7 @@ module Once.Adequacy.ArchCorrectness.FlatCore.EventDispatch
 open import Once.Adequacy.ArchCorrectness.FlatCore.EventEngine
   o FS slot-size word-eq Reg roles modulus E M T
 open CompiledCorrespondence using (CompiledCorr; BlockStep; store-guard; slot-heap-disj)
-open CompiledCorrespondence.BlockSteps using (bs-c-thunk; bs-c-ret; bs-call; bs-call-fn; bs-c-jmp; bs-c-branch-tag-zero; bs-c-branch-tag-nz; bs-out-nz; bs-load-indirect; bs-load-indirect-stack; bs-load-from-slot; bs-restore-input; bs-store-indirect; bs-store-indirect-stack; bs-load-at; bs-addr-at; bs-store-at; bs-mov-to-output; bs-mov-to-input; bs-store-at-slot; bs-alloc-heap; bs-load-const; bs-load-const-float; bs-lea-slot; bs-load-code-addr; bs-save-closure-reg; bs-load-tag-lit; bs-c-label; bs-load-at-stack; bs-store-at-stack; bs-free-heap; bs-load-rec; bs-store-rec)
+open CompiledCorrespondence.BlockSteps using (bs-c-thunk; bs-c-ret; bs-call; bs-call-fn; bs-c-jmp; bs-c-branch-tag-zero; bs-c-branch-tag-nz; bs-out-nz; bs-load-from-slot; bs-restore-input; bs-load-at; bs-addr-at; bs-store-at; bs-mov-to-output; bs-mov-to-input; bs-store-at-slot; bs-alloc-heap; bs-load-const; bs-load-const-float; bs-lea-slot; bs-load-code-addr; bs-save-closure-reg; bs-load-tag-lit; bs-c-label; bs-load-at-stack; bs-store-at-stack; bs-free-heap; bs-load-rec; bs-store-rec)
 open CompiledCorrespondence.CompiledCorr using (dataCorr)
 open FlatComposition using (blk-len; blk-off; find-thunk-corr)
 open FlatInv using (inv-run; inv-ev; inv-env; inv-wf; inv-closure; inv-started; inv-left)
@@ -175,9 +175,9 @@ open FrameSemantics FS using (Frame)
 -- D377: the site facts the engine uses are the LOWERED run's (`RunLow`), each
 -- `RunWF`'s at the image state the lift is of.
 open import Once.Adequacy.ArchCorrectness.FlatCore.RunWF o FS slot-size word-eq
-  hiding (slot-read-written; load-indirect-target-wf; heap-load-written; out-nz-output-word; store-nonptr-absurd; branch-tag-scrutinee-wf; store-indirect-inbounds; entry-empty; entry-link; entry-ret; ret-site-owes; ret-budget-matches; run-link-nothing; frame-op-absurd; slot-read-in-frame; free-gate; run-ptr-bounds; emitted-call-fn-resolves; call-site-shape; step-ok; load-at-target-ptr; heap-load-at-written; store-at-target-ptr; store-at-in-block; store-at-inbounds; addr-at-target-ptr; addr-at-in-block; addr-at-inbounds)
+  hiding (slot-read-written; out-nz-output-word; branch-tag-scrutinee-wf; entry-empty; entry-link; entry-ret; ret-site-owes; ret-budget-matches; run-link-nothing; frame-op-absurd; slot-read-in-frame; free-gate; run-ptr-bounds; emitted-call-fn-resolves; call-site-shape; step-ok; load-at-target-ptr; heap-load-at-written; store-at-target-ptr; store-at-in-block; store-at-inbounds; addr-at-target-ptr; addr-at-in-block; addr-at-inbounds)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RunLow o FS slot-size word-eq
-  using (load-at-target-ptr; heap-load-at-written; load-at-gate; store-at-gate; stack-load-at-written; addr-at-not-stack; store-at-target-ptr; store-at-in-block; store-at-inbounds; addr-at-target-ptr; addr-at-in-block; addr-at-inbounds; slot-read-written; load-indirect-target-wf; heap-load-written; out-nz-output-word; store-nonptr-absurd; branch-tag-scrutinee-wf; store-indirect-inbounds; entry-empty; entry-link; entry-ret; ret-site-owes; ret-budget-matches; run-link-nothing; frame-op-absurd; slot-read-in-frame; free-gate; run-ptr-bounds; emitted-call-fn-resolves; call-site-shape; step-ok; start-behind; ret-saved; code-addr-has-body; low-step-image; low-step)
+  using (load-at-target-ptr; heap-load-at-written; load-at-gate; store-at-gate; stack-load-at-written; addr-at-not-stack; store-at-target-ptr; store-at-in-block; store-at-inbounds; addr-at-target-ptr; addr-at-in-block; addr-at-inbounds; slot-read-written; out-nz-output-word; branch-tag-scrutinee-wf; entry-empty; entry-link; entry-ret; ret-site-owes; ret-budget-matches; run-link-nothing; frame-op-absurd; slot-read-in-frame; free-gate; run-ptr-bounds; emitted-call-fn-resolves; call-site-shape; step-ok; start-behind; ret-saved; code-addr-has-body; low-step-image; low-step)
   renaming (RunLow to RunAt)
 open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
 open FlatEventTrace {FS} using (flat-events; flat-events-step; flat-events-fetch; event-of; flat-ctrls; flat-ctrls-step; flat-ctrls-fetch; ctrl-of)
@@ -225,10 +225,8 @@ module Dispatch (sup : Supply) where
   ctrl-le : ∀ i → ctrl-of i ≤ blk-len i
   ctrl-le mov-to-output = z≤n
   ctrl-le mov-to-input = z≤n
-  ctrl-le load-indirect = z≤n
   ctrl-le (load-from-slot _) = z≤n
   ctrl-le (store-at-slot _) = z≤n
-  ctrl-le store-indirect = z≤n
   ctrl-le (lea-slot _) = z≤n
   ctrl-le (restore-input _) = z≤n
   ctrl-le (instr-free-heap _) = z≤n
@@ -813,14 +811,6 @@ module Dispatch (sup : Supply) where
   -- in-bounds witnesses; a WRITTEN cell is the PROVEN block-step, and an EMPTY
   -- cell is unreachable: reading one faults, and the run never faults
   -- (`RunWF.heap-load-written`, plan 0.123 A.4 step 4).
-  load-indirect-step : ∀ {hv : HeapView} n → EventsIH n → ∀ (ev : RT.EvExtractor) (env : RT.ArithEnv)
-                         prog fs s → CompiledCorr hv prog fs s → Budget hv prog fs → FlatInv ev env prog fs → halted (floc fs) ≡ false
-                     → fetch prog (fpc fs) ≡ just load-indirect
-                     → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
-                           (event-of load-indirect fs ▹ flat-events n prog (flat-exec-instr load-indirect prog fs)) (ctrl-of load-indirect + flat-ctrls n prog (flat-exec-instr load-indirect prog fs)) M)
-  load-indirect-step {hv} n IH ev env prog fs s cc bg wf h ftq =
-    -- retired (plan 0.123): no emitted image holds it
-    ⊥-elim (frame-op-absurd prog fs load-indirect (inv-run wf) ftq (λ _ ()))
 
   -- MEMORY load-indirect-suc: as load-indirect but the SECOND cell (sucHL hl).
 
@@ -885,14 +875,6 @@ module Dispatch (sup : Supply) where
   -- MEMORY store-indirect: case the Output-target pointer. A live dynamic pointer ⇒ the
   -- PROVEN block-step-store-indirect (HDom from dom-sized ∘ store-indirect-inbounds; the writeLoc↔heap
   -- guard from store-indirect-guard) ⇒ ccc-step-bs. Bad shapes ⇒ store-indirect-bad.
-  store-indirect-step : ∀ {hv : HeapView} n → EventsIH n → ∀ (ev : RT.EvExtractor) (env : RT.ArithEnv)
-                          prog fs s → CompiledCorr hv prog fs s → Budget hv prog fs → FlatInv ev env prog fs → halted (floc fs) ≡ false
-                      → fetch prog (fpc fs) ≡ just store-indirect
-                      → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
-                            (event-of store-indirect fs ▹ flat-events n prog (flat-exec-instr store-indirect prog fs)) (ctrl-of store-indirect + flat-ctrls n prog (flat-exec-instr store-indirect prog fs)) M)
-  store-indirect-step {hv} n IH ev env prog fs s cc bg wf h ftq =
-    -- retired (plan 0.123): no emitted image holds it
-    ⊥-elim (frame-op-absurd prog fs store-indirect (inv-run wf) ftq (λ _ ()))
 
   -- MEMORY store-indirect-suc: as store-indirect but the SECOND cell (sucHL hl).
 
@@ -1161,8 +1143,6 @@ module Dispatch (sup : Supply) where
     events-running-fetch {hv} n ev env prog fs s mov-to-output          cc bg wf h ftq = ccc-step-bs n (events-agree n) ev env prog fs s mov-to-output          (bs-mov-to-output bss          prog fs s cc h ftq) (λ _ → bg-str _ bg ftq refl refl refl) wf ftq h refl tt tt h
     events-running-fetch {hv} n ev env prog fs s mov-to-input           cc bg wf h ftq = ccc-step-bs n (events-agree n) ev env prog fs s mov-to-input           (bs-mov-to-input bss           prog fs s cc h ftq) (λ _ → bg-str _ bg ftq refl refl refl) wf ftq h refl tt tt h
     events-running-fetch {hv} n ev env prog fs s (instr-reg-op out-nz) cc bg wf h ftq = out-nz-step n (events-agree n) ev env prog fs s cc bg wf h ftq
-    events-running-fetch {hv} n ev env prog fs s load-indirect cc bg wf h ftq = load-indirect-step n (events-agree n) ev env prog fs s cc bg wf h ftq
-    events-running-fetch {hv} n ev env prog fs s store-indirect cc bg wf h ftq = store-indirect-step n (events-agree n) ev env prog fs s cc bg wf h ftq
     events-running-fetch {hv} n ev env prog fs s (load-from-slot slot) cc bg wf h ftq = load-from-slot-step n (events-agree n) ev env prog fs s slot cc bg wf h ftq
     events-running-fetch {hv} n ev env prog fs s (store-at-slot slot) cc bg wf h ftq =
       ccc-step-bs {hv} n (events-agree n) ev env prog fs s (store-at-slot slot)

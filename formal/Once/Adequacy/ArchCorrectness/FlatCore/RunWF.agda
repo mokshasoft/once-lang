@@ -497,10 +497,8 @@ pcView (instr-room _)                    ()
 pcView (lea-slot k)                         _ = pv-suc tt tt (λ _ fs → slot-adv (lea-slot k) fs)
 pcView mov-to-output                          _ = pv-suc tt tt (λ _ _ → inj₁ refl)
 pcView mov-to-input                           _ = pv-suc tt tt (λ _ _ → inj₁ refl)
-pcView load-indirect                          ()
 pcView (load-from-slot k)                   _ = pv-suc tt tt (λ _ fs → slot-adv (load-from-slot k) fs)
 pcView (store-at-slot k)                    _ = pv-suc tt tt (λ _ fs → slot-adv (store-at-slot k) fs)
-pcView store-indirect                         ()
 pcView (restore-input k)                    _ = pv-suc tt tt (λ _ fs → slot-adv (restore-input k) fs)
 pcView instr-call-closure                     _ = pv-call refl
 pcView (instr-sigop _)                        _ = pv-suc tt tt (λ _ _ → inj₁ refl)
@@ -975,14 +973,10 @@ ptr-bounds-step mov-to-output prog fs r ftq ff wfS wf =
   flat-ptr-bounds mov-to-output prog fs ff (λ { _ () }) wfS wf
 ptr-bounds-step mov-to-input prog fs r ftq ff wfS wf =
   flat-ptr-bounds mov-to-input prog fs ff (λ { _ () }) wfS wf
-ptr-bounds-step load-indirect prog fs r ftq ff wfS wf =
-  flat-ptr-bounds load-indirect prog fs ff (λ { _ () }) wfS wf
 ptr-bounds-step (load-from-slot k) prog fs r ftq ff wfS wf =
   flat-ptr-bounds (load-from-slot k) prog fs ff (λ { _ () }) wfS wf
 ptr-bounds-step (store-at-slot k) prog fs r ftq ff wfS wf =
   flat-ptr-bounds (store-at-slot k) prog fs ff (λ { _ () }) wfS wf
-ptr-bounds-step store-indirect prog fs r ftq ff wfS wf =
-  flat-ptr-bounds store-indirect prog fs ff (λ { _ () }) wfS wf
 ptr-bounds-step (lea-slot k) prog fs r ftq ff wfS wf =
   flat-ptr-bounds (lea-slot k) prog fs ff (λ { _ () }) wfS wf
 ptr-bounds-step (restore-input k) prog fs r ftq ff wfS wf =
@@ -1096,37 +1090,12 @@ private
           → Σ (ValueLocation FS) (λ loc → readReg (regs (floc fs)) Input1 ≡ SV-Ptr loc)
   in1-ptr fs fault ft ok = ptr-of fault (readReg (regs (floc fs)) Input1) ft ok
 
-load-indirect-target-ptr : ∀ prog (fs : FlatState) → RunAt prog fs → halted (floc fs) ≡ false
-                         → fetch prog (fpc fs) ≡ just load-indirect
-                         → Σ (ValueLocation FS) (λ loc →
-                             readReg (regs (floc fs)) Input1 ≡ SV-Ptr loc)
-load-indirect-target-ptr prog fs r h ftq =
-  in1-ptr fs (λ ml → LocState.faulted (exec-load-via-resolved Output ml (floc fs))) refl
-          (step-ok prog fs load-indirect r h ftq)
-
 
 -- Plan 0.123 A.4 step 4, by D367's route: a load through `Input1` never reads
 -- an unwritten HEAP cell. Reading one faults (`exec-load-with-value … nothing`),
 -- and the run never faults (`step-ok`). So nothing reads a cell before it is
 -- written, and the emitted code needs no discipline of its own for it (the
 -- slot twin is `slot-read-written` below).
-heap-load-written : ∀ prog (fs : FlatState) (hl : HeapLocation) → RunAt prog fs
-                  → halted (floc fs) ≡ false → fetch prog (fpc fs) ≡ just load-indirect
-                  → readReg (regs (floc fs)) Input1 ≡ SV-Ptr (AtDynamic hl)
-                  → heapMem (floc fs) hl ≡ nothing → ⊥
-heap-load-written prog fs hl r h ftq i-eq empty =
-  true≢false (at (λ mv → LocState.faulted (exec-load-with-value Output mv (floc fs))) empty
-                 (at (λ v → LocState.faulted (exec-load-via-resolved Output (sv-as-loc v) (floc fs))) i-eq
-                     (step-ok prog fs load-indirect r h ftq)))
-
-
-store-indirect-target-ptr : ∀ prog (fs : FlatState) → RunAt prog fs → halted (floc fs) ≡ false
-                          → fetch prog (fpc fs) ≡ just store-indirect
-                          → Σ (ValueLocation FS) (λ loc →
-                              readReg (regs (floc fs)) Input1 ≡ SV-Ptr loc)
-store-indirect-target-ptr prog fs r h ftq =
-  in1-ptr fs (λ ml → LocState.faulted (exec-store-via-resolved ml (readReg (regs (floc fs)) Output) (floc fs))) refl
-          (step-ok prog fs store-indirect r h ftq)
 
 
 -- plan 0.123 B.4 α: THE OFFSET FORMS' SITES, by the same route. A load at an
@@ -1326,15 +1295,6 @@ out-nz-output-word prog fs r h ftq = go (readReg (regs (floc fs)) Output) refl
     go (SV-Code _)           e = ⊥-elim (true≢false (at (λ v → LocState.faulted (floc (do-nz v fs))) e ok))
 
 -- the non-pointer routes of a store site are absurd
-store-nonptr-absurd : ∀ prog (fs : FlatState) {v : StoredValue FS} → RunAt prog fs
-                    → halted (floc fs) ≡ false
-                    → fetch prog (fpc fs) ≡ just store-indirect
-                    → readReg (regs (floc fs)) Input1 ≡ v
-                    → (∀ (loc : ValueLocation FS) → v ≡ SV-Ptr loc → ⊥)
-                    → ⊥
-store-nonptr-absurd prog fs r h ftq i-eq nptr =
-  nptr (proj₁ wits) (trans (sym i-eq) (proj₂ wits))
-  where wits = store-indirect-target-ptr prog fs r h ftq
 
 
 -- THE BRANCH SCRUTINEE (D073, D367): at an emitted `c-branch-tag-zero` site
@@ -1400,27 +1360,10 @@ branch-tag-scrutinee-wf prog fs m r h ftq = go-in1 (readReg (regs (floc fs)) Inp
 -- THE FOUR IN-BOUNDS FACTS THE BLOCK-STEPS CONSUME, now read off the
 -- invariant (the store pair was residual until 2026-08-01; the load pair
 -- combines the `-target-ptr` residual's pointer shape with the theorem).
-store-indirect-inbounds : ∀ prog (fs : FlatState) (hl : HeapLocation) → RunAt prog fs
-                        → fetch prog (fpc fs) ≡ just store-indirect
-                        → readReg (regs (floc fs)) Input1 ≡ SV-Ptr (AtDynamic hl)
-                        → heap-offset hl < block-size (falloc fs) (ref-id (heap-ref hl))
-store-indirect-inbounds prog fs hl r ftq eq =
-  ptr-bounds-cell fs Input1 hl (run-ptr-bounds prog fs r) eq
 
 -- plan 0.123 B.4 α: the four fixed-offset forms are retired (out of both
 -- fences), so an emitted program never fetches one — and `PtrB` no longer says
 -- anything about the next cell.
-
-load-indirect-target-wf : ∀ prog (fs : FlatState) → RunAt prog fs → halted (floc fs) ≡ false
-                        → fetch prog (fpc fs) ≡ just load-indirect
-                        → Σ (ValueLocation FS) (λ loc →
-                            (readReg (regs (floc fs)) Input1 ≡ SV-Ptr loc)
-                            × (∀ hl → loc ≡ AtDynamic hl
-                               → heap-offset hl < block-size (falloc fs) (ref-id (heap-ref hl))))
-load-indirect-target-wf prog fs r h ftq with load-indirect-target-ptr prog fs r h ftq
-... | loc , eq = loc , eq ,
-  λ hl leq → ptr-bounds-cell fs Input1 hl (run-ptr-bounds prog fs r)
-               (trans eq (cong SV-Ptr leq))
 
 
 ------------------------------------------------------------------------

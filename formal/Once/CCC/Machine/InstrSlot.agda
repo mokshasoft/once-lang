@@ -33,8 +33,6 @@ slot-of (restore-input k)   = just k
 -- slot — the machine's slot gate does not apply to them)
 slot-of mov-to-output          = nothing
 slot-of mov-to-input           = nothing
-slot-of load-indirect          = nothing
-slot-of store-indirect         = nothing
 slot-of instr-call-closure     = nothing
 slot-of (instr-sigop _)        = nothing
 slot-of (instr-load-const _ _) = nothing

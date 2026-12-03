@@ -64,10 +64,8 @@ private
 slots-ea : ∀ (i : AbstractInstr) s (a : AllocState {FS}) → frame-slots (proj₂ (exec-abstract i s a)) ≡ frame-slots a
 slots-ea mov-to-output s a = refl
 slots-ea mov-to-input s a = refl
-slots-ea load-indirect s a = refl
 slots-ea (load-from-slot k) s a = lfs-slots (LocState.stackMem s (AllocState.current-frame a) k) s a
 slots-ea (store-at-slot k) s a = refl
-slots-ea store-indirect s a = refl
 slots-ea (lea-slot k) s a = refl
 slots-ea (restore-input k) s a = ri-slots (LocState.stackMem s (AllocState.current-frame a) k) s a
 slots-ea instr-call-closure s a = refl
@@ -148,10 +146,8 @@ opView (instr-ctrl (c-call-fn _))         = ov-none refl
 opView (instr-ctrl c-leave)               = ov-none refl
 opView mov-to-output            = ov-none refl
 opView mov-to-input             = ov-none refl
-opView load-indirect            = ov-none refl
 opView (load-from-slot _)       = ov-none refl
 opView (store-at-slot _)        = ov-none refl
-opView store-indirect           = ov-none refl
 opView (lea-slot _)             = ov-none refl
 opView (restore-input _)        = ov-none refl
 opView instr-call-closure       = ov-none refl
@@ -355,10 +351,8 @@ module Steps (prog : AbstractTrace) (S : Seg prog) where
   step : ∀ i fs → Inv prog fs → fetch prog (fpc fs) ≡ just i → Good prog (flat-exec-instr i prog fs)
   step mov-to-output            fs I fe = straight mov-to-output fs I fe refl refl
   step mov-to-input             fs I fe = straight mov-to-input fs I fe refl refl
-  step load-indirect            fs I fe = straight load-indirect fs I fe refl refl
   step (load-from-slot k)       fs I fe = straight (load-from-slot k) fs I fe refl refl
   step (store-at-slot k)        fs I fe = straight (store-at-slot k) fs I fe refl refl
-  step store-indirect           fs I fe = straight store-indirect fs I fe refl refl
   step (lea-slot k)             fs I fe = straight (lea-slot k) fs I fe refl refl
   step (restore-input k)        fs I fe = straight (restore-input k) fs I fe refl refl
   step instr-call-closure       fs I fe = call-clo fs I fe

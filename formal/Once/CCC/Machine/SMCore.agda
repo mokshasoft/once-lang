@@ -1228,12 +1228,10 @@ data AbstractInstr : Set where
   -- served was reverted, and `ir-to-trace` never emitted them.)
 
   -- Memory load operations (slot-level, not physical address arithmetic)
-  load-indirect      : AbstractInstr              -- Output := *Input1
   load-from-slot     : Slot → AbstractInstr       -- Output := stack[slot]
 
   -- Memory store operations
   store-at-slot      : Slot → AbstractInstr       -- stack[slot] := Output
-  store-indirect     : AbstractInstr              -- *Input1 := Output
 
   -- Address computation
   lea-slot           : Slot → AbstractInstr       -- Output := &stack[slot]
@@ -2178,8 +2176,6 @@ module AbstractExec {FS : FrameSemantics} where
   -- a pointer. sv-as-loc returns the address or `nothing`.
   -- Plan 0.27: `with`-free (routes through exec-load-via-resolved) so a
   -- `sv-as-loc … ≡ just loc` hypothesis reduces the result transparently.
-  exec-abstract load-indirect s alloc =
-    exec-load-via-resolved Output (sv-as-loc (readReg (regs s) Input1)) s , alloc
 
   -- load-from-slot: Output := stack[frame, slot]
   exec-abstract (load-from-slot slot) s alloc =
@@ -2192,9 +2188,6 @@ module AbstractExec {FS : FrameSemantics} where
   -- store-indirect: *Input1 := Output.
   -- Plan 0.13.2: Input1 holds StoredValue; only succeeds when it's
   -- a pointer.  Plan 0.27: `with`-free (exec-store-via-resolved).
-  exec-abstract store-indirect s alloc =
-    exec-store-via-resolved (sv-as-loc (readReg (regs s) Input1))
-                            (readReg (regs s) Output) s , alloc
 
   -- lea-slot: Output := &stack[frame, slot].
   -- Plan 0.13.2: Output gets a `SV-Ptr` to the slot's address.

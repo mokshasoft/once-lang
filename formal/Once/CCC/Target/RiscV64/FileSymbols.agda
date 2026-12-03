@@ -91,10 +91,8 @@ defs-step : ∀ (i : AbstractInstr) (r : Program)
           → label-defs (compile-abstract i ++ r) ≡ instr-defs i ++ label-defs r
 defs-step mov-to-output r = refl
 defs-step mov-to-input r = refl
-defs-step load-indirect r = refl
 defs-step (load-from-slot s) r = refl
 defs-step (store-at-slot s) r = refl
-defs-step store-indirect r = refl
 defs-step (lea-slot s) r = refl
 defs-step (restore-input s) r = refl
 defs-step (instr-free-heap k) r = refl
@@ -126,10 +124,8 @@ refs-step : ∀ (i : AbstractInstr) (r : Program)
           → refs (compile-abstract i ++ r) ≡ instr-refs i ++ refs r
 refs-step mov-to-output r = refl
 refs-step mov-to-input r = refl
-refs-step load-indirect r = refl
 refs-step (load-from-slot s) r = refl
 refs-step (store-at-slot s) r = refl
-refs-step store-indirect r = refl
 refs-step (lea-slot s) r = refl
 refs-step (restore-input s) r = refl
 refs-step (instr-free-heap k) r = refl

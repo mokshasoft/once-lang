@@ -46,10 +46,8 @@ data SizeV : AbstractInstr → Set where
 size-view : ∀ i → SizeV i
 size-view mov-to-output                      = szv-none refl
 size-view mov-to-input                       = szv-none refl
-size-view load-indirect                      = szv-none refl
 size-view (load-from-slot x)                 = szv-none refl
 size-view (store-at-slot x)                  = szv-none refl
-size-view store-indirect                     = szv-none refl
 size-view (lea-slot x)                       = szv-none refl
 size-view (restore-input x)                  = szv-none refl
 size-view instr-call-closure                 = szv-none refl

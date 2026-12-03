@@ -50,7 +50,7 @@ module IntW = OnceWord.Width 32
 
 -- Import AbstractInstr from SMCore
 open import Once.CCC.Machine.SMCore
-  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; mov-to-output; mov-to-input; load-indirect; load-from-slot; store-at-slot; store-indirect; lea-slot; restore-input; instr-alloc-heap; instr-call-closure; instr-sigop; instr-load-const; instr-load-code-addr; instr-save-closure-reg; instr-load-tag-lit; instr-reg-op; instr-free-heap; instr-room; load-at; store-at; addr-at; load-rec; store-rec; instr-ctrl; out-nz; c-label; c-jmp; c-branch-tag-zero; c-ret; c-entry; c-call-fn; c-start; c-leave)
+  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; mov-to-output; mov-to-input; load-from-slot; store-at-slot; lea-slot; restore-input; instr-alloc-heap; instr-call-closure; instr-sigop; instr-load-const; instr-load-code-addr; instr-save-closure-reg; instr-load-tag-lit; instr-reg-op; instr-free-heap; instr-room; load-at; store-at; addr-at; load-rec; store-rec; instr-ctrl; out-nz; c-label; c-jmp; c-branch-tag-zero; c-ret; c-entry; c-call-fn; c-start; c-leave)
 open import Once.CCC.Machine.Locations using (Slot)
 
 ------------------------------------------------------------------------
@@ -200,8 +200,6 @@ compile-abstract mov-to-input =
 
 -- load-indirect: Output := *Input1
 -- x86-32: mov eax, [ecx]
-compile-abstract load-indirect =
-  mov (reg eax) (mem (base ecx)) ∷ []
 
 -- load-indirect-suc: Output := *(sucLoc Input1)
 -- x86-32: mov eax, [ecx + 4]
@@ -218,8 +216,6 @@ compile-abstract (store-at-slot n) =
 
 -- store-indirect: *Input1 := Output
 -- x86-32: mov [ecx], eax
-compile-abstract store-indirect =
-  mov (mem (base ecx)) (reg eax) ∷ []
 
 -- store-indirect-suc: *(sucLoc Input1) := Output
 -- x86-32: mov [ecx + 4], eax

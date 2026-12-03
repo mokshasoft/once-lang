@@ -126,8 +126,6 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
   dispatch R (instr-ctrl (c-ret b)) f em ns nr h nf wf cw = kept R _ f refl h (S.step-ret C P Sz R b f)
   dispatch R (instr-ctrl c-leave) f em ns nr h nf wf cw = kept R _ f refl h (S.step-leave C P Sz R f)
   -- the instructions an image holds none of
-  dispatch R load-indirect f () ns nr h nf wf cw
-  dispatch R store-indirect f () ns nr h nf wf cw
   dispatch R (instr-room _) f () ns nr h nf wf cw
   dispatch R (load-rec k) f em ns nr h nf wf cw = ⊥-elim (proj₁ nr k refl)
   dispatch R (store-rec k) f em ns nr h nf wf cw = ⊥-elim (proj₂ nr k refl)

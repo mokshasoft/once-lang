@@ -529,18 +529,16 @@ module CheckK {FS : FrameSemantics} where
 ------------------------------------------------------------------------
 open import Once.CCC.Machine.FrameFree using (ImageI)
 open import Once.CCC.Machine.SMCore
-  using ( mov-to-output; mov-to-input; load-indirect; load-from-slot; store-at-slot
-        ; store-indirect; lea-slot; restore-input; instr-call-closure; instr-sigop; instr-load-const; instr-load-code-addr
+  using ( mov-to-output; mov-to-input; load-from-slot; store-at-slot
+        ; lea-slot; restore-input; instr-call-closure; instr-sigop; instr-load-const; instr-load-code-addr
         ; instr-save-closure-reg; instr-load-tag-lit; instr-alloc-heap; instr-reg-op; instr-ctrl; instr-free-heap
         ; load-at; store-at; addr-at )
 
 imageI-noroom : ∀ (i : AbstractInstr) → ImageI i → room? i ≡ false
 imageI-noroom mov-to-output            _ = refl
 imageI-noroom mov-to-input             _ = refl
-imageI-noroom load-indirect            _ = refl
 imageI-noroom (load-from-slot _)       _ = refl
 imageI-noroom (store-at-slot _)        _ = refl
-imageI-noroom store-indirect           _ = refl
 imageI-noroom (lea-slot _)             _ = refl
 imageI-noroom (restore-input _)        _ = refl
 imageI-noroom instr-call-closure       _ = refl
@@ -640,10 +638,8 @@ module NeedFacts {FS : FrameSemantics} where
   call-boundary (instr-ctrl c-leave)               ()
   call-boundary mov-to-output            ()
   call-boundary mov-to-input             ()
-  call-boundary load-indirect            ()
   call-boundary (load-from-slot _)       ()
   call-boundary (store-at-slot _)        ()
-  call-boundary store-indirect           ()
   call-boundary (lea-slot _)             ()
   call-boundary (restore-input _)        ()
   call-boundary (instr-sigop _)          ()

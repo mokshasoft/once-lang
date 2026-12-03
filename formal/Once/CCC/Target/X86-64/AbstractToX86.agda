@@ -118,8 +118,6 @@ compile-abstract mov-to-input =
 
 -- load-indirect: Output := *Input1
 -- x86: mov rax, [rdi]
-compile-abstract load-indirect =
-  mov (reg rax) (mem (base rdi)) ∷ []
 
 -- load-indirect-suc: Output := *(sucLoc Input1)
 -- x86: mov rax, [rdi + 8]
@@ -140,8 +138,6 @@ compile-abstract (store-at-slot n) =
 
 -- store-indirect: *Input1 := Output
 -- x86: mov [rdi], rax
-compile-abstract store-indirect =
-  mov (mem (base rdi)) (reg rax) ∷ []
 
 -- store-indirect-suc: *(sucLoc Input1) := Output
 -- x86: mov [rdi + 8], rax

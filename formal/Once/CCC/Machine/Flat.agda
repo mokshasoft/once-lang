@@ -364,10 +364,8 @@ module FlatMachine {FS : FrameSemantics} where
   thunk-of?-sound (lea-slot _)                           _ ()
   thunk-of?-sound mov-to-output                          _ ()
   thunk-of?-sound mov-to-input                           _ ()
-  thunk-of?-sound load-indirect                          _ ()
   thunk-of?-sound (load-from-slot _)                     _ ()
   thunk-of?-sound (store-at-slot _)                      _ ()
-  thunk-of?-sound store-indirect                         _ ()
   thunk-of?-sound (restore-input _)                      _ ()
   thunk-of?-sound instr-call-closure                     _ ()
   thunk-of?-sound (instr-sigop _)                        _ ()
@@ -396,10 +394,8 @@ module FlatMachine {FS : FrameSemantics} where
   entry-of?-sound (lea-slot _)                           _ ()
   entry-of?-sound mov-to-output                          _ ()
   entry-of?-sound mov-to-input                           _ ()
-  entry-of?-sound load-indirect                          _ ()
   entry-of?-sound (load-from-slot _)                     _ ()
   entry-of?-sound (store-at-slot _)                      _ ()
-  entry-of?-sound store-indirect                         _ ()
   entry-of?-sound (restore-input _)                      _ ()
   entry-of?-sound instr-call-closure                     _ ()
   entry-of?-sound (instr-sigop _)                        _ ()
@@ -482,10 +478,8 @@ module FlatMachine {FS : FrameSemantics} where
   label-of?-sound (lea-slot _)                           _ ()
   label-of?-sound mov-to-output                          _ ()
   label-of?-sound mov-to-input                           _ ()
-  label-of?-sound load-indirect                          _ ()
   label-of?-sound (load-from-slot _)                     _ ()
   label-of?-sound (store-at-slot _)                      _ ()
-  label-of?-sound store-indirect                         _ ()
   label-of?-sound (restore-input _)                      _ ()
   label-of?-sound instr-call-closure                     _ ()
   label-of?-sound (instr-sigop _)                        _ ()
@@ -1420,10 +1414,8 @@ module FlatMachine {FS : FrameSemantics} where
     → Shifted d (flat-exec-instr i (t₁ ++ t₂) fs) (flat-exec-instr i t₂ fs')
   shifted-instr d mov-to-output                          t₁ t₂ fs fs' _  _  sh = shifted-straight d mov-to-output fs fs' sh
   shifted-instr d mov-to-input                           t₁ t₂ fs fs' _  _  sh = shifted-straight d mov-to-input fs fs' sh
-  shifted-instr d load-indirect                          t₁ t₂ fs fs' _  _  sh = shifted-straight d load-indirect fs fs' sh
   shifted-instr d (load-from-slot k)                     t₁ t₂ fs fs' _  _  sh = shifted-straight d (load-from-slot k) fs fs' sh
   shifted-instr d (store-at-slot k)                      t₁ t₂ fs fs' _  _  sh = shifted-straight d (store-at-slot k) fs fs' sh
-  shifted-instr d store-indirect                         t₁ t₂ fs fs' _  _  sh = shifted-straight d store-indirect fs fs' sh
   shifted-instr d (lea-slot k)                           t₁ t₂ fs fs' _  _  sh = shifted-straight d (lea-slot k) fs fs' sh
   shifted-instr d (restore-input k)                      t₁ t₂ fs fs' _  _  sh = shifted-straight d (restore-input k) fs fs' sh
   shifted-instr d (instr-sigop k)                        t₁ t₂ fs fs' _  _  sh = shifted-straight d (instr-sigop k) fs fs' sh
@@ -1464,10 +1456,8 @@ module FlatMachine {FS : FrameSemantics} where
     → ProgFree i → flat-exec-instr i t fs ≡ flat-exec-instr i t' fs
   flat-exec-instr-prog-irrelevant mov-to-output                          t t' fs _  = refl
   flat-exec-instr-prog-irrelevant mov-to-input                           t t' fs _  = refl
-  flat-exec-instr-prog-irrelevant load-indirect                          t t' fs _  = refl
   flat-exec-instr-prog-irrelevant (load-from-slot _)                     t t' fs _  = refl
   flat-exec-instr-prog-irrelevant (store-at-slot _)                      t t' fs _  = refl
-  flat-exec-instr-prog-irrelevant store-indirect                         t t' fs _  = refl
   flat-exec-instr-prog-irrelevant (lea-slot _)                           t t' fs _  = refl
   flat-exec-instr-prog-irrelevant (restore-input _)                      t t' fs _  = refl
   flat-exec-instr-prog-irrelevant (instr-sigop _)                        t t' fs _  = refl
@@ -1545,10 +1535,8 @@ module FlatMachine {FS : FrameSemantics} where
     → flat-exec-instr i (t₁ ++ t₂) fs ≡ flat-exec-instr i t₁ fs
   flat-exec-instr-prefix mov-to-output              t₁ t₂ fs _  _  = refl
   flat-exec-instr-prefix mov-to-input               t₁ t₂ fs _  _  = refl
-  flat-exec-instr-prefix load-indirect              t₁ t₂ fs _  _  = refl
   flat-exec-instr-prefix (load-from-slot _)         t₁ t₂ fs _  _  = refl
   flat-exec-instr-prefix (store-at-slot _)          t₁ t₂ fs _  _  = refl
-  flat-exec-instr-prefix store-indirect             t₁ t₂ fs _  _  = refl
   flat-exec-instr-prefix (lea-slot _)               t₁ t₂ fs _  _  = refl
   flat-exec-instr-prefix (restore-input _)          t₁ t₂ fs _  _  = refl
   flat-exec-instr-prefix (instr-sigop _)            t₁ t₂ fs _  _  = refl
@@ -1666,8 +1654,6 @@ module FlatMachine {FS : FrameSemantics} where
   flinkView instr-call-closure                     = fv-call refl
   flinkView mov-to-output                          = fv-pres (λ _ _ → refl)
   flinkView mov-to-input                           = fv-pres (λ _ _ → refl)
-  flinkView load-indirect                          = fv-pres (λ _ _ → refl)
-  flinkView store-indirect                         = fv-pres (λ _ _ → refl)
   flinkView instr-save-closure-reg                 = fv-pres (λ _ _ → refl)
   flinkView (load-from-slot k)                     = fv-pres (λ _ fs → flink-straight (load-from-slot k) fs)
   flinkView (store-at-slot k)                      = fv-pres (λ _ fs → flink-straight (store-at-slot k) fs)
@@ -1697,8 +1683,6 @@ module FlatMachine {FS : FrameSemantics} where
   slot-straight (restore-input _) prog fs refl = refl
   slot-straight mov-to-output prog fs ()
   slot-straight mov-to-input prog fs ()
-  slot-straight load-indirect prog fs ()
-  slot-straight store-indirect prog fs ()
   slot-straight instr-call-closure prog fs ()
   slot-straight (instr-sigop _) prog fs ()
   slot-straight (instr-load-const _ _) prog fs ()

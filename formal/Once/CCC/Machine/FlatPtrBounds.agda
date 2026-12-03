@@ -443,17 +443,12 @@ pb-abstract mov-to-output ls alloc ff am wfS wf =
   pb-write-reg _ ls Output (readReg (regs ls) Input1) (pb-regs wf Input1) wf
 pb-abstract mov-to-input ls alloc ff am wfS wf =
   pb-write-reg _ ls Input1 (readReg (regs ls) Output) (pb-regs wf Output) wf
-pb-abstract load-indirect ls alloc ff am wfS wf =
-  pb-load-resolved _ ls Output (sv-as-loc (readReg (regs ls) Input1)) wf
 pb-abstract (load-from-slot slot) ls alloc ff am wfS wf =
   pb-from-slot ls alloc (readLoc ls (AtStack (current-frame alloc) slot))
                (pb-read-loc _ ls wf (AtStack (current-frame alloc) slot)) wf
 pb-abstract (store-at-slot slot) ls alloc ff am wfS wf =
   pb-write-mem _ ls (AtStack (current-frame alloc) slot)
                (readReg (regs ls) Output) (pb-regs wf Output) wf
-pb-abstract store-indirect ls alloc ff am wfS wf =
-  pb-store-resolved _ ls (sv-as-loc (readReg (regs ls) Input1))
-                    (readReg (regs ls) Output) (pb-regs wf Output) wf
 -- a stack pointer is unconstrained by this invariant
 pb-abstract (lea-slot slot) ls alloc ff am wfS wf =
   pb-write-reg _ ls Output (SV-Ptr (AtStack (current-frame alloc) slot)) tt wf
@@ -628,8 +623,6 @@ flat-ptr-bounds mov-to-output            prog fs ff am wfS wf =
   pb-abstract mov-to-output (floc fs) (falloc fs) ff am wfS wf
 flat-ptr-bounds mov-to-input             prog fs ff am wfS wf =
   pb-abstract mov-to-input (floc fs) (falloc fs) ff am wfS wf
-flat-ptr-bounds load-indirect            prog fs ff am wfS wf =
-  pb-abstract load-indirect (floc fs) (falloc fs) ff am wfS wf
 flat-ptr-bounds (load-from-slot k)       prog fs ff am wfS wf =
   straight-keeps PtrBoundsWF (load-from-slot k) fs
     (pb-abstract (load-from-slot k) (floc fs) (falloc fs) ff am wfS wf)
@@ -638,8 +631,6 @@ flat-ptr-bounds (store-at-slot k)        prog fs ff am wfS wf =
   straight-keeps PtrBoundsWF (store-at-slot k) fs
     (pb-abstract (store-at-slot k) (floc fs) (falloc fs) ff am wfS wf)
     (pb-fault (block-size (falloc fs)) (floc fs) wf)
-flat-ptr-bounds store-indirect           prog fs ff am wfS wf =
-  pb-abstract store-indirect (floc fs) (falloc fs) ff am wfS wf
 flat-ptr-bounds (lea-slot k)             prog fs ff am wfS wf =
   straight-keeps PtrBoundsWF (lea-slot k) fs
     (pb-abstract (lea-slot k) (floc fs) (falloc fs) ff am wfS wf)

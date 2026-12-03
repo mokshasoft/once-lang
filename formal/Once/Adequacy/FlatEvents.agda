@@ -47,8 +47,7 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
   using (LocState; module LocState; module AbstractExec; AbstractTrace; AbstractInstr; instr-sigop; instr-ctrl)
 open import Once.CCC.Machine.SMCore
-  using ( mov-to-output; mov-to-input; load-indirect; load-from-slot; store-at-slot; store-indirect
-        ; lea-slot; restore-input; instr-call-closure; instr-load-const; instr-load-code-addr; instr-save-closure-reg; instr-load-tag-lit
+  using ( mov-to-output; mov-to-input; load-from-slot; store-at-slot; lea-slot; restore-input; instr-call-closure; instr-load-const; instr-load-code-addr; instr-save-closure-reg; instr-load-tag-lit
         ; instr-alloc-heap; instr-reg-op; instr-free-heap; instr-room; load-at; store-at; addr-at )
 open LocState using (halted)
 open import Once.CCC.Machine.Flat
@@ -225,10 +224,8 @@ module FlatEventTrace {FS : FrameSemantics} where
   ctrl-of : AbstractInstr → ℕ
   ctrl-of mov-to-output = 0
   ctrl-of mov-to-input = 0
-  ctrl-of load-indirect = 0
   ctrl-of (load-from-slot _) = 0
   ctrl-of (store-at-slot _) = 0
-  ctrl-of store-indirect = 0
   ctrl-of (lea-slot _) = 0
   ctrl-of (restore-input _) = 0
   ctrl-of instr-call-closure = 0
@@ -251,10 +248,8 @@ module FlatEventTrace {FS : FrameSemantics} where
   ctrl-≤1 : ∀ i → ctrl-of i ≤ 1
   ctrl-≤1 mov-to-output = z≤n
   ctrl-≤1 mov-to-input = z≤n
-  ctrl-≤1 load-indirect = z≤n
   ctrl-≤1 (load-from-slot _) = z≤n
   ctrl-≤1 (store-at-slot _) = z≤n
-  ctrl-≤1 store-indirect = z≤n
   ctrl-≤1 (lea-slot _) = z≤n
   ctrl-≤1 (restore-input _) = z≤n
   ctrl-≤1 instr-call-closure = z≤n
@@ -345,10 +340,8 @@ module FlatEventTrace {FS : FrameSemantics} where
            → flog (flat-exec-instr i prog fs) ≡ flog fs ++ event-of i fs
   step-log SMC.mov-to-output prog fs = silent SMC.mov-to-output tt prog fs refl
   step-log SMC.mov-to-input prog fs = silent SMC.mov-to-input tt prog fs refl
-  step-log SMC.load-indirect prog fs = silent SMC.load-indirect tt prog fs refl
   step-log (SMC.load-from-slot slot) prog fs = silent (SMC.load-from-slot slot) tt prog fs refl
   step-log (SMC.store-at-slot slot) prog fs = silent (SMC.store-at-slot slot) tt prog fs refl
-  step-log SMC.store-indirect prog fs = silent SMC.store-indirect tt prog fs refl
   step-log (SMC.lea-slot slot) prog fs = silent (SMC.lea-slot slot) tt prog fs refl
   step-log (SMC.restore-input slot) prog fs = silent (SMC.restore-input slot) tt prog fs refl
   step-log SMC.instr-call-closure prog fs = silent SMC.instr-call-closure tt prog fs refl
@@ -395,10 +388,8 @@ module FlatEventTrace {FS : FrameSemantics} where
     leave-or-free SMC.instr-save-closure-reg = inj₂ tt
     leave-or-free SMC.mov-to-output = inj₂ tt
     leave-or-free SMC.mov-to-input = inj₂ tt
-    leave-or-free SMC.load-indirect = inj₂ tt
     leave-or-free (SMC.load-from-slot _) = inj₂ tt
     leave-or-free (SMC.store-at-slot _) = inj₂ tt
-    leave-or-free SMC.store-indirect = inj₂ tt
     leave-or-free (SMC.lea-slot _) = inj₂ tt
     leave-or-free (SMC.restore-input _) = inj₂ tt
     leave-or-free (SMC.instr-sigop _) = inj₂ tt

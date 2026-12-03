@@ -122,10 +122,8 @@ shifted-instrᵍ : ∀ (d : ℕ) (i : AbstractInstr) (p p′ : AbstractTrace) (f
                → Shifted d (flat-exec-instr i p fs) (flat-exec-instr i p′ fs')
 shifted-instrᵍ d mov-to-output                          p p′ fs fs' _ sh = shifted-straight d mov-to-output fs fs' sh
 shifted-instrᵍ d mov-to-input                           p p′ fs fs' _ sh = shifted-straight d mov-to-input fs fs' sh
-shifted-instrᵍ d load-indirect                          p p′ fs fs' _ sh = shifted-straight d load-indirect fs fs' sh
 shifted-instrᵍ d (load-from-slot k)                     p p′ fs fs' _ sh = shifted-straight d (load-from-slot k) fs fs' sh
 shifted-instrᵍ d (store-at-slot k)                      p p′ fs fs' _ sh = shifted-straight d (store-at-slot k) fs fs' sh
-shifted-instrᵍ d store-indirect                         p p′ fs fs' _ sh = shifted-straight d store-indirect fs fs' sh
 shifted-instrᵍ d (lea-slot k)                           p p′ fs fs' _ sh = shifted-straight d (lea-slot k) fs fs' sh
 shifted-instrᵍ d (restore-input k)                      p p′ fs fs' _ sh = shifted-straight d (restore-input k) fs fs' sh
 shifted-instrᵍ d (instr-sigop k)                        p p′ fs fs' _ sh = shifted-straight d (instr-sigop k) fs fs' sh
@@ -207,10 +205,8 @@ data SiteView : AbstractInstr → Set where
 site-view : ∀ i → SiteView i
 site-view mov-to-output                      = sv-same refl
 site-view mov-to-input                       = sv-same refl
-site-view load-indirect                      = sv-same refl
 site-view (load-from-slot x)                 = sv-same refl
 site-view (store-at-slot x)                  = sv-same refl
-site-view store-indirect                     = sv-same refl
 site-view (lea-slot x)                       = sv-same refl
 site-view (restore-input x)                  = sv-same refl
 site-view instr-call-closure                 = sv-same refl
@@ -700,10 +696,8 @@ module Out (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
         → Agree d i P′ P
   agree mov-to-output                         nj nc = tt
   agree mov-to-input                          nj nc = tt
-  agree load-indirect                         nj nc = tt
   agree (load-from-slot x)                    nj nc = tt
   agree (store-at-slot x)                     nj nc = tt
-  agree store-indirect                        nj nc = tt
   agree (lea-slot x)                          nj nc = tt
   agree (restore-input x)                     nj nc = tt
   agree instr-call-closure                 nj nc = λ tg → find-entry-out (e-thunk tg) (λ k → (λ ()) , (λ ()))

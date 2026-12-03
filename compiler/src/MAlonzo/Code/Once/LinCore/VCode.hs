@@ -341,12 +341,12 @@ du_run_270 v0 v1 v2
                 (coe
                    MAlonzo.Code.Agda.Builtin.Sigma.d_fst_28
                    (coe
-                      MAlonzo.Code.Once.CCC.Machine.SMCore.d_exec'45'abstract_4032
+                      MAlonzo.Code.Once.CCC.Machine.SMCore.d_exec'45'abstract_4028
                       (coe v0) (coe v1) (coe v3) (coe v4)))
                 (coe
                    MAlonzo.Code.Agda.Builtin.Sigma.d_snd_30
                    (coe
-                      MAlonzo.Code.Once.CCC.Machine.SMCore.d_exec'45'abstract_4032
+                      MAlonzo.Code.Once.CCC.Machine.SMCore.d_exec'45'abstract_4028
                       (coe v0) (coe v1) (coe v3) (coe v4))))
              (coe
                 C_mem_262
@@ -573,7 +573,7 @@ du_bufIn_322 v0 v1 v2 v3
              (coe
                 du_run_270 (coe v0)
                 (coe
-                   MAlonzo.Code.Once.CCC.Machine.SMCore.C_store'45'at'45'slot_2414
+                   MAlonzo.Code.Once.CCC.Machine.SMCore.C_store'45'at'45'slot_2412
                    (coe v1))
                 (coe du_withO_282 (coe v4) (coe v3)))
       _ -> MAlonzo.RTE.mazUnreachableError
@@ -612,7 +612,7 @@ du_bufOut_336 v0 v1 v2 v3
                       (coe
                          du_run_270 (coe v0)
                          (coe
-                            MAlonzo.Code.Once.CCC.Machine.SMCore.C_load'45'from'45'slot_2412
+                            MAlonzo.Code.Once.CCC.Machine.SMCore.C_load'45'from'45'slot_2410
                             (coe v1))
                          (coe v3)))
                    (coe
@@ -623,7 +623,7 @@ du_bufOut_336 v0 v1 v2 v3
                          (coe
                             du_run_270 (coe v0)
                             (coe
-                               MAlonzo.Code.Once.CCC.Machine.SMCore.C_load'45'from'45'slot_2412
+                               MAlonzo.Code.Once.CCC.Machine.SMCore.C_load'45'from'45'slot_2410
                                (coe v1))
                             (coe v3)))))
                 (coe
@@ -634,7 +634,7 @@ du_bufOut_336 v0 v1 v2 v3
                       (coe
                          du_run_270 (coe v0)
                          (coe
-                            MAlonzo.Code.Once.CCC.Machine.SMCore.C_load'45'from'45'slot_2412
+                            MAlonzo.Code.Once.CCC.Machine.SMCore.C_load'45'from'45'slot_2410
                             (coe v1))
                          (coe v3)))))
 -- Once.LinCore.VCode.Step.Kind
@@ -723,7 +723,7 @@ du_argM_364 v0 v1 v2 v3
              (coe
                 du_run_270 (coe v0)
                 (coe
-                   MAlonzo.Code.Once.CCC.Machine.SMCore.C_lea'45'slot_2418
+                   MAlonzo.Code.Once.CCC.Machine.SMCore.C_lea'45'slot_2414
                    (coe (0 :: Integer)))
                 (coe v3))
       C_k'45'none_358
@@ -734,7 +734,7 @@ du_argM_364 v0 v1 v2 v3
              (coe
                 du_run_270 (coe v0)
                 (coe
-                   MAlonzo.Code.Once.CCC.Machine.SMCore.C_lea'45'slot_2418
+                   MAlonzo.Code.Once.CCC.Machine.SMCore.C_lea'45'slot_2414
                    (coe (0 :: Integer)))
                 (coe v3))
       _ -> MAlonzo.RTE.mazUnreachableError
@@ -761,7 +761,7 @@ du_ansM_380 v0 v1 v2 v3
         -> coe
              du_run_270 (coe v0)
              (coe
-                MAlonzo.Code.Once.CCC.Machine.SMCore.C_lea'45'slot_2418 (coe v2))
+                MAlonzo.Code.Once.CCC.Machine.SMCore.C_lea'45'slot_2414 (coe v2))
              (coe v3)
       C_k'45'none_358 -> coe v3
       _ -> MAlonzo.RTE.mazUnreachableError
@@ -836,7 +836,7 @@ du_opRun_414 v0 v1 v2 v3 v4
       (coe
          du_run_270 (coe v0)
          (coe
-            MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'sigop_2428
+            MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'sigop_2424
             (coe MAlonzo.Code.Once.LinCore.Core.d_sA_688 (coe v1))
             (coe MAlonzo.Code.Once.LinCore.Core.d_sB_690 (coe v1))
             (coe MAlonzo.Code.Once.LinCore.Core.d_info_692 (coe v1)))
@@ -908,7 +908,7 @@ du_nzRun_432 v0 v1 v2
                   -> coe
                        du_run_270 (coe v0)
                        (coe
-                          MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'reg'45'op_2444)
+                          MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'reg'45'op_2440)
                        (coe
                           du_withO_282
                           (coe
@@ -969,7 +969,7 @@ du_stepI_442 v0 v1 v2 v3 v4 v5
                      (coe
                         du_run_270 (coe v0)
                         (coe
-                           MAlonzo.Code.Once.CCC.Machine.SMCore.C_load'45'at_2452 (coe v8))
+                           MAlonzo.Code.Once.CCC.Machine.SMCore.C_load'45'at_2448 (coe v8))
                         (coe du_withI_280 (coe v9) (coe v5)))))
              (coe
                 (\ v9 ->
@@ -988,7 +988,7 @@ du_stepI_442 v0 v1 v2 v3 v4 v5
                              (coe
                                 du_run_270 (coe v0)
                                 (coe
-                                   MAlonzo.Code.Once.CCC.Machine.SMCore.C_store'45'at_2454 (coe v7))
+                                   MAlonzo.Code.Once.CCC.Machine.SMCore.C_store'45'at_2450 (coe v7))
                                 (coe
                                    du_withO_282 (coe v10) (coe du_withI_280 (coe v9) (coe v5))))))
                      (coe
@@ -1008,7 +1008,7 @@ du_stepI_442 v0 v1 v2 v3 v4 v5
                      (coe
                         du_run_270 (coe v0)
                         (coe
-                           MAlonzo.Code.Once.CCC.Machine.SMCore.C_addr'45'at_2456 (coe v8))
+                           MAlonzo.Code.Once.CCC.Machine.SMCore.C_addr'45'at_2452 (coe v8))
                         (coe du_withI_280 (coe v9) (coe v5)))))
              (coe
                 (\ v9 ->
@@ -1019,7 +1019,7 @@ du_stepI_442 v0 v1 v2 v3 v4 v5
              (coe
                 du_run_270 (coe v0)
                 (coe
-                   MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'alloc'45'heap_2442
+                   MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'alloc'45'heap_2438
                    (coe v7))
                 (coe v5))
       C_vfree_68 v6 v7
@@ -1032,7 +1032,7 @@ du_stepI_442 v0 v1 v2 v3 v4 v5
                      (coe
                         du_run_270 (coe v0)
                         (coe
-                           MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'free'45'heap_2448
+                           MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'free'45'heap_2444
                            (coe v7))
                         (coe du_withI_280 (coe v8) (coe v5)))))
              (coe
@@ -1048,7 +1048,7 @@ du_stepI_442 v0 v1 v2 v3 v4 v5
              (coe
                 du_run_270 (coe v0)
                 (coe
-                   MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'load'45'tag'45'lit_2440
+                   MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'load'45'tag'45'lit_2436
                    (coe v7))
                 (coe v5))
       C_vcode_84 v6 v7
@@ -1057,7 +1057,7 @@ du_stepI_442 v0 v1 v2 v3 v4 v5
              (coe
                 du_run_270 (coe v0)
                 (coe
-                   MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'load'45'code'45'addr_2436
+                   MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'load'45'code'45'addr_2432
                    (coe v7))
                 (coe v5))
       C_vop_92 v6 v7 v8
@@ -2210,7 +2210,7 @@ du_go_888 v0 v1 v2 v3 v4 v5
                                             (coe
                                                du_run_270 (coe v0)
                                                (coe
-                                                  MAlonzo.Code.Once.CCC.Machine.SMCore.C_load'45'at_2452
+                                                  MAlonzo.Code.Once.CCC.Machine.SMCore.C_load'45'at_2448
                                                   (coe v10))
                                                (coe du_withI_280 (coe v13) (coe du_m_886 (coe v4))))
                                             (coe d_stack_766 (coe v4)))
@@ -2222,7 +2222,7 @@ du_go_888 v0 v1 v2 v3 v4 v5
                                        (coe
                                           du_run_270 (coe v0)
                                           (coe
-                                             MAlonzo.Code.Once.CCC.Machine.SMCore.C_load'45'at_2452
+                                             MAlonzo.Code.Once.CCC.Machine.SMCore.C_load'45'at_2448
                                              (coe v10))
                                           (coe du_withI_280 (coe v13) (coe du_m_886 (coe v4))))))
                                (coe du_faultS_790 (coe v4))

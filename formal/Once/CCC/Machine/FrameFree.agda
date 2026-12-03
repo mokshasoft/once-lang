@@ -71,8 +71,6 @@ FrameFreeI (store-rec k)            = RecW k
 -- plan 0.123 B.4 α: the four fixed-offset forms are retired — the flat layout
 -- reads and writes at `load-at`/`store-at`/`addr-at` offsets, so no emitter
 -- produces them
-FrameFreeI load-indirect            = ⊥
-FrameFreeI store-indirect           = ⊥
 FrameFreeI (instr-ctrl (c-ret _))     = ⊥
 -- …and THE CALL joins them (D092): now that it is modelled, it pushes the
 -- caller's frame and enters one a slot down (`enter-call`), so it moves the
@@ -119,8 +117,6 @@ EmittableI (load-rec k)              = RecW k
 EmittableI (store-rec k)             = RecW k
 -- plan 0.123 B.4 α: the four fixed-offset forms are retired (no emitter
 -- produces them; the flat layout uses the offset forms)
-EmittableI load-indirect             = ⊥
-EmittableI store-indirect            = ⊥
 {-# CATCHALL #-}
 EmittableI _                         = ⊤
 
@@ -136,8 +132,6 @@ ImageI i                        = EmittableI i
 emittable-image : ∀ (i : AbstractInstr) → EmittableI i → ImageI i
 emittable-image mov-to-output e = e
 emittable-image mov-to-input e = e
-emittable-image load-indirect e = e
-emittable-image store-indirect e = e
 emittable-image instr-call-closure e = e
 emittable-image instr-save-closure-reg e = e
 emittable-image (load-from-slot _) e = e
@@ -188,10 +182,8 @@ frame-free-emittable (instr-ctrl (c-jmp _))              _ = tt
 frame-free-emittable (instr-ctrl (c-branch-tag-zero _))  _ = tt
 frame-free-emittable mov-to-output             _ = tt
 frame-free-emittable mov-to-input              _ = tt
-frame-free-emittable load-indirect             ()
 frame-free-emittable (load-from-slot _)        _ = tt
 frame-free-emittable (store-at-slot _)         _ = tt
-frame-free-emittable store-indirect            ()
 frame-free-emittable (restore-input _)         _ = tt
 frame-free-emittable instr-call-closure        _ = tt
 frame-free-emittable (instr-sigop _)           _ = tt
@@ -265,11 +257,9 @@ module _ {FS : FrameSemantics} where
     → next-slot (proj₂ (exec-abstract i s alloc)) ≡ next-slot alloc
   exec-abstract-preserves-next-slot mov-to-output            s alloc _ = refl
   exec-abstract-preserves-next-slot mov-to-input             s alloc _ = refl
-  exec-abstract-preserves-next-slot load-indirect            s alloc _ = refl
   exec-abstract-preserves-next-slot (load-from-slot k)       s alloc _ =
     load-from-slot-alloc (stackMem s (current-frame alloc) k) s alloc
   exec-abstract-preserves-next-slot (store-at-slot _)        s alloc _ = refl
-  exec-abstract-preserves-next-slot store-indirect           s alloc _ = refl
   exec-abstract-preserves-next-slot (lea-slot _)             s alloc _ = refl
   exec-abstract-preserves-next-slot (restore-input k)        s alloc _ =
     restore-input-alloc (stackMem s (current-frame alloc) k) s alloc
@@ -351,11 +341,9 @@ module _ {FS : FrameSemantics} where
       ≡ proj₁ (exec-abstract i s (record alloc { next-slot = k }))
   exec-abstract-state-nsi mov-to-output            s alloc k _ = refl
   exec-abstract-state-nsi mov-to-input             s alloc k _ = refl
-  exec-abstract-state-nsi load-indirect            s alloc k _ = refl
   exec-abstract-state-nsi (load-from-slot j)       s alloc k _ =
     load-from-slot-state (stackMem s (current-frame alloc) j) s alloc _
   exec-abstract-state-nsi (store-at-slot _)        s alloc k _ = refl
-  exec-abstract-state-nsi store-indirect           s alloc k _ = refl
   exec-abstract-state-nsi (lea-slot _)             s alloc k _ = refl
   exec-abstract-state-nsi (restore-input j)        s alloc k _ =
     restore-input-state (stackMem s (current-frame alloc) j) s alloc _
@@ -388,11 +376,9 @@ module _ {FS : FrameSemantics} where
       ≡ record (proj₂ (exec-abstract i s alloc)) { next-slot = k }
   exec-abstract-alloc-nsi mov-to-output            s alloc k _ = refl
   exec-abstract-alloc-nsi mov-to-input             s alloc k _ = refl
-  exec-abstract-alloc-nsi load-indirect            s alloc k _ = refl
   exec-abstract-alloc-nsi (load-from-slot j)       s alloc k _ =
     load-from-slot-alloc-full (stackMem s (current-frame alloc) j) s alloc k
   exec-abstract-alloc-nsi (store-at-slot _)        s alloc k _ = refl
-  exec-abstract-alloc-nsi store-indirect           s alloc k _ = refl
   exec-abstract-alloc-nsi (lea-slot _)             s alloc k _ = refl
   exec-abstract-alloc-nsi (restore-input j)        s alloc k _ =
     restore-input-alloc-full (stackMem s (current-frame alloc) j) s alloc k

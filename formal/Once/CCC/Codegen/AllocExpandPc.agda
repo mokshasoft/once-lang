@@ -84,10 +84,8 @@ module _ (C : Classes) where
   exp-view : ∀ s i → ExpView s i
   exp-view s mov-to-output              = ev-same refl
   exp-view s mov-to-input               = ev-same refl
-  exp-view s load-indirect              = ev-same refl
   exp-view s (load-from-slot x)         = ev-same refl
   exp-view s (store-at-slot x)          = ev-same refl
-  exp-view s store-indirect             = ev-same refl
   exp-view s (lea-slot x)               = ev-same refl
   exp-view s (restore-input x)          = ev-same refl
   exp-view s instr-call-closure         = ev-same refl

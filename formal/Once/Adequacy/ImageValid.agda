@@ -60,10 +60,8 @@ instr-defs-asm : ∀ (i : AbstractInstr) → All AsmSym (instr-defs i)
 instr-defs-asm (instr-ctrl c) = ctrl-defs-asm c
 instr-defs-asm mov-to-output = []
 instr-defs-asm mov-to-input = []
-instr-defs-asm load-indirect = []
 instr-defs-asm (load-from-slot s) = []
 instr-defs-asm (store-at-slot s) = []
-instr-defs-asm store-indirect = []
 instr-defs-asm (lea-slot s) = []
 instr-defs-asm (restore-input s) = []
 instr-defs-asm (instr-free-heap k) = []

@@ -260,10 +260,8 @@ module DL {FS : FrameSemantics} where
   ilab-sv (instr-ctrl c-leave) = refl
   ilab-sv mov-to-output = refl
   ilab-sv mov-to-input = refl
-  ilab-sv load-indirect = refl
   ilab-sv (load-from-slot _) = refl
   ilab-sv (store-at-slot _) = refl
-  ilab-sv store-indirect = refl
   ilab-sv (lea-slot _) = refl
   ilab-sv (restore-input _) = refl
   ilab-sv (instr-free-heap _) = refl
@@ -746,10 +744,8 @@ module Img (nm : CanonicalName) {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     refs-ok (instr-ctrl c-leave) r jin m = inj₂ (here refl) ∷ []
     refs-ok mov-to-output r jin m = []
     refs-ok mov-to-input r jin m = []
-    refs-ok load-indirect r jin m = []
     refs-ok (load-from-slot _) r jin m = []
     refs-ok (store-at-slot _) r jin m = []
-    refs-ok store-indirect r jin m = []
     refs-ok (lea-slot _) r jin m = []
     refs-ok (restore-input _) r jin m = []
     refs-ok (instr-free-heap _) r jin m = []

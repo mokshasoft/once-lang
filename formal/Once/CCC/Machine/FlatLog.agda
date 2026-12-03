@@ -110,10 +110,8 @@ module LogPres {FS : FrameSemantics} where
                     → log (proj₁ (exec-abstract i s alloc)) ≡ log s
   exec-abstract-log mov-to-output            _ s alloc = refl
   exec-abstract-log mov-to-input             _ s alloc = refl
-  exec-abstract-log load-indirect            _ s alloc = load-via-log Output (sv-as-loc (readReg (regs s) Input1)) s
   exec-abstract-log (load-from-slot slot)    _ s alloc = load-slot-log (readLoc s (AtStack (current-frame alloc) slot)) s alloc
   exec-abstract-log (store-at-slot slot)     _ s alloc = writeLoc-log s (AtStack (current-frame alloc) slot) (readReg (regs s) Output)
-  exec-abstract-log store-indirect           _ s alloc = store-via-log (sv-as-loc (readReg (regs s) Input1)) (readReg (regs s) Output) s
   exec-abstract-log (lea-slot slot)          _ s alloc = refl
   exec-abstract-log (restore-input slot)     _ s alloc = restore-log (readLoc s (AtStack (current-frame alloc) slot)) s alloc
   exec-abstract-log instr-call-closure       _ s alloc = refl
@@ -195,7 +193,6 @@ module LogPres {FS : FrameSemantics} where
   flat-exec-instr-log instr-save-closure-reg                 _ prog fs = refl
   flat-exec-instr-log mov-to-output            lf prog fs = exec-abstract-log mov-to-output lf (floc fs) (falloc fs)
   flat-exec-instr-log mov-to-input             lf prog fs = exec-abstract-log mov-to-input lf (floc fs) (falloc fs)
-  flat-exec-instr-log load-indirect            lf prog fs = exec-abstract-log load-indirect lf (floc fs) (falloc fs)
   flat-exec-instr-log (load-from-slot slot)    lf prog fs =
     straight-keeps (λ t → flog t ≡ flog fs) (load-from-slot slot) fs
       (exec-abstract-log (load-from-slot slot) lf (floc fs) (falloc fs))
@@ -204,7 +201,6 @@ module LogPres {FS : FrameSemantics} where
     straight-keeps (λ t → flog t ≡ flog fs) (store-at-slot slot) fs
       (exec-abstract-log (store-at-slot slot) lf (floc fs) (falloc fs))
       refl
-  flat-exec-instr-log store-indirect           lf prog fs = exec-abstract-log store-indirect lf (floc fs) (falloc fs)
   flat-exec-instr-log (lea-slot slot)          lf prog fs =
     straight-keeps (λ t → flog t ≡ flog fs) (lea-slot slot) fs
       (exec-abstract-log (lea-slot slot) lf (floc fs) (falloc fs))

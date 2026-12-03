@@ -122,7 +122,7 @@ d_instr'45'defs_24 v0
   = let v1 = coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16 in
     coe
       (case coe v0 of
-         MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'ctrl_2446 v2
+         MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'ctrl_2442 v2
            -> coe d_ctrl'45'defs_10 (coe v2)
          _ -> coe v1)
 -- Once.CCC.Codegen.ImageSymbols.part-refs
@@ -167,21 +167,21 @@ d_instr'45'refs_32 v0
   = let v1 = coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16 in
     coe
       (case coe v0 of
-         MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'sigop_2428 v2 v3 v4
+         MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'sigop_2424 v2 v3 v4
            -> coe
                 MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                 (coe
                    MAlonzo.Code.Once.Target.Symbol.d_once'45'symbol'45'path_58
                    (coe MAlonzo.Code.Once.SigOp.Info.d_name_116 (coe v4)))
                 (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
-         MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'load'45'code'45'addr_2436 v2
+         MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'load'45'code'45'addr_2432 v2
            -> coe
                 MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                 (coe MAlonzo.Code.Once.CCC.Label.d_thunkSym_188 (coe v2))
                 (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
-         MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'ctrl_2446 v2
+         MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'ctrl_2442 v2
            -> coe d_ctrl'45'refs_16 (coe v2)
-         MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'room_2450 v2
+         MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'room_2446 v2
            -> coe
                 MAlonzo.Code.Data.List.Base.du__'43''43'__32
                 (coe
@@ -192,13 +192,13 @@ d_instr'45'refs_32 v0
                    d_part'45'refs_28
                    (coe
                       MAlonzo.Code.Once.CCC.Machine.SMCore.d_room'45'h_2398 (coe v2)))
-         MAlonzo.Code.Once.CCC.Machine.SMCore.C_load'45'rec_2458 v2
+         MAlonzo.Code.Once.CCC.Machine.SMCore.C_load'45'rec_2454 v2
            -> coe
                 MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                 (coe
                    MAlonzo.Code.Once.Target.SymbolFresh.d_alloc'45'record'45'symbol_178)
                 (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
-         MAlonzo.Code.Once.CCC.Machine.SMCore.C_store'45'rec_2460 v2
+         MAlonzo.Code.Once.CCC.Machine.SMCore.C_store'45'rec_2456 v2
            -> coe
                 MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                 (coe

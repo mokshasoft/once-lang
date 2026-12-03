@@ -136,11 +136,11 @@ d_kind_82 v0
   = let v1 = coe C_k'45'none_80 in
     coe
       (case coe v0 of
-         MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'call'45'closure_2422
+         MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'call'45'closure_2418
            -> coe C_k'45'clo_64
-         MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'sigop_2428 v2 v3 v4
+         MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'sigop_2424 v2 v3 v4
            -> coe C_k'45'sig_66 (coe du_sigop'45'need_32 (coe v4))
-         MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'ctrl_2446 v2
+         MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'ctrl_2442 v2
            -> case coe v2 of
                 MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'label_2354 v3
                   -> coe C_k'45'label_70 (coe v3)

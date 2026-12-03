@@ -59,7 +59,7 @@ open import Once.Type using (fits-int; fits-float)
 
 -- Import AbstractInstr from SMCore
 open import Once.CCC.Machine.SMCore
-  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; mov-to-output; mov-to-input; load-indirect; load-from-slot; store-at-slot; store-indirect; lea-slot; restore-input; instr-alloc-heap; instr-call-closure; instr-sigop; instr-load-const; instr-load-code-addr; instr-save-closure-reg; instr-load-tag-lit; instr-reg-op; instr-free-heap; instr-room; load-at; store-at; addr-at; load-rec; store-rec; instr-ctrl; out-nz; c-label; c-jmp; c-branch-tag-zero; c-ret; c-entry; c-call-fn; c-start; c-leave)
+  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; mov-to-output; mov-to-input; load-from-slot; store-at-slot; lea-slot; restore-input; instr-alloc-heap; instr-call-closure; instr-sigop; instr-load-const; instr-load-code-addr; instr-save-closure-reg; instr-load-tag-lit; instr-reg-op; instr-free-heap; instr-room; load-at; store-at; addr-at; load-rec; store-rec; instr-ctrl; out-nz; c-label; c-jmp; c-branch-tag-zero; c-ret; c-entry; c-call-fn; c-start; c-leave)
 open import Once.CCC.Machine.Locations using (Slot)
 
 ------------------------------------------------------------------------
@@ -206,8 +206,6 @@ compile-abstract mov-to-input =
 -- load-indirect: Output := *Input1
 -- t0 holds address (Input1), load value into a0 (Output)
 -- RV64: ld a0, 0(t0)
-compile-abstract load-indirect =
-  ld a0 t0 0 ∷ []
 
 -- load-indirect-suc: Output := *(sucLoc Input1)
 -- RV64: ld a0, 8(t0)
@@ -227,8 +225,6 @@ compile-abstract (store-at-slot n) =
 -- Need address and value, but both are a0!
 -- Solution: address was saved to t0 by preceding instruction
 -- RV64: sd a0, 0(t0)
-compile-abstract store-indirect =
-  sd a0 t0 0 ∷ []
 
 -- store-indirect-suc: *(sucLoc Input1) := Output
 -- RV64: sd a0, 8(t0)

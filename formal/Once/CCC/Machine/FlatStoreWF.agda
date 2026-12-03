@@ -584,18 +584,12 @@ mutual
     wf-write-reg Output (readReg (regs ls) Input1) wf (wf-regs wf Input1) , ≤-refl
   wf-abstract mov-to-input ls alloc wf =
     wf-write-reg Input1 (readReg (regs ls) Output) wf (wf-regs wf Output) , ≤-refl
-  wf-abstract load-indirect ls alloc wf =
-    wf-load-resolved Output (sv-as-loc (readReg (regs ls) Input1)) wf
-      (sv-as-loc-below (next-heap-ref alloc) (readReg (regs ls) Input1) (wf-regs wf Input1)) , ≤-refl
   wf-abstract (load-from-slot slot) ls alloc wf =
     wf-slot-load-out (readLoc ls (AtStack (current-frame alloc) slot)) ls alloc wf
       (readLoc-below (AtStack (current-frame alloc) slot) wf)
   wf-abstract (store-at-slot slot) ls alloc wf =
     wf-write-loc (AtStack (current-frame alloc) slot) (readReg (regs ls) Output) wf tt
       (wf-regs wf Output) , ≤-refl
-  wf-abstract store-indirect ls alloc wf =
-    wf-store-resolved (sv-as-loc (readReg (regs ls) Input1)) (readReg (regs ls) Output) wf
-      (sv-as-loc-below (next-heap-ref alloc) (readReg (regs ls) Input1) (wf-regs wf Input1)) (wf-regs wf Output) , ≤-refl
   wf-abstract (lea-slot slot) ls alloc wf =
     wf-write-reg Output (SV-Ptr (AtStack (current-frame alloc) slot)) wf tt , ≤-refl
   wf-abstract (restore-input slot) ls alloc wf =
@@ -824,10 +818,8 @@ cl-step instr-call-closure                     prog fs wf b = cl-call prog fs b
 cl-step instr-save-closure-reg                 prog fs wf b = wf-regs wf Input1
 cl-step mov-to-output            prog fs wf b = sv-mono (fclosure fs) (proj₂ (wf-abstract mov-to-output (floc fs) (falloc fs) wf)) b
 cl-step mov-to-input             prog fs wf b = sv-mono (fclosure fs) (proj₂ (wf-abstract mov-to-input (floc fs) (falloc fs) wf)) b
-cl-step load-indirect            prog fs wf b = sv-mono (fclosure fs) (proj₂ (wf-abstract load-indirect (floc fs) (falloc fs) wf)) b
 cl-step (load-from-slot k)       prog fs wf b = cl-slot (load-from-slot k) fs wf b
 cl-step (store-at-slot k)        prog fs wf b = cl-slot (store-at-slot k) fs wf b
-cl-step store-indirect           prog fs wf b = sv-mono (fclosure fs) (proj₂ (wf-abstract store-indirect (floc fs) (falloc fs) wf)) b
 cl-step (load-rec k)             prog fs wf b = sv-mono (fclosure fs) (proj₂ (wf-abstract (load-rec k) (floc fs) (falloc fs) wf)) b
 cl-step (store-rec k)            prog fs wf b = sv-mono (fclosure fs) (proj₂ (wf-abstract (store-rec k) (floc fs) (falloc fs) wf)) b
 cl-step (lea-slot k)             prog fs wf b = cl-slot (lea-slot k) fs wf b
@@ -861,10 +853,8 @@ flat-wf-step (instr-ctrl (c-branch-tag-zero m))     prog fs wf =
 -- `flat-exec-instr`'s own catch-all in the case tree); each is `wf-abstract`.
 flat-wf-step mov-to-output            prog fs wf = proj₁ (wf-abstract mov-to-output (floc fs) (falloc fs) wf)
 flat-wf-step mov-to-input             prog fs wf = proj₁ (wf-abstract mov-to-input (floc fs) (falloc fs) wf)
-flat-wf-step load-indirect            prog fs wf = proj₁ (wf-abstract load-indirect (floc fs) (falloc fs) wf)
 flat-wf-step (load-from-slot k)       prog fs wf = wf-slot (load-from-slot k) fs wf
 flat-wf-step (store-at-slot k)        prog fs wf = wf-slot (store-at-slot k) fs wf
-flat-wf-step store-indirect           prog fs wf = proj₁ (wf-abstract store-indirect (floc fs) (falloc fs) wf)
 flat-wf-step (load-rec k)             prog fs wf = proj₁ (wf-abstract (load-rec k) (floc fs) (falloc fs) wf)
 flat-wf-step (store-rec k)            prog fs wf = proj₁ (wf-abstract (store-rec k) (floc fs) (falloc fs) wf)
 flat-wf-step (lea-slot k)             prog fs wf = wf-slot (lea-slot k) fs wf

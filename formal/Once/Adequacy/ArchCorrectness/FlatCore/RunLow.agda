@@ -202,40 +202,11 @@ slot-read-written .(room-checks src) .(L.lift src fs₀ p) slot i (mkRunLow src 
           where no : RW.SlotRead (instr-ctrl (c-start b r)) slot → ⊥
                 no ()
 
-load-indirect-target-wf : ∀ prog (fs : FlatState) → RunLow prog fs → LocState.halted (floc fs) ≡ false
-                        → fetch prog (fpc fs) ≡ just load-indirect
-                        → Σ (ValueLocation FS) (λ loc →
-                            (readReg (LocState.regs (floc fs)) Input1 ≡ SV-Ptr loc)
-                            × (∀ hl → loc ≡ AtDynamic hl
-                               → heap-offset hl < block-size (falloc fs) (ref-id (heap-ref hl))))
-load-indirect-target-wf = lift-site load-indirect (λ _ ()) (λ _ _ ()) _ RW.load-indirect-target-wf (λ _ _ _ c → c)
-
-
-heap-load-written : ∀ prog (fs : FlatState) (hl : HeapLocation) → RunLow prog fs
-                  → LocState.halted (floc fs) ≡ false → fetch prog (fpc fs) ≡ just load-indirect
-                  → readReg (LocState.regs (floc fs)) Input1 ≡ SV-Ptr (AtDynamic hl)
-                  → LocState.heapMem (floc fs) hl ≡ nothing → ⊥
-heap-load-written prog fs hl =
-  lift-site load-indirect (λ _ ()) (λ _ _ ()) (λ g → readReg (LocState.regs (floc g)) Input1 ≡ SV-Ptr (AtDynamic hl)
-                                         → LocState.heapMem (floc g) hl ≡ nothing → ⊥)
-    (λ src fs₀ r h f → RW.heap-load-written src fs₀ hl r h f) (λ _ _ _ c → c) prog fs
-
 
 out-nz-output-word : ∀ prog (fs : FlatState) → RunLow prog fs → LocState.halted (floc fs) ≡ false
                    → fetch prog (fpc fs) ≡ just (instr-reg-op out-nz)
                    → ∃ λ w → readReg (LocState.regs (floc fs)) Output ≡ SV-Lit fits-int w
 out-nz-output-word = lift-site (instr-reg-op out-nz) (λ _ ()) (λ _ _ ()) _ RW.out-nz-output-word (λ _ _ _ c → c)
-
-store-nonptr-absurd : ∀ prog (fs : FlatState) {v : StoredValue FS} → RunLow prog fs
-                    → LocState.halted (floc fs) ≡ false
-                    → fetch prog (fpc fs) ≡ just store-indirect
-                    → readReg (LocState.regs (floc fs)) Input1 ≡ v
-                    → (∀ (loc : ValueLocation FS) → v ≡ SV-Ptr loc → ⊥)
-                    → ⊥
-store-nonptr-absurd prog fs {v} =
-  lift-site store-indirect (λ _ ()) (λ _ _ ()) (λ g → readReg (LocState.regs (floc g)) Input1 ≡ v
-                                         → (∀ (loc : ValueLocation FS) → v ≡ SV-Ptr loc → ⊥) → ⊥)
-    (λ src fs₀ r h f → RW.store-nonptr-absurd src fs₀ r h f) (λ _ _ _ c → c) prog fs
 
 
 branch-tag-scrutinee-wf : ∀ prog (fs : FlatState) (m : LabelId) → RunLow prog fs
@@ -247,15 +218,6 @@ branch-tag-scrutinee-wf : ∀ prog (fs : FlatState) (m : LabelId) → RunLow pro
 branch-tag-scrutinee-wf prog fs m =
   lift-site (instr-ctrl (c-branch-tag-zero m)) (λ _ ()) (λ _ _ ()) _ (λ src fs₀ → RW.branch-tag-scrutinee-wf src fs₀ m)
     (λ _ _ _ c → c) prog fs
-
-store-indirect-inbounds : ∀ prog (fs : FlatState) (hl : HeapLocation) → RunLow prog fs
-                        → fetch prog (fpc fs) ≡ just store-indirect
-                        → readReg (LocState.regs (floc fs)) Input1 ≡ SV-Ptr (AtDynamic hl)
-                        → heap-offset hl < block-size (falloc fs) (ref-id (heap-ref hl))
-store-indirect-inbounds prog fs hl =
-  lift-site′ store-indirect (λ _ ()) (λ _ _ ()) (λ g → readReg (LocState.regs (floc g)) Input1 ≡ SV-Ptr (AtDynamic hl)
-                                          → heap-offset hl < block-size (falloc g) (ref-id (heap-ref hl)))
-    (λ src fs₀ r f → RW.store-indirect-inbounds src fs₀ hl r f) (λ _ _ _ c → c) prog fs
 
 
 -- plan 0.123 B.4 α: the offset forms' sites
@@ -618,10 +580,8 @@ private
           is-entry (instr-ctrl c-leave) ()
           is-entry mov-to-output ()
           is-entry mov-to-input ()
-          is-entry load-indirect ()
           is-entry (load-from-slot _) ()
           is-entry (store-at-slot _) ()
-          is-entry store-indirect ()
           is-entry (lea-slot _) ()
           is-entry (restore-input _) ()
           is-entry instr-call-closure ()
