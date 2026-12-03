@@ -26625,3 +26625,23 @@ design is validated by running it first (GOAL: no work redone). Result: every `b
 borrowed) gives the default's answer (`bench/cata/results-2026-12-03-vcode.txt`); instructions −2…−13 % on the
 lists, +4…+7 % on the trees (calls through the buffer twice). So the renaming alone is not the gain: the gain
 needs registers and moves coalesced (R3/R4), as D524 says. Removed when R5 switches the apex.
+
+**D526 (2026-12-03, settled with the user): THE FLAT ISA CONSOLIDATED BEFORE REGISTERS — SUPERSEDES D524 (4)'s
+SHAPE (`instr-gp : GpOp → AbstractInstr` beside the existing forms).** The R4 fan-out (~45 files matching
+exhaustively on `AbstractInstr`) is a sign of the abstraction, not of registers: (1) about 11 constructors are
+emitted by neither lowering (`Lower`, `VEmit`) but matched everywhere — `worklist-init/push/pop/check`,
+`instr-alloc-stack`, `instr-dealloc-stack`, `instr-reclaim-to`, `instr-push-frame`, `instr-pop-frame`,
+`load-indirect-suc`, `store-indirect-suc`; (2) each fact about an instruction is its own exhaustive case split
+(`instr-effect`, `instr-reads/writes-slot`, `instr-writes-heap`, `instr-reads-mem`, `FrameFreeI`, `EmittableI`,
+`ImageI`, `LogFree`, `LeftFree`, `AllocMinI`, `slot-of`, `clab-of`, `defs-step`/`refs-step` per arch) and four
+classifications overlap (`instr-effect`, `opView`, `site-view`, `af-view`); (3) the moves are fixed-operand
+constructors (`mov-to-output`, `mov-to-input`, `load-indirect`, `load-from-slot`, `restore-input`,
+`store-at-slot`, `store-indirect`, `load-at`, `store-at`, `lea-slot`, …), each a "move from here to there" with
+the places in its name. Decision, in order: (a) delete the constructors nothing emits; (b) ONE footprint of an
+instruction (what it reads and writes, its frame/allocator effect, its labels and symbols), every per-instruction
+predicate derived from it, the overlapping views merged into it; (c) the moves become ONE move over source and
+destination OPERANDS, so a register is one more operand form (`Gp n`) — its cost falls on the operand read/write
+lemmas and, per arch, on one lowering and one simulation lemma per operand form, not on every file (GOAL: the
+arch layer as small as possible). Then R4 proper adds the register operand. Kept from D524 (4): the register file
+in `Registers`, the branch on a register's tag as a `FlatCtrl` form, the arch's allocatable list. Not in scope:
+the arith compiler emitting through the traces (it writes its own instructions today) — later, if at all.
