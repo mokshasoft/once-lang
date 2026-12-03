@@ -26958,3 +26958,11 @@ instructions' gates and effects up to that write. `EmitMov` uses it (no change t
 `LinCore.EmitInto`: `Const src w` (no slot, readable on any state, its load writing `w` alone; `c-tag`, `c-code`),
 `IntoStep.run-const` (the VCode machine's load of it), `core` (the emission's `into d src`), `const-step` (with
 `def-step`), `vtag-step`, `vcode-step`.
+
+**D548 (2026-12-03, unattended under keep-going): R4 (g) — AN `Output` INSTRUCTION, THEN `put d`; `valloc`.**
+`LinCore.EmitOut`: `OutI i` (an instruction writing only `Output`, its word and the new allocator read off the
+allocator alone, the frame kept; `o-alloc j`, the heap allocation — it touches no memory, so the VCode and flat
+heaps stay equal pointwise with no lemma about blocks), `OutStep.put-core` (the emission's `put d` from a related
+running state: `d`'s colour holds the `Output` word), `run-out`, `out-core` (`i ∷ put d` against the VCode
+machine's `i`: the allocators equal by `MemRel.al-eq`, so the words are), `out-step` (with `def-step`),
+`valloc-step`. `vlit` (D545) is this shape too; it keeps its own proof.

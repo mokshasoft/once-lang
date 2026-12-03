@@ -222,3 +222,5 @@ import Once.LinCore.EmitLit
 import Once.LinCore.EmitPost
 import Once.LinCore.EmitMov
 import Once.LinCore.EmitInto
+-- R4 (g) (D548): an `Output` instruction then `put d` (`valloc`)
+import Once.LinCore.EmitOut
