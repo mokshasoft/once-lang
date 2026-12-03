@@ -18,6 +18,7 @@
 open import DirectedHoTT.Spec.Syntax using ( Defs; _<ˢ_; _<ˢ?_ )
 open import DirectedHoTT.Spec.Base using ( Ctx; _∋_∷_; _▹_; here; nrs; single; there; wk-single; ⌊_⌋; ◇ )
 module DirectedHoTT.Metatheory.Fundamental.Semantic (𝒮 : Defs) where
+open import DirectedHoTT.Metatheory.NoHead 𝒮 using ( nohead )
 open import DirectedHoTT.Metatheory.TySub.Red 𝒮
   using ( wk-cancel-tm )
 open import Agda.Builtin.Nat using () renaming ( Nat to ℕ )
@@ -1507,7 +1508,7 @@ flatred {c = absurd _ _} _ ()
 flatred {c = ordtr _ _ _ _ _} _ ()
 flatred {c = fst _} _ ()
 flatred {c = snd _} _ ()
-flatred {c = ⌜base⌝} (⟶head ()) _
+flatred {c = ⌜base⌝} (⟶head r⁰) _ = ⊥-elim (nohead refl r⁰)
 flatred {c = ⌜base⌝} (⟶cong ()) _
 flatred {c = ⌜Π⌝ _ _} _ ()
 flatred {c = ⌜Σ⌝ _ _} _ ()
@@ -1572,9 +1573,9 @@ stkel-red (se-el {c = ⌜Unit⌝} k) El-⌜Unit⌝ = se-Unit
 stkel-red (se-el {c = ⌜Nat⌝} k) El-⌜Nat⌝ = se-Nat
 stkel-red (se-el k) El-⌜IMu⌝ = se-IMu
 stkel-red (se-el k) El-⌜Fin⌝ = se-Fin
-stkel-red se-Unit (⟶head ())
+stkel-red se-Unit (⟶head r⁰) = ⊥-elim (nohead refl r⁰)
 stkel-red se-Unit (⟶cong ())
-stkel-red se-Nat (⟶head ())
+stkel-red se-Nat (⟶head r⁰) = ⊥-elim (nohead refl r⁰)
 stkel-red se-Nat (⟶cong ())
 stkel-red se-Fin (ξ-Fin _) = se-Fin
 stkel-red se-IMu (ξ-IMuᴵ r) = se-IMu
@@ -1622,7 +1623,7 @@ ett-red (et-hom h) (ξ-Homʳ r) = et-hom h
 ett-red (et-hom se-Nat) (Hom-Nat-z _)    = et-Unit
 ett-red (et-hom se-Nat) (Hom-Nat-sz _)   = et-base
 ett-red (et-hom se-Nat) (Hom-Nat-ss _ _) = et-hom se-Nat
-ett-red et-Unit (⟶head ())
+ett-red et-Unit (⟶head r⁰) = ⊥-elim (nohead refl r⁰)
 ett-red et-Unit (⟶cong ())
 
 ett-star : {A A' : RTy Ξ} → ElStkT A → A ⟶ᵀ* A' → ElStkT A'

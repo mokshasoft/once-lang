@@ -44,6 +44,7 @@
 open import DirectedHoTT.Spec.Syntax using ( Defs; _<ˢ_; _<ˢ?_ )
 open import DirectedHoTT.Spec.Base using ( MethTy; fsucS; iinst; methS; nrs; pairS; single; single2; wk-single; wk2M )
 module DirectedHoTT.Metatheory.LogicalRelation (𝒮 : Defs) where
+open import DirectedHoTT.Metatheory.NoHead 𝒮 using ( nohead; noheadᴺ )
 open import DirectedHoTT.Prelude
   using ( _≡_; refl; sym; trans; subst; cong; cong₂; ¬_; ⊥; ⊥-elim; Σ; _,_; _×_; ⊤; tt )
 
@@ -2379,24 +2380,24 @@ sn-csr (sn-cH hc ha hb) (csr-hom σ) = sn-cH (sn-csr hc σ) ha hb
 
 base-nf : {A : RTy Γ} → base {Γ} ⟶ᵀ* A → A ≡ base
 base-nf doneᵀ        = refl
-base-nf (stepᵀ (⟶head ()) _)
+base-nf (stepᵀ (⟶head r⁰) _) = ⊥-elim (nohead refl r⁰)
 base-nf (stepᵀ (⟶cong ()) _)
 
 U-nf : {A : RTy Γ} → U {Γ} ⟶ᵀ* A → A ≡ U
 U-nf doneᵀ        = refl
-U-nf (stepᵀ (⟶head ()) _)
+U-nf (stepᵀ (⟶head r⁰) _) = ⊥-elim (nohead refl r⁰)
 U-nf (stepᵀ (⟶cong ()) _)
 
 -- ★ WF stage A: `Unit`/`Nat` are INERT type formers — no ⟶ᵀ rule has
 -- them as a source, so their reduct is themselves.
 Unit-nf : {A : RTy Γ} → Unit {Γ} ⟶ᵀ* A → A ≡ Unit
 Unit-nf doneᵀ        = refl
-Unit-nf (stepᵀ (⟶head ()) _)
+Unit-nf (stepᵀ (⟶head r⁰) _) = ⊥-elim (nohead refl r⁰)
 Unit-nf (stepᵀ (⟶cong ()) _)
 
 Nat-nf : {A : RTy Γ} → Nat {Γ} ⟶ᵀ* A → A ≡ Nat
 Nat-nf doneᵀ        = refl
-Nat-nf (stepᵀ (⟶head ()) _)
+Nat-nf (stepᵀ (⟶head r⁰) _) = ⊥-elim (nohead refl r⁰)
 Nat-nf (stepᵀ (⟶cong ()) _)
 
 -- ★ INDUCTIVE TYPES: `Mu D` is INERT at the type level — no `_⟶ᵀ_` rule
@@ -2558,7 +2559,7 @@ ne-red* n (step r p) = ne-red* (ne-red n r) p
 --   joins and shape clashes ride on these (`IMu-reduct`'s term-level peers).
 dι-reduct : {C : RTm Γ} → dι ⟶* C → C ≡ dι
 dι-reduct done = refl
-dι-reduct (step (⟶head ()) _)
+dι-reduct (step (⟶head r⁰) _) = ⊥-elim (nohead refl r⁰)
 dι-reduct (step (⟶cong ()) _)
 
 dσ-reduct : {S f C : RTm Γ} → dσ S f ⟶* C →
@@ -3100,7 +3101,7 @@ stkhd-red (sh-DIhNe n) (ξ-DIhᴰ r) = sh-DIhNe n
 stkhd-red (sh-DIhNe n) (ξ-DIhᴹ r) = sh-DIhNe n
 stkhd-red (sh-DIhNe n) (ξ-DIhᶜ r) = sh-DIhNe (ne-red n r)
 stkhd-red (sh-DIhNe n) (ξ-DIhᵖ r) = sh-DIhNe n
-stkhd-red sh-Unit (⟶head ())
+stkhd-red sh-Unit (⟶head r⁰) = ⊥-elim (nohead refl r⁰)
 stkhd-red sh-Unit (⟶cong ())
 stkhd-red sh-Σ       (ξ-Σˡ r)    = sh-Σ
 stkhd-red sh-Σ       (ξ-Σʳ r)    = sh-Σ
@@ -3115,7 +3116,7 @@ stkhd-red (sh-Hom ()) (Hom-Nat-ss _ _)
 stkhd-red (sh-NatH ()) (Hom-Nat-z _)
 stkhd-red (sh-NatH ()) (Hom-Nat-sz _)
 stkhd-red (sh-NatH ()) (Hom-Nat-ss _ _)
-stkhd-red (sh-NatH k) (ξ-Homᵀ (⟶head ()))
+stkhd-red (sh-NatH k) (ξ-Homᵀ (⟶head r⁰)) = ⊥-elim (nohead refl r⁰)
 stkhd-red (sh-NatH k) (ξ-Homᵀ (⟶cong ()))
 stkhd-red (sh-NatH {a = a} {b = b} k) (ξ-Homˡ r) =
   sh-NatH (homnat?-redˡ {u = b} r k)
@@ -3151,7 +3152,7 @@ Hom-stk-reduct (sh-Hom s) (stepᵀ (ξ-Homʳ r) p) = Hom-stk-reduct (sh-Hom s) p
 Hom-stk-reduct (sh-NatH ()) (stepᵀ (Hom-Nat-z _) p)
 Hom-stk-reduct (sh-NatH ()) (stepᵀ (Hom-Nat-sz _) p)
 Hom-stk-reduct (sh-NatH ()) (stepᵀ (Hom-Nat-ss _ _) p)
-Hom-stk-reduct (sh-NatH k) (stepᵀ (ξ-Homᵀ (⟶head ())) p)
+Hom-stk-reduct (sh-NatH k) (stepᵀ (ξ-Homᵀ (⟶head r⁰)) p) = ⊥-elim (nohead refl r⁰)
 Hom-stk-reduct (sh-NatH k) (stepᵀ (ξ-Homᵀ (⟶cong ())) p)
 Hom-stk-reduct (sh-NatH {a = a} {b = b} k) (stepᵀ (ξ-Homˡ r) p) =
   Hom-stk-reduct (sh-NatH (homnat?-redˡ {u = b} r k)) p
@@ -5688,9 +5689,9 @@ wn (sn-pair a b) with wn a | wn b
   where
     nrm' : IsNormal (pair n₁ n₂)
     nrm' = node-normal (λ ()) (nm₁ , (nm₂ , tt))
-wn sn-cb = mkWN ⌜base⌝ done (λ { (⟶head ()) ; (⟶cong ()) }) sn-cb
-wn sn-cNat = mkWN ⌜Nat⌝ done (λ { (⟶head ()) ; (⟶cong ()) }) sn-cNat
-wn sn-cUnit = mkWN ⌜Unit⌝ done (λ { (⟶head ()) ; (⟶cong ()) }) sn-cUnit
+wn sn-cb = mkWN ⌜base⌝ done (noheadᴺ refl tt) sn-cb
+wn sn-cNat = mkWN ⌜Nat⌝ done (noheadᴺ refl tt) sn-cNat
+wn sn-cUnit = mkWN ⌜Unit⌝ done (noheadᴺ refl tt) sn-cUnit
 wn (sn-cIMu a0₀ a1₀ a2₀) with wn a0₀ | wn a1₀ | wn a2₀
 ... | mkWN n0 r0 nm0 sn0 | mkWN n1 r1 nm1 sn1 | mkWN n2 r2 nm2 sn2 =
       mkWN (⌜IMu⌝ n0 n1 n2) (⟶*-trans (⟶*-⌜IMu⌝ᴵ r0) (⟶*-trans (⟶*-⌜IMu⌝ᴰ r1) (⟶*-⌜IMu⌝ⁱ r2))) nrm' (sn-cIMu sn0 sn1 sn2)
@@ -5738,8 +5739,8 @@ wn (sn-cH c a b) with wn c | wn a | wn b
   where
     nrm' : IsNormal (⌜Hom⌝ n₁ n₂ n₃)
     nrm' = node-normal (λ ()) (nm₁ , (nm₂ , (nm₃ , tt)))
-wn sn-unit  = mkWN unit done (λ { (⟶head ()) ; (⟶cong ()) }) sn-unit
-wn sn-nzero = mkWN nzero done (λ { (⟶head ()) ; (⟶cong ()) }) sn-nzero
+wn sn-unit  = mkWN unit done (noheadᴺ refl tt) sn-unit
+wn sn-nzero = mkWN nzero done (noheadᴺ refl tt) sn-nzero
 wn (sn-nsuc h) with wn h
 ... | mkWN n₁ r₁ nm₁ sn₁ = mkWN (nsuc n₁) (⟶*-nsuc r₁) nrm' (sn-nsuc sn₁)
   where
@@ -5768,7 +5769,7 @@ wn (sn-dρ a0₀ a1₀) with wn a0₀ | wn a1₀
   where
     nrm' : IsNormal (dρ n0 n1)
     nrm' = node-normal (λ ()) (nm0 , (nm1 , tt))
-wn sn-fzero = mkWN fzero done (λ { (⟶head ()) ; (⟶cong ()) }) sn-fzero
+wn sn-fzero = mkWN fzero done (noheadᴺ refl tt) sn-fzero
 wn (sn-fsuc a0₀) with wn a0₀
 ... | mkWN n0 r0 nm0 sn0 =
       mkWN (fsuc n0) (⟶*-fsuc r0) nrm' (sn-fsuc sn0)

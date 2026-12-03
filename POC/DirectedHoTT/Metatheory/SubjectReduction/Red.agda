@@ -29,8 +29,9 @@
 open import DirectedHoTT.Spec.Syntax using ( Defs; _<ˢ_; _<ˢ?_ )
 open import DirectedHoTT.Spec.Base using ( Ctx; DescF; MethTy; _∋_∷_; _▹_; fsucS; here; iinst; methS; nrs; pairS; single; single2; there; wk-single; wk2M; ⌊_⌋; ◇ )
 module DirectedHoTT.Metatheory.SubjectReduction.Red (𝒮 : Defs) where
+open import DirectedHoTT.Metatheory.NoHead 𝒮 using ( nohead )
 open import DirectedHoTT.Prelude
-  using ( _≡_; refl; sym; trans; subst; cong; cong₂; Σ; _,_; _×_ ; ⊥ )
+  using ( _≡_; refl; sym; trans; subst; cong; cong₂; Σ; _,_; _×_ ; ⊥; ⊥-elim )
 open import Agda.Builtin.Nat using ( zero; suc; _+_ ) renaming ( Nat to ℕ )
 open import DirectedHoTT.Spec.Scope using ( Cx; ε; _∙; Var; vz; vs )
 open import DirectedHoTT.Spec.Syntax
@@ -153,9 +154,9 @@ open import DirectedHoTT.Metatheory.RedCong 𝒮
 -- all `nn-El` needs, and unlike `nonatc-red` it says nothing about the
 -- spine — which is what lets `⌜Hom⌝ ⌜Nat⌝ a b` through.
 nonathd-red : {c c' : RTm Γ} → NoNatHd c → c ⟶ c' → NoNatHd c'
-nonathd-red nnh-base (⟶head ())
+nonathd-red nnh-base (⟶head r⁰) = ⊥-elim (nohead refl r⁰)
 nonathd-red nnh-base (⟶cong ())
-nonathd-red nnh-Unit (⟶head ())
+nonathd-red nnh-Unit (⟶head r⁰) = ⊥-elim (nohead refl r⁰)
 nonathd-red nnh-Unit (⟶cong ())
 nonathd-red nnh-Fin (ξ-⌜Fin⌝ _) = nnh-Fin
 nonathd-red nnh-IMu (ξ-⌜IMu⌝ᴵ _) = nnh-IMu
@@ -173,9 +174,9 @@ nonathd-red nnh-Hom (ξ-⌜Hom⌝ˡ _) = nnh-Hom
 nonathd-red nnh-Hom (ξ-⌜Hom⌝ʳ _) = nnh-Hom
 
 nonatc-red : {c c' : RTm Γ} → NoNatC c → c ⟶ c' → NoNatC c'
-nonatc-red nnc-base (⟶head ())
+nonatc-red nnc-base (⟶head r⁰) = ⊥-elim (nohead refl r⁰)
 nonatc-red nnc-base (⟶cong ())
-nonatc-red nnc-Unit (⟶head ())
+nonatc-red nnc-Unit (⟶head r⁰) = ⊥-elim (nohead refl r⁰)
 nonatc-red nnc-Unit (⟶cong ())
 nonatc-red nnc-Fin (ξ-⌜Fin⌝ _) = nnc-Fin
 nonatc-red nnc-Σ (ξ-⌜Σ⌝ˡ _) = nnc-Σ
@@ -204,11 +205,11 @@ data NoNat {Γ} : RTy Γ → Set where
   nn-Fin  : {n : RTm Γ} → NoNat (Fin n)
 
 nonat-red : {A A' : RTy Γ} → NoNat A → A ⟶ᵀ A' → NoNat A'
-nonat-red nn-base (⟶head ())
+nonat-red nn-base (⟶head r⁰) = ⊥-elim (nohead refl r⁰)
 nonat-red nn-base (⟶cong ())
-nonat-red nn-U (⟶head ())
+nonat-red nn-U (⟶head r⁰) = ⊥-elim (nohead refl r⁰)
 nonat-red nn-U (⟶cong ())
-nonat-red nn-Unit (⟶head ())
+nonat-red nn-Unit (⟶head r⁰) = ⊥-elim (nohead refl r⁰)
 nonat-red nn-Unit (⟶cong ())
 nonat-red nn-Fin (ξ-Fin _) = nn-Fin
 nonat-red (nn-El _)  El-⌜base⌝        = nn-base
@@ -242,17 +243,17 @@ nonat-red nn-Id (ξ-Idˡ _) = nn-Id
 nonat-red nn-Id (ξ-Idʳ _) = nn-Id
 
 Hom-nf-Unit : {A : RTy Γ} {t u : RTm Γ} → Unit {Γ} ⟶ᵀ* Hom A t u → ⊥
-Hom-nf-Unit (stepᵀ (⟶head ()) _)
+Hom-nf-Unit (stepᵀ (⟶head r⁰) _) = ⊥-elim (nohead refl r⁰)
 Hom-nf-Unit (stepᵀ (⟶cong ()) _)
 
 Hom-nf-base : {A : RTy Γ} {t u : RTm Γ} → base {Γ} ⟶ᵀ* Hom A t u → ⊥
-Hom-nf-base (stepᵀ (⟶head ()) _)
+Hom-nf-base (stepᵀ (⟶head r⁰) _) = ⊥-elim (nohead refl r⁰)
 Hom-nf-base (stepᵀ (⟶cong ()) _)
 
 -- ★ WF stage C: `Nat` is inert, so it is its own only reduct.
 Nat-reduct : {C : RTy Γ} → Nat {Γ} ⟶ᵀ* C → C ≡ Nat
 Nat-reduct doneᵀ = refl
-Nat-reduct (stepᵀ (⟶head ()) _)
+Nat-reduct (stepᵀ (⟶head r⁰) _) = ⊥-elim (nohead refl r⁰)
 Nat-reduct (stepᵀ (⟶cong ()) _)
 
 -- ★ a `Hom`-to-`Hom` reduction transports `NoNat` FORWARD along the
@@ -349,10 +350,10 @@ hom-shape (stepᵀ (ξ-Homʳ r) rest)  = hom-shape rest
 hom-shape (stepᵀ (Hom-U c d) rest)     = Π-shape rest
 hom-shape (stepᵀ (Hom-Π A B f g) rest) = Π-shape rest
 hom-shape (stepᵀ (Hom-Nat-z n) doneᵀ)        = hsUnit
-hom-shape (stepᵀ (Hom-Nat-z n) (stepᵀ (⟶head ()) _))
+hom-shape (stepᵀ (Hom-Nat-z n) (stepᵀ (⟶head r⁰) _)) = ⊥-elim (nohead refl r⁰)
 hom-shape (stepᵀ (Hom-Nat-z n) (stepᵀ (⟶cong ()) _))
 hom-shape (stepᵀ (Hom-Nat-sz m) doneᵀ)       = hsBase
-hom-shape (stepᵀ (Hom-Nat-sz m) (stepᵀ (⟶head ()) _))
+hom-shape (stepᵀ (Hom-Nat-sz m) (stepᵀ (⟶head r⁰) _)) = ⊥-elim (nohead refl r⁰)
 hom-shape (stepᵀ (Hom-Nat-sz m) (stepᵀ (⟶cong ()) _))
 hom-shape (stepᵀ (Hom-Nat-ss m n) rest)      = hom-shape rest
 
@@ -422,9 +423,9 @@ data BaseAmb {Γ} : RTy Γ → Set where
 
 baseamb-red : {X Y : RTy Γ} → BaseAmb X → X ⟶ᵀ Y → BaseAmb Y
 baseamb-red ba-el El-⌜base⌝ = ba-base
-baseamb-red ba-el (ξ-El (⟶head ()))
+baseamb-red ba-el (ξ-El (⟶head r⁰)) = ⊥-elim (nohead refl r⁰)
 baseamb-red ba-el (ξ-El (⟶cong ()))
-baseamb-red ba-base (⟶head ())
+baseamb-red ba-base (⟶head r⁰) = ⊥-elim (nohead refl r⁰)
 baseamb-red ba-base (⟶cong ())
 
 data ΣAmb {Γ} : RTy Γ → Set where
@@ -440,7 +441,7 @@ data ΣAmb {Γ} : RTy Γ → Set where
 
 U-reduct : {C : RTy Γ} → U ⟶ᵀ* C → C ≡ U
 U-reduct doneᵀ        = refl
-U-reduct (stepᵀ (⟶head ()) _)
+U-reduct (stepᵀ (⟶head r⁰) _) = ⊥-elim (nohead refl r⁰)
 U-reduct (stepᵀ (⟶cong ()) _)
 
 data HomToΠ {Γ} (A : RTy Γ) (t u : RTm Γ)
@@ -685,9 +686,9 @@ stamb-red st-IMu (ξ-IMuᴰ r) = st-IMu
 stamb-red st-IMu (ξ-IMuⁱ r) = st-IMu
 stamb-red st-Fin (ξ-Fin r) = st-Fin
 stamb-red (st-el {c = ⌜Nat⌝} k) El-⌜Nat⌝ = st-Nat
-stamb-red st-Nat (⟶head ())
+stamb-red st-Nat (⟶head r⁰) = ⊥-elim (nohead refl r⁰)
 stamb-red st-Nat (⟶cong ())
-stamb-red st-Unit (⟶head ())
+stamb-red st-Unit (⟶head r⁰) = ⊥-elim (nohead refl r⁰)
 stamb-red st-Unit (⟶cong ())
 stamb-red st-Id (ξ-Idᵀ r) = st-Id
 stamb-red st-Id (ξ-Idˡ r) = st-Id

@@ -37,8 +37,9 @@
 open import DirectedHoTT.Spec.Syntax using ( Defs; _<ˢ_; _<ˢ?_ )
 open import DirectedHoTT.Spec.Base using ( single; single2; swp )
 module DirectedHoTT.Metatheory.RedCong (𝒮 : Defs) where
+open import DirectedHoTT.Metatheory.NoHead 𝒮 using ( nohead )
 open import DirectedHoTT.Prelude
-  using ( _≡_; refl; sym; trans; subst; cong; cong₂; Σ; _,_; _×_ )
+  using ( _≡_; refl; sym; trans; subst; cong; cong₂; Σ; _,_; _×_; ⊥-elim )
 open import Agda.Builtin.Nat using ( zero; suc ) renaming ( Nat to ℕ )
 open import DirectedHoTT.Spec.Scope using ( Cx; ε; _∙; Var; vz; vs )
 open import DirectedHoTT.Spec.Syntax
@@ -702,7 +703,7 @@ stkA?-red {C = absurd _ _} _ ()
 stkA?-red {C = ordtr _ _ _ _ _} _ ()
 stkA?-red {C = fst _} _ ()
 stkA?-red {C = snd _} _ ()
-stkA?-red {C = ⌜base⌝} (⟶head ()) _
+stkA?-red {C = ⌜base⌝} (⟶head r⁰) _ = ⊥-elim (nohead refl r⁰)
 stkA?-red {C = ⌜base⌝} (⟶cong ()) _
 stkA?-red {C = ⌜Π⌝ _ _} _ ()
 stkA?-red {C = hrefl _ _} _ ()
@@ -726,9 +727,9 @@ stkA?-red {C = fsuc _} _ ()
 stkA?-red {C = fcase _ _ _} _ ()
 stkA?-red {C = fcase0 _} _ ()
 stkA?-red {C = psplit _ _} _ ()
-stkA?-red {C = ⌜Nat⌝} (⟶head ()) _
+stkA?-red {C = ⌜Nat⌝} (⟶head r⁰) _ = ⊥-elim (nohead refl r⁰)
 stkA?-red {C = ⌜Nat⌝} (⟶cong ()) _
-stkA?-red {C = ⌜Unit⌝} (⟶head ()) _
+stkA?-red {C = ⌜Unit⌝} (⟶head r⁰) _ = ⊥-elim (nohead refl r⁰)
 stkA?-red {C = ⌜Unit⌝} (⟶cong ()) _
 stkA?-red (ξ-⌜IMu⌝ᴵ r) h = refl
 stkA?-red (ξ-⌜IMu⌝ᴰ r) h = refl
@@ -755,7 +756,7 @@ stkC?-red {C = absurd _ _} _ ()
 stkC?-red {C = ordtr _ _ _ _ _} _ ()
 stkC?-red {C = fst _} _ ()
 stkC?-red {C = snd _} _ ()
-stkC?-red {C = ⌜base⌝} (⟶head ()) _
+stkC?-red {C = ⌜base⌝} (⟶head r⁰) _ = ⊥-elim (nohead refl r⁰)
 stkC?-red {C = ⌜base⌝} (⟶cong ()) _
 stkC?-red {C = ⌜Π⌝ _ _} _ ()
 stkC?-red {C = hrefl _ _} _ ()
@@ -780,7 +781,7 @@ stkC?-red {C = fcase _ _ _} _ ()
 stkC?-red {C = fcase0 _} _ ()
 stkC?-red {C = psplit _ _} _ ()
 stkC?-red {C = ⌜Nat⌝} _ ()
-stkC?-red {C = ⌜Unit⌝} (⟶head ()) _
+stkC?-red {C = ⌜Unit⌝} (⟶head r⁰) _ = ⊥-elim (nohead refl r⁰)
 stkC?-red {C = ⌜Unit⌝} (⟶cong ()) _
 stkC?-red (ξ-⌜IMu⌝ᴵ r) h = refl
 stkC?-red (ξ-⌜IMu⌝ᴰ r) h = refl

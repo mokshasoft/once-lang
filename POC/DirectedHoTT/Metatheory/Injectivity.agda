@@ -28,8 +28,9 @@
 open import DirectedHoTT.Spec.Syntax using ( Defs; _<ˢ_; _<ˢ?_ )
 open import DirectedHoTT.Spec.Base using ( iinst; single )
 module DirectedHoTT.Metatheory.Injectivity (𝒮 : Defs) where
+open import DirectedHoTT.Metatheory.NoHead 𝒮 using ( nohead )
 open import DirectedHoTT.Prelude
-  using ( _≡_; refl; sym; trans; subst; Σ; _,_; _×_ ; cong₂; ⊥ )
+  using ( _≡_; refl; sym; trans; subst; Σ; _,_; _×_ ; cong₂; ⊥; ⊥-elim )
 open import Agda.Builtin.Nat using ( zero; suc ) renaming ( Nat to ℕ )
 open import DirectedHoTT.Spec.Scope using ( Cx; ε; _∙; vz; vs )
 open import DirectedHoTT.Spec.Syntax
@@ -1054,7 +1055,7 @@ nzero≇nsuc : {n : RTm Γ} → nzero ≅ nsuc n → ⊥
 nzero≇nsuc c with church-rosser c
 ... | w , (r₁ , r₂) with nsuc-reduct r₂
 ...   | m , (refl , _) with r₁
-...     | step (⟶head ()) _
+...     | step (⟶head r⁰) _ = ⊥-elim (nohead refl r⁰)
 ...     | step (⟶cong ()) _
 
 -- …and `Fin` is a congruence for conversion of its index

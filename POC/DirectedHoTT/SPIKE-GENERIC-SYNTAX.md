@@ -226,3 +226,28 @@ a reduction out of an introduction form is refuted by
 unifies against every `_⊳_` contraction. NormTy has 14, SR/Red 17,
 Canonicity 12. But Fundamental/Syntactic and Confluence have none and are
 still +118 % / +105 %, so there is a second, general cost.
+
+**Cause 1, the absurd head refutation: real in ONE module only.**
+- NormTy, profiled (`7af79ed74`): elNF 68 s and homNF⁰/homNF 33 s each,
+  ~490 k unfoldings of `Syn.Tm`/`⟦_⟧`/`kfields`. Each of 49 stuck clauses
+  carried a pattern lambda that refutes every `_⊳_` contraction through the
+  head's computed field types. Refuted once, against a Bool the concrete
+  head computes (`El-normal`/`Hom-normal`): **169 → 41 s** (base 28 s).
+- Generalised as `Metatheory/NoHead` (`nohead`/`noheadᴺ`, one clause per
+  former) at the other 53 sites in 6 modules. Times with dependencies
+  cached, against (c): RedCong 16 → 16, Injectivity 22 → 22, SR/Red 25 →
+  24, Fundamental/Semantic 34 → 37, Canonicity 40 → 40, NormTy 41 → 34.
+  LogicalRelation A/B, back to back: committed 199/198 s, NoHead 185 s
+  (−7 %, noise). **Cost-neutral outside NormTy**; kept, as the one form
+  for all 60 formers instead of a pattern lambda at each site.
+- `nohead` cannot be used where the source is a `var` (not a `node`):
+  SubjectReduction's two `tgU`/`hsʳ` sites keep `(⟶head ())`, which is
+  cheap there.
+- ⚠ Timing on this box: mem-guard waits behind other sessions' agda.
+  Read times from its `start`/`done` lines, not from check-seq's `wall=`
+  (which showed Canonicity at 2269 s).
+
+So NormTy's +504 % is mostly explained (41 s vs 28 s is still +46 %). The
+other 30 flagged modules share a different cause. Next: profile
+Fundamental/Syntactic (+118 %) and Confluence (+105 %, its source unchanged
+apart from imports).
