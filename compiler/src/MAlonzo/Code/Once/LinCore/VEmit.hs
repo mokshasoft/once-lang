@@ -27,7 +27,7 @@ import qualified MAlonzo.Code.Once.CCC.Label
 import qualified MAlonzo.Code.Once.CCC.Machine.SMCore
 import qualified MAlonzo.Code.Once.LinCore.Core
 import qualified MAlonzo.Code.Once.LinCore.Flat
-import qualified MAlonzo.Code.Once.LinCore.VAlloc
+import qualified MAlonzo.Code.Once.LinCore.VCheck
 import qualified MAlonzo.Code.Once.LinCore.VCode
 import qualified MAlonzo.Code.Once.SigOp.Info
 import qualified MAlonzo.Code.Once.Spec.Name
@@ -1867,7 +1867,7 @@ du_frOf_786 v0 v1
       (coe
          MAlonzo.Code.Agda.Builtin.Sigma.d_snd_30
          (coe
-            MAlonzo.Code.Once.LinCore.VAlloc.du_allocF_798 (coe v0) (coe v1)))
+            MAlonzo.Code.Once.LinCore.VCheck.du_allocV_140 (coe v0) (coe v1)))
 -- Once.LinCore.VEmit.Emit.colOf
 d_colOf_792 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
@@ -1884,7 +1884,7 @@ du_colOf_792 v0 v1
   = coe
       MAlonzo.Code.Agda.Builtin.Sigma.d_fst_28
       (coe
-         MAlonzo.Code.Once.LinCore.VAlloc.du_allocF_798 (coe v0) (coe v1))
+         MAlonzo.Code.Once.LinCore.VCheck.du_allocV_140 (coe v0) (coe v1))
 -- Once.LinCore.VEmit.Emit.funC
 d_funC_796 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->

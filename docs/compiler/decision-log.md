@@ -26851,3 +26851,15 @@ so the apex depends on a lowering only through `Obligations`. The register lower
 V E` (R2b's `VLowered`, R3b+R4's `EmitSim`), its image's shape facts (D534/D535), and `image-eq` once R5 switches
 `ExprImage.imageAt`. This is the plan's `Lw-reg : RegObligations → ApexImage`: the obligations are record fields, no
 postulate; the apex stays on the slot lowering (a real theorem) until R5.
+
+**D539 (2026-12-03, unattended under keep-going, for review): R3b's CHECKER — VALIDATED ALLOCATION.** The allocator
+stays unproved; `VCheck.checkF k f col m` checks its output per function and only a checked allocation is used
+(`VCheck.allocV`, which `VEmit` now reads): (1) the blocks' live-in sets (`VAlloc.livesF`, factored out of
+`graphOf`) are a fixpoint of the backward walk — so nothing rests on the rounds' count; (2) the colouring separates
+every conflict edge of `graphOf`; (3) every name live across a call has a colour `≥ k`; (4) every name's colour is
+below the frame's count. Where it fails, the fallback gives each name its own location `k + n` (a slot), correct by
+construction. Choice for review: the checker reuses `Walk.walk`/`pairs` (the conflicts' definition) rather than
+an independent liveness — the soundness lemma `EmitSim` needs (the walk over-approximates what the VCode machine
+reads; names apart in the edges never share a location) is about those two structural functions, and never about
+the greedy colouring or the iteration. Measured: the `--vcode` bench is unchanged against D537 (to perf-counter noise,
+≤ 0.0004 %), so the checker accepted every allocation in the suite.

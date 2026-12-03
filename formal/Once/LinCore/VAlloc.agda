@@ -189,10 +189,15 @@ blkG LI P l (b ∷ bs) =
      , movesC P (VBlock.body b) ++ proj₁ (proj₂ r)
      , unionN (VBlock.params b) (unionN (namesC (VBlock.body b)) (proj₂ (proj₂ r)))
 
+-- a function's blocks' live-in names: the rounds' result (`VCheck` checks it is a fixpoint, so nothing
+-- rests on the number of rounds)
+livesF : VFun ℕ → List (List ℕ)
+livesF f = let bs = VFun.blocks f in liveIns bs (suc (suc (length bs + length bs))) (map (λ _ → []) bs)
+
 graphOf : VFun ℕ → Graph
 graphOf f =
   let bs  = VFun.blocks f
-      lis = liveIns bs (suc (suc (length bs + length bs))) (map (λ _ → []) bs)
+      lis = livesF f
       LI  = lookupL lis ; P = paramsOf bs
       wE  = Walk.walk LI P (VFun.entry f)
       rb  = blkG LI P 0 bs

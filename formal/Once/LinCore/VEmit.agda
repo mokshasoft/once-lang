@@ -3,7 +3,7 @@
 
 ------------------------------------------------------------------------
 -- Once.LinCore.VEmit — plan 0.159 R2/R4 (D524, D537), EXPERIMENTAL: `VCode ℕ`
--- on the flat ISA, each name at its colour's location (`VAlloc.allocF k`): a
+-- on the flat ISA, each name at its colour's location (`VCheck.allocV k`: the allocator's, checked): a
 -- colour `< k` the register `Gp` of it (the arch's `arch-gp`; a name live
 -- across a call never has one), the others a frame slot each. OUTSIDE THE
 -- PROOF (`--vcode`, as `--unchecked`): it runs the register lowering on the
@@ -39,7 +39,7 @@ module Once.LinCore.VEmit (fmt : TargetNum) where
 
 open import Once.LinCore.Core fmt using (Sig; module Sig)
 open import Once.LinCore.VCode fmt
-open import Once.LinCore.VAlloc fmt using (allocF)
+open import Once.LinCore.VCheck fmt using (allocV)
 
 -- `k`: the target's registers (`Target.Arch.arch-gp`; D537: colours `< k` in `Gp`, 0 every name in a slot)
 module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) where
@@ -108,7 +108,7 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) where
   ----------------------------------------------------------------------
 
   module InFun (owner : CanonicalName) (B : ℕ) (fb : ℕ) (col : ℕ → ℕ) where
-    -- a name's slot: its location number's (`VAlloc.allocF`), past the buffer and the save slot
+    -- a name's slot: its location number's (`VCheck.allocV`), past the buffer and the save slot
     sl : ℕ → ℕ
     sl n = suc (B + col n)
 
@@ -262,10 +262,10 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) where
 
   bufOf frOf : VFun ℕ → ℕ
   bufOf f = 1 ⊔ proj₂ (sizeF f)
-  frOf f  = suc (bufOf f) + proj₂ (allocF k f)
+  frOf f  = suc (bufOf f) + proj₂ (allocV k f)
 
   colOf : VFun ℕ → ℕ → ℕ
-  colOf f = proj₁ (allocF k f)
+  colOf f = proj₁ (allocV k f)
 
   -- ★ a function: its entry (the area saved, the parameters copied in), its code
   funC : VFun ℕ → AbstractTrace
