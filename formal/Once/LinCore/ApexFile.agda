@@ -72,6 +72,7 @@ import Once.SigOp.Info
 import Data.Nat
 import Data.List.Relation.Unary.Any
 open import Once.CCC.Codegen.ImageExterns using (image-externs; ImageWF)
+open import Once.LinCore.ApexImage using (ApexImage)
 
 open ArchSim A
 open FlatMachine {FS} using (fetch; find-thunk; module FlatState)
@@ -87,19 +88,20 @@ open import Once.LinCore.ApexX o A
 open import Once.LinCore.ApexC o A
 
 module NewImageF (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
-  (bf : Once.LinCore.ExprBuild.Bridged (fs-numerics FS) (Interp.sig (FrameSemantics.fs-interp FS)) tbl ir) where
-  open NewImage tbl ir bf
-  open NewImageX tbl ir bf
-  open NewImageC tbl ir bf
+  (bf : Once.LinCore.ExprBuild.Bridged (fs-numerics FS) (Interp.sig (FrameSemantics.fs-interp FS)) tbl ir)
+  (L : ApexImage A tbl ir bf) where
+  open NewImage tbl ir bf L
+  open NewImageX tbl ir bf L
+  open NewImageC tbl ir bf L
 
   module _ (a : Once.CCC.Codegen.AllocExpandClasses.Alloc) where
     -- ★★ THE FILE THE COMPILER WRITES, in either mode (`--inline-alloc`: `true`)
     file-at : (inl : Bool) (ex : List String) → Owed
-            → run-file (Once.LinCore.ExprImage.fileAt (fs-numerics FS) B a inl IT.BF.tl IT.BF.mpm ex) ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)
+            → run-file (Once.LinCore.ExprImage.fileAt (fs-numerics FS) B a inl BF.tl BF.mpm ex) ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)
     file-at true  = file-atˣ a
     file-at false = file-atᶜ a
 
-    file-wf-at : (inl : Bool) → Backend.AsmWF B (Once.LinCore.ExprImage.fileAt (fs-numerics FS) B a inl IT.BF.tl IT.BF.mpm
-                                     (image-externs (Once.LinCore.ExprImage.imageAt (fs-numerics FS) IT.BF.tl IT.BF.mpm)))
+    file-wf-at : (inl : Bool) → Backend.AsmWF B (Once.LinCore.ExprImage.fileAt (fs-numerics FS) B a inl BF.tl BF.mpm
+                                     (image-externs (Once.LinCore.ExprImage.imageAt (fs-numerics FS) BF.tl BF.mpm)))
     file-wf-at true  = file-wf-atˣ a
     file-wf-at false = file-wf-atᶜ a

@@ -1,0 +1,102 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+------------------------------------------------------------------------
+-- Once.LinCore.ApexSlot — plan 0.159 R0′ (D533): ★ TODAY'S LOWERING
+-- DISCHARGES THE APEX'S RECORD.
+--
+-- The slot lowering (`Lower.Program′.image`, the compiler's `ExprImage.imageAt`)
+-- gives everything the apex reads (`ApexImage`): the flat theorem
+-- (`FlatTop.ExprApex`), the shape facts (`ImageAll`, `ImageGuard`), the arith
+-- table (`ImageOwned`), the symbols (`ImageSyms`), the bounded stack
+-- (`StackImage`). Each was proved before R0′; this module only packs them.
+------------------------------------------------------------------------
+
+{-# OPTIONS --guardedness #-}
+
+open import Once.Spec.Name using (CanonicalName; canonical)
+open import Once.Adequacy.ArchCorrectness.Interface using (ArchSim; module ArchSim)
+open import Once.Target.Backend using (Backend)
+open import Data.List using (List; [])
+open import Relation.Binary.PropositionalEquality using (refl; subst)
+open import Data.List.Membership.Propositional using (_∈_)
+open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi; module FrameSemantics)
+open import Once.CCC.Codegen.RoomChecks using (room-checks)
+open import Once.IR.Semantics.Trace using (module Interp)
+open import Once.Denotation.Program using (IRFun)
+open import Once.Spec.Type using (Type)
+open import Once.Spec.Sub using (_<:_)
+open import Once.Compile using (EffUU)
+open import Once.CompileSrc using (CompiledSrc)
+open import Once.LinCore.Flat using (int; float)
+open import Once.LinCore.Loader using (bw; ldConst)
+open import Once.LinCore.ApexImage using (ApexImage; StackFacts)
+import Once.IR
+import Once.IRTy
+import Once.LinCore.MachineLit
+import Once.LinCore.FlatTop
+import Once.LinCore.ExprBuild
+import Once.LinCore.ImageAll
+import Once.LinCore.ImageGuard
+import Once.LinCore.ImageOwned
+import Once.LinCore.ImageSyms
+import Once.LinCore.StackImage
+import Once.LinCore.Keys
+
+module Once.LinCore.ApexSlot where
+
+-- a constant's loader is an `instr-load-const`
+ld-is : ∀ {FS : FrameSemantics} → Once.LinCore.ImageAll.LoadConst (fs-numerics FS) (fs-ffi FS) bw ldConst
+ld-is {FS} {int}   v = _ , _ , v , refl
+  where open import Data.Product using (_,_)
+ld-is {FS} {float} v = _ , _ , v , refl
+  where open import Data.Product using (_,_)
+
+------------------------------------------------------------------------
+-- ★ the bounded stack, at the sources
+------------------------------------------------------------------------
+
+stack : ∀ (FS : FrameSemantics) (srcs : List CompiledSrc) {T : Type} (pm : T <: EffUU) → StackFacts FS srcs pm
+stack FS srcs pm = record { image = _ ; image-eq = refl ; bounded = SI.bounded-image }
+  where
+    tl = Once.LinCore.ExprBuild.srcOrder (fs-numerics FS) srcs []
+    ET = Once.LinCore.ExprBuild.exprTable (fs-numerics FS) tl
+    module SI = Once.LinCore.StackImage.Img (fs-numerics FS) (fs-ffi FS) bw (canonical [])
+                  (Once.LinCore.ExprBuild.ETProg.defs ET)
+                  (Once.LinCore.ExprBuild.mainCore (fs-numerics FS) (Once.LinCore.ExprBuild.ETProg.rs ET) pm)
+                  ldConst (ld-is {FS}) {FS}
+
+------------------------------------------------------------------------
+-- ★ the apex's image, for a bridged program on an arch
+------------------------------------------------------------------------
+
+module At (o : CanonicalName) {B : Backend} (A : ArchSim o B) (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
+          (bf : Once.LinCore.ExprBuild.Bridged (fs-numerics (ArchSim.FS A)) (Interp.sig (FrameSemantics.fs-interp (ArchSim.FS A))) tbl ir) where
+  open ArchSim A using (FS; entry-frame; entry-regs)
+  module ML = Once.LinCore.MachineLit FS bw
+  module IT = Once.LinCore.FlatTop.ExprApex FS bw tbl ir bf
+                ML.ldConst ML.ld-nl ML.wordOf ML.w-int ML.w-float entry-frame entry-regs
+  image = IT.XT.TP.image
+  U = Once.LinCore.Keys.Program.U (fs-numerics FS) bw IT.ds IT.f₀
+  module IA = Once.LinCore.ImageAll.Img (fs-numerics FS) (fs-ffi FS) bw o IT.ds IT.f₀ ML.ldConst (ld-is {FS})
+  module IAF = IA.Fetch {FS}
+  module IG = Once.LinCore.ImageGuard.G.Img (fs-numerics FS) (fs-ffi FS) bw {FS} IT.ds IT.f₀ ML.ldConst ML.ld-nl
+  module IS = Once.LinCore.ImageSyms.Img (fs-numerics FS) (fs-ffi FS) bw o IT.ds IT.f₀ ML.ldConst (ld-is {FS}) IT.canon {FS}
+
+  slot : ApexImage A tbl ir bf
+  slot = record
+    { budget = IA.em-budget ; tail = IA.tail ; image-eq = refl
+    ; flat-sound = IT.flat-sound (λ v → ML.ld v image)
+    ; flat-ir    = IT.flat-ir (λ v → ML.ld v image)
+    ; emitted = record
+        { em-budget = IA.em-budget ; em-zero = IAF.em-zero ; em-start = IAF.em-start
+        ; em-image = IA.em-image ; em-alloc = IA.em-alloc
+        ; em-calls = IAF.em-calls ; em-code = IAF.em-code
+        ; em-guard = IG.em-guard }
+    ; named-op = λ si m → Once.LinCore.ImageOwned.named-call (fs-numerics FS) bw U IT.canon si (IA.sigops si m)
+    ; no-lrec = IAF.no-lrec ; no-srec = IAF.no-srec
+    ; img-path = IS.img-path ; jmp-path = IS.jmp-path ; br-path = IS.br-path
+    ; skip-apart = IS.skip-apart ; calls-apart = IS.calls-apart
+    ; image-wf = IS.image-wf
+    ; image-wfˣ = λ C → IS.Xp.image-wfˣ C
+    ; image-wfᶜ = λ C → IS.Xc.image-wfᶜ C }

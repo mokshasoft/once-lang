@@ -13,7 +13,7 @@ open import Data.List using (List; [])
 open import Data.Nat using (ℕ)
 open import Data.Bool using (false)
 open import Data.Product using (Σ; _,_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst)
 open import Once.Spec.Type using (Type)
 open import Once.Spec.Sub using (_<:_)
 open import Once.Spec.Name using (canonical)
@@ -27,16 +27,11 @@ open import Once.LinCore.Flat using (Base; int; float; Lit)
 open import Once.LinCore.Loader using (bw; ldConst)
 import Once.LinCore.ExprBuild
 import Once.LinCore.ExprImage
-import Once.LinCore.ImageAll
-import Once.LinCore.StackImage
 import Once.LinCore.StackBound
+open import Once.LinCore.ApexImage using (StackOK; module StackFacts)
+import Once.LinCore.Chosen
 
 module Once.LinCore.StackApex where
-
--- the loader's constants are `instr-load-const`s
-ld-is : ∀ {FS : FrameSemantics} → Once.LinCore.ImageAll.LoadConst (fs-numerics FS) (fs-ffi FS) bw ldConst
-ld-is {FS} {int}   v = _ , _ , v , refl
-ld-is {FS} {float} v = _ , _ , v , refl
 
 module At (FS : FrameSemantics) (srcs : List CompiledSrc) {T : Type} (pm : T <: EffUU) where
   open FlatMachine {FS} using (FlatState; exec-flat)
@@ -45,12 +40,9 @@ module At (FS : FrameSemantics) (srcs : List CompiledSrc) {T : Type} (pm : T <: 
   open Once.LinCore.StackBound {FS} using (F; Inv)
 
   tl = Once.LinCore.ExprBuild.srcOrder (fs-numerics FS) srcs []
-  ET = Once.LinCore.ExprBuild.exprTable (fs-numerics FS) tl
 
-  module SI = Once.LinCore.StackImage.Img (fs-numerics FS) (fs-ffi FS) bw (canonical [])
-                (Once.LinCore.ExprBuild.ETProg.defs ET)
-                (Once.LinCore.ExprBuild.mainCore (fs-numerics FS) (Once.LinCore.ExprBuild.ETProg.rs ET) pm)
-                ldConst (ld-is {FS}) {FS}
+  -- the chosen lowering's facts (`Chosen.stack`, D533)
+  S = Once.LinCore.Chosen.stack FS srcs pm
 
   -- the program the claim is about
   P : AbstractTrace
@@ -60,4 +52,4 @@ module At (FS : FrameSemantics) (srcs : List CompiledSrc) {T : Type} (pm : T <: 
   -- are `F` of where it is
   bounded : ∀ fs₀ → fpc fs₀ ≡ 0 → frame-slots (falloc fs₀) ≡ 0 → saved-frames (falloc fs₀) ≡ [] → fret fs₀ ≡ []
           → ∀ k → LocState.halted (floc (exec-flat k P fs₀)) ≡ false → Inv P (exec-flat k P fs₀)
-  bounded = SI.bounded-image
+  bounded = subst (λ im → StackOK FS (room-checks im)) (StackFacts.image-eq S) (StackFacts.bounded S)

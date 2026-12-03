@@ -26748,3 +26748,47 @@ lowering discharging `Lowered` alone would leave all of these on the old image: 
 apex reads of a lowering (`Lowered` plus the image facts (1)–(4) and the extraction equation), the apex
 (`Apex.NewImage`, `StackApex`) restated over it and discharged by today's lowering, `make certified` green. Then RS
 spikes the register path against the whole record, not part of it.
+
+**D533 (2026-12-03, unattended under keep-going, for the user's review): R0′ AS BUILT — THE APEX OVER ONE RECORD,
+ONE CHOICE POINT.** `LinCore.ApexImage` states everything the apex reads of a lowering (D532), per bridged program
+on an arch: `ApexImage A tbl ir bf` — a shaped image `shaped b t = c-start b start-stack-words ∷ t` (the arch's
+`sim` takes that shape, so `budget`/`tail` are fields and the image is derived); `image-eq : shaped b t ≡
+ExprImage.imageAt …` (the compiler's image IS it — a field, so the register lowering discharges it exactly when
+R5 points `imageAt` at it); `flat-sound`/`flat-ir` in the arch's terms (`Sound image start`, `FlatShows`: the flat
+theorem at master's meaning — so `Lowered` is now how a lowering obtains these, not the apex's interface);
+`emitted`; `named-op` (an op call names one of `blocksAt`'s blocks: the universe and its canonicity stay out of the
+record); the expansion's side facts (`no-lrec`, `no-srec`, `img-path`, `jmp-path`, `br-path`, `skip-apart`,
+`calls-apart`); the three files' symbol facts (`image-wf`, `image-wfˣ C`, `image-wfᶜ C`). The bounded stack is
+`StackFacts FS srcs pm` (image, `image-eq`, `bounded`): `Implementation.BoundedStack` gives no bridge, so it is
+apart. `LinCore.ApexSlot` packs today's proofs into both (no new proof; it checked first time: every field lines
+up definitionally). `LinCore.Chosen` is the one place the apex's lowering is chosen (`Top.Program`, `StackApex`,
+`CoreOwed`, `CoreArch` read it). `ExprImage.fileOfImage` is the file of any image (`fileAt` is it at `imageAt`),
+so the apex's file theorems are proved at the record's image and moved by `image-eq`; ApexCH's routine sizes are
+now spelled over the record's image on both sides (the A3 concern: one spelling). Owed next (RT): `FlatTop.Top`
+generalised off the slot `Lw` so a `Lowered` gives `flat-sound`/`flat-ir` (its `o-uncut` needs only `decl`). Review
+point (the user asked whether this is principled): the seam is (ArchSim on the arch side, D465; `ApexImage` on the
+lowering side, here), but the record lists what today's proofs consume — the flat theorem, `Emitted`, the table and
+the symbols are the lowering's contract; the expansion's/outlining's side facts (`no-lrec`, `skip-apart`,
+`calls-apart`, the paths, `image-wfˣ`/`image-wfᶜ`) are those passes' preconditions. If the register lowering would
+re-prove them, move them out first: each pass states what it needs of any image under the contract, proved once.
+
+**D534 (2026-12-03, unattended under keep-going, for the user's review): RS — THE JOINT, FIELD BY FIELD; ONE
+MISMATCH: THE IMAGE IS PER ARCH.** RS went through `ApexImage` (D533) against a register image (VLower → VAlloc →
+an emission putting colours `< k` in `Gp`, the rest in slots: VEmit's shape with registers), field by field,
+reading the definitions (building a core program by hand in Agda to compute on is a large detour; `--vcode`'s
+corpus run, D525, already exercises VLower + VEmit end to end). Findings: (1) MISMATCH — `image-eq` says the image
+is `ExprImage.imageAt fmt tl pm`, a function of the numerics alone; x86-64 and riscv64 share them but have 2 and 0
+registers (`fs-gp`, D530), and a `Gp` past `fs-gp` faults, so `flat-sound` cannot hold of one image on both. The
+image must take the arch's register count: `ExprImage` gains it (a parameter beside `fmt`), `Target.Arch` gives
+`arch-gp` (2, 0, 0, as each `FrameInstantiation`'s `fs-gp`), `Emit` passes it where it passes `arch-numerics`, the
+apex states `image-eq` at `fs-gp FS`, `CoreArch.Glue` gains `gp : fs-gp ≡ arch-gp` beside `num` (`refl` per arch);
+the slot image ignores it. Done now, in the interface (top-down), before any register code. (2) Fits: the shape
+(`VEmit.progC` starts `c-start (frOf main) start-stack-words`); `image-wf` (block labels are `mkLabelId (nameOf j)
+[] (suc l)` under the block's owner, and a trampoline — the other function at owner `nameOf j` — is straight-line:
+no labels; the `--vcode` corpus assembles); `calls-apart`/`em-calls` (calls name `nameOf j`, as `Lower`);
+`no-lrec`/`no-srec` (no record words); `named-op` (the same sigops); `StackFacts` (one `c-entry` frame per function,
+jumps inside it). (3) Not a field but a constraint on R3/R4: the register file is global and a call does not save
+it (D530: no clearing yet), so a name live across a call must not be in a `Gp` — VAlloc's interference gains "a
+call clobbers every register" (or the emission saves around calls); recorded for R3b, which the checker then
+checks. (4) The flat fields come from a `Lowered` through `FlatTop.Gen` (generic already: `Gen ds f₀ Lw`), so RT's
+register `Lowered` is the remaining large obligation, as planned.

@@ -72,6 +72,7 @@ import Once.SigOp.Info
 import Data.Nat
 import Data.List.Relation.Unary.Any
 open import Once.CCC.Codegen.ImageExterns using (image-externs; ImageWF)
+open import Once.LinCore.ApexImage using (ApexImage)
 
 open ArchSim A
 open FlatMachine {FS} using (fetch; find-thunk; module FlatState)
@@ -85,8 +86,9 @@ open Once.Adequacy.ArchCorrectness.FlatCore.RunContext o FS slot-size word-eq us
 open import Once.LinCore.Apex o A
 
 module NewImageX (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
-  (bf : Once.LinCore.ExprBuild.Bridged (fs-numerics FS) (Interp.sig (FrameSemantics.fs-interp FS)) tbl ir) where
-  open NewImage tbl ir bf
+  (bf : Once.LinCore.ExprBuild.Bridged (fs-numerics FS) (Interp.sig (FrameSemantics.fs-interp FS)) tbl ir)
+  (L : ApexImage A tbl ir bf) where
+  open NewImage tbl ir bf L
 
   ------------------------------------------------------------------------
   -- ★★ THE ALLOCATOR'S EXPANSION OF THE IMAGE ON THE ARCH (D470, the slab:
@@ -111,11 +113,11 @@ module NewImageX (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Un
     private
       -- an op the room-checked expansion calls is one the room-checked image calls
       sig-back : ∀ {A B} (si : Once.SigOp.Info.SigOpInfo A B) → instr-sigop si ∈ P″ → instr-sigop si ∈ P′
-      sig-back si m = EM.∈-room image (CD.exp-sig 0 image IA.em-alloc si (EM.room-sig imageˣ si m)) (λ _ _ ())
+      sig-back si m = EM.∈-room image (CD.exp-sig 0 image (Emitted.em-alloc emitted) si (EM.room-sig imageˣ si m)) (λ _ _ ())
 
     namedˣ : Data.List.Relation.Unary.All.All (BT.SigNamed bs) P″
     namedˣ = Data.List.Relation.Unary.All.tabulate λ {i} m {A} {B} si e →
-      Once.LinCore.ImageOwned.named-call (fs-numerics FS) bw U IT.canon si (IA.sigops si (sig-back si (subst (λ j → j ∈ P″) e m)))
+      LI.named-op si (sig-back si (subst (λ j → j ∈ P″) e m))
 
     -- the image's owed fact, at the expansion (its ops are the image's)
     ext-missˣ : Owed → ExtMiss FS env P″
@@ -124,11 +126,11 @@ module NewImageX (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Un
 
     conc-trˣ : Owed
              → Machine.trace (δ env (compile P″)) init ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)
-    conc-trˣ O = XS.sim-exp PL.C PL.small PL.in-range PL.fits (irProgram tbl ir) IA.em-budget start-stack-words IA.tail env
+    conc-trˣ O = XS.sim-exp PL.C PL.small PL.in-range PL.fits (irProgram tbl ir) LI.budget start-stack-words LI.tail env
                    (CL.Sz image) PL.uniform (CLF.sz-alloc image) (CLF.sz-free image)
-                   IS.img-path IS.jmp-path IS.br-path IAF.no-lrec IAF.no-srec emitted
-                   (IT.flat-sound (λ {b} v → ML.ld {b} v image))
-                   (table P″ bs namedˣ (ext-missˣ O)) (IT.flat-ir (λ {b} v → ML.ld {b} v image))
+                   LI.img-path LI.jmp-path LI.br-path LI.no-lrec LI.no-srec emitted
+                   LI.flat-sound
+                   (table P″ bs namedˣ (ext-missˣ O)) LI.flat-ir
 
     -- ★★ THE FILE OF THE EXPANSION (what the compiler writes: `ExprImage.fileAt`) runs with the
     -- program's trace, and is what the assembler demands
@@ -137,16 +139,17 @@ module NewImageX (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Un
     file-trˣ ex O = subst (λ T → T ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)) (sym (file-runs P″ bs ex)) (conc-trˣ O)
 
     file-atˣ : (ex : List String) → Owed
-             → run-file (Once.LinCore.ExprImage.fileAt (fs-numerics FS) B a true IT.BF.tl IT.BF.mpm ex) ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)
-    file-atˣ ex O = file-trˣ ex O
-
-    module ISX = IS.Xp PL.C
+             → run-file (Once.LinCore.ExprImage.fileAt (fs-numerics FS) B a true BF.tl BF.mpm ex) ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)
+    file-atˣ ex O = subst (λ im → run-file (Once.LinCore.ExprImage.fileOfImage (fs-numerics FS) B a true im bs ex)
+                                   ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS))
+                          image-eq (file-trˣ ex O)
 
     -- (in the image's own names: the file's shape is the room-checked expansion's)
     file-wfˣ : Backend.AsmWF B (Backend.file B P″ (file-table (Backend.payload B) bs) (image-externs image))
-    file-wfˣ = wf-room _ _ _ bs (image-externs image) ISX.image-wfˣ
-    file-wf-atˣ : Backend.AsmWF B (Once.LinCore.ExprImage.fileAt (fs-numerics FS) B a true IT.BF.tl IT.BF.mpm
-                                     (image-externs (Once.LinCore.ExprImage.imageAt (fs-numerics FS) IT.BF.tl IT.BF.mpm)))
-    file-wf-atˣ = file-wfˣ
+    file-wfˣ = wf-room _ _ _ bs (image-externs image) (LI.image-wfˣ PL.C)
+    file-wf-atˣ : Backend.AsmWF B (Once.LinCore.ExprImage.fileAt (fs-numerics FS) B a true BF.tl BF.mpm
+                                     (image-externs (Once.LinCore.ExprImage.imageAt (fs-numerics FS) BF.tl BF.mpm)))
+    file-wf-atˣ = subst (λ im → Backend.AsmWF B (Once.LinCore.ExprImage.fileOfImage (fs-numerics FS) B a true im bs (image-externs im)))
+                        image-eq file-wfˣ
 
 

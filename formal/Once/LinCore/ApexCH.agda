@@ -72,6 +72,7 @@ import Once.SigOp.Info
 import Data.Nat
 import Data.List.Relation.Unary.Any
 open import Once.CCC.Codegen.ImageExterns using (image-externs; ImageWF)
+open import Once.LinCore.ApexImage using (ApexImage)
 
 open ArchSim A
 open FlatMachine {FS} using (fetch; find-thunk; module FlatState)
@@ -85,8 +86,9 @@ open Once.Adequacy.ArchCorrectness.FlatCore.RunContext o FS slot-size word-eq us
 open import Once.LinCore.Apex o A
 
 module NewImageCH (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
-  (bf : Once.LinCore.ExprBuild.Bridged (fs-numerics FS) (Interp.sig (FrameSemantics.fs-interp FS)) tbl ir) where
-  open NewImage tbl ir bf
+  (bf : Once.LinCore.ExprBuild.Bridged (fs-numerics FS) (Interp.sig (FrameSemantics.fs-interp FS)) tbl ir)
+  (L : ApexImage A tbl ir bf) where
+  open NewImage tbl ir bf L
 
   module ByAlloc (a : Once.CCC.Codegen.AllocExpandClasses.Alloc) where
     module XS = Once.Adequacy.ArchCorrectness.ExpandSim o A
@@ -107,13 +109,13 @@ module NewImageCH (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.U
     module OS = Once.CCC.Codegen.AllocOutlineSizes {FS}
 
     -- the routines' sizes: the image's, each once
-    -- (spelled as `ExprImage.imageAtᶜ`: the file's statement and this compare by names, not by
+    -- (spelled as `ExprImage.ofImageₘ`: the file's statement and this compare by names, not by
     -- evaluating the sizes over two spellings of the image; docs/performance-patterns.md A3)
     ksᶜ : List ℕ
-    ksᶜ = CL.dsizes (Once.LinCore.ExprImage.imageAt (fs-numerics FS) IT.BF.tl IT.BF.mpm)
+    ksᶜ = CL.dsizes image
 
     imageᵒ : AbstractTrace
-    imageᵒ = Once.CCC.Codegen.AllocExpand.outline ksᶜ (Once.LinCore.ExprImage.imageAt (fs-numerics FS) IT.BF.tl IT.BF.mpm)
+    imageᵒ = Once.CCC.Codegen.AllocExpand.outline ksᶜ image
 
     module PLC = Once.CCC.Codegen.AllocExpandClasses.Choice a imageᵒ
     module CDC = Once.CCC.Codegen.AllocExpandEmitted.Code {FS} PLC.C PLC.small PLC.in-range PLC.fits
@@ -126,22 +128,22 @@ module NewImageCH (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.U
 
     module _ where
       ks-pos : ∀ k → k ∈ ksᶜ → 1 Data.Nat.≤ k
-      ks-pos = OS.dsizes-pos image IA.em-alloc
+      ks-pos = OS.dsizes-pos image (Emitted.em-alloc emitted)
 
-      ks-in : ∀ q k → (fetch IA.tail q ≡ just (instr-alloc-heap k)) ⊎ (fetch IA.tail q ≡ just (instr-free-heap k)) → k ∈ ksᶜ
+      ks-in : ∀ q k → (fetch LI.tail q ≡ just (instr-alloc-heap k)) ⊎ (fetch LI.tail q ≡ just (instr-free-heap k)) → k ∈ ksᶜ
       ks-in q k e = OS.in-dsizes image (Data.Nat.suc q) k e
 
       emᵒ : Emitted imageᵒ
-      emᵒ = OE.emitted ksᶜ IA.em-budget start-stack-words IA.tail emitted ks-pos ks-in IS.calls-apart
+      emᵒ = OE.emitted ksᶜ LI.budget start-stack-words LI.tail emitted ks-pos ks-in LI.calls-apart
 
       -- an op the room-checked call image calls is one the room-checked image calls
       sig-backᶜ : ∀ {A B} (si : Once.SigOp.Info.SigOpInfo A B) → instr-sigop si ∈ P‴ → instr-sigop si ∈ P′
-      sig-backᶜ si m = EM.∈-room image (Once.CCC.Codegen.AllocOutline.sig-out {FS} si ksᶜ IA.em-budget start-stack-words IA.tail
+      sig-backᶜ si m = EM.∈-room image (Once.CCC.Codegen.AllocOutline.sig-out {FS} si ksᶜ LI.budget start-stack-words LI.tail
                          (CDC.exp-sig 0 imageᵒ (Emitted.em-alloc emᵒ) si (EM.room-sig imageᶜ si m))) (λ _ _ ())
 
     namedᶜ : Data.List.Relation.Unary.All.All (BT.SigNamed bs) P‴
     namedᶜ = Data.List.Relation.Unary.All.tabulate λ {i} m {A} {B} si e →
-      Once.LinCore.ImageOwned.named-call (fs-numerics FS) bw U IT.canon si (IA.sigops si (sig-backᶜ si (subst (λ j → j ∈ P‴) e m)))
+      LI.named-op si (sig-backᶜ si (subst (λ j → j ∈ P‴) e m))
 
     ext-missᶜ : Owed → ExtMiss FS env P‴
     ext-missᶜ O si k ex f =

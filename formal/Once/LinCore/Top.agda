@@ -51,6 +51,7 @@ import Once.LinCore.ExprBuild
 import Once.LinCore.ExprLinked
 import Once.LinCore.Apex
 import Once.LinCore.ApexFile
+import Once.LinCore.Chosen
 import Once.LinCore.ExprImage
 import Once.CCC.Codegen.AllocExpandClasses
 
@@ -67,8 +68,10 @@ module Program (m : Resolved) (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit
   bf = record { tl = B₀.tl ; gb = B₀.gb ; mty = B₀.mty ; mpm = B₀.mpm ; mg = B₀.mg ; tbl-eq = B₀.tbl-eq ; mir = B₀.mir
               ; sd = subst (λ σ → Once.LinCore.ExprBuild.SrcsDecl (fs-numerics (ArchSim.FS A)) σ B₀.tl) ls B₀.sd }
 
-  module N = Once.LinCore.Apex.NewImage o A tbl ir bf
-  module NF = Once.LinCore.ApexFile.NewImageF o A tbl ir bf
+  -- ★ the chosen lowering's image, with everything the apex reads of it (`Chosen.apex`, D533)
+  L = Once.LinCore.Chosen.apex o A tbl ir bf
+  module N = Once.LinCore.Apex.NewImage o A tbl ir bf L
+  module NF = Once.LinCore.ApexFile.NewImageF o A tbl ir bf L
 
   -- ★★ the compiled program's new image on the arch has the trace of the program, and so
   -- does the file the backend writes for it
@@ -93,15 +96,15 @@ module Program (m : Resolved) (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit
 
   private
     -- the bridge's sources and main are the front end's
-    tl-eq : N.IT.BF.tl ≡ Once.LinCore.ExprBuild.srcOrder (fs-numerics (ArchSim.FS A)) EPm.srcs []
+    tl-eq : N.BF.tl ≡ Once.LinCore.ExprBuild.srcOrder (fs-numerics (ArchSim.FS A)) EPm.srcs []
     tl-eq = refl
-    main-eq : _≡_ {A = Σ Type (λ T → T <: EffUU)} (N.IT.BF.mty , N.IT.BF.mpm) (EPm.mty , EPm.mpm)
+    main-eq : _≡_ {A = Σ Type (λ T → T <: EffUU)} (N.BF.mty , N.BF.mpm) (EPm.mty , EPm.mpm)
     main-eq = refl
 
     -- …so the file at them is the compiler's of them (its externs, the image's)
     at-front : N.Owed → FileTr EPm.srcs (EPm.mty , EPm.mpm)
     at-front O = subst₂ FileAt tl-eq main-eq
-                   (NF.file-at a inl (image-externs (Once.LinCore.ExprImage.imageAt (fs-numerics (ArchSim.FS A)) N.IT.BF.tl N.IT.BF.mpm)) O)
+                   (NF.file-at a inl (image-externs (Once.LinCore.ExprImage.imageAt (fs-numerics (ArchSim.FS A)) N.BF.tl N.BF.mpm)) O)
 
     move : ∀ {s s′} → s ≡ s′ → ∀ {x y} → mainOf s ≡ just x → mainOf s′ ≡ just y → FileTr s x → FileTr s′ y
     move {s} refl e e′ t = subst (λ z → FileTr s z) (just-injective (trans (sym e) e′)) t

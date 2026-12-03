@@ -32,6 +32,7 @@ import Once.IR
 import Once.IRTy
 import Once.LinCore.ExprBuild
 import Once.LinCore.Apex
+import Once.LinCore.Chosen
 import Once.Adequacy.ArchCorrectness.X86-64.ResourceBounds as RB64
 import Once.Adequacy.ArchCorrectness.X86-32.ResourceBounds as RB32
 import Once.Adequacy.ArchCorrectness.RiscV64.ResourceBounds as RBrv
@@ -50,18 +51,18 @@ module X86-64 (o : CanonicalName) (tbl₀ : List IRFun) (ι : Interp)
   A = S64.x86-64-sim o tbl₀ ι r a l
   postulate
     ext-miss : ∀ (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit) (bf : BridgedAt A tbl ir)
-             → ExtMiss (ArchSim.FS A) (Once.LinCore.Apex.NewImage.env o A tbl ir bf) (Once.LinCore.Apex.NewImage.P′ o A tbl ir bf)
+             → ExtMiss (ArchSim.FS A) (Once.LinCore.Apex.NewImage.env o A tbl ir bf (Once.LinCore.Chosen.apex o A tbl ir bf)) (Once.LinCore.Apex.NewImage.P′ o A tbl ir bf (Once.LinCore.Chosen.apex o A tbl ir bf))
 
 module X86-32 (o : CanonicalName) (tbl₀ : List IRFun) (ι : Interp)
               (r : RB32.RegRange o ι) (a : RB32.AddrNoWrap o ι) (l : RB32.LitFits o ι) where
   A = S32.x86-32-sim o tbl₀ ι r a l
   postulate
     ext-miss : ∀ (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit) (bf : BridgedAt A tbl ir)
-             → ExtMiss (ArchSim.FS A) (Once.LinCore.Apex.NewImage.env o A tbl ir bf) (Once.LinCore.Apex.NewImage.P′ o A tbl ir bf)
+             → ExtMiss (ArchSim.FS A) (Once.LinCore.Apex.NewImage.env o A tbl ir bf (Once.LinCore.Chosen.apex o A tbl ir bf)) (Once.LinCore.Apex.NewImage.P′ o A tbl ir bf (Once.LinCore.Chosen.apex o A tbl ir bf))
 
 module RiscV64 (o : CanonicalName) (tbl₀ : List IRFun) (ι : Interp)
                (r : RBrv.RegRange o ι) (s : RBrv.SlotAddrNoWrap o ι) (a : RBrv.AddrNoWrap o ι) (l : RBrv.LitFits o ι) where
   A = Srv.riscv64-sim o tbl₀ ι r s a l
   postulate
     ext-miss : ∀ (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit) (bf : BridgedAt A tbl ir)
-             → ExtMiss (ArchSim.FS A) (Once.LinCore.Apex.NewImage.env o A tbl ir bf) (Once.LinCore.Apex.NewImage.P′ o A tbl ir bf)
+             → ExtMiss (ArchSim.FS A) (Once.LinCore.Apex.NewImage.env o A tbl ir bf (Once.LinCore.Chosen.apex o A tbl ir bf)) (Once.LinCore.Apex.NewImage.P′ o A tbl ir bf (Once.LinCore.Chosen.apex o A tbl ir bf))

@@ -72,8 +72,19 @@ imageAtₘ : Bool → Once.CCC.Codegen.AllocExpandClasses.Alloc → List Compile
 imageAtₘ true  = imageAtˣ
 imageAtₘ false = imageAtᶜ
 
+-- ★ D533: the same, of ANY image (the apex states its theorems over the lowering's image, and
+-- `ApexImage.image-eq` moves them to the compiler's: `fileAt` is this at `imageAt`)
+ofImageₘ : Bool → Once.CCC.Codegen.AllocExpandClasses.Alloc → AbstractTrace → AbstractTrace
+ofImageₘ true  a im = Once.CCC.Codegen.AllocExpand.expand (Once.CCC.Codegen.AllocExpandClasses.classes a im) im
+ofImageₘ false a im =
+  let o = Once.CCC.Codegen.AllocExpand.outline (Once.CCC.Codegen.AllocExpandClasses.dsizes im) im
+  in Once.CCC.Codegen.AllocExpand.expand (Once.CCC.Codegen.AllocExpandClasses.classes a o) o
+
+fileOfImage : (B : Backend) → Once.CCC.Codegen.AllocExpandClasses.Alloc → Bool → AbstractTrace → List ArithBlock → List String → Backend.File B
+fileOfImage B a inl im bs ex = Backend.file B (room-checks (ofImageₘ inl a im)) (file-table (Backend.payload B) bs) ex
+
 fileAt : (B : Backend) → Once.CCC.Codegen.AllocExpandClasses.Alloc → Bool → List CompiledSrc → ∀ {T : Type} → T <: EffUU → List String → Backend.File B
-fileAt B a inl tl pm ex = Backend.file B (room-checks (imageAtₘ inl a tl pm)) (file-table (Backend.payload B) (blocksAt tl pm)) ex
+fileAt B a inl tl pm ex = fileOfImage B a inl (imageAt tl pm) (blocksAt tl pm) ex
 
 -- ★ D489: the same file WITHOUT its room checks (`--unchecked`, plan 0.157 S1). OUTSIDE the proof: no
 -- theorem is about this file, and running out of memory (stack or cells) is not detected; the

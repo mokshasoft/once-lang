@@ -53,6 +53,7 @@ import Once.IRTy
 open import Once.Adequacy.ArchCorrectness.Interface using (ArchSim; module ArchSim; ExtMiss)
 import Once.LinCore.Top
 import Once.LinCore.Apex
+import Once.LinCore.Chosen
 import Once.LinCore.ExprBuild
 import Once.Adequacy.CoreOwed as CO
 import Once.Adequacy.ArchCorrectness.X86-64.ResourceBounds as RB64
@@ -71,8 +72,8 @@ record Glue (arch : Arch) (ι : Interp) : Set₁ where
     ext-miss : ∀ tbl (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
                  (bf : Once.LinCore.ExprBuild.Bridged (fs-numerics (ArchSim.FS (A tbl)))
                          (Interp.sig (FrameSemantics.fs-interp (ArchSim.FS (A tbl)))) tbl ir)
-             → ExtMiss (ArchSim.FS (A tbl)) (Once.LinCore.Apex.NewImage.env entry-owner (A tbl) tbl ir bf)
-                                           (Once.LinCore.Apex.NewImage.P′ entry-owner (A tbl) tbl ir bf)
+             → ExtMiss (ArchSim.FS (A tbl)) (Once.LinCore.Apex.NewImage.env entry-owner (A tbl) tbl ir bf (Once.LinCore.Chosen.apex entry-owner (A tbl) tbl ir bf))
+                                           (Once.LinCore.Apex.NewImage.P′ entry-owner (A tbl) tbl ir bf (Once.LinCore.Chosen.apex entry-owner (A tbl) tbl ir bf))
     -- the simulation is the arch's: its numerics, its world, its run of a file, its assembler's check
     num : ∀ tbl → fs-numerics (ArchSim.FS (A tbl)) ≡ arch-numerics arch
     int : ∀ tbl → FrameSemantics.fs-interp (ArchSim.FS (A tbl)) ≡ ι

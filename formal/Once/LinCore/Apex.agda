@@ -72,6 +72,7 @@ import Once.SigOp.Info
 import Data.Nat
 import Data.List.Relation.Unary.Any
 open import Once.CCC.Codegen.ImageExterns using (image-externs; ImageWF)
+open import Once.LinCore.ApexImage using (ApexImage)
 
 open ArchSim A
 open FlatMachine {FS} using (fetch; find-thunk; module FlatState)
@@ -89,11 +90,6 @@ wf-room b rsv t bs ex w =
   subst (λ p → Backend.AsmWF B (Backend.file B p (file-table (Backend.payload B) bs) ex)) (sym (room-checks-∷ _ t))
         (file-wf b (rsv-of (instr-ctrl (c-start b rsv) ∷ t)) (room-rest _ t) bs ex (subst (λ p → ImageWF p bs ex) (room-checks-∷ _ t) w))
 
--- a constant's loader is an `instr-load-const`
-ld-is : Once.LinCore.ImageAll.LoadConst (fs-numerics FS) (fs-ffi FS) bw ML.ldConst
-ld-is {int}   v = _ , _ , v , refl
-ld-is {float} v = _ , _ , v , refl
-
 -- a fetched instruction is a member, a member is fetched somewhere (both modes' tables: `ApexX`, `ApexC`)
 fetch-∈ : ∀ (xs : AbstractTrace) k {i} → fetch xs k ≡ just i → i ∈ xs
 fetch-∈ (x ∷ xs) Data.Nat.zero    refl = Data.List.Relation.Unary.Any.here refl
@@ -104,28 +100,24 @@ fetch-∈ (x ∷ xs) (Data.Nat.suc k) e    = Data.List.Relation.Unary.Any.there 
 ∈-fetch (x ∷ xs) (Data.List.Relation.Unary.Any.there m) = let (k , f) = ∈-fetch xs m in Data.Nat.suc k , f
 
 -- ★ the compiled program (D460–D462): the bridge's facts of `ir` over `tbl`
--- (`ExprBuild.Bridged`; the compile pipeline's: `ExprLinked.bridged`)
+-- (`ExprBuild.Bridged`; the compile pipeline's: `ExprLinked.bridged`), and its
+-- lowering's image with everything the apex reads of it (`ApexImage`, D533;
+-- today's: `ApexSlot`)
 module NewImage (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
-  (bf : Once.LinCore.ExprBuild.Bridged (fs-numerics FS) (Interp.sig (FrameSemantics.fs-interp FS)) tbl ir) where
-  module IT = Once.LinCore.FlatTop.ExprApex FS bw tbl ir bf
-                ML.ldConst ML.ld-nl ML.wordOf ML.w-int ML.w-float entry-frame entry-regs
+  (bf : Once.LinCore.ExprBuild.Bridged (fs-numerics FS) (Interp.sig (FrameSemantics.fs-interp FS)) tbl ir)
+  (L : ApexImage A tbl ir bf) where
+  module BF = Once.LinCore.ExprBuild.Bridged bf
+  module LI = ApexImage L
 
   image : AbstractTrace
-  image = IT.XT.TP.image
+  image = LI.image
 
   P′ : AbstractTrace
   P′ = room-checks image
 
-  -- ★ the file's table: the image's own blocks (D464: `ImageBlocks.imageBlocks`, as `Emit.blocksOf`)
-  U = Once.LinCore.Keys.Program.U (fs-numerics FS) bw IT.ds IT.f₀
-  bs = Once.LinCore.ImageBlocks.imageBlocks (fs-numerics FS) bw U
+  -- ★ the file's table: the program's blocks (D464: `ImageBlocks.imageBlocks`, as `Emit.blocksOf`)
+  bs = Once.LinCore.ExprImage.blocksAt (fs-numerics FS) BF.tl BF.mpm
   env = block-env (file-table (Backend.payload B) bs)
-
-  -- the image's pointwise facts and its start (`ImageAll`)
-  module IA = Once.LinCore.ImageAll.Img (fs-numerics FS) (fs-ffi FS) bw o IT.ds IT.f₀ ML.ldConst ld-is
-  module IAF = IA.Fetch {FS}
-  -- nothing falls into an entry (`ImageGuard`, D456)
-  module IG = Once.LinCore.ImageGuard.G.Img (fs-numerics FS) (fs-ffi FS) bw {FS} IT.ds IT.f₀ ML.ldConst ML.ld-nl
 
   -- ★ WHAT THE NEW IMAGE OWES THE ARCH LAYER: that its externals miss its table (what
   -- master's `external-sigop-contract` assumes of its file: compiler symbols apart from the
@@ -139,25 +131,20 @@ module NewImage (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Uni
   -- universe's, lowered (`ImageAll.sigops`), canonical by the bridge (`FlatTop.canon`), so
   -- `Named` (`ImageOwned.named-call`)
   named : Data.List.Relation.Unary.All.All (BT.SigNamed bs) P′
-  named = Data.List.Relation.Unary.All.tabulate λ {i} m {A} {B} si e →
-    Once.LinCore.ImageOwned.named-call (fs-numerics FS) bw U IT.canon si (IA.sigops si (subst (λ j → j ∈ P′) e m))
+  named = Data.List.Relation.Unary.All.tabulate λ {i} m {A} {B} si e → LI.named-op si (subst (λ j → j ∈ P′) e m)
 
   o-table : Owed → ArithTable P′ env
   o-table O = table P′ bs named (Owed.o-ext-miss O)
 
   -- ★ the image facts the arch layer reads: all proved
   emitted : Emitted image
-  emitted = record
-    { em-budget = IA.em-budget ; em-zero = IAF.em-zero ; em-start = IAF.em-start
-    ; em-image = IA.em-image ; em-alloc = IA.em-alloc
-    ; em-calls = IAF.em-calls ; em-code = IAF.em-code
-    ; em-guard = IG.em-guard }
+  emitted = LI.emitted
 
   -- ★★ THE NEW IMAGE ON THE ARCH: its run has the trace of the program (master's `conc-tr`)
   conc-trᴺ : Owed
            → Machine.trace (δ env (compile P′)) init ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)
   conc-trᴺ O = sim (irProgram tbl ir) _ _ _ env emitted (o-table O)
-                   (IT.flat-sound (λ {b} v → ML.ld {b} v image)) (IT.flat-ir (λ {b} v → ML.ld {b} v image))
+                   LI.flat-sound LI.flat-ir
 
   -- ★★ THE FILE: what the backend writes for the image (its code, its blocks' table, the
   -- externs `ex`; `Emit.emitCore`) runs with the program's trace
@@ -167,20 +154,19 @@ module NewImage (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Uni
 
   -- ★ the image and its blocks are the compiler's (`ExprImage`: what `Emit` writes), over the
   -- bridge's sources and main
-  image-eq : image ≡ Once.LinCore.ExprImage.imageAt (fs-numerics FS) IT.BF.tl IT.BF.mpm
-  image-eq = refl
+  image-eq : image ≡ Once.LinCore.ExprImage.imageAt (fs-numerics FS) BF.tl BF.mpm
+  image-eq = LI.image-eq
 
-  blocks-eq : bs ≡ Once.LinCore.ExprImage.blocksAt (fs-numerics FS) IT.BF.tl IT.BF.mpm
+  blocks-eq : bs ≡ Once.LinCore.ExprImage.blocksAt (fs-numerics FS) BF.tl BF.mpm
   blocks-eq = refl
 
   -- ★★ THE FILE THE COMPILER WRITES (`ExprImage.fileAt`) runs with the program's trace
 
   -- ★★ THE FILE IS WHAT THE ASSEMBLER DEMANDS (D466): the image's symbols are well-formed
-  -- (`ImageSyms.image-wf`), so the backend's file of it is (`ArchSim.file-wf`)
-  module IS = Once.LinCore.ImageSyms.Img (fs-numerics FS) (fs-ffi FS) bw o IT.ds IT.f₀ ML.ldConst ld-is IT.canon {FS}
+  -- (`ApexImage.image-wf`), so the backend's file of it is (`ArchSim.file-wf`)
 
   file-wfᴺ : Backend.AsmWF B (Backend.file B P′ (file-table (Backend.payload B) bs) (image-externs image))
-  file-wfᴺ = wf-room _ _ _ bs (image-externs image) IS.image-wf
+  file-wfᴺ = wf-room _ _ _ bs (image-externs image) LI.image-wf
 
   -- …the file the compiler writes (`ExprImage.fileAt`, its externs the image's)
 

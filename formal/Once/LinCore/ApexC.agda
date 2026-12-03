@@ -72,6 +72,7 @@ import Once.SigOp.Info
 import Data.Nat
 import Data.List.Relation.Unary.Any
 open import Once.CCC.Codegen.ImageExterns using (image-externs; ImageWF)
+open import Once.LinCore.ApexImage using (ApexImage)
 
 open ArchSim A
 open FlatMachine {FS} using (fetch; find-thunk; module FlatState)
@@ -87,33 +88,37 @@ open import Once.LinCore.Apex o A
 open import Once.LinCore.ApexCH o A
 
 module NewImageC (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
-  (bf : Once.LinCore.ExprBuild.Bridged (fs-numerics FS) (Interp.sig (FrameSemantics.fs-interp FS)) tbl ir) where
-  open NewImage tbl ir bf
-  open NewImageCH tbl ir bf
+  (bf : Once.LinCore.ExprBuild.Bridged (fs-numerics FS) (Interp.sig (FrameSemantics.fs-interp FS)) tbl ir)
+  (L : ApexImage A tbl ir bf) where
+  open NewImage tbl ir bf L
+  open NewImageCH tbl ir bf L
 
   module _ (a : Once.CCC.Codegen.AllocExpandClasses.Alloc) where
     open ByAlloc a
 
     conc-trᶜ : Owed
              → Machine.trace (δ env (compile P‴)) init ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)
-    conc-trᶜ O = XC.sim-call PLC.C PLC.small PLC.in-range PLC.fits (irProgram tbl ir) IA.em-budget start-stack-words IA.tail env
+    conc-trᶜ O = XC.sim-call PLC.C PLC.small PLC.in-range PLC.fits (irProgram tbl ir) LI.budget start-stack-words LI.tail env
                    ksᶜ (CL.Sz imageᵒ) PLC.uniform
-                   emitted (IT.flat-sound (λ {b} v → ML.ld {b} v image))
-                   ks-pos (λ k m → OS.outline-sz ksᶜ IA.em-budget start-stack-words IA.tail k m) ks-in IS.skip-apart IS.calls-apart
-                   IS.img-path IS.jmp-path IS.br-path IAF.no-lrec IAF.no-srec
-                   (table P‴ bs namedᶜ (ext-missᶜ O)) (IT.flat-ir (λ {b} v → ML.ld {b} v image))
+                   emitted LI.flat-sound
+                   ks-pos (λ k m → OS.outline-sz ksᶜ LI.budget start-stack-words LI.tail k m) ks-in LI.skip-apart LI.calls-apart
+                   LI.img-path LI.jmp-path LI.br-path LI.no-lrec LI.no-srec
+                   (table P‴ bs namedᶜ (ext-missᶜ O)) LI.flat-ir
 
     -- ★★ THE CALL MODE'S FILE (what the compiler writes by default) runs with the program's trace,
     -- and is what the assembler demands
     file-atᶜ : (ex : List String) → Owed
-             → run-file (Once.LinCore.ExprImage.fileAt (fs-numerics FS) B a false IT.BF.tl IT.BF.mpm ex) ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)
-    file-atᶜ ex O = subst (λ T → T ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)) (sym (file-runs P‴ bs ex)) (conc-trᶜ O)
-
-    module ISC = IS.Xc PLC.C
+             → run-file (Once.LinCore.ExprImage.fileAt (fs-numerics FS) B a false BF.tl BF.mpm ex) ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)
+    file-atᶜ ex O =
+      subst (λ im → run-file (Once.LinCore.ExprImage.fileOfImage (fs-numerics FS) B a false im bs ex)
+                    ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS))
+            image-eq
+            (subst (λ T → T ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)) (sym (file-runs P‴ bs ex)) (conc-trᶜ O))
 
     file-wfᶜ : Backend.AsmWF B (Backend.file B P‴ (file-table (Backend.payload B) bs) (image-externs image))
-    file-wfᶜ = wf-room _ _ _ bs (image-externs image) ISC.image-wfᶜ
-    file-wf-atᶜ : Backend.AsmWF B (Once.LinCore.ExprImage.fileAt (fs-numerics FS) B a false IT.BF.tl IT.BF.mpm
-                                     (image-externs (Once.LinCore.ExprImage.imageAt (fs-numerics FS) IT.BF.tl IT.BF.mpm)))
-    file-wf-atᶜ = file-wfᶜ
+    file-wfᶜ = wf-room _ _ _ bs (image-externs image) (LI.image-wfᶜ PLC.C)
+    file-wf-atᶜ : Backend.AsmWF B (Once.LinCore.ExprImage.fileAt (fs-numerics FS) B a false BF.tl BF.mpm
+                                     (image-externs (Once.LinCore.ExprImage.imageAt (fs-numerics FS) BF.tl BF.mpm)))
+    file-wf-atᶜ = subst (λ im → Backend.AsmWF B (Once.LinCore.ExprImage.fileOfImage (fs-numerics FS) B a false im bs (image-externs im)))
+                        image-eq file-wfᶜ
 
