@@ -63,6 +63,33 @@ module Def {S W : Set} (rdC : S → ℕ → Maybe W) (col : ℕ → ℕ) where
       go (yes refl) eq = trans wr eq
       go (no ¬p)    eq = trans (fr (col n) (sep n m ¬p)) (nm n (live n m ¬p) w′ eq)
 
+  -- ★ A COPY: `d` defined as `src`'s word, which `src` holds; `src` alone may share `d`'s colour
+  -- (the walk draws no edge between them)
+  copy-step : ∀ {e s s′ d src w} {Lin out : List ℕ}
+            → NamesAt e s Lin → e src ≡ just w
+            → rdC s′ (col d) ≡ just w
+            → (∀ c → c ≢ col d → rdC s′ c ≡ rdC s c)
+            → (∀ n → memN n out ≡ true → n ≢ d → memN n Lin ≡ true)
+            → (∀ n → memN n out ≡ true → n ≢ d → n ≢ src → col n ≢ col d)
+            → NamesAt (setE e d w) s′ out
+  copy-step {e} {s} {s′} {d} {src} {w} {Lin} {out} nm es wr fr live sep n m w′ en = go (n Data.Nat.≟ d) en
+    where
+      same : e n ≡ just w′ → n ≡ src → w ≡ w′
+      same eq refl = just-inj (trans (sym es) eq)
+        where
+          just-inj : ∀ {a b : W} → just a ≡ just b → a ≡ b
+          just-inj refl = refl
+      other : n ≢ d → e n ≡ just w′ → (dc : Dec (n ≡ src)) → rdC s′ (col n) ≡ just w′
+      other ¬p eq (no ¬q)  = trans (fr (col n) (sep n m ¬p ¬q)) (nm n (live n m ¬p) w′ eq)
+      other ¬p eq (yes q)  = byCol (col n Data.Nat.≟ col d)
+        where
+          byCol : Dec (col n ≡ col d) → rdC s′ (col n) ≡ just w′
+          byCol (yes c) = trans (cong (rdC s′) c) (trans wr (cong just (same eq q)))
+          byCol (no ¬c) = trans (fr (col n) ¬c) (nm n (live n m ¬p) w′ eq)
+      go : (dc : Dec (n ≡ d)) → (if does dc then just w else e n) ≡ just w′ → rdC s′ (col n) ≡ just w′
+      go (yes refl) eq = trans wr eq
+      go (no ¬p)    eq = other ¬p eq (n Data.Nat.≟ src)
+
   -- a step touching no location keeps the relation, for a smaller live set
   keep-step : ∀ {e s s′} {Lin out : List ℕ}
             → NamesAt e s Lin → (∀ c → rdC s′ c ≡ rdC s c) → (∀ n → memN n out ≡ true → memN n Lin ≡ true)
@@ -135,6 +162,24 @@ mem-unionʳ n (x ∷ xs) ys m = go (memN x (unionN xs ys)) refl
     go : ∀ c → memN x acc ≡ c → memN n (if memN x acc then acc else x ∷ acc) ≡ true
     go true  e = subst (λ c → memN n (if c then acc else x ∷ acc) ≡ true) (sym e) ih
     go false e = subst (λ c → memN n (if c then acc else x ∷ acc) ≡ true) (sym e) (∨-l (n ≡ᵇ x) ih)
+
+-- a union has its left side's names
+mem-unionˡ : ∀ n xs ys → memN n xs ≡ true → memN n (unionN xs ys) ≡ true
+mem-unionˡ n []       ys ()
+mem-unionˡ n (x ∷ xs) ys m = go (n ≡ᵇ x) refl (memN x (unionN xs ys)) refl
+  where
+    acc = unionN xs ys
+    F : Bool → Set
+    F c = memN n (if c then acc else x ∷ acc) ≡ true
+    go : ∀ b → (n ≡ᵇ x) ≡ b → ∀ c → memN x acc ≡ c → F (memN x acc)
+    go true  eb true  ec = subst F (sym ec) (subst (λ z → memN z acc ≡ true) (sym (≡ᵇ⇒≡′ {n} {x} eb)) ec)
+    go true  eb false ec = subst F (sym ec) (subst (λ b → b ∨ memN n acc ≡ true) (sym eb) refl)
+    go false eb c     ec = subst F (sym ec) (goR c)
+      where
+        ih = mem-unionˡ n xs ys (∨-r (n ≡ᵇ x) m eb)
+        goR : ∀ c′ → F c′
+        goR true  = ih
+        goR false = ∨-l (n ≡ᵇ x) ih
 
 -- ★ the walk's live-in set (`unionN (useI i) (minusN out (defI i))`) has every name live after a
 -- one-name definition but the defined one
@@ -209,7 +254,7 @@ apart-one col d (y ∷ ys) n a m ne = go (n ≡ᵇ y) refl
 -- walk at `i ⨾ c` and the checker's separation of its edges
 ------------------------------------------------------------------------
 
-open import Once.LinCore.VCode fmt using (VIns; VCode; _⨾_)
+open import Once.LinCore.VCode fmt using (VIns; VCode; _⨾_; vmov)
 open import Once.LinCore.VAlloc fmt using (module Walk; useI; defI; copyOf)
 
 module OnWalk (LI P : ℕ → List ℕ) (col : ℕ → ℕ) where
@@ -236,5 +281,28 @@ module OnWalk (LI P : ℕ → List ℕ) (col : ℕ → ℕ) where
         where open import Relation.Binary.PropositionalEquality using (subst₂)
       sep : ∀ n → memN n out ≡ true → n ≢ d → col n ≢ col d
       sep n m ne = apart-one col d (minusN out []) n (apart-++ˡ col (concatMap (λ y → if d ≡ᵇ y then [] else (d , y) ∷ []) (minusN out [])) [] first′) (mem-minus n out [] m refl) ne
+      rest : apart col (proj₂ (walk c)) ≡ true
+      rest = apart-++ʳ col E₂ (proj₂ (walk c)) (apart-++ʳ col E₁ (E₂ ++ proj₂ (walk c)) a)
+
+  -- ★ A MOVE `vmov d s`: `s` live before it; every name live after it but `d` and `s` of another colour
+  move-src : ∀ c d s → memN s (proj₁ (walk (vmov d s ⨾ c))) ≡ true
+  move-src c d s = mem-unionˡ s (s ∷ []) (minusN (proj₁ (walk c)) (d ∷ [])) (∨-l′ (s ≡ᵇ s) (refl-ᵇ s))
+    where
+      ∨-l′ : ∀ b → b ≡ true → b ∨ false ≡ true
+      ∨-l′ true _ = refl
+
+  move-sep : ∀ c d s → apart col (proj₂ (walk (vmov d s ⨾ c))) ≡ true
+           → (∀ n → memN n (proj₁ (walk c)) ≡ true → n ≢ d → n ≢ s → col n ≢ col d) × apart col (proj₂ (walk c)) ≡ true
+  move-sep c d s a = sep , rest
+    where
+      out = proj₁ (walk c)
+      E₁ = pairs (d ∷ []) (minusN out (s ∷ []))
+      E₂ = pairs (d ∷ []) (d ∷ [])
+      first : apart col E₁ ≡ true
+      first = apart-++ˡ col E₁ (E₂ ++ proj₂ (walk c)) a
+      sep : ∀ n → memN n out ≡ true → n ≢ d → n ≢ s → col n ≢ col d
+      sep n m ne ns = apart-one col d (minusN out (s ∷ [])) n
+                        (apart-++ˡ col (concatMap (λ y → if d ≡ᵇ y then [] else (d , y) ∷ []) (minusN out (s ∷ []))) [] first)
+                        (mem-minus n out (s ∷ []) m (not-one ns)) ne
       rest : apart col (proj₂ (walk c)) ≡ true
       rest = apart-++ʳ col E₂ (proj₂ (walk c)) (apart-++ʳ col E₁ (E₂ ++ proj₂ (walk c)) a)

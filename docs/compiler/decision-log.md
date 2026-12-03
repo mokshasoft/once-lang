@@ -26937,3 +26937,14 @@ equation) composes it with `EmitNames.Def.def-step`: `MemRel` and `NamesAt … o
 `fs-gp` (the emission's `k` is `arch-gp`), a slot colour's slot inside the frame's reservation (`checkF`'s
 `col n < m` and the emission's frame `suc B + m`). Pattern for the other straight-line instructions: each its
 `core` (the flat instructions' effect on related states) and the shared `def-step`.
+
+**D546 (2026-12-03, unattended under keep-going): R4 (g) — `vmov`'S STEP.**
+`LinCore.EmitMov.MovStep`: `locN-col` (two names at one location have one colour), `core` (from a related running
+state with `s`'s colour holding `x`: the move's code — none when the colouring merged the two names, else register
+or slot to register or slot, slot to slot through `Output` — leaves the VCode memory related, `d`'s colour holding
+`x`, every other colour as it was; the five cases by the gate and register-check equations alone), `vmov-step`
+(with `EmitNames.Def.copy-step`). `EmitNames` gains `copy-step` (a copy: `src` alone may share `d`'s colour — the
+walk's edges for a move leave `src` out, `copyOf`), `OnWalk.move-src` (the source live before the move), `move-sep`
+(the checker's separation for a move: every name live after it but `d` and `s`), `mem-unionˡ`. The move's step needs
+the source DEFINED (`e s ≡ just x`): the VCode machine faults on an undefined name, the flat one copies whatever
+its location holds — R4's relation carries `VCheck.Defd`'s defined set for that (D540).
