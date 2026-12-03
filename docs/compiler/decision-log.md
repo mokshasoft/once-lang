@@ -26682,3 +26682,19 @@ other with the three `nothing`s) replaces `OpView` and `IV`, and its heap restri
 `SiteView` and `AFView` (`site-none`, `no-alloc-of`, `no-free-of` turn the `nothing` into the old witnesses).
 Not done, optional: `label-of?`/`entry-of?`/`LeftFree`/`clab-of`/`AllocMinI` as field functions (a few clauses each,
 in the machine's hot modules); `LogFree` (the SigOp) has no field — a SigOp's footprint is its block.
+
+**D529 (2026-12-03, unattended under keep-going, for the user's review): R4's REGISTER FILE — `Gp : ℕ → AbstractReg`,
+A VALIDITY BIT PER REGISTER, A CALL CLEARS THEM, A READ OF A CLEARED ONE FAULTS.** D524 (4)/(5) and D526 left two
+choices. (1) INDEXING. `Gp i` for every `i : ℕ`, not `Fin k`: the flat machine and every generic proof stay free of
+an arch's register count (a `k` parameter would reach every module that opens `SMCore`). The arch maps `Gp i` for
+`i < k` to its allocatable list (`RegConvention` class `alloc`); that every emitted `Gp i` has `i < k` is an image
+fact carried with `Emitted` (the allocator's colours are `< k` by construction; its checker states it), so the
+correspondence relates only those, and an out-of-range index is never lowered. (2) CLOBBERING. D524 (5) phase 1
+makes every register caller-saved. The flat machine models that as it models an unwritten slot (D367): each `Gp i`
+has a validity bit; a write sets it; a call (direct, through a closure, the allocation and free routines of call
+mode) clears all of them; a READ of a cleared register FAULTS, under the instruction's gate (`gate-ok`, as the slot
+gates since D458). The program's run never faults (`run-sound`), so no reached step reads a clobbered register — the
+fact the allocation checker (R3b) establishes statically, read off the run instead of assumed. `readReg` stays
+total (the generic, register-polymorphic proofs of D527 are unchanged); `FlatCorr` relates `Gp i` only where valid
+and `i < k`; a SigOp's arith block preserves the allocatable registers (D524 (4): disjoint from its budget), so a
+sigop keeps the bits. `Input1`/`Output` keep their meaning and have no bit (always valid).
