@@ -497,3 +497,38 @@ Two devices remove the earlier blemishes (positional metavariables
 
 What remains: binders inside a premise are de Bruijn (`𝑣₀`, `𝑣₁`). The
 λ-binder device could name those too (`◇ ▸ Nat ⊩ λ n → M n`).
+
+### 6.4 S9d, planned against the REAL Knot (2026-12-03)
+
+A fragment-level S9d (an object judgment as an Agda description, decoded
+to `J`) would be a tautology: `J` already IS the judgment its rules
+generate. The test that matters is the Knot's own description language.
+
+**Reading of `JudgeRowsGen`.** Each row is a rule-as-data, unrolled by the
+generator. `⊢app`'s row is
+
+    σ E0 : Ty J,  σ E1 : Ty (J+1),  ρ (G ⊢ F0 ∷ kPi E0 E1),  ρ (G ⊢ F1 ∷ E0),  Ford  X ≡ sub0 E1 F1
+
+which is `◇ ⊢ t ∶ Π A (B 𝑣₀) ∷ ◇ ⊢ u ∶ A ∷ [] ⟹ B u`. The metavariables
+are the σ's, the premises the ρ's at computed indices, and the conclusion
+the Ford. Around each row the generator emits, per telescope tail
+(`⁽0⁾ ⁽1⁾ ⁽2⁾`), `-cong`, `-sub`, `-β` and `ok` lemmas: about 30
+definitions per rule. Lib/Syn already does the same for SYNTAX: one
+signature as data, with `tel`, `sub-tel`, `telOK` and `⊢conSyn` proved
+once by recursion on shapes. S9d is that construction for JUDGMENTS.
+
+| step | what | criterion |
+|---|---|---|
+| d1 | the rule language over Lib/Syn's `Sig`, and its OBJECT interpretation `⟪_⟫ᴷ` (an `Ex` to a Knot term: `node` ↦ the Knot constructor, `mv` ↦ `sub0`), with `⟪⟫ᴷ-sub` and `⊢⟪⟫ᴷ` | each proved once, by recursion on `Ex` |
+| d2 | `rowOf : Rule → Tel`, with its `TelLaw` and `TelOK` proved once | `rowOf rule⊢app` IS `T⊢app` (refl, or one proof), so the swap needs no downstream change |
+| d3 | the row's constructor (`JudgeConGen`, per rule) and decoder (`JudgeDecodeTm`, per rule), each written once | the fragment's rules go through with no per-rule clause |
+| d4 | swap the Knot's rows for `rowOf` over the whole rule table; delete the generator's row/con/decode output | green; per-rule definitions → 0; then time it |
+
+**The fork d3 exposes.** The decoder's target is the Spec's typing
+judgment. While that judgment stays hand-written, decoding a row into it is
+a per-rule step again (smart-constructor-like, one line per rule, but still
+one per rule). If the Spec's typing is ITSELF the generic `J` over the
+same rule data, the decoder is one function between two readings of one
+signature, and the Knot's exactness (F5/F6) becomes a theorem about all
+rule signatures. That is the principled end state. d1–d3 do not depend on
+it, so it is decided once d3 shows the cost.
