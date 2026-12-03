@@ -26889,3 +26889,15 @@ for every `fr ≥ VFun.frame` (frames are only gated — a larger frame passes e
 no event shows a frame's size or a stack address: sigops decode values), so VLower's proof never sees the
 allocation; `EmitSim` is at the emission's `frOf`. Alternative rejected: an "enlarging frames preserves runs"
 lemma after the fact — the same argument, done later and once more.
+
+**D542 (2026-12-03, unattended under keep-going): R4 (f) — THE SIGOP STEP IS LOCAL.** The VCode machine runs a
+sigop on its own memory, the image on the flat machine's; they agree on the argument's buffer words (both just
+wrote them) but not on the frame's other slots (names, save slot). `LinCore.ReadLocal` proves that is enough:
+`readTyped-local` (the flat reader follows no pointer: `readTyped A loc` reads only the `tsize A` words from
+`loc`, so states agreeing on that window read the same value), `decode-local`, and `SigStep`: on states agreeing
+on `Input1`, `Output`, the log, the fault flag and the argument's window, `exec-abstract (instr-sigop si)` leaves
+the same `Output` word, halt, fault and log (`Sig`: output, events, halts, faults, answer, gate per effect
+shape; an answering sigop reads the log), and keeps every memory agreement `Agree P` (`write-agree`: a write
+changes each location as a function of that location's own old word; `typed-agree`, `store-agree`). Finding
+recorded: component (e) of the plan ("no stack pointer stored") is not needed for sigops — the reader never
+follows a pointer.

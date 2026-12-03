@@ -1,0 +1,348 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+------------------------------------------------------------------------
+-- Once.LinCore.ReadLocal — plan 0.159 R4 (f) (D542): ★ THE FLAT READER
+-- IS LOCAL.
+--
+-- `readTyped A loc` follows no pointer (a base value holds none, plan 0.123
+-- B.4 α): it reads the `tsize A` words from `loc`. So two states that agree
+-- on those words read the same value. This is the core of the sigop's
+-- locality for R4: the VCode machine and the emitted image run the same
+-- sigop on states that agree on its argument's buffer words (both just
+-- wrote them) but not on the rest of the frame (the names' slots).
+--
+-- From it (`Sig`, `SigStep`): a sigop step on states agreeing on `Input1`,
+-- `Output`, the log, the fault flag and the argument's window leaves the
+-- same `Output` word, halt, fault and log, and keeps ANY agreement of the
+-- memory (`Agree P`: the same answer is stored at the same place; a write
+-- changes a location as a function of its own old word, `write-agree`).
+------------------------------------------------------------------------
+
+{-# OPTIONS --guardedness #-}
+
+open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _⊔_; s≤s; z≤n)
+import Data.Nat
+open import Data.Nat.Properties using (+-assoc; +-comm; m≤m+n; m≤m⊔n; m≤n⊔m; <-≤-trans)
+open import Data.Maybe using (Maybe; just; nothing)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; cong₂; subst; sym; trans)
+open import Once.Spec.Type using (Ty; var; Unit; Void; _*_; _⇒[_]_; μ; ν; Int; Float)
+import Once.Spec.Type
+open import Once.CCC.FrameSemantics using (FrameSemantics)
+open import Once.CCC.Machine.Locations using (ValueLocation; AtStack; AtDynamic)
+open import Once.CCC.Machine.SMCore using (LocState; offsetLoc; sucLoc; StoredValue; SV-Tag; SV-Ptr; SV-Lit; SV-Code; module AbstractExec; module MemOps)
+open import Once.Memory.HeapAddress using (heap-loc)
+open import Once.Semantics.Machine using (module Value)
+open Value using (⟦_⟧)
+
+module Once.LinCore.ReadLocal {FS : FrameSemantics} where
+
+open MemOps {FS} using (readLoc)
+open AbstractExec {FS} using (readTyped; tsize; readTyped-sum; readTyped-int; readTyped-float; combine-typed)
+
+-- offsets compose
+offset-+ : ∀ (loc : ValueLocation FS) a b → offsetLoc (offsetLoc loc a) b ≡ offsetLoc loc (b + a)
+offset-+ (AtStack f k)              a b = cong (AtStack f) (sym (+-assoc b a k))
+offset-+ (AtDynamic (heap-loc r o)) a b = cong (λ n → AtDynamic (heap-loc r n)) (sym (+-assoc b a o))
+
+-- the `n` words from `loc` agree in two states
+Win : LocState FS → LocState FS → ValueLocation FS → ℕ → Set
+Win s₁ s₂ loc n = ∀ i → i < n → readLoc s₁ (offsetLoc loc i) ≡ readLoc s₂ (offsetLoc loc i)
+
+-- a window's part: its first `m` words, the words past its first `a`
+win-≤ : ∀ s₁ s₂ loc {m n} → m Data.Nat.≤ n → Win s₁ s₂ loc n → Win s₁ s₂ loc m
+win-≤ s₁ s₂ loc le w i lt = w i (<-≤-trans lt le)
+
+win-past : ∀ s₁ s₂ loc a n → Win s₁ s₂ loc (a + n) → Win s₁ s₂ (offsetLoc loc a) n
+win-past s₁ s₂ loc a n w i lt =
+  subst (λ l → readLoc s₁ l ≡ readLoc s₂ l) (sym (offset-+ loc a i))
+        (w (i + a) (subst (i + a <_) (+-comm n a) (+-monoˡ lt)))
+  where
+    open import Data.Nat.Properties using (+-monoˡ-<)
+    +-monoˡ : i < n → i + a < n + a
+    +-monoˡ l = +-monoˡ-< a l
+
+-- the first word (`offsetLoc loc 0` is `loc`)
+offset-0 : ∀ (loc : ValueLocation FS) → offsetLoc loc 0 ≡ loc
+offset-0 (AtStack f k)              = refl
+offset-0 (AtDynamic (heap-loc r o)) = refl
+
+win-0 : ∀ s₁ s₂ loc {n} → Win s₁ s₂ loc (suc n) → readLoc s₁ loc ≡ readLoc s₂ loc
+win-0 s₁ s₂ loc w = subst (λ l → readLoc s₁ l ≡ readLoc s₂ l) (offset-0 loc) (w 0 (s≤s z≤n))
+
+offset-1 : ∀ (loc : ValueLocation FS) → offsetLoc loc 1 ≡ sucLoc loc
+offset-1 (AtStack f k)              = refl
+offset-1 (AtDynamic (heap-loc r o)) = refl
+
+cong₃ : ∀ {X Y Z W : Set} (f : X → Y → Z → W) {x x′ y y′ z z′} → x ≡ x′ → y ≡ y′ → z ≡ z′ → f x y z ≡ f x′ y′ z′
+cong₃ f refl refl refl = refl
+
+-- a sum's payload readers are given the payload word, and these ignore it
+sum-p : ∀ {A B : Ty 0} (x : Maybe (⟦ A ⟧)) (y : Maybe (⟦ B ⟧)) t p p′
+      → readTyped-sum (λ _ → x) (λ _ → y) t p ≡ readTyped-sum (λ _ → x) (λ _ → y) t p′
+sum-p x y (just (SV-Tag zero))          p p′ = refl
+sum-p x y (just (SV-Tag (suc zero)))    p p′ = refl
+sum-p x y (just (SV-Tag (suc (suc _)))) p p′ = refl
+sum-p x y (just (SV-Ptr _))             p p′ = refl
+sum-p x y (just (SV-Lit _ _))           p p′ = refl
+sum-p x y (just (SV-Code _))            p p′ = refl
+sum-p x y nothing                       p p′ = refl
+
+-- ★★ THE READER IS LOCAL
+readTyped-local : ∀ (A : Ty 0) {s₁ s₂ : LocState FS} (loc : ValueLocation FS)
+                → Win s₁ s₂ loc (tsize A) → readTyped A loc s₁ ≡ readTyped A loc s₂
+readTyped-local (var ())
+readTyped-local Unit          loc w = refl
+readTyped-local Void          loc w = refl
+readTyped-local Int   {s₁} {s₂} loc w = cong readTyped-int (win-0 s₁ s₂ loc w)
+readTyped-local Float {s₁} {s₂} loc w = cong readTyped-float (win-0 s₁ s₂ loc w)
+readTyped-local (A * B) {s₁} {s₂} loc w =
+  cong₂ combine-typed (readTyped-local A loc (win-≤ s₁ s₂ loc (m≤m+n (tsize A) (tsize B)) w))
+                      (readTyped-local B (offsetLoc loc (tsize A)) (win-past s₁ s₂ loc (tsize A) (tsize B) w))
+readTyped-local (A Once.Spec.Type.+ B) {s₁} {s₂} loc w =
+  trans (sum-p (readTyped A (sucLoc loc) s₁) (readTyped B (sucLoc loc) s₁) (readLoc s₁ loc) (readLoc s₁ (sucLoc loc)) (readLoc s₂ (sucLoc loc)))
+        (cong₃ (λ x y t → readTyped-sum (λ _ → x) (λ _ → y) t (readLoc s₂ (sucLoc loc)))
+               (readTyped-local A (sucLoc loc) (win-≤ s₁ s₂ (sucLoc loc) (m≤m⊔n (tsize A) (tsize B)) w₁))
+               (readTyped-local B (sucLoc loc) (win-≤ s₁ s₂ (sucLoc loc) (m≤n⊔m (tsize A) (tsize B)) w₁))
+               (win-0 s₁ s₂ loc w))
+  where
+    w₁ : Win s₁ s₂ (sucLoc loc) (tsize A ⊔ tsize B)
+    w₁ = subst (λ l → Win s₁ s₂ l (tsize A ⊔ tsize B)) (offset-1 loc) (win-past s₁ s₂ loc 1 (tsize A ⊔ tsize B) w)
+readTyped-local (A ⇒[ k ] B)  loc w = refl
+readTyped-local (μ F)         loc w = refl
+readTyped-local (ν F n)       loc w = refl
+
+------------------------------------------------------------------------
+-- ★ AN ARGUMENT DECODES THE SAME from states agreeing on its window
+------------------------------------------------------------------------
+
+open import Once.Spec.Type using (Base; b-var; b-Unit; b-Void; b-Int; b-Float; b-*; b-+; ∅ₖ)
+open import Once.Type using (fits-int; fits-float)
+open AbstractExec {FS} using (decode-at)
+
+decode-local : ∀ {A} (b : Base ∅ₖ A) (v : StoredValue FS) (s₁ s₂ : LocState FS)
+             → (∀ loc → v ≡ SV-Ptr loc → Win s₁ s₂ loc (tsize A)) → decode-at b v s₁ ≡ decode-at b v s₂
+decode-local (b-var {i = ()} _)
+decode-local b-Unit                         v                      s₁ s₂ w = refl
+decode-local b-Void                         v                      s₁ s₂ w = refl
+decode-local b-Int                          (SV-Lit fits-int x)    s₁ s₂ w = refl
+decode-local b-Int                          (SV-Lit fits-float x)  s₁ s₂ w = refl
+decode-local b-Int                          (SV-Ptr l)             s₁ s₂ w = refl
+decode-local b-Int                          (SV-Tag t)             s₁ s₂ w = refl
+decode-local b-Int                          (SV-Code c)            s₁ s₂ w = refl
+decode-local b-Float                        (SV-Lit fits-int x)    s₁ s₂ w = refl
+decode-local b-Float                        (SV-Lit fits-float x)  s₁ s₂ w = refl
+decode-local b-Float                        (SV-Ptr l)             s₁ s₂ w = refl
+decode-local b-Float                        (SV-Tag t)             s₁ s₂ w = refl
+decode-local b-Float                        (SV-Code c)            s₁ s₂ w = refl
+decode-local {A} (b-* p q)                  (SV-Ptr l)             s₁ s₂ w = readTyped-local A l (w l refl)
+decode-local (b-* p q)                      (SV-Lit f x)           s₁ s₂ w = refl
+decode-local (b-* p q)                      (SV-Tag t)             s₁ s₂ w = refl
+decode-local (b-* p q)                      (SV-Code c)            s₁ s₂ w = refl
+decode-local {A} (b-+ p q)                  (SV-Ptr l)             s₁ s₂ w = readTyped-local A l (w l refl)
+decode-local (b-+ p q)                      (SV-Lit f x)           s₁ s₂ w = refl
+decode-local (b-+ p q)                      (SV-Tag t)             s₁ s₂ w = refl
+decode-local (b-+ p q)                      (SV-Code c)            s₁ s₂ w = refl
+
+------------------------------------------------------------------------
+-- ★★ A SIGOP IS LOCAL: on states agreeing on `Input1`, `Output`, the log,
+-- and the argument's window, it gives the same output, events, halt and
+-- fault, answer, and gate (its store writes the same words: `sigop-answer`
+-- at the same `Output`).
+------------------------------------------------------------------------
+
+open import Once.SigOp.Info using (SigOpInfo; EffectShape; Pure; Emits; Halts; Answers; module SigOpInfo)
+open import Once.CCC.Machine.SMCore using (readReg; Input1; Output; sv-as-loc; module LocState; AllocState)
+open import Relation.Nullary using (yes; no)
+open AbstractExec {FS}
+  using ( exec-sigop-output-of; sigop-events-of; exec-sigop-halts-of; exec-sigop-faults-of; sigop-answer-of
+        ; pure-sigop-out-aux; pure-sigop-out-val; call-sigop-val; call-sigop-ans; call-sigop-ans-at; call-sigop-dec
+        ; call-ans-at; pure-ans-at; events-at-arg; unread?; machine-events; sigop-gate; arg-words; ans-words )
+open Once.CCC.Machine.SMCore.ExecFinal {FS} using (range-ok; ans-ok; live-frames)
+open import Data.Bool using (_∧_; true; false)
+open import Once.Type using (fits-in-reg?)
+
+module Sig {A B : Ty 0} (si : SigOpInfo A B) (s₁ s₂ : LocState FS)
+           (i1 : readReg (LocState.regs s₁) Input1 ≡ readReg (LocState.regs s₂) Input1)
+           (o1 : readReg (LocState.regs s₁) Output ≡ readReg (LocState.regs s₂) Output)
+           (lg : LocState.ev-log s₁ ≡ LocState.ev-log s₂)
+           (win : ∀ loc → readReg (LocState.regs s₁) Input1 ≡ SV-Ptr loc → Win s₁ s₂ loc (tsize A)) where
+  open SigOpInfo si using (baseA)
+
+  r₁ r₂ : StoredValue FS
+  r₁ = readReg (LocState.regs s₁) Input1
+  r₂ = readReg (LocState.regs s₂) Input1
+
+  -- ★ the argument
+  dec : decode-at baseA r₁ s₁ ≡ decode-at baseA r₂ s₂
+  dec = trans (decode-local baseA r₁ s₁ s₂ win) (cong (λ v → decode-at baseA v s₂) i1)
+
+  -- ★ the events, the halt and the fault
+  events : ∀ (e : EffectShape B) → sigop-events-of e si s₁ ≡ sigop-events-of e si s₂
+  events Pure        = refl
+  events (Emits x)   = cong (events-at-arg si) dec
+  events (Halts x)   = cong (events-at-arg si) dec
+  events Answers     = cong (events-at-arg si) dec
+
+  faults : ∀ (e : EffectShape B) → exec-sigop-faults-of e si s₁ ≡ exec-sigop-faults-of e si s₂
+  faults Pure      = cong unread? dec
+  faults (Emits x) = cong unread? dec
+  faults (Halts x) = cong unread? dec
+  faults Answers   = cong unread? dec
+
+  halts : ∀ (e : EffectShape B) → exec-sigop-halts-of e si s₁ ≡ exec-sigop-halts-of e si s₂
+  halts Pure      = faults Pure
+  halts (Emits x) = faults (Emits x)
+  halts (Halts x) = refl
+  halts Answers   = faults Answers
+
+  -- ★ the answer (an answering sigop's reads the log)
+  call-at : ∀ d x → call-ans-at si s₁ d x ≡ call-ans-at si s₂ d x
+  call-at (yes p) (just a) = cong (λ l → call-ans-at si (record s₁ { ev-log = l }) (yes p) (just a)) lg
+  call-at (yes p) nothing  = refl
+  call-at (no q)  x        = refl
+
+  answer : ∀ (e : EffectShape B) → sigop-answer-of e si s₁ ≡ sigop-answer-of e si s₂
+  answer Pure      = cong (pure-ans-at si) dec
+  answer Answers   = trans (call-at (call-sigop-dec si) _) (cong (call-ans-at si s₂ (call-sigop-dec si)) dec)
+  answer (Emits x) = refl
+  answer (Halts x) = refl
+
+  -- ★ the output register's word
+  pure-out : ∀ fit (v : StoredValue FS) → v ≡ r₁
+           → pure-sigop-out-aux si s₁ fit (sv-as-loc v) ≡ pure-sigop-out-aux si s₂ fit (sv-as-loc v)
+  pure-out nothing   v            e = o1
+  pure-out (just f) (SV-Ptr l)    e = cong (pure-sigop-out-val si f) (readTyped-local A l (win l (sym e)))
+  pure-out (just f) (SV-Lit p x)  e = cong (λ r → pure-sigop-out-val si f (Once.CCC.Machine.SMCore.AbstractExec.readReg-typed A r)) i1
+  pure-out (just f) (SV-Tag t)    e = cong (λ r → pure-sigop-out-val si f (Once.CCC.Machine.SMCore.AbstractExec.readReg-typed A r)) i1
+  pure-out (just f) (SV-Code c)   e = cong (λ r → pure-sigop-out-val si f (Once.CCC.Machine.SMCore.AbstractExec.readReg-typed A r)) i1
+
+  call-out : ∀ fit → call-sigop-val si s₁ fit ≡ call-sigop-val si s₂ fit
+  call-out nothing  = o1
+  call-out (just f) = go (call-sigop-dec si)
+    where
+      go : ∀ d → call-sigop-ans si s₁ f d ≡ call-sigop-ans si s₂ f d
+      at : ∀ p x → call-sigop-ans-at si s₁ f p x ≡ call-sigop-ans-at si s₂ f p x
+      at p (just a) = cong (λ l → call-sigop-ans-at si (record s₁ { ev-log = l }) f p (just a)) lg
+      at p nothing  = refl
+      go (yes p) = trans (at p (decode-at baseA r₁ s₁)) (cong (call-sigop-ans-at si s₂ f p) dec)
+      go (no q)  = refl
+
+  output : ∀ (e : EffectShape B) → exec-sigop-output-of e si s₁ ≡ exec-sigop-output-of e si s₂
+  output Pure      = trans (pure-out (fits-in-reg? B) r₁ refl) (cong (λ v → pure-sigop-out-aux si s₂ (fits-in-reg? B) (sv-as-loc v)) i1)
+  output (Emits x) = refl
+  output (Halts x) = refl
+  output Answers   = call-out (fits-in-reg? B)
+
+  -- ★ the gate
+  gate : ∀ (al : AllocState {FS}) → sigop-gate al si s₁ ≡ sigop-gate al si s₂
+  gate al = cong₂ (λ x y → range-ok (live-frames al) (arg-words baseA) x ∧ ans-ok (live-frames al) (ans-words B) y) i1 o1
+
+------------------------------------------------------------------------
+-- ★ THE SAME WRITES KEEP ANY AGREEMENT: a write changes each location as a
+-- function of that location's old word alone
+------------------------------------------------------------------------
+
+open MemOps {FS} using (writeLoc; writeLocToStack; writeLocToHeap; writeStackMem-aux; writeHeapMem-aux)
+open AbstractExec {FS} using (writeZeros; writeTyped; zero-word; sigop-store-at)
+open import Data.Product using (_,_)
+open import Data.Sum using (inj₁; inj₂)
+
+-- two states agree at the locations `P` holds of
+Agree : (ValueLocation FS → Set) → LocState FS → LocState FS → Set
+Agree P s₁ s₂ = ∀ l → P l → readLoc s₁ l ≡ readLoc s₂ l
+
+module _ {P : ValueLocation FS → Set} where
+  stack-agree : ∀ {s₁ s₂} f k w → Agree P s₁ s₂ → Agree P (writeLocToStack s₁ f k w) (writeLocToStack s₂ f k w)
+  stack-agree f k w a (AtStack f′ k′) p =
+    cong (λ o → writeStackMem-aux (FrameSemantics._≟F_ FS f f′) (Data.Nat._≟_ k k′) o w) (a (AtStack f′ k′) p)
+    where import Data.Nat
+  stack-agree f k w a (AtDynamic hl) p = a (AtDynamic hl) p
+
+  heap-agree : ∀ {s₁ s₂} hl w → Agree P s₁ s₂ → Agree P (writeLocToHeap s₁ hl w) (writeLocToHeap s₂ hl w)
+  heap-agree hl w a (AtStack f k)    p = a (AtStack f k) p
+  heap-agree hl w a (AtDynamic hl′)  p =
+    cong (λ o → writeHeapMem-aux (Once.Memory.HeapAddress._≟HL_ hl hl′) o w) (a (AtDynamic hl′) p)
+
+  write-agree : ∀ {s₁ s₂} l w → Agree P s₁ s₂ → Agree P (writeLoc s₁ l w) (writeLoc s₂ l w)
+  write-agree (AtStack f k)  w                       a = stack-agree f k w a
+  write-agree (AtDynamic hl) (SV-Ptr (AtStack f k))  a = heap-agree hl _ a
+  write-agree (AtDynamic hl) (SV-Ptr (AtDynamic v))  a = heap-agree hl _ a
+  write-agree (AtDynamic hl) (SV-Tag t)              a = heap-agree hl _ a
+  write-agree (AtDynamic hl) (SV-Lit p v)            a = heap-agree hl _ a
+  write-agree (AtDynamic hl) (SV-Code c)             a = heap-agree hl _ a
+
+  zeros-agree : ∀ {s₁ s₂} n l → Agree P s₁ s₂ → Agree P (writeZeros n l s₁) (writeZeros n l s₂)
+  zeros-agree zero    l a = a
+  zeros-agree (suc n) l a = zeros-agree n (sucLoc l) (write-agree l zero-word a)
+
+  typed-agree : ∀ {s₁ s₂} (A : Ty 0) v l → Agree P s₁ s₂ → Agree P (writeTyped A v l s₁) (writeTyped A v l s₂)
+  typed-agree (var ())
+  typed-agree Unit                 v        l a = a
+  typed-agree Void                 v        l a = a
+  typed-agree Int                  v        l a = write-agree l _ a
+  typed-agree Float                v        l a = write-agree l _ a
+  typed-agree (A * B)              (x , y)  l a = typed-agree B y (offsetLoc l (tsize A)) (typed-agree A x l a)
+  typed-agree (A Once.Spec.Type.+ B) (inj₁ x) l a =
+    zeros-agree ((tsize A ⊔ tsize B) Data.Nat.∸ tsize A) (offsetLoc l (suc (tsize A))) (typed-agree A x (sucLoc l) (write-agree l (SV-Tag 0) a))
+  typed-agree (A Once.Spec.Type.+ B) (inj₂ y) l a =
+    zeros-agree ((tsize A ⊔ tsize B) Data.Nat.∸ tsize B) (offsetLoc l (suc (tsize B))) (typed-agree B y (sucLoc l) (write-agree l (SV-Tag 1) a))
+  typed-agree (A ⇒[ k ] B)         v        l a = a
+  typed-agree (μ F)                v        l a = a
+  typed-agree (ν F n)              v        l a = a
+
+  -- ★ a sigop's store, at the same place and answer
+  store-agree : ∀ {s₁ s₂} {B} m (l : Maybe (ValueLocation FS)) (v : Maybe (⟦ B ⟧)) → Agree P s₁ s₂
+              → Agree P (sigop-store-at {B = B} m l v s₁) (sigop-store-at {B = B} m l v s₂)
+  store-agree               false l        v        a = a
+  store-agree {B = B}       true  (just l) (just v) a = typed-agree B v l a
+  store-agree               true  (just l) nothing  a = a
+  store-agree               true  nothing  v        a = a
+
+------------------------------------------------------------------------
+-- ★★ THE SIGOP STEP IS LOCAL: what `exec-abstract (instr-sigop si)` leaves
+------------------------------------------------------------------------
+
+open import Once.SigOp.Info using (effect)
+open AbstractExec {FS} using (exec-abstract; sigop-store; sigop-answer)
+open import Once.CCC.Machine.SMCore using (instr-sigop)
+open import Data.Bool using (_∨_; not)
+open import Data.Product using (proj₁)
+
+module SigStep {A B : Ty 0} (si : SigOpInfo A B) (s₁ s₂ : LocState FS) (al : AllocState {FS})
+               (i1 : readReg (LocState.regs s₁) Input1 ≡ readReg (LocState.regs s₂) Input1)
+               (o1 : readReg (LocState.regs s₁) Output ≡ readReg (LocState.regs s₂) Output)
+               (lg : LocState.ev-log s₁ ≡ LocState.ev-log s₂)
+               (fl : LocState.faulted s₁ ≡ LocState.faulted s₂)
+               (win : ∀ loc → readReg (LocState.regs s₁) Input1 ≡ SV-Ptr loc → Win s₁ s₂ loc (tsize A)) where
+  module S = Sig si s₁ s₂ i1 o1 lg win
+  t₁ t₂ : LocState FS
+  t₁ = proj₁ (exec-abstract (instr-sigop si) s₁ al)
+  t₂ = proj₁ (exec-abstract (instr-sigop si) s₂ al)
+
+  out : readReg (LocState.regs t₁) Output ≡ readReg (LocState.regs t₂) Output
+  out = S.output (effect si)
+
+  halted : LocState.halted t₁ ≡ LocState.halted t₂
+  halted = cong₂ (λ h g → h ∨ not g) (S.halts (effect si)) (S.gate al)
+
+  faulted : LocState.faulted t₁ ≡ LocState.faulted t₂
+  faulted = cong₃ (λ x g f → x ∨ (not g ∨ f)) (S.faults (effect si)) (S.gate al) fl
+
+  log : LocState.ev-log t₁ ≡ LocState.ev-log t₂
+  log = cong₂ Data.List._++_ lg (S.events (effect si))
+    where import Data.List
+
+  -- the memory: any agreement kept (the same answer stored at the same place)
+  mem : ∀ {P} → Agree P s₁ s₂ → Agree P t₁ t₂
+  mem {P} a l p = to-t l (subst₂ (λ x y → Agree P (sigop-store-at {B = B} (Once.CCC.Machine.SMCore.in-memory? B) x y s₁)
+                                                  (sigop-store-at {B = B} (Once.CCC.Machine.SMCore.in-memory? B)
+                                                     (sv-as-loc (readReg (LocState.regs s₂) Output)) (sigop-answer si s₂) s₂))
+                                 (sym (cong sv-as-loc o1)) (sym (S.answer (effect si)))
+                                 (store-agree {B = B} (Once.CCC.Machine.SMCore.in-memory? B) (sv-as-loc (readReg (LocState.regs s₂) Output)) (sigop-answer si s₂) a) l p)
+    where
+      open import Relation.Binary.PropositionalEquality using (subst₂)
+      -- `t`'s memory is the store's
+      to-t : ∀ l → readLoc (sigop-store si s₁) l ≡ readLoc (sigop-store si s₂) l → readLoc t₁ l ≡ readLoc t₂ l
+      to-t (AtStack f k) e = e
+      to-t (AtDynamic h) e = e

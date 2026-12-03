@@ -209,3 +209,5 @@ import Once.LinCore.VAlloc
 import Once.LinCore.LayerSim
 -- R4 (D540): the emission's simulation from a step simulation (`EmitStep.emitSim`)
 import Once.LinCore.EmitStep
+-- R4 (f) (D542): the flat reader and the sigop step are local
+import Once.LinCore.ReadLocal
