@@ -33,10 +33,10 @@ open import DirectedHoTT.Spec.Variance
 --   (Gcd/LeEq 4 s → 1057 s).  Import them from Spec.Base (tools/base_unshare.py).
 open import DirectedHoTT.Spec.Base
 import DirectedHoTT.Spec.Syntax as Sx
-open import DirectedHoTT.Spec.Syntax using ( KBSig )
+open import DirectedHoTT.Spec.Syntax using ( KCon; kfields; tm )
 import DirectedHoTT.Spec.Bind as G
 open import DirectedHoTT.Prelude using ( _,_; inj₁; inj₂ )
-open import DirectedHoTT.Spec.BindRed KBSig using ( module Red )
+open import DirectedHoTT.Spec.BindRed tm KCon kfields using ( module Red )
 
 private
   variable
@@ -58,7 +58,7 @@ private
 ------------------------------------------------------------------------
 
 infix 3 _⊳_
-data _⊳_ : ∀ {s Γ} → G.Tm KBSig s Γ → G.Tm KBSig s Γ → Set where
+data _⊳_ : ∀ {s Γ} → G.Tm tm KCon kfields s Γ → G.Tm tm KCon kfields s Γ → Set where
   βʳ       : (t : RTm (Γ ∙)) (u : RTm Γ) → app (lam t) u ⊳ subTm (single u) t
   βfstʳ    : (a b : RTm Γ) → fst (pair a b) ⊳ a
   βsndʳ    : (a b : RTm Γ) → snd (pair a b) ⊳ b
@@ -215,7 +215,7 @@ pattern ⟶head r = RedK.⟶head r
 pattern ⟶cong {c} st = RedK.⟶cong {c = c} st
 
 infix 3 _⟶ᴳ_
-_⟶ᴳ_ : ∀ {s Γ} → G.Tm KBSig s Γ → G.Tm KBSig s Γ → Set
+_⟶ᴳ_ : ∀ {s Γ} → G.Tm tm KCon kfields s Γ → G.Tm tm KCon kfields s Γ → Set
 t ⟶ᴳ u = RedK._⟶_ t u
 
 infix 3 _⟶_ _⟶ᵀ_

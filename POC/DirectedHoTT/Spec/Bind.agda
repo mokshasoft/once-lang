@@ -88,13 +88,13 @@ record _⊗_ (A B : Set) : Set where
 
 -- named, so a signature can be applied ONCE (`module KS = Syn KBSig`): its
 -- `node`/`var` then fix the signature, which pattern synonyms cannot name
-module Syn (Σ : BSig) where
-  data Tm : Sort Σ → Cx → Set
-  ⟦_⟧ : List (Field (Sort Σ)) → Cx → Set
+module Syn {Σs : Set} (Σv : Σs) (Σc : Σs → Set) (Σf : ∀ {s} → Σc s → List (Field Σs)) where
+  data Tm : Σs → Cx → Set
+  ⟦_⟧ : List (Field (Σs)) → Cx → Set
 
   data Tm where
-    var  : ∀ {Γ} → Var Γ → Tm (vsort Σ) Γ
-    node : ∀ {s Γ} (c : Con Σ s) → ⟦ fields Σ c ⟧ Γ → Tm s Γ
+    var  : ∀ {Γ} → Var Γ → Tm (Σv) Γ
+    node : ∀ {s Γ} (c : Σc s) → ⟦ Σf c ⟧ Γ → Tm s Γ
 
   ⟦ [] ⟧ Γ                              = ⟨⟩ᶠ
   ⟦ fld s zero ∷ fs ⟧ Γ                 = Tm s Γ ⊗ ⟦ fs ⟧ Γ
@@ -109,9 +109,9 @@ open Syn public
 -- Kits, the one traversal, and everything proved once
 ------------------------------------------------------------------------
 
-module Trav (Σ : BSig) where
+module Trav {Σs : Set} (Σv : Σs) (Σc : Σs → Set) (Σf : ∀ {s} → Σc s → List (Field Σs)) where
   T : Cx → Set
-  T = Tm Σ (vsort Σ)
+  T = Tm Σv Σc Σf (Σv)
 
   private
     c₂ : ∀ {A B : Set} {a a′ : A} {b b′ : B} → a ≡ a′ → b ≡ b′ → _≡_ {A ⊗ B} (a ,ᶠ b) (a′ ,ᶠ b′)
@@ -137,10 +137,10 @@ module Trav (Σ : BSig) where
     extN zero    ρ = ρ
     extN (suc k) ρ = ext (extN k ρ)
 
-    trav  : ∀ {s Γ Δ} → Env Γ Δ → Tm Σ s Γ → Tm Σ s Δ
-    travF : ∀ fs {Γ Δ} → Env Γ Δ → ⟦_⟧ Σ fs Γ → ⟦_⟧ Σ fs Δ
+    trav  : ∀ {s Γ Δ} → Env Γ Δ → Tm Σv Σc Σf s Γ → Tm Σv Σc Σf s Δ
+    travF : ∀ fs {Γ Δ} → Env Γ Δ → ⟦_⟧ Σv Σc Σf fs Γ → ⟦_⟧ Σv Σc Σf fs Δ
     trav ρ (var x)     = toTm (ρ x)
-    trav ρ (node c xs) = node c (travF (fields Σ c) ρ xs)
+    trav ρ (node c xs) = node c (travF (Σf c) ρ xs)
     travF []                                ρ ⟨⟩        = ⟨⟩
     travF (fld s zero ∷ fs)                 ρ (x ,ᶠ xs) = trav ρ x ,ᶠ travF fs ρ xs
     travF (fld s (suc zero) ∷ fs)           ρ (x ,ᶠ xs) = trav (ext ρ) x ,ᶠ travF fs ρ xs
@@ -162,10 +162,10 @@ module Trav (Σ : BSig) where
     extN-cong zero    h = h
     extN-cong (suc k) h = ext-cong (extN-cong k h)
 
-    trav-cong  : ∀ {s Γ Δ} {ρ ρ′ : Env K Γ Δ} → (∀ x → ρ x ≡ ρ′ x) → (t : Tm Σ s Γ) → trav K ρ t ≡ trav K ρ′ t
-    travF-cong : ∀ fs {Γ Δ} {ρ ρ′ : Env K Γ Δ} → (∀ x → ρ x ≡ ρ′ x) → (xs : ⟦_⟧ Σ fs Γ) → travF K fs ρ xs ≡ travF K fs ρ′ xs
+    trav-cong  : ∀ {s Γ Δ} {ρ ρ′ : Env K Γ Δ} → (∀ x → ρ x ≡ ρ′ x) → (t : Tm Σv Σc Σf s Γ) → trav K ρ t ≡ trav K ρ′ t
+    travF-cong : ∀ fs {Γ Δ} {ρ ρ′ : Env K Γ Δ} → (∀ x → ρ x ≡ ρ′ x) → (xs : ⟦_⟧ Σv Σc Σf fs Γ) → travF K fs ρ xs ≡ travF K fs ρ′ xs
     trav-cong h (var x)     = cong toTm (h x)
-    trav-cong h (node c xs) = cong (node c) (travF-cong (fields Σ c) h xs)
+    trav-cong h (node c xs) = cong (node c) (travF-cong (Σf c) h xs)
     travF-cong []                                h ⟨⟩        = refl
     travF-cong (fld s zero ∷ fs)                 h (x ,ᶠ xs) = c₂ (trav-cong h x) (travF-cong fs h xs)
     travF-cong (fld s (suc zero) ∷ fs)           h (x ,ᶠ xs) = c₂ (trav-cong (extN-cong 1 h) x) (travF-cong fs h xs)
@@ -191,11 +191,11 @@ module Trav (Σ : BSig) where
         extN-rel (suc k) r = ext-rel (extN-rel k r)
 
       fusion  : ∀ {s Γ Δ Θ} {ρ₁ : Env K₁ Γ Δ} {ρ₂ : Env K₂ Δ Θ} {ρ₃ : Env K₃ Γ Θ}
-              → Rel ρ₁ ρ₂ ρ₃ → (t : Tm Σ s Γ) → trav K₂ ρ₂ (trav K₁ ρ₁ t) ≡ trav K₃ ρ₃ t
+              → Rel ρ₁ ρ₂ ρ₃ → (t : Tm Σv Σc Σf s Γ) → trav K₂ ρ₂ (trav K₁ ρ₁ t) ≡ trav K₃ ρ₃ t
       fusionF : ∀ fs {Γ Δ Θ} {ρ₁ : Env K₁ Γ Δ} {ρ₂ : Env K₂ Δ Θ} {ρ₃ : Env K₃ Γ Θ}
-              → Rel ρ₁ ρ₂ ρ₃ → (xs : ⟦_⟧ Σ fs Γ) → travF K₂ fs ρ₂ (travF K₁ fs ρ₁ xs) ≡ travF K₃ fs ρ₃ xs
+              → Rel ρ₁ ρ₂ ρ₃ → (xs : ⟦_⟧ Σv Σc Σf fs Γ) → travF K₂ fs ρ₂ (travF K₁ fs ρ₁ xs) ≡ travF K₃ fs ρ₃ xs
       fusion r (var x)     = r x
-      fusion r (node c xs) = cong (node c) (fusionF (fields Σ c) r xs)
+      fusion r (node c xs) = cong (node c) (fusionF (Σf c) r xs)
       fusionF []                                r ⟨⟩        = refl
       fusionF (fld s zero ∷ fs)                 r (x ,ᶠ xs) = c₂ (fusion r x) (fusionF fs r xs)
       fusionF (fld s (suc zero) ∷ fs)           r (x ,ᶠ xs) = c₂ (fusion (extN-rel 1 r) x) (fusionF fs r xs)
@@ -226,10 +226,10 @@ module Trav (Σ : BSig) where
   extRN≡ (suc k) ρ vz     = refl
   extRN≡ (suc k) ρ (vs x) = cong vs (extRN≡ k ρ x)
 
-  ren  : ∀ {s Γ Δ} → (Var Γ → Var Δ) → Tm Σ s Γ → Tm Σ s Δ
-  renF : ∀ fs {Γ Δ} → (Var Γ → Var Δ) → ⟦_⟧ Σ fs Γ → ⟦_⟧ Σ fs Δ
+  ren  : ∀ {s Γ Δ} → (Var Γ → Var Δ) → Tm Σv Σc Σf s Γ → Tm Σv Σc Σf s Δ
+  renF : ∀ fs {Γ Δ} → (Var Γ → Var Δ) → ⟦_⟧ Σv Σc Σf fs Γ → ⟦_⟧ Σv Σc Σf fs Δ
   ren ρ (var x)     = var (ρ x)
-  ren ρ (node c xs) = node c (renF (fields Σ c) ρ xs)
+  ren ρ (node c xs) = node c (renF (Σf c) ρ xs)
   renF []                                ρ ⟨⟩        = ⟨⟩
   renF (fld s zero ∷ fs)                 ρ (x ,ᶠ xs) = ren ρ x ,ᶠ renF fs ρ xs
   renF (fld s (suc zero) ∷ fs)           ρ (x ,ᶠ xs) = ren (extR ρ) x ,ᶠ renF fs ρ xs
@@ -237,12 +237,12 @@ module Trav (Σ : BSig) where
   renF (fld s (suc (suc (suc k))) ∷ fs)  ρ (x ,ᶠ xs) = ren (extRN (suc (suc (suc k))) ρ) x ,ᶠ renF fs ρ xs
   renF (fnat ∷ fs)                       ρ (n ,ᶠ xs) = n ,ᶠ renF fs ρ xs
 
-  ren≡  : ∀ {s Γ Δ} (ρ : Var Γ → Var Δ) (t : Tm Σ s Γ) → ren ρ t ≡ trav renK ρ t
-  renF≡ : ∀ fs {Γ Δ} (ρ : Var Γ → Var Δ) (xs : ⟦_⟧ Σ fs Γ) → renF fs ρ xs ≡ travF renK fs ρ xs
-  ren≡ᵏ : ∀ k {s Γ Δ} (ρ : Var Γ → Var Δ) (t : Tm Σ s (Γ ⋯ k)) → ren (extRN k ρ) t ≡ trav renK (extN renK k ρ) t
+  ren≡  : ∀ {s Γ Δ} (ρ : Var Γ → Var Δ) (t : Tm Σv Σc Σf s Γ) → ren ρ t ≡ trav renK ρ t
+  renF≡ : ∀ fs {Γ Δ} (ρ : Var Γ → Var Δ) (xs : ⟦_⟧ Σv Σc Σf fs Γ) → renF fs ρ xs ≡ travF renK fs ρ xs
+  ren≡ᵏ : ∀ k {s Γ Δ} (ρ : Var Γ → Var Δ) (t : Tm Σv Σc Σf s (Γ ⋯ k)) → ren (extRN k ρ) t ≡ trav renK (extN renK k ρ) t
   ren≡ᵏ k ρ t = trans (ren≡ (extRN k ρ) t) (Cong.trav-cong renK (extRN≡ k ρ) t)
   ren≡ ρ (var x)     = refl
-  ren≡ ρ (node c xs) = cong (node c) (renF≡ (fields Σ c) ρ xs)
+  ren≡ ρ (node c xs) = cong (node c) (renF≡ (Σf c) ρ xs)
   renF≡ []                                ρ ⟨⟩        = refl
   renF≡ (fld s zero ∷ fs)                 ρ (x ,ᶠ xs) = c₂ (ren≡ ρ x) (renF≡ fs ρ xs)
   renF≡ (fld s (suc zero) ∷ fs)           ρ (x ,ᶠ xs) = c₂ (ren≡ᵏ 1 ρ x) (renF≡ fs ρ xs)
@@ -250,20 +250,20 @@ module Trav (Σ : BSig) where
   renF≡ (fld s (suc (suc (suc k))) ∷ fs)  ρ (x ,ᶠ xs) = c₂ (ren≡ᵏ (suc (suc (suc k))) ρ x) (renF≡ fs ρ xs)
   renF≡ (fnat ∷ fs)                       ρ (n ,ᶠ xs) = cong (n ,ᶠ_) (renF≡ fs ρ xs)
 
-  ren-cong : ∀ {s Γ Δ} {ρ ρ′ : Var Γ → Var Δ} → (∀ x → ρ x ≡ ρ′ x) → (t : Tm Σ s Γ) → ren ρ t ≡ ren ρ′ t
+  ren-cong : ∀ {s Γ Δ} {ρ ρ′ : Var Γ → Var Δ} → (∀ x → ρ x ≡ ρ′ x) → (t : Tm Σv Σc Σf s Γ) → ren ρ t ≡ ren ρ′ t
   ren-cong h t = trans (ren≡ _ t) (trans (Cong.trav-cong renK h t) (sym (ren≡ _ t)))
 
   subK : Kit
   subK = record { V = T ; wkV = ren vs ; v0 = var vz ; toTm = λ t → t }
 
-  sub : ∀ {s Γ Δ} → (Var Γ → T Δ) → Tm Σ s Γ → Tm Σ s Δ
+  sub : ∀ {s Γ Δ} → (Var Γ → T Δ) → Tm Σv Σc Σf s Γ → Tm Σv Σc Σf s Δ
   sub = trav subK
 
   private
     var-inj : ∀ {Γ} {x y : Var Γ} → _≡_ {T Γ} (var x) (var y) → x ≡ y
     var-inj refl = refl
 
-  ren-ren : ∀ {s Γ Δ Θ} (ρ₁ : Var Γ → Var Δ) (ρ₂ : Var Δ → Var Θ) (t : Tm Σ s Γ)
+  ren-ren : ∀ {s Γ Δ Θ} (ρ₁ : Var Γ → Var Δ) (ρ₂ : Var Δ → Var Θ) (t : Tm Σv Σc Σf s Γ)
           → ren ρ₂ (ren ρ₁ t) ≡ ren (λ x → ρ₂ (ρ₁ x)) t
   ren-ren ρ₁ ρ₂ t =
     trans (trans (ren≡ ρ₂ (ren ρ₁ t)) (cong (trav renK ρ₂) (ren≡ ρ₁ t)))
@@ -274,7 +274,7 @@ module Trav (Σ : BSig) where
     er r vz     = refl
     er r (vs x) = cong (λ y → var (vs y)) (var-inj (r x))
 
-  sub-ren : ∀ {s Γ Δ Θ} (ρ : Var Γ → Var Δ) (σ : Var Δ → T Θ) (t : Tm Σ s Γ)
+  sub-ren : ∀ {s Γ Δ Θ} (ρ : Var Γ → Var Δ) (σ : Var Δ → T Θ) (t : Tm Σv Σc Σf s Γ)
           → sub σ (ren ρ t) ≡ sub (λ x → σ (ρ x)) t
   sub-ren ρ σ t = trans (cong (sub σ) (ren≡ ρ t)) (Fusion.fusion renK subK subK er (λ x → refl) t)
     where
@@ -283,7 +283,7 @@ module Trav (Σ : BSig) where
     er r vz     = refl
     er r (vs x) = cong (ren vs) (r x)
 
-  ren-sub : ∀ {s Γ Δ Θ} (σ : Var Γ → T Δ) (ρ : Var Δ → Var Θ) (t : Tm Σ s Γ)
+  ren-sub : ∀ {s Γ Δ Θ} (σ : Var Γ → T Δ) (ρ : Var Δ → Var Θ) (t : Tm Σv Σc Σf s Γ)
           → ren ρ (sub σ t) ≡ sub (λ x → ren ρ (σ x)) t
   ren-sub σ ρ t = trans (ren≡ ρ (sub σ t)) (Fusion.fusion subK renK subK er (λ x → sym (ren≡ ρ (σ x))) t)
     where
@@ -295,7 +295,7 @@ module Trav (Σ : BSig) where
       (trans (ren-ren vs (ext renK ρ₂) (ρ₁ x))
       (trans (sym (ren-ren ρ₂ vs (ρ₁ x))) (cong (ren vs) (trans (ren≡ ρ₂ (ρ₁ x)) (r x)))))
 
-  sub-sub : ∀ {s Γ Δ Θ} (σ₁ : Var Γ → T Δ) (σ₂ : Var Δ → T Θ) (t : Tm Σ s Γ)
+  sub-sub : ∀ {s Γ Δ Θ} (σ₁ : Var Γ → T Δ) (σ₂ : Var Δ → T Θ) (t : Tm Σv Σc Σf s Γ)
           → sub σ₂ (sub σ₁ t) ≡ sub (λ x → sub σ₂ (σ₁ x)) t
   sub-sub σ₁ σ₂ = Fusion.fusion subK subK subK er (λ x → refl)
     where
@@ -319,10 +319,10 @@ module Trav (Σ : BSig) where
     extN-id zero    h = h
     extN-id (suc k) h = ext-id (extN-id k h)
 
-  sub-id′  : ∀ {s Γ} {σ : Var Γ → T Γ} → (∀ x → σ x ≡ var x) → (t : Tm Σ s Γ) → sub σ t ≡ t
-  subF-id′ : ∀ fs {Γ} {σ : Var Γ → T Γ} → (∀ x → σ x ≡ var x) → (xs : ⟦_⟧ Σ fs Γ) → travF subK fs σ xs ≡ xs
+  sub-id′  : ∀ {s Γ} {σ : Var Γ → T Γ} → (∀ x → σ x ≡ var x) → (t : Tm Σv Σc Σf s Γ) → sub σ t ≡ t
+  subF-id′ : ∀ fs {Γ} {σ : Var Γ → T Γ} → (∀ x → σ x ≡ var x) → (xs : ⟦_⟧ Σv Σc Σf fs Γ) → travF subK fs σ xs ≡ xs
   sub-id′ h (var x)     = h x
-  sub-id′ h (node c xs) = cong (node c) (subF-id′ (fields Σ c) h xs)
+  sub-id′ h (node c xs) = cong (node c) (subF-id′ (Σf c) h xs)
   subF-id′ []                                h ⟨⟩        = refl
   subF-id′ (fld s zero ∷ fs)                 h (x ,ᶠ xs) = c₂ (sub-id′ h x) (subF-id′ fs h xs)
   subF-id′ (fld s (suc zero) ∷ fs)           h (x ,ᶠ xs) = c₂ (sub-id′ (extN-id 1 h) x) (subF-id′ fs h xs)
@@ -330,7 +330,7 @@ module Trav (Σ : BSig) where
   subF-id′ (fld s (suc (suc (suc k))) ∷ fs)  h (x ,ᶠ xs) = c₂ (sub-id′ (extN-id (suc (suc (suc k))) h) x) (subF-id′ fs h xs)
   subF-id′ (fnat ∷ fs)                       h (n ,ᶠ xs) = cong (n ,ᶠ_) (subF-id′ fs h xs)
 
-  sub-id : ∀ {s Γ} (t : Tm Σ s Γ) → sub var t ≡ t
+  sub-id : ∀ {s Γ} (t : Tm Σv Σc Σf s Γ) → sub var t ≡ t
   sub-id = sub-id′ (λ x → refl)
 
   ----------------------------------------------------------------------
@@ -357,7 +357,7 @@ module Trav (Σ : BSig) where
     open Kit K
     open Syntactic S
 
-    K-ren : ∀ {s Γ Δ Θ} (ρ : Var Γ → Var Δ) (ρ′ : Env K Δ Θ) (t : Tm Σ s Γ)
+    K-ren : ∀ {s Γ Δ Θ} (ρ : Var Γ → Var Δ) (ρ′ : Env K Δ Θ) (t : Tm Σv Σc Σf s Γ)
           → trav K ρ′ (ren ρ t) ≡ trav K (λ x → ρ′ (ρ x)) t
     K-ren ρ ρ′ t = trans (cong (trav K ρ′) (ren≡ ρ t)) (Fusion.fusion renK K K er (λ x → refl) t)
       where
@@ -369,7 +369,7 @@ module Trav (Σ : BSig) where
 
     ren-K : ∀ {s Γ Δ Θ} (ρ′ : Env K Γ Δ) (ρ : Var Δ → Var Θ) (ρ₃ : Env K Γ Θ)
           → (∀ x → ren ρ (toTm (ρ′ x)) ≡ toTm (ρ₃ x))
-          → (t : Tm Σ s Γ) → ren ρ (trav K ρ′ t) ≡ trav K ρ₃ t
+          → (t : Tm Σv Σc Σf s Γ) → ren ρ (trav K ρ′ t) ≡ trav K ρ₃ t
     ren-K ρ′ ρ ρ₃ h t = trans (ren≡ ρ (trav K ρ′ t)) (Fusion.fusion K renK K er (λ x → trans (sym (ren≡ ρ _)) (h x)) t)
       where
       er : ∀ {Γ Δ Θ} {ρ₁ : Env K Γ Δ} {ρ₂ : Var Δ → Var Θ} {ρ₃ : Env K Γ Θ}
@@ -382,7 +382,7 @@ module Trav (Σ : BSig) where
         (trans (sym (ren-ren ρ₂ vs (toTm (ρ₁ x))))
         (trans (cong (ren vs) (trans (ren≡ ρ₂ (toTm (ρ₁ x))) (r x))) (sym (toTm-wk (ρ₃ x)))))))
 
-    K-sub : ∀ {s Γ Δ Θ} (σ : Var Γ → T Δ) (ρ : Env K Δ Θ) (t : Tm Σ s Γ)
+    K-sub : ∀ {s Γ Δ Θ} (σ : Var Γ → T Δ) (ρ : Env K Δ Θ) (t : Tm Σv Σc Σf s Γ)
           → trav K ρ (sub σ t) ≡ sub (λ x → trav K ρ (σ x)) t
     K-sub σ ρ = Fusion.fusion subK K subK er (λ x → refl)
       where
@@ -394,7 +394,7 @@ module Trav (Σ : BSig) where
         (trans (sym (ren-K ρ₂ vs (λ y → wkV (ρ₂ y)) (λ y → sym (toTm-wk (ρ₂ y))) (ρ₁ x)))
                (cong (ren vs) (r x)))
 
-    sub-K : ∀ {s Γ Δ Θ} (ρ : Env K Γ Δ) (σ : Var Δ → T Θ) (t : Tm Σ s Γ)
+    sub-K : ∀ {s Γ Δ Θ} (ρ : Env K Γ Δ) (σ : Var Δ → T Θ) (t : Tm Σv Σc Σf s Γ)
           → sub σ (trav K ρ t) ≡ sub (λ x → sub σ (toTm (ρ x))) t
     sub-K ρ σ = Fusion.fusion K subK subK er (λ x → refl)
       where
@@ -407,22 +407,22 @@ module Trav (Σ : BSig) where
         (trans (sym (ren-sub ρ₂ vs (toTm (ρ₁ x)))) (cong (ren vs) (r x))))
 
     -- SIMULATION: a syntactic kit's traversal IS a substitution
-    trav≡sub : ∀ {s Γ Δ} (ρ : Env K Γ Δ) (t : Tm Σ s Γ) → trav K ρ t ≡ sub (λ x → toTm (ρ x)) t
+    trav≡sub : ∀ {s Γ Δ} (ρ : Env K Γ Δ) (t : Tm Σv Σc Σf s Γ) → trav K ρ t ≡ sub (λ x → toTm (ρ x)) t
     trav≡sub ρ t = trans (sym (sub-id (trav K ρ t)))
                          (trans (sub-K ρ var t) (Cong.trav-cong subK (λ x → sub-id (toTm (ρ x))) t))
 
     -- THE SQUARE: K commutes with a substitution, pointwise
     square : ∀ {s Γ Γ′ Δ Δ′} (σ : Var Γ′ → T Γ) (ρ′ : Env K Γ Δ) (ρ : Env K Γ′ Δ′) (σ′ : Var Δ′ → T Δ)
            → (∀ x → trav K ρ′ (σ x) ≡ sub σ′ (toTm (ρ x)))
-           → (M : Tm Σ s Γ′) → trav K ρ′ (sub σ M) ≡ sub σ′ (trav K ρ M)
+           → (M : Tm Σv Σc Σf s Γ′) → trav K ρ′ (sub σ M) ≡ sub σ′ (trav K ρ M)
     square σ ρ′ ρ σ′ h M =
       trans (K-sub σ ρ′ M) (trans (Cong.trav-cong subK h M) (sym (sub-K ρ σ′ M)))
 
-    trav-wk : ∀ {s Γ Δ} (ρ : Env K Γ Δ) (A : Tm Σ s Γ) → trav K (ext K ρ) (ren vs A) ≡ ren vs (trav K ρ A)
+    trav-wk : ∀ {s Γ Δ} (ρ : Env K Γ Δ) (A : Tm Σv Σc Σf s Γ) → trav K (ext K ρ) (ren vs A) ≡ ren vs (trav K ρ A)
     trav-wk ρ A = trans (K-ren vs (ext K ρ) A)
                         (sym (ren-K ρ vs (λ y → wkV (ρ y)) (λ y → sym (toTm-wk (ρ y))) A))
 
-    trav-single : ∀ {s Γ Δ} (ρ : Env K Γ Δ) (u : T Γ) (B : Tm Σ s (Γ ∙))
+    trav-single : ∀ {s Γ Δ} (ρ : Env K Γ Δ) (u : T Γ) (B : Tm Σv Σc Σf s (Γ ∙))
                 → trav K ρ (sub (single u) B) ≡ sub (single (trav K ρ u)) (trav K (ext K ρ) B)
     trav-single ρ u B = square (single u) ρ (ext K ρ) (single (trav K ρ u)) h B
       where

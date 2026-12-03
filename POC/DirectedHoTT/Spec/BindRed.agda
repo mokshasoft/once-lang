@@ -27,24 +27,24 @@ open import Agda.Builtin.Nat using ( zero; suc ) renaming ( Nat to ℕ )
 open import Agda.Builtin.List using ( List; []; _∷_ )
 open import DirectedHoTT.Spec.Scope
 open import DirectedHoTT.Spec.Bind
-module DirectedHoTT.Spec.BindRed (Σᴮ : BSig) where
-open Trav Σᴮ
+module DirectedHoTT.Spec.BindRed {Σs : Set} (Σv : Σs) (Σc : Σs → Set) (Σf : ∀ {s} → Σc s → List (Field Σs)) where
+open Trav Σv Σc Σf
 
 private
-  Tmᴮ = Tm Σᴮ
-  ⟦_⟧ᴮ = ⟦_⟧ Σᴮ
+  Tmᴮ = Tm Σv Σc Σf
+  ⟦_⟧ᴮ = ⟦_⟧ Σv Σc Σf
 
 ------------------------------------------------------------------------
 -- 1. Renaming reflects formers (and variables)
 ------------------------------------------------------------------------
 
-ren-node : ∀ {s Γ Δ} (ρ : Var Γ → Var Δ) (t : Tmᴮ s Γ) {c : Con Σᴮ s} {ys : ⟦ fields Σᴮ c ⟧ᴮ Δ}
+ren-node : ∀ {s Γ Δ} (ρ : Var Γ → Var Δ) (t : Tmᴮ s Γ) {c : Σc s} {ys : ⟦ Σf c ⟧ᴮ Δ}
          → ren ρ t ≡ node c ys
-         → Σ (⟦ fields Σᴮ c ⟧ᴮ Γ) (λ xs → (t ≡ node c xs) × (renF (fields Σᴮ c) ρ xs ≡ ys))
+         → Σ (⟦ Σf c ⟧ᴮ Γ) (λ xs → (t ≡ node c xs) × (renF (Σf c) ρ xs ≡ ys))
 ren-node ρ (var x)     ()
 ren-node ρ (node c xs) refl = xs , (refl , refl)
 
-ren-var : ∀ {Γ Δ} (ρ : Var Γ → Var Δ) (t : Tmᴮ (vsort Σᴮ) Γ) {y : Var Δ}
+ren-var : ∀ {Γ Δ} (ρ : Var Γ → Var Δ) (t : Tmᴮ (Σv) Γ) {y : Var Δ}
         → ren ρ t ≡ var y → Σ (Var Γ) (λ x → (t ≡ var x) × (ρ x ≡ y))
 ren-var ρ (var x)     refl = x , (refl , refl)
 ren-var ρ (node c xs) ()
@@ -62,7 +62,7 @@ module Red (_▷_ : ∀ {s Γ} → Tmᴮ s Γ → Tmᴮ s Γ → Set) where
 
   data _⟶_ where
     ⟶head : ∀ {s Γ} {a b : Tmᴮ s Γ} → a ▷ b → a ⟶ b
-    ⟶cong : ∀ {s Γ} {c : Con Σᴮ s} {xs ys : ⟦ fields Σᴮ c ⟧ᴮ Γ} → Step (fields Σᴮ c) xs ys → node c xs ⟶ node c ys
+    ⟶cong : ∀ {s Γ} {c : Σc s} {xs ys : ⟦ Σf c ⟧ᴮ Γ} → Step (Σf c) xs ys → node c xs ⟶ node c ys
 
   Step []                                _         _         = ⊥
   Step (fld s zero ∷ fs)                 (x ,ᶠ xs) (y ,ᶠ ys) = ((x ⟶ y) × (xs ≡ ys)) ⊎ ((x ≡ y) × Step fs xs ys)
@@ -101,8 +101,8 @@ module Red (_▷_ : ∀ {s Γ} → Tmᴮ s Γ → Tmᴮ s Γ → Set) where
 
   -- (the result is stated at a given `u`, so a use site's expected type
   --  fixes `c`/`xs` before the fields are checked)
-  node-normal : ∀ {s Γ} {c : Con Σᴮ s} {xs : ⟦ fields Σᴮ c ⟧ᴮ Γ} {u}
-              → (∀ {v} → node c xs ▷ v → ⊥) → AllNormal (fields Σᴮ c) xs → node c xs ⟶ u → ⊥
+  node-normal : ∀ {s Γ} {c : Σc s} {xs : ⟦ Σf c ⟧ᴮ Γ} {u}
+              → (∀ {v} → node c xs ▷ v → ⊥) → AllNormal (Σf c) xs → node c xs ⟶ u → ⊥
   node-normal h a (⟶head r)  = h r
   node-normal h a (⟶cong st) = Step-normal _ a st
 
@@ -115,7 +115,7 @@ module Red (_▷_ : ∀ {s Γ} → Tmᴮ s Γ → Tmᴮ s Γ → Set) where
     Step-ren : ∀ fs {Γ Δ} (ρ : Var Γ → Var Δ) {xs ys : ⟦ fs ⟧ᴮ Γ}
              → Step fs xs ys → Step fs (renF fs ρ xs) (renF fs ρ ys)
     ⟶-ren ρ (⟶head r) = ⟶head (▷-ren ρ r)
-    ⟶-ren ρ (⟶cong {c = c} st) = ⟶cong (Step-ren (fields Σᴮ c) ρ st)
+    ⟶-ren ρ (⟶cong {c = c} st) = ⟶cong (Step-ren (Σf c) ρ st)
     Step-ren [] ρ ()
     Step-ren (fld s zero ∷ fs) ρ (inj₁ (r , refl)) = inj₁ (⟶-ren ρ r , refl)
     Step-ren (fld s zero ∷ fs) ρ (inj₂ (refl , st)) = inj₂ (refl , Step-ren fs ρ st)
@@ -148,7 +148,7 @@ module Red (_▷_ : ∀ {s Γ} → Tmᴮ s Γ → Tmᴮ s Γ → Set) where
     ⟶-anti ρ (⟶head r) t e with ▷-anti ρ r t e
     ... | u , (r′ , e′) = u , (⟶head r′ , e′)
     ⟶-anti ρ (⟶cong {c = c} st) t e with ren-node ρ t (sym e)
-    ... | zs , (refl , e₂) with Step-anti (fields Σᴮ c) ρ st zs (sym e₂)
+    ... | zs , (refl , e₂) with Step-anti (Σf c) ρ st zs (sym e₂)
     ...   | ws , (st′ , refl) = node c ws , (⟶cong st′ , refl)
     Step-anti [] ρ () zs e
     Step-anti (fld s zero ∷ fs) ρ (inj₁ (r , refl)) (z ,ᶠ zs) refl with ⟶-anti ρ r z refl

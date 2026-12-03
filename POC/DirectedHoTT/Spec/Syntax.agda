@@ -147,11 +147,11 @@ KBSig : G.BSig
 KBSig = record { Sort = Srt ; vsort = tm ; Con = KCon ; fields = kfields }
 
 -- the syntax at the kernel's signature, applied ONCE
-module KS = G.Syn KBSig
+module KS = G.Syn tm KCon kfields
 
 RTy RTm : Cx → Set
-RTy = G.Tm KBSig ty
-RTm = G.Tm KBSig tm
+RTy = G.Tm tm KCon kfields ty
+RTm = G.Tm tm KCon kfields tm
 
 -- ★ the formers, as pattern synonyms (they read, match and apply as the
 --   old constructors did, implicit scope included)
@@ -218,7 +218,7 @@ module RTy where
   pattern Fin {Γ} n = KS.node {Γ = Γ} `Fin (n ,ᵃ ∎ᵃ)
 
 -- the generic traversal, instantiated ONCE, here
-module KT = G.Trav KBSig
+module KT = G.Trav tm KCon kfields
 
 private
   variable
