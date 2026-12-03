@@ -205,3 +205,5 @@ once-no-copy = NoCopy
 import Once.LinCore.VCode
 import Once.LinCore.VLower
 import Once.LinCore.VAlloc
+-- RT (D536): the layers' contracts (`VLowered`, `EmitSim`) and their joint into `Lowered`
+import Once.LinCore.LayerSim

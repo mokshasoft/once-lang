@@ -338,6 +338,28 @@ module Gen {Γ} (ds : Defs Γ) (f₀ : LTm Γ One One) (Lw : Lowered {Mach} ds f
       by-halt Data.Bool.false h = cong proj₂ (trans (chain-left P h) start-ending)
       by-halt Data.Bool.true  h = on h (witness (suc n))
 
+------------------------------------------------------------------------
+-- ★ LINKED (D450), of any program: the world's run cuts only at the program's
+-- ops, each declared, whose calls the world answers — what `Gen` takes beside
+-- a lowering (plan 0.159 RT: lowering-independent, so any `Lowered` meets it)
+------------------------------------------------------------------------
+
+module Linked {Γ} (ds : Defs Γ) (f₀ : LTm Γ One One)
+              (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue Mach)
+              (w-int   : ∀ (n : ⟦ int ⟧b)   → wordOf {int} n ≡ SV-Lit fits-int n)
+              (w-float : ∀ (n : ⟦ float ⟧b) → wordOf {float} n ≡ SV-Lit fits-float n)
+              (decl : ∀ {s} → s ∈ ops (Program.U ds f₀) → Declared-at (TM.Interp.sig ι) (info s) (SigOpInfo.sem (info s))) where
+  module OM = Once.LinCore.OpMachine.OM Mach bw (Program.U ds f₀) wordOf w-int w-float using (module Linked)
+
+  -- the world's run cuts only at the program's ops: it stays inside the universe (`RunOps.run-ok`)
+  o-cutsin : ∀ k → CutsIn (λ s → s ∈ ops (Program.U ds f₀)) (Ran.run (RP ds f₀ k))
+  o-cutsin k = proj₁ (RunOps.run-ok (λ s → s ∈ ops (Program.U ds f₀)) (Ran.run (RP ds f₀ k))
+                       ((λ m → ∈-++⁺ʳ (ps (defsGot ds)) m) , (λ m → ∈-++⁺ˡ m)) tt tt)
+
+  -- …and meets no call the interpretation leaves unanswered (`OpMachine.Linked.no-cut`)
+  o-uncut : ∀ k → UnCut (Ran.run (RP ds f₀ k))
+  o-uncut k = spends-uncut (λ {s} {x} {t} {p} → OM.Linked.no-cut decl {s} {x} {t} {p}) (Ran.run (RP ds f₀ k)) (Ran.spends (RP ds f₀ k)) (o-cutsin k)
+
 module Top {Γ} (ds : Defs Γ) (f₀ : LTm Γ One One)
            (ldConst : ∀ {b} → Lit b → AbstractInstr)
            (ld-nl : ∀ {b} (v : Lit b) → NoLabels.mark {Mach} (ldConst v) ≡ nothing)
@@ -373,15 +395,9 @@ module Top {Γ} (ds : Defs Γ) (f₀ : LTm Γ One One)
     open RunW {Mach} ds f₀ ldConst ld-nl wordOf using (from-startC)
 
 
-    -- the world's run cuts only at the program's ops: it stays inside the universe (`RunOps.run-ok`)
-    o-cutsin : ∀ k → CutsIn (λ s → s ∈ ops (Program.U ds f₀)) (Ran.run (R k))
-    o-cutsin k = proj₁ (RunOps.run-ok (λ s → s ∈ ops (Program.U ds f₀)) (Ran.run (R k))
-                         ((λ m → ∈-++⁺ʳ (ps (defsGot ds)) m) , (λ m → ∈-++⁺ˡ m)) tt tt)
-
-    -- ★ LINKED (D450): the world's run meets no call the interpretation leaves unanswered — it cuts only at
-    -- the program's ops, each declared, whose calls the world answers (`OpMachine.Linked.no-cut`)
+    -- ★ LINKED (D450): the world's run meets no call the interpretation leaves unanswered (`Linked`)
     o-uncut : ∀ k → UnCut (Ran.run (R k))
-    o-uncut k = spends-uncut (λ {s} {x} {t} {p} → OM.Linked.no-cut decl {s} {x} {t} {p}) (Ran.run (R k)) (Ran.spends (R k)) (o-cutsin k)
+    o-uncut = Linked.o-uncut ds f₀ wordOf w-int w-float decl
 
 
     -- the machine agrees along an image run the world answered (`AgreeRun`), the ops' contracts dispatched
@@ -396,69 +412,6 @@ module Top {Γ} (ds : Defs Γ) (f₀ : LTm Γ One One)
                 ; ends = λ st w fin → ends ld entry-frame entry-regs st (ARo.agrees-all st w) fin
                 ; from-startC = λ st w → from-startC ld entry-frame entry-regs st (ARo.agrees-all st w) }
 
-    -- ★★ THE FLAT THEOREM, and the machine never faults (`Gen`, at the slot lowering)
-    flat-top : ∀ k → Σ ℕ (Gen.Shows ds f₀ Lw o-uncut k)
-    flat-top = Gen.flat-top ds f₀ Lw o-uncut
-
-    o-sound : FlatStepsAPI.Sound {Mach} image start-fs
-    o-sound = Gen.o-sound ds f₀ Lw o-uncut
-
-
-------------------------------------------------------------------------
--- ★ ONE LINK UP: master's IR program and its meaning (`evalᴰ` at the table's
--- environment, as the apex states it). The program translates (`FromIR`);
--- the pass's meaning and master's show the same at every budget (owed:
--- `BridgeProof.bridge`, its casts and the table's `EnvOK`).
-------------------------------------------------------------------------
-
-module IRTop (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
-             (tp : FromIR.TrProg) (etp : FromIR.trTable tbl ≡ just tp)
-             (f : IR (FromIR.TrProg.Γ tp) One One) (ef : FromIR.trI (FromIR.TrProg.rs tp) ir ≡ just f)
-             (ldConst : ∀ {b} → Lit b → AbstractInstr)
-             (ld-nl : ∀ {b} (v : Lit b) → NoLabels.mark {Mach} (ldConst v) ≡ nothing)
-             (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue Mach)
-             (w-int   : ∀ (n : ⟦ int ⟧b)   → wordOf {int} n ≡ SV-Lit fits-int n)
-             (w-float : ∀ (n : ⟦ float ⟧b) → wordOf {float} n ≡ SV-Lit fits-float n)
-             (entry-frame : FrameSemantics.Frame Mach) (entry-regs : Registers Mach)
-             -- ★ master's premise: the program is linked (every call names an entry, every FFI op declared)
-             (linked : LinkedProgram (TM.Interp.sig ι) (irProgram tbl ir)) where
-  ds = trP (FromIR.TrProg.prog tp)
-  f₀ = tr f
-  module TP = Top ds f₀ ldConst ld-nl wordOf w-int w-float entry-frame entry-regs
-
-  -- ★ LINKED AT THE CORE (D450): the core program's ops are its IR's, each declared
-  decl : ∀ {s} → s ∈ ops (Program.U ds f₀) → Declared-at (TM.Interp.sig ι) (info s) (SigOpInfo.sem (info s))
-  decl = LinkedCore.univ-ps (LinkedCore.FromLinked.Dc (TM.Interp.sig ι)) (FromIR.TrProg.prog tp) f
-           (LinkedCore.FromLinked.table-ok (TM.Interp.sig ι) tbl etp (proj₁ (proj₂ (proj₂ linked))))
-           (LinkedCore.FromLinked.tr-ok (TM.Interp.sig ι) (FromIR.trI-Tr (FromIR.TrProg.rs tp) ir ef) (proj₁ linked))
-
-  -- master's meaning, and what it shows at a budget from the empty log
-  obsᴰ : ℕ → TM.Run (Once.Denotation.Approx.Ap Data.Unit.⊤)
-  obsᴰ k = TM.run ι [] (approx k (DT.evalᴰ fmt (tableEnv fmt ans tbl) ir tt))
-
-  module _ (ld : ∀ {b} (v : Lit b) (fs : FlatMachine.FlatState {Mach})
-                 → FlatMachine.flat-exec-instr {Mach} (ldConst v) TP.image fs
-                   ≡ record fs { floc = record (FlatMachine.FlatState.floc fs) { regs = writeReg (LocState.regs (FlatMachine.FlatState.floc fs)) Output (wordOf (lit v)) }
-                               ; fpc = suc (FlatMachine.FlatState.fpc fs) }) where
-    open FlatEventTrace {Mach} using (flat-events; flat-ctrls)
-    open FlatMachine {Mach} using (FlatState)
-
-    -- the translation means what master's program means, at every budget (B1.3's bridge, its
-    -- casts and the table's `EnvOK`; bisimilar computations show the same: `RunBisim`)
-    o-bridge : ∀ k → TP.obs k ≡ obsᴰ k
-    o-bridge k = trans (BudgetSound.W.run-≈ ι k (pass-okᶠ (pass-okP (FromIR.TrProg.prog tp)) funit funit f tt) []) (run-≈ ι k (BP.bridge (Once.LinCore.Pass.⟦_⟧P fmt ans (FromIR.TrProg.prog tp)) (tableCalls fmt ans tbl)
-                                     (casts (Once.LinCore.Pass.⟦_⟧P fmt ans (FromIR.TrProg.prog tp)) (tableCalls fmt ans tbl))
-                                     (env-ok tbl etp) (FromIR.trI-Tr (FromIR.TrProg.rs tp) ir ef) tt) [])
-
-    -- ★★ THE FLAT THEOREM AT MASTER'S MEANING (master's `flat-ends` and `flat-cut`)
-    flat-ir : ∀ k → Σ ℕ λ N → (flat-events (suc N) TP.image TP.start-fs ≡ (proj₁ (obsᴰ k) , endAp (proj₂ (obsᴰ k))))
-                                     × (endAp (proj₂ (obsᴰ k)) ≡ nothing → k ≤ flat-ctrls (suc N) TP.image TP.start-fs)
-    flat-ir k = case TP.flat-top ld decl k of λ where
-      (N , e , c) → N , trans e (cong (λ r → (proj₁ r , endAp (proj₂ r))) (o-bridge k))
-                      , λ z → c (trans (cong (λ r → endAp (proj₂ r)) (o-bridge k)) z)
-
-    flat-sound : FlatStepsAPI.Sound {Mach} TP.image TP.start-fs
-    flat-sound = TP.o-sound ld decl
 
 ------------------------------------------------------------------------
 -- ★ THE BRIDGE'S PROGRAM (D460–D462): the table from the definitions'
@@ -483,49 +436,17 @@ module ExprTop (tl : List Once.CompileSrc.CompiledSrc) (gb : Once.LinCore.ExprBu
   tbl = EB.tblOf tl
   module TP = Top ds f₀ ldConst ld-nl wordOf w-int w-float entry-frame entry-regs
 
-  -- master's meaning, and what it shows at a budget from the empty log
-  obsᴰ : ℕ → TM.Run (Once.Denotation.Approx.Ap Data.Unit.⊤)
-  obsᴰ k = TM.run ι [] (approx k (DT.evalᴰ fmt (tableEnv fmt ans tbl) (Once.Compile.mainEntry pm) tt))
-
-  -- ★ the bridge's program means what master's means, at every budget (`ExprTable.table-ok`, the
-  -- bodies' references graded, main's call)
-  o-bridge : ∀ k → TP.obs k ≡ obsᴰ k
-  o-bridge k = run-≈ ι k (ET.rel-main-at tl gb pm gm) []
-
   -- the bridge's program's ops are canonical (D464): a block named by its
   -- digest, a primitive a comparison (`ExprOps`, beside `decl`)
   canon : Once.LinCore.ExprBuild.SrcsDecl fmt (TM.Interp.sig ι) tl → ∀ {s} → s ∈ ops (Program.U ds f₀) → Canonical (info s)
   canon srcs m = proj₂ (Once.LinCore.ExprOps.Table.decl-ok fmt bw (TM.Interp.sig ι) tl srcs pm m)
 
-  module _ (ld : ∀ {b} (v : Lit b) (fs : FlatMachine.FlatState {Mach})
-                 → FlatMachine.flat-exec-instr {Mach} (ldConst v) TP.image fs
-                   ≡ record fs { floc = record (FlatMachine.FlatState.floc fs) { regs = writeReg (LocState.regs (FlatMachine.FlatState.floc fs)) Output (wordOf (lit v)) }
-                               ; fpc = suc (FlatMachine.FlatState.fpc fs) })
-           -- ★ master's premise at the sources: every definition's FFI references are declared
-           -- (`ElaborateLinked`'s `Refs (DeclIn σ)`)
-           (srcs : Once.LinCore.ExprBuild.SrcsDecl fmt (TM.Interp.sig ι) tl) where
-    open FlatEventTrace {Mach} using (flat-events; flat-ctrls)
-
-    -- ★ LINKED AT THE CORE (D450): the bridge's program's ops are declared (`ExprOps`)
-    decl : ∀ {s} → s ∈ ops (Program.U ds f₀) → Declared-at (TM.Interp.sig ι) (info s) (SigOpInfo.sem (info s))
-    decl m = proj₁ (Once.LinCore.ExprOps.Table.decl-ok fmt bw (TM.Interp.sig ι) tl srcs pm m)
-
-    -- ★★ THE FLAT THEOREM AT MASTER'S MEANING, for the bridge's program
-    flat-ir : ∀ k → Σ ℕ λ N → (flat-events (suc N) TP.image TP.start-fs ≡ (proj₁ (obsᴰ k) , endAp (proj₂ (obsᴰ k))))
-                                     × (endAp (proj₂ (obsᴰ k)) ≡ nothing → k ≤ flat-ctrls (suc N) TP.image TP.start-fs)
-    flat-ir k = case TP.flat-top ld decl k of λ where
-      (N , e , c) → N , trans e (cong (λ r → (proj₁ r , endAp (proj₂ r))) (o-bridge k))
-                      , λ z → c (trans (cong (λ r → endAp (proj₂ r)) (o-bridge k)) z)
-
-    flat-sound : FlatStepsAPI.Sound {Mach} TP.image TP.start-fs
-    flat-sound = TP.o-sound ld decl
-
 ------------------------------------------------------------------------
--- ★★ THE COMPILED PROGRAM'S (D460–D462): a program `ir` over `tbl` with the
+-- ★ THE COMPILED PROGRAM'S (D460–D462): a program `ir` over `tbl` with the
 -- bridge's facts (`ExprBuild.Bridged`, which the compile pipeline gives:
--- `ExprLinked.bridged`) has the flat theorem at master's meaning of it
--- (`ExprTop`). (The facts are a premise, so the apexes do not load the
--- front end's walk.)
+-- `ExprLinked.bridged`): its core, its ops canonical, and the slot lowering
+-- of it (`XT.TP`: its image and `Lowered`). Its flat theorem at master's
+-- meaning is `ExprApexL`'s, of any lowering (plan 0.159 RT).
 ------------------------------------------------------------------------
 
 module ExprApex (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
@@ -545,26 +466,51 @@ module ExprApex (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Uni
   canon : ∀ {s} → s ∈ ops (Program.U ds f₀) → Canonical (info s)
   canon = XT.canon BF.sd
 
-  -- master's meaning of its program, at a budget from the empty log
+------------------------------------------------------------------------
+-- ★★ plan 0.159 RT: THE COMPILED PROGRAM'S FLAT THEOREM FROM ANY LOWERING —
+-- a bridged program and a `Lowered` of its core give the flat theorem at
+-- master's meaning (what `ApexImage.flat-sound`/`flat-ir` ask): `Gen`, the
+-- program linked (`Linked`), the bridge's meaning master's. Nothing here is
+-- the slot lowering's: today's (`ApexSlot`) and the register lowering's go
+-- through it.
+------------------------------------------------------------------------
+
+module ExprApexL (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
+                 (bf : Once.LinCore.ExprBuild.Bridged fmt (TM.Interp.sig ι) tbl ir)
+                 (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue Mach)
+                 (w-int   : ∀ (n : ⟦ int ⟧b)   → wordOf {int} n ≡ SV-Lit fits-int n)
+                 (w-float : ∀ (n : ⟦ float ⟧b) → wordOf {float} n ≡ SV-Lit fits-float n) where
+  module BF = Once.LinCore.ExprBuild.Bridged bf
+  module EB = Once.LinCore.ExprBuild fmt
+  module ET = Once.LinCore.ExprTable fmt ans
+  ds = EB.ETProg.defs (EB.exprTable BF.tl)
+  f₀ = EB.mainCore (EB.ETProg.rs (EB.exprTable BF.tl)) BF.mpm
+
+  -- its ops are declared (`ExprOps`)
+  decl : ∀ {s} → s ∈ ops (Program.U ds f₀) → Declared-at (TM.Interp.sig ι) (info s) (SigOpInfo.sem (info s))
+  decl m = proj₁ (Once.LinCore.ExprOps.Table.decl-ok fmt bw (TM.Interp.sig ι) BF.tl BF.sd BF.mpm m)
+
+  -- master's meaning of the program, at a budget from the empty log
   obsᴹ : ℕ → TM.Run (Once.Denotation.Approx.Ap Data.Unit.⊤)
   obsᴹ k = TM.run ι [] (approx k (DT.evalᴰ fmt (tableEnv fmt ans tbl) ir tt))
 
-  -- the bridge's table is master's, its main master's entry
-  obs-eq : ∀ k → XT.obsᴰ k ≡ obsᴹ k
-  obs-eq k = cong₂ (λ t i → TM.run ι [] (approx k (DT.evalᴰ fmt (tableEnv fmt ans t) i tt))) BF.tbl-eq (sym BF.mir)
+  -- the core's meaning is master's (the bridge, its table master's, its main master's entry)
+  o-bridge : ∀ k → obsP ds f₀ k ≡ obsᴹ k
+  o-bridge k = trans (run-≈ ι k (ET.rel-main-at BF.tl BF.gb BF.mpm BF.mg) [])
+                     (cong₂ (λ t i → TM.run ι [] (approx k (DT.evalᴰ fmt (tableEnv fmt ans t) i tt))) BF.tbl-eq (sym BF.mir))
 
-  module _ (ld : ∀ {b} (v : Lit b) (fs : FlatMachine.FlatState {Mach})
-                 → FlatMachine.flat-exec-instr {Mach} (ldConst v) XT.TP.image fs
-                   ≡ record fs { floc = record (FlatMachine.FlatState.floc fs) { regs = writeReg (LocState.regs (FlatMachine.FlatState.floc fs)) Output (wordOf (lit v)) }
-                               ; fpc = suc (FlatMachine.FlatState.fpc fs) }) where
+  module _ (Lw : Lowered {Mach} ds f₀ Wι []) where
     open FlatEventTrace {Mach} using (flat-events; flat-ctrls)
+    module G = Gen ds f₀ Lw (Linked.o-uncut ds f₀ wordOf w-int w-float decl)
 
-    -- ★★ THE FLAT THEOREM AT MASTER'S MEANING, for the compiled program
-    flat-ir : ∀ k → Σ ℕ λ N → (flat-events (suc N) XT.TP.image XT.TP.start-fs ≡ (proj₁ (obsᴹ k) , endAp (proj₂ (obsᴹ k))))
-                                     × (endAp (proj₂ (obsᴹ k)) ≡ nothing → k ≤ flat-ctrls (suc N) XT.TP.image XT.TP.start-fs)
-    flat-ir k = case XT.flat-ir ld BF.sd k of λ where
-      (N , e , c) → N , trans e (cong (λ r → (proj₁ r , endAp (proj₂ r))) (obs-eq k))
-                      , λ z → c (trans (cong (λ r → endAp (proj₂ r)) (obs-eq k)) z)
+    -- ★★ THE FLAT THEOREM AT MASTER'S MEANING, of the lowering's image from its start
+    flat-ir : ∀ k → Σ ℕ λ N → (flat-events (suc N) (Lowered.image Lw) (Lowered.start-fs Lw) ≡ (proj₁ (obsᴹ k) , endAp (proj₂ (obsᴹ k))))
+                             × (endAp (proj₂ (obsᴹ k)) ≡ nothing → k ≤ flat-ctrls (suc N) (Lowered.image Lw) (Lowered.start-fs Lw))
+    flat-ir k = case G.flat-top k of λ where
+      (N , e , c) → N , trans e (cong (λ r → (proj₁ r , endAp (proj₂ r))) (o-bridge k))
+                      , λ z → c (trans (cong (λ r → endAp (proj₂ r)) (o-bridge k)) z)
 
-    flat-sound : FlatStepsAPI.Sound {Mach} XT.TP.image XT.TP.start-fs
-    flat-sound = XT.flat-sound ld BF.sd
+    -- ★ the machine never faults
+    flat-sound : FlatStepsAPI.Sound {Mach} (Lowered.image Lw) (Lowered.start-fs Lw)
+    flat-sound = G.o-sound
+

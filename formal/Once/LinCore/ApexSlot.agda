@@ -83,11 +83,16 @@ module At (o : CanonicalName) {B : Backend} (A : ArchSim o B) (tbl : List IRFun)
   module IG = Once.LinCore.ImageGuard.G.Img (fs-numerics FS) (fs-ffi FS) bw {FS} IT.ds IT.f₀ ML.ldConst ML.ld-nl
   module IS = Once.LinCore.ImageSyms.Img (fs-numerics FS) (fs-ffi FS) bw o IT.ds IT.f₀ ML.ldConst (ld-is {FS}) IT.canon {FS}
 
+  -- ★ the flat theorem through the lowering-independent route (`FlatTop.ExprApexL`), at the slot
+  -- lowering's `Lowered` (`FlatTop.Top.Lw`)
+  module XL = Once.LinCore.FlatTop.ExprApexL FS bw tbl ir bf ML.wordOf ML.w-int ML.w-float
+  Lw = IT.XT.TP.Lw (λ v → ML.ld v image) XL.decl
+
   slot : ApexImage A tbl ir bf
   slot = record
     { budget = IA.em-budget ; tail = IA.tail ; image-eq = refl
-    ; flat-sound = IT.flat-sound (λ v → ML.ld v image)
-    ; flat-ir    = IT.flat-ir (λ v → ML.ld v image)
+    ; flat-sound = XL.flat-sound Lw
+    ; flat-ir    = XL.flat-ir Lw
     ; emitted = record
         { em-budget = IA.em-budget ; em-zero = IAF.em-zero ; em-start = IAF.em-start
         ; em-image = IA.em-image ; em-alloc = IA.em-alloc

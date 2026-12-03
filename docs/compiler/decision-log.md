@@ -26808,3 +26808,22 @@ the invariants of the slot image (`sym-inv`; `toRef` maps `ImageAll.Ok.Ref`, sta
 The register lowering proves the six invariants of its image — which its own `image-wf` needs anyway — and gets
 every file mode's symbols and the expansion's facts for free (VEmit's labels are `jl`-shaped, its entries
 `nameOf`/`tl`, D534).
+
+**D536 (2026-12-03, unattended under keep-going, for review): RT STEP 1 — THE REGISTER PATH'S LAYERS STATED,
+THEIR JOINT PROVED; THE FLAT THEOREM FROM ANY `Lowered`.** (1) `FlatTop.ExprApexL tbl ir bf wordOf …`: a bridged
+program and *any* `Lowered` of its core give `ApexImage`'s two flat fields (`flat-ir`: `Gen.flat-top` with the
+linked program's `o-uncut` — `FlatTop.Linked`, factored out of `Top` — and the bridge's meaning master's;
+`flat-sound = Gen.o-sound`). `ApexSlot` gets its flat fields through it at the slot lowering's `Top.Lw`; the
+slot-only chains (`IRTop`, `ExprTop`/`ExprApex`'s `flat-ir`/`flat-sound`/`obs-eq`, `Top.flat-top`/`o-sound`) are
+removed — nothing else used them. (2) `LayerSim` states the register lowering's two layers as records and proves
+their joint: `VLowered ds f W σ₀` is `Lowered`'s `ends`/`from-startC` one layer up, on the VCode machine
+(`VCode.Machine.stepsS`; control steps counted by `vctrls`: a jump, branch, call, return or leave is one) — R2b's
+obligation, VLower's simulation; `EmitSim P v₀ image fs₀` says every `N` VCode steps are a flat run of the image
+(`suc M` steps: the image's `c-start` precedes the VCode start) to the same observables (`halted`, `ending`,
+`ev-log`) with no fewer control steps — R3b+R4's (the colouring's validity, each instruction's code).
+`lowered-of V E : Lowered` is proved, so the two contracts are exactly what the apex needs, and RT's remaining
+work is their proofs plus the image facts (`ApexImage`'s other fields, by D534/D535 shape-level). Choice for
+review: `EmitSim` compares only the observables, not a state relation — the relation (names ↔ slots/registers,
+the VCode stack ↔ the flat frames) is the proof's own invariant, not part of the contract. (3) The host enters
+the program at `_start` on its own region (no C caller), so the `Gp` registers (x86-64 r13/r14, callee-saved in
+SysV) need no save at entry or exit.
