@@ -207,3 +207,5 @@ import Once.LinCore.VLower
 import Once.LinCore.VAlloc
 -- RT (D536): the layers' contracts (`VLowered`, `EmitSim`) and their joint into `Lowered`
 import Once.LinCore.LayerSim
+-- R4 (D540): the emission's simulation from a step simulation (`EmitStep.emitSim`)
+import Once.LinCore.EmitStep

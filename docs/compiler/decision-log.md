@@ -26863,3 +26863,18 @@ an independent liveness — the soundness lemma `EmitSim` needs (the walk over-a
 reads; names apart in the edges never share a location) is about those two structural functions, and never about
 the greedy colouring or the iteration. Measured: the `--vcode` bench is unchanged against D537 (to perf-counter noise,
 ≤ 0.0004 %), so the checker accepted every allocation in the suite.
+
+**D540 (2026-12-03, unattended under keep-going, for review): R4's SHAPE — `EmitSim` FROM A STEP SIMULATION; A
+NAME DEFINED BEFORE ITS USE, CHECKED.** (1) `EmitStep.StepSim P v₀ image fs₀`: a relation `R` between VCode and
+flat states, holding after the image's first (start) step, giving equal observables, kept by every VCode step
+through a flat run (possibly empty) with no fewer control steps; `emitSim : StepSim → EmitSim`, proved by
+induction on the run. R4 is now the relation and the step per instruction. (2) A mismatch found by stating the
+relation: the VCode machine faults on an undefined name (`use`, `gets`), the flat machine reads whatever the
+name's location holds — their observables differ, so `EmitSim` holds only for code that defines every name
+before using it on every path. `VCheck.definedF` checks it, with the liveness's live-in sets as the claim at each
+block's head (no new iteration): every use defined, every jump defining its target's live-in names but its
+parameters. It is part of `checkF` (so a checked function is one the step relation can hold on); measured, every
+function of `bench/cata` passes (the `--vcode` counts unchanged). Open for review: the obligation that VLower's
+output always passes — a VLower lemma (R2b: it defines before use by construction) or a per-program choice at R5
+(`Chosen` takes the register image where every function checks, the slot image otherwise). Recommended: the
+lemma; the choice is the fallback if the lemma is costly.

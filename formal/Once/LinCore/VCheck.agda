@@ -36,9 +36,9 @@ open import Once.Spec.Numerics using (TargetNum)
 
 module Once.LinCore.VCheck (fmt : TargetNum) where
 
-open import Once.LinCore.VCode fmt using (VFun; module VFun; VBlock; module VBlock)
+open import Once.LinCore.VCode fmt using (VFun; module VFun; VBlock; module VBlock; VCode; _⨾_; jmp; brt; ret; leave)
 open import Once.LinCore.VAlloc fmt
-  using (memN; Edges; module Walk; lookupL; paramsOf; livesF; graphOf; module Graph; allocF)
+  using (memN; unionN; minusN; useI; defI; Edges; module Walk; lookupL; paramsOf; livesF; graphOf; module Graph; allocF)
 
 -- `xs ⊆ ys`
 subN : List ℕ → List ℕ → Bool
@@ -53,6 +53,30 @@ fixB LI P l (b ∷ bs) = subN (proj₁ (Walk.walk LI P (VBlock.body b))) (LI l) 
 apart : (ℕ → ℕ) → Edges → Bool
 apart col es = all (λ e → not (col (proj₁ e) ≡ᵇ col (proj₂ e))) es
 
+-- ★ D540: EVERY NAME DEFINED BEFORE IT IS USED, on every path (the VCode machine faults on an
+-- undefined name, the flat machine reads whatever its location holds: `EmitSim` needs them never
+-- to differ). The claim at a block's head is the liveness's (its parameters and live-in names);
+-- checked: every use is defined, every jump has its target's live-in names (but its parameters).
+module Defd (LI P : ℕ → List ℕ) where
+  jumpD : List ℕ → ℕ → List ℕ → Bool
+  jumpD D l as = subN as D ∧ subN (minusN (LI l) (P l)) D
+
+  codeD : List ℕ → VCode ℕ → Bool
+  codeD D (i ⨾ c)             = subN (useI i) D ∧ codeD (unionN (defI i) D) c
+  codeD D (jmp l as)          = jumpD D l as
+  codeD D (brt t l₀ a₀ l₁ a₁) = memN t D ∧ jumpD D l₀ a₀ ∧ jumpD D l₁ a₁
+  codeD D (ret xs)            = subN xs D
+  codeD D leave               = true
+
+  blocksD : ℕ → List (VBlock ℕ) → Bool
+  blocksD l []       = true
+  blocksD l (b ∷ bs) = codeD (unionN (VBlock.params b) (LI l)) (VBlock.body b) ∧ blocksD (suc l) bs
+
+definedF : VFun ℕ → Bool
+definedF f =
+  let bs = VFun.blocks f ; LI = lookupL (livesF f) ; P = paramsOf bs
+  in Defd.codeD LI P (VFun.params f) (VFun.entry f) ∧ Defd.blocksD LI P 0 bs
+
 -- ★ THE CHECK: a function's allocation `col` (of `m` colours) on a target with `k` registers
 checkF : ℕ → VFun ℕ → (ℕ → ℕ) → ℕ → Bool
 checkF k f col m =
@@ -61,6 +85,7 @@ checkF k f col m =
      ∧ apart col (Graph.confl g)
      ∧ all (λ n → k ≤ᵇ col n) (Graph.cross g)
      ∧ all (λ n → col n <ᵇ m) (Graph.names g)
+     ∧ definedF f
 
 -- the fallback: each name its own location, past the registers
 maxN : List ℕ → ℕ
