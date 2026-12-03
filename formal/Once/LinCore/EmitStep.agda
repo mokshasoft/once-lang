@@ -35,15 +35,15 @@ import Data.Nat
 
 module Once.LinCore.EmitStep (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
-open import Once.LinCore.VCode fmt using (module Machine)
+open import Once.LinCore.VCode fmt using (VFun; module Machine)
 open import Once.LinCore.LayerSim fmt ans bw using (locOf; Obs; vctrl; vctrls; EmitSim)
 
-module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) where
+module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) where
   open FlatMachine {FS} using (FlatState; module FlatState)
   open FlatState using (floc)
   open FlatStepsAPI {FS} using (FlatSteps; FlatSteps-++; [])
   open FlatEventTrace {FS} using (chain-ctrls; chain-ctrls-++; ctrls-≤ʳ)
-  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst using (VProg; VState; stepS; stepsS)
+  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VProg; VState; stepS; stepsS)
 
   -- ★ a step simulation of program `P` from `v₀` by `image` from `fs₀`
   record StepSim (P : VProg) (v₀ : VState) (image : AbstractTrace) (fs₀ : FlatState) : Set₁ where
@@ -56,17 +56,17 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) w
       first : FlatSteps image 1 fs₀ fs₁
       init  : R v₀ fs₁
       -- related states show the same
-      obs  : ∀ {σ fs} → R σ fs → Obs ldConst (floc fs) ≡ Obs ldConst (locOf ldConst σ)
+      obs  : ∀ {σ fs} → R σ fs → Obs ldConst fr (floc fs) ≡ Obs ldConst fr (locOf ldConst fr σ)
       -- ★ a VCode step: a flat run keeping the relation, with no fewer control steps
       step : ∀ {σ fs} → R σ fs → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
-             → R (stepS P σ) fs′ × vctrl ldConst σ ≤ chain-ctrls ch
+             → R (stepS P σ) fs′ × vctrl ldConst fr σ ≤ chain-ctrls ch
 
   module _ {P : VProg} {v₀ : VState} {image : AbstractTrace} {fs₀ : FlatState} (S : StepSim P v₀ image fs₀) where
     open StepSim S using (R; fs₁; first; init; obs; step)
 
     -- `N` VCode steps from related states: a flat run to related states, with no fewer control steps
     run : ∀ N {σ fs} → R σ fs → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
-          → R (stepsS P N σ) fs′ × vctrls ldConst P N σ ≤ chain-ctrls ch
+          → R (stepsS P N σ) fs′ × vctrls ldConst fr P N σ ≤ chain-ctrls ch
     run zero    r = 0 , _ , [] , r , z≤n
     run (suc N) r =
       let (M₁ , fs₂ , ch₁ , r₁ , c₁) = step r
@@ -75,7 +75,7 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) w
          , subst (_ ≤_) (sym (chain-ctrls-++ ch₁ ch₂)) (+-mono-≤ c₁ c₂)
 
     -- ★★ the emission's simulation, of its step simulation
-    emitSim : EmitSim ldConst P v₀ image fs₀
+    emitSim : EmitSim ldConst fr P v₀ image fs₀
     emitSim = record
       { start-ending = StepSim.start-ending S ; start-log = StepSim.start-log S
       ; match = λ N →

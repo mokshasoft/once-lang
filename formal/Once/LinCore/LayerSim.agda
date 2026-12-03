@@ -20,6 +20,11 @@
 --
 -- `lowered-of` composes them into `Lowered`: the joint, proved here, so the
 -- layers' contracts are exactly what the apex needs.
+--
+-- Both layers are at one frame sizing `fr` (D541): the emission's (`VEmit`'s
+-- layout: buffer, save slot, a slot per colour). R2b states `VLowered` for
+-- every `fr` with `VFun.frame f ≤ fr f` (the VCode machine only gates frames;
+-- no event shows a frame's size), so it never depends on the allocation.
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -51,14 +56,15 @@ open import Once.LinCore.ImageSim fmt ans bw using (StepsI; loops)
 open import Once.LinCore.Total fmt ans bw using (World; module World; WTr)
 open import Once.LinCore.StepOp fmt ans bw using (evsOf)
 open import Once.LinCore.Lowered fmt ans bw using (Final; f-end; f-halt; mainᴵ; EndLeft; Lowered)
-open import Once.LinCore.VCode fmt using (VCode; _⨾_; jmp; brt; ret; leave; vcall; vcallc; module Machine; module Step)
+open import Once.LinCore.VCode fmt using (VFun; VCode; _⨾_; jmp; brt; ret; leave; vcall; vcallc; module Machine; module Step)
 
-module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) where
+-- (D541: `fr` the functions' frame sizes the VCode machine runs at)
+module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) where
   open FlatMachine {FS} using (FlatState; module FlatState)
   open FlatState using (floc)
   open FlatStepsAPI {FS} using (FlatSteps)
   open FlatEventTrace {FS} using (chain-ctrls)
-  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst using (VProg; VState; module VState; stepS; stepsS)
+  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VProg; VState; module VState; stepS; stepsS)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (module Mem)
 
   ----------------------------------------------------------------------

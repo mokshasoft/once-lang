@@ -258,8 +258,11 @@ module Step {FS : FrameSemantics} {N : Set} (_≟_ : DecidableEquality N)
 -- under the flat machine's return gate (the reservation in force).
 ------------------------------------------------------------------------
 
+-- D541: `fr` each function's frame size. The machine is frame-polymorphic: a lowering states its
+-- runs for every `fr` at least `VFun.frame` (frames are gated, never observed); the emission's
+-- simulation takes its own layout's sizes (`VEmit.Emit.frOf`)
 module Machine {FS : FrameSemantics} {N : Set} (_≟_ : DecidableEquality N)
-               (ldConst : ∀ {b} → Lit b → AbstractInstr) where
+               (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun N → ℕ) where
   open Step {FS} {N} _≟_ ldConst
   open FlatMachine {FS} using (enter-call; grow-frame; leave-frame; tag-test)
   open MemOps {FS} using (clear-frame)
@@ -320,7 +323,7 @@ module Machine {FS : FrameSemantics} {N : Set} (_≟_ : DecidableEquality N)
   callS : VState → Maybe (VFun N) → List W → VCode N → List N → VState
   callS σ nothing  ws c rs = faultS σ
   callS σ (just f) ws c rs =
-    vstate (VFun.frame f) (VFun.blocks f) (VFun.entry f) (sets ∅ (VFun.params f) ws) (enterM (VFun.frame f) (VState.vmem σ))
+    vstate (fr f) (VFun.blocks f) (VFun.entry f) (sets ∅ (VFun.params f) ws) (enterM (fr f) (VState.vmem σ))
            (susp (VState.frame σ) (VState.blocks σ) (VState.env σ) c rs ∷ VState.stack σ)
 
   -- a jump: the block's parameters bound to the arguments' words (read first: a parallel move)

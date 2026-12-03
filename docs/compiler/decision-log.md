@@ -26878,3 +26878,14 @@ function of `bench/cata` passes (the `--vcode` counts unchanged). Open for revie
 output always passes — a VLower lemma (R2b: it defines before use by construction) or a per-program choice at R5
 (`Chosen` takes the register image where every function checks, the slot image otherwise). Recommended: the
 lemma; the choice is the fallback if the lemma is costly.
+
+**D541 (2026-12-03, unattended under keep-going, for review): THE VCODE MACHINE IS FRAME-POLYMORPHIC.** Spiking
+R4's relation component (a) (allocators equal) found: the flat call plus the callee's `c-entry` reproduce
+`enterM` exactly (`enter-call`; the reservation cleared and grown, `do-thunk`), and `ret`'s gate is `leaveM`'s —
+but at different sizes: the VCode machine entered `VFun.frame f` (VLower's: the largest sigop buffer), the
+emission reserves `frOf f` (buffer, save slot, a slot per colour). So `VCode.Machine` takes the sizing
+`fr : VFun N → ℕ` (`callS` enters `fr f`); `LayerSim`/`EmitStep` are stated at one `fr`; R2b states `VLowered`
+for every `fr ≥ VFun.frame` (frames are only gated — a larger frame passes every gate the smaller does — and
+no event shows a frame's size or a stack address: sigops decode values), so VLower's proof never sees the
+allocation; `EmitSim` is at the emission's `frOf`. Alternative rejected: an "enlarging frames preserves runs"
+lemma after the fact — the same argument, done later and once more.
