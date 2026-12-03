@@ -12,8 +12,8 @@
 -- a location number, a move's two sides the same one where they may share
 -- (a copy `vmov`, a jump's argument and the parameter it binds) — so such a
 -- move costs nothing. A target with `k` registers puts colours `< k` in
--- registers and the rest in slots (R4); the experimental `--vcode` puts
--- every colour in a slot (D525).
+-- registers and the rest in slots (R4, D537: `--vcode`); a name live across
+-- a call is never given a colour `< k` (a callee writes the registers).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -21,7 +21,7 @@
 open import Data.Nat using (ℕ; zero; suc; _+_; _⊔_; _≡ᵇ_)
 open import Data.Bool using (Bool; true; false; not; if_then_else_; _∧_)
 open import Data.Bool.ListAction using (any)
-open import Data.List using (List; []; _∷_; _++_; length; filterᵇ; foldr; map; concatMap)
+open import Data.List using (List; []; _∷_; _++_; length; filterᵇ; foldr; map; concatMap; upTo)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Data.Maybe using (Maybe; just; nothing; maybe′)
 open import Once.Spec.Numerics using (TargetNum)
@@ -107,6 +107,21 @@ module Walk (LI : ℕ → List ℕ) (P : ℕ → List ℕ) where
   walk (ret xs)            = xs , []
   walk leave               = [] , []
 
+  -- ★ D537: the names live across a call (live after it, not its results). The register file is
+  -- global and a callee writes it (D534 (3)), so these stay out of registers
+  cross : VCode ℕ → List ℕ
+  cross (i ⨾ c) = unionN (atCall i (proj₁ (walk c))) (cross c)
+    where
+      atCall : VIns ℕ → List ℕ → List ℕ
+      atCall (vcall f as rs)    out = minusN out rs
+      atCall (vcallc x w as rs) out = minusN out rs
+      {-# CATCHALL #-}
+      atCall j                  out = []
+  cross (jmp l as)          = []
+  cross (brt t l₀ a₀ l₁ a₁) = []
+  cross (ret xs)            = []
+  cross leave               = []
+
 -- a block by index
 blockAt : List (VBlock ℕ) → ℕ → Maybe (VBlock ℕ)
 blockAt []       l       = nothing
@@ -163,6 +178,7 @@ record Graph : Set where
     names : List ℕ
     confl : Edges
     moves : Edges
+    cross : List ℕ     -- D537: live across a call
 
 -- the blocks' conflicts (a block's parameters with what is live at its head), moves, names
 blkG : (ℕ → List ℕ) → (ℕ → List ℕ) → ℕ → List (VBlock ℕ) → Edges × Edges × List ℕ
@@ -183,6 +199,7 @@ graphOf f =
   in graph (unionN (VFun.params f) (unionN (namesC (VFun.entry f)) (proj₂ (proj₂ rb))))
            (pairs (VFun.params f) (proj₁ wE) ++ pairs (VFun.params f) (VFun.params f) ++ proj₂ wE ++ proj₁ rb)
            (movesC P (VFun.entry f) ++ proj₁ (proj₂ rb))
+           (foldr (λ b acc → unionN (Walk.cross LI P (VBlock.body b)) acc) (Walk.cross LI P (VFun.entry f)) bs)
 
 ------------------------------------------------------------------------
 -- ★ THE COLOURING: greedy in the names' order, a move's partner's colour first
@@ -214,14 +231,17 @@ pick : List ℕ → List ℕ → ℕ
 pick forb []       = leastFree forb
 pick forb (c ∷ cs) = if memN c forb then pick forb cs else c
 
-colourAll : Graph → List ℕ → Col → Col
-colourAll g []       cs = cs
-colourAll g (n ∷ ns) cs =
-  let forb = colours cs (ends (Graph.confl g) n) ; pref = colours cs (ends (Graph.moves g) n)
-  in colourAll g ns ((n , pick forb pref) ∷ cs)
+-- (D537: a name live across a call is not given a register's colour, `< k`)
+colourAll : ℕ → Graph → List ℕ → Col → Col
+colourAll k g []       cs = cs
+colourAll k g (n ∷ ns) cs =
+  let forb = colours cs (ends (Graph.confl g) n) ++ (if memN n (Graph.cross g) then upTo k else [])
+      pref = colours cs (ends (Graph.moves g) n)
+  in colourAll k g ns ((n , pick forb pref) ∷ cs)
 
--- ★ a function's allocation: each name's location number, and how many there are
-allocF : VFun ℕ → (ℕ → ℕ) × ℕ
-allocF f =
-  let g = graphOf f ; cs = colourAll g (Graph.names g) []
+-- ★ a function's allocation on a target with `k` registers: each name's location number (`< k` a
+-- register), and how many there are
+allocF : ℕ → VFun ℕ → (ℕ → ℕ) × ℕ
+allocF k f =
+  let g = graphOf f ; cs = colourAll k g (Graph.names g) []
   in (λ n → maybe′ (λ c → c) 0 (colOf cs n)) , foldr (λ p m → suc (proj₂ p) ⊔ m) 0 cs

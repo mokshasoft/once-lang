@@ -131,15 +131,15 @@ assemblyCoreᵘ : Bool → Alloc → Bool → Arch → Resolved → String ⊎ S
 assemblyCoreᵘ doOpt a inl arch mod = printResult arch (coreAfterᵘ arch a inl mod (checkModule Heap doOpt arch mod))
 
 -- ★ D524, EXPERIMENTAL: `--vcode` — the same pipeline, the image through the register lowering's
--- first stage (`ExprImage.fileAtᵛ`: plumbing as renaming, every name in a slot). OUTSIDE the proof
+-- first stage (`ExprImage.fileAtᵛ`: plumbing as renaming; D537: colours `< arch-gp` in registers). OUTSIDE the proof
 -- (plan 0.159 R2): for running the corpus and the benchmarks through it before `VLowerSim`.
-fileOfᵛ : (B : Backend) (a : Alloc) (inl : Bool) (fmt : TargetNum) → List CompiledSrc → ∀ {T : Type} → T <: EffUU → Backend.File B
-fileOfᵛ B a inl fmt srcs pm =
-  Once.LinCore.ExprImage.fileAtᵛ fmt B a inl (Once.LinCore.ExprBuild.srcOrder fmt srcs []) pm
-    (image-externs (Once.LinCore.ExprImage.imageAtV fmt (Once.LinCore.ExprBuild.srcOrder fmt srcs []) pm))
+fileOfᵛ : (B : Backend) (a : Alloc) (inl : Bool) (fmt : TargetNum) → ℕ → List CompiledSrc → ∀ {T : Type} → T <: EffUU → Backend.File B
+fileOfᵛ B a inl fmt k srcs pm =
+  Once.LinCore.ExprImage.fileAtᵛ fmt B a inl k (Once.LinCore.ExprBuild.srcOrder fmt srcs []) pm
+    (image-externs (Once.LinCore.ExprImage.imageAtV fmt k (Once.LinCore.ExprBuild.srcOrder fmt srcs []) pm))
 
 mainAtᵛ : (arch : Arch) → Alloc → Bool → List CompiledSrc → Maybe (Σ Type (λ T → T <: EffUU)) → String ⊎ FileOf arch
-mainAtᵛ arch a inl srcs (just (T , pm)) = inj₂ (toFileOf arch (fileOfᵛ (backend arch) a inl (arch-numerics arch) srcs pm))
+mainAtᵛ arch a inl srcs (just (T , pm)) = inj₂ (toFileOf arch (fileOfᵛ (backend arch) a inl (arch-numerics arch) (arch-gp arch) srcs pm))
 mainAtᵛ arch a inl srcs nothing         = inj₁ "internal error: the sources have no main the program has"
 
 srcsAtᵛ : (arch : Arch) → Alloc → Bool → String ⊎ List CompiledSrc → String ⊎ FileOf arch

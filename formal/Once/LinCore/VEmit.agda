@@ -2,23 +2,24 @@
 -- Copyright (C) 2025-2026 Jonas Claesson
 
 ------------------------------------------------------------------------
--- Once.LinCore.VEmit — plan 0.159 R2/R4 (D524), EXPERIMENTAL: `VCode ℕ` on
--- the flat ISA as it is, every name in a frame slot of its own (the
--- allocator's fallback, D524 (3)). OUTSIDE THE PROOF (`--vcode`, as
--- `--unchecked`): it is here to run the register lowering's first stage on
--- the corpus and the benchmarks before its proof; R3/R4 replace it.
+-- Once.LinCore.VEmit — plan 0.159 R2/R4 (D524, D537), EXPERIMENTAL: `VCode ℕ`
+-- on the flat ISA, each name at its colour's location (`VAlloc.allocF k`): a
+-- colour `< k` the register `Gp` of it (the arch's `arch-gp`; a name live
+-- across a call never has one), the others a frame slot each. OUTSIDE THE
+-- PROOF (`--vcode`, as `--unchecked`): it runs the register lowering on the
+-- corpus and the benchmarks before its proof (`LayerSim.EmitSim`, R4).
 --
 -- A function's frame: the buffer (slots 0…: a sigop's argument and answer,
 -- a call's arguments and results, a jump's parallel move), the area save
--- slot, then a slot per name. A call passes, in `Input1`, the caller's
+-- slot, then a slot per colour. A call passes, in `Input1`, the caller's
 -- buffer, which holds the arguments and receives the results; a jump moves
 -- its arguments through the buffer (a parallel move).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _⊔_; _≡ᵇ_)
-open import Data.Bool using (if_then_else_)
+open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _⊔_; _≡ᵇ_; _<ᵇ_)
+open import Data.Bool using (Bool; if_then_else_; _∧_)
 open import Data.List using (List; []; _∷_; _++_; length)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Once.Spec.Numerics using (TargetNum)
@@ -30,7 +31,8 @@ open import Once.CCC.Machine.SMCore
   using ( AbstractInstr; AbstractTrace; instr-ctrl; c-label; c-jmp; c-branch-tag-zero; c-entry; c-ret; c-call-fn
         ; c-start; c-leave; load-from-slot; store-at-slot; lea-slot; restore-input; mov-to-input; mov-to-output; load-at; store-at
         ; addr-at; instr-alloc-heap; instr-free-heap; instr-load-tag-lit; instr-load-code-addr; instr-save-closure-reg
-        ; instr-call-closure; instr-sigop; instr-reg-op; out-nz; start-stack-words )
+        ; instr-call-closure; instr-sigop; instr-reg-op; out-nz; start-stack-words
+        ; AbstractReg; Gp; Input1; Output; Src; s-reg; s-word; s-addr-at; s-tag; s-code; p-slot; p-at; instr-load; instr-store )
 open import Once.LinCore.Flat using (Lit)
 
 module Once.LinCore.VEmit (fmt : TargetNum) where
@@ -39,7 +41,8 @@ open import Once.LinCore.Core fmt using (Sig; module Sig)
 open import Once.LinCore.VCode fmt
 open import Once.LinCore.VAlloc fmt using (allocF)
 
-module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) where
+-- `k`: the target's registers (`Target.Arch.arch-gp`; D537: colours `< k` in `Gp`, 0 every name in a slot)
+module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) where
 
   -- what a base's words are to a sigop (`VCode.Step.kind`)
   data Kind : Set where
@@ -109,22 +112,55 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) where
     sl : ℕ → ℕ
     sl n = suc (B + col n)
 
+    -- ★ D537: a colour `< k` is a register, `Gp` of it
+    inReg : ℕ → Bool
+    inReg n = col n <ᵇ k
+
+    gp : ℕ → AbstractReg
+    gp n = Gp (col n)
+
+    -- a name's location, as a number (registers first, then slots): equal iff the same location
+    locN : ℕ → ℕ
+    locN n = if inReg n then col n else k + sl n
+
+    -- a name's word into a role register; a role register's word into a name
+    get : AbstractReg → ℕ → AbstractInstr
+    get r n = if inReg n then instr-load (s-reg (gp n)) r else instr-load (s-word (p-slot (sl n))) r
+
+    put : ℕ → AbstractTrace
+    put n = if inReg n then instr-load (s-reg Output) (gp n) ∷ [] else store-at-slot (sl n) ∷ []
+
+    -- a source's word into a name (into its register directly)
+    into : ℕ → Src → AbstractTrace
+    into n s = if inReg n then instr-load s (gp n) ∷ [] else instr-load s Output ∷ store-at-slot (sl n) ∷ []
+
+    -- a name's word into a slot; a slot's word into a name
+    toSlot : ℕ → ℕ → AbstractTrace
+    toSlot n j = if inReg n then instr-store (gp n) (p-slot j) ∷ [] else load-from-slot (sl n) ∷ store-at-slot j ∷ []
+
+    fromSlot : ℕ → ℕ → AbstractTrace
+    fromSlot j n = into n (s-word (p-slot j))
+
+    -- a name's word, as a pointer base: its register, or `Input1` loaded from its slot
+    base : ℕ → AbstractTrace × AbstractReg
+    base n = if inReg n then [] , gp n else restore-input (sl n) ∷ [] , Input1
+
     -- a block's label, a branch stub's
     lab : ℕ → LabelId
     lab l = mkLabelId owner [] (suc l)
 
     -- names into the buffer from slot `k`; the buffer into names
     toBuf : ℕ → List ℕ → AbstractTrace
-    toBuf k []       = []
-    toBuf k (n ∷ ns) = load-from-slot (sl n) ∷ store-at-slot k ∷ toBuf (suc k) ns
+    toBuf j []       = []
+    toBuf j (n ∷ ns) = toSlot n j ++ toBuf (suc j) ns
 
     fromBuf : ℕ → List ℕ → AbstractTrace
-    fromBuf k []       = []
-    fromBuf k (n ∷ ns) = load-from-slot k ∷ store-at-slot (sl n) ∷ fromBuf (suc k) ns
+    fromBuf j []       = []
+    fromBuf j (n ∷ ns) = fromSlot j n ++ fromBuf (suc j) ns
 
-    -- the argument/parameter pairs whose slots differ
+    -- the argument/parameter pairs whose locations differ
     differ : List ℕ → List ℕ → List ℕ × List ℕ
-    differ (a ∷ as) (p ∷ ps) = let r = differ as ps in if sl a ≡ᵇ sl p then r else (a ∷ proj₁ r , p ∷ proj₂ r)
+    differ (a ∷ as) (p ∷ ps) = let r = differ as ps in if locN a ≡ᵇ locN p then r else (a ∷ proj₁ r , p ∷ proj₂ r)
     differ []       ps       = [] , []
     differ (a ∷ as) []       = [] , []
 
@@ -135,7 +171,7 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) where
 
     -- the sigop's code (`VCode.Step.opRun`)
     argC : Kind → List ℕ → AbstractTrace
-    argC k-reg  (a ∷ _) = restore-input (sl a) ∷ []
+    argC k-reg  (a ∷ _) = get Input1 a ∷ []
     argC k-reg  []      = lea-slot 0 ∷ mov-to-input ∷ []
     argC k-mem  as      = lea-slot 0 ∷ mov-to-input ∷ []
     argC k-none as      = lea-slot 0 ∷ mov-to-input ∷ []
@@ -146,7 +182,7 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) where
     ansC k-none a = []
 
     outC : Kind → ℕ → List ℕ → AbstractTrace
-    outC k-reg  a (r ∷ _) = store-at-slot (sl r) ∷ []
+    outC k-reg  a (r ∷ _) = put r
     outC k-reg  a []      = []
     outC k-mem  a rs      = fromBuf a rs
     outC k-none a rs      = []
@@ -156,23 +192,27 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) where
     callArea as = toBuf 0 as ++ lea-slot 0 ∷ mov-to-input ∷ []
 
     insC : VIns ℕ → AbstractTrace
-    insC (vmov d s)     = if sl s ≡ᵇ sl d then [] else load-from-slot (sl s) ∷ store-at-slot (sl d) ∷ []
-    insC (vld d p k)    = restore-input (sl p) ∷ load-at k ∷ store-at-slot (sl d) ∷ []
-    insC (vst p k s)    = restore-input (sl p) ∷ load-from-slot (sl s) ∷ store-at k ∷ []
-    insC (vaddr d p k)  = restore-input (sl p) ∷ addr-at k ∷ store-at-slot (sl d) ∷ []
-    insC (valloc d k)   = instr-alloc-heap k ∷ store-at-slot (sl d) ∷ []
-    insC (vfree p k)    = restore-input (sl p) ∷ instr-free-heap k ∷ []
-    insC (vlit d v)     = ldConst v ∷ store-at-slot (sl d) ∷ []
-    insC (vtag d t)     = instr-load-tag-lit t ∷ store-at-slot (sl d) ∷ []
-    insC (vcode d ℓ)    = instr-load-code-addr ℓ ∷ store-at-slot (sl d) ∷ []
+    insC (vmov d s)     = if locN s ≡ᵇ locN d then [] else
+                            (if inReg s then (if inReg d then instr-load (s-reg (gp s)) (gp d) ∷ [] else instr-store (gp s) (p-slot (sl d)) ∷ [])
+                             else into d (s-word (p-slot (sl s))))
+    insC (vld d p j)    = let b = base p in proj₁ b ++ into d (s-word (p-at (proj₂ b) j))
+    insC (vst p j s)    = let b = base p in
+                          proj₁ b ++ (if inReg s then instr-store (gp s) (p-at (proj₂ b) j) ∷ []
+                                      else load-from-slot (sl s) ∷ instr-store Output (p-at (proj₂ b) j) ∷ [])
+    insC (vaddr d p j)  = let b = base p in proj₁ b ++ into d (s-addr-at (proj₂ b) j)
+    insC (valloc d j)   = instr-alloc-heap j ∷ put d
+    insC (vfree p j)    = get Input1 p ∷ instr-free-heap j ∷ []
+    insC (vlit d v)     = ldConst v ∷ put d
+    insC (vtag d t)     = into d (s-tag t)
+    insC (vcode d ℓ)    = into d (s-code ℓ)
     insC (vop s as rs)  =
       let kA = kind (SigOpInfo.baseA (Sig.info s)) ; kB = kind (SigOpInfo.conB (Sig.info s)) ; a = length as
       in toBuf 0 as ++ argC kA as ++ ansC kB a ++ instr-sigop (Sig.info s) ∷ outC kB a rs
-    insC (vnz d s)      = load-from-slot (sl s) ∷ instr-reg-op out-nz ∷ store-at-slot (sl d) ∷ []
+    insC (vnz d s)      = get Output s ∷ instr-reg-op out-nz ∷ put d
     insC (vcall f as rs) = callArea as ++ instr-ctrl (c-call-fn f) ∷ fromBuf 0 rs
     -- (the closure register the address of the code word before it: the call goes through `+1`)
     insC (vcallc c w as rs) =
-      restore-input (sl c) ∷ addr-at (w ∸ 1) ∷ mov-to-input ∷ instr-save-closure-reg
+      get Input1 c ∷ addr-at (w ∸ 1) ∷ mov-to-input ∷ instr-save-closure-reg
       ∷ callArea as ++ instr-call-closure ∷ fromBuf 0 rs
 
     -- ★ a code; `ps` the blocks' parameters, `m` the next stub label (past the blocks')
@@ -180,14 +220,17 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) where
     codeC ps m (i ⨾ c) = let r = codeC ps m c in insC i ++ proj₁ r , proj₂ r
     codeC ps m (jmp l as) = jumpTo ps l as , m
     codeC ps m (brt t l₀ a₀ l₁ a₁) =
-      lea-slot (sl t) ∷ mov-to-input ∷ instr-ctrl (c-branch-tag-zero (lab m))
+      -- (the branch reads the word at `Input1`: a register's through the buffer's first slot)
+      (if inReg t then instr-store (gp t) (p-slot 0) ∷ lea-slot 0 ∷ [] else lea-slot (sl t) ∷ [])
+      ++ mov-to-input ∷ instr-ctrl (c-branch-tag-zero (lab m))
       ∷ jumpTo ps l₁ a₁ ++ instr-ctrl (c-label (lab m)) ∷ jumpTo ps l₀ a₀ , suc m
     -- the results through the saved area, then the return
     codeC ps m (ret xs) = restore-input B ∷ retOut 0 xs ++ instr-ctrl (c-ret fb) ∷ [] , m
       where
         retOut : ℕ → List ℕ → AbstractTrace
-        retOut k []       = []
-        retOut k (n ∷ ns) = load-from-slot (sl n) ∷ store-at k ∷ retOut (suc k) ns
+        retOut j []       = []
+        retOut j (n ∷ ns) = (if inReg n then instr-store (gp n) (p-at Input1 j) ∷ [] else load-from-slot (sl n) ∷ store-at j ∷ [])
+                            ++ retOut (suc j) ns
     codeC ps m leave = instr-ctrl c-leave ∷ [] , m
 
     -- the parameters of block `l`
@@ -209,8 +252,8 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) where
 
     -- the parameters copied in from the area (`Input1`)
     paramsIn : ℕ → List ℕ → AbstractTrace
-    paramsIn k []       = []
-    paramsIn k (n ∷ ns) = load-at k ∷ store-at-slot (sl n) ∷ paramsIn (suc k) ns
+    paramsIn j []       = []
+    paramsIn j (n ∷ ns) = into n (s-word (p-at Input1 j)) ++ paramsIn (suc j) ns
 
   -- an entry's owner, for its labels
   ownerOf : EntryId → CanonicalName
@@ -219,10 +262,10 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) where
 
   bufOf frOf : VFun ℕ → ℕ
   bufOf f = 1 ⊔ proj₂ (sizeF f)
-  frOf f  = suc (bufOf f) + proj₂ (allocF f)
+  frOf f  = suc (bufOf f) + proj₂ (allocF k f)
 
   colOf : VFun ℕ → ℕ → ℕ
-  colOf f = proj₁ (allocF f)
+  colOf f = proj₁ (allocF k f)
 
   -- ★ a function: its entry (the area saved, the parameters copied in), its code
   funC : VFun ℕ → AbstractTrace

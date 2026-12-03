@@ -26827,3 +26827,16 @@ review: `EmitSim` compares only the observables, not a state relation — the re
 the VCode stack ↔ the flat frames) is the proof's own invariant, not part of the contract. (3) The host enters
 the program at `_start` on its own region (no C caller), so the `Gp` registers (x86-64 r13/r14, callee-saved in
 SysV) need no save at entry or exit.
+
+**D537 (2026-12-03, unattended under keep-going, for review): THE REGISTERS IN `--vcode` — COLOURS `< k` IN `Gp`,
+A NAME LIVE ACROSS A CALL NEVER ONE.** `VAlloc.allocF k`: the colouring forbids the colours `< k` to a name live
+across a call (`Walk.cross`: live after a `vcall`/`vcallc`, not its results; `Graph.cross`), so registers go to the
+names that can keep them (D534 (3): the register file is global, a callee writes it; the rule is the one R3b's
+checker checks, beside the colouring's). `VEmit.Emit ldConst k`: a name of colour `< k` lives in `Gp` of it — loads,
+addresses, tags, code words and parameters straight into it, a pointer in it the base of `p-at`, a store straight
+from it; a branch's tag word through the buffer's first slot (the branch reads `*Input1`); jumps' parallel moves
+compare locations. `ExprImage.imageAtV`/`imageAtVₘ`/`fileAtᵛ` and `Emit.fileOfᵛ` take `k`; `mainAtᵛ` passes `arch-gp`
+(x86-64 2, r13/r14; others 0: slots, as before). Outside the proof as `--vcode` was. Measured
+(`bench/cata/results-2026-12-03-vgp.txt`, LIST_N=20000): all 34 answers equal; vs the default image, list rows
+−17…−28 % instructions, tree rows −8…−14 % (two registers only; the call buffer copies and per-layer calls stay —
+R6's list: arguments in registers, callee-saved registers, a fold's loop without a call per layer).

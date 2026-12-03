@@ -1,0 +1,107 @@
+# bench/cata, LIST_N=20000, x86_64: default vs --vcode with registers (D537: VAlloc colours < arch-gp = 2 in Gp r13/r14, call-crossing names in slots)
+# row-mode instr default / vcode-gp / change / vcode-gp once/c-rec. All 34 answers equal default and C.
+list-drop-borrowed          21742246    17542143  -19.3% 27.1x
+list-drop-owned             13161515    10941448  -16.9% 17.4x
+list-expand-borrowed        53584039    41383836  -22.8% 19.3x
+list-expand-owned           42423040    32202901  -24.1% 18.5x
+list-filter-borrowed        37350224    30056775  -19.5% 22.6x
+list-filter-owned           26189228    20875841  -20.3% 20.4x
+list-foldl-borrowed         35504242    29356674  -17.3% 29.7x
+list-foldl-owned            24343245    20175744  -17.1% 25.6x
+list-general-borrowed       31163517    26003091  -16.6% 24.3x
+list-general-owned          23942247    19462145  -18.7% 22.0x
+list-map-borrowed           42063920    33083715  -21.3% 20.5x
+list-map-owned              30902923    23902782  -22.7% 21.1x
+list-rev-borrowed           43705083    34564864  -20.9% 26.7x
+list-rev-owned              32544085    25383930  -22.0% 29.7x
+list-scan-borrowed          46344055    34523806  -25.5% 18.2x
+list-scan-owned             35183060    25342873  -28.0% 18.4x
+list-sum-borrowed           28963515    24083093  -16.9% 32.2x
+list-sum-owned              21742246    17542143  -19.3% 27.1x
+tree-drop-borrowed          24905203    22457111   -9.8% 7.3x
+tree-drop-owned             15386109    14232181   -7.5% 4.8x
+tree-flatten-borrowed       49596536    43314649  -12.7% 11.2x
+tree-flatten-owned          32360783    27946596  -13.6% 7.5x
+tree-general-borrowed       39617755    35400167  -10.6% 10.0x
+tree-general-owned          27051378    24619579   -9.0% 6.7x
+tree-height-borrowed        39912650    35858893  -10.2% 10.7x
+tree-height-owned           27346271    25078304   -8.3% 7.1x
+tree-map-borrowed           52462825    46901839  -10.6% 10.5x
+tree-map-owned              35227069    31533786  -10.5% 8.4x
+tree-mirror-borrowed        52364524    46361202  -11.5% 10.5x
+tree-mirror-owned           35128771    30993147  -11.8% 8.4x
+tree-prune-borrowed         43657692    39395394   -9.8% 10.0x
+tree-prune-owned            26421939    24092878   -8.8% 6.7x
+tree-sum-borrowed           37471584    33237610  -11.3% 9.7x
+tree-sum-owned              24905203    22457023   -9.8% 7.3x
+
+# full --vcode run:
+row           mode     exit         once       once-u        c-rec       c-best  once/rec once/best  (instructions; cycles below)
+list-drop     owned       0     10941448     10941447       628407       528309     17.4x    20.7x
+              cycles             4933574      4978277       845265       549505      5.8x     9.0x
+list-drop     borrowed   16     17542143     17542143       648399       548324     27.1x    32.0x
+              cycles             7815386      7771896       757816       556275     10.3x    14.0x
+list-expand   owned     224     32202901     32202899      1738633      1648546     18.5x    19.5x
+              cycles            13918512     13961921      2160112      1376146      6.4x    10.1x
+list-expand   borrowed   96     41383836     41383834      2138795      1929602     19.3x    21.4x
+              cycles            17952594     17914970      2966174      1622723      6.1x    11.1x
+list-filter   owned     177     20875841     20875842      1023490       802585     20.4x    26.0x
+              cycles             9701431      9840828      1302710       830731      7.4x    11.7x
+list-filter   borrowed   49     30056775     30056773      1330235       975992     22.6x    30.8x
+              cycles            13796815     13737881      1729048       915873      8.0x    15.1x
+list-foldl    owned     101     20175744     20175740       788302       788307     25.6x    25.6x
+              cycles            14386904     14103606       737163       742432     19.5x    19.4x
+list-foldl    borrowed  229     29356674     29356676       988399       868319     29.7x    33.8x
+              cycles            18906767     18973717      1051208       852960     18.0x    22.2x
+list-general  owned      10     19462145     19462144       883402       988371     22.0x    19.7x
+              cycles             8978360      8961318       923530       886663      9.7x    10.1x
+list-general  borrowed  138     26003091     26003091      1068420      1048373     24.3x    24.8x
+              cycles            12523959     12565365      1177939      1182209     10.6x    10.6x
+list-map      owned     208     23902782     23902783      1133518       968368     21.1x    24.7x
+              cycles            10295087     10321268      1413940       768398      7.3x    13.4x
+list-map      borrowed   80     33083715     33083714      1613673      1349441     20.5x    24.5x
+              cycles            14208656     14213245      2115041       988258      6.7x    14.4x
+list-rev      owned      16     25383930     25383929       853430       968403     29.7x    26.2x
+              cycles            13651420     13131441       844694       780075     16.2x    17.5x
+list-rev      borrowed  144     34564864     34564861      1293578      1328530     26.7x    26.0x
+              cycles            17223111     17262566      1258021      1008295     13.7x    17.1x
+list-scan     owned      16     25342873     25342873      1374514      1128352     18.4x    22.5x
+              cycles            10824634     10901887      1697822       851428      6.4x    12.7x
+list-scan     borrowed  144     34523806     34523804      1894664      1588534     18.2x    21.7x
+              cycles            14992909     15067645      2210015      1220416      6.8x    12.3x
+list-sum      owned      16     17542143     17542143       648404       548323     27.1x    32.0x
+              cycles             7807999      7814401       736062       541652     10.6x    14.4x
+list-sum      borrowed  144     24083093     24083090       748400       648318     32.2x    37.1x
+              cycles            11203870     11248154       820475       687064     13.7x    16.3x
+tree-drop     owned       0     14232181     14232180      2989536      3118839      4.8x     4.6x
+              cycles             8736711      8824587      2264833      2048388      3.9x     4.3x
+tree-drop     borrowed  225     22457111     22457023      3092085      3135240      7.3x     7.2x
+              cycles            12711960     12368513      2193836      2243548      5.8x     5.7x
+tree-flatten  owned     255     27946596     27946594      3737506      3610532      7.5x     7.7x
+              cycles            14812279     14846460      2764325      2584972      5.4x     5.7x
+tree-flatten  borrowed  231     43314649     43314649      3858201      3954586     11.2x    11.0x
+              cycles            22522477     22700464      2982400      3024616      7.6x     7.4x
+tree-general  owned      20     24619579     24619583      3692262      3675879      6.7x     6.7x
+              cycles            13366766     13971015      2327632      2166911      5.7x     6.2x
+tree-general  borrowed  252     35400167     35400167      3542904      3995362     10.0x     8.9x
+              cycles            18151542     18272996      2423075      2598562      7.5x     7.0x
+tree-height   owned      14     25078304     25078302      3544815      3217152      7.1x     7.8x
+              cycles            13275085     13395214      2393631      2203580      5.5x     6.0x
+tree-height   borrowed  246     35858893     35858891      3356958      3479293     10.7x    10.3x
+              cycles            18875142     18792019      2355651      2560048      8.0x     7.4x
+tree-map      owned     220     31533786     31533786      3774130      3823334      8.4x     8.2x
+              cycles            15838912     15896624      2460144      2413470      6.4x     6.6x
+tree-map      borrowed  196     46901839     46901839      4451857      4545115     10.5x    10.3x
+              cycles            23831932     23526153      3142892      3164677      7.6x     7.5x
+tree-mirror   owned      19     30993147     30993147      3675827      3823329      8.4x     8.1x
+              cycles            15248056     15627653      2714791      2644128      5.6x     5.8x
+tree-mirror   borrowed  251     46361202     46361199      4435478      4528737     10.5x    10.2x
+              cycles            24189422     23789743      3112790      3002815      7.8x     8.1x
+tree-prune    owned     235     24092878     24092876      3577370      3119097      6.7x     7.7x
+              cycles            13176751     13265356      2328147      2196039      5.7x     6.0x
+tree-prune    borrowed  211     39395394     39395393      3957872      3136477     10.0x    12.6x
+              cycles            21052515     21254862      2688503      2379211      7.8x     8.8x
+tree-sum      owned     225     22457023     22457024      3092091      3135240      7.3x     7.2x
+              cycles            12881929     12514747      2153338      2256546      6.0x     5.7x
+tree-sum      borrowed  201     33237610     33237611      3410514      3397372      9.7x     9.8x
+              cycles            17497915     17646203      2385355      2485921      7.3x     7.0x
