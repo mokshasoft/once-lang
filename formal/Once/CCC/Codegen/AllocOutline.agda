@@ -123,18 +123,11 @@ shifted-instrᵍ : ∀ (d : ℕ) (i : AbstractInstr) (p p′ : AbstractTrace) (f
 shifted-instrᵍ d mov-to-output                          p p′ fs fs' _ sh = shifted-straight d mov-to-output fs fs' sh
 shifted-instrᵍ d mov-to-input                           p p′ fs fs' _ sh = shifted-straight d mov-to-input fs fs' sh
 shifted-instrᵍ d load-indirect                          p p′ fs fs' _ sh = shifted-straight d load-indirect fs fs' sh
-shifted-instrᵍ d load-indirect-suc                      p p′ fs fs' _ sh = shifted-straight d load-indirect-suc fs fs' sh
 shifted-instrᵍ d (load-from-slot k)                     p p′ fs fs' _ sh = shifted-straight d (load-from-slot k) fs fs' sh
 shifted-instrᵍ d (store-at-slot k)                      p p′ fs fs' _ sh = shifted-straight d (store-at-slot k) fs fs' sh
 shifted-instrᵍ d store-indirect                         p p′ fs fs' _ sh = shifted-straight d store-indirect fs fs' sh
-shifted-instrᵍ d store-indirect-suc                     p p′ fs fs' _ sh = shifted-straight d store-indirect-suc fs fs' sh
 shifted-instrᵍ d (lea-slot k)                           p p′ fs fs' _ sh = shifted-straight d (lea-slot k) fs fs' sh
 shifted-instrᵍ d (restore-input k)                      p p′ fs fs' _ sh = shifted-straight d (restore-input k) fs fs' sh
-shifted-instrᵍ d (instr-reclaim-to k)                   p p′ fs fs' _ sh = shifted-straight d (instr-reclaim-to k) fs fs' sh
-shifted-instrᵍ d (worklist-init k)                      p p′ fs fs' _ sh = shifted-straight d (worklist-init k) fs fs' sh
-shifted-instrᵍ d (worklist-push k)                      p p′ fs fs' _ sh = shifted-straight d (worklist-push k) fs fs' sh
-shifted-instrᵍ d (worklist-pop k)                       p p′ fs fs' _ sh = shifted-straight d (worklist-pop k) fs fs' sh
-shifted-instrᵍ d (worklist-check k)                     p p′ fs fs' _ sh = shifted-straight d (worklist-check k) fs fs' sh
 shifted-instrᵍ d (instr-sigop k)                        p p′ fs fs' _ sh = shifted-straight d (instr-sigop k) fs fs' sh
 shifted-instrᵍ d (instr-load-const k j)                 p p′ fs fs' _ sh = shifted-straight d (instr-load-const k j) fs fs' sh
 shifted-instrᵍ d (instr-load-code-addr k)               p p′ fs fs' _ sh = shifted-straight d (instr-load-code-addr k) fs fs' sh
@@ -164,10 +157,6 @@ shifted-instrᵍ d (instr-ctrl (c-jmp t))                 p p′ fs fs' a sh =
 shifted-instrᵍ d (instr-ctrl (c-branch-tag-zero t))     p p′ fs fs' a sh@(lo , la , _) =
   shifted-test d t p p′ _ _ fs fs' sh
     (cong₂ (λ A L → tag-test (flat-read-tag A L)) la lo) a
-shifted-instrᵍ d (instr-alloc-stack k)                  p p′ fs fs' _ sh = shifted-frame d (instr-alloc-stack k) (enter-frame k) fs fs' sh
-shifted-instrᵍ d (instr-dealloc-stack k)                p p′ fs fs' _ sh = shifted-frame d (instr-dealloc-stack k) leave-frame fs fs' sh
-shifted-instrᵍ d (instr-push-frame k)                   p p′ fs fs' _ sh = shifted-frame d (instr-push-frame k) (enter-frame (suc k)) fs fs' sh
-shifted-instrᵍ d instr-pop-frame                        p p′ fs fs' _ sh = shifted-frame d instr-pop-frame leave-frame fs fs' sh
 shifted-instrᵍ d instr-call-closure                     p p′ fs fs' a sh =
   shifted-call-closureᵍ d p p′ fs fs' a sh
 
@@ -219,23 +208,12 @@ site-view : ∀ i → SiteView i
 site-view mov-to-output                      = sv-same refl
 site-view mov-to-input                       = sv-same refl
 site-view load-indirect                      = sv-same refl
-site-view load-indirect-suc                  = sv-same refl
 site-view (load-from-slot x)                 = sv-same refl
 site-view (store-at-slot x)                  = sv-same refl
 site-view store-indirect                     = sv-same refl
-site-view store-indirect-suc                 = sv-same refl
 site-view (lea-slot x)                       = sv-same refl
 site-view (restore-input x)                  = sv-same refl
-site-view (instr-alloc-stack x)              = sv-same refl
-site-view (instr-dealloc-stack x)            = sv-same refl
-site-view (instr-reclaim-to x)               = sv-same refl
-site-view (instr-push-frame x)               = sv-same refl
-site-view instr-pop-frame                    = sv-same refl
 site-view instr-call-closure                 = sv-same refl
-site-view (worklist-init x)                  = sv-same refl
-site-view (worklist-push x)                  = sv-same refl
-site-view (worklist-pop x)                   = sv-same refl
-site-view (worklist-check x)                 = sv-same refl
 site-view (instr-sigop si)                   = sv-same refl
 site-view (instr-load-const p v)             = sv-same refl
 site-view (instr-load-code-addr l)           = sv-same refl
@@ -723,23 +701,12 @@ module Out (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
   agree mov-to-output                         nj nc = tt
   agree mov-to-input                          nj nc = tt
   agree load-indirect                         nj nc = tt
-  agree load-indirect-suc                     nj nc = tt
   agree (load-from-slot x)                    nj nc = tt
   agree (store-at-slot x)                     nj nc = tt
   agree store-indirect                        nj nc = tt
-  agree store-indirect-suc                    nj nc = tt
   agree (lea-slot x)                          nj nc = tt
   agree (restore-input x)                     nj nc = tt
-  agree (instr-alloc-stack x)                 nj nc = tt
-  agree (instr-dealloc-stack x)               nj nc = tt
-  agree (instr-reclaim-to x)                  nj nc = tt
-  agree (instr-push-frame x)                  nj nc = tt
-  agree instr-pop-frame                       nj nc = tt
   agree instr-call-closure                 nj nc = λ tg → find-entry-out (e-thunk tg) (λ k → (λ ()) , (λ ()))
-  agree (worklist-init x)                     nj nc = tt
-  agree (worklist-push x)                     nj nc = tt
-  agree (worklist-pop x)                      nj nc = tt
-  agree (worklist-check x)                    nj nc = tt
   agree (instr-sigop si)                      nj nc = tt
   agree (instr-load-const p v)                nj nc = tt
   agree (instr-load-code-addr l)              nj nc = tt

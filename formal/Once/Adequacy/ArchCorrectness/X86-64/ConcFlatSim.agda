@@ -420,7 +420,6 @@ module EE = Engine o FS slot-size word-eq Reg x86-64-roles X.W.modulus
         ; stuck-result )
 
 
-
 -- (`FlatInv` and `flat-inv-step` moved to `FlatCore.EventEngine` — the two
 -- invariants they bundle are the ABSTRACT machine's, and the run context was
 -- already generic. Re-exported from `EE` above.)

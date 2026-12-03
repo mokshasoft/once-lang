@@ -123,8 +123,6 @@ compile-abstract load-indirect =
 
 -- load-indirect-suc: Output := *(sucLoc Input1)
 -- x86: mov rax, [rdi + 8]
-compile-abstract load-indirect-suc =
-  mov (reg rax) (mem (base+disp rdi slot-size)) ∷ []
 
 -- load-from-slot: Output := stack[slot]
 -- x86: mov rax, [rsp + slot*8]
@@ -147,8 +145,6 @@ compile-abstract store-indirect =
 
 -- store-indirect-suc: *(sucLoc Input1) := Output
 -- x86: mov [rdi + 8], rax
-compile-abstract store-indirect-suc =
-  mov (mem (base+disp rdi slot-size)) (reg rax) ∷ []
 
 -- lea-slot: Output := &stack[slot]
 -- x86: lea rax, [rsp + slot*8]
@@ -162,8 +158,6 @@ compile-abstract (restore-input n) =
 
 -- instr-alloc-stack: allocate N slots on stack
 -- x86: sub rsp, N*8
-compile-abstract (instr-alloc-stack n) =
-  sub (reg rsp) (imm (slots n)) ∷ []
 
 -- instr-alloc-heap: bump-allocator implementation.
 -- Plan 0.14: r15 holds the heap top pointer (initialized by the runtime
@@ -179,21 +173,12 @@ compile-abstract (instr-alloc-heap n) =
 
 -- instr-dealloc-stack: deallocate N slots from stack
 -- x86: add rsp, N*8
-compile-abstract (instr-dealloc-stack n) =
-  add (reg rsp) (imm (slots n)) ∷ []
 
 -- instr-push-frame: push new frame with capacity N
 -- x86: push rbp; mov rbp, rsp; sub rsp, N*8
-compile-abstract (instr-push-frame n) =
-  push (reg rbp) ∷
-  mov (reg rbp) (reg rsp) ∷
-  sub (reg rsp) (imm (slots n)) ∷ []
 
 -- instr-pop-frame: restore caller frame
 -- x86: mov rsp, rbp; pop rbp
-compile-abstract instr-pop-frame =
-  mov (reg rsp) (reg rbp) ∷
-  pop rbp ∷ []
 
 -- instr-call-closure: jump to closure code (via indirect call)
 -- Closure in r12, code-ptr at [r12 + 8]
@@ -211,25 +196,18 @@ compile-abstract instr-call-closure =
 
 -- worklist-init: Initialize worklist (no-op in simplified model)
 -- x86: (empty - no runtime effect)
-compile-abstract (worklist-init n) = []
 
 -- worklist-push: Push Output to worklist at slot
 -- x86: mov [rsp + slot*8], rax  (same as store-at-slot)
-compile-abstract (worklist-push n) =
-  mov (mem (base+disp rsp (slot-to-disp n))) (reg rax) ∷ []
 
 -- worklist-pop: Pop from worklist at slot to Output
 -- x86: mov rax, [rsp + slot*8]  (same as load-from-slot)
-compile-abstract (worklist-pop n) =
-  mov (reg rax) (mem (base+disp rsp (slot-to-disp n))) ∷ []
 
 -- worklist-check: Check if worklist is empty (no-op in simplified model)
 -- x86: (empty - proofs use Star-based reasoning, not loop mechanics)
-compile-abstract (worklist-check n) = []
 
 -- instr-reclaim-to: set next-slot to n (allocation bookkeeping only)
 -- x86: (empty - pure AllocState update, no machine effect)
-compile-abstract (instr-reclaim-to n) = []
 -- instr-free-heap: no code yet (plan 0.123 M2: the bump allocator never
 -- reuses a block; the free-list and pop code come with M3)
 compile-abstract (instr-free-heap n) = []

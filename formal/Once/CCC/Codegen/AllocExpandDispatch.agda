@@ -102,12 +102,7 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
   dispatch R (store-at-slot k) f em ns nr h nf wf cw = kept R _ f refl h (S.step-to-slot C P Sz R k f nf)
   dispatch R (lea-slot k) f em ns nr h nf wf cw = kept R _ f refl h (S.step-lea C P Sz R k f nf)
   dispatch R (restore-input k) f em ns nr h nf wf cw = kept R _ f refl h (S.step-restore C P Sz R k f nf)
-  dispatch R (instr-reclaim-to n) f em ns nr h nf wf cw = kept R _ f refl h (S.step-reclaim C P Sz R n f)
   dispatch R instr-call-closure f em ns nr h nf wf cw = kept R _ f refl h (S.step-call-clo C P Sz R f nf)
-  dispatch R (worklist-init k) f em ns nr h nf wf cw = kept R _ f refl h (S.step-wl-init C P Sz R k f)
-  dispatch R (worklist-push k) f em ns nr h nf wf cw = kept R _ f refl h (S.step-wl-push C P Sz R k f nf)
-  dispatch R (worklist-pop k) f em ns nr h nf wf cw = kept R _ f refl h (S.step-wl-pop C P Sz R k f nf)
-  dispatch R (worklist-check k) f em ns nr h nf wf cw = kept R _ f refl h (S.step-wl-check C P Sz R k f)
   dispatch R (instr-sigop si) f em ns nr h nf wf cw = kept R _ f refl h (S.step-sigop C P Sz R si f nf)
   dispatch R (instr-load-const p v) f em ns nr h nf wf cw = kept R _ f refl h (S.step-const C P Sz R p v f)
   dispatch R (instr-load-code-addr l) f em ns nr h nf wf cw = kept R _ f refl h (S.step-code C P Sz R l f)
@@ -132,13 +127,7 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
   dispatch R (instr-ctrl c-leave) f em ns nr h nf wf cw = kept R _ f refl h (S.step-leave C P Sz R f)
   -- the instructions an image holds none of
   dispatch R load-indirect f () ns nr h nf wf cw
-  dispatch R load-indirect-suc f () ns nr h nf wf cw
   dispatch R store-indirect f () ns nr h nf wf cw
-  dispatch R store-indirect-suc f () ns nr h nf wf cw
-  dispatch R (instr-alloc-stack _) f () ns nr h nf wf cw
-  dispatch R (instr-dealloc-stack _) f () ns nr h nf wf cw
-  dispatch R (instr-push-frame _) f () ns nr h nf wf cw
-  dispatch R instr-pop-frame f () ns nr h nf wf cw
   dispatch R (instr-room _) f () ns nr h nf wf cw
   dispatch R (load-rec k) f em ns nr h nf wf cw = ⊥-elim (proj₁ nr k refl)
   dispatch R (store-rec k) f em ns nr h nf wf cw = ⊥-elim (proj₂ nr k refl)

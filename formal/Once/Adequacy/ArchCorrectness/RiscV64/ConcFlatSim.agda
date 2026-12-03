@@ -390,15 +390,12 @@ import Once.Adequacy.ArchCorrectness.RiscV64.FlatSimulation
 module FlatSimulation = Once.Adequacy.ArchCorrectness.RiscV64.FlatSimulation o FS word-eq fmt-eq using
   (block-step-lea-slot; room-step-riscv64; start-step-riscv64
   ; block-step-mov-to-output; block-step-mov-to-input
-  ; block-step-c-label; block-step-reclaim-to; block-step-free-heap
-  ; block-step-worklist-init; block-step-worklist-check
+  ; block-step-c-label; block-step-free-heap
   ; block-step-save-closure-reg; block-step-load-tag-lit
   ; block-step-load-indirect; block-step-load-indirect-stack
-  ; block-step-load-indirect-suc; block-step-load-indirect-suc-stack
-  ; block-step-load-from-slot; block-step-restore-input; block-step-worklist-pop
-  ; block-step-store-at-slot; block-step-worklist-push
+  ; block-step-load-from-slot; block-step-restore-input
+  ; block-step-store-at-slot
   ; block-step-store-indirect; block-step-store-indirect-stack
-  ; block-step-store-indirect-suc; block-step-store-indirect-suc-stack
   ; block-step-load-at; block-step-store-at; block-step-load-rec; block-step-store-rec; block-step-addr-at; addr-at-no-wrap; block-step-load-at-stack; block-step-store-at-stack
   ; block-step-c-jmp
   ; block-step-c-branch-tag-zero; block-step-c-branch-tag-nz
@@ -543,10 +540,7 @@ riscv64-block-steps = record
   { bs-mov-to-output        = block-step-mov-to-output
   ; bs-mov-to-input         = block-step-mov-to-input
   ; bs-c-label              = block-step-c-label
-  ; bs-reclaim-to           = block-step-reclaim-to
   ; bs-free-heap            = block-step-free-heap
-  ; bs-worklist-init        = block-step-worklist-init
-  ; bs-worklist-check       = block-step-worklist-check
   -- the ONE shape that differs: riscv64 computes a slot address with `addi`,
   -- so it converts the field's `RunAt` into its own range fact (see above)
   ; bs-lea-slot             = riscv64-lea-slot
@@ -554,22 +548,16 @@ riscv64-block-steps = record
   ; bs-load-tag-lit         = block-step-load-tag-lit
   ; bs-load-indirect            = block-step-load-indirect
   ; bs-load-indirect-stack      = block-step-load-indirect-stack
-  ; bs-load-indirect-suc        = block-step-load-indirect-suc
-  ; bs-load-indirect-suc-stack  = block-step-load-indirect-suc-stack
   ; bs-load-from-slot           = block-step-load-from-slot
   ; bs-restore-input            = block-step-restore-input
-  ; bs-worklist-pop             = block-step-worklist-pop
   ; bs-store-at-slot            = block-step-store-at-slot
-  ; bs-worklist-push            = block-step-worklist-push
   ; bs-store-indirect           = block-step-store-indirect
   ; bs-store-indirect-stack     = block-step-store-indirect-stack
-  ; bs-store-indirect-suc       = block-step-store-indirect-suc
   ; bs-load-at                  = block-step-load-at
   ; bs-store-at                 = block-step-store-at
   ; bs-load-rec                 = block-step-load-rec
   ; bs-store-rec                = block-step-store-rec
   ; bs-addr-at                  = riscv64-addr-at
-  ; bs-store-indirect-suc-stack = block-step-store-indirect-suc-stack
   ; bs-c-jmp                    = block-step-c-jmp
   ; bs-load-at-stack            = block-step-load-at-stack
   ; bs-store-at-stack           = block-step-store-at-stack

@@ -835,15 +835,7 @@ module ExecFinal {FS : FrameSemantics} where
   -- `sv-as-loc … ≡ just loc` hypothesis can be `rewrite`-n to reduce the
   -- result transparently — the old `with sv-as-loc …` froze that behind a
   -- generated auxiliary (the StoredValue-with-block reduction problem).
-  exec-load-suc-via-resolved : AbstractReg → Maybe (ValueLocation FS) →
-                               LocState FS → LocState FS
-  exec-load-suc-via-resolved dst (just loc) s = exec-load-with-value dst (readLoc s (sucLoc loc)) s
-  exec-load-suc-via-resolved dst nothing    s = record s { halted = true ; faulted = true }
 
-  exec-store-suc-via-resolved : Maybe (ValueLocation FS) → StoredValue FS →
-                                LocState FS → LocState FS
-  exec-store-suc-via-resolved (just loc) v s = writeLoc s (sucLoc loc) v
-  exec-store-suc-via-resolved nothing    _ s = record s { halted = true ; faulted = true }
 
   -- Plan 0.123 B.4 R1: the offset forms, `with`-free for the same reason.
   exec-load-at-resolved : ℕ → AbstractReg → Maybe (ValueLocation FS) → LocState FS → LocState FS
@@ -1237,45 +1229,22 @@ data AbstractInstr : Set where
 
   -- Memory load operations (slot-level, not physical address arithmetic)
   load-indirect      : AbstractInstr              -- Output := *Input1
-  load-indirect-suc  : AbstractInstr              -- Output := *(sucLoc Input1)
   load-from-slot     : Slot → AbstractInstr       -- Output := stack[slot]
 
   -- Memory store operations
   store-at-slot      : Slot → AbstractInstr       -- stack[slot] := Output
   store-indirect     : AbstractInstr              -- *Input1 := Output
-  store-indirect-suc : AbstractInstr              -- *(sucLoc Input1) := Output
 
   -- Address computation
   lea-slot           : Slot → AbstractInstr       -- Output := &stack[slot]
   restore-input      : Slot → AbstractInstr       -- Input1 := stack[slot]
 
-  -- Stack management
-  instr-alloc-stack   : ℕ → AbstractInstr          -- allocate N slots
-  instr-dealloc-stack : ℕ → AbstractInstr          -- deallocate N slots
+  -- (D526: `load-indirect-suc`/`store-indirect-suc`, `instr-alloc-stack`/
+  -- `instr-dealloc-stack`, `instr-reclaim-to`, `instr-push-frame`/
+  -- `instr-pop-frame` and the `worklist-*` forms were deleted: no lowering
+  -- emitted them.)
 
-  -- OCP-0003: Slot reclamation for Sum wrappers
-  -- Sets next-slot to a specific value, allowing wrapper allocation at reclaimed position.
-  -- Used by Sum to place wrapper at child's reclaimable-slot for tight allocation.
-  instr-reclaim-to    : ℕ → AbstractInstr          -- set next-slot to n
-
-  -- Apply-specific (function calls)
-  instr-push-frame   : ℕ → AbstractInstr          -- push new frame with capacity
-  instr-pop-frame    : AbstractInstr              -- restore caller frame
   instr-call-closure : AbstractInstr              -- jump to closure code
-
-  -- OCP-0003: Worklist operations for loop-based recursion schemes
-  --
-  -- The worklist is a slot-based stack for tree traversal:
-  --   Slot (base-1): count (number of items)
-  --   Slots base, base+1, ...: data items
-  --
-  -- Runtime uses loops; proofs use Star (structural induction on μ-values).
-  -- These instructions implement the runtime loop operations.
-  --
-  worklist-init  : Slot → AbstractInstr  -- Initialize: count := 0
-  worklist-push  : Slot → AbstractInstr  -- Push Output, count++
-  worklist-pop   : Slot → AbstractInstr  -- count--, Output := top item
-  worklist-check : Slot → AbstractInstr  -- Output := 1 if empty, 0 if not
 
   -- Plan 0.10 Phase B / Phase A step 1: SigOp dispatch.
   --
@@ -1516,110 +1485,6 @@ link-block-split u before after lbl b t eq =
                (sym (++-assoc (blocks-layout before) (instr-ctrl (c-thunk lbl b) ∷ [])
                               (t ++ (instr-ctrl (c-ret b) ∷ blocks-layout after)))))
 
-
-------------------------------------------------------------------------
--- Tree-Structured Traces (OCP-0003)
---
--- For recursion schemes, we need traces that can represent recursive
--- structure. TreeTrace extends AbstractTrace with:
---   - Sequencing: Execute traces in order
---   - Branching: Choose trace based on tag slot value
---   - Recursive call: Execute sub-trace (maps to function call at runtime)
---
--- PORTABILITY:
---   These primitives map cleanly to all backends:
---   - x86-64: call/ret sequences, conditional jumps
---   - WASM: call instruction, br_if blocks
---   - RISC-V: jal/jalr sequences
---
--- The semantic model is portable: tree structure represents control
--- flow without committing to a specific calling convention.
-------------------------------------------------------------------------
-
-data TreeTrace : Set where
-  -- | Empty trace
-  ε : TreeTrace
-  -- | Single instruction
-  instr : AbstractInstr → TreeTrace
-  -- | Sequential composition: execute t₁ then t₂
-  _▸_ : TreeTrace → TreeTrace → TreeTrace
-  -- | Branch on tag in slot: if tag=0 run left, else run right
-  -- This supports sum types (inj₁/inj₂ dispatching)
-  branch : Slot → TreeTrace → TreeTrace → TreeTrace
-  -- | Recursive call: execute sub-trace (callee-saved context)
-  -- This models the recursive step in recursion schemes
-  call-sub : TreeTrace → TreeTrace
-  -- | Embed flat trace (compatibility with existing code)
-  flat : AbstractTrace → TreeTrace
-
-infixr 5 _▸_
-
--- | Convert flat trace to tree trace
-flatToTree : AbstractTrace → TreeTrace
-flatToTree [] = ε
-flatToTree (i ∷ is) = instr i ▸ flatToTree is
-
--- | Flatten tree trace to list (for backends that want flat sequences)
--- Note: branch and call-sub are eliminated by code generation, not here
-treeToFlat : TreeTrace → AbstractTrace
-treeToFlat ε = []
-treeToFlat (instr i) = i ∷ []
-treeToFlat (t₁ ▸ t₂) = treeToFlat t₁ ++ treeToFlat t₂
-treeToFlat (branch _ tL tR) = treeToFlat tL ++ treeToFlat tR  -- Both branches for analysis
-treeToFlat (call-sub t) = treeToFlat t
-treeToFlat (flat is) = is
-
-------------------------------------------------------------------------
--- TreeTrace to Runnable Flat Trace Compilation
---
--- This compiles TreeTrace to a flat AbstractTrace that executes
--- equivalently using worklist operations for call-sub.
---
--- PROOF SIGNIFICANCE:
---   exec-tree-trace t s alloc ≡ exec-trace (treeToRunnable wl t) s alloc
---   (where wl is the worklist slot allocation)
---
--- This enables proving ValidAtWF by:
---   1. Build TreeTrace by structural recursion (cata-tree-μ)
---   2. Prove TreeTrace execution correct (cata-tree-μ-correct)
---   3. Compile to flat trace (treeToRunnable)
---   4. By equivalence, flat trace also correct
---
--- RUNTIME MAPPING:
---   - call-sub → worklist-push + main loop processing
---   - branch → conditional jump
---   - Sequential composition → instruction concatenation
-------------------------------------------------------------------------
-
--- | Compile TreeTrace to runnable flat trace
---
--- Parameters:
---   wl : Slot for worklist (count + items)
---   t  : TreeTrace to compile
---
--- The worklist approach:
---   - Initialize worklist at start
---   - call-sub pushes current work item and continues with sub-trace
---   - At end of sub-trace, check worklist for more work
---
--- Note: This is a simplified model. Real runtime uses loop structure.
-treeToRunnable : Slot → TreeTrace → AbstractTrace
-treeToRunnable wl ε = []
-treeToRunnable wl (instr i) = i ∷ []
-treeToRunnable wl (t₁ ▸ t₂) = treeToRunnable wl t₁ ++ treeToRunnable wl t₂
-treeToRunnable wl (branch slot tL tR) =
-  -- Simplified: flatten both branches (runtime uses conditional)
-  -- For proofs, the taken branch is determined by getTag
-  treeToRunnable wl tL ++ treeToRunnable wl tR
-treeToRunnable wl (call-sub t) =
-  -- Push current continuation, execute sub-trace
-  -- Worklist manages the return continuation
-  worklist-push wl ∷ treeToRunnable wl t ++ worklist-pop wl ∷ []
-treeToRunnable wl (flat is) = is
-
--- | Initialize worklist and compile tree trace
-treeToRunnableWithInit : Slot → TreeTrace → AbstractTrace
-treeToRunnableWithInit wl t = worklist-init wl ∷ treeToRunnable wl t
 
 ------------------------------------------------------------------------
 -- Abstract Instruction Semantics
@@ -2316,10 +2181,6 @@ module AbstractExec {FS : FrameSemantics} where
   exec-abstract load-indirect s alloc =
     exec-load-via-resolved Output (sv-as-loc (readReg (regs s) Input1)) s , alloc
 
-  -- load-indirect-suc: Output := *(sucLoc Input1)
-  exec-abstract load-indirect-suc s alloc =
-    exec-load-suc-via-resolved Output (sv-as-loc (readReg (regs s) Input1)) s , alloc
-
   -- load-from-slot: Output := stack[frame, slot]
   exec-abstract (load-from-slot slot) s alloc =
     exec-load-from-slot-with-value (readLoc s (AtStack (current-frame alloc) slot)) s alloc
@@ -2335,11 +2196,6 @@ module AbstractExec {FS : FrameSemantics} where
     exec-store-via-resolved (sv-as-loc (readReg (regs s) Input1))
                             (readReg (regs s) Output) s , alloc
 
-  -- store-indirect-suc: *(sucLoc Input1) := Output
-  exec-abstract store-indirect-suc s alloc =
-    exec-store-suc-via-resolved (sv-as-loc (readReg (regs s) Input1))
-                                (readReg (regs s) Output) s , alloc
-
   -- lea-slot: Output := &stack[frame, slot].
   -- Plan 0.13.2: Output gets a `SV-Ptr` to the slot's address.
   exec-abstract (lea-slot slot) s alloc =
@@ -2348,27 +2204,6 @@ module AbstractExec {FS : FrameSemantics} where
   -- restore-input: Input1 := stack[frame, slot]
   exec-abstract (restore-input slot) s alloc =
     exec-restore-input-with-value (readLoc s (AtStack (current-frame alloc) slot)) s alloc
-
-  -- instr-alloc-stack: a NO-OP, on both components (D150).
-  --
-  -- It used to advance `next-slot`. Nothing in the artifact `CorrectCompiler`
-  -- talks about does that: the criterion relates `exec arch bytes` to
-  -- `⟦ arch ⟧ˢ tp`, the emitted bytes reserve their slots exactly ONCE in the
-  -- prologue (`frame-slots ≡ ir-stack-budget ir` at entry), and `ir-to-trace'`
-  -- never emits this instruction at all — `EmittableI (instr-alloc-stack _) = ⊥`
-  -- states that outright.
-  --
-  -- So the bump modelled nothing that exists, and it made `next-slot` serve two
-  -- incompatible masters: a runtime quantity here, and the construction-time
-  -- frontier `ir-to-trace'` threads as its `n`. They agreed only inside WF
-  -- traces that contained this instruction — which is exactly why eleven
-  -- handlers could not prove `trace-is-ir-to-trace`. `next-slot` is now
-  -- construction-time ONLY, and no execution moves it.
-  exec-abstract (instr-alloc-stack n) s alloc = s , alloc
-
-  -- instr-dealloc-stack: the structured layer's degenerate model — nothing to
-  -- do now that the runtime mirror is gone.
-  exec-abstract (instr-dealloc-stack n) s alloc = s , alloc
 
   -- instr-free-heap (D470): the block `Input1` points at is freed — its cells
   -- hold nothing and it is marked freed, so its address can serve a later block (the
@@ -2387,57 +2222,10 @@ module AbstractExec {FS : FrameSemantics} where
   exec-abstract (load-rec k) s alloc  = exec-load-via-resolved Output (rec-gate alloc k) s , alloc
   exec-abstract (store-rec k) s alloc = exec-store-via-resolved (rec-gate alloc k) (readReg (regs s) Output) s , alloc
 
-  -- instr-reclaim-to: a NO-OP on alloc too (D150), for the same reason as
-  -- `instr-alloc-stack`, and with an even blunter piece of evidence: ALL THREE
-  -- backends compile it to `[]` —
-  --   `compile-abstract (instr-reclaim-to n) = []`
-  -- in AbstractToX86, AbstractToRiscV and AbstractToX86-32 alike. It becomes
-  -- no machine instructions whatsoever, so it cannot move anything the
-  -- criterion observes; `ir-to-trace'` never emits it either (its only mention
-  -- there is an import list). An abstract effect with no counterpart in the
-  -- emitted bytes is exactly what D150 is about.
-  exec-abstract (instr-reclaim-to n) s alloc = s , alloc
-
-  -- instr-push-frame / instr-pop-frame: the STRUCTURED layer keeps the
-  -- degenerate frame model (the flat machine owns the real one).
-  exec-abstract (instr-push-frame cap) s alloc = s , alloc
-
-  exec-abstract instr-pop-frame s alloc = s , alloc
-
   -- instr-call-closure: transfer control to closure code
   -- This is a no-op at abstract level - the call happens via BodyCorrect.execute
   exec-abstract instr-call-closure s alloc =
     s , alloc
-
-  ------------------------------------------------------------------------
-  -- OCP-0003: Worklist Instruction Semantics
-  --
-  -- Worklist operations support loop-based tree traversal at runtime.
-  -- Proofs use Star-based structural induction on μ-values, not loops.
-  --
-  -- These semantics are simplified abstractions:
-  --   - Runtime uses actual counters and indexed slots
-  --   - Abstract level provides type-correct behavior
-  --   - Correctness follows from Star proofs, not loop simulation
-  ------------------------------------------------------------------------
-
-  -- worklist-init: Initialize worklist (count := 0)
-  -- Abstract: no observable state change (empty worklist has no items)
-  exec-abstract (worklist-init slot) s alloc = s , alloc
-
-  -- worklist-push: Push Output onto worklist, advance count
-  -- Abstract: store value at slot (simplified - runtime tracks index)
-  exec-abstract (worklist-push slot) s alloc =
-    writeLoc s (AtStack (current-frame alloc) slot) (readReg (regs s) Output) , alloc
-
-  -- worklist-pop: Pop top item into Output, decrement count
-  -- Abstract: load from slot (simplified - runtime tracks index)
-  exec-abstract (worklist-pop slot) s alloc =
-    exec-load-from-slot-with-value (readLoc s (AtStack (current-frame alloc) slot)) s alloc
-
-  -- worklist-check: Set Output based on worklist empty status
-  -- Abstract: no-op (Star proofs handle termination structurally)
-  exec-abstract (worklist-check slot) s alloc = s , alloc
 
   -- Plan 0.10 Phase B / 0.11 Task A: SigOp dispatch.
   --
@@ -2549,145 +2337,3 @@ module AbstractExec {FS : FrameSemantics} where
   exec-trace-single i s alloc not-halted with halted s
   ... | false = refl
   ... | true with () ← not-halted
-
-  ------------------------------------------------------------------------
-  -- Tree-Structured Trace Execution (OCP-0003)
-  --
-  -- Execute tree-structured traces that can represent recursive control
-  -- flow. This is the semantic model for recursion scheme proofs.
-  --
-  -- PROOF ARCHITECTURE:
-  --   - Structural recursion on TreeTrace matches μ-value structure
-  --   - branch corresponds to sum type dispatching
-  --   - call-sub corresponds to recursive scheme invocation
-  --   - Sequential composition (_▸_) follows functor structure
-  --
-  -- RUNTIME MAPPING:
-  --   At runtime, these compile to loops (worklist-based) or actual
-  --   function calls, depending on the backend. The proof uses
-  --   structural recursion which is equivalent for finite μ-values.
-  ------------------------------------------------------------------------
-
-  -- | Get tag from a slot (returns 0 for inj₁, 1 for inj₂, nothing if uninitialized)
-  -- At runtime, this reads the discriminator field of a sum value.
-  -- For proofs, we use a simplified model where nothing means "take left".
-  getTag : LocState FS → AllocState {FS} → Slot → Maybe ℕ
-  getTag s alloc slot with readLoc s (AtStack (current-frame alloc) slot)
-  ... | nothing = nothing
-  ... | just _ = just 0  -- Simplified: actual tag extraction is backend-specific
-
-  -- | Execute a tree-structured trace
-  --
-  -- The structure mirrors how recursion schemes execute:
-  --   ε: no-op
-  --   instr i: single instruction
-  --   t₁ ▸ t₂: sequence
-  --   branch slot tL tR: dispatch on sum tag
-  --   call-sub t: recursive call (no additional stack frame in abstract model)
-  --   flat is: legacy flat trace
-  exec-tree-trace : TreeTrace → LocState FS → AllocState {FS} →
-                    LocState FS × AllocState {FS}
-
-  -- Empty trace: no effect
-  exec-tree-trace ε s alloc = s , alloc
-
-  -- Single instruction
-  exec-tree-trace (instr i) s alloc with halted s
-  ... | true = s , alloc
-  ... | false = exec-abstract i s alloc
-
-  -- Sequential composition
-  exec-tree-trace (t₁ ▸ t₂) s alloc with halted s
-  ... | true = s , alloc
-  ... | false = let (s' , alloc') = exec-tree-trace t₁ s alloc
-                in exec-tree-trace t₂ s' alloc'
-
-  -- Branch on tag: read discriminator and dispatch
-  exec-tree-trace (branch slot tL tR) s alloc with halted s
-  ... | true = s , alloc
-  ... | false with getTag s alloc slot
-  ... | nothing      = exec-tree-trace tL s alloc  -- Default to left if uninitialized
-  ... | just 0       = exec-tree-trace tL s alloc  -- inj₁
-  ... | just (suc _) = exec-tree-trace tR s alloc  -- inj₂
-
-  -- Recursive call: execute sub-trace
-  -- In abstract model, this is just trace execution (no stack frame push)
-  -- Real backends implement this as function call or inlined loop
-  exec-tree-trace (call-sub t) s alloc with halted s
-  ... | true = s , alloc
-  ... | false = exec-tree-trace t s alloc
-
-  -- Embedded flat trace: delegate to exec-trace
-  exec-tree-trace (flat is) s alloc = exec-trace is s alloc
-
-  ------------------------------------------------------------------------
-  -- Tree Trace Lemmas
-  ------------------------------------------------------------------------
-
-  -- | Empty trace is identity
-  exec-tree-trace-ε : ∀ (s : LocState FS) (alloc : AllocState {FS}) →
-    exec-tree-trace ε s alloc ≡ (s , alloc)
-  exec-tree-trace-ε s alloc = refl
-
-  -- | Sequential composition reduces when not halted
-  exec-tree-trace-seq : ∀ (t₁ t₂ : TreeTrace) (s : LocState FS) (alloc : AllocState {FS}) →
-    halted s ≡ false →
-    exec-tree-trace (t₁ ▸ t₂) s alloc ≡
-      let (s' , alloc') = exec-tree-trace t₁ s alloc
-      in exec-tree-trace t₂ s' alloc'
-  exec-tree-trace-seq t₁ t₂ s alloc not-halted with halted s
-  ... | false = refl
-  ... | true with () ← not-halted
-
-  -- | Single instruction in tree form matches abstract execution
-  exec-tree-trace-instr : ∀ (i : AbstractInstr) (s : LocState FS) (alloc : AllocState {FS}) →
-    halted s ≡ false →
-    exec-tree-trace (instr i) s alloc ≡ exec-abstract i s alloc
-  exec-tree-trace-instr i s alloc not-halted with halted s
-  ... | false = refl
-  ... | true with () ← not-halted
-
-  -- | call-sub is transparent when not halted
-  exec-tree-trace-call-sub : ∀ (t : TreeTrace) (s : LocState FS) (alloc : AllocState {FS}) →
-    halted s ≡ false →
-    exec-tree-trace (call-sub t) s alloc ≡ exec-tree-trace t s alloc
-  exec-tree-trace-call-sub t s alloc not-halted with halted s
-  ... | false = refl
-  ... | true with () ← not-halted
-
-  -- | flat trace execution matches exec-trace
-  exec-tree-trace-flat : ∀ (is : AbstractTrace) (s : LocState FS) (alloc : AllocState {FS}) →
-    exec-tree-trace (flat is) s alloc ≡ exec-trace is s alloc
-  exec-tree-trace-flat is s alloc = refl
-
-  ------------------------------------------------------------------------
-  -- TreeTrace to Flat Trace Equivalence
-  --
-  -- KEY THEOREM: exec-tree-trace and exec-trace produce same results
-  -- when the flat trace correctly models the tree structure.
-  --
-  -- This enables proving correctness via TreeTrace (structural induction)
-  -- and then transferring to flat traces (what actually executes).
-  --
-  -- PROOF APPROACH:
-  --   For simple trees without call-sub or branch:
-  --     exec-tree-trace t ≡ exec-trace (treeToFlat t)
-  --
-  --   For trees with call-sub (where semantics are identical):
-  --     call-sub just continues execution, so treeToFlat is correct
-  --
-  --   For trees with branch (runtime vs proof dispatch):
-  --     Need to know which branch is taken to establish equivalence
-  ------------------------------------------------------------------------
-
-  -- (`exec-trace-++` stood here, unused, on a `where`-postulate that no
-  -- instruction halts — false; D270 deleted both. `SMPrimitives.exec-trace-append`
-  -- is the proved composition law.)
-
-  -- | Simple trees (no branch): exec-tree-trace ≡ exec-trace ∘ treeToFlat
-  -- This is the foundation for proving recursive scheme correctness
-  exec-tree-flat-equiv-simple : ∀ (t : TreeTrace) (s : LocState FS) (alloc : AllocState {FS}) →
-    halted s ≡ false →
-    -- For trees without branch, treeToFlat is semantically equivalent
-    ⊤  -- Full proof requires induction on TreeTrace structure
-  exec-tree-flat-equiv-simple t s alloc not-halted = tt

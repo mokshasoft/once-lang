@@ -529,10 +529,8 @@ module CheckK {FS : FrameSemantics} where
 ------------------------------------------------------------------------
 open import Once.CCC.Machine.FrameFree using (ImageI)
 open import Once.CCC.Machine.SMCore
-  using ( mov-to-output; mov-to-input; load-indirect; load-indirect-suc; load-from-slot; store-at-slot
-        ; store-indirect; store-indirect-suc; lea-slot; restore-input; instr-alloc-stack; instr-dealloc-stack
-        ; instr-reclaim-to; instr-push-frame; instr-pop-frame; instr-call-closure; worklist-init
-        ; worklist-push; worklist-pop; worklist-check; instr-sigop; instr-load-const; instr-load-code-addr
+  using ( mov-to-output; mov-to-input; load-indirect; load-from-slot; store-at-slot
+        ; store-indirect; lea-slot; restore-input; instr-call-closure; instr-sigop; instr-load-const; instr-load-code-addr
         ; instr-save-closure-reg; instr-load-tag-lit; instr-alloc-heap; instr-reg-op; instr-ctrl; instr-free-heap
         ; load-at; store-at; addr-at )
 
@@ -540,23 +538,12 @@ imageI-noroom : ∀ (i : AbstractInstr) → ImageI i → room? i ≡ false
 imageI-noroom mov-to-output            _ = refl
 imageI-noroom mov-to-input             _ = refl
 imageI-noroom load-indirect            _ = refl
-imageI-noroom load-indirect-suc        _ = refl
 imageI-noroom (load-from-slot _)       _ = refl
 imageI-noroom (store-at-slot _)        _ = refl
 imageI-noroom store-indirect           _ = refl
-imageI-noroom store-indirect-suc       _ = refl
 imageI-noroom (lea-slot _)             _ = refl
 imageI-noroom (restore-input _)        _ = refl
-imageI-noroom (instr-alloc-stack _)    _ = refl
-imageI-noroom (instr-dealloc-stack _)  _ = refl
-imageI-noroom (instr-reclaim-to _)     _ = refl
-imageI-noroom (instr-push-frame _)     _ = refl
-imageI-noroom instr-pop-frame          _ = refl
 imageI-noroom instr-call-closure       _ = refl
-imageI-noroom (worklist-init _)        _ = refl
-imageI-noroom (worklist-push _)        _ = refl
-imageI-noroom (worklist-pop _)         _ = refl
-imageI-noroom (worklist-check _)       _ = refl
 imageI-noroom (instr-sigop _)          _ = refl
 imageI-noroom (instr-load-const _ _)   _ = refl
 imageI-noroom (instr-load-code-addr _) _ = refl
@@ -654,22 +641,11 @@ module NeedFacts {FS : FrameSemantics} where
   call-boundary mov-to-output            ()
   call-boundary mov-to-input             ()
   call-boundary load-indirect            ()
-  call-boundary load-indirect-suc        ()
   call-boundary (load-from-slot _)       ()
   call-boundary (store-at-slot _)        ()
   call-boundary store-indirect           ()
-  call-boundary store-indirect-suc       ()
   call-boundary (lea-slot _)             ()
   call-boundary (restore-input _)        ()
-  call-boundary (instr-alloc-stack _)    ()
-  call-boundary (instr-dealloc-stack _)  ()
-  call-boundary (instr-reclaim-to _)     ()
-  call-boundary (instr-push-frame _)     ()
-  call-boundary instr-pop-frame          ()
-  call-boundary (worklist-init _)        ()
-  call-boundary (worklist-push _)        ()
-  call-boundary (worklist-pop _)         ()
-  call-boundary (worklist-check _)       ()
   call-boundary (instr-sigop _)          ()
   call-boundary (instr-load-const _ _)   ()
   call-boundary (instr-load-code-addr _) ()

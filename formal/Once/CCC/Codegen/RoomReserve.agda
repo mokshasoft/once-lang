@@ -30,10 +30,8 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Machine.SMCore
   using ( AbstractInstr; AbstractTrace; Room
-        ; mov-to-output; mov-to-input; load-indirect; load-indirect-suc; load-from-slot; store-at-slot
-        ; store-indirect; store-indirect-suc; lea-slot; restore-input; instr-alloc-stack; instr-dealloc-stack
-        ; instr-reclaim-to; instr-push-frame; instr-pop-frame; instr-call-closure; worklist-init
-        ; worklist-push; worklist-pop; worklist-check; instr-sigop; instr-load-const; instr-load-code-addr
+        ; mov-to-output; mov-to-input; load-indirect; load-from-slot; store-at-slot
+        ; store-indirect; lea-slot; restore-input; instr-call-closure; instr-sigop; instr-load-const; instr-load-code-addr
         ; instr-save-closure-reg; instr-load-tag-lit; instr-alloc-heap; instr-reg-op; instr-ctrl
         ; instr-free-heap; load-at; store-at; addr-at; instr-room
         ; c-label; c-jmp; c-branch-tag-zero; c-entry; c-ret; c-call-fn; c-start; c-leave )
@@ -51,23 +49,12 @@ re-same : ∀ (n : ℕ) (i : AbstractInstr) → StartAt i ⊎ re n i ≡ i
 re-same n mov-to-output                   = inj₂ refl
 re-same n mov-to-input                    = inj₂ refl
 re-same n load-indirect                   = inj₂ refl
-re-same n load-indirect-suc               = inj₂ refl
 re-same n (load-from-slot _)              = inj₂ refl
 re-same n (store-at-slot _)               = inj₂ refl
 re-same n store-indirect                  = inj₂ refl
-re-same n store-indirect-suc              = inj₂ refl
 re-same n (lea-slot _)                    = inj₂ refl
 re-same n (restore-input _)               = inj₂ refl
-re-same n (instr-alloc-stack _)           = inj₂ refl
-re-same n (instr-dealloc-stack _)         = inj₂ refl
-re-same n (instr-reclaim-to _)            = inj₂ refl
-re-same n (instr-push-frame _)            = inj₂ refl
-re-same n instr-pop-frame                 = inj₂ refl
 re-same n instr-call-closure              = inj₂ refl
-re-same n (worklist-init _)               = inj₂ refl
-re-same n (worklist-push _)               = inj₂ refl
-re-same n (worklist-pop _)                = inj₂ refl
-re-same n (worklist-check _)              = inj₂ refl
 re-same n (instr-sigop _)                 = inj₂ refl
 re-same n (instr-load-const _ _)          = inj₂ refl
 re-same n (instr-load-code-addr _)        = inj₂ refl

@@ -302,10 +302,6 @@ module Img (nm : CanonicalName) {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   ----------------------------------------------------------------------
 
   module SR = SegRoom Lab Bud uniq image IAF.em-start IG.em-guard image-tag
-                (λ k n e → fetch-All {P = ImageI} {k = k} IA.em-image e)
-                (λ k n e → fetch-All {P = ImageI} {k = k} IA.em-image e)
-                (λ k c e → fetch-All {P = ImageI} {k = k} IA.em-image e)
-                (λ k e → fetch-All {P = ImageI} {k = k} IA.em-image e)
 
   P′ : AbstractTrace
   P′ = room-checks image

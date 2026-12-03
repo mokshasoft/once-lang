@@ -50,7 +50,7 @@ module IntW = OnceWord.Width 32
 
 -- Import AbstractInstr from SMCore
 open import Once.CCC.Machine.SMCore
-  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; mov-to-output; mov-to-input; load-indirect; load-indirect-suc; load-from-slot; store-at-slot; store-indirect; store-indirect-suc; lea-slot; restore-input; instr-alloc-stack; instr-alloc-heap; instr-dealloc-stack; instr-push-frame; instr-pop-frame; instr-call-closure; worklist-init; worklist-push; worklist-pop; worklist-check; instr-reclaim-to; instr-sigop; instr-load-const; instr-load-code-addr; instr-save-closure-reg; instr-load-tag-lit; instr-reg-op; instr-free-heap; instr-room; load-at; store-at; addr-at; load-rec; store-rec; instr-ctrl; out-nz; c-label; c-jmp; c-branch-tag-zero; c-ret; c-entry; c-call-fn; c-start; c-leave)
+  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; mov-to-output; mov-to-input; load-indirect; load-from-slot; store-at-slot; store-indirect; lea-slot; restore-input; instr-alloc-heap; instr-call-closure; instr-sigop; instr-load-const; instr-load-code-addr; instr-save-closure-reg; instr-load-tag-lit; instr-reg-op; instr-free-heap; instr-room; load-at; store-at; addr-at; load-rec; store-rec; instr-ctrl; out-nz; c-label; c-jmp; c-branch-tag-zero; c-ret; c-entry; c-call-fn; c-start; c-leave)
 open import Once.CCC.Machine.Locations using (Slot)
 
 ------------------------------------------------------------------------
@@ -205,8 +205,6 @@ compile-abstract load-indirect =
 
 -- load-indirect-suc: Output := *(sucLoc Input1)
 -- x86-32: mov eax, [ecx + 4]
-compile-abstract load-indirect-suc =
-  mov (reg eax) (mem (base+disp ecx slot-size)) ∷ []
 
 -- load-from-slot: Output := stack[slot]
 -- x86-32: mov eax, [esp + slot*4]
@@ -225,8 +223,6 @@ compile-abstract store-indirect =
 
 -- store-indirect-suc: *(sucLoc Input1) := Output
 -- x86-32: mov [ecx + 4], eax
-compile-abstract store-indirect-suc =
-  mov (mem (base+disp ecx slot-size)) (reg eax) ∷ []
 
 -- lea-slot: Output := &stack[slot]
 -- x86-32: lea eax, [esp + slot*4]
@@ -240,8 +236,6 @@ compile-abstract (restore-input n) =
 
 -- instr-alloc-stack: allocate N slots on stack
 -- x86-32: sub esp, N*4
-compile-abstract (instr-alloc-stack n) =
-  sub (reg esp) (imm (slots n)) ∷ []
 
 -- instr-alloc-heap: allocate a heap cell.
 -- Plan 0.53: mirror x86-64's r15 bump allocator with esi (i386 has no r15).
@@ -254,21 +248,12 @@ compile-abstract (instr-alloc-heap n) =
 
 -- instr-dealloc-stack: deallocate N slots from stack
 -- x86-32: add esp, N*4
-compile-abstract (instr-dealloc-stack n) =
-  add (reg esp) (imm (slots n)) ∷ []
 
 -- instr-push-frame: push new frame with capacity N
 -- x86-32: push ebp; mov ebp, esp; sub esp, N*4
-compile-abstract (instr-push-frame n) =
-  push (reg ebp) ∷
-  mov (reg ebp) (reg esp) ∷
-  sub (reg esp) (imm (slots n)) ∷ []
 
 -- instr-pop-frame: restore caller frame
 -- x86-32: mov esp, ebp; pop ebp
-compile-abstract instr-pop-frame =
-  mov (reg esp) (reg ebp) ∷
-  pop ebp ∷ []
 
 -- instr-call-closure: jump to closure code (via indirect call)
 -- Closure in ebx, code-ptr at [ebx + 4]
@@ -285,25 +270,18 @@ compile-abstract instr-call-closure =
 
 -- worklist-init: Initialize worklist (no-op in simplified model)
 -- x86-32: (empty - no runtime effect)
-compile-abstract (worklist-init n) = []
 
 -- worklist-push: Push Output to worklist at slot
 -- x86-32: mov [esp + slot*4], eax  (same as store-at-slot)
-compile-abstract (worklist-push n) =
-  mov (mem (base+disp esp (slot-to-disp n))) (reg eax) ∷ []
 
 -- worklist-pop: Pop from worklist at slot to Output
 -- x86-32: mov eax, [esp + slot*4]  (same as load-from-slot)
-compile-abstract (worklist-pop n) =
-  mov (reg eax) (mem (base+disp esp (slot-to-disp n))) ∷ []
 
 -- worklist-check: Check if worklist is empty (no-op in simplified model)
 -- x86-32: (empty - proofs use Star-based reasoning, not loop mechanics)
-compile-abstract (worklist-check n) = []
 
 -- instr-reclaim-to: set next-slot to n (allocation bookkeeping only)
 -- x86-32: (empty - pure AllocState update, no machine effect)
-compile-abstract (instr-reclaim-to n) = []
 -- instr-free-heap: no code yet (plan 0.123 M2: the bump allocator never
 -- reuses a block; the free-list and pop code come with M3)
 compile-abstract (instr-free-heap n) = []

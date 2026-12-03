@@ -399,11 +399,6 @@ module L (ρ : ℕ → ℕ) (Lv : ℕ → Set) (inj : ∀ r r′ → Lv r → Lv
                → LRel (proj₁ (exec-abstract (instr-load-const p v) s al)) (proj₁ (exec-abstract (instr-load-const p v) t al′))
     load-const p v R = const-rel (SV-Lit p (AbstractExec.lit-value {FS} p v)) refl R
 
-    wl-push : ∀ {s t} k → LRel s t → LRel (proj₁ (exec-abstract (worklist-push k) s al)) (proj₁ (exec-abstract (worklist-push k) t al′))
-    wl-push {s} {t} k R = Slots.to-slot {al = al} {al′ = al′} cf k R
-
-    wl-pop : ∀ {s t} k → LRel s t → LRel (proj₁ (exec-abstract (worklist-pop k) s al)) (proj₁ (exec-abstract (worklist-pop k) t al′))
-    wl-pop {s} {t} k R = Slots.from-slot {al = al} {al′ = al′} cf k R
 
 ------------------------------------------------------------------------
 -- The relation over two equivalent liveness predicates

@@ -92,10 +92,8 @@ module RoomSim {FS : FrameSemantics} (t : AbstractTrace) where
   -- memory or frames — and every control step is the scan's commutation.
   ------------------------------------------------------------------------
   open import Once.CCC.Machine.SMCore
-    using ( mov-to-output; mov-to-input; load-indirect; load-indirect-suc; load-from-slot; store-at-slot
-          ; store-indirect; store-indirect-suc; lea-slot; restore-input; instr-alloc-stack; instr-dealloc-stack
-          ; instr-reclaim-to; instr-push-frame; instr-pop-frame; instr-call-closure; worklist-init
-          ; worklist-push; worklist-pop; worklist-check; instr-sigop; instr-load-const; instr-load-code-addr
+    using ( mov-to-output; mov-to-input; load-indirect; load-from-slot; store-at-slot
+          ; store-indirect; lea-slot; restore-input; instr-call-closure; instr-sigop; instr-load-const; instr-load-code-addr
           ; instr-save-closure-reg; instr-load-tag-lit; instr-alloc-heap; instr-reg-op; out-nz; instr-ctrl
           ; instr-free-heap; load-at; store-at; addr-at; c-label; c-jmp; c-branch-tag-zero; c-entry; c-ret; c-call-fn; c-start; c-leave; SV-Ptr; SV-Tag; SV-Lit; SV-Code; readReg; Output; module LocState )
   open import Once.CCC.Label using (e-thunk; e-fn)
@@ -216,23 +214,12 @@ module RoomSim {FS : FrameSemantics} (t : AbstractTrace) where
   step-lift fs i@mov-to-output = on fs i refl refl
   step-lift fs i@mov-to-input = on fs i refl refl
   step-lift fs i@load-indirect = on fs i refl refl
-  step-lift fs i@load-indirect-suc = on fs i refl refl
   step-lift fs i@(load-from-slot _) = gated fs i refl
   step-lift fs i@(store-at-slot _) = gated fs i refl
   step-lift fs i@store-indirect = on fs i refl refl
-  step-lift fs i@store-indirect-suc = on fs i refl refl
   step-lift fs i@(lea-slot _) = gated fs i refl
   step-lift fs i@(restore-input _) = gated fs i refl
-  step-lift fs i@(instr-alloc-stack _) = on fs i refl refl
-  step-lift fs i@(instr-dealloc-stack _) = on fs i refl refl
-  step-lift fs i@(instr-reclaim-to _) = on fs i refl refl
-  step-lift fs i@(instr-push-frame _) = on fs i refl refl
-  step-lift fs i@instr-pop-frame = on fs i refl refl
   step-lift fs instr-call-closure       = sv-at fs (fclosure fs)
-  step-lift fs i@(worklist-init _) = on fs i refl refl
-  step-lift fs i@(worklist-push _) = gated fs i refl
-  step-lift fs i@(worklist-pop _) = gated fs i refl
-  step-lift fs i@(worklist-check _) = on fs i refl refl
   step-lift fs i@(instr-sigop _) = on fs i refl refl
   step-lift fs i@(instr-load-const _ _) = on fs i refl refl
   step-lift fs i@(instr-load-code-addr _) = on fs i refl refl

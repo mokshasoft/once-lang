@@ -282,14 +282,6 @@ pb-load-resolved bs ls dst nothing    wf = pb-fault bs ls wf
 pb-load-resolved bs ls dst (just loc) wf =
   pb-load-value bs ls dst (readLoc ls loc) (pb-read-loc bs ls wf loc) wf
 
-pb-load-suc-resolved : ∀ (bs : ℕ → ℕ) (ls : LocState FS) (dst : AbstractReg)
-                         (ml : Maybe (ValueLocation FS))
-                     → PBInv bs ls
-                     → PBInv bs (exec-load-suc-via-resolved dst ml ls)
-pb-load-suc-resolved bs ls dst nothing    wf = pb-fault bs ls wf
-pb-load-suc-resolved bs ls dst (just loc) wf =
-  pb-load-value bs ls dst (readLoc ls (sucLoc loc))
-                (pb-read-loc bs ls wf (sucLoc loc)) wf
 
 pb-store-resolved : ∀ (bs : ℕ → ℕ) (ls : LocState FS)
                       (ml : Maybe (ValueLocation FS)) (v : StoredValue FS)
@@ -298,12 +290,6 @@ pb-store-resolved : ∀ (bs : ℕ → ℕ) (ls : LocState FS)
 pb-store-resolved bs ls nothing    v ok wf = pb-fault bs ls wf
 pb-store-resolved bs ls (just loc) v ok wf = pb-write-mem bs ls loc v ok wf
 
-pb-store-suc-resolved : ∀ (bs : ℕ → ℕ) (ls : LocState FS)
-                          (ml : Maybe (ValueLocation FS)) (v : StoredValue FS)
-                      → PtrB bs v → PBInv bs ls
-                      → PBInv bs (exec-store-suc-via-resolved ml v ls)
-pb-store-suc-resolved bs ls nothing    v ok wf = pb-fault bs ls wf
-pb-store-suc-resolved bs ls (just loc) v ok wf = pb-write-mem bs ls (sucLoc loc) v ok wf
 
 -- plan 0.123 B.4 α: the offset forms move a stored value like the others
 pb-load-at-resolved : ∀ (bs : ℕ → ℕ) (ls : LocState FS) (k : ℕ) (dst : AbstractReg)
@@ -459,8 +445,6 @@ pb-abstract mov-to-input ls alloc ff am wfS wf =
   pb-write-reg _ ls Input1 (readReg (regs ls) Output) (pb-regs wf Output) wf
 pb-abstract load-indirect ls alloc ff am wfS wf =
   pb-load-resolved _ ls Output (sv-as-loc (readReg (regs ls) Input1)) wf
-pb-abstract load-indirect-suc ls alloc ff am wfS wf =
-  pb-load-suc-resolved _ ls Output (sv-as-loc (readReg (regs ls) Input1)) wf
 pb-abstract (load-from-slot slot) ls alloc ff am wfS wf =
   pb-from-slot ls alloc (readLoc ls (AtStack (current-frame alloc) slot))
                (pb-read-loc _ ls wf (AtStack (current-frame alloc) slot)) wf
@@ -470,9 +454,6 @@ pb-abstract (store-at-slot slot) ls alloc ff am wfS wf =
 pb-abstract store-indirect ls alloc ff am wfS wf =
   pb-store-resolved _ ls (sv-as-loc (readReg (regs ls) Input1))
                     (readReg (regs ls) Output) (pb-regs wf Output) wf
-pb-abstract store-indirect-suc ls alloc ff am wfS wf =
-  pb-store-suc-resolved _ ls (sv-as-loc (readReg (regs ls) Input1))
-                        (readReg (regs ls) Output) (pb-regs wf Output) wf
 -- a stack pointer is unconstrained by this invariant
 pb-abstract (lea-slot slot) ls alloc ff am wfS wf =
   pb-write-reg _ ls Output (SV-Ptr (AtStack (current-frame alloc) slot)) tt wf
@@ -480,8 +461,6 @@ pb-abstract (restore-input slot) ls alloc ff am wfS wf =
   pb-restore ls alloc (readLoc ls (AtStack (current-frame alloc) slot))
              (pb-read-loc _ ls wf (AtStack (current-frame alloc) slot)) wf
 -- the frame ops are unemittable — `⊥` in `FrameFreeI`
-pb-abstract (instr-alloc-stack n)   ls alloc () am wfS wf
-pb-abstract (instr-dealloc-stack n) ls alloc () am wfS wf
 -- D470: a free clears its block's cells and keeps every size
 pb-abstract (instr-free-heap n)     ls alloc ff am wfS wf =
   mkPtrBounds (pb-regs wf)
@@ -500,19 +479,8 @@ pb-abstract (store-rec n)   ls alloc ff am wfS wf =
 pb-abstract (addr-at n)     ls alloc ff am wfS wf =
   pb-addr-at-resolved _ ls n (heap-gate (sv-as-loc (readReg (regs ls) Input1))) wf
 pb-abstract (instr-room n)     ls alloc ff am wfS wf = wf
-pb-abstract (instr-push-frame cap)  ls alloc () am wfS wf
-pb-abstract instr-pop-frame         ls alloc () am wfS wf
 -- the case is unemittable since item 6 (`case` compiles to flat control)
-pb-abstract (instr-reclaim-to n)  ls alloc ff am wfS wf = wf
 pb-abstract instr-call-closure    ls alloc ff am wfS wf = wf
-pb-abstract (worklist-init slot)  ls alloc ff am wfS wf = wf
-pb-abstract (worklist-push slot)  ls alloc ff am wfS wf =
-  pb-write-mem _ ls (AtStack (current-frame alloc) slot)
-               (readReg (regs ls) Output) (pb-regs wf Output) wf
-pb-abstract (worklist-pop slot)   ls alloc ff am wfS wf =
-  pb-from-slot ls alloc (readLoc ls (AtStack (current-frame alloc) slot))
-               (pb-read-loc _ ls wf (AtStack (current-frame alloc) slot)) wf
-pb-abstract (worklist-check slot) ls alloc ff am wfS wf = wf
 pb-abstract (instr-sigop si) ls alloc ff am wfS wf =
   pb-write-reg-halt-on _ ls Output (exec-sigop-output si ls) (exec-sigop-halts si ls ∨ not (sigop-gate alloc si ls)) (exec-sigop-faults si ls ∨ (not (sigop-gate alloc si ls) ∨ LocState.faulted ls)) (ev-log ls ++ sigop-events si ls)
                     (sigop-output-pb _ si ls wf) wf (pb-sigop-store _ si ls wf)
@@ -641,8 +609,6 @@ flat-ptr-bounds (instr-ctrl (c-jmp m))                 prog fs ff am wfS wf =
   pb-jump (find-label prog m) fs wf
 flat-ptr-bounds (instr-ctrl (c-branch-tag-zero m))     prog fs ff am wfS wf =
   pb-test (tag-test (flat-read-tag (falloc fs) (floc fs))) m prog fs wf
-flat-ptr-bounds (instr-alloc-stack n)   prog fs () am wfS wf
-flat-ptr-bounds (instr-dealloc-stack n) prog fs () am wfS wf
 flat-ptr-bounds (instr-free-heap n)     prog fs ff am wfS wf =
   straight-keeps PtrBoundsWF (instr-free-heap n) fs
     (pb-abstract (instr-free-heap n) (floc fs) (falloc fs) ff am wfS wf)
@@ -658,16 +624,12 @@ flat-ptr-bounds (load-rec n)    prog fs ff am wfS wf =
 flat-ptr-bounds (store-rec n)   prog fs ff am wfS wf =
   pb-abstract (store-rec n) (floc fs) (falloc fs) ff am wfS wf
 flat-ptr-bounds (instr-room n)     prog fs ff am wfS wf = pb-abstract (instr-room n) (floc fs) (falloc fs) ff am wfS wf
-flat-ptr-bounds (instr-push-frame cap)  prog fs () am wfS wf
-flat-ptr-bounds instr-pop-frame         prog fs () am wfS wf
 flat-ptr-bounds mov-to-output            prog fs ff am wfS wf =
   pb-abstract mov-to-output (floc fs) (falloc fs) ff am wfS wf
 flat-ptr-bounds mov-to-input             prog fs ff am wfS wf =
   pb-abstract mov-to-input (floc fs) (falloc fs) ff am wfS wf
 flat-ptr-bounds load-indirect            prog fs ff am wfS wf =
   pb-abstract load-indirect (floc fs) (falloc fs) ff am wfS wf
-flat-ptr-bounds load-indirect-suc        prog fs ff am wfS wf =
-  pb-abstract load-indirect-suc (floc fs) (falloc fs) ff am wfS wf
 flat-ptr-bounds (load-from-slot k)       prog fs ff am wfS wf =
   straight-keeps PtrBoundsWF (load-from-slot k) fs
     (pb-abstract (load-from-slot k) (floc fs) (falloc fs) ff am wfS wf)
@@ -678,8 +640,6 @@ flat-ptr-bounds (store-at-slot k)        prog fs ff am wfS wf =
     (pb-fault (block-size (falloc fs)) (floc fs) wf)
 flat-ptr-bounds store-indirect           prog fs ff am wfS wf =
   pb-abstract store-indirect (floc fs) (falloc fs) ff am wfS wf
-flat-ptr-bounds store-indirect-suc       prog fs ff am wfS wf =
-  pb-abstract store-indirect-suc (floc fs) (falloc fs) ff am wfS wf
 flat-ptr-bounds (lea-slot k)             prog fs ff am wfS wf =
   straight-keeps PtrBoundsWF (lea-slot k) fs
     (pb-abstract (lea-slot k) (floc fs) (falloc fs) ff am wfS wf)
@@ -688,25 +648,7 @@ flat-ptr-bounds (restore-input k)        prog fs ff am wfS wf =
   straight-keeps PtrBoundsWF (restore-input k) fs
     (pb-abstract (restore-input k) (floc fs) (falloc fs) ff am wfS wf)
     (pb-fault (block-size (falloc fs)) (floc fs) wf)
-flat-ptr-bounds (instr-reclaim-to k)     prog fs ff am wfS wf =
-  pb-abstract (instr-reclaim-to k) (floc fs) (falloc fs) ff am wfS wf
 flat-ptr-bounds instr-call-closure       prog fs ff am wfS wf = pb-call prog fs wf
-flat-ptr-bounds (worklist-init k)        prog fs ff am wfS wf =
-  straight-keeps PtrBoundsWF (worklist-init k) fs
-    (pb-abstract (worklist-init k) (floc fs) (falloc fs) ff am wfS wf)
-    (pb-fault (block-size (falloc fs)) (floc fs) wf)
-flat-ptr-bounds (worklist-push k)        prog fs ff am wfS wf =
-  straight-keeps PtrBoundsWF (worklist-push k) fs
-    (pb-abstract (worklist-push k) (floc fs) (falloc fs) ff am wfS wf)
-    (pb-fault (block-size (falloc fs)) (floc fs) wf)
-flat-ptr-bounds (worklist-pop k)         prog fs ff am wfS wf =
-  straight-keeps PtrBoundsWF (worklist-pop k) fs
-    (pb-abstract (worklist-pop k) (floc fs) (falloc fs) ff am wfS wf)
-    (pb-fault (block-size (falloc fs)) (floc fs) wf)
-flat-ptr-bounds (worklist-check k)       prog fs ff am wfS wf =
-  straight-keeps PtrBoundsWF (worklist-check k) fs
-    (pb-abstract (worklist-check k) (floc fs) (falloc fs) ff am wfS wf)
-    (pb-fault (block-size (falloc fs)) (floc fs) wf)
 flat-ptr-bounds (instr-sigop si)         prog fs ff am wfS wf =
   pb-abstract (instr-sigop si) (floc fs) (falloc fs) ff am wfS wf
 flat-ptr-bounds (instr-load-const p v)   prog fs ff am wfS wf =

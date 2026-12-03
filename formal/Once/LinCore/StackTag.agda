@@ -124,23 +124,12 @@ ivView (instr-room k)           = iv-room k
 ivView mov-to-output            = iv-other refl refl refl refl
 ivView mov-to-input             = iv-other refl refl refl refl
 ivView load-indirect            = iv-other refl refl refl refl
-ivView load-indirect-suc        = iv-other refl refl refl refl
 ivView (load-from-slot _)       = iv-other refl refl refl refl
 ivView (store-at-slot _)        = iv-other refl refl refl refl
 ivView store-indirect           = iv-other refl refl refl refl
-ivView store-indirect-suc       = iv-other refl refl refl refl
 ivView (lea-slot _)             = iv-other refl refl refl refl
 ivView (restore-input _)        = iv-other refl refl refl refl
-ivView (instr-alloc-stack _)    = iv-other refl refl refl refl
-ivView (instr-dealloc-stack _)  = iv-other refl refl refl refl
-ivView (instr-reclaim-to _)     = iv-other refl refl refl refl
-ivView (instr-push-frame _)     = iv-other refl refl refl refl
-ivView instr-pop-frame          = iv-other refl refl refl refl
 ivView instr-call-closure       = iv-other refl refl refl refl
-ivView (worklist-init _)        = iv-other refl refl refl refl
-ivView (worklist-push _)        = iv-other refl refl refl refl
-ivView (worklist-pop _)         = iv-other refl refl refl refl
-ivView (worklist-check _)       = iv-other refl refl refl refl
 ivView (instr-sigop _)          = iv-other refl refl refl refl
 ivView (instr-load-const _ _)   = iv-other refl refl refl refl
 ivView (instr-load-code-addr _) = iv-other refl refl refl refl
@@ -360,11 +349,7 @@ module SegRoom (Lab : LabelId → ℕ → Set) (Bud : ℕ → ℕ) (uniq : ∀ l
                (t : AbstractTrace)
                (st : ∀ k b r → fetch t k ≡ just (instr-ctrl (c-start b r)) → k ≡ 0)
                (gd : GuardT t)
-               (tg : Tags.Tag Lab Bud 0 t)
-               (no-alloc : ∀ k n → fetch t k ≡ just (instr-alloc-stack n) → ⊥)
-               (no-dealloc : ∀ k n → fetch t k ≡ just (instr-dealloc-stack n) → ⊥)
-               (no-push : ∀ k c → fetch t k ≡ just (instr-push-frame c) → ⊥)
-               (no-pop : ∀ k → fetch t k ≡ just instr-pop-frame → ⊥) where
+               (tg : Tags.Tag Lab Bud 0 t) where
   open TagsRoom Lab Bud using (tag-room)
   open Tags.Jumps Lab Bud (room-checks t) (tag-room t tg) uniq using (jumps; branches)
 
@@ -378,8 +363,4 @@ module SegRoom (Lab : LabelId → ℕ → Set) (Bud : ℕ → ℕ) (uniq : ∀ l
     ; guard    = FF-room t (guard-ff t gd)
     ; jumps    = jumps
     ; branches = branches
-    ; no-alloc   = λ k n e → let (i , fi) = keep-room t k e refl (λ _ _ ()) in no-alloc i n fi
-    ; no-dealloc = λ k n e → let (i , fi) = keep-room t k e refl (λ _ _ ()) in no-dealloc i n fi
-    ; no-push    = λ k c e → let (i , fi) = keep-room t k e refl (λ _ _ ()) in no-push i c fi
-    ; no-pop     = λ k e → let (i , fi) = keep-room t k e refl (λ _ _ ()) in no-pop i fi
     }

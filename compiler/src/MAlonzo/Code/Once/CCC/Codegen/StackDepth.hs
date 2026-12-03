@@ -130,35 +130,35 @@ data T_Kind_60
     C_k'45'ret_76 | C_k'45'start_78 Integer | C_k'45'none_80
 -- Once.CCC.Codegen.StackDepth.kind
 d_kind_82 ::
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2430 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2404 ->
   T_Kind_60
 d_kind_82 v0
   = let v1 = coe C_k'45'none_80 in
     coe
       (case coe v0 of
-         MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'call'45'closure_2462
+         MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'call'45'closure_2422
            -> coe C_k'45'clo_64
-         MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'sigop_2476 v2 v3 v4
+         MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'sigop_2428 v2 v3 v4
            -> coe C_k'45'sig_66 (coe du_sigop'45'need_32 (coe v4))
-         MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'ctrl_2494 v2
+         MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'ctrl_2446 v2
            -> case coe v2 of
-                MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'label_2380 v3
+                MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'label_2354 v3
                   -> coe C_k'45'label_70 (coe v3)
-                MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'jmp_2382 v3
+                MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'jmp_2356 v3
                   -> coe C_k'45'jump_72 (coe v3)
-                MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'branch'45'tag'45'zero_2384 v3
+                MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'branch'45'tag'45'zero_2358 v3
                   -> coe C_k'45'branch_74 (coe v3)
-                MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'entry_2386 v3 v4
+                MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'entry_2360 v3 v4
                   -> coe C_k'45'entry_68 (coe v3) (coe v4)
-                MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'ret_2388 v3
+                MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'ret_2362 v3
                   -> coe C_k'45'ret_76
-                MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'call'45'fn_2390 v3
+                MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'call'45'fn_2364 v3
                   -> coe
                        C_k'45'call_62
                        (coe MAlonzo.Code.Once.CCC.Label.C_e'45'fn_26 (coe v3))
-                MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'start_2392 v3 v4
+                MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'start_2366 v3 v4
                   -> coe C_k'45'start_78 (coe v4)
-                MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'leave_2394
+                MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'leave_2368
                   -> coe C_k'45'ret_76
                 _ -> MAlonzo.RTE.mazUnreachableError
          _ -> coe v1)
@@ -187,7 +187,7 @@ d_own'45'k_100 v0 v1
 -- Once.CCC.Codegen.StackDepth.own
 d_own_126 ::
   T_Owner_36 ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2430 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2404 ->
   T_Owner_36
 d_own_126 v0 v1
   = coe d_own'45'k_100 (coe v0) (coe d_kind_82 (coe v1))
@@ -240,7 +240,7 @@ d_frame'45'other_142 = erased
 -- Once.CCC.Codegen.StackDepth.before-from
 d_before'45'from_144 ::
   T_Owner_36 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2430] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2404] ->
   Integer -> T_Owner_36
 d_before'45'from_144 v0 v1 v2
   = case coe v1 of
@@ -257,7 +257,7 @@ d_before'45'from_144 v0 v1 v2
 -- Once.CCC.Codegen.StackDepth.owner-from
 d_owner'45'from_162 ::
   T_Owner_36 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2430] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2404] ->
   Integer -> T_Owner_36
 d_owner'45'from_162 v0 v1 v2
   = case coe v1 of
@@ -273,14 +273,14 @@ d_owner'45'from_162 v0 v1 v2
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.StackDepth.owner
 d_owner_180 ::
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2430] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2404] ->
   Integer -> T_Owner_36
 d_owner_180 = coe d_owner'45'from_162 (coe C_o'45'start_38)
 -- Once.CCC.Codegen.StackDepth.at
 d_at_182 ::
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2430] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2404] ->
   Integer ->
-  Maybe MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2430
+  Maybe MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2404
 d_at_182 v0 v1
   = case coe v0 of
       [] -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
@@ -293,16 +293,16 @@ d_at_182 v0 v1
 -- Once.CCC.Codegen.StackDepth.owner-from-suc
 d_owner'45'from'45'suc_198 ::
   T_Owner_36 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2430] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2404] ->
   Integer ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2430 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2404 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
 d_owner'45'from'45'suc_198 = erased
 -- Once.CCC.Codegen.StackDepth.owner-from-end
 d_owner'45'from'45'end_228 ::
   T_Owner_36 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2430] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2404] ->
   Integer ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
@@ -416,7 +416,7 @@ d_cost'45'k_308 v0 v1 v2
 d_cost_354 ::
   T_Depths_256 ->
   T_Owner_36 ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2430 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2404 ->
   Integer
 d_cost_354 v0 v1 v2
   = coe d_cost'45'k_308 (coe v0) (coe v1) (coe d_kind_82 (coe v2))
@@ -469,7 +469,7 @@ d_extra'45'k_370 v0 v1 v2
 d_ok'45'at_424 ::
   T_Depths_256 ->
   T_Owner_36 ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2430 -> Bool
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2404 -> Bool
 d_ok'45'at_424 v0 v1 v2
   = coe
       MAlonzo.Code.Data.Bool.Base.d__'8743'__24
@@ -493,7 +493,7 @@ d_consistent'45'from_446 ::
   T_Depths_256 ->
   T_Owner_36 ->
   Bool ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2430] -> Bool
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2404] -> Bool
 d_consistent'45'from_446 v0 v1 v2 v3
   = case coe v3 of
       [] -> coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10
@@ -514,7 +514,7 @@ d_consistent'45'from_446 v0 v1 v2 v3
 -- Once.CCC.Codegen.StackDepth.consistent?
 d_consistent'63'_464 ::
   T_Depths_256 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2430] -> Bool
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2404] -> Bool
 d_consistent'63'_464 v0 v1
   = coe
       d_consistent'45'from_446 (coe v0) (coe C_o'45'start_38)
@@ -525,7 +525,7 @@ d_jumps'45'k_470 ::
 d_jumps'45'k_470 = erased
 -- Once.CCC.Codegen.StackDepth.jumps-to
 d_jumps'45'to_482 ::
-  Maybe MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2430 ->
+  Maybe MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2404 ->
   MAlonzo.Code.Once.CCC.Label.T_LabelId_6 -> ()
 d_jumps'45'to_482 = erased
 -- Once.CCC.Codegen.StackDepth.jumps-not-entry
@@ -538,7 +538,7 @@ d_jumps'45'not'45'entry_494 = erased
 d_Cert_504 a0 a1 = ()
 data T_Cert_504
   = C_constructor_602 (Integer ->
-                       MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2430 ->
+                       MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2404 ->
                        MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
                        MAlonzo.Code.Data.Nat.Base.T__'8804'__22)
                       (Integer ->
@@ -563,8 +563,8 @@ data T_Cert_504
                        MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
                        MAlonzo.Code.Data.Nat.Base.T__'8804'__22)
                       (Integer ->
-                       MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2430 ->
-                       MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2430 ->
+                       MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2404 ->
+                       MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2404 ->
                        MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
                        MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
                        MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
@@ -573,7 +573,7 @@ data T_Cert_504
 d_cost'45'le_560 ::
   T_Cert_504 ->
   Integer ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2430 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2404 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Data.Nat.Base.T__'8804'__22
 d_cost'45'le_560 v0
@@ -633,8 +633,8 @@ d_start'45'le_592 v0
 d_fall'45'le_600 ::
   T_Cert_504 ->
   Integer ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2430 ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2430 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2404 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2404 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
@@ -676,8 +676,8 @@ d_rest'45'of_640 ::
   T_Depths_256 ->
   T_Owner_36 ->
   Bool ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2430 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2430] ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2404 ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2404] ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
 d_rest'45'of_640 = erased
@@ -686,10 +686,10 @@ d_ok'45'of_666 ::
   T_Depths_256 ->
   T_Owner_36 ->
   Bool ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2430] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2404] ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   Integer ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2430 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2404 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
 d_ok'45'of_666 = erased
@@ -698,11 +698,11 @@ d_fall'45'of_714 ::
   T_Depths_256 ->
   T_Owner_36 ->
   Bool ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2430] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2404] ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   Integer ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2430 ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2430 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2404 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2404 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
@@ -712,7 +712,7 @@ d_fall'45'of_714 v0 v1 ~v2 v3 ~v4 v5 ~v6 ~v7 ~v8 ~v9 ~v10
 du_fall'45'of_714 ::
   T_Depths_256 ->
   T_Owner_36 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2430] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2404] ->
   Integer -> MAlonzo.Code.Data.Nat.Base.T__'8804'__22
 du_fall'45'of_714 v0 v1 v2 v3
   = case coe v2 of
@@ -735,7 +735,7 @@ du_fall'45'of_714 v0 v1 v2 v3
 d_extra'45'of_768 ::
   T_Depths_256 ->
   T_Owner_36 ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2430 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2404 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
 d_extra'45'of_768 = erased
@@ -772,7 +772,7 @@ d_jump'45'at_872 ::
   T_Depths_256 ->
   T_Owner_36 ->
   Bool ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2430] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2404] ->
   Integer ->
   MAlonzo.Code.Once.CCC.Label.T_LabelId_6 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
@@ -781,7 +781,7 @@ d_jump'45'at_872 v0 ~v1 ~v2 v3 v4 v5 ~v6 ~v7
   = du_jump'45'at_872 v0 v3 v4 v5
 du_jump'45'at_872 ::
   T_Depths_256 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2430] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2404] ->
   Integer ->
   MAlonzo.Code.Once.CCC.Label.T_LabelId_6 ->
   MAlonzo.Code.Data.Nat.Base.T__'8804'__22
@@ -792,12 +792,12 @@ d_go_896 ::
   T_Depths_256 ->
   T_Owner_36 ->
   Bool ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2430] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2404] ->
   Integer ->
   MAlonzo.Code.Once.CCC.Label.T_LabelId_6 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   AgdaAny ->
-  Maybe MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2430 ->
+  Maybe MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2404 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   AgdaAny -> MAlonzo.Code.Data.Nat.Base.T__'8804'__22
 d_go_896 v0 ~v1 ~v2 ~v3 ~v4 v5 ~v6 ~v7 v8 ~v9 ~v10
@@ -805,7 +805,7 @@ d_go_896 v0 ~v1 ~v2 ~v3 ~v4 v5 ~v6 ~v7 v8 ~v9 ~v10
 du_go_896 ::
   T_Depths_256 ->
   MAlonzo.Code.Once.CCC.Label.T_LabelId_6 ->
-  Maybe MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2430 ->
+  Maybe MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2404 ->
   MAlonzo.Code.Data.Nat.Base.T__'8804'__22
 du_go_896 v0 v1 v2
   = case coe v2 of
@@ -827,12 +827,12 @@ du_entry'45'ok_912
 -- Once.CCC.Codegen.StackDepth.cert-of
 d_cert'45'of_928 ::
   T_Depths_256 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2430] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2404] ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 -> T_Cert_504
 d_cert'45'of_928 v0 v1 ~v2 = du_cert'45'of_928 v0 v1
 du_cert'45'of_928 ::
   T_Depths_256 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2430] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2404] ->
   T_Cert_504
 du_cert'45'of_928 v0 v1
   = coe
@@ -867,7 +867,7 @@ du_cert'45'of_928 v0 v1
 -- Once.CCC.Codegen.StackDepth._.cs
 d_cs_940 ::
   T_Depths_256 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2430] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2404] ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
 d_cs_940 = erased
@@ -896,7 +896,7 @@ d_pastO'8320'_1066 = erased
 -- Once.CCC.Codegen.StackDepth.cert₀
 d_cert'8320'_1082 ::
   Integer ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2430] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2404] ->
   (Integer ->
    MAlonzo.Code.Once.CCC.Label.T_EntryId_22 ->
    Integer ->

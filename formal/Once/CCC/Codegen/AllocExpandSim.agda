@@ -176,13 +176,6 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
       (L.Slots.lea (ρ R) (Live (falloc fs)) (r-inj R) {al = falloc fs} {al′ = falloc gs} (r-frame R) k (r-loc R))
       (λ q _ → refl) (next-pc R (lea-slot k) f refl) nf
 
-  step-wl-push : ∀ {fs gs} (R : Rel C P Sz fs gs) k → fetch P (fpc fs) ≡ just (worklist-push k)
-               → LocState.faulted (floc (flat-exec-instr (worklist-push k) P fs)) ≡ false
-               → Rel C P Sz (flat-exec-instr (worklist-push k) P fs) (flat-exec-instr (worklist-push k) E gs)
-  step-wl-push {fs} {gs} R k f nf =
-    gated-step R (worklist-push k) _ _ _ _ refl refl (cong (k Data.Nat.<ᵇ_) (r-slots R)) refl refl
-      (L.Rest.wl-push (ρ R) (Live (falloc fs)) (r-inj R) {al = falloc fs} {al′ = falloc gs} (r-frame R) k (r-loc R))
-      (λ q _ → refl) (next-pc R (worklist-push k) f refl) nf
 
   step-tag : ∀ {fs gs} (R : Rel C P Sz fs gs) n → fetch P (fpc fs) ≡ just (instr-load-tag-lit n)
            → Rel C P Sz (flat-exec-instr (instr-load-tag-lit n) P fs) (flat-exec-instr (instr-load-tag-lit n) E gs)
@@ -418,18 +411,6 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
       go-al x = cong (λ a → record x { floc = floc (straight-go (restore-input k) x) ; falloc = a ; fpc = suc (fpc x) })
                      (restore-al (LocState.stackMem (floc x) (AllocState.current-frame (falloc x)) k) (floc x) (falloc x))
 
-  step-wl-pop : ∀ {fs gs} (R : Rel C P Sz fs gs) k → fetch P (fpc fs) ≡ just (worklist-pop k)
-              → LocState.faulted (floc (flat-exec-instr (worklist-pop k) P fs)) ≡ false
-              → Rel C P Sz (flat-exec-instr (worklist-pop k) P fs) (flat-exec-instr (worklist-pop k) E gs)
-  step-wl-pop {fs} {gs} R k f nf =
-    gated-step R (worklist-pop k) _ _ _ _ refl refl (cong (k Data.Nat.<ᵇ_) (r-slots R)) (go-al fs) (go-al gs)
-      (L.Rest.wl-pop (ρ R) (Live (falloc fs)) (r-inj R) {al = falloc fs} {al′ = falloc gs} (r-frame R) k (r-loc R))
-      (λ q _ → slot-heap′ (LocState.stackMem (floc gs) (AllocState.current-frame (falloc gs)) k) (floc gs) (falloc gs) q)
-      (next-pc R (worklist-pop k) f refl) nf
-    where
-      go-al : ∀ x → straight-go (worklist-pop k) x ≡ record x { floc = floc (straight-go (worklist-pop k) x) ; fpc = suc (fpc x) }
-      go-al x = cong (λ a → record x { floc = floc (straight-go (worklist-pop k) x) ; falloc = a ; fpc = suc (fpc x) })
-                     (slot-al′ (LocState.stackMem (floc x) (AllocState.current-frame (falloc x)) k) (floc x) (falloc x))
 
   -- the instructions that change nothing but the pc
   step-id : ∀ {fs gs} (R : Rel C P Sz fs gs) i → fetch P (fpc fs) ≡ just i → expand-at C (fpc fs + 0) i ≡ i ∷ []
@@ -438,17 +419,6 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
   step-id {fs} {gs} R i f ex eP eE =
     subst₂ (Rel C P Sz) (sym eP) (sym eE) (core-straight R (floc fs) (floc gs) (r-loc R) (λ q _ → refl) (next-pc R i f ex))
 
-  step-reclaim : ∀ {fs gs} (R : Rel C P Sz fs gs) n → fetch P (fpc fs) ≡ just (instr-reclaim-to n)
-               → Rel C P Sz (flat-exec-instr (instr-reclaim-to n) P fs) (flat-exec-instr (instr-reclaim-to n) E gs)
-  step-reclaim R n f = step-id R (instr-reclaim-to n) f refl refl refl
-
-  step-wl-init : ∀ {fs gs} (R : Rel C P Sz fs gs) k → fetch P (fpc fs) ≡ just (worklist-init k)
-               → Rel C P Sz (flat-exec-instr (worklist-init k) P fs) (flat-exec-instr (worklist-init k) E gs)
-  step-wl-init R k f = step-id R (worklist-init k) f refl refl refl
-
-  step-wl-check : ∀ {fs gs} (R : Rel C P Sz fs gs) k → fetch P (fpc fs) ≡ just (worklist-check k)
-                → Rel C P Sz (flat-exec-instr (worklist-check k) P fs) (flat-exec-instr (worklist-check k) E gs)
-  step-wl-check R k f = step-id R (worklist-check k) f refl refl refl
 
   ------------------------------------------------------------------------
   -- ★ The general step: new states whose control is mapped, frames equal,

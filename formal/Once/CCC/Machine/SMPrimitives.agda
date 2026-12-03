@@ -268,7 +268,6 @@ module MemoryOps {FS : FrameSemantics} where
 -- What slot does this instruction write to? (store-at-slot, worklist-push)
 instr-writes-slot : AbstractInstr → Maybe ℕ
 instr-writes-slot (store-at-slot k)      = just k
-instr-writes-slot (worklist-push k)      = just k  -- OCP-0003
 instr-writes-slot mov-to-output          = nothing
 instr-writes-slot (instr-reg-op _)       = nothing
 instr-writes-slot (instr-free-heap _)    = nothing
@@ -281,21 +280,11 @@ instr-writes-slot (store-rec _)          = nothing
 instr-writes-slot (instr-ctrl _)       = nothing
 instr-writes-slot mov-to-input           = nothing
 instr-writes-slot load-indirect          = nothing
-instr-writes-slot load-indirect-suc      = nothing
 instr-writes-slot (load-from-slot _)     = nothing
 instr-writes-slot store-indirect         = nothing
-instr-writes-slot store-indirect-suc     = nothing
 instr-writes-slot (lea-slot _)           = nothing
 instr-writes-slot (restore-input _)      = nothing
-instr-writes-slot (instr-alloc-stack _)  = nothing
-instr-writes-slot (instr-dealloc-stack _) = nothing
-instr-writes-slot (instr-reclaim-to _)   = nothing
-instr-writes-slot (instr-push-frame _)   = nothing
-instr-writes-slot instr-pop-frame        = nothing
 instr-writes-slot instr-call-closure     = nothing
-instr-writes-slot (worklist-init _)      = nothing
-instr-writes-slot (worklist-pop _)       = nothing
-instr-writes-slot (worklist-check _)     = nothing
 instr-writes-slot (instr-sigop _)        = nothing
 instr-writes-slot (instr-load-const _ _) = nothing
 instr-writes-slot (instr-load-tag-lit _) = nothing
@@ -307,7 +296,6 @@ instr-writes-slot (instr-alloc-heap _)    = nothing
 instr-reads-slot : AbstractInstr → Maybe ℕ
 instr-reads-slot (load-from-slot k)      = just k
 instr-reads-slot (restore-input k)       = just k
-instr-reads-slot (worklist-pop k)        = just k  -- OCP-0003
 instr-reads-slot mov-to-output           = nothing
 instr-reads-slot (instr-reg-op _)        = nothing
 instr-reads-slot (instr-free-heap _)     = nothing
@@ -320,20 +308,10 @@ instr-reads-slot (store-rec _)           = nothing
 instr-reads-slot (instr-ctrl _)        = nothing
 instr-reads-slot mov-to-input            = nothing
 instr-reads-slot load-indirect           = nothing
-instr-reads-slot load-indirect-suc       = nothing
 instr-reads-slot (store-at-slot _)       = nothing
 instr-reads-slot store-indirect          = nothing
-instr-reads-slot store-indirect-suc      = nothing
 instr-reads-slot (lea-slot _)            = nothing
-instr-reads-slot (instr-alloc-stack _)   = nothing
-instr-reads-slot (instr-dealloc-stack _) = nothing
-instr-reads-slot (instr-reclaim-to _)    = nothing
-instr-reads-slot (instr-push-frame _)    = nothing
-instr-reads-slot instr-pop-frame         = nothing
 instr-reads-slot instr-call-closure      = nothing
-instr-reads-slot (worklist-init _)       = nothing
-instr-reads-slot (worklist-push _)       = nothing
-instr-reads-slot (worklist-check _)      = nothing
 instr-reads-slot (instr-sigop _)         = nothing
 instr-reads-slot (instr-load-const _ _)  = nothing
 instr-reads-slot (instr-load-tag-lit _)  = nothing
@@ -360,12 +338,6 @@ instr-writes-heap-indirect-aux (SV-Tag _)                  = nothing
 instr-writes-heap-indirect-aux (SV-Lit _ _)                = nothing
 instr-writes-heap-indirect-aux (SV-Code _)                 = nothing
 
-instr-writes-heap-indirect-suc-aux : StoredValue FS → Maybe HeapLocation
-instr-writes-heap-indirect-suc-aux (SV-Ptr (AtDynamic hl))    = just (sucHL hl)
-instr-writes-heap-indirect-suc-aux (SV-Ptr (AtStack _ _))     = nothing
-instr-writes-heap-indirect-suc-aux (SV-Tag _)                  = nothing
-instr-writes-heap-indirect-suc-aux (SV-Lit _ _)                = nothing
-instr-writes-heap-indirect-suc-aux (SV-Code _)                 = nothing
 
 -- Plan 0.123 B.4 R1: `store-at k` writes the heap at the offset.
 instr-writes-heap-at-aux : ℕ → StoredValue FS → Maybe HeapLocation
@@ -377,7 +349,6 @@ instr-writes-heap-at-aux k (SV-Code _)                 = nothing
 
 instr-writes-heap : AbstractInstr → LocState FS → Maybe HeapLocation
 instr-writes-heap store-indirect          s = instr-writes-heap-indirect-aux (readReg (regs s) Input1)
-instr-writes-heap store-indirect-suc      s = instr-writes-heap-indirect-suc-aux (readReg (regs s) Input1)
 instr-writes-heap (store-at k)            s = instr-writes-heap-at-aux k (readReg (regs s) Input1)
 instr-writes-heap (load-at _)             _ = nothing
 instr-writes-heap (addr-at _)             _ = nothing
@@ -390,21 +361,11 @@ instr-writes-heap (instr-room _)     _ = nothing
 instr-writes-heap (instr-ctrl _)        _ = nothing
 instr-writes-heap mov-to-input            _ = nothing
 instr-writes-heap load-indirect           _ = nothing
-instr-writes-heap load-indirect-suc       _ = nothing
 instr-writes-heap (load-from-slot _)      _ = nothing
 instr-writes-heap (store-at-slot _)       _ = nothing
 instr-writes-heap (lea-slot _)            _ = nothing
 instr-writes-heap (restore-input _)       _ = nothing
-instr-writes-heap (instr-alloc-stack _)   _ = nothing
-instr-writes-heap (instr-dealloc-stack _) _ = nothing
-instr-writes-heap (instr-reclaim-to _)    _ = nothing
-instr-writes-heap (instr-push-frame _)    _ = nothing
-instr-writes-heap instr-pop-frame         _ = nothing
 instr-writes-heap instr-call-closure      _ = nothing
-instr-writes-heap (worklist-init _)       _ = nothing
-instr-writes-heap (worklist-push _)       _ = nothing
-instr-writes-heap (worklist-pop _)        _ = nothing
-instr-writes-heap (worklist-check _)      _ = nothing
 instr-writes-heap (instr-sigop _)         _ = nothing
 instr-writes-heap (instr-load-const _ _)  _ = nothing
 instr-writes-heap (instr-load-tag-lit _)  _ = nothing
@@ -445,22 +406,12 @@ data InstrNoHeapWrite : AbstractInstr → Set where
   nhw-instr-ctrl          : ∀ {op} → InstrNoHeapWrite (instr-ctrl op)
   nhw-mov-to-input          : InstrNoHeapWrite mov-to-input
   nhw-load-indirect      : InstrNoHeapWrite load-indirect
-  nhw-load-indirect-suc  : InstrNoHeapWrite load-indirect-suc
   nhw-load-from-slot     : ∀ {slot} → InstrNoHeapWrite (load-from-slot slot)
   nhw-store-at-slot      : ∀ {slot} → InstrNoHeapWrite (store-at-slot slot)
   nhw-lea-slot           : ∀ {slot} → InstrNoHeapWrite (lea-slot slot)
   nhw-restore-input      : ∀ {slot} → InstrNoHeapWrite (restore-input slot)
-  nhw-instr-alloc-stack  : ∀ {n} → InstrNoHeapWrite (instr-alloc-stack n)
-  nhw-instr-dealloc-stack : ∀ {n} → InstrNoHeapWrite (instr-dealloc-stack n)
-  nhw-instr-reclaim-to   : ∀ {n} → InstrNoHeapWrite (instr-reclaim-to n)
-  nhw-instr-push-frame   : ∀ {cap} → InstrNoHeapWrite (instr-push-frame cap)
-  nhw-instr-pop-frame    : InstrNoHeapWrite instr-pop-frame
   nhw-instr-call-closure : InstrNoHeapWrite instr-call-closure
   -- OCP-0003: Worklist instructions write to stack, not heap
-  nhw-worklist-init      : ∀ {slot} → InstrNoHeapWrite (worklist-init slot)
-  nhw-worklist-push      : ∀ {slot} → InstrNoHeapWrite (worklist-push slot)
-  nhw-worklist-pop       : ∀ {slot} → InstrNoHeapWrite (worklist-pop slot)
-  nhw-worklist-check     : ∀ {slot} → InstrNoHeapWrite (worklist-check slot)
   -- Plan 0.10 Phase B
   -- D451: a sigop whose answer is not in memory (`in-memory?`)
   nhw-instr-sigop        : ∀ {A B} {si : SigOpInfo A B} → in-memory? B ≡ false → InstrNoHeapWrite (instr-sigop si)
@@ -478,10 +429,6 @@ data InstrNoHeapWrite : AbstractInstr → Set where
 
 -- Instruction preserves frame (doesn't push/pop frame)
 InstrPreservesFrame : AbstractInstr → Set
-InstrPreservesFrame (instr-push-frame _) = ⊥
-  where open import Data.Empty using (⊥)
-InstrPreservesFrame instr-pop-frame      = ⊥
-  where open import Data.Empty using (⊥)
 InstrPreservesFrame mov-to-output          = ⊤
 InstrPreservesFrame (instr-reg-op _)       = ⊤
 InstrPreservesFrame (instr-free-heap _)    = ⊤
@@ -494,21 +441,12 @@ InstrPreservesFrame (store-rec _)          = ⊤
 InstrPreservesFrame (instr-ctrl _)       = ⊤
 InstrPreservesFrame mov-to-input           = ⊤
 InstrPreservesFrame load-indirect          = ⊤
-InstrPreservesFrame load-indirect-suc      = ⊤
 InstrPreservesFrame (load-from-slot _)     = ⊤
 InstrPreservesFrame (store-at-slot _)      = ⊤
 InstrPreservesFrame store-indirect         = ⊤
-InstrPreservesFrame store-indirect-suc     = ⊤
 InstrPreservesFrame (lea-slot _)           = ⊤
 InstrPreservesFrame (restore-input _)      = ⊤
-InstrPreservesFrame (instr-alloc-stack _)  = ⊤
-InstrPreservesFrame (instr-dealloc-stack _) = ⊤
-InstrPreservesFrame (instr-reclaim-to _)   = ⊤
 InstrPreservesFrame instr-call-closure     = ⊤
-InstrPreservesFrame (worklist-init _)      = ⊤
-InstrPreservesFrame (worklist-push _)      = ⊤
-InstrPreservesFrame (worklist-pop _)       = ⊤
-InstrPreservesFrame (worklist-check _)     = ⊤
 InstrPreservesFrame (instr-sigop _)        = ⊤
 InstrPreservesFrame (instr-load-const _ _) = ⊤
 InstrPreservesFrame (instr-load-tag-lit _) = ⊤
@@ -569,26 +507,15 @@ instr-effect (instr-ctrl _)        = eff-reg-only
 instr-effect mov-to-input            = eff-reg-only
 instr-effect (load-from-slot _)      = eff-stack-read
 instr-effect (restore-input _)       = eff-stack-read
-instr-effect (worklist-pop _)        = eff-stack-read
 instr-effect (store-at-slot _)       = eff-stack-write
-instr-effect (worklist-push _)       = eff-stack-write
-instr-effect (worklist-init _)       = eff-stack-write
-instr-effect (worklist-check _)      = eff-reg-only   -- writes Output only
 instr-effect (lea-slot _)            = eff-reg-only
 instr-effect load-indirect           = eff-heap-indirect
-instr-effect load-indirect-suc       = eff-heap-indirect
 instr-effect store-indirect          = eff-heap-indirect
-instr-effect store-indirect-suc      = eff-heap-indirect
 instr-effect (load-at _)             = eff-heap-checked    -- D454: checked against the live frames
 instr-effect (store-at _)            = eff-heap-checked
 instr-effect (addr-at _)             = eff-heap-checked    -- D385: checked against the block sizes
 instr-effect (load-rec _)            = eff-heap-checked    -- D470: the record's word, once it is handed out
 instr-effect (store-rec _)           = eff-heap-checked
-instr-effect (instr-alloc-stack _)   = eff-stack-frontier
-instr-effect (instr-dealloc-stack _) = eff-stack-frontier
-instr-effect (instr-reclaim-to _)    = eff-stack-frontier
-instr-effect (instr-push-frame _)    = eff-frame-op
-instr-effect instr-pop-frame         = eff-frame-op
 instr-effect instr-call-closure      = eff-control
 instr-effect (instr-sigop _)         = eff-heap-checked   -- D454 (d): its pointer words checked against the live frames
 instr-effect (instr-load-const _ _)  = eff-reg-only
@@ -647,9 +574,6 @@ instr-reads-mem mov-to-input s alloc = nothing   -- register only
 -- Plan 0.13.2: registers hold StoredValue; load only succeeds when
 -- the register holds a pointer.
 instr-reads-mem load-indirect s alloc = sv-as-loc (readReg (regs s) Input1)
-instr-reads-mem load-indirect-suc s alloc with sv-as-loc (readReg (regs s) Input1)
-... | just loc = just (sucLoc loc)
-... | nothing  = nothing
 instr-reads-mem (load-at k) s alloc with sv-as-loc (readReg (regs s) Input1)
 ... | just loc = just (offsetLoc loc k)
 ... | nothing  = nothing
@@ -660,20 +584,10 @@ instr-reads-mem (store-rec k) s alloc = nothing
 instr-reads-mem (load-from-slot k) s alloc = just (AtStack (current-frame alloc) k)
 instr-reads-mem (store-at-slot k) s alloc = nothing  -- reads Output register, not memory
 instr-reads-mem store-indirect s alloc = nothing     -- reads Output register, not memory
-instr-reads-mem store-indirect-suc s alloc = nothing -- reads Output register, not memory
 instr-reads-mem (lea-slot k) s alloc = nothing       -- computes address, no read
 instr-reads-mem (restore-input k) s alloc = just (AtStack (current-frame alloc) k)
-instr-reads-mem (instr-alloc-stack n) s alloc = nothing
-instr-reads-mem (instr-dealloc-stack n) s alloc = nothing
-instr-reads-mem (instr-reclaim-to n) s alloc = nothing
-instr-reads-mem (instr-push-frame cap) s alloc = nothing
-instr-reads-mem instr-pop-frame s alloc = nothing
 instr-reads-mem instr-call-closure s alloc = nothing
 -- OCP-0003: Worklist instructions
-instr-reads-mem (worklist-init k) s alloc = nothing      -- no-op
-instr-reads-mem (worklist-push k) s alloc = nothing      -- reads register, not memory
-instr-reads-mem (worklist-pop k) s alloc = just (AtStack (current-frame alloc) k)
-instr-reads-mem (worklist-check k) s alloc = nothing     -- no-op
 instr-reads-mem (instr-sigop _)    s alloc = nothing     -- no-op
 instr-reads-mem (instr-load-const _ _) s alloc = nothing -- no-op (only writes Output)
 instr-reads-mem (instr-load-tag-lit _) s alloc = nothing -- no-op (only writes Output)
@@ -691,14 +605,10 @@ instr-writes-mem (instr-room _) s alloc = nothing
 instr-writes-mem (instr-ctrl _) s alloc = nothing
 instr-writes-mem mov-to-input s alloc = nothing   -- register only
 instr-writes-mem load-indirect s alloc = nothing  -- writes Output register, not memory
-instr-writes-mem load-indirect-suc s alloc = nothing
 instr-writes-mem (load-from-slot k) s alloc = nothing
 instr-writes-mem (store-at-slot k) s alloc = just (AtStack (current-frame alloc) k)
 -- Plan 0.13.2: store only succeeds when Input1 is a pointer.
 instr-writes-mem store-indirect s alloc = sv-as-loc (readReg (regs s) Input1)
-instr-writes-mem store-indirect-suc s alloc with sv-as-loc (readReg (regs s) Input1)
-... | just loc = just (sucLoc loc)
-... | nothing  = nothing
 instr-writes-mem (store-at k) s alloc with sv-as-loc (readReg (regs s) Input1)
 ... | just loc = just (offsetLoc loc k)
 ... | nothing  = nothing
@@ -708,17 +618,8 @@ instr-writes-mem (load-rec k) s alloc = nothing
 instr-writes-mem (store-rec k) s alloc = ExecFinal.rec-gate alloc k
 instr-writes-mem (lea-slot k) s alloc = nothing
 instr-writes-mem (restore-input k) s alloc = nothing  -- writes Input1 register, not memory
-instr-writes-mem (instr-alloc-stack n) s alloc = nothing
-instr-writes-mem (instr-dealloc-stack n) s alloc = nothing
-instr-writes-mem (instr-reclaim-to n) s alloc = nothing
-instr-writes-mem (instr-push-frame cap) s alloc = nothing
-instr-writes-mem instr-pop-frame s alloc = nothing
 instr-writes-mem instr-call-closure s alloc = nothing
 -- OCP-0003: Worklist instructions
-instr-writes-mem (worklist-init k) s alloc = nothing     -- no-op
-instr-writes-mem (worklist-push k) s alloc = just (AtStack (current-frame alloc) k)
-instr-writes-mem (worklist-pop k) s alloc = nothing      -- writes register, not memory
-instr-writes-mem (worklist-check k) s alloc = nothing    -- no-op
 instr-writes-mem (instr-sigop _)    s alloc = nothing    -- no-op
 instr-writes-mem (instr-load-const _ _) s alloc = nothing -- no-op
 instr-writes-mem (instr-load-tag-lit _) s alloc = nothing -- no-op
@@ -810,12 +711,6 @@ module InstrPrimitives {FS : FrameSemantics} where
   ...   | just _  = refl
   ...   | nothing = refl
   exec-abstract-preserves-frame load-indirect s alloc | nothing = refl
-  exec-abstract-preserves-frame load-indirect-suc s alloc
-    with sv-as-loc (readReg (regs s) Input1)
-  ... | just loc with readLoc s (sucLoc loc)
-  ...   | just _  = refl
-  ...   | nothing = refl
-  exec-abstract-preserves-frame load-indirect-suc s alloc | nothing = refl
   exec-abstract-preserves-frame (load-from-slot slot) s alloc
     with readLoc s (AtStack (current-frame alloc) slot)
   ... | just _  = refl
@@ -825,29 +720,13 @@ module InstrPrimitives {FS : FrameSemantics} where
     with sv-as-loc (readReg (regs s) Input1)
   ... | just loc = refl  -- writeLoc preserves alloc
   ... | nothing  = refl  -- halt preserves alloc
-  exec-abstract-preserves-frame store-indirect-suc s alloc
-    with sv-as-loc (readReg (regs s) Input1)
-  ... | just loc = refl
-  ... | nothing  = refl
   exec-abstract-preserves-frame (lea-slot slot) s alloc = refl
   exec-abstract-preserves-frame (restore-input slot) s alloc
     with readLoc s (AtStack (current-frame alloc) slot)
   ... | just _  = refl
   ... | nothing = refl
-  exec-abstract-preserves-frame (instr-alloc-stack n) s alloc = refl
-  exec-abstract-preserves-frame (instr-dealloc-stack n) s alloc = refl
-  exec-abstract-preserves-frame (instr-reclaim-to n) s alloc = refl
-  exec-abstract-preserves-frame (instr-push-frame cap) s alloc = refl
-  exec-abstract-preserves-frame instr-pop-frame s alloc = refl
   exec-abstract-preserves-frame instr-call-closure s alloc = refl
   -- OCP-0003: Worklist instructions
-  exec-abstract-preserves-frame (worklist-init slot) s alloc = refl
-  exec-abstract-preserves-frame (worklist-push slot) s alloc = refl  -- alloc unchanged
-  exec-abstract-preserves-frame (worklist-pop slot) s alloc
-    with readLoc s (AtStack (current-frame alloc) slot)
-  ... | just _  = refl
-  ... | nothing = refl
-  exec-abstract-preserves-frame (worklist-check slot) s alloc = refl
   exec-abstract-preserves-frame (instr-sigop _)       s alloc = refl
   exec-abstract-preserves-frame (instr-load-const _ _) s alloc = refl
   exec-abstract-preserves-frame (instr-load-tag-lit _) s alloc = refl
@@ -892,12 +771,6 @@ module InstrPrimitives {FS : FrameSemantics} where
   ...   | just _  = refl
   ...   | nothing = refl
   exec-abstract-preserves-saved load-indirect s alloc | nothing = refl
-  exec-abstract-preserves-saved load-indirect-suc s alloc
-    with sv-as-loc (readReg (regs s) Input1)
-  ... | just loc with readLoc s (sucLoc loc)
-  ...   | just _  = refl
-  ...   | nothing = refl
-  exec-abstract-preserves-saved load-indirect-suc s alloc | nothing = refl
   exec-abstract-preserves-saved (load-from-slot slot) s alloc
     with readLoc s (AtStack (current-frame alloc) slot)
   ... | just _  = refl
@@ -907,28 +780,12 @@ module InstrPrimitives {FS : FrameSemantics} where
     with sv-as-loc (readReg (regs s) Input1)
   ... | just loc = refl
   ... | nothing  = refl
-  exec-abstract-preserves-saved store-indirect-suc s alloc
-    with sv-as-loc (readReg (regs s) Input1)
-  ... | just loc = refl
-  ... | nothing  = refl
   exec-abstract-preserves-saved (lea-slot slot) s alloc = refl
   exec-abstract-preserves-saved (restore-input slot) s alloc
     with readLoc s (AtStack (current-frame alloc) slot)
   ... | just _  = refl
   ... | nothing = refl
-  exec-abstract-preserves-saved (instr-alloc-stack n) s alloc = refl
-  exec-abstract-preserves-saved (instr-dealloc-stack n) s alloc = refl
-  exec-abstract-preserves-saved (instr-reclaim-to n) s alloc = refl
-  exec-abstract-preserves-saved (instr-push-frame cap) s alloc = refl
-  exec-abstract-preserves-saved instr-pop-frame s alloc = refl
   exec-abstract-preserves-saved instr-call-closure s alloc = refl
-  exec-abstract-preserves-saved (worklist-init slot) s alloc = refl
-  exec-abstract-preserves-saved (worklist-push slot) s alloc = refl
-  exec-abstract-preserves-saved (worklist-pop slot) s alloc
-    with readLoc s (AtStack (current-frame alloc) slot)
-  ... | just _  = refl
-  ... | nothing = refl
-  exec-abstract-preserves-saved (worklist-check slot) s alloc = refl
   exec-abstract-preserves-saved (instr-sigop _)       s alloc = refl
   exec-abstract-preserves-saved (instr-load-const _ _) s alloc = refl
   exec-abstract-preserves-saved (instr-load-tag-lit _) s alloc = refl
@@ -1028,12 +885,6 @@ module InstrPrimitives {FS : FrameSemantics} where
   ...   | just _  = refl
   ...   | nothing = refl
   exec-abstract-preserves-heapMem load-indirect s alloc nhw-load-indirect | nothing = refl
-  exec-abstract-preserves-heapMem load-indirect-suc s alloc nhw-load-indirect-suc
-    with sv-as-loc (readReg (regs s) Input1)
-  ... | just loc with readLoc s (sucLoc loc)
-  ...   | just _  = refl
-  ...   | nothing = refl
-  exec-abstract-preserves-heapMem load-indirect-suc s alloc nhw-load-indirect-suc | nothing = refl
   exec-abstract-preserves-heapMem (load-from-slot slot) s alloc nhw-load-from-slot
     with readLoc s (AtStack (current-frame alloc) slot)
   ... | just _  = refl
@@ -1045,21 +896,8 @@ module InstrPrimitives {FS : FrameSemantics} where
     with readLoc s (AtStack (current-frame alloc) slot)
   ... | just _  = refl
   ... | nothing = refl
-  exec-abstract-preserves-heapMem (instr-alloc-stack n) s alloc nhw-instr-alloc-stack = refl
-  exec-abstract-preserves-heapMem (instr-dealloc-stack n) s alloc nhw-instr-dealloc-stack = refl
-  exec-abstract-preserves-heapMem (instr-reclaim-to n) s alloc nhw-instr-reclaim-to = refl
-  exec-abstract-preserves-heapMem (instr-push-frame cap) s alloc nhw-instr-push-frame = refl
-  exec-abstract-preserves-heapMem instr-pop-frame s alloc nhw-instr-pop-frame = refl
   exec-abstract-preserves-heapMem instr-call-closure s alloc nhw-instr-call-closure = refl
   -- OCP-0003: Worklist instructions
-  exec-abstract-preserves-heapMem (worklist-init slot) s alloc nhw-worklist-init = refl
-  exec-abstract-preserves-heapMem (worklist-push slot) s alloc nhw-worklist-push =
-    writeLoc-heapMem-stack s (current-frame alloc) slot (readReg (regs s) Output)
-  exec-abstract-preserves-heapMem (worklist-pop slot) s alloc nhw-worklist-pop
-    with readLoc s (AtStack (current-frame alloc) slot)
-  ... | just _  = refl
-  ... | nothing = refl
-  exec-abstract-preserves-heapMem (worklist-check slot) s alloc nhw-worklist-check = refl
   exec-abstract-preserves-heapMem (instr-sigop si)      s alloc (nhw-instr-sigop e) = cong heapMem (sigop-store-id si s e)
   exec-abstract-preserves-heapMem (instr-load-const _ _) s alloc nhw-instr-load-const = refl
   exec-abstract-preserves-heapMem (instr-load-tag-lit _) s alloc nhw-instr-load-tag-lit = refl
@@ -1107,12 +945,6 @@ module InstrPrimitives {FS : FrameSemantics} where
   ...   | just _  = refl
   ...   | nothing = refl
   exec-abstract-preserves-stack-slot load-indirect s alloc f slot _ _ | nothing = refl
-  exec-abstract-preserves-stack-slot load-indirect-suc s alloc f slot _ _
-    with sv-as-loc (readReg (regs s) Input1)
-  ... | just loc with readLoc s (sucLoc loc)
-  ...   | just _  = refl
-  ...   | nothing = refl
-  exec-abstract-preserves-stack-slot load-indirect-suc s alloc f slot _ _ | nothing = refl
   exec-abstract-preserves-stack-slot (load-from-slot k) s alloc f slot _ _
     with readLoc s (AtStack (current-frame alloc) k)
   ... | just _  = refl
@@ -1123,22 +955,10 @@ module InstrPrimitives {FS : FrameSemantics} where
   ... | just _  = refl
   ... | nothing = refl
   -- Stack management instructions: preserve all memory
-  exec-abstract-preserves-stack-slot (instr-alloc-stack _) s alloc f slot _ _ = refl
-  exec-abstract-preserves-stack-slot (instr-dealloc-stack _) s alloc f slot _ _ = refl
-  exec-abstract-preserves-stack-slot (instr-reclaim-to _) s alloc f slot _ _ = refl
-  exec-abstract-preserves-stack-slot (instr-push-frame _) s alloc f slot _ _ = refl
-  exec-abstract-preserves-stack-slot instr-pop-frame s alloc f slot _ _ = refl
   exec-abstract-preserves-stack-slot instr-call-closure s alloc f slot _ _ = refl
   -- OCP-0003: Worklist instructions
-  exec-abstract-preserves-stack-slot (worklist-init _) s alloc f slot _ _ = refl
   -- worklist-push writes slot `k` (`instr-writes-slot` says so), so the premise
   -- rules it out (D270: it was a postulate claiming EVERY slot unchanged).
-  exec-abstract-preserves-stack-slot (worklist-push k) s alloc f slot _ ()
-  exec-abstract-preserves-stack-slot (worklist-pop k) s alloc f slot _ _
-    with readLoc s (AtStack (current-frame alloc) k)
-  ... | just _  = refl
-  ... | nothing = refl
-  exec-abstract-preserves-stack-slot (worklist-check _) s alloc f slot _ _ = refl
   exec-abstract-preserves-stack-slot (instr-sigop si)   s alloc f slot (nhw-instr-sigop e) _ = cong (λ x → stackMem x f slot) (sigop-store-id si s e)
   exec-abstract-preserves-stack-slot (instr-load-const _ _) s alloc f slot _ _ = refl
   exec-abstract-preserves-stack-slot (instr-load-tag-lit _) s alloc f slot _ _ = refl
@@ -1203,25 +1023,10 @@ module InstrPrimitives {FS : FrameSemantics} where
   ...   | just _  = refl
   ...   | nothing = refl
   exec-abstract-same-frame load-indirect s alloc₁ alloc₂ _ _ | nothing = refl
-  exec-abstract-same-frame load-indirect-suc s alloc₁ alloc₂ _ _
-    with sv-as-loc (readReg (regs s) Input1)
-  ... | just loc with readLoc s (sucLoc loc)
-  ...   | just _  = refl
-  ...   | nothing = refl
-  exec-abstract-same-frame load-indirect-suc s alloc₁ alloc₂ _ _ | nothing = refl
   exec-abstract-same-frame store-indirect s alloc₁ alloc₂ _ _
     with sv-as-loc (readReg (regs s) Input1)
   ... | just loc = refl
   ... | nothing  = refl
-  exec-abstract-same-frame store-indirect-suc s alloc₁ alloc₂ _ _
-    with sv-as-loc (readReg (regs s) Input1)
-  ... | just loc = refl
-  ... | nothing  = refl
-  exec-abstract-same-frame (instr-alloc-stack n) s alloc₁ alloc₂ _ _ = refl
-  exec-abstract-same-frame (instr-dealloc-stack n) s alloc₁ alloc₂ _ _ = refl
-  exec-abstract-same-frame (instr-reclaim-to n) s alloc₁ alloc₂ _ _ = refl
-  exec-abstract-same-frame (instr-push-frame cap) s alloc₁ alloc₂ _ _ = refl
-  exec-abstract-same-frame instr-pop-frame s alloc₁ alloc₂ _ _ = refl
   exec-abstract-same-frame instr-call-closure s alloc₁ alloc₂ _ _ = refl
   -- Instructions that use current-frame alloc
   exec-abstract-same-frame (load-from-slot slot) s alloc₁ alloc₂ _ frame-eq
@@ -1245,18 +1050,6 @@ module InstrPrimitives {FS : FrameSemantics} where
   ... | just _ | nothing | ()
   ... | nothing | just _ | ()
   -- OCP-0003: Worklist instructions
-  exec-abstract-same-frame (worklist-init slot) s alloc₁ alloc₂ _ _ = refl
-  exec-abstract-same-frame (worklist-push slot) s alloc₁ alloc₂ _ frame-eq
-    rewrite frame-eq = refl
-  exec-abstract-same-frame (worklist-pop slot) s alloc₁ alloc₂ _ frame-eq
-    with readLoc s (AtStack (current-frame alloc₁) slot)
-       | readLoc s (AtStack (current-frame alloc₂) slot)
-       | cong (λ f → readLoc s (AtStack f slot)) frame-eq
-  ... | just v₁ | just v₂ | eq rewrite just-injective eq = refl
-  ... | nothing | nothing | _ = refl
-  ... | just _ | nothing | ()
-  ... | nothing | just _ | ()
-  exec-abstract-same-frame (worklist-check slot) s alloc₁ alloc₂ _ _ = refl
   exec-abstract-same-frame (instr-sigop _)       s alloc₁ alloc₂ () _
   exec-abstract-same-frame (instr-load-const _ _) s alloc₁ alloc₂ _ _ = refl
   exec-abstract-same-frame (instr-load-tag-lit _) s alloc₁ alloc₂ _ _ = refl
@@ -1295,7 +1088,6 @@ module InstrPrimitives {FS : FrameSemantics} where
   next-slot-update-preserves-heap-ref : (alloc : AllocState {FS}) (n : ℕ) →
     next-heap-ref (record alloc { next-slot = n }) ≡ next-heap-ref alloc
   next-slot-update-preserves-heap-ref _ _ = refl
-
 
 
 ------------------------------------------------------------------------
@@ -1385,7 +1177,6 @@ module TraceHeapOwnership {FS : FrameSemantics} where
 -- Helper: check if instruction writes to heap (syntactic)
 InstrWritesToHeap : AbstractInstr → Set
 InstrWritesToHeap store-indirect           = ⊤
-InstrWritesToHeap store-indirect-suc       = ⊤
 InstrWritesToHeap (store-at _)             = ⊤
 InstrWritesToHeap (load-at _)              = ⊥
 InstrWritesToHeap (addr-at _)              = ⊥
@@ -1398,21 +1189,11 @@ InstrWritesToHeap (instr-room _)      = ⊥
 InstrWritesToHeap (instr-ctrl _)         = ⊥
 InstrWritesToHeap mov-to-input             = ⊥
 InstrWritesToHeap load-indirect            = ⊥
-InstrWritesToHeap load-indirect-suc        = ⊥
 InstrWritesToHeap (load-from-slot _)       = ⊥
 InstrWritesToHeap (store-at-slot _)        = ⊥
 InstrWritesToHeap (lea-slot _)             = ⊥
 InstrWritesToHeap (restore-input _)        = ⊥
-InstrWritesToHeap (instr-alloc-stack _)    = ⊥
-InstrWritesToHeap (instr-dealloc-stack _)  = ⊥
-InstrWritesToHeap (instr-reclaim-to _)     = ⊥
-InstrWritesToHeap (instr-push-frame _)     = ⊥
-InstrWritesToHeap instr-pop-frame          = ⊥
 InstrWritesToHeap instr-call-closure       = ⊥
-InstrWritesToHeap (worklist-init _)        = ⊥
-InstrWritesToHeap (worklist-push _)        = ⊥
-InstrWritesToHeap (worklist-pop _)         = ⊥
-InstrWritesToHeap (worklist-check _)       = ⊥
 InstrWritesToHeap (instr-sigop _)          = ⊥
 InstrWritesToHeap (instr-load-const _ _)   = ⊥
 InstrWritesToHeap (instr-load-tag-lit _)   = ⊥
@@ -1425,7 +1206,6 @@ InstrWritesToHeap (instr-alloc-heap _)     = ⊥
 TraceNoHeapWrites : AbstractTrace → Set
 TraceNoHeapWrites []                              = ⊤
 TraceNoHeapWrites (store-indirect ∷ _)            = ⊥
-TraceNoHeapWrites (store-indirect-suc ∷ _)        = ⊥
 TraceNoHeapWrites (store-at _ ∷ _)                = ⊥
 TraceNoHeapWrites (load-at _ ∷ t)                 = TraceNoHeapWrites t
 TraceNoHeapWrites (addr-at _ ∷ t)                 = TraceNoHeapWrites t
@@ -1439,21 +1219,11 @@ TraceNoHeapWrites (instr-room _ ∷ t)         = TraceNoHeapWrites t
 TraceNoHeapWrites (instr-ctrl _ ∷ t)            = TraceNoHeapWrites t
 TraceNoHeapWrites (mov-to-input ∷ t)              = TraceNoHeapWrites t
 TraceNoHeapWrites (load-indirect ∷ t)             = TraceNoHeapWrites t
-TraceNoHeapWrites (load-indirect-suc ∷ t)         = TraceNoHeapWrites t
 TraceNoHeapWrites (load-from-slot _ ∷ t)          = TraceNoHeapWrites t
 TraceNoHeapWrites (store-at-slot _ ∷ t)           = TraceNoHeapWrites t
 TraceNoHeapWrites (lea-slot _ ∷ t)                = TraceNoHeapWrites t
 TraceNoHeapWrites (restore-input _ ∷ t)           = TraceNoHeapWrites t
-TraceNoHeapWrites (instr-alloc-stack _ ∷ t)       = TraceNoHeapWrites t
-TraceNoHeapWrites (instr-dealloc-stack _ ∷ t)     = TraceNoHeapWrites t
-TraceNoHeapWrites (instr-reclaim-to _ ∷ t)        = TraceNoHeapWrites t
-TraceNoHeapWrites (instr-push-frame _ ∷ t)        = TraceNoHeapWrites t
-TraceNoHeapWrites (instr-pop-frame ∷ t)           = TraceNoHeapWrites t
 TraceNoHeapWrites (instr-call-closure ∷ t)        = TraceNoHeapWrites t
-TraceNoHeapWrites (worklist-init _ ∷ t)           = TraceNoHeapWrites t
-TraceNoHeapWrites (worklist-push _ ∷ t)           = TraceNoHeapWrites t
-TraceNoHeapWrites (worklist-pop _ ∷ t)            = TraceNoHeapWrites t
-TraceNoHeapWrites (worklist-check _ ∷ t)          = TraceNoHeapWrites t
 TraceNoHeapWrites (instr-sigop {B = B} _ ∷ t)     = (in-memory? B ≡ false) × TraceNoHeapWrites t
 TraceNoHeapWrites (instr-load-const _ _ ∷ t)      = TraceNoHeapWrites t
 TraceNoHeapWrites (instr-load-tag-lit _ ∷ t)      = TraceNoHeapWrites t
@@ -1491,28 +1261,17 @@ trace-no-heap-writes-append (instr-room _ ∷ t1) t2 tn1 tn2 = trace-no-heap-wri
 trace-no-heap-writes-append (instr-ctrl _ ∷ t1) t2 tn1 tn2 = trace-no-heap-writes-append t1 t2 tn1 tn2
 trace-no-heap-writes-append (mov-to-input ∷ t1) t2 tn1 tn2 = trace-no-heap-writes-append t1 t2 tn1 tn2
 trace-no-heap-writes-append (load-indirect ∷ t1) t2 tn1 tn2 = trace-no-heap-writes-append t1 t2 tn1 tn2
-trace-no-heap-writes-append (load-indirect-suc ∷ t1) t2 tn1 tn2 = trace-no-heap-writes-append t1 t2 tn1 tn2
 trace-no-heap-writes-append (load-from-slot _ ∷ t1) t2 tn1 tn2 = trace-no-heap-writes-append t1 t2 tn1 tn2
 trace-no-heap-writes-append (store-at-slot _ ∷ t1) t2 tn1 tn2 = trace-no-heap-writes-append t1 t2 tn1 tn2
 trace-no-heap-writes-append (store-indirect ∷ _) _ () _
-trace-no-heap-writes-append (store-indirect-suc ∷ _) _ () _
 trace-no-heap-writes-append (store-at _ ∷ _) _ () _
 trace-no-heap-writes-append (load-at _ ∷ t1) t2 tn1 tn2 = trace-no-heap-writes-append t1 t2 tn1 tn2
 trace-no-heap-writes-append (addr-at _ ∷ t1) t2 tn1 tn2 = trace-no-heap-writes-append t1 t2 tn1 tn2
 trace-no-heap-writes-append (load-rec _ ∷ t1) t2 tn1 tn2 = trace-no-heap-writes-append t1 t2 tn1 tn2
 trace-no-heap-writes-append (lea-slot _ ∷ t1) t2 tn1 tn2 = trace-no-heap-writes-append t1 t2 tn1 tn2
 trace-no-heap-writes-append (restore-input _ ∷ t1) t2 tn1 tn2 = trace-no-heap-writes-append t1 t2 tn1 tn2
-trace-no-heap-writes-append (instr-alloc-stack _ ∷ t1) t2 tn1 tn2 = trace-no-heap-writes-append t1 t2 tn1 tn2
-trace-no-heap-writes-append (instr-dealloc-stack _ ∷ t1) t2 tn1 tn2 = trace-no-heap-writes-append t1 t2 tn1 tn2
-trace-no-heap-writes-append (instr-reclaim-to _ ∷ t1) t2 tn1 tn2 = trace-no-heap-writes-append t1 t2 tn1 tn2
-trace-no-heap-writes-append (instr-push-frame _ ∷ t1) t2 tn1 tn2 = trace-no-heap-writes-append t1 t2 tn1 tn2
-trace-no-heap-writes-append (instr-pop-frame ∷ t1) t2 tn1 tn2 = trace-no-heap-writes-append t1 t2 tn1 tn2
 trace-no-heap-writes-append (instr-call-closure ∷ t1) t2 tn1 tn2 = trace-no-heap-writes-append t1 t2 tn1 tn2
 -- OCP-0003: Worklist instructions
-trace-no-heap-writes-append (worklist-init _ ∷ t1) t2 tn1 tn2 = trace-no-heap-writes-append t1 t2 tn1 tn2
-trace-no-heap-writes-append (worklist-push _ ∷ t1) t2 tn1 tn2 = trace-no-heap-writes-append t1 t2 tn1 tn2
-trace-no-heap-writes-append (worklist-pop _ ∷ t1) t2 tn1 tn2 = trace-no-heap-writes-append t1 t2 tn1 tn2
-trace-no-heap-writes-append (worklist-check _ ∷ t1) t2 tn1 tn2 = trace-no-heap-writes-append t1 t2 tn1 tn2
 trace-no-heap-writes-append (instr-sigop _ ∷ t1)    t2 (e , tn1) tn2 = e , trace-no-heap-writes-append t1 t2 tn1 tn2
 trace-no-heap-writes-append (instr-load-const _ _ ∷ t1) t2 tn1 tn2 = trace-no-heap-writes-append t1 t2 tn1 tn2
 trace-no-heap-writes-append (instr-load-tag-lit _ ∷ t1) t2 tn1 tn2 = trace-no-heap-writes-append t1 t2 tn1 tn2
@@ -1529,8 +1288,6 @@ trace-no-heap-writes-append (instr-alloc-heap _ ∷ t1)     t2 tn1 tn2 = trace-n
 ------------------------------------------------------------------------
 
 NoFrameOp : AbstractInstr → Set
-NoFrameOp (instr-push-frame _) = ⊥
-NoFrameOp instr-pop-frame      = ⊥
 {-# CATCHALL #-}
 NoFrameOp _                    = ⊤
 
@@ -1713,22 +1470,12 @@ module TracePrimitives {FS : FrameSemantics} where
     tnhw-head (instr-ctrl _) _ _ = nhw-instr-ctrl
     tnhw-head mov-to-input _ _ = nhw-mov-to-input
     tnhw-head load-indirect _ _ = nhw-load-indirect
-    tnhw-head load-indirect-suc _ _ = nhw-load-indirect-suc
     tnhw-head (load-from-slot _) _ _ = nhw-load-from-slot
     tnhw-head (store-at-slot _) _ _ = nhw-store-at-slot
     tnhw-head (lea-slot _) _ _ = nhw-lea-slot
     tnhw-head (restore-input _) _ _ = nhw-restore-input
-    tnhw-head (instr-alloc-stack _) _ _ = nhw-instr-alloc-stack
-    tnhw-head (instr-dealloc-stack _) _ _ = nhw-instr-dealloc-stack
-    tnhw-head (instr-reclaim-to _) _ _ = nhw-instr-reclaim-to
-    tnhw-head (instr-push-frame _) _ _ = nhw-instr-push-frame
-    tnhw-head instr-pop-frame _ _ = nhw-instr-pop-frame
     tnhw-head instr-call-closure _ _ = nhw-instr-call-closure
     -- OCP-0003: Worklist instructions
-    tnhw-head (worklist-init _) _ _ = nhw-worklist-init
-    tnhw-head (worklist-push _) _ _ = nhw-worklist-push
-    tnhw-head (worklist-pop _) _ _ = nhw-worklist-pop
-    tnhw-head (worklist-check _) _ _ = nhw-worklist-check
     tnhw-head (instr-sigop _)    _ (e , _) = nhw-instr-sigop e
     tnhw-head (instr-load-const _ _) _ _ = nhw-instr-load-const
     tnhw-head (instr-load-tag-lit _) _ _ = nhw-instr-load-tag-lit
@@ -1749,22 +1496,12 @@ module TracePrimitives {FS : FrameSemantics} where
     tnhw-tail (instr-ctrl _) rest tnhw = tnhw
     tnhw-tail mov-to-input rest tnhw = tnhw
     tnhw-tail load-indirect rest tnhw = tnhw
-    tnhw-tail load-indirect-suc rest tnhw = tnhw
     tnhw-tail (load-from-slot _) rest tnhw = tnhw
     tnhw-tail (store-at-slot _) rest tnhw = tnhw
     tnhw-tail (lea-slot _) rest tnhw = tnhw
     tnhw-tail (restore-input _) rest tnhw = tnhw
-    tnhw-tail (instr-alloc-stack _) rest tnhw = tnhw
-    tnhw-tail (instr-dealloc-stack _) rest tnhw = tnhw
-    tnhw-tail (instr-reclaim-to _) rest tnhw = tnhw
-    tnhw-tail (instr-push-frame _) rest tnhw = tnhw
-    tnhw-tail instr-pop-frame rest tnhw = tnhw
     tnhw-tail instr-call-closure rest tnhw = tnhw
     -- OCP-0003: Worklist instructions
-    tnhw-tail (worklist-init _) rest tnhw = tnhw
-    tnhw-tail (worklist-push _) rest tnhw = tnhw
-    tnhw-tail (worklist-pop _) rest tnhw = tnhw
-    tnhw-tail (worklist-check _) rest tnhw = tnhw
     tnhw-tail (instr-sigop _)    rest (_ , tnhw) = tnhw
     tnhw-tail (instr-load-const _ _) rest tnhw = tnhw
     tnhw-tail (instr-load-tag-lit _) rest tnhw = tnhw
@@ -1825,52 +1562,17 @@ module TracePrimitives {FS : FrameSemantics} where
       exec-trace-preserves-slot-below-nonwrite mov-to-input rest s alloc n slot twa tnhw slot<n nhw-mov-to-input refl
     exec-trace-preserves-slot-below (load-indirect ∷ rest) s alloc n slot twa tnhw slot<n =
       exec-trace-preserves-slot-below-nonwrite load-indirect rest s alloc n slot twa tnhw slot<n nhw-load-indirect refl
-    exec-trace-preserves-slot-below (load-indirect-suc ∷ rest) s alloc n slot twa tnhw slot<n =
-      exec-trace-preserves-slot-below-nonwrite load-indirect-suc rest s alloc n slot twa tnhw slot<n nhw-load-indirect-suc refl
     exec-trace-preserves-slot-below (load-from-slot k ∷ rest) s alloc n slot twa tnhw slot<n =
       exec-trace-preserves-slot-below-nonwrite (load-from-slot k) rest s alloc n slot twa tnhw slot<n nhw-load-from-slot refl
     exec-trace-preserves-slot-below (store-indirect ∷ rest) s alloc n slot twa () slot<n
-    exec-trace-preserves-slot-below (store-indirect-suc ∷ rest) s alloc n slot twa () slot<n
     exec-trace-preserves-slot-below (lea-slot k ∷ rest) s alloc n slot twa tnhw slot<n =
       exec-trace-preserves-slot-below-nonwrite (lea-slot k) rest s alloc n slot twa tnhw slot<n nhw-lea-slot refl
     exec-trace-preserves-slot-below (restore-input k ∷ rest) s alloc n slot twa tnhw slot<n =
       exec-trace-preserves-slot-below-nonwrite (restore-input k) rest s alloc n slot twa tnhw slot<n nhw-restore-input refl
-    exec-trace-preserves-slot-below (instr-alloc-stack m ∷ rest) s alloc n slot twa tnhw slot<n =
-      exec-trace-preserves-slot-below-nonwrite (instr-alloc-stack m) rest s alloc n slot twa tnhw slot<n nhw-instr-alloc-stack refl
-    exec-trace-preserves-slot-below (instr-dealloc-stack m ∷ rest) s alloc n slot twa tnhw slot<n =
-      exec-trace-preserves-slot-below-nonwrite (instr-dealloc-stack m) rest s alloc n slot twa tnhw slot<n nhw-instr-dealloc-stack refl
-    exec-trace-preserves-slot-below (instr-reclaim-to m ∷ rest) s alloc n slot twa tnhw slot<n =
-      exec-trace-preserves-slot-below-nonwrite (instr-reclaim-to m) rest s alloc n slot twa tnhw slot<n nhw-instr-reclaim-to refl
-    exec-trace-preserves-slot-below (instr-push-frame cap ∷ rest) s alloc n slot twa tnhw slot<n =
-      exec-trace-preserves-slot-below-nonwrite (instr-push-frame cap) rest s alloc n slot twa tnhw slot<n nhw-instr-push-frame refl
-    exec-trace-preserves-slot-below (instr-pop-frame ∷ rest) s alloc n slot twa tnhw slot<n =
-      exec-trace-preserves-slot-below-nonwrite instr-pop-frame rest s alloc n slot twa tnhw slot<n nhw-instr-pop-frame refl
     exec-trace-preserves-slot-below (instr-call-closure ∷ rest) s alloc n slot twa tnhw slot<n =
       exec-trace-preserves-slot-below-nonwrite instr-call-closure rest s alloc n slot twa tnhw slot<n nhw-instr-call-closure refl
     -- OCP-0003: Worklist instructions
-    exec-trace-preserves-slot-below (worklist-init k ∷ rest) s alloc n slot twa tnhw slot<n =
-      exec-trace-preserves-slot-below-nonwrite (worklist-init k) rest s alloc n slot twa tnhw slot<n nhw-worklist-init refl
     -- worklist-push writes to slot k, like store-at-slot
-    exec-trace-preserves-slot-below (worklist-push k ∷ rest) s alloc n slot (n≤k , twa-rest) tnhw slot<n
-      with halted s
-    ... | true = refl
-    ... | false =
-      let s' = proj₁ (exec-abstract (worklist-push k) s alloc)
-          alloc' = proj₂ (exec-abstract (worklist-push k) s alloc)
-          slot<k : slot < k
-          slot<k = ≤-trans slot<n n≤k
-          -- worklist-push k preserves slot since slot < k (similar to store-at-slot)
-          step-pres = store-at-slot-preserves-below slot k s alloc slot<k
-          frame-pres = exec-abstract-preserves-frame (worklist-push k) s alloc
-          ih = exec-trace-preserves-slot-below rest s' alloc' n slot twa-rest tnhw slot<n
-      in trans (subst (λ cf → readLoc (proj₁ (exec-trace rest s' alloc')) (AtStack cf slot) ≡
-                             readLoc s' (AtStack cf slot))
-                     frame-pres ih)
-               step-pres
-    exec-trace-preserves-slot-below (worklist-pop k ∷ rest) s alloc n slot twa tnhw slot<n =
-      exec-trace-preserves-slot-below-nonwrite (worklist-pop k) rest s alloc n slot twa tnhw slot<n nhw-worklist-pop refl
-    exec-trace-preserves-slot-below (worklist-check k ∷ rest) s alloc n slot twa tnhw slot<n =
-      exec-trace-preserves-slot-below-nonwrite (worklist-check k) rest s alloc n slot twa tnhw slot<n nhw-worklist-check refl
     exec-trace-preserves-slot-below (instr-sigop nm ∷ rest)   s alloc n slot twa tnhw slot<n =
       exec-trace-preserves-slot-below-nonwrite (instr-sigop nm) rest s alloc n slot twa tnhw slot<n (nhw-instr-sigop (proj₁ tnhw)) refl
     exec-trace-preserves-slot-below (instr-load-const p v ∷ rest) s alloc n slot twa tnhw slot<n =
@@ -1963,53 +1665,17 @@ module TracePrimitives {FS : FrameSemantics} where
       exec-trace-preserves-slot-above-nonwrite mov-to-input rest s alloc m slot twb tnhw m≤slot nhw-mov-to-input refl
     exec-trace-preserves-slot-above (load-indirect ∷ rest) s alloc m slot twb tnhw m≤slot =
       exec-trace-preserves-slot-above-nonwrite load-indirect rest s alloc m slot twb tnhw m≤slot nhw-load-indirect refl
-    exec-trace-preserves-slot-above (load-indirect-suc ∷ rest) s alloc m slot twb tnhw m≤slot =
-      exec-trace-preserves-slot-above-nonwrite load-indirect-suc rest s alloc m slot twb tnhw m≤slot nhw-load-indirect-suc refl
     exec-trace-preserves-slot-above (load-from-slot k ∷ rest) s alloc m slot twb tnhw m≤slot =
       exec-trace-preserves-slot-above-nonwrite (load-from-slot k) rest s alloc m slot twb tnhw m≤slot nhw-load-from-slot refl
     exec-trace-preserves-slot-above (store-indirect ∷ rest) s alloc m slot twb () m≤slot
-    exec-trace-preserves-slot-above (store-indirect-suc ∷ rest) s alloc m slot twb () m≤slot
     exec-trace-preserves-slot-above (lea-slot k ∷ rest) s alloc m slot twb tnhw m≤slot =
       exec-trace-preserves-slot-above-nonwrite (lea-slot k) rest s alloc m slot twb tnhw m≤slot nhw-lea-slot refl
     exec-trace-preserves-slot-above (restore-input k ∷ rest) s alloc m slot twb tnhw m≤slot =
       exec-trace-preserves-slot-above-nonwrite (restore-input k) rest s alloc m slot twb tnhw m≤slot nhw-restore-input refl
-    exec-trace-preserves-slot-above (instr-alloc-stack n ∷ rest) s alloc m slot twb tnhw m≤slot =
-      exec-trace-preserves-slot-above-nonwrite (instr-alloc-stack n) rest s alloc m slot twb tnhw m≤slot nhw-instr-alloc-stack refl
-    exec-trace-preserves-slot-above (instr-dealloc-stack n ∷ rest) s alloc m slot twb tnhw m≤slot =
-      exec-trace-preserves-slot-above-nonwrite (instr-dealloc-stack n) rest s alloc m slot twb tnhw m≤slot nhw-instr-dealloc-stack refl
-    exec-trace-preserves-slot-above (instr-reclaim-to n ∷ rest) s alloc m slot twb tnhw m≤slot =
-      exec-trace-preserves-slot-above-nonwrite (instr-reclaim-to n) rest s alloc m slot twb tnhw m≤slot nhw-instr-reclaim-to refl
-    exec-trace-preserves-slot-above (instr-push-frame cap ∷ rest) s alloc m slot twb tnhw m≤slot =
-      exec-trace-preserves-slot-above-nonwrite (instr-push-frame cap) rest s alloc m slot twb tnhw m≤slot nhw-instr-push-frame refl
-    exec-trace-preserves-slot-above (instr-pop-frame ∷ rest) s alloc m slot twb tnhw m≤slot =
-      exec-trace-preserves-slot-above-nonwrite instr-pop-frame rest s alloc m slot twb tnhw m≤slot nhw-instr-pop-frame refl
     exec-trace-preserves-slot-above (instr-call-closure ∷ rest) s alloc m slot twb tnhw m≤slot =
       exec-trace-preserves-slot-above-nonwrite instr-call-closure rest s alloc m slot twb tnhw m≤slot nhw-instr-call-closure refl
     -- OCP-0003: Worklist instructions
-    exec-trace-preserves-slot-above (worklist-init k ∷ rest) s alloc m slot twb tnhw m≤slot =
-      exec-trace-preserves-slot-above-nonwrite (worklist-init k) rest s alloc m slot twb tnhw m≤slot nhw-worklist-init refl
     -- worklist-push writes to slot k, like store-at-slot
-    exec-trace-preserves-slot-above (worklist-push k ∷ rest) s alloc m slot (k<m , twb-rest) tnhw m≤slot
-      with halted s
-    ... | true = refl
-    ... | false =
-      let s' = proj₁ (exec-abstract (worklist-push k) s alloc)
-          alloc' = proj₂ (exec-abstract (worklist-push k) s alloc)
-          -- k < m ≤ slot, so k < slot
-          k<slot : k < slot
-          k<slot = <-≤-trans k<m m≤slot
-          -- worklist-push k preserves slot since k < slot (similar to store-at-slot)
-          step-pres = store-at-slot-preserves-above k slot s alloc k<slot
-          frame-pres = exec-abstract-preserves-frame (worklist-push k) s alloc
-          ih = exec-trace-preserves-slot-above rest s' alloc' m slot twb-rest tnhw m≤slot
-      in trans (subst (λ cf → readLoc (proj₁ (exec-trace rest s' alloc')) (AtStack cf slot) ≡
-                             readLoc s' (AtStack cf slot))
-                     frame-pres ih)
-               step-pres
-    exec-trace-preserves-slot-above (worklist-pop k ∷ rest) s alloc m slot twb tnhw m≤slot =
-      exec-trace-preserves-slot-above-nonwrite (worklist-pop k) rest s alloc m slot twb tnhw m≤slot nhw-worklist-pop refl
-    exec-trace-preserves-slot-above (worklist-check k ∷ rest) s alloc m slot twb tnhw m≤slot =
-      exec-trace-preserves-slot-above-nonwrite (worklist-check k) rest s alloc m slot twb tnhw m≤slot nhw-worklist-check refl
     exec-trace-preserves-slot-above (instr-sigop nm ∷ rest)   s alloc m slot twb tnhw m≤slot =
       exec-trace-preserves-slot-above-nonwrite (instr-sigop nm) rest s alloc m slot twb tnhw m≤slot (nhw-instr-sigop (proj₁ tnhw)) refl
     exec-trace-preserves-slot-above (instr-load-const p v ∷ rest) s alloc m slot twb tnhw m≤slot =
@@ -2097,47 +1763,17 @@ module TracePrimitives {FS : FrameSemantics} where
       exec-trace-preserves-ancestor-nonwrite mov-to-input rest s alloc f slot cf≺f tnhw nhw-mov-to-input refl
     exec-trace-preserves-ancestor (load-indirect ∷ rest) s alloc f slot cf≺f tnhw =
       exec-trace-preserves-ancestor-nonwrite load-indirect rest s alloc f slot cf≺f tnhw nhw-load-indirect refl
-    exec-trace-preserves-ancestor (load-indirect-suc ∷ rest) s alloc f slot cf≺f tnhw =
-      exec-trace-preserves-ancestor-nonwrite load-indirect-suc rest s alloc f slot cf≺f tnhw nhw-load-indirect-suc refl
     exec-trace-preserves-ancestor (load-from-slot k ∷ rest) s alloc f slot cf≺f tnhw =
       exec-trace-preserves-ancestor-nonwrite (load-from-slot k) rest s alloc f slot cf≺f tnhw nhw-load-from-slot refl
     exec-trace-preserves-ancestor (store-indirect ∷ rest) s alloc f slot cf≺f () -- impossible: tnhw rules out store-indirect
-    exec-trace-preserves-ancestor (store-indirect-suc ∷ rest) s alloc f slot cf≺f () -- impossible
     exec-trace-preserves-ancestor (lea-slot k ∷ rest) s alloc f slot cf≺f tnhw =
       exec-trace-preserves-ancestor-nonwrite (lea-slot k) rest s alloc f slot cf≺f tnhw nhw-lea-slot refl
     exec-trace-preserves-ancestor (restore-input k ∷ rest) s alloc f slot cf≺f tnhw =
       exec-trace-preserves-ancestor-nonwrite (restore-input k) rest s alloc f slot cf≺f tnhw nhw-restore-input refl
-    exec-trace-preserves-ancestor (instr-alloc-stack m ∷ rest) s alloc f slot cf≺f tnhw =
-      exec-trace-preserves-ancestor-nonwrite (instr-alloc-stack m) rest s alloc f slot cf≺f tnhw nhw-instr-alloc-stack refl
-    exec-trace-preserves-ancestor (instr-dealloc-stack m ∷ rest) s alloc f slot cf≺f tnhw =
-      exec-trace-preserves-ancestor-nonwrite (instr-dealloc-stack m) rest s alloc f slot cf≺f tnhw nhw-instr-dealloc-stack refl
-    exec-trace-preserves-ancestor (instr-reclaim-to m ∷ rest) s alloc f slot cf≺f tnhw =
-      exec-trace-preserves-ancestor-nonwrite (instr-reclaim-to m) rest s alloc f slot cf≺f tnhw nhw-instr-reclaim-to refl
-    exec-trace-preserves-ancestor (instr-push-frame cap ∷ rest) s alloc f slot cf≺f tnhw =
-      exec-trace-preserves-ancestor-nonwrite (instr-push-frame cap) rest s alloc f slot cf≺f tnhw nhw-instr-push-frame refl
-    exec-trace-preserves-ancestor (instr-pop-frame ∷ rest) s alloc f slot cf≺f tnhw =
-      exec-trace-preserves-ancestor-nonwrite instr-pop-frame rest s alloc f slot cf≺f tnhw nhw-instr-pop-frame refl
     exec-trace-preserves-ancestor (instr-call-closure ∷ rest) s alloc f slot cf≺f tnhw =
       exec-trace-preserves-ancestor-nonwrite instr-call-closure rest s alloc f slot cf≺f tnhw nhw-instr-call-closure refl
     -- OCP-0003: Worklist instructions
-    exec-trace-preserves-ancestor (worklist-init k ∷ rest) s alloc f slot cf≺f tnhw =
-      exec-trace-preserves-ancestor-nonwrite (worklist-init k) rest s alloc f slot cf≺f tnhw nhw-worklist-init refl
     -- worklist-push writes to current-frame, preserves ancestor f (like store-at-slot)
-    exec-trace-preserves-ancestor (worklist-push k ∷ rest) s alloc f slot cf≺f tnhw with halted s
-    ... | true = refl
-    ... | false =
-      let s' = proj₁ (exec-abstract (worklist-push k) s alloc)
-          alloc' = proj₂ (exec-abstract (worklist-push k) s alloc)
-          -- worklist-push writes to current-frame, preserves ancestor f
-          step-pres = store-at-slot-preserves-ancestor k s alloc f slot cf≺f
-          cf≺f' : current-frame alloc' ≺ f
-          cf≺f' = subst (λ cf → cf ≺ f) (sym (exec-abstract-preserves-frame (worklist-push k) s alloc)) cf≺f
-          ih = exec-trace-preserves-ancestor rest s' alloc' f slot cf≺f' tnhw
-      in trans ih step-pres
-    exec-trace-preserves-ancestor (worklist-pop k ∷ rest) s alloc f slot cf≺f tnhw =
-      exec-trace-preserves-ancestor-nonwrite (worklist-pop k) rest s alloc f slot cf≺f tnhw nhw-worklist-pop refl
-    exec-trace-preserves-ancestor (worklist-check k ∷ rest) s alloc f slot cf≺f tnhw =
-      exec-trace-preserves-ancestor-nonwrite (worklist-check k) rest s alloc f slot cf≺f tnhw nhw-worklist-check refl
     exec-trace-preserves-ancestor (instr-sigop nm ∷ rest)   s alloc f slot cf≺f tnhw =
       exec-trace-preserves-ancestor-nonwrite (instr-sigop nm) rest s alloc f slot cf≺f tnhw (nhw-instr-sigop (proj₁ tnhw)) refl
     exec-trace-preserves-ancestor (instr-load-const p v ∷ rest) s alloc f slot cf≺f tnhw =
@@ -2202,8 +1838,6 @@ module TracePrimitives {FS : FrameSemantics} where
     in trans ih step-pres
 
 
-
-
   -- (D) FRAME PRESERVATION - trace version
   -- (proved alongside exec-abstract-preserves-frame above)
 
@@ -2247,16 +1881,8 @@ module TracePrimitives {FS : FrameSemantics} where
     iph-mov-to-input          : InstrPreservesHalted mov-to-input
     iph-store-at-slot      : ∀ {slot} → InstrPreservesHalted (store-at-slot slot)
     iph-lea-slot           : ∀ {slot} → InstrPreservesHalted (lea-slot slot)
-    iph-alloc-stack        : ∀ {n} → InstrPreservesHalted (instr-alloc-stack n)
-    iph-dealloc-stack      : ∀ {n} → InstrPreservesHalted (instr-dealloc-stack n)
-    iph-reclaim-to         : ∀ {n} → InstrPreservesHalted (instr-reclaim-to n)
-    iph-push-frame         : ∀ {cap} → InstrPreservesHalted (instr-push-frame cap)
-    iph-pop-frame          : InstrPreservesHalted instr-pop-frame
     iph-call-closure       : InstrPreservesHalted instr-call-closure
     -- OCP-0003: Worklist instructions
-    iph-worklist-init      : ∀ {slot} → InstrPreservesHalted (worklist-init slot)
-    iph-worklist-push      : ∀ {slot} → InstrPreservesHalted (worklist-push slot)
-    iph-worklist-check     : ∀ {slot} → InstrPreservesHalted (worklist-check slot)
     -- Plan 0.2.4.2 Phase D: closure-reg save (no-op at the abstract level)
     iph-instr-save-closure-reg : InstrPreservesHalted instr-save-closure-reg
 
@@ -2276,17 +1902,8 @@ module TracePrimitives {FS : FrameSemantics} where
   exec-abstract-preserves-halted (store-at-slot slot) s alloc h-eq _ =
     trans (writeLoc-halted s (AtStack (current-frame alloc) slot) (readReg (regs s) Output)) h-eq
   exec-abstract-preserves-halted (lea-slot slot) s alloc h-eq _ = h-eq
-  exec-abstract-preserves-halted (instr-alloc-stack n) s alloc h-eq _ = h-eq
-  exec-abstract-preserves-halted (instr-dealloc-stack n) s alloc h-eq _ = h-eq
-  exec-abstract-preserves-halted (instr-reclaim-to n) s alloc h-eq _ = h-eq
-  exec-abstract-preserves-halted (instr-push-frame cap) s alloc h-eq _ = h-eq
-  exec-abstract-preserves-halted instr-pop-frame s alloc h-eq _ = h-eq
   exec-abstract-preserves-halted instr-call-closure s alloc h-eq _ = h-eq
   -- OCP-0003: Worklist instructions (the unconditional ones)
-  exec-abstract-preserves-halted (worklist-init slot) s alloc h-eq _ = h-eq
-  exec-abstract-preserves-halted (worklist-push slot) s alloc h-eq _ =
-    trans (writeLoc-halted s (AtStack (current-frame alloc) slot) (readReg (regs s) Output)) h-eq
-  exec-abstract-preserves-halted (worklist-check slot) s alloc h-eq _ = h-eq
   -- Plan 0.2.4.2 Phase D: closure-reg save is a no-op at the abstract level
   exec-abstract-preserves-halted instr-save-closure-reg s alloc h-eq _ = h-eq
   -- Plan 0.11 Task A: SigOp may halt (e.g. the exit syscall), so it is NOT
@@ -2353,10 +1970,6 @@ module TracePrimitives {FS : FrameSemantics} where
     ∃-syntax (λ (loc : ValueLocation FS) →
       (sv-as-loc (readReg (regs s) Input1) ≡ just loc) ×
       ∃-syntax (λ (v : StoredValue FS) → readLoc s loc ≡ just v))
-  InstrWF s _     load-indirect-suc        =
-    ∃-syntax (λ (loc : ValueLocation FS) →
-      (sv-as-loc (readReg (regs s) Input1) ≡ just loc) ×
-      ∃-syntax (λ (v : StoredValue FS) → readLoc s (sucLoc loc) ≡ just v))
   InstrWF s alloc (load-from-slot slot)    =
     ∃-syntax (λ (v : StoredValue FS) →
       readLoc s (AtStack (current-frame alloc) slot) ≡ just v)
@@ -2366,12 +1979,6 @@ module TracePrimitives {FS : FrameSemantics} where
   InstrWF s _     store-indirect           =
     ∃-syntax (λ (loc : ValueLocation FS) →
       sv-as-loc (readReg (regs s) Input1) ≡ just loc)
-  InstrWF s _     store-indirect-suc       =
-    ∃-syntax (λ (loc : ValueLocation FS) →
-      sv-as-loc (readReg (regs s) Input1) ≡ just loc)
-  InstrWF s alloc (worklist-pop slot)      =
-    ∃-syntax (λ (v : StoredValue FS) →
-      readLoc s (AtStack (current-frame alloc) slot) ≡ just v)
   -- Plan 0.123 B.4 R1: the offset forms, as their `-indirect` models.
   InstrWF s alloc (load-at k)              =
     ∃-syntax (λ (loc : ValueLocation FS) →
@@ -2422,13 +2029,6 @@ module TracePrimitives {FS : FrameSemantics} where
   load-indirect-twf loc v rdi-eq read-eq =
     loc , cong sv-as-loc rdi-eq , v , read-eq
 
-  load-indirect-suc-twf : ∀ {s : LocState FS} {alloc : AllocState {FS}}
-    (loc : ValueLocation FS) (v : StoredValue FS) →
-    readReg (regs s) Input1 ≡ SV-Ptr loc →
-    readLoc s (sucLoc loc) ≡ just v →
-    InstrWF s alloc load-indirect-suc
-  load-indirect-suc-twf loc v rdi-eq read-eq =
-    loc , cong sv-as-loc rdi-eq , v , read-eq
 
   -- State-threaded chain of per-instruction halt-preservation
   -- preconditions. Each link witnesses InstrWF at the state reached
@@ -2500,26 +2100,13 @@ module TracePrimitives {FS : FrameSemantics} where
   exec-abstract-preserves-halted-WF store-indirect          s alloc h-eq (loc , rdi-eq)
     with sv-as-loc (readReg (regs s) Input1) | rdi-eq
   ... | .(just loc) | refl = trans (writeLoc-halted s loc (readReg (regs s) Output)) h-eq
-  exec-abstract-preserves-halted-WF store-indirect-suc      s alloc h-eq (loc , rdi-eq)
-    with sv-as-loc (readReg (regs s) Input1) | rdi-eq
-  ... | .(just loc) | refl = trans (writeLoc-halted s (sucLoc loc) (readReg (regs s) Output)) h-eq
   exec-abstract-preserves-halted-WF (lea-slot _)            s alloc h-eq _ = h-eq
-  exec-abstract-preserves-halted-WF (instr-alloc-stack _)   s alloc h-eq _ = h-eq
-  exec-abstract-preserves-halted-WF (instr-dealloc-stack _) s alloc h-eq _ = h-eq
-  exec-abstract-preserves-halted-WF (instr-reclaim-to _)    s alloc h-eq _ = h-eq
-  exec-abstract-preserves-halted-WF (instr-push-frame _)    s alloc h-eq _ = h-eq
-  exec-abstract-preserves-halted-WF instr-pop-frame         s alloc h-eq _ = h-eq
   exec-abstract-preserves-halted-WF instr-call-closure      s alloc h-eq _ = h-eq
   -- load-indirect: InstrWF carries (loc , sv-as-loc Input1 ≡ just loc , v , readLoc s loc ≡ just v).
   exec-abstract-preserves-halted-WF load-indirect           s alloc h-eq (loc , rdi-eq , v , read-eq)
     with sv-as-loc (readReg (regs s) Input1) | rdi-eq
   ... | .(just loc) | refl
     with readLoc s loc | read-eq
-  ... | .(just v) | refl = h-eq
-  exec-abstract-preserves-halted-WF load-indirect-suc       s alloc h-eq (loc , rdi-eq , v , read-eq)
-    with sv-as-loc (readReg (regs s) Input1) | rdi-eq
-  ... | .(just loc) | refl
-    with readLoc s (sucLoc loc) | read-eq
   ... | .(just v) | refl = h-eq
   -- load-from-slot: requires the slot read succeeds.
   exec-abstract-preserves-halted-WF (load-from-slot slot)   s alloc h-eq (v , read-eq)
@@ -2529,14 +2116,7 @@ module TracePrimitives {FS : FrameSemantics} where
   exec-abstract-preserves-halted-WF (restore-input slot)    s alloc h-eq (v , read-eq)
     with readLoc s (AtStack (current-frame alloc) slot) | read-eq
   ... | .(just v) | refl = h-eq
-  exec-abstract-preserves-halted-WF (worklist-init _)       s alloc h-eq _ = h-eq
-  exec-abstract-preserves-halted-WF (worklist-push slot)    s alloc h-eq _ =
-    exec-abstract-preserves-halted (worklist-push slot) s alloc h-eq iph-worklist-push
   -- worklist-pop has the same body as load-from-slot.
-  exec-abstract-preserves-halted-WF (worklist-pop slot)     s alloc h-eq (v , read-eq)
-    with readLoc s (AtStack (current-frame alloc) slot) | read-eq
-  ... | .(just v) | refl = h-eq
-  exec-abstract-preserves-halted-WF (worklist-check _)      s alloc h-eq _ = h-eq
   exec-abstract-preserves-halted-WF instr-save-closure-reg  s alloc h-eq _ = h-eq
   -- sigop: the witness is the fact (D270).
   exec-abstract-preserves-halted-WF (instr-sigop si)        s alloc h-eq iwf = iwf
@@ -2626,10 +2206,6 @@ module TracePrimitives {FS : FrameSemantics} where
     with sv-as-loc (readReg (regs s) Input1)
   ... | just _  = refl
   ... | nothing = refl
-  exec-abstract-state-frame-eq store-indirect-suc      s alloc alloc' _ fe
-    with sv-as-loc (readReg (regs s) Input1)
-  ... | just _  = refl
-  ... | nothing = refl
   exec-abstract-state-frame-eq load-indirect           s alloc alloc' _ fe
     with sv-as-loc (readReg (regs s) Input1)
   ... | just l with readLoc s l
@@ -2637,20 +2213,8 @@ module TracePrimitives {FS : FrameSemantics} where
   ...   | nothing = refl
   exec-abstract-state-frame-eq load-indirect           s alloc alloc' _ fe
     | nothing = refl
-  exec-abstract-state-frame-eq load-indirect-suc       s alloc alloc' _ fe
-    with sv-as-loc (readReg (regs s) Input1)
-  ... | just l with readLoc s (sucLoc l)
-  ...   | just _  = refl
-  ...   | nothing = refl
-  exec-abstract-state-frame-eq load-indirect-suc       s alloc alloc' _ fe
-    | nothing = refl
   exec-abstract-state-frame-eq (lea-slot slot)         s alloc alloc' _ fe =
     cong (λ f → record s { regs = writeReg (regs s) Output (SV-Ptr (AtStack f slot)) }) fe
-  exec-abstract-state-frame-eq (instr-alloc-stack _)   s _ _ _ _ = refl
-  exec-abstract-state-frame-eq (instr-dealloc-stack _) s _ _ _ _ = refl
-  exec-abstract-state-frame-eq (instr-reclaim-to _)    s _ _ _ _ = refl
-  exec-abstract-state-frame-eq (instr-push-frame _)    s _ _ _ _ = refl
-  exec-abstract-state-frame-eq instr-pop-frame         s _ _ _ _ = refl
   exec-abstract-state-frame-eq instr-call-closure      s _ _ _ _ = refl
   exec-abstract-state-frame-eq (load-from-slot slot)   s alloc alloc' _ fe
     rewrite (sym fe)
@@ -2662,15 +2226,6 @@ module TracePrimitives {FS : FrameSemantics} where
     with readLoc s (AtStack (current-frame alloc) slot)
   ... | just _  = refl
   ... | nothing = refl
-  exec-abstract-state-frame-eq (worklist-init _)       s _ _ _ _ = refl
-  exec-abstract-state-frame-eq (worklist-push slot)    s alloc alloc' _ fe =
-    cong (λ f → writeLoc s (AtStack f slot) (readReg (regs s) Output)) fe
-  exec-abstract-state-frame-eq (worklist-pop slot)     s alloc alloc' _ fe
-    rewrite (sym fe)
-    with readLoc s (AtStack (current-frame alloc) slot)
-  ... | just _  = refl
-  ... | nothing = refl
-  exec-abstract-state-frame-eq (worklist-check _)      s _ _ _ _ = refl
   exec-abstract-state-frame-eq instr-save-closure-reg  s _ _ _ _ = refl
   exec-abstract-state-frame-eq (instr-sigop _)         s _ _ () _
   exec-abstract-state-frame-eq (instr-load-const _ _)  s _ _ _ _ = refl
@@ -2678,7 +2233,6 @@ module TracePrimitives {FS : FrameSemantics} where
   exec-abstract-state-frame-eq (instr-load-code-addr _) s _ _ _ _ = refl
   -- instr-alloc-heap: absurd precondition (EffectStateOnlyDependsOnFrame eff-heap-alloc = ⊥).
   exec-abstract-state-frame-eq (instr-alloc-heap _)    s _ _ () _
-
 
 
   -- TraceWF transfer when allocs are propositionally equal.
@@ -3466,75 +3020,22 @@ module RecSchemeSemantics {FS : FrameSemantics} where
   ------------------------------------------------------------------------
 
   -- 4-instr trace (parameterised by the result slot).
-  rec-scheme-trace-4 : (n : ℕ) → AbstractTrace
-  rec-scheme-trace-4 n = instr-alloc-stack 1 ∷ mov-to-output ∷ store-at-slot n ∷ lea-slot n ∷ []
 
   -- After the 4-instr trace, halted is preserved.
-  rec-scheme-preserves-halted-4 : ∀ (n : ℕ) (s : LocState FS) (alloc : AllocState {FS}) →
-    halted s ≡ false →
-    halted (proj₁ (exec-trace (rec-scheme-trace-4 n) s alloc)) ≡ false
-  rec-scheme-preserves-halted-4 n s alloc not-halted =
-    exec-trace-preserves-halted (rec-scheme-trace-4 n) s alloc not-halted
-      (tph-∷ iph-alloc-stack
-        (tph-∷ iph-mov-to-output
-          (tph-∷ iph-store-at-slot (tph-∷ iph-lea-slot tph-[]))))
 
   -- D150: the 4-instr trace leaves `alloc` UNCHANGED. It used to bump
   -- `next-slot` by 1, via `instr-alloc-stack 1`; that instruction is now a
   -- no-op because `next-slot` is a construction-time frontier and nothing in
   -- the emitted bytes moves it. The other three instructions always preserved
   -- alloc, so the whole trace is now alloc-neutral.
-  rec-scheme-alloc-correct-4 : ∀ (n : ℕ) (s : LocState FS) (alloc : AllocState {FS}) →
-    halted s ≡ false →
-    proj₂ (exec-trace (rec-scheme-trace-4 n) s alloc) ≡ alloc
-  rec-scheme-alloc-correct-4 n s alloc not-halted =
-    let s₁ = proj₁ (exec-abstract (instr-alloc-stack 1) s alloc)
-        alloc₁ = proj₂ (exec-abstract (instr-alloc-stack 1) s alloc)
-        h₁ = exec-abstract-preserves-halted (instr-alloc-stack 1) s alloc not-halted iph-alloc-stack
-        s₂ = proj₁ (exec-abstract mov-to-output s₁ alloc₁)
-        h₂ = exec-abstract-preserves-halted mov-to-output s₁ alloc₁ h₁ iph-mov-to-output
-        s₃ = proj₁ (exec-abstract (store-at-slot n) s₂ alloc₁)
-        h₃ = exec-abstract-preserves-halted (store-at-slot n) s₂ alloc₁ h₂ iph-store-at-slot
-        d₀ = exec-trace-cons (instr-alloc-stack 1) _ s alloc not-halted
-        d₁ = exec-trace-cons mov-to-output _ s₁ alloc₁ h₁
-        d₂ = exec-trace-cons (store-at-slot n) _ s₂ alloc₁ h₂
-        d₃ = exec-trace-single (lea-slot n) s₃ alloc₁ h₃
-    in cong proj₂ (trans d₀ (trans d₁ (trans d₂ d₃)))
 
   -- After the 4-instr trace, Output = SV-Ptr (AtStack (current-frame alloc) n).
   -- The lea-slot at the end uses current-frame of the alloc-at-that-point;
   -- since instr-alloc-stack only changes next-slot, current-frame is
   -- preserved throughout.
-  rec-scheme-output-is-slot-4 : ∀ (n : ℕ) (s : LocState FS) (alloc : AllocState {FS}) →
-    halted s ≡ false →
-    readReg (regs (proj₁ (exec-trace (rec-scheme-trace-4 n) s alloc))) Output ≡
-    SV-Ptr (AtStack (current-frame alloc) n)
-  rec-scheme-output-is-slot-4 n s alloc not-halted =
-    let s₁ = proj₁ (exec-abstract (instr-alloc-stack 1) s alloc)
-        alloc₁ = proj₂ (exec-abstract (instr-alloc-stack 1) s alloc)
-        h₁ = exec-abstract-preserves-halted (instr-alloc-stack 1) s alloc not-halted iph-alloc-stack
-        frame-eq : current-frame alloc₁ ≡ current-frame alloc
-        frame-eq = refl  -- instr-alloc-stack only changes next-slot
-        -- Recurse via existing 3-instr helper at (s₁, alloc₁).
-        tail-result : readReg (regs (proj₁ (exec-trace (mov-to-output ∷ store-at-slot n ∷ lea-slot n ∷ []) s₁ alloc₁))) Output ≡
-                      SV-Ptr (AtStack (current-frame alloc₁) n)
-        tail-result = rec-scheme-output-is-slot n s₁ alloc₁ h₁
-        d₀ = exec-trace-cons (instr-alloc-stack 1) _ s alloc not-halted
-    in trans (cong (λ p → readReg (regs (proj₁ p)) Output) d₀) tail-result
 
   -- Slot below the result slot is preserved by the 4-instr trace.
   -- Used in trace-writes-below proofs.
-  rec-scheme-preserves-slot-below-4 : ∀ (n k : ℕ) (s : LocState FS) (alloc : AllocState {FS}) →
-    halted s ≡ false →
-    k < n →
-    readLoc (proj₁ (exec-trace (rec-scheme-trace-4 n) s alloc))
-            (AtStack (current-frame alloc) k) ≡
-    readLoc s (AtStack (current-frame alloc) k)
-  rec-scheme-preserves-slot-below-4 n k s alloc not-halted k<n =
-    exec-trace-preserves-slot-below (rec-scheme-trace-4 n) s alloc n k
-      (≤-refl , tt)  -- TraceWritesAbove n: only store-at-slot n writes; n ≤ n
-      tt             -- TraceNoHeapWrites
-      k<n
 
   -- BeforeFrontier mem-preserved-4 lives in producer files (which open
   -- BeforeFrontier from CCC.Machine.Allocation); the building blocks are
@@ -3542,31 +3043,8 @@ module RecSchemeSemantics {FS : FrameSemantics} where
   -- and rec-scheme-preserves-heap-4 below.
 
   -- Helper: ancestor frame preservation through the 4-instr trace.
-  rec-scheme-preserves-ancestor-4 : ∀ (n : ℕ) (s : LocState FS) (alloc : AllocState {FS}) (f : RSFrame) (k : ℕ) →
-    halted s ≡ false →
-    f ≢ current-frame alloc →
-    readLoc (proj₁ (exec-trace (rec-scheme-trace-4 n) s alloc)) (AtStack f k) ≡
-    readLoc s (AtStack f k)
-  rec-scheme-preserves-ancestor-4 n s alloc f k not-halted f≢cf =
-    let s₁ = proj₁ (exec-abstract (instr-alloc-stack 1) s alloc)
-        alloc₁ = proj₂ (exec-abstract (instr-alloc-stack 1) s alloc)
-        h₁ = exec-abstract-preserves-halted (instr-alloc-stack 1) s alloc not-halted iph-alloc-stack
-        alloc-step-mem : readLoc s₁ (AtStack f k) ≡ readLoc s (AtStack f k)
-        alloc-step-mem = refl  -- instr-alloc-stack no longer touches the LocState at all (0.63)
-        f≢cf₁ : f ≢ current-frame alloc₁
-        f≢cf₁ = f≢cf  -- current-frame alloc₁ = current-frame alloc (definitional)
-        tail-result = rec-scheme-preserves-ancestor-3 n s₁ alloc₁ f k h₁ f≢cf₁
-        d₀ = exec-trace-cons (instr-alloc-stack 1) _ s alloc not-halted
-    in trans (cong (λ p → readLoc (proj₁ p) (AtStack f k)) d₀)
-             (trans tail-result alloc-step-mem)
 
   -- Helper: heap-loc preservation through the 4-instr trace.
-  rec-scheme-preserves-heap-4 : ∀ (n : ℕ) (s : LocState FS) (alloc : AllocState {FS}) (hl : HeapLocation) →
-    halted s ≡ false →
-    readLoc (proj₁ (exec-trace (rec-scheme-trace-4 n) s alloc)) (AtDynamic hl) ≡
-    readLoc s (AtDynamic hl)
-  rec-scheme-preserves-heap-4 n s alloc hl not-halted =
-    exec-trace-preserves-heap-loc (rec-scheme-trace-4 n) s alloc hl tt
 
   ------------------------------------------------------------------------
   -- Helper lemmas for RecTrace register setup proofs
@@ -3578,70 +3056,16 @@ module RecSchemeSemantics {FS : FrameSemantics} where
   -- Plan 0.13.2: Input1 holds StoredValue. We require the register to
   -- hold an SV-Ptr so sv-as-loc resolves; the lemmas now case-split on
   -- this resolution to handle the abstract semantics' with-block.
-  exec-abstract-load-indirect-suc-output : ∀ (s : LocState FS) (alloc : AllocState {FS})
-    (input-loc : ValueLocation FS) (payload-loc : StoredValue FS) →
-    readReg (regs s) Input1 ≡ SV-Ptr input-loc →
-    readLoc s (sucLoc input-loc) ≡ just payload-loc →
-    readReg (regs (proj₁ (exec-abstract load-indirect-suc s alloc))) Output ≡ payload-loc
-  exec-abstract-load-indirect-suc-output s alloc input-loc payload-loc rdi-eq ptr-eq
-    with readReg (regs s) Input1 | rdi-eq
-  ... | .(SV-Ptr input-loc) | refl
-    with readLoc s (sucLoc input-loc) | ptr-eq
-  ... | .(just payload-loc) | refl = writeReg-same (regs s) Output payload-loc
 
   -- (exec-abstract-load-indirect-output already defined below; reused by
   -- prod-left-setup-input-helper.)
 
   -- load-indirect-suc preserves Input1 register (it only writes to Output)
-  exec-abstract-load-indirect-suc-preserves-input : ∀ (s : LocState FS) (alloc : AllocState {FS}) →
-    readReg (regs (proj₁ (exec-abstract load-indirect-suc s alloc))) Input1 ≡ readReg (regs s) Input1
-  exec-abstract-load-indirect-suc-preserves-input s alloc
-    with sv-as-loc (readReg (regs s) Input1)
-  ... | just loc with readLoc s (sucLoc loc)
-  ...   | just v  = writeReg-preserves (regs s) Output Input1 v (λ ())
-  ...   | nothing = refl
-  exec-abstract-load-indirect-suc-preserves-input s alloc
-    | nothing = refl
 
   -- load-indirect-suc preserves memory (it only writes to registers)
-  exec-abstract-load-indirect-suc-preserves-mem : ∀ (s : LocState FS) (alloc : AllocState {FS})
-    (loc : ValueLocation FS) →
-    readLoc (proj₁ (exec-abstract load-indirect-suc s alloc)) loc ≡ readLoc s loc
-  exec-abstract-load-indirect-suc-preserves-mem s alloc (AtStack f k)
-    with sv-as-loc (readReg (regs s) Input1)
-  ... | just l with readLoc s (sucLoc l)
-  ...   | just _  = refl
-  ...   | nothing = refl
-  exec-abstract-load-indirect-suc-preserves-mem s alloc (AtStack f k)
-    | nothing = refl
-  exec-abstract-load-indirect-suc-preserves-mem s alloc (AtDynamic hl)
-    with sv-as-loc (readReg (regs s) Input1)
-  ... | just l with readLoc s (sucLoc l)
-  ...   | just _  = refl
-  ...   | nothing = refl
-  exec-abstract-load-indirect-suc-preserves-mem s alloc (AtDynamic hl)
-    | nothing = refl
 
   -- load-indirect-suc preserves stackMem and heapMem
-  exec-abstract-load-indirect-suc-preserves-stackMem : ∀ (s : LocState FS) (alloc : AllocState {FS}) →
-    stackMem (proj₁ (exec-abstract load-indirect-suc s alloc)) ≡ stackMem s
-  exec-abstract-load-indirect-suc-preserves-stackMem s alloc
-    with sv-as-loc (readReg (regs s) Input1)
-  ... | just l with readLoc s (sucLoc l)
-  ...   | just _  = refl
-  ...   | nothing = refl
-  exec-abstract-load-indirect-suc-preserves-stackMem s alloc
-    | nothing = refl
 
-  exec-abstract-load-indirect-suc-preserves-heapMem : ∀ (s : LocState FS) (alloc : AllocState {FS}) →
-    heapMem (proj₁ (exec-abstract load-indirect-suc s alloc)) ≡ heapMem s
-  exec-abstract-load-indirect-suc-preserves-heapMem s alloc
-    with sv-as-loc (readReg (regs s) Input1)
-  ... | just l with readLoc s (sucLoc l)
-  ...   | just _  = refl
-  ...   | nothing = refl
-  exec-abstract-load-indirect-suc-preserves-heapMem s alloc
-    | nothing = refl
 
   ------------------------------------------------------------------------
   -- load-indirect lemmas (parallel to load-indirect-suc)
@@ -3718,15 +3142,6 @@ module RecSchemeSemantics {FS : FrameSemantics} where
   exec-abstract-mov-to-input-preserves-heapMem s alloc = refl
 
   -- load-indirect-suc preserves alloc (it doesn't modify allocation state)
-  exec-abstract-load-indirect-suc-preserves-alloc : ∀ (s : LocState FS) (alloc : AllocState {FS}) →
-    proj₂ (exec-abstract load-indirect-suc s alloc) ≡ alloc
-  exec-abstract-load-indirect-suc-preserves-alloc s alloc
-    with sv-as-loc (readReg (regs s) Input1)
-  ... | just l with readLoc s (sucLoc l)
-  ...   | just _  = refl
-  ...   | nothing = refl
-  exec-abstract-load-indirect-suc-preserves-alloc s alloc
-    | nothing = refl
 
   -- mov-to-input preserves alloc
   exec-abstract-mov-to-input-preserves-alloc : ∀ (s : LocState FS) (alloc : AllocState {FS}) →
@@ -3773,12 +3188,6 @@ module RecSchemeSemantics {FS : FrameSemantics} where
   ... | just _  = refl
   ... | nothing = refl
 
-  exec-abstract-store-indirect-suc-preserves-alloc : ∀ (s : LocState FS) (alloc : AllocState {FS}) →
-    proj₂ (exec-abstract store-indirect-suc s alloc) ≡ alloc
-  exec-abstract-store-indirect-suc-preserves-alloc s alloc
-    with sv-as-loc (readReg (regs s) Input1)
-  ... | just _  = refl
-  ... | nothing = refl
 
   -- exec-trace (restore-input slot ∷ []) preserves alloc when not halted
   restore-trace-preserves-alloc : ∀ (slot : ℕ) (s : LocState FS) (alloc : AllocState {FS}) →
@@ -3830,109 +3239,19 @@ module RecSchemeSemantics {FS : FrameSemantics} where
 
   -- Combined: load-indirect-suc then mov-to-input sets Input1 to payload-loc
   -- Plan 0.13.2: Input1 holds StoredValue; precondition asks for SV-Ptr.
-  setup-trace-sets-input : ∀ (s : LocState FS) (alloc : AllocState {FS})
-    (input-loc : ValueLocation FS) (payload-loc : StoredValue FS) →
-    halted s ≡ false →
-    readReg (regs s) Input1 ≡ SV-Ptr input-loc →
-    readLoc s (sucLoc input-loc) ≡ just payload-loc →
-    let s-after-load = proj₁ (exec-abstract load-indirect-suc s alloc)
-        alloc-after-load = proj₂ (exec-abstract load-indirect-suc s alloc)
-        s-setup = proj₁ (exec-abstract mov-to-input s-after-load alloc-after-load)
-    in readReg (regs s-setup) Input1 ≡ payload-loc
-  setup-trace-sets-input s alloc input-loc payload-loc not-halted rdi-eq ptr-eq =
-    let
-      s-after-load = proj₁ (exec-abstract load-indirect-suc s alloc)
-      alloc-after-load = proj₂ (exec-abstract load-indirect-suc s alloc)
-      output-eq : readReg (regs s-after-load) Output ≡ payload-loc
-      output-eq = exec-abstract-load-indirect-suc-output s alloc input-loc payload-loc rdi-eq ptr-eq
-      s-setup = proj₁ (exec-abstract mov-to-input s-after-load alloc-after-load)
-      input-eq : readReg (regs s-setup) Input1 ≡ readReg (regs s-after-load) Output
-      input-eq = exec-abstract-mov-to-input-input s-after-load alloc-after-load
-    in trans input-eq output-eq
 
   -- Combined: setup trace preserves memory
-  setup-trace-preserves-stackMem : ∀ (s : LocState FS) (alloc : AllocState {FS}) →
-    let s-after-load = proj₁ (exec-abstract load-indirect-suc s alloc)
-        alloc-after-load = proj₂ (exec-abstract load-indirect-suc s alloc)
-        s-setup = proj₁ (exec-abstract mov-to-input s-after-load alloc-after-load)
-    in stackMem s-setup ≡ stackMem s
-  setup-trace-preserves-stackMem s alloc =
-    trans (exec-abstract-mov-to-input-preserves-stackMem
-            (proj₁ (exec-abstract load-indirect-suc s alloc))
-            (proj₂ (exec-abstract load-indirect-suc s alloc)))
-          (exec-abstract-load-indirect-suc-preserves-stackMem s alloc)
 
-  setup-trace-preserves-heapMem : ∀ (s : LocState FS) (alloc : AllocState {FS}) →
-    let s-after-load = proj₁ (exec-abstract load-indirect-suc s alloc)
-        alloc-after-load = proj₂ (exec-abstract load-indirect-suc s alloc)
-        s-setup = proj₁ (exec-abstract mov-to-input s-after-load alloc-after-load)
-    in heapMem s-setup ≡ heapMem s
-  setup-trace-preserves-heapMem s alloc =
-    trans (exec-abstract-mov-to-input-preserves-heapMem
-            (proj₁ (exec-abstract load-indirect-suc s alloc))
-            (proj₂ (exec-abstract load-indirect-suc s alloc)))
-          (exec-abstract-load-indirect-suc-preserves-heapMem s alloc)
 
   -- Combined: setup trace preserves alloc
-  setup-trace-preserves-alloc : ∀ (s : LocState FS) (alloc : AllocState {FS}) →
-    let s-after-load = proj₁ (exec-abstract load-indirect-suc s alloc)
-        alloc-after-load = proj₂ (exec-abstract load-indirect-suc s alloc)
-        alloc-setup = proj₂ (exec-abstract mov-to-input s-after-load alloc-after-load)
-    in alloc-setup ≡ alloc
-  setup-trace-preserves-alloc s alloc =
-    trans (exec-abstract-mov-to-input-preserves-alloc
-            (proj₁ (exec-abstract load-indirect-suc s alloc))
-            (proj₂ (exec-abstract load-indirect-suc s alloc)))
-          (exec-abstract-load-indirect-suc-preserves-alloc s alloc)
 
   -- Helper: load-indirect-suc preserves halted when register holds SV-Ptr and read succeeds
-  load-indirect-suc-halted-success : ∀ (s : LocState FS) (alloc : AllocState {FS})
-    (input-loc : ValueLocation FS) (v : StoredValue FS) →
-    halted s ≡ false →
-    readReg (regs s) Input1 ≡ SV-Ptr input-loc →
-    readLoc s (sucLoc input-loc) ≡ just v →
-    halted (proj₁ (exec-abstract load-indirect-suc s alloc)) ≡ false
-  load-indirect-suc-halted-success s alloc input-loc v not-halted rdi-eq read-eq
-    with readReg (regs s) Input1 | rdi-eq
-  ... | .(SV-Ptr input-loc) | refl
-    with readLoc s (sucLoc input-loc) | read-eq
-  ... | .(just v) | refl = not-halted
 
   -- Combined: setup trace preserves halted status
-  setup-trace-preserves-halted : ∀ (s : LocState FS) (alloc : AllocState {FS})
-    (input-loc : ValueLocation FS) (payload-loc : StoredValue FS) →
-    halted s ≡ false →
-    readReg (regs s) Input1 ≡ SV-Ptr input-loc →
-    readLoc s (sucLoc input-loc) ≡ just payload-loc →
-    let s-after-load = proj₁ (exec-abstract load-indirect-suc s alloc)
-        alloc-after-load = proj₂ (exec-abstract load-indirect-suc s alloc)
-        s-setup = proj₁ (exec-abstract mov-to-input s-after-load alloc-after-load)
-    in halted s-setup ≡ false
-  setup-trace-preserves-halted s alloc input-loc payload-loc not-halted rdi-eq ptr-eq =
-    load-indirect-suc-halted-success s alloc input-loc payload-loc not-halted rdi-eq ptr-eq
 
   -- Key lemma: exec-trace setup-trace s alloc equals step-by-step execution
   -- setup-trace = load-indirect-suc ∷ mov-to-input ∷ []
   -- This connects the trace execution to the individual exec-abstract calls
-  setup-trace-exec : ∀ (s : LocState FS) (alloc : AllocState {FS})
-    (input-loc : ValueLocation FS) (payload-loc : StoredValue FS) →
-    halted s ≡ false →
-    readReg (regs s) Input1 ≡ SV-Ptr input-loc →
-    readLoc s (sucLoc input-loc) ≡ just payload-loc →
-    let setup-trace = load-indirect-suc ∷ mov-to-input ∷ []
-        s-after-load = proj₁ (exec-abstract load-indirect-suc s alloc)
-        alloc-after-load = proj₂ (exec-abstract load-indirect-suc s alloc)
-        s-setup = proj₁ (exec-abstract mov-to-input s-after-load alloc-after-load)
-        alloc-setup = proj₂ (exec-abstract mov-to-input s-after-load alloc-after-load)
-    in exec-trace setup-trace s alloc ≡ (s-setup , alloc-setup)
-  setup-trace-exec s alloc input-loc payload-loc not-halted rdi-eq ptr-eq =
-    let
-      halted-after-load = load-indirect-suc-halted-success s alloc input-loc payload-loc not-halted rdi-eq ptr-eq
-      step1 = exec-trace-cons load-indirect-suc (mov-to-input ∷ []) s alloc not-halted
-      s-after-load = proj₁ (exec-abstract load-indirect-suc s alloc)
-      alloc-after-load = proj₂ (exec-abstract load-indirect-suc s alloc)
-      step2 = exec-trace-single mov-to-input s-after-load alloc-after-load halted-after-load
-    in trans step1 step2
 
   ------------------------------------------------------------------------
   -- Product Setup Trace Helpers
@@ -4079,13 +3398,6 @@ module RecSchemeSemantics {FS : FrameSemantics} where
     with sv-as-loc (readReg (regs s) Input1)
   ... | just _  = refl
   ... | nothing = refl
-  exec-abstract-preserves-heap-ref load-indirect-suc s alloc _
-    with sv-as-loc (readReg (regs s) Input1)
-  ... | just l with readLoc s (sucLoc l)
-  ...   | just _  = refl
-  ...   | nothing = refl
-  exec-abstract-preserves-heap-ref load-indirect-suc s alloc _
-    | nothing = refl
   exec-abstract-preserves-heap-ref (load-from-slot slot) s alloc _
     with readLoc s (AtStack (current-frame alloc) slot)
   ... | just v = refl
@@ -4095,28 +3407,12 @@ module RecSchemeSemantics {FS : FrameSemantics} where
     with sv-as-loc (readReg (regs s) Input1)
   ... | just _  = refl
   ... | nothing = refl
-  exec-abstract-preserves-heap-ref store-indirect-suc s alloc _
-    with sv-as-loc (readReg (regs s) Input1)
-  ... | just _  = refl
-  ... | nothing = refl
   exec-abstract-preserves-heap-ref (lea-slot _) s alloc _ = refl
   exec-abstract-preserves-heap-ref (restore-input slot) s alloc _
     with readLoc s (AtStack (current-frame alloc) slot)
   ... | just v = refl
   ... | nothing = refl
-  exec-abstract-preserves-heap-ref (instr-alloc-stack _) s alloc _ = refl
-  exec-abstract-preserves-heap-ref (instr-dealloc-stack _) s alloc _ = refl
-  exec-abstract-preserves-heap-ref (instr-reclaim-to _) s alloc _ = refl
-  exec-abstract-preserves-heap-ref (instr-push-frame _) s alloc _ = refl
-  exec-abstract-preserves-heap-ref instr-pop-frame s alloc _ = refl
   exec-abstract-preserves-heap-ref instr-call-closure s alloc _ = refl
-  exec-abstract-preserves-heap-ref (worklist-init _) s alloc _ = refl
-  exec-abstract-preserves-heap-ref (worklist-push _) s alloc _ = refl
-  exec-abstract-preserves-heap-ref (worklist-pop slot) s alloc _
-    with readLoc s (AtStack (current-frame alloc) slot)
-  ... | just v = refl
-  ... | nothing = refl
-  exec-abstract-preserves-heap-ref (worklist-check _) s alloc _ = refl
   exec-abstract-preserves-heap-ref (instr-sigop _)    s alloc _ = refl
   exec-abstract-preserves-heap-ref (instr-load-const _ _) s alloc _ = refl
   exec-abstract-preserves-heap-ref (instr-load-tag-lit _) s alloc _ = refl
@@ -4125,7 +3421,6 @@ module RecSchemeSemantics {FS : FrameSemantics} where
   -- instr-alloc-heap: EffectPreservesNextHeapRef eff-heap-alloc = ⊥,
   -- so the precondition is uninhabited and this clause is absurd.
   exec-abstract-preserves-heap-ref (instr-alloc-heap _)     s alloc ()
-
 
 
   ------------------------------------------------------------------------
@@ -4331,135 +3626,10 @@ module RecSchemeSemantics {FS : FrameSemantics} where
   --
   -- All 4 instructions (load-from-slot, mov-to-input, load-indirect-suc, mov-to-input)
   -- preserve alloc by definition of exec-abstract.
-  prod-right-setup-alloc-helper : ∀ (save-slot : ℕ) (s : LocState FS) (alloc : AllocState {FS}) →
-    halted s ≡ false →
-    proj₂ (exec-trace (load-from-slot save-slot ∷ mov-to-input ∷ load-indirect-suc ∷ mov-to-input ∷ []) s alloc) ≡ alloc
-  prod-right-setup-alloc-helper save-slot s alloc not-halted =
-    step-through save-slot s alloc not-halted
-    where
-      step-through : ∀ (slot : ℕ) (s : LocState FS) (alloc : AllocState {FS}) →
-        halted s ≡ false →
-        proj₂ (exec-trace (load-from-slot slot ∷ mov-to-input ∷ load-indirect-suc ∷ mov-to-input ∷ []) s alloc) ≡ alloc
-      step-through slot s alloc h-eq rewrite h-eq
-        with readLoc s (AtStack (current-frame alloc) slot)
-      ... | nothing = refl  -- halted becomes true, trace returns alloc immediately
-      ... | just v = step-2 (record s { regs = writeReg (regs s) Output v }) alloc h-eq
-        where
-          step-2 : ∀ (s₁ : LocState FS) (alloc : AllocState {FS}) →
-            halted s₁ ≡ false →
-            proj₂ (exec-trace (mov-to-input ∷ load-indirect-suc ∷ mov-to-input ∷ []) s₁ alloc) ≡ alloc
-          step-2 s₁ alloc h-eq₁ rewrite h-eq₁ =
-            let
-              s₂ = proj₁ (exec-abstract mov-to-input s₁ alloc)
-              h-eq₂ : halted s₂ ≡ false
-              h-eq₂ = h-eq₁
-            in step-3 s₂ alloc h-eq₂
-            where
-              -- Plan 0.13.2/0.13.3: load-indirect-suc case-splits on
-              -- sv-as-loc / inner readLoc; both branches preserve alloc.
-              step-3 : ∀ (s₂ : LocState FS) (alloc : AllocState {FS}) →
-                halted s₂ ≡ false →
-                proj₂ (exec-trace (load-indirect-suc ∷ mov-to-input ∷ []) s₂ alloc) ≡ alloc
-              step-3 s₂ alloc h-eq₂ rewrite h-eq₂
-                with sv-as-loc (readReg (regs s₂) Input1)
-              step-3 s₂ alloc h-eq₂ | nothing = refl
-              step-3 s₂ alloc h-eq₂ | just l
-                with readLoc s₂ (sucLoc l)
-              step-3 s₂ alloc h-eq₂ | just l | nothing = refl
-              step-3 s₂ alloc h-eq₂ | just l | just _
-                rewrite h-eq₂ = refl
 
   -- | prod-right-setup preserves memory
   --
   -- All 4 instructions only modify registers, never memory.
-  prod-right-setup-mem-helper : ∀ (save-slot : ℕ) (s : LocState FS) (alloc : AllocState {FS})
-    (loc : ValueLocation FS) →
-    halted s ≡ false →
-    let (s' , _) = exec-trace (load-from-slot save-slot ∷ mov-to-input ∷ load-indirect-suc ∷ mov-to-input ∷ []) s alloc
-    in readLoc s' loc ≡ readLoc s loc
-  prod-right-setup-mem-helper save-slot s alloc loc not-halted =
-    step-through save-slot s alloc loc not-halted
-    where
-      step-through : ∀ (slot : ℕ) (s : LocState FS) (alloc : AllocState {FS})
-        (loc : ValueLocation FS) →
-        halted s ≡ false →
-        let (s' , _) = exec-trace (load-from-slot slot ∷ mov-to-input ∷ load-indirect-suc ∷ mov-to-input ∷ []) s alloc
-        in readLoc s' loc ≡ readLoc s loc
-      step-through slot s alloc loc h-eq rewrite h-eq
-        with readLoc s (AtStack (current-frame alloc) slot)
-      -- When read fails: halted becomes true, rest of trace is skipped, memory unchanged
-      ... | nothing = nothing-case
-        where
-          s' : LocState FS
-          s' = record s { halted = true ; faulted = true }
-          mem-eq : readLoc s' loc ≡ readLoc s loc
-          mem-eq = ExecLemmas.readLoc-stackMem-eq s' s loc refl refl
-          nothing-case : readLoc (proj₁ (exec-trace (mov-to-input ∷ load-indirect-suc ∷ mov-to-input ∷ []) s' alloc)) loc ≡ readLoc s loc
-          nothing-case with halted s'
-          ... | true = mem-eq  -- exec-trace returns s' unchanged when halted=true, and s' has same memory as s
-          ... | false = mem-eq  -- also works (halted s' is always true here, but Agda may not reduce it)
-      ... | just v =
-        let
-          s₁ = record s { regs = writeReg (regs s) Output v }
-          mem₁ : readLoc s₁ loc ≡ readLoc s loc
-          mem₁ = ExecLemmas.readLoc-stackMem-eq s₁ s loc refl refl  -- Only regs changed, memory unchanged
-          h-eq₁ : halted s₁ ≡ false
-          h-eq₁ = h-eq
-        in trans (step-2 s₁ alloc loc h-eq₁) mem₁
-        where
-          step-2 : ∀ (s₁ : LocState FS) (alloc : AllocState {FS})
-            (loc : ValueLocation FS) →
-            halted s₁ ≡ false →
-            let (s' , _) = exec-trace (mov-to-input ∷ load-indirect-suc ∷ mov-to-input ∷ []) s₁ alloc
-            in readLoc s' loc ≡ readLoc s₁ loc
-          step-2 s₁ alloc loc h-eq₁ rewrite h-eq₁ =
-            let
-              s₂ = proj₁ (exec-abstract mov-to-input s₁ alloc)
-              mem₂ = exec-abstract-mov-to-input-preserves-mem s₁ alloc loc
-              h-eq₂ : halted s₂ ≡ false
-              h-eq₂ = h-eq₁
-            in trans (step-3 s₂ alloc loc h-eq₂) mem₂
-            where
-              -- Plan 0.13.2/0.13.3: case-split on the load-indirect-suc
-              -- with-blocks. mov-to-input never changes memory; load-indirect-suc
-              -- only writes to regs/halted, never to memory. We invoke
-              -- readLoc-stackMem-eq with the per-instruction stackMem/heapMem
-              -- preservation lemmas so we don't depend on case-tree fusion.
-              step-3 : ∀ (s₂ : LocState FS) (alloc : AllocState {FS})
-                (loc : ValueLocation FS) →
-                halted s₂ ≡ false →
-                let (s' , _) = exec-trace (load-indirect-suc ∷ mov-to-input ∷ []) s₂ alloc
-                in readLoc s' loc ≡ readLoc s₂ loc
-              step-3 s₂ alloc loc h-eq₂ =
-                ExecLemmas.readLoc-stackMem-eq
-                  (proj₁ (exec-trace (load-indirect-suc ∷ mov-to-input ∷ []) s₂ alloc))
-                  s₂ loc
-                  (exec-trace-preserves-stackMem-2 s₂ alloc h-eq₂)
-                  (exec-trace-preserves-heapMem-2 s₂ alloc h-eq₂)
-                where
-                  exec-trace-preserves-stackMem-2 :
-                    ∀ (s : LocState FS) (al : AllocState {FS}) →
-                    halted s ≡ false →
-                    stackMem (proj₁ (exec-trace (load-indirect-suc ∷ mov-to-input ∷ []) s al)) ≡ stackMem s
-                  exec-trace-preserves-stackMem-2 s al h-eq rewrite h-eq
-                    with sv-as-loc (readReg (regs s) Input1)
-                  exec-trace-preserves-stackMem-2 s al h-eq | nothing = refl
-                  exec-trace-preserves-stackMem-2 s al h-eq | just l
-                    with readLoc s (sucLoc l)
-                  exec-trace-preserves-stackMem-2 s al h-eq | just l | nothing = refl
-                  exec-trace-preserves-stackMem-2 s al h-eq | just l | just _ rewrite h-eq = refl
-
-                  exec-trace-preserves-heapMem-2 :
-                    ∀ (s : LocState FS) (al : AllocState {FS}) →
-                    halted s ≡ false →
-                    heapMem (proj₁ (exec-trace (load-indirect-suc ∷ mov-to-input ∷ []) s al)) ≡ heapMem s
-                  exec-trace-preserves-heapMem-2 s al h-eq rewrite h-eq
-                    with sv-as-loc (readReg (regs s) Input1)
-                  exec-trace-preserves-heapMem-2 s al h-eq | nothing = refl
-                  exec-trace-preserves-heapMem-2 s al h-eq | just l
-                    with readLoc s (sucLoc l)
-                  exec-trace-preserves-heapMem-2 s al h-eq | just l | nothing = refl
-                  exec-trace-preserves-heapMem-2 s al h-eq | just l | just _ rewrite h-eq = refl
 
   -- | prod-right-setup sets Input1 = snd-loc
   --
@@ -4470,68 +3640,6 @@ module RecSchemeSemantics {FS : FrameSemantics} where
   -- After step 4: Input1 = Output = snd-loc
   -- Plan 0.13.2: stack[save-slot] now stores SV-Ptr input-loc (the pair pointer).
   -- snd-loc is the StoredValue at sucLoc input-loc, which becomes Input1 after the trace.
-  prod-right-setup-input-helper : ∀ (save-slot : ℕ) (s : LocState FS) (alloc : AllocState {FS})
-    (input-loc : ValueLocation FS) (snd-loc : StoredValue FS) →
-    halted s ≡ false →
-    readLoc s (AtStack (current-frame alloc) save-slot) ≡ just (SV-Ptr input-loc) →
-    readLoc s (sucLoc input-loc) ≡ just snd-loc →
-    let (s' , _) = exec-trace (load-from-slot save-slot ∷ mov-to-input ∷ load-indirect-suc ∷ mov-to-input ∷ []) s alloc
-    in readReg (regs s') Input1 ≡ snd-loc
-  prod-right-setup-input-helper save-slot s alloc input-loc snd-loc not-halted stack-eq snd-ptr
-    rewrite not-halted
-    with readLoc s (AtStack (current-frame alloc) save-slot) | stack-eq
-  ... | .(just (SV-Ptr input-loc)) | refl =
-    -- After load-from-slot: Output := SV-Ptr input-loc
-    let
-      s₁ : LocState FS
-      s₁ = record s { regs = writeReg (regs s) Output (SV-Ptr input-loc) }
-      output-s₁ : readReg (regs s₁) Output ≡ SV-Ptr input-loc
-      output-s₁ = writeReg-same (regs s) Output (SV-Ptr input-loc)
-      h-eq₁ : halted s₁ ≡ false
-      h-eq₁ = not-halted
-      mem-eq : readLoc s₁ (sucLoc input-loc) ≡ readLoc s (sucLoc input-loc)
-      mem-eq = ExecLemmas.readLoc-stackMem-eq s₁ s (sucLoc input-loc) refl refl
-      snd-ptr-s₁ : readLoc s₁ (sucLoc input-loc) ≡ just snd-loc
-      snd-ptr-s₁ = trans mem-eq snd-ptr
-    in step-2 s₁ alloc h-eq₁ output-s₁ snd-ptr-s₁
-    where
-      step-2 : ∀ (s₁ : LocState FS) (alloc : AllocState {FS}) →
-        halted s₁ ≡ false →
-        readReg (regs s₁) Output ≡ SV-Ptr input-loc →
-        readLoc s₁ (sucLoc input-loc) ≡ just snd-loc →
-        let (s' , _) = exec-trace (mov-to-input ∷ load-indirect-suc ∷ mov-to-input ∷ []) s₁ alloc
-        in readReg (regs s') Input1 ≡ snd-loc
-      step-2 s₁ alloc h-eq₁ output-eq snd-ptr-s₁ rewrite h-eq₁ =
-        let
-          s₂ = proj₁ (exec-abstract mov-to-input s₁ alloc)
-          input-s₂ : readReg (regs s₂) Input1 ≡ SV-Ptr input-loc
-          input-s₂ = trans (writeReg-same (regs s₁) Input1 (readReg (regs s₁) Output)) output-eq
-          h-eq₂ : halted s₂ ≡ false
-          h-eq₂ = h-eq₁
-          snd-ptr-s₂ : readLoc s₂ (sucLoc input-loc) ≡ just snd-loc
-          snd-ptr-s₂ = trans (exec-abstract-mov-to-input-preserves-mem s₁ alloc (sucLoc input-loc)) snd-ptr-s₁
-        in step-3 s₂ alloc h-eq₂ input-s₂ snd-ptr-s₂
-        where
-          -- Case-split on the sv-as-loc / readLoc with-blocks of
-          -- exec-abstract load-indirect-suc so the alloc preservation
-          -- is exposed as `refl` in the success branch.
-          step-3 : ∀ (s₂ : LocState FS) (alloc : AllocState {FS}) →
-            halted s₂ ≡ false →
-            readReg (regs s₂) Input1 ≡ SV-Ptr input-loc →
-            readLoc s₂ (sucLoc input-loc) ≡ just snd-loc →
-            let (s' , _) = exec-trace (load-indirect-suc ∷ mov-to-input ∷ []) s₂ alloc
-            in readReg (regs s') Input1 ≡ snd-loc
-          step-3 s₂ alloc h-eq₂ input-eq snd-ptr-s₂ rewrite h-eq₂
-            with readReg (regs s₂) Input1 | input-eq
-          ... | .(SV-Ptr input-loc) | refl
-            with readLoc s₂ (sucLoc input-loc) | snd-ptr-s₂
-          ... | .(just snd-loc) | refl rewrite h-eq₂ =
-            -- s₃ = record s₂ { regs = writeReg ... Output snd-loc }
-            -- mov-to-input then copies Output → Input1 = snd-loc
-            trans
-              (writeReg-same (regs (record s₂ { regs = writeReg (regs s₂) Output snd-loc })) Input1
-                 (readReg (regs (record s₂ { regs = writeReg (regs s₂) Output snd-loc })) Output))
-              (writeReg-same (regs s₂) Output snd-loc)
 
   -- load-from-slot sets Output to the value at the slot.
   exec-abstract-load-from-slot-output : ∀ (slot : ℕ) (s : LocState FS) (alloc : AllocState {FS})
@@ -4543,29 +3651,3 @@ module RecSchemeSemantics {FS : FrameSemantics} where
   ... | .(just v) | refl = writeReg-same (regs s) Output v
 
   -- | The right setup trace preserves halted (the loads succeed).
-  prod-right-setup-halted-helper : ∀ (save-slot : ℕ) (s : LocState FS) (alloc : AllocState {FS})
-    (input-loc : ValueLocation FS) (snd-loc : StoredValue FS) →
-    halted s ≡ false →
-    readLoc s (AtStack (current-frame alloc) save-slot) ≡ just (SV-Ptr input-loc) →
-    readLoc s (sucLoc input-loc) ≡ just snd-loc →
-    halted (proj₁ (exec-trace (load-from-slot save-slot ∷ mov-to-input ∷ load-indirect-suc ∷ mov-to-input ∷ []) s alloc)) ≡ false
-  prod-right-setup-halted-helper save-slot s alloc input-loc snd-loc not-halted stack-eq snd-ptr =
-    exec-trace-preserves-halted-WF
-      (load-from-slot save-slot ∷ mov-to-input ∷ load-indirect-suc ∷ mov-to-input ∷ []) s alloc not-halted right-twf
-    where
-      s₁ = proj₁ (exec-abstract (load-from-slot save-slot) s alloc)
-      alloc₁ = proj₂ (exec-abstract (load-from-slot save-slot) s alloc)
-      s₂ = proj₁ (exec-abstract mov-to-input s₁ alloc₁)
-      alloc₂ = proj₂ (exec-abstract mov-to-input s₁ alloc₁)
-      output-s₁ : readReg (regs s₁) Output ≡ SV-Ptr input-loc
-      output-s₁ = exec-abstract-load-from-slot-output save-slot s alloc (SV-Ptr input-loc) stack-eq
-      input-s₂ : readReg (regs s₂) Input1 ≡ SV-Ptr input-loc
-      input-s₂ = trans (writeReg-same (regs s₁) Input1 (readReg (regs s₁) Output)) output-s₁
-      snd-s₂ : readLoc s₂ (sucLoc input-loc) ≡ just snd-loc
-      snd-s₂ = trans (exec-abstract-mov-to-input-preserves-mem s₁ alloc₁ (sucLoc input-loc))
-                     (trans (exec-abstract-load-from-slot-preserves-mem save-slot s alloc (sucLoc input-loc)) snd-ptr)
-      right-twf : TraceWF s alloc (load-from-slot save-slot ∷ mov-to-input ∷ load-indirect-suc ∷ mov-to-input ∷ [])
-      right-twf = twf-∷ (SV-Ptr input-loc , stack-eq)
-                    (twf-∷ tt
-                      (twf-∷ (load-indirect-suc-twf {s = s₂} {alloc = alloc₂} input-loc snd-loc input-s₂ snd-s₂)
-                             (twf-∷ tt twf-[])))

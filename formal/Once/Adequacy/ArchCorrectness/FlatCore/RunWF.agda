@@ -71,7 +71,7 @@ open import Once.Memory.HeapAddress using (HeapLocation; module HeapRef; module 
 open HeapLocation using (heap-offset; heap-ref)
 open HeapRef using (ref-id)
 open MemOps {FS} using (readLoc)
-open ExecFinal {FS} using (exec-load-with-value; exec-load-via-resolved; exec-load-suc-via-resolved; exec-store-via-resolved; exec-store-suc-via-resolved; exec-load-at-resolved; exec-store-at-resolved; frame-gate; heap-gate; gate-or; exec-store-in-block; in-block?; exec-addr-at-resolved; exec-addr-in-block; live-size)
+open ExecFinal {FS} using (exec-load-with-value; exec-load-via-resolved; exec-store-via-resolved; exec-load-at-resolved; exec-store-at-resolved; frame-gate; heap-gate; gate-or; exec-store-in-block; in-block?; exec-addr-at-resolved; exec-addr-in-block; live-size)
 open import Once.Memory.HeapAddress using (offsetHL)
 open import Data.Bool using (T)
 open import Data.Nat.Properties using (<ᵇ⇒<)
@@ -487,8 +487,6 @@ pcView (instr-ctrl (c-branch-tag-zero m))     _ = pv-jump tt m refl go
 pcView (instr-ctrl (c-entry ℓ bb))            _ = pv-thunk ℓ bb refl
 pcView (instr-ctrl (c-call-fn f))             _ = pv-call-fn f refl
 pcView (instr-ctrl (c-ret bb))                _ = pv-ret bb refl
-pcView (instr-alloc-stack _)                  ()
-pcView (instr-dealloc-stack _)                ()
 pcView (instr-free-heap n)                    _ = pv-suc tt tt (λ _ fs → slot-adv (instr-free-heap n) fs)
 pcView (load-at _)                            _ = pv-suc tt tt (λ _ _ → inj₁ refl)
 pcView (store-at _)                           _ = pv-suc tt tt (λ _ _ → inj₁ refl)
@@ -496,24 +494,15 @@ pcView (addr-at _)                            _ = pv-suc tt tt (λ _ _ → inj�
 pcView (load-rec k)                           e = pv-suc e tt (λ _ _ → inj₁ refl)
 pcView (store-rec k)                          e = pv-suc e tt (λ _ _ → inj₁ refl)
 pcView (instr-room _)                    ()
-pcView (instr-push-frame _)                   ()
-pcView instr-pop-frame                        ()
 pcView (lea-slot k)                         _ = pv-suc tt tt (λ _ fs → slot-adv (lea-slot k) fs)
 pcView mov-to-output                          _ = pv-suc tt tt (λ _ _ → inj₁ refl)
 pcView mov-to-input                           _ = pv-suc tt tt (λ _ _ → inj₁ refl)
 pcView load-indirect                          ()
-pcView load-indirect-suc                      ()
 pcView (load-from-slot k)                   _ = pv-suc tt tt (λ _ fs → slot-adv (load-from-slot k) fs)
 pcView (store-at-slot k)                    _ = pv-suc tt tt (λ _ fs → slot-adv (store-at-slot k) fs)
 pcView store-indirect                         ()
-pcView store-indirect-suc                     ()
 pcView (restore-input k)                    _ = pv-suc tt tt (λ _ fs → slot-adv (restore-input k) fs)
-pcView (instr-reclaim-to _)                   _ = pv-suc tt tt (λ _ _ → inj₁ refl)
 pcView instr-call-closure                     _ = pv-call refl
-pcView (worklist-init k)                    _ = pv-suc tt tt (λ _ fs → slot-adv (worklist-init k) fs)
-pcView (worklist-push k)                    _ = pv-suc tt tt (λ _ fs → slot-adv (worklist-push k) fs)
-pcView (worklist-pop k)                     _ = pv-suc tt tt (λ _ fs → slot-adv (worklist-pop k) fs)
-pcView (worklist-check k)                   _ = pv-suc tt tt (λ _ fs → slot-adv (worklist-check k) fs)
 pcView (instr-sigop _)                        _ = pv-suc tt tt (λ _ _ → inj₁ refl)
 pcView (instr-load-const _ _)                 _ = pv-suc tt tt (λ _ _ → inj₁ refl)
 pcView (instr-load-code-addr _)               _ = pv-suc tt tt (λ _ _ → inj₁ refl)
@@ -969,8 +958,6 @@ ptr-bounds-step : ∀ (i : AbstractInstr) prog (fs : FlatState) → RunAt prog f
                 → fetch prog (fpc fs) ≡ just i → ImageI i
                 → FlatWF fs
                 → PtrBoundsWF fs → PtrBoundsWF (flat-exec-instr i prog fs)
-ptr-bounds-step (instr-alloc-stack n)   prog fs r ftq () wfS wf
-ptr-bounds-step (instr-dealloc-stack n) prog fs r ftq () wfS wf
 ptr-bounds-step (instr-free-heap n)     prog fs r ftq ff wfS wf = flat-ptr-bounds (instr-free-heap n) prog fs ff (λ { _ () }) wfS wf
 ptr-bounds-step (load-at n)     prog fs r ftq ff wfS wf = flat-ptr-bounds (load-at n) prog fs ff (λ { _ () }) wfS wf
 ptr-bounds-step (store-at n)     prog fs r ftq ff wfS wf = flat-ptr-bounds (store-at n) prog fs ff (λ { _ () }) wfS wf
@@ -978,8 +965,6 @@ ptr-bounds-step (addr-at n)     prog fs r ftq ff wfS wf = flat-ptr-bounds (addr-
 ptr-bounds-step (load-rec n)    prog fs r ftq ff wfS wf = flat-ptr-bounds (load-rec n) prog fs ff (λ { _ () }) wfS wf
 ptr-bounds-step (store-rec n)   prog fs r ftq ff wfS wf = flat-ptr-bounds (store-rec n) prog fs ff (λ { _ () }) wfS wf
 ptr-bounds-step (instr-room n)     prog fs r ftq ff wfS wf = flat-ptr-bounds (instr-room n) prog fs ff (λ { _ () }) wfS wf
-ptr-bounds-step (instr-push-frame cap)  prog fs r ftq () wfS wf
-ptr-bounds-step instr-pop-frame         prog fs r ftq () wfS wf
 -- THE PRODUCER: the emitter's alloc discipline comes in through the premise.
 ptr-bounds-step (instr-alloc-heap k) prog fs r ftq ff wfS wf =
   flat-ptr-bounds (instr-alloc-heap k) prog fs ff
@@ -992,32 +977,18 @@ ptr-bounds-step mov-to-input prog fs r ftq ff wfS wf =
   flat-ptr-bounds mov-to-input prog fs ff (λ { _ () }) wfS wf
 ptr-bounds-step load-indirect prog fs r ftq ff wfS wf =
   flat-ptr-bounds load-indirect prog fs ff (λ { _ () }) wfS wf
-ptr-bounds-step load-indirect-suc prog fs r ftq ff wfS wf =
-  flat-ptr-bounds load-indirect-suc prog fs ff (λ { _ () }) wfS wf
 ptr-bounds-step (load-from-slot k) prog fs r ftq ff wfS wf =
   flat-ptr-bounds (load-from-slot k) prog fs ff (λ { _ () }) wfS wf
 ptr-bounds-step (store-at-slot k) prog fs r ftq ff wfS wf =
   flat-ptr-bounds (store-at-slot k) prog fs ff (λ { _ () }) wfS wf
 ptr-bounds-step store-indirect prog fs r ftq ff wfS wf =
   flat-ptr-bounds store-indirect prog fs ff (λ { _ () }) wfS wf
-ptr-bounds-step store-indirect-suc prog fs r ftq ff wfS wf =
-  flat-ptr-bounds store-indirect-suc prog fs ff (λ { _ () }) wfS wf
 ptr-bounds-step (lea-slot k) prog fs r ftq ff wfS wf =
   flat-ptr-bounds (lea-slot k) prog fs ff (λ { _ () }) wfS wf
 ptr-bounds-step (restore-input k) prog fs r ftq ff wfS wf =
   flat-ptr-bounds (restore-input k) prog fs ff (λ { _ () }) wfS wf
-ptr-bounds-step (instr-reclaim-to k) prog fs r ftq ff wfS wf =
-  flat-ptr-bounds (instr-reclaim-to k) prog fs ff (λ { _ () }) wfS wf
 ptr-bounds-step instr-call-closure prog fs r ftq ff wfS wf =
   flat-ptr-bounds instr-call-closure prog fs ff (λ { _ () }) wfS wf
-ptr-bounds-step (worklist-init k) prog fs r ftq ff wfS wf =
-  flat-ptr-bounds (worklist-init k) prog fs ff (λ { _ () }) wfS wf
-ptr-bounds-step (worklist-push k) prog fs r ftq ff wfS wf =
-  flat-ptr-bounds (worklist-push k) prog fs ff (λ { _ () }) wfS wf
-ptr-bounds-step (worklist-pop k) prog fs r ftq ff wfS wf =
-  flat-ptr-bounds (worklist-pop k) prog fs ff (λ { _ () }) wfS wf
-ptr-bounds-step (worklist-check k) prog fs r ftq ff wfS wf =
-  flat-ptr-bounds (worklist-check k) prog fs ff (λ { _ () }) wfS wf
 ptr-bounds-step (instr-sigop si) prog fs r ftq ff wfS wf =
   flat-ptr-bounds (instr-sigop si) prog fs ff (λ { _ () }) wfS wf
 ptr-bounds-step (instr-load-const p v) prog fs r ftq ff wfS wf =
@@ -1088,7 +1059,6 @@ private
 data SlotRead : AbstractInstr → Slot → Set where
   sr-load    : ∀ {slot} → SlotRead (load-from-slot slot) slot
   sr-restore : ∀ {slot} → SlotRead (restore-input slot) slot
-  sr-pop     : ∀ {slot} → SlotRead (worklist-pop slot) slot
 
 -- A SLOT READ NEVER FINDS AN UNWRITTEN SLOT (Plan 0.54 rung D).
 --
@@ -1106,9 +1076,6 @@ slot-read-written prog fs slot .(load-from-slot slot) r h ftq sr-load empty =
 slot-read-written prog fs slot .(restore-input slot) r h ftq sr-restore empty =
   true≢false (at (λ mv → LocState.faulted (proj₁ (exec-restore-input-with-value mv (floc fs) (falloc fs)))) empty
                  (slot-go-ok (restore-input slot) prog fs refl (step-ok prog fs (restore-input slot) r h ftq)))
-slot-read-written prog fs slot .(worklist-pop slot) r h ftq sr-pop empty =
-  true≢false (at (λ mv → LocState.faulted (proj₁ (exec-load-from-slot-with-value mv (floc fs) (falloc fs)))) empty
-                 (slot-go-ok (worklist-pop slot) prog fs refl (step-ok prog fs (worklist-pop slot) r h ftq)))
 
 -- THE LOAD/STORE TARGET DISCIPLINE: at an emitted load or store site `Input1`
 -- holds a POINTER — a resolution of anything else faults. (For a store this
@@ -1137,13 +1104,6 @@ load-indirect-target-ptr prog fs r h ftq =
   in1-ptr fs (λ ml → LocState.faulted (exec-load-via-resolved Output ml (floc fs))) refl
           (step-ok prog fs load-indirect r h ftq)
 
-load-indirect-suc-target-ptr : ∀ prog (fs : FlatState) → RunAt prog fs → halted (floc fs) ≡ false
-                             → fetch prog (fpc fs) ≡ just load-indirect-suc
-                             → Σ (ValueLocation FS) (λ loc →
-                                 readReg (regs (floc fs)) Input1 ≡ SV-Ptr loc)
-load-indirect-suc-target-ptr prog fs r h ftq =
-  in1-ptr fs (λ ml → LocState.faulted (exec-load-suc-via-resolved Output ml (floc fs))) refl
-          (step-ok prog fs load-indirect-suc r h ftq)
 
 -- Plan 0.123 A.4 step 4, by D367's route: a load through `Input1` never reads
 -- an unwritten HEAP cell. Reading one faults (`exec-load-with-value … nothing`),
@@ -1159,14 +1119,6 @@ heap-load-written prog fs hl r h ftq i-eq empty =
                  (at (λ v → LocState.faulted (exec-load-via-resolved Output (sv-as-loc v) (floc fs))) i-eq
                      (step-ok prog fs load-indirect r h ftq)))
 
-heap-load-suc-written : ∀ prog (fs : FlatState) (hl : HeapLocation) → RunAt prog fs
-                      → halted (floc fs) ≡ false → fetch prog (fpc fs) ≡ just load-indirect-suc
-                      → readReg (regs (floc fs)) Input1 ≡ SV-Ptr (AtDynamic hl)
-                      → heapMem (floc fs) (sucHL hl) ≡ nothing → ⊥
-heap-load-suc-written prog fs hl r h ftq i-eq empty =
-  true≢false (at (λ mv → LocState.faulted (exec-load-with-value Output mv (floc fs))) empty
-                 (at (λ v → LocState.faulted (exec-load-suc-via-resolved Output (sv-as-loc v) (floc fs))) i-eq
-                     (step-ok prog fs load-indirect-suc r h ftq)))
 
 store-indirect-target-ptr : ∀ prog (fs : FlatState) → RunAt prog fs → halted (floc fs) ≡ false
                           → fetch prog (fpc fs) ≡ just store-indirect
@@ -1176,13 +1128,6 @@ store-indirect-target-ptr prog fs r h ftq =
   in1-ptr fs (λ ml → LocState.faulted (exec-store-via-resolved ml (readReg (regs (floc fs)) Output) (floc fs))) refl
           (step-ok prog fs store-indirect r h ftq)
 
-store-indirect-suc-target-ptr : ∀ prog (fs : FlatState) → RunAt prog fs → halted (floc fs) ≡ false
-                              → fetch prog (fpc fs) ≡ just store-indirect-suc
-                              → Σ (ValueLocation FS) (λ loc →
-                                  readReg (regs (floc fs)) Input1 ≡ SV-Ptr loc)
-store-indirect-suc-target-ptr prog fs r h ftq =
-  in1-ptr fs (λ ml → LocState.faulted (exec-store-suc-via-resolved ml (readReg (regs (floc fs)) Output) (floc fs))) refl
-          (step-ok prog fs store-indirect-suc r h ftq)
 
 -- plan 0.123 B.4 α: THE OFFSET FORMS' SITES, by the same route. A load at an
 -- offset reads a written cell (so a mapped one, `dom-written`); a store at an
@@ -1391,15 +1336,6 @@ store-nonptr-absurd prog fs r h ftq i-eq nptr =
   nptr (proj₁ wits) (trans (sym i-eq) (proj₂ wits))
   where wits = store-indirect-target-ptr prog fs r h ftq
 
-store-suc-nonptr-absurd : ∀ prog (fs : FlatState) {v : StoredValue FS} → RunAt prog fs
-                        → halted (floc fs) ≡ false
-                        → fetch prog (fpc fs) ≡ just store-indirect-suc
-                        → readReg (regs (floc fs)) Input1 ≡ v
-                        → (∀ (loc : ValueLocation FS) → v ≡ SV-Ptr loc → ⊥)
-                        → ⊥
-store-suc-nonptr-absurd prog fs r h ftq i-eq nptr =
-  nptr (proj₁ wits) (trans (sym i-eq) (proj₂ wits))
-  where wits = store-indirect-suc-target-ptr prog fs r h ftq
 
 -- THE BRANCH SCRUTINEE (D073, D367): at an emitted `c-branch-tag-zero` site
 -- `Input1` points at a WRITTEN cell holding a TAG — a sum's, or a cata stack's
@@ -1471,15 +1407,9 @@ store-indirect-inbounds : ∀ prog (fs : FlatState) (hl : HeapLocation) → RunA
 store-indirect-inbounds prog fs hl r ftq eq =
   ptr-bounds-cell fs Input1 hl (run-ptr-bounds prog fs r) eq
 
-store-indirect-suc-inbounds : ∀ prog (fs : FlatState) (hl : HeapLocation) → RunAt prog fs
-                            → fetch prog (fpc fs) ≡ just store-indirect-suc
-                            → readReg (regs (floc fs)) Input1 ≡ SV-Ptr (AtDynamic hl)
-                            → heap-offset (sucHL hl) < block-size (falloc fs) (ref-id (heap-ref (sucHL hl)))
 -- plan 0.123 B.4 α: the four fixed-offset forms are retired (out of both
 -- fences), so an emitted program never fetches one — and `PtrB` no longer says
 -- anything about the next cell.
-store-indirect-suc-inbounds prog fs hl r ftq eq =
-  ⊥-elim (frame-op-absurd prog fs store-indirect-suc (run-emitted r) ftq)
 
 load-indirect-target-wf : ∀ prog (fs : FlatState) → RunAt prog fs → halted (floc fs) ≡ false
                         → fetch prog (fpc fs) ≡ just load-indirect
@@ -1491,15 +1421,6 @@ load-indirect-target-wf prog fs r h ftq with load-indirect-target-ptr prog fs r 
 ... | loc , eq = loc , eq ,
   λ hl leq → ptr-bounds-cell fs Input1 hl (run-ptr-bounds prog fs r)
                (trans eq (cong SV-Ptr leq))
-
-load-indirect-suc-target-wf : ∀ prog (fs : FlatState) → RunAt prog fs → halted (floc fs) ≡ false
-                            → fetch prog (fpc fs) ≡ just load-indirect-suc
-                            → Σ (ValueLocation FS) (λ loc →
-                                (readReg (regs (floc fs)) Input1 ≡ SV-Ptr loc)
-                                × (∀ hl → loc ≡ AtDynamic hl
-                                   → heap-offset (sucHL hl) < block-size (falloc fs) (ref-id (heap-ref (sucHL hl)))))
-load-indirect-suc-target-wf prog fs r h ftq =
-  ⊥-elim (frame-op-absurd prog fs load-indirect-suc (run-emitted r) ftq)
 
 
 ------------------------------------------------------------------------

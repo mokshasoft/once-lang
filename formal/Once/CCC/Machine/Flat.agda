@@ -361,26 +361,15 @@ module FlatMachine {FS : FrameSemantics} where
   thunk-of?-sound (instr-ctrl (c-jmp _))                 _ ()
   thunk-of?-sound (instr-ctrl (c-branch-tag-zero _))     _ ()
   thunk-of?-sound (instr-ctrl (c-ret _))                 _ ()
-  thunk-of?-sound (instr-alloc-stack _)                  _ ()
-  thunk-of?-sound (instr-dealloc-stack _)                _ ()
-  thunk-of?-sound (instr-push-frame _)                   _ ()
-  thunk-of?-sound instr-pop-frame                        _ ()
   thunk-of?-sound (lea-slot _)                           _ ()
   thunk-of?-sound mov-to-output                          _ ()
   thunk-of?-sound mov-to-input                           _ ()
   thunk-of?-sound load-indirect                          _ ()
-  thunk-of?-sound load-indirect-suc                      _ ()
   thunk-of?-sound (load-from-slot _)                     _ ()
   thunk-of?-sound (store-at-slot _)                      _ ()
   thunk-of?-sound store-indirect                         _ ()
-  thunk-of?-sound store-indirect-suc                     _ ()
   thunk-of?-sound (restore-input _)                      _ ()
-  thunk-of?-sound (instr-reclaim-to _)                   _ ()
   thunk-of?-sound instr-call-closure                     _ ()
-  thunk-of?-sound (worklist-init _)                      _ ()
-  thunk-of?-sound (worklist-push _)                      _ ()
-  thunk-of?-sound (worklist-pop _)                       _ ()
-  thunk-of?-sound (worklist-check _)                     _ ()
   thunk-of?-sound (instr-sigop _)                        _ ()
   thunk-of?-sound (instr-load-const _ _)                 _ ()
   thunk-of?-sound (instr-load-code-addr _)               _ ()
@@ -404,26 +393,15 @@ module FlatMachine {FS : FrameSemantics} where
   entry-of?-sound (instr-ctrl (c-jmp _))                 _ ()
   entry-of?-sound (instr-ctrl (c-branch-tag-zero _))     _ ()
   entry-of?-sound (instr-ctrl (c-ret _))                 _ ()
-  entry-of?-sound (instr-alloc-stack _)                  _ ()
-  entry-of?-sound (instr-dealloc-stack _)                _ ()
-  entry-of?-sound (instr-push-frame _)                   _ ()
-  entry-of?-sound instr-pop-frame                        _ ()
   entry-of?-sound (lea-slot _)                           _ ()
   entry-of?-sound mov-to-output                          _ ()
   entry-of?-sound mov-to-input                           _ ()
   entry-of?-sound load-indirect                          _ ()
-  entry-of?-sound load-indirect-suc                      _ ()
   entry-of?-sound (load-from-slot _)                     _ ()
   entry-of?-sound (store-at-slot _)                      _ ()
   entry-of?-sound store-indirect                         _ ()
-  entry-of?-sound store-indirect-suc                     _ ()
   entry-of?-sound (restore-input _)                      _ ()
-  entry-of?-sound (instr-reclaim-to _)                   _ ()
   entry-of?-sound instr-call-closure                     _ ()
-  entry-of?-sound (worklist-init _)                      _ ()
-  entry-of?-sound (worklist-push _)                      _ ()
-  entry-of?-sound (worklist-pop _)                       _ ()
-  entry-of?-sound (worklist-check _)                     _ ()
   entry-of?-sound (instr-sigop _)                        _ ()
   entry-of?-sound (instr-load-const _ _)                 _ ()
   entry-of?-sound (instr-load-code-addr _)               _ ()
@@ -501,26 +479,15 @@ module FlatMachine {FS : FrameSemantics} where
   label-of?-sound (instr-ctrl (c-jmp _))                 _ ()
   label-of?-sound (instr-ctrl (c-branch-tag-zero _))     _ ()
   label-of?-sound (instr-ctrl (c-ret _))                 _ ()
-  label-of?-sound (instr-alloc-stack _)                  _ ()
-  label-of?-sound (instr-dealloc-stack _)                _ ()
-  label-of?-sound (instr-push-frame _)                   _ ()
-  label-of?-sound instr-pop-frame                        _ ()
   label-of?-sound (lea-slot _)                           _ ()
   label-of?-sound mov-to-output                          _ ()
   label-of?-sound mov-to-input                           _ ()
   label-of?-sound load-indirect                          _ ()
-  label-of?-sound load-indirect-suc                      _ ()
   label-of?-sound (load-from-slot _)                     _ ()
   label-of?-sound (store-at-slot _)                      _ ()
   label-of?-sound store-indirect                         _ ()
-  label-of?-sound store-indirect-suc                     _ ()
   label-of?-sound (restore-input _)                      _ ()
-  label-of?-sound (instr-reclaim-to _)                   _ ()
   label-of?-sound instr-call-closure                     _ ()
-  label-of?-sound (worklist-init _)                      _ ()
-  label-of?-sound (worklist-push _)                      _ ()
-  label-of?-sound (worklist-pop _)                       _ ()
-  label-of?-sound (worklist-check _)                     _ ()
   label-of?-sound (instr-sigop _)                        _ ()
   label-of?-sound (instr-load-const _ _)                 _ ()
   label-of?-sound (instr-load-code-addr _)               _ ()
@@ -607,7 +574,6 @@ module FlatMachine {FS : FrameSemantics} where
                    → find-thunk prog target ≡ just j
                    → Σ ℕ (λ b → fetch prog j ≡ just (instr-ctrl (c-thunk target b)))
   find-thunk-sound prog target = find-entry-sound prog (e-thunk target)
-
 
 
   ----------------------------------------------------------------------
@@ -1193,10 +1159,6 @@ module FlatMachine {FS : FrameSemantics} where
   flat-exec-instr instr-call-closure                     prog fs = do-call prog fs
   flat-exec-instr instr-save-closure-reg                 _    fs = do-save-closure fs
   -- the four %rsp-moving instructions also MOVE THE FRAME
-  flat-exec-instr (instr-alloc-stack n)   _ fs = flat-step-frame (instr-alloc-stack n)   (enter-frame n)         fs
-  flat-exec-instr (instr-dealloc-stack n) _ fs = flat-step-frame (instr-dealloc-stack n) leave-frame             fs
-  flat-exec-instr (instr-push-frame cap)  _ fs = flat-step-frame (instr-push-frame cap)  (enter-frame (suc cap)) fs
-  flat-exec-instr instr-pop-frame         _ fs = flat-step-frame instr-pop-frame         leave-frame             fs
   {-# CATCHALL #-}
   flat-exec-instr i                                      _    fs = flat-step-straight i fs
 
@@ -1459,18 +1421,11 @@ module FlatMachine {FS : FrameSemantics} where
   shifted-instr d mov-to-output                          t₁ t₂ fs fs' _  _  sh = shifted-straight d mov-to-output fs fs' sh
   shifted-instr d mov-to-input                           t₁ t₂ fs fs' _  _  sh = shifted-straight d mov-to-input fs fs' sh
   shifted-instr d load-indirect                          t₁ t₂ fs fs' _  _  sh = shifted-straight d load-indirect fs fs' sh
-  shifted-instr d load-indirect-suc                      t₁ t₂ fs fs' _  _  sh = shifted-straight d load-indirect-suc fs fs' sh
   shifted-instr d (load-from-slot k)                     t₁ t₂ fs fs' _  _  sh = shifted-straight d (load-from-slot k) fs fs' sh
   shifted-instr d (store-at-slot k)                      t₁ t₂ fs fs' _  _  sh = shifted-straight d (store-at-slot k) fs fs' sh
   shifted-instr d store-indirect                         t₁ t₂ fs fs' _  _  sh = shifted-straight d store-indirect fs fs' sh
-  shifted-instr d store-indirect-suc                     t₁ t₂ fs fs' _  _  sh = shifted-straight d store-indirect-suc fs fs' sh
   shifted-instr d (lea-slot k)                           t₁ t₂ fs fs' _  _  sh = shifted-straight d (lea-slot k) fs fs' sh
   shifted-instr d (restore-input k)                      t₁ t₂ fs fs' _  _  sh = shifted-straight d (restore-input k) fs fs' sh
-  shifted-instr d (instr-reclaim-to k)                   t₁ t₂ fs fs' _  _  sh = shifted-straight d (instr-reclaim-to k) fs fs' sh
-  shifted-instr d (worklist-init k)                      t₁ t₂ fs fs' _  _  sh = shifted-straight d (worklist-init k) fs fs' sh
-  shifted-instr d (worklist-push k)                      t₁ t₂ fs fs' _  _  sh = shifted-straight d (worklist-push k) fs fs' sh
-  shifted-instr d (worklist-pop k)                       t₁ t₂ fs fs' _  _  sh = shifted-straight d (worklist-pop k) fs fs' sh
-  shifted-instr d (worklist-check k)                     t₁ t₂ fs fs' _  _  sh = shifted-straight d (worklist-check k) fs fs' sh
   shifted-instr d (instr-sigop k)                        t₁ t₂ fs fs' _  _  sh = shifted-straight d (instr-sigop k) fs fs' sh
   shifted-instr d (instr-load-const k j)                 t₁ t₂ fs fs' _  _  sh = shifted-straight d (instr-load-const k j) fs fs' sh
   shifted-instr d (instr-load-code-addr k)               t₁ t₂ fs fs' _  _  sh = shifted-straight d (instr-load-code-addr k) fs fs' sh
@@ -1500,10 +1455,6 @@ module FlatMachine {FS : FrameSemantics} where
   shifted-instr d (instr-ctrl (c-branch-tag-zero t))     t₁ t₂ fs fs' fl _ sh@(lo , la , _) =
     shifted-test d t (t₁ ++ t₂) t₂ _ _ fs fs' sh
       (cong₂ (λ A L → tag-test (flat-read-tag A L)) la lo) (fl t)
-  shifted-instr d (instr-alloc-stack k)                  t₁ t₂ fs fs' _  _  sh = shifted-frame d (instr-alloc-stack k) (enter-frame k) fs fs' sh
-  shifted-instr d (instr-dealloc-stack k)                t₁ t₂ fs fs' _  _  sh = shifted-frame d (instr-dealloc-stack k) leave-frame fs fs' sh
-  shifted-instr d (instr-push-frame k)                   t₁ t₂ fs fs' _  _  sh = shifted-frame d (instr-push-frame k) (enter-frame (suc k)) fs fs' sh
-  shifted-instr d instr-pop-frame                        t₁ t₂ fs fs' _  _  sh = shifted-frame d instr-pop-frame leave-frame fs fs' sh
   shifted-instr d instr-call-closure                     t₁ t₂ fs fs' _  fe sh =
     shifted-call-closure d t₁ t₂ fs fs' (λ tg → fe (e-thunk tg)) sh
 
@@ -1514,22 +1465,11 @@ module FlatMachine {FS : FrameSemantics} where
   flat-exec-instr-prog-irrelevant mov-to-output                          t t' fs _  = refl
   flat-exec-instr-prog-irrelevant mov-to-input                           t t' fs _  = refl
   flat-exec-instr-prog-irrelevant load-indirect                          t t' fs _  = refl
-  flat-exec-instr-prog-irrelevant load-indirect-suc                      t t' fs _  = refl
   flat-exec-instr-prog-irrelevant (load-from-slot _)                     t t' fs _  = refl
   flat-exec-instr-prog-irrelevant (store-at-slot _)                      t t' fs _  = refl
   flat-exec-instr-prog-irrelevant store-indirect                         t t' fs _  = refl
-  flat-exec-instr-prog-irrelevant store-indirect-suc                     t t' fs _  = refl
   flat-exec-instr-prog-irrelevant (lea-slot _)                           t t' fs _  = refl
   flat-exec-instr-prog-irrelevant (restore-input _)                      t t' fs _  = refl
-  flat-exec-instr-prog-irrelevant (instr-alloc-stack _)                  t t' fs _  = refl
-  flat-exec-instr-prog-irrelevant (instr-dealloc-stack _)                t t' fs _  = refl
-  flat-exec-instr-prog-irrelevant (instr-reclaim-to _)                   t t' fs _  = refl
-  flat-exec-instr-prog-irrelevant (instr-push-frame _)                   t t' fs _  = refl
-  flat-exec-instr-prog-irrelevant instr-pop-frame                        t t' fs _  = refl
-  flat-exec-instr-prog-irrelevant (worklist-init _)                      t t' fs _  = refl
-  flat-exec-instr-prog-irrelevant (worklist-push _)                      t t' fs _  = refl
-  flat-exec-instr-prog-irrelevant (worklist-pop _)                       t t' fs _  = refl
-  flat-exec-instr-prog-irrelevant (worklist-check _)                     t t' fs _  = refl
   flat-exec-instr-prog-irrelevant (instr-sigop _)                        t t' fs _  = refl
   flat-exec-instr-prog-irrelevant (instr-load-const _ _)                 t t' fs _  = refl
   flat-exec-instr-prog-irrelevant (instr-load-code-addr _)               t t' fs _  = refl
@@ -1606,22 +1546,11 @@ module FlatMachine {FS : FrameSemantics} where
   flat-exec-instr-prefix mov-to-output              t₁ t₂ fs _  _  = refl
   flat-exec-instr-prefix mov-to-input               t₁ t₂ fs _  _  = refl
   flat-exec-instr-prefix load-indirect              t₁ t₂ fs _  _  = refl
-  flat-exec-instr-prefix load-indirect-suc          t₁ t₂ fs _  _  = refl
   flat-exec-instr-prefix (load-from-slot _)         t₁ t₂ fs _  _  = refl
   flat-exec-instr-prefix (store-at-slot _)          t₁ t₂ fs _  _  = refl
   flat-exec-instr-prefix store-indirect             t₁ t₂ fs _  _  = refl
-  flat-exec-instr-prefix store-indirect-suc         t₁ t₂ fs _  _  = refl
   flat-exec-instr-prefix (lea-slot _)               t₁ t₂ fs _  _  = refl
   flat-exec-instr-prefix (restore-input _)          t₁ t₂ fs _  _  = refl
-  flat-exec-instr-prefix (instr-alloc-stack _)      t₁ t₂ fs _  _  = refl
-  flat-exec-instr-prefix (instr-dealloc-stack _)    t₁ t₂ fs _  _  = refl
-  flat-exec-instr-prefix (instr-reclaim-to _)       t₁ t₂ fs _  _  = refl
-  flat-exec-instr-prefix (instr-push-frame _)       t₁ t₂ fs _  _  = refl
-  flat-exec-instr-prefix instr-pop-frame            t₁ t₂ fs _  _  = refl
-  flat-exec-instr-prefix (worklist-init _)          t₁ t₂ fs _  _  = refl
-  flat-exec-instr-prefix (worklist-push _)          t₁ t₂ fs _  _  = refl
-  flat-exec-instr-prefix (worklist-pop _)           t₁ t₂ fs _  _  = refl
-  flat-exec-instr-prefix (worklist-check _)         t₁ t₂ fs _  _  = refl
   flat-exec-instr-prefix (instr-sigop _)            t₁ t₂ fs _  _  = refl
   flat-exec-instr-prefix (instr-load-const _ _)     t₁ t₂ fs _  _  = refl
   flat-exec-instr-prefix (instr-load-code-addr _)   t₁ t₂ fs _  _  = refl
@@ -1738,23 +1667,12 @@ module FlatMachine {FS : FrameSemantics} where
   flinkView mov-to-output                          = fv-pres (λ _ _ → refl)
   flinkView mov-to-input                           = fv-pres (λ _ _ → refl)
   flinkView load-indirect                          = fv-pres (λ _ _ → refl)
-  flinkView load-indirect-suc                      = fv-pres (λ _ _ → refl)
   flinkView store-indirect                         = fv-pres (λ _ _ → refl)
-  flinkView store-indirect-suc                     = fv-pres (λ _ _ → refl)
-  flinkView instr-pop-frame                        = fv-pres (λ _ _ → refl)
   flinkView instr-save-closure-reg                 = fv-pres (λ _ _ → refl)
   flinkView (load-from-slot k)                     = fv-pres (λ _ fs → flink-straight (load-from-slot k) fs)
   flinkView (store-at-slot k)                      = fv-pres (λ _ fs → flink-straight (store-at-slot k) fs)
   flinkView (lea-slot k)                           = fv-pres (λ _ fs → flink-straight (lea-slot k) fs)
   flinkView (restore-input k)                      = fv-pres (λ _ fs → flink-straight (restore-input k) fs)
-  flinkView (instr-alloc-stack _)                  = fv-pres (λ _ _ → refl)
-  flinkView (instr-dealloc-stack _)                = fv-pres (λ _ _ → refl)
-  flinkView (instr-reclaim-to _)                   = fv-pres (λ _ _ → refl)
-  flinkView (instr-push-frame _)                   = fv-pres (λ _ _ → refl)
-  flinkView (worklist-init k)                      = fv-pres (λ _ fs → flink-straight (worklist-init k) fs)
-  flinkView (worklist-push k)                      = fv-pres (λ _ fs → flink-straight (worklist-push k) fs)
-  flinkView (worklist-pop k)                       = fv-pres (λ _ fs → flink-straight (worklist-pop k) fs)
-  flinkView (worklist-check k)                     = fv-pres (λ _ fs → flink-straight (worklist-check k) fs)
   flinkView (instr-load-code-addr _)               = fv-pres (λ _ _ → refl)
   flinkView (instr-load-tag-lit _)                 = fv-pres (λ _ _ → refl)
   flinkView (instr-alloc-heap _)                   = fv-pres (λ _ _ → refl)
@@ -1777,21 +1695,10 @@ module FlatMachine {FS : FrameSemantics} where
   slot-straight (store-at-slot _) prog fs refl = refl
   slot-straight (lea-slot _) prog fs refl = refl
   slot-straight (restore-input _) prog fs refl = refl
-  slot-straight (worklist-init _) prog fs ()
-  slot-straight (worklist-push _) prog fs refl = refl
-  slot-straight (worklist-pop _) prog fs refl = refl
-  slot-straight (worklist-check _) prog fs ()
   slot-straight mov-to-output prog fs ()
   slot-straight mov-to-input prog fs ()
   slot-straight load-indirect prog fs ()
-  slot-straight load-indirect-suc prog fs ()
   slot-straight store-indirect prog fs ()
-  slot-straight store-indirect-suc prog fs ()
-  slot-straight (instr-alloc-stack _) prog fs ()
-  slot-straight (instr-dealloc-stack _) prog fs ()
-  slot-straight (instr-reclaim-to _) prog fs ()
-  slot-straight (instr-push-frame _) prog fs ()
-  slot-straight instr-pop-frame prog fs ()
   slot-straight instr-call-closure prog fs ()
   slot-straight (instr-sigop _) prog fs ()
   slot-straight (instr-load-const _ _) prog fs ()

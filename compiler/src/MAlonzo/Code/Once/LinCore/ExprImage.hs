@@ -54,7 +54,7 @@ d_imageAt_10 ::
   [MAlonzo.Code.Once.CompileSrc.T_CompiledSrc_1012] ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Sub.T__'60''58'__8 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2430]
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2404]
 d_imageAt_10 v0 v1 v2 v3
   = coe
       MAlonzo.Code.Once.LinCore.Lower.du_image_3314 (coe v0)
@@ -143,7 +143,7 @@ d_imageAt'739'_26 ::
   [MAlonzo.Code.Once.CompileSrc.T_CompiledSrc_1012] ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Sub.T__'60''58'__8 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2430]
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2404]
 d_imageAt'739'_26 v0 v1 v2 v3 v4
   = coe
       MAlonzo.Code.Once.CCC.Codegen.AllocExpand.d_expand_128
@@ -157,7 +157,7 @@ d_imageAt'7580'_36 ::
   [MAlonzo.Code.Once.CompileSrc.T_CompiledSrc_1012] ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Sub.T__'60''58'__8 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2430]
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2404]
 d_imageAt'7580'_36 v0 v1 v2 v3 v4
   = coe
       MAlonzo.Code.Once.CCC.Codegen.AllocExpand.d_expand_128
@@ -182,7 +182,7 @@ d_imageAt'8344'_48 ::
   [MAlonzo.Code.Once.CompileSrc.T_CompiledSrc_1012] ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Sub.T__'60''58'__8 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2430]
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2404]
 d_imageAt'8344'_48 v0 v1
   = if coe v1
       then coe d_imageAt'739'_26 (coe v0)
@@ -232,7 +232,7 @@ d_imageAtV_88 ::
   [MAlonzo.Code.Once.CompileSrc.T_CompiledSrc_1012] ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Sub.T__'60''58'__8 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2430]
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2404]
 d_imageAtV_88 v0 v1 v2 v3
   = coe
       MAlonzo.Code.Once.LinCore.VEmit.du_progC_754
@@ -335,7 +335,7 @@ d_imageAtV'8344'_100 ::
   [MAlonzo.Code.Once.CompileSrc.T_CompiledSrc_1012] ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Sub.T__'60''58'__8 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2430]
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2404]
 d_imageAtV'8344'_100 v0 v1 v2 v3 v4 v5
   = if coe v1
       then coe

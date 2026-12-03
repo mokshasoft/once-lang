@@ -65,23 +65,12 @@ slots-ea : ∀ (i : AbstractInstr) s (a : AllocState {FS}) → frame-slots (proj
 slots-ea mov-to-output s a = refl
 slots-ea mov-to-input s a = refl
 slots-ea load-indirect s a = refl
-slots-ea load-indirect-suc s a = refl
 slots-ea (load-from-slot k) s a = lfs-slots (LocState.stackMem s (AllocState.current-frame a) k) s a
 slots-ea (store-at-slot k) s a = refl
 slots-ea store-indirect s a = refl
-slots-ea store-indirect-suc s a = refl
 slots-ea (lea-slot k) s a = refl
 slots-ea (restore-input k) s a = ri-slots (LocState.stackMem s (AllocState.current-frame a) k) s a
-slots-ea (instr-alloc-stack n) s a = refl
-slots-ea (instr-dealloc-stack n) s a = refl
-slots-ea (instr-reclaim-to n) s a = refl
-slots-ea (instr-push-frame c) s a = refl
-slots-ea instr-pop-frame s a = refl
 slots-ea instr-call-closure s a = refl
-slots-ea (worklist-init k) s a = refl
-slots-ea (worklist-push k) s a = refl
-slots-ea (worklist-pop k) s a = lfs-slots (LocState.stackMem s (AllocState.current-frame a) k) s a
-slots-ea (worklist-check k) s a = refl
 slots-ea (instr-sigop si) s a = refl
 slots-ea (instr-load-const p v) s a = refl
 slots-ea (instr-load-code-addr ℓ) s a = refl
@@ -160,23 +149,12 @@ opView (instr-ctrl c-leave)               = ov-none refl
 opView mov-to-output            = ov-none refl
 opView mov-to-input             = ov-none refl
 opView load-indirect            = ov-none refl
-opView load-indirect-suc        = ov-none refl
 opView (load-from-slot _)       = ov-none refl
 opView (store-at-slot _)        = ov-none refl
 opView store-indirect           = ov-none refl
-opView store-indirect-suc       = ov-none refl
 opView (lea-slot _)             = ov-none refl
 opView (restore-input _)        = ov-none refl
-opView (instr-alloc-stack _)    = ov-none refl
-opView (instr-dealloc-stack _)  = ov-none refl
-opView (instr-reclaim-to _)     = ov-none refl
-opView (instr-push-frame _)     = ov-none refl
-opView instr-pop-frame          = ov-none refl
 opView instr-call-closure       = ov-none refl
-opView (worklist-init _)        = ov-none refl
-opView (worklist-push _)        = ov-none refl
-opView (worklist-pop _)         = ov-none refl
-opView (worklist-check _)       = ov-none refl
 opView (instr-sigop _)          = ov-none refl
 opView (instr-load-const _ _)   = ov-none refl
 opView (instr-load-code-addr _) = ov-none refl
@@ -227,10 +205,6 @@ record Seg (prog : AbstractTrace) : Set where
     jumps   : ∀ p n t → fetch prog p ≡ just (instr-ctrl (c-jmp n)) → find-label prog n ≡ just t → G prog t ≡ G prog p
     branches : ∀ p n t → fetch prog p ≡ just (instr-ctrl (c-branch-tag-zero n)) → find-label prog n ≡ just t → G prog t ≡ G prog p
     -- no instruction moves a frame (`FrameFree.EmittableI`)
-    no-alloc : ∀ p n → fetch prog p ≡ just (instr-alloc-stack n) → ⊥
-    no-dealloc : ∀ p n → fetch prog p ≡ just (instr-dealloc-stack n) → ⊥
-    no-push : ∀ p c → fetch prog p ≡ just (instr-push-frame c) → ⊥
-    no-pop : ∀ p → fetch prog p ≡ just instr-pop-frame → ⊥
 
 ------------------------------------------------------------------------
 -- 4. The invariant, and every instruction keeps it
@@ -382,23 +356,12 @@ module Steps (prog : AbstractTrace) (S : Seg prog) where
   step mov-to-output            fs I fe = straight mov-to-output fs I fe refl refl
   step mov-to-input             fs I fe = straight mov-to-input fs I fe refl refl
   step load-indirect            fs I fe = straight load-indirect fs I fe refl refl
-  step load-indirect-suc        fs I fe = straight load-indirect-suc fs I fe refl refl
   step (load-from-slot k)       fs I fe = straight (load-from-slot k) fs I fe refl refl
   step (store-at-slot k)        fs I fe = straight (store-at-slot k) fs I fe refl refl
   step store-indirect           fs I fe = straight store-indirect fs I fe refl refl
-  step store-indirect-suc       fs I fe = straight store-indirect-suc fs I fe refl refl
   step (lea-slot k)             fs I fe = straight (lea-slot k) fs I fe refl refl
   step (restore-input k)        fs I fe = straight (restore-input k) fs I fe refl refl
-  step (instr-alloc-stack n)    fs I fe = ⊥-elim (no-alloc (fpc fs) n fe)
-  step (instr-dealloc-stack n)  fs I fe = ⊥-elim (no-dealloc (fpc fs) n fe)
-  step (instr-reclaim-to n)     fs I fe = straight (instr-reclaim-to n) fs I fe refl refl
-  step (instr-push-frame c)     fs I fe = ⊥-elim (no-push (fpc fs) c fe)
-  step instr-pop-frame          fs I fe = ⊥-elim (no-pop (fpc fs) fe)
   step instr-call-closure       fs I fe = call-clo fs I fe
-  step (worklist-init k)        fs I fe = straight (worklist-init k) fs I fe refl refl
-  step (worklist-push k)        fs I fe = straight (worklist-push k) fs I fe refl refl
-  step (worklist-pop k)         fs I fe = straight (worklist-pop k) fs I fe refl refl
-  step (worklist-check k)       fs I fe = straight (worklist-check k) fs I fe refl refl
   step (instr-sigop si)         fs I fe = straight (instr-sigop si) fs I fe refl refl
   step (instr-load-const p v)   fs I fe = straight (instr-load-const p v) fs I fe refl refl
   step (instr-load-code-addr ℓ) fs I fe = straight (instr-load-code-addr ℓ) fs I fe refl refl

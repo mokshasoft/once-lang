@@ -294,11 +294,6 @@ record BlockSteps : Set₁ where
       → halted (floc fs) ≡ false
       → fetch prog (fpc fs) ≡ just (instr-ctrl (c-label n))
       → BlockStep hv prog fs s (instr-ctrl (c-label n))
-    bs-reclaim-to :
-      ∀ {hv : HeapView} prog fs s n → CompiledCorr hv prog fs s
-      → halted (floc fs) ≡ false
-      → fetch prog (fpc fs) ≡ just (instr-reclaim-to n)
-      → BlockStep hv prog fs s (instr-reclaim-to n)
     -- a free past its gate (D470: `Input1` the base of a live block of `n` words):
     -- in the machine its cells are cleared and it is marked freed; no code yet on
     -- any arch (the free lists of D470 are plan 0.146 B1.6 item 3's next step)
@@ -308,16 +303,6 @@ record BlockSteps : Set₁ where
       → fetch prog (fpc fs) ≡ just (instr-free-heap n)
       → FlatMachine.block-base? {FS} n (readReg (regs (floc fs)) Input1) (falloc fs) ≡ true
       → BlockStep hv prog fs s (instr-free-heap n)
-    bs-worklist-init :
-      ∀ {hv : HeapView} prog fs s n → CompiledCorr hv prog fs s
-      → halted (floc fs) ≡ false
-      → fetch prog (fpc fs) ≡ just (worklist-init n)
-      → BlockStep hv prog fs s (worklist-init n)
-    bs-worklist-check :
-      ∀ {hv : HeapView} prog fs s n → CompiledCorr hv prog fs s
-      → halted (floc fs) ≡ false
-      → fetch prog (fpc fs) ≡ just (worklist-check n)
-      → BlockStep hv prog fs s (worklist-check n)
     ------------------------------------------------------------------
     -- GROUP 2 — the three that still take (cc, h, ft) at the DISPATCH SITE,
     -- read off the engine's calls rather than either arch's declaration.
@@ -406,23 +391,6 @@ record BlockSteps : Set₁ where
       → k < frame-slots (falloc fs)
       → stackMem (floc fs) (current-frame (falloc fs)) k ≡ just w
       → BlockStep hv prog fs s load-indirect
-    bs-load-indirect-suc :
-      ∀ {hv : HeapView} prog fs s hl w → CompiledCorr hv prog fs s
-      → halted (floc fs) ≡ false
-      → fetch prog (fpc fs) ≡ just load-indirect-suc
-      → readReg (regs (floc fs)) Input1 ≡ SV-Ptr (AtDynamic hl)
-      → HDom hv (sucHL hl)
-      → heapMem (floc fs) (sucHL hl) ≡ just w
-      → BlockStep hv prog fs s load-indirect-suc
-    bs-load-indirect-suc-stack :
-      ∀ {hv : HeapView} prog fs s f k w → CompiledCorr hv prog fs s
-      → halted (floc fs) ≡ false
-      → fetch prog (fpc fs) ≡ just load-indirect-suc
-      → readReg (regs (floc fs)) Input1 ≡ SV-Ptr (AtStack f k)
-      → f ≡ current-frame (falloc fs)
-      → suc k < frame-slots (falloc fs)
-      → stackMem (floc fs) (current-frame (falloc fs)) (suc k) ≡ just w
-      → BlockStep hv prog fs s load-indirect-suc
     -- The three STACK READS. Same two premises each — the slot is inside the
     -- runtime frame, and it has been written — and they differ only in which
     -- register receives the value, which is the arch's business, not the
@@ -441,13 +409,6 @@ record BlockSteps : Set₁ where
       → slot < frame-slots (falloc fs)
       → stackMem (floc fs) (current-frame (falloc fs)) slot ≡ just w
       → BlockStep hv prog fs s (restore-input slot)
-    bs-worklist-pop :
-      ∀ {hv : HeapView} prog fs s slot w → CompiledCorr hv prog fs s
-      → halted (floc fs) ≡ false
-      → fetch prog (fpc fs) ≡ just (worklist-pop slot)
-      → slot < frame-slots (falloc fs)
-      → stackMem (floc fs) (current-frame (falloc fs)) slot ≡ just w
-      → BlockStep hv prog fs s (worklist-pop slot)
     -- The two STACK WRITES: in-frame (D085) plus the heap disjointness, which
     -- is where a slot store differs from a slot read — the abstract write goes
     -- to the stack and must be shown not to disturb a live heap cell.
@@ -458,13 +419,6 @@ record BlockSteps : Set₁ where
       → slot < frame-slots (falloc fs)
       → (∀ hl' → HDom hv hl' → (rreg s sp-reg + slot * slot-size ≡ haddr hv hl') → ⊥)
       → BlockStep hv prog fs s (store-at-slot slot)
-    bs-worklist-push :
-      ∀ {hv : HeapView} prog fs s slot → CompiledCorr hv prog fs s
-      → halted (floc fs) ≡ false
-      → fetch prog (fpc fs) ≡ just (worklist-push slot)
-      → slot < frame-slots (falloc fs)
-      → (∀ hl' → HDom hv hl' → (rreg s sp-reg + slot * slot-size ≡ haddr hv hl') → ⊥)
-      → BlockStep hv prog fs s (worklist-push slot)
     -- …and the four INDIRECT WRITES. The heap branches take the `store-guard`
     -- equation (this module's own helper — the guard IS arch-free); the stack
     -- branches take the disjointness instead, at their own slot.
@@ -486,24 +440,6 @@ record BlockSteps : Set₁ where
       → k < frame-slots (falloc fs)
       → (∀ hl' → HDom hv hl' → (rreg s sp-reg + k * slot-size ≡ haddr hv hl') → ⊥)
       → BlockStep hv prog fs s store-indirect
-    bs-store-indirect-suc :
-      ∀ {hv : HeapView} prog fs s hl → CompiledCorr hv prog fs s
-      → halted (floc fs) ≡ false
-      → fetch prog (fpc fs) ≡ just store-indirect-suc
-      → readReg (regs (floc fs)) Input1 ≡ SV-Ptr (AtDynamic hl)
-      → HDom hv (sucHL hl)
-      → writeLoc (floc fs) (AtDynamic (sucHL hl)) (readReg (regs (floc fs)) Output)
-        ≡ writeLocToHeap (floc fs) (sucHL hl) (readReg (regs (floc fs)) Output)
-      → BlockStep hv prog fs s store-indirect-suc
-    bs-store-indirect-suc-stack :
-      ∀ {hv : HeapView} prog fs s f k → CompiledCorr hv prog fs s
-      → halted (floc fs) ≡ false
-      → fetch prog (fpc fs) ≡ just store-indirect-suc
-      → readReg (regs (floc fs)) Input1 ≡ SV-Ptr (AtStack f k)
-      → f ≡ current-frame (falloc fs)
-      → suc k < frame-slots (falloc fs)
-      → (∀ hl' → HDom hv hl' → (rreg s sp-reg + suc k * slot-size ≡ haddr hv hl') → ⊥)
-      → BlockStep hv prog fs s store-indirect-suc
     -- plan 0.123 B.4 α: THE OFFSET FORMS, heap only (a register never holds a
     -- stack pointer, `StackPtrWF`). A load reads a written, so mapped, cell; a
     -- store writes a cell of its block (D385), so a mapped one, and the

@@ -31,21 +31,10 @@ slot-of (lea-slot k)        = just k
 slot-of (restore-input k)   = just k
 -- (B1.7b: `worklist-init`/`worklist-check` compile to nothing and touch no
 -- slot — the machine's slot gate does not apply to them)
-slot-of (worklist-init _)   = nothing
-slot-of (worklist-push k)   = just k
-slot-of (worklist-pop k)    = just k
-slot-of (worklist-check _)  = nothing
 slot-of mov-to-output          = nothing
 slot-of mov-to-input           = nothing
 slot-of load-indirect          = nothing
-slot-of load-indirect-suc      = nothing
 slot-of store-indirect         = nothing
-slot-of store-indirect-suc     = nothing
-slot-of (instr-alloc-stack _)  = nothing
-slot-of (instr-dealloc-stack _) = nothing
-slot-of (instr-reclaim-to _)   = nothing
-slot-of (instr-push-frame _)   = nothing
-slot-of instr-pop-frame        = nothing
 slot-of instr-call-closure     = nothing
 slot-of (instr-sigop _)        = nothing
 slot-of (instr-load-const _ _) = nothing

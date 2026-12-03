@@ -59,7 +59,7 @@ open import Once.Type using (fits-int; fits-float)
 
 -- Import AbstractInstr from SMCore
 open import Once.CCC.Machine.SMCore
-  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; mov-to-output; mov-to-input; load-indirect; load-indirect-suc; load-from-slot; store-at-slot; store-indirect; store-indirect-suc; lea-slot; restore-input; instr-alloc-stack; instr-alloc-heap; instr-dealloc-stack; instr-push-frame; instr-pop-frame; instr-call-closure; worklist-init; worklist-push; worklist-pop; worklist-check; instr-reclaim-to; instr-sigop; instr-load-const; instr-load-code-addr; instr-save-closure-reg; instr-load-tag-lit; instr-reg-op; instr-free-heap; instr-room; load-at; store-at; addr-at; load-rec; store-rec; instr-ctrl; out-nz; c-label; c-jmp; c-branch-tag-zero; c-ret; c-entry; c-call-fn; c-start; c-leave)
+  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; mov-to-output; mov-to-input; load-indirect; load-from-slot; store-at-slot; store-indirect; lea-slot; restore-input; instr-alloc-heap; instr-call-closure; instr-sigop; instr-load-const; instr-load-code-addr; instr-save-closure-reg; instr-load-tag-lit; instr-reg-op; instr-free-heap; instr-room; load-at; store-at; addr-at; load-rec; store-rec; instr-ctrl; out-nz; c-label; c-jmp; c-branch-tag-zero; c-ret; c-entry; c-call-fn; c-start; c-leave)
 open import Once.CCC.Machine.Locations using (Slot)
 
 ------------------------------------------------------------------------
@@ -211,8 +211,6 @@ compile-abstract load-indirect =
 
 -- load-indirect-suc: Output := *(sucLoc Input1)
 -- RV64: ld a0, 8(t0)
-compile-abstract load-indirect-suc =
-  ld a0 t0 slot-size ∷ []
 
 -- load-from-slot: Output := stack[slot]
 -- Plan 0.53: frameless, sp-relative (match x86-64's %rsp model).
@@ -234,8 +232,6 @@ compile-abstract store-indirect =
 
 -- store-indirect-suc: *(sucLoc Input1) := Output
 -- RV64: sd a0, 8(t0)
-compile-abstract store-indirect-suc =
-  sd a0 t0 slot-size ∷ []
 
 -- lea-slot: Output := &stack[slot]
 -- RV64: addi a0, sp, slot*8  (Plan 0.53 frameless)
@@ -251,9 +247,6 @@ compile-abstract (restore-input n) =
 
 -- instr-alloc-stack: allocate N slots on stack
 -- RV64: addi sp, sp, -N*8
-compile-abstract (instr-alloc-stack n) =
-  addi sp sp (Data.Integer.-_ (+ (slots n))) ∷ []
-  where import Data.Integer
 
 -- instr-alloc-heap: allocate a heap cell.
 -- Plan 0.53: mirror x86-64's r15 bump allocator. s2 holds the heap top
@@ -267,30 +260,18 @@ compile-abstract (instr-alloc-heap n) =
 
 -- instr-dealloc-stack: deallocate N slots from stack
 -- RV64: addi sp, sp, N*8
-compile-abstract (instr-dealloc-stack n) =
-  addi sp sp (+ (slots n)) ∷ []
 
 -- instr-push-frame: push new frame with capacity N
 -- RV64: addi sp, sp, -8    (reserve space for old fp)
 --       sd fp, 0(sp)       (save old fp)
 --       mv fp, sp          (set new fp)
 --       addi sp, sp, -N*8  (reserve space for N slots)
-compile-abstract (instr-push-frame n) =
-  addi sp sp (Data.Integer.-_ (+ slot-size)) ∷
-  sd fp sp 0 ∷
-  mv fp sp ∷
-  addi sp sp (Data.Integer.-_ (+ (slots n))) ∷ []
-  where import Data.Integer
 
 -- instr-pop-frame: restore caller frame
 -- RV64: mv sp, fp         (restore sp to frame pointer)
 --       ld fp, 0(sp)      (restore old fp)
 --       addi sp, fp, 8    (set sp to fp+8, popping saved fp)
 -- Note: we use fp as base (not sp) to distinguish from dealloc-stack
-compile-abstract instr-pop-frame =
-  mv sp fp ∷
-  ld fp sp 0 ∷
-  addi sp fp (+ slot-size) ∷ []
 
 -- instr-call-closure: jump to closure code (via indirect call).
 -- Closure in s1, code-ptr at [s1 + 8]. Plan 0.53: load the code pointer
@@ -333,25 +314,18 @@ compile-abstract instr-call-closure =
 
 -- worklist-init: Initialize worklist (no-op in simplified model)
 -- RV64: (empty - no runtime effect)
-compile-abstract (worklist-init n) = []
 
 -- worklist-push: Push Output to worklist at slot
 -- RV64: sd a0, slot*8(sp)  (same as store-at-slot)
-compile-abstract (worklist-push n) =
-  sd a0 sp (slot-to-disp n) ∷ []
 
 -- worklist-pop: Pop from worklist at slot to Output
 -- RV64: ld a0, slot*8(sp)  (same as load-from-slot)
-compile-abstract (worklist-pop n) =
-  ld a0 sp (slot-to-disp n) ∷ []
 
 -- worklist-check: Check if worklist is empty (no-op in simplified model)
 -- RV64: (empty - proofs use Star-based reasoning, not loop mechanics)
-compile-abstract (worklist-check n) = []
 
 -- instr-reclaim-to: set next-slot to n (allocation bookkeeping only)
 -- RV64: (empty - pure AllocState update, no machine effect)
-compile-abstract (instr-reclaim-to n) = []
 -- instr-free-heap: no code yet (plan 0.123 M2: the bump allocator never
 -- reuses a block; the free-list and pop code come with M3)
 compile-abstract (instr-free-heap n) = []
