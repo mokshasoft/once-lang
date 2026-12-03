@@ -26948,3 +26948,13 @@ walk's edges for a move leave `src` out, `copyOf`), `OnWalk.move-src` (the sourc
 (the checker's separation for a move: every name live after it but `d` and `s`), `mem-unionˡ`. The move's step needs
 the source DEFINED (`e s ≡ just x`): the VCode machine faults on an undefined name, the flat one copies whatever
 its location holds — R4's relation carries `VCheck.Defd`'s defined set for that (D540).
+
+**D547 (2026-12-03, unattended under keep-going): R4 (g) — WHAT A STRAIGHT-LINE STEP LEAVES; THE CONSTANTS.**
+`LinCore.EmitPost.P`: `Post` (related, `d`'s colour its word, the other colours kept, running), `FitsC`, `rel-regs`
+(a VCode step writing only registers keeps `MemRel`), and `At m fs R h d x`: `postGp` (the step ends writing
+`Gp (col d)`) and `postSl` (it ends writing slot `suc (B + col d)` from registers as the start's but for `Output`) —
+every straight-line instruction's code ends in one of the two, so each instruction's proof is its flat
+instructions' gates and effects up to that write. `EmitMov` uses it (no change to what it proves).
+`LinCore.EmitInto`: `Const src w` (no slot, readable on any state, its load writing `w` alone; `c-tag`, `c-code`),
+`IntoStep.run-const` (the VCode machine's load of it), `core` (the emission's `into d src`), `const-step` (with
+`def-step`), `vtag-step`, `vcode-step`.

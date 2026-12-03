@@ -218,4 +218,7 @@ import Once.LinCore.EmitFlat
 -- R4 (a)+(g) spike (D545): the memory relation, and `vlit`'s step against its code
 import Once.LinCore.EmitLit
 -- R4 (g) (D546): `vmov`'s step against its code (four copies, or none at one location)
+-- R4 (g) (D547): what a straight-line step leaves (shared), and the constants' steps
+import Once.LinCore.EmitPost
 import Once.LinCore.EmitMov
+import Once.LinCore.EmitInto
