@@ -168,7 +168,7 @@ module Run (FS : FrameSemantics) (prog : AbstractTrace) where
 -- (`LinCore.Emit.fileOf`'s, before the arch lowers it)
 EmittedImage : FrameSemantics → (srcs : List CompiledSrc) → ∀ {T : Type} → T <: EffUU → AbstractTrace
 EmittedImage FS srcs pm =
-  room-checks (Once.LinCore.ExprImage.imageAt (fs-numerics FS) (Once.LinCore.ExprBuild.srcOrder (fs-numerics FS) srcs []) pm)
+  room-checks (Once.LinCore.ExprImage.imageAt (fs-numerics FS) (FrameSemantics.fs-gp FS) (Once.LinCore.ExprBuild.srcOrder (fs-numerics FS) srcs []) pm)
 
 NoLeak : Set₁
 NoLeak =

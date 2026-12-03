@@ -19,7 +19,7 @@ open import Once.Spec.Sub using (_<:_)
 open import Once.Spec.Name using (canonical)
 open import Once.Compile using (EffUU)
 open import Once.CompileSrc using (CompiledSrc)
-open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi)
+open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi; module FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Codegen.RoomChecks using (room-checks)
@@ -46,7 +46,7 @@ module At (FS : FrameSemantics) (srcs : List CompiledSrc) {T : Type} (pm : T <: 
 
   -- the program the claim is about
   P : AbstractTrace
-  P = room-checks (Once.LinCore.ExprImage.imageAt (fs-numerics FS) tl pm)
+  P = room-checks (Once.LinCore.ExprImage.imageAt (fs-numerics FS) (FrameSemantics.fs-gp FS) tl pm)
 
   -- ★ at every step a run from a start state has not halted at, the frames in use
   -- are `F` of where it is

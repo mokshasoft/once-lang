@@ -154,7 +154,7 @@ module NewImage (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Uni
 
   -- ★ the image and its blocks are the compiler's (`ExprImage`: what `Emit` writes), over the
   -- bridge's sources and main
-  image-eq : image ≡ Once.LinCore.ExprImage.imageAt (fs-numerics FS) BF.tl BF.mpm
+  image-eq : image ≡ Once.LinCore.ExprImage.imageAt (fs-numerics FS) (FrameSemantics.fs-gp FS) BF.tl BF.mpm
   image-eq = LI.image-eq
 
   blocks-eq : bs ≡ Once.LinCore.ExprImage.blocksAt (fs-numerics FS) BF.tl BF.mpm

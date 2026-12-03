@@ -23,7 +23,7 @@ open import Once.Spec.Type using (Type)
 open import Once.Spec.Sub using (_<:_)
 open import Once.Compile using (EffUU)
 open import Once.CompileSrc using (CompiledSrc; srcModule; mainOf)
-open import Once.Target.Arch using (x86-64; arch-numerics)
+open import Once.Target.Arch using (x86-64; arch-numerics; arch-gp)
 open import Once.CCC.Codegen.RoomChecks using (room-checks; checks)
 open import Once.CCC.Codegen.StackDepth
   using (Depths; module Depths; Owner; o-start; o-entry; own; ok-at; kind; Kind; k-call; k-clo; k-sig; k-entry
@@ -104,9 +104,9 @@ private
                (Once.LinCore.ExprImage.linearSites (arch-numerics x86-64) (Once.LinCore.ExprBuild.srcOrder (arch-numerics x86-64) srcs []) pm))
     where tbl = Once.LinCore.ExprBuild.ETProg.defs (Once.LinCore.ExprBuild.exprTable (arch-numerics x86-64)
                   (Once.LinCore.ExprBuild.srcOrder (arch-numerics x86-64) srcs []))
-          im = Once.LinCore.ExprImage.imageAt (arch-numerics x86-64)
+          im = Once.LinCore.ExprImage.imageAt (arch-numerics x86-64) (arch-gp x86-64)
                  (Once.LinCore.ExprBuild.srcOrder (arch-numerics x86-64) srcs []) pm
-          imc = Once.LinCore.ExprImage.imageAtₘ (arch-numerics x86-64) false Once.CCC.Codegen.AllocExpandClasses.alloc-pool
+          imc = Once.LinCore.ExprImage.imageAtₘ (arch-numerics x86-64) false (arch-gp x86-64) Once.CCC.Codegen.AllocExpandClasses.alloc-pool
                  (Once.LinCore.ExprBuild.srcOrder (arch-numerics x86-64) srcs []) pm
 
   stats-src : String ⊎ List CompiledSrc → String ⊎ String

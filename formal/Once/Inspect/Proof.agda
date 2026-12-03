@@ -32,7 +32,7 @@ open import Data.Maybe using (just)
 open import Relation.Binary.PropositionalEquality using (trans)
 open import Once.Spec.Type using (Type)
 open import Once.Spec.Sub using (_<:_)
-open import Once.Target.Arch using (arch-numerics)
+open import Once.Target.Arch using (arch-numerics; arch-gp)
 open import Once.Target.Backends using (backend)
 open import Once.CompileSrc using (CompiledSrc; srcModule; mainOf; toCF; mapCF; module-src)
 open import Once.LinCore.Emit using (coreFileOf; toFileOf; fileOf)
@@ -54,7 +54,7 @@ import Once.Compile as C
 -- their `main` (`LinCore.Emit.fileOf`).
 EmittedFrom : ∀ (arch : Arch) → List CompiledSrc → FileOf arch → Set
 EmittedFrom arch srcs F =
-  Σ[ T ∈ Type ] Σ[ pm ∈ T <: EffUU ] (mainOf srcs ≡ just (T , pm) × F ≡ toFileOf arch (fileOf (backend arch) Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false (arch-numerics arch) srcs pm))
+  Σ[ T ∈ Type ] Σ[ pm ∈ T <: EffUU ] (mainOf srcs ≡ just (T , pm) × F ≡ toFileOf arch (fileOf (backend arch) Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false (arch-numerics arch) (arch-gp arch) srcs pm))
 
 -- | A built program's file is the image of its sources, and those are the functions `dumpIR`
 -- prints (`once elaborate`: the sources' IR, `CompileSrc.module-src`). The build does not run

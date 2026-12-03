@@ -483,7 +483,7 @@ d_at_82 v0 v1
                                                                    v5 v6)))
                                                         (coe ("" :: Data.Text.Text))
                                                         (coe
-                                                           MAlonzo.Code.Once.LinCore.ExprImage.d_linearSites_164
+                                                           MAlonzo.Code.Once.LinCore.ExprImage.d_linearSites_174
                                                            (coe
                                                               MAlonzo.Code.Once.Target.Arch.d_arch'45'numerics_62
                                                               (coe
@@ -533,7 +533,7 @@ d_im_98 ::
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2740]
 d_im_98 v0 v1 v2
   = coe
-      MAlonzo.Code.Once.LinCore.ExprImage.d_imageAt_10
+      MAlonzo.Code.Once.LinCore.ExprImage.du_imageAt_10
       (coe
          MAlonzo.Code.Once.Target.Arch.d_arch'45'numerics_62
          (coe MAlonzo.Code.Once.Target.Arch.C_x86'45'64_8))
@@ -549,10 +549,12 @@ d_imc_100 ::
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2740]
 d_imc_100 v0 v1 v2
   = coe
-      MAlonzo.Code.Once.LinCore.ExprImage.d_imageAt'8344'_48
+      MAlonzo.Code.Once.LinCore.ExprImage.d_imageAt'8344'_54
       (MAlonzo.Code.Once.Target.Arch.d_arch'45'numerics_62
          (coe MAlonzo.Code.Once.Target.Arch.C_x86'45'64_8))
       (coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8)
+      (MAlonzo.Code.Once.Target.Arch.d_arch'45'gp_64
+         (coe MAlonzo.Code.Once.Target.Arch.C_x86'45'64_8))
       (coe
          MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.C_alloc'45'pool_382)
       (coe

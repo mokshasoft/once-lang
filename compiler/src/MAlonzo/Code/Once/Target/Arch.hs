@@ -89,23 +89,31 @@ d_arch'45'numerics_62 v0
                 MAlonzo.Code.Data.Nat.Base.C_s'8804's_34
                 (coe MAlonzo.Code.Data.Nat.Base.C_z'8804'n_26))
       _ -> MAlonzo.RTE.mazUnreachableError
+-- Once.Target.Arch.arch-gp
+d_arch'45'gp_64 :: T_Arch_6 -> Integer
+d_arch'45'gp_64 v0
+  = case coe v0 of
+      C_x86'45'64_8 -> coe (2 :: Integer)
+      C_x86'45'32_10 -> coe (0 :: Integer)
+      C_riscv64_12 -> coe (0 :: Integer)
+      _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.Target.Arch.arch-int-bits
-d_arch'45'int'45'bits_64 :: T_Arch_6 -> Integer
-d_arch'45'int'45'bits_64 v0
+d_arch'45'int'45'bits_66 :: T_Arch_6 -> Integer
+d_arch'45'int'45'bits_66 v0
   = coe
       MAlonzo.Code.Once.Spec.Numerics.d_int'45'bits_14
       (coe d_arch'45'numerics_62 (coe v0))
 -- Once.Target.Arch.arch-float-format
-d_arch'45'float'45'format_68 ::
+d_arch'45'float'45'format_70 ::
   T_Arch_6 -> MAlonzo.Code.Once.Spec.Float.Dyadic.T_FloatFormat_30
-d_arch'45'float'45'format_68 v0
+d_arch'45'float'45'format_70 v0
   = coe
       MAlonzo.Code.Once.Spec.Numerics.d_float'45'format_16
       (coe d_arch'45'numerics_62 (coe v0))
 -- Once.Target.Arch.archName
-d_archName_72 ::
+d_archName_74 ::
   T_Arch_6 -> MAlonzo.Code.Agda.Builtin.String.T_String_6
-d_archName_72 v0
+d_archName_74 v0
   = case coe v0 of
       C_x86'45'64_8 -> coe ("x86-64" :: Data.Text.Text)
       C_x86'45'32_10 -> coe ("x86-32" :: Data.Text.Text)

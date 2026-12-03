@@ -135,7 +135,7 @@ d_admissibleM'63'_66 v0 v1
       (coe
          MAlonzo.Code.Once.Spec.Word.d_inRange'63'_66
          (coe
-            MAlonzo.Code.Once.Target.Arch.d_arch'45'int'45'bits_64 (coe v0)))
+            MAlonzo.Code.Once.Target.Arch.d_arch'45'int'45'bits_66 (coe v0)))
       (coe d_moduleIntLits_42 (coe v1))
 -- Once.Denotation.Admissible.outOfRange
 d_outOfRange_72 :: Integer -> [Integer] -> Maybe Integer
@@ -176,5 +176,5 @@ d_firstBadLit_98 v0 v1
   = coe
       d_outOfRange_72
       (coe
-         MAlonzo.Code.Once.Target.Arch.d_arch'45'int'45'bits_64 (coe v0))
+         MAlonzo.Code.Once.Target.Arch.d_arch'45'int'45'bits_66 (coe v0))
       (coe d_moduleIntLits_42 (coe v1))

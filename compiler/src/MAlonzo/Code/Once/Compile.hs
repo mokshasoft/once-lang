@@ -2041,7 +2041,7 @@ d_bits_1356 v0 ~v1 = du_bits_1356 v0
 du_bits_1356 :: MAlonzo.Code.Once.Target.Arch.T_Arch_6 -> Integer
 du_bits_1356 v0
   = coe
-      MAlonzo.Code.Once.Target.Arch.d_arch'45'int'45'bits_64 (coe v0)
+      MAlonzo.Code.Once.Target.Arch.d_arch'45'int'45'bits_66 (coe v0)
 -- Once.Compile._.badLit
 d_badLit_1358 ::
   MAlonzo.Code.Once.Target.Arch.T_Arch_6 ->
@@ -2065,7 +2065,7 @@ du_badLit_1358 v0 v1
                    (" does not fit " :: Data.Text.Text)
                    (coe
                       MAlonzo.Code.Data.String.Base.d__'43''43'__20
-                      (MAlonzo.Code.Once.Target.Arch.d_archName_72 (coe v0))
+                      (MAlonzo.Code.Once.Target.Arch.d_archName_74 (coe v0))
                       (coe
                          MAlonzo.Code.Data.String.Base.d__'43''43'__20
                          ("'s signed " :: Data.Text.Text)
@@ -2113,7 +2113,7 @@ du_badLit_1358 v0 v1
         -> coe
              MAlonzo.Code.Data.String.Base.d__'43''43'__20
              ("Int literal out of range for " :: Data.Text.Text)
-             (MAlonzo.Code.Once.Target.Arch.d_archName_72 (coe v0))
+             (MAlonzo.Code.Once.Target.Arch.d_archName_74 (coe v0))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.Compile.checkGated
 d_checkGated_1366 ::

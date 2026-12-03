@@ -86,12 +86,12 @@ module Program (m : Resolved) (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit
 
   FileAt : List CompiledSrc → Σ Type (λ T → T <: EffUU) → Set
   FileAt tl (T , pm) =
-    ArchSim.run-file A (Once.LinCore.ExprImage.fileAt (fs-numerics (ArchSim.FS A)) B a inl tl pm
-                         (image-externs (Once.LinCore.ExprImage.imageAt (fs-numerics (ArchSim.FS A)) tl pm)))
+    ArchSim.run-file A (Once.LinCore.ExprImage.fileAt (fs-numerics (ArchSim.FS A)) B a inl (FrameSemantics.fs-gp (ArchSim.FS A)) tl pm
+                         (image-externs (Once.LinCore.ExprImage.imageAt (fs-numerics (ArchSim.FS A)) (FrameSemantics.fs-gp (ArchSim.FS A)) tl pm)))
     ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics (ArchSim.FS A)) (FrameSemantics.fs-interp (ArchSim.FS A))
 
   FileTr : List CompiledSrc → Σ Type (λ T → T <: EffUU) → Set
-  FileTr s (T , pm) = ArchSim.run-file A (fileOf B a inl (fs-numerics (ArchSim.FS A)) s pm)
+  FileTr s (T , pm) = ArchSim.run-file A (fileOf B a inl (fs-numerics (ArchSim.FS A)) (FrameSemantics.fs-gp (ArchSim.FS A)) s pm)
                       ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics (ArchSim.FS A)) (FrameSemantics.fs-interp (ArchSim.FS A))
 
   private
@@ -104,7 +104,7 @@ module Program (m : Resolved) (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit
     -- …so the file at them is the compiler's of them (its externs, the image's)
     at-front : N.Owed → FileTr EPm.srcs (EPm.mty , EPm.mpm)
     at-front O = subst₂ FileAt tl-eq main-eq
-                   (NF.file-at a inl (image-externs (Once.LinCore.ExprImage.imageAt (fs-numerics (ArchSim.FS A)) N.BF.tl N.BF.mpm)) O)
+                   (NF.file-at a inl (image-externs (Once.LinCore.ExprImage.imageAt (fs-numerics (ArchSim.FS A)) (FrameSemantics.fs-gp (ArchSim.FS A)) N.BF.tl N.BF.mpm)) O)
 
     move : ∀ {s s′} → s ≡ s′ → ∀ {x y} → mainOf s ≡ just x → mainOf s′ ≡ just y → FileTr s x → FileTr s′ y
     move {s} refl e e′ t = subst (λ z → FileTr s z) (just-injective (trans (sym e) e′)) t
@@ -117,11 +117,11 @@ module Program (m : Resolved) (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit
   -- ★★ THE FILE THE COMPILER WRITES IS WHAT THE ASSEMBLER DEMANDS (D466)
   FileWfAt : List CompiledSrc → Σ Type (λ T → T <: EffUU) → Set
   FileWfAt tl (T , pm) =
-    Backend.AsmWF B (Once.LinCore.ExprImage.fileAt (fs-numerics (ArchSim.FS A)) B a inl tl pm
-                      (image-externs (Once.LinCore.ExprImage.imageAt (fs-numerics (ArchSim.FS A)) tl pm)))
+    Backend.AsmWF B (Once.LinCore.ExprImage.fileAt (fs-numerics (ArchSim.FS A)) B a inl (FrameSemantics.fs-gp (ArchSim.FS A)) tl pm
+                      (image-externs (Once.LinCore.ExprImage.imageAt (fs-numerics (ArchSim.FS A)) (FrameSemantics.fs-gp (ArchSim.FS A)) tl pm)))
 
   FileWf : List CompiledSrc → Σ Type (λ T → T <: EffUU) → Set
-  FileWf s (T , pm) = Backend.AsmWF B (fileOf B a inl (fs-numerics (ArchSim.FS A)) s pm)
+  FileWf s (T , pm) = Backend.AsmWF B (fileOf B a inl (fs-numerics (ArchSim.FS A)) (FrameSemantics.fs-gp (ArchSim.FS A)) s pm)
 
   private
     wf-front : FileWf EPm.srcs (EPm.mty , EPm.mpm)

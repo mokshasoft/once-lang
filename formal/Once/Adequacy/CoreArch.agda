@@ -37,7 +37,7 @@ open import Once.Denotation.Program using (IRFun; irProgram)
 open import Once.IR.Semantics.Trace using (Interp; module Interp)
 open import Once.Parser.Module.Core using (Resolved)
 open import Once.Module using (moduleSig)
-open import Once.Target.Arch using (Arch; x86-64; x86-32; riscv64; arch-numerics)
+open import Once.Target.Arch using (Arch; x86-64; x86-32; riscv64; arch-numerics; arch-gp)
 open import Once.Target.Backend using (Backend; module Backend)
 open import Once.Target.Backends using (backend)
 open import Once.Compile using (moduleToIR; moduleTable)
@@ -76,6 +76,8 @@ record Glue (arch : Arch) (ι : Interp) : Set₁ where
                                            (Once.LinCore.Apex.NewImage.P′ entry-owner (A tbl) tbl ir bf (Once.LinCore.Chosen.apex entry-owner (A tbl) tbl ir bf))
     -- the simulation is the arch's: its numerics, its world, its run of a file, its assembler's check
     num : ∀ tbl → fs-numerics (ArchSim.FS (A tbl)) ≡ arch-numerics arch
+    -- …and its general-purpose registers, the compiler's count of them (D534)
+    gp  : ∀ tbl → FrameSemantics.fs-gp (ArchSim.FS (A tbl)) ≡ arch-gp arch
     int : ∀ tbl → FrameSemantics.fs-interp (ArchSim.FS (A tbl)) ≡ ι
     run : ∀ tbl F → ArchSim.run-file (A tbl) F ≡ run-file arch ι (toFileOf arch F)
     wf  : ∀ F → Backend.AsmWF (backend arch) F → AsmWF-of arch (toFileOf arch F)
@@ -93,10 +95,13 @@ module _ {arch : Arch} {ι : Interp} (G : Glue arch ι) where
   core-tr doOpt m F e ir mi ls =
     subst (λ H → run-file arch ι H ⊑ᵗ⟨ _≡_ ⟩ Tm) (sym (P.core-is doOpt F e))
       (subst (λ R → R ⊑ᵗ⟨ _≡_ ⟩ Tm) (run tbl _)
-        (subst₂ (λ fmt ι′ → ArchSim.run-file (A tbl) (fileOf (backend arch) Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false fmt P.EPm.srcs P.EPm.mpm)
+        (subst₂ (λ fmt ι′ → ArchSim.run-file (A tbl) (fileOf (backend arch) Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false fmt (arch-gp arch) P.EPm.srcs P.EPm.mpm)
                               ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ fmt ι′)
                 (num tbl) (int tbl)
-                (T.file★ O P.EPm.srcs P.EPm.src-eq P.EPm.mpm P.EPm.main-eq)))
+                (subst (λ k → ArchSim.run-file (A tbl) (fileOf (backend arch) Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false (fs-numerics (ArchSim.FS (A tbl))) k P.EPm.srcs P.EPm.mpm)
+                              ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics (ArchSim.FS (A tbl))) (FrameSemantics.fs-interp (ArchSim.FS (A tbl))))
+                       (gp tbl)
+                       (T.file★ O P.EPm.srcs P.EPm.src-eq P.EPm.mpm P.EPm.main-eq))))
     where
       tbl = moduleTable m
       Tm = ⟦ just (irProgram tbl ir) ⟧IRᵗ (arch-numerics arch) ι
@@ -119,7 +124,7 @@ module _ {arch : Arch} {ι : Interp} (G : Glue arch ι) where
                  (wf _ (ArchSim.empty-wf (A tbl)))
       by (just ir) mi =
         subst (AsmWF-of arch) (sym (P.core-is doOpt F e))
-          (wf _ (subst (λ fmt → Backend.AsmWF (backend arch) (fileOf (backend arch) Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false fmt P.EPm.srcs P.EPm.mpm)) (num tbl)
+          (wf _ (subst₂ (λ fmt k → Backend.AsmWF (backend arch) (fileOf (backend arch) Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false fmt k P.EPm.srcs P.EPm.mpm)) (num tbl) (gp tbl)
                    (T.file-wf★ P.EPm.srcs P.EPm.src-eq P.EPm.mpm P.EPm.main-eq)))
         where
           module P = Prog arch Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false m ir mi using (core-is; module EPm)
@@ -135,16 +140,16 @@ x86-64-glue : ∀ (ι : Interp) → RB64.RegRange entry-owner ι → RB64.AddrNo
             → Glue x86-64 ι
 x86-64-glue ι r a l = record
   { A = λ tbl → CO.X86-64.A entry-owner tbl ι r a l ; ext-miss = λ tbl → CO.X86-64.ext-miss entry-owner tbl ι r a l tbl
-  ; num = λ _ → refl ; int = λ _ → refl ; run = λ _ _ → refl ; wf = λ _ w → w }
+  ; num = λ _ → refl ; gp = λ _ → refl ; int = λ _ → refl ; run = λ _ _ → refl ; wf = λ _ w → w }
 
 x86-32-glue : ∀ (ι : Interp) → RB32.RegRange entry-owner ι → RB32.AddrNoWrap entry-owner ι → RB32.LitFits entry-owner ι
             → Glue x86-32 ι
 x86-32-glue ι r a l = record
   { A = λ tbl → CO.X86-32.A entry-owner tbl ι r a l ; ext-miss = λ tbl → CO.X86-32.ext-miss entry-owner tbl ι r a l tbl
-  ; num = λ _ → refl ; int = λ _ → refl ; run = λ _ _ → refl ; wf = λ _ w → w }
+  ; num = λ _ → refl ; gp = λ _ → refl ; int = λ _ → refl ; run = λ _ _ → refl ; wf = λ _ w → w }
 
 riscv64-glue : ∀ (ι : Interp) → RBrv.RegRange entry-owner ι → RBrv.SlotAddrNoWrap entry-owner ι → RBrv.AddrNoWrap entry-owner ι
              → RBrv.LitFits entry-owner ι → Glue riscv64 ι
 riscv64-glue ι r s a l = record
   { A = λ tbl → CO.RiscV64.A entry-owner tbl ι r s a l ; ext-miss = λ tbl → CO.RiscV64.ext-miss entry-owner tbl ι r s a l tbl
-  ; num = λ _ → refl ; int = λ _ → refl ; run = λ _ _ → refl ; wf = λ _ w → w }
+  ; num = λ _ → refl ; gp = λ _ → refl ; int = λ _ → refl ; run = λ _ _ → refl ; wf = λ _ w → w }

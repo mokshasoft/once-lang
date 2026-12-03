@@ -108,7 +108,7 @@ module NewImageC (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Un
     -- ★★ THE CALL MODE'S FILE (what the compiler writes by default) runs with the program's trace,
     -- and is what the assembler demands
     file-atᶜ : (ex : List String) → Owed
-             → run-file (Once.LinCore.ExprImage.fileAt (fs-numerics FS) B a false BF.tl BF.mpm ex) ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)
+             → run-file (Once.LinCore.ExprImage.fileAt (fs-numerics FS) B a false (FrameSemantics.fs-gp FS) BF.tl BF.mpm ex) ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)
     file-atᶜ ex O =
       subst (λ im → run-file (Once.LinCore.ExprImage.fileOfImage (fs-numerics FS) B a false im bs ex)
                     ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS))
@@ -117,8 +117,8 @@ module NewImageC (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Un
 
     file-wfᶜ : Backend.AsmWF B (Backend.file B P‴ (file-table (Backend.payload B) bs) (image-externs image))
     file-wfᶜ = wf-room _ _ _ bs (image-externs image) (LI.image-wfᶜ PLC.C)
-    file-wf-atᶜ : Backend.AsmWF B (Once.LinCore.ExprImage.fileAt (fs-numerics FS) B a false BF.tl BF.mpm
-                                     (image-externs (Once.LinCore.ExprImage.imageAt (fs-numerics FS) BF.tl BF.mpm)))
+    file-wf-atᶜ : Backend.AsmWF B (Once.LinCore.ExprImage.fileAt (fs-numerics FS) B a false (FrameSemantics.fs-gp FS) BF.tl BF.mpm
+                                     (image-externs (Once.LinCore.ExprImage.imageAt (fs-numerics FS) (FrameSemantics.fs-gp FS) BF.tl BF.mpm)))
     file-wf-atᶜ = subst (λ im → Backend.AsmWF B (Once.LinCore.ExprImage.fileOfImage (fs-numerics FS) B a false im bs (image-externs im)))
                         image-eq file-wfᶜ
 

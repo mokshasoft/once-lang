@@ -15,6 +15,7 @@ open import Once.Spec.Numerics using (TargetNum)
 module Once.LinCore.ExprImage (fmt : TargetNum) where
 
 open import Data.List using (List)
+open import Data.Nat using (ℕ)
 open import Data.String using (String)
 open import Once.Spec.Type using (Type)
 open import Once.Spec.Sub using (_<:_)
@@ -41,9 +42,11 @@ import Data.Product
 import Once.CCC.Codegen.AllocExpand
 import Once.CCC.Codegen.AllocExpandClasses
 
--- the image of the bridge's program over the sources `tl`, main at `pm` (before its room checks)
-imageAt : List CompiledSrc → ∀ {T : Type} → T <: EffUU → AbstractTrace
-imageAt tl pm =
+-- the image of the bridge's program over the sources `tl`, main at `pm` (before its room checks), for
+-- an arch with `k` general-purpose registers (D534: `Target.Arch.arch-gp`, the proof's `fs-gp`; the
+-- slot lowering uses none)
+imageAt : ℕ → List CompiledSrc → ∀ {T : Type} → T <: EffUU → AbstractTrace
+imageAt k tl pm =
   Once.LinCore.Lower.Program′.image fmt bw (Once.LinCore.ExprBuild.ETProg.defs (Once.LinCore.ExprBuild.exprTable fmt tl))
     (Once.LinCore.ExprBuild.mainCore fmt (Once.LinCore.ExprBuild.ETProg.rs (Once.LinCore.ExprBuild.exprTable fmt tl)) pm) ldConst
 
@@ -57,18 +60,18 @@ blocksAt tl pm =
 -- ★ its file, by a backend: the room-checked image, its blocks' table, the externs
 -- D470: the image with its cells through the allocator's free lists (the
 -- compiler's choice, `--alloc`: `AllocExpandClasses.classes`), what it emits
-imageAtˣ : Once.CCC.Codegen.AllocExpandClasses.Alloc → List CompiledSrc → ∀ {T : Type} → T <: EffUU → AbstractTrace
-imageAtˣ a tl pm = Once.CCC.Codegen.AllocExpand.expand (Once.CCC.Codegen.AllocExpandClasses.classes a (imageAt tl pm)) (imageAt tl pm)
+imageAtˣ : ℕ → Once.CCC.Codegen.AllocExpandClasses.Alloc → List CompiledSrc → ∀ {T : Type} → T <: EffUU → AbstractTrace
+imageAtˣ k a tl pm = Once.CCC.Codegen.AllocExpand.expand (Once.CCC.Codegen.AllocExpandClasses.classes a (imageAt k tl pm)) (imageAt k tl pm)
 
 -- D482: the call mode — the allocator a call, one routine per size of the image's: the expansion
 -- of the OUTLINED image (`AllocExpand.outline`, its sizes `dsizes`)
-imageAtᶜ : Once.CCC.Codegen.AllocExpandClasses.Alloc → List CompiledSrc → ∀ {T : Type} → T <: EffUU → AbstractTrace
-imageAtᶜ a tl pm =
-  let o = Once.CCC.Codegen.AllocExpand.outline (Once.CCC.Codegen.AllocExpandClasses.dsizes (imageAt tl pm)) (imageAt tl pm)
+imageAtᶜ : ℕ → Once.CCC.Codegen.AllocExpandClasses.Alloc → List CompiledSrc → ∀ {T : Type} → T <: EffUU → AbstractTrace
+imageAtᶜ k a tl pm =
+  let o = Once.CCC.Codegen.AllocExpand.outline (Once.CCC.Codegen.AllocExpandClasses.dsizes (imageAt k tl pm)) (imageAt k tl pm)
   in Once.CCC.Codegen.AllocExpand.expand (Once.CCC.Codegen.AllocExpandClasses.classes a o) o
 
 -- the mode: `true` inlines the allocator (`--inline-alloc`), `false` calls it (the default)
-imageAtₘ : Bool → Once.CCC.Codegen.AllocExpandClasses.Alloc → List CompiledSrc → ∀ {T : Type} → T <: EffUU → AbstractTrace
+imageAtₘ : Bool → ℕ → Once.CCC.Codegen.AllocExpandClasses.Alloc → List CompiledSrc → ∀ {T : Type} → T <: EffUU → AbstractTrace
 imageAtₘ true  = imageAtˣ
 imageAtₘ false = imageAtᶜ
 
@@ -83,15 +86,15 @@ ofImageₘ false a im =
 fileOfImage : (B : Backend) → Once.CCC.Codegen.AllocExpandClasses.Alloc → Bool → AbstractTrace → List ArithBlock → List String → Backend.File B
 fileOfImage B a inl im bs ex = Backend.file B (room-checks (ofImageₘ inl a im)) (file-table (Backend.payload B) bs) ex
 
-fileAt : (B : Backend) → Once.CCC.Codegen.AllocExpandClasses.Alloc → Bool → List CompiledSrc → ∀ {T : Type} → T <: EffUU → List String → Backend.File B
-fileAt B a inl tl pm ex = fileOfImage B a inl (imageAt tl pm) (blocksAt tl pm) ex
+fileAt : (B : Backend) → Once.CCC.Codegen.AllocExpandClasses.Alloc → Bool → ℕ → List CompiledSrc → ∀ {T : Type} → T <: EffUU → List String → Backend.File B
+fileAt B a inl k tl pm ex = fileOfImage B a inl (imageAt k tl pm) (blocksAt tl pm) ex
 
 -- ★ D489: the same file WITHOUT its room checks (`--unchecked`, plan 0.157 S1). OUTSIDE the proof: no
 -- theorem is about this file, and running out of memory (stack or cells) is not detected; the
 -- compiler says so when it writes one. For comparing with master and for trusted inputs, until the
 -- verified bound (D488) removes the checks a bounded program does not need.
-fileAtᵘ : (B : Backend) → Once.CCC.Codegen.AllocExpandClasses.Alloc → Bool → List CompiledSrc → ∀ {T : Type} → T <: EffUU → List String → Backend.File B
-fileAtᵘ B a inl tl pm ex = Backend.file B (imageAtₘ inl a tl pm) (file-table (Backend.payload B) (blocksAt tl pm)) ex
+fileAtᵘ : (B : Backend) → Once.CCC.Codegen.AllocExpandClasses.Alloc → Bool → ℕ → List CompiledSrc → ∀ {T : Type} → T <: EffUU → List String → Backend.File B
+fileAtᵘ B a inl k tl pm ex = Backend.file B (imageAtₘ inl k a tl pm) (file-table (Backend.payload B) (blocksAt tl pm)) ex
 
 -- ★ D524, EXPERIMENTAL (`--vcode`, plan 0.159 R2): the image through the register lowering's first
 -- stage (`VLower`: plumbing as renaming; `VEmit`: every name in a slot of its own), its cells and room

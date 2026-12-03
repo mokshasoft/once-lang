@@ -83,7 +83,7 @@ module _ (FS : FrameSemantics) where
     field
       image    : AbstractTrace
       -- the compiler's image (`ExprImage.imageAt`, of the sources in the bridge's order)
-      image-eq : image ≡ Once.LinCore.ExprImage.imageAt (fs-numerics FS) (Once.LinCore.ExprBuild.srcOrder (fs-numerics FS) srcs []) pm
+      image-eq : image ≡ Once.LinCore.ExprImage.imageAt (fs-numerics FS) (FrameSemantics.fs-gp FS) (Once.LinCore.ExprBuild.srcOrder (fs-numerics FS) srcs []) pm
       bounded  : StackOK (room-checks image)
 
 ------------------------------------------------------------------------
@@ -104,7 +104,7 @@ module _ {o : CanonicalName} {B : Backend} (A : ArchSim o B) (tbl : List IRFun) 
       tail   : AbstractTrace
 
       -- ★ the compiler's image is it (`ExprImage.imageAt`: what `Emit` writes)
-      image-eq : shaped budget tail ≡ Once.LinCore.ExprImage.imageAt (fs-numerics FS) BF.tl BF.mpm
+      image-eq : shaped budget tail ≡ Once.LinCore.ExprImage.imageAt (fs-numerics FS) (FrameSemantics.fs-gp FS) BF.tl BF.mpm
 
       -- ★ the flat theorem, at the arch's start, at master's meaning of the program
       flat-sound : FlatStepsAPI.Sound {FS} (shaped budget tail) (ArchSim.start A)

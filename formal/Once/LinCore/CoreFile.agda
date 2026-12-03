@@ -29,7 +29,7 @@ open import Function using (case_of_)
 open import Once.IR using (IR; Heap)
 open import Once.IRTy using (⌊_⌋)
 open import Once.Spec.Type using (Unit)
-open import Once.Target.Arch using (Arch; arch-numerics)
+open import Once.Target.Arch using (Arch; arch-numerics; arch-gp)
 open import Once.Target.Backends using (backend)
 open import Once.Parser.Module.Core using (Resolved; module Resolved)
 open import Once.Compile using (checkModule; moduleToIR; CompiledFun)
@@ -66,7 +66,7 @@ module Prog (arch : Arch) (a : Alloc) (inl : Bool) (mod : Resolved) (ir : IR ⌊
                  (Once.LinCore.ExprLinked.expr-program (arch-numerics arch) mod ir mi (table-names-distinct mod))
 
   newF : FileOf arch
-  newF = toFileOf arch (fileOf (backend arch) a inl (arch-numerics arch) EPm.srcs EPm.mpm)
+  newF = toFileOf arch (fileOf (backend arch) a inl (arch-numerics arch) (arch-gp arch) EPm.srcs EPm.mpm)
 
   core-prog : ∀ c → coreAfter arch a inl mod (inj₂ c) ≡ inj₂ newF
   core-prog c =

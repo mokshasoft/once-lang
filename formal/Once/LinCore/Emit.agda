@@ -33,7 +33,7 @@ open import Once.Spec.Name using (bare)
 open import Once.CanonicalName using (_≟ᶜ_)
 open import Once.Type.SubDecide using (_<:?_)
 open import Once.Type using (fits-int; fits-float)
-open import Once.Target.Arch using (Arch; arch-numerics)
+open import Once.Target.Arch using (Arch; arch-numerics; arch-gp)
 open import Once.Target.Backend using (Backend; module Backend; file-table)
 open import Once.Target.Backends using (backend)
 open import Once.IR using (Heap)
@@ -63,10 +63,11 @@ open import Once.CCC.Codegen.AllocExpandClasses using (Alloc)
 -- ★ the new image's file, by a backend at its numerics (`ExprImage.fileAt`: the image the
 -- proof is about, over the sources in the table's order; its externs, the image's: D466)
 -- (`inl`: the allocator inlined, `--inline-alloc`; otherwise a call, D482)
-fileOf : (B : Backend) (a : Alloc) (inl : Bool) (fmt : TargetNum) → List CompiledSrc → ∀ {T : Type} → T <: EffUU → Backend.File B
-fileOf B a inl fmt srcs pm =
-  Once.LinCore.ExprImage.fileAt fmt B a inl (Once.LinCore.ExprBuild.srcOrder fmt srcs []) pm
-    (image-externs (Once.LinCore.ExprImage.imageAt fmt (Once.LinCore.ExprBuild.srcOrder fmt srcs []) pm))
+-- (`k`: the arch's general-purpose registers, D534)
+fileOf : (B : Backend) (a : Alloc) (inl : Bool) (fmt : TargetNum) (k : ℕ) → List CompiledSrc → ∀ {T : Type} → T <: EffUU → Backend.File B
+fileOf B a inl fmt k srcs pm =
+  Once.LinCore.ExprImage.fileAt fmt B a inl k (Once.LinCore.ExprBuild.srcOrder fmt srcs []) pm
+    (image-externs (Once.LinCore.ExprImage.imageAt fmt k (Once.LinCore.ExprBuild.srcOrder fmt srcs []) pm))
 
 -- the backend's file is the arch's (`Compile.FileOf`, what the CPU model decodes)
 toFileOf : (arch : Arch) → Backend.File (backend arch) → FileOf arch
@@ -76,7 +77,7 @@ toFileOf riscv64 F = F
 
 -- ★ a program's file: the new image of its sources, at their main
 mainAt : (arch : Arch) → Alloc → Bool → List CompiledSrc → Maybe (Σ Type (λ T → T <: EffUU)) → String ⊎ FileOf arch
-mainAt arch a inl srcs (just (T , pm)) = inj₂ (toFileOf arch (fileOf (backend arch) a inl (arch-numerics arch) srcs pm))
+mainAt arch a inl srcs (just (T , pm)) = inj₂ (toFileOf arch (fileOf (backend arch) a inl (arch-numerics arch) (arch-gp arch) srcs pm))
 mainAt arch a inl srcs nothing         = inj₁ "internal error: the sources have no main the program has"
 
 srcsAt : (arch : Arch) → Alloc → Bool → String ⊎ List CompiledSrc → String ⊎ FileOf arch
@@ -105,13 +106,13 @@ assemblyCore doOpt a inl arch mod = printResult arch (coreFileOf arch doOpt a in
 -- ★ D489: `--unchecked` — the same pipeline (the gates, a program's image, a library's empty file), its
 -- file without room checks (`ExprImage.fileAtᵘ`). OUTSIDE the proof: the certified chain above is not
 -- this one, and no theorem is about its file.
-fileOfᵘ : (B : Backend) (a : Alloc) (inl : Bool) (fmt : TargetNum) → List CompiledSrc → ∀ {T : Type} → T <: EffUU → Backend.File B
-fileOfᵘ B a inl fmt srcs pm =
-  Once.LinCore.ExprImage.fileAtᵘ fmt B a inl (Once.LinCore.ExprBuild.srcOrder fmt srcs []) pm
-    (image-externs (Once.LinCore.ExprImage.imageAt fmt (Once.LinCore.ExprBuild.srcOrder fmt srcs []) pm))
+fileOfᵘ : (B : Backend) (a : Alloc) (inl : Bool) (fmt : TargetNum) (k : ℕ) → List CompiledSrc → ∀ {T : Type} → T <: EffUU → Backend.File B
+fileOfᵘ B a inl fmt k srcs pm =
+  Once.LinCore.ExprImage.fileAtᵘ fmt B a inl k (Once.LinCore.ExprBuild.srcOrder fmt srcs []) pm
+    (image-externs (Once.LinCore.ExprImage.imageAt fmt k (Once.LinCore.ExprBuild.srcOrder fmt srcs []) pm))
 
 mainAtᵘ : (arch : Arch) → Alloc → Bool → List CompiledSrc → Maybe (Σ Type (λ T → T <: EffUU)) → String ⊎ FileOf arch
-mainAtᵘ arch a inl srcs (just (T , pm)) = inj₂ (toFileOf arch (fileOfᵘ (backend arch) a inl (arch-numerics arch) srcs pm))
+mainAtᵘ arch a inl srcs (just (T , pm)) = inj₂ (toFileOf arch (fileOfᵘ (backend arch) a inl (arch-numerics arch) (arch-gp arch) srcs pm))
 mainAtᵘ arch a inl srcs nothing         = inj₁ "internal error: the sources have no main the program has"
 
 srcsAtᵘ : (arch : Arch) → Alloc → Bool → String ⊎ List CompiledSrc → String ⊎ FileOf arch

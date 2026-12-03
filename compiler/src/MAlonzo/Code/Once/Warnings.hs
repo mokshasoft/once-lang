@@ -334,7 +334,7 @@ du_F_250 ::
   MAlonzo.Code.Once.Spec.Float.Dyadic.T_FloatFormat_30
 du_F_250 v0
   = coe
-      MAlonzo.Code.Once.Target.Arch.d_arch'45'float'45'format_68 (coe v0)
+      MAlonzo.Code.Once.Target.Arch.d_arch'45'float'45'format_70 (coe v0)
 -- Once.Warnings._.go
 d_go_252 ::
   MAlonzo.Code.Once.Target.Arch.T_Arch_6 ->
@@ -637,7 +637,7 @@ du_byMain_396 v0 v1 v2
                -> coe
                     MAlonzo.Code.Data.List.Base.du_map_22 (coe du_render_392)
                     (coe
-                       MAlonzo.Code.Once.LinCore.ExprImage.d_linearSites_164
+                       MAlonzo.Code.Once.LinCore.ExprImage.d_linearSites_174
                        (coe du_fmt_390 (coe v0))
                        (coe
                           MAlonzo.Code.Once.LinCore.ExprBuild.du_srcOrder_1580 (coe v1)
