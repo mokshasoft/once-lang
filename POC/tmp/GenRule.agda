@@ -29,6 +29,11 @@ module tmp.GenRule
   (tyS  : Sort Σ)                          -- the sort of types (contexts, classifiers)
   (cls  : Sort Σ → Maybe (Sort Σ))         -- what classifies a sort, if anything
   (vcls : cls (vsort Σ) ≡ just tyS)        -- variables are classified by types
+  -- SIDE CONDITIONS: named predicates on one term (a sort, under k binders)
+  (Side  : Set)
+  (sideS : Side → Sort Σ)
+  (sideK : Side → ℕ)
+  (⟦_⟧ˢ  : (p : Side) {Γ : Cx} → Tm Σ (sideS p) (Γ ⋯ sideK p) → Set)
   where
 
 open Trav Σ public using ( T; ren; sub )
@@ -201,15 +206,13 @@ extT : ∀ {Ψ b Γ} → Ctx Γ → Tele Ψ b → Asg Γ Ψ → Ctx (Γ ⋯ b)
 extT G []ᵗ      θ = G
 extT G (T ▸ A)  θ = extT G T θ ▹ ⟪ A ⟫ θ
 
-record Prem (Ψ : List Meta) : Set where
-  constructor prem
-  field
-    pb    : ℕ
-    ptel  : Tele Ψ pb
-    psort : Sort Σ
-    psubj : Ex Ψ psort pb
-    pcl   : ClE (cls psort) Ψ pb
-open Prem public
+-- a premise: a judgment (under a context extension), an EQUATION between
+-- two expressions (a field's shape, `d ≐ ⌜Hom⌝ c a 𝑣₀`), or a SIDE condition
+infix 6 _≐_
+data Prem (Ψ : List Meta) : Set where
+  prem : (b : ℕ) → Tele Ψ b → (s : Sort Σ) → Ex Ψ s b → ClE (cls s) Ψ b → Prem Ψ
+  _≐_  : ∀ {s k} → Ex Ψ s k → Ex Ψ s k → Prem Ψ
+  side : (p : Side) → Ex Ψ (sideS p) (sideK p) → Prem Ψ
 
 record Rule {s : Sort Σ} (c : Con Σ s) : Set where
   constructor rule
@@ -282,7 +285,8 @@ ruleΛ {c = c} ms f = rule ms (Body.bprems b) (Body.bconcl b)
 
 module Judgment
   (_≅_ : ∀ {s Γ} → Tm Σ s Γ → Tm Σ s Γ → Set)        -- conversion (a parameter here)
-  (rl  : ∀ {s} (c : Con Σ s) → Rule c)
+  (RIx : ∀ {s} → Con Σ s → Set)                       -- a former's rules (usually ⊤)
+  (rl  : ∀ {s} (c : Con Σ s) → RIx c → Rule c)
   where
 
   -- conversion of classifiers; an unclassified sort has none
@@ -301,14 +305,20 @@ module Judgment
     ⊢conv : ∀ {s Γ} {G : Ctx Γ} {t} {A B : ClM (cls s) Γ}
           → J G s t A → Conv (cls s) A B → J G s t B
     ⊢node : ∀ {s Γ} {G : Ctx Γ} {c : Con Σ s} {xs : ⟦_⟧ Σ (fields Σ c) Γ} {C : ClM (cls s) Γ}
-            (θ : Asg Γ (metas (rl c)))
-          → Prems G (prems (rl c)) (asgF (fields Σ c) xs ++ᵃ θ)
-          → C ≡ ⟪ cls s ⟫ᶜ (concl (rl c)) (asgF (fields Σ c) xs ++ᵃ θ)
+            {r : RIx c} (θ : Asg Γ (metas (rl c r)))
+          → Prems G (prems (rl c r)) (asgF (fields Σ c) xs ++ᵃ θ)
+          → C ≡ ⟪ cls s ⟫ᶜ (concl (rl c r)) (asgF (fields Σ c) xs ++ᵃ θ)
           → J G s (node c xs) C
 
-  infixr 5 _∷ᵖ_
+  infixr 5 _∷ᵖ_ _∷ᵉ_ _∷ˢ_
   data Prems where
     []ᵖ  : ∀ {Γ Ψ} {G : Ctx Γ} {θ : Asg Γ Ψ} → Prems G [] θ
-    _∷ᵖ_ : ∀ {Γ Ψ} {G : Ctx Γ} {θ : Asg Γ Ψ} {p : Prem Ψ} {qs : List (Prem Ψ)}
-         → J (extT G (ptel p) θ) (psort p) (⟪ psubj p ⟫ θ) (⟪ cls (psort p) ⟫ᶜ (pcl p) θ)
-         → Prems G qs θ → Prems G (p ∷ qs) θ
+    _∷ᵖ_ : ∀ {Γ Ψ} {G : Ctx Γ} {θ : Asg Γ Ψ} {b tel s e c} {qs : List (Prem Ψ)}
+         → J (extT G tel θ) s (⟪ e ⟫ θ) (⟪ cls s ⟫ᶜ c θ)
+         → Prems G qs θ → Prems G (prem b tel s e c ∷ qs) θ
+    _∷ᵉ_ : ∀ {Γ Ψ} {G : Ctx Γ} {θ : Asg Γ Ψ} {s k} {e₁ e₂ : Ex Ψ s k} {qs : List (Prem Ψ)}
+         → ⟪ e₁ ⟫ θ ≡ ⟪ e₂ ⟫ θ
+         → Prems G qs θ → Prems G (e₁ ≐ e₂ ∷ qs) θ
+    _∷ˢ_ : ∀ {Γ Ψ} {G : Ctx Γ} {θ : Asg Γ Ψ} {p e} {qs : List (Prem Ψ)}
+         → ⟦ p ⟧ˢ (⟪ e ⟫ θ)
+         → Prems G qs θ → Prems G (side p e ∷ qs) θ

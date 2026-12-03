@@ -22,13 +22,20 @@ module tmp.GenRulePres
   (vcls : cls (vsort Σ) ≡ just tyS)
   (_≅_  : ∀ {s Γ} → Tm Σ s Γ → Tm Σ s Γ → Set)
   (≅-sub : ∀ {s Γ Δ} (σ : Var Γ → Trav.T Σ Δ) {A B : Tm Σ s Γ} → A ≅ B → Trav.sub Σ σ A ≅ Trav.sub Σ σ B)
+  (Side  : Set)
+  (sideS : Side → Sort Σ)
+  (sideK : Side → ℕ)
+  (⟦_⟧ˢ  : (p : Side) {Γ : Cx} → Tm Σ (sideS p) (Γ ⋯ sideK p) → Set)
+  -- each side condition is stable under every traversal (its binders kept)
+  (side-trav : ∀ (K : Trav.Kit Σ) (p : Side) {Γ Δ} (ρ : Trav.Env Σ K Γ Δ) {t : Tm Σ (sideS p) (Γ ⋯ sideK p)}
+             → ⟦ p ⟧ˢ t → ⟦ p ⟧ˢ (Trav.trav Σ K (Trav.extN Σ K (sideK p) ρ) t))
   where
 
-open import tmp.GenRule Σ tyS cls vcls
+open import tmp.GenRule Σ tyS cls vcls Side sideS sideK ⟦_⟧ˢ
 open Trav Σ hiding ( T; ren; sub )
 
-module Rules (rl : ∀ {s} (c : Con Σ s) → Rule c) where
-  open Judgment _≅_ rl
+module Rules (RIx : ∀ {s} → Con Σ s → Set) (rl : ∀ {s} (c : Con Σ s) → RIx c → Rule c) where
+  open Judgment _≅_ RIx rl
 
   castJ : ∀ {s Γ} {G : Ctx Γ} {t t′ : Tm Σ s Γ} {c c′ : ClM (cls s) Γ}
         → t ≡ t′ → c ≡ c′ → J G s t c → J G s t′ c′
@@ -180,19 +187,23 @@ module Rules (rl : ∀ {s} (c : Con Σ s) → Rule c) where
 
     pres {ρ = ρ} E (⊢var {A = A} p) = castJ refl (sym (clOf-trav ρ vcls A)) (toTm⊢ (E p))
     pres {s = s} {ρ = ρ} E (⊢conv d c) = ⊢conv (pres E d) (conv-trav (cls s) ρ c)
-    pres {s = s} {D = D} {ρ = ρ} E (⊢node {c = c} {xs} θ ps eq) =
-      ⊢node (θ ^ ρ) (subst (Prems D (prems (rl c))) eqA (prems⊢ E ps))
+    pres {s = s} {D = D} {ρ = ρ} E (⊢node {c = c} {xs} {r = r} θ ps eq) =
+      ⊢node {r = r} (θ ^ ρ) (subst (Prems D (prems (rl c r))) eqA (prems⊢ E ps))
             (trans (cong (travCl (cls s) ρ) eq)
-                   (trans (cl-trav ρ (cls s) (concl (rl c)) (asgF (fields Σ c) xs ++ᵃ θ))
-                          (cong (⟪ cls s ⟫ᶜ (concl (rl c))) eqA)))
+                   (trans (cl-trav ρ (cls s) (concl (rl c r)) (asgF (fields Σ c) xs ++ᵃ θ))
+                          (cong (⟪ cls s ⟫ᶜ (concl (rl c r))) eqA)))
       where
       eqA : (asgF (fields Σ c) xs ++ᵃ θ) ^ ρ ≡ asgF (fields Σ c) (travF Kt (fields Σ c) ρ xs) ++ᵃ (θ ^ ρ)
       eqA = trans (++-^ ρ (asgF (fields Σ c) xs) θ)
                   (cong (_++ᵃ (θ ^ ρ)) (sym (asgF-trav (fields Σ c) ρ xs)))
 
     prems⊢ E []ᵖ = []ᵖ
-    prems⊢ {ρ = ρ} {θ = θ} E (_∷ᵖ_ {p = prem b tel s e c} d ps) =
+    prems⊢ {ρ = ρ} {θ = θ} E (_∷ᵖ_ {b = b} {tel = tel} {s = s} {e = e} {c = c} d ps) =
       castJ (⟪⟫-trav ρ e θ) (cl-trav ρ (cls s) c θ) (pres (ext-tel tel θ E) d) ∷ᵖ prems⊢ E ps
+    prems⊢ {ρ = ρ} {θ = θ} E (_∷ᵉ_ {k = k} {e₁ = e₁} {e₂ = e₂} eq ps) =
+      trans (sym (⟪⟫-trav ρ e₁ θ)) (trans (cong (trav Kt (extN Kt k ρ)) eq) (⟪⟫-trav ρ e₂ θ)) ∷ᵉ prems⊢ E ps
+    prems⊢ {ρ = ρ} {θ = θ} E (_∷ˢ_ {p = p} {e = e} h ps) =
+      subst (λ X → ⟦ p ⟧ˢ X) (⟪⟫-trav ρ e θ) (side-trav Kt p ρ h) ∷ˢ prems⊢ E ps
 
   ----------------------------------------------------------------------
   -- The two instances: weakening, then substitution on it

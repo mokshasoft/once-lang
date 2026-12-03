@@ -46,7 +46,10 @@ fcls : FS → Maybe FS
 fcls ty = nothing
 fcls tm = just ty
 
-open import tmp.GenRule FΣ ty fcls refl public
+-- the fragment has no side conditions
+data NoSide : Set where
+
+open import tmp.GenRule FΣ ty fcls refl NoSide (λ ()) (λ ()) (λ ()) public
 module F = Syn FΣ
 
 RTy RTm : Cx → Set
@@ -131,7 +134,7 @@ open RuleDefs using ( rules )
 ------------------------------------------------------------------------
 
 module Typing (_≅_ : ∀ {s Γ} → Tm FΣ s Γ → Tm FΣ s Γ → Set) where
-  open Judgment _≅_ rules public hiding ( ⊢var; ⊢conv )
+  open Judgment _≅_ (λ _ → ⊤) (λ c _ → rules c) public hiding ( ⊢var; ⊢conv )
 
   infix 4 _⊢_∷_ _⊢ty_
   _⊢_∷_ : ∀ {Γ} → Ctx Γ → RTm Γ → RTy Γ → Set
