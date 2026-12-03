@@ -532,3 +532,37 @@ same rule data, the decoder is one function between two readings of one
 signature, and the Knot's exactness (F5/F6) becomes a theorem about all
 rule signatures. That is the principled end state. d1–d3 do not depend on
 it, so it is decided once d3 shows the cost.
+
+**Decided (the user, 2026-12-03):** "Well, cost in edits are really not a
+thing if its clearly principled end state. Lets attempt that!" So the
+Spec's typing becomes the generic judgment over the rule data, and the
+Knot's rows and decoder come from the same data.
+
+## 7. S10: the Spec's typing AS the generic judgment (planned 2026-12-03)
+
+The decision is quoted at the end of §6.4. The kernel's `_⊢_∷_` / `_⊢ty_`
+(`Spec/Typing`, 50 rules) becomes `J` over a rule signature, which is the
+same data the Knot's rows (§6.4 d1–d4) are generated from.
+
+**What the real rules need beyond the fragment** (`Spec/Typing`, read
+2026-12-03):
+
+| need | rules | extension |
+|---|---|---|
+| two rules for one former, by a field's shape | `⊢trU` (motive `var vz`), `⊢tr` (motive `⌜Hom⌝ c a (var vz)`) | a former has a CHOICE of rules; an EQUATION premise pins a field (`d ≐ ⌜Hom⌝ c a 𝑣₀`) |
+| side conditions | `⊢tr` (`NoNatC c`, `occTm vz c ≡ false`, `… a ≡ false`), `⊢ap` (`flat? cA ≡ true`), `⊢ref` (`d <ˢ n`) | a SIDE premise: a predicate name, interpreted by the signature |
+| derived classifiers | `iinst`, `MethTy`, `DescF`, `motCtx`, `nrs`, `pairS`, `fsucS`, `methS` | all are macros over formers and substitution, so they become Ex-level macros (`iinst j t M` = `M j t`). Where the Spec's definition differs from the interpretation only propositionally (`iinst` substitutes twice), the Spec's definition is CHANGED to the interpretation's form |
+| a classifier from the definition signature | `⊢ref` (`εwkTy (type d)`) | a built-in rule, like `⊢var`/`⊢conv` |
+
+**Stages**, each ending green:
+
+- **A. The rule signature, beside the old typing.**
+  - A1: extend `tmp/GenRule` with rule choice, equation and side premises.
+  - A2: write the 50 rules as data (`Spec/Rules`).
+  - A3, **the gate**: one-line smart constructors with EXACTLY the current constructor types, by `refl`, and the same for patterns. Where `refl` fails, the Spec's derived operation is redefined so that it holds.
+- **B. The swap.** `Spec/Typing`'s `_⊢_∷_`/`_⊢ty_` become `J`; the old constructor names become pattern synonyms (expression and pattern). Rebuild everything and fix the fallout. `TypingA` (the annotated judgment, "rule for rule the kernel's `⊢`") is judged at this point: either it is generated from the same rules, or it stays.
+- **C. Collapse the syntactic metatheory.** Weakening and substitution typing become S9b's `pres` (3 cases). The SEMANTIC metatheory (the fundamental lemma, canonicity) stays per rule, because that is real per-rule mathematics. It becomes a case on the rule, not on 50 constructors.
+- **D. The Knot** (§6.4 d1–d4): rows, constructors and decoder come from the same rule data, and the decoder is one function between two readings of one signature.
+
+Judged first by how the rules, the use sites and the theorems read (§6.3),
+then by time.
