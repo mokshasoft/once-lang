@@ -27334,3 +27334,12 @@ answer address in the current frame below `B` — the D565 bound `length ws ≤ 
 the running function's `FunP`, its `Run`, `Frames` of `stack σ`, `frame σ ≡ FR`, `fb ≡ FR`; `step` by the code's form
 through the joints, each joint's hypotheses an obligations record's fields (then discharged from the checker and the
 layout, R2b/R3b); `ret` with an empty stack only in `main`, which ends in `leave` (an obligation).
+
+**D577 (2026-12-04, unattended under keep-going, for review): R4 (g) — the relation, and the straight steps of the forms in it.**
+`EmitAssemble.Assemble`: `Live σ fs` (the running function's `FunP`, its `Run`, `Frames (B P) (stack σ)`, `frame σ ≡ FR`,
+`fb ≡ FR`), `Rel = Live ⊎ Stop`; `lift` (a joint's `Ends` with the frames kept is `Rel`); `gets-total` (each name
+defined: `gets` succeeds) and `def-use` (an instruction's used names are defined, from `Run.D`/`defd`/`dfn`); `step-syn`:
+every `SynI` instruction but `vnz` (vmov, vld, vaddr, valloc, vfree, vlit, vtag, vcode) steps related — its joint,
+the frames kept by `frames-run` over `syn-free`/`syn-freeB`, `Keeps` by `synQ`. Hypothesis for review: `LitC` (a
+constant's code is `instr-load-const`), a fact of the target's `ldConst`, discharged where it is fixed. `vnz` (ends at
+`vnzF`: `nzF` is its own step), `vst`, `vop` and the control steps are the assembly's next cases.

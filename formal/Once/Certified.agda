@@ -256,4 +256,5 @@ import Once.LinCore.EmitRet
 -- Plan 0.159 R4 (g) D574: vcall in the joint — the arguments out, the call, the callee's entry and parameters in; the callee's Run and the caller suspended (SavedAt, Frames one deeper). D575: vcallc (a closure's call) too, over the shared call-tail/enter-core.
 import Once.LinCore.EmitEnter
 -- Plan 0.159 R4 (g) D576: the joints assembled, part 1 — a straight trace keeps the suspended frames (frames-run); most instructions' code by its forms (SynI, syn-free, syn-freeB).
+-- Plan 0.159 R4 (g) D577: the relation (Live: FunP, Run, Frames, frame; Rel = Live ⊎ Stop) and a straight step of the forms related through its joint (step-syn, gets-total, def-use).
 import Once.LinCore.EmitAssemble

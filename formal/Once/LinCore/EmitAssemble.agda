@@ -27,6 +27,9 @@ open import Data.List.Relation.Unary.All.Properties using (++⁺)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Data.Unit using (tt)
 open import Relation.Nullary using (¬_)
+open import Data.Empty using (⊥-elim)
+open import Once.Type using (FitsInReg)
+open import Once.Semantics.Machine using (LitPayload)
 import Data.Nat
 import Data.Nat.Properties
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym)
@@ -151,3 +154,140 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (owner 
 
   syn-freeB : (∀ {b} (v : Lit b) → FreeB B (ldConst v)) → ∀ {i} → SynI i → All (FreeB B) (insC i)
   syn-freeB ql = synQ (λ _ _ _ _ → tt) (λ _ c _ _ → ne-B c) (λ _ _ _ → tt) (λ _ _ _ → tt) (λ _ _ → tt) ql
+
+----------------------------------------------------------------------
+-- ★★ (D577) THE RELATION: the running function's `Run` and the frames below it
+----------------------------------------------------------------------
+
+open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Maybe using (Maybe; just; nothing; maybe′)
+open import Data.Product using (Σ)
+open import Relation.Binary.PropositionalEquality using (trans; cong; subst)
+open import Once.LinCore.VCode fmt using (module Step; module Machine; VCode; _⨾_)
+open import Once.LinCore.VAlloc fmt using (memN; useI; defI)
+open import Once.LinCore.VCheck fmt using (module Defd)
+open import Once.LinCore.EmitJump fmt {FS} using (subN-mem)
+open import Once.LinCore.EmitNames fmt using (∧-l)
+open import Once.LinCore.EmitStop fmt {FS} using (module Stopped)
+open import Once.LinCore.EmitFrames {FS} using (free-run; freeB-run)
+open import Once.LinCore.EmitFlat {FS} using (Straight; st-load; st-store)
+open import Once.LinCore.EmitJoint fmt {FS} using (module Joint; kp-load; kp-store; keeps-of)
+open import Once.CCC.Machine.Flat using (module FlatMachine)
+open FlatMachine {FS} using (FlatState)
+open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
+open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
+open FlatStepsAPI {FS} using (FlatSteps)
+open FlatEventTrace {FS} using (chain-ctrls)
+import Data.Bool
+import Data.Bool.Properties
+import Once.LinCore.EmitNames
+
+-- each of the names defined: their words
+gets-total : ∀ {ldConst : ∀ {b} → Lit b → AbstractInstr} (e : Step.Env {FS} {ℕ} Data.Nat._≟_ ldConst) ns
+           → (∀ n → memN n ns ≡ true → Σ (StoredValue FS) λ w → e n ≡ just w)
+           → Σ (List (StoredValue FS)) λ ws → Step.gets {FS} {ℕ} Data.Nat._≟_ ldConst e ns ≡ just ws
+gets-total e []       d = [] , refl
+gets-total {ldConst} e (n ∷ ns) d =
+  proj₁ (d n hd) ∷ proj₁ IH
+  , trans (cong (maybe′ (λ w → maybe′ (λ ws → just (w ∷ ws)) nothing (Step.gets {FS} {ℕ} Data.Nat._≟_ ldConst e ns)) nothing) (proj₂ (d n hd)))
+          (cong (maybe′ (λ ws → just (proj₁ (d n hd) ∷ ws)) nothing) (proj₂ IH))
+  where
+    hd : memN n (n ∷ ns) ≡ true
+    hd = cong (Data.Bool._∨ memN n ns) (Once.LinCore.EmitNames.refl-ᵇ fmt n)
+    IH = gets-total e ns (λ x mx → d x (trans (cong (λ b → (x Data.Nat.≡ᵇ n) Data.Bool.∨ b) mx) (Data.Bool.Properties.∨-zeroʳ (x Data.Nat.≡ᵇ n))))
+
+module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (image : AbstractTrace) where
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; Env; stepI)
+  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS)
+  open Calls ldConst fr k image using (FunP; module FunP; Frames)
+  open Stopped ldConst using (Stop)
+  open RunFrames ldConst fr k image using (frames-run)
+
+  module CJ (P : FunP) = Joint ldConst fr VP k (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) image (FunP.FR P) (FunP.gpfit P) (FunP.slfit P)
+  module CF (P : FunP) = Forms ldConst k (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P)
+  open Once.LinCore.VEmit.Emit fmt ldConst k using (module InFun)
+  module CE (P : FunP) = InFun (FunP.owner P) (FunP.B P) (FunP.fb P) (FunP.col P)
+  module CD (P : FunP) = Defd (FunP.LI P) (FunP.Pm P)
+
+  -- ★ the running function's frame related, the suspended callers below it
+  record Live (σ : VState) (fs : FlatState) : Set where
+    field
+      P      : FunP
+      run    : CJ.Run P σ fs
+      frames : Frames (FunP.B P) (VState.stack σ) fs
+      frm    : VState.frame σ ≡ FunP.FR P
+      fbq    : FunP.fb P ≡ FunP.FR P
+
+  -- ★ THE RELATION: running alike, or both stopped alike
+  Rel : VState → FlatState → Set
+  Rel σ fs = Live σ fs ⊎ Stop (VState.vmem σ) fs
+
+  -- a step in the running function: its end, the frames kept
+  lift : ∀ {σ σ′ fs fs′} (L : Live σ fs) → CJ.Ends (Live.P L) σ′ fs′ → Frames (FunP.B (Live.P L)) (VState.stack σ′) fs′
+       → VState.frame σ′ ≡ VState.frame σ → Rel σ′ fs′
+  lift L (inj₁ Rn) F e = inj₁ record { P = Live.P L ; run = Rn ; frames = F ; frm = trans e (Live.frm L) ; fbq = Live.fbq L }
+  lift L (inj₂ S)  F e = inj₂ S
+
+  private
+    here : ∀ n ns → memN n (n ∷ ns) ≡ true
+    here n ns = cong (Data.Bool._∨ memN n ns) (Once.LinCore.EmitNames.refl-ᵇ fmt n)
+
+  -- a name the instruction uses: defined
+  def-use : ∀ P i {c frm bl e m st fs} → CJ.Run P (vstate frm bl (i ⨾ c) e m st) fs
+          → ∀ n → memN n (useI i) ≡ true → Σ (StoredValue FS) λ w → e n ≡ just w
+  def-use P i Rn n mn = CJ.Run.dfn {P} Rn n (subN-mem n (useI i) (CJ.Run.D {P} Rn) (∧-l _ (CJ.Run.defd {P} Rn)) mn)
+
+  -- a constant's code: a constant's load
+  LitC : Set
+  LitC = ∀ {b} (v : Lit b) → Σ _ λ A → Σ (FitsInReg A) λ p → Σ (LitPayload p) λ x → ldConst v ≡ instr-load-const p x
+
+  private
+    lit-free : LitC → ∀ {b} (v : Lit b) → Free (ldConst v)
+    lit-free lc v = subst Free (sym (proj₂ (proj₂ (proj₂ (lc v))))) (λ _ _ → tt)
+
+    lit-freeB : LitC → ∀ B → ∀ {b} (v : Lit b) → FreeB B (ldConst v)
+    lit-freeB lc B v = subst (FreeB B) (sym (proj₂ (proj₂ (proj₂ (lc v))))) (λ _ _ → tt)
+
+    lit-keeps : LitC → ∀ {b} (v : Lit b) → Keeps (ldConst v)
+    lit-keeps lc v = subst Keeps (sym (proj₂ (proj₂ (proj₂ (lc v))))) (kp-load _ _)
+
+  -- ★ a straight step of the forms (`SynI` but `vnz`, which ends at its own `vnzF`): its joint, the frames kept
+  step-syn : LitC → ∀ {i c frm bl e m st fs} (L : Live (vstate frm bl (i ⨾ c) e m st) fs) → CF.SynI (Live.P L) i
+           → (∀ d s → ¬ i ≡ vnz d s)
+           → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (CE.insC (Live.P L) i) fs)) λ ch
+             → chain-ctrls ch ≡ 0 × Rel (stepS VP (vstate frm bl (i ⨾ c) e m st)) (runS (CE.insC (Live.P L) i) fs)
+  step-syn lc {i} {c} {frm} {bl} {e} {m} {st} {fs} L sy nnz =
+    proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J)) , lift L (proj₂ (proj₂ (proj₂ J))) frames′ (proj₁ G)
+    where
+      P = Live.P L
+      W = StoredValue FS
+      Out : VIns ℕ → Set
+      Out i′ = Σ ℕ λ M → Σ (FlatSteps image M fs (runS (CE.insC P i′) fs)) λ ch
+                 → chain-ctrls ch ≡ 0 × CJ.Ends P (stepS VP (vstate frm bl (i′ ⨾ c) e m st)) (runS (CE.insC P i′) fs)
+      fe : ∀ {σ₀ X : VState} → stepS VP σ₀ ≡ (if LocState.halted (Mem.loc (VState.vmem σ₀)) then σ₀ else X)
+         → LocState.halted (Mem.loc (VState.vmem σ₀)) ≡ false → VState.frame (stepS VP σ₀) ≡ VState.frame X
+      fe q h = cong VState.frame (CJ.step-eq P q h)
+      se : ∀ {σ₀ X : VState} → stepS VP σ₀ ≡ (if LocState.halted (Mem.loc (VState.vmem σ₀)) then σ₀ else X)
+         → LocState.halted (Mem.loc (VState.vmem σ₀)) ≡ false → VState.stack (stepS VP σ₀) ≡ VState.stack X
+      se q h = cong VState.stack (CJ.step-eq P q h)
+      -- the step and its joint, by the form
+      go : ∀ {i′} → CF.SynI P i′ → (∀ d s → ¬ i′ ≡ vnz d s) → (Rn : CJ.Run P (vstate frm bl (i′ ⨾ c) e m st) fs)
+         → VState.frame (stepS VP (vstate frm bl (i′ ⨾ c) e m st)) ≡ frm × VState.stack (stepS VP (vstate frm bl (i′ ⨾ c) e m st)) ≡ st × Out i′
+      go (CF.s-mov d s) _ Rn    = fe refl (CJ.vm-runs P Rn) , se refl (CJ.vm-runs P Rn) , CJ.joint-vmov P d s c frm bl e m st fs (proj₂ (def-use P (vmov d s) Rn s (here s []))) Rn
+      go (CF.s-ld d p j) _ Rn   = fe refl (CJ.vm-runs P Rn) , se refl (CJ.vm-runs P Rn) , CJ.joint-vld P d p j c frm bl e m st fs (proj₂ (def-use P (vld d p j) Rn p (here p []))) Rn
+      go (CF.s-addr d p j) _ Rn = fe refl (CJ.vm-runs P Rn) , se refl (CJ.vm-runs P Rn) , CJ.joint-vaddr P d p j c frm bl e m st fs (proj₂ (def-use P (vaddr d p j) Rn p (here p []))) Rn
+      go (CF.s-alloc d j) _ Rn  = fe refl (CJ.vm-runs P Rn) , se refl (CJ.vm-runs P Rn) , CJ.joint-valloc P d j c frm bl e m st fs Rn
+      go (CF.s-free p j) _ Rn   = fe refl (CJ.vm-runs P Rn) , se refl (CJ.vm-runs P Rn) , CJ.joint-vfree P p j c frm bl e m st fs (proj₂ (def-use P (vfree p j) Rn p (here p []))) Rn
+      go (CF.s-lit d v) _ Rn    = fe refl (CJ.vm-runs P Rn) , se refl (CJ.vm-runs P Rn) , CJ.joint-vlit P v (proj₂ (proj₂ (proj₂ (lc v)))) d c frm bl e m st fs Rn
+      go (CF.s-tag d t′) _ Rn   = fe refl (CJ.vm-runs P Rn) , se refl (CJ.vm-runs P Rn) , CJ.joint-vtag P d t′ c frm bl e m st fs Rn
+      go (CF.s-code d ℓ) _ Rn   = fe refl (CJ.vm-runs P Rn) , se refl (CJ.vm-runs P Rn) , CJ.joint-vcode P d ℓ c frm bl e m st fs Rn
+      go (CF.s-nz d s) n Rn     = ⊥-elim (n d s refl)
+      G = go sy nnz (Live.run L)
+      J = proj₂ (proj₂ G)
+      t = CE.insC P i
+      K : All Keeps t
+      K = CF.synQ P kp-load (λ r c′ → kp-store r _) (λ j → keeps-of (instr-alloc-heap j) (λ _ _ → refl) (λ _ _ → refl))
+                  (λ j → keeps-of (instr-free-heap j) (λ _ _ → refl) (λ _ _ → refl)) (keeps-of (instr-reg-op out-nz) (λ _ _ → refl) (λ _ _ → refl)) (lit-keeps lc) sy
+      frames′ : Frames (FunP.B P) (VState.stack (stepS VP (vstate frm bl (i ⨾ c) e m st))) (runS t fs)
+      frames′ = subst (λ st₀ → Frames (FunP.B P) st₀ (runS t fs)) (sym (proj₁ (proj₂ G)))
+                  (frames-run t K (free-run t (CF.syn-free P (lit-free lc) sy) fs) (freeB-run (FunP.B P) t (CF.syn-freeB P (lit-freeB lc (FunP.B P)) sy) fs) (Live.frames L))
