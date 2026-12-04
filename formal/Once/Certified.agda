@@ -229,3 +229,5 @@ import Once.LinCore.EmitJoint
 -- R4 (e)+(g) (D551): no name holds a stack pointer; a fault stops both alike; `vld`'s step
 import Once.LinCore.EmitStop
 import Once.LinCore.EmitLoad
+-- R4 (g) (D553): `vst`'s step — the same heap write, or both stopped
+import Once.LinCore.EmitStore

@@ -27022,3 +27022,12 @@ had a trampoline blocks or branches (none today: `tfun` bodies are straight-line
 Now `labOf : EntryId → ℕ → LabelId`: a function `f`'s labels `mkLabelId f [] (suc l)`, a thunk `ℓ`'s
 `mkLabelId (owner ℓ) (path ℓ ++ idx ℓ ∷ []) (suc l)` — unique because entries are; `InFun` takes the `EntryId`
 (`ownerOf` deleted; the `Emit*` proof modules pass it through).
+
+**D553 (2026-12-04, unattended under keep-going): R4 (g) — `vst`, A STORE THROUGH A NAME'S POINTER.**
+`LinCore.EmitStore`: `stHL`/`stBlk`/`stR`, `st-res` (through an `NS` word a resolved store is the heap write
+inside the block, else a fault), `heap-write-agree` (the same heap write keeps `Pub`), `ok-out`;
+`StoreStep`: `Kept` (related, running, every colour as it was), `rel-flat` (the flat role registers rewritten:
+still related), `tail-core` (one `instr-store` from a state whose registers hold the pointer and the word; the
+block bound `live-size` on the same allocator, `al-eq`), `s-core` (the word's register, or its slot loaded into
+`Output`), `vst-core` (with the pointer's base), `vst-step` (with `keep-step`): the names all kept, or both
+stopped alike. The stored word need not be `NS` here; keeping `NS` of heap words (R4 (e)) will ask it of `s`.
