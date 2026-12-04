@@ -24,10 +24,17 @@ open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂)
 open import Data.Unit using (tt)
 open import Data.Empty using (⊥)
+import Relation.Binary.Definitions
+import Once.LinCore.VCode
+import Once.LinCore.VEmit
+import Once.LinCore.VCheck
+open import Once.LinCore.Flat using (Lit)
+open import Once.CCC.Machine.SMCore using (AbstractInstr)
+open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; subst)
 open import Once.LinCore.VCode fmt using (VFun; module VFun; VBlock; module VBlock; VCode; _⨾_;
   vmov; vld; vst; vaddr; valloc; vfree; vlit; vtag; vcode; vop; vnz; vcall; vcallc)
-open import Once.LinCore.VAlloc fmt using (memN; unionN; minusN; Edges; pairs; module Walk; lookupL; paramsOf; livesF; blkG;
+open import Once.LinCore.VAlloc fmt using (memN; unionN; minusN; Edges; pairs; module Walk; lookupL; paramsOf; livesF; blkG; blockAt;
   graphOf; module Graph)
 open import Once.LinCore.VCheck fmt using (apart; checkF; definedF; fixB; subN; module Defd)
 open import Once.LinCore.EmitNames fmt using (mem-unionʳ; mem-unionˡ)
@@ -226,16 +233,11 @@ module Sound (k : ℕ) (f : VFun ℕ) (col : ℕ → ℕ) (m : ℕ) (ok : checkF
   ----------------------------------------------------------------------
 
   private
-    blockAt′ : List (VBlock ℕ) → ℕ → Maybe (VBlock ℕ)
-    blockAt′ []       l       = nothing
-    blockAt′ (b ∷ bs) zero    = just b
-    blockAt′ (b ∷ bs) (suc l) = blockAt′ bs l
-
     off : ∀ l l₀ → suc l + l₀ ≡ l + suc l₀
     off l l₀ = sym (Data.Nat.Properties.+-suc l l₀)
 
     -- the blocks' conflicts at offset `l₀`: block `l`'s head pairs and body's
-    blk-apart : ∀ l₀ bs′ l {b} → blockAt′ bs′ l ≡ just b → apart col (proj₁ (blkG LI Pm l₀ bs′)) ≡ true
+    blk-apart : ∀ l₀ bs′ l {b} → blockAt bs′ l ≡ just b → apart col (proj₁ (blkG LI Pm l₀ bs′)) ≡ true
               → apart col (pairs (VBlock.params b) (LI (l + l₀))) ≡ true × apart col (proj₂ (walk (VBlock.body b))) ≡ true
     blk-apart l₀ (b′ ∷ bs′) zero    refl a =
       let s₁ = all-++ ap (pairs (VBlock.params b′) (LI l₀)) a
@@ -247,13 +249,13 @@ module Sound (k : ℕ) (f : VFun ℕ) (col : ℕ → ℕ) (m : ℕ) (ok : checkF
           r  = blk-apart (suc l₀) bs′ l e (proj₂ s₂)
       in subst (λ j → apart col (pairs (VBlock.params b) (LI j)) ≡ true) (sym (off l l₀)) (proj₁ r) , proj₂ r
 
-    blk-fix : ∀ l₀ bs′ l {b} → blockAt′ bs′ l ≡ just b → fixB LI Pm l₀ bs′ ≡ true
+    blk-fix : ∀ l₀ bs′ l {b} → blockAt bs′ l ≡ just b → fixB LI Pm l₀ bs′ ≡ true
             → subN (proj₁ (walk (VBlock.body b))) (LI (l + l₀)) ≡ true
     blk-fix l₀ (b′ ∷ bs′) zero    refl q = ∧-l q
     blk-fix l₀ (b′ ∷ bs′) (suc l) {b} e q =
       subst (λ j → subN (proj₁ (walk (VBlock.body b))) (LI j) ≡ true) (sym (off l l₀)) (blk-fix (suc l₀) bs′ l e (∧-r {subN (proj₁ (walk (VBlock.body b′))) (LI l₀)} q))
 
-    blk-def : ∀ l₀ bs′ l {b} → blockAt′ bs′ l ≡ just b → Defd.blocksD LI Pm l₀ bs′ ≡ true
+    blk-def : ∀ l₀ bs′ l {b} → blockAt bs′ l ≡ just b → Defd.blocksD LI Pm l₀ bs′ ≡ true
             → Defd.codeD LI Pm (unionN (VBlock.params b) (LI (l + l₀))) (VBlock.body b) ≡ true
     blk-def l₀ (b′ ∷ bs′) zero    refl q = ∧-l q
     blk-def l₀ (b′ ∷ bs′) (suc l) {b} e q =
@@ -263,25 +265,68 @@ module Sound (k : ℕ) (f : VFun ℕ) (col : ℕ → ℕ) (m : ℕ) (ok : checkF
     +0 : ∀ l → l + 0 ≡ l
     +0 l = Data.Nat.Properties.+-identityʳ l
 
-    blkA : ∀ {l b} → blockAt′ bs l ≡ just b
+    blkA : ∀ {l b} → blockAt bs l ≡ just b
          → apart col (pairs (VBlock.params b) (LI l)) ≡ true × apart col (proj₂ (walk (VBlock.body b))) ≡ true
     blkA {l} {b} e =
       let r = blk-apart 0 bs l e (proj₂ c₃)
       in subst (λ j → apart col (pairs (VBlock.params b) (LI j)) ≡ true) (+0 l) (proj₁ r) , proj₂ r
 
   -- ★ its body's conflicts apart
-  apartB : ∀ {l b} → blockAt′ bs l ≡ just b → apart col (proj₂ (walk (VBlock.body b))) ≡ true
+  apartB : ∀ {l b} → blockAt bs l ≡ just b → apart col (proj₂ (walk (VBlock.body b))) ≡ true
   apartB e = proj₂ (blkA e)
 
   -- ★ its parameters coloured apart from what is live at its head
-  headB : ∀ {l b} → blockAt′ bs l ≡ just b
+  headB : ∀ {l b} → blockAt bs l ≡ just b
         → ∀ p n → memN p (VBlock.params b) ≡ true → memN n (LI l) ≡ true → p ≢ n → col p ≢ col n
   headB {l} {b} e p n mp mn ne = pairs-apart col (VBlock.params b) (LI l) p n (proj₁ (blkA e)) mp mn (neb ne)
 
   -- ★ what its body needs live, live at its head (the liveness a fixpoint)
-  subB : ∀ {l b} → blockAt′ bs l ≡ just b → ∀ n → memN n (proj₁ (walk (VBlock.body b))) ≡ true → memN n (LI l) ≡ true
+  subB : ∀ {l b} → blockAt bs l ≡ just b → ∀ n → memN n (proj₁ (walk (VBlock.body b))) ≡ true → memN n (LI l) ≡ true
   subB {l} {b} e n q = all-mem (λ x → memN x (LI l)) (proj₁ (walk (VBlock.body b))) n (subst (λ j → subN (proj₁ (walk (VBlock.body b))) (LI j) ≡ true) (+0 l) (blk-fix 0 bs l e fix-ok)) q
 
   -- ★ its names defined before use, its parameters and its head's live names defined
-  defdB : ∀ {l b} → blockAt′ bs l ≡ just b → Defd.codeD LI Pm (unionN (VBlock.params b) (LI l)) (VBlock.body b) ≡ true
+  defdB : ∀ {l b} → blockAt bs l ≡ just b → Defd.codeD LI Pm (unionN (VBlock.params b) (LI l)) (VBlock.body b) ≡ true
   defdB {l} {b} e = subst (λ j → Defd.codeD LI Pm (unionN (VBlock.params b) (LI j)) (VBlock.body b) ≡ true) (+0 l) (blk-def 0 bs l e (∧-r {Defd.codeD LI Pm ps (VFun.entry f)} def-ok))
+
+  -- ★ its parameters, as the layout names them
+  pm-eq : ∀ {l b} → blockAt bs l ≡ just b → Pm l ≡ VBlock.params b
+  pm-eq {l} e = cong (Data.Maybe.maybe′ VBlock.params []) e
+    where import Data.Maybe
+
+-- the VCode machine's block lookup is the allocator's
+blockAt-eq : ∀ {FS : FrameSemantics} (_≟_ : Relation.Binary.Definitions.DecidableEquality ℕ)
+             (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) bs l
+           → Once.LinCore.VCode.Machine.blockAt fmt {FS} {ℕ} _≟_ ldConst fr bs l ≡ blockAt bs l
+blockAt-eq _≟_ ldConst fr []       l       = refl
+blockAt-eq _≟_ ldConst fr (b ∷ bs) zero    = refl
+blockAt-eq {FS} _≟_ ldConst fr (b ∷ bs) (suc l) = blockAt-eq {FS} _≟_ ldConst fr bs l
+
+----------------------------------------------------------------------
+-- ★★ (D590) THE VALIDATION: the check of the layout EMITTED (VEmit's colours, clamped), and every block's
+-- parameters unique — the obligation over the program (R5's pipeline refuses a program it fails; CompCert-style)
+----------------------------------------------------------------------
+
+uniqB : List ℕ → Bool
+uniqB []       = true
+uniqB (p ∷ ps) = not (memN p ps) ∧ uniqB ps
+
+-- a property of every block, at a block found
+all-at : ∀ (p : VBlock ℕ → Bool) bs l {b} → all p bs ≡ true → blockAt bs l ≡ just b → p b ≡ true
+all-at p (b′ ∷ bs) zero    a refl = ∧-l {p b′} a
+all-at p (b′ ∷ bs) (suc l) a e    = all-at p bs l (∧-r {p b′} a) e
+
+module Valid (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) where
+  open Once.LinCore.VEmit.Emit fmt ldConst k using (colOf)
+
+  -- the colours the check counts to: every clamped colour below it
+  mOf : VFun ℕ → ℕ
+  mOf f = suc (proj₂ (Once.LinCore.VCheck.allocV fmt k f))
+
+  validF : VFun ℕ → Bool
+  validF f = checkF k f (colOf f) (mOf f) ∧ all (λ b → uniqB (VBlock.params b)) (VFun.blocks f)
+
+  module OfValid (f : VFun ℕ) (ok : validF f ≡ true) where
+    open Sound k f (colOf f) (mOf f) (∧-l {checkF k f (colOf f) (mOf f)} ok) public
+
+    uniqAt : ∀ {l b} → blockAt (VFun.blocks f) l ≡ just b → uniqB (VBlock.params b) ≡ true
+    uniqAt {l} e = all-at (λ b → uniqB (VBlock.params b)) (VFun.blocks f) l (∧-r {checkF k f (colOf f) (mOf f)} ok) e

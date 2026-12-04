@@ -27459,3 +27459,13 @@ function (`blockAt′ bs l ≡ just b`), `apartB` (its body's conflicts apart, f
 is live at its head: the liveness a checked fixpoint, `fixB`) and `defdB` (its names defined before use: `blocksD`) —
 `BlockAt`'s checker fields but `uniq` (parameters unique: not checked today; D588's `validF`). By offset induction
 over `blkG`/`fixB`/`blocksD`. Keep-going checked (62 modules).
+
+**D590 (2026-12-04, unattended under keep-going, for review): the validation over the emitted layout.**
+`VCheckSound.Valid ldConst k`: `validF f = checkF k f (colOf f) (mOf f) ∧ every block's parameters unique` — the check
+run on the colouring VEmit emits (clamped, D584), plus `uniqB` (`BlockAt.uniq`, not in `checkF`). `OfValid f ok`
+re-exports `Sound`'s facts for it and `uniqAt`; `pm-eq`, `blockAt-eq` (the VCode machine's lookup is the
+allocator's), `all-at`. Not extracted (no codegen change). For review: `validF` is the program obligation the proof
+takes (`∀ f ∈ VP → validF f ≡ true`); R5's pipeline checks it and refuses a program it fails (CompCert's translation
+validation), or a later proof shows the allocator always passes. Expected to hold on the suite: the allocator's branch
+already passes `checkF` (D539/D540), and clamping changes no colour of a name of the function; the fallback passes it
+exactly when the colour-free parts (`fixB`, `definedF`) hold. Keep-going checked (62 modules).
