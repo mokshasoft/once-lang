@@ -43,6 +43,7 @@ open import Once.LinCore.Flat using (Lit)
 module Once.LinCore.EmitCall (fmt : TargetNum) {FS : FrameSemantics} where
 
 import Once.LinCore.VEmit
+import Once.LinCore.EmitJump
 open import Once.LinCore.VCode fmt using (module Step; module Machine; VFun; module VFun; VBlock; VCode)
 open import Once.LinCore.VPlaced fmt using (Pos)
 open import Once.LinCore.VCheck fmt using (apart; module Defd)
@@ -79,6 +80,9 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       -- (D587) the function it runs, its buffer within the reserved one
       fn       : VFun ℕ
       fnbuf    : bufOf fn ≤ B
+      -- (D598) its blocks, each placed in the image and checked (a jump's target)
+      blk      : ∀ l {b} → Machine.blockAt {FS} {ℕ} Data.Nat._≟_ ldConst fr (VFun.blocks fn) l ≡ just b
+               → Once.LinCore.EmitJump.JumpBlock.BlockAt fmt {FS} ldConst k B owner fb col LI Pm ps image l b
 
   -- ★ a suspended caller, at a saved frame `f` (its reservation `sl`) and a return address `rpc`
   record SavedAt (P : FunP) (sp : Susp) (f : Frame) (sl rpc : ℕ) (fs : FlatState) : Set where

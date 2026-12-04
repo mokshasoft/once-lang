@@ -43,6 +43,7 @@ module Once.LinCore.EmitEnter (fmt : TargetNum) {FS : FrameSemantics} where
 
 open import Once.LinCore.VCode fmt using (module Step)
 import Once.LinCore.VEmit
+import Once.LinCore.EmitJump
 open import Once.LinCore.EmitFlat {FS} using (runS; runS-++)
 open import Once.LinCore.EmitLit fmt {FS} using (Pub; module Rel; stack-same; stack-other)
 open import Once.LinCore.EmitPost fmt {FS} using (okval; ∧-t; module P)
@@ -281,7 +282,9 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
                  (gpfit : ∀ n → (col n <ᵇ k) ≡ true → (col n <ᵇ FrameSemantics.fs-gp FS) ≡ true)
                  (slfit : ∀ n → (col n <ᵇ k) ≡ false → (suc (B + col n) <ᵇ FR) ≡ true)
                  (bufit : ∀ j′ → j′ < suc B → (j′ <ᵇ FR) ≡ true) (fbfr : fb ≡ FR)
-                 (fnc : VFun ℕ) (fnbuf : Once.LinCore.VEmit.Emit.bufOf fmt ldConst k fnc ≤ B) where
+                 (fnc : VFun ℕ) (fnbuf : Once.LinCore.VEmit.Emit.bufOf fmt ldConst k fnc ≤ B)
+                 (blk : ∀ l {b} → Machine.blockAt {FS} {ℕ} Data.Nat._≟_ ldConst fr (VFun.blocks fnc) l ≡ just b
+                      → Once.LinCore.EmitJump.JumpBlock.BlockAt fmt {FS} ldConst k B owner fb col LI Pm ps image l b) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; Env; gets; sets)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; callS; faultS; findFn; Susp; susp; enterM; ∅)
   open Joint ldConst fr VP k B owner fb col LI Pm ps image FR gpfit slfit
@@ -321,7 +324,7 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
   -- the caller's own parameters
   Pc : FunP
   Pc = record { B = B ; fb = fb ; FR = FR ; owner = owner ; col = col ; LI = LI ; Pm = Pm ; ps = ps
-              ; gpfit = gpfit ; slfit = slfit ; bufit = bufit ; fbfr = fbfr ; fn = fnc ; fnbuf = fnbuf }
+              ; gpfit = gpfit ; slfit = slfit ; bufit = bufit ; fbfr = fbfr ; fn = fnc ; fnbuf = fnbuf ; blk = blk }
 
   -- (D587) a call's place: the caller's blocks its function's, its continuation in it, its results within its buffer
   CallPl : List (VBlock ℕ) → VCode ℕ → List ℕ → Set

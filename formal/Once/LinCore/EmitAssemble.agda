@@ -44,6 +44,7 @@ open import Once.LinCore.Flat using (Lit)
 module Once.LinCore.EmitAssemble (fmt : TargetNum) {FS : FrameSemantics} where
 
 import Once.LinCore.VEmit
+import Once.LinCore.EmitJump
 open import Once.LinCore.VCode fmt using (VFun; VIns; vmov; vld; vaddr; valloc; vfree; vlit; vtag; vcode; vnz)
 open import Once.LinCore.EmitFlat {FS} using (runS)
 open import Once.LinCore.EmitJoint fmt {FS} using (Keeps; runS-keeps)
@@ -711,7 +712,7 @@ module AssembleJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
 
   -- ★ the jump: its joint (hypotheses: the target block, its arity, the buffer's size), the frames kept
   step-jmp : ∀ {l as frm bl e m st fs b} (L : Live (vstate frm bl (jmp l as) e m st) fs)
-           → blockAt bl l ≡ just b → CJm.BlockAt (Live.P L) l b
+           → blockAt bl l ≡ just b → Once.LinCore.EmitJump.JumpBlock.BlockAt fmt {FS} ldConst k (FunP.B (Live.P L)) (FunP.owner (Live.P L)) (FunP.fb (Live.P L)) (FunP.col (Live.P L)) (FunP.LI (Live.P L)) (FunP.Pm (Live.P L)) (FunP.ps (Live.P L)) image l b
            → length as ≡ length (VBlock.params b) → length as ≤ FunP.B (Live.P L)
            → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
              → Rel (stepS VP (vstate frm bl (jmp l as) e m st)) fs′ × 1 ≤ chain-ctrls ch
@@ -877,7 +878,7 @@ module AssembleCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS)
   open Calls ldConst fr k image using (FunP; module FunP; Frames)
   open Once.LinCore.VPlaced.Placed fmt {FS} {ℕ} Data.Nat._≟_ ldConst fr VP using (At)
-  module CC (P : FunP) = JointCall ldConst fr VP k (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) image (FunP.FR P) (FunP.gpfit P) (FunP.slfit P) (FunP.bufit P) (FunP.fbfr P) (FunP.fn P) (FunP.fnbuf P)
+  module CC (P : FunP) = JointCall ldConst fr VP k (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) image (FunP.FR P) (FunP.gpfit P) (FunP.slfit P) (FunP.bufit P) (FunP.fbfr P) (FunP.fn P) (FunP.fnbuf P) (FunP.blk P)
   module CW′ (P : FunP) = Once.LinCore.VAlloc.Walk fmt (FunP.LI P) (FunP.Pm P)
 
   -- the names live across the call, but its results: in slots (R3b's checker, D537)

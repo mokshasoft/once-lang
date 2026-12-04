@@ -27510,3 +27510,13 @@ front end's unique names; main's own blocks (the running function is main) get t
 `P ≡ funP kg f × validF f × Home f`; the next step carries it in `Live` (each step keeps P, a call's callee gets
 `funP kg F` with `Home F` from `findFn`, a return the saved frame's) so `Hyp`'s `jmp` case is discharged rather than
 assumed. Keep-going checked (EmitStepSim cone 135 modules).
+
+**D598 (2026-12-04, unattended under keep-going; for review): the jump's block carried by the function.**
+`EmitJump.JumpBlock` holds `BlockAt` over the layout alone (no `VP`, no frame size), so `EmitCall.FunP` gains `blk`:
+every block of its function `fn` is a `BlockAt` (placed in the image, checked). `JointCall` takes it (rebuilt
+caller `Pc`), `EmitBranch` opens `JumpBlock`, and `EmitStepSim`'s `Hyp` for `jmp` drops `BlockAt` — it is
+`FunP.blk` at the block `Live.place`'s `bl ≡ VFun.blocks fn` finds. `ImageFacts.funP f ok h` (a `validF` function at
+`Home`) fills `blk` from `blockAtOf`. **For review:** the alternative was an invariant over `Rel` beside `Live`
+and the saved frames; a field needs no new preservation proof, because every `Live`'s `P` already comes from the
+caller's `P`, a saved frame's, or a callee's (`Callee.P`, to be `funP F …`). Hyp's `jmp` is left with: `blockAt`
+finds the target, and the arity (checker facts). Keep-going checked (135 modules).

@@ -105,7 +105,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   Hyp : ∀ {σ fs} → Live σ fs → Set
   Hyp {vstate frm bl (i ⨾ c) e m st} {fs} L = HypI (Live.P L) i c e m fs
   Hyp {vstate frm bl (jmp l as) e m st} {fs} L =
-    Σ _ λ b → blockAt bl l ≡ just b × CJm.BlockAt (Live.P L) l b × length as ≡ length (VBlock.params b)
+    Σ _ λ b → blockAt bl l ≡ just b × length as ≡ length (VBlock.params b)
   Hyp {vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st} {fs} L =
     FlatMachine.find-label {FS} image (CE.lab (Live.P L) (CJ.Run.lab {Live.P L} (Live.run L)))
       ≡ just (suc (suc (FlatState.fpc fs + length (CB.pre (Live.P L) t))) + length (CE.jumpTo (Live.P L) (FunP.ps (Live.P L)) l₁ a₁))
@@ -180,7 +180,8 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
     -- ★ a running state's step, its case's assumptions given
     stepLive : ∀ {σ fs} (L : Live σ fs) → Hyp L → Out σ fs
     stepLive {vstate frm bl (i ⨾ c) e m st} L H = stepIns i L H
-    stepLive {vstate frm bl (jmp l as) e m st} L (b , bq , BA , lp) = wrap1 L refl (step-jmp L bq BA lp (codeB L))
+    stepLive {vstate frm bl (jmp l as) e m st} L (b , bq , lp) =
+      wrap1 L refl (step-jmp L bq (FunP.blk (Live.P L) l (subst (λ bs → blockAt bs l ≡ just b) (proj₁ (Live.place L)) bq)) lp (codeB L))
     stepLive {vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st} L (fl , A₀ , A₁) = wrap1 L refl (step-brt L fl A₀ A₁ (posB L))
     stepLive {vstate frm bl (ret xs) e m []} L ()
     stepLive {vstate frm bl (ret xs) e m (sp ∷ st)} L lr = wrap1 L refl (step-ret L lr)
@@ -251,16 +252,6 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
         go true  e _ = Data.Nat.Properties.≤-trans (ltb e) (Data.Nat.Properties.m≤m⊔n m (1 ∸ k′))
         go false e q = zero-slot k′ m q
 
-  -- ★ the running function's parameters, from its layout (the target's registers no more than its own)
-  funP : (k Data.Nat.≤ FrameSemantics.fs-gp FS) → VFun ℕ → FunP
-  funP kg f = record
-    { B = bufOf f ; fb = frOf f ; FR = frOf f ; owner = VFun.name f ; col = colOf f
-    ; LI = Once.LinCore.VAlloc.lookupL fmt (Once.LinCore.VAlloc.livesF fmt f) ; Pm = Once.LinCore.VAlloc.paramsOf fmt (VFun.blocks f)
-    ; ps = InFun.paramsAt (VFun.name f) (bufOf f) (frOf f) (colOf f) (VFun.blocks f)
-    ; gpfit = λ n q → btl (Data.Nat.Properties.<-≤-trans (ltb q) kg)
-    ; slfit = λ n q → btl (s≤s (Data.Nat.Properties.+-monoʳ-< (bufOf f) (clamp-< k (proj₁ (allocV k f) n) (proj₂ (allocV k f)) q)))
-    ; bufit = λ j lt → btl (Data.Nat.Properties.≤-trans lt (Data.Nat.Properties.m≤m+n (suc (bufOf f)) (proj₂ (allocV k f) ⊔ (1 ∸ k))))
-    ; fbfr = refl ; fn = f ; fnbuf = Data.Nat.Properties.≤-refl }
 
   ----------------------------------------------------------------------
   -- ★★ (D597) THE JUMP'S BLOCK from the program: a valid function where the image has it (main, or `findFn`'s),
@@ -290,12 +281,12 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
       not-t : ∀ {b} → Data.Bool.not b ≡ true → b ≡ false
       not-t {false} _ = refl
 
-      uniq-of : ∀ (P : FunP) ps → Once.LinCore.VCheckSound.uniqB fmt ps ≡ true
-              → Once.LinCore.EmitJump.JumpStep.Uniq fmt {FS} ldConst k (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) ps
-      uniq-of P []       _ = tt
-      uniq-of P (p ∷ ps) q =
+      uniq-of : ∀ o B′ fb′ col′ ps → Once.LinCore.VCheckSound.uniqB fmt ps ≡ true
+              → Once.LinCore.EmitJump.JumpStep.Uniq fmt {FS} ldConst k B′ o fb′ col′ ps
+      uniq-of o B′ fb′ col′ []       _ = tt
+      uniq-of o B′ fb′ col′ (p ∷ ps) q =
         not-t (Once.LinCore.VCheckSound.∧-l fmt {Data.Bool.not (Once.LinCore.VAlloc.memN fmt p ps)} q)
-        , uniq-of P ps (Once.LinCore.VCheckSound.∧-r fmt {Data.Bool.not (Once.LinCore.VAlloc.memN fmt p ps)} q)
+        , uniq-of o B′ fb′ col′ ps (Once.LinCore.VCheckSound.∧-r fmt {Data.Bool.not (Once.LinCore.VAlloc.memN fmt p ps)} q)
 
       -- the label's facts, over an image
       LabAtIn : AbstractTrace → VFun ℕ → ℕ → VBlock ℕ → Set
@@ -308,7 +299,10 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
       labAt f (inj₂ (ne , fe)) l {b} eb = subst (λ im → LabAtIn im f l b) (sym img) (FL.labelAt mainF VP (VFun.name f) l ne fe eb)
 
     -- ★ the jump's block, from the program
-    blockAtOf : ∀ f → validF f ≡ true → Home f → ∀ l {b} → blockAt (VFun.blocks f) l ≡ just b → CJm.BlockAt (funP kg f) l b
+    blockAtOf : ∀ f → validF f ≡ true → Home f → ∀ l {b} → blockAt (VFun.blocks f) l ≡ just b
+              → Once.LinCore.EmitJump.JumpBlock.BlockAt fmt {FS} ldConst k (bufOf f) (VFun.name f) (frOf f) (colOf f)
+                  (Once.LinCore.VAlloc.lookupL fmt (Once.LinCore.VAlloc.livesF fmt f)) (Once.LinCore.VAlloc.paramsOf fmt (VFun.blocks f))
+                  (InFun.paramsAt (VFun.name f) (bufOf f) (frOf f) (colOf f) (VFun.blocks f)) image l b
     blockAtOf f ok h l {b} e =
       let eb = trans (sym (Once.LinCore.VCheckSound.blockAt-eq fmt {FS} Data.Nat._≟_ ldConst fr (VFun.blocks f) l)) e
           la = labAt f h l eb
@@ -319,9 +313,22 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
         ; sub    = V.subB eb
         ; apartB = V.apartB eb
         ; head   = V.headB eb
-        ; uniq   = uniq-of (funP kg f) (VBlock.params b) (V.uniqAt eb)
+        ; uniq   = uniq-of (VFun.name f) (bufOf f) (frOf f) (colOf f) (VBlock.params b) (V.uniqAt eb)
         ; defdB  = V.defdB eb
         ; labB   = proj₁ (proj₂ la)
         ; pcB    = proj₁ la
         ; found  = proj₁ (proj₂ (proj₂ la))
         ; atB    = proj₂ (proj₂ (proj₂ la)) }
+
+    -- ★ the running function's parameters, from its layout (the target's registers no more than its own), its blocks
+    -- placed and checked (D598)
+    funP : ∀ f → validF f ≡ true → Home f → FunP
+    funP f ok h = record
+      { B = bufOf f ; fb = frOf f ; FR = frOf f ; owner = VFun.name f ; col = colOf f
+      ; LI = Once.LinCore.VAlloc.lookupL fmt (Once.LinCore.VAlloc.livesF fmt f) ; Pm = Once.LinCore.VAlloc.paramsOf fmt (VFun.blocks f)
+      ; ps = InFun.paramsAt (VFun.name f) (bufOf f) (frOf f) (colOf f) (VFun.blocks f)
+      ; gpfit = λ n q → btl (Data.Nat.Properties.<-≤-trans (ltb q) kg)
+      ; slfit = λ n q → btl (s≤s (Data.Nat.Properties.+-monoʳ-< (bufOf f) (clamp-< k (proj₁ (allocV k f) n) (proj₂ (allocV k f)) q)))
+      ; bufit = λ j lt → btl (Data.Nat.Properties.≤-trans lt (Data.Nat.Properties.m≤m+n (suc (bufOf f)) (proj₂ (allocV k f) ⊔ (1 ∸ k))))
+      ; fbfr = refl ; fn = f ; fnbuf = Data.Nat.Properties.≤-refl
+      ; blk = blockAtOf f ok h }

@@ -47,7 +47,7 @@ open import Once.LinCore.EmitBuf fmt {FS} using (module BufStep; Holds)
 open import Once.LinCore.EmitStore fmt {FS} using (module StoreStep)
 open import Once.LinCore.EmitNames fmt using (module Def; mem-unionˡ; mem-unionʳ; ∧-r; refl-ᵇ)
 open import Once.LinCore.EmitJoint fmt {FS} using (module Joint; Keeps; kp-load)
-open import Once.LinCore.EmitJump fmt {FS} using (module JointJmp; module Differ)
+open import Once.LinCore.EmitJump fmt {FS} using (module JointJmp; module JumpBlock; module Differ)
 open import Once.LinCore.EmitEnter fmt {FS} using (module ToBufFrames)
 open import Once.LinCore.EmitRet fmt {FS} using (module FromBufFrames)
 open import Once.LinCore.EmitFrames {FS} using (Free; FreeB)
@@ -74,7 +74,8 @@ module JointBrt (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   open Joint ldConst fr VP k B owner fb col LI Pm ps image FR gpfit slfit
     using (Run; module Run; fits; straight-flat; Flat; module Flat; flat-++; step-eq; vm-runs; Ends)
   open JointJmp ldConst fr VP k B owner fb col LI Pm ps image FR gpfit slfit bufit
-    using (BlockAt; JumpAt; jump-tail; jump-eq; LS; LK)
+    using (JumpAt; jump-tail; jump-eq; LS; LK)
+  open JumpBlock ldConst k B owner fb col LI Pm ps image using (BlockAt)
   open Rel ldConst using (MemRel; module MemRel; module Names; cur)
   open Names k B using (rdC)
   open P ldConst k B col using (FitsC; rd-regs)
