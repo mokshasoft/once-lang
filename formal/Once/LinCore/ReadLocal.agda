@@ -320,11 +320,11 @@ module _ {P : ValueLocation FS → Set} where
 open import Data.Unit using (⊤; tt)
 open import Data.Empty using (⊥-elim)
 open import Relation.Nullary using (Dec)
-open import Data.Nat.Properties using (≤-trans; ≤-reflexive; +-suc; +-monoˡ-≤; m≤n+m; <⇒≢; m∸n+n≡m; ≤-antisym; ≤-pred; <-irrefl; ≮⇒≥)
+open import Data.Nat.Properties using (≤-trans; ≤-reflexive; +-suc; +-monoˡ-≤; m≤n+m; <⇒≢; m∸n+n≡m; ≤-antisym; ≤-pred; <-irrefl; ≮⇒≥; n≤1+n)
 open import Data.Nat using (_<?_)
 open import Data.Empty using (⊥)
 open import Data.Sum using (_⊎_)
-open import Data.Product using (_×_)
+open import Data.Product using (Σ; _×_)
 
 Hi : ℕ → ValueLocation FS → Set
 Hi n (AtStack f j)  = n Data.Nat.≤ j
@@ -508,6 +508,119 @@ store-fill : ∀ P {B} (b : Base ∅ₖ B) f a (v : ⟦ B ⟧) {s₁ s₂} → A
            → Agree (Or P (InW f a (tsize B))) (sigop-store-at {B = B} true (just (AtStack f a)) (just v) s₁)
                                               (sigop-store-at {B = B} true (just (AtStack f a)) (just v) s₂)
 store-fill P b f a v ag = typed-fill P b v f a ag
+
+------------------------------------------------------------------------
+-- ★ (D564) A STACK STORE KEEPS WHAT LIES BELOW IT; A BASE'S STORE LEAVES
+-- PLAIN WORDS (literals, tags) in every slot of its window
+------------------------------------------------------------------------
+
+open AbstractExec {FS} using (PlainWord; pw-lit; pw-tag)
+
+Lo : ℕ → ValueLocation FS → Set
+Lo q (AtStack f j)  = j < q
+Lo q (AtDynamic hl) = ⊤
+
+lo-≤ : ∀ {m n} l → m Data.Nat.≤ n → Lo m l → Lo n l
+lo-≤ (AtStack f j)  le h = ≤-trans h le
+lo-≤ (AtDynamic hl) le h = tt
+
+write-lo : ∀ s f j w l → Lo j l → readLoc (writeLoc s (AtStack f j) w) l ≡ readLoc s l
+write-lo s f j w (AtStack f′ j′) h = aux (FrameSemantics._≟F_ FS f f′) (Data.Nat._≟_ j j′)
+  where
+    aux : ∀ (df : Dec (f ≡ f′)) (dk : Dec (j ≡ j′)) → writeStackMem-aux df dk (LocState.stackMem s f′ j′) w ≡ LocState.stackMem s f′ j′
+    aux (no _)  _        = refl
+    aux (yes _) (yes e)  = ⊥-elim (<⇒≢ h (sym e))
+    aux (yes _) (no _)   = refl
+write-lo s f j w (AtDynamic hl) h = refl
+
+zeros-lo : ∀ n f j s l → Lo j l → readLoc (writeZeros n (AtStack f j) s) l ≡ readLoc s l
+zeros-lo zero    f j s l h = refl
+zeros-lo (suc n) f j s l h = trans (zeros-lo n f (suc j) _ l (lo-≤ l (n≤1+n j) h)) (write-lo s f j _ l h)
+
+typed-lo : ∀ (A : Ty 0) v f j s l → Lo j l → readLoc (writeTyped A v (AtStack f j) s) l ≡ readLoc s l
+typed-lo (var ())
+typed-lo Unit     v       f j s l h = refl
+typed-lo Void     v       f j s l h = refl
+typed-lo Int      v       f j s l h = write-lo s f j _ l h
+typed-lo Float    v       f j s l h = write-lo s f j _ l h
+typed-lo (A * B)  (x , y) f j s l h =
+  trans (typed-lo B y f (tsize A + j) _ l (lo-≤ l (m≤n+m j (tsize A)) h)) (typed-lo A x f j s l h)
+typed-lo (A Once.Spec.Type.+ B) (inj₁ x) f j s l h =
+  trans (zeros-lo ((tsize A ⊔ tsize B) Data.Nat.∸ tsize A) f (suc (tsize A + j)) _ l (lo-≤ l (n≤1+n _ ) (lo-≤ l (m≤n+m j (tsize A)) h)))
+        (trans (typed-lo A x f (suc j) _ l (lo-≤ l (n≤1+n j) h)) (write-lo s f j _ l h))
+typed-lo (A Once.Spec.Type.+ B) (inj₂ y) f j s l h =
+  trans (zeros-lo ((tsize A ⊔ tsize B) Data.Nat.∸ tsize B) f (suc (tsize B + j)) _ l (lo-≤ l (n≤1+n _ ) (lo-≤ l (m≤n+m j (tsize B)) h)))
+        (trans (typed-lo B y f (suc j) _ l (lo-≤ l (n≤1+n j) h)) (write-lo s f j _ l h))
+typed-lo (A ⇒[ k ] B) v f j s l h = refl
+typed-lo (μ F)        v f j s l h = refl
+typed-lo (ν F n)      v f j s l h = refl
+
+-- every slot of the window `[j, n + j)` holds a plain word
+Plain : LocState FS → FrameSemantics.Frame FS → ℕ → ℕ → Set
+Plain s f j n = ∀ j′ → j Data.Nat.≤ j′ → j′ < n + j → Σ (StoredValue FS) λ w → readLoc s (AtStack f j′) ≡ just w × PlainWord w
+
+-- kept by what keeps the window's slots
+plain-keep : ∀ s s′ f j n → (∀ j′ → j Data.Nat.≤ j′ → j′ < n + j → readLoc s′ (AtStack f j′) ≡ readLoc s (AtStack f j′)) → Plain s f j n → Plain s′ f j n
+plain-keep s s′ f j n e p j′ le lt = let (w , r , pw) = p j′ le lt in w , trans (e j′ le lt) r , pw
+
+plain-0 : ∀ s f j → Plain s f j 0
+plain-0 s f j j′ le lt = ⊥-elim (<-irrefl refl (≤-trans lt le))
+
+write-plain : ∀ s f j w → PlainWord w → Plain (writeLoc s (AtStack f j) w) f j 1
+write-plain s f j w pw j′ le lt =
+  w , subst (λ x → readLoc (writeLocToStack s f j w) (AtStack f x) ≡ just w) (≤-antisym le (≤-pred lt)) (stack-same′ s f j w) , pw
+
+-- the window in two parts, as `inw-split`
+plain-join : ∀ s f j n m → Plain s f j n → Plain s f (n + j) m → Plain s f j (n + m)
+plain-join s f j n m p q j′ le lt = go (j′ <? n + j)
+  where
+    go : Dec (j′ < n + j) → Σ (StoredValue FS) λ w → readLoc s (AtStack f j′) ≡ just w × PlainWord w
+    go (yes l) = p j′ le l
+    go (no ¬l) = q j′ (≮⇒≥ ¬l) (subst (j′ <_) (trans (cong (_+ j) (+-comm n m)) (+-assoc m n j)) lt)
+
+zeros-plain : ∀ n f j s → Plain (writeZeros n (AtStack f j) s) f j n
+zeros-plain zero    f j s = plain-0 s f j
+zeros-plain (suc n) f j s =
+  plain-join (writeZeros n (AtStack f (suc j)) (writeLoc s (AtStack f j) zero-word)) f j 1 n (plain-keep (writeLoc s (AtStack f j) zero-word) (writeZeros n (AtStack f (suc j)) (writeLoc s (AtStack f j) zero-word)) f j 1
+                              (λ j′ le lt → zeros-lo n f (suc j) (writeLoc s (AtStack f j) zero-word) (AtStack f j′) lt) (write-plain s f j zero-word pw-lit))
+                 (zeros-plain n f (suc j) (writeLoc s (AtStack f j) zero-word))
+
+typed-plain : ∀ {A} (b : Base ∅ₖ A) v f j s → Plain (writeTyped A v (AtStack f j) s) f j (tsize A)
+sum-plain : ∀ {C} (bc : Base ∅ₖ C) c M k f j s → tsize C Data.Nat.≤ M
+          → Plain (writeZeros (M Data.Nat.∸ tsize C) (AtStack f (suc (tsize C + j))) (writeTyped C c (AtStack f (suc j)) (writeLoc s (AtStack f j) (SV-Tag k)))) f j (suc M)
+
+typed-plain (b-var {i = ()} _)
+typed-plain b-Unit    v f j s = plain-0 s f j
+typed-plain b-Void    v f j s = plain-0 s f j
+typed-plain b-Int     v f j s = write-plain s f j _ pw-lit
+typed-plain b-Float   v f j s = write-plain s f j _ pw-lit
+typed-plain (b-* {A = A} {B = B} ba bb) (x , y) f j s =
+  plain-join (writeTyped B y (AtStack f (tsize A + j)) (writeTyped A x (AtStack f j) s)) f j (tsize A) (tsize B)
+    (plain-keep (writeTyped A x (AtStack f j) s) (writeTyped B y (AtStack f (tsize A + j)) (writeTyped A x (AtStack f j) s)) f j (tsize A)
+                (λ j′ le lt → typed-lo B y f (tsize A + j) (writeTyped A x (AtStack f j) s) (AtStack f j′) lt) (typed-plain ba x f j s))
+    (typed-plain bb y f (tsize A + j) (writeTyped A x (AtStack f j) s))
+typed-plain (b-+ {A = A} {B = B} ba bb) (inj₁ x) f j s = sum-plain ba x (tsize A ⊔ tsize B) 0 f j s (m≤m⊔n (tsize A) (tsize B))
+typed-plain (b-+ {A = A} {B = B} ba bb) (inj₂ y) f j s = sum-plain bb y (tsize A ⊔ tsize B) 1 f j s (m≤n⊔m (tsize A) (tsize B))
+
+sum-plain {C} bc c M k f j s le =
+  subst (λ n → Plain S2 f j (suc n)) (sym sz) (plain-join S2 f j 1 (t + z) tagP (plain-join S2 f (suc j) t z payP zerP))
+  where
+    t = tsize C
+    z = M Data.Nat.∸ t
+    S0 = writeLoc s (AtStack f j) (SV-Tag k)
+    S1 = writeTyped C c (AtStack f (suc j)) S0
+    S2 = writeZeros z (AtStack f (suc (t + j))) S1
+    sz : M ≡ t + z
+    sz = trans (sym (m∸n+n≡m le)) (+-comm z t)
+    tagP : Plain S2 f j 1
+    tagP = plain-keep S0 S2 f j 1 (λ j′ le′ lt → trans (zeros-lo z f (suc (t + j)) S1 (AtStack f j′) (≤-trans lt (s≤s (m≤n+m j t))))
+                                          (typed-lo C c f (suc j) S0 (AtStack f j′) lt))
+                      (write-plain s f j (SV-Tag k) pw-tag)
+    payP : Plain S2 f (suc j) t
+    payP = plain-keep S1 S2 f (suc j) t (λ j′ le′ lt → zeros-lo z f (suc (t + j)) S1 (AtStack f j′) (subst (j′ <_) (+-suc t j) lt))
+                      (typed-plain bc c f (suc j) S0)
+    zerP : Plain S2 f (t + suc j) z
+    zerP = subst (λ x → Plain S2 f x z) (sym (+-suc t j)) (zeros-plain z f (suc (t + j)) S1)
 
 ------------------------------------------------------------------------
 -- ★★ THE SIGOP STEP IS LOCAL: what `exec-abstract (instr-sigop si)` leaves

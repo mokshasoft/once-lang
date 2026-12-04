@@ -27141,3 +27141,19 @@ word at the name's colour, every other colour and the buffer as they were). `buf
 reads the words its buffer holds, only its registers changed), `fromBuf-core` (the flat machine puts them at the
 names' colours in turn: a `Sets.Chain`, related, running, the allocator kept); `LSQ`/`*-all` (a vop's code is loads,
 stores and the sigop).
+
+**D564 (2026-12-04, unattended under keep-going, for review): R4 (g) — `vop`'s phases end to end: operands in,
+argument, sigop, answer out, the heap `NS`.**
+`LinCore.EmitOp`: `Frame` (every name placed, the buffer's `suc B` slots in the frame; moves with the allocator),
+`buffered` (`toBuf-core` + `bufIn-core` → `Mid`), `armed-reg`/`armed-mem` (`Armed`: the argument set), `ans-none`/
+`ans-mem` (`Ready`: the answer register set; the answer's place is fixed at the buffer's `a`, `placeOf`).
+`Done` (related, `NamesAt`, running — or both stopped alike), `Seps` (the defined names' liveness and colour facts),
+`out-reg` (`put-core`: the register answer at its colour), `out-none`, `out-mem` (the answer's words plain in the flat
+buffer — `ReadLocal.Plain`/`typed-plain`, `ans-plain` —, read back by `bufOut-core`/`fromBuf-core`; a halted structured
+sigop faults, `halt-faults`, and `bufOut-stop` keeps how both end), `ns-reg`/`out-mem`'s second part (the defined words
+`NS`). The VCode heap stays `NS` through a vop (`plain-hns`, `sig-hns`: a typed store writes only literals and tags;
+`bufIn-hns`/`argM-hns`/`ansM-hns`/`ansOut-hns`, `op-hns`). `EmitJoint.DefsFacts.h-step` takes the defined names'
+mutual separation. `ReadLocal`: `Lo`, `Plain`, `plain-keep`/`plain-join`, `typed-plain`.
+For review: the phases assume the vop's shape facts — a scalar argument's `as` nonempty; `tsize A ≤ length as`
+otherwise; `rs ≡ r ∷ []` for a register answer, `rs ≡ []` for none, `length rs ≡ tsize B` and `tsize B + length as ≤
+suc B` for a structured one — which are R2b's (the VCode checker's) to establish, and still D562's existing answer.

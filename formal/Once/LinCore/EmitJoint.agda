@@ -304,6 +304,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
              → NamesAt e fs Lin
              → (∀ n → memN n out ≡ true → memN n ds ≡ false → memN n Lin ≡ true)
              → (∀ n → memN n out ≡ true → memN n ds ≡ false → Sp n → ∀ d → memN d ds ≡ true → col n ≢ col d)
+             → (∀ d d′ → memN d ds ≡ true → memN d′ ds ≡ true → d′ ≢ d → col d′ ≢ col d)
              → (MemRel B (proj₂ (stepI i e m)) fs′ × NamesAt (proj₁ (stepI i e m)) fs′ out × LocState.halted (floc fs′) ≡ false)
                ⊎ Stop (proj₂ (stepI i e m)) fs′
       h-env  : ∀ n → memN n ds ≡ false → proj₁ (stepI i e m) n ≡ e n
@@ -316,6 +317,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
   steps-core : ∀ (i : VIns ℕ) ds {Sp : ℕ → Set} c frm bl e m st fs fs′ → Run (vstate frm bl (i ⨾ c) e m st) fs
              → (At image (fpc fs) (insC i) → Flat fs fs′ (length (insC i))) → DefsFacts i ds Sp e m fs fs′
              → (∀ n → memN n (proj₁ (walk c)) ≡ true → memN n ds ≡ false → Sp n → ∀ d → memN d ds ≡ true → col n ≢ col d)
+               × (∀ d d′ → memN d ds ≡ true → memN d′ ds ≡ true → d′ ≢ d → col d′ ≢ col d)
                × apart col (proj₂ (walk c)) ≡ true
              → stepS VP (vstate frm bl (i ⨾ c) e m st) ≡ vstate frm bl c (proj₁ (stepI i e m)) (proj₂ (stepI i e m)) st
              → Σ ℕ λ M → Σ (FlatSteps image M fs fs′) λ ch
@@ -330,7 +332,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       uses : ∀ n → memN n (useI i) ≡ true → memN n (proj₁ (walk (i ⨾ c))) ≡ true
       uses n mn = mem-unionˡ n (useI i) (minusN (proj₁ (walk c)) (defI i)) mn
       Kept = MemRel B (proj₂ r) fs′ × NamesAt (proj₁ r) fs′ (proj₁ (walk c)) × LocState.halted (floc fs′) ≡ false
-      post = h-step {proj₁ (walk (i ⨾ c))} {proj₁ (walk c)} (Run.ns Rn) uses (Run.names Rn) (defs-live i c ds h-def) (proj₁ dsep)
+      post = h-step {proj₁ (walk (i ⨾ c))} {proj₁ (walk c)} (Run.ns Rn) uses (Run.names Rn) (defs-live i c ds h-def) (proj₁ dsep) (proj₁ (proj₂ dsep))
       dfn′ : LocState.halted (Mem.loc (proj₂ r)) ≡ false → Defined (proj₁ r) (unionN (defI i) (Run.D Rn))
       dfn′ hv n mn = byM (memN n ds) refl
         where
@@ -353,7 +355,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
         ; runs   = proj₂ (proj₂ post)
         ; slots  = trans (Flat.e-slots Fl) (Run.slots Rn)
         ; names  = proj₁ (proj₂ post)
-        ; apartC = proj₂ dsep
+        ; apartC = proj₂ (proj₂ dsep)
         ; D      = unionN (defI i) (Run.D Rn)
         ; defd   = ∧-r _ (Run.defd Rn)
         ; dfn    = dfn′ hv
@@ -385,7 +387,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
   defs-one : ∀ {i d Sp e m fs fs′} → DefFacts i d Sp e m fs fs′ → DefsFacts i (d ∷ []) Sp e m fs fs′
   defs-one {i} {d} {Sp} {e} {m} F = record
     { h-def  = g-def
-    ; h-step = λ {Lin} {out} nsE us nm live sep → g-step {Lin} {out} nsE us nm (λ n mo ne → live n mo (not-one ne)) (λ n mo ne sp → sep n mo (not-one ne) sp d (one-in d))
+    ; h-step = λ {Lin} {out} nsE us nm live sep _ → g-step {Lin} {out} nsE us nm (λ n mo ne → live n mo (not-one ne)) (λ n mo ne sp → sep n mo (not-one ne) sp d (one-in d))
     ; h-env  = λ n q → g-env n (one-not q)
     ; h-dn   = λ hv d′ q → subst (λ z → Σ _ λ w → proj₁ (stepI i e m) z ≡ just w) (sym (one-is q)) g-dn
     ; h-ns   = λ nsE H hv d′ w q en → subst NS (just-injective (trans (sym (proj₂ g-dn)) (subst (λ z → proj₁ (stepI i e m) z ≡ just w) (one-is q) en)))
@@ -402,7 +404,8 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
               → chain-ctrls ch ≡ 0 × Ends (stepS VP (vstate frm bl (i ⨾ c) e m st)) fs′
   step-core i d {Sp} c frm bl e m st fs fs′ Rn FL F ds step-eq =
     steps-core i (d ∷ []) {Sp} c frm bl e m st fs fs′ Rn FL (defs-one F)
-      ((λ n mn nd sp d′ q → subst (λ z → col n ≢ col z) (sym (one-is q)) (proj₁ ds n mn (one-not nd) sp)) , proj₂ ds) step-eq
+      ((λ n mn nd sp d′ q → subst (λ z → col n ≢ col z) (sym (one-is q)) (proj₁ ds n mn (one-not nd) sp))
+       , (λ x y mx my ne → ⊥-elim (ne (trans (one-is my) (sym (one-is mx))))) , proj₂ ds) step-eq
 
   -- a definition's separation, with nothing exempt
   def-ds : ∀ (i : VIns ℕ) c d → defI i ≡ d ∷ [] → copyOf i ≡ [] → apart col (proj₂ (walk (i ⨾ c))) ≡ true
