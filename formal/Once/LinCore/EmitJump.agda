@@ -301,8 +301,9 @@ module JointJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   open VopStep ldConst k B owner fb col using (gets-ns)
   open JumpStep ldConst k B owner fb col using (Uniq; Head; dwords; rd-differ; len-differ; co-init; par; rd-keep)
   open Sets {FlatState} {StoredValue FS} rdC col using (setsE)
-  open Defd LI Pm using (codeD)
+  open Defd LI Pm using (codeD; jumpD)
   open Walk LI Pm using (walk; jlive)
+  open import Once.LinCore.EmitStop fmt {FS} using (HeapNS)
 
   -- ★ the target block, as the layout and the checker leave it (hypotheses: R2b/R3b, the image's layout)
   record BlockAt (l : ℕ) (b : VBlock ℕ) : Set where
@@ -325,16 +326,29 @@ module JointJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   LK : LSQ Keeps
   LK = record { q-ld = kp-load ; q-st = kp-store ; q-sig = λ si → keeps-of (instr-sigop si) (λ _ _ → refl) (λ _ _ → refl) }
 
-  joint-jmp : ∀ l as frm bl e m st fs {b ws} → blockAt bl l ≡ just b → gets e as ≡ just ws → BlockAt l b
-            → Run (vstate frm bl (jmp l as) e m st) fs
+  -- ★ the flat machine at a jump's code (`jmp`'s own, or a branch's arm)
+  record JumpAt (e : Env) (m : Mem) (fs : FlatState) (l : ℕ) (as : List ℕ) : Set where
+    field
+      rel   : MemRel B m fs
+      runs  : LocState.halted (floc fs) ≡ false
+      slots : AllocState.frame-slots (falloc fs) ≡ FR
+      names : NamesAt e fs (jlive l as)
+      D     : List ℕ
+      jd    : jumpD D l as ≡ true
+      dfn   : Defined e D
+      ns    : ∀ n w → e n ≡ just w → NS w
+      hns   : HeapNS (Mem.loc m)
+      at    : At image (fpc fs) (jumpTo ps l as)
+
+  -- ★★ THE JUMP: the parallel move, the jump and its label, the target block's `Run`
+  jump-tail : ∀ l as frm bl e m st fs {b ws} → gets e as ≡ just ws → BlockAt l b → JumpAt e m fs l as
             → length as ≡ length (VBlock.params b) → length as ≤ suc B
             → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
-              → Ends (stepS VP (vstate frm bl (jmp l as) e m st)) fs′ × 1 ≤ chain-ctrls ch
-  joint-jmp l as frm bl e m st fs {b} {ws} bq g BA Rn lp lb =
-    Flat.e-M F₁₂ + 2 , fs₃ , FlatSteps-++ ch₁ ch₂ , inj₁ (subst (λ σ₀ → Run σ₀ fs₃) (sym s-eq) run′) , ctl
+              → Run (vstate frm bl (VBlock.body b) (sets e (VBlock.params b) ws) m st) fs′ × 1 ≤ chain-ctrls ch
+  jump-tail l as frm bl e m st fs {b} {ws} g BA Rn lp lb =
+    Flat.e-M F₁₂ + 2 , fs₃ , FlatSteps-++ ch₁ ch₂ , run′ , ctl
     where
       open BlockAt BA
-      σ = vstate frm bl (jmp l as) e m st
       P₀ = ps l
       pb = VBlock.params b
       as′ = proj₁ (differ as P₀)
@@ -343,8 +357,8 @@ module JointJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       t₁ = toBuf 0 as′
       t₂ = fromBuf 0 ps′
       tj = instr-ctrl (c-jmp (lab l)) ∷ []
-      R = Run.rel Rn
-      h = Run.runs Rn
+      R = JumpAt.rel Rn
+      h = JumpAt.runs Rn
       ln : length as ≡ length ws
       ln = gets-len e as g
       lP : length as ≡ length P₀
@@ -352,18 +366,11 @@ module JointJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       lW : length P₀ ≡ length ws
       lW = trans (sym lP) ln
       LD = len-differ as P₀ ws lP lW
-      -- ★ the VCode step
       e′ = sets e pb ws
       σ′ = vstate frm bl (VBlock.body b) e′ m st
-      j-eq : jumpS σ l as ≡ σ′
-      j-eq = trans (cong (Data.Maybe.maybe′ (λ b′ → Data.Maybe.maybe′ (λ ws′ → record σ { code = VBlock.body b′ ; env = sets e (VBlock.params b′) ws′ })
-                                                                      (faultS σ) (gets e as)) (faultS σ)) bq)
-                   (cong (Data.Maybe.maybe′ (λ ws′ → record σ { code = VBlock.body b ; env = sets e pb ws′ }) (faultS σ)) g)
-      s-eq : stepS VP σ ≡ σ′
-      s-eq = trans (step-eq {σ} {jumpS σ l as} refl (vm-runs Rn)) j-eq
       -- ★ the flat run: the arguments into the buffer, the buffer into the parameters
       at₀ : At image (fpc fs) (t₁ ++ t₂ ++ tj)
-      at₀ = Run.at Rn
+      at₀ = JumpAt.at Rn
       a₂₃ : At image (fpc fs + length t₁) (t₂ ++ tj)
       a₂₃ = At-++ʳ image (fpc fs) t₁ (t₂ ++ tj) at₀
       fs₁ = runS t₁ fs
@@ -371,19 +378,19 @@ module JointJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       F₁ : Flat fs fs₁ (length t₁)
       F₁ = straight-flat t₁ fs (λ _ → At-++ˡ image (fpc fs) t₁ (t₂ ++ tj) at₀) (toBuf-all LS 0 as′) (toBuf-all LK 0 as′)
       bf₀ : ∀ j′ → j′ < suc B → (j′ <ᵇ AllocState.frame-slots (falloc fs)) ≡ true
-      bf₀ j′ lt = subst (λ z → (j′ <ᵇ z) ≡ true) (sym (Run.slots Rn)) (bufit j′ lt)
+      bf₀ j′ lt = subst (λ z → (j′ <ᵇ z) ≡ true) (sym (JumpAt.slots Rn)) (bufit j′ lt)
       us : ∀ n → memN n as ≡ true → memN n (jlive l as) ≡ true
       us n mn = mem-unionˡ n as (minusN (LI l) (Pm l)) mn
       rd₀ : Rd fs as ws
-      rd₀ = gets-rd e as {ws} {fs} {jlive l as} g us (Run.names Rn)
+      rd₀ = gets-rd e as {ws} {fs} {jlive l as} g us (JumpAt.names Rn)
       le₁ : length as′ ≤ suc B
       le₁ = Data.Nat.Properties.≤-trans (proj₂ (proj₂ LD)) lb
       BW : BufW m fs fs₁ 0 dws
-      BW = toBuf-core 0 as′ dws m fs R h (fits fs (Run.slots Rn)) bf₀ le₁ (rd-differ as P₀ ws lP rd₀)
+      BW = toBuf-core 0 as′ dws m fs R h (fits fs (JumpAt.slots Rn)) bf₀ le₁ (rd-differ as P₀ ws lP rd₀)
       al₁ : falloc fs₁ ≡ falloc fs
       al₁ = BufW.alloc BW
       sl₁ : AllocState.frame-slots (falloc fs₁) ≡ FR
-      sl₁ = trans (cong AllocState.frame-slots al₁) (Run.slots Rn)
+      sl₁ = trans (cong AllocState.frame-slots al₁) (JumpAt.slots Rn)
       bf₁ : ∀ j′ → j′ < suc B → (j′ <ᵇ AllocState.frame-slots (falloc fs₁)) ≡ true
       bf₁ j′ lt = subst (λ z → (j′ <ᵇ z) ≡ true) (sym sl₁) (bufit j′ lt)
       H₁ : Holds (floc fs₁) (cur (falloc fs₁)) 0 dws
@@ -413,7 +420,7 @@ module JointJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
                   (Data.Nat.Properties.≤-trans (Data.Nat.s≤s Data.Nat.z≤n) (Data.Nat.Properties.m≤n+m (chain-ctrls ch₂) (chain-ctrls ch₁)))
       -- ★ the names at the target's head
       nm₁ : NamesAt e fs₁ (minusN (LI l) P₀)
-      nm₁ = keep-step {e} {fs} {fs₁} {Lin = jlive l as} {out = minusN (LI l) P₀} (Run.names Rn) (BufW.others BW)
+      nm₁ = keep-step {e} {fs} {fs₁} {Lin = jlive l as} {out = minusN (LI l) P₀} (JumpAt.names Rn) (BufW.others BW)
               (λ n mn → mem-unionʳ n as (minusN (LI l) (Pm l)) (subst (λ q → memN n (minusN (LI l) q) ≡ true) (trans ps-eq (sym pm-eq)) mn))
       NP : NamesAt (setsE e P₀ ws) fs₂ (LI l)
       NP = par (LI l) as P₀ ws {e} {fs₁} {fs₂} lP lW (co-init (LI l) {fs₁} as P₀ ws (rd-keep as ws (BufW.others BW) rd₀))
@@ -433,9 +440,9 @@ module JointJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
               go : ∀ x → memN n pb ≡ x → Σ (StoredValue FS) λ w → e′ n ≡ just w
               go true  p = sets-def e pb ws n lpw p
               go false f =
-                let nD = subN-mem n (minusN (LI l) (Pm l)) (Run.D Rn) (∧-r (subN as (Run.D Rn)) (Run.defd Rn))
+                let nD = subN-mem n (minusN (LI l) (Pm l)) (JumpAt.D Rn) (∧-r (subN as (JumpAt.D Rn)) (JumpAt.jd Rn))
                                   (mem-minus n (LI l) (Pm l) q (subst (λ z → memN n z ≡ false) (sym pm-eq) f))
-                    wd = Run.dfn Rn n nD
+                    wd = JumpAt.dfn Rn n nD
                 in proj₁ wd , trans (sets-other e pb ws n f) (proj₂ wd)
       -- the relation reads no pc
       rel-pc : MemRel B m fs₂ → MemRel B m fs₃
@@ -451,7 +458,33 @@ module JointJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
         ; D      = unionN pb (LI l)
         ; defd   = defdB
         ; dfn    = dfn
-        ; ns     = sets-ns e pb ws (Run.ns Rn) (gets-ns e as g (Run.ns Rn))
-        ; hns    = Run.hns Rn
+        ; ns     = sets-ns e pb ws (JumpAt.ns Rn) (gets-ns e as g (JumpAt.ns Rn))
+        ; hns    = JumpAt.hns Rn
         ; lab    = labB
         ; at     = At-∷ image pcB _ _ atB }
+
+  -- the VCode machine's jump
+  jump-eq : ∀ (σ : VState) l as {b ws} → blockAt (VState.blocks σ) l ≡ just b → gets (VState.env σ) as ≡ just ws
+          → jumpS σ l as ≡ record σ { code = VBlock.body b ; env = sets (VState.env σ) (VBlock.params b) ws }
+  jump-eq σ l as {b} {ws} bq g =
+    trans (cong (Data.Maybe.maybe′ (λ b′ → Data.Maybe.maybe′ (λ ws′ → record σ { code = VBlock.body b′ ; env = sets (VState.env σ) (VBlock.params b′) ws′ })
+                                                     (faultS σ) (gets (VState.env σ) as)) (faultS σ)) bq)
+          (cong (Data.Maybe.maybe′ (λ ws′ → record σ { code = VBlock.body b ; env = sets (VState.env σ) (VBlock.params b) ws′ }) (faultS σ)) g)
+
+  -- ★★★ `jmp`
+  joint-jmp : ∀ l as frm bl e m st fs {b ws} → blockAt bl l ≡ just b → gets e as ≡ just ws → BlockAt l b
+            → Run (vstate frm bl (jmp l as) e m st) fs
+            → length as ≡ length (VBlock.params b) → length as ≤ suc B
+            → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
+              → Ends (stepS VP (vstate frm bl (jmp l as) e m st)) fs′ × 1 ≤ chain-ctrls ch
+  joint-jmp l as frm bl e m st fs {b} {ws} bq g BA Rn lp lb =
+    proj₁ T , proj₁ (proj₂ T) , proj₁ (proj₂ (proj₂ T))
+    , inj₁ (subst (λ σ₀ → Run σ₀ (proj₁ (proj₂ T))) (sym s-eq) (proj₁ (proj₂ (proj₂ (proj₂ T))))) , proj₂ (proj₂ (proj₂ (proj₂ T)))
+    where
+      σ = vstate frm bl (jmp l as) e m st
+      s-eq : stepS VP σ ≡ vstate frm bl (VBlock.body b) (sets e (VBlock.params b) ws) m st
+      s-eq = trans (step-eq {σ} {jumpS σ l as} refl (vm-runs Rn)) (jump-eq σ l as bq g)
+      JA : JumpAt e m fs l as
+      JA = record { rel = Run.rel Rn ; runs = Run.runs Rn ; slots = Run.slots Rn ; names = Run.names Rn ; D = Run.D Rn
+                  ; jd = Run.defd Rn ; dfn = Run.dfn Rn ; ns = Run.ns Rn ; hns = Run.hns Rn ; at = Run.at Rn }
+      T = jump-tail l as frm bl e m st fs {b} {ws} g BA JA lp lb

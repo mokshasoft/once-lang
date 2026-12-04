@@ -245,3 +245,5 @@ import Once.LinCore.EmitOp
 import Once.LinCore.EmitVop
 -- Plan 0.159 R4 (g) D566: a jump — the parallel move through the buffer (`par`), and in the joint (`joint-jmp`).
 import Once.LinCore.EmitJump
+-- Plan 0.159 R4 (g) D567: a branch on a tag word — the tag read where the flat branch reads it (`tag-in`), in the joint (`joint-brt`).
+import Once.LinCore.EmitBranch

@@ -27183,3 +27183,14 @@ image's layout); the arity (`length as ≡ length params`, `length as ≤ suc B`
 parameters distinct) is not checked today — the entry's `pairs params params` has no block analogue; with two equal
 parameters the coalesced skip could leave the wrong word. R3b's checker must check it (a `VCheck` conjunct), or the
 lowering's fresh names guarantee it (R2b).
+
+**D567 (2026-12-04, unattended under keep-going): R4 (g) — `brt` in the joint; a jump's tail shared.**
+`EmitJump.JointJmp.jump-tail` (the parallel move, `c-jmp`, the target's label, `Run` at the target — from `JumpAt`,
+the flat machine at a jump's code with what a `Run` gives there); `joint-jmp` is `jump-tail` at the `Run`, and
+`jump-eq` the VCode machine's jump. `LinCore.EmitBranch.JointBrt`: `pre`/`tag-in` (the tag word's address into
+`Input1`: a register's word through the buffer's first slot, `toBuf-core`, a slot's in place; `addr-in`: the flat
+branch reads the name's word, the relation and the names kept — `TagIn`), `joint-brt` (the VCode machine's `tag-test`
+of the word against the flat `c-branch-tag-zero` on the same answer: a zero tag the branch's own label then the
+first arm's `jump-tail`, another tag or a heap pointer the fall-through then the second's, no answer both faulting:
+`Stop`). Hypotheses: each arm's target as `joint-jmp` asks it (`Arm`), and the branch's own label found at its
+position (the image's labels distinct — layout, for StepSim).
