@@ -27689,3 +27689,10 @@ words at the renamed names (`ρ-W`…`tag-W`, `dist₁-V`/`dist₂-V`: `X`'s wor
 kept); `move-below`: the renamed names stay below the counter; a drop renames to no names. The word lemmas are
 restated from `StepPrim.PrimW` (about 40 lines) rather than imported: the register path must not load the slot path,
 which B1.7 step 4 removes.
+
+**D619 (2026-12-04, unattended under keep-going; for review): VStepSim's prim case, split by the lowering
+(`LinCore/VStepPrim`).** `ptRen`: the related point's prim as VLower lowers it (`renP` at its top operand's names).
+`ren rn` (`step-prim-ren`): no VCode step; the point the continuation's at `rn` (its `Fin` and code moved along the
+equation, so no reduction of `renP` is needed), the value and freshness by `VPrimRen.ren-vals` (a move, a drop, or one
+with temporaries woven in; a prim with code refutes the equation, a non-prim its `PrimIn`), the counter unchanged.
+`code`: `step-prim-code` (next), by `lowP`'s instructions.

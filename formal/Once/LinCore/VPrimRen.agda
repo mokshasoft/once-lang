@@ -34,13 +34,15 @@ module Once.LinCore.VPrimRen
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt using (Tm; LTy; _⊗t_; _⊕t_; One; Ct; LF∙; Idf; Kone; Kzero; Kb; Kμ; _⊕f_; _⊗f_)
+open import Once.LinCore.Core fmt using (Tm; Defs; LTy; _⊗t_; _⊕t_; One; Ct; LF∙; Idf; Kone; Kzero; Kb; Kμ; _⊕f_; _⊗f_)
 open import Once.LinCore.Values fmt bw using (MV; mone; mpair; minl; minr; mct; wsz; tag)
-open import Once.LinCore.Keys fmt bw using (Univ)
+open import Once.LinCore.Keys fmt bw using (Univ; module In)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 import Once.LinCore.Events
 module Events = Once.LinCore.Events fmt ans bw
-open import Once.LinCore.Events fmt ans bw using (Move; mv-ρ; mv-ρ⁻; mv-λ; mv-λ⁻; mv-α; mv-α⁻; mv-swap; mv-dist₁; mv-dist₂; mv-clo)
+open import Once.LinCore.Events fmt ans bw using (Run; gives; r-move; r-leaf; r-tmp; r-op; r-∘; r-⊗; r-cata; r-cata-reuse; r-lend; r-iter;
+  r-drop; r-In; r-Outμ; r-lam; r-lamω; r-lamωᶜ; r-unf; r-dup; r-copy; r-case₁; r-case₂; r-app; r-lift; r-ev; r-evωᶜ; r-evω; r-nout;
+  Move; mv-ρ; mv-ρ⁻; mv-λ; mv-λ⁻; mv-α; mv-α⁻; mv-swap; mv-dist₁; mv-dist₂; mv-clo)
 open import Once.LinCore.VLower fmt bw using (Nm; Ren; ren; code; renP)
 import Once.LinCore.VNames
 open import Once.LinCore.VCode fmt using (module Step)
@@ -49,6 +51,7 @@ module PR {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → 
           (ldConst : ∀ {b} → Lit b → AbstractInstr) where
   open Rel {FS} U wordOf using (W; VW; vone; vpair; vinl; vinr; vct; vw-len)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (gets)
+  open In U using (PrimIn)
   open Once.LinCore.VNames.N fmt ans bw {FS} ldConst using (Below; gets-take; gets-drop; gets-++⁺)
   open Once.LinCore.VNames.V fmt ans bw {FS} U wordOf ldConst using (ValN; valN-fst; valN-snd; valN-pair)
 
@@ -191,3 +194,39 @@ module PR {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → 
   -- a drop: no names
   drop-ren : ∀ {rd e} → ValN rd e [] mone
   drop-ren = [] , refl , vone
+
+  ----------------------------------------------------------------------
+  -- 4. ★ A RUN OF A RENAMING PRIM: by its run (a move, a drop, or one with
+  -- temporaries woven in); a prim with code has no renaming, and a term that
+  -- is no prim no lowering evidence
+  ----------------------------------------------------------------------
+
+  ren-vals : ∀ {Γ} {ds : Defs Γ} {A B} {g : Tm Γ One A B} {v : MV A} {w : MV B} {n n′ t rd e c}
+           → Run ds g mone v n (gives w n′) t → PrimIn ds g → ∀ a {rn} → renP g a ≡ ren rn
+           → ValN rd e a v → Below c a → ValN rd e rn w × Below c rn × n′ ≡ n
+  ren-vals (r-move mv) pi a eq p b = move-ren a mv eq p , move-below a mv eq b , refl
+  ren-vals {rd = rd} {e} r-drop pi a refl p b = drop-ren {rd} {e} , [] , refl
+  ren-vals (r-tmp R _ _) pi a eq p b = ren-vals R pi a eq p b
+  ren-vals r-In        pi a () p b
+  ren-vals r-Outμ      pi a () p b
+  ren-vals r-lam       pi a () p b
+  ren-vals r-lamω      pi a () p b
+  ren-vals r-lamωᶜ     pi a () p b
+  ren-vals r-unf       pi a () p b
+  ren-vals (r-op _)    pi a () p b
+  ren-vals r-dup              () a eq p b
+  ren-vals r-copy             () a eq p b
+  ren-vals (r-∘ _ _)          () a eq p b
+  ren-vals (r-⊗ _ _)          () a eq p b
+  ren-vals (r-case₁ _)        () a eq p b
+  ren-vals (r-case₂ _)        () a eq p b
+  ren-vals (r-app _ _)        () a eq p b
+  ren-vals (r-cata _ _ _)     () a eq p b
+  ren-vals (r-cata-reuse _ _) () a eq p b
+  ren-vals (r-lend _)         () a eq p b
+  ren-vals (r-lift _)         () a eq p b
+  ren-vals (r-ev _)           () a eq p b
+  ren-vals (r-evωᶜ _)         () a eq p b
+  ren-vals (r-evω _)          () a eq p b
+  ren-vals (r-nout _)         () a eq p b
+  ren-vals (r-iter _ _)       () a eq p b
