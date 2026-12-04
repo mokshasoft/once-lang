@@ -27082,3 +27082,11 @@ instructions when the end runs, and then the start ran (`e-back`); `straight-fla
 flat run is the load, `nz-flat` (`out-nz` as `do-nz`, one step, or none from a halted state; `nz-slots`, `nz-pc`), then
 `put d` — `joint-vnz` ends at `NzStep.vnzF`; `NzStep.nz-ns`/`nz-hns` (`sv-nz` gives a tag; no heap written). Every
 straight-line VCode instruction but `vmov` and `vop` is now in the joint.
+
+**D559 (2026-12-04, unattended under keep-going): R4 (g) — `vmov` in the joint.**
+`EmitJoint.DefFacts` takes `Sp : ℕ → Set`, the names live after the step (but `d`) the colouring need not keep off
+`d`'s colour; `step-core` takes the separation and the rest's apartness as an argument (`def-ds` from `def-sep` for a
+definition, `Sp = ⊤`; `move-sep` for a move, `Sp n = n ≢ s`) — `g-copy` is gone from `DefFacts`. `joint-vmov`:
+`mov-all` (the move's code: nothing when the locations agree, a register move, a store, or `into d` of the source's
+slot), `MovStep.vmov-step` (never stops), the copied word `NS` as the source's, memory unchanged so `HeapNS` kept.
+Every straight-line VCode instruction but `vop` is now in the joint.

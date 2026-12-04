@@ -22,6 +22,7 @@ open import Data.List using (List; []; _∷_; _++_; length)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
@@ -197,7 +198,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
   open InFun owner B fb col using (insC; codeC)
   open Def {FlatState} {StoredValue FS} rdC col using (NamesAt)
   open Walk LI Pm using (walk)
-  open OnWalk LI Pm col using (def-live; def-sep)
+  open OnWalk LI Pm col using (def-live; def-sep; move-sep)
   open Defd LI Pm using (codeD)
   open P ldConst k B col using (FitsC)
   open Stopped ldConst using (Stop)
@@ -278,15 +279,15 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
     ; e-pc = λ h → trans (Flat.e-pc G h) (trans (cong (_+ n₂) (Flat.e-pc F (Flat.e-back G h))) (+-assoc (fpc fs₁) n₁ n₂))
     ; e-back = λ h → Flat.e-back F (Flat.e-back G h) }
 
-  -- ★ the VCode side of a step defining one name (not a move), against any flat end state
-  record DefFacts (i : VIns ℕ) (d : ℕ) (e : Env) (m : Mem) (fs fs′ : FlatState) : Set where
+  -- ★ the VCode side of a step defining one name, against any flat end state; `Sp` the names live after
+  -- it (but `d`) that the colouring need not keep off `d`'s colour (none; a move's source, D559)
+  record DefFacts (i : VIns ℕ) (d : ℕ) (Sp : ℕ → Set) (e : Env) (m : Mem) (fs fs′ : FlatState) : Set where
     field
       g-def  : defI i ≡ d ∷ []
-      g-copy : copyOf i ≡ []
       g-step : ∀ {Lin out : List ℕ} → (∀ n w → e n ≡ just w → NS w) → (∀ n → memN n (useI i) ≡ true → memN n Lin ≡ true)
              → NamesAt e fs Lin
              → (∀ n → memN n out ≡ true → n ≢ d → memN n Lin ≡ true)
-             → (∀ n → memN n out ≡ true → n ≢ d → col n ≢ col d)
+             → (∀ n → memN n out ≡ true → n ≢ d → Sp n → col n ≢ col d)
              → (MemRel B (proj₂ (stepI i e m)) fs′ × NamesAt (proj₁ (stepI i e m)) fs′ out × LocState.halted (floc fs′) ≡ false)
                ⊎ Stop (proj₂ (stepI i e m)) fs′
       g-env  : ∀ n → n ≢ d → proj₁ (stepI i e m) n ≡ e n
@@ -296,19 +297,19 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       g-hns  : (∀ n w → e n ≡ just w → NS w) → HeapNS (Mem.loc m) → HeapNS (Mem.loc (proj₂ (stepI i e m)))
 
   -- ★★ THE DEFINING STEP: the VCode step against a flat run of the instruction's code
-  step-core : ∀ (i : VIns ℕ) d c frm bl e m st fs fs′ → Run (vstate frm bl (i ⨾ c) e m st) fs
-            → (At image (fpc fs) (insC i) → Flat fs fs′ (length (insC i))) → DefFacts i d e m fs fs′
+  step-core : ∀ (i : VIns ℕ) d {Sp : ℕ → Set} c frm bl e m st fs fs′ → Run (vstate frm bl (i ⨾ c) e m st) fs
+            → (At image (fpc fs) (insC i) → Flat fs fs′ (length (insC i))) → DefFacts i d Sp e m fs fs′
+            → (∀ n → memN n (proj₁ (walk c)) ≡ true → n ≢ d → Sp n → col n ≢ col d) × apart col (proj₂ (walk c)) ≡ true
             → stepS VP (vstate frm bl (i ⨾ c) e m st) ≡ vstate frm bl c (proj₁ (stepI i e m)) (proj₂ (stepI i e m)) st
             → Σ ℕ λ M → Σ (FlatSteps image M fs fs′) λ ch
               → chain-ctrls ch ≡ 0 × Ends (stepS VP (vstate frm bl (i ⨾ c) e m st)) fs′
-  step-core i d c frm bl e m st fs fs′ Rn FL F step-eq =
+  step-core i d c frm bl e m st fs fs′ Rn FL F ds step-eq =
     Flat.e-M Fl , Flat.e-chain Fl , Flat.e-ctrl Fl , subst (λ σ → Ends σ fs′) (sym step-eq) (fin post)
     where
       open DefFacts F
       r = stepI i e m
       rest = proj₁ (codeC ps (Run.lab Rn) c)
       Fl = FL (At-++ˡ image (fpc fs) (insC i) rest (Run.at Rn))
-      ds = def-sep i c d g-def g-copy (Run.apartC Rn)
       uses : ∀ n → memN n (useI i) ≡ true → memN n (proj₁ (walk (i ⨾ c))) ≡ true
       uses n mn = mem-unionˡ n (useI i) (minusN (proj₁ (walk c)) (defI i)) mn
       Kept = MemRel B (proj₂ r) fs′ × NamesAt (proj₁ r) fs′ (proj₁ (walk c)) × LocState.halted (floc fs′) ≡ false
@@ -348,17 +349,26 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       fin (inj₁ p) = inj₁ (run′ p)
       fin (inj₂ q) = inj₂ q
 
+  -- a definition's separation, with nothing exempt
+  def-ds : ∀ (i : VIns ℕ) c d → defI i ≡ d ∷ [] → copyOf i ≡ [] → apart col (proj₂ (walk (i ⨾ c))) ≡ true
+         → (∀ n → memN n (proj₁ (walk c)) ≡ true → n ≢ d → ⊤ → col n ≢ col d) × apart col (proj₂ (walk c)) ≡ true
+  def-ds i c d eq cp a = (λ n mn ne _ → proj₁ ds n mn ne) , proj₂ ds
+    where
+      ds = def-sep i c d eq cp a
+
   -- ★★ THE STRAIGHT STEP: the defining step over the straight run of the instruction's code
   straight : ∀ (i : VIns ℕ) d c frm bl e m st fs → Run (vstate frm bl (i ⨾ c) e m st) fs → InsFacts i d e m fs
            → stepS VP (vstate frm bl (i ⨾ c) e m st) ≡ vstate frm bl c (proj₁ (stepI i e m)) (proj₂ (stepI i e m)) st
            → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (insC i) fs)) λ ch
              → chain-ctrls ch ≡ 0 × Ends (stepS VP (vstate frm bl (i ⨾ c) e m st)) (runS (insC i) fs)
   straight i d c frm bl e m st fs Rn F step-eq =
-    step-core i d c frm bl e m st fs (runS (insC i) fs) Rn (λ a → straight-flat (insC i) fs (λ _ → a) f-str f-keep) G step-eq
+    step-core i d c frm bl e m st fs (runS (insC i) fs) Rn (λ a → straight-flat (insC i) fs (λ _ → a) f-str f-keep) G
+      (def-ds i c d f-def f-copy (Run.apartC Rn)) step-eq
     where
       open InsFacts F
-      G : DefFacts i d e m fs (runS (insC i) fs)
-      G = record { g-def = f-def ; g-copy = f-copy ; g-step = λ {Lin} {out} → f-step {Lin} {out} ; g-env = f-env ; g-dn = f-dn ; g-ns = f-ns ; g-hns = f-hns }
+      G : DefFacts i d (λ _ → ⊤) e m fs (runS (insC i) fs)
+      G = record { g-def = f-def ; g-step = λ {Lin} {out} nsE us nm live sep → f-step {Lin} {out} nsE us nm live (λ n mn ne → sep n mn ne tt)
+                 ; g-env = f-env ; g-dn = f-dn ; g-ns = f-ns ; g-hns = f-hns }
 
   ----------------------------------------------------------------------
   -- ★ the instances: their code's instructions, the step equation, the facts
@@ -755,7 +765,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
             → Σ ℕ λ M → Σ (FlatSteps image M fs (vnzF d s fs)) λ ch
               → chain-ctrls ch ≡ 0 × Ends (stepS VP (vstate frm bl (vnz d s ⨾ c) e m st)) (vnzF d s fs)
   joint-vnz d s c frm bl e m st fs {x} es Rn =
-    step-core (vnz d s) d c frm bl e m st fs (vnzF d s fs) Rn FL facts (step-eq refl (vm-runs Rn))
+    step-core (vnz d s) d c frm bl e m st fs (vnzF d s fs) Rn FL facts (def-ds (vnz d s) c d refl refl (Run.apartC Rn)) (step-eq refl (vm-runs Rn))
     where
       w = outOf (nzRun x m)
       st-eq : stepI (vnz d s) e m ≡ (set e d w , nzRun x m)
@@ -790,14 +800,59 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
                  (λ h → subst (λ p → At image p P) (sym (trans (Flat.e-pc F₁₂ h) (sym (+-assoc (fpc fs) 1 1)))) a₂)
                  (put-all d (st-load (s-reg Output) (Gp (col d))) (st-store Output (p-slot (suc (B + col d)))))
                  (put-all d (kp-load (s-reg Output) (Gp (col d))) (kp-store Output (p-slot (suc (B + col d)))))
-      facts : DefFacts (vnz d s) d e m fs (vnzF d s fs)
+      facts : DefFacts (vnz d s) d (λ _ → ⊤) e m fs (vnzF d s fs)
       facts = record
         { g-def  = refl
-        ; g-copy = refl
         ; g-step = λ {Lin} {out} nsE us nm live sep →
                      vnz-step d s e m fs {Lin} {out} {x} es (us s (self-mem s)) (Run.rel Rn) (Run.runs Rn)
-                       (fits fs (Run.slots Rn) d) (fits fs (Run.slots Rn) s) nm live sep
+                       (fits fs (Run.slots Rn) d) (fits fs (Run.slots Rn) s) nm live (λ n mn ne → sep n mn ne tt)
         ; g-env  = λ n ne → trans (cong (λ r → proj₁ r n) st-eq) (set-other e d w n ne)
         ; g-dn   = w , trans (cong (λ r → proj₁ r d) st-eq) (set-same e d w)
         ; g-ns   = λ nsE H hv → nz-ns x m (subst (λ r → LocState.halted (Mem.loc (proj₂ r)) ≡ false) st-eq hv)
         ; g-hns  = λ nsE H → subst (λ r → HeapNS (Mem.loc (proj₂ r))) (sym st-eq) (nz-hns x m H) }
+
+  ----------------------------------------------------------------------
+  -- ★★ D559: `vmov d s` — a copy; the source alone may share `d`'s colour
+  ----------------------------------------------------------------------
+
+  open import Once.LinCore.EmitMov fmt {FS} using (module MovStep)
+  open MovStep ldConst k B owner fb col using (vmov-step)
+  open import Once.LinCore.VCode fmt using (vmov)
+  open InFun owner B fb col using (locN; inReg; gp; sl)
+
+  -- the move's code: nothing, a register move, a store, or `into d` of the source's slot
+  mov-all : ∀ {Q : AbstractInstr → Set} d s → (∀ src r → Q (instr-load src r)) → (∀ r p → Q (instr-store r p)) → All Q (insC (vmov d s))
+  mov-all {Q} d s ql qs = go₀ (locN s Data.Nat.≡ᵇ locN d)
+    where
+      go₂ : ∀ b → All Q (if b then instr-load (s-reg (gp s)) (gp d) ∷ [] else instr-store (gp s) (p-slot (sl d)) ∷ [])
+      go₂ true  = ql _ _ ∷ []
+      go₂ false = qs _ _ ∷ []
+      go₁ : ∀ b → All Q (if b then (if inReg d then instr-load (s-reg (gp s)) (gp d) ∷ [] else instr-store (gp s) (p-slot (sl d)) ∷ [])
+                         else into d (s-word (p-slot (sl s))))
+      go₁ true  = go₂ (inReg d)
+      go₁ false = into-all d (s-word (p-slot (sl s))) (ql _ _) (ql _ _) (qs _ _)
+      go₀ : ∀ b → All Q (if b then [] else (if inReg s then (if inReg d then instr-load (s-reg (gp s)) (gp d) ∷ [] else instr-store (gp s) (p-slot (sl d)) ∷ [])
+                                            else into d (s-word (p-slot (sl s)))))
+      go₀ true  = []
+      go₀ false = go₁ (inReg s)
+
+  joint-vmov : ∀ d s c frm bl e m st fs {x} → e s ≡ just x → Run (vstate frm bl (vmov d s ⨾ c) e m st) fs
+             → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (insC (vmov d s)) fs)) λ ch
+               → chain-ctrls ch ≡ 0 × Ends (stepS VP (vstate frm bl (vmov d s ⨾ c) e m st)) (runS (insC (vmov d s)) fs)
+  joint-vmov d s c frm bl e m st fs {x} es Rn =
+    step-core (vmov d s) d c frm bl e m st fs (runS (insC (vmov d s)) fs) Rn
+      (λ a → straight-flat (insC (vmov d s)) fs (λ _ → a) (mov-all {Straight} d s st-load st-store) (mov-all {Keeps} d s kp-load kp-store))
+      facts (move-sep c d s (Run.apartC Rn)) (step-eq refl (vm-runs Rn))
+    where
+      st-eq : stepI (vmov d s) e m ≡ (set e d x , m)
+      st-eq = cong (Data.Maybe.maybe′ (λ y → set e d y , m) (e , faultM m)) es
+      facts : DefFacts (vmov d s) d (λ n → n ≢ s) e m fs (runS (insC (vmov d s)) fs)
+      facts = record
+        { g-def  = refl
+        ; g-step = λ {Lin} {out} nsE us nm live sep →
+                     inj₁ (vmov-step d s e m fs {Lin} {out} {x} es (us s (self-mem s)) (Run.rel Rn) (Run.runs Rn)
+                             (fits fs (Run.slots Rn) d) (fits fs (Run.slots Rn) s) nm live sep)
+        ; g-env  = λ n ne → trans (cong (λ r → proj₁ r n) st-eq) (set-other e d x n ne)
+        ; g-dn   = x , trans (cong (λ r → proj₁ r d) st-eq) (set-same e d x)
+        ; g-ns   = λ nsE H hv → nsE s x es
+        ; g-hns  = λ nsE H → subst (λ r → HeapNS (Mem.loc (proj₂ r))) (sym st-eq) H }
