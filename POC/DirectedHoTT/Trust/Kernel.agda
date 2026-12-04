@@ -87,6 +87,7 @@ import DirectedHoTT.Spec.BindRed
 import DirectedHoTT.Spec.Grade
 import DirectedHoTT.Spec.Reduction
 import DirectedHoTT.Spec.Rule
+import DirectedHoTT.Spec.Rules
 import DirectedHoTT.Spec.Scope
 import DirectedHoTT.Spec.SigExtend
 import DirectedHoTT.Spec.SigWf
@@ -94,5 +95,6 @@ import DirectedHoTT.Spec.Signature
 import DirectedHoTT.Spec.Syntax
 import DirectedHoTT.Spec.Typing
 import DirectedHoTT.Spec.TypingA
+import DirectedHoTT.Spec.TypingR
 import DirectedHoTT.Spec.Usage
 import DirectedHoTT.Spec.Variance

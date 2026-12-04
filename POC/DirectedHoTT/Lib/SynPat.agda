@@ -158,11 +158,7 @@ module Pat {sg : Sig n} (ok : SigOK n sg)
         dI : Ξ ⊢ ielim (SD sg) i (FIBM q) a ∷ iinst i a FM
         dI = ⊢ielim {Ξ} {SI n} {SD sg} {FM} {FIBM q} {i} {a} ⊢SI (⊢SD ok) ⊢FM (⊢PATM dq rok) (⊢ix lt dj) (⊢SK→IMu {sg = sg} {s = s₀} {d = j} da)
         eI : iinst i a FM ≡ Π (El (Cat i)) (Desc J)
-        eI = trans {x = iinst i a FM} {y = subTy (single a ∘ₛ extS (single i)) FM} {z = Π (El (Cat i)) (Desc J)}
-                   (subTy-subTy {τ = single a} {σ = extS (single i)} FM)
-                   (trans (FM-sub (single a ∘ₛ extS (single i)))
-                          (cong (λ z → Π (El (Cat z)) (Desc J)) {x = subTm (single a) (renTm vs i)} {y = i}
-                                (wk-cancel-tm a i)))
+        eI = FM-sub (single2 i a)
 
     -- reduction in the scrutinee and in the convoy
     CASE-⟶ᵃ : {q j a a' c : RTm Δ} → a ⟶* a' → CASE q j a c ⟶* CASE q j a' c

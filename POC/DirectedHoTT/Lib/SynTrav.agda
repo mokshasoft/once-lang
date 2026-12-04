@@ -361,7 +361,7 @@ module Trav {sg : Sig n} (ok : SigOK n sg) (κ : Kit n sg) where
          Γ ⊢ f ∷ iinst J t TM → Γ ⊢ e ∷ El ⌜Nat⌝ → Γ ⊢ v ∷ Env (snd J) e →
          Γ ⊢ app (app f e) v ∷ IMu (SI n) (SD sg) (pair (fst J) e)
   ⊢TM· {J = J} {t} {f} {e} {v} df de dv =
-    ⊢-cast eqR (⊢app (⊢app df de) (⊢-cast (sym eqA) dv))
+    ⊢-cast eqR (⊢app (⊢app (⊢-cast (iinst-two J t TM) df) de) (⊢-cast (sym eqA) dv))
     where
       eqA : subTy (single e) (subTy (extS (single t)) (subTy (extS (extS (single J))) (Env (snd (var (vs (vs vz)))) (var vz))))
             ≡ Env (snd J) e

@@ -566,3 +566,67 @@ same data the Knot's rows (§6.4 d1–d4) are generated from.
 
 Judged first by how the rules, the use sites and the theorems read (§6.3),
 then by time.
+
+### 7.1 Stage A results (2026-12-03)
+
+- **Contexts are shared.** `Spec/BindCtx` defines the induction-recursive
+  `Ctx`, `⌊_⌋` and `_∋_∷_` over ANY signature, and `Spec/Base`
+  instantiates it at `KBSig` under the same names. A premise sits under 0,
+  1 or 2 context entries, each its own `Prems` constructor (`∷ᵖ⁰` `∷ᵖ¹`
+  `∷ᵖ²`), so every premise context is written out and erases
+  definitionally: there is no transport.
+- **A2: `Spec/Rules`.** All 50 rules are data and read as inference rules.
+  For example:
+
+      rules `natrec _ = ruleΛ (ty¹ ∷ []) λ z s n M →
+                          ◇ ▸ Nat ⊢ty M 𝑣₀
+                        ∷ ◇ ⊢ z ∶ M nzero
+                        ∷ ◇ ▸ Nat ▸ M 𝑣₀ ⊢ s 𝑣₁ 𝑣₀ ∶ M (nsuc 𝑣₁)
+                        ∷ ◇ ⊢ n ∶ Nat
+                        ∷ [] ⟹ M n
+
+  - `tr` has two rules, `tr-U` and `tr-Hom`. Each pins the motive by an
+    equation, `d 𝑣₀ ≐¹ ⌜Hom⌝ (c 𝑣₀) (a 𝑣₀) 𝑣₀`.
+  - Side conditions are named: `no-Nat`, `vz-free` and `flat`.
+  - `ref` has no rule (`RIx `ref` is empty). It is `Prim`, a primitive
+    rule parameter of the judgment, because its classifier comes from the
+    definition signature.
+  - The former names are generated from `Spec/Syntax`'s synonyms.
+  - The file checks in 1 s of CPU.
+- **A3, THE GATE PASSES: `Spec/TypingR`.** Every `Spec/Typing`
+  constructor, at its exact type (copied), is `⊢node θ premises refl`. The
+  module checks in 6 s.
+- **Two reading choices made it hold.** Both are principled; neither is a
+  workaround. Each was settled by what the existing proofs needed.
+  1. **Weakening is read as RENAMING, in the kernel's two forms.**
+     - A metavariable with no binders of its own, used under `k` more
+       binders, is weakened ONE BINDER AT A TIME (`wkⁿ k`: `renTm vs
+       (renTm vs D)`). That is exactly what context extension, `⊢wk` and
+       `there` build.
+     - Under its own binders it reads as `ren (extRʲ (wkN k))`
+       (`mvw¹`/`mvw²`, `wk2M`'s form).
+     - Other variable-argument shapes are substitutions.
+     - The constructors are separate (`mvw⁰` `mvw¹` `mvw²`). A computed
+       index `k ⊕ j` made matching on `Ex` stuck (S9c's lesson again).
+     - ★ **Measured, and rejected:** reading every weakening as ONE renaming
+       (`wk²` in `MethTy`). It is uniform, but every derivation of the
+       weakened `D` is built by two `⊢wk`s, so `Metatheory/Premises` alone
+       needed three new transports for one changed position. ("Build,
+       don't transport.")
+     - ★ **Also rejected:** a `consR` reading of variable arguments. It is
+       pointwise equal to `extR (extR …)` but not definitionally, so every
+       naturality proof about `wk2M` broke.
+  2. **The Spec states its substitutions as the rules read them.**
+     - `single`, `single2`, `nrs`, `pairS`, `fsucS` and `methS` are
+       `consS …` forms; on every variable they compute what their old
+       clauses did.
+     - `iinst j t M` is ONE substitution, `subTy (single2 j t) M`. It was
+       `single t` after `extS (single j)`. `Spec/Base.iinst-two` relates
+       the two forms.
+     - Several proofs got SHORTER: `iinst-mono`/`-monoˢ` are now one
+       pointwise reduction each; `meth-inst`, NbE's `renᵀ`/`agreeᵀ` cases
+       for `tinst₂`, and `Injectivity`'s `DIh-ρ` cases lose a step. Only
+       `iinst-wf` (TySub), which builds the two substitutions one at a
+       time, takes a cast.
+     - The NbE readback of a stuck two-slot instantiation is `iinst` too
+       (the core mirrors the Spec's normal form).

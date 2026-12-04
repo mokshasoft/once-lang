@@ -107,8 +107,7 @@ module _ (A : Alg) where
   IhN-K σ tι       D p = refl
   IhN-K σ (tσ S T) D p = IhN-K (σ ,ₛ fst p) T D (snd p)
   IhN-K σ (tρ j T) D p =
-    cong₂ Σ' (trans (cong (subTy (single (fst p))) (K-sub (extS (single (subTm σ j)))))
-                    (K-sub (single (fst p))))
+    cong₂ Σ' (K-sub (single2 (subTm σ j) (fst p)))
              (trans (cong (λ M → IhN (vs ᵣ∘ₛ σ) T (renTm vs D) M (snd (renTm vs p)))
                           (K-ren (extR (extR vs))))
                     (IhN-K (vs ᵣ∘ₛ σ) T (renTm vs D) (snd (renTm vs p))))

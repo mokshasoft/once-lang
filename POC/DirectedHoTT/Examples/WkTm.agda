@@ -111,8 +111,7 @@ wkTmTm n t = ielim TmD n (methₗ WkMs) t
 ⊢wkTmTm : {Γ : Ctx} {n t : RTm ⌊ Γ ⌋} →
           Γ ⊢ n ∷ El ⌜Nat⌝ → Γ ⊢ t ∷ Tm n → Γ ⊢ wkTmTm n t ∷ Tm (nsuc n)
 ⊢wkTmTm {n = n} dn dt =
-  ⊢-cast (cong (λ z → Tm (nsuc z)) (wk-single n))
-    (⊢ielim ⊢⌜Nat⌝ ⊢TmD ⊢wkTmMot (⊢methₗ ⊢⌜Nat⌝ (allD (⊢wk ⊢⌜Nat⌝) TmOK) ⊢wkTmMot perWk) dn dt)
+  ⊢ielim ⊢⌜Nat⌝ ⊢TmD ⊢wkTmMot (⊢methₗ ⊢⌜Nat⌝ (allD (⊢wk ⊢⌜Nat⌝) TmOK) ⊢wkTmMot perWk) dn dt
 
 ------------------------------------------------------------------------
 -- 4. ★★ …AND IT COMPUTES, through the binder AND into `Fin`:

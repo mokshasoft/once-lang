@@ -37,7 +37,7 @@ open import DirectedHoTT.Spec.Reduction 𝒮
 open import DirectedHoTT.Metatheory.TySub.Red 𝒮 using ( wk-cancel; wk-cancel-tm; ⟶ᵀ-ren )
 open import DirectedHoTT.Metatheory.RedCong 𝒮 using ( red→≅ᵀ )
 open import DirectedHoTT.Metatheory.Fundamental.Syntactic 𝒮 using ( ⟨_⟩ᵣ; subTm-var )
-open import DirectedHoTT.Metatheory.Confluence 𝒮 using ( single-⟹; ⟶→⟹ )
+open import DirectedHoTT.Metatheory.Confluence 𝒮 using ( single-⟹; single2-⟹; ⟹-refl; ⟶→⟹ )
 open import DirectedHoTT.Metatheory.Injectivity 𝒮 using ( ⟹ᵀ-sub; ⟹ᵀ-refl; ⟹ᵀ→⟶ᵀ* )
 open import DirectedHoTT.Algorithm.ConvCong 𝒮 using ( ≅app )
 open import DirectedHoTT.Algorithm.NbE tbl
@@ -122,6 +122,13 @@ sub1≅ᵀ Y (cred r)   = red→≅ᵀ (⟹ᵀ→⟶ᵀ* (⟹ᵀ-sub (single-⟹
 sub1≅ᵀ Y crfl       = crflᵀ
 sub1≅ᵀ Y (csym c)   = csymᵀ (sub1≅ᵀ Y c)
 sub1≅ᵀ Y (ctrn c d) = ctrnᵀ (sub1≅ᵀ Y c) (sub1≅ᵀ Y d)
+
+-- … and in the scrutinee slot of a two-slot instantiation (`iinst`)
+sub2≅ᵀ : (J : RTm Δ) (Y : RTy ((Δ ∙) ∙)) {X X' : RTm Δ} → X ≅ X' → iinst J X Y ≅ᵀ iinst J X' Y
+sub2≅ᵀ J Y (cred r)   = red→≅ᵀ (⟹ᵀ→⟶ᵀ* (⟹ᵀ-sub (single2-⟹ (⟹-refl J) (⟶→⟹ r)) (⟹ᵀ-refl Y)))
+sub2≅ᵀ J Y crfl       = crflᵀ
+sub2≅ᵀ J Y (csym c)   = csymᵀ (sub2≅ᵀ J Y c)
+sub2≅ᵀ J Y (ctrn c d) = ctrnᵀ (sub2≅ᵀ J Y c) (sub2≅ᵀ J Y d)
 
 ------------------------------------------------------------------------
 -- 2. Scope of type values, and its preservation.
@@ -316,8 +323,7 @@ agreeᵀ n (tDIh D M C p) b (sD , (sM , (sC , sp))) =
 agreeᵀ n (tFin t) b s = cong Fin (agree n t b s)
 agreeᵀ n (tinst c v) b (sc , sv) = cong₂ (λ X Y → subTy (single X) Y) (agree n v b sv) (agreeᵀᶜ n c b sc)
 agreeᵀ n (tinst₂ c j t) b (sc , (sj , st)) =
-  cong₂ (λ X Y → subTy (single X) Y) (agree n t b st)
-        (cong₂ (λ X Y → subTy (extS (single X)) Y) (agree n j b sj) (agreeᵀ² n c b sc))
+  cong₃ iinst (agree n j b sj) (agree n t b st) (agreeᵀ² n c b sc)
 
 renᵀ  : (r : Ren Δ Θ) (A : TVal) (L : Lv Δ) → renTy r (⌊ A ⌋ᵀ L) ≡ ⌊ A ⌋ᵀ (r ᴸ L)
 renᵀᶜ : (r : Ren Δ Θ) (c : TClo) (L : Lv Δ) → renTy (extR r) (⌊ c ⌋ᵀᶜ L) ≡ ⌊ c ⌋ᵀᶜ (r ᴸ L)
@@ -381,23 +387,17 @@ renᵀ r (tinst c v) L =
   pt vz     = ren⌊⌋ r v L
   pt (vs x) = refl
 renᵀ r (tinst₂ c j t) L =
-  trans (renTy-subTy Y)
-        (trans (subTy-cong pt Y)
-               (trans (sym (subTy-renTy Y))
-                      (cong (subTy (single (⌊ t ⌋ (r ᴸ L))))
-                            (trans (renTy-subTy (⌊ c ⌋ᵀ² L))
-                                   (trans (subTy-cong pt₂ (⌊ c ⌋ᵀ² L))
-                                          (trans (sym (subTy-renTy (⌊ c ⌋ᵀ² L)))
-                                                 (cong (subTy (extS (single (⌊ j ⌋ (r ᴸ L))))) (renᵀ² r c L))))))))
+  trans (renTy-subTy C)
+        (trans (subTy-cong pt C)
+               (trans (sym (subTy-renTy C))
+                      (cong (subTy (single2 (⌊ j ⌋ (r ᴸ L)) (⌊ t ⌋ (r ᴸ L)))) (renᵀ² r c L))))
   where
-  Y = subTy (extS (single (⌊ j ⌋ L))) (⌊ c ⌋ᵀ² L)
-  pt : ∀ x → (r ᵣ∘ₛ single (⌊ t ⌋ L)) x ≡ (single (⌊ t ⌋ (r ᴸ L)) ₛ∘ᵣ extR r) x
-  pt vz     = ren⌊⌋ r t L
-  pt (vs x) = refl
-  pt₂ : ∀ x → (extR r ᵣ∘ₛ extS (single (⌊ j ⌋ L))) x ≡ (extS (single (⌊ j ⌋ (r ᴸ L))) ₛ∘ᵣ extR (extR r)) x
-  pt₂ vz          = refl
-  pt₂ (vs vz)     = trans (wk-ren r (⌊ j ⌋ L)) (cong wk (ren⌊⌋ r j L))
-  pt₂ (vs (vs x)) = refl
+  C = ⌊ c ⌋ᵀ² L
+  pt : ∀ x → (r ᵣ∘ₛ single2 (⌊ j ⌋ L) (⌊ t ⌋ L)) x
+           ≡ (single2 (⌊ j ⌋ (r ᴸ L)) (⌊ t ⌋ (r ᴸ L)) ₛ∘ᵣ extR (extR r)) x
+  pt vz          = ren⌊⌋ r t L
+  pt (vs vz)     = ren⌊⌋ r j L
+  pt (vs (vs x)) = refl
 
 ------------------------------------------------------------------------
 -- 4. ★ Soundness: each type-level function, by its own views.
@@ -407,7 +407,7 @@ T-eval   : (k n : ℕ) (ρ : Env Γ) (A : RTy Γ) (L : Lv Δ) → Scᵉ n ρ →
 T-instᵀ  : (k n : ℕ) (c : TClo) (v : Val) (L : Lv Δ) → ScTᶜ n c → Sc n v →
            subTy (single (⌊ v ⌋ L)) (⌊ c ⌋ᵀᶜ L) ≅ᵀ ⌊ instᵀ k n c v ⌋ᵀ L
 T-instᵀ₂ : (k n : ℕ) (c : TClo₂) (j t : Val) (L : Lv Δ) → ScT² n c → Sc n j → Sc n t →
-           subTy (single (⌊ t ⌋ L)) (subTy (extS (single (⌊ j ⌋ L))) (⌊ c ⌋ᵀ² L)) ≅ᵀ ⌊ instᵀ₂ k n c j t ⌋ᵀ L
+           iinst (⌊ j ⌋ L) (⌊ t ⌋ L) (⌊ c ⌋ᵀ² L) ≅ᵀ ⌊ instᵀ₂ k n c j t ⌋ᵀ L
 T-tElS   : (k n : ℕ) (c : Val) (L : Lv Δ) → Sc n c → El (⌊ c ⌋ L) ≅ᵀ ⌊ tElS k n c ⌋ᵀ L
 T-tElF   : (k n : ℕ) {c : Val} (w : CodeV c) (L : Lv Δ) → Sc n c → El (⌊ c ⌋ L) ≅ᵀ ⌊ tElF k n w ⌋ᵀ L
 T-tHomS  : (k n : ℕ) (A : TVal) (a b : Val) (L : Lv Δ) → ScT n A → Sc n a → Sc n b →
@@ -478,8 +478,9 @@ T-instᵀ (suc k) n (tcloDIh D M C p) v L (sD , (sM , (sC , sp))) sv =
 
 T-instᵀ₂ zero    n c j t L sc sj st = crflᵀ
 T-instᵀ₂ (suc k) n (tclo₂ ρ M) j t L sc sj st =
-  ≡→≅ᵀ (trans (cong (subTy (single (⌊ t ⌋ L))) (subTy-subTy M))
-         (trans (subTy-subTy M) (subTy-cong pt M)))
+  ≡→≅ᵀ (trans (iinst-two (⌊ j ⌋ L) (⌊ t ⌋ L) (subTy (extS (extS σ)) M))
+         (trans (cong (subTy (single (⌊ t ⌋ L))) (subTy-subTy M))
+         (trans (subTy-subTy M) (subTy-cong pt M))))
   ⨾ᵀ T-eval k n ((ρ , j) , t) M L ((sc , sj) , st)
   where
   σ = ⌊ ρ ⌋ᵉ L
@@ -547,7 +548,7 @@ T-tDIhF (suc k) n D M (isDσ S f)  p L sD sM (sS , sf) sp =
 T-tDIhF zero    n D M (isDρ j C)  p L sD sM sC sp = crflᵀ
 T-tDIhF (suc k) n D M (isDρ j C)  p L sD sM (sj , sC) sp =
   credᵀ (DIh-ρ _ _ _ _ _)
-  ⨾ᵀ Σ≅ (sub1≅ᵀ (subTy (extS (single (⌊ j ⌋ L))) (⌊ M ⌋ᵀ² L)) (S-vFst k p L)
+  ⨾ᵀ Σ≅ (sub2≅ᵀ (⌊ j ⌋ L) (⌊ M ⌋ᵀ² L) (S-vFst k p L)
           ⨾ᵀ T-instᵀ₂ k n M j (vFst k p) L sM sj (sc-vFst k n p sp))
         crflᵀ
 T-tDIhF k       n D M (notDesc C) p L sD sM sC sp = crflᵀ
@@ -609,12 +610,12 @@ T-freshᵀ₂ k m c L sc =
   L″ = bindL (suc m) (bindL m L)
   e₀ : ⌊ vvar m ⌋ L″ ≡ var (vs vz)
   e₀ = trans (cong (λ b → pickTm b (var vz) (wk (bindL m L m))) (≠suc m)) (cong wk (bind-here m L))
-  eq : subTy (single (⌊ vvar (suc m) ⌋ L″)) (subTy (extS (single (⌊ vvar m ⌋ L″))) (⌊ c ⌋ᵀ² L″)) ≡ ⌊ c ⌋ᵀ² L
-  eq = trans (cong₂ (λ X Y → subTy (single X) (subTy (extS (single Y)) (⌊ c ⌋ᵀ² L″))) (bind-here (suc m) (bindL m L)) e₀)
+  eq : iinst (⌊ vvar m ⌋ L″) (⌊ vvar (suc m) ⌋ L″) (⌊ c ⌋ᵀ² L″) ≡ ⌊ c ⌋ᵀ² L
+  eq = trans (iinst-two (⌊ vvar m ⌋ L″) (⌊ vvar (suc m) ⌋ L″) (⌊ c ⌋ᵀ² L″)) (trans (cong₂ (λ X Y → subTy (single X) (subTy (extS (single Y)) (⌊ c ⌋ᵀ² L″))) (bind-here (suc m) (bindL m L)) e₀)
        (trans (cong (λ Z → subTy (single (var vz)) (subTy (extS (single (var (vs vz)))) Z))
                     (trans (agreeᵀ² m c (bind2-wk m L) sc)
                            (trans (sym (renᵀ² vs c (vs ᴸ L))) (cong (renTy (extR (extR vs))) (sym (renᵀ² vs c L))))))
-              (sub2-wk2ᵀ (⌊ c ⌋ᵀ² L)))
+              (sub2-wk2ᵀ (⌊ c ⌋ᵀ² L))))
 
 T-rbᵀ  : (u : Bool) (k : ℕ) (Γ : Cx) (A : TVal) → ScT (len Γ) A → ⌊ A ⌋ᵀ (lvl Γ) ≅ᵀ rbᵀ u k Γ A
 T-rbᵀᶜ : (u : Bool) (k : ℕ) (Γ : Cx) (c : TClo) → ScTᶜ (len Γ) c → ⌊ c ⌋ᵀᶜ (lvl Γ) ≅ᵀ rbᵀᶜ u k Γ c

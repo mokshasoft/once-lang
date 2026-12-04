@@ -136,8 +136,7 @@ kEval n t = ielim TmD n (methₗ KMs) t
          Γ ⊢ n ∷ El ⌜Nat⌝ → Γ ⊢ t ∷ Tm n →
          Γ ⊢ kEval n t ∷ Π (Π (Fin n) Nat) Nat
 ⊢kEval {n = n} dn dt =
-  ⊢-cast (cong (λ z → Π (Π (Fin z) Nat) Nat) (wk-single n))
-    (⊢ielim ⊢⌜Nat⌝ ⊢TmD ⊢kMot (⊢methₗ ⊢⌜Nat⌝ (allD (⊢wk ⊢⌜Nat⌝) TmOK) ⊢kMot perK) dn dt)
+  ⊢ielim ⊢⌜Nat⌝ ⊢TmD ⊢kMot (⊢methₗ ⊢⌜Nat⌝ (allD (⊢wk ⊢⌜Nat⌝) TmOK) ⊢kMot perK) dn dt
 
 ------------------------------------------------------------------------
 -- 4. ★★ …AND IT COMPUTES.  A KRIPKE motive is a `Π`, so the method's

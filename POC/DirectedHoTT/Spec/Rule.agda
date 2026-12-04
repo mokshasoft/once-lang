@@ -45,7 +45,7 @@ module DirectedHoTT.Spec.Rule
   (⟦_⟧ˢ  : (p : Side) {Γ : Cx} → Tm Σ (sideS p) (Γ ⋯ sideK p) → Set)
   where
 
-open Trav Σ public using ( T; ren; sub )
+open Trav Σ public using ( T; ren; sub; extR )
 open import DirectedHoTT.Spec.BindCtx Σ tyS public
 
 ------------------------------------------------------------------------
@@ -140,6 +140,11 @@ data MArgs (Ψ : List Meta) (k : ℕ) : ℕ → Set
 data Ex Ψ where
   lv  : ∀ {k} → Var (ε ⋯ k) → Ex Ψ (vsort Σ) k                    -- a local variable
   mvi : ∀ {s k} → Ψ ∋ᴹ mt s k → Ex Ψ s k                           -- a metavariable in its own scope
+  -- … under `k` more binders, its own 0/1/2 kept: WEAKENED (constructor
+  -- indices, so a pattern on an `Ex` never gets stuck)
+  mvw⁰ : ∀ {s} k → Ψ ∋ᴹ mt s 0 → Ex Ψ s k
+  mvw¹ : ∀ {s} k → Ψ ∋ᴹ mt s 1 → Ex Ψ s (suc k)
+  mvw² : ∀ {s} k → Ψ ∋ᴹ mt s 2 → Ex Ψ s (suc (suc k))
   mv  : ∀ {s k j} → Ψ ∋ᴹ mt s j → MArgs Ψ k j → Ex Ψ s k          -- … with its binders substituted
   node : ∀ {s k} (c : Con Σ s) → ExF Ψ k (fields Σ c) → Ex Ψ s k   -- a former
 
@@ -158,9 +163,22 @@ data MArgs Ψ k where
 ⟪_⟫ᶠ : ∀ {Ψ k fs Γ} → ExF Ψ k fs → Asg Γ Ψ → ⟦_⟧ Σ fs (Γ ⋯ k)
 msub : ∀ {Ψ k j Γ} → MArgs Ψ k j → Asg Γ Ψ → Var (Γ ⋯ j) → T (Γ ⋯ k)
 
+-- `k` single weakenings
+wkⁿ : ∀ {s Γ} k → Tm Σ s Γ → Tm Σ s (Γ ⋯ k)
+wkⁿ zero    t = t
+wkⁿ (suc k) t = ren vs (wkⁿ k t)
+
 ⟪ lv {k = k} x ⟫ θ = var (lift k x)
 ⟪ mvi m ⟫      θ = look m θ
-⟪ mv m as ⟫    θ = sub (msub as θ) (look m θ)
+-- WEAKENING, the kernel's forms (renamings, never substitutions): a
+-- metavariable with no binders of its own is weakened ONE BINDER AT A TIME
+-- (`wkⁿ`: what context extension, `⊢wk` and `there` build, so derivations
+-- need no transport, measured S10); under its own binders, by
+-- `ren (extRʲ (wkN k))` (`wk2M`'s form)
+⟪ mvw⁰ k m ⟫     θ = wkⁿ k (look m θ)
+⟪ mvw¹ k m ⟫     θ = ren (extR (wkN k)) (look m θ)
+⟪ mvw² k m ⟫     θ = ren (extR (extR (wkN k))) (look m θ)
+⟪ mv m as ⟫     θ = sub (msub as θ) (look m θ)
 ⟪ node c es ⟫    θ = node c (⟪ es ⟫ᶠ θ)
 
 ⟪ ⟨⟩ ⟫ᶠ θ = ⟨⟩
@@ -195,7 +213,7 @@ clOf {Γ = Γ} e A = subst (λ m → ClM m Γ) (sym e) A
 -- a premise's context extension: types at 0, 1, … locals
 infixl 7 _▸_
 data Tele (Ψ : List Meta) : ℕ → Set where
-  []ᵗ : Tele Ψ zero
+  ◇ : Tele Ψ zero
   _▸_ : ∀ {k} → Tele Ψ k → Ex Ψ tyS k → Tele Ψ (suc k)
 
 -- a premise: a judgment (under a context extension), an EQUATION between
@@ -235,6 +253,10 @@ apM : ∀ {Ψ s j k} → Ψ ∋ᴹ mt s j → MArgs Ψ k j → Ex Ψ s k
 apM {j = zero}          {k = zero}          p []ᵐ                             = mvi p
 apM {j = suc zero}      {k = suc zero}      p ([]ᵐ ,ᵐ lv vz)                  = mvi p
 apM {j = suc (suc zero)} {k = suc (suc zero)} p ([]ᵐ ,ᵐ lv (vs vz) ,ᵐ lv vz) = mvi p
+-- … under more binders, applied to its own (innermost, in order): weakened
+apM {j = zero}           {k = k}             p []ᵐ                             = mvw⁰ k p
+apM {j = suc zero}       {k = suc k}         p ([]ᵐ ,ᵐ lv vz)                  = mvw¹ k p
+apM {j = suc (suc zero)} {k = suc (suc k)}   p ([]ᵐ ,ᵐ lv (vs vz) ,ᵐ lv vz) = mvw² k p
 apM p as = mv p as
 
 consᵐ : ∀ {Ψ k j} → Ex Ψ (vsort Σ) k → MArgs Ψ k j → MArgs Ψ k (suc j)
@@ -279,6 +301,9 @@ module Judgment
   (_≅_ : ∀ {s Γ} → Tm Σ s Γ → Tm Σ s Γ → Set)        -- conversion (a parameter here)
   (RIx : ∀ {s} → Con Σ s → Set)                       -- a former's rules (usually ⊤)
   (rl  : ∀ {s} (c : Con Σ s) → RIx c → Rule c)
+  -- PRIMITIVE rules: those no expression states (a classifier read from
+  -- outside the syntax, e.g. a definition's declared type)
+  (Prim : (G : Ctx) (s : Sort Σ) → Tm Σ s ⌊ G ⌋ → ClM (cls s) ⌊ G ⌋ → Set)
   where
 
   -- conversion of classifiers; an unclassified sort has none
@@ -296,6 +321,7 @@ module Judgment
     -- when a use site INVERTS a derivation (S9c, measured).
     ⊢conv : ∀ {s} {G : Ctx} {t} {A B : ClM (cls s) ⌊ G ⌋}
           → J G s t A → Conv (cls s) A B → J G s t B
+    ⊢prim : ∀ {s} {G : Ctx} {t C} → Prim G s t C → J G s t C
     ⊢node : ∀ {s} {G : Ctx} {c : Con Σ s} {xs : ⟦_⟧ Σ (fields Σ c) ⌊ G ⌋} {C : ClM (cls s) ⌊ G ⌋}
             {r : RIx c} (θ : Asg ⌊ G ⌋ (metas (rl c r)))
           → Prems G (prems (rl c r)) (asgF (fields Σ c) xs ++ᵃ θ)
@@ -309,13 +335,13 @@ module Judgment
     []ᵖ   : ∀ {Ψ} {G : Ctx} {θ : Asg ⌊ G ⌋ Ψ} → Prems G [] θ
     _∷ᵖ⁰_ : ∀ {Ψ} {G : Ctx} {θ : Asg ⌊ G ⌋ Ψ} {s e c} {qs : List (Prem Ψ)}
           → J G s (⟪ e ⟫ θ) (⟪ cls s ⟫ᶜ c θ)
-          → Prems G qs θ → Prems G (prem 0 []ᵗ s e c ∷ qs) θ
+          → Prems G qs θ → Prems G (prem 0 ◇ s e c ∷ qs) θ
     _∷ᵖ¹_ : ∀ {Ψ} {G : Ctx} {θ : Asg ⌊ G ⌋ Ψ} {A s e c} {qs : List (Prem Ψ)}
           → J (G ▹ ⟪ A ⟫ θ) s (⟪ e ⟫ θ) (⟪ cls s ⟫ᶜ c θ)
-          → Prems G qs θ → Prems G (prem 1 ([]ᵗ ▸ A) s e c ∷ qs) θ
+          → Prems G qs θ → Prems G (prem 1 (◇ ▸ A) s e c ∷ qs) θ
     _∷ᵖ²_ : ∀ {Ψ} {G : Ctx} {θ : Asg ⌊ G ⌋ Ψ} {A B s e c} {qs : List (Prem Ψ)}
           → J ((G ▹ ⟪ A ⟫ θ) ▹ ⟪ B ⟫ θ) s (⟪ e ⟫ θ) (⟪ cls s ⟫ᶜ c θ)
-          → Prems G qs θ → Prems G (prem 2 ([]ᵗ ▸ A ▸ B) s e c ∷ qs) θ
+          → Prems G qs θ → Prems G (prem 2 (◇ ▸ A ▸ B) s e c ∷ qs) θ
     _∷ᵉ_ : ∀ {Ψ} {G : Ctx} {θ : Asg ⌊ G ⌋ Ψ} {s k} {e₁ e₂ : Ex Ψ s k} {qs : List (Prem Ψ)}
          → ⟪ e₁ ⟫ θ ≡ ⟪ e₂ ⟫ θ
          → Prems G qs θ → Prems G (e₁ ≐ e₂ ∷ qs) θ

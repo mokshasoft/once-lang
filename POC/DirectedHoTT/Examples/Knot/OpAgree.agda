@@ -111,16 +111,6 @@ inst-single2 i t s = trans (subTm-subTm s) (subTm-cong pt s)
     pt (vs (vs x)) = refl
 
 private
-  -- a motive's two binders instantiated one at a time ARE `single2`
-  iinst-single2 : (i t : RTm Γ) (M : RTy ((Γ ∙) ∙)) → iinst i t M ≡ subTy (single2 i t) M
-  iinst-single2 i t M = trans (subTy-subTy M) (subTy-cong pt M)
-    where
-      pt : (x : Var (_ ∙ ∙)) → (single t ∘ₛ extS (single i)) x ≡ single2 i t x
-      pt vz          = refl
-      pt (vs vz)     = wk-cancel-tm t i
-      pt (vs (vs x)) = refl
-
-
   -- two lifts of a renaming, as a substitution
   lift2-ren : (ρ : Ren Γ Δ) (M : RTy ((Γ ∙) ∙)) → subTy (extS (extS ⟨ ρ ⟩ᵣ)) M ≡ renTy (extR (extR ρ)) M
   lift2-ren ρ M = trans (subTy-cong pt M) (subTy-var (extR (extR ρ)) M)
@@ -209,7 +199,7 @@ opaque
 
   -- the motive instantiated at an index and a scrutinee
   iinst-agree : (i t : RTm Γ) (M : RTy ((Γ ∙) ∙)) → iinstK (dep Γ) (quoteTm i {Θ}) (quoteTm t) (quoteTy M) ⟶* quoteTy (iinst i t M)
-  iinst-agree i t M = ⟶≡ (cong (λ X → quoteTy X) (sym (iinst-single2 i t M))) (sub-agree-ty M repS-inst)
+  iinst-agree i t M = sub-agree-ty M repS-inst
 
   -- …and a term's two binders at once (natrec-suc, psplit-β)
   inst-agree : (i t : RTm Γ) (s : RTm ((Γ ∙) ∙)) →

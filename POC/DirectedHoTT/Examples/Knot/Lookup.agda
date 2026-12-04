@@ -426,10 +426,7 @@ module _ {Θ : Ctx} where
     dI : Ξ ⊢ ielim CtxD d0 gM g0 ∷ iinst d0 g0 GM
     dI = ⊢ielim {Ξ} {⌜Nat⌝} {CtxD} {GM} {gM} {d0} {g0} ⊢⌜Nat⌝ ⊢CtxD ⊢GM ⊢gM dd0 dg0
     eG : iinst d0 g0 GM ≡ GB d0
-    eG = trans {x = iinst d0 g0 GM} {y = subTy (single g0 ∘ₛ extS (single d0)) GM} {z = GB d0}
-               (subTy-subTy {τ = single g0} {σ = extS (single d0)} GM)
-               (trans (GM-sub (single g0 ∘ₛ extS (single d0)))
-                      (cong GB {x = subTm (single g0) (renTm vs d0)} {y = d0} (wk-cancel-tm g0 d0)))
+    eG = GM-sub (single2 d0 g0)
     bodyD : Ξ ⊢ app (app (ielim CtxD d0 gM g0) x0) a0 ∷ Desc I∋
     bodyD = ⊢GBapp {Ξ} {d0} (⊢-cast {Ξ} {ielim CtxD d0 gM g0} {iinst d0 g0 GM} {GB d0} eG dI) dx0 da0
 

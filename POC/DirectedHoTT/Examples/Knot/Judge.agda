@@ -155,11 +155,7 @@ module _ {Γ : Ctx} {q : RTm ⌊ Γ ⌋} (dq : Γ ⊢ q ∷ El ⌜TSig⌝) where
     dI : Ξ ⊢ ielim KD i0 M t0 ∷ iinst i0 t0 FM
     dI = ⊢ielim {Ξ} {SI 2} {KD} {FM} {M} {i0} {t0} ⊢KI ⊢KD ⊢FM (⊢FIBMₒ (wkT dq)) di0 dt0
     eI : iinst i0 t0 FM ≡ Π (El (CTat i0)) (Desc JT)
-    eI = trans {x = iinst i0 t0 FM} {y = subTy (single t0 ∘ₛ extS (single i0)) FM} {z = Π (El (CTat i0)) (Desc JT)}
-               (subTy-subTy {τ = single t0} {σ = extS (single i0)} FM)
-               (trans (FM-sub (single t0 ∘ₛ extS (single i0)))
-                      (cong (λ z → Π (El (CTat z)) (Desc JT)) {x = subTm (single t0) (renTm vs i0)} {y = i0}
-                            (wk-cancel-tm t0 i0)))
+    eI = FM-sub (single2 i0 t0)
     bodyD : Ξ ⊢ app (ielim KD i0 M t0) c0 ∷ Desc (renTm vs JT)
     bodyD = ⊢-cast {Ξ} {app (ielim KD i0 M t0) c0} {subTy (single c0) (Desc JT)} {Desc (renTm vs JT)}
                    (trans (cong Desc (JT-sub (single c0))) (cong Desc (sym (JT-ren vs))))

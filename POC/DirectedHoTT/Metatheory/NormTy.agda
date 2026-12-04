@@ -530,7 +530,8 @@ module _ {Θ : Ctx} {I D : RTm ⌊ Θ ⌋} {M : RTy ((⌊ Θ ⌋ ∙) ∙)}
       eqF : subTy (⟨ ρ ⟩ᵣ ∘ₛ (single (fst p) ∘ₛ extS (single j))) M ≡ renTy ρ (iinst j (fst p) M)
       eqF = trans (sym (subTy-subTy {τ = ⟨ ρ ⟩ᵣ} {σ = single (fst p) ∘ₛ extS (single j)} M))
                   (trans (cong (subTy ⟨ ρ ⟩ᵣ)
-                               (sym (subTy-subTy {τ = single (fst p)} {σ = extS (single j)} M)))
+                               (trans (sym (subTy-subTy {τ = single (fst p)} {σ = extS (single j)} M))
+                                      (sym (iinst-two j (fst p) M))))
                          (subTy-var ρ (iinst j (fst p) M)))
       nfF = subst WNᵀ eqF (motNF wΞ hτ)
       F' = WNᵀ.nfᵀ nfF

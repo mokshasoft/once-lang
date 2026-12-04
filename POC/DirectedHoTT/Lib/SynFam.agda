@@ -200,11 +200,7 @@ module SynFam {sg : Sig n} (ok : SigOK n sg)
         dI : (Γ ▹ El J) ⊢ ielim (SD sg) i0 M t0 ∷ iinst i0 t0 FM
         dI = ⊢ielim {Γ ▹ El J} {SI n} {SD sg} {FM} {M} {i0} {t0} ⊢SI (⊢SD ok) ⊢FM dM di0 dt0
         eI : iinst i0 t0 FM ≡ Π (El (Cat i0)) (Desc J)
-        eI = trans {x = iinst i0 t0 FM} {y = subTy (single t0 ∘ₛ extS (single i0)) FM} {z = Π (El (Cat i0)) (Desc J)}
-                   (subTy-subTy {τ = single t0} {σ = extS (single i0)} FM)
-                   (trans (FM-sub (single t0 ∘ₛ extS (single i0)))
-                          (cong (λ z → Π (El (Cat z)) (Desc J)) {x = subTm (single t0) (renTm vs i0)} {y = i0}
-                                (wk-cancel-tm t0 i0)))
+        eI = FM-sub (single2 i0 t0)
         bodyD : (Γ ▹ El J) ⊢ app (ielim (SD sg) i0 M t0) c0 ∷ Desc (renTm vs J)
         bodyD = ⊢-cast {Γ ▹ El J} {app (ielim (SD sg) i0 M t0) c0} {subTy (single c0) (Desc J)} {Desc (renTm vs J)}
                        (trans (cong Desc (J-sub (single c0))) (cong Desc (sym (J-ren vs))))

@@ -26,7 +26,7 @@
 
 {-# OPTIONS --safe #-}
 open import DirectedHoTT.Spec.Syntax using ( Defs; _<ˢ_; _<ˢ?_ )
-open import DirectedHoTT.Spec.Base using ( iinst; single )
+open import DirectedHoTT.Spec.Base using ( iinst; single; single2 )
 module DirectedHoTT.Metatheory.Injectivity (𝒮 : Defs) where
 open import DirectedHoTT.Metatheory.NoHead 𝒮 using ( nohead )
 open import DirectedHoTT.Prelude
@@ -261,7 +261,7 @@ data _⟹ᵀ_ : {Γ : Cx} → RTy Γ → RTy Γ → Set where
 ⟹ᵀ→⟶ᵀ* (pDIh-ρ {D = D} {j = j} {j'} {C = C} {p = p} {p'} {M = M} {M'} a m b c d) =
   stepᵀ (DIh-ρ D M j C p)
     (⟶ᵀ*-trans
-      (⟶ᵀ*-Σˡ (⟶ᵀ*-trans (⟶ᵀ*-sub' (single (fst p)) (⟶ᵀ*-sub' (extS (single j)) (⟹ᵀ→⟶ᵀ* m)))
+      (⟶ᵀ*-Σˡ (⟶ᵀ*-trans (⟶ᵀ*-sub' (single2 j (fst p)) (⟹ᵀ→⟶ᵀ* m))
                 (⟶ᵀ*-trans (iinst-mono M' (fst p) (⟹→⟶* b)) (iinst-monoˢ M' j' (⟶*-fst (⟹→⟶* d))))))
       (⟶ᵀ*-Σʳ (⟶ᵀ*-trans (⟶ᵀ*-DIhᴰ (⟶*-ren vs (⟹→⟶* a)))
                 (⟶ᵀ*-trans (⟶ᵀ*-DIhᴹ (⟶ᵀ*-ren (extR (extR vs)) (⟹ᵀ→⟶ᵀ* m)))
@@ -879,7 +879,7 @@ Id A t u ⁺ᵀ = Id (A ⁺ᵀ) (t ⁺) (u ⁺)
 ⟹ᵀ-⁺ pDIh-ι = pUnit
 ⟹ᵀ-⁺ (pDIh-σ pD pM pf pp) = pDIh (⟹-⁺ pD) (⟹ᵀ-⁺ pM) (papp (⟹-⁺ pf) (pfst (⟹-⁺ pp))) (psnd (⟹-⁺ pp))
 ⟹ᵀ-⁺ (pDIh-ρ pD pM pj pC pp) =
-  pΣ (⟹ᵀ-sub (single-⟹ (pfst (⟹-⁺ pp))) (⟹ᵀ-sub (⟹-exts (single-⟹ (⟹-⁺ pj))) (⟹ᵀ-⁺ pM)))
+  pΣ (⟹ᵀ-sub (single2-⟹ (⟹-⁺ pj) (pfst (⟹-⁺ pp))) (⟹ᵀ-⁺ pM))
      (pDIh (⟹-ren vs (⟹-⁺ pD)) (⟹ᵀ-ren (extR (extR vs)) (⟹ᵀ-⁺ pM))
            (⟹-ren vs (⟹-⁺ pC)) (psnd (⟹-ren vs (⟹-⁺ pp))))
 ⟹ᵀ-⁺ (pHom w@(pIMu _ _ _) pt pu) = pHom (⟹ᵀ-⁺ w) (⟹-⁺ pt) (⟹-⁺ pu)

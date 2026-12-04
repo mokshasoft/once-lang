@@ -63,7 +63,7 @@
 
 {-# OPTIONS --safe #-}
 open import DirectedHoTT.Spec.Syntax using ( Defs; _<ˢ_; _<ˢ?_ )
-open import DirectedHoTT.Spec.Base using ( Ctx; DescF; MethTy; _∋_∷_; _▹_; fsucS; here; iinst; methS; nrs; pairS; single; single2; there; wk-single; wk2M; ⌊_⌋; ◇ )
+open import DirectedHoTT.Spec.Base using ( Ctx; DescF; MethTy; _∋_∷_; _▹_; fsucS; here; iinst; iinst-two; methS; nrs; pairS; single; single2; there; wk-single; wk2M; ⌊_⌋; ◇ )
 module DirectedHoTT.Metatheory.TySub.Red (𝒮 : Defs) where
 open import DirectedHoTT.Prelude
   using ( _≡_; refl; sym; trans; subst; cong; cong₂; Σ; _,_; _×_ ; ⊥ )
@@ -201,8 +201,10 @@ iinst-ren : (ρ : Ren Γ Δ) (M : RTy ((Γ ∙) ∙)) (j t : RTm Γ) →
             renTy ρ (iinst j t M)
               ≡ iinst (renTm ρ j) (renTm ρ t) (renTy (extR (extR ρ)) M)
 iinst-ren ρ M j t =
-  trans (ren-comm-ty ρ (subTy (extS (single j)) M) t)
-        (cong (subTy (single (renTm ρ t))) (ren-comm-ty-ext ρ M j))
+  trans (cong (renTy ρ) (iinst-two j t M))
+  (trans (ren-comm-ty ρ (subTy (extS (single j)) M) t)
+  (trans (cong (subTy (single (renTm ρ t))) (ren-comm-ty-ext ρ M j))
+         (sym (iinst-two (renTm ρ j) (renTm ρ t) (renTy (extR (extR ρ)) M)))))
 
 -- ★ LEVITATION: the motive, weakened past one more binder (its own two
 --   kept), commutes with renaming — `DIh-ρ`'s renaming case.
@@ -735,13 +737,11 @@ exts-wk-tm σ t = trans (subTm-renTm t) (sym (renTm-subTm t))
 --   non-indexed `ξ-elimᵗ` shape; the index one has no non-indexed twin.
 iinst-monoˢ : (M : RTy ((Γ ∙) ∙)) (j : RTm Γ) {t t' : RTm Γ} →
               t ⟶* t' → iinst j t M ⟶ᵀ* iinst j t' M
-iinst-monoˢ M j r = subTy-monoˢ (single-mono r) (subTy (extS (single j)) M)
+iinst-monoˢ M j r = subTy-monoˢ (λ { vz → r ; (vs vz) → done ; (vs (vs x)) → done }) M
 
 iinst-mono : (M : RTy ((Γ ∙) ∙)) (t : RTm Γ) {j j' : RTm Γ} →
              j ⟶* j' → iinst j t M ⟶ᵀ* iinst j' t M
-iinst-mono M t r =
-  ⟶ᵀ*-sub' (single t)
-    (subTy-monoˢ (λ { vz → done ; (vs vz) → ⟶*-ren vs r ; (vs (vs x)) → done }) M)
+iinst-mono M t r = subTy-monoˢ (λ { vz → done ; (vs vz) → r ; (vs (vs x)) → done }) M
 
 -- ★ the method type is reduction-monotone in the DESCRIPTION: it names
 --   `D` twice in the payload and twice in the hypotheses.

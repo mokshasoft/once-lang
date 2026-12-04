@@ -34,7 +34,7 @@
 
 {-# OPTIONS --safe #-}
 open import DirectedHoTT.Spec.Syntax using ( Defs; _<ˢ_; _<ˢ?_ )
-open import DirectedHoTT.Spec.Base using ( iinst; single; single2; swp; wk-single )
+open import DirectedHoTT.Spec.Base using ( iinst; iinst-two; single; single2; swp; wk-single )
 module DirectedHoTT.Metatheory.SubjectReductionBase (𝒮 : Defs) where
 open import DirectedHoTT.Prelude using ( _≡_; refl; sym; trans; subst; cong; cong₂ )
 open import Agda.Builtin.Nat using ( zero; suc ) renaming ( Nat to ℕ )
@@ -205,8 +205,10 @@ iinst-sub : (σ : Sub Γ Δ) (M : RTy ((Γ ∙) ∙)) (j t : RTm Γ) →
             subTy σ (iinst j t M)
               ≡ iinst (subTm σ j) (subTm σ t) (subTy (extS (extS σ)) M)
 iinst-sub σ M j t =
-  trans (subTy-comm σ (subTy (extS (single j)) M) t)
-        (cong (subTy (single (subTm σ t))) (sub-comm-ty-ext σ M j))
+  trans (cong (subTy σ) (iinst-two j t M))
+  (trans (subTy-comm σ (subTy (extS (single j)) M) t)
+  (trans (cong (subTy (single (subTm σ t))) (sub-comm-ty-ext σ M j))
+         (sym (iinst-two (subTm σ j) (subTm σ t) (subTy (extS (extS σ)) M)))))
 
 -- the motive weakened past ONE more binder (its own two kept) commutes
 wk2-subTy : (σ : Sub Γ Δ) (M : RTy ((Γ ∙) ∙)) →

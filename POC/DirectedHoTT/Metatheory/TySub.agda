@@ -64,7 +64,7 @@
 {-# OPTIONS --safe #-}
 open import DirectedHoTT.Spec.Syntax using ( Defs; _<ˢ_; _<ˢ?_ )
 open import Agda.Builtin.Nat using () renaming ( Nat to ℕ )
-open import DirectedHoTT.Spec.Base using ( Ctx; DescF; MethTy; _∋_∷_; _▹_; fsucS; here; iinst; methS; nrs; pairS; single; single2; there; wk-single; wk2M; ⌊_⌋; ◇ )
+open import DirectedHoTT.Spec.Base using ( Ctx; DescF; MethTy; _∋_∷_; _▹_; fsucS; here; iinst; iinst-two; methS; nrs; pairS; single; single2; there; wk-single; wk2M; ⌊_⌋; ◇ )
 module DirectedHoTT.Metatheory.TySub (𝒮 : Defs) (n : ℕ) where
 open import DirectedHoTT.Prelude
   using ( _≡_; refl; sym; trans; subst; cong; cong₂; Σ; _,_; _×_ ; ⊥ )
@@ -484,6 +484,7 @@ iinst-wf : {Γ : Ctx} {I D : RTm ⌊ Γ ⌋} (M : RTy ((⌊ Γ ⌋ ∙) ∙)) (j
            Γ ⊢ j ∷ El I → Γ ⊢ t ∷ IMu I D j → motCtx Γ I D ⊢ty M →
            Γ ⊢ty iinst j t M
 iinst-wf {Γ} {I} {D} M j t dj dt dM =
-  sub-ty (sub-ty dM (Sub⊢-ext (⊢single dj)))
-         (⊢single (⊢-cast (cong₂ (λ a b → IMu a b j) (sym (wk-cancel-tm j I)) (sym (wk-cancel-tm j D))) dt))
+  subst (Γ ⊢ty_) (sym (iinst-two j t M))
+    (sub-ty (sub-ty dM (Sub⊢-ext (⊢single dj)))
+            (⊢single (⊢-cast (cong₂ (λ a b → IMu a b j) (sym (wk-cancel-tm j I)) (sym (wk-cancel-tm j D))) dt)))
 

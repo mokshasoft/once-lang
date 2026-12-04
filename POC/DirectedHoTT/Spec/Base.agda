@@ -25,6 +25,11 @@ open import DirectedHoTT.Spec.Variance
   using ( 𝔹; true; false; occTm; pw?; stkC?; stkA?; flat?; pwBody; pwShift
         ; NoNatC; nnc-base; nnc-Unit; nnc-Π; nnc-Σ; nnc-Hom; nnc-Id )
 
+-- Typed contexts, lookup and the substitution extensions: ONE definition
+-- for every signature (`Spec/BindCtx`), here at the kernel's — the generic
+-- rule judgment (S10) types at these same contexts.
+open import DirectedHoTT.Spec.BindCtx KBSig ty public
+
 private
   variable
     Γ : Cx
@@ -33,9 +38,12 @@ private
 -- Single substitution (what β and dependent `app` plug in).
 ------------------------------------------------------------------------
 
+-- ★ S10: every substitution a rule plugs in is written as the rule READS
+--   it (`Spec/Rule`): `consS σ u` extends `σ` by `u`.  Pointwise these are
+--   the clauses they replaced (`single u vz = u`, `single u (vs x) = var x`),
+--   and they compute the same on every variable.
 single : RTm Γ → Sub (Γ ∙) Γ
-single u vz     = u
-single u (vs x) = var x
+single u = consS var u
 
 
 -- ★ A `single` CANCELS A WEAKENING.  Two lines, used ~60 times across the
@@ -57,25 +65,20 @@ wk-single t = trans (subTm-renTm t) (subTm-id t)
 -- motive M (over Γ, number) at `nsuc` of the number, in the recursor's
 -- step context (Γ, number, IH).
 nrs : Sub (Γ ∙) ((Γ ∙) ∙)
-nrs vz     = nsuc (var (vs vz))
-nrs (vs x) = var (vs (vs x))
+nrs = consS (λ x → var (vs (vs x))) (nsuc (var (vs vz)))
 
 -- ★ the two-binder instantiation `psplit`'s rule plugs in: the inner
 --   binder gets `y`, the outer `x`.
 single2 : RTm Γ → RTm Γ → Sub ((Γ ∙) ∙) Γ
-single2 x y vz          = y
-single2 x y (vs vz)     = x
-single2 x y (vs (vs x')) = var x'
+single2 x y = consS (consS var x) y
 
 -- ★ `psplit`'s motive re-based at the two halves, and `fcase`'s at a
 --   successor tag.
 pairS : Sub (Γ ∙) ((Γ ∙) ∙)
-pairS vz     = pair (var (vs vz)) (var vz)
-pairS (vs x) = var (vs (vs x))
+pairS = consS (λ x → var (vs (vs x))) (pair (var (vs vz)) (var vz))
 
 fsucS : Sub (Γ ∙) (Γ ∙)
-fsucS vz     = fsuc (var vz)
-fsucS (vs x) = var (vs x)
+fsucS = consS (λ x → var (vs x)) (fsuc (var vz))
 
 ------------------------------------------------------------------------
 -- ★★ THE ELIMINATOR'S TYPES (levitated, one-telescope form).
@@ -84,16 +87,25 @@ fsucS (vs x) = var (vs x)
 --   (outer) and the SCRUTINEE (inner).
 ------------------------------------------------------------------------
 
--- instantiate the two-slot motive at index `j` and scrutinee `t`
+-- instantiate the two-slot motive at index `j` and scrutinee `t`: ONE
+--   simultaneous substitution (S10; it was `single t` after `extS (single j)`)
 iinst : RTm Γ → RTm Γ → RTy ((Γ ∙) ∙) → RTy Γ
-iinst j t M = subTy (single t) (subTy (extS (single j)) M)
+iinst j t M = subTy (single2 j t) M
+
+-- … which is the two single substitutions, index first
+iinst-two : (j t : RTm Γ) (M : RTy ((Γ ∙) ∙)) →
+            iinst j t M ≡ subTy (single t) (subTy (extS (single j)) M)
+iinst-two {Γ} j t M = sym (trans (subTy-subTy M) (subTy-cong pw M))
+  where
+  pw : (x : Var ((Γ ∙) ∙)) → subTm (single t) (extS (single j) x) ≡ single2 j t x
+  pw vz          = refl
+  pw (vs vz)     = wk-single j
+  pw (vs (vs x)) = refl
 
 -- the motive, after the method's three binders (i, p, h), at index `i`
 --   and scrutinee `con p`
 methS : Sub ((Γ ∙) ∙) (((Γ ∙) ∙) ∙)
-methS vz          = con (var (vs vz))
-methS (vs vz)     = var (vs (vs vz))
-methS (vs (vs x)) = var (vs (vs (vs x)))
+methS = consS (consS (λ x → var (vs (vs (vs x)))) (var (vs (vs vz)))) (con (var (vs vz)))
 
 -- the base context weakened past two binders, the motive's own two kept
 wk2M : RTy ((Γ ∙) ∙) → RTy ((((Γ ∙) ∙) ∙) ∙)
@@ -135,7 +147,5 @@ record _×_ (P Q : Set) : Set where
 -- Typed contexts (telescopes of types) and their underlying de Bruijn depth.
 ------------------------------------------------------------------------
 
--- ONE definition for every signature (`Spec/BindCtx`), here at the
--- kernel's: the generic rule judgment (S10) types at these same contexts.
-open import DirectedHoTT.Spec.BindCtx KBSig ty public
+-- (`Spec/BindCtx`, opened at the top: contexts, lookup, `consS`)
 

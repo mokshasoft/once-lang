@@ -538,13 +538,12 @@ meth-inst : {Γ : Cx} (h p i : RTm Γ) (M : RTy ((Γ ∙) ∙)) →
 meth-inst h p i M =
   trans (cong (subTy (single h)) (cong (subTy (extS (single p))) (subTy-subTy M)))
     (trans (cong (subTy (single h)) (subTy-subTy M))
-      (trans (subTy-subTy M)
-        (trans (subTy-cong ptw M) (sym (subTy-subTy M)))))
+      (trans (subTy-subTy M) (subTy-cong ptw M)))
   where
   ptw : ∀ x → (single h ∘ₛ (extS (single p) ∘ₛ (extS (extS (single i)) ∘ₛ methS))) x
-              ≡ (single (con p) ∘ₛ extS (single i)) x
+              ≡ single2 i (con p) x
   ptw vz          = cong con (wk-cancel-tm h p)
-  ptw (vs vz)     = trans (ww-cancel h p i) (sym (wk-cancel-tm (con p) i))
+  ptw (vs vz)     = ww-cancel h p i
   ptw (vs (vs y)) = refl
 
 -- `fcase`'s successor branch, instantiated at the predecessor

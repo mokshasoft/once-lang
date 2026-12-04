@@ -29,7 +29,7 @@ false ∧ b = false
 open import DirectedHoTT.Spec.Scope
 open import DirectedHoTT.Spec.Syntax
 open import DirectedHoTT.Spec.Variance using ( pwBody; pwShift )
-open import DirectedHoTT.Spec.Base using ( single )
+open import DirectedHoTT.Spec.Base using ( single; iinst )
 
 private
   variable
@@ -533,5 +533,5 @@ tyV A        = tvOther A
 ⌊ tDIh D M C p ⌋ᵀ   L = DIh (⌊ D ⌋ L) (⌊ M ⌋ᵀ² L) (⌊ C ⌋ L) (⌊ p ⌋ L)
 ⌊ tFin t ⌋ᵀ         L = Fin (⌊ t ⌋ L)
 ⌊ tinst c v ⌋ᵀ      L = subTy (single (⌊ v ⌋ L)) (⌊ c ⌋ᵀᶜ L)
-⌊ tinst₂ c j t ⌋ᵀ   L = subTy (single (⌊ t ⌋ L)) (subTy (extS (single (⌊ j ⌋ L))) (⌊ c ⌋ᵀ² L))
+⌊ tinst₂ c j t ⌋ᵀ   L = iinst (⌊ j ⌋ L) (⌊ t ⌋ L) (⌊ c ⌋ᵀ² L)
 

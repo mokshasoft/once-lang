@@ -19,30 +19,30 @@
 
 {-# OPTIONS --safe #-}
 open import DirectedHoTT.Spec.Bind
-module DirectedHoTT.Spec.BindCtx (Σ : BSig) (tyS : Sort Σ) where
+module DirectedHoTT.Spec.BindCtx (𝔖 : BSig) (tyS : Sort 𝔖) where
 open import DirectedHoTT.Spec.Scope using ( Cx; ε; _∙; Var; vz; vs )
-open Trav Σ using ( ren )
+open Trav 𝔖 using ( ren )
 
 data Ctx : Set
 ⌊_⌋ : Ctx → Cx
 
 data Ctx where
   ◇   : Ctx
-  _▹_ : (Γ : Ctx) → Tm Σ tyS ⌊ Γ ⌋ → Ctx
+  _▹_ : (Γ : Ctx) → Tm 𝔖 tyS ⌊ Γ ⌋ → Ctx
 
 ⌊ ◇ ⌋     = ε
 ⌊ Γ ▹ A ⌋ = ⌊ Γ ⌋ ∙
 
 infix 3 _∋_∷_
-data _∋_∷_ : (Γ : Ctx) → Var ⌊ Γ ⌋ → Tm Σ tyS ⌊ Γ ⌋ → Set where
-  here  : ∀ {Γ} {A : Tm Σ tyS ⌊ Γ ⌋} → (Γ ▹ A) ∋ vz ∷ ren vs A
-  there : ∀ {Γ} {A B : Tm Σ tyS ⌊ Γ ⌋} {x} →
+data _∋_∷_ : (Γ : Ctx) → Var ⌊ Γ ⌋ → Tm 𝔖 tyS ⌊ Γ ⌋ → Set where
+  here  : ∀ {Γ} {A : Tm 𝔖 tyS ⌊ Γ ⌋} → (Γ ▹ A) ∋ vz ∷ ren vs A
+  there : ∀ {Γ} {A B : Tm 𝔖 tyS ⌊ Γ ⌋} {x} →
           Γ ∋ x ∷ A → (Γ ▹ B) ∋ vs x ∷ ren vs A
 
 -- extending a substitution by one term; single substitution is `consS var u`.
 -- The kernel's substitutions (`single`, `nrs`, `pairS`, …) are stated
 -- through it, so a rule read from data substitutes in EXACTLY their form.
-open Trav Σ using ( T )
+open Trav 𝔖 using ( T )
 consS : ∀ {Δ Θ} → (Var Δ → T Θ) → T Θ → Var (Δ ∙) → T Θ
 consS σ u vz     = u
 consS σ u (vs x) = σ x

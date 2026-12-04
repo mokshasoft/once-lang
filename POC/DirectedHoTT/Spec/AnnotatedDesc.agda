@@ -27,7 +27,7 @@ open import DirectedHoTT.Spec.Syntax
   using ( cong₃; extR; extS; renTm; subTy; εsub; εwkTm; εwkTy )
 import DirectedHoTT.Spec.Syntax as C
 open import DirectedHoTT.Spec.Base
-  using ( single; single2; pairS; fsucS; iinst; methS; wk2M; MethTy; DescF )
+  using ( single; single2; pairS; fsucS; iinst; iinst-two; methS; wk2M; MethTy; DescF )
 open import DirectedHoTT.Spec.Annotated
 module DirectedHoTT.Spec.AnnotatedDesc where
 
@@ -74,8 +74,9 @@ era-iinst : (j t : ATm Γ) (M : ATy ((Γ ∙) ∙)) →
             ⌈ iinstᴬ j t M ⌉ᵀ ≡ iinst ⌈ j ⌉ ⌈ t ⌉ ⌈ M ⌉ᵀ
 era-iinst j t M =
   trans (era-subTy (singleᴬ t) (single ⌈ t ⌉) (era-single t) (subTyᴬ (extSᴬ (singleᴬ j)) M))
-        (cong (subTy (single ⌈ t ⌉))
-              (era-subTy (extSᴬ (singleᴬ j)) (extS (single ⌈ j ⌉)) (era-ext (era-single j)) M))
+  (trans (cong (subTy (single ⌈ t ⌉))
+               (era-subTy (extSᴬ (singleᴬ j)) (extS (single ⌈ j ⌉)) (era-ext (era-single j)) M))
+         (sym (iinst-two ⌈ j ⌉ ⌈ t ⌉ ⌈ M ⌉ᵀ)))
 
 -- ★ `psplit`'s instantiation and motive re-basing, `fcase`'s successor
 single2ᴬ : ATm Γ → ATm Γ → Subᴬ ((Γ ∙) ∙) Γ

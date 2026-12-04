@@ -107,7 +107,8 @@ iinst-cons-Ty : {Θ : Cx} (σ : Sub Θ Ξ) (j u : RTm Ξ) (M : RTy ((Θ ∙) ∙
                 iinst j u (subTy (extS (extS σ)) M)
                   ≡ subTy ((σ ,ₛ j) ,ₛ u) M
 iinst-cons-Ty {Θ = Θ} σ j u M =
-  trans (cong (subTy (single u)) inner) (sub-single-Ty (σ ,ₛ j) u M)
+  trans (iinst-two j u (subTy (extS (extS σ)) M))
+        (trans (cong (subTy (single u)) inner) (sub-single-Ty (σ ,ₛ j) u M))
   where
     bridge : (x : Var ((Θ ∙) ∙)) →
              subTm (extS (single j)) (extS (extS σ) x) ≡ extS (σ ,ₛ j) x
