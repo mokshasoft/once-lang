@@ -1,0 +1,170 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+------------------------------------------------------------------------
+-- Once.LinCore.EmitFree — plan 0.159 R4 (g) (D555): ★ `vfree p j`, A
+-- BLOCK FREED THROUGH A NAME'S POINTER.
+--
+-- The emission loads `p`'s word into `Input1` (its register, or its slot),
+-- then `instr-free-heap j`. Both machines gate the free on the same word
+-- and equal allocators (`block-base?`: a live block's base of size `j`) and
+-- clear the same cells: so both free alike, no colour moving (`Kept`), or
+-- both stop alike. No `NS` hypothesis: the gate faults on anything else.
+------------------------------------------------------------------------
+
+{-# OPTIONS --guardedness #-}
+
+open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _<ᵇ_; _≡ᵇ_)
+open import Data.Bool using (Bool; true; false; if_then_else_; _∧_)
+open import Data.List using (List; []; _∷_; _++_)
+open import Data.Maybe using (Maybe; just; nothing)
+import Data.Maybe
+open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+import Data.Nat
+import Data.Nat.Properties
+open import Data.Empty using (⊥; ⊥-elim)
+open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; cong₂; subst)
+open import Once.Spec.Numerics using (TargetNum)
+open import Once.Spec.Name using (CanonicalName)
+open import Once.CCC.Label using (EntryId)
+open import Once.CCC.FrameSemantics using (FrameSemantics)
+open import Once.CCC.Machine.SMCore
+open import Once.CCC.Machine.Locations using (ValueLocation; AtStack; AtDynamic)
+open import Once.CCC.Machine.Flat using (module FlatMachine)
+open import Once.LinCore.Flat using (Lit)
+open import Once.Memory.HeapAddress using (module HeapRef; module HeapLocation)
+
+module Once.LinCore.EmitFree (fmt : TargetNum) {FS : FrameSemantics} where
+
+open import Once.LinCore.VCode fmt using (module Step; vfree)
+import Once.LinCore.VEmit
+open import Once.LinCore.EmitFlat {FS} using (runS)
+open import Once.LinCore.EmitLit fmt {FS} using (Pub; module Rel)
+open import Once.LinCore.EmitPost fmt {FS} using (okval; ∧-t; module P)
+open import Once.LinCore.EmitStore fmt {FS} using (module StoreStep)
+open FlatMachine {FS} using (FlatState; module FlatState; flat-step-straight; straight-at; block-base?)
+open FlatState using (floc; falloc; fpc)
+open MemOps {FS} using (readLoc; clearBlock-aux)
+open AbstractExec {FS} using (reg-guard; reg-rd; freeBlock; freeMem; freeMark; freeAtMem; heapRefOf)
+open ExecFinal {FS} using (exec-load-with-value)
+open import Once.LinCore.EmitStop fmt {FS} using (module Stopped)
+
+open import Data.Sum using (_⊎_; inj₁; inj₂)
+
+-- a free clears cell by cell: agreeing cells stay agreeing
+free-at : ∀ o (m₁ m₂ : HeapMem FS) hl → m₁ hl ≡ m₂ hl → freeAtMem o m₁ hl ≡ freeAtMem o m₂ hl
+free-at (just r) m₁ m₂ hl e = cong (clearBlock-aux (HeapRef.ref-id (HeapLocation.heap-ref hl) Data.Nat.≟ r)) e
+free-at nothing  m₁ m₂ hl e = e
+
+free-agree : ∀ v (s₁ s₂ : LocState FS) → (∀ l → Pub l → readLoc s₁ l ≡ readLoc s₂ l)
+           → ∀ l → Pub l → readLoc (record s₁ { heapMem = freeMem v (LocState.heapMem s₁) }) l ≡ readLoc (record s₂ { heapMem = freeMem v (LocState.heapMem s₂) }) l
+free-agree v s₁ s₂ a (AtStack f j) ()
+free-agree v s₁ s₂ a (AtDynamic hl) p = free-at (heapRefOf v) (LocState.heapMem s₁) (LocState.heapMem s₂) hl (a (AtDynamic hl) p)
+
+module FreeStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) where
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; run; withI; faultM)
+  open Rel ldConst using (MemRel; module MemRel; cur; module Names)
+  open Names k B using (rdC)
+  open P ldConst k B col using (FitsC; rd-regs)
+  open StoreStep ldConst k B owner fb col using (Kept; Res; from-fs; rel-flat)
+  open Stopped ldConst using (Stop)
+  open Once.LinCore.VEmit.Emit fmt ldConst k using (module InFun)
+  open InFun owner B fb col using (insC)
+
+  -- ★ the VCode machine's free of `x`'s block
+  vfrM : StoredValue FS → ℕ → Mem → Mem
+  vfrM x j m = run (instr-free-heap j) (withI x m)
+
+  -- ★★ from a state whose `Input1` holds the word: the free
+  fr-core : ∀ j m fsB → MemRel B m fsB → LocState.halted (floc fsB) ≡ false
+          → Res (vfrM (readReg (LocState.regs (floc fsB)) Input1) j m) fsB (runS (instr-free-heap j ∷ []) fsB)
+  fr-core j m fsB R h =
+    subst (λ b′ → Res (vfrM x j m) fsB (if b′ then fsB else flat-step-straight i fsB)) (sym h) (go (block-base? j x alm) refl)
+    where
+      sB  = floc fsB
+      al  = falloc fsB
+      x   = readReg (LocState.regs sB) Input1
+      i   = instr-free-heap j
+      lm  = Mem.loc m
+      alm = Mem.alloc m
+      s′  = record lm { regs = writeReg (LocState.regs lm) Input1 x }
+      V₁ : Mem
+      V₁ = mem (proj₁ (freeBlock x s′ alm)) (proj₂ (freeBlock x s′ alm))
+      fin : ∀ b → Res (if b then V₁ else faultM (mem s′ alm)) fsB (straight-at b i fsB)
+      fin true  = inj₁ (record
+        { al-eq = cong (λ a → record a { freed = freeMark x (AllocState.freed a) }) (MemRel.al-eq R)
+        ; hlt-eq = MemRel.hlt-eq R ; flt-eq = MemRel.flt-eq R ; lft-eq = MemRel.lft-eq R ; log-eq = MemRel.log-eq R
+        ; pub = free-agree x s′ sB (λ l pl → trans (rd-regs lm _ l) (MemRel.pub R l pl)) }
+        , (λ c → refl) , h)
+      fin false = inj₂ (record
+        { v-halted = refl ; f-halted = refl
+        ; end-eq = cong (λ b → b , true) (MemRel.lft-eq R) ; log-eq = MemRel.log-eq R })
+      go : ∀ b → block-base? j x alm ≡ b → Res (vfrM x j m) fsB (straight-at (block-base? j x al) i fsB)
+      go b eb =
+        subst (λ b′ → Res (if b′ then V₁ else faultM (mem s′ alm)) fsB (straight-at (block-base? j x al) i fsB)) (sym eb)
+          (subst (λ b′ → Res (if b then V₁ else faultM (mem s′ alm)) fsB (straight-at b′ i fsB))
+                 (sym (trans (cong (block-base? j x) (sym (MemRel.al-eq R))) eb))
+                 (fin b))
+
+  -- ★★ `vfree p j`'s code, from a related running state with `p`'s colour holding `x`
+  vfree-core : ∀ p j x m fs → MemRel B m fs → LocState.halted (floc fs) ≡ false → FitsC (col p) fs
+             → rdC fs (col p) ≡ just x → Res (vfrM x j m) fs (runS (insC (vfree p j)) fs)
+  vfree-core p j x m fs R h Fp rp = go (col p <ᵇ k) refl
+    where
+      s₀ = floc fs
+      rg = LocState.regs s₀
+      al = falloc fs
+      cp = col p
+      jp = suc (B + cp)
+      F : AbstractTrace
+      F = instr-free-heap j ∷ []
+      rd : ∀ b → (cp <ᵇ k) ≡ b → (if b then (if Registers.gp-ok rg cp then just (Registers.gp rg cp) else nothing)
+                                    else readLoc s₀ (AtStack (cur al) jp)) ≡ just x
+      rd b ep = subst (λ b′ → (if b′ then (if Registers.gp-ok rg cp then just (Registers.gp rg cp) else nothing)
+                                 else readLoc s₀ (AtStack (cur al) jp)) ≡ just x) ep rp
+      -- `Input1` holding `w`: the free, as from `fs`
+      after : ∀ w → w ≡ x → Res (vfrM x j m) fs (runS F (record fs { floc = record s₀ { regs = writeReg rg Input1 w } ; fpc = suc (fpc fs) }))
+      after w e = subst (λ z → Res (vfrM z j m) fs (runS F fsB)) e
+                    (from-fs {fsB = fsB} {fs = fs} (λ c → refl) (fr-core j m fsB (rel-flat R (writeReg rg Input1 w) (suc (fpc fs))) h))
+        where
+          fsB : FlatState
+          fsB = record fs { floc = record s₀ { regs = writeReg rg Input1 w } ; fpc = suc (fpc fs) }
+      go : ∀ b → (cp <ᵇ k) ≡ b
+         → Res (vfrM x j m) fs (runS ((if b then instr-load (s-reg (Gp cp)) Input1 else instr-load (s-word (p-slot jp)) Input1) ∷ F) fs)
+      go true ep =
+        let ov = okval (Registers.gp-ok rg cp) (Registers.gp rg cp) x (rd true ep) in
+        subst (λ b′ → Res (vfrM x j m) fs (if b′ then fs else runS F (flat-step-straight (instr-load (s-reg (Gp cp)) Input1) fs))) (sym h)
+          (subst (λ Y → Res (vfrM x j m) fs (runS F (record fs { floc = reg-guard Y s₀ (record s₀ { regs = writeReg rg Input1 (Registers.gp rg cp) }) ; fpc = suc (fpc fs) })))
+                 (sym (∧-t (∧-t (proj₁ Fp ep) (proj₁ ov)) refl))
+                 (after (Registers.gp rg cp) (proj₂ ov)))
+      go false ep =
+        subst (λ b′ → Res (vfrM x j m) fs (if b′ then fs else runS F (flat-step-straight (instr-load (s-word (p-slot jp)) Input1) fs))) (sym h)
+          (subst (λ G → Res (vfrM x j m) fs (runS F (straight-at G (instr-load (s-word (p-slot jp)) Input1) fs))) (sym (proj₂ Fp ep))
+            (subst (λ mv → Res (vfrM x j m) fs (runS F (record fs { floc = exec-load-with-value Input1 mv s₀ ; fpc = suc (fpc fs) })))
+                   (sym (rd false ep))
+                   (after x refl)))
+
+  ----------------------------------------------------------------------
+  -- ★★ `vfree p j` with the names: all kept, or both stopped alike
+  ----------------------------------------------------------------------
+
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (stepI; Env; use)
+  open import Once.LinCore.EmitNames fmt using (module Def)
+  open Def {FlatState} {StoredValue FS} rdC col using (NamesAt; keep-step)
+  open import Once.LinCore.VAlloc fmt using (memN)
+
+  vfree-step : ∀ p j (e : Env) m fs {Lin out : List ℕ} {x} → e p ≡ just x → memN p Lin ≡ true
+             → MemRel B m fs → LocState.halted (floc fs) ≡ false → FitsC (col p) fs
+             → NamesAt e fs Lin → (∀ n → memN n out ≡ true → memN n Lin ≡ true)
+             → let r = stepI (vfree p j) e m ; fs′ = runS (insC (vfree p j)) fs in
+               (MemRel B (proj₂ r) fs′ × NamesAt (proj₁ r) fs′ out × LocState.halted (floc fs′) ≡ false) ⊎ Stop (proj₂ r) fs′
+  vfree-step p j e m fs {Lin} {out} {x} ep pL R h Fp nm live =
+    subst (λ o → let r = Data.Maybe.maybe′ (λ x′ → e , vfrM x′ j m) (e , Step.faultM {FS} {ℕ} Data.Nat._≟_ ldConst m) o in
+                 (MemRel B (proj₂ r) fs′ × NamesAt (proj₁ r) fs′ out × LocState.halted (floc fs′) ≡ false) ⊎ Stop (proj₂ r) fs′)
+          (sym ep) (fin (vfree-core p j x m fs R h Fp (nm p pL x ep)))
+    where
+      fs′ = runS (insC (vfree p j)) fs
+      m′ = vfrM x j m
+      fin : Res m′ fs fs′ → (MemRel B m′ fs′ × NamesAt e fs′ out × LocState.halted (floc fs′) ≡ false) ⊎ Stop m′ fs′
+      fin (inj₁ (R′ , kc , h′)) = inj₁ (R′ , keep-step {e} {fs} {fs′} {Lin} {out} nm kc live , h′)
+      fin (inj₂ S) = inj₂ S

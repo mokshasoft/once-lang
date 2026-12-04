@@ -27040,3 +27040,13 @@ chain removed). `LinCore.EmitAddr`: `adOut`/`ad-res` (an address resolves to the
 fault); `AddrStep`: `tail-core` (`val-core` of `s-addr-at r j`), `vaddr-core` (with the base), `vaddr-step`
 (with `def-step`). NO `NS` hypothesis: the heap gate faults on a stack pointer and a non-pointer on both machines,
 and the address depends on the pointer and the allocator alone (`al-eq`).
+
+**D555 (2026-12-04, unattended under keep-going): R4 (g) — `vfree` and `vnz`.**
+`LinCore.EmitFree`: `free-at`/`free-agree` (the freed block's clear writes the same heap words on both machines);
+`FreeStep`: `fr-core` (the `block-base?` gate reads the pointer and the allocator alone, so with `al-eq` it decides
+alike: both free — the names all kept, `al-eq` by the same freed update, `Pub` by `free-agree` — or both stopped),
+`vfree-core` (the pointer from its register or slot), `vfree-step` (with `keep-step`). No `NS` hypothesis: a stack
+pointer is not a block base on either machine. `LinCore.EmitNz`: `out-nz` is not a `Straight` step, so its flat run
+is composed as `nzF` (`do-nz` of Output unless halted) between the load of the name and `put d`; `NzStep.nz-core`:
+a fits-int literal gives `sv-nz` of it in Output and then `put-core`, any other word stops both alike; `vnz-core`,
+`vnz-step` (with `def-step`). The joint must chain `vnzF` for `vnz` (not `straight`).

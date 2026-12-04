@@ -234,3 +234,6 @@ import Once.LinCore.EmitStore
 -- R4 (g) (D554): `into d` of a load both machines see alike; `vaddr`'s step
 import Once.LinCore.EmitVal
 import Once.LinCore.EmitAddr
+-- R4 (g) (D555): `vfree` and `vnz` steps
+import Once.LinCore.EmitFree
+import Once.LinCore.EmitNz
