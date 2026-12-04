@@ -27660,3 +27660,10 @@ next point's names (`nextAt`) hold the shuffled configuration — no VCode step,
 `EnvN`/`StkN`/`CfgN` moved to `VNames` beside `ValN` (with `envN-see`, `envN-tail`, `envN-seeAt`), so the lemmas
 need no program parameters. The shuffle is the first explicit argument so the case tree splits on it first
 (exact split).
+
+**D615 (2026-12-04, unattended under keep-going; for review): a cell's words loaded into fresh names (`LinCore/VLoad`).**
+`vld-cell`: the flat load through a cell's pointer is the heap's word at the offset (the frame gate passes a heap
+pointer as it is, `EmitStop.gate-ns ns-heap`); `ld-step`: one `vld` binds the name, the heap, allocator and halting
+kept; `ldN-run`: `ldN p o ds` runs in `length ds` steps to `sets e ds ws`, the pointer's name not among `ds`. With
+D613's freshness (`BelowN`: a point's names below the builder's counter, fresh names at or above it) the point's
+other names keep their words. The relation (`VRelated`) gains `BelowN` next.
