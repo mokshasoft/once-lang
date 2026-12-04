@@ -247,3 +247,5 @@ import Once.LinCore.EmitVop
 import Once.LinCore.EmitJump
 -- Plan 0.159 R4 (g) D567: a branch on a tag word — the tag read where the flat branch reads it (`tag-in`), in the joint (`joint-brt`).
 import Once.LinCore.EmitBranch
+-- Plan 0.159 R4 (g) D569: a straight flat step keeps every frame but the current one, its pointer store or sigop answer in it or off the stack.
+import Once.LinCore.EmitFrames

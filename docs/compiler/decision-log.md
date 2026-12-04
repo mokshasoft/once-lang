@@ -27218,3 +27218,21 @@ parameters from the caller's buffer through `Input1`) — `Run` of the callee, `
 `restore-input`, `retOut` (the results into the caller's buffer through `Input1`), `c-ret` (the frame left, the pc the
 return address), then the caller's `fromBuf 0 rs` — `Run` of the caller, `Frames` one shallower.
 Order: (a)'s check, (2), `Frames`, `ret`, `vcall`, `vcallc`, then StepSim.
+
+**D569 (2026-12-04, unattended under keep-going): R4 (g) — the call's entry checked; a straight flat step keeps the
+other frames.**
+(a) of D568, checked against the definitions: the flat `c-call-fn` (`do-call-at`: `enter-call`, the return address
+pushed on `fret`, the link) then the callee's `c-entry b` (`do-thunk b`: `shift-frame (current-frame (enter-call al))
+b` cleared, `grow-frame b`) is the VCode machine's `enterM b`; the flat `c-ret b` (`do-ret`: a fault on an empty
+`fret` or a reservation other than `b`, else `leave-frame`) is `leaveM b` with `retS`'s fault on an empty stack — so
+`Frames` relates `fret` too: one return address per `Susp`, at the call's tail. `clear-gp` (a call clearing the `Gp`
+validity bits) is defined in SMCore and used by no step: NOT wired, on principle — the flat and concrete machines
+run the same instructions, so their registers agree across a call either way; caller-saved is the allocator's
+constraint (`VCheck`'s call-crossing names `≥ k`), which the joint already uses.
+(2): `LinCore.EmitFrames` — `Other f s s′` (every stack cell of every frame but `f` kept); `Ok i s f` (where `i` runs,
+its `p-at` store's pointer, or a sigop's `Output`, is into `f` or off the stack — `InF`; `⊤` for every other form);
+`exec-other`/`step-other` (a straight instruction, on its gate's fault too, keeps the frames but the current one);
+`OkRun`/`runS-other` (a stretch, each instruction's fact where it runs, the current frame kept — `KeepsCur`, from
+`EmitJoint.Keeps.k-cur`); `Free`/`free-run` (pointer-free forms need nothing). On the way: `typed-other` (a value
+written in place, every `Type`), `sigop-other`. The pointer facts are the NS extension point's (D551): a name's
+pointer is off the stack today, into the current frame once stack aggregates exist — `Ok` admits both.
