@@ -479,5 +479,5 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
             → HypI (Live.P L) (vcall g as rs) c e m fs
     hypCall {g} {as} {e = e} L {ws} q =
       let t = FunP.callT (Live.P L) (proj₂ (Live.place L))
-      in calleeOf (Live.P L) g {as} (proj₁ (proj₂ t)) (proj₂ (proj₂ t))
+      in calleeOf (Live.P L) g {as} (proj₁ (proj₂ t)) (proj₁ (proj₂ (proj₂ t)))
            (Once.LinCore.EmitOp.OpStep.gets-len fmt {FS} ldConst k 0 (e-fn g) 0 (λ _ → 0) e as q)

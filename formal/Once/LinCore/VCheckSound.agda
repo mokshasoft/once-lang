@@ -371,12 +371,42 @@ lookupF-eq _≟_ ldConst fr []       x = refl
 lookupF-eq {FS} _≟_ ldConst fr (f ∷ fs) x =
   cong (if Relation.Nullary.does (VFun.name f ≟ᴱ x) then just f else_) (lookupF-eq {FS} _≟_ ldConst fr fs x)
 
-callOK : List (VFun ℕ) → CanonicalName → List ℕ → Bool
-callOK VP g as = Data.Maybe.maybe′ (λ F → Data.List.length as ≡ᵇ Data.List.length (VFun.params F)) false (lookupF VP (e-fn g))
+-- ★ (D606) a function's returns: each of arity `n` (`just n`), or none at all (`nothing`: main, which never returns)
+retC : Maybe ℕ → VCode ℕ → Bool
+retC mn (i ⨾ c)             = retC mn c
+retC mn (jmp l as)          = true
+retC mn (brt t l₀ a₀ l₁ a₁) = true
+retC mn (ret xs)            = Data.Maybe.maybe′ (λ n → Data.List.length xs ≡ᵇ n) false mn
+retC mn leave               = true
+
+retF : Maybe ℕ → VFun ℕ → Bool
+retF mn f = retC mn (VFun.entry f) ∧ all (λ b → retC mn (VBlock.body b)) (VFun.blocks f)
+
+-- what a return placed in a function the check passes meets
+RetAt : Maybe ℕ → ℕ → Set
+RetAt nothing  a = ⊥
+RetAt (just n) a = a ≡ n
+
+private
+  retC-suffix : ∀ mn {c c₀} → Suffix c c₀ → retC mn c₀ ≡ true → retC mn c ≡ true
+  retC-suffix mn here      q = q
+  retC-suffix mn (there s) q = retC-suffix mn s q
+
+  ret-ok : ∀ mn xs → retC mn (ret xs) ≡ true → RetAt mn (Data.List.length xs)
+  ret-ok nothing  xs ()
+  ret-ok (just n) xs q = Data.Nat.Properties.≡ᵇ⇒≡ (Data.List.length xs) n (subst T (sym q) tt)
+
+ret-at : ∀ mn f {xs} → Pos f (ret xs) → retF mn f ≡ true → RetAt mn (Data.List.length xs)
+ret-at mn f {xs} (inj₁ s)            q = ret-ok mn xs (retC-suffix mn s (∧-l {retC mn (VFun.entry f)} q))
+ret-at mn f {xs} (inj₂ (b , bi , s)) q =
+  ret-ok mn xs (retC-suffix mn s (all-in (λ b → retC mn (VBlock.body b)) (VFun.blocks f) bi (∧-r {retC mn (VFun.entry f)} q)))
+
+callOK : List (VFun ℕ) → CanonicalName → List ℕ → List ℕ → Bool
+callOK VP g as rs = Data.Maybe.maybe′ (λ F → (Data.List.length as ≡ᵇ Data.List.length (VFun.params F)) ∧ retF (just (Data.List.length rs)) F) false (lookupF VP (e-fn g))
 
 
 callI : List (VFun ℕ) → VIns ℕ → Bool
-callI VP (vcall g as rs) = callOK VP g as
+callI VP (vcall g as rs) = callOK VP g as rs
 {-# CATCHALL #-}
 callI VP i               = true
 
@@ -394,20 +424,28 @@ callsC-suffix : ∀ VP {c c₀} → Suffix c c₀ → callsC VP c₀ ≡ true �
 callsC-suffix VP here                q = q
 callsC-suffix VP (there {i} {c} s)   q = ∧-r {callI VP i} (callsC-suffix VP s q)
 
--- ★ a direct call placed in a function the check passes: its target found, of its arity
+-- ★ a direct call placed in a function the check passes: its target found, of its arity, its returns the call's results'
 call-at : ∀ VP f {g as rs c} → Pos f (vcall g as rs ⨾ c) → callsF VP f ≡ true
         → Σ (VFun ℕ) λ F → lookupF VP (e-fn g) ≡ just F × Data.List.length as ≡ Data.List.length (VFun.params F)
-call-at VP f {g} {as} {rs} {c} p q = tgt (∧-l {callOK VP g as} (at p))
+                          × retF (just (Data.List.length rs)) F ≡ true
+call-at VP f {g} {as} {rs} {c} p q = tgt (∧-l {callOK VP g as rs} (at p))
   where
     at : Pos f (vcall g as rs ⨾ c) → callsC VP (vcall g as rs ⨾ c) ≡ true
     at (inj₁ s)            = callsC-suffix VP s (∧-l {callsC VP (VFun.entry f)} q)
     at (inj₂ (b , bi , s)) = callsC-suffix VP s (all-in (λ b → callsC VP (VBlock.body b)) (VFun.blocks f) bi (∧-r {callsC VP (VFun.entry f)} q))
-    tgt : callOK VP g as ≡ true → Σ (VFun ℕ) λ F → lookupF VP (e-fn g) ≡ just F × Data.List.length as ≡ Data.List.length (VFun.params F)
+    Ok : VFun ℕ → Bool
+    Ok F = (Data.List.length as ≡ᵇ Data.List.length (VFun.params F)) ∧ retF (just (Data.List.length rs)) F
+    tgt : callOK VP g as rs ≡ true → Σ (VFun ℕ) λ F → lookupF VP (e-fn g) ≡ just F × Data.List.length as ≡ Data.List.length (VFun.params F)
+                                                      × retF (just (Data.List.length rs)) F ≡ true
     tgt q′ = go (lookupF VP (e-fn g)) refl q′
       where
-        go : ∀ mF → lookupF VP (e-fn g) ≡ mF → Data.Maybe.maybe′ (λ F → Data.List.length as ≡ᵇ Data.List.length (VFun.params F)) false mF ≡ true
+        go : ∀ mF → lookupF VP (e-fn g) ≡ mF → Data.Maybe.maybe′ Ok false mF ≡ true
            → Σ (VFun ℕ) λ F → lookupF VP (e-fn g) ≡ just F × Data.List.length as ≡ Data.List.length (VFun.params F)
-        go (just F) e r = F , e , Data.Nat.Properties.≡ᵇ⇒≡ (Data.List.length as) (Data.List.length (VFun.params F)) (subst T (sym r) tt)
+                             × retF (just (Data.List.length rs)) F ≡ true
+        go (just F) e r = F , e
+                        , Data.Nat.Properties.≡ᵇ⇒≡ (Data.List.length as) (Data.List.length (VFun.params F))
+                            (subst T (sym (∧-l {Data.List.length as ≡ᵇ Data.List.length (VFun.params F)} r)) tt)
+                        , ∧-r {Data.List.length as ≡ᵇ Data.List.length (VFun.params F)} r
         go nothing  e ()
 
 module Valid (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) where

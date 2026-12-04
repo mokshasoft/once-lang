@@ -27568,3 +27568,9 @@ obligations `frq` (the machine's frame size is `frOf`) and `pv` (every function 
 `callT` and `gets-len`) and `hypCall`: **Hyp's `vcall` case is proved** under the program obligations. **For
 review:** the obligations so far — `validF`/`callsF` per function, `NamesU`, `frq`, `LitC` — form the program check
 R5's pipeline must run; main's own (`validF`, `callsF`) join at init. Keep-going checked (136 modules).
+
+**D606 part 1 (2026-12-04, unattended under keep-going): the returns checked.** `VCheckSound.retF mn f`: each `ret`
+of `f` of arity `n` (`just n`), or none (`nothing` — main never returns); `ret-at` down a `Pos`. `callOK` (so
+`callsF`, `call-at`, `FunP.callT`) also asks the callee's returns be of the call's result count. Next (part 2): the
+stack invariant — `Chain.above` and `Live` carry `RetOK fn st` (`retF` at the top frame's result count, `nothing`
+on an empty stack), so Hyp's `ret` cases (arity; `[]` ⊥) are proved. Keep-going checked (136 modules).
