@@ -27527,3 +27527,9 @@ finds the target, and the arity (checker facts). Keep-going checked (135 modules
 takes it), `funP` fills it. **Hyp's `jmp` case is now `⊤`**: the target from `tgt-at` at `Live.place`'s position,
 `BlockAt` from `FunP.blk`. **For review:** validF is a proof-side obligation; R5's pipeline must run it (refusing a
 program it fails) before the switch. Keep-going checked (135 modules).
+
+**D600 (2026-12-04, unattended under keep-going): the branch's arms discharged.** `EmitStepSim.armOf`: an arm's
+`CB.Arm` from the function's checks — block and arity from `targetsF` at `Live.place` (`codeT-pos`/`tgt-at`),
+`BlockAt` from `FunP.blk`, the arguments' words from the run's definedness (`codeD`'s `jumpD`, `gets-total`), the
+size from `codeB`. Hyp's `brt` case is left with the own stub label only (next: `find-label` of `lab m` lands after the
+first arm's jump — the stub lemma). Keep-going checked (135 modules).
