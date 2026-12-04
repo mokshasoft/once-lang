@@ -131,7 +131,7 @@ module OutStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (owne
         { al-eq  = cong (OutI.o-al O) ea
         ; hlt-eq = MemRel.hlt-eq R ; flt-eq = MemRel.flt-eq R ; lft-eq = MemRel.lft-eq R ; log-eq = MemRel.log-eq R
         ; pub    = λ l pl → trans (rd-regs (Mem.loc m) _ l)
-                              (trans (MemRel.pub R l (subst (λ c → Pub B c l) cur-eq pl)) (sym (rd-regs s₀ _ l))) }
+                              (trans (MemRel.pub R l pl) (sym (rd-regs s₀ _ l))) }
       F₁ : FitsC (col d) fs₁
       F₁ = fr , λ e → trans (cong (λ n → suc (B + col d) <ᵇ n) (OutI.o-slots O al)) (fsl e)
       P₁ = put-core d m₁ fs₁ R₁ h F₁

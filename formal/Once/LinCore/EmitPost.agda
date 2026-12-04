@@ -36,7 +36,7 @@ open import Once.LinCore.Flat using (Lit)
 module Once.LinCore.EmitPost (fmt : TargetNum) {FS : FrameSemantics} where
 
 open import Once.LinCore.VCode fmt using (module Step)
-open import Once.LinCore.EmitLit fmt {FS} using (Pub; module Rel; stack-other; stack-same; pub-not-name; slot-apart)
+open import Once.LinCore.EmitLit fmt {FS} using (Pub; module Rel; stack-other; stack-same; slot-apart)
 open FlatMachine {FS} using (FlatState; module FlatState; flat-step-straight; straight-at)
 open FlatState using (floc; falloc; fpc)
 open MemOps {FS} using (readLoc; writeLocToStack)
@@ -91,7 +91,7 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (col : ℕ 
     rel-keep : ∀ (fs′ : FlatState) → falloc fs′ ≡ al
              → LocState.halted (floc fs′) ≡ LocState.halted s₀ → LocState.faulted (floc fs′) ≡ LocState.faulted s₀
              → LocState.left (floc fs′) ≡ LocState.left s₀ → LocState.ev-log (floc fs′) ≡ LocState.ev-log s₀
-             → (∀ l → Pub B (cur al) l → readLoc (floc fs′) l ≡ readLoc s₀ l)
+             → (∀ l → Pub l → readLoc (floc fs′) l ≡ readLoc s₀ l)
              → MemRel B m fs′
     rel-keep fs′ ea eh ef el eg ep = record
       { al-eq  = trans (MemRel.al-eq R) (sym ea)
@@ -99,7 +99,7 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (col : ℕ 
       ; flt-eq = trans (MemRel.flt-eq R) (sym ef)
       ; lft-eq = trans (MemRel.lft-eq R) (sym el)
       ; log-eq = trans (MemRel.log-eq R) (sym eg)
-      ; pub    = λ l pl → trans (MemRel.pub R l (subst (λ a → Pub B (cur a) l) ea pl)) (sym (ep l (subst (λ a → Pub B (cur a) l) ea pl))) }
+      ; pub    = λ l pl → trans (MemRel.pub R l pl) (sym (ep l pl)) }
 
     rdC-eq : ∀ (fs′ : FlatState) c′ → falloc fs′ ≡ al
            → reg-ok (LocState.regs (floc fs′)) (Gp c′) ≡ reg-ok rg (Gp c′)
@@ -144,7 +144,7 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (col : ℕ 
         sB = record s₀ { regs = rgB }
         fS : FlatState
         fS = record fs { floc = writeLocToStack sB (cur al) jd x′ ; fpc = n }
-        pub-write : ∀ l → Pub B (cur al) l → readLoc (writeLocToStack sB (cur al) jd x′) l ≡ readLoc sB l
-        pub-write (AtStack f j′) (_ , lt) = stack-other sB (cur al) jd x′ f j′ (pub-not-name B cd j′ lt)
-        pub-write (AtDynamic hl) _        = refl
+        pub-write : ∀ l → Pub l → readLoc (writeLocToStack sB (cur al) jd x′) l ≡ readLoc sB l
+        pub-write (AtStack f j′) ()
+        pub-write (AtDynamic hl) _ = refl
 

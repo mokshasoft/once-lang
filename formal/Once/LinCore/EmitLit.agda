@@ -7,11 +7,13 @@
 --
 -- The relation of a VCode memory `m` to a flat state `fs` (`MemRel`): the
 -- allocators equal, the flags and log equal, and the memory equal at every
--- PUBLIC location — the heap and the current frame's buffer (slots below
--- `B`). The rest (the save slot, the names' slots, the `Gp` registers) is
--- the emission's own: there the names live (`rdC`, read by
--- `EmitNames.Def.NamesAt`). The role registers are not related: the VCode
--- machine writes each before it reads it, within one instruction.
+-- PUBLIC location — the heap (D550). The stack is the emission's own: the
+-- names' slots and `Gp` registers (there the names live: `rdC`, read by
+-- `EmitNames.Def.NamesAt`), the save slot, and the buffer. The role registers
+-- and the buffer are not related: within one instruction the VCode machine
+-- writes each before it reads it (a sigop's answer is written whole,
+-- `writeTyped` pads a sum), and the flat calls and jumps use the buffer as
+-- their own scratch.
 --
 -- `vlit-step`: `ldConst v ∷ put d` (the emission's code) run from a related
 -- running state leaves a related state, `d`'s colour holding the word the
@@ -53,9 +55,9 @@ open MemOps {FS} using (readLoc)
 -- ★ the public locations, and the relation
 ------------------------------------------------------------------------
 
-Pub : ℕ → FrameSemantics.Frame FS → ValueLocation FS → Set
-Pub B cur (AtStack f j)  = (f ≡ cur) × (j < B)
-Pub B cur (AtDynamic _)  = ⊤
+Pub : ValueLocation FS → Set
+Pub (AtStack f j)  = ⊥
+Pub (AtDynamic _)  = ⊤
 
 module Rel (ldConst : ∀ {b} → Lit b → AbstractInstr) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; run; outOf)
@@ -71,7 +73,7 @@ module Rel (ldConst : ∀ {b} → Lit b → AbstractInstr) where
       flt-eq : LocState.faulted (Mem.loc m) ≡ LocState.faulted (floc fs)
       lft-eq : LocState.left (Mem.loc m) ≡ LocState.left (floc fs)
       log-eq : LocState.ev-log (Mem.loc m) ≡ LocState.ev-log (floc fs)
-      pub    : ∀ l → Pub B (cur (falloc fs)) l → readLoc (Mem.loc m) l ≡ readLoc (floc fs) l
+      pub    : ∀ l → Pub l → readLoc (Mem.loc m) l ≡ readLoc (floc fs) l
 
   ----------------------------------------------------------------------
   -- ★ the names' locations: colour `c` a register below `k`, else slot `suc (B + c)` of the frame
@@ -105,14 +107,6 @@ stack-same s f j w = aux (FrameSemantics._≟F_ FS f f) (Data.Nat._≟_ j j)
     aux (yes _) (yes _)  = refl
     aux (yes _) (no ¬e)  = ⊥-elim (¬e refl)
     aux (no ¬e) _        = ⊥-elim (¬e refl)
-
--- a public slot is below `B`, a name's slot is past it
-pub-not-name : ∀ B c j → j < B → suc (B + c) ≢ j
-pub-not-name B c j lt e = <-irrefl′ (subst (λ z → z < B) (sym e) lt)
-  where
-    <-irrefl′ : suc (B + c) < B → ⊥
-    <-irrefl′ q = Data.Nat.Properties.<-irrefl refl (Data.Nat.Properties.<-trans (Data.Nat.Properties.m≤m+n (suc B) c) q)
-      where import Data.Nat.Properties
 
 -- two colours' slots are apart
 slot-apart : ∀ B c c′ → c′ ≢ c → suc (B + c) ≢ suc (B + c′)
@@ -174,7 +168,7 @@ module LitStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (owne
       rel₁ : ∀ (fs′ : FlatState) → falloc fs′ ≡ falloc fs
            → LocState.halted (floc fs′) ≡ LocState.halted s₀ → LocState.faulted (floc fs′) ≡ LocState.faulted s₀
            → LocState.left (floc fs′) ≡ LocState.left s₀ → LocState.ev-log (floc fs′) ≡ LocState.ev-log s₀
-           → (∀ l → Pub B (cur (falloc fs)) l → readLoc (floc fs′) l ≡ readLoc s₀ l)
+           → (∀ l → Pub l → readLoc (floc fs′) l ≡ readLoc s₀ l)
            → MemRel B m′ fs′
       rel₁ fs′ ea eh ef el eg ep = record
         { al-eq  = trans (MemRel.al-eq R) (sym ea)
@@ -183,7 +177,7 @@ module LitStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (owne
         ; lft-eq = trans (MemRel.lft-eq R) (sym el)
         ; log-eq = trans (MemRel.log-eq R) (sym eg)
         ; pub    = λ l pl → trans (rd-regs (Mem.loc m) _ l)
-                              (trans (MemRel.pub R l (subst (λ a → Pub B (cur a) l) ea pl)) (sym (ep l (subst (λ a → Pub B (cur a) l) ea pl)))) }
+                              (trans (MemRel.pub R l pl) (sym (ep l pl))) }
 
       s₁ = floc fs₁
       al = falloc fs
@@ -221,9 +215,9 @@ module LitStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (owne
       -- ★ a slot colour
       fsS = record fs₁ { floc = writeLocToStack s₁ (cur al) j W ; fpc = suc (fpc fs₁) }
 
-      pub-write : ∀ l → Pub B (cur al) l → readLoc (writeLocToStack s₁ (cur al) j W) l ≡ readLoc s₁ l
-      pub-write (AtStack f j′) (_ , lt) = stack-other s₁ (cur al) j W f j′ (pub-not-name B c j′ lt)
-      pub-write (AtDynamic hl) _        = refl
+      pub-write : ∀ l → Pub l → readLoc (writeLocToStack s₁ (cur al) j W) l ≡ readLoc s₁ l
+      pub-write (AtStack f j′) ()
+      pub-write (AtDynamic hl) _ = refl
 
       postS : (c <ᵇ k) ≡ false → Post m′ fs fsS d
       postS e = record

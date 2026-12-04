@@ -26980,3 +26980,15 @@ frame-keeping, its step lemma, its environment), a flat chain with no control st
 and `Run` of the VCode machine's next state there. Instances: `joint-vlit`, `joint-vtag`, `joint-vcode`,
 `joint-valloc`. Not yet in `Run` (each its own step): the suspended frames and the return stack (component (c)'s
 stack part), the halted disjunct, the control steps.
+
+**D550 (2026-12-03, unattended under keep-going, for review): R4 — THE PUBLIC MEMORY IS THE HEAP.**
+`EmitLit.Pub` (what `MemRel` holds equal) was the heap and the current frame's buffer; now the heap alone. Found by
+planning the calls: the flat call passes arguments and results through the CALLER's buffer (`callArea`, `retOut`
+through the saved `Input1`, `fromBuf`), which the VCode machine never writes (it passes words), so after a return
+the buffers differ — "the buffer equal" was an obligation no call keeps. It is not needed: within one instruction
+the VCode machine writes every buffer word before it reads it (`bufIn` then the sigop's decode; the sigop's answer
+written whole — `writeTyped` pads a sum with zero words — then `bufOut`), so the buffer is per-instruction
+scratch like the role registers, and a sigop's locality (D542) is had from the two machines' equal writes. The
+jumps' parallel moves (`jumpTo`) use the buffer as scratch too. All proofs kept (the buffer's case of `pub-write`
+is now absurd). Noted for `vop`: `argC k-reg []` emits a stack pointer where `argM k-reg []` faults — unreachable
+when a scalar sigop has its one argument word; the step will ask it (a checker condition or R2b's obligation).
