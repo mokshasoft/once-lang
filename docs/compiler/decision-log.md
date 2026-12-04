@@ -27320,3 +27320,17 @@ VCode `vcallc` (`use e x`, `load-at w` through the closure, `codeEntry`, `findFn
 (AtDynamic hl))`), `1 ≤ w`, the code word at word `w` (`SV-Code ℓ`), and the code word's address inside the closure's
 block (`in-block?`: the flat `addr-at` checks it, the VCode load does not — a block-size fact R2b/StepSim discharges or
 the VCode machine's load-at should check alike).
+
+**D576 (2026-12-04, unattended under keep-going, for review): R4 (g) — the joints assembled, part 1: the frames across a straight step.**
+`LinCore.EmitAssemble`: `RunFrames.frames-run` (a straight trace of `Keeps` instructions keeps `Frames`, given
+`OkRun`/`OkBRun` at the run's states: `frames-straight` over `runS-keeps`, `runS-saved`, `runS-fret`, `runS-other`,
+`runS-slot`); `Forms.SynI` (vmov, vld, vaddr, valloc, vfree, vlit, vtag, vcode, vnz: their code is loads, stores
+into names' slots `suc (B + c)`, the heap's instructions and `out-nz`), `synQ`, and `syn-free`/`syn-freeB`: those
+instructions' code is `Free`/`FreeB B` by its forms (the constant's load assumed a `Free`/`FreeB` instruction —
+`ldConst` is a parameter). Left: `vst` (a store through the pointer's register: `InF`/`Away` hold as the word is NS —
+needs the register's word at the step, from `joint-vst`) and `vop` (the arguments' buffer slots `< B`, the sigop's
+answer address in the current frame below `B` — the D565 bound `length ws ≤ suc B` must tighten to `≤ B` for slot
+`B` to be kept, a layout fact from `bufOf`). Design of the assembly (next): `R σ fs = Live σ fs ⊎ Stop`, `Live` =
+the running function's `FunP`, its `Run`, `Frames` of `stack σ`, `frame σ ≡ FR`, `fb ≡ FR`; `step` by the code's form
+through the joints, each joint's hypotheses an obligations record's fields (then discharged from the checker and the
+layout, R2b/R3b); `ret` with an empty stack only in `main`, which ends in `leave` (an obligation).
