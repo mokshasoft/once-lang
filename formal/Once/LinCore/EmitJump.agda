@@ -281,6 +281,21 @@ subN-mem x (z ∷ zs) ys s m = go (x ≡ᵇ z) refl (memN z ys) refl
 -- ★★★ (D566) `jmp` IN THE JOINT
 ------------------------------------------------------------------------
 
+-- the moved arguments: no more than the arguments
+module Differ (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) where
+  open Once.LinCore.VEmit.Emit fmt ldConst k using (module InFun)
+  open InFun owner B fb col using (differ; locN)
+
+  differ-len : ∀ as ps → length (proj₁ (differ as ps)) ≤ length as
+  differ-len []       ps       = Data.Nat.z≤n
+  differ-len (a ∷ as) []       = Data.Nat.z≤n
+  differ-len (a ∷ as) (p ∷ ps) = go (locN a Data.Nat.≡ᵇ locN p)
+    where
+      r = differ as ps
+      go : ∀ b → length (proj₁ (if b then r else (a ∷ proj₁ r , p ∷ proj₂ r))) ≤ suc (length as)
+      go true  = Data.Nat.Properties.m≤n⇒m≤1+n (differ-len as ps)
+      go false = Data.Nat.s≤s (differ-len as ps)
+
 module JointJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ))
                 (k B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (LI Pm ps : ℕ → List ℕ)
                 (image : AbstractTrace) (FR : ℕ)

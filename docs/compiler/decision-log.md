@@ -27364,3 +27364,14 @@ loads only, a memory answer at `lea-slot a` — the current frame's slot `a` (it
 new hypothesis **`length as + length rs ≤ B`** (for review: the layout's `bufI (vop s as rs) = length as + length rs ≤
 bufOf f`, discharged with the layout facts), `tsize ≤ length rs` from `AnsOK` (`ts-of`). Hypotheses left: ArgOK,
 AnsOK, AnsEx (as D565). Next: the control steps in the relation (jmp, brt, leave, ret, vcall, vcallc), then StepSim.
+
+**D580 (2026-12-04, unattended under keep-going, for review): R4 (g) — jmp and brt in the relation.**
+`EmitAssemble.AssembleJmp.step-jmp`: `joint-jmp`, its end state definitionally the jump's straight runs then the
+pc's move, so the frames by `frames-run` (toBuf, fromBuf) and `frames-straight`; `gets` from `codeD`'s `jumpD`.
+`EmitBranch` (refactor): `joint-brt` takes a property `Q` with `Kept Q` (kept by a straight run of `Keeps`, `Free`,
+`FreeB B` instructions, by a pc move, by a fault) and `Q fs`, and returns `Q fs′` — the branch's end hides behind the
+tag's test, so the property travels through it; EmitBranch stays independent of `EmitCall`. `Arm.lb` tightened to
+`length as ≤ B` and `0 < B` (the tag word's store at slot 0) — for review: both layout facts (`sizeC` of a jump is
+`length as`, `bufOf = 1 ⊔ …`). `Differ.differ-len` moved to EmitJump. `AssembleBrt.step-brt`: `frames-kept`, and the
+frame/stack kept by every outcome (`jump-SF`, `maybe-SF`). Hypotheses (the jump's): BlockAt, arity, `length as ≤ B`,
+the branch's own label. Next: leave, ret, vcall, vcallc in the relation; then StepSim.

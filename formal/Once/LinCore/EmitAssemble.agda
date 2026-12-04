@@ -19,7 +19,7 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _<ᵇ_; _≤_)
+open import Data.Nat using (ℕ; zero; suc; _+_; _<ᵇ_; _≤_; _<_)
 open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.List using (List; []; _∷_; _++_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
@@ -670,3 +670,113 @@ module AssembleOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
       sq : VState.stack (stepS VP (vstate frm bl (i ⨾ c) e m st)) ≡ st
       sq = step-stack P refl (CJ.vm-runs P Rn)
       frames′ = subst (λ st₀ → Frames (FunP.B P) st₀ (runS t fs)) (sym sq) (frames-run t K (proj₁ BT) (proj₂ BT) (Live.frames L))
+
+----------------------------------------------------------------------
+-- ★★ (D580) the control steps in the relation: jmp
+----------------------------------------------------------------------
+
+open import Once.LinCore.EmitJump fmt {FS} using (module JointJmp; module Differ)
+open import Once.LinCore.VCode fmt using (VBlock; module VBlock; jmp)
+
+module AssembleJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (image : AbstractTrace) where
+  open Assemble ldConst fr VP k image
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; Env; gets)
+  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; blockAt)
+  open Calls ldConst fr k image using (FunP; module FunP; Frames; frames-straight)
+  open RunFrames ldConst fr k image using (frames-run)
+  module CJm (P : FunP) = JointJmp ldConst fr VP k (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) image (FunP.FR P) (FunP.gpfit P) (FunP.slfit P) (FunP.bufit P)
+  module COp (P : FunP) = OpStep ldConst k (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P)
+  module CVj (P : FunP) = JointVop ldConst fr VP k (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) image (FunP.FR P) (FunP.gpfit P) (FunP.slfit P) (FunP.bufit P)
+  module CTB (P : FunP) = ToBufFrames ldConst k (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P)
+  module CFB (P : FunP) = FromBufFrames ldConst k (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P)
+  module CDf (P : FunP) = Differ ldConst k (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P)
+
+  -- ★ the jump: its joint (hypotheses: the target block, its arity, the buffer's size), the frames kept
+  step-jmp : ∀ {l as frm bl e m st fs b} (L : Live (vstate frm bl (jmp l as) e m st) fs)
+           → blockAt bl l ≡ just b → CJm.BlockAt (Live.P L) l b
+           → length as ≡ length (VBlock.params b) → length as ≤ FunP.B (Live.P L)
+           → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
+             → Rel (stepS VP (vstate frm bl (jmp l as) e m st)) fs′ × 1 ≤ chain-ctrls ch
+  step-jmp {l} {as} {frm} {bl} {e} {m} {st} {fs} {b} L bq BA lp lb =
+    proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J))
+    , lift L (proj₁ (proj₂ (proj₂ (proj₂ J)))) (subst (λ st₀ → Frames (FunP.B P) st₀ (proj₁ (proj₂ J))) (sym sq) F₃) fq
+    , proj₂ (proj₂ (proj₂ (proj₂ J)))
+    where
+      P = Live.P L
+      Rn = Live.run L
+      σ = vstate frm bl (jmp l as) e m st
+      G = gets-total e as (λ n mn → CJ.Run.dfn {P} Rn n (subN-mem n as (CJ.Run.D {P} Rn) (∧-l _ (CJ.Run.defd {P} Rn)) mn))
+      J = CJm.joint-jmp P l as frm bl e m st fs bq (proj₂ G) BA Rn lp (Data.Nat.Properties.m≤n⇒m≤1+n lb)
+      s-eq : stepS VP σ ≡ vstate frm bl (VBlock.body b) (Step.sets {FS} {ℕ} Data.Nat._≟_ ldConst e (VBlock.params b) (proj₁ G)) m st
+      s-eq = trans (CJ.step-eq P {σ} refl (CJ.vm-runs P Rn)) (CJm.jump-eq P σ l as bq (proj₂ G))
+      sq : VState.stack (stepS VP σ) ≡ st
+      sq = cong VState.stack s-eq
+      fq : VState.frame (stepS VP σ) ≡ frm
+      fq = cong VState.frame s-eq
+      as′ = proj₁ (CE.differ P as (FunP.ps P l))
+      ps′ = proj₂ (CE.differ P as (FunP.ps P l))
+      t₁ = CE.toBuf P 0 as′
+      t₂ = CE.fromBuf P 0 ps′
+      la′ : 0 + length as′ ≤ FunP.B P
+      la′ = Data.Nat.Properties.≤-trans (CDf.differ-len P as (FunP.ps P l)) lb
+      F₁ = frames-run t₁ (COp.toBuf-all P (CVj.LK P) 0 as′) (free-run t₁ (CTB.toBuf-free P 0 as′) fs) (freeB-run (FunP.B P) t₁ (CTB.toBuf-freeB P 0 as′ la′) fs) (Live.frames L)
+      F₂ = frames-run t₂ (COp.fromBuf-all P (CVj.LK P) 0 ps′) (free-run t₂ (CFB.fromBuf-free P 0 ps′) _) (freeB-run (FunP.B P) t₂ (CFB.fromBuf-freeB P 0 ps′) _) F₁
+      F₃ : Frames (FunP.B P) st (record (runS t₂ (runS t₁ fs)) { fpc = _ })
+      F₃ = frames-straight refl refl refl (other-refl _ (FlatMachine.FlatState.floc (runS t₂ (runS t₁ fs)))) refl F₂
+
+-- ★ brt in the relation
+open import Once.LinCore.EmitBranch fmt {FS} using (module JointBrt)
+open import Once.LinCore.VCode fmt using (brt)
+
+module AssembleBrt (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (image : AbstractTrace) where
+  open Assemble ldConst fr VP k image
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; Env; gets; use)
+  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; jumpS; faultS; blockAt)
+  open Calls ldConst fr k image using (FunP; module FunP; Frames; frames-straight)
+  open RunFrames ldConst fr k image using (frames-run)
+  module CB (P : FunP) = JointBrt ldConst fr VP k (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) image (FunP.FR P) (FunP.gpfit P) (FunP.slfit P) (FunP.bufit P)
+
+  -- the frames: what a branch keeps
+  frames-kept : ∀ P st → CB.Kept P (Frames (FunP.B P) st)
+  frames-kept P st = record
+    { k-run = λ t fs₀ K F FB fr₀ → frames-run t K (free-run t F fs₀) (freeB-run (FunP.B P) t FB fs₀) fr₀
+    ; k-pc  = λ fs₀ n fr₀ → frames-straight refl refl refl (other-refl _ (FlatMachine.FlatState.floc fs₀)) refl fr₀
+    ; k-flt = λ fs₀ fr₀ → frames-straight refl refl refl (other-refl _ (FlatMachine.FlatState.floc fs₀)) refl fr₀ }
+
+  -- the frame and the stack kept
+  SF : VState → VState → Set
+  SF σ σ′ = VState.frame σ′ ≡ VState.frame σ × VState.stack σ′ ≡ VState.stack σ
+
+  maybe-SF : ∀ {σ} {A : Set} (f : A → VState) d mx → (∀ a → SF σ (f a)) → SF σ d → SF σ (maybe′ f d mx)
+  maybe-SF f d (just a) fa sd = fa a
+  maybe-SF f d nothing  fa sd = sd
+
+  jump-SF : ∀ σ l as → SF σ (jumpS σ l as)
+  jump-SF σ l as = maybe-SF {σ} _ (faultS σ) (blockAt (VState.blocks σ) l) (λ b → maybe-SF {σ} _ (faultS σ) (gets (VState.env σ) as) (λ ws → refl , refl) (refl , refl)) (refl , refl)
+
+  -- ★ the branch: its joint (hypotheses: its own label found, the arms' targets, a buffer), the frames kept
+  step-brt : ∀ {t l₀ a₀ l₁ a₁ frm bl e m st fs} (L : Live (vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st) fs)
+           → FlatMachine.find-label {FS} image (CE.lab (Live.P L) (CJ.Run.lab {Live.P L} (Live.run L)))
+               ≡ just (suc (suc (FlatMachine.FlatState.fpc fs + length (CB.pre (Live.P L) t))) + length (CE.jumpTo (Live.P L) (FunP.ps (Live.P L)) l₁ a₁))
+           → CB.Arm (Live.P L) bl e l₀ a₀ → CB.Arm (Live.P L) bl e l₁ a₁ → 0 < FunP.B (Live.P L)
+           → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
+             → Rel (stepS VP (vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st)) fs′ × 1 ≤ chain-ctrls ch
+  step-brt {t} {l₀} {a₀} {l₁} {a₁} {frm} {bl} {e} {m} {st} {fs} L fl A₀ A₁ bp =
+    proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J))
+    , lift L (proj₁ (proj₂ (proj₂ (proj₂ J)))) (subst (λ st₀ → Frames (FunP.B P) st₀ (proj₁ (proj₂ J))) (sym (proj₂ sf)) (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ J))))))
+           (proj₁ sf)
+    , proj₁ (proj₂ (proj₂ (proj₂ (proj₂ J))))
+    where
+      P = Live.P L
+      Rn = Live.run L
+      σ = vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st
+      J = CB.joint-brt P t l₀ a₀ l₁ a₁ frm bl e m st fs Rn fl A₀ A₁ (frames-kept P st) (Live.frames L) bp
+      K : Bool → VState
+      K z = if z then jumpS σ l₀ a₀ else jumpS σ l₁ a₁
+      kz : ∀ z → SF σ (K z)
+      kz true  = jump-SF σ l₀ a₀
+      kz false = jump-SF σ l₁ a₁
+      sf₀ : SF σ (use e t m (λ x → maybe′ K (faultS σ) (FlatMachine.tag-test {FS} (just x))) (λ m′ → record σ { vmem = m′ }))
+      sf₀ = maybe-SF {σ} _ _ (e t) (λ x → maybe-SF {σ} K (faultS σ) (FlatMachine.tag-test {FS} (just x)) kz (refl , refl)) (refl , refl)
+      sf : SF σ (stepS VP σ)
+      sf = subst (SF σ) (sym (CJ.step-eq P {σ} refl (CJ.vm-runs P Rn))) sf₀

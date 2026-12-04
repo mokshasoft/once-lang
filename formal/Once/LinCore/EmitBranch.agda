@@ -22,7 +22,7 @@ open import Data.Unit using (⊤; tt)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
-open import Relation.Nullary using (yes; no)
+open import Relation.Nullary using (yes; no; ¬_)
 import Data.Nat
 import Data.Nat.Properties
 import Data.Maybe
@@ -46,8 +46,11 @@ open import Once.LinCore.EmitPost fmt {FS} using (module P)
 open import Once.LinCore.EmitBuf fmt {FS} using (module BufStep; Holds)
 open import Once.LinCore.EmitStore fmt {FS} using (module StoreStep)
 open import Once.LinCore.EmitNames fmt using (module Def; mem-unionˡ; mem-unionʳ; ∧-r; refl-ᵇ)
-open import Once.LinCore.EmitJoint fmt {FS} using (module Joint)
-open import Once.LinCore.EmitJump fmt {FS} using (module JointJmp)
+open import Once.LinCore.EmitJoint fmt {FS} using (module Joint; Keeps; kp-load)
+open import Once.LinCore.EmitJump fmt {FS} using (module JointJmp; module Differ)
+open import Once.LinCore.EmitEnter fmt {FS} using (module ToBufFrames)
+open import Once.LinCore.EmitRet fmt {FS} using (module FromBufFrames)
+open import Once.LinCore.EmitFrames {FS} using (Free; FreeB)
 open import Once.LinCore.EmitOp fmt {FS} using (module OpStep)
 open import Once.LinCore.EmitFlat {FS} using (runS; runS-++; At; At-++ˡ; At-++ʳ; At-∷; Straight)
 open import Once.LinCore.EmitStop fmt {FS} using (module Stopped)
@@ -77,10 +80,13 @@ module JointBrt (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   open P ldConst k B col using (FitsC; rd-regs)
   open StoreStep ldConst k B owner fb col using (rel-flat)
   open Once.LinCore.VEmit.Emit fmt ldConst k using (module InFun)
-  open InFun owner B fb col using (toBuf; toSlot; jumpTo; codeC; lab; gp; sl)
+  open InFun owner B fb col using (toBuf; fromBuf; differ; toSlot; jumpTo; codeC; lab; gp; sl)
   open Def {FlatState} {StoredValue FS} rdC col using (NamesAt; keep-step)
   open BufStep ldConst k B owner fb col using (BufW; module BufW; toBuf-core)
-  open OpStep ldConst k B owner fb col using (LSQ; module LSQ; lea-eqF)
+  open OpStep ldConst k B owner fb col using (LSQ; module LSQ; lea-eqF; toBuf-all; fromBuf-all)
+  open ToBufFrames ldConst k B owner fb col using (toBuf-free; toBuf-freeB)
+  open FromBufFrames ldConst k B owner fb col using (fromBuf-free; fromBuf-freeB)
+  open Differ ldConst k B owner fb col using (differ-len)
   open Defd LI Pm using (codeD; jumpD)
   open Walk LI Pm using (walk; jlive)
   open Stopped ldConst using (Stop)
@@ -219,17 +225,56 @@ module JointBrt (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       g   : gets e as ≡ just wds
       BA  : BlockAt l blk
       lp  : length as ≡ length (VBlock.params blk)
-      lb  : length as ≤ suc B
+      lb  : length as ≤ B
+
+  -- ★ (D580) what a branch keeps, whatever it is (the frames below, `EmitCall.Frames`): kept by a straight run
+  -- that keeps the frame and writes only the current frame below slot `B`, a pc's move, a fault
+  record Kept (Q : FlatState → Set) : Set₁ where
+    field
+      k-run : ∀ t fs₀ → All Keeps t → All Free t → All (FreeB B) t → Q fs₀ → Q (runS t fs₀)
+      k-pc  : ∀ fs₀ n → Q fs₀ → Q (record fs₀ { fpc = n })
+      k-flt : ∀ fs₀ → Q fs₀ → Q (flat-fault fs₀)
+
+  private
+    ne-B : ∀ c → ¬ suc (B + c) ≡ B
+    ne-B c e = Data.Nat.Properties.<-irrefl (sym e) (Data.Nat.s≤s (Data.Nat.Properties.m≤m+n B c))
+
+    pre-free : ∀ t → All Free (pre t)
+    pre-free t = go (col t <ᵇ k)
+      where
+        go : ∀ b → All Free (if b then instr-store (gp t) (p-slot 0) ∷ lea-slot 0 ∷ [] else lea-slot (sl t) ∷ [])
+        go true  = (λ _ _ → tt) ∷ (λ _ _ → tt) ∷ []
+        go false = (λ _ _ → tt) ∷ []
+
+    pre-freeB : 0 < B → ∀ t → All (FreeB B) (pre t)
+    pre-freeB bp t = go (col t <ᵇ k)
+      where
+        go : ∀ b → All (FreeB B) (if b then instr-store (gp t) (p-slot 0) ∷ lea-slot 0 ∷ [] else lea-slot (sl t) ∷ [])
+        go true  = (λ _ _ e → Data.Nat.Properties.<-irrefl e bp) ∷ (λ _ _ → tt) ∷ []
+        go false = (λ _ _ → tt) ∷ []
+
+  -- an arm's jump keeps it
+  jump-kept : ∀ {Q} → Kept Q → ∀ l as fs₀ n → length as ≤ B → Q fs₀
+            → Q (record (runS (fromBuf 0 (proj₂ (differ as (ps l)))) (runS (toBuf 0 (proj₁ (differ as (ps l)))) fs₀)) { fpc = n })
+  jump-kept KQ l as fs₀ n lb q =
+    Kept.k-pc KQ _ _ (Kept.k-run KQ t₂ _ (fromBuf-all LK 0 ps′) (fromBuf-free 0 ps′) (fromBuf-freeB 0 ps′)
+                        (Kept.k-run KQ t₁ fs₀ (toBuf-all LK 0 as′) (toBuf-free 0 as′)
+                                    (toBuf-freeB 0 as′ (Data.Nat.Properties.≤-trans (differ-len as (ps l)) lb)) q))
+    where
+      as′ = proj₁ (differ as (ps l))
+      ps′ = proj₂ (differ as (ps l))
+      t₁ = toBuf 0 as′
+      t₂ = fromBuf 0 ps′
 
   one-≤ : ∀ c₁ X → 1 ≤ X → 1 ≤ c₁ + X
   one-≤ c₁ X p = Data.Nat.Properties.≤-trans p (Data.Nat.Properties.m≤n+m X c₁)
 
   joint-brt : ∀ t l₀ a₀ l₁ a₁ frm bl e m st fs (Rn : Run (vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st) fs)
             → find-label image (lab (Run.lab Rn)) ≡ just (suc (suc (fpc fs + length (pre t))) + length (jumpTo ps l₁ a₁))
-            → Arm bl e l₀ a₀ → Arm bl e l₁ a₁
+            → Arm bl e l₀ a₀ → Arm bl e l₁ a₁ → ∀ {Q} → Kept Q → Q fs → 0 < B
             → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
-              → Ends (stepS VP (vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st)) fs′ × 1 ≤ chain-ctrls ch
-  joint-brt t l₀ a₀ l₁ a₁ frm bl e m st fs Rn fl A₀ A₁ = go (tag-test (just x)) refl
+              → Ends (stepS VP (vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st)) fs′ × 1 ≤ chain-ctrls ch × Q fs′
+  joint-brt t l₀ a₀ l₁ a₁ frm bl e m st fs Rn fl A₀ A₁ {Q} KQ q₀ bp = go (tag-test (just x)) refl
     where
       σ = vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st
       mL = Run.lab Rn
@@ -308,15 +353,20 @@ module JointBrt (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       sb₁ n mn = mem-unionʳ n (t ∷ []) (unionN (jlive l₀ a₀) (jlive l₁ a₁)) (mem-unionʳ n (jlive l₀ a₀) (jlive l₁ a₁) mn)
       ft : ∀ {r} → tag-test (just x) ≡ r → tag-test (flat-read-tag (falloc fs₂) (floc fs₂)) ≡ r
       ft q = trans (cong tag-test (TagIn.tag TI)) q
-      Goal = Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch → Ends (stepS VP σ) fs′ × 1 ≤ chain-ctrls ch
+      Goal = Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch → Ends (stepS VP σ) fs′ × 1 ≤ chain-ctrls ch × Q fs′
+      -- ★ (D580) the kept property at the branch
+      q₂ : Q fs₂
+      q₂ = Kept.k-run KQ (mov-to-input ∷ []) fs₁ (kp-load _ _ ∷ []) ((λ _ _ → tt) ∷ []) ((λ _ _ → tt) ∷ [])
+             (Kept.k-run KQ (pre t) fs (pre-all LK t) (pre-free t) (pre-freeB bp t) q₀)
       go : ∀ r → tag-test (just x) ≡ r → Goal
       go (just true) q =
         Flat.e-M F₁₂ + (2 + proj₁ T) , proj₁ (proj₂ T) , FlatSteps-++ ch₁ (FlatSteps-++ ch-br (proj₁ (proj₂ (proj₂ T))))
         , inj₁ (subst (λ σ₀ → Run σ₀ (proj₁ (proj₂ T))) (sym v-eq) (proj₁ (proj₂ (proj₂ (proj₂ T))))) , ctl
+        , jump-kept KQ l₀ a₀ fs₄ _ lb (Kept.k-pc KQ fs₂ _ q₂)
         where
           open Arm A₀
           fs₄ = record fs₂ { fpc = suc posL }
-          T = jump-tail l₀ a₀ frm bl e m st fs₄ {blk} {wds} g BA (ja l₀ a₀ (suc posL) jd₀ sb₀ (At-∷ image posL lbl J₀ atL)) lp lb
+          T = jump-tail l₀ a₀ frm bl e m st fs₄ {blk} {wds} g BA (ja l₀ a₀ (suc posL) jd₀ sb₀ (At-∷ image posL lbl J₀ atL)) lp (Data.Nat.Properties.m≤n⇒m≤1+n lb)
           after : flat-exec-instr br image fs₂ ≡ record fs₂ { fpc = posL }
           after = trans (cong (λ z → do-branch-test z (lab mL) image fs₂) (ft q)) (cong (λ z → do-jump z fs₂) fl)
           ch-br : FlatSteps image 2 fs₂ fs₄
@@ -329,12 +379,13 @@ module JointBrt (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       go (just false) q =
         Flat.e-M F₁₂ + (1 + proj₁ T) , proj₁ (proj₂ T) , FlatSteps-++ ch₁ (FlatSteps-++ ch-br (proj₁ (proj₂ (proj₂ T))))
         , inj₁ (subst (λ σ₀ → Run σ₀ (proj₁ (proj₂ T))) (sym v-eq) (proj₁ (proj₂ (proj₂ (proj₂ T))))) , ctl
+        , jump-kept KQ l₁ a₁ fs₄ _ lb (Kept.k-pc KQ fs₂ _ q₂)
         where
           open Arm A₁
           fs₄ = record fs₂ { fpc = suc (fpc fs₂) }
           atJ : At image (suc (fpc fs₂)) J₁
           atJ = subst (λ p → At image (suc p) J₁) (sym pc₂) (At-++ˡ image (suc (suc (fpc fs + length (pre t)))) J₁ (lbl ∷ J₀) at₃)
-          T = jump-tail l₁ a₁ frm bl e m st fs₄ {blk} {wds} g BA (ja l₁ a₁ (suc (fpc fs₂)) jd₁ sb₁ atJ) lp lb
+          T = jump-tail l₁ a₁ frm bl e m st fs₄ {blk} {wds} g BA (ja l₁ a₁ (suc (fpc fs₂)) jd₁ sb₁ atJ) lp (Data.Nat.Properties.m≤n⇒m≤1+n lb)
           after : flat-exec-instr br image fs₂ ≡ fs₄
           after = cong (λ z → do-branch-test z (lab mL) image fs₂) (ft q)
           ch-br : FlatSteps image 1 fs₂ fs₄
@@ -346,7 +397,7 @@ module JointBrt (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
                       (one-≤ (chain-ctrls ch₁) _ (subst (1 ≤_) (sym (chain-ctrls-++ ch-br (proj₁ (proj₂ (proj₂ T))))) (Data.Nat.s≤s Data.Nat.z≤n)))
       go nothing q =
         Flat.e-M F₁₂ + 1 , flat-fault fs₂ , FlatSteps-++ ch₁ ch-br
-        , inj₂ (subst (λ σ₀ → Stop (VState.vmem σ₀) (flat-fault fs₂)) (sym v-eq) stp) , ctl
+        , inj₂ (subst (λ σ₀ → Stop (VState.vmem σ₀) (flat-fault fs₂)) (sym v-eq) stp) , ctl , Kept.k-flt KQ fs₂ q₂
         where
           after : flat-exec-instr br image fs₂ ≡ flat-fault fs₂
           after = cong (λ z → do-branch-test z (lab mL) image fs₂) (ft q)
