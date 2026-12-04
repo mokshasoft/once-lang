@@ -27396,3 +27396,10 @@ more), `stepStop` (a stopped pair stays: `stepS` of a halted state is itself, no
 related state steps, given `LitC` and the obligations `ob : ∀ L → Hyp L`. Checked by the keep-going cone check (131
 modules), not `make certified` (the user, 2026-12-04: gates run before the merge). Next: StepSim's other fields (init
 at the image's start, obs) and the obligations' discharge (layout, R3b's checker, run invariants for closures).
+
+**D583 (2026-12-04, unattended under keep-going): R4 (g) — StepSim assembled.** `EmitStepSim.Steps`: `obsRel`
+(related states show the same halted flag, ending and log: `MemRel`'s equalities for a running pair, `Stop`'s for a
+stopped one) and `stepSim lc ob se sl first init : StepSim VP v₀ image fs₀` (`R = Live ⊎ Stop`). With EmitStep's
+`run` this is the whole-run `EmitSim`. What it still takes: the start's facts and the first flat step, `init` (main's
+first state related after `c-start`), `LitC` (the target's constant load), and the obligations `∀ L → Hyp L` —
+the next steps, then R2b/R3b/R5. Keep-going checked (132 modules).

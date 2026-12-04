@@ -21,7 +21,7 @@ open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (⊤; tt)
 open import Data.Empty using (⊥)
 open import Data.Maybe using (just)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Relation.Nullary using (¬_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
@@ -41,7 +41,9 @@ module Once.LinCore.EmitStepSim (fmt : TargetNum) (ans : FFIAnswers) (bw : Base 
 
 open import Once.LinCore.VCode fmt using (VFun; VIns; VCode; module VBlock; module Step; module Machine; _⨾_; jmp; brt; ret; leave;
                                           vmov; vld; vaddr; valloc; vfree; vlit; vtag; vcode; vnz; vst; vop; vcall; vcallc)
-open import Once.LinCore.LayerSim fmt ans bw using (vctrl; ctrlC)
+open import Once.LinCore.LayerSim fmt ans bw using (vctrl; ctrlC; Obs; locOf)
+open import Once.LinCore.EmitLit fmt using (module Rel)
+open import Once.LinCore.EmitStep fmt ans bw using (StepSim)
 open import Once.LinCore.Core fmt using (Sig; module Sig)
 open import Once.SigOp.Info using (module SigOpInfo)
 open import Once.LinCore.EmitAssemble fmt using (module Assemble; module AssembleSt; module AssembleOp; module AssembleJmp;
@@ -58,6 +60,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; blockAt; Susp; module Susp)
   open Calls {FS} ldConst fr k image using (FunP; module FunP; module Top; chain-inv)
   open Stopped {FS} ldConst using (Stop; module Stop)
+  open Rel {FS} ldConst using (module MemRel)
   open Assemble {FS} ldConst fr VP k image
   open AssembleSt {FS} ldConst fr VP k image using (step-vst)
   open AssembleOp {FS} ldConst fr VP k image using (step-vop; module CVS)
@@ -166,3 +169,28 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   stepRel : LitC → (∀ {σ fs} (L : Live σ fs) → Hyp L) → ∀ {σ fs} → Rel σ fs → Out σ fs
   stepRel lc ob (inj₁ L) = stepLive lc L (ob L)
   stepRel lc ob (inj₂ S) = stepStop S
+
+  ----------------------------------------------------------------------
+  -- ★ related states show the same: halted, how it ended, the events
+  ----------------------------------------------------------------------
+
+  private
+    tri : ∀ {A B C : Set} {a a′ : A} {b b′ : B} {c c′ : C} → a ≡ a′ → b ≡ b′ → c ≡ c′ → (a , b , c) ≡ (a′ , b′ , c′)
+    tri refl refl refl = refl
+
+  obsRel : ∀ {σ fs} → Rel σ fs → Obs {FS} ldConst fr (FlatState.floc fs) ≡ Obs {FS} ldConst fr (locOf {FS} ldConst fr σ)
+  obsRel (inj₁ L) = tri (sym (MemRel.hlt-eq R)) (sym (cong₂ _,_ (MemRel.lft-eq R) (MemRel.flt-eq R))) (sym (MemRel.log-eq R))
+    where R = CJ.Run.rel {Live.P L} (Live.run L)
+  obsRel (inj₂ S) = tri (trans (Stop.f-halted S) (sym (Stop.v-halted S))) (sym (Stop.end-eq S)) (sym (Stop.log-eq S))
+
+  ----------------------------------------------------------------------
+  -- ★★ THE STEP SIMULATION: from the start's facts, the first state related, and the obligations
+  ----------------------------------------------------------------------
+
+  stepSim : ∀ {v₀ fs₀ fs₁} → LitC → (∀ {σ fs} (L : Live σ fs) → Hyp L)
+          → ending (FlatState.floc fs₀) ≡ (false , false) → LocState.ev-log (FlatState.floc fs₀) ≡ []
+          → FlatSteps image 1 fs₀ fs₁ → Rel v₀ fs₁
+          → StepSim {FS} ldConst fr VP v₀ image fs₀
+  stepSim {fs₁ = fs₁} lc ob se sl fst ini = record
+    { R = Rel ; start-ending = se ; start-log = sl ; fs₁ = fs₁ ; first = fst ; init = ini
+    ; obs = obsRel ; step = stepRel lc ob }
