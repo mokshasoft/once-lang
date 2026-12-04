@@ -95,6 +95,5 @@ import DirectedHoTT.Spec.Signature
 import DirectedHoTT.Spec.Syntax
 import DirectedHoTT.Spec.Typing
 import DirectedHoTT.Spec.TypingA
-import DirectedHoTT.Spec.TypingR
 import DirectedHoTT.Spec.Usage
 import DirectedHoTT.Spec.Variance

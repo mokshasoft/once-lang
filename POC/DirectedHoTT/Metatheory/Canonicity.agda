@@ -643,32 +643,32 @@ data UProg (c : RTm ε) : Set where
 -- generation for the nullary intro forms and codes (local: nothing
 --   upstream needs them).
 gen-unit : {Γ : Ctx} {C : RTy ⌊ Γ ⌋} → Γ ⊢ unit ∷ C → C ≅ᵀ Unit
-gen-unit ⊢unit      = crflᵀ
-gen-unit (⊢conv d c) = ctrnᵀ (csymᵀ c) (gen-unit d)
+gen-unit ⊢unitᵛ      = crflᵀ
+gen-unit (⊢convᵛ d c) = ctrnᵀ (csymᵀ c) (gen-unit d)
 
 gen-nzero : {Γ : Ctx} {C : RTy ⌊ Γ ⌋} → Γ ⊢ nzero ∷ C → C ≅ᵀ Nat
-gen-nzero ⊢nzero      = crflᵀ
-gen-nzero (⊢conv d c) = ctrnᵀ (csymᵀ c) (gen-nzero d)
+gen-nzero ⊢nzeroᵛ      = crflᵀ
+gen-nzero (⊢convᵛ d c) = ctrnᵀ (csymᵀ c) (gen-nzero d)
 
 gen-⌜base⌝ : {Γ : Ctx} {C : RTy ⌊ Γ ⌋} → Γ ⊢ ⌜base⌝ ∷ C → C ≅ᵀ U
-gen-⌜base⌝ ⊢⌜base⌝      = crflᵀ
-gen-⌜base⌝ (⊢conv d c) = ctrnᵀ (csymᵀ c) (gen-⌜base⌝ d)
+gen-⌜base⌝ ⊢⌜base⌝ᵛ      = crflᵀ
+gen-⌜base⌝ (⊢convᵛ d c) = ctrnᵀ (csymᵀ c) (gen-⌜base⌝ d)
 
 gen-⌜Nat⌝ : {Γ : Ctx} {C : RTy ⌊ Γ ⌋} → Γ ⊢ ⌜Nat⌝ ∷ C → C ≅ᵀ U
-gen-⌜Nat⌝ ⊢⌜Nat⌝       = crflᵀ
-gen-⌜Nat⌝ (⊢conv d c) = ctrnᵀ (csymᵀ c) (gen-⌜Nat⌝ d)
+gen-⌜Nat⌝ ⊢⌜Nat⌝ᵛ       = crflᵀ
+gen-⌜Nat⌝ (⊢convᵛ d c) = ctrnᵀ (csymᵀ c) (gen-⌜Nat⌝ d)
 
 gen-⌜Unit⌝ : {Γ : Ctx} {C : RTy ⌊ Γ ⌋} → Γ ⊢ ⌜Unit⌝ ∷ C → C ≅ᵀ U
-gen-⌜Unit⌝ ⊢⌜Unit⌝      = crflᵀ
-gen-⌜Unit⌝ (⊢conv d c) = ctrnᵀ (csymᵀ c) (gen-⌜Unit⌝ d)
+gen-⌜Unit⌝ ⊢⌜Unit⌝ᵛ      = crflᵀ
+gen-⌜Unit⌝ (⊢convᵛ d c) = ctrnᵀ (csymᵀ c) (gen-⌜Unit⌝ d)
 
 gen-⌜Fin⌝ : {Γ : Ctx} {n : RTm ⌊ Γ ⌋} {C : RTy ⌊ Γ ⌋} → Γ ⊢ ⌜Fin⌝ n ∷ C → C ≅ᵀ U
-gen-⌜Fin⌝ (⊢⌜Fin⌝ _)  = crflᵀ
-gen-⌜Fin⌝ (⊢conv d c) = ctrnᵀ (csymᵀ c) (gen-⌜Fin⌝ d)
+gen-⌜Fin⌝ (⊢⌜Fin⌝ᵛ _)  = crflᵀ
+gen-⌜Fin⌝ (⊢convᵛ d c) = ctrnᵀ (csymᵀ c) (gen-⌜Fin⌝ d)
 
 gen-fzero : {Γ : Ctx} {C : RTy ⌊ Γ ⌋} → Γ ⊢ fzero ∷ C → Σ (RTm ⌊ Γ ⌋) (λ n → C ≅ᵀ Fin (nsuc n))
-gen-fzero (⊢fzero _)  = _ , crflᵀ
-gen-fzero (⊢conv d c) with gen-fzero d
+gen-fzero (⊢fzeroᵛ _)  = _ , crflᵀ
+gen-fzero (⊢convᵛ d c) with gen-fzero d
 ... | n , c' = n , ctrnᵀ (csymᵀ c) c'
 
 ------------------------------------------------------------------------

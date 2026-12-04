@@ -406,7 +406,7 @@ viewΠslow {Γ} {T = T} wΓ d with nfOf wΓ d
 ... | nfv N c dN n with isΠ? N
 ...   | no ¬Π = inj₂ (λ { (_ , (_ , d')) → ¬Π (nf-Π n (ctrnᵀ (csymᵀ c) (uniqᴬ d d'))) })
 ...   | yes (F , (G , refl)) with dN
-...     | ty-Π dF dG =
+...     | ty-Πᵛ dF dG =
           inj₁ (πv (liftTy F) (liftTy G)
                    (⊢ᴬconv d (subst (λ Z → ⌈ T ⌉ᵀ ≅ᵀ Z) (sym (cong₂Π (era-liftTy F (λ s → n (ξ-Πˡ s))) (era-liftTy G (λ s → n (ξ-Πʳ s))))) c))
                    (subst (λ Z → ⌈ Γ ⌉ᶜ ⊢ty Z) (sym (era-liftTy F (λ s → n (ξ-Πˡ s)))) dF))
@@ -435,7 +435,7 @@ domΠ wΓ d r n with validity wΓ (erase d)
 ... | wf A' c dA' with church-rosserᵀ (ctrnᵀ (csymᵀ c) (red→≅ᵀ r))
 ...   | C , (r₁ , r₂) with nf-stuckᵀ n r₂
 ...     | refl with srᵀ* dA' r₁
-...       | ty-Π dF dG = dF
+...       | ty-Πᵛ dF dG = dF
 
 viewΠeval : {t : ATm ⌊ Γ ⌋ᴬ} {T : ATy ⌊ Γ ⌋ᴬ} → ⊢ctx ⌈ Γ ⌉ᶜ → Γ ⊢ᴬ t ∷ T → ΠV Γ t ⊎ (¬ ΠTyped Γ t)
 viewΠeval {Γ} {T = T} wΓ d with evalᵀ evalFuel ⌈ T ⌉ᵀ
@@ -467,7 +467,7 @@ domΠ≅ wΓ d cv n with validity wΓ (erase d)
 ... | wf A' c dA' with church-rosserᵀ (ctrnᵀ (csymᵀ c) cv)
 ...   | C , (r₁ , r₂) with nf-stuckᵀ n r₂
 ...     | refl with srᵀ* dA' r₁
-...       | ty-Π dF dG = dF
+...       | ty-Πᵛ dF dG = dF
 
 viewΠby : {t : ATm ⌊ Γ ⌋ᴬ} {T : ATy ⌊ Γ ⌋ᴬ} → ⊢ctx ⌈ Γ ⌉ᶜ → Γ ⊢ᴬ t ∷ T → Maybe (NfOf ⌈ T ⌉ᵀ) → ΠV Γ t ⊎ (¬ ΠTyped Γ t)
 viewΠby wΓ d nothing = viewΠeval wΓ d

@@ -46,7 +46,10 @@ open import DirectedHoTT.Spec.Typing 𝒮 n
         ; ⊢⌜IMu⌝; ⊢ielim; El-⌜IMu⌝; ⊢unit; ⊢nzero; ⊢nsuc; ⊢natrec; ⊢ordtr
         ; ⊢ctx_; c-◇; c-▹; ⊢id; ⊢appex; ⊢dih; ⊢psplit; ty-DIh; ⊢fcase0; csym
         ; ⊢fsuc; motCtx; ⊢fcase; El-⌜Fin⌝; ⊢⌜Fin⌝; ⊢dpay; ⊢dρ; ⊢dι; ⊢dσ; crfl
-        ; ty-Desc; ty-Fin; ⊢fzero; ⊢ref )
+        ; ty-Desc; ty-Fin; ⊢fzero; ⊢ref
+        ; ty-DIhᵛ; ty-Descᵛ; ty-Elᵛ; ty-Finᵛ; ty-Homᵛ; ty-Idᵛ; ty-Natᵛ; ty-Uᵛ; ty-Unitᵛ; ty-baseᵛ; ty-Πᵛ; ty-Σᵛ; ⊢fstᵛ; ⊢fzeroᵛ; ⊢nzeroᵛ; ⊢refᵛ; ⊢unitᵛ; ⊢varᵛ; ⊢⌜base⌝ᵛ
+        ; ty-IMuᵛ; ⊢absurdᵛ; ⊢apᵛ; ⊢appᵛ; ⊢conᵛ; ⊢convᵛ; ⊢dihᵛ; ⊢dpayᵛ; ⊢dιᵛ; ⊢dρᵛ; ⊢dσᵛ; ⊢fcaseᵛ; ⊢fcase0ᵛ; ⊢fsucᵛ; ⊢hreflᵛ; ⊢idreflᵛ; ⊢ielimᵛ; ⊢jsubᵛ; ⊢lamᵛ; ⊢natrecᵛ; ⊢nsucᵛ; ⊢pairᵛ; ⊢psplitᵛ; ⊢sndᵛ; ⊢trᵛ; ⊢trUᵛ; ⊢⌜Fin⌝ᵛ; ⊢⌜Hom⌝ᵛ; ⊢⌜IMu⌝ᵛ; ⊢⌜Id⌝ᵛ; ⊢⌜Nat⌝ᵛ; ⊢⌜Unit⌝ᵛ; ⊢⌜Π⌝ᵛ; ⊢⌜Σ⌝ᵛ
+        ; ⊢ordtrᵛ )
 open import DirectedHoTT.Spec.Variance
   using ( 𝔹; true; false; occTm; subTm-occ; pw?; stkC?; stkA?; pwBody; pwDom
         ; pwShift; pw?-ren; stkC?-ren; stkA?-ren; pwBody-ren; wk-ren-tm
@@ -1385,23 +1388,23 @@ motSem : {σ : Sub ⌊ Γ ⌋ Ξ} {I D : RTm ⌊ Γ ⌋} {M : RTy ((⌊ Γ ⌋ �
 -- TYPE FORMATION.  `base`/`U` are their own whnf; `Π`/`Σ'` build the family by
 -- extending the substitution; `El` is the one that changes level — down to `⊩₀`
 -- through `sem-El`, and back up through `emb`.
-fund-ty ty-base x₀ ρ = ⊩₁base doneᵀ
-fund-ty ty-U    x₀ ρ = ⊩₁U doneᵀ
-fund-ty {Ξ = Ξ} {σ = σ} (ty-Π {B = B} tyA tyB) x₀ ρ = ⊩₁Π doneᵀ ⊩F ⊩G
+fund-ty ty-baseᵛ x₀ ρ = ⊩₁base doneᵀ
+fund-ty ty-Uᵛ    x₀ ρ = ⊩₁U doneᵀ
+fund-ty {Ξ = Ξ} {σ = σ} (ty-Πᵛ {B = B} tyA tyB) x₀ ρ = ⊩₁Π doneᵀ ⊩F ⊩G
   where
     ⊩F = fund-ty tyA x₀ ρ
 
     ⊩G : (u : RTm Ξ) → ⊩F ⊩₁∋ u → ⊩₁ (subTy (single u) (subTy (extS σ) B))
     ⊩G u r = ⊩₁cast (sym (sub-single-Ty σ u B))
                     (fund-ty tyB x₀ (⊩ˢ-ext ρ ⊩F u r))
-fund-ty {Ξ = Ξ} {σ = σ} (ty-Σ {B = B} tyA tyB) x₀ ρ = ⊩₁Σ doneᵀ ⊩F ⊩G
+fund-ty {Ξ = Ξ} {σ = σ} (ty-Σᵛ {B = B} tyA tyB) x₀ ρ = ⊩₁Σ doneᵀ ⊩F ⊩G
   where
     ⊩F = fund-ty tyA x₀ ρ
 
     ⊩G : (u : RTm Ξ) → ⊩F ⊩₁∋ u → ⊩₁ (subTy (single u) (subTy (extS σ) B))
     ⊩G u r = ⊩₁cast (sym (sub-single-Ty σ u B))
                     (fund-ty tyB x₀ (⊩ˢ-ext ρ ⊩F u r))
-fund-ty {σ = σ} (ty-El {c = c} dc) x₀ ρ = emb (sem-El doneᵀ hc)
+fund-ty {σ = σ} (ty-Elᵛ {c = c} dc) x₀ ρ = emb (sem-El doneᵀ hc)
   where
     -- `fund` hands back SOME derivation of `⊩₁ U`; move it onto `⊩₁U doneᵀ`
     -- first (both are derivations of the same type, so `irrel₁ crflᵀ` suffices)
@@ -1413,22 +1416,22 @@ fund-ty {σ = σ} (ty-El {c = c} dc) x₀ ρ = emb (sem-El doneᵀ hc)
 -- `⊩₁ A[σ]` (the `ty-El` idiom: `irrel₁` at `crflᵀ`).  `Hom` is
 -- substitution-stable definitionally, so the goal needs no cast.
 -- `ty-Id` — Id is INERT: the interp is immediate, no semantic action.
-fund-ty (ty-Id tyA dt du) x₀ ρ = ⊩₁Id doneᵀ
+fund-ty (ty-Idᵛ tyA dt du) x₀ ρ = ⊩₁Id doneᵀ
 -- ★ WF stage A: the datatype core's formers are substitution-stable and
 -- INERT, so their interps are immediate.
-fund-ty ty-Unit x₀ ρ = ⊩₁Unit doneᵀ
-fund-ty ty-Nat  x₀ ρ = ⊩₁Nat  doneᵀ
+fund-ty ty-Unitᵛ x₀ ρ = ⊩₁Unit doneᵀ
+fund-ty ty-Natᵛ  x₀ ρ = ⊩₁Nat  doneᵀ
 -- ★★ LEVITATED FAMILIES — formation.  A description's meaning IS its
 --   interpretation (`desc-view`); the family stores it with the index
 --   type's representative.  `Desc I` needs only the index code's decoding;
 --   the hypotheses' type is `dihTy` at the motive's semantics.
-fund-ty {σ = σ} (ty-IMu {I = I} dI dD di) x₀ ρ =
+fund-ty {σ = σ} (ty-IMuᵛ {I = I} dI dD di) x₀ ρ =
   ⊩₁IMu doneᵀ crfl crfl crfl ⊩I (elIdx crfl ⊩I (fund di x₀ ρ))
         (famInterp crfl ⊩I (relTy (DescF-sub σ I) (fund dD x₀ ρ)))
   where ⊩I = sem-El doneᵀ (uSem (fund dI x₀ ρ))
-fund-ty (ty-Desc dI) x₀ ρ = ⊩₁Desc doneᵀ crfl (sem-El doneᵀ (uSem (fund dI x₀ ρ)))
-fund-ty (ty-Fin dn) x₀ ρ = ⊩₁Fin doneᵀ
-fund-ty {σ = σ} (ty-DIh {I = I} {D = D} dI dD dM dC dp) x₀ ρ = dihTy KF (motSem {D = D} dM x₀ ρ crfl ⊩I KF) KC l
+fund-ty (ty-Descᵛ dI) x₀ ρ = ⊩₁Desc doneᵀ crfl (sem-El doneᵀ (uSem (fund dI x₀ ρ)))
+fund-ty (ty-Finᵛ dn) x₀ ρ = ⊩₁Fin doneᵀ
+fund-ty {σ = σ} (ty-DIhᵛ {I = I} {D = D} dI dD dM dC dp) x₀ ρ = dihTy KF (motSem {D = D} dM x₀ ρ crfl ⊩I KF) KC l
   where
     ⊩I = sem-El doneᵀ (uSem (fund dI x₀ ρ))
     KF = famInterp crfl ⊩I (relTy (DescF-sub σ I) (fund dD x₀ ρ))
@@ -1438,7 +1441,7 @@ fund-ty {σ = σ} (ty-DIh {I = I} {D = D} dI dD dM dC dp) x₀ ρ = dihTy KF (mo
           (projr (emb-coh R₀) _ (projl (irrel₁ crflᵀ (dfst (fund dp x₀ ρ)) (emb R₀)) _
                                        (dsnd (fund dp x₀ ρ))))
 
-fund-ty {σ = σ} (ty-Hom {t = t} {u = u} tyA dt du) x₀ ρ = homSem₁ R ht hu
+fund-ty {σ = σ} (ty-Homᵛ {t = t} {u = u} tyA dt du) x₀ ρ = homSem₁ R ht hu
   where
     R  = fund-ty tyA x₀ ρ
     ht = projl (irrel₁ crflᵀ (dfst (fund dt x₀ ρ)) R)
@@ -1455,7 +1458,7 @@ motSem {σ = σ} {I = I} {D = D} {M = M} dM x₀ ρ cI ⊩I KF j u hj snu mm =
     eqU : subTy (σ ,ₛ j) (IMu (renTm vs I) (renTm vs D) (var vz)) ≡ IMu (subTm σ I) (subTm σ D) j
     eqU = cong₃ IMu (cons-wk-tm σ j I) (cons-wk-tm σ j D) refl
 
-fund (⊢var d) x₀ ρ = ρ d
+fund (⊢varᵛ d) x₀ ρ = ρ d
 
 -- ★★ WF stage A — the recursor's SEMANTIC validation.
 --
@@ -1470,12 +1473,12 @@ fund (⊢var d) x₀ ρ = ρ d
 --
 -- No fuel, no accessibility argument, no measure: the induction is on
 -- the semantic number itself.
-fund (⊢natrec tyM dz dw dn) x₀ ρ =
+fund (⊢natrecᵛ tyM dz dw dn) x₀ ρ =
   sem-natrec tyM dz dw dn (fund-ty tyM) (fund dz) (fund dw) (fund dn) x₀ ρ
 
-fund ⊢unit  x₀ ρ = ( ⊩₁Unit doneᵀ , sn-unit )
-fund ⊢nzero x₀ ρ = ( ⊩₁Nat doneᵀ , (sn-nzero , nm-zero) )
-fund {σ = σ} (⊢nsuc {n = n} dn) x₀ ρ =
+fund ⊢unitᵛ  x₀ ρ = ( ⊩₁Unit doneᵀ , sn-unit )
+fund ⊢nzeroᵛ x₀ ρ = ( ⊩₁Nat doneᵀ , (sn-nzero , nm-zero) )
+fund {σ = σ} (⊢nsucᵛ {n = n} dn) x₀ ρ =
   ( ⊩₁Nat doneᵀ , (sn-nsuc (projl hn) , nm-suc (projr hn)) )
   where
     hn = projl (irrel₁ crflᵀ (dfst (fund dn x₀ ρ)) (⊩₁Nat doneᵀ))
@@ -1485,7 +1488,7 @@ fund {σ = σ} (⊢nsuc {n = n} dn) x₀ ρ =
 --   The constructor's payload is an `ILift` (`payLift₀`), the eliminator is
 --   `ElimSem` (induction on the membership), the hypotheses are its
 --   `dihSem`, and the telescope formers build interpretations directly.
-fund {σ = σ} (⊢con {I = I} {D = D} {i = i} dI dD di dp) x₀ ρ =
+fund {σ = σ} (⊢conᵛ {I = I} {D = D} {i = i} dI dD di dp) x₀ ρ =
       ( ⊩₁IMu doneᵀ crfl crfl crfl ⊩I hi KF
       , ( sn-con (ilift-sn (ikpredsOf (KF _ hi)) l) , imm-con l ) )
   where
@@ -1496,7 +1499,7 @@ fund {σ = σ} (⊢con {I = I} {D = D} {i = i} dI dD di dp) x₀ ρ =
     l = payLift₀ crfl crfl ⊩I KF (KF _ hi)
           (projr (emb-coh R₀) _ (projl (irrel₁ crflᵀ (dfst (fund dp x₀ ρ)) (emb R₀)) _
                                        (dsnd (fund dp x₀ ρ))))
-fund {σ = σ} (⊢ielim {I = I} {D = D} {M = M} {e = e} {i = i} {t = t} dI dD dM de di dt) x₀ ρ =
+fund {σ = σ} (⊢ielimᵛ {I = I} {D = D} {M = M} {e = e} {i = i} {t = t} dI dD dM de di dt) x₀ ρ =
       relTy (sym (iinst-sub σ M i t))
             ( motSem {D = D} dM x₀ ρ crfl ⊩I KF (subTm σ i) (subTm σ t) hi (projl ht) (projr ht)
             , go (subTm σ i) (subTm σ t) hi (projl ht) (projr ht) )
@@ -1509,7 +1512,7 @@ fund {σ = σ} (⊢ielim {I = I} {D = D} {M = M} {e = e} {i = i} {t = t} dI dD d
     ht = projl (irrel₁ crflᵀ (dfst (fund dt x₀ ρ)) (⊩₁IMu doneᵀ crfl crfl crfl ⊩I hi KF))
                (subTm σ t) (dsnd (fund dt x₀ ρ))
     open ElimSem {D = subTm σ D} {M = subTy (extS (extS σ)) M} crfl ⊩I (CR1₁ (dfst hD) (dsnd hD)) KF (motSem {D = D} dM x₀ ρ crfl ⊩I KF) (dfst hₑ₀) (dsnd hₑ₀)
-fund {σ = σ} (⊢dih {I = I} {D = D} {M = M} {e = e} dI dD dM de dC dp) x₀ ρ =
+fund {σ = σ} (⊢dihᵛ {I = I} {D = D} {M = M} {e = e} dI dD dM de dC dp) x₀ ρ =
       ( dihTy KF (motSem {D = D} dM x₀ ρ crfl ⊩I KF) KC l , dihSem KC l )
   where
     ⊩I = sem-El doneᵀ (uSem (fund dI x₀ ρ))
@@ -1522,16 +1525,16 @@ fund {σ = σ} (⊢dih {I = I} {D = D} {M = M} {e = e} dI dD dM de dC dp) x₀ �
           (projr (emb-coh R₀) _ (projl (irrel₁ crflᵀ (dfst (fund dp x₀ ρ)) (emb R₀)) _
                                        (dsnd (fund dp x₀ ρ))))
     open ElimSem {D = subTm σ D} {M = subTy (extS (extS σ)) M} crfl ⊩I (CR1₁ (dfst hD) (dsnd hD)) KF (motSem {D = D} dM x₀ ρ crfl ⊩I KF) (dfst hₑ₀) (dsnd hₑ₀)
-fund (⊢dι dI) x₀ ρ =
+fund (⊢dιᵛ dI) x₀ ρ =
   ( ⊩₁Desc doneᵀ crfl (sem-El doneᵀ (uSem (fund dI x₀ ρ))) , iki-ι )
-fund (⊢dρ dI dj dC) x₀ ρ =
+fund (⊢dρᵛ dI dj dC) x₀ ρ =
   ( ⊩₁Desc doneᵀ crfl ⊩I
   , iki-ρ (CR1₁ (dfst hj) (dsnd hj)) (elIdx crfl ⊩I hj)
           (rebase (desc-view (dfst (fund dC x₀ ρ)) (dsnd (fund dC x₀ ρ))) ⊩I crfl) )
   where
     ⊩I = sem-El doneᵀ (uSem (fund dI x₀ ρ))
     hj = fund dj x₀ ρ
-fund {Ξ = Ξ} {σ = σ} (⊢dσ {I = I} {S = S} {f = f} dI dS df) x₀ ρ =
+fund {Ξ = Ξ} {σ = σ} (⊢dσᵛ {I = I} {S = S} {f = f} dI dS df) x₀ ρ =
   ( ⊩₁Desc doneᵀ crfl ⊩I
   , iki-σ (projl hS) (CR1₁ (dfst hf) (dsnd hf)) w tail )
   where
@@ -1544,7 +1547,7 @@ fund {Ξ = Ξ} {σ = σ} (⊢dσ {I = I} {S = S} {f = f} dI dS df) x₀ ρ =
       where
         hv = relTy (cong Desc (wk-tail σ I v))
                    (⊩₁-app (dfst hf) (emb w) (dsnd hf) (projl (emb-coh w) v r))
-fund {σ = σ} (⊢dpay {I = I} dI dD dC) x₀ ρ =
+fund {σ = σ} (⊢dpayᵛ {I = I} dI dD dC) x₀ ρ =
   ( ⊩₁U doneᵀ
   , ( sn-dpay x₀ (projl hI) (CR1₁ (dfst hD) (dsnd hD)) KC
     , ( payInterp₀ crfl crfl ⊩I KF KC , payT-pay crfl crfl ⊩I KF KC ) ) )
@@ -1556,28 +1559,28 @@ fund {σ = σ} (⊢dpay {I = I} dI dD dC) x₀ ρ =
     KC = rebase (desc-view (dfst (fund dC x₀ ρ)) (dsnd (fund dC x₀ ρ))) ⊩I crfl
 -- ★ the TAGS: `NatMem`'s shape; `Fin 0` has no canonical member, so
 --   `fcase0` is a permanent neutral.
-fund (⊢fzero dn) x₀ ρ = ( ⊩₁Fin doneᵀ , (sn-fzero , fm-zero crfl) )
-fund {σ = σ} (⊢fsuc {t = t} dt) x₀ ρ =
+fund (⊢fzeroᵛ dn) x₀ ρ = ( ⊩₁Fin doneᵀ , (sn-fzero , fm-zero crfl) )
+fund {σ = σ} (⊢fsucᵛ {t = t} dt) x₀ ρ =
   ( ⊩₁Fin doneᵀ , (sn-fsuc (projl h) , fm-suc crfl (projr h)) )
   where
     h = projl (irrel₁ crflᵀ (dfst (fund dt x₀ ρ)) (⊩₁Fin doneᵀ)) (subTm σ t) (dsnd (fund dt x₀ ρ))
-fund {σ = σ} (⊢fcase0 {P = P} {t = t} dP dt) x₀ ρ =
+fund {σ = σ} (⊢fcase0ᵛ {P = P} {t = t} dP dt) x₀ ρ =
   relTy (sym (trans (subTy-comm σ P t) (sub-single-Ty σ (subTm σ t) P)))
         ( MotC , CR3₁ MotC (sne-fcase0 (projl h)) )
   where
     h = projl (irrel₁ crflᵀ (dfst (fund dt x₀ ρ)) (⊩₁Fin doneᵀ)) (subTm σ t) (dsnd (fund dt x₀ ρ))
     MotC = fund-ty dP x₀ (⊩ˢ-ext ρ (⊩₁Fin doneᵀ) (subTm σ t) h)
-fund (⊢fcase dP dt da db) x₀ ρ =
+fund (⊢fcaseᵛ dP dt da db) x₀ ρ =
   sem-fcase dP dt da db (fund-ty dP) (fund dt) (fund da) (fund db) x₀ ρ
 -- ★ Σ-INDUCTION (D490).  Σ's semantics is projection-based, so `psplit`
 --   inspects the scrutinee's SN derivation: a pair fires the rule (its
 --   halves recovered through the projections' head steps), a neutral is
 --   stuck, a head step expands, and every other canonical form is refuted
 --   by its first projection not being SN.
-fund (⊢psplit dA dB dP dq db) x₀ ρ =
+fund (⊢psplitᵛ dA dB dP dq db) x₀ ρ =
   sem-psplit dA dB dP dq db (fund-ty dA) (fund-ty dB) (fund-ty dP) (fund dq) (fund db) x₀ ρ
 
-fund {Ξ = Ξ} {σ = σ} (⊢lam {B = B} {t = s} tyA d) x₀ ρ =
+fund {Ξ = Ξ} {σ = σ} (⊢lamᵛ {B = B} {t = s} tyA d) x₀ ρ =
   ( ⊩₁Π doneᵀ ⊩F ⊩G , sem-lam {G = subTy (extS σ) B} doneᵀ ⊩F ⊩G sns f )
   where
     ⊩F = fund-ty tyA x₀ ρ
@@ -1604,12 +1607,12 @@ fund {Ξ = Ξ} {σ = σ} (⊢lam {B = B} {t = s} tyA d) x₀ ρ =
     sns : SN (subTm (extS σ) s)
     sns = sn-body x₀ (CR1₁ (⊩G (var x₀) r₀) (f (var x₀) r₀))
 
-fund {σ = σ} (⊢app {B = B} {u = u} d₁ d₂) x₀ ρ =
+fund {σ = σ} (⊢appᵛ {B = B} {u = u} d₁ d₂) x₀ ρ =
   relTy (sym (sub-comm-Ty σ u B))
         (⊩₁-app (dfst (fund d₁ x₀ ρ)) (dfst (fund d₂ x₀ ρ))
                 (dsnd (fund d₁ x₀ ρ)) (dsnd (fund d₂ x₀ ρ)))
 
-fund {Ξ = Ξ} {σ = σ} (⊢pair {B = B} {a = a} {b = b} tyB d₁ d₂) x₀ ρ =
+fund {Ξ = Ξ} {σ = σ} (⊢pairᵛ {B = B} {a = a} {b = b} tyB d₁ d₂) x₀ ρ =
   ( ⊩₁Σ doneᵀ ⊩F ⊩G , sem-pair {G = subTy (extS σ) B} doneᵀ ⊩F ⊩G sna snb ra rb )
   where
     ⊩F = dfst (fund d₁ x₀ ρ)
@@ -1634,7 +1637,7 @@ fund {Ξ = Ξ} {σ = σ} (⊢pair {B = B} {a = a} {b = b} tyB d₁ d₂) x₀ ρ
 -- exactly what "from falsehood, anything" means semantically, and it is
 -- why no new clause is needed anywhere in the model: the neutral case
 -- was always there.
-fund {σ = σ} (⊢absurd {c = c} dc de) x₀ ρ =
+fund {σ = σ} (⊢absurdᵛ {c = c} dc de) x₀ ρ =
   ( emb R₀ , CR3₁ (emb R₀) (sne-absurd snc sne₀) )
   where
     hc  = projl (irrel₁ crflᵀ (dfst (fund dc x₀ ρ)) (⊩₁U doneᵀ))
@@ -1659,7 +1662,7 @@ fund {σ = σ} (⊢absurd {c = c} dc de) x₀ ρ =
 --
 -- The three bounds are moved onto the CANONICAL `Nat` interp first, so
 -- the `NatMem` payloads `sn-ordtr` inducts on come out directly.
-fund {Ξ = Ξ} {σ = σ} (⊢ordtr {a = a} {t = t} {u = u} {p = p} {q = q}
+fund {Ξ = Ξ} {σ = σ} (⊢ordtrᵛ {a = a} {t = t} {u = u} {p = p} {q = q}
                              da dt du dp dq) x₀ ρ =
   ( homNatSem aI uI snA mA snU mU
   , homNatSem-mem aI uI snA mA snU mU
@@ -1698,26 +1701,26 @@ fund {Ξ = Ξ} {σ = σ} (⊢ordtr {a = a} {t = t} {u = u} {p = p} {q = q}
     snQ : SN qI
     snQ = CR1₁ (dfst (fund dq x₀ ρ)) (dsnd (fund dq x₀ ρ))
 
-fund (⊢fst d) x₀ ρ = ⊩₁-fstm (dfst (fund d x₀ ρ)) (dsnd (fund d x₀ ρ))
+fund (⊢fstᵛ d) x₀ ρ = ⊩₁-fstm (dfst (fund d x₀ ρ)) (dsnd (fund d x₀ ρ))
 
-fund {σ = σ} (⊢snd {B = B} {p = p} d) x₀ ρ =
+fund {σ = σ} (⊢sndᵛ {B = B} {p = p} d) x₀ ρ =
   relTy (sym (sub-comm-Ty σ (fst p) B))
         (⊩₁-sndm (dfst (fund d x₀ ρ)) (dsnd (fund d x₀ ρ)))
 
-fund ⊢⌜base⌝ x₀ ρ = ( ⊩₁U doneᵀ , sem-⌜base⌝ doneᵀ )
+fund ⊢⌜base⌝ᵛ x₀ ρ = ( ⊩₁U doneᵀ , sem-⌜base⌝ doneᵀ )
 
 -- ★ WF stage C: the datatype codes are semantically as cheap as
 -- ⌜base⌝ — the decode is an INERT type, so the level-0 interp is the
 -- one-step decode chain and the code payload is trivial (`PayT` is ⊤
 -- off ⌜Π⌝).  ⌜Nat⌝'s membership component comes with the interp, not
 -- with the code.
-fund ⊢⌜Nat⌝ x₀ ρ =
+fund ⊢⌜Nat⌝ᵛ x₀ ρ =
   ( ⊩₁U doneᵀ , (sn-cNat , (⊩₀Nat (stepᵀ El-⌜Nat⌝ doneᵀ) , _)) )
-fund ⊢⌜Unit⌝ x₀ ρ =
+fund ⊢⌜Unit⌝ᵛ x₀ ρ =
   ( ⊩₁U doneᵀ , (sn-cUnit , (⊩₀Unit (stepᵀ El-⌜Unit⌝ doneᵀ) , _)) )
 -- ★★ the LEVITATED codes: `⌜IMu⌝` decodes to the family (its interpretation
 --   enters by the same door as at `ty-IMu`); `⌜Fin⌝` is inert.
-fund {σ = σ} (⊢⌜IMu⌝ {I = I} {i = i} dI dD di) x₀ ρ =
+fund {σ = σ} (⊢⌜IMu⌝ᵛ {I = I} {i = i} dI dD di) x₀ ρ =
   ( ⊩₁U doneᵀ
   , ( sn-cIMu (projl hI) (CR1₁ (dfst hD) (dsnd hD)) (CR1₁ (dfst hi) (dsnd hi))
     , ( ⊩₀IMu (stepᵀ El-⌜IMu⌝ doneᵀ) crfl crfl crfl ⊩I (elIdx crfl ⊩I hi) KF , _ ) ) )
@@ -1727,10 +1730,10 @@ fund {σ = σ} (⊢⌜IMu⌝ {I = I} {i = i} dI dD di) x₀ ρ =
     hD = relTy (DescF-sub σ I) (fund dD x₀ ρ)
     KF = famInterp crfl ⊩I hD
     hi = fund di x₀ ρ
-fund (⊢⌜Fin⌝ dn) x₀ ρ =
+fund (⊢⌜Fin⌝ᵛ dn) x₀ ρ =
   ( ⊩₁U doneᵀ , (sn-cFin (CR1₁ (dfst hn) (dsnd hn)) , (⊩₀Fin (stepᵀ El-⌜Fin⌝ doneᵀ) , _)) )
   where hn = fund dn x₀ ρ
-fund {Ξ = Ξ} {σ = σ} (⊢⌜Π⌝ {c = c} {d = e} dc de) x₀ ρ =
+fund {Ξ = Ξ} {σ = σ} (⊢⌜Π⌝ᵛ {c = c} {d = e} dc de) x₀ ρ =
   ( ⊩₁U doneᵀ , sem-⌜Π⌝ doneᵀ snc sne ⊩c f pays )
   where
     hc = projl (irrel₁ crflᵀ (dfst (fund dc x₀ ρ)) (⊩₁U doneᵀ))
@@ -1772,7 +1775,7 @@ fund {Ξ = Ξ} {σ = σ} (⊢⌜Π⌝ {c = c} {d = e} dc de) x₀ ρ =
                             (CR1₁ (dfst (body (var x₀) r₀))
                                   (dsnd (body (var x₀) r₀))))
 
-fund {Ξ = Ξ} {σ = σ} (⊢⌜Σ⌝ {c = c} {d = e} dc de) x₀ ρ =
+fund {Ξ = Ξ} {σ = σ} (⊢⌜Σ⌝ᵛ {c = c} {d = e} dc de) x₀ ρ =
   ( ⊩₁U doneᵀ , sem-⌜Σ⌝ doneᵀ snc sne ⊩c f )
   where
     hc = projl (irrel₁ crflᵀ (dfst (fund dc x₀ ρ)) (⊩₁U doneᵀ))
@@ -1798,7 +1801,7 @@ fund {Ξ = Ξ} {σ = σ} (⊢⌜Σ⌝ {c = c} {d = e} dc de) x₀ ρ =
 
 -- W2 stage 1: the `⌜Hom⌝` code is semantic via `homSem₀` (through
 -- `sem-⌜Hom⌝`); its endpoints come down to level 0 through `emb-coh`.
-fund {σ = σ} (⊢⌜Hom⌝ {c = c} {a = a} {b = b} dc da db) x₀ ρ =
+fund {σ = σ} (⊢⌜Hom⌝ᵛ {c = c} {a = a} {b = b} dc da db) x₀ ρ =
   ( ⊩₁U doneᵀ , sem-⌜Hom⌝ doneᵀ snc sna snb ⊩c payc ha hb )
   where
     hc = projl (irrel₁ crflᵀ (dfst (fund dc x₀ ρ)) (⊩₁U doneᵀ))
@@ -1821,7 +1824,7 @@ fund {σ = σ} (⊢⌜Hom⌝ {c = c} {a = a} {b = b} dc da db) x₀ ρ =
 -- reads the U-PAYLOAD: the membership is built by `semHreflPay` at the
 -- code's decoded interp and transferred to the ambient's interp by
 -- proof-irrelevance (both interpret the same `El`).
-fund {σ = σ} (⊢hrefl {c = c} {t = t} dc dt) x₀ ρ =
+fund {σ = σ} (⊢hreflᵛ {c = c} {t = t} dc dt) x₀ ρ =
   ( homSem₁ (dfst Rt) (dsnd Rt) (dsnd Rt)
   , projl (irrel₁ crflᵀ (homSem₁ (emb R₀) htE htE)
                         (homSem₁ (dfst Rt) (dsnd Rt) (dsnd Rt)))
@@ -1856,11 +1859,11 @@ fund {σ = σ} (⊢hrefl {c = c} {t = t} dc dt) x₀ ρ =
 -- stuck shapes are `sne-ap` neutrals, the head star follows `snr-apᵖ`,
 -- and at a canonical hrefl `codeNorm` decides J (→ `semHreflPay` at
 -- the fired reflexivity, endpoint-transferred) vs dead (→ neutral).
-fund (⊢ap dcA key dcB db dt du dp) x₀ ρ =
+fund (⊢apᵛ dcA key dcB db dt du dp) x₀ ρ =
   sem-ap dcA key dcB db dt du dp (fund dcA) (fund dcB) (fund db) (fund dt) (fund du) (fund dp) x₀ ρ
 
 -- ★ the two-former kernel: the three symmetric cases.
-fund {σ = σ} (⊢⌜Id⌝ {c = c} {a = a} {b = b} dc da db) x₀ ρ =
+fund {σ = σ} (⊢⌜Id⌝ᵛ {c = c} {a = a} {b = b} dc da db) x₀ ρ =
   ( ⊩₁U doneᵀ
   , ( sn-cId snc sna snb
     , ( bwd₀ (stepᵀ (El-⌜Id⌝ _ _ _) doneᵀ) (⊩₀Id doneᵀ) , _ ) ) )
@@ -1874,7 +1877,7 @@ fund {σ = σ} (⊢⌜Id⌝ {c = c} {a = a} {b = b} dc da db) x₀ ρ =
 
 -- `⊢idrefl` — the payload is trivial: both endpoints are the SAME
 -- substituted term, so every reaching chain joins at it by `done`.
-fund {σ = σ} (⊢idrefl {c = c} {t = t} dc dt) x₀ ρ =
+fund {σ = σ} (⊢idreflᵛ {c = c} {t = t} dc dt) x₀ ρ =
   ( ⊩₁Id doneᵀ
   , ( sn-idrefl snc snt , (λ _ → subTm σ t , (done , done)) ) )
   where
@@ -1886,10 +1889,10 @@ fund {σ = σ} (⊢idrefl {c = c} {t = t} dc dt) x₀ ρ =
 -- endpoint-join payload makes the `El (d[t]) → El (d[u])` transfer
 -- CONVERSION-BASED (`irrel₁` over the join's `mono-El[]` chains), so
 -- no motive restriction is needed anywhere — the spike's claim, cashed.
-fund (⊢jsub dd dt du dp de) x₀ ρ =
+fund (⊢jsubᵛ dd dt du dp de) x₀ ρ =
   sem-jsub dd dt du dp de (fund dd) (fund dt) (fund du) (fund dp) (fund de) x₀ ρ
 
-fund (⊢trU dt du dp de) x₀ ρ =
+fund (⊢trUᵛ dt du dp de) x₀ ρ =
   sem-trU dt du dp de (fund dt) (fund du) (fund dp) (fund de) x₀ ρ
 
 -- ★★ W2 stage 2 — `⊢tr` AT THE COMPOSITION MOTIVE: the semantic
@@ -1902,7 +1905,7 @@ fund (⊢trU dt du dp de) x₀ ρ =
 -- permanently stuck shapes are neutral (`sne-tr` + the classifier
 -- extractors), and the J-branches hand the payload across the endpoint
 -- switch with `homSem₀-mem-endpoints`.
-fund (⊢tr dc' da' dv nc hc ha dt du dp de) x₀ ρ =
+fund (⊢trᵛ dc' da' dv nc hc ha dt du dp de) x₀ ρ =
   sem-tr dc' da' dv nc hc ha dt du dp de (fund dc') (fund da') (fund dv) (fund dt) (fund du) (fund dp) (fund de) x₀ ρ
 
 -- ★ `⊢conv` — no validity premise, no `⊢ty` closed under conversion.  The
@@ -1910,8 +1913,8 @@ fund (⊢tr dc' da' dv nc hc ha dt du dp de) x₀ ρ =
 -- ★ a REFERENCE (PLAN-REF): a projection from the signature, related by
 --   the oracle — its declared type is closed, so the substitution only
 --   weakens it
-fund {σ = σ} (⊢ref {d = d} p) x₀ ρ = relTy (sym (εwk-sub σ (Defs.type 𝒮 d))) (refs p x₀)
-fund {σ = σ} (⊢conv d c) x₀ ρ =
+fund {σ = σ} (⊢refᵛ {d = d} p) x₀ ρ = relTy (sym (εwk-sub σ (Defs.type 𝒮 d))) (refs p x₀)
+fund {σ = σ} (⊢convᵛ d c) x₀ ρ =
   ( conv₁ (≅ᵀ-sub σ c) (dfst (fund d x₀ ρ))
   , sem-conv (≅ᵀ-sub σ c) (dfst (fund d x₀ ρ))
              (conv₁ (≅ᵀ-sub σ c) (dfst (fund d x₀ ρ))) (dsnd (fund d x₀ ρ)) )

@@ -508,6 +508,16 @@ StepExt Δ A cM m stp =
 -- THE COMBINATOR, over an arbitrary ambient context.
 ------------------------------------------------------------------------
 
+
+-- ★ the third-variable lookup, ONCE, at an abstract entry `T`: a lookup
+--   under a renaming tower is cheapest at a VARIABLE (memory: 26×); at the
+--   concrete IH entry (`irr-ind`'s `dIH`) it cost 8 s / 14 GB, and OOMed
+--   once the judgment became the rule-generic `J`
+⊢var³ : {Γ : Ctx} (T : RTy ⌊ Γ ⌋) {B : RTy (⌊ Γ ⌋ ∙)} {C : RTy (⌊ Γ ⌋ ∙ ∙)} {D : RTy (⌊ Γ ⌋ ∙ ∙ ∙)} →
+        ((((Γ ▹ T) ▹ B) ▹ C) ▹ D) ⊢ var (vs (vs (vs vz)))
+          ∷ renTy vs (renTy vs (renTy vs (renTy vs T)))
+⊢var³ T = ⊢var (there (there (there here)))
+
 module AmT (Δ : Ctx) (A : RTy ⌊ Δ ⌋) (cM m : RTm (⌊ Δ ⌋ ∙)) (stp : RTm ⌊ Δ ⌋)
            (dA   : Δ ⊢ty A)
            (dcM  : (Δ ▹ A) ⊢ cM ∷ U)
@@ -2906,6 +2916,11 @@ module AmTΠ (Δ : Ctx) (A : RTy ⌊ Δ ⌋) (cM m : RTm (⌊ Δ ⌋ ∙)) (stp 
 
   -- ★ the IH, weakened one binder — `irrB`'s own `Π Nat` rides through by
   --   `irrT-ren`, which is the only place the motive's naturality is used
+  -- `irrB` IS the IH's Π at the step's first binder (by computation; stated)
+  irrB-at : (x y : RTm ⌊ Δ ⌋) →
+            irrB x y ≡ Π Nat (irrT (vsθ vs) x y (w (var vz)) (var vz))
+  irrB-at x y = refl
+
   irrΠ-ren : {Γ' : Cx} (θ : Ren ⌊ Δ ⌋ Γ') (x y : RTm ⌊ Δ ⌋) (k : RTm Γ') →
              renTy vs (Π Nat (irrT (vsθ θ) x y (w k) (var vz)))
            ≡ Π Nat (irrT (vsθ (vsθ θ)) x y (w (w k)) (var vz))
@@ -3087,7 +3102,9 @@ module AmTΠ (Δ : Ctx) (A : RTy ⌊ Δ ⌋) (cM m : RTm (⌊ Δ ⌋ ∙)) (stp 
                (trans (cong (renTy vs)
                             (irrΠ-ren (vsθ (vsθ vs)) x y (w (w (var vz)))))
                       (irrΠ-ren (vsθ (vsθ (vsθ vs))) x y (w (w (w (var vz))))))))
-               (⊢var (there (there (there here))))
+               (⊢-cast (cong (λ S → renTy vs (renTy vs (renTy vs (renTy vs S))))
+                             (irrB-at x y))
+                       (⊢var³ (irrB x y)))
 
       SP : Prv (((Δ ▹ Nat) ▹ irrB x y) ▹ Nat)
                (irrT (λ v → vs (vs (vs v))) x y

@@ -192,7 +192,7 @@ methN-sub σ E0 ES = cong lam (cong₂ (λ a b → natrec a b (var vz)) (wk-sub 
 
 private
   Π-cod : {Γ : Ctx} {A : RTy ⌊ Γ ⌋} {B : RTy (⌊ Γ ⌋ ∙)} → Γ ⊢ty Π A B → (Γ ▹ A) ⊢ty B
-  Π-cod (ty-Π _ d) = d
+  Π-cod (ty-Πᵛ _ d) = d
 
 ⊢methN : {Γ : Ctx} {D : RTm ⌊ Γ ⌋} {M : RTy ((⌊ Γ ⌋ ∙) ∙)} {E0 : RTm ⌊ Γ ⌋} {ES : RTm (⌊ Γ ⌋ ∙)} →
          Γ ⊢ D ∷ DescF ⌜Nat⌝ → motCtx Γ ⌜Nat⌝ D ⊢ty M →

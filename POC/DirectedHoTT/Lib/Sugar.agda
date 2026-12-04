@@ -735,7 +735,7 @@ mkAllQ {I = I} {D} {f} {M} {k = k} ((r , dm) ∷ₘ ps) =
 
 private
   Π-cod : {Γ : Ctx} {A : RTy ⌊ Γ ⌋} {B : RTy (⌊ Γ ⌋ ∙)} → Γ ⊢ty Π A B → (Γ ▹ A) ⊢ty B
-  Π-cod (ty-Π _ d) = d
+  Π-cod (ty-Πᵛ _ d) = d
 
   w4 : {Δ : Cx} → Ren Δ ((((Δ ∙) ∙) ∙) ∙)
   w4 x = vs (vs (vs (vs x)))

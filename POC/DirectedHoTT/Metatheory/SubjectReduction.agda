@@ -76,7 +76,10 @@ open import DirectedHoTT.Spec.Typing 𝒮 n
         ; ξ-dpayᶜ; ξ-dihᴰ; ξ-dihᵉ; ξ-dihᶜ; ξ-dihᵖ; ξ-fsuc; ξ-fcaseᵗ; ξ-fcaseᵃ
         ; ξ-fcaseᵇ; ξ-fcase0; ξ-psplitᵇ; ξ-psplitᵍ; tr-J-Fin; ⊢⌜Fin⌝; ⊢dι; ⊢dσ
         ; ⊢dρ; ⊢dpay; ⊢dih; ⊢fzero; ⊢fsuc; ⊢fcase; ⊢fcase0; ⊢psplit; ty-Desc
-        ; ty-DIh; ty-Fin; motCtx; δref; ⊢ref; okBody )
+        ; ty-DIh; ty-Fin; motCtx; δref; ⊢ref; okBody
+        ; ⊢absurdᵛ; ⊢appᵛ; ⊢conᵛ; ⊢dihᵛ; ⊢dpayᵛ; ⊢dιᵛ; ⊢dρᵛ; ⊢dσᵛ; ⊢fcaseᵛ; ⊢fcase0ᵛ; ⊢fstᵛ; ⊢fsucᵛ; ⊢hreflᵛ; ⊢idreflᵛ; ⊢ielimᵛ; ⊢lamᵛ; ⊢natrecᵛ; ⊢nsucᵛ; ⊢pairᵛ; ⊢psplitᵛ; ⊢refᵛ; ⊢sndᵛ; ⊢trUᵛ; ⊢varᵛ; ⊢⌜Fin⌝ᵛ; ⊢⌜Hom⌝ᵛ; ⊢⌜IMu⌝ᵛ; ⊢⌜Id⌝ᵛ; ⊢⌜Π⌝ᵛ; ⊢⌜Σ⌝ᵛ
+        ; ⊢apᵛ; ⊢jsubᵛ; ⊢ordtrᵛ; ⊢trᵛ
+        ; ⊢convᵛ )
 import DirectedHoTT.Metatheory.SubjectReductionBase 𝒮 as ᴵSubjectReductionBase
 open ᴵSubjectReductionBase using ( ≅ᵀ-sub; ⟶-sub )
 open import DirectedHoTT.Metatheory.Confluence 𝒮
@@ -143,15 +146,15 @@ gen-lam : {Γ : Ctx} {s : RTm (⌊ Γ ⌋ ∙)} {C : RTy ⌊ Γ ⌋} → Γ ⊢ 
             (C ≅ᵀ Π A B) × ((Γ ⊢ty A) × ((Γ ▹ A) ⊢ s ∷ B))))
 -- ⚠ now also returns the DOMAIN's well-formedness: `sr`'s `ξ-lam` case
 -- reconstructs a `⊢lam`, which needs it (2026-07-30, option A).
-gen-lam (⊢lam dA d) = _ , (_ , (crflᵀ , (dA , d)))
-gen-lam (⊢conv d c) with gen-lam d
+gen-lam (⊢lamᵛ dA d) = _ , (_ , (crflᵀ , (dA , d)))
+gen-lam (⊢convᵛ d c) with gen-lam d
 ... | A , (B , (c' , (dA , ds))) = A , (B , (ctrnᵀ (csymᵀ c) c' , (dA , ds)))
 
 gen-app : {Γ : Ctx} {t u : RTm ⌊ Γ ⌋} {C : RTy ⌊ Γ ⌋} → Γ ⊢ app t u ∷ C →
           Σ (RTy ⌊ Γ ⌋) (λ A → Σ (RTy (⌊ Γ ⌋ ∙)) (λ B →
             (Γ ⊢ t ∷ Π A B) × ((Γ ⊢ u ∷ A) × (C ≅ᵀ subTy (single u) B))))
-gen-app (⊢app d₁ d₂) = _ , (_ , (d₁ , (d₂ , crflᵀ)))
-gen-app (⊢conv d c) with gen-app d
+gen-app (⊢appᵛ d₁ d₂) = _ , (_ , (d₁ , (d₂ , crflᵀ)))
+gen-app (⊢convᵛ d c) with gen-app d
 ... | A , (B , (d₁ , (d₂ , c'))) = A , (B , (d₁ , (d₂ , ctrnᵀ (csymᵀ c) c')))
 
 gen-pair : {Γ : Ctx} {a b : RTm ⌊ Γ ⌋} {C : RTy ⌊ Γ ⌋} → Γ ⊢ pair a b ∷ C →
@@ -159,50 +162,50 @@ gen-pair : {Γ : Ctx} {a b : RTm ⌊ Γ ⌋} {C : RTy ⌊ Γ ⌋} → Γ ⊢ pai
              (C ≅ᵀ Σ' A B) ×
              (((Γ ▹ A) ⊢ty B) × ((Γ ⊢ a ∷ A) × (Γ ⊢ b ∷ subTy (single a) B)))))
 -- ⚠ likewise returns the CODOMAIN's well-formedness, for `sr`'s `ξ-pair*`.
-gen-pair (⊢pair dB da db) = _ , (_ , (crflᵀ , (dB , (da , db))))
-gen-pair (⊢conv d c) with gen-pair d
+gen-pair (⊢pairᵛ dB da db) = _ , (_ , (crflᵀ , (dB , (da , db))))
+gen-pair (⊢convᵛ d c) with gen-pair d
 ... | A , (B , (c' , (dB , (da , db)))) =
       A , (B , (ctrnᵀ (csymᵀ c) c' , (dB , (da , db))))
 
 gen-fst : {Γ : Ctx} {p : RTm ⌊ Γ ⌋} {C : RTy ⌊ Γ ⌋} → Γ ⊢ fst p ∷ C →
           Σ (RTy ⌊ Γ ⌋) (λ A → Σ (RTy (⌊ Γ ⌋ ∙)) (λ B →
             (Γ ⊢ p ∷ Σ' A B) × (C ≅ᵀ A)))
-gen-fst (⊢fst d) = _ , (_ , (d , crflᵀ))
-gen-fst (⊢conv d c) with gen-fst d
+gen-fst (⊢fstᵛ d) = _ , (_ , (d , crflᵀ))
+gen-fst (⊢convᵛ d c) with gen-fst d
 ... | A , (B , (dp , c')) = A , (B , (dp , ctrnᵀ (csymᵀ c) c'))
 
 gen-snd : {Γ : Ctx} {p : RTm ⌊ Γ ⌋} {C : RTy ⌊ Γ ⌋} → Γ ⊢ snd p ∷ C →
           Σ (RTy ⌊ Γ ⌋) (λ A → Σ (RTy (⌊ Γ ⌋ ∙)) (λ B →
             (Γ ⊢ p ∷ Σ' A B) × (C ≅ᵀ subTy (single (fst p)) B)))
-gen-snd (⊢snd d) = _ , (_ , (d , crflᵀ))
-gen-snd (⊢conv d c) with gen-snd d
+gen-snd (⊢sndᵛ d) = _ , (_ , (d , crflᵀ))
+gen-snd (⊢convᵛ d c) with gen-snd d
 ... | A , (B , (dp , c')) = A , (B , (dp , ctrnᵀ (csymᵀ c) c'))
 
 gen-⌜Π⌝ : {Γ : Ctx} {c : RTm ⌊ Γ ⌋} {d : RTm (⌊ Γ ⌋ ∙)} {C : RTy ⌊ Γ ⌋} →
           Γ ⊢ ⌜Π⌝ c d ∷ C →
           (Γ ⊢ c ∷ U) × (((Γ ▹ El c) ⊢ d ∷ U) × (C ≅ᵀ U))
-gen-⌜Π⌝ (⊢⌜Π⌝ dc dd) = dc , (dd , crflᵀ)
-gen-⌜Π⌝ (⊢conv d c) with gen-⌜Π⌝ d
+gen-⌜Π⌝ (⊢⌜Π⌝ᵛ dc dd) = dc , (dd , crflᵀ)
+gen-⌜Π⌝ (⊢convᵛ d c) with gen-⌜Π⌝ d
 ... | (dc , (dd , c')) = dc , (dd , ctrnᵀ (csymᵀ c) c')
 
 gen-⌜Σ⌝ : {Γ : Ctx} {c : RTm ⌊ Γ ⌋} {d : RTm (⌊ Γ ⌋ ∙)} {C : RTy ⌊ Γ ⌋} →
           Γ ⊢ ⌜Σ⌝ c d ∷ C →
           (Γ ⊢ c ∷ U) × (((Γ ▹ El c) ⊢ d ∷ U) × (C ≅ᵀ U))
-gen-⌜Σ⌝ (⊢⌜Σ⌝ dc dd) = dc , (dd , crflᵀ)
-gen-⌜Σ⌝ (⊢conv d c) with gen-⌜Σ⌝ d
+gen-⌜Σ⌝ (⊢⌜Σ⌝ᵛ dc dd) = dc , (dd , crflᵀ)
+gen-⌜Σ⌝ (⊢convᵛ d c) with gen-⌜Σ⌝ d
 ... | (dc , (dd , c')) = dc , (dd , ctrnᵀ (csymᵀ c) c')
 
 gen-var : {Γ : Ctx} {x : Var ⌊ Γ ⌋} {C : RTy ⌊ Γ ⌋} → Γ ⊢ var x ∷ C →
           Σ (RTy ⌊ Γ ⌋) (λ A → (Γ ∋ x ∷ A) × (C ≅ᵀ A))
-gen-var (⊢var v) = _ , (v , crflᵀ)
-gen-var (⊢conv d c) with gen-var d
+gen-var (⊢varᵛ v) = _ , (v , crflᵀ)
+gen-var (⊢convᵛ d c) with gen-var d
 ... | A , (v , c') = A , (v , ctrnᵀ (csymᵀ c) c')
 
 gen-⌜Hom⌝ : {Γ : Ctx} {c a b : RTm ⌊ Γ ⌋} {C : RTy ⌊ Γ ⌋} →
             Γ ⊢ ⌜Hom⌝ c a b ∷ C →
             (Γ ⊢ c ∷ U) × ((Γ ⊢ a ∷ El c) × ((Γ ⊢ b ∷ El c) × (C ≅ᵀ U)))
-gen-⌜Hom⌝ (⊢⌜Hom⌝ dc da db) = dc , (da , (db , crflᵀ))
-gen-⌜Hom⌝ (⊢conv d c) with gen-⌜Hom⌝ d
+gen-⌜Hom⌝ (⊢⌜Hom⌝ᵛ dc da db) = dc , (da , (db , crflᵀ))
+gen-⌜Hom⌝ (⊢convᵛ d c) with gen-⌜Hom⌝ d
 ... | (dc , (da , (db , c'))) = dc , (da , (db , ctrnᵀ (csymᵀ c) c'))
 
 -- ★ stage D: ex falso inverts like `hrefl` — the code determines the
@@ -210,8 +213,8 @@ gen-⌜Hom⌝ (⊢conv d c) with gen-⌜Hom⌝ d
 gen-absurd : {Γ : Ctx} {c e₀ : RTm ⌊ Γ ⌋} {C : RTy ⌊ Γ ⌋} →
              Γ ⊢ absurd c e₀ ∷ C →
              (Γ ⊢ c ∷ U) × ((Γ ⊢ e₀ ∷ base) × (C ≅ᵀ El c))
-gen-absurd (⊢absurd dc de) = dc , (de , crflᵀ)
-gen-absurd (⊢conv d c) with gen-absurd d
+gen-absurd (⊢absurdᵛ dc de) = dc , (de , crflᵀ)
+gen-absurd (⊢convᵛ d c) with gen-absurd d
 ... | (dc , (de , c')) = dc , (de , ctrnᵀ (csymᵀ c) c')
 
 -- ★ the order's inversion.  `⊢ordtr`'s result type `Hom Nat a u` is
@@ -222,31 +225,31 @@ gen-ordtr : {Γ : Ctx} {a t u p q : RTm ⌊ Γ ⌋} {C : RTy ⌊ Γ ⌋} →
             (Γ ⊢ a ∷ Nat) × ((Γ ⊢ t ∷ Nat) × ((Γ ⊢ u ∷ Nat) ×
             ((Γ ⊢ p ∷ Hom Nat a t) × ((Γ ⊢ q ∷ Hom Nat t u) ×
              (C ≅ᵀ Hom Nat a u)))))
-gen-ordtr (⊢ordtr da dt du dp dq) =
+gen-ordtr (⊢ordtrᵛ da dt du dp dq) =
   da , (dt , (du , (dp , (dq , crflᵀ))))
-gen-ordtr (⊢conv d c) with gen-ordtr d
+gen-ordtr (⊢convᵛ d c) with gen-ordtr d
 ... | da , (dt , (du , (dp , (dq , c')))) =
       da , (dt , (du , (dp , (dq , ctrnᵀ (csymᵀ c) c'))))
 
 gen-hrefl : {Γ : Ctx} {c t₀ : RTm ⌊ Γ ⌋} {C : RTy ⌊ Γ ⌋} →
             Γ ⊢ hrefl c t₀ ∷ C →
             (Γ ⊢ c ∷ U) × ((Γ ⊢ t₀ ∷ El c) × (C ≅ᵀ Hom (El c) t₀ t₀))
-gen-hrefl (⊢hrefl dc dt) = dc , (dt , crflᵀ)
-gen-hrefl (⊢conv d c) with gen-hrefl d
+gen-hrefl (⊢hreflᵛ dc dt) = dc , (dt , crflᵀ)
+gen-hrefl (⊢convᵛ d c) with gen-hrefl d
 ... | (dc , (dt , c')) = dc , (dt , ctrnᵀ (csymᵀ c) c')
 
 gen-⌜Id⌝ : {Γ : Ctx} {c a b : RTm ⌊ Γ ⌋} {C : RTy ⌊ Γ ⌋} →
            Γ ⊢ ⌜Id⌝ c a b ∷ C →
            (Γ ⊢ c ∷ U) × ((Γ ⊢ a ∷ El c) × ((Γ ⊢ b ∷ El c) × (C ≅ᵀ U)))
-gen-⌜Id⌝ (⊢⌜Id⌝ dc da db) = dc , (da , (db , crflᵀ))
-gen-⌜Id⌝ (⊢conv d c) with gen-⌜Id⌝ d
+gen-⌜Id⌝ (⊢⌜Id⌝ᵛ dc da db) = dc , (da , (db , crflᵀ))
+gen-⌜Id⌝ (⊢convᵛ d c) with gen-⌜Id⌝ d
 ... | (dc , (da , (db , c'))) = dc , (da , (db , ctrnᵀ (csymᵀ c) c'))
 
 -- ★ WF stage A generation lemmas.
 gen-nsuc : {Γ : Ctx} {n : RTm ⌊ Γ ⌋} {C : RTy ⌊ Γ ⌋} →
            Γ ⊢ nsuc n ∷ C → (Γ ⊢ n ∷ Nat) × (C ≅ᵀ Nat)
-gen-nsuc (⊢nsuc dn)  = dn , crflᵀ
-gen-nsuc (⊢conv d c) with gen-nsuc d
+gen-nsuc (⊢nsucᵛ dn)  = dn , crflᵀ
+gen-nsuc (⊢convᵛ d c) with gen-nsuc d
 ... | (dn , c') = dn , ctrnᵀ (csymᵀ c) c'
 
 gen-natrec : {Γ : Ctx} {z : RTm ⌊ Γ ⌋} {s₀ : RTm ((⌊ Γ ⌋ ∙) ∙)}
@@ -257,16 +260,16 @@ gen-natrec : {Γ : Ctx} {z : RTm ⌊ Γ ⌋} {s₀ : RTm ((⌊ Γ ⌋ ∙) ∙)}
                ((Γ ⊢ z ∷ subTy (single nzero) M) ×
                ((((Γ ▹ Nat) ▹ M) ⊢ s₀ ∷ subTy nrs M) ×
                ((Γ ⊢ n ∷ Nat) × (C ≅ᵀ subTy (single n) M)))))
-gen-natrec (⊢natrec dM dz ds dn) = _ , (dM , (dz , (ds , (dn , crflᵀ))))
-gen-natrec (⊢conv d c) with gen-natrec d
+gen-natrec (⊢natrecᵛ dM dz ds dn) = _ , (dM , (dz , (ds , (dn , crflᵀ))))
+gen-natrec (⊢convᵛ d c) with gen-natrec d
 ... | M , (dM , (dz , (ds , (dn , c')))) =
       M , (dM , (dz , (ds , (dn , ctrnᵀ (csymᵀ c) c'))))
 
 gen-idrefl : {Γ : Ctx} {c t₀ : RTm ⌊ Γ ⌋} {C : RTy ⌊ Γ ⌋} →
              Γ ⊢ idrefl c t₀ ∷ C →
              (Γ ⊢ c ∷ U) × ((Γ ⊢ t₀ ∷ El c) × (C ≅ᵀ Id (El c) t₀ t₀))
-gen-idrefl (⊢idrefl dc dt) = dc , (dt , crflᵀ)
-gen-idrefl (⊢conv d c) with gen-idrefl d
+gen-idrefl (⊢idreflᵛ dc dt) = dc , (dt , crflᵀ)
+gen-idrefl (⊢convᵛ d c) with gen-idrefl d
 ... | (dc , (dt , c')) = dc , (dt , ctrnᵀ (csymᵀ c) c')
 
 gen-jsub : {Γ : Ctx} {d₀ : RTm (⌊ Γ ⌋ ∙)} {p e : RTm ⌊ Γ ⌋} {C : RTy ⌊ Γ ⌋} →
@@ -277,9 +280,9 @@ gen-jsub : {Γ : Ctx} {d₀ : RTm (⌊ Γ ⌋ ∙)} {p e : RTm ⌊ Γ ⌋} {C : 
              ((Γ ⊢ p ∷ Id A t u) ×
              ((Γ ⊢ e ∷ El (subTm (single t) d₀)) ×
               (C ≅ᵀ El (subTm (single u) d₀))))))))))
-gen-jsub (⊢jsub dd dt du dp de) =
+gen-jsub (⊢jsubᵛ dd dt du dp de) =
   _ , (_ , (_ , (dd , (dt , (du , (dp , (de , crflᵀ)))))))
-gen-jsub (⊢conv d c) with gen-jsub d
+gen-jsub (⊢convᵛ d c) with gen-jsub d
 ... | A , (t , (u , (dd , (dt , (du , (dp , (de , c'))))))) =
       A , (t , (u , (dd , (dt , (du , (dp , (de , ctrnᵀ (csymᵀ c) c')))))))
 
@@ -291,9 +294,9 @@ gen-ap : {Γ : Ctx} {cB : RTm ⌊ Γ ⌋} {b : RTm (⌊ Γ ⌋ ∙)} {p : RTm �
            ((Γ ⊢ t ∷ El cA) × ((Γ ⊢ u ∷ El cA) ×
            ((Γ ⊢ p ∷ Hom (El cA) t u) ×
            (C ≅ᵀ Hom (El cB) (subTm (single t) b) (subTm (single u) b)))))))))))
-gen-ap (⊢ap dcA key dcB db dt du dp) =
+gen-ap (⊢apᵛ dcA key dcB db dt du dp) =
   _ , (_ , (_ , (dcA , (key , (dcB , (db , (dt , (du , (dp , crflᵀ)))))))))
-gen-ap (⊢conv d c) with gen-ap d
+gen-ap (⊢convᵛ d c) with gen-ap d
 ... | cA , (t , (u , (dcA , (key , (dcB , (db , (dt , (du , (dp , c'))))))))) =
       cA , (t , (u , (dcA , (key , (dcB , (db ,
         (dt , (du , (dp , ctrnᵀ (csymᵀ c) c')))))))))
@@ -390,10 +393,10 @@ data TrGen (Γ : Ctx) (d₀ : RTm (⌊ Γ ⌋ ∙)) (p e : RTm ⌊ Γ ⌋)
 
 gen-tr : {Γ : Ctx} {d₀ : RTm (⌊ Γ ⌋ ∙)} {p e : RTm ⌊ Γ ⌋} {C : RTy ⌊ Γ ⌋} →
          Γ ⊢ tr d₀ p e ∷ C → TrGen Γ d₀ p e C
-gen-tr (⊢tr dc da dv nc hc ha dt du dp de) =
+gen-tr (⊢trᵛ dc da dv nc hc ha dt du dp de) =
   tgC (mkTrInv _ _ refl _ _ _ dc da dv nc hc ha dt du dp de crflᵀ)
-gen-tr (⊢trU dt du dp de) = tgU (mkTrInvU refl _ _ dt du dp de crflᵀ)
-gen-tr (⊢conv d c) with gen-tr d
+gen-tr (⊢trUᵛ dt du dp de) = tgU (mkTrInvU refl _ _ dt du dp de crflᵀ)
+gen-tr (⊢convᵛ d c) with gen-tr d
 ... | tgC (mkTrInv cM aM deq A t u dc da dv nc hc ha dt du dp de cC) =
       tgC (mkTrInv cM aM deq A t u dc da dv nc hc ha dt du dp de
                    (ctrnᵀ (csymᵀ c) cC))
@@ -411,8 +414,8 @@ gen-con : {Γ : Ctx} {p : RTm ⌊ Γ ⌋} {C : RTy ⌊ Γ ⌋} → Γ ⊢ con p 
           Σ (RTm ⌊ Γ ⌋) (λ I → Σ (RTm ⌊ Γ ⌋) (λ D → Σ (RTm ⌊ Γ ⌋) (λ i →
             (Γ ⊢ I ∷ U) × ((Γ ⊢ D ∷ DescF I) × ((Γ ⊢ i ∷ El I) ×
             ((Γ ⊢ p ∷ El (dpay I D (app D i))) × (C ≅ᵀ IMu I D i)))))))
-gen-con (⊢con dI dD di dp) = _ , (_ , (_ , (dI , (dD , (di , (dp , crflᵀ))))))
-gen-con (⊢conv d c) with gen-con d
+gen-con (⊢conᵛ dI dD di dp) = _ , (_ , (_ , (dI , (dD , (di , (dp , crflᵀ))))))
+gen-con (⊢convᵛ d c) with gen-con d
 ... | I , (D , (i , (dI , (dD , (di , (dp , c')))))) =
       I , (D , (i , (dI , (dD , (di , (dp , ctrnᵀ (csymᵀ c) c'))))))
 
@@ -421,45 +424,45 @@ gen-ielim : {Γ : Ctx} {D i e t : RTm ⌊ Γ ⌋} {C : RTy ⌊ Γ ⌋} → Γ �
               (Γ ⊢ I ∷ U) × ((Γ ⊢ D ∷ DescF I) × ((motCtx Γ I D ⊢ty M) ×
               ((Γ ⊢ e ∷ MethTy I D M) × ((Γ ⊢ i ∷ El I) ×
               ((Γ ⊢ t ∷ IMu I D i) × (C ≅ᵀ iinst i t M))))))))
-gen-ielim (⊢ielim dI dD dM de di dt) = _ , (_ , (dI , (dD , (dM , (de , (di , (dt , crflᵀ)))))))
-gen-ielim (⊢conv d c) with gen-ielim d
+gen-ielim (⊢ielimᵛ dI dD dM de di dt) = _ , (_ , (dI , (dD , (dM , (de , (di , (dt , crflᵀ)))))))
+gen-ielim (⊢convᵛ d c) with gen-ielim d
 ... | I , (M , (dI , (dD , (dM , (de , (di , (dt , c'))))))) =
       I , (M , (dI , (dD , (dM , (de , (di , (dt , ctrnᵀ (csymᵀ c) c')))))))
 
 gen-⌜IMu⌝ : {Γ : Ctx} {I D i : RTm ⌊ Γ ⌋} {C : RTy ⌊ Γ ⌋} → Γ ⊢ ⌜IMu⌝ I D i ∷ C →
             (Γ ⊢ I ∷ U) × ((Γ ⊢ D ∷ DescF I) × ((Γ ⊢ i ∷ El I) × (C ≅ᵀ U)))
-gen-⌜IMu⌝ (⊢⌜IMu⌝ dI dD di) = dI , (dD , (di , crflᵀ))
-gen-⌜IMu⌝ (⊢conv d c) with gen-⌜IMu⌝ d
+gen-⌜IMu⌝ (⊢⌜IMu⌝ᵛ dI dD di) = dI , (dD , (di , crflᵀ))
+gen-⌜IMu⌝ (⊢convᵛ d c) with gen-⌜IMu⌝ d
 ... | dI , (dD , (di , c')) = dI , (dD , (di , ctrnᵀ (csymᵀ c) c'))
 
 gen-⌜Fin⌝ : {Γ : Ctx} {n : RTm ⌊ Γ ⌋} {C : RTy ⌊ Γ ⌋} → Γ ⊢ ⌜Fin⌝ n ∷ C → (Γ ⊢ n ∷ Nat) × (C ≅ᵀ U)
-gen-⌜Fin⌝ (⊢⌜Fin⌝ dn) = dn , crflᵀ
-gen-⌜Fin⌝ (⊢conv d c) with gen-⌜Fin⌝ d
+gen-⌜Fin⌝ (⊢⌜Fin⌝ᵛ dn) = dn , crflᵀ
+gen-⌜Fin⌝ (⊢convᵛ d c) with gen-⌜Fin⌝ d
 ... | dn , c' = dn , ctrnᵀ (csymᵀ c) c'
 
 gen-dι : {Γ : Ctx} {C : RTy ⌊ Γ ⌋} → Γ ⊢ dι ∷ C →
          Σ (RTm ⌊ Γ ⌋) (λ I → (Γ ⊢ I ∷ U) × (C ≅ᵀ Desc I))
-gen-dι (⊢dι dI) = _ , (dI , crflᵀ)
-gen-dι (⊢conv d c) with gen-dι d
+gen-dι (⊢dιᵛ dI) = _ , (dI , crflᵀ)
+gen-dι (⊢convᵛ d c) with gen-dι d
 ... | I , (dI , c') = I , (dI , ctrnᵀ (csymᵀ c) c')
 
 gen-dσ : {Γ : Ctx} {S f : RTm ⌊ Γ ⌋} {C : RTy ⌊ Γ ⌋} → Γ ⊢ dσ S f ∷ C →
          Σ (RTm ⌊ Γ ⌋) (λ I → (Γ ⊢ I ∷ U) × ((Γ ⊢ S ∷ U) ×
            ((Γ ⊢ f ∷ Π (El S) (Desc (renTm vs I))) × (C ≅ᵀ Desc I))))
-gen-dσ (⊢dσ dI dS df) = _ , (dI , (dS , (df , crflᵀ)))
-gen-dσ (⊢conv d c) with gen-dσ d
+gen-dσ (⊢dσᵛ dI dS df) = _ , (dI , (dS , (df , crflᵀ)))
+gen-dσ (⊢convᵛ d c) with gen-dσ d
 ... | I , (dI , (dS , (df , c'))) = I , (dI , (dS , (df , ctrnᵀ (csymᵀ c) c')))
 
 gen-dρ : {Γ : Ctx} {j C₀ : RTm ⌊ Γ ⌋} {C : RTy ⌊ Γ ⌋} → Γ ⊢ dρ j C₀ ∷ C →
          Σ (RTm ⌊ Γ ⌋) (λ I → (Γ ⊢ I ∷ U) × ((Γ ⊢ j ∷ El I) × ((Γ ⊢ C₀ ∷ Desc I) × (C ≅ᵀ Desc I))))
-gen-dρ (⊢dρ dI dj dC) = _ , (dI , (dj , (dC , crflᵀ)))
-gen-dρ (⊢conv d c) with gen-dρ d
+gen-dρ (⊢dρᵛ dI dj dC) = _ , (dI , (dj , (dC , crflᵀ)))
+gen-dρ (⊢convᵛ d c) with gen-dρ d
 ... | I , (dI , (dj , (dC , c'))) = I , (dI , (dj , (dC , ctrnᵀ (csymᵀ c) c')))
 
 gen-dpay : {Γ : Ctx} {I D C₀ : RTm ⌊ Γ ⌋} {C : RTy ⌊ Γ ⌋} → Γ ⊢ dpay I D C₀ ∷ C →
            (Γ ⊢ I ∷ U) × ((Γ ⊢ D ∷ DescF I) × ((Γ ⊢ C₀ ∷ Desc I) × (C ≅ᵀ U)))
-gen-dpay (⊢dpay dI dD dC) = dI , (dD , (dC , crflᵀ))
-gen-dpay (⊢conv d c) with gen-dpay d
+gen-dpay (⊢dpayᵛ dI dD dC) = dI , (dD , (dC , crflᵀ))
+gen-dpay (⊢convᵛ d c) with gen-dpay d
 ... | dI , (dD , (dC , c')) = dI , (dD , (dC , ctrnᵀ (csymᵀ c) c'))
 
 gen-dih : {Γ : Ctx} {D e C₀ p : RTm ⌊ Γ ⌋} {C : RTy ⌊ Γ ⌋} → Γ ⊢ dih D e C₀ p ∷ C →
@@ -467,15 +470,15 @@ gen-dih : {Γ : Ctx} {D e C₀ p : RTm ⌊ Γ ⌋} {C : RTy ⌊ Γ ⌋} → Γ �
             (Γ ⊢ I ∷ U) × ((Γ ⊢ D ∷ DescF I) × ((motCtx Γ I D ⊢ty M) × ((Γ ⊢ e ∷ MethTy I D M) ×
             ((Γ ⊢ C₀ ∷ Desc I) ×
             ((Γ ⊢ p ∷ El (dpay I D C₀)) × (C ≅ᵀ DIh D M C₀ p))))))))
-gen-dih (⊢dih dI dD dM de dC dp) = _ , (_ , (dI , (dD , (dM , (de , (dC , (dp , crflᵀ)))))))
-gen-dih (⊢conv d c) with gen-dih d
+gen-dih (⊢dihᵛ dI dD dM de dC dp) = _ , (_ , (dI , (dD , (dM , (de , (dC , (dp , crflᵀ)))))))
+gen-dih (⊢convᵛ d c) with gen-dih d
 ... | I , (M , (dI , (dD , (dM , (de , (dC , (dp , c'))))))) =
       I , (M , (dI , (dD , (dM , (de , (dC , (dp , ctrnᵀ (csymᵀ c) c')))))))
 
 gen-fsuc : {Γ : Ctx} {t : RTm ⌊ Γ ⌋} {C : RTy ⌊ Γ ⌋} → Γ ⊢ fsuc t ∷ C →
            Σ (RTm ⌊ Γ ⌋) (λ n → (Γ ⊢ t ∷ Fin n) × (C ≅ᵀ Fin (nsuc n)))
-gen-fsuc (⊢fsuc dt) = _ , (dt , crflᵀ)
-gen-fsuc (⊢conv d c) with gen-fsuc d
+gen-fsuc (⊢fsucᵛ dt) = _ , (dt , crflᵀ)
+gen-fsuc (⊢convᵛ d c) with gen-fsuc d
 ... | n , (dt , c') = n , (dt , ctrnᵀ (csymᵀ c) c')
 
 gen-fcase : {Γ : Ctx} {t a : RTm ⌊ Γ ⌋} {b : RTm (⌊ Γ ⌋ ∙)} {C : RTy ⌊ Γ ⌋} →
@@ -484,15 +487,15 @@ gen-fcase : {Γ : Ctx} {t a : RTm ⌊ Γ ⌋} {b : RTm (⌊ Γ ⌋ ∙)} {C : RT
               ((Γ ▹ Fin (nsuc n)) ⊢ty P) × ((Γ ⊢ t ∷ Fin (nsuc n)) ×
               ((Γ ⊢ a ∷ subTy (single fzero) P) × (((Γ ▹ Fin n) ⊢ b ∷ subTy fsucS P) ×
               (C ≅ᵀ subTy (single t) P))))))
-gen-fcase (⊢fcase dP dt da db) = _ , (_ , (dP , (dt , (da , (db , crflᵀ)))))
-gen-fcase (⊢conv d c) with gen-fcase d
+gen-fcase (⊢fcaseᵛ dP dt da db) = _ , (_ , (dP , (dt , (da , (db , crflᵀ)))))
+gen-fcase (⊢convᵛ d c) with gen-fcase d
 ... | n , (P , (dP , (dt , (da , (db , c'))))) = n , (P , (dP , (dt , (da , (db , ctrnᵀ (csymᵀ c) c')))))
 
 gen-fcase0 : {Γ : Ctx} {t : RTm ⌊ Γ ⌋} {C : RTy ⌊ Γ ⌋} → Γ ⊢ fcase0 t ∷ C →
              Σ (RTy (⌊ Γ ⌋ ∙)) (λ P → ((Γ ▹ Fin nzero) ⊢ty P) × ((Γ ⊢ t ∷ Fin nzero) ×
                (C ≅ᵀ subTy (single t) P)))
-gen-fcase0 (⊢fcase0 dP dt) = _ , (dP , (dt , crflᵀ))
-gen-fcase0 (⊢conv d c) with gen-fcase0 d
+gen-fcase0 (⊢fcase0ᵛ dP dt) = _ , (dP , (dt , crflᵀ))
+gen-fcase0 (⊢convᵛ d c) with gen-fcase0 d
 ... | P , (dP , (dt , c')) = P , (dP , (dt , ctrnᵀ (csymᵀ c) c'))
 
 gen-psplit : {Γ : Ctx} {b : RTm ((⌊ Γ ⌋ ∙) ∙)} {q : RTm ⌊ Γ ⌋} {C : RTy ⌊ Γ ⌋} →
@@ -500,16 +503,16 @@ gen-psplit : {Γ : Ctx} {b : RTm ((⌊ Γ ⌋ ∙) ∙)} {q : RTm ⌊ Γ ⌋} {C
              Σ (RTy ⌊ Γ ⌋) (λ A → Σ (RTy (⌊ Γ ⌋ ∙)) (λ B → Σ (RTy (⌊ Γ ⌋ ∙)) (λ P →
                (Γ ⊢ty A) × (((Γ ▹ A) ⊢ty B) × (((Γ ▹ Σ' A B) ⊢ty P) × ((Γ ⊢ q ∷ Σ' A B) ×
                ((((Γ ▹ A) ▹ B) ⊢ b ∷ subTy pairS P) × (C ≅ᵀ subTy (single q) P))))))))
-gen-psplit (⊢psplit dA dB dP dq db) = _ , (_ , (_ , (dA , (dB , (dP , (dq , (db , crflᵀ)))))))
-gen-psplit (⊢conv d c) with gen-psplit d
+gen-psplit (⊢psplitᵛ dA dB dP dq db) = _ , (_ , (_ , (dA , (dB , (dP , (dq , (db , crflᵀ)))))))
+gen-psplit (⊢convᵛ d c) with gen-psplit d
 ... | A , (B , (P , (dA , (dB , (dP , (dq , (db , c'))))))) = A , (B , (P , (dA , (dB , (dP , (dq , (db , ctrnᵀ (csymᵀ c) c')))))))
 
 -- ★ a reference: its name is in scope, and the use's type converts to
 --   the declared one
 gen-ref : {Γ : Ctx} {d : ℕ} {C : RTy ⌊ Γ ⌋} → Γ ⊢ ref d ∷ C →
           (d <ˢ n) × (C ≅ᵀ εwkTy (Defs.type 𝒮 d))
-gen-ref (⊢ref p) = p , crflᵀ
-gen-ref (⊢conv d c) with gen-ref d
+gen-ref (⊢refᵛ p) = p , crflᵀ
+gen-ref (⊢convᵛ d c) with gen-ref d
 ... | p , c' = p , ctrnᵀ (csymᵀ c) c'
 
 -- ★★ THE PAYLOAD'S σ AND ρ STEPS: a payload of a `dσ`/`dρ` telescope is a

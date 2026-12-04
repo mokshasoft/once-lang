@@ -310,7 +310,7 @@ methAt ms = lam (psplit (app (app (renTm (λ x → vs (vs (vs x))) (selM ms)) (v
 
 private
   Π-cod : {Γ : Ctx} {A : RTy ⌊ Γ ⌋} {B : RTy (⌊ Γ ⌋ ∙)} → Γ ⊢ty Π A B → (Γ ▹ A) ⊢ty B
-  Π-cod (ty-Π _ d) = d
+  Π-cod (ty-Πᵛ _ d) = d
 
   w4 : Ren Γ ((((Γ ∙) ∙) ∙) ∙)
   w4 x = vs (vs (vs (vs x)))

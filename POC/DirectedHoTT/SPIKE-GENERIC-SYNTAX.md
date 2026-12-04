@@ -630,3 +630,85 @@ then by time.
        time, takes a cast.
      - The NbE readback of a stuck two-slot instantiation is `iinst` too
        (the core mirrors the Spec's normal form).
+
+### 7.2 Stage B: the swap, and INTRO FORMS vs VIEWS (2026-12-04)
+
+- **The swap.** `Spec/Typing`'s `_⊢_∷_` is `J Γ tm t A` and `_⊢ty_` is
+  `J Γ ty A tt`, over `Spec/Rules`. `TypingR` is merged into it and deleted.
+  Agda discards the type sort's `⊢conv`/`⊢prim` cases by itself
+  (`Conv nothing = ⊥`; `Prim` at `ty` is empty), so functions over `⊢ty`
+  need no extra clauses.
+- **First attempt, as planned: the old names as pattern synonyms for
+  construction AND matching.** Agda 2.8 accepts hidden arguments in pattern
+  synonyms, so all implicit-argument call sites type-checked unchanged and
+  `Spec/Typing` and `TySub` were green. **But construction through a
+  synonym blows up:** `Lib/MonusLe`'s `⊢mlS` exhausted 3–4 GB (37 GB
+  allocated in one `where` binding; the patched profiler shows only a few
+  thousand unfoldings and conversion checks, so it is term building, not
+  reduction).
+- **Cause (measured by elimination).** A premise is checked in the context
+  `G ▹ ⟪ A ⟫ (asgF xs ++ᵃ θ)`, a rule READING, which Agda never reduces in
+  an index; `xs` holds the node's own fields, so a body elaborated inline
+  sits in a context that syntactically contains its own term meta. Ruled
+  out: duplicate module-instance copies of `ren` (6 s, 142 MB); `⊢node`'s
+  argument order (conclusion before premises: still OOM, reverted); a
+  reading in the context as such (generic last entry: green). The control:
+  the same `⊢lam` through a FUNCTION with the old type (literal premise
+  context) is green.
+- **No single synonym can serve both directions.** A cheap expression form
+  needs the literal context entry; a pattern must bind each variable once
+  (Agda: `RepeatedVariablesInPattern`).
+- **Decision (option 1, revised).** The user: "if we go that path I think the
+  marked views make sense, so we don't call different things the same", and
+  on generating the typed forms from the rule data: "Generating the spec,
+  that does not really matter, right? These have to stay in sync anyways and
+  the spec is the spec." Then: "yes, run it and continue on this option 1
+  revised path."
+  - **The Spec** is `Spec/Rules` (the rules as data) and `J`.
+  - **Intro forms** keep the old names. Each is written out at the type the
+    kernel states it at, and DEFINED as its rule (`⊢lam 𝒹0 𝒹1 = ⊢lamᵛ 𝒹0
+    𝒹1`), so `refl` (the gate) keeps the conventional statement and the data
+    in step. That text is Spec, maintained by hand.
+  - **Views**, marked `ᵛ` (`⊢lamᵛ`, `ty-Πᵛ`, `⊢varᵛ`, …), are pattern
+    synonyms over `⊢node`, for inversion only.
+  - **Invariant: no derivation is constructed through a reading.** It holds
+    by construction (intro forms have literal premise types); `Lib/MonusLe`
+    in the sweep is its measured guard.
+- **Once in Once.** The blow-up itself is Agda's (unreduced indices, closures
+  in meta contexts). A checker by evaluation (S7) evaluates a rule's
+  instantiation once into values. But the Knot is built in Agda, so stage D's
+  generated rows need intro forms with literal types too.
+
+#### 7.2.1 The swap's fallout, by the known patterns (2026-12-04)
+
+The user: "we should really look for these bad patterns before profiling."
+Every module that ran out of memory after the swap had an unchanged or
+nearly unchanged text. The causes were **latent hot spots the swap pushed
+over the edge**. None was a defect of the swap itself.
+
+| module | pattern (checklist) | fix | before → after |
+|---|---|---|---|
+| `Lib/MonusLe` | untyped `where` derivations; deep `⊢var` cast inline | type `zA`/`sA`/`inner`; name the IH (`ihS : ∀ {X} → …`) | OOM → 48 s / 410 MB (stage A: 125 s) |
+| `Lib/MonusPlus` | the same | the same | OOM → 71 s / 710 MB |
+| `Lib/Amrec` | a deep `⊢var (there³ here)` at a CONCRETE big entry (`irrB`) | `⊢var³ (T : RTy) …` over an abstract entry, instantiated, plus `irrB-at` (refl) | OOM > 5 GB → 64 s / 1.58 GB (stage A: 65 s / 1.5 GB) |
+
+- **Method for `Amrec`.** Stage A was profiled in a worktree. Its `dIH` was
+  already the top site there (8 s, 14 GB allocated).
+- **Measured and reverted**, none of which moved `Amrec`:
+  - one `BindCtx` instance;
+  - opaque intro forms (green across 89 modules, but no measured benefit);
+  - one cast per step;
+  - abstracting only the top entry;
+  - lifting the typed `where` to a private module (identical numbers).
+- **Spec-side fixes.**
+  - `pref` is indexed by `ref d`, so the inversion lemmas refute it by
+    unification.
+  - `J` stays internal to `Spec/Typing`. It is applied once (`module Jdg`);
+    the interface is `_⊢_∷_`, `_⊢ty_`, the intro forms and the views.
+
+**Open at this commit (sweep stopped at 203/305, 2026-12-04).** The modules up
+to 158 are green. Three Examples were killed for MEMORY, with no error
+message: `Examples.AmrecC`, `Examples.Dogfood` and `Examples.Gcd.StepExt`.
+They block `DivC`, `AmrecInst` and the Gcd chain. Modules from 203 on were
+not reached. Next: scan the three for the patterns above first; for any whose
+text is unchanged, profile the last green tree too.

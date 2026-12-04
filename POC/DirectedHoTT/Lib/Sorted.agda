@@ -219,7 +219,7 @@ SortT I D M J = Π (El J) (subTy pairS (T₀ I D M))
 
 private
   Π-cod : {Γ : Ctx} {A : RTy ⌊ Γ ⌋} {B : RTy (⌊ Γ ⌋ ∙)} → Γ ⊢ty Π A B → (Γ ▹ A) ⊢ty B
-  Π-cod (ty-Π _ d) = d
+  Π-cod (ty-Πᵛ _ d) = d
 
   w3 : Ren Δ (((Δ ∙) ∙) ∙)
   w3 x = vs (vs (vs x))

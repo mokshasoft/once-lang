@@ -352,7 +352,7 @@ elNF wΓ c@(psplit _ _) dc nc = mkWNᵁ (El c) doneᵀ (El-normal refl nc) nu-El
 -- `NoU` has no `U` row, so Agda knows that case is impossible.
 -- ★ the pointwise family: recurse into the codomain `G`, a strict subterm
 --   of the NORMAL ambient; the created applications go through `wnorm`.
-homNF⁰ wΓ (Π F G) (ty-Π dF dG) nA (nu-Π uG) t u dt du nt nu =
+homNF⁰ wΓ (Π F G) (ty-Πᵛ dF dG) nA (nu-Π uG) t u dt du nt nu =
   let wΓ' = c-▹ wΓ dF
       mkWN t' rt nt' _ = wnorm wΓ' (appvz dt)
       mkWN u' ru nu' _ = wnorm wΓ' (appvz du)
@@ -397,7 +397,7 @@ homNF wΓ U dA nA t u dt du nt nu =
         (nrmΠ n₁ n₂)
 -- ★ the pointwise family: recurse into the codomain `G`, a strict subterm
 --   of the NORMAL ambient; the created applications go through `wnorm`.
-homNF wΓ (Π F G) (ty-Π dF dG) nA t u dt du nt nu =
+homNF wΓ (Π F G) (ty-Πᵛ dF dG) nA t u dt du nt nu =
   let wΓ' = c-▹ wΓ dF
       mkWN t' rt nt' _ = wnorm wΓ' (appvz dt)
       mkWN u' ru nu' _ = wnorm wΓ' (appvz du)
@@ -549,41 +549,41 @@ module _ {Θ : Ctx} {I D : RTm ⌊ Θ ⌋} {M : RTy ((⌊ Θ ⌋ ∙) ∙)}
 
 normTyS : {Γ Δ : Ctx} {σ : Sub ⌊ Γ ⌋ ⌊ Δ ⌋} {A : RTy ⌊ Γ ⌋} →
           ⊢ctx Δ → Γ ⊢ty A → Sub⊢ Γ Δ σ → WNᵀ (subTy σ A)
-normTyS wΔ ty-base h = mkWNᵀ base doneᵀ (noheadᴺ refl tt)
-normTyS wΔ ty-U    h = mkWNᵀ U doneᵀ (noheadᴺ refl tt)
-normTyS wΔ ty-Unit h = mkWNᵀ Unit doneᵀ (noheadᴺ refl tt)
-normTyS wΔ ty-Nat  h = mkWNᵀ Nat doneᵀ (noheadᴺ refl tt)
-normTyS wΔ (ty-Fin dn) h =
+normTyS wΔ ty-baseᵛ h = mkWNᵀ base doneᵀ (noheadᴺ refl tt)
+normTyS wΔ ty-Uᵛ    h = mkWNᵀ U doneᵀ (noheadᴺ refl tt)
+normTyS wΔ ty-Unitᵛ h = mkWNᵀ Unit doneᵀ (noheadᴺ refl tt)
+normTyS wΔ ty-Natᵛ  h = mkWNᵀ Nat doneᵀ (noheadᴺ refl tt)
+normTyS wΔ (ty-Finᵛ dn) h =
   let mkWN n' rn nn _ = wnorm wΔ (sub-lemma dn h)
   in  mkWNᵀ (Fin n') (⟶ᵀ*-Fin rn) (λ { (ξ-Fin q) → nn q })
-normTyS {σ = σ} wΔ (ty-IMu {I = I} dI dD di) h =
+normTyS {σ = σ} wΔ (ty-IMuᵛ {I = I} dI dD di) h =
   let mkWN I' rI nI _ = wnorm wΔ (sub-lemma dI h)
       mkWN D' rD nD _ = wnorm wΔ (⊢-cast (DescF-sub σ I) (sub-lemma dD h))
       mkWN i' ri ni _ = wnorm wΔ (sub-lemma di h)
   in  mkWNᵀ (IMu I' D' i') (⟶ᵀ*-trans (⟶ᵀ*-IMuᴵ rI) (⟶ᵀ*-trans (⟶ᵀ*-IMuᴰ rD) (⟶ᵀ*-IMu ri)))
         (λ { (ξ-IMuᴵ q) → nI q ; (ξ-IMuᴰ q) → nD q ; (ξ-IMuⁱ q) → ni q })
-normTyS wΔ (ty-Desc dI) h =
+normTyS wΔ (ty-Descᵛ dI) h =
   let mkWN I' rI nI _ = wnorm wΔ (sub-lemma dI h)
   in  mkWNᵀ (Desc I') (⟶ᵀ*-Desc rI) (λ { (ξ-Desc q) → nI q })
-normTyS wΔ (ty-Π dA dB) h =
+normTyS wΔ (ty-Πᵛ dA dB) h =
   let mkWNᵀ A' r₁ n₁ = normTyS wΔ dA h
       mkWNᵀ B' r₂ n₂ = normTyS (c-▹ wΔ (sub-ty dA h)) dB (Sub⊢-ext h)
   in  mkWNᵀ (Π A' B') (⟶ᵀ*-trans (⟶ᵀ*-Πˡ r₁) (⟶ᵀ*-Πʳ r₂)) (nrmΠ n₁ n₂)
-normTyS wΔ (ty-Σ dA dB) h =
+normTyS wΔ (ty-Σᵛ dA dB) h =
   let mkWNᵀ A' r₁ n₁ = normTyS wΔ dA h
       mkWNᵀ B' r₂ n₂ = normTyS (c-▹ wΔ (sub-ty dA h)) dB (Sub⊢-ext h)
   in  mkWNᵀ (Σ' A' B') (⟶ᵀ*-trans (⟶ᵀ*-Σˡ r₁) (⟶ᵀ*-Σʳ r₂)) (nrmΣ n₁ n₂)
-normTyS wΔ (ty-El dc) h =
+normTyS wΔ (ty-Elᵛ dc) h =
   let dc' = sub-lemma dc h
       mkWN c' r nc _ = wnorm wΔ dc'
   in  ⟶ᵀ*-El r ◁ forgetU (elNF wΔ c' (sr* dc' r) nc)
-normTyS wΔ (ty-Id dA dt du) h =
+normTyS wΔ (ty-Idᵛ dA dt du) h =
   let mkWNᵀ A' rA nA = normTyS wΔ dA h
       mkWN t' rt nt _ = wnorm wΔ (sub-lemma dt h)
       mkWN u' ru nu _ = wnorm wΔ (sub-lemma du h)
   in  mkWNᵀ (Id A' t' u') (⟶ᵀ*-trans (⟶ᵀ*-Idᵀ rA) (⟶ᵀ*-trans (⟶ᵀ*-Idˡ rt) (⟶ᵀ*-Idʳ ru)))
         (λ { (ξ-Idᵀ q) → nA q ; (ξ-Idˡ q) → nt q ; (ξ-Idʳ q) → nu q })
-normTyS wΔ (ty-Hom dA dt du) h =
+normTyS wΔ (ty-Homᵛ dA dt du) h =
   let dA' = sub-ty dA h
       mkWNᵀ A' rA nA = normTyS wΔ dA h
       k = red→≅ᵀ rA
@@ -594,7 +594,7 @@ normTyS wΔ (ty-Hom dA dt du) h =
   in  ⟶ᵀ*-trans (⟶ᵀ*-Homᵀ rA) (⟶ᵀ*-trans (⟶ᵀ*-Homˡ rt) (⟶ᵀ*-Homʳ ru))
         ◁ homNF wΔ A' (srᵀ* dA' rA) nA t' u' (sr* dt' rt) (sr* du' ru) nt nu
 -- ★ the hypotheses: the walk, at the identity renaming.
-normTyS {Δ = Δ} {σ = σ} wΔ (ty-DIh {I = I} {D = D} {M = M} dI dD dM dC dp) h =
+normTyS {Δ = Δ} {σ = σ} wΔ (ty-DIhᵛ {I = I} {D = D} {M = M} dI dD dM dC dp) h =
   subst WNᵀ (renTy-idR _)
     (dihNF dI' dD' dM' motNF (dih-walk wΔ dI' dD' dC' dp') dC' dp' wΔ Ren⊢-id)
   where
