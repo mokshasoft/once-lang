@@ -1,0 +1,322 @@
+{-# OPTIONS --guardedness #-}
+
+------------------------------------------------------------------------
+-- Plan 0.159 R4 (g) (D565): a `vop` step, end to end.
+--
+-- `VopStep.vop-step`: the VCode machine's `vop s as rs` against a flat run
+-- of its code (`toBuf`, `argC`, `ansC`, the sigop, `outC`) — the phases of
+-- `EmitOp` in turn: the operands into the buffer and the argument set
+-- (`arg-phase`), the answer register (`ans-phase`), the sigop and its answer
+-- out (`out-phase`). The kinds of the emission and of the VCode machine
+-- agree (`Kinds`). `vop-env`, `vop-dn`, `vop-hns`: the VCode machine's facts
+-- alone (the other names kept, each defined name defined, the heap `NS`).
+--
+-- The vop's shape (`ArgOK`, `AnsOK`) and the answer's existence are
+-- hypotheses: R2b's checker, and D562's review item.
+------------------------------------------------------------------------
+
+open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _≤_; _<ᵇ_)
+open import Data.Bool using (Bool; true; false)
+open import Data.List using (List; []; _∷_; _++_; length)
+open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Unit using (⊤; tt)
+open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.List.Relation.Unary.All using (All; []; _∷_)
+open import Data.List.Relation.Unary.All.Properties using (++⁺)
+import Data.Nat
+import Data.Nat.Properties
+import Data.Maybe
+open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; subst)
+open import Once.Spec.Numerics using (TargetNum)
+open import Once.CCC.Label using (EntryId)
+open import Once.CCC.FrameSemantics using (FrameSemantics)
+open import Once.CCC.Machine.SMCore
+open import Once.CCC.Machine.Flat using (module FlatMachine)
+open import Once.LinCore.Flat using (Lit)
+open import Once.Type using (fits-in-reg?)
+import Once.Spec.Type as ST
+
+module Once.LinCore.EmitVop (fmt : TargetNum) {FS : FrameSemantics} where
+
+open import Once.LinCore.VCode fmt using (module Step; module Machine; VFun; VIns; vop; _⨾_)
+open import Once.LinCore.Core fmt using (Sig; module Sig)
+import Once.LinCore.VEmit
+open import Once.LinCore.EmitFlat {FS} using (runS; runS-++)
+open import Once.LinCore.EmitLit fmt {FS} using (module Rel)
+open import Once.LinCore.EmitOp fmt {FS} using (module OpStep; module Kinds)
+open import Once.LinCore.EmitBuf fmt {FS} using (module BufStep)
+open import Once.LinCore.EmitNames fmt using (module Def; module OnWalk; mem-unionˡ)
+open import Once.LinCore.VAlloc fmt using (memN; minusN; module Walk)
+open import Once.LinCore.EmitJoint fmt {FS} using (module Joint)
+open import Once.LinCore.EmitFlat {FS} using (Straight; st-load; st-store; st-sigop)
+open import Once.LinCore.EmitJoint fmt {FS} using (Keeps; keeps-of; kp-load; kp-store)
+open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
+open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
+open FlatStepsAPI {FS} using (FlatSteps)
+open FlatEventTrace {FS} using (chain-ctrls)
+open import Once.LinCore.EmitStop fmt {FS} using (NS; HeapNS)
+open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo)
+open import Once.Semantics.Machine using (module Value)
+open Value using (⟦_⟧)
+open FlatMachine {FS} using (FlatState; module FlatState)
+open FlatState using (floc; falloc; fpc)
+open AbstractExec {FS} using (tsize; sigop-answer)
+
+module VopStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) where
+  module V = Step {FS} {ℕ} Data.Nat._≟_ ldConst
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; run; Env; sets; gets; stepI; bufIn; argM; ansM; ansOut; opRun; bufOut; faultM)
+  open Rel ldConst using (MemRel; module MemRel; module Names)
+  open Names k B using (rdC)
+  open Once.LinCore.VEmit.Emit fmt ldConst k using (module InFun)
+  open InFun owner B fb col using (toBuf; argC; ansC; outC; insC; put; fromBuf)
+  open Kinds ldConst k using (toE; kinds; kind-reg; kind-none; kind-mem)
+  module E = Once.LinCore.VEmit.Emit fmt ldConst k
+  open BufStep ldConst k B owner fb col using (Rd)
+  open OpStep ldConst k B owner fb col
+    using (Frame; module Frame; frame-al; Mid; module Mid; Armed; module Armed; Ready; Done; Seps;
+           armed-reg; armed-mem; ans-none; ans-mem; out-reg; out-none; out-mem; ns-reg; op-hns;
+           gets-len; gets-cons; sets-other; sets-def; sets-ns)
+  open Def {FlatState} {StoredValue FS} rdC col using (NamesAt)
+
+  ----------------------------------------------------------------------
+  -- the vop's shape: R2b's checker's facts (D564)
+  ----------------------------------------------------------------------
+
+  ArgOK : ST.Ty 0 → V.Kind → List ℕ → Set
+  ArgOK At V.k-reg  []      = ⊥
+  ArgOK At V.k-reg  (_ ∷ _) = ⊤
+  ArgOK At V.k-mem  as      = tsize At ≤ length as
+  ArgOK At V.k-none as      = tsize At ≤ length as
+
+  AnsOK : ST.Ty 0 → V.Kind → ℕ → List ℕ → Set
+  AnsOK Bt V.k-reg  a []          = ⊥
+  AnsOK Bt V.k-reg  a (_ ∷ [])    = ⊤
+  AnsOK Bt V.k-reg  a (_ ∷ _ ∷ _) = ⊥
+  AnsOK Bt V.k-none a []          = ⊤
+  AnsOK Bt V.k-none a (_ ∷ _)     = ⊥
+  AnsOK Bt V.k-mem  a rs          = length rs ≡ tsize Bt × tsize Bt + a ≤ suc B × a < suc B
+
+  ----------------------------------------------------------------------
+  -- the VCode machine alone
+  ----------------------------------------------------------------------
+
+  gets-ns : ∀ (e : Env) ns {ws} → gets e ns ≡ just ws → (∀ n w → e n ≡ just w → NS w) → All NS ws
+  gets-ns e []       refl nsE = []
+  gets-ns e (n ∷ ns) g    nsE =
+    let (w , ws′ , en , eg , ew) = gets-cons e n ns g in subst (All NS) (sym ew) (nsE n w en ∷ gets-ns e ns eg nsE)
+
+  bufOut-len : ∀ j n m → length (proj₁ (bufOut j n m)) ≡ n
+  bufOut-len j zero    m = refl
+  bufOut-len j (suc n) m = cong suc (bufOut-len (suc j) n (run (load-from-slot j) m))
+
+  out-len : ∀ {Bt} kd a rs m → AnsOK Bt kd a rs → length rs ≤ length (proj₁ (ansOut kd a (length rs) m))
+  out-len V.k-reg  a (_ ∷ []) m ok = Data.Nat.s≤s Data.Nat.z≤n
+  out-len V.k-none a []       m ok = Data.Nat.z≤n
+  out-len V.k-mem  a rs       m ok = Data.Nat.Properties.≤-reflexive (sym (bufOut-len a (length rs) m))
+
+  st-eq : ∀ s as rs (e : Env) m {ws} → gets e as ≡ just ws
+        → stepI (vop s as rs) e m ≡ (sets e rs (proj₁ (opRun s ws (length rs) m)) , proj₂ (opRun s ws (length rs) m))
+  st-eq s as rs e m g = cong (Data.Maybe.maybe′ (λ ws → sets e rs (proj₁ (opRun s ws (length rs) m)) , proj₂ (opRun s ws (length rs) m)) (e , faultM m)) g
+
+  -- ★ the names not defined keep their words
+  vop-env : ∀ s as rs (e : Env) m {ws} → gets e as ≡ just ws → ∀ n → memN n rs ≡ false → proj₁ (stepI (vop s as rs) e m) n ≡ e n
+  vop-env s as rs e m {ws} g n q = trans (cong (λ p → proj₁ p n) (st-eq s as rs e m g)) (sets-other e rs (proj₁ (opRun s ws (length rs) m)) n q)
+
+  -- ★ each defined name has a word
+  vop-dn : ∀ s as rs (e : Env) m {ws} → gets e as ≡ just ws → AnsOK (Sig.sB s) (V.kind (SigOpInfo.conB (Sig.info s))) (length ws) rs
+         → ∀ d → memN d rs ≡ true → Σ (StoredValue FS) λ w → proj₁ (stepI (vop s as rs) e m) d ≡ just w
+  vop-dn s as rs e m {ws} g ok d q =
+    subst (λ p → Σ (StoredValue FS) λ w → proj₁ p d ≡ just w) (sym (st-eq s as rs e m g))
+          (sets-def e rs (proj₁ (opRun s ws (length rs) m)) d (out-len _ (length ws) rs _ ok) q)
+
+  -- ★ the heap stays NS
+  vop-hns : ∀ s as rs (e : Env) m {ws} → gets e as ≡ just ws → HeapNS (Mem.loc m) → HeapNS (Mem.loc (proj₂ (stepI (vop s as rs) e m)))
+  vop-hns s as rs e m {ws} g H =
+    subst (λ p → HeapNS (Mem.loc (proj₂ p))) (sym (st-eq s as rs e m g)) (op-hns s ws (length rs) m H)
+
+  ----------------------------------------------------------------------
+  -- ★★ the phases
+  ----------------------------------------------------------------------
+
+  arg-phase : ∀ {At : ST.Ty 0} kd as ws m fs → MemRel B m fs → LocState.halted (floc fs) ≡ false → Frame fs
+            → length as ≡ length ws → length ws ≤ suc B → Rd fs as ws → All NS ws → ArgOK At kd as
+            → Armed At fs (argM kd ws (bufIn 0 ws m)) (runS (argC (toE kd) as) (runS (toBuf 0 as) fs)) (length ws)
+  arg-phase {At} V.k-reg  (a₀ ∷ rest) (w₀ ∷ ws′) m fs R h Fr ln le rd (ns ∷ _) ok =
+    armed-reg {At} a₀ rest w₀ ws′ m fs R h Fr (Data.Nat.Properties.suc-injective ln) le rd ns
+  arg-phase {At} V.k-reg  (a₀ ∷ rest) []         m fs R h Fr () le rd nsW ok
+  arg-phase {At} V.k-reg  []          ws         m fs R h Fr ln le rd nsW ()
+  arg-phase {At} V.k-mem  as          ws         m fs R h Fr ln le rd nsW ok =
+    armed-mem {At} as ws m fs R h Fr ln le rd (subst (tsize At ≤_) ln ok)
+  arg-phase {At} V.k-none as          ws         m fs R h Fr ln le rd nsW ok =
+    armed-mem {At} as ws m fs R h Fr ln le rd (subst (tsize At ≤_) ln ok)
+
+  ans-phase : ∀ {At Bt : ST.Ty 0} (si : SigOpInfo At Bt) kd → V.kind (SigOpInfo.conB si) ≡ kd → ∀ {fs mA fsA a} rs → AnsOK Bt kd a rs → Frame fs
+            → Armed At fs mA fsA a → Ready si fs (ansM kd a mA) (runS (ansC (toE kd) a) fsA) a
+  ans-phase si V.k-reg  eq rs ok Fr A = ans-none si (proj₁ (kind-reg (SigOpInfo.conB si) eq)) A
+  ans-phase si V.k-none eq rs ok Fr A = ans-none si (kind-none (SigOpInfo.conB si) eq) A
+  ans-phase si V.k-mem  eq {fs} {mA} {fsA} {a} rs (lr , le , lt) Fr A =
+    ans-mem si le (Frame.bf (frame-al {fs} {fsA} (Mid.alloc (Armed.mid A)) Fr) a lt) A
+
+  -- what the sigop and the answer out end in
+  Out : ∀ {At Bt : ST.Ty 0} (si : SigOpInfo At Bt) → V.Kind → ℕ → Mem → Env → List ℕ → List ℕ → FlatState → Set
+  Out si kd a mR e rs out fsE =
+    Done (proj₂ (ansOut kd a (length rs) (run (instr-sigop si) mR))) fsE (sets e rs (proj₁ (ansOut kd a (length rs) (run (instr-sigop si) mR)))) out
+    × (LocState.halted (Mem.loc (proj₂ (ansOut kd a (length rs) (run (instr-sigop si) mR)))) ≡ false
+       → All NS (proj₁ (ansOut kd a (length rs) (run (instr-sigop si) mR))))
+
+  out-phase : ∀ {At Bt : ST.Ty 0} (si : SigOpInfo At Bt) kd → V.kind (SigOpInfo.conB si) ≡ kd → ∀ {fs mR fsR a} → Ready si fs mR fsR a → Frame fs
+            → ∀ (e : Env) rs {Lin out : List ℕ} → AnsOK Bt kd a rs
+            → (in-memory? Bt ≡ true → Σ ⟦ Bt ⟧ λ v → sigop-answer si (Mem.loc mR) ≡ just v)
+            → NamesAt e fs Lin → Seps rs Lin out
+            → Out si kd a mR e rs out (runS (instr-sigop si ∷ outC (toE kd) a rs) fsR)
+  out-phase si V.k-reg eq {fs} {mR} {fsR} {a} RD Fr e (r ∷ []) {Lin} {out} ok ex nm S =
+    subst (Out si V.k-reg a mR e (r ∷ []) out) (sym (runS-++ (instr-sigop si ∷ []) (put r) fsR)) (out-reg si RD Fr nf e r {Lin} {out} nm S , λ _ → ns-reg si RD nf)
+    where
+      nf = proj₂ (kind-reg (SigOpInfo.conB si) eq)
+  out-phase si V.k-none eq {fs} {mR} {fsR} {a} RD Fr e [] {Lin} {out} ok ex nm S = out-none si RD e {Lin} {out} nm S , λ _ → []
+  out-phase si V.k-mem eq {fs} {mR} {fsR} {a} RD Fr e rs {Lin} {out} (lr , le , lt) ex nm S =
+    subst (Out si V.k-mem a mR e rs out) (sym (runS-++ (instr-sigop si ∷ []) (fromBuf a rs) fsR)) (out-mem si RD Fr ib (proj₁ X) (proj₂ X) e rs {Lin} {out} lr nm S)
+    where
+      ib = kind-mem (SigOpInfo.conB si) eq
+      X = ex ib
+
+  ----------------------------------------------------------------------
+  -- ★★ THE VOP, the kinds as values
+  ----------------------------------------------------------------------
+
+  vop-core : ∀ {At Bt : ST.Ty 0} (si : SigOpInfo At Bt) as rs kA kB → V.kind (SigOpInfo.conB si) ≡ kB
+           → ∀ ws (e : Env) m fs {Lin out : List ℕ} → MemRel B m fs → LocState.halted (floc fs) ≡ false → Frame fs
+           → length as ≡ length ws → length ws ≤ suc B → Rd fs as ws → All NS ws
+           → ArgOK At kA as → AnsOK Bt kB (length ws) rs
+           → (in-memory? Bt ≡ true → Σ ⟦ Bt ⟧ λ v → sigop-answer si (Mem.loc (ansM kB (length ws) (argM kA ws (bufIn 0 ws m)))) ≡ just v)
+           → NamesAt e fs Lin → Seps rs Lin out
+           → Out si kB (length ws) (ansM kB (length ws) (argM kA ws (bufIn 0 ws m))) e rs out
+                 (runS (toBuf 0 as ++ argC (toE kA) as ++ ansC (toE kB) (length ws) ++ instr-sigop si ∷ outC (toE kB) (length ws) rs) fs)
+  vop-core {At} {Bt} si as rs kA kB eB ws e m fs {Lin} {out} R h Fr ln le rd nsW aok nok ex nm S =
+    subst (Out si kB a (ansM kB a (argM kA ws (bufIn 0 ws m))) e rs out) (sym fl) (out-phase si kB eB RD Fr e rs nok ex nm S)
+    where
+      a = length ws
+      A = arg-phase {At} kA as ws m fs R h Fr ln le rd nsW aok
+      RD = ans-phase si kB eB rs nok Fr A
+      fs₁ = runS (toBuf 0 as) fs
+      fsA = runS (argC (toE kA) as) fs₁
+      tl = instr-sigop si ∷ outC (toE kB) a rs
+      fl : runS (toBuf 0 as ++ argC (toE kA) as ++ ansC (toE kB) a ++ tl) fs ≡ runS tl (runS (ansC (toE kB) a) fsA)
+      fl = trans (runS-++ (toBuf 0 as) (argC (toE kA) as ++ ansC (toE kB) a ++ tl) fs)
+                 (trans (runS-++ (argC (toE kA) as) (ansC (toE kB) a ++ tl) fs₁) (runS-++ (ansC (toE kB) a) tl fsA))
+
+  ----------------------------------------------------------------------
+  -- ★★★ THE VOP STEP
+  ----------------------------------------------------------------------
+
+  -- the defining step's result, as `EmitJoint.DefsFacts.h-step` and `h-ns` ask it
+  Res : Sig → List ℕ → List ℕ → Env → Mem → FlatState → List ℕ → Set
+  Res s as rs e m fsE out =
+    Done (proj₂ (stepI (vop s as rs) e m)) fsE (proj₁ (stepI (vop s as rs) e m)) out
+    × (LocState.halted (Mem.loc (proj₂ (stepI (vop s as rs) e m))) ≡ false
+       → ∀ d w → memN d rs ≡ true → proj₁ (stepI (vop s as rs) e m) d ≡ just w → NS w)
+
+  vop-step : ∀ (s : Sig) as rs (e : Env) m fs {ws} {Lin out : List ℕ} → gets e as ≡ just ws
+           → MemRel B m fs → LocState.halted (floc fs) ≡ false → Frame fs → (∀ n w → e n ≡ just w → NS w)
+           → (∀ n → memN n as ≡ true → memN n Lin ≡ true) → length ws ≤ suc B
+           → ArgOK (Sig.sA s) (V.kind (SigOpInfo.baseA (Sig.info s))) as
+           → AnsOK (Sig.sB s) (V.kind (SigOpInfo.conB (Sig.info s))) (length ws) rs
+           → (in-memory? (Sig.sB s) ≡ true → Σ ⟦ Sig.sB s ⟧ λ v → sigop-answer (Sig.info s)
+                 (Mem.loc (ansM (V.kind (SigOpInfo.conB (Sig.info s))) (length ws) (argM (V.kind (SigOpInfo.baseA (Sig.info s))) ws (bufIn 0 ws m)))) ≡ just v)
+           → NamesAt e fs Lin → Seps rs Lin out
+           → Res s as rs e m (runS (insC (vop s as rs)) fs) out
+  vop-step s as rs e m fs {ws} {Lin} {out} g R h Fr nsE us le aok nok ex nm S =
+    subst (λ z → Res s as rs e m z out) (sym (cong (λ t → runS t fs) ins-eq))
+      (subst (λ p → Done (proj₂ p) fsE (proj₁ p) out × (LocState.halted (Mem.loc (proj₂ p)) ≡ false → ∀ d w → memN d rs ≡ true → proj₁ p d ≡ just w → NS w))
+             (sym (st-eq s as rs e m g))
+             (proj₁ C , λ hv d w _ en → sets-ns e rs (proj₁ r) nsE (proj₂ C hv) d w en))
+    where
+      si = Sig.info s
+      kA = V.kind (SigOpInfo.baseA si)
+      kB = V.kind (SigOpInfo.conB si)
+      ln = gets-len e as g
+      r = opRun s ws (length rs) m
+      F : E.Kind → E.Kind → ℕ → List AbstractInstr
+      F x y n = toBuf 0 as ++ argC x as ++ ansC y n ++ instr-sigop si ∷ outC y n rs
+      ins-eq : insC (vop s as rs) ≡ F (toE kA) (toE kB) (length ws)
+      ins-eq = trans (cong (λ x → F x (E.kind (SigOpInfo.conB si)) (length as)) (kinds (SigOpInfo.baseA si)))
+                     (trans (cong (λ y → F (toE kA) y (length as)) (kinds (SigOpInfo.conB si)))
+                            (cong (F (toE kA) (toE kB)) ln))
+      fsE = runS (F (toE kA) (toE kB) (length ws)) fs
+      C = vop-core si as rs kA kB refl ws e m fs {Lin} {out} R h Fr ln le (OpStep.gets-rd ldConst k B owner fb col e as {ws} {fs} {Lin} g us nm)
+                   (gets-ns e as g nsE) aok nok ex nm S
+
+  -- the answer exists (D562's review item)
+  AnsEx : Sig → List (StoredValue FS) → Mem → Set
+  AnsEx s ws m = in-memory? (Sig.sB s) ≡ true → Σ ⟦ Sig.sB s ⟧ λ v → sigop-answer (Sig.info s)
+                   (Mem.loc (ansM (V.kind (SigOpInfo.conB (Sig.info s))) (length ws) (argM (V.kind (SigOpInfo.baseA (Sig.info s))) ws (bufIn 0 ws m)))) ≡ just v
+
+------------------------------------------------------------------------
+-- ★★★ (D565) `vop` IN THE JOINT
+------------------------------------------------------------------------
+
+module JointVop (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ))
+                (k B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (LI Pm ps : ℕ → List ℕ)
+                (image : AbstractTrace) (FR : ℕ)
+                (gpfit : ∀ n → (col n <ᵇ k) ≡ true → (col n <ᵇ FrameSemantics.fs-gp FS) ≡ true)
+                (slfit : ∀ n → (col n <ᵇ k) ≡ false → (suc (B + col n) <ᵇ FR) ≡ true)
+                (bufit : ∀ j′ → j′ < suc B → (j′ <ᵇ FR) ≡ true) where
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; Env; gets)
+  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; stepS)
+  open Joint ldConst fr VP k B owner fb col LI Pm ps image FR gpfit slfit
+    using (Run; module Run; fits; steps-core; DefsFacts; straight-flat; step-eq; vm-runs; Ends)
+  open VopStep ldConst k B owner fb col using (ArgOK; AnsOK; AnsEx; vop-step; vop-env; vop-dn; vop-hns)
+  module VV = Step {FS} {ℕ} Data.Nat._≟_ ldConst
+  open OpStep ldConst k B owner fb col using (Frame; LSQ; toBuf-all; argC-all; ansC-all; outC-all)
+  open Once.LinCore.VEmit.Emit fmt ldConst k using (module InFun)
+  open InFun owner B fb col using (insC)
+  module E = Once.LinCore.VEmit.Emit fmt ldConst k
+  open OnWalk LI Pm col using (defs-live; defs-sep)
+  open Walk LI Pm using (walk)
+
+  -- a vop's code: loads, stores and the sigop
+  vop-all : ∀ {Q : AbstractInstr → Set} → LSQ Q → ∀ s as rs → All Q (insC (vop s as rs))
+  vop-all L s as rs =
+    ++⁺ (toBuf-all L 0 as) (++⁺ (argC-all L kA as) (++⁺ (ansC-all L kB (length as)) (LSQ.q-sig L (Sig.info s) ∷ outC-all L kB (length as) rs)))
+    where
+      kA = E.kind (SigOpInfo.baseA (Sig.info s))
+      kB = E.kind (SigOpInfo.conB (Sig.info s))
+
+  LS : LSQ Straight
+  LS = record { q-ld = st-load ; q-st = st-store ; q-sig = st-sigop }
+
+  LK : LSQ Keeps
+  LK = record { q-ld = kp-load ; q-st = kp-store ; q-sig = λ si → keeps-of (instr-sigop si) (λ _ _ → refl) (λ _ _ → refl) }
+
+  joint-vop : ∀ s as rs c frm bl e m st fs {ws} → gets e as ≡ just ws → Run (vstate frm bl (vop s as rs ⨾ c) e m st) fs
+            → length ws ≤ suc B
+            → ArgOK (Sig.sA s) (VV.kind (SigOpInfo.baseA (Sig.info s))) as
+            → AnsOK (Sig.sB s) (VV.kind (SigOpInfo.conB (Sig.info s))) (length ws) rs
+            → AnsEx s ws m
+            → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (insC (vop s as rs)) fs)) λ ch
+              → chain-ctrls ch ≡ 0 × Ends (stepS VP (vstate frm bl (vop s as rs ⨾ c) e m st)) (runS (insC (vop s as rs)) fs)
+  joint-vop s as rs c frm bl e m st fs {ws} g Rn le aok nok ex =
+    steps-core (vop s as rs) rs {λ _ → ⊤} c frm bl e m st fs (runS (insC (vop s as rs)) fs) Rn
+      (λ a → straight-flat (insC (vop s as rs)) fs (λ _ → a) (vop-all LS s as rs) (vop-all LK s as rs))
+      facts ((λ n o nd _ d md → proj₁ D n o nd d md) , proj₁ (proj₂ D) , proj₂ (proj₂ D)) (step-eq refl (vm-runs Rn))
+    where
+      i = vop s as rs
+      D = defs-sep i c rs refl refl (Run.apartC Rn)
+      Fr : Frame fs
+      Fr = record { fit = fits fs (Run.slots Rn) ; bf = λ j′ lt → subst (λ z → (j′ <ᵇ z) ≡ true) (sym (Run.slots Rn)) (bufit j′ lt) }
+      uses : ∀ n → memN n as ≡ true → memN n (proj₁ (walk (i ⨾ c))) ≡ true
+      uses n mn = mem-unionˡ n as (minusN (proj₁ (walk c)) rs) mn
+      facts : DefsFacts i rs (λ _ → ⊤) e m fs (runS (insC i) fs)
+      facts = record
+        { h-def  = refl
+        ; h-step = λ {Lin} {out} nsE us nm live sep sepD →
+                     proj₁ (vop-step s as rs e m fs {ws} {Lin} {out} g (Run.rel Rn) (Run.runs Rn) Fr nsE us le aok nok ex nm
+                              (record { live = live ; sepO = λ n o nd d md → sep n o nd tt d md ; sepD = sepD }))
+        ; h-env  = vop-env s as rs e m g
+        ; h-dn   = λ hv → vop-dn s as rs e m g nok
+        ; h-ns   = λ nsE H hv →
+                     proj₂ (vop-step s as rs e m fs {ws} {proj₁ (walk (i ⨾ c))} {proj₁ (walk c)} g (Run.rel Rn) (Run.runs Rn) Fr nsE uses le aok nok ex
+                              (Run.names Rn) (record { live = defs-live i c rs refl ; sepO = proj₁ D ; sepD = proj₁ (proj₂ D) })) hv
+        ; h-hns  = λ nsE H → vop-hns s as rs e m g H }

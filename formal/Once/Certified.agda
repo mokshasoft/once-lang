@@ -241,3 +241,5 @@ import Once.LinCore.EmitNz
 import Once.LinCore.EmitBuf
 -- R4 (g) (D562): vop's middle — the arguments, the sigop on both machines, a structured answer's window
 import Once.LinCore.EmitOp
+-- Plan 0.159 R4 (g) D565: a vop step end to end (`vop-step`), and in the joint (`joint-vop`).
+import Once.LinCore.EmitVop

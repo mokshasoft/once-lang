@@ -27157,3 +27157,13 @@ mutual separation. `ReadLocal`: `Lo`, `Plain`, `plain-keep`/`plain-join`, `typed
 For review: the phases assume the vop's shape facts — a scalar argument's `as` nonempty; `tsize A ≤ length as`
 otherwise; `rs ≡ r ∷ []` for a register answer, `rs ≡ []` for none, `length rs ≡ tsize B` and `tsize B + length as ≤
 suc B` for a structured one — which are R2b's (the VCode checker's) to establish, and still D562's existing answer.
+
+**D565 (2026-12-04, unattended under keep-going): R4 (g) — `vop` in the joint.**
+`LinCore.EmitVop`: `VopStep.vop-step` (the VCode machine's `vop s as rs` against the flat run of its whole code: the
+kinds as values, `arg-phase`, `ans-phase`, `out-phase`, `vop-core`; the emission's kinds turned into the VCode
+machine's by `Kinds.kinds`, `length as` into `length ws` by `gets-len`), `vop-env`/`vop-dn`/`vop-hns` (the VCode
+machine alone). `JointVop.joint-vop`: `steps-core` at `rs` (the code all loads, stores and the sigop: `vop-all` over
+`LSQ Straight`/`LSQ Keeps`). The vop's shape (`ArgOK`, `AnsOK`), the buffer's width (`length ws ≤ suc B`) and the
+answer's existence (`AnsEx`, D562) are the joint's hypotheses, as `gets e as ≡ just ws` is (like `vmov`'s source);
+`JointVop` takes `bufit` (the buffer's `suc B` slots in the frame `FR`) beside `gpfit`/`slfit`: the layout's fact,
+for StepSim to supply with the others. Every straight-line VCode instruction is now in the joint.
