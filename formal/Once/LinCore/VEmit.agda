@@ -247,16 +247,18 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) where
     paramsAt (b ∷ bs) zero    = VBlock.params b
     paramsAt (b ∷ bs) (suc l) = paramsAt bs l
 
+    -- the blocks from label `l` on, each under its label (`m` the next stub label)
+    blocksC : (ℕ → List ℕ) → ℕ → ℕ → List (VBlock ℕ) → AbstractTrace
+    blocksC ps l m []        = []
+    blocksC ps l m (b ∷ bs′) = let r = codeC ps m (VBlock.body b) in instr-ctrl (c-label (lab l)) ∷ proj₁ r ++ blocksC ps (suc l) (proj₂ r) bs′
+
     -- ★ a function's body: its entry code, then each block under its label
     bodyC : VFun ℕ → AbstractTrace
-    bodyC f = proj₁ e ++ go 0 (proj₂ e) bs
+    bodyC f = proj₁ e ++ blocksC ps 0 (proj₂ e) bs
       where
         bs = VFun.blocks f
         ps = paramsAt bs
         e  = codeC ps (length bs) (VFun.entry f)
-        go : ℕ → ℕ → List (VBlock ℕ) → AbstractTrace
-        go l m []        = []
-        go l m (b ∷ bs′) = let r = codeC ps m (VBlock.body b) in instr-ctrl (c-label (lab l)) ∷ proj₁ r ++ go (suc l) (proj₂ r) bs′
 
     -- the parameters copied in from the area (`Input1`)
     paramsIn : ℕ → List ℕ → AbstractTrace

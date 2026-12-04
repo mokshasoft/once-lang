@@ -268,3 +268,5 @@ import Once.LinCore.EmitStepSim
 import Once.LinCore.VPlaced
 -- Plan 0.159 R3b D588: the checker's soundness — the entry's conflicts apart, parameters distinct, names defined; Cross at every call.
 import Once.LinCore.VCheckSound
+-- Plan 0.159 R4 (g) D591–D593: the image's facts — no entry inside a body, the call's scan finds a function where findFn does, a code's labels only its stubs.
+import Once.LinCore.EmitImage

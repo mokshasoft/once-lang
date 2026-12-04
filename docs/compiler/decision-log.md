@@ -27469,3 +27469,15 @@ takes (`∀ f ∈ VP → validF f ≡ true`); R5's pipeline checks it and refuse
 validation), or a later proof shows the allocator always passes. Expected to hold on the suite: the allocator's branch
 already passes `checkF` (D539/D540), and clamping changes no colour of a name of the function; the fallback passes it
 exactly when the colour-free parts (`fixB`, `definedF`) hold. Keep-going checked (62 modules).
+
+**D591–D593 (2026-12-04, unattended under keep-going): R4 (g) — the image's facts begun.** `LinCore.EmitImage`:
+(D591) `Body.insNE/codeNE/blocksNE/paramsNE/bodyNE`: a function's copy-in and body hold no entry instruction (the
+emission helpers' generic `All Q` lemmas — `Forms.synQ`, `OpStep.toBuf-all`… — at `Q` = no entry; `ldConst`'s
+constants assumed entry-free, as LitC gives). `VEmit.blocksC` lifted out of `bodyC`'s `where` (same function;
+re-extracted VEmit.hs/ExprImage.hs, sync OK; bench/cata's 34 programs compile to byte-identical assembly).
+(D592) `Entries.entry-go`/`entryAt`: in `progC mainF VP`, a function `findFn VP q` finds is where the call's scan
+(`find-entry`) lands, its whole `funC` there — the scan's test is `findFn`'s (`_≡ᵇᴱ_ = does (_≟ᴱ_)`), so no name
+uniqueness is needed: the first match is both's. (D593) `Labels.codeNL`/`code-m`: a code's output has no label but its
+branches' stubs `lab m′` (`m′` at least its counter) — the block labels' scan (next: `blocksC`'s labels, `labOf`
+injective, main's and earlier functions' labels other owners'). Keep-going checked (97 modules; VEmit's dependents
+EmitStepSim 133 and ExprImage 211 ok).
