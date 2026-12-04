@@ -102,12 +102,13 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) where
   sizeC (ret xs)             = maxN xs , length xs
   sizeC leave                = 0 , 0
 
+  -- over the blocks, from the entry's
+  sizeBs : List (VBlock ℕ) → ℕ × ℕ → ℕ × ℕ
+  sizeBs []       acc = acc
+  sizeBs (b ∷ bs) acc = let r = sizeC (VBlock.body b) in sizeBs bs (maxN (VBlock.params b) ⊔ proj₁ r ⊔ proj₁ acc , length (VBlock.params b) ⊔ proj₂ r ⊔ proj₂ acc)
+
   sizeF : VFun ℕ → ℕ × ℕ
-  sizeF f = go (VFun.blocks f) (let r = sizeC (VFun.entry f) in maxN (VFun.params f) ⊔ proj₁ r , length (VFun.params f) ⊔ proj₂ r)
-    where
-      go : List (VBlock ℕ) → ℕ × ℕ → ℕ × ℕ
-      go []       acc = acc
-      go (b ∷ bs) acc = let r = sizeC (VBlock.body b) in go bs (maxN (VBlock.params b) ⊔ proj₁ r ⊔ proj₁ acc , length (VBlock.params b) ⊔ proj₂ r ⊔ proj₂ acc)
+  sizeF f = sizeBs (VFun.blocks f) (let r = sizeC (VFun.entry f) in maxN (VFun.params f) ⊔ proj₁ r , length (VFun.params f) ⊔ proj₂ r)
 
   ----------------------------------------------------------------------
   -- ★ the code, in a function's frame `B` (the buffer's size; the save slot `B`, name `n` at `suc B + n`)
@@ -265,10 +266,14 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) where
 
   bufOf frOf : VFun ℕ → ℕ
   bufOf f = 1 ⊔ proj₂ (sizeF f)
-  frOf f  = suc (bufOf f) + proj₂ (allocV k f)
+  -- (D584) on a target with no registers (`k = 0`), at least one name slot, so the clamped colour below has
+  -- one (a word, only in a function with no names); with registers the clamped colour is a register
+  frOf f  = suc (bufOf f) + (proj₂ (allocV k f) ⊔ (1 ∸ k))
 
+  -- (D584) a name's colour: the allocation's, inside its colours (every name of the function is, by the
+  -- checker or the fallback); `0` past them — a total layout, every name's slot inside the frame
   colOf : VFun ℕ → ℕ → ℕ
-  colOf f = proj₁ (allocV k f)
+  colOf f n = let a = allocV k f in if proj₁ a n <ᵇ proj₂ a then proj₁ a n else 0
 
   -- ★ a function: its entry (the area saved, the parameters copied in), its code
   funC : VFun ℕ → AbstractTrace

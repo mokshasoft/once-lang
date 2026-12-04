@@ -13,7 +13,11 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_; z≤n; s≤s; _<ᵇ_)
+open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_; z≤n; s≤s; _<ᵇ_; _⊔_; _∸_)
+import Data.Bool
+import Once.LinCore.VEmit
+import Once.LinCore.VAlloc
+import Once.LinCore.VCheck
 open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.List using (List; []; _∷_; length)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
@@ -39,7 +43,7 @@ import Data.Nat.Properties
 
 module Once.LinCore.EmitStepSim (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
-open import Once.LinCore.VCode fmt using (VFun; VIns; VCode; module VBlock; module Step; module Machine; _⨾_; jmp; brt; ret; leave;
+open import Once.LinCore.VCode fmt using (module VFun; VFun; VIns; VCode; VBlock; module VBlock; module Step; module Machine; _⨾_; jmp; brt; ret; leave;
                                           vmov; vld; vaddr; valloc; vfree; vlit; vtag; vcode; vnz; vst; vop; vcall; vcallc)
 open import Once.LinCore.LayerSim fmt ans bw using (vctrl; ctrlC; Obs; locOf)
 open import Once.LinCore.EmitLit fmt using (module Rel)
@@ -194,3 +198,92 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   stepSim {fs₁ = fs₁} lc ob se sl fst ini = record
     { R = Rel ; start-ending = se ; start-log = sl ; fs₁ = fs₁ ; first = fst ; init = ini
     ; obs = obsRel ; step = stepRel lc ob }
+
+  ----------------------------------------------------------------------
+  -- ★★ (D584) a function's layout facts, from VEmit's layout (the clamped colours)
+  ----------------------------------------------------------------------
+
+  open Once.LinCore.VEmit.Emit fmt ldConst k using (bufOf; frOf; colOf; module InFun)
+  open Once.LinCore.VCheck fmt using (allocV)
+
+  private
+    t-true : ∀ {x} → Data.Bool.T x → x ≡ true
+    t-true {true} _ = refl
+
+    ltb : ∀ {a b} → (a <ᵇ b) ≡ true → a < b
+    ltb {a} {b} e = Data.Nat.Properties.<ᵇ⇒< a b (subst Data.Bool.T (sym e) tt)
+
+    btl : ∀ {a b} → a < b → (a <ᵇ b) ≡ true
+    btl {a} {b} lt = t-true (Data.Nat.Properties.<⇒<ᵇ lt)
+
+    -- a clamped colour, when a slot: inside the reserved slots (the clamped `0` a slot only with no registers)
+    zero-slot : ∀ k′ m → (0 <ᵇ k′) ≡ false → 0 < m ⊔ (1 ∸ k′)
+    zero-slot zero    m e = Data.Nat.Properties.≤-trans (s≤s z≤n) (Data.Nat.Properties.m≤n⊔m m 1)
+    zero-slot (suc _) m ()
+
+    clamp-< : ∀ k′ c m → ((if c <ᵇ m then c else 0) <ᵇ k′) ≡ false → (if c <ᵇ m then c else 0) < m ⊔ (1 ∸ k′)
+    clamp-< k′ c m = go (c <ᵇ m) refl
+      where
+        go : ∀ x → (c <ᵇ m) ≡ x → ((if x then c else 0) <ᵇ k′) ≡ false → (if x then c else 0) < m ⊔ (1 ∸ k′)
+        go true  e _ = Data.Nat.Properties.≤-trans (ltb e) (Data.Nat.Properties.m≤m⊔n m (1 ∸ k′))
+        go false e q = zero-slot k′ m q
+
+  -- ★ the running function's parameters, from its layout (the target's registers no more than its own)
+  funP : (k Data.Nat.≤ FrameSemantics.fs-gp FS) → VFun ℕ → FunP
+  funP kg f = record
+    { B = bufOf f ; fb = frOf f ; FR = frOf f ; owner = VFun.name f ; col = colOf f
+    ; LI = Once.LinCore.VAlloc.lookupL fmt (Once.LinCore.VAlloc.livesF fmt f) ; Pm = Once.LinCore.VAlloc.paramsOf fmt (VFun.blocks f)
+    ; ps = InFun.paramsAt (VFun.name f) (bufOf f) (frOf f) (colOf f) (VFun.blocks f)
+    ; gpfit = λ n q → btl (Data.Nat.Properties.<-≤-trans (ltb q) kg)
+    ; slfit = λ n q → btl (s≤s (Data.Nat.Properties.+-monoʳ-< (bufOf f) (clamp-< k (proj₁ (allocV k f) n) (proj₂ (allocV k f)) q)))
+    ; bufit = λ j lt → btl (Data.Nat.Properties.≤-trans lt (Data.Nat.Properties.m≤m+n (suc (bufOf f)) (proj₂ (allocV k f) ⊔ (1 ∸ k))))
+    ; fbfr = refl }
+
+  ----------------------------------------------------------------------
+  -- ★★ (D585) the buffer's size over a function's code: a suffix's no larger
+  ----------------------------------------------------------------------
+
+  open Once.LinCore.VEmit.Emit fmt ldConst k using (sizeC; sizeF; bufI)
+
+  -- a code's suffixes: itself, and its tail's
+  data Suffix : VCode ℕ → VCode ℕ → Set where
+    here  : ∀ {c} → Suffix c c
+    there : ∀ {i c c₀} → Suffix (i ⨾ c) c₀ → Suffix c c₀
+
+  buf-suffix : ∀ {c c₀} → Suffix c c₀ → proj₂ (sizeC c) ≤ proj₂ (sizeC c₀)
+  buf-suffix here                = Data.Nat.Properties.≤-refl
+  buf-suffix (there {i} {c} sfx) = Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤n⊔m (bufI i) (proj₂ (sizeC c))) (buf-suffix sfx)
+
+  buf-head : ∀ i c → bufI i ≤ proj₂ (sizeC (i ⨾ c))
+  buf-head i c = Data.Nat.Properties.m≤m⊔n (bufI i) (proj₂ (sizeC c))
+
+  -- the function's buffer: past its entry's, every block's
+  open Once.LinCore.VEmit.Emit fmt ldConst k using (sizeBs)
+
+  bs-acc : ∀ bs acc → proj₂ acc ≤ proj₂ (sizeBs bs acc)
+  bs-acc []       acc = Data.Nat.Properties.≤-refl
+  bs-acc (b ∷ bs) acc = Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤n⊔m (length (VBlock.params b) ⊔ proj₂ (sizeC (VBlock.body b))) (proj₂ acc))
+                          (bs-acc bs _)
+
+  -- a block's body, at block index `l`
+  data BlockIn (b : VBlock ℕ) : List (VBlock ℕ) → Set where
+    bhere  : ∀ {bs} → BlockIn b (b ∷ bs)
+    bthere : ∀ {b′ bs} → BlockIn b bs → BlockIn b (b′ ∷ bs)
+
+  bs-block : ∀ {b} bs acc → BlockIn b bs → proj₂ (sizeC (VBlock.body b)) ≤ proj₂ (sizeBs bs acc)
+  bs-block {b} (b ∷ bs) acc bhere =
+    Data.Nat.Properties.≤-trans (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤n⊔m (length (VBlock.params b)) (proj₂ (sizeC (VBlock.body b))))
+                                                              (Data.Nat.Properties.m≤m⊔n _ (proj₂ acc)))
+      (bs-acc bs _)
+  bs-block (b′ ∷ bs) acc (bthere bi) = bs-block bs _ bi
+
+  entry-buf : ∀ f → proj₂ (sizeC (VFun.entry f)) ≤ bufOf f
+  entry-buf f = Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤n⊔m (length (VFun.params f)) _)
+                  (Data.Nat.Properties.≤-trans (bs-acc (VFun.blocks f) _) (Data.Nat.Properties.m≤n⊔m 1 (proj₂ (sizeF f))))
+
+  block-buf : ∀ f {b} → BlockIn b (VFun.blocks f) → proj₂ (sizeC (VBlock.body b)) ≤ bufOf f
+  block-buf f bi = Data.Nat.Properties.≤-trans (bs-block (VFun.blocks f) _ bi) (Data.Nat.Properties.m≤n⊔m 1 (proj₂ (sizeF f)))
+
+  -- the buffer is at least one word
+  buf-pos : ∀ f → 0 < bufOf f
+  buf-pos f = Data.Nat.Properties.m≤m⊔n 1 (proj₂ (sizeF f))

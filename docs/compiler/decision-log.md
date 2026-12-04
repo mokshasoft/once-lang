@@ -27403,3 +27403,19 @@ stopped one) and `stepSim lc ob se sl first init : StepSim VP v₀ image fs₀` 
 `run` this is the whole-run `EmitSim`. What it still takes: the start's facts and the first flat step, `init` (main's
 first state related after `c-start`), `LitC` (the target's constant load), and the obligations `∀ L → Hyp L` —
 the next steps, then R2b/R3b/R5. Keep-going checked (132 modules).
+
+**D584 (2026-12-04, asked the user; for review): a total layout — `VEmit.colOf` clamps.** FunP's `slfit` holds for every
+name, but the allocation bounds only a function's own names (`checkF`'s `col n < m`; the fallback `k + n`). The user,
+offered a membership-restricted `slfit` (purer, days) or a clamp (minutes), asked which; taken: the clamp.
+`colOf f n = col n` when `col n < m`, else `0`; `frOf f = suc B + (m ⊔ (1 ∸ k))` — a slot for the clamped colour only
+on a target with no registers (with registers colour 0 is one). Emitted code unchanged: bench/cata's 34 programs
+compiled `--vcode` with the old and the new compiler give byte-identical assembly (a first `1 ⊔ m` grew a nameless
+function's frame by a word — caught by the user's question, fixed before commit). Re-extracted (VEmit.hs; sync OK).
+`EmitStepSim.funP kg f`: a function's FunP from VEmit's layout — `slfit`, `bufit`, `fbfr` proved, `gpfit` from the
+target fact `k ≤ fs-gp`.
+
+**D585 (2026-12-04, unattended under keep-going): the buffer's size over a function's code.** `VEmit.sizeBs` lifted out
+of `sizeF`'s where (same function; extraction unchanged in behaviour). `EmitStepSim`: `Suffix`, `buf-suffix`,
+`buf-head`, `BlockIn`, `bs-block`, `entry-buf`, `block-buf`, `buf-pos` — every instruction's buffer need in a function's
+entry or blocks is within `bufOf f`, and `0 < bufOf f`: the `≤ B`/`0 < B` parts of the obligations, once `Live` knows its
+function and code position (next). Keep-going checked (132 modules).
