@@ -27682,3 +27682,10 @@ the counter); `VLoad.ldN-run` loads the layer's words into `nextAt`'s fresh name
 reads them back (`gets-sets-fresh`), every other name keeps its words (`envN-sets`/`stkN-sets`: below the counter,
 the fresh names at or above), the heap and allocator unchanged, the log unchanged. `eoutq`'s proof is `eout`'s
 (the same lowering; the instruction fixes `nextAt`'s reduction, so the two are stated apart).
+
+**D618 (2026-12-04, unattended under keep-going; for review): the renaming prims (`LinCore/VPrimRen`).** `move-ren`:
+a move VLower lowers to a renaming (ρ, λ, α and inverses, swap, distribution, a closure's tag) puts the moved value's
+words at the renamed names (`ρ-W`…`tag-W`, `dist₁-V`/`dist₂-V`: `X`'s words swapped with the sum's tag, the pad
+kept); `move-below`: the renamed names stay below the counter; a drop renames to no names. The word lemmas are
+restated from `StepPrim.PrimW` (about 40 lines) rather than imported: the register path must not load the slot path,
+which B1.7 step 4 removes.
