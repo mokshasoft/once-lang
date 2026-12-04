@@ -279,7 +279,7 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
                  (image : AbstractTrace) (FR : ℕ)
                  (gpfit : ∀ n → (col n <ᵇ k) ≡ true → (col n <ᵇ FrameSemantics.fs-gp FS) ≡ true)
                  (slfit : ∀ n → (col n <ᵇ k) ≡ false → (suc (B + col n) <ᵇ FR) ≡ true)
-                 (bufit : ∀ j′ → j′ < suc B → (j′ <ᵇ FR) ≡ true) where
+                 (bufit : ∀ j′ → j′ < suc B → (j′ <ᵇ FR) ≡ true) (fbfr : fb ≡ FR) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; Env; gets; sets)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; callS; faultS; findFn; Susp; susp; enterM; ∅)
   open Joint ldConst fr VP k B owner fb col LI Pm ps image FR gpfit slfit
@@ -319,7 +319,7 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
   -- the caller's own parameters
   Pc : FunP
   Pc = record { B = B ; fb = fb ; FR = FR ; owner = owner ; col = col ; LI = LI ; Pm = Pm ; ps = ps
-              ; gpfit = gpfit ; slfit = slfit ; bufit = bufit }
+              ; gpfit = gpfit ; slfit = slfit ; bufit = bufit ; fbfr = fbfr }
 
   -- ★ the function called (for review: what the program's layout and the checker give)
   record Callee (q : EntryId) (ws : List (StoredValue FS)) : Set where

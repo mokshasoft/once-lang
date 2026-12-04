@@ -27375,3 +27375,13 @@ tag's test, so the property travels through it; EmitBranch stays independent of 
 `length as`, `bufOf = 1 ⊔ …`). `Differ.differ-len` moved to EmitJump. `AssembleBrt.step-brt`: `frames-kept`, and the
 frame/stack kept by every outcome (`jump-SF`, `maybe-SF`). Hypotheses (the jump's): BlockAt, arity, `length as ≤ B`,
 the branch's own label. Next: leave, ret, vcall, vcallc in the relation; then StepSim.
+
+**D581 (2026-12-04, unattended under keep-going, for review): R4 (g) — leave, ret and the calls in the relation;
+every VCode step related.** `FunP.fbfr : fb ≡ FR` (the frame a function's code shifts by is its reservation, both
+`frOf f`) — a field, so a suspended caller's `FunP` brings it back at its `ret` (`Live.fbq` gone; `JointCall` takes
+it as a parameter for `Pc`). `step-leave` (both halt); `AssembleRet.step-ret` (a caller suspended: `Top.P` runs,
+`SavedAt.fr-eq` its frame; hypotheses: the results' arity, `length xs ≤` the caller's buffer); `AssembleCall.step-vcall`
+/ `step-vcallc` (the callee's `Callee.P` runs, `frF` its frame; hypotheses: `Callee` per argument words, `Cross` — the
+names live across the call in slots, D537 — `length as ≤ B`, and a closure's heap facts: a heap pointer, its code word,
+the cell before it in the block). `ret` with no caller is `main`'s, which ends in `leave` (an obligation of the
+assembly). Next: `StepSim` over these cases and an obligations record.

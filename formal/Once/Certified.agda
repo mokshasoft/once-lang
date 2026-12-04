@@ -260,4 +260,5 @@ import Once.LinCore.EmitEnter
 -- Plan 0.159 R4 (g) D578: vnz (frames-nz: out-nz keeps the frames, faulting or not; step-vnz) and vst (StoreOk.vst-both: a store through a name's word keeps the other frames and slot B; AssembleSt.step-vst) in the relation.
 -- Plan 0.159 R4 (g) D579: vop in the relation (EmitFrames: a sigop's Ok/OkB only when its answer is in memory; VopOk.core: arguments below B, the answer at the buffer's slot a, a + tsize ≤ B; AssembleOp.step-vop) — every straight step related.
 -- Plan 0.159 R4 (g) D580: jmp and brt in the relation (AssembleJmp.step-jmp; EmitBranch.Kept: joint-brt returns any property a straight free run, a pc move and a fault keep; AssembleBrt.step-brt with the frames as that property).
+-- Plan 0.159 R4 (g) D581: leave, ret and the calls in the relation (FunP.fbfr; step-leave, AssembleRet.step-ret, AssembleCall.step-vcall/step-vcallc) — every VCode step related.
 import Once.LinCore.EmitAssemble

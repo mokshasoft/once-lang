@@ -221,7 +221,6 @@ module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       run    : CJ.Run P σ fs
       frames : Frames (FunP.B P) (VState.stack σ) fs
       frm    : VState.frame σ ≡ FunP.FR P
-      fbq    : FunP.fb P ≡ FunP.FR P
 
   -- ★ THE RELATION: running alike, or both stopped alike
   Rel : VState → FlatState → Set
@@ -230,7 +229,7 @@ module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   -- a step in the running function: its end, the frames kept
   lift : ∀ {σ σ′ fs fs′} (L : Live σ fs) → CJ.Ends (Live.P L) σ′ fs′ → Frames (FunP.B (Live.P L)) (VState.stack σ′) fs′
        → VState.frame σ′ ≡ VState.frame σ → Rel σ′ fs′
-  lift L (inj₁ Rn) F e = inj₁ record { P = Live.P L ; run = Rn ; frames = F ; frm = trans e (Live.frm L) ; fbq = Live.fbq L }
+  lift L (inj₁ Rn) F e = inj₁ record { P = Live.P L ; run = Rn ; frames = F ; frm = trans e (Live.frm L) }
   lift L (inj₂ S)  F e = inj₂ S
 
   private
@@ -726,7 +725,7 @@ module AssembleJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
 
 -- ★ brt in the relation
 open import Once.LinCore.EmitBranch fmt {FS} using (module JointBrt)
-open import Once.LinCore.VCode fmt using (brt)
+open import Once.LinCore.VCode fmt using (brt; leave)
 
 module AssembleBrt (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (image : AbstractTrace) where
   open Assemble ldConst fr VP k image
@@ -780,3 +779,128 @@ module AssembleBrt (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
       sf₀ = maybe-SF {σ} _ _ (e t) (λ x → maybe-SF {σ} K (faultS σ) (FlatMachine.tag-test {FS} (just x)) kz (refl , refl)) (refl , refl)
       sf : SF σ (stepS VP σ)
       sf = subst (SF σ) (sym (CJ.step-eq P {σ} refl (CJ.vm-runs P Rn))) sf₀
+
+  -- ★ leave: both halt, having left
+  step-leave : ∀ {frm bl e m st fs} (L : Live (vstate frm bl leave e m st) fs)
+             → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
+               → Rel (stepS VP (vstate frm bl leave e m st)) fs′ × 1 ≤ chain-ctrls ch
+  step-leave {frm} {bl} {e} {m} {st} {fs} L =
+    proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J))
+    , lift L (proj₁ (proj₂ (proj₂ (proj₂ J))))
+           (subst (λ st₀ → Frames (FunP.B P) st₀ (proj₁ (proj₂ J))) (sym (proj₂ sf))
+                  (frames-straight refl refl refl (other-refl _ (FlatMachine.FlatState.floc fs)) refl (Live.frames L)))
+           (proj₁ sf)
+    , proj₂ (proj₂ (proj₂ (proj₂ J)))
+    where
+      P = Live.P L
+      Rn = Live.run L
+      σ = vstate frm bl leave e m st
+      J = CB.joint-leave P frm bl e m st fs Rn
+      sf : SF σ (stepS VP σ)
+      sf = subst (SF σ) (sym (CJ.step-eq P {σ} refl (CJ.vm-runs P Rn))) (refl , refl)
+
+----------------------------------------------------------------------
+-- ★★ (D581) ret in the relation: the caller's frame running, one frame fewer below
+----------------------------------------------------------------------
+
+open import Once.LinCore.EmitRet fmt {FS} using (module JointRet)
+open import Once.LinCore.VCode fmt using (ret)
+
+module AssembleRet (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (image : AbstractTrace) where
+  open Assemble ldConst fr VP k image
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; Env; gets)
+  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; Susp; module Susp)
+  open Calls ldConst fr k image using (FunP; module FunP; Frames; module Top; chain-inv; module SavedAt)
+  module CR (P : FunP) = JointRet ldConst fr VP k (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) image (FunP.FR P) (FunP.gpfit P) (FunP.slfit P) (FunP.bufit P)
+  module COr (P : FunP) = OpStep ldConst k (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P)
+
+  -- ★ the return, a caller suspended: its joint (hypotheses: the results' arity, the caller's buffer)
+  step-ret : ∀ {xs frm bl e m sp st fs} (L : Live (vstate frm bl (ret xs) e m (sp ∷ st)) fs)
+           → length (Susp.sres sp) ≡ length xs → length xs ≤ FunP.B (Top.P (chain-inv (Live.frames L)))
+           → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
+             → Rel (stepS VP (vstate frm bl (ret xs) e m (sp ∷ st))) fs′ × 1 ≤ chain-ctrls ch
+  step-ret {xs} {frm} {bl} {e} {m} {sp} {st} {fs} L lr lB =
+    proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J))
+    , inj₁ (subst (λ σ₀ → Live σ₀ (proj₁ (proj₂ J))) (sym v-eq)
+             record { P = P′ ; run = proj₁ (proj₂ R) ; frames = proj₁ (proj₂ (proj₂ R)) ; frm = SavedAt.fr-eq (Top.saved T) })
+    , proj₂ (proj₂ (proj₂ R))
+    where
+      P = Live.P L
+      Rn = Live.run L
+      T = chain-inv (Live.frames L)
+      P′ = Top.P T
+      G = gets-total e xs (λ n mn → CJ.Run.dfn {P} Rn n (subN-mem n xs (CJ.Run.D {P} Rn) (CJ.Run.defd {P} Rn) mn))
+      ln : length xs ≡ length (proj₁ G)
+      ln = COr.gets-len P e xs (proj₂ G)
+      J = CR.joint-ret P xs frm bl e m sp st fs Rn (Live.frames L) (proj₂ G) (Live.frm L) (FunP.fbfr P)
+            (trans lr ln) (subst (_≤ FunP.B P′) ln lB)
+      R = proj₂ (proj₂ (proj₂ J))
+      v-eq = proj₁ R
+
+----------------------------------------------------------------------
+-- ★★ (D581) the calls in the relation: the callee's frame running, the caller one frame below
+----------------------------------------------------------------------
+
+open import Once.LinCore.EmitEnter fmt {FS} using (module JointCall)
+open import Once.LinCore.VCode fmt using (vcall; vcallc)
+open import Once.CCC.Label using (e-fn; e-thunk)
+open import Once.Memory.HeapAddress using (offsetHL)
+open ExecFinal {FS} using (in-block?)
+open import Data.Nat using (_∸_)
+
+module AssembleCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (image : AbstractTrace) where
+  open Assemble ldConst fr VP k image
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; Env; gets)
+  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS)
+  open Calls ldConst fr k image using (FunP; module FunP; Frames)
+  module CC (P : FunP) = JointCall ldConst fr VP k (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) image (FunP.FR P) (FunP.gpfit P) (FunP.slfit P) (FunP.bufit P) (FunP.fbfr P)
+  module CW′ (P : FunP) = Once.LinCore.VAlloc.Walk fmt (FunP.LI P) (FunP.Pm P)
+
+  -- the names live across the call, but its results: in slots (R3b's checker, D537)
+  Cross : FunP → VCode ℕ → List ℕ → Set
+  Cross P c rs = ∀ n → memN n (Once.LinCore.VAlloc.minusN fmt (proj₁ (CW′.walk P c)) rs) ≡ true → (FunP.col P n <ᵇ k) ≡ false
+
+  -- ★ a call of a function: its joint (hypotheses: the callee's facts, the cross names, the buffer)
+  step-vcall : ∀ {fn as rs c frm bl e m st fs} (L : Live (vstate frm bl (vcall fn as rs ⨾ c) e m st) fs)
+             → length as ≤ FunP.B (Live.P L) → Cross (Live.P L) c rs
+             → (∀ {ws} → gets e as ≡ just ws → CC.Callee (Live.P L) (e-fn fn) ws)
+             → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
+               → Rel (stepS VP (vstate frm bl (vcall fn as rs ⨾ c) e m st)) fs′ × 1 ≤ chain-ctrls ch
+  step-vcall {fn} {as} {rs} {c} {frm} {bl} {e} {m} {st} {fs} L la xc ce =
+    proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J))
+    , inj₁ (subst (λ σ₀ → Live σ₀ (proj₁ (proj₂ J))) (sym (proj₁ R))
+             record { P = Callee.P Ce ; run = proj₁ (proj₂ R) ; frames = proj₁ (proj₂ (proj₂ R)) ; frm = Callee.frF Ce })
+    , proj₂ (proj₂ (proj₂ R))
+    where
+      P = Live.P L
+      Rn = Live.run L
+      G = gets-total e as (λ n mn → def-use P (vcall fn as rs) Rn n mn)
+      Ce = ce (proj₂ G)
+      open CC P using (module Callee)
+      J = CC.joint-call P fn as rs c frm bl e m st fs Rn (Live.frames L) (proj₂ G) (Live.frm L) la xc Ce
+      R = proj₂ (proj₂ (proj₂ J))
+
+  -- ★ a closure's call: its joint (hypotheses as a function's, and the closure's: a heap pointer, its code word
+  -- at `w`, the cell before it in the block)
+  step-vcallc : ∀ {x w as rs c frm bl e m st fs hl ℓ} (L : Live (vstate frm bl (vcallc x w as rs ⨾ c) e m st) fs)
+              → e x ≡ just (SV-Ptr (AtDynamic hl)) → 1 ≤ w
+              → LocState.heapMem (FlatMachine.FlatState.floc fs) (offsetHL hl w) ≡ just (SV-Code ℓ)
+              → in-block? (AllocState.block-size (FlatMachine.FlatState.falloc fs)) (AtDynamic (offsetHL hl (w ∸ 1))) ≡ true
+              → length as ≤ FunP.B (Live.P L) → Cross (Live.P L) c rs
+              → (∀ {ws} → gets e as ≡ just ws → CC.Callee (Live.P L) (e-thunk ℓ) ws)
+              → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
+                → Rel (stepS VP (vstate frm bl (vcallc x w as rs ⨾ c) e m st)) fs′ × 1 ≤ chain-ctrls ch
+  step-vcallc {x} {w} {as} {rs} {c} {frm} {bl} {e} {m} {st} {fs} {hl} {ℓ} L ex w1 cw ib la xc ce =
+    proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J))
+    , inj₁ (subst (λ σ₀ → Live σ₀ (proj₁ (proj₂ J))) (sym (proj₁ R))
+             record { P = Callee.P Ce ; run = proj₁ (proj₂ R) ; frames = proj₁ (proj₂ (proj₂ R)) ; frm = Callee.frF Ce })
+    , proj₂ (proj₂ (proj₂ R))
+    where
+      P = Live.P L
+      Rn = Live.run L
+      G = gets-total e as (λ n mn → def-use P (vcallc x w as rs) Rn n
+                                     (trans (cong (λ b → (n Data.Nat.≡ᵇ x) Data.Bool.∨ b) mn) (Data.Bool.Properties.∨-zeroʳ (n Data.Nat.≡ᵇ x))))
+      Ce = ce (proj₂ G)
+      open CC P using (module Callee)
+      J = CC.joint-callc P x w as rs c frm bl e m st fs Rn (Live.frames L) ex w1 cw ib (proj₂ G) (Live.frm L) la xc Ce
+      R = proj₂ (proj₂ (proj₂ J))
