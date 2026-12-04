@@ -272,3 +272,4 @@ import Once.LinCore.VCheckSound
 import Once.LinCore.EmitImage
 -- Plan 0.159 R4 (g) D601/D602: labels counted (a label once is where the scan lands).
 import Once.LinCore.LabelCount
+import Once.LinCore.VRun

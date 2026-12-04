@@ -27609,3 +27609,16 @@ asked only of states the program reaches from its start. That is the form R2b ca
 core, well-typed, reaches exactly those states, and the typing gives the answer's existence and that a called
 closure's code word names one of the program's thunks of the right arity. `stepSim`/`stepSimP` stay (the stronger,
 all-states form). Keep-going checked (136 modules).
+
+**D610 (2026-12-04, unattended under keep-going): R2b's contract stated, its joint proved (`LinCore/VRun`).**
+Top-down, as D540 for the emission: `VR.VStepSim P v₀` — a relation `R c r m n σ` (image configuration ↔ VCode
+state), related at the start (`mainᴵ`, `[]ʳ`, `start`, 1) with an empty log, knowing a prim is the program's
+(`PrimAt`); ONE image step from a related state, in the machine's world (`Agrees st (flatOf σ)`: the flat sigop
+contracts read off the VCode memory as a flat state — they read only the locals, the frame and its slots), lands in
+`N` VCode steps related or halted (`VHalt`), the log grown by the step's events, `isLoop st ≤ vctrls N`; main's
+`end` leaves; no related state is at `halted`. `VR.Whole.vlowered : VStepSim → VLowered ds f Wι []` proved
+(`wholeC` by induction on the run; `steps-+`, `vctrls-+`). The world's agreement (`agrees-allV`) is `AgreeRun.AR`'s
+over `PrimAt` instead of the slot path's `Related` (its only use of it was `here-prim`); `AR` goes with the slot path
+at R5. Next: VLower's relation (points as the slot path's `Pnt`: lowered code `lowC nm c ev k st`, a loop's dispatch
+`brt` after a round, a trampoline's `tfun` code; names holding the configuration's words; `Ret`'s `frm` ↔ `Susp`,
+`∷ⁱ` ↔ the continuation `k`) and `VStepSim` over it.
