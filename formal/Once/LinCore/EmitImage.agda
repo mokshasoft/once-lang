@@ -420,9 +420,8 @@ module FunLabels (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ)
   module BL (f : VFun ℕ) = BlockLabels ldConst k ldNL (VFun.name f) (bufOf f) (frOf f) (colOf f)
   module LB (f : VFun ℕ) (L : LabelId) = Labels ldConst k ldNL (VFun.name f) (bufOf f) (frOf f) (colOf f) L
 
-  private
-    psOf : VFun ℕ → ℕ → List ℕ
-    psOf f = IF.paramsAt f (VFun.blocks f)
+  psOf : VFun ℕ → ℕ → List ℕ
+  psOf f = IF.paramsAt f (VFun.blocks f)
 
   -- ★ a function of another owner: none of `o`'s labels
   bodyNL-other : ∀ g o t → VFun.name g ≢ o → All (NL (labOf o t)) (IF.bodyC g g)
@@ -536,3 +535,17 @@ module FunLabels (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ)
     in proj₁ r , proj₁ (proj₂ r)
        , trans (fl-go-++-miss bm (funsC VP) (labOf o t) 1 (nl-go bm 1 (bodyNL-other mainF o t ne))) (proj₁ (proj₂ (proj₂ r)))
        , proj₂ (proj₂ (proj₂ r))
+
+  -- ★★ main's own blocks: its body comes first, so the scan lands in it
+  labelAt-main : ∀ mainF VP t {b} → Once.LinCore.VAlloc.blockAt fmt (VFun.blocks mainF) t ≡ just b
+               → Σ ℕ λ pcB → Σ ℕ λ labB → find-label (progC mainF VP) (labOf (VFun.name mainF) t) ≡ just pcB
+                   × At (progC mainF VP) pcB (instr-ctrl (c-label (labOf (VFun.name mainF) t)) ∷ proj₁ (IF.codeC mainF (psOf mainF) labB (VBlock.body b)))
+  labelAt-main mainF VP t eb =
+    let img = progC mainF VP
+        bm  = IF.bodyC mainF mainF
+        at₀ : At img 1 (bm ++ funsC VP)
+        at₀ = At-∷ img 0 _ (bm ++ funsC VP) (λ j i q′ → q′)
+        G   = body-go {img} mainF t 1 eb (At-++ˡ img 1 bm (funsC VP) at₀)
+    in proj₁ G , proj₁ (proj₂ G)
+       , fl-go-++-hit bm (funsC VP) (labOf (VFun.name mainF) t) 1 _ (proj₁ (proj₂ (proj₂ G)))
+       , proj₂ (proj₂ (proj₂ G))

@@ -27500,3 +27500,13 @@ running function's own body the entry's stubs are numbered past its blocks, so t
 so a clash would let main's labels shadow). This becomes a program obligation beside `validF` (D590), discharged by the
 front end's unique names; main's own blocks (the running function is main) get the same lemma over `bm` directly
 (`body-go` at pc 1) — next. Keep-going checked (97 modules).
+
+**D597 (2026-12-04, unattended under keep-going; for review): R4 (g) — the jump's block from the program.**
+`EmitImage.labelAt-main` (main's own blocks: its body comes first in the image) and `EmitStepSim.ImageFacts` (over
+`kg`, `LitC`, `mainF` and `image ≡ progC mainF VP`): `Home f` — `f` is main, or main is named apart and `findFn VP
+(name f)` finds `f` — and `blockAtOf`: for a `validF` function at home, every block `blockAt` finds has its
+`CJm.BlockAt (funP kg f)`: `ps-eq` (paramsAt), `pm-eq/sub/apartB/head/defdB` (VCheckSound.OfValid), `uniq`
+(`uniqB`), and `found/atB` (labelAt / labelAt-main). **For review:** the hypothesis on a running function is now
+`P ≡ funP kg f × validF f × Home f`; the next step carries it in `Live` (each step keeps P, a call's callee gets
+`funP kg F` with `Home F` from `findFn`, a return the saved frame's) so `Hyp`'s `jmp` case is discharged rather than
+assumed. Keep-going checked (EmitStepSim cone 135 modules).

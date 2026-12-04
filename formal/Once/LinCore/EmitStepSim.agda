@@ -19,13 +19,17 @@ import Once.LinCore.VEmit
 import Once.LinCore.VAlloc
 import Once.LinCore.VCheck
 import Once.LinCore.VPlaced
+import Once.LinCore.VCheckSound
+import Once.LinCore.EmitImage
+import Once.LinCore.EmitJump
+import Once.LinCore.EmitFlat
 open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.List using (List; []; _∷_; length)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (⊤; tt)
 open import Data.Empty using (⊥)
-open import Data.Maybe using (just)
+open import Data.Maybe using (just; nothing)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Relation.Nullary using (¬_)
 open import Once.Spec.Numerics using (TargetNum)
@@ -257,3 +261,67 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
     ; slfit = λ n q → btl (s≤s (Data.Nat.Properties.+-monoʳ-< (bufOf f) (clamp-< k (proj₁ (allocV k f) n) (proj₂ (allocV k f)) q)))
     ; bufit = λ j lt → btl (Data.Nat.Properties.≤-trans lt (Data.Nat.Properties.m≤m+n (suc (bufOf f)) (proj₂ (allocV k f) ⊔ (1 ∸ k))))
     ; fbfr = refl ; fn = f ; fnbuf = Data.Nat.Properties.≤-refl }
+
+  ----------------------------------------------------------------------
+  -- ★★ (D597) THE JUMP'S BLOCK from the program: a valid function where the image has it (main, or `findFn`'s),
+  -- its block's `BlockAt` — the checker's facts (VCheckSound) and the label's (EmitImage)
+  ----------------------------------------------------------------------
+
+  module ImageFacts (kg : k Data.Nat.≤ FrameSemantics.fs-gp FS) (lc : LitC) (mainF : VFun ℕ)
+                    (img : image ≡ Once.LinCore.VEmit.Emit.progC fmt ldConst k mainF VP) where
+    open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (findFn)
+    open Once.LinCore.VCheckSound.Valid fmt ldConst k using (validF; module OfValid)
+
+    -- where the image holds a function: main's body first, the called ones after (main named apart)
+    Home : VFun ℕ → Set
+    Home f = f ≡ mainF ⊎ ((VFun.name mainF ≡ VFun.name f → ⊥) × findFn VP (VFun.name f) ≡ just f)
+
+    private
+      lit-nl : ∀ {b} (v : Lit b) → FlatMachine.label-of? {FS} (ldConst v) ≡ nothing
+      lit-nl v = cong (FlatMachine.label-of? {FS}) (proj₂ (proj₂ (proj₂ (lc v))))
+
+      module FL = Once.LinCore.EmitImage.FunLabels fmt {FS} ldConst k lit-nl fr
+
+      ps-at : ∀ o B′ fb′ col′ bs l {b} → Once.LinCore.VAlloc.blockAt fmt bs l ≡ just b
+            → Once.LinCore.VEmit.Emit.InFun.paramsAt fmt ldConst k o B′ fb′ col′ bs l ≡ VBlock.params b
+      ps-at o B′ fb′ col′ (b ∷ bs) zero    refl = refl
+      ps-at o B′ fb′ col′ (b ∷ bs) (suc l) e    = ps-at o B′ fb′ col′ bs l e
+
+      not-t : ∀ {b} → Data.Bool.not b ≡ true → b ≡ false
+      not-t {false} _ = refl
+
+      uniq-of : ∀ (P : FunP) ps → Once.LinCore.VCheckSound.uniqB fmt ps ≡ true
+              → Once.LinCore.EmitJump.JumpStep.Uniq fmt {FS} ldConst k (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) ps
+      uniq-of P []       _ = tt
+      uniq-of P (p ∷ ps) q =
+        not-t (Once.LinCore.VCheckSound.∧-l fmt {Data.Bool.not (Once.LinCore.VAlloc.memN fmt p ps)} q)
+        , uniq-of P ps (Once.LinCore.VCheckSound.∧-r fmt {Data.Bool.not (Once.LinCore.VAlloc.memN fmt p ps)} q)
+
+      -- the label's facts, over an image
+      LabAtIn : AbstractTrace → VFun ℕ → ℕ → VBlock ℕ → Set
+      LabAtIn image f l b = Σ ℕ λ pcB → Σ ℕ λ labB → FlatMachine.find-label {FS} image (Once.LinCore.VEmit.labOf fmt (VFun.name f) l) ≡ just pcB
+                    × Once.LinCore.EmitFlat.At {FS} image pcB (instr-ctrl (c-label (Once.LinCore.VEmit.labOf fmt (VFun.name f) l))
+                        ∷ proj₁ (FL.IF.codeC f (FL.psOf f) labB (VBlock.body b)))
+
+      labAt : ∀ f → Home f → ∀ l {b} → Once.LinCore.VAlloc.blockAt fmt (VFun.blocks f) l ≡ just b → LabAtIn image f l b
+      labAt f (inj₁ refl) l {b} eb = subst (λ im → LabAtIn im f l b) (sym img) (FL.labelAt-main f VP l eb)
+      labAt f (inj₂ (ne , fe)) l {b} eb = subst (λ im → LabAtIn im f l b) (sym img) (FL.labelAt mainF VP (VFun.name f) l ne fe eb)
+
+    -- ★ the jump's block, from the program
+    blockAtOf : ∀ f → validF f ≡ true → Home f → ∀ l {b} → blockAt (VFun.blocks f) l ≡ just b → CJm.BlockAt (funP kg f) l b
+    blockAtOf f ok h l {b} e =
+      let eb = trans (sym (Once.LinCore.VCheckSound.blockAt-eq fmt {FS} Data.Nat._≟_ ldConst fr (VFun.blocks f) l)) e
+          la = labAt f h l eb
+          module V = OfValid f ok
+      in record
+        { ps-eq  = ps-at (VFun.name f) (bufOf f) (frOf f) (colOf f) (VFun.blocks f) l eb
+        ; pm-eq  = V.pm-eq eb
+        ; sub    = V.subB eb
+        ; apartB = V.apartB eb
+        ; head   = V.headB eb
+        ; uniq   = uniq-of (funP kg f) (VBlock.params b) (V.uniqAt eb)
+        ; defdB  = V.defdB eb
+        ; labB   = proj₁ (proj₂ la)
+        ; pcB    = proj₁ la
+        ; found  = proj₁ (proj₂ (proj₂ la))
+        ; atB    = proj₂ (proj₂ (proj₂ la)) }
