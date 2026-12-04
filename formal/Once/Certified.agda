@@ -243,3 +243,5 @@ import Once.LinCore.EmitBuf
 import Once.LinCore.EmitOp
 -- Plan 0.159 R4 (g) D565: a vop step end to end (`vop-step`), and in the joint (`joint-vop`).
 import Once.LinCore.EmitVop
+-- Plan 0.159 R4 (g) D566: a jump — the parallel move through the buffer (`par`), and in the joint (`joint-jmp`).
+import Once.LinCore.EmitJump

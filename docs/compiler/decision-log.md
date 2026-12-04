@@ -27167,3 +27167,19 @@ machine alone). `JointVop.joint-vop`: `steps-core` at `rs` (the code all loads, 
 answer's existence (`AnsEx`, D562) are the joint's hypotheses, as `gets e as ≡ just ws` is (like `vmov`'s source);
 `JointVop` takes `bufit` (the buffer's `suc B` slots in the frame `FR`) beside `gpfit`/`slfit`: the layout's fact,
 for StepSim to supply with the others. Every straight-line VCode instruction is now in the joint.
+
+**D566 (2026-12-04, unattended under keep-going, for review): R4 (g) — `jmp` in the joint: the parallel move.**
+`LinCore.EmitJump`: `JumpStep` (`same-col`: one location is one colour; `dwords`, `rd-differ`, `len-differ`: the moved
+pairs of `differ`; ★ `par`: the arguments' words through the buffer onto the parameters agree with the VCode
+machine's `sets e params ws` on every name live at the target's head — by an invariant `NamesAt e_i s_i (out \ the
+parameters still to bind)`, a coalesced pair binding with no write (`CoRd`: its location holds the argument's word)).
+`JointJmp.joint-jmp`: `toBuf-core`/`fromBuf-core` (D560/D563) for the moves, then the flat `c-jmp` and the target's
+`c-label` (two control steps, so `1 ≤ chain-ctrls`), ending in `Run` at the target block (its `D` is `params ∪ LI l`,
+as `VCheck.blocksD` checks it). The step's result is `Σ fs′`, as `StepSim.step` asks.
+Hypotheses: `BlockAt l b` — `ps l`/`Pm l` are the block's parameters, `walk body ⊆ LI l` (`VCheck.fixB`), its edges
+apart, ★ the head's conflicts (`Head`: each parameter of another colour than every other name live at the head,
+`VAlloc.blkG`'s `pairs (params b) (LI l)`), `defdB` (`blocksD`), the label found and the block's code after it (the
+image's layout); the arity (`length as ≡ length params`, `length as ≤ suc B`). For review: `Uniq` (a block's
+parameters distinct) is not checked today — the entry's `pairs params params` has no block analogue; with two equal
+parameters the coalesced skip could leave the wrong word. R3b's checker must check it (a `VCheck` conjunct), or the
+lowering's fresh names guarantee it (R2b).
