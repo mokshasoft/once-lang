@@ -31,6 +31,7 @@ open import Once.LinCore.Flat using (Lit)
 open import Once.LinCore.VCode fmt using (module Machine; VFun; module VFun; VBlock; module VBlock; VCode; VIns; _⨾_; jmp; brt; ret; leave;
   vmov; vld; vst; vaddr; valloc; vfree; vlit; vtag; vcode; vop; vnz; vcall; vcallc)
 import Once.LinCore.VEmit
+import Once.LinCore.VAlloc
 import Once.LinCore.EmitAssemble
 import Once.LinCore.EmitOp
 import Once.SigOp.Info
@@ -271,3 +272,119 @@ module Labels (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ)
   code-m ps m (brt t l₀ a₀ l₁ a₁) = Data.Nat.Properties.n≤1+n m
   code-m ps m (ret xs)            = Data.Nat.Properties.≤-refl
   code-m ps m leave               = Data.Nat.Properties.≤-refl
+
+----------------------------------------------------------------------
+-- ★ (D594) the labels apart: `labOf` is injective (an owner's path keeps a function's labels off a closure's)
+----------------------------------------------------------------------
+
+open import Once.CCC.Label using (mkLabelId; module LabelId; e-fn; e-thunk; ≡ᵇᴵ-true)
+open Once.LinCore.VEmit fmt using (labOf)
+open import Relation.Binary.PropositionalEquality using (_≢_)
+open import Data.Empty using (⊥)
+open import Data.Sum using (_⊎_; inj₁; inj₂)
+import Data.List.Properties
+
+private
+  len-∷ʳ : ∀ (xs : List ℕ) x → [] ≢ xs ++ x ∷ []
+  len-∷ʳ [] x ()
+  len-∷ʳ (_ ∷ _) x ()
+
+  idx-suc : ∀ {a b} → suc a ≡ suc b → a ≡ b
+  idx-suc refl = refl
+
+labOf-inj : ∀ o o′ l l′ → labOf o l ≡ labOf o′ l′ → o ≡ o′ × l ≡ l′
+labOf-inj (e-fn f) (e-fn g) l l′ e = cong e-fn (cong LabelId.owner e) , idx-suc (cong LabelId.idx e)
+labOf-inj (e-fn f) (e-thunk ℓ) l l′ e = Data.Empty.⊥-elim (len-∷ʳ (LabelId.path ℓ) (LabelId.idx ℓ) (cong LabelId.path e))
+  where import Data.Empty
+labOf-inj (e-thunk ℓ) (e-fn g) l l′ e = Data.Empty.⊥-elim (len-∷ʳ (LabelId.path ℓ) (LabelId.idx ℓ) (sym (cong LabelId.path e)))
+  where import Data.Empty
+labOf-inj (e-thunk ℓ) (e-thunk ℓ′) l l′ e =
+  let pi = Data.List.Properties.∷ʳ-injective (LabelId.path ℓ) (LabelId.path ℓ′) (cong LabelId.path e)
+  in cong e-thunk (lab-eq (cong LabelId.owner e) (proj₁ pi) (proj₂ pi)) , idx-suc (cong LabelId.idx e)
+  where
+    lab-eq : ∀ {a b} → LabelId.owner ℓ ≡ a → LabelId.path ℓ ≡ b → LabelId.idx ℓ ≡ LabelId.idx ℓ′ → ℓ ≡ mkLabelId a b (LabelId.idx ℓ′)
+    lab-eq refl refl q = cong (mkLabelId (LabelId.owner ℓ) (LabelId.path ℓ)) q
+
+-- ★ two labels of different owners or indices: the scan's test false
+labOf-apart : ∀ o o′ l l′ → (o ≢ o′ ⊎ l ≢ l′) → (labOf o l ≡ᵇᴵ labOf o′ l′) ≡ false
+labOf-apart o o′ l l′ d = go (labOf o l ≡ᵇᴵ labOf o′ l′) refl
+  where
+    go : ∀ b → (labOf o l ≡ᵇᴵ labOf o′ l′) ≡ b → (labOf o l ≡ᵇᴵ labOf o′ l′) ≡ false
+    go true  e = Data.Empty.⊥-elim (bad (labOf-inj o o′ l l′ (≡ᵇᴵ-true _ _ e)) d)
+      where
+        import Data.Empty
+        bad : o ≡ o′ × l ≡ l′ → (o ≢ o′ ⊎ l ≢ l′) → ⊥
+        bad (p , q) (inj₁ n) = n p
+        bad (p , q) (inj₂ n) = n q
+    go false e = e
+
+----------------------------------------------------------------------
+-- ★★ (D595) THE BLOCK LABELS: the jump's scan finds block `l` of the running function, its code after it
+----------------------------------------------------------------------
+
+open FlatMachine {FS} using (fl-go; fl-at; fl-label-match; find-label; fl-go-++-miss)
+open import Once.CCC.Label using (≡ᵇᴵ-refl)
+
+-- a trace with no label `L`: the scan misses
+nl-go : ∀ {L} xs i → All (NL L) xs → fl-go xs L i ≡ nothing
+nl-go []       i []       = refl
+nl-go {L} (x ∷ xs) i (p ∷ ps) = go (label-of? x) refl
+  where
+    go : ∀ mo → label-of? x ≡ mo → fl-at mo xs L i ≡ nothing
+    go nothing  e = nl-go xs (suc i) ps
+    go (just m) e = trans (cong (λ b → fl-label-match b xs L i) (NL.nl-f p m e)) (nl-go xs (suc i) ps)
+
+module BlockLabels (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ)
+                   (ldNL : ∀ {b} (v : Lit b) → label-of? (ldConst v) ≡ nothing)
+                   (owner : EntryId) (B fb : ℕ) (col : ℕ → ℕ) where
+  open Once.LinCore.VEmit.Emit fmt ldConst k using (module InFun)
+  open InFun owner B fb col
+
+  -- the blocks from label `l`, counter `m`: no label `L`, when no block label and no stub from `m` is `L`
+  blocksNL : ∀ L ps l m bs → (∀ l′ → l ≤ l′ → (lab l′ ≡ᵇᴵ L) ≡ false) → (∀ m′ → m ≤ m′ → (lab m′ ≡ᵇᴵ L) ≡ false)
+           → All (NL L) (blocksC ps l m bs)
+  blocksNL L ps l m []       hl hm = []
+  blocksNL L ps l m (b ∷ bs) hl hm =
+    nl (λ m′ e → hd m′ e) ∷ ++⁺ (Labels.codeNL ldConst k ldNL owner B fb col L ps m (VBlock.body b) hm)
+                             (blocksNL L ps (suc l) _ bs (λ l′ q → hl l′ (Data.Nat.Properties.≤-trans (Data.Nat.Properties.n≤1+n l) q))
+                                (λ m′ q → hm m′ (Data.Nat.Properties.≤-trans (Labels.code-m ldConst k ldNL owner B fb col L ps m (VBlock.body b)) q)))
+    where
+      hd : ∀ m′ → just (lab l) ≡ just m′ → (m′ ≡ᵇᴵ L) ≡ false
+      hd m′ refl = hl l Data.Nat.Properties.≤-refl
+
+  -- ★ block `j` from label `l`: the scan for its label `t = l + j` lands on it, its code after
+  blocks-go : ∀ {img} ps l m bs j t {b} pc → Once.LinCore.VAlloc.blockAt fmt bs j ≡ just b → l + j ≡ t
+            → (∀ m′ → m ≤ m′ → (lab m′ ≡ᵇᴵ lab t) ≡ false)
+            → At img pc (blocksC ps l m bs)
+            → Σ ℕ λ pcB → Σ ℕ λ labB → fl-go (blocksC ps l m bs) (lab t) pc ≡ just pcB
+                × At img pcB (instr-ctrl (c-label (lab t)) ∷ proj₁ (codeC ps labB (VBlock.body b)))
+  blocks-go {img} ps l m (b ∷ bs) zero t pc refl e hm at =
+    let tl : t ≡ l
+        tl = trans (sym e) (Data.Nat.Properties.+-identityʳ l)
+        r  = codeC ps m (VBlock.body b)
+    in pc , m
+       , cong (λ x → fl-label-match x (proj₁ r ++ blocksC ps (suc l) (proj₂ r) bs) (lab t) pc)
+              (subst (λ z → (lab z ≡ᵇᴵ lab t) ≡ true) tl (≡ᵇᴵ-refl (lab t)))
+       , subst (λ z → At img pc (instr-ctrl (c-label (lab z)) ∷ proj₁ r)) (sym tl)
+               (At-++ˡ img pc (instr-ctrl (c-label (lab l)) ∷ proj₁ r) (blocksC ps (suc l) (proj₂ r) bs) at)
+  blocks-go {img} ps l m (b′ ∷ bs) (suc j) t pc e q hm at =
+    let r   = codeC ps m (VBlock.body b′)
+        R   = proj₁ r
+        lt  : l Data.Nat.< t
+        lt  = subst (l Data.Nat.<_) q (Data.Nat.Properties.m<m+n l (Data.Nat.s≤s Data.Nat.z≤n))
+        ne  : (lab l ≡ᵇᴵ lab t) ≡ false
+        ne  = labOf-apart owner owner l t (inj₂ (Data.Nat.Properties.<⇒≢ lt))
+        miss = nl-go R (suc pc) (Labels.codeNL ldConst k ldNL owner B fb col (lab t) ps m (VBlock.body b′) hm)
+        q′  : suc l + j ≡ t
+        q′  = trans (sym (Data.Nat.Properties.+-suc l j)) q
+        hm′ : ∀ m′ → proj₂ r ≤ m′ → (lab m′ ≡ᵇᴵ lab t) ≡ false
+        hm′ m′ le = hm m′ (Data.Nat.Properties.≤-trans (Labels.code-m ldConst k ldNL owner B fb col (lab t) ps m (VBlock.body b′)) le)
+        at₁ : At img (suc pc) (R ++ blocksC ps (suc l) (proj₂ r) bs)
+        at₁ = At-∷ img pc _ (R ++ blocksC ps (suc l) (proj₂ r) bs) at
+        at₂ = subst (λ p → At img p (blocksC ps (suc l) (proj₂ r) bs)) (Data.Nat.Properties.+-comm (suc pc) (Data.List.length R))
+                    (At-++ʳ img (suc pc) R (blocksC ps (suc l) (proj₂ r) bs) at₁)
+        IH  = blocks-go {img} ps (suc l) (proj₂ r) bs j t (Data.List.length R + suc pc) e q′ hm′ at₂
+    in proj₁ IH , proj₁ (proj₂ IH)
+       , trans (cong (λ x → fl-label-match x (R ++ blocksC ps (suc l) (proj₂ r) bs) (lab t) pc) ne)
+           (trans (fl-go-++-miss R (blocksC ps (suc l) (proj₂ r) bs) (lab t) (suc pc) miss) (proj₁ (proj₂ (proj₂ IH))))
+       , proj₂ (proj₂ (proj₂ IH))

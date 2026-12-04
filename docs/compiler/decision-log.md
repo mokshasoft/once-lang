@@ -27481,3 +27481,12 @@ uniqueness is needed: the first match is both's. (D593) `Labels.codeNL`/`code-m`
 branches' stubs `lab m′` (`m′` at least its counter) — the block labels' scan (next: `blocksC`'s labels, `labOf`
 injective, main's and earlier functions' labels other owners'). Keep-going checked (97 modules; VEmit's dependents
 EmitStepSim 133 and ExprImage 211 ok).
+
+**D594/D595 (2026-12-04, unattended under keep-going): R4 (g) — the block labels.** `EmitImage`: (D594) `labOf-inj`
+(an owner's labels are its own: a function's path is empty, a closure's ends in its index) and `labOf-apart` (two
+labels of different owners or indices: the scan's test false). (D595) `nl-go` (a trace with no label `L` misses it),
+`BlockLabels.blocksNL` (the blocks from label `l`: no label `L` when no block label from `l` and no stub from the
+counter is `L`) and `blocks-go` (the scan for block `j`'s label from label `l` lands on it, its code after it: past each
+earlier block's label, apart by index, and its code, whose stubs are at least the counter). Next: the function level
+(main's body and the earlier functions' code hold no label of the running function: other owners). Keep-going
+checked (97 modules).
