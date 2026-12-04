@@ -59,6 +59,8 @@ open import Once.LinCore.VLower fmt bw
 open import Once.LinCore.Lower fmt bw using (idx)
 open import Once.LinCore.VLowBlocks fmt bw
 open import Once.LinCore.VLowAt fmt bw
+import Once.LinCore.VNames
+module VNames = Once.LinCore.VNames fmt ans bw
 
 module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
          (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -80,9 +82,8 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   -- 1. ★ NAMES: each entry's and operand's names hold its value's words
   ----------------------------------------------------------------------
 
-  -- a value at names
-  ValN : Rd → Env → ∀ {A} → Nm → MV A → Set
-  ValN rd e ns v = Σ (List W) λ ws → gets e ns ≡ just ws × VW rd v ws
+  -- a value at names (`VNames.V.ValN`)
+  open VNames.V {FS} U wordOf ldConst using (ValN)
 
   -- the environment: each entry what it sees (a lend's entry its pair)
   EnvN : Rd → Env → ∀ {Es} → All (λ _ → Nm) Es → Slots Es → Set

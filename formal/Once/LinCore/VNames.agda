@@ -1,0 +1,155 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+------------------------------------------------------------------------
+-- Once.LinCore.VNames — plan 0.159 R2b (D613): ★ NAMES HOLDING WORDS,
+-- SPLIT AND JOINED.
+--
+-- VLower renames instead of moving (plumbing is renaming): a pair's names
+-- are its parts' names appended, a part's names a prefix or suffix of the
+-- whole's. Here: `gets` over appended, taken and dropped names; a pair's
+-- words split by its parts' sizes (`vw-len`).
+------------------------------------------------------------------------
+
+{-# OPTIONS --guardedness #-}
+
+open import Data.Nat using (ℕ; zero; suc)
+open import Data.List using (List; []; _∷_; _++_; length; take; drop)
+open import Data.List.Properties using (take++drop≡id)
+import Data.List.Properties
+open import Data.Maybe using (Maybe; just; nothing; maybe′)
+open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
+open import Relation.Binary.Definitions using (DecidableEquality)
+open import Once.Spec.Numerics using (TargetNum)
+open import Once.IR.Semantics.Trace using (FFIAnswers)
+open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
+open import Once.CCC.FrameSemantics using (FrameSemantics)
+open import Once.CCC.Machine.SMCore
+open import Once.Memory.HeapAddress using (HeapLocation)
+import Data.Nat
+
+module Once.LinCore.VNames
+  (fmt : TargetNum) (ans : FFIAnswers)
+  (bw : Base → ℕ)
+  where
+
+open import Once.LinCore.Core fmt using (LTy; _⊗t_)
+open import Once.LinCore.Values fmt bw using (MV; mpair; mct; wsz)
+open import Once.LinCore.Keys fmt bw using (Univ)
+open import Once.LinCore.Words fmt ans bw using (module Rel)
+open import Once.LinCore.VCode fmt using (module Step)
+
+module N {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) where
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; gets; W)
+
+  ----------------------------------------------------------------------
+  -- 1. gets: a monoid homomorphism where it is defined
+  ----------------------------------------------------------------------
+
+  -- one name's word and the rest's
+  gets-∷ : ∀ e n ns {ws} → gets e (n ∷ ns) ≡ just ws
+         → Σ W λ w → Σ (List W) λ ws′ → ws ≡ w ∷ ws′ × e n ≡ just w × gets e ns ≡ just ws′
+  gets-∷ e n ns eq = go (e n) refl eq
+    where
+      go : ∀ (x : Maybe W) → e n ≡ x → ∀ {ws} → maybe′ (λ w → maybe′ (λ ws → just (w ∷ ws)) nothing (gets e ns)) nothing x ≡ just ws
+         → Σ W λ w → Σ (List W) λ ws′ → ws ≡ w ∷ ws′ × e n ≡ just w × gets e ns ≡ just ws′
+      go (just w) en q = go₂ (gets e ns) refl q
+        where
+          go₂ : ∀ (y : Maybe (List W)) → gets e ns ≡ y → ∀ {ws} → maybe′ (λ ws → just (w ∷ ws)) nothing y ≡ just ws
+              → Σ W λ w′ → Σ (List W) λ ws′ → ws ≡ w′ ∷ ws′ × e n ≡ just w′ × gets e ns ≡ just ws′
+          go₂ (just ws′) g refl = w , ws′ , refl , en , g
+
+  gets-∷⁺ : ∀ e n ns {w ws} → e n ≡ just w → gets e ns ≡ just ws → gets e (n ∷ ns) ≡ just (w ∷ ws)
+  gets-∷⁺ e n ns {w} en g =
+    trans (cong (maybe′ (λ v → maybe′ (λ ws → just (v ∷ ws)) nothing (gets e ns)) nothing) en)
+          (cong (maybe′ (λ ws → just (w ∷ ws)) nothing) g)
+
+  gets-++⁺ : ∀ e xs ys {a b} → gets e xs ≡ just a → gets e ys ≡ just b → gets e (xs ++ ys) ≡ just (a ++ b)
+  gets-++⁺ e []       ys refl gb = gb
+  gets-++⁺ e (x ∷ xs) ys {a} ga gb =
+    let (w , ws′ , ea , ex , gx) = gets-∷ e x xs ga
+    in trans (gets-∷⁺ e x (xs ++ ys) ex (gets-++⁺ e xs ys gx gb)) (cong (λ z → just (z ++ _)) (sym ea))
+
+  gets-++⁻ : ∀ e xs ys {w} → gets e (xs ++ ys) ≡ just w
+           → Σ (List W) λ a → Σ (List W) λ b → w ≡ a ++ b × gets e xs ≡ just a × gets e ys ≡ just b
+  gets-++⁻ e []       ys g = [] , _ , refl , refl , g
+  gets-++⁻ e (x ∷ xs) ys g =
+    let (v , ws′ , ew , ex , gr) = gets-∷ e x (xs ++ ys) g
+        (a , b , eab , ga , gb) = gets-++⁻ e xs ys gr
+    in v ∷ a , b , trans ew (cong (v ∷_) eab) , gets-∷⁺ e x xs ex ga , gb
+
+  -- the words of names are as many as the names
+  gets-len : ∀ e ns {ws} → gets e ns ≡ just ws → length ws ≡ length ns
+  gets-len e []       refl = refl
+  gets-len e (n ∷ ns) g = let (w , ws′ , ew , _ , gr) = gets-∷ e n ns g in trans (cong length ew) (cong suc (gets-len e ns gr))
+
+  gets-take : ∀ e k ns {ws} → gets e ns ≡ just ws → gets e (take k ns) ≡ just (take k ws)
+  gets-take e zero    ns       g    = refl
+  gets-take e (suc k) []       refl = refl
+  gets-take e (suc k) (n ∷ ns) g    =
+    let (w , ws′ , ew , en , gr) = gets-∷ e n ns g
+    in trans (gets-∷⁺ e n (take k ns) en (gets-take e k ns gr)) (cong (λ z → just (take (suc k) z)) (sym ew))
+
+  gets-drop : ∀ e k ns {ws} → gets e ns ≡ just ws → gets e (drop k ns) ≡ just (drop k ws)
+  gets-drop e zero    ns       g    = g
+  gets-drop e (suc k) []       refl = refl
+  gets-drop e (suc k) (n ∷ ns) g    =
+    let (w , ws′ , ew , en , gr) = gets-∷ e n ns g
+    in trans (gets-drop e k ns gr) (cong (λ z → just (drop (suc k) z)) (sym ew))
+
+------------------------------------------------------------------------
+-- 2. ★ A VALUE AT NAMES; a pair's parts at its names' prefix and suffix
+------------------------------------------------------------------------
+
+module V {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS)
+         (ldConst : ∀ {b} → Lit b → AbstractInstr) where
+  open Rel {FS} U wordOf using (VW; vpair; vct; vw-len)
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; gets; W)
+  open N {FS} ldConst
+
+  Rd : Set
+  Rd = HeapLocation → Maybe W
+
+  ValN : Rd → Env → ∀ {A} → List ℕ → MV A → Set
+  ValN rd e ns v = Σ (List W) λ ws → gets e ns ≡ just ws × VW rd v ws
+
+  -- a pair's words: its parts'
+  vw-pair⁻ : ∀ {rd A B} {a : MV A} {b : MV B} {w} → VW rd (mpair a b) w
+           → Σ (List W) λ wa → Σ (List W) λ wb → w ≡ wa ++ wb × VW rd a wa × VW rd b wb
+  vw-pair⁻ (vpair p q) = _ , _ , refl , p , q
+
+  private
+    take-++ : ∀ {X : Set} (a b : List X) → take (length a) (a ++ b) ≡ a
+    take-++ []       b = refl
+    take-++ (x ∷ a)  b = cong (x ∷_) (take-++ a b)
+
+    drop-++ : ∀ {X : Set} (a b : List X) → drop (length a) (a ++ b) ≡ b
+    drop-++ []       b = refl
+    drop-++ (x ∷ a)  b = drop-++ a b
+
+  -- ★ a pair at names: its first part at their first `wsz A`, its second at the rest
+  valN-fst : ∀ {rd e A B} {a : MV A} {b : MV B} ns → ValN rd e ns (mpair a b) → ValN rd e (take (wsz A) ns) a
+  valN-fst {A = A} ns (w , g , p) =
+    let (wa , wb , ew , pa , pb) = vw-pair⁻ p
+        eq : take (wsz A) w ≡ wa
+        eq = trans (cong (λ z → take z w) (sym (vw-len pa))) (trans (cong (take (length wa)) ew) (take-++ wa wb))
+    in wa , trans (gets-take _ (wsz A) ns g) (cong just eq) , pa
+
+  valN-snd : ∀ {rd e A B} {a : MV A} {b : MV B} ns → ValN rd e ns (mpair a b) → ValN rd e (drop (wsz A) ns) b
+  valN-snd {A = A} ns (w , g , p) =
+    let (wa , wb , ew , pa , pb) = vw-pair⁻ p
+        eq : drop (wsz A) w ≡ wb
+        eq = trans (cong (λ z → drop z w) (sym (vw-len pa))) (trans (cong (drop (length wa)) ew) (drop-++ wa wb))
+    in wb , trans (gets-drop _ (wsz A) ns g) (cong just eq) , pb
+
+  -- ★ a pair from its parts' names
+  valN-pair : ∀ {rd e A B} {a : MV A} {b : MV B} xs ys → ValN rd e xs a → ValN rd e ys b → ValN rd e (xs ++ ys) (mpair a b)
+  valN-pair {e = e} xs ys (wa , ga , pa) (wb , gb , pb) = wa ++ wb , gets-++⁺ e xs ys ga gb , vpair pa pb
+
+  -- a tag is no word
+  valN-ct⁻ : ∀ {rd e l X} {x : MV X} ns → ValN rd e ns (mct {l = l} x) → ValN rd e ns x
+  valN-ct⁻ ns (w , g , vct p) = w , g , p
+
+  valN-ct⁺ : ∀ {rd e l X} {x : MV X} ns → ValN rd e ns x → ValN rd e ns (mct {l = l} x)
+  valN-ct⁺ ns (w , g , p) = w , g , vct p

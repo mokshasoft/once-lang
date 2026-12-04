@@ -27647,3 +27647,9 @@ frame's configuration, the results' names); running; the heap counter the image'
 code word calls a `tfun` that calls the block (two VCode frames for the image's one frame, the image's trampoline block
 `open1 ⨾ …` against `tfun`'s hand-written code), a `KR` form and a point form for them; the memory invariants
 (`InBlk`, `LiveG`, `FreshAl` over `flatOf σ`) join when a step needs them. Then `VStepSim` over `VRelated`, step by step.
+
+**D613 (2026-12-04, unattended under keep-going; for review): names holding words (`LinCore/VNames`).** VLower's
+plumbing renames instead of moving, so the relation's names lemmas are list algebra: `gets` is a monoid homomorphism
+where defined (`gets-++⁺/⁻`, `gets-take`, `gets-drop`, `gets-len`); a pair at names has its parts at the names'
+first `wsz A` and the rest (`valN-fst`/`valN-snd`, split by `vw-len`), and joins (`valN-pair`); a tag adds no word.
+`ValN` lives here, shared by `VRel`. No frame arithmetic (the slot path's offsets) is needed.
