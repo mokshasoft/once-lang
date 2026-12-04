@@ -27110,3 +27110,20 @@ memory.**
 nothing), `mem` too (no answer in memory: no store); `output`/`SigStep.out` take `OutOK` (`fits-in-reg? B ≡ nothing →
 in-memory? B ≡ true`: true for every sigop answer kind but Unit/Void, whose output register nothing reads). Rejected:
 an `Output` write per scalar or Unit sigop in the emission (code size, for a proof's convenience).
+
+**D562 (2026-12-04, unattended under keep-going, for review): R4 (g) — `vop`'s middle: the arguments, the sigop, a
+structured answer's window.**
+`LinCore.EmitOp`: `Kinds` (the emission's and the VCode machine's kinds agree; `k-reg`: no answer in memory and a
+register's, `k-none`/`k-mem`: `in-memory?` false/true). `OpStep.Mid` (related, the buffer's first `a` slots alike,
+the names as at the vop's start, the allocator kept, running), entered from `BufStep` (`mid-buf`); `get-in`, `lea`
+(`lea-out`), `mov-in` on both machines; `arg-reg` (a scalar argument: the name's word, an `NS` pointer public),
+`arg-mem` (the buffer's address, its first `n ≤ a` words alike). `Sigop` (`ReadLocal.SigStep` on the two states):
+`post` (related, the names' slots and the heap kept: the answer goes below the names, `AnsAt`), `out` (a register
+answer alike), `ans` (a structured answer's `tsize B` words alike). `ReadLocal`: `Hi`/`typed-hi`/`store-hi` (a
+stack store keeps the heap and what lies past it), `InW`/`typed-fill`/`store-fill` (the same base write fills its
+window alike, whatever the two states held there).
+For review: `ans` takes the answer as existing (`sigop-answer si s ≡ just v`). A pure sigop whose semantics stop, or an
+answering one the interpretation has no call for, leaves no answer and does not halt: the answer's buffer slots keep
+what they held, and the two machines' leftovers there differ. The principled fix is in SMCore: a structured answer
+missing faults, as D392 makes an undecoded argument fault (the sigop fault flags reach ~12 modules) — not done
+unattended. `AnsAt` (`tsize B + a ≤ suc B`: the answer below the names) and `tsize A ≤ a` are R2b's frame facts.

@@ -313,6 +313,203 @@ module _ {P : ValueLocation FS → Set} where
   store-agree               true  nothing  v        a = a
 
 ------------------------------------------------------------------------
+-- ★ (D562) A STACK STORE KEEPS WHAT LIES ABOVE IT: the heap, and every slot
+-- at or past its last word
+------------------------------------------------------------------------
+
+open import Data.Unit using (⊤; tt)
+open import Data.Empty using (⊥-elim)
+open import Relation.Nullary using (Dec)
+open import Data.Nat.Properties using (≤-trans; ≤-reflexive; +-suc; +-monoˡ-≤; m≤n+m; <⇒≢; m∸n+n≡m; ≤-antisym; ≤-pred; <-irrefl; ≮⇒≥)
+open import Data.Nat using (_<?_)
+open import Data.Empty using (⊥)
+open import Data.Sum using (_⊎_)
+open import Data.Product using (_×_)
+
+Hi : ℕ → ValueLocation FS → Set
+Hi n (AtStack f j)  = n Data.Nat.≤ j
+Hi n (AtDynamic hl) = ⊤
+
+hi-≤ : ∀ {m n} l → m Data.Nat.≤ n → Hi n l → Hi m l
+hi-≤ (AtStack f j)  le h = ≤-trans le h
+hi-≤ (AtDynamic hl) le h = tt
+
+write-hi : ∀ s f j w l → Hi (suc j) l → readLoc (writeLoc s (AtStack f j) w) l ≡ readLoc s l
+write-hi s f j w (AtStack f′ j′) h = aux (FrameSemantics._≟F_ FS f f′) (Data.Nat._≟_ j j′)
+  where
+    aux : ∀ (df : Dec (f ≡ f′)) (dk : Dec (j ≡ j′)) → writeStackMem-aux df dk (LocState.stackMem s f′ j′) w ≡ LocState.stackMem s f′ j′
+    aux (no _)  _        = refl
+    aux (yes _) (yes e)  = ⊥-elim (<⇒≢ h e)
+    aux (yes _) (no _)   = refl
+write-hi s f j w (AtDynamic hl) h = refl
+
+zeros-hi : ∀ n f j s l → Hi (n + j) l → readLoc (writeZeros n (AtStack f j) s) l ≡ readLoc s l
+zeros-hi zero    f j s l h = refl
+zeros-hi (suc n) f j s l h =
+  trans (zeros-hi n f (suc j) _ l (subst (λ x → Hi x l) (sym (+-suc n j)) h))
+        (write-hi s f j _ l (hi-≤ l (s≤s (m≤n+m j n)) h))
+
+typed-hi : ∀ (A : Ty 0) v f j s l → Hi (tsize A + j) l → readLoc (writeTyped A v (AtStack f j) s) l ≡ readLoc s l
+typed-hi (var ())
+typed-hi Unit     v       f j s l h = refl
+typed-hi Void     v       f j s l h = refl
+typed-hi Int      v       f j s l h = write-hi s f j _ l h
+typed-hi Float    v       f j s l h = write-hi s f j _ l h
+typed-hi (A * B)  (x , y) f j s l h =
+  trans (typed-hi B y f (tsize A + j) _ l (hi-≤ l (≤-reflexive (sym (trans (cong (_+ j) (+-comm (tsize A) (tsize B))) (+-assoc (tsize B) (tsize A) j)))) h))
+        (typed-hi A x f j s l (hi-≤ l (+-monoˡ-≤ j (m≤m+n (tsize A) (tsize B))) h))
+typed-hi (A Once.Spec.Type.+ B) (inj₁ x) f j s l h =
+  trans (zeros-hi ((tsize A ⊔ tsize B) Data.Nat.∸ tsize A) f (suc (tsize A + j)) _ l
+                  (hi-≤ l (≤-reflexive (pad (tsize A) (tsize B) (m≤m⊔n (tsize A) (tsize B)))) h))
+        (trans (typed-hi A x f (suc j) _ l (hi-≤ l (≤-trans (≤-reflexive (+-suc (tsize A) j)) (s≤s (+-monoˡ-≤ j (m≤m⊔n (tsize A) (tsize B))))) h))
+               (write-hi s f j _ l (hi-≤ l (s≤s (m≤n+m j (tsize A ⊔ tsize B))) h)))
+  where
+    pad : ∀ a b → a Data.Nat.≤ a ⊔ b → ((a ⊔ b) Data.Nat.∸ a) + suc (a + j) ≡ suc ((a ⊔ b) + j)
+    pad a b le = trans (+-suc ((a ⊔ b) Data.Nat.∸ a) (a + j))
+                       (cong suc (trans (sym (+-assoc ((a ⊔ b) Data.Nat.∸ a) a j)) (cong (_+ j) (m∸n+n≡m le))))
+typed-hi (A Once.Spec.Type.+ B) (inj₂ y) f j s l h =
+  trans (zeros-hi ((tsize A ⊔ tsize B) Data.Nat.∸ tsize B) f (suc (tsize B + j)) _ l
+                  (hi-≤ l (≤-reflexive (pad (tsize B) (m≤n⊔m (tsize A) (tsize B)))) h))
+        (trans (typed-hi B y f (suc j) _ l (hi-≤ l (≤-trans (≤-reflexive (+-suc (tsize B) j)) (s≤s (+-monoˡ-≤ j (m≤n⊔m (tsize A) (tsize B))))) h))
+               (write-hi s f j _ l (hi-≤ l (s≤s (m≤n+m j (tsize A ⊔ tsize B))) h)))
+  where
+    pad : ∀ b → b Data.Nat.≤ tsize A ⊔ tsize B → ((tsize A ⊔ tsize B) Data.Nat.∸ b) + suc (b + j) ≡ suc ((tsize A ⊔ tsize B) + j)
+    pad b le = trans (+-suc ((tsize A ⊔ tsize B) Data.Nat.∸ b) (b + j))
+                     (cong suc (trans (sym (+-assoc ((tsize A ⊔ tsize B) Data.Nat.∸ b) b j)) (cong (_+ j) (m∸n+n≡m le))))
+typed-hi (A ⇒[ k ] B) v f j s l h = refl
+typed-hi (μ F)        v f j s l h = refl
+typed-hi (ν F n)      v f j s l h = refl
+
+-- ★ a sigop's store at a stack slot keeps what lies above its answer
+store-hi : ∀ {B} m f a (v : Maybe (⟦ B ⟧)) s l → Hi (tsize B + a) l
+         → readLoc (sigop-store-at {B = B} m (just (AtStack f a)) v s) l ≡ readLoc s l
+store-hi         false f a v        s l h = refl
+store-hi {B = B} true  f a (just v) s l h = typed-hi B v f a s l h
+store-hi         true  f a nothing  s l h = refl
+
+------------------------------------------------------------------------
+-- ★ (D562) A STACK STORE FILLS ITS WINDOW ALIKE: after the same typed write
+-- two states agree on the words it wrote, whatever they held before
+------------------------------------------------------------------------
+
+-- the window: `n` slots of frame `f` from `j`
+InW : FrameSemantics.Frame FS → ℕ → ℕ → ValueLocation FS → Set
+InW f j n (AtStack f′ j′) = f ≡ f′ × j Data.Nat.≤ j′ × j′ < n + j
+InW f j n (AtDynamic hl)  = ⊥
+
+Or : (ValueLocation FS → Set) → (ValueLocation FS → Set) → ValueLocation FS → Set
+Or P Q l = P l ⊎ Q l
+
+agree-mono : ∀ {P Q s₁ s₂} → (∀ l → Q l → P l) → Agree P s₁ s₂ → Agree Q s₁ s₂
+agree-mono f a l q = a l (f l q)
+
+inw-0 : ∀ f j l → InW f j 0 l → ⊥
+inw-0 f j (AtStack f′ j′) (e , le , lt) = <-irrefl refl (≤-trans lt le)
+inw-0 f j (AtDynamic hl)  ()
+
+-- a window in two parts
+inw-split : ∀ f j n m l → InW f j (n + m) l → InW f j n l ⊎ InW f (n + j) m l
+inw-split f j n m (AtStack f′ j′) (e , le , lt) = go (j′ <? n + j)
+  where
+    go : Dec (j′ < n + j) → InW f j n (AtStack f′ j′) ⊎ InW f (n + j) m (AtStack f′ j′)
+    go (yes p) = inj₁ (e , le , p)
+    go (no ¬p) = inj₂ (e , ≮⇒≥ ¬p , subst (j′ <_) (trans (cong (_+ j) (+-comm n m)) (+-assoc m n j)) lt)
+inw-split f j n m (AtDynamic hl) ()
+
+stack-same′ : ∀ s f j w → readLoc (writeLocToStack s f j w) (AtStack f j) ≡ just w
+stack-same′ s f j w = aux (FrameSemantics._≟F_ FS f f) (Data.Nat._≟_ j j)
+  where
+    aux : ∀ (df : Dec (f ≡ f)) (dk : Dec (j ≡ j)) → writeStackMem-aux df dk (LocState.stackMem s f j) w ≡ just w
+    aux (yes _) (yes _)  = refl
+    aux (yes _) (no ¬e)  = ⊥-elim (¬e refl)
+    aux (no ¬e) _        = ⊥-elim (¬e refl)
+
+write-fill : ∀ P {s₁ s₂} f j w → Agree P s₁ s₂ → Agree (Or P (InW f j 1)) (writeLoc s₁ (AtStack f j) w) (writeLoc s₂ (AtStack f j) w)
+write-fill P f j w a l (inj₁ p) = write-agree {P = P} (AtStack f j) w a l p
+write-fill P {s₁} {s₂} f j w a (AtStack .f j′) (inj₂ (refl , le , lt)) =
+  subst (λ x → readLoc (writeLocToStack s₁ f j w) (AtStack f x) ≡ readLoc (writeLocToStack s₂ f j w) (AtStack f x))
+        (≤-antisym le (≤-pred lt)) (trans (stack-same′ s₁ f j w) (sym (stack-same′ s₂ f j w)))
+
+zeros-fill : ∀ P n f j {s₁ s₂} → Agree P s₁ s₂ → Agree (Or P (InW f j n)) (writeZeros n (AtStack f j) s₁) (writeZeros n (AtStack f j) s₂)
+zeros-fill P zero    f j a l (inj₁ p) = a l p
+zeros-fill P zero    f j a l (inj₂ q) = ⊥-elim (inw-0 f j l q)
+zeros-fill P (suc n) f j a =
+  agree-mono cover (zeros-fill (Or P (InW f j 1)) n f (suc j) (write-fill P f j zero-word a))
+  where
+    cover : ∀ l → Or P (InW f j (suc n)) l → Or (Or P (InW f j 1)) (InW f (suc j) n) l
+    cover l (inj₁ p) = inj₁ (inj₁ p)
+    cover l (inj₂ q) = go (inw-split f j 1 n l q)
+      where
+        go : InW f j 1 l ⊎ InW f (1 + j) n l → Or (Or P (InW f j 1)) (InW f (suc j) n) l
+        go (inj₁ r) = inj₁ (inj₂ r)
+        go (inj₂ r) = inj₂ r
+
+-- a base's write fills its words
+typed-fill : ∀ P {A} (b : Base ∅ₖ A) v f j {s₁ s₂} → Agree P s₁ s₂
+           → Agree (Or P (InW f j (tsize A))) (writeTyped A v (AtStack f j) s₁) (writeTyped A v (AtStack f j) s₂)
+sum-fill : ∀ P {C} (bc : Base ∅ₖ C) c M k f j {s₁ s₂} → tsize C Data.Nat.≤ M → Agree P s₁ s₂
+         → Agree (Or P (InW f j (suc M)))
+                 (writeZeros (M Data.Nat.∸ tsize C) (AtStack f (suc (tsize C + j))) (writeTyped C c (AtStack f (suc j)) (writeLoc s₁ (AtStack f j) (SV-Tag k))))
+                 (writeZeros (M Data.Nat.∸ tsize C) (AtStack f (suc (tsize C + j))) (writeTyped C c (AtStack f (suc j)) (writeLoc s₂ (AtStack f j) (SV-Tag k))))
+prod-fill : ∀ P {A B} (ba : Base ∅ₖ A) (bb : Base ∅ₖ B) x y f j {s₁ s₂} → Agree P s₁ s₂
+          → Agree (Or P (InW f j (tsize A + tsize B)))
+                  (writeTyped B y (AtStack f (tsize A + j)) (writeTyped A x (AtStack f j) s₁))
+                  (writeTyped B y (AtStack f (tsize A + j)) (writeTyped A x (AtStack f j) s₂))
+
+empty-fill : ∀ P f j {s₁ s₂} → Agree P s₁ s₂ → Agree (Or P (InW f j 0)) s₁ s₂
+empty-fill P f j a = agree-mono cover a
+  where
+    cover : ∀ l → Or P (InW f j 0) l → P l
+    cover l (inj₁ p) = p
+    cover l (inj₂ q) = ⊥-elim (inw-0 f j l q)
+
+typed-fill P (b-var {i = ()} _)
+typed-fill P b-Unit    v       f j a = empty-fill P f j a
+typed-fill P b-Void    v       f j a = empty-fill P f j a
+typed-fill P b-Int     v       f j a = write-fill P f j _ a
+typed-fill P b-Float   v       f j a = write-fill P f j _ a
+typed-fill P (b-* ba bb) (x , y) f j a = prod-fill P ba bb x y f j a
+typed-fill P (b-+ ba bb) (inj₁ x) f j a = sum-fill P ba x _ 0 f j (m≤m⊔n _ _) a
+typed-fill P (b-+ ba bb) (inj₂ y) f j a = sum-fill P bb y _ 1 f j (m≤n⊔m _ _) a
+
+prod-fill P {A} {B} ba bb x y f j a =
+  agree-mono cover (typed-fill (Or P (InW f j (tsize A))) bb y f (tsize A + j) (typed-fill P ba x f j a))
+  where
+    go : ∀ l → InW f j (tsize A) l ⊎ InW f (tsize A + j) (tsize B) l → Or (Or P (InW f j (tsize A))) (InW f (tsize A + j) (tsize B)) l
+    go l (inj₁ r) = inj₁ (inj₂ r)
+    go l (inj₂ r) = inj₂ r
+    cover : ∀ l → Or P (InW f j (tsize A + tsize B)) l → Or (Or P (InW f j (tsize A))) (InW f (tsize A + j) (tsize B)) l
+    cover l (inj₁ p) = inj₁ (inj₁ p)
+    cover l (inj₂ q) = go l (inw-split f j (tsize A) (tsize B) l q)
+
+sum-fill P {C} bc c M k f j le a =
+  agree-mono cover
+    (zeros-fill (Or (Or P (InW f j 1)) (InW f (suc j) t)) z f (suc (t + j))
+      (typed-fill (Or P (InW f j 1)) bc c f (suc j) (write-fill P f j (SV-Tag k) a)))
+  where
+    t = tsize C
+    z = M Data.Nat.∸ t
+    Goal : ValueLocation FS → Set
+    Goal = Or (Or (Or P (InW f j 1)) (InW f (suc j) t)) (InW f (suc (t + j)) z)
+    sz : M ≡ t + z
+    sz = trans (sym (m∸n+n≡m le)) (+-comm z t)
+    pay : ∀ l → InW f (suc j) t l ⊎ InW f (t + suc j) z l → Goal l
+    pay l (inj₁ r) = inj₁ (inj₂ r)
+    pay l (inj₂ r) = inj₂ (subst (λ x → InW f x z l) (+-suc t j) r)
+    rest : ∀ l → InW f j 1 l ⊎ InW f (1 + j) M l → Goal l
+    rest l (inj₁ r) = inj₁ (inj₁ (inj₂ r))
+    rest l (inj₂ r) = pay l (inw-split f (suc j) t z l (subst (λ n → InW f (suc j) n l) sz r))
+    cover : ∀ l → Or P (InW f j (suc M)) l → Goal l
+    cover l (inj₁ p) = inj₁ (inj₁ (inj₁ p))
+    cover l (inj₂ q) = rest l (inw-split f j 1 M l q)
+
+-- ★ a sigop's store of a base answer at a stack slot fills its window alike
+store-fill : ∀ P {B} (b : Base ∅ₖ B) f a (v : ⟦ B ⟧) {s₁ s₂} → Agree P s₁ s₂
+           → Agree (Or P (InW f a (tsize B))) (sigop-store-at {B = B} true (just (AtStack f a)) (just v) s₁)
+                                              (sigop-store-at {B = B} true (just (AtStack f a)) (just v) s₂)
+store-fill P b f a v ag = typed-fill P b v f a ag
+
+------------------------------------------------------------------------
 -- ★★ THE SIGOP STEP IS LOCAL: what `exec-abstract (instr-sigop si)` leaves
 ------------------------------------------------------------------------
 

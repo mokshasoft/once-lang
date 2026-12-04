@@ -239,3 +239,5 @@ import Once.LinCore.EmitFree
 import Once.LinCore.EmitNz
 -- R4 (g) (D560): the buffer — `toSlot`/`toBuf` against `bufIn`, related and agreeing on its window
 import Once.LinCore.EmitBuf
+-- R4 (g) (D562): vop's middle — the arguments, the sigop on both machines, a structured answer's window
+import Once.LinCore.EmitOp
