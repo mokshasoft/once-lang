@@ -27385,3 +27385,14 @@ it as a parameter for `Pc`). `step-leave` (both halt); `AssembleRet.step-ret` (a
 names live across the call in slots, D537 — `length as ≤ B`, and a closure's heap facts: a heap pointer, its code word,
 the cell before it in the block). `ret` with no caller is `main`'s, which ends in `leave` (an obligation of the
 assembly). Next: `StepSim` over these cases and an obligations record.
+
+**D582 (2026-12-04, unattended under keep-going, for review): R4 (g) — the step assembled.** `LinCore.EmitStepSim`
+(`fmt ans bw`, for `LayerSim.vctrl`): `Steps.HypI`/`Hyp` — what each case assumes, one type over the running state
+(`Live`): vop's buffer size and checker facts, a call's buffer, `Cross` and `Callee`, a closure's heap facts, a jump's
+block/arity/buffer, a branch's own label/arms/`0 < B`, a return's arity and the caller's buffer, and `⊥` for `ret`
+with no caller (main never returns: the obligation is that no reachable state is one); `stepIns`/`stepLive` dispatch
+on the code's form to D577–D581's cases (`wrap0`: a straight step has no control step; `wrap1`: a control step one or
+more), `stepStop` (a stopped pair stays: `stepS` of a halted state is itself, no flat step), and `stepRel lc ob`: any
+related state steps, given `LitC` and the obligations `ob : ∀ L → Hyp L`. Checked by the keep-going cone check (131
+modules), not `make certified` (the user, 2026-12-04: gates run before the merge). Next: StepSim's other fields (init
+at the image's start, obs) and the obligations' discharge (layout, R3b's checker, run invariants for closures).

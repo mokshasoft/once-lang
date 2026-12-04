@@ -262,3 +262,5 @@ import Once.LinCore.EmitEnter
 -- Plan 0.159 R4 (g) D580: jmp and brt in the relation (AssembleJmp.step-jmp; EmitBranch.Kept: joint-brt returns any property a straight free run, a pc move and a fault keep; AssembleBrt.step-brt with the frames as that property).
 -- Plan 0.159 R4 (g) D581: leave, ret and the calls in the relation (FunP.fbfr; step-leave, AssembleRet.step-ret, AssembleCall.step-vcall/step-vcallc) — every VCode step related.
 import Once.LinCore.EmitAssemble
+-- Plan 0.159 R4 (g) D582: the step assembled — every related state (Live ⊎ Stop) steps, each case's assumptions one type over the running state (Hyp); stepRel.
+import Once.LinCore.EmitStepSim
