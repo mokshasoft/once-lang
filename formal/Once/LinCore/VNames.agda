@@ -13,7 +13,11 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc)
+open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _≤_)
+import Data.Nat.Properties
+open import Relation.Nullary using (¬_)
+open import Relation.Nullary.Decidable using (dec-true; dec-false)
+import Data.List.Relation.Unary.All.Properties
 open import Data.List using (List; []; _∷_; _++_; length; take; drop)
 open import Data.List.Properties using (take++drop≡id)
 import Data.List.Properties
@@ -28,6 +32,7 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Once.Memory.HeapAddress using (HeapLocation)
 import Data.Nat
+import Data.Bool
 
 module Once.LinCore.VNames
   (fmt : TargetNum) (ans : FFIAnswers)
@@ -40,7 +45,7 @@ open import Once.LinCore.Keys fmt bw using (Univ)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VCode fmt using (module Step)
 open import Once.LinCore.Code fmt bw using (Sh; _∣_; Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; see; tailˢ; seeAt; Cfg; _∥_)
-open import Once.LinCore.VLower fmt bw using (Nm; Nms; _∥ₙ_)
+open import Once.LinCore.VLower fmt bw using (Nm; Nms; _∥ₙ_; freshV)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Membership.Propositional using (_∈_)
@@ -48,7 +53,7 @@ import Data.List.Relation.Unary.All
 open import Data.Unit using (⊤; tt)
 
 module N {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) where
-  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; gets; W)
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; gets; W; set; sets)
 
   ----------------------------------------------------------------------
   -- 1. gets: a monoid homomorphism where it is defined
@@ -104,6 +109,71 @@ module N {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) w
   gets-drop e (suc k) (n ∷ ns) g    =
     let (w , ws′ , ew , en , gr) = gets-∷ e n ns g
     in trans (gets-drop e k ns gr) (cong (λ z → just (drop (suc k) z)) (sym ew))
+
+  ----------------------------------------------------------------------
+  -- 1b. ★ FRESH NAMES DISTURB NO OTHER: names below the counter keep their
+  -- words while fresh ones (at or above it) are bound
+  ----------------------------------------------------------------------
+
+  Below : ℕ → Nm → Set
+  Below c ns = All (λ n → n < c) ns
+
+  -- the same words where each name agrees
+  gets-cong : ∀ e e′ ns → All (λ n → e′ n ≡ e n) ns → gets e′ ns ≡ gets e ns
+  gets-cong e e′ []       []       = refl
+  gets-cong e e′ (n ∷ ns) (p ∷ ps) =
+    cong₂ (λ x y → maybe′ (λ w → maybe′ (λ ws → just (w ∷ ws)) nothing y) nothing x) p (gets-cong e e′ ns ps)
+
+  set-miss : ∀ e d w m → ¬ m ≡ d → set e d w m ≡ e m
+  set-miss e d w m ne = cong (λ b → Data.Bool.if b then just w else e m) (dec-false (m Data.Nat.≟ d) ne)
+
+  set-hit : ∀ e d w → set e d w d ≡ just w
+  set-hit e d w = cong (λ b → Data.Bool.if b then just w else e d) (dec-true (d Data.Nat.≟ d) refl)
+
+  sets-miss : ∀ e ds ws m → All (λ d → ¬ m ≡ d) ds → sets e ds ws m ≡ e m
+  sets-miss e []       ws       m _          = refl
+  sets-miss e (d ∷ ds) []       m _          = refl
+  sets-miss e (d ∷ ds) (w ∷ ws) m (ne ∷ nes) = trans (sets-miss (set e d w) ds ws m nes) (set-miss e d w m ne)
+
+  private
+    lt-ne : ∀ {m c d} → m < c → c ≤ d → ¬ m ≡ d
+    lt-ne mc cd = Data.Nat.Properties.<⇒≢ (Data.Nat.Properties.<-≤-trans mc cd)
+
+  -- ★ names below `c` read the same after binding names at or above it
+  gets-sets-below : ∀ e c ds ws ns → Below c ns → All (c ≤_) ds → gets (sets e ds ws) ns ≡ gets e ns
+  gets-sets-below e c ds ws ns bl ge =
+    gets-cong e (sets e ds ws) ns
+      (Data.List.Relation.Unary.All.map (λ {m} mc → sets-miss e ds ws m (Data.List.Relation.Unary.All.map (lt-ne mc) ge)) bl)
+
+  -- fresh names: from the counter up, the counter past them
+  freshV-ge : ∀ n c → All (c ≤_) (proj₁ (freshV n c))
+  freshV-ge zero    c = []
+  freshV-ge (suc n) c =
+    Data.Nat.Properties.≤-refl ∷ Data.List.Relation.Unary.All.map (λ p → Data.Nat.Properties.≤-trans (Data.Nat.Properties.n≤1+n c) p) (freshV-ge n (suc c))
+
+  freshV-end : ∀ n c → proj₂ (freshV n c) ≡ n + c
+  freshV-end zero    c = refl
+  freshV-end (suc n) c = trans (freshV-end n (suc c)) (Data.Nat.Properties.+-suc n c)
+
+  freshV-below : ∀ n c → Below (proj₂ (freshV n c)) (proj₁ (freshV n c))
+  freshV-below zero    c = []
+  freshV-below (suc n) c =
+    subst (c <_) (sym (freshV-end n (suc c))) (Data.Nat.Properties.≤-trans (Data.Nat.Properties.n<1+n c) (Data.Nat.Properties.m≤n+m (suc c) n))
+    ∷ freshV-below n (suc c)
+
+  freshV-len : ∀ n c → length (proj₁ (freshV n c)) ≡ n
+  freshV-len zero    c = refl
+  freshV-len (suc n) c = cong suc (freshV-len n (suc c))
+
+  -- ★ fresh names bound to words read them back
+  gets-sets-fresh : ∀ e n c ws → length ws ≡ n → gets (sets e (proj₁ (freshV n c)) ws) (proj₁ (freshV n c)) ≡ just ws
+  gets-sets-fresh e zero    c []       refl = refl
+  gets-sets-fresh e (suc n) c (w ∷ ws) eq =
+    gets-∷⁺ _ c (proj₁ (freshV n (suc c)))
+      (trans (sets-miss (set e c w) (proj₁ (freshV n (suc c))) ws c
+               (Data.List.Relation.Unary.All.map (λ p → Data.Nat.Properties.<⇒≢ p) (freshV-ge n (suc c))))
+             (set-hit e c w))
+      (gets-sets-fresh (set e c w) n (suc c) ws (Data.Nat.Properties.suc-injective eq))
 
 ------------------------------------------------------------------------
 -- 2. ★ A VALUE AT NAMES; a pair's parts at its names' prefix and suffix
@@ -188,3 +258,35 @@ module V {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → S
              → ValN rd e (Data.List.Relation.Unary.All.lookup ns q) (seeAt q es)
   envN-seeAt (n ∷ ns) (here refl) es p = envN-see n ns es p
   envN-seeAt (n ∷ ns) (there q)   es p = envN-seeAt ns q (tailˢ es) (envN-tail n ns es p)
+
+  ----------------------------------------------------------------------
+  -- 3. ★ A CONFIGURATION'S NAMES BELOW THE COUNTER keep their words while
+  -- fresh names are bound
+  ----------------------------------------------------------------------
+
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (sets)
+
+  BelowA : ℕ → ∀ {Ts : List LTy} → All (λ _ → Nm) Ts → Set
+  BelowA c []       = ⊤
+  BelowA c (n ∷ ns) = Below c n × BelowA c ns
+
+  BelowN : ℕ → ∀ {sh} → Nms sh → Set
+  BelowN c (en ∥ₙ on) = BelowA c en × BelowA c on
+
+  valN-sets : ∀ {rd e A} {v : MV A} c ds ws ns → Below c ns → All (c ≤_) ds → ValN rd e ns v → ValN rd (sets e ds ws) ns v
+  valN-sets {e = e} c ds ws ns bl ge (w , g , p) = w , trans (gets-sets-below e c ds ws ns bl ge) g , p
+
+  envN-sets : ∀ {rd e Es} c ds ws (ns : All (λ _ → Nm) Es) (es : Slots Es) → BelowA c ns → All (c ≤_) ds
+            → EnvN rd e ns es → EnvN rd (sets e ds ws) ns es
+  envN-sets c ds ws []       []ᵉ         _        ge _       = tt
+  envN-sets c ds ws (n ∷ ns) (vw v es)   (b , bs) ge (p , q) = valN-sets c ds ws n b ge p , envN-sets c ds ws ns es bs ge q
+  envN-sets c ds ws (n ∷ ns) (ln v x es) (b , bs) ge (p , q) = valN-sets c ds ws n b ge p , envN-sets c ds ws ns es bs ge q
+
+  stkN-sets : ∀ {rd e S} c ds ws (ns : All (λ _ → Nm) S) (os : Stk S) → BelowA c ns → All (c ≤_) ds
+            → StkN rd e ns os → StkN rd (sets e ds ws) ns os
+  stkN-sets c ds ws []       []ˢ       _        ge _       = tt
+  stkN-sets c ds ws (n ∷ ns) (v ∷ˢ os) (b , bs) ge (p , q) = valN-sets c ds ws n b ge p , stkN-sets c ds ws ns os bs ge q
+
+  cfgN-sets : ∀ {rd e sh} c ds ws (nm : Nms sh) (m : Cfg sh) → BelowN c nm → All (c ≤_) ds
+            → CfgN rd e nm m → CfgN rd (sets e ds ws) nm m
+  cfgN-sets c ds ws (en ∥ₙ on) (es ∥ os) (be , bo) ge (p , q) = envN-sets c ds ws en es be ge p , stkN-sets c ds ws on os bo ge q
