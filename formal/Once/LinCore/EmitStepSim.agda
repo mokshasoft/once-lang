@@ -94,12 +94,12 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   HypI P (vop s as rs)      c e m fs = CVS.ArgOK P (Sig.sA s) (kind (SigOpInfo.baseA (Sig.info s))) as
                                      × CVS.AnsOK P (Sig.sB s) (kind (SigOpInfo.conB (Sig.info s))) (length as) rs
                                      × (∀ {ws} → gets e as ≡ just ws → CVS.AnsEx P s ws m)
-  HypI P (vcall fn as rs)   c e m fs = Cross P c rs × (∀ {ws} → gets e as ≡ just ws → CC.Callee P (e-fn fn) ws)
+  HypI P (vcall fn as rs)   c e m fs = ∀ {ws} → gets e as ≡ just ws → CC.Callee P (e-fn fn) ws
   HypI P (vcallc x w as rs) c e m fs =
     Σ _ λ hl → Σ _ λ ℓ → e x ≡ just (SV-Ptr (AtDynamic hl)) × 1 ≤ w
     × LocState.heapMem (FlatState.floc fs) (offsetHL hl w) ≡ just (SV-Code ℓ)
     × ExecFinal.in-block? {FS} (AllocState.block-size (FlatState.falloc fs)) (AtDynamic (offsetHL hl (w Data.Nat.∸ 1))) ≡ true
-    × Cross P c rs × (∀ {ws} → gets e as ≡ just ws → CC.Callee P (e-thunk ℓ) ws)
+    × (∀ {ws} → gets e as ≡ just ws → CC.Callee P (e-thunk ℓ) ws)
   {-# CATCHALL #-}
   HypI P i                  c e m fs = ⊤
 
@@ -221,8 +221,9 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
     stepIns (vnz d s)     L _ = let r = step-vnz lc L in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
     stepIns (vst p j s)   L _ = let r = step-vst lc L in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
     stepIns (vop s as rs) L (aok , nok , ex) = let r = step-vop L (insB L) aok nok ex in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
-    stepIns (vcall fn as rs) L (xc , ce) = wrap1 L refl (step-vcall L (callB L as rs refl) xc ce)
-    stepIns (vcallc x w as rs) L (hl , ℓ , ex , w1 , cw , ib , xc , ce) = wrap1 L refl (step-vcallc L ex w1 cw ib (callB L as rs refl) xc ce)
+    stepIns (vcall fn as rs) L ce = wrap1 L refl (step-vcall L (callB L as rs refl) (FunP.crossC (Live.P L) (proj₂ (Live.place L))) ce)
+    stepIns (vcallc x w as rs) L (hl , ℓ , ex , w1 , cw , ib , ce) =
+      wrap1 L refl (step-vcallc L ex w1 cw ib (callB L as rs refl) (FunP.crossCc (Live.P L) (proj₂ (Live.place L))) ce)
 
     -- ★ a running state's step, its case's assumptions given
     stepLive : ∀ {σ fs} (L : Live σ fs) → Hyp L → Out σ fs
@@ -399,4 +400,5 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
       ; fbfr = refl ; fn = f ; fnbuf = Data.Nat.Properties.≤-refl
       ; blk = blockAtOf f ok h ; tgts = OfValid.targetsOK f ok
       ; labU = λ j → subst (λ im → Once.LinCore.LabelCount.cnt {FS} (Once.LinCore.VEmit.labOf fmt (VFun.name f) j) im Data.Nat.≤ 1) (sym img)
-                       (Once.LinCore.EmitImage.ImageCnt.imageCnt fmt {FS} ldConst k lit-nl fr mainF VP (VFun.name f) j nu) }
+                       (Once.LinCore.EmitImage.ImageCnt.imageCnt fmt {FS} ldConst k lit-nl fr mainF VP (VFun.name f) j nu)
+      ; crossC = OfValid.cross-call f ok ; crossCc = OfValid.cross-callc f ok }

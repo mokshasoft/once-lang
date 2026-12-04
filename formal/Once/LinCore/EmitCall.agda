@@ -46,7 +46,7 @@ import Once.LinCore.VEmit
 import Once.LinCore.EmitJump
 import Once.LinCore.VCheckSound
 import Once.LinCore.LabelCount
-open import Once.LinCore.VCode fmt using (module Step; module Machine; VFun; module VFun; VBlock; VCode)
+open import Once.LinCore.VCode fmt using (module Step; module Machine; VFun; module VFun; VBlock; VCode; _⨾_; vcall; vcallc)
 open import Once.LinCore.VPlaced fmt using (Pos)
 open import Once.LinCore.VCheck fmt using (apart; module Defd)
 open import Once.LinCore.VAlloc fmt using (memN; minusN; unionN; module Walk)
@@ -89,6 +89,9 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       tgts     : Once.LinCore.VCheckSound.targetsF fmt fn ≡ true
       -- (D602) each of its labels once at most in the image (where the branch's scan lands)
       labU     : ∀ j → Once.LinCore.LabelCount.cnt {FS} (Once.LinCore.VEmit.labOf fmt owner j) image ≤ 1
+      -- (D603) at each of its calls, the names live across in slots (the checker's cross colours)
+      crossC   : ∀ {g as rs c} → Pos fn (vcall g as rs ⨾ c) → ∀ n → memN n (minusN (proj₁ (Walk.walk LI Pm c)) rs) ≡ true → (col n <ᵇ k) ≡ false
+      crossCc  : ∀ {x w as rs c} → Pos fn (vcallc x w as rs ⨾ c) → ∀ n → memN n (minusN (proj₁ (Walk.walk LI Pm c)) rs) ≡ true → (col n <ᵇ k) ≡ false
 
   -- ★ a suspended caller, at a saved frame `f` (its reservation `sl`) and a return address `rpc`
   record SavedAt (P : FunP) (sp : Susp) (f : Frame) (sl rpc : ℕ) (fs : FlatState) : Set where

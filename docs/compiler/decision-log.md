@@ -27551,3 +27551,9 @@ function's labels (JointCall takes it); `ImageFacts` takes `NamesU` and `funP` f
 the stub's position read off `Run.at`, `cnt-find`. **Hyp's `brt` case is now `⊤`.** **For review:** `NamesU`
 is a program obligation (the front end's names are unique; R5's pipeline checks it with `validF`). Keep-going
 checked (136 modules).
+
+**D603 (2026-12-04, unattended under keep-going): the calls' cross facts carried.** `FunP.crossC`/`crossCc`: at
+each `vcall`/`vcallc` placed in the function, the names live across it are slot-coloured (with the function's own
+`LI`/`Pm`/`col`); `JointCall` takes them; `funP` fills them from `OfValid.cross-call/cross-callc`. `HypI` for both
+calls drops `Cross` — `stepIns` takes it from `FunP` at `Live.place`. Left in the calls' Hyp: the `Callee` (and the
+closure's heap facts). Keep-going checked (136 modules).
