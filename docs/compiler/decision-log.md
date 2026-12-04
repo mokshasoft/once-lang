@@ -27305,3 +27305,18 @@ frames above kept (`chain-keep`). Hypotheses (for review): `gets e as ≡ just w
 `cross` fact, `checkF`), and `Callee`: the function found on both machines (`findFn`, `find-fn`), its reservation
 `fr F ≡ FR′`, its entry's code at the entry (`funC`'s prefix), the arity, and the checker's facts on its entry
 (parameters' colours apart — `Graph.confl`'s `pairs params params` —, `apart` over its entry's edges, `codeD params`).
+
+**D575 (2026-12-04, unattended under keep-going, for review): R4 (g) — `vcallc` in the joint; the call's way in shared.**
+`EmitEnter` restructured: `Callee` is over the callee's entry id (`find-entry`; `e-fn f` for a function's call,
+`e-thunk ℓ` for a closure's), `enter-core` is the callee's side from the call instruction on (any instruction the
+flat machine executes as `do-call-at (just j)`: `c-call-fn` or `instr-call-closure`), with `EnterKeep` (allocator,
+returns, the frames but the callee's, its slot `B′`) and `frames-in` the frames one deeper; `call-tail` the area
+(`callArea`), the call and the caller suspended, from any state `fs₀` whose stack, allocator, returns and colours are
+the caller's (a closure's setup changes only registers). `joint-call` is `call-tail` at the call; `joint-callc`: the
+VCode `vcallc` (`use e x`, `load-at w` through the closure, `codeEntry`, `findFn (e-thunk ℓ)`) against `get Input1 x`,
+`addr-at (w ∸ 1)`, `mov-to-input`, `instr-save-closure-reg` (`fclosure`), then `call-tail` with
+`instr-call-closure` (`do-call` reads the code word at `sucHL` of `fclosure`: the same heap word as the VCode load's,
+`suc-off`). Hypotheses beyond `joint-call`'s (for review): the closure's word a heap pointer (`e x ≡ just (SV-Ptr
+(AtDynamic hl))`), `1 ≤ w`, the code word at word `w` (`SV-Code ℓ`), and the code word's address inside the closure's
+block (`in-block?`: the flat `addr-at` checks it, the VCode load does not — a block-size fact R2b/StepSim discharges or
+the VCode machine's load-at should check alike).
