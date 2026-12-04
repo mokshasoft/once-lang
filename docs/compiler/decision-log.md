@@ -27452,3 +27452,10 @@ For review (next step's design): the proof needs the check for the colouring EMI
 parameters unique (`Uniq`, not checked today); `allocV` falls back unchecked. Plan: a validation `validF` over the
 emitted layout as the obligation (CompCert-style: R5's pipeline refuses a program it fails; the suite passes it),
 `allocV` unchanged. Keep-going checked (62 modules).
+
+**D589 (2026-12-04, unattended under keep-going): R3b — a block's facts.** `VCheckSound.Sound`: for block `l` of the
+function (`blockAt′ bs l ≡ just b`), `apartB` (its body's conflicts apart, from `blkG`'s part of the conflicts),
+`headB` (its parameters coloured apart from its head's live names: `EmitJump.Head`), `subB` (what its body needs live
+is live at its head: the liveness a checked fixpoint, `fixB`) and `defdB` (its names defined before use: `blocksD`) —
+`BlockAt`'s checker fields but `uniq` (parameters unique: not checked today; D588's `validF`). By offset induction
+over `blkG`/`fixB`/`blocksD`. Keep-going checked (62 modules).

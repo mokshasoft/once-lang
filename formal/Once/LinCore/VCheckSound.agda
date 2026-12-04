@@ -14,7 +14,8 @@ open import Once.Spec.Numerics using (TargetNum)
 
 module Once.LinCore.VCheckSound (fmt : TargetNum) where
 
-open import Data.Nat using (ℕ; zero; suc; _≡ᵇ_; _<ᵇ_; _≤ᵇ_)
+open import Data.Nat using (ℕ; zero; suc; _+_; _≡ᵇ_; _<ᵇ_; _≤ᵇ_)
+open import Data.Maybe using (Maybe; just; nothing)
 import Data.Nat.Properties
 open import Data.Bool using (Bool; true; false; not; _∧_; _∨_; if_then_else_; T)
 open import Data.Bool.ListAction using (all)
@@ -26,9 +27,9 @@ open import Data.Empty using (⊥)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; subst)
 open import Once.LinCore.VCode fmt using (VFun; module VFun; VBlock; module VBlock; VCode; _⨾_;
   vmov; vld; vst; vaddr; valloc; vfree; vlit; vtag; vcode; vop; vnz; vcall; vcallc)
-open import Once.LinCore.VAlloc fmt using (memN; unionN; minusN; Edges; pairs; module Walk; lookupL; paramsOf; livesF;
+open import Once.LinCore.VAlloc fmt using (memN; unionN; minusN; Edges; pairs; module Walk; lookupL; paramsOf; livesF; blkG;
   graphOf; module Graph)
-open import Once.LinCore.VCheck fmt using (apart; checkF; definedF; fixB; module Defd)
+open import Once.LinCore.VCheck fmt using (apart; checkF; definedF; fixB; subN; module Defd)
 open import Once.LinCore.EmitNames fmt using (mem-unionʳ; mem-unionˡ)
 open import Once.LinCore.VPlaced fmt using (Suffix; here; there; BlockIn; bhere; bthere; Pos)
 
@@ -219,3 +220,68 @@ module Sound (k : ℕ) (f : VFun ℕ) (col : ℕ → ℕ) (m : ℕ) (ok : checkF
   cross-callc : ∀ {x w as rs c} → Pos f (vcallc x w as rs ⨾ c)
               → ∀ n → memN n (minusN (proj₁ (walk c)) rs) ≡ true → (col n <ᵇ k) ≡ false
   cross-callc {x} {w} {as} {rs} {c} p n q = slot n (in-graph n p (mem-unionˡ n (minusN (proj₁ (walk c)) rs) (cross c) q))
+
+  ----------------------------------------------------------------------
+  -- ★ (D589) a block's facts: block `l` of the function, `b`
+  ----------------------------------------------------------------------
+
+  private
+    blockAt′ : List (VBlock ℕ) → ℕ → Maybe (VBlock ℕ)
+    blockAt′ []       l       = nothing
+    blockAt′ (b ∷ bs) zero    = just b
+    blockAt′ (b ∷ bs) (suc l) = blockAt′ bs l
+
+    off : ∀ l l₀ → suc l + l₀ ≡ l + suc l₀
+    off l l₀ = sym (Data.Nat.Properties.+-suc l l₀)
+
+    -- the blocks' conflicts at offset `l₀`: block `l`'s head pairs and body's
+    blk-apart : ∀ l₀ bs′ l {b} → blockAt′ bs′ l ≡ just b → apart col (proj₁ (blkG LI Pm l₀ bs′)) ≡ true
+              → apart col (pairs (VBlock.params b) (LI (l + l₀))) ≡ true × apart col (proj₂ (walk (VBlock.body b))) ≡ true
+    blk-apart l₀ (b′ ∷ bs′) zero    refl a =
+      let s₁ = all-++ ap (pairs (VBlock.params b′) (LI l₀)) a
+          s₂ = all-++ ap (proj₂ (walk (VBlock.body b′))) (proj₂ s₁)
+      in proj₁ s₁ , proj₁ s₂
+    blk-apart l₀ (b′ ∷ bs′) (suc l) {b} e a =
+      let s₁ = all-++ ap (pairs (VBlock.params b′) (LI l₀)) a
+          s₂ = all-++ ap (proj₂ (walk (VBlock.body b′))) (proj₂ s₁)
+          r  = blk-apart (suc l₀) bs′ l e (proj₂ s₂)
+      in subst (λ j → apart col (pairs (VBlock.params b) (LI j)) ≡ true) (sym (off l l₀)) (proj₁ r) , proj₂ r
+
+    blk-fix : ∀ l₀ bs′ l {b} → blockAt′ bs′ l ≡ just b → fixB LI Pm l₀ bs′ ≡ true
+            → subN (proj₁ (walk (VBlock.body b))) (LI (l + l₀)) ≡ true
+    blk-fix l₀ (b′ ∷ bs′) zero    refl q = ∧-l q
+    blk-fix l₀ (b′ ∷ bs′) (suc l) {b} e q =
+      subst (λ j → subN (proj₁ (walk (VBlock.body b))) (LI j) ≡ true) (sym (off l l₀)) (blk-fix (suc l₀) bs′ l e (∧-r {subN (proj₁ (walk (VBlock.body b′))) (LI l₀)} q))
+
+    blk-def : ∀ l₀ bs′ l {b} → blockAt′ bs′ l ≡ just b → Defd.blocksD LI Pm l₀ bs′ ≡ true
+            → Defd.codeD LI Pm (unionN (VBlock.params b) (LI (l + l₀))) (VBlock.body b) ≡ true
+    blk-def l₀ (b′ ∷ bs′) zero    refl q = ∧-l q
+    blk-def l₀ (b′ ∷ bs′) (suc l) {b} e q =
+      subst (λ j → Defd.codeD LI Pm (unionN (VBlock.params b) (LI j)) (VBlock.body b) ≡ true) (sym (off l l₀))
+        (blk-def (suc l₀) bs′ l e (∧-r {Defd.codeD LI Pm (unionN (VBlock.params b′) (LI l₀)) (VBlock.body b′)} q))
+
+    +0 : ∀ l → l + 0 ≡ l
+    +0 l = Data.Nat.Properties.+-identityʳ l
+
+    blkA : ∀ {l b} → blockAt′ bs l ≡ just b
+         → apart col (pairs (VBlock.params b) (LI l)) ≡ true × apart col (proj₂ (walk (VBlock.body b))) ≡ true
+    blkA {l} {b} e =
+      let r = blk-apart 0 bs l e (proj₂ c₃)
+      in subst (λ j → apart col (pairs (VBlock.params b) (LI j)) ≡ true) (+0 l) (proj₁ r) , proj₂ r
+
+  -- ★ its body's conflicts apart
+  apartB : ∀ {l b} → blockAt′ bs l ≡ just b → apart col (proj₂ (walk (VBlock.body b))) ≡ true
+  apartB e = proj₂ (blkA e)
+
+  -- ★ its parameters coloured apart from what is live at its head
+  headB : ∀ {l b} → blockAt′ bs l ≡ just b
+        → ∀ p n → memN p (VBlock.params b) ≡ true → memN n (LI l) ≡ true → p ≢ n → col p ≢ col n
+  headB {l} {b} e p n mp mn ne = pairs-apart col (VBlock.params b) (LI l) p n (proj₁ (blkA e)) mp mn (neb ne)
+
+  -- ★ what its body needs live, live at its head (the liveness a fixpoint)
+  subB : ∀ {l b} → blockAt′ bs l ≡ just b → ∀ n → memN n (proj₁ (walk (VBlock.body b))) ≡ true → memN n (LI l) ≡ true
+  subB {l} {b} e n q = all-mem (λ x → memN x (LI l)) (proj₁ (walk (VBlock.body b))) n (subst (λ j → subN (proj₁ (walk (VBlock.body b))) (LI j) ≡ true) (+0 l) (blk-fix 0 bs l e fix-ok)) q
+
+  -- ★ its names defined before use, its parameters and its head's live names defined
+  defdB : ∀ {l b} → blockAt′ bs l ≡ just b → Defd.codeD LI Pm (unionN (VBlock.params b) (LI l)) (VBlock.body b) ≡ true
+  defdB {l} {b} e = subst (λ j → Defd.codeD LI Pm (unionN (VBlock.params b) (LI j)) (VBlock.body b) ≡ true) (+0 l) (blk-def 0 bs l e (∧-r {Defd.codeD LI Pm ps (VFun.entry f)} def-ok))
