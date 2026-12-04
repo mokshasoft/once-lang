@@ -27236,3 +27236,16 @@ its `p-at` store's pointer, or a sigop's `Output`, is into `f` or off the stack 
 `EmitJoint.Keeps.k-cur`); `Free`/`free-run` (pointer-free forms need nothing). On the way: `typed-other` (a value
 written in place, every `Type`), `sigop-other`. The pointer facts are the NS extension point's (D551): a name's
 pointer is off the stack today, into the current frame once stack aggregates exist — `Ok` admits both.
+
+**D570 (2026-12-04, unattended under keep-going): R4 (g) — a body's straight steps keep its saved slot, the saved
+frames and the return stack.**
+A callee keeps its caller's buffer address in its own slot `B` (`store-at-slot B` at `funC`'s entry, read back by
+`restore-input B` at its return), so a body's straight code must keep that slot as well as the other frames:
+`EmitFrames.SlotKept`/`OkB` (a `p-slot` store at a slot other than `b`; a `p-at` store's cell, and a sigop's answer
+region — `Away`, the cells `[a, a + n)` with `b` outside them, `Out` — away from `b` in the current frame),
+`exec-slot`/`step-slot`/`OkBRun`/`runS-slot`/`FreeB`/`freeB-run`, over `slot-write`/`zeros-slot`/`typed-slot`
+(a value written in place: tag, payload, the sum's zero padding — `pad`) and `sigop-slot`; the loads keep the whole
+stack (`load-same`). And `exec-saved`/`step-saved`/`runS-saved`, `step-fret`/`runS-fret`: no straight step moves
+`saved-frames` or `fret`. The emission's side of `OkB` is the buffer's layout: every buffer word, a sigop's answer
+included, below `B` (`VEmit.bufOf` is `1 ⊔` the largest need — D564's `Ready.place` bound `≤ suc B` is the frame's
+fit, the tighter `≤ B` the layout's).
