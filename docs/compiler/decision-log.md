@@ -27583,3 +27583,12 @@ the caller's own `rok` (`call-tail`/`joint-call(c)` take it) and the callee's co
 now indexed by the call's results `rs` (`calleeOf` gets it from `callT`); a return pops to `Top.rok`. **Hyp's
 `ret` cases are `⊤`:** with a caller, the arity from `ret-at`; with none, `ret-at nothing` is `⊥` — main never
 returns because its check is `retF nothing` (init's obligation). Keep-going checked (136 modules).
+
+**D607 (2026-12-04, unattended under keep-going; for review): the residue.** `ImageFacts.HypR` — what is still
+assumed: a `vop`'s `ArgOK/AnsOK/AnsEx` (R2b's checker facts) and a `vcallc`'s closure facts (the heap's closure
+pointer and code word, its callee); `hypOf` proves `Hyp` from it (the direct call by `hypCall`, every other case
+`⊤`), `stepSimP` the step simulation over the program with only `HypR` assumed. **For review — a flaw to fix:**
+`stepRel`'s obligation is quantified over EVERY `Live` state (`∀ L → Hyp L`), reachable or not; for the static
+residue (`vop`'s facts, from the function's code) that is right, but the closure's heap facts are dynamic and
+cannot hold of every state — they must become part of the relation (an invariant over the heap's closures, the
+R2b typing side), like `RetOK` became. Keep-going checked (136 modules).

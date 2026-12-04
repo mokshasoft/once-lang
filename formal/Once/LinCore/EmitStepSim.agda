@@ -484,3 +484,47 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
       let t = FunP.callT (Live.P L) (proj₂ (Live.place L))
       in calleeOf (Live.P L) g {as} (proj₁ (proj₂ t)) (proj₁ (proj₂ (proj₂ t)))
            (Once.LinCore.EmitOp.OpStep.gets-len fmt {FS} ldConst k 0 (e-fn g) 0 (λ _ → 0) e as q) (proj₂ (proj₂ (proj₂ t)))
+
+    ----------------------------------------------------------------------
+    -- ★★ (D607) WHAT IS LEFT TO ASSUME, from the program: a sigop's argument/answer facts, a closure call's
+    -- (the heap's closure, its callee); every other case of `Hyp` proved
+    ----------------------------------------------------------------------
+
+    HypRI : FunP → VIns ℕ → VCode ℕ → Env → Mem → FlatState → Set
+    HypRI P (vcall g as rs) c e m fs = ⊤
+    {-# CATCHALL #-}
+    HypRI P i               c e m fs = HypI P i c e m fs
+
+    HypR : ∀ {σ fs} → Live σ fs → Set
+    HypR {vstate frm bl (i ⨾ c) e m st} {fs} L = HypRI (Live.P L) i c e m fs
+    HypR {vstate frm bl (jmp l as) e m st} L          = ⊤
+    HypR {vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st} L = ⊤
+    HypR {vstate frm bl (ret xs) e m st} L            = ⊤
+    HypR {vstate frm bl leave e m st} L               = ⊤
+
+    hypOf : ∀ {σ fs} (L : Live σ fs) → HypR L → Hyp L
+    hypOf {vstate frm bl (vcall g as rs ⨾ c) e m st} L _ = hypCall L
+    hypOf {vstate frm bl (vmov d s ⨾ c) e m st} L h = h
+    hypOf {vstate frm bl (vld d p j ⨾ c) e m st} L h = h
+    hypOf {vstate frm bl (vaddr d p j ⨾ c) e m st} L h = h
+    hypOf {vstate frm bl (valloc d j ⨾ c) e m st} L h = h
+    hypOf {vstate frm bl (vfree p j ⨾ c) e m st} L h = h
+    hypOf {vstate frm bl (vlit d v ⨾ c) e m st} L h = h
+    hypOf {vstate frm bl (vtag d t ⨾ c) e m st} L h = h
+    hypOf {vstate frm bl (vcode d ℓ ⨾ c) e m st} L h = h
+    hypOf {vstate frm bl (vnz d s ⨾ c) e m st} L h = h
+    hypOf {vstate frm bl (vst p j s ⨾ c) e m st} L h = h
+    hypOf {vstate frm bl (vop s as rs ⨾ c) e m st} L h = h
+    hypOf {vstate frm bl (vcallc x w as rs ⨾ c) e m st} L h = h
+    hypOf {vstate frm bl (jmp l as) e m st} L h          = tt
+    hypOf {vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st} L h = tt
+    hypOf {vstate frm bl (ret xs) e m []} L h            = tt
+    hypOf {vstate frm bl (ret xs) e m (sp ∷ st)} L h     = tt
+    hypOf {vstate frm bl leave e m st} L h               = tt
+
+    -- ★★ the step simulation over the program, only the residue assumed
+    stepSimP : ∀ {v₀ fs₀ fs₁} → (∀ {σ fs} (L : Live σ fs) → HypR L)
+             → ending (FlatState.floc fs₀) ≡ (false , false) → LocState.ev-log (FlatState.floc fs₀) ≡ []
+             → FlatSteps image 1 fs₀ fs₁ → Rel v₀ fs₁
+             → StepSim {FS} ldConst fr VP v₀ image fs₀
+    stepSimP ob = stepSim lc (λ L → hypOf L (ob L))
