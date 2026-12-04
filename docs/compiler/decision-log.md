@@ -27592,3 +27592,12 @@ pointer and code word, its callee); `hypOf` proves `Hyp` from it (the direct cal
 residue (`vop`'s facts, from the function's code) that is right, but the closure's heap facts are dynamic and
 cannot hold of every state — they must become part of the relation (an invariant over the heap's closures, the
 R2b typing side), like `RetOK` became. Keep-going checked (136 modules).
+
+**D608 (2026-12-04, unattended under keep-going; for review): a vop's shape checked.** `EmitVop.VopShape`:
+`argOKb`/`ansOKb`/`vopOK` (a vop's arguments and answers as its kinds lay them out; B-free), `vopI`;
+`VCheckSound.allI/allIF/allI-at` (a per-instruction check over a function, at a placed instruction); `VopStep.
+argOK-of`/`ansOK-of` (the check sound; `AnsOK`'s buffer bounds from `bufI (vop) = length as + length rs ≤ B`).
+`FunP.vopT` carries `allIF vopI fn` (JointCall takes it), `pv` asks it of every function, `funP` takes it. `HypI`'s
+`vop` keeps only `AnsEx` — the sigop's answer exists from its typed arguments in memory: dynamic, so like the
+closure facts it must become an invariant of the relation (R2b's typing), not a `∀ Live` obligation (D607's flaw).
+Keep-going checked (136 modules).

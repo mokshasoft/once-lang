@@ -28,6 +28,7 @@ open import Data.List.Relation.Unary.All.Properties using (++⁺)
 import Data.Nat
 import Data.Nat.Properties
 import Data.Maybe
+import Data.Bool
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.CCC.Label using (EntryId)
@@ -64,6 +65,34 @@ open FlatMachine {FS} using (FlatState; module FlatState)
 open FlatState using (floc; falloc; fpc)
 open AbstractExec {FS} using (tsize; sigop-answer)
 
+-- ★ (D608) a vop's shape, checked: its arguments and answers as its kinds lay them out (no layout here — the
+-- function's record carries the check, the buffer's bounds come from its size)
+module VopShape (ldConst : ∀ {b} → Lit b → AbstractInstr) where
+  module V = Step {FS} {ℕ} Data.Nat._≟_ ldConst
+
+  argOKb : ST.Ty 0 → V.Kind → List ℕ → Bool
+  argOKb At V.k-reg  []      = false
+  argOKb At V.k-reg  (_ ∷ _) = true
+  argOKb At V.k-mem  as      = tsize At Data.Nat.≤ᵇ length as
+  argOKb At V.k-none as      = tsize At Data.Nat.≤ᵇ length as
+
+  ansOKb : ST.Ty 0 → V.Kind → List ℕ → Bool
+  ansOKb Bt V.k-reg  []          = false
+  ansOKb Bt V.k-reg  (_ ∷ [])    = true
+  ansOKb Bt V.k-reg  (_ ∷ _ ∷ _) = false
+  ansOKb Bt V.k-none []          = true
+  ansOKb Bt V.k-none (_ ∷ _)     = false
+  ansOKb Bt V.k-mem  rs          = length rs Data.Nat.≡ᵇ tsize Bt
+
+  vopOK : Sig → List ℕ → List ℕ → Bool
+  vopOK s as rs = argOKb (Sig.sA s) (V.kind (SigOpInfo.baseA (Sig.info s))) as
+                  Data.Bool.∧ ansOKb (Sig.sB s) (V.kind (SigOpInfo.conB (Sig.info s))) rs
+
+  vopI : VIns ℕ → Bool
+  vopI (vop s as rs) = vopOK s as rs
+  {-# CATCHALL #-}
+  vopI i             = true
+
 module VopStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) where
   module V = Step {FS} {ℕ} Data.Nat._≟_ ldConst
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; run; Env; sets; gets; stepI; bufIn; argM; ansM; ansOut; opRun; bufOut; faultM)
@@ -97,6 +126,25 @@ module VopStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (owne
   AnsOK Bt V.k-none a []          = ⊤
   AnsOK Bt V.k-none a (_ ∷ _)     = ⊥
   AnsOK Bt V.k-mem  a rs          = length rs ≡ tsize Bt × tsize Bt + a ≤ suc B × a < suc B
+
+  -- (D608) the shape's check, sound: the buffer's bounds from the vop's size
+  private
+    tb : ∀ {b} → b ≡ true → Data.Bool.T b
+    tb refl = tt
+
+  argOK-of : ∀ At kd (as : List ℕ) → VopShape.argOKb ldConst At kd as ≡ true → ArgOK At kd as
+  argOK-of At V.k-reg  (_ ∷ _) q = tt
+  argOK-of At V.k-mem  as      q = Data.Nat.Properties.≤ᵇ⇒≤ (tsize At) (length as) (tb q)
+  argOK-of At V.k-none as      q = Data.Nat.Properties.≤ᵇ⇒≤ (tsize At) (length as) (tb q)
+
+  ansOK-of : ∀ Bt kd (as rs : List ℕ) → VopShape.ansOKb ldConst Bt kd rs ≡ true → length as + length rs ≤ B → AnsOK Bt kd (length as) rs
+  ansOK-of Bt V.k-reg  as (_ ∷ []) q le = tt
+  ansOK-of Bt V.k-none as []       q le = tt
+  ansOK-of Bt V.k-mem  as rs       q le =
+    let ts = Data.Nat.Properties.≡ᵇ⇒≡ (length rs) (tsize Bt) (tb q)
+    in ts
+       , Data.Nat.Properties.m≤n⇒m≤1+n (subst (_≤ B) (trans (Data.Nat.Properties.+-comm (length as) (length rs)) (cong (_+ length as) ts)) le)
+       , Data.Nat.s≤s (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m+n (length as) (length rs)) le)
 
   ----------------------------------------------------------------------
   -- the VCode machine alone

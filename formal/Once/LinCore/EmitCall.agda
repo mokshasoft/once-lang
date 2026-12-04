@@ -46,6 +46,7 @@ import Once.LinCore.VEmit
 import Once.LinCore.EmitJump
 import Once.LinCore.VCheckSound
 import Once.LinCore.LabelCount
+import Once.LinCore.EmitVop
 open import Once.LinCore.VCode fmt using (module Step; module Machine; VFun; module VFun; VBlock; VCode; _⨾_; vcall; vcallc)
 open import Once.LinCore.VPlaced fmt using (Pos)
 open import Once.LinCore.VCheck fmt using (apart; module Defd)
@@ -95,6 +96,8 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       callT    : ∀ {g as rs c} → Pos fn (vcall g as rs ⨾ c)
                → Σ (VFun ℕ) λ F → Machine.findFn {FS} {ℕ} Data.Nat._≟_ ldConst fr VP (e-fn g) ≡ just F × length as ≡ length (VFun.params F)
                                 × Once.LinCore.VCheckSound.retF fmt (just (length rs)) F ≡ true
+      -- (D608) its vops' shapes checked
+      vopT     : Once.LinCore.VCheckSound.allIF fmt (Once.LinCore.EmitVop.VopShape.vopI fmt {FS} ldConst) fn ≡ true
       crossCc  : ∀ {x w as rs c} → Pos fn (vcallc x w as rs ⨾ c) → ∀ n → memN n (minusN (proj₁ (Walk.walk LI Pm c)) rs) ≡ true → (col n <ᵇ k) ≡ false
 
   -- ★ a suspended caller, at a saved frame `f` (its reservation `sl`) and a return address `rpc`

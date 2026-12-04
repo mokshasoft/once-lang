@@ -881,7 +881,7 @@ module AssembleCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; susp)
   open Calls ldConst fr VP k image using (FunP; module FunP; Frames; RetOK)
   open Once.LinCore.VPlaced.Placed fmt {FS} {ℕ} Data.Nat._≟_ ldConst fr VP using (At)
-  module CC (P : FunP) = JointCall ldConst fr VP k (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) image (FunP.FR P) (FunP.gpfit P) (FunP.slfit P) (FunP.bufit P) (FunP.fbfr P) (FunP.fn P) (FunP.fnbuf P) (FunP.blk P) (FunP.tgts P) (FunP.labU P) (FunP.crossC P) (FunP.callT P) (FunP.crossCc P)
+  module CC (P : FunP) = JointCall ldConst fr VP k (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) image (FunP.FR P) (FunP.gpfit P) (FunP.slfit P) (FunP.bufit P) (FunP.fbfr P) (FunP.fn P) (FunP.fnbuf P) (FunP.blk P) (FunP.tgts P) (FunP.labU P) (FunP.crossC P) (FunP.callT P) (FunP.vopT P) (FunP.crossCc P)
   module CW′ (P : FunP) = Once.LinCore.VAlloc.Walk fmt (FunP.LI P) (FunP.Pm P)
 
   -- the names live across the call, but its results: in slots (R3b's checker, D537)

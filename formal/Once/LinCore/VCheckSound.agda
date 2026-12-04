@@ -448,6 +448,27 @@ call-at VP f {g} {as} {rs} {c} p q = tgt (∧-l {callOK VP g as rs} (at p))
                         , ∧-r {Data.List.length as ≡ᵇ Data.List.length (VFun.params F)} r
         go nothing  e ()
 
+-- ★ (D608) a per-instruction check over a function's code, and at an instruction placed in it
+allI : (VIns ℕ → Bool) → VCode ℕ → Bool
+allI p (i ⨾ c)             = p i ∧ allI p c
+allI p (jmp l as)          = true
+allI p (brt t l₀ a₀ l₁ a₁) = true
+allI p (ret xs)            = true
+allI p leave               = true
+
+allIF : (VIns ℕ → Bool) → VFun ℕ → Bool
+allIF p f = allI p (VFun.entry f) ∧ all (λ b → allI p (VBlock.body b)) (VFun.blocks f)
+
+private
+  allI-suffix : ∀ p {c c₀} → Suffix c c₀ → allI p c₀ ≡ true → allI p c ≡ true
+  allI-suffix p here                q = q
+  allI-suffix p (there {i} {c} s)   q = ∧-r {p i} (allI-suffix p s q)
+
+allI-at : ∀ p f {i c} → Pos f (i ⨾ c) → allIF p f ≡ true → p i ≡ true
+allI-at p f {i} {c} (inj₁ s)            q = ∧-l {p i} (allI-suffix p s (∧-l {allI p (VFun.entry f)} q))
+allI-at p f {i} {c} (inj₂ (b , bi , s)) q =
+  ∧-l {p i} (allI-suffix p s (all-in (λ b → allI p (VBlock.body b)) (VFun.blocks f) bi (∧-r {allI p (VFun.entry f)} q)))
+
 module Valid (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) where
   open Once.LinCore.VEmit.Emit fmt ldConst k using (colOf)
 

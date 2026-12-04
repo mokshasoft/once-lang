@@ -24,6 +24,7 @@ import Once.LinCore.EmitImage
 import Once.LinCore.LabelCount
 import Data.List.Properties
 import Once.LinCore.EmitOp
+import Once.LinCore.EmitVop
 import Once.LinCore.EmitJump
 import Once.LinCore.EmitFlat
 open import Data.Bool using (Bool; true; false; if_then_else_)
@@ -96,9 +97,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   ----------------------------------------------------------------------
 
   HypI : FunP → VIns ℕ → VCode ℕ → Env → Mem → FlatState → Set
-  HypI P (vop s as rs)      c e m fs = CVS.ArgOK P (Sig.sA s) (kind (SigOpInfo.baseA (Sig.info s))) as
-                                     × CVS.AnsOK P (Sig.sB s) (kind (SigOpInfo.conB (Sig.info s))) (length as) rs
-                                     × (∀ {ws} → gets e as ≡ just ws → CVS.AnsEx P s ws m)
+  HypI P (vop s as rs)      c e m fs = ∀ {ws} → gets e as ≡ just ws → CVS.AnsEx P s ws m
   HypI P (vcall fn as rs)   c e m fs = ∀ {ws} → gets e as ≡ just ws → CC.Callee P (e-fn fn) ws rs
   HypI P (vcallc x w as rs) c e m fs =
     Σ _ λ hl → Σ _ λ ℓ → e x ≡ just (SV-Ptr (AtDynamic hl)) × 1 ≤ w
@@ -225,7 +224,17 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
     stepIns (vcode d ℓ)   L _ = syn L (CF.s-code {Live.P L} d ℓ) (λ _ _ ()) refl
     stepIns (vnz d s)     L _ = let r = step-vnz lc L in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
     stepIns (vst p j s)   L _ = let r = step-vst lc L in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
-    stepIns (vop s as rs) L (aok , nok , ex) = let r = step-vop L (insB L) aok nok ex in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
+    stepIns (vop s as rs) L ex =
+      let P   = Live.P L
+          ok  = Once.LinCore.VCheckSound.allI-at fmt (Once.LinCore.EmitVop.VopShape.vopI fmt {FS} ldConst) (FunP.fn P) (proj₂ (Live.place L)) (FunP.vopT P)
+          kA  = kind (SigOpInfo.baseA (Sig.info s))
+          kB  = kind (SigOpInfo.conB (Sig.info s))
+          aok = CVS.argOK-of P (Sig.sA s) kA as
+                  (Once.LinCore.VCheckSound.∧-l fmt {Once.LinCore.EmitVop.VopShape.argOKb fmt {FS} ldConst (Sig.sA s) kA as} ok)
+          nok = CVS.ansOK-of P (Sig.sB s) kB as rs
+                  (Once.LinCore.VCheckSound.∧-r fmt {Once.LinCore.EmitVop.VopShape.argOKb fmt {FS} ldConst (Sig.sA s) kA as} ok) (insB L)
+          r   = step-vop L (insB L) aok nok ex
+      in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
     stepIns (vcall fn as rs) L ce = wrap1 L refl (step-vcall L (callB L as rs refl) (FunP.crossC (Live.P L) (proj₂ (Live.place L))) ce)
     stepIns (vcallc x w as rs) L (hl , ℓ , ex , w1 , cw , ib , ce) =
       wrap1 L refl (step-vcallc L ex w1 cw ib (callB L as rs refl) (FunP.crossCc (Live.P L) (proj₂ (Live.place L))) ce)
@@ -336,7 +345,8 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
                     (nu : Once.LinCore.EmitImage.NamesU fmt {FS} (mainF ∷ VP))
                     (frq : ∀ f → fr f ≡ Once.LinCore.VEmit.Emit.frOf fmt ldConst k f)
                     (pv : All (λ f → Once.LinCore.VCheckSound.Valid.validF fmt ldConst k f ≡ true
-                                     × Once.LinCore.VCheckSound.callsF fmt VP f ≡ true) VP) where
+                                     × Once.LinCore.VCheckSound.callsF fmt VP f ≡ true
+                                     × Once.LinCore.VCheckSound.allIF fmt (Once.LinCore.EmitVop.VopShape.vopI fmt {FS} ldConst) f ≡ true) VP) where
     open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (findFn)
     open Once.LinCore.VCheckSound.Valid fmt ldConst k using (validF; module OfValid)
 
@@ -399,8 +409,9 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
 
     -- ★ the running function's parameters, from its layout (the target's registers no more than its own), its blocks
     -- placed and checked (D598)
-    funP : ∀ f → validF f ≡ true → Home f → Once.LinCore.VCheckSound.callsF fmt VP f ≡ true → FunP
-    funP f ok h cf = record
+    funP : ∀ f → validF f ≡ true → Home f → Once.LinCore.VCheckSound.callsF fmt VP f ≡ true
+         → Once.LinCore.VCheckSound.allIF fmt (Once.LinCore.EmitVop.VopShape.vopI fmt {FS} ldConst) f ≡ true → FunP
+    funP f ok h cf vf = record
       { B = bufOf f ; fb = frOf f ; FR = frOf f ; owner = VFun.name f ; col = colOf f
       ; LI = Once.LinCore.VAlloc.lookupL fmt (Once.LinCore.VAlloc.livesF fmt f) ; Pm = Once.LinCore.VAlloc.paramsOf fmt (VFun.blocks f)
       ; ps = InFun.paramsAt (VFun.name f) (bufOf f) (frOf f) (colOf f) (VFun.blocks f)
@@ -413,7 +424,8 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
                        (Once.LinCore.EmitImage.ImageCnt.imageCnt fmt {FS} ldConst k lit-nl fr mainF VP (VFun.name f) j nu)
       ; crossC = OfValid.cross-call f ok ; crossCc = OfValid.cross-callc f ok
       ; callT = λ p → let r = Once.LinCore.VCheckSound.call-at fmt VP f p cf
-                      in proj₁ r , trans (Once.LinCore.VCheckSound.lookupF-eq fmt {FS} Data.Nat._≟_ ldConst fr VP _) (proj₁ (proj₂ r)) , proj₂ (proj₂ r) }
+                      in proj₁ r , trans (Once.LinCore.VCheckSound.lookupF-eq fmt {FS} Data.Nat._≟_ ldConst fr VP _) (proj₁ (proj₂ r)) , proj₂ (proj₂ r)
+      ; vopT = vf }
 
     ----------------------------------------------------------------------
     -- ★★ (D605) THE CALLEE of a direct call, from the program: found by `findFn`, its code where the call's scan lands
@@ -445,7 +457,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
            , trans (cong (findFn VP) (found-name VP q e)) e )
 
     funOf : ∀ q {F} → findFn VP q ≡ just F → FunP
-    funOf q {F} e = let v = found-all VP q pv e in funP F (proj₁ v) (homeOf q e) (proj₂ v)
+    funOf q {F} e = let v = found-all VP q pv e in funP F (proj₁ v) (homeOf q e) (proj₁ (proj₂ v)) (proj₂ (proj₂ v))
 
 
     -- ★ a direct call's callee: its record, from the program (found, valid, at home; its code where the scan lands)
