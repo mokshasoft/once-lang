@@ -27490,3 +27490,13 @@ counter is `L`) and `blocks-go` (the scan for block `j`'s label from label `l` l
 earlier block's label, apart by index, and its code, whose stubs are at least the counter). Next: the function level
 (main's body and the earlier functions' code hold no label of the running function: other owners). Keep-going
 checked (97 modules).
+
+**D596 (2026-12-04, unattended under keep-going; for review): R4 (g) — the block labels over the image.** `EmitImage.FunLabels`:
+`bodyNL-other`/`funNL-other` (another owner's function holds none of `o`'s labels, by `labOf-apart`), `body-go` (in the
+running function's own body the entry's stubs are numbered past its blocks, so the scan passes them and lands on block
+`t`), `fl-go-++-hit`, `label-go` (over the functions, following `findFn` as `entry-go` does) and `labelAt`: in
+`progC mainF VP`, block `t` of the function `findFn VP o` finds has its label found, its code after it. **For review:**
+`labelAt` assumes `VFun.name mainF ≢ o` — main's name is none of the called functions' (the image puts main's body first,
+so a clash would let main's labels shadow). This becomes a program obligation beside `validF` (D590), discharged by the
+front end's unique names; main's own blocks (the running function is main) get the same lemma over `bm` directly
+(`body-go` at pc 1) — next. Keep-going checked (97 modules).

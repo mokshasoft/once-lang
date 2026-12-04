@@ -388,3 +388,151 @@ module BlockLabels (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ)
        , trans (cong (λ x → fl-label-match x (R ++ blocksC ps (suc l) (proj₂ r) bs) (lab t) pc) ne)
            (trans (fl-go-++-miss R (blocksC ps (suc l) (proj₂ r) bs) (lab t) (suc pc) miss) (proj₁ (proj₂ (proj₂ IH))))
        , proj₂ (proj₂ (proj₂ IH))
+
+  -- the parameters' copy-in: no label
+  paramsNL : ∀ L j ns → All (NL L) (paramsIn j ns)
+  paramsNL L j []       = []
+  paramsNL L j (n ∷ ns) =
+    ++⁺ (Labels.F.into-Q ldConst k ldNL owner B fb col L {NL L} (λ _ _ → nl (λ m ())) (λ _ _ → nl (λ m ())) (λ _ → nl (λ m ()))
+           (λ _ → nl (λ m ())) (nl (λ m ())) (λ v → nl (λ m q → absurd (trans (sym (ldNL v)) q))) n _)
+        (paramsNL L (suc j) ns)
+    where
+      absurd : ∀ {m} → nothing ≡ just m → (m ≡ᵇᴵ L) ≡ false
+      absurd ()
+
+-- a block found: its index below the blocks' count
+blockAt-< : ∀ bs t {b} → Once.LinCore.VAlloc.blockAt fmt bs t ≡ just b → t Data.Nat.< Data.List.length bs
+blockAt-< (b ∷ bs) zero    e = Data.Nat.s≤s Data.Nat.z≤n
+blockAt-< (b ∷ bs) (suc t) e = Data.Nat.s≤s (blockAt-< bs t e)
+
+----------------------------------------------------------------------
+-- ★★ (D596) the block labels over the image: main's body and the earlier functions hold none of the running
+-- function's labels (other owners); in its own code the entry's stubs are past its blocks
+----------------------------------------------------------------------
+
+open import Once.CCC.Label using (≡ᵇᴱ-true; ≡ᵇᴱ-refl)
+
+module FunLabels (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ)
+                 (ldNL : ∀ {b} (v : Lit b) → label-of? (ldConst v) ≡ nothing) (fr : VFun ℕ → ℕ) where
+  open Once.LinCore.VEmit.Emit fmt ldConst k using (funC; funsC; progC; bufOf; frOf; colOf; module InFun)
+  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (findFn)
+  module IF (f : VFun ℕ) = InFun (VFun.name f) (bufOf f) (frOf f) (colOf f)
+  module BL (f : VFun ℕ) = BlockLabels ldConst k ldNL (VFun.name f) (bufOf f) (frOf f) (colOf f)
+  module LB (f : VFun ℕ) (L : LabelId) = Labels ldConst k ldNL (VFun.name f) (bufOf f) (frOf f) (colOf f) L
+
+  private
+    psOf : VFun ℕ → ℕ → List ℕ
+    psOf f = IF.paramsAt f (VFun.blocks f)
+
+  -- ★ a function of another owner: none of `o`'s labels
+  bodyNL-other : ∀ g o t → VFun.name g ≢ o → All (NL (labOf o t)) (IF.bodyC g g)
+  bodyNL-other g o t ne =
+    ++⁺ (LB.codeNL g (labOf o t) (psOf g) (Data.List.length (VFun.blocks g)) (VFun.entry g) (λ m′ _ → ap m′))
+        (BL.blocksNL g (labOf o t) (psOf g) 0 _ (VFun.blocks g) (λ l′ _ → ap l′) (λ m′ _ → ap m′))
+    where
+      ap : ∀ x → (labOf (VFun.name g) x ≡ᵇᴵ labOf o t) ≡ false
+      ap x = labOf-apart (VFun.name g) o x t (inj₁ ne)
+
+  funNL-other : ∀ g o t → VFun.name g ≢ o → All (NL (labOf o t)) (funC g)
+  funNL-other g o t ne =
+    nl (λ m ()) ∷ nl (λ m ()) ∷ nl (λ m ()) ∷ ++⁺ (BL.paramsNL g (labOf o t) 0 (VFun.params g)) (bodyNL-other g o t ne)
+
+  -- ★ the running function's own body: the scan for block `t` lands on it
+  body-go : ∀ {img} f t {b} pc → Once.LinCore.VAlloc.blockAt fmt (VFun.blocks f) t ≡ just b → At img pc (IF.bodyC f f)
+          → Σ ℕ λ pcB → Σ ℕ λ labB → fl-go (IF.bodyC f f) (labOf (VFun.name f) t) pc ≡ just pcB
+              × At img pcB (instr-ctrl (c-label (labOf (VFun.name f) t)) ∷ proj₁ (IF.codeC f (psOf f) labB (VBlock.body b)))
+  body-go {img} f t {b} pc e at =
+    let bs  = VFun.blocks f
+        n   = Data.List.length bs
+        L   = labOf (VFun.name f) t
+        r   = IF.codeC f (psOf f) n (VFun.entry f)
+        E   = proj₁ r
+        tn  = blockAt-< bs t e
+        hm  : ∀ m′ → n ≤ m′ → (labOf (VFun.name f) m′ ≡ᵇᴵ L) ≡ false
+        hm m′ le = labOf-apart (VFun.name f) (VFun.name f) m′ t
+                     (inj₂ (λ q → Data.Nat.Properties.<⇒≢ (Data.Nat.Properties.<-≤-trans tn le) (sym q)))
+        miss = nl-go E pc (LB.codeNL f L (psOf f) n (VFun.entry f) hm)
+        hm′ : ∀ m′ → proj₂ r ≤ m′ → (labOf (VFun.name f) m′ ≡ᵇᴵ L) ≡ false
+        hm′ m′ le = hm m′ (Data.Nat.Properties.≤-trans (LB.code-m f L (psOf f) n (VFun.entry f)) le)
+        at₁ = subst (λ p → At img p (IF.blocksC f (psOf f) 0 (proj₂ r) bs)) (Data.Nat.Properties.+-comm pc (Data.List.length E))
+                    (At-++ʳ img pc E (IF.blocksC f (psOf f) 0 (proj₂ r) bs) at)
+        G   = BL.blocks-go f {img} (psOf f) 0 (proj₂ r) bs t t (Data.List.length E + pc) e refl hm′ at₁
+    in proj₁ G , proj₁ (proj₂ G)
+       , trans (fl-go-++-miss E (IF.blocksC f (psOf f) 0 (proj₂ r) bs) L pc miss) (proj₁ (proj₂ (proj₂ G)))
+       , proj₂ (proj₂ (proj₂ G))
+
+  -- a scan that finds in a prefix finds in the whole
+  fl-go-++-hit : ∀ xs ys L i j → fl-go xs L i ≡ just j → fl-go (xs ++ ys) L i ≡ just j
+  fl-go-++-hit []       ys L i j ()
+  fl-go-++-hit (x ∷ xs) ys L i j e = at-hit (label-of? x) e
+    where
+      match-hit : ∀ b → fl-label-match b xs L i ≡ just j → fl-label-match b (xs ++ ys) L i ≡ just j
+      match-hit true  e′ = e′
+      match-hit false e′ = fl-go-++-hit xs ys L (suc i) j e′
+      at-hit : ∀ mo → fl-at mo xs L i ≡ just j → fl-at mo (xs ++ ys) L i ≡ just j
+      at-hit nothing  e′ = fl-go-++-hit xs ys L (suc i) j e′
+      at-hit (just m) e′ = match-hit (m ≡ᵇᴵ L) e′
+
+  private
+    ne-of : ∀ a o → does (a ≟ᴱ o) ≡ false → a ≢ o
+    ne-of a o d q = absurd (trans (sym d) (subst (λ z → (z ≡ᵇᴱ o) ≡ true) (sym q) (≡ᵇᴱ-refl o)))
+      where
+        absurd : false ≡ true → ⊥
+        absurd ()
+
+  -- ★ over the functions from `pc`: the scan for `o`'s block `t` lands on it in the function `findFn` finds
+  label-go : ∀ {img} o fs pc {F} t {b} → findFn fs o ≡ just F → Once.LinCore.VAlloc.blockAt fmt (VFun.blocks F) t ≡ just b
+           → At img pc (funsC fs)
+           → Σ ℕ λ pcB → Σ ℕ λ labB → fl-go (funsC fs) (labOf o t) pc ≡ just pcB
+               × At img pcB (instr-ctrl (c-label (labOf o t)) ∷ proj₁ (IF.codeC F (psOf F) labB (VBlock.body b)))
+  label-go {img} o (f ∷ fs) pc {F} t {b} e eb at = go (does (VFun.name f ≟ᴱ o)) refl e
+    where
+      L = labOf o t
+      go : ∀ x → does (VFun.name f ≟ᴱ o) ≡ x → (if x then just f else findFn fs o) ≡ just F
+         → Σ ℕ λ pcB → Σ ℕ λ labB → fl-go (funsC (f ∷ fs)) L pc ≡ just pcB
+             × At img pcB (instr-ctrl (c-label L) ∷ proj₁ (IF.codeC F (psOf F) labB (VBlock.body b)))
+      go true d refl =
+        let no  : VFun.name f ≡ o
+            no  = ≡ᵇᴱ-true (VFun.name f) o d
+            P   = IF.paramsIn f 0 (VFun.params f)
+            Bd  = IF.bodyC f f
+            R   = funsC fs
+            at₁ : At img (suc (suc (suc pc))) (P ++ Bd)
+            at₁ = At-∷ img (suc (suc pc)) _ (P ++ Bd) (At-∷ img (suc pc) _ _ (At-∷ img pc _ _ (At-++ˡ img pc (funC f) R at)))
+            at₂ = subst (λ p → At img p Bd) (Data.Nat.Properties.+-comm (suc (suc (suc pc))) (Data.List.length P))
+                        (At-++ʳ img (suc (suc (suc pc))) P Bd at₁)
+            G   = body-go {img} f t (Data.List.length P + suc (suc (suc pc))) eb at₂
+            sc  : fl-go (funsC (f ∷ fs)) (labOf (VFun.name f) t) pc ≡ just (proj₁ G)
+            sc  = trans (cong (λ z → fl-go z (labOf (VFun.name f) t) (suc (suc (suc pc)))) (Data.List.Properties.++-assoc P Bd R))
+                    (trans (fl-go-++-miss P (Bd ++ R) (labOf (VFun.name f) t) (suc (suc (suc pc)))
+                              (nl-go P (suc (suc (suc pc))) (BL.paramsNL f (labOf (VFun.name f) t) 0 (VFun.params f))))
+                           (fl-go-++-hit Bd R (labOf (VFun.name f) t) _ _ (proj₁ (proj₂ (proj₂ G)))))
+        in proj₁ G , proj₁ (proj₂ G)
+           , subst (λ z → fl-go (funsC (f ∷ fs)) (labOf z t) pc ≡ just (proj₁ G)) no sc
+           , subst (λ z → At img (proj₁ G) (instr-ctrl (c-label (labOf z t)) ∷ _)) no (proj₂ (proj₂ (proj₂ G)))
+      go false d e′ =
+        let ne  = ne-of (VFun.name f) o d
+            miss = nl-go (funC f) pc (funNL-other f o t ne)
+            r   = label-go {img} o fs (Data.List.length (funC f) + pc) t e′ eb
+                    (subst (λ p → At img p (funsC fs)) (Data.Nat.Properties.+-comm pc (Data.List.length (funC f)))
+                           (At-++ʳ img pc (funC f) (funsC fs) at))
+        in proj₁ r , proj₁ (proj₂ r)
+           , trans (fl-go-++-miss (funC f) (funsC fs) L pc miss) (proj₁ (proj₂ (proj₂ r)))
+           , proj₂ (proj₂ (proj₂ r))
+
+  -- ★★ the program's image: block `t` of a function `findFn` finds (main of another name), its label found, code after
+  labelAt : ∀ mainF VP o {F} t {b} → VFun.name mainF ≢ o → findFn VP o ≡ just F
+          → Once.LinCore.VAlloc.blockAt fmt (VFun.blocks F) t ≡ just b
+          → Σ ℕ λ pcB → Σ ℕ λ labB → find-label (progC mainF VP) (labOf o t) ≡ just pcB
+              × At (progC mainF VP) pcB (instr-ctrl (c-label (labOf o t)) ∷ proj₁ (IF.codeC F (psOf F) labB (VBlock.body b)))
+  labelAt mainF VP o t ne e eb =
+    let img = progC mainF VP
+        bm  = IF.bodyC mainF mainF
+        L   = Data.List.length bm
+        at₀ : At img 1 (bm ++ funsC VP)
+        at₀ = At-∷ img 0 _ (bm ++ funsC VP) (λ j i q′ → q′)
+        at₁ = subst (λ p → At img p (funsC VP)) (Data.Nat.Properties.+-comm 1 L) (At-++ʳ img 1 bm (funsC VP) at₀)
+        r   = label-go {img} o VP (L + 1) t e eb at₁
+    in proj₁ r , proj₁ (proj₂ r)
+       , trans (fl-go-++-miss bm (funsC VP) (labOf o t) 1 (nl-go bm 1 (bodyNL-other mainF o t ne))) (proj₁ (proj₂ (proj₂ r)))
+       , proj₂ (proj₂ (proj₂ r))
