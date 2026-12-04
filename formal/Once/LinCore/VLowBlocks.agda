@@ -1,0 +1,335 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+------------------------------------------------------------------------
+-- Once.LinCore.VLowBlocks — plan 0.159 R2b (D611): ★ THE BUILDER'S BLOCKS
+-- ONLY GROW.
+--
+-- VLower reserves a block (a placeholder at the end), lowers what jumps to
+-- it, then fills it. Every lowering, from a builder state `σ`, fills only
+-- blocks it reserved itself, so `σ`'s blocks are a PREFIX of the result's
+-- (`Grows`): a block filled stays filled, whatever is lowered after it.
+-- This gives each reserved block's content in the function's final blocks
+-- (`fill-final`): what a jump to it runs.
+------------------------------------------------------------------------
+
+{-# OPTIONS --guardedness #-}
+
+open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _≤_; _<_; s≤s; z≤n)
+open import Data.Nat.Properties using (m+[n∸m]≡n; ≤-trans; m≤m+n; n<1+n; ≤-refl)
+import Data.Nat.Properties
+open import Data.List using (List; []; _∷_; _++_; length)
+import Data.List
+import Data.Empty
+open import Data.List.Properties using (++-identityʳ; ++-assoc; length-++)
+open import Data.List.Relation.Unary.All using (All; []; _∷_)
+open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Unit using (tt)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Data.List.Membership.Propositional using (_∈_)
+open import Once.Spec.Numerics using (TargetNum)
+open import Once.LinCore.Flat using (Base)
+
+module Once.LinCore.VLowBlocks
+  (fmt : TargetNum)
+  (bw : Base → ℕ)
+  where
+
+open import Once.LinCore.Core fmt
+open import Once.LinCore.Code fmt bw using (Sh; _∣_)
+open import Once.LinCore.Image fmt bw
+open import Once.LinCore.Keys fmt bw
+open import Once.LinCore.Values fmt bw using (wsz)
+open import Once.LinCore.VCode fmt using (VBlock; vblock; VCode; VIns; leave; vcall; vcallc)
+open import Once.LinCore.VLower fmt bw
+open import Once.LinCore.Lower fmt bw using (nameOf; idx)
+
+------------------------------------------------------------------------
+-- 1. GROWING: the blocks a prefix
+------------------------------------------------------------------------
+
+-- a block by its index (`Machine.blockAt`'s clauses)
+bAt : List (VBlock ℕ) → ℕ → Maybe (VBlock ℕ)
+bAt []       l       = nothing
+bAt (b ∷ bs) zero    = just b
+bAt (b ∷ bs) (suc l) = bAt bs l
+
+-- (a record, so its states are inferred from its type)
+record Grows (a b : St) : Set where
+  constructor _,_
+  field
+    ext : List (VBlock ℕ)
+    eq  : St.blks b ≡ St.blks a ++ ext
+
+grows-refl : ∀ {a} → Grows a a
+grows-refl {a} = [] , sym (++-identityʳ (St.blks a))
+
+grows-trans : ∀ {a b c} → Grows a b → Grows b c → Grows a c
+grows-trans {a} (xs , e₁) (ys , e₂) = xs ++ ys , trans e₂ (trans (cong (_++ ys) e₁) (++-assoc (St.blks a) xs ys))
+
+grows-reserve : ∀ {a} → Grows a (proj₂ (reserve a))
+grows-reserve = vblock [] leave ∷ [] , refl
+
+grows-len : ∀ {a b} → Grows a b → length (St.blks a) ≤ length (St.blks b)
+grows-len {a} (xs , e) = subst (length (St.blks a) ≤_) (sym (trans (cong length e) (length-++ (St.blks a)))) (m≤m+n _ _)
+
+private
+  setAt-++ : ∀ (xs ys : List (VBlock ℕ)) n b → setAt (xs ++ ys) (length xs + n) b ≡ xs ++ setAt ys n b
+  setAt-++ []       ys n b = refl
+  setAt-++ (x ∷ xs) ys n b = cong (x ∷_) (setAt-++ xs ys n b)
+
+-- ★ a fill at an index reserved after `a` (the length of a state `s` grown from `a`) keeps `a`'s blocks
+grows-fill : ∀ {a s b} bl → Grows a s → Grows a b → Grows a (fill (length (St.blks s)) bl b)
+grows-fill {a} {s} {b} bl g₁ (xs , e) =
+  let n = length (St.blks s) ∸ length (St.blks a)
+      eq : length (St.blks s) ≡ length (St.blks a) + n
+      eq = sym (m+[n∸m]≡n (grows-len g₁))
+  in setAt xs n bl
+     , trans (cong (λ z → setAt z (length (St.blks s)) bl) e)
+             (trans (cong (λ z → setAt (St.blks a ++ xs) z bl) eq) (setAt-++ (St.blks a) xs n bl))
+
+-- from a state with the same blocks (fresh names taken)
+grows-from : ∀ {a a′ b} → St.blks a′ ≡ St.blks a → Grows a′ b → Grows a b
+grows-from {a} {a′} e (xs , q) = xs , trans q (cong (_++ xs) e)
+
+-- a state whose blocks are another's
+grows-same : ∀ {a b} → St.blks b ≡ St.blks a → Grows a b
+grows-same {a} e = [] , trans e (sym (++-identityʳ (St.blks a)))
+
+------------------------------------------------------------------------
+-- 2. what keeps the blocks: fresh names, prefixed code
+------------------------------------------------------------------------
+
+pre-snd : ∀ is (r : VCode ℕ × St) → proj₂ (pre is r) ≡ proj₂ r
+pre-snd []       r = refl
+pre-snd (i ∷ is) r = pre-snd is r
+
+pre-g : ∀ {σ} is (r : VCode ℕ × St) → Grows σ (proj₂ r) → Grows σ (proj₂ (pre is r))
+pre-g {σ} is r g = subst (Grows σ) (sym (pre-snd is r)) g
+
+------------------------------------------------------------------------
+-- 3. ★ EVERY LOWERING GROWS
+------------------------------------------------------------------------
+
+module G (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) where
+  open Lowering U ncty
+  open In U
+
+  freshA-blks : ∀ {xs : List LTy} (ns : All (λ _ → Nm) xs) σ → St.blks (proj₂ (freshA ns σ)) ≡ St.blks σ
+  freshA-blks []       σ = refl
+  freshA-blks (n ∷ ns) σ = freshA-blks ns (proj₂ (freshN (length n) σ))
+
+  freshS-blks : ∀ {sh} (nm : Nms sh) σ → St.blks (proj₂ (freshS nm σ)) ≡ St.blks σ
+  freshS-blks (es ∥ₙ os) σ = trans (freshA-blks os (proj₂ (freshA es σ))) (freshA-blks es σ)
+
+
+  -- a continuation that grows
+  KG : ∀ {sh} → Kont sh → Set
+  KG {sh} k = ∀ (nm : Nms sh) σ → Grows σ (proj₂ (k nm σ))
+
+  KGN : (Nm → St → VCode ℕ × St) → Set
+  KGN k = ∀ ns σ → Grows σ (proj₂ (k ns σ))
+
+  dispK-g : ∀ {E Es A B S} h x → KG (dispK {E} {Es} {A} {B} {S} h x)
+  dispK-g h x nT σ = grows-refl
+
+  primK-g : ∀ {Γ} (ds : Defs Γ) {A B} (g : LTm Γ A B) (ev : PrimIn ds g) a {kk} → KGN kk
+          → ∀ σ x → Grows σ (proj₂ (primK ds g ev a kk σ x))
+  primK-g ds g ev a kg σ (ren r) = kg r σ
+  primK-g ds g ev a {kk} kg σ code =
+    let r = lowP ds g ev a (St.fresh σ)
+    in pre-g (proj₁ r) (kk (proj₁ (proj₂ r)) (record σ { fresh = proj₂ (proj₂ r) })) (grows-from refl (kg _ _))
+
+  callK-g : ∀ (i : Nm → VIns ℕ) w {kk} → KGN kk → ∀ σ → Grows σ (proj₂ (callK i w kk σ))
+  callK-g i w {kk} kg σ = let r = freshN w σ in pre-g (i (proj₁ r) ∷ []) (kk (proj₁ r) (proj₂ r)) (grows-from refl (kg _ _))
+
+  -- the list copy's loop: nine blocks reserved, the continuation, the nine filled (each at an index past `σ₀`'s)
+  copyV-g : ∀ e wL {kk} → KGN kk → ∀ σ₀ → Grows σ₀ (proj₂ (copyV e wL kk σ₀))
+  copyV-g e wL {kk} kg σ₀ =
+    let s₀ = proj₂ (freshN (wL + 5) σ₀)
+        s₁ = proj₂ (reserve s₀) ; s₂ = proj₂ (reserve s₁) ; s₃ = proj₂ (reserve s₂) ; s₄ = proj₂ (reserve s₃)
+        s₅ = proj₂ (reserve s₄) ; s₆ = proj₂ (reserve s₅) ; s₇ = proj₂ (reserve s₆) ; s₈ = proj₂ (reserve s₇)
+        s₉ = proj₂ (reserve s₈)
+        g₀ : Grows σ₀ s₀
+        g₀ = grows-same refl
+        g₁ = grows-trans g₀ (grows-reserve {s₀}) ; g₂ = grows-trans g₁ (grows-reserve {s₁})
+        g₃ = grows-trans g₂ (grows-reserve {s₂}) ; g₄ = grows-trans g₃ (grows-reserve {s₃})
+        g₅ = grows-trans g₄ (grows-reserve {s₄}) ; g₆ = grows-trans g₅ (grows-reserve {s₅})
+        g₇ = grows-trans g₆ (grows-reserve {s₆}) ; g₈ = grows-trans g₇ (grows-reserve {s₇})
+        g₉ = grows-trans g₈ (grows-reserve {s₈})
+        k₉ = grows-trans g₉ (kg _ s₉)
+        f₁ = grows-fill {s = s₀} _ g₀ k₉ ; f₂ = grows-fill {s = s₁} _ g₁ f₁ ; f₃ = grows-fill {s = s₂} _ g₂ f₂
+        f₄ = grows-fill {s = s₃} _ g₃ f₃ ; f₅ = grows-fill {s = s₄} _ g₄ f₄ ; f₆ = grows-fill {s = s₅} _ g₅ f₅
+        f₇ = grows-fill {s = s₆} _ g₆ f₆ ; f₈ = grows-fill {s = s₇} _ g₇ f₇
+    in grows-fill {s = s₈} _ g₈ f₈
+
+  lowI-g : ∀ {sh sh′} (nm : Nms sh) (i : Insᴵ sh sh′) (ev : IIn i) {k : Kont sh′} → KG k
+         → ∀ σ → Grows σ (proj₂ (lowI nm i ev k σ))
+  lowC-g : ∀ {sh T} (nm : Nms sh) (c : Codeᴵ sh T) (ev : CIn c) {k : Kont T} → KG k
+         → ∀ σ → Grows σ (proj₂ (lowC nm c ev k σ))
+
+  lowI-g nm unpair ev kg σ = kg _ σ
+  lowI-g nm pair ev kg σ = kg _ σ
+  lowI-g nm swap ev kg σ = kg _ σ
+  lowI-g nm unit ev kg σ = kg _ σ
+  lowI-g nm (prim ds g) ev {k} kg σ =
+    primK-g ds g ev (hdA (Nms.opdN nm)) {λ r → k (Nms.envN nm ∥ₙ (r ∷ tlA (Nms.opdN nm)))} (λ r → kg _) σ (renP g (hdA (Nms.opdN nm)))
+  lowI-g nm untag ev kg σ = kg _ σ
+  lowI-g nm untag₁ ev kg σ = kg _ σ
+  lowI-g nm tag₁ ev kg σ = kg _ σ
+  lowI-g nm elend ev kg σ = kg _ σ
+  lowI-g nm eunlend ev kg σ = kg _ σ
+  lowI-g nm elift ev kg σ = kg _ σ
+  lowI-g nm efst ev kg σ = kg _ σ
+  lowI-g nm esnd ev kg σ = kg _ σ
+  lowI-g nm (eout {F = F}) ev {k} kg σ =
+    let r = freshN (wsz (LF∙ F (μt F))) σ in pre-g (ldN (hd (hdA (Nms.envN nm))) 0 (proj₁ r)) (k _ (proj₂ r)) (grows-from refl (kg _ _))
+  lowI-g nm (eoutq {F = F}) ev {k} kg σ =
+    let r = freshN (wsz (LF∙ F (μt F))) σ in pre-g (ldN (hd (hdA (Nms.envN nm))) 0 (proj₁ r)) (k _ (proj₂ r)) (grows-from refl (kg _ _))
+  lowI-g nm eapp ev kg σ = kg _ σ
+  lowI-g nm epop ev kg σ = kg _ σ
+  lowI-g nm eword ev kg σ = kg _ σ
+  lowI-g nm (epair p q) ev kg σ = kg _ σ
+  lowI-g nm (call {bsig nothing A B} κ) κ∈ {k} kg σ = callK-g (vcall (nameOf (idx κ∈)) (topO nm)) (wsz B) {λ rs → k (withTop nm rs)} (λ rs → kg _) σ
+  lowI-g nm (call {bsig (just E) A B} κ) κ∈ {k} kg σ = callK-g (vcall (nameOf (idx κ∈)) (topE nm ++ topO nm)) (wsz B) {λ rs → k (withTop nm rs)} (λ rs → kg _) σ
+  lowI-g nm (icall {B = B}) ev {k} kg σ = callK-g (vcallc (hd (topO nm)) 4 (topO nm)) (wsz B) {λ rs → k (withTop nm rs)} (λ rs → kg _) σ
+  lowI-g nm (icallω {B = B}) ev {k} kg σ = callK-g (vcallc (hd (topE nm)) 1 (topE nm ++ topO nm)) (wsz B) {λ rs → k (withTop nm rs)} (λ rs → kg _) σ
+  lowI-g nm oncify ev kg σ = kg _ σ
+  lowI-g nm (xchg {L = L} e) ev {k} kg σ =
+    let o = Nms.opdN nm ; p = hdA o ; l = hdA (tlA o) ; r = freshN (wsz L) σ
+    in pre-g (ldN (hd p) 0 (proj₁ r) ++ stN (hd p) 0 l) (k (Nms.envN nm ∥ₙ (p ∷ proj₁ r ∷ tlA (tlA o))) (proj₂ r)) (grows-from refl (kg _ _))
+  lowI-g nm (iobs ds {F = F}) ev {k} kg σ = callK-g (vcallc (hd (topO nm)) 1 (topO nm)) (wsz (LF∙ F (Nu F))) {λ rs → k (withTop nm rs)} (λ rs → kg _) σ
+  lowI-g nm ccopy ev {k} kg σ = callK-g (vcallc (hd (topE nm)) 2 (topE nm)) 1 {λ rs → k (withTop nm rs)} (λ rs → kg _) σ
+  lowI-g nm ncopy ev {k} kg σ = callK-g (vcallc (hd (topE nm)) 2 (topE nm)) 1 {λ rs → k (withTop nm rs)} (λ rs → kg _) σ
+  lowI-g nm (lcopy {F = F} l) ev {k} kg σ = copyV-g (hd (topE nm)) (wsz (LF∙ F (μt F))) {λ rs → k (withTop nm rs)} (λ rs → kg _) σ
+  lowI-g nm cfree ev {k} kg σ = kg _ σ
+  lowI-g nm nfree ev {k} kg σ = kg _ σ
+  lowI-g nm open1 ev kg σ = grows-refl
+  lowI-g nm openω ev kg σ = grows-refl
+  lowI-g nm nopen ev kg σ = grows-refl
+  lowI-g nm copen ev kg σ = grows-refl
+  lowI-g nm reclose ev kg σ = grows-refl
+  lowI-g nm fopen ev kg σ = grows-refl
+  lowI-g nm stuck ev kg σ = grows-refl
+  -- the loop: its head and exit reserved, the round lowered, the head filled, the continuation, the exit filled
+  lowI-g nm (loop {E} {Es} {A} {B} {S} c) ev {k} kg σ =
+    let s₁ = proj₂ (reserve σ) ; s₂ = proj₂ (reserve s₁)
+        r₃ = freshS nm s₂ ; hn = proj₁ r₃
+        r₄ = lowC hn c ev (dispK {A = A} {B = B} (length (St.blks σ)) (suc (length (St.blks σ)))) (proj₂ r₃)
+        g₁ : Grows σ s₁
+        g₁ = grows-reserve {σ}
+        g₂ = grows-trans g₁ (grows-reserve {s₁})
+        g₃ = grows-trans g₂ (grows-same (freshS-blks nm s₂))
+        g₄ = grows-trans g₃ (lowC-g hn c ev (dispK-g {A = A} {B = B} (length (St.blks σ)) (suc (length (St.blks σ)))) (proj₂ r₃))
+        f₄ = grows-fill {s = σ} (vblock (flatN hn) (proj₁ r₄)) (grows-refl {σ}) g₄
+        σ₄ = fill (length (St.blks σ)) (vblock (flatN hn) (proj₁ r₄)) (proj₂ r₄)
+        r₅ = freshS {E ∷ Es ∣ B ∷ S} (withTop hn (Data.List.replicate (wsz B) 0)) σ₄
+        g₅ = grows-trans f₄ (grows-same (freshS-blks (withTop {B = B} hn (Data.List.replicate (wsz B) 0)) σ₄))
+        r₆ = k (proj₁ r₅) (proj₂ r₅)
+        g₆ = grows-trans g₅ (kg (proj₁ r₅) (proj₂ r₅))
+    in grows-fill {s = s₁} {b = proj₂ r₆} (vblock (flatN (proj₁ r₅)) (proj₁ r₆)) g₁ g₆
+
+  lowC-g nm end ev kg σ = kg nm σ
+  lowC-g nm halted ev kg σ = grows-refl
+  lowC-g nm (i ⨾ c) (ei , ec) {k} kg σ = lowI-g nm i ei (λ nm′ σ′ → lowC-g nm′ c ec kg σ′) σ
+  lowC-g nm (case {A = A} {B} c₁ c₂) (e₁ , e₂) {k} kg σ =
+    let ab = topO nm ; s₁ = proj₂ (reserve σ) ; s₂ = proj₂ (reserve s₁)
+        a₁ = lowC (withTop nm (payload A ab)) c₁ e₁ k s₂
+        g₁ : Grows σ s₁
+        g₁ = grows-reserve {σ}
+        g₂ = grows-trans g₁ (grows-reserve {s₁})
+        h₁ = grows-trans g₂ (lowC-g (withTop nm (payload A ab)) c₁ e₁ kg s₂)
+        f₁ = grows-fill {s = σ} (vblock [] (proj₁ a₁)) (grows-refl {σ}) h₁
+        σ₁ = fill (length (St.blks σ)) (vblock [] (proj₁ a₁)) (proj₂ a₁)
+        h₂ = grows-trans f₁ (lowC-g (withTop nm (payload B ab)) c₂ e₂ kg σ₁)
+    in grows-fill {s = s₁} _ g₁ h₂
+  lowC-g nm (ecase {E₁} {E₂} c₁ c₂) (e₁ , e₂) {k} kg σ =
+    let e = topE nm ; s₁ = proj₂ (reserve σ) ; s₂ = proj₂ (reserve s₁)
+        n₁ = (payload E₁ e ∷ Nms.envN nm) ∥ₙ Nms.opdN nm
+        n₂ = (payload E₂ e ∷ Nms.envN nm) ∥ₙ Nms.opdN nm
+        a₁ = lowC n₁ c₁ e₁ k s₂
+        g₁ : Grows σ s₁
+        g₁ = grows-reserve {σ}
+        g₂ = grows-trans g₁ (grows-reserve {s₁})
+        h₁ = grows-trans g₂ (lowC-g n₁ c₁ e₁ kg s₂)
+        f₁ = grows-fill {s = σ} (vblock [] (proj₁ a₁)) (grows-refl {σ}) h₁
+        σ₁ = fill (length (St.blks σ)) (vblock [] (proj₁ a₁)) (proj₂ a₁)
+        h₂ = grows-trans f₁ (lowC-g n₂ c₂ e₂ kg σ₁)
+    in grows-fill {s = s₁} _ g₁ h₂
+
+------------------------------------------------------------------------
+-- 4. ★ A BLOCK'S CONTENT: lookups through growth and fills
+------------------------------------------------------------------------
+
+bAt-++ˡ : ∀ (xs ys : List (VBlock ℕ)) l → l < length xs → bAt (xs ++ ys) l ≡ bAt xs l
+bAt-++ˡ (x ∷ xs) ys zero    _         = refl
+bAt-++ˡ (x ∷ xs) ys (suc l) (s≤s lt) = bAt-++ˡ xs ys l lt
+
+length-setAt : ∀ (xs : List (VBlock ℕ)) m b → length (setAt xs m b) ≡ length xs
+length-setAt []       m       b = refl
+length-setAt (x ∷ xs) zero    b = refl
+length-setAt (x ∷ xs) (suc m) b = cong suc (length-setAt xs m b)
+
+bAt-setAt-≢ : ∀ (xs : List (VBlock ℕ)) m b l → (l ≡ m → Data.Empty.⊥) → bAt (setAt xs m b) l ≡ bAt xs l
+bAt-setAt-≢ []       m       b l       ne = refl
+bAt-setAt-≢ (x ∷ xs) zero    b zero    ne = Data.Empty.⊥-elim (ne refl)
+bAt-setAt-≢ (x ∷ xs) zero    b (suc l) ne = refl
+bAt-setAt-≢ (x ∷ xs) (suc m) b zero    ne = refl
+bAt-setAt-≢ (x ∷ xs) (suc m) b (suc l) ne = bAt-setAt-≢ xs m b l (λ e → ne (cong suc e))
+
+bAt-setAt-≡ : ∀ (xs : List (VBlock ℕ)) l b → l < length xs → bAt (setAt xs l b) l ≡ just b
+bAt-setAt-≡ (x ∷ xs) zero    b _         = refl
+bAt-setAt-≡ (x ∷ xs) (suc l) b (s≤s lt) = bAt-setAt-≡ xs l b lt
+
+-- a grown state keeps the blocks it had
+grows-at : ∀ {a b} → Grows a b → ∀ l → l < length (St.blks a) → bAt (St.blks b) l ≡ bAt (St.blks a) l
+grows-at {a} (xs , e) l lt = trans (cong (λ z → bAt z l) e) (bAt-++ˡ (St.blks a) xs l lt)
+
+-- ★ a sub-lowering's blocks reach the final ones: those it made (from `σ`'s length to its result's)
+Fin : St → St → St → Set
+Fin σ r F = ∀ l → length (St.blks σ) ≤ l → l < length (St.blks r) → bAt (St.blks F) l ≡ bAt (St.blks r) l
+
+-- the root: the final state itself
+fin-root : ∀ {σ F} → Fin σ F F
+fin-root l _ _ = refl
+
+-- a reservation adds one block
+len-reserve : ∀ a → length (St.blks (proj₂ (reserve a))) ≡ suc (length (St.blks a))
+len-reserve a = trans (length-++ (St.blks a)) (Data.Nat.Properties.+-comm (length (St.blks a)) 1)
+
+len-fill : ∀ l bl a → length (St.blks (fill l bl a)) ≡ length (St.blks a)
+len-fill l bl a = length-setAt (St.blks a) l bl
+
+-- ★ a fill's block, found after more growth: `F` agrees with `r` on the range a sub-lowering made, `r` grown from
+-- the state the fill made
+fill-final : ∀ {σ r F} l bl {a} → Fin σ r F → length (St.blks σ) ≤ l → l < length (St.blks a)
+           → Grows (fill l bl a) r → bAt (St.blks F) l ≡ just bl
+fill-final {σ} {r} {F} l bl {a} fin le lt g =
+  let lt′ : l < length (St.blks (fill l bl a))
+      lt′ = subst (l <_) (sym (len-fill l bl a)) lt
+  in trans (fin l le (Data.Nat.Properties.<-≤-trans lt′ (grows-len g)))
+           (trans (grows-at g l lt′) (bAt-setAt-≡ (St.blks a) l bl lt))
+
+-- a fill below the range: the range's blocks are the filled state's
+fin-fillˡ : ∀ {σ σ′ r F} m bl → Fin σ (fill m bl r) F → length (St.blks σ) ≤ length (St.blks σ′)
+          → m < length (St.blks σ′) → Fin σ′ r F
+fin-fillˡ {σ} {σ′} {r} {F} m bl fin le lt l le′ lt′ =
+  trans (fin l (≤-trans le le′) (subst (l <_) (sym (len-fill m bl r)) lt′))
+        (bAt-setAt-≢ (St.blks r) m bl l (λ e → Data.Nat.Properties.<-irrefl (sym e) (Data.Nat.Properties.<-≤-trans lt le′)))
+
+-- growth below the range
+fin-grow : ∀ {σ σ′ a r F} → Fin σ r F → Grows a r → length (St.blks σ) ≤ length (St.blks σ′) → Fin σ′ a F
+fin-grow {σ} {σ′} {a} {r} {F} fin g le l le′ lt =
+  trans (fin l (≤-trans le le′) (Data.Nat.Properties.<-≤-trans lt (grows-len g))) (grows-at g l lt)
+
+-- ★ a block filled, then another filled above it after more growth: the first's block
+fill-final₂ : ∀ {σ F a r} m bm l bl → Fin σ (fill m bm r) F → length (St.blks σ) ≤ l → (l ≡ m → Data.Empty.⊥)
+            → l < length (St.blks a) → Grows (fill l bl a) r → bAt (St.blks F) l ≡ just bl
+fill-final₂ {σ} {F} {a} {r} m bm l bl fin le ne lt g =
+  let lt′ : l < length (St.blks (fill l bl a))
+      lt′ = subst (l <_) (sym (len-fill l bl a)) lt
+      ltr = Data.Nat.Properties.<-≤-trans lt′ (grows-len g)
+  in trans (fin l le (subst (l <_) (sym (len-fill m bm r)) ltr))
+           (trans (bAt-setAt-≢ (St.blks r) m bm l ne)
+                  (trans (grows-at g l lt′) (bAt-setAt-≡ (St.blks a) l bl lt)))

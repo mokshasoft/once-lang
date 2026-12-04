@@ -77,12 +77,13 @@ record St : Set where
 Kont : Sh → Set
 Kont sh = Nms sh → St → VCode ℕ × St
 
--- `n` fresh names
+-- `n` fresh names from the counter `c` (D611: by its type, no block changes)
+freshV : ℕ → ℕ → Nm × ℕ
+freshV zero    c = [] , c
+freshV (suc n) c = let r = freshV n (suc c) in c ∷ proj₁ r , proj₂ r
+
 freshN : ℕ → St → Nm × St
-freshN zero    σ = [] , σ
-freshN (suc n) σ =
-  let r = freshN n (record σ { fresh = suc (St.fresh σ) })
-  in St.fresh σ ∷ proj₁ r , proj₂ r
+freshN n σ = let r = freshV n (St.fresh σ) in proj₁ r , record σ { fresh = proj₂ r }
 
 -- a block reserved: its index, the state with a placeholder in its place
 reserve : St → ℕ × St
@@ -163,9 +164,9 @@ module Lowering (U : Univ)
   open Univ using (lct; nus; cts)
 
   -- ★ a cell's header (`Lower.header`): word 0 the cell itself, words 1–4 code addresses
-  header : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Nm → St → List (VIns ℕ) × St
+  header : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Nm → ℕ → List (VIns ℕ) × ℕ
   header c w jb jc jf jo xs σ =
-    let r = freshN 4 σ ; ns = proj₁ r
+    let r = freshV 4 σ ; ns = proj₁ r
         n₁ = hd ns ; n₂ = hd (Data.List.drop 1 ns) ; n₃ = hd (Data.List.drop 2 ns) ; n₄ = hd (Data.List.drop 3 ns)
     in (valloc c (hdr + w) ∷ vst c 0 c
         ∷ vcode n₁ (tl jb) ∷ vst c 1 n₁ ∷ vcode n₂ (tl jc) ∷ vst c 2 n₂
@@ -173,39 +174,40 @@ module Lowering (U : Univ)
        , proj₂ r
 
   -- ★ a prim that emits code, at its argument's names: its instructions, its result's names
-  lowP : ∀ {Γ} (ds : Defs Γ) {A B} (g : LTm Γ A B) → PrimIn ds g → Nm → St → List (VIns ℕ) × Nm × St
+  -- (D611: over the name counter alone, so by its type it changes no block)
+  lowP : ∀ {Γ} (ds : Defs Γ) {A B} (g : LTm Γ A B) → PrimIn ds g → Nm → ℕ → List (VIns ℕ) × Nm × ℕ
   lowP ds (linl {A = A} {B = B}) p ns σ =
-    let r = freshN 1 σ ; t = hd (proj₁ r) in vtag t 0 ∷ [] , sumN t ns (wsz A ⊔ wsz B) , proj₂ r
+    let r = freshV 1 σ ; t = hd (proj₁ r) in vtag t 0 ∷ [] , sumN t ns (wsz A ⊔ wsz B) , proj₂ r
   lowP ds (linr {A = A} {B = B}) p ns σ =
-    let r = freshN 1 σ ; t = hd (proj₁ r) in vtag t 1 ∷ [] , sumN t ns (wsz A ⊔ wsz B) , proj₂ r
+    let r = freshV 1 σ ; t = hd (proj₁ r) in vtag t 1 ∷ [] , sumN t ns (wsz A ⊔ wsz B) , proj₂ r
   lowP ds (lIn {F = F}) p ns σ =
-    let r = freshN 1 σ ; c = hd (proj₁ r)
+    let r = freshV 1 σ ; c = hd (proj₁ r)
     in valloc c (1 ⊔ wsz (LF∙ F (μt F))) ∷ stN c 0 ns , c ∷ [] , proj₂ r
   lowP ds (lOutμ {F = F}) p ns σ =
-    let wL = wsz (LF∙ F (μt F)) ; r = freshN wL σ ; c = hd ns
+    let wL = wsz (LF∙ F (μt F)) ; r = freshV wL σ ; c = hd ns
     in ldN c 0 (proj₁ r) ++ vfree c (1 ⊔ wL) ∷ [] , proj₁ r , proj₂ r
   lowP ds (lconst v) p ns σ =
-    let r = freshN 1 σ ; d = hd (proj₁ r) in vlit d v ∷ [] , d ∷ [] , proj₂ r
+    let r = freshV 1 σ ; d = hd (proj₁ r) in vlit d v ∷ [] , d ∷ [] , proj₂ r
   lowP ds (lop s) p ns σ = opCode (cmpOf s)
     where
-      opCode : _ → List (VIns ℕ) × Nm × St
-      opCode nothing  = let r = freshN (wsz ⌜ scod s ⌝) σ in vop s ns (proj₁ r) ∷ [] , proj₁ r , proj₂ r
-      opCode (just o) = let r = freshN 2 σ ; a = hd (proj₁ r) ; t = hd (Data.List.drop 1 (proj₁ r))
+      opCode : _ → List (VIns ℕ) × Nm × ℕ
+      opCode nothing  = let r = freshV (wsz ⌜ scod s ⌝) σ in vop s ns (proj₁ r) ∷ [] , proj₁ r , proj₂ r
+      opCode (just o) = let r = freshV 2 σ ; a = hd (proj₁ r) ; t = hd (Data.List.drop 1 (proj₁ r))
                         in vop (opSig s (just o)) ns (a ∷ []) ∷ vnz t a ∷ [] , t ∷ [] , proj₂ r
   lowP ds (llam {X = X} b γ) (kb , x) ns σ =
-    let r = freshN 1 σ ; c = hd (proj₁ r)
+    let r = freshV 1 σ ; c = hd (proj₁ r)
         h = header c (wsz X) (idx kb) (idx (inCc x)) (idx (inFc x)) (idx kb) ns (proj₂ r)
     in proj₁ h , c ∷ [] , proj₂ h
   lowP ds (llamω {g = g} {X = X} {A} {B} b γ) (kb , x , ko) ns σ =
-    let r = freshN 1 σ ; c = hd (proj₁ r)
+    let r = freshV 1 σ ; c = hd (proj₁ r)
         h = header c (wsz X) (lentW (lct U (Fn many g A B)) kb (idx ko)) (idx (inCc x)) (idx (inFc x)) (idx ko) ns (proj₂ r)
     in proj₁ h , c ∷ [] , proj₂ h
   lowP ds (llamωᶜ {g = g} {X = X} {A} {B} b₀ γ) (kb , x , ko) ns σ =
-    let r = freshN 1 σ ; c = hd (proj₁ r)
+    let r = freshV 1 σ ; c = hd (proj₁ r)
         h = header c (wsz X) (lentW (lct U (Fn many g A B)) kb (idx ko)) (idx (inCc x)) (idx (inFc x)) (idx ko) ns (proj₂ r)
     in proj₁ h , c ∷ [] , proj₂ h
   lowP ds (lunf {F = F} {S = S₀}) (n , o) ns σ =
-    let r = freshN 1 σ ; c = hd (proj₁ r)
+    let r = freshV 1 σ ; c = hd (proj₁ r)
         h = header c (wsz (cty (F , S₀))) (idx (inO o n)) (idx (inCc (ncty n))) (idx (inFc (ncty n))) (idx (inO o n)) ns (proj₂ r)
     in proj₁ h , c ∷ [] , proj₂ h
   {-# CATCHALL #-}
@@ -298,6 +300,19 @@ module Lowering (U : Univ)
   withTop : ∀ {Es A B S} → Nms (Es ∣ A ∷ S) → Nm → Nms (Es ∣ B ∷ S)
   withTop (es ∥ₙ (a ∷ os)) b = es ∥ₙ (b ∷ os)
 
+  -- ★ a prim at its argument's names `a`, `kk` what follows on its result's: a renaming, or its code
+  -- (D611: top level, so a proof names it)
+  primK : ∀ {Γ} (ds : Defs Γ) {A B} (g : LTm Γ A B) → PrimIn ds g → Nm → (Nm → St → VCode ℕ × St) → St → Ren → VCode ℕ × St
+  primK ds g ev a kk σ (ren r) = kk r σ
+  primK ds g ev a kk σ code    =
+    let r = lowP ds g ev a (St.fresh σ) in pre (proj₁ r) (kk (proj₁ (proj₂ r)) (record σ { fresh = proj₂ (proj₂ r) }))
+
+  -- ★ a loop round's end: the dispatch on its sum (`inl`: the exit block `x`, `inr`: the head `h`), the
+  -- payload's names its arguments (D611: top level, so a proof names it)
+  dispK : ∀ {E Es A B S} → ℕ → ℕ → Kont (E ∷ Es ∣ (B ⊕t A) ∷ S)
+  dispK {A = A} {B = B} h x nT σ′ =
+    brt (hd (topO nT)) x (flatN (withTop {B = B} nT (payload B (topO nT)))) h (flatN (withTop {B = A} nT (payload A (topO nT)))) , σ′
+
   ----------------------------------------------------------------------
   -- ★ AN INSTRUCTION AND A CODE, at their shapes' names; `k` what follows
   ----------------------------------------------------------------------
@@ -332,14 +347,7 @@ module Lowering (U : Univ)
     let v = Nms.envN nm
     in k (((hdA v ++ Data.List.drop (wsz Y) (Data.List.Relation.Unary.All.lookup (tlA v) q)) ∷ v) ∥ₙ Nms.opdN nm) σ
   -- a prim: a renaming, or its code
-  lowI nm (prim ds g) ev k σ = primK (renP g a)
-    where
-      v = Nms.envN nm
-      a = hdA (Nms.opdN nm)
-      osN = tlA (Nms.opdN nm)
-      primK : Ren → VCode ℕ × St
-      primK (ren r) = k (v ∥ₙ (r ∷ osN)) σ
-      primK code    = let r = lowP ds g ev a σ in pre (proj₁ r) (k (v ∥ₙ (proj₁ (proj₂ r) ∷ osN)) (proj₂ (proj₂ r)))
+  lowI nm (prim ds g) ev k σ = primK ds g ev (hdA (Nms.opdN nm)) (λ r → k (Nms.envN nm ∥ₙ (r ∷ tlA (Nms.opdN nm)))) σ (renP g (hdA (Nms.opdN nm)))
   -- a node's layer read: its words loaded
   lowI nm (eout {F = F}) ev k σ =
     let v = Nms.envN nm ; r = freshN (wsz (LF∙ F (μt F))) σ
@@ -369,18 +377,13 @@ module Lowering (U : Univ)
   lowI nm (loop {E} {Es} {A} {B} {S} c) ev k σ =
     let r₁ = reserve σ ; h = proj₁ r₁ ; r₂ = reserve (proj₂ r₁) ; x = proj₁ r₂
         r₃ = freshS nm (proj₂ r₂) ; hn = proj₁ r₃
-        r₄ = lowC hn c ev disp (proj₂ r₃)
+        r₄ = lowC hn c ev (dispK {A = A} {B = B} (length (St.blks σ)) (suc (length (St.blks σ)))) (proj₂ r₃)
         σ₄ = fill h (vblock (flatN hn) (proj₁ r₄)) (proj₂ r₄)
         r₅ = freshS (afterN hn) σ₄ ; xn = proj₁ r₅
         r₆ = k xn (proj₂ r₅)
         σ₆ = fill x (vblock (flatN xn) (proj₁ r₆)) (proj₂ r₆)
     in jmp h (flatN nm) , σ₆
     where
-      disp : Kont (E ∷ Es ∣ (B ⊕t A) ∷ S)
-      disp nT σ′ = brt (hd (topO nT)) x′ (flatN (withTop {B = B} nT (payload B (topO nT)))) h′ (flatN (withTop {B = A} nT (payload A (topO nT)))) , σ′
-        where
-          h′ = length (St.blks σ)
-          x′ = suc (length (St.blks σ))
       afterN : Nms (E ∷ Es ∣ A ∷ S) → Nms (E ∷ Es ∣ B ∷ S)
       afterN n = withTop n (Data.List.replicate (wsz B) 0)
   -- a trampoline's cell part is never in a block; `stuck` never runs

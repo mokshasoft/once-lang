@@ -27622,3 +27622,15 @@ over `PrimAt` instead of the slot path's `Related` (its only use of it was `here
 at R5. Next: VLower's relation (points as the slot path's `Pnt`: lowered code `lowC nm c ev k st`, a loop's dispatch
 `brt` after a round, a trampoline's `tfun` code; names holding the configuration's words; `Ret`'s `frm` ↔ `Susp`,
 `∷ⁱ` ↔ the continuation `k`) and `VStepSim` over it.
+
+**D611 (2026-12-04, unattended under keep-going): VLower's blocks only grow; a point's lowering inside its
+function's.** VLower refactored for proofs, emitted code unchanged (asm diff: 34/34 `.s` byte-identical on the
+`--vcode` path, bench/cata): `freshN` through a counter-only `freshV`; `header`/`lowP` over the name counter alone
+(by their types they change no block); `lowI`'s where-bound `primK` and the loop's `disp` lifted to top level
+(`primK`, `dispK`), since a where-function cannot be named in a proof. `LinCore/VLowBlocks`: `Grows a b` (a's blocks a
+PREFIX of b's — every lowering fills only blocks it reserved itself, the enclosing construct fills its own after the
+sub-lowering returns); `lowI-g`/`lowC-g` (every instruction and code, from any state, given a growing continuation);
+`Fin σ r F` (the blocks a sub-lowering made, `[|σ|, |r|)`, reach the function's final state `F` unchanged), with
+`fill-final`/`fill-final₂` (a filled block's content in `F`) and the transfers `fin-fillˡ`/`fin-grow`. Next
+(`LinCore/VLowAt`): `VLow F c` (a point's names, evidence, continuation, state, `Fin`) and per construct its
+sub-points with the jumped-to blocks' content (`caseAt`, `ecaseAt`, `loopAt`, then each instruction's next point).

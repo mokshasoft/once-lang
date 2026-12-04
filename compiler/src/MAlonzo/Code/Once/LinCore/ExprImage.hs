@@ -341,7 +341,7 @@ d_imageAtV_126 v0 v1 v2 v3 v4
       MAlonzo.Code.Once.LinCore.VEmit.du_progC_810
       (coe MAlonzo.Code.Once.LinCore.Loader.d_ldConst_10) (coe v1)
       (coe
-         MAlonzo.Code.Once.LinCore.VLower.du_mainV_3630 (coe v0)
+         MAlonzo.Code.Once.LinCore.VLower.du_mainV_3678 (coe v0)
          (coe MAlonzo.Code.Once.LinCore.Loader.d_bw_6)
          (coe
             MAlonzo.Code.Once.LinCore.ExprBuild.d_L_1402
@@ -386,7 +386,7 @@ d_imageAtV_126 v0 v1 v2 v3 v4
                      (coe v2)))
                (coe v3) (coe v4))))
       (coe
-         MAlonzo.Code.Once.LinCore.VLower.du_vprog_3636 (coe v0)
+         MAlonzo.Code.Once.LinCore.VLower.du_vprog_3684 (coe v0)
          (coe MAlonzo.Code.Once.LinCore.Loader.d_bw_6)
          (coe
             MAlonzo.Code.Once.LinCore.ExprBuild.d_L_1402
