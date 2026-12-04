@@ -47,7 +47,7 @@ open FlatState using (floc; falloc; fpc)
 open import Once.LinCore.EmitFlat {FS} using (runS; runS-halted; pc-step; At; At-++ˡ; At-++ʳ; Straight; run-straight)
 open FlatStepsAPI {FS} using (FlatSteps)
 open FlatEventTrace {FS} using (chain-ctrls)
-open import Once.LinCore.VAlloc fmt using (memN; unionN; minusN; useI; defI; copyOf; module Walk)
+open import Once.LinCore.VAlloc fmt using (memN; unionN; minusN; useI; defI; copyOf; pairs; module Walk)
 
 private
   true≢false : true ≡ false → ⊥
@@ -121,6 +121,9 @@ kp-store r p = keeps-of (instr-store r p) (λ _ _ → refl) (λ _ _ → refl)
 kp-alloc : ∀ n → Keeps (instr-alloc-heap n)
 kp-alloc n = keeps-of (instr-alloc-heap n) (λ _ _ → refl) (λ _ _ → refl)
 
+kp-free : ∀ n → Keeps (instr-free-heap n)
+kp-free n = keeps-of (instr-free-heap n) (λ _ _ → refl) (λ _ _ → refl)
+
 ------------------------------------------------------------------------
 -- Part 2: ★ THE RELATION, IN ONE FUNCTION'S FRAME, AND THE STRAIGHT STEP
 ------------------------------------------------------------------------
@@ -152,7 +155,7 @@ open import Once.LinCore.VCheck fmt using (apart; module Defd)
 import Once.LinCore.VEmit
 open import Once.LinCore.EmitLit fmt {FS} using (module Rel)
 open import Once.LinCore.EmitPost fmt {FS} using (module P)
-open import Once.LinCore.EmitNames fmt using (module Def; module OnWalk; not-one; ∧-r; mem-unionˡ; refl-ᵇ)
+open import Once.LinCore.EmitNames fmt using (module Def; module OnWalk; not-one; ∧-r; mem-unionˡ; mem-unionʳ; mem-minus; refl-ᵇ)
 open import Once.LinCore.EmitStop fmt {FS} using (NS; ns-lit; ns-tag; ns-code; ns-heap; HeapNS; module Stopped; module Words)
 open import Data.Maybe.Properties using (just-injective)
 
@@ -281,7 +284,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
 
   open InFun owner B fb col using (put)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (set; outOf; run)
-  open import Once.LinCore.EmitFlat {FS} using (st-load; st-store)
+  open import Once.LinCore.EmitFlat {FS} using (st-load; st-store; st-free)
 
   -- `put d`'s one instruction
   put-all : ∀ {Q : AbstractInstr → Set} d → Q (instr-load (s-reg Output) (Gp (col d))) → Q (store-at-slot (suc (B + col d))) → All Q (put d)
@@ -501,3 +504,142 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
         ; f-dn   = w , trans (cong (λ r → proj₁ r d) st-eq) (set-same e d w)
         ; f-ns   = λ nsE H hv → vaddr-ns x j m (subst (λ r → LocState.halted (Mem.loc (proj₂ r)) ≡ false) st-eq hv)
         ; f-hns  = λ nsE H → subst (λ r → HeapNS (Mem.loc (proj₂ r))) (sym st-eq) (vaddr-hns x j m H) }
+
+  ----------------------------------------------------------------------
+  -- ★★ D557: a straight-line instruction that names nothing — `vst`, `vfree`
+  ----------------------------------------------------------------------
+
+  record KeepFacts (i : VIns ℕ) (e : Env) (m : Mem) (fs : FlatState) : Set where
+    field
+      k-def  : defI i ≡ []
+      k-str  : All Straight (insC i)
+      k-keep : All Keeps (insC i)
+      k-step : ∀ {Lin out : List ℕ} → (∀ n w → e n ≡ just w → NS w) → (∀ n → memN n (useI i) ≡ true → memN n Lin ≡ true)
+             → NamesAt e fs Lin → (∀ n → memN n out ≡ true → memN n Lin ≡ true)
+             → (MemRel B (proj₂ (stepI i e m)) (runS (insC i) fs) × NamesAt (proj₁ (stepI i e m)) (runS (insC i) fs) out
+                × LocState.halted (floc (runS (insC i) fs)) ≡ false)
+               ⊎ Stop (proj₂ (stepI i e m)) (runS (insC i) fs)
+      k-env  : ∀ n → proj₁ (stepI i e m) n ≡ e n
+      k-hns  : (∀ n w → e n ≡ just w → NS w) → HeapNS (Mem.loc m) → HeapNS (Mem.loc (proj₂ (stepI i e m)))
+
+  -- every name live after it is live before it; the rest of the code's edges are apart
+  keep-live : ∀ (i : VIns ℕ) c → defI i ≡ [] → ∀ n → memN n (proj₁ (walk c)) ≡ true → memN n (proj₁ (walk (i ⨾ c))) ≡ true
+  keep-live i c eq n mn = subst (λ ds → memN n (unionN (useI i) (minusN (proj₁ (walk c)) ds)) ≡ true) (sym eq)
+                            (mem-unionʳ n (useI i) (minusN (proj₁ (walk c)) []) (mem-minus n (proj₁ (walk c)) [] mn refl))
+
+  keep-apart : ∀ (i : VIns ℕ) c → defI i ≡ [] → apart col (proj₂ (walk (i ⨾ c))) ≡ true → apart col (proj₂ (walk c)) ≡ true
+  keep-apart i c eq a = subst (λ ds → apart col (pairs ds (minusN (proj₁ (walk c)) (copyOf i)) ++ pairs ds ds ++ proj₂ (walk c)) ≡ true) eq a
+
+  -- ★★ THE KEEPING STEP: a straight-line instruction that names nothing
+  keep-straight : ∀ (i : VIns ℕ) c frm bl e m st fs → Run (vstate frm bl (i ⨾ c) e m st) fs → KeepFacts i e m fs
+                → stepS VP (vstate frm bl (i ⨾ c) e m st) ≡ vstate frm bl c (proj₁ (stepI i e m)) (proj₂ (stepI i e m)) st
+                → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (insC i) fs)) λ ch
+                  → chain-ctrls ch ≡ 0 × Ends (stepS VP (vstate frm bl (i ⨾ c) e m st)) (runS (insC i) fs)
+  keep-straight i c frm bl e m st fs Rn F step-eq =
+    proj₁ chain , proj₁ (proj₂ chain) , proj₂ (proj₂ chain) , subst (λ σ → Ends σ fs′) (sym step-eq) (fin post)
+    where
+      open KeepFacts F
+      r = stepI i e m
+      fs′ = runS (insC i) fs
+      rest = proj₁ (codeC ps (Run.lab Rn) c)
+      chain = run-straight image (insC i) fs (λ _ → At-++ˡ image (fpc fs) (insC i) rest (Run.at Rn)) k-str
+      uses : ∀ n → memN n (useI i) ≡ true → memN n (proj₁ (walk (i ⨾ c))) ≡ true
+      uses n mn = mem-unionˡ n (useI i) (minusN (proj₁ (walk c)) (defI i)) mn
+      Kept = MemRel B (proj₂ r) fs′ × NamesAt (proj₁ r) fs′ (proj₁ (walk c)) × LocState.halted (floc fs′) ≡ false
+      post = k-step {proj₁ (walk (i ⨾ c))} {proj₁ (walk c)} (Run.ns Rn) uses (Run.names Rn) (keep-live i c k-def)
+      dfn′ : Defined (proj₁ r) (unionN (defI i) (Run.D Rn))
+      dfn′ n mn = inD (mem-union n (defI i) (Run.D Rn) mn)
+        where
+          inD : (memN n (defI i) ≡ true) ⊎ (memN n (Run.D Rn) ≡ true) → Σ _ λ w → proj₁ r n ≡ just w
+          inD (inj₁ q) = ⊥-elim (true≢false (trans (sym q) (cong (memN n) k-def)))
+          inD (inj₂ q) = let (w , ew) = Run.dfn Rn n q in w , trans (k-env n) ew
+      run′ : Kept → Run (vstate frm bl c (proj₁ r) (proj₂ r) st) fs′
+      run′ post = record
+        { rel    = proj₁ post
+        ; runs   = proj₂ (proj₂ post)
+        ; slots  = trans (proj₁ (runS-keeps (insC i) k-keep fs)) (Run.slots Rn)
+        ; names  = proj₁ (proj₂ post)
+        ; apartC = keep-apart i c k-def (Run.apartC Rn)
+        ; D      = unionN (defI i) (Run.D Rn)
+        ; defd   = ∧-r _ (Run.defd Rn)
+        ; dfn    = dfn′
+        ; ns     = λ n w en → Run.ns Rn n w (trans (sym (k-env n)) en)
+        ; hns    = k-hns (Run.ns Rn) (Run.hns Rn)
+        ; lab    = Run.lab Rn
+        ; at     = subst (λ p → At image p rest) (sym (runS-pc (insC i) fs (proj₂ (proj₂ post))))
+                         (At-++ʳ image (fpc fs) (insC i) rest (Run.at Rn)) }
+      fin : Kept ⊎ Stop (proj₂ r) fs′ → Ends (vstate frm bl c (proj₁ r) (proj₂ r) st) fs′
+      fin (inj₁ p) = inj₁ (run′ p)
+      fin (inj₂ q) = inj₂ q
+
+  open import Once.LinCore.EmitStore fmt {FS} using (module StoreStep)
+  open StoreStep ldConst k B owner fb col using (vst-step; vstM; vst-hns)
+  open import Once.LinCore.EmitFree fmt {FS} using (module FreeStep)
+  open FreeStep ldConst k B owner fb col using (vfree-step; vfrM; vfree-hns)
+  open import Once.LinCore.VCode fmt using (vst; vfree)
+  open import Data.Bool.Properties using (∨-zeroʳ)
+  open InFun owner B fb col using (get)
+
+  -- the first of two names is among them
+  first-mem : ∀ p s → memN p (p ∷ s ∷ []) ≡ true
+  first-mem p s = cong (λ b → b ∨ memN p (s ∷ [])) (refl-ᵇ p)
+
+  -- the second of two names is among them
+  second-mem : ∀ p s → memN s (p ∷ s ∷ []) ≡ true
+  second-mem p s = trans (cong (λ b → (s Data.Nat.≡ᵇ p) ∨ (b ∨ false)) (refl-ᵇ s)) (∨-zeroʳ (s Data.Nat.≡ᵇ p))
+
+  joint-vst : ∀ p j s c frm bl e m st fs {x y} → e p ≡ just x → e s ≡ just y → Run (vstate frm bl (vst p j s ⨾ c) e m st) fs
+            → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (insC (vst p j s)) fs)) λ ch
+              → chain-ctrls ch ≡ 0 × Ends (stepS VP (vstate frm bl (vst p j s ⨾ c) e m st)) (runS (insC (vst p j s)) fs)
+  joint-vst p j s c frm bl e m st fs {x} {y} ep es Rn =
+    keep-straight (vst p j s) c frm bl e m st fs Rn facts (step-eq refl (vm-runs Rn))
+    where
+      st-eq : stepI (vst p j s) e m ≡ (e , vstM x y j m)
+      st-eq = trans (cong (Data.Maybe.maybe′ (λ x′ → Data.Maybe.maybe′ (λ y′ → e , vstM x′ y′ j m) (e , faultM m) (e s)) (e , faultM m)) ep)
+                    (cong (Data.Maybe.maybe′ (λ y′ → e , vstM x y′ j m) (e , faultM m)) es)
+      Tv : AbstractReg → AbstractTrace
+      Tv r = if col s <ᵇ k then instr-store (Gp (col s)) (p-at r j) ∷ []
+             else instr-load (s-word (p-slot (suc (B + col s)))) Output ∷ instr-store Output (p-at r j) ∷ []
+      tv-all : ∀ {Q : AbstractInstr → Set} → (∀ r′ r → Q (instr-store r′ (p-at r j))) → Q (instr-load (s-word (p-slot (suc (B + col s)))) Output)
+             → ∀ r → All Q (Tv r)
+      tv-all {Q} qs ql r = go (col s <ᵇ k)
+        where
+          go : ∀ b → All Q (if b then instr-store (Gp (col s)) (p-at r j) ∷ []
+                            else instr-load (s-word (p-slot (suc (B + col s)))) Output ∷ instr-store Output (p-at r j) ∷ [])
+          go true  = qs (Gp (col s)) r ∷ []
+          go false = ql ∷ qs Output r ∷ []
+      facts : KeepFacts (vst p j s) e m fs
+      facts = record
+        { k-def  = refl
+        ; k-str  = base-all p Tv (tv-all (λ r′ r → st-store r′ (p-at r j)) (st-load _ _)) (st-load _ _)
+        ; k-keep = base-all p Tv (tv-all (λ r′ r → kp-store r′ (p-at r j)) (kp-load _ _)) (kp-load _ _)
+        ; k-step = λ {Lin} {out} nsE us nm live →
+                     vst-step p j s e m fs {Lin} {out} {x} {y} ep es (us p (first-mem p s)) (us s (second-mem p s)) (nsE p x ep)
+                       (Run.rel Rn) (Run.runs Rn) (fits fs (Run.slots Rn) p) (fits fs (Run.slots Rn) s) nm live
+        ; k-env  = λ n → cong (λ r → proj₁ r n) st-eq
+        ; k-hns  = λ nsE H → subst (λ r → HeapNS (Mem.loc (proj₂ r))) (sym st-eq) (vst-hns x y j m (nsE p x ep) (nsE s y es) H) }
+
+  joint-vfree : ∀ p j c frm bl e m st fs {x} → e p ≡ just x → Run (vstate frm bl (vfree p j ⨾ c) e m st) fs
+              → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (insC (vfree p j)) fs)) λ ch
+                → chain-ctrls ch ≡ 0 × Ends (stepS VP (vstate frm bl (vfree p j ⨾ c) e m st)) (runS (insC (vfree p j)) fs)
+  joint-vfree p j c frm bl e m st fs {x} ep Rn =
+    keep-straight (vfree p j) c frm bl e m st fs Rn facts (step-eq refl (vm-runs Rn))
+    where
+      st-eq : stepI (vfree p j) e m ≡ (e , vfrM x j m)
+      st-eq = cong (Data.Maybe.maybe′ (λ x′ → e , vfrM x′ j m) (e , faultM m)) ep
+      get-q : ∀ {Q : AbstractInstr → Set} → Q (instr-load (s-reg (Gp (col p))) Input1) → Q (instr-load (s-word (p-slot (suc (B + col p)))) Input1)
+            → Q (get Input1 p)
+      get-q {Q} q₁ q₂ = go (col p <ᵇ k)
+        where
+          go : ∀ b → Q (if b then instr-load (s-reg (Gp (col p))) Input1 else instr-load (s-word (p-slot (suc (B + col p)))) Input1)
+          go true  = q₁
+          go false = q₂
+      facts : KeepFacts (vfree p j) e m fs
+      facts = record
+        { k-def  = refl
+        ; k-str  = get-q {Straight} (st-load _ _) (st-load _ _) ∷ st-free j ∷ []
+        ; k-keep = get-q {Keeps} (kp-load _ _) (kp-load _ _) ∷ kp-free j ∷ []
+        ; k-step = λ {Lin} {out} nsE us nm live →
+                     vfree-step p j e m fs {Lin} {out} {x} ep (us p (self-mem p)) (Run.rel Rn) (Run.runs Rn) (fits fs (Run.slots Rn) p) nm live
+        ; k-env  = λ n → cong (λ r → proj₁ r n) st-eq
+        ; k-hns  = λ nsE H → subst (λ r → HeapNS (Mem.loc (proj₂ r))) (sym st-eq) (vfree-hns x j m H) }

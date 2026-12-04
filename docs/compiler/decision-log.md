@@ -27065,3 +27065,11 @@ caller derives it from `defd`); `base-all` gives the pointer fetch's `Straight`/
 what keeps `vld` sound while stack words stay outside `Pub` (D550); it is the EXTENSION POINT of D551 — when stack
 aggregates join `Pub`, `NS`/`HeapNS` relax together, no copying implied. Stores (`vst`) must keep `hns` (their word
 is a name's, so `NS`); sigops must too (an obligation of `vop`).
+
+**D557 (2026-12-04, unattended under keep-going): R4 (g) — the keeping step; `vst`, `vfree` in the joint.**
+`LinCore.EmitJoint.KeepFacts`/`keep-straight`: a straight-line instruction that names nothing (`defI i ≡ []`) — the
+environment as it was (`k-env`), every name live after it live before it (`keep-live`), the rest of the code's edges
+apart (`keep-apart`), and the heap kept `NS` (`k-hns`); it ends in `Ends`, like `straight`. `joint-vst` (with
+`EmitStore.stR-hns`/`StoreStep.vst-hns`: the stored word is a name's, so `NS` — the store keeps `HeapNS`) and
+`joint-vfree` (with `FreeStep.vfree-hns`: a free only clears cells, `freeMem-just`); `kp-free`. Both take the names'
+`e n ≡ just w` as hypotheses (the caller derives them from `defd`).

@@ -45,9 +45,9 @@ open import Once.LinCore.EmitStore fmt {FS} using (module StoreStep)
 open FlatMachine {FS} using (FlatState; module FlatState; flat-step-straight; straight-at; block-base?)
 open FlatState using (floc; falloc; fpc)
 open MemOps {FS} using (readLoc; clearBlock-aux)
-open AbstractExec {FS} using (reg-guard; reg-rd; freeBlock; freeMem; freeMark; freeAtMem; heapRefOf)
+open AbstractExec {FS} using (reg-guard; reg-rd; freeBlock; freeMem; freeMark; freeAtMem; heapRefOf; freeMem-just)
 open ExecFinal {FS} using (exec-load-with-value)
-open import Once.LinCore.EmitStop fmt {FS} using (module Stopped)
+open import Once.LinCore.EmitStop fmt {FS} using (module Stopped; HeapNS; module Words)
 
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 
@@ -74,6 +74,15 @@ module FreeStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (own
   -- ★ the VCode machine's free of `x`'s block
   vfrM : StoredValue FS → ℕ → Mem → Mem
   vfrM x j m = run (instr-free-heap j) (withI x m)
+
+  open Words ldConst using (run-hns)
+
+  -- ★ D557: a free only clears cells
+  vfree-hns : ∀ x j m → HeapNS (Mem.loc m) → HeapNS (Mem.loc (vfrM x j m))
+  vfree-hns x j m H = run-hns (instr-free-heap j) s′ alm H (λ H′ hl w e → H′ hl w (freeMem-just x (LocState.heapMem s′) hl e))
+    where
+      alm = Mem.alloc m
+      s′  = record (Mem.loc m) { regs = writeReg (LocState.regs (Mem.loc m)) Input1 x }
 
   -- ★★ from a state whose `Input1` holds the word: the free
   fr-core : ∀ j m fsB → MemRel B m fsB → LocState.halted (floc fsB) ≡ false

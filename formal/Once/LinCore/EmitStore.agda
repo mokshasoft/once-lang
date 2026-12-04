@@ -48,7 +48,8 @@ open FlatState using (floc; falloc; fpc)
 open MemOps {FS} using (readLoc; writeLocToStack; writeLoc; writeLocToHeap; writeHeapMem-aux)
 open AbstractExec {FS} using (load-src; reg-guard; src-rd; reg-rd; reg-in; store-place)
 open ExecFinal {FS} using (exec-load-with-value; frame-gate; exec-store-at-resolved; exec-store-in-block; in-block?; live-size)
-open import Once.LinCore.EmitStop fmt {FS} using (NS; ns-lit; ns-tag; ns-code; ns-heap; heapOf; gate-ns; ldOut; ld-res; heap-same; module Stopped)
+open import Once.LinCore.EmitStop fmt {FS} using (NS; ns-lit; ns-tag; ns-code; ns-heap; heapOf; gate-ns; ldOut; ld-res; heap-same; module Stopped; HeapNS)
+open import Relation.Nullary using (Dec; yes; no)
 
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 
@@ -84,6 +85,19 @@ st-res ns-lit  bs j y s = refl
 st-res ns-tag  bs j y s = refl
 st-res ns-code bs j y s = refl
 st-res (ns-heap {hl}) bs j y s = st-blk (in-block? bs (AtDynamic (offsetHL hl j))) (offsetHL hl j) y s
+
+-- ★ D557: a store of a no-stack-pointer word keeps the heap free of them
+stR-hns : ∀ o bs y s → NS y → HeapNS s → HeapNS (stR o bs y s)
+stR-hns (just hl) bs y s n H = blk (in-block? bs (AtDynamic hl))
+  where
+    blk : ∀ b → HeapNS (stBlk b hl y s)
+    blk true  hl′ w e = wr (hl ≟HL hl′) e
+      where
+        wr : ∀ (q : Dec (hl ≡ hl′)) → writeHeapMem-aux q (LocState.heapMem s hl′) y ≡ just w → NS w
+        wr (yes _) refl = n
+        wr (no _)  e′   = H hl′ w e′
+    blk false = H
+stR-hns nothing bs y s n H = H
 
 -- the same heap write keeps the heap's agreement
 heap-write-agree : ∀ s₁ s₂ hl y → (∀ l → Pub l → readLoc s₁ l ≡ readLoc s₂ l)
@@ -125,6 +139,16 @@ module StoreStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (ow
   -- ★ the VCode machine's store of `y` through `x`
   vstM : StoredValue FS → StoredValue FS → ℕ → Mem → Mem
   vstM x y j m = run (store-at j) (withO y (withI x m))
+
+  vst-hns : ∀ x y j m → NS x → NS y → HeapNS (Mem.loc m) → HeapNS (Mem.loc (vstM x y j m))
+  vst-hns x y j m ns ny H = subst (λ z → HeapNS (Mem.loc z)) (sym vm-eq) (stR-hns (stHL x j) (live-size alm) y s″ ny H)
+    where
+      lm  = Mem.loc m
+      alm = Mem.alloc m
+      s″  = record lm { regs = writeReg (writeReg (LocState.regs lm) Input1 x) Output y }
+      vm-eq : vstM x y j m ≡ mem (stR (stHL x j) (live-size alm) y s″) alm
+      vm-eq = cong (λ L → mem L alm)
+                (trans (cong (λ G → exec-store-at-resolved (live-size alm) j G y s″) (gate-ns ns alm j)) (st-res ns (live-size alm) j y s″))
 
   -- ★★ from a state whose register `r` holds the pointer and `rs` the word: the store
   tail-core : ∀ x y j r rs m fsB → NS x → MemRel B m fsB → LocState.halted (floc fsB) ≡ false
