@@ -49,6 +49,15 @@ open import Once.LinCore.VLowBlocks fmt bw
 open import Once.LinCore.VLowAt fmt bw
 import Once.LinCore.VNames
 
+-- the shuffles lowered to names only
+Plumb : ∀ {sh sh′} → Insᴵ sh sh′ → Set
+Plumb eout   = ⊥
+Plumb eoutq  = ⊥
+Plumb openω  = ⊥
+Plumb copen  = ⊥
+{-# CATCHALL #-}
+Plumb _      = ⊤
+
 module S (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) (F : St)
          {FS : FrameSemantics} (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS)
          (ldConst : ∀ {b} → Lit b → AbstractInstr) where
@@ -58,15 +67,6 @@ module S (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
   open Once.LinCore.VNames.V fmt ans bw {FS} U wordOf ldConst
   open Once.LinCore.VNames.N fmt ans bw {FS} ldConst using (Below)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env)
-
-  -- the shuffles lowered to names only
-  Plumb : ∀ {sh sh′} → Insᴵ sh sh′ → Set
-  Plumb eout   = ⊥
-  Plumb eoutq  = ⊥
-  Plumb openω  = ⊥
-  Plumb copen  = ⊥
-  {-# CATCHALL #-}
-  Plumb _      = ⊤
 
   -- a tag inside a pair is no word either
   valN-untag : ∀ {rd e l X A} {x : MV X} {a : MV A} ns → ValN rd e ns (mpair (mct {l = l} x) a) → ValN rd e ns (mpair x a)
@@ -154,3 +154,28 @@ module S (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
   shuffle-below (sh-openω _) L sg ()
   shuffle-below (sh-copen _) L sg ()
   shuffle-below (sh-copenν _) L sg ()
+
+  -- ★ a plumbing shuffle emits nothing
+  shuffle-ins : ∀ {sh sh′ T} {i : Insᴵ sh sh′} {c : Codeᴵ sh′ T} {m m′ t}
+              → Shuffle i m m′ t → (L : VLow (i ⨾ c)) (sg : Straight i) → Plumb i → Next.ins (nextAt L sg) ≡ []
+  shuffle-ins sh-unpair      (vlow (v ∥ₙ (a ∷ o)) (_ , _) k kg σ fi) sg pl = refl
+  shuffle-ins sh-pair        (vlow (v ∥ₙ (a ∷ b ∷ o)) (_ , _) k kg σ fi) sg pl = refl
+  shuffle-ins sh-swap        (vlow (v ∥ₙ (a ∷ b ∷ o)) (_ , _) k kg σ fi) sg pl = refl
+  shuffle-ins sh-unit        (vlow nm (_ , _) k kg σ fi) sg pl = refl
+  shuffle-ins sh-untag       (vlow nm (_ , _) k kg σ fi) sg pl = refl
+  shuffle-ins sh-untag₁      (vlow nm (_ , _) k kg σ fi) sg pl = refl
+  shuffle-ins sh-tag₁        (vlow nm (_ , _) k kg σ fi) sg pl = refl
+  shuffle-ins sh-elend       (vlow nm (_ , _) k kg σ fi) sg pl = refl
+  shuffle-ins sh-eunlend     (vlow nm (_ , _) k kg σ fi) sg pl = refl
+  shuffle-ins sh-elift       (vlow nm (_ , _) k kg σ fi) sg pl = refl
+  shuffle-ins (sh-efst _)    (vlow nm (_ , _) k kg σ fi) sg pl = refl
+  shuffle-ins (sh-esnd _)    (vlow nm (_ , _) k kg σ fi) sg pl = refl
+  shuffle-ins (sh-epair _)   (vlow nm (_ , _) k kg σ fi) sg pl = refl
+  shuffle-ins (sh-eapp _)    (vlow nm (_ , _) k kg σ fi) sg pl = refl
+  shuffle-ins sh-epop        (vlow nm (_ , _) k kg σ fi) sg pl = refl
+  shuffle-ins (sh-eword _)   (vlow nm (_ , _) k kg σ fi) sg pl = refl
+  shuffle-ins (sh-eout _)    L sg ()
+  shuffle-ins (sh-eoutq _)   L sg ()
+  shuffle-ins (sh-openω _)   L sg ()
+  shuffle-ins (sh-copen _)   L sg ()
+  shuffle-ins (sh-copenν _)  L sg ()

@@ -27667,3 +27667,11 @@ pointer as it is, `EmitStop.gate-ns ns-heap`); `ld-step`: one `vld` binds the na
 kept; `ldN-run`: `ldN p o ds` runs in `length ds` steps to `sets e ds ws`, the pointer's name not among `ds`. With
 D613's freshness (`BelowN`: a point's names below the builder's counter, fresh names at or above it) the point's
 other names keep their words. The relation (`VRelated`) gains `BelowN` next.
+
+**D616 (2026-12-04, unattended under keep-going; for review): VStepSim's step, case by case — first the shuffle
+(`LinCore/VStepS`).** `step-shuffle`: a plumbing shuffle (`VShuffle.Plumb`, now top level) relates the machine
+unchanged (N = 0) at `nextAt`'s next point: code by `Next.at` and `shuffle-ins` (no instructions), names by
+`shuffle-names`, freshness by `shuffle-below`, the continuation by `Next.kk` (new field: the next point's continuation
+is the point's, so `KR` carries over without `nextAt` reducing). Each step case is a lemma `VRelated c r m n σ →
+VRelated c′ r′ m′ n′ (stepsS P N σ)` (plus log and control counts) in its own small module; the instance assembles
+them by `StepI`'s constructor.
