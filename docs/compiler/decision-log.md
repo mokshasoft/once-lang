@@ -27419,3 +27419,11 @@ of `sizeF`'s where (same function; extraction unchanged in behaviour). `EmitStep
 `buf-head`, `BlockIn`, `bs-block`, `entry-buf`, `block-buf`, `buf-pos` — every instruction's buffer need in a function's
 entry or blocks is within `bufOf f`, and `0 < bufOf f`: the `≤ B`/`0 < B` parts of the obligations, once `Live` knows its
 function and code position (next). Keep-going checked (132 modules).
+
+**D586 (2026-12-04, unattended under keep-going): where the VCode machine is.** `LinCore.VPlaced`: `Pos F c` (a suffix of
+F's entry or of one of its blocks' bodies), `Placed σ` (the state's code placed in some F under F's blocks, and every
+suspended caller's too) and `Placed.step : Placed σ → Placed (stepS VP σ)` — over the VCode machine alone, by the
+code's form (a straight step the tail, a jump the block's body via `blockAt`, a call the callee's entry with the caller
+suspended at its continuation, a return the caller's place, a fault or halt the same). `EmitStepSim.code-buf`/`ins-buf`:
+a placed code's buffer needs fit its function's buffer (D585), so the `≤ B` obligations hold once `Live.P ≡ funP F` for
+the placed F — next: the relation carries `Placed` and that equality. Keep-going checked (133 modules).

@@ -18,6 +18,7 @@ import Data.Bool
 import Once.LinCore.VEmit
 import Once.LinCore.VAlloc
 import Once.LinCore.VCheck
+import Once.LinCore.VPlaced
 open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.List using (List; []; _∷_; length)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
@@ -42,6 +43,8 @@ import Data.Nat
 import Data.Nat.Properties
 
 module Once.LinCore.EmitStepSim (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
+
+open Once.LinCore.VPlaced fmt using (Suffix; here; there; BlockIn; bhere; bthere; Pos)
 
 open import Once.LinCore.VCode fmt using (module VFun; VFun; VIns; VCode; VBlock; module VBlock; module Step; module Machine; _⨾_; jmp; brt; ret; leave;
                                           vmov; vld; vaddr; valloc; vfree; vlit; vtag; vcode; vnz; vst; vop; vcall; vcallc)
@@ -245,11 +248,6 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
 
   open Once.LinCore.VEmit.Emit fmt ldConst k using (sizeC; sizeF; bufI)
 
-  -- a code's suffixes: itself, and its tail's
-  data Suffix : VCode ℕ → VCode ℕ → Set where
-    here  : ∀ {c} → Suffix c c
-    there : ∀ {i c c₀} → Suffix (i ⨾ c) c₀ → Suffix c c₀
-
   buf-suffix : ∀ {c c₀} → Suffix c c₀ → proj₂ (sizeC c) ≤ proj₂ (sizeC c₀)
   buf-suffix here                = Data.Nat.Properties.≤-refl
   buf-suffix (there {i} {c} sfx) = Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤n⊔m (bufI i) (proj₂ (sizeC c))) (buf-suffix sfx)
@@ -264,11 +262,6 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   bs-acc []       acc = Data.Nat.Properties.≤-refl
   bs-acc (b ∷ bs) acc = Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤n⊔m (length (VBlock.params b) ⊔ proj₂ (sizeC (VBlock.body b))) (proj₂ acc))
                           (bs-acc bs _)
-
-  -- a block's body, at block index `l`
-  data BlockIn (b : VBlock ℕ) : List (VBlock ℕ) → Set where
-    bhere  : ∀ {bs} → BlockIn b (b ∷ bs)
-    bthere : ∀ {b′ bs} → BlockIn b bs → BlockIn b (b′ ∷ bs)
 
   bs-block : ∀ {b} bs acc → BlockIn b bs → proj₂ (sizeC (VBlock.body b)) ≤ proj₂ (sizeBs bs acc)
   bs-block {b} (b ∷ bs) acc bhere =
@@ -287,3 +280,11 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   -- the buffer is at least one word
   buf-pos : ∀ f → 0 < bufOf f
   buf-pos f = Data.Nat.Properties.m≤m⊔n 1 (proj₂ (sizeF f))
+
+  -- ★ (D586) a placed code's buffer needs: within its function's buffer
+  code-buf : ∀ F {c} → Pos F c → proj₂ (sizeC c) ≤ bufOf F
+  code-buf F (inj₁ s)            = Data.Nat.Properties.≤-trans (buf-suffix s) (entry-buf F)
+  code-buf F (inj₂ (b , bi , s)) = Data.Nat.Properties.≤-trans (buf-suffix s) (block-buf F bi)
+
+  ins-buf : ∀ F {i c} → Pos F (i ⨾ c) → bufI i ≤ bufOf F
+  ins-buf F {i} {c} p = Data.Nat.Properties.≤-trans (buf-head i c) (code-buf F p)
