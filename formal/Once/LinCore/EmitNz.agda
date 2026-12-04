@@ -50,7 +50,7 @@ open FlatState using (floc; falloc; fpc)
 open MemOps {FS} using (readLoc)
 open AbstractExec {FS} using (reg-guard; reg-rd)
 open ExecFinal {FS} using (exec-load-with-value)
-open import Once.LinCore.EmitStop fmt {FS} using (module Stopped)
+open import Once.LinCore.EmitStop fmt {FS} using (module Stopped; NS; ns-tag; HeapNS; module Words)
 
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 
@@ -73,6 +73,23 @@ module NzStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (owner
   -- ★ `vnz d s`'s flat run: the load, `out-nz`, `put d`
   vnzF : ℕ → ℕ → FlatState → FlatState
   vnzF d s fs = runS (put d) (nzF (runS (get Output s ∷ []) fs))
+
+  open Words ldConst using (OutNS; run-ns; run-hns)
+
+  -- ★ D558: running, it holds a tag, no stack pointer; it writes no heap
+  nz-ns : ∀ x m → OutNS (nzRun x m)
+  nz-ns (SV-Lit fits-int n)   m = run-ns (instr-reg-op out-nz) (record (Mem.loc m) { regs = writeReg (LocState.regs (Mem.loc m)) Output (SV-Lit fits-int n) }) (Mem.alloc m) (λ _ → ns-tag)
+  nz-ns (SV-Lit fits-float n) m = λ ()
+  nz-ns (SV-Tag t)            m = λ ()
+  nz-ns (SV-Ptr l)            m = λ ()
+  nz-ns (SV-Code c)           m = λ ()
+
+  nz-hns : ∀ x m → HeapNS (Mem.loc m) → HeapNS (Mem.loc (nzRun x m))
+  nz-hns (SV-Lit fits-int n)   m H = run-hns (instr-reg-op out-nz) (record (Mem.loc m) { regs = writeReg (LocState.regs (Mem.loc m)) Output (SV-Lit fits-int n) }) (Mem.alloc m) H (λ H′ → H′)
+  nz-hns (SV-Lit fits-float n) m H = H
+  nz-hns (SV-Tag t)            m H = H
+  nz-hns (SV-Ptr l)            m H = H
+  nz-hns (SV-Code c)           m H = H
 
   -- ★★ from a state whose `Output` holds the word: `out-nz`, then `put d`
   nz-core : ∀ d m fsB → MemRel B m fsB → LocState.halted (floc fsB) ≡ false → FitsC (col d) fsB

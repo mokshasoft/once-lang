@@ -27073,3 +27073,12 @@ apart (`keep-apart`), and the heap kept `NS` (`k-hns`); it ends in `Ends`, like 
 `EmitStore.stR-hns`/`StoreStep.vst-hns`: the stored word is a name's, so `NS` — the store keeps `HeapNS`) and
 `joint-vfree` (with `FreeStep.vfree-hns`: a free only clears cells, `freeMem-just`); `kp-free`. Both take the names'
 `e n ≡ just w` as hypotheses (the caller derives them from `defd`).
+
+**D558 (2026-12-04, unattended under keep-going): R4 (g) — the flat side of a step, apart; `vnz` in the joint.**
+`LinCore.EmitJoint.Flat fs fs′ n`: a chain with no control step, the frame's reservation kept, the pc past `n`
+instructions when the end runs, and then the start ran (`e-back`); `straight-flat` (from `run-straight`, `runS-keeps`,
+`runS-pc`, `runS-back`), `flat-++`. `DefFacts`/`step-core`: the defining step against any flat end state with its
+`Flat`; `straight` is `step-core` over the straight run (`InsFacts` unchanged, so the instances are). `vnz`: its
+flat run is the load, `nz-flat` (`out-nz` as `do-nz`, one step, or none from a halted state; `nz-slots`, `nz-pc`), then
+`put d` — `joint-vnz` ends at `NzStep.vnzF`; `NzStep.nz-ns`/`nz-hns` (`sv-nz` gives a tag; no heap written). Every
+straight-line VCode instruction but `vmov` and `vop` is now in the joint.
