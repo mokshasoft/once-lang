@@ -27031,3 +27031,12 @@ still related), `tail-core` (one `instr-store` from a state whose registers hold
 block bound `live-size` on the same allocator, `al-eq`), `s-core` (the word's register, or its slot loaded into
 `Output`), `vst-core` (with the pointer's base), `vst-step` (with `keep-step`): the names all kept, or both
 stopped alike. The stored word need not be `NS` here; keeping `NS` of heap words (R4 (e)) will ask it of `s`.
+
+**D554 (2026-12-04, unattended under keep-going): R4 (g) — `vaddr`; `into d` of a load, once.**
+`LinCore.EmitVal.ValStep.val-core`: from a related running state, `into d src` where the source addresses no slot and
+its load writes the same `Maybe` word on both machines — `d` holds it with nothing else moved (`Post`), or both
+stopped alike; `from-fs`. `LinCore.EmitLoad.tail-core` now IS `val-core` of `s-word (p-at r j)` (its copy of the
+chain removed). `LinCore.EmitAddr`: `adOut`/`ad-res` (an address resolves to the word inside the block, else a
+fault); `AddrStep`: `tail-core` (`val-core` of `s-addr-at r j`), `vaddr-core` (with the base), `vaddr-step`
+(with `def-step`). NO `NS` hypothesis: the heap gate faults on a stack pointer and a non-pointer on both machines,
+and the address depends on the pointer and the allocator alone (`al-eq`).

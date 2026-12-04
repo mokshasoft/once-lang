@@ -47,6 +47,7 @@ open FlatState using (floc; falloc; fpc)
 open MemOps {FS} using (readLoc; writeLocToStack)
 open AbstractExec {FS} using (load-src; reg-guard; src-rd; reg-rd)
 open ExecFinal {FS} using (exec-load-with-value; exec-load-at-resolved; frame-gate)
+open import Once.LinCore.EmitVal fmt {FS} using (module ValStep)
 open import Once.LinCore.EmitStop fmt {FS} using (NS; heapOf; gate-ns; ldOut; ld-res; heap-same; module Stopped)
 
 open import Data.Sum using (_⊎_; inj₁; inj₂)
@@ -57,14 +58,9 @@ module LoadStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (own
   open Names k B using (rdC)
   open Once.LinCore.VEmit.Emit fmt ldConst k using (module InFun)
   open InFun owner B fb col using (into)
-  open P ldConst k B col using (Post; module Post; FitsC; module At; rel-regs; rd-regs)
+  open P ldConst k B col using (module Post; FitsC; rd-regs)
   open Stopped ldConst using (Stop)
-
-  gpN = FrameSemantics.fs-gp FS
-
-  -- what a step leaves: related and running, or both stopped alike
-  Res : Mem → FlatState → FlatState → ℕ → Set
-  Res m′ fs fs′ d = Post m′ fs fs′ d (outOf m′) ⊎ Stop m′ fs′
+  open ValStep ldConst k B owner fb col using (Res; val-core; from-fs)
 
   -- ★ the VCode machine's load through `x`
   vldM : StoredValue FS → ℕ → Mem → Mem
@@ -75,7 +71,8 @@ module LoadStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (own
             → reg-rd (floc fsB) r ≡ true → readReg (LocState.regs (floc fsB)) r ≡ x
             → Res (vldM x j m) fsB (runS (into d (s-word (p-at r j))) fsB) d
   tail-core x j d r m fsB ns R h Fd Hr Hx =
-    subst (λ z → Res z fsB (runS (into d (s-word (p-at r j))) fsB) d) (sym vm-eq) (go (col d <ᵇ k) refl)
+    subst (λ z → Res z fsB (runS (into d (s-word (p-at r j))) fsB) d) (sym vm-eq)
+      (val-core (s-word (p-at r j)) MV d m fsB (writeReg (LocState.regs lm) Input1 x) R h Fd refl Hr ld-flat)
     where
       sB  = floc fsB
       rgB = LocState.regs sB
@@ -96,57 +93,6 @@ module LoadStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (own
       ld-flat dst = trans (cong (λ z → exec-load-at-resolved j dst (frame-gate al j (sv-as-loc z)) sB) Hx)
                       (trans (cong (λ G → exec-load-at-resolved j dst G sB) (gate-ns ns al j))
                         (trans (ld-res j dst (heapOf x) sB) (cong (λ v → exec-load-with-value dst v sB) mv-eq)))
-      R₂ : ∀ v → MemRel B (mem (record s′ { regs = writeReg (writeReg (LocState.regs lm) Input1 x) Output v }) alm) fsB
-      R₂ v = rel-regs _ R
-      stop : ∀ (fs′ : FlatState) → floc fs′ ≡ record sB { halted = true ; faulted = true }
-           → Stop (mem (exec-load-with-value Output nothing s′) alm) fs′
-      stop fs′ e = record
-        { v-halted = refl
-        ; f-halted = cong LocState.halted e
-        ; end-eq   = trans (cong (λ b → b , true) (MemRel.lft-eq R)) (sym (cong ending e))
-        ; log-eq   = trans (MemRel.log-eq R) (sym (cong LocState.ev-log e)) }
-
-      Mv : Maybe (StoredValue FS) → Mem
-      Mv mv = mem (exec-load-with-value Output mv s′) alm
-
-      -- ★ `d` a register
-      fin-reg : (cd <ᵇ k) ≡ true → ∀ mv → Res (mem (exec-load-with-value Output mv s′) alm) fsB
-                                             (record fsB { floc = exec-load-with-value (Gp cd) mv sB ; fpc = suc (fpc fsB) }) d
-      fin-reg ed (just v) = inj₁ (At.postGp (Mv (just v)) fsB (R₂ v) h d v v refl ed (suc (fpc fsB)))
-      fin-reg ed nothing  = inj₂ (stop _ refl)
-
-      -- ★ `d` a slot
-      fin-slot : (cd <ᵇ k) ≡ false → ∀ mv → Res (mem (exec-load-with-value Output mv s′) alm) fsB
-                   (runS (store-at-slot jd ∷ []) (record fsB { floc = exec-load-with-value Output mv sB ; fpc = suc (fpc fsB) })) d
-      fin-slot ed (just v) =
-        subst (λ b′ → Res (Mv (just v)) fsB (if b′ then f₁ else flat-step-straight (store-at-slot jd) f₁) d) (sym h)
-          (subst (λ G → Res (Mv (just v)) fsB (straight-at G (store-at-slot jd) f₁) d) (sym (proj₂ Fd ed))
-            (inj₁ (At.postSl (Mv (just v)) fsB (R₂ v) h d v (writeReg rgB Output v) refl refl v refl ed (suc (suc (fpc fsB))))))
-        where
-          f₁ : FlatState
-          f₁ = record fsB { floc = record sB { regs = writeReg rgB Output v } ; fpc = suc (fpc fsB) }
-      fin-slot ed nothing  = inj₂ (stop _ refl)
-
-      I : AbstractReg → AbstractInstr
-      I dst = instr-load (s-word (p-at r j)) dst
-
-      go : ∀ b → (cd <ᵇ k) ≡ b → Res (mem (exec-load-with-value Output MV s′) alm) fsB
-                                    (runS (if b then I (Gp cd) ∷ [] else I Output ∷ store-at-slot jd ∷ []) fsB) d
-      go true ed =
-        subst (λ b′ → Res (Mv MV) fsB (if b′ then fsB else flat-step-straight (I (Gp cd)) fsB) d) (sym h)
-          (subst (λ Y → Res (Mv MV) fsB (record fsB { floc = reg-guard Y sB (load-src (s-word (p-at r j)) (Gp cd) sB al) ; fpc = suc (fpc fsB) }) d)
-                 (sym (∧-t Hr (proj₁ Fd ed)))
-                 (subst (λ L → Res (Mv MV) fsB (record fsB { floc = L ; fpc = suc (fpc fsB) }) d) (sym (ld-flat (Gp cd))) (fin-reg ed MV)))
-      go false ed =
-        subst (λ b′ → Res (Mv MV) fsB (if b′ then fsB else runS (store-at-slot jd ∷ []) (flat-step-straight (I Output) fsB)) d) (sym h)
-          (subst (λ Y → Res (Mv MV) fsB (runS (store-at-slot jd ∷ []) (record fsB { floc = reg-guard Y sB (load-src (s-word (p-at r j)) Output sB al) ; fpc = suc (fpc fsB) })) d)
-                 (sym (∧-t Hr refl))
-                 (subst (λ L → Res (Mv MV) fsB (runS (store-at-slot jd ∷ []) (record fsB { floc = L ; fpc = suc (fpc fsB) })) d) (sym (ld-flat Output)) (fin-slot ed MV)))
-
-  -- a `Post` from a state that differs from `fs` in `Input1` alone, as one from `fs`
-  from-fs : ∀ {m′ fsB fs′ d w} {fs : FlatState} → (∀ c → rdC fsB c ≡ rdC fs c) → Post m′ fsB fs′ d w ⊎ Stop m′ fs′ → Post m′ fs fs′ d w ⊎ Stop m′ fs′
-  from-fs same (inj₁ Q) = inj₁ (record { rel = Post.rel Q ; at-d = Post.at-d Q ; others = λ c ne → trans (Post.others Q c ne) (same c) ; runs = Post.runs Q })
-  from-fs same (inj₂ S) = inj₂ S
 
   open InFun owner B fb col using (insC)
 

@@ -231,3 +231,6 @@ import Once.LinCore.EmitStop
 import Once.LinCore.EmitLoad
 -- R4 (g) (D553): `vst`'s step — the same heap write, or both stopped
 import Once.LinCore.EmitStore
+-- R4 (g) (D554): `into d` of a load both machines see alike; `vaddr`'s step
+import Once.LinCore.EmitVal
+import Once.LinCore.EmitAddr
