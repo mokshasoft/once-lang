@@ -253,3 +253,5 @@ import Once.LinCore.EmitFrames
 import Once.LinCore.EmitCall
 -- Plan 0.159 R4 (g) D573: ret in the joint — the results through the caller's area, the frame left, the caller's Run and its frames.
 import Once.LinCore.EmitRet
+-- Plan 0.159 R4 (g) D574: vcall in the joint — the arguments out, the call, the callee's entry and parameters in; the callee's Run and the caller suspended (SavedAt, Frames one deeper).
+import Once.LinCore.EmitEnter

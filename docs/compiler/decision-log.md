@@ -27287,3 +27287,21 @@ callee —, the results by `sets-step` with `SavedAt.rsep`/`rdist`), and `Frames
 `gets e xs ≡ just ws` (from `Run.dfn`, as the other joints take it), the frame and the return's budget equal to `FR`
 (`fr f ≡ frOf f`, a layout fact), the arity (`length rs ≡ length ws`, R2b) and the results inside the caller's
 buffer (`length ws ≤ B` of the caller, `VEmit.bufOf` counts a call's results).
+
+**D574 (2026-12-04, unattended under keep-going, for review): R4 (g) — `vcall` in the joint.**
+`LinCore.EmitEnter`: `EnterStep.param1-core`/`paramsIn-core` (each parameter's word loaded through `Input1` from
+the caller's frame — the saved frame on top, inside the window, `win-saved` — into its colour: the names' chain,
+the relation, the allocator and `Input1` kept, every frame but the callee's kept); `paramsIn-free`/`-freeB`,
+`ToBufFrames.toBuf-free`/`-freeB` (the arguments below the caller's slot `B`), `clear-other`, `run-cons`;
+`JointCall.joint-call`: the VCode `vcall` (`callS`, `enterM`) against `toBuf 0 as`, `lea-slot 0`, `mov-to-input`,
+`c-call-fn` (`do-call-at`: `enter-call`, the return address pushed), the callee's `c-entry` (`do-thunk`: the frame
+grown and cleared, as `enterM`), `mov-to-output`, `store-at-slot B′` and `paramsIn 0 ps` — the callee's `Run` under
+ITS parameters (the relation moves to `enterM` by fields: `MemRel` is `B`-free and heap-only; the parameters' names
+by `sets-step` from the empty environment), and `Frames` one deeper: the callee's frame `≺` the caller's
+(`shift-below`, `shift-≺`), its slot `B′` the caller's buffer address, the caller `SavedAt` (its names live after
+the call in its slots, kept: the callee's writes are its own frame's; `defs-sep` gives the results' separation), the
+frames above kept (`chain-keep`). Hypotheses (for review): `gets e as ≡ just ws` (as the other joints), `frm ≡ FR`,
+`length as ≤ B` (the arguments inside the caller's buffer), the names live across the call in slots (the checker's
+`cross` fact, `checkF`), and `Callee`: the function found on both machines (`findFn`, `find-fn`), its reservation
+`fr F ≡ FR′`, its entry's code at the entry (`funC`'s prefix), the arity, and the checker's facts on its entry
+(parameters' colours apart — `Graph.confl`'s `pairs params params` —, `apart` over its entry's edges, `codeD params`).
