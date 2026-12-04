@@ -26,6 +26,7 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; cong₂; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.Spec.Name using (CanonicalName)
+open import Once.CCC.Label using (EntryId)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Locations using (ValueLocation; AtStack; AtDynamic)
@@ -59,7 +60,7 @@ c-tag t = record { c-slot = refl ; c-rd = λ _ → refl ; c-ld = λ _ _ _ → re
 c-code : ∀ ℓ → Const (s-code ℓ) (SV-Code ℓ)
 c-code ℓ = record { c-slot = refl ; c-rd = λ _ → refl ; c-ld = λ _ _ _ → refl }
 
-module IntoStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (owner : CanonicalName) (fb : ℕ) (col : ℕ → ℕ) where
+module IntoStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; run; outOf)
   open Rel ldConst using (MemRel; module MemRel; cur; module Names)
   open Names k B using (rdC)

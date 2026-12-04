@@ -42,6 +42,12 @@ open import Once.LinCore.VCode fmt
 open import Once.LinCore.VCheck fmt using (allocV)
 
 -- `k`: the target's registers (`Target.Arch.arch-gp`; D537: colours `< k` in `Gp`, 0 every name in a slot)
+-- ★ D552: a function's block and stub labels, unique in the image: a function `f`'s under `f`, a thunk
+-- `ℓ`'s under `ℓ`'s own path and index (a trampoline shares its block's owner name: `Lower.tl`)
+labOf : EntryId → ℕ → LabelId
+labOf (e-fn f)    l = mkLabelId f [] (suc l)
+labOf (e-thunk ℓ) l = mkLabelId (LabelId.owner ℓ) (LabelId.path ℓ ++ LabelId.idx ℓ ∷ []) (suc l)
+
 module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) where
 
   -- what a base's words are to a sigop (`VCode.Step.kind`)
@@ -107,7 +113,7 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) where
   -- ★ the code, in a function's frame `B` (the buffer's size; the save slot `B`, name `n` at `suc B + n`)
   ----------------------------------------------------------------------
 
-  module InFun (owner : CanonicalName) (B : ℕ) (fb : ℕ) (col : ℕ → ℕ) where
+  module InFun (owner : EntryId) (B : ℕ) (fb : ℕ) (col : ℕ → ℕ) where
     -- a name's slot: its location number's (`VCheck.allocV`), past the buffer and the save slot
     sl : ℕ → ℕ
     sl n = suc (B + col n)
@@ -147,7 +153,7 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) where
 
     -- a block's label, a branch stub's
     lab : ℕ → LabelId
-    lab l = mkLabelId owner [] (suc l)
+    lab l = labOf owner l
 
     -- names into the buffer from slot `k`; the buffer into names
     toBuf : ℕ → List ℕ → AbstractTrace
@@ -255,10 +261,6 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) where
     paramsIn j []       = []
     paramsIn j (n ∷ ns) = into n (s-word (p-at Input1 j)) ++ paramsIn (suc j) ns
 
-  -- an entry's owner, for its labels
-  ownerOf : EntryId → CanonicalName
-  ownerOf (e-fn f)    = f
-  ownerOf (e-thunk ℓ) = LabelId.owner ℓ
 
   bufOf frOf : VFun ℕ → ℕ
   bufOf f = 1 ⊔ proj₂ (sizeF f)
@@ -271,8 +273,8 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) where
   funC : VFun ℕ → AbstractTrace
   funC f =
     instr-ctrl (c-entry (VFun.name f) (frOf f)) ∷ mov-to-output ∷ store-at-slot (bufOf f)
-    ∷ InFun.paramsIn (ownerOf (VFun.name f)) (bufOf f) (frOf f) (colOf f) 0 (VFun.params f)
-    ++ InFun.bodyC (ownerOf (VFun.name f)) (bufOf f) (frOf f) (colOf f) f
+    ∷ InFun.paramsIn (VFun.name f) (bufOf f) (frOf f) (colOf f) 0 (VFun.params f)
+    ++ InFun.bodyC (VFun.name f) (bufOf f) (frOf f) (colOf f) f
 
   funsC : List (VFun ℕ) → AbstractTrace
   funsC []       = []
@@ -281,5 +283,5 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) where
   -- ★ the program: main from the start, then every function
   progC : VFun ℕ → List (VFun ℕ) → AbstractTrace
   progC mainF fs =
-    instr-ctrl (c-start (frOf mainF) start-stack-words) ∷ InFun.bodyC (ownerOf (VFun.name mainF)) (bufOf mainF) (frOf mainF) (colOf mainF) mainF
+    instr-ctrl (c-start (frOf mainF) start-stack-words) ∷ InFun.bodyC (VFun.name mainF) (bufOf mainF) (frOf mainF) (colOf mainF) mainF
     ++ funsC fs

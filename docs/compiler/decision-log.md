@@ -27012,3 +27012,13 @@ language commitment: such a region, allocated by the VCode machine with the fram
 `Pub` (both machines write it alike; the flat gates already check live-frame windows), and `NS` would weaken to "no
 pointer into the emission's own slots" (the names' slots, the save slot, the buffer). Nothing copies data today:
 aggregates live on the heap and are passed by heap pointer.
+
+**D552 (2026-12-04, unattended under keep-going): UNIQUE LABELS FOR THUNK-OWNED CODE (extracted code changed).**
+Found while laying out R4's jump step (the flat `c-jmp` jumps to the FIRST `c-label` of its id in the image, so the
+proof needs every block/stub label unique): `VEmit.InFun.lab l` was `mkLabelId owner [] (suc l)` with
+`ownerOf (e-thunk ℓ) = LabelId.owner ℓ`, and VLower's block `j` (`e-fn (nameOf j)`) and trampoline `j`
+(`e-thunk (tl j)`, `tl j = mkLabelId (nameOf j) [] 0`) share the owner name `nameOf j` — their labels would coincide
+had a trampoline blocks or branches (none today: `tfun` bodies are straight-line, so no program changes meaning).
+Now `labOf : EntryId → ℕ → LabelId`: a function `f`'s labels `mkLabelId f [] (suc l)`, a thunk `ℓ`'s
+`mkLabelId (owner ℓ) (path ℓ ++ idx ℓ ∷ []) (suc l)` — unique because entries are; `InFun` takes the `EntryId`
+(`ownerOf` deleted; the `Emit*` proof modules pass it through).

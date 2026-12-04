@@ -118,11 +118,12 @@ slot-apart B c c′ ne e = ne (sym (Data.Nat.Properties.+-cancelˡ-≡ B c c′ 
 ------------------------------------------------------------------------
 
 open import Once.Spec.Name using (CanonicalName)
+open import Once.CCC.Label using (EntryId)
 open import Once.LinCore.VCode fmt using (VIns; vlit)
 import Once.LinCore.VEmit
 open import Once.LinCore.EmitFlat {FS} using (runS)
 
-module LitStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (owner : CanonicalName) (fb : ℕ) (col : ℕ → ℕ) where
+module LitStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; run; outOf)
   open Rel ldConst using (MemRel; module MemRel; cur; module Names)
   open Names k B using (rdC)

@@ -28,6 +28,7 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; cong₂; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.Spec.Name using (CanonicalName)
+open import Once.CCC.Label using (EntryId)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Locations using (ValueLocation; AtStack; AtDynamic)
@@ -47,7 +48,7 @@ open MemOps {FS} using (readLoc; writeLocToStack)
 open AbstractExec {FS} using (load-src; reg-guard)
 open ExecFinal {FS} using (exec-load-with-value)
 
-module MovStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (owner : CanonicalName) (fb : ℕ) (col : ℕ → ℕ) where
+module MovStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem)
   open Rel ldConst using (MemRel; module MemRel; cur; module Names)
   open Names k B using (rdC)

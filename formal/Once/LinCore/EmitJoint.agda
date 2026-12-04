@@ -35,6 +35,7 @@ import Data.Nat
 import Once.LinCore.EmitNames
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.Spec.Name using (CanonicalName)
+open import Once.CCC.Label using (EntryId)
 open import Once.LinCore.Flat using (Lit)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
 open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
@@ -154,7 +155,7 @@ open import Once.LinCore.EmitPost fmt {FS} using (module P)
 open import Once.LinCore.EmitNames fmt using (module Def; module OnWalk; not-one; ∧-r)
 
 module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ))
-             (k B : ℕ) (owner : CanonicalName) (fb : ℕ) (col : ℕ → ℕ) (LI Pm ps : ℕ → List ℕ)
+             (k B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (LI Pm ps : ℕ → List ℕ)
              (image : AbstractTrace) (FR : ℕ)
              (gpfit : ∀ n → (col n <ᵇ k) ≡ true → (col n <ᵇ FrameSemantics.fs-gp FS) ≡ true)
              (slfit : ∀ n → (col n <ᵇ k) ≡ false → (suc (B + col n) <ᵇ FR) ≡ true) where
