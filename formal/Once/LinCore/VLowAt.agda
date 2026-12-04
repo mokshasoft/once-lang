@@ -26,6 +26,7 @@ open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 open import Data.List.Membership.Propositional using (_∈_)
 import Data.Empty
+import Data.Unit
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.LinCore.Flat using (Base)
 
@@ -39,7 +40,7 @@ open import Once.LinCore.Code fmt bw using (Sh; _∣_)
 open import Once.LinCore.Image fmt bw
 open import Once.LinCore.Keys fmt bw
 open import Once.LinCore.Values fmt bw using (wsz)
-open import Once.LinCore.VCode fmt using (VBlock; vblock; VCode; brt; jmp)
+open import Once.LinCore.VCode fmt using (VBlock; vblock; VCode; VIns; brt; jmp; _⨾_)
 open import Once.LinCore.VLower fmt bw
 open import Once.LinCore.VLowBlocks fmt bw
 
@@ -231,3 +232,112 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
       ; blkx = fill-final (length (St.blks s₁)) bx {a = proj₂ r₆} fi (<⇒≤ σ<s₁)
                  (<-≤-trans (<-≤-trans s₁<s₂ s₂≤r₅) (grows-len (lowC-g xn k′ ek kg (proj₂ r₅)))) grows-refl
       ; kb = refl ; kx = refl }
+
+  ----------------------------------------------------------------------
+  -- ★ a straight instruction: some code (none for plumbing), then the next point's
+  ----------------------------------------------------------------------
+
+  pre-fst : ∀ is (q : VCode ℕ × St) → proj₁ (pre is q) ≡ seqI is (proj₁ q)
+  pre-fst []       q = refl
+  pre-fst (i ∷ is) q = cong (λ (z : VCode ℕ) → i ⨾ z) (pre-fst is q)
+
+  fin-pre : ∀ {σ F} is (q : VCode ℕ × St) → Fin σ (proj₂ (pre is q)) F → Fin σ (proj₂ q) F
+  fin-pre {σ} {F} is q f = subst (λ z → Fin σ z F) (pre-snd is q) f
+
+  -- a state with the same blocks (fresh names taken)
+  fin-from : ∀ {σ σ′ r F} → St.blks σ′ ≡ St.blks σ → Fin σ r F → Fin σ′ r F
+  fin-from {σ} {σ′} e (fin fn) = fin λ l le lt → fn l (subst (_≤ l) (cong length e) le) lt
+
+  -- the instructions with a next point (the rest: a loop, a list's copy, a trampoline's cell part)
+  Straight : ∀ {sh sh′} → Insᴵ sh sh′ → Set
+  Straight (loop _)    = Data.Empty.⊥
+  Straight (lcopy _)   = Data.Empty.⊥
+  Straight open1       = Data.Empty.⊥
+  Straight openω       = Data.Empty.⊥
+  Straight nopen       = Data.Empty.⊥
+  Straight copen       = Data.Empty.⊥
+  Straight reclose     = Data.Empty.⊥
+  Straight fopen       = Data.Empty.⊥
+  Straight stuck       = Data.Empty.⊥
+  {-# CATCHALL #-}
+  Straight _           = Data.Unit.⊤
+
+  record Next {sh T} (q : VCode ℕ × St) (c : Codeᴵ sh T) : Set where
+    field
+      L′  : VLow c
+      ins : List (VIns ℕ)
+      at  : proj₁ q ≡ seqI ins (codeOf L′)
+
+  nextAt : ∀ {sh sh′ T} {i : Insᴵ sh sh′} {c : Codeᴵ sh′ T} (L : VLow (i ⨾ c)) → Straight i
+         → Next (lowC (VLow.nm L) (i ⨾ c) (VLow.ev L) (VLow.k L) (VLow.σ L)) c
+  -- plumbing: the names only
+  nextAt {i = unpair} (vlow nm (ei , ec) k kg σ fi) _ = record { L′ = vlow _ ec k kg σ fi ; ins = [] ; at = refl }
+  nextAt {i = pair} (vlow nm (ei , ec) k kg σ fi) _ = record { L′ = vlow _ ec k kg σ fi ; ins = [] ; at = refl }
+  nextAt {i = swap} (vlow nm (ei , ec) k kg σ fi) _ = record { L′ = vlow _ ec k kg σ fi ; ins = [] ; at = refl }
+  nextAt {i = unit} (vlow nm (ei , ec) k kg σ fi) _ = record { L′ = vlow _ ec k kg σ fi ; ins = [] ; at = refl }
+  nextAt {i = untag} (vlow nm (ei , ec) k kg σ fi) _ = record { L′ = vlow _ ec k kg σ fi ; ins = [] ; at = refl }
+  nextAt {i = untag₁} (vlow nm (ei , ec) k kg σ fi) _ = record { L′ = vlow _ ec k kg σ fi ; ins = [] ; at = refl }
+  nextAt {i = tag₁} (vlow nm (ei , ec) k kg σ fi) _ = record { L′ = vlow _ ec k kg σ fi ; ins = [] ; at = refl }
+  nextAt {i = oncify} (vlow nm (ei , ec) k kg σ fi) _ = record { L′ = vlow _ ec k kg σ fi ; ins = [] ; at = refl }
+  nextAt {i = elend} (vlow nm (ei , ec) k kg σ fi) _ = record { L′ = vlow _ ec k kg σ fi ; ins = [] ; at = refl }
+  nextAt {i = eunlend} (vlow nm (ei , ec) k kg σ fi) _ = record { L′ = vlow _ ec k kg σ fi ; ins = [] ; at = refl }
+  nextAt {i = elift} (vlow nm (ei , ec) k kg σ fi) _ = record { L′ = vlow _ ec k kg σ fi ; ins = [] ; at = refl }
+  nextAt {i = efst} (vlow nm (ei , ec) k kg σ fi) _ = record { L′ = vlow _ ec k kg σ fi ; ins = [] ; at = refl }
+  nextAt {i = esnd} (vlow nm (ei , ec) k kg σ fi) _ = record { L′ = vlow _ ec k kg σ fi ; ins = [] ; at = refl }
+  nextAt {i = eapp} (vlow nm (ei , ec) k kg σ fi) _ = record { L′ = vlow _ ec k kg σ fi ; ins = [] ; at = refl }
+  nextAt {i = epop} (vlow nm (ei , ec) k kg σ fi) _ = record { L′ = vlow _ ec k kg σ fi ; ins = [] ; at = refl }
+  nextAt {i = eword} (vlow nm (ei , ec) k kg σ fi) _ = record { L′ = vlow _ ec k kg σ fi ; ins = [] ; at = refl }
+  nextAt {i = epair p q} (vlow nm (ei , ec) k kg σ fi) _ = record { L′ = vlow _ ec k kg σ fi ; ins = [] ; at = refl }
+  -- a prim: a renaming, or its code then the result's fresh names
+  nextAt {i = prim ds g} {c = c} (vlow nm (ei , ec) k kg σ fi) _ = primNext (renP g (hdA (Nms.opdN nm))) fi
+    where
+      kk : Nm → St → VCode ℕ × St
+      kk r σ′ = lowC (Nms.envN nm ∥ₙ (r ∷ tlA (Nms.opdN nm))) c ec k σ′
+      primNext : ∀ x → Fin σ (proj₂ (primK ds g ei (hdA (Nms.opdN nm)) kk σ x)) F → Next (primK ds g ei (hdA (Nms.opdN nm)) kk σ x) c
+      primNext (ren r) f = record { L′ = vlow _ ec k kg σ f ; ins = [] ; at = refl }
+      primNext code f =
+        let r = lowP ds g ei (hdA (Nms.opdN nm)) (St.fresh σ)
+            σ′ = record σ { fresh = proj₂ (proj₂ r) }
+            q = kk (proj₁ (proj₂ r)) σ′
+        in record { L′ = vlow _ ec k kg σ′ (fin-from refl (fin-pre (proj₁ r) q f)) ; ins = proj₁ r ; at = pre-fst (proj₁ r) q }
+  -- a layer's words loaded into fresh names
+  nextAt {i = eout {F = F₁}} {c = c} (vlow nm (ei , ec) k kg σ fi) _ =
+    let r = freshN (wsz (LF∙ F₁ (μt F₁))) σ ; is = ldN (hd (hdA (Nms.envN nm))) 0 (proj₁ r)
+        q = lowC ((proj₁ r ∷ Nms.envN nm) ∥ₙ Nms.opdN nm) c ec k (proj₂ r)
+    in record { L′ = vlow _ ec k kg (proj₂ r) (fin-from refl (fin-pre is q fi)) ; ins = is ; at = pre-fst is q }
+  nextAt {i = eoutq {F = F₁}} {c = c} (vlow nm (ei , ec) k kg σ fi) _ =
+    let r = freshN (wsz (LF∙ F₁ (μt F₁))) σ ; is = ldN (hd (hdA (Nms.envN nm))) 0 (proj₁ r)
+        q = lowC ((proj₁ r ∷ Nms.envN nm) ∥ₙ Nms.opdN nm) c ec k (proj₂ r)
+    in record { L′ = vlow _ ec k kg (proj₂ r) (fin-from refl (fin-pre is q fi)) ; ins = is ; at = pre-fst is q }
+  -- the exchange: the old words loaded, the new stored
+  nextAt {i = xchg {L = L₁} e} {c = c} (vlow nm (ei , ec) k kg σ fi) _ =
+    let o = Nms.opdN nm ; p = hdA o ; l = hdA (tlA o) ; r = freshN (wsz L₁) σ
+        is = ldN (hd p) 0 (proj₁ r) ++ stN (hd p) 0 l
+        q = lowC (Nms.envN nm ∥ₙ (p ∷ proj₁ r ∷ tlA (tlA o))) c ec k (proj₂ r)
+    in record { L′ = vlow _ ec k kg (proj₂ r) (fin-from refl (fin-pre is q fi)) ; ins = is ; at = pre-fst is q }
+  -- a call: the call, its results' fresh names
+  nextAt {i = call {bsig nothing A B} κ} {c = c} (vlow nm (ei , ec) k kg σ fi) _ =
+    let r = freshN (wsz B) σ in record { L′ = vlow (withTop nm (proj₁ r)) ec k kg (proj₂ r) (fin-from refl fi) ; ins = _ ∷ [] ; at = refl }
+  nextAt {i = call {bsig (just E) A B} κ} {c = c} (vlow nm (ei , ec) k kg σ fi) _ =
+    let r = freshN (wsz B) σ in record { L′ = vlow (withTop nm (proj₁ r)) ec k kg (proj₂ r) (fin-from refl fi) ; ins = _ ∷ [] ; at = refl }
+  nextAt {i = icall {B = B}} {c = c} (vlow nm (ei , ec) k kg σ fi) _ =
+    let r = freshN (wsz B) σ in record { L′ = vlow (withTop nm (proj₁ r)) ec k kg (proj₂ r) (fin-from refl fi) ; ins = _ ∷ [] ; at = refl }
+  nextAt {i = icallω {B = B}} {c = c} (vlow nm (ei , ec) k kg σ fi) _ =
+    let r = freshN (wsz B) σ in record { L′ = vlow (withTop nm (proj₁ r)) ec k kg (proj₂ r) (fin-from refl fi) ; ins = _ ∷ [] ; at = refl }
+  nextAt {i = iobs ds {F = F₁}} {c = c} (vlow nm (ei , ec) k kg σ fi) _ =
+    let r = freshN (wsz (LF∙ F₁ (Nu F₁))) σ in record { L′ = vlow (withTop nm (proj₁ r)) ec k kg (proj₂ r) (fin-from refl fi) ; ins = _ ∷ [] ; at = refl }
+  nextAt {i = ccopy} {c = c} (vlow nm (ei , ec) k kg σ fi) _ =
+    let r = freshN 1 σ in record { L′ = vlow (withTop nm (proj₁ r)) ec k kg (proj₂ r) (fin-from refl fi) ; ins = _ ∷ [] ; at = refl }
+  nextAt {i = ncopy} {c = c} (vlow nm (ei , ec) k kg σ fi) _ =
+    let r = freshN 1 σ in record { L′ = vlow (withTop nm (proj₁ r)) ec k kg (proj₂ r) (fin-from refl fi) ; ins = _ ∷ [] ; at = refl }
+  nextAt {i = cfree} (vlow nm (ei , ec) k kg σ fi) _ = record { L′ = vlow (withTop nm []) ec k kg σ fi ; ins = _ ∷ [] ; at = refl }
+  nextAt {i = nfree} (vlow nm (ei , ec) k kg σ fi) _ = record { L′ = vlow (withTop nm []) ec k kg σ fi ; ins = _ ∷ [] ; at = refl }
+  nextAt {i = loop _} L ()
+  nextAt {i = lcopy _} L ()
+  nextAt {i = open1} L ()
+  nextAt {i = openω} L ()
+  nextAt {i = nopen} L ()
+  nextAt {i = copen} L ()
+  nextAt {i = reclose} L ()
+  nextAt {i = fopen} L ()
+  nextAt {i = stuck} L ()
