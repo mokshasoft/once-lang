@@ -287,12 +287,16 @@ grows-at : ∀ {a b} → Grows a b → ∀ l → l < length (St.blks a) → bAt 
 grows-at {a} (xs , e) l lt = trans (cong (λ z → bAt z l) e) (bAt-++ˡ (St.blks a) xs l lt)
 
 -- ★ a sub-lowering's blocks reach the final ones: those it made (from `σ`'s length to its result's)
-Fin : St → St → St → Set
-Fin σ r F = ∀ l → length (St.blks σ) ≤ l → l < length (St.blks r) → bAt (St.blks F) l ≡ bAt (St.blks r) l
+-- (a record, so its states are inferred from its type)
+record Fin (σ r F : St) : Set where
+  constructor fin
+  field
+    fin-at : ∀ l → length (St.blks σ) ≤ l → l < length (St.blks r) → bAt (St.blks F) l ≡ bAt (St.blks r) l
+open Fin public
 
 -- the root: the final state itself
 fin-root : ∀ {σ F} → Fin σ F F
-fin-root l _ _ = refl
+fin-root = fin λ l _ _ → refl
 
 -- a reservation adds one block
 len-reserve : ∀ a → length (St.blks (proj₂ (reserve a))) ≡ suc (length (St.blks a))
@@ -305,31 +309,31 @@ len-fill l bl a = length-setAt (St.blks a) l bl
 -- the state the fill made
 fill-final : ∀ {σ r F} l bl {a} → Fin σ r F → length (St.blks σ) ≤ l → l < length (St.blks a)
            → Grows (fill l bl a) r → bAt (St.blks F) l ≡ just bl
-fill-final {σ} {r} {F} l bl {a} fin le lt g =
+fill-final {σ} {r} {F} l bl {a} (fin fn) le lt g =
   let lt′ : l < length (St.blks (fill l bl a))
       lt′ = subst (l <_) (sym (len-fill l bl a)) lt
-  in trans (fin l le (Data.Nat.Properties.<-≤-trans lt′ (grows-len g)))
+  in trans (fn l le (Data.Nat.Properties.<-≤-trans lt′ (grows-len g)))
            (trans (grows-at g l lt′) (bAt-setAt-≡ (St.blks a) l bl lt))
 
 -- a fill below the range: the range's blocks are the filled state's
 fin-fillˡ : ∀ {σ σ′ r F} m bl → Fin σ (fill m bl r) F → length (St.blks σ) ≤ length (St.blks σ′)
           → m < length (St.blks σ′) → Fin σ′ r F
-fin-fillˡ {σ} {σ′} {r} {F} m bl fin le lt l le′ lt′ =
-  trans (fin l (≤-trans le le′) (subst (l <_) (sym (len-fill m bl r)) lt′))
+fin-fillˡ {σ} {σ′} {r} {F} m bl (fin fn) le lt = fin λ l le′ lt′ →
+  trans (fn l (≤-trans le le′) (subst (l <_) (sym (len-fill m bl r)) lt′))
         (bAt-setAt-≢ (St.blks r) m bl l (λ e → Data.Nat.Properties.<-irrefl (sym e) (Data.Nat.Properties.<-≤-trans lt le′)))
 
 -- growth below the range
 fin-grow : ∀ {σ σ′ a r F} → Fin σ r F → Grows a r → length (St.blks σ) ≤ length (St.blks σ′) → Fin σ′ a F
-fin-grow {σ} {σ′} {a} {r} {F} fin g le l le′ lt =
-  trans (fin l (≤-trans le le′) (Data.Nat.Properties.<-≤-trans lt (grows-len g))) (grows-at g l lt)
+fin-grow {σ} {σ′} {a} {r} {F} (fin fn) g le = fin λ l le′ lt →
+  trans (fn l (≤-trans le le′) (Data.Nat.Properties.<-≤-trans lt (grows-len g))) (grows-at g l lt)
 
 -- ★ a block filled, then another filled above it after more growth: the first's block
 fill-final₂ : ∀ {σ F a r} m bm l bl → Fin σ (fill m bm r) F → length (St.blks σ) ≤ l → (l ≡ m → Data.Empty.⊥)
             → l < length (St.blks a) → Grows (fill l bl a) r → bAt (St.blks F) l ≡ just bl
-fill-final₂ {σ} {F} {a} {r} m bm l bl fin le ne lt g =
+fill-final₂ {σ} {F} {a} {r} m bm l bl (fin fn) le ne lt g =
   let lt′ : l < length (St.blks (fill l bl a))
       lt′ = subst (l <_) (sym (len-fill l bl a)) lt
       ltr = Data.Nat.Properties.<-≤-trans lt′ (grows-len g)
-  in trans (fin l le (subst (l <_) (sym (len-fill m bm r)) ltr))
+  in trans (fn l le (subst (l <_) (sym (len-fill m bm r)) ltr))
            (trans (bAt-setAt-≢ (St.blks r) m bm l ne)
                   (trans (grows-at g l lt′) (bAt-setAt-≡ (St.blks a) l bl lt)))
