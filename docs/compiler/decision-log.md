@@ -27557,3 +27557,14 @@ each `vcall`/`vcallc` placed in the function, the names live across it are slot-
 `LI`/`Pm`/`col`); `JointCall` takes them; `funP` fills them from `OfValid.cross-call/cross-callc`. `HypI` for both
 calls drops `Cross` — `stepIns` takes it from `FunP` at `Live.place`. Left in the calls' Hyp: the `Callee` (and the
 closure's heap facts). Keep-going checked (136 modules).
+
+**D604/D605 (2026-12-04, unattended under keep-going; for review): the direct call's callee from the program.**
+(D604) `VCheckSound.callsF VP f` (each `vcall`'s target found by `lookupF` — `findFn`'s search, `lookupF-eq` —
+of its arguments' count; `call-at` down a `Pos`); `EmitCall.Calls` and `RunFrames` take `VP`; `FunP.callT` carries
+the check's answer at each direct call of its function (JointCall takes it). (D605) `ImageFacts` takes the program
+obligations `frq` (the machine's frame size is `frOf`) and `pv` (every function of `VP` `validF` and `callsF`);
+`homeOf` (a function `findFn` finds is at home: its name is the query's, main's is apart by `NamesU`), `funOf`,
+`calleeOf` (the `Callee` record: `entryAt` for the entry and code, OfValid for `pdist/apE/dfE`, the arity from
+`callT` and `gets-len`) and `hypCall`: **Hyp's `vcall` case is proved** under the program obligations. **For
+review:** the obligations so far — `validF`/`callsF` per function, `NamesU`, `frq`, `LitC` — form the program check
+R5's pipeline must run; main's own (`validF`, `callsF`) join at init. Keep-going checked (136 modules).

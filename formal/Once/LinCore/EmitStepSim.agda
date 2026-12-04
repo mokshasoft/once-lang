@@ -22,6 +22,8 @@ import Once.LinCore.VPlaced
 import Once.LinCore.VCheckSound
 import Once.LinCore.EmitImage
 import Once.LinCore.LabelCount
+import Data.List.Properties
+import Once.LinCore.EmitOp
 import Once.LinCore.EmitJump
 import Once.LinCore.EmitFlat
 open import Data.Bool using (Bool; true; false; if_then_else_)
@@ -33,6 +35,8 @@ open import Data.Empty using (⊥)
 open import Data.Maybe using (just; nothing)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Relation.Nullary using (¬_)
+import Relation.Nullary
+import Once.CCC.Label
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; Lit)
@@ -42,7 +46,8 @@ open import Once.CCC.Machine.Locations using (AtDynamic)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
 open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
-open import Once.CCC.Label using (e-fn; e-thunk)
+open import Once.CCC.Label using (e-fn; e-thunk; _≟ᴱ_)
+open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Once.Memory.HeapAddress using (offsetHL)
 import Data.Nat
 import Data.Nat.Properties
@@ -70,7 +75,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   open FlatEventTrace {FS} using (chain-ctrls)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; Env; gets; kind)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; blockAt; Susp; module Susp)
-  open Calls {FS} ldConst fr k image using (FunP; module FunP; module Top; chain-inv)
+  open Calls {FS} ldConst fr VP k image using (FunP; module FunP; module Top; chain-inv)
   open Stopped {FS} ldConst using (Stop; module Stop)
   open Rel {FS} ldConst using (module MemRel)
   open Assemble {FS} ldConst fr VP k image
@@ -326,7 +331,10 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
 
   module ImageFacts (kg : k Data.Nat.≤ FrameSemantics.fs-gp FS) (lc : LitC) (mainF : VFun ℕ)
                     (img : image ≡ Once.LinCore.VEmit.Emit.progC fmt ldConst k mainF VP)
-                    (nu : Once.LinCore.EmitImage.NamesU fmt {FS} (mainF ∷ VP)) where
+                    (nu : Once.LinCore.EmitImage.NamesU fmt {FS} (mainF ∷ VP))
+                    (frq : ∀ f → fr f ≡ Once.LinCore.VEmit.Emit.frOf fmt ldConst k f)
+                    (pv : All (λ f → Once.LinCore.VCheckSound.Valid.validF fmt ldConst k f ≡ true
+                                     × Once.LinCore.VCheckSound.callsF fmt VP f ≡ true) VP) where
     open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (findFn)
     open Once.LinCore.VCheckSound.Valid fmt ldConst k using (validF; module OfValid)
 
@@ -389,8 +397,8 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
 
     -- ★ the running function's parameters, from its layout (the target's registers no more than its own), its blocks
     -- placed and checked (D598)
-    funP : ∀ f → validF f ≡ true → Home f → FunP
-    funP f ok h = record
+    funP : ∀ f → validF f ≡ true → Home f → Once.LinCore.VCheckSound.callsF fmt VP f ≡ true → FunP
+    funP f ok h cf = record
       { B = bufOf f ; fb = frOf f ; FR = frOf f ; owner = VFun.name f ; col = colOf f
       ; LI = Once.LinCore.VAlloc.lookupL fmt (Once.LinCore.VAlloc.livesF fmt f) ; Pm = Once.LinCore.VAlloc.paramsOf fmt (VFun.blocks f)
       ; ps = InFun.paramsAt (VFun.name f) (bufOf f) (frOf f) (colOf f) (VFun.blocks f)
@@ -401,4 +409,75 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
       ; blk = blockAtOf f ok h ; tgts = OfValid.targetsOK f ok
       ; labU = λ j → subst (λ im → Once.LinCore.LabelCount.cnt {FS} (Once.LinCore.VEmit.labOf fmt (VFun.name f) j) im Data.Nat.≤ 1) (sym img)
                        (Once.LinCore.EmitImage.ImageCnt.imageCnt fmt {FS} ldConst k lit-nl fr mainF VP (VFun.name f) j nu)
-      ; crossC = OfValid.cross-call f ok ; crossCc = OfValid.cross-callc f ok }
+      ; crossC = OfValid.cross-call f ok ; crossCc = OfValid.cross-callc f ok
+      ; callT = λ p → let r = Once.LinCore.VCheckSound.call-at fmt VP f p cf
+                      in proj₁ r , trans (Once.LinCore.VCheckSound.lookupF-eq fmt {FS} Data.Nat._≟_ ldConst fr VP _) (proj₁ (proj₂ r)) , proj₂ (proj₂ r) }
+
+    ----------------------------------------------------------------------
+    -- ★★ (D605) THE CALLEE of a direct call, from the program: found by `findFn`, its code where the call's scan lands
+    ----------------------------------------------------------------------
+
+    private
+      -- what holds of every function holds of the one found
+      found-all : ∀ {Q : VFun ℕ → Set} fs q {F} → All Q fs → findFn fs q ≡ just F → Q F
+      found-all {Q} (f ∷ fs) q {F} (a ∷ as) e = go (Relation.Nullary.does (VFun.name f ≟ᴱ q)) refl e
+        where
+          go : ∀ b → Relation.Nullary.does (VFun.name f ≟ᴱ q) ≡ b → (if b then just f else findFn fs q) ≡ just F → Q F
+          go true  d refl = a
+          go false d e′   = found-all fs q as e′
+
+      found-name : ∀ fs q {F} → findFn fs q ≡ just F → VFun.name F ≡ q
+      found-name (f ∷ fs) q {F} e = go (Relation.Nullary.does (VFun.name f ≟ᴱ q)) refl e
+        where
+          go : ∀ b → Relation.Nullary.does (VFun.name f ≟ᴱ q) ≡ b → (if b then just f else findFn fs q) ≡ just F → VFun.name F ≡ q
+          go true  d refl = Once.CCC.Label.≡ᵇᴱ-true (VFun.name f) q d
+          go false d e′   = found-name fs q e′
+
+      lit-ne : ∀ {b} (v : Lit b) → FlatMachine.entry-of? {FS} (ldConst v) ≡ nothing
+      lit-ne v = cong (FlatMachine.entry-of? {FS}) (proj₂ (proj₂ (proj₂ (lc v))))
+
+    -- a function `findFn` finds: at home
+    homeOf : ∀ q {F} → findFn VP q ≡ just F → Home F
+    homeOf q {F} e =
+      inj₂ ( (λ eq → found-all {λ g → VFun.name mainF ≡ VFun.name g → ⊥} VP q (proj₁ nu) e eq)
+           , trans (cong (findFn VP) (found-name VP q e)) e )
+
+    funOf : ∀ q {F} → findFn VP q ≡ just F → FunP
+    funOf q {F} e = let v = found-all VP q pv e in funP F (proj₁ v) (homeOf q e) (proj₂ v)
+
+
+    -- ★ a direct call's callee: its record, from the program (found, valid, at home; its code where the scan lands)
+    calleeOf : ∀ (Pc : FunP) g {as : List ℕ} {ws F} → findFn VP (e-fn g) ≡ just F → length as ≡ length (VFun.params F) → length as ≡ length ws
+             → CC.Callee Pc (e-fn g) ws
+    calleeOf Pc g {as} {ws} {F} e ar lw =
+      let v   = found-all VP (e-fn g) pv e
+          ok  = proj₁ v
+          P   = funOf (e-fn g) e
+          EA  = Once.LinCore.EmitImage.Entries.entryAt fmt {FS} ldConst k lit-ne fr mainF VP (e-fn g) e
+          j   = proj₁ EA
+          IF  = InFun.paramsIn (VFun.name F) (bufOf F) (frOf F) (colOf F) 0 (VFun.params F)
+          ps  = InFun.paramsAt (VFun.name F) (bufOf F) (frOf F) (colOf F) (VFun.blocks F)
+          E   = proj₁ (InFun.codeC (VFun.name F) (bufOf F) (frOf F) (colOf F) ps (length (VFun.blocks F)) (VFun.entry F))
+          Bk  = InFun.blocksC (VFun.name F) (bufOf F) (frOf F) (colOf F) ps 0
+                  (proj₂ (InFun.codeC (VFun.name F) (bufOf F) (frOf F) (colOf F) ps (length (VFun.blocks F)) (VFun.entry F))) (VFun.blocks F)
+          hd  = instr-ctrl (c-entry (VFun.name F) (frOf F)) ∷ mov-to-output ∷ store-at-slot (bufOf F) ∷ []
+          atP : Once.LinCore.EmitFlat.At {FS} image j (hd ++ IF ++ E)
+          atP = Once.LinCore.EmitFlat.At-++ˡ {FS} image j (hd ++ IF ++ E) Bk
+                  (subst (λ z → Once.LinCore.EmitFlat.At {FS} image j (hd ++ z))
+                         (sym (Data.List.Properties.++-assoc IF E Bk))
+                         (subst (λ im → Once.LinCore.EmitFlat.At {FS} im j (Once.LinCore.VEmit.Emit.funC fmt ldConst k F)) (sym img) (proj₂ (proj₂ EA))))
+      in record
+        { F = F ; P = P ; j = j ; o = VFun.name F ; labE = length (VFun.blocks F)
+        ; found = e
+        ; entry = subst (λ im → FlatMachine.find-entry {FS} im (e-fn g) ≡ just j) (sym img) (proj₁ (proj₂ EA))
+        ; frF = frq F ; fnF = refl ; code = atP
+        ; arity = trans (sym ar) lw
+        ; pdist = OfValid.pdist F ok ; apE = OfValid.apE F ok ; dfE = OfValid.dfE F ok }
+
+    -- ★ Hyp's direct call, discharged: the target from the caller's check (FunP.callT), its callee from the program
+    hypCall : ∀ {g as rs c frm bl e m st fs} (L : Live (vstate frm bl (vcall g as rs ⨾ c) e m st) fs)
+            → HypI (Live.P L) (vcall g as rs) c e m fs
+    hypCall {g} {as} {e = e} L {ws} q =
+      let t = FunP.callT (Live.P L) (proj₂ (Live.place L))
+      in calleeOf (Live.P L) g {as} (proj₁ (proj₂ t)) (proj₂ (proj₂ t))
+           (Once.LinCore.EmitOp.OpStep.gets-len fmt {FS} ldConst k 0 (e-fn g) 0 (λ _ → 0) e as q)

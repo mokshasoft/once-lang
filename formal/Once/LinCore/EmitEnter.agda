@@ -290,6 +290,8 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
                  (tgts : Once.LinCore.VCheckSound.targetsF fmt fnc ≡ true)
                  (labU : ∀ j → Once.LinCore.LabelCount.cnt {FS} (Once.LinCore.VEmit.labOf fmt owner j) image ≤ 1)
                  (crossC : ∀ {g as rs c} → Pos fnc (vcall g as rs ⨾ c) → ∀ n → memN n (minusN (proj₁ (Walk.walk LI Pm c)) rs) ≡ true → (col n <ᵇ k) ≡ false)
+                 (callT : ∀ {g as rs c} → Pos fnc (vcall g as rs ⨾ c)
+               → Σ (VFun ℕ) λ F → Machine.findFn {FS} {ℕ} Data.Nat._≟_ ldConst fr VP (e-fn g) ≡ just F × length as ≡ length (VFun.params F))
                  (crossCc : ∀ {x w as rs c} → Pos fnc (vcallc x w as rs ⨾ c) → ∀ n → memN n (minusN (proj₁ (Walk.walk LI Pm c)) rs) ≡ true → (col n <ᵇ k) ≡ false) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; Env; gets; sets)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; callS; faultS; findFn; Susp; susp; enterM; ∅)
@@ -303,7 +305,7 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
   open ToBufFrames ldConst k B owner fb col using (toBuf-free; toBuf-freeB)
   open Once.LinCore.VEmit.Emit fmt ldConst k using (module InFun)
   open InFun owner B fb col using (callArea; fromBuf; codeC; toBuf; get)
-  open Calls ldConst fr k image using (FunP; module FunP; SavedAt; Chain; above; Frames; chain-keep)
+  open Calls ldConst fr VP k image using (FunP; module FunP; SavedAt; Chain; above; Frames; chain-keep)
   open Walk LI Pm using (walk)
   open OnWalk LI Pm col using (defs-sep)
   open FrameSemantics FS using (_≺_; ≺-irrefl; ≺-trans; shift-frame; shift-≺; shift-below)
@@ -330,7 +332,7 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
   -- the caller's own parameters
   Pc : FunP
   Pc = record { B = B ; fb = fb ; FR = FR ; owner = owner ; col = col ; LI = LI ; Pm = Pm ; ps = ps
-              ; gpfit = gpfit ; slfit = slfit ; bufit = bufit ; fbfr = fbfr ; fn = fnc ; fnbuf = fnbuf ; blk = blk ; tgts = tgts ; labU = labU ; crossC = crossC ; crossCc = crossCc }
+              ; gpfit = gpfit ; slfit = slfit ; bufit = bufit ; fbfr = fbfr ; fn = fnc ; fnbuf = fnbuf ; blk = blk ; tgts = tgts ; labU = labU ; crossC = crossC ; callT = callT ; crossCc = crossCc }
 
   -- (D587) a call's place: the caller's blocks its function's, its continuation in it, its results within its buffer
   CallPl : List (VBlock ℕ) → VCode ℕ → List ℕ → Set

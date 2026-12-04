@@ -33,7 +33,7 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; subst)
 import Data.Nat
 open import Once.Spec.Numerics using (TargetNum)
-open import Once.CCC.Label using (EntryId)
+open import Once.CCC.Label using (EntryId; e-fn)
 open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
@@ -59,7 +59,7 @@ open LocState using (stackMem)
 open AllocState using (current-frame; saved-frames)
 open FrameSemantics FS using (Frame; _≺_; ≺-trans; ≺-irrefl)
 
-module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (k : ℕ) (image : AbstractTrace) where
+module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (image : AbstractTrace) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (Susp; susp; module Susp)
   open Once.LinCore.VEmit.Emit fmt ldConst k using (module InFun; bufOf)
@@ -91,6 +91,9 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       labU     : ∀ j → Once.LinCore.LabelCount.cnt {FS} (Once.LinCore.VEmit.labOf fmt owner j) image ≤ 1
       -- (D603) at each of its calls, the names live across in slots (the checker's cross colours)
       crossC   : ∀ {g as rs c} → Pos fn (vcall g as rs ⨾ c) → ∀ n → memN n (minusN (proj₁ (Walk.walk LI Pm c)) rs) ≡ true → (col n <ᵇ k) ≡ false
+      -- (D604) its direct calls' targets among the program's functions, of their arity
+      callT    : ∀ {g as rs c} → Pos fn (vcall g as rs ⨾ c)
+               → Σ (VFun ℕ) λ F → Machine.findFn {FS} {ℕ} Data.Nat._≟_ ldConst fr VP (e-fn g) ≡ just F × length as ≡ length (VFun.params F)
       crossCc  : ∀ {x w as rs c} → Pos fn (vcallc x w as rs ⨾ c) → ∀ n → memN n (minusN (proj₁ (Walk.walk LI Pm c)) rs) ≡ true → (col n <ᵇ k) ≡ false
 
   -- ★ a suspended caller, at a saved frame `f` (its reservation `sl`) and a return address `rpc`

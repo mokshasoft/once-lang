@@ -350,7 +350,7 @@ module JointRet (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   open BufStep ldConst k B owner fb col using (Rd; rd-same)
   open Once.LinCore.VEmit.Emit fmt ldConst k using (module InFun)
   open InFun owner B fb col using (retOut)
-  open Calls ldConst fr k image using (FunP; module FunP; SavedAt; module SavedAt; Chain; Frames; Top; module Top; chain-inv; chain-keep)
+  open Calls ldConst fr VP k image using (FunP; module FunP; SavedAt; module SavedAt; Chain; Frames; Top; module Top; chain-inv; chain-keep)
   open FrameSemantics FS using (_≺_; ≺-irrefl)
   open FlatStepsAPI {FS} using ([]; _∷_)
   open FlatState using (fret)

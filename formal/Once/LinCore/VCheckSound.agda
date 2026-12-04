@@ -19,6 +19,9 @@ open import Data.Maybe using (Maybe; just; nothing)
 import Data.Nat.Properties
 import Data.Maybe
 import Data.List
+import Relation.Nullary
+open import Once.Spec.Name using (CanonicalName)
+open import Once.CCC.Label using (EntryId; e-fn; _≟ᴱ_)
 open import Data.Bool using (Bool; true; false; not; _∧_; _∨_; if_then_else_; T)
 open import Data.Bool.ListAction using (all)
 open import Data.List using (List; []; _∷_; _++_; foldr; concatMap)
@@ -34,7 +37,7 @@ open import Once.LinCore.Flat using (Lit)
 open import Once.CCC.Machine.SMCore using (AbstractInstr)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; subst)
-open import Once.LinCore.VCode fmt using (VFun; module VFun; VBlock; module VBlock; VCode; _⨾_; jmp; brt; ret; leave;
+open import Once.LinCore.VCode fmt using (VFun; module VFun; VBlock; module VBlock; VCode; VIns; _⨾_; jmp; brt; ret; leave;
   vmov; vld; vst; vaddr; valloc; vfree; vlit; vtag; vcode; vop; vnz; vcall; vcallc)
 open import Once.LinCore.VAlloc fmt using (memN; unionN; minusN; Edges; pairs; module Walk; lookupL; paramsOf; livesF; blkG; blockAt;
   graphOf; module Graph)
@@ -355,6 +358,57 @@ codeT-pos : ∀ f {c} → Pos f c → targetsF f ≡ true → codeT (VFun.blocks
 codeT-pos f (inj₁ s)             q = codeT-suffix (VFun.blocks f) s (∧-l {codeT (VFun.blocks f) (VFun.entry f)} q)
 codeT-pos f (inj₂ (b , bi , s))  q =
   codeT-suffix (VFun.blocks f) s (all-in (λ b → codeT (VFun.blocks f) (VBlock.body b)) (VFun.blocks f) bi (∧-r {codeT (VFun.blocks f) (VFun.entry f)} q))
+
+-- ★ (D604) the direct calls: each target among the program's functions, its parameters the arguments' count
+lookupF : List (VFun ℕ) → EntryId → Maybe (VFun ℕ)
+lookupF []       x = nothing
+lookupF (f ∷ fs) x = if Relation.Nullary.does (VFun.name f ≟ᴱ x) then just f else lookupF fs x
+
+lookupF-eq : ∀ {FS : FrameSemantics} (_≟_ : Relation.Binary.Definitions.DecidableEquality ℕ)
+             (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) VP x
+           → Once.LinCore.VCode.Machine.findFn fmt {FS} {ℕ} _≟_ ldConst fr VP x ≡ lookupF VP x
+lookupF-eq _≟_ ldConst fr []       x = refl
+lookupF-eq {FS} _≟_ ldConst fr (f ∷ fs) x =
+  cong (if Relation.Nullary.does (VFun.name f ≟ᴱ x) then just f else_) (lookupF-eq {FS} _≟_ ldConst fr fs x)
+
+callOK : List (VFun ℕ) → CanonicalName → List ℕ → Bool
+callOK VP g as = Data.Maybe.maybe′ (λ F → Data.List.length as ≡ᵇ Data.List.length (VFun.params F)) false (lookupF VP (e-fn g))
+
+
+callI : List (VFun ℕ) → VIns ℕ → Bool
+callI VP (vcall g as rs) = callOK VP g as
+{-# CATCHALL #-}
+callI VP i               = true
+
+callsC : List (VFun ℕ) → VCode ℕ → Bool
+callsC VP (i ⨾ c)             = callI VP i ∧ callsC VP c
+callsC VP (jmp l as)          = true
+callsC VP (brt t l₀ a₀ l₁ a₁) = true
+callsC VP (ret xs)            = true
+callsC VP leave               = true
+
+callsF : List (VFun ℕ) → VFun ℕ → Bool
+callsF VP f = callsC VP (VFun.entry f) ∧ all (λ b → callsC VP (VBlock.body b)) (VFun.blocks f)
+
+callsC-suffix : ∀ VP {c c₀} → Suffix c c₀ → callsC VP c₀ ≡ true → callsC VP c ≡ true
+callsC-suffix VP here                q = q
+callsC-suffix VP (there {i} {c} s)   q = ∧-r {callI VP i} (callsC-suffix VP s q)
+
+-- ★ a direct call placed in a function the check passes: its target found, of its arity
+call-at : ∀ VP f {g as rs c} → Pos f (vcall g as rs ⨾ c) → callsF VP f ≡ true
+        → Σ (VFun ℕ) λ F → lookupF VP (e-fn g) ≡ just F × Data.List.length as ≡ Data.List.length (VFun.params F)
+call-at VP f {g} {as} {rs} {c} p q = tgt (∧-l {callOK VP g as} (at p))
+  where
+    at : Pos f (vcall g as rs ⨾ c) → callsC VP (vcall g as rs ⨾ c) ≡ true
+    at (inj₁ s)            = callsC-suffix VP s (∧-l {callsC VP (VFun.entry f)} q)
+    at (inj₂ (b , bi , s)) = callsC-suffix VP s (all-in (λ b → callsC VP (VBlock.body b)) (VFun.blocks f) bi (∧-r {callsC VP (VFun.entry f)} q))
+    tgt : callOK VP g as ≡ true → Σ (VFun ℕ) λ F → lookupF VP (e-fn g) ≡ just F × Data.List.length as ≡ Data.List.length (VFun.params F)
+    tgt q′ = go (lookupF VP (e-fn g)) refl q′
+      where
+        go : ∀ mF → lookupF VP (e-fn g) ≡ mF → Data.Maybe.maybe′ (λ F → Data.List.length as ≡ᵇ Data.List.length (VFun.params F)) false mF ≡ true
+           → Σ (VFun ℕ) λ F → lookupF VP (e-fn g) ≡ just F × Data.List.length as ≡ Data.List.length (VFun.params F)
+        go (just F) e r = F , e , Data.Nat.Properties.≡ᵇ⇒≡ (Data.List.length as) (Data.List.length (VFun.params F)) (subst T (sym r) tt)
+        go nothing  e ()
 
 module Valid (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) where
   open Once.LinCore.VEmit.Emit fmt ldConst k using (colOf)
