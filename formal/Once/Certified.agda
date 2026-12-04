@@ -251,3 +251,5 @@ import Once.LinCore.EmitBranch
 import Once.LinCore.EmitFrames
 -- Plan 0.159 R4 (g) D572: the suspended callers (SavedAt, Chain, Frames), kept by a body's straight run.
 import Once.LinCore.EmitCall
+-- Plan 0.159 R4 (g) D573: ret in the joint — the results through the caller's area, the frame left, the caller's Run and its frames.
+import Once.LinCore.EmitRet

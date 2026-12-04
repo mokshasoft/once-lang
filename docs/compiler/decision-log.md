@@ -27269,3 +27269,21 @@ saved frame and return address of the same depth); `Frames b st fs` the chain fr
 saved frames and the returns kept, the other frames' cells (`Other`; a saved frame is no current one, by `≺`) and
 the current frame's slot `b` (`SlotKept`). At the bottom (`main`) the return stack is empty — the flat `c-ret` and
 the VCode `ret` both fault there.
+
+**D573 (2026-12-04, unattended under keep-going, for review): R4 (g) — `ret` in the joint.**
+`LinCore.EmitRet`: `RetStep.out1-core`/`retOut-core` (each result's word, from its register or its slot through
+`Output`, stored through `Input1` at word `j` of the caller's frame `f`: the store's gate passes because `f` is the
+saved frame on top, inside its window — `win-saved`; `RetW`: `f`'s words from `j` the results', its other words,
+every other frame, every colour's location and `Input1` kept); `restore-core`/`restore-keeps` (`restore-input B`
+loads the caller's buffer address from the callee's slot `B`); `leave-∷` (the flat `leave-frame` with a saved frame on
+top); `FromBufFrames` (the caller's `fromBuf` keeps the frames above it and its slot `B`); `JointRet.joint-ret`: the
+VCode `ret` (`retS`, `leaveM` — equal to the flat `leave-frame` as the reservation equals `FR`) against
+`restore-input B`, `retOut 0 xs`, `c-ret fb` (`ret-pass`: the return address on top of `fret`, the frame left) and
+the caller's `fromBuf 0 rs` — the caller's `Run` under ITS parameters (`FunP`; `MemRel` is `B`-free since D550, so
+the relation moves frames by a record copy; the names live after the call from `SavedAt.names` — slots, kept by the
+callee —, the results by `sets-step` with `SavedAt.rsep`/`rdist`), and `Frames` one shallower (`chain-keep`).
+`EmitCall`: `FunP` gains the layout facts (`gpfit`/`slfit`/`bufit`), `SavedAt` the results' separation
+(`rsep`/`rdist`: the call's edges), and `chain-inv`/`Top` take a non-empty chain apart. Hypotheses (for review):
+`gets e xs ≡ just ws` (from `Run.dfn`, as the other joints take it), the frame and the return's budget equal to `FR`
+(`fr f ≡ frOf f`, a layout fact), the arity (`length rs ≡ length ws`, R2b) and the results inside the caller's
+buffer (`length ws ≤ B` of the caller, `VEmit.bufOf` counts a call's results).

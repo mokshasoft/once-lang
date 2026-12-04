@@ -24,7 +24,7 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _<ᵇ_)
+open import Data.Nat using (ℕ; zero; suc; _+_; _<ᵇ_; _<_)
 open import Data.Bool using (Bool; true; false)
 open import Data.List using (List; []; _∷_; _++_)
 open import Data.Maybe using (Maybe; just; nothing)
@@ -69,6 +69,10 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       owner    : EntryId
       col      : ℕ → ℕ
       LI Pm ps : ℕ → List ℕ
+      -- the layout: a register colour is the target's, a slot inside the reservation, the buffer too
+      gpfit    : ∀ n → (col n <ᵇ k) ≡ true → (col n <ᵇ FrameSemantics.fs-gp FS) ≡ true
+      slfit    : ∀ n → (col n <ᵇ k) ≡ false → (suc (B + col n) <ᵇ FR) ≡ true
+      bufit    : ∀ j′ → j′ < suc B → (j′ <ᵇ FR) ≡ true
 
   -- ★ a suspended caller, at a saved frame `f` (its reservation `sl`) and a return address `rpc`
   record SavedAt (P : FunP) (sp : Susp) (f : Frame) (sl rpc : ℕ) (fs : FlatState) : Set where
@@ -87,6 +91,9 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       names  : ∀ n → memN n (minusN (proj₁ (walk scode)) sres) ≡ true → ∀ w → senv n ≡ just w
              → stackMem (floc fs) f (suc (B + col n)) ≡ just w
       apartC : apart col (proj₂ (walk scode)) ≡ true
+      -- the results' colours: off every name live after the call, and apart (the call's edges)
+      rsep   : ∀ n → memN n (proj₁ (walk scode)) ≡ true → memN n sres ≡ false → ∀ d → memN d sres ≡ true → col n ≢ col d
+      rdist  : ∀ d d′ → memN d sres ≡ true → memN d′ sres ≡ true → d′ ≢ d → col d′ ≢ col d
       D      : List ℕ
       defd   : codeD (unionN sres D) scode ≡ true
       dfn    : ∀ n → memN n D ≡ true → Σ W λ w → senv n ≡ just w
@@ -115,7 +122,7 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
   saved-keep {P} {sp} {f} e S = record
     { fr-eq = fr-eq ; sl-eq = sl-eq ; lab = lab ; at = at ; cross = cross
     ; names = λ n m w q → trans (e (suc (FunP.B P + FunP.col P n))) (names n m w q)
-    ; apartC = apartC ; D = D ; defd = defd ; dfn = dfn ; ns = ns }
+    ; apartC = apartC ; rsep = rsep ; rdist = rdist ; D = D ; defd = defd ; dfn = dfn ; ns = ns }
     where open SavedAt S
 
   chain-keep : ∀ {g b st sv rets fs fs′}
@@ -145,3 +152,23 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       (subst (λ sv → Chain (current-frame (falloc fs)) b st sv (fret fs′) fs′) (sym es)
         (subst (λ rs → Chain (current-frame (falloc fs)) b st (saved-frames (falloc fs)) rs fs′) (sym er)
           (chain-keep K (λ f j lt → O f j (≺-≢ lt)) F)))
+
+  -- ★ a chain above a suspended caller, taken apart (its indices are no constructors in `Frames`)
+  record Top (g : Frame) (b : ℕ) (sp : Susp) (st : List Susp) (sv : List (Frame × ℕ)) (rets : List ℕ) (fs : FlatState) : Set where
+    field
+      P     : FunP
+      f     : Frame
+      sl    : ℕ
+      sv′   : List (Frame × ℕ)
+      rpc   : ℕ
+      rets′ : List ℕ
+      sv-eq : sv ≡ (f , sl) ∷ sv′
+      rt-eq : rets ≡ rpc ∷ rets′
+      lt    : g ≺ f
+      slot  : stackMem (floc fs) g b ≡ just (SV-Ptr (AtStack f 0))
+      saved : SavedAt P sp f sl rpc fs
+      rest  : Chain f (FunP.B P) st sv′ rets′ fs
+
+  chain-inv : ∀ {g b sp st sv rets fs} → Chain g b (sp ∷ st) sv rets fs → Top g b sp st sv rets fs
+  chain-inv (above P lt sb S C) = record
+    { P = P ; f = _ ; sl = _ ; sv′ = _ ; rpc = _ ; rets′ = _ ; sv-eq = refl ; rt-eq = refl ; lt = lt ; slot = sb ; saved = S ; rest = C }
