@@ -27675,3 +27675,10 @@ unchanged (N = 0) at `nextAt`'s next point: code by `Next.at` and `shuffle-ins` 
 is the point's, so `KR` carries over without `nextAt` reducing). Each step case is a lemma `VRelated c r m n σ →
 VRelated c′ r′ m′ n′ (stepsS P N σ)` (plus log and control counts) in its own small module; the instance assembles
 them by `StepI`'s constructor.
+
+**D617 (2026-12-04, unattended under keep-going; for review): VStepSim's layer-out case (`LinCore/VStepOut`).**
+`step-eout`/`step-eoutq`: the top entry's names hold a `μ` cell's pointer (`mu-words`, `one-name`: one name, below
+the counter); `VLoad.ldN-run` loads the layer's words into `nextAt`'s fresh names in `wsz` steps; the new top entry
+reads them back (`gets-sets-fresh`), every other name keeps its words (`envN-sets`/`stkN-sets`: below the counter,
+the fresh names at or above), the heap and allocator unchanged, the log unchanged. `eoutq`'s proof is `eout`'s
+(the same lowering; the instruction fixes `nextAt`'s reduction, so the two are stated apart).

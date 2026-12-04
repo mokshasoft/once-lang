@@ -92,8 +92,8 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
           → At (LocState.heapMem (Mem.loc m)) i o ws → length ds ≡ length ws → LocState.halted (Mem.loc m) ≡ false
           → Σ Mem λ m′ → stepsS P (length ds) (vstate frm bl (seqI (ldN p o ds) c) e m st) ≡ vstate frm bl c (sets e ds ws) m′ st
               × LocState.heapMem (Mem.loc m′) ≡ LocState.heapMem (Mem.loc m) × LocState.halted (Mem.loc m′) ≡ false
-              × Mem.alloc m′ ≡ Mem.alloc m
-  ldN-run frm bl c st p i o []       []       e m ep nd _        _  h = m , refl , refl , h , refl
+              × Mem.alloc m′ ≡ Mem.alloc m × LocState.ev-log (Mem.loc m′) ≡ LocState.ev-log (Mem.loc m)
+  ldN-run frm bl c st p i o []       []       e m ep nd _        _  h = m , refl , refl , h , refl , refl
   ldN-run frm bl c st p i o (d ∷ ds) (w ∷ ws) e m ep (pd ∷ nd) (hw , at) eq h =
     let r = ldN-run frm bl c st p i (suc o) ds ws (set e d w) (ldM m (cellPtr i) w)
               (trans (set-miss e d w p pd) ep) nd at (Data.Nat.Properties.suc-injective eq) h
