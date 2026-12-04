@@ -226,3 +226,6 @@ import Once.LinCore.EmitInto
 import Once.LinCore.EmitOut
 -- R4 (D549): the straight-line step's joint — the relation in one frame, the VCode step against its code's flat run
 import Once.LinCore.EmitJoint
+-- R4 (e)+(g) (D551): no name holds a stack pointer; a fault stops both alike; `vld`'s step
+import Once.LinCore.EmitStop
+import Once.LinCore.EmitLoad

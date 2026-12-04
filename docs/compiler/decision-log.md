@@ -26992,3 +26992,23 @@ scratch like the role registers, and a sigop's locality (D542) is had from the t
 jumps' parallel moves (`jumpTo`) use the buffer as scratch too. All proofs kept (the buffer's case of `pub-write`
 is now absurd). Noted for `vop`: `argC k-reg []` emits a stack pointer where `argM k-reg []` faults — unreachable
 when a scalar sigop has its one argument word; the step will ask it (a checker condition or R2b's obligation).
+
+**D551 (2026-12-04, unattended under keep-going, for review): R4 (e) — NO NAME HOLDS A STACK POINTER; `vld`.**
+`LinCore.EmitStop`: `NS w` (a literal, tag, code address or heap pointer: no stack pointer), `heapOf`, `gate-ns`
+(the frame gate passes such a word's heap location as it is, on any allocator), `ldOut`/`ld-res` (a resolved load
+is `exec-load-with-value` of what it reads), `heap-same` (through such a word, states agreeing on the heap read
+alike); `Stopped.Stop m fs` (both halted, endings and logs equal: where a fault ends, the halted disjunct of R4's
+relation). `LinCore.EmitLoad.LoadStep`: `tail-core` (from a state whose register holds the pointer, `into d` of the
+word at the offset), `vld-core` (with the base: the pointer's register, or its slot reloaded into `Input1`),
+`vld-step` (with `def-step`): related and running with the names kept, or both stopped alike (a non-pointer, an
+unwritten cell).
+The emitted code DOES make stack pointers — `lea-slot` into `Input1`/`Output` for a sigop's buffer, a call's
+argument area, a branch on a slot's tag, and the callee's saved `Input1` — but each is consumed by the next
+instructions and never named or written to the heap. `NS` of every defined name's word and every heap word is to
+be a field of R4's relation, kept by each step (literals, tags, codes, fresh heap pointers, `heap-gate`d addresses,
+`writeTyped`'s plain words, words loaded from the heap). EXTENSION POINT (user, 2026-12-04: assembly performance):
+`NS` forbids a name pointing into a frame, i.e. stack-allocated aggregates passed by reference. That is not a
+language commitment: such a region, allocated by the VCode machine with the frame's lifetime, would join the heap in
+`Pub` (both machines write it alike; the flat gates already check live-frame windows), and `NS` would weaken to "no
+pointer into the emission's own slots" (the names' slots, the save slot, the buffer). Nothing copies data today:
+aggregates live on the heap and are passed by heap pointer.
