@@ -221,6 +221,12 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) where
       get Input1 c ∷ addr-at (w ∸ 1) ∷ mov-to-input ∷ instr-save-closure-reg
       ∷ callArea as ++ instr-call-closure ∷ fromBuf 0 rs
 
+    -- (D571) the results out through the caller's area (`Input1`), word `j` on
+    retOut : ℕ → List ℕ → AbstractTrace
+    retOut j []       = []
+    retOut j (n ∷ ns) = (if inReg n then instr-store (gp n) (p-at Input1 j) ∷ [] else load-from-slot (sl n) ∷ store-at j ∷ [])
+                        ++ retOut (suc j) ns
+
     -- ★ a code; `ps` the blocks' parameters, `m` the next stub label (past the blocks')
     codeC : (ℕ → List ℕ) → ℕ → VCode ℕ → AbstractTrace × ℕ
     codeC ps m (i ⨾ c) = let r = codeC ps m c in insC i ++ proj₁ r , proj₂ r
@@ -232,11 +238,6 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) where
       ∷ jumpTo ps l₁ a₁ ++ instr-ctrl (c-label (lab m)) ∷ jumpTo ps l₀ a₀ , suc m
     -- the results through the saved area, then the return
     codeC ps m (ret xs) = restore-input B ∷ retOut 0 xs ++ instr-ctrl (c-ret fb) ∷ [] , m
-      where
-        retOut : ℕ → List ℕ → AbstractTrace
-        retOut j []       = []
-        retOut j (n ∷ ns) = (if inReg n then instr-store (gp n) (p-at Input1 j) ∷ [] else load-from-slot (sl n) ∷ store-at j ∷ [])
-                            ++ retOut (suc j) ns
     codeC ps m leave = instr-ctrl c-leave ∷ [] , m
 
     -- the parameters of block `l`

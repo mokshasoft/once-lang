@@ -27249,3 +27249,23 @@ stack (`load-same`). And `exec-saved`/`step-saved`/`runS-saved`, `step-fret`/`ru
 `saved-frames` or `fret`. The emission's side of `OkB` is the buffer's layout: every buffer word, a sigop's answer
 included, below `B` (`VEmit.bufOf` is `1 ⊔` the largest need — D564's `Ready.place` bound `≤ suc B` is the frame's
 fit, the tighter `≤ B` the layout's).
+
+**D571 (2026-12-04, unattended under keep-going): `VEmit.retOut` at `InFun`'s level.** The return's
+`retOut` (the results out through the caller's area) was local to `codeC`'s `ret` clause, so no lemma could
+name it, and the `ret` joint needs one by induction on the results with the word index general (as
+`toBuf`/`fromBuf`/`paramsIn` have). Lifted beside them, unchanged. Extracted again (`make malonzo`: `VEmit.hs`,
+`ExprImage.hs` renumbered only; `check-extraction-sync` OK), the compiler built, and `bench/cata` under `--vcode`
+(LIST_N=20000): no FAIL, every count as `results-2026-12-03-vgp.txt` (±2, the same code).
+
+**D572 (2026-12-04, unattended under keep-going): R4 (g) — the suspended callers, D568 (1).**
+`LinCore.EmitCall.Calls`: `FunP` (one function's emission parameters, `Joint`'s but per function: the frames of a
+stack belong to different functions); `SavedAt P sp f sl rpc fs` (a `Susp` at a saved frame `f`, reservation
+`sl`, return address `rpc`: the frame and reservation equal the function's `FR`; at `rpc` the call's tail
+`fromBuf 0 rs` then the caller's rest; the names live after the call but its results are `cross` — slots, D537 — and
+hold their words in `f`'s slots; apart, `D`/defined, NS as `Run` has them); `Chain g b st sv rets fs` (from frame
+`g` up: `g`'s slot `b` holds the address of the next caller's buffer, `AtStack f 0`; `g ≺ f`; the `Susp` at the
+saved frame and return address of the same depth); `Frames b st fs` the chain from the current frame over
+`saved-frames` and `fret`. Kept by a body's straight run (`chain-keep`, `frames-straight`): the current frame, the
+saved frames and the returns kept, the other frames' cells (`Other`; a saved frame is no current one, by `≺`) and
+the current frame's slot `b` (`SlotKept`). At the bottom (`main`) the return stack is empty — the flat `c-ret` and
+the VCode `ret` both fault there.

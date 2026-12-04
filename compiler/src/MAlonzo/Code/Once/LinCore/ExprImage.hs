@@ -338,7 +338,7 @@ d_imageAtV_126 ::
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2740]
 d_imageAtV_126 v0 v1 v2 v3 v4
   = coe
-      MAlonzo.Code.Once.LinCore.VEmit.du_progC_810
+      MAlonzo.Code.Once.LinCore.VEmit.du_progC_806
       (coe MAlonzo.Code.Once.LinCore.Loader.d_ldConst_10) (coe v1)
       (coe
          MAlonzo.Code.Once.LinCore.VLower.du_mainV_3630 (coe v0)

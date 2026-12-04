@@ -249,3 +249,5 @@ import Once.LinCore.EmitJump
 import Once.LinCore.EmitBranch
 -- Plan 0.159 R4 (g) D569: a straight flat step keeps every frame but the current one, its pointer store or sigop answer in it or off the stack.
 import Once.LinCore.EmitFrames
+-- Plan 0.159 R4 (g) D572: the suspended callers (SavedAt, Chain, Frames), kept by a body's straight run.
+import Once.LinCore.EmitCall
