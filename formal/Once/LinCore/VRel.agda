@@ -1,0 +1,215 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+------------------------------------------------------------------------
+-- Once.LinCore.VRel — plan 0.159 R2b (D612): ★ THE RELATION BETWEEN THE
+-- IMAGE AND THE VCODE MACHINE (VLower's simulation's `R`; the slot path's
+-- `Relate.Related`, one layer up).
+--
+--   * names (`EnvN`/`StkN`/`CfgN`): each environment entry's and operand's
+--     names hold its value's words (`Words.VW`, over the machine's heap);
+--   * roots: main and each key's block, with their final builder states;
+--   * points (`VPnt`): a lowered point of a root (`VLowAt.VLow`), a loop's
+--     dispatch after a round (the image at `case k (loop b ⨾ k)`, the
+--     machine at the round's end `brt`), or `halted`;
+--   * the continuation and the return stack (`KR`): main's `leave` at `[]ʳ`;
+--     a round's dispatch at the loop's `∷ⁱ` frame, the loop's own
+--     continuation below; a block's `ret` at a call's `frm`, the caller
+--     suspended at its next point (its blocks, its frame, its names holding
+--     the frame's configuration, the results' names).
+--
+-- Trampolines (a cell's code word calls a `tfun`, which calls the block:
+-- two VCode frames for the image's one) are the next form (D612, open).
+------------------------------------------------------------------------
+
+{-# OPTIONS --guardedness #-}
+
+open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_)
+open import Data.List using (List; []; _∷_; _++_; length)
+open import Data.List.Relation.Unary.All using (All; []; _∷_)
+open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Unit using (⊤; tt)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl)
+open import Data.List.Membership.Propositional using (_∈_)
+open import Once.Spec.Numerics using (TargetNum)
+open import Once.IR.Semantics.Trace using (FFIAnswers)
+open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
+open import Once.CCC.FrameSemantics using (FrameSemantics)
+open import Once.CCC.Machine.SMCore
+open import Once.Memory.HeapAddress using (HeapLocation)
+import Data.Nat
+import Data.Empty
+import Data.Bool
+
+module Once.LinCore.VRel
+  (fmt : TargetNum) (ans : FFIAnswers)
+  (bw : Base → ℕ)
+  where
+
+open import Once.LinCore.Core fmt using (One; Defs; LTm; LTy; _⊕t_; _⊗t_)
+open import Once.LinCore.Code fmt bw using (Sh; _∣_; Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; Cfg; _∥_)
+open import Once.LinCore.Image fmt bw
+open import Once.LinCore.ImageRun fmt ans bw using (Ret; []ʳ; frm; _∷ⁱ_)
+open import Once.LinCore.Keys fmt bw
+open import Once.LinCore.Values fmt bw using (MV; mpair; wsz)
+open import Once.LinCore.Words fmt ans bw using (module Rel)
+open import Once.LinCore.VCode fmt using (VFun; module VFun; VCode; leave; ret; module Machine; module Step)
+open import Once.LinCore.VLower fmt bw
+open import Once.LinCore.Lower fmt bw using (idx)
+open import Once.LinCore.VLowBlocks fmt bw
+open import Once.LinCore.VLowAt fmt bw
+
+module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
+         (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
+         (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) where
+  open ProgramW ds f (univ ds f) refl using (U; ncty; blocks-in; start-in)
+  open ProgramV ds f (univ ds f) refl using (mainV)
+  open Lowering U ncty
+  open In U using (CIn)
+  open G U ncty using (KG)
+  open At U ncty using (VLow; vlow; module VLow; codeOf)
+  open Rel {FS} U wordOf using (W; VW)
+  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; module VState; Susp; susp)
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; gets; Mem; module Mem)
+
+  Rd : Set
+  Rd = HeapLocation → Maybe W
+
+  ----------------------------------------------------------------------
+  -- 1. ★ NAMES: each entry's and operand's names hold its value's words
+  ----------------------------------------------------------------------
+
+  -- a value at names
+  ValN : Rd → Env → ∀ {A} → Nm → MV A → Set
+  ValN rd e ns v = Σ (List W) λ ws → gets e ns ≡ just ws × VW rd v ws
+
+  -- the environment: each entry what it sees (a lend's entry its pair)
+  EnvN : Rd → Env → ∀ {Es} → All (λ _ → Nm) Es → Slots Es → Set
+  EnvN rd e []       []ᵉ          = ⊤
+  EnvN rd e (n ∷ ns) (vw v es)    = ValN rd e n v × EnvN rd e ns es
+  EnvN rd e (n ∷ ns) (ln v x es)  = ValN rd e n (mpair v x) × EnvN rd e ns es
+
+  StkN : Rd → Env → ∀ {S} → All (λ _ → Nm) S → Stk S → Set
+  StkN rd e []       []ˢ       = ⊤
+  StkN rd e (n ∷ ns) (v ∷ˢ os) = ValN rd e n v × StkN rd e ns os
+
+  CfgN : Rd → Env → ∀ {sh} → Nms sh → Cfg sh → Set
+  CfgN rd e (en ∥ₙ on) (es ∥ os) = EnvN rd e en es × StkN rd e on os
+
+  ----------------------------------------------------------------------
+  -- 2. ROOTS: main and each key's block, with their final builder states
+  ----------------------------------------------------------------------
+
+  -- main's way out; a block's return of its result
+  mainK : Kont (One ∷ [] ∣ One ∷ [])
+  mainK _ σ = leave , σ
+
+  retK : ∀ {Es B S} → Kont (Es ∣ B ∷ S)
+  retK nT σ = ret (topO nT) , σ
+
+  private
+    mainQ : VCode ℕ × St
+    mainQ = lowC (([] ∷ []) ∥ₙ ([] ∷ [])) (compᴵ ds f {[]} {[]} end) (start-in {[]} {[]} tt) mainK st₀
+
+  mainF : St
+  mainF = proj₂ mainQ
+
+  mainL : VLow mainF (compᴵ ds f {[]} {[]} end)
+  mainL = vlow _ (start-in {[]} {[]} tt) mainK (λ _ _ → grows-refl) st₀ fin-root
+
+  -- a block's root: its final state, its point, its function's blocks those
+  record BlkRoot {σ} (j : ℕ) (κ : Key σ) (ev : CIn (blockᴵ κ)) : Set where
+    field
+      F    : St
+      L    : VLow F (blockᴵ κ)
+      blks : VFun.blocks (lowBlock j κ ev) ≡ St.blks F
+      entry : VFun.entry (lowBlock j κ ev) ≡ codeOf _ L
+
+  blkRoot : ∀ {σ} (j : ℕ) (κ : Key σ) (ev : CIn (blockᴵ κ)) → BlkRoot j κ ev
+  blkRoot {bsig nothing A B} j κ ev =
+    let r = freshN (wsz A) st₀ ; q = lowC ([] ∥ₙ (proj₁ r ∷ [])) (blockᴵ κ) ev retK (proj₂ r)
+    in record { F = proj₂ q ; L = vlow _ ev retK (λ _ _ → grows-refl) (proj₂ r) fin-root ; blks = refl ; entry = refl }
+  blkRoot {bsig (just E) A B} j κ ev =
+    let r = freshN (wsz E) st₀ ; s = freshN (wsz A) (proj₂ r)
+        q = lowC ((proj₁ r ∷ []) ∥ₙ (proj₁ s ∷ [])) (blockᴵ κ) ev retK (proj₂ s)
+    in record { F = proj₂ q ; L = vlow _ ev retK (λ _ _ → grows-refl) (proj₂ s) fin-root ; blks = refl ; entry = refl }
+
+  blkF : ∀ {σ} {κ : Key σ} → (σ , κ) ∈ allK U → St
+  blkF {κ = κ} p = BlkRoot.F (blkRoot (idx p) κ (blocks-in p))
+
+  data Root : St → Set where
+    r-main : Root mainF
+    r-blk  : ∀ {σ} {κ : Key σ} (p : (σ , κ) ∈ allK U) → Root (blkF p)
+
+  rootFun : ∀ {F} → Root F → VFun ℕ
+  rootFun r-main = mainV
+  rootFun (r-blk {κ = κ} p) = lowBlock (idx p) κ (blocks-in p)
+
+  ----------------------------------------------------------------------
+  -- 3. ★ POINTS
+  ----------------------------------------------------------------------
+
+  data VPnt : ∀ {sh U′} → Codeᴵ sh U′ → Set where
+    -- a lowered point of a root
+    vp-low  : ∀ {F sh U′} {c : Codeᴵ sh U′} → Root F → VLow F c → VPnt c
+    -- a loop's dispatch after a round: the round's end names `nT`
+    vp-disp : ∀ {F E Es A B S T} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k′ : Codeᴵ (E ∷ Es ∣ B ∷ S) T}
+            → Root F → VLow F (loop b ⨾ k′) → Nms (E ∷ Es ∣ (B ⊕t A) ∷ S) → VPnt (case k′ (loop b ⨾ k′))
+    vp-halt : ∀ {sh U′} → VPnt (halted {sh} {U′})
+
+  ----------------------------------------------------------------------
+  -- 4. ★ THE CONTINUATION AND THE RETURN STACK
+  ----------------------------------------------------------------------
+
+  T₀ : Sh
+  T₀ = One ∷ [] ∣ One ∷ []
+
+  data KR (rd : Rd) : ∀ {U′} → Kont U′ → Ret U′ T₀ → List Susp → Set where
+    kr-main : KR rd mainK []ʳ []
+    -- a round's end: the dispatch, the loop's frame; below it, what the loop continues with
+    kr-loop : ∀ {F E Es A B S T} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k′ : Codeᴵ (E ∷ Es ∣ B ∷ S) T}
+                {r : Ret T T₀} {st}
+            → Root F → (L : VLow F (loop b ⨾ k′)) → KR rd (VLow.k L) r st
+            → KR rd (dispK {A = A} {B = B} (length (St.blks (VLow.σ L))) (suc (length (St.blks (VLow.σ L)))))
+                    (case k′ (loop b ⨾ k′) ∷ⁱ r) st
+    -- a block's end: the return to the caller, suspended at its next point
+    kr-call : ∀ {F t Es B S V} {k′ : Codeᴵ (t ⊳ Es ∣ B ∷ S) V} {es : Slots (t ⊳ Es)} {os : Stk S} {r : Ret V T₀}
+                {fb bl e rs st}
+            → (ρ : Root F) (L : VLow F k′)
+            → fb ≡ fr (rootFun ρ) → bl ≡ St.blks F → rs ≡ topO (VLow.nm L)
+            → EnvN rd e (Nms.envN (VLow.nm L)) es → StkN rd e (tlA (Nms.opdN (VLow.nm L))) os
+            → KR rd (VLow.k L) r st
+            → KR rd (retK {Es = t ⊳ []} {B = B} {S = []}) (frm k′ es os r) (susp fb bl e (codeOf _ L) rs ∷ st)
+
+  ----------------------------------------------------------------------
+  -- 5. ★★ THE RELATION
+  ----------------------------------------------------------------------
+
+  rdOf : VState → Rd
+  rdOf σ = LocState.heapMem (Mem.loc (VState.vmem σ))
+
+  -- the machine at a point: its code, its function's blocks and frame, the point's names holding the configuration
+  HereV : ∀ {sh U′} {c : Codeᴵ sh U′} → VPnt c → Cfg sh → VState → Set
+  HereV {sh} (vp-low {F} ρ L) m σ =
+    (VState.code σ ≡ codeOf _ L) × (VState.blocks σ ≡ St.blks F) × (VState.frame σ ≡ fr (rootFun ρ))
+    × CfgN (rdOf σ) (VState.env σ) (VLow.nm L) m
+  HereV (vp-disp {F} {A = A} {B} ρ L nT) m σ =
+    (VState.code σ ≡ proj₁ (dispK {A = A} {B = B} (length (St.blks (VLow.σ L))) (suc (length (St.blks (VLow.σ L)))) nT st₀))
+    × (VState.blocks σ ≡ St.blks F) × (VState.frame σ ≡ fr (rootFun ρ))
+    × CfgN (rdOf σ) (VState.env σ) nT m
+  HereV vp-halt m σ = Data.Empty.⊥
+
+  -- the continuation a point's code ends in
+  ptK : ∀ {sh U′} {c : Codeᴵ sh U′} → VPnt c → Kont U′
+  ptK (vp-low ρ L)      = VLow.k L
+  ptK (vp-disp ρ L nT)  = VLow.k L
+  ptK vp-halt           = λ _ σ → leave , σ
+
+  record VRelated {sh U′} (c : Codeᴵ sh U′) (r : Ret U′ T₀) (m : Cfg sh) (n : ℕ) (σ : VState) : Set where
+    field
+      v-pt   : VPnt c
+      v-here : HereV v-pt m σ
+      v-kr   : KR (rdOf σ) (ptK v-pt) r (VState.stack σ)
+      v-run  : LocState.halted (Mem.loc (VState.vmem σ)) ≡ Data.Bool.false
+      v-next : AllocState.next-heap-ref (Mem.alloc (VState.vmem σ)) ≡ n

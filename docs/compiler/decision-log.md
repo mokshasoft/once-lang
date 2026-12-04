@@ -27634,3 +27634,16 @@ sub-lowering returns); `lowI-g`/`lowC-g` (every instruction and code, from any s
 `fill-final`/`fill-final₂` (a filled block's content in `F`) and the transfers `fin-fillˡ`/`fin-grow`. Next
 (`LinCore/VLowAt`): `VLow F c` (a point's names, evidence, continuation, state, `Fin`) and per construct its
 sub-points with the jumped-to blocks' content (`caseAt`, `ecaseAt`, `loopAt`, then each instruction's next point).
+
+**D612 (2026-12-04, unattended under keep-going; for review): R2b's relation stated (`LinCore/VRel`).** One layer
+up from the slot path's `Relate.Related`: `VRelated c r m n σ` — a point (`VPnt`: a root's lowered point `VLow`, a
+loop's dispatch after a round, or `halted`) whose code, blocks and frame are the machine's; the point's names hold
+the configuration's words (`CfgN`: each entry what it sees, each operand its value, `Words.VW` over the machine's
+heap — names replace the slot path's slot offsets, so no frame arithmetic); the point's continuation matches the
+return stack (`KR`: main's `leave` at `[]ʳ`; a round's `dispK` at its loop's `∷ⁱ` frame, the loop's own continuation
+below; a block's `ret` at a call's `frm`, the caller a `Susp` at its next point — its blocks, frame, names holding the
+frame's configuration, the results' names); running; the heap counter the image's. Roots: `mainL`, `blkRoot`
+(each key's block with its final builder state, its `VFun`'s blocks and entry). OPEN (next): trampolines — a cell's
+code word calls a `tfun` that calls the block (two VCode frames for the image's one frame, the image's trampoline block
+`open1 ⨾ …` against `tfun`'s hand-written code), a `KR` form and a point form for them; the memory invariants
+(`InBlk`, `LiveG`, `FreshAl` over `flatOf σ`) join when a step needs them. Then `VStepSim` over `VRelated`, step by step.
