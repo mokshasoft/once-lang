@@ -27194,3 +27194,27 @@ of the word against the flat `c-branch-tag-zero` on the same answer: a zero tag 
 first arm's `jump-tail`, another tag or a heap pointer the fall-through then the second's, no answer both faulting:
 `Stop`). Hypotheses: each arm's target as `joint-jmp` asks it (`Arm`), and the branch's own label found at its
 position (the image's labels distinct — layout, for StepSim).
+
+**D568 (2026-12-04, unattended under keep-going, for review): R4 (g) — `leave` in the joint; the suspended frames'
+design.**
+`EmitBranch.joint-leave`: the flat `c-leave` and the VCode machine's `leave` both halt having left, their faults and
+logs as `MemRel` holds them (`Stop`). Every VCode step but the calls and the return is now in the joint.
+THE DESIGN for the rest (R4 PROOF PLAN (c)/(d)/(e), the stack part), recorded before building it:
+(1) The relation is `Run σ fs` (the running frame) beside `Frames (stack σ) fs` (the suspended ones), or `Stop`.
+`Frames`: for each `Susp` (its reservation, blocks, environment `e`, code `c`, results `rs`) a function `f` of the
+program it is a frame of (`VFun.blocks f`, `fr f`; its emission's colours, `B`, `ps`), the flat state's saved frame at
+the same depth and the return address at the same depth: the code there is `fromBuf 0 rs ++ codeC ps m c` (the call's
+tail, then the rest), the names of `e` live after the call (but `rs`) hold their words in the saved frame's slots
+(they are `cross` names, so never in a register — `checkF`'s `k ≤ col n` conjunct, D537), `D`/defined/`NS` as `Run`
+has them; and the callee's slot `B` holds the address of the caller's buffer (where `ret` writes the results).
+(2) What keeps it while a frame runs: a body's flat instruction writes the stack only in the current frame or through a
+pointer a register holds, and no register holds a pointer into a saved frame's NAME slots (`RegSafe`: each register
+word `NS`, or an address in the current frame, or in the caller's buffer — slots `≤ B` of the caller, below its
+names). One lemma per instruction FORM (load, store, sigop, alloc, free, nz), as `Keeps` is, threaded through `Flat`
+as a new field — so the joint lemmas gain "the saved frames kept" without a proof per VCode instruction.
+(3) A call step (`vcall`/`vcallc`): the caller's `callArea`, the call, the callee's entry (`c-entry` against
+`enterM` — the plan's (a): the allocators equal, checked first), `mov-to-output`, `store-at-slot B`, `paramsIn` (the
+parameters from the caller's buffer through `Input1`) — `Run` of the callee, `Frames` one deeper. A return step:
+`restore-input`, `retOut` (the results into the caller's buffer through `Input1`), `c-ret` (the frame left, the pc the
+return address), then the caller's `fromBuf 0 rs` — `Run` of the caller, `Frames` one shallower.
+Order: (a)'s check, (2), `Frames`, `ret`, `vcall`, `vcallc`, then StepSim.

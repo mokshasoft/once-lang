@@ -38,7 +38,7 @@ open import Once.CCC.Machine.Locations using (ValueLocation; AtStack; AtDynamic)
 module Once.LinCore.EmitBranch (fmt : TargetNum) {FS : FrameSemantics} where
 
 import Once.LinCore.VEmit
-open import Once.LinCore.VCode fmt using (module Step; module Machine; VFun; VBlock; module VBlock; VCode; brt)
+open import Once.LinCore.VCode fmt using (module Step; module Machine; VFun; VBlock; module VBlock; VCode; brt; leave)
 open import Once.LinCore.VCheck fmt using (apart; module Defd)
 open import Once.LinCore.VAlloc fmt using (memN; minusN; unionN; module Walk)
 open import Once.LinCore.EmitLit fmt {FS} using (module Rel)
@@ -360,3 +360,26 @@ module JointBrt (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
                        ; end-eq = cong (λ l′ → l′ , true) (MemRel.lft-eq R₂) ; log-eq = MemRel.log-eq R₂ }
           ctl : 1 ≤ chain-ctrls (FlatSteps-++ ch₁ ch-br)
           ctl = subst (1 ≤_) (sym (chain-ctrls-++ ch₁ ch-br)) (one-≤ (chain-ctrls ch₁) _ (Data.Nat.s≤s Data.Nat.z≤n))
+
+  ----------------------------------------------------------------------
+  -- ★★★ (D567) `leave` IN THE JOINT: both machines halt, having left
+  ----------------------------------------------------------------------
+
+  joint-leave : ∀ frm bl e m st fs → Run (vstate frm bl leave e m st) fs
+              → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
+                → Ends (stepS VP (vstate frm bl leave e m st)) fs′ × 1 ≤ chain-ctrls ch
+  joint-leave frm bl e m st fs Rn =
+    1 , fs′ , ((Run.runs Rn , fetch-lv) ∷ []) , inj₂ (subst (λ σ₀ → Stop (VState.vmem σ₀) fs′) (sym v-eq) stp) , Data.Nat.s≤s Data.Nat.z≤n
+    where
+      σ = vstate frm bl leave e m st
+      R = Run.rel Rn
+      fs′ = record fs { floc = record (floc fs) { halted = true ; left = true } }
+      fetch-lv : fetch image (fpc fs) ≡ just (instr-ctrl c-leave)
+      fetch-lv = subst (λ p → fetch image p ≡ just (instr-ctrl c-leave)) (Data.Nat.Properties.+-identityʳ (fpc fs)) (Run.at Rn 0 (instr-ctrl c-leave) refl)
+      m′ : Mem
+      m′ = record m { loc = record (Mem.loc m) { halted = true ; left = true } }
+      v-eq : stepS VP σ ≡ record σ { vmem = m′ }
+      v-eq = step-eq {σ} {record σ { vmem = m′ }} refl (vm-runs Rn)
+      stp : Stop m′ fs′
+      stp = record { v-halted = refl ; f-halted = refl
+                   ; end-eq = cong (λ f → true , f) (MemRel.flt-eq R) ; log-eq = MemRel.log-eq R }
