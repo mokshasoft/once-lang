@@ -159,12 +159,12 @@ open AbstractExec {FS}
         ; pure-sigop-out-aux; pure-sigop-out-val; call-sigop-val; call-sigop-ans; call-sigop-ans-at; call-sigop-dec
         ; call-ans-at; pure-ans-at; events-at-arg; unread?; machine-events; sigop-gate; arg-words; ans-words )
 open Once.CCC.Machine.SMCore.ExecFinal {FS} using (range-ok; ans-ok; live-frames)
-open import Data.Bool using (_∧_; true; false)
+open import Data.Bool using (_∧_; true; false; if_then_else_)
 open import Once.Type using (fits-in-reg?)
 
 module Sig {A B : Ty 0} (si : SigOpInfo A B) (s₁ s₂ : LocState FS)
            (i1 : readReg (LocState.regs s₁) Input1 ≡ readReg (LocState.regs s₂) Input1)
-           (o1 : readReg (LocState.regs s₁) Output ≡ readReg (LocState.regs s₂) Output)
+           (o1 : Once.CCC.Machine.SMCore.in-memory? B ≡ true → readReg (LocState.regs s₁) Output ≡ readReg (LocState.regs s₂) Output)
            (lg : LocState.ev-log s₁ ≡ LocState.ev-log s₂)
            (win : ∀ loc → readReg (LocState.regs s₁) Input1 ≡ SV-Ptr loc → Win s₁ s₂ loc (tsize A)) where
   open SigOpInfo si using (baseA)
@@ -209,17 +209,21 @@ module Sig {A B : Ty 0} (si : SigOpInfo A B) (s₁ s₂ : LocState FS)
   answer (Halts x) = refl
 
   -- ★ the output register's word
-  pure-out : ∀ fit (v : StoredValue FS) → v ≡ r₁
-           → pure-sigop-out-aux si s₁ fit (sv-as-loc v) ≡ pure-sigop-out-aux si s₂ fit (sv-as-loc v)
-  pure-out nothing   v            e = o1
-  pure-out (just f) (SV-Ptr l)    e = cong (pure-sigop-out-val si f) (readTyped-local A l (win l (sym e)))
-  pure-out (just f) (SV-Lit p x)  e = cong (λ r → pure-sigop-out-val si f (Once.CCC.Machine.SMCore.AbstractExec.readReg-typed A r)) i1
-  pure-out (just f) (SV-Tag t)    e = cong (λ r → pure-sigop-out-val si f (Once.CCC.Machine.SMCore.AbstractExec.readReg-typed A r)) i1
-  pure-out (just f) (SV-Code c)   e = cong (λ r → pure-sigop-out-val si f (Once.CCC.Machine.SMCore.AbstractExec.readReg-typed A r)) i1
+  -- (D561) the output register is read only for an answer no register holds; then it is in memory
+  OutOK : Set
+  OutOK = fits-in-reg? B ≡ nothing → Once.CCC.Machine.SMCore.in-memory? B ≡ true
 
-  call-out : ∀ fit → call-sigop-val si s₁ fit ≡ call-sigop-val si s₂ fit
-  call-out nothing  = o1
-  call-out (just f) = go (call-sigop-dec si)
+  pure-out : OutOK → ∀ fit → fits-in-reg? B ≡ fit → ∀ (v : StoredValue FS) → v ≡ r₁
+           → pure-sigop-out-aux si s₁ fit (sv-as-loc v) ≡ pure-sigop-out-aux si s₂ fit (sv-as-loc v)
+  pure-out ok nothing  fe v            e = o1 (ok fe)
+  pure-out ok (just f) fe (SV-Ptr l)    e = cong (pure-sigop-out-val si f) (readTyped-local A l (win l (sym e)))
+  pure-out ok (just f) fe (SV-Lit p x)  e = cong (λ r → pure-sigop-out-val si f (Once.CCC.Machine.SMCore.AbstractExec.readReg-typed A r)) i1
+  pure-out ok (just f) fe (SV-Tag t)    e = cong (λ r → pure-sigop-out-val si f (Once.CCC.Machine.SMCore.AbstractExec.readReg-typed A r)) i1
+  pure-out ok (just f) fe (SV-Code c)   e = cong (λ r → pure-sigop-out-val si f (Once.CCC.Machine.SMCore.AbstractExec.readReg-typed A r)) i1
+
+  call-out : OutOK → ∀ fit → fits-in-reg? B ≡ fit → call-sigop-val si s₁ fit ≡ call-sigop-val si s₂ fit
+  call-out ok nothing  fe = o1 (ok fe)
+  call-out ok (just f) fe = go (call-sigop-dec si)
     where
       go : ∀ d → call-sigop-ans si s₁ f d ≡ call-sigop-ans si s₂ f d
       at : ∀ p x → call-sigop-ans-at si s₁ f p x ≡ call-sigop-ans-at si s₂ f p x
@@ -228,15 +232,24 @@ module Sig {A B : Ty 0} (si : SigOpInfo A B) (s₁ s₂ : LocState FS)
       go (yes p) = trans (at p (decode-at baseA r₁ s₁)) (cong (call-sigop-ans-at si s₂ f p) dec)
       go (no q)  = refl
 
-  output : ∀ (e : EffectShape B) → exec-sigop-output-of e si s₁ ≡ exec-sigop-output-of e si s₂
-  output Pure      = trans (pure-out (fits-in-reg? B) r₁ refl) (cong (λ v → pure-sigop-out-aux si s₂ (fits-in-reg? B) (sv-as-loc v)) i1)
-  output (Emits x) = refl
-  output (Halts x) = refl
-  output Answers   = call-out (fits-in-reg? B)
+  output : OutOK → ∀ (e : EffectShape B) → exec-sigop-output-of e si s₁ ≡ exec-sigop-output-of e si s₂
+  output ok Pure      = trans (pure-out ok (fits-in-reg? B) refl r₁ refl) (cong (λ v → pure-sigop-out-aux si s₂ (fits-in-reg? B) (sv-as-loc v)) i1)
+  output ok (Emits x) = refl
+  output ok (Halts x) = refl
+  output ok Answers   = call-out ok (fits-in-reg? B) refl
 
   -- ★ the gate
   gate : ∀ (al : AllocState {FS}) → sigop-gate al si s₁ ≡ sigop-gate al si s₂
-  gate al = cong₂ (λ x y → range-ok (live-frames al) (arg-words baseA) x ∧ ans-ok (live-frames al) (ans-words B) y) i1 o1
+  gate al = go (Once.CCC.Machine.SMCore.in-memory? B) refl
+    where
+      fr = live-frames al
+      go : ∀ b → Once.CCC.Machine.SMCore.in-memory? B ≡ b → sigop-gate al si s₁ ≡ sigop-gate al si s₂
+      go true  e = cong₂ (λ x y → range-ok fr (arg-words baseA) x ∧ ans-ok fr (ans-words B) y) i1 (o1 e)
+      -- no answer in memory: no answer words, the output register unread
+      go false e = subst (λ n → range-ok fr (arg-words baseA) r₁ ∧ ans-ok fr n (readReg (LocState.regs s₁) Output)
+                               ≡ range-ok fr (arg-words baseA) r₂ ∧ ans-ok fr n (readReg (LocState.regs s₂) Output))
+                         (sym (cong (λ b → if b then tsize B else 0) e))
+                         (cong (λ x → range-ok fr (arg-words baseA) x ∧ true) i1)
 
 ------------------------------------------------------------------------
 -- ★ THE SAME WRITES KEEP ANY AGREEMENT: a write changes each location as a
@@ -311,7 +324,7 @@ open import Data.Product using (proj₁)
 
 module SigStep {A B : Ty 0} (si : SigOpInfo A B) (s₁ s₂ : LocState FS) (al : AllocState {FS})
                (i1 : readReg (LocState.regs s₁) Input1 ≡ readReg (LocState.regs s₂) Input1)
-               (o1 : readReg (LocState.regs s₁) Output ≡ readReg (LocState.regs s₂) Output)
+               (o1 : Once.CCC.Machine.SMCore.in-memory? B ≡ true → readReg (LocState.regs s₁) Output ≡ readReg (LocState.regs s₂) Output)
                (lg : LocState.ev-log s₁ ≡ LocState.ev-log s₂)
                (fl : LocState.faulted s₁ ≡ LocState.faulted s₂)
                (win : ∀ loc → readReg (LocState.regs s₁) Input1 ≡ SV-Ptr loc → Win s₁ s₂ loc (tsize A)) where
@@ -320,8 +333,8 @@ module SigStep {A B : Ty 0} (si : SigOpInfo A B) (s₁ s₂ : LocState FS) (al :
   t₁ = proj₁ (exec-abstract (instr-sigop si) s₁ al)
   t₂ = proj₁ (exec-abstract (instr-sigop si) s₂ al)
 
-  out : readReg (LocState.regs t₁) Output ≡ readReg (LocState.regs t₂) Output
-  out = S.output (effect si)
+  out : S.OutOK → readReg (LocState.regs t₁) Output ≡ readReg (LocState.regs t₂) Output
+  out ok = S.output ok (effect si)
 
   halted : LocState.halted t₁ ≡ LocState.halted t₂
   halted = cong₂ (λ h g → h ∨ not g) (S.halts (effect si)) (S.gate al)
@@ -335,13 +348,19 @@ module SigStep {A B : Ty 0} (si : SigOpInfo A B) (s₁ s₂ : LocState FS) (al :
 
   -- the memory: any agreement kept (the same answer stored at the same place)
   mem : ∀ {P} → Agree P s₁ s₂ → Agree P t₁ t₂
-  mem {P} a l p = to-t l (subst₂ (λ x y → Agree P (sigop-store-at {B = B} (Once.CCC.Machine.SMCore.in-memory? B) x y s₁)
-                                                  (sigop-store-at {B = B} (Once.CCC.Machine.SMCore.in-memory? B)
-                                                     (sv-as-loc (readReg (LocState.regs s₂) Output)) (sigop-answer si s₂) s₂))
-                                 (sym (cong sv-as-loc o1)) (sym (S.answer (effect si)))
-                                 (store-agree {B = B} (Once.CCC.Machine.SMCore.in-memory? B) (sv-as-loc (readReg (LocState.regs s₂) Output)) (sigop-answer si s₂) a) l p)
+  mem {P} a l p = to-t l (st (Once.CCC.Machine.SMCore.in-memory? B) refl l p)
     where
       open import Relation.Binary.PropositionalEquality using (subst₂)
+      M = Once.CCC.Machine.SMCore.in-memory? B
+      L₁ = sv-as-loc (readReg (LocState.regs s₁) Output)
+      L₂ = sv-as-loc (readReg (LocState.regs s₂) Output)
+      -- an answer in memory: at the same place; none: no store
+      st : ∀ b → M ≡ b → Agree P (sigop-store-at {B = B} M L₁ (sigop-answer si s₁) s₁) (sigop-store-at {B = B} M L₂ (sigop-answer si s₂) s₂)
+      st true  e = subst₂ (λ x y → Agree P (sigop-store-at {B = B} M x y s₁) (sigop-store-at {B = B} M L₂ (sigop-answer si s₂) s₂))
+                          (sym (cong sv-as-loc (o1 e))) (sym (S.answer (effect si)))
+                          (store-agree {B = B} M L₂ (sigop-answer si s₂) a)
+      st false e = subst (λ b → Agree P (sigop-store-at {B = B} b L₁ (sigop-answer si s₁) s₁) (sigop-store-at {B = B} b L₂ (sigop-answer si s₂) s₂))
+                         (sym e) a
       -- `t`'s memory is the store's
       to-t : ∀ l → readLoc (sigop-store si s₁) l ≡ readLoc (sigop-store si s₂) l → readLoc t₁ l ≡ readLoc t₂ l
       to-t (AtStack f k) e = e

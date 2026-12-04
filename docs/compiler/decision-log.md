@@ -27100,3 +27100,13 @@ slots of its own stack, the allocator, the heap and the flags kept). `buf-rel`: 
 `buf-agree`: the two agree on the buffer's window (`holds-agree`) — what `ReadLocal.SigStep` asks of the
 argument. Hypotheses: the buffer fits the frame (`j′ < suc B → j′ < frame-slots`), the words fit the buffer
 (`j + length ≤ suc B`) — the checker's to give (R2b).
+
+**D561 (2026-12-04, unattended under keep-going, for review): R4 (f) — the sigop reads `Output` only for an answer in
+memory.**
+`LinCore.ReadLocal.Sig`/`SigStep` asked the two states to agree on `Output` before the sigop. The emission sets
+`Output` only for an answer in memory (`ansC k-mem a = lea-slot a`); for a register answer (Int, Float) and for none
+(Unit) it leaves `Output` as it was — the VCode machine's and the image's differ there, and nothing reads it after.
+`o1` is now `in-memory? B ≡ true → Output agrees`; `gate` splits on `in-memory? B` (no answer words: `ans-ok` reads
+nothing), `mem` too (no answer in memory: no store); `output`/`SigStep.out` take `OutOK` (`fits-in-reg? B ≡ nothing →
+in-memory? B ≡ true`: true for every sigop answer kind but Unit/Void, whose output register nothing reads). Rejected:
+an `Output` write per scalar or Unit sigop in the emission (code size, for a proof's convenience).
