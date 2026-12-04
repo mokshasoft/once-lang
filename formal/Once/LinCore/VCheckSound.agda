@@ -17,6 +17,8 @@ module Once.LinCore.VCheckSound (fmt : TargetNum) where
 open import Data.Nat using (ℕ; zero; suc; _+_; _≡ᵇ_; _<ᵇ_; _≤ᵇ_)
 open import Data.Maybe using (Maybe; just; nothing)
 import Data.Nat.Properties
+import Data.Maybe
+import Data.List
 open import Data.Bool using (Bool; true; false; not; _∧_; _∨_; if_then_else_; T)
 open import Data.Bool.ListAction using (all)
 open import Data.List using (List; []; _∷_; _++_; foldr; concatMap)
@@ -32,7 +34,7 @@ open import Once.LinCore.Flat using (Lit)
 open import Once.CCC.Machine.SMCore using (AbstractInstr)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; subst)
-open import Once.LinCore.VCode fmt using (VFun; module VFun; VBlock; module VBlock; VCode; _⨾_;
+open import Once.LinCore.VCode fmt using (VFun; module VFun; VBlock; module VBlock; VCode; _⨾_; jmp; brt; ret; leave;
   vmov; vld; vst; vaddr; valloc; vfree; vlit; vtag; vcode; vop; vnz; vcall; vcallc)
 open import Once.LinCore.VAlloc fmt using (memN; unionN; minusN; Edges; pairs; module Walk; lookupL; paramsOf; livesF; blkG; blockAt;
   graphOf; module Graph)
@@ -315,6 +317,45 @@ all-at : ∀ (p : VBlock ℕ → Bool) bs l {b} → all p bs ≡ true → blockA
 all-at p (b′ ∷ bs) zero    a refl = ∧-l {p b′} a
 all-at p (b′ ∷ bs) (suc l) a e    = all-at p bs l (∧-r {p b′} a) e
 
+-- ★ (D599) the control's targets: each jump's and branch arm's block there, its arguments its parameters' count
+tgtOK : List (VBlock ℕ) → ℕ → List ℕ → Bool
+tgtOK bs l as = Data.Maybe.maybe′ (λ b → Data.List.length as ≡ᵇ Data.List.length (VBlock.params b)) false (blockAt bs l)
+
+codeT : List (VBlock ℕ) → VCode ℕ → Bool
+codeT bs (i ⨾ c)             = codeT bs c
+codeT bs (jmp l as)          = tgtOK bs l as
+codeT bs (brt t l₀ a₀ l₁ a₁) = tgtOK bs l₀ a₀ ∧ tgtOK bs l₁ a₁
+codeT bs (ret xs)            = true
+codeT bs leave               = true
+
+targetsF : VFun ℕ → Bool
+targetsF f = codeT (VFun.blocks f) (VFun.entry f) ∧ all (λ b → codeT (VFun.blocks f) (VBlock.body b)) (VFun.blocks f)
+
+-- a target checked: its block found, the arity
+tgt-at : ∀ bs l as → tgtOK bs l as ≡ true → Σ (VBlock ℕ) λ b → blockAt bs l ≡ just b × Data.List.length as ≡ Data.List.length (VBlock.params b)
+tgt-at bs l as q = go (blockAt bs l) refl q
+  where
+    go : ∀ mb → blockAt bs l ≡ mb → Data.Maybe.maybe′ (λ b → Data.List.length as ≡ᵇ Data.List.length (VBlock.params b)) false mb ≡ true
+       → Σ (VBlock ℕ) λ b → blockAt bs l ≡ just b × Data.List.length as ≡ Data.List.length (VBlock.params b)
+    go (just b) e q′ = b , e , Data.Nat.Properties.≡ᵇ⇒≡ (Data.List.length as) (Data.List.length (VBlock.params b)) (subst T (sym q′) tt)
+    go nothing  e ()
+
+-- the check down a code's suffixes
+codeT-suffix : ∀ bs {c c₀} → Suffix c c₀ → codeT bs c₀ ≡ true → codeT bs c ≡ true
+codeT-suffix bs here      q = q
+codeT-suffix bs (there s) q = codeT-suffix bs s q
+
+-- every block's code checked: a block in the list
+all-in : ∀ (p : VBlock ℕ → Bool) {b} bs → BlockIn b bs → all p bs ≡ true → p b ≡ true
+all-in p (b ∷ bs)  bhere      a = ∧-l {p b} a
+all-in p (b′ ∷ bs) (bthere i) a = all-in p bs i (∧-r {p b′} a)
+
+-- ★ a code placed in a function the check passes: its control's targets there
+codeT-pos : ∀ f {c} → Pos f c → targetsF f ≡ true → codeT (VFun.blocks f) c ≡ true
+codeT-pos f (inj₁ s)             q = codeT-suffix (VFun.blocks f) s (∧-l {codeT (VFun.blocks f) (VFun.entry f)} q)
+codeT-pos f (inj₂ (b , bi , s))  q =
+  codeT-suffix (VFun.blocks f) s (all-in (λ b → codeT (VFun.blocks f) (VBlock.body b)) (VFun.blocks f) bi (∧-r {codeT (VFun.blocks f) (VFun.entry f)} q))
+
 module Valid (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) where
   open Once.LinCore.VEmit.Emit fmt ldConst k using (colOf)
 
@@ -323,10 +364,14 @@ module Valid (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) where
   mOf f = suc (proj₂ (Once.LinCore.VCheck.allocV fmt k f))
 
   validF : VFun ℕ → Bool
-  validF f = checkF k f (colOf f) (mOf f) ∧ all (λ b → uniqB (VBlock.params b)) (VFun.blocks f)
+  validF f = checkF k f (colOf f) (mOf f) ∧ (all (λ b → uniqB (VBlock.params b)) (VFun.blocks f) ∧ targetsF f)
 
   module OfValid (f : VFun ℕ) (ok : validF f ≡ true) where
     open Sound k f (colOf f) (mOf f) (∧-l {checkF k f (colOf f) (mOf f)} ok) public
 
     uniqAt : ∀ {l b} → blockAt (VFun.blocks f) l ≡ just b → uniqB (VBlock.params b) ≡ true
-    uniqAt {l} e = all-at (λ b → uniqB (VBlock.params b)) (VFun.blocks f) l (∧-r {checkF k f (colOf f) (mOf f)} ok) e
+    uniqAt {l} e = all-at (λ b → uniqB (VBlock.params b)) (VFun.blocks f) l
+                     (∧-l {all (λ b → uniqB (VBlock.params b)) (VFun.blocks f)} (∧-r {checkF k f (colOf f) (mOf f)} ok)) e
+
+    targetsOK : targetsF f ≡ true
+    targetsOK = ∧-r {all (λ b → uniqB (VBlock.params b)) (VFun.blocks f)} (∧-r {checkF k f (colOf f) (mOf f)} ok)

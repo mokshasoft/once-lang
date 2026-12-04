@@ -104,8 +104,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
 
   Hyp : ∀ {σ fs} → Live σ fs → Set
   Hyp {vstate frm bl (i ⨾ c) e m st} {fs} L = HypI (Live.P L) i c e m fs
-  Hyp {vstate frm bl (jmp l as) e m st} {fs} L =
-    Σ _ λ b → blockAt bl l ≡ just b × length as ≡ length (VBlock.params b)
+  Hyp {vstate frm bl (jmp l as) e m st} {fs} L = ⊤
   Hyp {vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st} {fs} L =
     FlatMachine.find-label {FS} image (CE.lab (Live.P L) (CJ.Run.lab {Live.P L} (Live.run L)))
       ≡ just (suc (suc (FlatState.fpc fs + length (CB.pre (Live.P L) t))) + length (CE.jumpTo (Live.P L) (FunP.ps (Live.P L)) l₁ a₁))
@@ -180,8 +179,16 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
     -- ★ a running state's step, its case's assumptions given
     stepLive : ∀ {σ fs} (L : Live σ fs) → Hyp L → Out σ fs
     stepLive {vstate frm bl (i ⨾ c) e m st} L H = stepIns i L H
-    stepLive {vstate frm bl (jmp l as) e m st} L (b , bq , lp) =
-      wrap1 L refl (step-jmp L bq (FunP.blk (Live.P L) l (subst (λ bs → blockAt bs l ≡ just b) (proj₁ (Live.place L)) bq)) lp (codeB L))
+    stepLive {vstate frm bl (jmp l as) e m st} L _ =
+      let P  = Live.P L
+          bF = proj₁ (Live.place L)
+          t  = Once.LinCore.VCheckSound.tgt-at fmt (VFun.blocks (FunP.fn P)) l as
+                 (Once.LinCore.VCheckSound.codeT-pos fmt (FunP.fn P) (proj₂ (Live.place L)) (FunP.tgts P))
+          b  = proj₁ t
+          bq : blockAt bl l ≡ just b
+          bq = trans (cong (λ bs → blockAt bs l) bF)
+                 (trans (Once.LinCore.VCheckSound.blockAt-eq fmt {FS} Data.Nat._≟_ ldConst fr (VFun.blocks (FunP.fn P)) l) (proj₁ (proj₂ t)))
+      in wrap1 L refl (step-jmp L bq (FunP.blk P l (subst (λ bs → blockAt bs l ≡ just b) bF bq)) (proj₂ (proj₂ t)) (codeB L))
     stepLive {vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st} L (fl , A₀ , A₁) = wrap1 L refl (step-brt L fl A₀ A₁ (posB L))
     stepLive {vstate frm bl (ret xs) e m []} L ()
     stepLive {vstate frm bl (ret xs) e m (sp ∷ st)} L lr = wrap1 L refl (step-ret L lr)
@@ -331,4 +338,4 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
       ; slfit = λ n q → btl (s≤s (Data.Nat.Properties.+-monoʳ-< (bufOf f) (clamp-< k (proj₁ (allocV k f) n) (proj₂ (allocV k f)) q)))
       ; bufit = λ j lt → btl (Data.Nat.Properties.≤-trans lt (Data.Nat.Properties.m≤m+n (suc (bufOf f)) (proj₂ (allocV k f) ⊔ (1 ∸ k))))
       ; fbfr = refl ; fn = f ; fnbuf = Data.Nat.Properties.≤-refl
-      ; blk = blockAtOf f ok h }
+      ; blk = blockAtOf f ok h ; tgts = OfValid.targetsOK f ok }

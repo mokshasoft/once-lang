@@ -27520,3 +27520,10 @@ caller `Pc`), `EmitBranch` opens `JumpBlock`, and `EmitStepSim`'s `Hyp` for `jmp
 and the saved frames; a field needs no new preservation proof, because every `Live`'s `P` already comes from the
 caller's `P`, a saved frame's, or a callee's (`Callee.P`, to be `funP F …`). Hyp's `jmp` is left with: `blockAt`
 finds the target, and the arity (checker facts). Keep-going checked (135 modules).
+
+**D599 (2026-12-04, unattended under keep-going; for review): the jump discharged.** `VCheckSound.targetsF`
+(every `jmp`'s and `brt` arm's block found, arguments matching its parameters' count; `tgt-at`, `codeT-pos` down a
+`Pos`) joins `validF` (`checkF ∧ (uniq params ∧ targetsF)`; `OfValid.targetsOK`). `FunP.tgts` carries it (JointCall
+takes it), `funP` fills it. **Hyp's `jmp` case is now `⊤`**: the target from `tgt-at` at `Live.place`'s position,
+`BlockAt` from `FunP.blk`. **For review:** validF is a proof-side obligation; R5's pipeline must run it (refusing a
+program it fails) before the switch. Keep-going checked (135 modules).
