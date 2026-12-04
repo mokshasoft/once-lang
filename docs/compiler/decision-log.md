@@ -27653,3 +27653,10 @@ plumbing renames instead of moving, so the relation's names lemmas are list alge
 where defined (`gets-++⁺/⁻`, `gets-take`, `gets-drop`, `gets-len`); a pair at names has its parts at the names'
 first `wsz A` and the rest (`valN-fst`/`valN-snd`, split by `vw-len`), and joins (`valN-pair`); a tag adds no word.
 `ValN` lives here, shared by `VRel`. No frame arithmetic (the slot path's offsets) is needed.
+
+**D614 (2026-12-04, unattended under keep-going; for review): a plumbing shuffle is a renaming (`LinCore/VShuffle`).**
+`shuffle-names`: for each shuffle VLower lowers to names only (`Plumb`: all but `eout`, `eoutq`, `openω`, `copen`), the
+next point's names (`nextAt`) hold the shuffled configuration — no VCode step, the environment and heap unchanged.
+`EnvN`/`StkN`/`CfgN` moved to `VNames` beside `ValN` (with `envN-see`, `envN-tail`, `envN-seeAt`), so the lemmas
+need no program parameters. The shuffle is the first explicit argument so the case tree splits on it first
+(exact split).

@@ -83,20 +83,8 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   ----------------------------------------------------------------------
 
   -- a value at names (`VNames.V.ValN`)
-  open VNames.V {FS} U wordOf ldConst using (ValN)
+  open VNames.V {FS} U wordOf ldConst using (ValN; EnvN; StkN; CfgN)
 
-  -- the environment: each entry what it sees (a lend's entry its pair)
-  EnvN : Rd → Env → ∀ {Es} → All (λ _ → Nm) Es → Slots Es → Set
-  EnvN rd e []       []ᵉ          = ⊤
-  EnvN rd e (n ∷ ns) (vw v es)    = ValN rd e n v × EnvN rd e ns es
-  EnvN rd e (n ∷ ns) (ln v x es)  = ValN rd e n (mpair v x) × EnvN rd e ns es
-
-  StkN : Rd → Env → ∀ {S} → All (λ _ → Nm) S → Stk S → Set
-  StkN rd e []       []ˢ       = ⊤
-  StkN rd e (n ∷ ns) (v ∷ˢ os) = ValN rd e n v × StkN rd e ns os
-
-  CfgN : Rd → Env → ∀ {sh} → Nms sh → Cfg sh → Set
-  CfgN rd e (en ∥ₙ on) (es ∥ os) = EnvN rd e en es × StkN rd e on os
 
   ----------------------------------------------------------------------
   -- 2. ROOTS: main and each key's block, with their final builder states

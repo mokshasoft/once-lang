@@ -39,6 +39,13 @@ open import Once.LinCore.Values fmt bw using (MV; mpair; mct; wsz)
 open import Once.LinCore.Keys fmt bw using (Univ)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VCode fmt using (module Step)
+open import Once.LinCore.Code fmt bw using (Sh; _∣_; Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; see; tailˢ; seeAt; Cfg; _∥_)
+open import Once.LinCore.VLower fmt bw using (Nm; Nms; _∥ₙ_)
+open import Data.List.Relation.Unary.All using (All; []; _∷_)
+open import Data.List.Relation.Unary.Any using (here; there)
+open import Data.List.Membership.Propositional using (_∈_)
+import Data.List.Relation.Unary.All
+open import Data.Unit using (⊤; tt)
 
 module N {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; gets; W)
@@ -153,3 +160,31 @@ module V {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → S
 
   valN-ct⁺ : ∀ {rd e l X} {x : MV X} ns → ValN rd e ns x → ValN rd e ns (mct {l = l} x)
   valN-ct⁺ ns (w , g , p) = w , g , vct p
+
+  -- the environment: each entry what it sees (a lend's entry its pair)
+  EnvN : Rd → Env → ∀ {Es} → All (λ _ → Nm) Es → Slots Es → Set
+  EnvN rd e []       []ᵉ          = ⊤
+  EnvN rd e (n ∷ ns) (vw v es)    = ValN rd e n v × EnvN rd e ns es
+  EnvN rd e (n ∷ ns) (ln v x es)  = ValN rd e n (mpair v x) × EnvN rd e ns es
+
+  StkN : Rd → Env → ∀ {S} → All (λ _ → Nm) S → Stk S → Set
+  StkN rd e []       []ˢ       = ⊤
+  StkN rd e (n ∷ ns) (v ∷ˢ os) = ValN rd e n v × StkN rd e ns os
+
+  CfgN : Rd → Env → ∀ {sh} → Nms sh → Cfg sh → Set
+  CfgN rd e (en ∥ₙ on) (es ∥ os) = EnvN rd e en es × StkN rd e on os
+
+  -- the top entry's names hold what it shows; the entries below
+  envN-see : ∀ {rd e E Es} (n : Nm) ns (es : Slots (E ∷ Es)) → EnvN rd e (n ∷ ns) es → ValN rd e n (see es)
+  envN-see n ns (vw v es)   (p , _) = p
+  envN-see n ns (ln v x es) (p , _) = p
+
+  envN-tail : ∀ {rd e E Es} (n : Nm) ns (es : Slots (E ∷ Es)) → EnvN rd e (n ∷ ns) es → EnvN rd e ns (tailˢ es)
+  envN-tail n ns (vw v es)   (_ , q) = q
+  envN-tail n ns (ln v x es) (_ , q) = q
+
+  -- ★ an entry below, by its place
+  envN-seeAt : ∀ {rd e T Es} ns (q : T ∈ Es) (es : Slots Es) → EnvN rd e ns es
+             → ValN rd e (Data.List.Relation.Unary.All.lookup ns q) (seeAt q es)
+  envN-seeAt (n ∷ ns) (here refl) es p = envN-see n ns es p
+  envN-seeAt (n ∷ ns) (there q)   es p = envN-seeAt ns q (tailˢ es) (envN-tail n ns es p)
