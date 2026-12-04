@@ -27574,3 +27574,12 @@ of `f` of arity `n` (`just n`), or none (`nothing` — main never returns); `ret
 `callsF`, `call-at`, `FunP.callT`) also asks the callee's returns be of the call's result count. Next (part 2): the
 stack invariant — `Chain.above` and `Live` carry `RetOK fn st` (`retF` at the top frame's result count, `nothing`
 on an empty stack), so Hyp's `ret` cases (arity; `[]` ⊥) are proved. Keep-going checked (136 modules).
+
+**D606 part 2 (2026-12-04, unattended under keep-going; for review): the returns discharged.** The stack invariant
+`EmitCall.RetOK f st = retF (arOf st) f ≡ true` (the top frame's result count; `nothing` on an empty stack) is
+carried by `Chain.above` (each suspended caller against the frame below it; `Top.rok`) and by `Live.rok` (the running
+function). Kept: a step that stays in its function keeps the stack (`VPlaced.stayS`/`AtS`, `lift`); a call pushes
+the caller's own `rok` (`call-tail`/`joint-call(c)` take it) and the callee's comes from `Callee.rets` — `Callee` is
+now indexed by the call's results `rs` (`calleeOf` gets it from `callT`); a return pops to `Top.rok`. **Hyp's
+`ret` cases are `⊤`:** with a caller, the arity from `ret-at`; with none, `ret-at nothing` is `⊥` — main never
+returns because its check is `retF nothing` (init's obligation). Keep-going checked (136 modules).

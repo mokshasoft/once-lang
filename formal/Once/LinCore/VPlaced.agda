@@ -197,6 +197,41 @@ module Placed {FS : FrameSemantics} {N : Set} (_≟_ : DecidableEquality N)
       a)
   stay F (vstate f bl leave e m st)                a _ = ifP (At F) {LocState.halted (Mem.loc m)} a a
 
+  AtS : VFun N → List Susp → VState → Set
+  AtS F st σ = At F σ × VState.stack σ ≡ st
+
+  private
+    jumpAS : ∀ {F σ} l as → At F σ → AtS F (VState.stack σ) (jumpS σ l as)
+    jumpAS {F} {vstate f bl c e m st} l as (q , p) =
+      maybeP (AtS F st) (blockAt bl l)
+        (λ b eb → maybeP (AtS F st) (gets e as)
+                    (λ ws _ → (q , inj₂ (b , subst (BlockIn b) q (blockAt-in bl l eb) , here)) , refl)
+                    ((q , p) , refl))
+        ((q , p) , refl)
+
+  -- (D606) … and its stack kept
+  stayS : ∀ F σ → At F σ → Stays (VState.code σ) → AtS F (VState.stack σ) (stepS VP σ)
+  stayS F (vstate f bl (vcall g as rs ⨾ c) e m st) a ()
+  stayS F (vstate f bl (vcallc x w as rs ⨾ c) e m st) a ()
+  stayS F (vstate f bl (ret xs) e m st) a ()
+  stayS F (vstate f bl (vmov d s ⨾ c) e m st)       (q , p) _ = ifP (AtS F st) {LocState.halted (Mem.loc m)} ((q , p) , refl) ((q , pos-tail {F = F} p) , refl)
+  stayS F (vstate f bl (vld d p′ k ⨾ c) e m st)     (q , p) _ = ifP (AtS F st) {LocState.halted (Mem.loc m)} ((q , p) , refl) ((q , pos-tail {F = F} p) , refl)
+  stayS F (vstate f bl (vst p′ k s ⨾ c) e m st)     (q , p) _ = ifP (AtS F st) {LocState.halted (Mem.loc m)} ((q , p) , refl) ((q , pos-tail {F = F} p) , refl)
+  stayS F (vstate f bl (vaddr d p′ k ⨾ c) e m st)   (q , p) _ = ifP (AtS F st) {LocState.halted (Mem.loc m)} ((q , p) , refl) ((q , pos-tail {F = F} p) , refl)
+  stayS F (vstate f bl (valloc d k ⨾ c) e m st)     (q , p) _ = ifP (AtS F st) {LocState.halted (Mem.loc m)} ((q , p) , refl) ((q , pos-tail {F = F} p) , refl)
+  stayS F (vstate f bl (vfree p′ k ⨾ c) e m st)     (q , p) _ = ifP (AtS F st) {LocState.halted (Mem.loc m)} ((q , p) , refl) ((q , pos-tail {F = F} p) , refl)
+  stayS F (vstate f bl (vlit d v ⨾ c) e m st)       (q , p) _ = ifP (AtS F st) {LocState.halted (Mem.loc m)} ((q , p) , refl) ((q , pos-tail {F = F} p) , refl)
+  stayS F (vstate f bl (vtag d t ⨾ c) e m st)       (q , p) _ = ifP (AtS F st) {LocState.halted (Mem.loc m)} ((q , p) , refl) ((q , pos-tail {F = F} p) , refl)
+  stayS F (vstate f bl (vcode d ℓ ⨾ c) e m st)      (q , p) _ = ifP (AtS F st) {LocState.halted (Mem.loc m)} ((q , p) , refl) ((q , pos-tail {F = F} p) , refl)
+  stayS F (vstate f bl (vop s as rs ⨾ c) e m st)    (q , p) _ = ifP (AtS F st) {LocState.halted (Mem.loc m)} ((q , p) , refl) ((q , pos-tail {F = F} p) , refl)
+  stayS F (vstate f bl (vnz d s ⨾ c) e m st)        (q , p) _ = ifP (AtS F st) {LocState.halted (Mem.loc m)} ((q , p) , refl) ((q , pos-tail {F = F} p) , refl)
+  stayS F (vstate f bl (jmp l as) e m st)           a _ = ifP (AtS F st) {LocState.halted (Mem.loc m)} (a , refl) (jumpAS {F} l as a)
+  stayS F (vstate f bl (brt t l₀ a₀ l₁ a₁) e m st)  a _ =
+    ifP (AtS F st) {LocState.halted (Mem.loc m)} (a , refl) (maybeP (AtS F st) (e t)
+      (λ x _ → maybeP (AtS F st) (tag-test (just x)) (λ z _ → ifP (AtS F st) {z} (jumpAS {F} l₀ a₀ a) (jumpAS {F} l₁ a₁ a)) (a , refl))
+      (a , refl))
+  stayS F (vstate f bl leave e m st)                a _ = ifP (AtS F st) {LocState.halted (Mem.loc m)} (a , refl) (a , refl)
+
 ------------------------------------------------------------------------
 -- ★★ (D585, moved D587) the buffer's size over a function's code: a placed code's needs within the function's
 ------------------------------------------------------------------------

@@ -99,12 +99,12 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   HypI P (vop s as rs)      c e m fs = CVS.ArgOK P (Sig.sA s) (kind (SigOpInfo.baseA (Sig.info s))) as
                                      × CVS.AnsOK P (Sig.sB s) (kind (SigOpInfo.conB (Sig.info s))) (length as) rs
                                      × (∀ {ws} → gets e as ≡ just ws → CVS.AnsEx P s ws m)
-  HypI P (vcall fn as rs)   c e m fs = ∀ {ws} → gets e as ≡ just ws → CC.Callee P (e-fn fn) ws
+  HypI P (vcall fn as rs)   c e m fs = ∀ {ws} → gets e as ≡ just ws → CC.Callee P (e-fn fn) ws rs
   HypI P (vcallc x w as rs) c e m fs =
     Σ _ λ hl → Σ _ λ ℓ → e x ≡ just (SV-Ptr (AtDynamic hl)) × 1 ≤ w
     × LocState.heapMem (FlatState.floc fs) (offsetHL hl w) ≡ just (SV-Code ℓ)
     × ExecFinal.in-block? {FS} (AllocState.block-size (FlatState.falloc fs)) (AtDynamic (offsetHL hl (w Data.Nat.∸ 1))) ≡ true
-    × (∀ {ws} → gets e as ≡ just ws → CC.Callee P (e-thunk ℓ) ws)
+    × (∀ {ws} → gets e as ≡ just ws → CC.Callee P (e-thunk ℓ) ws rs)
   {-# CATCHALL #-}
   HypI P i                  c e m fs = ⊤
 
@@ -113,8 +113,8 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   Hyp {vstate frm bl (jmp l as) e m st} {fs} L = ⊤
   Hyp {vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st} {fs} L = ⊤
 
-  Hyp {vstate frm bl (ret xs) e m []} L = ⊥
-  Hyp {vstate frm bl (ret xs) e m (sp ∷ st)} L = length (Susp.sres sp) ≡ length xs
+  Hyp {vstate frm bl (ret xs) e m []} L = ⊤
+  Hyp {vstate frm bl (ret xs) e m (sp ∷ st)} L = ⊤
   Hyp {vstate frm bl leave e m st} L = ⊤
 
   ----------------------------------------------------------------------
@@ -254,8 +254,10 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
                  (Once.LinCore.VCheckSound.∧-r fmt {Once.LinCore.VCheck.Defd.jumpD fmt (FunP.LI P) (FunP.Pm P) (CJ.Run.D {P} (Live.run L)) l₀ a₀} dd)
                  (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤n⊔m (length a₀) (length a₁)) (codeB L))
       in wrap1 L refl (step-brt L (brtLab L) A₀ A₁ (posB L))
-    stepLive {vstate frm bl (ret xs) e m []} L ()
-    stepLive {vstate frm bl (ret xs) e m (sp ∷ st)} L lr = wrap1 L refl (step-ret L lr)
+    stepLive {vstate frm bl (ret xs) e m []} L _ =
+      Data.Empty.⊥-elim (Once.LinCore.VCheckSound.ret-at fmt nothing (FunP.fn (Live.P L)) (proj₂ (Live.place L)) (Live.rok L))
+    stepLive {vstate frm bl (ret xs) e m (sp ∷ st)} L _ =
+      wrap1 L refl (step-ret L (sym (Once.LinCore.VCheckSound.ret-at fmt (just (length (Susp.sres sp))) (FunP.fn (Live.P L)) (proj₂ (Live.place L)) (Live.rok L))))
     stepLive {vstate frm bl leave e m st} L _ = wrap1 L refl (step-leave L)
 
   -- ★ a stopped pair stays
@@ -447,9 +449,10 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
 
 
     -- ★ a direct call's callee: its record, from the program (found, valid, at home; its code where the scan lands)
-    calleeOf : ∀ (Pc : FunP) g {as : List ℕ} {ws F} → findFn VP (e-fn g) ≡ just F → length as ≡ length (VFun.params F) → length as ≡ length ws
-             → CC.Callee Pc (e-fn g) ws
-    calleeOf Pc g {as} {ws} {F} e ar lw =
+    calleeOf : ∀ (Pc : FunP) g {as : List ℕ} {ws rs F} → findFn VP (e-fn g) ≡ just F → length as ≡ length (VFun.params F) → length as ≡ length ws
+             → Once.LinCore.VCheckSound.retF fmt (just (length rs)) F ≡ true
+             → CC.Callee Pc (e-fn g) ws rs
+    calleeOf Pc g {as} {ws} {rs} {F} e ar lw rt =
       let v   = found-all VP (e-fn g) pv e
           ok  = proj₁ v
           P   = funOf (e-fn g) e
@@ -472,12 +475,12 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
         ; entry = subst (λ im → FlatMachine.find-entry {FS} im (e-fn g) ≡ just j) (sym img) (proj₁ (proj₂ EA))
         ; frF = frq F ; fnF = refl ; code = atP
         ; arity = trans (sym ar) lw
-        ; pdist = OfValid.pdist F ok ; apE = OfValid.apE F ok ; dfE = OfValid.dfE F ok }
+        ; pdist = OfValid.pdist F ok ; apE = OfValid.apE F ok ; dfE = OfValid.dfE F ok ; rets = rt }
 
     -- ★ Hyp's direct call, discharged: the target from the caller's check (FunP.callT), its callee from the program
     hypCall : ∀ {g as rs c frm bl e m st fs} (L : Live (vstate frm bl (vcall g as rs ⨾ c) e m st) fs)
             → HypI (Live.P L) (vcall g as rs) c e m fs
-    hypCall {g} {as} {e = e} L {ws} q =
+    hypCall {g} {as} {rs} {e = e} L {ws} q =
       let t = FunP.callT (Live.P L) (proj₂ (Live.place L))
       in calleeOf (Live.P L) g {as} (proj₁ (proj₂ t)) (proj₁ (proj₂ (proj₂ t)))
-           (Once.LinCore.EmitOp.OpStep.gets-len fmt {FS} ldConst k 0 (e-fn g) 0 (λ _ → 0) e as q)
+           (Once.LinCore.EmitOp.OpStep.gets-len fmt {FS} ldConst k 0 (e-fn g) 0 (λ _ → 0) e as q) (proj₂ (proj₂ (proj₂ t)))

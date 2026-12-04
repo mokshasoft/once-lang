@@ -127,12 +127,21 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       rbuf   : length sres ≤ B
 
   -- ★ the frames from `g` (its slot `b` the address of the next caller's buffer) up
+  -- (D606) a function's returns against the stack: of the top frame's result count, or none on an empty stack
+  arOf : List Susp → Maybe ℕ
+  arOf []       = nothing
+  arOf (sp ∷ _) = just (length (Susp.sres sp))
+
+  RetOK : VFun ℕ → List Susp → Set
+  RetOK f st = Once.LinCore.VCheckSound.retF fmt (arOf st) f ≡ true
+
   data Chain : Frame → ℕ → List Susp → List (Frame × ℕ) → List ℕ → FlatState → Set where
     bottom : ∀ g b sv fs → Chain g b [] sv [] fs
     above  : ∀ {g b sp st f sl sv rpc rets fs} (P : FunP)
            → g ≺ f
            → stackMem (floc fs) g b ≡ just (SV-Ptr (AtStack f 0))
            → SavedAt P sp f sl rpc fs
+           → RetOK (FunP.fn P) st
            → Chain f (FunP.B P) st sv rets fs
            → Chain g b (sp ∷ st) ((f , sl) ∷ sv) (rpc ∷ rets) fs
 
@@ -158,8 +167,8 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
              → (∀ f j → g ≺ f → stackMem (floc fs′) f j ≡ stackMem (floc fs) f j)
              → Chain g b st sv rets fs → Chain g b st sv rets fs′
   chain-keep eb ea (bottom g b sv fs) = bottom g b sv _
-  chain-keep eb ea (above P lt sb S C) =
-    above P lt (trans eb sb) (saved-keep (λ j → ea _ j lt) S)
+  chain-keep eb ea (above P lt sb S rk C) =
+    above P lt (trans eb sb) (saved-keep (λ j → ea _ j lt) S) rk
          (chain-keep (ea _ _ lt) (λ f′ j lt′ → ea f′ j (≺-trans lt lt′)) C)
 
   private
@@ -195,8 +204,9 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       lt    : g ≺ f
       slot  : stackMem (floc fs) g b ≡ just (SV-Ptr (AtStack f 0))
       saved : SavedAt P sp f sl rpc fs
+      rok   : RetOK (FunP.fn P) st
       rest  : Chain f (FunP.B P) st sv′ rets′ fs
 
   chain-inv : ∀ {g b sp st sv rets fs} → Chain g b (sp ∷ st) sv rets fs → Top g b sp st sv rets fs
-  chain-inv (above P lt sb S C) = record
-    { P = P ; f = _ ; sl = _ ; sv′ = _ ; rpc = _ ; rets′ = _ ; sv-eq = refl ; rt-eq = refl ; lt = lt ; slot = sb ; saved = S ; rest = C }
+  chain-inv (above P lt sb S rk C) = record
+    { P = P ; f = _ ; sl = _ ; sv′ = _ ; rpc = _ ; rets′ = _ ; sv-eq = refl ; rt-eq = refl ; lt = lt ; slot = sb ; saved = S ; rok = rk ; rest = C }
