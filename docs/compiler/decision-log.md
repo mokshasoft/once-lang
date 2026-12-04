@@ -27427,3 +27427,17 @@ code's form (a straight step the tail, a jump the block's body via `blockAt`, a 
 suspended at its continuation, a return the caller's place, a fault or halt the same). `EmitStepSim.code-buf`/`ins-buf`:
 a placed code's buffer needs fit its function's buffer (D585), so the `≤ B` obligations hold once `Live.P ≡ funP F` for
 the placed F — next: the relation carries `Placed` and that equality. Keep-going checked (133 modules).
+
+**D587 (2026-12-04, unattended under keep-going, for review): the running function known — the buffer obligations
+proved.** `FunP` names its function (`fn`, `fnbuf : bufOf fn ≤ B`); `SavedAt` holds the caller's place (`sblk`,
+`spos`) and `rbuf : length sres ≤ B`; `Live` holds its code's place (`place : At (FunP.fn P) σ`, `VPlaced.At`).
+`JointCall` takes `fnc`/`fnbuf`; `call-tail`/`joint-call`/`joint-callc` take `CallPl bl c rs` (the caller's blocks,
+its continuation's place, its results within its buffer) and store it in the caller's `SavedAt`; `Callee` gains
+`fnF : FunP.fn P ≡ F`. `VPlaced`: `At`, `Stays`, `stay` (a step but a call or a return stays in its function), and
+`Sizes` (D585's lemmas, moved below EmitAssemble). EmitAssemble: `lift` takes the next state's place (`stays`);
+the calls place the callee at its entry (`entered`) and give the caller's `CallPl` from its own place and the call's
+buffer need (`callPl`); `step-ret` no longer assumes the caller's buffer — `SavedAt.rbuf` gives it. EmitStepSim:
+`codeB`/`insB`/`posB`/`callB` from `Live.place`; `Hyp` loses every `≤ B`/`0 < B` part (vop's buffer, the calls'
+arguments, a jump's arguments, a branch's `0 < B`, a return's caller buffer); `funP` sets `fn = f`. Why on FunP and
+the saved frames, not an existential invariant beside the relation: a return's new P is the chain's, so the place
+must travel with it. Keep-going checked (133 modules; every module importing the changed ones is in the cone).

@@ -24,9 +24,9 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _<ᵇ_; _<_)
+open import Data.Nat using (ℕ; zero; suc; _+_; _<ᵇ_; _<_; _≤_)
 open import Data.Bool using (Bool; true; false)
-open import Data.List using (List; []; _∷_; _++_)
+open import Data.List using (List; []; _∷_; _++_; length)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Empty using (⊥; ⊥-elim)
@@ -43,7 +43,8 @@ open import Once.LinCore.Flat using (Lit)
 module Once.LinCore.EmitCall (fmt : TargetNum) {FS : FrameSemantics} where
 
 import Once.LinCore.VEmit
-open import Once.LinCore.VCode fmt using (module Step; module Machine; VFun; VBlock; VCode)
+open import Once.LinCore.VCode fmt using (module Step; module Machine; VFun; module VFun; VBlock; VCode)
+open import Once.LinCore.VPlaced fmt using (Pos)
 open import Once.LinCore.VCheck fmt using (apart; module Defd)
 open import Once.LinCore.VAlloc fmt using (memN; minusN; unionN; module Walk)
 open import Once.LinCore.EmitStop fmt {FS} using (NS)
@@ -58,7 +59,7 @@ open FrameSemantics FS using (Frame; _≺_; ≺-trans; ≺-irrefl)
 module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (k : ℕ) (image : AbstractTrace) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (Susp; susp; module Susp)
-  open Once.LinCore.VEmit.Emit fmt ldConst k using (module InFun)
+  open Once.LinCore.VEmit.Emit fmt ldConst k using (module InFun; bufOf)
 
   W = StoredValue FS
 
@@ -75,6 +76,9 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       bufit    : ∀ j′ → j′ < suc B → (j′ <ᵇ FR) ≡ true
       -- (D581) the frame its code shifts by is its reservation (both `frOf f`)
       fbfr     : fb ≡ FR
+      -- (D587) the function it runs, its buffer within the reserved one
+      fn       : VFun ℕ
+      fnbuf    : bufOf fn ≤ B
 
   -- ★ a suspended caller, at a saved frame `f` (its reservation `sl`) and a return address `rpc`
   record SavedAt (P : FunP) (sp : Susp) (f : Frame) (sl rpc : ℕ) (fs : FlatState) : Set where
@@ -100,6 +104,10 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       defd   : codeD (unionN sres D) scode ≡ true
       dfn    : ∀ n → memN n D ≡ true → Σ W λ w → senv n ≡ just w
       ns     : ∀ n w → senv n ≡ just w → NS w
+      -- (D587) the caller's place in its function, its results' words within its buffer
+      sblk   : sblocks ≡ VFun.blocks (FunP.fn P)
+      spos   : Pos (FunP.fn P) scode
+      rbuf   : length sres ≤ B
 
   -- ★ the frames from `g` (its slot `b` the address of the next caller's buffer) up
   data Chain : Frame → ℕ → List Susp → List (Frame × ℕ) → List ℕ → FlatState → Set where
@@ -124,7 +132,8 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
   saved-keep {P} {sp} {f} e S = record
     { fr-eq = fr-eq ; sl-eq = sl-eq ; lab = lab ; at = at ; cross = cross
     ; names = λ n m w q → trans (e (suc (FunP.B P + FunP.col P n))) (names n m w q)
-    ; apartC = apartC ; rsep = rsep ; rdist = rdist ; D = D ; defd = defd ; dfn = dfn ; ns = ns }
+    ; apartC = apartC ; rsep = rsep ; rdist = rdist ; D = D ; defd = defd ; dfn = dfn ; ns = ns
+    ; sblk = sblk ; spos = spos ; rbuf = rbuf }
     where open SavedAt S
 
   chain-keep : ∀ {g b st sv rets fs fs′}

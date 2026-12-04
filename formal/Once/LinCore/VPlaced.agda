@@ -11,13 +11,17 @@ open import Once.Spec.Numerics using (TargetNum)
 
 module Once.LinCore.VPlaced (fmt : TargetNum) where
 
-open import Data.Nat using (ℕ; zero; suc)
+open import Data.Nat using (ℕ; zero; suc; _≤_; _<_; _⊔_)
+import Data.Nat.Properties
+import Once.LinCore.VEmit
 open import Data.Bool using (Bool; true; false; if_then_else_)
-open import Data.List using (List; []; _∷_)
+open import Data.List using (List; []; _∷_; length)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.Maybe using (Maybe; just; nothing; maybe′)
-open import Data.Product using (Σ; _×_; _,_)
+open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Unit using (⊤; tt)
+open import Data.Empty using (⊥)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst)
 open import Relation.Binary.Definitions using (DecidableEquality)
 open import Once.LinCore.Flat using (Lit)
@@ -144,3 +148,104 @@ module Placed {FS : FrameSemantics} {N : Set} (_≟_ : DecidableEquality N)
   step (vstate f bl (ret xs) e m st)             P =
     ifP Placed {LocState.halted (Mem.loc m)} P (retP st (gets e xs) (Placed.stk P) P)
   step (vstate f bl leave e m st)                P = ifP Placed {LocState.halted (Mem.loc m)} P (same P)
+
+  ----------------------------------------------------------------------
+  -- ★ (D587) in one function: a step but a call or a return stays in it
+  ----------------------------------------------------------------------
+
+  At : VFun N → VState → Set
+  At F σ = PlacedIn F (VState.blocks σ) (VState.code σ)
+
+  Stays : VCode N → Set
+  Stays (vcall f as rs ⨾ c)    = ⊥
+  Stays (vcallc x w as rs ⨾ c) = ⊥
+  Stays (ret xs)               = ⊥
+  {-# CATCHALL #-}
+  Stays c                      = ⊤
+
+  private
+    sameA : ∀ {F f f′ bl c e e′ m m′ st st′} → At F (vstate f bl c e m st) → At F (vstate f′ bl c e′ m′ st′)
+    sameA a = a
+
+    jumpA : ∀ {F σ} l as → At F σ → At F (jumpS σ l as)
+    jumpA {F} {vstate f bl c e m st} l as (q , p) =
+      maybeP (At F) (blockAt bl l)
+        (λ b eb → maybeP (At F) (gets e as)
+                    (λ ws _ → q , inj₂ (b , subst (BlockIn b) q (blockAt-in bl l eb) , here))
+                    (q , p))
+        (q , p)
+
+  stay : ∀ F σ → At F σ → Stays (VState.code σ) → At F (stepS VP σ)
+  stay F (vstate f bl (vcall g as rs ⨾ c) e m st) a ()
+  stay F (vstate f bl (vcallc x w as rs ⨾ c) e m st) a ()
+  stay F (vstate f bl (ret xs) e m st) a ()
+  stay F (vstate f bl (vmov d s ⨾ c) e m st)       (q , p) _ = ifP (At F) {LocState.halted (Mem.loc m)} (q , p) (q , pos-tail {F = F} p)
+  stay F (vstate f bl (vld d p′ k ⨾ c) e m st)     (q , p) _ = ifP (At F) {LocState.halted (Mem.loc m)} (q , p) (q , pos-tail {F = F} p)
+  stay F (vstate f bl (vst p′ k s ⨾ c) e m st)     (q , p) _ = ifP (At F) {LocState.halted (Mem.loc m)} (q , p) (q , pos-tail {F = F} p)
+  stay F (vstate f bl (vaddr d p′ k ⨾ c) e m st)   (q , p) _ = ifP (At F) {LocState.halted (Mem.loc m)} (q , p) (q , pos-tail {F = F} p)
+  stay F (vstate f bl (valloc d k ⨾ c) e m st)     (q , p) _ = ifP (At F) {LocState.halted (Mem.loc m)} (q , p) (q , pos-tail {F = F} p)
+  stay F (vstate f bl (vfree p′ k ⨾ c) e m st)     (q , p) _ = ifP (At F) {LocState.halted (Mem.loc m)} (q , p) (q , pos-tail {F = F} p)
+  stay F (vstate f bl (vlit d v ⨾ c) e m st)       (q , p) _ = ifP (At F) {LocState.halted (Mem.loc m)} (q , p) (q , pos-tail {F = F} p)
+  stay F (vstate f bl (vtag d t ⨾ c) e m st)       (q , p) _ = ifP (At F) {LocState.halted (Mem.loc m)} (q , p) (q , pos-tail {F = F} p)
+  stay F (vstate f bl (vcode d ℓ ⨾ c) e m st)      (q , p) _ = ifP (At F) {LocState.halted (Mem.loc m)} (q , p) (q , pos-tail {F = F} p)
+  stay F (vstate f bl (vop s as rs ⨾ c) e m st)    (q , p) _ = ifP (At F) {LocState.halted (Mem.loc m)} (q , p) (q , pos-tail {F = F} p)
+  stay F (vstate f bl (vnz d s ⨾ c) e m st)        (q , p) _ = ifP (At F) {LocState.halted (Mem.loc m)} (q , p) (q , pos-tail {F = F} p)
+  stay F (vstate f bl (jmp l as) e m st)           a _ = ifP (At F) {LocState.halted (Mem.loc m)} a (jumpA {F} l as a)
+  stay F (vstate f bl (brt t l₀ a₀ l₁ a₁) e m st)  a _ =
+    ifP (At F) {LocState.halted (Mem.loc m)} a (maybeP (At F) (e t)
+      (λ x _ → maybeP (At F) (tag-test (just x)) (λ z _ → ifP (At F) {z} (jumpA {F} l₀ a₀ a) (jumpA {F} l₁ a₁ a)) a)
+      a)
+  stay F (vstate f bl leave e m st)                a _ = ifP (At F) {LocState.halted (Mem.loc m)} a a
+
+------------------------------------------------------------------------
+-- ★★ (D585, moved D587) the buffer's size over a function's code: a placed code's needs within the function's
+------------------------------------------------------------------------
+
+module Sizes (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) where
+  open Once.LinCore.VEmit.Emit fmt ldConst k using (sizeC; sizeF; sizeBs; bufI; bufOf)
+
+
+  ----------------------------------------------------------------------
+  -- ★★ (D585) the buffer's size over a function's code: a suffix's no larger
+  ----------------------------------------------------------------------
+
+
+  buf-suffix : ∀ {c c₀} → Suffix c c₀ → proj₂ (sizeC c) ≤ proj₂ (sizeC c₀)
+  buf-suffix here                = Data.Nat.Properties.≤-refl
+  buf-suffix (there {i} {c} sfx) = Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤n⊔m (bufI i) (proj₂ (sizeC c))) (buf-suffix sfx)
+
+  buf-head : ∀ i c → bufI i ≤ proj₂ (sizeC (i ⨾ c))
+  buf-head i c = Data.Nat.Properties.m≤m⊔n (bufI i) (proj₂ (sizeC c))
+
+  -- the function's buffer: past its entry's, every block's
+
+  bs-acc : ∀ bs acc → proj₂ acc ≤ proj₂ (sizeBs bs acc)
+  bs-acc []       acc = Data.Nat.Properties.≤-refl
+  bs-acc (b ∷ bs) acc = Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤n⊔m (length (VBlock.params b) ⊔ proj₂ (sizeC (VBlock.body b))) (proj₂ acc))
+                          (bs-acc bs _)
+
+  bs-block : ∀ {b} bs acc → BlockIn b bs → proj₂ (sizeC (VBlock.body b)) ≤ proj₂ (sizeBs bs acc)
+  bs-block {b} (b ∷ bs) acc bhere =
+    Data.Nat.Properties.≤-trans (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤n⊔m (length (VBlock.params b)) (proj₂ (sizeC (VBlock.body b))))
+                                                              (Data.Nat.Properties.m≤m⊔n _ (proj₂ acc)))
+      (bs-acc bs _)
+  bs-block (b′ ∷ bs) acc (bthere bi) = bs-block bs _ bi
+
+  entry-buf : ∀ f → proj₂ (sizeC (VFun.entry f)) ≤ bufOf f
+  entry-buf f = Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤n⊔m (length (VFun.params f)) _)
+                  (Data.Nat.Properties.≤-trans (bs-acc (VFun.blocks f) _) (Data.Nat.Properties.m≤n⊔m 1 (proj₂ (sizeF f))))
+
+  block-buf : ∀ f {b} → BlockIn b (VFun.blocks f) → proj₂ (sizeC (VBlock.body b)) ≤ bufOf f
+  block-buf f bi = Data.Nat.Properties.≤-trans (bs-block (VFun.blocks f) _ bi) (Data.Nat.Properties.m≤n⊔m 1 (proj₂ (sizeF f)))
+
+  -- the buffer is at least one word
+  buf-pos : ∀ f → 0 < bufOf f
+  buf-pos f = Data.Nat.Properties.m≤m⊔n 1 (proj₂ (sizeF f))
+
+  -- ★ (D586) a placed code's buffer needs: within its function's buffer
+  code-buf : ∀ F {c} → Pos F c → proj₂ (sizeC c) ≤ bufOf F
+  code-buf F (inj₁ s)            = Data.Nat.Properties.≤-trans (buf-suffix s) (entry-buf F)
+  code-buf F (inj₂ (b , bi , s)) = Data.Nat.Properties.≤-trans (buf-suffix s) (block-buf F bi)
+
+  ins-buf : ∀ F {i c} → Pos F (i ⨾ c) → bufI i ≤ bufOf F
+  ins-buf F {i} {c} p = Data.Nat.Properties.≤-trans (buf-head i c) (code-buf F p)

@@ -86,29 +86,28 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   ----------------------------------------------------------------------
 
   HypI : FunP → VIns ℕ → VCode ℕ → Env → Mem → FlatState → Set
-  HypI P (vop s as rs)      c e m fs = length as + length rs ≤ FunP.B P
-                                     × CVS.ArgOK P (Sig.sA s) (kind (SigOpInfo.baseA (Sig.info s))) as
+  HypI P (vop s as rs)      c e m fs = CVS.ArgOK P (Sig.sA s) (kind (SigOpInfo.baseA (Sig.info s))) as
                                      × CVS.AnsOK P (Sig.sB s) (kind (SigOpInfo.conB (Sig.info s))) (length as) rs
                                      × (∀ {ws} → gets e as ≡ just ws → CVS.AnsEx P s ws m)
-  HypI P (vcall fn as rs)   c e m fs = length as ≤ FunP.B P × Cross P c rs × (∀ {ws} → gets e as ≡ just ws → CC.Callee P (e-fn fn) ws)
+  HypI P (vcall fn as rs)   c e m fs = Cross P c rs × (∀ {ws} → gets e as ≡ just ws → CC.Callee P (e-fn fn) ws)
   HypI P (vcallc x w as rs) c e m fs =
     Σ _ λ hl → Σ _ λ ℓ → e x ≡ just (SV-Ptr (AtDynamic hl)) × 1 ≤ w
     × LocState.heapMem (FlatState.floc fs) (offsetHL hl w) ≡ just (SV-Code ℓ)
     × ExecFinal.in-block? {FS} (AllocState.block-size (FlatState.falloc fs)) (AtDynamic (offsetHL hl (w Data.Nat.∸ 1))) ≡ true
-    × length as ≤ FunP.B P × Cross P c rs × (∀ {ws} → gets e as ≡ just ws → CC.Callee P (e-thunk ℓ) ws)
+    × Cross P c rs × (∀ {ws} → gets e as ≡ just ws → CC.Callee P (e-thunk ℓ) ws)
   {-# CATCHALL #-}
   HypI P i                  c e m fs = ⊤
 
   Hyp : ∀ {σ fs} → Live σ fs → Set
   Hyp {vstate frm bl (i ⨾ c) e m st} {fs} L = HypI (Live.P L) i c e m fs
   Hyp {vstate frm bl (jmp l as) e m st} {fs} L =
-    Σ _ λ b → blockAt bl l ≡ just b × CJm.BlockAt (Live.P L) l b × length as ≡ length (VBlock.params b) × length as ≤ FunP.B (Live.P L)
+    Σ _ λ b → blockAt bl l ≡ just b × CJm.BlockAt (Live.P L) l b × length as ≡ length (VBlock.params b)
   Hyp {vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st} {fs} L =
     FlatMachine.find-label {FS} image (CE.lab (Live.P L) (CJ.Run.lab {Live.P L} (Live.run L)))
       ≡ just (suc (suc (FlatState.fpc fs + length (CB.pre (Live.P L) t))) + length (CE.jumpTo (Live.P L) (FunP.ps (Live.P L)) l₁ a₁))
-    × CB.Arm (Live.P L) bl e l₀ a₀ × CB.Arm (Live.P L) bl e l₁ a₁ × 0 < FunP.B (Live.P L)
+    × CB.Arm (Live.P L) bl e l₀ a₀ × CB.Arm (Live.P L) bl e l₁ a₁
   Hyp {vstate frm bl (ret xs) e m []} L = ⊥
-  Hyp {vstate frm bl (ret xs) e m (sp ∷ st)} L = length (Susp.sres sp) ≡ length xs × length xs ≤ FunP.B (Top.P (chain-inv (Live.frames L)))
+  Hyp {vstate frm bl (ret xs) e m (sp ∷ st)} L = length (Susp.sres sp) ≡ length xs
   Hyp {vstate frm bl leave e m st} L = ⊤
 
   ----------------------------------------------------------------------
@@ -135,6 +134,23 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
         → (Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch → Rel (stepS VP σ) fs′ × 1 ≤ chain-ctrls ch) → Out σ fs
   wrap1 {σ} L o (M , fs′ , ch , r , le) = M , fs′ , ch , r , vc-le {σ} _ (vm {σ} L) (subst (_≤ _) (sym o) le)
 
+  -- (D587) the buffer's needs, from the placed code (its function's buffer within the reserved one)
+  open Once.LinCore.VPlaced.Sizes fmt ldConst k using (buf-suffix; buf-head; entry-buf; block-buf; buf-pos; code-buf; ins-buf)
+  open Once.LinCore.VEmit.Emit fmt ldConst k using (sizeC; bufI)
+
+  codeB : ∀ {σ fs} (L : Live σ fs) → proj₂ (sizeC (VState.code σ)) Data.Nat.≤ FunP.B (Live.P L)
+  codeB L = Data.Nat.Properties.≤-trans (code-buf (FunP.fn (Live.P L)) (proj₂ (Live.place L))) (FunP.fnbuf (Live.P L))
+
+  insB : ∀ {i c frm bl e m st fs} (L : Live (vstate frm bl (i ⨾ c) e m st) fs) → bufI i Data.Nat.≤ FunP.B (Live.P L)
+  insB {i} {c} L = Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m⊔n (bufI i) (proj₂ (sizeC c))) (codeB L)
+
+  posB : ∀ {σ fs} (L : Live σ fs) → 0 < FunP.B (Live.P L)
+  posB L = Data.Nat.Properties.≤-trans (buf-pos (FunP.fn (Live.P L))) (FunP.fnbuf (Live.P L))
+
+  callB : ∀ {i c frm bl e m st fs} (L : Live (vstate frm bl (i ⨾ c) e m st) fs) → ∀ (as rs : List ℕ) → bufI i ≡ length as ⊔ length rs
+        → length as Data.Nat.≤ FunP.B (Live.P L)
+  callB L as rs q = Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m⊔n (length as) (length rs)) (subst (Data.Nat._≤ _) q (insB L))
+
   module _ (lc : LitC) where
     private
       syn : ∀ {i c frm bl e m st fs} (L : Live (vstate frm bl (i ⨾ c) e m st) fs) → CF.SynI (Live.P L) i
@@ -153,17 +169,17 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
     stepIns (vcode d ℓ)   L _ = syn L (CF.s-code {Live.P L} d ℓ) (λ _ _ ()) refl
     stepIns (vnz d s)     L _ = let r = step-vnz lc L in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
     stepIns (vst p j s)   L _ = let r = step-vst lc L in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
-    stepIns (vop s as rs) L (vb , aok , nok , ex) = let r = step-vop L vb aok nok ex in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
-    stepIns (vcall fn as rs) L (la , xc , ce) = wrap1 L refl (step-vcall L la xc ce)
-    stepIns (vcallc x w as rs) L (hl , ℓ , ex , w1 , cw , ib , la , xc , ce) = wrap1 L refl (step-vcallc L ex w1 cw ib la xc ce)
+    stepIns (vop s as rs) L (aok , nok , ex) = let r = step-vop L (insB L) aok nok ex in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
+    stepIns (vcall fn as rs) L (xc , ce) = wrap1 L refl (step-vcall L (callB L as rs refl) xc ce)
+    stepIns (vcallc x w as rs) L (hl , ℓ , ex , w1 , cw , ib , xc , ce) = wrap1 L refl (step-vcallc L ex w1 cw ib (callB L as rs refl) xc ce)
 
     -- ★ a running state's step, its case's assumptions given
     stepLive : ∀ {σ fs} (L : Live σ fs) → Hyp L → Out σ fs
     stepLive {vstate frm bl (i ⨾ c) e m st} L H = stepIns i L H
-    stepLive {vstate frm bl (jmp l as) e m st} L (b , bq , BA , lp , lb) = wrap1 L refl (step-jmp L bq BA lp lb)
-    stepLive {vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st} L (fl , A₀ , A₁ , bp) = wrap1 L refl (step-brt L fl A₀ A₁ bp)
+    stepLive {vstate frm bl (jmp l as) e m st} L (b , bq , BA , lp) = wrap1 L refl (step-jmp L bq BA lp (codeB L))
+    stepLive {vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st} L (fl , A₀ , A₁) = wrap1 L refl (step-brt L fl A₀ A₁ (posB L))
     stepLive {vstate frm bl (ret xs) e m []} L ()
-    stepLive {vstate frm bl (ret xs) e m (sp ∷ st)} L (lr , lB) = wrap1 L refl (step-ret L lr lB)
+    stepLive {vstate frm bl (ret xs) e m (sp ∷ st)} L lr = wrap1 L refl (step-ret L lr)
     stepLive {vstate frm bl leave e m st} L _ = wrap1 L refl (step-leave L)
 
   -- ★ a stopped pair stays
@@ -240,51 +256,4 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
     ; gpfit = λ n q → btl (Data.Nat.Properties.<-≤-trans (ltb q) kg)
     ; slfit = λ n q → btl (s≤s (Data.Nat.Properties.+-monoʳ-< (bufOf f) (clamp-< k (proj₁ (allocV k f) n) (proj₂ (allocV k f)) q)))
     ; bufit = λ j lt → btl (Data.Nat.Properties.≤-trans lt (Data.Nat.Properties.m≤m+n (suc (bufOf f)) (proj₂ (allocV k f) ⊔ (1 ∸ k))))
-    ; fbfr = refl }
-
-  ----------------------------------------------------------------------
-  -- ★★ (D585) the buffer's size over a function's code: a suffix's no larger
-  ----------------------------------------------------------------------
-
-  open Once.LinCore.VEmit.Emit fmt ldConst k using (sizeC; sizeF; bufI)
-
-  buf-suffix : ∀ {c c₀} → Suffix c c₀ → proj₂ (sizeC c) ≤ proj₂ (sizeC c₀)
-  buf-suffix here                = Data.Nat.Properties.≤-refl
-  buf-suffix (there {i} {c} sfx) = Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤n⊔m (bufI i) (proj₂ (sizeC c))) (buf-suffix sfx)
-
-  buf-head : ∀ i c → bufI i ≤ proj₂ (sizeC (i ⨾ c))
-  buf-head i c = Data.Nat.Properties.m≤m⊔n (bufI i) (proj₂ (sizeC c))
-
-  -- the function's buffer: past its entry's, every block's
-  open Once.LinCore.VEmit.Emit fmt ldConst k using (sizeBs)
-
-  bs-acc : ∀ bs acc → proj₂ acc ≤ proj₂ (sizeBs bs acc)
-  bs-acc []       acc = Data.Nat.Properties.≤-refl
-  bs-acc (b ∷ bs) acc = Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤n⊔m (length (VBlock.params b) ⊔ proj₂ (sizeC (VBlock.body b))) (proj₂ acc))
-                          (bs-acc bs _)
-
-  bs-block : ∀ {b} bs acc → BlockIn b bs → proj₂ (sizeC (VBlock.body b)) ≤ proj₂ (sizeBs bs acc)
-  bs-block {b} (b ∷ bs) acc bhere =
-    Data.Nat.Properties.≤-trans (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤n⊔m (length (VBlock.params b)) (proj₂ (sizeC (VBlock.body b))))
-                                                              (Data.Nat.Properties.m≤m⊔n _ (proj₂ acc)))
-      (bs-acc bs _)
-  bs-block (b′ ∷ bs) acc (bthere bi) = bs-block bs _ bi
-
-  entry-buf : ∀ f → proj₂ (sizeC (VFun.entry f)) ≤ bufOf f
-  entry-buf f = Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤n⊔m (length (VFun.params f)) _)
-                  (Data.Nat.Properties.≤-trans (bs-acc (VFun.blocks f) _) (Data.Nat.Properties.m≤n⊔m 1 (proj₂ (sizeF f))))
-
-  block-buf : ∀ f {b} → BlockIn b (VFun.blocks f) → proj₂ (sizeC (VBlock.body b)) ≤ bufOf f
-  block-buf f bi = Data.Nat.Properties.≤-trans (bs-block (VFun.blocks f) _ bi) (Data.Nat.Properties.m≤n⊔m 1 (proj₂ (sizeF f)))
-
-  -- the buffer is at least one word
-  buf-pos : ∀ f → 0 < bufOf f
-  buf-pos f = Data.Nat.Properties.m≤m⊔n 1 (proj₂ (sizeF f))
-
-  -- ★ (D586) a placed code's buffer needs: within its function's buffer
-  code-buf : ∀ F {c} → Pos F c → proj₂ (sizeC c) ≤ bufOf F
-  code-buf F (inj₁ s)            = Data.Nat.Properties.≤-trans (buf-suffix s) (entry-buf F)
-  code-buf F (inj₂ (b , bi , s)) = Data.Nat.Properties.≤-trans (buf-suffix s) (block-buf F bi)
-
-  ins-buf : ∀ F {i c} → Pos F (i ⨾ c) → bufI i ≤ bufOf F
-  ins-buf F {i} {c} p = Data.Nat.Properties.≤-trans (buf-head i c) (code-buf F p)
+    ; fbfr = refl ; fn = f ; fnbuf = Data.Nat.Properties.≤-refl }
