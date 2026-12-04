@@ -21,7 +21,7 @@
 
 open import Data.Nat using (ℕ; zero; suc; _+_)
 import Data.Nat
-open import Data.Bool using (Bool; true; false)
+open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Unit using (⊤; tt)
@@ -39,7 +39,8 @@ module Once.LinCore.EmitStop (fmt : TargetNum) {FS : FrameSemantics} where
 
 open import Once.LinCore.VCode fmt using (module Step)
 open import Once.LinCore.EmitLit fmt {FS} using (Pub)
-open FlatMachine {FS} using (FlatState; module FlatState)
+open FlatMachine {FS} using (FlatState; module FlatState; gate-ok)
+open AbstractExec {FS} using (exec-abstract)
 open FlatState using (floc; falloc; fpc)
 open MemOps {FS} using (readLoc)
 open ExecFinal {FS} using (exec-load-with-value; exec-load-at-resolved; frame-gate)
@@ -79,6 +80,53 @@ heap-same ns-lit  j s₁ s₂ a = refl
 heap-same ns-tag  j s₁ s₂ a = refl
 heap-same ns-code j s₁ s₂ a = refl
 heap-same (ns-heap {hl}) j s₁ s₂ a = a (AtDynamic (offsetHL hl j)) tt
+
+------------------------------------------------------------------------
+-- ★ D556: NO HEAP WORD IS A STACK POINTER EITHER (R4 (e), the heap's half)
+------------------------------------------------------------------------
+
+HeapNS : LocState FS → Set
+HeapNS s = ∀ hl w → LocState.heapMem s hl ≡ just w → NS w
+
+-- through such a word, a load that reads reads a heap word
+ld-ns : ∀ {x} → NS x → ∀ j s → HeapNS s → ∀ w → ldOut j (heapOf x) s ≡ just w → NS w
+ld-ns ns-lit  j s H w ()
+ld-ns ns-tag  j s H w ()
+ld-ns ns-code j s H w ()
+ld-ns (ns-heap {hl}) j s H w e = H (offsetHL hl j) w e
+
+-- a load into a register writes no heap
+lw-hns : ∀ dst mv s → HeapNS s → HeapNS (exec-load-with-value dst mv s)
+lw-hns dst (just v) s H = H
+lw-hns dst nothing  s H = H
+
+-- a load into Output that runs holds the word it read
+lw-ns : ∀ mv s → (∀ w → mv ≡ just w → NS w) → LocState.halted (exec-load-with-value Output mv s) ≡ false
+      → NS (readReg (LocState.regs (exec-load-with-value Output mv s)) Output)
+lw-ns (just v) s k h = k v refl
+lw-ns nothing  s k ()
+
+module Words (ldConst : ∀ {b} → Lit b → AbstractInstr) where
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; run; faultM; outOf)
+
+  -- the VCode machine runs an instruction: its gate passes, or it faults
+  run-by : ∀ i (P : Mem → Set) s al → P (mem (proj₁ (exec-abstract i s al)) (proj₂ (exec-abstract i s al))) → P (faultM (mem s al))
+         → P (run i (mem s al))
+  run-by i P s al p q = go (gate-ok i s al)
+    where
+      go : ∀ b → P (if b then mem (proj₁ (exec-abstract i s al)) (proj₂ (exec-abstract i s al)) else faultM (mem s al))
+      go true  = p
+      go false = q
+
+  -- running, its Output holds no stack pointer
+  OutNS : Mem → Set
+  OutNS m = LocState.halted (Mem.loc m) ≡ false → NS (outOf m)
+
+  run-ns : ∀ i s al → OutNS (mem (proj₁ (exec-abstract i s al)) (proj₂ (exec-abstract i s al))) → OutNS (run i (mem s al))
+  run-ns i s al n = run-by i OutNS s al n (λ ())
+
+  run-hns : ∀ i s al → HeapNS s → (HeapNS s → HeapNS (proj₁ (exec-abstract i s al))) → HeapNS (Mem.loc (run i (mem s al)))
+  run-hns i s al H f = run-by i (λ m′ → HeapNS (Mem.loc m′)) s al (f H) H
 
 ------------------------------------------------------------------------
 -- ★ BOTH HALTED, ALIKE

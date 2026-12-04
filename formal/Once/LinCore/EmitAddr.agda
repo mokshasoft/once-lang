@@ -48,7 +48,8 @@ open FlatState using (floc; falloc; fpc)
 open MemOps {FS} using (readLoc)
 open AbstractExec {FS} using (load-src; reg-rd)
 open ExecFinal {FS} using (exec-load-with-value; exec-addr-at-resolved; exec-addr-in-block; in-block?; heap-gate)
-open import Once.LinCore.EmitStop fmt {FS} using (module Stopped)
+open import Once.LinCore.EmitStop fmt {FS} using (module Stopped; NS; ns-heap; HeapNS; lw-ns; lw-hns; module Words)
+open import Once.Memory.HeapAddress using (offsetHL)
 
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 
@@ -69,6 +70,16 @@ ad-res : ∀ dst bs j G s → exec-addr-at-resolved dst bs j G s ≡ exec-load-w
 ad-res dst bs j (just loc) s = ad-blk dst (in-block? bs (offsetLoc loc j)) (offsetLoc loc j) s
 ad-res dst bs j nothing    s = refl
 
+-- ★ D556: an address that resolves is a heap pointer, no stack pointer
+ad-ns : ∀ bs j G w → adOut bs j (heap-gate G) ≡ just w → NS w
+ad-ns bs j (just (AtDynamic hl)) w e = blk (in-block? bs (AtDynamic (offsetHL hl j))) e
+  where
+    blk : ∀ b → adBlk b (AtDynamic (offsetHL hl j)) ≡ just w → NS w
+    blk true  refl = ns-heap
+    blk false ()
+ad-ns bs j (just (AtStack _ _)) w ()
+ad-ns bs j nothing              w ()
+
 module AddrStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; run; outOf; withI)
   open Rel ldConst using (MemRel; module MemRel; cur; module Names)
@@ -81,6 +92,27 @@ module AddrStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (own
 
   vadM : StoredValue FS → ℕ → Mem → Mem
   vadM x j m = run (addr-at j) (withI x m)
+
+  open Words ldConst using (OutNS; run-ns; run-hns)
+
+  -- ★ D556: running, it holds a heap pointer; it writes no heap
+  vaddr-ns : ∀ x j m → OutNS (vadM x j m)
+  vaddr-ns x j m = run-ns (addr-at j) s′ alm
+      (subst (λ L → OutNS (mem L alm)) (sym (ad-res Output bs j (heap-gate G) s′)) (lw-ns (adOut bs j (heap-gate G)) s′ (ad-ns bs j G)))
+    where
+      alm = Mem.alloc m
+      s′  = record (Mem.loc m) { regs = writeReg (LocState.regs (Mem.loc m)) Input1 x }
+      bs  = AllocState.block-size alm
+      G   = sv-as-loc x
+
+  vaddr-hns : ∀ x j m → HeapNS (Mem.loc m) → HeapNS (Mem.loc (vadM x j m))
+  vaddr-hns x j m H = run-hns (addr-at j) s′ alm H
+      (λ H′ → subst HeapNS (sym (ad-res Output bs j (heap-gate G) s′)) (lw-hns Output (adOut bs j (heap-gate G)) s′ H′))
+    where
+      alm = Mem.alloc m
+      s′  = record (Mem.loc m) { regs = writeReg (LocState.regs (Mem.loc m)) Input1 x }
+      bs  = AllocState.block-size alm
+      G   = sv-as-loc x
 
   -- ★★ from a state whose register `r` holds the pointer: `into d` of the address at offset `j`
   tail-core : ∀ x j d r m fsB → MemRel B m fsB → LocState.halted (floc fsB) ≡ false → FitsC (col d) fsB

@@ -48,7 +48,7 @@ open MemOps {FS} using (readLoc; writeLocToStack)
 open AbstractExec {FS} using (load-src; reg-guard; src-rd; reg-rd)
 open ExecFinal {FS} using (exec-load-with-value; exec-load-at-resolved; frame-gate)
 open import Once.LinCore.EmitVal fmt {FS} using (module ValStep)
-open import Once.LinCore.EmitStop fmt {FS} using (NS; heapOf; gate-ns; ldOut; ld-res; heap-same; module Stopped)
+open import Once.LinCore.EmitStop fmt {FS} using (NS; heapOf; gate-ns; ldOut; ld-res; heap-same; module Stopped; HeapNS; ld-ns; lw-hns; lw-ns; module Words)
 
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 
@@ -65,6 +65,29 @@ module LoadStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (own
   -- ★ the VCode machine's load through `x`
   vldM : StoredValue FS → ℕ → Mem → Mem
   vldM x j m = run (load-at j) (withI x m)
+
+  -- ★ through a no-stack-pointer word: the word at offset `j` on the heap, or a fault
+  vld-eq : ∀ x j m → NS x → vldM x j m ≡ mem (exec-load-with-value Output (ldOut j (heapOf x) (record (Mem.loc m) { regs = writeReg (LocState.regs (Mem.loc m)) Input1 x })) (record (Mem.loc m) { regs = writeReg (LocState.regs (Mem.loc m)) Input1 x })) (Mem.alloc m)
+  vld-eq x j m ns = cong (λ L → mem L alm)
+      (trans (cong (λ G → exec-load-at-resolved j Output G s′) (gate-ns ns alm j)) (ld-res j Output (heapOf x) s′))
+    where
+      alm = Mem.alloc m
+      s′  = record (Mem.loc m) { regs = writeReg (LocState.regs (Mem.loc m)) Input1 x }
+
+  open Words ldConst using (OutNS; run-hns)
+
+  -- ★ D556: running, it holds a heap word, no stack pointer; it writes no heap
+  vld-ns : ∀ x j m → NS x → HeapNS (Mem.loc m) → OutNS (vldM x j m)
+  vld-ns x j m ns H = subst OutNS (sym (vld-eq x j m ns)) (lw-ns (ldOut j (heapOf x) s′) s′ (ld-ns ns j s′ H))
+    where
+      s′ = record (Mem.loc m) { regs = writeReg (LocState.regs (Mem.loc m)) Input1 x }
+
+  vld-hns : ∀ x j m → HeapNS (Mem.loc m) → HeapNS (Mem.loc (vldM x j m))
+  vld-hns x j m H = run-hns (load-at j) s′ alm H
+      (λ H′ → subst HeapNS (sym (ld-res j Output (frame-gate alm j (sv-as-loc x)) s′)) (lw-hns Output (ldOut j (frame-gate alm j (sv-as-loc x)) s′) s′ H′))
+    where
+      alm = Mem.alloc m
+      s′  = record (Mem.loc m) { regs = writeReg (LocState.regs (Mem.loc m)) Input1 x }
 
   -- ★★ from a state whose register `r` holds the pointer: `into d` of the word at offset `j`
   tail-core : ∀ x j d r m fsB → NS x → MemRel B m fsB → LocState.halted (floc fsB) ≡ false → FitsC (col d) fsB
@@ -86,8 +109,7 @@ module LoadStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (own
       mv-eq : ldOut j (heapOf x) sB ≡ MV
       mv-eq = heap-same ns j sB s′ (λ l pl → sym (trans (rd-regs lm _ l) (MemRel.pub R l pl)))
       vm-eq : vldM x j m ≡ mem (exec-load-with-value Output MV s′) alm
-      vm-eq = cong (λ L → mem L alm)
-                (trans (cong (λ G → exec-load-at-resolved j Output G s′) (gate-ns ns alm j)) (ld-res j Output (heapOf x) s′))
+      vm-eq = vld-eq x j m ns
       -- the flat load into `dst`: the same word, or a fault
       ld-flat : ∀ dst → exec-load-at-resolved j dst (frame-gate al j (sv-as-loc (readReg rgB r))) sB ≡ exec-load-with-value dst MV sB
       ld-flat dst = trans (cong (λ z → exec-load-at-resolved j dst (frame-gate al j (sv-as-loc z)) sB) Hx)

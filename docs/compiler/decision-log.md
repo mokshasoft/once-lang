@@ -27050,3 +27050,18 @@ pointer is not a block base on either machine. `LinCore.EmitNz`: `out-nz` is not
 is composed as `nzF` (`do-nz` of Output unless halted) between the load of the name and `put d`; `NzStep.nz-core`:
 a fits-int literal gives `sv-nz` of it in Output and then `put-core`, any other word stops both alike; `vnz-core`,
 `vnz-step` (with `def-step`). The joint must chain `vnzF` for `vnz` (not `straight`).
+
+**D556 (2026-12-04, unattended under keep-going, for review): R4 (e)+(g) — the joint ends related or stopped; no name
+and no heap word holds a stack pointer; `vld`, `vaddr` in the joint.**
+`LinCore.EmitJoint.straight` now concludes `Ends σ′ fs′ = Run σ′ fs′ ⊎ Stop (vmem σ′) fs′`; `InsFacts.f-step` returns the
+kept triple or `Stop`, and is handed the names' `NS` and the instruction's uses live (`mem-unionˡ`). `Run` gains `ns`
+(every defined name's word is `NS`) and `hns` (`EmitStop.HeapNS`: every heap word is `NS`) — R4 (e) as an invariant,
+so `vld`'s `NS` hypothesis comes from the relation. Each instance discharges `f-ns` (running, the new word is `NS`)
+and `f-hns` (the heap stays `NS`): constants and `valloc` by `Words.run-ns`/`run-hns` (the gate passes or faults;
+alloc writes no heap word), `vld` by `LoadStep.vld-ns`/`vld-hns` (through `vld-eq`, now shared with `tail-core`;
+`ld-ns`: a load through an `NS` word reads a heap word), `vaddr` by `AddrStep.vaddr-ns`/`vaddr-hns` (`ad-ns`: a
+resolved address is a heap pointer). `joint-vld`/`joint-vaddr` take the pointer's `e p ≡ just x` as a hypothesis (the
+caller derives it from `defd`); `base-all` gives the pointer fetch's `Straight`/`Keeps`. For review: heap `NS` is
+what keeps `vld` sound while stack words stay outside `Pub` (D550); it is the EXTENSION POINT of D551 — when stack
+aggregates join `Pub`, `NS`/`HeapNS` relax together, no copying implied. Stores (`vst`) must keep `hns` (their word
+is a name's, so `NS`); sigops must too (an obligation of `vop`).
