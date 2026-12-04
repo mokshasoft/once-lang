@@ -540,3 +540,43 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
              → FlatSteps image 1 fs₀ fs₁ → Rel v₀ fs₁
              → StepSim {FS} ldConst fr VP v₀ image fs₀
     stepSimP ob = stepSim lc (λ L → hypOf L (ob L))
+
+    ----------------------------------------------------------------------
+    -- ★★ (D609) REACHABLE STATES: the relation paired with "σ is reached from the start", so the residue's dynamic
+    -- facts (a sigop's answer, a closure's heap word and callee) are asked only of states the program reaches —
+    -- R2b's typing gives them there (D607's flaw fixed)
+    ----------------------------------------------------------------------
+
+    open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (stepsS)
+
+    Reach : VState → VState → Set
+    Reach v₀ σ = Σ ℕ λ N → stepsS VP N v₀ ≡ σ
+
+    private
+      steps-suc : ∀ N v → stepsS VP (suc N) v ≡ stepS VP (stepsS VP N v)
+      steps-suc zero    v = refl
+      steps-suc (suc N) v = steps-suc N (stepS VP v)
+
+    reach-step : ∀ {v₀ σ} → Reach v₀ σ → Reach v₀ (stepS VP σ)
+    reach-step (N , e) = suc N , trans (steps-suc N _) (cong (stepS VP) e)
+
+    RelR : VState → VState → FlatState → Set
+    RelR v₀ σ fs = Rel σ fs × Reach v₀ σ
+
+    -- ★★ the step simulation over the program: the residue asked only of reached states
+    stepSimR : ∀ {v₀ fs₀ fs₁} → (∀ {σ fs} (L : Live σ fs) → Reach v₀ σ → HypR L)
+             → ending (FlatState.floc fs₀) ≡ (false , false) → LocState.ev-log (FlatState.floc fs₀) ≡ []
+             → FlatSteps image 1 fs₀ fs₁ → Rel v₀ fs₁
+             → StepSim {FS} ldConst fr VP v₀ image fs₀
+    stepSimR {v₀} {fs₁ = fs₁} ob se sl fst ini = record
+      { R = RelR v₀ ; start-ending = se ; start-log = sl ; fs₁ = fs₁ ; first = fst ; init = ini , (0 , refl)
+      ; obs = λ r → obsRel (proj₁ r) ; step = st }
+      where
+        st : ∀ {σ fs} → RelR v₀ σ fs → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
+             → RelR v₀ (stepS VP σ) fs′ × vctrl {FS} ldConst fr σ ≤ chain-ctrls ch
+        st (inj₁ L , r) = let o = stepLive lc L (hypOf L (ob L r))
+                          in proj₁ o , proj₁ (proj₂ o) , proj₁ (proj₂ (proj₂ o))
+                             , (proj₁ (proj₂ (proj₂ (proj₂ o))) , reach-step r) , proj₂ (proj₂ (proj₂ (proj₂ o)))
+        st (inj₂ S , r) = let o = stepStop S
+                          in proj₁ o , proj₁ (proj₂ o) , proj₁ (proj₂ (proj₂ o))
+                             , (proj₁ (proj₂ (proj₂ (proj₂ o))) , reach-step r) , proj₂ (proj₂ (proj₂ (proj₂ o)))

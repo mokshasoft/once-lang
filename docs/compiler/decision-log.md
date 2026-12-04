@@ -27601,3 +27601,11 @@ argOK-of`/`ansOK-of` (the check sound; `AnsOK`'s buffer bounds from `bufI (vop) 
 `vop` keeps only `AnsEx` — the sigop's answer exists from its typed arguments in memory: dynamic, so like the
 closure facts it must become an invariant of the relation (R2b's typing), not a `∀ Live` obligation (D607's flaw).
 Keep-going checked (136 modules).
+
+**D609 (2026-12-04, unattended under keep-going; for review): the residue over reached states.** D607's flaw
+fixed: `ImageFacts.stepSimR` relates by `RelR v₀ σ fs = Rel σ fs × Reach v₀ σ` (σ = `stepsS VP N v₀` for some
+`N`; `reach-step`), so the residue `HypR` — a sigop's answer (`AnsEx`), a closure call's heap word and callee — is
+asked only of states the program reaches from its start. That is the form R2b can discharge: `VLowered`'s run of the
+core, well-typed, reaches exactly those states, and the typing gives the answer's existence and that a called
+closure's code word names one of the program's thunks of the right arity. `stepSim`/`stepSimP` stay (the stronger,
+all-states form). Keep-going checked (136 modules).
