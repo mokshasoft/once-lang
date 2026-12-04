@@ -27090,3 +27090,13 @@ definition, `Sp = ⊤`; `move-sep` for a move, `Sp n = n ≢ s`) — `g-copy` is
 `mov-all` (the move's code: nothing when the locations agree, a register move, a store, or `into d` of the source's
 slot), `MovStep.vmov-step` (never stops), the copied word `NS` as the source's, memory unchanged so `HeapNS` kept.
 Every straight-line VCode instruction but `vop` is now in the joint.
+
+**D560 (2026-12-04, unattended under keep-going): R4 (g) — the buffer.**
+`LinCore.EmitBuf`: a sigop's operands (and a jump's, a call's arguments) pass through buffer slots `0 … B`, below every
+name's slot `suc (B + c)` (`buf-apart`). Flat side: `BufStep.toSlot-core` (`SlotW`: the slot its word, every other
+slot and every colour as they were, related) and `toBuf-core` (`BufW`: slots `j …` hold the names' words — `Holds`,
+from `Rd` — slots below `j` and the colours kept). VCode side: `bufIn-core` (`VBuf`: the same words at the same
+slots of its own stack, the allocator, the heap and the flags kept). `buf-rel`: both written, still `MemRel`;
+`buf-agree`: the two agree on the buffer's window (`holds-agree`) — what `ReadLocal.SigStep` asks of the
+argument. Hypotheses: the buffer fits the frame (`j′ < suc B → j′ < frame-slots`), the words fit the buffer
+(`j + length ≤ suc B`) — the checker's to give (R2b).

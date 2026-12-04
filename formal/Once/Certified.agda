@@ -237,3 +237,5 @@ import Once.LinCore.EmitAddr
 -- R4 (g) (D555): `vfree` and `vnz` steps
 import Once.LinCore.EmitFree
 import Once.LinCore.EmitNz
+-- R4 (g) (D560): the buffer — `toSlot`/`toBuf` against `bufIn`, related and agreeing on its window
+import Once.LinCore.EmitBuf
