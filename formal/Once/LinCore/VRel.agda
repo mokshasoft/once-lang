@@ -83,7 +83,7 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   ----------------------------------------------------------------------
 
   -- a value at names (`VNames.V.ValN`)
-  open VNames.V {FS} U wordOf ldConst using (ValN; EnvN; StkN; CfgN)
+  open VNames.V {FS} U wordOf ldConst using (ValN; EnvN; StkN; CfgN; BelowN)
 
 
   ----------------------------------------------------------------------
@@ -182,7 +182,7 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   HereV : ∀ {sh U′} {c : Codeᴵ sh U′} → VPnt c → Cfg sh → VState → Set
   HereV {sh} (vp-low {F} ρ L) m σ =
     (VState.code σ ≡ codeOf _ L) × (VState.blocks σ ≡ St.blks F) × (VState.frame σ ≡ fr (rootFun ρ))
-    × CfgN (rdOf σ) (VState.env σ) (VLow.nm L) m
+    × CfgN (rdOf σ) (VState.env σ) (VLow.nm L) m × BelowN (St.fresh (VLow.σ L)) (VLow.nm L)
   HereV (vp-disp {F} {A = A} {B} ρ L nT) m σ =
     (VState.code σ ≡ proj₁ (dispK {A = A} {B = B} (length (St.blks (VLow.σ L))) (suc (length (St.blks (VLow.σ L)))) nT st₀))
     × (VState.blocks σ ≡ St.blks F) × (VState.frame σ ≡ fr (rootFun ρ))

@@ -14,6 +14,8 @@ open import Data.Nat using (ℕ; zero; suc)
 open import Data.List using (List; []; _∷_; _++_; length; take; drop)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All
+import Data.List.Relation.Unary.Any
+open import Data.List.Relation.Unary.All.Properties using (take⁺; drop⁺; ++⁺)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
@@ -54,6 +56,7 @@ module S (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
   open At U ncty F
   open Rel {FS} U wordOf using (VW; vpair; vct; vone)
   open Once.LinCore.VNames.V fmt ans bw {FS} U wordOf ldConst
+  open Once.LinCore.VNames.N fmt ans bw {FS} ldConst using (Below)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env)
 
   -- the shuffles lowered to names only
@@ -113,3 +116,41 @@ module S (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
   shuffle-names (sh-openω _) L sg ()
   shuffle-names (sh-copen _) L sg ()
   shuffle-names (sh-copenν _) L sg ()
+
+  -- an entry's names below, by its place
+  belowA-lookup : ∀ {c Es T} (ns : All (λ _ → Nm) Es) (q : T ∈ Es) → BelowA c ns → Below c (Data.List.Relation.Unary.All.lookup ns q)
+  belowA-lookup (n ∷ ns) (Data.List.Relation.Unary.Any.here refl) (b , _)  = b
+  belowA-lookup (n ∷ ns) (Data.List.Relation.Unary.Any.there q)   (_ , bs) = belowA-lookup ns q bs
+
+  -- ★ the next point's names stay below the counter (a plumbing shuffle takes none)
+  shuffle-below : ∀ {sh sh′ T} {i : Insᴵ sh sh′} {c : Codeᴵ sh′ T} {m m′ t}
+                → Shuffle i m m′ t → (L : VLow (i ⨾ c)) (sg : Straight i) → Plumb i
+                → BelowN (St.fresh (VLow.σ L)) (VLow.nm L)
+                → BelowN (St.fresh (VLow.σ (Next.L′ (nextAt L sg)))) (VLow.nm (Next.L′ (nextAt L sg)))
+  shuffle-below (sh-unpair {A = A}) (vlow (v ∥ₙ (a ∷ o)) (_ , _) k kg σ fi) sg pl (be , ba , bo) =
+    be , take⁺ (wsz A) ba , drop⁺ (wsz A) ba , bo
+  shuffle-below sh-pair (vlow (v ∥ₙ (a ∷ b ∷ o)) (_ , _) k kg σ fi) sg pl (be , ba , bb , bo) = be , ++⁺ ba bb , bo
+  shuffle-below sh-swap (vlow (v ∥ₙ (a ∷ b ∷ o)) (_ , _) k kg σ fi) sg pl (be , ba , bb , bo) = be , bb , ba , bo
+  shuffle-below sh-unit (vlow (v ∥ₙ o) (_ , _) k kg σ fi) sg pl (be , bo) = be , [] , bo
+  shuffle-below sh-untag (vlow (v ∥ₙ (a ∷ o)) (_ , _) k kg σ fi) sg pl b = b
+  shuffle-below sh-untag₁ (vlow (v ∥ₙ (a ∷ o)) (_ , _) k kg σ fi) sg pl b = b
+  shuffle-below sh-tag₁ (vlow (v ∥ₙ (a ∷ o)) (_ , _) k kg σ fi) sg pl b = b
+  shuffle-below (sh-elend {X = X}) (vlow ((n ∷ v) ∥ₙ (a ∷ o)) (_ , _) k kg σ fi) sg pl ((bn , bv) , ba , bo) =
+    (++⁺ bn (take⁺ (wsz X) ba) , bn , bv) , drop⁺ (wsz X) ba , bo
+  shuffle-below (sh-eunlend {E = E}) (vlow ((n ∷ v) ∥ₙ (a ∷ o)) (_ , _) k kg σ fi) sg pl ((bn , bv) , ba , bo) =
+    bv , ++⁺ (drop⁺ (wsz E) bn) ba , bo
+  shuffle-below sh-elift (vlow (v ∥ₙ o) (_ , _) k kg σ fi) sg pl (be , bo) = ([] , be) , bo
+  shuffle-below (sh-efst {E₁ = E₁} _) (vlow ((n ∷ v) ∥ₙ o) (_ , _) k kg σ fi) sg pl ((bn , bv) , bo) =
+    (take⁺ (wsz E₁) bn , bn , bv) , bo
+  shuffle-below (sh-esnd {E₁ = E₁} _) (vlow ((n ∷ v) ∥ₙ o) (_ , _) k kg σ fi) sg pl ((bn , bv) , bo) =
+    (drop⁺ (wsz E₁) bn , bn , bv) , bo
+  shuffle-below (sh-epair {Y = Y} {q = q} _) (vlow ((n ∷ v) ∥ₙ o) (_ , _) k kg σ fi) sg pl ((bn , bv) , bo) =
+    (++⁺ bn (drop⁺ (wsz Y) (belowA-lookup v q bv)) , bn , bv) , bo
+  shuffle-below (sh-eapp _) (vlow ((n ∷ v) ∥ₙ o) (_ , _) k kg σ fi) sg pl ((bn , bv) , bo) = (bn , bn , bv) , bo
+  shuffle-below sh-epop (vlow ((n ∷ v) ∥ₙ o) (_ , _) k kg σ fi) sg pl ((_ , bv) , bo) = bv , bo
+  shuffle-below (sh-eword _) (vlow ((n ∷ v) ∥ₙ (a ∷ o)) (_ , _) k kg σ fi) sg pl ((bn , bv) , ba , bo) = (bn , bv) , bn , bo
+  shuffle-below (sh-eout _) L sg ()
+  shuffle-below (sh-eoutq _) L sg ()
+  shuffle-below (sh-openω _) L sg ()
+  shuffle-below (sh-copen _) L sg ()
+  shuffle-below (sh-copenν _) L sg ()
