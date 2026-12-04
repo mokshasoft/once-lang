@@ -27343,3 +27343,12 @@ every `SynI` instruction but `vnz` (vmov, vld, vaddr, valloc, vfree, vlit, vtag,
 the frames kept by `frames-run` over `syn-free`/`syn-freeB`, `Keeps` by `synQ`. Hypothesis for review: `LitC` (a
 constant's code is `instr-load-const`), a fact of the target's `ldConst`, discharged where it is fixed. `vnz` (ends at
 `vnzF`: `nzF` is its own step), `vst`, `vop` and the control steps are the assembly's next cases.
+
+**D578 (2026-12-04, unattended under keep-going): R4 (g) — vnz and vst in the relation.**
+`EmitAssemble`: `frames-nz` (`nzF` keeps the frames: halted, the straight `out-nz` on an int, else `flat-fault`, which
+moves no cell); `step-vnz` (`joint-vnz`, the frames through `get`, `nzF`, `put`). `ns-in`/`ns-away`: a name's word
+(`NS`) is no stack pointer, so a store through it is `Ok` and `OkB` for any frame and slot; `StoreOk.vst-both` follows
+`EmitStore.vst-core`'s cases (the base register holds `x` at the store: in its register, or `restore-input` from its
+slot, which the gate and `rdC` fix; `Output`'s load keeps it); `AssembleSt.step-vst` (`joint-vst`, the used names' words
+from `Run.names`/`dfn`, the frames by `frames-run` over `vst-both`). No new hypothesis: the D556 `NS` invariant is what
+keeps the suspended callers' frames safe from a pointer store. Left of the straight steps: `vop`.
