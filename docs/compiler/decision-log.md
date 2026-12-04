@@ -27352,3 +27352,15 @@ moves no cell); `step-vnz` (`joint-vnz`, the frames through `get`, `nzF`, `put`)
 slot, which the gate and `rdC` fix; `Output`'s load keeps it); `AssembleSt.step-vst` (`joint-vst`, the used names' words
 from `Run.names`/`dfn`, the frames by `frames-run` over `vst-both`). No new hypothesis: the D556 `NS` invariant is what
 keeps the suspended callers' frames safe from a pointer store. Left of the straight steps: `vop`.
+
+**D579 (2026-12-04, unattended under keep-going, for review): R4 (g) — vop in the relation; every straight step related.**
+`EmitFrames`: a sigop's `Ok`/`OkB` now ask for `Output`'s place only when `in-memory? B` (a register answer writes no
+memory, `sigop-store-at false = id`): the conservative form was unprovable for `k-reg`/`k-none`, where `Output` holds
+whatever came before. `EmitAssemble`: `goS`/`both-++`/`goS-keeps` (the flat steps `OkRun` reads, over `++`);
+`VopOk.core` by the answer's base: the arguments' `toBuf` below `B` (EmitEnter's `toBuf-freeB`), the argument code
+loads only, a memory answer at `lea-slot a` — the current frame's slot `a` (its gate `a <ᵇ frame-slots` from
+`bufit`) with `a + tsize ≤ B`, so slot `B` and the other frames kept — then `fromBuf`; a register answer `put`.
+`AssembleOp.step-vop`: `joint-vop` with `gets` from `gets-total`/`def-use`, the D565 bound `length ws ≤ suc B` from the
+new hypothesis **`length as + length rs ≤ B`** (for review: the layout's `bufI (vop s as rs) = length as + length rs ≤
+bufOf f`, discharged with the layout facts), `tsize ≤ length rs` from `AnsOK` (`ts-of`). Hypotheses left: ArgOK,
+AnsOK, AnsEx (as D565). Next: the control steps in the relation (jmp, brt, leave, ret, vcall, vcallc), then StepSim.

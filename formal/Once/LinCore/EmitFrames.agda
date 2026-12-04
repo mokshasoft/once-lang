@@ -128,9 +128,9 @@ typed-other f (Ty.μ F)      v       loc s p = other-refl f s
 typed-other f (Ty.ν F n)    v       loc s p = other-refl f s
 
 -- the sigop's store
-sigop-other : ∀ f (B : Ty.Type) mb ml ma s → InF f ml → Other f s (sigop-store-at {B = B} mb ml ma s)
+sigop-other : ∀ f (B : Ty.Type) mb ml ma s → (mb ≡ true → InF f ml) → Other f s (sigop-store-at {B = B} mb ml ma s)
 sigop-other f B false ml         ma       s p = other-refl f s
-sigop-other f B true  (just loc) (just v) s p = typed-other f B v loc s p
+sigop-other f B true  (just loc) (just v) s p = typed-other f B v loc s (p refl)
 sigop-other f B true  (just loc) nothing  s p = other-refl f s
 sigop-other f B true  nothing    ma       s p = other-refl f s
 
@@ -145,7 +145,7 @@ Ok (instr-store r (p-slot _))     s f = ⊤
 Ok (instr-store r (p-at r′ _))    s f = InF f (sv-as-loc (readReg (regs s) r′))
 Ok (instr-store r (p-rec _))      s f = ⊤
 Ok instr-call-closure             s f = ⊤
-Ok (instr-sigop si)               s f = InF f (sv-as-loc (readReg (regs s) Output))
+Ok (instr-sigop {B = B} si)       s f = in-memory? B ≡ true → InF f (sv-as-loc (readReg (regs s) Output))
 Ok instr-save-closure-reg         s f = ⊤
 Ok (instr-alloc-heap _)           s f = ⊤
 Ok (instr-reg-op _)               s f = ⊤
@@ -364,10 +364,10 @@ typed-slot f b (A Ty.⇒[ k ] B) v     loc s p = refl
 typed-slot f b (Ty.μ F)      v       loc s p = refl
 typed-slot f b (Ty.ν F n)    v       loc s p = refl
 
-sigop-slot : ∀ f b (B : Ty.Type) mb ml ma s → (∀ loc → ml ≡ just loc → Away f b (tsize B) (just loc))
+sigop-slot : ∀ f b (B : Ty.Type) mb ml ma s → (mb ≡ true → ∀ loc → ml ≡ just loc → Away f b (tsize B) (just loc))
            → SlotKept f b s (sigop-store-at {B = B} mb ml ma s)
 sigop-slot f b B false ml         ma       s p = refl
-sigop-slot f b B true  (just loc) (just v) s p = typed-slot f b B v loc s (p loc refl)
+sigop-slot f b B true  (just loc) (just v) s p = typed-slot f b B v loc s (p refl loc refl)
 sigop-slot f b B true  (just loc) nothing  s p = refl
 sigop-slot f b B true  nothing    ma       s p = refl
 
@@ -378,7 +378,7 @@ OkB (instr-store r (p-slot k))     s f b = ¬ k ≡ b
 OkB (instr-store r (p-at r′ j))    s f b = ∀ loc → sv-as-loc (readReg (regs s) r′) ≡ just loc → Away f b 1 (just (offsetLoc loc j))
 OkB (instr-store r (p-rec _))      s f b = ⊤
 OkB instr-call-closure             s f b = ⊤
-OkB (instr-sigop {B = B} si)       s f b = ∀ loc → sv-as-loc (readReg (regs s) Output) ≡ just loc → Away f b (tsize B) (just loc)
+OkB (instr-sigop {B = B} si)       s f b = in-memory? B ≡ true → ∀ loc → sv-as-loc (readReg (regs s) Output) ≡ just loc → Away f b (tsize B) (just loc)
 OkB instr-save-closure-reg         s f b = ⊤
 OkB (instr-alloc-heap _)           s f b = ⊤
 OkB (instr-reg-op _)               s f b = ⊤
