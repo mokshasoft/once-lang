@@ -21,10 +21,11 @@ import Once.LinCore.VCheck
 import Once.LinCore.VPlaced
 import Once.LinCore.VCheckSound
 import Once.LinCore.EmitImage
+import Once.LinCore.LabelCount
 import Once.LinCore.EmitJump
 import Once.LinCore.EmitFlat
 open import Data.Bool using (Bool; true; false; if_then_else_)
-open import Data.List using (List; []; _∷_; length)
+open import Data.List using (List; []; _∷_; _++_; length)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (⊤; tt)
@@ -105,9 +106,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   Hyp : ∀ {σ fs} → Live σ fs → Set
   Hyp {vstate frm bl (i ⨾ c) e m st} {fs} L = HypI (Live.P L) i c e m fs
   Hyp {vstate frm bl (jmp l as) e m st} {fs} L = ⊤
-  Hyp {vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st} {fs} L =
-    FlatMachine.find-label {FS} image (CE.lab (Live.P L) (CJ.Run.lab {Live.P L} (Live.run L)))
-      ≡ just (suc (suc (FlatState.fpc fs + length (CB.pre (Live.P L) t))) + length (CE.jumpTo (Live.P L) (FunP.ps (Live.P L)) l₁ a₁))
+  Hyp {vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st} {fs} L = ⊤
 
   Hyp {vstate frm bl (ret xs) e m []} L = ⊥
   Hyp {vstate frm bl (ret xs) e m (sp ∷ st)} L = length (Susp.sres sp) ≡ length xs
@@ -165,6 +164,34 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
     in record { blk = b ; wds = proj₁ G ; bq = bq ; g = proj₂ G
               ; BA = FunP.blk P l (subst (λ bs → blockAt bs l ≡ just b) bF bq) ; lp = proj₂ (proj₂ t) ; lb = lb }
 
+  private
+    fetch-++ : ∀ (xs ys : AbstractTrace) j → FlatMachine.fetch {FS} (xs ++ ys) (length xs + j) ≡ FlatMachine.fetch {FS} ys j
+    fetch-++ []       ys j = refl
+    fetch-++ (x ∷ xs) ys j = fetch-++ xs ys j
+
+  -- (D602) the branch's own stub: where the scan for its label lands (the label once in the image: FunP.labU)
+  brtLab : ∀ {t l₀ a₀ l₁ a₁ frm bl e m st fs} (L : Live (vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st) fs)
+         → FlatMachine.find-label {FS} image (CE.lab (Live.P L) (CJ.Run.lab {Live.P L} (Live.run L)))
+             ≡ just (suc (suc (FlatState.fpc fs + length (CB.pre (Live.P L) t))) + length (CE.jumpTo (Live.P L) (FunP.ps (Live.P L)) l₁ a₁))
+  brtLab {t} {l₀} {a₀} {l₁} {a₁} {fs = fs} L =
+    let P   = Live.P L
+        lb  = CJ.Run.lab {P} (Live.run L)
+        S   = instr-ctrl (c-label (CE.lab P lb))
+        Pre = CB.pre P t
+        J₁  = CE.jumpTo P (FunP.ps P) l₁ a₁
+        J₀  = CE.jumpTo P (FunP.ps P) l₀ a₀
+        R   = mov-to-input ∷ instr-ctrl (c-branch-tag-zero (CE.lab P lb)) ∷ J₁ ++ S ∷ J₀
+        fT  : FlatMachine.fetch {FS} (Pre ++ R) (length Pre + suc (suc (length J₁ + 0))) ≡ just S
+        fT  = trans (fetch-++ Pre R (suc (suc (length J₁ + 0)))) (fetch-++ J₁ (S ∷ J₀) 0)
+        fI  = CJ.Run.at {P} (Live.run L) _ S fT
+        pos : FlatState.fpc fs + (length Pre + suc (suc (length J₁ + 0)))
+              ≡ suc (suc (FlatState.fpc fs + length Pre)) + length J₁
+        pos = trans (sym (Data.Nat.Properties.+-assoc (FlatState.fpc fs) (length Pre) (suc (suc (length J₁ + 0)))))
+                (trans (Data.Nat.Properties.+-suc (FlatState.fpc fs + length Pre) (suc (length J₁ + 0)))
+                  (cong suc (trans (Data.Nat.Properties.+-suc (FlatState.fpc fs + length Pre) (length J₁ + 0))
+                    (cong (λ z → suc (FlatState.fpc fs + length Pre + z)) (Data.Nat.Properties.+-identityʳ (length J₁))))))
+    in Once.LinCore.LabelCount.cnt-find {FS} (CE.lab P lb) image 0 _ (FunP.labU P lb) (subst (λ q → FlatMachine.fetch {FS} image q ≡ just S) pos fI)
+
   insB : ∀ {i c frm bl e m st fs} (L : Live (vstate frm bl (i ⨾ c) e m st) fs) → bufI i Data.Nat.≤ FunP.B (Live.P L)
   insB {i} {c} L = Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m⊔n (bufI i) (proj₂ (sizeC c))) (codeB L)
 
@@ -210,7 +237,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
           bq = trans (cong (λ bs → blockAt bs l) bF)
                  (trans (Once.LinCore.VCheckSound.blockAt-eq fmt {FS} Data.Nat._≟_ ldConst fr (VFun.blocks (FunP.fn P)) l) (proj₁ (proj₂ t)))
       in wrap1 L refl (step-jmp L bq (FunP.blk P l (subst (λ bs → blockAt bs l ≡ just b) bF bq)) (proj₂ (proj₂ t)) (codeB L))
-    stepLive {vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st} L fl =
+    stepLive {vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st} L _ =
       let P  = Live.P L
           tg = Once.LinCore.VCheckSound.codeT-pos fmt (FunP.fn P) (proj₂ (Live.place L)) (FunP.tgts P)
           dd = Once.LinCore.VCheckSound.∧-r fmt {Once.LinCore.VAlloc.memN fmt t (CJ.Run.D {P} (Live.run L))} (CJ.Run.defd {P} (Live.run L))
@@ -220,7 +247,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
           A₁ = armOf L l₁ a₁ (Once.LinCore.VCheckSound.∧-r fmt {Once.LinCore.VCheckSound.tgtOK fmt (VFun.blocks (FunP.fn P)) l₀ a₀} tg)
                  (Once.LinCore.VCheckSound.∧-r fmt {Once.LinCore.VCheck.Defd.jumpD fmt (FunP.LI P) (FunP.Pm P) (CJ.Run.D {P} (Live.run L)) l₀ a₀} dd)
                  (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤n⊔m (length a₀) (length a₁)) (codeB L))
-      in wrap1 L refl (step-brt L fl A₀ A₁ (posB L))
+      in wrap1 L refl (step-brt L (brtLab L) A₀ A₁ (posB L))
     stepLive {vstate frm bl (ret xs) e m []} L ()
     stepLive {vstate frm bl (ret xs) e m (sp ∷ st)} L lr = wrap1 L refl (step-ret L lr)
     stepLive {vstate frm bl leave e m st} L _ = wrap1 L refl (step-leave L)
@@ -297,7 +324,8 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   ----------------------------------------------------------------------
 
   module ImageFacts (kg : k Data.Nat.≤ FrameSemantics.fs-gp FS) (lc : LitC) (mainF : VFun ℕ)
-                    (img : image ≡ Once.LinCore.VEmit.Emit.progC fmt ldConst k mainF VP) where
+                    (img : image ≡ Once.LinCore.VEmit.Emit.progC fmt ldConst k mainF VP)
+                    (nu : Once.LinCore.EmitImage.NamesU fmt {FS} (mainF ∷ VP)) where
     open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (findFn)
     open Once.LinCore.VCheckSound.Valid fmt ldConst k using (validF; module OfValid)
 
@@ -369,4 +397,6 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
       ; slfit = λ n q → btl (s≤s (Data.Nat.Properties.+-monoʳ-< (bufOf f) (clamp-< k (proj₁ (allocV k f) n) (proj₂ (allocV k f)) q)))
       ; bufit = λ j lt → btl (Data.Nat.Properties.≤-trans lt (Data.Nat.Properties.m≤m+n (suc (bufOf f)) (proj₂ (allocV k f) ⊔ (1 ∸ k))))
       ; fbfr = refl ; fn = f ; fnbuf = Data.Nat.Properties.≤-refl
-      ; blk = blockAtOf f ok h ; tgts = OfValid.targetsOK f ok }
+      ; blk = blockAtOf f ok h ; tgts = OfValid.targetsOK f ok
+      ; labU = λ j → subst (λ im → Once.LinCore.LabelCount.cnt {FS} (Once.LinCore.VEmit.labOf fmt (VFun.name f) j) im Data.Nat.≤ 1) (sym img)
+                       (Once.LinCore.EmitImage.ImageCnt.imageCnt fmt {FS} ldConst k lit-nl fr mainF VP (VFun.name f) j nu) }

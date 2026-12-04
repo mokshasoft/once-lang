@@ -27542,3 +27542,12 @@ its one stub, out-counter `m + d`), `blocksCnt`, `bodyCnt`: in a function's body
 occurs at most once (block labels below the block count, stubs numbered on from it). Next: over the image (other
 owners' code holds none — needs the program's names unique, an obligation for review), then `FunP` carries it and
 Hyp's `brt` is discharged. Keep-going checked (98 modules).
+
+**D602 (2026-12-04, unattended under keep-going; for review): the branch discharged.** The count basics move to
+a new low module `LinCore.LabelCount` (`NL`, `cnt`, `cnt-find`, `cntI`) so `EmitCall` can use them (EmitImage sits
+above EmitAssemble). `EmitImage.ImageCnt` (`funCnt-own/other`, `funsCnt`, `imageCnt`): with the program's names
+unique (`NamesU (mainF ∷ VP)`), each label occurs at most once in `progC mainF VP`. `FunP.labU` carries it for the
+function's labels (JointCall takes it); `ImageFacts` takes `NamesU` and `funP` fills `labU`. `EmitStepSim.brtLab`:
+the stub's position read off `Run.at`, `cnt-find`. **Hyp's `brt` case is now `⊤`.** **For review:** `NamesU`
+is a program obligation (the front end's names are unique; R5's pipeline checks it with `validF`). Keep-going
+checked (136 modules).

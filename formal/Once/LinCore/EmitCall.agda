@@ -45,6 +45,7 @@ module Once.LinCore.EmitCall (fmt : TargetNum) {FS : FrameSemantics} where
 import Once.LinCore.VEmit
 import Once.LinCore.EmitJump
 import Once.LinCore.VCheckSound
+import Once.LinCore.LabelCount
 open import Once.LinCore.VCode fmt using (module Step; module Machine; VFun; module VFun; VBlock; VCode)
 open import Once.LinCore.VPlaced fmt using (Pos)
 open import Once.LinCore.VCheck fmt using (apart; module Defd)
@@ -86,6 +87,8 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
                → Once.LinCore.EmitJump.JumpBlock.BlockAt fmt {FS} ldConst k B owner fb col LI Pm ps image l b
       -- (D599) its jumps' and branches' targets there, of their arity
       tgts     : Once.LinCore.VCheckSound.targetsF fmt fn ≡ true
+      -- (D602) each of its labels once at most in the image (where the branch's scan lands)
+      labU     : ∀ j → Once.LinCore.LabelCount.cnt {FS} (Once.LinCore.VEmit.labOf fmt owner j) image ≤ 1
 
   -- ★ a suspended caller, at a saved frame `f` (its reservation `sl`) and a return address `rpc`
   record SavedAt (P : FunP) (sp : Susp) (f : Frame) (sl rpc : ℕ) (fs : FlatState) : Set where

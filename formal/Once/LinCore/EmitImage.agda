@@ -20,6 +20,8 @@ open import Data.Nat using (ℕ; zero; suc; _+_)
 open import Data.Bool using (Bool; true; false; if_then_else_)
 import Data.Bool
 open import Data.Unit using (tt)
+import Data.Unit
+import Relation.Nullary
 open import Data.List using (List; []; _∷_; _++_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.All.Properties using (++⁺)
@@ -194,10 +196,7 @@ open FlatMachine {FS} using (label-of?)
 open import Once.CCC.Label using (LabelId; _≡ᵇᴵ_)
 open import Data.Nat using (_≤_)
 
--- an instruction not label `L`
-record NL (L : LabelId) (x : AbstractInstr) : Set where
-  constructor nl
-  field nl-f : ∀ m → label-of? x ≡ just m → (m ≡ᵇᴵ L) ≡ false
+open import Once.LinCore.LabelCount {FS} using (NL; nl; module NL; bit; labN; cnt; cnt-++; cnt-NL; cnt-at; cnt-find; cntI; cntI-split; cntI-past; cntI-≤1)
 
 iteL : ∀ {L} (b : Bool) {xs ys : AbstractTrace} → All (NL L) xs → All (NL L) ys → All (NL L) (if b then xs else ys)
 iteL true  p q = p
@@ -557,108 +556,6 @@ module FunLabels (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ)
 -- ★★ (D601) LABELS COUNTED: a label occurring once is where the scan lands
 ----------------------------------------------------------------------
 
-open FlatMachine {FS} using (fetch)
-
-bit : Bool → ℕ
-bit true  = 1
-bit false = 0
-
-labN : Maybe LabelId → LabelId → ℕ
-labN nothing  L = 0
-labN (just m) L = bit (m ≡ᵇᴵ L)
-
--- how often label `L` stands in a trace
-cnt : LabelId → AbstractTrace → ℕ
-cnt L []       = 0
-cnt L (x ∷ xs) = labN (label-of? x) L + cnt L xs
-
-cnt-++ : ∀ L xs ys → cnt L (xs ++ ys) ≡ cnt L xs + cnt L ys
-cnt-++ L []       ys = refl
-cnt-++ L (x ∷ xs) ys = trans (cong (labN (label-of? x) L +_) (cnt-++ L xs ys))
-                             (sym (Data.Nat.Properties.+-assoc (labN (label-of? x) L) (cnt L xs) (cnt L ys)))
-
--- a trace with no label `L`: none counted
-cnt-NL : ∀ L xs → All (NL L) xs → cnt L xs ≡ 0
-cnt-NL L []       []       = refl
-cnt-NL L (x ∷ xs) (p ∷ ps) = trans (cong (_+ cnt L xs) (go (label-of? x) refl)) (cnt-NL L xs ps)
-  where
-    go : ∀ mo → label-of? x ≡ mo → labN mo L ≡ 0
-    go nothing  e = refl
-    go (just m) e = cong bit (NL.nl-f p m e)
-
-private
-  lab-x : ∀ {x L} → x ≡ instr-ctrl (c-label L) → labN (label-of? x) L ≡ 1
-  lab-x {L = L} refl = cong bit (≡ᵇᴵ-refl L)
-
-  le-+ : ∀ a b → 1 ≤ b → 1 Data.Nat.≤ a + b
-  le-+ a b le = Data.Nat.Properties.≤-trans le (Data.Nat.Properties.m≤n+m b a)
-
--- a label standing there: counted
-cnt-at : ∀ L xs p → fetch xs p ≡ just (instr-ctrl (c-label L)) → 1 ≤ cnt L xs
-cnt-at L (x ∷ xs) zero    e = subst (λ n → 1 ≤ n + cnt L xs) (sym (lab-x (just-inj e))) (Data.Nat.s≤s Data.Nat.z≤n)
-  where
-    just-inj : ∀ {a b : AbstractInstr} → just a ≡ just b → a ≡ b
-    just-inj refl = refl
-cnt-at L (x ∷ xs) (suc p) e = le-+ (labN (label-of? x) L) (cnt L xs) (cnt-at L xs p e)
-
--- ★ a label standing once: the scan from `i` lands where it stands
-cnt-find : ∀ L xs i p → cnt L xs ≤ 1 → fetch xs p ≡ just (instr-ctrl (c-label L)) → fl-go xs L i ≡ just (i + p)
-cnt-find L (x ∷ xs) i zero e₁ e = trans (go (label-of? x) refl (cong label-of? (just-inj e))) (cong just (sym (Data.Nat.Properties.+-identityʳ i)))
-  where
-    just-inj : ∀ {a b : AbstractInstr} → just a ≡ just b → a ≡ b
-    just-inj refl = refl
-    go : ∀ mo → label-of? x ≡ mo → mo ≡ just L → fl-at mo xs L i ≡ just i
-    go (just m) _ refl = cong (λ b → fl-label-match b xs L i) (≡ᵇᴵ-refl L)
-cnt-find L (x ∷ xs) i (suc p) c e = go (label-of? x) refl
-  where
-    rest : fl-go xs L (suc i) ≡ just (i + suc p)
-    rest = trans (cnt-find L xs (suc i) p (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤n+m (cnt L xs) (labN (label-of? x) L)) c) e)
-                 (cong just (sym (Data.Nat.Properties.+-suc i p)))
-    one : 1 ≤ cnt L xs
-    one = cnt-at L xs p e
-    go : ∀ mo → label-of? x ≡ mo → fl-at mo xs L i ≡ just (i + suc p)
-    go nothing  _ = rest
-    go (just m) q = match (m ≡ᵇᴵ L) refl
-      where
-        match : ∀ b → (m ≡ᵇᴵ L) ≡ b → fl-label-match b xs L i ≡ just (i + suc p)
-        match false _ = rest
-        match true  d = ⊥-elim′ (Data.Nat.Properties.<-irrefl refl
-                          (Data.Nat.Properties.≤-trans (Data.Nat.s≤s one)
-                            (subst (λ n → n + cnt L xs ≤ 1) (trans (cong (λ mo → labN mo L) q) (cong bit d)) c)))
-          where
-            ⊥-elim′ : ⊥ → fl-label-match true xs L i ≡ just (i + suc p)
-            ⊥-elim′ ()
-
--- how often `t` stands among `a, a+1, …, a+n-1`
-cntI : ℕ → ℕ → ℕ → ℕ
-cntI t a zero    = 0
-cntI t a (suc n) = bit (a Data.Nat.≡ᵇ t) + cntI t (suc a) n
-
-cntI-split : ∀ t a n₁ n₂ → cntI t a (n₁ + n₂) ≡ cntI t a n₁ + cntI t (a + n₁) n₂
-cntI-split t a zero     n₂ = cong (λ x → cntI t x n₂) (sym (Data.Nat.Properties.+-identityʳ a))
-cntI-split t a (suc n₁) n₂ =
-  trans (cong (bit (a Data.Nat.≡ᵇ t) +_) (trans (cntI-split t (suc a) n₁ n₂) (cong (λ x → cntI t (suc a) n₁ + cntI t x n₂) (sym (Data.Nat.Properties.+-suc a n₁)))))
-        (sym (Data.Nat.Properties.+-assoc (bit (a Data.Nat.≡ᵇ t)) (cntI t (suc a) n₁) (cntI t (a + suc n₁) n₂)))
-
-private
-  bit-≡ᵇ-past : ∀ t a → t Data.Nat.< a → bit (a Data.Nat.≡ᵇ t) ≡ 0
-  bit-≡ᵇ-past t a lt = cong bit (Once.LinCore.VCheckSound.neb fmt (λ q → Data.Nat.Properties.<-irrefl (sym q) lt))
-
-cntI-past : ∀ t a n → t Data.Nat.< a → cntI t a n ≡ 0
-cntI-past t a zero    lt = refl
-cntI-past t a (suc n) lt = trans (cong (_+ cntI t (suc a) n) (bit-≡ᵇ-past t a lt)) (cntI-past t (suc a) n (Data.Nat.Properties.m<n⇒m<1+n lt))
-
--- ★ `t` once at most
-cntI-≤1 : ∀ t a n → cntI t a n ≤ 1
-cntI-≤1 t a zero    = Data.Nat.z≤n
-cntI-≤1 t a (suc n) = go (a Data.Nat.≡ᵇ t) refl
-  where
-    go : ∀ b → (a Data.Nat.≡ᵇ t) ≡ b → bit (a Data.Nat.≡ᵇ t) + cntI t (suc a) n ≤ 1
-    go true  e = subst (λ x → bit x + cntI t (suc a) n ≤ 1) (sym e)
-                   (subst (λ x → 1 + x ≤ 1) (sym (cntI-past t (suc a) n (Data.Nat.s≤s (Data.Nat.Properties.≤-reflexive
-                      (sym (Data.Nat.Properties.≡ᵇ⇒≡ a t (subst Data.Bool.T (sym e) tt))))))) Data.Nat.Properties.≤-refl)
-    go false e = subst (λ x → bit x + cntI t (suc a) n ≤ 1) (sym e) (cntI-≤1 t (suc a) n)
-
 module Counts (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ)
               (ldNL : ∀ {b} (v : Lit b) → label-of? (ldConst v) ≡ nothing)
               (owner : EntryId) (B fb : ℕ) (col : ℕ → ℕ) (t : ℕ) where
@@ -767,3 +664,68 @@ module Counts (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ)
                               (Data.Nat.Properties.+-comm (cntI t 0 n) (cntI t n dE + cntI t (n + dE) d₁)))))
                         (Data.Nat.Properties.+-mono-≤ (proj₂ (proj₂ E)) bk′))))
     in Data.Nat.Properties.≤-trans le (cntI-≤1 t 0 (n + (dE + d₁)))
+
+----------------------------------------------------------------------
+-- ★★ (D602) over the image: with the program's names unique, each label once at most
+----------------------------------------------------------------------
+
+-- the functions' names pairwise apart (for review: the front end's names are unique)
+NamesU : List (VFun ℕ) → Set
+NamesU []       = Data.Unit.⊤
+NamesU (f ∷ fs) = All (λ g → VFun.name f ≢ VFun.name g) fs × NamesU fs
+
+module ImageCnt (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ)
+                (ldNL : ∀ {b} (v : Lit b) → label-of? (ldConst v) ≡ nothing) (fr : VFun ℕ → ℕ) where
+  open Once.LinCore.VEmit.Emit fmt ldConst k using (funC; funsC; progC; bufOf; frOf; colOf; module InFun)
+  module FL = FunLabels ldConst k ldNL fr
+  module CN (f : VFun ℕ) (t : ℕ) = Counts ldConst k ldNL (VFun.name f) (bufOf f) (frOf f) (colOf f) t
+
+  -- a function: its own labels once at most, another owner's none
+  funCnt-own : ∀ f t → cnt (labOf (VFun.name f) t) (funC f) ≤ 1
+  funCnt-own f t =
+    subst (_≤ 1) (sym (trans (cnt-++ (labOf (VFun.name f) t) (FL.IF.paramsIn f 0 (VFun.params f)) (FL.IF.bodyC f f))
+                     (cong (_+ cnt (labOf (VFun.name f) t) (FL.IF.bodyC f f))
+                           (cnt-NL _ _ (FL.BL.paramsNL f (labOf (VFun.name f) t) 0 (VFun.params f))))))
+      (CN.bodyCnt f t f)
+
+  funCnt-other : ∀ g o t → VFun.name g ≢ o → cnt (labOf o t) (funC g) ≡ 0
+  funCnt-other g o t ne = cnt-NL _ _ (FL.funNL-other g o t ne)
+
+  funsCnt-none : ∀ fs o t → All (λ g → VFun.name g ≢ o) fs → cnt (labOf o t) (funsC fs) ≡ 0
+  funsCnt-none []       o t []       = refl
+  funsCnt-none (g ∷ fs) o t (n ∷ ns) =
+    trans (cnt-++ (labOf o t) (funC g) (funsC fs)) (cong₂ _+_ (funCnt-other g o t n) (funsCnt-none fs o t ns))
+
+  private
+    flip-ne : ∀ {o} (fs : List (VFun ℕ)) → All (λ g → o ≢ VFun.name g) fs → All (λ g → VFun.name g ≢ o) fs
+    flip-ne []       []       = []
+    flip-ne (g ∷ fs) (n ∷ ns) = (λ q → n (sym q)) ∷ flip-ne fs ns
+
+    subst-all : ∀ {a b} (fs : List (VFun ℕ)) → a ≡ b → All (λ g → VFun.name g ≢ a) fs → All (λ g → VFun.name g ≢ b) fs
+    subst-all fs refl a = a
+
+  -- ★ the functions, names unique: each label once at most
+  funsCnt : ∀ fs o t → NamesU fs → cnt (labOf o t) (funsC fs) ≤ 1
+  funsCnt []       o t _          = Data.Nat.z≤n
+  funsCnt (f ∷ fs) o t (ap , nu) =
+    subst (_≤ 1) (sym (cnt-++ (labOf o t) (funC f) (funsC fs))) (go (VFun.name f ≟ᴱ o))
+    where
+      go : Relation.Nullary.Dec (VFun.name f ≡ o) → cnt (labOf o t) (funC f) + cnt (labOf o t) (funsC fs) ≤ 1
+      go (Relation.Nullary.yes q) =
+        subst (λ z → cnt (labOf o t) (funC f) + z ≤ 1) (sym (funsCnt-none fs o t (subst-all fs q (flip-ne fs ap))))
+          (subst (_≤ 1) (sym (Data.Nat.Properties.+-identityʳ _)) (subst (λ z → cnt (labOf z t) (funC f) ≤ 1) q (funCnt-own f t)))
+      go (Relation.Nullary.no n) =
+        subst (λ z → z + cnt (labOf o t) (funsC fs) ≤ 1) (sym (funCnt-other f o t n)) (funsCnt fs o t nu)
+
+  -- ★★ the program's image, names unique: each label once at most
+  imageCnt : ∀ mainF VP o t → NamesU (mainF ∷ VP) → cnt (labOf o t) (progC mainF VP) ≤ 1
+  imageCnt mainF VP o t (ap , nu) =
+    subst (_≤ 1) (sym (cnt-++ (labOf o t) (FL.IF.bodyC mainF mainF) (funsC VP))) (go (VFun.name mainF ≟ᴱ o))
+    where
+      go : Relation.Nullary.Dec (VFun.name mainF ≡ o) → cnt (labOf o t) (FL.IF.bodyC mainF mainF) + cnt (labOf o t) (funsC VP) ≤ 1
+      go (Relation.Nullary.yes q) =
+        subst (λ z → cnt (labOf o t) (FL.IF.bodyC mainF mainF) + z ≤ 1) (sym (funsCnt-none VP o t (subst-all VP q (flip-ne VP ap))))
+          (subst (_≤ 1) (sym (Data.Nat.Properties.+-identityʳ _))
+            (subst (λ z → cnt (labOf z t) (FL.IF.bodyC mainF mainF) ≤ 1) q (CN.bodyCnt mainF t mainF)))
+      go (Relation.Nullary.no n) =
+        subst (λ z → z + cnt (labOf o t) (funsC VP) ≤ 1) (sym (cnt-NL _ _ (FL.bodyNL-other mainF o t n))) (funsCnt VP o t nu)

@@ -270,3 +270,5 @@ import Once.LinCore.VPlaced
 import Once.LinCore.VCheckSound
 -- Plan 0.159 R4 (g) D591–D593: the image's facts — no entry inside a body, the call's scan finds a function where findFn does, a code's labels only its stubs.
 import Once.LinCore.EmitImage
+-- Plan 0.159 R4 (g) D601/D602: labels counted (a label once is where the scan lands).
+import Once.LinCore.LabelCount
