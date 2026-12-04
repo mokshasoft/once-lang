@@ -27533,3 +27533,12 @@ program it fails) before the switch. Keep-going checked (135 modules).
 `BlockAt` from `FunP.blk`, the arguments' words from the run's definedness (`codeD`'s `jumpD`, `gets-total`), the
 size from `codeB`. Hyp's `brt` case is left with the own stub label only (next: `find-label` of `lab m` lands after the
 first arm's jump — the stub lemma). Keep-going checked (135 modules).
+
+**D601 (2026-12-04, unattended under keep-going): labels counted.** For the branch's own stub label (Hyp's last
+`brt` fact): rather than tracking where in its function the running code was emitted, the image's labels are
+COUNTED. `EmitImage.cnt` (`cnt-++`, `cnt-NL`); `cnt-find`: a label occurring at most once is where `find-label`
+lands. `cntI t a n` (how often `t` is among `a … a+n-1`: split, ≤ 1); `Counts.codeCnt` (a code's labels: at most
+its one stub, out-counter `m + d`), `blocksCnt`, `bodyCnt`: in a function's body each of its own labels `lab t`
+occurs at most once (block labels below the block count, stubs numbered on from it). Next: over the image (other
+owners' code holds none — needs the program's names unique, an obligation for review), then `FunP` carries it and
+Hyp's `brt` is discharged. Keep-going checked (98 modules).
