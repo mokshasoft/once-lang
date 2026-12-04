@@ -27127,3 +27127,17 @@ answering one the interpretation has no call for, leaves no answer and does not 
 what they held, and the two machines' leftovers there differ. The principled fix is in SMCore: a structured answer
 missing faults, as D392 makes an undecoded argument fault (the sigop fault flags reach ~12 modules) — not done
 unattended. `AnsAt` (`tsize B + a ≤ suc B`: the answer below the names) and `tsize A ≤ a` are R2b's frame facts.
+
+**D563 (2026-12-04, unattended under keep-going): R4 (g) — a step defining several names; a buffer slot's word into
+a name.**
+`EmitJoint`: `DefsFacts i ds Sp` and `steps-core` (the defining step for the names `ds`: what is live after it but
+`ds` was live before, of another colour than each of `ds`; each of `ds` defined and `NS` when the VCode machine runs
+on). `step-core` is now `steps-core` at `d ∷ []` (`defs-one`); its instances are unchanged. `EmitNames`: `pairs-row`,
+`filter-mem`/`minus-mem`; `OnWalk.defs-live`/`defs-sep` (the walk's edges `pairs ds out`, `pairs ds ds`: the defined
+names' colours apart from the live ones' and from each other's); `Sets` (`setsE`, `Chain`, `sets-step`: definitions in
+turn, each a word at its colour and no other colour touched, give `NamesAt` of the defined environment — a name
+defined twice keeps its last word, as `VCode.Step.sets` does). `EmitOp.fromSlot-core` (`fromSlot j n`: the slot's
+word at the name's colour, every other colour and the buffer as they were). `bufOut-core` (the VCode machine
+reads the words its buffer holds, only its registers changed), `fromBuf-core` (the flat machine puts them at the
+names' colours in turn: a `Sets.Chain`, related, running, the allocator kept); `LSQ`/`*-all` (a vop's code is loads,
+stores and the sigop).

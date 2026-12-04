@@ -181,7 +181,7 @@ open import Once.LinCore.VCheck fmt using (apart; module Defd)
 import Once.LinCore.VEmit
 open import Once.LinCore.EmitLit fmt {FS} using (module Rel)
 open import Once.LinCore.EmitPost fmt {FS} using (module P)
-open import Once.LinCore.EmitNames fmt using (module Def; module OnWalk; not-one; ∧-r; mem-unionˡ; mem-unionʳ; mem-minus; refl-ᵇ)
+open import Once.LinCore.EmitNames fmt using (module Def; module OnWalk; not-one; ∧-r; mem-unionˡ; mem-unionʳ; mem-minus; refl-ᵇ; ≡ᵇ⇒≡′)
 open import Once.LinCore.EmitStop fmt {FS} using (NS; ns-lit; ns-tag; ns-code; ns-heap; HeapNS; module Stopped; module Words)
 open import Data.Maybe.Properties using (just-injective)
 
@@ -198,7 +198,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
   open InFun owner B fb col using (insC; codeC)
   open Def {FlatState} {StoredValue FS} rdC col using (NamesAt)
   open Walk LI Pm using (walk)
-  open OnWalk LI Pm col using (def-live; def-sep; move-sep)
+  open OnWalk LI Pm col using (def-live; def-sep; move-sep; defs-live; defs-sep)
   open Defd LI Pm using (codeD)
   open P ldConst k B col using (FitsC)
   open Stopped ldConst using (Stop)
@@ -296,58 +296,113 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
              → LocState.halted (Mem.loc (proj₂ (stepI i e m))) ≡ false → NS (proj₁ g-dn)
       g-hns  : (∀ n w → e n ≡ just w → NS w) → HeapNS (Mem.loc m) → HeapNS (Mem.loc (proj₂ (stepI i e m)))
 
+  -- ★ (D563) what an instruction defining the names `ds` brings (a sigop's results; one name: `DefFacts`)
+  record DefsFacts (i : VIns ℕ) (ds : List ℕ) (Sp : ℕ → Set) (e : Env) (m : Mem) (fs fs′ : FlatState) : Set where
+    field
+      h-def  : defI i ≡ ds
+      h-step : ∀ {Lin out : List ℕ} → (∀ n w → e n ≡ just w → NS w) → (∀ n → memN n (useI i) ≡ true → memN n Lin ≡ true)
+             → NamesAt e fs Lin
+             → (∀ n → memN n out ≡ true → memN n ds ≡ false → memN n Lin ≡ true)
+             → (∀ n → memN n out ≡ true → memN n ds ≡ false → Sp n → ∀ d → memN d ds ≡ true → col n ≢ col d)
+             → (MemRel B (proj₂ (stepI i e m)) fs′ × NamesAt (proj₁ (stepI i e m)) fs′ out × LocState.halted (floc fs′) ≡ false)
+               ⊎ Stop (proj₂ (stepI i e m)) fs′
+      h-env  : ∀ n → memN n ds ≡ false → proj₁ (stepI i e m) n ≡ e n
+      h-dn   : LocState.halted (Mem.loc (proj₂ (stepI i e m))) ≡ false → ∀ d → memN d ds ≡ true → Σ _ λ w → proj₁ (stepI i e m) d ≡ just w
+      h-ns   : (∀ n w → e n ≡ just w → NS w) → HeapNS (Mem.loc m)
+             → LocState.halted (Mem.loc (proj₂ (stepI i e m))) ≡ false → ∀ d w → memN d ds ≡ true → proj₁ (stepI i e m) d ≡ just w → NS w
+      h-hns  : (∀ n w → e n ≡ just w → NS w) → HeapNS (Mem.loc m) → HeapNS (Mem.loc (proj₂ (stepI i e m)))
+
   -- ★★ THE DEFINING STEP: the VCode step against a flat run of the instruction's code
-  step-core : ∀ (i : VIns ℕ) d {Sp : ℕ → Set} c frm bl e m st fs fs′ → Run (vstate frm bl (i ⨾ c) e m st) fs
-            → (At image (fpc fs) (insC i) → Flat fs fs′ (length (insC i))) → DefFacts i d Sp e m fs fs′
-            → (∀ n → memN n (proj₁ (walk c)) ≡ true → n ≢ d → Sp n → col n ≢ col d) × apart col (proj₂ (walk c)) ≡ true
-            → stepS VP (vstate frm bl (i ⨾ c) e m st) ≡ vstate frm bl c (proj₁ (stepI i e m)) (proj₂ (stepI i e m)) st
-            → Σ ℕ λ M → Σ (FlatSteps image M fs fs′) λ ch
-              → chain-ctrls ch ≡ 0 × Ends (stepS VP (vstate frm bl (i ⨾ c) e m st)) fs′
-  step-core i d c frm bl e m st fs fs′ Rn FL F ds step-eq =
+  steps-core : ∀ (i : VIns ℕ) ds {Sp : ℕ → Set} c frm bl e m st fs fs′ → Run (vstate frm bl (i ⨾ c) e m st) fs
+             → (At image (fpc fs) (insC i) → Flat fs fs′ (length (insC i))) → DefsFacts i ds Sp e m fs fs′
+             → (∀ n → memN n (proj₁ (walk c)) ≡ true → memN n ds ≡ false → Sp n → ∀ d → memN d ds ≡ true → col n ≢ col d)
+               × apart col (proj₂ (walk c)) ≡ true
+             → stepS VP (vstate frm bl (i ⨾ c) e m st) ≡ vstate frm bl c (proj₁ (stepI i e m)) (proj₂ (stepI i e m)) st
+             → Σ ℕ λ M → Σ (FlatSteps image M fs fs′) λ ch
+               → chain-ctrls ch ≡ 0 × Ends (stepS VP (vstate frm bl (i ⨾ c) e m st)) fs′
+  steps-core i ds c frm bl e m st fs fs′ Rn FL F dsep step-eq =
     Flat.e-M Fl , Flat.e-chain Fl , Flat.e-ctrl Fl , subst (λ σ → Ends σ fs′) (sym step-eq) (fin post)
     where
-      open DefFacts F
+      open DefsFacts F
       r = stepI i e m
       rest = proj₁ (codeC ps (Run.lab Rn) c)
       Fl = FL (At-++ˡ image (fpc fs) (insC i) rest (Run.at Rn))
       uses : ∀ n → memN n (useI i) ≡ true → memN n (proj₁ (walk (i ⨾ c))) ≡ true
       uses n mn = mem-unionˡ n (useI i) (minusN (proj₁ (walk c)) (defI i)) mn
       Kept = MemRel B (proj₂ r) fs′ × NamesAt (proj₁ r) fs′ (proj₁ (walk c)) × LocState.halted (floc fs′) ≡ false
-      post = g-step {proj₁ (walk (i ⨾ c))} {proj₁ (walk c)} (Run.ns Rn) uses (Run.names Rn) (def-live i c d g-def) (proj₁ ds)
-      dfn′ : Defined (proj₁ r) (unionN (defI i) (Run.D Rn))
-      dfn′ n mn = byN (n Data.Nat.≟ d)
+      post = h-step {proj₁ (walk (i ⨾ c))} {proj₁ (walk c)} (Run.ns Rn) uses (Run.names Rn) (defs-live i c ds h-def) (proj₁ dsep)
+      dfn′ : LocState.halted (Mem.loc (proj₂ r)) ≡ false → Defined (proj₁ r) (unionN (defI i) (Run.D Rn))
+      dfn′ hv n mn = byM (memN n ds) refl
         where
-          byN : Relation.Nullary.Dec (n ≡ d) → Σ _ λ w → proj₁ r n ≡ just w
-          byN (yes refl) = g-dn
-          byN (no ne)    = inD (mem-union n (defI i) (Run.D Rn) mn)
+          byM : ∀ b → memN n ds ≡ b → Σ _ λ w → proj₁ r n ≡ just w
+          byM true  q = h-dn hv n q
+          byM false q = inD (mem-union n (defI i) (Run.D Rn) mn)
             where
               inD : (memN n (defI i) ≡ true) ⊎ (memN n (Run.D Rn) ≡ true) → Σ _ λ w → proj₁ r n ≡ just w
-              inD (inj₁ q) = ⊥-elim (true≢false (trans (sym (subst (λ ds′ → memN n ds′ ≡ true) g-def q)) (not-one ne)))
-              inD (inj₂ q) = let (w , ew) = Run.dfn Rn n q in w , trans (g-env n ne) ew
+              inD (inj₁ p) = ⊥-elim (true≢false (trans (sym (subst (λ ds′ → memN n ds′ ≡ true) h-def p)) q))
+              inD (inj₂ p) = let (w , ew) = Run.dfn Rn n p in w , trans (h-env n q) ew
       ns′ : LocState.halted (Mem.loc (proj₂ r)) ≡ false → ∀ n w → proj₁ r n ≡ just w → NS w
-      ns′ hv n w en = byN (n Data.Nat.≟ d)
+      ns′ hv n w en = byM (memN n ds) refl
         where
-          byN : Relation.Nullary.Dec (n ≡ d) → NS w
-          byN (yes refl) = subst NS (just-injective (trans (sym (proj₂ g-dn)) en)) (g-ns (Run.ns Rn) (Run.hns Rn) hv)
-          byN (no ne)    = Run.ns Rn n w (trans (sym (g-env n ne)) en)
+          byM : ∀ b → memN n ds ≡ b → NS w
+          byM true  q = h-ns (Run.ns Rn) (Run.hns Rn) hv n w q en
+          byM false q = Run.ns Rn n w (trans (sym (h-env n q)) en)
       run′ : Kept → Run (vstate frm bl c (proj₁ r) (proj₂ r) st) fs′
       run′ post = record
         { rel    = proj₁ post
         ; runs   = proj₂ (proj₂ post)
         ; slots  = trans (Flat.e-slots Fl) (Run.slots Rn)
         ; names  = proj₁ (proj₂ post)
-        ; apartC = proj₂ ds
+        ; apartC = proj₂ dsep
         ; D      = unionN (defI i) (Run.D Rn)
         ; defd   = ∧-r _ (Run.defd Rn)
-        ; dfn    = dfn′
-        ; ns     = ns′ (trans (MemRel.hlt-eq (proj₁ post)) (proj₂ (proj₂ post)))
-        ; hns    = g-hns (Run.ns Rn) (Run.hns Rn)
+        ; dfn    = dfn′ hv
+        ; ns     = ns′ hv
+        ; hns    = h-hns (Run.ns Rn) (Run.hns Rn)
         ; lab    = Run.lab Rn
         ; at     = subst (λ p → At image p rest) (sym (Flat.e-pc Fl (proj₂ (proj₂ post))))
                          (At-++ʳ image (fpc fs) (insC i) rest (Run.at Rn)) }
+        where
+          hv = trans (MemRel.hlt-eq (proj₁ post)) (proj₂ (proj₂ post))
       fin : Kept ⊎ Stop (proj₂ r) fs′ → Ends (vstate frm bl c (proj₁ r) (proj₂ r) st) fs′
       fin (inj₁ p) = inj₁ (run′ p)
       fin (inj₂ q) = inj₂ q
+
+  -- one name: `d ∷ []`
+  one-in : ∀ d → memN d (d ∷ []) ≡ true
+  one-in d = cong (λ b → b Data.Bool.∨ false) (refl-ᵇ d)
+
+  one-is : ∀ {n d} → memN n (d ∷ []) ≡ true → n ≡ d
+  one-is {n} {d} q = ≡ᵇ⇒≡′ (∨f (n Data.Nat.≡ᵇ d) q)
+    where
+      ∨f : ∀ b → b Data.Bool.∨ false ≡ true → b ≡ true
+      ∨f true  _ = refl
+      ∨f false ()
+
+  one-not : ∀ {n d} → memN n (d ∷ []) ≡ false → n ≢ d
+  one-not {n} {d} q refl = true≢false (trans (sym (one-in n)) q)
+
+  defs-one : ∀ {i d Sp e m fs fs′} → DefFacts i d Sp e m fs fs′ → DefsFacts i (d ∷ []) Sp e m fs fs′
+  defs-one {i} {d} {Sp} {e} {m} F = record
+    { h-def  = g-def
+    ; h-step = λ {Lin} {out} nsE us nm live sep → g-step {Lin} {out} nsE us nm (λ n mo ne → live n mo (not-one ne)) (λ n mo ne sp → sep n mo (not-one ne) sp d (one-in d))
+    ; h-env  = λ n q → g-env n (one-not q)
+    ; h-dn   = λ hv d′ q → subst (λ z → Σ _ λ w → proj₁ (stepI i e m) z ≡ just w) (sym (one-is q)) g-dn
+    ; h-ns   = λ nsE H hv d′ w q en → subst NS (just-injective (trans (sym (proj₂ g-dn)) (subst (λ z → proj₁ (stepI i e m) z ≡ just w) (one-is q) en)))
+                                                (g-ns nsE H hv)
+    ; h-hns  = g-hns }
+    where open DefFacts F
+
+  -- ★★ THE ONE-NAME DEFINING STEP
+  step-core : ∀ (i : VIns ℕ) d {Sp : ℕ → Set} c frm bl e m st fs fs′ → Run (vstate frm bl (i ⨾ c) e m st) fs
+            → (At image (fpc fs) (insC i) → Flat fs fs′ (length (insC i))) → DefFacts i d Sp e m fs fs′
+            → (∀ n → memN n (proj₁ (walk c)) ≡ true → n ≢ d → Sp n → col n ≢ col d) × apart col (proj₂ (walk c)) ≡ true
+            → stepS VP (vstate frm bl (i ⨾ c) e m st) ≡ vstate frm bl c (proj₁ (stepI i e m)) (proj₂ (stepI i e m)) st
+            → Σ ℕ λ M → Σ (FlatSteps image M fs fs′) λ ch
+              → chain-ctrls ch ≡ 0 × Ends (stepS VP (vstate frm bl (i ⨾ c) e m st)) fs′
+  step-core i d {Sp} c frm bl e m st fs fs′ Rn FL F ds step-eq =
+    steps-core i (d ∷ []) {Sp} c frm bl e m st fs fs′ Rn FL (defs-one F)
+      ((λ n mn nd sp d′ q → subst (λ z → col n ≢ col z) (sym (one-is q)) (proj₁ ds n mn (one-not nd) sp)) , proj₂ ds) step-eq
 
   -- a definition's separation, with nothing exempt
   def-ds : ∀ (i : VIns ℕ) c d → defI i ≡ d ∷ [] → copyOf i ≡ [] → apart col (proj₂ (walk (i ⨾ c))) ≡ true

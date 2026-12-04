@@ -23,7 +23,7 @@ open import Data.Nat.Properties using (≡ᵇ⇒≡; ≡⇒≡ᵇ)
 open import Data.Bool using (Bool; true; false; not; _∧_; T; if_then_else_)
 open import Data.List using (List; []; _∷_; _++_)
 open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (_×_; _,_; proj₁; proj₂)
+open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Relation.Nullary using (¬_; yes; no; Dec; does)
 import Data.Nat
@@ -249,6 +249,101 @@ apart-one col d (y ∷ ys) n a m ne = go (n ≡ᵇ y) refl
         true≢false ()
     go false e = apart-one col d ys n rest (∨-r (n ≡ᵇ y) m e) ne
 
+-- (D563) what a filter has, what a difference has
+filter-mem : ∀ (p : ℕ → Bool) x xs → memN x (filterᵇ p xs) ≡ true → (memN x xs ≡ true) × (p x ≡ true)
+filter-mem p x []       ()
+filter-mem p x (z ∷ zs) m = go (p z) refl
+  where
+    acc : p z ≡ true → filterᵇ p (z ∷ zs) ≡ z ∷ filterᵇ p zs
+    acc e = Data.List.Properties.filter-accept (λ y → Data.Bool.T? (p y)) (subst T (sym e) tt)
+    rej : p z ≡ false → filterᵇ p (z ∷ zs) ≡ filterᵇ p zs
+    rej e = Data.List.Properties.filter-reject (λ y → Data.Bool.T? (p y)) (λ t → subst T e t)
+    go : ∀ b → p z ≡ b → (memN x (z ∷ zs) ≡ true) × (p x ≡ true)
+    go true  e = byX (x ≡ᵇ z) refl
+      where
+        m′ : (x ≡ᵇ z) ∨ memN x (filterᵇ p zs) ≡ true
+        m′ = subst (λ l → memN x l ≡ true) (acc e) m
+        byX : ∀ c → (x ≡ᵇ z) ≡ c → (memN x (z ∷ zs) ≡ true) × (p x ≡ true)
+        byX true  ex = cong (_∨ memN x zs) ex , trans (cong p (≡ᵇ⇒≡′ ex)) e
+        byX false ex = let r = filter-mem p x zs (∨-r (x ≡ᵇ z) m′ ex) in ∨-l (x ≡ᵇ z) (proj₁ r) , proj₂ r
+    go false e = let r = filter-mem p x zs (subst (λ l → memN x l ≡ true) (rej e) m) in
+                 ∨-l (x ≡ᵇ z) (proj₁ r) , proj₂ r
+
+minus-mem : ∀ x xs ys → memN x (minusN xs ys) ≡ true → (memN x xs ≡ true) × (memN x ys ≡ false)
+minus-mem x xs ys m = let r = filter-mem (λ z → not (memN z ys)) x xs m in proj₁ r , trans (sym (not-not (memN x ys))) (cong not (proj₂ r))
+
+-- (D563) a row of `pairs xs ys`: one name's edges
+pairs-row : ∀ col xs ys x → apart col (pairs xs ys) ≡ true → memN x xs ≡ true
+          → apart col (concatMap (λ y → if x ≡ᵇ y then [] else (x , y) ∷ []) ys) ≡ true
+pairs-row col []       ys x a ()
+pairs-row col (z ∷ xs) ys x a m = go (x ≡ᵇ z) refl
+  where
+    row : ℕ → List (ℕ × ℕ)
+    row w = concatMap (λ y → if w ≡ᵇ y then [] else (w , y) ∷ []) ys
+    go : ∀ b → (x ≡ᵇ z) ≡ b → apart col (row x) ≡ true
+    go true  e = subst (λ w → apart col (row w) ≡ true) (sym (≡ᵇ⇒≡′ e)) (apart-++ˡ col (row z) (pairs xs ys) a)
+    go false e = pairs-row col xs ys x (apart-++ʳ col (row z) (pairs xs ys) a) (∨-r (x ≡ᵇ z) m e)
+
+------------------------------------------------------------------------
+-- ★ (D563) SEVERAL DEFINITIONS IN TURN
+------------------------------------------------------------------------
+
+module Sets {S W : Set} (rdC : S → ℕ → Maybe W) (col : ℕ → ℕ) where
+  open Def rdC col using (NamesAt; setE; def-step; keep-step)
+
+  -- each name's word written at its location, no other colour's touched
+  setsE : (ℕ → Maybe W) → List ℕ → List W → (ℕ → Maybe W)
+  setsE e (n ∷ ns) (w ∷ ws) = setsE (setE e n w) ns ws
+  setsE e []       _        = e
+  setsE e (n ∷ ns) []       = e
+
+  Wr : S → S → ℕ → W → Set
+  Wr s s′ d w = rdC s′ (col d) ≡ just w × (∀ c → c ≢ col d → rdC s′ c ≡ rdC s c)
+
+  Chain : S → List ℕ → List W → S → Set
+  Chain s []       []       s′ = ∀ c → rdC s′ c ≡ rdC s c
+  Chain s (d ∷ ds) (w ∷ ws) s′ = Σ S λ s₁ → Wr s s₁ d w × Chain s₁ ds ws s′
+  Chain s []       (_ ∷ _)  s′ = ⊥
+  Chain s (_ ∷ _)  []       s′ = ⊥
+
+  sets-step : ∀ ds ws {e s s′} {Lin out : List ℕ} → Chain s ds ws s′ → NamesAt e s Lin
+            → (∀ n → memN n out ≡ true → memN n ds ≡ false → memN n Lin ≡ true)
+            → (∀ n → memN n out ≡ true → memN n ds ≡ false → ∀ d → memN d ds ≡ true → col n ≢ col d)
+            → (∀ d d′ → memN d ds ≡ true → memN d′ ds ≡ true → d′ ≢ d → col d′ ≢ col d)
+            → NamesAt (setsE e ds ws) s′ out
+  sets-step []       []       {Lin = Lin} {out} ch nm live sepO sepD = keep-step {Lin = Lin} {out} nm ch (λ n m → live n m refl)
+  sets-step (d ∷ ds) (w ∷ ws) {e} {s} {s′} {Lin} {out} (s₁ , (wr , fr) , ch) nm live sepO sepD =
+    sets-step ds ws {Lin = L₁} {out} ch nm₁ (λ n m nd → mem-minus n out ds m nd) sepO′ (λ x y mx my → sepD x y (tl x mx) (tl y my))
+    where
+      t≢f : true ≡ false → ⊥
+      t≢f ()
+      hd : memN d (d ∷ ds) ≡ true
+      hd = cong (_∨ memN d ds) (refl-ᵇ d)
+      tl : ∀ x → memN x ds ≡ true → memN x (d ∷ ds) ≡ true
+      tl x mx = ∨-l (x ≡ᵇ d) mx
+      -- not in `d ∷ ds`: not `d`, not in `ds`
+      nin : ∀ n → n ≢ d → memN n ds ≡ false → memN n (d ∷ ds) ≡ false
+      nin n ne nd = trans (cong (_∨ memN n ds) (≢⇒≡ᵇ ne)) nd
+      L₁ = minusN out ds
+      nm₁ : NamesAt (setE e d w) s₁ L₁
+      nm₁ = def-step {Lin = Lin} {out = L₁} nm wr fr
+              (λ n m ne → live n (mem-minus-l n m) (nin n ne (mem-minus-r n m)))
+              (λ n m ne → sepO n (mem-minus-l n m) (nin n ne (mem-minus-r n m)) d hd)
+        where
+          mem-minus-l : ∀ n → memN n L₁ ≡ true → memN n out ≡ true
+          mem-minus-l n m = proj₁ (minus-mem n out ds m)
+          mem-minus-r : ∀ n → memN n L₁ ≡ true → memN n ds ≡ false
+          mem-minus-r n m = proj₂ (minus-mem n out ds m)
+      -- a name live after them and not in `ds`: `d` itself (of another colour than the rest), or none of them
+      sepO′ : ∀ n → memN n out ≡ true → memN n ds ≡ false → ∀ x → memN x ds ≡ true → col n ≢ col x
+      sepO′ n m nd x mx = byD (n Data.Nat.≟ d)
+        where
+          byD : Dec (n ≡ d) → col n ≢ col x
+          byD (yes refl) = sepD x d (tl x mx) hd (λ e → t≢f (trans (sym (subst (λ z → memN z ds ≡ true) (sym e) mx)) nd))
+          byD (no ne)    = sepO n m (nin n ne nd) x (tl x mx)
+  sets-step []       (_ ∷ _)  () nm live sepO sepD
+  sets-step (_ ∷ _)  []       () nm live sepO sepD
+
 ------------------------------------------------------------------------
 -- ★★ A ONE-NAME DEFINITION ON THE WALK: what `def-step` asks, from the
 -- walk at `i ⨾ c` and the checker's separation of its edges
@@ -304,5 +399,43 @@ module OnWalk (LI P : ℕ → List ℕ) (col : ℕ → ℕ) where
       sep n m ne ns = apart-one col d (minusN out (s ∷ [])) n
                         (apart-++ˡ col (concatMap (λ y → if d ≡ᵇ y then [] else (d , y) ∷ []) (minusN out (s ∷ []))) [] first)
                         (mem-minus n out (s ∷ []) m (not-one ns)) ne
+      rest : apart col (proj₂ (walk c)) ≡ true
+      rest = apart-++ʳ col E₂ (proj₂ (walk c)) (apart-++ʳ col E₁ (E₂ ++ proj₂ (walk c)) a)
+
+  ----------------------------------------------------------------------
+  -- ★ (D563) MANY NAMES DEFINED AT ONCE (a sigop's results)
+  ----------------------------------------------------------------------
+
+  -- every name live after the definitions (but the defined ones) is live before them
+  defs-live : ∀ (i : VIns ℕ) c ds → defI i ≡ ds → ∀ n → memN n (proj₁ (walk c)) ≡ true → memN n ds ≡ false
+            → memN n (proj₁ (walk (i ⨾ c))) ≡ true
+  defs-live i c ds eq n m nd =
+    subst (λ ds′ → memN n (unionN (useI i) (minusN (proj₁ (walk c)) ds′)) ≡ true) (sym eq)
+          (mem-unionʳ n (useI i) (minusN (proj₁ (walk c)) ds) (mem-minus n (proj₁ (walk c)) ds m nd))
+
+  -- every name live after them (but the defined ones) of another colour than each; the defined ones of
+  -- distinct colours; the rest of the code's edges apart
+  defs-sep : ∀ (i : VIns ℕ) c ds → defI i ≡ ds → copyOf i ≡ [] → apart col (proj₂ (walk (i ⨾ c))) ≡ true
+           → (∀ n → memN n (proj₁ (walk c)) ≡ true → memN n ds ≡ false → ∀ d → memN d ds ≡ true → col n ≢ col d)
+             × (∀ d d′ → memN d ds ≡ true → memN d′ ds ≡ true → d′ ≢ d → col d′ ≢ col d)
+             × apart col (proj₂ (walk c)) ≡ true
+  defs-sep i c ds eq cp a = sepO , sepD , rest
+    where
+      open import Relation.Binary.PropositionalEquality using (subst₂)
+      out = proj₁ (walk c)
+      E₁ = pairs (defI i) (minusN out (copyOf i))
+      E₂ = pairs (defI i) (defI i)
+      first′ : apart col (pairs ds (minusN out [])) ≡ true
+      first′ = subst₂ (λ ds′ cs → apart col (pairs ds′ (minusN out cs)) ≡ true) eq cp (apart-++ˡ col E₁ (E₂ ++ proj₂ (walk c)) a)
+      second′ : apart col (pairs ds ds) ≡ true
+      second′ = subst (λ ds′ → apart col (pairs ds′ ds′) ≡ true) eq
+                      (apart-++ˡ col E₂ (proj₂ (walk c)) (apart-++ʳ col E₁ (E₂ ++ proj₂ (walk c)) a))
+      t≢f : true ≡ false → ⊥
+      t≢f ()
+      sepO : ∀ n → memN n out ≡ true → memN n ds ≡ false → ∀ d → memN d ds ≡ true → col n ≢ col d
+      sepO n m nd d md = apart-one col d (minusN out []) n (pairs-row col ds (minusN out []) d first′ md) (mem-minus n out [] m refl)
+                                   (λ e → t≢f (trans (sym md) (subst (λ z → memN z ds ≡ false) e nd)))
+      sepD : ∀ d d′ → memN d ds ≡ true → memN d′ ds ≡ true → d′ ≢ d → col d′ ≢ col d
+      sepD d d′ md md′ ne = apart-one col d ds d′ (pairs-row col ds ds d second′ md) md′ ne
       rest : apart col (proj₂ (walk c)) ≡ true
       rest = apart-++ʳ col E₂ (proj₂ (walk c)) (apart-++ʳ col E₁ (E₂ ++ proj₂ (walk c)) a)
