@@ -27441,3 +27441,14 @@ buffer need (`callPl`); `step-ret` no longer assumes the caller's buffer — `Sa
 arguments, a jump's arguments, a branch's `0 < B`, a return's caller buffer); `funP` sets `fn = f`. Why on FunP and
 the saved frames, not an existential invariant beside the relation: a return's new P is the chain's, so the place
 must travel with it. Keep-going checked (133 modules; every module importing the changed ones is in the cone).
+
+**D588 (2026-12-04, unattended under keep-going): R3b begun — the checker's soundness.** `LinCore.VCheckSound`: Bool and
+list facts (`all-++`, `all-mem`, `pairs-apart`: two names of `pairs xs ys`, not equal, get apart colours when the pairs
+are apart; `UnionFold`), and `Sound k f col m (ok : checkF k f col m ≡ true)`: the check's five parts, the entry's
+`apE` (its walk's conflicts apart), `pdist` (its parameters' colours distinct), `dfE` (its names defined before use),
+and `cross-call`/`cross-callc` (at a call placed in `f`, every name live across it is coloured `≥ k`: from
+`Walk.cross` over the suffix to `Graph.cross` to the checked colours) — `Callee`'s checker fields and `Cross`.
+For review (next step's design): the proof needs the check for the colouring EMITTED (VEmit's clamped `colOf`), and
+parameters unique (`Uniq`, not checked today); `allocV` falls back unchecked. Plan: a validation `validF` over the
+emitted layout as the obligation (CompCert-style: R5's pipeline refuses a program it fails; the suite passes it),
+`allocV` unchanged. Keep-going checked (62 modules).

@@ -266,3 +266,5 @@ import Once.LinCore.EmitAssemble
 import Once.LinCore.EmitStepSim
 -- Plan 0.159 R4 (g) D586: where the VCode machine is — every state's code inside one function, and every caller's; kept by every step.
 import Once.LinCore.VPlaced
+-- Plan 0.159 R3b D588: the checker's soundness — the entry's conflicts apart, parameters distinct, names defined; Cross at every call.
+import Once.LinCore.VCheckSound

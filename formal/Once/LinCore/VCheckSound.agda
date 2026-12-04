@@ -1,0 +1,221 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+------------------------------------------------------------------------
+-- Plan 0.159 R3b D588: THE CHECKER'S SOUNDNESS, from its Bool to the facts
+-- the emission's proof uses. `checkF k f col m ≡ true` (`VCheck`) gives:
+-- the entry's conflicts apart and its parameters' colours distinct (a callee's
+-- `apE`/`pdist`), its names defined before use (`dfE`), and at every call in
+-- the function the names live across it outside the registers (`Cross`).
+------------------------------------------------------------------------
+
+{-# OPTIONS --guardedness #-}
+
+open import Once.Spec.Numerics using (TargetNum)
+
+module Once.LinCore.VCheckSound (fmt : TargetNum) where
+
+open import Data.Nat using (ℕ; zero; suc; _≡ᵇ_; _<ᵇ_; _≤ᵇ_)
+import Data.Nat.Properties
+open import Data.Bool using (Bool; true; false; not; _∧_; _∨_; if_then_else_; T)
+open import Data.Bool.ListAction using (all)
+open import Data.List using (List; []; _∷_; _++_; foldr; concatMap)
+open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Sum using (inj₁; inj₂)
+open import Data.Unit using (tt)
+open import Data.Empty using (⊥)
+open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; subst)
+open import Once.LinCore.VCode fmt using (VFun; module VFun; VBlock; module VBlock; VCode; _⨾_;
+  vmov; vld; vst; vaddr; valloc; vfree; vlit; vtag; vcode; vop; vnz; vcall; vcallc)
+open import Once.LinCore.VAlloc fmt using (memN; unionN; minusN; Edges; pairs; module Walk; lookupL; paramsOf; livesF;
+  graphOf; module Graph)
+open import Once.LinCore.VCheck fmt using (apart; checkF; definedF; fixB; module Defd)
+open import Once.LinCore.EmitNames fmt using (mem-unionʳ; mem-unionˡ)
+open import Once.LinCore.VPlaced fmt using (Suffix; here; there; BlockIn; bhere; bthere; Pos)
+
+----------------------------------------------------------------------
+-- Bool and list facts
+----------------------------------------------------------------------
+
+∧-l : ∀ {a b} → a ∧ b ≡ true → a ≡ true
+∧-l {true} _ = refl
+
+∧-r : ∀ {a b} → a ∧ b ≡ true → b ≡ true
+∧-r {true} e = e
+
+all-++ : ∀ {A : Set} (p : A → Bool) xs {ys} → all p (xs ++ ys) ≡ true → all p xs ≡ true × all p ys ≡ true
+all-++ p []       e = refl , e
+all-++ p (x ∷ xs) e = pair (∧-l {p x} e) (all-++ p xs (∧-r {p x} e))
+  where
+    pair : ∀ {b c d} → b ≡ true → c ≡ true × d ≡ true → b ∧ c ≡ true × d ≡ true
+    pair refl (refl , q) = refl , q
+
+private
+  eqb : ∀ {a b} → (a ≡ᵇ b) ≡ true → a ≡ b
+  eqb {a} {b} e = Data.Nat.Properties.≡ᵇ⇒≡ a b (subst T (sym e) tt)
+
+-- an element's property, from the list's
+all-mem : ∀ (p : ℕ → Bool) xs n → all p xs ≡ true → memN n xs ≡ true → p n ≡ true
+all-mem p []       n a ()
+all-mem p (x ∷ xs) n a m = go (n ≡ᵇ x) refl m
+  where
+    go : ∀ b → (n ≡ᵇ x) ≡ b → b ∨ memN n xs ≡ true → p n ≡ true
+    go true  e _ = subst (λ z → p z ≡ true) (sym (eqb e)) (∧-l {p x} a)
+    go false e q = all-mem p xs n (∧-r {p x} a) q
+
+private
+  apartE : (ℕ → ℕ) → ℕ × ℕ → Bool
+  apartE col e = not (col (proj₁ e) ≡ᵇ col (proj₂ e))
+
+  pairs-in : ∀ col x ys y → all (apartE col) (concatMap (λ y′ → if x ≡ᵇ y′ then [] else (x , y′) ∷ []) ys) ≡ true
+           → memN y ys ≡ true → (x ≡ᵇ y) ≡ false → apartE col (x , y) ≡ true
+  pairs-in col x []        y a ()
+  pairs-in col x (y′ ∷ ys) y a m xy = go (y ≡ᵇ y′) refl m
+    where
+      h = λ y″ → if x ≡ᵇ y″ then [] else (x , y″) ∷ []
+      sp = all-++ (apartE col) (h y′) a
+      go : ∀ b → (y ≡ᵇ y′) ≡ b → b ∨ memN y ys ≡ true → apartE col (x , y) ≡ true
+      go true  e _ = here′ (subst (λ z → all (apartE col) (if x ≡ᵇ z then [] else (x , z) ∷ []) ≡ true) (sym (eqb e)) (proj₁ sp))
+        where
+          here′ : all (apartE col) (if x ≡ᵇ y then [] else (x , y) ∷ []) ≡ true → apartE col (x , y) ≡ true
+          here′ q = ∧-l {apartE col (x , y)} (subst (λ b → all (apartE col) (if b then [] else (x , y) ∷ []) ≡ true) xy q)
+      go false e q = pairs-in col x ys y (proj₂ sp) q xy
+
+-- ★ two names of the lists, not equal: apart colours, when the pairs are
+pairs-apart : ∀ col xs ys x y → apart col (pairs xs ys) ≡ true → memN x xs ≡ true → memN y ys ≡ true → (x ≡ᵇ y) ≡ false
+            → col x ≢ col y
+pairs-apart col xs ys x y a mx my xy cq = absurd (pairs-go xs a mx)
+  where
+    tT : ∀ {b} → T b → b ≡ true
+    tT {true} _ = refl
+    bad : false ≡ true → ⊥
+    bad ()
+    absurd : apartE col (x , y) ≡ true → ⊥
+    absurd q = bad (subst (λ b → not b ≡ true) (tT (Data.Nat.Properties.≡⇒≡ᵇ (col x) (col y) cq)) q)
+    inner = λ x′ → concatMap (λ y′ → if x′ ≡ᵇ y′ then [] else (x′ , y′) ∷ []) ys
+    pairs-go : ∀ xs′ → all (apartE col) (concatMap inner xs′) ≡ true → memN x xs′ ≡ true → apartE col (x , y) ≡ true
+    pairs-go []        a′ ()
+    pairs-go (x′ ∷ xs′) a′ m = go (x ≡ᵇ x′) refl m
+      where
+        sp = all-++ (apartE col) (inner x′) a′
+        go : ∀ b → (x ≡ᵇ x′) ≡ b → b ∨ memN x xs′ ≡ true → apartE col (x , y) ≡ true
+        go true  e _ = pairs-in col x ys y (subst (λ z → all (apartE col) (inner z) ≡ true) (sym (eqb e)) (proj₁ sp)) my xy
+        go false e q = pairs-go xs′ (proj₂ sp) q
+
+-- a name not another: their test false
+neb : ∀ {a b} → a ≢ b → (a ≡ᵇ b) ≡ false
+neb {a} {b} ne = go (a ≡ᵇ b) refl
+  where
+    go : ∀ x → (a ≡ᵇ b) ≡ x → (a ≡ᵇ b) ≡ false
+    go true  e = Data.Empty.⊥-elim (ne (eqb e))
+      where import Data.Empty
+    go false e = e
+
+-- at least `k`: not below it
+ge-not-lt : ∀ a b → (a ≤ᵇ b) ≡ true → (b <ᵇ a) ≡ false
+ge-not-lt a b e = go (b <ᵇ a) refl
+  where
+    go : ∀ x → (b <ᵇ a) ≡ x → (b <ᵇ a) ≡ false
+    go true  q = Data.Empty.⊥-elim (Data.Nat.Properties.≤⇒≯ (Data.Nat.Properties.≤ᵇ⇒≤ a b (subst T (sym e) tt))
+                                                            (Data.Nat.Properties.<ᵇ⇒< b a (subst T (sym q) tt)))
+      where import Data.Empty
+    go false q = q
+
+-- a fold of unions over the blocks: its start's names, and each block's
+module UnionFold (X : VBlock ℕ → List ℕ) where
+  U : List ℕ → List (VBlock ℕ) → List ℕ
+  U acc bs = foldr (λ b a → unionN (X b) a) acc bs
+
+  u-base : ∀ n acc bs → memN n acc ≡ true → memN n (U acc bs) ≡ true
+  u-base n acc []       m = m
+  u-base n acc (b ∷ bs) m = mem-unionʳ n (X b) (U acc bs) (u-base n acc bs m)
+
+  u-elem : ∀ n acc {b} bs → BlockIn b bs → memN n (X b) ≡ true → memN n (U acc bs) ≡ true
+  u-elem n acc {b} (b ∷ bs) bhere       m = mem-unionˡ n (X b) (U acc bs) m
+  u-elem n acc (b′ ∷ bs)    (bthere bi) m = mem-unionʳ n (X b′) (U acc bs) (u-elem n acc bs bi m)
+
+----------------------------------------------------------------------
+-- ★★ THE CHECK'S CONSEQUENCES, for one function
+----------------------------------------------------------------------
+
+module Sound (k : ℕ) (f : VFun ℕ) (col : ℕ → ℕ) (m : ℕ) (ok : checkF k f col m ≡ true) where
+  private
+    bs = VFun.blocks f
+    ps = VFun.params f
+  LI : ℕ → List ℕ
+  LI = lookupL (livesF f)
+  Pm : ℕ → List ℕ
+  Pm = paramsOf bs
+  open Walk LI Pm using (walk; cross)
+
+  -- the check's parts
+  private
+    A₁ = fixB LI Pm 0 bs
+    A₂ = apart col (Graph.confl (graphOf f))
+    A₃ = all (λ n → k ≤ᵇ col n) (Graph.cross (graphOf f))
+    A₄ = all (λ n → col n <ᵇ m) (Graph.names (graphOf f))
+
+  fix-ok : A₁ ≡ true
+  fix-ok = ∧-l {A₁} ok
+  apart-ok : A₂ ≡ true
+  apart-ok = ∧-l {A₂} (∧-r {A₁} ok)
+  cross-ok : A₃ ≡ true
+  cross-ok = ∧-l {A₃} (∧-r {A₂} (∧-r {A₁} ok))
+  names-ok : A₄ ≡ true
+  names-ok = ∧-l {A₄} (∧-r {A₃} (∧-r {A₂} (∧-r {A₁} ok)))
+  def-ok : definedF f ≡ true
+  def-ok = ∧-r {A₄} (∧-r {A₃} (∧-r {A₂} (∧-r {A₁} ok)))
+
+  private
+    ap = λ (e : ℕ × ℕ) → not (col (proj₁ e) ≡ᵇ col (proj₂ e))
+    wE = walk (VFun.entry f)
+    c₁ = all-++ ap (pairs ps (proj₁ wE)) apart-ok
+    c₂ = all-++ ap (pairs ps ps) (proj₂ c₁)
+    c₃ = all-++ ap (proj₂ wE) (proj₂ c₂)
+
+  -- ★ the entry's: its conflicts apart, its parameters' colours distinct, its names defined before use
+  apE : apart col (proj₂ (walk (VFun.entry f))) ≡ true
+  apE = proj₁ c₃
+
+  pdist : ∀ d d′ → memN d ps ≡ true → memN d′ ps ≡ true → d′ ≢ d → col d′ ≢ col d
+  pdist d d′ md md′ ne = pairs-apart col ps ps d′ d (proj₁ c₂) md′ md (neb ne)
+
+  dfE : Defd.codeD LI Pm ps (VFun.entry f) ≡ true
+  dfE = ∧-l def-ok
+
+  -- ★ a call in the function: the names live across it in slots
+  private
+    open UnionFold (λ b → cross (VBlock.body b)) using (U; u-base; u-elem)
+
+    cross-tail : ∀ n i c → memN n (cross c) ≡ true → memN n (cross (i ⨾ c)) ≡ true
+    cross-tail n (vcall g as rs) c q        = mem-unionʳ n (minusN (proj₁ (walk c)) rs) (cross c) q
+    cross-tail n (vcallc x w as rs) c q     = mem-unionʳ n (minusN (proj₁ (walk c)) rs) (cross c) q
+    cross-tail n (vmov d s) c q             = mem-unionʳ n [] (cross c) q
+    cross-tail n (vld d p j) c q            = mem-unionʳ n [] (cross c) q
+    cross-tail n (vst p j s) c q            = mem-unionʳ n [] (cross c) q
+    cross-tail n (vaddr d p j) c q          = mem-unionʳ n [] (cross c) q
+    cross-tail n (valloc d j) c q           = mem-unionʳ n [] (cross c) q
+    cross-tail n (vfree p j) c q            = mem-unionʳ n [] (cross c) q
+    cross-tail n (vlit d v) c q             = mem-unionʳ n [] (cross c) q
+    cross-tail n (vtag d t) c q             = mem-unionʳ n [] (cross c) q
+    cross-tail n (vcode d ℓ) c q            = mem-unionʳ n [] (cross c) q
+    cross-tail n (vop s′ as rs) c q         = mem-unionʳ n [] (cross c) q
+    cross-tail n (vnz d s) c q              = mem-unionʳ n [] (cross c) q
+
+    cross-suffix : ∀ {c c₀} n → Suffix c c₀ → memN n (cross c) ≡ true → memN n (cross c₀) ≡ true
+    cross-suffix n here             q = q
+    cross-suffix n (there {i} {c} s) q = cross-suffix n s (cross-tail n i c q)
+
+    in-graph : ∀ {c} n → Pos f c → memN n (cross c) ≡ true → memN n (Graph.cross (graphOf f)) ≡ true
+    in-graph n (inj₁ s)            q = u-base n (cross (VFun.entry f)) bs (cross-suffix n s q)
+    in-graph n (inj₂ (b , bi , s)) q = u-elem n (cross (VFun.entry f)) bs bi (cross-suffix n s q)
+
+    slot : ∀ n → memN n (Graph.cross (graphOf f)) ≡ true → (col n <ᵇ k) ≡ false
+    slot n q = ge-not-lt k (col n) (all-mem (λ x → k ≤ᵇ col x) (Graph.cross (graphOf f)) n cross-ok q)
+
+  cross-call : ∀ {fn as rs c} → Pos f (vcall fn as rs ⨾ c)
+             → ∀ n → memN n (minusN (proj₁ (walk c)) rs) ≡ true → (col n <ᵇ k) ≡ false
+  cross-call {fn} {as} {rs} {c} p n q = slot n (in-graph n p (mem-unionˡ n (minusN (proj₁ (walk c)) rs) (cross c) q))
+
+  cross-callc : ∀ {x w as rs c} → Pos f (vcallc x w as rs ⨾ c)
+              → ∀ n → memN n (minusN (proj₁ (walk c)) rs) ≡ true → (col n <ᵇ k) ≡ false
+  cross-callc {x} {w} {as} {rs} {c} p n q = slot n (in-graph n p (mem-unionˡ n (minusN (proj₁ (walk c)) rs) (cross c) q))
