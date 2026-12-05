@@ -27708,3 +27708,14 @@ over. First row, list-map: hand code below C's best shape (owned 0.68 M vs 0.97 
 cycles; borrowed 1.04 M vs 1.35 M, 0.77 M vs 1.00 M); Once today 25–35x. Once's owned map allocates and frees a
 fresh cell per element (no in-place reuse) plus ~3 step closures per element in the build loop. The in-place check
 per row: a linear cata whose output layer fits the consumed cell must do 0 alloc, 0 free, 0 copy.
+
+**D621 (2026-12-05, the user): cell layout — payloads inline, pointers only where the size is not fixed.** A μ
+type's cell holds its layer's fixed-size part inline, nested products flattened (`List (Int × Int)`: `[a | b |
+next]`). A pointer appears only at recursive positions (`Id`), at values of another μ type inside the payload,
+and at closures. A μ type with one payload-free constructor has it as the null pointer (no tag word, no nil
+cell; bench/cata/hand item 8). Not a box per payload: one allocation per element, not two, and no extra dependent
+load. Where the payload lives does not force copies: the algebra and callees get an interior pointer into the
+cell, the cell's free is delayed until its payload is used (linearity: it is dead after the layer), and in-place
+reuse leaves the payload where it is. Words are copied only when a payload must move to a different cell
+unchanged (a growing layer, a borrowed input's copy); no size threshold for boxing. Part of the single compiler
+change of D620.
