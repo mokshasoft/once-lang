@@ -173,8 +173,12 @@ freeC:
 # across chunks besides r's add). The list spliced away at the end.
 .if K == 4
 .set PK, 923521                    # 31^4
-.else
+.elseif K == 8
 .set PK, 852891037441              # 31^8
+.elseif K == 16
+.set PK, -5784055477194596863      # 31^16 mod 2^64 (as a signed 64-bit word)
+.else
+.set PK, 3671467063254694913       # 31^32 mod 2^64
 .endif
 chk:
     xorl %eax, %eax
@@ -251,6 +255,38 @@ chk:
     SPLICEC %rcx, %rdx
 4:  ret
 .endif
+
+# a destination-passing chunk writer: %r13 the hole (where the next chunk's address goes),
+# %r8 the chunk being filled (0: none yet), %r9 its count. Chunks filled front to back.
+.macro WOPEN
+    subq $8, %rsp
+    movq %rsp, %r13
+    xorl %r8d, %r8d
+    xorl %r9d, %r9d
+.endm
+.macro WPUT v
+    testq %r8, %r8
+    jz 93f
+    cmpq $K, %r9
+    jne 94f
+    movl $0, 8(%r8)
+    movl $K, 12(%r8)
+93: ALLOCC %r8
+    movq %r8, (%r13)
+    movq %r8, %r13
+    xorl %r9d, %r9d
+94: movq \v, 16(%r8,%r9,8)
+    incq %r9
+.endm
+# closes the writer; the list's head popped into %rdi
+.macro WCLOSE
+    testq %r8, %r8
+    jz 95f
+    movl $0, 8(%r8)
+    movl %r9d, 12(%r8)
+95: movq $0, (%r13)
+    popq %rdi
+.endm
 
 # the borrowed tail: %rax the row's result, %rbx the input; + 1000 * sumL input
 .macro BTAIL

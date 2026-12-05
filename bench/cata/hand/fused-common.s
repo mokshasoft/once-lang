@@ -19,6 +19,16 @@
     subq %rdx, \x
 .endm
 
+# the affine checksum, forward: %rax += v * %rcx (the power), %rcx *= 31 (shl/sub; clobbers %r8)
+.macro AFF v
+    movq \v, %r8
+    imulq %rcx, %r8
+    addq %r8, %rax
+    movq %rcx, %r8
+    shlq $5, %rcx
+    subq %r8, %rcx
+.endm
+
 # the borrowed tail: %rax += 1000 * (1 + .. + N), the sum taken by a loop like the list's
 .macro BTAIL
     movq %rax, %rbp

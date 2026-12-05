@@ -173,13 +173,40 @@ With D621 and the affine chk alone: map 120k / 342k, filter 110k / 208k, expand 
 17. **Fusion** (`list-*.fused.s`): where the `ana` producer meets the cata, there is no list at all.
     It is the lower bound, and a transformation, not a layout; real programs often keep the list.
 
-**The best so far, per row:** chunked K=8 for every list row, with the affine fold where the algebra
-is affine. map owned is then within 7% of fusion. What remains above fusion is the walk itself
-(sum, filter) or an arithmetic chain (foldl, general).
+**All list rows, with the affine fold where it applies** (the row alone, ticks, owned / borrowed;
+results-2026-12-05-variants.txt):
+
+| row | D621 | chunked K=8 | chunked K=16 | fused |
+|---|---|---|---|---|
+| drop | 59.3k / 59.6k | 22.3k / 28.0k | 15.6k / 17.5k | 0 / 12.5k |
+| sum | 59.1k / 117k | 28.1k / 51.8k | 17.3k / 34.7k | 12.9k / 25.8k |
+| foldl | 192k / 251k | 199k / 224k | 199k / 214k | 192k / 212k |
+| map | 121k / 362k | 56.6k / 184k | 40.7k / 160k | 32.5k / 58.0k |
+| mapw | 520k / 595k | 318k / 337k | 286k / 298k | 35.5k / 47.7k |
+| filter | 110k / 228k | 84.2k / 145k | 68.9k / 131k | 13.3k / 26.5k |
+| expand | 453k / 655k | 249k / 383k | 231k / 376k | 60.8k / 74.1k |
+| rev | 127k / 355k | 51.5k / 226k | 41.0k / 215k | 30.9k / 44.3k |
+| general | 274k / 332k | 223k / 253k | 216k / 237k | 198k / 212k |
+| scan | 209k / 471k | 83.9k / 241k | 63.7k / 215k | 68.4k / 92.7k |
+
+K=16 beats K=8 in every row but foldl, where the arithmetic chain is the bound. K=32 reaches the fused
+bound on sum (13.1k) but loses on map borrowed (188k) and filter owned (93.7k), so K=16 is the sweet
+spot here. Owned rows that keep their cells (map, rev, scan) come within 1.0–1.3x of fusion. The
+rest of the gap is allocation (borrowed rows, expand, mapw) or the cells' walk.
+
+*Memory:* K=16 costs 9 bytes per element in a full list, but a short list pays the whole chunk
+(144 bytes for one element). For an embedded target that argues for chunks that grow (a small head
+chunk, doubling), which is still to measure.
+
+*Trees, AFFINE* (`tree-common.s`): `chkT`'s algebra `a·3 + v + b·7` is linear in both children, so
+`chkT = Σ vₙ · 3^(left steps) · 7^(right steps)`, a pre-order worklist of (node, weight). It ties
+with the leaf-skipping recursion (map 143k vs 139k), which was already as fast. tree-flatten gains
+10% from its list consumer's forward fold (366k vs 409k).
 
 ## Next
 
 Every row has its ideal code in D621's layout; the list variants show that chunks + the affine fold
-beat it. Still to try before choosing the representation: chunked versions of the remaining list
-rows (expand, rev, scan, mapw) and SIMD over full chunks (x86-64-v3); then one representation that
+beat it. Still to try before choosing the representation: growing chunks (memory for short lists), SIMD
+over full chunks (x86-64-v3), and a tree variant with more data per cell (a node whose children
+are both leaves as a 1-word cell behind a tagged pointer); then one representation that
 works with the ABI and everything else (the user, 2026-12-05), and the compiler change once.

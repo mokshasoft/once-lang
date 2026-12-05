@@ -276,13 +276,69 @@ chkT:
     ret
 
 # chkT at the root (the tree may be a leaf)
+.ifdef AFFINE
+# AFFINE: a*3 + v + b*7 is linear in both children's results, so chkT is the sum over the nodes
+# of v * 3^(left steps) * 7^(right steps) on the path to it: a pre-order worklist of (node,
+# weight), no pending results, each node freed as it is visited.
+chkR:
+    xorl %eax, %eax
+    testq %rdi, %rdi
+    jz 4f
+    movq %rsp, %r8
+    movl $1, %ecx                # the weight
+1:  movq 8(%rdi), %rdx
+    imulq %rcx, %rdx
+    addq %rdx, %rax
+    movq 16(%rdi), %rsi
+    testq %rsi, %rsi
+    jz 2f
+    leaq (,%rcx,8), %rdx
+    subq %rcx, %rdx              # w * 7
+    pushq %rdx
+    pushq %rsi
+    SCHK
+2:  movq (%rdi), %rdx
+    FREE3 %rdi
+    movq %rdx, %rdi
+    leaq (%rcx,%rcx,2), %rcx     # w * 3
+    testq %rdi, %rdi
+    jnz 1b
+3:  cmpq %r8, %rsp
+    je 4f
+    popq %rdi
+    popq %rcx
+    jmp 1b
+4:  ret
+.else
 chkR:
     xorl %eax, %eax
     testq %rdi, %rdi
     jz 1f
     jmp chkT
 1:  ret
+.endif
 
+.ifdef AFFINE
+# flatten's output: chkL over a 2-word list (null nil), owned, AFFINE: the forward sum of
+# v_i * 31^(i-1), each cell freed as it is read; no backward pass
+chkL:
+    xorl %eax, %eax
+    testq %rdi, %rdi
+    jz 2f
+    movl $1, %ecx
+1:  movq (%rdi), %rdx
+    imulq %rcx, %rdx
+    addq %rdx, %rax
+    movq %rcx, %rdx
+    shlq $5, %rcx
+    subq %rdx, %rcx
+    movq 8(%rdi), %rsi
+    FREE2 %rdi
+    movq %rsi, %rdi
+    testq %rdi, %rdi
+    jnz 1b
+2:  ret
+.else
 # flatten's output: chkL over a 2-word list (null nil), owned — links reversed, then fold + free
 chkL:
     xorl %esi, %esi
@@ -305,3 +361,4 @@ chkL:
     testq %rsi, %rsi
     jnz 3b
 4:  ret
+.endif
