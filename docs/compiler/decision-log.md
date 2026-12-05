@@ -27696,3 +27696,15 @@ which B1.7 step 4 removes.
 equation, so no reduction of `renP` is needed), the value and freshness by `VPrimRen.ren-vals` (a move, a drop, or one
 with temporaries woven in; a prim with code refutes the equation, a non-prim its `PrimIn`), the counter unchanged.
 `code`: `step-prim-code` (next), by `lowP`'s instructions.
+
+**D620 (2026-12-05, the user): plan 0.159 codegen first.** The ideal code of every cata row (`bench/cata/`, each
+flavour × owned/borrowed, list and tree) is written by hand in x86_64 first (`bench/cata/hand/`), measured against
+Once and C, and annotated with its transformations and the semantic fact each rests on; designed from principles,
+not from today's runtime (a faster form needing a compiler change is measured as a variant and weighed). The
+compiler changes only once every row has its ideal code, for the whole set of shapes; then we decide what to prove.
+R2b is paused at faadc58ad: proving the current lowering step by step would be redone after each speed change.
+Its lowering-independent parts (the VStepSim contract and joint, names holding words, freshness, loads) carry
+over. First row, list-map: hand code below C's best shape (owned 0.68 M vs 0.97 M instructions, 0.51 M vs 0.79 M
+cycles; borrowed 1.04 M vs 1.35 M, 0.77 M vs 1.00 M); Once today 25–35x. Once's owned map allocates and frees a
+fresh cell per element (no in-place reuse) plus ~3 step closures per element in the build loop. The in-place check
+per row: a linear cata whose output layer fits the consumed cell must do 0 alloc, 0 free, 0 copy.
