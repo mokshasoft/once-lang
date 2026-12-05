@@ -138,8 +138,48 @@ shape × functor × ownership:
 - the null-nil layout; inlined size-class alloc/free with free-list heads in registers;
 - bottom-tested loops, with loop state in registers.
 
+## Variants: chunked lists, the affine consumer, fusion (results-2026-12-05-variants.txt)
+
+Can a different representation beat D621's one element per cell? `run.sh` measures a variant with
+`V=<suffix>` (the hand file `<row><suffix>.s`) and `ASX=<assembler flags>`. The row alone, TSC
+ticks at N = 20000, owned / borrowed:
+
+| row | D621 | chunked K=4 | chunked K=8 | K=8 + affine chk | fused (no list) |
+|---|---|---|---|---|---|
+| sum | 59.6k / 117k | 34.2k / 64.1k | **29.9k / 54.5k** | — | 13.3k / 26.6k |
+| foldl | 192k / 250k | 198k / 222k | 205k / 224k | — | 192k / 212k |
+| map | 189k / 425k | 115k / 288k | 115k / 258k | **58.7k / 204k** | 54.7k / 64.2k |
+| filter | 150k / 228k | 109k / 202k | 113k / 156k | **87.1k / 154k** | 17.7k / 42.8k |
+| general | 266k / 335k | 265k / 307k | **222k / 244k** | — | 192k / 212k |
+
+With D621 and the affine chk alone: map 120k / 342k, filter 110k / 208k, expand 458k / 625k
+(from 640k / 763k), rev 127k / 350k (from 198k / 421k), scan 198k / 459k (from 268k / 518k).
+
+15. **Chunked lists** (`chunk-common.s`, `list-*.chunk.s`): a cell holds up to K elements,
+    `[next | s | e | v0 .. v(K-1)]`, the live ones `v[s..e)`; nil null; cons fills the head chunk
+    backward while it has room (the head is owned); the chunk's link is the free link (splice).
+    *Gain:* one dependent load per K elements (sum 2x, map 1.6x at K=8), the full-chunk body
+    unrolled, and 10 bytes per element instead of 16 (K=8, the list full). *Cost:* partial chunks
+    (filter compacts in place: the write position never passes the read one; a borrowed copy keeps
+    the occupancy), a cons copies nothing but needs the head's room check, and the cata code has an
+    inner loop per chunk. *Fact:* linearity (the head chunk is written in place). A chain bound by
+    arithmetic (foldl's `% 1009`) gains nothing: even fused it costs the same.
+16. **An affine algebra is folded forward** (`AFFINE`): `r ↦ r*31 + v` from the end equals the
+    forward sum of `vᵢ·31^(i-1)` (ring arithmetic, wrapping), so no backward pass, no link reversal,
+    one walk. In a chunk, `t = Σ v_j·31^(j-s)` by Horner (independent per chunk) and
+    `r += p·t, p *= 31^K`. *Fact:* the algebra is `r ↦ a·r + b(layer)` with `a` constant: affine
+    maps compose (an associative monoid), so the fold can be reassociated. Recognisable in the
+    algebra's body (the recursive result occurs once, times a constant, plus a term free of it).
+17. **Fusion** (`list-*.fused.s`): where the `ana` producer meets the cata, there is no list at all.
+    It is the lower bound, and a transformation, not a layout; real programs often keep the list.
+
+**The best so far, per row:** chunked K=8 for every list row, with the affine fold where the algebra
+is affine. map owned is then within 7% of fusion. What remains above fusion is the walk itself
+(sum, filter) or an arithmetic chain (foldl, general).
+
 ## Next
 
-Every row has its ideal code. Next, per D620: decide the compiler change, once for all these
-shapes (the shape selection, the null-nil layout, the size-class allocator with the free link at
-the link offset). Then decide what to prove, and how R2b resumes against the new lowering.
+Every row has its ideal code in D621's layout; the list variants show that chunks + the affine fold
+beat it. Still to try before choosing the representation: chunked versions of the remaining list
+rows (expand, rev, scan, mapw) and SIMD over full chunks (x86-64-v3); then one representation that
+works with the ABI and everything else (the user, 2026-12-05), and the compiler change once.

@@ -163,6 +163,29 @@ freeL:
     SPLICE2 %rcx, %rsi
 2:  ret
 
+.ifdef AFFINE
+# chkL, owned, AFFINE: the algebra r -> r*31 + v is affine in r, so the fold from the end is the
+# forward sum of v_i * 31^(i-1): one walk with a running power, no backward pass; the list,
+# untouched, spliced away at the end. The power's chain: shl + sub (2 cycles), not imul.
+chk:
+    xorl %eax, %eax
+    testq %rdi, %rdi
+    jz 2f
+    movl $1, %ecx                # the power
+    movq %rdi, %r8
+1:  movq (%rdi), %rdx
+    imulq %rcx, %rdx
+    addq %rdx, %rax
+    movq %rcx, %rdx
+    shlq $5, %rcx
+    subq %rdx, %rcx
+    movq %rdi, %rsi
+    movq 8(%rdi), %rdi
+    testq %rdi, %rdi
+    jnz 1b
+    SPLICE2 %r8, %rsi
+2:  ret
+.else
 # chkL, owned: r = r*31 + v from the end — links reversed going down, folded coming back, the
 # reversed chain spliced whole
 chk:
@@ -187,3 +210,4 @@ chk:
     jnz 3b
     SPLICE2 %rcx, %rdx
 4:  ret
+.endif
