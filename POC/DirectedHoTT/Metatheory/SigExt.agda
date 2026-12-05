@@ -21,9 +21,11 @@
 ------------------------------------------------------------------------
 
 {-# OPTIONS --safe #-}
-open import DirectedHoTT.Prelude using ( _≡_; subst; sym )
+open import DirectedHoTT.Prelude using ( _≡_; subst; sym; trans; cong )
 open import Agda.Builtin.Nat using () renaming ( Nat to ℕ )
-open import DirectedHoTT.Spec.Syntax using ( Defs; _<ˢ_; ref; εwkTm; εwkTy )
+open import DirectedHoTT.Spec.Syntax using ( Defs; _<ˢ_; ref; εwkTm; εwkTy; KBSig; Srt )
+open import DirectedHoTT.Spec.Bind using ( Tm )
+open import DirectedHoTT.Spec.Rules using ( RIx; rules; module JMap )
 module DirectedHoTT.Metatheory.SigExt (𝒮 𝒮' : Defs)
   (inc   : ∀ {d} → d <ˢ Defs.size 𝒮 → d <ˢ Defs.size 𝒮')
   (body≡ : ∀ {d} → d <ˢ Defs.size 𝒮 → Defs.body 𝒮 d ≡ Defs.body 𝒮' d) where
@@ -186,69 +188,29 @@ ext≅ᵀ A.crflᵀ = B.crflᵀ
 ext≅ᵀ (A.csymᵀ x0) = B.csymᵀ (ext≅ᵀ x0)
 ext≅ᵀ (A.ctrnᵀ x0 x1) = B.ctrnᵀ (ext≅ᵀ x0) (ext≅ᵀ x1)
 
--- ★ derivations at bound n, whose references also agree on their types
+-- conversion at either sort
+ext≅ᴷ : ∀ {s Γ} {a b : Tm KBSig s Γ} → A._≅ᴷ_ a b → B._≅ᴷ_ a b
+ext≅ᴷ {Srt.ty} = ext≅ᵀ
+ext≅ᴷ {Srt.tm} = ext≅
+
+-- ★ derivations at bound n, whose references also agree on their types:
+--   ONE traversal (`Spec/Rule`'s `JMap`); only conversion and `ref` change.
 module Typed (n : ℕ)
   (type≡ : ∀ {d} → d <ˢ n → Defs.type 𝒮 d ≡ Defs.type 𝒮' d) where
   import DirectedHoTT.Spec.Typing 𝒮 n as TA
   import DirectedHoTT.Spec.Typing 𝒮' n as TB
 
-  mutual
-    ext⊢    : ∀ {Γ t T} → TA._⊢_∷_ Γ t T → TB._⊢_∷_ Γ t T
-    ext⊢ty  : ∀ {Γ T} → TA._⊢ty_ Γ T → TB._⊢ty_ Γ T
-    ext⊢ctx : ∀ {Γ} → TA.⊢ctx_ Γ → TB.⊢ctx_ Γ
-    ext⊢ (TA.⊢varᵛ x0) = TB.⊢var x0
-    ext⊢ (TA.⊢lamᵛ x0 x1) = TB.⊢lam (ext⊢ty x0) (ext⊢ x1)
-    ext⊢ (TA.⊢appᵛ x0 x1) = TB.⊢app (ext⊢ x0) (ext⊢ x1)
-    ext⊢ (TA.⊢pairᵛ x0 x1 x2) = TB.⊢pair (ext⊢ty x0) (ext⊢ x1) (ext⊢ x2)
-    ext⊢ (TA.⊢absurdᵛ x0 x1) = TB.⊢absurd (ext⊢ x0) (ext⊢ x1)
-    ext⊢ (TA.⊢ordtrᵛ x0 x1 x2 x3 x4) = TB.⊢ordtr (ext⊢ x0) (ext⊢ x1) (ext⊢ x2) (ext⊢ x3) (ext⊢ x4)
-    ext⊢ (TA.⊢fstᵛ x0) = TB.⊢fst (ext⊢ x0)
-    ext⊢ (TA.⊢sndᵛ x0) = TB.⊢snd (ext⊢ x0)
-    ext⊢ TA.⊢⌜base⌝ᵛ = TB.⊢⌜base⌝
-    ext⊢ (TA.⊢⌜Π⌝ᵛ x0 x1) = TB.⊢⌜Π⌝ (ext⊢ x0) (ext⊢ x1)
-    ext⊢ (TA.⊢⌜Σ⌝ᵛ x0 x1) = TB.⊢⌜Σ⌝ (ext⊢ x0) (ext⊢ x1)
-    ext⊢ (TA.⊢⌜Hom⌝ᵛ x0 x1 x2) = TB.⊢⌜Hom⌝ (ext⊢ x0) (ext⊢ x1) (ext⊢ x2)
-    ext⊢ (TA.⊢hreflᵛ x0 x1) = TB.⊢hrefl (ext⊢ x0) (ext⊢ x1)
-    ext⊢ (TA.⊢trUᵛ x0 x1 x2 x3) = TB.⊢trU (ext⊢ x0) (ext⊢ x1) (ext⊢ x2) (ext⊢ x3)
-    ext⊢ (TA.⊢trᵛ x0 x1 x2 x3 x4 x5 x6 x7 x8 x9) = TB.⊢tr (ext⊢ x0) (ext⊢ x1) (ext⊢ x2) x3 x4 x5 (ext⊢ x6) (ext⊢ x7) (ext⊢ x8) (ext⊢ x9)
-    ext⊢ (TA.⊢apᵛ x0 x1 x2 x3 x4 x5 x6) = TB.⊢ap (ext⊢ x0) x1 (ext⊢ x2) (ext⊢ x3) (ext⊢ x4) (ext⊢ x5) (ext⊢ x6)
-    ext⊢ (TA.⊢⌜Id⌝ᵛ x0 x1 x2) = TB.⊢⌜Id⌝ (ext⊢ x0) (ext⊢ x1) (ext⊢ x2)
-    ext⊢ TA.⊢⌜Nat⌝ᵛ = TB.⊢⌜Nat⌝
-    ext⊢ (TA.⊢⌜IMu⌝ᵛ x0 x1 x2) = TB.⊢⌜IMu⌝ (ext⊢ x0) (ext⊢ x1) (ext⊢ x2)
-    ext⊢ (TA.⊢⌜Fin⌝ᵛ x0) = TB.⊢⌜Fin⌝ (ext⊢ x0)
-    ext⊢ TA.⊢⌜Unit⌝ᵛ = TB.⊢⌜Unit⌝
-    ext⊢ (TA.⊢idreflᵛ x0 x1) = TB.⊢idrefl (ext⊢ x0) (ext⊢ x1)
-    ext⊢ (TA.⊢jsubᵛ x0 x1 x2 x3 x4) = TB.⊢jsub (ext⊢ x0) (ext⊢ x1) (ext⊢ x2) (ext⊢ x3) (ext⊢ x4)
-    ext⊢ TA.⊢unitᵛ = TB.⊢unit
-    ext⊢ TA.⊢nzeroᵛ = TB.⊢nzero
-    ext⊢ (TA.⊢nsucᵛ x0) = TB.⊢nsuc (ext⊢ x0)
-    ext⊢ (TA.⊢natrecᵛ x0 x1 x2 x3) = TB.⊢natrec (ext⊢ty x0) (ext⊢ x1) (ext⊢ x2) (ext⊢ x3)
-    ext⊢ (TA.⊢dιᵛ x0) = TB.⊢dι (ext⊢ x0)
-    ext⊢ (TA.⊢dσᵛ x0 x1 x2) = TB.⊢dσ (ext⊢ x0) (ext⊢ x1) (ext⊢ x2)
-    ext⊢ (TA.⊢dρᵛ x0 x1 x2) = TB.⊢dρ (ext⊢ x0) (ext⊢ x1) (ext⊢ x2)
-    ext⊢ (TA.⊢dpayᵛ x0 x1 x2) = TB.⊢dpay (ext⊢ x0) (ext⊢ x1) (ext⊢ x2)
-    ext⊢ (TA.⊢conᵛ x0 x1 x2 x3) = TB.⊢con (ext⊢ x0) (ext⊢ x1) (ext⊢ x2) (ext⊢ x3)
-    ext⊢ (TA.⊢dihᵛ x0 x1 x2 x3 x4 x5) = TB.⊢dih (ext⊢ x0) (ext⊢ x1) (ext⊢ty x2) (ext⊢ x3) (ext⊢ x4) (ext⊢ x5)
-    ext⊢ (TA.⊢ielimᵛ x0 x1 x2 x3 x4 x5) = TB.⊢ielim (ext⊢ x0) (ext⊢ x1) (ext⊢ty x2) (ext⊢ x3) (ext⊢ x4) (ext⊢ x5)
-    ext⊢ (TA.⊢fzeroᵛ x0) = TB.⊢fzero (ext⊢ x0)
-    ext⊢ (TA.⊢fsucᵛ x0) = TB.⊢fsuc (ext⊢ x0)
-    ext⊢ (TA.⊢fcaseᵛ x0 x1 x2 x3) = TB.⊢fcase (ext⊢ty x0) (ext⊢ x1) (ext⊢ x2) (ext⊢ x3)
-    ext⊢ (TA.⊢fcase0ᵛ x0 x1) = TB.⊢fcase0 (ext⊢ty x0) (ext⊢ x1)
-    ext⊢ (TA.⊢psplitᵛ x0 x1 x2 x3 x4) = TB.⊢psplit (ext⊢ty x0) (ext⊢ty x1) (ext⊢ty x2) (ext⊢ x3) (ext⊢ x4)
-    ext⊢ (TA.⊢refᵛ {d = d} p) = subst (λ z → TB._⊢_∷_ _ (ref d) (εwkTy z)) (sym (type≡ p)) (TB.⊢ref p)
-    ext⊢ (TA.⊢convᵛ x0 x1) = TB.⊢conv (ext⊢ x0) (ext≅ᵀ x1)
-    ext⊢ty TA.ty-baseᵛ = TB.ty-base
-    ext⊢ty TA.ty-Uᵛ = TB.ty-U
-    ext⊢ty (TA.ty-Πᵛ x0 x1) = TB.ty-Π (ext⊢ty x0) (ext⊢ty x1)
-    ext⊢ty (TA.ty-Σᵛ x0 x1) = TB.ty-Σ (ext⊢ty x0) (ext⊢ty x1)
-    ext⊢ty (TA.ty-Elᵛ x0) = TB.ty-El (ext⊢ x0)
-    ext⊢ty (TA.ty-Idᵛ x0 x1 x2) = TB.ty-Id (ext⊢ty x0) (ext⊢ x1) (ext⊢ x2)
-    ext⊢ty TA.ty-Unitᵛ = TB.ty-Unit
-    ext⊢ty TA.ty-Natᵛ = TB.ty-Nat
-    ext⊢ty (TA.ty-IMuᵛ x0 x1 x2) = TB.ty-IMu (ext⊢ x0) (ext⊢ x1) (ext⊢ x2)
-    ext⊢ty (TA.ty-Descᵛ x0) = TB.ty-Desc (ext⊢ x0)
-    ext⊢ty (TA.ty-DIhᵛ x0 x1 x2 x3 x4) = TB.ty-DIh (ext⊢ x0) (ext⊢ x1) (ext⊢ty x2) (ext⊢ x3) (ext⊢ x4)
-    ext⊢ty (TA.ty-Finᵛ x0) = TB.ty-Fin (ext⊢ x0)
-    ext⊢ty (TA.ty-Homᵛ x0 x1 x2) = TB.ty-Hom (ext⊢ty x0) (ext⊢ x1) (ext⊢ x2)
-    ext⊢ctx TA.c-◇ = TB.c-◇
-    ext⊢ctx (TA.c-▹ x0 x1) = TB.c-▹ (ext⊢ctx x0) (ext⊢ty x1)
+  prim : ∀ {G s t C} → TA.Prim G s t C → TB.Prim G s t C
+  prim (TA.pref {d = d} p eq) = TB.pref {d = d} p (trans eq (cong εwkTy (type≡ p)))
+
+  open JMap A._≅ᴷ_ B._≅ᴷ_ ext≅ᴷ RIx rules TA.Prim TB.Prim prim using ( jmap )
+
+  ext⊢    : ∀ {Γ s t T} → TA._⊢_∷_ Γ {s} t T → TB._⊢_∷_ Γ {s} t T
+  ext⊢ = jmap
+
+  ext⊢ty  : ∀ {Γ T} → TA._⊢ty_ Γ T → TB._⊢ty_ Γ T
+  ext⊢ty = jmap
+
+  ext⊢ctx : ∀ {Γ} → TA.⊢ctx_ Γ → TB.⊢ctx_ Γ
+  ext⊢ctx TA.c-◇         = TB.c-◇
+  ext⊢ctx (TA.c-▹ x0 x1) = TB.c-▹ (ext⊢ctx x0) (ext⊢ty x1)

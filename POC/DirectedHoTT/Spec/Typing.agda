@@ -91,9 +91,9 @@ private
 --   at terms (types have no classifier, so no conversion); `ref` is the one
 --   PRIMITIVE rule, its classifier read from the definition signature.
 
-_≅ᴷ_ : ∀ {s Γ} → Tm KBSig s Γ → Tm KBSig s Γ → Set
-_≅ᴷ_ {ty} = _≅ᵀ_
-_≅ᴷ_ {tm} = _≅_
+-- `_≅ᴷ_` lives in `Spec/Reduction` (parameterised by `𝒮` alone): two
+-- instances of this module at different bounds `n` share it, so a map
+-- between their judgments is `JMap` (`Metatheory/SigMono`).
 
 data Prim (G : Ctx) : (s : Srt) → Tm KBSig s ⌊ G ⌋ → ClM (kcls s) ⌊ G ⌋ → Set where
   -- the term index is CONSTRUCTOR-headed (`ref d`), so inversion at any

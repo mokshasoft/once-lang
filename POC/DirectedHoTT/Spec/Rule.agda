@@ -355,3 +355,42 @@ module Judgment
     _∷ˢ_ : ∀ {Ψ} {G : Ctx} {θ : Asg ⌊ G ⌋ Ψ} {p e} {qs : List (Prem Ψ)}
          → ⟦ p ⟧ˢ (⟪ e ⟫ θ)
          → Prems G qs θ → Prems G (side p e ∷ qs) θ
+
+------------------------------------------------------------------------
+-- ★ S10 C: a syntactic lemma is ONE traversal of the derivation.
+--
+-- Two instances of the judgment over the same rules, whose conversions and
+-- PRIMITIVE rules may differ: maps of the conversions and the primitives
+-- lift to every derivation.  Four cases for every former, not one per rule.
+-- (`Metatheory/SigMono`: a larger name bound; `Metatheory/SigExt`: a larger
+-- definition signature.)
+------------------------------------------------------------------------
+
+module JMap
+  (_≅₁_ _≅₂_ : ∀ {s Γ} → Tm Σ s Γ → Tm Σ s Γ → Set)
+  (g   : ∀ {s Γ} {a b : Tm Σ s Γ} → a ≅₁ b → a ≅₂ b)
+  (RIx : ∀ {s} → Con Σ s → Set)
+  (rl  : ∀ {s} (c : Con Σ s) → RIx c → Rule c)
+  (P Q : (G : Ctx) (s : Sort Σ) → Tm Σ s ⌊ G ⌋ → ClM (cls s) ⌊ G ⌋ → Set)
+  (f   : ∀ {G s t C} → P G s t C → Q G s t C)
+  where
+  private
+    module JP = Judgment _≅₁_ RIx rl P
+    module JQ = Judgment _≅₂_ RIx rl Q
+
+  conv : ∀ m {Γ} {A B : ClM m Γ} → JP.Conv m A B → JQ.Conv m A B
+  conv nothing  ()
+  conv (just s) c = g c
+
+  jmap  : ∀ {G s t C} → JP.J G {s} t C → JQ.J G {s} t C
+  jmapP : ∀ {Ψ G} {qs : List (Prem Ψ)} {θ : Asg ⌊ G ⌋ Ψ} → JP.Prems G qs θ → JQ.Prems G qs θ
+  jmap (JP.⊢var x)        = JQ.⊢var x
+  jmap (JP.⊢conv {s = s} d c) = JQ.⊢conv (jmap d) (conv (cls s) c)
+  jmap (JP.⊢prim p)       = JQ.⊢prim (f p)
+  jmap (JP.⊢node θ ps e)  = JQ.⊢node θ (jmapP ps) e
+  jmapP JP.[]ᵖ            = JQ.[]ᵖ
+  jmapP (d JP.∷ᵖ⁰ ps)     = jmap d JQ.∷ᵖ⁰ jmapP ps
+  jmapP (d JP.∷ᵖ¹ ps)     = jmap d JQ.∷ᵖ¹ jmapP ps
+  jmapP (d JP.∷ᵖ² ps)     = jmap d JQ.∷ᵖ² jmapP ps
+  jmapP (q JP.∷ᵉ ps)      = q JQ.∷ᵉ jmapP ps
+  jmapP (q JP.∷ˢ ps)      = q JQ.∷ˢ jmapP ps

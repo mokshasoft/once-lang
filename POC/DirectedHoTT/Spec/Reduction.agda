@@ -410,3 +410,10 @@ hom→≅ (step r p) = ctrn (cred r) (hom→≅ p)
 core→≅ : {t u : RTm Γ} → Core⟶ t u → t ≅ u
 core→≅ c = hom→≅ (_×_.π₁ c)
 
+
+-- conversion of a classifier, at either sort (types: `_≅ᵀ_`, terms: `_≅_`).
+-- Here, not in `Spec/Typing 𝒮 n`: it must not depend on the bound `n`, so
+-- two typings at different bounds share their conversion (`JMap`).
+_≅ᴷ_ : ∀ {s Γ} → G.Tm KBSig s Γ → G.Tm KBSig s Γ → Set
+_≅ᴷ_ {Sx.Srt.ty} = _≅ᵀ_
+_≅ᴷ_ {Sx.Srt.tm} = _≅_
