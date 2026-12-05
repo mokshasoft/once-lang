@@ -108,6 +108,4 @@ import DirectedHoTT.Examples.Vec
 import DirectedHoTT.Examples.WkFin
 import DirectedHoTT.Examples.WkTm
 import DirectedHoTT.Prelude
-import DirectedHoTT.tmp.Box
 import DirectedHoTT.tmp.Dog
-import DirectedHoTT.tmp.TA

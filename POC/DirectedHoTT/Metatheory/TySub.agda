@@ -114,7 +114,12 @@ open import DirectedHoTT.Spec.Typing 𝒮 n
         ; ty-Descᵛ; ty-Elᵛ; ty-Finᵛ; ty-IMuᵛ; ty-Natᵛ; ty-Uᵛ; ty-Unitᵛ; ty-baseᵛ; ty-Πᵛ; ty-Σᵛ; ⊢absurdᵛ; ⊢conᵛ; ⊢convᵛ; ⊢dpayᵛ; ⊢dιᵛ; ⊢dρᵛ; ⊢fstᵛ; ⊢fsucᵛ; ⊢fzeroᵛ; ⊢hreflᵛ; ⊢idreflᵛ; ⊢lamᵛ; ⊢nsucᵛ; ⊢nzeroᵛ; ⊢refᵛ; ⊢unitᵛ; ⊢varᵛ; ⊢⌜Fin⌝ᵛ; ⊢⌜IMu⌝ᵛ; ⊢⌜Nat⌝ᵛ; ⊢⌜Unit⌝ᵛ; ⊢⌜base⌝ᵛ; ⊢⌜Π⌝ᵛ; ⊢⌜Σ⌝ᵛ
         ; ty-DIhᵛ; ty-Homᵛ; ty-Idᵛ; ⊢appᵛ; ⊢dihᵛ; ⊢dσᵛ; ⊢fcaseᵛ; ⊢fcase0ᵛ; ⊢ielimᵛ; ⊢jsubᵛ; ⊢natrecᵛ; ⊢ordtrᵛ; ⊢pairᵛ; ⊢psplitᵛ; ⊢sndᵛ; ⊢trUᵛ; ⊢⌜Hom⌝ᵛ; ⊢⌜Id⌝ᵛ
         ; ⊢trᵛ
-        ; ⊢apᵛ )
+        ; ⊢apᵛ; Prim; pref; module Jdg; _≅ᴷ_ )
+open import DirectedHoTT.Spec.Bind using ( Tm; _⋯_; module Trav )
+open import DirectedHoTT.Spec.Syntax using ( KBSig; Srt; Defs )
+private module TB = Trav KBSig
+open import DirectedHoTT.Spec.Rules using ( KSide; no-Nat; vz-free; flat; sideS; sideK; ⟦_⟧ˢ; kcls; RIx; rules )
+import DirectedHoTT.Metatheory.RulePres as RulePres
 import DirectedHoTT.Metatheory.SubjectReductionBase 𝒮 as ᴵSubjectReductionBase
 open ᴵSubjectReductionBase using ( ≅ᵀ-sub; ⟶-sub )
 open import DirectedHoTT.Metatheory.RedCong 𝒮
@@ -146,142 +151,79 @@ Ren⊢-ext {ρ = ρ} {C = C} h here =
 Ren⊢-ext {ρ = ρ} h (there {A = A₀} v) =
   ∋-cast (sym (ren-wk-comm ρ A₀)) (there (h v))
 
--- Typed renaming, now MUTUAL with renaming for TYPE FORMATION: `⊢lam`/`⊢pair`
--- carry `⊢ty` premises (2026-07-30, option A), so the two must move together.
+-- ★ S10 C: typed renaming and substitution are INSTANCES of the one
+--   preservation lemma (`Metatheory/RulePres`): four cases for every rule.
+--   What the kernel owes per traversal: its side conditions and conversion
+--   are stable, and `⊢ref`'s type is closed.
+
+private
+  KTm : Srt → Cx → Set
+  KTm s Γ = Tm KBSig s Γ
+
+  subst₂ : ∀ {A B : Set} (R : A → B → Set) {a a′ : A} {b b′ : B} → a ≡ a′ → b ≡ b′ → R a b → R a′ b′
+  subst₂ R refl refl r = r
+
+  ≅-ren : ∀ {Γ₀ Δ₀} (ρ : Ren Γ₀ Δ₀) {t u : RTm Γ₀} → t ≅ u → renTm ρ t ≅ renTm ρ u
+  ≅-ren ρ (cred r)   = cred (⟶-ren ρ r)
+  ≅-ren ρ crfl       = crfl
+  ≅-ren ρ (csym c)   = csym (≅-ren ρ c)
+  ≅-ren ρ (ctrn c d) = ctrn (≅-ren ρ c) (≅-ren ρ d)
+
+  ≅-sub : ∀ {Γ₀ Δ₀} (σ : Sub Γ₀ Δ₀) {t u : RTm Γ₀} → t ≅ u → subTm σ t ≅ subTm σ u
+  ≅-sub σ (cred r)   = cred (⟶-sub σ r)
+  ≅-sub σ crfl       = crfl
+  ≅-sub σ (csym c)   = csym (≅-sub σ c)
+  ≅-sub σ (ctrn c d) = ctrn (≅-sub σ c) (≅-sub σ d)
+
+  -- the newest variable stays free of a code under an extended traversal
+  vzfree-ren : ∀ {Γ₀ Δ₀} (ρ : Ren Γ₀ Δ₀) (t : RTm (Γ₀ ∙)) → occTm vz t ≡ false → occTm vz (renTm (extR ρ) t) ≡ false
+  vzfree-ren ρ t e = trans (cong (occTm vz) (ren-as-sub (extR ρ) t)) (occ-sub h t e)
+    where
+    h : ∀ y → eqv vz y ≡ false → occTm vz (var (extR ρ y)) ≡ false
+    h vz     ()
+    h (vs y) _ = refl
+
+  vzfree-sub : ∀ {Γ₀ Δ₀} (σ : Sub Γ₀ Δ₀) (t : RTm (Γ₀ ∙)) → occTm vz t ≡ false → occTm vz (subTm (extS σ) t) ≡ false
+  vzfree-sub σ t e = occ-sub h t e
+    where
+    h : ∀ y → eqv vz y ≡ false → occTm vz (extS σ y) ≡ false
+    h vz     ()
+    h (vs y) _ = occ-ren-tm avoids-wk (σ y)
+
+module RP = RulePres KBSig Srt.ty kcls refl KSide sideS sideK ⟦_⟧ˢ
+module RPK = RP.Rules _≅ᴷ_ RIx rules Prim
+
+renT : RPK.TKit TB.renK
+renT = record
+  { syn = TB.renS ; _⊢ᵛ_∷_ = _∋_∷_ ; toTm⊢ = Jdg.⊢var ; v0⊢ = here ; wkV⊢ = there
+  ; side⊢ = side ; conv⊢ = conv ; prim⊢ = prim }
+  where
+  side : (p : KSide) {Γ Δ : Cx} (ρ : Ren Γ Δ) {t : RTm (Γ ⋯ sideK p)}
+       → ⟦ p ⟧ˢ t → ⟦ p ⟧ˢ (TB.trav TB.renK (TB.extN TB.renK (sideK p) ρ) t)
+  side no-Nat  ρ {t} h = subst NoNatC (TB.ren≡ᵏ 1 ρ t) (nonatc-ren (extR ρ) h)
+  side vz-free ρ {t} h = subst (λ u → occTm vz u ≡ false) (TB.ren≡ᵏ 1 ρ t) (vzfree-ren ρ t h)
+  side flat    ρ {t} h = trans (cong flat? (sym (TB.ren≡ ρ t))) (trans (flat?-ren ρ t) h)
+  conv : ∀ {s} {Γ Δ : Cx} (ρ : Ren Γ Δ) {A B : KTm s Γ} → A ≅ᴷ B → TB.trav TB.renK ρ A ≅ᴷ TB.trav TB.renK ρ B
+  conv {Srt.ty} ρ {A} {B} c = subst₂ _≅ᵀ_ (TB.ren≡ ρ A) (TB.ren≡ ρ B) (≅ᵀ-ren ρ c)
+  conv {Srt.tm} ρ {A} {B} c = subst₂ _≅_ (TB.ren≡ ρ A) (TB.ren≡ ρ B) (≅-ren ρ c)
+  prim : ∀ {G D s t C} (ρ : Ren ⌊ G ⌋ ⌊ D ⌋) → (∀ {x A} → G ∋ x ∷ A → D ∋ ρ x ∷ TB.trav TB.renK ρ A)
+       → Prim G s t C → Jdg.J D {s} (TB.trav TB.renK ρ t) (RP.travCl TB.renK (kcls s) ρ C)
+  prim ρ E (pref {d = d} p eq) =
+    Jdg.⊢prim (pref p (trans (cong (TB.trav TB.renK ρ) eq)
+                             (trans (sym (TB.ren≡ ρ (εwkTy (Defs.type 𝒮 d)))) (εwk-ren ρ (Defs.type 𝒮 d)))))
+
+-- Typed renaming (and, the same lemma, renaming of TYPE FORMATION)
 ren-lemma : {Γ Δ : Ctx} {ρ : Ren ⌊ Γ ⌋ ⌊ Δ ⌋} {t : RTm ⌊ Γ ⌋} {A : RTy ⌊ Γ ⌋} →
             Γ ⊢ t ∷ A → Ren⊢ Γ Δ ρ → Δ ⊢ renTm ρ t ∷ renTy ρ A
+ren-lemma {ρ = ρ} {t = t} {A = A} d h =
+  RPK.castJ (sym (TB.ren≡ ρ t)) (sym (TB.ren≡ ρ A))
+    (RPK.Preserve.pres renT (λ {x} {B} v → ∋-cast (TB.ren≡ ρ B) (h v)) d)
 
 ren-ty : {Γ Δ : Ctx} {ρ : Ren ⌊ Γ ⌋ ⌊ Δ ⌋} {A : RTy ⌊ Γ ⌋} →
          Γ ⊢ty A → Ren⊢ Γ Δ ρ → Δ ⊢ty renTy ρ A
-
-ren-ty ty-baseᵛ       h = ty-base
-ren-ty ty-Unitᵛ       h = ty-Unit
-ren-ty ty-Natᵛ        h = ty-Nat
-ren-ty {ρ = ρ} (ty-IMuᵛ {I = I} dI dD di) h = ty-IMu (ren-lemma dI h) (⊢-cast (DescF-ren ρ I) (ren-lemma dD h)) (ren-lemma di h)
-ren-ty (ty-Descᵛ dI) h = ty-Desc (ren-lemma dI h)
-ren-ty {Δ = Δ} {ρ = ρ} (ty-DIhᵛ {I = I} {D = D} {M = M} dI dD dM dC dp) h =
-  ty-DIh (ren-lemma dI h) (⊢-cast (DescF-ren ρ I) (ren-lemma dD h))
-    (subst (λ A → ((Δ ▹ El (renTm ρ I)) ▹ A) ⊢ty renTy (extR (extR ρ)) M)
-             (cong₂ (λ a b → IMu a b (var vz)) (wk-ren ρ I) (wk-ren ρ D))
-             (ren-ty dM (Ren⊢-ext (Ren⊢-ext h))))
-    (ren-lemma dC h) (ren-lemma dp h)
-ren-ty (ty-Finᵛ dn) h = ty-Fin (ren-lemma dn h)
-ren-ty ty-Uᵛ          h = ty-U
-ren-ty (ty-Πᵛ dA dB)  h = ty-Π (ren-ty dA h) (ren-ty dB (Ren⊢-ext h))
-ren-ty (ty-Σᵛ dA dB)  h = ty-Σ (ren-ty dA h) (ren-ty dB (Ren⊢-ext h))
-ren-ty (ty-Elᵛ dc)    h = ty-El (ren-lemma dc h)
-ren-ty (ty-Homᵛ dA dt du) h =
-  ty-Hom (ren-ty dA h) (ren-lemma dt h) (ren-lemma du h)
-ren-ty (ty-Idᵛ dA dt du) h =
-  ty-Id (ren-ty dA h) (ren-lemma dt h) (ren-lemma du h)
-
-ren-lemma ⊢unitᵛ  h = ⊢unit
-ren-lemma ⊢nzeroᵛ h = ⊢nzero
-ren-lemma (⊢nsucᵛ dn) h = ⊢nsuc (ren-lemma dn h)
--- under renaming; the motive's is not, and rides `methsTyFrom-ren`.
-ren-lemma {ρ = ρ} (⊢natrecᵛ {M = M} {n = n} dM dz ds dn) h =
-  ⊢-cast (sym (ren-comm-ty ρ M n))
-    (⊢natrec (ren-ty dM (Ren⊢-ext h))
-             (⊢-cast (ren-comm-ty ρ M nzero) (ren-lemma dz h))
-             (⊢-cast (nrs-ren ρ M) (ren-lemma ds (Ren⊢-ext (Ren⊢-ext h))))
-             (ren-lemma dn h))
--- ★★ LEVITATION
-ren-lemma {ρ = ρ} (⊢⌜IMu⌝ᵛ {I = I} dI dD di) h = ⊢⌜IMu⌝ (ren-lemma dI h) (⊢-cast (DescF-ren ρ I) (ren-lemma dD h)) (ren-lemma di h)
-ren-lemma (⊢⌜Fin⌝ᵛ dn) h = ⊢⌜Fin⌝ (ren-lemma dn h)
-ren-lemma (⊢dιᵛ dI) h = ⊢dι (ren-lemma dI h)
-ren-lemma {ρ = ρ} (⊢dσᵛ {I = I} {S = S} dI dS df) h =
-  ⊢dσ (ren-lemma dI h) (ren-lemma dS h)
-      (⊢-cast (cong (λ X → Π (El (renTm ρ S)) (Desc X)) (wk-ren ρ I)) (ren-lemma df h))
-ren-lemma (⊢dρᵛ dI dj dC) h = ⊢dρ (ren-lemma dI h) (ren-lemma dj h) (ren-lemma dC h)
-ren-lemma {ρ = ρ} (⊢dpayᵛ {I = I} dI dD dC) h = ⊢dpay (ren-lemma dI h) (⊢-cast (DescF-ren ρ I) (ren-lemma dD h)) (ren-lemma dC h)
-ren-lemma {ρ = ρ} (⊢conᵛ {I = I} dI dD di dp) h = ⊢con (ren-lemma dI h) (⊢-cast (DescF-ren ρ I) (ren-lemma dD h)) (ren-lemma di h) (ren-lemma dp h)
-ren-lemma {Δ = Δ} {ρ = ρ} (⊢dihᵛ {I = I} {D = D} {M = M} dI dD dM de dC dp) h =
-  ⊢dih (ren-lemma dI h) (⊢-cast (DescF-ren ρ I) (ren-lemma dD h))
-    (subst (λ A → ((Δ ▹ El (renTm ρ I)) ▹ A) ⊢ty renTy (extR (extR ρ)) M)
-             (cong₂ (λ a b → IMu a b (var vz)) (wk-ren ρ I) (wk-ren ρ D))
-             (ren-ty dM (Ren⊢-ext (Ren⊢-ext h))))
-    (⊢-cast (MethTy-ren ρ I D M) (ren-lemma de h))
-    (ren-lemma dC h) (ren-lemma dp h)
-ren-lemma {Δ = Δ} {ρ = ρ} (⊢ielimᵛ {I = I} {D = D} {M = M} {i = i} {t = t} dI dD dM de di dt) h =
-  ⊢-cast (sym (iinst-ren ρ M i t))
-    (⊢ielim (ren-lemma dI h) (⊢-cast (DescF-ren ρ I) (ren-lemma dD h))
-      (subst (λ A → ((Δ ▹ El (renTm ρ I)) ▹ A) ⊢ty renTy (extR (extR ρ)) M)
-             (cong₂ (λ a b → IMu a b (var vz)) (wk-ren ρ I) (wk-ren ρ D))
-             (ren-ty dM (Ren⊢-ext (Ren⊢-ext h))))
-      (⊢-cast (MethTy-ren ρ I D M) (ren-lemma de h))
-      (ren-lemma di h) (ren-lemma dt h))
-ren-lemma (⊢fzeroᵛ dn) h = ⊢fzero (ren-lemma dn h)
-ren-lemma (⊢fsucᵛ dt) h = ⊢fsuc (ren-lemma dt h)
-ren-lemma {ρ = ρ} (⊢fcaseᵛ {P = P} {t = t} dP dt da db) h =
-  ⊢-cast (sym (ren-comm-ty ρ P t))
-    (⊢fcase (ren-ty dP (Ren⊢-ext h)) (ren-lemma dt h)
-            (⊢-cast (ren-comm-ty ρ P fzero) (ren-lemma da h))
-            (⊢-cast (fsucS-ren ρ P) (ren-lemma db (Ren⊢-ext h))))
-ren-lemma {ρ = ρ} (⊢fcase0ᵛ {P = P} {t = t} dP dt) h =
-  ⊢-cast (sym (ren-comm-ty ρ P t)) (⊢fcase0 (ren-ty dP (Ren⊢-ext h)) (ren-lemma dt h))
-ren-lemma {ρ = ρ} (⊢psplitᵛ {P = P} {q = q} dA dB dP dq db) h =
-  ⊢-cast (sym (ren-comm-ty ρ P q))
-    (⊢psplit (ren-ty dA h) (ren-ty dB (Ren⊢-ext h)) (ren-ty dP (Ren⊢-ext h)) (ren-lemma dq h)
-             (⊢-cast (pairS-ren ρ P) (ren-lemma db (Ren⊢-ext (Ren⊢-ext h)))))
-ren-lemma (⊢varᵛ v) h = ⊢var (h v)
-ren-lemma (⊢lamᵛ dA d) h = ⊢lam (ren-ty dA h) (ren-lemma d (Ren⊢-ext h))
-ren-lemma {ρ = ρ} (⊢appᵛ {B = D} {u = u} d₁ d₂) h =
-  ⊢-cast (sym (ren-comm-ty ρ D u)) (⊢app (ren-lemma d₁ h) (ren-lemma d₂ h))
-ren-lemma {ρ = ρ} (⊢pairᵛ {B = B} {a = a} dB d₁ d₂) h =
-  ⊢pair (ren-ty dB (Ren⊢-ext h))
-        (ren-lemma d₁ h) (⊢-cast (ren-comm-ty ρ B a) (ren-lemma d₂ h))
-ren-lemma (⊢absurdᵛ dc de) h = ⊢absurd (ren-lemma dc h) (ren-lemma de h)
-ren-lemma (⊢ordtrᵛ da dt du dp dq) h =
-  ⊢ordtr (ren-lemma da h) (ren-lemma dt h) (ren-lemma du h)
-         (ren-lemma dp h) (ren-lemma dq h)
-ren-lemma (⊢fstᵛ d) h = ⊢fst (ren-lemma d h)
-ren-lemma {ρ = ρ} (⊢sndᵛ {B = B} {p = p} d) h =
-  ⊢-cast (sym (ren-comm-ty ρ B (fst p))) (⊢snd (ren-lemma d h))
-ren-lemma ⊢⌜base⌝ᵛ h = ⊢⌜base⌝
-ren-lemma ⊢⌜Nat⌝ᵛ h = ⊢⌜Nat⌝
-ren-lemma ⊢⌜Unit⌝ᵛ h = ⊢⌜Unit⌝
---   `⊢elim`'s is `Γ ▹ Mu D` and `⊢natrec`'s is `Γ ▹ Nat`; both survive
---   `renTy ρ` on the nose.  `⊢ielim`'s is `Γ ▹ εwkTy I`, which does NOT —
---   it is only propositionally fixed, by `εwk-ren`.  Hence a `subst` on
---   the CONTEXT slot, which no other clause here needs.  It is harmless
---   because `⌊ Γ ▹ A ⌋ = ⌊ Γ ⌋ ∙` ignores `A`, so no `RTy` index moves.
-ren-lemma (⊢⌜Π⌝ᵛ dc dd) h = ⊢⌜Π⌝ (ren-lemma dc h) (ren-lemma dd (Ren⊢-ext h))
-ren-lemma (⊢⌜Σ⌝ᵛ dc dd) h = ⊢⌜Σ⌝ (ren-lemma dc h) (ren-lemma dd (Ren⊢-ext h))
-ren-lemma (⊢⌜Hom⌝ᵛ dc da db) h =
-  ⊢⌜Hom⌝ (ren-lemma dc h) (ren-lemma da h) (ren-lemma db h)
-ren-lemma (⊢hreflᵛ dc dt) h = ⊢hrefl (ren-lemma dc h) (ren-lemma dt h)
-ren-lemma (⊢⌜Id⌝ᵛ dc da db) h =
-  ⊢⌜Id⌝ (ren-lemma dc h) (ren-lemma da h) (ren-lemma db h)
-ren-lemma (⊢idreflᵛ dc dt) h = ⊢idrefl (ren-lemma dc h) (ren-lemma dt h)
-ren-lemma {ρ = ρ} (⊢jsubᵛ {d = d} {t = t} {u = u} dd dt du dp de) h =
-  ⊢-cast (cong El (sym (ren-comm ρ d u)))
-    (⊢jsub (ren-lemma dd (Ren⊢-ext h))
-           (ren-lemma dt h) (ren-lemma du h) (ren-lemma dp h)
-           (⊢-cast (cong El (ren-comm ρ d t)) (ren-lemma de h)))
-ren-lemma {ρ = ρ} (⊢trᵛ {c = cM} {a = aM} {t = t} {u = u} dc da dv nc hc ha dt du dp de) h
-  with posc-ren {ρ = ρ} (posc-Hom {c = cM} {a = aM} hc ha)
-... | posc-Hom hc' ha' =
-      ⊢-cast (cong El (sym (ren-comm ρ (⌜Hom⌝ cM aM (var vz)) u)))
-        (⊢tr {c = renTm (extR ρ) cM} {a = renTm (extR ρ) aM}
-             {t = renTm ρ t} {u = renTm ρ u}
-             (ren-lemma dc (Ren⊢-ext h)) (ren-lemma da (Ren⊢-ext h))
-             (ren-lemma dv (Ren⊢-ext h)) (nonatc-ren (extR ρ) nc) hc' ha'
-             (ren-lemma dt h) (ren-lemma du h) (ren-lemma dp h)
-             (⊢-cast (cong El (ren-comm ρ (⌜Hom⌝ cM aM (var vz)) t))
-                     (ren-lemma de h)))
--- `⊢trU` — everything is DEFINITIONAL under renaming (the pinned `U`
--- ambient and `var vz` motive are renaming-invariant).
-ren-lemma {ρ = ρ} (⊢apᵛ {cA = cA} {cB = cB} {b = b} {t = t} {u = u}
-                       dcA key dcB db dt du dp) h =
-  ⊢-cast (Hom-cong₃ refl (sym (ren-comm ρ b t)) (sym (ren-comm ρ b u)))
-    (⊢ap (ren-lemma dcA h) (trans (flat?-ren ρ cA) key)
-         (ren-lemma dcB h)
-         (⊢-cast (cong El (wk-ren-tm ρ cB)) (ren-lemma db (Ren⊢-ext h)))
-         (ren-lemma dt h) (ren-lemma du h) (ren-lemma dp h))
-ren-lemma (⊢trUᵛ dt du dp de) h =
-  ⊢trU (ren-lemma dt h) (ren-lemma du h) (ren-lemma dp h) (ren-lemma de h)
-ren-lemma {ρ = ρ} (⊢refᵛ {d = d} p) h = ⊢-cast (sym (εwk-ren ρ (Defs.type 𝒮 d))) (⊢ref p)
-ren-lemma {ρ = ρ} (⊢convᵛ d c) h = ⊢conv (ren-lemma d h) (≅ᵀ-ren ρ c)
+ren-ty {ρ = ρ} {A = A} d h =
+  RPK.castJ (sym (TB.ren≡ ρ A)) refl
+    (RPK.Preserve.pres renT (λ {x} {B} v → ∋-cast (TB.ren≡ ρ B) (h v)) d)
 
 ⊢wk : {Γ : Ctx} {B : RTy ⌊ Γ ⌋} {t : RTm ⌊ Γ ⌋} {A : RTy ⌊ Γ ⌋} →
       Γ ⊢ t ∷ A → (Γ ▹ B) ⊢ renTm vs t ∷ renTy vs A
@@ -309,131 +251,33 @@ Sub⊢-ext-conv {σ = σ} {C = C} h c here =
 Sub⊢-ext-conv {σ = σ} h c (there {A = A₀} v) =
   ⊢-cast (sym (exts-wk-ty σ A₀)) (⊢wk (h v))
 
+subT : RPK.TKit TB.subK
+subT = record
+  { syn = TB.subS ; _⊢ᵛ_∷_ = λ D v A → D ⊢ v ∷ A ; toTm⊢ = λ d → d
+  ; v0⊢ = ⊢var here ; wkV⊢ = ⊢wk
+  ; side⊢ = side ; conv⊢ = conv ; prim⊢ = prim }
+  where
+  side : (p : KSide) {Γ Δ : Cx} (σ : Sub Γ Δ) {t : RTm (Γ ⋯ sideK p)}
+       → ⟦ p ⟧ˢ t → ⟦ p ⟧ˢ (TB.trav TB.subK (TB.extN TB.subK (sideK p) σ) t)
+  side no-Nat  σ {t} h = nonatc-sub (extS σ) h
+  side vz-free σ {t} h = vzfree-sub σ t h
+  side flat    σ {t} h = flat?-sub σ t h
+  conv : ∀ {s} {Γ Δ : Cx} (σ : Sub Γ Δ) {A B : KTm s Γ} → A ≅ᴷ B → TB.trav TB.subK σ A ≅ᴷ TB.trav TB.subK σ B
+  conv {Srt.ty} σ c = ≅ᵀ-sub σ c
+  conv {Srt.tm} σ c = ≅-sub σ c
+  prim : ∀ {G D s t C} (σ : Sub ⌊ G ⌋ ⌊ D ⌋) → (∀ {x A} → G ∋ x ∷ A → D ⊢ σ x ∷ TB.trav TB.subK σ A)
+       → Prim G s t C → Jdg.J D {s} (TB.trav TB.subK σ t) (RP.travCl TB.subK (kcls s) σ C)
+  prim σ E (pref {d = d} p eq) =
+    Jdg.⊢prim (pref p (trans (cong (subTy σ) eq) (εwk-sub σ (Defs.type 𝒮 d))))
+
 sub-lemma : {Γ Δ : Ctx} {σ : Sub ⌊ Γ ⌋ ⌊ Δ ⌋} {t : RTm ⌊ Γ ⌋} {A : RTy ⌊ Γ ⌋} →
             Γ ⊢ t ∷ A → Sub⊢ Γ Δ σ → Δ ⊢ subTm σ t ∷ subTy σ A
+sub-lemma d h = RPK.Preserve.pres subT h d
+
 sub-ty : {Γ Δ : Ctx} {σ : Sub ⌊ Γ ⌋ ⌊ Δ ⌋} {A : RTy ⌊ Γ ⌋} →
          Γ ⊢ty A → Sub⊢ Γ Δ σ → Δ ⊢ty subTy σ A
+sub-ty d h = RPK.Preserve.pres subT h d
 
-sub-ty ty-baseᵛ      h = ty-base
-sub-ty ty-Unitᵛ      h = ty-Unit
-sub-ty ty-Natᵛ       h = ty-Nat
-sub-ty {σ = σ} (ty-IMuᵛ {I = I} dI dD di) h = ty-IMu (sub-lemma dI h) (⊢-cast (DescF-sub σ I) (sub-lemma dD h)) (sub-lemma di h)
-sub-ty (ty-Descᵛ dI) h = ty-Desc (sub-lemma dI h)
-sub-ty {Δ = Δ} {σ = σ} (ty-DIhᵛ {I = I} {D = D} {M = M} dI dD dM dC dp) h =
-  ty-DIh (sub-lemma dI h) (⊢-cast (DescF-sub σ I) (sub-lemma dD h))
-    (subst (λ A → ((Δ ▹ El (subTm σ I)) ▹ A) ⊢ty subTy (extS (extS σ)) M)
-             (cong₂ (λ a b → IMu a b (var vz)) (wk-sub σ I) (wk-sub σ D))
-             (sub-ty dM (Sub⊢-ext (Sub⊢-ext h))))
-    (sub-lemma dC h) (sub-lemma dp h)
-sub-ty (ty-Finᵛ dn) h = ty-Fin (sub-lemma dn h)
-sub-ty ty-Uᵛ         h = ty-U
-sub-ty (ty-Πᵛ dA dB) h = ty-Π (sub-ty dA h) (sub-ty dB (Sub⊢-ext h))
-sub-ty (ty-Σᵛ dA dB) h = ty-Σ (sub-ty dA h) (sub-ty dB (Sub⊢-ext h))
-sub-ty (ty-Elᵛ dc)   h = ty-El (sub-lemma dc h)
-sub-ty (ty-Idᵛ dA dt du) h =
-  ty-Id (sub-ty dA h) (sub-lemma dt h) (sub-lemma du h)
-sub-ty (ty-Homᵛ dA dt du) h =
-  ty-Hom (sub-ty dA h) (sub-lemma dt h) (sub-lemma du h)
-
-sub-lemma ⊢unitᵛ  h = ⊢unit
-sub-lemma ⊢nzeroᵛ h = ⊢nzero
-sub-lemma (⊢nsucᵛ dn) h = ⊢nsuc (sub-lemma dn h)
-sub-lemma {σ = σ} (⊢natrecᵛ {M = M} {n = n} dM dz ds dn) h =
-  ⊢-cast (sym (subTy-comm σ M n))
-    (⊢natrec (sub-ty dM (Sub⊢-ext h))
-             (⊢-cast (subTy-comm σ M nzero) (sub-lemma dz h))
-             (⊢-cast (nrs-sub σ M) (sub-lemma ds (Sub⊢-ext (Sub⊢-ext h))))
-             (sub-lemma dn h))
--- ★★ LEVITATION
-sub-lemma {σ = σ} (⊢⌜IMu⌝ᵛ {I = I} dI dD di) h = ⊢⌜IMu⌝ (sub-lemma dI h) (⊢-cast (DescF-sub σ I) (sub-lemma dD h)) (sub-lemma di h)
-sub-lemma (⊢⌜Fin⌝ᵛ dn) h = ⊢⌜Fin⌝ (sub-lemma dn h)
-sub-lemma (⊢dιᵛ dI) h = ⊢dι (sub-lemma dI h)
-sub-lemma {σ = σ} (⊢dσᵛ {I = I} {S = S} dI dS df) h =
-  ⊢dσ (sub-lemma dI h) (sub-lemma dS h)
-      (⊢-cast (cong (λ X → Π (El (subTm σ S)) (Desc X)) (wk-sub σ I)) (sub-lemma df h))
-sub-lemma (⊢dρᵛ dI dj dC) h = ⊢dρ (sub-lemma dI h) (sub-lemma dj h) (sub-lemma dC h)
-sub-lemma {σ = σ} (⊢dpayᵛ {I = I} dI dD dC) h = ⊢dpay (sub-lemma dI h) (⊢-cast (DescF-sub σ I) (sub-lemma dD h)) (sub-lemma dC h)
-sub-lemma {σ = σ} (⊢conᵛ {I = I} dI dD di dp) h = ⊢con (sub-lemma dI h) (⊢-cast (DescF-sub σ I) (sub-lemma dD h)) (sub-lemma di h) (sub-lemma dp h)
-sub-lemma {Δ = Δ} {σ = σ} (⊢dihᵛ {I = I} {D = D} {M = M} dI dD dM de dC dp) h =
-  ⊢dih (sub-lemma dI h) (⊢-cast (DescF-sub σ I) (sub-lemma dD h))
-    (subst (λ A → ((Δ ▹ El (subTm σ I)) ▹ A) ⊢ty subTy (extS (extS σ)) M)
-             (cong₂ (λ a b → IMu a b (var vz)) (wk-sub σ I) (wk-sub σ D))
-             (sub-ty dM (Sub⊢-ext (Sub⊢-ext h))))
-    (⊢-cast (MethTy-sub σ I D M) (sub-lemma de h))
-    (sub-lemma dC h) (sub-lemma dp h)
-sub-lemma {Δ = Δ} {σ = σ} (⊢ielimᵛ {I = I} {D = D} {M = M} {i = i} {t = t} dI dD dM de di dt) h =
-  ⊢-cast (sym (iinst-sub σ M i t))
-    (⊢ielim (sub-lemma dI h) (⊢-cast (DescF-sub σ I) (sub-lemma dD h))
-      (subst (λ A → ((Δ ▹ El (subTm σ I)) ▹ A) ⊢ty subTy (extS (extS σ)) M)
-             (cong₂ (λ a b → IMu a b (var vz)) (wk-sub σ I) (wk-sub σ D))
-             (sub-ty dM (Sub⊢-ext (Sub⊢-ext h))))
-      (⊢-cast (MethTy-sub σ I D M) (sub-lemma de h))
-      (sub-lemma di h) (sub-lemma dt h))
-sub-lemma (⊢fzeroᵛ dn) h = ⊢fzero (sub-lemma dn h)
-sub-lemma (⊢fsucᵛ dt) h = ⊢fsuc (sub-lemma dt h)
-sub-lemma {σ = σ} (⊢fcaseᵛ {P = P} {t = t} dP dt da db) h =
-  ⊢-cast (sym (subTy-comm σ P t))
-    (⊢fcase (sub-ty dP (Sub⊢-ext h)) (sub-lemma dt h)
-            (⊢-cast (subTy-comm σ P fzero) (sub-lemma da h))
-            (⊢-cast (fsucS-sub σ P) (sub-lemma db (Sub⊢-ext h))))
-sub-lemma {σ = σ} (⊢fcase0ᵛ {P = P} {t = t} dP dt) h =
-  ⊢-cast (sym (subTy-comm σ P t)) (⊢fcase0 (sub-ty dP (Sub⊢-ext h)) (sub-lemma dt h))
-sub-lemma {σ = σ} (⊢psplitᵛ {P = P} {q = q} dA dB dP dq db) h =
-  ⊢-cast (sym (subTy-comm σ P q))
-    (⊢psplit (sub-ty dA h) (sub-ty dB (Sub⊢-ext h)) (sub-ty dP (Sub⊢-ext h)) (sub-lemma dq h)
-             (⊢-cast (pairS-sub σ P) (sub-lemma db (Sub⊢-ext (Sub⊢-ext h)))))
-sub-lemma (⊢varᵛ v) h = h v
-sub-lemma (⊢lamᵛ dA d) h = ⊢lam (sub-ty dA h) (sub-lemma d (Sub⊢-ext h))
-sub-lemma {σ = σ} (⊢appᵛ {B = D} {u = u} d₁ d₂) h =
-  ⊢-cast (sym (subTy-comm σ D u)) (⊢app (sub-lemma d₁ h) (sub-lemma d₂ h))
-sub-lemma {σ = σ} (⊢pairᵛ {B = B} {a = a} dB d₁ d₂) h =
-  ⊢pair (sub-ty dB (Sub⊢-ext h))
-        (sub-lemma d₁ h) (⊢-cast (subTy-comm σ B a) (sub-lemma d₂ h))
-sub-lemma (⊢absurdᵛ dc de) h = ⊢absurd (sub-lemma dc h) (sub-lemma de h)
-sub-lemma (⊢ordtrᵛ da dt du dp dq) h =
-  ⊢ordtr (sub-lemma da h) (sub-lemma dt h) (sub-lemma du h)
-         (sub-lemma dp h) (sub-lemma dq h)
-sub-lemma (⊢fstᵛ d) h = ⊢fst (sub-lemma d h)
-sub-lemma {σ = σ} (⊢sndᵛ {B = B} {p = p} d) h =
-  ⊢-cast (sym (subTy-comm σ B (fst p))) (⊢snd (sub-lemma d h))
-sub-lemma ⊢⌜base⌝ᵛ h = ⊢⌜base⌝
-sub-lemma ⊢⌜Nat⌝ᵛ h = ⊢⌜Nat⌝
-sub-lemma ⊢⌜Unit⌝ᵛ h = ⊢⌜Unit⌝
-sub-lemma (⊢⌜Π⌝ᵛ dc dd) h = ⊢⌜Π⌝ (sub-lemma dc h) (sub-lemma dd (Sub⊢-ext h))
-sub-lemma (⊢⌜Σ⌝ᵛ dc dd) h = ⊢⌜Σ⌝ (sub-lemma dc h) (sub-lemma dd (Sub⊢-ext h))
-sub-lemma (⊢⌜Hom⌝ᵛ dc da db) h =
-  ⊢⌜Hom⌝ (sub-lemma dc h) (sub-lemma da h) (sub-lemma db h)
-sub-lemma (⊢hreflᵛ dc dt) h = ⊢hrefl (sub-lemma dc h) (sub-lemma dt h)
-sub-lemma (⊢⌜Id⌝ᵛ dc da db) h =
-  ⊢⌜Id⌝ (sub-lemma dc h) (sub-lemma da h) (sub-lemma db h)
-sub-lemma (⊢idreflᵛ dc dt) h = ⊢idrefl (sub-lemma dc h) (sub-lemma dt h)
-sub-lemma {σ = σ} (⊢jsubᵛ {d = d} {t = t} {u = u} dd dt du dp de) h =
-  ⊢-cast (cong El (sym (sub-comm σ d u)))
-    (⊢jsub (sub-lemma dd (Sub⊢-ext h))
-           (sub-lemma dt h) (sub-lemma du h) (sub-lemma dp h)
-           (⊢-cast (cong El (sub-comm σ d t)) (sub-lemma de h)))
-sub-lemma {σ = σ} (⊢trᵛ {c = cM} {a = aM} {t = t} {u = u} dc da dv nc hc ha dt du dp de) h
-  with posc-sub {σ = σ} (posc-Hom {c = cM} {a = aM} hc ha)
-... | posc-Hom hc' ha' =
-      ⊢-cast (cong El (sym (sub-comm σ (⌜Hom⌝ cM aM (var vz)) u)))
-        (⊢tr {c = subTm (extS σ) cM} {a = subTm (extS σ) aM}
-             {t = subTm σ t} {u = subTm σ u}
-             (sub-lemma dc (Sub⊢-ext h)) (sub-lemma da (Sub⊢-ext h))
-             (sub-lemma dv (Sub⊢-ext h)) (nonatc-sub (extS σ) nc) hc' ha'
-             (sub-lemma dt h) (sub-lemma du h) (sub-lemma dp h)
-             (⊢-cast (cong El (sub-comm σ (⌜Hom⌝ cM aM (var vz)) t))
-                     (sub-lemma de h)))
-sub-lemma {σ = σ} (⊢apᵛ {cA = cA} {cB = cB} {b = b} {t = t} {u = u}
-                       dcA key dcB db dt du dp) h =
-  ⊢-cast (Hom-cong₃ refl (sym (sub-comm σ b t)) (sym (sub-comm σ b u)))
-    (⊢ap (sub-lemma dcA h) (flat?-sub σ cA key)
-         (sub-lemma dcB h)
-         (⊢-cast (cong El (wk-sub-tm σ cB)) (sub-lemma db (Sub⊢-ext h)))
-         (sub-lemma dt h) (sub-lemma du h) (sub-lemma dp h))
-sub-lemma (⊢trUᵛ dt du dp de) h =
-  ⊢trU (sub-lemma dt h) (sub-lemma du h) (sub-lemma dp h) (sub-lemma de h)
-sub-lemma {σ = σ} (⊢refᵛ {d = d} p) h = ⊢-cast (sym (εwk-sub σ (Defs.type 𝒮 d))) (⊢ref p)
-sub-lemma {σ = σ} (⊢convᵛ d c) h = ⊢conv (sub-lemma d h) (≅ᵀ-sub σ c)
 
 -- the single substitution AS a typed substitution — `⊢[]` is its
 -- instantiation, and `sr`'s `natrec-suc` case needs it standalone (to

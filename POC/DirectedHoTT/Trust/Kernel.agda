@@ -67,6 +67,7 @@ import DirectedHoTT.Metatheory.NormTy
 import DirectedHoTT.Metatheory.NormalShape
 import DirectedHoTT.Metatheory.Premises
 import DirectedHoTT.Metatheory.RedCong
+import DirectedHoTT.Metatheory.RulePres
 import DirectedHoTT.Metatheory.SigExt
 import DirectedHoTT.Metatheory.SigMono
 import DirectedHoTT.Metatheory.Signature
