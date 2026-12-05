@@ -19,7 +19,7 @@
 ------------------------------------------------------------------------
 
 {-# OPTIONS --safe #-}
-open import DirectedHoTT.Prelude using ( _≡_; refl; sym; trans; cong; cong₂; subst )
+open import DirectedHoTT.Prelude using ( _≡_; refl; sym; trans; cong; cong₂; subst; _,_ )
 open import Agda.Builtin.Nat using ( zero; suc ) renaming ( Nat to ℕ )
 open import Agda.Builtin.List using ( List; []; _∷_ )
 open import Agda.Builtin.Maybe using ( Maybe; just; nothing )
@@ -265,23 +265,24 @@ module Rules
       eqA = trans (++-^ ρ (asgF (fields Σ c) xs) θ)
                   (cong (_++ᵃ (θ ^ ρ)) (sym (asgF-trav (fields Σ c) ρ xs)))
 
-    prems⊢ E []ᵖ = []ᵖ
-    prems⊢ {ρ = ρ} {θ = θ} E (_∷ᵖ⁰_ {s = s} {e = e} {c = c} d ps) =
-      castJ (⟪⟫-trav ρ e θ) (cl-trav ρ (cls s) c θ) (pres E d) ∷ᵖ⁰ prems⊢ E ps
-    prems⊢ {G = G} {D = D} {ρ = ρ} {θ = θ} E (_∷ᵖ¹_ {A = A} {s = s} {e = e} {c = c} d ps) =
-      castJ (⟪⟫-trav ρ e θ) (cl-trav ρ (cls s) c θ) (pres E₁ d) ∷ᵖ¹ prems⊢ E ps
+    prems⊢ {qs = []} E _ = tt
+    prems⊢ {ρ = ρ} {qs = prem 0 ◇ s e c ∷ _} {θ} E (d , ps) =
+      castJ (⟪⟫-trav ρ e θ) (cl-trav ρ (cls s) c θ) (pres E d) , prems⊢ E ps
+    prems⊢ {G = G} {D = D} {ρ = ρ} {qs = prem 1 (◇ ▸ A) s e c ∷ _} {θ} E (d , ps) =
+      castJ (⟪⟫-trav ρ e θ) (cl-trav ρ (cls s) c θ) (pres E₁ d) , prems⊢ E ps
       where
       E₁ : Env⊢ (D ▹ ⟪ A ⟫ (θ ^ ρ)) (G ▹ ⟪ A ⟫ θ) (ext Kt ρ)
       E₁ = subst (λ X → Env⊢ (D ▹ X) (G ▹ ⟪ A ⟫ θ) (ext Kt ρ)) (⟪⟫-trav ρ A θ) (ext⊢ E)
-    prems⊢ {G = G} {D = D} {ρ = ρ} {θ = θ} E (_∷ᵖ²_ {A = A} {B = B} {s = s} {e = e} {c = c} d ps) =
-      castJ (⟪⟫-trav ρ e θ) (cl-trav ρ (cls s) c θ) (pres E₂ d) ∷ᵖ² prems⊢ E ps
+    prems⊢ {G = G} {D = D} {ρ = ρ} {qs = prem 2 (◇ ▸ A ▸ B) s e c ∷ _} {θ} E (d , ps) =
+      castJ (⟪⟫-trav ρ e θ) (cl-trav ρ (cls s) c θ) (pres E₂ d) , prems⊢ E ps
       where
       E₁ : Env⊢ (D ▹ ⟪ A ⟫ (θ ^ ρ)) (G ▹ ⟪ A ⟫ θ) (ext Kt ρ)
       E₁ = subst (λ X → Env⊢ (D ▹ X) (G ▹ ⟪ A ⟫ θ) (ext Kt ρ)) (⟪⟫-trav ρ A θ) (ext⊢ E)
       E₂ : Env⊢ ((D ▹ ⟪ A ⟫ (θ ^ ρ)) ▹ ⟪ B ⟫ (θ ^ ρ)) ((G ▹ ⟪ A ⟫ θ) ▹ ⟪ B ⟫ θ) (ext Kt (ext Kt ρ))
       E₂ = subst (λ X → Env⊢ ((D ▹ ⟪ A ⟫ (θ ^ ρ)) ▹ X) ((G ▹ ⟪ A ⟫ θ) ▹ ⟪ B ⟫ θ) (ext Kt (ext Kt ρ)))
                  (⟪⟫-trav ρ B θ) (ext⊢ E₁)
-    prems⊢ {ρ = ρ} {θ = θ} E (_∷ᵉ_ {k = k} {e₁ = e₁} {e₂ = e₂} eq ps) =
-      trans (sym (⟪⟫-trav ρ e₁ θ)) (trans (cong (trav Kt (extN Kt k ρ)) eq) (⟪⟫-trav ρ e₂ θ)) ∷ᵉ prems⊢ E ps
-    prems⊢ {ρ = ρ} {θ = θ} E (_∷ˢ_ {p = p} {e = e} h ps) =
-      subst (λ X → ⟦ p ⟧ˢ X) (⟪⟫-trav ρ e θ) (side⊢ p ρ h) ∷ˢ prems⊢ E ps
+    prems⊢ {qs = prem (suc (suc (suc _))) {()} _ _ _ _ ∷ _} E _
+    prems⊢ {ρ = ρ} {qs = _≐_ {k = k} e₁ e₂ ∷ _} {θ} E (eq , ps) =
+      trans (sym (⟪⟫-trav ρ e₁ θ)) (trans (cong (trav Kt (extN Kt k ρ)) eq) (⟪⟫-trav ρ e₂ θ)) , prems⊢ E ps
+    prems⊢ {ρ = ρ} {qs = side p e ∷ _} {θ} E (h , ps) =
+      subst (λ X → ⟦ p ⟧ˢ X) (⟪⟫-trav ρ e θ) (side⊢ p ρ h) , prems⊢ E ps

@@ -25,7 +25,7 @@
 ------------------------------------------------------------------------
 
 {-# OPTIONS --safe #-}
-open import DirectedHoTT.Prelude using ( _≡_; refl; sym; trans; cong; subst )
+open import DirectedHoTT.Prelude using ( _≡_; refl; sym; trans; cong; subst; _,_; _×_ )
 open import Agda.Builtin.Nat using ( zero; suc ) renaming ( Nat to ℕ )
 open import Agda.Builtin.List using ( List; []; _∷_ )
 open import Agda.Builtin.Maybe using ( Maybe; just; nothing )
@@ -319,7 +319,7 @@ module Judgment
   -- `isRigid`, Rules/Application.hs); behind an alias the arguments were
   -- elaborated blind (Dogfood's probe: 53 GB → 7.4 GB allocated).
   data J     : (G : Ctx) {s : Sort Σ} → Tm Σ s ⌊ G ⌋ → ClM (cls s) ⌊ G ⌋ → Set
-  data Prems : ∀ {Ψ} (G : Ctx) → List (Prem Ψ) → Asg ⌊ G ⌋ Ψ → Set
+  Prems      : ∀ {Ψ} (G : Ctx) → List (Prem Ψ) → Asg ⌊ G ⌋ Ψ → Set
 
   data J where
     ⊢var  : ∀ {G : Ctx} {x A} → G ∋ x ∷ A → J G {vsort Σ} (var x) (clOf vcls A)
@@ -335,26 +335,32 @@ module Judgment
           → C ≡ ⟪ cls s ⟫ᶜ (concl (rl c r)) (asgF (fields Σ c) xs ++ᵃ θ)
           → J G {s} (node c xs) C
 
-  -- a judgment premise under 0, 1 or 2 context entries: each context is
-  -- written out, so its scope IS the premise's (`⌊ G ▹ A ⌋ = ⌊ G ⌋ ⋯ 1`)
+  -- ★ A rule's premises are the ITERATED PRODUCT of its judgments,
+  --   equations and side conditions: `Prems` is a FUNCTION of the premise
+  --   list, not a datatype indexed by it.  Inverting a derivation then
+  --   REDUCES the rule's premise list instead of unifying each premise
+  --   constructor against it (`⊢tr`'s ten premises: 3.2 s → 0.6 s, S10 C,
+  --   measured).  A judgment premise sits under 0, 1 or 2 context entries,
+  --   each written out, so its scope IS the premise's.
+  Prems G [] θ = ⊤
+  Prems G (prem 0 ◇ s e c ∷ qs) θ =
+    J G {s} (⟪ e ⟫ θ) (⟪ cls s ⟫ᶜ c θ) × Prems G qs θ
+  Prems G (prem 1 (◇ ▸ A) s e c ∷ qs) θ =
+    J (G ▹ ⟪ A ⟫ θ) {s} (⟪ e ⟫ θ) (⟪ cls s ⟫ᶜ c θ) × Prems G qs θ
+  Prems G (prem 2 (◇ ▸ A ▸ B) s e c ∷ qs) θ =
+    J ((G ▹ ⟪ A ⟫ θ) ▹ ⟪ B ⟫ θ) {s} (⟪ e ⟫ θ) (⟪ cls s ⟫ᶜ c θ) × Prems G qs θ
+  Prems G (prem (suc (suc (suc _))) {()} _ _ _ _ ∷ qs) θ
+  Prems G (e₁ ≐ e₂ ∷ qs) θ = (⟪ e₁ ⟫ θ ≡ ⟪ e₂ ⟫ θ) × Prems G qs θ
+  Prems G (side p e ∷ qs) θ = ⟦ p ⟧ˢ (⟪ e ⟫ θ) × Prems G qs θ
+
+  -- the premise kinds' names, for writing and matching premise lists
   infixr 5 _∷ᵖ⁰_ _∷ᵖ¹_ _∷ᵖ²_ _∷ᵉ_ _∷ˢ_
-  data Prems where
-    []ᵖ   : ∀ {Ψ} {G : Ctx} {θ : Asg ⌊ G ⌋ Ψ} → Prems G [] θ
-    _∷ᵖ⁰_ : ∀ {Ψ} {G : Ctx} {θ : Asg ⌊ G ⌋ Ψ} {s e c} {qs : List (Prem Ψ)}
-          → J G {s} (⟪ e ⟫ θ) (⟪ cls s ⟫ᶜ c θ)
-          → Prems G qs θ → Prems G (prem 0 ◇ s e c ∷ qs) θ
-    _∷ᵖ¹_ : ∀ {Ψ} {G : Ctx} {θ : Asg ⌊ G ⌋ Ψ} {A s e c} {qs : List (Prem Ψ)}
-          → J (G ▹ ⟪ A ⟫ θ) {s} (⟪ e ⟫ θ) (⟪ cls s ⟫ᶜ c θ)
-          → Prems G qs θ → Prems G (prem 1 (◇ ▸ A) s e c ∷ qs) θ
-    _∷ᵖ²_ : ∀ {Ψ} {G : Ctx} {θ : Asg ⌊ G ⌋ Ψ} {A B s e c} {qs : List (Prem Ψ)}
-          → J ((G ▹ ⟪ A ⟫ θ) ▹ ⟪ B ⟫ θ) {s} (⟪ e ⟫ θ) (⟪ cls s ⟫ᶜ c θ)
-          → Prems G qs θ → Prems G (prem 2 (◇ ▸ A ▸ B) s e c ∷ qs) θ
-    _∷ᵉ_ : ∀ {Ψ} {G : Ctx} {θ : Asg ⌊ G ⌋ Ψ} {s k} {e₁ e₂ : Ex Ψ s k} {qs : List (Prem Ψ)}
-         → ⟪ e₁ ⟫ θ ≡ ⟪ e₂ ⟫ θ
-         → Prems G qs θ → Prems G (e₁ ≐ e₂ ∷ qs) θ
-    _∷ˢ_ : ∀ {Ψ} {G : Ctx} {θ : Asg ⌊ G ⌋ Ψ} {p e} {qs : List (Prem Ψ)}
-         → ⟦ p ⟧ˢ (⟪ e ⟫ θ)
-         → Prems G qs θ → Prems G (side p e ∷ qs) θ
+  pattern []ᵖ = tt
+  pattern _∷ᵖ⁰_ d ps = d , ps
+  pattern _∷ᵖ¹_ d ps = d , ps
+  pattern _∷ᵖ²_ d ps = d , ps
+  pattern _∷ᵉ_ q ps = q , ps
+  pattern _∷ˢ_ q ps = q , ps
 
 ------------------------------------------------------------------------
 -- ★ S10 C: a syntactic lemma is ONE traversal of the derivation.
@@ -388,9 +394,10 @@ module JMap
   jmap (JP.⊢conv {s = s} d c) = JQ.⊢conv (jmap d) (conv (cls s) c)
   jmap (JP.⊢prim p)       = JQ.⊢prim (f p)
   jmap (JP.⊢node θ ps e)  = JQ.⊢node θ (jmapP ps) e
-  jmapP JP.[]ᵖ            = JQ.[]ᵖ
-  jmapP (d JP.∷ᵖ⁰ ps)     = jmap d JQ.∷ᵖ⁰ jmapP ps
-  jmapP (d JP.∷ᵖ¹ ps)     = jmap d JQ.∷ᵖ¹ jmapP ps
-  jmapP (d JP.∷ᵖ² ps)     = jmap d JQ.∷ᵖ² jmapP ps
-  jmapP (q JP.∷ᵉ ps)      = q JQ.∷ᵉ jmapP ps
-  jmapP (q JP.∷ˢ ps)      = q JQ.∷ˢ jmapP ps
+  jmapP {qs = []} _                               = tt
+  jmapP {qs = prem 0 ◇ _ _ _ ∷ _}       (d , ps) = jmap d , jmapP ps
+  jmapP {qs = prem 1 (◇ ▸ _) _ _ _ ∷ _}   (d , ps) = jmap d , jmapP ps
+  jmapP {qs = prem 2 (◇ ▸ _ ▸ _) _ _ _ ∷ _} (d , ps) = jmap d , jmapP ps
+  jmapP {qs = prem (suc (suc (suc _))) {()} _ _ _ _ ∷ _} _
+  jmapP {qs = _ ≐ _ ∷ _}                 (q , ps) = q , jmapP ps
+  jmapP {qs = side _ _ ∷ _}              (q , ps) = q , jmapP ps
