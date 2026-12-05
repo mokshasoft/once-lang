@@ -712,3 +712,52 @@ message: `Examples.AmrecC`, `Examples.Dogfood` and `Examples.Gcd.StepExt`.
 They block `DivC`, `AmrecInst` and the Gcd chain. Modules from 203 on were
 not reached. Next: scan the three for the patterns above first; for any whose
 text is unchanged, profile the last green tree too.
+
+#### 7.2.2 The real causes, and the workarounds reverted (2026-12-05)
+
+⚠ **The table in §7.2.1 diagnosed the wrong causes.** Its per-module fixes
+(typed `where`s, `⊢var³`, `irrB-at`) are reverted in `8aece6f48`; the
+modules are green without them. Two Spec-side causes and one context cause:
+
+1. **A judgment alias is not rigid.** Agda checks an application's target
+   against the expected type before its arguments only when the target is
+   rigid — a datatype, not a defined function (`isRigid`,
+   `Rules/Application.hs`). With `Γ ⊢ t ∷ A = J …` a function, every
+   lemma's arguments were elaborated blind. Fix: `J` is NAMED by renaming
+   (`open Jdg renaming (J to _⊢_∷_)`), the sort implicit. The same holds
+   for `_⊢ty_`: the type rules' intro forms state their targets as
+   `Γ ⊢ T ∷ tt` (Dogfood's `⊢aAuxMot`: 24.3 GB through the alias, 8.0 GB
+   rigid, against a 7.0 GB baseline). `_⊢ty_` stays as notation for
+   lemma types.
+2. **A concrete core in a context type.** A module parameter
+   `core : Core₀.Kc ⊑ᴰ 𝒮` was unfolded by some index unifications of the
+   generic judgment (θ split + premise-list split, e.g. TypingAgree's
+   `tr-Hom` clause, body a hole): 128 GB / 155 s; 12 s over an abstract `K`
+   or an opaque one. Neither a record wrapper (with or without η) helped.
+   Fix: `Knot/CoreO` — `KcO` opaque, `toKc` the identity. Modules that only
+   carry the core take `core : KcO ⊑ᴰ 𝒮` and apply the Knot at `toKc core`
+   (TypingAgree 80 s / 1.5 GB, SigWfAgree 25 s).
+3. **Misdiagnoses on the way**, each measured and dropped: the equation
+   premise's shape in the views (a constructor pattern on a forced index
+   breaks coverage in every consumer; pattern synonyms cannot hold dot
+   patterns); header bisection's "first bad import" (a memory ceiling, not
+   a cause — the residency climbed steadily).
+
+**Full run (306 modules, one per process, 300 MB free floor): 304 green.**
+Open:
+
+- `Examples/Dogfood` (and `AmrecInst`, `DivC` through it) exceeds memory.
+  NOT the swap: measured cold, Dogfood allocates 63 GB on `dt-dhott-poc`,
+  **130 GB at stage A** (`b52002663`, the old typing datatype on the
+  generic syntax) and ~100 GB after the swap. Per branch proof the spike
+  is 2–2.7× the base, uniformly over every sub-part. Agda's profiler
+  (`--profile=internal --profile=conversion`, stock agda, interfaces
+  reused) on the `⊢mZBr` probe: CheckRHS 1.36 vs 0.24 s, Positivity 2.3 vs
+  1.0 s, InterfaceInstantiateFull 1.5 vs 0.5 s, `compare equal` 1139 vs
+  210 — elaborated **term size**. A generic node is
+  `node {s}{Γ} code (a ,ᶠ b ,ᶠ ⟨⟩)` where the base had one constructor, and
+  a derivation repeats its terms in every implicit. This is the use-site
+  cost §5 accepted for the metatheory only; the use-site layer (§2b) is
+  still open.
+- `Comparison/GcdRoute2Kernel` was already out of memory at S6 (§5); it
+  waits on the user's port-or-retire decision (PLAN-CASE).
