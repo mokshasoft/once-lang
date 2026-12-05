@@ -33,9 +33,10 @@ open import DirectedHoTT.Spec.SigWf using ( WfK )
 import DirectedHoTT.Metatheory.Entries as Entries
 open import DirectedHoTT.Spec.SigExtend using ( _⊑ᴰ_ )
 import DirectedHoTT.Examples.PredsCore as Core₀
+open import DirectedHoTT.Examples.Knot.CoreO using ( KcO; toKc )
 open import DirectedHoTT.Spec.Base hiding ( _,,_; _×_ )
 open import Agda.Builtin.Nat using () renaming ( Nat to ℕ )
-module DirectedHoTT.Examples.Knot.TypingAgree (𝒮 : Defs) (wf : WfK 𝒮) (core : Core₀.Kc ⊑ᴰ 𝒮) (𝓃 : ℕ) where
+module DirectedHoTT.Examples.Knot.TypingAgree (𝒮 : Defs) (wf : WfK 𝒮) (core : KcO ⊑ᴰ 𝒮) (𝓃 : ℕ) where
 
 
 
@@ -56,20 +57,20 @@ open import DirectedHoTT.Examples.Knot.Terms 𝒮 wf
 open import DirectedHoTT.Examples.Knot.Ctx 𝒮 wf using ( quoteCtx; ⊢quoteCtx; cext )
 open import DirectedHoTT.Examples.Knot.JudgeIx 𝒮 wf using ( JT; tyIx; tmIx; ⌜Tm⌝; ⊢⌜Tm⌝ )
 open import DirectedHoTT.Examples.Knot.JudgeCase 𝒮 wf using ( toTm )
-open import DirectedHoTT.Examples.Knot.Judge 𝒮 wf core using ( D⊢ )
-open import DirectedHoTT.Examples.Knot.Conv 𝒮 wf core using ( El-⌜≅ᵀ⌝; module ≅ᵀF )
+open import DirectedHoTT.Examples.Knot.Judge 𝒮 wf (toKc core) using ( D⊢ )
+open import DirectedHoTT.Examples.Knot.Conv 𝒮 wf (toKc core) using ( El-⌜≅ᵀ⌝; module ≅ᵀF )
 open import DirectedHoTT.Examples.Knot.QuoteSig 𝒮 wf using ( q𝒮; tN; ⊢tN; ⊢belowT; typesQ-at )
 open import DirectedHoTT.Examples.Knot.Unquote 𝒮 wf using ( quoteℕ-num )
 open import DirectedHoTT.Lib.NatNum 𝒮 (Defs.size 𝒮) using ( num )
-open import DirectedHoTT.Examples.Knot.Preds 𝒮 wf core using ( El-⌜NNC⌝; El-⌜Flat⌝ )
-open import DirectedHoTT.Examples.Knot.JudgeConGen 𝒮 wf core
+open import DirectedHoTT.Examples.Knot.Preds 𝒮 wf (toKc core) using ( El-⌜NNC⌝; El-⌜Flat⌝ )
+open import DirectedHoTT.Examples.Knot.JudgeConGen 𝒮 wf (toKc core)
 open import DirectedHoTT.Examples.Knot.OpAgree 𝒮 wf
-open import DirectedHoTT.Examples.Knot.PredsAgree 𝒮 wf core using ( ⊢nncC; ⊢flatC )
+open import DirectedHoTT.Examples.Knot.PredsAgree 𝒮 wf (toKc core) using ( ⊢nncC; ⊢flatC )
 open import DirectedHoTT.Examples.Knot.LookupAgree 𝒮 wf using ( enLk )
-open import DirectedHoTT.Examples.Knot.JudgeConv 𝒮 wf core using ( El-⌜∋⌝ )
-open import DirectedHoTT.Examples.Knot.ConvAgree 𝒮 wf core using ( enConvT )
-open import DirectedHoTT.Examples.Knot.ConvHead 𝒮 wf core 𝓃 using ( convAt )
-open import DirectedHoTT.Examples.Knot.RefCon 𝒮 wf core using ( con⊢ref )
+open import DirectedHoTT.Examples.Knot.JudgeConv 𝒮 wf (toKc core) using ( El-⌜∋⌝ )
+open import DirectedHoTT.Examples.Knot.ConvAgree 𝒮 wf (toKc core) using ( enConvT )
+open import DirectedHoTT.Examples.Knot.ConvHead 𝒮 wf (toKc core) 𝓃 using ( convAt )
+open import DirectedHoTT.Examples.Knot.RefCon 𝒮 wf (toKc core) using ( con⊢ref )
 open import DirectedHoTT.Lib.Sugar 𝒮 (Defs.size 𝒮) (Entries.okᵂ 𝒮 wf) using ( v₀ )
 
 ------------------------------------------------------------------------
@@ -94,13 +95,18 @@ private
            Ξ ⊢ idrefl (⌜Tm⌝ d) a ∷ El (⌜Id⌝ (⌜Tm⌝ d) a b)
     idTm dd da R = ⊢conv (⊢idrefl (⊢⌜Tm⌝ dd) (toTm da)) (csymᵀ (red→≅ᵀ (stepᵀ (El-⌜Id⌝ _ _ _) (⟶ᵀ*-Idʳ R))))
 
+  -- a refutation, once, outside the lemma (not a `with` inside it)
+  t≢f : {X : Set} → true ≡ false → X
+  t≢f ()
+
   -- a code free of the bound variable is the weakening of its instance
   strength : {Ξ : Cx} (t : RTm Ξ) (c : RTm (Ξ ∙)) → occTm vz c ≡ false → renTm vs (subTm (single t) c) ≡ c
-  strength t c o = trans (renTm-subTm c) (trans (subTm-occ c agree) (subTm-id c))
+  strength {Ξ} t c o = trans (renTm-subTm c) (trans (subTm-occ c agree) (subTm-id c))
     where
-    agree : ∀ x → occTm x c ≡ true → _
-    agree vz oc with trans (sym oc) o
-    ... | ()
+    -- typed: `_` here stood for `(vs ᵣ∘ₛ single t) x ≡ idₛ x`, a computation
+    --   Agda re-derived from `subTm-occ`'s use (≈100 GB allocated, alone)
+    agree : (x : Var (Ξ ∙)) → occTm x c ≡ true → (vs ᵣ∘ₛ single t) x ≡ idₛ x
+    agree vz oc = t≢f (trans (sym oc) o)
     agree (vs i) oc = refl
 
   -- `⊢tr`'s source and target types, at strengthened codes

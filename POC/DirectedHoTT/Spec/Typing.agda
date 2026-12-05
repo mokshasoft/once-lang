@@ -101,17 +101,24 @@ data Prim (G : Ctx) : (s : Srt) → Tm KBSig s ⌊ G ⌋ → ClM (kcls s) ⌊ G 
   -- is an equation
   pref : ∀ {d A} → d <ˢ n → A ≡ εwkTy (Defs.type 𝒮 d) → Prim G tm (ref d) A
 
--- ONE application; `J` stays internal (the views and `_⊢_∷_` are the interface)
+-- ONE application.  The term judgment IS `J`, under its notation: a
+-- RENAMING, not a definition `Γ ⊢ t ∷ A = J Γ tm t A`, so every lemma's
+-- target stays a datatype and Agda checks it against the expected type
+-- first (`Spec/Rule`, at `J`).  The sort is read off `t`/`A`.
 module Jdg = Judgment _≅ᴷ_ RIx rules Prim
 open Jdg public hiding ( ⊢var; ⊢conv; J )
+open Jdg public using () renaming ( J to infix 3 _⊢_∷_ )
 open Jdg using ( J )
 
-infix 3 _⊢_∷_ _⊢ty_
-_⊢_∷_ : (Γ : Ctx) → RTm ⌊ Γ ⌋ → RTy ⌊ Γ ⌋ → Set
-Γ ⊢ t ∷ A = J Γ tm t A
-
+-- a type judgment has no classifier (`tt`).  `_⊢ty_` is notation for
+-- reading; it is a FUNCTION, so not rigid (see `_⊢_∷_` above): the type
+-- rules' intro forms below state their TARGETS with the datatype itself,
+-- `Γ ⊢ T ∷ tt`, so their arguments are checked against the expected type.
+-- (Dogfood's `⊢aAuxMot`, five rules deep: 24.3 GB through the alias,
+-- 8.0 GB this way, against a 7.0 GB baseline.)
+infix 3 _⊢ty_
 _⊢ty_ : (Γ : Ctx) → RTy ⌊ Γ ⌋ → Set
-Γ ⊢ty A = J Γ ty A tt
+Γ ⊢ty A = J Γ {ty} A tt
 
 motCtx : (Γ : Ctx) → RTm ⌊ Γ ⌋ → RTm ⌊ Γ ⌋ → Ctx
 motCtx Γ I D = (Γ ▹ El I) ▹ IMu (renTm vs I) (renTm vs D) (var vz)
@@ -417,45 +424,45 @@ pattern ty-Homᵛ {Γ} {A} {t} {u} 𝒹0 𝒹1 𝒹2 =
           Γ ⊢ psplit b q ∷ subTy (single q) P
 ⊢psplit 𝒹0 𝒹1 𝒹2 𝒹3 𝒹4 = ⊢psplitᵛ 𝒹0 𝒹1 𝒹2 𝒹3 𝒹4
 
-ty-base : ∀ {Γ}     → Γ ⊢ty base
+ty-base : ∀ {Γ}     → Γ ⊢ base ∷ tt
 ty-base = ty-baseᵛ
 
-ty-U : ∀ {Γ}     → Γ ⊢ty U
+ty-U : ∀ {Γ}     → Γ ⊢ U ∷ tt
 ty-U = ty-Uᵛ
 
-ty-Π : ∀ {Γ A B} → Γ ⊢ty A → (Γ ▹ A) ⊢ty B → Γ ⊢ty Π A B
+ty-Π : ∀ {Γ A B} → Γ ⊢ty A → (Γ ▹ A) ⊢ty B → Γ ⊢ Π A B ∷ tt
 ty-Π 𝒹0 𝒹1 = ty-Πᵛ 𝒹0 𝒹1
 
-ty-Σ : ∀ {Γ A B} → Γ ⊢ty A → (Γ ▹ A) ⊢ty B → Γ ⊢ty Σ' A B
+ty-Σ : ∀ {Γ A B} → Γ ⊢ty A → (Γ ▹ A) ⊢ty B → Γ ⊢ Σ' A B ∷ tt
 ty-Σ 𝒹0 𝒹1 = ty-Σᵛ 𝒹0 𝒹1
 
-ty-El : ∀ {Γ c}   → Γ ⊢ c ∷ U → Γ ⊢ty El c
+ty-El : ∀ {Γ c}   → Γ ⊢ c ∷ U → Γ ⊢ El c ∷ tt
 ty-El 𝒹0 = ty-Elᵛ 𝒹0
 
-ty-Id : ∀ {Γ A t u} → Γ ⊢ty A → Γ ⊢ t ∷ A → Γ ⊢ u ∷ A → Γ ⊢ty Id A t u
+ty-Id : ∀ {Γ A t u} → Γ ⊢ty A → Γ ⊢ t ∷ A → Γ ⊢ u ∷ A → Γ ⊢ Id A t u ∷ tt
 ty-Id 𝒹0 𝒹1 𝒹2 = ty-Idᵛ 𝒹0 𝒹1 𝒹2
 
-ty-Unit : ∀ {Γ}     → Γ ⊢ty Unit
+ty-Unit : ∀ {Γ}     → Γ ⊢ Unit ∷ tt
 ty-Unit = ty-Unitᵛ
 
-ty-Nat : ∀ {Γ}     → Γ ⊢ty Nat
+ty-Nat : ∀ {Γ}     → Γ ⊢ Nat ∷ tt
 ty-Nat = ty-Natᵛ
 
-ty-IMu : ∀ {Γ I D i} → Γ ⊢ I ∷ U → Γ ⊢ D ∷ DescF I → Γ ⊢ i ∷ El I → Γ ⊢ty IMu I D i
+ty-IMu : ∀ {Γ I D i} → Γ ⊢ I ∷ U → Γ ⊢ D ∷ DescF I → Γ ⊢ i ∷ El I → Γ ⊢ IMu I D i ∷ tt
 ty-IMu 𝒹0 𝒹1 𝒹2 = ty-IMuᵛ 𝒹0 𝒹1 𝒹2
 
-ty-Desc : ∀ {Γ I} → Γ ⊢ I ∷ U → Γ ⊢ty Desc I
+ty-Desc : ∀ {Γ I} → Γ ⊢ I ∷ U → Γ ⊢ Desc I ∷ tt
 ty-Desc 𝒹0 = ty-Descᵛ 𝒹0
 
 ty-DIh : ∀ {Γ I D M C p} →
           Γ ⊢ I ∷ U → Γ ⊢ D ∷ DescF I → motCtx Γ I D ⊢ty M → Γ ⊢ C ∷ Desc I →
-          Γ ⊢ p ∷ El (dpay I D C) → Γ ⊢ty DIh D M C p
+          Γ ⊢ p ∷ El (dpay I D C) → Γ ⊢ DIh D M C p ∷ tt
 ty-DIh 𝒹0 𝒹1 𝒹2 𝒹3 𝒹4 = ty-DIhᵛ 𝒹0 𝒹1 𝒹2 𝒹3 𝒹4
 
-ty-Fin : ∀ {Γ n} → Γ ⊢ n ∷ Nat → Γ ⊢ty Fin n
+ty-Fin : ∀ {Γ n} → Γ ⊢ n ∷ Nat → Γ ⊢ Fin n ∷ tt
 ty-Fin 𝒹0 = ty-Finᵛ 𝒹0
 
-ty-Hom : ∀ {Γ A t u} → Γ ⊢ty A → Γ ⊢ t ∷ A → Γ ⊢ u ∷ A → Γ ⊢ty Hom A t u
+ty-Hom : ∀ {Γ A t u} → Γ ⊢ty A → Γ ⊢ t ∷ A → Γ ⊢ u ∷ A → Γ ⊢ Hom A t u ∷ tt
 ty-Hom 𝒹0 𝒹1 𝒹2 = ty-Homᵛ 𝒹0 𝒹1 𝒹2
 
 -- CONTEXT well-formedness. Needed because `⊢var`'s type comes from a lookup:

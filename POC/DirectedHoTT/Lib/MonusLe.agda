@@ -284,42 +284,26 @@ mlSTm = lam (natrec (lam mlSZTm) (lam mlSSTm) (var vz))
 
 ⊢mlS : {Γ : Ctx} →
        ((Γ ▹ Nat) ▹ mlAt (var vz)) ⊢ mlSTm ∷ mlAt (nsuc (var (vs vz)))
-⊢mlS {Γ} = ⊢lam ty-Nat inner
+⊢mlS = ⊢lam ty-Nat inner
   where
-    -- each piece TYPED: an untyped `where` binding is inferred, not checked
-    Γ1 : Ctx
-    Γ1 = ((Γ ▹ Nat) ▹ mlAt (var vz)) ▹ Nat
-    B' : RTm ⌊ Γ1 ⌋
     B' = var (vs (vs vz))
-    dB' : Γ1 ⊢ B' ∷ Nat
     dB' = ⊢var (there (there here))
-    dA : Γ1 ⊢ var vz ∷ Nat
     dA  = ⊢var here
 
-    zA : Γ1 ⊢ lam mlSZTm ∷ subTy (single nzero) (mlInner B')
     zA = ⊢-cast (sym (mlInner-at B' nzero))
            (⊢lam (⊢tyIdN (⊢monus ⊢nzero (⊢nsuc dB')) ⊢nzero)
                  (⊢mlZero (⊢var (there (there (there here))))))
 
-    -- the IH, seen under the step's binders (named: deep, under a renaming tower)
-    ihS : ∀ {X} → (((Γ1 ▹ Nat) ▹ mlInner B') ▹ X)
-                  ⊢ var (vs (vs (vs (vs vz)))) ∷ mlAt (w (w (w (w (w (var vz))))))
-    ihS = ⊢-cast (mlAt-w⁵ (var vz)) (⊢var (there (there (there (there here)))))
-
-    sA : ((Γ1 ▹ Nat) ▹ mlInner B') ⊢ lam mlSSTm ∷ subTy nrs (mlInner B')
     sA = ⊢-cast (sym (mlInner-s B'))
            (⊢lam (⊢tyIdN (⊢monus (⊢nsuc (⊢var (there here)))
                                  (⊢nsuc (⊢var (there (there (there (there here)))))))
                          ⊢nzero)
                  (⊢mlStep (⊢var (there (there (there (there (there here))))))
                           (⊢var (there (there here)))
-                          ihS
+                          (⊢-cast (mlAt-w⁵ (var vz))
+                                  (⊢var (there (there (there (there here))))))
                           (⊢var here)))
 
-    inner : Γ1 ⊢ natrec (lam mlSZTm) (lam mlSSTm) (var vz)
-                ∷ Π (IdN (monusTm (var vz) (nsuc B')) nzero)
-                    (IdN (nsuc (w B'))
-                         (plusTm (monusTm (nsuc (w B')) (w (var vz))) (w (var vz))))
     inner = ⊢-cast (mlInner-at B' (var vz))
               (⊢natrec (⊢mlInner dB') zA sA dA)
 

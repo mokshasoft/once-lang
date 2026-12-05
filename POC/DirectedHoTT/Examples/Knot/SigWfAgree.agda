@@ -26,8 +26,9 @@ open import DirectedHoTT.Spec.SigWf using ( WfK )
 import DirectedHoTT.Metatheory.Entries as Entries
 open import DirectedHoTT.Spec.SigExtend using ( _⊑ᴰ_ )
 import DirectedHoTT.Examples.PredsCore as Core₀
+open import DirectedHoTT.Examples.Knot.CoreO using ( KcO; toKc )
 open import DirectedHoTT.Spec.Base hiding ( _,,_; _×_ )
-module DirectedHoTT.Examples.Knot.SigWfAgree (𝒮 : Defs) (wf : WfK 𝒮) (core : Core₀.Kc ⊑ᴰ 𝒮) where
+module DirectedHoTT.Examples.Knot.SigWfAgree (𝒮 : Defs) (wf : WfK 𝒮) (core : KcO ⊑ᴰ 𝒮) where
 
 open import DirectedHoTT.Prelude using ( _≡_; refl; sym; trans; cong; cong₂; Σ; _,_; _×_; tt )
 open import Agda.Builtin.Nat using ( zero; suc ) renaming ( Nat to ℕ )
@@ -46,10 +47,10 @@ open import DirectedHoTT.Examples.Knot.Sig 𝒮 wf using ( KSig )
 open import DirectedHoTT.Examples.Knot.Terms 𝒮 wf using ( dep; quoteTy; quoteTm )
 open import DirectedHoTT.Examples.Knot.Ctx 𝒮 wf using ( quoteCtx )
 open import DirectedHoTT.Examples.Knot.JudgeIx 𝒮 wf using ( JT; JT-sub; tyIx; tmIx )
-open import DirectedHoTT.Examples.Knot.Judge 𝒮 wf core using ( D⊢; FIBMₒ; FIBMₒ-sub )
+open import DirectedHoTT.Examples.Knot.Judge 𝒮 wf (toKc core) using ( D⊢; FIBMₒ; FIBMₒ-sub )
 open import DirectedHoTT.Examples.Knot.QSig 𝒮 wf using ( tAt; typesQ; bodiesQ )
 open import DirectedHoTT.Examples.Knot.QuoteSig 𝒮 wf using ( q𝒮; ⊢q𝒮; typesQ-at; bodiesQ-at; sizeQ-at )
-open import DirectedHoTT.Examples.Knot.SigWf 𝒮 wf core
+open import DirectedHoTT.Examples.Knot.SigWf 𝒮 wf (toKc core)
 import DirectedHoTT.Examples.Knot.TypingAgree as TA
 import DirectedHoTT.Examples.Knot.Exact as EX
 
@@ -139,8 +140,8 @@ private
 ------------------------------------------------------------------------
 
 decEntry : (N : ℕ) {k : RTm ε} → ◇ ⊢ k ∷ El (⌜EntryOK⌝ q𝒮 (num N)) → Ty.EntryOK 𝒮 N N
-decEntry N dk = Ty.entryOK (EX.exactTy 𝒮 wf core N ◇ (Defs.type 𝒮 N) (⊢conv (Σ.fst h) (red→≅ᵀ (tyᵀ N))))
-                           (EX.exactTm 𝒮 wf core N ◇ (Defs.body 𝒮 N) (Defs.type 𝒮 N) (⊢conv (Σ.snd h) (red→≅ᵀ (tmᵀ N))))
+decEntry N dk = Ty.entryOK (EX.exactTy 𝒮 wf (toKc core) N ◇ (Defs.type 𝒮 N) (⊢conv (Σ.fst h) (red→≅ᵀ (tyᵀ N))))
+                           (EX.exactTm 𝒮 wf (toKc core) N ◇ (Defs.body 𝒮 N) (Defs.type 𝒮 N) (⊢conv (Σ.snd h) (red→≅ᵀ (tmᵀ N))))
   where h = halves dk
 
 decWf : (N : ℕ) {k : RTm ε} → ◇ ⊢ k ∷ El (⌜WfUpTo⌝ q𝒮 (num N)) → WfUpTo 𝒮 N

@@ -61,7 +61,11 @@
 #
 # Tunables (env): START_MB (1500), SHARE_START_MB (3000), STOP_MB (1500 — never above START_MB, or a start stops at once),
 # RESERVE_MB (0 = never stop while sharing),
-# SETTLE (60), POLL (3), SHARE (1), MAX_STOPS (3), MIN_RUN (300).
+# SETTLE (60), POLL (3), SHARE (1), MAX_STOPS (3), MIN_RUN (300),
+# MAX_RUN (0 = none): seconds ONE run of CMD may take (waiting not counted);
+#   past it the run is stopped and the guard exits 124.  A module far past its
+#   budget is not going to finish usefully (2026-12-05: GcdRoute2Kernel ran
+#   4 h to an OOM kill; the user: "after a few minutes its obviously not good").
 set -u
 set -m   # job control: each run of CMD gets its own process group, pgid = its pid
 [ "$#" -ge 3 ] && [ "$2" = "--" ] || { echo "usage: $0 LOG -- CMD [ARGS...]" >&2; exit 2; }
@@ -75,6 +79,7 @@ SETTLE="${SETTLE:-60}"
 POLL="${POLL:-3}"
 MAX_STOPS="${MAX_STOPS:-3}"
 MIN_RUN="${MIN_RUN:-300}"
+MAX_RUN="${MAX_RUN:-0}"
 AGDA_RE="${AGDA_RE:-^/nix/store/[^ ]*-Agda-[^ ]*/bin/agda }"   # overridable for testing
 
 say() { echo "mem-guard: $(date '+%F %T') $*" >> "$LOG"; }
@@ -149,6 +154,10 @@ while :; do
   while kill -0 "$child" 2>/dev/null; do
     sleep "$POLL"
     kill -0 "$child" 2>/dev/null || break
+    if [ "$MAX_RUN" -gt 0 ] && [ $(( $(date +%s) - started )) -ge "$MAX_RUN" ]; then
+      say "timeout #$run: running ${MAX_RUN} s (MAX_RUN) — stopped, not retried"
+      stop_child; exit 124
+    fi
     f=$(foreign_agda "$child"); a=$(avail_mb)
     if [ -n "$f" ]; then
       if [ "$SHARE" != 1 ]; then reason="foreign agda (pid $(echo $f | tr '\n' ' '))"; break; fi

@@ -311,22 +311,29 @@ module Judgment
   Conv nothing  _ _ = ⊥
   Conv (just s) A B = A ≅ B
 
-  data J     : (G : Ctx) (s : Sort Σ) → Tm Σ s ⌊ G ⌋ → ClM (cls s) ⌊ G ⌋ → Set
+  -- The sort is IMPLICIT: a subject's sort is part of its type.  So an
+  -- instance can NAME `J` with a notation (`Spec/Typing`: `_⊢_∷_`) and the
+  -- judgment stays a DATATYPE at every use site.  Agda checks an
+  -- application's target against the expected type BEFORE its arguments
+  -- only when the target is rigid (a datatype, not a defined alias —
+  -- `isRigid`, Rules/Application.hs); behind an alias the arguments were
+  -- elaborated blind (Dogfood's probe: 53 GB → 7.4 GB allocated).
+  data J     : (G : Ctx) {s : Sort Σ} → Tm Σ s ⌊ G ⌋ → ClM (cls s) ⌊ G ⌋ → Set
   data Prems : ∀ {Ψ} (G : Ctx) → List (Prem Ψ) → Asg ⌊ G ⌋ Ψ → Set
 
   data J where
-    ⊢var  : ∀ {G : Ctx} {x A} → G ∋ x ∷ A → J G (vsort Σ) (var x) (clOf vcls A)
+    ⊢var  : ∀ {G : Ctx} {x A} → G ∋ x ∷ A → J G {vsort Σ} (var x) (clOf vcls A)
     -- Every index is a VARIABLE (conversion at the classifier itself, the
     -- conclusion by an equation): a computed index is stuck on `θ`/`e`
     -- when a use site INVERTS a derivation (S9c, measured).
     ⊢conv : ∀ {s} {G : Ctx} {t} {A B : ClM (cls s) ⌊ G ⌋}
-          → J G s t A → Conv (cls s) A B → J G s t B
-    ⊢prim : ∀ {s} {G : Ctx} {t C} → Prim G s t C → J G s t C
+          → J G {s} t A → Conv (cls s) A B → J G {s} t B
+    ⊢prim : ∀ {s} {G : Ctx} {t C} → Prim G s t C → J G {s} t C
     ⊢node : ∀ {s} {G : Ctx} {c : Con Σ s} {xs : ⟦_⟧ Σ (fields Σ c) ⌊ G ⌋} {C : ClM (cls s) ⌊ G ⌋}
             {r : RIx c} (θ : Asg ⌊ G ⌋ (metas (rl c r)))
           → Prems G (prems (rl c r)) (asgF (fields Σ c) xs ++ᵃ θ)
           → C ≡ ⟪ cls s ⟫ᶜ (concl (rl c r)) (asgF (fields Σ c) xs ++ᵃ θ)
-          → J G s (node c xs) C
+          → J G {s} (node c xs) C
 
   -- a judgment premise under 0, 1 or 2 context entries: each context is
   -- written out, so its scope IS the premise's (`⌊ G ▹ A ⌋ = ⌊ G ⌋ ⋯ 1`)
@@ -334,13 +341,13 @@ module Judgment
   data Prems where
     []ᵖ   : ∀ {Ψ} {G : Ctx} {θ : Asg ⌊ G ⌋ Ψ} → Prems G [] θ
     _∷ᵖ⁰_ : ∀ {Ψ} {G : Ctx} {θ : Asg ⌊ G ⌋ Ψ} {s e c} {qs : List (Prem Ψ)}
-          → J G s (⟪ e ⟫ θ) (⟪ cls s ⟫ᶜ c θ)
+          → J G {s} (⟪ e ⟫ θ) (⟪ cls s ⟫ᶜ c θ)
           → Prems G qs θ → Prems G (prem 0 ◇ s e c ∷ qs) θ
     _∷ᵖ¹_ : ∀ {Ψ} {G : Ctx} {θ : Asg ⌊ G ⌋ Ψ} {A s e c} {qs : List (Prem Ψ)}
-          → J (G ▹ ⟪ A ⟫ θ) s (⟪ e ⟫ θ) (⟪ cls s ⟫ᶜ c θ)
+          → J (G ▹ ⟪ A ⟫ θ) {s} (⟪ e ⟫ θ) (⟪ cls s ⟫ᶜ c θ)
           → Prems G qs θ → Prems G (prem 1 (◇ ▸ A) s e c ∷ qs) θ
     _∷ᵖ²_ : ∀ {Ψ} {G : Ctx} {θ : Asg ⌊ G ⌋ Ψ} {A B s e c} {qs : List (Prem Ψ)}
-          → J ((G ▹ ⟪ A ⟫ θ) ▹ ⟪ B ⟫ θ) s (⟪ e ⟫ θ) (⟪ cls s ⟫ᶜ c θ)
+          → J ((G ▹ ⟪ A ⟫ θ) ▹ ⟪ B ⟫ θ) {s} (⟪ e ⟫ θ) (⟪ cls s ⟫ᶜ c θ)
           → Prems G qs θ → Prems G (prem 2 (◇ ▸ A ▸ B) s e c ∷ qs) θ
     _∷ᵉ_ : ∀ {Ψ} {G : Ctx} {θ : Asg ⌊ G ⌋ Ψ} {s k} {e₁ e₂ : Ex Ψ s k} {qs : List (Prem Ψ)}
          → ⟪ e₁ ⟫ θ ≡ ⟪ e₂ ⟫ θ

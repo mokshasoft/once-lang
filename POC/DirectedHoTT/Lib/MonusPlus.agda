@@ -357,36 +357,22 @@ mpSTm = lam (lam (natrec (lam mpSZTm) (lam mpSSTm) (var (vs vz))))
 
 ⊢mpS : {Γ : Ctx} →
        ((Γ ▹ Nat) ▹ mpAt (var vz)) ⊢ mpSTm ∷ mpAt (nsuc (var (vs vz)))
-⊢mpS {Γ} = ⊢lam ty-Nat (⊢lam ty-Nat inner)
+⊢mpS = ⊢lam ty-Nat (⊢lam ty-Nat inner)
   where
-    -- each piece TYPED: an untyped `where` binding is inferred, not checked
-    Γ1 : Ctx
-    Γ1 = (((Γ ▹ Nat) ▹ mpAt (var vz)) ▹ Nat) ▹ Nat
-    A P B' : RTm ⌊ Γ1 ⌋
     A  = var (vs vz)
     P  = var vz
     B' = var (vs (vs (vs vz)))
 
-    dA : Γ1 ⊢ A ∷ Nat
     dA  = ⊢var (there here)
-    dP : Γ1 ⊢ P ∷ Nat
     dP  = ⊢var here
-    dB' : Γ1 ⊢ B' ∷ Nat
     dB' = ⊢var (there (there (there here)))
 
-    zA : Γ1 ⊢ lam mpSZTm ∷ subTy (single nzero) (mpInner B' P)
     zA = ⊢-cast (sym (mpInner-at B' P nzero))
            (⊢lam (⊢tyIdN (⊢monus ⊢nzero (⊢nsuc dB')) (⊢nsuc dP))
                  (⊢mpZero (⊢var (there here))
                           (⊢var (there (there (there (there here)))))
                           (⊢var here)))
 
-    -- the IH, seen under the step's binders (named: deep, under a renaming tower)
-    ihS : ∀ {X} → (((Γ1 ▹ Nat) ▹ mpInner B' P) ▹ X)
-                  ⊢ var (vs (vs (vs (vs (vs vz))))) ∷ mpAt (w (w (w (w (w (w (var vz)))))))
-    ihS = ⊢-cast (mpAt-w⁶ (var vz)) (⊢var (there (there (there (there (there here))))))
-
-    sA : ((Γ1 ▹ Nat) ▹ mpInner B' P) ⊢ lam mpSSTm ∷ subTy nrs (mpInner B' P)
     sA = ⊢-cast (sym (mpInner-s B' P))
            (⊢lam (⊢tyIdN (⊢monus (⊢nsuc (⊢var (there here)))
                                  (⊢nsuc (⊢var (there (there (there (there (there here)))))))) 
@@ -394,12 +380,10 @@ mpSTm = lam (lam (natrec (lam mpSZTm) (lam mpSSTm) (var (vs vz))))
                  (⊢mpStep (⊢var (there (there here)))
                           (⊢var (there (there (there here))))
                           (⊢var (there (there (there (there (there (there here)))))))
-                          ihS
+                          (⊢-cast (mpAt-w⁶ (var vz))
+                                  (⊢var (there (there (there (there (there here)))))))
                           (⊢var here)))
 
-    inner : Γ1 ⊢ natrec (lam mpSZTm) (lam mpSSTm) A
-                ∷ Π (IdN (monusTm A (nsuc B')) (nsuc P))
-                    (IdN (w A) (plusTm (nsuc (w P)) (nsuc (w B'))))
     inner = ⊢-cast (mpInner-at B' P A)
               (⊢natrec (⊢mpInner dB' dP) zA sA dA)
 
