@@ -64,8 +64,36 @@ ideal: 20 001 allocations (the build), none in the map.
    *Fact:* a μ type whose one constructor has no payload; the tag is known from the pointer.
    A compiler change (the layout of such μ types).
 
+## All list rows (`run.sh`, results-2026-12-05-list.txt)
+
+`list-common.s` holds the shared half in the ideal layout (null nil, 2-word cells): the build (the
+main's `ana` loop, fused), `sumL` (consume), `sumB` (read), `freeL`, `chk` (the order-sensitive
+checksum: a general fold over an owned list). Each `list-<row>.s` defines `run`. `run.sh` measures each
+against C's best shape in Once's layout today (`c-best`) and in the null-nil layout (`c-null`:
+`../c/list.h -DNULLNIL`, the layout a C programmer writes; the default build is byte-identical to before).
+
+| row | owned (linear) | borrowed |
+|---|---|---|
+| sum, drop | forward loop, free each | read loop; then the consuming sum |
+| foldl | fused forward loop carrying acc, free each | read loop |
+| map | **in place** (0 alloc / free / copy) | destination passing, 1 alloc/elem |
+| filter | kept cells relinked in place, dropped freed | destination passing, 1 alloc/kept |
+| expand | cell reused for x, 1 alloc for x+1 | 2 alloc/elem |
+| rev | links rewired in place, 0 alloc | 1 alloc/elem onto acc |
+| general | links reversed down, fold + free up | links reversed down, fold + **restore** up |
+| scan | reversed down; up: acc, payload rewritten, link restored | reversed down; up: a cell per element from the end, link restored |
+| (chk) | reversed down, fold + free up | — |
+
+No row uses a stack or memory beyond its cells: a backward pass reverses the links (an owned list's
+for good, a borrowed list's restored on the way back). Against `c-null` the hand code is 0.71–0.89x the
+instructions in every row and fewer cycles in 16 of 18 (rev-borrowed 1.04x, scan-owned 1.08x: measured
+on a shared machine; to re-measure). Against Once today: 25–50x fewer instructions.
+
+*Facts used beyond list-map's:* reversing a **borrowed** list's links for the length of the fold and
+restoring them is unobservable (single-threaded; nothing reads the list during the fold: the borrow's
+scope); a constant `%` is gcc's reciprocal multiply (instruction selection, not cata shape).
+
 ## Next
 
-Every other row, owned and borrowed, before any compiler change: list-sum, list-foldl,
-list-filter, list-expand, list-rev, list-general, list-scan, list-drop, then the tree rows; and a
-linear list map whose layer does not fit (`List Int → List (Int × Int)`).
+The tree rows (owned and borrowed), before any compiler change; a linear list map whose layer does
+not fit (`List Int → List (Int × Int)`); re-measure the two noisy list rows on a quiet machine.

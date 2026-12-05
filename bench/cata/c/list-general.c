@@ -2,20 +2,20 @@
 #include "list.h"
 #define G(r, a) (((r) * (r) + (a)) % 1009)
 #ifdef REC
-static long genO(L *l) { if (!l->tag) { pfree(l, 3); return 0; } long r = genO(l->next); long v = l->v; pfree(l, 3); return G(r, v); }
-static long genB(L *l) { if (!l->tag) return 0; long r = genB(l->next); return G(r, l->v); }
+static long genO(L *l) { if (!ISC(l)) { PFREE(l); return 0; } long r = genO(l->next); long v = l->v; PFREE(l); return G(r, v); }
+static long genB(L *l) { if (!ISC(l)) return 0; long r = genB(l->next); return G(r, l->v); }
 #else
 /* the backward pass: payloads on the traversal stack, folded on the way back */
 static long genO(L *l) {
   long sp = 0, r = 0;
-  while (l->tag) { L *n = l->next; TPUSH(sp, l->v); pfree(l, 3); l = n; }
-  pfree(l, 3);
+  while (ISC(l)) { L *n = l->next; TPUSH(sp, l->v); PFREE(l); l = n; }
+  PFREE(l);
   while (sp) { long a = tstack[--sp]; r = G(r, a); }
   return r;
 }
 static long genB(L *l) {
   long sp = 0, r = 0;
-  for (; l->tag; l = l->next) TPUSH(sp, l->v);
+  for (; ISC(l); l = l->next) TPUSH(sp, l->v);
   while (sp) { long a = tstack[--sp]; r = G(r, a); }
   return r;
 }

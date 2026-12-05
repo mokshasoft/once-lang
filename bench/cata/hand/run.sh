@@ -1,0 +1,52 @@
+#!/bin/bash
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2025-2026 Jonas Claesson
+#
+# bench/cata/hand/run.sh [ROW...] — the hand-written ideal rows against C (README.md).
+# Each row × owned/borrowed: the hand .s (null-nil layout, linked with Once's runtime objects),
+# c-best (C's best shape in Once's layout today) and c-null (the same in the null-nil layout, the
+# layout a C programmer writes); all must exit alike (else FAIL). Prints instructions:u and
+# best-of-5 cycles:u, and hand / c-null.
+set -u
+HERE="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$(cd "$HERE/../../.." && pwd)"
+LIST_N=${LIST_N:-20000}
+OUT=${OUT:-$(mktemp -d)}
+mkdir -p "$OUT"
+ONCE=${ONCE:-$(cd "$ROOT/compiler" && cabal list-bin exe:once 2>/dev/null)}
+C="$HERE/../c"
+
+# Once's runtime objects (_start, once_exhausted, the exit stub), from any program
+if [ ! -f "$OUT/rt.Host.Linux.o" ]; then
+  printf 'main : Act Unit Void\nmain = exit@S . (\\_ -> 0)\n' | cat <(echo 'import I.Linux.Syscalls as S') - > "$OUT/rt.once"
+  (cd "$ROOT" && "$ONCE" build --save-temps --target x86_64 "$OUT/rt.once" -o "$OUT/rt" >/dev/null 2>&1) \
+    || { echo "run.sh: cannot build the runtime objects" >&2; exit 2; }
+fi
+RT="$OUT/rt.Host.Linux.o $OUT/rt.Interpretations.Linux.Syscalls.o"
+
+measure() {
+  local st ins best= c
+  "$1" </dev/null >/dev/null 2>&1; st=$?
+  ins=$(perf stat -x, -e instructions:u "$1" 2>&1 >/dev/null | awk -F, '/instructions/{print $1}')
+  for _ in 1 2 3 4 5; do
+    c=$(perf stat -x, -e cycles:u "$1" 2>&1 >/dev/null | awk -F, '/cycles/{print $1}')
+    if [ -z "$best" ] || [ "$c" -lt "$best" ]; then best=$c; fi
+  done
+  echo "$st $ins $best"
+}
+
+rows=("$@")
+[ ${#rows[@]} -eq 0 ] && rows=(list-drop list-sum list-foldl list-map list-filter list-expand list-rev list-general list-scan)
+printf '%-13s %-8s %5s %10s %10s %10s %10s %10s %10s  %s\n' row mode exit hand-ins c-null-ins c-best-ins hand-cyc c-null-cyc c-best-cyc 'hand/c-null (ins, cyc)'
+for row in "${rows[@]}"; do
+  for mode in owned borrowed; do
+    b="$OUT/$row-$mode"; M=$(echo "$mode" | tr a-z A-Z); D=""; [ "$mode" = owned ] && D="--defsym OWNED=1"
+    as -I "$HERE" --defsym LIST_N="$LIST_N" $D "$HERE/$row.s" -o "$b.o" && ld -o "$b.hand" "$b.o" $RT || { echo "$row $mode: hand BUILD FAILED"; continue; }
+    gcc -O2 -fwrapv -DLIST_N="$LIST_N" -D"$M" -I"$C" "$C/$row.c" -o "$b.best"
+    gcc -O2 -fwrapv -DLIST_N="$LIST_N" -D"$M" -DNULLNIL -I"$C" "$C/$row.c" -o "$b.null"
+    read -r sh ih ch < <(measure "$b.hand"); read -r sb ib cb < <(measure "$b.best"); read -r sr ir cr < <(measure "$b.null")
+    v=$sh; { [ "$sh" = "$sb" ] && [ "$sh" = "$sr" ]; } || v="FAIL:$sh/$sb/$sr"
+    printf '%-13s %-8s %5s %10s %10s %10s %10s %10s %10s  %.2f %.2f\n' "$row" "$mode" "$v" "$ih" "$ir" "$ib" "$ch" "$cr" "$cb" \
+      "$(echo "$ih/$ir" | bc -l)" "$(echo "$ch/$cr" | bc -l)"
+  done
+done

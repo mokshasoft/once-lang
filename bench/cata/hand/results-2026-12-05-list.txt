@@ -1,0 +1,22 @@
+# bench/cata/hand, LIST_N=20000, x86_64, 2026-12-05 (machine shared: cycles noisy, re-measure rev-borrowed / scan-owned)
+# hand: null-nil layout (README). c-null: C's best shape in the same layout (list.h -DNULLNIL). c-best: in Once's layout today.
+row           mode      exit   hand-ins c-null-ins c-best-ins   hand-cyc c-null-cyc c-best-cyc  hand/c-null (ins, cyc)
+list-drop     owned        0     380109     508316     528376     267242     535806     617848  0.75 0.50
+list-drop     borrowed    16     400103     528324     548382     266640     484048     533047  0.76 0.55
+list-sum      owned       16     400109     528324     548379     270823     505158     561587  0.76 0.54
+list-sum      borrowed   144     480119     628334     648372     404619     665141     704985  0.76 0.61
+list-foldl    owned      101     600115     768308     788369     460255     722000     821435  0.78 0.64
+list-foldl    borrowed   229     680111     848310     868366     571577     893781     906412  0.80 0.64
+list-map      owned      208     660113     928368     968418     475591     703008     782966  0.71 0.68
+list-map      borrowed    80    1000208    1269383    1349498     649907     891167    1035589  0.79 0.73
+list-filter   owned      177     653436     755919     802637     392712     634349     693095  0.86 0.62
+list-filter   borrowed    49     826798     929290     976039     526397     651324     788755  0.89 0.81
+list-expand   owned      224    1160187    1548507    1648596    1009445    1131968    1290392  0.75 0.89
+list-expand   borrowed    96    1480279    1809499    1929648     936735    1089981    1325955  0.82 0.86
+list-rev      owned       16     660110     908359     968449     659423     771638     745859  0.73 0.85
+list-rev      borrowed   144     980198    1188463    1328581     867549     836829     978757  0.82 1.04
+list-general  owned       10     720107     948366     988417     576061     830995     884173  0.76 0.69
+list-general  borrowed   138     860115    1008367    1048419     705083     942866    1015703  0.85 0.75
+list-scan     owned       16     820117    1088355    1128407     819810     761295    1028513  0.75 1.08
+list-scan     borrowed   144    1160206    1348464    1588580     791824     906701    1177146  0.86 0.87
+
