@@ -1,0 +1,38 @@
+# bench/sort, x86_64, 2026-12-05 (machine shared).
+## LIST_N=100
+row        mode      exit     once-ins c-best-ins c-null-ins     once-cyc c-best-cyc c-null-cyc
+insertion  owned      200     37058519     191582     191138     34937119     302549     303381
+insertion  borrowed   200     37115198     194125     193066     35467692     260247     281741
+bubble     owned      200     81743286     358054     358137     43597112     358729     362844
+bubble     borrowed   200     81799964     352388     351556     44335925     363159     366909
+merge      owned      200            -     184495     183155            -     304291     301650
+merge      borrowed   200            -     187045     185192            -     301863     280073
+heap       owned      200            -     200612     200297            -     284485     289057
+heap       borrowed   200            -     203052     202331            -     310746     290100
+## LIST_N=200
+row        mode      exit     once-ins c-best-ins c-null-ins     once-cyc c-best-cyc c-null-cyc
+insertion  owned       97    259504195     243063     242219    260836309     336033     309402
+insertion  borrowed    73    259619562     248114     246047    257695592     385959     333186
+bubble     owned       97    586608165     917515     917698    307048014     605141     657526
+bubble     borrowed    73    586714071     885250     883616    313281607     607338     658814
+merge      owned       97            -     201716     199089            -     312036     320816
+merge      borrowed    73            -     206765     203126            -     329719     310315
+heap       owned       97            -     245272     244657            -     348420     344947
+heap       borrowed    73            -     250113     248692            -     349819     361872
+
+## C only, owned (today's layout / null nil):
+insertion n=2000 today ins=6309520 cyc=8531728
+insertion n=2000 -DNULLNIL ins=6301471 cyc=4439176
+bubble n=2000 today ins=74260890 cyc=30213673
+bubble n=2000 -DNULLNIL ins=74262872 cyc=32005162
+merge n=2000 today ins=555714 cyc=532520
+merge n=2000 -DNULLNIL ins=530052 cyc=497848
+merge n=20000 today ins=4765283 cyc=4456208
+merge n=20000 -DNULLNIL ins=4509223 cyc=3413887
+heap n=2000 today ins=1312809 cyc=1122262
+heap n=2000 -DNULLNIL ins=1306790 cyc=1105725
+heap n=20000 today ins=15166078 cyc=13919414
+heap n=20000 -DNULLNIL ins=15106024 cyc=13868453
+
+## bench/cata/hand/list-mapn.s (the shrinking layer), N = 20000, owned: the cata alone (ticks) / whole-program instructions
+REUSE 177262 / 740149; ALLOCATE 364846 / 980229; ALLOCATE + splice 382498 / 960231

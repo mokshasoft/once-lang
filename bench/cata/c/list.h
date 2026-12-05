@@ -27,7 +27,10 @@ static inline L *nil(void) { L *c = palloc(CW); c->tag = 0; return c; }
 #endif
 static inline L *cons(long v, L *n) { L *c = palloc(CW); MKC(c); c->v = v; c->next = n; return c; }
 
-static L *build(void) { L *l = nil(); for (long i = LIST_N; i > 0; i--) l = cons(i, l); return l; }
+#ifndef LIST_V
+#define LIST_V(i) (i)                 /* the i-th element (bench/sort: a pseudo-random one) */
+#endif
+static L *build(void) { L *l = nil(); for (long i = LIST_N; i > 0; i--) l = cons(LIST_V(i), l); return l; }
 
 #ifdef REC
 static long sumL(L *l) {

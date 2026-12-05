@@ -1,0 +1,57 @@
+-- sort-bubble: one pass is a fold whose carrier is the list's first layer (Unit + Int * List),
+-- so the pass sees the processed tail's head without `out`: the minimum floats to the front.
+-- n passes by a fold over fuel, a Nat as long as the list, taken in the same fold that rebuilds it.
+
+bpNil : Unit -> Unit + Int * Mu (K Unit + K Int * Id)
+bpNil _ = (inl unit : Unit + Int * Mu (K Unit + K Int * Id))
+
+bpOne : Int -> Unit -> Unit + Int * Mu (K Unit + K Int * Id)
+bpOne x _ = (inr (x, In (inl unit)) : Unit + Int * Mu (K Unit + K Int * Id))
+
+bpKeep : Int -> Int * Mu (K Unit + K Int * Id) -> Unit -> Unit + Int * Mu (K Unit + K Int * Id)
+bpKeep x q _ = (inr (x, In (inr q)) : Unit + Int * Mu (K Unit + K Int * Id))
+
+bpSwap : Int -> Int * Mu (K Unit + K Int * Id) -> Unit -> Unit + Int * Mu (K Unit + K Int * Id)
+bpSwap x q _ = (inr (fst q, In (inr (x, snd q))) : Unit + Int * Mu (K Unit + K Int * Id))
+
+bpTwo : Int -> Int * Mu (K Unit + K Int * Id) -> Unit + Int * Mu (K Unit + K Int * Id)
+bpTwo x q = case (bpKeep x q) (bpSwap x q) (fst q < x)
+
+bpCons : Int * (Unit + Int * Mu (K Unit + K Int * Id)) -> Unit + Int * Mu (K Unit + K Int * Id)
+bpCons p = case (bpOne (fst p)) (bpTwo (fst p)) (snd p)
+
+passL : Mu (K Unit + K Int * Id) -> Unit + Int * Mu (K Unit + K Int * Id)
+passL = cata (case bpNil bpCons)
+
+pass : Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+pass l = In (passL l)
+
+lenNil : Unit -> (Mu (K Unit + Id)) * (Mu (K Unit + K Int * Id))
+lenNil _ = (In (inl unit), In (inl unit))
+
+lenCons : Int * ((Mu (K Unit + Id)) * (Mu (K Unit + K Int * Id))) -> (Mu (K Unit + Id)) * (Mu (K Unit + K Int * Id))
+lenCons p = (In (inr (fst (snd p))), In (inr (fst p, snd (snd p))))
+
+lenP : Mu (K Unit + K Int * Id) -> (Mu (K Unit + Id)) * (Mu (K Unit + K Int * Id))
+lenP = cata (case lenNil lenCons)
+
+pZero : Unit -> Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+pZero _ l = l
+
+pSucc : (Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)) -> Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+pSucc k l = k (pass l)
+
+passes : Mu (K Unit + Id) -> Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+passes = cata (case pZero pSucc)
+
+bsortP : (Mu (K Unit + Id)) * (Mu (K Unit + K Int * Id)) -> Mu (K Unit + K Int * Id)
+bsortP r = passes (fst r) (snd r)
+
+bsort : Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+bsort xs = bsortP (lenP xs)
+
+owned : Mu (K Unit + K Int * Id) -> Int
+owned xs = chkL (bsort xs)
+
+borrowed : Mu (K Unit + K Int * Id) -> Int
+borrowed xs = chkL (bsort xs) + 1000 * sumL xs

@@ -1,0 +1,39 @@
+-- sort-insertion: a fold of inserts. insert is itself a fold over the sorted list whose carrier
+-- is a function of the pending element (Unit + Int: none, or x still to place), so every cell is
+-- used once (linear) and no `out` is needed.
+
+insOne : Int -> Mu (K Unit + K Int * Id)
+insOne x = In (inr (x, In (inl unit)))
+
+insNil : Unit -> Unit + Int -> Mu (K Unit + K Int * Id)
+insNil _ m = case nilL insOne m
+
+insDone : Int * (Unit + Int -> Mu (K Unit + K Int * Id)) -> Unit -> Mu (K Unit + K Int * Id)
+insDone p _ = In (inr (fst p, snd p (inl unit)))
+
+insFront : Int * (Unit + Int -> Mu (K Unit + K Int * Id)) -> Int -> Unit -> Mu (K Unit + K Int * Id)
+insFront p x _ = In (inr (x, In (inr (fst p, snd p (inl unit)))))
+
+insLater : Int * (Unit + Int -> Mu (K Unit + K Int * Id)) -> Int -> Unit -> Mu (K Unit + K Int * Id)
+insLater p x _ = In (inr (fst p, snd p (inr x)))
+
+insPend : Int * (Unit + Int -> Mu (K Unit + K Int * Id)) -> Int -> Mu (K Unit + K Int * Id)
+insPend p x = case (insFront p x) (insLater p x) (fst p < x)
+
+insCons : Int * (Unit + Int -> Mu (K Unit + K Int * Id)) -> Unit + Int -> Mu (K Unit + K Int * Id)
+insCons p m = case (insDone p) (insPend p) m
+
+insC : Mu (K Unit + K Int * Id) -> Unit + Int -> Mu (K Unit + K Int * Id)
+insC = cata (case insNil insCons)
+
+isCons : Int * Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+isCons p = insC (snd p) (inr (fst p))
+
+isort : Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+isort = cata (case nilL isCons)
+
+owned : Mu (K Unit + K Int * Id) -> Int
+owned xs = chkL (isort xs)
+
+borrowed : Mu (K Unit + K Int * Id) -> Int
+borrowed xs = chkL (isort xs) + 1000 * sumL xs
