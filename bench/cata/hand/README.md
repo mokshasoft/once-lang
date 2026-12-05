@@ -203,10 +203,17 @@ chunk, doubling), which is still to measure.
 with the leaf-skipping recursion (map 143k vs 139k), which was already as fast. tree-flatten gains
 10% from its list consumer's forward fold (366k vs 409k).
 
+*Trees, twigs* (`twig-common.s`, `tree-{sum,general,map}.twig.s`): a node whose children are both
+leaves (half the nodes of a full tree) becomes a 1-word cell `[v]`, referred to by its address + 1;
+every child reference is then null, a twig (odd) or a node. The bottom level shrinks from 24 to 8 bytes
+a node (a third less memory) and loses its push/pop. The result is 20% fewer instructions overall,
+but the row alone gains only 0–11%: sum 64.9k vs 62.9k (owned), general 107k vs 114k, map 124k vs
+139k (owned) and 213k vs 239k (borrowed). The cost: a three-way test at every child reference,
+in every tree consumer. *Fact:* none beyond the layout; the twig constructor shape is static.
+
 ## Next
 
 Every row has its ideal code in D621's layout; the list variants show that chunks + the affine fold
-beat it. Still to try before choosing the representation: growing chunks (memory for short lists), SIMD
-over full chunks (x86-64-v3), and a tree variant with more data per cell (a node whose children
-are both leaves as a 1-word cell behind a tagged pointer); then one representation that
+beat it. Still to try before choosing the representation: growing chunks (memory for short lists) and
+SIMD over full chunks (x86-64-v3); then one representation that
 works with the ABI and everything else (the user, 2026-12-05), and the compiler change once.
