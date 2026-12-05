@@ -58,4 +58,16 @@ static void freeL(L *l) { while (ISC(l)) { L *n = l->next; PFREE(l); l = n; } PF
 #endif
 
 static long run(L *xs);
+#ifdef TIMING
+/* the row alone: TSC ticks around run, written to fd 3 (hand/run.sh) */
+#include <x86intrin.h>
+#include <unistd.h>
+int main(void) {
+  void *in = build(); unsigned a; _mm_lfence(); unsigned long t0 = __rdtsc(); _mm_lfence();
+  long r = run(in); _mm_lfence(); unsigned long t1 = __rdtscp(&a); unsigned long d = t1 - t0;
+  if (write(3, &d, sizeof d) < 0) { }
+  return (int)(r % 256);
+}
+#else
 int main(void) { return (int)(run(build()) % 256); }
+#endif

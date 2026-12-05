@@ -1,0 +1,26 @@
+-- list-mapw: a store algebra whose output layer does NOT fit the consumed cell
+-- (List Int -> List (Int * Int): each element becomes a pair). Owned: the old
+-- cell is freed and a larger one allocated per element (the payload words moved,
+-- nothing else copied); the in-place reuse of list-map is not available.
+-- Borrowed: a fresh cell per element.
+
+nilW : Unit -> Mu (K Unit + K (Int * Int) * Id)
+nilW _ = In (inl unit)
+
+mapWCons : Int * Mu (K Unit + K (Int * Int) * Id) -> Mu (K Unit + K (Int * Int) * Id)
+mapWCons p = In (inr ((fst p * 3 + 1, fst p), snd p))
+
+mapW : Mu (K Unit + K Int * Id) -> Mu (K Unit + K (Int * Int) * Id)
+mapW = cata (case nilW mapWCons)
+
+chkWCons : (Int * Int) * Int -> Int
+chkWCons p = snd p * 31 + fst (fst p) + 7 * snd (fst p)
+
+chkW : Mu (K Unit + K (Int * Int) * Id) -> Int
+chkW = cata (case zeroI chkWCons)
+
+owned : Mu (K Unit + K Int * Id) -> Int
+owned xs = chkW (mapW xs)
+
+borrowed : Mu (K Unit + K Int * Id) -> Int
+borrowed xs = chkW (mapW xs) + 1000 * sumL xs

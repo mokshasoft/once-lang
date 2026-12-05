@@ -6,11 +6,13 @@
 # Each row × owned/borrowed: the hand .s (null-nil layout, linked with Once's runtime objects),
 # c-best (C's best shape in Once's layout today) and c-null (the same in the null-nil layout, the
 # layout a C programmer writes); all must exit alike (else FAIL). Prints instructions:u and
-# best-of-5 cycles:u, and hand / c-null.
+# best-of-5 cycles:u of the whole program, and the row alone: the least of 15 TSC readings around
+# `run` (TIMING builds, which write the ticks to fd 3), with hand / c-null for both.
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../../.." && pwd)"
 LIST_N=${LIST_N:-20000}
+TREE_D=${TREE_D:-14}
 OUT=${OUT:-$(mktemp -d)}
 mkdir -p "$OUT"
 ONCE=${ONCE:-$(cd "$ROOT/compiler" && cabal list-bin exe:once 2>/dev/null)}
@@ -35,18 +37,30 @@ measure() {
   echo "$st $ins $best"
 }
 
+tsc() {
+  local m= t
+  for _ in $(seq 15); do
+    "$1" 3>"$OUT/tsc" >/dev/null 2>&1; t=$(od -An -t u8 "$OUT/tsc" | tr -d ' ')
+    if [ -z "$m" ] || [ "$t" -lt "$m" ]; then m=$t; fi
+  done
+  echo "$m"
+}
+
 rows=("$@")
-[ ${#rows[@]} -eq 0 ] && rows=(list-drop list-sum list-foldl list-map list-filter list-expand list-rev list-general list-scan)
-printf '%-13s %-8s %5s %10s %10s %10s %10s %10s %10s  %s\n' row mode exit hand-ins c-null-ins c-best-ins hand-cyc c-null-cyc c-best-cyc 'hand/c-null (ins, cyc)'
+[ ${#rows[@]} -eq 0 ] && rows=(list-drop list-sum list-foldl list-map list-filter list-expand list-rev list-general list-scan tree-drop tree-sum tree-height tree-general tree-map tree-mirror tree-prune tree-flatten)
+printf '%-13s %-8s %5s %9s %9s %9s %9s %9s %9s %8s %8s  %s\n' row mode exit hand-ins c-null-ins c-best-ins hand-cyc c-null-cyc c-best-cyc hand-row c-null-row 'hand/c-null (ins, cyc, row)'
 for row in "${rows[@]}"; do
   for mode in owned borrowed; do
     b="$OUT/$row-$mode"; M=$(echo "$mode" | tr a-z A-Z); D=""; [ "$mode" = owned ] && D="--defsym OWNED=1"
-    as -I "$HERE" --defsym LIST_N="$LIST_N" $D "$HERE/$row.s" -o "$b.o" && ld -o "$b.hand" "$b.o" $RT || { echo "$row $mode: hand BUILD FAILED"; continue; }
-    gcc -O2 -fwrapv -DLIST_N="$LIST_N" -D"$M" -I"$C" "$C/$row.c" -o "$b.best"
-    gcc -O2 -fwrapv -DLIST_N="$LIST_N" -D"$M" -DNULLNIL -I"$C" "$C/$row.c" -o "$b.null"
+    as -I "$HERE" --defsym LIST_N="$LIST_N" --defsym TREE_D="$TREE_D" $D "$HERE/$row.s" -o "$b.o" && ld -o "$b.hand" "$b.o" $RT || { echo "$row $mode: hand BUILD FAILED"; continue; }
+    gcc -O2 -fwrapv -DLIST_N="$LIST_N" -DTREE_D="$TREE_D" -D"$M" -I"$C" "$C/$row.c" -o "$b.best"
+    gcc -O2 -fwrapv -DLIST_N="$LIST_N" -DTREE_D="$TREE_D" -D"$M" -DNULLNIL -I"$C" "$C/$row.c" -o "$b.null"
+    as -I "$HERE" --defsym LIST_N="$LIST_N" --defsym TREE_D="$TREE_D" --defsym TIMING=1 $D "$HERE/$row.s" -o "$b.t.o" && ld -o "$b.t.hand" "$b.t.o" $RT
+    gcc -O2 -fwrapv -DLIST_N="$LIST_N" -DTREE_D="$TREE_D" -D"$M" -DNULLNIL -DTIMING -I"$C" "$C/$row.c" -o "$b.t.null"
+    th=$(tsc "$b.t.hand"); tn=$(tsc "$b.t.null")
     read -r sh ih ch < <(measure "$b.hand"); read -r sb ib cb < <(measure "$b.best"); read -r sr ir cr < <(measure "$b.null")
     v=$sh; { [ "$sh" = "$sb" ] && [ "$sh" = "$sr" ]; } || v="FAIL:$sh/$sb/$sr"
-    printf '%-13s %-8s %5s %10s %10s %10s %10s %10s %10s  %.2f %.2f\n' "$row" "$mode" "$v" "$ih" "$ir" "$ib" "$ch" "$cr" "$cb" \
-      "$(echo "$ih/$ir" | bc -l)" "$(echo "$ch/$cr" | bc -l)"
+    printf '%-13s %-8s %5s %9s %9s %9s %9s %9s %9s %8s %8s  %.2f %.2f %.2f\n' "$row" "$mode" "$v" "$ih" "$ir" "$ib" "$ch" "$cr" "$cb" "$th" "$tn" \
+      "$(echo "$ih/$ir" | bc -l)" "$(echo "$ch/$cr" | bc -l)" "$(echo "$th/$tn" | bc -l)"
   done
 done

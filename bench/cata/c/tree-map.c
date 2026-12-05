@@ -2,14 +2,14 @@
 #include "tree.h"
 #define F(v) ((v) * 3 + 1)
 #ifdef REC
-static T *mapO(T *t) { if (!t->tag) { pfree(t, 4); return leaf(); } T *a = mapO(t->l), *b = mapO(t->r); long v = t->v; pfree(t, 4); return node(a, F(v), b); }
-static T *mapB(T *t) { return t->tag ? node(mapB(t->l), F(t->v), mapB(t->r)) : leaf(); }
+static T *mapO(T *t) { if (!ISC(t)) { TFREE(t); return leaf(); } T *a = mapO(t->l), *b = mapO(t->r); long v = t->v; TFREE(t); return node(a, F(v), b); }
+static T *mapB(T *t) { return ISC(t) ? node(mapB(t->l), F(t->v), mapB(t->r)) : leaf(); }
 #else
 /* owned: in place, a worklist of nodes (any order), no allocation */
 static T *mapO(T *t) {
   T *root = t; long sp = 0;
   for (;;) {
-    for (; t->tag; t = t->l) { t->v = F(t->v); TPUSH(sp, t->r); }
+    for (; ISC(t); t = t->l) { t->v = F(t->v); TPUSH(sp, t->r); }
     if (!sp) return root;
     t = (T *)tstack[--sp];
   }
@@ -18,8 +18,8 @@ static T *mapO(T *t) {
 static T *mapB(T *t) {
   T *root, **hole = &root; long sp = 0;
   for (;;) {
-    for (; t->tag; t = t->l) {
-      T *n = palloc(4); n->tag = 1; n->v = F(t->v); *hole = n;
+    for (; ISC(t); t = t->l) {
+      T *n = palloc(TW); MKC(n); n->v = F(t->v); *hole = n;
       TPUSH(sp, t->r); TPUSH(sp, &n->r); hole = &n->l;
     }
     *hole = leaf();

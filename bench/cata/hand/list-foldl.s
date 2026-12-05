@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2025-2026 Jonas Claesson
 # list-foldl (function carrier applied at once): fused to a forward loop carrying acc,
-# acc = (acc*acc + v) % 1009; no closure per layer.
+# acc = (acc*acc + v) % 1009; no closure per layer. Owned: the list spliced onto the free list at the end.
 .include "list-common.s"
 run:
     movq %rdi, %rbx
@@ -12,9 +12,8 @@ run:
     addq (%rdi), %rcx
     MOD1009 %rcx
 .ifdef OWNED
-    movq 8(%rdi), %rsi
-    FREE2 %rdi
-    movq %rsi, %rdi
+    movq %rdi, %rsi              # the last cell so far
+    movq 8(%rdi), %rdi
 .else
     movq 8(%rdi), %rdi
 .endif
@@ -22,7 +21,10 @@ run:
     jnz 1b
 2:
 .ifdef OWNED
-    movq %rcx, %rax
+    testq %rbx, %rbx
+    jz 5f
+    SPLICE2 %rbx, %rsi           # the consumed list, whole
+5:  movq %rcx, %rax
     ret
 .else
     movq %rcx, %rbp

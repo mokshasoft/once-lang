@@ -1,0 +1,307 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2025-2026 Jonas Claesson
+#
+# bench/cata/hand/tree-common.s — the shared half of the hand-written tree rows, IDEAL LAYOUT:
+# a leaf the null pointer, a node 3 words (l at 0, v at 8, r at 16), no tag. A row file
+# includes this and defines `run` (in: %rdi the grown tree; out: %rax).
+#
+# Registers: %r15 heap bump, %r14 the 3-word free list (nodes), %r13 the 2-word free list
+# (list cells, tree-flatten). Helpers clobber %rax %rcx %rdx %rsi %rdi %r8–%r11; `run` may keep
+# values in %rbx %rbp %r12. The worklists live on the hardware stack (the tree's height deep),
+# a room check per push: %rsp must stay above the heap's bump.
+
+.extern once_exhausted
+.extern once_15Interpretations_5Linux_8Syscalls_4exit
+
+.macro ALLOC3 dst
+    movq %r14, \dst
+    testq \dst, \dst
+    jz 91f
+    movq (\dst), %r14
+    jmp 92f
+91: leaq 24(%r15), %r11
+    cmpq %rsp, %r11
+    ja once_exhausted
+    movq %r15, \dst
+    movq %r11, %r15
+92:
+.endm
+
+.macro FREE3 c
+    movq %r14, (\c)
+    movq \c, %r14
+.endm
+
+.macro ALLOC2 dst
+    movq %r13, \dst
+    testq \dst, \dst
+    jz 91f
+    movq (\dst), %r13
+    jmp 92f
+91: leaq 16(%r15), %r11
+    cmpq %rsp, %r11
+    ja once_exhausted
+    movq %r15, \dst
+    movq %r11, %r15
+92:
+.endm
+
+.macro FREE2 c
+    movq %r13, (\c)
+    movq \c, %r13
+.endm
+
+# the stack's room: after a push, %rsp must not have reached the heap
+.macro SCHK
+    cmpq %r15, %rsp
+    jb once_exhausted
+.endm
+
+# x <- x % 1009 (clobbers %rax %rdx)
+.macro MOD1009 x
+    movabsq $-9086255505087856445, %rax
+    imulq \x
+    leaq (%rdx,\x), %rax
+    movq \x, %rdx
+    sarq $63, %rdx
+    sarq $9, %rax
+    subq %rdx, %rax
+    imulq $1009, %rax, %rdx
+    subq %rdx, \x
+.endm
+
+# ZF <- v % 3 == 0 (clobbers %rax %rdx %r10)
+.macro DIV3 v
+    movabsq $6148914691236517206, %rax
+    imulq \v
+    movq \v, %r10
+    sarq $63, %r10
+    subq %r10, %rdx
+    leaq (%rdx,%rdx,2), %rdx
+    cmpq %rdx, \v
+.endm
+
+.section .text
+.globl once_main
+once_main:
+    xorl %r14d, %r14d
+    xorl %r13d, %r13d
+    call build
+    movq %rax, %rdi
+.ifdef TIMING
+    pushq %rdi                   # the row alone: TSC ticks around run, written to fd 3
+    lfence
+    rdtsc
+    lfence
+    shlq $32, %rdx
+    orq %rax, %rdx
+    popq %rdi
+    pushq %rdx
+    call run
+    pushq %rax
+    rdtscp
+    lfence
+    shlq $32, %rdx
+    orq %rax, %rdx
+    popq %rbx                    # the result
+    popq %rax
+    subq %rax, %rdx
+    pushq %rdx
+    movl $1, %eax                # write(3, %rsp, 8)
+    movl $3, %edi
+    movq %rsp, %rsi
+    movl $8, %edx
+    syscall
+    popq %rdx
+    movq %rbx, %rax
+.else
+    call run
+.endif
+    movq %rax, %rdi
+    andl $255, %edi
+    call once_15Interpretations_5Linux_8Syscalls_4exit
+
+# grow: (a, b) <- (node a k b, node (copy b) 2k (copy a)), TREE_D times; b dropped
+build:
+    pushq %rbx
+    pushq %rbp
+    pushq %r12
+    pushq $TREE_D
+    xorl %ebx, %ebx              # a
+    xorl %ebp, %ebp              # b
+    movl $1, %r12d               # k
+    cmpq $0, (%rsp)
+    je 2f
+1:  movq %rbp, %rdi
+    call copyT
+    pushq %rax                   # copy b
+    movq %rbx, %rdi
+    call copyT                   # copy a
+    popq %rcx
+    ALLOC3 %rsi
+    movq %rcx, (%rsi)
+    leaq (%r12,%r12), %rcx
+    movq %rcx, 8(%rsi)
+    movq %rax, 16(%rsi)
+    ALLOC3 %rdx
+    movq %rbx, (%rdx)
+    movq %r12, 8(%rdx)
+    movq %rbp, 16(%rdx)
+    movq %rdx, %rbx
+    movq %rsi, %rbp
+    incq %r12
+    decq (%rsp)
+    jnz 1b
+2:  popq %rax
+    movq %rbp, %rdi
+    call freeT
+    movq %rbx, %rax
+    popq %r12
+    popq %rbp
+    popq %rbx
+    ret
+
+copyT:
+    testq %rdi, %rdi
+    jz 2f
+    pushq %rbx
+    pushq %rbp
+    SCHK
+    movq %rdi, %rbx
+    ALLOC3 %rbp
+    movq 8(%rbx), %rax
+    movq %rax, 8(%rbp)
+    movq (%rbx), %rdi
+    call copyT
+    movq %rax, (%rbp)
+    movq 16(%rbx), %rdi
+    call copyT
+    movq %rax, 16(%rbp)
+    movq %rbp, %rax
+    popq %rbp
+    popq %rbx
+    ret
+2:  xorl %eax, %eax
+    ret
+
+# pre-order worklists: %r8 the stack's base; only non-null right children pushed
+freeT:
+    movq %rsp, %r8
+    testq %rdi, %rdi
+    jz 3f
+1:  movq 16(%rdi), %rsi
+    testq %rsi, %rsi
+    jz 2f
+    pushq %rsi
+    SCHK
+2:  movq (%rdi), %rdx
+    FREE3 %rdi
+    movq %rdx, %rdi
+    testq %rdi, %rdi
+    jnz 1b
+3:  cmpq %r8, %rsp
+    je 4f
+    popq %rdi
+    jmp 1b
+4:  ret
+
+# sumT, owned
+sumT:
+    movq %rsp, %r8
+    xorl %eax, %eax
+    testq %rdi, %rdi
+    jz 3f
+1:  addq 8(%rdi), %rax
+    movq 16(%rdi), %rsi
+    testq %rsi, %rsi
+    jz 2f
+    pushq %rsi
+    SCHK
+2:  movq (%rdi), %rdx
+    FREE3 %rdi
+    movq %rdx, %rdi
+    testq %rdi, %rdi
+    jnz 1b
+3:  cmpq %r8, %rsp
+    je 4f
+    popq %rdi
+    jmp 1b
+4:  ret
+
+# sumT, borrowed (read)
+sumB:
+    movq %rsp, %r8
+    xorl %eax, %eax
+    testq %rdi, %rdi
+    jz 3f
+1:  addq 8(%rdi), %rax
+    movq 16(%rdi), %rsi
+    testq %rsi, %rsi
+    jz 2f
+    pushq %rsi
+    SCHK
+2:  movq (%rdi), %rdi
+    testq %rdi, %rdi
+    jnz 1b
+3:  cmpq %r8, %rsp
+    je 4f
+    popq %rdi
+    jmp 1b
+4:  ret
+
+# chkT, owned: a*3 + v + b*7, post-order. Recursion: the return address is the phase
+# (left done / right done), predicted by the return-stack buffer; null children not called.
+chkT:
+    pushq %rbx
+    pushq %rbp
+    SCHK
+    movq %rdi, %rbx
+    movq (%rdi), %rdi
+    xorl %eax, %eax
+    testq %rdi, %rdi
+    jz 1f
+    call chkT
+1:  leaq (%rax,%rax,2), %rbp
+    addq 8(%rbx), %rbp
+    movq 16(%rbx), %rdi
+    FREE3 %rbx
+    xorl %eax, %eax
+    testq %rdi, %rdi
+    jz 2f
+    call chkT
+2:  imulq $7, %rax, %rax
+    addq %rbp, %rax
+    popq %rbp
+    popq %rbx
+    ret
+
+# chkT at the root (the tree may be a leaf)
+chkR:
+    xorl %eax, %eax
+    testq %rdi, %rdi
+    jz 1f
+    jmp chkT
+1:  ret
+
+# flatten's output: chkL over a 2-word list (null nil), owned — links reversed, then fold + free
+chkL:
+    xorl %esi, %esi
+    testq %rdi, %rdi
+    jz 2f
+1:  movq 8(%rdi), %rdx
+    movq %rsi, 8(%rdi)
+    movq %rdi, %rsi
+    movq %rdx, %rdi
+    testq %rdi, %rdi
+    jnz 1b
+2:  xorl %eax, %eax
+    testq %rsi, %rsi
+    jz 4f
+3:  imulq $31, %rax, %rax
+    addq (%rsi), %rax
+    movq 8(%rsi), %rdx
+    FREE2 %rsi
+    movq %rdx, %rsi
+    testq %rsi, %rsi
+    jnz 3b
+4:  ret

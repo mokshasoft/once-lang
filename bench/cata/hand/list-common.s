@@ -5,18 +5,21 @@
 # (variant B): nil the null pointer, a cons cell 2 words (payload at 0, link at 8), no tag.
 # A row file includes this and defines `run` (in: %rdi the list [1..N]; out: %rax).
 #
-# Registers: %r15 heap bump, %r14 the 2-word free list. The helpers below clobber
+# Registers: %r15 heap bump, %r14 the 2-word free list, %r13 the 3-word one (list-mapw's
+# pair cells). The helpers below clobber
 # %rax %rcx %rdx %rsi %rdi %r8 %r9 %r10 %r11; `run` may keep values in %rbx %rbp %r12 %r13.
 
 .extern once_exhausted
 .extern once_15Interpretations_5Linux_8Syscalls_4exit
 
-# dst <- a 2-word cell: the free list's head, else the bump with the room check
+# dst <- a 2-word cell: the free list's head, else the bump with the room check. The 2-word
+# free list links through offset 8, where a cons cell keeps its link: a consumed list is
+# already a free chain, freed whole by one splice (SPLICE2) instead of a store per cell.
 .macro ALLOC2 dst
     movq %r14, \dst
     testq \dst, \dst
     jz 91f
-    movq (\dst), %r14
+    movq 8(\dst), %r14
     jmp 92f
 91: leaq 16(%r15), %r11
     cmpq %rsp, %r11
@@ -27,8 +30,33 @@
 .endm
 
 .macro FREE2 c
-    movq %r14, (\c)
+    movq %r14, 8(\c)
     movq \c, %r14
+.endm
+
+# the chain first .. last (linked through offset 8, last's link null) onto the free list
+.macro SPLICE2 first last
+    movq %r14, 8(\last)
+    movq \first, %r14
+.endm
+
+.macro ALLOC3 dst
+    movq %r13, \dst
+    testq \dst, \dst
+    jz 91f
+    movq (\dst), %r13
+    jmp 92f
+91: leaq 24(%r15), %r11
+    cmpq %rsp, %r11
+    ja once_exhausted
+    movq %r15, \dst
+    movq %r11, %r15
+92:
+.endm
+
+.macro FREE3 c
+    movq %r13, (\c)
+    movq \c, %r13
 .endm
 
 # x <- x % 1009 (gcc's reciprocal; clobbers %rax %rdx)
@@ -48,9 +76,38 @@
 .globl once_main
 once_main:
     xorl %r14d, %r14d
+    xorl %r13d, %r13d
     call build
     movq %rax, %rdi
+.ifdef TIMING
+    pushq %rdi                   # the row alone: TSC ticks around run, written to fd 3
+    lfence
+    rdtsc
+    lfence
+    shlq $32, %rdx
+    orq %rax, %rdx
+    popq %rdi
+    pushq %rdx
     call run
+    pushq %rax
+    rdtscp
+    lfence
+    shlq $32, %rdx
+    orq %rax, %rdx
+    popq %rbx                    # the result
+    popq %rax
+    subq %rax, %rdx
+    pushq %rdx
+    movl $1, %eax                # write(3, %rsp, 8)
+    movl $3, %edi
+    movq %rsp, %rsi
+    movl $8, %edx
+    syscall
+    popq %rdx
+    movq %rbx, %rax
+.else
+    call run
+.endif
     movq %rax, %rdi
     andl $255, %edi
     call once_15Interpretations_5Linux_8Syscalls_4exit
@@ -59,25 +116,28 @@ once_main:
 build:
     xorl %eax, %eax
     movq $LIST_N, %rcx
+    testq %rcx, %rcx
+    jz 2f
 1:  ALLOC2 %rdx
     movq %rcx, (%rdx)
     movq %rax, 8(%rdx)
     movq %rdx, %rax
     decq %rcx
     jnz 1b
-    ret
+2:  ret
 
-# sumL, owned: front to back, each cell freed
+# sumL, owned: front to back; the list, untouched, spliced onto the free list at the end
 sumL:
     xorl %eax, %eax
     testq %rdi, %rdi
     jz 2f
+    movq %rdi, %rcx
 1:  addq (%rdi), %rax
-    movq 8(%rdi), %rsi
-    FREE2 %rdi
-    movq %rsi, %rdi
+    movq %rdi, %rsi
+    movq 8(%rdi), %rdi
     testq %rdi, %rdi
     jnz 1b
+    SPLICE2 %rcx, %rsi
 2:  ret
 
 # sumL, borrowed: read only
@@ -91,18 +151,20 @@ sumB:
     jnz 1b
 2:  ret
 
-# the list dropped: every cell freed
+# the list dropped: walked to its last cell, spliced whole
 freeL:
     testq %rdi, %rdi
     jz 2f
-1:  movq 8(%rdi), %rsi
-    FREE2 %rdi
-    movq %rsi, %rdi
+    movq %rdi, %rcx
+1:  movq %rdi, %rsi
+    movq 8(%rdi), %rdi
     testq %rdi, %rdi
     jnz 1b
+    SPLICE2 %rcx, %rsi
 2:  ret
 
-# chkL, owned: r = r*31 + v from the end — links reversed going down, folded and freed coming back
+# chkL, owned: r = r*31 + v from the end — links reversed going down, folded coming back, the
+# reversed chain spliced whole
 chk:
     xorl %esi, %esi
     testq %rdi, %rdi
@@ -116,11 +178,12 @@ chk:
 2:  xorl %eax, %eax
     testq %rsi, %rsi
     jz 4f
+    movq %rsi, %rcx              # the reversed chain: last cell first, the old head last
 3:  imulq $31, %rax, %rax
     addq (%rsi), %rax
-    movq 8(%rsi), %rdx
-    FREE2 %rsi
-    movq %rdx, %rsi
+    movq %rsi, %rdx
+    movq 8(%rsi), %rsi
     testq %rsi, %rsi
     jnz 3b
+    SPLICE2 %rcx, %rdx
 4:  ret

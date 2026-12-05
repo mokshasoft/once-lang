@@ -1,14 +1,14 @@
 /* bench/cata/c/tree-mirror.c — see tree-mirror.once */
 #include "tree.h"
 #ifdef REC
-static T *mirO(T *t) { if (!t->tag) { pfree(t, 4); return leaf(); } T *a = mirO(t->l), *b = mirO(t->r); long v = t->v; pfree(t, 4); return node(b, v, a); }
-static T *mirB(T *t) { return t->tag ? node(mirB(t->r), t->v, mirB(t->l)) : leaf(); }
+static T *mirO(T *t) { if (!ISC(t)) { TFREE(t); return leaf(); } T *a = mirO(t->l), *b = mirO(t->r); long v = t->v; TFREE(t); return node(b, v, a); }
+static T *mirB(T *t) { return ISC(t) ? node(mirB(t->r), t->v, mirB(t->l)) : leaf(); }
 #else
 /* owned: two links exchanged per node in place */
 static T *mirO(T *t) {
   T *root = t; long sp = 0;
   for (;;) {
-    while (t->tag) { T *l = t->l; t->l = t->r; t->r = l; TPUSH(sp, t->l); t = l; }
+    while (ISC(t)) { T *l = t->l; t->l = t->r; t->r = l; TPUSH(sp, t->l); t = l; }
     if (!sp) return root;
     t = (T *)tstack[--sp];
   }
@@ -16,8 +16,8 @@ static T *mirO(T *t) {
 static T *mirB(T *t) {
   T *root, **hole = &root; long sp = 0;
   for (;;) {
-    for (; t->tag; t = t->l) {
-      T *n = palloc(4); n->tag = 1; n->v = t->v; *hole = n;
+    for (; ISC(t); t = t->l) {
+      T *n = palloc(TW); MKC(n); n->v = t->v; *hole = n;
       TPUSH(sp, t->r); TPUSH(sp, &n->l); hole = &n->r;
     }
     *hole = leaf();

@@ -64,36 +64,82 @@ ideal: 20 001 allocations (the build), none in the map.
    *Fact:* a μ type whose one constructor has no payload; the tag is known from the pointer.
    A compiler change (the layout of such μ types).
 
-## All list rows (`run.sh`, results-2026-12-05-list.txt)
+## Every row (`run.sh`, results-2026-12-05.txt)
 
-`list-common.s` holds the shared half in the ideal layout (null nil, 2-word cells): the build (the
-main's `ana` loop, fused), `sumL` (consume), `sumB` (read), `freeL`, `chk` (the order-sensitive
-checksum: a general fold over an owned list). Each `list-<row>.s` defines `run`. `run.sh` measures each
-against C's best shape in Once's layout today (`c-best`) and in the null-nil layout (`c-null`:
-`../c/list.h -DNULLNIL`, the layout a C programmer writes; the default build is byte-identical to before).
+`list-common.s` and `tree-common.s` hold the shared half in the ideal layout: the build (the main's
+`ana` loop fused; the tree grower with its copies, as C's), the consumers (`sumL`/`sumT` consume,
+`sumB` reads, `chk*`), and inlined size-class allocation (free-list heads in `%r14`/`%r13`). Each
+`<row>.s` defines `run`. `run.sh [ROW...]` builds each row owned and borrowed and checks that the
+hand code and C agree on the exit code. It then measures the hand code against C's best shape in
+the same layout (`c-null`: `../c/{list,tree}.h -DNULLNIL`, the layout a C programmer writes) and in
+Once's layout today (`c-best`). The measures are whole-program instructions and cycles, plus **the
+row alone**: the least of 15 TSC readings around `run`, from `TIMING` builds of both. Default C
+builds are byte-identical to before both switches. Every hand row also agrees with C at
+N / depth 0, 1, 2, 3 and 7.
 
 | row | owned (linear) | borrowed |
 |---|---|---|
-| sum, drop | forward loop, free each | read loop; then the consuming sum |
-| foldl | fused forward loop carrying acc, free each | read loop |
-| map | **in place** (0 alloc / free / copy) | destination passing, 1 alloc/elem |
-| filter | kept cells relinked in place, dropped freed | destination passing, 1 alloc/kept |
-| expand | cell reused for x, 1 alloc for x+1 | 2 alloc/elem |
-| rev | links rewired in place, 0 alloc | 1 alloc/elem onto acc |
-| general | links reversed down, fold + free up | links reversed down, fold + **restore** up |
-| scan | reversed down; up: acc, payload rewritten, link restored | reversed down; up: a cell per element from the end, link restored |
-| (chk) | reversed down, fold + free up | — |
+| list sum, drop, foldl | forward loop; the list **spliced** onto the free list at the end | read loop |
+| list map | **in place** (0 alloc / free / copy) | destination passing, 1 alloc/elem |
+| list mapw (`Int → Int × Int`) | destination passing, 1 alloc of the larger cell/elem; the input spliced away | the same, input kept |
+| list filter | kept cells relinked in place, dropped freed | destination passing, 1 alloc/kept |
+| list expand | cell reused for x, 1 alloc for x+1 | 2 alloc/elem |
+| list rev | links rewired in place, 0 alloc | 1 alloc/elem onto acc |
+| list general, chk | links reversed down; fold up; reversed chain spliced | links reversed down; fold + **restore** up |
+| list scan | reversed down; up: acc, payload rewritten, link restored | reversed down; up: a cell per element from the end |
+| tree sum, drop | pre-order worklist (hardware stack, non-null right children only), free each | the same, read |
+| tree height | worklist of (node, depth), non-null right children only (a null one's leaf never sets the max) | the same |
+| tree general, chk | post-order recursion over non-null children only (the return address is the phase) | the same |
+| tree map | in place over a worklist | destination passing, (source, hole) pairs for the right |
+| tree mirror | links swapped in place | destination passing, holes swapped |
+| tree prune | worklist of links; a cut node's subtrees freed, its link nulled | destination passing, cut subtrees skipped |
+| tree flatten | reverse in-order down the right spine, consing; free each node | the same, read |
 
-No row uses a stack or memory beyond its cells: a backward pass reverses the links (an owned list's
-for good, a borrowed list's restored on the way back). Against `c-null` the hand code is 0.71–0.89x the
-instructions in every row and fewer cycles in 16 of 18 (rev-borrowed 1.04x, scan-owned 1.08x: measured
-on a shared machine; to re-measure). Against Once today: 25–50x fewer instructions.
+**Results.** Whole-program instructions: 0.60–0.85x of `c-null` in every case; cycles below
+`c-null` in 35 of 36 (list-expand borrowed 1.07x, noisy). Against Once today (`--vcode`, registers):
+lists 25–50x and trees ~17x fewer instructions. **The row alone** (TSC) is at or below C in every
+row where the shape matters: lists 0.76–0.96, trees 0.56–0.90. Plain forward loops (list sum, drop,
+foldl, filter) sit at 0.89–1.04: gcc already emits the same loop there, and the ideal is the
+dependent-load chain (or the `% 1009` chain).
 
-*Facts used beyond list-map's:* reversing a **borrowed** list's links for the length of the fold and
-restoring them is unobservable (single-threaded; nothing reads the list during the fold: the borrow's
-scope); a constant `%` is gcc's reciprocal multiply (instruction selection, not cata shape).
+### Transformations found beyond list-map's, and the fact each rests on
+
+8. **Null nil / null leaf** for every μ type with one payload-free constructor (lists and trees
+   alike): no tag word, no nil cell. *Fact:* the tag is known from the pointer. Compiler change:
+   the layout of such μ types.
+9. **A borrowed list's links reversed for a backward pass and restored on the way back**, so no row
+   needs a stack. *Fact:* nothing reads the list while the fold runs (single-threaded, the borrow's
+   scope).
+10. **Trees: a worklist on the hardware stack, the tree's height deep**, one room check per push
+    (`%rsp` above the heap bump). Only non-null children are pushed. Post-order folds use recursion
+    with null children skipped: the return-stack buffer predicts the phase. *Fact:* the algebra's
+    shape. A pre-order worklist needs a store/reduce/read algebra, or a fold whose pending results
+    are dropped (prune) or rewritable (height: max+1 → the deepest leaf's depth).
+11. **Bottom-tested loops**, with a pop jumping straight into the body (pushed values are non-null).
+    This alone moved tree-height owned from 1.17x to 0.68x of C (row). Instruction selection, no
+    semantic fact.
+12. **A consumed list is already a free chain**: the 2-word class links its free list through
+    offset 8, where a cons cell keeps its link, so an owned consumer frees the whole list with one
+    splice and stores nothing per cell. *Fact:* linearity (the list is dead after the fold). Use it
+    only when nothing of that size is allocated meanwhile; otherwise free per cell, so the cells
+    are reused. An allocator change: per size class, the free link at the type's link offset.
+13. **A layer that does not fit** (list-mapw): destination passing into the larger size class. The
+    old cells cannot be reused and are spliced away at the end; nothing is copied but the payload
+    words. *Fact:* the output layer's size class is greater than the input's.
+14. **A function carrier applied at once is fused** (foldl, rev, flatten): the carrier `X → R` becomes
+    an accumulator, and there is no closure per layer. *Fact:* the cata's result is applied once,
+    right away, to an argument known at the call.
+
+**What the compiler must produce, then (one change for the whole set):** per cata, chosen by algebra
+shape × functor × ownership:
+- forward loop, link reversal or destination passing for lists;
+- a worklist or skipping recursion for trees;
+- in place where the layer fits; splice-free for owned consumers;
+- the null-nil layout; inlined size-class alloc/free with free-list heads in registers;
+- bottom-tested loops, with loop state in registers.
 
 ## Next
 
-The tree rows (owned and borrowed), before any compiler change; a linear list map whose layer does
-not fit (`List Int → List (Int × Int)`); re-measure the two noisy list rows on a quiet machine.
+Every row has its ideal code. Next, per D620: decide the compiler change, once for all these
+shapes (the shape selection, the null-nil layout, the size-class allocator with the free link at
+the link offset). Then decide what to prove, and how R2b resumes against the new lowering.

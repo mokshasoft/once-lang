@@ -38,6 +38,7 @@ algebra does with those results decides whether a forward loop is enough. Three 
 | row | flavour | algebra shape | backward pass? | **owned** (input consumed) | **borrowed** (input used again) |
 |---|---|---|---|---|---|
 | list-map | map | store | **no**: destination passing (the new cell's link is a hole the next step fills) | in place: 0 alloc, 0 free | 1 alloc/elem |
+| list-mapw | map, the layer grows (`Int → Int × Int`) | store | **no** | 1 alloc/elem (a larger cell), the input freed: no in-place reuse | 1 alloc/elem |
 | list-filter | filter | store or pass through | **no**: a dropped element leaves the hole open | kept cells relinked, dropped freed | 1 alloc/kept |
 | list-expand | concatMap (1 → 2) | store (into the innermost new cell) | **no** | reuse + 1 alloc/elem | 2 alloc/elem |
 | list-sum | sum | reduce, associative | **no**: an accumulator, front to back | free/elem | nothing |
