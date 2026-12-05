@@ -26,10 +26,16 @@ x86_64 (`bench/cata/hand`, `bench/sort`) unless marked *estimate*.
   predicate. Chunking adds an index dimension to those invariants: *estimate* 1.5–2x the D621 proof
   per shape, not a new kind of proof. The hardest single piece is filter's in-place compaction
   (§7).
-* **Sorts.** Insertion and bubble sort can be written in Once with folds only, but run about
-  **1000x C** at N = 200 and scale as about n^2.8 (a copy per step). Merge and leftist-heap sort
-  cannot be written efficiently: they look at two heads per step, and Once has no `out`/`para`, so
-  unfolding one layer costs a whole fold (§6).
+* **Sorts.** Two separate findings (§6):
+  - **Today's compiler:** insertion and bubble sort written with folds only run about **1000x C**
+    at N = 200 and grow as about n^2.8 (likely a copy per step). No sort has been hand-coded in the
+    new style yet. They are single-list loops, so near-C is the expectation, not a measurement.
+  - **The language, under any codegen:** merge and leftist-heap sort look at two heads per step.
+    Once has no `out` (one layer off) or `para`, and the fold that stands in for `out`,
+    `cata (fmap In)`, rebuilds the whole list, so a fuelled merge is O(n·m). The fix need not be
+    surface syntax: the compiler can recognise that fold as a pointer read (§6.1). Either way, the
+    layout must be able to address "the rest of the list" cheaply, and this affects chunks
+    (§6.1).
 
 ## 2. The three axes
 
@@ -170,7 +176,7 @@ instruction counts are exact. Each conclusion above holds across several rows, n
 - **bubble**: a pass is a fold whose carrier is the list's first layer, and n passes are a Nat fold
   over fuel.
 - **Both are correct** (checked against Python at N = 0 … 2000 via C). Once at N = 100 / 200
-  (instructions):
+  (instructions; **today's compiler**, not the shape-loop codegen of §4):
 
   | | N = 100 | N = 200 | growth per doubling |
   |---|---|---|---|
@@ -179,12 +185,65 @@ instruction counts are exact. Each conclusion above holds across several rows, n
 
   Expected growth is x4 (O(n²)). The extra factor n suggests a copy of the structure per step. The
   compiler warns "not linear (a copy here)" for the function carriers and the case arms; I haven't
-  confirmed where the copy happens.
+  confirmed where the copy happens. The in-place rewriting of §4 is what removes such copies.
+  Under the shape-loop codegen these sorts are single-list loops, the kind §5 brings to or below
+  C. This is an expectation until they are hand-coded.
 - **Merge and heap sort were not written in Once.** A merge step must look at the heads of two
   lists. Once's surface has `cata`, `In`, `case` and an effectful `ana`, but no `out` (one layer
-  off) and no `para`. Unfolding one layer is then a fold over the whole list, so a fuelled merge is
-  O(n·m). This is the D509 finding: **the language needs `out` (Lambek) or `para` to express the
-  O(n log n) sorts**, or the fallback, a proved prim.
+  off) and no `para`. The only way to unfold one layer is `cata (fmap In)`, which, read literally,
+  rebuilds the whole list. So a fuelled merge is O(n·m) **whatever the codegen**, unless the
+  compiler treats that fold specially (§6.1). This is the D509 finding. The fallback is still a
+  proved prim.
+
+### 6.1 `out` and `para`: an optimisation, not syntax, but it touches the layout
+
+**What the sorts need is `out`,** taking one layer off: `List → 1 + Int × List`. `para` is the
+general form: each layer sees the original substructure as well as the folded result. `out` is
+the case that uses only the substructure.
+
+Both are already expressible as folds:
+- `out = cata (fmap In)` (Lambek's lemma);
+- `para alg = snd ∘ cata ⟨In ∘ fmap fst, alg⟩`, a fold whose carrier rebuilds the subtree next to
+  the result (`docs/design/para-bounded-hylo.md`).
+
+So `para` need not be surface syntax. The compiler can **recognise** these folds the way §4
+recognises an affine algebra:
+- A fold whose algebra is `In ∘ fmap fst` on the substructure component **is the identity on the
+  structure.**
+- For an owned value, the rebuilt substructure is the original cell, so nothing is copied or
+  walked.
+- `cata (fmap In)` then becomes "read the cell": the head and the tail pointer, O(1).
+
+This matches the user's rule (memory: size and speed through compile configuration, not syntax).
+Programs stay total folds, and the proof is one fold law (the Lambek/para identity), proved once.
+
+**Linearity limit.** In `para`, each layer gets the substructure **and** a result computed from it.
+For an owned structure that is two uses of one value. The rule follows:
+- If the algebra uses only the substructure (`out`), or only the result (a plain `cata`), it is
+  linear.
+- If it uses both, the substructure must be lent while the result is computed (a borrow), or it is
+  copied.
+
+The sorts need only `out`, so they stay linear.
+
+**The effect on the layout.** `out` hands back "the rest of the list" as a value. What that value
+is depends on the representation:
+
+| layout | `out` on an owned list | `out` on a borrowed list | merge's output |
+|---|---|---|---|
+| D621 (one element per cell) | head = the cell's payload, tail = its next pointer; the cell is reused for the output (relink, 0 alloc) | tail = the next pointer: free | cells relinked, as C does |
+| chunked | head = `v[s]`, then `s++` in the header; tail = the same chunk pointer | the tail is a position **inside** a chunk: a 2-word view (chunk, s), or chunks aligned to a power of two so masking an interior pointer finds the header | written into fresh chunks (the writer of §3); drained input chunks freed: at most one partial chunk extra per list |
+| trees (`out` on a node) | children = the node's pointers | same | — |
+
+So `out` costs nothing in D621. Chunks need a decision on borrowed tails, one of:
+- **Fat views:** a borrowed list becomes 2 words (pointer, index). That changes the ABI for
+  borrowed list arguments.
+- **Aligned chunks:** 16 header bytes + 14 slots = 128 bytes (K = 14), or 256 bytes (K = 30). An
+  interior pointer to a slot then identifies its chunk by masking. That fixes K to these sizes and
+  wastes alignment space in a bump allocator.
+
+This is not measured. It is the main way `para`/`out` feeds back into the representation choice:
+it favours D621, or chunked with aligned chunks.
 
 What the sorts add to the representation question: bubble on chunks is array swaps within a chunk
 (good); insertion on chunks shifts elements inside a chunk (a memmove of at most K words); merge on
@@ -276,7 +335,9 @@ definition:
 - **Option 2**, with K a configured constant (default 8 until growing chunks are measured).
 - **The affine fold and destination passing** as standard schemas.
 - **Fusion as a separate later pass.**
-- **The language gap `out`/`para`** handled as its own item: the sorts need it whatever the codegen.
+- **`out`/`para` as a recognised fold** (no new syntax): the sorts need it whatever the codegen.
+  If option 2 is chosen, also decide how a borrowed tail inside a chunk is represented: fat views,
+  or aligned chunks with K = 14 or 30 (§6.1).
 
 Option 2 contains option 1 as K = 1, so it does not close a door. The proof is written once over
 slices.
@@ -285,7 +346,9 @@ slices.
 
 * Growing chunks (memory of short lists).
 * SIMD over full chunks (needs an x86-64-v3 target: an ABI and target question).
-* Hand code for the sorts.
+* Hand code for the sorts (insertion and bubble in the shape-loop style; merge and heap with `out`
+  as a pointer read), D621 and chunked.
+* Borrowed tails in chunks: fat views against aligned chunks (§6.1).
 * Where Once's sorts copy (the n^2.8).
 * The same rows on riscv64 / x86_32.
 
