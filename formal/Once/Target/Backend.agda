@@ -22,6 +22,8 @@ open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Data.String using (String)
 open import Once.CCC.Machine.SMCore using (AbstractTrace)
 open import Once.Arith.Machine.IR using (ArithBlock)
+open import Once.SigOp.Info using (SigOpInfo)
+open import Data.Bool using (Bool)
 open import Once.Compile.Emit using (block-symbol; dedup-blocks)
 
 record Backend : Set₁ where
@@ -39,6 +41,9 @@ record Backend : Set₁ where
     -- what the assembler demands of a file (every symbol defined once, every reference
     -- resolved, every symbol one it reads: `CPU.Interface.ArchSemantics.AsmWF`)
     AsmWF : File → Set
+    -- ★ D628: the SigOps this arch computes inline on register words (`SMCore.r-sigop`); the emitter
+    -- (`VEmit`) gives it only those, the others through the buffer and the block's call
+    inline-op : ∀ {A B} → SigOpInfo A B → Bool
 
 -- a block list's table: by symbol, once each (master's `Compile.blocks-<arch>`)
 file-table : ∀ {P : Set} → (ArithBlock → P) → List ArithBlock → List (String × P)

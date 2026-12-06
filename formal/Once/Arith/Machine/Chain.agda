@@ -4,7 +4,7 @@
 ------------------------------------------------------------------------
 -- Once.Arith.Machine.Chain — D628 (plan 0.159): an `Int` arith body as a CHAIN, its first operand then
 -- `+`/`−` of one operand each (`((a + b) − c) + 1`). An operand is an input word (the leaf's word
--- index, `flat-off`) or a small non-negative literal (one a 32-bit immediate holds). A chain is what a
+-- index, `flat-off`) or a small non-negative literal (one the arch's instructions hold as an operand). A chain is what a
 -- two-address machine computes in place, one instruction per operand, so an arch lowers a register-
 -- operand SigOp (`SMCore.r-sigop`) whose body is one inline; any other body it lowers as the block's call.
 -- Arch-generic: each arch reads the same chain.
@@ -26,7 +26,8 @@ open import Once.SigOp.Info using (SigOpSem; blockV)
 data COp : Set where
   cadd csub : COp
 
--- an operand: input word `i`, or the literal `n`
+-- an operand: input word `i`, or the literal `n` (below the arch's immediate bound `lim`: what one of
+-- its instructions holds as an operand; x86-64 `RegSigop.imm32-bound`)
 data Leaf : Set where
   lword : ℕ → Leaf
   limm  : ℕ → Leaf
@@ -37,15 +38,11 @@ record Chain : Set where
     first : Leaf
     rest  : List (COp × Leaf)
 
--- the literals a 32-bit sign-extended immediate holds, non-negative
-immMax : ℕ
-immMax = 2147483648
-
-leafOf : ∀ {sh} → MArithIR sh NInt → Maybe Leaf
-leafOf (ainput p)    = just (lword (flat-off p))
-leafOf (alit (+_ n)) = if n <ᵇ immMax then just (limm n) else nothing
+leafOf : ∀ {sh} → ℕ → MArithIR sh NInt → Maybe Leaf
+leafOf lim (ainput p)    = just (lword (flat-off p))
+leafOf lim (alit (+_ n)) = if n <ᵇ lim then just (limm n) else nothing
 {-# CATCHALL #-}
-leafOf _             = nothing
+leafOf lim _             = nothing
 
 snoc : COp → Maybe Chain → Maybe Leaf → Maybe Chain
 snoc o (just (chain f r)) (just l) = just (chain f (r ++ (o , l) ∷ []))
@@ -56,14 +53,14 @@ leafChain : Maybe Leaf → Maybe Chain
 leafChain (just l) = just (chain l [])
 leafChain nothing  = nothing
 
-chainOf : ∀ {sh} → MArithIR sh NInt → Maybe Chain
-chainOf (aadd x y) = snoc cadd (chainOf x) (leafOf y)
-chainOf (asub x y) = snoc csub (chainOf x) (leafOf y)
+chainOf : ∀ {sh} → ℕ → MArithIR sh NInt → Maybe Chain
+chainOf lim (aadd x y) = snoc cadd (chainOf lim x) (leafOf lim y)
+chainOf lim (asub x y) = snoc csub (chainOf lim x) (leafOf lim y)
 {-# CATCHALL #-}
-chainOf e          = leafChain (leafOf e)
+chainOf lim e          = leafChain (leafOf lim e)
 
--- ★ a SigOp's chain: an `Int` block's body that is one
-chainSem : ∀ {A B} → SigOpSem A B → Maybe Chain
-chainSem (blockV {n = NInt} e _ _) = chainOf e
+-- ★ a SigOp's chain (at the arch's immediate bound `lim`): an `Int` block's body that is one
+chainSem : ∀ {A B} → ℕ → SigOpSem A B → Maybe Chain
+chainSem lim (blockV {n = NInt} e _ _) = chainOf lim e
 {-# CATCHALL #-}
-chainSem _ = nothing
+chainSem lim _ = nothing

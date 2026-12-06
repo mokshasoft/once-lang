@@ -51,8 +51,6 @@ ext-at (haltsV _)     s = s ∷ []
 
 ext-sym : AbstractInstr → List String
 ext-sym (instr-sigop si) = ext-at (SigOpInfo.sem si) (once-symbol-path (SigOpInfo.name si))
--- D628: a register-operand SigOp calls what the SigOp would (a pure FFI's symbol is the file's extern)
-ext-sym (instr-reg-op (r-sigop si _ _)) = ext-at (SigOpInfo.sem si) (once-symbol-path (SigOpInfo.name si))
 {-# CATCHALL #-}
 ext-sym _                = []
 
@@ -117,8 +115,7 @@ private
   ext-sym-asm (instr-sigop si) = ext-at-asm (SigOpInfo.sem si) _ (once-symbol-path-asm (SigOpInfo.name si))
   ext-sym-asm instr-save-closure-reg = []
   ext-sym-asm (instr-alloc-heap _) = []
-  ext-sym-asm (instr-reg-op out-nz) = []
-  ext-sym-asm (instr-reg-op (r-sigop si _ _)) = ext-at-asm (SigOpInfo.sem si) _ (once-symbol-path-asm (SigOpInfo.name si))
+  ext-sym-asm (instr-reg-op _) = []
 
 -- ★ an image's externs are symbols `as` reads
 image-externs-valid : ∀ (t : AbstractTrace) → All AsmSym (image-externs t)

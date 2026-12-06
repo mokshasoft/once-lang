@@ -96,8 +96,6 @@ src-refs (s-code n)      = thunkSym n ∷ []
 instr-refs : AbstractInstr → List String
 instr-refs (instr-ctrl c)           = ctrl-refs c
 instr-refs (instr-sigop si)         = once-symbol-path (name si) ∷ []
--- D628: a register-operand SigOp may call its block (an arch lowers a body that is not a chain so)
-instr-refs (instr-reg-op (r-sigop si _ _)) = once-symbol-path (name si) ∷ []
 instr-refs (instr-load s _)         = src-refs s
 instr-refs (instr-store _ p)        = place-refs p
 -- plan 0.123 A.4: the room check calls the Host's `once_exhausted` when it fails.

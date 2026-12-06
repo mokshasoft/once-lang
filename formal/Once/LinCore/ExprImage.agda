@@ -34,7 +34,11 @@ import Once.LinCore.Lower
 import Once.LinCore.VLower
 import Once.LinCore.VEmit
 import Once.LinCore.CoreOpt
-open import Relation.Binary.PropositionalEquality using (refl)
+import Once.LinCore.Core
+import Once.SigOp.Info
+import Data.Bool
+open import Data.Bool using (Bool; true; false)
+open import Relation.Binary.PropositionalEquality using (refl; _≡_)
 import Once.LinCore.Keys
 import Once.LinCore.ImageBlocks
 import Once.LinCore.Image
@@ -101,23 +105,40 @@ fileAtᵘ B a inl k tl pm ex = Backend.file B (imageAtₘ inl k a tl pm) (file-t
 -- stage (`VLower`: plumbing as renaming; `VEmit`: every name in a slot of its own), its cells and room
 -- checks as the default's. OUTSIDE the proof (as `--unchecked`): for running the corpus and the
 -- benchmarks through it before `VLowerSim`; no theorem is about this file.
-imageAtV : ℕ → List CompiledSrc → ∀ {T : Type} → T <: EffUU → AbstractTrace
-imageAtV k tl pm =
-  -- plan 0.159 T1 b (D625): the core passes first (`CoreOpt`: known closures' bodies in place)
-  let ds = Once.LinCore.CoreOpt.optDefs fmt (Once.LinCore.ExprBuild.ETProg.defs (Once.LinCore.ExprBuild.exprTable fmt tl))
-      f  = Once.LinCore.CoreOpt.opt fmt (Once.LinCore.ExprBuild.mainCore fmt (Once.LinCore.ExprBuild.ETProg.rs (Once.LinCore.ExprBuild.exprTable fmt tl)) pm)
-  in Once.LinCore.VEmit.Emit.progC fmt ldConst k
-       (Once.LinCore.VLower.ProgramV.mainV fmt bw ds f (Once.LinCore.Keys.univ fmt bw ds f) refl)
-       (Once.LinCore.VLower.ProgramV.vprog fmt bw ds f (Once.LinCore.Keys.univ fmt bw ds f) refl)
+-- (`io`: the SigOps the arch computes inline on registers, `Backend.inline-op`, D628. Each stage's result
+-- a function's argument, computed once: B8)
+InlineOp : Set
+InlineOp = ∀ {A B} → Once.SigOp.Info.SigOpInfo A B → Data.Bool.Bool
 
-imageAtVₘ : Bool → Once.CCC.Codegen.AllocExpandClasses.Alloc → ℕ → List CompiledSrc → ∀ {T : Type} → T <: EffUU → AbstractTrace
-imageAtVₘ true  a k tl pm = Once.CCC.Codegen.AllocExpand.expand (Once.CCC.Codegen.AllocExpandClasses.classes a (imageAtV k tl pm)) (imageAtV k tl pm)
-imageAtVₘ false a k tl pm =
-  let o = Once.CCC.Codegen.AllocExpand.outline (Once.CCC.Codegen.AllocExpandClasses.dsizes (imageAtV k tl pm)) (imageAtV k tl pm)
-  in Once.CCC.Codegen.AllocExpand.expand (Once.CCC.Codegen.AllocExpandClasses.classes a o) o
+imageU : InlineOp → ℕ → ∀ {Γ} (ds : Once.LinCore.Core.Defs fmt Γ) (f : Once.LinCore.Core.LTm fmt Γ Once.LinCore.Core.One Once.LinCore.Core.One)
+       → (U : Once.LinCore.Keys.Univ fmt bw) → Once.LinCore.Keys.univ fmt bw ds f ≡ U → AbstractTrace
+imageU io k ds f U e =
+  Once.LinCore.VEmit.Emit.progC fmt ldConst k io (Once.LinCore.VLower.ProgramV.mainV fmt bw ds f U e) (Once.LinCore.VLower.ProgramV.vprog fmt bw ds f U e)
 
-fileAtᵛ : (B : Backend) → Once.CCC.Codegen.AllocExpandClasses.Alloc → Bool → ℕ → List CompiledSrc → ∀ {T : Type} → T <: EffUU → List String → Backend.File B
-fileAtᵛ B a inl k tl pm ex = Backend.file B (room-checks (imageAtVₘ inl a k tl pm)) (file-table (Backend.payload B) (blocksAt tl pm)) ex
+imageV : InlineOp → ℕ → ∀ {Γ} → Once.LinCore.Core.Defs fmt Γ → Once.LinCore.Core.LTm fmt Γ Once.LinCore.Core.One Once.LinCore.Core.One → AbstractTrace
+imageV io k ds f = imageU io k ds f (Once.LinCore.Keys.univ fmt bw ds f) refl
+
+-- plan 0.159 T1 b (D625): the core passes first (`CoreOpt`: known closures' bodies in place)
+imageT : InlineOp → ℕ → Once.LinCore.ExprBuild.ETProg fmt → ∀ {T : Type} → T <: EffUU → AbstractTrace
+imageT io k et pm =
+  imageV io k (Once.LinCore.CoreOpt.optDefs fmt (Once.LinCore.ExprBuild.ETProg.defs et))
+              (Once.LinCore.CoreOpt.opt fmt (Once.LinCore.ExprBuild.mainCore fmt (Once.LinCore.ExprBuild.ETProg.rs et) pm))
+
+imageAtV : InlineOp → ℕ → List CompiledSrc → ∀ {T : Type} → T <: EffUU → AbstractTrace
+imageAtV io k tl pm = imageT io k (Once.LinCore.ExprBuild.exprTable fmt tl) pm
+
+-- its cells (`inl`: the allocator inline, else called)
+expandO : Once.CCC.Codegen.AllocExpandClasses.Alloc → AbstractTrace → AbstractTrace
+expandO a o = Once.CCC.Codegen.AllocExpand.expand (Once.CCC.Codegen.AllocExpandClasses.classes a o) o
+
+expandV : Bool → Once.CCC.Codegen.AllocExpandClasses.Alloc → AbstractTrace → AbstractTrace
+expandV true  a im = expandO a im
+expandV false a im = expandO a (Once.CCC.Codegen.AllocExpand.outline (Once.CCC.Codegen.AllocExpandClasses.dsizes im) im)
+
+-- ★ the file of an image `im` (`imageAtV`), its externs `ex`
+fileAtᵛ : (B : Backend) → Once.CCC.Codegen.AllocExpandClasses.Alloc → Bool → List CompiledSrc → ∀ {T : Type} → T <: EffUU
+        → AbstractTrace → List String → Backend.File B
+fileAtᵛ B a inl tl pm im ex = Backend.file B (room-checks (expandV inl a im)) (file-table (Backend.payload B) (blocksAt tl pm)) ex
 
 -- ★ D500: where the program is not linear (`Linear.sites`), by definition, at the program's
 -- lent-called closure types (D498: its universe's)

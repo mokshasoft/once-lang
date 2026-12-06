@@ -10,28 +10,30 @@
 --     answer's register, or `r8` (the arith blocks' own, no role's) when a later operand reads it
 --     (then `mov r8, d`). A two-operand `+` whose second operand is in `d` is swapped: `fst p + snd p`
 --     with the sum where `snd p` was is `addq first, d`, one instruction.
---   * any other body: the block's call, its argument as a block expects it (a scalar in `rdi`, a
---     compound pushed, `rdi` at it), `rdi` and `rax` kept around it (an arith block keeps the Gp
---     registers: `ArithFrame.block-ccc`).
+--   * no other body: the backend admits only chains (`rsigop-inline?`, `Backend.inline-op`); the
+--     emitter passes any other SigOp through the buffer to the block's call, as before.
 ------------------------------------------------------------------------
 
 module Once.CCC.Target.X86-64.RegSigop where
 
-open import Data.Nat using (ℕ; zero; suc; _*_)
+open import Data.Nat using (ℕ; zero; suc)
 open import Data.Bool using (Bool; true; false; if_then_else_; _∨_; _∧_; not)
-open import Data.List using (List; []; _∷_; _++_; length; reverse; map)
+open import Data.List using (List; []; _∷_; _++_)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Product using (_×_; _,_)
-open import Data.String using (String) renaming (_==_ to _==ˢ_)
-open import Once.Spec.Type using (Base; b-Int; b-Float; b-Unit; b-*; ∅ₖ)
+import Data.String
 open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo)
-open import Once.Target.Symbol using (once-symbol-path)
 open import Once.Arith.Machine.Chain using (Chain; chain; COp; cadd; csub; Leaf; lword; limm; chainSem)
 open import Once.CCC.Target.X86-64.Syntax
-open import Once.Target.X86-64.PhysReg using (Reg; rax; rdi; rsp; r8; showReg)
+open import Once.Target.X86-64.PhysReg using (Reg; r8; showReg)
+
+-- the literals an x86-64 ALU instruction holds as its operand: a 32-bit immediate, sign-extended, so
+-- the non-negative ones below 2^31
+imm32-bound : ℕ
+imm32-bound = 2147483648
 
 eqR : Reg → Reg → Bool
-eqR a b = showReg a ==ˢ showReg b
+eqR a b = Data.String._==_ (showReg a) (showReg b)
 
 -- operand `i`'s register (`r8` past them: no chain names one, `chainSem` reads the block's own leaves)
 nth : List Reg → ℕ → Reg
@@ -79,37 +81,19 @@ chainCode rs d c = chainSwapped rs d (swap rs d c)
     chainSwapped : List Reg → Reg → Chain → Program
     chainSwapped rs d (chain f os) = chainInto rs d (if readsR rs d os then r8 else d) (chain f os)
 
--- the block's call: is its argument a scalar (in `rdi` itself) or a compound (behind it)
-scalar : ∀ {A} → Base ∅ₖ A → Bool
-scalar b-Int   = true
-scalar b-Float = true
-scalar b-Unit  = true
-{-# CATCHALL #-}
-scalar _       = false
+-- ★ the SigOps x86-64 computes inline (`Backend.inline-op`): a chain body
+isChain : Maybe Chain → Bool
+isChain (just _) = true
+isChain nothing  = false
 
-pushes : List Reg → Program
-pushes rs = map (λ r → push (reg r)) (reverse rs)
+rsigop-inline? : ∀ {A B} → SigOpInfo A B → Bool
+rsigop-inline? si = isChain (chainSem imm32-bound (SigOpInfo.sem si))
 
-argIn : Bool → List Reg → Program
-argIn true  []       = []
-argIn true  (r ∷ _)  = movIn rdi (reg r)
-argIn false rs       = pushes rs ++ mov (reg rdi) (reg rsp) ∷ []
-
-argOut : Bool → List Reg → Program
-argOut true  rs = []
-argOut false rs = add (reg rsp) (imm (8 * length rs)) ∷ []
-
--- (`rax` kept unless it is the answer's register; `rdi` always)
-callCode : String → Bool → List Reg → Reg → Program
-callCode sym sc rs d =
-  (if eqR d rax then [] else push (reg rax) ∷ []) ++ push (reg rdi) ∷ argIn sc rs ++ call-sym sym ∷ argOut sc rs
-  ++ pop rdi ∷ (if eqR d rax then [] else mov (reg d) (reg rax) ∷ pop rax ∷ [])
-
-codeOr : String → Bool → List Reg → Reg → Maybe Chain → Program
-codeOr sym sc rs d (just c) = chainCode rs d c
-codeOr sym sc rs d nothing  = callCode sym sc rs d
+codeOr : List Reg → Reg → Maybe Chain → Program
+codeOr rs d (just c) = chainCode rs d c
+-- (none: `VEmit` emits `r-sigop` only for what `rsigop-inline?` admits)
+codeOr rs d nothing  = ud2 ∷ []
 
 -- ★ the lowering
 rsigop-x86 : ∀ {A B} → SigOpInfo A B → List Reg → Reg → Program
-rsigop-x86 si rs d =
-  codeOr (once-symbol-path (SigOpInfo.name si)) (scalar (SigOpInfo.baseA si)) rs d (chainSem (SigOpInfo.sem si))
+rsigop-x86 si rs d = codeOr rs d (chainSem imm32-bound (SigOpInfo.sem si))

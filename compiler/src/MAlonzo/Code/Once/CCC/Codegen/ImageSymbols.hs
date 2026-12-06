@@ -228,16 +228,6 @@ d_instr'45'refs_42 v0
                    MAlonzo.Code.Once.Target.Symbol.d_once'45'symbol'45'path_58
                    (coe MAlonzo.Code.Once.SigOp.Info.d_name_116 (coe v4)))
                 (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
-         MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'reg'45'op_2868 v2
-           -> case coe v2 of
-                MAlonzo.Code.Once.CCC.Machine.SMCore.C_r'45'sigop_542 v3 v4 v5 v6 v7
-                  -> coe
-                       MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
-                       (coe
-                          MAlonzo.Code.Once.Target.Symbol.d_once'45'symbol'45'path_58
-                          (coe MAlonzo.Code.Once.SigOp.Info.d_name_116 (coe v5)))
-                       (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
-                _ -> coe v1
          MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'ctrl_2870 v2
            -> coe d_ctrl'45'refs_16 (coe v2)
          MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'room_2874 v2
@@ -253,26 +243,26 @@ d_instr'45'refs_42 v0
                       MAlonzo.Code.Once.CCC.Machine.SMCore.d_room'45'h_2816 (coe v2)))
          _ -> coe v1)
 -- Once.CCC.Codegen.ImageSymbols.adefs
-d_adefs_56 ::
+d_adefs_54 ::
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2850] ->
   [MAlonzo.Code.Agda.Builtin.String.T_String_6]
-d_adefs_56 v0
+d_adefs_54 v0
   = case coe v0 of
       [] -> coe v0
       (:) v1 v2
         -> coe
              MAlonzo.Code.Data.List.Base.du__'43''43'__32
-             (coe d_instr'45'defs_26 (coe v1)) (coe d_adefs_56 (coe v2))
+             (coe d_instr'45'defs_26 (coe v1)) (coe d_adefs_54 (coe v2))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.ImageSymbols.arefs
-d_arefs_62 ::
+d_arefs_60 ::
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2850] ->
   [MAlonzo.Code.Agda.Builtin.String.T_String_6]
-d_arefs_62 v0
+d_arefs_60 v0
   = case coe v0 of
       [] -> coe v0
       (:) v1 v2
         -> coe
              MAlonzo.Code.Data.List.Base.du__'43''43'__32
-             (coe d_instr'45'refs_42 (coe v1)) (coe d_arefs_62 (coe v2))
+             (coe d_instr'45'refs_42 (coe v1)) (coe d_arefs_60 (coe v2))
       _ -> MAlonzo.RTE.mazUnreachableError

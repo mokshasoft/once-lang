@@ -27,7 +27,7 @@ open import Once.Spec.Numerics using (TargetNum)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.CCC.Label using (LabelId; mkLabelId; EntryId; e-fn; e-thunk)
 import Once.Spec.Type as ST
-open import Once.SigOp.Info using (module SigOpInfo; effect; EffectShape; Pure)
+open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo; effect; EffectShape; Pure)
 open import Once.CCC.Machine.SMCore
   using ( AbstractInstr; AbstractTrace; instr-ctrl; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; c-entry; c-ret; c-call-fn
         ; c-start; c-leave; load-from-slot; store-at-slot; lea-slot; restore-input; mov-to-input; mov-to-output; load-at; store-at
@@ -49,7 +49,8 @@ labOf : EntryId → ℕ → LabelId
 labOf (e-fn f)    l = mkLabelId f [] (suc l)
 labOf (e-thunk ℓ) l = mkLabelId (LabelId.owner ℓ) (LabelId.path ℓ ++ LabelId.idx ℓ ∷ []) (suc l)
 
-module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) where
+-- `inlOp`: the SigOps the arch computes inline on register words (`Target.Backend.inline-op`, D628)
+module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (inlOp : ∀ {A B} → SigOpInfo A B → Bool) where
 
   -- what a base's words are to a sigop (`VCode.Step.kind`)
   data Kind : Set where
@@ -64,8 +65,8 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) where
   kind (ST.b-* _ _) = k-mem
   kind (ST.b-+ _ _) = k-mem
 
-  -- ★ D628: a sigop computed on register words (`SMCore.r-sigop`): on an arch with registers, a pure
-  -- one whose argument is words (scalars and pairs of them) and whose answer is one word
+  -- ★ D628: a sigop computed on register words (`SMCore.r-sigop`): one the arch computes inline
+  -- (`inlOp`), pure, whose argument is words (scalars and pairs of them) and whose answer is one word
   wordsB : ∀ {A} → ST.Base ST.∅ₖ A → Bool
   wordsB ST.b-Unit     = true
   wordsB ST.b-Int      = true
@@ -85,7 +86,7 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) where
   regK _     = false
 
   regSig : Sig → Bool
-  regSig s = (0 <ᵇ k) ∧ pureE (effect (Sig.info s)) ∧ wordsB (SigOpInfo.baseA (Sig.info s)) ∧ regK (kind (SigOpInfo.conB (Sig.info s)))
+  regSig s = inlOp (Sig.info s) ∧ pureE (effect (Sig.info s)) ∧ wordsB (SigOpInfo.baseA (Sig.info s)) ∧ regK (kind (SigOpInfo.conB (Sig.info s)))
 
   ----------------------------------------------------------------------
   -- ★ D627: a jump's parallel move, location to location (no buffer round trip)

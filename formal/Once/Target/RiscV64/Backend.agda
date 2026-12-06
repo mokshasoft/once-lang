@@ -11,6 +11,7 @@
 module Once.Target.RiscV64.Backend where
 
 open import Data.Maybe using (just; nothing)
+open import Data.Bool using (false)
 open import Data.List using ([])
 open import Data.Product using (proj₂)
 open import Once.Target.Backend using (Backend)
@@ -26,4 +27,6 @@ backend = record
   ; file = λ t bs ex → F.mkImage (proj₂ (L.compile-trace-cnt entry-owner 0 t)) (just 0) bs ex
   ; empty = F.mkImage [] nothing [] []
   ; AsmWF = F.AsmWF
+  -- D628: none yet (no general registers, `arch-gp = 0`; T4)
+  ; inline-op = λ _ → false
   }

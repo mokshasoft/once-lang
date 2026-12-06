@@ -137,9 +137,14 @@ assemblyCoreᵘ doOpt a inl arch mod = printResult arch (coreAfterᵘ arch a inl
 -- first stage (`ExprImage.fileAtᵛ`: plumbing as renaming; D537: colours `< arch-gp` in registers). OUTSIDE the proof
 -- (plan 0.159 R2): for running the corpus and the benchmarks through it before `VLowerSim`.
 fileOfᵛ : (B : Backend) (a : Alloc) (inl : Bool) (fmt : TargetNum) → ℕ → List CompiledSrc → ∀ {T : Type} → T <: EffUU → Backend.File B
-fileOfᵛ B a inl fmt k srcs pm =
-  Once.LinCore.ExprImage.fileAtᵛ fmt B a inl k (Once.LinCore.ExprBuild.srcOrder fmt srcs []) pm
-    (image-externs (Once.LinCore.ExprImage.imageAtV fmt k (Once.LinCore.ExprBuild.srcOrder fmt srcs []) pm))
+fileOfᵛ B a inl fmt k srcs pm = fileOfᵛ₁ B a inl fmt k (Once.LinCore.ExprBuild.srcOrder fmt srcs []) pm
+  where
+    -- (the sources' order, then the image, each computed once: B8)
+    fileOfᵛ₂ : (B : Backend) (a : Alloc) (inl : Bool) (fmt : TargetNum) → List CompiledSrc → ∀ {T : Type} → T <: EffUU → AbstractTrace → Backend.File B
+    fileOfᵛ₂ B a inl fmt tl pm im = Once.LinCore.ExprImage.fileAtᵛ fmt B a inl tl pm im (image-externs im)
+
+    fileOfᵛ₁ : (B : Backend) (a : Alloc) (inl : Bool) (fmt : TargetNum) → ℕ → List CompiledSrc → ∀ {T : Type} → T <: EffUU → Backend.File B
+    fileOfᵛ₁ B a inl fmt k tl pm = fileOfᵛ₂ B a inl fmt tl pm (Once.LinCore.ExprImage.imageAtV fmt (Backend.inline-op B) k tl pm)
 
 mainAtᵛ : (arch : Arch) → Alloc → Bool → List CompiledSrc → Maybe (Σ Type (λ T → T <: EffUU)) → String ⊎ FileOf arch
 mainAtᵛ arch a inl srcs (just (T , pm)) = inj₂ (toFileOf arch (fileOfᵛ (backend arch) a inl (arch-numerics arch) (arch-gp arch) srcs pm))

@@ -27852,3 +27852,26 @@ lemmas, `ProgFree` ⊥ as for the tag branch). `StackDepth` counts D628's fallba
 operands pushed) and `ImageExterns`/`ImageSymbols` its symbol, as for a SigOp. The list-sum loop: 19 → 16
 instructions per element. The suite (`--vcode`, `--vcode --inline-alloc`, plain) at its baseline. NOT YET
 PROVED (T3): the arch simulations' `c-branch-reg` cases, the proofs that enumerate `FlatCtrl`.
+
+**D630 (2026-12-06; the user: "name all constants", "if the generic parts need specifics they are
+instantiated by the arch"): what the arch computes inline is the arch's; the sum fold's loop rotated; the
+layout's and the arch's numbers named.** Plan 0.159 T1 d. (1) D628 had x86-64 lower a non-chain `r-sigop` as
+the block's call with its operands pushed, so the generic `StackDepth` counted x86's pushes (rax, rdi) and the
+generic symbol tables its call. Now `Target.Backend` has `inline-op : SigOpInfo A B → Bool`, the SigOps the
+arch computes inline on registers (x86-64: `RegSigop.rsigop-inline?`, a chain body; x86-32, riscv64: none
+yet); `VEmit.Emit` takes it as a parameter and emits `r-sigop` only for those, any other SigOp through the
+buffer to the block's call as before. The x86 call fallback, `StackDepth`'s count and the `r-sigop` symbol
+references are gone (an `r-sigop` refers to no symbol and needs no stack). `Arith.Machine.Chain` takes the
+arch's immediate bound as an argument (x86-64 `RegSigop.imm32-bound`, was a literal in the generic module).
+(2) Named: a sum cell's layout in `VLower` (`tagAt`, `payAt`: D381's tag word first, then the side's words),
+the sum fold's block labels (`headL`, `consL`, `nilL`), the x86 word size in the pushes (`slots`).
+(3) The sum fold (VLower): the head only tests the tag; the cons block reads and frees its cell, adds, and
+tests the next cell itself (the loop rotated, its back edge the branch); the nil block frees its cell. Four
+names live in the loop, so nothing spills on x86-64. Loop: 16 → 15 instructions (the spill's two gone; a
+move of the next pointer on each edge left, as the cell and the next pointer conflict at the free).
+(4) B8 in `ExprImage`/`Emit`: the image was built three times per `--vcode` compile (twice in `imageAtVₘ`,
+once more for the externs), the universe twice; each stage is now a function's argument. Also seen, not yet
+changed: `ExprBuild.exprTable` recomputes the rest three times per source (`3^n` in the sources).
+(5) An import renaming in `RegSigop` (`_==_` to `_==ˢ_`), against the house rule, replaced by the qualified
+name. The suite (three modes) at its baseline. The emitter's proof modules that instantiate `VEmit.Emit`
+(`EmitBuf`, `EmitInto`, `EmitAddr`, `EmitNz`, `EmitLit`, `VCheckSound`, `VPlaced`) take the new parameter in T3.

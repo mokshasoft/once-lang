@@ -451,20 +451,37 @@ module Lowering (U : Univ)
   -- (`CoreOpt.sumFold?`) as a FORWARD loop: the accumulator from 0, each cell read, freed, its head
   -- added; at nil the constant added. Its parameters the environment's words (unread), then the list.
   -- Block 0 the head (accumulator, cell), 1 the nil (accumulator), 2 the cons (accumulator, head, next).
+  -- a sum's cell (D381): its tag word first, then the taken side's words (an `Int` list's cons side:
+  -- the head, then the tail's pointer, `payAt 0`, `payAt 1`)
+  tagAt : ℕ
+  tagAt = 0
+
+  payAt : ℕ → ℕ
+  payAt i = suc i
+
   sumFoldFun : ℕ → ℕ → ℕ → ℤ × Sig × Bool → VFun ℕ
   sumFoldFun j wE wC (c , s , hFirst) =
+    -- D630: the head only tests the cell's tag (fewer names live: the four fit x86-64's registers);
+    -- the cons block reads and frees its cell, adds, and tests the next cell itself (the loop rotated:
+    -- its back edge is the branch); the nil block frees its cell
     let x = wE ; z = wE + 1
-        a₀ = wE + 2 ; cl = wE + 3 ; t = wE + 4 ; h₀ = wE + 5 ; n₀ = wE + 6
-        a₁ = wE + 7 ; k₁ = wE + 8 ; r₁ = wE + 9
-        a₂ = wE + 10 ; h₂ = wE + 11 ; n₂ = wE + 12 ; r₂ = wE + 13
-        head = vblock (a₀ ∷ cl ∷ [])
-                 (vld t cl 0 ⨾ vld h₀ cl 1 ⨾ vld n₀ cl 2 ⨾ vfree cl wC ⨾ brt t 2 (a₀ ∷ []) 1 (a₀ ∷ h₀ ∷ n₀ ∷ []))
-        nil  = vblock (a₁ ∷ []) (nilEnd c a₁ k₁ r₁)
-        cons = vblock (a₂ ∷ h₂ ∷ n₂ ∷ []) (vop s (args h₂ a₂) (r₂ ∷ []) ⨾ jmp 0 (r₂ ∷ n₂ ∷ []))
+        a₀ = wE + 2 ; cl₀ = wE + 3 ; t₀ = wE + 4
+        a₁ = wE + 5 ; cl₁ = wE + 6 ; h₁ = wE + 7 ; n₁ = wE + 8 ; r₁ = wE + 9 ; t₁ = wE + 10
+        a₂ = wE + 11 ; cl₂ = wE + 12 ; k₂ = wE + 13 ; r₂ = wE + 14
+        head = vblock (a₀ ∷ cl₀ ∷ []) (vld t₀ cl₀ tagAt ⨾ brt t₀ nilL (a₀ ∷ cl₀ ∷ []) consL (a₀ ∷ cl₀ ∷ []))
+        cons = vblock (a₁ ∷ cl₁ ∷ [])
+                 (vld h₁ cl₁ (payAt 0) ⨾ vld n₁ cl₁ (payAt 1) ⨾ vfree cl₁ wC ⨾ vop s (args h₁ a₁) (r₁ ∷ [])
+                  ⨾ vld t₁ n₁ tagAt ⨾ brt t₁ nilL (r₁ ∷ n₁ ∷ []) consL (r₁ ∷ n₁ ∷ []))
+        nil  = vblock (a₂ ∷ cl₂ ∷ []) (vfree cl₂ wC ⨾ nilEnd c a₂ k₂ r₂)
     in mkFun (e-fn (nameOf j)) (Data.List.upTo wE ++ x ∷ [])
              -- (D627: the cons block next to the head, the loop's side falling through; the nil last)
-             (vlit {b = int} z (+_ zero) ⨾ jmp 0 (z ∷ x ∷ []) , st (wE + 14) (head ∷ cons ∷ nil ∷ []))
+             (vlit {b = int} z (+_ zero) ⨾ jmp headL (z ∷ x ∷ []) , st (wE + 15) (head ∷ cons ∷ nil ∷ []))
     where
+      -- the blocks' labels, in their order
+      headL consL nilL : ℕ
+      headL = 0
+      consL = 1
+      nilL  = 2
       args : ℕ → ℕ → Nm
       args h a = if hFirst then h ∷ a ∷ [] else a ∷ h ∷ []
       -- the nil's constant added (none at 0)

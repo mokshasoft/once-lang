@@ -290,5 +290,5 @@ d_runs_74
       (coe MAlonzo.Code.Once.Inspect.d_dumpIR_68)
       (\ v0 v1 -> coe MAlonzo.Code.Once.Measure.du_statsOf_112 v1)
       (coe MAlonzo.Code.Once.Format.d_formatSource_14)
-      (coe MAlonzo.Code.Once.LinCore.Emit.d_assemblyCore'7515'_476)
-      (coe MAlonzo.Code.Once.LinCore.Emit.d_dumpCore'7515'_466)
+      (coe MAlonzo.Code.Once.LinCore.Emit.d_assemblyCore'7515'_532)
+      (coe MAlonzo.Code.Once.LinCore.Emit.d_dumpCore'7515'_522)

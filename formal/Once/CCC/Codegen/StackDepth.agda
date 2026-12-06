@@ -113,9 +113,6 @@ kindC (c-start _ r)         = k-start r
 kind-plain : AbstractInstr → Kind
 kind-plain instr-call-closure = k-clo
 kind-plain (instr-sigop si)   = k-sig (sigop-need si)
--- D628: a register-operand SigOp, at most its block's call with two registers and its operands pushed
--- around it (`X86-64.RegSigop.callCode`; a chain inline needs none)
-kind-plain (instr-reg-op (r-sigop si as _)) = k-sig (sigop-need si + (2 + Data.List.length as))
 {-# CATCHALL #-}
 kind-plain _                  = k-none
 

@@ -18,6 +18,7 @@ open import Once.Compile.Emit using (entry-owner)
 import Once.CCC.Target.X86-64.File as F
 import Once.CCC.Target.X86-64.AbstractToX86 as L
 import Once.Arith.Backend.X86-64.Emit as A
+import Once.CCC.Target.X86-64.RegSigop as R
 
 backend : Backend
 backend = record
@@ -26,4 +27,5 @@ backend = record
   ; file = λ t bs ex → F.mkImage (proj₂ (L.compile-trace-cnt entry-owner 0 t)) (just 0) bs ex
   ; empty = F.mkImage [] nothing [] []
   ; AsmWF = F.AsmWF
+  ; inline-op = R.rsigop-inline?
   }

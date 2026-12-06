@@ -50,40 +50,38 @@ d_rest_28 v0
   = case coe v0 of
       C_chain_30 v1 v2 -> coe v2
       _ -> MAlonzo.RTE.mazUnreachableError
--- Once.Arith.Machine.Chain.immMax
-d_immMax_32 :: Integer
-d_immMax_32 = coe (2147483648 :: Integer)
 -- Once.Arith.Machine.Chain.leafOf
-d_leafOf_36 ::
+d_leafOf_34 ::
   MAlonzo.Code.Once.Arith.Machine.Shape.T_InputShape_8 ->
+  Integer ->
   MAlonzo.Code.Once.Arith.Machine.IR.T_MArithIR_10 -> Maybe T_Leaf_14
-d_leafOf_36 v0 v1
-  = let v2 = coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 in
+d_leafOf_34 v0 v1 v2
+  = let v3 = coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 in
     coe
-      (case coe v1 of
-         MAlonzo.Code.Once.Arith.Machine.IR.C_alit_14 v3
-           -> case coe v3 of
-                _ | coe geqInt (coe v3) (coe (0 :: Integer)) ->
+      (case coe v2 of
+         MAlonzo.Code.Once.Arith.Machine.IR.C_alit_14 v4
+           -> case coe v4 of
+                _ | coe geqInt (coe v4) (coe (0 :: Integer)) ->
                     coe
                       MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
-                      (coe ltInt (coe v3) (coe d_immMax_32))
+                      (coe ltInt (coe v4) (coe v1))
                       (coe
-                         MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 (coe C_limm_18 (coe v3)))
+                         MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 (coe C_limm_18 (coe v4)))
                       (coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18)
-                _ -> coe v2
-         MAlonzo.Code.Once.Arith.Machine.IR.C_ainput_20 v4
+                _ -> coe v3
+         MAlonzo.Code.Once.Arith.Machine.IR.C_ainput_20 v5
            -> coe
                 MAlonzo.Code.Agda.Builtin.Maybe.C_just_16
                 (coe
                    C_lword_16
                    (coe
                       MAlonzo.Code.Once.Arith.Machine.Shape.du_flat'45'off_178 (coe v0)
-                      (coe v4)))
-         _ -> coe v2)
+                      (coe v5)))
+         _ -> coe v3)
 -- Once.Arith.Machine.Chain.snoc
-d_snoc_42 ::
+d_snoc_46 ::
   T_COp_8 -> Maybe T_Chain_20 -> Maybe T_Leaf_14 -> Maybe T_Chain_20
-d_snoc_42 v0 v1 v2
+d_snoc_46 v0 v1 v2
   = let v3 = coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 in
     coe
       (case coe v1 of
@@ -108,8 +106,8 @@ d_snoc_42 v0 v1 v2
                 _ -> MAlonzo.RTE.mazUnreachableError
          _ -> coe v3)
 -- Once.Arith.Machine.Chain.leafChain
-d_leafChain_54 :: Maybe T_Leaf_14 -> Maybe T_Chain_20
-d_leafChain_54 v0
+d_leafChain_58 :: Maybe T_Leaf_14 -> Maybe T_Chain_20
+d_leafChain_58 v0
   = case coe v0 of
       MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v1
         -> coe
@@ -120,38 +118,44 @@ d_leafChain_54 v0
       MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 -> coe v0
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.Arith.Machine.Chain.chainOf
-d_chainOf_60 ::
+d_chainOf_64 ::
   MAlonzo.Code.Once.Arith.Machine.Shape.T_InputShape_8 ->
+  Integer ->
   MAlonzo.Code.Once.Arith.Machine.IR.T_MArithIR_10 ->
   Maybe T_Chain_20
-d_chainOf_60 v0 v1
-  = let v2 = d_leafChain_54 (coe d_leafOf_36 (coe v0) (coe v1)) in
+d_chainOf_64 v0 v1 v2
+  = let v3
+          = d_leafChain_58 (coe d_leafOf_34 (coe v0) (coe v1) (coe v2)) in
+    coe
+      (case coe v2 of
+         MAlonzo.Code.Once.Arith.Machine.IR.C_aadd_24 v5 v6
+           -> coe
+                d_snoc_46 (coe C_cadd_10)
+                (coe d_chainOf_64 (coe v0) (coe v1) (coe v5))
+                (coe d_leafOf_34 (coe v0) (coe v1) (coe v6))
+         MAlonzo.Code.Once.Arith.Machine.IR.C_asub_28 v5 v6
+           -> coe
+                d_snoc_46 (coe C_csub_12)
+                (coe d_chainOf_64 (coe v0) (coe v1) (coe v5))
+                (coe d_leafOf_34 (coe v0) (coe v1) (coe v6))
+         _ -> coe v3)
+-- Once.Arith.Machine.Chain.chainSem
+d_chainSem_86 ::
+  MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
+  MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
+  Integer ->
+  MAlonzo.Code.Once.SigOp.Info.T_SigOpSem_74 -> Maybe T_Chain_20
+d_chainSem_86 ~v0 ~v1 v2 v3 = du_chainSem_86 v2 v3
+du_chainSem_86 ::
+  Integer ->
+  MAlonzo.Code.Once.SigOp.Info.T_SigOpSem_74 -> Maybe T_Chain_20
+du_chainSem_86 v0 v1
+  = let v2 = coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 in
     coe
       (case coe v1 of
-         MAlonzo.Code.Once.Arith.Machine.IR.C_aadd_24 v4 v5
-           -> coe
-                d_snoc_42 (coe C_cadd_10) (coe d_chainOf_60 (coe v0) (coe v4))
-                (coe d_leafOf_36 (coe v0) (coe v5))
-         MAlonzo.Code.Once.Arith.Machine.IR.C_asub_28 v4 v5
-           -> coe
-                d_snoc_42 (coe C_csub_12) (coe d_chainOf_60 (coe v0) (coe v4))
-                (coe d_leafOf_36 (coe v0) (coe v5))
-         _ -> coe v2)
--- Once.Arith.Machine.Chain.chainSem
-d_chainSem_76 ::
-  MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
-  MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
-  MAlonzo.Code.Once.SigOp.Info.T_SigOpSem_74 -> Maybe T_Chain_20
-d_chainSem_76 ~v0 ~v1 v2 = du_chainSem_76 v2
-du_chainSem_76 ::
-  MAlonzo.Code.Once.SigOp.Info.T_SigOpSem_74 -> Maybe T_Chain_20
-du_chainSem_76 v0
-  = let v1 = coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 in
-    coe
-      (case coe v0 of
-         MAlonzo.Code.Once.SigOp.Info.C_blockV_86 v2 v3 v4
-           -> case coe v3 of
+         MAlonzo.Code.Once.SigOp.Info.C_blockV_86 v3 v4 v5
+           -> case coe v4 of
                 MAlonzo.Code.Once.Arith.Type.C_NInt_8
-                  -> coe d_chainOf_60 (coe v2) (coe v4)
-                _ -> coe v1
-         _ -> coe v1)
+                  -> coe d_chainOf_64 (coe v3) (coe v0) (coe v5)
+                _ -> coe v2
+         _ -> coe v2)
