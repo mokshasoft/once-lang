@@ -18,7 +18,7 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _⊔_; _≡ᵇ_)
+open import Data.Nat using (ℕ; zero; suc; _+_; _⊔_; _≡ᵇ_; _≤ᵇ_)
 open import Data.Bool using (Bool; true; false; not; if_then_else_; _∧_)
 open import Data.Bool.ListAction using (any)
 open import Data.List using (List; []; _∷_; _++_; length; filterᵇ; foldr; map; concatMap; upTo)
@@ -54,6 +54,7 @@ useI (vst p k s)        = p ∷ s ∷ []
 useI (vaddr d p k)      = p ∷ []
 useI (valloc d k)       = []
 useI (vfree p k)        = p ∷ []
+useI (vfreec f l k)     = f ∷ l ∷ []
 useI (vlit d v)         = []
 useI (vtag d t)         = []
 useI (vcode d ℓ)        = []
@@ -68,6 +69,7 @@ defI (vst p k s)        = []
 defI (vaddr d p k)      = d ∷ []
 defI (valloc d k)       = d ∷ []
 defI (vfree p k)        = []
+defI (vfreec f l k)     = []
 defI (vlit d v)         = d ∷ []
 defI (vtag d t)         = d ∷ []
 defI (vcode d ℓ)        = d ∷ []
@@ -279,14 +281,42 @@ colourAll k g (n ∷ ns) cs =
       pref = colours cs (ends (Graph.moves g) n)
   in colourAll k g ns ((n , pick forb pref) ∷ cs)
 
+-- ★ D634: the names a loop's BACK EDGE passes (a jump from block `l` to a block `l′ ≤ l`), coloured
+-- first: a loop's carried value takes its parameter's location before a copy can take it, since a
+-- move left on a back edge costs the loop its branch's jump as well (the conditional branch cannot go
+-- straight back), a copy's only itself
+-- (a back edge's jump: its target's parameters, then its arguments)
+backE : (ℕ → List ℕ) → ℕ → ℕ → List ℕ → List ℕ × List ℕ
+backE P l l′ as = if l′ ≤ᵇ l then P l′ , as else [] , []
+
+cat2 : List ℕ × List ℕ → List ℕ × List ℕ → List ℕ × List ℕ
+cat2 (a , b) (c , d) = a ++ c , b ++ d
+
+backC : (ℕ → List ℕ) → ℕ → VCode ℕ → List ℕ × List ℕ
+backC P l (i ⨾ c)             = backC P l c
+backC P l (jmp l′ as)         = backE P l l′ as
+backC P l (brt t l₀ a₀ l₁ a₁) = cat2 (backE P l l₀ a₀) (backE P l l₁ a₁)
+backC P l (ret xs)            = [] , []
+backC P l leave               = [] , []
+
+backF : (ℕ → List ℕ) → ℕ → List (VBlock ℕ) → List ℕ × List ℕ
+backF P l []       = [] , []
+backF P l (b ∷ bs) = cat2 (backC P l (VBlock.body b)) (backF P (suc l) bs)
+
+-- the back edges' parameters first, then their arguments, the rest in their order
+backFirst : List ℕ × List ℕ → List ℕ → List ℕ
+backFirst (bp , ba) ns =
+  filterᵇ (λ n → memN n bp) ns ++ filterᵇ (λ n → not (memN n bp) ∧ memN n ba) ns
+  ++ filterᵇ (λ n → not (memN n bp) ∧ not (memN n ba)) ns
+
 -- ★ a function's allocation on a target with `k` registers: each name's location number (`< k` a
 -- register), and how many there are
 allocF : ℕ → VFun ℕ → (ℕ → ℕ) × ℕ
-allocF k f = allocG (graphOf f)
+allocF k f = allocG (backF (paramsOf (VFun.blocks f)) 0 (VFun.blocks f)) (graphOf f)
   where
     -- (the graph and the colouring as arguments: computed once, not per name looked up)
     allocC : Col → (ℕ → ℕ) × ℕ
     allocC cs = (λ n → maybe′ (λ c → c) 0 (colOf cs n)) , foldr (λ p m → suc (proj₂ p) ⊔ m) 0 cs
 
-    allocG : Graph → (ℕ → ℕ) × ℕ
-    allocG g = allocC (colourAll k g (Graph.names g) [])
+    allocG : List ℕ × List ℕ → Graph → (ℕ → ℕ) × ℕ
+    allocG bk g = allocC (colourAll k g (backFirst bk (Graph.names g)) [])

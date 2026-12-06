@@ -167,7 +167,7 @@ du_imageAt'739'_28 ::
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2850]
 du_imageAt'739'_28 v0 v1 v2 v3 v4
   = coe
-      MAlonzo.Code.Once.CCC.Codegen.AllocExpand.d_expand_128
+      MAlonzo.Code.Once.CCC.Codegen.AllocExpand.d_expand_142
       (MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.d_classes_384
          (coe v1) (coe du_imageAt_10 (coe v0) (coe v2) (coe v3) (coe v4)))
       (coe du_imageAt_10 (coe v0) (coe v2) (coe v3) (coe v4))
@@ -191,16 +191,16 @@ du_imageAt'7580'_40 ::
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2850]
 du_imageAt'7580'_40 v0 v1 v2 v3 v4
   = coe
-      MAlonzo.Code.Once.CCC.Codegen.AllocExpand.d_expand_128
+      MAlonzo.Code.Once.CCC.Codegen.AllocExpand.d_expand_142
       (MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.d_classes_384
          (coe v1)
          (coe
-            MAlonzo.Code.Once.CCC.Codegen.AllocExpand.d_outline_176
+            MAlonzo.Code.Once.CCC.Codegen.AllocExpand.d_outline_194
             (coe
                MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.d_dsizes_268
                (coe du_imageAt_10 (coe v0) (coe v2) (coe v3) (coe v4)))
             (coe du_imageAt_10 (coe v0) (coe v2) (coe v3) (coe v4))))
-      (MAlonzo.Code.Once.CCC.Codegen.AllocExpand.d_outline_176
+      (MAlonzo.Code.Once.CCC.Codegen.AllocExpand.d_outline_194
          (coe
             MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.d_dsizes_268
             (coe du_imageAt_10 (coe v0) (coe v2) (coe v3) (coe v4)))
@@ -237,21 +237,21 @@ du_ofImage'8344'_56 ::
 du_ofImage'8344'_56 v0 v1 v2
   = if coe v0
       then coe
-             MAlonzo.Code.Once.CCC.Codegen.AllocExpand.d_expand_128
+             MAlonzo.Code.Once.CCC.Codegen.AllocExpand.d_expand_142
              (MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.d_classes_384
                 (coe v1) (coe v2))
              v2
       else coe
-             MAlonzo.Code.Once.CCC.Codegen.AllocExpand.d_expand_128
+             MAlonzo.Code.Once.CCC.Codegen.AllocExpand.d_expand_142
              (MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.d_classes_384
                 (coe v1)
                 (coe
-                   MAlonzo.Code.Once.CCC.Codegen.AllocExpand.d_outline_176
+                   MAlonzo.Code.Once.CCC.Codegen.AllocExpand.d_outline_194
                    (coe
                       MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.d_dsizes_268
                       (coe v2))
                    (coe v2)))
-             (MAlonzo.Code.Once.CCC.Codegen.AllocExpand.d_outline_176
+             (MAlonzo.Code.Once.CCC.Codegen.AllocExpand.d_outline_194
                 (coe
                    MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.d_dsizes_268
                    (coe v2))
@@ -363,15 +363,15 @@ du_imageU_138 ::
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2850]
 du_imageU_138 v0 v1 v2 v3 v4 v5 v6
   = coe
-      MAlonzo.Code.Once.LinCore.VEmit.d_progC_1146 (coe v0)
+      MAlonzo.Code.Once.LinCore.VEmit.d_progC_1162 (coe v0)
       (coe MAlonzo.Code.Once.LinCore.Loader.d_ldConst_10) (coe v2)
       (coe v1)
       (coe
-         MAlonzo.Code.Once.LinCore.VLower.du_mainV_4302 (coe v0)
+         MAlonzo.Code.Once.LinCore.VLower.du_mainV_4332 (coe v0)
          (coe MAlonzo.Code.Once.LinCore.Loader.d_bw_6) (coe v3) (coe v4)
          (coe v5) (coe v6))
       (coe
-         MAlonzo.Code.Once.LinCore.VLower.du_vprog_4308 (coe v0)
+         MAlonzo.Code.Once.LinCore.VLower.du_vprog_4338 (coe v0)
          (coe MAlonzo.Code.Once.LinCore.Loader.d_bw_6) (coe v3) (coe v4)
          (coe v5) (coe v6))
 -- Once.LinCore.ExprImage.imageV
@@ -454,7 +454,7 @@ du_expandO_188 ::
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2850]
 du_expandO_188 v0 v1
   = coe
-      MAlonzo.Code.Once.CCC.Codegen.AllocExpand.d_expand_128
+      MAlonzo.Code.Once.CCC.Codegen.AllocExpand.d_expand_142
       (MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.d_classes_384
          (coe v0) (coe v1))
       v1
@@ -477,7 +477,7 @@ du_expandV_194 v0 v1 v2
       else coe
              du_expandO_188 (coe v1)
              (coe
-                MAlonzo.Code.Once.CCC.Codegen.AllocExpand.d_outline_176
+                MAlonzo.Code.Once.CCC.Codegen.AllocExpand.d_outline_194
                 (coe
                    MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.d_dsizes_268
                    (coe v2))

@@ -188,7 +188,7 @@ d_kind_110 v0
   = coe
       d_kind'45'at_104
       (coe
-         MAlonzo.Code.Once.CCC.Machine.Footprint.d_ctrl'45'of_14 (coe v0))
+         MAlonzo.Code.Once.CCC.Machine.Footprint.d_ctrl'45'of_16 (coe v0))
       (coe v0)
 -- Once.CCC.Codegen.StackDepth.own-k
 d_own'45'k_114 :: T_Owner_36 -> T_Kind_60 -> T_Owner_36
@@ -204,7 +204,7 @@ d_own'45'k_114 v0 v1
              (coe
                 MAlonzo.Code.Once.CCC.Label.d__'8801''7495''7477'__58 (coe v2)
                 (coe
-                   MAlonzo.Code.Once.CCC.Codegen.AllocExpand.d_skip'45'label_170))
+                   MAlonzo.Code.Once.CCC.Codegen.AllocExpand.d_skip'45'label_188))
              (coe C_o'45'start_38) (coe v0)
       C_k'45'jump_72 v2 -> coe v0
       C_k'45'branch_74 v2 -> coe v0

@@ -194,6 +194,8 @@ compile-abstract instr-call-closure =
 -- instr-free-heap: no code yet (plan 0.123 M2: the bump allocator never
 -- reuses a block; the free-list and pop code come with M3)
 compile-abstract (instr-free-heap n) = []
+-- (D633: the chain free is the allocator's: `AllocExpand.chain-code`, expanded before)
+compile-abstract (instr-free-chain n) = []
 -- instr-room k (plan 0.123 A.4): the next k words fit iff the frontier plus
 -- them is at or below the stack pointer; if not, call the Host's `once_exhausted`,
 -- which ends the run. r11 is no role's, and `jbe 1f` skips the call.

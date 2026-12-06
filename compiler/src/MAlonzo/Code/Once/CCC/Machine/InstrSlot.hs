@@ -78,4 +78,6 @@ d_slot'45'of_18 v0
         -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
       MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'room_2874 v1
         -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'free'45'chain_2876 v1
+        -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
       _ -> MAlonzo.RTE.mazUnreachableError

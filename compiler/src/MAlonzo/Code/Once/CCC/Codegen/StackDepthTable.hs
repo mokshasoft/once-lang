@@ -646,7 +646,7 @@ d_at_388 v0 v1 v2 v3 v4 v5 v6 v7
                 (coe
                    MAlonzo.Code.Once.CCC.Label.d__'8801''7495''7477'__58 (coe v9)
                    (coe
-                      MAlonzo.Code.Once.CCC.Codegen.AllocExpand.d_skip'45'label_170))
+                      MAlonzo.Code.Once.CCC.Codegen.AllocExpand.d_skip'45'label_188))
                 (coe
                    d_go_356 (coe v0) (coe v2)
                    (coe MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_o'45'start_38)

@@ -308,6 +308,8 @@ d_ext'45'sym'45'asm_146 v0
         -> coe MAlonzo.Code.Data.List.Relation.Unary.All.C_'91''93'_50
       MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'room_2874 v1
         -> coe MAlonzo.Code.Data.List.Relation.Unary.All.C_'91''93'_50
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'free'45'chain_2876 v1
+        -> coe MAlonzo.Code.Data.List.Relation.Unary.All.C_'91''93'_50
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.ImageExterns.image-externs-valid
 d_image'45'externs'45'valid_158 ::

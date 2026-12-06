@@ -800,33 +800,35 @@ d_compile'45'abstract_124 v0
                 MAlonzo.Code.Once.CCC.Machine.SMCore.d_room'45'h_2816 (coe v1))
              (coe
                 MAlonzo.Code.Once.CCC.Machine.SMCore.d_room'45's_2818 (coe v1))
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'free'45'chain_2876 v1
+        -> coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Target.RiscV64.AbstractToRiscV.compile-trace
-d_compile'45'trace_210 ::
+d_compile'45'trace_212 ::
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2850] ->
   [MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.T_Instr_10]
-d_compile'45'trace_210 v0
+d_compile'45'trace_212 v0
   = case coe v0 of
       [] -> coe v0
       (:) v1 v2
         -> coe
              MAlonzo.Code.Data.List.Base.du__'43''43'__32
              (coe d_compile'45'abstract_124 (coe v1))
-             (coe d_compile'45'trace_210 (coe v2))
+             (coe d_compile'45'trace_212 (coe v2))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Target.RiscV64.AbstractToRiscV.compile-trace-cnt
-d_compile'45'trace'45'cnt_216 ::
+d_compile'45'trace'45'cnt_218 ::
   MAlonzo.Code.Once.Spec.Name.T_CanonicalName_6 ->
   Integer ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2850] ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_compile'45'trace'45'cnt_216 ~v0 v1 v2
-  = du_compile'45'trace'45'cnt_216 v1 v2
-du_compile'45'trace'45'cnt_216 ::
+d_compile'45'trace'45'cnt_218 ~v0 v1 v2
+  = du_compile'45'trace'45'cnt_218 v1 v2
+du_compile'45'trace'45'cnt_218 ::
   Integer ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2850] ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-du_compile'45'trace'45'cnt_216 v0 v1
+du_compile'45'trace'45'cnt_218 v0 v1
   = case coe v1 of
       []
         -> coe
@@ -836,18 +838,18 @@ du_compile'45'trace'45'cnt_216 v0 v1
              MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
              (coe
                 MAlonzo.Code.Agda.Builtin.Sigma.d_fst_28
-                (coe du_compile'45'trace'45'cnt_216 (coe v0) (coe v3)))
+                (coe du_compile'45'trace'45'cnt_218 (coe v0) (coe v3)))
              (coe
                 MAlonzo.Code.Data.List.Base.du__'43''43'__32
                 (coe d_compile'45'abstract_124 (coe v2))
                 (coe
                    MAlonzo.Code.Agda.Builtin.Sigma.d_snd_30
-                   (coe du_compile'45'trace'45'cnt_216 (coe v0) (coe v3))))
+                   (coe du_compile'45'trace'45'cnt_218 (coe v0) (coe v3))))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Target.RiscV64.AbstractToRiscV.compile-trace-cnt-agrees
-d_compile'45'trace'45'cnt'45'agrees_240 ::
+d_compile'45'trace'45'cnt'45'agrees_242 ::
   MAlonzo.Code.Once.Spec.Name.T_CanonicalName_6 ->
   Integer ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2850] ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_compile'45'trace'45'cnt'45'agrees_240 = erased
+d_compile'45'trace'45'cnt'45'agrees_242 = erased

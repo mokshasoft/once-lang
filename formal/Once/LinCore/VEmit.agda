@@ -31,7 +31,7 @@ open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo; effect; EffectSh
 open import Once.CCC.Machine.SMCore
   using ( AbstractInstr; AbstractTrace; instr-ctrl; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; c-entry; c-ret; c-call-fn
         ; c-start; c-leave; load-from-slot; store-at-slot; lea-slot; restore-input; mov-to-input; mov-to-output; load-at; store-at
-        ; addr-at; instr-alloc-heap; instr-free-heap; instr-load-tag-lit; instr-load-code-addr; instr-save-closure-reg
+        ; addr-at; instr-alloc-heap; instr-free-heap; instr-free-chain; instr-load-tag-lit; instr-load-code-addr; instr-save-closure-reg
         ; instr-call-closure; instr-sigop; instr-reg-op; out-nz; r-sigop; start-stack-words
         ; AbstractReg; Gp; Input1; Output; Src; s-reg; s-word; s-addr-at; s-tag; s-code; p-slot; p-at; instr-load; instr-store )
 open import Once.LinCore.Flat using (Lit)
@@ -160,6 +160,7 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (inlOp : �
   namesI (vaddr d p k)      = d ∷ p ∷ []
   namesI (valloc d k)       = d ∷ []
   namesI (vfree p k)        = p ∷ []
+  namesI (vfreec f l k)     = f ∷ l ∷ []
   namesI (vlit d v)         = d ∷ []
   namesI (vtag d t)         = d ∷ []
   namesI (vcode d ℓ)        = d ∷ []
@@ -330,6 +331,7 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (inlOp : �
     insC (vaddr d p j)  = let b = base p in proj₁ b ++ into d (s-addr-at (proj₂ b) j)
     insC (valloc d j)   = instr-alloc-heap j ∷ put d
     insC (vfree p j)    = get Input1 p ∷ instr-free-heap j ∷ []
+    insC (vfreec f l j) = get Output f ∷ get Input1 l ∷ instr-free-chain j ∷ []
     insC (vlit d v)     = ldConst v ∷ put d
     insC (vtag d t)     = into d (s-tag t)
     insC (vcode d ℓ)    = into d (s-code ℓ)

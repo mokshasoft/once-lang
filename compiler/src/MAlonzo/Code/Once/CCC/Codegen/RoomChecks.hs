@@ -393,7 +393,7 @@ d_room'63'_198 v0
   = coe
       d_room'45'at_196
       (coe
-         MAlonzo.Code.Once.CCC.Machine.Footprint.d_room'45'of_24 (coe v0))
+         MAlonzo.Code.Once.CCC.Machine.Footprint.d_room'45'of_28 (coe v0))
 -- Once.CCC.Codegen.RoomChecks.till-check
 d_till'45'check_202 ::
   MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Depths_284 ->

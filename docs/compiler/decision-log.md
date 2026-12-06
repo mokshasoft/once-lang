@@ -27919,3 +27919,32 @@ which links at word 0, already holds a consumed list as a chain: the splice is t
 the allocator is unchanged). Next: the codegen to the hand loop on x86-64 (the link-first cell, `freec`
 through VCode, flat and the alloc expansion, the memory operand), then the other archs, then the arm's
 proof over the real flat machine in this shape.
+
+**D633 (2026-12-06; the user's route to the hand loop, D632): the batch free, a chain spliced whole;
+the null-nil cell holds its link first.** The hand loop does not free per cell: its free list links
+through the cons cell's link word, so a consumed list is already a free chain, freed by one splice at
+the end (`SPLICE2`).
+(1) The cell order: `VLower.cellOrd` puts the payload's last word (a list's link) at word 0 =
+`SMCore.free-link`, the word the allocator's lists already link through (`AllocExpand`). So the allocator
+and its proofs are unchanged; the hand puts the link at 8 and its free list there, the same in count.
+`muIn`/`muOut` store/load in that order; the copy loop's link is `cellLink`.
+(2) `SMCore.instr-free-chain n`: frees `Output`'s block, then the block its word `free-link` names,
+to `Input1`'s block. Its walk faults off a pointer or past its fuel, the blocks so far
+(`next-heap-ref`), the bound `Spikes/SepFlat.distinct-bound` gives. The flat gate checks both ends are
+block bases. `Footprint.h-chain` is its heap op.
+(3) `AllocExpand.chain-code`: the last's link := the head, the head := the first. Five abstract
+instructions; the blocks between are untouched. In the call mode it stays in place (no routine).
+(4) VCode `vfreec f l k` (VEmit: `Output := f`, `Input1 := l`, the chain free).
+(5) The sum fold carries the first cell and ends in a block that frees the chain, first to last, then
+falls into the nil.
+The arch back ends see no chain free (it is expanded before them).
+
+**D634 (2026-12-06): the allocator colours a loop's back edge first.** The colouring is greedy in the
+names' order with a move partner's colour first, so a copy could take a location the loop's carried
+value needed: the sum fold's previous-cell copy took the cell's register, and the link, loaded into
+another, had to be moved on the back edge. That costs the branch a jump as well, since the
+conditional branch cannot go straight back. `VAlloc.backFirst` colours the parameters of a back edge's
+target first (a jump from block `l` to `l′ ≤ l`), then its arguments, then the rest. The copy stays a
+move, as in the hand loop. The list-sum loop is now 6 instructions per element, the hand loop's 5
+with the add's operand not yet in memory (next, D635). The suite (three modes) is at its baseline and
+seL4 x86_64 passes. A copied list's sum is right at n = 0, 1, 3 and 1000.

@@ -110,6 +110,7 @@ private
   ext-sym-asm (instr-ctrl (c-start _ _)) = []
   ext-sym-asm (instr-ctrl c-leave) = []
   ext-sym-asm (instr-free-heap _) = []
+  ext-sym-asm (instr-free-chain _) = []
   ext-sym-asm (instr-room _) = []
   ext-sym-asm instr-call-closure = []
   ext-sym-asm (instr-sigop si) = ext-at-asm (SigOpInfo.sem si) _ (once-symbol-path-asm (SigOpInfo.name si))

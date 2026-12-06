@@ -53,6 +53,7 @@ open import Once.LinCore.CoreOpt fmt using (sumFold?)
 open import Once.LinCore.Flat using (int)
 open import Data.Integer using (ℤ; +_)
 open import Once.CCC.Label using (EntryId; e-fn; e-thunk)
+open import Once.CCC.Machine.SMCore using (free-link)
 
 ------------------------------------------------------------------------
 -- 1. NAMES AND THE BUILDER
@@ -172,6 +173,22 @@ lastN : Nm → ℕ
 lastN []           = 0
 lastN (n ∷ [])     = n
 lastN (n ∷ m ∷ ns) = lastN (m ∷ ns)
+
+initN : Nm → Nm
+initN []           = []
+initN (n ∷ [])     = []
+initN (n ∷ m ∷ ns) = n ∷ initN (m ∷ ns)
+
+-- ★ D633: a null-nil cell's words: its payload's LAST word first (a list's link), then the rest. The
+-- allocator's free lists link at `free-link` (word 0), so a consumed list is already a chain the
+-- allocator splices whole (`vfreec`)
+cellOrd : Nm → Nm
+cellOrd []       = []
+cellOrd (n ∷ ns) = lastN (n ∷ ns) ∷ initN (n ∷ ns)
+
+-- a null-nil cell's link word (its payload's last, first: `cellOrd`)
+cellLink : ℕ
+cellLink = free-link
 
 open Univ using (nus; cts)
 
@@ -370,7 +387,7 @@ module Lowering (U : Univ)
       nilNode J (r , σ′) = vtag (hd r) nullTag ⨾ jmp J r , σ′
       consNode : ℕ → Nm × St → VCode ℕ × St
       consNode J (r , σ′) =
-        seqI (valloc (hd r) (cellW lay-null w) ∷ stN (hd r) 0 (Data.List.take (w ∸ 1) (Data.List.drop 1 ns))) (jmp J r) , σ′
+        seqI (valloc (hd r) (cellW lay-null w) ∷ stN (hd r) 0 (cellOrd (Data.List.take (w ∸ 1) (Data.List.drop 1 ns)))) (jmp J r) , σ′
 
   -- a node `p`'s layer read (`fr`: its cell freed)
   muOut : MuLay → ℕ → Bool → ℕ → (Nm → St → VCode ℕ × St) → St → VCode ℕ × St
@@ -386,7 +403,7 @@ module Lowering (U : Univ)
       nilOut J (r , σ′) = seqI (Data.List.map (λ n → vtag n nullTag) r) (jmp J r) , σ′
       consOut : ℕ → Nm × St → VCode ℕ × St
       consOut J (r , σ′) =
-        seqI (vtag (hd r) consTag ∷ ldN p 0 (Data.List.drop 1 r) ++ freeIf fr p (cellW lay-null w)) (jmp J r) , σ′
+        seqI (vtag (hd r) consTag ∷ ldN p 0 (cellOrd (Data.List.drop 1 r)) ++ freeIf fr p (cellW lay-null w)) (jmp J r) , σ′
 
   -- ★ D505's exchange: the node `p`'s old layer out, the new layer `l` in (a cell in place; null-nil:
   -- the old cell freed, the new node built)
@@ -410,9 +427,6 @@ module Lowering (U : Univ)
       -- the blocks: Lnull Lfirst L Lstep Lend X
       blocksN : ℕ
       blocksN = 6
-      -- the link: the payload's last word
-      linkAt : ℕ
-      linkAt = wG ∸ 1
       cw = cellW lay-null w
 
       copyK : ℕ → ℕ → ℕ → ℕ → VCode ℕ × St → VCode ℕ × St
@@ -425,10 +439,10 @@ module Lowering (U : Univ)
             xs = Data.List.take wG (Data.List.drop fixedN ns) ; ys = Data.List.take wG (Data.List.drop (fixedN + wG) ns)
             Lnull = nth ls 0 ; Lfirst = nth ls 1 ; L = nth ls 2 ; Lstep = nth ls 3 ; Lend = nth ls 4 ; X = nth ls 5
             σ₂ = fill Lnull (vblock [] (vtag r₀ nullTag ⨾ jmp X (r₀ ∷ []))) σ₁
-            σ₃ = fill Lfirst (vblock [] (seqI (ldN e 0 xs ++ valloc c cw ∷ stN c 0 xs) (jmp L (c ∷ c ∷ lastN xs ∷ [])))) σ₂
+            σ₃ = fill Lfirst (vblock [] (seqI (ldN e 0 xs ++ valloc c cw ∷ stN c 0 xs) (jmp L (c ∷ c ∷ nth xs cellLink ∷ [])))) σ₂
             σ₄ = fill L (vblock (f ∷ pv ∷ s ∷ []) (brt s Lend (f ∷ []) Lstep (f ∷ pv ∷ s ∷ []))) σ₃
             σ₅ = fill Lstep (vblock (f′ ∷ pv′ ∷ s′ ∷ [])
-                   (seqI (ldN s′ 0 ys ++ valloc c′ cw ∷ stN c′ 0 ys ++ vst pv′ linkAt c′ ∷ []) (jmp L (f′ ∷ c′ ∷ lastN ys ∷ [])))) σ₄
+                   (seqI (ldN s′ 0 ys ++ valloc c′ cw ∷ stN c′ 0 ys ++ vst pv′ cellLink c′ ∷ []) (jmp L (f′ ∷ c′ ∷ nth ys cellLink ∷ [])))) σ₄
             σ₆ = fill Lend (vblock (f″ ∷ []) (jmp X (f″ ∷ []))) σ₅
         in copyK Lnull Lfirst X x (k (x ∷ []) σ₆)
 
@@ -608,33 +622,40 @@ module Lowering (U : Univ)
   -- (`CoreOpt.sumFold?`) as a FORWARD loop: the accumulator from 0, each cell read, freed, its head
   -- added; at nil the constant added. Its parameters the environment's words (unread), then the list.
   -- Block 0 the head (accumulator, cell), 1 the nil (accumulator), 2 the cons (accumulator, head, next).
-  -- an `Int` list's cons cell (D621, null-nil): its head, then its link
-  consHead consLink : ℕ
-  consHead = 0
-  consLink = 1
+  -- an `Int` list's cons cell (D621, null-nil; D633 the link first: `cellOrd`): its head's word
+  consHead : ℕ
+  consHead = 1
 
   sumFoldFun : ℕ → ℕ → ℕ → ℤ × Sig × Bool → VFun ℕ
   sumFoldFun j wE wC (c , s , hFirst) =
-    -- D630: the head only tests the node (D621: null is nil, no tag word); the cons block reads and
-    -- frees its cell, adds, and tests the next node itself (the loop rotated: its back edge is the branch)
+    -- D630: the head only tests the node (D621: null is nil, no tag word); the cons block reads its
+    -- cell, adds, and tests the next node itself (the loop rotated: its back edge is the branch).
+    -- D633: no free in the loop: the first cell rides along, and at the end the list, first to last,
+    -- is freed whole (`vfreec`: the allocator's one splice, as the hand's `SPLICE2`)
+    -- (the cell kept as the previous before its link is loaded: the link then takes the cell's own
+    -- location, so the back edge moves nothing, as the hand's loop)
     let x = wE ; z = wE + 1
         a₀ = wE + 2 ; cl₀ = wE + 3
-        a₁ = wE + 4 ; cl₁ = wE + 5 ; h₁ = wE + 6 ; n₁ = wE + 7 ; r₁ = wE + 8
-        a₂ = wE + 9 ; k₂ = wE + 10 ; r₂ = wE + 11
-        head = vblock (a₀ ∷ cl₀ ∷ []) (brt cl₀ nilL (a₀ ∷ []) consL (a₀ ∷ cl₀ ∷ []))
-        cons = vblock (a₁ ∷ cl₁ ∷ [])
-                 (vld h₁ cl₁ consHead ⨾ vld n₁ cl₁ consLink ⨾ vfree cl₁ wC ⨾ vop s (args h₁ a₁) (r₁ ∷ [])
-                  ⨾ brt n₁ nilL (r₁ ∷ []) consL (r₁ ∷ n₁ ∷ []))
+        a₁ = wE + 4 ; cl₁ = wE + 5 ; f₁ = wE + 6 ; h₁ = wE + 7 ; n₁ = wE + 8 ; r₁ = wE + 9 ; p₁ = wE + 16
+        a₃ = wE + 10 ; f₃ = wE + 11 ; l₃ = wE + 12
+        a₂ = wE + 13 ; k₂ = wE + 14 ; r₂ = wE + 15
+        head = vblock (a₀ ∷ cl₀ ∷ []) (brt cl₀ nilL (a₀ ∷ []) consL (a₀ ∷ cl₀ ∷ cl₀ ∷ []))
+        cons = vblock (a₁ ∷ cl₁ ∷ f₁ ∷ [])
+                 (vld h₁ cl₁ consHead ⨾ vop s (args h₁ a₁) (r₁ ∷ []) ⨾ vmov p₁ cl₁ ⨾ vld n₁ cl₁ cellLink
+                  ⨾ brt n₁ endL (r₁ ∷ f₁ ∷ p₁ ∷ []) consL (r₁ ∷ n₁ ∷ f₁ ∷ []))
+        end  = vblock (a₃ ∷ f₃ ∷ l₃ ∷ []) (vfreec f₃ l₃ wC ⨾ jmp nilL (a₃ ∷ []))
         nil  = vblock (a₂ ∷ []) (nilEnd c a₂ k₂ r₂)
     in mkFun (e-fn (nameOf j)) (Data.List.upTo wE ++ x ∷ [])
-             -- (D627: the cons block next to the head, the loop's side falling through; the nil last)
-             (vlit {b = int} z (+_ zero) ⨾ jmp headL (z ∷ x ∷ []) , st (wE + 12) (head ∷ cons ∷ nil ∷ []))
+             -- (D627: the cons block next to the head, the loop's side falling through; the end falls
+             -- into the nil)
+             (vlit {b = int} z (+_ zero) ⨾ jmp headL (z ∷ x ∷ []) , st (wE + 17) (head ∷ cons ∷ end ∷ nil ∷ []))
     where
       -- the blocks' labels, in their order
-      headL consL nilL : ℕ
+      headL consL endL nilL : ℕ
       headL = 0
       consL = 1
-      nilL  = 2
+      endL  = 2
+      nilL  = 3
       args : ℕ → ℕ → Nm
       args h a = if hFirst then h ∷ a ∷ [] else a ∷ h ∷ []
       -- the nil's constant added (none at 0)

@@ -1431,6 +1431,17 @@ data AbstractInstr : Set where
   -- stack words (`L + s ≤ sp`).
   instr-room : Room → AbstractInstr
 
+  -- D633 (plan 0.159): `instr-free-chain n` frees a CHAIN of `n`-cell blocks: `Output`'s block, then
+  -- the block its word `free-link` points at, to `Input1`'s block (inclusive). A consumed list whose
+  -- cells link there is already a free list's chain, so the allocator frees it whole in one splice
+  -- (`AllocExpand.chain-code`), as the hand code's `SPLICE2`. Added LAST for MAlonzo ctor-index
+  -- stability.
+  instr-free-chain : ℕ → AbstractInstr
+
+-- the word a free block links its list through (the allocator's lists, `AllocExpand`, and a chain)
+free-link : ℕ
+free-link = 0
+
 -- D527: the fixed-operand forms the lowerings emit, as what they are. A flat
 -- value's word k is at an offset from Input1 (plan 0.123 B.4, D381: `load-at`,
 -- `store-at`, `addr-at`); the allocator record's word k (D470: `load-rec`,
@@ -2241,6 +2252,35 @@ module AbstractExec {FS : FrameSemantics} where
   freeBlock : StoredValue FS → LocState FS → AllocState {FS} → LocState FS × AllocState {FS}
   freeBlock v s alloc = record s { heapMem = freeMem v (heapMem s) } , record alloc { freed = freeMark v (freed alloc) }
 
+  -- | D633: a chain freed, from `v`'s block along each block's word `free-link` to `l`'s block
+  -- (inclusive); a walk off a heap pointer, or past its fuel `f`, faults
+  sameBlock : Maybe ℕ → Maybe ℕ → Bool
+  sameBlock (just a) (just b) = a ≡ᵇ b
+  sameBlock (just a) nothing  = false
+  sameBlock nothing  _        = false
+
+  linkOf : StoredValue FS → LocState FS → Maybe (StoredValue FS)
+  linkOf v s = linkAt (sv-as-loc v)
+    where
+      linkAt : Maybe (ValueLocation FS) → Maybe (StoredValue FS)
+      linkAt (just loc) = readLoc s (offsetLoc loc free-link)
+      linkAt nothing    = nothing
+
+  chainFault : LocState FS → AllocState {FS} → LocState FS × AllocState {FS}
+  chainFault s al = record s { halted = true ; faulted = true } , al
+
+  chainFree : ℕ → StoredValue FS → StoredValue FS → LocState FS → AllocState {FS} → LocState FS × AllocState {FS}
+  chainStep : ℕ → StoredValue FS → StoredValue FS → Bool → Maybe (StoredValue FS) → LocState FS → AllocState {FS}
+            → LocState FS × AllocState {FS}
+  chainOn : ℕ → StoredValue FS → StoredValue FS → LocState FS × AllocState {FS} → LocState FS × AllocState {FS}
+  chainFree zero    v l s al = chainFault s al
+  chainFree (suc f) v l s al = chainStep f v l (sameBlock (heapRefOf v) (heapRefOf l)) (linkOf v s) s al
+  chainStep f v l true  nx        s al = freeBlock v s al
+  chainStep f v l false (just nx) s al = chainOn f nx l (freeBlock v s al)
+  chainStep f v l false nothing   s al = chainFault s al
+  chainOn f nx l (s′ , al′) = chainFree f nx l s′ al′
+
+
   -- D527: what a load reads into register `r`, and what a store writes from it.
   -- Generic in the register; each form is the old fixed-operand form's
   -- semantics with its register a parameter.
@@ -2317,6 +2357,10 @@ module AbstractExec {FS : FrameSemantics} where
   -- claim (`Once.Implementation.NoLeak`). (The flat machine's gate faults a free
   -- of anything but a live block's base: `Flat.free-ok`.)
   exec-abstract (instr-free-heap n) s alloc = freeBlock (readReg (regs s) Input1) s alloc
+
+  -- D633: the chain free, its walk's fuel the blocks so far
+  exec-abstract (instr-free-chain n) s alloc =
+    chainFree (AllocState.next-heap-ref alloc) (readReg (regs s) Output) (readReg (regs s) Input1) s alloc
 
   -- instr-room: a no-op on the unbounded abstract memory (plan 0.123 A.4).
   exec-abstract (instr-room k) s alloc = s , alloc

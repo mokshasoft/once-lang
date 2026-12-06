@@ -35,7 +35,7 @@ module Once.CCC.Codegen.AllocExpand where
 open import Data.List using (List; []; _∷_; _++_; map; length)
 open import Data.Nat using (ℕ; zero; suc; _+_; _≤_)
 open import Once.CCC.Machine.SMCore
-  using (AbstractInstr; AbstractTrace; instr-ctrl; instr-alloc-heap; instr-free-heap; instr-load-tag-lit
+  using (AbstractInstr; AbstractTrace; instr-ctrl; instr-alloc-heap; instr-free-heap; instr-free-chain; free-link; instr-load-tag-lit
         ; load-rec; store-rec; load-at; store-at; mov-to-input; mov-to-output
         ; c-label; c-jmp; c-branch-tag-zero; c-start; c-call-fn; c-entry; c-ret)
 open import Once.CCC.Label using (LabelId; mkLabelId; module LabelId; e-fn)
@@ -46,7 +46,7 @@ open import Data.Empty using (⊥)
 open import Data.Product using (Σ; _×_)
 open import Relation.Binary.PropositionalEquality using (_≡_; cong)
 open import Data.Maybe using (Maybe; just; nothing)
-open import Once.CCC.Machine.Footprint using (HeapOp; h-alloc; h-free; heap-of)
+open import Once.CCC.Machine.Footprint using (HeapOp; h-alloc; h-free; h-chain; heap-of)
 open import Once.Spec.Name using (canonical; CanonicalName)
 
 ------------------------------------------------------------------------
@@ -130,6 +130,17 @@ module _ (C : Classes) where
     ∷ []
     where h = head-word (cls C k)
 
+  -- ★ D633: a chain of size-`k` blocks freed whole (Output := its first, Input1 := its last; both
+  -- kept): its last block's link := the head, the head := its first. The chain already links at
+  -- `free-link`, its list's word, so the blocks between are not touched (the hand code's `SPLICE2`).
+  chain-code : ℕ → AbstractTrace
+  chain-code k =
+      store-rec w-s1                                         -- the first, aside
+    ∷ load-rec h ∷ store-at free-link                        -- the last's link := the head
+    ∷ load-rec w-s1 ∷ store-rec h                            -- head := the first (Output kept)
+    ∷ []
+    where h = head-word (cls C k)
+
   -- the start's set-up: the sentinel, every head at it (Output and Input1 kept)
   heads : ℕ → AbstractTrace
   heads zero    = []
@@ -149,6 +160,7 @@ module _ (C : Classes) where
   expand-at : ℕ → AbstractInstr → AbstractTrace
   expand-at site (instr-alloc-heap k)     = alloc-code site k
   expand-at site (instr-free-heap k)      = free-code k
+  expand-at site (instr-free-chain k)     = chain-code k
   expand-at site (instr-ctrl (c-start b rsv)) = instr-ctrl (c-start b rsv) ∷ setup
   {-# CATCHALL #-}
   expand-at site i                        = i ∷ []
@@ -181,6 +193,8 @@ free-fn  k = canonical ("once-alloc" ∷ ("f" ++ˢ showNat k) ∷ [])
 site-at : Maybe HeapOp → AbstractInstr → AbstractInstr
 site-at (just (h-alloc k)) _ = instr-ctrl (c-call-fn (alloc-fn k))
 site-at (just (h-free k))  _ = instr-ctrl (c-call-fn (free-fn k))
+-- (D633: a chain's splice stays in place: five instructions, no routine)
+site-at (just (h-chain k)) i = i
 site-at nothing            i = i
 
 site-call : AbstractInstr → AbstractInstr
