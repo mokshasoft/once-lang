@@ -27,12 +27,12 @@ open import Once.Spec.Numerics using (TargetNum)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.CCC.Label using (LabelId; mkLabelId; EntryId; e-fn; e-thunk)
 import Once.Spec.Type as ST
-open import Once.SigOp.Info using (module SigOpInfo)
+open import Once.SigOp.Info using (module SigOpInfo; effect; EffectShape; Pure)
 open import Once.CCC.Machine.SMCore
   using ( AbstractInstr; AbstractTrace; instr-ctrl; c-label; c-jmp; c-branch-tag-zero; c-entry; c-ret; c-call-fn
         ; c-start; c-leave; load-from-slot; store-at-slot; lea-slot; restore-input; mov-to-input; mov-to-output; load-at; store-at
         ; addr-at; instr-alloc-heap; instr-free-heap; instr-load-tag-lit; instr-load-code-addr; instr-save-closure-reg
-        ; instr-call-closure; instr-sigop; instr-reg-op; out-nz; start-stack-words
+        ; instr-call-closure; instr-sigop; instr-reg-op; out-nz; r-sigop; start-stack-words
         ; AbstractReg; Gp; Input1; Output; Src; s-reg; s-word; s-addr-at; s-tag; s-code; p-slot; p-at; instr-load; instr-store )
 open import Once.LinCore.Flat using (Lit)
 
@@ -63,6 +63,29 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) where
   kind ST.b-Float   = k-reg
   kind (ST.b-* _ _) = k-mem
   kind (ST.b-+ _ _) = k-mem
+
+  -- ★ D628: a sigop computed on register words (`SMCore.r-sigop`): on an arch with registers, a pure
+  -- one whose argument is words (scalars and pairs of them) and whose answer is one word
+  wordsB : ∀ {A} → ST.Base ST.∅ₖ A → Bool
+  wordsB ST.b-Unit     = true
+  wordsB ST.b-Int      = true
+  wordsB ST.b-Float    = true
+  wordsB (ST.b-* l r)  = wordsB l ∧ wordsB r
+  {-# CATCHALL #-}
+  wordsB _             = false
+
+  pureE : ∀ {B} → EffectShape B → Bool
+  pureE Pure = true
+  {-# CATCHALL #-}
+  pureE _    = false
+
+  regK : Kind → Bool
+  regK k-reg = true
+  {-# CATCHALL #-}
+  regK _     = false
+
+  regSig : Sig → Bool
+  regSig s = (0 <ᵇ k) ∧ pureE (effect (Sig.info s)) ∧ wordsB (SigOpInfo.baseA (Sig.info s)) ∧ regK (kind (SigOpInfo.conB (Sig.info s)))
 
   ----------------------------------------------------------------------
   -- ★ D627: a jump's parallel move, location to location (no buffer round trip)
@@ -265,6 +288,36 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) where
     callArea : List ℕ → AbstractTrace
     callArea as = toBuf 0 as ++ lea-slot 0 ∷ mov-to-input ∷ []
 
+    -- a sigop through the buffer: its argument's words stored, `Input1` at them (a scalar in it), the call
+    vopBuf : Sig → List ℕ → List ℕ → AbstractTrace
+    vopBuf s as rs =
+      let kA = kind (SigOpInfo.baseA (Sig.info s)) ; kB = kind (SigOpInfo.conB (Sig.info s)) ; a = length as
+      in toBuf 0 as ++ argC kA as ++ ansC kB a ++ instr-sigop (Sig.info s) ∷ outC kB a rs
+
+    -- ★ D628: a sigop on registers (`r-sigop`): each operand's register, a slot's loaded into `Output`,
+    -- then `Input1` (more than two in slots: the buffer); the answer into its name's register, or
+    -- `Output` stored to its slot
+    spillRegs : List AbstractReg
+    spillRegs = Output ∷ Input1 ∷ []
+
+    consR : AbstractReg → AbstractTrace → Maybe (AbstractTrace × List AbstractReg) → Maybe (AbstractTrace × List AbstractReg)
+    consR r t (just (c , rs)) = just (t ++ c , r ∷ rs)
+    consR r t nothing         = nothing
+
+    opRegs : List AbstractReg → List ℕ → Maybe (AbstractTrace × List AbstractReg)
+    opSlot : ℕ → List AbstractReg → List ℕ → Maybe (AbstractTrace × List AbstractReg)
+    opRegs free []       = just ([] , [])
+    opRegs free (a ∷ as) = if inReg a then consR (gp a) [] (opRegs free as) else opSlot a free as
+    opSlot a []       as = nothing
+    opSlot a (f ∷ fs) as = consR f (instr-load (s-word (p-slot (sl a))) f ∷ []) (opRegs fs as)
+
+    vopReg : Sig → List ℕ → List ℕ → Maybe (AbstractTrace × List AbstractReg) → AbstractTrace
+    vopReg s as (r ∷ []) (just (c , ars)) =
+      c ++ (if inReg r then instr-reg-op (r-sigop (Sig.info s) ars (gp r)) ∷ []
+            else instr-reg-op (r-sigop (Sig.info s) ars Output) ∷ store-at-slot (sl r) ∷ [])
+    {-# CATCHALL #-}
+    vopReg s as rs _ = vopBuf s as rs
+
     insC : VIns ℕ → AbstractTrace
     insC (vmov d s)     = if locN s ≡ᵇ locN d then [] else
                             (if inReg s then (if inReg d then instr-load (s-reg (gp s)) (gp d) ∷ [] else instr-store (gp s) (p-slot (sl d)) ∷ [])
@@ -279,9 +332,7 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) where
     insC (vlit d v)     = ldConst v ∷ put d
     insC (vtag d t)     = into d (s-tag t)
     insC (vcode d ℓ)    = into d (s-code ℓ)
-    insC (vop s as rs)  =
-      let kA = kind (SigOpInfo.baseA (Sig.info s)) ; kB = kind (SigOpInfo.conB (Sig.info s)) ; a = length as
-      in toBuf 0 as ++ argC kA as ++ ansC kB a ++ instr-sigop (Sig.info s) ∷ outC kB a rs
+    insC (vop s as rs)  = if regSig s then vopReg s as rs (opRegs spillRegs as) else vopBuf s as rs
     insC (vnz d s)      = get Output s ∷ instr-reg-op out-nz ∷ put d
     insC (vcall f as rs) = callArea as ++ instr-ctrl (c-call-fn f) ∷ fromBuf 0 rs
     -- (the closure register the address of the code word before it: the call goes through `+1`)

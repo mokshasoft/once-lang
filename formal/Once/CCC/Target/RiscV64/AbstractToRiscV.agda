@@ -50,7 +50,7 @@ import Once.Spec.Word as OnceWord
 module IntW = OnceWord.Width 64
   using (fromℤ; modulus)
 open import Once.CCC.Target.RiscV64.Syntax
-  using (ld; sd; sub; sltu; addi; li; lla; lla-sym; mv; beq; jal; jalr; j; ret; call-sym; bgeu-fwd; local-1; bgeu-fwd2; local-2; label; Program; slot-size; slots)
+  using (ld; sd; sub; sltu; addi; li; lla; lla-sym; mv; beq; jal; jalr; j; ret; call-sym; bgeu-fwd; local-1; bgeu-fwd2; local-2; label; unimp; Program; slot-size; slots)
 open import Once.Target.RiscV64.PhysReg using (Reg; a0; t0; sp; s2; fp; t1; s1; ra; t2; zero)
 open import Once.CCC.Label using (once; callee; e-fn)
 open import Once.Spec.Name using (CanonicalName)
@@ -59,7 +59,7 @@ open import Once.Type using (fits-int; fits-float)
 
 -- Import AbstractInstr from SMCore
 open import Once.CCC.Machine.SMCore
-  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; AbstractReg; Input1; Output; Gp; Place; p-slot; p-at; p-rec; Src; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code; instr-load; instr-store; instr-alloc-heap; instr-call-closure; instr-sigop; instr-save-closure-reg; instr-reg-op; instr-free-heap; instr-room; instr-ctrl; out-nz; c-label; c-jmp; c-branch-tag-zero; c-ret; c-entry; c-call-fn; c-start; c-leave)
+  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; AbstractReg; Input1; Output; Gp; Place; p-slot; p-at; p-rec; Src; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code; instr-load; instr-store; instr-alloc-heap; instr-call-closure; instr-sigop; instr-save-closure-reg; instr-reg-op; instr-free-heap; instr-room; instr-ctrl; out-nz; r-sigop; c-label; c-jmp; c-branch-tag-zero; c-ret; c-entry; c-call-fn; c-start; c-leave)
 open import Once.CCC.Machine.Locations using (Slot)
 
 ------------------------------------------------------------------------
@@ -341,6 +341,9 @@ compile-abstract instr-save-closure-reg =
 -- one op left).
 -- plan 0.108: `out-nz` (Output := Output ≠ 0) is `snez a0, a0`.
 compile-abstract (instr-reg-op out-nz)             = sltu a0 zero a0 ∷ []
+-- D628: a register-operand SigOp: none on this arch yet (no general registers, `arch-gp riscv64 = 0`, so
+-- `VEmit` never emits one: T4 lowers it when the arch gets registers)
+compile-abstract (instr-reg-op (r-sigop _ _ _))   = unimp ∷ []
 -- Plan 0.53 (mirror x86-64 M3/0.34): flat control lowers 1-to-1. Labels/jumps
 -- use the SHARED provenance-typed label space (Plan 0.63, D082 — `once` for a
 -- compiler jump); the conditional branches are single compare-and-branch (no

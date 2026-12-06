@@ -433,6 +433,11 @@ data RegOp : Set where
   -- the block itself just wrote — so the word is never behind a pointer.
   -- Lowered as real instructions (x86 `cmp; sbb; add`, riscv `snez`).
   out-nz             : RegOp
+  -- ★ D628 (plan 0.159): a PURE SigOp on register words — its argument's words, in order, are the
+  -- registers `as`, its answer is written to `d`. A sigop's code at the site, its operands where the
+  -- register allocator put them (`VEmit`): an arith block is its body inline, `addq %rbp, %rbx` for
+  -- `fst p + snd p` (the arch's arith compiler), not a call through a buffer.
+  r-sigop            : ∀ {A B : Type} → SigOpInfo A B → List AbstractReg → AbstractReg → RegOp
 
 -- plan 0.108: a word's truth as a tag — 0 is false (inl), anything else true
 -- (inr). Defined on the two value shapes a register word can be; `out-nz`
@@ -482,8 +487,39 @@ ending s = left s , faulted s
 -- Plan 0.29 (M5): LocState-only effect of a reg-op (alloc untouched —
 -- kept separate so `proj₂ (exec-abstract (instr-reg-op op)) ≡ alloc`
 -- holds uniformly, without case-splitting on `op`).
+-- ★ D628: a SigOp's argument decoded from its words, in order (the rest given back); a scalar is
+-- its word, a pair its components' words in turn; anything else (a sum, a pointer) does not decode
+decodeWs : ∀ {FS A} → Base ∅ₖ A → List (StoredValue FS) → Maybe (⟦ A ⟧ × List (StoredValue FS))
+decPair : ∀ {FS A B} → (List (StoredValue FS) → Maybe (⟦ B ⟧ × List (StoredValue FS)))
+        → Maybe (⟦ A ⟧ × List (StoredValue FS)) → Maybe (⟦ A * B ⟧ × List (StoredValue FS))
+decPair2 : ∀ {FS A B} → ⟦ A ⟧ → Maybe (⟦ B ⟧ × List (StoredValue FS)) → Maybe (⟦ A * B ⟧ × List (StoredValue FS))
+decodeWs b-Unit                          ws = just (tt , ws)
+decodeWs b-Int   (SV-Lit fits-int v ∷ ws)   = just (v , ws)
+decodeWs b-Float (SV-Lit fits-float v ∷ ws) = just (v , ws)
+decodeWs (b-* bl br)                     ws = decPair (decodeWs br) (decodeWs bl ws)
+{-# CATCHALL #-}
+decodeWs _                               ws = nothing
+decPair k (just (a , ws)) = decPair2 a (k ws)
+decPair k nothing         = nothing
+decPair2 a (just (b , ws)) = just ((a , b) , ws)
+decPair2 a nothing         = nothing
+
+-- its answer: a Pure SigOp's, at a register codomain, on an argument that decodes (else the
+-- sentinel `SV-Lit fits-int 0`: `VEmit` emits `r-sigop` for no other)
+rSigopRes : ∀ {FS B} → FitsInReg B → Res ⟦ B ⟧ → StoredValue FS
+rSigopRes fitB (returns v) = SV-Lit fitB v
+rSigopRes fitB stopped     = SV-Lit fits-int 0
+
+rSigopVal : ∀ {FS A B} → SigOpInfo A B → EffectShape B → Maybe (FitsInReg B) → Maybe (⟦ A ⟧ × List (StoredValue FS))
+          → StoredValue FS
+rSigopVal {FS} si Pure (just fitB) (just (a , _)) = rSigopRes fitB (semM (fs-ffi FS) si (fs-numerics FS) a)
+{-# CATCHALL #-}
+rSigopVal si e f a = SV-Lit fits-int 0
+
 setReg : ∀ {FS} → RegOp → Registers FS → Registers FS
 setReg out-nz             r = writeReg r Output (sv-nz (readReg r Output))
+setReg (r-sigop {B = B} si as d) r =
+  writeReg r d (rSigopVal si (effect si) (fits-in-reg? B) (decodeWs (baseA si) (Data.List.map (readReg r) as)))
 
 -- Uniform record-update on `regs`: heapMem/stackMem/halted preserved
 -- definitionally for ANY op (the op case-split lives inside setReg).

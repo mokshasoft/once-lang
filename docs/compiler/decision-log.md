@@ -27818,3 +27818,22 @@ long-list aborts); seL4 passes. NOT YET PROVED: the emitter's proofs in `Certifi
 while). Left in the loop, in order: the add as a call (15 instructions: the buffer, the call, and the block's
 own spill of its left operand), the branch's tag through memory (4), the free's save of Output (2,
 `AllocExpand.free-code`), `next` spilled (2, D621).
+
+**D628 (2026-12-06, the user: "the add inline, operands in registers, no arith checks scattered"): a
+register-operand SigOp in the flat ISA, `RegOp.r-sigop si as d`, and its x86-64 lowering.** Plan 0.159 T1 d.
+The loop's add was a call: the operands stored to the buffer, `Input1` at them, the block (which spilled its
+left operand), the answer moved out — 15 instructions for `addq`. Now `r-sigop si as d` is a PURE SigOp whose
+argument's words are the registers `as` (in order: `SMCore.decodeWs`, scalars and pairs of them) and whose
+answer goes to `d`; every other register, the memory and the log are kept (a `RegOp`, so the flat machine and
+its proofs already treat it as a register poke: `exec-reg-op`; `Flat`'s straight-step lemmas take one clause
+each). One place decides it: `VEmit.insC (vop …)` emits it for a Pure sigop on words with a one-word answer
+when the arch has registers (`k > 0`), its operands' registers (up to two names in slots loaded into `Output`,
+`Input1`; more: the buffer, as before). The arch lowers it with its arith compiler: `Arith.Machine.Chain`
+(generic) reads an `Int` block body that is a CHAIN (`first ± operand ± …`, an operand an input word or a
+literal a 32-bit immediate holds); x86-64 (`RegSigop`) computes a chain in place (`mov`, `add`, `sub`; in `r8`
+when a later operand reads `d`; a two-operand `+` whose second operand is in `d` swapped, so `fst p + snd p`
+into `snd p`'s register is one `addq`), any other body as the block's call (the argument pushed, or a scalar in
+`rdi`; `rdi`, `rax` kept). x86-32 and riscv64 have no general registers (`arch-gp = 0`), so `VEmit` never emits
+it there; their clause is a trap until T4. The list-sum loop: 25 → 19 instructions per element, the add one
+`add %rbp,%rbx`. The suite (`--vcode`, with and without `--inline-alloc`) at its baseline. NOT YET PROVED (T3):
+the x86-64 simulation of `r-sigop`, the arch proofs' `RegOp` cases (`out-nz`-specific clauses), VEmit's.

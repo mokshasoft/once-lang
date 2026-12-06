@@ -29,22 +29,22 @@ d_bw_6 v0 = coe seq (coe v0) (coe (1 :: Integer))
 d_ldConst_10 ::
   MAlonzo.Code.Once.LinCore.Flat.T_Base_46 ->
   AgdaAny ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2740
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2848
 d_ldConst_10 v0 v1
   = case coe v0 of
       MAlonzo.Code.Once.LinCore.Flat.C_int_48
         -> coe
-             MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'load_2742
+             MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'load_2850
              (coe
-                MAlonzo.Code.Once.CCC.Machine.SMCore.C_s'45'const_2736
+                MAlonzo.Code.Once.CCC.Machine.SMCore.C_s'45'const_2844
                 (coe MAlonzo.Code.Once.Spec.Type.C_Int_32)
                 (coe MAlonzo.Code.Once.Type.C_fits'45'int_26) (coe v1))
              (coe MAlonzo.Code.Once.CCC.Machine.SMCore.C_Output_58)
       MAlonzo.Code.Once.LinCore.Flat.C_float_50
         -> coe
-             MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'load_2742
+             MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'load_2850
              (coe
-                MAlonzo.Code.Once.CCC.Machine.SMCore.C_s'45'const_2736
+                MAlonzo.Code.Once.CCC.Machine.SMCore.C_s'45'const_2844
                 (coe MAlonzo.Code.Once.Spec.Type.C_Float_34)
                 (coe MAlonzo.Code.Once.Type.C_fits'45'float_28) (coe v1))
              (coe MAlonzo.Code.Once.CCC.Machine.SMCore.C_Output_58)

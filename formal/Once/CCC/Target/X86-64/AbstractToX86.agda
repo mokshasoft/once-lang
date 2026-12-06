@@ -21,6 +21,8 @@ open import Data.List using ([]; _∷_; _++_)
 -- emitters now live in CodeGen.Primitives (decoupled from the dead
 -- compile-ir in CodeGen.Compile).
 import Once.CCC.Target.X86-64.CodeGen.Primitives as CompileX86-64
+open import Once.CCC.Target.X86-64.RegSigop using (rsigop-x86)
+import Data.List
 
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong)
@@ -218,6 +220,8 @@ compile-abstract instr-save-closure-reg =
 -- plan 0.108: `out-nz` (Output := Output ≠ 0), branch-free: CF := (rax <u 1),
 -- rax := −CF, rax := 1 − CF.
 compile-abstract (instr-reg-op out-nz)             = cmp (reg rax) (imm 1) ∷ sbb (reg rax) (reg rax) ∷ add (reg rax) (imm 1) ∷ []
+-- ★ D628: a register-operand SigOp (`RegSigop`: a chain body inline, any other the block's call)
+compile-abstract (instr-reg-op (r-sigop si as d)) = rsigop-x86 si (Data.List.map reg-for as) (reg-for d)
 -- Plan 0.32 (M3): flat control flow lowers 1-to-1 to x86 (the whole point
 -- of flattening — abstract jump ↔ target jump, no structured expansion).
 compile-abstract (instr-ctrl (c-label n))          = label (once n) ∷ []

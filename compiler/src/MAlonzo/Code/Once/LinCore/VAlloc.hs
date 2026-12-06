@@ -773,7 +773,14 @@ du_blkStep_726 v0 v1 v2 v3 v4 v5
                                  (coe MAlonzo.Code.Once.LinCore.VCode.d_params_150 (coe v3))
                                  (coe v0 v2))
                               (coe
-                                 MAlonzo.Code.Data.List.Base.du__'43''43'__32 (coe v7) (coe v8)))
+                                 MAlonzo.Code.Data.List.Base.du__'43''43'__32
+                                 (coe
+                                    du_pairs_428
+                                    (coe MAlonzo.Code.Once.LinCore.VCode.d_params_150 (coe v3))
+                                    (coe MAlonzo.Code.Once.LinCore.VCode.d_params_150 (coe v3)))
+                                 (coe
+                                    MAlonzo.Code.Data.List.Base.du__'43''43'__32 (coe v7)
+                                    (coe v8))))
                            (coe
                               MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
                               (coe

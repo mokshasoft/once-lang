@@ -1392,7 +1392,8 @@ module FlatMachine {FS : FrameSemantics} where
     subst (λ v → Shifted d (do-nz v fs) (do-nz (readReg (regs (floc fs')) Output) fs'))
           (sym (cong (λ L → readReg (regs L) Output) lo))
           (shifted-nz d (readReg (regs (floc fs')) Output) fs fs' sh)
-  shifted-instr d (instr-free-heap k)                    t₁ t₂ fs fs' _  _  sh = shifted-straight d (instr-free-heap k) fs fs' sh
+  shifted-instr d (instr-reg-op (r-sigop si as r))       t₁ t₂ fs fs' _  _  sh = shifted-straight d (instr-reg-op (r-sigop si as r)) fs fs' sh
+  shifted-instr d (instr-free-heap k)                   t₁ t₂ fs fs' _  _  sh = shifted-straight d (instr-free-heap k) fs fs' sh
   shifted-instr d (instr-room k)                         t₁ t₂ fs fs' _  _  sh = shifted-straight d (instr-room k) fs fs' sh
   shifted-instr d (instr-ctrl (c-label _))               t₁ t₂ fs fs' _  _  sh = shifted-label d fs fs' sh
   shifted-instr d (instr-ctrl (c-entry _ b))             t₁ t₂ fs fs' _  _  sh = shifted-thunk d b fs fs' sh
@@ -1418,6 +1419,7 @@ module FlatMachine {FS : FrameSemantics} where
   flat-exec-instr-prog-irrelevant instr-save-closure-reg                 t t' fs _  = refl
   flat-exec-instr-prog-irrelevant (instr-alloc-heap _)                   t t' fs _  = refl
   flat-exec-instr-prog-irrelevant (instr-reg-op out-nz)                  t t' fs _  = refl
+  flat-exec-instr-prog-irrelevant (instr-reg-op (r-sigop _ _ _))         t t' fs _  = refl
   flat-exec-instr-prog-irrelevant (instr-free-heap _)                    t t' fs _  = refl
   flat-exec-instr-prog-irrelevant (instr-room _)                         t t' fs _  = refl
   flat-exec-instr-prog-irrelevant (instr-ctrl (c-label _))               t t' fs _  = refl
@@ -1485,6 +1487,7 @@ module FlatMachine {FS : FrameSemantics} where
   flat-exec-instr-prefix instr-save-closure-reg     t₁ t₂ fs _  _  = refl
   flat-exec-instr-prefix (instr-alloc-heap _)       t₁ t₂ fs _  _  = refl
   flat-exec-instr-prefix (instr-reg-op out-nz)      t₁ t₂ fs _  _  = refl
+  flat-exec-instr-prefix (instr-reg-op (r-sigop _ _ _)) t₁ t₂ fs _  _  = refl
   flat-exec-instr-prefix (instr-free-heap _)        t₁ t₂ fs _  _  = refl
   flat-exec-instr-prefix (instr-room _)             t₁ t₂ fs _  _  = refl
   flat-exec-instr-prefix (instr-ctrl (c-label _))   t₁ t₂ fs _  _  = refl
@@ -1592,6 +1595,7 @@ module FlatMachine {FS : FrameSemantics} where
   flinkView (instr-alloc-heap _)                   = fv-pres (λ _ _ → refl)
   flinkView (instr-sigop _)                        = fv-pres (λ _ _ → refl)
   flinkView (instr-reg-op out-nz)                  = fv-pres (λ _ fs → flink-do-nz (readReg (regs (floc fs)) Output) fs)
+  flinkView (instr-reg-op (r-sigop si as d))      = fv-pres (λ _ fs → flink-straight (instr-reg-op (r-sigop si as d)) fs)
   flinkView (instr-free-heap n)                    = fv-pres (λ _ fs → flink-straight (instr-free-heap n) fs)
   flinkView (instr-room _)                         = fv-pres (λ _ _ → refl)
 
