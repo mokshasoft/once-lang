@@ -20,7 +20,7 @@ module Once.Target.Backend where
 open import Data.List using (List; map)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Data.String using (String)
-open import Once.CCC.Machine.SMCore using (AbstractTrace)
+open import Once.CCC.Machine.SMCore using (AbstractTrace; RegOps)
 open import Once.Arith.Machine.IR using (ArithBlock)
 open import Once.SigOp.Info using (SigOpInfo)
 open import Data.Bool using (Bool)
@@ -42,8 +42,9 @@ record Backend : Set₁ where
     -- resolved, every symbol one it reads: `CPU.Interface.ArchSemantics.AsmWF`)
     AsmWF : File → Set
     -- ★ D628: the SigOps this arch computes inline on register words (`SMCore.r-sigop`); the emitter
-    -- (`VEmit`) gives it only those, the others through the buffer and the block's call
-    inline-op : ∀ {A B} → SigOpInfo A B → Bool
+    -- (`VEmit`) gives it only those, the others through the buffer and the block's call. D635: and
+    -- whether an operand may be a word in memory
+    reg-ops : RegOps
 
 -- a block list's table: by symbol, once each (master's `Compile.blocks-<arch>`)
 file-table : ∀ {P : Set} → (ArithBlock → P) → List ArithBlock → List (String × P)

@@ -27,5 +27,5 @@ backend = record
   ; file = λ t bs ex → F.mkImage (proj₂ (L.compile-trace-cnt entry-owner 0 t)) (just 0) bs ex
   ; empty = F.mkImage [] nothing [] []
   ; AsmWF = F.AsmWF
-  ; inline-op = R.rsigop-inline?
+  ; reg-ops = R.reg-ops
   }

@@ -20,7 +20,7 @@
 
 open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _⊔_; _≡ᵇ_; _<ᵇ_)
 open import Data.Bool using (Bool; true; false; if_then_else_; _∧_)
-open import Data.List using (List; []; _∷_; _++_; length)
+open import Data.List using (List; []; _∷_; _++_; length; foldr)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Once.Spec.Numerics using (TargetNum)
@@ -32,7 +32,7 @@ open import Once.CCC.Machine.SMCore
   using ( AbstractInstr; AbstractTrace; instr-ctrl; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; c-entry; c-ret; c-call-fn
         ; c-start; c-leave; load-from-slot; store-at-slot; lea-slot; restore-input; mov-to-input; mov-to-output; load-at; store-at
         ; addr-at; instr-alloc-heap; instr-free-heap; instr-free-chain; instr-load-tag-lit; instr-load-code-addr; instr-save-closure-reg
-        ; instr-call-closure; instr-sigop; instr-reg-op; out-nz; r-sigop; start-stack-words
+        ; instr-call-closure; instr-sigop; instr-reg-op; out-nz; r-sigop; start-stack-words; RegOps; ROpnd; ro-reg; ro-at
         ; AbstractReg; Gp; Input1; Output; Src; s-reg; s-word; s-addr-at; s-tag; s-code; p-slot; p-at; instr-load; instr-store )
 open import Once.LinCore.Flat using (Lit)
 
@@ -41,6 +41,7 @@ module Once.LinCore.VEmit (fmt : TargetNum) where
 open import Once.LinCore.Core fmt using (Sig; module Sig)
 open import Once.LinCore.VCode fmt
 open import Once.LinCore.VCheck fmt using (allocV)
+open import Once.LinCore.VAlloc fmt using (useI; memN)
 
 -- `k`: the target's registers (`Target.Arch.arch-gp`; D537: colours `< k` in `Gp`, 0 every name in a slot)
 -- ★ D552: a function's block and stub labels, unique in the image: a function `f`'s under `f`, a thunk
@@ -49,8 +50,12 @@ labOf : EntryId → ℕ → LabelId
 labOf (e-fn f)    l = mkLabelId f [] (suc l)
 labOf (e-thunk ℓ) l = mkLabelId (LabelId.owner ℓ) (LabelId.path ℓ ++ LabelId.idx ℓ ∷ []) (suc l)
 
--- `inlOp`: the SigOps the arch computes inline on register words (`Target.Backend.inline-op`, D628)
-module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (inlOp : ∀ {A B} → SigOpInfo A B → Bool) where
+-- `ro`: the arch's register SigOps (`Target.Backend.reg-ops`): those it computes inline on register
+-- words (D628), and whether an operand may be a word in memory (D635)
+module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) where
+
+  inlOp : ∀ {A B} → SigOpInfo A B → Bool
+  inlOp si = RegOps.inline ro si
 
   -- what a base's words are to a sigop (`VCode.Step.kind`)
   data Kind : Set where
@@ -196,7 +201,23 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (inlOp : �
   -- ★ the code, in a function's frame `B` (the buffer's size; the save slot `B`, name `n` at `suc B + n`)
   ----------------------------------------------------------------------
 
-  module InFun (owner : EntryId) (B : ℕ) (fb : ℕ) (col : ℕ → ℕ) where
+  -- ★ D635: the names a code uses, a name once per use
+  usesC : VCode ℕ → List ℕ
+  usesC (i ⨾ c)             = useI i ++ usesC c
+  usesC (jmp l as)          = as
+  usesC (brt t l₀ a₀ l₁ a₁) = t ∷ a₀ ++ a₁
+  usesC (ret xs)            = xs
+  usesC leave               = []
+
+  usesF : VFun ℕ → List ℕ
+  usesF f = foldr (λ b acc → usesC (VBlock.body b) ++ acc) (usesC (VFun.entry f)) (VFun.blocks f)
+
+  countN : ℕ → List ℕ → ℕ
+  countN x []       = 0
+  countN x (y ∷ ys) = (if x ≡ᵇ y then 1 else 0) + countN x ys
+
+  -- (`us`: the function's uses, `usesF`)
+  module InFun (owner : EntryId) (B : ℕ) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
     -- a name's slot: its location number's (`VCheck.allocV`), past the buffer and the save slot
     sl : ℕ → ℕ
     sl n = suc (B + col n)
@@ -302,18 +323,25 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (inlOp : �
     spillRegs : List AbstractReg
     spillRegs = Output ∷ Input1 ∷ []
 
-    consR : AbstractReg → AbstractTrace → Maybe (AbstractTrace × List AbstractReg) → Maybe (AbstractTrace × List AbstractReg)
+    consR : ROpnd → AbstractTrace → Maybe (AbstractTrace × List ROpnd) → Maybe (AbstractTrace × List ROpnd)
     consR r t (just (c , rs)) = just (t ++ c , r ∷ rs)
     consR r t nothing         = nothing
 
-    opRegs : List AbstractReg → List ℕ → Maybe (AbstractTrace × List AbstractReg)
-    opSlot : ℕ → List AbstractReg → List ℕ → Maybe (AbstractTrace × List AbstractReg)
-    opRegs free []       = just ([] , [])
-    opRegs free (a ∷ as) = if inReg a then consR (gp a) [] (opRegs free as) else opSlot a free as
-    opSlot a []       as = nothing
-    opSlot a (f ∷ fs) as = consR f (instr-load (s-word (p-slot (sl a))) f ∷ []) (opRegs fs as)
+    -- (`mf`: an operand already placed, D635's word in memory)
+    opRegs : (ℕ → Maybe ROpnd) → List AbstractReg → List ℕ → Maybe (AbstractTrace × List ROpnd)
+    opAt   : (ℕ → Maybe ROpnd) → Maybe ROpnd → ℕ → List AbstractReg → List ℕ → Maybe (AbstractTrace × List ROpnd)
+    opSlot : (ℕ → Maybe ROpnd) → ℕ → List AbstractReg → List ℕ → Maybe (AbstractTrace × List ROpnd)
+    opRegs mf free []       = just ([] , [])
+    opRegs mf free (a ∷ as) = opAt mf (mf a) a free as
+    opAt mf (just o) a free as = consR o [] (opRegs mf free as)
+    opAt mf nothing  a free as = if inReg a then consR (ro-reg (gp a)) [] (opRegs mf free as) else opSlot mf a free as
+    opSlot mf a []       as = nothing
+    opSlot mf a (f ∷ fs) as = consR (ro-reg f) (instr-load (s-word (p-slot (sl a))) f ∷ []) (opRegs mf fs as)
 
-    vopReg : Sig → List ℕ → List ℕ → Maybe (AbstractTrace × List AbstractReg) → AbstractTrace
+    noMem : ℕ → Maybe ROpnd
+    noMem _ = nothing
+
+    vopReg : Sig → List ℕ → List ℕ → Maybe (AbstractTrace × List ROpnd) → AbstractTrace
     vopReg s as (r ∷ []) (just (c , ars)) =
       c ++ (if inReg r then instr-reg-op (r-sigop (Sig.info s) ars (gp r)) ∷ []
             else instr-reg-op (r-sigop (Sig.info s) ars Output) ∷ store-at-slot (sl r) ∷ [])
@@ -335,7 +363,7 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (inlOp : �
     insC (vlit d v)     = ldConst v ∷ put d
     insC (vtag d t)     = into d (s-tag t)
     insC (vcode d ℓ)    = into d (s-code ℓ)
-    insC (vop s as rs)  = if regSig s then vopReg s as rs (opRegs spillRegs as) else vopBuf s as rs
+    insC (vop s as rs)  = if regSig s then vopReg s as rs (opRegs noMem spillRegs as) else vopBuf s as rs
     insC (vnz d s)      = get Output s ∷ instr-reg-op out-nz ∷ put d
     insC (vcall f as rs) = callArea as ++ instr-ctrl (c-call-fn f) ∷ fromBuf 0 rs
     -- (the closure register the address of the code word before it: the call goes through `+1`)
@@ -372,9 +400,33 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (inlOp : �
     consT : AbstractTrace → AbstractTrace × ℕ → AbstractTrace × ℕ
     consT t (r , m) = t ++ r , m
 
+    -- ★ D635: a load whose word has its one use in the register sigop next (`once`), its block's
+    -- pointer in a register, on an arch whose operands may be in memory: the sigop's operand in memory,
+    -- no load (x86 `addq 8(%r14), %r13`). Only when the sigop is a register sigop as it stands (its
+    -- other operands placed, one answer); else the load, then the sigop
+    once : ℕ → Bool
+    once h = countN h us ≡ᵇ 1
+
+    atH : ℕ → ROpnd → ℕ → Maybe ROpnd
+    atH h o a = if h ≡ᵇ a then just o else nothing
+
+    fuse? : ℕ → ℕ → Sig → List ℕ → Bool
+    fuse? h p s as = RegOps.mem-opnd ro ∧ regSig s ∧ inReg p ∧ once h ∧ memN h as
+
     -- ★ a code; `ps` the blocks' parameters, `nx` the block laid out next, `m` the next stub label (past the blocks')
     codeC : (ℕ → List ℕ) → ℕ → ℕ → VCode ℕ → AbstractTrace × ℕ
-    codeC ps nx m (i ⨾ c) = consT (insC i) (codeC ps nx m c)
+    seqC  : (ℕ → List ℕ) → ℕ → ℕ → VIns ℕ → VCode ℕ → AbstractTrace × ℕ
+    fuseC : (ℕ → List ℕ) → ℕ → ℕ → VIns ℕ → Sig → List ℕ → List ℕ → VCode ℕ → VCode ℕ
+          → Maybe (AbstractTrace × List ROpnd) → AbstractTrace × ℕ
+    seqC ps nx m (vld h p j) c₀@(vop s as rs ⨾ c) =
+      if fuse? h p s as then fuseC ps nx m (vld h p j) s as rs c c₀ (opRegs (atH h (ro-at (gp p) j)) spillRegs as)
+      else consT (insC (vld h p j)) (codeC ps nx m c₀)
+    {-# CATCHALL #-}
+    seqC ps nx m i c = consT (insC i) (codeC ps nx m c)
+    fuseC ps nx m i s as (r ∷ []) c c₀ (just oc) = consT (vopReg s as (r ∷ []) (just oc)) (codeC ps nx m c)
+    {-# CATCHALL #-}
+    fuseC ps nx m i s as rs c c₀ _ = consT (insC i) (codeC ps nx m c₀)
+    codeC ps nx m (i ⨾ c) = seqC ps nx m i c
     codeC ps nx m (jmp l as) = jumpTo ps nx l as , m
     codeC ps nx m (brt t l₀ a₀ l₁ a₁) = brtC nx m t l₀ l₁ (movesTo ps l₀ a₀) (movesTo ps l₁ a₁)
     -- the results through the saved area, then the return
@@ -431,8 +483,8 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (inlOp : �
   funC : VFun ℕ → AbstractTrace
   funC f =
     instr-ctrl (c-entry (VFun.name f) (frOf f)) ∷ mov-to-output ∷ store-at-slot (bufOf f)
-    ∷ InFun.paramsIn (VFun.name f) (bufOf f) (frOf f) (colOf f) 0 (VFun.params f)
-    ++ InFun.bodyC (VFun.name f) (bufOf f) (frOf f) (colOf f) f
+    ∷ InFun.paramsIn (VFun.name f) (bufOf f) (frOf f) (colOf f) [] 0 (VFun.params f)
+    ++ InFun.bodyC (VFun.name f) (bufOf f) (frOf f) (colOf f) (usesF f) f
 
   funsC : List (VFun ℕ) → AbstractTrace
   funsC []       = []
@@ -441,5 +493,5 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (inlOp : �
   -- ★ the program: main from the start, then every function
   progC : VFun ℕ → List (VFun ℕ) → AbstractTrace
   progC mainF fs =
-    instr-ctrl (c-start (frOf mainF) start-stack-words) ∷ InFun.bodyC (VFun.name mainF) (bufOf mainF) (frOf mainF) (colOf mainF) mainF
+    instr-ctrl (c-start (frOf mainF) start-stack-words) ∷ InFun.bodyC (VFun.name mainF) (bufOf mainF) (frOf mainF) (colOf mainF) (usesF mainF) mainF
     ++ funsC fs

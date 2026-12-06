@@ -27948,3 +27948,23 @@ target first (a jump from block `l` to `l′ ≤ l`), then its arguments, then t
 move, as in the hand loop. The list-sum loop is now 6 instructions per element, the hand loop's 5
 with the add's operand not yet in memory (next, D635). The suite (three modes) is at its baseline and
 seL4 x86_64 passes. A copied list's sum is right at n = 0, 1, 3 and 1000.
+
+**D635 (2026-12-06): a register SigOp's operand may be a word in memory, when the arch allows it.** This
+is the last difference from the hand loop: `mov 8(%r14), %rbp; add %rbp, %r13` against `addq (%rdi), %rax`.
+(1) `SMCore.ROpnd`: an operand is a register's word (`ro-reg`) or word `k` of the block a register
+points at (`ro-at`); `r-sigop`'s operands are `ROpnd`s. `setReg` reads them through the state
+(`opndWord`; a word not there does not decode) and still writes the registers alone: the heap is
+kept by the record update, as before.
+(2) `SMCore.RegOps`: what an arch's register SigOps admit, the inline SigOps (D628's `inline`) and
+`mem-opnd`. It is `Backend.reg-ops` (in place of `inline-op`): x86-64 `RegSigop.reg-ops` (chains,
+operands in memory); x86-32 and riscv64 none yet (T4).
+(3) `VEmit`: a `vld h p k` whose word has its one use in the register SigOp next (counted over
+the function, `usesF`), with `p` in a register, on an arch with `mem-opnd`, becomes that SigOp's operand
+`ro-at`. This happens only when the SigOp is a register SigOp as it stands (its other operands placed,
+one answer); otherwise the load stays.
+(4) x86-64: `ropnd-of` an `ro-at` is the place `p-at`'s memory operand. RegSigop's chain reads its
+operands as x86 `Operand`s, and a memory operand's base counts as reading the answer's register (the
+`r8` hazard).
+The list-sum loop is 5 instructions per element, the hand loop's instruction for instruction (`add
+8(%r14), %r13; mov %r14, %rbp; mov (%r14), %r14; test; jne`; the offsets the D633 cell order's). The suite
+(three modes) is at its baseline and seL4 x86_64 passes.

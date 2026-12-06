@@ -422,6 +422,12 @@ writeReg-read regs dst r v = by (r ≟R dst)
     by (yes refl) = inj₁ (writeReg-same regs dst v)
     by (no ne)    = inj₂ (writeReg-preserves regs dst r v ne)
 
+-- ★ D635: a register-operand SigOp's operand: a register's word, or word `k` of the block a register
+-- points at (an operand in memory: x86's `addq 8(%r14), %r13`)
+data ROpnd : Set where
+  ro-reg : AbstractReg → ROpnd
+  ro-at  : AbstractReg → ℕ → ROpnd
+
 -- Plan 0.29 (M5): register pokes for recursion-scheme loop bodies.
 data RegOp : Set where
   -- plan 0.135: the loop pokes (`scratch-one`/`-zero`/`-dec`/`-load-count`,
@@ -437,7 +443,15 @@ data RegOp : Set where
   -- registers `as`, its answer is written to `d`. A sigop's code at the site, its operands where the
   -- register allocator put them (`VEmit`): an arith block is its body inline, `addq %rbp, %rbx` for
   -- `fst p + snd p` (the arch's arith compiler), not a call through a buffer.
-  r-sigop            : ∀ {A B : Type} → SigOpInfo A B → List AbstractReg → AbstractReg → RegOp
+  -- (D635: an operand a register or a word in memory, `ROpnd`)
+  r-sigop            : ∀ {A B : Type} → SigOpInfo A B → List ROpnd → AbstractReg → RegOp
+
+-- ★ D635: what an arch's register SigOps admit (`Backend.reg-ops`): the SigOps it computes inline on
+-- register words (D628), and whether an operand may be a word in memory
+record RegOps : Set₁ where
+  field
+    inline   : ∀ {A B} → SigOpInfo A B → Bool
+    mem-opnd : Bool
 
 -- plan 0.108: a word's truth as a tag — 0 is false (inl), anything else true
 -- (inr). Defined on the two value shapes a register word can be; `out-nz`
@@ -516,15 +530,42 @@ rSigopVal {FS} si Pure (just fitB) (just (a , _)) = rSigopRes fitB (semM (fs-ffi
 {-# CATCHALL #-}
 rSigopVal si e f a = SV-Lit fits-int 0
 
-setReg : ∀ {FS} → RegOp → Registers FS → Registers FS
-setReg out-nz             r = writeReg r Output (sv-nz (readReg r Output))
-setReg (r-sigop {B = B} si as d) r =
-  writeReg r d (rSigopVal si (effect si) (fits-in-reg? B) (decodeWs (baseA si) (Data.List.map (readReg r) as)))
+-- ★ D635: an operand's word: its register's, or the word `k` past the location its register points
+-- at (none there, or no pointer: the argument does not decode)
+atWord : ∀ {FS} → LocState FS → ℕ → StoredValue FS → Maybe (StoredValue FS)
+atWord s k (SV-Ptr (AtStack f j))  = stackMem s f (k ℕ.+ j)
+atWord s k (SV-Ptr (AtDynamic hl)) = heapMem s (offsetHL hl k)
+atWord s k (SV-Tag _)              = nothing
+atWord s k (SV-Lit _ _)            = nothing
+atWord s k (SV-Code _)             = nothing
+
+opndWord : ∀ {FS} → LocState FS → ROpnd → Maybe (StoredValue FS)
+opndWord s (ro-reg r)  = just (readReg (regs s) r)
+opndWord s (ro-at r k) = atWord s k (readReg (regs s) r)
+
+consW : ∀ {FS} → Maybe (StoredValue FS) → Maybe (List (StoredValue FS)) → Maybe (List (StoredValue FS))
+consW (just w) (just ws) = just (w ∷ ws)
+consW (just w) nothing   = nothing
+consW nothing  _         = nothing
+
+opndWords : ∀ {FS} → LocState FS → List ROpnd → Maybe (List (StoredValue FS))
+opndWords s []       = just []
+opndWords s (o ∷ os) = consW (opndWord s o) (opndWords s os)
+
+decodeM : ∀ {FS A} → Base ∅ₖ A → Maybe (List (StoredValue FS)) → Maybe (⟦ A ⟧ × List (StoredValue FS))
+decodeM b (just ws) = decodeWs b ws
+decodeM b nothing   = nothing
+
+setReg : ∀ {FS} → RegOp → LocState FS → Registers FS
+setReg out-nz             s = writeReg (regs s) Output (sv-nz (readReg (regs s) Output))
+setReg (r-sigop {B = B} si as d) s =
+  writeReg (regs s) d (rSigopVal si (effect si) (fits-in-reg? B) (decodeM (baseA si) (opndWords s as)))
 
 -- Uniform record-update on `regs`: heapMem/stackMem/halted preserved
--- definitionally for ANY op (the op case-split lives inside setReg).
+-- definitionally for ANY op (the op case-split lives inside setReg; D635: it reads the state, an
+-- operand in memory, and writes the registers alone).
 exec-reg-op : ∀ {FS} → RegOp → LocState FS → LocState FS
-exec-reg-op op s = record s { regs = setReg op (regs s) }
+exec-reg-op op s = record s { regs = setReg op s }
 
 ------------------------------------------------------------------------
 -- Allocation Mode

@@ -28,5 +28,5 @@ backend = record
   ; empty = F.mkImage [] nothing [] []
   ; AsmWF = F.AsmWF
   -- D628: none yet (no general registers, `arch-gp = 0`; T4)
-  ; inline-op = λ _ → false
+  ; reg-ops = record { inline = λ _ → false ; mem-opnd = false }
   }

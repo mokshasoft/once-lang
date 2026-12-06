@@ -144,7 +144,7 @@ fileOfᵛ B a inl fmt k srcs pm = fileOfᵛ₁ B a inl fmt k (Once.LinCore.ExprB
     fileOfᵛ₂ B a inl fmt tl pm im = Once.LinCore.ExprImage.fileAtᵛ fmt B a inl tl pm im (image-externs im)
 
     fileOfᵛ₁ : (B : Backend) (a : Alloc) (inl : Bool) (fmt : TargetNum) → ℕ → List CompiledSrc → ∀ {T : Type} → T <: EffUU → Backend.File B
-    fileOfᵛ₁ B a inl fmt k tl pm = fileOfᵛ₂ B a inl fmt tl pm (Once.LinCore.ExprImage.imageAtV fmt (Backend.inline-op B) k tl pm)
+    fileOfᵛ₁ B a inl fmt k tl pm = fileOfᵛ₂ B a inl fmt tl pm (Once.LinCore.ExprImage.imageAtV fmt (Backend.reg-ops B) k tl pm)
 
 mainAtᵛ : (arch : Arch) → Alloc → Bool → List CompiledSrc → Maybe (Σ Type (λ T → T <: EffUU)) → String ⊎ FileOf arch
 mainAtᵛ arch a inl srcs (just (T , pm)) = inj₂ (toFileOf arch (fileOfᵛ (backend arch) a inl (arch-numerics arch) (arch-gp arch) srcs pm))

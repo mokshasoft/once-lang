@@ -128,6 +128,11 @@ place-of (p-slot k)  = mem (base+disp rsp (slot-to-disp k))
 place-of (p-at r k)  = mem (base+disp (reg-for r) (slot-to-disp k))
 place-of (p-rec k)   = mem (rip+sym alloc-record-symbol (slot-to-disp k))
 
+-- ★ D635: a register SigOp's operand: its register, or a word in memory as a place's
+ropnd-of : ROpnd → Operand
+ropnd-of (ro-reg r)  = reg (reg-for r)
+ropnd-of (ro-at r k) = place-of (p-at r k)
+
 compile-abstract : AbstractInstr → Program
 
 -- D527: a load is one `mov` or `lea` into the register, a store one `mov` from it.
@@ -224,7 +229,7 @@ compile-abstract instr-save-closure-reg =
 -- rax := −CF, rax := 1 − CF.
 compile-abstract (instr-reg-op out-nz)             = cmp (reg rax) (imm 1) ∷ sbb (reg rax) (reg rax) ∷ add (reg rax) (imm 1) ∷ []
 -- ★ D628: a register-operand SigOp (`RegSigop`: a chain body inline, any other the block's call)
-compile-abstract (instr-reg-op (r-sigop si as d)) = rsigop-x86 si (Data.List.map reg-for as) (reg-for d)
+compile-abstract (instr-reg-op (r-sigop si as d)) = rsigop-x86 si (Data.List.map ropnd-of as) (reg-for d)
 -- Plan 0.32 (M3): flat control flow lowers 1-to-1 to x86 (the whole point
 -- of flattening — abstract jump ↔ target jump, no structured expansion).
 compile-abstract (instr-ctrl (c-label n))          = label (once n) ∷ []

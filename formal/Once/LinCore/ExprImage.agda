@@ -105,10 +105,10 @@ fileAtᵘ B a inl k tl pm ex = Backend.file B (imageAtₘ inl k a tl pm) (file-t
 -- stage (`VLower`: plumbing as renaming; `VEmit`: every name in a slot of its own), its cells and room
 -- checks as the default's. OUTSIDE the proof (as `--unchecked`): for running the corpus and the
 -- benchmarks through it before `VLowerSim`; no theorem is about this file.
--- (`io`: the SigOps the arch computes inline on registers, `Backend.inline-op`, D628. Each stage's result
--- a function's argument, computed once: B8)
-InlineOp : Set
-InlineOp = ∀ {A B} → Once.SigOp.Info.SigOpInfo A B → Data.Bool.Bool
+-- (`io`: the arch's register SigOps, `Backend.reg-ops`, D628/D635. Each stage's result a function's
+-- argument, computed once: B8)
+InlineOp : Set₁
+InlineOp = Once.CCC.Machine.SMCore.RegOps
 
 imageU : InlineOp → ℕ → ∀ {Γ} (ds : Once.LinCore.Core.Defs fmt Γ) (f : Once.LinCore.Core.LTm fmt Γ Once.LinCore.Core.One Once.LinCore.Core.One)
        → (U : Once.LinCore.Keys.Univ fmt bw) → Once.LinCore.Keys.univ fmt bw ds f ≡ U → AbstractTrace

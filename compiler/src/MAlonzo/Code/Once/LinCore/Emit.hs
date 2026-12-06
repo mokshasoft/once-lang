@@ -153,7 +153,7 @@ d_coreAt_92 v0 v1 v2 v3 v4
              (coe
                 d_toFileOf_36 (coe v0)
                 (coe
-                   MAlonzo.Code.Once.Target.Backend.d_empty_38
+                   MAlonzo.Code.Once.Target.Backend.d_empty_34
                    (coe MAlonzo.Code.Once.Target.Backends.d_backend_6 (coe v0))))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.Emit.coreAfter
@@ -295,7 +295,7 @@ d_coreAt'7512'_234 v0 v1 v2 v3 v4
              (coe
                 d_toFileOf_36 (coe v0)
                 (coe
-                   MAlonzo.Code.Once.Target.Backend.d_empty_38
+                   MAlonzo.Code.Once.Target.Backend.d_empty_34
                    (coe MAlonzo.Code.Once.Target.Backends.d_backend_6 (coe v0))))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.Emit.coreAfterᵘ
@@ -365,7 +365,7 @@ d_fileOf'7515''8322'_326 ::
   [MAlonzo.Code.Once.CompileSrc.T_CompiledSrc_1012] ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Sub.T__'60''58'__8 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2850] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2954] ->
   AgdaAny
 d_fileOf'7515''8322'_326 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 ~v6 ~v7 v8 v9 v10
                          v11 v12 v13 v14 v15
@@ -378,11 +378,11 @@ du_fileOf'7515''8322'_326 ::
   [MAlonzo.Code.Once.CompileSrc.T_CompiledSrc_1012] ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Sub.T__'60''58'__8 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2850] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2954] ->
   AgdaAny
 du_fileOf'7515''8322'_326 v0 v1 v2 v3 v4 v5 v6 v7
   = coe
-      MAlonzo.Code.Once.LinCore.ExprImage.d_fileAt'7515'_208 (coe v3)
+      MAlonzo.Code.Once.LinCore.ExprImage.d_fileAt'7515'_204 (coe v3)
       (coe v0) (coe v1) (coe v2) (coe v4) (coe v5) (coe v6) (coe v7)
       (coe
          MAlonzo.Code.Once.CCC.Codegen.ImageExterns.d_image'45'externs_52
@@ -422,8 +422,8 @@ du_fileOf'7515''8321'_352 v0 v1 v2 v3 v4 v5 v6 v7
       du_fileOf'7515''8322'_326 (coe v0) (coe v1) (coe v2) (coe v3)
       (coe v5) (coe v6) (coe v7)
       (coe
-         MAlonzo.Code.Once.LinCore.ExprImage.d_imageAtV_178 (coe v3)
-         (coe MAlonzo.Code.Once.Target.Backend.d_inline'45'op_46 (coe v0))
+         MAlonzo.Code.Once.LinCore.ExprImage.d_imageAtV_174 (coe v3)
+         (coe MAlonzo.Code.Once.Target.Backend.d_reg'45'ops_38 (coe v0))
          (coe v4) (coe v5) (coe v6) (coe v7))
 -- Once.LinCore.Emit.mainAtᵛ
 d_mainAt'7515'_372 ::
@@ -501,7 +501,7 @@ d_coreAt'7515'_420 v0 v1 v2 v3 v4 v5
              (coe
                 d_toFileOf_36 (coe v0)
                 (coe
-                   MAlonzo.Code.Once.Target.Backend.d_empty_38
+                   MAlonzo.Code.Once.Target.Backend.d_empty_34
                    (coe MAlonzo.Code.Once.Target.Backends.d_backend_6 (coe v0))))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.Emit.coreAfterᵛ

@@ -29,95 +29,95 @@ data T_HeapOp_8
     C_h'45'chain_14 Integer
 -- Once.CCC.Machine.Footprint.ctrl-of
 d_ctrl'45'of_16 ::
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2850 ->
-  Maybe MAlonzo.Code.Once.CCC.Machine.SMCore.T_FlatCtrl_2768
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2954 ->
+  Maybe MAlonzo.Code.Once.CCC.Machine.SMCore.T_FlatCtrl_2872
 d_ctrl'45'of_16 v0
   = case coe v0 of
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'load_2852 v1 v2
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'load_2956 v1 v2
         -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'store_2854 v1 v2
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'store_2958 v1 v2
         -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'call'45'closure_2856
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'call'45'closure_2960
         -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'sigop_2862 v1 v2 v3
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'sigop_2966 v1 v2 v3
         -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'save'45'closure'45'reg_2864
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'save'45'closure'45'reg_2968
         -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'alloc'45'heap_2866 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'alloc'45'heap_2970 v1
         -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'reg'45'op_2868 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'reg'45'op_2972 v1
         -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'ctrl_2870 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'ctrl_2974 v1
         -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 (coe v1)
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'free'45'heap_2872 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'free'45'heap_2976 v1
         -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'room_2874 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'room_2978 v1
         -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'free'45'chain_2876 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'free'45'chain_2980 v1
         -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.Footprint.heap-of
 d_heap'45'of_20 ::
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2850 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2954 ->
   Maybe T_HeapOp_8
 d_heap'45'of_20 v0
   = case coe v0 of
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'load_2852 v1 v2
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'load_2956 v1 v2
         -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'store_2854 v1 v2
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'store_2958 v1 v2
         -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'call'45'closure_2856
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'call'45'closure_2960
         -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'sigop_2862 v1 v2 v3
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'sigop_2966 v1 v2 v3
         -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'save'45'closure'45'reg_2864
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'save'45'closure'45'reg_2968
         -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'alloc'45'heap_2866 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'alloc'45'heap_2970 v1
         -> coe
              MAlonzo.Code.Agda.Builtin.Maybe.C_just_16
              (coe C_h'45'alloc_10 (coe v1))
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'reg'45'op_2868 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'reg'45'op_2972 v1
         -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'ctrl_2870 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'ctrl_2974 v1
         -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'free'45'heap_2872 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'free'45'heap_2976 v1
         -> coe
              MAlonzo.Code.Agda.Builtin.Maybe.C_just_16
              (coe C_h'45'free_12 (coe v1))
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'room_2874 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'room_2978 v1
         -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'free'45'chain_2876 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'free'45'chain_2980 v1
         -> coe
              MAlonzo.Code.Agda.Builtin.Maybe.C_just_16
              (coe C_h'45'chain_14 (coe v1))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.Footprint.room-of
 d_room'45'of_28 ::
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2850 ->
-  Maybe MAlonzo.Code.Once.CCC.Machine.SMCore.T_Room_2810
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2954 ->
+  Maybe MAlonzo.Code.Once.CCC.Machine.SMCore.T_Room_2914
 d_room'45'of_28 v0
   = case coe v0 of
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'load_2852 v1 v2
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'load_2956 v1 v2
         -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'store_2854 v1 v2
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'store_2958 v1 v2
         -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'call'45'closure_2856
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'call'45'closure_2960
         -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'sigop_2862 v1 v2 v3
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'sigop_2966 v1 v2 v3
         -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'save'45'closure'45'reg_2864
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'save'45'closure'45'reg_2968
         -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'alloc'45'heap_2866 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'alloc'45'heap_2970 v1
         -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'reg'45'op_2868 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'reg'45'op_2972 v1
         -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'ctrl_2870 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'ctrl_2974 v1
         -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'free'45'heap_2872 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'free'45'heap_2976 v1
         -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'room_2874 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'room_2978 v1
         -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 (coe v1)
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'free'45'chain_2876 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'free'45'chain_2980 v1
         -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.Footprint.FpView
@@ -127,31 +127,31 @@ data T_FpView_32
     C_fv'45'room_48 | C_fv'45'chain_52 | C_fv'45'other_56
 -- Once.CCC.Machine.Footprint.fpView
 d_fpView_60 ::
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2850 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2954 ->
   T_FpView_32
 d_fpView_60 v0
   = case coe v0 of
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'load_2852 v1 v2
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'load_2956 v1 v2
         -> coe C_fv'45'other_56
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'store_2854 v1 v2
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'store_2958 v1 v2
         -> coe C_fv'45'other_56
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'call'45'closure_2856
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'call'45'closure_2960
         -> coe C_fv'45'other_56
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'sigop_2862 v1 v2 v3
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'sigop_2966 v1 v2 v3
         -> coe C_fv'45'other_56
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'save'45'closure'45'reg_2864
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'save'45'closure'45'reg_2968
         -> coe C_fv'45'other_56
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'alloc'45'heap_2866 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'alloc'45'heap_2970 v1
         -> coe C_fv'45'alloc_40
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'reg'45'op_2868 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'reg'45'op_2972 v1
         -> coe C_fv'45'other_56
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'ctrl_2870 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'ctrl_2974 v1
         -> coe C_fv'45'ctrl_36
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'free'45'heap_2872 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'free'45'heap_2976 v1
         -> coe C_fv'45'free_44
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'room_2874 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'room_2978 v1
         -> coe C_fv'45'room_48
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'free'45'chain_2876 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'free'45'chain_2980 v1
         -> coe C_fv'45'chain_52
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.Footprint.just≢nothing
@@ -163,7 +163,7 @@ d_just'8802'nothing_76 ::
 d_just'8802'nothing_76 = erased
 -- Once.CCC.Machine.Footprint.no-alloc-of
 d_no'45'alloc'45'of_82 ::
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2850 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2954 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   Integer ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
@@ -171,7 +171,7 @@ d_no'45'alloc'45'of_82 ::
 d_no'45'alloc'45'of_82 = erased
 -- Once.CCC.Machine.Footprint.no-free-of
 d_no'45'free'45'of_92 ::
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2850 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2954 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   Integer ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
@@ -184,13 +184,13 @@ data T_HeapOpView_98
     C_ho'45'none_114
 -- Once.CCC.Machine.Footprint.heapOpView
 d_heapOpView_118 ::
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2850 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2954 ->
   T_HeapOpView_98
 d_heapOpView_118 v0 = coe du_go_128 (coe d_fpView_60 (coe v0))
 -- Once.CCC.Machine.Footprint._.go
 d_go_128 ::
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2850 ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2850 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2954 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2954 ->
   T_FpView_32 -> T_HeapOpView_98
 d_go_128 ~v0 ~v1 v2 = du_go_128 v2
 du_go_128 :: T_FpView_32 -> T_HeapOpView_98
