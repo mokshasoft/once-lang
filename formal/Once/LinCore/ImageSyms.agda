@@ -832,7 +832,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
             from-dl ym = pick (dl-in image ym)
               where
                 pick : ∀ {y} → (Σ LabelId λ l → y ≡ once l × l ∈ Labs image) ⊎ (Σ EntryId λ e → y ≡ callee e × e ∈ Ents image) → Gˣ (labelSym y)
-                pick (inj₁ (l , refl , ml)) = lab-Gˣ (XX.kept-in 0 image (XX.lab-mem image ml) (λ k ()) (λ k ()))
+                pick (inj₁ (l , refl , ml)) = lab-Gˣ (XX.kept-in 0 image (XX.lab-mem image ml) (λ k ()) (λ k ()) (λ k ()))
                 pick (inj₂ (e , refl , me)) = inj₁ (inDˣ (ent-dl imageˣ (subst (e ∈_) (sym (XX.ents-exp 0 image)) me)))
             by : (s ∈ adefs P′) ⊎ (s ∈ block-syms bs) → Gˣ s
             by (inj₂ b) = inj₁ (there (there (∈-++⁺ʳ (adefs P″) b)))
@@ -859,6 +859,9 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
         free-refs : ∀ k → All AllR (Once.CCC.Codegen.AllocExpand.free-code C k)
         free-refs k = (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ [] ∷ [] ∷ (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ []
 
+        chain-refs : ∀ k → All AllR (Once.CCC.Codegen.AllocExpand.chain-code C k)
+        chain-refs k = (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ [] ∷ (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ []
+
         heads-refs : ∀ c → All AllR (Once.CCC.Codegen.AllocExpand.heads C c)
         heads-refs zero    = []
         heads-refs (suc c) = (rec-G ∷ []) ∷ heads-refs c
@@ -872,9 +875,10 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
         refs-x i m = by (XX.in-exp 0 image m)
           where
             by : XX.InExp 0 image i → AllR i
-            by (XX.in-kept q _ _) = Data.List.Relation.Unary.All.map toˣ (refs-ok i (ref-of q) (Data.List.Relation.Unary.All.lookup (jmp-pt image jumps-in) q) q)
+            by (XX.in-kept q _ _ _) = Data.List.Relation.Unary.All.map toˣ (refs-ok i (ref-of q) (Data.List.Relation.Unary.All.lookup (jmp-pt image jumps-in) q) q)
             by (XX.in-alloc n k f q) = Data.List.Relation.Unary.All.lookup (alloc-refs n k f) q
             by (XX.in-free k q) = Data.List.Relation.Unary.All.lookup (free-refs k) q
+            by (XX.in-chain k q) = Data.List.Relation.Unary.All.lookup (chain-refs k) q
             by (XX.in-setup q) = Data.List.Relation.Unary.All.lookup setup-refs q
 
       resolvedˣ : All Gˣ (arefs P″)
@@ -1012,7 +1016,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
 
         -- a label of the outlined image's, kept
         labᵒ-Gᶜ : ∀ {l} → l ∈ Labs imageᵒ → Gᶜ (labelSym (once l))
-        labᵒ-Gᶜ ml = lab-Gᶜ (XX.kept-in 0 imageᵒ (XX.lab-mem imageᵒ ml) (λ k ()) (λ k ()))
+        labᵒ-Gᶜ ml = lab-Gᶜ (XX.kept-in 0 imageᵒ (XX.lab-mem imageᵒ ml) (λ k ()) (λ k ()) (λ k ()))
 
         -- an entry of the outlined image's
         entᵒ-Gᶜ : ∀ {e} → e ∈ Ents imageᵒ → Gᶜ (labelSym (callee e))
@@ -1058,6 +1062,9 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
 
         free-refs : ∀ k → All AllR (Once.CCC.Codegen.AllocExpand.free-code C k)
         free-refs k = (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ [] ∷ [] ∷ (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ []
+
+        chain-refs : ∀ k → All AllR (Once.CCC.Codegen.AllocExpand.chain-code C k)
+        chain-refs k = (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ [] ∷ (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ []
 
         heads-refs : ∀ c → All AllR (Once.CCC.Codegen.AllocExpand.heads C c)
         heads-refs zero    = []
@@ -1126,9 +1133,10 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
         refs-c i m = by (XX.in-exp 0 imageᵒ m)
           where
             by : XX.InExp 0 imageᵒ i → AllR i
-            by (XX.in-kept q nA nF) = kept-refs i q nA nF
+            by (XX.in-kept q nA nF _) = kept-refs i q nA nF
             by (XX.in-alloc n k f q) = Data.List.Relation.Unary.All.lookup (alloc-refs n k f) q
             by (XX.in-free k q) = Data.List.Relation.Unary.All.lookup (free-refs k) q
+            by (XX.in-chain k q) = Data.List.Relation.Unary.All.lookup (chain-refs k) q
             by (XX.in-setup q) = Data.List.Relation.Unary.All.lookup setup-refs q
 
       resolvedᶜ : All Gᶜ (arefs Pᶜ)

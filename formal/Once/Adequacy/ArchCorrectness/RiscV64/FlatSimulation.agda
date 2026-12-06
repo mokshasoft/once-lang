@@ -260,13 +260,14 @@ reg-at : ∀ {hv : HeapView} {fs : FlatState} {s : R.State} → C.FlatCorrespond
        → ∀ r → {C.FlatCorrespondence.ValidReg (regs (floc fs)) r} → R.readReg (R.State.regs s) (reg-for r) ≡ C.FlatCorrespondence.enc-sv hv (readReg (regs (floc fs)) r)
 reg-at dc Output = C.FlatCorrespondence.FlatCorr.out-eq dc
 reg-at dc Input1 = C.FlatCorrespondence.FlatCorr.in1-eq dc
-reg-at dc (Gp i) {() , _}   -- this target has no allocatable register yet (`gp-k = 0`)
+reg-at {s = s} dc (Gp i) {v} = trans (cong (R.readReg (R.State.regs s)) (C.reg-for-areg (Gp i))) (C.FlatCorrespondence.reg-eq dc (Gp i) {v})
 
 -- …and it is not the return-address register
 ra-miss : ∀ rs (r : AbstractReg) v → R.readReg (R.writeReg rs (reg-for r) v) ra ≡ R.readReg rs ra
 ra-miss rs Output v = refl
 ra-miss rs Input1 v = refl
-ra-miss rs (Gp _) v = refl
+ra-miss rs (Gp zero) v = refl
+ra-miss rs (Gp (suc _)) v = refl
 
 -- D527: a register's value into another — riscv64 spells it `mv`.
 block-step-load-reg : ∀ {hv : HeapView} prog fs s r′ r → CompiledCorr hv prog fs s → halted (floc fs) ≡ false

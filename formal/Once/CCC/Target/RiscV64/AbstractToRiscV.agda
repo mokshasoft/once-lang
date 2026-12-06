@@ -209,6 +209,10 @@ regs-of []              = just []
 regs-of (ro-reg r ∷ os) = Data.Maybe.map (reg-for r ∷_) (regs-of os)
 regs-of (ro-at _ _ ∷ _) = nothing
 
+rsigop-or : ∀ {A B} → SigOpInfo A B → Reg → Maybe (List Reg) → Program
+rsigop-or si d (just rs) = rsigop-riscv si rs d
+rsigop-or si d nothing   = unimp ∷ []
+
 -- a place's word as base register and offset, after the setup it needs: a slot
 -- is sp-relative; a flat value's word k is at 8k from its pointer (plan 0.123
 -- B.4; beyond the 12-bit immediate the assembler adds first, as for slots); the
@@ -357,11 +361,7 @@ compile-abstract instr-save-closure-reg =
 compile-abstract (instr-reg-op out-nz)             = sltu a0 zero a0 ∷ []
 -- D637: a register-operand SigOp: the three-address chain (`RegSigop`); every operand a register
 -- (`reg-ops.mem-opnd` is false, so `VEmit` gives no word in memory)
-compile-abstract (instr-reg-op (r-sigop si as d)) = rsigop-or (regs-of as)
-  where
-    rsigop-or : Maybe (List Reg) → Program
-    rsigop-or (just rs) = rsigop-riscv si rs (reg-for d)
-    rsigop-or nothing   = unimp ∷ []
+compile-abstract (instr-reg-op (r-sigop si as d)) = rsigop-or si (reg-for d) (regs-of as)
 -- Plan 0.53 (mirror x86-64 M3/0.34): flat control lowers 1-to-1. Labels/jumps
 -- use the SHARED provenance-typed label space (Plan 0.63, D082 — `once` for a
 -- compiler jump); the conditional branches are single compare-and-branch (no

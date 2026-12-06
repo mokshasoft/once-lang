@@ -530,7 +530,7 @@ open import Once.CCC.Machine.FrameFree using (ImageI)
 open import Once.CCC.Machine.SMCore
   using ( instr-load; instr-store; mov-to-output; mov-to-input; load-from-slot; store-at-slot
         ; lea-slot; restore-input; instr-call-closure; instr-sigop; instr-load-const; instr-load-code-addr
-        ; instr-save-closure-reg; instr-load-tag-lit; instr-alloc-heap; instr-reg-op; instr-ctrl; instr-free-heap
+        ; instr-save-closure-reg; instr-load-tag-lit; instr-alloc-heap; instr-reg-op; instr-ctrl; instr-free-heap; instr-free-chain
         ; load-at; store-at; addr-at )
 
 imageI-noroom : ∀ (i : AbstractInstr) → ImageI i → room? i ≡ false
@@ -543,6 +543,7 @@ imageI-noroom (instr-alloc-heap _)     _ = refl
 imageI-noroom (instr-reg-op _)         _ = refl
 imageI-noroom (instr-ctrl _)           _ = refl
 imageI-noroom (instr-free-heap _)      _ = refl
+imageI-noroom (instr-free-chain _)      _ = refl
 imageI-noroom (instr-room _)           ()
 
 image-noroom : ∀ (t : AbstractTrace) → All ImageI t → NoRoom t

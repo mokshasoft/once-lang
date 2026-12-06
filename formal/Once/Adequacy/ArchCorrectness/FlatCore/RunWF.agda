@@ -492,6 +492,17 @@ pcView (instr-sigop _)                        _ = pv-suc tt tt (λ _ _ → inj�
 pcView instr-save-closure-reg                 _ = pv-suc tt tt (λ _ _ → inj₁ refl)
 pcView (instr-alloc-heap _)                   _ = pv-suc tt tt (λ _ _ → inj₁ refl)
 pcView (instr-reg-op out-nz)                  _ = pv-suc tt tt (λ _ fs → inj₁ (nz-pc (readReg (regs (floc fs)) Output) fs))
+pcView (instr-reg-op (r-sigop si as d))       _ = pv-suc tt tt (λ _ fs → slot-adv (instr-reg-op (r-sigop si as d)) fs)
+pcView (instr-free-chain n)                   _ = pv-suc tt tt (λ _ fs → slot-adv (instr-free-chain n) fs)
+-- D629: a register's test, the branch-tag's shape
+pcView (instr-ctrl (c-branch-reg r z m))      _ = pv-jump tt m refl go
+  where
+    go : ∀ prog fs → JumpPost (instr-ctrl (c-branch-reg r z m)) m prog fs
+    go prog fs = mk (dt-aux (polar z (tag-test (just (readReg (regs (floc fs)) r)))) m prog fs)
+      where mk : _ → JumpPost (instr-ctrl (c-branch-reg r z m)) m prog fs
+            mk (inj₁ e)                     = jp-suc e tt
+            mk (inj₂ (inj₁ e))              = jp-halt e
+            mk (inj₂ (inj₂ (q , fq , e)))   = jp-to q fq e
 
 -- THE RUN INVARIANT is the run's own: an induction on `Reachable` whose steps
 -- read two facts of the code and nothing else (D457): what each instruction
@@ -943,6 +954,7 @@ ptr-bounds-step : ∀ (i : AbstractInstr) prog (fs : FlatState) → RunAt prog f
 ptr-bounds-step (instr-load s r) prog fs rn ftq ff wfS wf = flat-ptr-bounds (instr-load s r) prog fs ff (λ { _ () }) wfS wf
 ptr-bounds-step (instr-store r p) prog fs rn ftq ff wfS wf = flat-ptr-bounds (instr-store r p) prog fs ff (λ { _ () }) wfS wf
 ptr-bounds-step (instr-free-heap n)     prog fs r ftq ff wfS wf = flat-ptr-bounds (instr-free-heap n) prog fs ff (λ { _ () }) wfS wf
+ptr-bounds-step (instr-free-chain n)    prog fs r ftq ff wfS wf = flat-ptr-bounds (instr-free-chain n) prog fs ff (λ { _ () }) wfS wf
 ptr-bounds-step (instr-room n)     prog fs r ftq ff wfS wf = flat-ptr-bounds (instr-room n) prog fs ff (λ { _ () }) wfS wf
 -- THE PRODUCER: the emitter's alloc discipline comes in through the premise.
 ptr-bounds-step (instr-alloc-heap k) prog fs r ftq ff wfS wf =

@@ -13,16 +13,26 @@ module Once.CCC.Target.X86-32.FileSymbols where
 
 import Data.Nat
 open import Data.List using ([]; _∷_; _++_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; trans; sym)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; cong₂; trans; sym)
 open import Once.Type using (fits-int; fits-float)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Codegen.ImageSymbols using (instr-defs; instr-refs; adefs; arefs; part-refs; stack-refs)
-open import Once.CCC.Target.X86-32.AbstractToX86-32 using (compile-abstract; compile-trace; fits-or-out; room-code; room-fits?; start-tail; part; heap-room; stack-room; heap-code; stack-code; room-code′; lower-code; lower-pick)
+open import Once.CCC.Target.X86-32.AbstractToX86-32 using (ropnd-of; reg-for; compile-abstract; compile-trace; fits-or-out; room-code; room-fits?; start-tail; part; heap-room; stack-room; heap-code; stack-code; room-code′; lower-code; lower-pick)
 open import Data.List.Properties using (++-assoc)
 open import Data.Bool using (Bool; true; false)
 open import Once.Target.SymbolFresh using (host-exhausted-symbol; alloc-record-symbol)
-open import Once.CCC.Target.X86-32.File using (label-defs; refs)
-open import Once.CCC.Target.X86-32.Syntax using (Program)
+open import Once.CCC.Target.X86-32.File using (label-defs; refs; ref-syms)
+open import Once.CCC.Target.X86-32.Syntax using (Program; Operand; reg; mem; imm; base+disp; mov; sub)
+import Once.CCC.Target.X86-32.Syntax
+import Once.CCC.Target.X86-32.RegSigop as RSig
+open import Once.CCC.Target.X86-32.RegSigop using (rsigop-x86-32)
+open import Once.Arith.Machine.TwoAddr using (module TwoAddr)
+open import Data.List using (map)
+open import Data.List.Relation.Unary.All using (All; []; _∷_)
+import Data.List.Relation.Unary.All
+import Data.List.Relation.Unary.All.Properties
+open import Data.Product using (_×_; _,_; proj₁; proj₂)
+import Once.SigOp.Info
 
 -- D488: a check is its code or its call; both define nothing and reference `once_exhausted`
 -- (`T`: what follows it in the instruction's block)
@@ -87,6 +97,51 @@ private
           (trans (lp-refs (room-fits? k) h k (heap-code h ++ r))
                  (cong (λ x → alloc-record-symbol ∷ host-exhausted-symbol ∷ alloc-record-symbol ∷ x) (hc-refs h r)))
 
+------------------------------------------------------------------------
+-- D636: a register SigOp's chain (`TwoAddr`) defines no label and references no symbol: its
+-- instructions are movs, adds, subs and the trap over registers, words at registers and immediates
+------------------------------------------------------------------------
+private
+  data NoSym : Operand → Set where
+    ns-reg : ∀ r → NoSym (reg r)
+    ns-at  : ∀ r k → NoSym (mem (base+disp r k))
+    ns-imm : ∀ n → NoSym (imm n)
+
+  Clean : Once.CCC.Target.X86-32.Syntax.Instr → Set
+  Clean i = (∀ r → label-defs (i ∷ r) ≡ label-defs r) × (ref-syms i ≡ [])
+
+  mov-clean : ∀ a b → NoSym a → NoSym b → Clean (mov a b)
+  mov-clean _ _ (ns-reg _)   (ns-reg _)   = (λ _ → refl) , refl
+  mov-clean _ _ (ns-reg _)   (ns-at _ _)  = (λ _ → refl) , refl
+  mov-clean _ _ (ns-reg _)   (ns-imm _)   = (λ _ → refl) , refl
+  mov-clean _ _ (ns-at _ _)  _            = (λ _ → refl) , refl
+  mov-clean _ _ (ns-imm _)   _            = (λ _ → refl) , refl
+
+  sub-clean : ∀ a b → NoSym a → NoSym b → Clean (sub a b)
+  sub-clean _ _ (ns-reg _)   (ns-reg _)   = (λ _ → refl) , refl
+  sub-clean _ _ (ns-reg _)   (ns-at _ _)  = (λ _ → refl) , refl
+  sub-clean _ _ (ns-reg _)   (ns-imm _)   = (λ _ → refl) , refl
+  sub-clean _ _ (ns-at _ _)  _            = (λ _ → refl) , refl
+  sub-clean _ _ (ns-imm _)   _            = (λ _ → refl) , refl
+
+  ropnd-ns : ∀ o → NoSym (ropnd-of o)
+  ropnd-ns (ro-reg r)  = ns-reg _
+  ropnd-ns (ro-at r k) = ns-at _ _
+
+  chain-clean : ∀ {A B} (si : Once.SigOp.Info.SigOpInfo A B) as d → All Clean (rsigop-x86-32 si (map ropnd-of as) (reg-for d))
+  chain-clean si as d =
+    TwoAddr.Only.rsigop-all RSig.arch NoSym ns-reg ns-imm Clean mov-clean
+      (λ _ _ _ _ → (λ _ → refl) , refl) sub-clean ((λ _ → refl) , refl) si _ _
+      (Data.List.Relation.Unary.All.Properties.map⁺ (Data.List.Relation.Unary.All.universal ropnd-ns as))
+
+  defs-clean : ∀ (xs r : Program) → All Clean xs → label-defs (xs ++ r) ≡ label-defs r
+  defs-clean []       r []       = refl
+  defs-clean (i ∷ xs) r (c ∷ cs) = trans (proj₁ c (xs ++ r)) (defs-clean xs r cs)
+
+  refs-clean : ∀ (xs r : Program) → All Clean xs → refs (xs ++ r) ≡ refs r
+  refs-clean []       r []       = refl
+  refs-clean (i ∷ xs) r (c ∷ cs) = cong₂ _++_ (proj₂ c) (refs-clean xs r cs)
+
 defs-step : ∀ (i : AbstractInstr) (r : Program)
           → label-defs (compile-abstract i ++ r) ≡ instr-defs i ++ label-defs r
 defs-step (instr-load (s-reg _) _) r = refl
@@ -110,6 +165,9 @@ defs-step (instr-sigop si) r = refl
 defs-step instr-save-closure-reg r = refl
 defs-step (instr-alloc-heap k) r = refl
 defs-step (instr-reg-op out-nz) r = refl
+defs-step (instr-reg-op (r-sigop si as d)) r = defs-clean _ r (chain-clean si as d)
+defs-step (instr-ctrl (c-branch-reg _ true n)) r = refl
+defs-step (instr-ctrl (c-branch-reg _ false n)) r = refl
 defs-step (instr-ctrl (c-label n)) r = refl
 defs-step (instr-ctrl (c-jmp n)) r = refl
 defs-step (instr-ctrl (c-branch-tag-zero n)) r = refl
@@ -142,6 +200,9 @@ refs-step (instr-sigop si) r = refl
 refs-step instr-save-closure-reg r = refl
 refs-step (instr-alloc-heap k) r = refl
 refs-step (instr-reg-op out-nz) r = refl
+refs-step (instr-reg-op (r-sigop si as d)) r = refs-clean _ r (chain-clean si as d)
+refs-step (instr-ctrl (c-branch-reg _ true n)) r = refl
+refs-step (instr-ctrl (c-branch-reg _ false n)) r = refl
 refs-step (instr-ctrl (c-label n)) r = refl
 refs-step (instr-ctrl (c-jmp n)) r = refl
 refs-step (instr-ctrl (c-branch-tag-zero n)) r = refl

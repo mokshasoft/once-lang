@@ -164,6 +164,8 @@ emittable-image (instr-ctrl c-leave) e = e
 emittable-image (instr-ctrl (c-start _ _)) ()
 emittable-image (instr-free-heap _) e = e
 emittable-image (instr-room _) e = e
+emittable-image (instr-ctrl (c-branch-reg _ _ _)) e = e
+emittable-image (instr-free-chain _) e = e
 
 -- …and the fence is WEAKER, so every consumer that only needs "no fossil"
 -- can still be fed a frame-free witness. ENUMERATED on the ⊥ set (the
@@ -186,6 +188,8 @@ frame-free-emittable (instr-sigop _)           _ = tt
 frame-free-emittable instr-save-closure-reg    _ = tt
 frame-free-emittable (instr-alloc-heap _)      _ = tt
 frame-free-emittable (instr-reg-op _)          _ = tt
+frame-free-emittable (instr-ctrl (c-branch-reg _ _ _)) _ = tt
+frame-free-emittable (instr-free-chain _)      _ = tt
 
 FrameFreeT : AbstractTrace → Set
 FrameFreeT []       = ⊤
@@ -259,6 +263,10 @@ module _ {FS : FrameSemantics} where
   exec-abstract-preserves-next-slot (instr-alloc-heap _)     s alloc _ = refl
   exec-abstract-preserves-next-slot (instr-reg-op _)         s alloc _ = refl
   exec-abstract-preserves-next-slot (instr-ctrl _)           s alloc _ = refl
+  -- D633: the chain free marks blocks freed, nothing else of the allocator
+  exec-abstract-preserves-next-slot (instr-free-chain _)     s alloc _ =
+    Relation.Binary.PropositionalEquality.cong next-slot
+      (proj₂ (chain-alloc (AllocState.next-heap-ref alloc) (readReg (LocState.regs s) Output) (readReg (LocState.regs s) Input1) s alloc))
 
   -- …and the trace-level statement, by induction. The `halted` split mirrors
   -- `exec-trace`'s own: a halted state is returned untouched, so `next-slot`
@@ -351,6 +359,9 @@ module _ {FS : FrameSemantics} where
   exec-abstract-state-nsi (instr-alloc-heap _)     s alloc k _ = refl
   exec-abstract-state-nsi (instr-reg-op _)         s alloc k _ = refl
   exec-abstract-state-nsi (instr-ctrl _)           s alloc k _ = refl
+  exec-abstract-state-nsi (instr-free-chain _)     s alloc k _ =
+    chain-state (AllocState.next-heap-ref alloc) (readReg (LocState.regs s) Output) (readReg (LocState.regs s) Input1) s
+                alloc (record alloc { next-slot = k })
 
   -- The alloc half: re-threading with a different `next-slot` gives back the
   -- same alloc with that `next-slot`. Needed because the trace induction has to
@@ -370,6 +381,9 @@ module _ {FS : FrameSemantics} where
   exec-abstract-alloc-nsi (instr-alloc-heap _)     s alloc k _ = refl
   exec-abstract-alloc-nsi (instr-reg-op _)         s alloc k _ = refl
   exec-abstract-alloc-nsi (instr-ctrl _)           s alloc k _ = refl
+  exec-abstract-alloc-nsi (instr-free-chain _)     s alloc k _ =
+    chain-alloc-upd (AllocState.next-heap-ref alloc) (readReg (LocState.regs s) Output) (readReg (LocState.regs s) Input1) s
+                    alloc (λ a → record a { next-slot = k }) (λ a m → refl) (λ a → refl)
 
   ------------------------------------------------------------------------
   -- THE BRIDGE. Running a frame-free trace from a construction frontier

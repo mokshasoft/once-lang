@@ -226,6 +226,7 @@ module Dispatch (sup : Supply) where
   ctrl-le (instr-load _ _) = z≤n
   ctrl-le (instr-store _ _) = z≤n
   ctrl-le (instr-free-heap _) = z≤n
+  ctrl-le (instr-free-chain _) = z≤n
   ctrl-le (instr-room _) = z≤n
   ctrl-le instr-call-closure = z≤n
   ctrl-le (instr-sigop _) = z≤n

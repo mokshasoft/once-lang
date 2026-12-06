@@ -64,7 +64,7 @@ module Once.Adequacy.ArchCorrectness.RiscV64.ConcFlatSim
   (fmt-eq : FrameSemantics.float-format FS ≡ binary64)
   -- …and its register count (plan 0.159 R4, D530): `fs-gp FS` is the `gp-k` of this
   -- target's roles, so every register the flat machine admits is one it has
-  (gp-eq : FrameSemantics.fs-gp FS ≡ 0)
+  (gp-eq : FrameSemantics.fs-gp FS ≡ 2)
   -- THE SLOT ADDRESS DOES NOT WRAP (plan 0.70 class, D087). riscv64 has no
   -- `lea`: it computes a slot's address with `addi`, a REAL add, so its
   -- `block-step-lea-slot` needs a range fact that x86-64's route never had.
@@ -645,7 +645,7 @@ private
     { ar-out  = out
     ; ar-role = λ { role-sp _ → Sub.sub-sp ; role-clos _ → Sub.sub-s1 ; role-heap _ → Sub.sub-s2
                   ; role-in1 _ → Sub.sub-t0 ; role-out ne → ⊥-elim (ne refl)
-                  ; (role-gp _) {()} _ }
+                  ; (role-gp Data.Nat.zero) _ → Sub.sub-s3 ; (role-gp (suc _)) _ → Sub.sub-s4 }
     ; ar-mem  = Sub.sub-mem
     ; ar-halt = Sub.sub-halt }
     where module Sub = AF.Sub val-riscv64 n blk s W ok fits rm
@@ -744,7 +744,7 @@ riscv64-supply = record
   ; tag-fits = tag-fits ; lit-fits = lit-fits ; float-fits = float-fits
   ; arith-sigop-contract = arith-sigop-contract
   ; regs-real = λ { Input1 _ → Data.Unit.tt ; Output _ → Data.Unit.tt
-                ; (Gp i) e → Data.Nat.Properties.<ᵇ⇒< i 0 (subst Data.Bool.T (sym (trans (cong (i Data.Nat.<ᵇ_) (sym gp-eq)) e)) Data.Unit.tt) }
+                ; (Gp i) e → Data.Nat.Properties.<ᵇ⇒< i 2 (subst Data.Bool.T (sym (trans (cong (i Data.Nat.<ᵇ_) (sym gp-eq)) e)) Data.Unit.tt) }
   ; external-sigop-contract = external-sigop-contract
   }
 

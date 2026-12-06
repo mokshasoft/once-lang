@@ -38,12 +38,13 @@ open import Relation.Nullary using (Dec; yes; no)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst)
 
 open import Once.CCC.Label using (LabelId)
-open import Once.Spec.Type using (Type; var; Unit; Void; _*_; _+_; _⇒[_]_; μ; ν; Int; Float)
+open import Once.Spec.Type using (Type; var; Unit; Void; _*_; _+_; _⇒[_]_; μ; ν; Int; Float; Base; ∅ₖ; b-var; b-Unit; b-Void; b-Int; b-Float; b-*; b-+)
+import Data.Nat
 open import Once.SigOp.Words using (Words; LitWord; ResWord; IM; atTarget-word; semM-of-word; Leaves; ResLeaves; atTarget-leaves; semM-of-leaves)
 open import Once.SigOp.Info using (module SigOpInfo)
 open import Once.Word using (module WidthLaws)
 open import Data.Nat.Properties using (m^n>0)
-open import Once.Memory.HeapAddress using (HeapLocation; heap-loc; mkHeapRef; _≟HL_; module HeapRef; module HeapLocation)
+open import Once.Memory.HeapAddress using (HeapLocation; heap-loc; mkHeapRef; _≟HL_; module HeapRef; module HeapLocation; offsetHL)
 open HeapLocation using (heap-ref)
 open HeapRef using (ref-id)
 open import Once.SigOp.Info using (SigOpInfo; effect; EffectShape; Pure; Emits; Halts; Answers; semM)
@@ -606,6 +607,116 @@ wf-place r (p-at r′ k) ls alloc wf =
 wf-place r (p-rec k) ls alloc wf =
   wf-store-resolved (rec-gate alloc k) (readReg (regs ls) r) wf (rec-below (next-heap-ref alloc) k) (wf-regs wf r)
 
+------------------------------------------------------------------------
+-- ★ D628/D635: a register SigOp's answer is below the frontier. Its operands' words are (a register's,
+-- or a word in memory: a cell of a well-formed store), so their decoding's `Int` leaves are words, so
+-- the SigOp's answer is one (`semM-of-word`); an argument that does not decode answers the sentinel.
+------------------------------------------------------------------------
+WsBelow : ℕ → List (StoredValue FS) → Set
+WsBelow n []       = ⊤
+WsBelow n (w ∷ ws) = sv-below n w × WsBelow n ws
+
+WsM : ℕ → Maybe (List (StoredValue FS)) → Set
+WsM n (just ws) = WsBelow n ws
+WsM n nothing   = ⊤
+
+DecOK : ℕ → ∀ {A : Type} → Maybe (⟦ A ⟧ × List (StoredValue FS)) → Set
+DecOK n {A} (just (a , ws)) = Words IMfs A a × WsBelow n ws
+DecOK n     nothing         = ⊤
+
+private
+  atWord-below : ∀ {n} (ls : LocState FS) (k : ℕ) (v : StoredValue FS) → StoreWF n ls → svm-below n (atWord ls k v)
+  atWord-below ls k (SV-Ptr (AtStack f j))  wf = wf-stack wf f (k Data.Nat.+ j)
+  atWord-below ls k (SV-Ptr (AtDynamic hl)) wf = wf-heap wf (offsetHL hl k)
+  atWord-below ls k (SV-Tag _)              wf = tt
+  atWord-below ls k (SV-Lit _ _)            wf = tt
+  atWord-below ls k (SV-Code _)             wf = tt
+
+  opnd-below : ∀ {n} (ls : LocState FS) (o : ROpnd) → StoreWF n ls → svm-below n (opndWord ls o)
+  opnd-below ls (ro-reg r)  wf = wf-regs wf r
+  opnd-below ls (ro-at r k) wf = atWord-below ls k (readReg (regs ls) r) wf
+
+  cons-below : ∀ {n} (mw : Maybe (StoredValue FS)) (mws : Maybe (List (StoredValue FS)))
+             → svm-below n mw → WsM n mws → WsM n (consW mw mws)
+  cons-below (just w) (just ws) b bs = b , bs
+  cons-below (just w) nothing   b bs = tt
+  cons-below nothing  _         b bs = tt
+
+  words-below : ∀ {n} (ls : LocState FS) (os : List ROpnd) → StoreWF n ls → WsM n (opndWords ls os)
+  words-below ls []       wf = tt
+  words-below ls (o ∷ os) wf = cons-below (opndWord ls o) (opndWords ls os) (opnd-below ls o wf) (words-below ls os wf)
+
+  dec-pair2 : ∀ {n A B} (a : ⟦ A ⟧) → Words IMfs A a → (mb : Maybe (⟦ B ⟧ × List (StoredValue FS)))
+            → DecOK n {B} mb → DecOK n {A * B} (decPair2 a mb)
+  dec-pair2 a wa (just (b , ws)) (wb , bs) = (wa , wb) , bs
+  dec-pair2 a wa nothing         _         = tt
+
+  dec-ok : ∀ {n A} (b : Base ∅ₖ A) (ws : List (StoredValue FS)) → WsBelow n ws → DecOK n {A} (decodeWs b ws)
+  dec-pair : ∀ {n A B} (br : Base ∅ₖ B) (ma : Maybe (⟦ A ⟧ × List (StoredValue FS)))
+           → DecOK n {A} ma → DecOK n {A * B} (decPair (decodeWs br) ma)
+  dec-ok (b-var _)   ws bs = tt
+  dec-ok b-Unit      ws bs = tt , bs
+  dec-ok b-Void      ws bs = tt
+  dec-ok b-Int       []                          bs       = tt
+  dec-ok b-Int       (SV-Lit fits-int v ∷ ws)    (b , bs) = b , bs
+  dec-ok b-Int       (SV-Lit fits-float _ ∷ ws)  bs       = tt
+  dec-ok b-Int       (SV-Ptr _ ∷ ws)             bs       = tt
+  dec-ok b-Int       (SV-Tag _ ∷ ws)             bs       = tt
+  dec-ok b-Int       (SV-Code _ ∷ ws)            bs       = tt
+  dec-ok b-Float     []                          bs       = tt
+  dec-ok b-Float     (SV-Lit fits-float v ∷ ws)  (_ , bs) = tt , bs
+  dec-ok b-Float     (SV-Lit fits-int _ ∷ ws)    bs       = tt
+  dec-ok b-Float     (SV-Ptr _ ∷ ws)             bs       = tt
+  dec-ok b-Float     (SV-Tag _ ∷ ws)             bs       = tt
+  dec-ok b-Float     (SV-Code _ ∷ ws)            bs       = tt
+  dec-ok (b-* bl br) ws bs = dec-pair br (decodeWs bl ws) (dec-ok bl ws bs)
+  dec-ok (b-+ _ _)   ws bs = tt
+  dec-pair br (just (a , ws)) (wa , bs) = dec-pair2 a wa (decodeWs br ws) (dec-ok br ws bs)
+  dec-pair br nothing         _         = tt
+
+  dec-okM : ∀ {n A} (b : Base ∅ₖ A) (mws : Maybe (List (StoredValue FS))) → WsM n mws → DecOK n {A} (decodeM b mws)
+  dec-okM b (just ws) bs = dec-ok b ws bs
+  dec-okM b nothing   _  = tt
+
+  rres-below : ∀ (n : ℕ) {B} (fitB : FitsInReg B) (r : Res ⟦ B ⟧) → ResWord IMfs fitB r → sv-below n (rSigopRes fitB r)
+  rres-below n fitB (returns v) w = w
+  rres-below n fitB stopped     _ = unit-below n
+
+  rsig-below : ∀ (n : ℕ) {A B} (si : SigOpInfo A B) (e : EffectShape B) (mf : Maybe (FitsInReg B))
+             (md : Maybe (⟦ A ⟧ × List (StoredValue FS))) → DecOK n {A} md → sv-below n (rSigopVal si e mf md)
+  rsig-below n si Pure      (just fitB) (just (a , _)) (w , _) =
+    rres-below n fitB (semM (fs-ffi FS) si (fs-numerics FS) a)
+      (semM-of-word (fs-numerics FS) (fs-ffi FS) (SigOpInfo.name si) (SigOpInfo.sem si) fitB a w)
+  rsig-below n si Pure      (just fitB) nothing        _ = unit-below n
+  rsig-below n si Pure      nothing     md             _ = unit-below n
+  rsig-below n si (Emits _) mf          md             _ = unit-below n
+  rsig-below n si (Halts _) mf          md             _ = unit-below n
+  rsig-below n si Answers   mf          md             _ = unit-below n
+
+------------------------------------------------------------------------
+-- ★ D633: the chain free keeps the store well formed: each step frees one block (as `instr-free-heap`),
+-- a fault only halts; the frontier stays
+------------------------------------------------------------------------
+wf-free : ∀ (v : StoredValue FS) (ls : LocState FS) (alloc : AllocState {FS})
+        → StoreWF (next-heap-ref alloc) ls → StoreWF (next-heap-ref alloc) (proj₁ (freeBlock v ls alloc))
+wf-free v ls alloc wf =
+  record { wf-regs  = wf-regs wf
+         ; wf-heap  = λ hl → freeMem-keeps (svm-below (next-heap-ref alloc)) v (heapMem ls) hl tt (wf-heap wf hl)
+         ; wf-stack = wf-stack wf
+         ; wf-fresh = λ hl le → freeMem-keeps (λ m → m ≡ nothing) v (heapMem ls) hl refl (wf-fresh wf hl le) }
+
+wf-chainFree : ∀ (f : ℕ) (v l : StoredValue FS) (ls : LocState FS) (alloc : AllocState {FS})
+             → StoreWF (next-heap-ref alloc) ls → Preserves ls alloc (chainFree f v l ls alloc)
+wf-chainStep : ∀ (f : ℕ) (v l : StoredValue FS) (b : Bool) (mn : Maybe (StoredValue FS)) (ls : LocState FS)
+               (alloc : AllocState {FS}) → StoreWF (next-heap-ref alloc) ls → Preserves ls alloc (chainStep f v l b mn ls alloc)
+wf-chainFree zero    v l ls alloc wf = wf-fault wf , ≤-refl
+wf-chainFree (suc f) v l ls alloc wf =
+  wf-chainStep f v l (sameBlock (heapRefOf v) (heapRefOf l)) (linkOf v ls) ls alloc wf
+wf-chainStep f v l true  mn        ls alloc wf = wf-free v ls alloc wf , ≤-refl
+wf-chainStep f v l false (just nx) ls alloc wf =
+  wf-chainFree f nx l (proj₁ (freeBlock v ls alloc)) (proj₂ (freeBlock v ls alloc)) (wf-free v ls alloc wf)
+wf-chainStep f v l false nothing   ls alloc wf = wf-fault wf , ≤-refl
+
 mutual
   wf-abstract : ∀ (i : AbstractInstr) (ls : LocState FS) (alloc : AllocState {FS})
               → StoreWF (next-heap-ref alloc) ls → Preserves ls alloc (exec-abstract i ls alloc)
@@ -644,6 +755,11 @@ mutual
     wf-write-reg Output (sv-nz (readReg (regs ls) Output)) wf
       (sv-nz-below (next-heap-ref alloc) (readReg (regs ls) Output)) , ≤-refl
   wf-abstract (instr-ctrl c) ls alloc wf = wf , ≤-refl
+  wf-abstract (instr-reg-op (r-sigop {B = B} si as d)) ls alloc wf =
+    wf-write-reg d _ wf (rsig-below (next-heap-ref alloc) si (effect si) (fits-in-reg? B) (decodeM (SigOpInfo.baseA si) (opndWords ls as))
+                          (dec-okM (SigOpInfo.baseA si) (opndWords ls as) (words-below ls as wf))) , ≤-refl
+  wf-abstract (instr-free-chain n) ls alloc wf =
+    wf-chainFree (next-heap-ref alloc) (readReg (regs ls) Output) (readReg (regs ls) Input1) ls alloc wf
 
   wf-trace : ∀ (t : AbstractTrace) (ls : LocState FS) (alloc : AllocState {FS})
            → StoreWF (next-heap-ref alloc) ls → Preserves ls alloc (exec-trace t ls alloc)
@@ -821,6 +937,11 @@ cl-step (instr-alloc-heap k)     prog fs wf b = sv-mono (fclosure fs) (proj₂ (
 cl-step (instr-reg-op out-nz)    prog fs wf b = cl-nz (readReg (regs (floc fs)) Output) fs wf b
 cl-step (instr-free-heap n)      prog fs wf b = cl-slot (instr-free-heap n) fs wf b
 cl-step (instr-room n)           prog fs wf b = sv-mono (fclosure fs) (proj₂ (wf-abstract (instr-room n) (floc fs) (falloc fs) wf)) b
+-- D629/D628/D633: a register's test, a register SigOp, the chain free
+cl-step (instr-ctrl (c-branch-reg r z m)) prog fs wf b =
+  cl-test (polar z (tag-test (just (readReg (regs (floc fs)) r)))) m prog fs b
+cl-step (instr-reg-op (r-sigop si as d)) prog fs wf b = cl-slot (instr-reg-op (r-sigop si as d)) fs wf b
+cl-step (instr-free-chain n)     prog fs wf b = cl-slot (instr-free-chain n) fs wf b
 
 -- ONE flat step preserves store well-formedness. Control flow only moves the
 -- pc (or halts); everything else is `exec-abstract`, i.e. `wf-abstract`.
@@ -849,3 +970,7 @@ flat-wf-step (instr-alloc-heap k)     prog fs wf = proj₁ (wf-abstract (instr-a
 flat-wf-step (instr-reg-op out-nz)    prog fs wf = wf-nz (readReg (regs (floc fs)) Output) fs wf
 flat-wf-step (instr-free-heap n)      prog fs wf = wf-slot (instr-free-heap n) fs wf
 flat-wf-step (instr-room n)           prog fs wf = proj₁ (wf-abstract (instr-room n) (floc fs) (falloc fs) wf)
+flat-wf-step (instr-ctrl (c-branch-reg r z m)) prog fs wf =
+  wf-test (polar z (tag-test (just (readReg (regs (floc fs)) r)))) m prog fs wf
+flat-wf-step (instr-reg-op (r-sigop si as d)) prog fs wf = wf-slot (instr-reg-op (r-sigop si as d)) fs wf
+flat-wf-step (instr-free-chain n)     prog fs wf = wf-slot (instr-free-chain n) fs wf

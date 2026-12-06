@@ -95,7 +95,7 @@ module RoomSim {FS : FrameSemantics} (t : AbstractTrace) where
     using ( instr-load; instr-store; mov-to-output; mov-to-input; load-from-slot; store-at-slot
           ; lea-slot; restore-input; instr-call-closure; instr-sigop; instr-load-const; instr-load-code-addr
           ; instr-save-closure-reg; instr-load-tag-lit; instr-alloc-heap; instr-reg-op; out-nz; instr-ctrl
-          ; instr-free-heap; load-at; store-at; addr-at; c-label; c-jmp; c-branch-tag-zero; c-entry; c-ret; c-call-fn; c-start; c-leave; SV-Ptr; SV-Tag; SV-Lit; SV-Code; readReg; Output; module LocState )
+          ; instr-free-heap; instr-free-chain; r-sigop; c-branch-reg; load-at; store-at; addr-at; c-label; c-jmp; c-branch-tag-zero; c-entry; c-ret; c-call-fn; c-start; c-leave; SV-Ptr; SV-Tag; SV-Lit; SV-Code; readReg; Output; module LocState )
   open import Once.CCC.Label using (e-thunk; e-fn)
   open import Once.CCC.Machine.Locations using (AtDynamic; AtStack)
   open import Once.Memory.HeapAddress using (sucHL)
@@ -219,6 +219,9 @@ module RoomSim {FS : FrameSemantics} (t : AbstractTrace) where
   step-lift fs i@(instr-alloc-heap _) = on fs i refl refl
   step-lift fs (instr-reg-op out-nz)    = nz-at fs (readReg (LocState.regs (floc fs)) Output)
   step-lift fs i@(instr-free-heap _) = gated′ fs i (λ _ _ → refl)
+  step-lift fs i@(instr-free-chain _) = gated′ fs i (λ _ _ → refl)
+  step-lift fs i@(instr-reg-op (r-sigop _ _ _)) = gated′ fs i (λ _ _ → refl)
+  step-lift fs (instr-ctrl (c-branch-reg r z n)) = branch-at fs n (polar z (tag-test (just (readReg (LocState.regs (floc fs)) r))))
   step-lift fs i@(instr-room _) = on fs i refl refl
   step-lift fs i@(instr-ctrl (c-label _)) = on fs i refl refl
   step-lift fs i@(instr-ctrl (c-entry _ _)) = on fs i refl refl

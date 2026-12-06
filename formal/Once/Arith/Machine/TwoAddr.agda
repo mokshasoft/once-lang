@@ -18,6 +18,8 @@ open import Data.Bool using (Bool; true; false; if_then_else_; _∨_; _∧_; not
 open import Data.List using (List; []; _∷_; _++_)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Product using (_×_; _,_)
+open import Data.List.Relation.Unary.All using (All; []; _∷_)
+open import Data.List.Relation.Unary.All.Properties using (++⁺)
 open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo)
 open import Once.Arith.Machine.Chain using (Chain; chain; COp; cadd; csub; Leaf; lword; limm; chainSem)
 
@@ -105,3 +107,46 @@ module TwoAddr (A : TwoAddrArch) where
   -- ★ the lowering
   rsigop : ∀ {A B} → SigOpInfo A B → List Opnd → Reg → List Ins
   rsigop si rs d = codeOr rs d (chainSem imm-bound (SigOpInfo.sem si))
+
+  -- ★ D636: every instruction of the lowering is a `mov`, an `add`, a `sub` or the trap, over its
+  -- operands, its registers and its immediates (for a property of the arch's instructions, as "no
+  -- label" or "no symbol": `FlatComposition.reg-op-no-label`, `FileSymbols`). `Q`: what the operands
+  -- given satisfy (a register's and an immediate do)
+  module Only (Q : Opnd → Set) (qr : ∀ r → Q (regO r)) (qi : ∀ n → Q (immO n))
+              (P : Ins → Set) (pm : ∀ a b → Q a → Q b → P (movI a b)) (pa : ∀ a b → Q a → Q b → P (addI a b))
+              (ps : ∀ a b → Q a → Q b → P (subI a b)) (pt : P trapI) where
+
+    nthQ : ∀ {rs} → All Q rs → ∀ i → Q (nth rs i)
+    nthQ []       i       = qr spare
+    nthQ (q ∷ qs) zero    = q
+    nthQ (q ∷ qs) (suc i) = nthQ qs i
+
+    opndQ : ∀ {rs} → All Q rs → ∀ l → Q (opnd rs l)
+    opndQ qs (lword i) = nthQ qs i
+    opndQ qs (limm n)  = qi n
+
+    ifAll : ∀ (b : Bool) (x : Ins) → P x → All P (if b then [] else x ∷ [])
+    ifAll true  x p = []
+    ifAll false x p = p ∷ []
+
+    movReg-all : ∀ t (mr : Maybe Reg) o → Q o → All P (movReg t mr o)
+    movReg-all t (just r) o q = ifAll (eqR r t) (movI (regO t) o) (pm _ _ (qr t) q)
+    movReg-all t nothing  o q = pm _ _ (qr t) q ∷ []
+
+    opsCode-all : ∀ {rs} → All Q rs → ∀ t os → All P (opsCode rs t os)
+    opsCode-all qs t []                = []
+    opsCode-all qs t ((cadd , l) ∷ os) = pa _ _ (qr t) (opndQ qs l) ∷ opsCode-all qs t os
+    opsCode-all qs t ((csub , l) ∷ os) = ps _ _ (qr t) (opndQ qs l) ∷ opsCode-all qs t os
+
+    chainSwapped-all : ∀ {rs} → All Q rs → ∀ d c → All P (chainSwapped rs d c)
+    chainSwapped-all {rs} qs d (chain f os) =
+      ++⁺ (movReg-all t (regOf (opnd rs f)) (opnd rs f) (opndQ qs f))
+          (++⁺ (opsCode-all qs t os) (movReg-all d (regOf (regO t)) (regO t) (qr t)))
+      where t = if readsR rs d os then spare else d
+
+    codeOr-all : ∀ {rs} → All Q rs → ∀ d mc → All P (codeOr rs d mc)
+    codeOr-all {rs} qs d (just c) = chainSwapped-all qs d (swap rs d c)
+    codeOr-all qs d nothing  = pt ∷ []
+
+    rsigop-all : ∀ {A B} (si : SigOpInfo A B) rs d → All Q rs → All P (rsigop si rs d)
+    rsigop-all si rs d qs = codeOr-all qs d (chainSem imm-bound (SigOpInfo.sem si))

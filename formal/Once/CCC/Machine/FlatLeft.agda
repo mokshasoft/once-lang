@@ -132,6 +132,8 @@ module LeftPres {FS : FrameSemantics} where
   abs-left (instr-reg-op op) s alloc = refl
   abs-left (instr-free-heap n) s alloc = refl
   abs-left (instr-room n) s alloc = refl
+  -- D633: the chain free writes the heap, or faults
+  abs-left (instr-free-chain n) s alloc = chain-keeps lft (λ _ _ → refl) (λ _ → refl) (AllocState.next-heap-ref alloc) (readReg (regs s) Output) (readReg (regs s) Input1) s alloc
   abs-left (instr-ctrl c) s alloc = refl
 
   exec-abstract-left : ∀ (i : AbstractInstr) → LeftFree i → ∀ s alloc → lft (proj₁ (exec-abstract i s alloc)) ≡ lft s
@@ -207,6 +209,15 @@ module LeftPres {FS : FrameSemantics} where
       (exec-abstract-left (instr-free-heap n) lf (floc fs) (falloc fs))
       refl
   flat-exec-instr-left (instr-room n)           lf prog fs = exec-abstract-left (instr-room n) lf (floc fs) (falloc fs)
+  -- D629/D628/D633: a register's test, a register SigOp, the chain free
+  flat-exec-instr-left (instr-ctrl (c-branch-reg r z n)) _ prog fs =
+    do-test-left (polar z (tag-test (just (readReg (regs (floc fs)) r)))) n prog fs
+  flat-exec-instr-left (instr-reg-op (r-sigop si as d)) lf prog fs =
+    straight-keeps (λ t → flft t ≡ flft fs) (instr-reg-op (r-sigop si as d)) fs
+      (exec-abstract-left (instr-reg-op (r-sigop si as d)) lf (floc fs) (falloc fs)) refl
+  flat-exec-instr-left (instr-free-chain n)     lf prog fs =
+    straight-keeps (λ t → flft t ≡ flft fs) (instr-free-chain n) fs
+      (exec-abstract-left (instr-free-chain n) lf (floc fs) (falloc fs)) refl
 
 ------------------------------------------------------------------------
 -- D367: …AND A STEP THAT DOES NOT HALT DOES NOT FAULT. A fault sets `halted`
@@ -328,6 +339,8 @@ module FaultPres {FS : FrameSemantics} where
   abs-fault (instr-alloc-heap n) s alloc _ = refl
   abs-fault (instr-free-heap n) s alloc _ = refl
   abs-fault (instr-room n) s alloc _ = refl
+  abs-fault (instr-free-chain n) s alloc h =
+    chain-flt (AllocState.next-heap-ref alloc) (readReg (regs s) Output) (readReg (regs s) Input1) s alloc h
   abs-fault (instr-reg-op op) s alloc _ = refl
   abs-fault (instr-ctrl c) s alloc _ = refl
 
@@ -399,3 +412,11 @@ module FaultPres {FS : FrameSemantics} where
   flat-exec-instr-fault (instr-reg-op out-nz)    prog fs h = do-nz-fault (readReg (regs (floc fs)) Output) fs h
   flat-exec-instr-fault (instr-free-heap n)      prog fs h = straight-keeps (λ t → fhlt t ≡ false → fflt t ≡ fflt fs) (instr-free-heap n) fs (abs-fault (instr-free-heap n) (floc fs) (falloc fs)) (λ ()) h
   flat-exec-instr-fault (instr-room n)           prog fs h = abs-fault (instr-room n) (floc fs) (falloc fs) h
+  flat-exec-instr-fault (instr-ctrl (c-branch-reg r z n)) prog fs h =
+    do-test-fault (polar z (tag-test (just (readReg (regs (floc fs)) r)))) n prog fs h
+  flat-exec-instr-fault (instr-reg-op (r-sigop si as d)) prog fs h =
+    straight-keeps (λ t → fhlt t ≡ false → fflt t ≡ fflt fs) (instr-reg-op (r-sigop si as d)) fs
+      (abs-fault (instr-reg-op (r-sigop si as d)) (floc fs) (falloc fs)) (λ ()) h
+  flat-exec-instr-fault (instr-free-chain n)     prog fs h =
+    straight-keeps (λ t → fhlt t ≡ false → fflt t ≡ fflt fs) (instr-free-chain n) fs
+      (abs-fault (instr-free-chain n) (floc fs) (falloc fs)) (λ ()) h

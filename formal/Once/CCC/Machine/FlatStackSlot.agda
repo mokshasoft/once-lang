@@ -35,7 +35,7 @@ open import Data.Bool using (Bool; true; false)
 open import Once.Type using (fits-int; fits-float)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Product using (proj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong)
 
 open import Once.CCC.Machine.SMCore
 open AllocState using (frame-slots; saved-frames; current-frame)
@@ -143,6 +143,16 @@ flat-same-frames (instr-sigop si)         prog fs ff = mkSameFrames refl refl re
 flat-same-frames instr-save-closure-reg   prog fs ff = mkSameFrames refl refl refl
 flat-same-frames (instr-alloc-heap k)     prog fs ff = mkSameFrames refl refl refl
 flat-same-frames (instr-reg-op out-nz)    prog fs ff = sf-nz (readReg (regs (floc fs)) Output) fs
+flat-same-frames (instr-reg-op (r-sigop si as d)) prog fs ff =
+  straight-keeps (λ t → SameFrames t fs) (instr-reg-op (r-sigop si as d)) fs (mkSameFrames refl refl refl) (mkSameFrames refl refl refl)
+flat-same-frames (instr-ctrl (c-branch-reg r z m)) prog fs ff =
+  sf-test (polar z (tag-test (just (readReg (regs (floc fs)) r)))) m prog fs
+-- D633: the chain free marks blocks freed alone
+flat-same-frames (instr-free-chain n) prog fs ff =
+  straight-keeps (λ t → SameFrames t fs) (instr-free-chain n) fs
+    (mkSameFrames (cong frame-slots ca) (cong saved-frames ca) refl) (mkSameFrames refl refl refl)
+  where
+    ca = proj₂ (chain-alloc (AllocState.next-heap-ref (falloc fs)) (readReg (regs (floc fs)) Output) (readReg (regs (floc fs)) Input1) (floc fs) (falloc fs))
 
 -- (`flat-stack-slot`, the single-field projection, is GONE: `SegWF` carries the
 -- whole frame stack now, so every consumer wants `flat-same-frames` itself.)

@@ -19,6 +19,8 @@ open import Data.Bool using (Bool; true; false; if_then_else_; _∨_)
 open import Data.List using (List; []; _∷_; _++_)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Product using (_×_; _,_)
+open import Data.List.Relation.Unary.All using (All; []; _∷_)
+open import Data.List.Relation.Unary.All.Properties using (++⁺)
 open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo)
 open import Once.Arith.Machine.Chain using (Chain; chain; COp; cadd; csub; Leaf; lword; limm; chainSem)
 
@@ -103,3 +105,42 @@ module ThreeAddr (A : ThreeAddrArch) where
   -- ★ the lowering
   rsigop : ∀ {A B} → SigOpInfo A B → List Reg → Reg → List Ins
   rsigop si rs d = codeOr rs d (chainSem imm-bound (SigOpInfo.sem si))
+
+  -- ★ D637: every instruction of the lowering is one of the arch record's (for a property of the
+  -- arch's instructions, as "no label": `FlatComposition.reg-op-no-label`)
+  module Only (P : Ins → Set) (par : ∀ d a b → P (addR d a b)) (psr : ∀ d a b → P (subR d a b))
+              (pan : ∀ d a n → P (addN d a n)) (psn : ∀ d a n → P (subN d a n))
+              (pli : ∀ d n → P (liN d n)) (pmv : ∀ d a → P (mvR d a)) (pt : P trapI) where
+
+    mvIn-all : ∀ t a → All P (mvIn t a)
+    mvIn-all t a = ifAll (eqR a t)
+      where
+        ifAll : ∀ (b : Bool) → All P (if b then [] else mvR t a ∷ [])
+        ifAll true  = []
+        ifAll false = pmv _ _ ∷ []
+
+    opOn-all : ∀ rs t a o → P (opOn rs t a o)
+    opOn-all rs t a (cadd , lword i) = par _ _ _
+    opOn-all rs t a (cadd , limm n)  = pan _ _ _
+    opOn-all rs t a (csub , lword i) = psr _ _ _
+    opOn-all rs t a (csub , limm n)  = psn _ _ _
+
+    opsOn-all : ∀ rs t os → All P (opsOn rs t os)
+    opsOn-all rs t []       = []
+    opsOn-all rs t (o ∷ os) = opOn-all rs t t o ∷ opsOn-all rs t os
+
+    firstC-all : ∀ rs t f os → All P (firstC rs t f os)
+    firstC-all rs t (lword i) []       = mvIn-all t (nth rs i)
+    firstC-all rs t (lword i) (o ∷ os) = opOn-all rs t (nth rs i) o ∷ opsOn-all rs t os
+    firstC-all rs t (limm n)  os       = pli _ _ ∷ opsOn-all rs t os
+
+    chainCode-all : ∀ rs d c → All P (chainCode rs d c)
+    chainCode-all rs d (chain f os) = ++⁺ (firstC-all rs t f os) (mvIn-all d t)
+      where t = if laterR rs d f os then spare else d
+
+    codeOr-all : ∀ rs d mc → All P (codeOr rs d mc)
+    codeOr-all rs d (just c) = chainCode-all rs d c
+    codeOr-all rs d nothing  = pt ∷ []
+
+    rsigop-all : ∀ {A B} (si : SigOpInfo A B) rs d → All P (rsigop si rs d)
+    rsigop-all si rs d = codeOr-all rs d (chainSem imm-bound (SigOpInfo.sem si))

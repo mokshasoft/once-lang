@@ -128,11 +128,20 @@ label-miss ℓ t rest xi eq rewrite eq = refl
 import Once.Adequacy.ArchCorrectness.FlatCore.HeadView
 module HeadView′ = Once.Adequacy.ArchCorrectness.FlatCore.HeadView
        FS XS.Instr compile-abstract is-label? label
-  using (HeadView; has-label; hv-clabel; hv-otherlabel; hv-plain)
+  using (HeadView; has-label; hv-clabel; hv-otherlabel; hv-plain; no-label-all)
 open HeadView′
+import Once.CCC.Target.X86-32.RegSigop as RSig
+open import Once.Arith.Machine.TwoAddr using (module TwoAddr)
+import Data.Unit
+import Data.List.Relation.Unary.All
 
 reg-op-no-label : ∀ (op : RegOp) → has-label (compile-abstract (instr-reg-op op)) ≡ false
 reg-op-no-label out-nz = refl
+-- D636: the two-address chain: movs, adds, subs, the trap — no label
+reg-op-no-label (r-sigop si as d) =
+  no-label-all _ (TwoAddr.Only.rsigop-all RSig.arch (λ _ → Data.Unit.⊤) (λ _ → Data.Unit.tt) (λ _ → Data.Unit.tt)
+    (λ i → is-label? i ≡ false) (λ _ _ _ _ → refl) (λ _ _ _ _ → refl) (λ _ _ _ _ → refl) refl si _ _
+    (Data.List.Relation.Unary.All.universal (λ _ → Data.Unit.tt) _))
 
 
 -- D488: a check is its code or its call, and the start that code then the frame and the limit:
@@ -197,6 +206,10 @@ headView (instr-ctrl (c-entry m b)) =
 headView (instr-ctrl (c-ret b)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView (instr-ctrl (c-jmp m)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView (instr-ctrl (c-branch-tag-zero m)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+-- D629: a register's test and its branch; D633: the chain free (spliced before lowering: no code)
+headView (instr-ctrl (c-branch-reg r true m)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-ctrl (c-branch-reg r false m)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-free-chain _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 
 ------------------------------------------------------------------------
 -- …and that is the whole arch-specific surface. The block-offset machinery,

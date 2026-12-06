@@ -31,7 +31,7 @@ module Once.Adequacy.ArchCorrectness.RiscV64.FlatCorrespondence
   (word-eq : frame-word FS ≡ slot-size)
   where
 
-open import Data.Nat using (ℕ)
+open import Data.Nat using (ℕ; zero; suc; s≤s)
 open import Relation.Binary.PropositionalEquality using (refl; trans)
 open import Relation.Nullary using (¬_)
 open import Data.Empty using (⊥-elim)
@@ -80,7 +80,8 @@ ra-off-role s role-clos    v = refl
 ra-off-role s role-heap    v = refl
 ra-off-role s role-out     v = refl
 ra-off-role s role-in1     v = refl
-ra-off-role s (role-gp _) v = refl
+ra-off-role s (role-gp zero) v = refl
+ra-off-role s (role-gp (suc _)) v = refl
 
 -- …and the MIRROR, which riscv64's `ret` needs: writing the LINK register
 -- leaves every role register alone. Eight clauses again, and again each `refl`.
@@ -91,7 +92,8 @@ role-off-ra s role-clos    w = refl
 role-off-ra s role-heap    w = refl
 role-off-ra s role-out     w = refl
 role-off-ra s role-in1     w = refl
-role-off-ra s (role-gp _) w = refl
+role-off-ra s (role-gp zero) w = refl
+role-off-ra s (role-gp (suc _)) w = refl
 
 -- …and the same for `t1`, the call's CODE-POINTER scratch. `AbstractToRiscV`
 -- picks `t1` and not `t0` precisely because `t0` IS a role (Input1) that the
@@ -103,7 +105,8 @@ role-off-t1 s role-clos    w = refl
 role-off-t1 s role-heap    w = refl
 role-off-t1 s role-out     w = refl
 role-off-t1 s role-in1     w = refl
-role-off-t1 s (role-gp _) w = refl
+role-off-t1 s (role-gp zero) w = refl
+role-off-t1 s (role-gp (suc _)) w = refl
 
 -- Plan 0.123 A.4: the room check writes `t1`, which no role holds (twice:
 -- the immediate, then the sum); every role's register, memory and the halt
@@ -118,7 +121,8 @@ keeps-t1-riscv64 s v w p = record { kr-role = kr ; kr-mem = refl ; kr-halt = ref
     kr role-heap    = refl
     kr role-out     = refl
     kr role-in1     = refl
-    kr (role-gp _) {()}
+    kr (role-gp zero)    = refl
+    kr (role-gp (suc _)) = refl
 
 -- D378: the room check computes the room in `t1` and the need in `t2`, neither
 -- a role's.
@@ -132,7 +136,8 @@ keeps-t1-t2-riscv64 s v w p = record { kr-role = kr ; kr-mem = refl ; kr-halt = 
     kr role-heap    = refl
     kr role-out     = refl
     kr role-in1     = refl
-    kr (role-gp _) {()}
+    kr (role-gp zero)    = refl
+    kr (role-gp (suc _)) = refl
 
 -- D488: the start computes the stack limit in `t2`, no role's (twice: the
 -- reserved stack's size, then the limit).
@@ -146,7 +151,8 @@ keeps-t2-riscv64 s v w p = record { kr-role = kr ; kr-mem = refl ; kr-halt = ref
     kr role-heap    = refl
     kr role-out     = refl
     kr role-in1     = refl
-    kr (role-gp _) {()}
+    kr (role-gp zero)    = refl
+    kr (role-gp (suc _)) = refl
 
 -- D472: a record access puts the record's symbol (its address) in `t1` (no role's) first;
 -- the load then sets Output, the store writes memory — roles as one write.
@@ -162,7 +168,8 @@ sets-out-t1-riscv64 s a w p = record
     off role-heap _ = refl
     off role-out  ne = ⊥-elim (ne refl)
     off role-in1  _ = refl
-    off (role-gp _) {()} _
+    off (role-gp zero) _    = refl
+    off (role-gp (suc _)) _ = refl
 
 sets-mem-t1-riscv64 : ∀ (s : R.State) (a : Word) (ad : ℕ) (v : Word) (p : ℕ)
   → SetsMem s (mkstate (rwriteReg (rregs s) t1 a) (writeMem (memory s) ad v) p (rhalted s)) ad v
@@ -179,7 +186,8 @@ sets-mem-t1-riscv64 s a ad v p = record
     regs-eq role-heap = refl
     regs-eq role-out  = refl
     regs-eq role-in1  = refl
-    regs-eq (role-gp _) = refl
+    regs-eq (role-gp zero) = refl
+    regs-eq (role-gp (suc _)) = refl
 
 sets-role-riscv64 : ∀ (s : R.State) (ρ : Role) (v : Word) (p : ℕ) → {Realised ρ}
   → SetsRole s (mkstate (rwriteReg (rregs s) (reg-of ρ) v) (memory s) p (rhalted s)) ρ v
@@ -192,7 +200,8 @@ sets-role-riscv64 s ρ v p {re} = record
     at role-heap = refl
     at role-out = refl
     at role-in1 = refl
-    at (role-gp _) = refl
+    at (role-gp zero) = refl
+    at (role-gp (suc _)) = refl
 
     off : ∀ ρ₀ → Realised ρ₀ → ∀ ρ' → {Realised ρ'} → ¬ (ρ' ≡ ρ₀)
         → R.readReg (rwriteReg (rregs s) (reg-of ρ₀) v) (reg-of ρ')
@@ -222,8 +231,33 @@ sets-role-riscv64 s ρ v p {re} = record
     off role-in1 _     role-heap    _  = refl
     off role-in1 _     role-out     _  = refl
     off role-in1 _     role-in1     ne = ⊥-elim (ne refl)
-    off (role-gp _) () _ _
-    off _ _ (role-gp _) {()} _
+    off role-sp _ (role-gp zero) _ = refl
+    off role-sp _ (role-gp (suc _)) _ = refl
+    off (role-gp zero) _ role-sp _ = refl
+    off (role-gp (suc _)) _ role-sp _ = refl
+    off role-clos _ (role-gp zero) _ = refl
+    off role-clos _ (role-gp (suc _)) _ = refl
+    off (role-gp zero) _ role-clos _ = refl
+    off (role-gp (suc _)) _ role-clos _ = refl
+    off role-heap _ (role-gp zero) _ = refl
+    off role-heap _ (role-gp (suc _)) _ = refl
+    off (role-gp zero) _ role-heap _ = refl
+    off (role-gp (suc _)) _ role-heap _ = refl
+    off role-out _ (role-gp zero) _ = refl
+    off role-out _ (role-gp (suc _)) _ = refl
+    off (role-gp zero) _ role-out _ = refl
+    off (role-gp (suc _)) _ role-out _ = refl
+    off role-in1 _ (role-gp zero) _ = refl
+    off role-in1 _ (role-gp (suc _)) _ = refl
+    off (role-gp zero) _ role-in1 _ = refl
+    off (role-gp (suc _)) _ role-in1 _ = refl
+    off (role-gp zero) _ (role-gp zero) ne = ⊥-elim (ne refl)
+    off (role-gp zero) _ (role-gp (suc zero)) _ = refl
+    off (role-gp zero) _ (role-gp (suc (suc _))) {s≤s (s≤s ())} _
+    off (role-gp (suc zero)) _ (role-gp zero) _ = refl
+    off (role-gp (suc zero)) _ (role-gp (suc zero)) ne = ⊥-elim (ne refl)
+    off (role-gp (suc zero)) _ (role-gp (suc (suc _))) {s≤s (s≤s ())} _
+    off (role-gp (suc (suc _))) (s≤s (s≤s ())) _ _
 
 ------------------------------------------------------------------------
 -- D527: the compiler's register for an abstract one (`AbstractToRiscV.reg-for`)
@@ -233,18 +267,30 @@ sets-role-riscv64 s ρ v p {re} = record
 reg-for-areg : ∀ r → reg-for r ≡ RegRoles.areg riscv64-roles r
 reg-for-areg Output = refl
 reg-for-areg Input1 = refl
-reg-for-areg (Gp _) = refl
+reg-for-areg (Gp zero)    = refl
+reg-for-areg (Gp (suc _)) = refl
 
 sets-role-at : ∀ (s : R.State) (r : AbstractReg) (v : Word) (p : ℕ) → {Realised (role-of r)}
   → SetsRole s (mkstate (rwriteReg (rregs s) (reg-for r) v) (memory s) p (rhalted s)) (role-of r) v
 sets-role-at s Output v p = sets-role-riscv64 s role-out v p
 sets-role-at s Input1 v p = sets-role-riscv64 s role-in1 v p
-sets-role-at s (Gp _) v p {()}
+sets-role-at s (Gp zero) v p {re} = sets-role-riscv64 s (role-gp zero) v p {re}
+sets-role-at s (Gp (suc i)) v p {re} = sets-role-riscv64 s (role-gp (suc i)) v p {re}
+
+gp-after-t1 : ∀ (s : R.State) (ρ : Role) (a w : Word) (p : ℕ) → {Realised ρ}
+  → SetsRole s (mkstate (rwriteReg (rwriteReg (rregs s) t1 a) (reg-of ρ) w) (memory s) p (rhalted s)) ρ w
+gp-after-t1 s ρ a w p {re} = record
+  { at-role = SetsRole.at-role S
+  ; off-role = λ ρ′ {r′} ne → trans (SetsRole.off-role S ρ′ {r′} ne) (role-off-t1 s ρ′ a)
+  ; keeps-mem = refl ; keeps-halt = refl }
+  where S = sets-role-riscv64 (mkstate (rwriteReg (rregs s) t1 a) (memory s) p (rhalted s)) ρ w p {re}
 
 sets-out-t1-at : ∀ (s : R.State) (r : AbstractReg) (a w : Word) (p : ℕ) → {Realised (role-of r)}
   → SetsRole s (mkstate (rwriteReg (rwriteReg (rregs s) t1 a) (reg-for r) w) (memory s) p (rhalted s)) (role-of r) w
 sets-out-t1-at s Output a w p = sets-out-t1-riscv64 s a w p
-sets-out-t1-at s (Gp _) a w p {()}
+-- D637: a register after `t1`: the register's write over the `t1` write's state, then `t1` no role's
+sets-out-t1-at s (Gp zero) a w p {re} = gp-after-t1 s (role-gp zero) a w p {re}
+sets-out-t1-at s (Gp (suc i)) a w p {re} = gp-after-t1 s (role-gp (suc i)) a w p {re}
 sets-out-t1-at s Input1 a w p = record
   { at-role = refl ; off-role = off ; keeps-mem = refl ; keeps-halt = refl }
   where
@@ -255,12 +301,14 @@ sets-out-t1-at s Input1 a w p = record
     off role-heap _ = refl
     off role-out  _ = refl
     off role-in1  ne = ⊥-elim (ne refl)
-    off (role-gp _) {()} _
+    off (role-gp zero) _    = refl
+    off (role-gp (suc _)) _ = refl
 
 t1-miss : ∀ rs (r : AbstractReg) a → R.readReg (rwriteReg rs t1 a) (reg-for r) ≡ R.readReg rs (reg-for r)
 t1-miss rs Output a = refl
 t1-miss rs Input1 a = refl
-t1-miss rs (Gp _) a = refl
+t1-miss rs (Gp zero) a = refl
+t1-miss rs (Gp (suc _)) a = refl
 
 
 sets-mem-riscv64 : ∀ (s : R.State) (a : ℕ) (v : Word) (p : ℕ)

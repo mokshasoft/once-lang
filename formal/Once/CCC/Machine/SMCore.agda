@@ -31,7 +31,7 @@ open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Bool using (Bool; true; false; if_then_else_; _∨_; _∧_; not)
 open import Data.Unit using (⊤; tt)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.Product using (_×_; _,_; proj₁; proj₂)
+open import Data.Product using (_×_; _,_; proj₁; proj₂; Σ)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.List using (List; []; _∷_; _++_)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; cong; sym; trans)
@@ -2320,6 +2320,88 @@ module AbstractExec {FS : FrameSemantics} where
   chainStep f v l false (just nx) s al = chainOn f nx l (freeBlock v s al)
   chainStep f v l false nothing   s al = chainFault s al
   chainOn f nx l (s′ , al′) = chainFree f nx l s′ al′
+
+  -- ★ D633: the chain free changes the allocator's marks alone (the frontier, the frames, the slots as
+  -- they were): the one fact its consumers need of the allocator, for every field but `freed`
+  chain-alloc : ∀ f v l s al → Σ (ℕ → Bool) (λ m → proj₂ (chainFree f v l s al) ≡ record al { freed = m })
+  step-alloc  : ∀ f v l b mn s al → Σ (ℕ → Bool) (λ m → proj₂ (chainStep f v l b mn s al) ≡ record al { freed = m })
+  chain-alloc zero    v l s al = freed al , refl
+  chain-alloc (suc f) v l s al = step-alloc f v l (sameBlock (heapRefOf v) (heapRefOf l)) (linkOf v s) s al
+  step-alloc f v l true  mn        s al = freeMark v (freed al) , refl
+  step-alloc f v l false (just nx) s al =
+    chain-alloc f nx l (proj₁ (freeBlock v s al)) (proj₂ (freeBlock v s al))
+  step-alloc f v l false nothing   s al = freed al , refl
+
+  -- ★ its induction: what a block's free and a fault keep, the chain keeps (each step is one of them)
+  chain-ind : ∀ (P : LocState FS → AllocState {FS} → Set)
+            → (∀ v s al → P s al → P (proj₁ (freeBlock v s al)) (proj₂ (freeBlock v s al)))
+            → (∀ s al → P s al → P (record s { halted = true ; faulted = true }) al)
+            → ∀ f v l s al → P s al → P (proj₁ (chainFree f v l s al)) (proj₂ (chainFree f v l s al))
+  step-ind  : ∀ (P : LocState FS → AllocState {FS} → Set)
+            → (∀ v s al → P s al → P (proj₁ (freeBlock v s al)) (proj₂ (freeBlock v s al)))
+            → (∀ s al → P s al → P (record s { halted = true ; faulted = true }) al)
+            → ∀ f v l b mn s al → P s al → P (proj₁ (chainStep f v l b mn s al)) (proj₂ (chainStep f v l b mn s al))
+  chain-ind P pf pt zero    v l s al p = pt s al p
+  chain-ind P pf pt (suc f) v l s al p = step-ind P pf pt f v l (sameBlock (heapRefOf v) (heapRefOf l)) (linkOf v s) s al p
+  step-ind P pf pt f v l true  mn        s al p = pf v s al p
+  step-ind P pf pt f v l false (just nx) s al p =
+    chain-ind P pf pt f nx l (proj₁ (freeBlock v s al)) (proj₂ (freeBlock v s al)) (pf v s al p)
+  step-ind P pf pt f v l false nothing   s al p = pt s al p
+
+  -- …and its state reads no allocator (the walk's fuel aside)
+  chain-state : ∀ f v l s (al al′ : AllocState {FS}) → proj₁ (chainFree f v l s al) ≡ proj₁ (chainFree f v l s al′)
+  step-state  : ∀ f v l b mn s (al al′ : AllocState {FS}) → proj₁ (chainStep f v l b mn s al) ≡ proj₁ (chainStep f v l b mn s al′)
+  chain-state zero    v l s al al′ = refl
+  chain-state (suc f) v l s al al′ = step-state f v l (sameBlock (heapRefOf v) (heapRefOf l)) (linkOf v s) s al al′
+  step-state f v l true  mn        s al al′ = refl
+  step-state f v l false (just nx) s al al′ =
+    chain-state f nx l (proj₁ (freeBlock v s al)) (proj₂ (freeBlock v s al)) (proj₂ (freeBlock v s al′))
+  step-state f v l false nothing   s al al′ = refl
+
+  -- …and what a heap write and a fault keep of the state, it keeps (the log, the flags: its steps are
+  -- those two)
+  chain-keeps : ∀ {X : Set} (F : LocState FS → X) → (∀ s m → F (record s { heapMem = m }) ≡ F s)
+              → (∀ s → F (record s { halted = true ; faulted = true }) ≡ F s)
+              → ∀ f v l s (al : AllocState {FS}) → F (proj₁ (chainFree f v l s al)) ≡ F s
+  step-keeps  : ∀ {X : Set} (F : LocState FS → X) → (∀ s m → F (record s { heapMem = m }) ≡ F s)
+              → (∀ s → F (record s { halted = true ; faulted = true }) ≡ F s)
+              → ∀ f v l b mn s (al : AllocState {FS}) → F (proj₁ (chainStep f v l b mn s al)) ≡ F s
+  chain-keeps F fh ff zero    v l s al = ff s
+  chain-keeps F fh ff (suc f) v l s al = step-keeps F fh ff f v l (sameBlock (heapRefOf v) (heapRefOf l)) (linkOf v s) s al
+  step-keeps F fh ff f v l true  mn        s al = fh s (freeMem v (heapMem s))
+  step-keeps F fh ff f v l false (just nx) s al =
+    trans (chain-keeps F fh ff f nx l (proj₁ (freeBlock v s al)) (proj₂ (freeBlock v s al))) (fh s (freeMem v (heapMem s)))
+  step-keeps F fh ff f v l false nothing   s al = ff s
+
+  -- …and a walk that does not halt has not faulted (its one fault halts)
+  chain-flt : ∀ f v l s (al : AllocState {FS}) → LocState.halted (proj₁ (chainFree f v l s al)) ≡ false
+            → LocState.faulted (proj₁ (chainFree f v l s al)) ≡ LocState.faulted s
+  step-flt  : ∀ f v l b mn s (al : AllocState {FS}) → LocState.halted (proj₁ (chainStep f v l b mn s al)) ≡ false
+            → LocState.faulted (proj₁ (chainStep f v l b mn s al)) ≡ LocState.faulted s
+  chain-flt zero    v l s al ()
+  chain-flt (suc f) v l s al h = step-flt f v l (sameBlock (heapRefOf v) (heapRefOf l)) (linkOf v s) s al h
+  step-flt f v l true  mn        s al h = refl
+  step-flt f v l false (just nx) s al h = chain-flt f nx l (proj₁ (freeBlock v s al)) (proj₂ (freeBlock v s al)) h
+  step-flt f v l false nothing   s al ()
+
+  -- …and the allocator it gives is the one it was given, marked: a field the marks do not touch, set
+  -- before, is set after
+  chain-alloc-upd : ∀ f v l s (al : AllocState {FS}) (u : AllocState {FS} → AllocState {FS})
+                  → (∀ a m → u (record a { freed = m }) ≡ record (u a) { freed = m }) → (∀ a → freed (u a) ≡ freed a)
+                  → proj₂ (chainFree f v l s (u al)) ≡ u (proj₂ (chainFree f v l s al))
+  step-alloc-upd  : ∀ f v l b mn s (al : AllocState {FS}) (u : AllocState {FS} → AllocState {FS})
+                  → (∀ a m → u (record a { freed = m }) ≡ record (u a) { freed = m }) → (∀ a → freed (u a) ≡ freed a)
+                  → proj₂ (chainStep f v l b mn s (u al)) ≡ u (proj₂ (chainStep f v l b mn s al))
+  chain-alloc-upd zero    v l s al u cu fu = refl
+  chain-alloc-upd (suc f) v l s al u cu fu =
+    step-alloc-upd f v l (sameBlock (heapRefOf v) (heapRefOf l)) (linkOf v s) s al u cu fu
+  step-alloc-upd f v l true  mn        s al u cu fu =
+    trans (cong (λ m → record (u al) { freed = freeMark v m }) (fu al)) (sym (cu al (freeMark v (freed al))))
+  step-alloc-upd f v l false (just nx) s al u cu fu =
+    trans (cong (λ a → proj₂ (chainFree f nx l (proj₁ (freeBlock v s al)) a))
+                (trans (cong (λ m → record (u al) { freed = freeMark v m }) (fu al)) (sym (cu al (freeMark v (freed al))))))
+          (chain-alloc-upd f nx l (proj₁ (freeBlock v s al)) (proj₂ (freeBlock v s al)) u cu fu)
+  step-alloc-upd f v l false nothing   s al u cu fu = refl
 
 
   -- D527: what a load reads into register `r`, and what a store writes from it.

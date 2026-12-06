@@ -211,6 +211,13 @@ module _ (val : XInstr → State → Reg → Word) where
     sub-s2 : readReg (regs s′) s2 ≡ readReg (regs s) s2
     sub-s2 = sym (a-s2 (block-ccc val (8 * n) blk s₁))
 
+    -- D637: the allocatable registers
+    sub-s3 : readReg (regs s′) s3 ≡ readReg (regs s) s3
+    sub-s3 = sym (a-s3 (block-ccc val (8 * n) blk s₁))
+
+    sub-s4 : readReg (regs s′) s4 ≡ readReg (regs s) s4
+    sub-s4 = sym (a-s4 (block-ccc val (8 * n) blk s₁))
+
     sub-halt : halted s′ ≡ halted s
     sub-halt = block-halt val (8 * n) blk s₁
 

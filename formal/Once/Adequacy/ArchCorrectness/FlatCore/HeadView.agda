@@ -25,10 +25,11 @@
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore using (AbstractInstr)
 open import Once.CCC.Label using (Label; once; callee; LabelId; _≡ᵇᴵ_; EntryId; _≡ᵇᴱ_)
-open import Data.Bool using (Bool; true; false)
+open import Data.Bool using (Bool; true; false; _∨_)
+open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.Nat using (suc)
 open import Data.List using (List; []; _∷_)
-open import Relation.Binary.PropositionalEquality using (_≡_)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong₂)
 
 module Once.Adequacy.ArchCorrectness.FlatCore.HeadView
   (FS : FrameSemantics)
@@ -46,9 +47,12 @@ open FlatMachine {FS} using (fl-go; fl-label-match; ft-go; ft-match)
 ------------------------------------------------------------------------
 has-label : List Instr → Bool
 has-label []       = false
-has-label (i ∷ is) with is-label? i
-... | true  = true
-... | false = has-label is
+has-label (i ∷ is) = is-label? i ∨ has-label is
+
+-- D636: a block none of whose instructions is a label has none
+no-label-all : ∀ (xs : List Instr) → All (λ i → is-label? i ≡ false) xs → has-label xs ≡ false
+no-label-all []       []       = refl
+no-label-all (i ∷ is) (p ∷ ps) = cong₂ _∨_ p (no-label-all is ps)
 
 ------------------------------------------------------------------------
 -- HeadView: per-instruction evidence that confines the constructor

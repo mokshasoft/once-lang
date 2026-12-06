@@ -35,7 +35,7 @@ module Once.Adequacy.ArchCorrectness.RiscV64.FlatComposition (FS : FrameSemantic
 
 open import Data.Nat using (ℕ; zero; suc; _+_)
 open import Data.Bool using (Bool; true; false)
-open import Data.Maybe using (just)
+open import Data.Maybe using (just; nothing)
 open import Data.Integer using (+_) renaming (-_ to ℤ-)
 open import Data.List using ([]; _∷_; _++_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; cong)
@@ -49,7 +49,7 @@ import Once.CCC.Target.RiscV64.Syntax as RS
 open import Once.CCC.Target.RiscV64.Syntax
   using (Program; ld; sd; add; sub; sltu; addi; li; auipc; lla; lla-sym; mv; beq; bne; jal; jalr; j; ret; call; call-sym; nop; unimp; bgeu-fwd; local-1; bgeu-fwd2; local-2; label; slots)
 open import Once.Target.RiscV64.PhysReg using (sp; ra)
-open import Once.CCC.Target.RiscV64.AbstractToRiscV using (compile-abstract; compile-trace; fits-or-out; room-code; room-fits?; start-tail; part; heap-room; stack-room; heap-code; stack-code; room-code′; lower-pick; lower-room-c)
+open import Once.CCC.Target.RiscV64.AbstractToRiscV using (compile-abstract; regs-of; rsigop-or; reg-for; compile-trace; fits-or-out; room-code; room-fits?; start-tail; part; heap-room; stack-room; heap-code; stack-code; room-code′; lower-pick; lower-room-c)
 
 ------------------------------------------------------------------------
 -- WHICH INSTRUCTIONS ARE LABELS, and the three scan equations that follow.
@@ -127,11 +127,20 @@ label-miss ℓ t rest xi eq rewrite eq = refl
 import Once.Adequacy.ArchCorrectness.FlatCore.HeadView
 module HeadView′ = Once.Adequacy.ArchCorrectness.FlatCore.HeadView
        FS RS.Instr compile-abstract is-label? label
-  using (HeadView; has-label; hv-clabel; hv-otherlabel; hv-plain)
+  using (HeadView; has-label; hv-clabel; hv-otherlabel; hv-plain; no-label-all)
 open HeadView′
+import Once.CCC.Target.RiscV64.RegSigop as RSig
+open import Once.Arith.Machine.ThreeAddr using (module ThreeAddr)
 
 reg-op-no-label : ∀ (op : RegOp) → has-label (compile-abstract (instr-reg-op op)) ≡ false
 reg-op-no-label out-nz = refl
+-- D637: the three-address chain: adds, subs, `li`, `mv`, the trap — no label
+reg-op-no-label (r-sigop si as d) = ro (regs-of as)
+  where
+    ro : ∀ m → has-label (rsigop-or si (reg-for d) m) ≡ false
+    ro (just rs) = no-label-all _ (ThreeAddr.Only.rsigop-all RSig.arch (λ i → is-label? i ≡ false)
+                     (λ _ _ _ → refl) (λ _ _ _ → refl) (λ _ _ _ → refl) (λ _ _ _ → refl) (λ _ _ → refl) (λ _ _ → refl) refl si rs (reg-for d))
+    ro nothing   = refl
 
 
 ------------------------------------------------------------------------
@@ -205,6 +214,10 @@ headView (instr-ctrl (c-entry m b)) =
 headView (instr-ctrl (c-ret b)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView (instr-ctrl (c-jmp m)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView (instr-ctrl (c-branch-tag-zero m)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+-- D629: a register's test and its branch; D633: the chain free (spliced before lowering: no code)
+headView (instr-ctrl (c-branch-reg r true m)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-ctrl (c-branch-reg r false m)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-free-chain _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 
 ------------------------------------------------------------------------
 -- …and the whole block-offset and scan-preservation development comes back.

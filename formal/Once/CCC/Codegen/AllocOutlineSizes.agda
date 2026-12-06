@@ -61,6 +61,8 @@ size-view (instr-ctrl (c-call-fn f))         = szv-none refl
 size-view (instr-ctrl (c-ret b))             = szv-none refl
 size-view (instr-ctrl (c-start b rsv))           = szv-none refl
 size-view (instr-ctrl c-leave)               = szv-none refl
+size-view (instr-ctrl (c-branch-reg r z l))  = szv-none refl
+size-view (instr-free-chain k)               = szv-none refl
 
 sizes-++ : ∀ xs ys → sizes (xs ++ ys) ≡ sizes xs ++ sizes ys
 sizes-++ []       ys = refl

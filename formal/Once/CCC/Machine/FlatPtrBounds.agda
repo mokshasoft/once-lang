@@ -46,7 +46,7 @@ open import Data.Empty using (⊥-elim)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.List using (List; []; _∷_; _++_)
 open import Once.IR.Semantics.Event using (SigOpEvent)
-open import Data.Product using (proj₁; proj₂)
+open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (⊤; tt)
 open import Relation.Nullary using (Dec; yes; no; ¬_)
@@ -348,12 +348,28 @@ pb-nz bs (SV-Lit fits-int x)   = tt
 pb-nz bs (SV-Lit fits-float x) = tt
 pb-nz bs (SV-Code c)           = tt
 
+-- D626: a register SigOp's answer is a literal, whatever it read
+pb-rres : ∀ (bs : ℕ → ℕ) {B} (fitB : FitsInReg B) (r : Res ⟦ B ⟧) → PtrB bs (rSigopRes {FS} fitB r)
+pb-rres bs fitB (returns v) = tt
+pb-rres bs fitB stopped     = tt
+
+pb-rsig : ∀ (bs : ℕ → ℕ) {A B} (si : SigOpInfo A B) e mf (ma : Maybe (⟦ A ⟧ × List (StoredValue FS)))
+        → PtrB bs (rSigopVal si e mf ma)
+pb-rsig bs si Pure      (just fitB) (just (a , _)) = pb-rres bs fitB (semM (fs-ffi FS) si (fs-numerics FS) a)
+pb-rsig bs si Pure      (just fitB) nothing        = tt
+pb-rsig bs si Pure      nothing     ma             = tt
+pb-rsig bs si (Emits _) mf          ma             = tt
+pb-rsig bs si (Halts _) mf          ma             = tt
+pb-rsig bs si Answers   mf          ma             = tt
+
 pb-reg-op : ∀ (bs : ℕ → ℕ) (ls : LocState FS) (op : RegOp)
           → PBInv bs ls → PBInv bs (exec-reg-op op ls)
 -- plan 0.108: `out-nz` writes a tag to Output.
 pb-reg-op bs ls out-nz             wf =
   pb-write-reg bs ls Output (sv-nz (readReg (regs ls) Output))
                (pb-nz bs (readReg (regs ls) Output)) wf
+pb-reg-op bs ls (r-sigop {B = B} si as d) wf =
+  pb-write-reg bs ls d _ (pb-rsig bs si (effect si) (fits-in-reg? B) (decodeM (SigOpInfo.baseA si) (opndWords ls as))) wf
 
 ------------------------------------------------------------------------
 -- THE SIGOP OUTPUT: `Emits`/`Halts` produce `unit-storedvalue`; a `Pure`
@@ -468,6 +484,12 @@ pb-abstract (instr-free-heap n)     ls alloc ff am wfS wf =
   mkPtrBounds (pb-regs wf)
               (λ hl → freeMem-keeps (PtrB? (block-size alloc)) (readReg (regs ls) Input1) (heapMem ls) hl tt (pb-heap wf hl))
               (pb-stack wf)
+-- D633: a chain free is block frees and a fault; each keeps every size (`freed` alone moves)
+pb-abstract (instr-free-chain n)    ls alloc ff am wfS wf =
+  chain-ind (λ s al → PBInv (block-size al) s)
+    (λ v s al p → mkPtrBounds (pb-regs p) (λ hl → freeMem-keeps (PtrB? (block-size al)) v (heapMem s) hl tt (pb-heap p hl)) (pb-stack p))
+    (λ s al p → mkPtrBounds (pb-regs p) (pb-heap p) (pb-stack p))
+    (next-heap-ref alloc) (readReg (regs ls) Output) (readReg (regs ls) Input1) ls alloc wf
 pb-abstract (instr-room n)     ls alloc ff am wfS wf = wf
 -- the case is unemittable since item 6 (`case` compiles to flat control)
 pb-abstract instr-call-closure    ls alloc ff am wfS wf = wf
@@ -608,3 +630,13 @@ flat-ptr-bounds (instr-alloc-heap k)     prog fs ff am wfS wf =
   pb-abstract (instr-alloc-heap k) (floc fs) (falloc fs) ff am wfS wf
 flat-ptr-bounds (instr-reg-op out-nz)    prog fs ff am wfS wf =
   pb-nz-step (readReg (regs (floc fs)) Output) fs wf
+flat-ptr-bounds (instr-reg-op (r-sigop si as d)) prog fs ff am wfS wf =
+  straight-keeps PtrBoundsWF (instr-reg-op (r-sigop si as d)) fs
+    (pb-abstract (instr-reg-op (r-sigop si as d)) (floc fs) (falloc fs) ff am wfS wf)
+    (pb-fault (block-size (falloc fs)) (floc fs) wf)
+flat-ptr-bounds (instr-ctrl (c-branch-reg r z m)) prog fs ff am wfS wf =
+  pb-test (polar z (tag-test (just (readReg (regs (floc fs)) r)))) m prog fs wf
+flat-ptr-bounds (instr-free-chain n)     prog fs ff am wfS wf =
+  straight-keeps PtrBoundsWF (instr-free-chain n) fs
+    (pb-abstract (instr-free-chain n) (floc fs) (falloc fs) ff am wfS wf)
+    (pb-fault (block-size (falloc fs)) (floc fs) wf)

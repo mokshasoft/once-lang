@@ -26,12 +26,12 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst)
 open import Relation.Binary.Definitions using (DecidableEquality)
 open import Once.LinCore.Flat using (Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
-open import Once.CCC.Machine.SMCore using (AbstractInstr; LocState; module LocState; load-at)
+open import Once.CCC.Machine.SMCore using (AbstractInstr; RegOps; LocState; module LocState; load-at)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Label using (e-fn)
 open import Once.LinCore.VCode fmt using (VIns; VCode; VBlock; module VBlock; VFun; module VFun; module Machine; module Step;
   _⨾_; jmp; brt; ret; leave;
-  vmov; vld; vst; vaddr; valloc; vfree; vlit; vtag; vcode; vop; vnz; vcall; vcallc)
+  vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vcall; vcallc)
 
 -- a code's suffixes: itself, and its tail's
 data Suffix {N : Set} : VCode N → VCode N → Set where
@@ -134,6 +134,7 @@ module Placed {FS : FrameSemantics} {N : Set} (_≟_ : DecidableEquality N)
   step (vstate f bl (vaddr d p k ⨾ c) e m st)    P = ifP Placed {LocState.halted (Mem.loc m)} P (next P)
   step (vstate f bl (valloc d k ⨾ c) e m st)     P = ifP Placed {LocState.halted (Mem.loc m)} P (next P)
   step (vstate f bl (vfree p k ⨾ c) e m st)      P = ifP Placed {LocState.halted (Mem.loc m)} P (next P)
+  step (vstate f bl (vfreec p g k ⨾ c) e m st)      P = ifP Placed {LocState.halted (Mem.loc m)} P (next P)
   step (vstate f bl (vlit d v ⨾ c) e m st)       P = ifP Placed {LocState.halted (Mem.loc m)} P (next P)
   step (vstate f bl (vtag d t ⨾ c) e m st)       P = ifP Placed {LocState.halted (Mem.loc m)} P (next P)
   step (vstate f bl (vcode d ℓ ⨾ c) e m st)      P = ifP Placed {LocState.halted (Mem.loc m)} P (next P)
@@ -185,6 +186,7 @@ module Placed {FS : FrameSemantics} {N : Set} (_≟_ : DecidableEquality N)
   stay F (vstate f bl (vaddr d p′ k ⨾ c) e m st)   (q , p) _ = ifP (At F) {LocState.halted (Mem.loc m)} (q , p) (q , pos-tail {F = F} p)
   stay F (vstate f bl (valloc d k ⨾ c) e m st)     (q , p) _ = ifP (At F) {LocState.halted (Mem.loc m)} (q , p) (q , pos-tail {F = F} p)
   stay F (vstate f bl (vfree p′ k ⨾ c) e m st)     (q , p) _ = ifP (At F) {LocState.halted (Mem.loc m)} (q , p) (q , pos-tail {F = F} p)
+  stay F (vstate f bl (vfreec p′ g′ k ⨾ c) e m st)     (q , p) _ = ifP (At F) {LocState.halted (Mem.loc m)} (q , p) (q , pos-tail {F = F} p)
   stay F (vstate f bl (vlit d v ⨾ c) e m st)       (q , p) _ = ifP (At F) {LocState.halted (Mem.loc m)} (q , p) (q , pos-tail {F = F} p)
   stay F (vstate f bl (vtag d t ⨾ c) e m st)       (q , p) _ = ifP (At F) {LocState.halted (Mem.loc m)} (q , p) (q , pos-tail {F = F} p)
   stay F (vstate f bl (vcode d ℓ ⨾ c) e m st)      (q , p) _ = ifP (At F) {LocState.halted (Mem.loc m)} (q , p) (q , pos-tail {F = F} p)
@@ -220,6 +222,7 @@ module Placed {FS : FrameSemantics} {N : Set} (_≟_ : DecidableEquality N)
   stayS F (vstate f bl (vaddr d p′ k ⨾ c) e m st)   (q , p) _ = ifP (AtS F st) {LocState.halted (Mem.loc m)} ((q , p) , refl) ((q , pos-tail {F = F} p) , refl)
   stayS F (vstate f bl (valloc d k ⨾ c) e m st)     (q , p) _ = ifP (AtS F st) {LocState.halted (Mem.loc m)} ((q , p) , refl) ((q , pos-tail {F = F} p) , refl)
   stayS F (vstate f bl (vfree p′ k ⨾ c) e m st)     (q , p) _ = ifP (AtS F st) {LocState.halted (Mem.loc m)} ((q , p) , refl) ((q , pos-tail {F = F} p) , refl)
+  stayS F (vstate f bl (vfreec p′ g′ k ⨾ c) e m st)     (q , p) _ = ifP (AtS F st) {LocState.halted (Mem.loc m)} ((q , p) , refl) ((q , pos-tail {F = F} p) , refl)
   stayS F (vstate f bl (vlit d v ⨾ c) e m st)       (q , p) _ = ifP (AtS F st) {LocState.halted (Mem.loc m)} ((q , p) , refl) ((q , pos-tail {F = F} p) , refl)
   stayS F (vstate f bl (vtag d t ⨾ c) e m st)       (q , p) _ = ifP (AtS F st) {LocState.halted (Mem.loc m)} ((q , p) , refl) ((q , pos-tail {F = F} p) , refl)
   stayS F (vstate f bl (vcode d ℓ ⨾ c) e m st)      (q , p) _ = ifP (AtS F st) {LocState.halted (Mem.loc m)} ((q , p) , refl) ((q , pos-tail {F = F} p) , refl)
@@ -236,8 +239,8 @@ module Placed {FS : FrameSemantics} {N : Set} (_≟_ : DecidableEquality N)
 -- ★★ (D585, moved D587) the buffer's size over a function's code: a placed code's needs within the function's
 ------------------------------------------------------------------------
 
-module Sizes (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) where
-  open Once.LinCore.VEmit.Emit fmt ldConst k using (sizeC; sizeF; sizeBs; bufI; bufOf)
+module Sizes (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) where
+  open Once.LinCore.VEmit.Emit fmt ldConst k ro using (sizeC; sizeF; sizeBs; bufI; bufOf)
 
 
   ----------------------------------------------------------------------

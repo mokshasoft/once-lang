@@ -28009,3 +28009,28 @@ fusion no longer requires `mem-opnd`).
 The list-sum loop on riscv64 is 5 instructions per element (`ld a0,8(s4); add s3,a0,s3; sd s4,56(sp);
 ld s4,0(s4); bnez`); it was 7 before (3). The riscv64 suite is at its baseline in all three modes, seL4
 riscv64 passes, and the copy-and-sum programs are right at n = 0, 1, 3 and 1000 on all three archs.
+
+**D638 (2026-12-06, unattended under keep-going, for review): the machine-level proof base takes
+D626–D637's instructions with generic lemmas, not a copy per consumer.** Plan 0.159 T3, first part.
+The register codegen (D626–D637) added `r-sigop`, `c-branch-reg` and `instr-free-chain`, and VEmit's
+`RegOps`/use counts, so every proof that enumerates the instructions had holes. This entry closes the
+flat-machine layer. It adds the following, each stated once and used by all the consumers:
+- `SMCore.chain-ind`: what a block free and a fault keep, a chain free keeps.
+- `SMCore.chain-alloc`, `chain-state`, `chain-keeps`, `chain-flt` and `chain-alloc-upd`.
+- `FlatCore.HeadView.no-label-all`.
+- `TwoAddr.Only` and `ThreeAddr.Only`: every instruction of a chain lowering satisfies a property that
+  each of the arch record's instruction forms has. TwoAddr's version is over an operand predicate `Q`,
+  so FileSymbols proves "no symbol" for x86, whose `mov`/`sub` can reference one through a memory
+  operand.
+- `has-label` is written without `with`.
+
+The following now check: FlatStoreWF, FlatStackSlot, FlatPtrBounds, FlatLog, FlatLeft, FrameFree,
+SMPrimitives, RoomReserve, RoomChecksFacts, RoomChecksSim, AllocExpandPc/Emitted, AllocOutlineSizes,
+ImageUnique, ImageValid, ImageSyms(X), the three FlatCompositions and FileSymbols, VPlaced, FlatEvents,
+RunWF, and the x86-32/riscv64 RegRoles/ArithFrame/FlatCorrespondence.
+What remains open:
+- The arch simulation's `BlockSteps` has no field for the three new instructions (EventDispatch).
+- The VCode→flat emit chain (EmitLit…EmitStepSim, VCheckSound) takes neither `RegOps` nor use counts
+  and has no case for `vfreec`, a register SigOp or a fused load. Per D632 this arm is to be proved as a
+  loop invariant (SepFlat), not by growing EmitSim per instruction. The emit chain still needs the new
+  parameters threaded through, and the generic cases for the new VIns.
