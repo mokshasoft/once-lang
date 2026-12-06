@@ -34,8 +34,9 @@ x86_64 (`bench/cata/hand`, `bench/sort`) unless marked *estimate*.
     Once has no `out` (one layer off) or `para`, and the fold that stands in for `out`,
     `cata (fmap In)`, rebuilds the whole list, so a fuelled merge is O(n·m). The fix need not be
     surface syntax: the compiler can recognise that fold as a pointer read (§6.1). Either way, the
-    layout must be able to address "the rest of the list" cheaply, and this affects chunks
-    (§6.1).
+    layout must be able to address "the rest of the list" cheaply. For chunks a borrowed tail is
+    a 2-word view in registers, which D422's second-class borrows allow, so this does not by
+    itself favour one element per cell (§6.1).
 
 ## 2. The three axes
 
