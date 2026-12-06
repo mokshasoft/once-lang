@@ -105,6 +105,7 @@ namesC : FlatCtrl → Maybe LabelId
 namesC (c-label l)           = just l
 namesC (c-jmp l)             = just l
 namesC (c-branch-tag-zero l) = just l
+namesC (c-branch-reg _ _ l)  = just l
 {-# CATCHALL #-}
 namesC _                     = nothing
 
@@ -172,6 +173,9 @@ module Tags (Lab : LabelId → ℕ → Set) (Bud : ℕ → ℕ) where
 
     branches : ∀ p n t → fetch prog p ≡ just (instr-ctrl (c-branch-tag-zero n)) → find-label prog n ≡ just t → G prog t ≡ G prog p
     branches p n t fi ft = land p n t fi refl ft
+
+    branchesR : ∀ p r z n t → fetch prog p ≡ just (instr-ctrl (c-branch-reg r z n)) → find-label prog n ≡ just t → G prog t ≡ G prog p
+    branchesR p r z n t fi ft = land p n t fi refl ft
 
 ------------------------------------------------------------------------
 -- 4. Across the room checks
@@ -328,7 +332,7 @@ module SegRoom (Lab : LabelId → ℕ → Set) (Bud : ℕ → ℕ) (uniq : ∀ l
                (gd : GuardT t)
                (tg : Tags.Tag Lab Bud 0 t) where
   open TagsRoom Lab Bud using (tag-room)
-  open Tags.Jumps Lab Bud (room-checks t) (tag-room t tg) uniq using (jumps; branches)
+  open Tags.Jumps Lab Bud (room-checks t) (tag-room t tg) uniq using (jumps; branches; branchesR)
 
   private
     ns : ∀ {x} → (∀ b r → x ≡ instr-ctrl (c-start b r) → ⊥) → ∀ b r → x ≡ instr-ctrl (c-start b r) → ⊥
@@ -340,4 +344,5 @@ module SegRoom (Lab : LabelId → ℕ → Set) (Bud : ℕ → ℕ) (uniq : ∀ l
     ; guard    = FF-room t (guard-ff t gd)
     ; jumps    = jumps
     ; branches = branches
+    ; branchesR = branchesR
     }

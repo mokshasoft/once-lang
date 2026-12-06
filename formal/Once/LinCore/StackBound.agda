@@ -31,7 +31,7 @@ open import Once.CCC.Label using (LabelId; EntryId; e-fn; e-thunk)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.Type using (fits-int; fits-float)
 open import Once.CCC.Machine.SMCore
-open import Once.CCC.Machine.Footprint using (ctrl-of; FpView; fpView; fv-ctrl; fv-alloc; fv-free; fv-room; fv-other)
+open import Once.CCC.Machine.Footprint using (ctrl-of; FpView; fpView; fv-ctrl; fv-alloc; fv-free; fv-chain; fv-room; fv-other)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Machine.SMPrimitives using (module InstrPrimitives)
 open import Once.CCC.Codegen.StackDepth using (kind; entry-k)
@@ -72,6 +72,9 @@ slots-ea (instr-alloc-heap n) s a = refl
 slots-ea (instr-reg-op r) s a = refl
 slots-ea (instr-ctrl c) s a = refl
 slots-ea (instr-free-heap n) s a = refl
+-- D633: the chain free marks blocks freed alone
+slots-ea (instr-free-chain n) s a =
+  cong frame-slots (proj₂ (AbstractExec.chain-alloc {FS} (AllocState.next-heap-ref a) (readReg (LocState.regs s) Output) (readReg (LocState.regs s) Input1) s a))
 slots-ea (instr-room k) s a = refl
 
 ------------------------------------------------------------------------
@@ -157,6 +160,8 @@ record Seg (prog : AbstractTrace) : Set where
     -- a jump or a branch lands in its own segment
     jumps   : ∀ p n t → fetch prog p ≡ just (instr-ctrl (c-jmp n)) → find-label prog n ≡ just t → G prog t ≡ G prog p
     branches : ∀ p n t → fetch prog p ≡ just (instr-ctrl (c-branch-tag-zero n)) → find-label prog n ≡ just t → G prog t ≡ G prog p
+    -- D629: …and a register's branch
+    branchesR : ∀ p r z n t → fetch prog p ≡ just (instr-ctrl (c-branch-reg r z n)) → find-label prog n ≡ just t → G prog t ≡ G prog p
     -- no instruction moves a frame (`FrameFree.EmittableI`)
 
 ------------------------------------------------------------------------
@@ -191,6 +196,7 @@ module Steps (prog : AbstractTrace) (S : Seg prog) where
       viewC (c-label _)           e = refl
       viewC (c-jmp _)             e = refl
       viewC (c-branch-tag-zero _) e = refl
+      viewC (c-branch-reg _ _ _)  e = refl
       viewC (c-ret _)             e = refl
       viewC (c-call-fn _)         e = refl
       viewC c-leave               e = refl
@@ -199,6 +205,7 @@ module Steps (prog : AbstractTrace) (S : Seg prog) where
       view _ (fv-ctrl c)        e = viewC c e
       view _ (fv-alloc _)       e = refl
       view _ (fv-free _)        e = refl
+      view _ (fv-chain _)       e = refl
       view _ (fv-room _)        e = refl
       view _ (fv-other ct _ _)  e = cong opens-at ct
 
@@ -316,6 +323,13 @@ module Steps (prog : AbstractTrace) (S : Seg prog) where
   br-tag fs n (just true)  I fe =
     jump fs (instr-ctrl (c-branch-tag-zero n)) n (find-label prog n) I fe refl refl (λ t e → branches (fpc fs) n t fe e)
 
+  br-reg : ∀ fs r z n (mb : Maybe Bool) → Inv prog fs → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg r z n))
+         → Good prog (do-branch-test mb n prog fs)
+  br-reg fs r z n nothing      I fe = inj₁ refl
+  br-reg fs r z n (just false) I fe = inj₂ (next (instr-ctrl (c-branch-reg r z n)) fs I fe refl refl)
+  br-reg fs r z n (just true)  I fe =
+    jump fs (instr-ctrl (c-branch-reg r z n)) n (find-label prog n) I fe refl refl (λ t e → branchesR (fpc fs) r z n t fe e)
+
   -- ★ ONE STEP: every instruction keeps the invariant, or halts the run
   step : ∀ i fs → Inv prog fs → fetch prog (fpc fs) ≡ just i → Good prog (flat-exec-instr i prog fs)
   step (instr-load src r) fs I fe = straight (instr-load src r) fs I fe refl refl
@@ -326,6 +340,10 @@ module Steps (prog : AbstractTrace) (S : Seg prog) where
   step (instr-alloc-heap n)     fs I fe = straight (instr-alloc-heap n) fs I fe refl refl
   step (instr-reg-op out-nz)    fs I fe = nz fs (readReg (LocState.regs (floc fs)) Output) I fe
   step (instr-free-heap n)      fs I fe = straight (instr-free-heap n) fs I fe refl refl
+  step (instr-free-chain n)     fs I fe = straight (instr-free-chain n) fs I fe refl refl
+  step (instr-reg-op (r-sigop si as d)) fs I fe = straight (instr-reg-op (r-sigop si as d)) fs I fe refl refl
+  step (instr-ctrl (c-branch-reg r z n)) fs I fe =
+    br-reg fs r z n (polar z (tag-test (just (readReg (LocState.regs (floc fs)) r)))) I fe
   step (instr-room k)           fs I fe = straight (instr-room k) fs I fe refl refl
   step (instr-ctrl (c-label n)) fs I fe = inj₂ (next (instr-ctrl (c-label n)) fs I fe refl refl)
   step (instr-ctrl (c-jmp n))   fs I fe =
