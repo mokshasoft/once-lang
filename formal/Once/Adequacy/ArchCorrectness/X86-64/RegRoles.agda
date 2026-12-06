@@ -19,7 +19,7 @@
 
 module Once.Adequacy.ArchCorrectness.X86-64.RegRoles where
 
-open import Once.Target.X86-64.PhysReg using (Reg; rsp; r12; r15; rax; rdi; r13; r14)
+open import Once.Target.X86-64.PhysReg using (Reg; rsp; r12; r15; rax; rdi; r13; r14; rbx; rbp)
 open import Data.Nat using (zero; suc)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles
   using (RegRoles; Role; role-sp; role-clos; role-heap; role-out; role-in1; role-gp)
@@ -33,9 +33,12 @@ x86-64-reg-of role-in1     = rdi
 -- D530: the allocatable registers, `r13` and `r14` (not `rdx`: the arith
 -- division's scratch, `Xdiv`)
 x86-64-reg-of (role-gp zero)    = r13
-x86-64-reg-of (role-gp (suc _)) = r14
+x86-64-reg-of (role-gp (suc zero)) = r14
+-- D626: rbx and rbp (callee-saved for C, preserved by every arith block: `ArithFrame.block-ccc`)
+x86-64-reg-of (role-gp (suc (suc zero))) = rbx
+x86-64-reg-of (role-gp (suc (suc (suc _)))) = rbp
 
 x86-64-roles : RegRoles Reg
-x86-64-roles = record { reg-of = x86-64-reg-of ; gp-k = 2 }
+x86-64-roles = record { reg-of = x86-64-reg-of ; gp-k = 4 }
 
 module RegRoles′ = RegRoles x86-64-roles

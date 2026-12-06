@@ -93,7 +93,7 @@ d_arch'45'numerics_62 v0
 d_arch'45'gp_64 :: T_Arch_6 -> Integer
 d_arch'45'gp_64 v0
   = case coe v0 of
-      C_x86'45'64_8 -> coe (2 :: Integer)
+      C_x86'45'64_8 -> coe (4 :: Integer)
       C_x86'45'32_10 -> coe (0 :: Integer)
       C_riscv64_12 -> coe (0 :: Integer)
       _ -> MAlonzo.RTE.mazUnreachableError

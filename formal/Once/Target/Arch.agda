@@ -98,7 +98,7 @@ arch-numerics riscv64 = mkTargetNum 64 binary64 (s≤s z≤n)
 -- ★ D534: the arch's general-purpose registers the register lowering may use (each arch's
 -- `FrameInstantiation.fs-gp`: x86-64 r13/r14, not rdx, which division uses; none yet on x86-32 and riscv64)
 arch-gp : Arch → ℕ
-arch-gp x86-64  = 2
+arch-gp x86-64  = 4
 arch-gp x86-32  = 0
 arch-gp riscv64 = 0
 

@@ -68,7 +68,7 @@ module Once.Adequacy.ArchCorrectness.X86-64.ConcFlatSim (o : CanonicalName)
   (fmt-eq : FrameSemantics.float-format FS ≡ binary64)
   -- …and its register count (plan 0.159 R4, D530): `fs-gp FS` is the `gp-k` of this
   -- target's roles, so every register the flat machine admits is one it has
-  (gp-eq : FrameSemantics.fs-gp FS ≡ 2)
+  (gp-eq : FrameSemantics.fs-gp FS ≡ 4)
   -- PLAN 0.70 PHASE C: the machine is finite. Both D087-class. Spelled out
   -- against this module's own `FS`, as the bounds below are — the
   -- `…X86-64.ResourceBounds` copies pin `x86-64-frame-semantics` and are the
@@ -683,7 +683,8 @@ private
     { ar-out  = out
     ; ar-role = λ { role-sp _ → Sub.sub-rsp ; role-clos _ → Sub.sub-r12 ; role-heap _ → Sub.sub-r15
                   ; role-in1 _ → Sub.sub-rdi ; role-out ne → ⊥-elim (ne refl)
-                  ; (role-gp zero) _ → Sub.sub-r13 ; (role-gp (suc _)) _ → Sub.sub-r14 }
+                  ; (role-gp zero) _ → Sub.sub-r13 ; (role-gp (suc zero)) _ → Sub.sub-r14
+                  ; (role-gp (suc (suc zero))) _ → Sub.sub-rbx ; (role-gp (suc (suc (suc _)))) _ → Sub.sub-rbp }
     ; ar-mem  = Sub.sub-mem
     ; ar-halt = Sub.sub-halt }
     where module Sub = AF.Sub val-x86-64 n blk s W ok fits rm
@@ -810,7 +811,7 @@ x86-64-supply = record
   ; tag-fits = tag-fits ; lit-fits = lit-fits ; float-fits = float-fits
   ; arith-sigop-contract = arith-sigop-contract
   ; regs-real = λ { Input1 _ → Data.Unit.tt ; Output _ → Data.Unit.tt
-                ; (Gp i) e → Data.Nat.Properties.<ᵇ⇒< i 2 (subst Data.Bool.T (sym (trans (cong (i Data.Nat.<ᵇ_) (sym gp-eq)) e)) Data.Unit.tt) }
+                ; (Gp i) e → Data.Nat.Properties.<ᵇ⇒< i 4 (subst Data.Bool.T (sym (trans (cong (i Data.Nat.<ᵇ_) (sym gp-eq)) e)) Data.Unit.tt) }
   ; external-sigop-contract = external-sigop-contract
   }
 

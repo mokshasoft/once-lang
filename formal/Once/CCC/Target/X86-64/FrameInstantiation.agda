@@ -264,7 +264,7 @@ x86-64-frame-semantics ι = record
   ; slot-addr = x86-slot-addr
   ; shift-frame = x86-shift-frame
   ; frame-word = word-size
-  ; fs-gp = 2
+  ; fs-gp = 4
   -- plan 0.74 J6: the word is at least one byte, so the target's Int width
   -- is at least one bit — which is what the literal exactness theorem needs.
   ; frame-word-pos = s≤s z≤n

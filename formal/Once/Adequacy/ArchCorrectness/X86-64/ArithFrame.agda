@@ -349,6 +349,13 @@ module _ (val : XInstr → State → Reg → Word) where
     sub-r12 : readReg (regs s′) r12 ≡ readReg (regs s) r12
     sub-r12 = sym (a-r12 (block-ccc val (8 * n) blk (s₁ n s)))
 
+    -- (D626: the third and fourth allocatable registers)
+    sub-rbx : readReg (regs s′) rbx ≡ readReg (regs s) rbx
+    sub-rbx = sym (a-rbx (block-ccc val (8 * n) blk (s₁ n s)))
+
+    sub-rbp : readReg (regs s′) rbp ≡ readReg (regs s) rbp
+    sub-rbp = sym (a-rbp (block-ccc val (8 * n) blk (s₁ n s)))
+
     sub-r15 : readReg (regs s′) r15 ≡ readReg (regs s) r15
     sub-r15 = sym (a-r15 (block-ccc val (8 * n) blk (s₁ n s)))
 

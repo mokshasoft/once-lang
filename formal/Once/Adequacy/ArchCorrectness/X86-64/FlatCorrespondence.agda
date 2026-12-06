@@ -76,7 +76,9 @@ keeps-r11-x86 s v fl p = record { kr-role = kr ; kr-mem = refl ; kr-halt = refl 
     kr role-out     = refl
     kr role-in1     = refl
     kr (role-gp zero)    = refl
-    kr (role-gp (suc _)) = refl
+    kr (role-gp (suc zero)) = refl
+    kr (role-gp (suc (suc zero))) = refl
+    kr (role-gp (suc (suc (suc _)))) = refl
 
 ------------------------------------------------------------------------
 -- x86-64 REALISES `SetsRole`: the state that writes one role's register and
@@ -108,7 +110,9 @@ sets-role-x86 s ρ v fl p {re} = record
     at role-out = refl
     at role-in1 = refl
     at (role-gp zero)    = refl
-    at (role-gp (suc _)) = refl
+    at (role-gp (suc zero)) = refl
+    at (role-gp (suc (suc zero))) = refl
+    at (role-gp (suc (suc (suc _)))) = refl
 
     off : ∀ ρ₀ → Realised ρ₀ → ∀ ρ' → {Realised ρ'} → ¬ (ρ' ≡ ρ₀)
         → X.readReg (xwriteReg (xregs s) (reg-of ρ₀) v) (reg-of ρ')
@@ -139,31 +143,66 @@ sets-role-x86 s ρ v fl p {re} = record
     off role-in1 _     role-out     _  = refl
     off role-in1 _     role-in1     ne = ⊥-elim (ne refl)
     off role-sp _ (role-gp zero) _ = refl
-    off role-sp _ (role-gp (suc _)) _ = refl
     off (role-gp zero) _ role-sp _ = refl
+    off role-sp _ (role-gp (suc zero)) _ = refl
     off (role-gp (suc zero)) _ role-sp _ = refl
+    off role-sp _ (role-gp (suc (suc zero))) _ = refl
+    off (role-gp (suc (suc zero))) _ role-sp _ = refl
+    off role-sp _ (role-gp (suc (suc (suc _)))) _ = refl
+    off (role-gp (suc (suc (suc zero)))) _ role-sp _ = refl
     off role-clos _ (role-gp zero) _ = refl
-    off role-clos _ (role-gp (suc _)) _ = refl
     off (role-gp zero) _ role-clos _ = refl
+    off role-clos _ (role-gp (suc zero)) _ = refl
     off (role-gp (suc zero)) _ role-clos _ = refl
+    off role-clos _ (role-gp (suc (suc zero))) _ = refl
+    off (role-gp (suc (suc zero))) _ role-clos _ = refl
+    off role-clos _ (role-gp (suc (suc (suc _)))) _ = refl
+    off (role-gp (suc (suc (suc zero)))) _ role-clos _ = refl
     off role-heap _ (role-gp zero) _ = refl
-    off role-heap _ (role-gp (suc _)) _ = refl
     off (role-gp zero) _ role-heap _ = refl
+    off role-heap _ (role-gp (suc zero)) _ = refl
     off (role-gp (suc zero)) _ role-heap _ = refl
+    off role-heap _ (role-gp (suc (suc zero))) _ = refl
+    off (role-gp (suc (suc zero))) _ role-heap _ = refl
+    off role-heap _ (role-gp (suc (suc (suc _)))) _ = refl
+    off (role-gp (suc (suc (suc zero)))) _ role-heap _ = refl
     off role-out _ (role-gp zero) _ = refl
-    off role-out _ (role-gp (suc _)) _ = refl
     off (role-gp zero) _ role-out _ = refl
+    off role-out _ (role-gp (suc zero)) _ = refl
     off (role-gp (suc zero)) _ role-out _ = refl
+    off role-out _ (role-gp (suc (suc zero))) _ = refl
+    off (role-gp (suc (suc zero))) _ role-out _ = refl
+    off role-out _ (role-gp (suc (suc (suc _)))) _ = refl
+    off (role-gp (suc (suc (suc zero)))) _ role-out _ = refl
     off role-in1 _ (role-gp zero) _ = refl
-    off role-in1 _ (role-gp (suc _)) _ = refl
     off (role-gp zero) _ role-in1 _ = refl
+    off role-in1 _ (role-gp (suc zero)) _ = refl
     off (role-gp (suc zero)) _ role-in1 _ = refl
+    off role-in1 _ (role-gp (suc (suc zero))) _ = refl
+    off (role-gp (suc (suc zero))) _ role-in1 _ = refl
+    off role-in1 _ (role-gp (suc (suc (suc _)))) _ = refl
+    off (role-gp (suc (suc (suc zero)))) _ role-in1 _ = refl
     off (role-gp zero) _ (role-gp zero) ne = ⊥-elim (ne refl)
-    off (role-gp zero) _ (role-gp (suc _)) _ = refl
+    off (role-gp zero) _ (role-gp (suc zero)) _ = refl
+    off (role-gp zero) _ (role-gp (suc (suc zero))) _ = refl
+    off (role-gp zero) _ (role-gp (suc (suc (suc zero)))) _ = refl
+    off (role-gp zero) _ (role-gp (suc (suc (suc (suc _))))) {s≤s (s≤s (s≤s (s≤s ())))} _
     off (role-gp (suc zero)) _ (role-gp zero) _ = refl
     off (role-gp (suc zero)) _ (role-gp (suc zero)) ne = ⊥-elim (ne refl)
-    off (role-gp (suc zero)) _ (role-gp (suc (suc _))) {s≤s (s≤s ())} _
-    off (role-gp (suc (suc _))) (s≤s (s≤s ())) _ _
+    off (role-gp (suc zero)) _ (role-gp (suc (suc zero))) _ = refl
+    off (role-gp (suc zero)) _ (role-gp (suc (suc (suc zero)))) _ = refl
+    off (role-gp (suc zero)) _ (role-gp (suc (suc (suc (suc _))))) {s≤s (s≤s (s≤s (s≤s ())))} _
+    off (role-gp (suc (suc zero))) _ (role-gp zero) _ = refl
+    off (role-gp (suc (suc zero))) _ (role-gp (suc zero)) _ = refl
+    off (role-gp (suc (suc zero))) _ (role-gp (suc (suc zero))) ne = ⊥-elim (ne refl)
+    off (role-gp (suc (suc zero))) _ (role-gp (suc (suc (suc zero)))) _ = refl
+    off (role-gp (suc (suc zero))) _ (role-gp (suc (suc (suc (suc _))))) {s≤s (s≤s (s≤s (s≤s ())))} _
+    off (role-gp (suc (suc (suc zero)))) _ (role-gp zero) _ = refl
+    off (role-gp (suc (suc (suc zero)))) _ (role-gp (suc zero)) _ = refl
+    off (role-gp (suc (suc (suc zero)))) _ (role-gp (suc (suc zero))) _ = refl
+    off (role-gp (suc (suc (suc zero)))) _ (role-gp (suc (suc (suc zero)))) ne = ⊥-elim (ne refl)
+    off (role-gp (suc (suc (suc zero)))) _ (role-gp (suc (suc (suc (suc _))))) {s≤s (s≤s (s≤s (s≤s ())))} _
+    off (role-gp (suc (suc (suc (suc _))))) (s≤s (s≤s (s≤s (s≤s ())))) _ _
 
 
 -- …and x86-64 realises `SetsMem` the same way, out of `writeMem`'s two
@@ -187,14 +226,18 @@ reg-for-areg : ∀ r → reg-for r ≡ RegRoles.areg x86-64-roles r
 reg-for-areg Output = refl
 reg-for-areg Input1 = refl
 reg-for-areg (Gp zero)    = refl
-reg-for-areg (Gp (suc _)) = refl
+reg-for-areg (Gp (suc zero)) = refl
+reg-for-areg (Gp (suc (suc zero))) = refl
+reg-for-areg (Gp (suc (suc (suc _)))) = refl
 
 sets-role-at : ∀ (s : X.State) (r : AbstractReg) (v : Word) (fl : X.Flags) (p : ℕ) → {Realised (role-of r)}
   → SetsRole s (mkstate (xwriteReg (xregs s) (reg-for r) v) (memory s) fl p (xhalted s)) (role-of r) v
 sets-role-at s Output v fl p = sets-role-x86 s role-out v fl p
 sets-role-at s Input1 v fl p = sets-role-x86 s role-in1 v fl p
 sets-role-at s (Gp zero) v fl p {re} = sets-role-x86 s (role-gp zero) v fl p {re}
-sets-role-at s (Gp (suc i)) v fl p {re} = sets-role-x86 s (role-gp (suc i)) v fl p {re}
+sets-role-at s (Gp (suc zero)) v fl p {re} = sets-role-x86 s (role-gp (suc zero)) v fl p {re}
+sets-role-at s (Gp (suc (suc zero))) v fl p {re} = sets-role-x86 s (role-gp (suc (suc zero))) v fl p {re}
+sets-role-at s (Gp (suc (suc (suc i)))) v fl p {re} = sets-role-x86 s (role-gp (suc (suc (suc i)))) v fl p {re}
 
 
 -- The two combined shapes, realised the same way. `off-roles` reuses

@@ -283,7 +283,9 @@ d_reg'45'for_36 v0
       MAlonzo.Code.Once.CCC.Machine.SMCore.C_Gp_60 v1
         -> case coe v1 of
              0 -> coe MAlonzo.Code.Once.Target.X86Z45Z64.PhysReg.C_r13_36
-             _ -> coe MAlonzo.Code.Once.Target.X86Z45Z64.PhysReg.C_r14_38
+             1 -> coe MAlonzo.Code.Once.Target.X86Z45Z64.PhysReg.C_r14_38
+             2 -> coe MAlonzo.Code.Once.Target.X86Z45Z64.PhysReg.C_rbx_12
+             _ -> coe MAlonzo.Code.Once.Target.X86Z45Z64.PhysReg.C_rbp_22
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Target.X86-64.AbstractToX86.place-of
 d_place'45'of_38 ::

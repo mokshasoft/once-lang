@@ -27786,3 +27786,17 @@ rounds stop at the first unchanged round (`VCheck` checks the fixpoint, so nothi
 across-call names come from the same backward pass. The proofs over them (`EmitJump`, `EmitAssemble`,
 `VCheckSound`, `EmitImage`, `EmitStepSim`) check unchanged. cata-capture compiles in 0.18 s (36 s before),
 s0151-cata-pure-alg 0.12 s (26 s). `--dump-core` prints the core before and after the pass.
+
+**D626 (2026-12-06, unattended under keep-going, for review): x86-64 allocates four registers — r13, r14, rbx,
+rbp (plan 0.159 T1 d, closing the gap to `bench/cata/hand`).** Found by putting list-sum's generated fold loop
+beside the hand loop: with two registers (D530) the accumulator, the head and the next pointer lived in stack
+slots. rbx and rbp are callee-saved for C (the Host's routines keep them) and every arith block preserves them
+(`ArithFrame.block-ccc`, already proved: `AgreeCCC` covers rcx rbx rbp rsi rsp r12); the room checks and the
+allocator's code do not touch them, and nothing emits rbp as a frame pointer. `arch-gp x86-64 = 4`,
+`fs-gp = 4`, `reg-for`/`x86-64-reg-of` map Gp 2 ↦ rbx, Gp 3 ↦ rbp; the proofs follow (`RegRoles.gp-k = 4`, the
+role-distinctness cases of `FlatCorrespondence.sets-role-x86`, `ArithFrame.Sub.sub-rbx/sub-rbp`,
+`ConcFlatSim`'s count); `make certified` passes. Not rsi, rcx (C clobbers them; a syscall's sigop writes rsi)
+nor rdx (the division's scratch, D530). In the loop the accumulator, the head and the cell are now in
+registers; `next` still spills (five names live: D621's null nil removes the tag). The remaining differences
+from the hand loop, in order: jump arguments through the buffer, the branch's tag through memory, jump chains
+(VEmit), the add as a call (a flat arith instruction, proposed), and D621's layout last (the user).
