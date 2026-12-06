@@ -553,6 +553,12 @@ module FlatMachine {FS : FrameSemantics} where
   do-branch : Bool → LabelId → AbstractTrace → FlatState → FlatState
   do-branch b target prog fs = do-branch-at b (find-label prog target) fs
 
+  -- D629: a test's answer at a polarity (`true`: the jump when the word is the tag 0)
+  polar : Bool → Maybe Bool → Maybe Bool
+  polar true  m           = m
+  polar false (just b)    = just (not b)
+  polar false nothing     = nothing
+
   -- D367: the tag branch, halting where `tag-test` has no answer.
   do-branch-test : Maybe Bool → LabelId → AbstractTrace → FlatState → FlatState
   do-branch-test (just b) target prog fs = do-branch b target prog fs
@@ -1118,6 +1124,9 @@ module FlatMachine {FS : FrameSemantics} where
   flat-exec-instr (instr-ctrl (c-jmp n))                 prog fs = do-jump (find-label prog n) fs
   flat-exec-instr (instr-ctrl (c-branch-tag-zero n))     prog fs =
     do-branch-test (tag-test (flat-read-tag (falloc fs) (floc fs))) n prog fs
+  -- D629: a register's word tested, the jump when the test is `z`
+  flat-exec-instr (instr-ctrl (c-branch-reg r z n))      prog fs =
+    do-branch-test (polar z (tag-test (just (readReg (regs (floc fs)) r)))) n prog fs
   flat-exec-instr (instr-reg-op out-nz)                  _    fs =
     do-nz (readReg (regs (floc fs)) Output) fs
   -- the CALL transfers control (D092) and the closure register is flat state
@@ -1174,6 +1183,7 @@ module FlatMachine {FS : FrameSemantics} where
   ProgFree : AbstractInstr → Set
   ProgFree (instr-ctrl (c-jmp _))                 = ⊥
   ProgFree (instr-ctrl (c-branch-tag-zero _))     = ⊥
+  ProgFree (instr-ctrl (c-branch-reg _ _ _))      = ⊥
   ProgFree instr-call-closure                     = ⊥
   ProgFree (instr-ctrl (c-call-fn _))             = ⊥
   {-# CATCHALL #-}
@@ -1407,6 +1417,9 @@ module FlatMachine {FS : FrameSemantics} where
   shifted-instr d (instr-ctrl (c-branch-tag-zero t))     t₁ t₂ fs fs' fl _ sh@(lo , la , _) =
     shifted-test d t (t₁ ++ t₂) t₂ _ _ fs fs' sh
       (cong₂ (λ A L → tag-test (flat-read-tag A L)) la lo) (fl t)
+  shifted-instr d (instr-ctrl (c-branch-reg r z t))     t₁ t₂ fs fs' fl _ sh@(lo , _) =
+    shifted-test d t (t₁ ++ t₂) t₂ _ _ fs fs' sh
+      (cong (λ L → polar z (tag-test (just (readReg (regs L) r)))) lo) (fl t)
   shifted-instr d instr-call-closure                     t₁ t₂ fs fs' _  fe sh =
     shifted-call-closure d t₁ t₂ fs fs' (λ tg → fe (e-thunk tg)) sh
 
@@ -1430,6 +1443,7 @@ module FlatMachine {FS : FrameSemantics} where
   flat-exec-instr-prog-irrelevant (instr-ctrl (c-ret _))                 t t' fs _  = refl
   flat-exec-instr-prog-irrelevant (instr-ctrl (c-jmp _))                 t t' fs ()
   flat-exec-instr-prog-irrelevant (instr-ctrl (c-branch-tag-zero _))     t t' fs ()
+  flat-exec-instr-prog-irrelevant (instr-ctrl (c-branch-reg _ _ _))      t t' fs ()
   flat-exec-instr-prog-irrelevant instr-call-closure                     t t' fs ()
 
   ------------------------------------------------------------------------
@@ -1501,6 +1515,8 @@ module FlatMachine {FS : FrameSemantics} where
     cong (λ mj → do-jump mj fs) (fl m)
   flat-exec-instr-prefix (instr-ctrl (c-branch-tag-zero m))     t₁ t₂ fs fl _  =
     test-prefix (tag-test (flat-read-tag (falloc fs) (floc fs))) m t₁ t₂ fs (fl m)
+  flat-exec-instr-prefix (instr-ctrl (c-branch-reg r z m))     t₁ t₂ fs fl _  =
+    test-prefix (polar z (tag-test (just (readReg (regs (floc fs)) r)))) m t₁ t₂ fs (fl m)
   flat-exec-instr-prefix instr-call-closure                     t₁ t₂ fs _  fe =
     do-call-prefix t₁ t₂ fs (λ tg → fe (e-thunk tg))
 
@@ -1590,6 +1606,8 @@ module FlatMachine {FS : FrameSemantics} where
   flinkView (instr-ctrl (c-jmp n))                 = fv-pres (λ prog fs → flink-do-jump (find-label prog n) fs)
   flinkView (instr-ctrl (c-branch-tag-zero n))     =
     fv-pres (λ prog fs → flink-do-branch-test (tag-test (flat-read-tag (falloc fs) (floc fs))) n prog fs)
+  flinkView (instr-ctrl (c-branch-reg r z n))      =
+    fv-pres (λ prog fs → flink-do-branch-test (polar z (tag-test (just (readReg (regs (floc fs)) r)))) n prog fs)
   flinkView instr-call-closure                     = fv-call refl
   flinkView instr-save-closure-reg                 = fv-pres (λ _ _ → refl)
   flinkView (instr-alloc-heap _)                   = fv-pres (λ _ _ → refl)

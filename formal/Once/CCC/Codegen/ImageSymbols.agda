@@ -28,7 +28,7 @@ open SigOpInfo using (name)
 open import Once.Target.Symbol using (once-symbol-path)
 import Data.Nat
 open import Once.CCC.Machine.SMCore
-  using (AbstractInstr; AbstractTrace; FlatCtrl; module Room; instr-ctrl; instr-sigop; instr-room; Place; p-slot; p-at; p-rec; Src; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code; instr-load; instr-store; c-label; c-jmp; c-branch-tag-zero; c-entry; c-ret; c-call-fn; c-start; c-leave)
+  using (AbstractInstr; AbstractTrace; FlatCtrl; module Room; instr-ctrl; instr-sigop; instr-room; Place; p-slot; p-at; p-rec; Src; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code; instr-load; instr-store; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; c-entry; c-ret; c-call-fn; c-start; c-leave; instr-reg-op; r-sigop)
 open import Once.Target.SymbolFresh using (host-leave-symbol; host-exhausted-symbol; alloc-record-symbol)
 
 -- The program's portable entry (plan 0.123 C.5): the Host's `enter` (Linux:
@@ -42,6 +42,7 @@ ctrl-defs (c-label n)   = labelSym (once n) ∷ []
 ctrl-defs (c-entry e _) = labelSym (callee e) ∷ []
 ctrl-defs (c-jmp _)                 = []
 ctrl-defs (c-branch-tag-zero _)     = []
+ctrl-defs (c-branch-reg _ _ _)      = []
 ctrl-defs (c-ret _)                 = []
 ctrl-defs (c-call-fn _)             = []
 ctrl-defs (c-start _ _)               = []
@@ -50,6 +51,7 @@ ctrl-defs c-leave                   = []
 ctrl-refs : FlatCtrl → List String
 ctrl-refs (c-jmp n)                 = labelSym (once n) ∷ []
 ctrl-refs (c-branch-tag-zero n)     = labelSym (once n) ∷ []
+ctrl-refs (c-branch-reg _ _ n)      = labelSym (once n) ∷ []
 ctrl-refs (c-call-fn f)             = labelSym (callee (e-fn f)) ∷ []
 -- D488: the start's own check calls `once_exhausted`; it sets the limit in the record
 ctrl-refs (c-start _ _)               = host-exhausted-symbol ∷ alloc-record-symbol ∷ []
@@ -94,6 +96,8 @@ src-refs (s-code n)      = thunkSym n ∷ []
 instr-refs : AbstractInstr → List String
 instr-refs (instr-ctrl c)           = ctrl-refs c
 instr-refs (instr-sigop si)         = once-symbol-path (name si) ∷ []
+-- D628: a register-operand SigOp may call its block (an arch lowers a body that is not a chain so)
+instr-refs (instr-reg-op (r-sigop si _ _)) = once-symbol-path (name si) ∷ []
 instr-refs (instr-load s _)         = src-refs s
 instr-refs (instr-store _ p)        = place-refs p
 -- plan 0.123 A.4: the room check calls the Host's `once_exhausted` when it fails.

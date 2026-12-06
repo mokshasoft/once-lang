@@ -36,8 +36,8 @@ open import Data.Nat.Properties using (≤ᵇ⇒≤; ≤-trans; +-identityʳ)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 open import Once.CCC.Machine.SMCore
   using (AbstractInstr; AbstractTrace; FlatCtrl; instr-ctrl; instr-call-closure; instr-sigop
-        ; instr-load; instr-store; instr-save-closure-reg; instr-alloc-heap; instr-reg-op; instr-free-heap; instr-room
-        ; c-entry; c-call-fn; c-label; c-jmp; c-branch-tag-zero; c-start; c-ret; c-leave; start-stack-words)
+        ; instr-load; instr-store; instr-save-closure-reg; instr-alloc-heap; instr-reg-op; out-nz; r-sigop; instr-free-heap; instr-room
+        ; c-entry; c-call-fn; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; c-start; c-ret; c-leave; start-stack-words)
 open import Once.CCC.Machine.Footprint using (ctrl-of)
 open import Once.CCC.Label using (EntryId; e-fn; e-thunk; _≡ᵇᴱ_; ≡ᵇᴱ-true; LabelId; _≡ᵇᴵ_)
 open import Once.CCC.Codegen.AllocExpand using (skip-label)
@@ -105,6 +105,7 @@ kindC (c-entry e b)         = k-entry e b
 kindC (c-label ℓ)           = k-label ℓ
 kindC (c-jmp ℓ)             = k-jump ℓ
 kindC (c-branch-tag-zero ℓ) = k-branch ℓ
+kindC (c-branch-reg _ _ ℓ)  = k-branch ℓ
 kindC (c-ret _)             = k-ret
 kindC c-leave               = k-ret
 kindC (c-start _ r)         = k-start r
@@ -112,6 +113,9 @@ kindC (c-start _ r)         = k-start r
 kind-plain : AbstractInstr → Kind
 kind-plain instr-call-closure = k-clo
 kind-plain (instr-sigop si)   = k-sig (sigop-need si)
+-- D628: a register-operand SigOp, at most its block's call with two registers and its operands pushed
+-- around it (`X86-64.RegSigop.callCode`; a chain inline needs none)
+kind-plain (instr-reg-op (r-sigop si as _)) = k-sig (sigop-need si + (2 + Data.List.length as))
 {-# CATCHALL #-}
 kind-plain _                  = k-none
 
@@ -161,7 +165,8 @@ entry-plain instr-call-closure     = refl
 entry-plain (instr-sigop _)        = refl
 entry-plain instr-save-closure-reg = refl
 entry-plain (instr-alloc-heap _)   = refl
-entry-plain (instr-reg-op _)       = refl
+entry-plain (instr-reg-op out-nz)  = refl
+entry-plain (instr-reg-op (r-sigop _ _ _)) = refl
 entry-plain (instr-ctrl _)         = refl
 entry-plain (instr-free-heap _)    = refl
 entry-plain (instr-room _)         = refl

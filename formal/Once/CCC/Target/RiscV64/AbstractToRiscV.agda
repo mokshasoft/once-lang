@@ -50,7 +50,7 @@ import Once.Spec.Word as OnceWord
 module IntW = OnceWord.Width 64
   using (fromℤ; modulus)
 open import Once.CCC.Target.RiscV64.Syntax
-  using (ld; sd; sub; sltu; addi; li; lla; lla-sym; mv; beq; jal; jalr; j; ret; call-sym; bgeu-fwd; local-1; bgeu-fwd2; local-2; label; unimp; Program; slot-size; slots)
+  using (ld; sd; sub; sltu; addi; li; lla; lla-sym; mv; beq; bne; jal; jalr; j; ret; call-sym; bgeu-fwd; local-1; bgeu-fwd2; local-2; label; unimp; Program; slot-size; slots)
 open import Once.Target.RiscV64.PhysReg using (Reg; a0; t0; sp; s2; fp; t1; s1; ra; t2; zero)
 open import Once.CCC.Label using (once; callee; e-fn)
 open import Once.Spec.Name using (CanonicalName)
@@ -59,7 +59,7 @@ open import Once.Type using (fits-int; fits-float)
 
 -- Import AbstractInstr from SMCore
 open import Once.CCC.Machine.SMCore
-  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; AbstractReg; Input1; Output; Gp; Place; p-slot; p-at; p-rec; Src; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code; instr-load; instr-store; instr-alloc-heap; instr-call-closure; instr-sigop; instr-save-closure-reg; instr-reg-op; instr-free-heap; instr-room; instr-ctrl; out-nz; r-sigop; c-label; c-jmp; c-branch-tag-zero; c-ret; c-entry; c-call-fn; c-start; c-leave)
+  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; AbstractReg; Input1; Output; Gp; Place; p-slot; p-at; p-rec; Src; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code; instr-load; instr-store; instr-alloc-heap; instr-call-closure; instr-sigop; instr-save-closure-reg; instr-reg-op; instr-free-heap; instr-room; instr-ctrl; out-nz; r-sigop; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; c-ret; c-entry; c-call-fn; c-start; c-leave)
 open import Once.CCC.Machine.Locations using (Slot)
 
 ------------------------------------------------------------------------
@@ -394,6 +394,9 @@ compile-abstract (instr-ctrl (c-call-fn f))             =
   addi sp sp (Data.Integer.-_ (+ slot-size)) ∷ jal ra (callee (e-fn f)) ∷ []
   where import Data.Integer
 compile-abstract (instr-ctrl (c-branch-tag-zero n))     = ld t1 t0 0 ∷ beq t1 zero (once n) ∷ []
+-- D629: a register's word tested
+compile-abstract (instr-ctrl (c-branch-reg r true n))  = beq (reg-for r) zero (once n) ∷ []
+compile-abstract (instr-ctrl (c-branch-reg r false n)) = bne (reg-for r) zero (once n) ∷ []
 
 ------------------------------------------------------------------------
 -- Trace compilation: compile a whole trace to RISC-V

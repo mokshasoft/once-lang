@@ -29,7 +29,7 @@ open import Once.CCC.Label using (LabelId; mkLabelId; EntryId; e-fn; e-thunk)
 import Once.Spec.Type as ST
 open import Once.SigOp.Info using (module SigOpInfo; effect; EffectShape; Pure)
 open import Once.CCC.Machine.SMCore
-  using ( AbstractInstr; AbstractTrace; instr-ctrl; c-label; c-jmp; c-branch-tag-zero; c-entry; c-ret; c-call-fn
+  using ( AbstractInstr; AbstractTrace; instr-ctrl; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; c-entry; c-ret; c-call-fn
         ; c-start; c-leave; load-from-slot; store-at-slot; lea-slot; restore-input; mov-to-input; mov-to-output; load-at; store-at
         ; addr-at; instr-alloc-heap; instr-free-heap; instr-load-tag-lit; instr-load-code-addr; instr-save-closure-reg
         ; instr-call-closure; instr-sigop; instr-reg-op; out-nz; r-sigop; start-stack-words
@@ -346,16 +346,24 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) where
     retOut j (n ∷ ns) = (if inReg n then instr-store (gp n) (p-at Input1 j) ∷ [] else load-from-slot (sl n) ∷ store-at j ∷ [])
                         ++ retOut (suc j) ns
 
-    -- (the branch reads the word at `Input1`: a register's through the buffer's first slot)
+    -- ★ D629: a branch on the tag's register (a tag in a slot loaded into `Output`), the jump when its
+    -- test is `z`
     testC : ℕ → AbstractTrace
-    testC t = (if inReg t then instr-store (gp t) (p-slot 0) ∷ lea-slot 0 ∷ [] else lea-slot (sl t) ∷ []) ++ mov-to-input ∷ []
+    testC t = if inReg t then [] else instr-load (s-word (p-slot (sl t))) Output ∷ []
 
-    -- ★ D627: a branch, its two sides' moves given: with none on the zero side, straight to its block;
-    -- else through a stub (`m`) holding them
+    br : ℕ → Bool → LabelId → AbstractInstr
+    br t z ℓ = instr-ctrl (c-branch-reg (if inReg t then gp t else Output) z ℓ)
+
+    -- a branch, its two sides' moves given: a side with no moves is the jump's (the polarity chosen so the
+    -- other side's code follows, falling into the block laid out next); both with moves, the zero side's
+    -- through a stub (`m`)
     brtC : ℕ → ℕ → ℕ → ℕ → ℕ → AbstractTrace → AbstractTrace → AbstractTrace × ℕ
-    brtC nx m t l₀ l₁ [] mv₁ = testC t ++ instr-ctrl (c-branch-tag-zero (lab l₀)) ∷ mv₁ ++ goto nx l₁ , m
-    brtC nx m t l₀ l₁ (i ∷ is) mv₁ =
-      testC t ++ instr-ctrl (c-branch-tag-zero (lab m)) ∷ mv₁ ++ instr-ctrl (c-jmp (lab l₁))
+    brtC nx m t l₀ l₁ [] [] =
+      testC t ++ (if l₀ ≡ᵇ nx then br t false (lab l₁) ∷ [] else br t true (lab l₀) ∷ goto nx l₁) , m
+    brtC nx m t l₀ l₁ [] (j ∷ js) = testC t ++ br t true (lab l₀) ∷ j ∷ js ++ goto nx l₁ , m
+    brtC nx m t l₀ l₁ (i ∷ is) [] = testC t ++ br t false (lab l₁) ∷ i ∷ is ++ goto nx l₀ , m
+    brtC nx m t l₀ l₁ (i ∷ is) (j ∷ js) =
+      testC t ++ br t true (lab m) ∷ j ∷ js ++ instr-ctrl (c-jmp (lab l₁))
       ∷ instr-ctrl (c-label (lab m)) ∷ i ∷ is ++ goto nx l₀ , suc m
 
     consT : AbstractTrace → AbstractTrace × ℕ → AbstractTrace × ℕ

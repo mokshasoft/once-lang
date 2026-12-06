@@ -27837,3 +27837,18 @@ into `snd p`'s register is one `addq`), any other body as the block's call (the 
 it there; their clause is a trap until T4. The list-sum loop: 25 → 19 instructions per element, the add one
 `add %rbp,%rbx`. The suite (`--vcode`, with and without `--inline-alloc`) at its baseline. NOT YET PROVED (T3):
 the x86-64 simulation of `r-sigop`, the arch proofs' `RegOp` cases (`out-nz`-specific clauses), VEmit's.
+
+**D629 (2026-12-06, unattended under keep-going, for review): a branch on a register's word,
+`FlatCtrl.c-branch-reg r z ℓ`, either polarity.** Plan 0.159 T1 d. A branch on a tag in a register stored
+it to the buffer, pointed `Input1` at it and compared in memory (`c-branch-tag-zero` reads `*Input1`): five
+instructions for `test; je`. `c-branch-reg r z ℓ` jumps when the register's word being the tag 0 is `z`, by
+`c-branch-tag-zero`'s own test (`Flat.tag-test`: a tag, or a heap pointer, not 0; else a fault), so it is
+also the null test D621's layout needs. x86 `test r, r; je/jne`, riscv64 `beq/bne r, zero`. `VEmit.brtC` uses
+it for every branch (a tag in a slot is loaded into `Output` first): a side with no moves is the jump's,
+the polarity chosen so the other side's code follows and falls into the block laid out next; both with
+moves, the zero side through a stub. The compiler's own uses take a clause each (`StackDepth.kindC` a
+branch; `ImageSymbols` its label reference; `LabelSeg`, `LabelDefs`; `Flat`'s step and its straight-line
+lemmas, `ProgFree` ⊥ as for the tag branch). `StackDepth` counts D628's fallback call (two registers and the
+operands pushed) and `ImageExterns`/`ImageSymbols` its symbol, as for a SigOp. The list-sum loop: 19 → 16
+instructions per element. The suite (`--vcode`, `--vcode --inline-alloc`, plain) at its baseline. NOT YET
+PROVED (T3): the arch simulations' `c-branch-reg` cases, the proofs that enumerate `FlatCtrl`.

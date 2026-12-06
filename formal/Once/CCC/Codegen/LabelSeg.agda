@@ -34,6 +34,7 @@ once-label-of : AbstractInstr → Maybe LabelId
 once-label-of (instr-ctrl (c-label m))               = just m
 once-label-of (instr-ctrl (c-jmp m))                 = just m
 once-label-of (instr-ctrl (c-branch-tag-zero m))     = just m
+once-label-of (instr-ctrl (c-branch-reg _ _ m))      = just m
 {-# CATCHALL #-}
 once-label-of _                                      = nothing
 

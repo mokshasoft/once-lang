@@ -1246,6 +1246,10 @@ data FlatCtrl : Set where
   -- No flags register in the abstract machine — the condition is computed
   -- and consumed inside this single step.
   c-branch-tag-zero     : LabelId → FlatCtrl -- if *Input1 tag ≟ SV-Tag 0, jump
+  -- ★ D629 (plan 0.159): a branch on a REGISTER's word — jump when its being the tag 0 is `z` (as
+  -- `c-branch-tag-zero`'s test: a tag, or a heap pointer (not 0); else a fault). x86 `test r, r; je/jne`.
+  -- Either polarity, so the emitter falls into whichever side is laid out next.
+  c-branch-reg          : AbstractReg → Bool → LabelId → FlatCtrl
   -- Plan 0.63: the call/return half of flat control. A RETURN is pure
   -- control flow, so it belongs here rather than as a top-level
   -- AbstractInstr (which would force a clause at the 13 sites that treat

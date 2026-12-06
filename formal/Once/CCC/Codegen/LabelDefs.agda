@@ -86,6 +86,7 @@ ctrl-clab : FlatCtrl → Maybe ℕ
 ctrl-clab (c-label m)               = just (idx m)
 ctrl-clab (c-jmp _)                 = nothing
 ctrl-clab (c-branch-tag-zero _)     = nothing
+ctrl-clab (c-branch-reg _ _ _)      = nothing
 ctrl-clab (c-entry (e-thunk m) _)   = just (idx m)
 ctrl-clab (c-entry (e-fn _) _)      = nothing
 ctrl-clab (c-ret _)                 = nothing

@@ -28,8 +28,9 @@ open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong)
 
 -- Import X86 syntax
+open import Data.Bool using (true; false)
 open import Once.CCC.Target.X86-64.Syntax
-  using (Operand; base; base+disp; rip+label; rip+sym; reg; mem; imm; mov; lea; add; sub; sbb; cmp; push; pop; call; call-l; call-sym; ret; jmp; je; label; jbe-fwd; local-1; jbe-fwd2; local-2; Program; slot-size; slots)
+  using (Operand; base; base+disp; rip+label; rip+sym; reg; mem; imm; mov; lea; add; sub; sbb; cmp; push; pop; call; call-l; call-sym; ret; jmp; je; jne; test; label; jbe-fwd; local-1; jbe-fwd2; local-2; Program; slot-size; slots)
 open import Once.Target.X86-64.PhysReg using (Reg; rax; rdi; rsp; r15; rbp; rbx; r12; r11; r13; r14)
 
 -- Import AbstractInstr from SMCore
@@ -257,6 +258,9 @@ compile-abstract (instr-ctrl (c-ret b))            = add (reg rsp) (imm (slots b
 -- flag-less target (RISC-V) this is a single compare-and-branch.
 compile-abstract (instr-ctrl (c-branch-tag-zero n)) =
   cmp (mem (base+disp rdi 0)) (imm 0) ∷ je (once n) ∷ []
+-- ★ D629: a register's word tested (a tag 0 is the word 0; a heap pointer is not)
+compile-abstract (instr-ctrl (c-branch-reg r true n))  = test (reg (reg-for r)) (reg (reg-for r)) ∷ je (once n) ∷ []
+compile-abstract (instr-ctrl (c-branch-reg r false n)) = test (reg (reg-for r)) (reg (reg-for r)) ∷ jne (once n) ∷ []
 
 ------------------------------------------------------------------------
 -- Trace compilation: compile a whole trace to x86

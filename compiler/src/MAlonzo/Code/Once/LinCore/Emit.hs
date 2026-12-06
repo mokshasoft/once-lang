@@ -71,7 +71,7 @@ du_fileOf_18 v0 v1 v2 v3 v4 v5 v6
          (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))
       (coe v5) (coe v6)
       (coe
-         MAlonzo.Code.Once.CCC.Codegen.ImageExterns.d_image'45'externs_52
+         MAlonzo.Code.Once.CCC.Codegen.ImageExterns.d_image'45'externs_54
          (coe
             MAlonzo.Code.Once.LinCore.ExprImage.du_imageAt_10 (coe v3)
             (coe
@@ -216,7 +216,7 @@ d_fileOf'7512'_170 v0 v1 v2 v3 v4 v5 v6 v7
          (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))
       (coe v6) (coe v7)
       (coe
-         MAlonzo.Code.Once.CCC.Codegen.ImageExterns.d_image'45'externs_52
+         MAlonzo.Code.Once.CCC.Codegen.ImageExterns.d_image'45'externs_54
          (coe
             MAlonzo.Code.Once.LinCore.ExprImage.du_imageAt_10 (coe v3)
             (coe
@@ -348,7 +348,7 @@ d_fileOf'7515'_296 v0 v1 v2 v3 v4 v5 v6 v7
          (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))
       (coe v6) (coe v7)
       (coe
-         MAlonzo.Code.Once.CCC.Codegen.ImageExterns.d_image'45'externs_52
+         MAlonzo.Code.Once.CCC.Codegen.ImageExterns.d_image'45'externs_54
          (coe
             MAlonzo.Code.Once.LinCore.ExprImage.d_imageAtV_126 (coe v3)
             (coe v4)
