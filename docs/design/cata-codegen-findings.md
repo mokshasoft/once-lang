@@ -242,8 +242,21 @@ So `out` costs nothing in D621. Chunks need a decision on borrowed tails, one of
   interior pointer to a slot then identifies its chunk by masking. That fixes K to these sizes and
   wastes alignment space in a bump allocator.
 
-This is not measured. It is the main way `para`/`out` feeds back into the representation choice:
-it favours D621, or chunked with aligned chunks.
+**D422 settles this for fat views (checked 2026-12-06).** Borrows are a second context, not a type:
+"a borrow cannot escape into a result, a closure's environment or a ν's seed". A borrowed tail
+therefore never lives in a heap cell, only in registers or a frame slot for the duration of a
+`lend`. So:
+- The fat view `(chunk, s)` changes only the calling convention of lent list arguments (one more
+  register on x86_64), never the heap layout.
+- At K = 1 the index is the constant 0 and is elided: still one codegen generic in K.
+- Aligned chunks are not needed, and K stays free.
+- `para`'s case that uses both the substructure and the result is a `lend`, so it is covered by
+  the same rule.
+
+So `out`/`para` does **not** by itself favour D621. What remains is cost, not representation:
+merge loses per-element relinking (a value store into recycled output chunks instead, at most one
+partial chunk extra per list), and insertion into a full chunk splits it (extra code and proof
+cases). That is unmeasured: the hand-coded sorts on both layouts decide it (§10).
 
 What the sorts add to the representation question: bubble on chunks is array swaps within a chunk
 (good); insertion on chunks shifts elements inside a chunk (a memmove of at most K words); merge on
@@ -336,8 +349,8 @@ definition:
 - **The affine fold and destination passing** as standard schemas.
 - **Fusion as a separate later pass.**
 - **`out`/`para` as a recognised fold** (no new syntax): the sorts need it whatever the codegen.
-  If option 2 is chosen, also decide how a borrowed tail inside a chunk is represented: fat views,
-  or aligned chunks with K = 14 or 30 (§6.1).
+  If option 2 is chosen, a borrowed tail inside a chunk is a fat view `(chunk, s)` in registers
+  only, since D422's borrows never reach the heap (§6.1).
 
 Option 2 contains option 1 as K = 1, so it does not close a door. The proof is written once over
 slices.
@@ -348,7 +361,8 @@ slices.
 * SIMD over full chunks (needs an x86-64-v3 target: an ABI and target question).
 * Hand code for the sorts (insertion and bubble in the shape-loop style; merge and heap with `out`
   as a pointer read), D621 and chunked.
-* Borrowed tails in chunks: fat views against aligned chunks (§6.1).
+* Borrowed tails in chunks: settled as fat views by D422's second-class borrows (§6.1); the cost of
+  the extra register is unmeasured.
 * Where Once's sorts copy (the n^2.8).
 * The same rows on riscv64 / x86_32.
 
