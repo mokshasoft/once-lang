@@ -27897,3 +27897,25 @@ was confirmed to run by sabotage: with the tagged loop in its place, a program t
 at n = 0. Its results are right at n = 0, 1, 3 and 1000. No proof covers the lowering yet (`Certified` only
 type-checks `VLower`, R5): `VLowBlocks` and the emitter proofs follow in T3. Next toward the hand loop's 5:
 batch free/splice, then the chain's memory operand.
+
+**D632 (2026-12-06; the user: "lets attempt a then"): a cata arm is proved as a loop invariant over a
+list segment, not instruction by instruction through the emitter stack. Spike `Spikes/SepFlat/`.** The
+user asked why proving a cata takes ~15k lines when its correctness is simple. The lines are the
+stack's, not the cata's: every instruction is proved in every layer (image → VCode → flat → allocator →
+arch), and most of each proof says that nothing else changed. The spike tests the other shape:
+(1) `Machine`: registers and heap are one map over decidable locations, so a register write leaves every
+heap word as it was by computation (`refl`), and a list segment `LSeg` stated over the heap's view is kept
+definitionally. Each instruction has one `ok` lemma (`exec i s ≡ just` the explicit state), which puts
+its fault paths out of the way once. The chain free `freec` (the batch free: a consumed list, linked at
+word 0, freed whole) is proved once for every list arm (`walk-ok`). Its fuel is the blocks so far,
+bounded by `distinct-bound`. 278 lines of code.
+(2) `SumLoop`: the owned list sum's hand loop (`bench/cata/hand/list-common.s` `sumL`: the add's operand
+in memory, the previous cell kept, the link loaded, the test, the back edge; the list spliced at the end)
+proved in 90 lines of code with no postulates: the sum in the register, every block of the list freed,
+every other block as it was.
+Lessons for the migration: the step lemmas take their code and state explicitly (record eta-unification
+does not invert `exec`); the cons cell is `[link, head]` (word 0 the link, so the allocator's free list,
+which links at word 0, already holds a consumed list as a chain: the splice is the hand's `SPLICE2`, and
+the allocator is unchanged). Next: the codegen to the hand loop on x86-64 (the link-first cell, `freec`
+through VCode, flat and the alloc expansion, the memory operand), then the other archs, then the arm's
+proof over the real flat machine in this shape.

@@ -11,6 +11,7 @@ Each spike directory names its plan:
 | directory | plan | what it shapes |
 |---|---|---|
 | (`LinCore/`, migrated 2026-11-12 to `formal/Once/LinCore/`) | 0.146 (memory by a linear core) | the linear core Once compiles through: its terms, its alloc/free events over D402's two heaps, `NoLeak` and the space claim, then the pass from `Once.IR` |
+| `SepFlat/` | 0.159 (register codegen: the list-sum arm, D632) | a cata arm's proof as a loop invariant over a list segment: one location map (a register write keeps the heap by computation), one `ok` lemma per instruction, the chain free (the batch free) proved once; the owned list sum's hand loop (5 instructions a cell, the list spliced whole) proved in 90 lines |
 
 Check with `Spikes/check.sh [module.agda ...]` (each module in its own Agda process, under
 `formal/scripts/agda-safe.sh`'s memory cap).
