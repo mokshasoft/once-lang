@@ -27731,3 +27731,19 @@ and only lemmas about the cursor operations, never "a node is a cell"; (3) the w
 calling convention is asked of the layout (1 word now), not hard-coded. What chunks would still add: a second
 layout instance, a split operation for in-place growth, and a refinement of the core's one-cell-per-μ-node
 event model (D422) to slots in a chunk.
+
+**D623 (2026-12-06, the user; the details proposed, for review): a fold's algebra is called directly; inlining is
+a size/speed choice, not the rule.** The user: inlining every algebra into its loop "should maybe not be the
+default", there must be a compiler switch trading speed against code size (embedded targets), "but if there is a
+call it should be direct". Applies D424 (a closure's type names its code: applying it is a direct call to its
+label's body, the environment laid out flat, a sum's tag only where lambdas meet), D522 (a direct call wherever
+possible), D064 (definitions are morphisms called directly) and D482 (the precedent: a call by default for size,
+`--inline-alloc` for speed). *Proposed:* (1) the shape loops of D620 call the algebra's label with the layer and
+the recursive result in registers, by a convention that leaves the loop's registers alone (the algebra a leaf, or
+the loop state in callee-saved registers); never an indirect call, never a closure cell. (2) An algebra (or any
+body) used at one site is inlined in every mode: no call, no second copy, smaller and faster at once. (3) For a
+body used at several sites the switch decides: call (size) or inline (speed); the default follows D482's
+precedent unless measurement says otherwise. (4) A closure value (a code word) remains only where D424's
+defunctionalisation cannot name the code: a chain of closures of unbounded depth becomes data (a μ) and a loop.
+Today's compiler inlines the program's own definitions at every use (`h-poly-inline`, found in D522), which the
+switch would also govern.
