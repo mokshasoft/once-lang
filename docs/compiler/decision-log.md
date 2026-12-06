@@ -27875,3 +27875,25 @@ changed: `ExprBuild.exprTable` recomputes the rest three times per source (`3^n`
 (5) An import renaming in `RegSigop` (`_==_` to `_==ˢ_`), against the house rule, replaced by the qualified
 name. The suite (three modes) at its baseline. The emitter's proof modules that instantiate `VEmit.Emit`
 (`EmitBuf`, `EmitInto`, `EmitAddr`, `EmitNz`, `EmitLit`, `VCheckSound`, `VPlaced`) take the new parameter in T3.
+
+**D631 (2026-12-06; the user: "Ok, lets do it!" — D621's null nil, for this cata first): a `1 + G` μ is
+null-nil in the register lowering.** `VLower.muLay` picks a μ type's cell layout: a layer `Kone ⊕f G` (the
+payload-free constructor first: a list, a counter, a tree) is `lay-null`: that constructor is the null node, the
+word of the tag 0 (`nullTag`), with no cell, and the other is a cell of G's words only, with no tag word
+(`cellW lay-null w = 1 ⊔ (w ∸ 1)`). Any other layer keeps the tagged cell (`lay-cell`); `G + 1` is not mirrored yet. The
+touchpoints follow the layout:
+(1) `lIn` (`muIn`): branch on the tag: null, or allocate and store the payload; a join block over the node.
+(2) `lOutμ` (frees), `eout`/`eoutq` (do not) (`muOut`): branch on the node: nil gives every layer word the tag 0, a
+cons gives the tag `consTag` and loads the cell; a join block over the layer's names. They move from `lowP`'s
+straight-line code into CPS (`primC`, `branchJ`).
+(3) `xchg` (`xchgL`) at null-nil: the old layer out (its cell freed), the new node built. The old one exchanged
+its cell in place.
+(4) The list copy (`copyL`) at null-nil: a forward loop, each new cell linked from the one before at the payload's
+last word; null copies to null.
+(5) The sum fold reads a 2-word cell (`consHead = 0`, `consLink = 1`) and tests the node itself: the head block is
+one branch, and the nil block frees nothing. The list-sum loop is 15 → 14 instructions per element (the tag load is gone).
+Also: `pre` is B8 (the rest's result an argument). The suite (three modes) is at its baseline. The copy loop
+was confirmed to run by sabotage: with the tagged loop in its place, a program that copies a list crashes
+at n = 0. Its results are right at n = 0, 1, 3 and 1000. No proof covers the lowering yet (`Certified` only
+type-checks `VLower`, R5): `VLowBlocks` and the emitter proofs follow in T3. Next toward the hand loop's 5:
+batch free/splice, then the chain's memory operand.

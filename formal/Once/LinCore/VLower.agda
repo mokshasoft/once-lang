@@ -23,7 +23,7 @@
 
 open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _⊔_; _≡ᵇ_)
 open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Bool using (Bool; if_then_else_)
+open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.Bool.ListAction using (any)
 open import Data.List.Membership.Propositional using (_∈_; mapWith∈)
 open import Data.List using (List; []; _∷_; _++_; length; replicate)
@@ -98,6 +98,16 @@ setAt []       n       a = []
 setAt (x ∷ xs) zero    a = a ∷ xs
 setAt (x ∷ xs) (suc n) a = x ∷ setAt xs n a
 
+-- `n` blocks reserved
+reserveN : ℕ → St → List ℕ × St
+reserveN zero    σ = [] , σ
+reserveN (suc n) σ = rsv (reserve σ)
+  where
+    rsvR : ℕ → List ℕ × St → List ℕ × St
+    rsvR l (ls , σ′) = l ∷ ls , σ′
+    rsv : ℕ × St → List ℕ × St
+    rsv (l , σ′) = rsvR l (reserveN n σ′)
+
 fill : ℕ → VBlock ℕ → St → St
 fill l b σ = record σ { blks = setAt (St.blks σ) l b }
 
@@ -138,7 +148,11 @@ renP g       ns = code
 -- code prefixed
 pre : List (VIns ℕ) → VCode ℕ × St → VCode ℕ × St
 pre []       r = r
-pre (i ∷ is) r = let q = pre is r in i ⨾ proj₁ q , proj₂ q
+pre (i ∷ is) r = consV i (pre is r)
+  where
+    -- (the rest's result an argument, computed once: B8)
+    consV : VIns ℕ → VCode ℕ × St → VCode ℕ × St
+    consV i (c , σ) = i ⨾ c , σ
 
 -- a block's words loaded into names, from offset `o`; names stored into a block
 ldN : ℕ → ℕ → Nm → List (VIns ℕ)
@@ -160,6 +174,34 @@ lastN (n ∷ [])     = n
 lastN (n ∷ m ∷ ns) = lastN (m ∷ ns)
 
 open Univ using (nus; cts)
+
+------------------------------------------------------------------------
+-- ★ D621: A μ TYPE'S CELL LAYOUT. A layer `1 + G` (the payload-free constructor first: a list, a
+-- counter, a tree): that constructor is the NULL node — the word of the tag 0, no cell (`c-branch-reg`
+-- tests it as `brt` tests a tag); the other a cell of G's words alone, no tag word. Any other layer: a
+-- cell of the layer's words, its tag first. (`G + 1` keeps the tagged cell for now.)
+------------------------------------------------------------------------
+
+data MuLay : Set where
+  lay-cell lay-null : MuLay
+
+muLay : LF → MuLay
+muLay (Kone ⊕f G) = lay-null
+{-# CATCHALL #-}
+muLay F           = lay-cell
+
+-- a cell's words, for a layer of `w` words (its tag first): all of them, or the payload's alone
+cellW : MuLay → ℕ → ℕ
+cellW lay-cell w = 1 ⊔ w
+cellW lay-null w = 1 ⊔ (w ∸ 1)
+
+-- the null node's word: the tag 0
+nullTag : ℕ
+nullTag = 0
+
+-- a layer's tag at its non-nil side (`1 + G`: `inr`)
+consTag : ℕ
+consTag = 1
 
 module Lowering (U : Univ)
                 (ncty : ∀ {F S} → (F , S) ∈ nus U → cty (F , S) ∈ cts U) where
@@ -286,6 +328,113 @@ module Lowering (U : Univ)
         σ₉ = fill L5  (vblock [] (proj₁ kk)) σ₈
     in vmov c e ⨾ vld g c 0 ⨾ brt g L4 [] Lr [] , σ₉
 
+  ----------------------------------------------------------------------
+  -- ★ D621: a node built, its layer read, exchanged, a list copied, at its layout
+  ----------------------------------------------------------------------
+
+  freeIf : Bool → ℕ → ℕ → List (VIns ℕ)
+  freeIf true  p n = vfree p n ∷ []
+  freeIf false p n = []
+
+  -- a branch on `t`'s word (the tag 0 or null: `z`'s code, else `nz`'s), each side given the join
+  -- block's label and ending in a jump to it; the join block over `w` fresh names, `k` on them
+  -- (each step's result a function's argument, computed once: B8)
+  branchJ : ℕ → ℕ → (ℕ → St → VCode ℕ × St) → (ℕ → St → VCode ℕ × St) → (Nm → St → VCode ℕ × St) → St → VCode ℕ × St
+  branchJ t w z nz k σ = bj₁ (reserve σ)
+    where
+      bj₅ : ℕ → ℕ → ℕ → Nm → VCode ℕ × St → VCode ℕ × St
+      bj₅ L0 L1 J js (c , σ₅) = brt t L0 [] L1 [] , fill J (vblock js c) σ₅
+      bj₄ : ℕ → ℕ → ℕ → Nm → VCode ℕ × St → VCode ℕ × St
+      bj₄ L0 L1 J js (c , σ₄) = bj₅ L0 L1 J js (k js (fill L1 (vblock [] c) σ₄))
+      bj₃ : ℕ → ℕ → ℕ → Nm → VCode ℕ × St → VCode ℕ × St
+      bj₃ L0 L1 J js (c , σ₃) = bj₄ L0 L1 J js (nz J (fill L0 (vblock [] c) σ₃))
+      bj₂ : ℕ → ℕ → ℕ → Nm × St → VCode ℕ × St
+      bj₂ L0 L1 J (js , σ₂) = bj₃ L0 L1 J js (z J σ₂)
+      bjJ : ℕ → ℕ → ℕ × St → VCode ℕ × St
+      bjJ L0 L1 (J , σ₁) = bj₂ L0 L1 J (freshN w σ₁)
+      bjL1 : ℕ → ℕ × St → VCode ℕ × St
+      bjL1 L0 (L1 , σ₁) = bjJ L0 L1 (reserve σ₁)
+      bj₁ : ℕ × St → VCode ℕ × St
+      bj₁ (L0 , σ₁) = bjL1 L0 (reserve σ₁)
+
+  -- a node from its layer's names `ns` (a layer of `w` words, its tag first)
+  muIn : MuLay → ℕ → Nm → (Nm → St → VCode ℕ × St) → St → VCode ℕ × St
+  muIn lay-cell w ns k σ = cellIn (freshN 1 σ)
+    where
+      cellIn : Nm × St → VCode ℕ × St
+      cellIn (r , σ′) = pre (valloc (hd r) (cellW lay-cell w) ∷ stN (hd r) 0 ns) (k r σ′)
+  -- (null-nil: the tag 0 the null node, else a cell of the payload)
+  muIn lay-null w ns k σ = branchJ (hd ns) 1 (λ J σ₁ → nilNode J (freshN 1 σ₁)) (λ J σ₁ → consNode J (freshN 1 σ₁)) k σ
+    where
+      nilNode : ℕ → Nm × St → VCode ℕ × St
+      nilNode J (r , σ′) = vtag (hd r) nullTag ⨾ jmp J r , σ′
+      consNode : ℕ → Nm × St → VCode ℕ × St
+      consNode J (r , σ′) =
+        seqI (valloc (hd r) (cellW lay-null w) ∷ stN (hd r) 0 (Data.List.take (w ∸ 1) (Data.List.drop 1 ns))) (jmp J r) , σ′
+
+  -- a node `p`'s layer read (`fr`: its cell freed)
+  muOut : MuLay → ℕ → Bool → ℕ → (Nm → St → VCode ℕ × St) → St → VCode ℕ × St
+  muOut lay-cell w fr p k σ = cellOut (freshN w σ)
+    where
+      cellOut : Nm × St → VCode ℕ × St
+      cellOut (r , σ′) = pre (ldN p 0 r ++ freeIf fr p (cellW lay-cell w)) (k r σ′)
+  -- (null-nil: null the nil layer, its tag and every payload word the tag 0; else the cons tag and the
+  -- cell's words)
+  muOut lay-null w fr p k σ = branchJ p w (λ J σ₁ → nilOut J (freshN w σ₁)) (λ J σ₁ → consOut J (freshN w σ₁)) k σ
+    where
+      nilOut : ℕ → Nm × St → VCode ℕ × St
+      nilOut J (r , σ′) = seqI (Data.List.map (λ n → vtag n nullTag) r) (jmp J r) , σ′
+      consOut : ℕ → Nm × St → VCode ℕ × St
+      consOut J (r , σ′) =
+        seqI (vtag (hd r) consTag ∷ ldN p 0 (Data.List.drop 1 r) ++ freeIf fr p (cellW lay-null w)) (jmp J r) , σ′
+
+  -- ★ D505's exchange: the node `p`'s old layer out, the new layer `l` in (a cell in place; null-nil:
+  -- the old cell freed, the new node built)
+  xchgL : MuLay → ℕ → Nm → Nm → (Nm → Nm → St → VCode ℕ × St) → St → VCode ℕ × St
+  xchgL lay-cell w p l k σ = cellX (freshN w σ)
+    where
+      cellX : Nm × St → VCode ℕ × St
+      cellX (r , σ′) = pre (ldN (hd p) 0 r ++ stN (hd p) 0 l) (k p r σ′)
+  xchgL lay-null w p l k σ = muOut lay-null w true (hd p) (λ old σ₁ → muIn lay-null w l (λ p′ σ₂ → k p′ old σ₂) σ₁) σ
+
+  -- a list's copy (`lcopy`: a list's or a counter's layer, its link the payload's last word)
+  copyL : MuLay → ℕ → ℕ → (Nm → St → VCode ℕ × St) → St → VCode ℕ × St
+  copyL lay-cell e w k σ = copyV e w k σ
+  -- (null-nil: forward, each new cell linked from the one before; null copies to null)
+  copyL lay-null e w k σ = copyN (freshN (fixedN + (wG + wG)) σ)
+    where
+      wG = w ∸ 1
+      -- the loop's own names (r₀ c f pv s f′ pv′ s′ c′ f″ x), then two payloads' (xs ys)
+      fixedN : ℕ
+      fixedN = 11
+      -- the blocks: Lnull Lfirst L Lstep Lend X
+      blocksN : ℕ
+      blocksN = 6
+      -- the link: the payload's last word
+      linkAt : ℕ
+      linkAt = wG ∸ 1
+      cw = cellW lay-null w
+
+      copyK : ℕ → ℕ → ℕ → ℕ → VCode ℕ × St → VCode ℕ × St
+      copyK Lnull Lfirst X x (c , σ₇) = brt e Lnull [] Lfirst [] , fill X (vblock (x ∷ []) c) σ₇
+
+      copyB : Nm → List ℕ × St → VCode ℕ × St
+      copyB ns (ls , σ₁) =
+        let r₀ = nth ns 0 ; c = nth ns 1 ; f = nth ns 2 ; pv = nth ns 3 ; s = nth ns 4
+            f′ = nth ns 5 ; pv′ = nth ns 6 ; s′ = nth ns 7 ; c′ = nth ns 8 ; f″ = nth ns 9 ; x = nth ns 10
+            xs = Data.List.take wG (Data.List.drop fixedN ns) ; ys = Data.List.take wG (Data.List.drop (fixedN + wG) ns)
+            Lnull = nth ls 0 ; Lfirst = nth ls 1 ; L = nth ls 2 ; Lstep = nth ls 3 ; Lend = nth ls 4 ; X = nth ls 5
+            σ₂ = fill Lnull (vblock [] (vtag r₀ nullTag ⨾ jmp X (r₀ ∷ []))) σ₁
+            σ₃ = fill Lfirst (vblock [] (seqI (ldN e 0 xs ++ valloc c cw ∷ stN c 0 xs) (jmp L (c ∷ c ∷ lastN xs ∷ [])))) σ₂
+            σ₄ = fill L (vblock (f ∷ pv ∷ s ∷ []) (brt s Lend (f ∷ []) Lstep (f ∷ pv ∷ s ∷ []))) σ₃
+            σ₅ = fill Lstep (vblock (f′ ∷ pv′ ∷ s′ ∷ [])
+                   (seqI (ldN s′ 0 ys ++ valloc c′ cw ∷ stN c′ 0 ys ++ vst pv′ linkAt c′ ∷ []) (jmp L (f′ ∷ c′ ∷ lastN ys ∷ [])))) σ₄
+            σ₆ = fill Lend (vblock (f″ ∷ []) (jmp X (f″ ∷ []))) σ₅
+        in copyK Lnull Lfirst X x (k (x ∷ []) σ₆)
+
+      copyN : Nm × St → VCode ℕ × St
+      copyN (ns , σ₀) = copyB ns (reserveN blocksN σ₀)
+
   -- an `All`'s head and tail
   hdA : ∀ {x : LTy} {xs} → All (λ _ → Nm) (x ∷ xs) → Nm
   hdA (n ∷ _) = n
@@ -305,10 +454,19 @@ module Lowering (U : Univ)
 
   -- ★ a prim at its argument's names `a`, `kk` what follows on its result's: a renaming, or its code
   -- (D611: top level, so a proof names it)
+  -- (D621: a node's construction and its layer's read branch at a null-nil layout: `muIn`, `muOut`)
+  primC : ∀ {Γ} (ds : Defs Γ) {A B} (g : LTm Γ A B) → PrimIn ds g → Nm → (Nm → St → VCode ℕ × St) → St → VCode ℕ × St
+  primC ds (lIn {F = F}) ev a kk σ   = muIn (muLay F) (wsz (LF∙ F (μt F))) a kk σ
+  primC ds (lOutμ {F = F}) ev a kk σ = muOut (muLay F) (wsz (LF∙ F (μt F))) true (hd a) kk σ
+  {-# CATCHALL #-}
+  primC ds g ev a kk σ = primL (lowP ds g ev a (St.fresh σ)) kk σ
+    where
+      primL : List (VIns ℕ) × Nm × ℕ → (Nm → St → VCode ℕ × St) → St → VCode ℕ × St
+      primL (is , r , f) kk σ = pre is (kk r (record σ { fresh = f }))
+
   primK : ∀ {Γ} (ds : Defs Γ) {A B} (g : LTm Γ A B) → PrimIn ds g → Nm → (Nm → St → VCode ℕ × St) → St → Ren → VCode ℕ × St
   primK ds g ev a kk σ (ren r) = kk r σ
-  primK ds g ev a kk σ code    =
-    let r = lowP ds g ev a (St.fresh σ) in pre (proj₁ r) (kk (proj₁ (proj₂ r)) (record σ { fresh = proj₂ (proj₂ r) }))
+  primK ds g ev a kk σ code    = primC ds g ev a kk σ
 
   -- ★ a loop round's end: the dispatch on its sum (`inl`: the exit block `x`, `inr`: the head `h`), the
   -- payload's names its arguments (D611: top level, so a proof names it)
@@ -353,15 +511,14 @@ module Lowering (U : Univ)
   lowI nm (prim ds g) ev k σ = primK ds g ev (hdA (Nms.opdN nm)) (λ r → k (Nms.envN nm ∥ₙ (r ∷ tlA (Nms.opdN nm)))) σ (renP g (hdA (Nms.opdN nm)))
   -- a node's layer read: its words loaded
   lowI nm (eout {F = F}) ev k σ =
-    let v = Nms.envN nm ; r = freshN (wsz (LF∙ F (μt F))) σ
-    in pre (ldN (hd (hdA v)) 0 (proj₁ r)) (k ((proj₁ r ∷ v) ∥ₙ Nms.opdN nm) (proj₂ r))
+    muOut (muLay F) (wsz (LF∙ F (μt F))) false (hd (hdA (Nms.envN nm))) (λ r → k ((r ∷ Nms.envN nm) ∥ₙ Nms.opdN nm)) σ
   lowI nm (eoutq {F = F}) ev k σ =
-    let v = Nms.envN nm ; r = freshN (wsz (LF∙ F (μt F))) σ
-    in pre (ldN (hd (hdA v)) 0 (proj₁ r)) (k ((proj₁ r ∷ v) ∥ₙ Nms.opdN nm) (proj₂ r))
+    muOut (muLay F) (wsz (LF∙ F (μt F))) false (hd (hdA (Nms.envN nm))) (λ r → k ((r ∷ Nms.envN nm) ∥ₙ Nms.opdN nm)) σ
   -- ★ D505: the exchange: the node's old words loaded, the new layer's stored; the old words the layer
-  lowI nm (xchg {L = L} e) ev k σ =
-    let o = Nms.opdN nm ; p = hdA o ; l = hdA (tlA o) ; r = freshN (wsz L) σ
-    in pre (ldN (hd p) 0 (proj₁ r) ++ stN (hd p) 0 l) (k (Nms.envN nm ∥ₙ (p ∷ proj₁ r ∷ tlA (tlA o))) (proj₂ r))
+  -- (D621: at a null-nil layout the old layer out, its cell freed, the new layer's node built)
+  lowI nm (xchg {F = F} {L = L} e) ev k σ =
+    xchgL (muLay F) (wsz L) (hdA (Nms.opdN nm)) (hdA (tlA (Nms.opdN nm)))
+          (λ p′ old σ′ → k (Nms.envN nm ∥ₙ (p′ ∷ old ∷ tlA (tlA (Nms.opdN nm)))) σ′) σ
   -- calls: by name (the top view's words, then the argument's), through a cell's code word
   lowI nm (call {bsig nothing A B} κ) κ∈ k σ =
     callK (vcall (nameOf (idx κ∈)) (topO nm)) (wsz B) (λ rs → k (withTop nm rs)) σ
@@ -374,7 +531,7 @@ module Lowering (U : Univ)
   lowI nm ncopy ev k σ = callK (vcallc (hd (topE nm)) 2 (topE nm)) 1 (λ rs → k (withTop nm rs)) σ
   lowI nm cfree ev k σ = pre (vcallc (hd (topO nm)) 3 (topO nm) [] ∷ []) (k (withTop nm []) σ)
   lowI nm nfree ev k σ = pre (vcallc (hd (topO nm)) 3 (topO nm) [] ∷ []) (k (withTop nm []) σ)
-  lowI nm (lcopy {F = F} l) ev k σ = copyV (hd (topE nm)) (wsz (LF∙ F (μt F))) (λ rs → k (withTop nm rs)) σ
+  lowI nm (lcopy {F = F} l) ev k σ = copyL (muLay F) (hd (topE nm)) (wsz (LF∙ F (μt F))) (λ rs → k (withTop nm rs)) σ
   -- ★ the loop: a head block over the whole shape's fresh names, the round, the dispatch on its
   -- sum (`inl`: the exit block, over the shape after; `inr`: the head again)
   lowI nm (loop {E} {Es} {A} {B} {S} c) ev k σ =
@@ -451,31 +608,27 @@ module Lowering (U : Univ)
   -- (`CoreOpt.sumFold?`) as a FORWARD loop: the accumulator from 0, each cell read, freed, its head
   -- added; at nil the constant added. Its parameters the environment's words (unread), then the list.
   -- Block 0 the head (accumulator, cell), 1 the nil (accumulator), 2 the cons (accumulator, head, next).
-  -- a sum's cell (D381): its tag word first, then the taken side's words (an `Int` list's cons side:
-  -- the head, then the tail's pointer, `payAt 0`, `payAt 1`)
-  tagAt : ℕ
-  tagAt = 0
-
-  payAt : ℕ → ℕ
-  payAt i = suc i
+  -- an `Int` list's cons cell (D621, null-nil): its head, then its link
+  consHead consLink : ℕ
+  consHead = 0
+  consLink = 1
 
   sumFoldFun : ℕ → ℕ → ℕ → ℤ × Sig × Bool → VFun ℕ
   sumFoldFun j wE wC (c , s , hFirst) =
-    -- D630: the head only tests the cell's tag (fewer names live: the four fit x86-64's registers);
-    -- the cons block reads and frees its cell, adds, and tests the next cell itself (the loop rotated:
-    -- its back edge is the branch); the nil block frees its cell
+    -- D630: the head only tests the node (D621: null is nil, no tag word); the cons block reads and
+    -- frees its cell, adds, and tests the next node itself (the loop rotated: its back edge is the branch)
     let x = wE ; z = wE + 1
-        a₀ = wE + 2 ; cl₀ = wE + 3 ; t₀ = wE + 4
-        a₁ = wE + 5 ; cl₁ = wE + 6 ; h₁ = wE + 7 ; n₁ = wE + 8 ; r₁ = wE + 9 ; t₁ = wE + 10
-        a₂ = wE + 11 ; cl₂ = wE + 12 ; k₂ = wE + 13 ; r₂ = wE + 14
-        head = vblock (a₀ ∷ cl₀ ∷ []) (vld t₀ cl₀ tagAt ⨾ brt t₀ nilL (a₀ ∷ cl₀ ∷ []) consL (a₀ ∷ cl₀ ∷ []))
+        a₀ = wE + 2 ; cl₀ = wE + 3
+        a₁ = wE + 4 ; cl₁ = wE + 5 ; h₁ = wE + 6 ; n₁ = wE + 7 ; r₁ = wE + 8
+        a₂ = wE + 9 ; k₂ = wE + 10 ; r₂ = wE + 11
+        head = vblock (a₀ ∷ cl₀ ∷ []) (brt cl₀ nilL (a₀ ∷ []) consL (a₀ ∷ cl₀ ∷ []))
         cons = vblock (a₁ ∷ cl₁ ∷ [])
-                 (vld h₁ cl₁ (payAt 0) ⨾ vld n₁ cl₁ (payAt 1) ⨾ vfree cl₁ wC ⨾ vop s (args h₁ a₁) (r₁ ∷ [])
-                  ⨾ vld t₁ n₁ tagAt ⨾ brt t₁ nilL (r₁ ∷ n₁ ∷ []) consL (r₁ ∷ n₁ ∷ []))
-        nil  = vblock (a₂ ∷ cl₂ ∷ []) (vfree cl₂ wC ⨾ nilEnd c a₂ k₂ r₂)
+                 (vld h₁ cl₁ consHead ⨾ vld n₁ cl₁ consLink ⨾ vfree cl₁ wC ⨾ vop s (args h₁ a₁) (r₁ ∷ [])
+                  ⨾ brt n₁ nilL (r₁ ∷ []) consL (r₁ ∷ n₁ ∷ []))
+        nil  = vblock (a₂ ∷ []) (nilEnd c a₂ k₂ r₂)
     in mkFun (e-fn (nameOf j)) (Data.List.upTo wE ++ x ∷ [])
              -- (D627: the cons block next to the head, the loop's side falling through; the nil last)
-             (vlit {b = int} z (+_ zero) ⨾ jmp headL (z ∷ x ∷ []) , st (wE + 15) (head ∷ cons ∷ nil ∷ []))
+             (vlit {b = int} z (+_ zero) ⨾ jmp headL (z ∷ x ∷ []) , st (wE + 12) (head ∷ cons ∷ nil ∷ []))
     where
       -- the blocks' labels, in their order
       headL consL nilL : ℕ
@@ -495,7 +648,7 @@ module Lowering (U : Univ)
   blockFun j (kfold ds F {E = E} alg) ev = foldOr (sumFold? F alg)
     where
       foldOr : Maybe (ℤ × Sig × Bool) → VFun ℕ
-      foldOr (just r) = sumFoldFun j (wsz E) (1 ⊔ wsz (LF∙ F (μt F))) r
+      foldOr (just r) = sumFoldFun j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) r
       foldOr nothing  = lowBlock j (kfold ds F alg) ev
   {-# CATCHALL #-}
   blockFun j κ ev = lowBlock j κ ev
