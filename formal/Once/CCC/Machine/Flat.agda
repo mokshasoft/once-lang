@@ -591,11 +591,18 @@ module FlatMachine {FS : FrameSemantics} where
   {-# CATCHALL #-}
   block-base? n _ al = false
 
+  present : ∀ {X : Set} → Maybe X → Bool
+  present (just _) = true
+  present nothing  = false
+
   free-ok : AbstractInstr → LocState FS → AllocState {FS} → Bool
   free-ok (instr-free-heap n) loc al = block-base? n (readReg (regs loc) Input1) al
   -- (D633: a chain's ends; its walk faults off a pointer)
   free-ok (instr-free-chain n) loc al =
     block-base? n (readReg (regs loc) Output) al ∧ block-base? n (readReg (regs loc) Input1) al
+  -- (D639: a register SigOp's operand words are there: a word in memory it reads as the load it fuses
+  -- would, which faults on an absent word)
+  free-ok (instr-reg-op (r-sigop si as d)) loc al = present (opndWords loc as)
   {-# CATCHALL #-}
   free-ok _ _ _ = true
 

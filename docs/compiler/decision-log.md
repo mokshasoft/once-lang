@@ -28034,3 +28034,21 @@ What remains open:
   and has no case for `vfreec`, a register SigOp or a fused load. Per D632 this arm is to be proved as a
   loop invariant (SepFlat), not by growing EmitSim per instruction. The emit chain still needs the new
   parameters threaded through, and the generic cases for the new VIns.
+
+**D639 (2026-12-06, unattended under keep-going, for review): a register SigOp's operand words must
+be present: the flat machine's addressing gate faults the step otherwise, as a load does.**
+D635 let an absent operand word decode to nothing, which gives the sentinel answer. The AllocExpand
+simulation (`Rel`, up to a pointer renaming) cannot follow that. A freed cell is empty on the primitive
+side but holds the free list's link word on the expanded side, so the two decodes could differ. The fused
+SigOp stands for `vld; vop`, and the `vld` faults on an absent word. So the fusion must keep that fault,
+and this is not a weakening.
+- It is put in the gate (`Flat.free-ok`, the addressing gate beside the free's block check), not in
+  `exec-abstract`. So `exec-reg-op` still writes the registers alone, and its consumers are unchanged.
+- Each proof over the step already handles a failed gate as `flat-fault`.
+- With it, `AllocExpandSim.step-rsigop` is proved:
+  - `dec-rv`: a renamed word list decodes alike;
+  - `rsv-rv`/`rsv-fix`: the answer reads the decoded value alone and is a literal;
+  - `words-rel`: the expanded side's operand words are the renamed ones, through `l-regs`, `l-stack`
+    and `l-heap`.
+- `step-branch-reg` too. AllocExpandDispatch now lacks only the chain free's case: its 5-instruction
+  splice against `chainFree`, the list-segment proof.

@@ -23,8 +23,17 @@ open import Data.Nat using (ℕ; zero; suc; _+_; _<_)
 import Data.Nat.Properties
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Relation.Nullary using (¬_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Once.Memory.HeapAddress using (HeapLocation; heap-loc; mkHeapRef; module HeapLocation)
+open import Once.Spec.Type using (Type; Base; ∅ₖ; b-var; b-Unit; b-Void; b-Int; b-Float; b-*; b-+)
+open import Once.Res using (stopped; returns)
+open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo; effect; EffectShape; Pure; Emits; Halts; Answers; semM)
+open import Once.Type using (fits-in-reg?; fits-int; fits-float)
+open import Once.CCC.FrameSemantics using (fs-numerics; fs-ffi)
+open import Once.Semantics.Machine using (module Value)
+open Value using (⟦_⟧)
+open import Data.Bool using (true; false)
+import Data.Empty
 open import Once.CCC.Machine.Locations using (ValueLocation; AtStack; AtDynamic)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
@@ -551,7 +560,7 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
   step-jmp {fs} {gs} R l pe f =
     subst (λ m → Rel C P Sz (do-jump (find-label P l) fs) (do-jump m gs)) (sym (fl-exp C 0 P l 0 pe)) (jump-rel R (find-label P l))
 
-  open FlatMachine {FS} using (tag-test; flat-read-tag; flat-read-at; do-branch-test; do-branch; do-branch-at; flat-fault)
+  open FlatMachine {FS} using (polar; tag-test; flat-read-tag; flat-read-at; do-branch-test; do-branch; do-branch-at; flat-fault)
 
   -- the renaming keeps a value's tag test
   tag-rv : ∀ (ρ′ : ℕ → ℕ) mv → tag-test (Data.Maybe.map (rv ρ′) mv) ≡ tag-test mv
@@ -606,6 +615,23 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
           br true  = subst (λ m → Rel C P Sz (do-jump (find-label P l) fs) (do-jump m gs)) (sym (fl-exp C 0 P l 0 pe)) (jump-rel R (find-label P l))
           br false = core-gen R (moves-next R _ _ (next-pc R (instr-ctrl (c-branch-tag-zero l)) f refl) refl refl refl refl refl refl refl refl)
                        (r-loc R) (r-clo R) (λ q _ → refl)
+
+  -- D629: a register's test, the tag branch's shape (the register's word the renamed one, its test the same)
+  step-branch-reg : ∀ {fs gs} (R : Rel C P Sz fs gs) r z l → ImgL l → fetch P (fpc fs) ≡ just (instr-ctrl (c-branch-reg r z l))
+                  → LocState.faulted (floc (flat-exec-instr (instr-ctrl (c-branch-reg r z l)) P fs)) ≡ false
+                  → Rel C P Sz (flat-exec-instr (instr-ctrl (c-branch-reg r z l)) P fs) (flat-exec-instr (instr-ctrl (c-branch-reg r z l)) E gs)
+  step-branch-reg {fs} {gs} R r z l pe f nf =
+    subst (λ m → Rel C P Sz (do-branch-test (polar z (tag-test (just (readReg (LocState.regs (floc fs)) r)))) l P fs) (do-branch-test (polar z m) l E gs))
+          (sym (trans (cong (λ v → tag-test (just v)) (L.LRel.l-regs (r-loc R) r)) (tag-rv (ρ R) (just (readReg (LocState.regs (floc fs)) r)))))
+          (go (polar z (tag-test (just (readReg (LocState.regs (floc fs)) r)))) nf)
+    where
+      br : ∀ b′ → Rel C P Sz (do-branch b′ l P fs) (do-branch b′ l E gs)
+      br true  = subst (λ m → Rel C P Sz (do-jump (find-label P l) fs) (do-jump m gs)) (sym (fl-exp C 0 P l 0 pe)) (jump-rel R (find-label P l))
+      br false = core-gen R (moves-next R _ _ (next-pc R (instr-ctrl (c-branch-reg r z l)) f refl) refl refl refl refl refl refl refl refl)
+                   (r-loc R) (r-clo R) (λ q _ → refl)
+      go : ∀ mb → LocState.faulted (floc (do-branch-test mb l P fs)) ≡ false → Rel C P Sz (do-branch-test mb l P fs) (do-branch-test mb l E gs)
+      go nothing  ()
+      go (just b) _ = br b
 
   ------------------------------------------------------------------------
   -- Entries, calls and returns
@@ -819,11 +845,141 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
       go (SV-Code _) _ = flt
 
   ------------------------------------------------------------------------
+  -- ★ D635/D639: a register SigOp. Its operand words are the renamed ones (it passed its gate: each is
+  -- there), a renamed word decodes alike, and its answer is a literal.
+  ------------------------------------------------------------------------
+
+  open FlatMachine {FS} using (straight-go; straight-pass; present; flat-step-straight)
+
+  private
+    MapR : (ℕ → ℕ) → ∀ {X : Set} → Maybe (X × List (StoredValue FS)) → Maybe (X × List (StoredValue FS))
+    MapR ρ′ = Data.Maybe.map (λ p → proj₁ p , map (rv ρ′) (proj₂ p))
+
+    dec2-rv : ∀ ρ′ {A B : Type} (a : ⟦ A ⟧) (m : Maybe (⟦ B ⟧ × List (StoredValue FS)))
+            → decPair2 {FS} {A} {B} a (MapR ρ′ m) ≡ MapR ρ′ (decPair2 {FS} {A} {B} a m)
+    dec2-rv ρ′ a (just _) = refl
+    dec2-rv ρ′ a nothing  = refl
+
+    dec-rv : ∀ ρ′ {A} (b : Base ∅ₖ A) ws → decodeWs {FS} b (map (rv ρ′) ws) ≡ MapR ρ′ (decodeWs b ws)
+    decp-rv : ∀ ρ′ {A B} (bl : Base ∅ₖ A) (br : Base ∅ₖ B) (m : Maybe (⟦ A ⟧ × List (StoredValue FS)))
+            → decPair (decodeWs br) (MapR ρ′ m) ≡ MapR ρ′ (decPair (decodeWs br) m)
+    dec-rv ρ′ (b-var _) ws = refl
+    dec-rv ρ′ b-Unit    ws = refl
+    dec-rv ρ′ b-Void    ws = refl
+    dec-rv ρ′ b-Int     [] = refl
+    dec-rv ρ′ b-Int     (SV-Lit fits-int _ ∷ ws)   = refl
+    dec-rv ρ′ b-Int     (SV-Lit fits-float _ ∷ ws) = refl
+    dec-rv ρ′ b-Int     (SV-Ptr _ ∷ ws)  = refl
+    dec-rv ρ′ b-Int     (SV-Tag _ ∷ ws)  = refl
+    dec-rv ρ′ b-Int     (SV-Code _ ∷ ws) = refl
+    dec-rv ρ′ b-Float   [] = refl
+    dec-rv ρ′ b-Float   (SV-Lit fits-float _ ∷ ws) = refl
+    dec-rv ρ′ b-Float   (SV-Lit fits-int _ ∷ ws)   = refl
+    dec-rv ρ′ b-Float   (SV-Ptr _ ∷ ws)  = refl
+    dec-rv ρ′ b-Float   (SV-Tag _ ∷ ws)  = refl
+    dec-rv ρ′ b-Float   (SV-Code _ ∷ ws) = refl
+    dec-rv ρ′ (b-* bl br) ws = trans (cong (decPair (decodeWs br)) (dec-rv ρ′ bl ws)) (decp-rv ρ′ bl br (decodeWs bl ws))
+    dec-rv ρ′ (b-+ _ _) ws = refl
+    decp-rv ρ′ bl br (just (a , ws)) = trans (cong (decPair2 a) (dec-rv ρ′ br ws)) (dec2-rv ρ′ a (decodeWs br ws))
+    decp-rv ρ′ bl br nothing         = refl
+
+    -- the answer reads the decoded value alone
+    rsv-rv : ∀ ρ′ {A B} (si : SigOpInfo A B) e mf (m : Maybe (⟦ A ⟧ × List (StoredValue FS)))
+           → rSigopVal si e mf (MapR ρ′ m) ≡ rSigopVal si e mf m
+    rsv-rv ρ′ si Pure      (just f) (just _) = refl
+    rsv-rv ρ′ si Pure      (just f) nothing  = refl
+    rsv-rv ρ′ si Pure      nothing  m        = rsv-n m
+      where rsv-n : ∀ (m : Maybe (_ × List (StoredValue FS))) → rSigopVal si Pure nothing (MapR ρ′ m) ≡ rSigopVal si Pure nothing m
+            rsv-n (just _) = refl
+            rsv-n nothing  = refl
+    rsv-rv ρ′ si (Emits _) mf m = refl
+    rsv-rv ρ′ si (Halts _) mf m = refl
+    rsv-rv ρ′ si Answers   mf m = refl
+
+    -- …a literal, which the renaming keeps
+    rsv-fix : ∀ ρ′ {A B} (si : SigOpInfo A B) e mf (m : Maybe (⟦ A ⟧ × List (StoredValue FS)))
+            → rv ρ′ (rSigopVal si e mf m) ≡ rSigopVal si e mf m
+    rsv-fix ρ′ si Pure      (just f) (just (a , _)) = res (semM (fs-ffi FS) si (fs-numerics FS) a)
+      where res : ∀ r → rv ρ′ (rSigopRes {FS} f r) ≡ rSigopRes f r
+            res (returns _) = refl
+            res stopped     = refl
+    rsv-fix ρ′ si Pure      (just f) nothing  = refl
+    rsv-fix ρ′ si Pure      nothing  m        = rsv-n m
+      where rsv-n : ∀ (m : Maybe (_ × List (StoredValue FS))) → rv ρ′ (rSigopVal si Pure nothing m) ≡ rSigopVal si Pure nothing m
+            rsv-n (just _) = refl
+            rsv-n nothing  = refl
+    rsv-fix ρ′ si (Emits _) mf m = refl
+    rsv-fix ρ′ si (Halts _) mf m = refl
+    rsv-fix ρ′ si Answers   mf m = refl
+
+    consW-just : ∀ {mw : Maybe (StoredValue FS)} {mws ws} → consW mw mws ≡ just ws
+               → Σ (StoredValue FS) λ w → Σ (List (StoredValue FS)) λ ws′ → (mw ≡ just w) × (mws ≡ just ws′) × (ws ≡ w ∷ ws′)
+    consW-just {just w} {just ws′} refl = w , ws′ , refl , refl , refl
+    consW-just {just w} {nothing}  ()
+    consW-just {nothing}           ()
+
+  module _ {fs gs} (R : Rel C P Sz fs gs) where
+    private
+      LRr = r-loc R
+      ρr  = ρ R
+
+    -- an operand's word, the renamed one
+    word-rel : ∀ o {w} → opndWord (floc fs) o ≡ just w → opndWord (floc gs) o ≡ just (rv ρr w)
+    word-rel (ro-reg r)  refl = cong just (L.LRel.l-regs LRr r)
+    word-rel (ro-at r k) {w} e = trans (cong (atWord (floc gs) k) (L.LRel.l-regs LRr r)) (at (readReg (LocState.regs (floc fs)) r) e)
+      where
+        at : ∀ v → atWord (floc fs) k v ≡ just w → atWord (floc gs) k (rv ρr v) ≡ just (rv ρr w)
+        at (SV-Ptr (AtStack f j)) e′ = trans (L.LRel.l-stack LRr f (k + j)) (cong (Data.Maybe.map (rv ρr)) e′)
+        at (SV-Ptr (AtDynamic (heap-loc hr o))) e′ =
+          L.LRel.l-heap LRr (heap-loc hr (k + o)) w (L.LRel.l-live LRr (heap-loc hr (k + o)) w e′) e′
+        at (SV-Tag _)  ()
+        at (SV-Lit _ _) ()
+        at (SV-Code _) ()
+
+    words-rel : ∀ os {ws} → opndWords (floc fs) os ≡ just ws → opndWords (floc gs) os ≡ just (map (rv ρr) ws)
+    words-rel []       refl = refl
+    words-rel (o ∷ os) e =
+      let (w , ws′ , ew , ews , eq) = consW-just {opndWord (floc fs) o} {opndWords (floc fs) os} e
+      in subst (λ z → opndWords (floc gs) (o ∷ os) ≡ just (map (rv ρr) z)) (sym eq)
+               (cong₂ consW (word-rel o ew) (words-rel os ews))
+
+  step-rsigop : ∀ {fs gs} (R : Rel C P Sz fs gs) {A B} (si : SigOpInfo A B) as d → fetch P (fpc fs) ≡ just (instr-reg-op (r-sigop si as d))
+              → LocState.faulted (floc (flat-exec-instr (instr-reg-op (r-sigop si as d)) P fs)) ≡ false
+              → Rel C P Sz (flat-exec-instr (instr-reg-op (r-sigop si as d)) P fs) (flat-exec-instr (instr-reg-op (r-sigop si as d)) E gs)
+  step-rsigop {fs} {gs} R {A} {B} si as d f nf = go (opndWords (floc fs) as) refl
+    where
+      i = instr-reg-op (r-sigop si as d)
+      b = SigOpInfo.baseA si
+      vF : Maybe (List (StoredValue FS)) → StoredValue FS
+      vF m = rSigopVal si (effect si) (fits-in-reg? B) (decodeM b m)
+      t≢f : true ≡ false → Data.Empty.⊥
+      t≢f ()
+      go : ∀ m → opndWords (floc fs) as ≡ m → Rel C P Sz (flat-step-straight i fs) (flat-step-straight i gs)
+      go nothing  e = Data.Empty.⊥-elim (t≢f (subst (λ z → LocState.faulted (floc (FlatMachine.straight-at {FS} (present z) i fs)) ≡ false) e nf))
+      go (just ws) e =
+        Relation.Binary.PropositionalEquality.subst₂ (Rel C P Sz) (sym (straight-pass i fs (cong present e))) (sym (straight-pass i gs (cong present eG)))
+          (core-straight R _ _ LR (λ q _ → refl) (next-pc R i f refl))
+        where
+          eG = words-rel R as e
+          -- the expanded side's answer: the primitive's, renamed
+          vG : vF (just (map (rv (ρ R)) ws)) ≡ rv (ρ R) (vF (just ws))
+          vG = trans (cong (rSigopVal si (effect si) (fits-in-reg? B)) (dec-rv (ρ R) b ws))
+                     (trans (rsv-rv (ρ R) si (effect si) (fits-in-reg? B) (decodeWs b ws))
+                            (sym (rsv-fix (ρ R) si (effect si) (fits-in-reg? B) (decodeWs b ws))))
+          LR : L.LRel (ρ R) (Live (falloc fs)) (r-inj R) (exec-reg-op (r-sigop si as d) (floc fs)) (exec-reg-op (r-sigop si as d) (floc gs))
+          LR = subst (λ u → L.LRel (ρ R) (Live (falloc fs)) (r-inj R) (exec-reg-op (r-sigop si as d) (floc fs))
+                                (record (floc gs) { regs = writeReg (LocState.regs (floc gs)) d u }))
+                     (sym (trans (cong vF eG) vG))
+                     (subst (λ u → L.LRel (ρ R) (Live (falloc fs)) (r-inj R)
+                                     (record (floc fs) { regs = writeReg (LocState.regs (floc fs)) d (vF u) })
+                                     (record (floc gs) { regs = writeReg (LocState.regs (floc gs)) d (rv (ρ R) (vF (just ws))) }))
+                            (sym e) (L.lrel-reg (ρ R) (Live (falloc fs)) (r-inj R) d (vF (just ws)) (r-loc R)))
+
+  ------------------------------------------------------------------------
   -- ★ A SigOp: its effects alike, its answer in a frame
   ------------------------------------------------------------------------
 
   open import Once.CCC.Codegen.AllocExpandSigop {FS} using (module Sig; module Heap)
-  open import Once.SigOp.Info using (SigOpInfo)
 
   step-sigop : ∀ {fs gs} (R : Rel C P Sz fs gs) {A B} (si : SigOpInfo A B) → fetch P (fpc fs) ≡ just (instr-sigop si)
              → LocState.faulted (floc (flat-exec-instr (instr-sigop si) P fs)) ≡ false
