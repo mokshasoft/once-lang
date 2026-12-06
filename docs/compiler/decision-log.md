@@ -27719,3 +27719,15 @@ cell, the cell's free is delayed until its payload is used (linearity: it is dea
 reuse leaves the payload where it is. Words are copied only when a payload must move to a different cell
 unchanged (a growing layer, a borrowed input's copy); no size threshold for boxing. Part of the single compiler
 change of D620.
+
+**D622 (2026-12-06, the user): one element per cell (K = 1) only; no chunked lists now.** Decided after the
+D620 findings (`docs/design/cata-codegen-findings.md` §6.1, §9). Reasons: the smaller proof (no split, partial
+chunk or in-chunk index cases), and relinking makes `out`/`para`-based sorts (merge, insertion) C's shape.
+Gives up chunking's 1.5–3.5x on traversal rows for now. *Proposed, for the user's review:* keep chunks a later
+addition, not a rewrite: (1) shape loops are emitted and proved against a layout record of cursor operations
+(empty?, head, advance, store-to-destination, advance-destination, free), as the arch record does for targets,
+with K = 1 its only instance; (2) the loop schemas' invariants use a list-segment predicate the layout supplies,
+and only lemmas about the cursor operations, never "a node is a cell"; (3) the width of a lent list in the
+calling convention is asked of the layout (1 word now), not hard-coded. What chunks would still add: a second
+layout instance, a split operation for in-place growth, and a refinement of the core's one-cell-per-μ-node
+event model (D422) to slots in a chunk.
