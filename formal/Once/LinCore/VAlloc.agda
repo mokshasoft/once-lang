@@ -214,7 +214,8 @@ blkG LI P l (b ∷ bs) = blkStep LI P l b (Walk.walk LI P (VBlock.body b)) (blkG
     blkStep : (ℕ → List ℕ) → (ℕ → List ℕ) → ℕ → VBlock ℕ → List ℕ × Edges → Edges × Edges × List ℕ
             → Edges × Edges × List ℕ
     blkStep LI P l b (_ , ew) (cs , ms , ns) =
-      pairs (VBlock.params b) (LI l) ++ ew ++ cs
+      -- (D627: the parameters pairwise too, so a jump's parallel move has distinct targets)
+      pairs (VBlock.params b) (LI l) ++ pairs (VBlock.params b) (VBlock.params b) ++ ew ++ cs
       , movesC P (VBlock.body b) ++ ms
       , unionN (VBlock.params b) (unionN (namesC (VBlock.body b)) ns)
 

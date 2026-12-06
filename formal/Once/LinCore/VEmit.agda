@@ -19,9 +19,10 @@
 {-# OPTIONS --guardedness #-}
 
 open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _⊔_; _≡ᵇ_; _<ᵇ_)
-open import Data.Bool using (Bool; if_then_else_; _∧_)
+open import Data.Bool using (Bool; true; false; if_then_else_; _∧_)
 open import Data.List using (List; []; _∷_; _++_; length)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
+open import Data.Maybe using (Maybe; just; nothing)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.CCC.Label using (LabelId; mkLabelId; EntryId; e-fn; e-thunk)
@@ -62,6 +63,62 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) where
   kind ST.b-Float   = k-reg
   kind (ST.b-* _ _) = k-mem
   kind (ST.b-+ _ _) = k-mem
+
+  ----------------------------------------------------------------------
+  -- ★ D627: a jump's parallel move, location to location (no buffer round trip)
+  ----------------------------------------------------------------------
+
+  -- a location: register `Gp i`, or frame slot `j`
+  data Loc : Set where
+    lr ls : ℕ → Loc
+
+  eqLoc : Loc → Loc → Bool
+  eqLoc (lr i) (lr j) = i ≡ᵇ j
+  eqLoc (ls i) (ls j) = i ≡ᵇ j
+  eqLoc (lr i) (ls j) = false
+  eqLoc (ls i) (lr j) = false
+
+  -- the cycle breaker: the buffer's first slot (never a name's: they lie past the buffer)
+  tmpL : Loc
+  tmpL = ls 0
+
+  pairStep : Loc → Loc → List (Loc × Loc) → List (Loc × Loc)
+  pairStep s d r = if eqLoc s d then r else (s , d) ∷ r
+
+  -- one move (a slot to a slot through `Output`)
+  moveL : Loc × Loc → AbstractTrace
+  moveL (lr i , lr j) = instr-load (s-reg (Gp i)) (Gp j) ∷ []
+  moveL (lr i , ls j) = instr-store (Gp i) (p-slot j) ∷ []
+  moveL (ls i , lr j) = instr-load (s-word (p-slot i)) (Gp j) ∷ []
+  moveL (ls i , ls j) = load-from-slot i ∷ store-at-slot j ∷ []
+
+  -- is location `d` still to be read by a pending move
+  readBy : Loc → List (Loc × Loc) → Bool
+  readBy d []             = false
+  readBy d ((s , _) ∷ ms) = eqLoc s d Data.Bool.∨ readBy d ms
+
+  -- a pending move whose target no pending move reads (`pre` the ones passed), with the rest
+  pick : List (Loc × Loc) → List (Loc × Loc) → List (Loc × Loc) → Maybe ((Loc × Loc) × List (Loc × Loc))
+  pick all pre []       = nothing
+  pick all pre (m ∷ ms) = if readBy (proj₂ m) all then pick all (m ∷ pre) ms else just (m , pre ++ ms)
+
+  -- a source `d` now read from the cycle breaker
+  redirect : Loc → Loc × Loc → Loc × Loc
+  redirect d (s , t) = (if eqLoc s d then tmpL else s) , t
+
+  -- the moves in an order that reads each source before it is overwritten: a free move first; when
+  -- every pending move is on a cycle, its first target saved to the breaker and read from there
+  -- (the targets distinct: a block's parameters conflict pairwise, `VAlloc.blkG`); fuel two per move
+  pmGo : ℕ → List (Loc × Loc) → AbstractTrace
+  pmStep : ℕ → List (Loc × Loc) → Maybe ((Loc × Loc) × List (Loc × Loc)) → AbstractTrace
+  pmGo zero    ms = []
+  pmGo (suc n) ms = pmStep n ms (pick ms [] ms)
+  pmStep n ms              (just (m , rest)) = moveL m ++ pmGo n rest
+  pmStep n []              nothing = []
+  pmStep n ((s , d) ∷ ms)  nothing = moveL (d , tmpL) ++ pmGo n ((s , d) ∷ Data.List.map (redirect d) ms)
+
+  pmoves : List (Loc × Loc) → AbstractTrace
+  pmoves ms = pmGo (suc (length ms + length ms)) ms
 
   ----------------------------------------------------------------------
   -- the frame: the buffer's size, then the save slot, then the names
@@ -165,16 +222,26 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) where
     fromBuf j []       = []
     fromBuf j (n ∷ ns) = fromSlot j n ++ fromBuf (suc j) ns
 
-    -- the argument/parameter pairs whose locations differ
-    differ : List ℕ → List ℕ → List ℕ × List ℕ
-    differ (a ∷ as) (p ∷ ps) = let r = differ as ps in if locN a ≡ᵇ locN p then r else (a ∷ proj₁ r , p ∷ proj₂ r)
-    differ []       ps       = [] , []
-    differ (a ∷ as) []       = [] , []
+    -- ★ D627: a name's location
+    locOf : ℕ → Loc
+    locOf n = if inReg n then lr (col n) else ls (sl n)
 
-    -- a jump: its arguments onto the target's parameters, through the buffer
-    jumpTo : (ℕ → List ℕ) → ℕ → List ℕ → AbstractTrace
-    -- (only the pairs whose slots differ: a coalesced move costs nothing)
-    jumpTo ps l as = let d = differ as (ps l) in toBuf 0 (proj₁ d) ++ fromBuf 0 (proj₂ d) ++ instr-ctrl (c-jmp (lab l)) ∷ []
+    -- the argument/parameter pairs whose locations differ (a coalesced move costs nothing)
+    pairsL : List ℕ → List ℕ → List (Loc × Loc)
+    pairsL (a ∷ as) (p ∷ ps) = pairStep (locOf a) (locOf p) (pairsL as ps)
+    pairsL []       ps       = []
+    pairsL (a ∷ as) []       = []
+
+    -- a jump's moves: its arguments onto the target's parameters, location to location
+    movesTo : (ℕ → List ℕ) → ℕ → List ℕ → AbstractTrace
+    movesTo ps l as = pmoves (pairsL as (ps l))
+
+    -- a jump to block `l`, none when `l` is the next block `nx` (the code falls into it)
+    goto : ℕ → ℕ → AbstractTrace
+    goto nx l = if l ≡ᵇ nx then [] else instr-ctrl (c-jmp (lab l)) ∷ []
+
+    jumpTo : (ℕ → List ℕ) → ℕ → ℕ → List ℕ → AbstractTrace
+    jumpTo ps nx l as = movesTo ps l as ++ goto nx l
 
     -- the sigop's code (`VCode.Step.opRun`)
     argC : Kind → List ℕ → AbstractTrace
@@ -228,18 +295,29 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) where
     retOut j (n ∷ ns) = (if inReg n then instr-store (gp n) (p-at Input1 j) ∷ [] else load-from-slot (sl n) ∷ store-at j ∷ [])
                         ++ retOut (suc j) ns
 
-    -- ★ a code; `ps` the blocks' parameters, `m` the next stub label (past the blocks')
-    codeC : (ℕ → List ℕ) → ℕ → VCode ℕ → AbstractTrace × ℕ
-    codeC ps m (i ⨾ c) = let r = codeC ps m c in insC i ++ proj₁ r , proj₂ r
-    codeC ps m (jmp l as) = jumpTo ps l as , m
-    codeC ps m (brt t l₀ a₀ l₁ a₁) =
-      -- (the branch reads the word at `Input1`: a register's through the buffer's first slot)
-      (if inReg t then instr-store (gp t) (p-slot 0) ∷ lea-slot 0 ∷ [] else lea-slot (sl t) ∷ [])
-      ++ mov-to-input ∷ instr-ctrl (c-branch-tag-zero (lab m))
-      ∷ jumpTo ps l₁ a₁ ++ instr-ctrl (c-label (lab m)) ∷ jumpTo ps l₀ a₀ , suc m
+    -- (the branch reads the word at `Input1`: a register's through the buffer's first slot)
+    testC : ℕ → AbstractTrace
+    testC t = (if inReg t then instr-store (gp t) (p-slot 0) ∷ lea-slot 0 ∷ [] else lea-slot (sl t) ∷ []) ++ mov-to-input ∷ []
+
+    -- ★ D627: a branch, its two sides' moves given: with none on the zero side, straight to its block;
+    -- else through a stub (`m`) holding them
+    brtC : ℕ → ℕ → ℕ → ℕ → ℕ → AbstractTrace → AbstractTrace → AbstractTrace × ℕ
+    brtC nx m t l₀ l₁ [] mv₁ = testC t ++ instr-ctrl (c-branch-tag-zero (lab l₀)) ∷ mv₁ ++ goto nx l₁ , m
+    brtC nx m t l₀ l₁ (i ∷ is) mv₁ =
+      testC t ++ instr-ctrl (c-branch-tag-zero (lab m)) ∷ mv₁ ++ instr-ctrl (c-jmp (lab l₁))
+      ∷ instr-ctrl (c-label (lab m)) ∷ i ∷ is ++ goto nx l₀ , suc m
+
+    consT : AbstractTrace → AbstractTrace × ℕ → AbstractTrace × ℕ
+    consT t (r , m) = t ++ r , m
+
+    -- ★ a code; `ps` the blocks' parameters, `nx` the block laid out next, `m` the next stub label (past the blocks')
+    codeC : (ℕ → List ℕ) → ℕ → ℕ → VCode ℕ → AbstractTrace × ℕ
+    codeC ps nx m (i ⨾ c) = consT (insC i) (codeC ps nx m c)
+    codeC ps nx m (jmp l as) = jumpTo ps nx l as , m
+    codeC ps nx m (brt t l₀ a₀ l₁ a₁) = brtC nx m t l₀ l₁ (movesTo ps l₀ a₀) (movesTo ps l₁ a₁)
     -- the results through the saved area, then the return
-    codeC ps m (ret xs) = restore-input B ∷ retOut 0 xs ++ instr-ctrl (c-ret fb) ∷ [] , m
-    codeC ps m leave = instr-ctrl c-leave ∷ [] , m
+    codeC ps nx m (ret xs) = restore-input B ∷ retOut 0 xs ++ instr-ctrl (c-ret fb) ∷ [] , m
+    codeC ps nx m leave = instr-ctrl c-leave ∷ [] , m
 
     -- the parameters of block `l`
     paramsAt : List (VBlock ℕ) → ℕ → List ℕ
@@ -250,15 +328,20 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) where
     -- the blocks from label `l` on, each under its label (`m` the next stub label)
     blocksC : (ℕ → List ℕ) → ℕ → ℕ → List (VBlock ℕ) → AbstractTrace
     blocksC ps l m []        = []
-    blocksC ps l m (b ∷ bs′) = let r = codeC ps m (VBlock.body b) in instr-ctrl (c-label (lab l)) ∷ proj₁ r ++ blocksC ps (suc l) (proj₂ r) bs′
-
-    -- ★ a function's body: its entry code, then each block under its label
-    bodyC : VFun ℕ → AbstractTrace
-    bodyC f = proj₁ e ++ blocksC ps 0 (proj₂ e) bs
+    blocksC ps l m (b ∷ bs′) = blockStep ps l bs′ (codeC ps (suc l) m (VBlock.body b))
       where
-        bs = VFun.blocks f
-        ps = paramsAt bs
-        e  = codeC ps (length bs) (VFun.entry f)
+        blockStep : (ℕ → List ℕ) → ℕ → List (VBlock ℕ) → AbstractTrace × ℕ → AbstractTrace
+        blockStep ps l bs′ (r , m′) = instr-ctrl (c-label (lab l)) ∷ r ++ blocksC ps (suc l) m′ bs′
+
+    -- ★ a function's body: its entry code (block 0 next), then each block under its label
+    bodyC : VFun ℕ → AbstractTrace
+    bodyC f = bodyB (VFun.blocks f) (paramsAt (VFun.blocks f)) (VFun.entry f)
+      where
+        bodyE : (ℕ → List ℕ) → List (VBlock ℕ) → AbstractTrace × ℕ → AbstractTrace
+        bodyE ps bs (e , m) = e ++ blocksC ps 0 m bs
+
+        bodyB : List (VBlock ℕ) → (ℕ → List ℕ) → VCode ℕ → AbstractTrace
+        bodyB bs ps c = bodyE ps bs (codeC ps 0 (length bs) c)
 
     -- the parameters copied in from the area (`Input1`)
     paramsIn : ℕ → List ℕ → AbstractTrace

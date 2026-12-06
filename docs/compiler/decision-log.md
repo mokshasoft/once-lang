@@ -27800,3 +27800,21 @@ nor rdx (the division's scratch, D530). In the loop the accumulator, the head an
 registers; `next` still spills (five names live: D621's null nil removes the tag). The remaining differences
 from the hand loop, in order: jump arguments through the buffer, the branch's tag through memory, jump chains
 (VEmit), the add as a call (a flat arith instruction, proposed), and D621's layout last (the user).
+
+**D627 (2026-12-06, the user chose "change VEmit now, the proofs after"): a jump is a parallel move, location
+to location; a jump to the next block is none; a branch with no moves on its zero side goes straight to its
+block.** Plan 0.159 T1 d, from the list-sum loop beside `bench/cata/hand`. `VEmit.jumpTo` moved every argument
+through the buffer (stored, then loaded), and a branch was `je stub; …; jmp l₁; stub: jmp l₀`. Now a jump's
+argument/parameter pairs at different locations (`Loc`: `Gp i` or a slot) are sequenced (`pmoves`): a move whose
+target no pending move reads first; when every pending move is on a cycle, one target is saved to the buffer's
+first slot (no name's location) and read from there. The targets are distinct because a block's parameters now
+conflict pairwise (`VAlloc.blkG`, as a function's already did). `codeC` takes the block laid out next and leaves
+out a jump to it; `brtC` branches straight to the zero side's block when that side has no moves, else through a
+stub holding them. The sum-fold schema lays out the cons block after the head, so the loop falls through, with
+the nil last. `codeC` and `blocksC` take their sub-results as arguments (B8). The loop: 31 → 25 instructions per
+element. The suite (`--vcode`, with and without `--inline-alloc`) is at its baseline (95; the same three
+long-list aborts); seL4 passes. NOT YET PROVED: the emitter's proofs in `Certified` (`EmitJump`, `EmitAssemble`,
+`EmitStepSim`, `EmitImage`) are over the old jump and are redone in T3 (the user: the tree may be red for a
+while). Left in the loop, in order: the add as a call (15 instructions: the buffer, the call, and the block's
+own spill of its left operand), the branch's tag through memory (4), the free's save of Output (2,
+`AllocExpand.free-code`), `next` spilled (2, D621).

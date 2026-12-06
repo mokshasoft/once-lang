@@ -458,11 +458,12 @@ module Lowering (U : Univ)
         a₁ = wE + 7 ; k₁ = wE + 8 ; r₁ = wE + 9
         a₂ = wE + 10 ; h₂ = wE + 11 ; n₂ = wE + 12 ; r₂ = wE + 13
         head = vblock (a₀ ∷ cl ∷ [])
-                 (vld t cl 0 ⨾ vld h₀ cl 1 ⨾ vld n₀ cl 2 ⨾ vfree cl wC ⨾ brt t 1 (a₀ ∷ []) 2 (a₀ ∷ h₀ ∷ n₀ ∷ []))
+                 (vld t cl 0 ⨾ vld h₀ cl 1 ⨾ vld n₀ cl 2 ⨾ vfree cl wC ⨾ brt t 2 (a₀ ∷ []) 1 (a₀ ∷ h₀ ∷ n₀ ∷ []))
         nil  = vblock (a₁ ∷ []) (nilEnd c a₁ k₁ r₁)
         cons = vblock (a₂ ∷ h₂ ∷ n₂ ∷ []) (vop s (args h₂ a₂) (r₂ ∷ []) ⨾ jmp 0 (r₂ ∷ n₂ ∷ []))
     in mkFun (e-fn (nameOf j)) (Data.List.upTo wE ++ x ∷ [])
-             (vlit {b = int} z (+_ zero) ⨾ jmp 0 (z ∷ x ∷ []) , st (wE + 14) (head ∷ nil ∷ cons ∷ []))
+             -- (D627: the cons block next to the head, the loop's side falling through; the nil last)
+             (vlit {b = int} z (+_ zero) ⨾ jmp 0 (z ∷ x ∷ []) , st (wE + 14) (head ∷ cons ∷ nil ∷ []))
     where
       args : ℕ → ℕ → Nm
       args h a = if hFirst then h ∷ a ∷ [] else a ∷ h ∷ []
