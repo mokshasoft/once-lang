@@ -98,29 +98,38 @@ module Walk (LI : ℕ → List ℕ) (P : ℕ → List ℕ) where
   jlive : ℕ → List ℕ → List ℕ
   jlive l as = unionN as (minusN (LI l) (P l))
 
-  walk : VCode ℕ → List ℕ × Edges
-  walk (i ⨾ c) =
-    let r = walk c ; out = proj₁ r
-    in unionN (useI i) (minusN out (defI i)) , pairs (defI i) (minusN out (copyOf i)) ++ pairs (defI i) (defI i) ++ proj₂ r
-  walk (jmp l as)          = jlive l as , []
-  walk (brt t l₀ a₀ l₁ a₁) = unionN (t ∷ []) (unionN (jlive l₀ a₀) (jlive l₁ a₁)) , []
-  walk (ret xs)            = xs , []
-  walk leave               = [] , []
-
   -- ★ D537: the names live across a call (live after it, not its results). The register file is
   -- global and a callee writes it (D534 (3)), so these stay out of registers
-  cross : VCode ℕ → List ℕ
-  cross (i ⨾ c) = unionN (atCall i (proj₁ (walk c))) (cross c)
+  atCall : VIns ℕ → List ℕ → List ℕ
+  atCall (vcall f as rs)    out = minusN out rs
+  atCall (vcallc x w as rs) out = minusN out rs
+  {-# CATCHALL #-}
+  atCall j                  out = []
+
+  -- (one backward pass: the live-in names, the conflicts, the names live across a call. The rest's
+  -- result is a function's ARGUMENT, so it is computed once: an Agda `let` is substituted, and
+  -- MAlonzo then evaluates the walk of the rest at each use, exponential in the code's length)
+  walkI : VIns ℕ → List ℕ × Edges × List ℕ → List ℕ × Edges × List ℕ
+  walkI i (out , es , cr) =
+    unionN (useI i) (minusN out (defI i))
+    , pairs (defI i) (minusN out (copyOf i)) ++ pairs (defI i) (defI i) ++ es
+    , unionN (atCall i out) cr
+
+  walk3 : VCode ℕ → List ℕ × Edges × List ℕ
+  walk3 (i ⨾ c)             = walkI i (walk3 c)
+  walk3 (jmp l as)          = jlive l as , [] , []
+  walk3 (brt t l₀ a₀ l₁ a₁) = unionN (t ∷ []) (unionN (jlive l₀ a₀) (jlive l₁ a₁)) , [] , []
+  walk3 (ret xs)            = xs , [] , []
+  walk3 leave               = [] , [] , []
+
+  walk : VCode ℕ → List ℕ × Edges
+  walk c = liveOf (walk3 c)
     where
-      atCall : VIns ℕ → List ℕ → List ℕ
-      atCall (vcall f as rs)    out = minusN out rs
-      atCall (vcallc x w as rs) out = minusN out rs
-      {-# CATCHALL #-}
-      atCall j                  out = []
-  cross (jmp l as)          = []
-  cross (brt t l₀ a₀ l₁ a₁) = []
-  cross (ret xs)            = []
-  cross leave               = []
+      liveOf : List ℕ × Edges × List ℕ → List ℕ × Edges
+      liveOf (lv , es , _) = lv , es
+
+  cross : VCode ℕ → List ℕ
+  cross c = proj₂ (proj₂ (walk3 c))
 
 -- a block by index
 blockAt : List (VBlock ℕ) → ℕ → Maybe (VBlock ℕ)
@@ -140,7 +149,23 @@ paramsOf bs l = maybe′ VBlock.params [] (blockAt bs l)
 -- reach the loops' nesting)
 liveIns : List (VBlock ℕ) → ℕ → List (List ℕ) → List (List ℕ)
 liveIns bs zero    lis = lis
-liveIns bs (suc n) lis = liveIns bs n (map (λ b → proj₁ (Walk.walk (lookupL lis) (paramsOf bs) (VBlock.body b))) bs)
+liveIns bs (suc n) lis = nextOr bs n lis (map (λ b → proj₁ (Walk.walk (lookupL lis) (paramsOf bs) (VBlock.body b))) bs)
+  where
+    eqN : List ℕ → List ℕ → Bool
+    eqN []       []       = true
+    eqN (x ∷ xs) (y ∷ ys) = (x ≡ᵇ y) ∧ eqN xs ys
+    eqN []       (_ ∷ _)  = false
+    eqN (_ ∷ _)  []       = false
+
+    eqL : List (List ℕ) → List (List ℕ) → Bool
+    eqL []       []       = true
+    eqL (x ∷ xs) (y ∷ ys) = eqN x y ∧ eqL xs ys
+    eqL []       (_ ∷ _)  = false
+    eqL (_ ∷ _)  []       = false
+
+    -- (a round that changed nothing ends the rounds: the rest would repeat it)
+    nextOr : List (VBlock ℕ) → ℕ → List (List ℕ) → List (List ℕ) → List (List ℕ)
+    nextOr bs n old new = if eqL old new then new else liveIns bs n new
 
 ------------------------------------------------------------------------
 -- ★ A FUNCTION'S CONFLICTS AND MOVES
@@ -183,11 +208,15 @@ record Graph : Set where
 -- the blocks' conflicts (a block's parameters with what is live at its head), moves, names
 blkG : (ℕ → List ℕ) → (ℕ → List ℕ) → ℕ → List (VBlock ℕ) → Edges × Edges × List ℕ
 blkG LI P l []       = [] , [] , []
-blkG LI P l (b ∷ bs) =
-  let w = Walk.walk LI P (VBlock.body b) ; r = blkG LI P (suc l) bs
-  in pairs (VBlock.params b) (LI l) ++ proj₂ w ++ proj₁ r
-     , movesC P (VBlock.body b) ++ proj₁ (proj₂ r)
-     , unionN (VBlock.params b) (unionN (namesC (VBlock.body b)) (proj₂ (proj₂ r)))
+blkG LI P l (b ∷ bs) = blkStep LI P l b (Walk.walk LI P (VBlock.body b)) (blkG LI P (suc l) bs)
+  where
+    -- (the block's walk and the rest's result as arguments: each computed once)
+    blkStep : (ℕ → List ℕ) → (ℕ → List ℕ) → ℕ → VBlock ℕ → List ℕ × Edges → Edges × Edges × List ℕ
+            → Edges × Edges × List ℕ
+    blkStep LI P l b (_ , ew) (cs , ms , ns) =
+      pairs (VBlock.params b) (LI l) ++ ew ++ cs
+      , movesC P (VBlock.body b) ++ ms
+      , unionN (VBlock.params b) (unionN (namesC (VBlock.body b)) ns)
 
 -- a function's blocks' live-in names: the rounds' result (`VCheck` checks it is a fixpoint, so nothing
 -- rests on the number of rounds)
@@ -195,16 +224,21 @@ livesF : VFun ℕ → List (List ℕ)
 livesF f = let bs = VFun.blocks f in liveIns bs (suc (suc (length bs + length bs))) (map (λ _ → []) bs)
 
 graphOf : VFun ℕ → Graph
-graphOf f =
-  let bs  = VFun.blocks f
-      lis = livesF f
-      LI  = lookupL lis ; P = paramsOf bs
-      wE  = Walk.walk LI P (VFun.entry f)
-      rb  = blkG LI P 0 bs
-  in graph (unionN (VFun.params f) (unionN (namesC (VFun.entry f)) (proj₂ (proj₂ rb))))
-           (pairs (VFun.params f) (proj₁ wE) ++ pairs (VFun.params f) (VFun.params f) ++ proj₂ wE ++ proj₁ rb)
-           (movesC P (VFun.entry f) ++ proj₁ (proj₂ rb))
-           (foldr (λ b acc → unionN (Walk.cross LI P (VBlock.body b)) acc) (Walk.cross LI P (VFun.entry f)) bs)
+graphOf f = graphL f (livesF f)
+  where
+    -- (each intermediate a function's argument, computed once: see `Walk.walkI`)
+    graphW : VFun ℕ → (ℕ → List ℕ) → (ℕ → List ℕ) → List ℕ × Edges → Edges × Edges × List ℕ → Graph
+    graphW f LI P (lE , eE) (cs , ms , ns) =
+      graph (unionN (VFun.params f) (unionN (namesC (VFun.entry f)) ns))
+            (pairs (VFun.params f) lE ++ pairs (VFun.params f) (VFun.params f) ++ eE ++ cs)
+            (movesC P (VFun.entry f) ++ ms)
+            (foldr (λ b acc → unionN (Walk.cross LI P (VBlock.body b)) acc) (Walk.cross LI P (VFun.entry f)) (VFun.blocks f))
+
+    graphP : VFun ℕ → (ℕ → List ℕ) → (ℕ → List ℕ) → Graph
+    graphP f LI P = graphW f LI P (Walk.walk LI P (VFun.entry f)) (blkG LI P 0 (VFun.blocks f))
+
+    graphL : VFun ℕ → List (List ℕ) → Graph
+    graphL f lis = graphP f (lookupL lis) (paramsOf (VFun.blocks f))
 
 ------------------------------------------------------------------------
 -- ★ THE COLOURING: greedy in the names' order, a move's partner's colour first
@@ -247,6 +281,11 @@ colourAll k g (n ∷ ns) cs =
 -- ★ a function's allocation on a target with `k` registers: each name's location number (`< k` a
 -- register), and how many there are
 allocF : ℕ → VFun ℕ → (ℕ → ℕ) × ℕ
-allocF k f =
-  let g = graphOf f ; cs = colourAll k g (Graph.names g) []
-  in (λ n → maybe′ (λ c → c) 0 (colOf cs n)) , foldr (λ p m → suc (proj₂ p) ⊔ m) 0 cs
+allocF k f = allocG (graphOf f)
+  where
+    -- (the graph and the colouring as arguments: computed once, not per name looked up)
+    allocC : Col → (ℕ → ℕ) × ℕ
+    allocC cs = (λ n → maybe′ (λ c → c) 0 (colOf cs n)) , foldr (λ p m → suc (proj₂ p) ⊔ m) 0 cs
+
+    allocG : Graph → (ℕ → ℕ) × ℕ
+    allocG g = allocC (colourAll k g (Graph.names g) [])

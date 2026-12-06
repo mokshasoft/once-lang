@@ -77,6 +77,8 @@ data BuildConfig = BuildConfig
   , bcInlineAlloc :: Bool
   , bcUnchecked :: Bool
   , bcVCode :: Bool
+  , bcInlineAll :: Bool
+  , bcDumpCore :: Bool
   , bcRequireLinear :: Bool
   , bcStrata    :: Maybe String
   , bcInterp    :: Maybe String
@@ -96,6 +98,8 @@ defaultBuildConfig = BuildConfig
   , bcAlloc     = Bridge.AllocSlab
   , bcInlineAlloc = False  -- D482: the allocator is a call; `--inline-alloc` inlines it
   , bcVCode = False        -- D524: `--vcode`, the register lowering's first stage (experimental)
+  , bcInlineAll = False    -- D623/D624: `--inline` inlines every definition (speed); default single uses only
+  , bcDumpCore = False     -- plan 0.159 T1: `--dump-core` writes the vcode path's core to OUTPUT.core
   , bcUnchecked = False    -- D489: room checks on; `--unchecked` drops them (outside the proof)
   , bcRequireLinear = False  -- D500: `--require-linear` refuses a program that is not linear
   , bcStrata    = Nothing
@@ -125,6 +129,8 @@ parseBuild args = go args defaultBuildConfig
         , buildInlineAlloc = bcInlineAlloc cfg
         , buildUnchecked = bcUnchecked cfg
         , buildVCode = bcVCode cfg
+        , buildInlineAll = bcInlineAll cfg
+        , buildDumpCore = bcDumpCore cfg
         , buildRequireLinear = bcRequireLinear cfg
         , buildStrata    = bcStrata cfg
         , buildInterp    = bcInterp cfg
@@ -144,6 +150,8 @@ parseBuild args = go args defaultBuildConfig
     go ("--inline-alloc" : rest) cfg = go rest cfg { bcInlineAlloc = True }
     go ("--unchecked" : rest) cfg = go rest cfg { bcUnchecked = True }
     go ("--vcode" : rest) cfg = go rest cfg { bcVCode = True }
+    go ("--inline" : rest) cfg = go rest cfg { bcInlineAll = True }
+    go ("--dump-core" : rest) cfg = go rest cfg { bcDumpCore = True }
     go ("--require-linear" : rest) cfg = go rest cfg { bcRequireLinear = True }
     go ("--strata" : s : rest) cfg = go rest cfg { bcStrata = Just s }
     go ("--interp" : i : rest) cfg = go rest cfg { bcInterp = Just i }
@@ -192,6 +200,8 @@ usage = do
   TIO.putStrLn "  --save-temps        Keep intermediate files (.s, .o)"
   TIO.putStrLn "  --no-optimize       Skip optimizer"
   TIO.putStrLn "  --inline-alloc      Inline the allocator at each site (default: a call)"
+  TIO.putStrLn "  --inline            With --vcode: inline every definition (speed; default: only those used once)"
+  TIO.putStrLn "  --dump-core         Write the --vcode path's linear core to OUTPUT.core (debug)"
   TIO.putStrLn "  --unchecked         No room checks: running out of memory is NOT detected and the"
   TIO.putStrLn "                      verification does not cover the build (for comparison, trusted inputs)"
   TIO.putStrLn "  --require-linear    Refuse a program that is not linear (a value with cells copied; D500)"

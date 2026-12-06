@@ -49,6 +49,9 @@ open import Once.LinCore.Values fmt bw using (wsz; hdr)
 open import Once.LinCore.Keys fmt bw
 open import Once.LinCore.Lower fmt bw using (nameOf; tl; idx; lentW; cmpOf; opSig)
 open import Once.LinCore.VCode fmt
+open import Once.LinCore.CoreOpt fmt using (sumFold?)
+open import Once.LinCore.Flat using (int)
+open import Data.Integer using (ℤ; +_)
 open import Once.CCC.Label using (EntryId; e-fn; e-thunk)
 
 ------------------------------------------------------------------------
@@ -444,6 +447,41 @@ module Lowering (U : Univ)
     in mkFun (e-fn (nameOf j)) (proj₁ r ++ proj₁ q)
              (lowC ((proj₁ r ∷ []) ∥ₙ (proj₁ q ∷ [])) (blockᴵ κ) ev (λ nT σ → ret (topO nT) , σ) (proj₂ q))
 
+  -- ★ plan 0.159 T1 c (D625): an `Int` list's owned fold whose algebra is `c` on nil and `+` on cons
+  -- (`CoreOpt.sumFold?`) as a FORWARD loop: the accumulator from 0, each cell read, freed, its head
+  -- added; at nil the constant added. Its parameters the environment's words (unread), then the list.
+  -- Block 0 the head (accumulator, cell), 1 the nil (accumulator), 2 the cons (accumulator, head, next).
+  sumFoldFun : ℕ → ℕ → ℕ → ℤ × Sig × Bool → VFun ℕ
+  sumFoldFun j wE wC (c , s , hFirst) =
+    let x = wE ; z = wE + 1
+        a₀ = wE + 2 ; cl = wE + 3 ; t = wE + 4 ; h₀ = wE + 5 ; n₀ = wE + 6
+        a₁ = wE + 7 ; k₁ = wE + 8 ; r₁ = wE + 9
+        a₂ = wE + 10 ; h₂ = wE + 11 ; n₂ = wE + 12 ; r₂ = wE + 13
+        head = vblock (a₀ ∷ cl ∷ [])
+                 (vld t cl 0 ⨾ vld h₀ cl 1 ⨾ vld n₀ cl 2 ⨾ vfree cl wC ⨾ brt t 1 (a₀ ∷ []) 2 (a₀ ∷ h₀ ∷ n₀ ∷ []))
+        nil  = vblock (a₁ ∷ []) (nilEnd c a₁ k₁ r₁)
+        cons = vblock (a₂ ∷ h₂ ∷ n₂ ∷ []) (vop s (args h₂ a₂) (r₂ ∷ []) ⨾ jmp 0 (r₂ ∷ n₂ ∷ []))
+    in mkFun (e-fn (nameOf j)) (Data.List.upTo wE ++ x ∷ [])
+             (vlit {b = int} z (+_ zero) ⨾ jmp 0 (z ∷ x ∷ []) , st (wE + 14) (head ∷ nil ∷ cons ∷ []))
+    where
+      args : ℕ → ℕ → Nm
+      args h a = if hFirst then h ∷ a ∷ [] else a ∷ h ∷ []
+      -- the nil's constant added (none at 0)
+      nilEnd : ℤ → ℕ → ℕ → ℕ → VCode ℕ
+      nilEnd (+_ zero) a k r = ret (a ∷ [])
+      {-# CATCHALL #-}
+      nilEnd c a k r = vlit {b = int} k c ⨾ vop s (args k a) (r ∷ []) ⨾ ret (r ∷ [])
+
+  -- ★ block `j`'s function: a schema where its fold's algebra is one (T1 c), else the image's code
+  blockFun : ∀ {σ} (j : ℕ) (κ : Key σ) → CIn (blockᴵ κ) → VFun ℕ
+  blockFun j (kfold ds F {E = E} alg) ev = foldOr (sumFold? F alg)
+    where
+      foldOr : Maybe (ℤ × Sig × Bool) → VFun ℕ
+      foldOr (just r) = sumFoldFun j (wsz E) (1 ⊔ wsz (LF∙ F (μt F))) r
+      foldOr nothing  = lowBlock j (kfold ds F alg) ev
+  {-# CATCHALL #-}
+  blockFun j κ ev = lowBlock j κ ev
+
   -- a trampoline's code from its fresh names: the cell `c`, a list of others
   tfun : ℕ → ℕ → (ℕ → Nm → Nm → VCode ℕ) → ℕ → VFun ℕ
   tfun j nArgs body nOther =
@@ -515,13 +553,15 @@ module Lowering (U : Univ)
 ------------------------------------------------------------------------
 
 module ProgramV {Γ} (ds : Defs Γ) (f : LTm Γ One One) (V : Univ) (eV : univ ds f ≡ V) where
-  open ProgramW ds f V eV using (U; blocks-in; start-in; ncty)
+  open ProgramW ds f V eV using (U; blocks-all; start-in; ncty)
   open Lowering U ncty
   open In U using (BIn)
 
-  funsOf : (ks : List AKey) → (∀ {κ} → κ ∈ ks → BIn κ) → ℕ → List (VFun ℕ)
-  funsOf []             ev j = []
-  funsOf ((σ , κ) ∷ ks) ev j = lowBlock j κ (ev (here refl)) ∷ tramp j κ ++ funsOf ks (λ p → ev (there p)) (suc j)
+  -- (over the evidence LIST, walked beside the keys: `blocks-all` computed once per program, not a
+  -- lookup per block, which MAlonzo recomputes from the module's parameters each time)
+  funsOf : (ks : List AKey) → All BIn ks → ℕ → List (VFun ℕ)
+  funsOf []             []       j = []
+  funsOf ((σ , κ) ∷ ks) (e ∷ es) j = blockFun j κ e ∷ tramp j κ ++ funsOf ks es (suc j)
 
   -- main, under a name no block has (`Lower.Program′W.j₀`)
   mainV : VFun ℕ
@@ -529,4 +569,4 @@ module ProgramV {Γ} (ds : Defs Γ) (f : LTm Γ One One) (V : Univ) (eV : univ d
                 (lowC (([] ∷ []) ∥ₙ ([] ∷ [])) (compᴵ ds f {[]} {[]} end) (start-in {[]} {[]} tt) (λ _ σ → leave , σ) st₀)
 
   vprog : List (VFun ℕ)
-  vprog = funsOf (allK U) blocks-in 0
+  vprog = funsOf (allK U) blocks-all 0

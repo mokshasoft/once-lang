@@ -141,6 +141,8 @@ data BuildOptions = BuildOptions
   , buildInlineAlloc :: Bool                      -- ^ D482: inline the allocator at each site (`--inline-alloc`; default: a call)
   , buildUnchecked :: Bool                        -- ^ D489: no room checks (`--unchecked`): OUTSIDE the proof
   , buildVCode     :: Bool                        -- ^ D524: the register lowering's first stage (`--vcode`): EXPERIMENTAL, OUTSIDE the proof
+  , buildInlineAll :: Bool                        -- ^ D623/D624: every definition inlined (`--inline`, speed); default: single uses only (size)
+  , buildDumpCore  :: Bool                        -- ^ plan 0.159 T1: write the `--vcode` path's linear core to OUTPUT.core (`--dump-core`)
   , buildRequireLinear :: Bool                    -- ^ D500: refuse a program that is not linear (`--require-linear`)
   -- Future options (not yet wired to Agda)
   , buildStrata    :: Maybe FilePath              -- ^ Strata directory path
@@ -360,12 +362,17 @@ assemblyOf opts arch mod_ = do
                       ++ "runs out writes past its region.")
   when (buildVCode opts) $
     hPutStrLn stderr "warning: --vcode: an experimental lowering (plan 0.159 R2), not yet covered by the verification."
-  pure (Bridge.assemblyFromModule (buildOptimize opts) (buildAlloc opts) (buildInlineAlloc opts) (buildUnchecked opts) (buildVCode opts) arch mod_)
+  pure (Bridge.assemblyFromModule (buildOptimize opts) (buildAlloc opts) (buildInlineAlloc opts) (buildUnchecked opts) (buildVCode opts) (buildInlineAll opts) arch mod_)
 
 runVerifiedBuild :: BuildOptions -> FilePath -> Bridge.Arch -> T.Text -> Bridge.Resolved
                  -> FilePath -> [[T.Text]] -> IO ()
 runVerifiedBuild opts outputBase arch source mod_ strataDir importPaths = do
   emitWarnings (buildRequireLinear opts) arch source mod_
+  -- plan 0.159 T1: `--dump-core` writes the `--vcode` path's linear core to OUTPUT.core (a debug print)
+  when (buildDumpCore opts) $
+    case Bridge.dumpCoreFromModule (buildInlineAll opts) (buildOptimize opts) arch mod_ of
+      Right coreText -> TIO.writeFile (outputBase ++ ".core") coreText
+      Left err       -> hPutStrLn stderr ("--dump-core: " ++ T.unpack err)
   asm <- assemblyOf opts arch mod_
   case asm of
     Right asmText -> do

@@ -33,6 +33,7 @@ import Once.LinCore.ExprBuild
 import Once.LinCore.Lower
 import Once.LinCore.VLower
 import Once.LinCore.VEmit
+import Once.LinCore.CoreOpt
 open import Relation.Binary.PropositionalEquality using (refl)
 import Once.LinCore.Keys
 import Once.LinCore.ImageBlocks
@@ -102,8 +103,9 @@ fileAtᵘ B a inl k tl pm ex = Backend.file B (imageAtₘ inl k a tl pm) (file-t
 -- benchmarks through it before `VLowerSim`; no theorem is about this file.
 imageAtV : ℕ → List CompiledSrc → ∀ {T : Type} → T <: EffUU → AbstractTrace
 imageAtV k tl pm =
-  let ds = Once.LinCore.ExprBuild.ETProg.defs (Once.LinCore.ExprBuild.exprTable fmt tl)
-      f  = Once.LinCore.ExprBuild.mainCore fmt (Once.LinCore.ExprBuild.ETProg.rs (Once.LinCore.ExprBuild.exprTable fmt tl)) pm
+  -- plan 0.159 T1 b (D625): the core passes first (`CoreOpt`: known closures' bodies in place)
+  let ds = Once.LinCore.CoreOpt.optDefs fmt (Once.LinCore.ExprBuild.ETProg.defs (Once.LinCore.ExprBuild.exprTable fmt tl))
+      f  = Once.LinCore.CoreOpt.opt fmt (Once.LinCore.ExprBuild.mainCore fmt (Once.LinCore.ExprBuild.ETProg.rs (Once.LinCore.ExprBuild.exprTable fmt tl)) pm)
   in Once.LinCore.VEmit.Emit.progC fmt ldConst k
        (Once.LinCore.VLower.ProgramV.mainV fmt bw ds f (Once.LinCore.Keys.univ fmt bw ds f) refl)
        (Once.LinCore.VLower.ProgramV.vprog fmt bw ds f (Once.LinCore.Keys.univ fmt bw ds f) refl)

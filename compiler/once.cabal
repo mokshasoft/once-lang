@@ -73,6 +73,9 @@ library
       MAlonzo.Code.Once.LinCore.FromIR
       MAlonzo.Code.Once.LinCore.Image
       MAlonzo.Code.Once.LinCore.ImageBlocks
+      MAlonzo.Code.Once.LinCore.InlineDefs
+      MAlonzo.Code.Once.LinCore.ShowCore
+      MAlonzo.Code.Once.LinCore.CoreOpt
       MAlonzo.Code.Once.LinCore.Keys
       MAlonzo.Code.Once.LinCore.Layout
       MAlonzo.Code.Once.LinCore.LentFold

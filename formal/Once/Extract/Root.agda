@@ -80,7 +80,9 @@ record Runs : Set₁ where
     stats           : Bool → Resolved → String ⊎ String
     format          : String → String ⊎ String
     -- D524: the register lowering's first stage (`--vcode`; experimental, outside the proof)
-    assembly-vcode  : Bool → Once.CCC.Codegen.AllocExpandClasses.Alloc → Bool → Arch → Resolved → String ⊎ String
+    assembly-vcode  : Bool → Bool → Once.CCC.Codegen.AllocExpandClasses.Alloc → Bool → Arch → Resolved → String ⊎ String
+    -- plan 0.159 T1: the `--vcode` path's linear core printed (`--dump-core`; a debug print)
+    dump-core-vcode : Bool → Bool → Arch → Resolved → String ⊎ String
     -- plan 0.146 B1.7 (D463): the linear core's image, beside master's until its apex is the top
 
 runs : Runs
@@ -100,4 +102,5 @@ runs = record
   ; stats           = Measure.statsOf
   ; format          = Format.formatSource
   ; assembly-vcode  = Emit.assemblyCoreᵛ
+  ; dump-core-vcode = Emit.dumpCoreᵛ
   }

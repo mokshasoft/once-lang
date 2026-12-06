@@ -1859,54 +1859,62 @@ d_frOf_786 ::
    AgdaAny ->
    MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2740) ->
   Integer -> MAlonzo.Code.Once.LinCore.VCode.T_VFun_158 -> Integer
-d_frOf_786 ~v0 ~v1 v2 v3 = du_frOf_786 v2 v3
+d_frOf_786 v0 ~v1 v2 v3 = du_frOf_786 v0 v2 v3
 du_frOf_786 ::
+  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   Integer -> MAlonzo.Code.Once.LinCore.VCode.T_VFun_158 -> Integer
-du_frOf_786 v0 v1
+du_frOf_786 v0 v1 v2
   = coe
       addInt
-      (coe addInt (coe (1 :: Integer)) (coe du_bufOf_784 (coe v1)))
+      (coe addInt (coe (1 :: Integer)) (coe du_bufOf_784 (coe v2)))
       (coe
          MAlonzo.Code.Data.Nat.Base.d__'8852'__208
          (coe
             MAlonzo.Code.Agda.Builtin.Sigma.d_snd_30
             (coe
-               MAlonzo.Code.Once.LinCore.VCheck.du_allocV_238 (coe v0) (coe v1)))
-         (coe MAlonzo.Code.Agda.Builtin.Nat.d__'45'__22 (1 :: Integer) v0))
--- Once.LinCore.VEmit.Emit.colOf
-d_colOf_792 ::
+               MAlonzo.Code.Once.LinCore.VCheck.d_allocV_264 (coe v0) (coe v1)
+               (coe v2)))
+         (coe MAlonzo.Code.Agda.Builtin.Nat.d__'45'__22 (1 :: Integer) v1))
+-- Once.LinCore.VEmit.Emit.colA
+d_colA_792 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Flat.T_Base_46 ->
    AgdaAny ->
    MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2740) ->
   Integer ->
-  MAlonzo.Code.Once.LinCore.VCode.T_VFun_158 -> Integer -> Integer
-d_colOf_792 ~v0 ~v1 v2 v3 v4 = du_colOf_792 v2 v3 v4
-du_colOf_792 ::
-  Integer ->
-  MAlonzo.Code.Once.LinCore.VCode.T_VFun_158 -> Integer -> Integer
-du_colOf_792 v0 v1 v2
+  MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 -> Integer -> Integer
+d_colA_792 ~v0 ~v1 ~v2 v3 v4 = du_colA_792 v3 v4
+du_colA_792 ::
+  MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 -> Integer -> Integer
+du_colA_792 v0 v1
   = coe
       MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
       (coe
-         ltInt
-         (coe
-            MAlonzo.Code.Agda.Builtin.Sigma.d_fst_28
-            (coe
-               MAlonzo.Code.Once.LinCore.VCheck.du_allocV_238 (coe v0) (coe v1))
-            v2)
-         (coe
-            MAlonzo.Code.Agda.Builtin.Sigma.d_snd_30
-            (coe
-               MAlonzo.Code.Once.LinCore.VCheck.du_allocV_238 (coe v0) (coe v1))))
-      (coe
-         MAlonzo.Code.Agda.Builtin.Sigma.d_fst_28
-         (coe
-            MAlonzo.Code.Once.LinCore.VCheck.du_allocV_238 (coe v0) (coe v1))
-         v2)
+         ltInt (coe MAlonzo.Code.Agda.Builtin.Sigma.d_fst_28 v0 v1)
+         (coe MAlonzo.Code.Agda.Builtin.Sigma.d_snd_30 (coe v0)))
+      (coe MAlonzo.Code.Agda.Builtin.Sigma.d_fst_28 v0 v1)
       (coe (0 :: Integer))
+-- Once.LinCore.VEmit.Emit.colOf
+d_colOf_798 ::
+  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
+  (MAlonzo.Code.Once.LinCore.Flat.T_Base_46 ->
+   AgdaAny ->
+   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2740) ->
+  Integer ->
+  MAlonzo.Code.Once.LinCore.VCode.T_VFun_158 -> Integer -> Integer
+d_colOf_798 v0 ~v1 v2 v3 = du_colOf_798 v0 v2 v3
+du_colOf_798 ::
+  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
+  Integer ->
+  MAlonzo.Code.Once.LinCore.VCode.T_VFun_158 -> Integer -> Integer
+du_colOf_798 v0 v1 v2
+  = coe
+      du_colA_792
+      (coe
+         MAlonzo.Code.Once.LinCore.VCheck.d_allocV_264 (coe v0) (coe v1)
+         (coe v2))
 -- Once.LinCore.VEmit.Emit.funC
-d_funC_800 ::
+d_funC_802 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Flat.T_Base_46 ->
    AgdaAny ->
@@ -1914,23 +1922,15 @@ d_funC_800 ::
   Integer ->
   MAlonzo.Code.Once.LinCore.VCode.T_VFun_158 ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2740]
-d_funC_800 ~v0 v1 v2 v3 = du_funC_800 v1 v2 v3
-du_funC_800 ::
-  (MAlonzo.Code.Once.LinCore.Flat.T_Base_46 ->
-   AgdaAny ->
-   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2740) ->
-  Integer ->
-  MAlonzo.Code.Once.LinCore.VCode.T_VFun_158 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2740]
-du_funC_800 v0 v1 v2
+d_funC_802 v0 v1 v2 v3
   = coe
       MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
       (coe
          MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'ctrl_2760
          (coe
             MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'entry_2668
-            (coe MAlonzo.Code.Once.LinCore.VCode.d_name_172 (coe v2))
-            (coe du_frOf_786 (coe v1) (coe v2))))
+            (coe MAlonzo.Code.Once.LinCore.VCode.d_name_172 (coe v3))
+            (coe du_frOf_786 (coe v0) (coe v2) (coe v3))))
       (coe
          MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
          (coe
@@ -1946,20 +1946,21 @@ du_funC_800 v0 v1 v2
                (coe MAlonzo.Code.Once.CCC.Machine.SMCore.C_Output_58)
                (coe
                   MAlonzo.Code.Once.CCC.Machine.SMCore.C_p'45'slot_2714
-                  (coe du_bufOf_784 (coe v2))))
+                  (coe du_bufOf_784 (coe v3))))
             (coe
                MAlonzo.Code.Data.List.Base.du__'43''43'__32
                (coe
-                  du_paramsIn_774 (coe v1) (coe du_bufOf_784 (coe v2))
-                  (coe du_colOf_792 (coe v1) (coe v2)) (coe (0 :: Integer))
-                  (coe MAlonzo.Code.Once.LinCore.VCode.d_params_176 (coe v2)))
+                  du_paramsIn_774 (coe v2) (coe du_bufOf_784 (coe v3))
+                  (coe du_colOf_798 (coe v0) (coe v2) (coe v3)) (coe (0 :: Integer))
+                  (coe MAlonzo.Code.Once.LinCore.VCode.d_params_176 (coe v3)))
                (coe
-                  du_bodyC_760 (coe v0) (coe v1)
-                  (coe MAlonzo.Code.Once.LinCore.VCode.d_name_172 (coe v2))
-                  (coe du_bufOf_784 (coe v2)) (coe du_frOf_786 (coe v1) (coe v2))
-                  (coe du_colOf_792 (coe v1) (coe v2)) (coe v2)))))
+                  du_bodyC_760 (coe v1) (coe v2)
+                  (coe MAlonzo.Code.Once.LinCore.VCode.d_name_172 (coe v3))
+                  (coe du_bufOf_784 (coe v3))
+                  (coe du_frOf_786 (coe v0) (coe v2) (coe v3))
+                  (coe du_colOf_798 (coe v0) (coe v2) (coe v3)) (coe v3)))))
 -- Once.LinCore.VEmit.Emit.funsC
-d_funsC_804 ::
+d_funsC_806 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Flat.T_Base_46 ->
    AgdaAny ->
@@ -1967,25 +1968,17 @@ d_funsC_804 ::
   Integer ->
   [MAlonzo.Code.Once.LinCore.VCode.T_VFun_158] ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2740]
-d_funsC_804 ~v0 v1 v2 v3 = du_funsC_804 v1 v2 v3
-du_funsC_804 ::
-  (MAlonzo.Code.Once.LinCore.Flat.T_Base_46 ->
-   AgdaAny ->
-   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2740) ->
-  Integer ->
-  [MAlonzo.Code.Once.LinCore.VCode.T_VFun_158] ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2740]
-du_funsC_804 v0 v1 v2
-  = case coe v2 of
-      [] -> coe v2
-      (:) v3 v4
+d_funsC_806 v0 v1 v2 v3
+  = case coe v3 of
+      [] -> coe v3
+      (:) v4 v5
         -> coe
              MAlonzo.Code.Data.List.Base.du__'43''43'__32
-             (coe du_funC_800 (coe v0) (coe v1) (coe v3))
-             (coe du_funsC_804 (coe v0) (coe v1) (coe v4))
+             (coe d_funC_802 (coe v0) (coe v1) (coe v2) (coe v4))
+             (coe d_funsC_806 (coe v0) (coe v1) (coe v2) (coe v5))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.VEmit.Emit.progC
-d_progC_810 ::
+d_progC_812 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.LinCore.Flat.T_Base_46 ->
    AgdaAny ->
@@ -1994,30 +1987,22 @@ d_progC_810 ::
   MAlonzo.Code.Once.LinCore.VCode.T_VFun_158 ->
   [MAlonzo.Code.Once.LinCore.VCode.T_VFun_158] ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2740]
-d_progC_810 ~v0 v1 v2 v3 v4 = du_progC_810 v1 v2 v3 v4
-du_progC_810 ::
-  (MAlonzo.Code.Once.LinCore.Flat.T_Base_46 ->
-   AgdaAny ->
-   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2740) ->
-  Integer ->
-  MAlonzo.Code.Once.LinCore.VCode.T_VFun_158 ->
-  [MAlonzo.Code.Once.LinCore.VCode.T_VFun_158] ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2740]
-du_progC_810 v0 v1 v2 v3
+d_progC_812 v0 v1 v2 v3 v4
   = coe
       MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
       (coe
          MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'ctrl_2760
          (coe
             MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'start_2674
-            (coe du_frOf_786 (coe v1) (coe v2))
+            (coe du_frOf_786 (coe v0) (coe v2) (coe v3))
             (coe
                MAlonzo.Code.Once.CCC.Machine.SMCore.d_start'45'stack'45'words_2698)))
       (coe
          MAlonzo.Code.Data.List.Base.du__'43''43'__32
          (coe
-            du_bodyC_760 (coe v0) (coe v1)
-            (coe MAlonzo.Code.Once.LinCore.VCode.d_name_172 (coe v2))
-            (coe du_bufOf_784 (coe v2)) (coe du_frOf_786 (coe v1) (coe v2))
-            (coe du_colOf_792 (coe v1) (coe v2)) (coe v2))
-         (coe du_funsC_804 (coe v0) (coe v1) (coe v3)))
+            du_bodyC_760 (coe v1) (coe v2)
+            (coe MAlonzo.Code.Once.LinCore.VCode.d_name_172 (coe v3))
+            (coe du_bufOf_784 (coe v3))
+            (coe du_frOf_786 (coe v0) (coe v2) (coe v3))
+            (coe du_colOf_798 (coe v0) (coe v2) (coe v3)) (coe v3))
+         (coe d_funsC_806 (coe v0) (coe v1) (coe v2) (coe v4)))

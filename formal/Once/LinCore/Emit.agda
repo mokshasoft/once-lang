@@ -59,6 +59,9 @@ import Once.LinCore.ImageBlocks
 import Once.LinCore.Keys
 open import Once.Arith.Machine.IR using (ArithBlock)
 open import Once.CCC.Codegen.AllocExpandClasses using (Alloc)
+open import Once.LinCore.InlineDefs using (inlineDefs)
+import Once.LinCore.ShowCore
+import Once.LinCore.CoreOpt
 
 -- ★ the new image's file, by a backend at its numerics (`ExprImage.fileAt`: the image the
 -- proof is about, over the sources in the table's order; its externs, the image's: D466)
@@ -142,17 +145,45 @@ mainAtᵛ : (arch : Arch) → Alloc → Bool → List CompiledSrc → Maybe (Σ 
 mainAtᵛ arch a inl srcs (just (T , pm)) = inj₂ (toFileOf arch (fileOfᵛ (backend arch) a inl (arch-numerics arch) (arch-gp arch) srcs pm))
 mainAtᵛ arch a inl srcs nothing         = inj₁ "internal error: the sources have no main the program has"
 
-srcsAtᵛ : (arch : Arch) → Alloc → Bool → String ⊎ List CompiledSrc → String ⊎ FileOf arch
-srcsAtᵛ arch a inl (inj₁ e)    = inj₁ e
-srcsAtᵛ arch a inl (inj₂ srcs) = mainAtᵛ arch a inl srcs (mainOf srcs)
+-- ★ D624: the definitions inlined first (`InlineDefs`: single uses always; every one when `all`, D623's
+-- speed choice), so the bridge sees their bodies
+srcsAtᵛ : (arch : Arch) → Alloc → Bool → Bool → String ⊎ List CompiledSrc → String ⊎ FileOf arch
+srcsAtᵛ arch a inl all (inj₁ e)    = inj₁ e
+srcsAtᵛ arch a inl all (inj₂ srcs) = mainAtᵛ arch a inl (inlineDefs all srcs) (mainOf srcs)
 
-coreAtᵛ : (arch : Arch) → Alloc → Bool → Resolved → Maybe (IR ⌊ Once.Spec.Type.Unit {0} ⌋ ⌊ Once.Spec.Type.Unit {0} ⌋) → String ⊎ FileOf arch
-coreAtᵛ arch a inl mod nothing  = inj₂ (toFileOf arch (Backend.empty (backend arch)))
-coreAtᵛ arch a inl mod (just _) = srcsAtᵛ arch a inl (srcModule Heap false mod)
+coreAtᵛ : (arch : Arch) → Alloc → Bool → Bool → Resolved → Maybe (IR ⌊ Once.Spec.Type.Unit {0} ⌋ ⌊ Once.Spec.Type.Unit {0} ⌋) → String ⊎ FileOf arch
+coreAtᵛ arch a inl all mod nothing  = inj₂ (toFileOf arch (Backend.empty (backend arch)))
+coreAtᵛ arch a inl all mod (just _) = srcsAtᵛ arch a inl all (srcModule Heap false mod)
 
-coreAfterᵛ : (arch : Arch) → Alloc → Bool → Resolved → String ⊎ List CompiledFun → String ⊎ FileOf arch
-coreAfterᵛ arch a inl mod (inj₁ e) = inj₁ e
-coreAfterᵛ arch a inl mod (inj₂ _) = coreAtᵛ arch a inl mod (moduleToIR mod)
+coreAfterᵛ : (arch : Arch) → Alloc → Bool → Bool → Resolved → String ⊎ List CompiledFun → String ⊎ FileOf arch
+coreAfterᵛ arch a inl all mod (inj₁ e) = inj₁ e
+coreAfterᵛ arch a inl all mod (inj₂ _) = coreAtᵛ arch a inl all mod (moduleToIR mod)
 
-assemblyCoreᵛ : Bool → Alloc → Bool → Arch → Resolved → String ⊎ String
-assemblyCoreᵛ doOpt a inl arch mod = printResult arch (coreAfterᵛ arch a inl mod (checkModule Heap doOpt arch mod))
+-- ★ plan 0.159 T1: the core of the `--vcode` path printed (`--dump-core`): the table, then main
+coreTextMain : Arch → List CompiledSrc → Maybe (Σ Type (λ T → T <: EffUU)) → String ⊎ String
+coreTextMain arch srcs (just (T , pm)) =
+  let fmt = arch-numerics arch
+      et  = Once.LinCore.ExprBuild.exprTable fmt (Once.LinCore.ExprBuild.srcOrder fmt srcs [])
+      ds  = Once.LinCore.ExprBuild.ETProg.defs et
+      m   = Once.LinCore.ExprBuild.mainCore fmt (Once.LinCore.ExprBuild.ETProg.rs et) pm
+  -- the core as the bridge gives it, then after `CoreOpt`
+  in inj₂ (Data.String.concat
+             ( "-- the bridge's core\n" ∷ Once.LinCore.ShowCore.showDefs fmt ds ∷ "main = " ∷ Once.LinCore.ShowCore.showTm fmt m
+             ∷ "\n\n-- after CoreOpt\n" ∷ Once.LinCore.ShowCore.showDefs fmt (Once.LinCore.CoreOpt.optDefs fmt ds)
+             ∷ "main = " ∷ Once.LinCore.ShowCore.showTm fmt (Once.LinCore.CoreOpt.opt fmt m) ∷ "\n" ∷ []))
+coreTextMain arch srcs nothing = inj₁ "--dump-core: the module has no main"
+
+coreTextᵛ : Arch → Bool → String ⊎ List CompiledSrc → String ⊎ String
+coreTextᵛ arch all (inj₁ e)    = inj₁ e
+coreTextᵛ arch all (inj₂ srcs) = coreTextMain arch (inlineDefs all srcs) (mainOf srcs)
+
+coreAfterText : Arch → Bool → Resolved → String ⊎ List CompiledFun → String ⊎ String
+coreAfterText arch all mod (inj₁ e) = inj₁ e
+coreAfterText arch all mod (inj₂ _) = coreTextᵛ arch all (srcModule Heap false mod)
+
+dumpCoreᵛ : Bool → Bool → Arch → Resolved → String ⊎ String
+dumpCoreᵛ all doOpt arch mod = coreAfterText arch all mod (checkModule Heap doOpt arch mod)
+
+-- `all`: `--inline` (every definition inlined, the speed choice); otherwise single uses only
+assemblyCoreᵛ : Bool → Bool → Alloc → Bool → Arch → Resolved → String ⊎ String
+assemblyCoreᵛ all doOpt a inl arch mod = printResult arch (coreAfterᵛ arch a inl all mod (checkModule Heap doOpt arch mod))

@@ -38,7 +38,7 @@ module Once.LinCore.VCheck (fmt : TargetNum) where
 
 open import Once.LinCore.VCode fmt using (VFun; module VFun; VBlock; module VBlock; VCode; _⨾_; jmp; brt; ret; leave)
 open import Once.LinCore.VAlloc fmt
-  using (memN; unionN; minusN; useI; defI; Edges; module Walk; lookupL; paramsOf; livesF; graphOf; module Graph; allocF)
+  using (memN; unionN; minusN; useI; defI; Edges; module Walk; lookupL; paramsOf; livesF; graphOf; Graph; module Graph; allocF)
 
 -- `xs ⊆ ys`
 subN : List ℕ → List ℕ → Bool
@@ -72,29 +72,40 @@ module Defd (LI P : ℕ → List ℕ) where
   blocksD l []       = true
   blocksD l (b ∷ bs) = codeD (unionN (VBlock.params b) (LI l)) (VBlock.body b) ∧ blocksD (suc l) bs
 
+-- (the live-in names and the graph are functions' ARGUMENTS below, each computed once: an Agda `let`
+-- is substituted, and MAlonzo evaluates the bound expression again at each use)
+definedL : VFun ℕ → (ℕ → List ℕ) → Bool
+definedL f LI = Defd.codeD LI (paramsOf (VFun.blocks f)) (VFun.params f) (VFun.entry f) ∧ Defd.blocksD LI (paramsOf (VFun.blocks f)) 0 (VFun.blocks f)
+
 definedF : VFun ℕ → Bool
-definedF f =
-  let bs = VFun.blocks f ; LI = lookupL (livesF f) ; P = paramsOf bs
-  in Defd.codeD LI P (VFun.params f) (VFun.entry f) ∧ Defd.blocksD LI P 0 bs
+definedF f = definedL f (lookupL (livesF f))
+
+checkG : ℕ → VFun ℕ → (ℕ → ℕ) → ℕ → (ℕ → List ℕ) → Graph → Bool
+checkG k f col m LI g =
+  fixB LI (paramsOf (VFun.blocks f)) 0 (VFun.blocks f)
+  ∧ apart col (Graph.confl g)
+  ∧ all (λ n → k ≤ᵇ col n) (Graph.cross g)
+  ∧ all (λ n → col n <ᵇ m) (Graph.names g)
+  ∧ definedL f LI
 
 -- ★ THE CHECK: a function's allocation `col` (of `m` colours) on a target with `k` registers
 checkF : ℕ → VFun ℕ → (ℕ → ℕ) → ℕ → Bool
-checkF k f col m =
-  let bs = VFun.blocks f ; LI = lookupL (livesF f) ; g = graphOf f
-  in fixB LI (paramsOf bs) 0 bs
-     ∧ apart col (Graph.confl g)
-     ∧ all (λ n → k ≤ᵇ col n) (Graph.cross g)
-     ∧ all (λ n → col n <ᵇ m) (Graph.names g)
-     ∧ definedF f
+checkF k f col m = checkG k f col m (lookupL (livesF f)) (graphOf f)
 
 -- the fallback: each name its own location, past the registers
 maxN : List ℕ → ℕ
 maxN []       = 0
-maxN (n ∷ ns) = let r = maxN ns in if n <ᵇ r then r else suc n
+maxN (n ∷ ns) = maxStep n (maxN ns)
+  where
+    maxStep : ℕ → ℕ → ℕ
+    maxStep n r = if n <ᵇ r then r else suc n
 
 fallback : ℕ → VFun ℕ → (ℕ → ℕ) × ℕ
 fallback k f = (λ n → k + n) , k + maxN (Graph.names (graphOf f))
 
 -- ★ the allocation used: the allocator's where it checks, the fallback where not
 allocV : ℕ → VFun ℕ → (ℕ → ℕ) × ℕ
-allocV k f = let a = allocF k f in if checkF k f (proj₁ a) (proj₂ a) then a else fallback k f
+allocV k f = allocA k f (allocF k f)
+  where
+    allocA : ℕ → VFun ℕ → (ℕ → ℕ) × ℕ → (ℕ → ℕ) × ℕ
+    allocA k f a = if checkF k f (proj₁ a) (proj₂ a) then a else fallback k f

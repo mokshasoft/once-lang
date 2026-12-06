@@ -274,8 +274,13 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) where
 
   -- (D584) a name's colour: the allocation's, inside its colours (every name of the function is, by the
   -- checker or the fallback); `0` past them — a total layout, every name's slot inside the frame
+  -- (the allocation an ARGUMENT: `colOf f` computes it once, not again per name looked up, which an
+  -- Agda `let` — substituted — made MAlonzo do, three times per name)
+  colA : (ℕ → ℕ) × ℕ → ℕ → ℕ
+  colA a n = if proj₁ a n <ᵇ proj₂ a then proj₁ a n else 0
+
   colOf : VFun ℕ → ℕ → ℕ
-  colOf f n = let a = allocV k f in if proj₁ a n <ᵇ proj₂ a then proj₁ a n else 0
+  colOf f = colA (allocV k f)
 
   -- ★ a function: its entry (the area saved, the parameters copied in), its code
   funC : VFun ℕ → AbstractTrace

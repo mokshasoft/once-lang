@@ -27747,3 +27747,42 @@ precedent unless measurement says otherwise. (4) A closure value (a code word) r
 defunctionalisation cannot name the code: a chain of closures of unbounded depth becomes data (a μ) and a loop.
 Today's compiler inlines the program's own definitions at every use (`h-poly-inline`, found in D522), which the
 switch would also govern.
+
+**D624 (2026-12-06, unattended under keep-going, for review): definitions inlined before the bridge, on the
+`--vcode` path (plan 0.159 T1 a; D623).** `LinCore.InlineDefs`: a monomorphic definition's reference
+`closure f` becomes `closed e_f` (its body; definitions are typed at the empty context, `mkCtx 0 ∅`), taken in
+source order so a spliced body is already inlined. A definition referenced once is always inlined; with
+`--inline` every one (D623's speed choice), otherwise the rest stay direct calls. The bridge's β (D522, `cd-β`)
+then runs an applied body in place. Where: between `srcModule` and `srcOrder` (`Emit.srcsAtᵛ`), not in the
+type checker's linker as D523 (1) said: the linker's output feeds the proved front end (`SpecWitness`,
+`ResolveFaithful`), which T1 does not touch; the bridge already accepts `closed` anywhere (polymorphic
+definitions arrive so). Not a core pass: core terms have no weakening along the label table (each body is typed
+over its prefix), and the bridge sees the body as an expression anyway. Measured (`list-sum` owned, N = 20000):
+the fold 330 → 217 instructions per element, answers unchanged. Unused definitions still get their entries
+(code size): removed when the size switch is measured with the rest.
+
+**D625 (2026-12-06, unattended under keep-going, for review): a core pass before the image, and the first fold
+schema at the fold's block (plan 0.159 T1 b, c; `--vcode` only, unproved).** (1) `LinCore.CoreOpt`, run on the
+table and main before `Keys.univ` (`ExprImage.imageAtV`): a many-use closure meeting an environment whose
+closures are known (`known?`) has its body's lent calls (`bev`) replaced by the known bodies (`sub`), its grade
+evidence decided again (`blk?`, `gd?`); where any step fails the term stays as it was. An owned closure body
+(`llamωᶜ`, D480: a lent call runs it on a copy) is substituted only where its environment is words only (the
+copy is free); otherwise the bridge's shared read (D495/D497) stays. Measured (`list-sum`, N = 20000): the fold
+217 → ~101 instructions per element. (2) The algebra read by its meaning (`sev`, a symbolic run over named
+inputs): a fold over `μ(1 + Int × X)` into `Int` whose algebra is a constant `c` on nil and the integer add of
+the head and the folded tail on cons (`sumFold?`). (3) Its code is a FORWARD loop (`VLower.sumFoldFun`): the
+accumulator from 0, each cell read, freed, its head added; at nil `c` added. Law for T2: `foldr (+) c xs =
+foldl (+) 0 xs + c`, by the target's `+` (two's complement, wrapping) associative and commutative with unit 0.
+The schema is chosen at the fold's BLOCK (`VLower.blockFun`), as §4c placed it, not as a core rewrite: the
+core's loop `liter` is graded `eff` (`Blk` has no loop), so a total fold inside `act` code cannot become one —
+tried, and the closure's evidence check rightly refused it. Measured: the fold costs what the list's drop
+costs (8.60 M vs 8.62 M instructions for build-and-fold vs build-and-drop), from ~101 per element. (4) Found
+on the way, a compile-time cause older than this (pattern B8 for `docs/performance-patterns.md`): an Agda `let`
+is substituted, so MAlonzo evaluates the bound expression at every use. `VEmit.colOf` re-ran the whole
+allocation (liveness, graph, colouring, check) three times per name looked up; `VAlloc.walk` walked the rest
+three times per instruction (exponential in a block's length); `VCheck.allocV`, `checkF`, `maxN` likewise; the
+live-in rounds always ran 2B + 2 rounds. Each intermediate is now a function's argument (computed once), the
+rounds stop at the first unchanged round (`VCheck` checks the fixpoint, so nothing rests on it), the
+across-call names come from the same backward pass. The proofs over them (`EmitJump`, `EmitAssemble`,
+`VCheckSound`, `EmitImage`, `EmitStepSim`) check unchanged. cata-capture compiles in 0.18 s (36 s before),
+s0151-cata-pure-alg 0.12 s (26 s). `--dump-core` prints the core before and after the pass.

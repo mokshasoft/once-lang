@@ -108,3 +108,9 @@ most 0.10 s (all 108: 6.6 s) and every seL4 image in at most 0.89 s; the branch 
 - `tests/perf-compare.sh` measures run time and code size against master; compile time is
   measured per program in the same way (master's are the reference above).
 - Every test runner prints minutes per stage; compare with the previous run while waiting.
+
+**B8. An Agda `let` is substituted, not shared (2026-12-06, D625).** `let r = f x in … r … r …` compiles to
+`f x` evaluated at each use; inside a recursion that is exponential, inside a per-element function (`colOf f n`)
+it repeats the whole computation per call. Bind the value as a function's argument (`g (f x)` with
+`g r = … r … r …`), or return a partial application over it (`colOf f = colA (allocV k f)`). Seen in
+`VAlloc.walk`, `VEmit.colOf`, `VCheck.allocV`: 139–716 GB allocated with ~1 MB residency (`+RTS -s`).

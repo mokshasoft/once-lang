@@ -24,6 +24,7 @@ module Once.Compile.Bridge
   , moduleWarnings
   , resolveImports
   , assemblyFromModule
+  , dumpCoreFromModule
   , Alloc (..)
   ) where
 
@@ -93,7 +94,7 @@ toMArch RiscV64 = MTA.C_riscv64_12
 -- rather than silently producing a module with missing decls.
 parseSource :: Text -> Either Text Module
 parseSource source =
-  case MR.d_parse'45'source_38 runs (textToAgda source) of
+  case MR.d_parse'45'source_40 runs (textToAgda source) of
     MSum.C_inj'8321'_38 err -> Left (agdaToText err)
     MSum.C_inj'8322'_42 m   -> Right (Module (unsafeCoerce m))
 
@@ -105,9 +106,9 @@ parseSource source =
 -- checked by nobody.
 moduleImports :: Module -> [ImportRef]
 moduleImports (Module m) =
-  [ ImportRef (map agdaToText (MR.d_import'45'path_42 runs pr))
-              (fmap agdaToText (MR.d_import'45'alias_44 runs pr))
-  | pr <- MR.d_module'45'imports_40 runs m
+  [ ImportRef (map agdaToText (MR.d_import'45'path_44 runs pr))
+              (fmap agdaToText (MR.d_import'45'alias_46 runs pr))
+  | pr <- MR.d_module'45'imports_42 runs m
   ]
 
 -- | Is the module a program (it has a `main` the compiler compiles), or a
@@ -115,7 +116,7 @@ moduleImports (Module m) =
 -- on (`Adequacy.Compile.compile-mir`): `build` links an executable exactly when
 -- the theorem says there are bytes to run (D354).
 isProgram :: Resolved -> Bool
-isProgram (Resolved r) = isJust (MR.d_main'45'ir_46 runs r)
+isProgram (Resolved r) = isJust (MR.d_main'45'ir_48 runs r)
 
 -- | D123/D116: the rounding warnings this module has AT THIS TARGET, rendered.
 --
@@ -128,7 +129,7 @@ isProgram (Resolved r) = isJust (MR.d_main'45'ir_46 runs r)
 -- was only half true — the refusal was gone and the replacement unreachable.
 moduleWarnings :: Arch -> Text -> Resolved -> [Text]
 moduleWarnings arch src (Resolved m) =
-  map agdaToText (MR.d_warnings_50 runs (toMArch arch) (textToAgda src) (unsafeCoerce m))
+  map agdaToText (MR.d_warnings_52 runs (toMArch arch) (textToAgda src) (unsafeCoerce m))
 
 -- | Resolve the user's module against the module map: its references are
 -- resolved, and the signatures of the modules it imports are read from the
@@ -143,7 +144,7 @@ resolveImports
   -> Either Text Resolved
 resolveImports modMap (Module userMod) =
   let agdaMap = map mapEntry modMap
-      agdaResult = MR.d_resolve'45'imports_48 runs (unsafeCoerce agdaMap) (unsafeCoerce userMod)
+      agdaResult = MR.d_resolve'45'imports_50 runs (unsafeCoerce agdaMap) (unsafeCoerce userMod)
   in case agdaResult of
        MSum.C_inj'8321'_38 err -> Left (agdaToText err)
        MSum.C_inj'8322'_42 r   -> Right (Resolved (unsafeCoerce r))
@@ -158,11 +159,18 @@ resolveImports modMap (Module userMod) =
 -- program's linear core image), the file the apex covers (D352, D353).
 -- D489: `unchecked` (`--unchecked`) builds the same file without room checks
 -- (`Emit.assemblyCoreᵘ`): OUTSIDE the proof, running out of memory undetected.
-assemblyFromModule :: Bool -> Alloc -> Bool -> Bool -> Bool -> Arch -> Resolved -> Either Text Text
-assemblyFromModule doOpt alloc inlineAlloc unchecked vcode arch (Resolved mod_) =
-  eitherText (assembly runs doOpt (toMAlloc alloc) inlineAlloc (toMArch arch) (unsafeCoerce mod_))
+-- D624: `inlineAll` (`--inline`, with `--vcode` only) inlines every definition (D623's speed choice);
+-- without it a definition referenced once is inlined, the others stay direct calls.
+assemblyFromModule :: Bool -> Alloc -> Bool -> Bool -> Bool -> Bool -> Arch -> Resolved -> Either Text Text
+assemblyFromModule doOpt alloc inlineAlloc unchecked vcode inlineAll arch (Resolved mod_) =
+  eitherText (assembly doOpt (toMAlloc alloc) inlineAlloc (toMArch arch) (unsafeCoerce mod_))
   -- D524: `vcode` (`--vcode`) the register lowering's first stage (`Emit.assemblyCoreᵛ`): experimental, outside the proof
-  where assembly = if vcode then MR.d_assembly'45'vcode_66 else if unchecked then MR.d_assembly'45'unchecked_54 else MR.d_assembly_52
+  where assembly = if vcode then MR.d_assembly'45'vcode_68 runs inlineAll else if unchecked then MR.d_assembly'45'unchecked_56 runs else MR.d_assembly_54 runs
+
+-- | plan 0.159 T1: the `--vcode` path's linear core, printed (`--dump-core`; `Emit.dumpCoreᵛ`)
+dumpCoreFromModule :: Bool -> Bool -> Arch -> Resolved -> Either Text Text
+dumpCoreFromModule inlineAll doOpt arch (Resolved mod_) =
+  eitherText (MR.d_dump'45'core'45'vcode_70 runs inlineAll doOpt (toMArch arch) (unsafeCoerce mod_))
 
 -- | D470: the cell allocator the compiled program uses (`--alloc`): the slab (a
 -- free list per node size, the default) or the pool (one list, every block the
