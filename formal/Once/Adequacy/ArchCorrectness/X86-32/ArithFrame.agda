@@ -46,6 +46,8 @@ data Kept : Reg → Set where
   k-ebx : Kept ebx
   k-esi : Kept esi
   k-ecx : Kept ecx
+  -- D636: the second allocatable register (no block writes it)
+  k-ebp : Kept ebp
 
 private
   Work : Reg → Set
@@ -97,6 +99,9 @@ private
   work≢ k-ecx (inj₁ refl) ()
   work≢ k-ecx (inj₂ (inj₁ refl)) ()
   work≢ k-ecx (inj₂ (inj₂ refl)) ()
+  work≢ k-ebp (inj₁ refl) ()
+  work≢ k-ebp (inj₂ (inj₁ refl)) ()
+  work≢ k-ebp (inj₂ (inj₂ refl)) ()
 
   wr-keep : ∀ rf w v {r} → Kept r → w ≢ r → readReg (writeReg rf w v) r ≡ readReg rf r
   wr-keep rf eax v k-esp _ = refl
@@ -131,6 +136,14 @@ private
   wr-keep rf edi v k-ecx _ = refl
   wr-keep rf ebp v k-ecx _ = refl
   wr-keep rf esp v k-ecx _ = refl
+  wr-keep rf eax v k-ebp _ = refl
+  wr-keep rf ebx v k-ebp _ = refl
+  wr-keep rf ecx v k-ebp _ = refl
+  wr-keep rf edx v k-ebp _ = refl
+  wr-keep rf esi v k-ebp _ = refl
+  wr-keep rf edi v k-ebp _ = refl
+  wr-keep rf ebp v k-ebp n = ⊥-elim (n refl)
+  wr-keep rf esp v k-ebp _ = refl
 
   regs-keep : ∀ val {r} (k : Kept r) (ps : List (Reg × Word)) rf → All (λ p → proj₁ p ≢ r) ps
             → readReg (EA.write-regs val ps rf) r ≡ readReg rf r
@@ -233,6 +246,11 @@ module _ (val : XInstr → State → Reg → Word) where
     sub-esi = refl
     sub-ecx : readReg (regs s′) ecx ≡ readReg (regs s) ecx
     sub-ecx = block-keep val k-ecx blk s₁
+    -- D636: the allocatable registers: edi the epilogue restores, ebp no block writes
+    sub-edi : readReg (regs s′) edi ≡ readReg (regs s) edi
+    sub-edi = refl
+    sub-ebp : readReg (regs s′) ebp ≡ readReg (regs s) ebp
+    sub-ebp = block-keep val k-ebp blk s₁
     sub-halt : halted s′ ≡ halted s
     sub-halt = block-halt val blk s₁
 

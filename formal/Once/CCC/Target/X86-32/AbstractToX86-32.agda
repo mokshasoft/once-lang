@@ -38,7 +38,9 @@ open import Once.Target.Symbol using (once-symbol-path)
 open import Once.CCC.Target.X86-32.Syntax
   using (Operand; base; base+disp; abs-sym; reg; mem; imm; mov; lea; add; sub; sbb; cmp; push; pop; call; call-sym; ret; je; jbe-fwd; local-1; jbe-fwd2; local-2; label; call-l; mov-code; jmp-l; ud2; test; jne; Program; slot-size; slots)
 open import Once.CCC.Label using (once; callee; e-fn)
-open import Once.Target.X86-32.PhysReg using (Reg; eax; ecx; edx; esp; esi; ebp; ebx)
+open import Once.Target.X86-32.PhysReg using (Reg; eax; ecx; edx; esp; esi; ebp; ebx; edi)
+open import Once.CCC.Target.X86-32.RegSigop using (rsigop-x86-32)
+import Data.List
 open import Once.Spec.Name using (CanonicalName)
 open import Once.SigOp.Info using (SigOpInfo)
 open import Once.Type using (fits-int; fits-float)
@@ -50,7 +52,7 @@ module IntW = OnceWord.Width 32
 
 -- Import AbstractInstr from SMCore
 open import Once.CCC.Machine.SMCore
-  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; AbstractReg; Input1; Output; Gp; Place; p-slot; p-at; p-rec; Src; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code; instr-load; instr-store; instr-alloc-heap; instr-call-closure; instr-sigop; instr-save-closure-reg; instr-reg-op; instr-free-heap; instr-free-chain; instr-room; instr-ctrl; out-nz; r-sigop; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; c-ret; c-entry; c-call-fn; c-start; c-leave)
+  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; AbstractReg; Input1; Output; Gp; Place; p-slot; p-at; p-rec; Src; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code; instr-load; instr-store; instr-alloc-heap; instr-call-closure; instr-sigop; instr-save-closure-reg; instr-reg-op; instr-free-heap; instr-free-chain; instr-room; instr-ctrl; out-nz; r-sigop; ROpnd; ro-reg; ro-at; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; c-ret; c-entry; c-call-fn; c-start; c-leave)
 open import Once.CCC.Machine.Locations using (Slot)
 
 ------------------------------------------------------------------------
@@ -190,7 +192,11 @@ start-tail b rsv =
 reg-for : AbstractReg → Reg
 reg-for Input1 = ecx
 reg-for Output = eax
-reg-for (Gp _) = eax   -- D530: unrealised (`gp-k = 0`), never emitted
+-- D636: the allocatable registers, edi and ebp: callee-saved for C, every arith block saves edi and
+-- leaves ebp, no role and no room check names them (not edx: the arith blocks' and the room checks'
+-- scratch, the chains' spare)
+reg-for (Gp zero)    = edi
+reg-for (Gp (suc _)) = ebp
 
 -- a place's memory operand: a slot esp-relative; a flat value's word k at 4k
 -- from its pointer (plan 0.123 B.4); the allocator record's word k at the
@@ -199,6 +205,11 @@ place-of : Place → Operand
 place-of (p-slot k)  = mem (base+disp esp (slot-to-disp k))
 place-of (p-at r k)  = mem (base+disp (reg-for r) (slot-to-disp k))
 place-of (p-rec k)   = mem (abs-sym alloc-record-symbol (slot-to-disp k))
+
+-- ★ D636: a register SigOp's operand: its register, or a word in memory as a place's
+ropnd-of : ROpnd → Operand
+ropnd-of (ro-reg r)  = reg (reg-for r)
+ropnd-of (ro-at r k) = place-of (p-at r k)
 
 compile-abstract : AbstractInstr → Program
 
@@ -303,9 +314,8 @@ compile-abstract instr-save-closure-reg =
 -- ebp = frame).
 -- plan 0.108: `out-nz`, branch-free (see the x86-64 lowering).
 compile-abstract (instr-reg-op out-nz)             = cmp (reg eax) (imm 1) ∷ sbb (reg eax) (reg eax) ∷ add (reg eax) (imm 1) ∷ []
--- D628: a register-operand SigOp: none on this arch yet (no general registers, `arch-gp x86-32 = 0`, so
--- `VEmit` never emits one: T4 lowers it when the arch gets registers)
-compile-abstract (instr-reg-op (r-sigop _ _ _))   = ud2 ∷ []
+-- D636: a register-operand SigOp: the two-address chain (`RegSigop`)
+compile-abstract (instr-reg-op (r-sigop si as d)) = rsigop-x86-32 si (Data.List.map ropnd-of as) (reg-for d)
 -- Plan 0.53 (mirror x86-64 M3/0.34): flat control. Input1 ptr = ecx (tag at
 -- 0(ecx)).
 compile-abstract (instr-ctrl (c-label n))               = label (once n) ∷ []

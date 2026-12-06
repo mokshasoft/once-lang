@@ -38,7 +38,8 @@ import Data.Nat as ℕ
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong)
 open import Data.Integer using (+_)
-open import Data.List using ([]; _∷_; _++_)
+open import Data.List using (List; []; _∷_; _++_)
+import Data.Maybe
 open import Data.Bool using (Bool; true; false)
 open import Once.Target.SymbolFresh using (host-leave-symbol; host-exhausted-symbol; alloc-record-symbol)
 open import Once.Target.Symbol using (once-symbol-path)
@@ -51,7 +52,9 @@ module IntW = OnceWord.Width 64
   using (fromℤ; modulus)
 open import Once.CCC.Target.RiscV64.Syntax
   using (ld; sd; sub; sltu; addi; li; lla; lla-sym; mv; beq; bne; jal; jalr; j; ret; call-sym; bgeu-fwd; local-1; bgeu-fwd2; local-2; label; unimp; Program; slot-size; slots)
-open import Once.Target.RiscV64.PhysReg using (Reg; a0; t0; sp; s2; fp; t1; s1; ra; t2; zero)
+open import Once.Target.RiscV64.PhysReg using (Reg; a0; t0; sp; s2; fp; t1; s1; ra; t2; zero; s3; s4)
+open import Once.CCC.Target.RiscV64.RegSigop using (rsigop-riscv)
+open import Data.Maybe using (Maybe; just; nothing)
 open import Once.CCC.Label using (once; callee; e-fn)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.SigOp.Info using (SigOpInfo)
@@ -59,7 +62,7 @@ open import Once.Type using (fits-int; fits-float)
 
 -- Import AbstractInstr from SMCore
 open import Once.CCC.Machine.SMCore
-  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; AbstractReg; Input1; Output; Gp; Place; p-slot; p-at; p-rec; Src; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code; instr-load; instr-store; instr-alloc-heap; instr-call-closure; instr-sigop; instr-save-closure-reg; instr-reg-op; instr-free-heap; instr-free-chain; instr-room; instr-ctrl; out-nz; r-sigop; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; c-ret; c-entry; c-call-fn; c-start; c-leave)
+  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; AbstractReg; Input1; Output; Gp; Place; p-slot; p-at; p-rec; Src; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code; instr-load; instr-store; instr-alloc-heap; instr-call-closure; instr-sigop; instr-save-closure-reg; instr-reg-op; instr-free-heap; instr-free-chain; instr-room; instr-ctrl; out-nz; r-sigop; ROpnd; ro-reg; ro-at; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; c-ret; c-entry; c-call-fn; c-start; c-leave)
 open import Once.CCC.Machine.Locations using (Slot)
 
 ------------------------------------------------------------------------
@@ -195,7 +198,16 @@ start-tail b rsv =
 reg-for : AbstractReg → Reg
 reg-for Input1 = t0
 reg-for Output = a0
-reg-for (Gp _) = a0    -- D530: unrealised (`gp-k = 0`), never emitted
+-- D637: the allocatable registers, s3 and s4: callee-saved for C, every arith block keeps them
+-- (`ArithFrame.block-ccc`), no role, room check or the allocator's code names them
+reg-for (Gp zero)    = s3
+reg-for (Gp (suc _)) = s4
+
+-- D637: a register SigOp's operands as registers (none in memory on this arch)
+regs-of : List ROpnd → Maybe (List Reg)
+regs-of []              = just []
+regs-of (ro-reg r ∷ os) = Data.Maybe.map (reg-for r ∷_) (regs-of os)
+regs-of (ro-at _ _ ∷ _) = nothing
 
 -- a place's word as base register and offset, after the setup it needs: a slot
 -- is sp-relative; a flat value's word k is at 8k from its pointer (plan 0.123
@@ -343,9 +355,13 @@ compile-abstract instr-save-closure-reg =
 -- one op left).
 -- plan 0.108: `out-nz` (Output := Output ≠ 0) is `snez a0, a0`.
 compile-abstract (instr-reg-op out-nz)             = sltu a0 zero a0 ∷ []
--- D628: a register-operand SigOp: none on this arch yet (no general registers, `arch-gp riscv64 = 0`, so
--- `VEmit` never emits one: T4 lowers it when the arch gets registers)
-compile-abstract (instr-reg-op (r-sigop _ _ _))   = unimp ∷ []
+-- D637: a register-operand SigOp: the three-address chain (`RegSigop`); every operand a register
+-- (`reg-ops.mem-opnd` is false, so `VEmit` gives no word in memory)
+compile-abstract (instr-reg-op (r-sigop si as d)) = rsigop-or (regs-of as)
+  where
+    rsigop-or : Maybe (List Reg) → Program
+    rsigop-or (just rs) = rsigop-riscv si rs (reg-for d)
+    rsigop-or nothing   = unimp ∷ []
 -- Plan 0.53 (mirror x86-64 M3/0.34): flat control lowers 1-to-1. Labels/jumps
 -- use the SHARED provenance-typed label space (Plan 0.63, D082 — `once` for a
 -- compiler jump); the conditional branches are single compare-and-branch (no

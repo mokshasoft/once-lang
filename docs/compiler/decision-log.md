@@ -27968,3 +27968,44 @@ operands as x86 `Operand`s, and a memory operand's base counts as reading the an
 The list-sum loop is 5 instructions per element, the hand loop's instruction for instruction (`add
 8(%r14), %r13; mov %r14, %rbp; mov (%r14), %r14; test; jne`; the offsets the D633 cell order's). The suite
 (three modes) is at its baseline and seL4 x86_64 passes.
+
+**D636 (2026-12-06, unattended under keep-going, for review): x86-32 allocates two registers, edi and
+ebp, and lowers register SigOps; the x86 chain is one generic two-address lowering.** Plan 0.159 T4.
+(1) `Arith.Machine.TwoAddr`: D628's chain over an arch record (`TwoAddrArch`: registers, operands,
+`mov`/`add`/`sub`, trap, spare, immediate bound). `X86-64/RegSigop` and the new `X86-32/RegSigop` are
+instances of it (spares r8 and edx; 32-bit immediates below 2^31; operands in memory). x86-64's code is
+unchanged (the list-sum loop as D635's).
+(2) x86-32's allocatable registers: edi and ebp. Both are callee-saved for C. Every arith block saves
+and restores edi (`Dispatch.restore`) and none writes ebp. No role, room check or allocator code names
+them, and nothing emits ebp as a frame pointer (the comments saying so describe instructions that are
+gone). edx stays out: it is the arith blocks' and room checks' scratch and the chain's spare. ebx and esi
+hold the closure and the heap. `arch-gp x86-32 = 2`, `fs-gp = 2`, `reg-for` Gp 0 ↦ edi, Gp 1+ ↦ ebp,
+`ropnd-of` as x86-64's, `Backend.reg-ops = RegSigop.reg-ops`.
+(3) The register proofs are written D626's way: `RegRoles` gp-k 2, `FlatCorrespondence` (kr/at/off,
+reg-for-areg, sets-role-at), `ArithFrame` (`k-ebp`, `Sub.sub-edi` by refl, `Sub.sub-ebp`), `ConcFlatSim`
+(gp-eq 2, ar-role, regs-real) and `FlatSimulation.reg-at`. They are UNCHECKED: the cone below them has
+been red since D628/D633 (`FlatStoreWF.wf-abstract` lacks `r-sigop`/`instr-free-chain`; T3). They are
+checked in T3.
+The list-sum loop on x86-32 is 5 instructions per element (`add 4(%ebp),%edi`; the previous cell is
+stored to a slot, since there are two registers for four names). The x86-32 suite with `--vcode` passes 97
+of 98 (the default lowering passes 95), and seL4 x86_32 passes.
+
+**D637 (2026-12-06, unattended under keep-going, for review): riscv64 allocates s3 and s4 and lowers
+register SigOps through a three-address chain; on a load/store arch D635's fused load goes into the
+SigOp's operand register.** Plan 0.159 T4.
+(1) `Arith.Machine.ThreeAddr`: the chain over `ThreeAddrArch` (register and immediate add/sub, li, mv,
+trap, spare, immediate bound). The first two leaves take one instruction (`add T, a, b`). `T` is the
+answer's register, or the spare when a later instruction reads it. `RiscV64/RegSigop` instantiates it:
+spare t2 (the room checks' scratch, which no operand names), immediates below 2^11 (`addi`'s signed 12
+bits), `mem-opnd = false`. `AbstractToRiscV` lowers `r-sigop` (an `ro-at` operand, which VEmit never gives
+here, is `unimp`).
+(2) Registers s3 and s4: callee-saved for C and in the arith blocks' `AgreeCCC` (`block-ccc`). The back
+end does not use them. Not the caller-saved a1/a2/a6/a7/t3/t4: a buffer SigOp calls C and is no call to
+VAlloc. `arch-gp riscv64 = 2`, `fs-gp = 2`. The riscv register proofs (RegRoles, FlatCorrespondence,
+ArithFrame, ConcFlatSim, FlatSimulation) follow in T3 with the rest.
+(3) `VEmit`: a fused single-use load (D635) on an arch without memory operands is loaded straight into
+the SigOp's spill register, instead of into the name's location and then out of it (`opMem`/`opLd`; the
+fusion no longer requires `mem-opnd`).
+The list-sum loop on riscv64 is 5 instructions per element (`ld a0,8(s4); add s3,a0,s3; sd s4,56(sp);
+ld s4,0(s4); bnez`); it was 7 before (3). The riscv64 suite is at its baseline in all three modes, seL4
+riscv64 passes, and the copy-and-sum programs are right at n = 0, 1, 3 and 1000 on all three archs.

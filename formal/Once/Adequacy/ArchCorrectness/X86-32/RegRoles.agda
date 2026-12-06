@@ -33,7 +33,8 @@
 
 module Once.Adequacy.ArchCorrectness.X86-32.RegRoles where
 
-open import Once.Target.X86-32.PhysReg using (Reg; esp; ebx; esi; eax; ecx)
+open import Once.Target.X86-32.PhysReg using (Reg; esp; ebx; esi; eax; ecx; edi; ebp)
+open import Data.Nat using (zero; suc)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles
   using (RegRoles; Role; role-sp; role-clos; role-heap; role-out; role-in1; role-gp)
 
@@ -43,11 +44,12 @@ x86-32-reg-of role-clos    = ebx
 x86-32-reg-of role-heap    = esi
 x86-32-reg-of role-out     = eax
 x86-32-reg-of role-in1     = ecx
--- D530: no allocatable register yet (every GPR is io or ccc); `Gp` is
--- unrealised (`gp-k = 0`), so where it maps does not matter
-x86-32-reg-of (role-gp _)  = eax
+-- D636: the allocatable registers, `edi` and `ebp` (callee-saved for C; every arith block restores edi
+-- and leaves ebp: `ArithFrame.Sub.sub-edi/sub-ebp`; not `edx`, the arith and room checks' scratch)
+x86-32-reg-of (role-gp zero)    = edi
+x86-32-reg-of (role-gp (suc _)) = ebp
 
 x86-32-roles : RegRoles Reg
-x86-32-roles = record { reg-of = x86-32-reg-of ; gp-k = 0 }
+x86-32-roles = record { reg-of = x86-32-reg-of ; gp-k = 2 }
 
 module RegRoles′ = RegRoles x86-32-roles

@@ -1,0 +1,46 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+------------------------------------------------------------------------
+-- Once.CCC.Target.RiscV64.RegSigop — D637 (plan 0.159 T4): a register-operand SigOp (`SMCore.r-sigop
+-- si as d`) on riscv64: the three-address machine's chain (`Arith.Machine.ThreeAddr`) at riscv64's
+-- registers, `addi`'s 12-bit immediate, and its spare `t2` (the lowering's scratch: no operand names
+-- it). No operand in memory (a load/store machine). OUTSIDE THE PROOF until T3 (`--vcode` alone emits
+-- it).
+------------------------------------------------------------------------
+
+module Once.CCC.Target.RiscV64.RegSigop where
+
+open import Data.Nat using (ℕ)
+open import Data.Bool using (Bool; false)
+open import Data.Integer using (+_; -_)
+open import Data.List using (List; [])
+import Data.String
+open import Once.SigOp.Info using (SigOpInfo)
+open import Once.CCC.Machine.SMCore using (RegOps)
+open import Once.Arith.Machine.ThreeAddr using (ThreeAddrArch; module ThreeAddr)
+open import Once.CCC.Target.RiscV64.Syntax
+open import Once.Target.RiscV64.PhysReg using (Reg; t2; showReg)
+
+-- the literals `addi` holds: a signed 12-bit immediate, so (`n` added or subtracted) those below 2^11
+imm12-bound : ℕ
+imm12-bound = 2048
+
+eqR : Reg → Reg → Bool
+eqR a b = Data.String._==_ (showReg a) (showReg b)
+
+arch : ThreeAddrArch
+arch = record
+  { Reg = Reg ; Ins = Instr ; eqR = eqR
+  ; addR = add ; subR = sub
+  ; addN = λ d a n → addi d a (+ n) ; subN = λ d a n → addi d a (- (+ n))
+  ; liN = λ d n → li d (+ n) ; mvR = mv ; trapI = unimp
+  ; spare = t2 ; imm-bound = imm12-bound }
+
+-- ★ riscv64's register SigOps: the chains, every operand in a register
+reg-ops : RegOps
+reg-ops = record { inline = ThreeAddr.inline? arch ; mem-opnd = false }
+
+-- ★ the lowering
+rsigop-riscv : ∀ {A B} → SigOpInfo A B → List Reg → Reg → Program
+rsigop-riscv si rs d = ThreeAddr.rsigop arch si rs d

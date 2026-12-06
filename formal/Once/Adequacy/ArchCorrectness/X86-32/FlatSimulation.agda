@@ -305,7 +305,7 @@ reg-at : ∀ {hv : HeapView} {fs : FlatState} {s : X.State} → C.FlatCorrespond
        → ∀ r → {C.FlatCorrespondence.ValidReg (regs (floc fs)) r} → xreadReg (xregs s) (reg-for r) ≡ C.FlatCorrespondence.enc-sv hv (readReg (regs (floc fs)) r)
 reg-at dc Output = C.FlatCorrespondence.FlatCorr.out-eq dc
 reg-at dc Input1 = C.FlatCorrespondence.FlatCorr.in1-eq dc
-reg-at dc (Gp i) {() , _}   -- this target has no allocatable register yet (`gp-k = 0`)
+reg-at {s = s} dc (Gp i) {v} = trans (cong (xreadReg (xregs s)) (C.reg-for-areg (Gp i))) (C.FlatCorrespondence.reg-eq dc (Gp i) {v})
 
 -- Generic single-`mov reg,reg` block-step: any straight-line instruction
 -- whose x86 block is one `mov (reg dst) (reg src)`. The caller supplies the

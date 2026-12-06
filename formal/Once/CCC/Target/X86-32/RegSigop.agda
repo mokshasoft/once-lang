@@ -1,0 +1,62 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+------------------------------------------------------------------------
+-- Once.CCC.Target.X86-32.RegSigop — D636 (plan 0.159 T4): a register-operand SigOp (`SMCore.r-sigop
+-- si as d`) on x86-32: the two-address machine's chain (`Arith.Machine.TwoAddr`) at x86-32's
+-- registers, its immediates, an operand in a register or in memory (`k(r)`), and its spare `edx` (the
+-- lowering's scratch: no operand names it). OUTSIDE THE PROOF until T3 (`--vcode` alone emits it).
+------------------------------------------------------------------------
+
+module Once.CCC.Target.X86-32.RegSigop where
+
+open import Data.Nat using (ℕ)
+open import Data.Bool using (Bool; true; false)
+open import Data.List using (List)
+open import Data.Maybe using (Maybe; just; nothing)
+import Data.String
+open import Once.SigOp.Info using (SigOpInfo)
+open import Once.CCC.Machine.SMCore using (RegOps)
+open import Once.Arith.Machine.TwoAddr using (TwoAddrArch; module TwoAddr)
+open import Once.CCC.Target.X86-32.Syntax
+open import Once.Target.X86-32.PhysReg using (Reg; edx; showReg)
+
+-- the literals an x86-32 ALU instruction holds as its operand: a 32-bit immediate, so (an `Int` a
+-- signed 32-bit word) the non-negative ones below 2^31
+imm32-bound : ℕ
+imm32-bound = 2147483648
+
+eqR : Reg → Reg → Bool
+eqR a b = Data.String._==_ (showReg a) (showReg b)
+
+regOf : Operand → Maybe Reg
+regOf (reg r) = just r
+regOf (mem _) = nothing
+regOf (imm _) = nothing
+
+-- does an operand read register `d` (a word in memory, through its base)
+readsM : Mem → Reg → Bool
+readsM (base r)        d = eqR r d
+readsM (base+disp r _) d = eqR r d
+{-# CATCHALL #-}
+readsM m               d = false
+
+readsO : Operand → Reg → Bool
+readsO (reg r) d = eqR r d
+readsO (mem m) d = readsM m d
+readsO (imm _) d = false
+
+arch : TwoAddrArch
+arch = record
+  { Reg = Reg ; Opnd = Operand ; Ins = Instr
+  ; eqR = eqR ; regO = reg ; immO = imm ; regOf = regOf ; readsO = readsO
+  ; movI = mov ; addI = add ; subI = sub ; trapI = ud2
+  ; spare = edx ; imm-bound = imm32-bound }
+
+-- ★ x86-32's register SigOps: the chains, an operand in a register or in memory
+reg-ops : RegOps
+reg-ops = record { inline = TwoAddr.inline? arch ; mem-opnd = true }
+
+-- ★ the lowering
+rsigop-x86-32 : ∀ {A B} → SigOpInfo A B → List Operand → Reg → Program
+rsigop-x86-32 si rs d = TwoAddr.rsigop arch si rs d

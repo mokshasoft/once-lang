@@ -327,18 +327,27 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
     consR r t (just (c , rs)) = just (t ++ c , r ∷ rs)
     consR r t nothing         = nothing
 
-    -- (`mf`: an operand already placed, D635's word in memory)
-    opRegs : (ℕ → Maybe ROpnd) → List AbstractReg → List ℕ → Maybe (AbstractTrace × List ROpnd)
-    opAt   : (ℕ → Maybe ROpnd) → Maybe ROpnd → ℕ → List AbstractReg → List ℕ → Maybe (AbstractTrace × List ROpnd)
-    opSlot : (ℕ → Maybe ROpnd) → ℕ → List AbstractReg → List ℕ → Maybe (AbstractTrace × List ROpnd)
+    -- (`mf`: an operand whose word is in memory, at word `k` of the block register `r` points at:
+    -- D635/D637's fused load. On an arch whose operands may be in memory the operand itself, else
+    -- loaded into a free register, as a name in a slot is)
+    Mem′ : Set
+    Mem′ = Maybe (AbstractReg × ℕ)
+
+    opRegs : (ℕ → Mem′) → List AbstractReg → List ℕ → Maybe (AbstractTrace × List ROpnd)
+    opAt   : (ℕ → Mem′) → Mem′ → ℕ → List AbstractReg → List ℕ → Maybe (AbstractTrace × List ROpnd)
+    opMem  : (ℕ → Mem′) → Bool → AbstractReg → ℕ → List AbstractReg → List ℕ → Maybe (AbstractTrace × List ROpnd)
+    opLd   : (ℕ → Mem′) → Src → List AbstractReg → List ℕ → Maybe (AbstractTrace × List ROpnd)
     opRegs mf free []       = just ([] , [])
     opRegs mf free (a ∷ as) = opAt mf (mf a) a free as
-    opAt mf (just o) a free as = consR o [] (opRegs mf free as)
-    opAt mf nothing  a free as = if inReg a then consR (ro-reg (gp a)) [] (opRegs mf free as) else opSlot mf a free as
-    opSlot mf a []       as = nothing
-    opSlot mf a (f ∷ fs) as = consR (ro-reg f) (instr-load (s-word (p-slot (sl a))) f ∷ []) (opRegs mf fs as)
+    opAt mf (just (r , k)) a free as = opMem mf (RegOps.mem-opnd ro) r k free as
+    opAt mf nothing        a free as =
+      if inReg a then consR (ro-reg (gp a)) [] (opRegs mf free as) else opLd mf (s-word (p-slot (sl a))) free as
+    opMem mf true  r k free as = consR (ro-at r k) [] (opRegs mf free as)
+    opMem mf false r k free as = opLd mf (s-word (p-at r k)) free as
+    opLd mf src []       as = nothing
+    opLd mf src (f ∷ fs) as = consR (ro-reg f) (instr-load src f ∷ []) (opRegs mf fs as)
 
-    noMem : ℕ → Maybe ROpnd
+    noMem : ℕ → Mem′
     noMem _ = nothing
 
     vopReg : Sig → List ℕ → List ℕ → Maybe (AbstractTrace × List ROpnd) → AbstractTrace
@@ -401,17 +410,18 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
     consT t (r , m) = t ++ r , m
 
     -- ★ D635: a load whose word has its one use in the register sigop next (`once`), its block's
-    -- pointer in a register, on an arch whose operands may be in memory: the sigop's operand in memory,
-    -- no load (x86 `addq 8(%r14), %r13`). Only when the sigop is a register sigop as it stands (its
-    -- other operands placed, one answer); else the load, then the sigop
+    -- pointer in a register: on an arch whose operands may be in memory the sigop's operand in memory,
+    -- no load (x86 `addq 8(%r14), %r13`); D637: else loaded straight into the sigop's operand register,
+    -- the name no location (riscv `ld a0, 8(s4); add s3, a0, s3`). Only when the sigop is a register
+    -- sigop as it stands (its other operands placed, one answer); else the load, then the sigop
     once : ℕ → Bool
     once h = countN h us ≡ᵇ 1
 
-    atH : ℕ → ROpnd → ℕ → Maybe ROpnd
+    atH : ℕ → AbstractReg × ℕ → ℕ → Mem′
     atH h o a = if h ≡ᵇ a then just o else nothing
 
     fuse? : ℕ → ℕ → Sig → List ℕ → Bool
-    fuse? h p s as = RegOps.mem-opnd ro ∧ regSig s ∧ inReg p ∧ once h ∧ memN h as
+    fuse? h p s as = regSig s ∧ inReg p ∧ once h ∧ memN h as
 
     -- ★ a code; `ps` the blocks' parameters, `nx` the block laid out next, `m` the next stub label (past the blocks')
     codeC : (ℕ → List ℕ) → ℕ → ℕ → VCode ℕ → AbstractTrace × ℕ
@@ -419,7 +429,7 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
     fuseC : (ℕ → List ℕ) → ℕ → ℕ → VIns ℕ → Sig → List ℕ → List ℕ → VCode ℕ → VCode ℕ
           → Maybe (AbstractTrace × List ROpnd) → AbstractTrace × ℕ
     seqC ps nx m (vld h p j) c₀@(vop s as rs ⨾ c) =
-      if fuse? h p s as then fuseC ps nx m (vld h p j) s as rs c c₀ (opRegs (atH h (ro-at (gp p) j)) spillRegs as)
+      if fuse? h p s as then fuseC ps nx m (vld h p j) s as rs c c₀ (opRegs (atH h (gp p , j)) spillRegs as)
       else consT (insC (vld h p j)) (codeC ps nx m c₀)
     {-# CATCHALL #-}
     seqC ps nx m i c = consT (insC i) (codeC ps nx m c)

@@ -121,6 +121,8 @@ library
       MAlonzo.Code.Once.Arith.Machine.Compile
       MAlonzo.Code.Once.Arith.Machine.IR
       MAlonzo.Code.Once.Arith.Machine.Chain
+      MAlonzo.Code.Once.Arith.Machine.TwoAddr
+      MAlonzo.Code.Once.Arith.Machine.ThreeAddr
       MAlonzo.Code.Once.Arith.Machine.Recognise
       MAlonzo.Code.Once.Arith.Machine.Rewrite
       MAlonzo.Code.Once.Arith.Machine.Shape
@@ -154,6 +156,8 @@ library
       MAlonzo.Code.Once.CCC.Target.X86Z45Z32.Syntax
       MAlonzo.Code.Once.CCC.Target.X86Z45Z64.AbstractToX86
       MAlonzo.Code.Once.CCC.Target.X86Z45Z64.RegSigop
+      MAlonzo.Code.Once.CCC.Target.X86Z45Z32.RegSigop
+      MAlonzo.Code.Once.CCC.Target.RiscV64.RegSigop
       MAlonzo.Code.Once.CCC.Target.X86Z45Z64.CodeGen.Primitives
       MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Emit
       MAlonzo.Code.Once.CCC.Target.X86Z45Z64.File
