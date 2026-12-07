@@ -29095,3 +29095,22 @@ own SigOps.**
 - `VStepSum.sum-call` returns the relation paired with `v-θ ≡` the call point's `θ`.
 - `VSumStep.SumStep.inj′`: `Inj` holds at the end for every `InvH` heap. It is the call's `Inj`, carried by `inj-less` over `held-drop`, since the end holds no id the call did not.
 - This is what the base relation R₀ needs to keep across the step (`Inj` is `sum-call`'s premise; D706 states R₀).
+
+**D706 (2026-12-08, unattended, for review): the base relation R₀ (`LinCore/VBase.BaseR`) and `step₀`'s fold-call case (`base-sum`).**
+- **`BaseR c r m n σ k`** has three parts:
+  - `VRelated c r m n σ`;
+  - `HFree c`: no `halted` on the code or in a loop body;
+  - `Inj θ h` at every `InvH` heap.
+- **Why `HFree`, not a `k ≢ halted` premise:**
+  - compiled code holds no `halted`; only a halting op's step reaches it, and `step₀` answers that step with `VHalt`, so the base never needs to hold at `halted`;
+  - `no-halted₀` is then immediate (`HFree halted = ⊥`);
+  - the call's continuation is `HFree` too, which is `sum-step`'s `k ≢ halted`.
+  - `Keys.CIn halted = ⊤` could not serve, because steps to `halted` must keep `CIn`.
+  - **Obligation this adds to the other `step₀` cases:** keep `HFree` (a straight step: the tail; a call: the block's code; a return: the frame's code). That needs `HFree` for compiled blocks and for return frames, to be added with those cases.
+- **`base-sum` is `step₀`'s case at `call (kfold ds′ LIST alg) ⨾ k` with `sumFold? ≡ just …`:**
+  - `N` is the arm's steps;
+  - `k′ = loops rest + 0`;
+  - `AheadR` is (rest, nio, the new `BaseR` at `k` with `mbase x`, refl);
+  - the log equation comes from `SumStep.log`/`iot`;
+  - the credit holds by `zl`.
+- **Cost:** VBase checks in 37 s and 2.6 GB, near the cap. Further cases go in their own modules, with `step₀` assembled by dispatch.

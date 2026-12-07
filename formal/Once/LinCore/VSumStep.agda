@@ -11,10 +11,9 @@
 -- the fold's value on top, its log unchanged; the placement stays injective
 -- on what is held there (the list's ids left).
 --
--- What `VRunAhead.BaseSim.step₀` takes from here: the rest as `AheadR`'s
--- path, its credit `loops rest′ + k`. The credit's bound, `loops rest′ ≤
--- vctrls N σ`, is the open obligation (D703): the image's fold uses no
--- counted loop, but `simI` records only a lower bound on a path's loops.
+-- What `VRunAhead.BaseSim.step₀` takes from here (`VBase.base-sum`): the
+-- rest as `AheadR`'s path; it enters no counted loop (`zl`, D704: `simI`'s
+-- count is exact and the fold's run has no rounds), so the credit is free.
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
