@@ -25,6 +25,7 @@ import DirectedHoTT.Metatheory.Entries as Entries
 open import DirectedHoTT.Spec.SigExtend using ( _⊑ᴰ_ )
 import DirectedHoTT.Examples.PredsCore as Core₀
 open import DirectedHoTT.Spec.Base hiding ( _,,_; _×_ )
+import DirectedHoTT.Spec.Base as Bᶜ
 module DirectedHoTT.Examples.Knot.RuleRow (𝒮 : Defs) (wf : WfK 𝒮) (core : Core₀.Kc ⊑ᴰ 𝒮) where
 open import DirectedHoTT.Prelude using ( _≡_; refl; sym; trans; cong; cong₂ )
 open import Agda.Builtin.Nat using ( zero; suc ) renaming ( Nat to ℕ )
@@ -34,7 +35,7 @@ open import DirectedHoTT.Spec.Scope
 open import DirectedHoTT.Spec.Syntax
 open import DirectedHoTT.Spec.Rules
   using ( Meta; mt; mn; _∋ᴹ_; here; there; Ex; _++_; fms; Rule; metas; prems; concl; Prem; prem; _≐_; side
-        ; Tele; ◇; KSide; no-Nat; flat; rules; ClE; kcls )
+        ; Tele; ◇; KSide; no-Nat; flat; sideS; sideK; rules; ClE; kcls )
   renaming ( _▸_ to _▸ʳ_ )
 import DirectedHoTT.Spec.Bind as G
 open import DirectedHoTT.Lib.Syn 𝒮 (Defs.size 𝒮) (Entries.okᵂ 𝒮 wf) using ( nsucs; nsucs-sub )
@@ -46,9 +47,23 @@ open import DirectedHoTT.Examples.Knot.JudgeCase 𝒮 wf using ( w1; w1-sub )
 open import DirectedHoTT.Examples.Knot.Preds 𝒮 wf core using ( ⌜Flat⌝; ⌜Flat⌝-sub; ⌜NNC⌝; ⌜NNC⌝-sub )
 open import DirectedHoTT.Examples.Knot.ConTags 𝒮 wf using ( srtK )
 open import DirectedHoTT.Examples.Knot.RuleRead 𝒮 wf
-  using ( OAsg; _^ᵒ_; _≗ᵒ_; ⟪_⟫ᴷ; ⟪⟫ᴷ-sub'; CONSᵒ; WKN )
-open import DirectedHoTT.Examples.Knot.Sub 𝒮 wf using ( trav )
-open import DirectedHoTT.Examples.Knot.Sig 𝒮 wf using ( kU; knzero )
+  using ( OAsg; _^ᵒ_; _≗ᵒ_; ⟪_⟫ᴷ; ⟪⟫ᴷ-sub'; MTy; OAsg⊢; nsucs-ren; ⊢⟪⟫ᴷ )
+open import DirectedHoTT.Examples.Knot.Sig 𝒮 wf using ( kU; knzero; K; KSig )
+open import DirectedHoTT.Spec.Typing 𝒮 (Defs.size 𝒮)
+open import DirectedHoTT.Metatheory.TySub 𝒮 (Defs.size 𝒮) using ( ⊢wk; ⊢-cast )
+open import DirectedHoTT.Lib.Syn 𝒮 (Defs.size 𝒮) (Entries.okᵂ 𝒮 wf) using ( ⊢nsucs; SI; SD )
+open import DirectedHoTT.Lib.Sugar 𝒮 (Defs.size 𝒮) (Entries.okᵂ 𝒮 wf) using ( tag; _,ₚ_ )
+open import DirectedHoTT.Lib.Tel 𝒮 (Defs.size 𝒮) (Entries.okᵂ 𝒮 wf) using ( TelOK; ok-ι; ok-ρ )
+open import DirectedHoTT.Lib.SynView 𝒮 (Defs.size 𝒮) (Entries.okᵂ 𝒮 wf)
+  using ( PayV; ⊢recFst; ⊢recSnd; ⊢natFst; ⊢natSnd; ⊢atDepthSK )
+open import DirectedHoTT.Examples.Knot.Ctx 𝒮 wf using ( KCtx; ⊢⌜Ty⌝; ⊢cext )
+open import DirectedHoTT.Examples.Knot.JudgeIx 𝒮 wf using ( ⊢⌜Tm⌝; ⊢tmIx; ⊢tyIx; JT; CTat; ⊢ctxOf; ⊢tyOf )
+open import DirectedHoTT.Examples.Knot.JudgeCase 𝒮 wf using ( okσJ; wkN; wkK; wkG; toTm; hereTm )
+open import DirectedHoTT.Examples.Knot.Lookup 𝒮 wf using ( toTy; hereTy )
+open import DirectedHoTT.Examples.Knot.Preds 𝒮 wf core using ( ⊢⌜Flat⌝; ⊢⌜NNC⌝ )
+open import DirectedHoTT.Examples.Knot.Ctors 𝒮 wf using ( ⊢kU; ⊢knzero )
+open import DirectedHoTT.Lib.NatCode 𝒮 (Defs.size 𝒮) using ( toI )
+open import DirectedHoTT.Examples.Knot.ConTags 𝒮 wf using ( shOf; kshape )
 
 private
   variable
@@ -214,19 +229,19 @@ module _ {Ψ : List Meta} where
 
   prefix : (ms : List Meta) → (∀ {m} → ms ∋ᴹ m → Ψ ∋ᴹ m) → List (Prem Ψ) → (s : Srt) → ClE (kcls s) Ψ zero →
            RTm Δ → RTm Δ → RTm Δ → OAsg Ψ Δ → Tel Δ
-  prefix []       ι ps s C J G X θ = premsT ps s C J G X θ
-  prefix (m ∷ ms) ι ps s C J G X θ =
-    tσ (mcode m J) (prefix ms (λ x → ι (there x)) ps s C (w1 J) (w1 G) (w1 X) (setᵒ (ι here) v₀ (θ ^ʷ)))
+  prefix []       ιᴹ ps s C J G X θ = premsT ps s C J G X θ
+  prefix (m ∷ ms) ιᴹ ps s C J G X θ =
+    tσ (mcode m J) (prefix ms (λ x → ιᴹ (there x)) ps s C (w1 J) (w1 G) (w1 X) (setᵒ (ιᴹ here) v₀ (θ ^ʷ)))
 
-  prefix-sub : (σ : Sub Δ Θ) (ms : List Meta) (ι : ∀ {m} → ms ∋ᴹ m → Ψ ∋ᴹ m) (ps : List (Prem Ψ)) (s : Srt) (C : ClE (kcls s) Ψ zero)
+  prefix-sub : (σ : Sub Δ Θ) (ms : List Meta) (ιᴹ : ∀ {m} → ms ∋ᴹ m → Ψ ∋ᴹ m) (ps : List (Prem Ψ)) (s : Srt) (C : ClE (kcls s) Ψ zero)
                {J G X : RTm Δ} {θ : OAsg Ψ Δ} {J' G' X' : RTm Θ} {θ' : OAsg Ψ Θ} →
                subTm σ J ≡ J' → subTm σ G ≡ G' → subTm σ X ≡ X' → (θ ^ᵒ σ) ≗ᵒ θ' →
-               subTm σ ⌜ prefix ms ι ps s C J G X θ ⌝ᵗ ≡ ⌜ prefix ms ι ps s C J' G' X' θ' ⌝ᵗ
-  prefix-sub σ []       ι ps s C eJ eG eX h = premsT-sub σ ps s C eJ eG eX h
-  prefix-sub σ (m ∷ ms) ι ps s C {J} {G} {X} {θ} refl refl refl h =
+               subTm σ ⌜ prefix ms ιᴹ ps s C J G X θ ⌝ᵗ ≡ ⌜ prefix ms ιᴹ ps s C J' G' X' θ' ⌝ᵗ
+  prefix-sub σ []       ιᴹ ps s C eJ eG eX h = premsT-sub σ ps s C eJ eG eX h
+  prefix-sub σ (m ∷ ms) ιᴹ ps s C {J} {G} {X} {θ} refl refl refl h =
     cong₂ (λ S B → dσ S (lam B)) (mcode-sub σ m J)
-      (prefix-sub (extS σ) ms (λ x → ι (there x)) ps s C (w1-sub σ J) (w1-sub σ G) (w1-sub σ X)
-                  (setᵒ-sub (extS σ) (ι here) refl (^ʷ-sub σ {θ} h)))
+      (prefix-sub (extS σ) ms (λ x → ιᴹ (there x)) ps s C (w1-sub σ J) (w1-sub σ G) (w1-sub σ X)
+                  (setᵒ-sub (extS σ) (ιᴹ here) refl (^ʷ-sub σ {θ} h)))
 
 ------------------------------------------------------------------------
 -- 4. ★ THE ROW of a rule, and its law, once
@@ -249,19 +264,125 @@ rowOf-law {s = s} {c} R σ q j p cl =
     (++ᵒ-pt {θ = fieldsᵒ (kfields c) p} {η = dummies (metas R)} (fieldsᵒ-sub σ (kfields c) p) (dummies-sub σ (metas R)))
 
 ------------------------------------------------------------------------
--- 5. ★ THE GATE: `⊢app`'s row is the generated one, up to the
---    conclusion's instantiation (the generator's opaque `sub0`, which is
---    `trav … (SINGLE J u)`; the reading's is `trav … (CONS J J u (WKN 0))`,
---    the same environment after one β)
+-- 5. ★ THE TYPING: every row is a well-formed telescope, once
 ------------------------------------------------------------------------
 
-module Gate where
-  open import DirectedHoTT.Examples.Knot.JudgeRowsGen 𝒮 wf core using ( T⊢appA )
+-- what the conclusion's type must be: nothing for a type rule
+XOK : Srt → (Ξ : Ctx) → RTm ⌊ Ξ ⌋ → RTm ⌊ Ξ ⌋ → Set
+XOK ty Ξ J X = ⊤
+XOK tm Ξ J X = Ξ ⊢ X ∷ K 0 J
 
-  gate-app : (q j p cl : RTm Δ) →
-    let J = w1 (w1 j) ; F1 = w1 (w1 (fst (snd p))) in
-    rowOf (rules `app tt) q j p cl
-      ≡ tσ (⌜Ty⌝ j) (tσ (⌜Ty⌝ (nsuc (w1 j)))
-          (T⊢appA J (w1 (w1 (fst cl))) (w1 (w1 (snd cl))) (w1 (w1 (fst p))) F1 (w1 v₀) v₀
-                  (trav 0 (nsuc J) v₀ J (CONSᵒ J J F1 (WKN 0))) (⌜Ty⌝ J)))
-  gate-app q j p cl = refl
+⊢⌜S⌝ : {Ξ : Ctx} (s : Srt) {d : RTm ⌊ Ξ ⌋} → Ξ ⊢ d ∷ El ⌜Nat⌝ → Ξ ⊢ ⌜S⌝ s d ∷ U
+⊢⌜S⌝ ty dd = ⊢⌜Ty⌝ dd
+⊢⌜S⌝ tm dd = ⊢⌜Tm⌝ dd
+
+toS : {Ξ : Ctx} (s : Srt) {d a : RTm ⌊ Ξ ⌋} → Ξ ⊢ a ∷ K (srtK s) d → Ξ ⊢ a ∷ El (⌜S⌝ s d)
+toS ty da = toTy da
+toS tm da = toTm da
+
+⊢mcode : {Ξ : Ctx} (m : Meta) {J : RTm ⌊ Ξ ⌋} → Ξ ⊢ J ∷ El ⌜Nat⌝ → Ξ ⊢ mcode m J ∷ U
+⊢mcode (mt s b) dJ = ⊢⌜S⌝ s (⊢nsucs b dJ)
+⊢mcode mn       dJ = ⊢⌜Nat⌝
+
+-- the variable a σ binds, at its metavariable's type
+hereM : {Ξ : Ctx} (m : Meta) {J : RTm ⌊ Ξ ⌋} → (Ξ ▹ El (mcode m J)) ⊢ v₀ ∷ MTy m (w1 J)
+hereM {Ξ} (mt ty b) {J} = ⊢-cast (cong (K 0) (nsucs-ren vs b J)) (hereTy {Ξ} {nsucs b J})
+hereM {Ξ} (mt tm b) {J} = ⊢-cast (cong (K 1) (nsucs-ren vs b J)) (hereTm {Ξ} {nsucs b J})
+hereM mn = ⊢var Bᶜ.here
+
+⊢dummy : {Ξ : Ctx} (m : Meta) {J : RTm ⌊ Ξ ⌋} → Ξ ⊢ J ∷ El ⌜Nat⌝ → Ξ ⊢ dummy m ∷ MTy m J
+⊢dummy (mt ty b) dJ = ⊢kU (⊢nsucs b dJ)
+⊢dummy (mt tm b) dJ = ⊢knzero (⊢nsucs b dJ)
+⊢dummy mn        dJ = toI ⊢nzero
+
+module _ {Ξ : Ctx} {J : RTm ⌊ Ξ ⌋} (dJ : Ξ ⊢ J ∷ El ⌜Nat⌝) where
+
+  ⊢dummies : (ms : List Meta) → OAsg⊢ Ξ J (dummies ms)
+  ⊢dummies (m ∷ ms) here      = ⊢dummy m dJ
+  ⊢dummies (m ∷ ms) (there x) = ⊢dummies ms x
+
+  ⊢++ᵒ : ∀ {Ψ₀ ms} {θ : OAsg Ψ₀ ⌊ Ξ ⌋} {η : OAsg ms ⌊ Ξ ⌋} → OAsg⊢ Ξ J θ → OAsg⊢ Ξ J η → OAsg⊢ Ξ J (θ ++ᵒ η)
+  ⊢++ᵒ {Ψ₀ = []}     dθ dη x         = dη x
+  ⊢++ᵒ {Ψ₀ = _ ∷ Ψ₀} dθ dη here      = dθ here
+  ⊢++ᵒ {Ψ₀ = _ ∷ Ψ₀} dθ dη (there x) = ⊢++ᵒ {Ψ₀ = Ψ₀} (λ y → dθ (there y)) dη x
+
+  ⊢setᵒ : ∀ {Ψ m} (x : Ψ ∋ᴹ m) {t : RTm ⌊ Ξ ⌋} {θ : OAsg Ψ ⌊ Ξ ⌋} → Ξ ⊢ t ∷ MTy m J → OAsg⊢ Ξ J θ → OAsg⊢ Ξ J (setᵒ x t θ)
+  ⊢setᵒ here      dt dθ here      = dt
+  ⊢setᵒ here      dt dθ (there y) = dθ (there y)
+  ⊢setᵒ (there x) dt dθ here      = dθ here
+  ⊢setᵒ (there x) dt dθ (there y) = ⊢setᵒ x dt (λ z → dθ (there z)) y
+
+  -- the payload's components, at their fields' sorts and depths
+  ⊢fieldsᵒ : (fs : List (G.Field Srt)) {a p : RTm ⌊ Ξ ⌋} →
+             Ξ ⊢ p ∷ PayV (shOf fs) (a ,ₚ J) (SI 2) (SD KSig) → OAsg⊢ Ξ J (fieldsᵒ fs p)
+  ⊢fieldsᵒ (G.fld s b ∷ fs) {a} dp here =
+    ⊢atDepthSK {sg = KSig} {a = a} {j = J} {s = srtK s} {k = b} (⊢recFst {sh = shOf fs} dp)
+  ⊢fieldsᵒ (G.fld s b ∷ fs) dp (there x) = ⊢fieldsᵒ fs (⊢recSnd {sh = shOf fs} dp) x
+  ⊢fieldsᵒ (G.fnat ∷ fs)    dp here      = ⊢natFst {sh = shOf fs} dp
+  ⊢fieldsᵒ (G.fnat ∷ fs)    dp (there x) = ⊢fieldsᵒ fs (⊢natSnd {sh = shOf fs} dp) x
+
+-- the environment, one binder deeper
+⊢^ʷ : ∀ {Ψ} {Ξ : Ctx} {B : RTy ⌊ Ξ ⌋} {J : RTm ⌊ Ξ ⌋} {θ : OAsg Ψ ⌊ Ξ ⌋} → OAsg⊢ Ξ J θ → OAsg⊢ (Ξ ▹ B) (w1 J) (θ ^ʷ)
+⊢^ʷ {J = J} dθ {mt s b} x = ⊢-cast (cong (K (srtK s)) (nsucs-ren vs b J)) (wkK (dθ x))
+⊢^ʷ dθ {mn} x = wkN (dθ x)
+
+⊢X^ʷ : (s : Srt) {Ξ : Ctx} {B : RTy ⌊ Ξ ⌋} {J X : RTm ⌊ Ξ ⌋} → XOK s Ξ J X → XOK s (Ξ ▹ B) (w1 J) (w1 X)
+⊢X^ʷ ty _  = tt
+⊢X^ʷ tm dX = wkK dX
+
+module _ {Ψ : List Meta} where
+
+  module _ {Ξ : Ctx} {J : RTm ⌊ Ξ ⌋} (dJ : Ξ ⊢ J ∷ El ⌜Nat⌝) {θ : OAsg Ψ ⌊ Ξ ⌋} (dθ : OAsg⊢ Ξ J θ) where
+
+    ⊢ctxK : ∀ {b} (T : Tele Ψ b) {G : RTm ⌊ Ξ ⌋} → Ξ ⊢ G ∷ KCtx J → Ξ ⊢ ctxK T J G θ ∷ KCtx (nsucs b J)
+    ⊢ctxK ◇                    dG = dG
+    ⊢ctxK (_▸ʳ_ {k = k} T A)   dG = ⊢cext (⊢nsucs k dJ) (⊢ctxK T dG) (⊢⟪⟫ᴷ {J = J} dJ {θ = θ} dθ A)
+
+    ⊢premIx : (b : ℕ) (T : Tele Ψ b) (s : Srt) (e : Ex Ψ s b) (A : ClE (kcls s) Ψ b) {G : RTm ⌊ Ξ ⌋} →
+              Ξ ⊢ G ∷ KCtx J → Ξ ⊢ premIx b T s e A J G θ ∷ El JT
+    ⊢premIx b T ty e A dG = ⊢tyIx (⊢nsucs b dJ) (⊢ctxK T dG) (⊢⟪⟫ᴷ {J = J} dJ {θ = θ} dθ e)
+    ⊢premIx b T tm e A dG = ⊢tmIx (⊢nsucs b dJ) (⊢ctxK T dG) (⊢⟪⟫ᴷ {J = J} dJ {θ = θ} dθ e) (⊢⟪⟫ᴷ {J = J} dJ {θ = θ} dθ A)
+
+    okConcl : (s : Srt) (C : ClE (kcls s) Ψ zero) {X : RTm ⌊ Ξ ⌋} → XOK s Ξ J X → TelOK Ξ JT (conclT s C J X θ)
+    okConcl ty C dX = ok-ι
+    okConcl tm C dX = okσJ (⊢⌜Id⌝ (⊢⌜Ty⌝ dJ) (toTy dX) (toTy (⊢⟪⟫ᴷ {J = J} dJ {θ = θ} dθ C))) ok-ι
+
+    ⊢side : (p : KSide) (e : Ex Ψ (sideS p) (sideK p)) → Ξ ⊢ sideCode p J (⟪ e ⟫ᴷ J θ) ∷ U
+    ⊢side no-Nat e = ⊢⌜NNC⌝ dJ (⊢⟪⟫ᴷ {J = J} dJ {θ = θ} dθ e)
+    ⊢side flat   e = ⊢⌜Flat⌝ dJ (⊢⟪⟫ᴷ {J = J} dJ {θ = θ} dθ e)
+
+  okPrems : (ps : List (Prem Ψ)) (s : Srt) (C : ClE (kcls s) Ψ zero)
+            {Ξ : Ctx} {J G X : RTm ⌊ Ξ ⌋} {θ : OAsg Ψ ⌊ Ξ ⌋} →
+            Ξ ⊢ J ∷ El ⌜Nat⌝ → Ξ ⊢ G ∷ KCtx J → XOK s Ξ J X → OAsg⊢ Ξ J θ →
+            TelOK Ξ JT (premsT ps s C J G X θ)
+  okPrems [] s C {J = J} {θ = θ} dJ dG dX dθ = okConcl dJ {θ = θ} dθ s C dX
+  okPrems (prem b T s' e A ∷ ps) s C {J = J} {θ = θ} dJ dG dX dθ =
+    ok-ρ (⊢premIx dJ {θ = θ} dθ b T s' e A dG) (okPrems ps s C dJ dG dX dθ)
+  okPrems (_≐_ {s'} {k} e₁ e₂ ∷ ps) s C {J = J} {θ = θ} dJ dG dX dθ =
+    okσJ (⊢⌜Id⌝ (⊢⌜S⌝ s' (⊢nsucs k dJ)) (toS s' (⊢⟪⟫ᴷ {J = J} dJ {θ = θ} dθ e₁)) (toS s' (⊢⟪⟫ᴷ {J = J} dJ {θ = θ} dθ e₂)))
+         (okPrems ps s C (wkN dJ) (wkG dG) (⊢X^ʷ s dX) (⊢^ʷ {θ = θ} dθ))
+  okPrems (side p e ∷ ps) s C {J = J} {θ = θ} dJ dG dX dθ =
+    okσJ (⊢side dJ {θ = θ} dθ p e)
+         (okPrems ps s C (wkN dJ) (wkG dG) (⊢X^ʷ s dX) (⊢^ʷ {θ = θ} dθ))
+
+  okPrefix : (ms : List Meta) (ιᴹ : ∀ {m} → ms ∋ᴹ m → Ψ ∋ᴹ m) (ps : List (Prem Ψ)) (s : Srt) (C : ClE (kcls s) Ψ zero)
+             {Ξ : Ctx} {J G X : RTm ⌊ Ξ ⌋} {θ : OAsg Ψ ⌊ Ξ ⌋} →
+             Ξ ⊢ J ∷ El ⌜Nat⌝ → Ξ ⊢ G ∷ KCtx J → XOK s Ξ J X → OAsg⊢ Ξ J θ →
+             TelOK Ξ JT (prefix ms ιᴹ ps s C J G X θ)
+  okPrefix []       ιᴹ ps s C dJ dG dX dθ = okPrems ps s C dJ dG dX dθ
+  okPrefix (m ∷ ms) ιᴹ ps s C {J = J} {θ = θ} dJ dG dX dθ =
+    okσJ (⊢mcode m dJ)
+      (okPrefix ms (λ x → ιᴹ (there x)) ps s C (wkN dJ) (wkG dG) (⊢X^ʷ s dX)
+                (⊢setᵒ (wkN dJ) (ιᴹ here) {θ = θ ^ʷ} (hereM m {J}) (⊢^ʷ {θ = θ} dθ)))
+
+-- ★ every rule's row is a well-formed telescope
+xok : (s : Srt) {Ξ : Ctx} {j cl : RTm ⌊ Ξ ⌋} → Ξ ⊢ cl ∷ El (CTat ((tag (srtK s)) ,ₚ j)) → XOK s Ξ j (snd cl)
+xok ty dc = tt
+xok tm dc = ⊢tyOf dc
+
+okRow : ∀ {s} {c : KCon s} (R : Rule c) {Ξ : Ctx} {q j p cl : RTm ⌊ Ξ ⌋} →
+        Ξ ⊢ j ∷ El ⌜Nat⌝ → Ξ ⊢ p ∷ PayV (kshape c) ((tag (srtK s)) ,ₚ j) (SI 2) (SD KSig) →
+        Ξ ⊢ cl ∷ El (CTat ((tag (srtK s)) ,ₚ j)) → TelOK Ξ JT (rowOf R q j p cl)
+okRow {s} {c} R {j = j} {p} dj dp dc =
+  okPrefix (metas R) (inr (fms (kfields c))) (prems R) s (concl R) dj (⊢ctxOf dc) (xok s dc)
+    (⊢++ᵒ dj {θ = fieldsᵒ (kfields c) p} (⊢fieldsᵒ dj (kfields c) dp) (⊢dummies dj (metas R)))

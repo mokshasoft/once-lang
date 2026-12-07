@@ -918,3 +918,42 @@ already stated the weakening (its row strengthened). Who pays:
   encoder (`strength` and two casts gone), the generated decoder (no
   `wk-agree-tm` casts, no `occ-ren-tm` arguments), and the Knot's `tr` row
   now has the Spec rule's shape, which is what d2's `rowOf` needs.
+
+#### 7.4.2 d2 (2026-12-07)
+
+- **d2 ✅** `Examples/Knot/RuleRow` (388 lines, every rule): `rowOf R q j p c`
+  is σ per metavariable (its sort's code at its depth), then premise by
+  premise ρ (`tmIx`/`tyIx` under the premise's context extension, `cext`
+  of the readings), σ (`⌜Id⌝`) per equation, σ (`⌜NNC⌝`/`⌜Flat⌝`) per
+  side, then the conclusion as a Ford. Its law `rowOf-law : TelLaw (rowOf
+  R)` and its typing `okRow : … → TelOK Ξ JT (rowOf R q j p c)` are each
+  one recursion over the premise list on top of d1. The generated rows
+  need ~30 definitions per rule (`JudgeRowsGen`, 3 951 lines).
+- **The prefix is current-context, not `Δ ⋯ n`.** The first version bound
+  all metavariables, then read the body in `Δ` extended `n` times. That
+  is fine for the law, but the typing needs a `Ctx` whose erasure IS that
+  `Cx`, and no recursion on a variable list gives that definitionally.
+  So each binder instead weakens the environment `(J, G, X, θ)` and fills
+  its own metavariable's slot (`setᵒ`). Unfilled slots hold a placeholder
+  of the right sort (`kU`, `knzero`, `nzero`), so the assignment is typed
+  at every step and no "bound so far" invariant is needed.
+- **Gate ✅** (`Knot/RuleRowGate`, kept apart so `RuleRow` does not depend
+  on the rows it will replace): `rowOf (rules \`app _)` IS the generated
+  `T⊢appA` by `refl`, except for the conclusion's environment. The
+  generator's opaque `sub0` is `trav … (SINGLE J u)` and the reading's is
+  `trav … (CONS J J u (WKN 0))`: the same environment after one β, but
+  not the same term.
+- **Where the uniform row differs from the generated ones** (d3's input):
+  1. CASE rows (`lam`, `pair`, the codes, `con`): the generator matches
+     the conclusion type's head; `rowOf` Fords it.
+  2. Solved metavariables: the generator substitutes a metavariable
+     equal to the conclusion type (`fst`'s `A := X`) or to an equation's
+     right-hand side (`tr`'s `d := ⌜Hom⌝ …`). `rowOf` keeps them as σ and
+     Fords the equation.
+  3. Layout: the generator puts side proofs in the σ prefix; `rowOf`
+     keeps them in premise order.
+  4. Instantiation: `sub0`/`nrsK`/`fsucSK`/… (opaque helpers, D-cost
+     reasons) against the reading's `trav`+`CONS`.
+  All four are representation choices, not meaning. d3 decides them by
+  the decoder's cost; d4 swaps the rows wholesale, so the uniform row
+  does not have to equal the generated one.
