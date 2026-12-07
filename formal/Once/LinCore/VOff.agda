@@ -144,3 +144,10 @@ module O {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       oh i = subst (Oth i ≤_) (sym (hx i)) (m≤n+m (Oth i) (cnt v i))
       vh : ∀ i → cnt v i ≤ h i
       vh i = subst (cnt v i ≤_) (sym (hx i)) (m≤m+n (cnt v i) (Oth i))
+
+  -- (D700) the top operand's counts are under the heap's: what `VSumSeg.cells-of` takes
+  top-le : ∀ {Es S U′} (es : Slots Es) {A} (v : MV A) (os : Stk S) (r : Ret U′ T₀) {n h}
+         → InvH (es ∥ (v ∷ˢ os)) r n h → ∀ i → cnt v i ≤ h i
+  top-le es v os r {h = h} inv i =
+    subst (cnt v i ≤_) (sym (trans (InvH.i-exact inv i) (rearr (own es i) (cnt v i) (held os i) (OwnR r i))))
+          (m≤m+n (cnt v i) _)

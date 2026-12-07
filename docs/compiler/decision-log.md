@@ -29000,3 +29000,32 @@ own SigOps.**
 **D699 (2026-12-07, unattended under keep-going): `VFind.find-prog` — lookup in the whole program.**
 - `findFn (mainV ∷ vprog) (e-fn (nameOf (idx p))) ≡ just (blockFun (idx p) κ (lookupA blocks-all p))`.
 - `mainV` is named `nameOf (length (allK U))`, and `idx p < length (allK U)`, so the lookup passes over it.
+
+**D700 (2026-12-07, unattended under keep-going): ★★ the fold call on the machine (`LinCore/VStepSum.sum-call`).**
+- **Statement.** At a related call of a recognised list fold, the machine runs to the caller's next point and is related there with `mbase x` on top. The premises:
+  - `VRelated (call (kfold ds′ LIST alg) ⨾ k) r (es ∥ v ∷ˢ os) n σ`;
+  - `InvH` and `Inj θ h`;
+  - `sumFold? LIST alg ≡ just (c , s , hf)` and `isAdd s`;
+  - the image fold's `FoldR s hf c (elems v) x`.
+- **How it is assembled:**
+  - `VStepCall.at-call` now exposes the callee's `κ∈` and `g ≡ nameOf (idx κ∈)`;
+  - the lookup is `VFind.FB.find-fold`;
+  - the arm's code facts are `VSumBlocks` (split on `hf` and `c`; VLower's local `args`/`nilEnd` stay stuck otherwise);
+  - the arguments use `gets-++⁺` and `sets-last`;
+  - the list uses `vv-lseg`, `cells-of` and `VOff.top-le`;
+  - `VSumCall.callRun` runs the arm;
+  - the frame uses `freed-frm` and `off-top`;
+  - the answer is `answer-exact` plus `SumFoldVal.fold-ans`, carried across widths by `fold-bits`.
+- **Target facts.** They are the record `SumArch`, each arch discharging it. Its fields:
+  - the add's register effect and its `Int`-ness;
+  - the literal load (`litW`, `lit-out`, `lit-kept`, `ilit`, `lit-int`);
+  - `w-int` and `iw` for `wordOf {int}`;
+  - `bits : int-bits (fs-numerics FS) ≡ int-bits fmt`, which each arch has as `numerics-agree`.
+- **Check-time rule found here:** never make Agda compare two spellings of the concrete program.
+  - Comparing `findFn` or `mainV` across module copies, or across `vprog` versus `funsOf …`, reduces `mainV`, i.e. its whole lowered code. It took minutes (`find-prog` 185 s; `fF` 191 s).
+  - So `VFind.FB` names the program once (`Prog`) and proves `find-fold` about it. `VStepSum.SS` takes the program and that lookup as parameters (`Pv`, `fP`), and an instantiation passes `FB.Prog` and `FB.find-fold`.
+  - Times: VFind 29 s, VStepSum 49 s (profiled). The rest of VStepSum's time is `STEPS`, 20 s, where two machine copies' `stepsS` are compared at a concrete count.
+- **Not yet covered:**
+  - the image side of the call step (the image's run of `call κ`, its path and loop credit);
+  - `Inj` after the step;
+  - the arch discharge of `SumArch`.

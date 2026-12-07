@@ -48,6 +48,8 @@ open import Once.LinCore.VWords fmt ans bw using (module VRelW)
 open import Once.LinCore.VCode fmt using (VFun; VCode; _⨾_; vcall; module Machine; module Step)
 open import Once.LinCore.VLower fmt bw
 open import Once.LinCore.VLowAt fmt bw
+open import Once.LinCore.Lower fmt bw using (nameOf; idx)
+open import Data.List.Membership.Propositional using (_∈_)
 import Once.LinCore.VRel
 import Once.LinCore.VNames
 import Once.LinCore.VFrame
@@ -78,10 +80,13 @@ module SC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     belowA-up (n ∷ ns) (b , bs) le = below-up n b le , belowA-up ns bs le
 
   -- ★ a related call point, the caller's side
-  record AtCall {E Es S U′ A} (k : Codeᴵ (E ∷ Es ∣ Bt int ∷ S) U′) (r : Ret U′ T₀)
+  record AtCall {E Es S U′ A} (κ : Key (bsig (just E) A (Bt int))) (k : Codeᴵ (E ∷ Es ∣ Bt int ∷ S) U′) (r : Ret U′ T₀)
                 (es : Slots (E ∷ Es)) (v : MV A) (os : Stk S) (σ : VState) (θ : Id → ℕ) : Set where
     field
       g    : CanonicalName
+      -- (D700) the callee: the universe's block, called by its index's name
+      κ∈   : (bsig (just E) A (Bt int) , κ) ∈ allK U
+      g-at : g ≡ nameOf (idx κ∈)
       aE aV : Nm
       c    : ℕ
       cK   : VCode ℕ
@@ -97,12 +102,12 @@ module SC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   at-call : ∀ {E Es S U′ A} {κ : Key (bsig (just E) A (Bt int))} {k : Codeᴵ (E ∷ Es ∣ Bt int ∷ S) U′} {r : Ret U′ T₀}
               {es : Slots (E ∷ Es)} {v : MV A} {os : Stk S} {n σ}
-          → (V : VRelated (call κ ⨾ k) r (es ∥ v ∷ˢ os) n σ) → AtCall k r es v os σ (VRelated.v-θ V)
+          → (V : VRelated (call κ ⨾ k) r (es ∥ v ∷ˢ os) n σ) → AtCall κ k r es v os σ (VRelated.v-θ V)
   at-call {E = E} {Es = Es} {es = es} {v} {os} {σ = σ}
     record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow ((nE ∷ nEs) ∥ₙ (nV ∷ nOs)) (ei , ec) kk kg σL fi)
            ; v-here = (hc , hb , hf , (pe , (pV , pOs)) , ((bE , bEs) , (bV , bOs))) ; v-kr = kr ; v-run = ru } =
     record
-      { g = _ ; aE = nE ; aV = nV ; c = c₀ ; cK = codeOf F (Next.L′ Nx)
+      { g = _ ; κ∈ = ei ; g-at = refl ; aE = nE ; aV = nV ; c = c₀ ; cK = codeOf F (Next.L′ Nx)
       ; at-code = trans hc (Next.at Nx)
       ; argE = envN-see nE nEs es pe
       ; argV = pV

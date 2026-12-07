@@ -14,7 +14,7 @@
 open import Data.Nat using (ℕ; zero; suc; _+_; _<_)
 open import Data.Nat.Properties using (+-identityʳ; +-suc; <-irrefl; m<m+n)
 open import Data.Bool using (Bool; true; false; if_then_else_)
-open import Data.List using (List; []; _∷_; _++_)
+open import Data.List using (List; []; _∷_; _++_; length)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)
@@ -109,20 +109,29 @@ module FB {Γ} (ds : Defs Γ) (f : LTm Γ One One) {FS : FrameSemantics}
   tramp-thunk j (ktrc _ _)       = []
   tramp-thunk j (ktrf _ _)       = []
 
+  -- one function passed over, one found: over variables, so no lookup is ever evaluated (D700: `findFn`
+  -- of the concrete program, reduced to compare, evaluates `mainV`'s name over the whole universe)
+  skip1 : ∀ g fs x → does (VFun.name g ≟ᴱ x) ≡ false → findFn (g ∷ fs) x ≡ findFn fs x
+  skip1 g fs x e = if-false (just g) (findFn fs x) e
+
+  hit1 : ∀ g fs x → does (VFun.name g ≟ᴱ x) ≡ true → findFn (g ∷ fs) x ≡ just g
+  hit1 g fs x e = if-true (just g) (findFn fs x) e
+
   -- thunks are passed over
   skip : ∀ xs ys n → All Thunk xs → findFn (xs ++ ys) (e-fn n) ≡ findFn ys (e-fn n)
   skip []       ys n []       = refl
-  skip (g ∷ xs) ys n (t ∷ ts) = trans (if-false _ _ (t n)) (skip xs ys n ts)
+  skip (g ∷ xs) ys n (t ∷ ts) = trans (skip1 g (xs ++ ys) (e-fn n) (t n)) (skip xs ys n ts)
 
   -- ★★ block `j + idx p`'s name finds its function
   find-block : ∀ ks (es : All BIn ks) j {σ} {κ : Key σ} (p : (σ , κ) ∈ ks)
              → findFn (funsOf ks es j) (e-fn (nameOf (j + idx p))) ≡ just (blockFun (j + idx p) κ (lookupA es p))
   find-block ((σ , κ) ∷ ks) (e ∷ es) j (here refl) =
     subst (λ i → findFn (funsOf ((σ , κ) ∷ ks) (e ∷ es) j) (e-fn (nameOf i)) ≡ just (blockFun i κ e)) (sym (+-identityʳ j))
-      (if-true _ _ (dec-true (VFun.name (blockFun j κ e) ≟ᴱ e-fn (nameOf j)) (name-block j κ e)))
+      (hit1 (blockFun j κ e) (tramp j κ ++ funsOf ks es (suc j)) (e-fn (nameOf j)) (dec-true (VFun.name (blockFun j κ e) ≟ᴱ e-fn (nameOf j)) (name-block j κ e)))
   find-block ((σ′ , κ′) ∷ ks) (e ∷ es) j {κ = κ} (there p) =
-    trans (if-false _ _ (dec-false (VFun.name (blockFun j κ′ e) ≟ᴱ e-fn (nameOf (j + suc (idx p))))
-                           (λ q → ne (nameOf-inj (e-fn-inj (trans (sym (name-block j κ′ e)) q))))))
+    trans (skip1 (blockFun j κ′ e) (tramp j κ′ ++ funsOf ks es (suc j)) (e-fn (nameOf (j + suc (idx p))))
+            (dec-false (VFun.name (blockFun j κ′ e) ≟ᴱ e-fn (nameOf (j + suc (idx p))))
+                           (λ q → ne (nameOf-inj {j} {j + suc (idx p)} (e-fn-inj {nameOf j} {nameOf (j + suc (idx p))} (trans (sym (name-block j κ′ e)) q))))))
       (trans (skip (tramp j κ′) (funsOf ks es (suc j)) _ (tramp-thunk j κ′))
         (subst (λ i → findFn (funsOf ks es (suc j)) (e-fn (nameOf i)) ≡ just (blockFun i κ (lookupA es p)))
                (sym (+-suc j (idx p))) (find-block ks es (suc j) p)))
@@ -142,11 +151,30 @@ module FB {Γ} (ds : Defs Γ) (f : LTm Γ One One) {FS : FrameSemantics}
     idx< (here _)  = Data.Nat.s≤s Data.Nat.z≤n
     idx< (there p) = Data.Nat.s≤s (idx< p)
 
-  -- ★★ D699: in the whole program (`mainV ∷ vprog`), a block's name finds its function: `mainV`'s name
+  -- from index 0, over variables (so the `0 +` goes without evaluating a program)
+  find-block0 : ∀ ks (es : All BIn ks) {σ} {κ : Key σ} (p : (σ , κ) ∈ ks)
+              → findFn (funsOf ks es 0) (e-fn (nameOf (idx p))) ≡ just (blockFun (idx p) κ (lookupA es p))
+  find-block0 ks es p = find-block ks es 0 p
+
+  -- ★★ D699: in the whole program (`mainV ∷ vprog`, its blocks spelled out: D700, `findFn` of the
+  -- concrete program is never reduced to compare), a block's name finds its function: `mainV`'s name
   -- (`nameOf (length (allK U))`) is past every block's
   find-prog : ∀ {σ} {κ : Key σ} (p : (σ , κ) ∈ allK U)
-            → findFn (mainV ∷ vprog) (e-fn (nameOf (idx p))) ≡ just (blockFun (idx p) κ (lookupA blocks-all p))
+            → findFn (mainV ∷ funsOf (allK U) blocks-all 0) (e-fn (nameOf (idx p))) ≡ just (blockFun (idx p) κ (lookupA blocks-all p))
   find-prog p =
-    trans (if-false _ _ (dec-false (VFun.name mainV ≟ᴱ e-fn (nameOf (idx p)))
-                           (λ q → <-irrefl (sym (nameOf-inj (e-fn-inj q))) (idx< p))))
-          (find-block (allK U) blocks-all 0 p)
+    trans (skip1 mainV (funsOf (allK U) blocks-all 0) (e-fn (nameOf (idx p)))
+            (dec-false (VFun.name mainV ≟ᴱ e-fn (nameOf (idx p)))
+              (λ q → <-irrefl (sym (nameOf-inj {length (allK U)} {idx p} (e-fn-inj {nameOf (length (allK U))} {nameOf (idx p)} q))) (idx< p))))
+          (find-block0 (allK U) blocks-all p)
+
+  -- the whole program, named here once (D700): a user instantiates with `Prog` and `find-fold`, so no
+  -- two spellings of it are ever compared (that reduces `mainV`, its whole code: minutes)
+  Prog : List (VFun ℕ)
+  Prog = mainV ∷ funsOf (allK U) blocks-all 0
+
+  -- ★★ a recognised fold's name finds the arm, in the whole program (no block evidence in the statement)
+  find-fold : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} (alg : Tm Γ′ E (LF∙ F A) A) (p : (bsig (just E) (μt F) A , kfold ds′ F alg) ∈ allK U) {r}
+            → sumFold? F alg ≡ just r
+            → findFn Prog (e-fn (nameOf (idx p))) ≡ just (sumFoldFun (idx p) (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) r)
+  find-fold ds′ F alg p q = trans (find-prog p) (cong just (block-sum (idx p) ds′ F alg (lookupA blocks-all p) q))
+
