@@ -761,3 +761,42 @@ Open:
   still open.
 - `Comparison/GcdRoute2Kernel` was already out of memory at S6 (§5); it
   waits on the user's port-or-retire decision (PLAN-CASE).
+
+### 7.3 Stage C: the syntactic metatheory collapses (2026-12-05 – 12-07)
+
+Three steps, each measured against stage B (`8aece6f48`) and `dt-dhott-poc`:
+
+| step | what | module | stage B → C | `dt-dhott-poc` |
+|---|---|---|---|---|
+| `80b5daffb` | `JMap` (Spec/Rule): two instances of the judgment over the same rules; maps of the conversions and the primitives lift to every derivation | SigMono | 60 GB / 37 s → 0.76 GB / 3 s | 1.8 GB / 1 s |
+| | | SigExt | 78 GB / 56 s → 9.6 GB / 3 s | — / 3 s |
+| `cd6153291` | `Metatheory/RulePres`: preservation ONCE for every rule signature (4 cases); TySub's ren/sub lemmas are its instances | TySub | 116 GB / 58 s → 3.1 GB / 3 s | 7.5 GB / 4 s |
+| `c7a0df081` | premises an iterated PRODUCT, a function of the premise list, not a datatype indexed by it (inversion only reduces the list) | Validity | 74 → 31 s | 4 s |
+| | | SubjectReduction | 93 → 68 s | 39 s |
+
+(GB = allocation.) `_≅ᴷ_` moved to `Spec/Reduction 𝒮` so that typings at
+different name bounds share one conversion. `cf0b34f22`: the premise-list
+synonyms stay out of `Spec/Typing`'s public interface (they clash with
+`Lib/Sorted`'s and `Lib/Syn`'s names).
+
+**Sweep at `cf0b34f22` (one module per process, check.sh's cap, 305 modules):
+300 green.**
+
+- `Examples/Dogfood` exceeds the cap (re-run alone on a quiet machine:
+  killed after 6 min). It is the open use-site cost of §7.2.2, and stage C
+  does not touch it. `AmrecInst`, `DivC` and `Trust/Examples` fail only
+  through it.
+- `Examples/PredsCore` was killed in the sweep, but that was CONTENTION
+  (MemAvailable 1.8 GB next to another session's agda). `Knot/CoreRef`
+  re-checked it green 6 minutes later. Note that on `dt-dhott-poc` it
+  already peaks at 4.9 GB (PwCore 4.3 GB): the checker-by-evaluation core
+  segments sit at the cap on BOTH branches. At stage B, `PwCore` exceeded
+  the comparison profiler's 5 GB cap with the same allocation as the base
+  (170 GB) but twice the residency (4.7 vs 2.2 GB), which blocked ~60 Knot
+  modules in that comparison.
+- `Comparison/GcdRoute2Kernel` was not run (out of memory since S6; port or
+  retire, PLAN-CASE).
+
+Before the branch is compared with `dt-dhott-poc` and fast-forwarded: rerun
+`tools/compare-branches.sh` for the candidate on a quiet machine, and decide
+on Dogfood (the §2b use-site layer, or accept it).
