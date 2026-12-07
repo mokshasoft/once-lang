@@ -29074,3 +29074,18 @@ own SigOps.**
     - (a) **exact accounting** — `OutI`/`PausedI` carry `loops steps ≡ J run` (or an upper bound), with `J` a `RunAlg`, and `Plain` fold runs have `J = 0`. This touches the 1272-line `ImageSim*` family and `FlatTop` (the slot path, retiring per D689).
     - (b) `SumFoldPath` built from the block-level pieces with a stack-above invariant.
   - Proposed: (a), once the remaining base-simulation cases are stated. Until then the call case states the bound as a premise.
+
+**D704 (2026-12-08, unattended under keep-going, for review): the image's loop count is exact (`ImageSim`'s `lp : loops steps ≡ j`), and D703's credit obligation is discharged for the fold call.**
+- **Exact accounting was nearly free; D703's estimate was wrong.** D703 took `simI`'s bound `rounds run ≤ loops steps` to be a real weakening, so a fold's path could not be shown loop-free. On inspection, every weakening was an equality in disguise:
+  - `wkS`'s uses were `exitJ = 0`, associativity, and `j ≡ 0`;
+  - `wkR` was unused;
+  - `leaf`/`pre`/`after`/`called′` add the step's own `loopC c`, which is `0` at every concrete non-loop code. So `simI`'s clauses check unchanged.
+- **The change:**
+  - `OutI`/`PausedI` carry `loops steps ≡ j`.
+  - The silent-step combinators (`pre`, `preP`, `preH`, `preR`, `after`, `leaf`, `called′`, `calledP′`, `calledH`, `calledR′`, `around`) state their index as `loopC c + j`.
+  - `wkO`/`wkS` take `≡`; `wkR` is removed.
+  - `image-cut` keeps its public `≤`, derived by `≤-reflexive`.
+- **The fold's runs enter no loop:**
+  - SevSound's `Out` and SumFoldRun's `FOut` gain `r0 : rounds run ≡ 0`. `sound` refutes `liter`; each clause gives `refl`, the sub-run's `r0`, or `cong₂ _+_`.
+  - `VSumStep.SumStep` gains `zl : loops rest ≡ 0`, from `OutI.lp` of the predicted path, `FOut.r0`, `Uncons.lps`, and `ahead-step`'s count.
+- **Effect:** the call case needs no credit premise; D703's options (a)/(b) are superseded.

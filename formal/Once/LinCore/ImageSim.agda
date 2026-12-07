@@ -20,7 +20,7 @@ open import Data.Bool using (if_then_else_)
 import Data.Bool
 open import Data.Nat using (ℕ; suc; _+_; _∸_; _≤_; z≤n; s≤s; _≟_)
 import Data.Nat.Properties
-open import Data.Nat.Properties using (n∸n≡0; ≤-trans; ≤-refl; ≤-reflexive; +-mono-≤; m≤n+m; m≤m+n; +-identityʳ)
+open import Data.Nat.Properties using (n∸n≡0; ≤-trans; ≤-refl; ≤-reflexive; +-mono-≤; m≤n+m; m≤m+n; +-identityʳ; +-comm)
 open import Data.List using (List; []; _∷_; _++_)
 open import Data.List.Properties using (++-assoc; ++-identityʳ; map-++)
 open import Data.List.Relation.Unary.All.Properties using (++⁺)
@@ -32,7 +32,7 @@ open import Data.Product using (_×_)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Empty using (⊥-elim)
 open import Relation.Nullary using (yes; no)
-open import Relation.Binary.PropositionalEquality using (subst; sym; cong; trans)
+open import Relation.Binary.PropositionalEquality using (subst; sym; cong; cong₂; trans)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base)
@@ -117,23 +117,29 @@ loops-++ (_⟫_ {t₁ = u₁} {t₂ = u₂} x st₁) st₂ {- -}
   = trans (loops-subst (sym (++-assoc u₁ u₂ _)) (x ⟫ stepsI-++ st₁ st₂))
           (trans (cong (isLoop x +_) (loops-++ st₁ st₂)) (sym (Data.Nat.Properties.+-assoc (isLoop x) (loops st₁) (loops st₂))))
 
--- a bound kept past more steps, or joined
+-- a count (exact, D704) past one more step first, or joined
 lp-pre : ∀ {T sh U sh′ U′ sh″ U″} {c : Codeᴵ sh U} {r : Ret U T} {c′ : Codeᴵ sh′ U′} {r′ : Ret U′ T}
            {c″ : Codeᴵ sh″ U″} {r″ : Ret U″ T} {m m′ m″ n n′ n″ t₁ t₂} {j}
-         (x : StepI c r m n t₁ c′ r′ m′ n′) (st : StepsI c′ r′ m′ n′ t₂ c″ r″ m″ n″) → j ≤ loops st → j ≤ loops (x ⟫ st)
-lp-pre x st h = ≤-trans h (m≤n+m (loops st) (isLoop x))
+         (x : StepI c r m n t₁ c′ r′ m′ n′) (st : StepsI c′ r′ m′ n′ t₂ c″ r″ m″ n″) → loops st ≡ j → loops (x ⟫ st) ≡ isLoop x + j
+lp-pre x st h = cong (isLoop x +_) h
 
 lp-++ : ∀ {T sh U sh′ U′ sh″ U″} {c : Codeᴵ sh U} {r : Ret U T} {c′ : Codeᴵ sh′ U′} {r′ : Ret U′ T}
           {c″ : Codeᴵ sh″ U″} {r″ : Ret U″ T} {m m′ m″ n n′ n″ t₁ t₂} {j₁ j₂}
         (st₁ : StepsI c r m n t₁ c′ r′ m′ n′) (st₂ : StepsI c′ r′ m′ n′ t₂ c″ r″ m″ n″)
-      → j₁ ≤ loops st₁ → j₂ ≤ loops st₂ → j₁ + j₂ ≤ loops (stepsI-++ st₁ st₂)
-lp-++ st₁ st₂ h₁ h₂ = subst (_ ≤_) (sym (loops-++ st₁ st₂)) (+-mono-≤ h₁ h₂)
+      → loops st₁ ≡ j₁ → loops st₂ ≡ j₂ → loops (stepsI-++ st₁ st₂) ≡ j₁ + j₂
+lp-++ st₁ st₂ h₁ h₂ = trans (loops-++ st₁ st₂) (cong₂ _+_ h₁ h₂)
+
+-- one step's count
+loops-oneI : ∀ {T sh U sh′ U′} {c : Codeᴵ sh U} {r : Ret U T} {c′ : Codeᴵ sh′ U′} {r′ : Ret U′ T} {m m′ n n′ t}
+           (x : StepI c r m n t c′ r′ m′ n′) → loops (oneI x) ≡ isLoop x + 0
+loops-oneI {t = t} x = loops-subst (++-identityʳ t) (x ⟫ done)
 
 lp-post : ∀ {T sh U sh′ U′ sh″ U″} {c : Codeᴵ sh U} {r : Ret U T} {c′ : Codeᴵ sh′ U′} {r′ : Ret U′ T}
             {c″ : Codeᴵ sh″ U″} {r″ : Ret U″ T} {m m′ m″ n n′ n″ t₁ t₂} {j}
-          (st₁ : StepsI c r m n t₁ c′ r′ m′ n′) (st₂ : StepsI c′ r′ m′ n′ t₂ c″ r″ m″ n″)
-        → j ≤ loops st₁ → j ≤ loops (stepsI-++ st₁ st₂)
-lp-post {j = j} st₁ st₂ h = subst (_≤ _) (+-identityʳ j) (lp-++ st₁ st₂ h z≤n)
+          (st₁ : StepsI c r m n t₁ c′ r′ m′ n′) (x : StepI c′ r′ m′ n′ t₂ c″ r″ m″ n″)
+        → loops st₁ ≡ j → loops (stepsI-++ st₁ (oneI x)) ≡ isLoop x + j
+lp-post {j = j} st₁ x h =
+  trans (lp-++ st₁ (oneI x) h (loops-oneI x)) (trans (cong (j +_) (+-identityʳ (isLoop x))) (+-comm j (isLoop x)))
 
 ------------------------------------------------------------------------
 -- 2. WHAT A STRETCH OF THE IMAGE CLAIMS (A16's §4–§5, the return stack
@@ -152,7 +158,7 @@ record OutI {T sh U sh′ U′} (c : Codeᴵ sh U) (r : Ret U T) (m : Cfg sh) (n
     steps : StepsI c r m n mt c′ r′ m′ n′
     woven : Weave tmp (erase t) ts mt
     bal   : TBal (tmps ts)
-    lp    : j ≤ loops steps
+    lp    : loops steps ≡ j
 
 -- to some point: a cell trace the run's events (erased) are a prefix of,
 -- with legal temporaries (a frame may be open)
@@ -171,7 +177,7 @@ record PausedI {T sh U} (c : Codeᴵ sh U) (r : Ret U T) (m : Cfg sh) (n : ℕ) 
     pref  : erase t ≼ t₀
     clean : NoT t₀
     leg   : TLeg (tmps ts)
-    lp    : j ≤ loops steps
+    lp    : loops steps ≡ j
 
 -- ★ D448: a run that HALTED pauses the image at `halted`, having made exactly the run's events; one the
 -- budget cut, somewhere, having made exactly them (D449: the cut is at a loop, `r-exh`)
@@ -221,22 +227,22 @@ bal∅ = (tt , λ k → refl)
 -- a silent step first
 pre : ∀ {T sh U sh′ U′ sh″ U″} {c : Codeᴵ sh U} {r : Ret U T} {c′ : Codeᴵ sh′ U′} {r′ : Ret U′ T}
         {c″ : Codeᴵ sh″ U″} {r″ : Ret U″ T} {m m′ m″ n n′ n″ t j}
-    → StepI c r m n [] c′ r′ m′ n′ → OutI c′ r′ m′ n′ t c″ r″ m″ n″ j → OutI c r m n t c″ r″ m″ n″ j
+    → StepI c r m n [] c′ r′ m′ n′ → OutI c′ r′ m′ n′ t c″ r″ m″ n″ j → OutI c r m n t c″ r″ m″ n″ (loopC c + j)
 pre x (out ts mt st w b lp) = out ts mt (x ⟫ st) w b (lp-pre x st lp)
 
 preP : ∀ {T sh U sh′ U′} {c : Codeᴵ sh U} {r : Ret U T} {c′ : Codeᴵ sh′ U′} {r′ : Ret U′ T} {m m′ n n′ t j}
-     → StepI c r m n [] c′ r′ m′ n′ → PausedI c′ r′ m′ n′ t j → PausedI c r m n t j
+     → StepI c r m n [] c′ r′ m′ n′ → PausedI c′ r′ m′ n′ t j → PausedI c r m n t (loopC c + j)
 preP x (paused c′ r′ m′ n′ ts mt t₀ st w p cl l lp) = paused c′ r′ m′ n′ ts mt t₀ (x ⟫ st) w p cl l (lp-pre x st lp)
 
 -- (a halt's pause carried along)
 preH : ∀ {T sh U sh′ U′} (y : Why) {c : Codeᴵ sh U} {r : Ret U T} {c′ : Codeᴵ sh′ U′} {r′ : Ret U′ T} {m m′ n n′ t j}
-     → StepI c r m n [] c′ r′ m′ n′ → Σ (PausedI c′ r′ m′ n′ t j) (HaltIf y) → Σ (PausedI c r m n t j) (HaltIf y)
+     → StepI c r m n [] c′ r′ m′ n′ → Σ (PausedI c′ r′ m′ n′ t j) (HaltIf y) → Σ (PausedI c r m n t (loopC c + j)) (HaltIf y)
 preH halted    x (p , h) = preP x p , h
 preH exhausted x (p , h) = preP x p , h
 
 preR : ∀ {T sh U sh′ U′ Es B S V} (o : Outcome B) {c : Codeᴵ sh U} {r : Ret U T} {c′ : Codeᴵ sh′ U′} {r′ : Ret U′ T}
          {m m′ n t} {k : Codeᴵ (Es ∣ B ∷ S) V} {ρ : Ret V T} {es os j}
-     → StepI c r m n [] c′ r′ m′ n → SimRI o c′ r′ m′ n t k ρ es os j → SimRI o c r m n t k ρ es os j
+     → StepI c r m n [] c′ r′ m′ n → SimRI o c′ r′ m′ n t k ρ es os j → SimRI o c r m n t k ρ es os (loopC c + j)
 preR (gives _ _) x s = pre x s
 preR (stop y)    x s = preH y x s
 
@@ -244,8 +250,8 @@ preR (stop y)    x s = preH y x s
 roundL : Data.Bool.Bool → ℕ → ℕ
 roundL c j = if c then suc j else j
 
-roundL-≤ : ∀ c {j x} → j ≤ x → roundL c j ≤ (if c then 1 else 0) + x
-roundL-≤ Data.Bool.true  lp = s≤s lp
+roundL-≤ : ∀ c {j x} → x ≡ j → (if c then 1 else 0) + x ≡ roundL c j
+roundL-≤ Data.Bool.true  lp = cong suc lp
 roundL-≤ Data.Bool.false lp = lp
 
 module _ {T E Es A B S V} {c : Data.Bool.Bool} {body : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k : Codeᴵ (E ∷ Es ∣ B ∷ S) V}
@@ -270,14 +276,14 @@ module _ {T E Es A B S V} {c : Data.Bool.Bool} {body : Codeᴵ (E ∷ Es ∣ A �
 -- a silent step after
 after : ∀ {T sh U sh′ U′ sh″ U″} {c : Codeᴵ sh U} {r : Ret U T} {c′ : Codeᴵ sh′ U′} {r′ : Ret U′ T}
           {c″ : Codeᴵ sh″ U″} {r″ : Ret U″ T} {m m′ m″ n n′ n″ t j}
-      → OutI c r m n t c′ r′ m′ n′ j → StepI c′ r′ m′ n′ [] c″ r″ m″ n″ → OutI c r m n t c″ r″ m″ n″ j
+      → OutI c r m n t c′ r′ m′ n′ j → StepI c′ r′ m′ n′ [] c″ r″ m″ n″ → OutI c r m n t c″ r″ m″ n″ (loopC c′ + j)
 after {t = t} (out ts mt st w b lp) x =
-  out ts (mt ++ []) (stepsI-++ st (oneI x)) (subst (λ z → Weave tmp (erase t) ts z) (sym (++-identityʳ mt)) w) b (lp-post st (oneI x) lp)
+  out ts (mt ++ []) (stepsI-++ st (oneI x)) (subst (λ z → Weave tmp (erase t) ts z) (sym (++-identityʳ mt)) w) b (lp-post st x lp)
 
 -- one step whose events hold no temporary
 leaf : ∀ {T sh U sh′ U′} {c : Codeᴵ sh U} {r : Ret U T} {c′ : Codeᴵ sh′ U′} {r′ : Ret U′ T} {m m′ n n′ t}
-     → StepI c r m n t c′ r′ m′ n′ → NoT t → OutI c r m n t c′ r′ m′ n′ 0
-leaf {t = t} x nt = out [] t (oneI x) (subst (λ z → Weave tmp z [] t) (sym (erase-NoT t nt)) (w-self t)) bal∅ z≤n
+     → StepI c r m n t c′ r′ m′ n′ → NoT t → OutI c r m n t c′ r′ m′ n′ (loopC c + 0)
+leaf {t = t} x nt = out [] t (oneI x) (subst (λ z → Weave tmp z [] t) (sym (erase-NoT t nt)) (w-self t)) bal∅ (loops-oneI x)
 
 -- one stretch, then the next
 then : ∀ {T sh U sh′ U′ sh″ U″} {c : Codeᴵ sh U} {r : Ret U T} {c′ : Codeᴵ sh′ U′} {r′ : Ret U′ T}
@@ -325,27 +331,27 @@ called′ : ∀ {T t Es A B S U sh′ U′} {c₀ : Codeᴵ (t ⊳ Es ∣ A ∷ 
         → Enters t c₀ blk k r es a os n
         → OutI blk (frm {t = t} k es os r) (topv t es ∥ a ∷ˢ []ˢ) n tr end (frm {t = t} k es os r) (e₁ ∥ b₁ ∷ˢ []ˢ) n₁ j₁
         → OutI k r (es ∥ b₁ ∷ˢ os) n₁ [] c′ r′ m′ n′ j₂
-        → OutI c₀ r (es ∥ a ∷ˢ os) n tr c′ r′ m′ n′ (j₁ + j₂)
-called′ {tr = tr} {j₁ = j₁} {j₂} x (out ts mt st w b lp) (out ts₂ mt₂ st₂ w₂ b₂ lp₂) =
-  subst (λ z → OutI _ _ _ _ z _ _ _ _ (j₁ + j₂)) (++-identityʳ tr)
+        → OutI c₀ r (es ∥ a ∷ˢ os) n tr c′ r′ m′ n′ ((loopC c₀ + j₁) + j₂)
+called′ {c₀ = c₀} {tr = tr} {j₁ = j₁} {j₂} x (out ts mt st w b lp) (out ts₂ mt₂ st₂ w₂ b₂ lp₂) =
+  subst (λ z → OutI _ _ _ _ z _ _ _ _ ((loopC c₀ + j₁) + j₂)) (++-identityʳ tr)
     (then {t₁ = tr} {t₂ = []} (out (tnew fsz ∷ (ts ++ tdel fsz ∷ [])) (tmp (tnew fsz) ∷ (mt ++ tmp (tdel fsz) ∷ []))
                (x ⟫ stepsI-++ st (oneI i-ret))
                (w-tmp (subst (λ z → Weave tmp z (ts ++ tdel fsz ∷ []) (mt ++ tmp (tdel fsz) ∷ []))
                              (++-identityʳ (erase tr)) (w-++ w (w-tmp w-[]))))
-               (bracket fsz ts b) (lp-pre x (stepsI-++ st (oneI i-ret)) (lp-post st (oneI i-ret) lp)))
+               (bracket fsz ts b) (lp-pre x (stepsI-++ st (oneI i-ret)) (lp-post st i-ret lp)))
           (out ts₂ mt₂ st₂ w₂ b₂ lp₂))
 
 calledP′ : ∀ {T t Es A B S U} {c₀ : Codeᴵ (t ⊳ Es ∣ A ∷ S) U} {blk : Codeᴵ (t ⊳ [] ∣ A ∷ []) (t ⊳ [] ∣ B ∷ [])}
              {k : Codeᴵ (t ⊳ Es ∣ B ∷ S) U} {r : Ret U T} {es : Slots (t ⊳ Es)} {a os n tr j}
          → Enters t c₀ blk k r es a os n
-         → PausedI blk (frm {t = t} k es os r) (topv t es ∥ a ∷ˢ []ˢ) n tr j → PausedI c₀ r (es ∥ a ∷ˢ os) n tr j
+         → PausedI blk (frm {t = t} k es os r) (topv t es ∥ a ∷ˢ []ˢ) n tr j → PausedI c₀ r (es ∥ a ∷ˢ os) n tr (loopC c₀ + j)
 calledP′ x (paused c′ r′ m′ n′ ts mt t₀ st w p cl l lp) =
   paused c′ r′ m′ n′ (tnew fsz ∷ ts) (tmp (tnew fsz) ∷ mt) t₀ (x ⟫ st) (w-tmp w) p cl (opened fsz ts l) (lp-pre x st lp)
 
 calledH : ∀ {T t Es A B S U} (y : Why) {c₀ : Codeᴵ (t ⊳ Es ∣ A ∷ S) U} {blk : Codeᴵ (t ⊳ [] ∣ A ∷ []) (t ⊳ [] ∣ B ∷ [])}
             {k : Codeᴵ (t ⊳ Es ∣ B ∷ S) U} {r : Ret U T} {es : Slots (t ⊳ Es)} {a os n tr j}
         → Enters t c₀ blk k r es a os n
-        → Σ (PausedI blk (frm {t = t} k es os r) (topv t es ∥ a ∷ˢ []ˢ) n tr j) (HaltIf y) → Σ (PausedI c₀ r (es ∥ a ∷ˢ os) n tr j) (HaltIf y)
+        → Σ (PausedI blk (frm {t = t} k es os r) (topv t es ∥ a ∷ˢ []ˢ) n tr j) (HaltIf y) → Σ (PausedI c₀ r (es ∥ a ∷ˢ os) n tr (loopC c₀ + j)) (HaltIf y)
 calledH halted    x (p , h) = calledP′ x p , h
 calledH exhausted x (p , h) = calledP′ x p , h
 
@@ -376,10 +382,10 @@ O-[] : ∀ {T sh U sh′ U′} {c : Codeᴵ sh U} {r : Ret U T} {c′ : Codeᴵ 
 O-[] {t = t} (out ts mt st w b lp) =
   out ts mt st (subst (λ z → Weave tmp z ts mt) (sym (trans (erase-++ t []) (++-identityʳ (erase t)))) w) b lp
 
--- fewer loop entries claimed
+-- the same loop entries, written differently (D704: the count is exact)
 wkO : ∀ {T sh U sh′ U′} {c : Codeᴵ sh U} {r : Ret U T} {c′ : Codeᴵ sh′ U′} {r′ : Ret U′ T} {m m′ n n′ t j j′}
-    → j′ ≤ j → OutI c r m n t c′ r′ m′ n′ j → OutI c r m n t c′ r′ m′ n′ j′
-wkO le (out ts mt st w b lp) = out ts mt st w b (≤-trans le lp)
+    → j ≡ j′ → OutI c r m n t c′ r′ m′ n′ j → OutI c r m n t c′ r′ m′ n′ j′
+wkO e (out ts mt st w b lp) = out ts mt st w b (trans lp e)
 
 ------------------------------------------------------------------------
 -- 3. ★ THE COPY BLOCK: `Events.copy` (post-order), by induction on the
@@ -387,7 +393,7 @@ wkO le (out ts mt st w b lp) = out ts mt st w b (≤-trans le lp)
 ------------------------------------------------------------------------
 
 doneO : ∀ {T sh U} {c : Codeᴵ sh U} {r : Ret U T} {m n} → OutI c r m n [] c r m n 0
-doneO = out [] [] done w-[] bal∅ z≤n
+doneO = out [] [] done w-[] bal∅ refl
 
 -- a stretch, then one whose trace is empty
 thenL : ∀ {T sh U sh′ U′ sh″ U″} {c : Codeᴵ sh U} {r : Ret U T} {c′ : Codeᴵ sh′ U′} {r′ : Ret U′ T}
@@ -497,8 +503,8 @@ calledR′ : ∀ {T t A Es B S U} (o : Outcome B) {c₀ : Codeᴵ (t ⊳ Es ∣ 
              {k : Codeᴵ (t ⊳ Es ∣ B ∷ S) U} {ρ : Ret U T} {a n tr} {es : Slots (t ⊳ Es)} {os : Stk S} {j}
          → Enters t c₀ blk k ρ es a os n
          → SimRI o blk (frm {t = t} k es os ρ) (topv t es ∥ a ∷ˢ []ˢ) n tr end (frm {t = t} k es os ρ) (topv t es) []ˢ j
-         → SimRI o c₀ ρ (es ∥ a ∷ˢ os) n tr k ρ es os j
-calledR′ (gives _ _) {j = j} x s = wkO (m≤m+n j 0) (called′ x s doneO)
+         → SimRI o c₀ ρ (es ∥ a ∷ˢ os) n tr k ρ es os (loopC c₀ + j)
+calledR′ (gives _ _) {c₀ = c₀} {j = j} x s = wkO (+-identityʳ (loopC c₀ + j)) (called′ x s doneO)
 calledR′ (stop y)    x s = calledH y x s
 
 calledR : ∀ {T A Es B S U} (o : Outcome B) {κ : Key (bsig nothing A B)} {k : Codeᴵ (Es ∣ B ∷ S) U} {ρ : Ret U T}
@@ -519,7 +525,7 @@ around : ∀ {T E′ Es B S S₀ U V} (o : Outcome B) {c₀ : Codeᴵ (Es ∣ S�
            {k : Codeᴵ (Es ∣ B ∷ S) V} {ρ : Ret V T} {j}
        → StepI c₀ r₀ (es ∥ v) n [] c₁ r₀ (vw e′ es ∥ v) n
        → SimRI o c₁ r₀ (vw e′ es ∥ v) n t (epop ⨾ k) ρ (vw e′ es) os j
-       → SimRI o c₀ r₀ (es ∥ v) n t k ρ es os j
+       → SimRI o c₀ r₀ (es ∥ v) n t k ρ es os (loopC c₀ + j)
 around (gives _ _) x s = pre x (after s i-epop)
 around (stop y)    x s = preH y x s
 

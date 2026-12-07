@@ -14,14 +14,14 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc)
+open import Data.Nat using (ℕ; zero; suc; _+_)
 open import Data.Bool using (Bool; true; false; _∧_)
 open import Data.Integer using (ℤ)
 open import Data.Unit using (⊤; tt)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.List using (List; []; _∷_; _++_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; cong₂)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; int; float; ⟦_⟧b)
@@ -40,6 +40,7 @@ open import Once.LinCore.Values fmt bw using (MV; mone; mpair; minl; minr; mbase
 open import Once.LinCore.Events fmt ans bw using (Run; gives; go-on; fm-gives; er; ios; ios-late; late;
   r-cata; m-id; m-b; m-one; m-inl; m-inr; m-pair)
 open import Once.LinCore.Plain fmt ans bw using (Plain)
+open import Once.LinCore.Spends fmt ans bw using (rounds)
 
 ------------------------------------------------------------------------
 -- 1. The recognised algebra, inverted
@@ -257,6 +258,7 @@ record FOut {Γ} (ds : Defs Γ) {E} (alg : Tm Γ E (LF∙ LIST (Bt int)) (Bt int
     fr   : FoldR s hf c (elems v) (er w)
     nio  : ios t ≡ []
     pl   : Plain run
+    r0   : rounds run ≡ 0     -- ★ D704: it enters no loop
 
 -- ★ the recognised fold runs on any list
 sumRun : ∀ {Γ} {ds : Defs Γ} {E} {alg : Tm Γ E (LF∙ LIST (Bt int)) (Bt int)} {c s hf}
@@ -264,7 +266,7 @@ sumRun : ∀ {Γ} {ds : Defs Γ} {E} {alg : Tm Γ E (LF∙ LIST (Bt int)) (Bt in
 sumRun {ds = ds} {alg = alg} sa e (mmu i (minl mone)) n =
   let o = sound {σ = σT} {ds = ds} alg {e = e} {v = minl mone} n (SumAlg.nilS sa) (env-mt (λ _ _ → tt) e) (m-inl m-unit)
   in fout (r-cata late (m-inl (fm-gives m-one)) (go-on (Out.run o))) (nilR (Out.mt o))
-          (trans (ios-late (Out.t o) i (gives (Out.w o) (Out.n′ o))) (Out.nio o)) ((_ , refl) , (tt , Out.pl o))
+          (trans (ios-late (Out.t o) i (gives (Out.w o) (Out.n′ o))) (Out.nio o)) ((_ , refl) , (tt , Out.pl o)) (Out.r0 o)
 sumRun {ds = ds} {alg = alg} sa e (mmu i (minr (mpair (mbase h) tl))) n =
   let r = sumRun sa e tl n
       o = sound {σ = σL h (er (FOut.w r))} {ds = ds} alg {e = e} {v = minr (mpair (mbase h) (FOut.w r))} (FOut.n′ r) (SumAlg.consS sa) (env-mt (λ _ _ → tt) e)
@@ -272,4 +274,4 @@ sumRun {ds = ds} {alg = alg} sa e (mmu i (minr (mpair (mbase h) tl))) n =
   in fout (r-cata late (m-inr (fm-gives (m-pair m-b (go-on (fm-gives (m-id (FOut.run r))))))) (go-on (Out.run o)))
           (f-cons (FOut.fr r) (Out.mt o))
           (trans (ios-late (FOut.t r ++ Out.t o) i (gives (Out.w o) (Out.n′ o))) (nio-++ (FOut.t r) (Out.t o) (FOut.nio r) (Out.nio o)))
-          ((_ , refl) , ((tt , FOut.pl r) , Out.pl o))
+          ((_ , refl) , ((tt , FOut.pl r) , Out.pl o)) (cong₂ _+_ (FOut.r0 r) (Out.r0 o))

@@ -47,7 +47,7 @@ open import Once.LinCore.Core fmt using (One; Defs; LTm; Tm; LF∙; μt; Bt; Sig
 open import Once.LinCore.CoreOpt fmt using (sumFold?)
 open import Once.LinCore.Image fmt bw
 open import Once.LinCore.ImageRun fmt ans bw using (Ret; StepI)
-open import Once.LinCore.ImageSim fmt ans bw using (StepsI; done; _⟫_; loops; OutI; module OutI)
+open import Once.LinCore.ImageSim fmt ans bw using (StepsI; done; _⟫_; loops; isLoop; OutI; module OutI)
 open import Once.LinCore.ImageSimLoop fmt ans bw using (ctx)
 open import Once.LinCore.Code fmt bw using (_∣_; _∥_; Slots; Stk; _∷ˢ_; see; Cfg; Sh)
 open import Once.LinCore.Keys fmt bw
@@ -93,7 +93,7 @@ clen _       = 0
 -- ★ a stretch's first step, over plain indices (matching a stretch at a built configuration crashes
 -- Agda's unifier, Unify.hs:656, as `ImageRun`'s `Xchg` records)
 record Uncons {T sh U sh* U*} (c : Codeᴵ sh U) (r : Ret U T) (m : Cfg sh) (n : ℕ) (t : Trace)
-              (c* : Codeᴵ sh* U*) (r* : Ret U* T) (m* : Cfg sh*) (n* : ℕ) : Set where
+              (c* : Codeᴵ sh* U*) (r* : Ret U* T) (m* : Cfg sh*) (n* : ℕ) (ps : StepsI c r m n t c* r* m* n*) : Set where
   constructor uc
   field
     {sh₁ U₁} : Sh
@@ -105,11 +105,17 @@ record Uncons {T sh U sh* U*} (c : Codeᴵ sh U) (r : Ret U T) (m : Cfg sh) (n :
     first : StepI c r m n t₀ c₁ r₁ m₁ n₁
     rest  : StepsI c₁ r₁ m₁ n₁ t₂ c* r* m* n*
     tr    : t ≡ t₀ ++ t₂
+    lps   : loops ps ≡ isLoop first + loops rest
 
 uncons : ∀ {T sh U sh* U*} {c : Codeᴵ sh U} {r : Ret U T} {m n t} {c* : Codeᴵ sh* U*} {r* m* n*}
-       → StepsI c r m n t c* r* m* n* → clen c* Data.Nat.< clen c → Uncons c r m n t c* r* m* n*
+       → (ps : StepsI c r m n t c* r* m* n*) → clen c* Data.Nat.< clen c → Uncons c r m n t c* r* m* n* ps
 uncons done       lt = ⊥-elim (Data.Nat.Properties.<-irrefl refl lt)
-uncons (x ⟫ rest) lt = uc x rest refl
+uncons (x ⟫ rest) lt = uc x rest refl refl
+
+-- a stretch's count, its end configuration rewritten
+loops-tr : ∀ {T sh U sh′ U′} {c : Codeᴵ sh U} {r : Ret U T} {m n t} {c′ : Codeᴵ sh′ U′} {r′ : Ret U′ T} {m₁ m₂ : Cfg sh′} {n′}
+           (e : m₁ ≡ m₂) (p : StepsI c r m n t c′ r′ m₁ n′) → loops (subst (λ z → StepsI c r m n t c′ r′ z n′) e p) ≡ loops p
+loops-tr refl p = refl
 
 module ST {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -138,6 +144,7 @@ module ST {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       {t₂} : Trace
       rest : StepsI c′ r′ m′ n′ t₂ k r (es ∥ mbase x ∷ˢ os) n″
       nio  : ios t₂ ≡ []
+      zl   : loops rest ≡ 0     -- ★ D704: the fold's image enters no counted loop
       iot  : ios t ≡ []
       base : VRelated k r (es ∥ mbase x ∷ˢ os) n″ (stepsS Pv N σ)
       log  : LocState.ev-log (Mem.loc (VState.vmem (stepsS Pv N σ))) ≡ LocState.ev-log (Mem.loc (VState.vmem σ))
@@ -163,22 +170,25 @@ module ST {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
         -- the predicted path split at its first step, its trace a variable
         split : SumAlg alg c s hf → ∀ {w : MV (Bt int)} {n″ mt}
-              → StepsI (call κ ⨾ k) r (es ∥ v ∷ˢ os) n mt k r (es ∥ w ∷ˢ os) n″ → ios mt ≡ []
+              → (ps : StepsI (call κ ⨾ k) r (es ∥ v ∷ˢ os) n mt k r (es ∥ w ∷ˢ os) n″) → ios mt ≡ []
               → Once.LinCore.SumFoldRun.FoldR fmt ans bw s hf c (Once.LinCore.SumFoldRun.elems fmt ans bw v) (er w)
+              → loops ps ≡ 0
               → SumStep k r es os c′ r′ m′ n′ t σ
-        split sa {w} {n″} ps nio fR =
+        split sa {w} {n″} ps nio fR lz =
           case uncons ps (Data.Nat.Properties.n<1+n (clen k)) of λ where
-            (uc st₀ rest refl) →
+            (uc st₀ rest refl lps) →
               case ahead-step U C st₀ rest nio nh st of λ where
-                (rest′ , _ , e₂ , et) →
+                (rest′ , el , e₂ , et) →
                   case sum-call A V inv inj sf (SumAlg.addS sa) fR n″ of λ where
                     (N , σ′ , STEPS , REL , LOG) → record
                       { N = N ; x = er w ; n″ = n″
-                      ; rest = subst (λ z → StepsI c′ r′ m′ n′ _ k r (es ∥ z ∷ˢ os) n″) (eta-int w) rest′
+                      ; rest = subst (λ z → StepsI c′ r′ m′ n′ _ k r z n″) (cong (λ z → es ∥ z ∷ˢ os) (eta-int w)) rest′
                       ; nio = e₂ ; iot = et
+                      ; zl = trans (loops-tr (cong (λ z → es ∥ z ∷ˢ os) (eta-int w)) rest′) (trans el (trans (sym lps) lz))
                       ; base = subst (VRelated k r (es ∥ mbase (er w) ∷ˢ os) n″) (sym STEPS) REL
                       ; log = subst (λ σ₁ → LocState.ev-log (Mem.loc (VState.vmem σ₁)) ≡ LocState.ev-log (Mem.loc (VState.vmem σ))) (sym STEPS) LOG }
 
         go : SumAlg alg c s hf → SumPath ds′ alg s hf c (see es) v n (ctx es refl os k r)
            → SumStep k r es os c′ r′ m′ n′ t σ
         go sa sp = split sa (OutI.steps (SumPath.path sp)) (SumPath.nio sp) (FOut.fr (SumPath.fo sp))
+                     (trans (OutI.lp (SumPath.path sp)) (FOut.r0 (SumPath.fo sp)))

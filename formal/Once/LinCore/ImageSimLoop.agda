@@ -65,13 +65,6 @@ SimK : ∀ {E A B} {e : MV E} → Outcome B → (∀ {Es S U} → Codeᴵ (E ∷
      → MV A → ℕ → Trace → ℕ → Ctx e B → Set
 SimK o c v n t j κ = SimRI o (c (Ctx.k κ)) (Ctx.ρ κ) (Ctx.es κ ∥ v ∷ˢ Ctx.os κ) n t (Ctx.k κ) (Ctx.ρ κ) (Ctx.es κ) (Ctx.os κ) j
 
--- fewer loop entries claimed, for either outcome
-wkR : ∀ {T sh U Es B S V} (o : Outcome B) {c : Codeᴵ sh U} {r : Ret U T} {m n t} {k : Codeᴵ (Es ∣ B ∷ S) V} {ρ : Ret V T} {es os j}
-    → SimRI o c r m n t k ρ es os j → SimRI o c r m n t k ρ es os 0
-wkR (gives _ _) s = wkO z≤n s
-wkR (stop halted) (paused c′ r′ m′ n′ ts mt t₀ st w p cl l lp , (hc , ht)) = paused c′ r′ m′ n′ ts mt t₀ st w p cl l z≤n , (hc , ht)
-wkR (stop exhausted) (paused c′ r′ m′ n′ ts mt t₀ st w p cl l lp , ht) = paused c′ r′ m′ n′ ts mt t₀ st w p cl l z≤n , ht
-
 -- the same trace, written differently
 simT : ∀ {T sh U Es B S V} {o : Outcome B} {c : Codeᴵ sh U} {r : Ret U T} {m n t t′} {k : Codeᴵ (Es ∣ B ∷ S) V} {ρ : Ret V T} {es os j}
      → t ≡ t′ → SimRI o c r m n t k ρ es os j → SimRI o c r m n t′ k ρ es os j
@@ -82,12 +75,10 @@ simJ : ∀ {T sh U Es B S V} (o : Outcome B) {c : Codeᴵ sh U} {r : Ret U T} {m
      → j ≡ j′ → SimRI o c r m n t k ρ es os j → SimRI o c r m n t k ρ es os j′
 simJ o refl s = s
 
--- fewer loop entries claimed
+-- the same loop entries, written differently (D704: the count is exact)
 wkS : ∀ {T sh U Es B S V} (o : Outcome B) {c : Codeᴵ sh U} {r : Ret U T} {m n t} {k : Codeᴵ (Es ∣ B ∷ S) V} {ρ : Ret V T} {es os j j′}
-    → j′ ≤ j → SimRI o c r m n t k ρ es os j → SimRI o c r m n t k ρ es os j′
-wkS (gives _ _) le s = wkO le s
-wkS (stop halted) le (paused c′ r′ m′ n′ ts mt t₀ st w p cl l lp , h) = paused c′ r′ m′ n′ ts mt t₀ st w p cl l (≤-trans le lp) , h
-wkS (stop exhausted) le (paused c′ r′ m′ n′ ts mt t₀ st w p cl l lp , h) = paused c′ r′ m′ n′ ts mt t₀ st w p cl l (≤-trans le lp) , h
+    → j ≡ j′ → SimRI o c r m n t k ρ es os j → SimRI o c r m n t k ρ es os j′
+wkS o refl s = s
 
 ------------------------------------------------------------------------
 -- 1. ★ THE ROUNDS, each its silent steps (the base's and the back's exits

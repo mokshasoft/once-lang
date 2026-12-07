@@ -14,7 +14,7 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ)
+open import Data.Nat using (ℕ; _+_)
 open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.Unit using (⊤; tt)
 open import Data.Maybe using (Maybe; just; nothing; _>>=_)
@@ -43,6 +43,7 @@ open import Once.LinCore.Events fmt ans bw using (Run; OpPath; p-ret; gives; go-
   mv-id; mv-ρ; mv-ρ⁻; mv-λ; mv-λ⁻; mv-α; mv-α⁻; mv-swap; mv-inl; mv-inr; mv-dist₁; mv-dist₂; mv-const;
   lf-dup; lf-drop; lf-copy; vw-case₁; vw-case₂; vw-lift; vw-fst; vw-snd; vw-caseE₁; vw-caseE₂)
 open import Once.LinCore.Plain fmt ans bw using (Plain)
+open import Once.LinCore.Spends fmt ans bw using (rounds)
 
 ------------------------------------------------------------------------
 -- 1. What a symbolic value stands for
@@ -124,6 +125,7 @@ record Out (σ : Asg) {Γ} (ds : Defs Γ) {E A B} (f : Tm Γ E A B) (e : MV E) (
     mt   : Mt σ sy B w
     nio  : ios t ≡ []
     pl   : Plain run
+    r0   : rounds run ≡ 0     -- ★ D704: it enters no loop (`liter` has no symbolic run)
 
 nio-++ : ∀ t₁ t₂ → ios t₁ ≡ [] → ios t₂ ≡ [] → ios (t₁ ++ t₂) ≡ []
 nio-++ t₁ t₂ p q = trans (ios-++ t₁ t₂) (cong₂ _++_ p q)
@@ -132,44 +134,44 @@ mutual
   -- ★ a term the symbolic run follows runs, as the symbolic run says
   sound : ∀ {σ Γ} {ds : Defs Γ} {E A B} (f : Tm Γ E A B) {se sx sy} {e : MV E} {v : MV A} n
         → sev f se sx ≡ just sy → Mt σ se E e → Mt σ sx A v → Out σ ds f e v n sy
-  sound lid n refl me mx = out (r-move mv-id) mx refl tt
+  sound lid n refl me mx = out (r-move mv-id) mx refl tt refl
   sound (f ∘l g) {se} {sx} n q me mx = seqO f g n me mx (bind-inv (sev g se sx) q)
   sound (f ⊗l g) {se} n q me (m-pair {a = a} {b} ma mb) = parO f g n me ma mb (m2-inv (sev f se a) (sev g se b) q)
   sound (f ⊗l g) n () me (m-var _)
   sound (f ⊗l g) n () me (m-op _ _ _ _)
-  sound ρl n refl me (m-pair {y = mone} ma mb) = out (r-move mv-ρ) ma refl tt
+  sound ρl n refl me (m-pair {y = mone} ma mb) = out (r-move mv-ρ) ma refl tt refl
   sound ρl n () me (m-var _)
   sound ρl n () me (m-op _ _ _ _)
-  sound ρl⁻ n refl me mx = out (r-move mv-ρ⁻) (m-pair mx m-unit) refl tt
-  sound lul n refl me (m-pair {x = mone} ma mb) = out (r-move mv-λ) mb refl tt
+  sound ρl⁻ n refl me mx = out (r-move mv-ρ⁻) (m-pair mx m-unit) refl tt refl
+  sound lul n refl me (m-pair {x = mone} ma mb) = out (r-move mv-λ) mb refl tt refl
   sound lul n () me (m-var _)
   sound lul n () me (m-op _ _ _ _)
-  sound lul⁻ n refl me mx = out (r-move mv-λ⁻) (m-pair m-unit mx) refl tt
-  sound lassoc n refl me (m-pair (m-pair ma mb) mc) = out (r-move mv-α) (m-pair ma (m-pair mb mc)) refl tt
+  sound lul⁻ n refl me mx = out (r-move mv-λ⁻) (m-pair m-unit mx) refl tt refl
+  sound lassoc n refl me (m-pair (m-pair ma mb) mc) = out (r-move mv-α) (m-pair ma (m-pair mb mc)) refl tt refl
   sound lassoc n () me (m-pair (m-var _) mc)
   sound lassoc n () me (m-pair (m-op _ _ _ _) mc)
   sound lassoc n () me (m-var _)
   sound lassoc n () me (m-op _ _ _ _)
-  sound lassoc⁻ n refl me (m-pair ma (m-pair mb mc)) = out (r-move mv-α⁻) (m-pair (m-pair ma mb) mc) refl tt
+  sound lassoc⁻ n refl me (m-pair ma (m-pair mb mc)) = out (r-move mv-α⁻) (m-pair (m-pair ma mb) mc) refl tt refl
   sound lassoc⁻ n () me (m-pair ma (m-var _))
   sound lassoc⁻ n () me (m-pair ma (m-op _ _ _ _))
   sound lassoc⁻ n () me (m-var _)
   sound lassoc⁻ n () me (m-op _ _ _ _)
-  sound lswap n refl me (m-pair ma mb) = out (r-move mv-swap) (m-pair mb ma) refl tt
+  sound lswap n refl me (m-pair ma mb) = out (r-move mv-swap) (m-pair mb ma) refl tt refl
   sound lswap n () me (m-var _)
   sound lswap n () me (m-op _ _ _ _)
-  sound dup {v = v} n refl me mx = out (r-leaf lf-dup) (m-pair mx (Mt-copy mx n)) (ios-copy v n) tt
-  sound drop {v = v} n refl me mx = out (r-leaf lf-drop) m-unit (ios-freeAll v) tt
-  sound linl n refl me mx = out (r-move mv-inl) (m-inl mx) refl tt
-  sound linr n refl me mx = out (r-move mv-inr) (m-inr mx) refl tt
+  sound dup {v = v} n refl me mx = out (r-leaf lf-dup) (m-pair mx (Mt-copy mx n)) (ios-copy v n) tt refl
+  sound drop {v = v} n refl me mx = out (r-leaf lf-drop) m-unit (ios-freeAll v) tt refl
+  sound linl n refl me mx = out (r-move mv-inl) (m-inl mx) refl tt refl
+  sound linr n refl me mx = out (r-move mv-inr) (m-inr mx) refl tt refl
   sound (lcase f g) n q me (m-inl ma) = let o = sound f n q me ma in
-    out (r-view vw-case₁ (Out.run o)) (Out.mt o) (Out.nio o) (Out.pl o)
+    out (r-view vw-case₁ (Out.run o)) (Out.mt o) (Out.nio o) (Out.pl o) (Out.r0 o)
   sound (lcase f g) n q me (m-inr mb) = let o = sound g n q me mb in
-    out (r-view vw-case₂ (Out.run o)) (Out.mt o) (Out.nio o) (Out.pl o)
+    out (r-view vw-case₂ (Out.run o)) (Out.mt o) (Out.nio o) (Out.pl o) (Out.r0 o)
   sound (lcase f g) n () me (m-var _)
   sound (lcase f g) n () me (m-op _ _ _ _)
-  sound ldist n refl me (m-pair mx (m-inl ma)) = out (r-move mv-dist₁) (m-inl (m-pair mx ma)) refl tt
-  sound ldist n refl me (m-pair mx (m-inr mb)) = out (r-move mv-dist₂) (m-inr (m-pair mx mb)) refl tt
+  sound ldist n refl me (m-pair mx (m-inl ma)) = out (r-move mv-dist₁) (m-inl (m-pair mx ma)) refl tt refl
+  sound ldist n refl me (m-pair mx (m-inr mb)) = out (r-move mv-dist₂) (m-inr (m-pair mx mb)) refl tt refl
   sound ldist n () me (m-pair mx (m-var _))
   sound ldist n () me (m-pair mx (m-op _ _ _ _))
   sound ldist n () me (m-var _)
@@ -178,23 +180,23 @@ mutual
   sound (lend b) n () me (m-var _)
   sound (lend b) n () me (m-op _ _ _ _)
   sound (blift f) n q me mx = let o = sound f n q m-unit mx in
-    out (r-view vw-lift (Out.run o)) (Out.mt o) (Out.nio o) (Out.pl o)
+    out (r-view vw-lift (Out.run o)) (Out.mt o) (Out.nio o) (Out.pl o) (Out.r0 o)
   sound (bfst f) n q (m-pair me₁ me₂) mx = let o = sound f n q me₁ mx in
-    out (r-view vw-fst (Out.run o)) (Out.mt o) (Out.nio o) (Out.pl o)
+    out (r-view vw-fst (Out.run o)) (Out.mt o) (Out.nio o) (Out.pl o) (Out.r0 o)
   sound (bfst f) n () (m-var _) mx
   sound (bfst f) n () (m-op _ _ _ _) mx
   sound (bsnd f) n q (m-pair me₁ me₂) mx = let o = sound f n q me₂ mx in
-    out (r-view vw-snd (Out.run o)) (Out.mt o) (Out.nio o) (Out.pl o)
+    out (r-view vw-snd (Out.run o)) (Out.mt o) (Out.nio o) (Out.pl o) (Out.r0 o)
   sound (bsnd f) n () (m-var _) mx
   sound (bsnd f) n () (m-op _ _ _ _) mx
   sound (bcaseE f g) n q (m-inl me₁) mx = let o = sound f n q me₁ mx in
-    out (r-view vw-caseE₁ (Out.run o)) (Out.mt o) (Out.nio o) (Out.pl o)
+    out (r-view vw-caseE₁ (Out.run o)) (Out.mt o) (Out.nio o) (Out.pl o) (Out.r0 o)
   sound (bcaseE f g) n q (m-inr me₂) mx = let o = sound g n q me₂ mx in
-    out (r-view vw-caseE₂ (Out.run o)) (Out.mt o) (Out.nio o) (Out.pl o)
+    out (r-view vw-caseE₂ (Out.run o)) (Out.mt o) (Out.nio o) (Out.pl o) (Out.r0 o)
   sound (bcaseE f g) n () (m-var _) mx
   sound (bcaseE f g) n () (m-op _ _ _ _) mx
-  sound bcopy {e = e} {v = mone} n refl me mx = out (r-leaf lf-copy) (Mt-copy me n) (ios-copy e n) tt
-  sound (lconst {b = int} z) {v = mone} n refl me mx = out (r-move mv-const) m-int refl tt
+  sound bcopy {e = e} {v = mone} n refl me mx = out (r-leaf lf-copy) (Mt-copy me n) (ios-copy e n) tt refl
+  sound (lconst {b = int} z) {v = mone} n refl me mx = out (r-move mv-const) m-int refl tt refl
   sound (lconst {b = float} z) n () me mx
   sound (lop s) {sx = sx} n q me mx = opO s n mx (if-inv (pureSig s) q)
   sound lzero n () me mx
@@ -221,7 +223,7 @@ mutual
     let og = sound g n qg me mx
         of = sound f (Out.n′ og) qf me (Out.mt og)
     in out (r-∘ (Out.run og) (go-on (Out.run of))) (Out.mt of) (nio-++ (Out.t og) (Out.t of) (Out.nio og) (Out.nio of))
-           (Out.pl og , Out.pl of)
+           (Out.pl og , Out.pl of) (cong₂ _+_ (Out.r0 og) (Out.r0 of))
 
   parO : ∀ {σ Γ} {ds : Defs Γ} {E A B C D} (f : Tm Γ E A B) (g : Tm Γ E C D) {se sa sc sy} {e : MV E} {a : MV A} {c : MV C} n
        → Mt σ se E e → Mt σ sa A a → Mt σ sc C c
@@ -232,6 +234,7 @@ mutual
         oc = sound g (Out.n′ oa) qc me mc
     in out (r-⊗ (Out.run oa) (go-on (fm-gives (Out.run oc)))) (m-pair (Out.mt oa) (Out.mt oc))
            (nio-++ (Out.t oa) (Out.t oc) (Out.nio oa) (Out.nio oc)) (Out.pl oa , Out.pl oc)
+           (cong₂ _+_ (Out.r0 oa) (Out.r0 oc))
 
   lendO : ∀ {σ Γ} {ds : Defs Γ} {E X A B} (b : Tm Γ (E ⊗t X) A B) {se sx sa sy} {e : MV E} {x : MV X} {a : MV A} n
         → Mt σ se E e → Mt σ sx X x → Mt σ sa A a
@@ -239,10 +242,10 @@ mutual
         → Out σ ds (lend b) e (mpair x a) n sy
   lendO b n me mx ma (yb , qb , refl) =
     let o = sound b n qb (m-pair me mx) ma
-    in out (r-lend (fm-gives (Out.run o))) (m-pair mx (Out.mt o)) (Out.nio o) (Out.pl o)
+    in out (r-lend (fm-gives (Out.run o))) (m-pair mx (Out.mt o)) (Out.nio o) (Out.pl o) (Out.r0 o)
 
   opO : ∀ {σ Γ} {ds : Defs Γ} s {E} {e : MV E} {sx sy} {x : MV ⌜ sdom s ⌝} n
       → Mt σ sx ⌜ sdom s ⌝ x → pureSig s ≡ true × sv-op s sx ≡ sy → Out σ ds (lop s) e x n sy
   opO s {x = x} n mx (pu , refl) =
     let (y , ey) = op-ret s (toF (sdom s) (er x)) pu
-    in out (r-op (subst (λ tr → OpPath tr [] (inj₁ y)) (sym ey) p-ret)) (m-op refl mx ey refl) refl tt
+    in out (r-op (subst (λ tr → OpPath tr [] (inj₁ y)) (sym ey) p-ret)) (m-op refl mx ey refl) refl tt refl

@@ -52,7 +52,7 @@ open import Once.LinCore.Image fmt bw using (Codeᴵ; compᴵ; travᴵ; foldᴵ;
 open import Once.LinCore.ImageRun fmt ans bw using (Ret; []ʳ; frm;
   i-unpair; i-pair; i-swap; i-unit; i-prim; i-opend; i-untag; i-case₁; i-case₂; i-elend; i-eunlend; i-elift; i-efst; i-esnd;
   i-eout; i-eoutq; i-eword; i-shuffle; sh-epair; i-ecase₁; i-ecase₂; i-eapp; i-epop; i-call; i-reti; i-icall; i-icallω; i-oncify; i-iobs; i-nopen; i-open1; i-openω)
-open import Once.LinCore.ImageSim fmt ans bw using (StepsI; done; loops; oneI; PausedI; paused; OutI; out; HaltIf; SimRI; sim-code;
+open import Once.LinCore.ImageSim fmt ans bw using (StepsI; done; loops; loops-oneI; oneI; PausedI; paused; OutI; out; HaltIf; SimRI; sim-code;
   pre; preH; preR; preL; preLH; preLR; after; leaf; then; thenH; thenR; called′; calledH; calledR; calledR′; calledRω; around; tmpR;
   P-[]H; O-[]; doneO; copyS; freeS; look-key1; look-keyω)
 open import Once.LinCore.ImageSimLoop fmt ans bw using (Ctx; ctx; SimK; simT; wkS; module Rounds; module ListRounds; module NatRounds)
@@ -72,7 +72,7 @@ lidG (r-tmp r w q) p {a′ = a′} = tmpR (gives (mpair a′ _) _) w (lidG r p)
 lidGS : ∀ {Γ} {ds : Defs Γ} {E B} {e : MV E} {c : MV B} {n t y} (rg : Run ds lid e c n (stop y) t) → Plain rg
       → ∀ {Es S A Tr U} {es : Slots (E ∷ Es)} {a′ : MV A} {os : Stk S} {k : Codeᴵ (E ∷ Es ∣ (A ⊗t B) ∷ S) U} {ρ : Ret U Tr}
       → Σ (PausedI (pair ⨾ k) ρ (es ∥ a′ ∷ˢ c ∷ˢ os) n t (rounds rg)) (HaltIf y)
-lidGS r-exh p {ρ = ρ} = (paused _ ρ _ _ [] [] [] done w-[] []≼ [] tt z≤n , refl)
+lidGS r-exh p {ρ = ρ} = (paused _ ρ _ _ [] [] [] done w-[] []≼ [] tt refl , refl)
 lidGS (r-tmp {o = stop y} r w q) p {es = es} {os = os} {k = k} {ρ = ρ} = tmpR (stop y) {k = k} {ρ = ρ} {es = es} {os = os} w (lidGS r p)
 lidGS (r-cut r q) ()
 
@@ -81,14 +81,14 @@ private
   late-++ : ∀ (a b c d : Trace) → a ++ (b ++ (c ++ d)) ≡ ((([] ++ a) ++ b) ++ c) ++ d
   late-++ a b c d = trans (sym (++-assoc a b (c ++ d))) (sym (++-assoc (a ++ b) c d))
 
-  late-≤ : ∀ a b j → (a + b) + j ≤ a + (b + j)
-  late-≤ a b j = ≤-reflexive (+-assoc a b j)
+  late-≤ : ∀ a b j → a + (b + j) ≡ (a + b) + j
+  late-≤ a b j = sym (+-assoc a b j)
 
   late-stopT : ∀ (a : Trace) {t : Trace} → t ≡ [] → a ++ [] ≡ ((([] ++ a) ++ []) ++ []) ++ t
   late-stopT a refl = sym (trans (++-identityʳ _) (++-identityʳ _))
 
-  late-stopJ : ∀ a {j} → j ≡ 0 → a + j ≤ a + 0
-  late-stopJ a refl = Data.Nat.Properties.≤-refl
+  late-stopJ : ∀ a {j} → j ≡ 0 → a + 0 ≡ a + j
+  late-stopJ a refl = refl
 
   late-now : ∀ {X B : Set} {l : B} → just l ≡ nothing → X
   late-now ()
@@ -96,7 +96,7 @@ private
   -- the memory ran out at the node: the image pauses where it is
   late-exh : ∀ {T sh U Es B S V} (o : Outcome B) {c : Codeᴵ sh U} {r : Ret U T} {m n t} {k : Codeᴵ (Es ∣ B ∷ S) V} {ρ : Ret V T} {es os j}
            → o ≡ stop exhausted → t ≡ [] → j ≡ 0 → SimRI o c r m n t k ρ es os j
-  late-exh .(stop exhausted) {r = r} refl refl refl = (paused _ r _ _ [] [] [] done w-[] []≼ [] tt z≤n , refl)
+  late-exh .(stop exhausted) {r = r} refl refl refl = (paused _ r _ _ [] [] [] done w-[] []≼ [] tt refl , refl)
 
 -- ★ D520: the lent fold's block after its algebra: the three views popped, the result paired with
 -- the unit input and the unit dropped
@@ -275,7 +275,7 @@ mutual
   simI r-const fr (ctx es eq os k ρ) = leaf (i-prim r-const) []
   simI (r-op p) fr (ctx es eq os k ρ) = leaf (i-prim (r-op p)) (op-NoT p)
   simI (r-opend {w = halted} p) fr (ctx es eq os k ρ) =
-    paused halted ρ _ _ [] _ _ (oneI (i-opend p)) (w-self _) (subst (_≼ _) (sym (erase-NoT _ (op-NoT p))) (≼-refl _)) (op-NoT p) tt z≤n
+    paused halted ρ _ _ [] _ _ (oneI (i-opend p)) (w-self _) (subst (_≼ _) (sym (erase-NoT _ (op-NoT p))) (≼-refl _)) (op-NoT p) tt (loops-oneI (i-opend p))
     , (refl , sym (erase-NoT _ (op-NoT p)))
   simI (r-opend {w = exhausted} p) () (ctx es eq os k ρ)
   -- ★ the loop: its round with the branch pushed (no frame), then the branch
@@ -284,7 +284,7 @@ mutual
   simI (r-iter r (go-on (again {o = o} rn))) (p , pn) (ctx es eq os k ρ) =
     preLR o (thenR o (simI r p (ctx es eq os end _)) (preR o i-reti (preR o i-case₂ (simI rn pn (ctx es eq os k ρ)))))
   simI (r-iter r stopped) fr (ctx es eq os k ρ) = P-[]H _ (preLH _ (simI r fr (ctx es eq os end _)))
-  simI r-exh fr (ctx es eq os k ρ) = (paused _ ρ _ _ [] [] [] done w-[] []≼ [] tt z≤n , refl)
+  simI r-exh fr (ctx es eq os k ρ) = (paused _ ρ _ _ [] [] [] done w-[] []≼ [] tt refl , refl)
   simI (r-cut r q) () (ctx es eq os k ρ)
   simI (r-tmp {o = o} r w p) fr (ctx es eq os k ρ) = tmpR o w (simI r fr (ctx es eq os k ρ))
 
@@ -295,10 +295,13 @@ mutual
   lateTop {ds = ds} l {alg = alg} {o = o} {t = t} r p pk (ctx es eq os k ρ) =
     calledRω o (sim-code (trans (sym (fold-loop ds alg l)) (cong (foldᴵ ds _ alg) (sym pk)))
       (preR o i-unit (preR o (i-prim r-inl) (preR o i-swap (preR o i-pair
-        (simT (++-identityʳ t) (wkS o (m≤m+n (rounds r) (Rounds.exitJ ds l alg ρ₀ es₀ o))
+        (simT (++-identityʳ t) (wkS o (exitJ-0 (rounds r) o)
           (lateSim l r p pk ρ₀ es₀ eq o (Rounds.exitK ds l alg ρ₀ es₀ o)))))))))
     where ρ₀ = frm {t = just _} k es os ρ
           es₀ = vw (see es) []ᵉ
+          exitJ-0 : ∀ a (o : Outcome _) → a + Rounds.exitJ ds l alg ρ₀ es₀ o ≡ a
+          exitJ-0 a (gives _ _) = Data.Nat.Properties.+-identityʳ a
+          exitJ-0 a (stop _)    = Data.Nat.Properties.+-identityʳ a
 
   -- ★ D507: a node's late fold in the loop, from the DOWN state (the node, a carried
   -- layer) to what follows it (`Rounds.BackK`: the BACK loop from its result, the same
@@ -313,7 +316,7 @@ mutual
           → Rounds.BackK ds l alg ρ₀ es₀ of cr o t′ j
           → SimRI of (floop (downᴵ l) ⨾ baseᴵ l ds alg) ρ₀ (es₀ ∥ mpair x cr ∷ˢ []ˢ) n (t ++ t′) end ρ₀ es₀ []ˢ (rounds r + j)
   lateSim {ds = ds} l {alg = alg} (r-cata {i = i} {t₂ = t₂} late (m-inl {x = mone} (fm-gives m-one)) (go-on {o = o} ra)) (_ , (_ , pa)) pk ρ₀ es₀ eq of {cr} {t′} {j} K =
-    simT (sym (++-assoc t₂ (lateFree i o) t′)) (wkS of Data.Nat.Properties.≤-refl
+    simT (sym (++-assoc t₂ (lateFree i o) t′)) (wkS of refl
       (Rounds.nilL ds l alg ρ₀ es₀ of o (simI ra pa (ctx es₀ eq (mmu i cr ∷ˢ []ˢ) (baseKᴵ l ds alg) ρ₀)) K))
   lateSim l (r-cata late (m-inl (fm-stop ())) _) _ pk ρ₀ es₀ eq of K
   -- a list's cons node
@@ -461,4 +464,4 @@ image-cut {ds = ds} {f = f} {t = t} run fr = at (simI run fr ctx₀)
              → (ios mt ≡ ios t) × (rounds run ≤ loops st)
     at : Σ (PausedI (compᴵ ds f end) []ʳ start 1 t (rounds run)) (HaltIf exhausted) → Goal
     at (paused {sh′} {U′} c′ r′ m′ n′ ts mt t₀ st w p cl l lp , ht) =
-      mt , sh′ , U′ , c′ , r′ , m′ , n′ , st , trans (ios-weave w) (trans (cong ios ht) (ios-erase t)) , lp
+      mt , sh′ , U′ , c′ , r′ , m′ , n′ , st , trans (ios-weave w) (trans (cong ios ht) (ios-erase t)) , Data.Nat.Properties.≤-reflexive (sym lp)
