@@ -484,3 +484,20 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
         freeAll-miss′ hl nes = freeAll-miss (b ∷ serials is) s′ (Mem.alloc m) hl nes
         freeAll-hit′ : ∀ hl → Once.CCC.Codegen.AllocExpandRen.ref-of {FS} hl ∈ b ∷ serials is → LocState.heapMem (proj₁ FA) hl ≡ nothing
         freeAll-hit′ hl mm = freeAll-hit (b ∷ serials is) s′ (Mem.alloc m) hl mm
+
+  kept-refl : ∀ m → LocState.halted (Mem.loc m) ≡ false → Kept m m
+  kept-refl m h = record { k-heap = λ _ → refl ; k-al = refl ; k-hlt = h ; k-log = refl ; k-flt = refl ; k-lft = refl }
+
+  -- nothing freed: kept
+  freed-nil : ∀ {m₀ m₁} → Kept m₀ m₁ → Freed m₀ m₁ []
+  freed-nil {m₀} K = record { f-miss = λ hl _ → Kept.k-heap K hl ; f-hit = λ hl () ; f-M = AllocState.freed (Mem.alloc m₀)
+                            ; f-al = Kept.k-al K ; f-hlt = Kept.k-hlt K ; f-log = Kept.k-log K }
+
+  -- kept, then freed
+  kept-freed : ∀ {m₀ m₁ m₂ is} → Kept m₀ m₁ → Freed m₁ m₂ is → Freed m₀ m₂ is
+  kept-freed K F = record { f-miss = λ hl nes → trans (Freed.f-miss F hl nes) (Kept.k-heap K hl) ; f-hit = Freed.f-hit F
+                          ; f-M = Freed.f-M F ; f-al = trans (Freed.f-al F) (cong (λ a → record a { freed = Freed.f-M F }) (Kept.k-al K))
+                          ; f-hlt = Freed.f-hlt F ; f-log = trans (Freed.f-log F) (Kept.k-log K) }
+
+  cells-eq : ∀ {k al al′ is} → al′ ≡ al → Cells k al is → Cells k al′ is
+  cells-eq refl C = C

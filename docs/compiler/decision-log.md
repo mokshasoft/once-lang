@@ -28502,3 +28502,15 @@ O3 needs the other direction:
   fuel from `uniq-bound`.
 - What the arm still has to give at its call: the cells are distinct, live, of size `wC`, and below
   the heap counter. That is the image's ownership of the list, in O4's terms.
+
+**D663 (2026-12-07, unattended under keep-going): the sum arm's body from its head block to its nil block
+(`LinCore/VSumBody`).**
+- `Body.Go.toNil`: the head's `brt` on the list's word.
+  - The null word jumps straight to the nil block with the accumulator, nothing freed.
+  - A cell runs the loop (`VSumLoop.Arm.Loop.loop`) and then the end block (`End.endRun`). It reaches
+    the nil block with the add folded over the heads, the segment's cells `Freed`, and everything else
+    kept (`kept-freed`, `freed-nil`).
+- The nil block's body is a parameter (`nb`), because `VLower.nilEnd` is where-bound. Its run comes
+  next, for `nilEnd`'s two cases: `ret` at 0, or a literal and the add.
+- Split from `VSumLoop`, which had reached 76 s past the 60 s cap. It now takes 30 s, and `VSumBody`
+  59 s with its imports, at the cap's edge; its cons case is the place to optimise if it grows.

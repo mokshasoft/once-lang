@@ -1,0 +1,127 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+------------------------------------------------------------------------
+-- Once.LinCore.VSumBody — plan 0.159 R2b (D659 O3, D663): ★ THE SUM
+-- ARM'S BODY from its head block to its nil block, over `VSumLoop`'s
+-- loop and end block: the list's word tested; nil goes straight on, a cell
+-- runs the loop (five steps a cell) and the end block (the segment freed).
+------------------------------------------------------------------------
+
+{-# OPTIONS --guardedness #-}
+
+open import Data.Nat using (ℕ; zero; suc; _+_)
+import Data.Nat
+open import Data.Bool using (Bool; true; false)
+open import Data.List using (List; []; _∷_)
+open import Data.List.Relation.Unary.All using (All; []; _∷_)
+open import Data.Maybe using (Maybe; just; nothing; maybe′)
+open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong)
+open import Once.Spec.Numerics using (TargetNum)
+open import Once.IR.Semantics.Trace using (FFIAnswers)
+open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
+open import Once.CCC.FrameSemantics using (FrameSemantics)
+open import Once.CCC.Machine.SMCore
+
+module Once.LinCore.VSumBody
+  (fmt : TargetNum) (ans : FFIAnswers)
+  (bw : Base → ℕ)
+  where
+
+open import Once.LinCore.Core fmt using (Sig)
+open import Once.LinCore.Keys fmt bw using (Univ; cty)
+open import Once.LinCore.Values fmt bw using (Id)
+open import Once.LinCore.Words fmt ans bw using (module Rel)
+open import Once.LinCore.VCode fmt using (VFun; VBlock; vblock; VCode; vfreec; brt; jmp; _⨾_; module Step; module Machine)
+open import Once.LinCore.VSumLoop fmt ans bw using (module L)
+import Once.LinCore.VNames
+import Once.LinCore.EmitRSig
+open import Data.List.Membership.Propositional using (_∈_)
+
+module B {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS)
+         (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (P : List (VFun ℕ)) where
+  open Rel {FS} U wordOf using (W; cellPtr)
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; Mem; module Mem; set; sets; gets)
+  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; stepsS; blockAt)
+  open Once.LinCore.VNames.N fmt ans bw {FS} ldConst using (set-miss; set-hit)
+  open Once.LinCore.EmitRSig fmt {FS} using (module RegAns)
+  open RegAns ldConst using (RegEx; rAns)
+  open L {FS} U ncty wordOf ldConst fr P
+
+  ----------------------------------------------------------------------
+  -- 7. ★ FROM THE HEAD TO THE NIL BLOCK: the list's word tested; nil goes
+  -- straight on, a cell runs the loop and the end block
+  ----------------------------------------------------------------------
+
+  module Body (s : Sig) (hFirst : Bool) (wE : ℕ) (IntW : W → Set) (fsF : ℕ)
+              (rx : ∀ h a m → IntW h → IntW a → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fsF
+                  → RegEx s (argsOf hFirst h a) m)
+              (rint : ∀ h a → IntW h → IntW a → IntW (rAns s (argsOf hFirst h a)))
+              (frm : ℕ) (bl : List (VBlock ℕ)) (st : List (Machine.Susp {FS} {ℕ} Data.Nat._≟_ ldConst fr)) (wC : ℕ) (nb : VCode ℕ) where
+    open Arm s hFirst wE IntW fsF rx rint
+
+    a₀ cl₀ a₂ nilL : ℕ
+    a₀ = wE + 2 ; cl₀ = wE + 3 ; a₂ = wE + 13 ; nilL = 3
+
+    headBody endBody : VCode ℕ
+    headBody = brt cl₀ nilL (a₀ ∷ []) consL (a₀ ∷ cl₀ ∷ cl₀ ∷ [])
+    endBody  = vfreec f₃ l₃ wC ⨾ jmp nilL (a₃ ∷ [])
+
+    last-eq : ∀ i is → lastOf i is ≡ lastI i is
+    last-eq i []       = refl
+    last-eq i (j ∷ js) = last-eq j js
+
+    module Go (bc : blockAt bl consL ≡ just (vblock (a₁ ∷ cl₁ ∷ f₁ ∷ []) consBody))
+              (be : blockAt bl endL ≡ just (vblock (a₃ ∷ f₃ ∷ l₃ ∷ []) endBody))
+              (bn : blockAt bl nilL ≡ just (vblock (a₂ ∷ []) nb)) where
+      open Loop frm bl st endBody bc be
+      open End frm bl st wC a₃ f₃ l₃ a₂ nilL nb bn
+
+      ToNil : Env → Mem → W → List W → List Id → Set
+      ToNil e m z hs is = Σ ℕ λ N → Σ Env λ e′ → Σ Mem λ m′ → stepsS P N (vstate frm bl headBody e m st) ≡ vstate frm bl nb e′ m′ st
+                          × e′ a₂ ≡ just (accOf z hs) × Freed m m′ is
+
+      -- ★ the head's test, then the loop and the end block, or straight to the nil
+      toNil : ∀ hs is (e : Env) m {x z} → e a₀ ≡ just z → e cl₀ ≡ just x → IntW z → All IntW hs
+            → LSeg (LocState.heapMem (Mem.loc m)) x hs is → Cells wC (Mem.alloc m) is
+            → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fsF
+            → ToNil e m z hs is
+      toNil [] [] e m {x} {z} ez ex iz [] refl C hm al =
+        1 , set e a₂ z , m
+        , step+ 0 (vstate frm bl headBody e m st) (vstate frm bl nb (set e a₂ z) m st)
+            (trans (brt-step frm bl st cl₀ nilL (a₀ ∷ []) consL (a₀ ∷ cl₀ ∷ cl₀ ∷ []) e m ex refl hm)
+                   (jump-eq (vstate frm bl headBody e m st) nilL (a₀ ∷ []) bn
+                      (trans (cong (maybe′ (λ w → maybe′ (λ ws → just (w ∷ ws)) nothing (gets e [])) nothing) ez) refl)))
+            refl
+        , set-hit e a₂ z
+        , freed-nil (kept-refl m hm)
+      toNil (h ∷ hs) (i ∷ is) e m {x} {z} ez ex iz (ih ∷ ihs) sg@(refl , _) C hm al =
+        suc (steps5 hs + 2) , proj₁ ER′ , proj₁ ER
+        , step+ (steps5 hs + 2) (vstate frm bl headBody e m st) σ₁
+            (trans (brt-step frm bl st cl₀ nilL (a₀ ∷ []) consL (a₀ ∷ cl₀ ∷ cl₀ ∷ []) e m ex refl hm)
+                   (jump-eq (vstate frm bl headBody e m st) consL (a₀ ∷ cl₀ ∷ cl₀ ∷ []) bc (gets3 e {a₀} {cl₀} {cl₀} ez ex ex)))
+            (trans (steps-+ (steps5 hs) 2 σ₁)
+                   (trans (cong (stepsS P 2) (proj₁ (proj₂ (proj₂ LO)))) (proj₁ (proj₂ ER))))
+        , set-hit (proj₁ LO) a₂ (accOf z (h ∷ hs))
+        , kept-freed KL (proj₂ (proj₂ ER))
+        where
+          e₁ = sets e (a₁ ∷ cl₁ ∷ f₁ ∷ []) (z ∷ cellPtr i ∷ cellPtr i ∷ [])
+          σ₁ = vstate frm bl consBody e₁ m st
+          LO : Out e₁ m hs is i h z (cellPtr i)
+          LO = loop hs is {i} {h} {z} {cellPtr i} e₁ m iz ih ihs
+                 (trans (set-miss (set (set e a₁ z) cl₁ (cellPtr i)) f₁ (cellPtr i) a₁ (ne (λ ())))
+                    (trans (set-miss (set e a₁ z) cl₁ (cellPtr i) a₁ (ne (λ ()))) (set-hit e a₁ z)))
+                 (trans (set-miss (set (set e a₁ z) cl₁ (cellPtr i)) f₁ (cellPtr i) cl₁ (ne (λ ()))) (set-hit (set e a₁ z) cl₁ (cellPtr i)))
+                 (set-hit (set (set e a₁ z) cl₁ (cellPtr i)) f₁ (cellPtr i))
+                 sg hm al
+          eL = proj₁ LO
+          mL = proj₁ (proj₂ LO)
+          KL : Kept m mL
+          KL = proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ LO)))))
+          ER = endRun eL mL i hs is h (proj₁ (proj₂ (proj₂ (proj₂ LO)))) (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ LO)))))
+                 (trans (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ LO)))))) (cong (λ j → just (cellPtr j)) (last-eq i is)))
+                 (lseg-stable (Kept.k-heap KL) (h ∷ hs) (i ∷ is) sg)
+                 (cells-eq (Kept.k-al KL) C) (Kept.k-hlt KL)
+          ER′ : Σ Env λ e′ → e′ ≡ set eL a₂ (accOf z (h ∷ hs))
+          ER′ = set eL a₂ (accOf z (h ∷ hs)) , refl
