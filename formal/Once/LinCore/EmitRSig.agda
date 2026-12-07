@@ -59,8 +59,9 @@ open import Once.LinCore.EmitStop fmt {FS} using (NS; ns-lit)
 open FlatMachine {FS} using (FlatState; module FlatState; flat-step-straight; straight-at; present; opnds-gated; opnds-fit)
 open FlatState using (floc; falloc; fpc)
 open MemOps {FS} using (readLoc; writeLocToStack)
-open AbstractExec {FS} using (reg-in)
-open import Once.CCC.Machine.Locations using (AtStack)
+open AbstractExec {FS} using (reg-in; reg-guard)
+open import Once.CCC.Machine.Locations using (AtStack; AtDynamic)
+open import Once.Memory.HeapAddress using (offsetHL)
 
 ------------------------------------------------------------------------
 -- ★ THE RESIDUE (the VCode machine alone): the buffer SigOp's answer is the register SigOp's
@@ -112,7 +113,7 @@ module RSigStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
   open FreeStep ldConst k ro B owner fb col us using (get-eq)
   open BufStep ldConst k ro B owner fb col us using (Rd; rd-same)
   open Once.LinCore.VEmit.Emit fmt ldConst k ro using (module InFun)
-  open InFun owner B fb col us using (insC; opRegs; opLd; noMem; spillRegs; inReg; gp; sl; get; consR; vopReg)
+  open InFun owner B fb col us using (insC; opRegs; opAt; opMem; opLd; noMem; spillRegs; inReg; gp; sl; get; consR; vopReg; Mem′)
   open RegAns ldConst using (RegEx; module RegEx; rAns)
 
   -- the free registers `opRegs` hands along
@@ -129,17 +130,36 @@ module RSigStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
   inI f1 = true
   inI f2 = true
 
-  -- operands all registers
-  AllR : List ROpnd → Set
-  AllR []               = ⊤
-  AllR (ro-reg _ ∷ os)  = AllR os
-  AllR (ro-at _ _ ∷ os) = ⊥
+  -- ★ (D652) a word in memory, read through `Gp cb`: a heap pointer, the word at offset `kk`
+  MemW : FlatState → ℕ → ℕ → StoredValue FS → Set
+  MemW fs cb kk w = Σ _ λ hl → Registers.gp (LocState.regs (floc fs)) cb ≡ SV-Ptr (AtDynamic hl)
+                    × regRd (floc fs) (Gp cb) ≡ true × LocState.heapMem (floc fs) (offsetHL hl kk) ≡ just w
+
+  -- an operand's word: its name's location, or (D635) the memory word `mf` gives it, the target reading it
+  -- where the emission does
+  OpRd : Mem′ → FlatState → ℕ → StoredValue FS → Set
+  OpRd nothing             fs a w = rdC fs (col a) ≡ just w
+  OpRd (just (Gp cb , kk)) fs a w = MemW fs cb kk w × (RegOps.mem-opnd ro ≡ true → FrameSemantics.fs-memop FS ≡ true)
+  OpRd (just (Input1 , kk)) fs a w = ⊥
+  OpRd (just (Output , kk)) fs a w = ⊥
+
+  RdM : (ℕ → Mem′) → FlatState → List ℕ → List (StoredValue FS) → Set
+  RdM mf fs []       []       = ⊤
+  RdM mf fs (a ∷ as) (w ∷ ws) = OpRd (mf a) fs a w × RdM mf fs as ws
+  RdM mf fs []       (_ ∷ _)  = ⊥
+  RdM mf fs (_ ∷ _)  []       = ⊥
+
+  rd-noMem : ∀ fs as ws → Rd fs as ws → RdM noMem fs as ws
+  rd-noMem fs []       []       r        = tt
+  rd-noMem fs (a ∷ as) (w ∷ ws) (r₁ , r) = r₁ , rd-noMem fs as ws r
+  rd-noMem fs []       (_ ∷ _)  ()
+  rd-noMem fs (_ ∷ _)  []       ()
 
   -- the state with `Input1` and `Output` rewritten
   fsW : FlatState → StoredValue FS → StoredValue FS → ℕ → FlatState
   fsW fs i₁ o₁ n = record fs { floc = record (floc fs) { regs = record (LocState.regs (floc fs)) { input1 = i₁ ; output = o₁ } } ; fpc = n }
 
-  -- ★ the operands' loads: the spill registers rewritten, the operands' words read off the end
+  -- ★ the operands' loads: the spill registers rewritten, the operands' words read off the end, the gate's checks
   record Loaded {fr} (F : FreeL fr) (fs : FlatState) (c : AbstractTrace) (ars : List ROpnd) (ws : List (StoredValue FS)) : Set where
     field
       i₁ o₁  : StoredValue FS
@@ -148,13 +168,22 @@ module RSigStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
       keepI  : inI F ≡ false → i₁ ≡ Registers.input1 (LocState.regs (floc fs))
       keepO  : inO F ≡ false → o₁ ≡ Registers.output (LocState.regs (floc fs))
       words  : opndWords (floc (fsW fs i₁ o₁ pc)) ars ≡ just ws
-      allR   : AllR ars
+      gated  : opnds-gated (falloc fs) (floc (fsW fs i₁ o₁ pc)) ars ≡ true
+      fit    : opnds-fit (FrameSemantics.fs-memop FS) ars ≡ true
 
   LdOK : ∀ {fr} → FreeL fr → FlatState → List (StoredValue FS) → Maybe (AbstractTrace × List ROpnd) → Set
   LdOK F fs ws nothing          = ⊤
   LdOK F fs ws (just (c , ars)) = Loaded F fs c ars ws
 
   private
+    fit-reg : ∀ b r os → opnds-fit b os ≡ true → opnds-fit b (ro-reg r ∷ os) ≡ true
+    fit-reg true  r os q = refl
+    fit-reg false r os q = q
+
+    fit-nil : ∀ b → opnds-fit b [] ≡ true
+    fit-nil true  = refl
+    fit-nil false = refl
+
     -- a register operand in front
     cons-reg : ∀ {fr} (F : FreeL fr) fs a w ws → opndWord {FS} (floc fs) (ro-reg (gp a)) ≡ just w
              → ∀ M → LdOK F fs ws M → LdOK F fs (w ∷ ws) (consR (ro-reg (gp a)) [] M)
@@ -162,9 +191,23 @@ module RSigStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
     cons-reg F fs a w ws ow (just (c , ars)) L = record
       { i₁ = Loaded.i₁ L ; o₁ = Loaded.o₁ L ; pc = Loaded.pc L ; run-eq = Loaded.run-eq L
       ; keepI = Loaded.keepI L ; keepO = Loaded.keepO L
-      ; words = cong₂ consW ow (Loaded.words L) ; allR = Loaded.allR L }
+      ; words = cong₂ consW ow (Loaded.words L) ; gated = Loaded.gated L ; fit = fit-reg (FrameSemantics.fs-memop FS) (gp a) ars (Loaded.fit L) }
 
-    -- a slot operand loaded into `Input1` (`Output` already taken, or `Input1` the last)
+    -- (D635) a memory operand, read in place
+    cons-at : ∀ {fr} (F : FreeL fr) fs cb kk w ws → MemW fs cb kk w → FrameSemantics.fs-memop FS ≡ true
+            → ∀ M → LdOK F fs ws M → LdOK F fs (w ∷ ws) (consR (ro-at (Gp cb) kk) [] M)
+    cons-at F fs cb kk w ws mw mo nothing          L = tt
+    cons-at F fs cb kk w ws (hl , rr , rd , hm) mo (just (c , ars)) L = record
+      { i₁ = Loaded.i₁ L ; o₁ = Loaded.o₁ L ; pc = Loaded.pc L ; run-eq = Loaded.run-eq L
+      ; keepI = Loaded.keepI L ; keepO = Loaded.keepO L
+      ; words = cong₂ consW (subst (λ Y → ifRd Y (atWord sF kk (Registers.gp rg cb)) ≡ just w) (sym rd) (trans (cong (atWord sF kk) rr) hm)) (Loaded.words L)
+      ; gated = subst (λ v → present (ExecFinal.frame-gate {FS} (falloc fs) kk (sv-as-loc v)) ∧ opnds-gated (falloc fs) sF ars ≡ true) (sym rr) (Loaded.gated L)
+      ; fit = subst (λ b → opnds-fit b (ro-at (Gp cb) kk ∷ ars) ≡ true) (sym mo) refl }
+      where
+        rg = LocState.regs (floc fs)
+        sF = floc (fsW fs (Loaded.i₁ L) (Loaded.o₁ L) (Loaded.pc L))
+
+    -- a word loaded into `Input1` (`Output` already taken, or `Input1` the last)
     cons-i : ∀ fs fsY src w ws → (∀ c′ → runS (instr-load src Input1 ∷ c′) fs ≡ runS c′ fsY)
            → fsY ≡ record fs { floc = record (floc fs) { regs = writeReg (LocState.regs (floc fs)) Input1 w } ; fpc = suc (fpc fs) }
            → ∀ M → LdOK f0 fsY ws M → LdOK f1 fs (w ∷ ws) (consR (ro-reg Input1) (instr-load src Input1 ∷ []) M)
@@ -174,7 +217,7 @@ module RSigStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
       ; run-eq = trans (ld c) (Loaded.run-eq L)
       ; keepI = λ ()
       ; keepO = λ _ → Loaded.keepO L refl
-      ; words = cong₂ consW (cong just (Loaded.keepI L refl)) (Loaded.words L) ; allR = Loaded.allR L }
+      ; words = cong₂ consW (cong just (Loaded.keepI L refl)) (Loaded.words L) ; gated = Loaded.gated L ; fit = fit-reg (FrameSemantics.fs-memop FS) Input1 ars (Loaded.fit L) }
 
     cons-o : ∀ fs fsY src w ws → (∀ c′ → runS (instr-load src Output ∷ c′) fs ≡ runS c′ fsY)
            → fsY ≡ record fs { floc = record (floc fs) { regs = writeReg (LocState.regs (floc fs)) Output w } ; fpc = suc (fpc fs) }
@@ -185,76 +228,116 @@ module RSigStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
       ; run-eq = trans (ld c) (Loaded.run-eq L)
       ; keepI = λ ()
       ; keepO = λ ()
-      ; words = cong₂ consW (cong just (Loaded.keepO L refl)) (Loaded.words L) ; allR = Loaded.allR L }
+      ; words = cong₂ consW (cong just (Loaded.keepO L refl)) (Loaded.words L) ; gated = Loaded.gated L ; fit = fit-reg (FrameSemantics.fs-memop FS) Output ars (Loaded.fit L) }
 
-  -- ★★ the loads of `opRegs noMem`, from a running state whose names read the operands' words
-  ld-go : ∀ {fr} (F : FreeL fr) as ws fs → LocState.halted (floc fs) ≡ false → (∀ n → FitsC (col n) fs) → Rd fs as ws
-        → LdOK F fs ws (opRegs noMem fr as)
-  ld-go F []       []       fs h Fi rd = record
+  -- ★ (D637) a memory word loaded into `r`: the code after it runs as from the state with `r` holding it
+  ldp-eq : ∀ r cb kk w fs T → reg-in r ≡ true → LocState.halted (floc fs) ≡ false → MemW fs cb kk w
+         → runS (instr-load (s-word (p-at (Gp cb) kk)) r ∷ T) fs
+           ≡ runS T (record fs { floc = record (floc fs) { regs = writeReg (LocState.regs (floc fs)) r w } ; fpc = suc (fpc fs) })
+  ldp-eq r cb kk w fs T ri h (hl , rr , rd , hm) =
+    subst (λ b′ → (if b′ then fs else runS T (flat-step-straight i fs)) ≡ runS T fsX) (sym h)
+      (cong (λ L → runS T (record fs { floc = L ; fpc = suc (fpc fs) })) loc-eq)
+    where
+      s₀ = floc fs
+      rg = LocState.regs s₀
+      al = falloc fs
+      i  = instr-load (s-word (p-at (Gp cb) kk)) r
+      fsX = record fs { floc = record s₀ { regs = writeReg rg r w } ; fpc = suc (fpc fs) }
+      loc-eq : reg-guard (regRd s₀ (Gp cb) ∧ reg-in r) s₀ (ExecFinal.exec-load-at-resolved {FS} kk r (ExecFinal.frame-gate {FS} al kk (sv-as-loc (Registers.gp rg cb))) s₀)
+             ≡ record s₀ { regs = writeReg rg r w }
+      loc-eq = subst (λ Y → reg-guard Y s₀ (ExecFinal.exec-load-at-resolved {FS} kk r (ExecFinal.frame-gate {FS} al kk (sv-as-loc (Registers.gp rg cb))) s₀)
+                            ≡ record s₀ { regs = writeReg rg r w }) (sym (∧-t rd ri))
+                 (trans (cong (λ v → ExecFinal.exec-load-at-resolved {FS} kk r (ExecFinal.frame-gate {FS} al kk (sv-as-loc v)) s₀) rr)
+                        (cong (λ mv → ExecFinal.exec-load-with-value {FS} r mv s₀) hm))
+
+  private
+    opRd-I : ∀ M fs a w x → OpRd M fs a w → OpRd M (record fs { floc = record (floc fs) { regs = writeReg (LocState.regs (floc fs)) Input1 x } ; fpc = suc (fpc fs) }) a w
+    opRd-I nothing              fs a w x q = q
+    opRd-I (just (Gp cb , kk))  fs a w x q = q
+    opRd-I (just (Input1 , kk)) fs a w x ()
+    opRd-I (just (Output , kk)) fs a w x ()
+
+    opRd-O : ∀ M fs a w x → OpRd M fs a w → OpRd M (record fs { floc = record (floc fs) { regs = writeReg (LocState.regs (floc fs)) Output x } ; fpc = suc (fpc fs) }) a w
+    opRd-O nothing              fs a w x q = q
+    opRd-O (just (Gp cb , kk))  fs a w x q = q
+    opRd-O (just (Input1 , kk)) fs a w x ()
+    opRd-O (just (Output , kk)) fs a w x ()
+
+    rdm-I : ∀ mf fs as ws x → RdM mf fs as ws → RdM mf (record fs { floc = record (floc fs) { regs = writeReg (LocState.regs (floc fs)) Input1 x } ; fpc = suc (fpc fs) }) as ws
+    rdm-I mf fs []       []       x r        = tt
+    rdm-I mf fs (a ∷ as) (w ∷ ws) x (r₁ , r) = opRd-I (mf a) fs a w x r₁ , rdm-I mf fs as ws x r
+    rdm-I mf fs []       (_ ∷ _)  x ()
+    rdm-I mf fs (_ ∷ _)  []       x ()
+
+    rdm-O : ∀ mf fs as ws x → RdM mf fs as ws → RdM mf (record fs { floc = record (floc fs) { regs = writeReg (LocState.regs (floc fs)) Output x } ; fpc = suc (fpc fs) }) as ws
+    rdm-O mf fs []       []       x r        = tt
+    rdm-O mf fs (a ∷ as) (w ∷ ws) x (r₁ , r) = opRd-O (mf a) fs a w x r₁ , rdm-O mf fs as ws x r
+    rdm-O mf fs []       (_ ∷ _)  x ()
+    rdm-O mf fs (_ ∷ _)  []       x ()
+
+  -- ★★ the loads of `opRegs mf`, from a running state whose operands read their words
+  ld-go : ∀ {fr} (F : FreeL fr) mf as ws fs → LocState.halted (floc fs) ≡ false → (∀ n → FitsC (col n) fs) → RdM mf fs as ws
+        → LdOK F fs ws (opRegs mf fr as)
+  ld-go F mf []       []       fs h Fi rd = record
     { i₁ = Registers.input1 (LocState.regs (floc fs)) ; o₁ = Registers.output (LocState.regs (floc fs)) ; pc = fpc fs
-    ; run-eq = refl ; keepI = λ _ → refl ; keepO = λ _ → refl ; words = refl ; allR = tt }
-  ld-go F []       (_ ∷ _)  fs h Fi ()
-  ld-go F (_ ∷ _)  []       fs h Fi ()
-  ld-go {fr} F (a ∷ as) (w ∷ ws) fs h Fi (ra , rd) = go (inReg a) refl
+    ; run-eq = refl ; keepI = λ _ → refl ; keepO = λ _ → refl ; words = refl ; gated = refl ; fit = fit-nil (FrameSemantics.fs-memop FS) }
+  ld-go F mf []       (_ ∷ _)  fs h Fi ()
+  ld-go F mf (_ ∷ _)  []       fs h Fi ()
+  ld-go {fr} F mf (a ∷ as) (w ∷ ws) fs h Fi (ra , rd) = at (mf a) ra
     where
       rg = LocState.regs (floc fs)
       ca = col a
-      src = s-word (p-slot (sl a))
       fsR : AbstractReg → FlatState
       fsR r = record fs { floc = record (floc fs) { regs = writeReg rg r w } ; fpc = suc (fpc fs) }
-      ld : ∀ r → reg-in r ≡ true → inReg a ≡ false → ∀ c′ → runS (instr-load src r ∷ c′) fs ≡ runS c′ (fsR r)
-      ld r ri e c′ = trans (cong (λ b → runS ((if b then instr-load (s-reg (gp a)) r else instr-load src r) ∷ c′) fs) (sym e))
-                           (get-eq r a w fs c′ ri h (Fi a) ra)
-      rdI : Rd (fsR Input1) as ws
-      rdI = rd-same {fs} {fsR Input1} as ws (λ _ → refl) rd
-      rdO : Rd (fsR Output) as ws
-      rdO = rd-same {fs} {fsR Output} as ws (λ _ → refl) rd
-      ow : inReg a ≡ true → opndWord {FS} (floc fs) (ro-reg (gp a)) ≡ just w
-      ow e = let ov = okval (Registers.gp-ok rg ca) (Registers.gp rg ca) w
-                            (subst (λ b → (if b then (if Registers.gp-ok rg ca then just (Registers.gp rg ca) else nothing)
-                                           else readLoc (floc fs) (AtStack (cur (falloc fs)) (suc (B + ca)))) ≡ just w) e ra) in
-             subst (λ Y → ifRd Y (just (Registers.gp rg ca)) ≡ just w) (sym (∧-t (proj₁ (Fi a) e) (proj₁ ov))) (cong just (proj₂ ov))
-      go : ∀ b → inReg a ≡ b
-         → LdOK F fs (w ∷ ws) (if b then consR (ro-reg (gp a)) [] (opRegs noMem fr as) else opLd noMem src fr as)
-      go true  e = cons-reg F fs a w ws (ow e) (opRegs noMem fr as) (ld-go F as ws fs h Fi rd)
-      go false e = sl-case F
+      -- a word into the spill registers left, by `ld r` (`Input1`, or `Output` then `Input1`)
+      spill : ∀ src → (∀ r → reg-in r ≡ true → ∀ c′ → runS (instr-load src r ∷ c′) fs ≡ runS c′ (fsR r))
+            → ∀ {fr′} (F′ : FreeL fr′) → LdOK F′ fs (w ∷ ws) (opLd mf src fr′ as)
+      spill src ld f0 = tt
+      spill src ld f1 = cons-i fs (fsR Input1) src w ws (ld Input1 refl) refl (opRegs mf [] as) (ld-go f0 mf as ws (fsR Input1) h Fi (rdm-I mf fs as ws w rd))
+      spill src ld f2 = cons-o fs (fsR Output) src w ws (ld Output refl) refl (opRegs mf (Input1 ∷ []) as) (ld-go f1 mf as ws (fsR Output) h Fi (rdm-O mf fs as ws w rd))
+      at : ∀ M → OpRd M fs a w → LdOK F fs (w ∷ ws) (opAt mf M a fr as)
+      at nothing ra′ = go (inReg a) refl
         where
-          sl-case : ∀ {fr′} (F′ : FreeL fr′) → LdOK F′ fs (w ∷ ws) (opLd noMem src fr′ as)
-          sl-case f0 = tt
-          sl-case f1 = cons-i fs (fsR Input1) src w ws (ld Input1 refl e) refl (opRegs noMem [] as) (ld-go f0 as ws (fsR Input1) h Fi rdI)
-          sl-case f2 = cons-o fs (fsR Output) src w ws (ld Output refl e) refl (opRegs noMem (Input1 ∷ []) as) (ld-go f1 as ws (fsR Output) h Fi rdO)
+          src = s-word (p-slot (sl a))
+          ld : inReg a ≡ false → ∀ r → reg-in r ≡ true → ∀ c′ → runS (instr-load src r ∷ c′) fs ≡ runS c′ (fsR r)
+          ld e r ri c′ = trans (cong (λ b → runS ((if b then instr-load (s-reg (gp a)) r else instr-load src r) ∷ c′) fs) (sym e))
+                               (get-eq r a w fs c′ ri h (Fi a) ra′)
+          ow : inReg a ≡ true → opndWord {FS} (floc fs) (ro-reg (gp a)) ≡ just w
+          ow e = let ov = okval (Registers.gp-ok rg ca) (Registers.gp rg ca) w
+                                (subst (λ b → (if b then (if Registers.gp-ok rg ca then just (Registers.gp rg ca) else nothing)
+                                               else readLoc (floc fs) (AtStack (cur (falloc fs)) (suc (B + ca)))) ≡ just w) e ra′) in
+                 subst (λ Y → ifRd Y (just (Registers.gp rg ca)) ≡ just w) (sym (∧-t (proj₁ (Fi a) e) (proj₁ ov))) (cong just (proj₂ ov))
+          go : ∀ b → inReg a ≡ b
+             → LdOK F fs (w ∷ ws) (if b then consR (ro-reg (gp a)) [] (opRegs mf fr as) else opLd mf src fr as)
+          go true  e = cons-reg F fs a w ws (ow e) (opRegs mf fr as) (ld-go F mf as ws fs h Fi rd)
+          go false e = spill src (ld e) F
+      at (just (Gp cb , kk)) (mw , mo) = mop (RegOps.mem-opnd ro) refl
+        where
+          mop : ∀ b → RegOps.mem-opnd ro ≡ b → LdOK F fs (w ∷ ws) (opMem mf b (Gp cb) kk fr as)
+          mop true  e = cons-at F fs cb kk w ws mw (mo e) (opRegs mf fr as) (ld-go F mf as ws fs h Fi rd)
+          mop false e = spill (s-word (p-at (Gp cb) kk)) (λ r ri c′ → ldp-eq r cb kk w fs c′ ri h mw) F
+      at (just (Input1 , kk)) ()
+      at (just (Output , kk)) ()
 
   ----------------------------------------------------------------------
   -- ★★ the `r-sigop`: its gate passes, its answer in the result's location
   ----------------------------------------------------------------------
 
-  private
-    gated-R : ∀ al s ars → AllR ars → opnds-gated al s ars ≡ true
-    gated-R al s []               a = refl
-    gated-R al s (ro-reg r ∷ os)  a = gated-R al s os a
-    gated-R al s (ro-at r j ∷ os) ()
-
-    fit-R : ∀ b ars → AllR ars → opnds-fit b ars ≡ true
-    fit-R true  ars              a = refl
-    fit-R false []               a = refl
-    fit-R false (ro-reg r ∷ os)  a = fit-R false os a
-    fit-R false (ro-at r j ∷ os) ()
-
-  gate-r : ∀ {A Bt} (si : SigOpInfo A Bt) ars d (sL : LocState FS) al ws → AllR ars → opndWords sL ars ≡ just ws
+  gate-r : ∀ {A Bt} (si : SigOpInfo A Bt) ars d (sL : LocState FS) al ws
+         → opnds-gated al sL ars ≡ true → opnds-fit (FrameSemantics.fs-memop FS) ars ≡ true → opndWords sL ars ≡ just ws
          → present (decodeWs (SigOpInfo.baseA si) ws) ≡ true → regIn FS d ≡ true → FrameSemantics.fs-rsig FS si ≡ true
          → FlatMachine.gate-ok {FS} (instr-reg-op (r-sigop si ars d)) sL al ≡ true
-  gate-r si ars d sL al ws aR wd pd ri rs =
-    ∧-t (gated-R al sL ars aR)
-        (∧-t (subst (λ o → present (decodeM (SigOpInfo.baseA si) o) ≡ true) (sym wd) pd)
-             (∧-t ri (∧-t rs (fit-R (FrameSemantics.fs-memop FS) ars aR))))
+  gate-r si ars d sL al ws gd ft wd pd ri rs =
+    ∧-t gd (∧-t (subst (λ o → present (decodeM (SigOpInfo.baseA si) o) ≡ true) (sym wd) pd) (∧-t ri (∧-t rs ft)))
 
   rsig-post : ∀ {A Bt} (si : SigOpInfo A Bt) ars ws r m fsL → MemRel B m fsL → LocState.halted (floc fsL) ≡ false → FitsC (col r) fsL
-            → AllR ars → opndWords (floc fsL) ars ≡ just ws → present (decodeWs (SigOpInfo.baseA si) ws) ≡ true
+            → opnds-gated (falloc fsL) (floc fsL) ars ≡ true → opnds-fit (FrameSemantics.fs-memop FS) ars ≡ true
+            → opndWords (floc fsL) ars ≡ just ws → present (decodeWs (SigOpInfo.baseA si) ws) ≡ true
             → FrameSemantics.fs-rsig FS si ≡ true
             → Post m fsL (runS (if inReg r then instr-reg-op (r-sigop si ars (gp r)) ∷ []
                                 else instr-reg-op (r-sigop si ars Output) ∷ store-at-slot (sl r) ∷ []) fsL) r
                    (rSigopVal si (effect si) (fits-in-reg? Bt) (decodeWs (SigOpInfo.baseA si) ws))
-  rsig-post {A} {Bt} si ars ws r m fsL R h Fr aR wd pd rs = go (col r <ᵇ k) refl
+  rsig-post {A} {Bt} si ars ws r m fsL R h Fr gd ft wd pd rs = go (col r <ᵇ k) refl
     where
       v  = rSigopVal si (effect si) (fits-in-reg? Bt) (decodeWs (SigOpInfo.baseA si) ws)
       open At m fsL R h r v using (postGp; postSl)
@@ -269,7 +352,7 @@ module RSigStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
       op : AbstractReg → AbstractInstr
       op d = instr-reg-op (r-sigop si ars d)
       gt : ∀ d → regIn FS d ≡ true → FlatMachine.gate-ok {FS} (op d) s₀ al ≡ true
-      gt d ri = gate-r si ars d s₀ al ws aR wd pd ri rs
+      gt d ri = gate-r si ars d s₀ al ws gd ft wd pd ri rs
       f₁ : FlatState
       f₁ = record fsL { floc = record s₀ { regs = writeReg rg Output x′ } ; fpc = suc (fpc fsL) }
       go : ∀ b → (cr <ᵇ k) ≡ b → Post m fsL (runS (if b then op (Gp cr) ∷ [] else op Output ∷ store-at-slot jr ∷ []) fsL) r v
@@ -337,11 +420,11 @@ module RSigStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
       m′ = proj₂ (opRun s ws 1 m)
       T  = tailR s ars r
       Ld : Loaded f2 fs c ars ws
-      Ld = subst (LdOK f2 fs ws) oe (ld-go f2 as ws fs h Fi (gets-rd e as {ws} {fs} {Lin} g uz nm))
+      Ld = subst (LdOK f2 fs ws) oe (ld-go f2 noMem as ws fs h Fi (rd-noMem fs as ws (gets-rd e as {ws} {fs} {Lin} g uz nm)))
       fsL = fsW fs (Loaded.i₁ Ld) (Loaded.o₁ Ld) (Loaded.pc Ld)
       RL : MemRel B m fsL
       RL = rel-flat R _ (Loaded.pc Ld)
-      PO = rsig-post (Sig.info s) ars ws r m fsL RL h (Fi r) (Loaded.allR Ld) (Loaded.words Ld) (RegEx.r-dec X) (RegEx.r-rsig X)
+      PO = rsig-post (Sig.info s) ars ws r m fsL RL h (Fi r) (Loaded.gated Ld) (Loaded.fit Ld) (Loaded.words Ld) (RegEx.r-dec X) (RegEx.r-rsig X)
       fsE = runS T fsL
       fs-eq : fs′ ≡ fsE
       fs-eq = trans (cong (λ t → runS t fs) (ins-reg s as r c ars rg oe)) (trans (runS-++ c T fs) (cong (runS T) (Loaded.run-eq Ld)))
