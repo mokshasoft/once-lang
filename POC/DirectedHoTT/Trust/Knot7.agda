@@ -27,14 +27,13 @@
 {-# OPTIONS --safe #-}
 module DirectedHoTT.Trust.Knot7 where
 
+import DirectedHoTT.Examples.Knot.RuleAgree
 import DirectedHoTT.Examples.Knot.RuleCon
 import DirectedHoTT.Examples.Knot.RuleDecode
+import DirectedHoTT.Examples.Knot.RuleEncode
 import DirectedHoTT.Examples.Knot.RuleRead
 import DirectedHoTT.Examples.Knot.RuleRow
-import DirectedHoTT.Examples.Knot.RuleRowGate
 import DirectedHoTT.Examples.Knot.Sig
 import DirectedHoTT.Examples.Knot.SigWf
 import DirectedHoTT.Examples.Knot.SigWfAgree
 import DirectedHoTT.Examples.Knot.Sub
-import DirectedHoTT.Examples.Knot.SubAgree
-import DirectedHoTT.Examples.Knot.SubEnv

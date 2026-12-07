@@ -633,25 +633,6 @@ convAt : (Γ : Ctx) (t : RTm ⌊ Γ ⌋) {Θ : Ctx} {A B r e : RTm ⌊ Θ ⌋} �
          Σ (RTm ⌊ Θ ⌋) (λ c → Θ ⊢ c ∷ IMu JT (D⊢ (tN 𝓃)) (tmIx (dep ⌊ Γ ⌋) (quoteCtx Γ) (quoteTm t) B))
 """
 
-def gen_convhead(rows):
-    L = [HDR.replace("The kernel's syntax as a SIGNATURE of `Lib/Syn` (sorts 0 RTy · 1 RTm,\n-- index (sort, depth), fibred by sort — D494), rows parsed out of\n-- `Spec/Syntax.agda`.  The encoding is documented in the generator's header.",
-                     "THE CONVERSION ROW BY HEAD (PLAN-FAITHFUL F5): the Spec's `⊢conv`, whose\n-- subject is any term, reaches the Knot's per-head `conv⊢…` rows."),
-         CONVHEAD_HDR]
-    for d, name, fs in rows:
-        if d != "RTm": continue
-        args = ["a%d" % j for j in range(len(fs))]
-        pat = "(%s)" % " ".join([name] + args) if args else name
-        def df(f, a):
-            if f[0] in ("rec", "cls"): return "(⊢%s %s)" % (["quoteTy", "quoteTm"][f[1]], a)
-            if f[0] == "nat": return "(⊢quoteℕ %s)" % a
-            return "(⊢quoteVar %s)" % a
-        ds = " ".join(df(f, a) for f, a in zip(fs, args))
-        L.append("convAt Γ %s dA dB dr de = _ , conv⊢%s (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) %sdA dB dr de" % (
-            pat, kname(name)[1:], ds + " " if ds else ""))
-    L.append("")
-    return "\n".join(L)
-
-# ------------------------------------------------------------ F6.2: unquote
 UNQ_HDR = """{-# OPTIONS --safe #-}
 module DirectedHoTT.Examples.Knot.Unquote where
 
@@ -934,7 +915,7 @@ def main():
     rows = parse()
     outs = {"Sig.agda": gen_sig(rows), "Terms.agda": gen_terms(rows), "Ctors.agda": gen_ctors(rows),
             "RenAgree.agda": gen_renagree(rows), "SubAgree.agda": gen_subagree(rows), "QView.agda": gen_qview(rows),
-            "ConvHead.agda": gen_convhead(rows), "Unquote.agda": gen_unquote(rows)}
+            "Unquote.agda": gen_unquote(rows)}
     check = "--check" in sys.argv
     os.makedirs(OUTDIR, exist_ok=True)
     stale = []

@@ -27,7 +27,6 @@
 {-# OPTIONS --safe #-}
 module DirectedHoTT.Trust.Knot5 where
 
-import DirectedHoTT.Examples.Knot.QView
 import DirectedHoTT.Examples.Knot.Quote
 import DirectedHoTT.Examples.Knot.QuoteSig
 import DirectedHoTT.Examples.Knot.Red

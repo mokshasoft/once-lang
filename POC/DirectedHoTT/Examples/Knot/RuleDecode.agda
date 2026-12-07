@@ -80,12 +80,12 @@ private
 ------------------------------------------------------------------------
 
 -- a judgment's index, at either sort (a type's classifier is ignored)
-ixS : Srt → RTm ε → RTm ε → RTm ε → RTm ε → RTm ε
+ixS : {Δ : Cx} → Srt → RTm Δ → RTm Δ → RTm Δ → RTm Δ → RTm Δ
 ixS ty j g t X = tyIx j g t
 ixS tm j g t X = tmIx j g t X
 
 -- a classifier, quoted (a type has none)
-quoteCl : (s : Srt) {Γ : Cx} → ClM (kcls s) Γ → RTm ε
+quoteCl : (s : Srt) {Γ : Cx} → ClM (kcls s) Γ → {Θ : Cx} → RTm Θ
 quoteCl ty _ = unit
 quoteCl tm A = quoteTy A
 
@@ -110,20 +110,20 @@ unqS tm b Γ da na = unqTm {Γ = Γ ⋯ b} (⊢-cast (cong (K 1) (sym (dep-⋯ �
 
 -- a Spec assignment, quoted constructor-first (so `qη (t ∷ᵃ η) (there x)`
 -- IS `qη η x`, which the prefix's filling needs definitionally)
-qη : ∀ {Γ Ψ} → Asg Γ Ψ → OAsg Ψ ε
+qη : ∀ {Γ Ψ Θ} → Asg Γ Ψ → OAsg Ψ Θ
 qη (t ∷ᵃ η) here      = quoteᴷ t
 qη (n ∷ₙ η) here      = quoteℕ n
 qη (t ∷ᵃ η) (there x) = qη η x
 qη (n ∷ₙ η) (there x) = qη η x
 
-qη-red : ∀ {Γ Ψ} (η : Asg Γ Ψ) → QRed (qη η) η
+qη-red : ∀ {Γ Ψ Θ} (η : Asg Γ Ψ) → QRed (qη {Θ = Θ} η) η
 qη-red (t ∷ᵃ η) here      = done
 qη-red (t ∷ᵃ η) (there x) = qη-red η x
 qη-red (n ∷ₙ η) (there x) = qη-red η x
 
 -- the node's fields, read off the quoted payload by projections
-fields-red : ∀ {Γ ms} (fs : List (G.Field Srt)) (xs : G.⟦_⟧ KBSig fs Γ) (η : Asg Γ ms) {θη : OAsg ms ε} → QRed θη η →
-             {P : RTm ε} → P ⟶* quoteᴷᶠ fs xs → QRed (fieldsᵒ fs P ++ᵒ θη) (asgF fs xs ++ᵃ η)
+fields-red : ∀ {Γ Θ ms} (fs : List (G.Field Srt)) (xs : G.⟦_⟧ KBSig fs Γ) (η : Asg Γ ms) {θη : OAsg ms Θ} → QRed θη η →
+             {P : RTm Θ} → P ⟶* quoteᴷᶠ fs xs → QRed (fieldsᵒ fs P ++ᵒ θη) (asgF fs xs ++ᵃ η)
 fields-red [] ⟨⟩ η h rP x = h x
 fields-red (G.fld s zero ∷ fs) (a ,ᶠ xs) η h rP here = ⟶*-trans (⟶*-fst rP) (step (βfst _ _) done)
 fields-red (G.fld s zero ∷ fs) (a ,ᶠ xs) η h rP (there x) = fields-red fs xs η h (⟶*-trans (⟶*-snd rP) (step (βsnd _ _) done)) x
@@ -136,8 +136,19 @@ fields-red (G.fld s (suc (suc (suc b))) ∷ fs) (a ,ᶠ xs) η h rP (there x) = 
 fields-red (G.fnat ∷ fs) (n ,ᶠ xs) η h rP (there x) = fields-red fs xs η h (⟶*-trans (⟶*-snd rP) (step (βsnd _ _) done)) x
 
 -- a context extension, reduced componentwise
-cext-red : {g g' a a' : RTm ε} → g ⟶* g' → a ⟶* a' → cext g a ⟶* cext g' a'
+cext-red : {Θ : Cx} {g g' a a' : RTm Θ} → g ⟶* g' → a ⟶* a' → cext g a ⟶* cext g' a'
 cext-red rg ra = ⟶*-con (⟶*-pairʳ (⟶*-trans (⟶*-pairˡ rg) (⟶*-pairʳ (⟶*-pairˡ ra))))
+
+-- a judgment premise's Knot index converts to the quoted Spec one
+ClRed : ∀ {Θ Ψ b} (s : Srt) → ClE (kcls s) Ψ b → RTm Θ → OAsg Ψ Θ → RTm Θ → Set
+ClRed ty A J θ X' = ⊤
+ClRed tm A J θ X' = ⟪ A ⟫ᴷ J θ ⟶* X'
+
+premConv : ∀ {Θ Ψ} {D : RTm Θ} (b : ℕ) (T : Tele Ψ b) (s : Srt) (e : Ex Ψ s b) (A : ClE (kcls s) Ψ b) {J G' : RTm Θ} {θ : OAsg Ψ Θ}
+           {g t X : RTm Θ} → ctxK T J G' θ ⟶* g → ⟪ e ⟫ᴷ J θ ⟶* t → ClRed s A J θ X →
+           IMu JT D (premIx b T s e A J G' θ) ≅ᵀ IMu JT D (ixS s (nsucs b J) g t X)
+premConv b T ty e A rg rt _  = red→≅ᵀ (⟶ᵀ*-IMu (⟶*-pairʳ (⟶*-trans (⟶*-pairˡ rt) (⟶*-pairʳ (⟶*-pairˡ rg)))))
+premConv b T tm e A rg rt rA = red→≅ᵀ (⟶ᵀ*-IMu (⟶*-pairʳ (⟶*-trans (⟶*-pairˡ rt) (⟶*-pairʳ (⟶*-trans (⟶*-pairˡ rg) (⟶*-pairʳ rA))))))
 
 ------------------------------------------------------------------------
 -- 2. ★ THE DECODER, parametric in the description and the hypothesis
@@ -156,16 +167,6 @@ module _ (D : RTm ε) where
     βD : {w a : RTm ε} {f : RTm (ε ∙)} → ◇ ⊢ w ∷ El (dpay JT D (app (lam f) a)) → ◇ ⊢ w ∷ El (dpay JT D (subTm (single a) f))
     βD d = ⊢conv d (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ (step (β _ _) done))))
 
-    -- a judgment premise's Knot index converts to the quoted Spec one
-    ClRed : ∀ {Ψ b} (s : Srt) → ClE (kcls s) Ψ b → RTm ε → OAsg Ψ ε → RTm ε → Set
-    ClRed ty A J θ X' = ⊤
-    ClRed tm A J θ X' = ⟪ A ⟫ᴷ J θ ⟶* X'
-
-    premConv : ∀ {Ψ} (b : ℕ) (T : Tele Ψ b) (s : Srt) (e : Ex Ψ s b) (A : ClE (kcls s) Ψ b) {J G' : RTm ε} {θ : OAsg Ψ ε}
-               {g t X : RTm ε} → ctxK T J G' θ ⟶* g → ⟪ e ⟫ᴷ J θ ⟶* t → ClRed s A J θ X →
-               IMu JT D (premIx b T s e A J G' θ) ≅ᵀ IMu JT D (ixS s (nsucs b J) g t X)
-    premConv b T ty e A rg rt _  = red→≅ᵀ (⟶ᵀ*-IMu (⟶*-pairʳ (⟶*-trans (⟶*-pairˡ rt) (⟶*-pairʳ (⟶*-pairˡ rg)))))
-    premConv b T tm e A rg rt rA = red→≅ᵀ (⟶ᵀ*-IMu (⟶*-pairʳ (⟶*-trans (⟶*-pairˡ rt) (⟶*-pairʳ (⟶*-trans (⟶*-pairˡ rg) (⟶*-pairʳ rA))))))
 
   module Dec {N : ℕ} (ih : IHS N) (Γ : Ctx) where
 
@@ -206,20 +207,20 @@ module _ (D : RTm ε) where
       pay-ρ dw done nw
       ▷ λ { (r , (b , (eq , ((dr , db) , (nr , nb))))) →
       ih Γ s' (⟪ e ⟫ θS) (⟪ kcls s' ⟫ᶜ A θS) (<ˡ eq hw)
-         (⊢conv dr (premConv zero ◇ʳ s' e A (step (βfst _ _) done) (read-agree' e θS h) (clRed s' A θS h))) nr
+         (⊢conv dr (premConv {D = D} zero ◇ʳ s' e A (step (βfst _ _) done) (read-agree' e θS h) (clRed s' A θS h))) nr
       ▷ λ d → decPrems qs s C Cl θS h (<ʳ eq hw) db nb ▷ λ { (ps , eC) → (d , ps) , eC } }
     decPrems (prem (suc zero) (◇ʳ ▸ʳ A₁) s' e A ∷ qs) s C Cl θS h hw dw nw =
       pay-ρ dw done nw
       ▷ λ { (r , (b , (eq , ((dr , db) , (nr , nb))))) →
       ih (Γ ▹ ⟪ A₁ ⟫ θS) s' (⟪ e ⟫ θS) (⟪ kcls s' ⟫ᶜ A θS) (<ˡ eq hw)
-         (⊢conv dr (premConv (suc zero) (◇ʳ ▸ʳ A₁) s' e A (cext-red (step (βfst _ _) done) (read-agree' A₁ θS h))
+         (⊢conv dr (premConv {D = D} (suc zero) (◇ʳ ▸ʳ A₁) s' e A (cext-red (step (βfst _ _) done) (read-agree' A₁ θS h))
                              (read-agree' e θS h) (clRed s' A θS h))) nr
       ▷ λ d → decPrems qs s C Cl θS h (<ʳ eq hw) db nb ▷ λ { (ps , eC) → (d , ps) , eC } }
     decPrems (prem (suc (suc zero)) (◇ʳ ▸ʳ A₁ ▸ʳ B₁) s' e A ∷ qs) s C Cl θS h hw dw nw =
       pay-ρ dw done nw
       ▷ λ { (r , (b , (eq , ((dr , db) , (nr , nb))))) →
       ih ((Γ ▹ ⟪ A₁ ⟫ θS) ▹ ⟪ B₁ ⟫ θS) s' (⟪ e ⟫ θS) (⟪ kcls s' ⟫ᶜ A θS) (<ˡ eq hw)
-         (⊢conv dr (premConv (suc (suc zero)) (◇ʳ ▸ʳ A₁ ▸ʳ B₁) s' e A
+         (⊢conv dr (premConv {D = D} (suc (suc zero)) (◇ʳ ▸ʳ A₁ ▸ʳ B₁) s' e A
                              (cext-red (cext-red (step (βfst _ _) done) (read-agree' A₁ θS h)) (read-agree' B₁ θS h))
                              (read-agree' e θS h) (clRed s' A θS h))) nr
       ▷ λ d → decPrems qs s C Cl θS h (<ʳ eq hw) db nb ▷ λ { (ps , eC) → (d , ps) , eC } }
@@ -274,12 +275,12 @@ module _ (D : RTm ε) where
       decPre (metas (rules c r)) (inr (fms (kfields c))) (prems (rules c r)) s (concl (rules c r)) Cl
              (fieldsᵒ (kfields c) (quoteᴷᶠ (kfields c) xs) ++ᵒ dummies (metas (rules c r))) hw dw nw
         (λ η hw' dw' nw' →
-          decPrems (prems (rules c r)) s (concl (rules c r)) Cl (asgF (kfields c) xs ++ᵃ η) (hθ η) hw' dw' nw'
+          decPrems (prems (rules c r)) s (concl (rules c r)) Cl (asgF (kfields c) xs ++ᵃ η) (fill-η η) hw' dw' nw'
           ▷ λ { (ps , eC) → ⊢nodeᴺ {r = r} η ps eC })
       where
-        hθ : (η : Asg ⌊ Γ ⌋ (metas (rules c r))) →
+        fill-η : (η : Asg ⌊ Γ ⌋ (metas (rules c r))) →
              QRed (fillᵒ (metas (rules c r)) (inr (fms (kfields c))) (qη η)
                          (fieldsᵒ (kfields c) (quoteᴷᶠ (kfields c) xs) ++ᵒ dummies (metas (rules c r))))
                   (asgF (kfields c) xs ++ᵃ η)
-        hθ η x = ⟶≡ˡ (fill-row (fms (kfields c)) (metas (rules c r)) (fieldsᵒ (kfields c) (quoteᴷᶠ (kfields c) xs)) (qη η) x)
+        fill-η η x = ⟶≡ˡ (fill-row (fms (kfields c)) (metas (rules c r)) (fieldsᵒ (kfields c) (quoteᴷᶠ (kfields c) xs)) (qη η) x)
                      (fields-red (kfields c) xs η (qη-red η) done x)

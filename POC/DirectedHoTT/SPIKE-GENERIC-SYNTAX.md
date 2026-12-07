@@ -957,3 +957,101 @@ already stated the weakening (its row strengthened). Who pays:
   All four are representation choices, not meaning. d3 decides them by
   the decoder's cost; d4 swaps the rows wholesale, so the uniform row
   does not have to equal the generated one.
+
+#### 7.4.3 d3 (2026-12-07)
+
+- **d3a, S5's switch** (`Knot/Quote`): the quotation of the kernel's
+  syntax into the Knot is ONE recursion on `node`/`var` over `KBSig`
+  (`quoteᴷ`, its typing `⊢quoteᴷ` one recursion), no clause per former.
+  D0's tags make it reduce former by former to the generated `kX …`, so
+  the generated `Knot/Terms` only names it at the two sorts, and the 84
+  downstream modules (RenAgree, SubAgree, QView, Unquote, the decoders,
+  TypingAgree, Exact, Trust) checked unchanged, at no time cost.
+- **d3b** (`Knot/RuleAgree`): the object reading of a rule expression
+  agrees with the quotation of its Spec reading,
+  `⟪ e ⟫ᴷ (dep Γ) θK ⟶* quoteᴷ (⟪ e ⟫ θ)`, one recursion on expressions.
+  It is stated for any Knot assignment that only REDUCES to the quoted one
+  (`QRed`), because a row reads the node's fields through projections
+  (`fst`/`snd` of the payload).
+- **d3c** (`Knot/RuleCon`, `Knot/RuleDecode`): a rule's constructor
+  payload `rowPay` and its typing `⊢rowPay` (12 s), one recursion over the
+  metavariable prefix and one over the premise list. The premises are a
+  product by recursion (`PremsK`), as in the Spec's `Prems`. The decoder
+  `decRow` (40 s) is parametric in the description and the induction
+  hypothesis, with one clause per PREMISE KIND: prefix (unquote), judgment
+  (induction, the index by `read-agree'`), equation (`idrefl` and
+  injective normal quotations), side (`PredsDecode`), and the conclusion.
+
+#### 7.4.4 d4 (2026-12-08): the generated typing family is gone
+
+**What changed.** The Knot's typing family (`⊢ty`/`⊢`) is read off the
+rule table; nothing about it is generated per rule any more.
+
+- `Knot/JudgeRows`: a former's row is `conRow c (allR c)`, which is
+  `rowOf (rules c r)` for each of its rules and then, at a term, the
+  head's conversion row. The table is one line per former. The lookup law
+  `rowAtV` is one `refl` line per former, a view (`at-rule` / `at-ref`)
+  like `kpos`. `Spec/Rules` gives a former's rules a KIND (`rk-one`,
+  `rk-tr`, `rk-none`, so `RIx c = RK (kindOf c)`) so that `allR c` lists
+  them.
+- `Knot/RuleEncode`: one constructor per RULE INDEX (`conRule`), one
+  conversion constructor (`convCon`), plus the variable's two.
+- `Knot/TypingAgree`: the encoder is one recursion on the Spec judgment
+  (`enJ`) and one on its premises (`enP`), with one clause per premise
+  kind. It keeps its API (`enTy`/`enTm`).
+- `Knot/JudgeDecode`: one dispatcher, with the same API (`decTy`/`decTm`).
+  A node is decoded by `rows-dec` at `ruleCs c (allR c)` and `decRow` per
+  rule; the variable and the reference keep their own handlers.
+
+**Deleted:**
+
+| module | lines |
+|---|---|
+| `JudgeRowsGen` | 3 951 |
+| `JudgeConGen` | 1 848 |
+| `JudgeDecodeTm` | 1 788 |
+| `JudgeDecodeTy` | 356 |
+| `ConvHead` | 86 |
+| `RuleRowGate` (d2's agreement gate, now moot) | 46 |
+
+That is 8 075 lines. A further 625 lines of generator code went too:
+`gen-judge.py`'s table, per-rule decoders and dispatcher, and
+`gen-knot.py`'s `ConvHead`. Both generators' `--check` pass with every
+other output unchanged. In their place are 855 hand-written lines
+(`JudgeRows` 343, `RuleEncode` 129, `TypingAgree` 233 against 291 before,
+`JudgeDecode` 150 against 591).
+
+**Per-rule definitions: 0.** What remains is per FORMER: the table line
+and the lookup line. A former is data in `KBSig` and the Knot's table is
+a list, so the law that the table at `kix c` is `conRow c` needs one line
+per former; it is the same shape as `kpos`.
+
+**A trap found on the way.** A datatype constructor whose argument type
+is a transparent `RowLaw c` (an equation about `rowT`, the whole table)
+pushed `JudgeRows` past 3.5 GB, against 16 s and 1 GB with `RowLaw` made
+`opaque` and read through `rowLaw`. Bisected to the 4-line `data`
+declaration. With `NO_POSITIVITY_CHECK` it still blew up, so the
+positivity check is not the cause. The `refl` lines sit in an
+`unfolding RowLaw` block.
+
+**Time.** These are per-module times from two full sweeps. Both are ALL
+GREEN, but they are not equally loaded: the baseline sweep (2026-12-07
+18:48, before stage D) shared the machine with another
+session's agda, and took 7 777 s over 280 modules against this one's
+2 252 s over 250. So read the ratios as rough. Every module below is above
+the ±12 % noise floor.
+
+| typing family | before (generated) | after (d4) |
+|---|---|---|
+| rows | `JudgeRowsGen` 131 s | `JudgeRows` 9 s |
+| table / fibres | `Judge` 85 s | `Judge` 10 s |
+| constructors | `JudgeConGen` 156 s | `RuleEncode` 10 s |
+| decoders | `JudgeDecodeTy` 30 s + `JudgeDecodeTm` (killed once, 1 354 s) + `JudgeDecode` 39 s | `JudgeDecode` 15 s |
+| conversion heads | `ConvHead` 17 s | — |
+| encoder | `TypingAgree` 38 s | `TypingAgree` 17 s |
+| consumers | `Exact` 20 s, `SigWfAgree` 26 s | `Exact` 16 s, `SigWfAgree` 23 s |
+
+`RuleCon` and `RuleDecode` (d3's, 13 s) are paid once whatever the rule
+count. Without the contended `JudgeDecodeTm`, the family was ≈ 500 s and
+is now ≈ 75 s with d3's modules counted. The criterion "time against
+`JudgeRowsGen`'s" is met: 9 s against 131 s.

@@ -171,10 +171,24 @@ data TrRule : Set where
 
 data NoRule : Set where
 
+-- a former's rules are indexed by its KIND: one rule, `tr`'s two, or none.
+-- The kind is a function of the former; the index set a function of the
+-- kind, so "every rule of a former" is three cases, not one per former.
+data RKind : Set where
+  rk-one rk-tr rk-none : RKind
+
+kindOf : ∀ {s} → KCon s → RKind
+kindOf `tr  = rk-tr
+kindOf `ref = rk-none
+kindOf _    = rk-one
+
+RK : RKind → Set
+RK rk-one  = ⊤
+RK rk-tr   = TrRule
+RK rk-none = NoRule
+
 RIx : ∀ {s} → KCon s → Set
-RIx `tr  = TrRule
-RIx `ref = NoRule
-RIx _    = ⊤
+RIx c = RK (kindOf c)
 
 module RuleDefs where
   open RuleNotation

@@ -101,10 +101,13 @@ private
              dρ (tmIx J G T A) (dσ C (lam dι)) ≡ dρ (tmIx J' G' T' A) (dσ C' (lam dι))
   cv2-cong J J' G G' T T' A C C' refl refl refl refl = refl
 
-dconv : {N : ℕ} → IHTm N → (Γ : Ctx) (t : RTm ⌊ Γ ⌋) (A : RTy ⌊ Γ ⌋) {q : RTm ε} → sz q < N →
-        ◇ ⊢ q ∷ El (dpay JT (D⊢ (tN 𝓃)) ⌜ TCVat (hdTm t) (tN 𝓃) (dep ⌊ Γ ⌋) (pfTm t) (pair (quoteCtx Γ) (quoteTy A)) ⌝ᵗ) → IsNormal q →
-        Γ ⊢ᴺ t ∷ A
-dconv {N} ih Γ t A {q} hq dq nq =
+-- at a head given by its tag and payload (`quoteTm t ≡ conₗ k pf`), so a
+-- generic dispatcher at an abstract former can use it
+dconvAt : {N : ℕ} → IHTm N → (Γ : Ctx) (t : RTm ⌊ Γ ⌋) (A : RTy ⌊ Γ ⌋) (k : ℕ) (pf : RTm ε) → quoteTm t ≡ conₗ k pf →
+          {q : RTm ε} → sz q < N →
+          ◇ ⊢ q ∷ El (dpay JT (D⊢ (tN 𝓃)) ⌜ TCVat k (tN 𝓃) (dep ⌊ Γ ⌋) pf (pair (quoteCtx Γ) (quoteTy A)) ⌝ᵗ) → IsNormal q →
+          Γ ⊢ᴺ t ∷ A
+dconvAt {N} ih Γ t A k pf eT {q} hq dq nq =
   pay-σ (⊢conv dq (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ R)))) done nq
   ▷ λ { (a , (b , (eq , ((da , db) , (na , nb))))) →
   unqTy {Γ = ⌊ Γ ⌋} (⊢conv da (credᵀ El-⌜Ty⌝)) na
@@ -114,7 +117,7 @@ dconv {N} ih Γ t A {q} hq dq nq =
   pay-σ db' done nb'
   ▷ λ { (e , (_ , (_ , ((de , _) , (ne , _))))) →
   ᴺ.⊢conv (ih Γ t A₀ (<ˡ eq' (<ʳ eq hq))
-           (subst (λ z → ◇ ⊢ r ∷ IMu JT (D⊢ (tN 𝓃)) (tmIx j g z (quoteTy A₀))) (sym (quote-hdTm t))
+           (subst (λ z → ◇ ⊢ r ∷ IMu JT (D⊢ (tN 𝓃)) (tmIx j g z (quoteTy A₀))) (sym eT)
              (subst (λ z → ◇ ⊢ r ∷ IMu JT (D⊢ (tN 𝓃)) (tmIx j g T z)) eqA dr)) nr)
         (decConvT A₀ A (subst (λ z → ◇ ⊢ e ∷ K≅ᵀ q𝒮 j z X) eqA
                          (⊢conv (⊢conv de El-⌜≅ᵀ⌝) (red→≅ᵀ (≅ᵀF.KF-⟶ᵀ* (step (βfst q𝒮 (num 𝓃)) done))))) ne) } } } }
@@ -122,7 +125,7 @@ dconv {N} ih Γ t A {q} hq dq nq =
     j g T X c : RTm ε
     j = dep ⌊ Γ ⌋
     g = quoteCtx Γ
-    T = conₗ (hdTm t) (pfTm t)
+    T = conₗ k pf
     X = quoteTy A
     c = pair g X
     R : ⌜ TCV (tN 𝓃) j (fst c) T (snd c) ⌝ᵗ ⟶* ⌜ TCV (tN 𝓃) j g T X ⌝ᵗ
@@ -136,3 +139,9 @@ dconv {N} ih Γ t A {q} hq dq nq =
     EQ a = cv2-cong _ _ _ _ _ _ a _ _ (wk-cancel-tm a j) (wk-cancel-tm a g) (wk-cancel-tm a T)
              (trans (⌜≅ᵀ⌝-sub (single a) (sigT (w1 (tN 𝓃))) (w1 j) v₀ (w1 X))
                     (cong₃ (λ q x y → ⌜≅ᵀ⌝ (sigT q) x a y) (wk-cancel-tm a (tN 𝓃)) (wk-cancel-tm a j) (wk-cancel-tm a X)))
+
+
+dconv : {N : ℕ} → IHTm N → (Γ : Ctx) (t : RTm ⌊ Γ ⌋) (A : RTy ⌊ Γ ⌋) {q : RTm ε} → sz q < N →
+        ◇ ⊢ q ∷ El (dpay JT (D⊢ (tN 𝓃)) ⌜ TCVat (hdTm t) (tN 𝓃) (dep ⌊ Γ ⌋) (pfTm t) (pair (quoteCtx Γ) (quoteTy A)) ⌝ᵗ) → IsNormal q →
+        Γ ⊢ᴺ t ∷ A
+dconv ih Γ t A = dconvAt ih Γ t A (hdTm t) (pfTm t) (quote-hdTm t)

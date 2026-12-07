@@ -28,9 +28,9 @@ open import Agda.Builtin.Unit using ( ⊤; tt )
 open import DirectedHoTT.Spec.Scope
 open import DirectedHoTT.Spec.Syntax
 open import DirectedHoTT.Spec.Typing 𝒮 (Defs.size 𝒮)
-open import DirectedHoTT.Spec.Rules using ( RIx; rules; tr-U; tr-Hom )
+open import DirectedHoTT.Spec.Rules using ( RIx; rules; tr-U; tr-Hom; RKind; rk-one; rk-tr; rk-none; RK; kindOf )
 open import DirectedHoTT.Lib.Sugar 𝒮 (Defs.size 𝒮) (Entries.okᵂ 𝒮 wf)
-  using ( Cons; subC; tag; AllD; []ᵈ; _∷ᵈ_; _,ₚ_ )
+  using ( Cons; subC; tag; AllD; []ᵈ; _∷ᵈ_; _,ₚ_; Nth; nth-z; nth-s )
   renaming ( [] to []ᶜ; _∷_ to _∷ᶜ_ )
 open import DirectedHoTT.Lib.SynView 𝒮 (Defs.size 𝒮) (Entries.okᵂ 𝒮 wf) using ( PayV )
 open import DirectedHoTT.Lib.Tel 𝒮 (Defs.size 𝒮) (Entries.okᵂ 𝒮 wf) using ( Tel; tι; tσ; ⌜_⌝ᵗ; ⊢tel; TelOK; ok-ι )
@@ -40,7 +40,7 @@ open import DirectedHoTT.Examples.Knot.Sig 𝒮 wf using ( KSig; TyShs; TmShs; s
 open import DirectedHoTT.Examples.Knot.Lookup 𝒮 wf using ( rows; ⊢rows )
 open import DirectedHoTT.Examples.Knot.JudgeIx 𝒮 wf using ( JT; ⊢JT; TelLaw; rows-sub'; CTat; ⊢ctxOf; ⊢tyOf )
 open import DirectedHoTT.Examples.Knot.JudgeCase 𝒮 wf using ( okσJ )
-open import DirectedHoTT.Examples.Knot.JudgeFib 𝒮 wf using ( RowOK; RowsOK; ⟨_∣_⟩∷_; []ᴿ )
+open import DirectedHoTT.Examples.Knot.JudgeFib 𝒮 wf using ( RowOK; RowsOK; ⟨_∣_⟩∷_; []ᴿ; RowsOKG; _∷ᴳ_; []ᴳ; rowIn )
 open import DirectedHoTT.Examples.Knot.JudgeRowsTm 𝒮 wf using ( ⊢varOf )
 open import DirectedHoTT.Examples.Knot.QSig 𝒮 wf using ( ⌜TSig⌝ )
 open import DirectedHoTT.Examples.Knot.JudgeConv 𝒮 wf core using ( TCVat; TCVat-law; okTCVat; ⌜∋⌝; ⊢⌜∋⌝; ⌜∋⌝-sub )
@@ -112,6 +112,15 @@ ruleCs-sub {s = s} c []       σ q j p cl = tailC-sub s c σ q j p cl
 ruleCs-sub         c (r ∷ rs) σ q j p cl =
   cong₂ _∷ᶜ_ (rowOf-law (rules c r) σ q j p cl) (ruleCs-sub c rs σ q j p cl)
 
+-- every rule of a former: three cases, by its kind
+allRK : (k : RKind) → List (RK k)
+allRK rk-one  = tt ∷ []
+allRK rk-tr   = tr-U ∷ tr-Hom ∷ []
+allRK rk-none = []
+
+allR : ∀ {s} (c : KCon s) → List (RIx c)
+allR c = allRK (kindOf c)
+
 conRow : ∀ {s} (c : KCon s) → List (RIx c) → Row
 conRow c rs = record
   { R     = λ q j p cl → rows (ruleCs c rs q j p cl)
@@ -142,60 +151,193 @@ conOK c rs {q = q} {j} {p} {cl} dq dj dp dc = ⊢rows {Cs = ruleCs c rs q j p cl
 
 rows⊢ty : RowsOK 0 TyShs
 rows⊢ty =
-  ⟨ conRow `base (tt ∷ []) ∣ conOK `base (tt ∷ []) ⟩∷
-  ⟨ conRow `U (tt ∷ []) ∣ conOK `U (tt ∷ []) ⟩∷
-  ⟨ conRow `Π (tt ∷ []) ∣ conOK `Π (tt ∷ []) ⟩∷
-  ⟨ conRow `Σ' (tt ∷ []) ∣ conOK `Σ' (tt ∷ []) ⟩∷
-  ⟨ conRow `El (tt ∷ []) ∣ conOK `El (tt ∷ []) ⟩∷
-  ⟨ conRow `Hom (tt ∷ []) ∣ conOK `Hom (tt ∷ []) ⟩∷
-  ⟨ conRow `Unit (tt ∷ []) ∣ conOK `Unit (tt ∷ []) ⟩∷
-  ⟨ conRow `Nat (tt ∷ []) ∣ conOK `Nat (tt ∷ []) ⟩∷
-  ⟨ conRow `Id (tt ∷ []) ∣ conOK `Id (tt ∷ []) ⟩∷
-  ⟨ conRow `IMu (tt ∷ []) ∣ conOK `IMu (tt ∷ []) ⟩∷
-  ⟨ conRow `Desc (tt ∷ []) ∣ conOK `Desc (tt ∷ []) ⟩∷
-  ⟨ conRow `DIh (tt ∷ []) ∣ conOK `DIh (tt ∷ []) ⟩∷
-  ⟨ conRow `Fin (tt ∷ []) ∣ conOK `Fin (tt ∷ []) ⟩∷
+  ⟨ conRow `base (allR `base) ∣ conOK `base (allR `base) ⟩∷
+  ⟨ conRow `U (allR `U) ∣ conOK `U (allR `U) ⟩∷
+  ⟨ conRow `Π (allR `Π) ∣ conOK `Π (allR `Π) ⟩∷
+  ⟨ conRow `Σ' (allR `Σ') ∣ conOK `Σ' (allR `Σ') ⟩∷
+  ⟨ conRow `El (allR `El) ∣ conOK `El (allR `El) ⟩∷
+  ⟨ conRow `Hom (allR `Hom) ∣ conOK `Hom (allR `Hom) ⟩∷
+  ⟨ conRow `Unit (allR `Unit) ∣ conOK `Unit (allR `Unit) ⟩∷
+  ⟨ conRow `Nat (allR `Nat) ∣ conOK `Nat (allR `Nat) ⟩∷
+  ⟨ conRow `Id (allR `Id) ∣ conOK `Id (allR `Id) ⟩∷
+  ⟨ conRow `IMu (allR `IMu) ∣ conOK `IMu (allR `IMu) ⟩∷
+  ⟨ conRow `Desc (allR `Desc) ∣ conOK `Desc (allR `Desc) ⟩∷
+  ⟨ conRow `DIh (allR `DIh) ∣ conOK `DIh (allR `DIh) ⟩∷
+  ⟨ conRow `Fin (allR `Fin) ∣ conOK `Fin (allR `Fin) ⟩∷
   []ᴿ
 
 rows⊢ : RowsOK 1 TmShs
 rows⊢ =
   ⟨ r⊢var ∣ ok⊢var ⟩∷
-  ⟨ conRow `lam (tt ∷ []) ∣ conOK `lam (tt ∷ []) ⟩∷
-  ⟨ conRow `app (tt ∷ []) ∣ conOK `app (tt ∷ []) ⟩∷
-  ⟨ conRow `pair (tt ∷ []) ∣ conOK `pair (tt ∷ []) ⟩∷
-  ⟨ conRow `absurd (tt ∷ []) ∣ conOK `absurd (tt ∷ []) ⟩∷
-  ⟨ conRow `ordtr (tt ∷ []) ∣ conOK `ordtr (tt ∷ []) ⟩∷
-  ⟨ conRow `fst (tt ∷ []) ∣ conOK `fst (tt ∷ []) ⟩∷
-  ⟨ conRow `snd (tt ∷ []) ∣ conOK `snd (tt ∷ []) ⟩∷
-  ⟨ conRow `⌜base⌝ (tt ∷ []) ∣ conOK `⌜base⌝ (tt ∷ []) ⟩∷
-  ⟨ conRow `⌜Π⌝ (tt ∷ []) ∣ conOK `⌜Π⌝ (tt ∷ []) ⟩∷
-  ⟨ conRow `⌜Σ⌝ (tt ∷ []) ∣ conOK `⌜Σ⌝ (tt ∷ []) ⟩∷
-  ⟨ conRow `⌜Hom⌝ (tt ∷ []) ∣ conOK `⌜Hom⌝ (tt ∷ []) ⟩∷
-  ⟨ conRow `hrefl (tt ∷ []) ∣ conOK `hrefl (tt ∷ []) ⟩∷
-  ⟨ conRow `tr (tr-U ∷ tr-Hom ∷ []) ∣ conOK `tr (tr-U ∷ tr-Hom ∷ []) ⟩∷
-  ⟨ conRow `ap (tt ∷ []) ∣ conOK `ap (tt ∷ []) ⟩∷
-  ⟨ conRow `⌜Id⌝ (tt ∷ []) ∣ conOK `⌜Id⌝ (tt ∷ []) ⟩∷
-  ⟨ conRow `idrefl (tt ∷ []) ∣ conOK `idrefl (tt ∷ []) ⟩∷
-  ⟨ conRow `jsub (tt ∷ []) ∣ conOK `jsub (tt ∷ []) ⟩∷
-  ⟨ conRow `unit (tt ∷ []) ∣ conOK `unit (tt ∷ []) ⟩∷
-  ⟨ conRow `nzero (tt ∷ []) ∣ conOK `nzero (tt ∷ []) ⟩∷
-  ⟨ conRow `nsuc (tt ∷ []) ∣ conOK `nsuc (tt ∷ []) ⟩∷
-  ⟨ conRow `natrec (tt ∷ []) ∣ conOK `natrec (tt ∷ []) ⟩∷
-  ⟨ conRow `con (tt ∷ []) ∣ conOK `con (tt ∷ []) ⟩∷
-  ⟨ conRow `ielim (tt ∷ []) ∣ conOK `ielim (tt ∷ []) ⟩∷
-  ⟨ conRow `dι (tt ∷ []) ∣ conOK `dι (tt ∷ []) ⟩∷
-  ⟨ conRow `dσ (tt ∷ []) ∣ conOK `dσ (tt ∷ []) ⟩∷
-  ⟨ conRow `dρ (tt ∷ []) ∣ conOK `dρ (tt ∷ []) ⟩∷
-  ⟨ conRow `dpay (tt ∷ []) ∣ conOK `dpay (tt ∷ []) ⟩∷
-  ⟨ conRow `dih (tt ∷ []) ∣ conOK `dih (tt ∷ []) ⟩∷
-  ⟨ conRow `fzero (tt ∷ []) ∣ conOK `fzero (tt ∷ []) ⟩∷
-  ⟨ conRow `fsuc (tt ∷ []) ∣ conOK `fsuc (tt ∷ []) ⟩∷
-  ⟨ conRow `fcase (tt ∷ []) ∣ conOK `fcase (tt ∷ []) ⟩∷
-  ⟨ conRow `fcase0 (tt ∷ []) ∣ conOK `fcase0 (tt ∷ []) ⟩∷
-  ⟨ conRow `psplit (tt ∷ []) ∣ conOK `psplit (tt ∷ []) ⟩∷
-  ⟨ conRow `⌜Nat⌝ (tt ∷ []) ∣ conOK `⌜Nat⌝ (tt ∷ []) ⟩∷
-  ⟨ conRow `⌜IMu⌝ (tt ∷ []) ∣ conOK `⌜IMu⌝ (tt ∷ []) ⟩∷
-  ⟨ conRow `⌜Fin⌝ (tt ∷ []) ∣ conOK `⌜Fin⌝ (tt ∷ []) ⟩∷
-  ⟨ conRow `⌜Unit⌝ (tt ∷ []) ∣ conOK `⌜Unit⌝ (tt ∷ []) ⟩∷
+  ⟨ conRow `lam (allR `lam) ∣ conOK `lam (allR `lam) ⟩∷
+  ⟨ conRow `app (allR `app) ∣ conOK `app (allR `app) ⟩∷
+  ⟨ conRow `pair (allR `pair) ∣ conOK `pair (allR `pair) ⟩∷
+  ⟨ conRow `absurd (allR `absurd) ∣ conOK `absurd (allR `absurd) ⟩∷
+  ⟨ conRow `ordtr (allR `ordtr) ∣ conOK `ordtr (allR `ordtr) ⟩∷
+  ⟨ conRow `fst (allR `fst) ∣ conOK `fst (allR `fst) ⟩∷
+  ⟨ conRow `snd (allR `snd) ∣ conOK `snd (allR `snd) ⟩∷
+  ⟨ conRow `⌜base⌝ (allR `⌜base⌝) ∣ conOK `⌜base⌝ (allR `⌜base⌝) ⟩∷
+  ⟨ conRow `⌜Π⌝ (allR `⌜Π⌝) ∣ conOK `⌜Π⌝ (allR `⌜Π⌝) ⟩∷
+  ⟨ conRow `⌜Σ⌝ (allR `⌜Σ⌝) ∣ conOK `⌜Σ⌝ (allR `⌜Σ⌝) ⟩∷
+  ⟨ conRow `⌜Hom⌝ (allR `⌜Hom⌝) ∣ conOK `⌜Hom⌝ (allR `⌜Hom⌝) ⟩∷
+  ⟨ conRow `hrefl (allR `hrefl) ∣ conOK `hrefl (allR `hrefl) ⟩∷
+  ⟨ conRow `tr (allR `tr) ∣ conOK `tr (allR `tr) ⟩∷
+  ⟨ conRow `ap (allR `ap) ∣ conOK `ap (allR `ap) ⟩∷
+  ⟨ conRow `⌜Id⌝ (allR `⌜Id⌝) ∣ conOK `⌜Id⌝ (allR `⌜Id⌝) ⟩∷
+  ⟨ conRow `idrefl (allR `idrefl) ∣ conOK `idrefl (allR `idrefl) ⟩∷
+  ⟨ conRow `jsub (allR `jsub) ∣ conOK `jsub (allR `jsub) ⟩∷
+  ⟨ conRow `unit (allR `unit) ∣ conOK `unit (allR `unit) ⟩∷
+  ⟨ conRow `nzero (allR `nzero) ∣ conOK `nzero (allR `nzero) ⟩∷
+  ⟨ conRow `nsuc (allR `nsuc) ∣ conOK `nsuc (allR `nsuc) ⟩∷
+  ⟨ conRow `natrec (allR `natrec) ∣ conOK `natrec (allR `natrec) ⟩∷
+  ⟨ conRow `con (allR `con) ∣ conOK `con (allR `con) ⟩∷
+  ⟨ conRow `ielim (allR `ielim) ∣ conOK `ielim (allR `ielim) ⟩∷
+  ⟨ conRow `dι (allR `dι) ∣ conOK `dι (allR `dι) ⟩∷
+  ⟨ conRow `dσ (allR `dσ) ∣ conOK `dσ (allR `dσ) ⟩∷
+  ⟨ conRow `dρ (allR `dρ) ∣ conOK `dρ (allR `dρ) ⟩∷
+  ⟨ conRow `dpay (allR `dpay) ∣ conOK `dpay (allR `dpay) ⟩∷
+  ⟨ conRow `dih (allR `dih) ∣ conOK `dih (allR `dih) ⟩∷
+  ⟨ conRow `fzero (allR `fzero) ∣ conOK `fzero (allR `fzero) ⟩∷
+  ⟨ conRow `fsuc (allR `fsuc) ∣ conOK `fsuc (allR `fsuc) ⟩∷
+  ⟨ conRow `fcase (allR `fcase) ∣ conOK `fcase (allR `fcase) ⟩∷
+  ⟨ conRow `fcase0 (allR `fcase0) ∣ conOK `fcase0 (allR `fcase0) ⟩∷
+  ⟨ conRow `psplit (allR `psplit) ∣ conOK `psplit (allR `psplit) ⟩∷
+  ⟨ conRow `⌜Nat⌝ (allR `⌜Nat⌝) ∣ conOK `⌜Nat⌝ (allR `⌜Nat⌝) ⟩∷
+  ⟨ conRow `⌜IMu⌝ (allR `⌜IMu⌝) ∣ conOK `⌜IMu⌝ (allR `⌜IMu⌝) ⟩∷
+  ⟨ conRow `⌜Fin⌝ (allR `⌜Fin⌝) ∣ conOK `⌜Fin⌝ (allR `⌜Fin⌝) ⟩∷
+  ⟨ conRow `⌜Unit⌝ (allR `⌜Unit⌝) ∣ conOK `⌜Unit⌝ (allR `⌜Unit⌝) ⟩∷
   ⟨ r⊢ref ∣ ok⊢ref ⟩∷
   []ᴿ
+
+-- ★ THE JUDGEMENT, as its table: the `⊢ty` rows (sort 0), the `⊢` rows (sort 1)
+rowsT : RowsOKG zero KSig
+rowsT = rows⊢ty ∷ᴳ rows⊢ ∷ᴳ []ᴳ
+
+rowT : ℕ → ℕ → Row
+rowT = rowIn rowsT
+
+-- the table's row at a former's tag IS its rules' row — or `ref`'s, which
+-- has no rule: the lookup law, one line per former (as the table, `kpos`)
+-- the law, pointwise on the row's family
+-- ★ OPAQUE: a transparent `RowLaw c` in a constructor's type is unfolded
+--   into the whole table (`rowT`) — >3.5 GB against 17 s opaque (measured
+--   2026-12-07, not the positivity check: off, it still blows up). Read it
+--   by `rowLaw`.
+opaque
+  RowLaw : ∀ {s} → KCon s → Set
+  RowLaw {s} c = ∀ {Δ} (q j p cl : RTm Δ) → Row.R (rowT (srtK s) (kix c)) q j p cl ≡ rows (ruleCs c (allR c) q j p cl)
+
+  rowLaw : ∀ {s} {c : KCon s} → RowLaw c → ∀ {Δ} (q j p cl : RTm Δ) →
+           Row.R (rowT (srtK s) (kix c)) q j p cl ≡ rows (ruleCs c (allR c) q j p cl)
+  rowLaw e = e
+
+data RowAt : ∀ {s} → KCon s → Set where
+  at-ref  : RowAt `ref
+  at-rule : ∀ {s} {c : KCon s} → RowLaw c → RowAt c
+
+opaque
+  unfolding RowLaw
+  rowAtV : ∀ {s} (c : KCon s) → RowAt c
+  rowAtV `base = at-rule (λ q j p cl → refl)
+  rowAtV `U = at-rule (λ q j p cl → refl)
+  rowAtV `Π = at-rule (λ q j p cl → refl)
+  rowAtV `Σ' = at-rule (λ q j p cl → refl)
+  rowAtV `El = at-rule (λ q j p cl → refl)
+  rowAtV `Hom = at-rule (λ q j p cl → refl)
+  rowAtV `Unit = at-rule (λ q j p cl → refl)
+  rowAtV `Nat = at-rule (λ q j p cl → refl)
+  rowAtV `Id = at-rule (λ q j p cl → refl)
+  rowAtV `IMu = at-rule (λ q j p cl → refl)
+  rowAtV `Desc = at-rule (λ q j p cl → refl)
+  rowAtV `DIh = at-rule (λ q j p cl → refl)
+  rowAtV `Fin = at-rule (λ q j p cl → refl)
+  rowAtV `lam = at-rule (λ q j p cl → refl)
+  rowAtV `app = at-rule (λ q j p cl → refl)
+  rowAtV `pair = at-rule (λ q j p cl → refl)
+  rowAtV `absurd = at-rule (λ q j p cl → refl)
+  rowAtV `ordtr = at-rule (λ q j p cl → refl)
+  rowAtV `fst = at-rule (λ q j p cl → refl)
+  rowAtV `snd = at-rule (λ q j p cl → refl)
+  rowAtV `⌜base⌝ = at-rule (λ q j p cl → refl)
+  rowAtV `⌜Π⌝ = at-rule (λ q j p cl → refl)
+  rowAtV `⌜Σ⌝ = at-rule (λ q j p cl → refl)
+  rowAtV `⌜Hom⌝ = at-rule (λ q j p cl → refl)
+  rowAtV `hrefl = at-rule (λ q j p cl → refl)
+  rowAtV `tr = at-rule (λ q j p cl → refl)
+  rowAtV `ap = at-rule (λ q j p cl → refl)
+  rowAtV `⌜Id⌝ = at-rule (λ q j p cl → refl)
+  rowAtV `idrefl = at-rule (λ q j p cl → refl)
+  rowAtV `jsub = at-rule (λ q j p cl → refl)
+  rowAtV `unit = at-rule (λ q j p cl → refl)
+  rowAtV `nzero = at-rule (λ q j p cl → refl)
+  rowAtV `nsuc = at-rule (λ q j p cl → refl)
+  rowAtV `natrec = at-rule (λ q j p cl → refl)
+  rowAtV `con = at-rule (λ q j p cl → refl)
+  rowAtV `ielim = at-rule (λ q j p cl → refl)
+  rowAtV `dι = at-rule (λ q j p cl → refl)
+  rowAtV `dσ = at-rule (λ q j p cl → refl)
+  rowAtV `dρ = at-rule (λ q j p cl → refl)
+  rowAtV `dpay = at-rule (λ q j p cl → refl)
+  rowAtV `dih = at-rule (λ q j p cl → refl)
+  rowAtV `fzero = at-rule (λ q j p cl → refl)
+  rowAtV `fsuc = at-rule (λ q j p cl → refl)
+  rowAtV `fcase = at-rule (λ q j p cl → refl)
+  rowAtV `fcase0 = at-rule (λ q j p cl → refl)
+  rowAtV `psplit = at-rule (λ q j p cl → refl)
+  rowAtV `⌜Nat⌝ = at-rule (λ q j p cl → refl)
+  rowAtV `⌜IMu⌝ = at-rule (λ q j p cl → refl)
+  rowAtV `⌜Fin⌝ = at-rule (λ q j p cl → refl)
+  rowAtV `⌜Unit⌝ = at-rule (λ q j p cl → refl)
+  rowAtV `ref = at-ref
+
+rowAt : ∀ {s} (c : KCon s) → RIx c → RowLaw c
+rowAt c r with rowAtV c
+rowAt _ () | at-ref
+rowAt _ _  | at-rule e = e
+
+------------------------------------------------------------------------
+-- 4. A rule's position in its former's row
+------------------------------------------------------------------------
+
+data Mem {A : Set} (x : A) : List A → Set where
+  mz : ∀ {xs} → Mem x (x ∷ xs)
+  ms : ∀ {y xs} → Mem x xs → Mem x (y ∷ xs)
+
+memIx : ∀ {A : Set} {x : A} {xs : List A} → Mem x xs → ℕ
+memIx mz     = zero
+memIx (ms m) = suc (memIx m)
+
+memK : (k : RKind) (r : RK k) → Mem r (allRK k)
+memK rk-one  tt     = mz
+memK rk-tr   tr-U   = mz
+memK rk-tr   tr-Hom = ms mz
+memK rk-none ()
+
+memR : ∀ {s} (c : KCon s) (r : RIx c) → Mem r (allR c)
+memR c r = memK (kindOf c) r
+
+nthRule : ∀ {s} (c : KCon s) {rs : List (RIx c)} {r : RIx c} (m : Mem r rs) (q j p cl : RTm Δ) →
+          Nth (ruleCs c rs q j p cl) (memIx m) ⌜ rowOf (rules c r) q j p cl ⌝ᵗ
+nthRule c mz     q j p cl = nth-z
+nthRule c (ms m) q j p cl = nth-s (nthRule c m q j p cl)
+
+-- a term former's conversion row, after its rules
+nthTail : (c : KCon tm) (rs : List (RIx c)) (q j p cl : RTm Δ) →
+          Nth (ruleCs c rs q j p cl) (len rs) ⌜ TCVat (kix c) q j p cl ⌝ᵗ
+nthTail c []       q j p cl = nth-z
+nthTail c (r ∷ rs) q j p cl = nth-s (nthTail c rs q j p cl)
+
+------------------------------------------------------------------------
+-- 5. The variable's row, its pieces
+------------------------------------------------------------------------
+
+varCs : RTm Δ → RTm Δ → RTm Δ → RTm Δ → Cons Δ 2
+varCs q j p c = ⌜ T⊢var q j p c ⌝ᵗ ∷ᶜ ⌜ TCVat 0 q j p c ⌝ᵗ ∷ᶜ []ᶜ
+
+allVar : {Ξ : Ctx} {q j p c : RTm ⌊ Ξ ⌋} → Ξ ⊢ q ∷ El ⌜TSig⌝ → Ξ ⊢ j ∷ El ⌜Nat⌝ →
+         Ξ ⊢ p ∷ PayV sh-kvar ((tag 1) ,ₚ j) (SI 2) (SD KSig) → Ξ ⊢ c ∷ El (CTat ((tag 1) ,ₚ j)) →
+         AllD Ξ JT (varCs q j p c)
+allVar {q = q} {j} {p} {c} dq dj dp dc =
+  ⊢tel {T = T⊢var q j p c} ⊢JT (okT⊢var {q = q} dj dp dc)
+  ∷ᵈ ⊢tel {T = TCVat 0 q j p c} ⊢JT (okTCVat (atᵍ 1) (atʰ 0) dq dj dp dc)
+  ∷ᵈ []ᵈ

@@ -9,21 +9,20 @@
 --     enTy : Γ ⊢tyᴺ A  → Θ ⊢ _ ∷ IMu JT (D⊢ (tN 𝓃)) (tyIx (dep Γ) ⌜Γ⌝ ⌜A⌝)
 --     enTm : Γ ⊢ᴺ t ∷ A → Θ ⊢ _ ∷ IMu JT (D⊢ (tN 𝓃)) (tmIx (dep Γ) ⌜Γ⌝ ⌜t⌝ ⌜A⌝)
 --
--- Most rules are EXACT: the constructor's index is the quoted judgement.
--- Where a Knot row states a type through an OPERATION (`sub0`, `wk`,
--- `nrsK`, `DF`, `mc`, `MethTyK`, `iinstK`, …) the Spec states the operated
--- type, and F3's agreement `op ⌜…⌝ ⟶* ⌜op …⌝` bridges them by `⊢conv` on
--- the index — premises backwards, the conclusion forwards.
+-- ★ STAGE d4 (SPIKE-GENERIC-SYNTAX §7.4): ONCE, by the judgment's four
+-- constructors and the premise kinds — no clause per rule.  A rule's
+-- derivation `⊢node θ ps e` is `RuleEncode.conRule`: its metavariables'
+-- quotations, then premise by premise (mirroring `RuleDecode`)
 --
--- `⊢ref` converts its conclusion by `εwk-agree-ty` (the body's type, weakened
--- to the depth); its row is hand-written (`Knot/RefJudge`, PLAN-BIDI §2-ter).
+--   a judgment   the induction, its quoted index converted back to the
+--                row's (`premConv`, by `read-agree'`)
+--   an equation  `idrefl` at the quotation both sides reduce to
+--   a side       the Knot predicate's encoder (`PredsAgree`)
+--   (term) the conclusion, an equation at the classifier
 --
--- Two rules need more than a conversion:
---   * `⊢tr` — the motive's code and base point are typed at `Γ` and used
---     weakened, in the Knot row and the Spec alike (Stage D §7.4.1); the
---     row's binder premise reads `wk` through `wk-agree-tm`.
---   * `⊢conv` — the Knot's conversion rows are per subject head, so it
---     dispatches through the generated `ConvHead.convAt`.
+-- Not rules: the variable (its lookup, `LookupAgree`), the reference
+-- (`⊢ref`, by `εwk-agree-ty`) and conversion (per subject head:
+-- `convAt`, by the table's view `rowAtV`).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --safe #-}
@@ -37,255 +36,198 @@ open import DirectedHoTT.Spec.Base hiding ( _,,_; _×_ )
 open import Agda.Builtin.Nat using () renaming ( Nat to ℕ )
 module DirectedHoTT.Examples.Knot.TypingAgree (𝒮 : Defs) (wf : WfK 𝒮) (core : KcO ⊑ᴰ 𝒮) (𝓃 : ℕ) where
 
-
-
-open import DirectedHoTT.Prelude using ( _≡_; refl; sym; trans; cong; cong₂; subst; Σ; _,_ )
+open import DirectedHoTT.Prelude using ( _≡_; refl; sym; trans; cong; subst; Σ; _,_ )
 open import Agda.Builtin.Nat using ( zero; suc ) renaming ( Nat to ℕ )
+open import Agda.Builtin.List using ( List; []; _∷_ )
+open import Agda.Builtin.Unit using ( ⊤; tt )
 open import DirectedHoTT.Spec.Scope
 open import DirectedHoTT.Spec.Syntax
+import DirectedHoTT.Spec.Bind as G
+open G using ( _⋯_; ⟨⟩; _,ᶠ_ )
 open import DirectedHoTT.Spec.Typing 𝒮 (Defs.size 𝒮)
 -- ★ the ENCODED judgement is the one at the bound 𝓃 (PLAN-REF K4); the
 --   ambient typing of Knot terms stays at the signature's size
 import DirectedHoTT.Spec.Typing 𝒮 𝓃 as ᴺ
 open ᴺ using () renaming ( _⊢_∷_ to _⊢ᴺ_∷_; _⊢ty_ to _⊢tyᴺ_ )
-open import DirectedHoTT.Spec.Variance using ( 𝔹; true; false; NoNatC; nonatc-sub; occTm; subTm-occ )
-open import DirectedHoTT.Metatheory.RedCong 𝒮 using ( red→≅ᵀ; stepᵀ; ⟶ᵀ*-Idʳ; ⟶ᵀ*-IMu; ⟶*-trans; ⟶*-pairˡ; ⟶*-pairʳ; ⟶*-natrecᶻ; ⟶*-appˡ; ⟶*-appʳ; ⟶*-fst; ⟶*-snd )
-open import DirectedHoTT.Metatheory.TySub 𝒮 (Defs.size 𝒮) using ( wk-cancel-tm )
-open import DirectedHoTT.Examples.Knot.Sig 𝒮 wf
+open ᴺ.Jdg using () renaming ( Prems to Premsᴺ; J to Jᴺ )
+open import DirectedHoTT.Spec.Rules
+  using ( Meta; mt; mn; _∋ᴹ_; here; there; Ex; Prem; prem; _≐_; side; no-Nat; flat; rules; metas; prems; concl
+        ; ClE; ClM; kcls; Asg; []; _∷ᵃ_; _∷ₙ_; asgF; _++ᵃ_; ⟪_⟫; ⟪_⟫ᶜ )
+  renaming ( _▸_ to _▸ʳ_; ◇ to ◇ʳ )
+open import DirectedHoTT.Spec.Reduction 𝒮 using ( βfst; βsnd )
+open import DirectedHoTT.Metatheory.RedCong 𝒮
+  using ( red→≅ᵀ; stepᵀ; ⟶ᵀ*-trans; ⟶ᵀ*-Idˡ; ⟶ᵀ*-Idʳ; ⟶ᵀ*-IMu; ⟶*-trans; ⟶*-pairˡ; ⟶*-pairʳ; ⟶*-natrecᶻ; ⟶*-appˡ; ⟶*-appʳ; ⟶*-fst; ⟶*-snd )
+open import DirectedHoTT.Metatheory.TySub 𝒮 (Defs.size 𝒮) using ( ⊢-cast )
+open import DirectedHoTT.Lib.Syn 𝒮 (Defs.size 𝒮) (Entries.okᵂ 𝒮 wf) using ( SI; SD; nsucs; ⊢nsucs; nthG-ok; nthSh-ok )
+open import DirectedHoTT.Lib.SynView 𝒮 (Defs.size 𝒮) (Entries.okᵂ 𝒮 wf) using ( PayV )
+open import DirectedHoTT.Lib.Sugar 𝒮 (Defs.size 𝒮) (Entries.okᵂ 𝒮 wf) using ( tag; _,ₚ_ )
+open import DirectedHoTT.Lib.NatNum 𝒮 (Defs.size 𝒮) using ( num )
+open import DirectedHoTT.Examples.Knot.Sig 𝒮 wf using ( K; KSig; KOK )
 open import DirectedHoTT.Examples.Knot.Terms 𝒮 wf
-open import DirectedHoTT.Examples.Knot.Ctx 𝒮 wf using ( quoteCtx; ⊢quoteCtx; cext )
-open import DirectedHoTT.Examples.Knot.JudgeIx 𝒮 wf using ( JT; tyIx; tmIx; ⌜Tm⌝; ⊢⌜Tm⌝ )
-open import DirectedHoTT.Examples.Knot.JudgeCase 𝒮 wf using ( toTm )
+open import DirectedHoTT.Examples.Knot.Quote 𝒮 wf using ( quoteᴷᶠ; ⊢quoteᴷᶠ )
+open import DirectedHoTT.Examples.Knot.Ctx 𝒮 wf using ( quoteCtx; ⊢quoteCtx; ⌜Ty⌝; ⊢⌜Ty⌝ )
+open import DirectedHoTT.Examples.Knot.Lookup 𝒮 wf using ( toTy )
+open import DirectedHoTT.Examples.Knot.JudgeIx 𝒮 wf using ( JT; tyIx; tmIx; ixJ; CTat; ⊢cTy; ⊢cTm; ⊢payK )
 open import DirectedHoTT.Examples.Knot.Judge 𝒮 wf (toKc core) using ( D⊢ )
-open import DirectedHoTT.Examples.Knot.Conv 𝒮 wf (toKc core) using ( El-⌜≅ᵀ⌝; module ≅ᵀF )
+open import DirectedHoTT.Examples.Knot.Conv 𝒮 wf (toKc core) using ( El-⌜≅ᵀ⌝; module ≅ᵀF; ⌜≅ᵀ⌝ )
+open import DirectedHoTT.Examples.Knot.QSig 𝒮 wf using ( sigT )
 open import DirectedHoTT.Examples.Knot.QuoteSig 𝒮 wf using ( q𝒮; tN; ⊢tN; ⊢belowT; typesQ-at )
 open import DirectedHoTT.Examples.Knot.Unquote 𝒮 wf using ( quoteℕ-num )
-open import DirectedHoTT.Lib.NatNum 𝒮 (Defs.size 𝒮) using ( num )
 open import DirectedHoTT.Examples.Knot.Preds 𝒮 wf (toKc core) using ( El-⌜NNC⌝; El-⌜Flat⌝ )
-open import DirectedHoTT.Examples.Knot.JudgeConGen 𝒮 wf (toKc core)
-open import DirectedHoTT.Examples.Knot.OpAgree 𝒮 wf
+open import DirectedHoTT.Examples.Knot.OpAgree 𝒮 wf using ( εwk-agree-ty )
 open import DirectedHoTT.Examples.Knot.PredsAgree 𝒮 wf (toKc core) using ( ⊢nncC; ⊢flatC )
 open import DirectedHoTT.Examples.Knot.LookupAgree 𝒮 wf using ( enLk )
 open import DirectedHoTT.Examples.Knot.JudgeConv 𝒮 wf (toKc core) using ( El-⌜∋⌝ )
 open import DirectedHoTT.Examples.Knot.ConvAgree 𝒮 wf (toKc core) using ( enConvT )
-open import DirectedHoTT.Examples.Knot.ConvHead 𝒮 wf (toKc core) 𝓃 using ( convAt )
-open import DirectedHoTT.Examples.Knot.RefCon 𝒮 wf (toKc core) using ( con⊢ref )
-open import DirectedHoTT.Lib.Sugar 𝒮 (Defs.size 𝒮) (Entries.okᵂ 𝒮 wf) using ( v₀ )
+open import DirectedHoTT.Examples.Knot.RefCon 𝒮 wf (toKc core) using ( con⊢ref; conv⊢ref )
+open import DirectedHoTT.Examples.Knot.ConTags 𝒮 wf using ( srtK; kix; kshape; KPos; kpos; kg )
+open import DirectedHoTT.Examples.Knot.RuleRead 𝒮 wf using ( OAsg; OAsg⊢; ⟪_⟫ᴷ; ltK )
+open import DirectedHoTT.Examples.Knot.RuleRow 𝒮 wf (toKc core) using ( ⌜S⌝; ⊢⌜S⌝; toS )
+open import DirectedHoTT.Examples.Knot.RuleCon 𝒮 wf (toKc core) using ( PremsK )
+open import DirectedHoTT.Examples.Knot.RuleAgree 𝒮 wf using ( QRed; read-agree' )
+open import DirectedHoTT.Examples.Knot.RuleDecode 𝒮 wf (toKc core) 𝓃
+  using ( ixS; quoteCl; qη; qη-red; fields-red; cext-red; ClRed; premConv )
+open import DirectedHoTT.Examples.Knot.JudgeRows 𝒮 wf (toKc core) using ( RowAt; at-ref; at-rule; rowAtV )
+open import DirectedHoTT.Examples.Knot.RuleEncode 𝒮 wf (toKc core) using ( conRule; convCon; con⊢var; conv⊢var )
 
 ------------------------------------------------------------------------
--- 1. Index conversions, by position in `tmIx j g t A`/`tyIx j g A`
+-- 1. Pieces, at any context
 ------------------------------------------------------------------------
 
 private
-  module _ {Ξ : Ctx} where
-    -- tmIx j g t A = pair (pair (tag 1) j) (pair t (pair g A))
-    tmA : {j g t A A' : RTm ⌊ Ξ ⌋} → A ⟶* A' → IMu JT (D⊢ (tN 𝓃)) (tmIx j g t A) ≅ᵀ IMu JT (D⊢ (tN 𝓃)) (tmIx j g t A')
+  module _ {Θ : Ctx} where
+    tmA : {j g t A A' : RTm ⌊ Θ ⌋} → A ⟶* A' → IMu JT (D⊢ (tN 𝓃)) (tmIx j g t A) ≅ᵀ IMu JT (D⊢ (tN 𝓃)) (tmIx j g t A')
     tmA R = red→≅ᵀ (⟶ᵀ*-IMu (⟶*-pairʳ (⟶*-pairʳ (⟶*-pairʳ R))))
 
-    tmT : {j g t t' A : RTm ⌊ Ξ ⌋} → t ⟶* t' → IMu JT (D⊢ (tN 𝓃)) (tmIx j g t A) ≅ᵀ IMu JT (D⊢ (tN 𝓃)) (tmIx j g t' A)
-    tmT R = red→≅ᵀ (⟶ᵀ*-IMu (⟶*-pairʳ (⟶*-pairˡ R)))
+    -- `idrefl` at a common reduct
+    idAgree : {c a b x : RTm ⌊ Θ ⌋} → Θ ⊢ c ∷ U → Θ ⊢ x ∷ El c → a ⟶* x → b ⟶* x → Θ ⊢ idrefl c x ∷ El (⌜Id⌝ c a b)
+    idAgree dc dx ra rb =
+      ⊢conv (⊢idrefl dc dx) (csymᵀ (red→≅ᵀ (stepᵀ (El-⌜Id⌝ _ _ _) (⟶ᵀ*-trans (⟶ᵀ*-Idˡ ra) (⟶ᵀ*-Idʳ rb)))))
 
-    -- tyIx j g A = pair (pair (tag 0) j) (pair A (pair g unit))
-    tyG : {j g g' A : RTm ⌊ Ξ ⌋} → g ⟶* g' → IMu JT (D⊢ (tN 𝓃)) (tyIx j g A) ≅ᵀ IMu JT (D⊢ (tN 𝓃)) (tyIx j g' A)
-    tyG R = red→≅ᵀ (⟶ᵀ*-IMu (⟶*-pairʳ (⟶*-pairʳ (⟶*-pairˡ R))))
+    -- a quotation at depth `|Γ| + b`, as an object syntax code
+    toSq : (s : Srt) {Γ : Cx} {b : ℕ} (t : G.Tm KBSig s (Γ ⋯ b)) → Θ ⊢ quoteᴷ t ∷ El (⌜S⌝ s (nsucs b (dep Γ)))
+    toSq s {Γ} {b} t = toS s (⊢-cast (cong (K (srtK s)) (dep-⋯ Γ b)) (⊢quoteᴷ t))
 
-    -- the Id-premise of the `tr` rows: `a` is (a reduct of) `b`
-    idTm : {d a b : RTm ⌊ Ξ ⌋} → Ξ ⊢ d ∷ El ⌜Nat⌝ → Ξ ⊢ a ∷ K 1 d → b ⟶* a →
-           Ξ ⊢ idrefl (⌜Tm⌝ d) a ∷ El (⌜Id⌝ (⌜Tm⌝ d) a b)
-    idTm dd da R = ⊢conv (⊢idrefl (⊢⌜Tm⌝ dd) (toTm da)) (csymᵀ (red→≅ᵀ (stepᵀ (El-⌜Id⌝ _ _ _) (⟶ᵀ*-Idʳ R))))
+    -- the metavariables' quotations are typed
+    dqη : ∀ {Γ : Cx} {ms} (θ : Asg Γ ms) → OAsg⊢ Θ (dep Γ) (qη θ)
+    dqη {Γ} (_∷ᵃ_ {b = b} t θ) here = ⊢-cast (cong (K (srtK _)) (dep-⋯ Γ b)) (⊢quoteᴷ t)
+    dqη (n ∷ₙ θ) here      = ⊢quoteℕ n
+    dqη (t ∷ᵃ θ) (there x) = dqη θ x
+    dqη (n ∷ₙ θ) (there x) = dqη θ x
 
+    -- the conclusion's convoy, and the node's payload
+    dcl : (Γ : Ctx) (s : Srt) (Cl : ClM (kcls s) ⌊ Γ ⌋) →
+          Θ ⊢ pair (quoteCtx Γ) (quoteCl s Cl) ∷ El (CTat ((tag (srtK s)) ,ₚ dep ⌊ Γ ⌋))
+    dcl Γ ty Cl = ⊢cTy (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ)
+    dcl Γ tm Cl = ⊢cTm (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteᴷ Cl)
 
-  -- `⊢tr`'s source and target types, at strengthened codes
-  homEq : {Γ Θ : Cx} (x c₀ a₀ : RTm Γ) →
-          quoteTy (El (subTm (single x) (⌜Hom⌝ (renTm vs c₀) (renTm vs a₀) v₀))) {Θ} ≡ kEl (kcHom (quoteTm c₀) (quoteTm a₀) (quoteTm x))
-  homEq x c₀ a₀ = cong₂ (λ C D → kEl (kcHom (quoteTm C) (quoteTm D) (quoteTm x))) (wk-cancel-tm x c₀) (wk-cancel-tm x a₀)
+    dpQ : ∀ {s} (Γ : Cx) (c : KCon s) (xs : G.⟦_⟧ KBSig (kfields c) Γ) →
+          Θ ⊢ quoteᴷᶠ (kfields c) xs ∷ PayV (kshape c) ((tag (srtK s)) ,ₚ dep Γ) (SI 2) (SD KSig)
+    dpQ {s} Γ c xs = ⊢payK (ltK s) (nthSh-ok (nthG-ok KOK (kg s)) (KPos.pos (kpos c))) (⊢dep' Γ) (⊢quoteᴷᶠ (kfields c) xs)
+
+    -- the row's index IS the quoted judgement's
+    ixQ : (s : Srt) {Γ : Cx} (Cl : ClM (kcls s) Γ) {j g t : RTm ⌊ Θ ⌋} →
+          ixJ ((tag (srtK s)) ,ₚ j) t (pair g (quoteCl s Cl)) ≡ ixS s j g t (quoteCl s Cl)
+    ixQ ty Cl = refl
+    ixQ tm Cl = refl
+
+  clRedE : ∀ {Γ : Cx} {Θ Ψ b} (s : Srt) (A : ClE (kcls s) Ψ b) (θS : Asg Γ Ψ) {θK : OAsg Ψ Θ} → QRed θK θS →
+           ClRed s A (dep Γ) θK (quoteCl s (⟪ kcls s ⟫ᶜ A θS))
+  clRedE ty A θS h = tt
+  clRedE tm A θS h = read-agree' A θS h
 
 ------------------------------------------------------------------------
 -- 2. The maps
 ------------------------------------------------------------------------
 
+KJ : (Γ : Ctx) (s : Srt) → G.Tm KBSig s ⌊ Γ ⌋ → ClM (kcls s) ⌊ Γ ⌋ → (Θ : Ctx) → Set
+KJ Γ s t C Θ = Σ (RTm ⌊ Θ ⌋) (λ k → Θ ⊢ k ∷ IMu JT (D⊢ (tN 𝓃)) (ixS s (dep ⌊ Γ ⌋) (quoteCtx Γ) (quoteᴷ t) (quoteCl s C)))
+
 KTy : (Γ : Ctx) → RTy ⌊ Γ ⌋ → (Θ : Ctx) → Set
-KTy Γ A Θ = Σ (RTm ⌊ Θ ⌋) (λ c → Θ ⊢ c ∷ IMu JT (D⊢ (tN 𝓃)) (tyIx (dep ⌊ Γ ⌋) (quoteCtx Γ) (quoteTy A)))
+KTy Γ A Θ = KJ Γ ty A tt Θ
 
 KTm : (Γ : Ctx) → RTm ⌊ Γ ⌋ → RTy ⌊ Γ ⌋ → (Θ : Ctx) → Set
-KTm Γ t A Θ = Σ (RTm ⌊ Θ ⌋) (λ c → Θ ⊢ c ∷ IMu JT (D⊢ (tN 𝓃)) (tmIx (dep ⌊ Γ ⌋) (quoteCtx Γ) (quoteTm t) (quoteTy A)))
+KTm Γ t A Θ = KJ Γ tm t A Θ
 
-enTy : {Γ : Ctx} {A : RTy ⌊ Γ ⌋} → Γ ⊢tyᴺ A → {Θ : Ctx} → KTy Γ A Θ
-enTm : {Γ : Ctx} {t : RTm ⌊ Γ ⌋} {A : RTy ⌊ Γ ⌋} → Γ ⊢ᴺ t ∷ A → {Θ : Ctx} → KTm Γ t A Θ
+-- conversion, per subject head (the table's view at a former)
+convAt : (Γ : Ctx) (t : RTm ⌊ Γ ⌋) {Θ : Ctx} {A B d e : RTm ⌊ Θ ⌋} →
+         Θ ⊢ A ∷ K 0 (dep ⌊ Γ ⌋) → Θ ⊢ B ∷ K 0 (dep ⌊ Γ ⌋) →
+         Θ ⊢ d ∷ IMu JT (D⊢ (tN 𝓃)) (tmIx (dep ⌊ Γ ⌋) (quoteCtx Γ) (quoteTm t) A) →
+         Θ ⊢ e ∷ El (⌜≅ᵀ⌝ (sigT (tN 𝓃)) (dep ⌊ Γ ⌋) A B) →
+         Σ (RTm ⌊ Θ ⌋) (λ k → Θ ⊢ k ∷ IMu JT (D⊢ (tN 𝓃)) (tmIx (dep ⌊ Γ ⌋) (quoteCtx Γ) (quoteTm t) B))
+convNode : (Γ : Ctx) (c : KCon tm) → RowAt c → (xs : G.⟦_⟧ KBSig (kfields c) ⌊ Γ ⌋) → {Θ : Ctx} {A B d e : RTm ⌊ Θ ⌋} →
+           Θ ⊢ A ∷ K 0 (dep ⌊ Γ ⌋) → Θ ⊢ B ∷ K 0 (dep ⌊ Γ ⌋) →
+           Θ ⊢ d ∷ IMu JT (D⊢ (tN 𝓃)) (tmIx (dep ⌊ Γ ⌋) (quoteCtx Γ) (quoteᴷ (G.node c xs)) A) →
+           Θ ⊢ e ∷ El (⌜≅ᵀ⌝ (sigT (tN 𝓃)) (dep ⌊ Γ ⌋) A B) →
+           Σ (RTm ⌊ Θ ⌋) (λ k → Θ ⊢ k ∷ IMu JT (D⊢ (tN 𝓃)) (tmIx (dep ⌊ Γ ⌋) (quoteCtx Γ) (quoteᴷ (G.node c xs)) B))
 
--- `⊢tr` at strengthened codes: `c`/`a` ARE weakenings
-private
-  enTr : {Γ : Ctx} {A : RTy ⌊ Γ ⌋} {p e t u : RTm ⌊ Γ ⌋} (c₀ a₀ : RTm ⌊ Γ ⌋) →
-         NoNatC c₀ → {Θ : Ctx} →
-         KTm Γ c₀ U Θ → KTm Γ a₀ (El c₀) Θ → KTm (Γ ▹ A) v₀ (El (renTm vs c₀)) Θ →
-         KTm Γ t A Θ → KTm Γ u A Θ → KTm Γ p (Hom A t u) Θ →
-         KTm Γ e (El (subTm (single t) (⌜Hom⌝ (renTm vs c₀) (renTm vs a₀) v₀))) Θ →
-         KTm Γ (tr (⌜Hom⌝ (renTm vs c₀) (renTm vs a₀) v₀) p e) (El (subTm (single u) (⌜Hom⌝ (renTm vs c₀) (renTm vs a₀) v₀))) Θ
-  enTr {Γ} {A} {p = p} {e} {t} {u} c₀ a₀ nc {Θ} (_ , rc) (_ , ra) (_ , rv) (_ , rt) (_ , ru) (_ , rp) (ke , re) =
-    subst (λ X → Σ (RTm ⌊ Θ ⌋) (λ k → Θ ⊢ k ∷ IMu JT (D⊢ (tN 𝓃)) (tmIx dj g (quoteTm (tr (⌜Hom⌝ c a v₀) p e)) X))) (sym (homEq u c₀ a₀))
-      (_ , con⊢tr₂ (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteTm (⌜Hom⌝ c a v₀)) (⊢quoteTm p) (⊢quoteTm e)
-                   (⊢quoteTy A) (⊢quoteTm c₀) (⊢quoteTm a₀)
-                   (⊢conv (⊢nncC nc) (csymᵀ El-⌜NNC⌝))
-                   (idTm (⊢dep' (⌊ Γ ⌋ ∙)) (⊢quoteTm (⌜Hom⌝ c a v₀))
-                         (⟶*-trans (node-1 (wk-agree-tm c₀)) (node-2 (wk-agree-tm a₀))))
-                   (⊢quoteTm t) (⊢quoteTm u)
-                   rc ra
-                   (⊢conv rv (csymᵀ (tmA (node-1 (wk-agree-tm c₀)))))
-                   rt ru rp
-                   (subst (λ X → Θ ⊢ ke ∷ IMu JT (D⊢ (tN 𝓃)) (tmIx dj g (quoteTm e) X)) (homEq t c₀ a₀) re))
-    where
-    c a : RTm (⌊ Γ ⌋ ∙)
-    c = renTm vs c₀
-    a = renTm vs a₀
-    dj g : RTm ⌊ Θ ⌋
-    dj = dep ⌊ Γ ⌋
-    g = quoteCtx Γ
+convAt Γ (G.var x)     dA dB dd de = _ , conv⊢var (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteVar x) dA dB dd de
+convAt Γ (G.node c xs) dA dB dd de = convNode Γ c (rowAtV c) xs dA dB dd de
 
-enTy {Γ} ᴺ.ty-baseᵛ = _ , con⊢tybase (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ)
-enTy {Γ} ᴺ.ty-Uᵛ = _ , con⊢tyU (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ)
-enTy {Γ} (ᴺ.ty-Πᵛ {A = A} {B} dA dB) =
-  _ , con⊢tyPi (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteTy A) (⊢quoteTy B) (Σ.snd (enTy dA)) (Σ.snd (enTy dB))
-enTy {Γ} (ᴺ.ty-Σᵛ {A = A} {B} dA dB) =
-  _ , con⊢tySg (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteTy A) (⊢quoteTy B) (Σ.snd (enTy dA)) (Σ.snd (enTy dB))
-enTy {Γ} (ᴺ.ty-Elᵛ {c = c} dc) = _ , con⊢tyEl (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteTm c) (Σ.snd (enTm dc))
-enTy {Γ} (ᴺ.ty-Idᵛ {A = A} {t} {u} dA dt du) =
-  _ , con⊢tyId (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteTy A) (⊢quoteTm t) (⊢quoteTm u)
-               (Σ.snd (enTy dA)) (Σ.snd (enTm dt)) (Σ.snd (enTm du))
-enTy {Γ} ᴺ.ty-Unitᵛ = _ , con⊢tyUnit (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ)
-enTy {Γ} ᴺ.ty-Natᵛ = _ , con⊢tyNat (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ)
-enTy {Γ} (ᴺ.ty-IMuᵛ {I = I} {D} {i} dI dD di) =
-  _ , con⊢tyIMu (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteTm I) (⊢quoteTm D) (⊢quoteTm i)
-                (Σ.snd (enTm dI)) (⊢conv (Σ.snd (enTm dD)) (csymᵀ (tmA (DF-agree I)))) (Σ.snd (enTm di))
-enTy {Γ} (ᴺ.ty-Descᵛ {I = I} dI) = _ , con⊢tyDesc (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteTm I) (Σ.snd (enTm dI))
-enTy {Γ} (ᴺ.ty-DIhᵛ {I = I} {D} {M} {C} {p} dI dD dM dC dp) =
-  _ , con⊢tyDIh (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteTm D) (⊢quoteTy M) (⊢quoteTm C) (⊢quoteTm p) (⊢quoteTm I)
-                (Σ.snd (enTm dI)) (⊢conv (Σ.snd (enTm dD)) (csymᵀ (tmA (DF-agree I))))
-                (⊢conv (Σ.snd (enTy dM)) (csymᵀ (tyG (mc-agree Γ I D))))
-                (Σ.snd (enTm dC)) (Σ.snd (enTm dp))
-enTy {Γ} (ᴺ.ty-Finᵛ {n = n} dn) = _ , con⊢tyFin (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteTm n) (Σ.snd (enTm dn))
-enTy {Γ} (ᴺ.ty-Homᵛ {A = A} {t} {u} dA dt du) =
-  _ , con⊢tyHom (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteTy A) (⊢quoteTm t) (⊢quoteTm u)
-                (Σ.snd (enTy dA)) (Σ.snd (enTm dt)) (Σ.snd (enTm du))
+convNode Γ _ at-ref (n ,ᶠ ⟨⟩) dA dB dd de =
+  _ , conv⊢ref (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteℕ n) dA dB dd de
+convNode Γ c (at-rule e) xs dA dB dd de′ =
+  _ , convCon (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) c e (dpQ ⌊ Γ ⌋ c xs) (⊢quoteCtx Γ) (⊢quoteᴷ (G.node c xs)) dA dB dd de′
 
-enTm {Γ} (ᴺ.⊢varᵛ {x = x} {A} d) =
+enJ : ∀ {Γ s t C} → Jᴺ Γ {s} t C → {Θ : Ctx} → KJ Γ s t C Θ
+enP : ∀ {Γ Ψ} (qs : List (Prem Ψ)) (s : Srt) (C : ClE (kcls s) Ψ zero) (Cl : ClM (kcls s) ⌊ Γ ⌋) (θS : Asg ⌊ Γ ⌋ Ψ) →
+      Premsᴺ Γ qs θS → Cl ≡ ⟪ kcls s ⟫ᶜ C θS → {Θ : Ctx} {θK : OAsg Ψ ⌊ Θ ⌋} → QRed θK θS →
+      PremsK (D⊢ (tN 𝓃)) qs s C (dep ⌊ Γ ⌋) (fst (pair (quoteCtx Γ) (quoteCl s Cl))) (snd (pair (quoteCtx Γ) (quoteCl s Cl))) θK
+
+enJ {Γ} (ᴺ.⊢varᵛ {x = x} {A} d) =
   _ , con⊢var (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteTy A) (⊢quoteVar x) (⊢conv (Σ.snd (enLk d)) (csymᵀ (credᵀ El-⌜∋⌝)))
-enTm {Γ} (ᴺ.⊢lamᵛ {A = A} {B} {t} dA dt) =
-  _ , con⊢lam (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteTm t) (⊢quoteTy A) (⊢quoteTy B) (Σ.snd (enTy dA)) (Σ.snd (enTm dt))
-enTm {Γ} (ᴺ.⊢appᵛ {A = A} {B} {t} {u} dt du) =
-  _ , ⊢conv (con⊢app (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteTm t) (⊢quoteTm u) (⊢quoteTy A) (⊢quoteTy B)
-                     (Σ.snd (enTm dt)) (Σ.snd (enTm du)))
-            (tmA (sub0-agree-ty B u))
-enTm {Γ} (ᴺ.⊢pairᵛ {A = A} {B} {a} {b} dB da db) =
-  _ , con⊢pair (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteTm a) (⊢quoteTm b) (⊢quoteTy A) (⊢quoteTy B)
-               (Σ.snd (enTy dB)) (Σ.snd (enTm da)) (⊢conv (Σ.snd (enTm db)) (csymᵀ (tmA (sub0-agree-ty B a))))
-enTm {Γ} (ᴺ.⊢absurdᵛ {c = c} {e} dc de) =
-  _ , con⊢absurd (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteTm c) (⊢quoteTm e) (Σ.snd (enTm dc)) (Σ.snd (enTm de))
-enTm {Γ} (ᴺ.⊢ordtrᵛ {a = a} {t} {u} {p} {q} da dt du dp dq) =
-  _ , con⊢ordtr (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteTm a) (⊢quoteTm t) (⊢quoteTm u) (⊢quoteTm p) (⊢quoteTm q)
-                (Σ.snd (enTm da)) (Σ.snd (enTm dt)) (Σ.snd (enTm du)) (Σ.snd (enTm dp)) (Σ.snd (enTm dq))
-enTm {Γ} (ᴺ.⊢fstᵛ {A = A} {B} {p} dp) =
-  _ , con⊢fst (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteTy A) (⊢quoteTm p) (⊢quoteTy B) (Σ.snd (enTm dp))
-enTm {Γ} (ᴺ.⊢sndᵛ {A = A} {B} {p} dp) =
-  _ , ⊢conv (con⊢snd (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteTm p) (⊢quoteTy A) (⊢quoteTy B) (Σ.snd (enTm dp)))
-            (tmA (sub0-agree-ty B (fst p)))
-enTm {Γ} ᴺ.⊢⌜base⌝ᵛ = _ , con⊢cbase (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ)
-enTm {Γ} (ᴺ.⊢⌜Π⌝ᵛ {c = c} {d} dc dd) =
-  _ , con⊢cPi (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteTm c) (⊢quoteTm d) (Σ.snd (enTm dc)) (Σ.snd (enTm dd))
-enTm {Γ} (ᴺ.⊢⌜Σ⌝ᵛ {c = c} {d} dc dd) =
-  _ , con⊢cSg (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteTm c) (⊢quoteTm d) (Σ.snd (enTm dc)) (Σ.snd (enTm dd))
-enTm {Γ} (ᴺ.⊢⌜Hom⌝ᵛ {c = c} {a} {b} dc da db) =
-  _ , con⊢cHom (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteTm c) (⊢quoteTm a) (⊢quoteTm b)
-               (Σ.snd (enTm dc)) (Σ.snd (enTm da)) (Σ.snd (enTm db))
-enTm {Γ} (ᴺ.⊢hreflᵛ {c = c} {t} dc dt) =
-  _ , con⊢hrefl (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteTm c) (⊢quoteTm t) (Σ.snd (enTm dc)) (Σ.snd (enTm dt))
-enTm {Γ} (ᴺ.⊢trUᵛ {p = p} {e} {t} {u} dt du dp de) =
-  _ , con⊢tr₁ (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteTm (var {⌊ Γ ⌋ ∙} vz)) (⊢quoteTm p) (⊢quoteTm e) (⊢quoteTm t) (⊢quoteTm u)
-              (idTm (⊢dep' (⌊ Γ ⌋ ∙)) (⊢quoteTm (var {⌊ Γ ⌋ ∙} vz)) done)
-              (Σ.snd (enTm dt)) (Σ.snd (enTm du)) (Σ.snd (enTm dp)) (Σ.snd (enTm de))
-enTm {Γ} (ᴺ.⊢trᵛ {c = c} {a} dc da dv nc dt du dp de) =
-  enTr c a nc
-       (enTm dc) (enTm da) (enTm dv) (enTm dt) (enTm du) (enTm dp) (enTm de)
-enTm {Γ} (ᴺ.⊢apᵛ {cA = cA} {cB} {b} {p} {t} {u} dA fl dB db dt du dp) =
-  _ , ⊢conv (con⊢ap (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteTm cB) (⊢quoteTm b) (⊢quoteTm p) (⊢quoteTm cA)
-                    (⊢conv (⊢flatC cA fl) (csymᵀ El-⌜Flat⌝)) (⊢quoteTm t) (⊢quoteTm u)
-                    (Σ.snd (enTm dA)) (Σ.snd (enTm dB))
-                    (⊢conv (Σ.snd (enTm db)) (csymᵀ (tmA (node-1 (wk-agree-tm cB)))))
-                    (Σ.snd (enTm dt)) (Σ.snd (enTm du)) (Σ.snd (enTm dp)))
-            (tmA (⟶*-trans (node-2 (sub0-agree-tm b t)) (node-3 (sub0-agree-tm b u))))
-enTm {Γ} (ᴺ.⊢⌜Id⌝ᵛ {c = c} {a} {b} dc da db) =
-  _ , con⊢cId (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteTm c) (⊢quoteTm a) (⊢quoteTm b)
-              (Σ.snd (enTm dc)) (Σ.snd (enTm da)) (Σ.snd (enTm db))
-enTm {Γ} ᴺ.⊢⌜Nat⌝ᵛ = _ , con⊢cNat (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ)
-enTm {Γ} (ᴺ.⊢⌜IMu⌝ᵛ {I = I} {D} {i} dI dD di) =
-  _ , con⊢cIMu (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteTm I) (⊢quoteTm D) (⊢quoteTm i)
-               (Σ.snd (enTm dI)) (⊢conv (Σ.snd (enTm dD)) (csymᵀ (tmA (DF-agree I)))) (Σ.snd (enTm di))
-enTm {Γ} (ᴺ.⊢⌜Fin⌝ᵛ {n = n} dn) = _ , con⊢cFin (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteTm n) (Σ.snd (enTm dn))
-enTm {Γ} ᴺ.⊢⌜Unit⌝ᵛ = _ , con⊢cUnit (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ)
-enTm {Γ} (ᴺ.⊢idreflᵛ {c = c} {t} dc dt) =
-  _ , con⊢idrefl (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteTm c) (⊢quoteTm t) (Σ.snd (enTm dc)) (Σ.snd (enTm dt))
-enTm {Γ} (ᴺ.⊢jsubᵛ {A = A} {d} {t} {u} {p} {e} dd dt du dp de) =
-  _ , ⊢conv (con⊢jsub (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteTm d) (⊢quoteTm p) (⊢quoteTm e) (⊢quoteTy A) (⊢quoteTm t) (⊢quoteTm u)
-                      (Σ.snd (enTm dd)) (Σ.snd (enTm dt)) (Σ.snd (enTm du)) (Σ.snd (enTm dp))
-                      (⊢conv (Σ.snd (enTm de)) (csymᵀ (tmA (node-1 (sub0-agree-tm d t))))))
-            (tmA (node-1 (sub0-agree-tm d u)))
-enTm {Γ} ᴺ.⊢unitᵛ = _ , con⊢unit (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ)
-enTm {Γ} ᴺ.⊢nzeroᵛ = _ , con⊢nzero (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ)
-enTm {Γ} (ᴺ.⊢nsucᵛ {n = n} dn) = _ , con⊢nsuc (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteTm n) (Σ.snd (enTm dn))
-enTm {Γ} (ᴺ.⊢natrecᵛ {M = M} {z} {s} {n} dM dz ds dn) =
-  _ , ⊢conv (con⊢natrec (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteTm z) (⊢quoteTm s) (⊢quoteTm n) (⊢quoteTy M)
-                        (Σ.snd (enTy dM)) (⊢conv (Σ.snd (enTm dz)) (csymᵀ (tmA (sub0-agree-ty M nzero))))
-                        (⊢conv (Σ.snd (enTm ds)) (csymᵀ (tmA (nrs-agree M)))) (Σ.snd (enTm dn)))
-            (tmA (sub0-agree-ty M n))
-enTm {Γ} (ᴺ.⊢dιᵛ {I = I} dI) = _ , con⊢dI (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteTm I) (Σ.snd (enTm dI))
-enTm {Γ} (ᴺ.⊢dσᵛ {I = I} {S} {f} dI dS df) =
-  _ , con⊢dS (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteTm S) (⊢quoteTm f) (⊢quoteTm I)
-             (Σ.snd (enTm dI)) (Σ.snd (enTm dS)) (⊢conv (Σ.snd (enTm df)) (csymᵀ (tmA (node-2 (node-1 (wk-agree-tm I))))))
-enTm {Γ} (ᴺ.⊢dρᵛ {I = I} {j} {C} dI dj dC) =
-  _ , con⊢dR (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteTm j) (⊢quoteTm C) (⊢quoteTm I)
-             (Σ.snd (enTm dI)) (Σ.snd (enTm dj)) (Σ.snd (enTm dC))
-enTm {Γ} (ᴺ.⊢dpayᵛ {I = I} {D} {C} dI dD dC) =
-  _ , con⊢dpay (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteTm I) (⊢quoteTm D) (⊢quoteTm C)
-               (Σ.snd (enTm dI)) (⊢conv (Σ.snd (enTm dD)) (csymᵀ (tmA (DF-agree I)))) (Σ.snd (enTm dC))
-enTm {Γ} (ᴺ.⊢conᵛ {I = I} {D} {i} {p} dI dD di dp) =
-  _ , con⊢con (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteTm p) (⊢quoteTm I) (⊢quoteTm D) (⊢quoteTm i)
-              (Σ.snd (enTm dI)) (⊢conv (Σ.snd (enTm dD)) (csymᵀ (tmA (DF-agree I)))) (Σ.snd (enTm di)) (Σ.snd (enTm dp))
-enTm {Γ} (ᴺ.⊢dihᵛ {I = I} {D} {M} {e} {C} {p} dI dD dM de dC dp) =
-  _ , con⊢dih (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteTm D) (⊢quoteTm e) (⊢quoteTm C) (⊢quoteTm p) (⊢quoteTm I) (⊢quoteTy M)
-              (Σ.snd (enTm dI)) (⊢conv (Σ.snd (enTm dD)) (csymᵀ (tmA (DF-agree I))))
-              (⊢conv (Σ.snd (enTy dM)) (csymᵀ (tyG (mc-agree Γ I D))))
-              (⊢conv (Σ.snd (enTm de)) (csymᵀ (tmA (MethTy-agree I D M))))
-              (Σ.snd (enTm dC)) (Σ.snd (enTm dp))
-enTm {Γ} (ᴺ.⊢ielimᵛ {I = I} {D} {M} {e} {i} {t} dI dD dM de di dt) =
-  _ , ⊢conv (con⊢ielim (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteTm D) (⊢quoteTm i) (⊢quoteTm e) (⊢quoteTm t) (⊢quoteTm I) (⊢quoteTy M)
-                       (Σ.snd (enTm dI)) (⊢conv (Σ.snd (enTm dD)) (csymᵀ (tmA (DF-agree I))))
-                       (⊢conv (Σ.snd (enTy dM)) (csymᵀ (tyG (mc-agree Γ I D))))
-                       (⊢conv (Σ.snd (enTm de)) (csymᵀ (tmA (MethTy-agree I D M))))
-                       (Σ.snd (enTm di)) (Σ.snd (enTm dt)))
-            (tmA (iinst-agree i t M))
-enTm {Γ} (ᴺ.⊢fzeroᵛ {n = n} dn) = _ , con⊢fzero (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteTm n) (Σ.snd (enTm dn))
-enTm {Γ} (ᴺ.⊢fsucᵛ {n = n} {t} dt) = _ , con⊢fsuc (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteTm t) (⊢quoteTm n) (Σ.snd (enTm dt))
-enTm {Γ} (ᴺ.⊢fcaseᵛ {n = n} {P} {t} {a} {b} dP dt da db) =
-  _ , ⊢conv (con⊢fcase (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteTm t) (⊢quoteTm a) (⊢quoteTm b) (⊢quoteTm n) (⊢quoteTy P)
-                       (Σ.snd (enTy dP)) (Σ.snd (enTm dt))
-                       (⊢conv (Σ.snd (enTm da)) (csymᵀ (tmA (sub0-agree-ty P fzero))))
-                       (⊢conv (Σ.snd (enTm db)) (csymᵀ (tmA (fsucS-agree P)))))
-            (tmA (sub0-agree-ty P t))
-enTm {Γ} (ᴺ.⊢fcase0ᵛ {P = P} {t} dP dt) =
-  _ , ⊢conv (con⊢fcase0 (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteTm t) (⊢quoteTy P) (Σ.snd (enTy dP)) (Σ.snd (enTm dt)))
-            (tmA (sub0-agree-ty P t))
-enTm {Γ} (ᴺ.⊢psplitᵛ {A = A} {B} {P} {q} {b} dA dB dP dq db) =
-  _ , ⊢conv (con⊢psplit (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteTm b) (⊢quoteTm q) (⊢quoteTy A) (⊢quoteTy B) (⊢quoteTy P)
-                        (Σ.snd (enTy dA)) (Σ.snd (enTy dB)) (Σ.snd (enTy dP)) (Σ.snd (enTm dq))
-                        (⊢conv (Σ.snd (enTm db)) (csymᵀ (tmA (pairS-agree P)))))
-            (tmA (sub0-agree-ty P q))
+enJ {Γ} (ᴺ.⊢convᵛ {t = t} {A} {B} d c) =
+  convAt Γ t (⊢quoteTy A) (⊢quoteTy B) (Σ.snd (enJ d))
+         (⊢conv (Σ.snd (enConvT c)) (csymᵀ (ctrnᵀ El-⌜≅ᵀ⌝ (red→≅ᵀ (≅ᵀF.KF-⟶ᵀ* (step (βfst q𝒮 (num 𝓃)) done))))))
+enJ (ᴺ.Jdg.⊢conv {s = ty} d ())
 -- ★ PLAN-REF K4: the side condition computed (`⊢belowT`), the declared
 --   type looked up in the quoted signature (`typesQ-at`)
-enTm {Γ} (ᴺ.⊢refᵛ {d = n} lt) =
+enJ {Γ} (ᴺ.⊢refᵛ {d = n} lt) =
   _ , ⊢conv (con⊢ref (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteℕ n) (⊢belowT 𝓃 lt))
             (tmA (⟶*-trans (⟶*-natrecᶻ (⟶*-trans (⟶*-appˡ (⟶*-fst (⟶*-snd (step (βfst q𝒮 (num 𝓃)) done))))
                                          (⟶*-trans (⟶*-appʳ (subst (λ z → quoteℕ n ⟶* z) (quoteℕ-num n) done))
                                                    (typesQ-at 𝒮 n))))
                            (εwk-agree-ty ⌊ Γ ⌋ (Defs.type 𝒮 n))))
-enTm {Γ} (ᴺ.⊢convᵛ {t = t} {A} {B} d c) =
-  convAt Γ t (⊢quoteTy A) (⊢quoteTy B) (Σ.snd (enTm d))
-         (⊢conv (Σ.snd (enConvT c)) (csymᵀ (ctrnᵀ El-⌜≅ᵀ⌝ (red→≅ᵀ (≅ᵀF.KF-⟶ᵀ* (step (βfst q𝒮 (num 𝓃)) done))))))
+-- ★ every rule, once
+enJ {Γ} {s} (ᴺ.Jdg.⊢node {c = c} {xs} {Cl} {r} θ ps eC) =
+  _ , ⊢-cast (cong (IMu JT (D⊢ (tN 𝓃))) (ixQ s Cl))
+        (conRule (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) c r (dpQ ⌊ Γ ⌋ c xs) (dcl Γ s Cl) (⊢quoteᴷ (G.node c xs)) (qη θ) (dqη θ)
+           (enP (prems (rules c r)) s (concl (rules c r)) Cl (asgF (kfields c) xs ++ᵃ θ) ps eC
+                (fields-red (kfields c) xs θ (qη-red θ) done)))
+
+enP [] ty C Cl θS _ eC h = tt
+enP {Γ} [] tm C Cl θS _ eC {θK = θK} h =
+  _ , idAgree (⊢⌜Ty⌝ (⊢dep' ⌊ Γ ⌋)) (toTy (⊢quoteᴷ Cl)) (step (βsnd _ _) done)
+              (subst (λ z → ⟪ C ⟫ᴷ (dep ⌊ Γ ⌋) θK ⟶* quoteᴷ z) (sym eC) (read-agree' C θS h))
+enP {Γ} (prem 0 ◇ʳ s' e A ∷ qs) s C Cl θS (d , ps) eC h =
+  (_ , ⊢conv (Σ.snd (enJ d))
+         (csymᵀ (premConv {D = D⊢ (tN 𝓃)} 0 ◇ʳ s' e A (step (βfst _ _) done) (read-agree' e θS h) (clRedE s' A θS h))))
+  , enP qs s C Cl θS ps eC h
+enP {Γ} (prem 1 (◇ʳ ▸ʳ A₁) s' e A ∷ qs) s C Cl θS (d , ps) eC h =
+  (_ , ⊢conv (Σ.snd (enJ d))
+         (csymᵀ (premConv {D = D⊢ (tN 𝓃)} 1 (◇ʳ ▸ʳ A₁) s' e A (cext-red (step (βfst _ _) done) (read-agree' A₁ θS h))
+                          (read-agree' e θS h) (clRedE s' A θS h))))
+  , enP qs s C Cl θS ps eC h
+enP {Γ} (prem 2 (◇ʳ ▸ʳ A₁ ▸ʳ B₁) s' e A ∷ qs) s C Cl θS (d , ps) eC h =
+  (_ , ⊢conv (Σ.snd (enJ d))
+         (csymᵀ (premConv {D = D⊢ (tN 𝓃)} 2 (◇ʳ ▸ʳ A₁ ▸ʳ B₁) s' e A
+                          (cext-red (cext-red (step (βfst _ _) done) (read-agree' A₁ θS h)) (read-agree' B₁ θS h))
+                          (read-agree' e θS h) (clRedE s' A θS h))))
+  , enP qs s C Cl θS ps eC h
+enP (prem (suc (suc (suc _))) {()} _ _ _ _ ∷ qs) s C Cl θS _ eC h
+enP {Γ} (_≐_ {s'} {k} e₁ e₂ ∷ qs) s C Cl θS (q , ps) eC {θK = θK} h =
+  (_ , idAgree (⊢⌜S⌝ s' (⊢nsucs k (⊢dep' ⌊ Γ ⌋))) (toSq s' {⌊ Γ ⌋} {k} (⟪ e₁ ⟫ θS)) (read-agree' e₁ θS h)
+               (subst (λ z → ⟪ e₂ ⟫ᴷ (dep ⌊ Γ ⌋) θK ⟶* quoteᴷ z) (sym q) (read-agree' e₂ θS h)))
+  , enP qs s C Cl θS ps eC h
+enP {Γ} (side no-Nat e ∷ qs) s C Cl θS (w , ps) eC h =
+  (_ , ⊢conv (⊢nncC w) (csymᵀ (ctrnᵀ El-⌜NNC⌝ (red→≅ᵀ (⟶ᵀ*-IMu (⟶*-pairʳ (⟶*-pairˡ (read-agree' e θS h))))))))
+  , enP qs s C Cl θS ps eC h
+enP {Γ} (side flat e ∷ qs) s C Cl θS (w , ps) eC h =
+  (_ , ⊢conv (⊢flatC (⟪ e ⟫ θS) w) (csymᵀ (ctrnᵀ El-⌜Flat⌝ (red→≅ᵀ (⟶ᵀ*-IMu (⟶*-pairʳ (⟶*-pairˡ (read-agree' e θS h))))))))
+  , enP qs s C Cl θS ps eC h
+
+enTy : {Γ : Ctx} {A : RTy ⌊ Γ ⌋} → Γ ⊢tyᴺ A → {Θ : Ctx} → KTy Γ A Θ
+enTy d = enJ d
+
+enTm : {Γ : Ctx} {t : RTm ⌊ Γ ⌋} {A : RTy ⌊ Γ ⌋} → Γ ⊢ᴺ t ∷ A → {Θ : Ctx} → KTm Γ t A Θ
+enTm d = enJ d

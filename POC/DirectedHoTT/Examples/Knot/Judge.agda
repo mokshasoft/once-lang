@@ -57,19 +57,13 @@ import DirectedHoTT.Examples.Knot.JudgeIx 𝒮 wf as ᴵJudgeIx
 open ᴵJudgeIx
 open import DirectedHoTT.Examples.Knot.JudgeFib 𝒮 wf
 open import DirectedHoTT.Examples.Knot.QSig 𝒮 wf using ( ⌜TSig⌝; ⌜TSig⌝-sub; ⊢⌜TSig⌝; wkT )
-open import DirectedHoTT.Examples.Knot.JudgeRowsGen 𝒮 wf core using ( rows⊢ty; rows⊢ )
+open import DirectedHoTT.Examples.Knot.JudgeRows 𝒮 wf core using ( rowsT; rowT )
 
 private
   variable
     Δ Θ : Cx
 
--- ★ THE JUDGEMENT, as its table: the `⊢ty` rows (sort 0) and the `⊢` rows
---   (sort 1), each constructor's row with its typing (`JudgeRowsGen`)
-rowsT : RowsOKG zero KSig
-rowsT = rows⊢ty ∷ᴳ rows⊢ ∷ᴳ []ᴳ
-
-rowT : ℕ → ℕ → Row
-rowT = rowIn rowsT
+-- ★ THE JUDGEMENT, as its table (`JudgeRows`: the rules' rows)
 
 
 ------------------------------------------------------------------------

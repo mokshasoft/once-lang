@@ -37,4 +37,3 @@ import DirectedHoTT.Examples.Knot.RefCon
 import DirectedHoTT.Examples.Knot.RefJudge
 import DirectedHoTT.Examples.Knot.Ren
 import DirectedHoTT.Examples.Knot.RenAgree
-import DirectedHoTT.Examples.Knot.RuleAgree

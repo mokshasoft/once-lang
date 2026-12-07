@@ -27,8 +27,6 @@
 {-# OPTIONS --safe #-}
 module DirectedHoTT.Trust.Knot4 where
 
-import DirectedHoTT.Examples.Knot.OpAgree
-import DirectedHoTT.Examples.Knot.Preds
 import DirectedHoTT.Examples.Knot.PredsAgree
 import DirectedHoTT.Examples.Knot.PredsCon
 import DirectedHoTT.Examples.Knot.PredsDecode
@@ -38,3 +36,4 @@ import DirectedHoTT.Examples.Knot.PwConGen
 import DirectedHoTT.Examples.Knot.PwCore
 import DirectedHoTT.Examples.Knot.PwDecode
 import DirectedHoTT.Examples.Knot.QSig
+import DirectedHoTT.Examples.Knot.QView
