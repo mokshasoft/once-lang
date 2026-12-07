@@ -173,9 +173,20 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
   allM p []       = true
   allM p (m ∷ ms) = p m ∧ allM p ms
 
+  srcOf : Loc → List (Loc × Loc) → Bool
+  srcOf x []             = false
+  srcOf x ((s , _) ∷ ms) = eqLoc x s Data.Bool.∨ srcOf x ms
+
+  -- each move reads a word that was, before the sequence, at a source of `ms` (`f`: back through
+  -- the moves before it)
+  rdOK : (Loc → Loc) → List (Loc × Loc) → List (Loc × Loc) → Bool
+  rdOK f []            ms = true
+  rdOK f ((s , d) ∷ q) ms = srcOf (f s) ms ∧ rdOK (λ y → f (stepB s d y)) q ms
+
   pmOK : List (Loc × Loc) → List (Loc × Loc) → Bool
   pmOK ms q = allM (λ m → eqLoc (backL q (proj₂ m)) (proj₁ m)) ms
               ∧ allM (λ m → eqLoc (proj₂ m) tmpL Data.Bool.∨ tgtOf (proj₂ m) ms) q
+              ∧ rdOK (λ y → y) q ms
 
   ----------------------------------------------------------------------
   -- the frame: the buffer's size, then the save slot, then the names
