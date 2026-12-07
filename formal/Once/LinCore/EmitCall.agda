@@ -47,6 +47,7 @@ import Once.LinCore.EmitJump
 import Once.LinCore.VCheckSound
 import Once.LinCore.LabelCount
 import Once.LinCore.EmitVop
+import Once.LinCore.EmitJoint
 open import Once.LinCore.VCode fmt using (module Step; module Machine; VFun; module VFun; VBlock; VCode; _⨾_; vcall; vcallc)
 open import Once.LinCore.VPlaced fmt using (Pos)
 open import Once.LinCore.VCheck fmt using (apart; module Defd)
@@ -54,7 +55,7 @@ open import Once.LinCore.VAlloc fmt using (memN; minusN; unionN; module Walk)
 open import Once.LinCore.EmitStop fmt {FS} using (NS)
 open import Once.LinCore.EmitFlat {FS} using (At)
 open import Once.LinCore.EmitFrames {FS} using (Other; SlotKept)
-open FlatMachine {FS} using (FlatState; module FlatState)
+open FlatMachine {FS} using (FlatState; module FlatState; fetch)
 open FlatState using (floc; falloc; fpc; fret)
 open LocState using (stackMem)
 open AllocState using (current-frame; saved-frames)
@@ -114,8 +115,14 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
     field
       fr-eq  : sframe ≡ FR
       sl-eq  : sl ≡ FR
+      -- (D627) the block laid out after the caller's; the code falls into it
+      nx     : ℕ
       lab    : ℕ
-      at     : At image rpc (fromBuf 0 sres ++ proj₁ (codeC ps lab scode))
+      at     : At image rpc (fromBuf 0 sres ++ proj₁ (codeC ps nx lab scode))
+      fall   : nx < nb → fetch image (rpc + length (fromBuf 0 sres ++ proj₁ (codeC ps nx lab scode)))
+                         ≡ just (instr-ctrl (c-label (InFun.lab owner B fb col us nx)))
+      -- (D647) its code plain
+      plain  : Once.LinCore.EmitJoint.Plain.plainC fmt {FS} ldConst k ro scode ≡ true
       -- the names live after the call, but its results: in slots, their words in the saved frame
       cross  : ∀ n → memN n (minusN (proj₁ (walk scode)) sres) ≡ true → (col n <ᵇ k) ≡ false
       names  : ∀ n → memN n (minusN (proj₁ (walk scode)) sres) ≡ true → ∀ w → senv n ≡ just w
@@ -163,7 +170,7 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
   saved-keep : ∀ {P sp f sl rpc fs fs′} → (∀ j → stackMem (floc fs′) f j ≡ stackMem (floc fs) f j)
              → SavedAt P sp f sl rpc fs → SavedAt P sp f sl rpc fs′
   saved-keep {P} {sp} {f} e S = record
-    { fr-eq = fr-eq ; sl-eq = sl-eq ; lab = lab ; at = at ; cross = cross
+    { fr-eq = fr-eq ; sl-eq = sl-eq ; nx = nx ; lab = lab ; at = at ; fall = fall ; plain = plain ; cross = cross
     ; names = λ n m w q → trans (e (suc (FunP.B P + FunP.col P n))) (names n m w q)
     ; apartC = apartC ; rsep = rsep ; rdist = rdist ; D = D ; defd = defd ; dfn = dfn ; ns = ns
     ; sblk = sblk ; spos = spos ; rbuf = rbuf }
