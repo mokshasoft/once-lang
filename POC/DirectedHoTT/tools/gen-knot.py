@@ -232,91 +232,37 @@ K = SK KSig
 
 # ------------------------------------------------------------ quotation
 def gen_terms(rows):
-    L = [HDR, """{-# OPTIONS --safe #-}
+    # ★ Stage d3a (SPIKE-GENERIC-SYNTAX §7.4, S5's switch): the quotation is
+    #   GENERIC (`Knot/Quote`: one recursion on `node`/`var` over `KBSig`);
+    #   this module only names it at the two sorts.  The tags are `kix c`
+    #   (D0), so `quoteTm (app a b)` still reduces to `kapp …`.
+    return HDR + """{-# OPTIONS --safe #-}
 module DirectedHoTT.Examples.Knot.Terms where
-open import Agda.Builtin.Nat using ( zero; suc ) renaming ( Nat to ℕ )
 open import DirectedHoTT.Spec.Scope
 open import DirectedHoTT.Spec.Syntax
 open import DirectedHoTT.Spec.Typing hiding ( _×_; _,,_ )
-open import DirectedHoTT.Lib.NatCode using ( toI; fromI; ⊢isuc )
-open import DirectedHoTT.Lib.Syn
 open import DirectedHoTT.Examples.Knot.Sig
+open import DirectedHoTT.Examples.Knot.Quote
+  using ( dep; ⊢dep'; dep-⋯; quoteℕ; ⊢quoteℕ; quoteVar; ⊢quoteVar; quoteᴷ; ⊢quoteᴷ ) public
 
 ------------------------------------------------------------------------
 -- The QUOTATION of the kernel's syntax into the Knot: a term of depth
--- `|Γ|` becomes a Knot term at `(sort, |Γ|)`, a variable a `Fin |Γ|`.
+-- `|Γ|` becomes a Knot term at `(sort, |Γ|)`, a variable a `Fin |Γ|`
+-- (`Knot/Quote`, generic over the signature).
 ------------------------------------------------------------------------
 
--- the depth of a context, as an object numeral
-dep : Cx → {Θ : Cx} → RTm Θ
-dep ε       = nzero
-dep (Γ ∙)   = nsuc (dep Γ)
-
-⊢dep' : (Γ : Cx) {Θ : Ctx} → Θ ⊢ dep Γ ∷ El ⌜Nat⌝
-⊢dep' ε       = toI ⊢nzero
-⊢dep' (Γ ∙)   = ⊢isuc (⊢dep' Γ)
-
--- a meta-level natural, as an object numeral
-quoteℕ : ℕ → {Θ : Cx} → RTm Θ
-quoteℕ zero    = nzero
-quoteℕ (suc n) = nsuc (quoteℕ n)
-
-⊢quoteℕ : (n : ℕ) {Θ : Ctx} → Θ ⊢ quoteℕ n ∷ El ⌜Nat⌝
-⊢quoteℕ zero    = toI ⊢nzero
-⊢quoteℕ (suc n) = ⊢isuc (⊢quoteℕ n)
-
--- a variable is a `Fin` of the depth
-quoteVar : {Γ : Cx} → Var Γ → {Θ : Cx} → RTm Θ
-quoteVar {Γ ∙} vz     = fzero
-quoteVar {Γ ∙} (vs x) = fsuc (quoteVar x)
-
-⊢quoteVar : {Γ : Cx} (x : Var Γ) {Θ : Ctx} → Θ ⊢ quoteVar x ∷ Fin (dep Γ)
-⊢quoteVar {Γ ∙} vz     = ⊢fzero (fromI (⊢dep' Γ))
-⊢quoteVar {Γ ∙} (vs x) = ⊢fsuc (⊢quoteVar x)
-
 quoteTy : {Γ : Cx} → RTy Γ → {Θ : Cx} → RTm Θ
+quoteTy A = quoteᴷ A
+
 quoteTm : {Γ : Cx} → RTm Γ → {Θ : Cx} → RTm Θ
-"""]
-    Q = {"RTy": "quoteTy", "RTm": "quoteTm"}
-    def qf(f, a):
-        if f[0] in ("rec", "cls"): return "(%s %s)" % (["quoteTy", "quoteTm"][f[1]], a)
-        if f[0] == "nat": return "(quoteℕ %s)" % a
-        if f[0] == "var": return "(quoteVar %s)" % a
-    def df(f, a):
-        if f[0] == "rec": return "a-rec (⊢%s %s)" % (["quoteTy", "quoteTm"][f[1]], a)
-        if f[0] == "cls": return "a-cls (⊢%s %s)" % (["quoteTy", "quoteTm"][f[1]], a)
-        if f[0] == "nat": return "a-nat (⊢quoteℕ %s)" % a
-        if f[0] == "var": return "a-v (⊢quoteVar %s)" % a
-    def args_proof(fs, args):
-        if fs == [("var",)]: return "(a-v (⊢quoteVar %s))" % args[0]
-        t = "a[]"
-        for f, a in reversed(list(zip(fs, args))): t = "(%s %s)" % (df(f, a), t)
-        return t
-    def nthsh(k):
-        return "(atʰ %d)" % k   # a position by its number (Lib/Syn.atʰ)
-    for data in ("RTy", "RTm"):
-        for d, name, fs in rows:
-            if d != data: continue
-            args = ["a%d" % j for j in range(len(fs))]
-            pat = "(%s)" % " ".join([name] + args) if args else name
-            L.append("%s %s = %s" % (Q[data], pat, " ".join([kname(name)] + [qf(f, a) for f, a in zip(fs, args)])))
-        L.append("")
-    L.append("⊢quoteTy : {Γ : Cx} (A : RTy Γ) {Θ : Ctx} → Θ ⊢ quoteTy A ∷ K 0 (dep Γ)")
-    L.append("⊢quoteTm : {Γ : Cx} (t : RTm Γ) {Θ : Ctx} → Θ ⊢ quoteTm t ∷ K 1 (dep Γ)")
-    for data in ("RTy", "RTm"):
-        k = 0
-        for d, name, fs in rows:
-            if d != data: continue
-            args = ["a%d" % j for j in range(len(fs))]
-            pat = "(%s)" % " ".join([name] + args) if args else name
-            # ⚠ PIN the signature, the sort's list and the row (see `Knot/Sig`)
-            L.append("⊢%s {Γ} %s =" % (Q[data], pat))
-            L.append("  ⊢conSyn {sg = KSig} {shs = %sShs} {sh = sh-%s} KOK %s %s (⊢dep' Γ) %s"
-                     % (["Ty", "Tm"][SORTS[data]], kname(name),
-                        "(atᵍ %d)" % SORTS[data], nthsh(k), args_proof(fs, args)))
-            k += 1
-        L.append("")
-    return "\n".join(L)
+quoteTm t = quoteᴷ t
+
+⊢quoteTy : {Γ : Cx} (A : RTy Γ) {Θ : Ctx} → Θ ⊢ quoteTy A ∷ K 0 (dep Γ)
+⊢quoteTy A = ⊢quoteᴷ A
+
+⊢quoteTm : {Γ : Cx} (t : RTm Γ) {Θ : Ctx} → Θ ⊢ quoteTm t ∷ K 1 (dep Γ)
+⊢quoteTm t = ⊢quoteᴷ t
+"""
 
 # ------------------------------------------------------------ typed formers
 def gen_ctors(rows):

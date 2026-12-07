@@ -31,9 +31,9 @@ import DirectedHoTT.Examples.Knot.PwCore
 import DirectedHoTT.Examples.Knot.PwDecode
 import DirectedHoTT.Examples.Knot.QSig
 import DirectedHoTT.Examples.Knot.QView
+import DirectedHoTT.Examples.Knot.Quote
 import DirectedHoTT.Examples.Knot.QuoteSig
 import DirectedHoTT.Examples.Knot.Red
 import DirectedHoTT.Examples.Knot.RedAgree
 import DirectedHoTT.Examples.Knot.RedCompConGen
 import DirectedHoTT.Examples.Knot.RedCompDecode
-import DirectedHoTT.Examples.Knot.RedDecode

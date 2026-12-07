@@ -8,7 +8,6 @@
 -- index (sort, depth), fibred by sort — D494), rows parsed out of
 -- `Spec/Syntax.agda`.  The encoding is documented in the generator's header.
 ------------------------------------------------------------------------
-
 {-# OPTIONS --safe #-}
 open import DirectedHoTT.Spec.Syntax using ( Defs )
 open import DirectedHoTT.Spec.SigWf using ( WfK )
@@ -16,208 +15,27 @@ import DirectedHoTT.Metatheory.Entries as Entries
 open import DirectedHoTT.Spec.Base hiding ( _,,_; _×_ )
 module DirectedHoTT.Examples.Knot.Terms (𝒮 : Defs) (wf : WfK 𝒮) where
 
-open import Agda.Builtin.Nat using ( zero; suc ) renaming ( Nat to ℕ )
 open import DirectedHoTT.Spec.Scope
 open import DirectedHoTT.Spec.Syntax
 open import DirectedHoTT.Spec.Typing 𝒮 (Defs.size 𝒮)
-open import DirectedHoTT.Lib.NatCode 𝒮 (Defs.size 𝒮) using ( toI; fromI; ⊢isuc )
-open import DirectedHoTT.Lib.Syn 𝒮 (Defs.size 𝒮) (Entries.okᵂ 𝒮 wf)
 open import DirectedHoTT.Examples.Knot.Sig 𝒮 wf
-open import DirectedHoTT.Lib.Sugar 𝒮 (Defs.size 𝒮) (Entries.okᵂ 𝒮 wf) using ( _,ₚ_ )
+open import DirectedHoTT.Examples.Knot.Quote 𝒮 wf
+  using ( dep; ⊢dep'; dep-⋯; quoteℕ; ⊢quoteℕ; quoteVar; ⊢quoteVar; quoteᴷ; ⊢quoteᴷ ) public
 
 ------------------------------------------------------------------------
 -- The QUOTATION of the kernel's syntax into the Knot: a term of depth
--- `|Γ|` becomes a Knot term at `(sort, |Γ|)`, a variable a `Fin |Γ|`.
+-- `|Γ|` becomes a Knot term at `(sort, |Γ|)`, a variable a `Fin |Γ|`
+-- (`Knot/Quote`, generic over the signature).
 ------------------------------------------------------------------------
 
--- the depth of a context, as an object numeral
-dep : Cx → {Θ : Cx} → RTm Θ
-dep ε       = nzero
-dep (Γ ∙)   = nsuc (dep Γ)
-
-⊢dep' : (Γ : Cx) {Θ : Ctx} → Θ ⊢ dep Γ ∷ El ⌜Nat⌝
-⊢dep' ε       = toI ⊢nzero
-⊢dep' (Γ ∙)   = ⊢isuc (⊢dep' Γ)
-
--- a meta-level natural, as an object numeral
-quoteℕ : ℕ → {Θ : Cx} → RTm Θ
-quoteℕ zero    = nzero
-quoteℕ (suc n) = nsuc (quoteℕ n)
-
-⊢quoteℕ : (n : ℕ) {Θ : Ctx} → Θ ⊢ quoteℕ n ∷ El ⌜Nat⌝
-⊢quoteℕ zero    = toI ⊢nzero
-⊢quoteℕ (suc n) = ⊢isuc (⊢quoteℕ n)
-
--- a variable is a `Fin` of the depth
-quoteVar : {Γ : Cx} → Var Γ → {Θ : Cx} → RTm Θ
-quoteVar {Γ ∙} vz     = fzero
-quoteVar {Γ ∙} (vs x) = fsuc (quoteVar x)
-
-⊢quoteVar : {Γ : Cx} (x : Var Γ) {Θ : Ctx} → Θ ⊢ quoteVar x ∷ Fin (dep Γ)
-⊢quoteVar {Γ ∙} vz     = ⊢fzero (fromI (⊢dep' Γ))
-⊢quoteVar {Γ ∙} (vs x) = ⊢fsuc (⊢quoteVar x)
-
 quoteTy : {Γ : Cx} → RTy Γ → {Θ : Cx} → RTm Θ
+quoteTy A = quoteᴷ A
+
 quoteTm : {Γ : Cx} → RTm Γ → {Θ : Cx} → RTm Θ
-
-quoteTy base = kbase
-quoteTy U = kU
-quoteTy (Π a0 a1) = kPi (quoteTy a0) (quoteTy a1)
-quoteTy (Σ' a0 a1) = kSg (quoteTy a0) (quoteTy a1)
-quoteTy (El a0) = kEl (quoteTm a0)
-quoteTy (Hom a0 a1 a2) = kHom (quoteTy a0) (quoteTm a1) (quoteTm a2)
-quoteTy Unit = kUnit
-quoteTy Nat = kNat
-quoteTy (Id a0 a1 a2) = kId (quoteTy a0) (quoteTm a1) (quoteTm a2)
-quoteTy (IMu a0 a1 a2) = kIMu (quoteTm a0) (quoteTm a1) (quoteTm a2)
-quoteTy (Desc a0) = kDesc (quoteTm a0)
-quoteTy (DIh a0 a1 a2 a3) = kDIh (quoteTm a0) (quoteTy a1) (quoteTm a2) (quoteTm a3)
-quoteTy (Fin a0) = kFin (quoteTm a0)
-
-quoteTm (var a0) = kvar (quoteVar a0)
-quoteTm (lam a0) = klam (quoteTm a0)
-quoteTm (app a0 a1) = kapp (quoteTm a0) (quoteTm a1)
-quoteTm (a0 ,ₚ a1) = kpair (quoteTm a0) (quoteTm a1)
-quoteTm (absurd a0 a1) = kabsurd (quoteTm a0) (quoteTm a1)
-quoteTm (ordtr a0 a1 a2 a3 a4) = kordtr (quoteTm a0) (quoteTm a1) (quoteTm a2) (quoteTm a3) (quoteTm a4)
-quoteTm (fst a0) = kfst (quoteTm a0)
-quoteTm (snd a0) = ksnd (quoteTm a0)
-quoteTm ⌜base⌝ = kcbase
-quoteTm (⌜Π⌝ a0 a1) = kcPi (quoteTm a0) (quoteTm a1)
-quoteTm (⌜Σ⌝ a0 a1) = kcSg (quoteTm a0) (quoteTm a1)
-quoteTm (⌜Hom⌝ a0 a1 a2) = kcHom (quoteTm a0) (quoteTm a1) (quoteTm a2)
-quoteTm (hrefl a0 a1) = khrefl (quoteTm a0) (quoteTm a1)
-quoteTm (tr a0 a1 a2) = ktr (quoteTm a0) (quoteTm a1) (quoteTm a2)
-quoteTm (ap a0 a1 a2) = kap (quoteTm a0) (quoteTm a1) (quoteTm a2)
-quoteTm (⌜Id⌝ a0 a1 a2) = kcId (quoteTm a0) (quoteTm a1) (quoteTm a2)
-quoteTm (idrefl a0 a1) = kidrefl (quoteTm a0) (quoteTm a1)
-quoteTm (jsub a0 a1 a2) = kjsub (quoteTm a0) (quoteTm a1) (quoteTm a2)
-quoteTm unit = kunit
-quoteTm nzero = knzero
-quoteTm (nsuc a0) = knsuc (quoteTm a0)
-quoteTm (natrec a0 a1 a2) = knatrec (quoteTm a0) (quoteTm a1) (quoteTm a2)
-quoteTm (con a0) = kcon (quoteTm a0)
-quoteTm (ielim a0 a1 a2 a3) = kielim (quoteTm a0) (quoteTm a1) (quoteTm a2) (quoteTm a3)
-quoteTm dι = kdI
-quoteTm (dσ a0 a1) = kdS (quoteTm a0) (quoteTm a1)
-quoteTm (dρ a0 a1) = kdR (quoteTm a0) (quoteTm a1)
-quoteTm (dpay a0 a1 a2) = kdpay (quoteTm a0) (quoteTm a1) (quoteTm a2)
-quoteTm (dih a0 a1 a2 a3) = kdih (quoteTm a0) (quoteTm a1) (quoteTm a2) (quoteTm a3)
-quoteTm fzero = kfzero
-quoteTm (fsuc a0) = kfsuc (quoteTm a0)
-quoteTm (fcase a0 a1 a2) = kfcase (quoteTm a0) (quoteTm a1) (quoteTm a2)
-quoteTm (fcase0 a0) = kfcase0 (quoteTm a0)
-quoteTm (psplit a0 a1) = kpsplit (quoteTm a0) (quoteTm a1)
-quoteTm ⌜Nat⌝ = kcNat
-quoteTm (⌜IMu⌝ a0 a1 a2) = kcIMu (quoteTm a0) (quoteTm a1) (quoteTm a2)
-quoteTm (⌜Fin⌝ a0) = kcFin (quoteTm a0)
-quoteTm ⌜Unit⌝ = kcUnit
-quoteTm (ref a0) = kref (quoteℕ a0)
+quoteTm t = quoteᴷ t
 
 ⊢quoteTy : {Γ : Cx} (A : RTy Γ) {Θ : Ctx} → Θ ⊢ quoteTy A ∷ K 0 (dep Γ)
-⊢quoteTm : {Γ : Cx} (t : RTm Γ) {Θ : Ctx} → Θ ⊢ quoteTm t ∷ K 1 (dep Γ)
-⊢quoteTy {Γ} base =
-  ⊢conSyn {sg = KSig} {shs = TyShs} {sh = sh-kbase} KOK (atᵍ 0) (atʰ 0) (⊢dep' Γ) a[]
-⊢quoteTy {Γ} U =
-  ⊢conSyn {sg = KSig} {shs = TyShs} {sh = sh-kU} KOK (atᵍ 0) (atʰ 1) (⊢dep' Γ) a[]
-⊢quoteTy {Γ} (Π a0 a1) =
-  ⊢conSyn {sg = KSig} {shs = TyShs} {sh = sh-kPi} KOK (atᵍ 0) (atʰ 2) (⊢dep' Γ) (a-rec (⊢quoteTy a0) (a-rec (⊢quoteTy a1) a[]))
-⊢quoteTy {Γ} (Σ' a0 a1) =
-  ⊢conSyn {sg = KSig} {shs = TyShs} {sh = sh-kSg} KOK (atᵍ 0) (atʰ 3) (⊢dep' Γ) (a-rec (⊢quoteTy a0) (a-rec (⊢quoteTy a1) a[]))
-⊢quoteTy {Γ} (El a0) =
-  ⊢conSyn {sg = KSig} {shs = TyShs} {sh = sh-kEl} KOK (atᵍ 0) (atʰ 4) (⊢dep' Γ) (a-rec (⊢quoteTm a0) a[])
-⊢quoteTy {Γ} (Hom a0 a1 a2) =
-  ⊢conSyn {sg = KSig} {shs = TyShs} {sh = sh-kHom} KOK (atᵍ 0) (atʰ 5) (⊢dep' Γ) (a-rec (⊢quoteTy a0) (a-rec (⊢quoteTm a1) (a-rec (⊢quoteTm a2) a[])))
-⊢quoteTy {Γ} Unit =
-  ⊢conSyn {sg = KSig} {shs = TyShs} {sh = sh-kUnit} KOK (atᵍ 0) (atʰ 6) (⊢dep' Γ) a[]
-⊢quoteTy {Γ} Nat =
-  ⊢conSyn {sg = KSig} {shs = TyShs} {sh = sh-kNat} KOK (atᵍ 0) (atʰ 7) (⊢dep' Γ) a[]
-⊢quoteTy {Γ} (Id a0 a1 a2) =
-  ⊢conSyn {sg = KSig} {shs = TyShs} {sh = sh-kId} KOK (atᵍ 0) (atʰ 8) (⊢dep' Γ) (a-rec (⊢quoteTy a0) (a-rec (⊢quoteTm a1) (a-rec (⊢quoteTm a2) a[])))
-⊢quoteTy {Γ} (IMu a0 a1 a2) =
-  ⊢conSyn {sg = KSig} {shs = TyShs} {sh = sh-kIMu} KOK (atᵍ 0) (atʰ 9) (⊢dep' Γ) (a-rec (⊢quoteTm a0) (a-rec (⊢quoteTm a1) (a-rec (⊢quoteTm a2) a[])))
-⊢quoteTy {Γ} (Desc a0) =
-  ⊢conSyn {sg = KSig} {shs = TyShs} {sh = sh-kDesc} KOK (atᵍ 0) (atʰ 10) (⊢dep' Γ) (a-rec (⊢quoteTm a0) a[])
-⊢quoteTy {Γ} (DIh a0 a1 a2 a3) =
-  ⊢conSyn {sg = KSig} {shs = TyShs} {sh = sh-kDIh} KOK (atᵍ 0) (atʰ 11) (⊢dep' Γ) (a-rec (⊢quoteTm a0) (a-rec (⊢quoteTy a1) (a-rec (⊢quoteTm a2) (a-rec (⊢quoteTm a3) a[]))))
-⊢quoteTy {Γ} (Fin a0) =
-  ⊢conSyn {sg = KSig} {shs = TyShs} {sh = sh-kFin} KOK (atᵍ 0) (atʰ 12) (⊢dep' Γ) (a-rec (⊢quoteTm a0) a[])
+⊢quoteTy A = ⊢quoteᴷ A
 
-⊢quoteTm {Γ} (var a0) =
-  ⊢conSyn {sg = KSig} {shs = TmShs} {sh = sh-kvar} KOK (atᵍ 1) (atʰ 0) (⊢dep' Γ) (a-v (⊢quoteVar a0))
-⊢quoteTm {Γ} (lam a0) =
-  ⊢conSyn {sg = KSig} {shs = TmShs} {sh = sh-klam} KOK (atᵍ 1) (atʰ 1) (⊢dep' Γ) (a-rec (⊢quoteTm a0) a[])
-⊢quoteTm {Γ} (app a0 a1) =
-  ⊢conSyn {sg = KSig} {shs = TmShs} {sh = sh-kapp} KOK (atᵍ 1) (atʰ 2) (⊢dep' Γ) (a-rec (⊢quoteTm a0) (a-rec (⊢quoteTm a1) a[]))
-⊢quoteTm {Γ} (a0 ,ₚ a1) =
-  ⊢conSyn {sg = KSig} {shs = TmShs} {sh = sh-kpair} KOK (atᵍ 1) (atʰ 3) (⊢dep' Γ) (a-rec (⊢quoteTm a0) (a-rec (⊢quoteTm a1) a[]))
-⊢quoteTm {Γ} (absurd a0 a1) =
-  ⊢conSyn {sg = KSig} {shs = TmShs} {sh = sh-kabsurd} KOK (atᵍ 1) (atʰ 4) (⊢dep' Γ) (a-rec (⊢quoteTm a0) (a-rec (⊢quoteTm a1) a[]))
-⊢quoteTm {Γ} (ordtr a0 a1 a2 a3 a4) =
-  ⊢conSyn {sg = KSig} {shs = TmShs} {sh = sh-kordtr} KOK (atᵍ 1) (atʰ 5) (⊢dep' Γ) (a-rec (⊢quoteTm a0) (a-rec (⊢quoteTm a1) (a-rec (⊢quoteTm a2) (a-rec (⊢quoteTm a3) (a-rec (⊢quoteTm a4) a[])))))
-⊢quoteTm {Γ} (fst a0) =
-  ⊢conSyn {sg = KSig} {shs = TmShs} {sh = sh-kfst} KOK (atᵍ 1) (atʰ 6) (⊢dep' Γ) (a-rec (⊢quoteTm a0) a[])
-⊢quoteTm {Γ} (snd a0) =
-  ⊢conSyn {sg = KSig} {shs = TmShs} {sh = sh-ksnd} KOK (atᵍ 1) (atʰ 7) (⊢dep' Γ) (a-rec (⊢quoteTm a0) a[])
-⊢quoteTm {Γ} ⌜base⌝ =
-  ⊢conSyn {sg = KSig} {shs = TmShs} {sh = sh-kcbase} KOK (atᵍ 1) (atʰ 8) (⊢dep' Γ) a[]
-⊢quoteTm {Γ} (⌜Π⌝ a0 a1) =
-  ⊢conSyn {sg = KSig} {shs = TmShs} {sh = sh-kcPi} KOK (atᵍ 1) (atʰ 9) (⊢dep' Γ) (a-rec (⊢quoteTm a0) (a-rec (⊢quoteTm a1) a[]))
-⊢quoteTm {Γ} (⌜Σ⌝ a0 a1) =
-  ⊢conSyn {sg = KSig} {shs = TmShs} {sh = sh-kcSg} KOK (atᵍ 1) (atʰ 10) (⊢dep' Γ) (a-rec (⊢quoteTm a0) (a-rec (⊢quoteTm a1) a[]))
-⊢quoteTm {Γ} (⌜Hom⌝ a0 a1 a2) =
-  ⊢conSyn {sg = KSig} {shs = TmShs} {sh = sh-kcHom} KOK (atᵍ 1) (atʰ 11) (⊢dep' Γ) (a-rec (⊢quoteTm a0) (a-rec (⊢quoteTm a1) (a-rec (⊢quoteTm a2) a[])))
-⊢quoteTm {Γ} (hrefl a0 a1) =
-  ⊢conSyn {sg = KSig} {shs = TmShs} {sh = sh-khrefl} KOK (atᵍ 1) (atʰ 12) (⊢dep' Γ) (a-rec (⊢quoteTm a0) (a-rec (⊢quoteTm a1) a[]))
-⊢quoteTm {Γ} (tr a0 a1 a2) =
-  ⊢conSyn {sg = KSig} {shs = TmShs} {sh = sh-ktr} KOK (atᵍ 1) (atʰ 13) (⊢dep' Γ) (a-rec (⊢quoteTm a0) (a-rec (⊢quoteTm a1) (a-rec (⊢quoteTm a2) a[])))
-⊢quoteTm {Γ} (ap a0 a1 a2) =
-  ⊢conSyn {sg = KSig} {shs = TmShs} {sh = sh-kap} KOK (atᵍ 1) (atʰ 14) (⊢dep' Γ) (a-rec (⊢quoteTm a0) (a-rec (⊢quoteTm a1) (a-rec (⊢quoteTm a2) a[])))
-⊢quoteTm {Γ} (⌜Id⌝ a0 a1 a2) =
-  ⊢conSyn {sg = KSig} {shs = TmShs} {sh = sh-kcId} KOK (atᵍ 1) (atʰ 15) (⊢dep' Γ) (a-rec (⊢quoteTm a0) (a-rec (⊢quoteTm a1) (a-rec (⊢quoteTm a2) a[])))
-⊢quoteTm {Γ} (idrefl a0 a1) =
-  ⊢conSyn {sg = KSig} {shs = TmShs} {sh = sh-kidrefl} KOK (atᵍ 1) (atʰ 16) (⊢dep' Γ) (a-rec (⊢quoteTm a0) (a-rec (⊢quoteTm a1) a[]))
-⊢quoteTm {Γ} (jsub a0 a1 a2) =
-  ⊢conSyn {sg = KSig} {shs = TmShs} {sh = sh-kjsub} KOK (atᵍ 1) (atʰ 17) (⊢dep' Γ) (a-rec (⊢quoteTm a0) (a-rec (⊢quoteTm a1) (a-rec (⊢quoteTm a2) a[])))
-⊢quoteTm {Γ} unit =
-  ⊢conSyn {sg = KSig} {shs = TmShs} {sh = sh-kunit} KOK (atᵍ 1) (atʰ 18) (⊢dep' Γ) a[]
-⊢quoteTm {Γ} nzero =
-  ⊢conSyn {sg = KSig} {shs = TmShs} {sh = sh-knzero} KOK (atᵍ 1) (atʰ 19) (⊢dep' Γ) a[]
-⊢quoteTm {Γ} (nsuc a0) =
-  ⊢conSyn {sg = KSig} {shs = TmShs} {sh = sh-knsuc} KOK (atᵍ 1) (atʰ 20) (⊢dep' Γ) (a-rec (⊢quoteTm a0) a[])
-⊢quoteTm {Γ} (natrec a0 a1 a2) =
-  ⊢conSyn {sg = KSig} {shs = TmShs} {sh = sh-knatrec} KOK (atᵍ 1) (atʰ 21) (⊢dep' Γ) (a-rec (⊢quoteTm a0) (a-rec (⊢quoteTm a1) (a-rec (⊢quoteTm a2) a[])))
-⊢quoteTm {Γ} (con a0) =
-  ⊢conSyn {sg = KSig} {shs = TmShs} {sh = sh-kcon} KOK (atᵍ 1) (atʰ 22) (⊢dep' Γ) (a-rec (⊢quoteTm a0) a[])
-⊢quoteTm {Γ} (ielim a0 a1 a2 a3) =
-  ⊢conSyn {sg = KSig} {shs = TmShs} {sh = sh-kielim} KOK (atᵍ 1) (atʰ 23) (⊢dep' Γ) (a-rec (⊢quoteTm a0) (a-rec (⊢quoteTm a1) (a-rec (⊢quoteTm a2) (a-rec (⊢quoteTm a3) a[]))))
-⊢quoteTm {Γ} dι =
-  ⊢conSyn {sg = KSig} {shs = TmShs} {sh = sh-kdI} KOK (atᵍ 1) (atʰ 24) (⊢dep' Γ) a[]
-⊢quoteTm {Γ} (dσ a0 a1) =
-  ⊢conSyn {sg = KSig} {shs = TmShs} {sh = sh-kdS} KOK (atᵍ 1) (atʰ 25) (⊢dep' Γ) (a-rec (⊢quoteTm a0) (a-rec (⊢quoteTm a1) a[]))
-⊢quoteTm {Γ} (dρ a0 a1) =
-  ⊢conSyn {sg = KSig} {shs = TmShs} {sh = sh-kdR} KOK (atᵍ 1) (atʰ 26) (⊢dep' Γ) (a-rec (⊢quoteTm a0) (a-rec (⊢quoteTm a1) a[]))
-⊢quoteTm {Γ} (dpay a0 a1 a2) =
-  ⊢conSyn {sg = KSig} {shs = TmShs} {sh = sh-kdpay} KOK (atᵍ 1) (atʰ 27) (⊢dep' Γ) (a-rec (⊢quoteTm a0) (a-rec (⊢quoteTm a1) (a-rec (⊢quoteTm a2) a[])))
-⊢quoteTm {Γ} (dih a0 a1 a2 a3) =
-  ⊢conSyn {sg = KSig} {shs = TmShs} {sh = sh-kdih} KOK (atᵍ 1) (atʰ 28) (⊢dep' Γ) (a-rec (⊢quoteTm a0) (a-rec (⊢quoteTm a1) (a-rec (⊢quoteTm a2) (a-rec (⊢quoteTm a3) a[]))))
-⊢quoteTm {Γ} fzero =
-  ⊢conSyn {sg = KSig} {shs = TmShs} {sh = sh-kfzero} KOK (atᵍ 1) (atʰ 29) (⊢dep' Γ) a[]
-⊢quoteTm {Γ} (fsuc a0) =
-  ⊢conSyn {sg = KSig} {shs = TmShs} {sh = sh-kfsuc} KOK (atᵍ 1) (atʰ 30) (⊢dep' Γ) (a-rec (⊢quoteTm a0) a[])
-⊢quoteTm {Γ} (fcase a0 a1 a2) =
-  ⊢conSyn {sg = KSig} {shs = TmShs} {sh = sh-kfcase} KOK (atᵍ 1) (atʰ 31) (⊢dep' Γ) (a-rec (⊢quoteTm a0) (a-rec (⊢quoteTm a1) (a-rec (⊢quoteTm a2) a[])))
-⊢quoteTm {Γ} (fcase0 a0) =
-  ⊢conSyn {sg = KSig} {shs = TmShs} {sh = sh-kfcase0} KOK (atᵍ 1) (atʰ 32) (⊢dep' Γ) (a-rec (⊢quoteTm a0) a[])
-⊢quoteTm {Γ} (psplit a0 a1) =
-  ⊢conSyn {sg = KSig} {shs = TmShs} {sh = sh-kpsplit} KOK (atᵍ 1) (atʰ 33) (⊢dep' Γ) (a-rec (⊢quoteTm a0) (a-rec (⊢quoteTm a1) a[]))
-⊢quoteTm {Γ} ⌜Nat⌝ =
-  ⊢conSyn {sg = KSig} {shs = TmShs} {sh = sh-kcNat} KOK (atᵍ 1) (atʰ 34) (⊢dep' Γ) a[]
-⊢quoteTm {Γ} (⌜IMu⌝ a0 a1 a2) =
-  ⊢conSyn {sg = KSig} {shs = TmShs} {sh = sh-kcIMu} KOK (atᵍ 1) (atʰ 35) (⊢dep' Γ) (a-rec (⊢quoteTm a0) (a-rec (⊢quoteTm a1) (a-rec (⊢quoteTm a2) a[])))
-⊢quoteTm {Γ} (⌜Fin⌝ a0) =
-  ⊢conSyn {sg = KSig} {shs = TmShs} {sh = sh-kcFin} KOK (atᵍ 1) (atʰ 36) (⊢dep' Γ) (a-rec (⊢quoteTm a0) a[])
-⊢quoteTm {Γ} ⌜Unit⌝ =
-  ⊢conSyn {sg = KSig} {shs = TmShs} {sh = sh-kcUnit} KOK (atᵍ 1) (atʰ 37) (⊢dep' Γ) a[]
-⊢quoteTm {Γ} (ref a0) =
-  ⊢conSyn {sg = KSig} {shs = TmShs} {sh = sh-kref} KOK (atᵍ 1) (atʰ 38) (⊢dep' Γ) (a-nat (⊢quoteℕ a0) a[])
+⊢quoteTm : {Γ : Cx} (t : RTm Γ) {Θ : Ctx} → Θ ⊢ quoteTm t ∷ K 1 (dep Γ)
+⊢quoteTm t = ⊢quoteᴷ t
