@@ -154,7 +154,7 @@ module C {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
     freed-kept : ∀ {m₀ m₁ m₂ is} → Freed m₀ m₁ is → Kept m₁ m₂ → Freed m₀ m₂ is
     freed-kept F K = record { f-miss = λ hl nes → trans (Kept.k-heap K hl) (Freed.f-miss F hl nes)
                             ; f-hit = λ hl mm → trans (Kept.k-heap K hl) (Freed.f-hit F hl mm)
-                            ; f-M = Freed.f-M F ; f-al = trans (Kept.k-al K) (Freed.f-al F)
+                            ; f-M = Freed.f-M F ; f-al = trans (Kept.k-al K) (Freed.f-al F) ; f-M-miss = Freed.f-M-miss F
                             ; f-hlt = Kept.k-hlt K ; f-log = trans (Kept.k-log K) (Freed.f-log F) }
 
     -- the accumulator stays an `Int` word
@@ -300,7 +300,8 @@ module C {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
               (trans (ret-step (fr F) (VFun.blocks F) _ e′ m′ frm₀ bl₀ e₀ cK (r ∷ []) st₀ (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ FR))))) (Freed.f-hlt FD))
                      (cong (vstate frm₀ bl₀ cK (set e₀ r (Answer hs)) ◇ st₀) (leaveM-ok (fr F) m′ fsm)))))
       , record { f-miss = Freed.f-miss FD ; f-hit = Freed.f-hit FD ; f-M = Freed.f-M FD
-               ; f-al = cong (FlatMachine.leave-frame {FS}) (Freed.f-al FD) ; f-hlt = Freed.f-hlt FD ; f-log = Freed.f-log FD }
+               ; f-al = cong (FlatMachine.leave-frame {FS}) (Freed.f-al FD) ; f-M-miss = Freed.f-M-miss FD
+               ; f-hlt = Freed.f-hlt FD ; f-log = Freed.f-log FD }
       where
         _◇_ : ∀ {A B C : Set} → (A → B → C) → B → A → C
         (g ◇ b) a = g a b

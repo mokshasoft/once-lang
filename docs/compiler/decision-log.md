@@ -28890,3 +28890,10 @@ own SigOps.**
     `ImageRun`, `HeldI`, `Keys`), not as new parallel stacks.
 - Arm codegen follows the same rule. The sum arm is to become one parametric fold arm over a monoid
   (D685), with the op an arch-supplied instruction, not one special function per op.
+
+**D687 (2026-12-07, unattended under keep-going): the frees keep every other block's mark.**
+- New lemma `ChainFreeOk.freeAll-mark-miss`: a block not in the freed list keeps its `freed` mark.
+- New field `VSumLoop.Freed.f-M-miss`: after the arm's call, the allocator's freed map is the old one
+  outside the list's cells.
+- Why: O4 framing. The caller's other cells must stay live after the call (the allocation invariant,
+  next).

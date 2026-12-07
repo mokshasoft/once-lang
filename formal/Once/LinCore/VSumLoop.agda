@@ -438,6 +438,8 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
       f-hit  : ∀ hl → Once.CCC.Codegen.AllocExpandRen.ref-of {FS} hl ∈ serials is → LocState.heapMem (Mem.loc m) hl ≡ nothing
       f-M    : ℕ → Bool
       f-al   : Mem.alloc m ≡ record (Mem.alloc m₀) { freed = f-M }
+      -- (D687) a block not among the cells keeps its mark: what the caller's other cells need
+      f-M-miss : ∀ x → All (λ b → ¬ x ≡ b) (serials is) → f-M x ≡ AllocState.freed (Mem.alloc m₀) x
       f-hlt  : LocState.halted (Mem.loc m) ≡ false
       f-log  : LocState.ev-log (Mem.loc m) ≡ LocState.ev-log (Mem.loc m₀)
 
@@ -464,10 +466,11 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
       , record { f-miss = λ hl nes → trans (cong (λ L → LocState.heapMem L hl) (proj₂ HL)) (trans (sym (cong (λ L → LocState.heapMem L hl) (proj₂ HL))) (freeAll-miss′ hl nes))
                ; f-hit = λ hl m′ → freeAll-hit′ hl m′
                ; f-M = proj₁ AL ; f-al = proj₂ AL
+               ; f-M-miss = λ x nes → trans (sym (cong (λ a → AllocState.freed a x) (proj₂ AL))) (freeAll-mark-miss (b ∷ serials is) s′ (Mem.alloc m) x nes)
                ; f-hlt = trans (cong LocState.halted (proj₂ HL)) hm
                ; f-log = cong LocState.ev-log (proj₂ HL) }
       where
-        open Once.CCC.Codegen.ChainFreeOk {FS} using (freeAll-loc; freeAll-al; freeAll-miss; freeAll-hit)
+        open Once.CCC.Codegen.ChainFreeOk {FS} using (freeAll-loc; freeAll-al; freeAll-miss; freeAll-hit; freeAll-mark-miss)
         b = serial i
         t = serial (lastI i is)
         s′ = Mem.loc (withI (blk t) (withO (blk b) m))
@@ -491,12 +494,13 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
   -- nothing freed: kept
   freed-nil : ∀ {m₀ m₁} → Kept m₀ m₁ → Freed m₀ m₁ []
   freed-nil {m₀} K = record { f-miss = λ hl _ → Kept.k-heap K hl ; f-hit = λ hl () ; f-M = AllocState.freed (Mem.alloc m₀)
-                            ; f-al = Kept.k-al K ; f-hlt = Kept.k-hlt K ; f-log = Kept.k-log K }
+                            ; f-al = Kept.k-al K ; f-M-miss = λ _ _ → refl ; f-hlt = Kept.k-hlt K ; f-log = Kept.k-log K }
 
   -- kept, then freed
   kept-freed : ∀ {m₀ m₁ m₂ is} → Kept m₀ m₁ → Freed m₁ m₂ is → Freed m₀ m₂ is
   kept-freed K F = record { f-miss = λ hl nes → trans (Freed.f-miss F hl nes) (Kept.k-heap K hl) ; f-hit = Freed.f-hit F
                           ; f-M = Freed.f-M F ; f-al = trans (Freed.f-al F) (cong (λ a → record a { freed = Freed.f-M F }) (Kept.k-al K))
+                          ; f-M-miss = λ x nes → trans (Freed.f-M-miss F x nes) (cong (λ a → AllocState.freed a x) (Kept.k-al K))
                           ; f-hlt = Freed.f-hlt F ; f-log = trans (Freed.f-log F) (Kept.k-log K) }
 
   cells-eq : ∀ {k al al′ is} → al′ ≡ al → Cells k al is → Cells k al′ is

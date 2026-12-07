@@ -17,11 +17,14 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 module Once.CCC.Codegen.ChainFreeOk {FS : FrameSemantics} where
 
 open import Data.Bool using (Bool; true; false; _∧_; _∨_; not)
+import Data.Bool
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; length)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; zero; suc; _≡ᵇ_; _<_; _≤_; z≤n; s≤s)
 import Data.Nat.Properties
+import Data.Unit
+import Relation.Binary.PropositionalEquality
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Relation.Nullary using (¬_; yes; no; Dec)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂)
@@ -182,3 +185,17 @@ freeAll-hit (b ∷ bs) s al hl (here e)  =
   freeAll-empty bs (proj₁ (AE.freeBlock (blk b) s al)) (proj₂ (AE.freeBlock (blk b) s al)) hl
     (Once.CCC.Codegen.AllocExpandChain.free-hit {FS} (heapMem s) b hl e)
 freeAll-hit (b ∷ bs) s al hl (there m) = freeAll-hit bs (proj₁ (AE.freeBlock (blk b) s al)) (proj₂ (AE.freeBlock (blk b) s al)) hl m
+
+-- ★ the marks: a block not in the list keeps its mark (D687: what a caller's other cells need)
+freeAll-mark-miss : ∀ bs (s : LocState FS) (al : AllocState {FS}) x → All (λ b → ¬ x ≡ b) bs
+                  → freed (proj₂ (freeAll bs s al)) x ≡ freed al x
+freeAll-mark-miss []       s al x []         = refl
+freeAll-mark-miss (b ∷ bs) s al x (ne ∷ nes) =
+  trans (freeAll-mark-miss bs (proj₁ (AE.freeBlock (blk b) s al)) (proj₂ (AE.freeBlock (blk b) s al)) x nes) (one x b ne)
+  where
+    one : ∀ x b → ¬ x ≡ b → (x ≡ᵇ b) ∨ freed al x ≡ freed al x
+    one x b ne = cong (_∨ freed al x) (ff (x ≡ᵇ b) refl)
+      where
+        ff : ∀ q → (x ≡ᵇ b) ≡ q → (x ≡ᵇ b) ≡ false
+        ff false e = e
+        ff true  e = ⊥-elim (ne (Data.Nat.Properties.≡ᵇ⇒≡ x b (Relation.Binary.PropositionalEquality.subst Data.Bool.T (sym e) Data.Unit.tt)))
