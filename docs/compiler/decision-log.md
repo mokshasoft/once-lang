@@ -28460,3 +28460,24 @@ the arm does not fit `VStepSim.step` per image step. The decomposition:
 Order: O3 first. It is the arm's own proof, and its statement is fixed by the VCode machine alone.
 O1 needs the generic call/ret relation (`VRel.KR`'s `Susp`), and O3's statement is what its
 return case consumes.
+
+**D660 (2026-12-07, unattended under keep-going): O3's loop proved (`LinCore/VSumLoop`).** The cons block of
+`sumFoldFun` on the VCode machine, in D632's shape:
+- `LSeg rd x hs is` is the segment of K = 1 cells over the heap's view, with nil the word `SV-Tag 0`.
+  `lseg-stable` keeps it under any heap that agrees.
+- One step lemma per instruction, each with its state explicit: `VLoad.ld-step`, `op-step` (the answer
+  is `rAns`, the machine as `opRun` leaves it), `mov-step`, `brt-step`, `jump-eq`.
+- `Kept m₀ m` (heap, allocator, running, log, ending flags) holds through a load (`kept-ld`) and
+  through the add (`kept-op`: `RegEx`'s `r-pub` covers the heap).
+- `Arm.round4` is a cell's first four steps, as a record. `Arm.Loop.loop` runs from any cell of the
+  segment to the end block in `steps5 hs` steps (five a cell, as the hand loop). Afterwards the
+  accumulator is the add folded over the heads (`accOf`), the first cell and the last are named, and
+  the machine is `Kept`.
+- The add's facts are the arm's parameters: an `IntW` word predicate, `RegEx` at each state of the loop,
+  and the answer `IntW` again. The arm's instantiation gives them for the add (`Inst`, D656).
+- Build lessons, after a first draft that ran past 600 s: give every intermediate state explicitly
+  (`step+ n σ σ′`: `stepS` does not invert, so implicit states become metas under it), and pass a cell's
+  implicits explicitly (`cellLoc` does not invert either). The module checks in 27 s.
+- Next in O3: the entry (`vlit`, `jmp` to the head), the head's branch (nil or the first cell), the end
+  block's chain free (`vfreec`: `instr-free-chain` over the segment), the nil block and the `ret`, and
+  the call's frame (`callS`/`enterM`, `retS`/`leaveM`).
