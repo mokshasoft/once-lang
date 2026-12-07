@@ -866,3 +866,33 @@ constructor pattern of fresh metavariables (`⊢lam`: `Π A B`), and a Ford
 otherwise (D496). Whether `rowOf` reads that off the rule (a computable
 test on `concl`) or Fords every conclusion is decided at d2 by what the
 decoder (d3) costs.
+
+#### 7.4.1 D0 and d1 (2026-12-07)
+
+- **D0 ✅** `Examples/Knot/ConTags`: `kshape c = shOf (kfields c)`, `kix`,
+  and the gate `kpos` (one `kp _ (atʰ n)` per former; each type-checks only
+  if the generated shape at tag `n` IS `kshape` of the former). Green
+  first try (16 s): the generated `Knot/Sig` and `KBSig` agree, former by
+  former, in `KCon`'s order (terms after the variable former).
+- **d1 ✅** `Examples/Knot/RuleRead`: `⟪_⟫ᴷ` (an `Ex` to a Knot term at
+  depth `J + k`), `envK` (an `MArgs` to a `CONS` chain over `WKᵏ`), the law
+  `⟪⟫ᴷ-sub` and the typing `⊢⟪⟫ᴷ`: each one recursion on expressions, no
+  clause per former (15 s with its imports).
+
+**What d2 has to settle, read off `gen-judge.py`'s table:**
+- **Side conditions are not all codes.** `NoNatC` and `flat?` are Knot
+  predicate families (`Knot/Preds`, the core's codes): a side premise
+  reads as a σ-field of the family, supplied per SIDE (three entries), not
+  per rule. But `occTm vz c ≡ false` (⊢tr) has no Knot family: the
+  generator encodes it as STRENGTHENING, `c = wk c₀` (the metavariable at
+  the outer depth, used weakened). Either the Knot gains an occurs family,
+  or the Spec's `⊢tr` states the motive's parts as weakenings (`mvw⁰`) and
+  the side condition disappears. The second is the grounded statement
+  (strengthening, not a Boolean test) and is a Spec change: Spec first.
+- **Case rows vs Fords** (D496): `lam`, `pair`, the codes and the
+  constructors are CASE rows on the conclusion type's head; a uniform
+  `rowOf` would Ford them. Decided at d3 by the decoder's cost.
+- **The syntax link is generated too.** d3's decoder needs `quote (⟪e⟫ θ) ≡
+  ⟪e⟫ᴷ (quote ∘ θ)` once, which needs the Knot's quotation to be generic
+  (S5's switch: `Terms`, `Unquote`, `RenAgree`, `SubAgree`), not only its
+  rows. So stage D includes S5's switch.

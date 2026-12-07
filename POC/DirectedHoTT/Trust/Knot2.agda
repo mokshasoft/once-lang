@@ -36,3 +36,4 @@ import DirectedHoTT.Examples.Knot.JudgeConGen
 import DirectedHoTT.Examples.Knot.JudgeConv
 import DirectedHoTT.Examples.Knot.JudgeDecode
 import DirectedHoTT.Examples.Knot.JudgeDecodeBase
+import DirectedHoTT.Examples.Knot.JudgeDecodeHand

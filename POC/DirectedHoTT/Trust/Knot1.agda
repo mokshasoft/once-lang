@@ -27,6 +27,7 @@
 {-# OPTIONS --safe #-}
 module DirectedHoTT.Trust.Knot1 where
 
+import DirectedHoTT.Examples.Knot.ConTags
 import DirectedHoTT.Examples.Knot.Conv
 import DirectedHoTT.Examples.Knot.ConvAgree
 import DirectedHoTT.Examples.Knot.ConvCon
