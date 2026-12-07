@@ -28491,3 +28491,14 @@ O3 needs the other direction:
 - `uniq-bound`: distinct blocks all below the heap counter are at most as many as the counter, so the
   machine's fuel (`next-heap-ref`) suffices. This is the spike's `distinct-bound` on stdlib `Unique`.
 - Both are generic: no arm, no layout beyond the link at word 0. Checks in 10 s.
+
+**D662 (2026-12-07, unattended under keep-going): the segment's chain free on the VCode machine
+(`VSumLoop` §5).**
+- `lseg-lnk`: a list segment's links are a chain's (`Lnk` over the cells' serials, since a cell's link
+  word is its next's `blk`).
+- `freec-step`: the `vfreec` step with its state explicit.
+- `chain-run`: the chain free from the first cell to the last is the cells' frees one by one
+  (`freeAll`). The gate (both ends live bases of the size) comes from `ChainFreeOk.base-t`, and the
+  fuel from `uniq-bound`.
+- What the arm still has to give at its call: the cells are distinct, live, of size `wC`, and below
+  the heap counter. That is the image's ownership of the list, in O4's terms.

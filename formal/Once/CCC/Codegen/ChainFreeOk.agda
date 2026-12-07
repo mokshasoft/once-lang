@@ -51,10 +51,6 @@ private
   ≡ᵇ-miss (suc a) zero    ne = refl
   ≡ᵇ-miss (suc a) (suc b) ne = ≡ᵇ-miss a b (λ e → ne (cong suc e))
 
-  -- a block's base passes the free's gate when it is live and of the size
-  base-t : ∀ n b (al : AllocState {FS}) → block-size al b ≡ n → freed al b ≡ false → 0 < n → AE.baseOk n (blk b) al ≡ true
-  base-t (suc n) b al sz fr _ =
-    cong₂ (λ x y → true ∧ x ∧ true ∧ not y) (trans (cong (_≡ᵇ suc n) sz) (≡ᵇ-refl (suc n))) fr
 
   -- the step's cases, by the three tests
   step-last : ∀ n f v l g c mn s al → g ≡ true → c ≡ true → AE.chainStep n f v l g c mn s al ≡ AE.freeBlock v s al
@@ -63,6 +59,11 @@ private
   step-on : ∀ n f v l g c mn s al {nx} → g ≡ true → c ≡ false → mn ≡ just nx
           → AE.chainStep n f v l g c mn s al ≡ AE.chainFree n f nx l (proj₁ (AE.freeBlock v s al)) (proj₂ (AE.freeBlock v s al))
   step-on n f v l .true .false .(just _) s al refl refl refl = refl
+
+-- a block's base passes the free's gate when it is live and of the size
+base-t : ∀ n b (al : AllocState {FS}) → block-size al b ≡ n → freed al b ≡ false → 0 < n → AE.baseOk n (blk b) al ≡ true
+base-t (suc n) b al sz fr _ =
+  cong₂ (λ x y → true ∧ x ∧ true ∧ not y) (trans (cong (_≡ᵇ suc n) sz) (≡ᵇ-refl (suc n))) fr
 
 -- ★ the blocks freed one by one, first to last
 freeAll : List ℕ → LocState FS → AllocState {FS} → LocState FS × AllocState {FS}

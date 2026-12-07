@@ -25,11 +25,11 @@ import Data.Nat.Properties
 open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.List using (List; []; _∷_; length)
 import Data.List.Relation.Unary.All
-open import Data.List.Relation.Unary.All using ([]; _∷_)
+open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.Maybe using (Maybe; just; nothing; maybe′)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Empty using (⊥)
-open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong)
+open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; cong₂)
 open import Relation.Nullary using (¬_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
@@ -47,15 +47,19 @@ module Once.LinCore.VSumLoop
 
 open import Once.LinCore.Core fmt using (Sig)
 open import Once.LinCore.Keys fmt bw using (Univ; cty)
-open import Once.LinCore.Values fmt bw using (Id)
+open import Once.LinCore.Values fmt bw using (Id; serial)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
-open import Once.LinCore.VCode fmt using (VFun; VBlock; vblock; VCode; VIns; vld; vop; vmov; brt; jmp; _⨾_; module Step; module Machine)
+open import Once.LinCore.VCode fmt using (VFun; VBlock; vblock; VCode; VIns; vld; vop; vmov; vfreec; brt; jmp; _⨾_; module Step; module Machine)
 open import Once.LinCore.VLower fmt bw using (cellLink; module Lowering)
 import Once.LinCore.VNames
 import Once.LinCore.VLoad
 import Once.LinCore.EmitRSig
 
 open import Data.List.Membership.Propositional using (_∈_)
+open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
+import Once.CCC.Codegen.ChainFreeOk
+import Once.CCC.Codegen.AllocExpandChain
+import Once.CCC.Codegen.AllocExpandRen
 
 ------------------------------------------------------------------------
 -- names apart: VLower's names are `wE + k` (the environment's words first)
@@ -67,7 +71,7 @@ nm-ne w ne eq = ne (Data.Nat.Properties.+-cancelˡ-≡ w _ _ eq)
 module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS)
          (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (P : List (VFun ℕ)) where
   open Rel {FS} U wordOf using (W; cellLoc; cellPtr)
-  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; Mem; mem; module Mem; run; set; sets; gets; stepI; opRun)
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; Mem; mem; module Mem; run; set; sets; gets; stepI; opRun; withI; withO)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; stepsS; blockAt; jumpS)
   open Once.LinCore.VNames.N fmt ans bw {FS} ldConst using (set-miss; set-hit)
   open Once.LinCore.VLoad fmt ans bw using (module L)
@@ -361,3 +365,52 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
                 (set-hit (set (set e₄ a₁ a′) cl₁ (cellPtr i′)) f₁ f)
                 (lseg-stable (Kept.k-heap K₄) (h′ ∷ hs′) (i′ ∷ is′) (refl , rest′))
                 (Kept.k-hlt K₄) (trans (Kept.k-al K₄) al)
+
+  ----------------------------------------------------------------------
+  -- 5. ★ THE CHAIN FREE OF THE SEGMENT (`vfreec`, D633): its blocks freed
+  -- one by one (`ChainFreeOk.walk-ok`), a cell's link its next's base
+  ----------------------------------------------------------------------
+
+  open Once.CCC.Codegen.ChainFreeOk {FS} using (freeAll; walk-ok; uniq-bound; base-t)
+  open Once.CCC.Codegen.AllocExpandChain {FS} using (Lnk; lnk-last)
+  open Once.CCC.Codegen.AllocExpandRen {FS} using (blk)
+
+  serials : List Id → List ℕ
+  serials []       = []
+  serials (i ∷ is) = serial i ∷ serials is
+
+  lastI : Id → List Id → Id
+  lastI i []       = i
+  lastI i (j ∷ js) = lastI j js
+
+  -- the segment's links are the chain's
+  lseg-lnk : ∀ {rd} i h hs is → LSeg rd (cellPtr i) (h ∷ hs) (i ∷ is) → Lnk rd (serial i) (serials is) (serial (lastI i is))
+  lseg-lnk i h []         []         (_ , _ , _ , _ , _)               = refl
+  lseg-lnk i h (h′ ∷ hs)  (i′ ∷ is)  (_ , _ , n , hn , (refl , rest)) = hn , lseg-lnk i′ h′ hs is (refl , rest)
+
+  -- ★ the chain free's step
+  freec-step : ∀ frm bl c st f l k (e : Env) m {x y} → e f ≡ just x → e l ≡ just y → LocState.halted (Mem.loc m) ≡ false
+             → stepS P (vstate frm bl (vfreec f l k ⨾ c) e m st) ≡ vstate frm bl c e (run (instr-free-chain k) (withI y (withO x m))) st
+  freec-step frm bl c st f l k e m {x} {y} ef el h =
+    trans (step-run refl h)
+      (cong (λ q → vstate frm bl c (proj₁ q) (proj₂ q) st)
+        (trans (cong (maybe′ (λ x′ → maybe′ (λ y′ → e , run (instr-free-chain k) (withI y′ (withO x′ m))) (e , _) (e l)) (e , _)) ef)
+               (cong (maybe′ (λ y′ → e , run (instr-free-chain k) (withI y′ (withO x m))) (e , _)) el)))
+
+  -- ★ the chain free run on the machine: the segment's blocks freed, no fault
+  chain-run : ∀ k (m : Mem) b bs t → Lnk (LocState.heapMem (Mem.loc m)) b bs t
+            → All (λ x → (AllocState.block-size (Mem.alloc m) x ≡ k) × (AllocState.freed (Mem.alloc m) x ≡ false)) (b ∷ bs) → 0 Data.Nat.< k
+            → Unique (b ∷ bs) → All (λ x → x Data.Nat.< AllocState.next-heap-ref (Mem.alloc m)) (b ∷ bs)
+            → run (instr-free-chain k) (withI (blk t) (withO (blk b) m))
+              ≡ mem (proj₁ (freeAll (b ∷ bs) (Mem.loc (withI (blk t) (withO (blk b) m))) (Mem.alloc m)))
+                    (proj₂ (freeAll (b ∷ bs) (Mem.loc (withI (blk t) (withO (blk b) m))) (Mem.alloc m)))
+  chain-run k (mem s al) b bs t lk lv pos u lt =
+    trans (cong (λ g → if g then mem (proj₁ C) (proj₂ C) else _) gate)
+          (cong (λ r → mem (proj₁ r) (proj₂ r)) (walk-ok k (AllocState.next-heap-ref al) b bs t s′ al lk lv pos u (uniq-bound _ (b ∷ bs) u lt)))
+    where
+      s′ = Mem.loc (withI (blk t) (withO (blk b) (mem s al)))
+      C = AbstractExec.chainFree {FS} k (AllocState.next-heap-ref al) (blk b) (blk t) s′ al
+      lvt = Data.List.Relation.Unary.All.lookup lv (lnk-last (LocState.heapMem s) b bs t lk)
+      gate : FlatMachine.gate-ok {FS} (instr-free-chain k) s′ al ≡ true
+      gate = cong₂ Data.Bool._∧_ (base-t k b al (proj₁ (Data.List.Relation.Unary.All.head lv)) (proj₂ (Data.List.Relation.Unary.All.head lv)) pos)
+                                 (base-t k t al (proj₁ lvt) (proj₂ lvt) pos)
