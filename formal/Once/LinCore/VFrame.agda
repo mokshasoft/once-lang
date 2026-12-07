@@ -15,16 +15,16 @@ open import Data.Nat using (ℕ; _≤_; _<_)
 open import Data.List using (List; []; _∷_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.Maybe using (Maybe)
-open import Data.Unit using (tt)
+open import Data.Unit using (⊤; tt)
 open import Data.Product using (_×_; _,_)
 open import Relation.Nullary using (¬_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
 open import Data.Nat.Properties using (≤-trans; ≤-reflexive; m≤m+n; m≤n+m)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
-open import Once.LinCore.Flat using (Base; ⟦_⟧b)
+open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
-open import Once.CCC.Machine.SMCore using (StoredValue; AllocState; module AllocState)
+open import Once.CCC.Machine.SMCore using (StoredValue; AllocState; module AllocState; AbstractInstr)
 open import Once.Memory.HeapAddress using (HeapLocation)
 open import Once.CCC.Codegen.AllocExpandRen using (ref-of)
 
@@ -39,6 +39,9 @@ open import Once.LinCore.Keys fmt bw using (Univ)
 open import Once.LinCore.Events fmt ans bw using (cnt; δ; δ-same)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VWords fmt ans bw using (module VRelW)
+import Once.LinCore.VNames
+open import Once.LinCore.Code fmt bw using (Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; Cfg; module Cfg; _∥_)
+open import Once.LinCore.VLower fmt bw using (Nm; Nms; _∥ₙ_)
 
 module F {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) where
   open Rel {FS} U wordOf using (W; At)
@@ -96,3 +99,41 @@ module F {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → S
     vv-frame {v = mnu i p} of (vnu k₁ k₂ k₃ k₄ q at lb) =
       vnu k₁ k₂ k₃ k₄ (vv-frame (λ j h → of j (under i j (cnt p j) h)) q) (at-frame i 0 _ (of i (self i (cnt p i))) at)
           (live-frame i _ (of i (self i (cnt p i))) lb)
+
+------------------------------------------------------------------------
+-- ★ the frame over names: an environment's, a stack's, a configuration's
+-- values, each off the freed blocks, keep their names' words
+------------------------------------------------------------------------
+
+module N {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS)
+         (ldConst : ∀ {b} → Lit b → AbstractInstr) where
+  open F {FS} U wordOf
+  open Rel {FS} U wordOf using (W)
+  open Once.LinCore.VNames.V fmt ans bw {FS} U wordOf ldConst using (ValN; EnvN; StkN; CfgN)
+
+  -- every value of the slots, of the stack, off `L`
+  OffE : (Id → ℕ) → List ℕ → ∀ {Es} → Slots Es → Set
+  OffE θ L []ᵉ          = ⊤
+  OffE θ L (vw v es)    = Off θ v L × OffE θ L es
+  OffE θ L (ln v x es)  = Off θ (mpair v x) L × OffE θ L es
+
+  OffS : (Id → ℕ) → List ℕ → ∀ {S} → Stk S → Set
+  OffS θ L []ˢ        = ⊤
+  OffS θ L (v ∷ˢ os)  = Off θ v L × OffS θ L os
+
+  module _ {θ : Id → ℕ} {H H′ : HeapLocation → Maybe W} {al al′ : AllocState {FS}} {L : List ℕ} (fm : Frm H H′ al al′ L) where
+    valN-frame : ∀ {e A} {v : MV A} ns → Off θ v L → ValN (θ , H , al) e ns v → ValN (θ , H′ , al′) e ns v
+    valN-frame ns of (ws , g , p) = ws , g , vv-frame fm of p
+
+    envN-frame : ∀ {e Es} (ns : All (λ _ → Nm) Es) (es : Slots Es) → OffE θ L es → EnvN (θ , H , al) e ns es → EnvN (θ , H′ , al′) e ns es
+    envN-frame []       []ᵉ          _        _       = tt
+    envN-frame (n ∷ ns) (vw v es)    (o , os) (p , q) = valN-frame n o p , envN-frame ns es os q
+    envN-frame (n ∷ ns) (ln v x es)  (o , os) (p , q) = valN-frame n o p , envN-frame ns es os q
+
+    stkN-frame : ∀ {e S} (ns : All (λ _ → Nm) S) (os : Stk S) → OffS θ L os → StkN (θ , H , al) e ns os → StkN (θ , H′ , al′) e ns os
+    stkN-frame []       []ˢ        _        _       = tt
+    stkN-frame (n ∷ ns) (v ∷ˢ os)  (o , ob) (p , q) = valN-frame n o p , stkN-frame ns os ob q
+
+    cfgN-frame : ∀ {e sh} (nm : Nms sh) (m : Cfg sh) → OffE θ L (Cfg.envs m) × OffS θ L (Cfg.opds m)
+               → CfgN (θ , H , al) e nm m → CfgN (θ , H′ , al′) e nm m
+    cfgN-frame (en ∥ₙ on) (es ∥ os) (oe , os′) (p , q) = envN-frame en es oe p , stkN-frame on os os′ q
