@@ -37,6 +37,8 @@ open import Once.LinCore.Values fmt bw
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VCode fmt using (VFun)
 open import Once.LinCore.VWords fmt ans bw using (module VRelW; ordW)
+open import Once.LinCore.VLower fmt bw using (lay-null; cellW)
+open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Once.LinCore.VSumLoop fmt ans bw using (module L)
 
 -- the core's list type (D621: `lay-null`)
@@ -60,12 +62,19 @@ module S {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
   heads (mmu i (minr (mpair (mbase h) t))) = wordOf h ∷ heads t
 
   -- ★ a list's words: one word, heading the segment of its heads through its cons cells (placed: D672)
-  vv-lseg : ∀ {θ rd b} {v : MV (IL b)} {ws} → VV (θ , rd) v ws
+  vv-lseg : ∀ {θ rd al b} {v : MV (IL b)} {ws} → VV (θ , rd , al) v ws
           → Σ W λ x → ws ≡ x ∷ [] × LSeg rd x (heads v) (Data.List.map (place θ) (ids v))
-  vv-lseg (vmuC () _ _)
+  vv-lseg (vmuC () _ _ _)
   vv-lseg vnil = _ , refl , refl
-  vv-lseg {θ} {rd} (vcons {i = i} (vpair (vbase {x = h}) pt) at) = go (vv-lseg pt) at
+  vv-lseg {θ} {rd} (vcons {i = i} (vpair (vbase {x = h}) pt) at _) = go (vv-lseg pt) at
     where
       go : ∀ {wt} → Σ W (λ x → wt ≡ x ∷ [] × LSeg rd x (heads _) (Data.List.map (place θ) (ids _))) → At rd (place θ i) 0 (ordW (wordOf h ∷ wt))
          → Σ W λ x → cellPtr (place θ i) ∷ [] ≡ x ∷ [] × LSeg rd x (wordOf h ∷ heads _) (place θ i ∷ Data.List.map (place θ) (ids _))
       go (x′ , refl , ls) (rl , rh , _) = cellPtr (place θ i) , refl , refl , rh , x′ , rl , ls
+
+  -- ★ D690: a list's cons cells are live blocks of the cons width (the null nil has none)
+  vv-live : ∀ {θ rd al b} {v : MV (IL b)} {ws} → VV (θ , rd , al) v ws
+          → All (λ i → LiveB al (θ i) (cellW lay-null (wsz (LF∙ (Kone ⊕f (Kb b ⊗f Idf)) (IL b))))) (ids v)
+  vv-live (vmuC () _ _ _)
+  vv-live vnil = []
+  vv-live (vcons (vpair vbase pt) _ lb) = lb ∷ vv-live pt

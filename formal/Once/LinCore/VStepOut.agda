@@ -20,7 +20,7 @@ open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.Unit using (tt)
 open import Once.Spec.Numerics using (TargetNum)
@@ -57,7 +57,7 @@ module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open At U ncty using (VLow; vlow; module VLow; Next; module Next; nextAt; codeOf)
   open Lowering U ncty using (seqI)
   open Rel {FS} U wordOf using (W; At; cellPtr)
-  open VRelW {FS} U wordOf using (VV; vmuC; vnil; vcons; vv-len; place)
+  open VRelW {FS} U wordOf using (VV; vmuC; vnil; vcons; vv-len; place; θR; hpR)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; gets; sets; Mem; module Mem)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepsS)
   open Once.LinCore.VNames.N fmt ans bw {FS} ldConst using (Below; gets-∷; freshV-ge; freshV-end; freshV-below; freshV-len; gets-sets-fresh)
@@ -69,10 +69,10 @@ module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   -- a tagged `μ` cell's words (`lay-cell`): its pointer at the names, its layer's at the cell
   mu-words : ∀ {rd e F₁} {i} {v : MV (LF∙ F₁ (μt F₁))} ns → muLay F₁ ≡ lay-cell → ValN rd e ns (mmu i v)
-           → Σ (List W) λ wv → gets e ns ≡ just (cellPtr (place (proj₁ rd) i) ∷ []) × VV rd v wv × At (proj₂ rd) (place (proj₁ rd) i) 0 wv
-  mu-words ns _  (_ , g , vmuC _ pv at) = _ , g , pv , at
+           → Σ (List W) λ wv → gets e ns ≡ just (cellPtr (place (θR rd) i) ∷ []) × VV rd v wv × At (hpR rd) (place (θR rd) i) 0 wv
+  mu-words ns _  (_ , g , vmuC _ pv at _) = _ , g , pv , at
   mu-words ns () (_ , g , vnil)
-  mu-words ns () (_ , g , vcons _ _)
+  mu-words ns () (_ , g , vcons _ _ _)
 
   -- a one-word value's name
   one-name : ∀ {e c x} ns → gets e ns ≡ just (x ∷ []) → Below c ns → e (hd ns) ≡ just x × hd ns < c
@@ -120,7 +120,7 @@ module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       Rn  = ldN-run (VState.frame σ) (VState.blocks σ) (codeOf F (Next.L′ Nx)) (VState.stack σ) (hd nn) (place θ i) 0 dn wv e (VState.vmem σ)
                     (proj₁ on) nd (proj₂ (proj₂ (proj₂ mw))) len ru
       m′  = proj₁ Rn
-      hq  = proj₁ (proj₂ (proj₂ Rn))
+      hq  = cong₂ _,_ (proj₁ (proj₂ (proj₂ Rn))) (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ Rn)))))
       e′  = sets e dn wv
       σ′  = vstate (VState.frame σ) (VState.blocks σ) (codeOf F (Next.L′ Nx)) e′ m′ (VState.stack σ)
       EQ′ : stepsS P (length dn) σ ≡ σ′
@@ -171,7 +171,7 @@ module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       Rn  = ldN-run (VState.frame σ) (VState.blocks σ) (codeOf F (Next.L′ Nx)) (VState.stack σ) (hd nn) (place θ i) 0 dn wv e (VState.vmem σ)
                     (proj₁ on) nd (proj₂ (proj₂ (proj₂ mw))) len ru
       m′  = proj₁ Rn
-      hq  = proj₁ (proj₂ (proj₂ Rn))
+      hq  = cong₂ _,_ (proj₁ (proj₂ (proj₂ Rn))) (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ Rn)))))
       e′  = sets e dn wv
       σ′  = vstate (VState.frame σ) (VState.blocks σ) (codeOf F (Next.L′ Nx)) e′ m′ (VState.stack σ)
       EQ′ : stepsS P (length dn) σ ≡ σ′

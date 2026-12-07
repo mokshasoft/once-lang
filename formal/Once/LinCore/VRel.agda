@@ -180,7 +180,7 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   heapOf σ = LocState.heapMem (Mem.loc (VState.vmem σ))
 
   rdOf : (Id → ℕ) → VState → Rd
-  rdOf θ σ = θ , heapOf σ
+  rdOf θ σ = θ , heapOf σ , Mem.alloc (VState.vmem σ)
 
   -- the machine at a point: its code, its function's blocks and frame, the point's names holding the configuration
   HereV : ∀ {sh U′} {c : Codeᴵ sh U′} → (Id → ℕ) → VPnt c → Cfg sh → VState → Set

@@ -28897,3 +28897,23 @@ own SigOps.**
   outside the list's cells.
 - Why: O4 framing. The caller's other cells must stay live after the call (the allocation invariant,
   next).
+
+**D690 (2026-12-07, unattended under keep-going): O4. A value's words relation states that its cells are live blocks.**
+- `VWords.Rd` is now the placement, the heap and the machine's `AllocState`.
+  - Projections: `θR`, `hpR`, `alR`.
+  - `VRel.rdOf θ σ` adds `Mem.alloc`.
+- Each cell constructor of `VV` gains `LiveB (alR R) (θR R i) width`: the block is not freed, has that
+  size, and is below `next-heap-ref`.
+  - `vmuC`: width `cellW lay-cell (wsz layer)`.
+  - `vcons`: width `cellW lay-null (wsz layer)`.
+  - `vfn`: width `hdr + wsz X`.
+  - `vnu`: width `hdr + wsz (Coalg F S ⊗t S)`.
+  - The null nil has no cell and states nothing.
+- Why VV and not a separate invariant over configurations:
+  - `PwAt` cannot tell a null nil from a cons, and VV already does.
+  - A step that only moves words keeps the same `Rd`, so `VShuffle`/`VPrimRen` are unchanged.
+  - `VStepOut` keeps the allocator through `ldN-run`'s `Mem.alloc m′ ≡ Mem.alloc m`.
+- New lemma `VSumSeg.vv-live`: a list's cons cells are live blocks of the cons width. This is what
+  `VSumLoop.Cells`' `c-live`/`c-below` need.
+- Still to come for `Cells`: `c-uniq`, from θ injective on live ids together with the image's `i-le1`.
+- Nothing in `Certified` imports `VWords`, so the slot path is unaffected.
