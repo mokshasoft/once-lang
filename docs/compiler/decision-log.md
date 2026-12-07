@@ -28996,3 +28996,7 @@ own SigOps.**
 - `sets e (ds ++ d ∷ []) (ws ++ w ∷ []) d ≡ just w` when `length ds ≡ length ws`.
 - Purpose: the sum arm's parameter binding (`enterM` sets the parameter names in order) puts the list
   word at the last parameter, `wE`.
+
+**D699 (2026-12-07, unattended under keep-going): `VFind.find-prog` — lookup in the whole program.**
+- `findFn (mainV ∷ vprog) (e-fn (nameOf (idx p))) ≡ just (blockFun (idx p) κ (lookupA blocks-all p))`.
+- `mainV` is named `nameOf (length (allK U))`, and `idx p < length (allK U)`, so the lookup passes over it.

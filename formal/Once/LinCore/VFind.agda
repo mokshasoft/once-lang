@@ -136,3 +136,17 @@ module FB {Γ} (ds : Defs Γ) (f : LTm Γ One One) {FS : FrameSemantics}
             → blockFun j (kfold ds′ F alg) e
               ≡ sumFoldFun j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) r
   block-sum j ds′ F alg e q = cong (sumFoldOr ds′ j F alg e) q
+
+  private
+    idx< : ∀ {A : Set} {x : A} {xs} (p : x ∈ xs) → idx p < Data.List.length xs
+    idx< (here _)  = Data.Nat.s≤s Data.Nat.z≤n
+    idx< (there p) = Data.Nat.s≤s (idx< p)
+
+  -- ★★ D699: in the whole program (`mainV ∷ vprog`), a block's name finds its function: `mainV`'s name
+  -- (`nameOf (length (allK U))`) is past every block's
+  find-prog : ∀ {σ} {κ : Key σ} (p : (σ , κ) ∈ allK U)
+            → findFn (mainV ∷ vprog) (e-fn (nameOf (idx p))) ≡ just (blockFun (idx p) κ (lookupA blocks-all p))
+  find-prog p =
+    trans (if-false _ _ (dec-false (VFun.name mainV ≟ᴱ e-fn (nameOf (idx p)))
+                           (λ q → <-irrefl (sym (nameOf-inj (e-fn-inj q))) (idx< p))))
+          (find-block (allK U) blocks-all 0 p)
