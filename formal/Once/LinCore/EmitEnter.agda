@@ -264,7 +264,7 @@ import Data.Bool.ListAction
 open import Once.LinCore.VAlloc fmt using (memN; minusN; unionN; module Walk; defI; useI; copyOf)
 open import Once.LinCore.VCheck fmt using (apart; module Defd)
 open import Once.LinCore.EmitNames fmt using (module OnWalk; mem-unionˡ; mem-unionʳ; ∧-r; refl-ᵇ; ∨-l)
-open import Once.LinCore.EmitJoint fmt {FS} using (module Joint; module Plain; Keeps; kp-load; kp-store; keeps-of)
+open import Once.LinCore.EmitJoint fmt {FS} using (module Joint; Keeps; kp-load; kp-store; keeps-of)
 open import Once.LinCore.EmitFlat {FS} using (At; At-++ˡ; At-++ʳ; At-∷; Straight; st-load; st-store; st-sigop)
 open import Once.LinCore.EmitBuf fmt {FS} using (module BufStep)
 open import Once.LinCore.EmitOp fmt {FS} using (module OpStep)
@@ -287,7 +287,6 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
                  (bufit : ∀ j′ → j′ < suc B → (j′ <ᵇ FR) ≡ true) (fbfr : fb ≡ FR)
                  (fnc : VFun ℕ) (fnbuf : Once.LinCore.VEmit.Emit.bufOf fmt ldConst k ro fnc ≤ B)
                  (blk : ∀ l {b} → Machine.blockAt {FS} {ℕ} Data.Nat._≟_ ldConst fr (VFun.blocks fnc) l ≡ just b
-                      → Plain.plainC ldConst k ro (VBlock.body b) ≡ true
                       → Once.LinCore.EmitJump.JumpBlock.BlockAt fmt {FS} ldConst k ro B owner fb col us LI Pm ps nb image l b)
                  (tgts : Once.LinCore.VCheckSound.targetsF fmt fnc ≡ true)
                  (labU : ∀ j → Once.LinCore.LabelCount.cnt {FS} (Once.LinCore.VEmit.labOf fmt owner j) image ≤ 1)
@@ -309,7 +308,6 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
   open ToBufFrames ldConst k ro B owner fb col us using (toBuf-free; toBuf-freeB)
   open Once.LinCore.VEmit.Emit fmt ldConst k ro using (module InFun)
   open InFun owner B fb col us using (callArea; fromBuf; codeC; toBuf; get; lab)
-  open Plain ldConst k ro using (plainC; plain-tl)
   open Calls ldConst fr VP k ro image using (FunP; module FunP; SavedAt; Chain; above; Frames; chain-keep; RetOK)
   open Walk LI Pm using (walk)
   open OnWalk LI Pm col using (defs-sep)
@@ -357,11 +355,10 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
       fnF   : FunP.fn P ≡ F
       code  : At image j (instr-ctrl (c-entry o (FunP.FR P)) ∷ mov-to-output ∷ store-at-slot (FunP.B P)
                           ∷ CE.paramsIn P 0 (VFun.params F) ++ proj₁ (CE.codeC P (FunP.ps P) 0 labE (VFun.entry F)))
-      -- (D627) the entry falls into block 0; (D647) its code plain
+      -- (D627) the entry falls into block 0
       fallE : 0 < FunP.nb P → fetch image (suc j + length (mov-to-output ∷ store-at-slot (FunP.B P)
                           ∷ CE.paramsIn P 0 (VFun.params F) ++ proj₁ (CE.codeC P (FunP.ps P) 0 labE (VFun.entry F))))
                           ≡ just (instr-ctrl (c-label (CE.lab P 0)))
-      plainE : plainC (VFun.entry F) ≡ true
       arity : length (VFun.params F) ≡ length ws
       pdist : ∀ d d′ → memN d (VFun.params F) ≡ true → memN d′ (VFun.params F) ≡ true → d′ ≢ d → FunP.col P d′ ≢ FunP.col P d
       apE   : apart (FunP.col P) (proj₂ (CW.walk P (VFun.entry F))) ≡ true
@@ -523,8 +520,7 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
                                 (trans (cong (suc j +_) (Data.List.Properties.length-++ tE))
                                        (trans (sym (Data.Nat.Properties.+-assoc (suc j) (length tE) (length codeE)))
                                               (cong (_+ length codeE) (trans (sym (CJ.Flat.e-pc {P′} FE hP)) (cong fpc eqP)))))
-                                (Callee.fallE Ce lt)
-        ; plain  = Callee.plainE Ce }
+                                (Callee.fallE Ce lt) }
       run′ : CJ.Run P′ (vstate (fr F) (VFun.blocks F) (VFun.entry F) (sets ∅ prs ws) (enterM (fr F) m) stk) fsP
       run′ = subst (λ z → CJ.Run P′ (vstate (fr F) (VFun.blocks F) (VFun.entry F) (sets ∅ prs ws) (enterM (fr F) m) stk) z) (sym eqP)
                (subst (λ b → CJ.Run P′ (vstate b (VFun.blocks F) (VFun.entry F) (sets ∅ prs ws) (enterM b m) stk) fsP′) (sym (Callee.frF Ce)) run″)
@@ -695,7 +691,6 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
                                   (trans (Data.Nat.Properties.+-suc (fpc fs₀ + length (callArea as)) (length (fromBuf 0 rs ++ R₀′)))
                                     (cong (λ p → suc p + length (fromBuf 0 rs ++ R₀′)) (sym pB)))))
                               (fall₁ lt)
-        ; plain = plain-tl i c (Run.plain Rn)
         ; at = subst (λ p → At image (suc p) (fromBuf 0 rs ++ R₀′)) (sym pB)
                      (At-∷ image (fpc fs₀ + length (callArea as)) callI _ (At-++ʳ image (fpc fs₀) (callArea as) _ at₁))
         ; cross = xc ; names = nmS

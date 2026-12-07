@@ -282,10 +282,10 @@ module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
 
   -- ★ a straight step of the forms (`SynI` but `vnz`, which ends at its own `vnzF`): its joint, the frames kept
   step-syn : LitC → ∀ {i c frm bl e m st fs} (L : Live (vstate frm bl (i ⨾ c) e m st) fs) → CF.SynI (Live.P L) i
-           → (∀ d s → ¬ i ≡ vnz d s)
+           → (∀ d s → ¬ i ≡ vnz d s) → CJ.seqI (Live.P L) i c ≡ true
            → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (CE.insC (Live.P L) i) fs)) λ ch
              → chain-ctrls ch ≡ 0 × Rel (stepS VP (vstate frm bl (i ⨾ c) e m st)) (runS (CE.insC (Live.P L) i) fs)
-  step-syn lc {i} {c} {frm} {bl} {e} {m} {st} {fs} L sy nnz =
+  step-syn lc {i} {c} {frm} {bl} {e} {m} {st} {fs} L sy nnz sq =
     proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J)) , lift L (proj₂ (proj₂ (proj₂ J))) frames′ (proj₁ G) (stays L (syn-stays {P} sy))
     where
       P = Live.P L
@@ -300,18 +300,18 @@ module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
          → LocState.halted (Mem.loc (VState.vmem σ₀)) ≡ false → VState.stack (stepS VP σ₀) ≡ VState.stack X
       se q h = cong VState.stack (CJ.step-eq P q h)
       -- the step and its joint, by the form
-      go : ∀ {i′} → CF.SynI P i′ → (∀ d s → ¬ i′ ≡ vnz d s) → (Rn : CJ.Run P (vstate frm bl (i′ ⨾ c) e m st) fs)
+      go : ∀ {i′} → CF.SynI P i′ → (∀ d s → ¬ i′ ≡ vnz d s) → CJ.seqI P i′ c ≡ true → (Rn : CJ.Run P (vstate frm bl (i′ ⨾ c) e m st) fs)
          → VState.frame (stepS VP (vstate frm bl (i′ ⨾ c) e m st)) ≡ frm × VState.stack (stepS VP (vstate frm bl (i′ ⨾ c) e m st)) ≡ st × Out i′
-      go (CF.s-mov d s) _ Rn    = fe refl (CJ.vm-runs P Rn) , se refl (CJ.vm-runs P Rn) , CJ.joint-vmov P d s c frm bl e m st fs (proj₂ (def-use P (vmov d s) Rn s (here s []))) Rn
-      go (CF.s-ld d p j) _ Rn   = fe refl (CJ.vm-runs P Rn) , se refl (CJ.vm-runs P Rn) , CJ.joint-vld P d p j c frm bl e m st fs (proj₂ (def-use P (vld d p j) Rn p (here p []))) Rn
-      go (CF.s-addr d p j) _ Rn = fe refl (CJ.vm-runs P Rn) , se refl (CJ.vm-runs P Rn) , CJ.joint-vaddr P d p j c frm bl e m st fs (proj₂ (def-use P (vaddr d p j) Rn p (here p []))) Rn
-      go (CF.s-alloc d j) _ Rn  = fe refl (CJ.vm-runs P Rn) , se refl (CJ.vm-runs P Rn) , CJ.joint-valloc P d j c frm bl e m st fs Rn
-      go (CF.s-free p j) _ Rn   = fe refl (CJ.vm-runs P Rn) , se refl (CJ.vm-runs P Rn) , CJ.joint-vfree P p j c frm bl e m st fs (proj₂ (def-use P (vfree p j) Rn p (here p []))) Rn
-      go (CF.s-lit d v) _ Rn    = fe refl (CJ.vm-runs P Rn) , se refl (CJ.vm-runs P Rn) , CJ.joint-vlit P v (proj₂ (proj₂ (proj₂ (lc v)))) d c frm bl e m st fs Rn
-      go (CF.s-tag d t′) _ Rn   = fe refl (CJ.vm-runs P Rn) , se refl (CJ.vm-runs P Rn) , CJ.joint-vtag P d t′ c frm bl e m st fs Rn
-      go (CF.s-code d ℓ) _ Rn   = fe refl (CJ.vm-runs P Rn) , se refl (CJ.vm-runs P Rn) , CJ.joint-vcode P d ℓ c frm bl e m st fs Rn
-      go (CF.s-nz d s) n Rn     = ⊥-elim (n d s refl)
-      G = go sy nnz (Live.run L)
+      go (CF.s-mov d s) _ q Rn    = fe refl (CJ.vm-runs P Rn) , se refl (CJ.vm-runs P Rn) , CJ.joint-vmov P d s c frm bl e m st fs (proj₂ (def-use P (vmov d s) Rn s (here s []))) Rn
+      go (CF.s-ld d p j) _ q Rn   = fe refl (CJ.vm-runs P Rn) , se refl (CJ.vm-runs P Rn) , CJ.joint-vld P d p j c frm bl e m st fs (proj₂ (def-use P (vld d p j) Rn p (here p []))) Rn q
+      go (CF.s-addr d p j) _ q Rn = fe refl (CJ.vm-runs P Rn) , se refl (CJ.vm-runs P Rn) , CJ.joint-vaddr P d p j c frm bl e m st fs (proj₂ (def-use P (vaddr d p j) Rn p (here p []))) Rn
+      go (CF.s-alloc d j) _ q Rn  = fe refl (CJ.vm-runs P Rn) , se refl (CJ.vm-runs P Rn) , CJ.joint-valloc P d j c frm bl e m st fs Rn
+      go (CF.s-free p j) _ q Rn   = fe refl (CJ.vm-runs P Rn) , se refl (CJ.vm-runs P Rn) , CJ.joint-vfree P p j c frm bl e m st fs (proj₂ (def-use P (vfree p j) Rn p (here p []))) Rn
+      go (CF.s-lit d v) _ q Rn    = fe refl (CJ.vm-runs P Rn) , se refl (CJ.vm-runs P Rn) , CJ.joint-vlit P v (proj₂ (proj₂ (proj₂ (lc v)))) d c frm bl e m st fs Rn
+      go (CF.s-tag d t′) _ q Rn   = fe refl (CJ.vm-runs P Rn) , se refl (CJ.vm-runs P Rn) , CJ.joint-vtag P d t′ c frm bl e m st fs Rn
+      go (CF.s-code d ℓ) _ q Rn   = fe refl (CJ.vm-runs P Rn) , se refl (CJ.vm-runs P Rn) , CJ.joint-vcode P d ℓ c frm bl e m st fs Rn
+      go (CF.s-nz d s) n q Rn     = ⊥-elim (n d s refl)
+      G = go sy nnz sq (Live.run L)
       J = proj₂ (proj₂ G)
       t = CE.insC P i
       K : All Keeps t

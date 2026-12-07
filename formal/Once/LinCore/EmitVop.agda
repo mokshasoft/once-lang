@@ -50,7 +50,7 @@ open import Once.LinCore.EmitOp fmt {FS} using (module OpStep; module Kinds)
 open import Once.LinCore.EmitBuf fmt {FS} using (module BufStep)
 open import Once.LinCore.EmitNames fmt using (module Def; module OnWalk; mem-unionˡ)
 open import Once.LinCore.VAlloc fmt using (memN; minusN; module Walk)
-open import Once.LinCore.EmitJoint fmt {FS} using (module Joint; module Plain)
+open import Once.LinCore.EmitJoint fmt {FS} using (module Joint)
 open import Once.LinCore.EmitFlat {FS} using (Straight; st-load; st-store; st-sigop)
 open import Once.LinCore.EmitJoint fmt {FS} using (Keeps; keeps-of; kp-load; kp-store)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
@@ -348,7 +348,7 @@ module JointVop (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
             → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (insC (vop s as rs)) fs)) λ ch
               → chain-ctrls ch ≡ 0 × Ends (stepS VP (vstate frm bl (vop s as rs ⨾ c) e m st)) (runS (insC (vop s as rs)) fs)
   joint-vop s as rs c frm bl e m st fs {ws} rg g Rn le aok nok ex =
-    steps-core (vop s as rs) rs {λ _ → ⊤} c frm bl e m st fs (runS (insC (vop s as rs)) fs) Rn
+    steps-core (vop s as rs) rs {λ _ → ⊤} c frm bl e m st fs (runS (insC (vop s as rs)) fs) Rn refl
       (λ a → straight-flat (insC (vop s as rs)) fs (λ _ → a) (vop-all LS s as rs rg) (vop-all LK s as rs rg))
       facts ((λ n o nd _ d md → proj₁ D n o nd d md) , proj₁ (proj₂ D) , proj₂ (proj₂ D)) (step-eq refl (vm-runs Rn))
     where

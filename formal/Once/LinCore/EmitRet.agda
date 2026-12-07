@@ -545,8 +545,7 @@ module JointRet (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
                                 (trans (cong (rpc +_) (Data.List.Properties.length-++ t₄))
                                        (trans (sym (Data.Nat.Properties.+-assoc rpc (length t₄) _))
                                               (cong (_+ length (proj₁ (CE.codeC P (FunP.ps P) (SavedAt.nx S) (SavedAt.lab S) c))) (sym (CJ.Flat.e-pc {P} F₄ h₄)))))
-                                (SavedAt.fall S lt)
-        ; plain  = SavedAt.plain S }
+                                (SavedAt.fall S lt) }
       -- ★ the frames above the caller, kept: its slot `B` and every frame further
       Kc = keeps-cur (CO.fromBuf-all P LKP 0 rs)
       eb : LocState.stackMem (floc fs₄) f BP ≡ LocState.stackMem (floc fs) f BP

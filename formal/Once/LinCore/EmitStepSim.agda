@@ -110,21 +110,20 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   {-# CATCHALL #-}
   HypI P i                  c e m fs = ⊤
 
-  -- (D647) a block whose code the generic step covers
-  plainB? : VBlock ℕ → Bool
-  plainB? b = Once.LinCore.EmitJoint.Plain.plainC fmt {FS} ldConst k ro (VBlock.body b)
-
-  -- ★ (D649) an arm's segment: from a state entering a block that is not plain, to a related state
+  -- ★ (D649) a segment: from a state to a related state
   ArmSeg : VState → FlatState → Set
   ArmSeg σ fs = Seg {FS} ldConst fr VP image Rel σ fs
 
+  -- ★ (D652) a load the emission fuses into the register SigOp after it: the pair's segment
+  FuseI : FunP → VIns ℕ → VCode ℕ → VState → FlatState → Set
+  FuseI P (vld h p j) c σ fs = CJ.fusedAt P h p j c ≡ true → ArmSeg σ fs
+  {-# CATCHALL #-}
+  FuseI P i           c σ fs = ⊤
+
   Hyp : ∀ {σ fs} → Live σ fs → Set
-  Hyp {vstate frm bl (i ⨾ c) e m st} {fs} L = HypI (Live.P L) i c e m fs
-  Hyp {vstate frm bl (jmp l as) e m st} {fs} L =
-    ∀ {b} → blockAt bl l ≡ just b → plainB? b ≡ false → ArmSeg (vstate frm bl (jmp l as) e m st) fs
-  Hyp {vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st} {fs} L =
-    ∀ {b₀ b₁} → blockAt bl l₀ ≡ just b₀ → blockAt bl l₁ ≡ just b₁ → (plainB? b₀ Data.Bool.∧ plainB? b₁) ≡ false
-    → ArmSeg (vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st) fs
+  Hyp {vstate frm bl (i ⨾ c) e m st} {fs} L = HypI (Live.P L) i c e m fs × FuseI (Live.P L) i c (vstate frm bl (i ⨾ c) e m st) fs
+  Hyp {vstate frm bl (jmp l as) e m st} L = ⊤
+  Hyp {vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st} L = ⊤
 
   Hyp {vstate frm bl (ret xs) e m []} L = ⊤
   Hyp {vstate frm bl (ret xs) e m (sp ∷ st)} L = ⊤
@@ -176,8 +175,8 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   armOf : ∀ {t l₀ a₀ l₁ a₁ frm bl e m st fs} (L : Live (vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st) fs) l as
         → (tq : Once.LinCore.VCheckSound.tgtOK fmt (VFun.blocks (FunP.fn (Live.P L))) l as ≡ true)
         → Once.LinCore.VCheck.Defd.jumpD fmt (FunP.LI (Live.P L)) (FunP.Pm (Live.P L)) (CJ.Run.D {Live.P L} (Live.run L)) l as ≡ true
-        → length as Data.Nat.≤ FunP.B (Live.P L) → plainB? (tgtB L l as tq) ≡ true → CB.Arm (Live.P L) bl e l as
-  armOf {bl = bl} {e = e} L l as tq jq lb pl =
+        → length as Data.Nat.≤ FunP.B (Live.P L) → CB.Arm (Live.P L) bl e l as
+  armOf {bl = bl} {e = e} L l as tq jq lb =
     let P  = Live.P L
         Rn = Live.run L
         bF = proj₁ (Live.place L)
@@ -189,7 +188,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
                (Once.LinCore.EmitJump.subN-mem fmt {FS} n as (CJ.Run.D {P} Rn)
                  (Once.LinCore.VCheckSound.∧-l fmt {Once.LinCore.VCheck.subN fmt as (CJ.Run.D {P} Rn)} jq) mn))
     in record { blk = b ; wds = proj₁ G ; bq = bq ; g = proj₂ G
-              ; BA = FunP.blk P l (subst (λ bs → blockAt bs l ≡ just b) bF bq) pl ; lp = proj₂ (proj₂ t) ; lb = lb }
+              ; BA = FunP.blk P l (subst (λ bs → blockAt bs l ≡ just b) bF bq) ; lp = proj₂ (proj₂ t) ; lb = lb }
 
   private
     fetch-++ : ∀ (xs ys : AbstractTrace) j → FlatMachine.fetch {FS} (xs ++ ys) (length xs + j) ≡ FlatMachine.fetch {FS} ys j
@@ -257,31 +256,58 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   module _ (lc : LitC) where
     private
       syn : ∀ {i c frm bl e m st fs} (L : Live (vstate frm bl (i ⨾ c) e m st) fs) → CF.SynI (Live.P L) i
-          → (∀ d s → ¬ i ≡ vnz d s) → ctrlC {FS} ldConst fr (i ⨾ c) ≡ 0 → Out (vstate frm bl (i ⨾ c) e m st) fs
-      syn L sy nnz z = let r = step-syn lc L sy nnz in wrap0 L z (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
+          → (∀ d s → ¬ i ≡ vnz d s) → CJ.seqI (Live.P L) i c ≡ true → ctrlC {FS} ldConst fr (i ⨾ c) ≡ 0 → Out (vstate frm bl (i ⨾ c) e m st) fs
+      syn L sy nnz sq z = let r = step-syn lc L sy nnz sq in wrap0 L z (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
 
+    -- (D652) an instruction whose code is its own
     stepIns : ∀ i {c frm bl e m st fs} (L : Live (vstate frm bl (i ⨾ c) e m st) fs) → HypI (Live.P L) i c e m fs
-            → Out (vstate frm bl (i ⨾ c) e m st) fs
-    stepIns (vmov d s)    L _ = syn L (CF.s-mov {Live.P L} d s) (λ _ _ ()) refl
-    stepIns (vld d p j)   L _ = syn L (CF.s-ld {Live.P L} d p j) (λ _ _ ()) refl
-    stepIns (vaddr d p j) L _ = syn L (CF.s-addr {Live.P L} d p j) (λ _ _ ()) refl
-    stepIns (valloc d j)  L _ = syn L (CF.s-alloc {Live.P L} d j) (λ _ _ ()) refl
-    stepIns (vfree p j)   L _ = syn L (CF.s-free {Live.P L} p j) (λ _ _ ()) refl
-    stepIns (vlit d v)    L _ = syn L (CF.s-lit {Live.P L} d v) (λ _ _ ()) refl
-    stepIns (vtag d t)    L _ = syn L (CF.s-tag {Live.P L} d t) (λ _ _ ()) refl
-    stepIns (vcode d ℓ)   L _ = syn L (CF.s-code {Live.P L} d ℓ) (λ _ _ ()) refl
-    stepIns (vnz d s)     L _ = let r = step-vnz lc L in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
-    stepIns (vst p j s)   L _ = let r = step-vst lc L in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
-    stepIns (vop s as rs) L h = vopGo L (vopK (Live.P L) s as rs) h
-    stepIns (vfreec f l j) L _ = let r = step-vfreec L in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
-    stepIns (vcall fn as rs) L ce = wrap1 L refl (step-vcall L (callB L as rs refl) (FunP.crossC (Live.P L) (proj₂ (Live.place L))) ce)
-    stepIns (vcallc x w as rs) L (hl , ℓ , ex , w1 , cw , ib , ce) =
+            → CJ.seqI (Live.P L) i c ≡ true → Out (vstate frm bl (i ⨾ c) e m st) fs
+    stepIns (vmov d s)    L _ q = syn L (CF.s-mov {Live.P L} d s) (λ _ _ ()) q refl
+    stepIns (vld d p j)   L _ q = syn L (CF.s-ld {Live.P L} d p j) (λ _ _ ()) q refl
+    stepIns (vaddr d p j) L _ q = syn L (CF.s-addr {Live.P L} d p j) (λ _ _ ()) q refl
+    stepIns (valloc d j)  L _ q = syn L (CF.s-alloc {Live.P L} d j) (λ _ _ ()) q refl
+    stepIns (vfree p j)   L _ q = syn L (CF.s-free {Live.P L} p j) (λ _ _ ()) q refl
+    stepIns (vlit d v)    L _ q = syn L (CF.s-lit {Live.P L} d v) (λ _ _ ()) q refl
+    stepIns (vtag d t)    L _ q = syn L (CF.s-tag {Live.P L} d t) (λ _ _ ()) q refl
+    stepIns (vcode d ℓ)   L _ q = syn L (CF.s-code {Live.P L} d ℓ) (λ _ _ ()) q refl
+    stepIns (vnz d s)     L _ q = let r = step-vnz lc L in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
+    stepIns (vst p j s)   L _ q = let r = step-vst lc L in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
+    stepIns (vop s as rs) L h q = vopGo L (vopK (Live.P L) s as rs) h
+    stepIns (vfreec f l j) L _ q = let r = step-vfreec L in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
+    stepIns (vcall fn as rs) L ce q = wrap1 L refl (step-vcall L (callB L as rs refl) (FunP.crossC (Live.P L) (proj₂ (Live.place L))) ce)
+    stepIns (vcallc x w as rs) L (hl , ℓ , ex , w1 , cw , ib , ce) q =
       wrap1 L refl (step-vcallc L ex w1 cw ib (callB L as rs refl) (FunP.crossCc (Live.P L) (proj₂ (Live.place L))) ce)
 
-    -- ★ a running state's step, its case's assumptions given (D649: an arm's segment where a jump enters it)
+    private
+      not-f : ∀ {b} → Data.Bool.not b ≡ false → b ≡ true
+      not-f {true} _ = refl
+
+      -- (D652) an instruction whose code is not its own: a load fused into the SigOp after it
+      unseq : ∀ P i c σ fs → CJ.seqI P i c ≡ false → FuseI P i c σ fs → ArmSeg σ fs
+      unseq P (vld h p j) c σ fs q F = F (not-f q)
+      unseq P (vmov d s) c σ fs () F
+      unseq P (vst p j s) c σ fs () F
+      unseq P (vaddr d p j) c σ fs () F
+      unseq P (valloc d j) c σ fs () F
+      unseq P (vfree p j) c σ fs () F
+      unseq P (vfreec f l j) c σ fs () F
+      unseq P (vlit d v) c σ fs () F
+      unseq P (vtag d t) c σ fs () F
+      unseq P (vcode d ℓ) c σ fs () F
+      unseq P (vop s as rs) c σ fs () F
+      unseq P (vnz d s) c σ fs () F
+      unseq P (vcall g as rs) c σ fs () F
+      unseq P (vcallc x w as rs) c σ fs () F
+
+    -- ★ a running state's step, its case's assumptions given (D652: a fused load and SigOp, their segment)
     stepLive : ∀ {σ fs} (L : Live σ fs) → Hyp L → ArmSeg σ fs
-    stepLive {vstate frm bl (i ⨾ c) e m st} L H = one {FS} ldConst fr (stepIns i L H)
-    stepLive {vstate frm bl (jmp l as) e m st} {fs} L H = go (plainB? b) refl
+    stepLive {vstate frm bl (i ⨾ c) e m st} {fs} L (H , Fz) = go (CJ.seqI (Live.P L) i c) refl
+      where
+        go : ∀ x → CJ.seqI (Live.P L) i c ≡ x → ArmSeg (vstate frm bl (i ⨾ c) e m st) fs
+        go true  q = one {FS} ldConst fr (stepIns i L H q)
+        go false q = unseq (Live.P L) i c (vstate frm bl (i ⨾ c) e m st) fs q Fz
+    stepLive {vstate frm bl (jmp l as) e m st} {fs} L H =
+      one {FS} ldConst fr (wrap1 L refl (step-jmp L bq (FunP.blk P l (subst (λ bs → blockAt bs l ≡ just b) bF bq)) (proj₂ (proj₂ t)) (codeB L) (posB L)))
       where
         P  = Live.P L
         bF = proj₁ (Live.place L)
@@ -290,31 +316,20 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
         b  = proj₁ t
         bq : blockAt bl l ≡ just b
         bq = tgtQ L l as tq
-        go : ∀ x → plainB? b ≡ x → ArmSeg (vstate frm bl (jmp l as) e m st) fs
-        go true  pl = one {FS} ldConst fr
-                        (wrap1 L refl (step-jmp L bq (FunP.blk P l (subst (λ bs → blockAt bs l ≡ just b) bF bq) pl) (proj₂ (proj₂ t)) (codeB L) (posB L)))
-        go false np = H bq np
-    stepLive {vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st} {fs} L H = go (plainB? b₀ Data.Bool.∧ plainB? b₁) refl
+    stepLive {vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st} {fs} L H =
+      one {FS} ldConst fr (wrap1 L refl (step-brt L (brtLab L) A₀ A₁ (posB L)))
       where
         P   = Live.P L
         tg  = Once.LinCore.VCheckSound.codeT-pos fmt (FunP.fn P) (proj₂ (Live.place L)) (FunP.tgts P)
         dd  = Once.LinCore.VCheckSound.∧-r fmt {Once.LinCore.VAlloc.memN fmt t (CJ.Run.D {P} (Live.run L))} (CJ.Run.defd {P} (Live.run L))
         tq₀ = Once.LinCore.VCheckSound.∧-l fmt {Once.LinCore.VCheckSound.tgtOK fmt (VFun.blocks (FunP.fn P)) l₀ a₀} tg
         tq₁ = Once.LinCore.VCheckSound.∧-r fmt {Once.LinCore.VCheckSound.tgtOK fmt (VFun.blocks (FunP.fn P)) l₀ a₀} tg
-        b₀  = tgtB L l₀ a₀ tq₀
-        b₁  = tgtB L l₁ a₁ tq₁
-        go : ∀ x → (plainB? b₀ Data.Bool.∧ plainB? b₁) ≡ x → ArmSeg (vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st) fs
-        go true  pl =
-          let A₀ = armOf L l₀ a₀ tq₀
-                     (Once.LinCore.VCheckSound.∧-l fmt {Once.LinCore.VCheck.Defd.jumpD fmt (FunP.LI P) (FunP.Pm P) (CJ.Run.D {P} (Live.run L)) l₀ a₀} dd)
-                     (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m⊔n (length a₀) (length a₁)) (codeB L))
-                     (Once.LinCore.VCheckSound.∧-l fmt {plainB? b₀} pl)
-              A₁ = armOf L l₁ a₁ tq₁
-                     (Once.LinCore.VCheckSound.∧-r fmt {Once.LinCore.VCheck.Defd.jumpD fmt (FunP.LI P) (FunP.Pm P) (CJ.Run.D {P} (Live.run L)) l₀ a₀} dd)
-                     (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤n⊔m (length a₀) (length a₁)) (codeB L))
-                     (Once.LinCore.VCheckSound.∧-r fmt {plainB? b₀} pl)
-          in one {FS} ldConst fr (wrap1 L refl (step-brt L (brtLab L) A₀ A₁ (posB L)))
-        go false np = H (tgtQ L l₀ a₀ tq₀) (tgtQ L l₁ a₁ tq₁) np
+        A₀ = armOf L l₀ a₀ tq₀
+               (Once.LinCore.VCheckSound.∧-l fmt {Once.LinCore.VCheck.Defd.jumpD fmt (FunP.LI P) (FunP.Pm P) (CJ.Run.D {P} (Live.run L)) l₀ a₀} dd)
+               (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m⊔n (length a₀) (length a₁)) (codeB L))
+        A₁ = armOf L l₁ a₁ tq₁
+               (Once.LinCore.VCheckSound.∧-r fmt {Once.LinCore.VCheck.Defd.jumpD fmt (FunP.LI P) (FunP.Pm P) (CJ.Run.D {P} (Live.run L)) l₀ a₀} dd)
+               (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤n⊔m (length a₀) (length a₁)) (codeB L))
     stepLive {vstate frm bl (ret xs) e m []} L _ =
       Data.Empty.⊥-elim (Once.LinCore.VCheckSound.ret-at fmt nothing (FunP.fn (Live.P L)) (proj₂ (Live.place L)) (Live.rok L))
     stepLive {vstate frm bl (ret xs) e m (sp ∷ st)} L _ =
@@ -398,8 +413,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
                     (frq : ∀ f → fr f ≡ Once.LinCore.VEmit.Emit.frOf fmt ldConst k ro f)
                     (pv : All (λ f → Once.LinCore.VCheckSound.Valid.validF fmt ldConst k ro f ≡ true
                                      × Once.LinCore.VCheckSound.callsF fmt VP f ≡ true
-                                     × Once.LinCore.VCheckSound.allIF fmt (Once.LinCore.EmitVop.VopShape.vopI fmt {FS} ldConst) f ≡ true
-                                     × Once.LinCore.EmitJoint.Plain.plainC fmt {FS} ldConst k ro (VFun.entry f) ≡ true) VP) where
+                                     × Once.LinCore.VCheckSound.allIF fmt (Once.LinCore.EmitVop.VopShape.vopI fmt {FS} ldConst) f ≡ true) VP) where
     open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (findFn)
     open Once.LinCore.VCheckSound.Valid fmt ldConst k ro using (validF; module OfValid)
 
@@ -452,11 +466,11 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
           r = FL.labelAt mainF VP (VFun.name f) {f} l {b} ne fe eb
 
     -- ★ the jump's block, from the program
-    blockAtOf : ∀ f → validF f ≡ true → Home f → ∀ l {b} → blockAt (VFun.blocks f) l ≡ just b → plainB? b ≡ true
+    blockAtOf : ∀ f → validF f ≡ true → Home f → ∀ l {b} → blockAt (VFun.blocks f) l ≡ just b
               → Once.LinCore.EmitJump.JumpBlock.BlockAt fmt {FS} ldConst k ro (bufOf f) (VFun.name f) (frOf f) (colOf f) (usesF f)
                   (Once.LinCore.VAlloc.lookupL fmt (Once.LinCore.VAlloc.livesF fmt f)) (Once.LinCore.VAlloc.paramsOf fmt (VFun.blocks f))
                   (InFun.paramsAt (VFun.name f) (bufOf f) (frOf f) (colOf f) (usesF f) (VFun.blocks f)) (length (VFun.blocks f)) image l b
-    blockAtOf f ok h l {b} e pl =
+    blockAtOf f ok h l {b} e =
       let eb = trans (sym (Once.LinCore.VCheckSound.blockAt-eq fmt {FS} Data.Nat._≟_ ldConst fr (VFun.blocks f) l)) e
           la = labAt f h l eb
           module V = OfValid f ok
@@ -474,8 +488,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
         ; atB    = proj₁ (proj₂ (proj₂ (proj₂ la)))
         ; ltB    = Once.LinCore.EmitImage.blockAt-< fmt {FS} (VFun.blocks f) l eb
         ; onlyB  = λ p fq → just-inj (trans (sym (Once.LinCore.LabelCount.cnt-find {FS} _ image 0 p (cntOf f l) fq)) (proj₁ (proj₂ (proj₂ la))))
-        ; fallB  = proj₂ (proj₂ (proj₂ (proj₂ la)))
-        ; plainB = pl }
+        ; fallB  = proj₂ (proj₂ (proj₂ (proj₂ la))) }
 
     -- ★ the running function's parameters, from its layout (the target's registers no more than its own), its blocks
     -- placed and checked (D598)
@@ -526,7 +539,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
            , trans (cong (findFn VP) (found-name VP q e)) e )
 
     funOf : ∀ q {F} → findFn VP q ≡ just F → FunP
-    funOf q {F} e = let v = found-all VP q pv e in funP F (proj₁ v) (homeOf q e) (proj₁ (proj₂ v)) (proj₁ (proj₂ (proj₂ v)))
+    funOf q {F} e = let v = found-all VP q pv e in funP F (proj₁ v) (homeOf q e) (proj₁ (proj₂ v)) (proj₂ (proj₂ v))
 
 
     private
@@ -570,7 +583,6 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
         ; found = e
         ; entry = subst (λ im → FlatMachine.find-entry {FS} im (e-fn g) ≡ just j) (sym img) (proj₁ (proj₂ EA))
         ; frF = frq F ; fnF = refl ; code = atP ; fallE = fallE
-        ; plainE = proj₂ (proj₂ (proj₂ v))
         ; arity = trans (sym ar) lw
         ; pdist = OfValid.pdist F ok ; apE = OfValid.apE F ok ; dfE = OfValid.dfE F ok ; rets = rt }
 
@@ -593,14 +605,14 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
     HypRI P i               c e m fs = HypI P i c e m fs
 
     HypR : ∀ {σ fs} → Live σ fs → Set
-    HypR {vstate frm bl (i ⨾ c) e m st} {fs} L = HypRI (Live.P L) i c e m fs
-    HypR {vstate frm bl (jmp l as) e m st} L          = Hyp L
-    HypR {vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st} L = Hyp L
+    HypR {vstate frm bl (i ⨾ c) e m st} {fs} L = HypRI (Live.P L) i c e m fs × FuseI (Live.P L) i c (vstate frm bl (i ⨾ c) e m st) fs
+    HypR {vstate frm bl (jmp l as) e m st} L          = ⊤
+    HypR {vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st} L = ⊤
     HypR {vstate frm bl (ret xs) e m st} L            = ⊤
     HypR {vstate frm bl leave e m st} L               = ⊤
 
     hypOf : ∀ {σ fs} (L : Live σ fs) → HypR L → Hyp L
-    hypOf {vstate frm bl (vcall g as rs ⨾ c) e m st} L _ = hypCall L
+    hypOf {vstate frm bl (vcall g as rs ⨾ c) e m st} L (_ , fz) = hypCall L , fz
     hypOf {vstate frm bl (vmov d s ⨾ c) e m st} L h = h
     hypOf {vstate frm bl (vld d p j ⨾ c) e m st} L h = h
     hypOf {vstate frm bl (vaddr d p j ⨾ c) e m st} L h = h
@@ -614,8 +626,8 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
     hypOf {vstate frm bl (vop s as rs ⨾ c) e m st} L h = h
     hypOf {vstate frm bl (vcallc x w as rs ⨾ c) e m st} L h = h
     hypOf {vstate frm bl (vfreec f l j ⨾ c) e m st} L h = h
-    hypOf {vstate frm bl (jmp l as) e m st} L h          = h
-    hypOf {vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st} L h = h
+    hypOf {vstate frm bl (jmp l as) e m st} L h          = tt
+    hypOf {vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st} L h = tt
     hypOf {vstate frm bl (ret xs) e m []} L h            = tt
     hypOf {vstate frm bl (ret xs) e m (sp ∷ st)} L h     = tt
     hypOf {vstate frm bl leave e m st} L h               = tt

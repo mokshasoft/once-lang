@@ -90,7 +90,6 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       fnbuf    : bufOf fn ≤ B
       -- (D598) its blocks, each placed in the image and checked (a jump's target)
       blk      : ∀ l {b} → Machine.blockAt {FS} {ℕ} Data.Nat._≟_ ldConst fr (VFun.blocks fn) l ≡ just b
-               → Once.LinCore.EmitJoint.Plain.plainC fmt {FS} ldConst k ro (VBlock.body b) ≡ true
                → Once.LinCore.EmitJump.JumpBlock.BlockAt fmt {FS} ldConst k ro B owner fb col us LI Pm ps nb image l b
       -- (D599) its jumps' and branches' targets there, of their arity
       tgts     : Once.LinCore.VCheckSound.targetsF fmt fn ≡ true
@@ -122,8 +121,6 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       at     : At image rpc (fromBuf 0 sres ++ proj₁ (codeC ps nx lab scode))
       fall   : nx < nb → fetch image (rpc + length (fromBuf 0 sres ++ proj₁ (codeC ps nx lab scode)))
                          ≡ just (instr-ctrl (c-label (InFun.lab owner B fb col us nx)))
-      -- (D647) its code plain
-      plain  : Once.LinCore.EmitJoint.Plain.plainC fmt {FS} ldConst k ro scode ≡ true
       -- the names live after the call, but its results: in slots, their words in the saved frame
       cross  : ∀ n → memN n (minusN (proj₁ (walk scode)) sres) ≡ true → (col n <ᵇ k) ≡ false
       names  : ∀ n → memN n (minusN (proj₁ (walk scode)) sres) ≡ true → ∀ w → senv n ≡ just w
@@ -171,7 +168,7 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
   saved-keep : ∀ {P sp f sl rpc fs fs′} → (∀ j → stackMem (floc fs′) f j ≡ stackMem (floc fs) f j)
              → SavedAt P sp f sl rpc fs → SavedAt P sp f sl rpc fs′
   saved-keep {P} {sp} {f} e S = record
-    { fr-eq = fr-eq ; sl-eq = sl-eq ; nx = nx ; lab = lab ; at = at ; fall = fall ; plain = plain ; cross = cross
+    { fr-eq = fr-eq ; sl-eq = sl-eq ; nx = nx ; lab = lab ; at = at ; fall = fall ; cross = cross
     ; names = λ n m w q → trans (e (suc (FunP.B P + FunP.col P n))) (names n m w q)
     ; apartC = apartC ; rsep = rsep ; rdist = rdist ; D = D ; defd = defd ; dfn = dfn ; ns = ns
     ; sblk = sblk ; spos = spos ; rbuf = rbuf }

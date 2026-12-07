@@ -47,7 +47,7 @@ import Data.Maybe
 open FlatState using (floc; falloc; fpc)
 open import Once.LinCore.VCode fmt using (module Step; module Machine; VFun; VBlock; module VBlock; VCode; jmp)
 open import Once.LinCore.VCheck fmt using (apart; module Defd; subN)
-open import Once.LinCore.EmitJoint fmt {FS} using (module Joint; module Plain; mem-union)
+open import Once.LinCore.EmitJoint fmt {FS} using (module Joint; mem-union)
 open import Once.LinCore.EmitFlat {FS} using (runS; runS-++; At; At-++ˡ; At-++ʳ; At-∷; Straight; st-load; st-store; st-sigop)
 open import Once.LinCore.EmitJoint fmt {FS} using (Keeps; kp-load; kp-store; keeps-of)
 open import Once.LinCore.EmitOp fmt {FS} using (module OpStep)
@@ -335,7 +335,6 @@ module JumpBlock (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro :
   open JumpStep ldConst k ro B owner fb col us using (Uniq; Head)
   open Defd LI Pm using (codeD)
   open Walk LI Pm using (walk)
-  open Plain ldConst k ro using (plainC)
 
   record BlockAt (l : ℕ) (b : VBlock ℕ) : Set where
     field
@@ -356,8 +355,6 @@ module JumpBlock (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro :
       onlyB  : ∀ p → fetch image p ≡ just (instr-ctrl (c-label (lab l))) → p ≡ pcB
       fallB  : suc l < nb → fetch image (suc pcB + length (proj₁ (codeC ps (suc l) labB (VBlock.body b))))
                             ≡ just (instr-ctrl (c-label (lab (suc l))))
-      -- (D647) its code plain
-      plainB : plainC (VBlock.body b) ≡ true
 
 module JointJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ))
                 (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) (LI Pm ps : ℕ → List ℕ) (nb : ℕ)
@@ -705,8 +702,7 @@ module JointJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
         ; nx     = suc l
         ; lab    = labB
         ; at     = At-∷ image pcB _ _ atB
-        ; fall   = fallB
-        ; plain  = plainB }
+        ; fall   = fallB }
 
   -- ★★ THE JUMP: the moves, the jump (none into the next block) and the label, the target block's `Run`
   jump-tail : ∀ l as frm bl e m st fs {b ws} → gets e as ≡ just ws → (BA : BlockAt l b) → JumpAt e m fs l as

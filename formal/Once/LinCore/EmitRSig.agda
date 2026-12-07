@@ -511,7 +511,7 @@ module JointRSig (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
              → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (insC (vop s as (r ∷ []))) fs)) λ ch
                → chain-ctrls ch ≡ 0 × Ends (stepS VP (vstate frm bl (vop s as (r ∷ []) ⨾ c) e m st)) (runS (insC (vop s as (r ∷ []))) fs)
   joint-vopR s as r c₀ ars c frm bl e m st fs {ws} rg oe g X Rn =
-    straight (vop s as (r ∷ [])) r c frm bl e m st fs Rn facts (step-eq refl (vm-runs Rn))
+    straight (vop s as (r ∷ [])) r c frm bl e m st fs Rn refl facts (step-eq refl (vm-runs Rn))
     where
       i = vop s as (r ∷ [])
       v = rAns s ws

@@ -28280,3 +28280,23 @@ down to the fusion.**
 - Plainness is now only `noFz`: no `vld h` before a register SigOp that uses `h`. That condition
   covers D635's `fuse?`, so a program with a reg SigOp fed by a fresh load is still outside until
   step 3. `plainI` is gone; the program check is `plainC` of the entry.
+
+**D652 (2026-12-07, unattended under keep-going, for review): plainness goes; the fused load is a
+segment residue.**
+- D647's plainness (`Run.plain`, `plainC`, `noFz`, `FunP.blk`'s and `Callee`'s plainness, the
+  program check's fourth conjunct) and D649's arm trigger are gone. Every jump and branch takes the
+  generic step.
+- In their place, each straight core takes `seqI i c ≡ true`: the instruction's code is its own,
+  then the rest's (`seq-code`). `seqI` is the emission's own decision, read off `VEmit`:
+  - `fusedAt h p j c` is `fuse? h p s as`, with one answer and `opRegs (atH h …)` placed, for
+    `c = vop s as rs ⨾ _`;
+  - `seqI (vld h p j) c = not (fusedAt h p j c)`; every other instruction is `true` by definition.
+
+  Taking the emitter's exact test means the fallbacks (`fuse?` but not one answer, or the operands
+  not placed) are sequential by proof, not by a second residue.
+- The step dispatches on `seqI`. Where it is false (a fused `vld`), `Hyp` asks for `FuseI`: the
+  pair's D649 `Seg` from the live state. This is the K = 1 segment that D650 step 3 proves, so it
+  is a residue over a target the next commit discharges, not a new obligation on R2b.
+- Liveness of `h` after the fused `vop` (that `h` is not live in the rest): `once h` alone does not
+  give it, because `jlive` adds `LI l − P l` for a parameter `LI`. When step 3 needs it, it comes
+  from a translation-validation check, like `validF`, that `h ∉ walk c` at fusion sites.

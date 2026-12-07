@@ -193,53 +193,6 @@ open import Once.LinCore.EmitNames fmt using (module Def; module OnWalk; not-one
 open import Once.LinCore.EmitStop fmt {FS} using (NS; ns-lit; ns-tag; ns-code; ns-heap; HeapNS; module Stopped; module Words)
 open import Data.Maybe.Properties using (just-injective)
 
--- ★ (D647) the code the generic chain covers
-module Plain (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) where
-  open Once.LinCore.VEmit.Emit fmt ldConst k ro using (regSig)
-
-  -- ★ (D647, D650) the code the generic chain covers: no load fused into the register SigOp after it
-  -- (D635's `fuse?`; D650 step 3 takes it in)
-  noFz : ℕ → VCode ℕ → Bool
-  noFz h (vop s as rs ⨾ c) = Data.Bool.not (regSig s ∧ memN h as)
-  {-# CATCHALL #-}
-  noFz h c                 = true
-
-  plainC : VCode ℕ → Bool
-  plainC (vld h p j ⨾ c)     = noFz h c ∧ plainC c
-  plainC (vmov d s ⨾ c)      = plainC c
-  plainC (vst p j s ⨾ c)     = plainC c
-  plainC (vaddr d p j ⨾ c)   = plainC c
-  plainC (valloc d j ⨾ c)    = plainC c
-  plainC (vfree p j ⨾ c)     = plainC c
-  plainC (vfreec f l j ⨾ c)  = plainC c
-  plainC (vlit d v ⨾ c)      = plainC c
-  plainC (vtag d t ⨾ c)      = plainC c
-  plainC (vcode d ℓ ⨾ c)     = plainC c
-  plainC (vop s as rs ⨾ c)   = plainC c
-  plainC (vnz d s ⨾ c)       = plainC c
-  plainC (vcall g as rs ⨾ c) = plainC c
-  plainC (vcallc x w as rs ⨾ c) = plainC c
-  plainC (jmp l as)          = true
-  plainC (brt t l₀ a₀ l₁ a₁) = true
-  plainC (ret xs)            = true
-  plainC leave               = true
-
-  plain-tl : ∀ i c → plainC (i ⨾ c) ≡ true → plainC c ≡ true
-  plain-tl (vld h p j) c q        = ∧-r (noFz h c) q
-  plain-tl (vmov d s) c q         = q
-  plain-tl (vst p j s) c q        = q
-  plain-tl (vaddr d p j) c q      = q
-  plain-tl (valloc d j) c q       = q
-  plain-tl (vfree p j) c q        = q
-  plain-tl (vfreec f l j) c q     = q
-  plain-tl (vlit d v) c q         = q
-  plain-tl (vtag d t) c q         = q
-  plain-tl (vcode d ℓ) c q        = q
-  plain-tl (vop s as rs) c q      = q
-  plain-tl (vnz d s) c q          = q
-  plain-tl (vcall g as rs) c q    = q
-  plain-tl (vcallc x w as rs) c q = q
-
 module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ))
              (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) (LI Pm ps : ℕ → List ℕ) (nb : ℕ)
              (image : AbstractTrace) (FR : ℕ)
@@ -267,23 +220,45 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
   lab′ : ℕ → LabelId
   lab′ = InFun.lab owner B fb col us
 
-  open Plain ldConst k ro
-
   ins-vop : ∀ s as rs → regSig s ≡ false → insC (vop s as rs) ≡ IF.vopBuf s as rs
   ins-vop s as rs rg = cong (λ b → if b then IF.vopReg s as rs (IF.opRegs IF.noMem IF.spillRegs as) else IF.vopBuf s as rs) rg
 
-  -- a plain code's instruction is its own code, then the rest's (no load fused into the SigOp after)
+  -- ★ (D652) where the emission fuses a load into the register SigOp after it (D635's `fuse?`, its operands
+  -- placed, one answer): the load's code is not its own there
+  isJ : ∀ {A : Set} → Maybe A → Bool
+  isJ (just _) = true
+  isJ nothing  = false
+
+  fz : List ℕ → Bool → Maybe (AbstractTrace × List ROpnd) → Bool
+  fz (r ∷ []) b M = b ∧ isJ M
+  {-# CATCHALL #-}
+  fz rs       b M = false
+
+  fusedAt : ℕ → ℕ → ℕ → VCode ℕ → Bool
+  fusedAt h p j (vop s as rs ⨾ c) = fz rs (IF.fuse? h p s as) (IF.opRegs (IF.atH h (IF.gp p , j)) IF.spillRegs as)
+  {-# CATCHALL #-}
+  fusedAt h p j c                 = false
+
+  -- an instruction whose code is its own, then the rest's
+  seqI : VIns ℕ → VCode ℕ → Bool
+  seqI (vld h p j) c = Data.Bool.not (fusedAt h p j c)
+  {-# CATCHALL #-}
+  seqI i c           = true
+
   private
-    vld-seq : ∀ nx m h p j c → noFz h c ≡ true
+    vld-seq : ∀ nx m h p j c → Data.Bool.not (fusedAt h p j c) ≡ true
             → proj₁ (codeC ps nx m (vld h p j ⨾ c)) ≡ insC (vld h p j) ++ proj₁ (codeC ps nx m c)
-    vld-seq nx m h p j (vop s as rs ⨾ c) q =
-      cong (λ b → proj₁ (if b then IF.fuseC ps nx m (vld h p j) s as rs c (vop s as rs ⨾ c) (IF.opRegs (IF.atH h (IF.gp p , j)) IF.spillRegs as)
-                          else IF.consT (insC (vld h p j)) (codeC ps nx m (vop s as rs ⨾ c))))
-           (fz (regSig s) (IF.inReg p) (IF.once h) (memN h as) q)
+    vld-seq nx m h p j (vop s as rs ⨾ c) q = fq rs (IF.fuse? h p s as) (IF.opRegs (IF.atH h (IF.gp p , j)) IF.spillRegs as) q
       where
-        fz : ∀ a b c′ d → Data.Bool.not (a ∧ d) ≡ true → (a ∧ (b ∧ (c′ ∧ d))) ≡ false
-        fz false b c′ d _  = refl
-        fz true  b c′ false _ = trans (cong (b ∧_) (Data.Bool.Properties.∧-zeroʳ c′)) (Data.Bool.Properties.∧-zeroʳ b)
+        c₀ = vop s as rs ⨾ c
+        fq : ∀ rs′ b M → Data.Bool.not (fz rs′ b M) ≡ true
+           → proj₁ (if b then IF.fuseC ps nx m (vld h p j) s as rs′ c c₀ M else IF.consT (insC (vld h p j)) (codeC ps nx m c₀))
+             ≡ insC (vld h p j) ++ proj₁ (codeC ps nx m c₀)
+        fq rs′            false M        q′ = refl
+        fq []             true  M        q′ = refl
+        fq (r ∷ [])       true  nothing  q′ = refl
+        fq (r ∷ [])       true  (just x) ()
+        fq (r ∷ r′ ∷ rs′) true  M        q′ = refl
     vld-seq nx m h p j (vmov d s ⨾ c) q        = refl
     vld-seq nx m h p j (vld d p′ j′ ⨾ c) q     = refl
     vld-seq nx m h p j (vst p′ j′ s ⨾ c) q     = refl
@@ -302,28 +277,28 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
     vld-seq nx m h p j (ret xs) q              = refl
     vld-seq nx m h p j leave q                 = refl
 
-  seq-plain : ∀ nx m i c → plainC (i ⨾ c) ≡ true → proj₁ (codeC ps nx m (i ⨾ c)) ≡ insC i ++ proj₁ (codeC ps nx m c)
-  seq-plain nx m (vld h p j) c q        = vld-seq nx m h p j c (∧-l (noFz h c) q)
-  seq-plain nx m (vmov d s) c q         = refl
-  seq-plain nx m (vst p j s) c q        = refl
-  seq-plain nx m (vaddr d p j) c q      = refl
-  seq-plain nx m (valloc d j) c q       = refl
-  seq-plain nx m (vfree p j) c q        = refl
-  seq-plain nx m (vfreec f l j) c q     = refl
-  seq-plain nx m (vlit d v) c q         = refl
-  seq-plain nx m (vtag d t) c q         = refl
-  seq-plain nx m (vcode d ℓ) c q        = refl
-  seq-plain nx m (vop s as rs) c q      = refl
-  seq-plain nx m (vnz d s) c q          = refl
-  seq-plain nx m (vcall g as rs) c q    = refl
-  seq-plain nx m (vcallc x w as rs) c q = refl
+  seq-code : ∀ nx m i c → seqI i c ≡ true → proj₁ (codeC ps nx m (i ⨾ c)) ≡ insC i ++ proj₁ (codeC ps nx m c)
+  seq-code nx m (vld h p j) c q        = vld-seq nx m h p j c q
+  seq-code nx m (vmov d s) c q         = refl
+  seq-code nx m (vst p j s) c q        = refl
+  seq-code nx m (vaddr d p j) c q      = refl
+  seq-code nx m (valloc d j) c q       = refl
+  seq-code nx m (vfree p j) c q        = refl
+  seq-code nx m (vfreec f l j) c q     = refl
+  seq-code nx m (vlit d v) c q         = refl
+  seq-code nx m (vtag d t) c q         = refl
+  seq-code nx m (vcode d ℓ) c q        = refl
+  seq-code nx m (vop s as rs) c q      = refl
+  seq-code nx m (vnz d s) c q          = refl
+  seq-code nx m (vcall g as rs) c q    = refl
+  seq-code nx m (vcallc x w as rs) c q = refl
 
-  -- ★ (D627) the code at the pc, and the label after it, past a plain instruction's code
-  at-seq : ∀ p nx m i c → plainC (i ⨾ c) ≡ true → At image p (proj₁ (codeC ps nx m (i ⨾ c)))
+  -- ★ (D627) the code at the pc, and the label after it, past a sequential instruction's code
+  at-seq : ∀ p nx m i c → seqI i c ≡ true → At image p (proj₁ (codeC ps nx m (i ⨾ c)))
          → At image p (insC i ++ proj₁ (codeC ps nx m c))
-  at-seq p nx m i c q a = subst (At image p) (seq-plain nx m i c q) a
+  at-seq p nx m i c q a = subst (At image p) (seq-code nx m i c q) a
 
-  at-tl : ∀ p nx m i c → plainC (i ⨾ c) ≡ true → At image p (proj₁ (codeC ps nx m (i ⨾ c)))
+  at-tl : ∀ p nx m i c → seqI i c ≡ true → At image p (proj₁ (codeC ps nx m (i ⨾ c)))
         → At image (p + length (insC i)) (proj₁ (codeC ps nx m c))
   at-tl p nx m i c q a = At-++ʳ image p (insC i) (proj₁ (codeC ps nx m c)) (at-seq p nx m i c q a)
 
@@ -335,9 +310,9 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
     subst (λ z → fetch image z ≡ just (instr-ctrl (c-label (lab′ nx))))
           (trans (cong (p +_) (Data.List.Properties.length-++ t)) (sym (+-assoc p (length t) (length t′)))) (f lt)
 
-  fall-tl : ∀ p nx m i c → plainC (i ⨾ c) ≡ true → FallAt p nx (proj₁ (codeC ps nx m (i ⨾ c)))
+  fall-tl : ∀ p nx m i c → seqI i c ≡ true → FallAt p nx (proj₁ (codeC ps nx m (i ⨾ c)))
           → FallAt (p + length (insC i)) nx (proj₁ (codeC ps nx m c))
-  fall-tl p nx m i c q f = fall-++ p nx (insC i) (proj₁ (codeC ps nx m c)) (subst (FallAt p nx) (seq-plain nx m i c q) f)
+  fall-tl p nx m i c q f = fall-++ p nx (insC i) (proj₁ (codeC ps nx m c)) (subst (FallAt p nx) (seq-code nx m i c q) f)
 
   -- ★ THE RELATION, running, in one function's frame
   record Run (σ : VState) (fs : FlatState) : Set where
@@ -359,8 +334,6 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       at     : At image (fpc fs) (proj₁ (codeC ps nx lab (VState.code σ)))
       -- (D627) the code falls into block `nx`, when there is one: its label right after the code
       fall   : FallAt (fpc fs) nx (proj₁ (codeC ps nx lab (VState.code σ)))
-      -- (D647) no SigOp inlined, no chain free: the code is the plain sequence
-      plain  : plainC (VState.code σ) ≡ true
 
   fits : ∀ fs → AllocState.frame-slots (falloc fs) ≡ FR → ∀ n → FitsC (col n) fs
   fits fs e n = gpfit n , λ q → subst (λ z → (suc (B + col n) <ᵇ z) ≡ true) (sym e) (slfit n q)
@@ -452,7 +425,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       h-hns  : (∀ n w → e n ≡ just w → NS w) → HeapNS (Mem.loc m) → HeapNS (Mem.loc (proj₂ (stepI i e m)))
 
   -- ★★ THE DEFINING STEP: the VCode step against a flat run of the instruction's code
-  steps-core : ∀ (i : VIns ℕ) ds {Sp : ℕ → Set} c frm bl e m st fs fs′ → Run (vstate frm bl (i ⨾ c) e m st) fs
+  steps-core : ∀ (i : VIns ℕ) ds {Sp : ℕ → Set} c frm bl e m st fs fs′ → Run (vstate frm bl (i ⨾ c) e m st) fs → seqI i c ≡ true
              → (At image (fpc fs) (insC i) → Flat fs fs′ (length (insC i))) → DefsFacts i ds Sp e m fs fs′
              → (∀ n → memN n (proj₁ (walk c)) ≡ true → memN n ds ≡ false → Sp n → ∀ d → memN d ds ≡ true → col n ≢ col d)
                × (∀ d d′ → memN d ds ≡ true → memN d′ ds ≡ true → d′ ≢ d → col d′ ≢ col d)
@@ -460,13 +433,13 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
              → stepS VP (vstate frm bl (i ⨾ c) e m st) ≡ vstate frm bl c (proj₁ (stepI i e m)) (proj₂ (stepI i e m)) st
              → Σ ℕ λ M → Σ (FlatSteps image M fs fs′) λ ch
                → chain-ctrls ch ≡ 0 × Ends (stepS VP (vstate frm bl (i ⨾ c) e m st)) fs′
-  steps-core i ds c frm bl e m st fs fs′ Rn FL F dsep step-eq =
+  steps-core i ds c frm bl e m st fs fs′ Rn sq FL F dsep step-eq =
     Flat.e-M Fl , Flat.e-chain Fl , Flat.e-ctrl Fl , subst (λ σ → Ends σ fs′) (sym step-eq) (fin post)
     where
       open DefsFacts F
       r = stepI i e m
       nx = Run.nx Rn
-      pl = Run.plain Rn
+      pl = sq
       rest = proj₁ (codeC ps nx (Run.lab Rn) c)
       Fl = FL (At-++ˡ image (fpc fs) (insC i) rest (at-seq (fpc fs) nx (Run.lab Rn) i c pl (Run.at Rn)))
       uses : ∀ n → memN n (useI i) ≡ true → memN n (proj₁ (walk (i ⨾ c))) ≡ true
@@ -506,8 +479,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
         ; at     = subst (λ p → At image p rest) (sym (Flat.e-pc Fl (proj₂ (proj₂ post))))
                          (at-tl (fpc fs) nx (Run.lab Rn) i c pl (Run.at Rn))
         ; fall   = subst (λ p → FallAt p nx rest) (sym (Flat.e-pc Fl (proj₂ (proj₂ post))))
-                         (fall-tl (fpc fs) nx (Run.lab Rn) i c pl (Run.fall Rn))
-        ; plain  = plain-tl i c pl }
+                         (fall-tl (fpc fs) nx (Run.lab Rn) i c pl (Run.fall Rn)) }
         where
           hv = trans (MemRel.hlt-eq (proj₁ post)) (proj₂ (proj₂ post))
       fin : Kept ⊎ Stop (proj₂ r) fs′ → Ends (vstate frm bl c (proj₁ r) (proj₂ r) st) fs′
@@ -540,14 +512,14 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
     where open DefFacts F
 
   -- ★★ THE ONE-NAME DEFINING STEP
-  step-core : ∀ (i : VIns ℕ) d {Sp : ℕ → Set} c frm bl e m st fs fs′ → Run (vstate frm bl (i ⨾ c) e m st) fs
+  step-core : ∀ (i : VIns ℕ) d {Sp : ℕ → Set} c frm bl e m st fs fs′ → Run (vstate frm bl (i ⨾ c) e m st) fs → seqI i c ≡ true
             → (At image (fpc fs) (insC i) → Flat fs fs′ (length (insC i))) → DefFacts i d Sp e m fs fs′
             → (∀ n → memN n (proj₁ (walk c)) ≡ true → n ≢ d → Sp n → col n ≢ col d) × apart col (proj₂ (walk c)) ≡ true
             → stepS VP (vstate frm bl (i ⨾ c) e m st) ≡ vstate frm bl c (proj₁ (stepI i e m)) (proj₂ (stepI i e m)) st
             → Σ ℕ λ M → Σ (FlatSteps image M fs fs′) λ ch
               → chain-ctrls ch ≡ 0 × Ends (stepS VP (vstate frm bl (i ⨾ c) e m st)) fs′
-  step-core i d {Sp} c frm bl e m st fs fs′ Rn FL F ds step-eq =
-    steps-core i (d ∷ []) {Sp} c frm bl e m st fs fs′ Rn FL (defs-one F)
+  step-core i d {Sp} c frm bl e m st fs fs′ Rn sq FL F ds step-eq =
+    steps-core i (d ∷ []) {Sp} c frm bl e m st fs fs′ Rn sq FL (defs-one F)
       ((λ n mn nd sp d′ q → subst (λ z → col n ≢ col z) (sym (one-is q)) (proj₁ ds n mn (one-not nd) sp))
        , (λ x y mx my ne → ⊥-elim (ne (trans (one-is my) (sym (one-is mx))))) , proj₂ ds) step-eq
 
@@ -559,12 +531,12 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       ds = def-sep i c d eq cp a
 
   -- ★★ THE STRAIGHT STEP: the defining step over the straight run of the instruction's code
-  straight : ∀ (i : VIns ℕ) d c frm bl e m st fs → Run (vstate frm bl (i ⨾ c) e m st) fs → InsFacts i d e m fs
+  straight : ∀ (i : VIns ℕ) d c frm bl e m st fs → Run (vstate frm bl (i ⨾ c) e m st) fs → seqI i c ≡ true → InsFacts i d e m fs
            → stepS VP (vstate frm bl (i ⨾ c) e m st) ≡ vstate frm bl c (proj₁ (stepI i e m)) (proj₂ (stepI i e m)) st
            → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (insC i) fs)) λ ch
              → chain-ctrls ch ≡ 0 × Ends (stepS VP (vstate frm bl (i ⨾ c) e m st)) (runS (insC i) fs)
-  straight i d c frm bl e m st fs Rn F step-eq =
-    step-core i d c frm bl e m st fs (runS (insC i) fs) Rn (λ a → straight-flat (insC i) fs (λ _ → a) f-str f-keep) G
+  straight i d c frm bl e m st fs Rn sq F step-eq =
+    step-core i d c frm bl e m st fs (runS (insC i) fs) Rn sq (λ a → straight-flat (insC i) fs (λ _ → a) f-str f-keep) G
       (def-ds i c d f-def f-copy (Run.apartC Rn)) step-eq
     where
       open InsFacts F
@@ -622,7 +594,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
              → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (insC (vlit d v)) fs)) λ ch
                → chain-ctrls ch ≡ 0 × Ends (stepS VP (vstate frm bl (vlit d v ⨾ c) e m st)) (runS (insC (vlit d v)) fs)
   joint-vlit v {p = p} {x} eq d c frm bl e m st fs Rn =
-    straight (vlit d v) d c frm bl e m st fs Rn facts (step-eq refl (vm-runs Rn))
+    straight (vlit d v) d c frm bl e m st fs Rn refl facts (step-eq refl (vm-runs Rn))
     where
       facts : InsFacts (vlit d v) d e m fs
       facts = record
@@ -654,7 +626,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
              → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (insC (vtag d t)) fs)) λ ch
                → chain-ctrls ch ≡ 0 × Ends (stepS VP (vstate frm bl (vtag d t ⨾ c) e m st)) (runS (insC (vtag d t)) fs)
   joint-vtag d t c frm bl e m st fs Rn =
-    straight (vtag d t) d c frm bl e m st fs Rn facts (step-eq refl (vm-runs Rn))
+    straight (vtag d t) d c frm bl e m st fs Rn refl facts (step-eq refl (vm-runs Rn))
     where
       I = instr-load (s-tag t) Output
       w = outOf (run I m)
@@ -674,7 +646,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
               → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (insC (vcode d ℓ)) fs)) λ ch
                 → chain-ctrls ch ≡ 0 × Ends (stepS VP (vstate frm bl (vcode d ℓ ⨾ c) e m st)) (runS (insC (vcode d ℓ)) fs)
   joint-vcode d ℓ c frm bl e m st fs Rn =
-    straight (vcode d ℓ) d c frm bl e m st fs Rn facts (step-eq refl (vm-runs Rn))
+    straight (vcode d ℓ) d c frm bl e m st fs Rn refl facts (step-eq refl (vm-runs Rn))
     where
       I = instr-load (s-code ℓ) Output
       w = outOf (run I m)
@@ -699,7 +671,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
                → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (insC (valloc d j)) fs)) λ ch
                  → chain-ctrls ch ≡ 0 × Ends (stepS VP (vstate frm bl (valloc d j ⨾ c) e m st)) (runS (insC (valloc d j)) fs)
   joint-valloc d j c frm bl e m st fs Rn =
-    straight (valloc d j) d c frm bl e m st fs Rn facts (step-eq refl (vm-runs Rn))
+    straight (valloc d j) d c frm bl e m st fs Rn refl facts (step-eq refl (vm-runs Rn))
     where
       I = instr-alloc-heap j
       w = outOf (run I m)
@@ -742,11 +714,11 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
   self-mem : ∀ p → memN p (p ∷ []) ≡ true
   self-mem p = cong (λ b → b ∨ false) (refl-ᵇ p)
 
-  joint-vld : ∀ d p j c frm bl e m st fs {x} → e p ≡ just x → Run (vstate frm bl (vld d p j ⨾ c) e m st) fs
+  joint-vld : ∀ d p j c frm bl e m st fs {x} → e p ≡ just x → Run (vstate frm bl (vld d p j ⨾ c) e m st) fs → seqI (vld d p j) c ≡ true
             → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (insC (vld d p j)) fs)) λ ch
               → chain-ctrls ch ≡ 0 × Ends (stepS VP (vstate frm bl (vld d p j ⨾ c) e m st)) (runS (insC (vld d p j)) fs)
-  joint-vld d p j c frm bl e m st fs {x} ep Rn =
-    straight (vld d p j) d c frm bl e m st fs Rn facts (step-eq refl (vm-runs Rn))
+  joint-vld d p j c frm bl e m st fs {x} ep Rn sq =
+    straight (vld d p j) d c frm bl e m st fs Rn sq facts (step-eq refl (vm-runs Rn))
     where
       w = outOf (vldM x j m)
       st-eq : stepI (vld d p j) e m ≡ (set e d w , vldM x j m)
@@ -773,7 +745,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
               → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (insC (vaddr d p j)) fs)) λ ch
                 → chain-ctrls ch ≡ 0 × Ends (stepS VP (vstate frm bl (vaddr d p j ⨾ c) e m st)) (runS (insC (vaddr d p j)) fs)
   joint-vaddr d p j c frm bl e m st fs {x} ep Rn =
-    straight (vaddr d p j) d c frm bl e m st fs Rn facts (step-eq refl (vm-runs Rn))
+    straight (vaddr d p j) d c frm bl e m st fs Rn refl facts (step-eq refl (vm-runs Rn))
     where
       w = outOf (vadM x j m)
       st-eq : stepI (vaddr d p j) e m ≡ (set e d w , vadM x j m)
@@ -822,18 +794,18 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
   keep-apart i c eq a = subst (λ ds → apart col (pairs ds (minusN (proj₁ (walk c)) (copyOf i)) ++ pairs ds ds ++ proj₂ (walk c)) ≡ true) eq a
 
   -- ★★ THE KEEPING STEP: a straight-line instruction that names nothing
-  keep-straight : ∀ (i : VIns ℕ) c frm bl e m st fs → Run (vstate frm bl (i ⨾ c) e m st) fs → KeepFacts i e m fs
+  keep-straight : ∀ (i : VIns ℕ) c frm bl e m st fs → Run (vstate frm bl (i ⨾ c) e m st) fs → seqI i c ≡ true → KeepFacts i e m fs
                 → stepS VP (vstate frm bl (i ⨾ c) e m st) ≡ vstate frm bl c (proj₁ (stepI i e m)) (proj₂ (stepI i e m)) st
                 → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (insC i) fs)) λ ch
                   → chain-ctrls ch ≡ 0 × Ends (stepS VP (vstate frm bl (i ⨾ c) e m st)) (runS (insC i) fs)
-  keep-straight i c frm bl e m st fs Rn F step-eq =
+  keep-straight i c frm bl e m st fs Rn sq F step-eq =
     proj₁ chain , proj₁ (proj₂ chain) , proj₂ (proj₂ chain) , subst (λ σ → Ends σ fs′) (sym step-eq) (fin post)
     where
       open KeepFacts F
       r = stepI i e m
       fs′ = runS (insC i) fs
       nx = Run.nx Rn
-      pl = Run.plain Rn
+      pl = sq
       rest = proj₁ (codeC ps nx (Run.lab Rn) c)
       chain = run-straight image (insC i) fs (λ _ → At-++ˡ image (fpc fs) (insC i) rest (at-seq (fpc fs) nx (Run.lab Rn) i c pl (Run.at Rn))) k-str
       uses : ∀ n → memN n (useI i) ≡ true → memN n (proj₁ (walk (i ⨾ c))) ≡ true
@@ -863,8 +835,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
         ; at     = subst (λ p → At image p rest) (sym (runS-pc (insC i) fs (proj₂ (proj₂ post))))
                          (at-tl (fpc fs) nx (Run.lab Rn) i c pl (Run.at Rn))
         ; fall   = subst (λ p → FallAt p nx rest) (sym (runS-pc (insC i) fs (proj₂ (proj₂ post))))
-                         (fall-tl (fpc fs) nx (Run.lab Rn) i c pl (Run.fall Rn))
-        ; plain  = plain-tl i c pl }
+                         (fall-tl (fpc fs) nx (Run.lab Rn) i c pl (Run.fall Rn)) }
       fin : Kept ⊎ Stop (proj₂ r) fs′ → Ends (vstate frm bl c (proj₁ r) (proj₂ r) st) fs′
       fin (inj₁ p) = inj₁ (run′ p)
       fin (inj₂ q) = inj₂ q
@@ -888,7 +859,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
             → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (insC (vst p j s)) fs)) λ ch
               → chain-ctrls ch ≡ 0 × Ends (stepS VP (vstate frm bl (vst p j s ⨾ c) e m st)) (runS (insC (vst p j s)) fs)
   joint-vst p j s c frm bl e m st fs {x} {y} ep es Rn =
-    keep-straight (vst p j s) c frm bl e m st fs Rn facts (step-eq refl (vm-runs Rn))
+    keep-straight (vst p j s) c frm bl e m st fs Rn refl facts (step-eq refl (vm-runs Rn))
     where
       st-eq : stepI (vst p j s) e m ≡ (e , vstM x y j m)
       st-eq = trans (cong (Data.Maybe.maybe′ (λ x′ → Data.Maybe.maybe′ (λ y′ → e , vstM x′ y′ j m) (e , faultM m) (e s)) (e , faultM m)) ep)
@@ -920,7 +891,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
                → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (insC (vfreec f l j)) fs)) λ ch
                  → chain-ctrls ch ≡ 0 × Ends (stepS VP (vstate frm bl (vfreec f l j ⨾ c) e m st)) (runS (insC (vfreec f l j)) fs)
   joint-vfreec f l j c frm bl e m st fs {x} {y} ef el Rn =
-    keep-straight (vfreec f l j) c frm bl e m st fs Rn facts (step-eq refl (vm-runs Rn))
+    keep-straight (vfreec f l j) c frm bl e m st fs Rn refl facts (step-eq refl (vm-runs Rn))
     where
       st-eq : stepI (vfreec f l j) e m ≡ (e , vfcM x y j m)
       st-eq = trans (cong (Data.Maybe.maybe′ (λ x′ → Data.Maybe.maybe′ (λ y′ → e , vfcM x′ y′ j m) (e , faultM m) (e l)) (e , faultM m)) ef)
@@ -946,7 +917,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
               → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (insC (vfree p j)) fs)) λ ch
                 → chain-ctrls ch ≡ 0 × Ends (stepS VP (vstate frm bl (vfree p j ⨾ c) e m st)) (runS (insC (vfree p j)) fs)
   joint-vfree p j c frm bl e m st fs {x} ep Rn =
-    keep-straight (vfree p j) c frm bl e m st fs Rn facts (step-eq refl (vm-runs Rn))
+    keep-straight (vfree p j) c frm bl e m st fs Rn refl facts (step-eq refl (vm-runs Rn))
     where
       st-eq : stepI (vfree p j) e m ≡ (e , vfrM x j m)
       st-eq = cong (Data.Maybe.maybe′ (λ x′ → e , vfrM x′ j m) (e , faultM m)) ep
@@ -995,7 +966,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
             → Σ ℕ λ M → Σ (FlatSteps image M fs (vnzF d s fs)) λ ch
               → chain-ctrls ch ≡ 0 × Ends (stepS VP (vstate frm bl (vnz d s ⨾ c) e m st)) (vnzF d s fs)
   joint-vnz d s c frm bl e m st fs {x} es Rn =
-    step-core (vnz d s) d c frm bl e m st fs (vnzF d s fs) Rn FL facts (def-ds (vnz d s) c d refl refl (Run.apartC Rn)) (step-eq refl (vm-runs Rn))
+    step-core (vnz d s) d c frm bl e m st fs (vnzF d s fs) Rn refl FL facts (def-ds (vnz d s) c d refl refl (Run.apartC Rn)) (step-eq refl (vm-runs Rn))
     where
       w = outOf (nzRun x m)
       st-eq : stepI (vnz d s) e m ≡ (set e d w , nzRun x m)
@@ -1069,7 +1040,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
              → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (insC (vmov d s)) fs)) λ ch
                → chain-ctrls ch ≡ 0 × Ends (stepS VP (vstate frm bl (vmov d s ⨾ c) e m st)) (runS (insC (vmov d s)) fs)
   joint-vmov d s c frm bl e m st fs {x} es Rn =
-    step-core (vmov d s) d c frm bl e m st fs (runS (insC (vmov d s)) fs) Rn
+    step-core (vmov d s) d c frm bl e m st fs (runS (insC (vmov d s)) fs) Rn refl
       (λ a → straight-flat (insC (vmov d s)) fs (λ _ → a) (mov-all {Straight} d s st-load st-store) (mov-all {Keeps} d s kp-load kp-store))
       facts (move-sep c d s (Run.apartC Rn)) (step-eq refl (vm-runs Rn))
     where
