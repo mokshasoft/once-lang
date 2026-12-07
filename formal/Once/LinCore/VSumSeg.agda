@@ -18,6 +18,8 @@ import Data.List
 open import Data.Maybe using (Maybe; just)
 open import Data.Product using (Σ; _×_; _,_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst)
+open import Relation.Nullary using (¬_)
+open import Data.Bool using (false)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
@@ -40,6 +42,14 @@ open import Once.LinCore.VWords fmt ans bw using (module VRelW; ordW)
 open import Once.LinCore.VLower fmt bw using (lay-null; cellW)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Once.LinCore.VSumLoop fmt ans bw using (module L)
+open import Once.LinCore.Events fmt ans bw using (cnt; δ; δ-same)
+open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
+open import Data.List.Relation.Unary.AllPairs using ([]; _∷_)
+open import Data.List.Relation.Unary.Any using (here; there)
+import Data.List.Relation.Unary.All
+open import Data.Nat.Properties using (≤-trans; ≤-reflexive; m≤m+n; m≤n+m)
+open import Data.Empty using (⊥)
+open import Relation.Binary.PropositionalEquality using (sym)
 
 -- the core's list type (D621: `lay-null`)
 IL : Base → LTy
@@ -54,7 +64,7 @@ module S {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
          (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (P : List (VFun ℕ)) where
   open Rel {FS} U wordOf using (W; At; cellPtr)
   open VRelW {FS} U wordOf
-  open L {FS} U ncty wordOf ldConst fr P using (LSeg)
+  open L {FS} U ncty wordOf ldConst fr P using (LSeg; Cells; serials)
 
   -- a list's heads' words, first to last
   heads : ∀ {b} → MV (IL b) → List W
@@ -78,3 +88,57 @@ module S {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
   vv-live (vmuC () _ _ _)
   vv-live vnil = []
   vv-live (vcons (vpair vbase pt) _ lb) = lb ∷ vv-live pt
+
+  ----------------------------------------------------------------------
+  -- ★ D691: THE CELLS THE ARM FREES (`VSumLoop.Cells`): live, of the cons width (`vv-live`), below the
+  -- counter, distinct: the image holds each id at most once (`i-le1`) and θ is injective on what it holds
+  ----------------------------------------------------------------------
+
+  private
+    no2 : 1 Data.Nat.≤ 0 → ⊥
+    no2 ()
+
+  -- each cons node's id is counted in the list
+  ids-cnt : ∀ {b} (v : MV (IL b)) {i} → i ∈ ids v → 1 Data.Nat.≤ cnt v i
+  ids-cnt (mmu i (minl mone)) ()
+  ids-cnt (mmu j (minr (mpair (mbase h) t))) (here refl) = ≤-trans (≤-reflexive (sym (δ-same j))) (m≤m+n (δ j j) (cnt t j))
+  ids-cnt (mmu j (minr (mpair (mbase h) t))) {i} (there m) = ≤-trans (ids-cnt t m) (m≤n+m (cnt t i) (δ j i))
+
+  -- a list held at most once has distinct nodes
+  ids-uniq : ∀ {b} (v : MV (IL b)) → (∀ i → cnt v i Data.Nat.≤ 1) → Unique (ids v)
+  ids-uniq (mmu i (minl mone)) le = []
+  ids-uniq (mmu j (minr (mpair (mbase h) t))) le =
+    Data.List.Relation.Unary.All.tabulate (λ {x} m → two x m) ∷ ids-uniq t (λ i → ≤-trans (m≤n+m (cnt t i) (δ j i)) (le i))
+    where
+      two : ∀ x → x ∈ ids t → j ≡ x → ⊥
+      two x m refl = no2 (≤-trans (ids-cnt t m) (Data.Nat.Properties.≤-pred (subst (λ z → z Data.Nat.+ cnt t j Data.Nat.≤ 1) (δ-same j) (le j))))
+
+  -- distinct held ids, injectively placed, are distinct blocks
+  map-uniq : ∀ (θ : Id → ℕ) (Lv : Id → ℕ) → (∀ i j → 1 Data.Nat.≤ Lv i → 1 Data.Nat.≤ Lv j → θ i ≡ θ j → i ≡ j)
+           → ∀ is → All (λ i → 1 Data.Nat.≤ Lv i) is → Unique is → Unique (serials (Data.List.map (place θ) is))
+  map-uniq θ Lv inj [] _ [] = []
+  map-uniq θ Lv inj (i ∷ is) (li ∷ ls) (ni ∷ u) = go is ls ni ∷ map-uniq θ Lv inj is ls u
+    where
+      go : ∀ js → All (λ j → 1 Data.Nat.≤ Lv j) js → All (λ j → ¬ i ≡ j) js → All (λ y → ¬ θ i ≡ y) (serials (Data.List.map (place θ) js))
+      go [] [] [] = []
+      go (j ∷ js) (lj ∷ ls′) (n ∷ ns) = (λ e → n (inj i j li lj e)) ∷ go js ls′ ns
+
+  -- ★★ the list's cells, as the arm's call takes them
+  cells-of : ∀ {θ rd al b} {v : MV (IL b)} {ws} (Lv : Id → ℕ) → (∀ i j → 1 Data.Nat.≤ Lv i → 1 Data.Nat.≤ Lv j → θ i ≡ θ j → i ≡ j)
+           → (∀ i → cnt v i Data.Nat.≤ Lv i) → (∀ i → Lv i Data.Nat.≤ 1) → VV (θ , rd , al) v ws
+           → Cells (cellW lay-null (wsz (LF∙ (Kone ⊕f (Kb b ⊗f Idf)) (IL b)))) al (Data.List.map (place θ) (ids v))
+  cells-of {θ} {al = al} {b} {v} Lv inj cv l1 vv = record
+    { c-live  = lv (ids v) (vv-live vv)
+    ; c-pos   = Data.Nat.s≤s Data.Nat.z≤n
+    ; c-uniq  = map-uniq θ Lv inj (ids v) (Data.List.Relation.Unary.All.tabulate (λ {x} m → ≤-trans (ids-cnt v m) (cv x)))
+                  (ids-uniq v (λ i → ≤-trans (cv i) (l1 i)))
+    ; c-below = bl (ids v) (vv-live vv) }
+    where
+      k = cellW lay-null (wsz (LF∙ (Kone ⊕f (Kb b ⊗f Idf)) (IL b)))
+      lv : ∀ is → All (λ i → LiveB al (θ i) k) is
+         → All (λ x → (AllocState.block-size al x ≡ k) × (AllocState.freed al x ≡ false)) (serials (Data.List.map (place θ) is))
+      lv [] [] = []
+      lv (i ∷ is) ((f , sz , _) ∷ a) = (sz , f) ∷ lv is a
+      bl : ∀ is → All (λ i → LiveB al (θ i) k) is → All (λ x → x Data.Nat.< AllocState.next-heap-ref al) (serials (Data.List.map (place θ) is))
+      bl [] [] = []
+      bl (i ∷ is) ((_ , _ , b′) ∷ a) = b′ ∷ bl is a

@@ -28917,3 +28917,14 @@ own SigOps.**
   `VSumLoop.Cells`' `c-live`/`c-below` need.
 - Still to come for `Cells`: `c-uniq`, from θ injective on live ids together with the image's `i-le1`.
 - Nothing in `Certified` imports `VWords`, so the slot path is unaffected.
+
+**D691 (2026-12-07, unattended under keep-going): the arm's cells from the relation (`VSumSeg.cells-of`).**
+- `cells-of` builds `VSumLoop.Cells wC al (map (place θ) (ids v))` from:
+  - a list's `VV`, whose cons cells are live blocks of the cons width (D690);
+  - the image holding each id at most once (`∀ i → Lv i ≤ 1`, i.e. `i-le1`), with the list held
+    (`cnt v ≤ Lv`);
+  - θ injective on held ids.
+- Helper lemmas: `ids-cnt`, `ids-uniq`, `map-uniq`.
+- θ's injectivity is not a `VRelated` field. It goes beside `VRelated` in the base relation, as
+  `Inj θ live`, which every non-allocating step keeps because the held set only shrinks.
+- This is the `Cells` premise of `VSumCall.callRun`.
