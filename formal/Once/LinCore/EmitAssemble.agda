@@ -45,7 +45,7 @@ module Once.LinCore.EmitAssemble (fmt : TargetNum) {FS : FrameSemantics} where
 
 import Once.LinCore.VEmit
 import Once.LinCore.EmitJump
-open import Once.LinCore.VCode fmt using (VFun; VIns; vmov; vld; vaddr; valloc; vfree; vlit; vtag; vcode; vnz)
+open import Once.LinCore.VCode fmt using (VFun; VIns; vmov; vld; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vnz)
 open import Once.LinCore.EmitFlat {FS} using (runS)
 open import Once.LinCore.EmitJoint fmt {FS} using (Keeps; runS-keeps)
 import Once.LinCore.EmitJoint
@@ -176,7 +176,7 @@ open import Once.LinCore.EmitStop fmt {FS} using (module Stopped)
 open import Once.LinCore.EmitFrames {FS} using (free-run; freeB-run; other-refl)
 import Once.LinCore.EmitNz
 open import Once.LinCore.EmitFlat {FS} using (Straight; st-load; st-store)
-open import Once.LinCore.EmitJoint fmt {FS} using (module Joint; kp-load; kp-store; keeps-of)
+open import Once.LinCore.EmitJoint fmt {FS} using (module Joint; kp-load; kp-store; keeps-of; kp-chain)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open FlatMachine {FS} using (FlatState)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
@@ -320,6 +320,37 @@ module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       frames′ : Frames (FunP.B P) (VState.stack (stepS VP (vstate frm bl (i ⨾ c) e m st))) (runS t fs)
       frames′ = subst (λ st₀ → Frames (FunP.B P) st₀ (runS t fs)) (sym (proj₁ (proj₂ G)))
                   (frames-run t K (free-run t (CF.syn-free P (lit-free lc) sy) fs) (freeB-run (FunP.B P) t (CF.syn-freeB P (lit-freeB lc (FunP.B P)) sy) fs) (Live.frames L))
+
+  -- ★ (D650) the chain free: its joint, the frames kept (two loads and the chain free write no slot)
+  step-vfreec : ∀ {f l j c frm bl e m st fs} (L : Live (vstate frm bl (vfreec f l j ⨾ c) e m st) fs)
+              → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (CE.insC (Live.P L) (vfreec f l j)) fs)) λ ch
+                → chain-ctrls ch ≡ 0 × Rel (stepS VP (vstate frm bl (vfreec f l j ⨾ c) e m st)) (runS (CE.insC (Live.P L) (vfreec f l j)) fs)
+  step-vfreec {f} {l} {j} {c} {frm} {bl} {e} {m} {st} {fs} L =
+    proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J)) , lift L (proj₂ (proj₂ (proj₂ J))) frames′ fe′ (stays L tt)
+    where
+      P  = Live.P L
+      Rn = Live.run L
+      σ₀ = vstate frm bl (vfreec f l j ⨾ c) e m st
+      J  = CJ.joint-vfreec P f l j c frm bl e m st fs (proj₂ (def-use P (vfreec f l j) Rn f (here f (l ∷ []))))
+             (proj₂ (def-use P (vfreec f l j) Rn l (CJ.second-mem P f l))) Rn
+      t  = CE.insC P (vfreec f l j)
+      fe′ : VState.frame (stepS VP σ₀) ≡ frm
+      fe′ = cong VState.frame (CJ.step-eq P {σ₀} refl (CJ.vm-runs P Rn))
+      se′ : VState.stack (stepS VP σ₀) ≡ st
+      se′ = cong VState.stack (CJ.step-eq P {σ₀} refl (CJ.vm-runs P Rn))
+      gq : ∀ {Q : AbstractInstr → Set} → (∀ src r → Q (instr-load src r)) → ∀ r n → Q (CE.get P r n)
+      gq {Q} ql r n = go (CE.inReg P n)
+        where
+          go : ∀ b → Q (if b then instr-load (s-reg (CE.gp P n)) r else instr-load (s-word (p-slot (CE.sl P n))) r)
+          go true  = ql _ _
+          go false = ql _ _
+      K : All Keeps t
+      K = gq {Keeps} kp-load Output f ∷ gq {Keeps} kp-load Input1 l ∷ kp-chain j ∷ []
+      frames′ : Frames (FunP.B P) (VState.stack (stepS VP σ₀)) (runS t fs)
+      frames′ = subst (λ st₀ → Frames (FunP.B P) st₀ (runS t fs)) (sym se′)
+                  (frames-run t K (free-run t (gq {Free} (λ _ _ _ _ → tt) Output f ∷ gq {Free} (λ _ _ _ _ → tt) Input1 l ∷ (λ _ _ → tt) ∷ []) fs)
+                     (freeB-run (FunP.B P) t (gq {FreeB (FunP.B P)} (λ _ _ _ _ → tt) Output f ∷ gq {FreeB (FunP.B P)} (λ _ _ _ _ → tt) Input1 l ∷ (λ _ _ → tt) ∷ []) fs)
+                     (Live.frames L))
 
   -- ★ `out-nz` keeps the frames, faulting or not
   frames-nz : ∀ {b st fs} → Frames b st fs → Frames b st (nzF fs)

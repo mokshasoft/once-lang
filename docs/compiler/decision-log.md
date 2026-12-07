@@ -28231,3 +28231,27 @@ one segment step: StepSim's step takes K ≥ 1 VCode steps, the observables unch
   case's "nothing else changed" through every layer.
 - GOAL.md is unaffected: the simulation's statement (`EmitSim`) is unchanged, and only the proof's
   bookkeeping grows.
+
+**D650 (2026-12-07, unattended under keep-going, for review; revises D647 and D649's trigger): the emission
+covers the register SigOp, the fused load and the chain free per instruction; D632's loop invariant
+belongs to the schema's lowering (R2b), on the VCode machine.**
+- The finding: D635 inlines EVERY register SigOp (`insC (vop …)` when `regSig s`), in any function, not
+  only in an arm.
+  - Under D647 the emission theorem then excludes any program that has register SigOps outside the
+    arm.
+  - D649's segment from a jump into a non-plain block is owed at every Live state that enters one.
+    For the sum arm these are its head's branch (both directions) and its cons block's branch, so it
+    does not reduce to one loop either.
+- The principle: the emission (`VEmit`, VCode → flat) is a generic pass, and its correctness should hold
+  for every VCode program. Schema-specific reasoning belongs where the schema is introduced. That is
+  `VLower.sumFoldFun` against the image's cata (R2b), where D632's shape (one location map, `LSeg`
+  over the heap) states the loop on the VCode machine.
+- The choice:
+  - The emission's per-instruction simulation takes the chain free (`vfreec`: two moves and the same
+    flat `instr-free-chain`, as `vfree`), the register SigOp (`vopReg`: the operands' loads, then
+    `r-sigop`), and the fused load (the `vld` and its `vop` as one D649 segment, K = 1).
+  - The register SigOp's answer fact is a residue field: the VCode buffer SigOp's word is
+    `rSigopVal` of the operand words, no gate fault. It is like `AnsEx` (D607/D609), discharged from
+    R2b's typing at reached states.
+  - D647's plainness then goes, and so does D649's arm trigger. D649's `Seg` stays, for the fusion.
+- Order: `vfreec` first, then the unfused register SigOp, then the fusion. Plainness shrinks at each step.

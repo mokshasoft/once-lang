@@ -241,10 +241,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
                   (Once.LinCore.VCheckSound.∧-r fmt {Once.LinCore.EmitVop.VopShape.argOKb fmt {FS} ldConst (Sig.sA s) kA as} ok) (insB L)
           r   = step-vop L (insB L) aok nok ex
       in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
-    stepIns (vfreec f l j) L _ = Data.Empty.⊥-elim (ft (CJ.Run.plain {Live.P L} (Live.run L)))
-      where
-        ft : false ≡ true → ⊥
-        ft ()
+    stepIns (vfreec f l j) L _ = let r = step-vfreec L in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
     stepIns (vcall fn as rs) L ce = wrap1 L refl (step-vcall L (callB L as rs refl) (FunP.crossC (Live.P L) (proj₂ (Live.place L))) ce)
     stepIns (vcallc x w as rs) L (hl , ℓ , ex , w1 , cw , ib , ce) =
       wrap1 L refl (step-vcallc L ex w1 cw ib (callB L as rs refl) (FunP.crossCc (Live.P L) (proj₂ (Live.place L))) ce)

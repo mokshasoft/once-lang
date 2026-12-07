@@ -136,6 +136,12 @@ kp-alloc n = keeps-of (instr-alloc-heap n) (λ _ _ → refl) (λ _ _ → refl)
 kp-free : ∀ n → Keeps (instr-free-heap n)
 kp-free n = keeps-of (instr-free-heap n) (λ _ _ → refl) (λ _ _ → refl)
 
+-- (D650) the chain free marks blocks alone
+kp-chain : ∀ n → Keeps (instr-free-chain n)
+kp-chain n = keeps-of (instr-free-chain n)
+  (λ s al → cong AllocState.frame-slots (proj₂ (AbstractExec.chain-alloc {FS} n (AllocState.next-heap-ref al) (readReg (LocState.regs s) Output) (readReg (LocState.regs s) Input1) s al)))
+  (λ s al → cong AllocState.current-frame (proj₂ (AbstractExec.chain-alloc {FS} n (AllocState.next-heap-ref al) (readReg (LocState.regs s) Output) (readReg (LocState.regs s) Input1) s al)))
+
 -- ★ D558: the flat `out-nz` — the frame kept; when it runs, the pc on by one
 nz-slots : ∀ v fs → AllocState.frame-slots (falloc (do-nz v fs)) ≡ AllocState.frame-slots (falloc fs)
 nz-slots (SV-Lit fits-int n)   fs = Keeps.k-slots (keeps-of (instr-reg-op out-nz) (λ _ _ → refl) (λ _ _ → refl)) fs
@@ -193,7 +199,7 @@ module Plain (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
   -- ★ (D647) the code the generic chain covers: no SigOp inlined, no chain free (those are the arm's)
   plainI : VIns ℕ → Bool
   plainI (vop s as rs)    = Data.Bool.not (regSig s)
-  plainI (vfreec f l j)   = false
+  plainI (vfreec f l j)   = true
   plainI (vmov d s)       = true
   plainI (vld d p j)      = true
   plainI (vst p j s)      = true
@@ -561,7 +567,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
 
   open InFun owner B fb col us using (put)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (set; outOf; run)
-  open import Once.LinCore.EmitFlat {FS} using (st-load; st-store; st-free)
+  open import Once.LinCore.EmitFlat {FS} using (st-load; st-store; st-free; st-free-chain)
 
   -- `put d`'s one instruction
   put-all : ∀ {Q : AbstractInstr → Set} d → Q (instr-load (s-reg Output) (Gp (col d))) → Q (store-at-slot (suc (B + col d))) → All Q (put d)
@@ -855,7 +861,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
   open import Once.LinCore.EmitStore fmt {FS} using (module StoreStep)
   open StoreStep ldConst k ro B owner fb col us using (vst-step; vstM; vst-hns)
   open import Once.LinCore.EmitFree fmt {FS} using (module FreeStep)
-  open FreeStep ldConst k ro B owner fb col us using (vfree-step; vfrM; vfree-hns)
+  open FreeStep ldConst k ro B owner fb col us using (vfree-step; vfrM; vfree-hns; vfreec-step; vfcM; vfreec-hns)
   open import Data.Bool.Properties using (∨-zeroʳ)
   open InFun owner B fb col us using (get)
 
@@ -897,6 +903,33 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
                        (Run.rel Rn) (Run.runs Rn) (fits fs (Run.slots Rn) p) (fits fs (Run.slots Rn) s) nm live
         ; k-env  = λ n → cong (λ r → proj₁ r n) st-eq
         ; k-hns  = λ nsE H → subst (λ r → HeapNS (Mem.loc (proj₂ r))) (sym st-eq) (vst-hns x y j m (nsE p x ep) (nsE s y es) H) }
+
+  -- ★★ D650: `vfreec f l j` — `f`'s word into `Output`, `l`'s into `Input1`, the chain free
+  joint-vfreec : ∀ f l j c frm bl e m st fs {x y} → e f ≡ just x → e l ≡ just y → Run (vstate frm bl (vfreec f l j ⨾ c) e m st) fs
+               → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (insC (vfreec f l j)) fs)) λ ch
+                 → chain-ctrls ch ≡ 0 × Ends (stepS VP (vstate frm bl (vfreec f l j ⨾ c) e m st)) (runS (insC (vfreec f l j)) fs)
+  joint-vfreec f l j c frm bl e m st fs {x} {y} ef el Rn =
+    keep-straight (vfreec f l j) c frm bl e m st fs Rn facts (step-eq refl (vm-runs Rn))
+    where
+      st-eq : stepI (vfreec f l j) e m ≡ (e , vfcM x y j m)
+      st-eq = trans (cong (Data.Maybe.maybe′ (λ x′ → Data.Maybe.maybe′ (λ y′ → e , vfcM x′ y′ j m) (e , faultM m) (e l)) (e , faultM m)) ef)
+                    (cong (Data.Maybe.maybe′ (λ y′ → e , vfcM x y′ j m) (e , faultM m)) el)
+      gq : ∀ {Q : AbstractInstr → Set} → (∀ src r → Q (instr-load src r)) → ∀ r n → Q (get r n)
+      gq {Q} ql r n = go (col n <ᵇ k)
+        where
+          go : ∀ b → Q (if b then instr-load (s-reg (Gp (col n))) r else instr-load (s-word (p-slot (suc (B + col n)))) r)
+          go true  = ql _ _
+          go false = ql _ _
+      facts : KeepFacts (vfreec f l j) e m fs
+      facts = record
+        { k-def  = refl
+        ; k-str  = gq {Straight} st-load Output f ∷ gq {Straight} st-load Input1 l ∷ st-free-chain j ∷ []
+        ; k-keep = gq {Keeps} kp-load Output f ∷ gq {Keeps} kp-load Input1 l ∷ kp-chain j ∷ []
+        ; k-step = λ {Lin} {out} nsE us nm live →
+                     vfreec-step f l j e m fs {Lin} {out} {x} {y} ef el (us f (first-mem f l)) (us l (second-mem f l))
+                       (Run.rel Rn) (Run.runs Rn) (fits fs (Run.slots Rn) f) (fits fs (Run.slots Rn) l) nm live
+        ; k-env  = λ n → cong (λ r → proj₁ r n) st-eq
+        ; k-hns  = λ nsE H → subst (λ r → HeapNS (Mem.loc (proj₂ r))) (sym st-eq) (vfreec-hns x y j m H) }
 
   joint-vfree : ∀ p j c frm bl e m st fs {x} → e p ≡ just x → Run (vstate frm bl (vfree p j ⨾ c) e m st) fs
               → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (insC (vfree p j)) fs)) λ ch
