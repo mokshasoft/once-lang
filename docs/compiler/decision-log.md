@@ -28970,3 +28970,15 @@ own SigOps.**
 - The change is a refactor with no change in behaviour.
 - Checks: `make malonzo` and `cabal build`, the extraction-sync check (OK), and the asm diff of every
   bench/cata row × mode × arch × path, old vs new, with 216/216 identical.
+
+**D696 (2026-12-07, unattended under keep-going): a block's name finds its function (`LinCore/VFind`).**
+- `find-block`: in `ProgramV.funsOf ks es j`, `findFn` of `e-fn (nameOf (j + idx p))` is
+  `just (blockFun (j + idx p) κ (lookupA es p))`.
+- Why the search reaches the right function:
+  - block functions are named `e-fn (nameOf j)` (`name-block`);
+  - trampolines are `e-thunk`s, which `findFn` skips (`tramp-thunk`, `skip`);
+  - names are injective (`LabelsI.nameOf-inj`).
+- `block-sum`: given `sumFold? F alg ≡ just r`, a fold block's function is
+  `sumFoldFun j (wsz E) (cellW …) r`. This uses D695's `sumFoldOr`.
+- Left for the full program: the main function's name `nameOf (length (allK U))` differs from every
+  block's. Adding it is one `if-false` step when the program is `mainV ∷ vprog`.
