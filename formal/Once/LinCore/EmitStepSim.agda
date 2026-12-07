@@ -103,7 +103,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
                                        × (Once.LinCore.VEmit.Emit.regSig fmt ldConst k ro s ≡ true → ∀ {ws} → gets e as ≡ just ws → RegAns.RegEx ldConst s ws m)
   HypI P (vcall fn as rs)   c e m fs = ∀ {ws} → gets e as ≡ just ws → CC.Callee P (e-fn fn) ws rs
   -- (D652) a load the emission fuses into the register SigOp after it: the pair's residue
-  HypI P (vld h p j)        c e m fs = CJ.fusedAt P h p j c ≡ true → CFz.FzEx P e m h p j c
+  HypI P (vld h p j)        c e m fs = CFu.fusedAt P h p j c ≡ true → CFz.FzEx P e m h p j c
   HypI P (vcallc x w as rs) c e m fs =
     Σ _ λ hl → Σ _ λ ℓ → e x ≡ just (SV-Ptr (AtDynamic hl)) × 1 ≤ w
     × LocState.heapMem (FlatState.floc fs) (offsetHL hl w) ≡ just (SV-Code ℓ)
@@ -252,12 +252,12 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   module _ (lc : LitC) where
     private
       syn : ∀ {i c frm bl e m st fs} (L : Live (vstate frm bl (i ⨾ c) e m st) fs) → CF.SynI (Live.P L) i
-          → (∀ d s → ¬ i ≡ vnz d s) → CJ.seqI (Live.P L) i c ≡ true → ctrlC {FS} ldConst fr (i ⨾ c) ≡ 0 → Out (vstate frm bl (i ⨾ c) e m st) fs
+          → (∀ d s → ¬ i ≡ vnz d s) → CFu.seqI (Live.P L) i c ≡ true → ctrlC {FS} ldConst fr (i ⨾ c) ≡ 0 → Out (vstate frm bl (i ⨾ c) e m st) fs
       syn L sy nnz sq z = let r = step-syn lc L sy nnz sq in wrap0 L z (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
 
     -- (D652) an instruction whose code is its own
     stepIns : ∀ i {c frm bl e m st fs} (L : Live (vstate frm bl (i ⨾ c) e m st) fs) → HypI (Live.P L) i c e m fs
-            → CJ.seqI (Live.P L) i c ≡ true → Out (vstate frm bl (i ⨾ c) e m st) fs
+            → CFu.seqI (Live.P L) i c ≡ true → Out (vstate frm bl (i ⨾ c) e m st) fs
     stepIns (vmov d s)    L _ q = syn L (CF.s-mov {Live.P L} d s) (λ _ _ ()) q refl
     stepIns (vld d p j)   L _ q = syn L (CF.s-ld {Live.P L} d p j) (λ _ _ ()) q refl
     stepIns (vaddr d p j) L _ q = syn L (CF.s-addr {Live.P L} d p j) (λ _ _ ()) q refl
@@ -278,7 +278,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
       not-f : ∀ {b} → Data.Bool.not b ≡ false → b ≡ true
       not-f {true} _ = refl
 
-      isJ-eq : ∀ P {A : Set} (M : Maybe A) → CJ.isJ P M ≡ true → Σ A λ a → M ≡ just a
+      isJ-eq : ∀ P {A : Set} (M : Maybe A) → CFu.isJ P M ≡ true → Σ A λ a → M ≡ just a
       isJ-eq P (just a) _ = a , refl
       isJ-eq P nothing  ()
 
@@ -291,16 +291,23 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
       fzSeg : ∀ {h p j s as r c′ c₀ ars frm bl e m st fs} (L : Live (vstate frm bl (vld h p j ⨾ vop s as (r ∷ []) ⨾ c′) e m st) fs)
             → CE.fuse? (Live.P L) h p s as ≡ true
             → CE.opRegs (Live.P L) (CE.atH (Live.P L) h (CE.gp (Live.P L) p , j)) (CE.spillRegs (Live.P L)) as ≡ just (c₀ , ars)
+            → CFu.fusedAt (Live.P L) h p j (vop s as (r ∷ []) ⨾ c′) ≡ true
             → CFz.FzEx (Live.P L) e m h p j (vop s as (r ∷ []) ⨾ c′)
             → ArmSeg (vstate frm bl (vld h p j ⨾ vop s as (r ∷ []) ⨾ c′) e m st) fs
-      fzSeg {h} {p} {j} {s} {as} {r} {c′} {c₀} {ars} {frm} {bl} {e} {m} {st} {fs} L fq oe Z =
+      fzSeg {h} {p} {j} {s} {as} {r} {c′} {c₀} {ars} {frm} {bl} {e} {m} {st} {fs} L fq oe fa Z =
         record { K = 1 ; M = M ; fs′ = fs′ ; ch = ch
                ; rel = subst (λ σ′ → Rel σ′ fs′) (sym (trans (cong (stepS VP) s₁) s₂)) R
                ; ctl = subst (_≤ chain-ctrls ch) (sym ctl0) z≤n
                ; qt = qt }
         where
           σ  = vstate frm bl (vld h p j ⨾ vop s as (r ∷ []) ⨾ c′) e m st
-          F  = step-fused L fq oe Z
+          P₀ = Live.P L
+          -- (D653) the program's check: the loaded name dead after the SigOp
+          dead = Once.LinCore.EmitJoint.FuseCheck.fz-dead fmt {FS} ldConst k ro (FunP.owner P₀) (FunP.B P₀) (FunP.fb P₀) (FunP.col P₀) (FunP.us P₀)
+                   (FunP.LI P₀) (FunP.Pm P₀) h p j s as (r ∷ []) c′
+                   (Once.LinCore.VCheckSound.allS-at fmt (Once.LinCore.EmitJoint.FuseCheck.fzDeadI fmt {FS} ldConst k ro (FunP.owner P₀) (FunP.B P₀) (FunP.fb P₀) (FunP.col P₀) (FunP.us P₀) (FunP.LI P₀) (FunP.Pm P₀))
+                      (FunP.fn P₀) (proj₂ (Live.place L)) (FunP.fzT P₀)) fa
+          F  = step-fused L fq oe dead Z
           x  = proj₁ F
           w  = proj₁ (proj₂ F)
           ws = proj₁ (proj₂ (proj₂ F))
@@ -328,7 +335,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
 
       -- the emission's decision taken apart: the SigOp after the load, one answer, its operands placed
       fzRs : ∀ {h p j s as c′ frm bl e m st fs} rs (L : Live (vstate frm bl (vld h p j ⨾ vop s as rs ⨾ c′) e m st) fs)
-           → CJ.fz (Live.P L) rs (CE.fuse? (Live.P L) h p s as) (CE.opRegs (Live.P L) (CE.atH (Live.P L) h (CE.gp (Live.P L) p , j)) (CE.spillRegs (Live.P L)) as) ≡ true
+           → CFu.fz (Live.P L) rs (CE.fuse? (Live.P L) h p s as) (CE.opRegs (Live.P L) (CE.atH (Live.P L) h (CE.gp (Live.P L) p , j)) (CE.spillRegs (Live.P L)) as) ≡ true
            → CFz.FzEx (Live.P L) e m h p j (vop s as rs ⨾ c′)
            → ArmSeg (vstate frm bl (vld h p j ⨾ vop s as rs ⨾ c′) e m st) fs
       fzRs {h} {p} {j} {s} {as} [] L () Z
@@ -336,11 +343,11 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
         let P = Live.P L
             M = CE.opRegs P (CE.atH P h (CE.gp P p , j)) (CE.spillRegs P) as
             J = isJ-eq P M (Once.LinCore.VCheckSound.∧-r fmt {CE.fuse? P h p s as} q)
-        in fzSeg L (Once.LinCore.VCheckSound.∧-l fmt {CE.fuse? P h p s as} q) (proj₂ J) Z
+        in fzSeg L (Once.LinCore.VCheckSound.∧-l fmt {CE.fuse? P h p s as} q) (proj₂ J) q Z
       fzRs (r ∷ r′ ∷ rs) L () Z
 
       fusedSeg : ∀ {h p j c frm bl e m st fs} (L : Live (vstate frm bl (vld h p j ⨾ c) e m st) fs)
-               → CJ.fusedAt (Live.P L) h p j c ≡ true → CFz.FzEx (Live.P L) e m h p j c
+               → CFu.fusedAt (Live.P L) h p j c ≡ true → CFz.FzEx (Live.P L) e m h p j c
                → ArmSeg (vstate frm bl (vld h p j ⨾ c) e m st) fs
       fusedSeg {c = vop s as rs ⨾ c′} L q Z = fzRs rs L q Z
       fusedSeg {c = vmov d s ⨾ c′} L () Z
@@ -363,7 +370,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
 
       -- (D652) an instruction whose code is not its own: a load fused into the SigOp after it
       unseq : ∀ i {c frm bl e m st fs} (L : Live (vstate frm bl (i ⨾ c) e m st) fs) → HypI (Live.P L) i c e m fs
-            → CJ.seqI (Live.P L) i c ≡ false → ArmSeg (vstate frm bl (i ⨾ c) e m st) fs
+            → CFu.seqI (Live.P L) i c ≡ false → ArmSeg (vstate frm bl (i ⨾ c) e m st) fs
       unseq (vld h p j) L H q = fusedSeg L (not-f q) (H (not-f q))
       unseq (vmov d s) L H ()
       unseq (vst p j s) L H ()
@@ -381,9 +388,9 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
 
     -- ★ a running state's step, its case's assumptions given (D652: a fused load and SigOp, their segment)
     stepLive : ∀ {σ fs} (L : Live σ fs) → Hyp L → ArmSeg σ fs
-    stepLive {vstate frm bl (i ⨾ c) e m st} {fs} L H = go (CJ.seqI (Live.P L) i c) refl
+    stepLive {vstate frm bl (i ⨾ c) e m st} {fs} L H = go (CFu.seqI (Live.P L) i c) refl
       where
-        go : ∀ x → CJ.seqI (Live.P L) i c ≡ x → ArmSeg (vstate frm bl (i ⨾ c) e m st) fs
+        go : ∀ x → CFu.seqI (Live.P L) i c ≡ x → ArmSeg (vstate frm bl (i ⨾ c) e m st) fs
         go true  q = one {FS} ldConst fr (stepIns i L H q)
         go false q = unseq i L H q
     stepLive {vstate frm bl (jmp l as) e m st} {fs} L H =
@@ -487,13 +494,19 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   -- its block's `BlockAt` — the checker's facts (VCheckSound) and the label's (EmitImage)
   ----------------------------------------------------------------------
 
+  -- (D653) a function's fused-load check, over its own emission parameters
+  FzD : VFun ℕ → VIns ℕ → VCode ℕ → Bool
+  FzD f = Once.LinCore.EmitJoint.FuseCheck.fzDeadI fmt {FS} ldConst k ro (VFun.name f) (bufOf f) (frOf f) (colOf f) (usesF f)
+            (Once.LinCore.VAlloc.lookupL fmt (Once.LinCore.VAlloc.livesF fmt f)) (Once.LinCore.VAlloc.paramsOf fmt (VFun.blocks f))
+
   module ImageFacts (kg : k Data.Nat.≤ FrameSemantics.fs-gp FS) (lc : LitC) (mainF : VFun ℕ)
                     (img : image ≡ Once.LinCore.VEmit.Emit.progC fmt ldConst k ro mainF VP)
                     (nu : Once.LinCore.EmitImage.NamesU fmt {FS} (mainF ∷ VP))
                     (frq : ∀ f → fr f ≡ Once.LinCore.VEmit.Emit.frOf fmt ldConst k ro f)
                     (pv : All (λ f → Once.LinCore.VCheckSound.Valid.validF fmt ldConst k ro f ≡ true
                                      × Once.LinCore.VCheckSound.callsF fmt VP f ≡ true
-                                     × Once.LinCore.VCheckSound.allIF fmt (Once.LinCore.EmitVop.VopShape.vopI fmt {FS} ldConst) f ≡ true) VP) where
+                                     × Once.LinCore.VCheckSound.allIF fmt (Once.LinCore.EmitVop.VopShape.vopI fmt {FS} ldConst) f ≡ true
+                                     × Once.LinCore.VCheckSound.allSF fmt (FzD f) f ≡ true) VP) where
     open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (findFn)
     open Once.LinCore.VCheckSound.Valid fmt ldConst k ro using (validF; module OfValid)
 
@@ -573,8 +586,9 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
     -- ★ the running function's parameters, from its layout (the target's registers no more than its own), its blocks
     -- placed and checked (D598)
     funP : ∀ f → validF f ≡ true → Home f → Once.LinCore.VCheckSound.callsF fmt VP f ≡ true
-         → Once.LinCore.VCheckSound.allIF fmt (Once.LinCore.EmitVop.VopShape.vopI fmt {FS} ldConst) f ≡ true → FunP
-    funP f ok h cf vf = record
+         → Once.LinCore.VCheckSound.allIF fmt (Once.LinCore.EmitVop.VopShape.vopI fmt {FS} ldConst) f ≡ true
+         → Once.LinCore.VCheckSound.allSF fmt (FzD f) f ≡ true → FunP
+    funP f ok h cf vf zf = record
       { B = bufOf f ; fb = frOf f ; FR = frOf f ; owner = VFun.name f ; col = colOf f ; us = usesF f ; nb = length (VFun.blocks f)
       ; LI = Once.LinCore.VAlloc.lookupL fmt (Once.LinCore.VAlloc.livesF fmt f) ; Pm = Once.LinCore.VAlloc.paramsOf fmt (VFun.blocks f)
       ; ps = InFun.paramsAt (VFun.name f) (bufOf f) (frOf f) (colOf f) (usesF f) (VFun.blocks f)
@@ -587,7 +601,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
       ; crossC = OfValid.cross-call f ok ; crossCc = OfValid.cross-callc f ok
       ; callT = λ p → let r = Once.LinCore.VCheckSound.call-at fmt VP f p cf
                       in proj₁ r , trans (Once.LinCore.VCheckSound.lookupF-eq fmt {FS} Data.Nat._≟_ ldConst fr VP _) (proj₁ (proj₂ r)) , proj₂ (proj₂ r)
-      ; vopT = vf }
+      ; vopT = vf ; fzT = zf }
 
     ----------------------------------------------------------------------
     -- ★★ (D605) THE CALLEE of a direct call, from the program: found by `findFn`, its code where the call's scan lands
@@ -619,7 +633,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
            , trans (cong (findFn VP) (found-name VP q e)) e )
 
     funOf : ∀ q {F} → findFn VP q ≡ just F → FunP
-    funOf q {F} e = let v = found-all VP q pv e in funP F (proj₁ v) (homeOf q e) (proj₁ (proj₂ v)) (proj₂ (proj₂ v))
+    funOf q {F} e = let v = found-all VP q pv e in funP F (proj₁ v) (homeOf q e) (proj₁ (proj₂ v)) (proj₁ (proj₂ (proj₂ v))) (proj₂ (proj₂ (proj₂ v)))
 
 
     private

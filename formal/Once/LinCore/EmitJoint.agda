@@ -193,6 +193,55 @@ open import Once.LinCore.EmitNames fmt using (module Def; module OnWalk; not-one
 open import Once.LinCore.EmitStop fmt {FS} using (NS; ns-lit; ns-tag; ns-code; ns-heap; HeapNS; module Stopped; module Words)
 open import Data.Maybe.Properties using (just-injective)
 
+-- ★ (D652) where the emission fuses a load into the register SigOp after it (D635's `fuse?`, its operands
+-- placed, one answer): the load's code is not its own there
+module Fusion (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (owner : EntryId) (B fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
+  private
+    module IF = Once.LinCore.VEmit.Emit.InFun fmt ldConst k ro owner B fb col us
+
+  isJ : ∀ {A : Set} → Maybe A → Bool
+  isJ (just _) = true
+  isJ nothing  = false
+
+  fz : List ℕ → Bool → Maybe (AbstractTrace × List ROpnd) → Bool
+  fz (r ∷ []) b M = b ∧ isJ M
+  {-# CATCHALL #-}
+  fz rs       b M = false
+
+  fusedAt : ℕ → ℕ → ℕ → VCode ℕ → Bool
+  fusedAt h p j (vop s as rs ⨾ c) = fz rs (IF.fuse? h p s as) (IF.opRegs (IF.atH h (IF.gp p , j)) IF.spillRegs as)
+  {-# CATCHALL #-}
+  fusedAt h p j c                 = false
+
+  -- an instruction whose code is its own, then the rest's
+  seqI : VIns ℕ → VCode ℕ → Bool
+  seqI (vld h p j) c = Data.Bool.not (fusedAt h p j c)
+  {-# CATCHALL #-}
+  seqI i c           = true
+
+-- ★ (D653) THE PROGRAM CHECK at a fused load: its name dead after the SigOp (its word has no location)
+module FuseCheck (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (owner : EntryId) (B fb : ℕ) (col : ℕ → ℕ) (us : List ℕ)
+                 (LI Pm : ℕ → List ℕ) where
+  open Fusion ldConst k ro owner B fb col us using (fusedAt)
+  open Walk LI Pm using (walk)
+
+  restDead : ℕ → VCode ℕ → Bool
+  restDead h (i ⨾ c) = Data.Bool.not (memN h (proj₁ (walk c)))
+  {-# CATCHALL #-}
+  restDead h c       = true
+
+  fzDeadI : VIns ℕ → VCode ℕ → Bool
+  fzDeadI (vld h p j) c = Data.Bool.not (fusedAt h p j c) ∨ restDead h c
+  {-# CATCHALL #-}
+  fzDeadI i c           = true
+
+  fz-dead : ∀ h p j s as rs c → fzDeadI (vld h p j) (vop s as rs ⨾ c) ≡ true → fusedAt h p j (vop s as rs ⨾ c) ≡ true
+          → memN h (proj₁ (walk c)) ≡ false
+  fz-dead h p j s as rs c q f = nt (memN h (proj₁ (walk c))) (subst (λ b → Data.Bool.not b ∨ Data.Bool.not (memN h (proj₁ (walk c))) ≡ true) f q)
+    where
+      nt : ∀ b → Data.Bool.not b ≡ true → b ≡ false
+      nt false _ = refl
+
 module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ))
              (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) (LI Pm ps : ℕ → List ℕ) (nb : ℕ)
              (image : AbstractTrace) (FR : ℕ)
@@ -223,27 +272,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
   ins-vop : ∀ s as rs → regSig s ≡ false → insC (vop s as rs) ≡ IF.vopBuf s as rs
   ins-vop s as rs rg = cong (λ b → if b then IF.vopReg s as rs (IF.opRegs IF.noMem IF.spillRegs as) else IF.vopBuf s as rs) rg
 
-  -- ★ (D652) where the emission fuses a load into the register SigOp after it (D635's `fuse?`, its operands
-  -- placed, one answer): the load's code is not its own there
-  isJ : ∀ {A : Set} → Maybe A → Bool
-  isJ (just _) = true
-  isJ nothing  = false
-
-  fz : List ℕ → Bool → Maybe (AbstractTrace × List ROpnd) → Bool
-  fz (r ∷ []) b M = b ∧ isJ M
-  {-# CATCHALL #-}
-  fz rs       b M = false
-
-  fusedAt : ℕ → ℕ → ℕ → VCode ℕ → Bool
-  fusedAt h p j (vop s as rs ⨾ c) = fz rs (IF.fuse? h p s as) (IF.opRegs (IF.atH h (IF.gp p , j)) IF.spillRegs as)
-  {-# CATCHALL #-}
-  fusedAt h p j c                 = false
-
-  -- an instruction whose code is its own, then the rest's
-  seqI : VIns ℕ → VCode ℕ → Bool
-  seqI (vld h p j) c = Data.Bool.not (fusedAt h p j c)
-  {-# CATCHALL #-}
-  seqI i c           = true
+  open Fusion ldConst k ro owner B fb col us
 
   private
     vld-seq : ∀ nx m h p j c → Data.Bool.not (fusedAt h p j c) ≡ true

@@ -473,6 +473,27 @@ allI-at p f {i} {c} (inj₁ s)            q = ∧-l {p i} (allI-suffix p s (∧-
 allI-at p f {i} {c} (inj₂ (b , bi , s)) q =
   ∧-l {p i} (allI-suffix p s (all-in (λ b → allI p (VBlock.body b)) (VFun.blocks f) bi (∧-r {allI p (VFun.entry f)} q)))
 
+-- ★ (D653) a check of each instruction with the code after it, and at an instruction placed in the function
+allS : (VIns ℕ → VCode ℕ → Bool) → VCode ℕ → Bool
+allS p (i ⨾ c)             = p i c ∧ allS p c
+allS p (jmp l as)          = true
+allS p (brt t l₀ a₀ l₁ a₁) = true
+allS p (ret xs)            = true
+allS p leave               = true
+
+allSF : (VIns ℕ → VCode ℕ → Bool) → VFun ℕ → Bool
+allSF p f = allS p (VFun.entry f) ∧ all (λ b → allS p (VBlock.body b)) (VFun.blocks f)
+
+private
+  allS-suffix : ∀ p {c c₀} → Suffix c c₀ → allS p c₀ ≡ true → allS p c ≡ true
+  allS-suffix p here                q = q
+  allS-suffix p (there {i} {c} s)   q = ∧-r {p i c} (allS-suffix p s q)
+
+allS-at : ∀ p f {i c} → Pos f (i ⨾ c) → allSF p f ≡ true → p i c ≡ true
+allS-at p f {i} {c} (inj₁ s)            q = ∧-l {p i c} (allS-suffix p s (∧-l {allS p (VFun.entry f)} q))
+allS-at p f {i} {c} (inj₂ (b , bi , s)) q =
+  ∧-l {p i c} (allS-suffix p s (all-in (λ b → allS p (VBlock.body b)) (VFun.blocks f) bi (∧-r {allS p (VFun.entry f)} q)))
+
 module Valid (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) where
   open Once.LinCore.VEmit.Emit fmt ldConst k ro using (colOf)
 

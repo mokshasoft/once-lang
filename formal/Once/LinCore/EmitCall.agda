@@ -104,6 +104,8 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       -- (D608) its vops' shapes checked
       vopT     : Once.LinCore.VCheckSound.allIF fmt (Once.LinCore.EmitVop.VopShape.vopI fmt {FS} ldConst) fn ≡ true
       crossCc  : ∀ {x w as rs c} → Pos fn (vcallc x w as rs ⨾ c) → ∀ n → memN n (minusN (proj₁ (Walk.walk LI Pm c)) rs) ≡ true → (col n <ᵇ k) ≡ false
+      -- (D653) a fused load's name dead after its SigOp
+      fzT      : Once.LinCore.VCheckSound.allSF fmt (Once.LinCore.EmitJoint.FuseCheck.fzDeadI fmt {FS} ldConst k ro owner B fb col us LI Pm) fn ≡ true
 
   -- ★ a suspended caller, at a saved frame `f` (its reservation `sl`) and a return address `rpc`
   record SavedAt (P : FunP) (sp : Susp) (f : Frame) (sl rpc : ℕ) (fs : FlatState) : Set where

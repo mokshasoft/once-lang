@@ -113,14 +113,14 @@ module JointFuse (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
   open OnWalk LI Pm col using (def-live; def-sep)
   open Once.LinCore.VCheck.Defd fmt LI Pm using (codeD)
 
-  -- ★ THE RESIDUE at a fused load (VCode alone, but the liveness): the loaded name dead after the SigOp;
-  -- the load reads a word; the target reads memory operands where the emission does; the SigOp's answer
+  -- ★ THE RESIDUE at a fused load (VCode alone): the load reads a word; the target reads memory operands
+  -- where the emission does; the SigOp's answer at the loaded state (D653; the name's deadness after the
+  -- SigOp is the program's check, `FuseCheck`)
   FzEx : Env → Mem → ℕ → ℕ → ℕ → VCode ℕ → Set
   FzEx e m h p j (vop s as rs ⨾ c′) =
-    memN h (proj₁ (walk c′)) ≡ false
-    × (∀ {x} → e p ≡ just x → Σ _ λ w → ldOut j (heapOf x) (Mem.loc m) ≡ just w
-                × (RegOps.mem-opnd ro ≡ true → FrameSemantics.fs-memop FS ≡ true)
-                × (∀ {ws} → gets (set e h w) as ≡ just ws → RegEx s ws (vldM x j m)))
+    ∀ {x} → e p ≡ just x → Σ _ λ w → ldOut j (heapOf x) (Mem.loc m) ≡ just w
+            × (RegOps.mem-opnd ro ≡ true → FrameSemantics.fs-memop FS ≡ true)
+            × (∀ {ws} → gets (set e h w) as ≡ just ws → RegEx s ws (vldM x j m))
   {-# CATCHALL #-}
   FzEx e m h p j c = ⊤
 

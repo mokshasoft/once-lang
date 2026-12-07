@@ -28329,3 +28329,19 @@ segment residue.**
   solution's fixpoint property, so it should become a translation-validation program check (a
   conjunct of the program's checks per fusion site, as `validF`). It stays in the residue until
   that check is written; that is the next step.
+
+**D654 (2026-12-07, unattended under keep-going, for review): the fused load's deadness is a program
+check.**
+- D653's conjunct (a) leaves `FzEx`. `EmitJoint.FuseCheck.fzDeadI` checks, at each `vld h p j`
+  followed by code `c`, that either the emission does not fuse there or `h ∉ walk` of the code after
+  the SigOp.
+- `VCheckSound.allS`/`allSF`/`allS-at` give a per-instruction check that also sees the code after
+  the instruction, and its use at a placed position. It sits beside D608's `allI`.
+- `FunP.fzT` is a new field (EmitCall, EmitEnter's `Pc`, `CC`). `ImageFacts.pv` gains a fourth
+  conjunct `allSF (FzD f) f`, over each function's own emission parameters. It is a
+  translation-validation check, like `validF`, and holds when the liveness solution is sound
+  (`once h`: the SigOp is `h`'s only use).
+- The fusion test (`isJ`, `fz`, `fusedAt`, `seqI`) moved from `Joint` into `EmitJoint.Fusion`, which
+  takes only the emission's parameters, so `FunP` can name the check. Callers use `CFu`.
+- `FzEx` now holds only VCode and instantiation facts: no fault, the memop link, and `RegEx` at the
+  loaded state.
