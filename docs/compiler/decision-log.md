@@ -28991,3 +28991,8 @@ own SigOps.**
   gives `Answer (map lit xs) ≡ lit r`.
 - At instantiation, `w-int : wordOf {int} n ≡ SV-Lit fits-int n` (as in `AnsWrite`/`FlatTop`) turns this
   into `wordOf {int} r`, the result name's word in `VStepCall.after`.
+
+**D698 (2026-12-07, unattended under keep-going): `VNames.sets-last` — the last name set holds the last word.**
+- `sets e (ds ++ d ∷ []) (ws ++ w ∷ []) d ≡ just w` when `length ds ≡ length ws`.
+- Purpose: the sum arm's parameter binding (`enterM` sets the parameter names in order) puts the list
+  word at the last parameter, `wE`.
