@@ -29029,3 +29029,18 @@ own SigOps.**
   - the image side of the call step (the image's run of `call κ`, its path and loop credit);
   - `Inj` after the step;
   - the arch discharge of `SumArch`.
+
+**D701 (2026-12-07, unattended under keep-going): `SumArch` holds only the target's facts; `sum-call` checks in 26 s.**
+- **Derived, not assumed** (arch-free):
+  - `IntW` is `VSumAdd.IntW`;
+  - `rint` is `VSumAdd.add-int` in either operand order;
+  - `ilit` follows from `lit-int`, and `iw` from `w-int`.
+- **Left in `SumArch`:**
+  - `rx`, the add's register run. It comes from `EmitRegEx.regEx`, given the arch's inline add
+    (`fs-rsig`) and the buffer inside the arm's frame;
+  - the literal load (`litW`, `lit-out`, `lit-kept`, `lit-int`);
+  - `w-int`;
+  - `bits`.
+- **Check time:** `callRun`'s result is destructured by `case … of`, so its step count is a pattern
+  variable. Comparing two machine copies' `stepsS` at the concrete count `suc (N₁ + 1)` unfolded the
+  machine's step: 20 s. As a variable it stays stuck, and the whole module drops from 59 s to 26 s.

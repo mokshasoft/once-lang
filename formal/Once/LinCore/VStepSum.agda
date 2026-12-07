@@ -36,6 +36,7 @@ open import Data.List.Relation.Unary.All using (All; []; _∷_; tabulate)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Function using (case_of_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
@@ -128,20 +129,34 @@ module SS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   ----------------------------------------------------------------------
   -- ★ THE TARGET'S FACTS the arm's run takes
   ----------------------------------------------------------------------
+  -- an `Int` word (`VSumAdd.IntW`): a literal at the `Int` fit
+  IntW : W → Set
+  IntW = Once.LinCore.VSumAdd.IntW fmt {FS} ldConst
+
+  -- the add keeps `Int` words, in either operand order (arch-free: `VSumAdd.add-int`)
+  rint : ∀ (s : Sig) (hf : Bool) (h a : W) → isAdd s ≡ true → IntW h → IntW a → IntW (rAns s (argsOf hf h a))
+  rint s true  h a sadd ih ia = Once.LinCore.VSumAdd.add-int fmt {FS} ldConst s sadd ih ia
+  rint s false h a sadd ih ia = Once.LinCore.VSumAdd.add-int fmt {FS} ldConst s sadd ia ih
+
   record SumArch : Set₁ where
     field
-      IntW     : W → Set
-      rx       : ∀ (s : Sig) (hf : Bool) (fsF : ℕ) (h a : W) (m : Mem) → isAdd s ≡ true → IntW h → IntW a → LocState.halted (Mem.loc m) ≡ false
-               → AllocState.frame-slots (Mem.alloc m) ≡ fsF → RegEx s (argsOf hf h a) m
-      rint     : ∀ (s : Sig) (hf : Bool) (h a : W) → isAdd s ≡ true → IntW h → IntW a → IntW (rAns s (argsOf hf h a))
+      -- the add's register run (`EmitRegEx.regEx`: the arch's inline add, the buffer in the arm's frame)
+      rx       : ∀ (s : Sig) (hf : Bool) (fsF : ℕ) (h a : W) (m : Mem) → isAdd s ≡ true → IntW h → IntW a
+               → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fsF → RegEx s (argsOf hf h a) m
+      -- a literal's load
       litW     : ∀ {b} → Lit b → W
       lit-out  : ∀ {b} (v : Lit b) m → LocState.halted (Mem.loc m) ≡ false → outOf (run (ldConst v) m) ≡ litW v
       lit-kept : ∀ {b} (v : Lit b) m → LocState.halted (Mem.loc m) ≡ false → Kept m (run (ldConst v) m)
-      ilit     : ∀ (c : ℤ) → IntW (litW {int} c)
       lit-int  : ∀ (c : ℤ) → litW {int} c ≡ lit (fromℤ c)
+      -- an `Int`'s word, and the widths agreeing (each arch's `numerics-agree`)
       w-int    : ∀ (n : ⟦ int ⟧b) → wordOf {int} n ≡ lit n
-      iw       : ∀ (n : ⟦ int ⟧b) → IntW (wordOf {int} n)
       bits     : bitsF ≡ TargetNum.int-bits fmt
+
+    ilit : ∀ (c : ℤ) → IntW (litW {int} c)
+    ilit c = fromℤ c , lit-int c
+
+    iw : ∀ (n : ⟦ int ⟧b) → IntW (wordOf {int} n)
+    iw n = n , w-int n
 
   private
     serials-place : ∀ (θ : Id → ℕ) js → Once.LinCore.VSumLoop.L.serials fmt ans bw {FS} U ncty wordOf ldConst fr Pv (map (place θ) js) ≡ map θ js
@@ -173,7 +188,12 @@ module SS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
              → ∀ n′ → Σ ℕ λ N → Σ VState λ σ′ → stepsS Pv N σ ≡ σ′ × VRelated k r (es ∥ mbase x ∷ˢ os) n′ σ′
     sum-call {ds′ = ds′} {E = E} {alg = alg} {k = k} {r = r} {es = es} {v = v} {os = os} {σ = σ} {h = h} {c} {s} {hf} {x}
              V inv inj sf sadd fR n′ =
-      N , σ′ , STEPS , REL
+      -- (the count bound by the pattern: the two machine copies' `stepsS` then compare stuck on it)
+      case CR of λ where
+        (N , m′ , RUN , FD) → N , σ′ m′
+                            , trans (cong (λ cd → stepsS Pv N (vstate (VState.frame σ) (VState.blocks σ) cd (VState.env σ) (VState.vmem σ) (VState.stack σ))) at-code)
+                                    (trans RUN (cong (λ w → vstate (VState.frame σ) (VState.blocks σ) cK (set (VState.env σ) cc w) m′ (VState.stack σ)) ANS))
+                            , REL m′ FD
       where
         θ = VRelated.v-θ V
         AC = at-call V
@@ -211,12 +231,6 @@ module SS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         CR = callRun (VState.frame σ) (VState.blocks σ) cK (VState.stack σ) (VState.env σ) (VState.vmem σ) (aE ++ aV) cc
                (wsE ++ xw ∷ []) (heads v) is gA eX (heads-int v) (proj₂ (proj₂ LS))
                (cells-of h inj (top-le es v os r inv) (InvH.i-le1 inv) (proj₂ (proj₂ argV))) (VRelated.v-run V)
-        N  = proj₁ CR
-        m′ = proj₁ (proj₂ CR)
-        RUN = proj₁ (proj₂ (proj₂ CR))
-        FD : Freed (VState.vmem σ) m′ is
-        FD = proj₂ (proj₂ (proj₂ CR))
-        FRM = freed-frm FD
         SP = serials-place θ (ids v)
         OFF = off-top θ es v os r inv inj (ids v) (ids-all v)
         -- the answer: the image fold's value
@@ -225,11 +239,8 @@ module SS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         ANS = trans (cong Answer (heads-lit v))
                 (trans (answer-exact c (elems v) (fold-bits bitsF bits hf c (elems v) (fold-ans sadd fR)))
                        (sym (w-int x)))
-        σ′ : VState
-        σ′ = vstate (VState.frame σ) (VState.blocks σ) cK (set (VState.env σ) cc (wordOf {int} x)) m′ (VState.stack σ)
-        STEPS : stepsS Pv N σ ≡ σ′
-        STEPS = trans (cong (λ cd → stepsS Pv N (vstate (VState.frame σ) (VState.blocks σ) cd (VState.env σ) (VState.vmem σ) (VState.stack σ))) at-code)
-                      (trans RUN (cong (λ w → vstate (VState.frame σ) (VState.blocks σ) cK (set (VState.env σ) cc w) m′ (VState.stack σ)) ANS))
-        REL : VRelated k r (es ∥ mbase x ∷ˢ os) n′ σ′
-        REL = after x m′ n′ FRM (subst OffE′ (sym SP) (proj₁ OFF)) (subst OffS′ (sym SP) (proj₁ (proj₂ OFF)))
-                    (subst OffR′ (sym SP) (proj₂ (proj₂ OFF))) (Freed.f-hlt FD)
+        σ′ : Mem → VState
+        σ′ m′ = vstate (VState.frame σ) (VState.blocks σ) cK (set (VState.env σ) cc (wordOf {int} x)) m′ (VState.stack σ)
+        REL : ∀ m′ → Freed (VState.vmem σ) m′ is → VRelated k r (es ∥ mbase x ∷ˢ os) n′ (σ′ m′)
+        REL m′ FD = after x m′ n′ (freed-frm FD) (subst OffE′ (sym SP) (proj₁ OFF)) (subst OffS′ (sym SP) (proj₁ (proj₂ OFF)))
+                      (subst OffR′ (sym SP) (proj₂ (proj₂ OFF))) (Freed.f-hlt FD)
