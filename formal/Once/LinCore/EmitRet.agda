@@ -32,6 +32,7 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Relation.Nullary using (¬_; Dec; yes; no)
 import Data.Nat
 import Data.Nat.Properties
+import Data.List.Properties
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.CCC.Label using (EntryId)
@@ -483,7 +484,7 @@ module JointRet (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
                            (Data.Nat.Properties.≤-trans lB (Data.Nat.Properties.n≤1+n BP)) H₃
       t₄ = CE.fromBuf P 0 rs
       fs₄ = runS t₄ fs₃
-      at₃ : At image rpc (t₄ ++ proj₁ (CE.codeC P (FunP.ps P) (SavedAt.lab S) c))
+      at₃ : At image rpc (t₄ ++ proj₁ (CE.codeC P (FunP.ps P) (SavedAt.nx S) (SavedAt.lab S) c))
       at₃ = SavedAt.at S
       LSP : CO.LSQ P Straight
       LSP = record { q-ld = st-load ; q-st = st-store ; q-sig = st-sigop }
@@ -536,9 +537,16 @@ module JointRet (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
         ; dfn    = dfn
         ; ns     = CO.sets-ns P e′ rs ws (SavedAt.ns S) (gets-ns e xs g (Run.ns Rn))
         ; hns    = Run.hns Rn
+        ; nx     = SavedAt.nx S
         ; lab    = SavedAt.lab S
-        ; at     = subst (λ p → At image p (proj₁ (CE.codeC P (FunP.ps P) (SavedAt.lab S) c))) (sym (CJ.Flat.e-pc {P} F₄ h₄))
-                         (At-++ʳ image rpc t₄ _ at₃) }
+        ; at     = subst (λ p → At image p (proj₁ (CE.codeC P (FunP.ps P) (SavedAt.nx S) (SavedAt.lab S) c))) (sym (CJ.Flat.e-pc {P} F₄ h₄))
+                         (At-++ʳ image rpc t₄ _ at₃)
+        ; fall   = λ lt → subst (λ p → fetch image p ≡ just (instr-ctrl (c-label (CE.lab P (SavedAt.nx S)))))
+                                (trans (cong (rpc +_) (Data.List.Properties.length-++ t₄))
+                                       (trans (sym (Data.Nat.Properties.+-assoc rpc (length t₄) _))
+                                              (cong (_+ length (proj₁ (CE.codeC P (FunP.ps P) (SavedAt.nx S) (SavedAt.lab S) c))) (sym (CJ.Flat.e-pc {P} F₄ h₄)))))
+                                (SavedAt.fall S lt)
+        ; plain  = SavedAt.plain S }
       -- ★ the frames above the caller, kept: its slot `B` and every frame further
       Kc = keeps-cur (CO.fromBuf-all P LKP 0 rs)
       eb : LocState.stackMem (floc fs₄) f BP ≡ LocState.stackMem (floc fs) f BP
