@@ -1280,7 +1280,7 @@ module Dispatch (sup : Supply) where
                       (trans (AbstractExec.chain-halt {FS} k (next-heap-ref (falloc fs)) (readReg (regs (floc fs)) Output) (readReg (regs (floc fs)) Input1) (floc fs) (falloc fs) nf) h)
     -- D643/D644: a register SigOp: past its gate (the run's), its block step
     events-running-fetch {hv} n ev env prog fs s (instr-reg-op (r-sigop si as d)) cc bg wf h ftq =
-      ccc-step-bs n (events-agree n) ev env prog fs s (instr-reg-op (r-sigop si as d)) (bs-r-sigop bss prog fs s si as d cc h ftq gk)
+      ccc-step-bs n (events-agree n) ev env prog fs s (instr-reg-op (r-sigop si as d)) (bs-r-sigop bss prog fs s si as d cc h ftq regs-real gk)
         (λ _ → bg-str _ bg ftq refl refl refl) wf ftq h refl tt tt hpost
       where ok = step-ok prog fs (instr-reg-op (r-sigop si as d)) (inv-run wf) h ftq
             g-of : ∀ b → LocState.faulted (floc (FlatMachine.straight-at {FS} b (instr-reg-op (r-sigop si as d)) fs)) ≡ false → b ≡ true

@@ -331,6 +331,7 @@ record BlockSteps : Set₁ where
       ∀ {hv : HeapView} prog fs s {A B} (si : Once.SigOp.Info.SigOpInfo A B) as d → CompiledCorr hv prog fs s
       → halted (floc fs) ≡ false
       → fetch prog (fpc fs) ≡ just (instr-reg-op (r-sigop si as d))
+      → CFC.RegsReal
       → FlatMachine.gate-ok {FS} (instr-reg-op (r-sigop si as d)) (floc fs) (falloc fs) ≡ true
       → BlockStep hv prog fs s (instr-reg-op (r-sigop si as d))
     ------------------------------------------------------------------
