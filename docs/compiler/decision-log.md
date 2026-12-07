@@ -28952,3 +28952,14 @@ own SigOps.**
   return stack).
 - With D692's frame, this is everything the call case needs to keep the caller's relation across the
   arm's frees.
+
+**D694 (2026-12-07, unattended under keep-going): a related call point, the caller's side (`LinCore/VStepCall`).**
+- `at-call` applies at `call κ ⨾ k` (an environment-viewing block that returns an `Int`). It gives
+  `AtCall`:
+  - the machine's code is `vcall g (aE ++ aV) (c ∷ []) ⨾ cK`, with `c` the fresh result name;
+  - `aE` holds the viewed entry's words and `aV` holds the operand's;
+  - `after`: for any result `x` and callee memory `m′` framed off the caller's other values
+    (`Frm`, `OffE`/`OffS`/`OffR`, D692/D693), the caller is `VRelated` at the next point. The
+    environment there is `set e c (wordOf x)`, the image configuration is `es ∥ mbase x ∷ os`, and the
+    image counter is any `n′`.
+- Not specific to the arm: any call whose callee only frees blocks the operand held can reuse it.
