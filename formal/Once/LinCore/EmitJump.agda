@@ -299,7 +299,7 @@ module Differ (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
 -- ★ (D598) the target block, as the layout and the checker leave it — over the layout alone (no program, no
 -- frames), so a function's record (EmitCall's FunP) can carry it for each of its blocks
 module JumpBlock (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ)
-                 (LI Pm ps : ℕ → List ℕ) (image : AbstractTrace) where
+                 (LI Pm ps : ℕ → List ℕ) (nb : ℕ) (image : AbstractTrace) where
   open Once.LinCore.VEmit.Emit fmt ldConst k ro using (module InFun)
   open InFun owner B fb col us using (codeC; lab)
   open JumpStep ldConst k ro B owner fb col us using (Uniq; Head)
@@ -321,14 +321,14 @@ module JumpBlock (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro :
       atB    : At image pcB (instr-ctrl (c-label (lab l)) ∷ proj₁ (codeC ps labB (VBlock.body b)))
 
 module JointJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ))
-                (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) (LI Pm ps : ℕ → List ℕ)
+                (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) (LI Pm ps : ℕ → List ℕ) (nb : ℕ)
                 (image : AbstractTrace) (FR : ℕ)
                 (gpfit : ∀ n → (col n <ᵇ k) ≡ true → (col n <ᵇ FrameSemantics.fs-gp FS) ≡ true)
                 (slfit : ∀ n → (col n <ᵇ k) ≡ false → (suc (B + col n) <ᵇ FR) ≡ true)
                 (bufit : ∀ j′ → j′ < suc B → (j′ <ᵇ FR) ≡ true) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; Env; gets; sets)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; stepS; blockAt; jumpS; faultS)
-  open Joint ldConst fr VP k ro B owner fb col us LI Pm ps image FR gpfit slfit
+  open Joint ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR gpfit slfit
     using (Run; module Run; fits; straight-flat; Flat; module Flat; flat-++; step-eq; vm-runs; Ends; Defined)
   open Rel ldConst using (MemRel; module MemRel; module Names; cur)
   open Names k B using (rdC)
@@ -344,7 +344,7 @@ module JointJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   open Walk LI Pm using (walk; jlive)
   open import Once.LinCore.EmitStop fmt {FS} using (HeapNS)
 
-  open JumpBlock ldConst k ro B owner fb col us LI Pm ps image using (BlockAt; module BlockAt)
+  open JumpBlock ldConst k ro B owner fb col us LI Pm ps nb image using (BlockAt; module BlockAt)
 
   LS : LSQ Straight
   LS = record { q-ld = st-load ; q-st = st-store ; q-sig = st-sigop }

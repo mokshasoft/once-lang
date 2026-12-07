@@ -73,7 +73,11 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       B fb FR  : ℕ
       owner    : EntryId
       col      : ℕ → ℕ
+      -- (D635) the names' uses, as VEmit counts them (`usesF fn`)
+      us       : List ℕ
       LI Pm ps : ℕ → List ℕ
+      -- (D627) the blocks' count: a block below it follows the one before in the image
+      nb       : ℕ
       -- the layout: a register colour is the target's, a slot inside the reservation, the buffer too
       gpfit    : ∀ n → (col n <ᵇ k) ≡ true → (col n <ᵇ FrameSemantics.fs-gp FS) ≡ true
       slfit    : ∀ n → (col n <ᵇ k) ≡ false → (suc (B + col n) <ᵇ FR) ≡ true
@@ -85,7 +89,7 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       fnbuf    : bufOf fn ≤ B
       -- (D598) its blocks, each placed in the image and checked (a jump's target)
       blk      : ∀ l {b} → Machine.blockAt {FS} {ℕ} Data.Nat._≟_ ldConst fr (VFun.blocks fn) l ≡ just b
-               → Once.LinCore.EmitJump.JumpBlock.BlockAt fmt {FS} ldConst k ro B owner fb col us LI Pm ps image l b
+               → Once.LinCore.EmitJump.JumpBlock.BlockAt fmt {FS} ldConst k ro B owner fb col us LI Pm ps nb image l b
       -- (D599) its jumps' and branches' targets there, of their arity
       tgts     : Once.LinCore.VCheckSound.targetsF fmt fn ≡ true
       -- (D602) each of its labels once at most in the image (where the branch's scan lands)
