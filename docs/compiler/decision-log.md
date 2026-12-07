@@ -28481,3 +28481,13 @@ return case consumes.
 - Next in O3: the entry (`vlit`, `jmp` to the head), the head's branch (nil or the first cell), the end
   block's chain free (`vfreec`: `instr-free-chain` over the segment), the nil block and the `ret`, and
   the call's frame (`callS`/`enterM`, `retS`/`leaveM`).
+
+**D661 (2026-12-07, unattended under keep-going): the chain free runs (`CCC/Codegen/ChainFreeOk`), once for
+every list arm.** `AllocExpandChain.walk` goes from a chain free that did not fault to the blocks it freed.
+O3 needs the other direction:
+- `walk-ok`: a chain linked through word `free-link` (`Lnk`) whose blocks are distinct (`Unique`), each
+  live and of the size, with fuel for all of them. Its chain free is the blocks' frees one by one,
+  first to last (`freeAll`), and it does not fault.
+- `uniq-bound`: distinct blocks all below the heap counter are at most as many as the counter, so the
+  machine's fuel (`next-heap-ref`) suffices. This is the spike's `distinct-bound` on stdlib `Unique`.
+- Both are generic: no arm, no layout beyond the link at word 0. Checks in 10 s.
