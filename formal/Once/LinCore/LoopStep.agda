@@ -99,20 +99,20 @@ module Loops {FS : FrameSemantics} (U : Univ)
   open HereQ
 
   -- a loop's dispatch, inside the program
-  dispIn : ∀ {E Es A B S V} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k : Codeᴵ (E ∷ Es ∣ B ∷ S) V}
-         → (s : Sub root (loop b ⨾ k)) → Inside prog (dispC (lowAt s))
+  dispIn : ∀ {E Es A B S V} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k : Codeᴵ (E ∷ Es ∣ B ∷ S) V}
+         → (s : Sub root (loop {cnt = cnt} b ⨾ k)) → Inside prog (dispC (lowAt s))
   dispIn s = in-trans (here-in s) (disp-in (lowAt s))
 
-  posD : ∀ {E Es A B S V} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k : Codeᴵ (E ∷ Es ∣ B ∷ S) V}
-       → Sub root (loop b ⨾ k) → ℕ
+  posD : ∀ {E Es A B S V} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k : Codeᴵ (E ∷ Es ∣ B ∷ S) V}
+       → Sub root (loop {cnt = cnt} b ⨾ k) → ℕ
   posD s = length (proj₁ (dispIn s))
 
   ----------------------------------------------------------------------
   -- 2. ★ ENTERING: the head label, then the body.
   ----------------------------------------------------------------------
 
-  loop-enter : ∀ {E Es A B S V} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k : Codeᴵ (E ∷ Es ∣ B ∷ S) V}
-                 (s : Sub root (loop b ⨾ k)) {m : Cfg (E ∷ Es ∣ A ∷ S)} {fs}
+  loop-enter : ∀ {E Es A B S V} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k : Codeᴵ (E ∷ Es ∣ B ∷ S) V}
+                 (s : Sub root (loop {cnt = cnt} b ⨾ k)) {m : Cfg (E ∷ Es ∣ A ∷ S)} {fs}
              → Here s m fs → Moved (body s) fs [] [] m
   loop-enter s {fs = fs} H =
     1 , record fs { fpc = suc (fpc fs) } ,
@@ -159,8 +159,8 @@ module Loops {FS : FrameSemantics} (U : Univ)
     len-mvSSd a b zero    = refl
     len-mvSSd a b (suc n) = cong (λ z → suc (suc z)) (len-mvSSd a b n)
 
-  disp-exit : ∀ {E Es A B S V} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k : Codeᴵ (E ∷ Es ∣ B ∷ S) V}
-                → Labelled → ∀ (s : Sub root (loop b ⨾ k)) {es : Slots (E ∷ Es)} {os : Stk S} {v : MV B} {fs}
+  disp-exit : ∀ {E Es A B S V} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k : Codeᴵ (E ∷ Es ∣ B ∷ S) V}
+                → Labelled → ∀ (s : Sub root (loop {cnt = cnt} b ⨾ k)) {es : Slots (E ∷ Es)} {os : Stk S} {v : MV B} {fs}
             → HereQ (posD s) (es ∥ minl {B = A} v ∷ˢ os) fs → Moved (next s) fs [] [] (es ∥ v ∷ˢ os)
   disp-exit {E} {Es} {A} {B} {S} {b = b} {k} lab s {es} {os} {v} {fs} H =
     fin (case₁-sim prog fs₁ φ {E ∷ Es} {B} {A} {S} {es} {os} {v} Li q seg (lab labLi)
@@ -200,8 +200,8 @@ module Loops {FS : FrameSemantics} (U : Univ)
         record { h-pc = trans pc (sym pos-exit) ; h-run = trans (k-halt K) (q-run H) ; h-cfg = C′ ; h-slots = trans (k-slots K) (q-slots H) } ,
         keep-trans (keep-pc _) K , nx , tt , (λ hl _ _ → cong (λ h → h hl) hp) , tp
 
-  disp-again : ∀ {E Es A B S V} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k : Codeᴵ (E ∷ Es ∣ B ∷ S) V}
-                 → Labelled → ∀ (s : Sub root (loop b ⨾ k)) {es : Slots (E ∷ Es)} {os : Stk S} {a : MV A} {fs}
+  disp-again : ∀ {E Es A B S V} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k : Codeᴵ (E ∷ Es ∣ B ∷ S) V}
+                 → Labelled → ∀ (s : Sub root (loop {cnt = cnt} b ⨾ k)) {es : Slots (E ∷ Es)} {os : Stk S} {a : MV A} {fs}
              → HereQ (posD s) (es ∥ minr {A = B} a ∷ˢ os) fs → Moved s fs [] [] (es ∥ a ∷ˢ os)
   disp-again {E} {Es} {A} {B} {S} {b = b} {k} lab s {es} {os} {a} {fs} H =
     fin (case₂-sim prog fs₁ φ {E ∷ Es} {B} {A} {S} {es} {os} {a} Li seg (q-run H) (q-cfg H) (slots< {fs₁} (q-slots H)))

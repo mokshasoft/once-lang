@@ -48,7 +48,7 @@ open import Data.List.Membership.Propositional using (_∈_)
 import Data.List.Relation.Unary.Any as Any
 open import Data.Bool using (true)
 open import Once.LinCore.Spends fmt ans bw using (rounds; roundsM; roundsMB)
-open import Once.LinCore.Image fmt bw using (Codeᴵ; compᴵ; travᴵ; foldᴵ; travBᴵ; bfoldᴵ; kbfold; prim; fold-loop; loop; downᴵ; baseᴵ; baseKᴵ; backKᴵ; _⨾_; end; halted; call; untag; eapp; epop; eout; openω; kbodyω; pair; swap; IsLid; is-lid; isLid?; rightᴵ)
+open import Once.LinCore.Image fmt bw using (Codeᴵ; compᴵ; travᴵ; foldᴵ; travBᴵ; bfoldᴵ; kbfold; prim; fold-loop; loop; floop; downᴵ; baseᴵ; baseKᴵ; backKᴵ; _⨾_; end; halted; call; untag; eapp; epop; eout; openω; kbodyω; pair; swap; IsLid; is-lid; isLid?; rightᴵ)
 open import Once.LinCore.ImageRun fmt ans bw using (Ret; []ʳ; frm;
   i-unpair; i-pair; i-swap; i-unit; i-prim; i-opend; i-untag; i-case₁; i-case₂; i-elend; i-eunlend; i-elift; i-efst; i-esnd;
   i-eout; i-eoutq; i-eword; i-shuffle; sh-epair; i-ecase₁; i-ecase₂; i-eapp; i-epop; i-call; i-reti; i-icall; i-icallω; i-oncify; i-iobs; i-nopen; i-open1; i-openω)
@@ -81,14 +81,14 @@ private
   late-++ : ∀ (a b c d : Trace) → a ++ (b ++ (c ++ d)) ≡ ((([] ++ a) ++ b) ++ c) ++ d
   late-++ a b c d = trans (sym (++-assoc a b (c ++ d))) (sym (++-assoc (a ++ b) c d))
 
-  late-≤ : ∀ a b j → (a + b) + j ≤ suc (a + suc (b + j))
-  late-≤ a b j = ≤-trans (≤-reflexive (+-assoc a b j)) (≤-trans (+-monoʳ-≤ a (n≤1+n (b + j))) (n≤1+n _))
+  late-≤ : ∀ a b j → (a + b) + j ≤ a + (b + j)
+  late-≤ a b j = ≤-reflexive (+-assoc a b j)
 
   late-stopT : ∀ (a : Trace) {t : Trace} → t ≡ [] → a ++ [] ≡ ((([] ++ a) ++ []) ++ []) ++ t
   late-stopT a refl = sym (trans (++-identityʳ _) (++-identityʳ _))
 
-  late-stopJ : ∀ a {j} → j ≡ 0 → a + j ≤ suc (a + 0)
-  late-stopJ a refl = n≤1+n _
+  late-stopJ : ∀ a {j} → j ≡ 0 → a + j ≤ a + 0
+  late-stopJ a refl = Data.Nat.Properties.≤-refl
 
   late-now : ∀ {X B : Set} {l : B} → just l ≡ nothing → X
   late-now ()
@@ -311,9 +311,9 @@ mutual
           → ∀ {T} (ρ₀ : Ret (E ∷ [] ∣ A ∷ []) T) (es₀ : Slots (E ∷ [])) → see es₀ ≡ e
           → (of : Outcome A) → ∀ {cr : MV (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)))} {t′ j}
           → Rounds.BackK ds l alg ρ₀ es₀ of cr o t′ j
-          → SimRI of (loop (downᴵ l) ⨾ baseᴵ l ds alg) ρ₀ (es₀ ∥ mpair x cr ∷ˢ []ˢ) n (t ++ t′) end ρ₀ es₀ []ˢ (rounds r + j)
+          → SimRI of (floop (downᴵ l) ⨾ baseᴵ l ds alg) ρ₀ (es₀ ∥ mpair x cr ∷ˢ []ˢ) n (t ++ t′) end ρ₀ es₀ []ˢ (rounds r + j)
   lateSim {ds = ds} l {alg = alg} (r-cata {i = i} {t₂ = t₂} late (m-inl {x = mone} (fm-gives m-one)) (go-on {o = o} ra)) (_ , (_ , pa)) pk ρ₀ es₀ eq of {cr} {t′} {j} K =
-    simT (sym (++-assoc t₂ (lateFree i o) t′)) (wkS of (n≤1+n _)
+    simT (sym (++-assoc t₂ (lateFree i o) t′)) (wkS of Data.Nat.Properties.≤-refl
       (Rounds.nilL ds l alg ρ₀ es₀ of o (simI ra pa (ctx es₀ eq (mmu i cr ∷ˢ []ˢ) (baseKᴵ l ds alg) ρ₀)) K))
   lateSim l (r-cata late (m-inl (fm-stop ())) _) _ pk ρ₀ es₀ eq of K
   -- a list's cons node

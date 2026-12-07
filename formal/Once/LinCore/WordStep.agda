@@ -32,6 +32,7 @@ import Data.Nat
 import Once.Memory.HeapAddress
 import Once.LinCore.Moves
 import Data.Nat.Properties
+import Data.Bool
 import Level
 
 
@@ -280,13 +281,18 @@ module StepR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
          → (L : Lands E c r m n fs) → Σ (Lands E c r m n fs) λ L′ → 0 ≤ chain-ctrls (proj₁ (proj₂ (proj₂ L′)))
       z0 L = L , Data.Nat.z≤n
 
+      -- D657: an uncounted loop's entry spends no round; a counted one's its control step
+      one-≤ : ∀ c {x} → 1 ≤ x → Data.Bool.if_then_else_ c 1 0 ≤ x
+      one-≤ Data.Bool.true  q = q
+      one-≤ Data.Bool.false q = Data.Nat.z≤n
+
     word-cases : ∀ {T} → CoveredCases {Level.zero} {T}
     word-cases = record
       { P   = Owes
       ; loc = λ {c = c} st l inv G _ → zs (straight-0 c l) (lift (cong (Data.List.map ioEvent) (straight-ios st l G)) (gstep-local st l inv G))
       ; cs₁ = λ inv G _ → z0 (lift refl (gcase₁ (g-pt G) inv (g-here G) (g-next G) (g-ret G) (g-blk G) (g-live G) (g-fal G)))
       ; cs₂ = λ inv G _ → z0 (lift refl (gcase₂ (g-pt G) inv (g-here G) (g-next G) (g-ret G) (g-blk G) (g-live G) (g-fal G)))
-      ; lp  = λ inv G _ → (lift refl (gloop (g-pt G) inv (g-here G) (g-next G) (g-ret G) (g-blk G) (g-live G) (g-fal G)) , gloop-ctrl (g-pt G) inv (g-here G) (g-next G) (g-ret G) (g-blk G) (g-live G) (g-fal G))
+      ; lp  = λ inv G _ → (lift refl (gloop (g-pt G) inv (g-here G) (g-next G) (g-ret G) (g-blk G) (g-live G) (g-fal G)) , one-≤ _ (gloop-ctrl (g-pt G) inv (g-here G) (g-next G) (g-ret G) (g-blk G) (g-live G) (g-fal G)))
       ; rti = λ inv G _ → z0 (lift refl (greti (g-pt G) inv (g-here G) (g-next G) (g-ret G) (g-blk G) (g-live G) (g-fal G)))
       ; cl  = λ inv G _ → z0 (lift refl (gcall (g-pt G) inv (g-here G) (g-next G) (g-ret G) (g-blk G) (g-live G) (g-fal G)))
       ; rt  = λ inv G _ → z0 (lift refl (gret (g-pt G) inv (g-here G) (g-next G) (g-ret G) (g-blk G) (g-live G) (g-fal G)))

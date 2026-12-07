@@ -185,25 +185,25 @@ module CaseR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     gcase₂ (p-tramp p pt) inv (tp , H) nx ok I lv F = ⊥-elim (tr-notcase tp)
 
     -- ★ the loop's turn: the body, its dispatch pushed
-    gloop : ∀ {T E Es A B S V} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k : Codeᴵ (E ∷ Es ∣ B ∷ S) V}
-              {r : Ret V T} {m n h fs} (P : Pnt (loop b ⨾ k))
+    gloop : ∀ {T E Es A B S V} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k : Codeᴵ (E ∷ Es ∣ B ∷ S) V}
+              {r : Ret V T} {m n h fs} (P : Pnt (loop {cnt = cnt} b ⨾ k))
           → InvI m r n h → HereP P m fs → AllocState.next-heap-ref (falloc fs) ≡ n
           → RetOK (rootOf P) (ptFin P) r (AllocState.current-frame (falloc fs)) (fret fs) (AllocState.saved-frames (falloc fs)) fs
           → InBlk fs → LiveG r m fs → FreshAl (falloc fs)
-          → Onward b (case k (loop b ⨾ k) ∷ⁱ r) m n fs
-    gloop {b = b} {k = k} {r = r} {m = m} {n = n} {fs = fs} (p-start (at s)) inv H nx ok I lv F = case SL.loop-enter s H of λ where
+          → Onward b (case k (loop {cnt = cnt} b ⨾ k) ∷ⁱ r) m n fs
+    gloop {cnt = cnt} {b = b} {k = k} {r = r} {m = m} {n = n} {fs = fs} (p-start (at s)) inv H nx ok I lv F = case SL.loop-enter s H of λ where
       (N , fs′ , run , H′ , K , nx′ , _ , old , tp) →
         N , fs′ , run , record { g-pt = p-start (at (body s)) ; g-here = H′ ; g-next = trans nx′ nx
-                               ; g-ret = ok-loop (p-start (disp s)) (refl , refl) (ret-step K old tp (fresh-at {r = r} {fs = fs} inv nx) (away-[] r) ok) ; g-blk = k-inb K I ; g-live = proj₁ (live-quiet {fs = fs} {fs′ = fs′} (StepI.i-loop {body = b} {k = k} {r = r} {m = m} {n = n}) inv nx lv F K) ; g-fal = proj₂ (live-quiet {fs = fs} {fs′ = fs′} (StepI.i-loop {body = b} {k = k} {r = r} {m = m} {n = n}) inv nx lv F K) } , k-log K
-    gloop {b = b} {k = k} {r = r} {m = m} {n = n} {fs = fs} (p-block p (at s)) inv H nx ok I lv F = case KL.loop-enter p s H of λ where
+                               ; g-ret = ok-loop (p-start (disp s)) (refl , refl) (ret-step K old tp (fresh-at {r = r} {fs = fs} inv nx) (away-[] r) ok) ; g-blk = k-inb K I ; g-live = proj₁ (live-quiet {fs = fs} {fs′ = fs′} (StepI.i-loop {cnt = cnt} {body = b} {k = k} {r = r} {m = m} {n = n}) inv nx lv F K) ; g-fal = proj₂ (live-quiet {fs = fs} {fs′ = fs′} (StepI.i-loop {cnt = cnt} {body = b} {k = k} {r = r} {m = m} {n = n}) inv nx lv F K) } , k-log K
+    gloop {cnt = cnt} {b = b} {k = k} {r = r} {m = m} {n = n} {fs = fs} (p-block p (at s)) inv H nx ok I lv F = case KL.loop-enter p s H of λ where
       (N , fs′ , run , H′ , K , nx′ , _ , old , tp) →
         N , fs′ , run , record { g-pt = p-block p (at (body s)) ; g-here = H′ ; g-next = trans nx′ nx
-                               ; g-ret = ok-loop (p-block p (disp s)) (refl , refl) (ret-step K old tp (fresh-at {r = r} {fs = fs} inv nx) (away-[] r) ok) ; g-blk = k-inb K I ; g-live = proj₁ (live-quiet {fs = fs} {fs′ = fs′} (StepI.i-loop {body = b} {k = k} {r = r} {m = m} {n = n}) inv nx lv F K) ; g-fal = proj₂ (live-quiet {fs = fs} {fs′ = fs′} (StepI.i-loop {body = b} {k = k} {r = r} {m = m} {n = n}) inv nx lv F K) } , k-log K
+                               ; g-ret = ok-loop (p-block p (disp s)) (refl , refl) (ret-step K old tp (fresh-at {r = r} {fs = fs} inv nx) (away-[] r) ok) ; g-blk = k-inb K I ; g-live = proj₁ (live-quiet {fs = fs} {fs′ = fs′} (StepI.i-loop {cnt = cnt} {body = b} {k = k} {r = r} {m = m} {n = n}) inv nx lv F K) ; g-fal = proj₂ (live-quiet {fs = fs} {fs′ = fs′} (StepI.i-loop {cnt = cnt} {body = b} {k = k} {r = r} {m = m} {n = n}) inv nx lv F K) } , k-log K
     gloop (p-tramp _ _) inv () nx ok I lv F
 
     -- ★ a loop's entry takes a control step (its label: master's budget is read in control steps, D449)
-    gloop-ctrl : ∀ {T E Es A B S V} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k : Codeᴵ (E ∷ Es ∣ B ∷ S) V}
-                   {r : Ret V T} {m n h fs} (P : Pnt (loop b ⨾ k))
+    gloop-ctrl : ∀ {T E Es A B S V} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k : Codeᴵ (E ∷ Es ∣ B ∷ S) V}
+                   {r : Ret V T} {m n h fs} (P : Pnt (loop {cnt = cnt} b ⨾ k))
                → (inv : InvI m r n h) (H : HereP P m fs) (nx : AllocState.next-heap-ref (falloc fs) ≡ n)
                → (ok : RetOK (rootOf P) (ptFin P) r (AllocState.current-frame (falloc fs)) (fret fs) (AllocState.saved-frames (falloc fs)) fs)
                → (I : InBlk fs) (lv : LiveG r m fs) (F : FreshAl (falloc fs))

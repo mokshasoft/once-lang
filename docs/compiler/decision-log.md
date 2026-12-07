@@ -28398,3 +28398,25 @@ residue — `EmitRegEx.Inst ro`.**
   - a register SigOp's words decode (`RegIn`);
   - a fused load reads a word;
   - the call facts (`Callee`, `vcallc`'s code word).
+
+**D657 (2026-12-07, unattended under keep-going, for review): an image loop counts toward the budget only
+when it is the core's `iter`.**
+- Found starting R2b for the sum arm. The budget chain (D449) is: a run's budget rounds ≤ the
+  image's loop entries ≤ the flat machine's control steps. `Lowered.from-startC` and
+  `VLowered.from-startC` state its second link over every image `loop` entry (`ImageSim.loopI`).
+- The Spec's budget counts only `iter` rounds (`Spends.roundsAlg`: `iterC = suc`; a cata spends
+  only its algebra's rounds).
+- The image runs a list fold as two loops by pointer reversal (D507: down, then back), about 2n+2
+  entries for n cells. Its forward-loop code (`VLower.sumFoldFun`, D625/D630, the hand loop) takes
+  one branch per cell, about n+4 control steps. So the contract was unsatisfiable for the target
+  codegen, though the chain needs less.
+- The fold's loops spend no budget. Counting them was harmless on the slot path, which lowers each
+  image loop entry to a flat control step, and wrong for any lowering that runs a fold in fewer.
+- Decision: `loop` carries an implicit `cnt : Bool`. `iloop` (the core's `iter`, `compᴵ (liter …)`)
+  counts. `floop` does not: a fold's down and back loops, and a μ's drop (`freeμ`), which spends no
+  budget either. `loopI (loop {cnt = c} _) = if c then 1 else 0`.
+- The image's own proof (`ImageSim`: loop entries ≥ the run's rounds) is unaffected in substance:
+  the rounds come only from `iter`. The slot path still takes a control step at every loop entry,
+  now possibly more than it is asked for.
+- The flag tracks the budget, not the code. It is the Spec's measure read off the image, as D449
+  intended ("master's budget counts rounds").

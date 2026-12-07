@@ -16,6 +16,8 @@
 
 {-# OPTIONS --guardedness #-}
 
+open import Data.Bool using (if_then_else_)
+import Data.Bool
 open import Data.Nat using (ℕ; suc; _+_; _∸_; _≤_; z≤n; s≤s; _≟_)
 import Data.Nat.Properties
 open import Data.Nat.Properties using (n∸n≡0; ≤-trans; ≤-refl; ≤-reflexive; +-mono-≤; m≤n+m; m≤m+n; +-identityʳ)
@@ -79,7 +81,7 @@ stepsI-++ {c = c} {r} {c″ = c″} {r″} {m = m} {m″ = m″} {n = n} {n″ =
 -- ★ how many times a stretch entered a loop (a round started: master's budget counts rounds, D449)
 -- (read off the code: only a loop's code enters one, by `i-loop`)
 loopI : ∀ {sh sh′} → Insᴵ sh sh′ → ℕ
-loopI (loop _) = 1
+loopI (loop {cnt = c} _) = if c then 1 else 0
 {-# CATCHALL #-}
 loopI _        = 0
 
@@ -238,23 +240,30 @@ preR : ∀ {T sh U sh′ U′ Es B S V} (o : Outcome B) {c : Codeᴵ sh U} {r : 
 preR (gives _ _) x s = pre x s
 preR (stop y)    x s = preH y x s
 
--- ★ a loop entered: a round started (D449)
-module _ {T E Es A B S V} {body : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k : Codeᴵ (E ∷ Es ∣ B ∷ S) V}
+-- ★ a loop entered: a round started (D449), counted where it spends the budget (D657: the core's `iter`)
+roundL : Data.Bool.Bool → ℕ → ℕ
+roundL c j = if c then suc j else j
+
+roundL-≤ : ∀ c {j x} → j ≤ x → roundL c j ≤ (if c then 1 else 0) + x
+roundL-≤ Data.Bool.true  lp = s≤s lp
+roundL-≤ Data.Bool.false lp = lp
+
+module _ {T E Es A B S V} {c : Data.Bool.Bool} {body : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k : Codeᴵ (E ∷ Es ∣ B ∷ S) V}
          {r : Ret V T} {m n} where
   preL : ∀ {sh″ U″} {c″ : Codeᴵ sh″ U″} {r″ : Ret U″ T} {m″ n″ t j}
-       → OutI body (case k (loop body ⨾ k) ∷ⁱ r) m n t c″ r″ m″ n″ j → OutI (loop body ⨾ k) r m n t c″ r″ m″ n″ (suc j)
-  preL (out ts mt st w b lp) = out ts mt (i-loop ⟫ st) w b (s≤s lp)
+       → OutI body (case k (loop {cnt = c} body ⨾ k) ∷ⁱ r) m n t c″ r″ m″ n″ j → OutI (loop {cnt = c} body ⨾ k) r m n t c″ r″ m″ n″ (roundL c j)
+  preL (out ts mt st w b lp) = out ts mt (i-loop ⟫ st) w b (roundL-≤ c lp)
 
-  preLP : ∀ {t j} → PausedI body (case k (loop body ⨾ k) ∷ⁱ r) m n t j → PausedI (loop body ⨾ k) r m n t (suc j)
-  preLP (paused c′ r′ m′ n′ ts mt t₀ st w p cl l lp) = paused c′ r′ m′ n′ ts mt t₀ (i-loop ⟫ st) w p cl l (s≤s lp)
+  preLP : ∀ {t j} → PausedI body (case k (loop {cnt = c} body ⨾ k) ∷ⁱ r) m n t j → PausedI (loop {cnt = c} body ⨾ k) r m n t (roundL c j)
+  preLP (paused c′ r′ m′ n′ ts mt t₀ st w p cl l lp) = paused c′ r′ m′ n′ ts mt t₀ (i-loop ⟫ st) w p cl l (roundL-≤ c lp)
 
-  preLH : ∀ (y : Why) {t j} → Σ (PausedI body (case k (loop body ⨾ k) ∷ⁱ r) m n t j) (HaltIf y)
-        → Σ (PausedI (loop body ⨾ k) r m n t (suc j)) (HaltIf y)
+  preLH : ∀ (y : Why) {t j} → Σ (PausedI body (case k (loop {cnt = c} body ⨾ k) ∷ⁱ r) m n t j) (HaltIf y)
+        → Σ (PausedI (loop {cnt = c} body ⨾ k) r m n t (roundL c j)) (HaltIf y)
   preLH halted    (p , h) = preLP p , h
   preLH exhausted (p , h) = preLP p , h
 
   preLR : ∀ {Es′ B′ S′ V′} (o : Outcome B′) {t j} {k′ : Codeᴵ (Es′ ∣ B′ ∷ S′) V′} {ρ : Ret V′ T} {es os}
-        → SimRI o body (case k (loop body ⨾ k) ∷ⁱ r) m n t k′ ρ es os j → SimRI o (loop body ⨾ k) r m n t k′ ρ es os (suc j)
+        → SimRI o body (case k (loop {cnt = c} body ⨾ k) ∷ⁱ r) m n t k′ ρ es os j → SimRI o (loop {cnt = c} body ⨾ k) r m n t k′ ρ es os (roundL c j)
   preLR (gives _ _) s = preL s
   preLR (stop y)    s = preLH y s
 
@@ -460,12 +469,12 @@ mutual
 
   roundS : ∀ {T} F (t : Tail F) i (w : MV (LF∙ F (μt F))) {E Es S U} {es : Slots (E ∷ Es)} {os : Stk S}
            {k : Codeᴵ (E ∷ Es ∣ One ∷ S) U} {r : Ret U T} (n : ℕ)
-         → OutI (loop (prim ε lOutμ ⨾ peel F t end) ⨾ k) r (es ∥ mmu i w ∷ˢ os) n (freeAll (mmu i w)) k r (es ∥ mone ∷ˢ os) n 0
+         → OutI (floop (prim ε lOutμ ⨾ peel F t end) ⨾ k) r (es ∥ mmu i w ∷ˢ os) n (freeAll (mmu i w)) k r (es ∥ mone ∷ˢ os) n 0
   roundS F t i w n = pre i-loop (then (leaf (i-prim r-Outμ) (k-free ∷ [])) (peelS F t F t w n))
 
   peelS : ∀ {T} F (tF : Tail F) G (t : Tail G) (x : MV (LF∙ G (μt F))) {E Es S U} {es : Slots (E ∷ Es)} {os : Stk S}
           {k : Codeᴵ (E ∷ Es ∣ One ∷ S) U} {r : Ret U T} (n : ℕ)
-        → OutI (peel G t end) (case k (loop (prim ε lOutμ ⨾ peel F tF end) ⨾ k) ∷ⁱ r) (es ∥ x ∷ˢ os) n (freeAll x)
+        → OutI (peel G t end) (case k (floop (prim ε lOutμ ⨾ peel F tF end) ⨾ k) ∷ⁱ r) (es ∥ x ∷ˢ os) n (freeAll x)
                k r (es ∥ mone ∷ˢ os) n 0
   peelS F tF Idf      t-id   (mmu i w) n = pre (i-prim r-inr) (pre i-reti (pre i-case₂ (roundS F tF i w n)))
   peelS F tF Kone     t-one  mone      n = pre (i-prim r-inl) (pre i-reti (pre i-case₁ doneO))

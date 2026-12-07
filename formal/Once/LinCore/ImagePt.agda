@@ -9,7 +9,7 @@
 -- image ever holds — the current code, and each continuation on its return
 -- stack — is AT A POINT of the program: a path into the start code or into
 -- a key's block (`Sub`), or the dispatch point of a loop (`disp`: the code
--- a loop's turn pushes, `case k (loop b ⨾ k)`, is never a subterm; on the
+-- a loop's turn pushes, `case k (loop {cnt = cnt} b ⨾ k)`, is never a subterm; on the
 -- flat side it is the loop's dispatch at `Ld`). Every step keeps it (`place`),
 -- word-free; the word layer then needs ONE relation: the flat `pc` is the
 -- address of the point, the flat code there the lowering at that point.
@@ -58,14 +58,14 @@ data Sub {sh U} (root : Codeᴵ sh U) : ∀ {sh′ U′} → Codeᴵ sh′ U′ 
         → Sub root (ecase c₁ c₂) → Sub root c₁
   eright : ∀ {E₁ E₂ Es S V} {c₁ : Codeᴵ (E₁ ∷ (E₁ ⊕t E₂) ∷ Es ∣ S) V} {c₂ : Codeᴵ (E₂ ∷ (E₁ ⊕t E₂) ∷ Es ∣ S) V}
          → Sub root (ecase c₁ c₂) → Sub root c₂
-  body  : ∀ {E Es A B S V} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k : Codeᴵ (E ∷ Es ∣ B ∷ S) V}
-        → Sub root (loop b ⨾ k) → Sub root b
+  body  : ∀ {E Es A B S V} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k : Codeᴵ (E ∷ Es ∣ B ∷ S) V}
+        → Sub root (loop {cnt = cnt} b ⨾ k) → Sub root b
 
 -- a point: a path, or a loop's dispatch
 data Pt {sh U} (root : Codeᴵ sh U) : ∀ {sh′ U′} → Codeᴵ sh′ U′ → Set where
   at   : ∀ {sh′ U′} {c : Codeᴵ sh′ U′} → Sub root c → Pt root c
-  disp : ∀ {E Es A B S V} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k : Codeᴵ (E ∷ Es ∣ B ∷ S) V}
-       → Sub root (loop b ⨾ k) → Pt root (case k (loop b ⨾ k))
+  disp : ∀ {E Es A B S V} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k : Codeᴵ (E ∷ Es ∣ B ∷ S) V}
+       → Sub root (loop {cnt = cnt} b ⨾ k) → Pt root (case k (loop {cnt = cnt} b ⨾ k))
 
 module _ {sh U} {root : Codeᴵ sh U} where
   pnext : ∀ {s s′ V} {i : Insᴵ s s′} {k : Codeᴵ s′ V} → Pt root (i ⨾ k) → Pt root k
@@ -87,12 +87,12 @@ module _ {sh U} {root : Codeᴵ sh U} where
           → Pt root (ecase c₁ c₂) → Pt root c₂
   pecase₂ (at p) = at (eright p)
 
-  pbody : ∀ {E Es A B S V} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k : Codeᴵ (E ∷ Es ∣ B ∷ S) V}
-        → Pt root (loop b ⨾ k) → Pt root b
+  pbody : ∀ {E Es A B S V} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k : Codeᴵ (E ∷ Es ∣ B ∷ S) V}
+        → Pt root (loop {cnt = cnt} b ⨾ k) → Pt root b
   pbody (at p) = at (body p)
 
-  pdisp : ∀ {E Es A B S V} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k : Codeᴵ (E ∷ Es ∣ B ∷ S) V}
-        → Pt root (loop b ⨾ k) → Pt root (case k (loop b ⨾ k))
+  pdisp : ∀ {E Es A B S V} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k : Codeᴵ (E ∷ Es ∣ B ∷ S) V}
+        → Pt root (loop {cnt = cnt} b ⨾ k) → Pt root (case k (loop {cnt = cnt} b ⨾ k))
   pdisp (at p) = disp p
 
 ------------------------------------------------------------------------
@@ -136,13 +136,13 @@ module Places {sh₀ U₀} (c₀ : Codeᴵ sh₀ U₀) where
     ecs₂ (in-start p)   = in-start (pecase₂ p)
     ecs₂ (in-block κ p) = in-block κ (pecase₂ p)
 
-    bdy : ∀ {E Es A B S V} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k : Codeᴵ (E ∷ Es ∣ B ∷ S) V}
-        → Placed (loop b ⨾ k) → Placed b
+    bdy : ∀ {E Es A B S V} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k : Codeᴵ (E ∷ Es ∣ B ∷ S) V}
+        → Placed (loop {cnt = cnt} b ⨾ k) → Placed b
     bdy (in-start p)   = in-start (pbody p)
     bdy (in-block κ p) = in-block κ (pbody p)
 
-    dsp : ∀ {E Es A B S V} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k : Codeᴵ (E ∷ Es ∣ B ∷ S) V}
-        → Placed (loop b ⨾ k) → Placed (case k (loop b ⨾ k))
+    dsp : ∀ {E Es A B S V} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k : Codeᴵ (E ∷ Es ∣ B ∷ S) V}
+        → Placed (loop {cnt = cnt} b ⨾ k) → Placed (case k (loop {cnt = cnt} b ⨾ k))
     dsp (in-start p)   = in-start (pdisp p)
     dsp (in-block κ p) = in-block κ (pdisp p)
 

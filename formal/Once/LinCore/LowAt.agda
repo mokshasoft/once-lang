@@ -155,10 +155,10 @@ module At (U : Univ)
 
     -- a loop's body: lowered after its head label, its `end` the jump to
     -- the dispatch
-    bodyL : ∀ {E Es A B S W} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k : Codeᴵ (E ∷ Es ∣ B ∷ S) W}
-          → SubLow L₀ (loop b ⨾ k) → SubLow L₀ b
-    bodyL {b = b} {k} (sublow (low m fin (eb , ek)) ins) =
-      let li = lowI φ j m (loop b) eb
+    bodyL : ∀ {E Es A B S W} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k : Codeᴵ (E ∷ Es ∣ B ∷ S) W}
+          → SubLow L₀ (loop {cnt = cnt} b ⨾ k) → SubLow L₀ b
+    bodyL {cnt = cnt} {b = b} {k} (sublow (low m fin (eb , ek)) ins) =
+      let li = lowI φ j m (loop {cnt = cnt} b) eb
           lb = lowC φ j (suc (suc (suc m))) (instr-ctrl (c-jmp (jl j (suc m))) ∷ []) b eb
       in sublow (low (suc (suc (suc m))) (instr-ctrl (c-jmp (jl j (suc m))) ∷ []) eb)
            (in-trans ins (in-trans (in-l (proj₁ li) _) (in-trans in-∷ (in-l (proj₁ lb) _))))
@@ -178,8 +178,8 @@ module At (U : Univ)
   -- loop.
   ----------------------------------------------------------------------
 
-  dispC : ∀ {E Es A B S W} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k : Codeᴵ (E ∷ Es ∣ B ∷ S) W}
-        → Low (loop b ⨾ k) → AbstractTrace
+  dispC : ∀ {E Es A B S W} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k : Codeᴵ (E ∷ Es ∣ B ∷ S) W}
+        → Low (loop {cnt = cnt} b ⨾ k) → AbstractTrace
   dispC {A = A} {B} {S} {b = b} {k} (low m fin (eb , ek)) =
     let Lh = jl j m ; Ld = jl j (suc m) ; Li = jl j (suc (suc m))
         lb = lowC φ j (suc (suc (suc m))) (instr-ctrl (c-jmp Ld) ∷ []) b eb
@@ -189,8 +189,8 @@ module At (U : Univ)
         ∷ instr-ctrl (c-label Li) ∷ mvSSd (suc t) (bot ∸ wsz B) (wsz B))
        ++ proj₁ (lowC φ j (proj₂ lb) fin k ek)
 
-  disp-in : ∀ {E Es A B S W} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k : Codeᴵ (E ∷ Es ∣ B ∷ S) W}
-          → (L : Low (loop b ⨾ k)) → Inside (code L) (dispC L)
+  disp-in : ∀ {E Es A B S W} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k : Codeᴵ (E ∷ Es ∣ B ∷ S) W}
+          → (L : Low (loop {cnt = cnt} b ⨾ k)) → Inside (code L) (dispC L)
   disp-in {A = A} {B} {S} {b = b} {k} (low m fin (eb , ek)) =
     let Ld = jl j (suc m)
         lb = lowC φ j (suc (suc (suc m))) (instr-ctrl (c-jmp Ld) ∷ []) b eb

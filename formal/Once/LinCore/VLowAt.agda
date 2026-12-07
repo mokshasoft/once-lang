@@ -175,8 +175,8 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   -- over fresh names), entered by a jump on the operand's names
   ----------------------------------------------------------------------
 
-  record LoopAt {E Es A B S T} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k′ : Codeᴵ (E ∷ Es ∣ B ∷ S) T}
-                (L : VLow (loop b ⨾ k′)) : Set where
+  record LoopAt {E Es A B S T} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k′ : Codeᴵ (E ∷ Es ∣ B ∷ S) T}
+                (L : VLow (loop {cnt = cnt} b ⨾ k′)) : Set where
     field
       Lb   : VLow b
       Lx   : VLow k′
@@ -191,8 +191,8 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
       -- after the exit, what followed the loop
       kx   : VLow.k Lx ≡ VLow.k L
 
-  loopAt : ∀ {E Es A B S T} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k′ : Codeᴵ (E ∷ Es ∣ B ∷ S) T}
-           (L : VLow (loop b ⨾ k′)) → LoopAt L
+  loopAt : ∀ {E Es A B S T} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k′ : Codeᴵ (E ∷ Es ∣ B ∷ S) T}
+           (L : VLow (loop {cnt = cnt} b ⨾ k′)) → LoopAt L
   loopAt {E} {Es} {A} {B} {S} {b = b} {k′} (vlow nm (eb , ek) k kg σ fi) =
     let s₁ = proj₂ (reserve σ) ; s₂ = proj₂ (reserve s₁)
         r₃ = freshS nm s₂ ; hn = proj₁ r₃

@@ -188,11 +188,18 @@ data Insᴵ : Sh → Sh → Set where
   copen   : ∀ {X C Es S} → Insᴵ (C ∷ Es ∣ S) (X ∷ C ∷ Es ∣ S)
   reclose : ∀ {X C Es S} → Insᴵ (C ∷ Es ∣ X ∷ S) (C ∷ Es ∣ C ∷ S)
   fopen   : ∀ {X C Es S} → Insᴵ (Es ∣ C ∷ S) (Es ∣ X ∷ S)
-  -- ★ the loop (D317): a finite round, run again while it says so
-  loop    : ∀ {E Es A B S} → Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S) → Insᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ B ∷ S)
+  -- ★ the loop (D317): a finite round, run again while it says so. (D657) `cnt`: its rounds spend the
+  -- budget (the core's `iter`), or not (a fold's, a drop's)
+  loop    : ∀ {E Es A B S} {cnt : Data.Bool.Bool} → Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S) → Insᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ B ∷ S)
   stuck   : ∀ {sh sh′} → Insᴵ sh sh′
 
 infixr 5 _⨾_
+
+-- (D657) the two loops: the core's `iter`, whose rounds the budget counts; a fold's or a drop's, which spend none
+iloop floop : ∀ {E Es A B S} → Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S) → Insᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ B ∷ S)
+iloop b = loop {cnt = Data.Bool.true} b
+floop b = loop {cnt = Data.Bool.false} b
+
 data Codeᴵ where
   end    : ∀ {sh} → Codeᴵ sh sh
   _⨾_    : ∀ {sh sh′ T} → Insᴵ sh sh′ → Codeᴵ sh′ T → Codeᴵ sh T
@@ -241,7 +248,7 @@ mutual
  compᴵ ds (lcase f g) k    = case (compᴵ ds f k) (compᴵ ds g k)
  compᴵ ds (lcata F owns alg) k  = call (kfold ds F alg) ⨾ k
  compᴵ ds (lcata F (borrows p) alg) k = call (kbfold ds F p alg) ⨾ k
- compᴵ ds (liter f φ) k    = loop (compᴵ ds f end) ⨾ k
+ compᴵ ds (liter f φ) k    = iloop (compᴵ ds f end) ⨾ k
  compᴵ ds (lapp p) k       = untag ⨾ call (key1 ds p) ⨾ k
  compᴵ ds (lend b) k       = elend ⨾ compᴵ ds b (eunlend ⨾ k)
  compᴵ ds (blift f) k      = elift ⨾ compᴵ ds f (epop ⨾ k)
@@ -385,7 +392,7 @@ peel (G ⊕f H) (t-sum a b) k = case (peel G a k) (peel H b k)
 
 -- a μ's free: a loop over its layers where they are `Tail`, else a call per cell
 freeμ : ∀ F → Maybe (Tail F) → Block (bsig nothing (μt F) One)
-freeμ F (just t) = elift ⨾ loop (prim ε lOutμ ⨾ peel F t end) ⨾ epop ⨾ end
+freeμ F (just t) = elift ⨾ floop (prim ε lOutμ ⨾ peel F t end) ⨾ epop ⨾ end
 freeμ F nothing  = prim ε lOutμ ⨾ call (kfree (LF∙ F (μt F))) ⨾ end
 
 -- a FREE of every cell of the operand, by its type: a cell, then what it
@@ -440,14 +447,14 @@ module _ {G : LF} where
 
   -- after the base's algebra step: the base node opened (freed), the back loop
   baseKᴵ : ∀ {Γ} → LoopL Fl → (ds : Defs Γ) → ∀ {E A} → Tm Γ E (LF∙ Fl A) A → Codeᴵ (E ∷ [] ∣ A ∷ μt Fl ∷ []) (E ∷ [] ∣ A ∷ [])
-  baseKᴵ l ds alg = swap ⨾ prim ds lOutμ ⨾ swap ⨾ pair ⨾ loop (backᴵ l ds alg) ⨾ end
+  baseKᴵ l ds alg = swap ⨾ prim ds lOutμ ⨾ swap ⨾ pair ⨾ floop (backᴵ l ds alg) ⨾ end
 
   -- after the down loop: the base's algebra step, then on
   baseᴵ : ∀ {Γ} → LoopL Fl → (ds : Defs Γ) → ∀ {E A} → Tm Γ E (LF∙ Fl A) A → Codeᴵ (E ∷ [] ∣ μt Fl ∷ []) (E ∷ [] ∣ A ∷ [])
   baseᴵ l ds alg = unit ⨾ prim ε linl ⨾ compᴵ ds alg (baseKᴵ l ds alg)
 
   loopᴵ : ∀ {Γ} → LoopL Fl → (ds : Defs Γ) → ∀ {E A} → Tm Γ E (LF∙ Fl A) A → Block (bsig (just E) (μt Fl) A)
-  loopᴵ l ds alg = unit ⨾ prim ε linl ⨾ swap ⨾ pair ⨾ loop (downᴵ l) ⨾ baseᴵ l ds alg
+  loopᴵ l ds alg = unit ⨾ prim ε linl ⨾ swap ⨾ pair ⨾ floop (downᴵ l) ⨾ baseᴵ l ds alg
 
 -- a fold's block: the loop where its layer is a list's, else a call per child
 foldᴵ : ∀ {Γ} (ds : Defs Γ) F {E A} (alg : Tm Γ E (LF∙ F A) A) → Maybe (LoopL F) → Block (bsig (just E) (μt F) A)

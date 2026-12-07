@@ -174,9 +174,9 @@ module _ {ℓ : Level} {T : Sh} where
           → P (i-case₁ {c₁ = c₁} {c₂ = c₂} {r = r} {es = es} {a = a} {os = os} {n = n})
       cs₂ : ∀ {Es A B S U} {c₁ : Codeᴵ (Es ∣ A ∷ S) U} {c₂ : Codeᴵ (Es ∣ B ∷ S) U} {r : Ret U T} {es : Slots Es} {b : MV B} {os : Stk S} {n}
           → P (i-case₂ {c₁ = c₁} {c₂ = c₂} {r = r} {es = es} {b = b} {os = os} {n = n})
-      lp  : ∀ {E Es A B S U} {body : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k : Codeᴵ (E ∷ Es ∣ B ∷ S) U}
+      lp  : ∀ {E Es A B S U} {cnt} {body : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k : Codeᴵ (E ∷ Es ∣ B ∷ S) U}
               {r : Ret U T} {m : Cfg (E ∷ Es ∣ A ∷ S)} {n}
-          → P (i-loop {body = body} {k = k} {r = r} {m = m} {n = n})
+          → P (i-loop {cnt = cnt} {body = body} {k = k} {r = r} {m = m} {n = n})
       rti : ∀ {sh U} {k : Codeᴵ sh U} {r : Ret U T} {m : Cfg sh} {n}
           → P (i-reti {k = k} {r = r} {m = m} {n = n})
       cl  : ∀ {σ Es S U} {κ : Key σ} {k : Codeᴵ (top σ ⊳ Es ∣ cod σ ∷ S) U} {r : Ret U T}

@@ -36,7 +36,7 @@ open import Once.LinCore.Events fmt ans bw using (Outcome; Why; lateFree; gives;
 open import Once.LinCore.Values fmt bw using (MV; mpair; minl; minr; mmu; mone; mbase; Trace; free)
 open import Once.LinCore.Temps fmt ans bw using (k-free)
 open import Once.LinCore.Code fmt bw using (Sh; _∣_; Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; see; Cfg; _∥_)
-open import Once.LinCore.Image fmt bw using (Codeᴵ; compᴵ; _⨾_; end; case; loop; downᴵ; backᴵ; backKᴵ; baseᴵ; baseKᴵ; loopᴵ)
+open import Once.LinCore.Image fmt bw using (Codeᴵ; compᴵ; _⨾_; end; case; loop; floop; downᴵ; backᴵ; backKᴵ; baseᴵ; baseKᴵ; loopᴵ)
 open import Once.LinCore.ImageRun fmt ans bw using (Ret; frm; _∷ⁱ_; xg;
   i-unpair; i-pair; i-swap; i-unit; i-prim; i-case₁; i-case₂; i-reti; i-xchg)
 open import Once.LinCore.ImageSim fmt ans bw using (OutI; SimRI; PausedI; paused; HaltIf; pre; preH; preR; preL; preLH; preLR; leaf; then; thenR; doneO; wkO)
@@ -100,18 +100,18 @@ module Rounds {Γ} (ds : Defs Γ) {G : LF} (l : LoopL (Kone ⊕f G)) {E A : LTy}
   Fl = Kone ⊕f G
   Ll = LF∙ Fl (μt Fl)
   -- the back loop's frame: its round returns into the case that ends or repeats it
-  ρb = case end (loop (backᴵ l ds alg) ⨾ end) ∷ⁱ ρ₀
+  ρb = case end (floop (backᴵ l ds alg) ⨾ end) ∷ⁱ ρ₀
 
   -- ★ the DOWN loop's last round, at the base node: it takes the carried layer, the loop ends
   downNil : ∀ (of : Outcome A) {t j} {i} {cr : MV Ll} {n}
           → SimRI of (baseᴵ l ds alg) ρ₀ (es₀ ∥ mmu i cr ∷ˢ []ˢ) n t end ρ₀ es₀ []ˢ j
-          → SimRI of (loop (downᴵ l) ⨾ baseᴵ l ds alg) ρ₀ (es₀ ∥ mpair (mmu i (minl mone)) cr ∷ˢ []ˢ) n t end ρ₀ es₀ []ˢ (suc j)
+          → SimRI of (floop (downᴵ l) ⨾ baseᴵ l ds alg) ρ₀ (es₀ ∥ mpair (mmu i (minl mone)) cr ∷ˢ []ˢ) n t end ρ₀ es₀ []ˢ j
   downNil of s =
     preLR of (preR of i-unpair (preR of (i-xchg xg) (preR of i-swap (preR of i-case₁ (preR of i-pair (preR of (i-prim r-λ)
       (preR of (i-prim r-inl) (preR of i-reti (preR of i-case₁ s)))))))))
 
   -- ★ the BACK loop's last round: the first node's carried layer `inl unit` ends it
-  backExit : ∀ {a : MV A} {n} → OutI (loop (backᴵ l ds alg) ⨾ end) ρ₀ (es₀ ∥ mpair a (minl mone) ∷ˢ []ˢ) n [] end ρ₀ (es₀ ∥ a ∷ˢ []ˢ) n 1
+  backExit : ∀ {a : MV A} {n} → OutI (floop (backᴵ l ds alg) ⨾ end) ρ₀ (es₀ ∥ mpair a (minl mone) ∷ˢ []ˢ) n [] end ρ₀ (es₀ ∥ a ∷ˢ []ˢ) n 0
   backExit = preL (pre i-unpair (pre i-swap (pre i-case₁ (pre i-pair (pre (i-prim r-λ) (pre (i-prim r-inl)
                (pre i-reti (pre i-case₁ doneO))))))))
 
@@ -119,7 +119,7 @@ module Rounds {Γ} (ds : Defs Γ) {G : LF} (l : LoopL (Kone ⊕f G)) {E A : LTy}
   -- base node under it), the base node opened — freed — and the BACK loop entered
   baseStep : ∀ (of : Outcome A) {t j j₁ t₂} {i} {cr : MV Ll} {w : MV A} {n n′}
            → OutI (compᴵ ds alg (baseKᴵ l ds alg)) ρ₀ (es₀ ∥ minl mone ∷ˢ mmu i cr ∷ˢ []ˢ) n t₂ (baseKᴵ l ds alg) ρ₀ (es₀ ∥ w ∷ˢ mmu i cr ∷ˢ []ˢ) n′ j₁
-           → SimRI of (loop (backᴵ l ds alg) ⨾ end) ρ₀ (es₀ ∥ mpair w cr ∷ˢ []ˢ) n′ t end ρ₀ es₀ []ˢ j
+           → SimRI of (floop (backᴵ l ds alg) ⨾ end) ρ₀ (es₀ ∥ mpair w cr ∷ˢ []ˢ) n′ t end ρ₀ es₀ []ˢ j
            → SimRI of (baseᴵ l ds alg) ρ₀ (es₀ ∥ mmu i cr ∷ˢ []ˢ) n (t₂ ++ ((free i ∷ []) ++ t)) end ρ₀ es₀ []ˢ (j₁ + (0 + j))
   baseStep of sa s =
     preR of i-unit (preR of (i-prim r-inl) (thenR of sa (preR of i-swap (thenR of (leaf (i-prim r-Outμ) (k-free ∷ [])) (preR of i-swap (preR of i-pair s))))))
@@ -137,12 +137,12 @@ module Rounds {Γ} (ds : Defs Γ) {G : LF} (l : LoopL (Kone ⊕f G)) {E A : LTy}
   ------------------------------------------------------------------------
 
   BackK : (of : Outcome A) → MV Ll → Outcome A → Trace → ℕ → Set
-  BackK of cr (gives w n′) t j = SimRI of (loop (backᴵ l ds alg) ⨾ end) ρ₀ (es₀ ∥ mpair w cr ∷ˢ []ˢ) n′ t end ρ₀ es₀ []ˢ j
+  BackK of cr (gives w n′) t j = SimRI of (floop (backᴵ l ds alg) ⨾ end) ρ₀ (es₀ ∥ mpair w cr ∷ˢ []ˢ) n′ t end ρ₀ es₀ []ˢ j
   BackK of cr (stop y)     t j = (of ≡ stop y) × ((t ≡ []) × (j ≡ 0))
 
   -- the first node's carried layer `inl unit`: the BACK loop's exit
   exitJ : Outcome A → ℕ
-  exitJ (gives _ _) = 1
+  exitJ (gives _ _) = 0
   exitJ (stop _)    = 0
 
   exitK : ∀ o → BackK o (minl mone) o [] (exitJ o)
@@ -154,11 +154,11 @@ module Rounds {Γ} (ds : Defs Γ) {G : LF} (l : LoopL (Kone ⊕f G)) {E A : LTy}
   nilL : ∀ (of o : Outcome A) {t₂ t j j₁} {i} {cr : MV Ll} {n}
        → SimRI o (compᴵ ds alg (baseKᴵ l ds alg)) ρ₀ (es₀ ∥ minl mone ∷ˢ mmu i cr ∷ˢ []ˢ) n t₂ (baseKᴵ l ds alg) ρ₀ es₀ (mmu i cr ∷ˢ []ˢ) j₁
        → BackK of cr o t j
-       → SimRI of (loop (downᴵ l) ⨾ baseᴵ l ds alg) ρ₀ (es₀ ∥ mpair (mmu i (minl mone)) cr ∷ˢ []ˢ) n (t₂ ++ (lateFree i o ++ t)) end ρ₀ es₀ []ˢ (suc (j₁ + j))
+       → SimRI of (floop (downᴵ l) ⨾ baseᴵ l ds alg) ρ₀ (es₀ ∥ mpair (mmu i (minl mone)) cr ∷ˢ []ˢ) n (t₂ ++ (lateFree i o ++ t)) end ρ₀ es₀ []ˢ (j₁ + j)
   nilL of (gives _ _) sa s = downNil of (baseStep of sa s)
   nilL .(stop y) (stop y) {t₂} {j₁ = j₁} sa (refl , (refl , refl)) =
     simT {o = stop y} {k = end} {ρ = ρ₀} {es = es₀} {os = []ˢ} (sym (++-identityʳ t₂))
-      (simJ (stop y) {k = end} {ρ = ρ₀} {es = es₀} {os = []ˢ} (sym (cong suc (+-identityʳ j₁))) (downNil (stop y) (baseStepH y sa)))
+      (simJ (stop y) {k = end} {ρ = ρ₀} {es = es₀} {os = []ˢ} (sym (+-identityʳ j₁)) (downNil (stop y) (baseStepH y sa)))
 
 ------------------------------------------------------------------------
 -- 3. ★ A LAYER'S OWN ROUNDS (D511): the cons rounds, by the layer's `inr`
@@ -172,8 +172,8 @@ module ListRounds {Γ} (ds : Defs Γ) {b : Base} {E A : LTy} (alg : Tm Γ E (LF�
   -- ★ a DOWN round at a cons node: the node takes the carried layer, the next state
   -- is its child and `inr (x , node)`
   downCons : ∀ (of : Outcome A) {t j} {i} {x : ⟦ b ⟧b} {tl : MV (μt Fl)} {cr : MV Ll} {n}
-           → SimRI of (loop (downᴵ l-list) ⨾ baseᴵ l-list ds alg) ρ₀ (es₀ ∥ mpair tl (minr (mpair (mbase x) (mmu i cr))) ∷ˢ []ˢ) n t end ρ₀ es₀ []ˢ j
-           → SimRI of (loop (downᴵ l-list) ⨾ baseᴵ l-list ds alg) ρ₀ (es₀ ∥ mpair (mmu i (minr (mpair (mbase x) tl))) cr ∷ˢ []ˢ) n t end ρ₀ es₀ []ˢ (suc j)
+           → SimRI of (floop (downᴵ l-list) ⨾ baseᴵ l-list ds alg) ρ₀ (es₀ ∥ mpair tl (minr (mpair (mbase x) (mmu i cr))) ∷ˢ []ˢ) n t end ρ₀ es₀ []ˢ j
+           → SimRI of (floop (downᴵ l-list) ⨾ baseᴵ l-list ds alg) ρ₀ (es₀ ∥ mpair (mmu i (minr (mpair (mbase x) tl))) cr ∷ˢ []ˢ) n t end ρ₀ es₀ []ˢ j
   downCons of s =
     preLR of (preR of i-unpair (preR of (i-xchg xg) (preR of i-swap (preR of i-case₂ (preR of i-unpair (preR of i-swap (preR of i-pair
       (preR of i-pair (preR of (i-prim r-α) (preR of i-unpair (preR of i-swap (preR of (i-prim r-inr) (preR of i-swap (preR of i-pair
@@ -184,8 +184,8 @@ module ListRounds {Γ} (ds : Defs Γ) {b : Base} {E A : LTy} (alg : Tm Γ E (LF�
   -- carried on to the next round
   backCons : ∀ (of : Outcome A) {t j j₁ t₂} {i} {x : ⟦ b ⟧b} {cr : MV Ll} {a w : MV A} {n n′}
            → OutI (compᴵ ds alg (backKᴵ {G = Kb b ⊗f Idf} ds)) ρb (es₀ ∥ minr (mpair (mbase x) a) ∷ˢ mmu i cr ∷ˢ []ˢ) n t₂ (backKᴵ {G = Kb b ⊗f Idf} ds) ρb (es₀ ∥ w ∷ˢ mmu i cr ∷ˢ []ˢ) n′ j₁
-           → SimRI of (loop (backᴵ l-list ds alg) ⨾ end) ρ₀ (es₀ ∥ mpair w cr ∷ˢ []ˢ) n′ t end ρ₀ es₀ []ˢ j
-           → SimRI of (loop (backᴵ l-list ds alg) ⨾ end) ρ₀ (es₀ ∥ mpair a (minr (mpair (mbase x) (mmu i cr))) ∷ˢ []ˢ) n (t₂ ++ ((free i ∷ []) ++ t)) end ρ₀ es₀ []ˢ (suc (j₁ + (0 + j)))
+           → SimRI of (floop (backᴵ l-list ds alg) ⨾ end) ρ₀ (es₀ ∥ mpair w cr ∷ˢ []ˢ) n′ t end ρ₀ es₀ []ˢ j
+           → SimRI of (floop (backᴵ l-list ds alg) ⨾ end) ρ₀ (es₀ ∥ mpair a (minr (mpair (mbase x) (mmu i cr))) ∷ˢ []ˢ) n (t₂ ++ ((free i ∷ []) ++ t)) end ρ₀ es₀ []ˢ (j₁ + (0 + j))
   backCons of sa s =
     preLR of (preR of i-unpair (preR of i-swap (preR of i-case₂ (preR of i-unpair (preR of i-swap (preR of i-pair (preR of i-pair
       (preR of (i-prim r-α) (preR of i-unpair (preR of i-swap (preR of (i-prim r-inr)
@@ -194,7 +194,7 @@ module ListRounds {Γ} (ds : Defs Γ) {b : Base} {E A : LTy} (alg : Tm Γ E (LF�
 
   backConsH : ∀ (y : Why) {t₂ j₁} {i} {x : ⟦ b ⟧b} {cr : MV Ll} {a : MV A} {n}
             → Σ (PausedI (compᴵ ds alg (backKᴵ {G = Kb b ⊗f Idf} ds)) ρb (es₀ ∥ minr (mpair (mbase x) a) ∷ˢ mmu i cr ∷ˢ []ˢ) n t₂ j₁) (HaltIf y)
-            → Σ (PausedI (loop (backᴵ l-list ds alg) ⨾ end) ρ₀ (es₀ ∥ mpair a (minr (mpair (mbase x) (mmu i cr))) ∷ˢ []ˢ) n t₂ (suc j₁)) (HaltIf y)
+            → Σ (PausedI (floop (backᴵ l-list ds alg) ⨾ end) ρ₀ (es₀ ∥ mpair a (minr (mpair (mbase x) (mmu i cr))) ∷ˢ []ˢ) n t₂ j₁) (HaltIf y)
   backConsH y sa =
     preLH y (preH y i-unpair (preH y i-swap (preH y i-case₂ (preH y i-unpair (preH y i-swap (preH y i-pair (preH y i-pair
       (preH y (i-prim r-α) (preH y i-unpair (preH y i-swap (preH y (i-prim r-inr) sa)))))))))))
@@ -204,11 +204,11 @@ module ListRounds {Γ} (ds : Defs Γ) {b : Base} {E A : LTy} (alg : Tm Γ E (LF�
   backL : ∀ (of o : Outcome A) {t₂ t j j₁} {i} {x : ⟦ b ⟧b} {cr : MV Ll} {a : MV A} {n}
         → SimRI o (compᴵ ds alg (backKᴵ {G = Kb b ⊗f Idf} ds)) ρb (es₀ ∥ minr (mpair (mbase x) a) ∷ˢ mmu i cr ∷ˢ []ˢ) n t₂ (backKᴵ {G = Kb b ⊗f Idf} ds) ρb es₀ (mmu i cr ∷ˢ []ˢ) j₁
         → BackK of cr o t j
-        → BackK of (minr (mpair (mbase x) (mmu i cr))) (gives a n) (t₂ ++ (lateFree i o ++ t)) (suc (j₁ + j))
+        → BackK of (minr (mpair (mbase x) (mmu i cr))) (gives a n) (t₂ ++ (lateFree i o ++ t)) (j₁ + j)
   backL of (gives _ _) sa s = backCons of sa s
   backL .(stop y) (stop y) {t₂} {j₁ = j₁} sa (refl , (refl , refl)) =
     simT {o = stop y} {k = end} {ρ = ρ₀} {es = es₀} {os = []ˢ} (sym (++-identityʳ t₂))
-      (simJ (stop y) {k = end} {ρ = ρ₀} {es = es₀} {os = []ˢ} (sym (cong suc (+-identityʳ j₁))) (backConsH y sa))
+      (simJ (stop y) {k = end} {ρ = ρ₀} {es = es₀} {os = []ˢ} (sym (+-identityʳ j₁)) (backConsH y sa))
 
 
 ------------------------------------------------------------------------
@@ -222,8 +222,8 @@ module NatRounds {Γ} (ds : Defs Γ) {E A : LTy} (alg : Tm Γ E (LF∙ (Kone ⊕
   -- ★ a DOWN round at a successor node: the node takes the carried layer, the next state
   -- is its child and `inr node`
   downCons : ∀ (of : Outcome A) {t j} {i} {tl : MV (μt Fl)} {cr : MV Ll} {n}
-           → SimRI of (loop (downᴵ l-nat) ⨾ baseᴵ l-nat ds alg) ρ₀ (es₀ ∥ mpair tl (minr (mmu i cr)) ∷ˢ []ˢ) n t end ρ₀ es₀ []ˢ j
-           → SimRI of (loop (downᴵ l-nat) ⨾ baseᴵ l-nat ds alg) ρ₀ (es₀ ∥ mpair (mmu i (minr tl)) cr ∷ˢ []ˢ) n t end ρ₀ es₀ []ˢ (suc j)
+           → SimRI of (floop (downᴵ l-nat) ⨾ baseᴵ l-nat ds alg) ρ₀ (es₀ ∥ mpair tl (minr (mmu i cr)) ∷ˢ []ˢ) n t end ρ₀ es₀ []ˢ j
+           → SimRI of (floop (downᴵ l-nat) ⨾ baseᴵ l-nat ds alg) ρ₀ (es₀ ∥ mpair (mmu i (minr tl)) cr ∷ˢ []ˢ) n t end ρ₀ es₀ []ˢ j
   downCons of s =
     preLR of (preR of i-unpair (preR of (i-xchg xg) (preR of i-swap (preR of i-case₂ (preR of i-swap (preR of (i-prim r-inr)
       (preR of i-swap (preR of i-pair (preR of (i-prim r-inr) (preR of i-reti (preR of i-case₂ s)))))))))))
@@ -232,8 +232,8 @@ module NatRounds {Γ} (ds : Defs Γ) {E A : LTy} (alg : Tm Γ E (LF∙ (Kone ⊕
   -- the node under it), then the node opened — freed — and its layer carried on
   backCons : ∀ (of : Outcome A) {t j j₁ t₂} {i} {cr : MV Ll} {a w : MV A} {n n′}
            → OutI (compᴵ ds alg (backKᴵ {G = Idf} ds)) ρb (es₀ ∥ minr a ∷ˢ mmu i cr ∷ˢ []ˢ) n t₂ (backKᴵ {G = Idf} ds) ρb (es₀ ∥ w ∷ˢ mmu i cr ∷ˢ []ˢ) n′ j₁
-           → SimRI of (loop (backᴵ l-nat ds alg) ⨾ end) ρ₀ (es₀ ∥ mpair w cr ∷ˢ []ˢ) n′ t end ρ₀ es₀ []ˢ j
-           → SimRI of (loop (backᴵ l-nat ds alg) ⨾ end) ρ₀ (es₀ ∥ mpair a (minr (mmu i cr)) ∷ˢ []ˢ) n (t₂ ++ ((free i ∷ []) ++ t)) end ρ₀ es₀ []ˢ (suc (j₁ + (0 + j)))
+           → SimRI of (floop (backᴵ l-nat ds alg) ⨾ end) ρ₀ (es₀ ∥ mpair w cr ∷ˢ []ˢ) n′ t end ρ₀ es₀ []ˢ j
+           → SimRI of (floop (backᴵ l-nat ds alg) ⨾ end) ρ₀ (es₀ ∥ mpair a (minr (mmu i cr)) ∷ˢ []ˢ) n (t₂ ++ ((free i ∷ []) ++ t)) end ρ₀ es₀ []ˢ (j₁ + (0 + j))
   backCons of sa s =
     preLR of (preR of i-unpair (preR of i-swap (preR of i-case₂ (preR of i-swap (preR of (i-prim r-inr)
       (thenR of sa (preR of i-swap (thenR of (leaf (i-prim r-Outμ) (k-free ∷ []))
@@ -241,7 +241,7 @@ module NatRounds {Γ} (ds : Defs Γ) {E A : LTy} (alg : Tm Γ E (LF∙ (Kone ⊕
 
   backConsH : ∀ (y : Why) {t₂ j₁} {i} {cr : MV Ll} {a : MV A} {n}
             → Σ (PausedI (compᴵ ds alg (backKᴵ {G = Idf} ds)) ρb (es₀ ∥ minr a ∷ˢ mmu i cr ∷ˢ []ˢ) n t₂ j₁) (HaltIf y)
-            → Σ (PausedI (loop (backᴵ l-nat ds alg) ⨾ end) ρ₀ (es₀ ∥ mpair a (minr (mmu i cr)) ∷ˢ []ˢ) n t₂ (suc j₁)) (HaltIf y)
+            → Σ (PausedI (floop (backᴵ l-nat ds alg) ⨾ end) ρ₀ (es₀ ∥ mpair a (minr (mmu i cr)) ∷ˢ []ˢ) n t₂ j₁) (HaltIf y)
   backConsH y sa =
     preLH y (preH y i-unpair (preH y i-swap (preH y i-case₂ (preH y i-swap (preH y (i-prim r-inr) sa)))))
 
@@ -249,8 +249,8 @@ module NatRounds {Γ} (ds : Defs Γ) {E A : LTy} (alg : Tm Γ E (LF∙ (Kone ⊕
   backL : ∀ (of o : Outcome A) {t₂ t j j₁} {i} {cr : MV Ll} {a : MV A} {n}
         → SimRI o (compᴵ ds alg (backKᴵ {G = Idf} ds)) ρb (es₀ ∥ minr a ∷ˢ mmu i cr ∷ˢ []ˢ) n t₂ (backKᴵ {G = Idf} ds) ρb es₀ (mmu i cr ∷ˢ []ˢ) j₁
         → BackK of cr o t j
-        → BackK of (minr (mmu i cr)) (gives a n) (t₂ ++ (lateFree i o ++ t)) (suc (j₁ + j))
+        → BackK of (minr (mmu i cr)) (gives a n) (t₂ ++ (lateFree i o ++ t)) (j₁ + j)
   backL of (gives _ _) sa s = backCons of sa s
   backL .(stop y) (stop y) {t₂} {j₁ = j₁} sa (refl , (refl , refl)) =
     simT {o = stop y} {k = end} {ρ = ρ₀} {es = es₀} {os = []ˢ} (sym (++-identityʳ t₂))
-      (simJ (stop y) {k = end} {ρ = ρ₀} {es = es₀} {os = []ˢ} (sym (cong suc (+-identityʳ j₁))) (backConsH y sa))
+      (simJ (stop y) {k = end} {ρ = ρ₀} {es = es₀} {os = []ˢ} (sym (+-identityʳ j₁)) (backConsH y sa))

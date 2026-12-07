@@ -10,7 +10,7 @@
 --     names hold its value's words (`Words.VW`, over the machine's heap);
 --   * roots: main and each key's block, with their final builder states;
 --   * points (`VPnt`): a lowered point of a root (`VLowAt.VLow`), a loop's
---     dispatch after a round (the image at `case k (loop b ⨾ k)`, the
+--     dispatch after a round (the image at `case k (loop {cnt = cnt} b ⨾ k)`, the
 --     machine at the round's end `brt`), or `halted`;
 --   * the continuation and the return stack (`KR`): main's `leave` at `[]ʳ`;
 --     a round's dispatch at the loop's `∷ⁱ` frame, the loop's own
@@ -143,8 +143,8 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     -- a lowered point of a root
     vp-low  : ∀ {F sh U′} {c : Codeᴵ sh U′} → Root F → VLow F c → VPnt c
     -- a loop's dispatch after a round: the round's end names `nT`
-    vp-disp : ∀ {F E Es A B S T} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k′ : Codeᴵ (E ∷ Es ∣ B ∷ S) T}
-            → Root F → VLow F (loop b ⨾ k′) → Nms (E ∷ Es ∣ (B ⊕t A) ∷ S) → VPnt (case k′ (loop b ⨾ k′))
+    vp-disp : ∀ {F E Es A B S T} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k′ : Codeᴵ (E ∷ Es ∣ B ∷ S) T}
+            → Root F → VLow F (loop {cnt = cnt} b ⨾ k′) → Nms (E ∷ Es ∣ (B ⊕t A) ∷ S) → VPnt (case k′ (loop {cnt = cnt} b ⨾ k′))
     vp-halt : ∀ {sh U′} → VPnt (halted {sh} {U′})
 
   ----------------------------------------------------------------------
@@ -157,11 +157,11 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   data KR (rd : Rd) : ∀ {U′} → Kont U′ → Ret U′ T₀ → List Susp → Set where
     kr-main : KR rd mainK []ʳ []
     -- a round's end: the dispatch, the loop's frame; below it, what the loop continues with
-    kr-loop : ∀ {F E Es A B S T} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k′ : Codeᴵ (E ∷ Es ∣ B ∷ S) T}
+    kr-loop : ∀ {F E Es A B S T} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k′ : Codeᴵ (E ∷ Es ∣ B ∷ S) T}
                 {r : Ret T T₀} {st}
-            → Root F → (L : VLow F (loop b ⨾ k′)) → KR rd (VLow.k L) r st
+            → Root F → (L : VLow F (loop {cnt = cnt} b ⨾ k′)) → KR rd (VLow.k L) r st
             → KR rd (dispK {A = A} {B = B} (length (St.blks (VLow.σ L))) (suc (length (St.blks (VLow.σ L)))))
-                    (case k′ (loop b ⨾ k′) ∷ⁱ r) st
+                    (case k′ (loop {cnt = cnt} b ⨾ k′) ∷ⁱ r) st
     -- a block's end: the return to the caller, suspended at its next point
     kr-call : ∀ {F t Es B S V} {k′ : Codeᴵ (t ⊳ Es ∣ B ∷ S) V} {es : Slots (t ⊳ Es)} {os : Stk S} {r : Ret V T₀}
                 {fb bl e rs st}

@@ -156,9 +156,9 @@ data StepI {T : Sh} : ∀ {sh U sh′ U′} → Codeᴵ sh U → Ret U T → Cfg
   i-reti   : ∀ {sh U} {k : Codeᴵ sh U} {r : Ret U T} {m n}
            → StepI end (k ∷ⁱ r) m n [] k r m n
   -- ★ the loop: the round, then what it says
-  i-loop   : ∀ {E Es A B S U} {body : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)}
+  i-loop   : ∀ {E Es A B S U} {cnt} {body : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)}
                {k : Codeᴵ (E ∷ Es ∣ B ∷ S) U} {r : Ret U T} {m n}
-           → StepI (loop body ⨾ k) r m n [] body (case k (loop body ⨾ k) ∷ⁱ r) m n
+           → StepI (loop {cnt = cnt} body ⨾ k) r m n [] body (case k (loop {cnt = cnt} body ⨾ k) ∷ⁱ r) m n
   -- ★ THROUGH A CELL'S CODE WORD (D436): a call of the trampoline the cell
   -- names, in a frame of its own, as `i-call` (the flat run's
   -- `instr-call-closure`): the caller's top view (a copy's) and the operand
