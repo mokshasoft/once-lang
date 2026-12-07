@@ -28437,3 +28437,26 @@ pure SigOps.** Found stating R2b's piece for the sum arm.
   the image through the whole block (no events to match until it returns).
 - Emitted code: unchanged on bench/cata (every row's algebra is pure); checked by asm diff of all
   rows × owned/borrowed × three arches, old vs new compiler.
+
+**D659 (2026-12-07, unattended under keep-going, for review): R2b's sum arm is one call, simulated whole.**
+`VLower.blockFun` replaces a recognised fold key's whole block with `sumFoldFun`. The image's run of that
+block (D507: a down loop and a back loop, the algebra between) has no VCode counterpart step by step, so
+the arm does not fit `VStepSim.step` per image step. The decomposition:
+- (O1) A LAG point form beside `VRelated`. The image is anywhere inside a call of a recognised fold
+  block; the VCode state is still at the caller's `vcall`, related to the image's configuration at that
+  call. Each image step inside maps to 0 VCode steps. That needs the step to add no events (D658: the
+  algebra's SigOps are pure; frees are not events) and to count no loop (D657: the fold's loops are
+  `floop`; the algebra runs no `iter`).
+- (O2) The image block's result. At the step that returns out of the block, the image run from the
+  call is whole. Its result and its frees come from the core's run (`ImageSimRun.lateSim`) by
+  determinism of the image.
+- (O3) The VCode loop (D632 on the VCode machine, `LinCore/VSumLoop`). From a `vcall` of
+  `sumFoldFun` whose list argument heads an `LSeg` of K = 1 cells `[link, head]`: the call, the loop,
+  the chain free and the `ret` take N steps. They land at the caller's next code with the sum bound,
+  the segment's blocks freed, every other heap word as it was, and the log unchanged. One `ok` lemma
+  per VCode instruction, the loop by induction on the segment, as the spike.
+- (O4) Framing. The caller's other names' words lie outside the list's blocks (ownership), so they
+  survive the chain free.
+Order: O3 first. It is the arm's own proof, and its statement is fixed by the VCode machine alone.
+O1 needs the generic call/ret relation (`VRel.KR`'s `Susp`), and O3's statement is what its
+return case consumes.
