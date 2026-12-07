@@ -365,7 +365,7 @@ d_fileOf'7515''8322'_326 ::
   [MAlonzo.Code.Once.CompileSrc.T_CompiledSrc_1012] ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Sub.T__'60''58'__8 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2988] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2994] ->
   AgdaAny
 d_fileOf'7515''8322'_326 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 ~v6 ~v7 v8 v9 v10
                          v11 v12 v13 v14 v15
@@ -378,7 +378,7 @@ du_fileOf'7515''8322'_326 ::
   [MAlonzo.Code.Once.CompileSrc.T_CompiledSrc_1012] ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Sub.T__'60''58'__8 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2988] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2994] ->
   AgdaAny
 du_fileOf'7515''8322'_326 v0 v1 v2 v3 v4 v5 v6 v7
   = coe

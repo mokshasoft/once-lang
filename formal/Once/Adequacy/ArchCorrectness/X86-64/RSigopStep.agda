@@ -168,7 +168,7 @@ block-step-r-sigop {hv} prog fs s {A} {B} si as d cc h ft rr gk = go
     dT : regIn FS d ≡ true
     dT = proj₁ g₃
     iT : FrameSemantics.fs-rsig FS si ≡ true
-    iT = proj₂ g₃
+    iT = proj₁ (∧-tt (FrameSemantics.fs-rsig FS si) (proj₂ g₃))
     dec = present-just (decodeM b (opndWords (floc fs) as)) xT
     dm : decodeM b (opndWords (floc fs) as) ≡ just (proj₁ dec)
     dm = proj₂ dec

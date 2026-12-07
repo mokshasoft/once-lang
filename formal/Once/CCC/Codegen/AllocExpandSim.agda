@@ -989,14 +989,14 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
       ∧-tt : ∀ x y → (x Data.Bool.∧ y) ≡ true → (x ≡ true) × (y ≡ true)
       ∧-tt true  y e = refl , e
       ∧-tt false y ()
-      allT = gate-true (opnds-gated (falloc fs) (floc fs) as Data.Bool.∧ (present (decodeM b (opndWords (floc fs) as)) Data.Bool.∧ (regIn FS d Data.Bool.∧ FrameSemantics.fs-rsig FS si))) nf
+      allT = gate-true (opnds-gated (falloc fs) (floc fs) as Data.Bool.∧ (present (decodeM b (opndWords (floc fs) as)) Data.Bool.∧ (regIn FS d Data.Bool.∧ (FrameSemantics.fs-rsig FS si Data.Bool.∧ FlatMachine.opnds-fit {FS} (FrameSemantics.fs-memop FS) as)))) nf
       gT : opnds-gated (falloc fs) (floc fs) as ≡ true
       gT = proj₁ (∧-tt (opnds-gated (falloc fs) (floc fs) as) _ allT)
-      rest : (present (decodeM b (opndWords (floc fs) as)) Data.Bool.∧ (regIn FS d Data.Bool.∧ FrameSemantics.fs-rsig FS si)) ≡ true
+      rest : (present (decodeM b (opndWords (floc fs) as)) Data.Bool.∧ (regIn FS d Data.Bool.∧ (FrameSemantics.fs-rsig FS si Data.Bool.∧ FlatMachine.opnds-fit {FS} (FrameSemantics.fs-memop FS) as))) ≡ true
       rest = proj₂ (∧-tt (opnds-gated (falloc fs) (floc fs) as) _ allT)
       xT : present (decodeM b (opndWords (floc fs) as)) ≡ true
       xT = proj₁ (∧-tt (present (decodeM b (opndWords (floc fs) as))) _ rest)
-      dIn : (regIn FS d Data.Bool.∧ FrameSemantics.fs-rsig FS si) ≡ true
+      dIn : (regIn FS d Data.Bool.∧ (FrameSemantics.fs-rsig FS si Data.Bool.∧ FlatMachine.opnds-fit {FS} (FrameSemantics.fs-memop FS) as)) ≡ true
       dIn = proj₂ (∧-tt (present (decodeM b (opndWords (floc fs) as))) _ rest)
       go : ∀ m → opndWords (floc fs) as ≡ m → Rel C P Sz (flat-step-straight i fs) (flat-step-straight i gs)
       go nothing  e = Data.Empty.⊥-elim (t≢f (trans (sym xT) (cong (λ z → present (decodeM b z)) e)))

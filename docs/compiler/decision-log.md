@@ -28153,3 +28153,16 @@ the load it fuses reaches, through the load's frame gate.**
   has the allocator and `opndWord` does not, so the check lives in the gate. The step is unchanged.
 - AllocExpandSim: the expanded side passes as the primitive's (`gated-rel`, via `gate-is`: the gate
   of a renamed location is the renamed gate). Emitted unchanged (26 .s identical).
+
+**D646 (2026-12-07, unattended under keep-going, for review): a register SigOp's operands are ones
+the target reads: where it reads no word in memory, registers alone.**
+- The gap: riscv64 reads no operand from memory (`RegOps.mem-opnd = false`). Its lowering of an
+  `r-sigop` with an `ro-at` operand is `unimp` (`regs-of` gives `nothing`). The flat machine computed
+  the SigOp anyway. VEmit never emits such an operand on riscv64, but the flat machine is the
+  specification, so the riscv64 block step had nothing to stand on. This is the same kind of gap as
+  D643's body.
+- The choice: a `FrameSemantics` field `fs-memop` (each arch sets it to `RegOps.mem-opnd` of its
+  `reg-ops`). The gate's last conjunct is `fs-rsig si ∧ opnds-fit fs-memop as`; `opnds-fit false`
+  holds when every operand is an `ro-reg`. On x86-64/x86-32 `fs-memop` is true and the conjunct is
+  D643's. AllocExpandSim keeps the operand list, so both sides pass alike. Emitted unchanged
+  (26 .s identical).

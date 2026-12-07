@@ -605,6 +605,14 @@ module FlatMachine {FS : FrameSemantics} where
   opnds-gated al loc (ro-at r k ∷ os)  =
     present (ExecFinal.frame-gate {FS} al k (sv-as-loc (readReg (regs loc) r))) ∧ opnds-gated al loc os
 
+  -- D646: a register SigOp's operands are ones the target reads: on a target that reads no word in
+  -- memory (`fs-memop` false), registers alone
+  opnds-fit : Bool → List ROpnd → Bool
+  opnds-fit true  as                = true
+  opnds-fit false []                = true
+  opnds-fit false (ro-reg r ∷ os)   = opnds-fit false os
+  opnds-fit false (ro-at r k ∷ os)  = false
+
   free-ok : AbstractInstr → LocState FS → AllocState {FS} → Bool
   free-ok (instr-free-heap n) loc al = block-base? n (readReg (regs loc) Input1) al
   -- (D633: a chain's ends; its walk faults off a pointer)
@@ -614,9 +622,10 @@ module FlatMachine {FS : FrameSemantics} where
   -- would, which faults on an absent word. D645: through the load's frame gate, so a slot past the live
   -- frames' windows faults. D644: and they decode as its argument, which faults an argument of another
   -- type. D643: and the target computes its body inline; any other body faults, where the arch would
-  -- emit its trap)
+  -- emit its trap; D646: and it reads the operands where they are)
   free-ok (instr-reg-op (r-sigop si as d)) loc al =
-    opnds-gated al loc as ∧ present (decodeM (Once.SigOp.Info.SigOpInfo.baseA si) (opndWords loc as)) ∧ regIn FS d ∧ FrameSemantics.fs-rsig FS si
+    opnds-gated al loc as ∧ present (decodeM (Once.SigOp.Info.SigOpInfo.baseA si) (opndWords loc as)) ∧ regIn FS d
+    ∧ (FrameSemantics.fs-rsig FS si ∧ opnds-fit (FrameSemantics.fs-memop FS) as)
   {-# CATCHALL #-}
   free-ok _ _ _ = true
 

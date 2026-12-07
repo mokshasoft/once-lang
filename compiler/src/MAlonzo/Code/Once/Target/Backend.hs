@@ -30,7 +30,7 @@ data T_Backend_6
   = C_constructor_40 (AgdaAny ->
                       MAlonzo.Code.Agda.Builtin.String.T_String_6)
                      (MAlonzo.Code.Once.Arith.Machine.IR.T_ArithBlock_58 -> AgdaAny)
-                     ([MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2988] ->
+                     ([MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2994] ->
                       [MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14] ->
                       [MAlonzo.Code.Agda.Builtin.String.T_String_6] -> AgdaAny)
                      AgdaAny MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_550
@@ -59,7 +59,7 @@ d_payload_30 v0
 -- Once.Target.Backend.Backend.file
 d_file_32 ::
   T_Backend_6 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2988] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2994] ->
   [MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14] ->
   [MAlonzo.Code.Agda.Builtin.String.T_String_6] -> AgdaAny
 d_file_32 v0
