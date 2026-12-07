@@ -28588,3 +28588,22 @@ O3 needs the other direction:
   constant, modulo `2 ^ bits` (`VSumArith.reassoc`/`reassoc0`, with `fromℤ 0 ≡ 0`).
 - Left for O2: the image block's result is the core's right fold, as `lit (rfold …)` normalised
   (`lateSim` + determinism), and both sides are already `norm`'s images, so equality holds exactly.
+
+**D669 (2026-12-07, unattended under keep-going, for review): a value's words at VLower's layout
+(`LinCore/VWords.VV`); a list's words are the arm's segment (`LinCore/VSumSeg`).**
+- `Words.VW` is the slot path's layout, where every μ node is a tagged cell. VLower lays μ out by
+  `muLay` (D621/D633), so R2b's relation needs its own words.
+- `VV` is `VW` with the μ case split three ways:
+  - `vmuC`: `lay-cell`, the tagged cell, as before.
+  - `vnil`: the `lay-null` nil is the word `SV-Tag 0`, with no cell.
+  - `vcons`: a `lay-null` cons is a cell of the payload's words alone, its last word first (`ordW`,
+    `VLower.cellOrd` on words).
+- Closures and ν cells keep `VW`'s header form. They are to be checked against VLower's `header`
+  and D623's direct calls when the call relation is redone.
+- `VSumSeg.vv-lseg`: a core `List b` value's `VV` words are one word, heading `VSumLoop.LSeg` over
+  `heads v` (its heads' words) through `ids v` (its cons cells). That is `callRun`'s list premise.
+- The nil node has an `Id` but no cell. The image's free of it has no VCode counterpart, and none is
+  needed: frees are not events (D658). The space accounting is to be revisited with D422's
+  one-cell-per-node event model when budgets reach VCode.
+- Next: VNames' `ValN` (and with it VRel, VShuffle, VPrimRen, VStepOut, none yet in Certified's cone)
+  moves from `VW` to `VV`. VStepOut's μ read gains the `lay-null` branch.
