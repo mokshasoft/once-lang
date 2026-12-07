@@ -240,6 +240,16 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
   plain-tl : ∀ i c → plainC (i ⨾ c) ≡ true → plainC c ≡ true
   plain-tl i c q = ∧-r (plainI i) q
 
+  -- a plain code's SigOp goes through the buffer
+  plain-vop : ∀ s as rs c → plainC (vop s as rs ⨾ c) ≡ true → regSig s ≡ false
+  plain-vop s as rs c q = go (regSig s) (∧-l (Data.Bool.not (regSig s)) q)
+    where
+      go : ∀ b → Data.Bool.not b ≡ true → b ≡ false
+      go false _ = refl
+
+  ins-vop : ∀ s as rs → regSig s ≡ false → insC (vop s as rs) ≡ IF.vopBuf s as rs
+  ins-vop s as rs rg = cong (λ b → if b then IF.vopReg s as rs (IF.opRegs IF.noMem IF.spillRegs as) else IF.vopBuf s as rs) rg
+
   -- a plain code's instruction is its own code, then the rest's (no load fused into the SigOp after)
   private
     vld-seq : ∀ nx m h p j c → plainC c ≡ true
