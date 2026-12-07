@@ -135,44 +135,60 @@ sub-cong-s tm h t = subTm-cong h t
 -- 3. ★ THE AGREEMENT, once
 ------------------------------------------------------------------------
 
-read-agree  : ∀ {Ψ s k} (e : Ex Ψ s k) (θ : Asg Γ Ψ) → ⟪ e ⟫ᴷ (dep Γ) (qθ θ) ⟶* quoteᴷ (⟪ e ⟫ θ) {Θ}
-read-agreeᶠ : ∀ {Ψ k fs} (es : ExF Ψ k fs) (θ : Asg Γ Ψ) → ⟪ es ⟫ᴷᶠ (dep Γ) (qθ θ) ⟶* quoteᴷᶠ fs (⟪ es ⟫ᶠ θ) {Θ}
-repS-env    : ∀ {Ψ k j} (as : MArgs Ψ k j) (θ : Asg Γ Ψ) → RepS (msub as θ) (envK as (dep Γ) (qθ {Θ = Θ} θ))
+-- a Knot assignment that REDUCES to the quoted one (the row reads its
+-- fields through projections of the payload, `fst`/`snd`)
+QRed : ∀ {Ψ} → OAsg Ψ Θ → Asg Γ Ψ → Set
+QRed {Ψ = Ψ} θK θ = ∀ {s b} (x : Ψ ∋ᴹ mt s b) → θK x ⟶* quoteᴷ (look x θ)
 
-read-agree {Γ = Γ} (lv {k = k} x) θ = ⟶≡ (cong vnode (finK-q {Γ = Γ} x)) done
-read-agree (mvi m) θ = done
-read-agree (mvw⁰ {s} k m) θ = wks-agree s k (look m θ)
-read-agree {Γ = Γ} (mvw¹ {s} k m) θ =
-  subst (λ d → trav (srtK s) (nsuc (dep Γ)) (quoteᴷ (look m θ)) (nsuc d) (LIFTᵒ d (dep Γ) (WKN k)) ⟶* quoteᴷ (KT.ren (extR (wkN k)) (look m θ)))
+wks-congᵗ : (k s : ℕ) {d t t' : RTm Θ} → t ⟶* t' → wks k s d t ⟶* wks k s d t'
+wks-congᵗ zero    s r = r
+wks-congᵗ (suc k) s r = wk-congᵗ (wks-congᵗ k s r)
+
+read-agree'  : ∀ {Ψ s k} (e : Ex Ψ s k) (θ : Asg Γ Ψ) {θK : OAsg Ψ Θ} → QRed θK θ → ⟪ e ⟫ᴷ (dep Γ) θK ⟶* quoteᴷ (⟪ e ⟫ θ)
+read-agreeᶠ' : ∀ {Ψ k fs} (es : ExF Ψ k fs) (θ : Asg Γ Ψ) {θK : OAsg Ψ Θ} → QRed θK θ → ⟪ es ⟫ᴷᶠ (dep Γ) θK ⟶* quoteᴷᶠ fs (⟪ es ⟫ᶠ θ)
+repS-env'    : ∀ {Ψ k j} (as : MArgs Ψ k j) (θ : Asg Γ Ψ) {θK : OAsg Ψ Θ} → QRed θK θ → RepS (msub as θ) (envK as (dep Γ) θK)
+
+read-agree' {Γ = Γ} (lv {k = k} x) θ h = ⟶≡ (cong vnode (finK-q {Γ = Γ} x)) done
+read-agree' (mvi m) θ h = h m
+read-agree' (mvw⁰ {s} k m) θ h = ⟶*-trans (wks-congᵗ k (srtK s) (h m)) (wks-agree s k (look m θ))
+read-agree' {Γ = Γ} (mvw¹ {s} k m) θ h =
+  ⟶*-trans (trav-congᵗ (h m))
+  (subst (λ d → trav (srtK s) (nsuc (dep Γ)) (quoteᴷ (look m θ)) (nsuc d) (LIFTᵒ d (dep Γ) (WKN k)) ⟶* quoteᴷ (KT.ren (extR (wkN k)) (look m θ)))
         (dep-⋯ Γ k)
         (⟶≡ (qcong (trans (sub-cong-s s (lift-pt (wkN k)) (look m θ)) (ren-as-sub s (extR (wkN k)) (look m θ))))
-             (sub-agree-s s (look m θ) (repS-lift (repS-WKN k))))
-read-agree {Γ = Γ} (mvw² {s} k m) θ =
-  subst (λ d → trav (srtK s) (nsuc (nsuc (dep Γ))) (quoteᴷ (look m θ)) (nsuc (nsuc d))
+             (sub-agree-s s (look m θ) (repS-lift (repS-WKN k)))))
+read-agree' {Γ = Γ} (mvw² {s} k m) θ h =
+  ⟶*-trans (trav-congᵗ (h m))
+  (subst (λ d → trav (srtK s) (nsuc (nsuc (dep Γ))) (quoteᴷ (look m θ)) (nsuc (nsuc d))
                     (LIFTᵒ (nsuc d) (nsuc (dep Γ)) (LIFTᵒ d (dep Γ) (WKN k)))
                ⟶* quoteᴷ (KT.ren (extR (extR (wkN k))) (look m θ)))
         (dep-⋯ Γ k)
         (⟶≡ (qcong (trans (sub-cong-s s (lift2-pt (wkN k)) (look m θ)) (ren-as-sub s (extR (extR (wkN k))) (look m θ))))
-             (sub-agree-s s (look m θ) (repS-lift (repS-lift (repS-WKN k)))))
-read-agree {Γ = Γ} (mv {s} {k} {j} m as) θ =
-  subst₂ (λ d e → trav (srtK s) d (quoteᴷ (look m θ)) e (envK as (dep Γ) (qθ θ)) ⟶* quoteᴷ (KT.sub (msub as θ) (look m θ)))
+             (sub-agree-s s (look m θ) (repS-lift (repS-lift (repS-WKN k))))))
+read-agree' {Γ = Γ} (mv {s} {k} {j} m as) θ {θK} h =
+  ⟶*-trans (trav-congᵗ (h m))
+  (subst₂ (λ d e → trav (srtK s) d (quoteᴷ (look m θ)) e (envK as (dep Γ) θK) ⟶* quoteᴷ (KT.sub (msub as θ) (look m θ)))
          (dep-⋯ Γ j) (dep-⋯ Γ k)
-         (sub-agree-s s (look m θ) (repS-env as θ))
+         (sub-agree-s s (look m θ) (repS-env' as θ h)))
   where
     subst₂ : {A B : Set} (P : A → B → Set) {a a' : A} {b b' : B} → a ≡ a' → b ≡ b' → P a b → P a' b'
     subst₂ P refl refl x = x
-read-agree (node c es) θ = ⟶*-con (⟶*-pairʳ (read-agreeᶠ es θ))
+read-agree' (node c es) θ h = ⟶*-con (⟶*-pairʳ (read-agreeᶠ' es θ h))
 
-read-agreeᶠ ⟨⟩ θ = done
-read-agreeᶠ (_,ᶠ_ {b = zero} e es) θ =
-  ⟶*-trans (⟶*-pairˡ (read-agree e θ)) (⟶*-pairʳ (read-agreeᶠ es θ))
-read-agreeᶠ (_,ᶠ_ {b = suc zero} e es) θ =
-  ⟶*-trans (⟶*-pairˡ (read-agree e θ)) (⟶*-pairʳ (read-agreeᶠ es θ))
-read-agreeᶠ (_,ᶠ_ {b = suc (suc zero)} e es) θ =
-  ⟶*-trans (⟶*-pairˡ (read-agree e θ)) (⟶*-pairʳ (read-agreeᶠ es θ))
-read-agreeᶠ (_,ᶠ_ {b = suc (suc (suc b))} {sm = ()} e es) θ
-read-agreeᶠ (n ∷ⁿᶠ es) θ = ⟶≡ (cong (λ z → pair z _) (num-q n)) (⟶*-pairʳ (read-agreeᶠ es θ))
+read-agreeᶠ' ⟨⟩ θ h = done
+read-agreeᶠ' (_,ᶠ_ {b = zero} e es) θ h =
+  ⟶*-trans (⟶*-pairˡ (read-agree' e θ h)) (⟶*-pairʳ (read-agreeᶠ' es θ h))
+read-agreeᶠ' (_,ᶠ_ {b = suc zero} e es) θ h =
+  ⟶*-trans (⟶*-pairˡ (read-agree' e θ h)) (⟶*-pairʳ (read-agreeᶠ' es θ h))
+read-agreeᶠ' (_,ᶠ_ {b = suc (suc zero)} e es) θ h =
+  ⟶*-trans (⟶*-pairˡ (read-agree' e θ h)) (⟶*-pairʳ (read-agreeᶠ' es θ h))
+read-agreeᶠ' (_,ᶠ_ {b = suc (suc (suc b))} {sm = ()} e es) θ h
+read-agreeᶠ' (n ∷ⁿᶠ es) θ h = ⟶≡ (cong (λ z → pair z _) (num-q n)) (⟶*-pairʳ (read-agreeᶠ' es θ h))
 
-repS-env {k = k} []ᵐ θ = repS-WKN k
-repS-env (as ,ᵐ a) θ vz     = ⟶*-trans ES.cons-z (read-agree a θ)
-repS-env (as ,ᵐ a) θ (vs x) = ⟶*-trans ES.cons-s (repS-env as θ x)
+repS-env' {k = k} []ᵐ θ h = repS-WKN k
+repS-env' (as ,ᵐ a) θ h vz     = ⟶*-trans ES.cons-z (read-agree' a θ h)
+repS-env' (as ,ᵐ a) θ h (vs x) = ⟶*-trans ES.cons-s (repS-env' as θ h x)
+
+-- ★ at the quoted assignment itself
+read-agree : ∀ {Ψ s k} (e : Ex Ψ s k) (θ : Asg Γ Ψ) → ⟪ e ⟫ᴷ (dep Γ) (qθ θ) ⟶* quoteᴷ (⟪ e ⟫ θ) {Θ}
+read-agree e θ = read-agree' e θ (λ x → done)

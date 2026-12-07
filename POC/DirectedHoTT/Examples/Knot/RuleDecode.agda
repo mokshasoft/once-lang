@@ -1,0 +1,285 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+------------------------------------------------------------------------
+-- OCP-0009 · KNOT — ★★ STAGE d3c (SPIKE-GENERIC-SYNTAX §7.4): a rule's
+-- DECODER, once.  A closed normal payload of `rowOf (rules c r)` at the
+-- quoted conclusion is a Spec derivation `⊢node`, for every rule:
+--
+--   the prefix      each σ is a metavariable's value: UNQUOTE it
+--   a ρ premise     its index reduces to the quoted Spec premise's
+--                   (`read-agree'`), so the induction hypothesis applies
+--   an equation     `idrefl` gives a conversion; both sides reduce to
+--                   quotations, which are normal and injective
+--   a side          the Knot predicate's decoder (`PredsDecode`)
+--   the conclusion  an equation at the classifier
+--
+-- The decoder is parametric in the description `D` and in the induction
+-- hypothesis `IHS` (every inhabitant below the bound `N`); a dispatcher
+-- (which row, by the constructor's tag) ties it to `D⊢`.  Not one clause
+-- per rule: one per PREMISE KIND.
+------------------------------------------------------------------------
+
+{-# OPTIONS --safe #-}
+open import DirectedHoTT.Spec.Syntax using ( Defs )
+open import DirectedHoTT.Spec.SigWf using ( WfK )
+import DirectedHoTT.Metatheory.Entries as Entries
+open import DirectedHoTT.Spec.SigExtend using ( _⊑ᴰ_ )
+import DirectedHoTT.Examples.PredsCore as Core₀
+open import DirectedHoTT.Spec.Base hiding ( _,,_; _×_ )
+open import Agda.Builtin.Nat using ( zero; suc ) renaming ( Nat to ℕ )
+module DirectedHoTT.Examples.Knot.RuleDecode (𝒮 : Defs) (wf : WfK 𝒮) (core : Core₀.Kc ⊑ᴰ 𝒮) (𝓃 : ℕ) where
+open import DirectedHoTT.Prelude using ( _≡_; refl; sym; trans; cong; subst; Σ; _,_; _×_ )
+open import Agda.Builtin.List using ( List; []; _∷_ )
+open import Agda.Builtin.Unit using ( ⊤; tt )
+open import DirectedHoTT.Spec.Scope
+open import DirectedHoTT.Spec.Syntax
+import DirectedHoTT.Spec.Bind as G
+open G using ( _⋯_; ⟨⟩; _,ᶠ_ )
+open import DirectedHoTT.Spec.Typing 𝒮 (Defs.size 𝒮)
+import DirectedHoTT.Spec.Typing 𝒮 𝓃 as ᴺ
+open import DirectedHoTT.Spec.Rules
+  using ( Meta; mt; mn; _∋ᴹ_; here; there; Ex; _++_; fms; Rule; metas; prems; concl; Prem; prem; _≐_; side
+        ; Tele; KSide; no-Nat; flat; sideS; sideK; rules; ClE; ClM; kcls; RIx; Asg; []; _∷ᵃ_; _∷ₙ_; look
+        ; asgF; _++ᵃ_; ⟪_⟫; ⟪_⟫ᶜ; ⟦_⟧ˢ )
+  renaming ( _▸_ to _▸ʳ_; ◇ to ◇ʳ )
+open import DirectedHoTT.Spec.Reduction 𝒮 using ( β; βfst; βsnd )
+open import DirectedHoTT.Metatheory.RedCong 𝒮
+  using ( ⟶*-trans; ⟶*-pairˡ; ⟶*-pairʳ; ⟶*-fst; ⟶*-snd; ⟶*-con; ⟶*-dpayᶜ; ⟶ᵀ*-El; ⟶ᵀ*-IMu; red→≅ᵀ; csym; ctrn )
+open import DirectedHoTT.Metatheory.TySub 𝒮 (Defs.size 𝒮) using ( ⊢-cast )
+open import DirectedHoTT.Metatheory.LogicalRelation 𝒮 using ( IsNormal )
+open import DirectedHoTT.Metatheory.Canonicity 𝒮 wf using ( sz )
+open import DirectedHoTT.Lib.Decode 𝒮 wf using ( pay-σ; pay-ρ; idrefl-decᶜ; nf-≅; ⟶*→≅; _▷_ )
+open import DirectedHoTT.Lib.Size 𝒮 wf using ( _<_; <ˡ; <ʳ )
+open import DirectedHoTT.Lib.SynUnq 𝒮 wf using ( nat-unq )
+open import DirectedHoTT.Lib.Tel 𝒮 (Defs.size 𝒮) (Entries.okᵂ 𝒮 wf) using ( ⌜_⌝ᵗ )
+open import DirectedHoTT.Lib.Syn 𝒮 (Defs.size 𝒮) (Entries.okᵂ 𝒮 wf) using ( nsucs )
+open import DirectedHoTT.Examples.Knot.JudgeCase 𝒮 wf using ( w1 )
+open import DirectedHoTT.Examples.Knot.Sig 𝒮 wf using ( K )
+open import DirectedHoTT.Examples.Knot.Quote 𝒮 wf using ( dep; dep-⋯; quoteᴷ; quoteᴷᶠ; quoteℕ )
+open import DirectedHoTT.Examples.Knot.Terms 𝒮 wf using ( quoteTy )
+open import DirectedHoTT.Examples.Knot.Ctx 𝒮 wf using ( quoteCtx; cext; El-⌜Ty⌝ )
+open import DirectedHoTT.Examples.Knot.JudgeIx 𝒮 wf using ( JT; tyIx; tmIx; El-⌜Tm⌝ )
+open import DirectedHoTT.Examples.Knot.Unquote 𝒮 wf using ( unqTy; unqTm; quoteTy-inj; quoteTm-inj; quoteTy-normal; quoteTm-normal )
+open import DirectedHoTT.Examples.Knot.Preds 𝒮 wf core using ( El-⌜NNC⌝; El-⌜Flat⌝ )
+open import DirectedHoTT.Examples.Knot.PredsDecode 𝒮 wf core using ( decNNC; decFlat )
+open import DirectedHoTT.Examples.Knot.RuleRead 𝒮 wf using ( OAsg; ⟪_⟫ᴷ )
+open import DirectedHoTT.Examples.Knot.RuleRow 𝒮 wf core
+  using ( ⌜S⌝; prefix; premsT; conclT; premIx; ctxK; rowOf; fieldsᵒ; _++ᵒ_; dummies; inr; setᵒ; sideCode )
+open import DirectedHoTT.Examples.Knot.RuleCon 𝒮 wf core using ( fillᵒ; fill-row; βprefix; βprems )
+open import DirectedHoTT.Examples.Knot.RuleAgree 𝒮 wf using ( QRed; read-agree'; num-q )
+
+open ᴺ.Jdg using () renaming ( Prems to Premsᴺ; J to Jᴺ; ⊢node to ⊢nodeᴺ )
+
+private
+  ⟶≡ˡ : {t t' u : RTm ε} → t ≡ t' → t' ⟶* u → t ⟶* u
+  ⟶≡ˡ refl r = r
+
+------------------------------------------------------------------------
+-- 1. Sort-generic pieces
+------------------------------------------------------------------------
+
+-- a judgment's index, at either sort (a type's classifier is ignored)
+ixS : Srt → RTm ε → RTm ε → RTm ε → RTm ε → RTm ε
+ixS ty j g t X = tyIx j g t
+ixS tm j g t X = tmIx j g t X
+
+-- a classifier, quoted (a type has none)
+quoteCl : (s : Srt) {Γ : Cx} → ClM (kcls s) Γ → RTm ε
+quoteCl ty _ = unit
+quoteCl tm A = quoteTy A
+
+quoteᴷ-normal : (s : Srt) {Γ : Cx} (t : G.Tm KBSig s Γ) → IsNormal (quoteᴷ t {ε})
+quoteᴷ-normal ty t = quoteTy-normal t
+quoteᴷ-normal tm t = quoteTm-normal t
+
+quoteᴷ-inj : (s : Srt) {Γ : Cx} (u v : G.Tm KBSig s Γ) → quoteᴷ u {ε} ≡ quoteᴷ v → u ≡ v
+quoteᴷ-inj ty u v e = quoteTy-inj u v e
+quoteᴷ-inj tm u v e = quoteTm-inj u v e
+
+-- two convertible Knot terms that reduce to quotations quote EQUAL terms
+agree-eq : (s : Srt) {Γ : Cx} {a b : RTm ε} (u v : G.Tm KBSig s Γ) → a ≅ b → a ⟶* quoteᴷ u → b ⟶* quoteᴷ v → u ≡ v
+agree-eq s u v c ra rb =
+  quoteᴷ-inj s u v (nf-≅ (quoteᴷ-normal s u) (quoteᴷ-normal s v) (ctrn (csym (⟶*→≅ ra)) (ctrn c (⟶*→≅ rb))))
+
+-- a metavariable's value, unquoted
+unqS : (s : Srt) (b : ℕ) (Γ : Cx) {a : RTm ε} → ◇ ⊢ a ∷ El (⌜S⌝ s (nsucs b (dep Γ))) → IsNormal a →
+       Σ (G.Tm KBSig s (Γ ⋯ b)) (λ t → a ≡ quoteᴷ t)
+unqS ty b Γ da na = unqTy {Γ = Γ ⋯ b} (⊢-cast (cong (K 0) (sym (dep-⋯ Γ b))) (⊢conv da (credᵀ El-⌜Ty⌝))) na
+unqS tm b Γ da na = unqTm {Γ = Γ ⋯ b} (⊢-cast (cong (K 1) (sym (dep-⋯ Γ b))) (⊢conv da (credᵀ El-⌜Tm⌝))) na
+
+-- a Spec assignment, quoted constructor-first (so `qη (t ∷ᵃ η) (there x)`
+-- IS `qη η x`, which the prefix's filling needs definitionally)
+qη : ∀ {Γ Ψ} → Asg Γ Ψ → OAsg Ψ ε
+qη (t ∷ᵃ η) here      = quoteᴷ t
+qη (n ∷ₙ η) here      = quoteℕ n
+qη (t ∷ᵃ η) (there x) = qη η x
+qη (n ∷ₙ η) (there x) = qη η x
+
+qη-red : ∀ {Γ Ψ} (η : Asg Γ Ψ) → QRed (qη η) η
+qη-red (t ∷ᵃ η) here      = done
+qη-red (t ∷ᵃ η) (there x) = qη-red η x
+qη-red (n ∷ₙ η) (there x) = qη-red η x
+
+-- the node's fields, read off the quoted payload by projections
+fields-red : ∀ {Γ ms} (fs : List (G.Field Srt)) (xs : G.⟦_⟧ KBSig fs Γ) (η : Asg Γ ms) {θη : OAsg ms ε} → QRed θη η →
+             {P : RTm ε} → P ⟶* quoteᴷᶠ fs xs → QRed (fieldsᵒ fs P ++ᵒ θη) (asgF fs xs ++ᵃ η)
+fields-red [] ⟨⟩ η h rP x = h x
+fields-red (G.fld s zero ∷ fs) (a ,ᶠ xs) η h rP here = ⟶*-trans (⟶*-fst rP) (step (βfst _ _) done)
+fields-red (G.fld s zero ∷ fs) (a ,ᶠ xs) η h rP (there x) = fields-red fs xs η h (⟶*-trans (⟶*-snd rP) (step (βsnd _ _) done)) x
+fields-red (G.fld s (suc zero) ∷ fs) (a ,ᶠ xs) η h rP here = ⟶*-trans (⟶*-fst rP) (step (βfst _ _) done)
+fields-red (G.fld s (suc zero) ∷ fs) (a ,ᶠ xs) η h rP (there x) = fields-red fs xs η h (⟶*-trans (⟶*-snd rP) (step (βsnd _ _) done)) x
+fields-red (G.fld s (suc (suc zero)) ∷ fs) (a ,ᶠ xs) η h rP here = ⟶*-trans (⟶*-fst rP) (step (βfst _ _) done)
+fields-red (G.fld s (suc (suc zero)) ∷ fs) (a ,ᶠ xs) η h rP (there x) = fields-red fs xs η h (⟶*-trans (⟶*-snd rP) (step (βsnd _ _) done)) x
+fields-red (G.fld s (suc (suc (suc b))) ∷ fs) (a ,ᶠ xs) η h rP here = ⟶*-trans (⟶*-fst rP) (step (βfst _ _) done)
+fields-red (G.fld s (suc (suc (suc b))) ∷ fs) (a ,ᶠ xs) η h rP (there x) = fields-red fs xs η h (⟶*-trans (⟶*-snd rP) (step (βsnd _ _) done)) x
+fields-red (G.fnat ∷ fs) (n ,ᶠ xs) η h rP (there x) = fields-red fs xs η h (⟶*-trans (⟶*-snd rP) (step (βsnd _ _) done)) x
+
+-- a context extension, reduced componentwise
+cext-red : {g g' a a' : RTm ε} → g ⟶* g' → a ⟶* a' → cext g a ⟶* cext g' a'
+cext-red rg ra = ⟶*-con (⟶*-pairʳ (⟶*-trans (⟶*-pairˡ rg) (⟶*-pairʳ (⟶*-pairˡ ra))))
+
+------------------------------------------------------------------------
+-- 2. ★ THE DECODER, parametric in the description and the hypothesis
+------------------------------------------------------------------------
+
+module _ (D : RTm ε) where
+
+  IHS : ℕ → Set
+  IHS N = (Γ : Ctx) (s : Srt) (t : G.Tm KBSig s ⌊ Γ ⌋) (C : ClM (kcls s) ⌊ Γ ⌋) {r : RTm ε} → sz r < N →
+          ◇ ⊢ r ∷ IMu JT D (ixS s (dep ⌊ Γ ⌋) (quoteCtx Γ) (quoteᴷ t) (quoteCl s C)) → IsNormal r → Jᴺ Γ {s} t C
+
+  private
+    castD : {w T T' : RTm ε} → T ≡ T' → ◇ ⊢ w ∷ El (dpay JT D T) → ◇ ⊢ w ∷ El (dpay JT D T')
+    castD e d = ⊢-cast (cong (λ Z → El (dpay JT D Z)) e) d
+
+    βD : {w a : RTm ε} {f : RTm (ε ∙)} → ◇ ⊢ w ∷ El (dpay JT D (app (lam f) a)) → ◇ ⊢ w ∷ El (dpay JT D (subTm (single a) f))
+    βD d = ⊢conv d (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ (step (β _ _) done))))
+
+    -- a judgment premise's Knot index converts to the quoted Spec one
+    ClRed : ∀ {Ψ b} (s : Srt) → ClE (kcls s) Ψ b → RTm ε → OAsg Ψ ε → RTm ε → Set
+    ClRed ty A J θ X' = ⊤
+    ClRed tm A J θ X' = ⟪ A ⟫ᴷ J θ ⟶* X'
+
+    premConv : ∀ {Ψ} (b : ℕ) (T : Tele Ψ b) (s : Srt) (e : Ex Ψ s b) (A : ClE (kcls s) Ψ b) {J G' : RTm ε} {θ : OAsg Ψ ε}
+               {g t X : RTm ε} → ctxK T J G' θ ⟶* g → ⟪ e ⟫ᴷ J θ ⟶* t → ClRed s A J θ X →
+               IMu JT D (premIx b T s e A J G' θ) ≅ᵀ IMu JT D (ixS s (nsucs b J) g t X)
+    premConv b T ty e A rg rt _  = red→≅ᵀ (⟶ᵀ*-IMu (⟶*-pairʳ (⟶*-trans (⟶*-pairˡ rt) (⟶*-pairʳ (⟶*-pairˡ rg)))))
+    premConv b T tm e A rg rt rA = red→≅ᵀ (⟶ᵀ*-IMu (⟶*-pairʳ (⟶*-trans (⟶*-pairˡ rt) (⟶*-pairʳ (⟶*-trans (⟶*-pairˡ rg) (⟶*-pairʳ rA))))))
+
+  module Dec {N : ℕ} (ih : IHS N) (Γ : Ctx) where
+
+    private
+      J : RTm ε
+      J = dep ⌊ Γ ⌋
+
+      clRed : ∀ {Ψ b} (s : Srt) (A : ClE (kcls s) Ψ b) (θS : Asg ⌊ Γ ⌋ Ψ) {θK : OAsg Ψ ε} → QRed θK θS →
+              ClRed s A J θK (quoteCl s (⟪ kcls s ⟫ᶜ A θS))
+      clRed ty A θS h = tt
+      clRed tm A θS h = read-agree' A θS h
+
+      decSide : ∀ {Ψ} (p : KSide) (e : Ex Ψ (sideS p) (sideK p)) (θS : Asg ⌊ Γ ⌋ Ψ) {θK : OAsg Ψ ε} → QRed θK θS →
+                {x : RTm ε} → ◇ ⊢ x ∷ El (sideCode p J (⟪ e ⟫ᴷ J θK)) → IsNormal x → ⟦ p ⟧ˢ (⟪ e ⟫ θS)
+      decSide no-Nat e θS h dx nx =
+        decNNC {Γ = ⌊ Γ ⌋} (⟪ e ⟫ θS) (⊢conv (⊢conv dx El-⌜NNC⌝) (red→≅ᵀ (⟶ᵀ*-IMu (⟶*-pairʳ (⟶*-pairˡ (read-agree' e θS h)))))) nx
+      decSide flat e θS h dx nx =
+        decFlat {Γ = ⌊ Γ ⌋} (⟪ e ⟫ θS) (⊢conv (⊢conv dx El-⌜Flat⌝) (red→≅ᵀ (⟶ᵀ*-IMu (⟶*-pairʳ (⟶*-pairˡ (read-agree' e θS h)))))) nx
+
+    -- the conclusion: an equation at the classifier
+    decConcl : ∀ {Ψ} (s : Srt) (C : ClE (kcls s) Ψ zero) (Cl : ClM (kcls s) ⌊ Γ ⌋) (θS : Asg ⌊ Γ ⌋ Ψ) {θK : OAsg Ψ ε} → QRed θK θS →
+               {w : RTm ε} → ◇ ⊢ w ∷ El (dpay JT D ⌜ conclT s C J (snd (pair (quoteCtx Γ) (quoteCl s Cl))) θK ⌝ᵗ) → IsNormal w →
+               Cl ≡ ⟪ kcls s ⟫ᶜ C θS
+    decConcl ty C Cl θS h dw nw = refl
+    decConcl tm C Cl θS h dw nw =
+      pay-σ dw done nw
+      ▷ λ { (e , (_ , (_ , ((de , _) , (ne , _))))) →
+      agree-eq ty Cl (⟪ C ⟫ θS) (idrefl-decᶜ de ne) (step (βsnd _ _) done) (read-agree' C θS h) }
+
+    -- the premises, one clause per premise KIND
+    decPrems : ∀ {Ψ} (qs : List (Prem Ψ)) (s : Srt) (C : ClE (kcls s) Ψ zero) (Cl : ClM (kcls s) ⌊ Γ ⌋)
+               (θS : Asg ⌊ Γ ⌋ Ψ) {θK : OAsg Ψ ε} → QRed θK θS →
+               {w : RTm ε} → sz w < N →
+               ◇ ⊢ w ∷ El (dpay JT D ⌜ premsT qs s C J (fst (pair (quoteCtx Γ) (quoteCl s Cl))) (snd (pair (quoteCtx Γ) (quoteCl s Cl))) θK ⌝ᵗ) →
+               IsNormal w → Premsᴺ Γ qs θS × (Cl ≡ ⟪ kcls s ⟫ᶜ C θS)
+    decPrems [] s C Cl θS h hw dw nw = tt , decConcl s C Cl θS h dw nw
+    decPrems (prem zero ◇ʳ s' e A ∷ qs) s C Cl θS h hw dw nw =
+      pay-ρ dw done nw
+      ▷ λ { (r , (b , (eq , ((dr , db) , (nr , nb))))) →
+      ih Γ s' (⟪ e ⟫ θS) (⟪ kcls s' ⟫ᶜ A θS) (<ˡ eq hw)
+         (⊢conv dr (premConv zero ◇ʳ s' e A (step (βfst _ _) done) (read-agree' e θS h) (clRed s' A θS h))) nr
+      ▷ λ d → decPrems qs s C Cl θS h (<ʳ eq hw) db nb ▷ λ { (ps , eC) → (d , ps) , eC } }
+    decPrems (prem (suc zero) (◇ʳ ▸ʳ A₁) s' e A ∷ qs) s C Cl θS h hw dw nw =
+      pay-ρ dw done nw
+      ▷ λ { (r , (b , (eq , ((dr , db) , (nr , nb))))) →
+      ih (Γ ▹ ⟪ A₁ ⟫ θS) s' (⟪ e ⟫ θS) (⟪ kcls s' ⟫ᶜ A θS) (<ˡ eq hw)
+         (⊢conv dr (premConv (suc zero) (◇ʳ ▸ʳ A₁) s' e A (cext-red (step (βfst _ _) done) (read-agree' A₁ θS h))
+                             (read-agree' e θS h) (clRed s' A θS h))) nr
+      ▷ λ d → decPrems qs s C Cl θS h (<ʳ eq hw) db nb ▷ λ { (ps , eC) → (d , ps) , eC } }
+    decPrems (prem (suc (suc zero)) (◇ʳ ▸ʳ A₁ ▸ʳ B₁) s' e A ∷ qs) s C Cl θS h hw dw nw =
+      pay-ρ dw done nw
+      ▷ λ { (r , (b , (eq , ((dr , db) , (nr , nb))))) →
+      ih ((Γ ▹ ⟪ A₁ ⟫ θS) ▹ ⟪ B₁ ⟫ θS) s' (⟪ e ⟫ θS) (⟪ kcls s' ⟫ᶜ A θS) (<ˡ eq hw)
+         (⊢conv dr (premConv (suc (suc zero)) (◇ʳ ▸ʳ A₁ ▸ʳ B₁) s' e A
+                             (cext-red (cext-red (step (βfst _ _) done) (read-agree' A₁ θS h)) (read-agree' B₁ θS h))
+                             (read-agree' e θS h) (clRed s' A θS h))) nr
+      ▷ λ d → decPrems qs s C Cl θS h (<ʳ eq hw) db nb ▷ λ { (ps , eC) → (d , ps) , eC } }
+    decPrems (prem (suc (suc (suc _))) {()} _ _ _ _ ∷ qs) s C Cl θS h hw dw nw
+    decPrems (_≐_ {s'} {k} e₁ e₂ ∷ qs) s C Cl θS {θK} h hw dw nw =
+      pay-σ dw done nw
+      ▷ λ { (a , (b , (eq , ((da , db) , (na , nb))))) →
+      agree-eq s' (⟪ e₁ ⟫ θS) (⟪ e₂ ⟫ θS) (idrefl-decᶜ da na) (read-agree' e₁ θS h) (read-agree' e₂ θS h)
+      ▷ λ d → decPrems qs s C Cl θS h (<ʳ eq hw) (castD (βprems qs s C J _ _ θK a) (βD db)) nb ▷ λ { (ps , eC) → (d , ps) , eC } }
+    decPrems (side p e ∷ qs) s C Cl θS {θK} h hw dw nw =
+      pay-σ dw done nw
+      ▷ λ { (a , (b , (eq , ((da , db) , (na , nb))))) →
+      decSide p e θS h da na
+      ▷ λ d → decPrems qs s C Cl θS h (<ʳ eq hw) (castD (βprems qs s C J _ _ θK a) (βD db)) nb ▷ λ { (ps , eC) → (d , ps) , eC } }
+
+    -- the prefix: each σ is a metavariable's value (continuation-passing,
+    -- so the filled assignment is named, not existentially packed)
+    decPre : ∀ {Ψ} {X : Set} (ms : List Meta) (ιᴹ : ∀ {m} → ms ∋ᴹ m → Ψ ∋ᴹ m) (qs : List (Prem Ψ)) (s : Srt) (C : ClE (kcls s) Ψ zero)
+             (Cl : ClM (kcls s) ⌊ Γ ⌋) (θ : OAsg Ψ ε) {w : RTm ε} → sz w < N →
+             ◇ ⊢ w ∷ El (dpay JT D ⌜ prefix ms ιᴹ qs s C J (fst (pair (quoteCtx Γ) (quoteCl s Cl))) (snd (pair (quoteCtx Γ) (quoteCl s Cl))) θ ⌝ᵗ) →
+             IsNormal w →
+             ((η : Asg ⌊ Γ ⌋ ms) {w' : RTm ε} → sz w' < N →
+              ◇ ⊢ w' ∷ El (dpay JT D ⌜ premsT qs s C J (fst (pair (quoteCtx Γ) (quoteCl s Cl))) (snd (pair (quoteCtx Γ) (quoteCl s Cl)))
+                                       (fillᵒ ms ιᴹ (qη η) θ) ⌝ᵗ) → IsNormal w' → X) → X
+    decPre [] ιᴹ qs s C Cl θ hw dw nw k = k [] hw dw nw
+    decPre (mt s' b ∷ ms) ιᴹ qs s C Cl θ hw dw nw k =
+      pay-σ dw done nw
+      ▷ λ { (a , (b' , (eq , ((da , db) , (na , nb))))) →
+      unqS s' b ⌊ Γ ⌋ da na
+      ▷ λ { (t , ea) →
+      decPre ms (λ x → ιᴹ (there x)) qs s C Cl (setᵒ (ιᴹ here) (quoteᴷ t) θ) (<ʳ eq hw)
+        (castD (trans (βprefix ms (λ x → ιᴹ (there x)) qs s C J _ _ θ (ιᴹ here) a)
+                      (cong (λ z → ⌜ prefix ms (λ x → ιᴹ (there x)) qs s C J _ _ (setᵒ (ιᴹ here) z θ) ⌝ᵗ) ea))
+               (βD db)) nb
+        (λ η → k (t ∷ᵃ η)) } }
+    decPre (mn ∷ ms) ιᴹ qs s C Cl θ hw dw nw k =
+      pay-σ dw done nw
+      ▷ λ { (a , (b' , (eq , ((da , db) , (na , nb))))) →
+      nat-unq da na
+      ▷ λ { (n , ea) →
+      decPre ms (λ x → ιᴹ (there x)) qs s C Cl (setᵒ (ιᴹ here) (quoteℕ n) θ) (<ʳ eq hw)
+        (castD (trans (βprefix ms (λ x → ιᴹ (there x)) qs s C J _ _ θ (ιᴹ here) a)
+                      (cong (λ z → ⌜ prefix ms (λ x → ιᴹ (there x)) qs s C J _ _ (setᵒ (ιᴹ here) z θ) ⌝ᵗ) (trans ea (num-q n))))
+               (βD db)) nb
+        (λ η → k (n ∷ₙ η)) } }
+
+    -- ★ a rule's row decodes to `⊢node`, for every rule
+    decRow : ∀ {s} {c : KCon s} (r : RIx c) (xs : G.⟦_⟧ KBSig (kfields c) ⌊ Γ ⌋) (Cl : ClM (kcls s) ⌊ Γ ⌋) {q w : RTm ε} → sz w < N →
+             ◇ ⊢ w ∷ El (dpay JT D ⌜ rowOf (rules c r) q J (quoteᴷᶠ (kfields c) xs) (pair (quoteCtx Γ) (quoteCl s Cl)) ⌝ᵗ) → IsNormal w →
+             Jᴺ Γ {s} (G.node c xs) Cl
+    decRow {s} {c} r xs Cl hw dw nw =
+      decPre (metas (rules c r)) (inr (fms (kfields c))) (prems (rules c r)) s (concl (rules c r)) Cl
+             (fieldsᵒ (kfields c) (quoteᴷᶠ (kfields c) xs) ++ᵒ dummies (metas (rules c r))) hw dw nw
+        (λ η hw' dw' nw' →
+          decPrems (prems (rules c r)) s (concl (rules c r)) Cl (asgF (kfields c) xs ++ᵃ η) (hθ η) hw' dw' nw'
+          ▷ λ { (ps , eC) → ⊢nodeᴺ {r = r} η ps eC })
+      where
+        hθ : (η : Asg ⌊ Γ ⌋ (metas (rules c r))) →
+             QRed (fillᵒ (metas (rules c r)) (inr (fms (kfields c))) (qη η)
+                         (fieldsᵒ (kfields c) (quoteᴷᶠ (kfields c) xs) ++ᵒ dummies (metas (rules c r))))
+                  (asgF (kfields c) xs ++ᵃ η)
+        hθ η x = ⟶≡ˡ (fill-row (fms (kfields c)) (metas (rules c r)) (fieldsᵒ (kfields c) (quoteᴷᶠ (kfields c) xs)) (qη η) x)
+                     (fields-red (kfields c) xs η (qη-red η) done x)

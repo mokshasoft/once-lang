@@ -33,7 +33,7 @@ import DirectedHoTT.Examples.Knot.Ren
 import DirectedHoTT.Examples.Knot.RenAgree
 import DirectedHoTT.Examples.Knot.RuleAgree
 import DirectedHoTT.Examples.Knot.RuleCon
+import DirectedHoTT.Examples.Knot.RuleDecode
 import DirectedHoTT.Examples.Knot.RuleRead
 import DirectedHoTT.Examples.Knot.RuleRow
 import DirectedHoTT.Examples.Knot.RuleRowGate
-import DirectedHoTT.Examples.Knot.Sig
