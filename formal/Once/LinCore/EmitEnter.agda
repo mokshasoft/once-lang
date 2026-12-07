@@ -256,7 +256,7 @@ open import Data.Maybe using (maybe′)
 open import Once.Memory.HeapAddress using (HeapLocation; heap-loc; sucHL; offsetHL)
 open ExecFinal {FS} using (in-block?; heap-gate; exec-addr-at-resolved; exec-addr-in-block)
 open import Data.Nat using (_∸_)
-open import Once.LinCore.VCode fmt using (module Machine; VFun; module VFun; VBlock; VCode; VIns; vcall; vcallc; _⨾_)
+open import Once.LinCore.VCode fmt using (module Machine; VFun; module VFun; VBlock; module VBlock; VCode; VIns; vcall; vcallc; _⨾_)
 open import Once.LinCore.VPlaced fmt using (Pos)
 import Data.List.Properties
 import Data.Bool
@@ -287,6 +287,7 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
                  (bufit : ∀ j′ → j′ < suc B → (j′ <ᵇ FR) ≡ true) (fbfr : fb ≡ FR)
                  (fnc : VFun ℕ) (fnbuf : Once.LinCore.VEmit.Emit.bufOf fmt ldConst k ro fnc ≤ B)
                  (blk : ∀ l {b} → Machine.blockAt {FS} {ℕ} Data.Nat._≟_ ldConst fr (VFun.blocks fnc) l ≡ just b
+                      → Plain.plainC ldConst k ro (VBlock.body b) ≡ true
                       → Once.LinCore.EmitJump.JumpBlock.BlockAt fmt {FS} ldConst k ro B owner fb col us LI Pm ps nb image l b)
                  (tgts : Once.LinCore.VCheckSound.targetsF fmt fnc ≡ true)
                  (labU : ∀ j → Once.LinCore.LabelCount.cnt {FS} (Once.LinCore.VEmit.labOf fmt owner j) image ≤ 1)

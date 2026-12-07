@@ -48,7 +48,7 @@ import Once.LinCore.VCheckSound
 import Once.LinCore.LabelCount
 import Once.LinCore.EmitVop
 import Once.LinCore.EmitJoint
-open import Once.LinCore.VCode fmt using (module Step; module Machine; VFun; module VFun; VBlock; VCode; _⨾_; vcall; vcallc)
+open import Once.LinCore.VCode fmt using (module Step; module Machine; VFun; module VFun; VBlock; module VBlock; VCode; _⨾_; vcall; vcallc)
 open import Once.LinCore.VPlaced fmt using (Pos)
 open import Once.LinCore.VCheck fmt using (apart; module Defd)
 open import Once.LinCore.VAlloc fmt using (memN; minusN; unionN; module Walk)
@@ -90,6 +90,7 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       fnbuf    : bufOf fn ≤ B
       -- (D598) its blocks, each placed in the image and checked (a jump's target)
       blk      : ∀ l {b} → Machine.blockAt {FS} {ℕ} Data.Nat._≟_ ldConst fr (VFun.blocks fn) l ≡ just b
+               → Once.LinCore.EmitJoint.Plain.plainC fmt {FS} ldConst k ro (VBlock.body b) ≡ true
                → Once.LinCore.EmitJump.JumpBlock.BlockAt fmt {FS} ldConst k ro B owner fb col us LI Pm ps nb image l b
       -- (D599) its jumps' and branches' targets there, of their arity
       tgts     : Once.LinCore.VCheckSound.targetsF fmt fn ≡ true
