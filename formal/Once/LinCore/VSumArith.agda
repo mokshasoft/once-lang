@@ -14,9 +14,12 @@ open import Data.Nat using (ℕ; zero; suc; _+_; _%_)
 open import Data.Nat.Properties using (+-assoc; +-comm; +-identityʳ)
 open import Data.Nat.DivMod using (%-distribˡ-+; m%n%n≡m%n)
 open import Data.Bool using (Bool; true; false)
+open import Data.Product using (_,_)
 open import Data.List using (List; []; _∷_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂)
 import Once.Spec.Word as OnceWord
+open import Level using (0ℓ)
+open import Algebra.Bundles using (Monoid)
 
 module Once.LinCore.VSumArith (bits : ℕ) where
 
@@ -87,3 +90,33 @@ reassoc hf c hs =
 
 reassoc0 : ∀ hf hs → norm (lfold hf 0 hs) ≡ norm (rfold hf 0 hs)
 reassoc0 hf hs = trans (lfold-norm hf 0 hs) (trans (cong norm (sym (+-identityʳ (total hs)))) (sym (rfold-norm hf 0 hs)))
+
+------------------------------------------------------------------------
+-- ★ D685: the wrapping words are a monoid under `⊕` (equal after `norm`), so `FoldMonoid.reassoc`
+-- applies to them: the forward loop needs associativity and the unit, not commutativity
+------------------------------------------------------------------------
+
+private
+  nn : ∀ x → norm (norm x) ≡ norm x
+  nn x = m%n%n≡m%n x modulus
+
+  both : ∀ x u → norm (x + u) ≡ norm (norm x + norm u)
+  both x u = trans (sym (norm-l x u)) (sym (norm-r (norm x) u))
+
+  cong⊕ : ∀ {x y u v} → norm x ≡ norm y → norm u ≡ norm v → norm (x ⊕ u) ≡ norm (y ⊕ v)
+  cong⊕ {x} {y} {u} {v} p q =
+    trans (nn (x + u)) (trans (both x u) (trans (cong₂ (λ a b → norm (a + b)) p q) (trans (sym (both y v)) (sym (nn (y + v))))))
+
+  assoc⊕ : ∀ x y z → norm ((x ⊕ y) ⊕ z) ≡ norm (x ⊕ (y ⊕ z))
+  assoc⊕ x y z =
+    trans (nn (norm (x + y) + z)) (trans (norm-l (x + y) z) (trans (cong norm (+-assoc x y z))
+      (trans (sym (norm-r x (y + z))) (sym (nn (x + norm (y + z)))))))
+
+wordMonoid : Monoid 0ℓ 0ℓ
+wordMonoid = record
+  { Carrier = Word ; _≈_ = λ x y → norm x ≡ norm y ; _∙_ = _⊕_ ; ε = 0
+  ; isMonoid = record
+    { isSemigroup = record
+      { isMagma = record { isEquivalence = record { refl = refl ; sym = sym ; trans = trans } ; ∙-cong = cong⊕ }
+      ; assoc = assoc⊕ }
+    ; identity = (λ x → nn x) , (λ x → trans (nn (x + 0)) (cong norm (+-identityʳ x))) } }

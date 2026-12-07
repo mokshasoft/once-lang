@@ -28844,3 +28844,10 @@ own SigOps.**
 - Plan: restate `VSumArith.reassoc` over stdlib `Algebra.Bundles.Monoid` when wiring the VCode answer to
   `SumFoldVal.fold-val`. The recogniser stays add-only until the arm's codegen takes the op (an
   arch-supplied instruction) as a parameter.
+- D685 implemented:
+  - `LinCore/FoldMonoid` (over stdlib `Algebra.Bundles.Monoid`): `rfold`/`lfold`;
+    `lfold-rfold : lfold a xs ∙ k ≈ a ∙ rfold k xs`;
+    `reassoc : lfold ε xs ∙ k ≈ rfold k xs`. Associativity and the unit only.
+  - `VSumArith.wordMonoid`: the target's wrapping words under `⊕`, `≈` = equal after `norm`.
+  - The arm's emitted operand order (`addO hf h acc`) still uses `+`'s commutativity. For a
+    non-commutative op the codegen must emit `acc ∙ x` (head first) or `x ∙ acc` (accumulator first).
