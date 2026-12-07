@@ -64,6 +64,7 @@ open import Once.LinCore.EmitStop fmt {FS} using (NS; ns-lit; ns-tag; ns-code; n
 open import Once.LinCore.EmitLoad fmt {FS} using (module LoadStep)
 open import Once.LinCore.EmitOp fmt {FS} using (module OpStep)
 open import Once.LinCore.EmitRSig fmt {FS} using (module RegAns; module RSigStep; st-rsig; kp-rsig)
+open import Once.LinCore.EmitRegEx fmt {FS} using (module RegExOf)
 open import Once.LinCore.EmitJoint fmt {FS} using (module Joint; kp-load; kp-store; mem-union; runS-pc; runS-keeps)
 open import Once.LinCore.EmitNames fmt using (module Def; module OnWalk; not-one; ∧-l; ∧-r; mem-unionˡ; mem-minus; minus-mem; refl-ᵇ; ≢⇒≡ᵇ)
 open FlatMachine {FS} using (FlatState; module FlatState)
@@ -96,7 +97,7 @@ module JointFuse (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
                  (gpfit : ∀ n → (col n <ᵇ k) ≡ true → (col n <ᵇ FrameSemantics.fs-gp FS) ≡ true)
                  (slfit : ∀ n → (col n <ᵇ k) ≡ false → (suc (B + col n) <ᵇ FR) ≡ true) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; Env; gets; opRun; stepI; set; outOf; faultM)
-  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; stepS)
+  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS)
   open Joint ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR gpfit slfit
     using (Run; module Run; fits; step-eq; vm-runs; set-other; set-same; FallAt; fall-++; one-in; one-is; one-not; Defined)
   open Rel ldConst using (MemRel; module MemRel; cur; module Names)
@@ -107,6 +108,7 @@ module JointFuse (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
   open InFun owner B fb col us using (insC; codeC; opRegs; spillRegs; atH; gp; inReg; fuse?; fuseC; consT)
   open LoadStep ldConst k ro B owner fb col us using (vldM; vld-eq; vld-hns)
   open OpStep ldConst k ro B owner fb col us using (op-hns; gets-cons)
+  open RegExOf ldConst k ro B owner fb col us using (RegIn)
   open P ldConst k ro B col using (rel-regs; rd-regs)
   open Def {FlatState} {StoredValue FS} rdC col using (NamesAt)
   open Walk LI Pm using (walk)
@@ -114,13 +116,14 @@ module JointFuse (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
   open Once.LinCore.VCheck.Defd fmt LI Pm using (codeD)
 
   -- ★ THE RESIDUE at a fused load (VCode alone): the load reads a word; the target reads memory operands
-  -- where the emission does; the SigOp's answer at the loaded state (D653; the name's deadness after the
-  -- SigOp is the program's check, `FuseCheck`)
+  -- where the emission does; the SigOp's words decode and its body is inline (D655: its answer, `RegEx`,
+  -- from the VCode run, `EmitRegEx`; D653: the name's deadness after the SigOp is the program's check,
+  -- `FuseCheck`)
   FzEx : Env → Mem → ℕ → ℕ → ℕ → VCode ℕ → Set
   FzEx e m h p j (vop s as rs ⨾ c′) =
     ∀ {x} → e p ≡ just x → Σ _ λ w → ldOut j (heapOf x) (Mem.loc m) ≡ just w
             × (RegOps.mem-opnd ro ≡ true → FrameSemantics.fs-memop FS ≡ true)
-            × (∀ {ws} → gets (set e h w) as ≡ just ws → RegEx s ws (vldM x j m))
+            × (∀ {ws} → gets (set e h w) as ≡ just ws → RegIn s ws)
   {-# CATCHALL #-}
   FzEx e m h p j c = ⊤
 
@@ -149,6 +152,22 @@ module JointFuse (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
       byD : Dec (n ≡ d) → NS w′
       byD (yes refl) = subst NS (just-injective (trans (sym (set-same e n w)) en)) nw
       byD (no ne)    = nsE n w′ (trans (sym (set-other e d w n ne)) en)
+
+  -- ★ (D655) the fused load's state: running, the allocator as it was
+  vld-ok : ∀ {σ fs} → Run σ fs → ∀ p j {x w} → VState.env σ p ≡ just x → ldOut j (heapOf x) (Mem.loc (VState.vmem σ)) ≡ just w
+         → LocState.halted (Mem.loc (vldM x j (VState.vmem σ))) ≡ false × Mem.alloc (vldM x j (VState.vmem σ)) ≡ Mem.alloc (VState.vmem σ)
+  vld-ok {σ} {fs} Rn p j {x} {w} ep lw = trans (cong (λ z → LocState.halted (Mem.loc z)) m₁-eq) (vm-runs Rn) , cong Mem.alloc m₁-eq
+    where
+      m = VState.vmem σ
+      lm = Mem.loc m
+      alm = Mem.alloc m
+      rg₀ = LocState.regs lm
+      ns-x : NS x
+      ns-x = Run.ns Rn p x ep
+      ld-eq : ldOut j (heapOf x) (record lm { regs = writeReg rg₀ Input1 x }) ≡ just w
+      ld-eq = trans (heap-same ns-x j _ lm (λ l pl → rd-regs lm _ l)) lw
+      m₁-eq : vldM x j m ≡ mem (record lm { regs = writeReg (writeReg rg₀ Input1 x) Output w }) alm
+      m₁-eq = trans (vld-eq x j m ns-x) (cong (λ mv → mem (ExecFinal.exec-load-with-value {FS} Output mv (record lm { regs = writeReg rg₀ Input1 x })) alm) ld-eq)
 
   -- ★★ THE FUSED PAIR: the load and the SigOp, against one flat run of the SigOp's code
   fused-core : ∀ h p j s as r c′ c₀ ars frm bl e m st fs {x w ws}

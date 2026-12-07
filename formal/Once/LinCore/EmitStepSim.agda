@@ -83,7 +83,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   open Rel {FS} ldConst using (module MemRel)
   open Assemble {FS} ldConst fr VP k ro image
   open AssembleSt {FS} ldConst fr VP k ro image using (step-vst)
-  open AssembleOp {FS} ldConst fr VP k ro image using (step-vop; step-vopR; step-fused; module CVS; module CFz; module CL)
+  open AssembleOp {FS} ldConst fr VP k ro image using (step-vop; step-vopR; step-fused; regX; module CVS; module CFz; module CL; module CRX)
   open AssembleJmp {FS} ldConst fr VP k ro image using (step-jmp; module CJm)
   open AssembleBrt {FS} ldConst fr VP k ro image using (step-brt; step-leave; module CB)
   open AssembleRet {FS} ldConst fr VP k ro image using (step-ret)
@@ -100,7 +100,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
 
   HypI : FunP → VIns ℕ → VCode ℕ → Env → Mem → FlatState → Set
   HypI P (vop s as rs)      c e m fs = (∀ {ws} → gets e as ≡ just ws → CVS.AnsEx P s ws m)
-                                       × (Once.LinCore.VEmit.Emit.regSig fmt ldConst k ro s ≡ true → ∀ {ws} → gets e as ≡ just ws → RegAns.RegEx ldConst s ws m)
+                                       × (Once.LinCore.VEmit.Emit.regSig fmt ldConst k ro s ≡ true → ∀ {ws} → gets e as ≡ just ws → CRX.RegIn P s ws)
   HypI P (vcall fn as rs)   c e m fs = ∀ {ws} → gets e as ≡ just ws → CC.Callee P (e-fn fn) ws rs
   -- (D652) a load the emission fuses into the register SigOp after it: the pair's residue
   HypI P (vld h p j)        c e m fs = CFu.fusedAt P h p j c ≡ true → CFz.FzEx P e m h p j c
@@ -247,7 +247,11 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
                 (Once.LinCore.VCheckSound.∧-r fmt {Once.LinCore.EmitVop.VopShape.argOKb fmt {FS} ldConst (Sig.sA s) kA as} ok) (insB L)
         r   = step-vop L bv (insB L) aok nok ex
     in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
-  vopGo L (kr rg oe) (_ , rx) = let r = step-vopR L rg oe (rx rg) in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
+  vopGo {s} {as} {_} {c} {frm} {bl} {e} {m} L (kr rg oe) (_ , rx) =
+    let la = Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m+n (length as) 1) (insB L)
+        -- (D655) the residue `RegEx`, of the VCode run
+        r  = step-vopR L rg oe (λ {ws} g → regX L s as ws e m rg g (rx rg g) (CJ.vm-runs (Live.P L) (Live.run L)) refl la)
+    in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
 
   module _ (lc : LitC) where
     private
@@ -307,7 +311,10 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
                    (FunP.LI P₀) (FunP.Pm P₀) h p j s as (r ∷ []) c′
                    (Once.LinCore.VCheckSound.allS-at fmt (Once.LinCore.EmitJoint.FuseCheck.fzDeadI fmt {FS} ldConst k ro (FunP.owner P₀) (FunP.B P₀) (FunP.fb P₀) (FunP.col P₀) (FunP.us P₀) (FunP.LI P₀) (FunP.Pm P₀))
                       (FunP.fn P₀) (proj₂ (Live.place L)) (FunP.fzT P₀)) fa
-          F  = step-fused L fq oe dead Z
+          -- the SigOp's operands in the buffer (its `bufI`, within the code's)
+          la = Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m+n (length as) 1)
+                 (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m⊔n (length as + 1) (proj₂ (sizeC c′))) (codeB L))
+          F  = step-fused L fq oe dead Z la
           x  = proj₁ F
           w  = proj₁ (proj₂ F)
           ws = proj₁ (proj₂ (proj₂ F))

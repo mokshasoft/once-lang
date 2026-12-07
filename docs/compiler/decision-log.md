@@ -28345,3 +28345,36 @@ check.**
   takes only the emission's parameters, so `FunP` can name the check. Callers use `CFu`.
 - `FzEx` now holds only VCode and instantiation facts: no fault, the memop link, and `RegEx` at the
   loaded state.
+
+**D655 (2026-12-07, unattended under keep-going, for review): the register SigOp's `RegEx` is proved
+from the VCode machine's run; the residue is `RegIn`.**
+- The VCode machine runs every SigOp through the frame's buffer (`opRun`), in four steps:
+  - the words stored at slots 0…;
+  - the argument set: a scalar's word in `Input1`, otherwise the buffer's address;
+  - the flat `instr-sigop`;
+  - `Output`.
+- For a `regSig` SigOp (pure, a register answer), `EmitRegEx.regEx` proves D650's nine `RegEx`
+  facts from that run:
+  - the answer is `rSigopVal` of the words. `dec-read`: the in-place reader `readTyped` reads back
+    what `decodeWs` decodes, for scalars, Unit and pairs; nothing else decodes.
+  - the gate passes. `buf-range`/`cur-window`: the buffer's window lies in the current frame's
+    reservation, and the answer is not in memory.
+  - no fault: the argument decodes;
+  - no event: the SigOp is pure;
+  - the allocator, the flags and every public word are kept: `sigop-store-id` and `VBuf`.
+- What remains is `RegIn s ws`:
+  - `present (decodeWs baseA ws)`, a typing fact for R2b. The VCode names hold words of their
+    types.
+  - `fs-rsig`, an instantiation fact: the target computes the inline body. It is a contract between
+    `RegOps.inline` and the frame semantics, per arch.
+- The layout half is discharged in the step (`AssembleOp.regX`):
+  - the buffer is in the frame: `FunP.bufit`, `Run.slots` and the relation's allocator;
+  - the operands fit the buffer: `insB`, and for the fused load, `codeB`.
+- `HypI vop`'s register conjunct and `FzEx`'s last conjunct now ask only for `RegIn`.
+  `EmitFuse.vld-ok`: the fused load's state is running, with the allocator kept, so `RegEx` holds
+  there too.
+- Remaining residues:
+  - `AnsEx`: the buffer SigOp's answer exists;
+  - `RegIn`;
+  - FzEx's no-fault load and memop link;
+  - the call facts.

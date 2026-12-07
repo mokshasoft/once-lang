@@ -674,6 +674,7 @@ open import Once.LinCore.VCode fmt using (vop)
 open import Once.LinCore.EmitRSig fmt {FS} using (module JointRSig; module RSigStep; module RegAns; kp-rsig)
 open import Once.LinCore.EmitFuse fmt {FS} using (module JointFuse)
 open import Once.LinCore.EmitLoad fmt {FS} using (module LoadStep)
+open import Once.LinCore.EmitRegEx fmt {FS} using (module RegExOf)
 
 module AssembleOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (image : AbstractTrace) where
   open Assemble ldConst fr VP k ro image
@@ -739,6 +740,23 @@ module AssembleOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
   -- ★ (D650) the register SigOp: its joint, the frames kept (loads, the `r-sigop`, a store to the result's slot)
   module CR (P : FunP) = JointRSig ldConst fr VP k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) (FunP.nb P) image (FunP.FR P) (FunP.gpfit P) (FunP.slfit P)
   module CRS (P : FunP) = RSigStep ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P)
+  module CRX (P : FunP) = RegExOf ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P)
+
+  -- ★ (D655) the register SigOp's residue `RegEx` at a running VCode memory with the run's allocator, from what
+  -- is left (`RegIn`: the words decode, the body inline) and the layout (the buffer in the frame, the operands
+  -- in the buffer)
+  regX : ∀ {σ fs} (L : Live σ fs) s as ws (e′ : Env) (m′ : Mem) → CRS.E.regSig (Live.P L) s ≡ true → gets e′ as ≡ just ws
+       → CRX.RegIn (Live.P L) s ws → LocState.halted (Mem.loc m′) ≡ false → Mem.alloc m′ ≡ Mem.alloc (VState.vmem σ)
+       → length as ≤ FunP.B (Live.P L) → RegAns.RegEx ldConst s ws m′
+  regX {σ} {fs} L s as ws e′ m′ rg g ri hm am la = CRX.regEx-of P s ws m′ rg ri hm bf le
+    where
+      P = Live.P L
+      Rn = Live.run L
+      bf : ∀ j′ → j′ < suc (FunP.B P) → (j′ <ᵇ AllocState.frame-slots (Mem.alloc m′)) ≡ true
+      bf j′ lt = subst (λ q → (j′ <ᵇ AllocState.frame-slots q) ≡ true) (sym (trans am (Rel.MemRel.al-eq (CJ.Run.rel {P} Rn))))
+                   (subst (λ z → (j′ <ᵇ z) ≡ true) (sym (CJ.Run.slots {P} Rn)) (FunP.bufit P j′ lt))
+      le : length ws ≤ suc (FunP.B P)
+      le = subst (_≤ suc (FunP.B P)) (COp.gets-len P e′ as g) (Data.Nat.Properties.m≤n⇒m≤1+n la)
 
   private
     ne-B : ∀ b c → ¬ suc (b + c) ≡ b
@@ -781,6 +799,7 @@ module AssembleOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
              → CE.opRegs (Live.P L) (CE.atH (Live.P L) h (CE.gp (Live.P L) p , j)) (CE.spillRegs (Live.P L)) as ≡ just (c₀ , ars)
              → memN h (proj₁ (Once.LinCore.VAlloc.Walk.walk fmt (FunP.LI (Live.P L)) (FunP.Pm (Live.P L)) c′)) ≡ false
              → CFz.FzEx (Live.P L) e m h p j (vop s as (r ∷ []) ⨾ c′)
+             → length as ≤ FunP.B (Live.P L)
              → Σ (StoredValue FS) λ x → Σ (StoredValue FS) λ w → Σ (List (StoredValue FS)) λ ws
                → RegAns.RegEx ldConst s ws (CL.vldM (Live.P L) x j m)
                × stepS VP (vstate frm bl (vld h p j ⨾ vop s as (r ∷ []) ⨾ c′) e m st)
@@ -791,7 +810,7 @@ module AssembleOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
                × Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch → chain-ctrls ch ≡ 0
                  × Rel (vstate frm bl c′ (Step.set {FS} {ℕ} Data.Nat._≟_ ldConst (Step.set {FS} {ℕ} Data.Nat._≟_ ldConst e h w) r (RegAns.rAns ldConst s ws))
                                (proj₂ (Step.opRun {FS} {ℕ} Data.Nat._≟_ ldConst s ws 1 (CL.vldM (Live.P L) x j m))) st) fs′
-  step-fused {h} {p} {j} {s} {as} {r} {c′} {c₀} {ars} {frm} {bl} {e} {m} {st} {fs} L fq oe dead Z =
+  step-fused {h} {p} {j} {s} {as} {r} {c′} {c₀} {ars} {frm} {bl} {e} {m} {st} {fs} L fq oe dead Z la =
     x , w , ws , X , proj₁ C , proj₁ (proj₂ C) , proj₁ (proj₂ (proj₂ C)) , runS t fs , proj₁ (proj₂ (proj₂ (proj₂ C)))
     , proj₁ (proj₂ (proj₂ (proj₂ (proj₂ C))))
     , lift L (inj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ C)))))) frames′ refl ((proj₁ (Live.place L) , pos2) , refl)
@@ -811,7 +830,9 @@ module AssembleOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
                      (∧-l _ (∧-r (Once.LinCore.VCheck.subN fmt (p ∷ []) (CJ.Run.D {P} Rn)) (CJ.Run.defd {P} Rn))) mn)
       G  = gets-total e₁ as dfA
       ws = proj₁ G
-      X  = proj₂ (proj₂ (proj₂ Zx)) (proj₂ G)
+      -- (D655) the SigOp's residue at the loaded state, of the VCode run
+      VK = CFz.vld-ok P Rn p j (proj₂ ep) (proj₁ (proj₂ Zx))
+      X  = regX L s as ws e₁ (CL.vldM P x j m) (∧-l _ fq) (proj₂ G) (proj₂ (proj₂ (proj₂ Zx)) (proj₂ G)) (proj₁ VK) (proj₂ VK) la
       t  = c₀ ++ CRS.tailR P s ars r
       C  = CFz.fused-core P h p j s as r c′ c₀ ars frm bl e m st fs Rn fq oe dead (proj₂ ep) (proj₁ (proj₂ Zx)) (proj₁ (proj₂ (proj₂ Zx))) (proj₂ G) X
       mf = CE.atH P h (CE.gp P p , j)
