@@ -148,6 +148,13 @@ module ST {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       iot  : ios t ≡ []
       base : VRelated k r (es ∥ mbase x ∷ˢ os) n″ (stepsS Pv N σ)
       log  : LocState.ev-log (Mem.loc (VState.vmem (stepsS Pv N σ))) ≡ LocState.ev-log (Mem.loc (VState.vmem σ))
+      -- (D705) the ids' places stay one-to-one on what the end holds
+      inj′ : ∀ {h″} → InvH (es ∥ (mbase {b = int} x ∷ˢ os)) r n″ h″ → Inj (VRelated.v-θ base) h″
+
+  -- a relation's places, its state rewritten
+  θ-subst : ∀ {sh U′} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m : Cfg sh} {n} {σ₁ σ₂ : VState} (e : σ₁ ≡ σ₂) (W : VRelated c r m n σ₁)
+          → VRelated.v-θ (subst (VRelated c r m n) e W) ≡ VRelated.v-θ W
+  θ-subst refl W = refl
 
   module _ (A : SumArch) where
     -- ★★ THE FOLD CALL, A STEP: any image step from the related call
@@ -180,13 +187,15 @@ module ST {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
               case ahead-step U C st₀ rest nio nh st of λ where
                 (rest′ , el , e₂ , et) →
                   case sum-call A V inv inj sf (SumAlg.addS sa) fR n″ of λ where
-                    (N , σ′ , STEPS , REL , LOG) → record
+                    (N , σ′ , STEPS , (REL , TH) , LOG) → record
                       { N = N ; x = er w ; n″ = n″
                       ; rest = subst (λ z → StepsI c′ r′ m′ n′ _ k r z n″) (cong (λ z → es ∥ z ∷ˢ os) (eta-int w)) rest′
                       ; nio = e₂ ; iot = et
                       ; zl = trans (loops-tr (cong (λ z → es ∥ z ∷ˢ os) (eta-int w)) rest′) (trans el (trans (sym lps) lz))
                       ; base = subst (VRelated k r (es ∥ mbase (er w) ∷ˢ os) n″) (sym STEPS) REL
-                      ; log = subst (λ σ₁ → LocState.ev-log (Mem.loc (VState.vmem σ₁)) ≡ LocState.ev-log (Mem.loc (VState.vmem σ))) (sym STEPS) LOG }
+                      ; log = subst (λ σ₁ → LocState.ev-log (Mem.loc (VState.vmem σ₁)) ≡ LocState.ev-log (Mem.loc (VState.vmem σ))) (sym STEPS) LOG
+                      ; inj′ = λ {h″} inv″ → subst (λ θ → Inj θ h″) (sym (trans (θ-subst (sym STEPS) REL) TH))
+                                               (inj-less inj (held-drop es v (er w) os r inv inv″)) }
 
         go : SumAlg alg c s hf → SumPath ds′ alg s hf c (see es) v n (ctx es refl os k r)
            → SumStep k r es os c′ r′ m′ n′ t σ

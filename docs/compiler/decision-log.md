@@ -29089,3 +29089,9 @@ own SigOps.**
   - SevSound's `Out` and SumFoldRun's `FOut` gain `r0 : rounds run ≡ 0`. `sound` refutes `liter`; each clause gives `refl`, the sub-run's `r0`, or `cong₂ _+_`.
   - `VSumStep.SumStep` gains `zl : loops rest ≡ 0`, from `OutI.lp` of the predicted path, `FOut.r0`, `Uncons.lps`, and `ahead-step`'s count.
 - **Effect:** the call case needs no credit premise; D703's options (a)/(b) are superseded.
+
+**D705 (2026-12-08, unattended, for review): the fold call keeps the places one-to-one.**
+- `VStepCall.AtCall.after-θ`: the caller related after a call keeps its id placement `θ`; `at-call` gives it by `refl`.
+- `VStepSum.sum-call` returns the relation paired with `v-θ ≡` the call point's `θ`.
+- `VSumStep.SumStep.inj′`: `Inj` holds at the end for every `InvH` heap. It is the call's `Inj`, carried by `inj-less` over `held-drop`, since the end holds no id the call did not.
+- This is what the base relation R₀ needs to keep across the step (`Inj` is `sum-call`'s premise; D706 states R₀).

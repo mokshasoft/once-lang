@@ -99,6 +99,8 @@ module SC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             → OffE θ L es → OffS θ L os → OffR θ L r → LocState.halted (Mem.loc m′) ≡ false
             → VRelated k r (es ∥ mbase x ∷ˢ os) n′
                 (vstate (VState.frame σ) (VState.blocks σ) cK (set (VState.env σ) c (wordOf {int} x)) m′ (VState.stack σ))
+      -- (D705) the ids' places are the caller's
+      after-θ : ∀ (x : ⟦ int ⟧b) (m′ : Mem) {L} n′ fm oe os′ or hm′ → VRelated.v-θ (after x m′ {L} n′ fm oe os′ or hm′) ≡ θ
 
   at-call : ∀ {E Es S U′ A} {κ : Key (bsig (just E) A (Bt int))} {k : Codeᴵ (E ∷ Es ∣ Bt int ∷ S) U′} {r : Ret U′ T₀}
               {es : Slots (E ∷ Es)} {v : MV A} {os : Stk S} {n σ}
@@ -122,7 +124,8 @@ module SC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                    , ( belowA-up {c = c₀} {Ts = E ∷ Es} (nE ∷ nEs) (bE , bEs) up
                      , (freshV-below 1 c₀ , belowA-up {c = c₀} nOs bOs up) )
           ; v-kr   = subst (λ κ′ → KR _ κ′ _ _) (sym (Next.kk Nx)) (kr-frame fm or kr)
-          ; v-run  = hm′ } }
+          ; v-run  = hm′ }
+      ; after-θ = λ x m′ {L} n′ fm oe os′ or hm′ → refl }
     where
       c₀ = St.fresh σL
       Nx = nextAt F L tt
