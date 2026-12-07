@@ -34,7 +34,7 @@ open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (⊤; tt)
 open import Data.Empty using (⊥)
-open import Data.Maybe using (just; nothing)
+open import Data.Maybe using (Maybe; just; nothing)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Relation.Nullary using (¬_)
 import Relation.Nullary
@@ -60,7 +60,7 @@ open Once.LinCore.VPlaced fmt using (Suffix; here; there; BlockIn; bhere; bthere
 
 open import Once.LinCore.VCode fmt using (module VFun; VFun; VIns; VCode; VBlock; module VBlock; module Step; module Machine; _⨾_; jmp; brt; ret; leave;
                                           vmov; vld; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vnz; vst; vop; vcall; vcallc)
-open import Once.LinCore.LayerSim fmt ans bw using (vctrl; ctrlC; Obs; locOf)
+open import Once.LinCore.LayerSim fmt ans bw using (vctrl; vctrls; ctrlC; Obs; locOf)
 open import Once.LinCore.EmitLit fmt using (module Rel)
 open import Once.LinCore.EmitStep fmt ans bw using (StepSim; one; Seg; module Seg)
 open import Once.LinCore.Core fmt using (Sig; module Sig)
@@ -77,13 +77,13 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   open FlatStepsAPI {FS} using (FlatSteps; [])
   open FlatEventTrace {FS} using (chain-ctrls)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; Env; gets; kind)
-  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; blockAt; Susp; module Susp)
+  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; stepsS; blockAt; Susp; module Susp)
   open Calls {FS} ldConst fr VP k ro image using (FunP; module FunP; module Top; chain-inv)
   open Stopped {FS} ldConst using (Stop; module Stop)
   open Rel {FS} ldConst using (module MemRel)
   open Assemble {FS} ldConst fr VP k ro image
   open AssembleSt {FS} ldConst fr VP k ro image using (step-vst)
-  open AssembleOp {FS} ldConst fr VP k ro image using (step-vop; step-vopR; module CVS)
+  open AssembleOp {FS} ldConst fr VP k ro image using (step-vop; step-vopR; step-fused; module CVS; module CFz; module CL)
   open AssembleJmp {FS} ldConst fr VP k ro image using (step-jmp; module CJm)
   open AssembleBrt {FS} ldConst fr VP k ro image using (step-brt; step-leave; module CB)
   open AssembleRet {FS} ldConst fr VP k ro image using (step-ret)
@@ -102,6 +102,8 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   HypI P (vop s as rs)      c e m fs = (∀ {ws} → gets e as ≡ just ws → CVS.AnsEx P s ws m)
                                        × (Once.LinCore.VEmit.Emit.regSig fmt ldConst k ro s ≡ true → ∀ {ws} → gets e as ≡ just ws → RegAns.RegEx ldConst s ws m)
   HypI P (vcall fn as rs)   c e m fs = ∀ {ws} → gets e as ≡ just ws → CC.Callee P (e-fn fn) ws rs
+  -- (D652) a load the emission fuses into the register SigOp after it: the pair's residue
+  HypI P (vld h p j)        c e m fs = CJ.fusedAt P h p j c ≡ true → CFz.FzEx P e m h p j c
   HypI P (vcallc x w as rs) c e m fs =
     Σ _ λ hl → Σ _ λ ℓ → e x ≡ just (SV-Ptr (AtDynamic hl)) × 1 ≤ w
     × LocState.heapMem (FlatState.floc fs) (offsetHL hl w) ≡ just (SV-Code ℓ)
@@ -114,14 +116,8 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   ArmSeg : VState → FlatState → Set
   ArmSeg σ fs = Seg {FS} ldConst fr VP image Rel σ fs
 
-  -- ★ (D652) a load the emission fuses into the register SigOp after it: the pair's segment
-  FuseI : FunP → VIns ℕ → VCode ℕ → VState → FlatState → Set
-  FuseI P (vld h p j) c σ fs = CJ.fusedAt P h p j c ≡ true → ArmSeg σ fs
-  {-# CATCHALL #-}
-  FuseI P i           c σ fs = ⊤
-
   Hyp : ∀ {σ fs} → Live σ fs → Set
-  Hyp {vstate frm bl (i ⨾ c) e m st} {fs} L = HypI (Live.P L) i c e m fs × FuseI (Live.P L) i c (vstate frm bl (i ⨾ c) e m st) fs
+  Hyp {vstate frm bl (i ⨾ c) e m st} {fs} L = HypI (Live.P L) i c e m fs
   Hyp {vstate frm bl (jmp l as) e m st} L = ⊤
   Hyp {vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st} L = ⊤
 
@@ -282,30 +278,114 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
       not-f : ∀ {b} → Data.Bool.not b ≡ false → b ≡ true
       not-f {true} _ = refl
 
+      isJ-eq : ∀ P {A : Set} (M : Maybe A) → CJ.isJ P M ≡ true → Σ A λ a → M ≡ just a
+      isJ-eq P (just a) _ = a , refl
+      isJ-eq P nothing  ()
+
+      ite0 : ∀ b → (if b then 0 else 0) ≡ 0
+      ite0 true  = refl
+      ite0 false = refl
+
+      -- ★ (D652) the fused pair's segment: two VCode steps (K = 1) over one flat stretch; the loaded state's
+      -- observation the SigOp's (the residue keeps it)
+      fzSeg : ∀ {h p j s as r c′ c₀ ars frm bl e m st fs} (L : Live (vstate frm bl (vld h p j ⨾ vop s as (r ∷ []) ⨾ c′) e m st) fs)
+            → CE.fuse? (Live.P L) h p s as ≡ true
+            → CE.opRegs (Live.P L) (CE.atH (Live.P L) h (CE.gp (Live.P L) p , j)) (CE.spillRegs (Live.P L)) as ≡ just (c₀ , ars)
+            → CFz.FzEx (Live.P L) e m h p j (vop s as (r ∷ []) ⨾ c′)
+            → ArmSeg (vstate frm bl (vld h p j ⨾ vop s as (r ∷ []) ⨾ c′) e m st) fs
+      fzSeg {h} {p} {j} {s} {as} {r} {c′} {c₀} {ars} {frm} {bl} {e} {m} {st} {fs} L fq oe Z =
+        record { K = 1 ; M = M ; fs′ = fs′ ; ch = ch
+               ; rel = subst (λ σ′ → Rel σ′ fs′) (sym (trans (cong (stepS VP) s₁) s₂)) R
+               ; ctl = subst (_≤ chain-ctrls ch) (sym ctl0) z≤n
+               ; qt = qt }
+        where
+          σ  = vstate frm bl (vld h p j ⨾ vop s as (r ∷ []) ⨾ c′) e m st
+          F  = step-fused L fq oe Z
+          x  = proj₁ F
+          w  = proj₁ (proj₂ F)
+          ws = proj₁ (proj₂ (proj₂ F))
+          F′ = proj₂ (proj₂ (proj₂ F))
+          X  = proj₁ F′
+          s₁ = proj₁ (proj₂ F′)
+          s₂ = proj₁ (proj₂ (proj₂ F′))
+          G  = proj₂ (proj₂ (proj₂ F′))
+          M  = proj₁ G
+          fs′ = proj₁ (proj₂ G)
+          ch = proj₁ (proj₂ (proj₂ G))
+          R  = proj₂ (proj₂ (proj₂ (proj₂ G)))
+          m₁ = CL.vldM (Live.P L) x j m
+          ctl0 : vctrls {FS} ldConst fr VP 2 σ ≡ 0
+          ctl0 = cong₂ _+_ (ite0 (LocState.halted (Mem.loc m)))
+                   (trans (cong (λ z → vctrl {FS} ldConst fr z + 0) s₁) (cong (_+ 0) (ite0 (LocState.halted (Mem.loc m₁)))))
+          obs : Obs {FS} ldConst fr (Mem.loc m₁)
+                ≡ Obs {FS} ldConst fr (Mem.loc (proj₂ (Step.opRun {FS} {ℕ} Data.Nat._≟_ ldConst s ws 1 m₁)))
+          obs = sym (cong₂ _,_ (RegAns.RegEx.r-hlt X) (cong₂ _,_ (cong₂ _,_ (RegAns.RegEx.r-lft X) (RegAns.RegEx.r-flt X)) (RegAns.RegEx.r-log X)))
+          qt : ∀ i → i < 1 → Obs {FS} ldConst fr (locOf {FS} ldConst fr (stepsS VP (suc i) σ))
+                             ≡ Obs {FS} ldConst fr (locOf {FS} ldConst fr (stepsS VP 2 σ))
+          qt zero    _ = trans (cong (λ z → Obs {FS} ldConst fr (locOf {FS} ldConst fr z)) s₁)
+                           (trans obs (cong (λ z → Obs {FS} ldConst fr (locOf {FS} ldConst fr z)) (sym (trans (cong (stepS VP) s₁) s₂))))
+          qt (suc i) (s≤s ())
+
+      -- the emission's decision taken apart: the SigOp after the load, one answer, its operands placed
+      fzRs : ∀ {h p j s as c′ frm bl e m st fs} rs (L : Live (vstate frm bl (vld h p j ⨾ vop s as rs ⨾ c′) e m st) fs)
+           → CJ.fz (Live.P L) rs (CE.fuse? (Live.P L) h p s as) (CE.opRegs (Live.P L) (CE.atH (Live.P L) h (CE.gp (Live.P L) p , j)) (CE.spillRegs (Live.P L)) as) ≡ true
+           → CFz.FzEx (Live.P L) e m h p j (vop s as rs ⨾ c′)
+           → ArmSeg (vstate frm bl (vld h p j ⨾ vop s as rs ⨾ c′) e m st) fs
+      fzRs {h} {p} {j} {s} {as} [] L () Z
+      fzRs {h} {p} {j} {s} {as} (r ∷ []) L q Z =
+        let P = Live.P L
+            M = CE.opRegs P (CE.atH P h (CE.gp P p , j)) (CE.spillRegs P) as
+            J = isJ-eq P M (Once.LinCore.VCheckSound.∧-r fmt {CE.fuse? P h p s as} q)
+        in fzSeg L (Once.LinCore.VCheckSound.∧-l fmt {CE.fuse? P h p s as} q) (proj₂ J) Z
+      fzRs (r ∷ r′ ∷ rs) L () Z
+
+      fusedSeg : ∀ {h p j c frm bl e m st fs} (L : Live (vstate frm bl (vld h p j ⨾ c) e m st) fs)
+               → CJ.fusedAt (Live.P L) h p j c ≡ true → CFz.FzEx (Live.P L) e m h p j c
+               → ArmSeg (vstate frm bl (vld h p j ⨾ c) e m st) fs
+      fusedSeg {c = vop s as rs ⨾ c′} L q Z = fzRs rs L q Z
+      fusedSeg {c = vmov d s ⨾ c′} L () Z
+      fusedSeg {c = vld d p′ j′ ⨾ c′} L () Z
+      fusedSeg {c = vst p′ j′ s ⨾ c′} L () Z
+      fusedSeg {c = vaddr d p′ j′ ⨾ c′} L () Z
+      fusedSeg {c = valloc d j′ ⨾ c′} L () Z
+      fusedSeg {c = vfree p′ j′ ⨾ c′} L () Z
+      fusedSeg {c = vfreec f l j′ ⨾ c′} L () Z
+      fusedSeg {c = vlit d v ⨾ c′} L () Z
+      fusedSeg {c = vtag d t ⨾ c′} L () Z
+      fusedSeg {c = vcode d ℓ ⨾ c′} L () Z
+      fusedSeg {c = vnz d s ⨾ c′} L () Z
+      fusedSeg {c = vcall g as rs ⨾ c′} L () Z
+      fusedSeg {c = vcallc x w as rs ⨾ c′} L () Z
+      fusedSeg {c = jmp l as} L () Z
+      fusedSeg {c = brt t l₀ a₀ l₁ a₁} L () Z
+      fusedSeg {c = ret xs} L () Z
+      fusedSeg {c = leave} L () Z
+
       -- (D652) an instruction whose code is not its own: a load fused into the SigOp after it
-      unseq : ∀ P i c σ fs → CJ.seqI P i c ≡ false → FuseI P i c σ fs → ArmSeg σ fs
-      unseq P (vld h p j) c σ fs q F = F (not-f q)
-      unseq P (vmov d s) c σ fs () F
-      unseq P (vst p j s) c σ fs () F
-      unseq P (vaddr d p j) c σ fs () F
-      unseq P (valloc d j) c σ fs () F
-      unseq P (vfree p j) c σ fs () F
-      unseq P (vfreec f l j) c σ fs () F
-      unseq P (vlit d v) c σ fs () F
-      unseq P (vtag d t) c σ fs () F
-      unseq P (vcode d ℓ) c σ fs () F
-      unseq P (vop s as rs) c σ fs () F
-      unseq P (vnz d s) c σ fs () F
-      unseq P (vcall g as rs) c σ fs () F
-      unseq P (vcallc x w as rs) c σ fs () F
+      unseq : ∀ i {c frm bl e m st fs} (L : Live (vstate frm bl (i ⨾ c) e m st) fs) → HypI (Live.P L) i c e m fs
+            → CJ.seqI (Live.P L) i c ≡ false → ArmSeg (vstate frm bl (i ⨾ c) e m st) fs
+      unseq (vld h p j) L H q = fusedSeg L (not-f q) (H (not-f q))
+      unseq (vmov d s) L H ()
+      unseq (vst p j s) L H ()
+      unseq (vaddr d p j) L H ()
+      unseq (valloc d j) L H ()
+      unseq (vfree p j) L H ()
+      unseq (vfreec f l j) L H ()
+      unseq (vlit d v) L H ()
+      unseq (vtag d t) L H ()
+      unseq (vcode d ℓ) L H ()
+      unseq (vop s as rs) L H ()
+      unseq (vnz d s) L H ()
+      unseq (vcall g as rs) L H ()
+      unseq (vcallc x w as rs) L H ()
 
     -- ★ a running state's step, its case's assumptions given (D652: a fused load and SigOp, their segment)
     stepLive : ∀ {σ fs} (L : Live σ fs) → Hyp L → ArmSeg σ fs
-    stepLive {vstate frm bl (i ⨾ c) e m st} {fs} L (H , Fz) = go (CJ.seqI (Live.P L) i c) refl
+    stepLive {vstate frm bl (i ⨾ c) e m st} {fs} L H = go (CJ.seqI (Live.P L) i c) refl
       where
         go : ∀ x → CJ.seqI (Live.P L) i c ≡ x → ArmSeg (vstate frm bl (i ⨾ c) e m st) fs
         go true  q = one {FS} ldConst fr (stepIns i L H q)
-        go false q = unseq (Live.P L) i c (vstate frm bl (i ⨾ c) e m st) fs q Fz
+        go false q = unseq i L H q
     stepLive {vstate frm bl (jmp l as) e m st} {fs} L H =
       one {FS} ldConst fr (wrap1 L refl (step-jmp L bq (FunP.blk P l (subst (λ bs → blockAt bs l ≡ just b) bF bq)) (proj₂ (proj₂ t)) (codeB L) (posB L)))
       where
@@ -605,14 +685,14 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
     HypRI P i               c e m fs = HypI P i c e m fs
 
     HypR : ∀ {σ fs} → Live σ fs → Set
-    HypR {vstate frm bl (i ⨾ c) e m st} {fs} L = HypRI (Live.P L) i c e m fs × FuseI (Live.P L) i c (vstate frm bl (i ⨾ c) e m st) fs
+    HypR {vstate frm bl (i ⨾ c) e m st} {fs} L = HypRI (Live.P L) i c e m fs
     HypR {vstate frm bl (jmp l as) e m st} L          = ⊤
     HypR {vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st} L = ⊤
     HypR {vstate frm bl (ret xs) e m st} L            = ⊤
     HypR {vstate frm bl leave e m st} L               = ⊤
 
     hypOf : ∀ {σ fs} (L : Live σ fs) → HypR L → Hyp L
-    hypOf {vstate frm bl (vcall g as rs ⨾ c) e m st} L (_ , fz) = hypCall L , fz
+    hypOf {vstate frm bl (vcall g as rs ⨾ c) e m st} L _ = hypCall L
     hypOf {vstate frm bl (vmov d s ⨾ c) e m st} L h = h
     hypOf {vstate frm bl (vld d p j ⨾ c) e m st} L h = h
     hypOf {vstate frm bl (vaddr d p j ⨾ c) e m st} L h = h
@@ -645,7 +725,6 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
     -- R2b's typing gives them there (D607's flaw fixed)
     ----------------------------------------------------------------------
 
-    open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (stepsS)
 
     Reach : VState → VState → Set
     Reach v₀ σ = Σ ℕ λ N → stepsS VP N v₀ ≡ σ

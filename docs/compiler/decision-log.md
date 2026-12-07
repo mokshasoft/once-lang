@@ -28300,3 +28300,32 @@ segment residue.**
 - Liveness of `h` after the fused `vop` (that `h` is not live in the rest): `once h` alone does not
   give it, because `jlive` adds `LI l − P l` for a parameter `LI`. When step 3 needs it, it comes
   from a translation-validation check, like `validF`, that `h ∉ walk c` at fusion sites.
+
+**D653 (2026-12-07, unattended under keep-going, for review): the fused load is proved; its residue
+`FzEx`.**
+- `EmitFuse.fused-core` proves the D652 segment. From a related running state at
+  `vld h p j ⨾ vop s as (r ∷ []) ⨾ c′`, with the emitter fusing, it gives three things:
+  - the two VCode steps (the load, then the register SigOp);
+  - one flat stretch: the SigOp's code over `opRegs (atH h (gp p , j))`, the word read in place or
+    loaded into a spill register;
+  - a `Run` for `c′` at its end.
+- `step-fused` keeps the frames. `EmitStepSim` builds the K = 1 `Seg`:
+  - `ctl` is 0, since neither step is a control step;
+  - `qt` holds because the loaded state's observation is the SigOp's (the residue keeps halted, the
+    flags and the log).
+- The flat side's register SigOp is now generic over the operand map: `rsig-run` (D652 prep), with
+  `vopR-step` as its `noMem` case. A memory operand reads through `MemW`: `p`'s register holds a heap
+  pointer, and the heap word at the offset is the load's word, by the relation's public memory.
+- `FzEx` is `HypI`'s fused-`vld` case. It replaces D652's segment residue and asks for:
+  - (a) `h ∉ walk c′`: the loaded name is dead after the SigOp. Its word has no location, so a live
+    `h` would break `NamesAt`.
+  - (b) the load reads a word (`ldOut j (heapOf x) ≡ just w`): no fault;
+  - (c) `mem-opnd ≡ true → fs-memop ≡ true`: the target reads memory operands where the emission
+    does. This is the D646 link, an instantiation fact like D651's `fs-rsig`.
+  - (d) `RegEx` at the loaded state, over `gets (set e h w) as`.
+
+  (b) to (d) are VCode or instantiation facts that R2b discharges, as `AnsEx`/`RegEx` are. (a) is a
+  liveness fact. `once h` gives it when the liveness solution is sound, but stating it needs the
+  solution's fixpoint property, so it should become a translation-validation program check (a
+  conjunct of the program's checks per fusion site, as `validF`). It stays in the residue until
+  that check is written; that is the next step.

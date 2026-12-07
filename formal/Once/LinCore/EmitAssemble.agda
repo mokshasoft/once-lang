@@ -28,6 +28,7 @@ open import Data.List.Relation.Unary.All.Properties using (++⁺)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Data.Unit using (tt)
 import Once.LinCore.VPlaced
+import Once.LinCore.VCheck
 open import Relation.Nullary using (¬_)
 open import Data.Empty using (⊥-elim)
 open import Once.Type using (FitsInReg; fits-int; fits-float)
@@ -168,10 +169,10 @@ open import Data.Maybe using (Maybe; just; nothing; maybe′)
 open import Data.Product using (Σ)
 open import Relation.Binary.PropositionalEquality using (trans; cong; subst)
 open import Once.LinCore.VCode fmt using (module Step; module Machine; VCode; _⨾_)
-open import Once.LinCore.VAlloc fmt using (memN; useI; defI)
+open import Once.LinCore.VAlloc fmt using (memN; useI; defI; unionN)
 open import Once.LinCore.VCheck fmt using (module Defd)
 open import Once.LinCore.EmitJump fmt {FS} using (subN-mem)
-open import Once.LinCore.EmitNames fmt using (∧-l)
+open import Once.LinCore.EmitNames fmt using (∧-l; ∧-r)
 open import Once.LinCore.EmitStop fmt {FS} using (module Stopped)
 open import Once.LinCore.EmitFrames {FS} using (free-run; freeB-run; other-refl)
 import Once.LinCore.EmitNz
@@ -670,6 +671,8 @@ open import Once.LinCore.EmitOp fmt {FS} using (module OpStep)
 open import Once.LinCore.Core fmt using (Sig; module Sig)
 open import Once.LinCore.VCode fmt using (vop)
 open import Once.LinCore.EmitRSig fmt {FS} using (module JointRSig; module RSigStep; module RegAns; kp-rsig)
+open import Once.LinCore.EmitFuse fmt {FS} using (module JointFuse)
+open import Once.LinCore.EmitLoad fmt {FS} using (module LoadStep)
 
 module AssembleOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (image : AbstractTrace) where
   open Assemble ldConst fr VP k ro image
@@ -765,6 +768,59 @@ module AssembleOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
       sq = step-stack P refl (CJ.vm-runs P Rn)
       frames′ = subst (λ st₀ → Frames (FunP.B P) st₀ (runS t fs)) (sym sq)
                   (frames-run t K (free-run t Fr fs) (freeB-run (FunP.B P) t FB fs) (Live.frames L))
+
+  -- ★ (D652) the fused load and register SigOp: the two VCode steps, one flat stretch (the SigOp's code, `h`
+  -- read from memory), the frames kept
+  module CFz (P : FunP) = JointFuse ldConst fr VP k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) (FunP.nb P) image (FunP.FR P) (FunP.gpfit P) (FunP.slfit P)
+
+  module CL (P : FunP) = LoadStep ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P)
+
+  step-fused : ∀ {h p j s as r c′ c₀ ars frm bl e m st fs} (L : Live (vstate frm bl (vld h p j ⨾ vop s as (r ∷ []) ⨾ c′) e m st) fs)
+             → CE.fuse? (Live.P L) h p s as ≡ true
+             → CE.opRegs (Live.P L) (CE.atH (Live.P L) h (CE.gp (Live.P L) p , j)) (CE.spillRegs (Live.P L)) as ≡ just (c₀ , ars)
+             → CFz.FzEx (Live.P L) e m h p j (vop s as (r ∷ []) ⨾ c′)
+             → Σ (StoredValue FS) λ x → Σ (StoredValue FS) λ w → Σ (List (StoredValue FS)) λ ws
+               → RegAns.RegEx ldConst s ws (CL.vldM (Live.P L) x j m)
+               × stepS VP (vstate frm bl (vld h p j ⨾ vop s as (r ∷ []) ⨾ c′) e m st)
+                 ≡ vstate frm bl (vop s as (r ∷ []) ⨾ c′) (Step.set {FS} {ℕ} Data.Nat._≟_ ldConst e h w) (CL.vldM (Live.P L) x j m) st
+               × stepS VP (vstate frm bl (vop s as (r ∷ []) ⨾ c′) (Step.set {FS} {ℕ} Data.Nat._≟_ ldConst e h w) (CL.vldM (Live.P L) x j m) st)
+                 ≡ vstate frm bl c′ (Step.set {FS} {ℕ} Data.Nat._≟_ ldConst (Step.set {FS} {ℕ} Data.Nat._≟_ ldConst e h w) r (RegAns.rAns ldConst s ws))
+                                    (proj₂ (Step.opRun {FS} {ℕ} Data.Nat._≟_ ldConst s ws 1 (CL.vldM (Live.P L) x j m))) st
+               × Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch → chain-ctrls ch ≡ 0
+                 × Rel (vstate frm bl c′ (Step.set {FS} {ℕ} Data.Nat._≟_ ldConst (Step.set {FS} {ℕ} Data.Nat._≟_ ldConst e h w) r (RegAns.rAns ldConst s ws))
+                               (proj₂ (Step.opRun {FS} {ℕ} Data.Nat._≟_ ldConst s ws 1 (CL.vldM (Live.P L) x j m))) st) fs′
+  step-fused {h} {p} {j} {s} {as} {r} {c′} {c₀} {ars} {frm} {bl} {e} {m} {st} {fs} L fq oe (dead , Z) =
+    x , w , ws , X , proj₁ C , proj₁ (proj₂ C) , proj₁ (proj₂ (proj₂ C)) , runS t fs , proj₁ (proj₂ (proj₂ (proj₂ C)))
+    , proj₁ (proj₂ (proj₂ (proj₂ (proj₂ C))))
+    , lift L (inj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ C)))))) frames′ refl ((proj₁ (Live.place L) , pos2) , refl)
+    where
+      P  = Live.P L
+      Rn = Live.run L
+      i₀ = vld h p j
+      ep = def-use P i₀ Rn p (cong (Data.Bool._∨ false) (Once.LinCore.EmitNames.refl-ᵇ fmt p))
+      x  = proj₁ ep
+      Zx = Z (proj₂ ep)
+      w  = proj₁ Zx
+      e₁ = Step.set {FS} {ℕ} Data.Nat._≟_ ldConst e h w
+      -- the SigOp's operands defined at the loaded state: `h` just set, the rest before (the code's definedness)
+      dfA : ∀ n → memN n as ≡ true → Σ (StoredValue FS) λ w′ → e₁ n ≡ just w′
+      dfA n mn = CFz.def-set P e h w (CJ.Run.D {P} Rn) (CJ.Run.dfn {P} Rn) n
+                   (subN-mem n as (unionN (h ∷ []) (CJ.Run.D {P} Rn))
+                     (∧-l _ (∧-r (Once.LinCore.VCheck.subN fmt (p ∷ []) (CJ.Run.D {P} Rn)) (CJ.Run.defd {P} Rn))) mn)
+      G  = gets-total e₁ as dfA
+      ws = proj₁ G
+      X  = proj₂ (proj₂ (proj₂ Zx)) (proj₂ G)
+      t  = c₀ ++ CRS.tailR P s ars r
+      C  = CFz.fused-core P h p j s as r c′ c₀ ars frm bl e m st fs Rn fq oe dead (proj₂ ep) (proj₁ (proj₂ Zx)) (proj₁ (proj₂ (proj₂ Zx))) (proj₂ G) X
+      mf = CE.atH P h (CE.gp P p , j)
+      K : All Keeps t
+      K = CRS.vopR-allM P kp-load kp-rsig mf s as r c₀ ars (kp-store Output _) oe
+      Fr : All Free t
+      Fr = CRS.vopR-allM P {Free} (λ _ _ _ _ → tt) (λ _ _ _ _ _ → tt) mf s as r c₀ ars (λ _ _ → tt) oe
+      FB : All (FreeB (FunP.B P)) t
+      FB = CRS.vopR-allM P {FreeB (FunP.B P)} (λ _ _ _ _ → tt) (λ _ _ _ _ _ → tt) mf s as r c₀ ars (λ _ _ → ne-B (FunP.B P) (FunP.col P r)) oe
+      frames′ = frames-run t K (free-run t Fr fs) (freeB-run (FunP.B P) t FB fs) (Live.frames L)
+      pos2 = Once.LinCore.VPlaced.pos-tail fmt {F = FunP.fn P} (Once.LinCore.VPlaced.pos-tail fmt {F = FunP.fn P} (proj₂ (Live.place L)))
 
 ----------------------------------------------------------------------
 -- ★★ (D580) the control steps in the relation: jmp
