@@ -28639,3 +28639,19 @@ They now check again, none in `Certified`'s cone yet:
 - Next: the step lemmas for a null-nil node's build (`lIn`: nil is the tag word, cons is `valloc` +
   `stN` link-first) and read (`lOutμ`/`eout`: nil gives tag 0 words, cons loads `cellOrd`), over
   `JoinAt` and `VV`'s `vnil`/`vcons`.
+
+**D672 (2026-12-07, unattended under keep-going, for review): values are read against a placement;
+the allocation counters part.**
+- The image's ids count every μ node: D422 gives the nil an id too. VLower's null-nil allocates no
+  cell for the nil (D621), so the machine's blocks are numbered by its own allocations.
+- `VRelated.v-next` (machine counter ≡ image counter) and `VV`'s cell at block `serial i` held only
+  while every node owned a cell. Both are now false.
+- `VWords.Rd` is now a placement `θ : Id → ℕ` (each node's cell's block) paired with the heap. `VV`'s
+  cells are at `place θ i = (0 , θ i)`, an id whose serial is the block, so `Words`' `At` /
+  `cellLoc` / `cellPtr` and their lemmas apply unchanged.
+- `VRelated` carries `v-θ`, and `v-next` is dropped. The invariant allocation needs (the counter past
+  every live cell's block, `θ` injective on live cells) is to be stated with the `lIn` step that
+  uses it.
+- `VSumSeg.vv-lseg`'s segment runs through `map (place θ) (ids v)`.
+- Updated: `VNames`, `VShuffle` (`Rd`), `VRel` (`heapOf`, `rdOf θ`, `HereV θ`), `VStepPrim`,
+  `VStepS`, `VStepOut` (cells at `place θ i`). All V modules check, and `make certified` exits 0.

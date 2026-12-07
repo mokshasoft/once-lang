@@ -57,7 +57,7 @@ module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open At U ncty using (VLow; vlow; module VLow; Next; module Next; nextAt; codeOf)
   open Lowering U ncty using (seqI)
   open Rel {FS} U wordOf using (W; At; cellPtr)
-  open VRelW {FS} U wordOf using (VV; vmuC; vnil; vcons; vv-len)
+  open VRelW {FS} U wordOf using (VV; vmuC; vnil; vcons; vv-len; place)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; gets; sets; Mem; module Mem)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepsS)
   open Once.LinCore.VNames.N fmt ans bw {FS} ldConst using (Below; gets-∷; freshV-ge; freshV-end; freshV-below; freshV-len; gets-sets-fresh)
@@ -69,7 +69,7 @@ module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   -- a tagged `μ` cell's words (`lay-cell`): its pointer at the names, its layer's at the cell
   mu-words : ∀ {rd e F₁} {i} {v : MV (LF∙ F₁ (μt F₁))} ns → muLay F₁ ≡ lay-cell → ValN rd e ns (mmu i v)
-           → Σ (List W) λ wv → gets e ns ≡ just (cellPtr i ∷ []) × VV rd v wv × At rd i 0 wv
+           → Σ (List W) λ wv → gets e ns ≡ just (cellPtr (place (proj₁ rd) i) ∷ []) × VV rd v wv × At (proj₂ rd) (place (proj₁ rd) i) 0 wv
   mu-words ns _  (_ , g , vmuC _ pv at) = _ , g , pv , at
   mu-words ns () (_ , g , vnil)
   mu-words ns () (_ , g , vcons _ _)
@@ -95,15 +95,15 @@ module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             → muLay F₁ ≡ lay-cell → see es ≡ mmu i v → VRelated (eout ⨾ k) r (es ∥ os) n σ
             → Σ ℕ λ N → VRelated k r (vw v es ∥ os) n (stepsS P N σ) × logOf (stepsS P N σ) ≡ logOf σ
   step-eout {F₁} {Es} {es = es} {os} {i} {v} {n} {σ} lc eqs
-    record { v-pt = vp-low {F} ρ L@(vlow ((nn ∷ nv) ∥ₙ no) (ei , ec) kk kg σL fi)
-           ; v-here = (hc , hb , hf , (pe , po) , ((bn , bv) , bo)) ; v-kr = kr ; v-run = ru ; v-next = nx } =
+    record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow ((nn ∷ nv) ∥ₙ no) (ei , ec) kk kg σL fi)
+           ; v-here = (hc , hb , hf , (pe , po) , ((bn , bv) , bo)) ; v-kr = kr ; v-run = ru } =
     length dn , subst (λ τ → VRelated _ _ (vw v es ∥ os) n τ) (sym EQ) rel′ , trans (cong logOf EQ′) (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ Rn)))))
     where
       c   = St.fresh σL
       NW  = wsz (LF∙ F₁ (μt F₁))
       dn  = proj₁ (freshV NW c)
       Nx  = nextAt F L lc
-      rd  = rdOf σ
+      rd  = rdOf θ σ
       e   = VState.env σ
       mw  = mu-words {rd} {e} nn lc (subst (ValN rd e nn) eqs (envN-see nn nv es pe))
       wv  = proj₁ mw
@@ -117,7 +117,7 @@ module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       eqσ : σ ≡ σ₀
       eqσ = cong (λ cd → record σ { code = cd })
               (trans hc (trans (Next.at Nx) (cong (λ is → seqI is (codeOf F (Next.L′ Nx))) (Data.List.Properties.++-identityʳ (ldN (hd nn) 0 dn)))))
-      Rn  = ldN-run (VState.frame σ) (VState.blocks σ) (codeOf F (Next.L′ Nx)) (VState.stack σ) (hd nn) i 0 dn wv e (VState.vmem σ)
+      Rn  = ldN-run (VState.frame σ) (VState.blocks σ) (codeOf F (Next.L′ Nx)) (VState.stack σ) (hd nn) (place θ i) 0 dn wv e (VState.vmem σ)
                     (proj₁ on) nd (proj₂ (proj₂ (proj₂ mw))) len ru
       m′  = proj₁ Rn
       hq  = proj₁ (proj₂ (proj₂ Rn))
@@ -133,12 +133,12 @@ module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
              , stkN-sets c dn wv no os bo ge po
       rel′ : VRelated _ _ (vw v es ∥ os) n σ′
       rel′ = record
-        { v-pt   = vp-low ρ (Next.L′ Nx)
-        ; v-here = refl , hb , hf , subst (λ q → CfgN q e′ (VLow.nm (Next.L′ Nx)) (vw v es ∥ os)) (sym hq) cfgR
+        { v-θ    = θ
+        ; v-pt   = vp-low ρ (Next.L′ Nx)
+        ; v-here = refl , hb , hf , subst (λ q → CfgN (θ , q) e′ (VLow.nm (Next.L′ Nx)) (vw v es ∥ os)) (sym hq) cfgR
                    , (freshV-below NW c , belowA-up {c = c} {Ts = μt F₁ ∷ Es} (nn ∷ nv) (bn , bv) up) , belowA-up {c = c} no bo up
-        ; v-kr   = subst (λ q → KR q kk _ (VState.stack σ)) (sym hq) kr
-        ; v-run  = proj₁ (proj₂ (proj₂ (proj₂ Rn)))
-        ; v-next = trans (cong AllocState.next-heap-ref (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ Rn)))))) nx }
+        ; v-kr   = subst (λ q → KR (θ , q) kk _ (VState.stack σ)) (sym hq) kr
+        ; v-run  = proj₁ (proj₂ (proj₂ (proj₂ Rn))) }
 
   -- ★ the quiet read (a copy's): the same lowering
   step-eoutq : ∀ {F₁ Es S U′} {k : Codeᴵ (LF∙ F₁ (μt F₁) ∷ μt F₁ ∷ Es ∣ S) U′} {r : Ret U′ T₀}
@@ -146,15 +146,15 @@ module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             → muLay F₁ ≡ lay-cell → see es ≡ mmu i v → VRelated (eoutq ⨾ k) r (es ∥ os) n σ
             → Σ ℕ λ N → VRelated k r (vw v es ∥ os) n (stepsS P N σ) × logOf (stepsS P N σ) ≡ logOf σ
   step-eoutq {F₁} {Es} {es = es} {os} {i} {v} {n} {σ} lc eqs
-    record { v-pt = vp-low {F} ρ L@(vlow ((nn ∷ nv) ∥ₙ no) (ei , ec) kk kg σL fi)
-           ; v-here = (hc , hb , hf , (pe , po) , ((bn , bv) , bo)) ; v-kr = kr ; v-run = ru ; v-next = nx } =
+    record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow ((nn ∷ nv) ∥ₙ no) (ei , ec) kk kg σL fi)
+           ; v-here = (hc , hb , hf , (pe , po) , ((bn , bv) , bo)) ; v-kr = kr ; v-run = ru } =
     length dn , subst (λ τ → VRelated _ _ (vw v es ∥ os) n τ) (sym EQ) rel′ , trans (cong logOf EQ′) (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ Rn)))))
     where
       c   = St.fresh σL
       NW  = wsz (LF∙ F₁ (μt F₁))
       dn  = proj₁ (freshV NW c)
       Nx  = nextAt F L lc
-      rd  = rdOf σ
+      rd  = rdOf θ σ
       e   = VState.env σ
       mw  = mu-words {rd} {e} nn lc (subst (ValN rd e nn) eqs (envN-see nn nv es pe))
       wv  = proj₁ mw
@@ -168,7 +168,7 @@ module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       eqσ : σ ≡ σ₀
       eqσ = cong (λ cd → record σ { code = cd })
               (trans hc (trans (Next.at Nx) (cong (λ is → seqI is (codeOf F (Next.L′ Nx))) (Data.List.Properties.++-identityʳ (ldN (hd nn) 0 dn)))))
-      Rn  = ldN-run (VState.frame σ) (VState.blocks σ) (codeOf F (Next.L′ Nx)) (VState.stack σ) (hd nn) i 0 dn wv e (VState.vmem σ)
+      Rn  = ldN-run (VState.frame σ) (VState.blocks σ) (codeOf F (Next.L′ Nx)) (VState.stack σ) (hd nn) (place θ i) 0 dn wv e (VState.vmem σ)
                     (proj₁ on) nd (proj₂ (proj₂ (proj₂ mw))) len ru
       m′  = proj₁ Rn
       hq  = proj₁ (proj₂ (proj₂ Rn))
@@ -184,9 +184,9 @@ module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
              , stkN-sets c dn wv no os bo ge po
       rel′ : VRelated _ _ (vw v es ∥ os) n σ′
       rel′ = record
-        { v-pt   = vp-low ρ (Next.L′ Nx)
-        ; v-here = refl , hb , hf , subst (λ q → CfgN q e′ (VLow.nm (Next.L′ Nx)) (vw v es ∥ os)) (sym hq) cfgR
+        { v-θ    = θ
+        ; v-pt   = vp-low ρ (Next.L′ Nx)
+        ; v-here = refl , hb , hf , subst (λ q → CfgN (θ , q) e′ (VLow.nm (Next.L′ Nx)) (vw v es ∥ os)) (sym hq) cfgR
                    , (freshV-below NW c , belowA-up {c = c} {Ts = μt F₁ ∷ Es} (nn ∷ nv) (bn , bv) up) , belowA-up {c = c} no bo up
-        ; v-kr   = subst (λ q → KR q kk _ (VState.stack σ)) (sym hq) kr
-        ; v-run  = proj₁ (proj₂ (proj₂ (proj₂ Rn)))
-        ; v-next = trans (cong AllocState.next-heap-ref (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ Rn)))))) nx }
+        ; v-kr   = subst (λ q → KR (θ , q) kk _ (VState.stack σ)) (sym hq) kr
+        ; v-run  = proj₁ (proj₂ (proj₂ (proj₂ Rn))) }

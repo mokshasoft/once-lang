@@ -182,13 +182,11 @@ module N {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) w
 
 module V {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS)
          (ldConst : ∀ {b} → Lit b → AbstractInstr) where
-  open VRelW {FS} U wordOf using (VV; vpair; vct; vv-len)
+  open VRelW {FS} U wordOf using (VV; Rd; vpair; vct; vv-len)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; gets; W)
   open N {FS} ldConst
 
-  Rd : Set
-  Rd = HeapLocation → Maybe W
-
+  -- (D672: a placement and a heap: `VWords.VRelW.Rd`)
   ValN : Rd → Env → ∀ {A} → List ℕ → MV A → Set
   ValN rd e ns v = Σ (List W) λ ws → gets e ns ≡ just ws × VV rd v ws
 

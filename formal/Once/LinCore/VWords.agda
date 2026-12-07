@@ -23,7 +23,7 @@ open import Data.Nat using (ℕ; zero; suc; _+_; _⊔_)
 open import Data.List using (List; []; _∷_; _++_; length)
 open import Data.List.Properties using (length-++)
 open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (Σ; _×_; _,_)
+open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
@@ -61,36 +61,45 @@ ordW (x ∷ xs) = lastW x xs ∷ initW x xs
 module VRelW {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) where
   open Rel {FS} U wordOf using (W; cellLoc; cellPtr; At; CodeOf; CodeOfC; CodeOfF; Word1)
 
+  -- ★ D672: what the words are read against: a PLACEMENT (each node's cell's block: the image's ids
+  -- count every μ node, nil too (D422), the machine's blocks only the cells it allocates) and the heap
+  Rd : Set
+  Rd = (Id → ℕ) × (HeapLocation → Maybe W)
+
+  -- a node's cell, as an id whose serial is its block
+  place : (Id → ℕ) → Id → Id
+  place θ i = 0 , θ i
+
   -- ★ a value's words at VLower's layout, its cells in the heap
-  data VV (rd : HeapLocation → Maybe W) : ∀ {A} → MV A → List W → Set where
-    vone  : VV rd mone []
-    vpair : ∀ {A B} {a : MV A} {b : MV B} {wa wb} → VV rd a wa → VV rd b wb → VV rd (mpair a b) (wa ++ wb)
-    vinl  : ∀ {A B} {a : MV A} {wa pad} → VV rd a wa → length (wa ++ pad) ≡ wsz A ⊔ wsz B
-          → VV rd (minl {B = B} a) (SV-Tag 0 ∷ wa ++ pad)
-    vinr  : ∀ {A B} {b : MV B} {wb pad} → VV rd b wb → length (wb ++ pad) ≡ wsz A ⊔ wsz B
-          → VV rd (minr {A = A} b) (SV-Tag 1 ∷ wb ++ pad)
-    vbase : ∀ {b} {x : ⟦ b ⟧b} → VV rd (mbase x) (wordOf x ∷ [])
+  data VV (R : Rd) : ∀ {A} → MV A → List W → Set where
+    vone  : VV R mone []
+    vpair : ∀ {A B} {a : MV A} {b : MV B} {wa wb} → VV R a wa → VV R b wb → VV R (mpair a b) (wa ++ wb)
+    vinl  : ∀ {A B} {a : MV A} {wa pad} → VV R a wa → length (wa ++ pad) ≡ wsz A ⊔ wsz B
+          → VV R (minl {B = B} a) (SV-Tag 0 ∷ wa ++ pad)
+    vinr  : ∀ {A B} {b : MV B} {wb pad} → VV R b wb → length (wb ++ pad) ≡ wsz A ⊔ wsz B
+          → VV R (minr {A = A} b) (SV-Tag 1 ∷ wb ++ pad)
+    vbase : ∀ {b} {x : ⟦ b ⟧b} → VV R (mbase x) (wordOf x ∷ [])
     -- a tagged cell (`lay-cell`)
-    vmuC  : ∀ {F i} {v : MV (LF∙ F (μt F))} {wv} → muLay F ≡ lay-cell → VV rd v wv → At rd i 0 wv
-          → VV rd (mmu i v) (cellPtr i ∷ [])
+    vmuC  : ∀ {F i} {v : MV (LF∙ F (μt F))} {wv} → muLay F ≡ lay-cell → VV R v wv → At (proj₂ R) (place (proj₁ R) i) 0 wv
+          → VV R (mmu i v) (cellPtr (place (proj₁ R) i) ∷ [])
     -- ★ the null node (`lay-null`): the tag 0, no cell
-    vnil  : ∀ {G i} → VV rd (mmu {F = Kone ⊕f G} i (minl mone)) (SV-Tag 0 ∷ [])
+    vnil  : ∀ {G i} → VV R (mmu {F = Kone ⊕f G} i (minl mone)) (SV-Tag 0 ∷ [])
     -- ★ a cons node (`lay-null`): a cell of the payload's words, its last first
-    vcons : ∀ {G i} {p : MV (LF∙ G (μt (Kone ⊕f G)))} {wp} → VV rd p wp → At rd i 0 (ordW wp)
-          → VV rd (mmu {F = Kone ⊕f G} i (minr p)) (cellPtr i ∷ [])
-    vct   : ∀ {l X} {x : MV X} {w} → VV rd x w → VV rd (mct {l = l} x) w
+    vcons : ∀ {G i} {p : MV (LF∙ G (μt (Kone ⊕f G)))} {wp} → VV R p wp → At (proj₂ R) (place (proj₁ R) i) 0 (ordW wp)
+          → VV R (mmu {F = Kone ⊕f G} i (minr p)) (cellPtr (place (proj₁ R) i) ∷ [])
+    vct   : ∀ {l X} {x : MV X} {w} → VV R x w → VV R (mct {l = l} x) w
     vfn   : ∀ {k g X A B i} {lam : Lam k g X A B} {x : MV X} {wx wb wc wf wo}
-          → Word1 lam wb → CodeOfC X wc → CodeOfF X wf → CodeOf (okey lam) wo → VV rd x wx
-          → At rd i 0 (cellPtr i ∷ wb ∷ wc ∷ wf ∷ wo ∷ wx)
-          → VV rd (mfn i lam x) (cellPtr i ∷ [])
+          → Word1 lam wb → CodeOfC X wc → CodeOfF X wf → CodeOf (okey lam) wo → VV R x wx
+          → At (proj₂ R) (place (proj₁ R) i) 0 (cellPtr (place (proj₁ R) i) ∷ wb ∷ wc ∷ wf ∷ wo ∷ wx)
+          → VV R (mfn i lam x) (cellPtr (place (proj₁ R) i) ∷ [])
     vnu   : ∀ {F S i} {p : MV (Coalg F S ⊗t S)} {wp wo wc wf wo′}
           → CodeOf (_ , kobs ε F S) wo → CodeOfC (cty (F , S)) wc → CodeOfF (cty (F , S)) wf
-          → CodeOf (_ , kobs ε F S) wo′ → VV rd p wp
-          → At rd i 0 (cellPtr i ∷ wo ∷ wc ∷ wf ∷ wo′ ∷ wp)
-          → VV rd (mnu i p) (cellPtr i ∷ [])
+          → CodeOf (_ , kobs ε F S) wo′ → VV R p wp
+          → At (proj₂ R) (place (proj₁ R) i) 0 (cellPtr (place (proj₁ R) i) ∷ wo ∷ wc ∷ wf ∷ wo′ ∷ wp)
+          → VV R (mnu i p) (cellPtr (place (proj₁ R) i) ∷ [])
 
   -- a value's words are its type's
-  vv-len : ∀ {rd A} {v : MV A} {ws} → VV rd v ws → length ws ≡ wsz A
+  vv-len : ∀ {R A} {v : MV A} {ws} → VV R v ws → length ws ≡ wsz A
   vv-len vone            = refl
   vv-len (vpair {wa = wa} {wb} p q) = trans (length-++ wa) (cong₂ _+_ (vv-len p) (vv-len q))
   vv-len (vinl p e)      = cong suc e

@@ -79,13 +79,13 @@ module SS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   step-shuffle : ∀ {sh sh′ U′} {i : Insᴵ sh sh′} {k : Codeᴵ sh′ U′} {r : Ret U′ T₀} {m m′ n t σ}
                → (s : Shuffle i m m′ t) → (pl : Once.LinCore.VShuffle.Plumb fmt ans bw i)
                → VRelated (i ⨾ k) r m n σ → VRelated k r m′ n σ
-  step-shuffle s pl record { v-pt = vp-low {F} ρ L ; v-here = (hc , hb , hf , hn , hbl) ; v-kr = kr ; v-run = ru ; v-next = nx } =
+  step-shuffle s pl record { v-θ = θ ; v-pt = vp-low {F} ρ L ; v-here = (hc , hb , hf , hn , hbl) ; v-kr = kr ; v-run = ru } =
     let sg = shuffle-straight {F = F} s pl
         Nx = nextAt F L sg
         open Once.LinCore.VShuffle.S fmt ans bw U ncty F wordOf ldConst
     in record
-      { v-pt   = vp-low ρ (Next.L′ Nx)
+      { v-θ    = θ
+      ; v-pt   = vp-low ρ (Next.L′ Nx)
       ; v-here = trans hc (trans (Next.at Nx) (Relation.Binary.PropositionalEquality.cong (λ is → seqI is (codeOf F (Next.L′ Nx))) (shuffle-ins s L sg pl))) , hb , hf , shuffle-names s L sg pl hn , shuffle-below s L sg pl hbl
       ; v-kr   = Relation.Binary.PropositionalEquality.subst (λ κ → KR _ κ _ _) (Relation.Binary.PropositionalEquality.sym (Next.kk Nx)) kr
-      ; v-run  = ru
-      ; v-next = nx }
+      ; v-run  = ru }

@@ -52,7 +52,7 @@ open import Once.LinCore.Code fmt bw using (Sh; _∣_; Stk; []ˢ; _∷ˢ_; Slots
 open import Once.LinCore.Image fmt bw
 open import Once.LinCore.ImageRun fmt ans bw using (Ret; []ʳ; frm; _∷ⁱ_)
 open import Once.LinCore.Keys fmt bw
-open import Once.LinCore.Values fmt bw using (MV; mpair; wsz)
+open import Once.LinCore.Values fmt bw using (MV; mpair; wsz; Id)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VWords fmt ans bw using (module VRelW)
 open import Once.LinCore.VCode fmt using (VFun; module VFun; VCode; leave; ret; module Machine; module Step)
@@ -73,12 +73,10 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open G U ncty using (KG)
   open At U ncty using (VLow; vlow; module VLow; codeOf)
   open Rel {FS} U wordOf using (W)
-  open VRelW {FS} U wordOf using (VV)
+  open VRelW {FS} U wordOf using (VV; Rd)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; module VState; Susp; susp)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; gets; Mem; module Mem)
 
-  Rd : Set
-  Rd = HeapLocation → Maybe W
 
   ----------------------------------------------------------------------
   -- 1. ★ NAMES: each entry's and operand's names hold its value's words
@@ -177,19 +175,23 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   -- 5. ★★ THE RELATION
   ----------------------------------------------------------------------
 
-  rdOf : VState → Rd
-  rdOf σ = LocState.heapMem (Mem.loc (VState.vmem σ))
+  -- the machine's heap; with a placement, what values are read against (D672)
+  heapOf : VState → HeapLocation → Maybe W
+  heapOf σ = LocState.heapMem (Mem.loc (VState.vmem σ))
+
+  rdOf : (Id → ℕ) → VState → Rd
+  rdOf θ σ = θ , heapOf σ
 
   -- the machine at a point: its code, its function's blocks and frame, the point's names holding the configuration
-  HereV : ∀ {sh U′} {c : Codeᴵ sh U′} → VPnt c → Cfg sh → VState → Set
-  HereV {sh} (vp-low {F} ρ L) m σ =
+  HereV : ∀ {sh U′} {c : Codeᴵ sh U′} → (Id → ℕ) → VPnt c → Cfg sh → VState → Set
+  HereV {sh} θ (vp-low {F} ρ L) m σ =
     (VState.code σ ≡ codeOf _ L) × (VState.blocks σ ≡ St.blks F) × (VState.frame σ ≡ fr (rootFun ρ))
-    × CfgN (rdOf σ) (VState.env σ) (VLow.nm L) m × BelowN (St.fresh (VLow.σ L)) (VLow.nm L)
-  HereV (vp-disp {F} {A = A} {B} ρ L nT) m σ =
+    × CfgN (rdOf θ σ) (VState.env σ) (VLow.nm L) m × BelowN (St.fresh (VLow.σ L)) (VLow.nm L)
+  HereV θ (vp-disp {F} {A = A} {B} ρ L nT) m σ =
     (VState.code σ ≡ proj₁ (dispK {A = A} {B = B} (length (St.blks (VLow.σ L))) (suc (length (St.blks (VLow.σ L)))) nT st₀))
     × (VState.blocks σ ≡ St.blks F) × (VState.frame σ ≡ fr (rootFun ρ))
-    × CfgN (rdOf σ) (VState.env σ) nT m
-  HereV vp-halt m σ = Data.Empty.⊥
+    × CfgN (rdOf θ σ) (VState.env σ) nT m
+  HereV θ vp-halt m σ = Data.Empty.⊥
 
   -- the continuation a point's code ends in
   ptK : ∀ {sh U′} {c : Codeᴵ sh U′} → VPnt c → Kont U′
@@ -199,8 +201,9 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   record VRelated {sh U′} (c : Codeᴵ sh U′) (r : Ret U′ T₀) (m : Cfg sh) (n : ℕ) (σ : VState) : Set where
     field
+      -- (D672: each node's cell's block; the machine's allocation counter is its own, below every cell to come)
+      v-θ    : Id → ℕ
       v-pt   : VPnt c
-      v-here : HereV v-pt m σ
-      v-kr   : KR (rdOf σ) (ptK v-pt) r (VState.stack σ)
+      v-here : HereV v-θ v-pt m σ
+      v-kr   : KR (rdOf v-θ σ) (ptK v-pt) r (VState.stack σ)
       v-run  : LocState.halted (Mem.loc (VState.vmem σ)) ≡ Data.Bool.false
-      v-next : AllocState.next-heap-ref (Mem.alloc (VState.vmem σ)) ≡ n

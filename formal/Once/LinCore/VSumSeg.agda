@@ -14,6 +14,7 @@
 open import Data.Nat using (ℕ)
 import Data.Nat
 open import Data.List using (List; []; _∷_)
+import Data.List
 open import Data.Maybe using (Maybe; just)
 open import Data.Product using (Σ; _×_; _,_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst)
@@ -58,12 +59,13 @@ module S {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
   heads (mmu i (minl mone))                = []
   heads (mmu i (minr (mpair (mbase h) t))) = wordOf h ∷ heads t
 
-  -- ★ a list's words: one word, heading the segment of its heads through its cons cells
-  vv-lseg : ∀ {rd b} {v : MV (IL b)} {ws} → VV rd v ws → Σ W λ x → ws ≡ x ∷ [] × LSeg rd x (heads v) (ids v)
+  -- ★ a list's words: one word, heading the segment of its heads through its cons cells (placed: D672)
+  vv-lseg : ∀ {θ rd b} {v : MV (IL b)} {ws} → VV (θ , rd) v ws
+          → Σ W λ x → ws ≡ x ∷ [] × LSeg rd x (heads v) (Data.List.map (place θ) (ids v))
   vv-lseg (vmuC () _ _)
   vv-lseg vnil = _ , refl , refl
-  vv-lseg {rd} (vcons {i = i} (vpair (vbase {x = h}) pt) at) = go (vv-lseg pt) at
+  vv-lseg {θ} {rd} (vcons {i = i} (vpair (vbase {x = h}) pt) at) = go (vv-lseg pt) at
     where
-      go : ∀ {wt} → Σ W (λ x → wt ≡ x ∷ [] × LSeg rd x (heads _) (ids _)) → At rd i 0 (ordW (wordOf h ∷ wt))
-         → Σ W λ x → cellPtr i ∷ [] ≡ x ∷ [] × LSeg rd x (wordOf h ∷ heads _) (i ∷ ids _)
-      go (x′ , refl , ls) (rl , rh , _) = cellPtr i , refl , refl , rh , x′ , rl , ls
+      go : ∀ {wt} → Σ W (λ x → wt ≡ x ∷ [] × LSeg rd x (heads _) (Data.List.map (place θ) (ids _))) → At rd (place θ i) 0 (ordW (wordOf h ∷ wt))
+         → Σ W λ x → cellPtr (place θ i) ∷ [] ≡ x ∷ [] × LSeg rd x (wordOf h ∷ heads _) (place θ i ∷ Data.List.map (place θ) (ids _))
+      go (x′ , refl , ls) (rl , rh , _) = cellPtr (place θ i) , refl , refl , rh , x′ , rl , ls

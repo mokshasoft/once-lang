@@ -61,15 +61,15 @@ module SP {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                 → Run ds′ g mone v n (gives w n′) t → (rl : VRelated (prim ds′ g ⨾ k) r (es ∥ v ∷ˢ os) n σ)
                 → ptRen (VRelated.v-pt rl) ≡ ren rn → VRelated k r (es ∥ w ∷ˢ os) n′ σ
   step-prim-ren {ds′ = ds′} {g = g} {k = k} {rn = rn} R
-    record { v-pt = vp-low {F} ρ (vlow (ev ∥ₙ (a ∷ o)) (ei , ec) kk kg σL fi)
-           ; v-here = (hc , hb , hf , (pe , pa , po) , (be , ba , bo)) ; v-kr = kr ; v-run = ru ; v-next = nx } eq =
+    record { v-θ = θ ; v-pt = vp-low {F} ρ (vlow (ev ∥ₙ (a ∷ o)) (ei , ec) kk kg σL fi)
+           ; v-here = (hc , hb , hf , (pe , pa , po) , (be , ba , bo)) ; v-kr = kr ; v-run = ru } eq =
     let KK  = λ (r′ : Nm) (σ′ : St) → lowC (ev ∥ₙ (r′ ∷ o)) k ec kk σ′
         rv  = ren-vals R ei a eq pa ba
         fi′ = subst (λ x → Fin σL (proj₂ (primK ds′ g ei a KK σL x)) F) eq fi
     in record
-      { v-pt   = vp-low ρ (vlow (ev ∥ₙ (rn ∷ o)) ec kk kg σL fi′)
+      { v-θ    = θ
+      ; v-pt   = vp-low ρ (vlow (ev ∥ₙ (rn ∷ o)) ec kk kg σL fi′)
       ; v-here = trans hc (cong (λ x → proj₁ (primK ds′ g ei a KK σL x)) eq) , hb , hf
                  , (pe , proj₁ rv , po) , (be , proj₁ (proj₂ rv) , bo)
       ; v-kr   = kr
-      ; v-run  = ru
-      ; v-next = trans nx (sym (proj₂ (proj₂ rv))) }
+      ; v-run  = ru }

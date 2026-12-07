@@ -64,7 +64,7 @@ module S (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
          (ldConst : ∀ {b} → Lit b → AbstractInstr) where
   open Lowering U ncty
   open At U ncty F
-  open VRelW {FS} U wordOf using (VV; vpair; vct; vone)
+  open VRelW {FS} U wordOf using (VV; Rd; vpair; vct; vone)
   open Once.LinCore.VNames.V fmt ans bw {FS} U wordOf ldConst
   open Once.LinCore.VNames.N fmt ans bw {FS} ldConst using (Below)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env)
