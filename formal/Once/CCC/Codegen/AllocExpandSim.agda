@@ -966,15 +966,15 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
       vF m = rSigopVal si (effect si) (fits-in-reg? B) (decodeM b m)
       t≢f : true ≡ false → Data.Empty.⊥
       t≢f ()
-      -- (D641: the destination is a register the target has)
+      -- (D641: the destination is a register the target has; D643: the body is inline)
       gate-d : ∀ x y → LocState.faulted (floc (FlatMachine.straight-at {FS} (x Data.Bool.∧ y) i fs)) ≡ false → y ≡ true
       gate-d x     true  _ = refl
       gate-d true  false e = Data.Empty.⊥-elim (t≢f e)
       gate-d false false e = Data.Empty.⊥-elim (t≢f e)
-      dIn : regIn FS d ≡ true
-      dIn = gate-d (present (opndWords (floc fs) as)) (regIn FS d) nf
+      dIn : (regIn FS d Data.Bool.∧ FrameSemantics.fs-rsig FS si) ≡ true
+      dIn = gate-d (present (opndWords (floc fs) as)) (regIn FS d Data.Bool.∧ FrameSemantics.fs-rsig FS si) nf
       go : ∀ m → opndWords (floc fs) as ≡ m → Rel C P Sz (flat-step-straight i fs) (flat-step-straight i gs)
-      go nothing  e = Data.Empty.⊥-elim (t≢f (subst (λ z → LocState.faulted (floc (FlatMachine.straight-at {FS} (present z Data.Bool.∧ regIn FS d) i fs)) ≡ false) e nf))
+      go nothing  e = Data.Empty.⊥-elim (t≢f (subst (λ z → LocState.faulted (floc (FlatMachine.straight-at {FS} (present z Data.Bool.∧ (regIn FS d Data.Bool.∧ FrameSemantics.fs-rsig FS si)) i fs)) ≡ false) e nf))
       go (just ws) e =
         Relation.Binary.PropositionalEquality.subst₂ (Rel C P Sz) (sym (straight-pass i fs (cong₂ Data.Bool._∧_ (cong present e) dIn))) (sym (straight-pass i gs (cong₂ Data.Bool._∧_ (cong present eG) dIn)))
           (core-straight R _ _ LR (λ q _ → refl) (next-pc R i f refl))

@@ -50,6 +50,8 @@ open import Once.Memory.MemoryLayoutSemantics using (Addr)
 open import Once.Spec.Float.Dyadic using (FloatFormat)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.IR.Semantics.Trace using (Interp; pureHalf)
+open import Once.SigOp.Info using (SigOpInfo)
+open import Data.Bool using (Bool)
 
 ------------------------------------------------------------------------
 -- FrameSemantics Interface (Adjacency-Based)
@@ -133,6 +135,11 @@ record FrameSemantics : Set₁ where
     -- the flat machine's `Gp i` for `i < fs-gp` is realised (the arch's
     -- `RegRoles.gp-k`), and an image names no other `Gp`.
     fs-gp : ℕ
+
+    -- | D643: the register SigOps the target computes inline (its chain lowering,
+    -- `RegOps.inline`); a register SigOp of any other body faults, where the arch
+    -- would emit its trap.
+    fs-rsig : ∀ {A B} → SigOpInfo A B → Bool
 
     -- | Slots are LINEAR from the frame base — the target's `[sp + k·word]`.
     -- This is what lets a stack POINTER (`AtStack f k`) be given an address.

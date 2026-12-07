@@ -28105,3 +28105,24 @@ generically; the register branch's field takes both machines' answer.**
 - x86-64/x86-32: `test r,r; je/jne` (`StepLemmas.step-test-rr`). riscv64: one `beq/bne r, zero`
   (`step-bne-taken/-not`). The x86 proofs are two copies of one shape, as the tag branch's are. A
   generic "only the pc moved" correspondence lemma would remove the record rebuilds (cleanup, not done).
+
+**D643 (2026-12-07, unattended under keep-going, for review): a register SigOp faults unless the target
+computes it inline. Its answer, when the target does, is the chain on the operand words, proved
+generically.**
+- The problem: `r-sigop`'s flat semantics gives every SigOp's answer, but the arch emits one only
+  for a body that is a chain (`TwoAddr.inline?`, `ThreeAddr`). For any other body it emits its trap
+  (`trapI`, a stand-in that no emitter reaches: `VEmit` picks `r-sigop` only for an inline body). The
+  arch's block step therefore had nothing to prove for the trap.
+- The choice: `FrameSemantics.fs-rsig` is the target's `RegOps.inline`, which each FrameInstantiation
+  supplies. `Flat.free-ok` of an `r-sigop` requires it, so a run that does not fault has an inline
+  body. This follows the precedent of `fs-gp` (D530): a target fact the gate checks, rather than an
+  arch case to prove. The alternative, a premise on the program that every r-sigop is inline,
+  would put that fact on every caller. The gate keeps it local, and the abstract run, which never
+  meets a non-inline r-sigop, is unchanged. Emitted unchanged (26 .s identical).
+- `Arith.Machine.ChainSem`: `chainW` (the chain on words, `⊕`/`⊖` at the target's width) and
+  `chain-sound` (a body's chain computes `block-semM` on an argument whose `Int` leaf `p` is word
+  `flat-off p`).
+- `CCC.Machine.RSigopChain`: `decode-shape` (decoding a shape's words gives leaf `p` at
+  `flat-off p`) and ★ `rsig-chain`: on operand words that decode, the answer is
+  `SV-Lit fits-int (chainW lv c)`. What remains per arch is that its lowering leaves `chainW` in
+  `d`.

@@ -602,8 +602,9 @@ module FlatMachine {FS : FrameSemantics} where
   free-ok (instr-free-chain n) loc al =
     block-base? n (readReg (regs loc) Output) al ∧ block-base? n (readReg (regs loc) Input1) al
   -- (D639: a register SigOp's operand words are there: a word in memory it reads as the load it fuses
-  -- would, which faults on an absent word)
-  free-ok (instr-reg-op (r-sigop si as d)) loc al = present (opndWords loc as) ∧ regIn FS d
+  -- would, which faults on an absent word. D643: and the target computes its body inline; any other
+  -- body faults, where the arch would emit its trap)
+  free-ok (instr-reg-op (r-sigop si as d)) loc al = present (opndWords loc as) ∧ regIn FS d ∧ FrameSemantics.fs-rsig FS si
   {-# CATCHALL #-}
   free-ok _ _ _ = true
 

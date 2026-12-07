@@ -34,6 +34,8 @@ open import Relation.Binary.Definitions using (tri<; tri≈; tri>)
 
 -- Import the architecture-independent interface
 open import Once.CCC.FrameSemantics using (FrameSemantics)
+import Once.CCC.Machine.SMCore
+import Once.CCC.Target.X86-32.RegSigop
 open import Once.IR.Semantics.Trace using (Interp)
 open import Once.Spec.Float.Dyadic using (binary32)
 open import Once.Memory.MemoryLayoutSemantics using (Addr)
@@ -265,6 +267,7 @@ x86-32-frame-semantics ι = record
   ; shift-frame = x86-32-shift-frame
   ; frame-word = word-size
   ; fs-gp = 2
+  ; fs-rsig = λ si → Once.CCC.Machine.SMCore.RegOps.inline Once.CCC.Target.X86-32.RegSigop.reg-ops si
   -- plan 0.74 J6: the word is at least one byte, so the target's Int width
   -- is at least one bit — which is what the literal exactness theorem needs.
   ; frame-word-pos = s≤s z≤n
