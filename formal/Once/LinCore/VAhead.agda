@@ -42,7 +42,7 @@ open import Once.LinCore.ImageRun fmt ans bw using (Ret; StepI; Shuffle; halted-
   i-fopen; i-fopenν;
   sh-unpair; sh-pair; sh-swap; sh-unit; sh-untag; sh-untag₁; sh-tag₁; sh-elend; sh-eunlend; sh-elift; sh-efst; sh-esnd;
   sh-epair; sh-eout; sh-eoutq; sh-eapp; sh-epop; sh-eword; sh-openω; sh-copen; sh-copenν)
-open import Once.LinCore.ImageSim fmt ans bw using (StepsI; done; _⟫_; isLoop)
+open import Once.LinCore.ImageSim fmt ans bw using (StepsI; done; _⟫_; isLoop; loops)
 open import Once.LinCore.Keys fmt bw using (Univ; module In)
 open import Once.LinCore.PrimDet fmt ans bw using (PrimG; pg-ρ; pg-ρ⁻; pg-λ; pg-λ⁻; pg-α; pg-α⁻; pg-swap; pg-inl; pg-inr;
   pg-dist; pg-In; pg-Outμ; pg-drop; pg-clo; pg-const; pg-op; pg-lam; pg-lamω; pg-lamωᶜ; pg-unf)
@@ -179,6 +179,11 @@ module _ (U : Univ) where
          → conf c′ r′ m′ n′ ≡ conf c₁ r₁ m₁ n₁ → StepsI c₁ r₁ m₁ n₁ t₂ c* r* m* n* → StepsI c′ r′ m′ n′ t₂ c* r* m* n*
     land refl rest = rest
 
+    land-loops : ∀ {T sh₁ U₁ sh′ U″ sh* U*} {c₁ : Codeᴵ sh₁ U₁} {r₁ : Ret U₁ T} {m₁ n₁} {c′ : Codeᴵ sh′ U″} {r′ m′ n′}
+                   {t₂} {c* : Codeᴵ sh* U*} {r* m* n*}
+               → (eq : conf c′ r′ m′ n′ ≡ conf c₁ r₁ m₁ n₁) (rest : StepsI c₁ r₁ m₁ n₁ t₂ c* r* m* n*) → loops (land eq rest) ≡ loops rest
+    land-loops refl rest = refl
+
     land-nh : ∀ {T sh₁ U₁ sh′ U″} {c₁ : Codeᴵ sh₁ U₁} {r₁ : Ret U₁ T} {m₁ n₁} {c′ : Codeᴵ sh′ U″} {r′ m′ n′}
             → conf c′ r′ m′ n′ ≡ conf c₁ r₁ m₁ n₁ → (c₁ ≡ halted → ⊥) → c′ ≡ halted → ⊥
     land-nh refl nh = nh
@@ -187,14 +192,14 @@ module _ (U : Univ) where
   -- showing nothing
   ahead-step : ∀ {T sh U′ sh₁ U₁ sh′ U″ sh* U*} {c : Codeᴵ sh U′} {r : Ret U′ T} {m n t₀ t₂}
                  {c₁ : Codeᴵ sh₁ U₁} {r₁ m₁ n₁} {c* : Codeᴵ sh* U*} {r* m* n*} {t} {c′ : Codeᴵ sh′ U″} {r′ m′ n′}
-             → CIn c → (st₀ : StepI c r m n t₀ c₁ r₁ m₁ n₁) → StepsI c₁ r₁ m₁ n₁ t₂ c* r* m* n*
+             → CIn c → (st₀ : StepI c r m n t₀ c₁ r₁ m₁ n₁) → (rest : StepsI c₁ r₁ m₁ n₁ t₂ c* r* m* n*)
              → ios (t₀ ++ t₂) ≡ [] → (c* ≡ halted → ⊥)
              → (st : StepI c r m n t c′ r′ m′ n′)
-             → StepsI c′ r′ m′ n′ t₂ c* r* m* n* × ios t₂ ≡ [] × ios t ≡ []
+             → Σ (StepsI c′ r′ m′ n′ t₂ c* r* m* n*) λ rest′ → loops rest′ ≡ loops rest × ios t₂ ≡ [] × ios t ≡ []
   ahead-step {t₀ = t₀} {t₂ = t₂} C st₀ rest e nh st =
     let (e₀ , e₂) = nio-split t₀ t₂ e
         nh₁ = path-nh rest nh
         ok  = ok-of C st₀ e₀ nh₁
         eq  = step-det ok st st₀
-    in land eq rest , e₂ , step-ios ok st (land-nh eq nh₁)
+    in land eq rest , land-loops eq rest , e₂ , step-ios ok st (land-nh eq nh₁)
 

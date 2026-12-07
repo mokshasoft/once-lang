@@ -55,7 +55,7 @@ open import Once.LinCore.NbEPLinCore fmt ans using (opF)
 open import Once.LinCore.Events fmt ans bw using (er; OpPath; Run; gives; ios; ios-weave; halted)
 open import Once.LinCore.Values fmt bw using (MV; mvF; mone; Trace; alloc; free; peek; tmp; io; stp)
 open import Once.LinCore.Code fmt bw using (Sh; Cfg; _∣_; start)
-open import Once.LinCore.Image fmt bw using (Codeᴵ; halted; end; _⨾_; prim)
+open import Once.LinCore.Image fmt bw using (Codeᴵ; halted; end; _⨾_; prim; case; ecase)
 open import Once.LinCore.ImageRun fmt ans bw using (halted-stuck; Ret; []ʳ; StepI)
 open import Once.LinCore.ImageSim fmt ans bw using (StepsI; done; _⟫_; loops; isLoop)
 open import Once.LinCore.HeldI fmt ans bw using (InvI; inv-stepI; start-invI)
@@ -85,7 +85,7 @@ module VR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                 → Agree.OpHalt {FS} (Program.U ds f) wordOf s x (evsOf tp) fs) where
   open BudgetSound.W ι using (Wι; answered; wtr-split; wtr-weave; op-ret-run; WTrIo; to-io)
   open Agree {FS} (Program.U ds f) wordOf using (PrimOk; Agrees; OpVal; OpHalt; StepCase; sc-prim; sc-opend; sc-quiet; step-case)
-  open In (Program.U ds f) using (PrimIn; CIn)
+  open In (Program.U ds f) using (PrimIn; CIn; IIn)
   open Keep (Program.U ds f) using (RIn; MIn; module Steps)
   open Steps (Program.blocks-in ds f) (Program.ncty ds f) using (keep)
 
@@ -110,10 +110,21 @@ module VR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                         (readReg (LocState.regs (Mem.loc (VState.vmem σ))) Output) nothing
 
   -- a prim of the image is the program's (an op's block, declared: `o-opend`'s premise)
+  -- (D684: through the keys invariant's instruction fact, `IIn (prim ds′ g) = PrimIn ds′ g`, so the keys
+  -- invariant gives it: `primAt`)
   PrimAt : ∀ {sh U′} → Codeᴵ sh U′ → Set
-  PrimAt (prim ds′ g ⨾ k) = PrimIn ds′ g
-  {-# CATCHALL #-}
-  PrimAt _ = ⊤
+  PrimAt (i ⨾ k)     = IIn i
+  PrimAt end         = ⊤
+  PrimAt (case _ _)  = ⊤
+  PrimAt (ecase _ _) = ⊤
+  PrimAt halted      = ⊤
+
+  primAt : ∀ {sh U′} (c : Codeᴵ sh U′) → CIn c → PrimAt c
+  primAt (i ⨾ k) (ii , _) = ii
+  primAt end _            = tt
+  primAt (case _ _) _     = tt
+  primAt (ecase _ _) _    = tt
+  primAt halted _         = tt
 
   -- main's shape
   T₀ : Sh
@@ -137,7 +148,6 @@ module VR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       R         : ∀ {sh U′} → Codeᴵ sh U′ → Ret U′ T₀ → Cfg sh → ℕ → VState → ℕ → Set
       start-rel : R (mainᴵ ds f) []ʳ start 1 v₀ 0
       start-log : LocState.ev-log (lo v₀) ≡ []
-      prim-at   : ∀ {sh U′} {c : Codeᴵ sh U′} {r m n σ k} → R c r m n σ k → PrimAt c
       -- ★ one image step, from a related state in the machine's world
       step : ∀ {sh U′ sh′ U″} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m n t} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀} {m′ n′ h σ k}
            → (st : StepI c r m n t c′ r′ m′ n′) → InvI m r n h → KIn c r m → R c r m n σ k → Agrees st (flatOf σ)
@@ -333,7 +343,7 @@ module VR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     wholeC {σ = σ} {k = k} done inv K ag G _ = (0 , k , inj₁ G , sym (++-identityʳ (LocState.ev-log (lo σ)))) , ≤-refl
     wholeC {c′ = c″} {r′ = r″} {m′ = m″} {n′ = n″} {σ = σ} {k = k}
            (_⟫_ {c′ = c₁} {r′ = r₁} {m′ = m₁} {n′ = n₁} {t₁ = t₁} {t₂ = t₂} st rest) inv (C , Rk , M) (a₁ , ag) G lL =
-      go (step st inv (C , Rk , M) G (a₁ (flatOf σ) (prim-at G) lL))
+      go (step st inv (C , Rk , M) G (a₁ (flatOf σ) (primAt _ C) lL))
       where
         go : (Σ ℕ λ N → Σ ℕ λ k₁ → (R c₁ r₁ m₁ n₁ (stepsS P N σ) k₁ ⊎ VHalt P c₁ σ N)
                 × LocState.ev-log (lo (stepsS P N σ)) ≡ LocState.ev-log (lo σ) ++ evsOf t₁

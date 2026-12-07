@@ -28819,3 +28819,28 @@ own SigOps.**
 - Recognition is structural on the arith compiler's block. A Float block (`NFloat`) is refused,
   since IEEE `+` is not associative and the forward loop reassociates. Other associative-commutative Int
   blocks (`amul`, and/or/xor, min/max) would extend the recogniser, with their laws proved once.
+
+**D684 (2026-12-07, unattended under keep-going): the machine ahead, as a simulation (`LinCore/VRunAhead`); `PrimAt` from the keys invariant.**
+- `VRunAhead.Ahead R₀`:
+  - `AheadR`: the image on a predicted io-free path to a configuration `R₀` relates; the credit is
+    the path's `loops` plus the base's.
+  - `BaseSim`: `R₀`'s own obligations. Its step may land ahead, e.g. a call whose block the machine
+    runs whole.
+  - `aheadSim : BaseSim → VStepSim`. On an empty path the base steps; otherwise `ahead-step` at N = 0,
+    log unchanged, the entry paid from the credit. `end-out` and `no-halted` come through the path.
+- `VAhead.ahead-step` also returns `loops rest′ ≡ loops rest` (the transported rest).
+- `VRun.PrimAt` is now defined through `In.IIn`: at a prim it is still `PrimIn`, definitionally. So the
+  keys invariant gives it (`primAt`), and `VStepSim.prim-at` is dropped.
+- The section lives in its own module: inside VRun it took VRun to 62 s, over the 60 s cap. VRun is
+  now 53 s and VRunAhead 42 s.
+
+**D685 (2026-12-07, for review): the forward fold needs a monoid, not commutativity (user question).**
+- `foldr ⊕ c (x₁ … xₙ) = (((e ⊕ x₁) ⊕ x₂) … ⊕ xₙ) ⊕ c` holds for any associative `⊕` with unit `e`.
+- The accumulator-first algebra (`rest ⊕ x`) is the same fold over the opposite monoid
+  (`acc := x ⊕ acc`).
+- So the sum arm generalises to any Int block that is a monoid on wrapping words: add, mul,
+  and/or/xor, min/max.
+- Float `+`/`*` stay excluded because they are not associative.
+- Plan: restate `VSumArith.reassoc` over stdlib `Algebra.Bundles.Monoid` when wiring the VCode answer to
+  `SumFoldVal.fold-val`. The recogniser stays add-only until the arm's codegen takes the op (an
+  arch-supplied instruction) as a parameter.
