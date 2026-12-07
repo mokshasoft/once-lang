@@ -28982,3 +28982,12 @@ own SigOps.**
   `sumFoldFun j (wsz E) (cellW …) r`. This uses D695's `sumFoldOr`.
 - Left for the full program: the main function's name `nameOf (length (allK U))` differs from every
   block's. Adding it is one `if-false` step when the program is `mainV ∷ vprog`.
+
+**D697 (2026-12-07, unattended under keep-going): the call's answer word, exactly (`VSumAns.Ans.answer-exact`).**
+- Words are `SV-Lit` bit patterns, so "equal modulo `2 ^ bits`" is not enough.
+- `nilW-normed`: the arm's answer number is a normalised word, since every step is a wrapping add and
+  the start is `fromℤ 0`.
+- With `answer-rfold` and `SumFoldVal.fold-ans` (`norm (rfold hf (lit c) xs) ≡ r`), `answer-exact`
+  gives `Answer (map lit xs) ≡ lit r`.
+- At instantiation, `w-int : wordOf {int} n ≡ SV-Lit fits-int n` (as in `AnsWrite`/`FlatTop`) turns this
+  into `wordOf {int} r`, the result name's word in `VStepCall.after`.

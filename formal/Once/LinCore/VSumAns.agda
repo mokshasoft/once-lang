@@ -25,7 +25,7 @@ open import Once.CCC.Machine.SMCore
 open import Once.Type using (fits-int)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.Product using (_,_)
-open import Data.Nat.DivMod using (m*n%n≡0)
+open import Data.Nat.DivMod using (m*n%n≡0; m%n%n≡m%n)
 import Once.Spec.Word as OnceWord
 
 module Once.LinCore.VSumAns
@@ -107,3 +107,27 @@ module A {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
                                   (trans (reassoc0 hFirst xs) (cong (λ t → norm (rfold hFirst t xs)) (Relation.Binary.PropositionalEquality.sym z0)))
     answer-rfold (+_ (suc n)) xs = trans (cong (λ t → norm (addO hFirst (fromℤ (+_ (suc n))) (lfold hFirst t xs))) z0) (reassoc hFirst _ xs)
     answer-rfold -[1+ n ] xs     = trans (cong (λ t → norm (addO hFirst (fromℤ -[1+ n ]) (lfold hFirst t xs))) z0) (reassoc hFirst _ xs)
+
+    private
+      nn : ∀ x → norm (norm x) ≡ norm x
+      nn x = m%n%n≡m%n x modulus
+
+      addO-n : ∀ hf a b → norm (addO hf a b) ≡ addO hf a b
+      addO-n true  a b = nn (a Data.Nat.+ b)
+      addO-n false a b = nn (b Data.Nat.+ a)
+
+      lfold-n : ∀ a xs → norm a ≡ a → norm (lfold hFirst a xs) ≡ lfold hFirst a xs
+      lfold-n a []       e = e
+      lfold-n a (x ∷ xs) e = lfold-n (addO hFirst x a) xs (addO-n hFirst x a)
+
+    -- the arm's answer number is a word already
+    nilW-normed : ∀ c xs → norm (nilW c (lfold hFirst (fromℤ (+_ zero)) xs)) ≡ nilW c (lfold hFirst (fromℤ (+_ zero)) xs)
+    nilW-normed (+_ zero)    xs = lfold-n _ xs (nn 0)
+    nilW-normed (+_ (suc n)) xs = addO-n hFirst _ _
+    nilW-normed -[1+ n ]     xs = addO-n hFirst _ _
+
+    -- ★★ D697: the call's answer word EXACTLY, given the image's fold value (`SumFoldVal.fold-ans`)
+    answer-exact : ∀ c xs {r} → norm (rfold hFirst (fromℤ c) xs) ≡ r
+                 → nilAns c (accOf (litW {int} (+_ zero)) (map lit xs)) ≡ lit r
+    answer-exact c xs e =
+      trans (answer c xs) (cong lit (trans (Relation.Binary.PropositionalEquality.sym (nilW-normed c xs)) (trans (answer-rfold c xs) e)))
