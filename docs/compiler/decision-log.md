@@ -28625,3 +28625,17 @@ They now check again, none in `Certified`'s cone yet:
   for a step proof.
 - At `lay-null` these lower to `branchJ`'s branch and join. Their point form (`JoinAt`) is next.
 - `VStepOut`'s layer read is the `lay-cell` case (`vmuC`), with `muLay F₁ ≡ lay-cell` a premise.
+
+**D671 (2026-12-07, unattended under keep-going): the null-nil branch's point form (`VLowAt.JoinAt`).**
+- `joinAt` reads off any `branchJ t w z nz kk σ` that reaches the function's final state:
+  - the code `brt t l₀ [] l₁ []`;
+  - arm blocks `l₀`/`l₁` holding `z J σz` / `nz J σn`'s code (each ends in a jump to `J`);
+  - the join block `J` over the fresh names `js`, holding what follows, lowered at `σJ` (`finJ`
+    reaches `F`).
+- The block facts come from `Fin` through three fills and two growths, the first arm under all of
+  them (`bAt-setAt-≢`/`grows-at`).
+- `σz`, `js` are stated as `branchJ`'s own threading (`bjS₃`, `freshN w`), so a step proof knows the
+  names are fresh.
+- Next: the step lemmas for a null-nil node's build (`lIn`: nil is the tag word, cons is `valloc` +
+  `stN` link-first) and read (`lOutμ`/`eout`: nil gives tag 0 words, cons loads `cellOrd`), over
+  `JoinAt` and `VV`'s `vnil`/`vcons`.

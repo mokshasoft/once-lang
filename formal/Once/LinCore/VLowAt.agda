@@ -437,3 +437,107 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   nextAt {i = reclose} L b = Data.Empty.⊥-elim b
   nextAt {i = fopen} L b = Data.Empty.⊥-elim b
   nextAt {i = stuck} L b = Data.Empty.⊥-elim b
+
+  ----------------------------------------------------------------------
+  -- ★ D621: A BRANCH TO A JOIN (`branchJ`: a null-nil node built or read).
+  -- The point's code tests `t` (the tag 0 / null: block `l₀`, else `l₁`),
+  -- each arm block jumps to the join block `J`, the join block over `w`
+  -- fresh names `js` holds what follows (lowered at `σJ`, reaching `F`).
+  ----------------------------------------------------------------------
+
+  -- the branch's states, as `branchJ` threads them
+  bjS₃ : St → St
+  bjS₃ σ = proj₂ (reserve (proj₂ (reserve (proj₂ (reserve σ)))))
+
+  bjJ : St → ℕ
+  bjJ σ = length (St.blks (proj₂ (reserve (proj₂ (reserve σ)))))
+
+  record JoinAt (t w : ℕ) (z nz : ℕ → St → VCode ℕ × St) (kk : Nm → St → VCode ℕ × St) (σ : St) : Set where
+    field
+      l₀ l₁ : ℕ
+      σz σn σJ : St
+      js : Nm
+      at   : proj₁ (branchJ t w z nz kk σ) ≡ brt t l₀ [] l₁ []
+      blk₀ : bAt (St.blks F) l₀ ≡ just (vblock [] (proj₁ (z (bjJ σ) σz)))
+      blk₁ : bAt (St.blks F) l₁ ≡ just (vblock [] (proj₁ (nz (bjJ σ) σn)))
+      blkJ : bAt (St.blks F) (bjJ σ) ≡ just (vblock js (proj₁ (kk js σJ)))
+      finJ : Fin σJ (proj₂ (kk js σJ)) F
+      -- the arms' and the join's names: fresh past the branch's reservations
+      σz≡  : σz ≡ proj₂ (freshN w (bjS₃ σ))
+      js≡  : js ≡ proj₁ (freshN w (bjS₃ σ))
+
+  joinAt : ∀ t w (z nz : ℕ → St → VCode ℕ × St) (kk : Nm → St → VCode ℕ × St) σ
+         → (∀ J σ′ → Grows σ′ (proj₂ (z J σ′))) → (∀ J σ′ → Grows σ′ (proj₂ (nz J σ′))) → KGN kk
+         → Fin σ (proj₂ (branchJ t w z nz kk σ)) F → JoinAt t w z nz kk σ
+  joinAt t w z nz kk σ zg nzg kg fi =
+    record { l₀ = L₀ ; l₁ = L₁ ; σz = s₄ ; σn = σ₆ ; σJ = σ₈ ; js = js ; at = refl
+           ; blk₀ = blk0 ; blk₁ = blk1 ; blkJ = blkJ′ ; finJ = finJ′ ; σz≡ = refl ; js≡ = refl }
+    where
+      s₁ = proj₂ (reserve σ) ; s₂ = proj₂ (reserve s₁) ; s₃ = proj₂ (reserve s₂)
+      L₀ = length (St.blks σ) ; L₁ = length (St.blks s₁) ; J = length (St.blks s₂)
+      r₄ = freshN w s₃ ; s₄ = proj₂ r₄ ; js = proj₁ r₄
+      a₅ = z J s₄
+      b₀ = vblock [] (proj₁ a₅)
+      σ₆ = fill L₀ b₀ (proj₂ a₅)
+      a₇ = nz J σ₆
+      b₁ = vblock [] (proj₁ a₇)
+      σ₈ = fill L₁ b₁ (proj₂ a₇)
+      a₉ = kk js σ₈
+      bJ = vblock js (proj₁ a₉)
+      -- lengths
+      L₀<L₁ : L₀ < L₁
+      L₀<L₁ = res-< σ
+      L₁<J : L₁ < J
+      L₁<J = res-< s₁
+      J<s₃ : J < length (St.blks s₃)
+      J<s₃ = res-< s₂
+      s₃≤a₅ : length (St.blks s₃) ≤ length (St.blks (proj₂ a₅))
+      s₃≤a₅ = grows-len (zg J s₄)
+      a₅≡σ₆ : length (St.blks σ₆) ≡ length (St.blks (proj₂ a₅))
+      a₅≡σ₆ = len-fill L₀ b₀ (proj₂ a₅)
+      σ₆≤a₇ : length (St.blks σ₆) ≤ length (St.blks (proj₂ a₇))
+      σ₆≤a₇ = grows-len (nzg J σ₆)
+      a₇≡σ₈ : length (St.blks σ₈) ≡ length (St.blks (proj₂ a₇))
+      a₇≡σ₈ = len-fill L₁ b₁ (proj₂ a₇)
+      g₉ : Grows σ₈ (proj₂ a₉)
+      g₉ = kg js σ₈
+      s₃≤σ₆ : length (St.blks s₃) ≤ length (St.blks σ₆)
+      s₃≤σ₆ = subst (length (St.blks s₃) ≤_) (sym a₅≡σ₆) s₃≤a₅
+      s₃≤σ₈ : length (St.blks s₃) ≤ length (St.blks σ₈)
+      s₃≤σ₈ = subst (length (St.blks s₃) ≤_) (sym a₇≡σ₈) (≤-trans s₃≤σ₆ σ₆≤a₇)
+      J<σ₈ : J < length (St.blks σ₈)
+      J<σ₈ = <-≤-trans J<s₃ s₃≤σ₈
+      J<a₉ : J < length (St.blks (proj₂ a₉))
+      J<a₉ = <-≤-trans J<σ₈ (grows-len g₉)
+      L₁<a₇ : L₁ < length (St.blks (proj₂ a₇))
+      L₁<a₇ = <-≤-trans (<-trans L₁<J J<s₃) (≤-trans s₃≤σ₆ σ₆≤a₇)
+      L₀<σ₆ : L₀ < length (St.blks σ₆)
+      L₀<σ₆ = <-≤-trans (<-trans L₀<L₁ (<-trans L₁<J J<s₃)) s₃≤σ₆
+      L₀<a₅ : L₀ < length (St.blks (proj₂ a₅))
+      L₀<a₅ = subst (L₀ <_) a₅≡σ₆ L₀<σ₆
+      L₀<σ₈ : L₀ < length (St.blks σ₈)
+      L₀<σ₈ = <-trans L₀<L₁ (<-trans L₁<J J<σ₈)
+      L₀≢J : L₀ ≡ J → Data.Empty.⊥
+      L₀≢J e = Data.Nat.Properties.<-irrefl e (<-trans L₀<L₁ L₁<J)
+      L₀≢L₁ : L₀ ≡ L₁ → Data.Empty.⊥
+      L₀≢L₁ e = Data.Nat.Properties.<-irrefl e L₀<L₁
+      L₁≢J : L₁ ≡ J → Data.Empty.⊥
+      L₁≢J e = Data.Nat.Properties.<-irrefl e L₁<J
+      fn = Fin.fin-at fi
+      -- the join block: the last fill
+      blkJ′ : bAt (St.blks F) J ≡ just bJ
+      blkJ′ = fill-final J bJ {a = proj₂ a₉} fi (≤-trans (<⇒≤ L₀<L₁) (<⇒≤ L₁<J)) J<a₉ grows-refl
+      -- the second arm: under the join's fill, the continuation's growth
+      blk1 : bAt (St.blks F) L₁ ≡ just b₁
+      blk1 = fill-final₂ J bJ L₁ b₁ fi (<⇒≤ L₀<L₁) L₁≢J L₁<a₇ g₉
+      -- the first arm: under the join's fill, the continuation, the second arm's fill and growth
+      blk0 : bAt (St.blks F) L₀ ≡ just b₀
+      blk0 = trans (fn L₀ ≤-refl (subst (L₀ <_) (sym (len-fill J bJ (proj₂ a₉))) (<-≤-trans L₀<σ₈ (grows-len g₉))))
+               (trans (bAt-setAt-≢ (St.blks (proj₂ a₉)) J bJ L₀ L₀≢J)
+                 (trans (grows-at g₉ L₀ L₀<σ₈)
+                   (trans (bAt-setAt-≢ (St.blks (proj₂ a₇)) L₁ b₁ L₀ L₀≢L₁)
+                     (trans (grows-at (nzg J σ₆) L₀ L₀<σ₆)
+                       (bAt-setAt-≡ (St.blks (proj₂ a₅)) L₀ b₀ L₀<a₅)))))
+      -- what follows the join: below it the join's fill
+      finJ′ : Fin σ₈ (proj₂ a₉) F
+      finJ′ = fin-fillˡ {σ′ = σ₈} J bJ fi (≤-trans (<⇒≤ (<-trans L₀<L₁ (<-trans L₁<J J<s₃))) s₃≤σ₈) J<σ₈
