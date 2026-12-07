@@ -556,7 +556,7 @@ d_imc_100 v0 v1 v2
       (MAlonzo.Code.Once.Target.Arch.d_arch'45'gp_64
          (coe MAlonzo.Code.Once.Target.Arch.C_x86'45'64_8))
       (coe
-         MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.C_alloc'45'pool_382)
+         MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.C_alloc'45'pool_400)
       (coe
          MAlonzo.Code.Once.LinCore.ExprBuild.du_srcOrder_1580 (coe v0)
          (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))

@@ -5,7 +5,7 @@
 -- Once.CCC.Codegen.AllocExpandClasses — the allocators, as choices of size
 -- classes for a program (D470 amended, plan 0.146 B1.6 items 3c4/3c5).
 --
--- A program's SIZES are its allocations' and frees' block sizes. The POOL is one
+-- A program's SIZES are its allocations' and frees' block sizes (a chain free's too, D640). The POOL is one
 -- free list whose blocks are the largest size (`--alloc=pool`): every block of
 -- the program is allocated at it, so any block serves any request. What the
 -- expansion's simulation asks of a choice (`AllocExpandEvents`): a block at
@@ -37,6 +37,8 @@ open Classes
 size-of : AbstractInstr → List ℕ
 size-of (instr-alloc-heap k) = k ∷ []
 size-of (instr-free-heap k)  = k ∷ []
+-- (D640: a chain free's blocks are its size's)
+size-of (instr-free-chain k) = k ∷ []
 {-# CATCHALL #-}
 size-of _                    = []
 
@@ -60,6 +62,9 @@ module Fetch {FS : FrameSemantics} where
 
   sz-free : ∀ P n k → fetch P n ≡ just (instr-free-heap k) → Sz P k
   sz-free P n k f = sz-at P n _ k f refl
+
+  sz-chain : ∀ P n k → fetch P n ≡ just (instr-free-chain k) → Sz P k
+  sz-chain P n k f = sz-at P n _ k f refl
 
 ------------------------------------------------------------------------
 -- ★ The pool: one list, every block the largest size

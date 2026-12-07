@@ -56,13 +56,13 @@ data T_Runs_6
                       MAlonzo.Code.Once.Parser.Module.Core.T_Resolved_8 ->
                       [MAlonzo.Code.Agda.Builtin.String.T_String_6])
                      (Bool ->
-                      MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_378 ->
+                      MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_396 ->
                       Bool ->
                       MAlonzo.Code.Once.Target.Arch.T_Arch_6 ->
                       MAlonzo.Code.Once.Parser.Module.Core.T_Resolved_8 ->
                       MAlonzo.Code.Data.Sum.Base.T__'8846'__30)
                      (Bool ->
-                      MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_378 ->
+                      MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_396 ->
                       Bool ->
                       MAlonzo.Code.Once.Target.Arch.T_Arch_6 ->
                       MAlonzo.Code.Once.Parser.Module.Core.T_Resolved_8 ->
@@ -81,7 +81,7 @@ data T_Runs_6
                       MAlonzo.Code.Data.Sum.Base.T__'8846'__30)
                      (Bool ->
                       Bool ->
-                      MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_378 ->
+                      MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_396 ->
                       Bool ->
                       MAlonzo.Code.Once.Target.Arch.T_Arch_6 ->
                       MAlonzo.Code.Once.Parser.Module.Core.T_Resolved_8 ->
@@ -168,7 +168,7 @@ d_warnings_52 v0
 d_assembly_54 ::
   T_Runs_6 ->
   Bool ->
-  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_378 ->
+  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_396 ->
   Bool ->
   MAlonzo.Code.Once.Target.Arch.T_Arch_6 ->
   MAlonzo.Code.Once.Parser.Module.Core.T_Resolved_8 ->
@@ -182,7 +182,7 @@ d_assembly_54 v0
 d_assembly'45'unchecked_56 ::
   T_Runs_6 ->
   Bool ->
-  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_378 ->
+  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_396 ->
   Bool ->
   MAlonzo.Code.Once.Target.Arch.T_Arch_6 ->
   MAlonzo.Code.Once.Parser.Module.Core.T_Resolved_8 ->
@@ -249,7 +249,7 @@ d_assembly'45'vcode_68 ::
   T_Runs_6 ->
   Bool ->
   Bool ->
-  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_378 ->
+  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_396 ->
   Bool ->
   MAlonzo.Code.Once.Target.Arch.T_Arch_6 ->
   MAlonzo.Code.Once.Parser.Module.Core.T_Resolved_8 ->

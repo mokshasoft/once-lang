@@ -68,6 +68,8 @@ open import Once.LinCore.LabelsC fmt ans bw using (module LabsC)
 jump-of : AbstractInstr → Maybe LabelId
 jump-of (instr-ctrl (c-jmp l))             = just l
 jump-of (instr-ctrl (c-branch-tag-zero l)) = just l
+-- (D629: the register branch's target too)
+jump-of (instr-ctrl (c-branch-reg _ _ l))  = just l
 {-# CATCHALL #-}
 jump-of _                                  = nothing
 

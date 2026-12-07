@@ -266,7 +266,7 @@ module _ {FS : FrameSemantics} where
   -- D633: the chain free marks blocks freed, nothing else of the allocator
   exec-abstract-preserves-next-slot (instr-free-chain _)     s alloc _ =
     Relation.Binary.PropositionalEquality.cong next-slot
-      (proj₂ (chain-alloc (AllocState.next-heap-ref alloc) (readReg (LocState.regs s) Output) (readReg (LocState.regs s) Input1) s alloc))
+      (proj₂ (chain-alloc _ (AllocState.next-heap-ref alloc) (readReg (LocState.regs s) Output) (readReg (LocState.regs s) Input1) s alloc))
 
   -- …and the trace-level statement, by induction. The `halted` split mirrors
   -- `exec-trace`'s own: a halted state is returned untouched, so `next-slot`
@@ -344,6 +344,10 @@ module _ {FS : FrameSemantics} where
     Relation.Binary.PropositionalEquality.cong (λ g → ExecFinal.exec-store-at-resolved {FS} (ExecFinal.live-size alloc) j g (readReg (LocState.regs s) r) s) (gate-nsi alloc k j (sv-as-loc (readReg (LocState.regs s) r′)))
   store-place-nsi r (p-rec _)   s alloc k = refl
 
+  -- (D640: a slot frontier's update keeps the sizes and the marks the chain's walk reads)
+  ns-keeps : ∀ k → KeepsMarks (λ a → record a { next-slot = k })
+  ns-keeps k = record { km-upd = λ a m → refl ; km-fr = λ a → refl ; km-size = λ a → refl }
+
   exec-abstract-state-nsi :
     ∀ (i : AbstractInstr) (s : LocState FS) (alloc : AllocState {FS}) (k : ℕ)
     → FrameFreeI i
@@ -360,8 +364,9 @@ module _ {FS : FrameSemantics} where
   exec-abstract-state-nsi (instr-reg-op _)         s alloc k _ = refl
   exec-abstract-state-nsi (instr-ctrl _)           s alloc k _ = refl
   exec-abstract-state-nsi (instr-free-chain _)     s alloc k _ =
-    chain-state (AllocState.next-heap-ref alloc) (readReg (LocState.regs s) Output) (readReg (LocState.regs s) Input1) s
-                alloc (record alloc { next-slot = k })
+    Relation.Binary.PropositionalEquality.sym
+      (chain-state _ (AllocState.next-heap-ref alloc) (readReg (LocState.regs s) Output) (readReg (LocState.regs s) Input1) s
+                   alloc (ns-keeps k))
 
   -- The alloc half: re-threading with a different `next-slot` gives back the
   -- same alloc with that `next-slot`. Needed because the trace induction has to
@@ -382,8 +387,8 @@ module _ {FS : FrameSemantics} where
   exec-abstract-alloc-nsi (instr-reg-op _)         s alloc k _ = refl
   exec-abstract-alloc-nsi (instr-ctrl _)           s alloc k _ = refl
   exec-abstract-alloc-nsi (instr-free-chain _)     s alloc k _ =
-    chain-alloc-upd (AllocState.next-heap-ref alloc) (readReg (LocState.regs s) Output) (readReg (LocState.regs s) Input1) s
-                    alloc (λ a → record a { next-slot = k }) (λ a m → refl) (λ a → refl)
+    chain-alloc-upd _ (AllocState.next-heap-ref alloc) (readReg (LocState.regs s) Output) (readReg (LocState.regs s) Input1) s
+                    alloc (ns-keeps k)
 
   ------------------------------------------------------------------------
   -- THE BRIDGE. Running a frame-free trace from a construction frontier

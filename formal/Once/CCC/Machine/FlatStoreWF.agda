@@ -705,17 +705,18 @@ wf-free v ls alloc wf =
          ; wf-stack = wf-stack wf
          ; wf-fresh = λ hl le → freeMem-keeps (λ m → m ≡ nothing) v (heapMem ls) hl refl (wf-fresh wf hl le) }
 
-wf-chainFree : ∀ (f : ℕ) (v l : StoredValue FS) (ls : LocState FS) (alloc : AllocState {FS})
-             → StoreWF (next-heap-ref alloc) ls → Preserves ls alloc (chainFree f v l ls alloc)
-wf-chainStep : ∀ (f : ℕ) (v l : StoredValue FS) (b : Bool) (mn : Maybe (StoredValue FS)) (ls : LocState FS)
-               (alloc : AllocState {FS}) → StoreWF (next-heap-ref alloc) ls → Preserves ls alloc (chainStep f v l b mn ls alloc)
-wf-chainFree zero    v l ls alloc wf = wf-fault wf , ≤-refl
-wf-chainFree (suc f) v l ls alloc wf =
-  wf-chainStep f v l (sameBlock (heapRefOf v) (heapRefOf l)) (linkOf v ls) ls alloc wf
-wf-chainStep f v l true  mn        ls alloc wf = wf-free v ls alloc wf , ≤-refl
-wf-chainStep f v l false (just nx) ls alloc wf =
-  wf-chainFree f nx l (proj₁ (freeBlock v ls alloc)) (proj₂ (freeBlock v ls alloc)) (wf-free v ls alloc wf)
-wf-chainStep f v l false nothing   ls alloc wf = wf-fault wf , ≤-refl
+wf-chainFree : ∀ (n f : ℕ) (v l : StoredValue FS) (ls : LocState FS) (alloc : AllocState {FS})
+             → StoreWF (next-heap-ref alloc) ls → Preserves ls alloc (chainFree n f v l ls alloc)
+wf-chainStep : ∀ (n f : ℕ) (v l : StoredValue FS) (g b : Bool) (mn : Maybe (StoredValue FS)) (ls : LocState FS)
+               (alloc : AllocState {FS}) → StoreWF (next-heap-ref alloc) ls → Preserves ls alloc (chainStep n f v l g b mn ls alloc)
+wf-chainFree n zero    v l ls alloc wf = wf-fault wf , ≤-refl
+wf-chainFree n (suc f) v l ls alloc wf =
+  wf-chainStep n f v l (baseOk n v alloc) (sameBlock (heapRefOf v) (heapRefOf l)) (linkOf v ls) ls alloc wf
+wf-chainStep n f v l false b     mn        ls alloc wf = wf-fault wf , ≤-refl
+wf-chainStep n f v l true  true  mn        ls alloc wf = wf-free v ls alloc wf , ≤-refl
+wf-chainStep n f v l true  false (just nx) ls alloc wf =
+  wf-chainFree n f nx l (proj₁ (freeBlock v ls alloc)) (proj₂ (freeBlock v ls alloc)) (wf-free v ls alloc wf)
+wf-chainStep n f v l true  false nothing   ls alloc wf = wf-fault wf , ≤-refl
 
 mutual
   wf-abstract : ∀ (i : AbstractInstr) (ls : LocState FS) (alloc : AllocState {FS})
@@ -759,7 +760,7 @@ mutual
     wf-write-reg d _ wf (rsig-below (next-heap-ref alloc) si (effect si) (fits-in-reg? B) (decodeM (SigOpInfo.baseA si) (opndWords ls as))
                           (dec-okM (SigOpInfo.baseA si) (opndWords ls as) (words-below ls as wf))) , ≤-refl
   wf-abstract (instr-free-chain n) ls alloc wf =
-    wf-chainFree (next-heap-ref alloc) (readReg (regs ls) Output) (readReg (regs ls) Input1) ls alloc wf
+    wf-chainFree n (next-heap-ref alloc) (readReg (regs ls) Output) (readReg (regs ls) Input1) ls alloc wf
 
   wf-trace : ∀ (t : AbstractTrace) (ls : LocState FS) (alloc : AllocState {FS})
            → StoreWF (next-heap-ref alloc) ls → Preserves ls alloc (exec-trace t ls alloc)

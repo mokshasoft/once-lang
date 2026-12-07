@@ -28052,3 +28052,37 @@ and this is not a weakening.
     and `l-heap`.
 - `step-branch-reg` too. AllocExpandDispatch now lacks only the chain free's case: its 5-instruction
   splice against `chainFree`, the list-segment proof.
+
+**D640 (2026-12-07, unattended under keep-going, for review): the chain free's walk checks each block
+as `instr-free-heap n`'s gate does: a live block's base, of the size `n`. Otherwise the walk faults.**
+D633's `chainFree` followed any link word. The flat gate checked only the two ends (Output and Input1).
+A middle block reached through a link could be a block of another size, an already-freed block, or a
+pointer into a block's middle. The expanded splice (`chain-code`, 5 instructions) puts every walked
+block on the class's free list as is. It is right only when each walked block is a live base of the
+class's size: that is what the list's `Chain` (base pointers) and `r-lsize` (the class's size) need.
+So `instr-free-chain n` now means n gated frees in a row, which is what D633 meant it to stand for.
+- `SMCore.baseOk` is the check. `Flat.block-base?` is now `baseOk`, so the free gate and the walk
+  share one definition. `chainFree` takes the size; `chainStep` branches on the check first.
+- `chain-state` and `chain-alloc-upd` take a `KeepsMarks u` (the update keeps the sizes and the
+  marks, and commutes with marking): the walk now reads those two. FrameFree's next-slot update meets
+  it by `refl`.
+- Code is unchanged: a compiled list's cells all have the cons size, and its tails are base pointers.
+  Only the specification's walk can now fault where it went on before, on runs no compiled program makes.
+
+**D641 (2026-12-07, unattended under keep-going, for review): every register read is checked, not only
+a move's. A register SigOp's operand registers and its destination, and the register branch's
+register, pass D530's register check, or the step faults (the branch: no answer, which halts).**
+D529/D530 made a move fault if it reads a `Gp` past the target's or one not yet written, or writes one
+past them. D626–D637 added two more readers of `Gp`: the register SigOp (`r-sigop`) and the register
+branch (`c-branch-reg`). They read without the check. The arch correspondence (`FlatCorr.gp-eq`) gives a
+register's concrete word only for a realised register the run has written. So with an unchecked read,
+a branch on an unwritten register had no concrete word to match, and a SigOp's destination past the
+target's registers had no concrete register.
+- `SMCore.regIn`/`regRd` (top level; `AbstractExec.reg-in`/`reg-rd` are them). `opndWord` gives nothing
+  on an operand whose register fails `regRd`, so D639's `present` gate faults it. `Flat.free-ok` of
+  `r-sigop` also checks `regIn d`.
+- `Flat.reg-test s r` is the register branch's test: `nothing` unless `regRd s r`. The branch
+  (`do-branch-test (polar z (reg-test s r))`) halts on `nothing`, as the tag branch does on a cell
+  that is not a tag.
+- No code changes. The emitter writes each register before it reads it, and uses only the target's
+  registers.

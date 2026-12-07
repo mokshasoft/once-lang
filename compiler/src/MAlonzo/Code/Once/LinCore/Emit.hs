@@ -46,7 +46,7 @@ import qualified MAlonzo.Code.Once.Target.Backends
 -- Once.LinCore.Emit.fileOf
 d_fileOf_18 ::
   MAlonzo.Code.Once.Target.Backend.T_Backend_6 ->
-  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_378 ->
+  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_396 ->
   Bool ->
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   Integer ->
@@ -57,7 +57,7 @@ d_fileOf_18 v0 v1 v2 v3 ~v4 v5 v6 v7
   = du_fileOf_18 v0 v1 v2 v3 v5 v6 v7
 du_fileOf_18 ::
   MAlonzo.Code.Once.Target.Backend.T_Backend_6 ->
-  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_378 ->
+  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_396 ->
   Bool ->
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   [MAlonzo.Code.Once.CompileSrc.T_CompiledSrc_1012] ->
@@ -86,7 +86,7 @@ d_toFileOf_36 v0 v1 = coe seq (coe v0) (coe v1)
 -- Once.LinCore.Emit.mainAt
 d_mainAt_48 ::
   MAlonzo.Code.Once.Target.Arch.T_Arch_6 ->
-  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_378 ->
+  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_396 ->
   Bool ->
   [MAlonzo.Code.Once.CompileSrc.T_CompiledSrc_1012] ->
   Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
@@ -118,7 +118,7 @@ d_mainAt_48 v0 v1 v2 v3 v4
 -- Once.LinCore.Emit.srcsAt
 d_srcsAt_72 ::
   MAlonzo.Code.Once.Target.Arch.T_Arch_6 ->
-  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_378 ->
+  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_396 ->
   Bool ->
   MAlonzo.Code.Data.Sum.Base.T__'8846'__30 ->
   MAlonzo.Code.Data.Sum.Base.T__'8846'__30
@@ -133,7 +133,7 @@ d_srcsAt_72 v0 v1 v2 v3
 -- Once.LinCore.Emit.coreAt
 d_coreAt_92 ::
   MAlonzo.Code.Once.Target.Arch.T_Arch_6 ->
-  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_378 ->
+  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_396 ->
   Bool ->
   MAlonzo.Code.Once.Parser.Module.Core.T_Resolved_8 ->
   Maybe MAlonzo.Code.Once.IR.T_IR_16 ->
@@ -159,7 +159,7 @@ d_coreAt_92 v0 v1 v2 v3 v4
 -- Once.LinCore.Emit.coreAfter
 d_coreAfter_112 ::
   MAlonzo.Code.Once.Target.Arch.T_Arch_6 ->
-  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_378 ->
+  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_396 ->
   Bool ->
   MAlonzo.Code.Once.Parser.Module.Core.T_Resolved_8 ->
   MAlonzo.Code.Data.Sum.Base.T__'8846'__30 ->
@@ -176,7 +176,7 @@ d_coreAfter_112 v0 v1 v2 v3 v4
 d_coreFileOf_134 ::
   MAlonzo.Code.Once.Target.Arch.T_Arch_6 ->
   Bool ->
-  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_378 ->
+  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_396 ->
   Bool ->
   MAlonzo.Code.Once.Parser.Module.Core.T_Resolved_8 ->
   MAlonzo.Code.Data.Sum.Base.T__'8846'__30
@@ -189,7 +189,7 @@ d_coreFileOf_134 v0 v1 v2 v3 v4
 -- Once.LinCore.Emit.assemblyCore
 d_assemblyCore_146 ::
   Bool ->
-  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_378 ->
+  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_396 ->
   Bool ->
   MAlonzo.Code.Once.Target.Arch.T_Arch_6 ->
   MAlonzo.Code.Once.Parser.Module.Core.T_Resolved_8 ->
@@ -201,7 +201,7 @@ d_assemblyCore_146 v0 v1 v2 v3 v4
 -- Once.LinCore.Emit.fileOfᵘ
 d_fileOf'7512'_170 ::
   MAlonzo.Code.Once.Target.Backend.T_Backend_6 ->
-  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_378 ->
+  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_396 ->
   Bool ->
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   Integer ->
@@ -227,7 +227,7 @@ d_fileOf'7512'_170 v0 v1 v2 v3 v4 v5 v6 v7
 -- Once.LinCore.Emit.mainAtᵘ
 d_mainAt'7512'_190 ::
   MAlonzo.Code.Once.Target.Arch.T_Arch_6 ->
-  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_378 ->
+  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_396 ->
   Bool ->
   [MAlonzo.Code.Once.CompileSrc.T_CompiledSrc_1012] ->
   Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
@@ -260,7 +260,7 @@ d_mainAt'7512'_190 v0 v1 v2 v3 v4
 -- Once.LinCore.Emit.srcsAtᵘ
 d_srcsAt'7512'_214 ::
   MAlonzo.Code.Once.Target.Arch.T_Arch_6 ->
-  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_378 ->
+  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_396 ->
   Bool ->
   MAlonzo.Code.Data.Sum.Base.T__'8846'__30 ->
   MAlonzo.Code.Data.Sum.Base.T__'8846'__30
@@ -275,7 +275,7 @@ d_srcsAt'7512'_214 v0 v1 v2 v3
 -- Once.LinCore.Emit.coreAtᵘ
 d_coreAt'7512'_234 ::
   MAlonzo.Code.Once.Target.Arch.T_Arch_6 ->
-  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_378 ->
+  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_396 ->
   Bool ->
   MAlonzo.Code.Once.Parser.Module.Core.T_Resolved_8 ->
   Maybe MAlonzo.Code.Once.IR.T_IR_16 ->
@@ -301,7 +301,7 @@ d_coreAt'7512'_234 v0 v1 v2 v3 v4
 -- Once.LinCore.Emit.coreAfterᵘ
 d_coreAfter'7512'_254 ::
   MAlonzo.Code.Once.Target.Arch.T_Arch_6 ->
-  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_378 ->
+  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_396 ->
   Bool ->
   MAlonzo.Code.Once.Parser.Module.Core.T_Resolved_8 ->
   MAlonzo.Code.Data.Sum.Base.T__'8846'__30 ->
@@ -317,7 +317,7 @@ d_coreAfter'7512'_254 v0 v1 v2 v3 v4
 -- Once.LinCore.Emit.assemblyCoreᵘ
 d_assemblyCore'7512'_274 ::
   Bool ->
-  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_378 ->
+  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_396 ->
   Bool ->
   MAlonzo.Code.Once.Target.Arch.T_Arch_6 ->
   MAlonzo.Code.Once.Parser.Module.Core.T_Resolved_8 ->
@@ -333,7 +333,7 @@ d_assemblyCore'7512'_274 v0 v1 v2 v3 v4
 -- Once.LinCore.Emit.fileOfᵛ
 d_fileOf'7515'_296 ::
   MAlonzo.Code.Once.Target.Backend.T_Backend_6 ->
-  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_378 ->
+  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_396 ->
   Bool ->
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   Integer ->
@@ -351,7 +351,7 @@ d_fileOf'7515'_296 v0 v1 v2 v3 v4 v5 v6 v7
 -- Once.LinCore.Emit._.fileOfᵛ₂
 d_fileOf'7515''8322'_326 ::
   MAlonzo.Code.Once.Target.Backend.T_Backend_6 ->
-  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_378 ->
+  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_396 ->
   Bool ->
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   Integer ->
@@ -359,7 +359,7 @@ d_fileOf'7515''8322'_326 ::
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Sub.T__'60''58'__8 ->
   MAlonzo.Code.Once.Target.Backend.T_Backend_6 ->
-  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_378 ->
+  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_396 ->
   Bool ->
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   [MAlonzo.Code.Once.CompileSrc.T_CompiledSrc_1012] ->
@@ -372,7 +372,7 @@ d_fileOf'7515''8322'_326 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 ~v6 ~v7 v8 v9 v10
   = du_fileOf'7515''8322'_326 v8 v9 v10 v11 v12 v13 v14 v15
 du_fileOf'7515''8322'_326 ::
   MAlonzo.Code.Once.Target.Backend.T_Backend_6 ->
-  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_378 ->
+  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_396 ->
   Bool ->
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   [MAlonzo.Code.Once.CompileSrc.T_CompiledSrc_1012] ->
@@ -390,7 +390,7 @@ du_fileOf'7515''8322'_326 v0 v1 v2 v3 v4 v5 v6 v7
 -- Once.LinCore.Emit._.fileOfᵛ₁
 d_fileOf'7515''8321'_352 ::
   MAlonzo.Code.Once.Target.Backend.T_Backend_6 ->
-  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_378 ->
+  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_396 ->
   Bool ->
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   Integer ->
@@ -398,7 +398,7 @@ d_fileOf'7515''8321'_352 ::
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Sub.T__'60''58'__8 ->
   MAlonzo.Code.Once.Target.Backend.T_Backend_6 ->
-  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_378 ->
+  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_396 ->
   Bool ->
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   Integer ->
@@ -410,7 +410,7 @@ d_fileOf'7515''8321'_352 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 ~v6 ~v7 v8 v9 v10
   = du_fileOf'7515''8321'_352 v8 v9 v10 v11 v12 v13 v14 v15
 du_fileOf'7515''8321'_352 ::
   MAlonzo.Code.Once.Target.Backend.T_Backend_6 ->
-  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_378 ->
+  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_396 ->
   Bool ->
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   Integer ->
@@ -428,7 +428,7 @@ du_fileOf'7515''8321'_352 v0 v1 v2 v3 v4 v5 v6 v7
 -- Once.LinCore.Emit.mainAtᵛ
 d_mainAt'7515'_372 ::
   MAlonzo.Code.Once.Target.Arch.T_Arch_6 ->
-  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_378 ->
+  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_396 ->
   Bool ->
   [MAlonzo.Code.Once.CompileSrc.T_CompiledSrc_1012] ->
   Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
@@ -461,7 +461,7 @@ d_mainAt'7515'_372 v0 v1 v2 v3 v4
 -- Once.LinCore.Emit.srcsAtᵛ
 d_srcsAt'7515'_396 ::
   MAlonzo.Code.Once.Target.Arch.T_Arch_6 ->
-  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_378 ->
+  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_396 ->
   Bool ->
   Bool ->
   MAlonzo.Code.Data.Sum.Base.T__'8846'__30 ->
@@ -480,7 +480,7 @@ d_srcsAt'7515'_396 v0 v1 v2 v3 v4
 -- Once.LinCore.Emit.coreAtᵛ
 d_coreAt'7515'_420 ::
   MAlonzo.Code.Once.Target.Arch.T_Arch_6 ->
-  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_378 ->
+  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_396 ->
   Bool ->
   Bool ->
   MAlonzo.Code.Once.Parser.Module.Core.T_Resolved_8 ->
@@ -507,7 +507,7 @@ d_coreAt'7515'_420 v0 v1 v2 v3 v4 v5
 -- Once.LinCore.Emit.coreAfterᵛ
 d_coreAfter'7515'_444 ::
   MAlonzo.Code.Once.Target.Arch.T_Arch_6 ->
-  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_378 ->
+  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_396 ->
   Bool ->
   Bool ->
   MAlonzo.Code.Once.Parser.Module.Core.T_Resolved_8 ->
@@ -752,7 +752,7 @@ d_dumpCore'7515'_522 v0 v1 v2 v3
 d_assemblyCore'7515'_532 ::
   Bool ->
   Bool ->
-  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_378 ->
+  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_396 ->
   Bool ->
   MAlonzo.Code.Once.Target.Arch.T_Arch_6 ->
   MAlonzo.Code.Once.Parser.Module.Core.T_Resolved_8 ->

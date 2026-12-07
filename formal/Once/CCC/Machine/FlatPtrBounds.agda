@@ -489,7 +489,7 @@ pb-abstract (instr-free-chain n)    ls alloc ff am wfS wf =
   chain-ind (λ s al → PBInv (block-size al) s)
     (λ v s al p → mkPtrBounds (pb-regs p) (λ hl → freeMem-keeps (PtrB? (block-size al)) v (heapMem s) hl tt (pb-heap p hl)) (pb-stack p))
     (λ s al p → mkPtrBounds (pb-regs p) (pb-heap p) (pb-stack p))
-    (next-heap-ref alloc) (readReg (regs ls) Output) (readReg (regs ls) Input1) ls alloc wf
+    n (next-heap-ref alloc) (readReg (regs ls) Output) (readReg (regs ls) Input1) ls alloc wf
 pb-abstract (instr-room n)     ls alloc ff am wfS wf = wf
 -- the case is unemittable since item 6 (`case` compiles to flat control)
 pb-abstract instr-call-closure    ls alloc ff am wfS wf = wf

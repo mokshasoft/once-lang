@@ -584,12 +584,9 @@ module FlatMachine {FS : FrameSemantics} where
   -- D470 THE FREE GATE: a free faults unless `Input1` points at the base of a live
   -- block of exactly its size (a block the allocator handed out, not freed since). Every other instruction passes: `free-ok`
   -- reduces to `true` on it, so the gate is the slot gate by `refl`.
+  -- (D640: SMCore's `baseOk`, the check the chain free's walk makes of each block)
   block-base? : ℕ → StoredValue FS → AllocState {FS} → Bool
-  block-base? n (SV-Ptr (AtDynamic hl)) al =
-    (HeapLocation.heap-offset hl ≡ᵇ 0) ∧ (block-size al (HeapRef.ref-id (HeapLocation.heap-ref hl)) ≡ᵇ n) ∧ (0 <ᵇ n)
-    ∧ not (freed al (HeapRef.ref-id (HeapLocation.heap-ref hl)))
-  {-# CATCHALL #-}
-  block-base? n _ al = false
+  block-base? n v al = AbstractExec.baseOk {FS} n v al
 
   present : ∀ {X : Set} → Maybe X → Bool
   present (just _) = true

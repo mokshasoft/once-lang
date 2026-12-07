@@ -88,9 +88,11 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
          (in-range : ∀ k → cls C k < count C)
          (sz-alloc : ∀ n k → fetch P n ≡ just (instr-alloc-heap k) → Sz k)
          (sz-free  : ∀ n k → fetch P n ≡ just (instr-free-heap k) → Sz k)
+         (sz-chain : ∀ n k → fetch P n ≡ just (instr-free-chain k) → Sz k)
          (img      : ∀ n m → fetch P n ≡ just (instr-ctrl (c-label m)) → ImgL m)
          (jmp-lbl  : ∀ n m → fetch P n ≡ just (instr-ctrl (c-jmp m)) → ImgL m)
          (br-lbl   : ∀ n m → fetch P n ≡ just (instr-ctrl (c-branch-tag-zero m)) → ImgL m)
+         (brr-lbl  : ∀ n r z m → fetch P n ≡ just (instr-ctrl (c-branch-reg r z m)) → ImgL m)
          where
   open Rel
   module D = Once.CCC.Codegen.AllocExpandDispatch {FS}
@@ -103,7 +105,7 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
       g-step : ∀ {fs i} → Good fs → LocState.halted (floc fs) ≡ false → fetch P (fpc fs) ≡ just i → Good (flat-exec-instr i P fs)
       g-em   : ∀ {fs i} → Good fs → fetch P (fpc fs) ≡ just i → ImageI i
       g-ns   : ∀ {fs i} → Good fs → fetch P (fpc fs) ≡ just i → ∀ b r → i ≡ instr-ctrl (c-start b r) → Data.Empty.⊥
-      g-nr   : ∀ {fs i} → Good fs → fetch P (fpc fs) ≡ just i → D.NoRecI C P Sz uniform fits in-range sz-alloc sz-free img jmp-lbl br-lbl i
+      g-nr   : ∀ {fs i} → Good fs → fetch P (fpc fs) ≡ just i → D.NoRecI C P Sz uniform fits in-range sz-alloc sz-free sz-chain img jmp-lbl br-lbl brr-lbl i
       g-nf   : ∀ {fs i} → Good fs → LocState.halted (floc fs) ≡ false → fetch P (fpc fs) ≡ just i
              → LocState.faulted (floc (flat-exec-instr i P fs)) ≡ false
       g-wf   : ∀ {fs} → Good fs → WF.StoreWF (AllocState.next-heap-ref (falloc fs)) (floc fs)
@@ -135,9 +137,9 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
         by-f nothing ef h =
           1 , trans (ev-none 0 E gs (hg h) (trans (cong (fetch E) (r-pc R)) (fetch-none C 0 P (fpc fs) ef))) (sym (ev-none n P fs h ef))
             , subst (_≤ flat-ctrls 1 E gs) (sym (ct-none n P fs h ef)) z≤n
-        by-f (just i) ef h = go (D.dispatch C P Sz uniform fits in-range sz-alloc sz-free img jmp-lbl br-lbl R i ef (g-em G ef) (g-ns G ef) (g-nr G ef) h (g-nf G h ef) (g-wf G) (g-cw G))
+        by-f (just i) ef h = go (D.dispatch C P Sz uniform fits in-range sz-alloc sz-free sz-chain img jmp-lbl br-lbl brr-lbl R i ef (g-em G ef) (g-ns G ef) (g-nr G ef) h (g-nf G h ef) (g-wf G) (g-cw G))
           where
-            go : D.Step C P Sz uniform fits in-range sz-alloc sz-free img jmp-lbl br-lbl i fs gs → Σ ℕ λ m → Same m gs (suc n) fs
+            go : D.Step C P Sz uniform fits in-range sz-alloc sz-free sz-chain img jmp-lbl br-lbl brr-lbl i fs gs → Σ ℕ λ m → Same m gs (suc n) fs
             go (N , gs′ , c , cb , R′) = go′ (ev n (g-step G h ef) R′)
               where
                 go′ : Σ ℕ (λ m → Same m gs′ n (flat-exec-instr i P fs)) → Σ ℕ λ m → Same m gs (suc n) fs
@@ -198,15 +200,17 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
          (in-range : ∀ k → cls C k < count C)
          (sz-alloc : ∀ n k → fetch P n ≡ just (instr-alloc-heap k) → Sz k)
          (sz-free  : ∀ n k → fetch P n ≡ just (instr-free-heap k) → Sz k)
+         (sz-chain : ∀ n k → fetch P n ≡ just (instr-free-chain k) → Sz k)
          (img      : ∀ n m → fetch P n ≡ just (instr-ctrl (c-label m)) → ImgL m)
          (jmp-lbl  : ∀ n m → fetch P n ≡ just (instr-ctrl (c-jmp m)) → ImgL m)
          (br-lbl   : ∀ n m → fetch P n ≡ just (instr-ctrl (c-branch-tag-zero m)) → ImgL m)
+         (brr-lbl  : ∀ n r z m → fetch P n ≡ just (instr-ctrl (c-branch-reg r z m)) → ImgL m)
          {Good : FlatState → Set} where
   open Rel
   private
     module DX = Once.CCC.Codegen.AllocExpandDispatch {FS}
     EX = expand C P
-    K = Keeps C P Sz uniform fits in-range sz-alloc sz-free img jmp-lbl br-lbl Good
+    K = Keeps C P Sz uniform fits in-range sz-alloc sz-free sz-chain img jmp-lbl br-lbl brr-lbl Good
 
   module NoFault (Kp : K) where
     open Keeps Kp
@@ -224,9 +228,9 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
           where
             no : ∀ {X : Set} {v : X} → just v ≡ nothing → ⊥
             no ()
-        by-f (just i) ef = go (DX.dispatch C P Sz uniform fits in-range sz-alloc sz-free img jmp-lbl br-lbl R i ef (g-em G ef) (g-ns G ef) (g-nr G ef) h (g-nf G h ef) (g-wf G) (g-cw G))
+        by-f (just i) ef = go (DX.dispatch C P Sz uniform fits in-range sz-alloc sz-free sz-chain img jmp-lbl br-lbl brr-lbl R i ef (g-em G ef) (g-ns G ef) (g-nr G ef) h (g-nf G h ef) (g-wf G) (g-cw G))
           where
-            go : DX.Step C P Sz uniform fits in-range sz-alloc sz-free img jmp-lbl br-lbl i fs gs → LocState.faulted (floc x) ≡ false
+            go : DX.Step C P Sz uniform fits in-range sz-alloc sz-free sz-chain img jmp-lbl br-lbl brr-lbl i fs gs → LocState.faulted (floc x) ≡ false
             go (N , gs′ , c , _ , R′) = split (meet c d) b kb
               where
                 split : ((Σ ℕ λ j → FlatSteps EX j gs′ x × k ≡ suc N + j) ⊎ (Σ ℕ λ j → FlatSteps EX (suc j) x gs′))
@@ -255,10 +259,12 @@ module Start′ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
          (in-range : ∀ k → cls C k < count C)
          (sz-alloc : ∀ n k → fetch P n ≡ just (instr-alloc-heap k) → Sz k)
          (sz-free  : ∀ n k → fetch P n ≡ just (instr-free-heap k) → Sz k)
+         (sz-chain : ∀ n k → fetch P n ≡ just (instr-free-chain k) → Sz k)
          (img      : ∀ n m → fetch P n ≡ just (instr-ctrl (c-label m)) → ImgL m)
          (jmp-lbl  : ∀ n m → fetch P n ≡ just (instr-ctrl (c-jmp m)) → ImgL m)
          (br-lbl   : ∀ n m → fetch P n ≡ just (instr-ctrl (c-branch-tag-zero m)) → ImgL m)
-         {Good : FlatState → Set} (Kp : Keeps C P Sz uniform fits in-range sz-alloc sz-free img jmp-lbl br-lbl Good)
+         (brr-lbl  : ∀ n r z m → fetch P n ≡ just (instr-ctrl (c-branch-reg r z m)) → ImgL m)
+         {Good : FlatState → Set} (Kp : Keeps C P Sz uniform fits in-range sz-alloc sz-free sz-chain img jmp-lbl br-lbl brr-lbl Good)
          (s₀ : FlatState) (b rsv : ℕ) (st : fetch P 0 ≡ just (instr-ctrl (c-start b rsv)))
          (pc0 : fpc s₀ ≡ 0) (h0 : LocState.halted (floc s₀) ≡ false)
          (S : Start (flat-exec-instr (instr-ctrl (c-start b rsv)) P s₀))
@@ -297,11 +303,11 @@ module Start′ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
     quiet = Data.List.Properties.++-cancelˡ (LocState.ev-log (floc x)) (chain-events SR.run) []
               (trans (sym (chain-log SR.run)) (trans (L.LRel.l-log (Rel.r-loc F.R₀)) (sym (Data.List.Properties.++-identityʳ _))))
 
-  ev-start : ∀ n → Σ ℕ λ m → Same C P Sz uniform fits in-range sz-alloc sz-free img jmp-lbl br-lbl (suc m) s₀ (suc n) s₀
-  ev-start n = go (Run.ev C P Sz uniform fits in-range sz-alloc sz-free img jmp-lbl br-lbl Kp n G₁ F.R₀)
+  ev-start : ∀ n → Σ ℕ λ m → Same C P Sz uniform fits in-range sz-alloc sz-free sz-chain img jmp-lbl br-lbl brr-lbl (suc m) s₀ (suc n) s₀
+  ev-start n = go (Run.ev C P Sz uniform fits in-range sz-alloc sz-free sz-chain img jmp-lbl br-lbl brr-lbl Kp n G₁ F.R₀)
     where
-      go : Σ ℕ (λ m → Same C P Sz uniform fits in-range sz-alloc sz-free img jmp-lbl br-lbl m SR.z₆ n x)
-         → Σ ℕ λ m → Same C P Sz uniform fits in-range sz-alloc sz-free img jmp-lbl br-lbl (suc m) s₀ (suc n) s₀
+      go : Σ ℕ (λ m → Same C P Sz uniform fits in-range sz-alloc sz-free sz-chain img jmp-lbl br-lbl brr-lbl m SR.z₆ n x)
+         → Σ ℕ λ m → Same C P Sz uniform fits in-range sz-alloc sz-free sz-chain img jmp-lbl br-lbl brr-lbl (suc m) s₀ (suc n) s₀
       go (m , ee , ec) =
         (4 + (count C + 6)) + m
         , trans (flat-events-steps c₀ m) (trans (cong₂ _▹_ quiet ee) (sym (ev-unfold n P s₀ h0 st₀)))
@@ -315,5 +321,5 @@ module Start′ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
     where
       split : ((Σ ℕ λ j → FlatSteps EB j SR.z₆ y × k ≡ suc (4 + (count C + 6)) + j) ⊎ (Σ ℕ λ j → FlatSteps EB (suc j) y SR.z₆))
             → LocState.faulted (floc y) ≡ false
-      split (inj₁ (j , r , _)) = NoFault.sound C P Sz uniform fits in-range sz-alloc sz-free img jmp-lbl br-lbl Kp G₁ nf1 F.R₀ r
+      split (inj₁ (j , r , _)) = NoFault.sound C P Sz uniform fits in-range sz-alloc sz-free sz-chain img jmp-lbl br-lbl brr-lbl Kp G₁ nf1 F.R₀ r
       split (inj₂ (j , (hy , _) ∷ _)) = trans (chain-fault d hy) nf0

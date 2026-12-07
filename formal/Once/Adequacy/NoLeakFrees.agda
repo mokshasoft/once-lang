@@ -19,14 +19,14 @@ open import Data.Bool using (Bool; true; false)
 open import Data.List using (List; []; _∷_)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ)
-open import Data.Product using (_×_; _,_; proj₂)
+open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; cong)
 import Once.CCC.Machine.Locations
 import Once.Memory.HeapAddress
 import Once.Type
 open import Once.CCC.Machine.SMCore
-open import Once.CCC.Machine.Footprint using (HeapOpView; heapOpView; ho-alloc; ho-free; ho-none; no-alloc-of; no-free-of)
+open import Once.CCC.Machine.Footprint using (HeapOpView; heapOpView; ho-alloc; ho-free; ho-chain; ho-none; no-alloc-of; no-free-of; heap-of)
 open AbstractExec {FS} using (exec-abstract)
 open AllocState using (next-heap-ref; freed; block-size)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
@@ -39,14 +39,24 @@ HK fs t = (next-heap-ref (falloc t) ≡ next-heap-ref (falloc fs)) × (freed (fa
 
 NoAlloc NoFree : AbstractInstr → Set
 NoAlloc i = ∀ n → i ≡ instr-alloc-heap n → ⊥
-NoFree  i = ∀ n → i ≡ instr-free-heap n → ⊥
+NoFree  i = (∀ n → i ≡ instr-free-heap n → ⊥) × (∀ n → i ≡ instr-free-chain n → ⊥)
+
+-- (an instruction with no heap op frees nothing)
+no-free-op : ∀ {i} → heap-of i ≡ nothing → NoFree i
+no-free-op h = no-free-of h , no-chain h
+  where
+    jn : ∀ {A : Set} {x : A} → just x ≡ nothing → ⊥
+    jn ()
+    no-chain : ∀ {i} → heap-of i ≡ nothing → ∀ n → i ≡ instr-free-chain n → ⊥
+    no-chain h n refl = jn h
 
 abs-hk : ∀ i (s : LocState FS) (al : AllocState {FS}) → NoAlloc i → NoFree i
        → (next-heap-ref (proj₂ (exec-abstract i s al)) ≡ next-heap-ref al) × (freed (proj₂ (exec-abstract i s al)) ≡ freed al) × (block-size (proj₂ (exec-abstract i s al)) ≡ block-size al)
 abs-hk (instr-load _ _) s al na nf = refl , refl , refl
 abs-hk (instr-store _ _) s al na nf = refl , refl , refl
 abs-hk (instr-alloc-heap n) s al na nf = ⊥-elim (na n refl)
-abs-hk (instr-free-heap n)  s al na nf = ⊥-elim (nf n refl)
+abs-hk (instr-free-heap n)  s al na nf = ⊥-elim (proj₁ nf n refl)
+abs-hk (instr-free-chain n) s al na nf = ⊥-elim (proj₂ nf n refl)
 abs-hk instr-call-closure s al na nf = refl , refl , refl
 abs-hk (instr-sigop _) s al na nf = refl , refl , refl
 abs-hk instr-save-closure-reg s al na nf = refl , refl , refl
@@ -94,7 +104,7 @@ private
   call-sv-hk prog (SV-Code _)   fs = refl , refl , refl
 
   nz-hk : ∀ (v : StoredValue FS) fs → HK fs (do-nz v fs)
-  nz-hk (SV-Lit Once.Type.fits-int _)   fs = straight-keeps (HK fs) (instr-reg-op out-nz) fs (abs-hk (instr-reg-op out-nz) (floc fs) (falloc fs) (λ _ ()) (λ _ ())) (refl , refl , refl)
+  nz-hk (SV-Lit Once.Type.fits-int _)   fs = straight-keeps (HK fs) (instr-reg-op out-nz) fs (abs-hk (instr-reg-op out-nz) (floc fs) (falloc fs) (λ _ ()) ((λ _ ()) , (λ _ ()))) (refl , refl , refl)
   nz-hk (SV-Lit Once.Type.fits-float _) fs = refl , refl , refl
   nz-hk (SV-Tag _)  fs = refl , refl , refl
   nz-hk (SV-Ptr _)  fs = refl , refl , refl
@@ -115,7 +125,8 @@ step-hk : ∀ i prog fs → NoAlloc i → NoFree i → HK fs (flat-exec-instr i 
 step-hk (instr-load src r) prog fs na nf = straight-keeps (HK fs) (instr-load src r) fs (abs-hk (instr-load src r) (floc fs) (falloc fs) na nf) (refl , refl , refl)
 step-hk (instr-store r p) prog fs na nf = straight-keeps (HK fs) (instr-store r p) fs (abs-hk (instr-store r p) (floc fs) (falloc fs) na nf) (refl , refl , refl)
 step-hk (instr-alloc-heap n) prog fs na nf = ⊥-elim (na n refl)
-step-hk (instr-free-heap n)  prog fs na nf = ⊥-elim (nf n refl)
+step-hk (instr-free-heap n)  prog fs na nf = ⊥-elim (proj₁ nf n refl)
+step-hk (instr-free-chain n) prog fs na nf = ⊥-elim (proj₂ nf n refl)
 step-hk (instr-ctrl (c-label _))           prog fs na nf = refl , refl , refl
 step-hk (instr-ctrl (c-entry _ b))         prog fs na nf = refl , refl , refl
 step-hk (instr-ctrl (c-start b rsv))           prog fs na nf = refl , refl , refl
@@ -125,6 +136,9 @@ step-hk (instr-ctrl (c-ret b))             prog fs na nf = do-ret-keeps (HK fs) 
 step-hk (instr-ctrl (c-jmp n))             prog fs na nf = jump-hk (find-label prog n) fs
 step-hk (instr-ctrl (c-branch-tag-zero n)) prog fs na nf = test-hk (tag-test (flat-read-tag (falloc fs) (floc fs))) n prog fs
 step-hk (instr-reg-op out-nz)              prog fs na nf = nz-hk (readReg (LocState.regs (floc fs)) Output) fs
+step-hk (instr-reg-op (r-sigop si as d))   prog fs na nf =
+  straight-keeps (HK fs) (instr-reg-op (r-sigop si as d)) fs (abs-hk (instr-reg-op (r-sigop si as d)) (floc fs) (falloc fs) na nf) (refl , refl , refl)
+step-hk (instr-ctrl (c-branch-reg r z n))  prog fs na nf = test-hk (polar z (tag-test (just (readReg (LocState.regs (floc fs)) r)))) n prog fs
 step-hk instr-call-closure                 prog fs na nf = call-sv-hk prog (fclosure fs) fs
 step-hk instr-save-closure-reg             prog fs na nf = refl , refl , refl
 step-hk (instr-sigop si) prog fs na nf = straight-keeps (HK fs) (instr-sigop si) fs (abs-hk (instr-sigop si) (floc fs) (falloc fs) na nf) (refl , refl , refl)
@@ -147,6 +161,11 @@ open import Data.Bool using (_∨_)
 open MemOps {FS} using ()
 open AbstractExec {FS} using (heapRefOf)
 
+-- the chain free changes the allocator's marks alone
+chain-al : ∀ n fs → Σ (ℕ → Bool) λ m → proj₂ (exec-abstract (instr-free-chain n) (floc fs) (falloc fs)) ≡ record (falloc fs) { freed = m }
+chain-al n fs = AbstractExec.chain-alloc {FS} n (next-heap-ref (falloc fs)) (readReg (LocState.regs (floc fs)) Output)
+                  (readReg (LocState.regs (floc fs)) Input1) (floc fs) (falloc fs)
+
 -- (an instruction is an allocation, a free, or neither: D528, `Footprint.heapOpView`)
 
 step-next : ∀ i prog fs → (next-heap-ref (falloc (flat-exec-instr i prog fs)) ≡ next-heap-ref (falloc fs))
@@ -158,14 +177,18 @@ step-next i prog fs = by (heapOpView i)
     by (ho-alloc n) = straight-keeps P (instr-alloc-heap n) fs (inj₂ (n , refl , refl)) (inj₁ refl)
       where P = λ t → (next-heap-ref (falloc t) ≡ next-heap-ref (falloc fs)) ⊎ (Σ ℕ λ m → (instr-alloc-heap n ≡ instr-alloc-heap m) × (next-heap-ref (falloc t) ≡ suc (next-heap-ref (falloc fs))))
     by (ho-free n) = inj₁ (straight-keeps (λ t → next-heap-ref (falloc t) ≡ next-heap-ref (falloc fs)) (instr-free-heap n) fs refl refl)
-    by (ho-none h) = inj₁ (Data.Product.proj₁ (step-hk i prog fs (no-alloc-of h) (no-free-of h)))
+    by (ho-chain n) = inj₁ (straight-keeps (λ t → next-heap-ref (falloc t) ≡ next-heap-ref (falloc fs)) (instr-free-chain n) fs
+                        (cong next-heap-ref (proj₂ (chain-al n fs))) refl)
+    by (ho-none h) = inj₁ (Data.Product.proj₁ (step-hk i prog fs (no-alloc-of h) (no-free-op h)))
 
--- a mark set by the step: the free's block
+-- a mark set by the step: the free's block, or a chain free's
 step-freed : ∀ i prog fs r → freed (falloc (flat-exec-instr i prog fs)) r ≡ true
-           → (freed (falloc fs) r ≡ true) ⊎ (Σ ℕ λ n → (i ≡ instr-free-heap n) × (heapRefOf (readReg (LocState.regs (floc fs)) Input1) ≡ just r))
+           → (freed (falloc fs) r ≡ true) ⊎ ((Σ ℕ λ n → (i ≡ instr-free-heap n) × (heapRefOf (readReg (LocState.regs (floc fs)) Input1) ≡ just r))
+                                           ⊎ (Σ ℕ λ n → i ≡ instr-free-chain n))
 step-freed i prog fs r e = by (heapOpView i) e
   where
-    R = (freed (falloc fs) r ≡ true) ⊎ (Σ ℕ λ n → (i ≡ instr-free-heap n) × (heapRefOf (readReg (LocState.regs (floc fs)) Input1) ≡ just r))
+    R = (freed (falloc fs) r ≡ true) ⊎ ((Σ ℕ λ n → (i ≡ instr-free-heap n) × (heapRefOf (readReg (LocState.regs (floc fs)) Input1) ≡ just r))
+                                      ⊎ (Σ ℕ λ n → i ≡ instr-free-chain n))
     mark : ∀ n (mr : Maybe ℕ) → heapRefOf (readReg (LocState.regs (floc fs)) Input1) ≡ mr
          → AbstractExec.freeAtMark {FS} mr (freed (falloc fs)) r ≡ true
          → (freed (falloc fs) r ≡ true) ⊎ (Σ ℕ λ m → (instr-free-heap n ≡ instr-free-heap m) × (heapRefOf (readReg (LocState.regs (floc fs)) Input1) ≡ just r))
@@ -180,8 +203,9 @@ step-freed i prog fs r e = by (heapOpView i) e
     by : HeapOpView i → freed (falloc (flat-exec-instr i prog fs)) r ≡ true → R
     by (ho-alloc n) e′ = inj₁ (trans (Relation.Binary.PropositionalEquality.sym (straight-keeps (λ t → freed (falloc t) r ≡ freed (falloc fs) r) (instr-alloc-heap n) fs refl refl)) e′)
     by (ho-free n) e′ = straight-keeps (λ t → freed (falloc t) r ≡ true → R) (instr-free-heap n) fs
-                          (mark n (heapRefOf (readReg (LocState.regs (floc fs)) Input1)) refl) inj₁ e′
-    by (ho-none h) e′ = inj₁ (trans (Relation.Binary.PropositionalEquality.sym (Relation.Binary.PropositionalEquality.cong (λ f → f r) (Data.Product.proj₁ (Data.Product.proj₂ (step-hk i prog fs (no-alloc-of h) (no-free-of h)))))) e′)
+                          (λ e″ → Data.Sum.map₂ inj₁ (mark n (heapRefOf (readReg (LocState.regs (floc fs)) Input1)) refl e″)) inj₁ e′
+    by (ho-chain n) e′ = inj₂ (inj₂ (n , refl))
+    by (ho-none h) e′ = inj₁ (trans (Relation.Binary.PropositionalEquality.sym (Relation.Binary.PropositionalEquality.cong (λ f → f r) (Data.Product.proj₁ (Data.Product.proj₂ (step-hk i prog fs (no-alloc-of h) (no-free-op h)))))) e′)
 
 -- a block's size is changed by the step only if it allocates that block (the counter's)
 step-size : ∀ i prog fs r → (block-size (falloc (flat-exec-instr i prog fs)) r ≡ block-size (falloc fs) r)
@@ -198,7 +222,9 @@ step-size i prog fs r = by (heapOpView i)
     by (ho-alloc n) = straight-keeps (λ t → (block-size (falloc t) r ≡ block-size (falloc fs) r) ⊎ (Σ ℕ λ m → (instr-alloc-heap n ≡ instr-alloc-heap m) × (next-heap-ref (falloc fs) ≡ r)))
                         (instr-alloc-heap n) fs (sw n (r Data.Nat.Properties.≟ next-heap-ref (falloc fs))) (inj₁ refl)
     by (ho-free n) = inj₁ (straight-keeps (λ t → block-size (falloc t) r ≡ block-size (falloc fs) r) (instr-free-heap n) fs refl refl)
-    by (ho-none h) = inj₁ (Relation.Binary.PropositionalEquality.cong (λ f → f r) (Data.Product.proj₂ (Data.Product.proj₂ (step-hk i prog fs (no-alloc-of h) (no-free-of h)))))
+    by (ho-chain n) = inj₁ (straight-keeps (λ t → block-size (falloc t) r ≡ block-size (falloc fs) r) (instr-free-chain n) fs
+                        (cong (λ a → block-size a r) (proj₂ (chain-al n fs))) refl)
+    by (ho-none h) = inj₁ (Relation.Binary.PropositionalEquality.cong (λ f → f r) (Data.Product.proj₂ (Data.Product.proj₂ (step-hk i prog fs (no-alloc-of h) (no-free-op h)))))
 
 -- a freed mark stays through any step
 step-freed-mono : ∀ i prog fs r → freed (falloc fs) r ≡ true → freed (falloc (flat-exec-instr i prog fs)) r ≡ true
@@ -208,4 +234,7 @@ step-freed-mono i prog fs r e = by (heapOpView i)
     by (ho-alloc n) = trans (straight-keeps (λ t → freed (falloc t) r ≡ freed (falloc fs) r) (instr-alloc-heap n) fs refl refl) e
     by (ho-free n) = straight-keeps (λ t → freed (falloc t) r ≡ true) (instr-free-heap n) fs
                        (AbstractExec.freeMark-mono {FS} (readReg (LocState.regs (floc fs)) Input1) (freed (falloc fs)) r e) e
-    by (ho-none h) = trans (Relation.Binary.PropositionalEquality.cong (λ f → f r) (Data.Product.proj₁ (Data.Product.proj₂ (step-hk i prog fs (no-alloc-of h) (no-free-of h))))) e
+    by (ho-chain n) = straight-keeps (λ t → freed (falloc t) r ≡ true) (instr-free-chain n) fs
+                        (AbstractExec.chain-ind {FS} (λ _ al → freed al r ≡ true) (λ v _ al → AbstractExec.freeMark-mono {FS} v (freed al) r) (λ _ _ p → p)
+                           n (next-heap-ref (falloc fs)) (readReg (LocState.regs (floc fs)) Output) (readReg (LocState.regs (floc fs)) Input1) (floc fs) (falloc fs) e) e
+    by (ho-none h) = trans (Relation.Binary.PropositionalEquality.cong (λ f → f r) (Data.Product.proj₁ (Data.Product.proj₂ (step-hk i prog fs (no-alloc-of h) (no-free-op h))))) e

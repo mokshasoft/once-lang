@@ -41,6 +41,7 @@ open import Once.CCC.Codegen.AllocExpandClasses using (module Fetch)
 data SizeV : AbstractInstr → Set where
   szv-a    : ∀ k → SizeV (instr-alloc-heap k)
   szv-f    : ∀ k → SizeV (instr-free-heap k)
+  szv-c    : ∀ k → SizeV (instr-free-chain k)
   szv-none : ∀ {i} → size-of i ≡ [] → SizeV i
 
 size-view : ∀ i → SizeV i
@@ -62,26 +63,28 @@ size-view (instr-ctrl (c-ret b))             = szv-none refl
 size-view (instr-ctrl (c-start b rsv))           = szv-none refl
 size-view (instr-ctrl c-leave)               = szv-none refl
 size-view (instr-ctrl (c-branch-reg r z l))  = szv-none refl
-size-view (instr-free-chain k)               = szv-none refl
+size-view (instr-free-chain k)               = szv-c k
 
 sizes-++ : ∀ xs ys → sizes (xs ++ ys) ≡ sizes xs ++ sizes ys
 sizes-++ []       ys = refl
 sizes-++ (x ∷ xs) ys = trans (cong (size-of x ++_) (sizes-++ xs ys)) (sym (Data.List.Properties.++-assoc (size-of x) (sizes xs) (sizes ys)))
   where import Data.List.Properties
 
--- a size of the program: an allocation's or a free's, somewhere
-size-at : ∀ P k → k ∈ sizes P → Σ ℕ λ n → (fetch P n ≡ just (instr-alloc-heap k)) ⊎ (fetch P n ≡ just (instr-free-heap k))
+-- a size of the program: an allocation's, a free's or a chain free's, somewhere
+SizeAt : AbstractTrace → ℕ → ℕ → Set
+SizeAt P k n = (fetch P n ≡ just (instr-alloc-heap k)) ⊎ (fetch P n ≡ just (instr-free-heap k)) ⊎ (fetch P n ≡ just (instr-free-chain k))
+
+size-at : ∀ P k → k ∈ sizes P → Σ ℕ (SizeAt P k)
 size-at []      k ()
 size-at (x ∷ P) k m = at (size-view x) m
   where
-    up : (Σ ℕ λ n → (fetch P n ≡ just (instr-alloc-heap k)) ⊎ (fetch P n ≡ just (instr-free-heap k)))
-       → Σ ℕ λ n → (fetch (x ∷ P) n ≡ just (instr-alloc-heap k)) ⊎ (fetch (x ∷ P) n ≡ just (instr-free-heap k))
-    up (n , e) = suc n , e
-    at : ∀ {y} → SizeV y → k ∈ size-of y ++ sizes P → Σ ℕ λ n → (fetch (y ∷ P) n ≡ just (instr-alloc-heap k)) ⊎ (fetch (y ∷ P) n ≡ just (instr-free-heap k))
+    at : ∀ {y} → SizeV y → k ∈ size-of y ++ sizes P → Σ ℕ (SizeAt (y ∷ P) k)
     at (szv-a k′) (here refl) = 0 , inj₁ refl
     at (szv-a k′) (there m′)  = let (n , e) = size-at P k m′ in suc n , e
-    at (szv-f k′) (here refl) = 0 , inj₂ refl
+    at (szv-f k′) (here refl) = 0 , inj₂ (inj₁ refl)
     at (szv-f k′) (there m′)  = let (n , e) = size-at P k m′ in suc n , e
+    at (szv-c k′) (here refl) = 0 , inj₂ (inj₂ refl)
+    at (szv-c k′) (there m′)  = let (n , e) = size-at P k m′ in suc n , e
     at {y} (szv-none e) m′    = let (n , e′) = size-at P k (subst (λ z → k ∈ z ++ sizes P) e m′) in suc n , e′
 
 -- ★ the routines' sizes are the outlined program's
@@ -104,11 +107,16 @@ dsizes-pos P am k m = pos (size-at P k (∈-deduplicate⁻ Data.Nat.Properties._
         fetch-∈ : ∀ (xs : AbstractTrace) n′ {j} → fetch xs n′ ≡ just j → j ∈ xs
         fetch-∈ (x ∷ xs) zero    refl = here refl
         fetch-∈ (x ∷ xs) (suc n′) e   = there (fetch-∈ xs n′ e)
-    pos : (Σ ℕ λ n → (fetch P n ≡ just (instr-alloc-heap k)) ⊎ (fetch P n ≡ just (instr-free-heap k))) → 1 ≤ k
+    pos : Σ ℕ (SizeAt P k) → 1 ≤ k
     pos (n , inj₁ f) = lk n f
-    pos (n , inj₂ f) = lk n f
+    pos (n , inj₂ (inj₁ f)) = lk n f
+    pos (n , inj₂ (inj₂ f)) = lk n f
 
 -- ★ every size of the program is among them
 in-dsizes : ∀ P n k → (fetch P n ≡ just (instr-alloc-heap k)) ⊎ (fetch P n ≡ just (instr-free-heap k)) → k ∈ dsizes P
 in-dsizes P n k (inj₁ f) = ∈-deduplicate⁺ Data.Nat.Properties._≟_ (Fetch.sz-alloc {FS} P n k f)
 in-dsizes P n k (inj₂ f) = ∈-deduplicate⁺ Data.Nat.Properties._≟_ (Fetch.sz-free {FS} P n k f)
+
+-- …a chain free's too (D640)
+in-dsizes-chain : ∀ P n k → fetch P n ≡ just (instr-free-chain k) → k ∈ dsizes P
+in-dsizes-chain P n k f = ∈-deduplicate⁺ Data.Nat.Properties._≟_ (Fetch.sz-chain {FS} P n k f)

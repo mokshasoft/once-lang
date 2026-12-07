@@ -72,9 +72,11 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
 
   module _ (sz-alloc : ∀ n k → fetch P n ≡ just (instr-alloc-heap k) → Sz k)
            (sz-free  : ∀ n k → fetch P n ≡ just (instr-free-heap k) → Sz k)
+           (sz-chain : ∀ n k → fetch P n ≡ just (instr-free-chain k) → Sz k)
            (img      : ∀ n m → fetch P n ≡ just (instr-ctrl (c-label m)) → ImgL m)
            (jmp-lbl  : ∀ n m → fetch P n ≡ just (instr-ctrl (c-jmp m)) → ImgL m)
            (br-lbl   : ∀ n m → fetch P n ≡ just (instr-ctrl (c-branch-tag-zero m)) → ImgL m)
+           (brr-lbl  : ∀ n r z m → fetch P n ≡ just (instr-ctrl (c-branch-reg r z m)) → ImgL m)
            (no-lrec  : ∀ n k r → fetch P n ≡ just (instr-load (s-word (p-rec k)) r) → ⊥)
            (no-srec  : ∀ n k r → fetch P n ≡ just (instr-store r (p-rec k)) → ⊥)
            (em : Emitted P) (snd : Sound P start) where
@@ -86,7 +88,7 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
     Good : FlatState → Set
     Good fs = RunAt P fs × (fpc fs ≡ 0 → ⊥) × FlatWF fs × sv-below (AllocState.next-heap-ref (falloc fs)) (fclosure fs)
 
-    keeps : Ev.Keeps C P Sz uniform fits in-range sz-alloc sz-free img jmp-lbl br-lbl Good
+    keeps : Ev.Keeps C P Sz uniform fits in-range sz-alloc sz-free sz-chain img jmp-lbl br-lbl brr-lbl Good
     keeps = record
       { g-step = λ { {fs} {i} (r , ns , wf , cl) h f →
                      mkRunAt (RunAt.run-em r) (reach-step i fs (RunAt.run-reach r) f h)
@@ -114,7 +116,7 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
     S₁ : Once.CCC.Codegen.AllocExpandStart.Start {FS} x
     S₁ = record { s-heap = λ _ → refl ; s-next = refl ; s-free = λ _ → refl ; s-size = λ _ → refl ; s-ret = refl ; s-halt = refl }
 
-    module St = Ev.Start′ C P Sz uniform fits in-range sz-alloc sz-free img jmp-lbl br-lbl keeps start b rsv refl refl refl S₁ refl refl G₁
+    module St = Ev.Start′ C P Sz uniform fits in-range sz-alloc sz-free sz-chain img jmp-lbl br-lbl brr-lbl keeps start b rsv refl refl refl S₁ refl refl G₁
 
     -- ★★ THE ARCH RUNS THE EXPANSION, room-checked, with the program's trace: the
     -- expansion is emitted, its flat run never faults (from the start, through the

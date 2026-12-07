@@ -45,7 +45,7 @@ open import Once.CCC.Machine.Flat using (module FlatMachine)
 open FlatMachine {FS} using (fetch; find-fn; find-thunk; find-entry)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RunContext o FS slot-size word-eq using (Emitted; module Emitted; GuardAt)
 open import Once.CCC.Codegen.AllocExpand using (alloc-fn; free-fn; site-call; site-none; prim-routines; skip; skip-label; outline)
-open import Once.CCC.Machine.Footprint using (HeapOpView; heapOpView; ho-alloc; ho-free; ho-none)
+open import Once.CCC.Machine.Footprint using (HeapOpView; heapOpView; ho-alloc; ho-free; ho-chain; ho-none)
 open import Once.CCC.Codegen.AllocOutline {FS} using (site-same; NotR; RouI; ri-ae; ri-a; ri-r; ri-fe; ri-f; rou; rou-guard; module Out)
 
 private
@@ -63,6 +63,7 @@ private
     where go : ∀ {j} → HeapOpView j → Called j
           go (ho-alloc k) = c-alloc k
           go (ho-free k)  = c-free k
+          go (ho-chain k) = c-same refl
           go (ho-none h)  = c-same (site-none h)
 
   image-site : ∀ i → ImageI i → ImageI (site-call i)

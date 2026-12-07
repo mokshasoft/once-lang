@@ -152,7 +152,7 @@ flat-same-frames (instr-free-chain n) prog fs ff =
   straight-keeps (λ t → SameFrames t fs) (instr-free-chain n) fs
     (mkSameFrames (cong frame-slots ca) (cong saved-frames ca) refl) (mkSameFrames refl refl refl)
   where
-    ca = proj₂ (chain-alloc (AllocState.next-heap-ref (falloc fs)) (readReg (regs (floc fs)) Output) (readReg (regs (floc fs)) Input1) (floc fs) (falloc fs))
+    ca = proj₂ (chain-alloc _ (AllocState.next-heap-ref (falloc fs)) (readReg (regs (floc fs)) Output) (readReg (regs (floc fs)) Input1) (floc fs) (falloc fs))
 
 -- (`flat-stack-slot`, the single-field projection, is GONE: `SegWF` carries the
 -- whole frame stack now, so every consumer wants `flat-same-frames` itself.)

@@ -133,7 +133,7 @@ module LeftPres {FS : FrameSemantics} where
   abs-left (instr-free-heap n) s alloc = refl
   abs-left (instr-room n) s alloc = refl
   -- D633: the chain free writes the heap, or faults
-  abs-left (instr-free-chain n) s alloc = chain-keeps lft (λ _ _ → refl) (λ _ → refl) (AllocState.next-heap-ref alloc) (readReg (regs s) Output) (readReg (regs s) Input1) s alloc
+  abs-left (instr-free-chain n) s alloc = chain-keeps lft (λ _ _ → refl) (λ _ → refl) n (AllocState.next-heap-ref alloc) (readReg (regs s) Output) (readReg (regs s) Input1) s alloc
   abs-left (instr-ctrl c) s alloc = refl
 
   exec-abstract-left : ∀ (i : AbstractInstr) → LeftFree i → ∀ s alloc → lft (proj₁ (exec-abstract i s alloc)) ≡ lft s
@@ -340,7 +340,7 @@ module FaultPres {FS : FrameSemantics} where
   abs-fault (instr-free-heap n) s alloc _ = refl
   abs-fault (instr-room n) s alloc _ = refl
   abs-fault (instr-free-chain n) s alloc h =
-    chain-flt (AllocState.next-heap-ref alloc) (readReg (regs s) Output) (readReg (regs s) Input1) s alloc h
+    chain-flt n (AllocState.next-heap-ref alloc) (readReg (regs s) Output) (readReg (regs s) Input1) s alloc h
   abs-fault (instr-reg-op op) s alloc _ = refl
   abs-fault (instr-ctrl c) s alloc _ = refl
 

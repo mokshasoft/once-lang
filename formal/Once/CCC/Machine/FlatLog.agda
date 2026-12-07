@@ -124,7 +124,7 @@ module LogPres {FS : FrameSemantics} where
   exec-abstract-log (instr-free-heap n)      _ s alloc = refl
   exec-abstract-log (instr-room n)      _ s alloc = refl
   -- D633: the chain free writes the heap, or faults
-  exec-abstract-log (instr-free-chain n) _ s alloc = chain-keeps log (λ _ _ → refl) (λ _ → refl) (AllocState.next-heap-ref alloc) (readReg (regs s) Output) (readReg (regs s) Input1) s alloc
+  exec-abstract-log (instr-free-chain n) _ s alloc = chain-keeps log (λ _ _ → refl) (λ _ → refl) n (AllocState.next-heap-ref alloc) (readReg (regs s) Output) (readReg (regs s) Input1) s alloc
   exec-abstract-log (instr-ctrl c)           _ s alloc = refl
 
   -- The control helpers of the flat machine, by their own cases.

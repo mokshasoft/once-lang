@@ -60,7 +60,7 @@ open FlatEventTrace {FS} using (flat-events; flat-events-step; flat-events-fetch
                                ; flat-ctrls; flat-ctrls-step; flat-ctrls-fetch; ctrl-of; chain-ctrls; flat-ctrls-steps)
 open import Once.IR.Semantics.Out using (Out; _▹_)
 open import Data.Nat using (_≤_; z≤n; _<_)
-open import Once.CCC.Machine.Footprint using (HeapOpView; heapOpView; ho-alloc; ho-free; ho-none)
+open import Once.CCC.Machine.Footprint using (HeapOpView; heapOpView; ho-alloc; ho-free; ho-chain; ho-none)
 open import Once.CCC.Codegen.AllocExpandEvents {FS} using (ev-unfold; ct-unfold; ev-none; ct-none; ev-halt; ct-halt; meet; chain-fault)
 open FlatStepsAPI {FS} using (Sound)
 open FlatMachine {FS}
@@ -71,10 +71,16 @@ open LocState
 -- Relocation between two programs, at the targets an instruction uses
 ------------------------------------------------------------------------
 
+-- an instruction's jump to a label (D629: the register branch's too)
+JumpsTo : AbstractInstr → LabelId → Set
+JumpsTo i m = (i ≡ instr-ctrl (c-jmp m)) ⊎ (i ≡ instr-ctrl (c-branch-tag-zero m))
+             ⊎ (Σ AbstractReg λ r → Σ Bool λ z → i ≡ instr-ctrl (c-branch-reg r z m))
+
 -- what an instruction looks up, agreeing up to `d` (`p` the shifted program)
 Agree : ℕ → AbstractInstr → AbstractTrace → AbstractTrace → Set
 Agree d (instr-ctrl (c-jmp m))             p p′ = find-label p m ≡ Data.Maybe.map (d +_) (find-label p′ m)
 Agree d (instr-ctrl (c-branch-tag-zero m)) p p′ = find-label p m ≡ Data.Maybe.map (d +_) (find-label p′ m)
+Agree d (instr-ctrl (c-branch-reg r z m))  p p′ = find-label p m ≡ Data.Maybe.map (d +_) (find-label p′ m)
 Agree d (instr-ctrl (c-call-fn f))         p p′ = find-fn p f ≡ Data.Maybe.map (d +_) (find-fn p′ f)
 Agree d instr-call-closure                 p p′ = ∀ tg → find-thunk p tg ≡ Data.Maybe.map (d +_) (find-thunk p′ tg)
 {-# CATCHALL #-}
@@ -146,6 +152,11 @@ shifted-instrᵍ d (instr-ctrl (c-branch-tag-zero t))     p p′ fs fs' a sh@(lo
     (cong₂ (λ A L → tag-test (flat-read-tag A L)) la lo) a
 shifted-instrᵍ d instr-call-closure                     p p′ fs fs' a sh =
   shifted-call-closureᵍ d p p′ fs fs' a sh
+shifted-instrᵍ d (instr-reg-op (r-sigop si as o))       p p′ fs fs' _ sh = shifted-straight d (instr-reg-op (r-sigop si as o)) fs fs' sh
+shifted-instrᵍ d (instr-free-chain k)                   p p′ fs fs' _ sh = shifted-straight d (instr-free-chain k) fs fs' sh
+shifted-instrᵍ d (instr-ctrl (c-branch-reg r z t))      p p′ fs fs' a sh@(lo , _) =
+  shifted-test d t p p′ _ _ fs fs' sh
+    (cong (λ L → polar z (tag-test (just (readReg (regs L) r)))) lo) a
 
 ------------------------------------------------------------------------
 -- The routines' names: apart by size, and an alloc's from a free's
@@ -195,6 +206,7 @@ site-same {i′} {j} e nc = go (heapOpView i′) e
   where go : ∀ {x} → HeapOpView x → j ≡ site-call x → x ≡ j
         go (ho-alloc k) e′ = ⊥-elim (nc _ e′)
         go (ho-free k)  e′ = ⊥-elim (nc _ e′)
+        go (ho-chain k) e′ = sym e′
         go (ho-none h)  e′ = trans (sym (site-none h)) (sym e′)
 
 -- a site, called, is no label and no entry
@@ -203,6 +215,7 @@ label-site i = go (heapOpView i)
   where go : ∀ {i} → HeapOpView i → label-of? (site-call i) ≡ label-of? i
         go (ho-alloc k) = refl
         go (ho-free k)  = refl
+        go (ho-chain k) = refl
         go {i} (ho-none h) = cong label-of? (site-none h)
 
 entry-site : ∀ i → entry-of? (site-call i) ≡ entry-of? i
@@ -210,6 +223,7 @@ entry-site i = go (heapOpView i)
   where go : ∀ {i} → HeapOpView i → entry-of? (site-call i) ≡ entry-of? i
         go (ho-alloc k) = refl
         go (ho-free k)  = refl
+        go (ho-chain k) = refl
         go {i} (ho-none h) = cong entry-of? (site-none h)
 
 ------------------------------------------------------------------------
@@ -647,7 +661,7 @@ module Out (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
 
   -- what a plain instruction looks up agrees, up to `d`: no jump of the program's
   -- targets the skip label, and no call of its names a routine
-  agree : ∀ i → (∀ m → (i ≡ instr-ctrl (c-jmp m)) ⊎ (i ≡ instr-ctrl (c-branch-tag-zero m)) → ¬ skip-label ≡ m)
+  agree : ∀ i → (∀ m → JumpsTo i m → ¬ skip-label ≡ m)
         → (∀ f → i ≡ instr-ctrl (c-call-fn f) → NotR (e-fn f))
         → Agree d i P′ P
   agree (instr-load s r)                     nj nc = tt
@@ -661,7 +675,9 @@ module Out (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
   agree (instr-room k)                        nj nc = tt
   agree (instr-ctrl (c-label l))              nj nc = tt
   agree (instr-ctrl (c-jmp m))             nj nc = find-label-out m (nj m (inj₁ refl))
-  agree (instr-ctrl (c-branch-tag-zero m)) nj nc = find-label-out m (nj m (inj₂ refl))
+  agree (instr-ctrl (c-branch-tag-zero m)) nj nc = find-label-out m (nj m (inj₂ (inj₁ refl)))
+  agree (instr-ctrl (c-branch-reg r z m))  nj nc = find-label-out m (nj m (inj₂ (inj₂ (r , z , refl))))
+  agree (instr-free-chain k)                  nj nc = tt
   agree (instr-ctrl (c-entry e b))            nj nc = tt
   agree (instr-ctrl (c-call-fn f))         nj nc = find-entry-out (e-fn f) (nc f refl)
   agree (instr-ctrl (c-ret b))                nj nc = tt
@@ -672,7 +688,7 @@ module Out (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
   plain-step : ∀ (fs fs′ : FlatState) (q : ℕ) (i : AbstractInstr)
              → Shifted d fs′ fs → fpc fs ≡ suc q → fetch T q ≡ just i → site-call i ≡ i
              → LocState.halted (floc fs) ≡ false
-             → (∀ m → (i ≡ instr-ctrl (c-jmp m)) ⊎ (i ≡ instr-ctrl (c-branch-tag-zero m)) → ¬ skip-label ≡ m)
+             → (∀ m → JumpsTo i m → ¬ skip-label ≡ m)
              → (∀ f → i ≡ instr-ctrl (c-call-fn f) → NotR (e-fn f))
              → FlatSteps P′ 1 fs′ (flat-exec-instr i P′ fs′) × Shifted d (flat-exec-instr i P′ fs′) (flat-exec-instr i P fs)
   plain-step fs fs′ q i sh@(lo , al , pc , rt , lk , cl) pq ft e h nj nc =
@@ -750,7 +766,7 @@ module Out (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
              (g-nf   : ∀ {fs i} → Good fs → LocState.halted (floc fs) ≡ false → fetch P (fpc fs) ≡ just i
                      → LocState.faulted (floc (flat-exec-instr i P fs)) ≡ false)
              (sz     : ∀ q k → (fetch T q ≡ just (instr-alloc-heap k)) ⊎ (fetch T q ≡ just (instr-free-heap k)) → k ∈ ks)
-             (nj     : ∀ q i m → fetch T q ≡ just i → (i ≡ instr-ctrl (c-jmp m)) ⊎ (i ≡ instr-ctrl (c-branch-tag-zero m)) → ¬ skip-label ≡ m)
+             (nj     : ∀ q i m → fetch T q ≡ just i → JumpsTo i m → ¬ skip-label ≡ m)
              (nc     : ∀ q i f → fetch T q ≡ just i → i ≡ instr-ctrl (c-call-fn f) → NotR (e-fn f))
              where
 
@@ -800,6 +816,10 @@ module Out (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
               let g = gate-true (gate-ok (instr-free-heap k) (floc fs) (falloc fs)) (instr-free-heap k) fs (g-nf G h (fP e))
                   (fs″ , c , ce , sh′) = free-site fs fs′ q k (sz q k (inj₂ e)) sh pq e h (g-link G (fP e) (not-entry-f k)) g
               in go h (fP e) c ce z≤n sh′
+            view (ho-chain k) e =
+              let (c , sh′) = plain-step fs fs′ q (instr-free-chain k) sh pq e refl h (λ m w → nj q _ m e w) (λ f w → nc q _ f e w)
+              in go h (fP e) c (trans (Data.List.Properties.++-identityʳ _) (cong (λ L → FlatEventTrace.ev-of-loc {FS} (instr-free-chain k) L) lo))
+                    (subst (_≤ ctrl-of (instr-free-chain k) + 0) refl (Data.Nat.Properties.m≤m+n (ctrl-of (instr-free-chain k)) 0)) sh′
             view {j} (ho-none hn) e =
               let (c , sh′) = plain-step fs fs′ q j sh pq e (site-none hn) h (λ m w → nj q j m e w) (λ f w → nc q j f e w)
               in go h (fP e) c (trans (Data.List.Properties.++-identityʳ _) (cong (λ L → FlatEventTrace.ev-of-loc {FS} j L) lo))
@@ -858,6 +878,9 @@ module Out (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
               let g = gate-true (gate-ok (instr-free-heap k) (floc fs) (falloc fs)) (instr-free-heap k) fs (g-nf G h fP)
                   (fs″ , c , _ , sh′) = free-site fs fs′ q k (sz q k (inj₂ t)) sh e t h (g-link G fP (λ e′ bb ())) g
               in 3 , fs″ , c , sh′
+            view (ho-chain k) t fP =
+              let (c , sh′) = plain-step fs fs′ q (instr-free-chain k) sh e t refl h (λ m w → nj q _ m t w) (λ f′ w → nc q _ f′ t w)
+              in 0 , _ , c , sh′
             view {j} (ho-none hn) t fP =
               let (c , sh′) = plain-step fs fs′ q j sh e t (site-none hn) h (λ m w → nj q j m t w) (λ f′ w → nc q j f′ t w)
               in 0 , _ , c , sh′

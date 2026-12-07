@@ -335,19 +335,19 @@ du_run_278 v0 v1 v2
         -> coe
              MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
              (coe
-                MAlonzo.Code.Once.CCC.Machine.Flat.du_gate'45'ok_1062 (coe v1)
+                MAlonzo.Code.Once.CCC.Machine.Flat.du_gate'45'ok_1058 (coe v1)
                 (coe v3) (coe v4))
              (coe
                 C_mem_270
                 (coe
                    MAlonzo.Code.Agda.Builtin.Sigma.d_fst_28
                    (coe
-                      MAlonzo.Code.Once.CCC.Machine.SMCore.d_exec'45'abstract_5544
+                      MAlonzo.Code.Once.CCC.Machine.SMCore.d_exec'45'abstract_5866
                       (coe v0) (coe v1) (coe v3) (coe v4)))
                 (coe
                    MAlonzo.Code.Agda.Builtin.Sigma.d_snd_30
                    (coe
-                      MAlonzo.Code.Once.CCC.Machine.SMCore.d_exec'45'abstract_5544
+                      MAlonzo.Code.Once.CCC.Machine.SMCore.d_exec'45'abstract_5866
                       (coe v0) (coe v1) (coe v3) (coe v4))))
              (coe
                 C_mem_270
@@ -1909,10 +1909,10 @@ du_enterM_800 v0 v1 v2
                 (coe MAlonzo.Code.Once.CCC.Machine.SMCore.d_left_608 (coe v3))
                 (coe MAlonzo.Code.Once.CCC.Machine.SMCore.d_faulted_610 (coe v3)))
              (coe
-                MAlonzo.Code.Once.CCC.Machine.Flat.d_grow'45'frame_1634 (coe v0)
+                MAlonzo.Code.Once.CCC.Machine.Flat.d_grow'45'frame_1630 (coe v0)
                 (coe v1)
                 (coe
-                   MAlonzo.Code.Once.CCC.Machine.Flat.d_enter'45'call_1172 (coe v0)
+                   MAlonzo.Code.Once.CCC.Machine.Flat.d_enter'45'call_1168 (coe v0)
                    (coe v4)))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.VCode.Machine.leaveM
@@ -1942,7 +1942,7 @@ du_leaveM_810 v0 v1
              (coe
                 C_mem_270 (coe v2)
                 (coe
-                   MAlonzo.Code.Once.CCC.Machine.Flat.du_leave'45'frame_1188
+                   MAlonzo.Code.Once.CCC.Machine.Flat.du_leave'45'frame_1184
                    (coe v3)))
              (coe
                 C_mem_270

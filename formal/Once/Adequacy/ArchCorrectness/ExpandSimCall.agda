@@ -52,8 +52,8 @@ open import Once.Adequacy.ArchCorrectness.FlatCore.RunContext o FS slot-size wor
   using (Emitted; module Emitted; RunAt; mkRunAt; module RunAt; reach-start; reach-step; run-sound)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RunWF o FS slot-size word-eq
   using (run-step-pc-pos; start-at-zero; run-link-at-thunk)
-open import Once.CCC.Machine.Footprint using (HeapOpView; heapOpView; ho-alloc; ho-free; ho-none)
-open import Once.CCC.Codegen.AllocOutline {FS} using (module Out; NotR; RouI; ri-a; ri-f; rou; site-same)
+open import Once.CCC.Machine.Footprint using (HeapOpView; heapOpView; ho-alloc; ho-free; ho-chain; ho-none)
+open import Once.CCC.Codegen.AllocOutline {FS} using (module Out; NotR; JumpsTo; RouI; ri-a; ri-f; rou; site-same)
 open import Once.Adequacy.ArchCorrectness.OutlineEmitted o FS slot-size word-eq using (emitted)
 import Once.Adequacy.ArchCorrectness.ExpandSim
 
@@ -70,11 +70,13 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
            (ks-pos : ∀ k → k ∈ ks → 1 ≤ k)
            (ks-sz  : ∀ k → k ∈ ks → Sz k)
            (sz     : ∀ q′ k → (fetch T q′ ≡ just (instr-alloc-heap k)) ⊎ (fetch T q′ ≡ just (instr-free-heap k)) → k ∈ ks)
-           (nj     : ∀ q′ i m → fetch T q′ ≡ just i → (i ≡ instr-ctrl (c-jmp m)) ⊎ (i ≡ instr-ctrl (c-branch-tag-zero m)) → ¬ skip-label ≡ m)
+           (szc    : ∀ q′ k → fetch T q′ ≡ just (instr-free-chain k) → k ∈ ks)
+           (nj     : ∀ q′ i m → fetch T q′ ≡ just i → JumpsTo i m → ¬ skip-label ≡ m)
            (nc     : ∀ q′ i f → fetch T q′ ≡ just i → i ≡ instr-ctrl (c-call-fn f) → NotR (e-fn f))
            (img    : ∀ n m → fetch P n ≡ just (instr-ctrl (c-label m)) → ImgL m)
            (jmp-lbl : ∀ n m → fetch P n ≡ just (instr-ctrl (c-jmp m)) → ImgL m)
            (br-lbl : ∀ n m → fetch P n ≡ just (instr-ctrl (c-branch-tag-zero m)) → ImgL m)
+           (brr-lbl  : ∀ n r z m → fetch P n ≡ just (instr-ctrl (c-branch-reg r z m)) → ImgL m)
            (no-lrec : ∀ n k r → fetch P n ≡ just (instr-load (s-word (p-rec k)) r) → ⊥)
            (no-srec : ∀ n k r → fetch P n ≡ just (instr-store r (p-rec k)) → ⊥)
            where
@@ -158,6 +160,17 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
               go (w-lab _ ())
               go (w-own q′ i′ _ ft ei) = br-lbl (suc q′) m (trans ft (cong just (site-same ei (λ f ()))))
 
+      brr′ : ∀ n r z m → fetch P′ n ≡ just (instr-ctrl (c-branch-reg r z m)) → ImgL m
+      brr′ n r z m f = go (where-P′ n _ f)
+        where go : WhereP′ n (instr-ctrl (c-branch-reg r z m)) → ImgL m
+              go (w-start _ ())
+              go (w-jmp _ ())
+              go (w-rou j _ rf) = ⊥-elim (no (rou ks j _ rf))
+                where no : RouI ks (instr-ctrl (c-branch-reg r z m)) → ⊥
+                      no ()
+              go (w-lab _ ())
+              go (w-own q′ i′ _ ft ei) = brr-lbl (suc q′) r z m (trans ft (cong just (site-same ei (λ f ()))))
+
       no-lrec′ : ∀ n k r → fetch P′ n ≡ just (instr-load (s-word (p-rec k)) r) → ⊥
       no-lrec′ n k r f = go (where-P′ n _ f)
         where go : WhereP′ n (instr-load (s-word (p-rec k)) r) → ⊥
@@ -186,6 +199,7 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
         where nope : ∀ {y} → HeapOpView y → ¬ instr-alloc-heap k ≡ site-call y
               nope (ho-alloc k′) ()
               nope (ho-free k′)  ()
+              nope (ho-chain k′) ()
               nope {y} (ho-none h) e′ = clash (subst (λ z → site-call z ≡ z) (sym (trans e′ (site-none h))) (site-none h))
                 where clash : ¬ site-call (instr-alloc-heap k) ≡ instr-alloc-heap k
                       clash ()
@@ -195,6 +209,7 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
         where nope : ∀ {y} → HeapOpView y → ¬ instr-free-heap k ≡ site-call y
               nope (ho-alloc k′) ()
               nope (ho-free k′)  ()
+              nope (ho-chain k′) ()
               nope {y} (ho-none h) e′ = clash (subst (λ z → site-call z ≡ z) (sym (trans e′ (site-none h))) (site-none h))
                 where clash : ¬ site-call (instr-free-heap k) ≡ instr-free-heap k
                       clash ()
@@ -222,6 +237,18 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
               go (w-lab _ ())
               go (w-own q′ i′ _ ft ei) = ⊥-elim (no-free k i′ ei)
 
+      -- its chain frees: the program's own, at the sizes of `ks` (D640)
+      sz-chain′ : ∀ n k → fetch P′ n ≡ just (instr-free-chain k) → Sz k
+      sz-chain′ n k f = go (where-P′ n _ f)
+        where go : WhereP′ n (instr-free-chain k) → Sz k
+              go (w-start _ ())
+              go (w-jmp _ ())
+              go (w-rou j _ r) = ⊥-elim (no (rou ks j _ r))
+                where no : RouI ks (instr-free-chain k) → ⊥
+                      no ()
+              go (w-lab _ ())
+              go (w-own q′ i′ _ ft ei) = ks-sz k (szc q′ k (trans ft (cong just (site-same ei (λ f ())))))
+
     module ES = Once.Adequacy.ArchCorrectness.ExpandSim o A
 
     -- ★★ THE ARCH RUNS THE CALL MODE, room-checked, with the program's trace: the
@@ -231,7 +258,7 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
              → Machine.trace (δ env (compile (room-checks (expand C P′)))) init ⊑ᵗ⟨ _≡_ ⟩ ⟦ just q ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)
     sim-call tb fl =
       ES.sim-exp C small in-range fits q b rsv (skip ks ++ map site-call T) env Sz uniform
-        sz-alloc′ sz-free′ (lab′ ImgL skip-img img) (jmp′ ImgL skip-img jmp-lbl) br′ no-lrec′ no-srec′ em′ snd′ tb shows′
+        sz-alloc′ sz-free′ sz-chain′ (lab′ ImgL skip-img img) (jmp′ ImgL skip-img jmp-lbl) br′ brr′ no-lrec′ no-srec′ em′ snd′ tb shows′
       where
         shows′ : FlatShows FS P′ start q
         shows′ k = let (N , e , c) = fl k ; (m , ee , ec) = R.start-ev start refl refl refl G₁ N

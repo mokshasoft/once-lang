@@ -7,7 +7,8 @@
 -- An instruction the primitive program fetches (an emittable one: no start, no
 -- room check, no fixed-offset or frame form, no record word) and steps without
 -- faulting is matched by its expansion's steps, the relation kept: one step
--- for an instruction the expansion keeps, the push's six for a free, the pop's
+-- for an instruction the expansion keeps, the push's six for a free, the splice's five for a
+-- chain free (D633), the pop's
 -- fourteen or the bump's ten for an alloc.
 ------------------------------------------------------------------------
 
@@ -41,6 +42,7 @@ open import Once.CCC.Codegen.AllocExpandPc {FS} using (off; fetch-exp)
 open import Once.CCC.Codegen.AllocExpandStep {FS} using (module L)
 import Once.CCC.Codegen.AllocExpandSim
 import Once.CCC.Codegen.AllocExpandFree
+import Once.CCC.Codegen.AllocExpandChain
 import Once.CCC.Codegen.AllocExpandAlloc
 import Once.CCC.Machine.FlatStoreWF
 
@@ -50,6 +52,7 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
          (in-range : ∀ k → cls C k < count C)
          (sz-alloc : ∀ n k → fetch P n ≡ just (instr-alloc-heap k) → Sz k)
          (sz-free  : ∀ n k → fetch P n ≡ just (instr-free-heap k) → Sz k)
+         (sz-chain : ∀ n k → fetch P n ≡ just (instr-free-chain k) → Sz k)
          (img      : ∀ n m → fetch P n ≡ just (instr-ctrl (c-label m)) → ImgL m)
          (jmp-lbl  : ∀ n m → fetch P n ≡ just (instr-ctrl (c-jmp m)) → ImgL m)
          (br-lbl   : ∀ n m → fetch P n ≡ just (instr-ctrl (c-branch-tag-zero m)) → ImgL m)
@@ -58,6 +61,7 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
   module S = Once.CCC.Codegen.AllocExpandSim {FS}
   E = expand C P
   module FR = Once.CCC.Codegen.AllocExpandFree.Step {FS} C P Sz uniform fits in-range sz-free
+  module CH = Once.CCC.Codegen.AllocExpandChain.Step {FS} C P Sz uniform fits in-range sz-chain
   module AL = Once.CCC.Codegen.AllocExpandAlloc.AStep {FS} C P Sz uniform fits in-range sz-alloc img
   module WF = Once.CCC.Machine.FlatStoreWF FS
 
@@ -112,6 +116,11 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
       free-run : ∀ {fs gs} → Σ FlatState (λ gs′ → FlatSteps E 6 gs gs′ × Rel C P Sz fs gs′)
                → Σ FlatState λ gs′ → Σ (FlatSteps E 6 gs gs′) λ c → (0 ≤ chain-ctrls c) × Rel C P Sz fs gs′
       free-run (gs′ , c , R′) = gs′ , c , z≤n , R′
+  dispatch R (instr-free-chain k) f em ns nr h nf wf cw = 4 , chain-run (CH.step-chain R k f h nf)
+    where
+      chain-run : ∀ {fs gs} → Σ FlatState (λ gs′ → FlatSteps E 5 gs gs′ × Rel C P Sz fs gs′)
+                → Σ FlatState λ gs′ → Σ (FlatSteps E 5 gs gs′) λ c → (0 ≤ chain-ctrls c) × Rel C P Sz fs gs′
+      chain-run (gs′ , c , R′) = gs′ , c , z≤n , R′
   dispatch {fs} R (instr-ctrl (c-label l)) f em ns nr h nf wf cw = kept R _ f refl h (S.step-label C P Sz R l f)
   dispatch {fs} R (instr-ctrl (c-jmp l)) f em ns nr h nf wf cw = kept R _ f refl h (S.step-jmp C P Sz R l (jmp-lbl (fpc fs) l f) f)
   dispatch {fs} R (instr-ctrl (c-branch-tag-zero l)) f em ns nr h nf wf cw = kept R _ f refl h (S.step-branch C P Sz R l (br-lbl (fpc fs) l f) f nf)

@@ -96,6 +96,7 @@ import Once.LinCore.ImageAll
 import Once.LinCore.ImageOwned
 import Once.LinCore.ImageBlocks
 open import Once.LinCore.Jumps fmt ans bw using (jump-of; jmp; Jmps; Jmps-nj; mvPS-nj; mvSP-nj; module Closed; module Free)
+import Once.CCC.Codegen.AllocOutline
 
 import Once.CCC.Codegen.AllocExpand
 import Once.CCC.Codegen.AllocExpandClasses
@@ -268,6 +269,8 @@ module DL {FS : FrameSemantics} where
   ilab-sv instr-save-closure-reg = refl
   ilab-sv (instr-alloc-heap _) = refl
   ilab-sv (instr-reg-op _) = refl
+  ilab-sv (instr-ctrl (c-branch-reg _ _ _)) = refl
+  ilab-sv (instr-free-chain _) = refl
   private
     -- a jump label apart from a trace's is no defined label of it
     not-once : ∀ {xs l y} → All (l ≢_) (Labs xs) → once l ≡ y
@@ -539,6 +542,9 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
     br-path : ∀ n m → fetch image n ≡ just (instr-ctrl (c-branch-tag-zero m)) → Once.CCC.Codegen.AllocExpand.ImgL m
     br-path n m f = path-of (Data.List.Relation.Unary.All.lookup (jmp-pt image jumps-in) (fetch-∈ {FS} image n f) m refl)
 
+    brr-path : ∀ n r z m → fetch image n ≡ just (instr-ctrl (c-branch-reg r z m)) → Once.CCC.Codegen.AllocExpand.ImgL m
+    brr-path n r z m f = path-of (Data.List.Relation.Unary.All.lookup (jmp-pt image jumps-in) (fetch-∈ {FS} image n f) m refl)
+
     ----------------------------------------------------------------------
     -- D482: THE OUTLINED IMAGE'S NAMES — no jump of the image's targets the
     -- skip label (its owner one part, a block's two), and no call of the image's
@@ -556,10 +562,11 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
       first : CanonicalName → List String
       first c = Data.List.take 1 (CanonicalName.parts c)
 
-    skip-apart : ∀ q i m → fetch t q ≡ just i → (i ≡ instr-ctrl (c-jmp m)) ⊎ (i ≡ instr-ctrl (c-branch-tag-zero m))
+    skip-apart : ∀ q i m → fetch t q ≡ just i → Once.CCC.Codegen.AllocOutline.JumpsTo {FS} i m
                → ¬ Once.CCC.Codegen.AllocExpand.skip-label ≡ m
     skip-apart q i m f (inj₁ refl) = skip-of (Data.List.Relation.Unary.All.lookup (jmp-pt image jumps-in) (fetch-∈ {FS} image (suc q) f) m refl)
-    skip-apart q i m f (inj₂ refl) = skip-of (Data.List.Relation.Unary.All.lookup (jmp-pt image jumps-in) (fetch-∈ {FS} image (suc q) f) m refl)
+    skip-apart q i m f (inj₂ (inj₁ refl)) = skip-of (Data.List.Relation.Unary.All.lookup (jmp-pt image jumps-in) (fetch-∈ {FS} image (suc q) f) m refl)
+    skip-apart q i m f (inj₂ (inj₂ (_ , _ , refl))) = skip-of (Data.List.Relation.Unary.All.lookup (jmp-pt image jumps-in) (fetch-∈ {FS} image (suc q) f) m refl)
 
     calls-apart : ∀ q i f → fetch t q ≡ just i → i ≡ instr-ctrl (c-call-fn f)
                 → ∀ k → (¬ e-fn (Once.CCC.Codegen.AllocExpand.alloc-fn k) ≡ e-fn f) × (¬ e-fn (Once.CCC.Codegen.AllocExpand.free-fn k) ≡ e-fn f)
@@ -702,6 +709,8 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
       refs-ok instr-save-closure-reg r jin m = []
       refs-ok (instr-alloc-heap _) r jin m = []
       refs-ok (instr-reg-op _) r jin m = []
+      refs-ok (instr-ctrl (c-branch-reg _ _ n)) r jin m = lab-G (jin n refl) ∷ []
+      refs-ok (instr-free-chain _) r jin m = []
     -- ★★ the file's references resolve
     resolved : All G (arefs P′)
     resolved =
@@ -902,7 +911,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
       open import Data.List.Membership.Propositional.Properties using (∈-++⁻; ∈-map⁻)
       open import Once.CCC.Codegen.AllocExpand using (site-call; site-none; prim-routines; skip; skip-label; alloc-fn; free-fn)
       open import Once.CCC.Codegen.AllocOutline {FS} using (RouI; ri-ae; ri-a; ri-r; ri-fe; ri-f; rou)
-      open import Once.CCC.Machine.Footprint using (HeapOpView; heapOpView; ho-alloc; ho-free; ho-none)
+      open import Once.CCC.Machine.Footprint using (HeapOpView; heapOpView; ho-alloc; ho-free; ho-chain; ho-none)
       import Once.CCC.Codegen.AllocOutlineSizes
       module XX = Once.LinCore.ImageSymsX.X fmt ans bw {FS} C
       module DLX = DL {FS}
@@ -1127,6 +1136,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
                 site : ∀ {x} → HeapOpView x → x ∈ t → AllR (site-call x)
                 site (ho-alloc k) mx = entᵒ-Gᶜ (proj₁ (rents-in k (sz-of mx (inj₁ refl)))) ∷ []
                 site (ho-free k) mx  = entᵒ-Gᶜ (proj₂ (rents-in k (sz-of mx (inj₂ refl)))) ∷ []
+                site {x} (ho-chain k) mx = Data.List.Relation.Unary.All.map toᶜ (refs-ok x (ref-of (there mx)) (Data.List.Relation.Unary.All.lookup (jmp-pt image jumps-in) (there mx)) (there mx))
                 site {x} (ho-none h) mx = subst AllR (sym (site-none h))
                   (Data.List.Relation.Unary.All.map toᶜ (refs-ok x (ref-of (there mx)) (Data.List.Relation.Unary.All.lookup (jmp-pt image jumps-in) (there mx)) (there mx)))
         refs-c : ∀ i → i ∈ imageᶜ → AllR i
@@ -1268,6 +1278,8 @@ module Img (nm : CanonicalName) {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     toRef instr-save-closure-reg r = tt
     toRef (instr-alloc-heap _) r = tt
     toRef (instr-reg-op _) r = tt
+    toRef (instr-ctrl (c-branch-reg _ _ _)) r = tt
+    toRef (instr-free-chain _) r = tt
 
   sym-inv : II.SymInv
   sym-inv = record

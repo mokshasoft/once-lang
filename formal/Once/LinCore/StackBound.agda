@@ -74,7 +74,7 @@ slots-ea (instr-ctrl c) s a = refl
 slots-ea (instr-free-heap n) s a = refl
 -- D633: the chain free marks blocks freed alone
 slots-ea (instr-free-chain n) s a =
-  cong frame-slots (proj₂ (AbstractExec.chain-alloc {FS} (AllocState.next-heap-ref a) (readReg (LocState.regs s) Output) (readReg (LocState.regs s) Input1) s a))
+  cong frame-slots (proj₂ (AbstractExec.chain-alloc {FS} _ (AllocState.next-heap-ref a) (readReg (LocState.regs s) Output) (readReg (LocState.regs s) Input1) s a))
 slots-ea (instr-room k) s a = refl
 
 ------------------------------------------------------------------------
