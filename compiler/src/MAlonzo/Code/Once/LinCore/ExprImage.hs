@@ -358,7 +358,7 @@ du_imageU_134 ::
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2994]
 du_imageU_134 v0 v1 v2 v3 v4 v5 v6
   = coe
-      MAlonzo.Code.Once.LinCore.VEmit.d_progC_1494 (coe v0)
+      MAlonzo.Code.Once.LinCore.VEmit.d_progC_1508 (coe v0)
       (coe MAlonzo.Code.Once.LinCore.Loader.d_ldConst_10) (coe v2)
       (coe v1)
       (coe

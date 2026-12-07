@@ -183,15 +183,16 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
   rdOK f []            ms = true
   rdOK f ((s , d) ∷ q) ms = srcOf (f s) ms ∧ rdOK (λ y → f (stepB s d y)) q ms
 
-  -- a location of `ms`, or the breaker
+  -- a location of `al`, or the breaker
   inMs : List (Loc × Loc) → Loc → Bool
-  inMs ms z = eqLoc z tmpL Data.Bool.∨ (srcOf z ms Data.Bool.∨ tgtOf z ms)
+  inMs al z = eqLoc z tmpL Data.Bool.∨ (srcOf z al Data.Bool.∨ tgtOf z al)
 
+  -- (`al`: every argument/parameter pair, the coalesced ones too, so each parameter is checked)
   pmOK : List (Loc × Loc) → List (Loc × Loc) → Bool
-  pmOK ms q = allM (λ m → eqLoc (backL q (proj₂ m)) (proj₁ m)) ms
-              ∧ allM (λ m → eqLoc (proj₂ m) tmpL Data.Bool.∨ tgtOf (proj₂ m) ms) q
-              ∧ rdOK (λ y → y) q ms
-              ∧ allM (λ m → inMs ms (proj₁ m) ∧ inMs ms (proj₂ m)) q
+  pmOK al q = allM (λ m → eqLoc (backL q (proj₂ m)) (proj₁ m)) al
+              ∧ allM (λ m → eqLoc (proj₂ m) tmpL Data.Bool.∨ tgtOf (proj₂ m) al) q
+              ∧ rdOK (λ y → y) q al
+              ∧ allM (λ m → inMs al (proj₁ m) ∧ inMs al (proj₂ m)) q
 
   ----------------------------------------------------------------------
   -- the frame: the buffer's size, then the save slot, then the names
@@ -322,6 +323,12 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
     pairsL []       ps       = []
     pairsL (a ∷ as) []       = []
 
+    -- every argument/parameter pair
+    pairsA : List ℕ → List ℕ → List (Loc × Loc)
+    pairsA (a ∷ as) (p ∷ ps) = (locOf a , locOf p) ∷ pairsA as ps
+    pairsA []       ps       = []
+    pairsA (a ∷ as) []       = []
+
     -- the argument/parameter pairs whose locations differ (D566's)
     differ : List ℕ → List ℕ → List ℕ × List ℕ
     differ (a ∷ as) (p ∷ ps) = let r = differ as ps in if locN a ≡ᵇ locN p then r else (a ∷ proj₁ r , p ∷ proj₂ r)
@@ -333,12 +340,12 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
     bufMoves as ps′ = toBuf 0 (proj₁ (differ as ps′)) ++ fromBuf 0 (proj₂ (differ as ps′))
 
     -- ★ D648: the parallel move's sequence when it passes its check, else the buffer's
-    movesChk : List ℕ → List ℕ → List (Loc × Loc) → List (Loc × Loc) → AbstractTrace
-    movesChk as ps′ ms q = if pmOK ms q then movesL q else bufMoves as ps′
+    movesChk : List ℕ → List ℕ → List (Loc × Loc) → AbstractTrace
+    movesChk as ps′ q = if pmOK (pairsA as ps′) q then movesL q else bufMoves as ps′
 
     -- a jump's moves: its arguments onto the target's parameters, location to location
     movesTo : (ℕ → List ℕ) → ℕ → List ℕ → AbstractTrace
-    movesTo ps l as = movesChk as (ps l) (pairsL as (ps l)) (pmSeq (pairsL as (ps l)))
+    movesTo ps l as = movesChk as (ps l) (pmSeq (pairsL as (ps l)))
 
     -- a jump to block `l`, none when `l` is the next block `nx` (the code falls into it)
     goto : ℕ → ℕ → AbstractTrace

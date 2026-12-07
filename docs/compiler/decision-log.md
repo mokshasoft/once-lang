@@ -28196,11 +28196,13 @@ and that the fuel `2n + 1` suffices. Instead, the sequence is checked, the way D
 - `pmSeq ms`: the single moves, as a list of location pairs. `movesL` gives their code (the same code
   as before).
 - `backL q x`: the location whose word `x` holds after the sequence `q`, one `stepB` per move.
-- `pmOK ms q`: every target of `ms` ends holding its source's word (`backL q d = s`); `q` writes
+- `pmOK al q`, over every argument/parameter pair (`pairsA`, the coalesced ones too, so every
+  parameter is checked alike): every parameter's location ends holding its argument's word
+  (`backL q d = s`); `q` writes
   only targets and the breaker; and each move reads a word that was at a source of `ms` before the
   sequence (`rdOK`, back through the moves before it), so no move reads an undefined location; and
   every location `q` touches is one of `ms`'s or the breaker (`inMs`), so each fits the frame.
-- `movesTo` = `movesL q` when `pmOK` passes, else `bufMoves` (D566's `differ`/`toBuf`/`fromBuf`,
+- `movesTo` = `movesL q` (`q = pmSeq (pairsL …)`, the moved pairs) when `pmOK` passes, else `bufMoves` (D566's `differ`/`toBuf`/`fromBuf`,
   restored, with its proof).
 The proof then needs only the check's soundness. That is one induction on `q`; the alternative was
 the whole ordering argument. The fallback never fires on the compiled code: the 26 .s files are
