@@ -40,6 +40,7 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.Memory.HeapAddress using (sucHL; HeapLocation; HeapRef; module HeapRef; module HeapLocation)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.InstrSlot using (slot-of)
+import Once.SigOp.Info
 open AllocState using (current-frame; frame-slots; saved-frames; next-slot; next-heap-ref; block-size; freed)
 open LocState using (regs; stackMem; heapMem; halted)
 open import Once.CCC.Machine.Locations using (ValueLocation; AtDynamic; AtStack)
@@ -602,9 +603,10 @@ module FlatMachine {FS : FrameSemantics} where
   free-ok (instr-free-chain n) loc al =
     block-base? n (readReg (regs loc) Output) al ∧ block-base? n (readReg (regs loc) Input1) al
   -- (D639: a register SigOp's operand words are there: a word in memory it reads as the load it fuses
-  -- would, which faults on an absent word. D643: and the target computes its body inline; any other
-  -- body faults, where the arch would emit its trap)
-  free-ok (instr-reg-op (r-sigop si as d)) loc al = present (opndWords loc as) ∧ regIn FS d ∧ FrameSemantics.fs-rsig FS si
+  -- would, which faults on an absent word. D644: and they decode as its argument, which faults an
+  -- argument of another type. D643: and the target computes its body inline; any other body faults,
+  -- where the arch would emit its trap)
+  free-ok (instr-reg-op (r-sigop si as d)) loc al = present (decodeM (Once.SigOp.Info.SigOpInfo.baseA si) (opndWords loc as)) ∧ regIn FS d ∧ FrameSemantics.fs-rsig FS si
   {-# CATCHALL #-}
   free-ok _ _ _ = true
 

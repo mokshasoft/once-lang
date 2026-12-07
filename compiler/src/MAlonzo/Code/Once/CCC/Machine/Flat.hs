@@ -36,6 +36,7 @@ import qualified MAlonzo.Code.Once.CCC.Machine.InstrSlot
 import qualified MAlonzo.Code.Once.CCC.Machine.Locations
 import qualified MAlonzo.Code.Once.CCC.Machine.SMCore
 import qualified MAlonzo.Code.Once.Memory.HeapAddress
+import qualified MAlonzo.Code.Once.SigOp.Info
 import qualified MAlonzo.Code.Once.Spec.Name
 import qualified MAlonzo.Code.Once.Type
 
@@ -1397,8 +1398,11 @@ d_free'45'ok_1024 v0 v1 v2 v3
                        (coe
                           du_present_1022
                           (coe
-                             MAlonzo.Code.Once.CCC.Machine.SMCore.d_opndWords_796 (coe v0)
-                             (coe v2) (coe v9)))
+                             MAlonzo.Code.Once.CCC.Machine.SMCore.du_decodeM_810 (coe v6)
+                             (coe MAlonzo.Code.Once.SigOp.Info.d_baseA_120 (coe v8))
+                             (coe
+                                MAlonzo.Code.Once.CCC.Machine.SMCore.d_opndWords_796 (coe v0)
+                                (coe v2) (coe v9))))
                        (coe
                           MAlonzo.Code.Data.Bool.Base.d__'8743'__24
                           (coe

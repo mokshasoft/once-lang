@@ -28126,3 +28126,17 @@ generically.**
   `flat-off p`) and ★ `rsig-chain`: on operand words that decode, the answer is
   `SV-Lit fits-int (chainW lv c)`. What remains per arch is that its lowering leaves `chainW` in
   `d`.
+
+**D644 (2026-12-07, unattended under keep-going, for review): a register SigOp faults unless its operand
+words decode as its argument. This replaces D639's "the words are present".**
+- The problem: on words that are present but do not decode (a pointer or a tag where an `Int` is
+  due), `rSigopVal` wrote the sentinel `SV-Lit fits-int 0`. The arch computes the chain of whatever
+  words are there, so the two machines differ, and the arch proof would need the argument to be
+  well-typed as a premise.
+- The choice: `Flat.free-ok` of an `r-sigop` is `present (decodeM (baseA si) (opndWords loc as))`
+  (with D641's `regIn` and D643's `fs-rsig`). Present words that do not decode now fault, as an
+  absent word did under D639. This is the type check at the instruction: `VEmit` emits `r-sigop`
+  only for an `Int`-shaped argument, so no compiled program faults, and the sentinel is unreachable
+  past the gate.
+- AllocExpandSim: the expanded side's gate holds because decoding commutes with the renaming
+  (`dec-rv`: a `MapR` of the original, and `present-MapR`). Emitted unchanged (26 .s identical).
