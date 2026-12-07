@@ -186,32 +186,9 @@ open import Once.LinCore.EmitNames fmt using (module Def; module OnWalk; not-one
 open import Once.LinCore.EmitStop fmt {FS} using (NS; ns-lit; ns-tag; ns-code; ns-heap; HeapNS; module Stopped; module Words)
 open import Data.Maybe.Properties using (just-injective)
 
-module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ))
-             (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) (LI Pm ps : ℕ → List ℕ) (nb : ℕ)
-             (image : AbstractTrace) (FR : ℕ)
-             (gpfit : ∀ n → (col n <ᵇ k) ≡ true → (col n <ᵇ FrameSemantics.fs-gp FS) ≡ true)
-             (slfit : ∀ n → (col n <ᵇ k) ≡ false → (suc (B + col n) <ᵇ FR) ≡ true) where
-  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; Env; stepI)
-  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS)
-  open Rel ldConst using (MemRel; module MemRel; module Names)
-  open Names k B using (rdC)
-  open Once.LinCore.VEmit.Emit fmt ldConst k ro using (module InFun; regSig)
-  open InFun owner B fb col us using (insC; codeC)
-  private
-    module IF = InFun owner B fb col us
-  open Def {FlatState} {StoredValue FS} rdC col using (NamesAt)
-  open Walk LI Pm using (walk)
-  open OnWalk LI Pm col using (def-live; def-sep; move-sep; defs-live; defs-sep)
-  open Defd LI Pm using (codeD)
-  open P ldConst k ro B col using (FitsC)
-  open Stopped ldConst using (Stop)
-  open Words ldConst using (OutNS; run-ns; run-hns)
-
-  Defined : Env → List ℕ → Set
-  Defined e D = ∀ n → memN n D ≡ true → Σ _ λ w → e n ≡ just w
-
-  lab′ : ℕ → LabelId
-  lab′ = InFun.lab owner B fb col us
+-- ★ (D647) the code the generic chain covers
+module Plain (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) where
+  open Once.LinCore.VEmit.Emit fmt ldConst k ro using (regSig)
 
   -- ★ (D647) the code the generic chain covers: no SigOp inlined, no chain free (those are the arm's)
   plainI : VIns ℕ → Bool
@@ -246,6 +223,35 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
     where
       go : ∀ b → Data.Bool.not b ≡ true → b ≡ false
       go false _ = refl
+
+module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ))
+             (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) (LI Pm ps : ℕ → List ℕ) (nb : ℕ)
+             (image : AbstractTrace) (FR : ℕ)
+             (gpfit : ∀ n → (col n <ᵇ k) ≡ true → (col n <ᵇ FrameSemantics.fs-gp FS) ≡ true)
+             (slfit : ∀ n → (col n <ᵇ k) ≡ false → (suc (B + col n) <ᵇ FR) ≡ true) where
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; Env; stepI)
+  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS)
+  open Rel ldConst using (MemRel; module MemRel; module Names)
+  open Names k B using (rdC)
+  open Once.LinCore.VEmit.Emit fmt ldConst k ro using (module InFun; regSig)
+  open InFun owner B fb col us using (insC; codeC)
+  private
+    module IF = InFun owner B fb col us
+  open Def {FlatState} {StoredValue FS} rdC col using (NamesAt)
+  open Walk LI Pm using (walk)
+  open OnWalk LI Pm col using (def-live; def-sep; move-sep; defs-live; defs-sep)
+  open Defd LI Pm using (codeD)
+  open P ldConst k ro B col using (FitsC)
+  open Stopped ldConst using (Stop)
+  open Words ldConst using (OutNS; run-ns; run-hns)
+
+  Defined : Env → List ℕ → Set
+  Defined e D = ∀ n → memN n D ≡ true → Σ _ λ w → e n ≡ just w
+
+  lab′ : ℕ → LabelId
+  lab′ = InFun.lab owner B fb col us
+
+  open Plain ldConst k ro
 
   ins-vop : ∀ s as rs → regSig s ≡ false → insC (vop s as rs) ≡ IF.vopBuf s as rs
   ins-vop s as rs rg = cong (λ b → if b then IF.vopReg s as rs (IF.opRegs IF.noMem IF.spillRegs as) else IF.vopBuf s as rs) rg

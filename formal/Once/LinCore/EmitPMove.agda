@@ -273,3 +273,70 @@ module PMove (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
   movesL-all : ∀ {Q : AbstractInstr → Set} → (∀ src r → Q (instr-load src r)) → (∀ r p → Q (instr-store r p)) → ∀ q → All Q (movesL q)
   movesL-all L S []       = []
   movesL-all L S (m ∷ q) = ++⁺ (moveL-all L S m) (movesL-all L S q)
+
+  ----------------------------------------------------------------------
+  -- ★ the check's facts, location by location
+  ----------------------------------------------------------------------
+
+  private
+    lr≢ls : ∀ {i j} → lr i ≡ ls j → ⊥
+    lr≢ls ()
+
+    lr-inj : ∀ {i j} → lr i ≡ lr j → i ≡ j
+    lr-inj refl = refl
+
+    ls-inj : ∀ {i j} → ls i ≡ ls j → i ≡ j
+    ls-inj refl = refl
+
+  -- a colour's location: told apart from the breaker, one per colour
+  locC-tmp : ∀ c → eqLoc (locC c) E.tmpL ≡ false
+  locC-tmp c = go (c <ᵇ k)
+    where
+      go : ∀ b → eqLoc (if b then lr c else ls (suc (B + c))) (ls 0) ≡ false
+      go true  = refl
+      go false = refl
+
+  locC-inj : ∀ c c′ → locC c ≡ locC c′ → c ≡ c′
+  locC-inj c c′ e = go (c <ᵇ k) refl (c′ <ᵇ k) refl
+    where
+      L : ℕ → Bool → E.Loc
+      L x b = if b then lr x else ls (suc (B + x))
+      e′ : ∀ b b′ → (c <ᵇ k) ≡ b → (c′ <ᵇ k) ≡ b′ → L c b ≡ L c′ b′
+      e′ b b′ x y = trans (cong (L c) (sym x)) (trans e (cong (L c′) y))
+      go : ∀ b → (c <ᵇ k) ≡ b → ∀ b′ → (c′ <ᵇ k) ≡ b′ → c ≡ c′
+      go true  x true  y = lr-inj (e′ true true x y)
+      go false x false y = Data.Nat.Properties.+-cancelˡ-≡ B c c′ (Data.Nat.Properties.suc-injective (ls-inj (e′ false false x y)))
+      go true  x false y = ⊥-elim (lr≢ls (e′ true false x y))
+      go false x true  y = ⊥-elim (lr≢ls (sym (e′ false true x y)))
+
+  -- a colour that fits the frame: its location fits
+  fitC : ∀ c (a : AllocState {FS}) → ((c <ᵇ k) ≡ true → (c <ᵇ gpN) ≡ true)
+       → ((c <ᵇ k) ≡ false → (suc (B + c) <ᵇ AllocState.frame-slots a) ≡ true) → FitsL (locC c) a
+  fitC c a fr fs′ = go (c <ᵇ k) refl
+    where
+      go : ∀ b → (c <ᵇ k) ≡ b → FitsL (locC c) a
+      go true  e = subst (λ b → FitsL (if b then lr c else ls (suc (B + c))) a) (sym e) (fr e)
+      go false e = subst (λ b → FitsL (if b then lr c else ls (suc (B + c))) a) (sym e) (fs′ e)
+
+  -- every location of the sequence one that fits
+  allF : ∀ al q (a : AllocState {FS}) → (∀ z → E.inMs al z ≡ true → FitsL z a)
+       → E.allM (λ m → E.inMs al (proj₁ m) ∧ E.inMs al (proj₂ m)) q ≡ true → AllF q a
+  allF al []            a f c = Data.Unit.tt
+    where import Data.Unit
+  allF al ((s , d) ∷ q) a f c =
+    f s (∧-l (E.inMs al s) c₀) , f d (∧-r (E.inMs al s) c₀) , allF al q a f (∧-r (E.inMs al s ∧ E.inMs al d) c)
+    where
+      c₀ = ∧-l (E.inMs al s ∧ E.inMs al d) c
+
+  -- a location neither the breaker nor a target: the sequence leaves it
+  back-unw : ∀ al q y → E.allM (λ m → eqLoc (proj₂ m) E.tmpL ∨ E.tgtOf (proj₂ m) al) q ≡ true
+           → eqLoc y E.tmpL ≡ false → E.tgtOf y al ≡ false → backL q y ≡ y
+  back-unw al []            y c et ea = refl
+  back-unw al ((s , d) ∷ q) y c et ea =
+    trans (cong (stepB s d) (back-unw al q y (∧-r (eqLoc d E.tmpL ∨ E.tgtOf d al) c) et ea)) (go (eqLoc y d) refl)
+    where
+      go : ∀ b → eqLoc y d ≡ b → stepB s d y ≡ y
+      go false e = cong (λ b → if b then s else y) e
+      go true  e = ⊥-elim (t≢f (trans (sym (subst (λ z → eqLoc z E.tmpL ∨ E.tgtOf z al ≡ true) (sym (eqLoc-eq y d e))
+                                                   (∧-l (eqLoc d E.tmpL ∨ E.tgtOf d al) c)))
+                                      (cong₂ _∨_ et ea)))

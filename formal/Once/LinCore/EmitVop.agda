@@ -50,7 +50,7 @@ open import Once.LinCore.EmitOp fmt {FS} using (module OpStep; module Kinds)
 open import Once.LinCore.EmitBuf fmt {FS} using (module BufStep)
 open import Once.LinCore.EmitNames fmt using (module Def; module OnWalk; mem-unionˡ)
 open import Once.LinCore.VAlloc fmt using (memN; minusN; module Walk)
-open import Once.LinCore.EmitJoint fmt {FS} using (module Joint)
+open import Once.LinCore.EmitJoint fmt {FS} using (module Joint; module Plain)
 open import Once.LinCore.EmitFlat {FS} using (Straight; st-load; st-store; st-sigop)
 open import Once.LinCore.EmitJoint fmt {FS} using (Keeps; keeps-of; kp-load; kp-store)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
@@ -316,7 +316,8 @@ module JointVop (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; Env; gets)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; stepS)
   open Joint ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR gpfit slfit
-    using (Run; module Run; fits; steps-core; DefsFacts; straight-flat; step-eq; vm-runs; Ends; plain-vop; ins-vop)
+    using (Run; module Run; fits; steps-core; DefsFacts; straight-flat; step-eq; vm-runs; Ends; ins-vop)
+  open Plain ldConst k ro using (plain-vop)
   open VopStep ldConst k ro B owner fb col us using (ArgOK; AnsOK; AnsEx; vop-step; vop-env; vop-dn; vop-hns)
   module VV = Step {FS} {ℕ} Data.Nat._≟_ ldConst
   open OpStep ldConst k ro B owner fb col us using (Frame; LSQ; toBuf-all; argC-all; ansC-all; outC-all)

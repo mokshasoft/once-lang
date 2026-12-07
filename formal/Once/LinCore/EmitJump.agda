@@ -24,7 +24,7 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Relation.Nullary using (does; yes; no)
 import Data.Nat
 import Data.Nat.Properties
-open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; subst; subst₂)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.CCC.Label using (EntryId)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
@@ -37,7 +37,9 @@ module Once.LinCore.EmitJump (fmt : TargetNum) {FS : FrameSemantics} where
 import Once.LinCore.VEmit
 open import Once.LinCore.EmitLit fmt {FS} using (module Rel)
 open import Once.LinCore.EmitBuf fmt {FS} using (module BufStep; Holds)
-open import Once.LinCore.EmitNames fmt using (module Def; module Sets; module OnWalk; mem-minus; minus-mem; ≢⇒≡ᵇ; ≡ᵇ⇒≡′; refl-ᵇ; ∨-l; mem-unionˡ; mem-unionʳ; ∧-r)
+open import Once.LinCore.EmitNames fmt using (module Def; module Sets; module OnWalk; mem-minus; minus-mem; ≢⇒≡ᵇ; ≡ᵇ⇒≡′; refl-ᵇ; ∨-l; mem-unionˡ; mem-unionʳ; ∧-l; ∧-r)
+open import Once.LinCore.EmitPMove fmt {FS} using (module PMove)
+import Data.List.Properties
 open import Once.LinCore.VAlloc fmt using (memN; minusN; unionN; module Walk)
 open import Data.Maybe.Properties using (just-injective)
 open FlatMachine {FS} using (FlatState; module FlatState; find-label; fetch; flat-exec-instr; do-jump)
@@ -45,7 +47,7 @@ import Data.Maybe
 open FlatState using (floc; falloc; fpc)
 open import Once.LinCore.VCode fmt using (module Step; module Machine; VFun; VBlock; module VBlock; VCode; jmp)
 open import Once.LinCore.VCheck fmt using (apart; module Defd; subN)
-open import Once.LinCore.EmitJoint fmt {FS} using (module Joint; mem-union)
+open import Once.LinCore.EmitJoint fmt {FS} using (module Joint; module Plain; mem-union)
 open import Once.LinCore.EmitFlat {FS} using (runS; runS-++; At; At-++ˡ; At-++ʳ; At-∷; Straight; st-load; st-store; st-sigop)
 open import Once.LinCore.EmitJoint fmt {FS} using (Keeps; kp-load; kp-store; keeps-of)
 open import Once.LinCore.EmitOp fmt {FS} using (module OpStep)
@@ -259,6 +261,34 @@ module JumpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
           co₁ : CoRd out s₁ as ps ws
           co₁ = co-map out as ps ws (λ p′ mp mo → keep p′ mo (λ e′ → t≢f (trans (sym (subst (λ x → memN x ps ≡ true) e′ mp)) np))) co
 
+  ----------------------------------------------------------------------
+  -- ★ (D648) the parameters bound one by one, each holding its word where it lies
+  ----------------------------------------------------------------------
+
+  PVal : List ℕ → FlatState → List ℕ → List W → Set
+  PVal out s (p ∷ ps) (w ∷ ws) = (memN p out ≡ true → rdC s (col p) ≡ just w) × PVal out s ps ws
+  PVal out s []       ws       = ⊤
+  PVal out s (p ∷ ps) []       = ⊤
+
+  bindAll : ∀ out ps ws {e : ℕ → Maybe W} {s : FlatState} → length ps ≡ length ws → PVal out s ps ws
+          → NamesAt e s (minusN out ps) → NamesAt (setsE e ps ws) s out
+  bindAll out []       []       {e} {s} lw v nm n m w′ en = nm n (mem-minus n out [] m refl) w′ en
+  bindAll out []       (_ ∷ _)  lw v nm = ⊥-elim (Data.Nat.Properties.0≢1+n lw)
+  bindAll out (p ∷ ps) []       lw v nm = ⊥-elim (Data.Nat.Properties.0≢1+n (sym lw))
+  bindAll out (p ∷ ps) (w ∷ ws) {e} {s} lw (v , vs) nm =
+    bindAll out ps ws {setE e p w} {s} (Data.Nat.Properties.suc-injective lw) vs (bind out p ps w {e} {s} {s} v (λ _ _ _ → refl) nm)
+
+  -- a name in a list
+  rd-mem : ∀ {s} as ws a → Rd s as ws → memN a as ≡ true → Σ W λ w → rdC s (col a) ≡ just w
+  rd-mem []       []       a r ()
+  rd-mem []       (_ ∷ _)  a () m
+  rd-mem (_ ∷ _)  []       a () m
+  rd-mem {s} (x ∷ as) (w ∷ ws) a (rx , r) m = go (a ≡ᵇ x) refl
+    where
+      go : ∀ b → (a ≡ᵇ x) ≡ b → Σ W λ w′ → rdC s (col a) ≡ just w′
+      go true  q = w , subst (λ z → rdC s (col z) ≡ just w) (sym (≡ᵇ⇒≡′ q)) rx
+      go false q = rd-mem as ws a r (subst (λ b → b ∨ memN a as ≡ true) q m)
+
   -- a name's word read where it lies, kept where nothing changed
   rd-keep : ∀ {s s′} ns ws → (∀ c → rdC s′ c ≡ rdC s c) → Rd s ns ws → Rd s′ ns ws
   rd-keep []       []       f r        = tt
@@ -305,6 +335,7 @@ module JumpBlock (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro :
   open JumpStep ldConst k ro B owner fb col us using (Uniq; Head)
   open Defd LI Pm using (codeD)
   open Walk LI Pm using (walk)
+  open Plain ldConst k ro using (plainC)
 
   record BlockAt (l : ℕ) (b : VBlock ℕ) : Set where
     field
@@ -318,7 +349,15 @@ module JumpBlock (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro :
       labB   : ℕ
       pcB    : ℕ
       found  : find-label image (lab l) ≡ just pcB
-      atB    : At image pcB (instr-ctrl (c-label (lab l)) ∷ proj₁ (codeC ps labB (VBlock.body b)))
+      -- (D627) the block laid out after it is `suc l`
+      atB    : At image pcB (instr-ctrl (c-label (lab l)) ∷ proj₁ (codeC ps (suc l) labB (VBlock.body b)))
+      -- (D627) a block of the function; its label at one place; the next block's label after its code
+      ltB    : l < nb
+      onlyB  : ∀ p → fetch image p ≡ just (instr-ctrl (c-label (lab l))) → p ≡ pcB
+      fallB  : suc l < nb → fetch image (suc pcB + length (proj₁ (codeC ps (suc l) labB (VBlock.body b))))
+                            ≡ just (instr-ctrl (c-label (lab (suc l))))
+      -- (D647) its code plain
+      plainB : plainC (VBlock.body b) ≡ true
 
 module JointJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ))
                 (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) (LI Pm ps : ℕ → List ℕ) (nb : ℕ)
@@ -329,16 +368,17 @@ module JointJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; Env; gets; sets)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; stepS; blockAt; jumpS; faultS)
   open Joint ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR gpfit slfit
-    using (Run; module Run; fits; straight-flat; Flat; module Flat; flat-++; step-eq; vm-runs; Ends; Defined)
+    using (Run; module Run; fits; straight-flat; Flat; module Flat; flat-++; step-eq; vm-runs; Ends; Defined; FallAt)
   open Rel ldConst using (MemRel; module MemRel; module Names; cur)
   open Names k B using (rdC)
-  open Once.LinCore.VEmit.Emit fmt ldConst k ro using (module InFun)
-  open InFun owner B fb col us using (differ; toBuf; fromBuf; jumpTo; codeC; lab)
+  open Once.LinCore.VEmit.Emit fmt ldConst k ro using (module InFun; movesL; pmSeq; pmOK; backL; tgtOf; srcOf; tmpL; eqLoc; allM; inMs; rdOK)
+  open InFun owner B fb col us using (differ; toBuf; fromBuf; jumpTo; codeC; lab; movesTo; bufMoves; goto; pairsA; pairsL; locOf)
+  module PM = PMove ldConst k ro B
   open Def {FlatState} {StoredValue FS} rdC col using (NamesAt; keep-step)
   open BufStep ldConst k ro B owner fb col us using (Rd; BufW; module BufW; toBuf-core)
   open OpStep ldConst k ro B owner fb col us using (LSQ; toBuf-all; fromBuf-all; fromBuf-core; gets-rd; gets-len; sets-eq; sets-def; sets-other; sets-ns)
   open VopStep ldConst k ro B owner fb col us using (gets-ns)
-  open JumpStep ldConst k ro B owner fb col us using (Uniq; Head; dwords; rd-differ; len-differ; co-init; par; rd-keep)
+  open JumpStep ldConst k ro B owner fb col us using (Uniq; Head; dwords; rd-differ; len-differ; co-init; par; rd-keep; PVal; bindAll; rd-mem)
   open Sets {FlatState} {StoredValue FS} rdC col using (setsE)
   open Defd LI Pm using (codeD; jumpD)
   open Walk LI Pm using (walk; jlive)
@@ -364,25 +404,161 @@ module JointJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       dfn   : Defined e D
       ns    : ∀ n w → e n ≡ just w → NS w
       hns   : HeapNS (Mem.loc m)
-      at    : At image (fpc fs) (jumpTo ps l as)
+      -- (D627) the block laid out next: a jump to it falls into it
+      nx    : ℕ
+      at    : At image (fpc fs) (jumpTo ps nx l as)
+      fall  : FallAt (fpc fs) nx (jumpTo ps nx l as)
 
-  -- ★★ THE JUMP: the parallel move, the jump and its label, the target block's `Run`
-  jump-tail : ∀ l as frm bl e m st fs {b ws} → gets e as ≡ just ws → BlockAt l b → JumpAt e m fs l as
-            → length as ≡ length (VBlock.params b) → length as ≤ suc B
-            → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
-              → Run (vstate frm bl (VBlock.body b) (sets e (VBlock.params b) ws) m st) fs′ × 1 ≤ chain-ctrls ch
-  jump-tail l as frm bl e m st fs {b} {ws} g BA Rn lp lb =
-    Flat.e-M F₁₂ + 2 , fs₃ , FlatSteps-++ ch₁ ch₂ , run′ , ctl
+  -- ★ the moves run: the relation kept, the parameters bound at the target's head
+  record Moved (e : Env) (m : Mem) (fs : FlatState) (l : ℕ) (ws : List (StoredValue FS)) (t : AbstractTrace) : Set where
+    field
+      fs₂    : FlatState
+      F      : Flat fs fs₂ (length t)
+      rel₂   : MemRel B m fs₂
+      runs₂  : LocState.halted (floc fs₂) ≡ false
+      slots₂ : AllocState.frame-slots (falloc fs₂) ≡ FR
+      NP     : NamesAt (setsE e (ps l) ws) fs₂ (LI l)
+
+  private
+    t≢f : true ≡ false → ⊥
+    t≢f ()
+
+    -- an argument of a pair
+    srcA : ∀ z as ps′ → srcOf z (pairsA as ps′) ≡ true → Σ ℕ λ a → memN a as ≡ true × z ≡ locOf a
+    srcA z []       ps′      ()
+    srcA z (a ∷ as) []       ()
+    srcA z (a ∷ as) (p ∷ ps′) e = go (eqLoc z (locOf a)) refl
+      where
+        go : ∀ c → eqLoc z (locOf a) ≡ c → Σ ℕ λ a′ → memN a′ (a ∷ as) ≡ true × z ≡ locOf a′
+        go true  q = a , cong (_∨ memN a as) (refl-ᵇ a) , PM.eqLoc-eq z (locOf a) q
+        go false q = let r = srcA z as ps′ (subst (λ c → c ∨ srcOf z (pairsA as ps′) ≡ true) q e)
+                     in proj₁ r , ∨-l (proj₁ r ≡ᵇ a) (proj₁ (proj₂ r)) , proj₂ (proj₂ r)
+
+    -- a parameter of a pair
+    tgtA : ∀ z as ps′ → tgtOf z (pairsA as ps′) ≡ true → Σ ℕ λ p → memN p ps′ ≡ true × z ≡ locOf p
+    tgtA z []       ps′      ()
+    tgtA z (a ∷ as) []       ()
+    tgtA z (a ∷ as) (p ∷ ps′) e = go (eqLoc z (locOf p)) refl
+      where
+        go : ∀ c → eqLoc z (locOf p) ≡ c → Σ ℕ λ p′ → memN p′ (p ∷ ps′) ≡ true × z ≡ locOf p′
+        go true  q = p , cong (_∨ memN p ps′) (refl-ᵇ p) , PM.eqLoc-eq z (locOf p) q
+        go false q = let r = tgtA z as ps′ (subst (λ c → c ∨ tgtOf z (pairsA as ps′) ≡ true) q e)
+                     in proj₁ r , ∨-l (proj₁ r ≡ᵇ p) (proj₁ (proj₂ r)) , proj₂ (proj₂ r)
+
+  -- ★ (D648) the checked sequence
+  seq-moves : ∀ l as e m fs {b ws} q → gets e as ≡ just ws → BlockAt l b → JumpAt e m fs l as
+            → length as ≡ length (VBlock.params b)
+            → pmOK (pairsA as (ps l)) q ≡ true → At image (fpc fs) (movesL q) → Moved e m fs l ws (movesL q)
+  seq-moves l as e m fs {b} {ws} q g BA Rn lp ok at₀ = record
+    { fs₂ = fs₂ ; F = F ; rel₂ = PM.PostS.rel PS ; runs₂ = PM.PostS.runs PS
+    ; slots₂ = trans (cong AllocState.frame-slots (PM.PostS.alloc PS)) (JumpAt.slots Rn)
+    ; NP = bindAll (LI l) P₀ ws lW (pv as P₀ ws rd₀ c₁) nmA }
     where
       open BlockAt BA
       P₀ = ps l
-      pb = VBlock.params b
+      al = pairsA as P₀
+      -- the check's four facts
+      A₁ = allM (λ m′ → eqLoc (backL q (proj₂ m′)) (proj₁ m′)) al
+      A₂ = allM (λ m′ → eqLoc (proj₂ m′) tmpL ∨ tgtOf (proj₂ m′) al) q
+      A₃ = rdOK (λ y → y) q al
+      c₁ : A₁ ≡ true
+      c₁ = ∧-l A₁ ok
+      c₂ : A₂ ≡ true
+      c₂ = ∧-l A₂ (∧-r A₁ ok)
+      c₃ : A₃ ≡ true
+      c₃ = ∧-l A₃ (∧-r A₂ (∧-r A₁ ok))
+      c₄ = ∧-r A₃ (∧-r A₂ (∧-r A₁ ok))
+      ln : length as ≡ length ws
+      ln = gets-len e as g
+      lW : length P₀ ≡ length ws
+      lW = trans (sym (trans lp (cong length (sym ps-eq)))) ln
+      uI : ∀ n → memN n as ≡ true → memN n (jlive l as) ≡ true
+      uI n mn = mem-unionˡ n as (minusN (LI l) (Pm l)) mn
+      rd₀ : Rd fs as ws
+      rd₀ = gets-rd e as {ws} {fs} {jlive l as} g uI (JumpAt.names Rn)
+      fs₂ = runS (movesL q) fs
+      F : Flat fs fs₂ (length (movesL q))
+      F = straight-flat (movesL q) fs (λ _ → at₀) (PM.movesL-all st-load st-store q) (PM.movesL-all kp-load kp-store q)
+      -- every location of the sequence fits the frame
+      Fr = fits fs (JumpAt.slots Rn)
+      fitN : ∀ n → PM.FitsL (locOf n) (falloc fs)
+      fitN n = PM.fitC (col n) (falloc fs) (proj₁ (Fr n)) (proj₂ (Fr n))
+      fitL : ∀ z → inMs al z ≡ true → PM.FitsL z (falloc fs)
+      fitL z c = go (eqLoc z tmpL) refl (srcOf z al) refl
+        where
+          go : ∀ b₁ → eqLoc z tmpL ≡ b₁ → ∀ b₂ → srcOf z al ≡ b₂ → PM.FitsL z (falloc fs)
+          go true  e₁ b₂ e₂ = subst (λ y → PM.FitsL y (falloc fs)) (sym (PM.eqLoc-eq z tmpL e₁))
+                                (subst (λ z′ → (0 <ᵇ z′) ≡ true) (sym (JumpAt.slots Rn)) (bufit 0 (Data.Nat.s≤s Data.Nat.z≤n)))
+          go false e₁ true  e₂ = let r = srcA z as P₀ e₂ in subst (λ y → PM.FitsL y (falloc fs)) (sym (proj₂ (proj₂ r))) (fitN (proj₁ r))
+          go false e₁ false e₂ = let r = tgtA z as P₀ (subst (λ c′ → false ∨ (c′ ∨ tgtOf z al) ≡ true) e₂ (subst (λ c′ → c′ ∨ (srcOf z al ∨ tgtOf z al) ≡ true) e₁ c))
+                                 in subst (λ y → PM.FitsL y (falloc fs)) (sym (proj₂ (proj₂ r))) (fitN (proj₁ r))
+      -- each source holds its argument's word
+      Dd : PM.Defd (PM.rdL fs) al
+      Dd z sz = proj₁ w′ , subst (λ y → PM.rdL fs y ≡ just (proj₁ w′)) (sym (proj₂ (proj₂ r))) (trans (sym (PM.rdC-L fs (col (proj₁ r)))) (proj₂ w′))
+        where
+          r = srcA z as P₀ sz
+          w′ = rd-mem as ws (proj₁ r) rd₀ (proj₁ (proj₂ r))
+      PS = PM.mvSeq q al m fs (PM.rdL fs) (λ y → y) (JumpAt.rel Rn) (JumpAt.runs Rn) (PM.allF al q (falloc fs) fitL c₄) (λ y → refl) Dd c₃
+      val : ∀ y → PM.rdL fs₂ y ≡ PM.rdL fs (backL q y)
+      val = PM.PostS.val PS
+      -- (a) each parameter: its argument's word (the check's first fact)
+      pv : ∀ as′ ps′ ws′ → Rd fs as′ ws′ → allM (λ m′ → eqLoc (backL q (proj₂ m′)) (proj₁ m′)) (pairsA as′ ps′) ≡ true
+         → PVal (LI l) fs₂ ps′ ws′
+      pv []        []        []        r c = tt
+      pv []        (p ∷ ps′) []        r c = tt
+      pv []        ps′       (w ∷ ws′) () c
+      pv (a ∷ as′) []        ws′       r c = tt
+      pv (a ∷ as′) (p ∷ ps′) []        () c
+      pv (a ∷ as′) (p ∷ ps′) (w ∷ ws′) (ra , r) c = (λ _ → v) , pv as′ ps′ ws′ r (∧-r (eqLoc (backL q (locOf p)) (locOf a)) c)
+        where
+          v : rdC fs₂ (col p) ≡ just w
+          v = trans (PM.rdC-L fs₂ (col p))
+                (trans (val (locOf p))
+                  (trans (cong (PM.rdL fs) (PM.eqLoc-eq (backL q (locOf p)) (locOf a) (∧-l (eqLoc (backL q (locOf p)) (locOf a)) c)))
+                    (trans (sym (PM.rdC-L fs (col a))) ra)))
+      -- (b) every other name live at the head: left where it lies
+      not-tgt : ∀ n → memN n (LI l) ≡ true → memN n P₀ ≡ false → tgtOf (locOf n) al ≡ false
+      not-tgt n mL mP = go (tgtOf (locOf n) al) refl
+        where
+          go : ∀ c → tgtOf (locOf n) al ≡ c → tgtOf (locOf n) al ≡ false
+          go false t = t
+          go true  t = ⊥-elim (head p n (subst (λ z → memN p z ≡ true) ps-eq mp) mL ne ce)
+            where
+              r = tgtA (locOf n) as P₀ t
+              p = proj₁ r
+              mp = proj₁ (proj₂ r)
+              ne : p ≢ n
+              ne e′ = t≢f (trans (sym (subst (λ z → memN z P₀ ≡ true) e′ mp)) mP)
+              ce : col p ≡ col n
+              ce = sym (PM.locC-inj (col n) (col p) (proj₂ (proj₂ r)))
+      nmA : NamesAt e fs₂ (minusN (LI l) P₀)
+      nmA n mn w en =
+        trans (PM.rdC-L fs₂ (col n))
+          (trans (val (locOf n))
+            (trans (cong (PM.rdL fs) (PM.back-unw al q (locOf n) c₂ (PM.locC-tmp (col n)) (not-tgt n (proj₁ mm) (proj₂ mm))))
+              (trans (sym (PM.rdC-L fs (col n))) (JumpAt.names Rn n inJ w en))))
+        where
+          mm = minus-mem n (LI l) P₀ mn
+          inJ : memN n (jlive l as) ≡ true
+          inJ = mem-unionʳ n as (minusN (LI l) (Pm l)) (subst (λ z → memN n (minusN (LI l) z) ≡ true) (trans ps-eq (sym pm-eq)) mn)
+
+  -- ★ through the buffer (D566), when the sequence fails its check
+  buf-moves : ∀ l as e m fs {b ws} → gets e as ≡ just ws → BlockAt l b → JumpAt e m fs l as
+            → length as ≡ length (VBlock.params b) → length as ≤ suc B
+            → At image (fpc fs) (bufMoves as (ps l)) → Moved e m fs l ws (bufMoves as (ps l))
+  buf-moves l as e m fs {b} {ws} g BA Rn lp lb at₀ = record
+    { fs₂ = fs₂ ; F = subst (Flat fs fs₂) (sym (Data.List.Properties.length-++ t₁)) F₁₂
+    ; rel₂ = proj₁ (proj₂ FB) ; runs₂ = h₂
+    ; slots₂ = trans (cong AllocState.frame-slots (proj₂ (proj₂ (proj₂ FB)))) sl₁
+    ; NP = NP }
+    where
+      open BlockAt BA
+      P₀ = ps l
       as′ = proj₁ (differ as P₀)
       ps′ = proj₂ (differ as P₀)
       dws = dwords as P₀ ws
       t₁ = toBuf 0 as′
       t₂ = fromBuf 0 ps′
-      tj = instr-ctrl (c-jmp (lab l)) ∷ []
       R = JumpAt.rel Rn
       h = JumpAt.runs Rn
       ln : length as ≡ length ws
@@ -392,23 +568,18 @@ module JointJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       lW : length P₀ ≡ length ws
       lW = trans (sym lP) ln
       LD = len-differ as P₀ ws lP lW
-      e′ = sets e pb ws
-      σ′ = vstate frm bl (VBlock.body b) e′ m st
-      -- ★ the flat run: the arguments into the buffer, the buffer into the parameters
-      at₀ : At image (fpc fs) (t₁ ++ t₂ ++ tj)
-      at₀ = JumpAt.at Rn
-      a₂₃ : At image (fpc fs + length t₁) (t₂ ++ tj)
-      a₂₃ = At-++ʳ image (fpc fs) t₁ (t₂ ++ tj) at₀
+      a₂ : At image (fpc fs + length t₁) t₂
+      a₂ = At-++ʳ image (fpc fs) t₁ t₂ at₀
       fs₁ = runS t₁ fs
       fs₂ = runS t₂ fs₁
       F₁ : Flat fs fs₁ (length t₁)
-      F₁ = straight-flat t₁ fs (λ _ → At-++ˡ image (fpc fs) t₁ (t₂ ++ tj) at₀) (toBuf-all LS 0 as′) (toBuf-all LK 0 as′)
+      F₁ = straight-flat t₁ fs (λ _ → At-++ˡ image (fpc fs) t₁ t₂ at₀) (toBuf-all LS 0 as′) (toBuf-all LK 0 as′)
       bf₀ : ∀ j′ → j′ < suc B → (j′ <ᵇ AllocState.frame-slots (falloc fs)) ≡ true
       bf₀ j′ lt = subst (λ z → (j′ <ᵇ z) ≡ true) (sym (JumpAt.slots Rn)) (bufit j′ lt)
-      us : ∀ n → memN n as ≡ true → memN n (jlive l as) ≡ true
-      us n mn = mem-unionˡ n as (minusN (LI l) (Pm l)) mn
+      uI : ∀ n → memN n as ≡ true → memN n (jlive l as) ≡ true
+      uI n mn = mem-unionˡ n as (minusN (LI l) (Pm l)) mn
       rd₀ : Rd fs as ws
-      rd₀ = gets-rd e as {ws} {fs} {jlive l as} g us (JumpAt.names Rn)
+      rd₀ = gets-rd e as {ws} {fs} {jlive l as} g uI (JumpAt.names Rn)
       le₁ : length as′ ≤ suc B
       le₁ = Data.Nat.Properties.≤-trans (proj₂ (proj₂ LD)) lb
       BW : BufW m fs fs₁ 0 dws
@@ -427,32 +598,97 @@ module JointJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       h₂ : LocState.halted (floc fs₂) ≡ false
       h₂ = proj₁ (proj₂ (proj₂ FB))
       F₂ : Flat fs₁ fs₂ (length t₂)
-      F₂ = straight-flat t₂ fs₁ (λ h₁ → subst (λ p → At image p t₂) (sym (Flat.e-pc F₁ h₁)) (At-++ˡ image (fpc fs + length t₁) t₂ tj a₂₃))
+      F₂ = straight-flat t₂ fs₁ (λ h₁ → subst (λ p → At image p t₂) (sym (Flat.e-pc F₁ h₁)) a₂)
                          (fromBuf-all LS 0 ps′) (fromBuf-all LK 0 ps′)
       F₁₂ = flat-++ F₁ F₂
-      ch₁ = Flat.e-chain F₁₂
-      -- ★ the jump and its label
-      fetch-jmp : fetch image (fpc fs₂) ≡ just (instr-ctrl (c-jmp (lab l)))
-      fetch-jmp = subst (λ p → fetch image p ≡ just (instr-ctrl (c-jmp (lab l))))
-                        (trans (Data.Nat.Properties.+-identityʳ _) (trans (Data.Nat.Properties.+-assoc (fpc fs) (length t₁) (length t₂)) (sym (Flat.e-pc F₁₂ h₂))))
-                        (At-++ʳ image (fpc fs + length t₁) t₂ tj a₂₃ 0 (instr-ctrl (c-jmp (lab l))) refl)
-      fetch-lab : fetch image pcB ≡ just (instr-ctrl (c-label (lab l)))
-      fetch-lab = subst (λ p → fetch image p ≡ just (instr-ctrl (c-label (lab l)))) (Data.Nat.Properties.+-identityʳ pcB) (atB 0 _ refl)
-      fs₃ = record fs₂ { fpc = suc pcB }
-      ch₂ : FlatSteps image 2 fs₂ fs₃
-      ch₂ = (h₂ , fetch-jmp) ∷ subst (λ z → FlatSteps image 1 (do-jump z fs₂) fs₃) (sym found) ((h₂ , fetch-lab) ∷ [])
-      ctl : 1 ≤ chain-ctrls (FlatSteps-++ ch₁ ch₂)
-      ctl = subst (1 ≤_) (sym (chain-ctrls-++ ch₁ ch₂))
-                  (Data.Nat.Properties.≤-trans (Data.Nat.s≤s Data.Nat.z≤n) (Data.Nat.Properties.m≤n+m (chain-ctrls ch₂) (chain-ctrls ch₁)))
-      -- ★ the names at the target's head
       nm₁ : NamesAt e fs₁ (minusN (LI l) P₀)
       nm₁ = keep-step {e} {fs} {fs₁} {Lin = jlive l as} {out = minusN (LI l) P₀} (JumpAt.names Rn) (BufW.others BW)
               (λ n mn → mem-unionʳ n as (minusN (LI l) (Pm l)) (subst (λ q → memN n (minusN (LI l) q) ≡ true) (trans ps-eq (sym pm-eq)) mn))
       NP : NamesAt (setsE e P₀ ws) fs₂ (LI l)
       NP = par (LI l) as P₀ ws {e} {fs₁} {fs₂} lP lW (co-init (LI l) {fs₁} as P₀ ws (rd-keep as ws (BufW.others BW) rd₀))
                (proj₁ FB) nm₁ (subst Uniq (sym ps-eq) uniq) (subst (Head (LI l)) (sym ps-eq) head)
+
+  -- ★ the moves: the checked sequence, else the buffer's
+  moves : ∀ l as e m fs {b ws} → gets e as ≡ just ws → BlockAt l b → JumpAt e m fs l as
+        → length as ≡ length (VBlock.params b) → length as ≤ suc B
+        → At image (fpc fs) (movesTo ps l as) → Moved e m fs l ws (movesTo ps l as)
+  moves l as e m fs {b} {ws} g BA Rn lp lb at = go (pmOK (pairsA as (ps l)) q) refl at
+    where
+      q = pmSeq (pairsL as (ps l))
+      go : ∀ c → pmOK (pairsA as (ps l)) q ≡ c → At image (fpc fs) (if c then movesL q else bufMoves as (ps l))
+         → Moved e m fs l ws (if c then movesL q else bufMoves as (ps l))
+      go true  ok a = seq-moves l as e m fs {b} {ws} q g BA Rn lp ok a
+      go false _  a = buf-moves l as e m fs {b} {ws} g BA Rn lp lb a
+
+  -- ★★ THE JUMP: the moves, the jump (none into the next block) and the label, the target block's `Run`
+  jump-tail : ∀ l as frm bl e m st fs {b ws} → gets e as ≡ just ws → BlockAt l b → JumpAt e m fs l as
+            → length as ≡ length (VBlock.params b) → length as ≤ suc B
+            → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
+              → Run (vstate frm bl (VBlock.body b) (sets e (VBlock.params b) ws) m st) fs′ × 1 ≤ chain-ctrls ch
+  jump-tail l as frm bl e m st fs {b} {ws} g BA Rn lp′ lb =
+    Flat.e-M F + proj₁ CT , fs₃ , FlatSteps-++ (Flat.e-chain F) (proj₁ (proj₂ CT)) , run′ , ctl
+    where
+      open BlockAt BA
+      P₀ = ps l
+      pb = VBlock.params b
+      nx = JumpAt.nx Rn
+      tm = movesTo ps l as
+      tg = goto nx l
+      at₀ : At image (fpc fs) (tm ++ tg)
+      at₀ = JumpAt.at Rn
+      MV : Moved e m fs l ws tm
+      MV = moves l as e m fs {b} {ws} g BA Rn lp′ lb (At-++ˡ image (fpc fs) tm tg at₀)
+      fs₂ = Moved.fs₂ MV
+      F = Moved.F MV
+      h₂ = Moved.runs₂ MV
+      pc₂ : fpc fs₂ ≡ fpc fs + length tm
+      pc₂ = Flat.e-pc F h₂
+      fs₃ = record fs₂ { fpc = suc pcB }
+      fetch-lab : fetch image pcB ≡ just (instr-ctrl (c-label (lab l)))
+      fetch-lab = subst (λ p → fetch image p ≡ just (instr-ctrl (c-label (lab l)))) (Data.Nat.Properties.+-identityʳ pcB) (atB 0 _ refl)
+      -- the label at the pc: one step past it
+      past : ∀ p → fpc fs₂ ≡ p → fetch image (fpc fs₂) ≡ just (instr-ctrl (c-label (lab l)))
+           → Σ (FlatSteps image 1 fs₂ (record fs₂ { fpc = suc p })) λ ch → 1 ≤ chain-ctrls ch
+      past p refl f = (h₂ , f) ∷ [] , Data.Nat.s≤s Data.Nat.z≤n
+      at-tg : At image (fpc fs + length tm) tg
+      at-tg = At-++ʳ image (fpc fs) tm tg at₀
+      -- the control: none into the next block, else a jump; then the label
+      ctrl : ∀ c → (l ≡ᵇ nx) ≡ c → Σ ℕ λ M → Σ (FlatSteps image M fs₂ fs₃) λ ch → 1 ≤ chain-ctrls ch
+      ctrl true q = 1 , past pcB (onlyB (fpc fs₂) lab₂) lab₂
+        where
+          le : l ≡ nx
+          le = ≡ᵇ⇒≡′ q
+          tg-nil : tg ≡ []
+          tg-nil = cong (λ c → if c then [] else instr-ctrl (c-jmp (lab l)) ∷ []) q
+          pc-eq : fpc fs + length (tm ++ tg) ≡ fpc fs₂
+          pc-eq = trans (cong (λ t → fpc fs + length (tm ++ t)) tg-nil)
+                        (trans (cong (λ t → fpc fs + length t) (Data.List.Properties.++-identityʳ tm)) (sym pc₂))
+          lab₂ : fetch image (fpc fs₂) ≡ just (instr-ctrl (c-label (lab l)))
+          lab₂ = subst₂ (λ p L → fetch image p ≡ just (instr-ctrl (c-label (lab L)))) pc-eq (sym le)
+                        (JumpAt.fall Rn (subst (_< nb) le ltB))
+      ctrl false q = 2 , (h₂ , fetch-jmp) ∷ subst (λ z → FlatSteps image 1 (do-jump z fs₂) fs₃) (sym found) ((h₂ , fetch-lab) ∷ [])
+                       , Data.Nat.s≤s Data.Nat.z≤n
+        where
+          tg-j : tg ≡ instr-ctrl (c-jmp (lab l)) ∷ []
+          tg-j = cong (λ c → if c then [] else instr-ctrl (c-jmp (lab l)) ∷ []) q
+          fetch-jmp : fetch image (fpc fs₂) ≡ just (instr-ctrl (c-jmp (lab l)))
+          fetch-jmp = subst (λ p → fetch image p ≡ just (instr-ctrl (c-jmp (lab l))))
+                            (trans (Data.Nat.Properties.+-identityʳ _) (sym pc₂))
+                            (subst (At image (fpc fs + length tm)) tg-j at-tg 0 (instr-ctrl (c-jmp (lab l))) refl)
+      CT = ctrl (l ≡ᵇ nx) refl
+      ch₁ = Flat.e-chain F
+      ctl : 1 ≤ chain-ctrls (FlatSteps-++ ch₁ (proj₁ (proj₂ CT)))
+      ctl = subst (1 ≤_) (sym (chain-ctrls-++ ch₁ (proj₁ (proj₂ CT))))
+                  (Data.Nat.Properties.≤-trans (proj₂ (proj₂ CT)) (Data.Nat.Properties.m≤n+m (chain-ctrls (proj₁ (proj₂ CT))) (chain-ctrls ch₁)))
+      ln : length as ≡ length ws
+      ln = gets-len e as g
+      lp : length as ≡ length pb
+      lp = lp′
+      e′ = sets e pb ws
+      σ′ = vstate frm bl (VBlock.body b) e′ m st
+      -- ★ the names at the target's head
       NE : NamesAt e′ fs₃ (proj₁ (walk (VBlock.body b)))
-      NE n mn w en = NP n (sub n mn) w (trans (sym (cong (λ z → z n) (sets-eq e P₀ ws))) (subst (λ q → sets e q ws n ≡ just w) (sym ps-eq) en))
+      NE n mn w en = Moved.NP MV n (sub n mn) w (trans (sym (cong (λ z → z n) (sets-eq e P₀ ws))) (subst (λ q → sets e q ws n ≡ just w) (sym ps-eq) en))
       -- ★ the names defined there
       lpw : length pb ≤ length ws
       lpw = Data.Nat.Properties.≤-reflexive (trans (sym lp) ln)
@@ -476,9 +712,9 @@ module JointJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
                          ; lft-eq = MemRel.lft-eq R₂ ; log-eq = MemRel.log-eq R₂ ; pub = MemRel.pub R₂ }
       run′ : Run σ′ fs₃
       run′ = record
-        { rel    = rel-pc (proj₁ (proj₂ FB))
+        { rel    = rel-pc (Moved.rel₂ MV)
         ; runs   = h₂
-        ; slots  = trans (cong AllocState.frame-slots (proj₂ (proj₂ (proj₂ FB)))) sl₁
+        ; slots  = Moved.slots₂ MV
         ; names  = NE
         ; apartC = apartB
         ; D      = unionN pb (LI l)
@@ -486,8 +722,11 @@ module JointJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
         ; dfn    = dfn
         ; ns     = sets-ns e pb ws (JumpAt.ns Rn) (gets-ns e as g (JumpAt.ns Rn))
         ; hns    = JumpAt.hns Rn
+        ; nx     = suc l
         ; lab    = labB
-        ; at     = At-∷ image pcB _ _ atB }
+        ; at     = At-∷ image pcB _ _ atB
+        ; fall   = fallB
+        ; plain  = plainB }
 
   -- the VCode machine's jump
   jump-eq : ∀ (σ : VState) l as {b ws} → blockAt (VState.blocks σ) l ≡ just b → gets (VState.env σ) as ≡ just ws
@@ -512,5 +751,6 @@ module JointJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       s-eq = trans (step-eq {σ} {jumpS σ l as} refl (vm-runs Rn)) (jump-eq σ l as bq g)
       JA : JumpAt e m fs l as
       JA = record { rel = Run.rel Rn ; runs = Run.runs Rn ; slots = Run.slots Rn ; names = Run.names Rn ; D = Run.D Rn
-                  ; jd = Run.defd Rn ; dfn = Run.dfn Rn ; ns = Run.ns Rn ; hns = Run.hns Rn ; at = Run.at Rn }
+                  ; jd = Run.defd Rn ; dfn = Run.dfn Rn ; ns = Run.ns Rn ; hns = Run.hns Rn
+                  ; nx = Run.nx Rn ; at = Run.at Rn ; fall = Run.fall Rn }
       T = jump-tail l as frm bl e m st fs {b} {ws} g BA JA lp lb
