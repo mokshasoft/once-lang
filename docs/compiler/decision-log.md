@@ -29044,3 +29044,15 @@ own SigOps.**
 - **Check time:** `callRun`'s result is destructured by `case … of`, so its step count is a pattern
   variable. Comparing two machine copies' `stepsS` at the concrete count `suc (N₁ + 1)` unfolded the
   machine's step: 20 s. As a variable it stays stuck, and the whole module drops from 59 s to 26 s.
+
+**D702 (2026-12-07, unattended under keep-going): the arm's literal facts hold on every machine (`LinCore/VSumLit`).**
+- Setting: the compiler's load `Loader.ldConst`, words `MachineLit.wordOf`, and the machine's own format `fmt = fs-numerics Mach`.
+- These `SumArch` fields then hold by computation:
+  - `litW v = wordOf (lit v)`;
+  - `lit-out`: the load's `Output` is the literal's word;
+  - `lit-kept`: the load keeps heap, allocator, flags and log;
+  - `lit-int` and `w-int` are `refl`;
+  - `bits` is `refl`, because the formats are the same.
+- What stays per arch is `rx`, the add's register run. It is `EmitRegEx.RegExOf.regEx` at the arch's emission instance. That needs:
+  - the add inline (`fs-rsig`);
+  - the arm's frame holding the two-word buffer.
