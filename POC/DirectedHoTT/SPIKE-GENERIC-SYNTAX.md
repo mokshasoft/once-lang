@@ -830,3 +830,39 @@ module must be migrated and fit memory and time.
 
 Before the branch is compared with `dt-dhott-poc` and fast-forwarded: rerun
 `tools/compare-branches.sh` for the candidate on a quiet machine.
+
+### 7.4 Stage D: the Knot from the rule data (planned 2026-12-07)
+
+**Why now (the user, 2026-12-07).** Reading the branch against
+`dt-dhott-poc`: the metatheory reads clearly better (one preservation
+proof, LogicalRelation −3 400 lines), but proofs written IN the Spec
+(Dogfood, gcd, Lib) read the same on both, and the branch prints goals as
+`KS.node \`app (… ,ᶠ …)`. The branch's case for "the spec expressing the
+spec" is that rules are first-order data the Knot can quote; that is
+stage D. The user: "lets try stage D".
+
+**What the Knot generates today, per rule** (`tools/gen-judge.py`):
+`JudgeRowsGen` (3 951 lines: per rule a parametric telescope `T⊢xI`, its
+`-A-cong`, `-I-sub`, `-I-cong`, `okT⊢xI`, then one tail `⁽ᵏ⁾` per
+existential with `-cong`/`-sub`/`-β`/`ok`, the row `r⊢x`, `allr⊢x`,
+`ok⊢x`: ~30 definitions per rule), `JudgeConGen` (1 848),
+`JudgeDecodeTm`/`Ty` (2 144), `GenHelpers`, `PredsCon`/`PredsAgree`. The
+syntax side (`Knot/Sig`, `Ctors`, `Terms`, `Unquote`, `RenAgree`,
+`SubAgree`) is `gen-knot.py`'s, S5's switch not yet taken.
+
+**Steps**, each ending green and measured:
+
+| step | what | criterion |
+|---|---|---|
+| D0 | the Knot's constructor TAGS and SHAPES read off `KBSig` (`kix : KCon s → ℕ`, `ksh : KCon s → Shape`, the position proofs by recursion), gated against the generated `Knot/Sig` | `TyShs`/`TmShs` ≡ the `KBSig` reading by `refl`; the generated `kX` ≡ `conₗ (kix \`X) …` by `refl` |
+| d1 | the OBJECT reading of a rule expression, `⟪_⟫ᴷ : Ex Ψ s k → (object assignment) → RTm Δ` at depth `J + k` (`node` ↦ `conₗ (kix c)` of the fields, `mvi` ↦ the assigned term, `mvw⁰/¹/²` ↦ `trav` by `WKᵏ`/`LIFT`, `mv` ↦ `trav` by a `CONS` chain, `lv` ↦ `kvar`), its law `⟪⟫ᴷ-sub` and typing `⊢⟪⟫ᴷ` | each ONE recursion on `Ex`, no per-former clause |
+| d2 | `rowOf : Rule c → Tel` (existentials σ, premises ρ at `tmIx`/`tyIx`, equation and side premises and the conclusion as Fords), its `TelLaw` and `TelOK` once | `rowOf (rules \`app _)` agrees with `T⊢app` (refl or one proof) |
+| d3 | the row's constructor and decoder, once | the fragment (`lam`, `app`, `Π`, `El`, `nzero`, `nsuc`, `natrec`) goes through with no per-rule clause |
+| d4 | swap the Knot's rows for `rowOf` over `rules`; delete the generated rows/constructors/decoders | green; per-rule generated definitions → 0; time against `JudgeRowsGen`'s |
+
+**Open choice for d2, recorded not decided:** the generator makes a rule
+a CASE row (on the conclusion type's head) when the conclusion is a
+constructor pattern of fresh metavariables (`⊢lam`: `Π A B`), and a Ford
+otherwise (D496). Whether `rowOf` reads that off the rule (a computable
+test on `concl`) or Fords every conclusion is decided at d2 by what the
+decoder (d3) costs.
