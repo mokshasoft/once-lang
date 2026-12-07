@@ -28859,3 +28859,34 @@ own SigOps.**
   (`lit int c = fromℤ c` definitionally, with `bitsF = int-bits fmt`).
 - What remains for the call case is the instantiation: the answer word `lit n` is the value's word in
   the result name's `VV`.
+
+**D688 (2026-12-07, the user: "do both"): six LinCore modules no other module imported are removed.**
+- Each was outside `Certified`'s import cone, and nothing else imported it:
+  - `Act`: plan 0.146 A1, a server example.
+  - `Whole`: plan 0.146 A15, the first-order chain end to end. The `Certified` apex (`SpecApex`,
+    `StackApex`) covers it.
+  - `Alloc`, `Region`, `AllocRun`: plan 0.146 A17, D430, the pool/region space claim. It was stated over a
+    model allocator, not the machine's `AllocState`.
+  - `Borrow`: plan 0.157 D513 step (1), `Spare r t`. D513's later steps did not use it.
+- They remain in git history (last versions at the commit before this one).
+- Claims no longer stated in `formal/`:
+  - the A17 space claim (pool and region);
+  - the borrow rule over core runs.
+- If either is needed again, restate it over the current layers (the machine's allocator, the image's
+  `HeldI`) rather than restoring the spike-era model.
+
+**D689 (2026-12-07, for review; the user agreed to record it): one lowering. The slot path retires once VLower is certified.**
+- Two lowerings coexist:
+  - the slot path: `Lower`, proven by `LowerSim*`, most of `Global*`, `Emit*` and `Apex*`; it is
+    `Certified` today and the compiler's default;
+  - `VLower`/`VCode`: the shape codegen from D620, behind `--vcode`, with its own proof stack
+    (`V*`, `VSum*`).
+- The second stack is a parallel proof, not a decoration of the first. That is a drift from plan 0.146's
+  "the spike's model is the backbone, decorated".
+- Decision:
+  - once VLower's simulation (R2b) and its emission are in `Certified`, VLower becomes the only lowering;
+  - the slot path's lowering and the proof modules only it uses are removed in that same plan;
+  - new features land as decorations of VLower, i.e. parameters of the shared layers (`Core`, `Image`,
+    `ImageRun`, `HeldI`, `Keys`), not as new parallel stacks.
+- Arm codegen follows the same rule. The sum arm is to become one parametric fold arm over a monoid
+  (D685), with the op an arch-supplied instruction, not one special function per op.
