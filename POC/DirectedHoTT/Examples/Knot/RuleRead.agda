@@ -186,6 +186,39 @@ envK-sub {k = k} σ (_,ᵐ_ {j = j} as a) J θ =
   trans (CONSᵒ-sub σ (nsucs k J) (nsucs j J) (⟪ a ⟫ᴷ J θ) (envK as J θ))
         (cong₄ CONSᵒ (nsucs-sub σ k J) (nsucs-sub σ j J) (⟪⟫ᴷ-sub σ a J θ) (envK-sub σ as J θ))
 
+-- the reading depends on an assignment only through its values
+_≗ᵒ_ : ∀ {Ψ} → OAsg Ψ Δ → OAsg Ψ Δ → Set
+_≗ᵒ_ {Ψ = Ψ} θ θ' = ∀ {m} (x : Ψ ∋ᴹ m) → θ x ≡ θ' x
+
+⟪⟫ᴷ-cong  : ∀ {Ψ s k} (e : Ex Ψ s k) (J : RTm Δ) {θ θ' : OAsg Ψ Δ} → θ ≗ᵒ θ' → ⟪ e ⟫ᴷ J θ ≡ ⟪ e ⟫ᴷ J θ'
+⟪⟫ᴷᶠ-cong : ∀ {Ψ k fs} (es : ExF Ψ k fs) (J : RTm Δ) {θ θ' : OAsg Ψ Δ} → θ ≗ᵒ θ' → ⟪ es ⟫ᴷᶠ J θ ≡ ⟪ es ⟫ᴷᶠ J θ'
+envK-cong : ∀ {Ψ k j} (as : MArgs Ψ k j) (J : RTm Δ) {θ θ' : OAsg Ψ Δ} → θ ≗ᵒ θ' → envK as J θ ≡ envK as J θ'
+
+⟪⟫ᴷ-cong (lv x) J h = refl
+⟪⟫ᴷ-cong (mvi m) J h = h m
+⟪⟫ᴷ-cong (mvw⁰ {s} k m) J h = cong (wks k (srtK s) J) (h m)
+⟪⟫ᴷ-cong (mvw¹ {s} k m) J h =
+  cong (λ t → trav (srtK s) (nsuc J) t (nsuc (nsucs k J)) (LIFTᵒ (nsucs k J) J (WKN k))) (h m)
+⟪⟫ᴷ-cong (mvw² {s} k m) J h =
+  cong (λ t → trav (srtK s) (nsuc (nsuc J)) t (nsuc (nsuc (nsucs k J)))
+                   (LIFTᵒ (nsuc (nsucs k J)) (nsuc J) (LIFTᵒ (nsucs k J) J (WKN k)))) (h m)
+⟪⟫ᴷ-cong (mv {s} {k} {j} m as) J h =
+  cong₂ (λ t f → trav (srtK s) (nsucs j J) t (nsucs k J) f) (h m) (envK-cong as J h)
+⟪⟫ᴷ-cong (node c es) J h = cong (conₗ (kix c)) (⟪⟫ᴷᶠ-cong es J h)
+
+⟪⟫ᴷᶠ-cong ⟨⟩ J h = refl
+⟪⟫ᴷᶠ-cong (e ,ᶠ es) J h = cong₂ pair (⟪⟫ᴷ-cong e J h) (⟪⟫ᴷᶠ-cong es J h)
+⟪⟫ᴷᶠ-cong (n ∷ⁿᶠ es) J h = cong (pair (num n)) (⟪⟫ᴷᶠ-cong es J h)
+
+envK-cong []ᵐ J h = refl
+envK-cong {k = k} (_,ᵐ_ {j = j} as a) J h =
+  cong₂ (CONSᵒ (nsucs k J) (nsucs j J)) (⟪⟫ᴷ-cong a J h) (envK-cong as J h)
+
+-- the law, with the substituted assignment given pointwise
+⟪⟫ᴷ-sub' : ∀ {Ψ s k} (σ : Sub Δ Θ) (e : Ex Ψ s k) (J : RTm Δ) (θ : OAsg Ψ Δ) {θ' : OAsg Ψ Θ} →
+           (θ ^ᵒ σ) ≗ᵒ θ' → subTm σ (⟪ e ⟫ᴷ J θ) ≡ ⟪ e ⟫ᴷ (subTm σ J) θ'
+⟪⟫ᴷ-sub' σ e J θ h = trans (⟪⟫ᴷ-sub σ e J θ) (⟪⟫ᴷ-cong e (subTm σ J) h)
+
 ------------------------------------------------------------------------
 -- ★ THE TYPING: the reading of a well-sorted expression is a Knot term
 --   at its depth, ONCE (no clause per former)
