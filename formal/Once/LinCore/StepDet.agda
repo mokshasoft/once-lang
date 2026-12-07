@@ -6,7 +6,8 @@
 -- DETERMINED. `stepF` is the image machine's step as a FUNCTION (a prim's
 -- value computed for the image's prims, a SigOp's from its contract's
 -- tree); `step-F`: every `StepI` from a configuration whose prim, if any,
--- is an image prim (`PrimOK`) lands where `stepF` says. So two steps from
+-- is an image prim whose contract, if a SigOp's, calls nothing at its input
+-- (`PrimOK`) lands where `stepF` says. So two steps from
 -- one configuration land at one (`step-det`).
 --
 -- Why a function: Agda 2.8.0's unifier crashes (`__IMPOSSIBLE__`,
@@ -61,7 +62,8 @@ open import Once.LinCore.ImageRun fmt ans bw using (Ret; []ʳ; frm; _∷ⁱ_; St
   i-fopen; i-fopenν;
   sh-unpair; sh-pair; sh-swap; sh-unit; sh-untag; sh-untag₁; sh-tag₁; sh-elend; sh-eunlend; sh-elift; sh-efst; sh-esnd;
   sh-epair; sh-eout; sh-eoutq; sh-eapp; sh-epop; sh-eword; sh-openω; sh-copen; sh-copenν)
-open import Once.LinCore.Events fmt ans bw using (Run; Move; Leaf; OpPath; p-ret; p-call; p-halt; gives; er;
+open import Once.LinCore.Events fmt ans bw using (Run; Move; Leaf; OpPath; p-ret; p-call; p-halt; gives; er; ios; ios-weave;
+  r-op; r-tmp; r-view; r-call;
   mv-id; mv-ρ; mv-ρ⁻; mv-λ; mv-λ⁻; mv-α; mv-α⁻; mv-swap; mv-inl; mv-inr; mv-dist₁; mv-dist₂; mv-clo; mv-const;
   lf-dup; lf-drop; lf-In; lf-Outμ; lf-copy; lf-lam; lf-lamω; lf-lamωᶜ; lf-unf; halted)
 open import Once.LinCore.PrimDet fmt ans bw using (PrimG; pg-ρ; pg-ρ⁻; pg-λ; pg-λ⁻; pg-α; pg-α⁻; pg-swap; pg-inl; pg-inr;
@@ -266,17 +268,23 @@ stepF halted r m n                               = nothing
 -- 3. Every step is the function's
 ------------------------------------------------------------------------
 
--- the code's prim, if it starts with one, is an image prim
-PrimOK : ∀ {sh U} → Codeᴵ sh U → Set
-PrimOK (prim ds g ⨾ k) = PrimG g
-{-# CATCHALL #-}
-PrimOK _ = ⊤
-
--- a contract's tree that calls nothing (a pure SigOp's)
+-- a contract's tree that calls nothing (a pure SigOp's, or one the run met answering nothing)
 NotCall : ∀ {X} → T X → Set
 NotCall (call o a c) = ⊥
 {-# CATCHALL #-}
 NotCall t = ⊤
+
+-- a SigOp prim, at its input: its contract calls nothing
+OpOK : ∀ {Γ A B} → LTm Γ A B → MV A → Set
+OpOK (lop s) x = NotCall (opF s (toF (sdom s) (er x)))
+{-# CATCHALL #-}
+OpOK g v = ⊤
+
+-- ★ the step's prim, if it starts with one, is an image prim, and a SigOp's contract calls nothing at its input
+PrimOK : ∀ {sh U} → Codeᴵ sh U → Cfg sh → Set
+PrimOK (prim ds g ⨾ k) (es ∥ (v ∷ˢ os)) = PrimG g × OpOK g v
+{-# CATCHALL #-}
+PrimOK _ _ = ⊤
 
 private
   res-nc : ∀ {X Y : Set} (f : X → Y) (r : Res X) → NotCall (fmapT f (Once.IR.Semantics.Trace.resT r))
@@ -344,32 +352,32 @@ private
 
 -- ★ an image prim's step
 prim-step-F : ∀ {Γ} {ds : Defs Γ} {Z Es A B S U} {g : LTm Γ A B} {k : Codeᴵ (Es ∣ B ∷ S) U} {r : Ret U Z} {es v os n w n′ t}
-            → PrimG g → Run ds g mone v n (gives w n′) t → primStep ds g k r es v os n ≡ just (primOut k r es os (w , n′))
-prim-step-F {ds = ds} {g = lop s} {k = k} {r = r} {es = es} {v = v} {os = os} {n = n} p@(pg-op pu) rn = at (shallow p rn)
+            → PrimG g × OpOK g v → Run ds g mone v n (gives w n′) t → primStep ds g k r es v os n ≡ just (primOut k r es os (w , n′))
+prim-step-F {ds = ds} {g = lop s} {k = k} {r = r} {es = es} {v = v} {os = os} {n = n} (p@pg-op , nc) rn = at (shallow p rn)
   where
     at : ∀ {w n′} → Shallow ds (lop s) mone v n w n′ → primStep ds (lop s) k r es v os n ≡ just (primOut k r es os (w , n′))
     at (s-move ())
     at (s-leaf ())
-    at (s-op o) = opStep-F (pure-nc (Sig.info s) (SigOpInfo.sem (Sig.info s)) _ _ pu) o
-prim-step-F p@pg-ρ     r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
-prim-step-F p@pg-ρ⁻    r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
-prim-step-F p@pg-λ     r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
-prim-step-F p@pg-λ⁻    r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
-prim-step-F p@pg-α     r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
-prim-step-F p@pg-α⁻    r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
-prim-step-F p@pg-swap  r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
-prim-step-F p@pg-inl   r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
-prim-step-F p@pg-inr   r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
-prim-step-F p@pg-dist  r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
-prim-step-F p@pg-In    r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
-prim-step-F p@pg-Outμ  r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
-prim-step-F p@pg-drop  r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
-prim-step-F p@pg-clo   r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
-prim-step-F p@pg-const r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
-prim-step-F p@pg-lam   r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
-prim-step-F p@pg-lamω  r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
-prim-step-F p@pg-lamωᶜ r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
-prim-step-F p@pg-unf   r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
+    at (s-op o) = opStep-F nc o
+prim-step-F (p@pg-ρ , _)     r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
+prim-step-F (p@pg-ρ⁻ , _)    r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
+prim-step-F (p@pg-λ , _)     r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
+prim-step-F (p@pg-λ⁻ , _)    r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
+prim-step-F (p@pg-α , _)     r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
+prim-step-F (p@pg-α⁻ , _)    r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
+prim-step-F (p@pg-swap , _)  r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
+prim-step-F (p@pg-inl , _)   r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
+prim-step-F (p@pg-inr , _)   r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
+prim-step-F (p@pg-dist , _)  r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
+prim-step-F (p@pg-In , _)    r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
+prim-step-F (p@pg-Outμ , _)  r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
+prim-step-F (p@pg-drop , _)  r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
+prim-step-F (p@pg-clo , _)   r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
+prim-step-F (p@pg-const , _) r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
+prim-step-F (p@pg-lam , _)   r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
+prim-step-F (p@pg-lamω , _)  r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
+prim-step-F (p@pg-lamωᶜ , _) r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
+prim-step-F (p@pg-unf , _)   r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
 
 -- ★ a shuffle's step
 shuffle-F : ∀ {Z sh sh′ U} {ins : Insᴵ sh sh′} {k : Codeᴵ sh′ U} {r : Ret U Z} {m m′ n t}
@@ -475,13 +483,13 @@ private
 
   opend-F : ∀ {Γ} {ds : Defs Γ} {Z Es} {s : Sig} {S U} {k : Codeᴵ (Es ∣ ⌜ scod s ⌝ ∷ S) U} {r : Ret U Z} {es}
               {x : MV ⌜ sdom s ⌝} {os n t}
-          → PrimG {Γ = Γ} (lop s {E = One}) → OpPath (opF s (toF (sdom s) (er x))) t (inj₂ halted)
+          → PrimG {Γ = Γ} (lop s {E = One}) × OpOK {Γ = Γ} (lop s) x → OpPath (opF s (toF (sdom s) (er x))) t (inj₂ halted)
           → stepF (prim ds (lop s) ⨾ k) r (es ∥ x ∷ˢ os) n ≡ just (conf halted r (es ∥ os) n)
-  opend-F {s = s} (pg-op pu) q = opStep-H (pure-nc (Sig.info s) (SigOpInfo.sem (Sig.info s)) _ _ pu) q
+  opend-F (pg , nc) q = opStep-H nc q
 
 -- ★ EVERY IMAGE STEP IS THE FUNCTION'S (where its prim is an image prim)
 step-F : ∀ {Z sh U sh′ U′} {c : Codeᴵ sh U} {r : Ret U Z} {m n t} {c′ : Codeᴵ sh′ U′} {r′ m′ n′}
-       → PrimOK c → StepI c r m n t c′ r′ m′ n′ → stepF c r m n ≡ just (conf c′ r′ m′ n′)
+       → PrimOK c m → StepI c r m n t c′ r′ m′ n′ → stepF c r m n ≡ just (conf c′ r′ m′ n′)
 step-F p (i-shuffle s)   = shuffle-F s
 step-F p (i-xchg xg)     = refl
 step-F p (i-prim rn)     = prim-step-F p rn
@@ -519,8 +527,48 @@ step-F p (i-fopenν {k = k} {r = r} {es = es} {i = i} {p = q} {os = os} {n = n})
 -- ★ THE IMAGE STEP IS DETERMINED
 step-det : ∀ {Z sh U sh₁ U₁ sh₂ U₂} {c : Codeᴵ sh U} {r : Ret U Z} {m n t₁ t₂}
              {c₁ : Codeᴵ sh₁ U₁} {r₁ m₁ n₁} {c₂ : Codeᴵ sh₂ U₂} {r₂ m₂ n₂}
-         → PrimOK c → StepI c r m n t₁ c₁ r₁ m₁ n₁ → StepI c r m n t₂ c₂ r₂ m₂ n₂ → conf c₁ r₁ m₁ n₁ ≡ conf c₂ r₂ m₂ n₂
+         → PrimOK c m → StepI c r m n t₁ c₁ r₁ m₁ n₁ → StepI c r m n t₂ c₂ r₂ m₂ n₂ → conf c₁ r₁ m₁ n₁ ≡ conf c₂ r₂ m₂ n₂
 step-det p s₁ s₂ = just-inj (trans (sym (step-F p s₁)) (step-F p s₂))
   where
     just-inj : ∀ {X : Set} {a b : X} → just a ≡ just b → a ≡ b
     just-inj refl = refl
+
+------------------------------------------------------------------------
+-- 4. A SigOp's step that shows the world nothing calls nothing
+------------------------------------------------------------------------
+
+-- ★ a contract path giving a value with no event to show: the tree calls nothing
+path-nc : ∀ {X} {tr : T X} {t y} → OpPath tr t (inj₁ y) → ios t ≡ [] → NotCall tr
+path-nc p-ret      e = tt
+path-nc (p-call p) ()
+
+-- ★ so a prim's run giving a value with nothing to show: its SigOp, if one, calls nothing at its input
+run-opOK : ∀ {Γ} {ds : Defs Γ} {A B} {g : LTm Γ A B} {v n w n′ t} → PrimG g → Run ds g mone v n (gives w n′) t → ios t ≡ []
+         → OpOK g v
+run-opOK pg-ρ     r e = tt
+run-opOK pg-ρ⁻    r e = tt
+run-opOK pg-λ     r e = tt
+run-opOK pg-λ⁻    r e = tt
+run-opOK pg-α     r e = tt
+run-opOK pg-α⁻    r e = tt
+run-opOK pg-swap  r e = tt
+run-opOK pg-inl   r e = tt
+run-opOK pg-inr   r e = tt
+run-opOK pg-dist  r e = tt
+run-opOK pg-In    r e = tt
+run-opOK pg-Outμ  r e = tt
+run-opOK pg-drop  r e = tt
+run-opOK pg-clo   r e = tt
+run-opOK pg-const r e = tt
+run-opOK pg-lam   r e = tt
+run-opOK pg-lamω  r e = tt
+run-opOK pg-lamωᶜ r e = tt
+run-opOK pg-unf   r e = tt
+run-opOK {Γ = Γ} {ds = ds} {g = lop s} {v = x} {n = n} p@pg-op r e = go r e
+  where
+    -- a run of a SigOp giving a value: its path, temporaries woven in
+    go : ∀ {w n′ t} → Run ds (lop s) mone x n (gives w n′) t → ios t ≡ [] → OpOK {Γ = Γ} (lop s) x
+    go (r-op q) e         = path-nc q e
+    go (r-tmp r w′ q) e   = go r (trans (sym (ios-weave w′)) e)
+    go (r-view () _) e
+    go (r-call () _) e

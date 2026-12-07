@@ -28696,3 +28696,16 @@ predicted path to the block's return; image determinism consumes it step by step
 - Why a function rather than splitting two derivations: Agda 2.8.0's unifier crashes
   (`__IMPOSSIBLE__`, Unify.hs:656, as in D506) on a `StepI` or `Shuffle` whose code is already a
   constructor. Each lemma splits one derivation over variable indices.
+
+**D675 (2026-12-07, unattended under keep-going): `PrimOK` reads the configuration; purity is not
+the code's.**
+- D674's `PrimG (lop s)` demanded a PURE SigOp. A lag point (D673) cannot show purity from the code:
+  `sev` reads only the branch its symbolic input takes, and every image `prim` is just a
+  generator (`Keys.PrimIn`, with `s ∈ ops U`).
+- What determinism needs is the contract's tree AT ITS INPUT calling nothing.
+  - `StepDet.PrimOK c m` = `PrimG g × OpOK g v`, where `OpOK (lop s) x` = `NotCall (opF s x)`.
+  - `run-opOK`: a prim's run giving a value with no event to show (`ios t ≡ []`) supplies `OpOK`.
+  - The predicted path (from the io-free core run) shows nothing, so each of its prim steps
+    supplies it.
+- `PrimDet` keeps `PrimG` (with `pg-op` now premise-free), `Shallow` and `shallow`. Its value-level
+  `prim-det`/`prim-halt` are dropped, superseded by `StepDet.step-det`.
