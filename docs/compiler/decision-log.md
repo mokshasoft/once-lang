@@ -28940,3 +28940,15 @@ own SigOps.**
 - In the call case this keeps the environment's and the stack's other values, and the suspended frames'
   values. Their ids are disjoint from the list's, because the image holds each id at most once, and θ
   is injective.
+
+**D693 (2026-12-07, unattended under keep-going): O4. The top operand's cells are no one else's (`LinCore/VOff`).**
+- Definition: `Inj θ h`, the placement θ injective on the ids the image holds.
+- `off-top` takes the image's `InvH` for `es ∥ v ∷ os` with frames `r`, plus `Inj θ h`.
+  - It gives every slot value, every stack value below `v`, and every saved frame's values as
+    `Off θ w (map θ js)` (`OffE`/`OffS`/`OffR`), for the ids `js` that `v` holds.
+  - The ingredients: each id is held at most once (`i-le1`); the live cells are exactly the held ones
+    (`i-exact`); a slot sees only what is owned below it (`i-sees`, `i-seesR`, `envR≤`).
+- Lifting the frame to names: `VFrame.N` (env, stack, configuration) and `VFrameKR.kr-frame` (the
+  return stack).
+- With D692's frame, this is everything the call case needs to keep the caller's relation across the
+  arm's frees.
