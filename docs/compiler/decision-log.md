@@ -28420,3 +28420,20 @@ when it is the core's `iter`.**
   now possibly more than it is asked for.
 - The flag tracks the budget, not the code. It is the Spec's measure read off the image, as D449
   intended ("master's budget counts rounds").
+
+**D658 (2026-12-07, unattended under keep-going, for review): the sum schema's recogniser follows only
+pure SigOps.** Found stating R2b's piece for the sum arm.
+- `CoreOpt.sev` (the symbolic run behind `sumFold?`, D625) followed every `lop s`. An algebra whose
+  cons branch runs an emitting or halting SigOp and then drops its result (`drop`, a projection) was
+  still read as `c` / `+`, and `VLower.sumFoldFun` replaced its block. The image (and the core)
+  perform that event; the schema's loop does not. The schema was unsound for such algebras, not
+  merely unproved.
+- The core does not rule this out: `lop` is any SigOp at any grade, so an algebra may emit.
+- Decision: `sev (lop s)` follows `s` only when its effect shape is `Pure` (`CoreOpt.pureSig`), and
+  otherwise gives `nothing`, so the fold keeps the image's code. Emitting, halting and answering ops
+  are all refused (conservative: an answered op's value comes from the world).
+- What this buys R2b: when `sumFold?` succeeds, every SigOp the algebra runs is pure, so the
+  image's fold block emits no events and cannot halt by a SigOp. The VCode side may therefore lag
+  the image through the whole block (no events to match until it returns).
+- Emitted code: unchanged on bench/cata (every row's algebra is pure); checked by asm diff of all
+  rows × owned/borrowed × three arches, old vs new compiler.

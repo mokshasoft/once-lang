@@ -613,7 +613,7 @@ d_coreTextMain_470 v0 v1 v2
                                                      (coe
                                                         MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))))
                                             (coe
-                                               MAlonzo.Code.Once.LinCore.CoreOpt.d_optDefs_1904
+                                               MAlonzo.Code.Once.LinCore.CoreOpt.d_optDefs_1912
                                                (coe
                                                   MAlonzo.Code.Once.Target.Arch.d_arch'45'numerics_62
                                                   (coe v0))
@@ -652,7 +652,7 @@ d_coreTextMain_470 v0 v1 v2
                                                   (coe MAlonzo.Code.Once.LinCore.Core.C_One_180)
                                                   (coe MAlonzo.Code.Once.LinCore.Core.C_One_180)
                                                   (coe
-                                                     MAlonzo.Code.Once.LinCore.CoreOpt.d_opt_1794
+                                                     MAlonzo.Code.Once.LinCore.CoreOpt.d_opt_1802
                                                      (coe
                                                         MAlonzo.Code.Once.Target.Arch.d_arch'45'numerics_62
                                                         (coe v0))

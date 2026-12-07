@@ -25,7 +25,7 @@ import Data.Bool
 open import Data.Nat using (ℕ)
 open import Data.Integer using (ℤ)
 import Data.Integer
-open import Once.SigOp.Info using (SigOpSem; blockV; module SigOpInfo)
+open import Once.SigOp.Info using (SigOpSem; blockV; module SigOpInfo; EffectShape; Pure; effect)
 open import Once.Arith.Machine.IR using (MArithIR; aadd; ainput)
 open import Once.Arith.Machine.Shape using (go-fst; go-snd; here-int)
 open import Once.Arith.Type using (NInt)
@@ -244,6 +244,16 @@ envOf (A ⊗t B) = sv-pair (envOf A) (envOf B)
 {-# CATCHALL #-}
 envOf _        = sv-var 1000
 
+-- D658: a SigOp the symbolic run follows is PURE (no event, no halt), so a result it drops drops nothing
+-- the machine would observe
+pureShape : ∀ {B} → EffectShape B → Data.Bool.Bool
+pureShape Pure = Data.Bool.true
+{-# CATCHALL #-}
+pureShape _    = Data.Bool.false
+
+pureSig : Sig → Data.Bool.Bool
+pureSig s = pureShape (effect (Sig.info s))
+
 -- the symbolic run of a finite term (`nothing`: a generator it does not follow, or a tag it cannot see)
 sev : ∀ {Γ E A B} → Tm Γ E A B → SV → SV → Maybe SV
 sev lid e x            = just x
@@ -272,7 +282,7 @@ sev (bcaseE f g) (sv-inl e₁) x = sev f e₁ x
 sev (bcaseE f g) (sv-inr e₂) x = sev g e₂ x
 sev bcopy e x          = just e
 sev (lconst {b = int} v) e x = just (sv-int v)
-sev (lop s) e x        = just (sv-op s x)
+sev (lop s) e x        = Data.Bool.if pureSig s then just (sv-op s x) else nothing
 {-# CATCHALL #-}
 sev _ e x              = nothing
 

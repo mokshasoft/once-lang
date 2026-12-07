@@ -215,7 +215,7 @@ du_showSV_836 v0
                 (coe du_sigS_808 (coe v1))
                 (coe
                    du_addTag_858
-                   (coe MAlonzo.Code.Once.LinCore.CoreOpt.du_isAdd_1528 (coe v1))))
+                   (coe MAlonzo.Code.Once.LinCore.CoreOpt.du_isAdd_1536 (coe v1))))
              (coe du_showSV_836 (coe v2))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.ShowCore._.addTag
@@ -412,7 +412,7 @@ du_showTm_894 v0 v1 v2 v3
                                    (coe
                                       du_showMSV_860
                                       (coe
-                                         MAlonzo.Code.Once.LinCore.CoreOpt.du_sev_1354
+                                         MAlonzo.Code.Once.LinCore.CoreOpt.du_sev_1362
                                          (coe
                                             MAlonzo.Code.Once.LinCore.Core.du_algE_792 (coe v4)
                                             (coe v0) (coe v9))
@@ -438,7 +438,7 @@ du_showTm_894 v0 v1 v2 v3
                                          (coe
                                             du_showMSV_860
                                             (coe
-                                               MAlonzo.Code.Once.LinCore.CoreOpt.du_sev_1354
+                                               MAlonzo.Code.Once.LinCore.CoreOpt.du_sev_1362
                                                (coe
                                                   MAlonzo.Code.Once.LinCore.Core.du_algE_792
                                                   (coe v4) (coe v0) (coe v9))
