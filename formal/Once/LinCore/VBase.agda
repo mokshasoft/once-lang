@@ -2,25 +2,17 @@
 -- Copyright (C) 2025-2026 Jonas Claesson
 
 ------------------------------------------------------------------------
--- Once.LinCore.VBase — plan 0.159 R2b (D706): ★ THE BASE RELATION of the
--- ahead simulation (`VRunAhead.Ahead`'s `R₀`), and its step at a fold call.
---
--- `Base`: the image's point related to the machine (`VRelated`), its code
--- halted-free (`HFree`: compiled code holds no `halted`; only a halting
--- op's step reaches one, and `step₀` answers that step by `VHalt`), and the
--- ids' placement one-to-one on what is held (`Inj`, the fold call's
--- premise). `HFree` gives `no-halted₀` at once, and the call's continuation
--- not `halted`.
---
--- `base-sum`: `BaseSim.step₀`'s case at a recognised list fold's call —
--- the machine runs the arm whole (`VSumStep.sum-step`), the image is left
--- on the predicted path's rest (`AheadR`), the log is the step's (none),
--- and the credit is the rest's loop entries, none (D704).
+-- Once.LinCore.VBase — plan 0.159 R2b (D706/D707): ★ THE BASE SIMULATION'S
+-- ASSEMBLY. The relation is `VBaseR.BaseR`; each step case lands in a light
+-- record (`VBaseR.BR.L.Land`, made in its own module: `VBaseS` shuffles,
+-- `VBaseSum` the fold call); here a landing becomes `BaseSim.step₀`'s
+-- result (`toAhead`), the one place the simulation module is applied.
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
 
 open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; z≤n)
+open import Data.Nat.Properties using (≤-refl)
 import Data.Nat
 open import Data.Bool using (Bool)
 open import Data.List using (List; []; _∷_; _++_; map)
@@ -49,13 +41,15 @@ open import Once.LinCore.Core fmt using (One; Defs; LTm; Tm; LF∙; μt; Bt; Sig
 open import Once.LinCore.CoreOpt fmt using (sumFold?)
 open import Once.LinCore.NbEPLinCore fmt ans using (opF)
 open import Once.LinCore.Image fmt bw using (Codeᴵ; Insᴵ; end; _⨾_; case; ecase; halted; loop; call; kfold; bsig)
-open import Once.LinCore.ImageRun fmt ans bw using (Ret; StepI)
-open import Once.LinCore.ImageSim fmt ans bw using (loops; isLoop)
+open import Once.LinCore.ImageRun fmt ans bw using (Ret; StepI; Shuffle)
+open import Once.LinCore.ImageSim fmt ans bw using (loops; isLoop; done)
 open import Once.LinCore.Code fmt bw using (_∣_; _∥_; Slots; Stk; _∷ˢ_; Cfg; Sh)
 open import Once.LinCore.Keys fmt bw using (allK; univ; Univ; module Univ; module In; module Program; module ProgramW)
 open import Once.LinCore.Values fmt bw using (MV; mbase; mvF)
 open import Once.LinCore.Events fmt ans bw using (er; OpPath; halted)
 open import Once.LinCore.HeldI fmt ans bw using (InvH; InvI; module InvI)
+open import Once.LinCore.VShuffle fmt ans bw using (Plumb)
+open import Once.LinCore.Events fmt ans bw using (ios)
 open import Once.LinCore.Total fmt ans bw using (WTr)
 open import Once.LinCore.StepOp fmt ans bw using (module Agree; evsOf; ioEvent)
 open import Once.LinCore.VCode fmt using (VFun; module Machine)
@@ -67,36 +61,16 @@ open import Once.LinCore.VOff fmt ans bw using (Inj)
 open import Once.CCC.Label using (e-fn)
 import Once.LinCore.BudgetSound
 import Once.LinCore.VRel
+import Once.LinCore.VBaseR
+open import Once.LinCore.VBaseR fmt ans bw using (HFree; hf-nh)
 import Once.LinCore.VRun
 import Once.LinCore.VRunAhead
-import Once.LinCore.VStepSum
-import Once.LinCore.VSumStep
 import Once.LinCore.Lower
 import Once.LinCore.LayerSim
 import Once.LinCore.Keys
 
 ------------------------------------------------------------------------
--- 1. ★ HALTED-FREE CODE: no `halted` on the code or in a loop's body
-------------------------------------------------------------------------
-
-mutual
-  HFree : ∀ {sh U} → Codeᴵ sh U → Set
-  HFree end        = ⊤
-  HFree (i ⨾ k)    = HFreeI i × HFree k
-  HFree (case a b) = HFree a × HFree b
-  HFree (ecase a b) = HFree a × HFree b
-  HFree halted     = ⊥
-
-  HFreeI : ∀ {sh sh′} → Insᴵ sh sh′ → Set
-  HFreeI (loop b) = HFree b
-  {-# CATCHALL #-}
-  HFreeI _        = ⊤
-
-hf-nh : ∀ {sh U} {c : Codeᴵ sh U} → HFree c → c ≡ halted → ⊥
-hf-nh () refl
-
-------------------------------------------------------------------------
--- 2. ★ THE BASE RELATION, AND ITS STEP AT A FOLD CALL
+-- ★ THE ASSEMBLY
 ------------------------------------------------------------------------
 
 module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
@@ -123,42 +97,18 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VRun.VR fmt ans bw {FS} ds f ldConst fr wordOf ι
          (λ {s} {x} {y₀} {tp} {L} {L′} → o-op {s} {x} {y₀} {tp} {L} {L′})
          (λ {s} {x} {tp} {L} {L′} → o-opend {s} {x} {tp} {L} {L′}) using (lo; VHalt)
-  open Once.LinCore.VStepSum.SS fmt ans bw {FS} ds f ldConst fr wordOf Pv fP using (SumArch)
-  open Once.LinCore.VSumStep.ST fmt ans bw {FS} ds f ldConst fr wordOf Pv fP using (SumStep; module SumStep; sum-step)
-
-  -- ★ the base relation
-  record BaseR {sh U′} (c : Codeᴵ sh U′) (r : Ret U′ T₀) (m : Cfg sh) (n : ℕ) (σ : VState) (k : ℕ) : Set where
-    constructor base
-    field
-      rel : VRelated c r m n σ
-      hf  : HFree c
-      inj : ∀ {h} → InvH m r n h → Inj (VRelated.v-θ rel) h
-
+  open Once.LinCore.VBaseR.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module BaseR; module L)
+  open L Pv using (Land; land)
   open Once.LinCore.VRunAhead.VA fmt ans bw {FS} ds f ldConst fr wordOf ι
          (λ {s} {x} {y₀} {tp} {L} {L′} → o-op {s} {x} {y₀} {tp} {L} {L′})
          (λ {s} {x} {tp} {L} {L′} → o-opend {s} {x} {tp} {L} {L′}) using (module Ahead)
   open Ahead {P = Pv} {v₀ = v₀} BaseR using (AheadR; ahead)
 
-  -- no base point is halted
-  no-halted₀ : ∀ {sh U′} {r : Ret U′ T₀} {m n σ k} → BaseR (halted {sh} {U′}) r m n σ k → ⊥
-  no-halted₀ b = BaseR.hf b
-
-  -- ★★ step₀ AT A FOLD CALL: the arm run whole, the image ahead on the predicted path
-  module _ (A : SumArch) where
-    base-sum : ∀ {Γ′} {ds′ : Defs Γ′} {E Es S U′} {alg : Tm Γ′ E (LF∙ LIST (Bt int)) (Bt int)}
-                 {k : Codeᴵ (E ∷ Es ∣ Bt int ∷ S) U′} {r : Ret U′ T₀}
-                 {es : Slots (E ∷ Es)} {v : MV (μt LIST)} {os : Stk S} {n σ h k₀} {c s hf}
-                 {sh′ U″} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀} {m′ n′ t}
-             → sumFold? LIST alg ≡ just (c , s , hf)
-             → (st : StepI (call (kfold ds′ LIST alg) ⨾ k) r (es ∥ v ∷ˢ os) n t c′ r′ m′ n′)
-             → InvI (es ∥ v ∷ˢ os) r n h → CIn (call (kfold ds′ LIST alg) ⨾ k)
-             → BaseR (call (kfold ds′ LIST alg) ⨾ k) r (es ∥ v ∷ˢ os) n σ k₀
-             → Σ ℕ λ N → Σ ℕ λ k′ → (AheadR c′ r′ m′ n′ (stepsS Pv N σ) k′ ⊎ VHalt Pv c′ σ N)
-                 × LocState.ev-log (lo (stepsS Pv N σ)) ≡ LocState.ev-log (lo σ) ++ evsOf t
-                 × isLoop st + k′ ≤ Once.LinCore.LayerSim.vctrls fmt ans bw {FS} ldConst fr Pv N σ + k₀
-    base-sum {σ = σ} {k₀ = k₀} {t = t} sf st inv C (base V (_ , hfk) inj) =
-      case sum-step A V (InvI.i-h inv) (inj (InvI.i-h inv)) sf C (hf-nh hfk) st of λ where
-        S → SumStep.N S , loops (SumStep.rest S) + 0
-          , inj₁ (ahead (SumStep.rest S) (SumStep.nio S) (base (SumStep.base S) hfk (SumStep.inj′ S)) refl)
-          , trans (SumStep.log S) (sym (trans (cong (λ z → LocState.ev-log (lo σ) ++ map ioEvent z) (SumStep.iot S)) (++-identityʳ _)))
-          , subst (λ z → z + 0 ≤ _) (sym (SumStep.zl S)) z≤n
+  -- ★ a case's landing, as `BaseSim.step₀` gives it
+  toAhead : ∀ {sh U′ sh′ U″} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m n t} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀} {m′ n′ σ k}
+            {st : StepI c r m n t c′ r′ m′ n′}
+          → Land st σ k
+          → Σ ℕ λ N → Σ ℕ λ k′ → (AheadR c′ r′ m′ n′ (stepsS Pv N σ) k′ ⊎ VHalt Pv c′ σ N)
+              × LocState.ev-log (lo (stepsS Pv N σ)) ≡ LocState.ev-log (lo σ) ++ evsOf t
+              × isLoop st + k′ ≤ Once.LinCore.LayerSim.vctrls fmt ans bw {FS} ldConst fr Pv N σ + k
+  toAhead (land N k′ path nio b cred log bound) = N , k′ , inj₁ (ahead path nio b cred) , log , bound

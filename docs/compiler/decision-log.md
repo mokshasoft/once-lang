@@ -29114,3 +29114,18 @@ own SigOps.**
   - the log equation comes from `SumStep.log`/`iot`;
   - the credit holds by `zl`.
 - **Cost:** VBase checks in 37 s and 2.6 GB, near the cap. Further cases go in their own modules, with `step₀` assembled by dispatch.
+
+**D707 (2026-12-08, unattended, for review): the base simulation in light case modules; the shuffle case.**
+- **Why split.** Applying the simulation modules (VRunAhead's `VA`, `SS`, `ST`) dominated VBase's check: 58 s with two cases, the profile all "Miscellaneous".
+- **The new layout:**
+  - **`VBaseR`** holds:
+    - `HFree`;
+    - `BaseR` (moved from VBase);
+    - `inj-keep`: a step allocating nothing keeps `Inj` at the same `θ`, since `InvH` fixes the counts (`invH-unique`) and only `alloc` raises one (`play-le`);
+    - `BR.L.Land`: `AheadR`'s fields plus the log and the credit;
+    - `stayL`: a step the machine does not take lands at once.
+  - **Each case lands in its own module:**
+    - `VBaseS.land-shuffle`: plumbing shuffles, with `sh-facts` (no alloc, no io, no loop) and `shuffle-θ`;
+    - `VBaseSum.land-sum`: the fold call, was D706's `base-sum`.
+  - **`VBase` only assembles** (`toAhead`), the one place `VA` is applied.
+- **Times:** VBaseR 19 s, VBaseS 19 s, VBaseSum 23 s, VBase 29 s.
