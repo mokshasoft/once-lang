@@ -28785,3 +28785,12 @@ own SigOps.**
   - the op-halt rule targets `halted`, excluded by the premise;
   - every other rule's trace is a cell event or a temporary.
 - `PrimDet.noView`/`noCall` become public, for `prim-ios`.
+
+**D681 (2026-12-07, unattended under keep-going): VStepSim's step is given the keys invariant.**
+- `VStepSim.step` now receives `KIn c r m = CIn c × RIn r × MIn m` beside `InvI`: the image stays inside
+  the program's universe (code, returns, values).
+- `Whole.wholeC` threads it by `KeysRun.Keep.Steps.keep`, from `Program.start-in`, as
+  `ProgramRun.inside` does for a run from the start.
+- Why: the ahead relation (D679) must know `PrimOK` at every intermediate image configuration (for
+  `step-det`, D674, and `step-ios`, D680). Its `PrimG` half comes from `CIn`'s `PrimIn`, which a
+  relation would otherwise have to carry itself.
