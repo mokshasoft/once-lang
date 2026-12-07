@@ -28851,3 +28851,11 @@ own SigOps.**
   - `VSumArith.wordMonoid`: the target's wrapping words under `⊕`, `≈` = equal after `norm`.
   - The arm's emitted operand order (`addO hf h acc`) still uses `+`'s commutativity. For a
     non-commutative op the codegen must emit `acc ∙ x` (head first) or `x ∙ acc` (accumulator first).
+
+**D686 (2026-12-07, unattended under keep-going): the call's answer is the fold's value (O2 closed arithmetically).**
+- `SumFoldVal.fold-ans : isAdd s ≡ true → FoldR s hf c xs r → norm (rfold hf (lit c) xs) ≡ r`.
+  - Proof: `rfold-hf`, then `rfold-normed` (literals and word adds are already words), then `fold-val`.
+- Joined with `VSumAns.Ans.answer-rfold`, the VCode call's answer number is the image fold's value
+  (`lit int c = fromℤ c` definitionally, with `bitsF = int-bits fmt`).
+- What remains for the call case is the instantiation: the answer word `lit n` is the value's word in
+  the result name's `VV`.

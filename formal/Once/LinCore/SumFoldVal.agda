@@ -39,8 +39,10 @@ open import Once.LinCore.VSumArith (TargetNum.int-bits fmt) using (rfold; addO; 
 open import Once.LinCore.Values fmt bw using (MV)
 open import Once.LinCore.Events fmt ans bw using (er)
 open import Once.Spec.Word using (module Width)
-open Width (TargetNum.int-bits fmt) using (_⊕_; norm)
+open Width (TargetNum.int-bits fmt) using (_⊕_; norm; modulus; modulus≢0)
 open import Data.Nat.Properties using (+-comm)
+import Data.Nat.DivMod
+open import Data.Integer using (+_; -[1+_])
 
 private
   ret-inj : ∀ {X : Set} {a b : X} → Once.IR.Semantics.Trace.ret a ≡ Once.IR.Semantics.Trace.ret b → a ≡ b
@@ -69,3 +71,21 @@ fold-val isa (f-cons {h = h} fr mt)  = trans (cons-val _ isa _ mt) (cong (h ⊕_
 rfold-hf : ∀ hf c xs → rfold hf c xs ≡ rfold true c xs
 rfold-hf hf c []       = refl
 rfold-hf hf c (h ∷ xs) = trans (addO-⊕ hf h (rfold hf c xs)) (cong (h ⊕_) (rfold-hf hf c xs))
+
+-- the fold's values are words already (each layer a word add, the constant a literal): `norm` keeps them
+private
+  nn : ∀ x → norm (norm x) ≡ norm x
+  nn x = Data.Nat.DivMod.m%n%n≡m%n x modulus
+
+rfold-normed : ∀ c xs → norm (rfold true (lit {int} c) xs) ≡ rfold true (lit {int} c) xs
+rfold-normed c []       = base c
+  where
+    base : ∀ c → norm (lit {int} c) ≡ lit {int} c
+    base (+_ n)   = nn n
+    base -[1+ n ] = nn _
+rfold-normed c (h ∷ xs) = nn _
+
+-- ★★ the VCode answer's number (`VSumAns.Ans.answer-rfold`: `norm (rfold hf (fromℤ c) xs)`) is the fold's value
+fold-ans : ∀ {s hf c xs r} → isAdd s ≡ true → FoldR s hf c xs r → norm (rfold hf (lit {int} c) xs) ≡ r
+fold-ans {hf = hf} {c} {xs} isa fr =
+  trans (cong norm (rfold-hf hf (lit {int} c) xs)) (trans (rfold-normed c xs) (sym (fold-val isa fr)))
