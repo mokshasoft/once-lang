@@ -106,7 +106,9 @@ data Prim (G : Ctx) : (s : Srt) → Tm KBSig s ⌊ G ⌋ → ClM (kcls s) ⌊ G 
 -- target stays a datatype and Agda checks it against the expected type
 -- first (`Spec/Rule`, at `J`).  The sort is read off `t`/`A`.
 module Jdg = Judgment _≅ᴷ_ RIx rules Prim
-open Jdg public hiding ( ⊢var; ⊢conv; J )
+open Jdg public hiding ( ⊢var; ⊢conv; J; []ᵖ; _∷ᵖ⁰_; _∷ᵖ¹_; _∷ᵖ²_; _∷ᵉ_; _∷ˢ_ )
+-- the premise-list synonyms serve the views below only (they are `_,_`)
+open Jdg using ( []ᵖ; _∷ᵖ⁰_; _∷ᵖ¹_; _∷ᵖ²_; _∷ᵉ_; _∷ˢ_ )
 open Jdg public using () renaming ( J to infix 3 _⊢_∷_ )
 open Jdg using ( J )
 
