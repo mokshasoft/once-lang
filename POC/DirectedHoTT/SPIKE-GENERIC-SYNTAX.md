@@ -1055,3 +1055,39 @@ the ±12 % noise floor.
 count. Without the contended `JudgeDecodeTm`, the family was ≈ 500 s and
 is now ≈ 75 s with d3's modules counted. The criterion "time against
 `JudgeRowsGen`'s" is met: 9 s against 131 s.
+
+### 7.5 What stage D leaves generated: the reduction family (proposed 2026-12-08, NOT started)
+
+After d4 the Knot still generates, per CONTRACTION and per congruence
+position, about 21 k lines:
+
+| module | lines |
+|---|---|
+| `Red` | 8 307 |
+| `RedT` | 2 930 |
+| `RedCompDecode` | 2 768 |
+| `RedXiConGen` | 1 618 |
+| `RedDecodeXi` | 1 585 |
+| `RedCompConGen` | 1 043 |
+| `RedTConGen` | 992 |
+| `RedTDecodeXi` | 511 |
+| `RedDecode`, `RedTDecode`, `RedAgree`, `RedTAgree` | ≈ 600 |
+
+`Pw*`, `Preds*` and the syntax side (`Unquote` 2 446, `Sig`, `Ctors`,
+`RenAgree`, `SubAgree`) are generated too. The congruence side is
+already uniform in the Spec (S8: ONE congruence rule, so the `Xi`
+modules are a per-position unrolling of one rule). The contractions are
+not: `Spec/Reduction`'s `_⊳_` is a hand-written datatype of ~35
+constructors, some guarded (`pw? c ≡ true`).
+
+**The stage it would take, by D's template (Spec first):**
+
+| step | what |
+|---|---|
+| E0 | contractions as data: `Contr`, with a left side, a right side and side conditions, all as `Ex` over metavariables, as `Rule` does. `_⊳_` becomes one constructor over the table, with smart constructors and patterns keeping its API. Gate: `Confluence`/`SubjectReduction` green. |
+| E1 | the congruence row once: the ξ rows from S8's single rule, which deletes `RedXiConGen` and `RedDecodeXi` |
+| E2 | `rowOf` for a contraction, plus its constructor and decoder once (d2–d3 again, reusing `RuleRead`/`RuleAgree`) |
+| E3 | swap and delete, as d4 |
+
+This is a choice for the user, as D was: E0 changes the Spec's
+reduction (apex).
