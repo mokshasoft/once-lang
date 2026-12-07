@@ -45,6 +45,7 @@ open FrameSemantics using (frame-word)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (RegRoles)
 open import Data.Nat using (NonZero)
 open import Once.CCC.Machine.SMCore
+import Once.SigOp.Info
 open AllocState using (current-frame; frame-slots; saved-frames; next-heap-ref)
 open LocState using (regs; halted; heapMem; stackMem)
 open import Once.CCC.Machine.Locations using (AtDynamic; AtStack; Slot)
@@ -324,6 +325,14 @@ record BlockSteps : Set₁ where
       → FlatMachine.gate-ok {FS} (instr-free-chain n) (floc fs) (falloc fs) ≡ true
       → LocState.faulted (floc (FlatMachine.straight-go {FS} (instr-free-chain n) fs)) ≡ false
       → BlockStep hv prog fs s (instr-free-chain n)
+    -- D643/D644: a register SigOp past its gate: its operand words decode as its argument, its
+    -- destination is a register the target has, and its body is a chain the target computes inline
+    bs-r-sigop :
+      ∀ {hv : HeapView} prog fs s {A B} (si : Once.SigOp.Info.SigOpInfo A B) as d → CompiledCorr hv prog fs s
+      → halted (floc fs) ≡ false
+      → fetch prog (fpc fs) ≡ just (instr-reg-op (r-sigop si as d))
+      → FlatMachine.gate-ok {FS} (instr-reg-op (r-sigop si as d)) (floc fs) (falloc fs) ≡ true
+      → BlockStep hv prog fs s (instr-reg-op (r-sigop si as d))
     ------------------------------------------------------------------
     -- GROUP 2 — the three that still take (cc, h, ft) at the DISPATCH SITE,
     -- read off the engine's calls rather than either arch's declaration.
