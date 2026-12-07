@@ -127,6 +127,16 @@ buf-range B al (suc n) le bf =
   cur-window al (n + 0) (bf (n + 0) (subst (_< suc B) (sym (Data.Nat.Properties.+-identityʳ n)) le))
 
 ------------------------------------------------------------------------
+-- ★ (D656) THE INSTANTIATION: the arch computes inline what the emission inlines, and reads memory
+-- operands where the emission places them (per arch by computation: `fs-rsig` is `RegOps.inline`)
+------------------------------------------------------------------------
+
+record Inst (ro : RegOps) : Set where
+  field
+    inl   : ∀ {A B} (si : SigOpInfo A B) → RegOps.inline ro si ≡ true → FrameSemantics.fs-rsig FS si ≡ true
+    memop : RegOps.mem-opnd ro ≡ true → FrameSemantics.fs-memop FS ≡ true
+
+------------------------------------------------------------------------
 -- ★★ THE VCODE MACHINE'S SIGOP RUN, AT A REGISTER SIGOP
 ------------------------------------------------------------------------
 
@@ -304,14 +314,14 @@ module RegExOf (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
       pT (AtDynamic hl) = cong (λ z → LocState.heapMem z hl) (sigop-store-id si sA (proj₁ RC))
 
   ----------------------------------------------------------------------
-  -- ★ (D655) what is left of the residue: the words decode (typing), the target computes the body
-  -- inline (the instantiation)
+  -- ★ (D655) what is left of the residue: the words decode (typing); the target computes the body
+  -- inline (the instantiation, `Inst`, D656)
   ----------------------------------------------------------------------
 
   module E = Once.LinCore.VEmit.Emit fmt ldConst k ro
 
   RegIn : Sig → List (StoredValue FS) → Set
-  RegIn s ws = present (decodeWs (SigOpInfo.baseA (Sig.info s)) ws) ≡ true × FrameSemantics.fs-rsig FS (Sig.info s) ≡ true
+  RegIn s ws = present (decodeWs (SigOpInfo.baseA (Sig.info s)) ws) ≡ true
 
   private
     pure-of : ∀ {B′} (e : EffectShape B′) → E.pureE e ≡ true → e ≡ Pure
@@ -334,12 +344,13 @@ module RegExOf (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
     just-of nothing  ()
 
   -- ★★ the register SigOp's residue at a running VCode state inside the frame
-  regEx-of : ∀ (s : Sig) ws m → E.regSig s ≡ true → RegIn s ws
+  regEx-of : ∀ (I : Inst ro) (s : Sig) ws m → E.regSig s ≡ true → RegIn s ws
            → LocState.halted (Mem.loc m) ≡ false
            → (∀ j′ → j′ < suc B → (j′ <ᵇ AllocState.frame-slots (Mem.alloc m)) ≡ true) → length ws ≤ suc B
            → RegEx s ws m
-  regEx-of s ws m rg (pd , rs) hm bf le =
-    regEx s ws m {proj₁ (proj₁ D)} {proj₂ (proj₁ D)} (pure-of (effect si) pe) (regk-of (SigOpInfo.conB si) rk) (proj₂ D) rs hm bf le
+  regEx-of I s ws m rg pd hm bf le =
+    regEx s ws m {proj₁ (proj₁ D)} {proj₂ (proj₁ D)} (pure-of (effect si) pe) (regk-of (SigOpInfo.conB si) rk) (proj₂ D)
+          (Inst.inl I si (∧-l (E.inlOp si) rg)) hm bf le
     where
       si = Sig.info s
       D = just-of (decodeWs (SigOpInfo.baseA si) ws) pd

@@ -65,6 +65,7 @@ open import Once.LinCore.EmitLit fmt using (module Rel)
 open import Once.LinCore.EmitStep fmt ans bw using (StepSim; one; Seg; module Seg)
 open import Once.LinCore.Core fmt using (Sig; module Sig)
 open import Once.SigOp.Info using (module SigOpInfo)
+import Once.LinCore.EmitRegEx
 open import Once.LinCore.EmitAssemble fmt using (gets-total; module Assemble; module AssembleSt; module AssembleOp; module AssembleJmp;
                                                  module AssembleBrt; module AssembleRet; module AssembleCall; module RunFrames)
 open import Once.LinCore.EmitCall fmt using (module Calls)
@@ -72,7 +73,9 @@ open import Once.LinCore.EmitStop fmt using (module Stopped)
 open import Once.LinCore.EmitRSig fmt using (module RegAns)
 
 module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ))
-             (k : ℕ) (ro : RegOps) (image : AbstractTrace) where
+             (k : ℕ) (ro : RegOps) (image : AbstractTrace)
+             -- (D656) the instantiation: what the emission inlines and where it reads, the arch computes and reads
+             (I : Once.LinCore.EmitRegEx.Inst fmt {FS} ro) where
   open FlatMachine {FS} using (FlatState; module FlatState)
   open FlatStepsAPI {FS} using (FlatSteps; [])
   open FlatEventTrace {FS} using (chain-ctrls)
@@ -250,7 +253,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   vopGo {s} {as} {_} {c} {frm} {bl} {e} {m} L (kr rg oe) (_ , rx) =
     let la = Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m+n (length as) 1) (insB L)
         -- (D655) the residue `RegEx`, of the VCode run
-        r  = step-vopR L rg oe (λ {ws} g → regX L s as ws e m rg g (rx rg g) (CJ.vm-runs (Live.P L) (Live.run L)) refl la)
+        r  = step-vopR L rg oe (λ {ws} g → regX I L s as ws e m rg g (rx rg g) (CJ.vm-runs (Live.P L) (Live.run L)) refl la)
     in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
 
   module _ (lc : LitC) where
@@ -314,7 +317,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
           -- the SigOp's operands in the buffer (its `bufI`, within the code's)
           la = Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m+n (length as) 1)
                  (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m⊔n (length as + 1) (proj₂ (sizeC c′))) (codeB L))
-          F  = step-fused L fq oe dead Z la
+          F  = step-fused I L fq oe dead Z la
           x  = proj₁ F
           w  = proj₁ (proj₂ F)
           ws = proj₁ (proj₂ (proj₂ F))

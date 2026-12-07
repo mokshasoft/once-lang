@@ -28378,3 +28378,23 @@ from the VCode machine's run; the residue is `RegIn`.**
   - `RegIn`;
   - FzEx's no-fault load and memop link;
   - the call facts.
+
+**D656 (2026-12-07, unattended under keep-going, for review): the instantiation facts leave the per-state
+residue — `EmitRegEx.Inst ro`.**
+- Two of the residue's facts do not depend on the state:
+  - `fs-rsig si` when `RegOps.inline ro si` (D650/D655);
+  - `fs-memop` when `mem-opnd ro` (D646, FzEx).
+
+  They say the arch computes inline what the emission inlines, and reads memory operands where the
+  emission places them.
+- `Inst ro` holds both. It is a parameter of `EmitStepSim.Steps`, passed to `regX` and `step-fused`.
+- `RegIn` is now the decode alone, and `FzEx` is the load's word and `RegIn`.
+- On every arch, `fs-rsig` is `RegOps.inline reg-ops` and `fs-memop` is `RegOps.mem-opnd reg-ops`
+  (each `FrameInstantiation`). So each arch's instance is `record { inl = λ si q → q ; memop = λ q → q }`.
+- No arch instance is written yet: nothing instantiates `Steps` until R5 joins the layers, and the
+  instance comes with it.
+- The per-state residue is now VCode facts only, for R2b:
+  - a buffer SigOp's answer exists (`AnsEx`);
+  - a register SigOp's words decode (`RegIn`);
+  - a fused load reads a word;
+  - the call facts (`Callee`, `vcallc`'s code word).
