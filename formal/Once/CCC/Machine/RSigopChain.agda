@@ -24,7 +24,7 @@ open import Once.Type using (fits-int; fits-float)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.CCC.Machine.SMCore
-  using (StoredValue; SV-Ptr; SV-Tag; SV-Lit; SV-Code; decodeWs; rSigopVal)
+  using (StoredValue; SV-Ptr; SV-Tag; SV-Lit; SV-Code; decodeWs; rSigopVal; ROpnd; LocState; opndWord; opndWords; consW)
 open import Once.SigOp.Info using (SigOpInfo; mk-info'; blockV; emitsV; haltsV; primV; ffiV; callsV; effect)
 open import Once.Type using (fits-in-reg?)
 open import Once.Arith.Type using (NInt; NFloat)
@@ -32,7 +32,7 @@ open import Once.Arith.Machine.Shape
   using (InputShape; shape-unit; shape-int; shape-float; shape-pair; shape-size; Path; here-int; go-fst; go-snd; flat-off)
 open import Once.Arith.Machine.IR using (shape-as-type)
 open import Once.Arith.Machine.Chain using (Chain; chainSem)
-open import Once.Arith.Machine.ChainSem using (chainW; chain-sound)
+open import Once.Arith.Machine.ChainSem using (chainW; chain-sound; ChainOK; chainOf-ok)
 open import Once.Arith.SigOp.BlockSem using (readLeafM)
 
 -- word `i` of a list
@@ -118,3 +118,69 @@ rsig-chain (mk-info' n (haltsV _) bA cB) lim ws lv () dec L
 rsig-chain (mk-info' n (primV _)  bA cB) lim ws lv () dec L
 rsig-chain (mk-info' n ffiV       bA cB) lim ws lv () dec L
 rsig-chain (mk-info' n callsV     bA cB) lim ws lv () dec L
+
+------------------------------------------------------------------------
+-- the words as literals: word `i`'s literal (`0` past them, or for a word that is not an `Int`)
+
+litOf : ∀ {FS} → Maybe (StoredValue FS) → ℕ
+litOf (just (SV-Lit fits-int v)) = v
+{-# CATCHALL #-}
+litOf _                          = 0
+
+-- word `i` is the `Int` literal `litOf`
+LitAt : ∀ {FS} → List (StoredValue FS) → ℕ → Set
+LitAt ws i = wordAt ws i ≡ just (SV-Lit fits-int (litOf (wordAt ws i)))
+
+-- ★ a chain SigOp's leaves, on words that decode, are `Int` literals
+rsig-leaves : ∀ {FS : FrameSemantics} {A B} (si : SigOpInfo A B) lim {c} (ws : List (StoredValue FS)) {a rest}
+  → chainSem lim (SigOpInfo.sem si) ≡ just c
+  → decodeWs (SigOpInfo.baseA si) ws ≡ just (a , rest)
+  → ChainOK (LitAt ws) c
+rsig-leaves (mk-info' n (blockV {sh} {NInt} e refl refl) bA cB) lim ws {a} ch dec =
+  chainOf-ok (LitAt ws) lim e (λ p → lit (Decoded.leaf (decode-shape sh bA ws dec) p)) ch
+  where
+    lit : ∀ {i v} → wordAt ws i ≡ just (SV-Lit fits-int v) → LitAt ws i
+    lit {i} D = trans D (cong (λ m → just (SV-Lit fits-int (litOf m))) (sym D))
+rsig-leaves (mk-info' n (blockV {n = NFloat} e eA eB) bA cB) lim ws () dec
+rsig-leaves (mk-info' n (emitsV _) bA cB) lim ws () dec
+rsig-leaves (mk-info' n (haltsV _) bA cB) lim ws () dec
+rsig-leaves (mk-info' n (primV _)  bA cB) lim ws () dec
+rsig-leaves (mk-info' n ffiV       bA cB) lim ws () dec
+rsig-leaves (mk-info' n callsV     bA cB) lim ws () dec
+
+-- ★ the answer, at the words' literals
+rsig-chain-lit : ∀ {FS : FrameSemantics} {A B} (si : SigOpInfo A B) lim {c} (ws : List (StoredValue FS)) {a rest}
+  → chainSem lim (SigOpInfo.sem si) ≡ just c
+  → decodeWs (SigOpInfo.baseA si) ws ≡ just (a , rest)
+  → rSigopVal si (effect si) (fits-in-reg? B) (just (a , rest))
+    ≡ SV-Lit fits-int (chainW (TargetNum.int-bits (fs-numerics FS)) (λ i → litOf (wordAt ws i)) c)
+rsig-chain-lit si lim ws ch dec = rsig-chain si lim ws (λ i → litOf (wordAt ws i)) ch dec (λ i e → cong litOf e)
+
+------------------------------------------------------------------------
+-- an operand's word: word `i` of the operands' is operand `i`'s
+
+opAt : List ROpnd → ℕ → Maybe ROpnd
+opAt []       i       = nothing
+opAt (o ∷ os) zero    = just o
+opAt (o ∷ os) (suc i) = opAt os i
+
+private
+  consW-inv : ∀ {FS} (mw : Maybe (StoredValue FS)) (mws : Maybe (List (StoredValue FS))) {ws}
+            → consW mw mws ≡ just ws
+            → Data.Product.Σ (StoredValue FS) (λ w → Data.Product.Σ (List (StoredValue FS)) (λ ws′ → (mw ≡ just w) × (mws ≡ just ws′) × (ws ≡ w ∷ ws′)))
+  consW-inv (just w) (just ws′) refl = w , ws′ , refl , refl , refl
+  consW-inv (just w) nothing ()
+  consW-inv nothing  _       ()
+
+words-at : ∀ {FS} (s : LocState FS) (as : List ROpnd) {ws} i {w} → opndWords s as ≡ just ws → wordAt ws i ≡ just w
+         → Data.Product.Σ ROpnd (λ o → (opAt as i ≡ just o) × (opndWord s o ≡ just w))
+words-at s []       i       refl ()
+words-at s (o ∷ os) {ws} i {w} e wi = go (consW-inv (opndWord s o) (opndWords s os) e)
+  where
+    go : Data.Product.Σ (StoredValue _) (λ w₀ → Data.Product.Σ (List (StoredValue _)) (λ ws′ → (opndWord s o ≡ just w₀) × (opndWords s os ≡ just ws′) × (ws ≡ w₀ ∷ ws′)))
+       → Data.Product.Σ ROpnd (λ o′ → (opAt (o ∷ os) i ≡ just o′) × (opndWord s o′ ≡ just w))
+    go (w₀ , ws′ , eo , eos , refl) = at i wi
+      where
+        at : ∀ i → wordAt (w₀ ∷ ws′) i ≡ just w → Data.Product.Σ ROpnd (λ o′ → (opAt (o ∷ os) i ≡ just o′) × (opndWord s o′ ≡ just w))
+        at zero    refl = o , refl , eo
+        at (suc j) wj   = words-at s os j eos wj
