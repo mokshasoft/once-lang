@@ -28772,3 +28772,16 @@ own SigOps.**
   from the credit, which is the path's remaining `loops`.
 - Principle: amortised fuel, the standard device for a simulation whose two sides take their loop
   steps at different times. The theorem's statement does not change.
+
+**D680 (2026-12-07, unattended under keep-going): an image step under `PrimOK` that does not halt shows the world nothing (`StepDet.step-ios`).**
+- `step-det` determines the actual step's TARGET from the predicted one, but not its trace. The ahead
+  relation (D679) also needs the actual step's events to be none, since the machine logs nothing at
+  N = 0.
+- `step-ios`, by the step's rule:
+  - a shuffle reads at most a cell (`shuffle-ios`);
+  - a prim's run under `PrimG × OpOK` is a move, a leaf (`leaf-ios`), a value path of a tree that
+    calls nothing, or one of these with temporaries woven in (`prim-ios`);
+  - a copy loop's trace is cells (`ios-copy`);
+  - the op-halt rule targets `halted`, excluded by the premise;
+  - every other rule's trace is a cell event or a temporary.
+- `PrimDet.noView`/`noCall` become public, for `prim-ios`.

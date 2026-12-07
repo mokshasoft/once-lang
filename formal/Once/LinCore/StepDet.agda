@@ -45,7 +45,7 @@ open import Once.LinCore.CoreOpt fmt using (internalSem; pureSig)
 open import Once.LinCore.NbEPLinCore fmt ans using (opF)
 open import Once.LinCore.TyEq fmt using (eqT; eqT-ok; eqT-refl)
 open import Once.LinCore.Values fmt bw using (MV; mone; mpair; minl; minr; mmu; mfn; mnu; mct; mbase; mvF; tag; copy;
-  szμ; szc; szν; c1; cω; cωᶜ; once-of; Lam)
+  szμ; szc; szν; c1; cω; cωᶜ; once-of; Lam; peek; tmp; free; alloc)
 open import Once.LinCore.Code fmt bw using (Sh; _∣_; Cfg; _∥_; Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; see; seeAt; tailˢ)
 open import Once.LinCore.Image fmt bw using (Codeᴵ; Insᴵ; _⨾_; end; case; ecase; halted; BSig; blockᴵ; topv;
   tr1; trω; ktro; ktrc; ktrf;
@@ -59,12 +59,13 @@ open import Once.LinCore.ImageRun fmt ans bw using (Ret; []ʳ; frm; _∷ⁱ_; St
   sh-unpair; sh-pair; sh-swap; sh-unit; sh-untag; sh-untag₁; sh-tag₁; sh-elend; sh-eunlend; sh-elift; sh-efst; sh-esnd;
   sh-epair; sh-eout; sh-eoutq; sh-eapp; sh-epop; sh-eword; sh-openω; sh-copen; sh-copenν)
 open import Once.LinCore.Events fmt ans bw using (Run; Move; Leaf; OpPath; p-ret; p-call; p-halt; gives; er; ios; ios-weave;
+  leaf-ios; ios-copy; r-move; r-leaf; r-∘; r-⊗; r-cata; r-cata-reuse; r-bcata; r-lend; r-iter;
   r-op; r-tmp; r-view; r-call;
   mv-id; mv-ρ; mv-ρ⁻; mv-λ; mv-λ⁻; mv-α; mv-α⁻; mv-swap; mv-inl; mv-inr; mv-dist₁; mv-dist₂; mv-clo; mv-const;
   lf-dup; lf-drop; lf-In; lf-Outμ; lf-copy; lf-lam; lf-lamω; lf-lamωᶜ; lf-unf; halted)
 open import Once.LinCore.PrimDet fmt ans bw using (PrimG; pg-ρ; pg-ρ⁻; pg-λ; pg-λ⁻; pg-α; pg-α⁻; pg-swap; pg-inl; pg-inr;
   pg-dist; pg-In; pg-Outμ; pg-drop; pg-clo; pg-const; pg-op; pg-lam; pg-lamω; pg-lamωᶜ; pg-unf;
-  Shallow; s-move; s-leaf; s-op; shallow)
+  Shallow; s-move; s-leaf; s-op; shallow; noView; noCall)
 
 ------------------------------------------------------------------------
 -- 1. Configurations, casts
@@ -563,3 +564,65 @@ run-opOK {Γ = Γ} {ds = ds} {g = lop s} {v = x} {n = n} p@pg-op r e = go r e
     go (r-tmp r w′ q) e   = go r (trans (sym (ios-weave w′)) e)
     go (r-view () _) e
     go (r-call () _) e
+
+------------------------------------------------------------------------
+-- 5. ★ A step that does not halt shows the world nothing (D680)
+------------------------------------------------------------------------
+
+private
+  -- a value-giving path of a tree that calls nothing: no event
+  path-ios : ∀ {X} {tr : T X} {t y} → NotCall tr → OpPath tr t (inj₁ y) → ios t ≡ []
+  path-ios nc p-ret      = refl
+  path-ios () (p-call _)
+
+-- ★ a prim's run giving a value, its SigOp (if one) calling nothing at its input: no event
+prim-ios : ∀ {Γ} {ds : Defs Γ} {A B} {g : LTm Γ A B} {v n w n′ t} → PrimG g → OpOK g v → Run ds g mone v n (gives w n′) t
+         → ios t ≡ []
+prim-ios p ok (r-move m)     = refl
+prim-ios p ok (r-leaf l)     = leaf-ios l
+prim-ios p ok (r-op q)       = path-ios ok q
+prim-ios p ok (r-tmp r w q)  = trans (ios-weave w) (prim-ios p ok r)
+prim-ios p ok (r-view v _)   = ⊥-elim (noView p v)
+prim-ios p ok (r-call c _)   = ⊥-elim (noCall p c)
+prim-ios () ok (r-∘ _ _)
+prim-ios () ok (r-⊗ _ _)
+prim-ios () ok (r-cata _ _ _)
+prim-ios () ok (r-cata-reuse _ _)
+prim-ios () ok (r-lend _)
+prim-ios () ok (r-iter _ _)
+
+-- a shuffle reads at most a cell
+shuffle-ios : ∀ {sh sh′} {ins : Insᴵ sh sh′} {m m′ t₀} → Shuffle ins m m′ t₀ → ios t₀ ≡ []
+shuffle-ios {t₀ = []} _          = refl
+shuffle-ios {t₀ = peek _ ∷ []} _ = refl
+
+-- ★ under `PrimOK`, a step that does not halt shows the world nothing
+step-ios : ∀ {T sh U sh′ U′} {c : Codeᴵ sh U} {r : Ret U T} {m n t} {c′ : Codeᴵ sh′ U′} {r′ : Ret U′ T} {m′ n′}
+         → PrimOK c m → StepI c r m n t c′ r′ m′ n′ → (c′ ≡ halted → ⊥) → ios t ≡ []
+step-ios ok (i-shuffle s) nh                    = shuffle-ios s
+step-ios (pg , oo) (i-prim r) nh                = prim-ios pg oo r
+step-ios ok (i-opend q) nh                      = ⊥-elim (nh refl)
+step-ios ok (i-lcopy {es = es} {n = n} q) nh    = ios-copy (see es) n
+step-ios ok (i-xchg _) nh                       = refl
+step-ios ok i-case₁ nh                          = refl
+step-ios ok i-case₂ nh                          = refl
+step-ios ok (i-ecase₁ _) nh                     = refl
+step-ios ok (i-ecase₂ _) nh                     = refl
+step-ios ok i-call nh                           = refl
+step-ios ok i-ret nh                            = refl
+step-ios ok i-reti nh                           = refl
+step-ios ok i-loop nh                           = refl
+step-ios ok i-icall nh                          = refl
+step-ios ok i-oncify nh                         = refl
+step-ios ok (i-icallω _) nh                     = refl
+step-ios ok i-iobs nh                           = refl
+step-ios ok (i-ccopy _) nh                      = refl
+step-ios ok (i-ncopy _) nh                      = refl
+step-ios ok i-cfree nh                          = refl
+step-ios ok i-nfree nh                          = refl
+step-ios ok i-open1 nh                          = refl
+step-ios ok i-nopen nh                          = refl
+step-ios ok (i-reclose _) nh                    = refl
+step-ios ok (i-recloseν _) nh                   = refl
+step-ios ok i-fopen nh                          = refl
+step-ios ok i-fopenν nh                         = refl
