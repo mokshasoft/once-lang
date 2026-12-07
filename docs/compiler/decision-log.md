@@ -28721,3 +28721,18 @@ own SigOps.**
   public, so SevSound can invert `sumFold?` through them.
 - Emitted code: unchanged. Re-extracted, and an asm diff of old vs new compiler gave 216/216 `.s`
   byte-identical: bench/cata rows × owned/borrowed × x86_64/x86_32/riscv64 × default/`--vcode`.
+
+**D677 (2026-12-07, unattended under keep-going): D673 (a), the symbolic run's soundness (`LinCore/SevSound`).**
+- `Mt σ : SV → (A : LTy) → MV A → Set` says what a symbolic value stands for:
+  - its structure;
+  - a variable per `σ` on the ERASED value (so a copy stands for the same: `Mt-copy`);
+  - an int literal;
+  - an op whose operand stands for `x`, and whose contract returns `y` (`opF … ≡ ret y`).
+- `m-op` carries its codomain as an equation, `⌜ scod s ⌝ ≡ B`. A split of `Mt` at a known type then
+  leaves the op case for `sev` to refute, instead of a stuck unification. So the proof splits the
+  derivation, not the `SV` (two absurd clauses per inversion, not six).
+- `sound`: `sev f se sx ≡ just sy`, with `Mt σ se E e` and `Mt σ sx A v`, gives an `Out`:
+  - a core `Run` giving `w` with `Mt σ sy B w`;
+  - `ios t ≡ []`;
+  - `Plain`.
+- Every SigOp `sev` follows returns at once (`op-ret`, D676).
