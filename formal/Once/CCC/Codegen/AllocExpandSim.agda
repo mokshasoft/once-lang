@@ -850,7 +850,7 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
   -- there), a renamed word decodes alike, and its answer is a literal.
   ------------------------------------------------------------------------
 
-  open FlatMachine {FS} using (straight-go; straight-pass; present; flat-step-straight)
+  open FlatMachine {FS} using (straight-go; straight-pass; present; flat-step-straight; opnds-gated)
 
   private
     MapR : (ℕ → ℕ) → ∀ {X : Set} → Maybe (X × List (StoredValue FS)) → Maybe (X × List (StoredValue FS))
@@ -859,6 +859,17 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
     present-MapR : ∀ ρ′ {X : Set} (m : Maybe (X × List (StoredValue FS))) → present (MapR ρ′ m) ≡ present m
     present-MapR ρ′ (just _) = refl
     present-MapR ρ′ nothing  = refl
+
+    present-map : ∀ {X Y : Set} (f : X → Y) (m : Maybe X) → present (Data.Maybe.map f m) ≡ present m
+    present-map f (just _) = refl
+    present-map f nothing  = refl
+
+    -- D645: the expanded side's operands pass the frame gate as the primitive's (`gate-is`)
+    gated-rel : ∀ {fs gs} (R : Rel C P Sz fs gs) as → opnds-gated (falloc gs) (floc gs) as ≡ opnds-gated (falloc fs) (floc fs) as
+    gated-rel R []               = refl
+    gated-rel R (ro-reg r ∷ os)  = gated-rel R os
+    gated-rel R (ro-at r k ∷ os) =
+      cong₂ Data.Bool._∧_ (trans (cong present (gate-is R r k)) (present-map (rloc (ρ R)) _)) (gated-rel R os)
 
     dec2-rv : ∀ ρ′ {A B : Type} (a : ⟦ A ⟧) (m : Maybe (⟦ B ⟧ × List (StoredValue FS)))
             → decPair2 {FS} {A} {B} a (MapR ρ′ m) ≡ MapR ρ′ (decPair2 {FS} {A} {B} a m)
@@ -970,23 +981,29 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
       vF m = rSigopVal si (effect si) (fits-in-reg? B) (decodeM b m)
       t≢f : true ≡ false → Data.Empty.⊥
       t≢f ()
-      -- (D641: the destination is a register the target has; D643: the body is inline; D644: the
-      -- words decode)
-      gate-d : ∀ x y → LocState.faulted (floc (FlatMachine.straight-at {FS} (x Data.Bool.∧ y) i fs)) ≡ false → y ≡ true
-      gate-d x     true  _ = refl
-      gate-d true  false e = Data.Empty.⊥-elim (t≢f e)
-      gate-d false false e = Data.Empty.⊥-elim (t≢f e)
-      gate-x : ∀ x y → LocState.faulted (floc (FlatMachine.straight-at {FS} (x Data.Bool.∧ y) i fs)) ≡ false → x ≡ true
-      gate-x true  y _ = refl
-      gate-x false y e = Data.Empty.⊥-elim (t≢f e)
-      dIn : (regIn FS d Data.Bool.∧ FrameSemantics.fs-rsig FS si) ≡ true
-      dIn = gate-d (present (decodeM b (opndWords (floc fs) as))) (regIn FS d Data.Bool.∧ FrameSemantics.fs-rsig FS si) nf
+      -- (D645: the operands pass the frame gate; D644: the words decode; D641: the destination is a
+      -- register the target has; D643: the body is inline)
+      gate-true : ∀ x → LocState.faulted (floc (FlatMachine.straight-at {FS} x i fs)) ≡ false → x ≡ true
+      gate-true true  _ = refl
+      gate-true false e = Data.Empty.⊥-elim (t≢f e)
+      ∧-tt : ∀ x y → (x Data.Bool.∧ y) ≡ true → (x ≡ true) × (y ≡ true)
+      ∧-tt true  y e = refl , e
+      ∧-tt false y ()
+      allT = gate-true (opnds-gated (falloc fs) (floc fs) as Data.Bool.∧ (present (decodeM b (opndWords (floc fs) as)) Data.Bool.∧ (regIn FS d Data.Bool.∧ FrameSemantics.fs-rsig FS si))) nf
+      gT : opnds-gated (falloc fs) (floc fs) as ≡ true
+      gT = proj₁ (∧-tt (opnds-gated (falloc fs) (floc fs) as) _ allT)
+      rest : (present (decodeM b (opndWords (floc fs) as)) Data.Bool.∧ (regIn FS d Data.Bool.∧ FrameSemantics.fs-rsig FS si)) ≡ true
+      rest = proj₂ (∧-tt (opnds-gated (falloc fs) (floc fs) as) _ allT)
       xT : present (decodeM b (opndWords (floc fs) as)) ≡ true
-      xT = gate-x (present (decodeM b (opndWords (floc fs) as))) (regIn FS d Data.Bool.∧ FrameSemantics.fs-rsig FS si) nf
+      xT = proj₁ (∧-tt (present (decodeM b (opndWords (floc fs) as))) _ rest)
+      dIn : (regIn FS d Data.Bool.∧ FrameSemantics.fs-rsig FS si) ≡ true
+      dIn = proj₂ (∧-tt (present (decodeM b (opndWords (floc fs) as))) _ rest)
       go : ∀ m → opndWords (floc fs) as ≡ m → Rel C P Sz (flat-step-straight i fs) (flat-step-straight i gs)
-      go nothing  e = Data.Empty.⊥-elim (t≢f (subst (λ z → LocState.faulted (floc (FlatMachine.straight-at {FS} (present (decodeM b z) Data.Bool.∧ (regIn FS d Data.Bool.∧ FrameSemantics.fs-rsig FS si)) i fs)) ≡ false) e nf))
+      go nothing  e = Data.Empty.⊥-elim (t≢f (trans (sym xT) (cong (λ z → present (decodeM b z)) e)))
       go (just ws) e =
-        Relation.Binary.PropositionalEquality.subst₂ (Rel C P Sz) (sym (straight-pass i fs (cong₂ Data.Bool._∧_ xT dIn))) (sym (straight-pass i gs (cong₂ Data.Bool._∧_ xG dIn)))
+        Relation.Binary.PropositionalEquality.subst₂ (Rel C P Sz)
+          (sym (straight-pass i fs (cong₂ Data.Bool._∧_ gT (cong₂ Data.Bool._∧_ xT dIn))))
+          (sym (straight-pass i gs (cong₂ Data.Bool._∧_ (trans (gated-rel R as) gT) (cong₂ Data.Bool._∧_ xG dIn))))
           (core-straight R _ _ LR (λ q _ → refl) (next-pc R i f refl))
         where
           eG = words-rel R as e

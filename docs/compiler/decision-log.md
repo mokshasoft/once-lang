@@ -28140,3 +28140,16 @@ words decode as its argument. This replaces D639's "the words are present".**
   past the gate.
 - AllocExpandSim: the expanded side's gate holds because decoding commutes with the renaming
   (`dec-rv`: a `MapR` of the original, and `present-MapR`). Emitted unchanged (26 .s identical).
+
+**D645 (2026-12-07, unattended under keep-going, for review): a register SigOp's word in memory is one
+the load it fuses reaches, through the load's frame gate.**
+- The gap: D639 meant an `r-sigop` to read memory "as the load it fuses would", but D635's `atWord`
+  reads `stackMem` directly. A load goes through `ExecFinal.frame-gate`, where a stack slot past the
+  live frames' windows reads nothing and faults. The arch proof of a stack operand needs that window
+  (`stack-read` takes the gate), so without it the r-sigop's stack case was unprovable.
+- The choice: `Flat.opnds-gated al loc as` puts each `ro-at r k` operand's location through
+  `frame-gate al k`, and `free-ok` of an `r-sigop` requires it. A heap location always passes, a stack
+  one passes in its window, and a non-pointer fails, as its word would not decode anyway. The gate
+  has the allocator and `opndWord` does not, so the check lives in the gate. The step is unchanged.
+- AllocExpandSim: the expanded side passes as the primitive's (`gated-rel`, via `gate-is`: the gate
+  of a renamed location is the renamed gate). Emitted unchanged (26 .s identical).
