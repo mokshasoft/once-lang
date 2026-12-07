@@ -1,0 +1,61 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+------------------------------------------------------------------------
+-- Once.LinCore.VFrameKR — plan 0.159 R2b (D692, O4): ★ THE FRAME OVER THE
+-- RETURN STACK. The suspended frames' names (`VRel.KR`'s `kr-call`) keep
+-- their words when the heap and the allocator change only at blocks none of
+-- the frames' values hold (`VFrame.Frm`).
+------------------------------------------------------------------------
+
+{-# OPTIONS --guardedness #-}
+
+open import Data.Nat using (ℕ)
+open import Data.List using (List)
+open import Data.Maybe using (Maybe)
+open import Data.Product using (_×_; _,_)
+open import Data.Unit using (⊤; tt)
+import Relation.Binary.PropositionalEquality
+open import Once.Spec.Numerics using (TargetNum)
+open import Once.IR.Semantics.Trace using (FFIAnswers)
+open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
+open import Once.CCC.FrameSemantics using (FrameSemantics)
+open import Once.CCC.Machine.SMCore
+open import Once.Memory.HeapAddress using (HeapLocation)
+
+module Once.LinCore.VFrameKR
+  (fmt : TargetNum) (ans : FFIAnswers)
+  (bw : Base → ℕ)
+  where
+
+open import Once.LinCore.Core fmt using (One; Defs; LTm)
+open import Once.LinCore.Values fmt bw using (Id)
+open import Once.LinCore.ImageRun fmt ans bw using (Ret; []ʳ; frm; _∷ⁱ_)
+open import Once.LinCore.Keys fmt bw
+open import Once.LinCore.Words fmt ans bw using (module Rel)
+open import Once.LinCore.VCode fmt using (VFun)
+import Once.LinCore.VRel
+import Once.LinCore.VFrame
+
+module K {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
+         (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
+         (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) where
+  open ProgramW ds f (univ ds f) Relation.Binary.PropositionalEquality.refl using (U)
+  open Once.LinCore.VRel.R fmt ans bw {FS} ds f ldConst fr wordOf using (KR; kr-main; kr-loop; kr-call; T₀)
+  open Once.LinCore.VFrame.N fmt ans bw {FS} U wordOf ldConst using (OffE; OffS; envN-frame; stkN-frame)
+  open Once.LinCore.VFrame.F fmt ans bw {FS} U wordOf using (Frm)
+  open Rel {FS} U wordOf using (W)
+
+  -- every value of every saved frame off `L`
+  OffR : (Id → ℕ) → List ℕ → ∀ {U′} → Ret U′ T₀ → Set
+  OffR θ L []ʳ              = ⊤
+  OffR θ L (frm k es os r)  = OffE θ L es × OffS θ L os × OffR θ L r
+  OffR θ L (k ∷ⁱ r)         = OffR θ L r
+
+  -- ★ the return stack's relation, kept
+  kr-frame : ∀ {θ : Id → ℕ} {H H′ : HeapLocation → Maybe W} {al al′ : AllocState {FS}} {L : List ℕ} → Frm H H′ al al′ L
+           → ∀ {U′ κ} {r : Ret U′ T₀} {st} → OffR θ L r → KR (θ , H , al) κ r st → KR (θ , H′ , al′) κ r st
+  kr-frame fm _ kr-main = kr-main
+  kr-frame fm o (kr-loop ρ L kr) = kr-loop ρ L (kr-frame fm o kr)
+  kr-frame fm {r = frm k es os r} (oe , os′ , or) (kr-call ρ L e₁ e₂ e₃ pe po kr) =
+    kr-call ρ L e₁ e₂ e₃ (envN-frame fm _ es oe pe) (stkN-frame fm _ os os′ po) (kr-frame fm or kr)
