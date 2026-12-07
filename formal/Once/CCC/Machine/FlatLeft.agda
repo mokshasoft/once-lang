@@ -211,7 +211,7 @@ module LeftPres {FS : FrameSemantics} where
   flat-exec-instr-left (instr-room n)           lf prog fs = exec-abstract-left (instr-room n) lf (floc fs) (falloc fs)
   -- D629/D628/D633: a register's test, a register SigOp, the chain free
   flat-exec-instr-left (instr-ctrl (c-branch-reg r z n)) _ prog fs =
-    do-test-left (polar z (tag-test (just (readReg (regs (floc fs)) r)))) n prog fs
+    do-test-left (polar z (reg-test (floc fs) r)) n prog fs
   flat-exec-instr-left (instr-reg-op (r-sigop si as d)) lf prog fs =
     straight-keeps (λ t → flft t ≡ flft fs) (instr-reg-op (r-sigop si as d)) fs
       (exec-abstract-left (instr-reg-op (r-sigop si as d)) lf (floc fs) (falloc fs)) refl
@@ -413,7 +413,7 @@ module FaultPres {FS : FrameSemantics} where
   flat-exec-instr-fault (instr-free-heap n)      prog fs h = straight-keeps (λ t → fhlt t ≡ false → fflt t ≡ fflt fs) (instr-free-heap n) fs (abs-fault (instr-free-heap n) (floc fs) (falloc fs)) (λ ()) h
   flat-exec-instr-fault (instr-room n)           prog fs h = abs-fault (instr-room n) (floc fs) (falloc fs) h
   flat-exec-instr-fault (instr-ctrl (c-branch-reg r z n)) prog fs h =
-    do-test-fault (polar z (tag-test (just (readReg (regs (floc fs)) r)))) n prog fs h
+    do-test-fault (polar z (reg-test (floc fs) r)) n prog fs h
   flat-exec-instr-fault (instr-reg-op (r-sigop si as d)) prog fs h =
     straight-keeps (λ t → fhlt t ≡ false → fflt t ≡ fflt fs) (instr-reg-op (r-sigop si as d)) fs
       (abs-fault (instr-reg-op (r-sigop si as d)) (floc fs) (falloc fs)) (λ ()) h

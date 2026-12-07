@@ -498,7 +498,7 @@ pcView (instr-free-chain n)                   _ = pv-suc tt tt (λ _ fs → slot
 pcView (instr-ctrl (c-branch-reg r z m))      _ = pv-jump tt m refl go
   where
     go : ∀ prog fs → JumpPost (instr-ctrl (c-branch-reg r z m)) m prog fs
-    go prog fs = mk (dt-aux (polar z (tag-test (just (readReg (regs (floc fs)) r)))) m prog fs)
+    go prog fs = mk (dt-aux (polar z (reg-test (floc fs) r)) m prog fs)
       where mk : _ → JumpPost (instr-ctrl (c-branch-reg r z m)) m prog fs
             mk (inj₁ e)                     = jp-suc e tt
             mk (inj₂ (inj₁ e))              = jp-halt e

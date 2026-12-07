@@ -560,7 +560,7 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
   step-jmp {fs} {gs} R l pe f =
     subst (λ m → Rel C P Sz (do-jump (find-label P l) fs) (do-jump m gs)) (sym (fl-exp C 0 P l 0 pe)) (jump-rel R (find-label P l))
 
-  open FlatMachine {FS} using (polar; tag-test; flat-read-tag; flat-read-at; do-branch-test; do-branch; do-branch-at; flat-fault)
+  open FlatMachine {FS} using (polar; reg-test; tag-test; flat-read-tag; flat-read-at; do-branch-test; do-branch; do-branch-at; flat-fault)
 
   -- the renaming keeps a value's tag test
   tag-rv : ∀ (ρ′ : ℕ → ℕ) mv → tag-test (Data.Maybe.map (rv ρ′) mv) ≡ tag-test mv
@@ -621,9 +621,10 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
                   → LocState.faulted (floc (flat-exec-instr (instr-ctrl (c-branch-reg r z l)) P fs)) ≡ false
                   → Rel C P Sz (flat-exec-instr (instr-ctrl (c-branch-reg r z l)) P fs) (flat-exec-instr (instr-ctrl (c-branch-reg r z l)) E gs)
   step-branch-reg {fs} {gs} R r z l pe f nf =
-    subst (λ m → Rel C P Sz (do-branch-test (polar z (tag-test (just (readReg (LocState.regs (floc fs)) r)))) l P fs) (do-branch-test (polar z m) l E gs))
-          (sym (trans (cong (λ v → tag-test (just v)) (L.LRel.l-regs (r-loc R) r)) (tag-rv (ρ R) (just (readReg (LocState.regs (floc fs)) r)))))
-          (go (polar z (tag-test (just (readReg (LocState.regs (floc fs)) r)))) nf)
+    subst (λ m → Rel C P Sz (do-branch-test (polar z (reg-test (floc fs) r)) l P fs) (do-branch-test (polar z m) l E gs))
+          (sym (cong₂ ifRd (cong (Data.Bool._∧_ (regIn FS r)) (L.LRel.l-ok (r-loc R) r))
+                           (trans (cong (λ v → tag-test (just v)) (L.LRel.l-regs (r-loc R) r)) (tag-rv (ρ R) (just (readReg (LocState.regs (floc fs)) r))))))
+          (go (polar z (reg-test (floc fs) r)) nf)
     where
       br : ∀ b′ → Rel C P Sz (do-branch b′ l P fs) (do-branch b′ l E gs)
       br true  = subst (λ m → Rel C P Sz (do-jump (find-label P l) fs) (do-jump m gs)) (sym (fl-exp C 0 P l 0 pe)) (jump-rel R (find-label P l))
@@ -924,9 +925,20 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
       ρr  = ρ R
 
     -- an operand's word, the renamed one
+    -- (D641: the register check, the same on both: the validity bits agree)
+    rd-rel : ∀ r → regRd (floc gs) r ≡ regRd (floc fs) r
+    rd-rel r = cong (Data.Bool._∧_ (regIn FS r)) (L.LRel.l-ok LRr r)
+
+    ifRd-rel : ∀ b b′ (m m′ : Maybe (StoredValue FS)) {w} → b′ ≡ b → (m ≡ just w → m′ ≡ just (rv ρr w))
+             → ifRd b m ≡ just w → ifRd b′ m′ ≡ just (rv ρr w)
+    ifRd-rel true  .true  m m′ refl k e = k e
+    ifRd-rel false .false m m′ refl k ()
+
     word-rel : ∀ o {w} → opndWord (floc fs) o ≡ just w → opndWord (floc gs) o ≡ just (rv ρr w)
-    word-rel (ro-reg r)  refl = cong just (L.LRel.l-regs LRr r)
-    word-rel (ro-at r k) {w} e = trans (cong (atWord (floc gs) k) (L.LRel.l-regs LRr r)) (at (readReg (LocState.regs (floc fs)) r) e)
+    word-rel (ro-reg r)  e = ifRd-rel (regRd (floc fs) r) _ _ _ (rd-rel r) (λ { refl → cong just (L.LRel.l-regs LRr r) }) e
+    word-rel (ro-at r k) {w} e =
+      ifRd-rel (regRd (floc fs) r) _ _ _ (rd-rel r)
+        (λ e′ → trans (cong (atWord (floc gs) k) (L.LRel.l-regs LRr r)) (at (readReg (LocState.regs (floc fs)) r) e′)) e
       where
         at : ∀ v → atWord (floc fs) k v ≡ just w → atWord (floc gs) k (rv ρr v) ≡ just (rv ρr w)
         at (SV-Ptr (AtStack f j)) e′ = trans (L.LRel.l-stack LRr f (k + j)) (cong (Data.Maybe.map (rv ρr)) e′)
@@ -954,10 +966,17 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
       vF m = rSigopVal si (effect si) (fits-in-reg? B) (decodeM b m)
       t≢f : true ≡ false → Data.Empty.⊥
       t≢f ()
+      -- (D641: the destination is a register the target has)
+      gate-d : ∀ x y → LocState.faulted (floc (FlatMachine.straight-at {FS} (x Data.Bool.∧ y) i fs)) ≡ false → y ≡ true
+      gate-d x     true  _ = refl
+      gate-d true  false e = Data.Empty.⊥-elim (t≢f e)
+      gate-d false false e = Data.Empty.⊥-elim (t≢f e)
+      dIn : regIn FS d ≡ true
+      dIn = gate-d (present (opndWords (floc fs) as)) (regIn FS d) nf
       go : ∀ m → opndWords (floc fs) as ≡ m → Rel C P Sz (flat-step-straight i fs) (flat-step-straight i gs)
-      go nothing  e = Data.Empty.⊥-elim (t≢f (subst (λ z → LocState.faulted (floc (FlatMachine.straight-at {FS} (present z) i fs)) ≡ false) e nf))
+      go nothing  e = Data.Empty.⊥-elim (t≢f (subst (λ z → LocState.faulted (floc (FlatMachine.straight-at {FS} (present z Data.Bool.∧ regIn FS d) i fs)) ≡ false) e nf))
       go (just ws) e =
-        Relation.Binary.PropositionalEquality.subst₂ (Rel C P Sz) (sym (straight-pass i fs (cong present e))) (sym (straight-pass i gs (cong present eG)))
+        Relation.Binary.PropositionalEquality.subst₂ (Rel C P Sz) (sym (straight-pass i fs (cong₂ Data.Bool._∧_ (cong present e) dIn))) (sym (straight-pass i gs (cong₂ Data.Bool._∧_ (cong present eG) dIn)))
           (core-straight R _ _ LR (λ q _ → refl) (next-pc R i f refl))
         where
           eG = words-rel R as e

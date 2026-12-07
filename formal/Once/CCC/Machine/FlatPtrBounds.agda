@@ -635,7 +635,7 @@ flat-ptr-bounds (instr-reg-op (r-sigop si as d)) prog fs ff am wfS wf =
     (pb-abstract (instr-reg-op (r-sigop si as d)) (floc fs) (falloc fs) ff am wfS wf)
     (pb-fault (block-size (falloc fs)) (floc fs) wf)
 flat-ptr-bounds (instr-ctrl (c-branch-reg r z m)) prog fs ff am wfS wf =
-  pb-test (polar z (tag-test (just (readReg (regs (floc fs)) r)))) m prog fs wf
+  pb-test (polar z (reg-test (floc fs) r)) m prog fs wf
 flat-ptr-bounds (instr-free-chain n)     prog fs ff am wfS wf =
   straight-keeps PtrBoundsWF (instr-free-chain n) fs
     (pb-abstract (instr-free-chain n) (floc fs) (falloc fs) ff am wfS wf)

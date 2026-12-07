@@ -632,9 +632,13 @@ private
   atWord-below ls k (SV-Lit _ _)            wf = tt
   atWord-below ls k (SV-Code _)             wf = tt
 
+  ifRd-below : ∀ {n} b (m : Maybe (StoredValue FS)) → svm-below n m → svm-below n (ifRd b m)
+  ifRd-below true  m p = p
+  ifRd-below false m p = tt
+
   opnd-below : ∀ {n} (ls : LocState FS) (o : ROpnd) → StoreWF n ls → svm-below n (opndWord ls o)
-  opnd-below ls (ro-reg r)  wf = wf-regs wf r
-  opnd-below ls (ro-at r k) wf = atWord-below ls k (readReg (regs ls) r) wf
+  opnd-below ls (ro-reg r)  wf = ifRd-below (regRd ls r) _ (wf-regs wf r)
+  opnd-below ls (ro-at r k) wf = ifRd-below (regRd ls r) _ (atWord-below ls k (readReg (regs ls) r) wf)
 
   cons-below : ∀ {n} (mw : Maybe (StoredValue FS)) (mws : Maybe (List (StoredValue FS)))
              → svm-below n mw → WsM n mws → WsM n (consW mw mws)
@@ -940,7 +944,7 @@ cl-step (instr-free-heap n)      prog fs wf b = cl-slot (instr-free-heap n) fs w
 cl-step (instr-room n)           prog fs wf b = sv-mono (fclosure fs) (proj₂ (wf-abstract (instr-room n) (floc fs) (falloc fs) wf)) b
 -- D629/D628/D633: a register's test, a register SigOp, the chain free
 cl-step (instr-ctrl (c-branch-reg r z m)) prog fs wf b =
-  cl-test (polar z (tag-test (just (readReg (regs (floc fs)) r)))) m prog fs b
+  cl-test (polar z (reg-test (floc fs) r)) m prog fs b
 cl-step (instr-reg-op (r-sigop si as d)) prog fs wf b = cl-slot (instr-reg-op (r-sigop si as d)) fs wf b
 cl-step (instr-free-chain n)     prog fs wf b = cl-slot (instr-free-chain n) fs wf b
 
@@ -972,6 +976,6 @@ flat-wf-step (instr-reg-op out-nz)    prog fs wf = wf-nz (readReg (regs (floc fs
 flat-wf-step (instr-free-heap n)      prog fs wf = wf-slot (instr-free-heap n) fs wf
 flat-wf-step (instr-room n)           prog fs wf = proj₁ (wf-abstract (instr-room n) (floc fs) (falloc fs) wf)
 flat-wf-step (instr-ctrl (c-branch-reg r z m)) prog fs wf =
-  wf-test (polar z (tag-test (just (readReg (regs (floc fs)) r)))) m prog fs wf
+  wf-test (polar z (reg-test (floc fs) r)) m prog fs wf
 flat-wf-step (instr-reg-op (r-sigop si as d)) prog fs wf = wf-slot (instr-reg-op (r-sigop si as d)) fs wf
 flat-wf-step (instr-free-chain n)     prog fs wf = wf-slot (instr-free-chain n) fs wf

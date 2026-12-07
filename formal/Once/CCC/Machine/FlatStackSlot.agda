@@ -146,7 +146,7 @@ flat-same-frames (instr-reg-op out-nz)    prog fs ff = sf-nz (readReg (regs (flo
 flat-same-frames (instr-reg-op (r-sigop si as d)) prog fs ff =
   straight-keeps (λ t → SameFrames t fs) (instr-reg-op (r-sigop si as d)) fs (mkSameFrames refl refl refl) (mkSameFrames refl refl refl)
 flat-same-frames (instr-ctrl (c-branch-reg r z m)) prog fs ff =
-  sf-test (polar z (tag-test (just (readReg (regs (floc fs)) r)))) m prog fs
+  sf-test (polar z (reg-test (floc fs) r)) m prog fs
 -- D633: the chain free marks blocks freed alone
 flat-same-frames (instr-free-chain n) prog fs ff =
   straight-keeps (λ t → SameFrames t fs) (instr-free-chain n) fs

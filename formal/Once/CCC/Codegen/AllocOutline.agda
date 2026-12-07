@@ -156,7 +156,7 @@ shifted-instrᵍ d (instr-reg-op (r-sigop si as o))       p p′ fs fs' _ sh = s
 shifted-instrᵍ d (instr-free-chain k)                   p p′ fs fs' _ sh = shifted-straight d (instr-free-chain k) fs fs' sh
 shifted-instrᵍ d (instr-ctrl (c-branch-reg r z t))      p p′ fs fs' a sh@(lo , _) =
   shifted-test d t p p′ _ _ fs fs' sh
-    (cong (λ L → polar z (tag-test (just (readReg (regs L) r)))) lo) a
+    (cong (λ L → polar z (reg-test L r)) lo) a
 
 ------------------------------------------------------------------------
 -- The routines' names: apart by size, and an alloc's from a free's

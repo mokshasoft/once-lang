@@ -343,7 +343,7 @@ module Steps (prog : AbstractTrace) (S : Seg prog) where
   step (instr-free-chain n)     fs I fe = straight (instr-free-chain n) fs I fe refl refl
   step (instr-reg-op (r-sigop si as d)) fs I fe = straight (instr-reg-op (r-sigop si as d)) fs I fe refl refl
   step (instr-ctrl (c-branch-reg r z n)) fs I fe =
-    br-reg fs r z n (polar z (tag-test (just (readReg (LocState.regs (floc fs)) r)))) I fe
+    br-reg fs r z n (polar z (reg-test (floc fs) r)) I fe
   step (instr-room k)           fs I fe = straight (instr-room k) fs I fe refl refl
   step (instr-ctrl (c-label n)) fs I fe = inj₂ (next (instr-ctrl (c-label n)) fs I fe refl refl)
   step (instr-ctrl (c-jmp n))   fs I fe =

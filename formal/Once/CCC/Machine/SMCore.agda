@@ -539,9 +539,24 @@ atWord s k (SV-Tag _)              = nothing
 atWord s k (SV-Lit _ _)            = nothing
 atWord s k (SV-Code _)             = nothing
 
+-- ★ D641: THE REGISTER CHECK OF EVERY READ (D530's, a move's): a register the target has
+-- (`regIn`), and one the run has written (`reg-ok`)
+regIn : FrameSemantics → AbstractReg → Bool
+regIn FS Input1 = true
+regIn FS Output = true
+regIn FS (Gp i) = i <ᵇ FrameSemantics.fs-gp FS
+
+regRd : ∀ {FS} → LocState FS → AbstractReg → Bool
+regRd {FS} s r = regIn FS r ∧ reg-ok (regs s) r
+
+ifRd : ∀ {X : Set} → Bool → Maybe X → Maybe X
+ifRd true  m = m
+ifRd false m = nothing
+
+-- (D641: an operand whose register fails the check has no word: the gate faults it)
 opndWord : ∀ {FS} → LocState FS → ROpnd → Maybe (StoredValue FS)
-opndWord s (ro-reg r)  = just (readReg (regs s) r)
-opndWord s (ro-at r k) = atWord s k (readReg (regs s) r)
+opndWord s (ro-reg r)  = ifRd (regRd s r) (just (readReg (regs s) r))
+opndWord s (ro-at r k) = ifRd (regRd s r) (atWord s k (readReg (regs s) r))
 
 consW : ∀ {FS} → Maybe (StoredValue FS) → Maybe (List (StoredValue FS)) → Maybe (List (StoredValue FS))
 consW (just w) (just ws) = just (w ∷ ws)
@@ -2453,12 +2468,10 @@ module AbstractExec {FS : FrameSemantics} where
   -- register passes, so on a move that names only those the check is `true`
   -- and the move is the plain one by `refl`.
   reg-in : AbstractReg → Bool
-  reg-in Input1 = true
-  reg-in Output = true
-  reg-in (Gp i) = i <ᵇ FrameSemantics.fs-gp FS
+  reg-in r = regIn FS r
 
   reg-rd : LocState FS → AbstractReg → Bool
-  reg-rd s r = reg-in r ∧ reg-ok (regs s) r
+  reg-rd s r = regRd s r
 
   place-rd : Place → LocState FS → Bool
   place-rd (p-at r _) s = reg-rd s r

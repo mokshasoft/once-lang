@@ -138,7 +138,7 @@ step-hk (instr-ctrl (c-branch-tag-zero n)) prog fs na nf = test-hk (tag-test (fl
 step-hk (instr-reg-op out-nz)              prog fs na nf = nz-hk (readReg (LocState.regs (floc fs)) Output) fs
 step-hk (instr-reg-op (r-sigop si as d))   prog fs na nf =
   straight-keeps (HK fs) (instr-reg-op (r-sigop si as d)) fs (abs-hk (instr-reg-op (r-sigop si as d)) (floc fs) (falloc fs) na nf) (refl , refl , refl)
-step-hk (instr-ctrl (c-branch-reg r z n))  prog fs na nf = test-hk (polar z (tag-test (just (readReg (LocState.regs (floc fs)) r)))) n prog fs
+step-hk (instr-ctrl (c-branch-reg r z n))  prog fs na nf = test-hk (polar z (reg-test (floc fs) r)) n prog fs
 step-hk instr-call-closure                 prog fs na nf = call-sv-hk prog (fclosure fs) fs
 step-hk instr-save-closure-reg             prog fs na nf = refl , refl , refl
 step-hk (instr-sigop si) prog fs na nf = straight-keeps (HK fs) (instr-sigop si) fs (abs-hk (instr-sigop si) (floc fs) (falloc fs) na nf) (refl , refl , refl)

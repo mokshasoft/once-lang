@@ -221,7 +221,7 @@ module RoomSim {FS : FrameSemantics} (t : AbstractTrace) where
   step-lift fs i@(instr-free-heap _) = gated′ fs i (λ _ _ → refl)
   step-lift fs i@(instr-free-chain _) = gated′ fs i (λ _ _ → refl)
   step-lift fs i@(instr-reg-op (r-sigop _ _ _)) = gated′ fs i (λ _ _ → refl)
-  step-lift fs (instr-ctrl (c-branch-reg r z n)) = branch-at fs n (polar z (tag-test (just (readReg (LocState.regs (floc fs)) r))))
+  step-lift fs (instr-ctrl (c-branch-reg r z n)) = branch-at fs n (polar z (reg-test (floc fs) r))
   step-lift fs i@(instr-room _) = on fs i refl refl
   step-lift fs i@(instr-ctrl (c-label _)) = on fs i refl refl
   step-lift fs i@(instr-ctrl (c-entry _ _)) = on fs i refl refl
