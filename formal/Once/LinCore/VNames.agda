@@ -8,7 +8,7 @@
 -- VLower renames instead of moving (plumbing is renaming): a pair's names
 -- are its parts' names appended, a part's names a prefix or suffix of the
 -- whole's. Here: `gets` over appended, taken and dropped names; a pair's
--- words split by its parts' sizes (`vw-len`).
+-- words split by its parts' sizes (`vv-len`).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -43,6 +43,7 @@ open import Once.LinCore.Core fmt using (LTy; _⊗t_)
 open import Once.LinCore.Values fmt bw using (MV; mpair; mct; wsz)
 open import Once.LinCore.Keys fmt bw using (Univ)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
+open import Once.LinCore.VWords fmt ans bw using (module VRelW)
 open import Once.LinCore.VCode fmt using (module Step)
 open import Once.LinCore.Code fmt bw using (Sh; _∣_; Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; see; tailˢ; seeAt; Cfg; _∥_)
 open import Once.LinCore.VLower fmt bw using (Nm; Nms; _∥ₙ_; freshV)
@@ -181,7 +182,7 @@ module N {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) w
 
 module V {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS)
          (ldConst : ∀ {b} → Lit b → AbstractInstr) where
-  open Rel {FS} U wordOf using (VW; vpair; vct; vw-len)
+  open VRelW {FS} U wordOf using (VV; vpair; vct; vv-len)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; gets; W)
   open N {FS} ldConst
 
@@ -189,11 +190,11 @@ module V {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → S
   Rd = HeapLocation → Maybe W
 
   ValN : Rd → Env → ∀ {A} → List ℕ → MV A → Set
-  ValN rd e ns v = Σ (List W) λ ws → gets e ns ≡ just ws × VW rd v ws
+  ValN rd e ns v = Σ (List W) λ ws → gets e ns ≡ just ws × VV rd v ws
 
   -- a pair's words: its parts'
-  vw-pair⁻ : ∀ {rd A B} {a : MV A} {b : MV B} {w} → VW rd (mpair a b) w
-           → Σ (List W) λ wa → Σ (List W) λ wb → w ≡ wa ++ wb × VW rd a wa × VW rd b wb
+  vw-pair⁻ : ∀ {rd A B} {a : MV A} {b : MV B} {w} → VV rd (mpair a b) w
+           → Σ (List W) λ wa → Σ (List W) λ wb → w ≡ wa ++ wb × VV rd a wa × VV rd b wb
   vw-pair⁻ (vpair p q) = _ , _ , refl , p , q
 
   private
@@ -210,14 +211,14 @@ module V {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → S
   valN-fst {A = A} ns (w , g , p) =
     let (wa , wb , ew , pa , pb) = vw-pair⁻ p
         eq : take (wsz A) w ≡ wa
-        eq = trans (cong (λ z → take z w) (sym (vw-len pa))) (trans (cong (take (length wa)) ew) (take-++ wa wb))
+        eq = trans (cong (λ z → take z w) (sym (vv-len pa))) (trans (cong (take (length wa)) ew) (take-++ wa wb))
     in wa , trans (gets-take _ (wsz A) ns g) (cong just eq) , pa
 
   valN-snd : ∀ {rd e A B} {a : MV A} {b : MV B} ns → ValN rd e ns (mpair a b) → ValN rd e (drop (wsz A) ns) b
   valN-snd {A = A} ns (w , g , p) =
     let (wa , wb , ew , pa , pb) = vw-pair⁻ p
         eq : drop (wsz A) w ≡ wb
-        eq = trans (cong (λ z → drop z w) (sym (vw-len pa))) (trans (cong (drop (length wa)) ew) (drop-++ wa wb))
+        eq = trans (cong (λ z → drop z w) (sym (vv-len pa))) (trans (cong (drop (length wa)) ew) (drop-++ wa wb))
     in wb , trans (gets-drop _ (wsz A) ns g) (cong just eq) , pb
 
   -- ★ a pair from its parts' names

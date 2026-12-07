@@ -26,6 +26,7 @@ open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Unit using (tt)
+open import Data.Bool using (true; false)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Once.Spec.Numerics using (TargetNum)
@@ -41,7 +42,7 @@ open import Once.LinCore.Code fmt bw using (Sh; _∣_)
 open import Once.LinCore.Image fmt bw
 open import Once.LinCore.Keys fmt bw
 open import Once.LinCore.Values fmt bw using (wsz)
-open import Once.LinCore.VCode fmt using (VBlock; vblock; VCode; VIns; leave; vcall; vcallc)
+open import Once.LinCore.VCode fmt using (VBlock; vblock; VCode; VIns; leave; vcall; vcallc; valloc; vtag; jmp; _⨾_)
 open import Once.LinCore.VLower fmt bw
 open import Once.LinCore.Lower fmt bw using (nameOf; idx)
 
@@ -134,13 +135,6 @@ module G (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
   dispK-g : ∀ {E Es A B S} h x → KG (dispK {E} {Es} {A} {B} {S} h x)
   dispK-g h x nT σ = grows-refl
 
-  primK-g : ∀ {Γ} (ds : Defs Γ) {A B} (g : LTm Γ A B) (ev : PrimIn ds g) a {kk} → KGN kk
-          → ∀ σ x → Grows σ (proj₂ (primK ds g ev a kk σ x))
-  primK-g ds g ev a kg σ (ren r) = kg r σ
-  primK-g ds g ev a {kk} kg σ code =
-    let r = lowP ds g ev a (St.fresh σ)
-    in pre-g (proj₁ r) (kk (proj₁ (proj₂ r)) (record σ { fresh = proj₂ (proj₂ r) })) (grows-from refl (kg _ _))
-
   callK-g : ∀ (i : Nm → VIns ℕ) w {kk} → KGN kk → ∀ σ → Grows σ (proj₂ (callK i w kk σ))
   callK-g i w {kk} kg σ = let r = freshN w σ in pre-g (i (proj₁ r) ∷ []) (kk (proj₁ r) (proj₂ r)) (grows-from refl (kg _ _))
 
@@ -164,6 +158,119 @@ module G (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
         f₇ = grows-fill {s = s₆} _ g₆ f₆ ; f₈ = grows-fill {s = s₇} _ g₇ f₇
     in grows-fill {s = s₈} _ g₈ f₈
 
+  -- ★ D621: a two-way branch to a join block: three reserved, the zero side, the other, the join filled
+  branchJ-g : ∀ t w {z nz kk} → (∀ J σ → Grows σ (proj₂ (z J σ))) → (∀ J σ → Grows σ (proj₂ (nz J σ))) → KGN kk
+            → ∀ σ → Grows σ (proj₂ (branchJ t w z nz kk σ))
+  branchJ-g t w {z} {nz} {kk} zg nzg kg σ =
+    let s₁ = proj₂ (reserve σ) ; s₂ = proj₂ (reserve s₁) ; s₃ = proj₂ (reserve s₂)
+        J = length (St.blks s₂)
+        r₄ = freshN w s₃ ; s₄ = proj₂ r₄
+        g₁ : Grows σ s₁
+        g₁ = grows-reserve {σ}
+        g₂ = grows-trans g₁ (grows-reserve {s₁})
+        g₃ = grows-trans g₂ (grows-reserve {s₂})
+        g₄ = grows-trans g₃ (grows-same {s₃} {s₄} refl)
+        a₅ = z J s₄
+        h₅ = grows-trans g₄ (zg J s₄)
+        f₅ = grows-fill {s = σ} (vblock [] (proj₁ a₅)) (grows-refl {σ}) h₅
+        σ₆ = fill (length (St.blks σ)) (vblock [] (proj₁ a₅)) (proj₂ a₅)
+        a₇ = nz J σ₆
+        h₇ = grows-trans f₅ (nzg J σ₆)
+        f₇ = grows-fill {s = s₁} (vblock [] (proj₁ a₇)) g₁ h₇
+        σ₈ = fill (length (St.blks s₁)) (vblock [] (proj₁ a₇)) (proj₂ a₇)
+        a₉ = kk (proj₁ r₄) σ₈
+        h₉ = grows-trans f₇ (kg (proj₁ r₄) σ₈)
+    in grows-fill {s = s₂} (vblock (proj₁ r₄) (proj₁ a₉)) g₂ h₉
+
+  muIn-g : ∀ lay w ns {kk} → KGN kk → ∀ σ → Grows σ (proj₂ (muIn lay w ns kk σ))
+  muIn-g lay-cell w ns {kk} kg σ = let r = freshN 1 σ in pre-g (valloc (hd (proj₁ r)) (cellW lay-cell w) ∷ stN (hd (proj₁ r)) 0 ns) (kk (proj₁ r) (proj₂ r)) (grows-from refl (kg _ _))
+  muIn-g lay-null w ns {kk} kg σ =
+    branchJ-g (hd ns) 1
+      {λ J σ₁ → vtag (hd (proj₁ (freshN 1 σ₁))) nullTag ⨾ jmp J (proj₁ (freshN 1 σ₁)) , proj₂ (freshN 1 σ₁)}
+      {λ J σ₁ → seqI (valloc (hd (proj₁ (freshN 1 σ₁))) (cellW lay-null w) ∷ stN (hd (proj₁ (freshN 1 σ₁))) 0
+                       (cellOrd (Data.List.take (w ∸ 1) (Data.List.drop 1 ns)))) (jmp J (proj₁ (freshN 1 σ₁))) , proj₂ (freshN 1 σ₁)}
+      {kk} (λ J σ₁ → grows-same refl) (λ J σ₁ → grows-same refl) kg σ
+
+  muOut-g : ∀ lay w fr p {kk} → KGN kk → ∀ σ → Grows σ (proj₂ (muOut lay w fr p kk σ))
+  muOut-g lay-cell w fr p {kk} kg σ = let r = freshN w σ in pre-g (ldN p 0 (proj₁ r) ++ freeIf fr p (cellW lay-cell w)) (kk (proj₁ r) (proj₂ r)) (grows-from refl (kg _ _))
+  muOut-g lay-null w fr p {kk} kg σ =
+    branchJ-g p w
+      {λ J σ₁ → seqI (Data.List.map (λ n → vtag n nullTag) (proj₁ (freshN w σ₁))) (jmp J (proj₁ (freshN w σ₁))) , proj₂ (freshN w σ₁)}
+      {λ J σ₁ → seqI (vtag (hd (proj₁ (freshN w σ₁))) consTag ∷ ldN p 0 (cellOrd (Data.List.drop 1 (proj₁ (freshN w σ₁))))
+                       ++ freeIf fr p (cellW lay-null w)) (jmp J (proj₁ (freshN w σ₁))) , proj₂ (freshN w σ₁)}
+      {kk} (λ J σ₁ → grows-same refl) (λ J σ₁ → grows-same refl) kg σ
+
+  xchgL-g : ∀ lay w p l {k : Nm → Nm → St → VCode ℕ × St} → (∀ a b σ → Grows σ (proj₂ (k a b σ)))
+          → ∀ σ → Grows σ (proj₂ (xchgL lay w p l k σ))
+  xchgL-g lay-cell w p l {k} kg σ = let r = freshN w σ in pre-g (ldN (hd p) 0 (proj₁ r) ++ stN (hd p) 0 l) (k p (proj₁ r) (proj₂ r)) (grows-from refl (kg _ _ _))
+  xchgL-g lay-null w p l {k} kg σ =
+    muOut-g lay-null w true (hd p) {λ old σ₁ → muIn lay-null w l (λ p′ σ₂ → k p′ old σ₂) σ₁}
+      (λ old σ₁ → muIn-g lay-null w l {λ p′ σ₂ → k p′ old σ₂} (λ p′ σ₂ → kg p′ old σ₂) σ₁) σ
+
+  -- the null-nil copy: six blocks reserved, five filled, the continuation, the exit filled
+  copyL-g : ∀ lay e w {kk} → KGN kk → ∀ σ → Grows σ (proj₂ (copyL lay e w kk σ))
+  copyL-g lay-cell e w {kk} kg σ = copyV-g e w {kk} kg σ
+  copyL-g lay-null e w {kk} kg σ =
+    let s₀ = proj₂ (freshN (11 + ((w ∸ 1) + (w ∸ 1))) σ)
+        s₁ = proj₂ (reserve s₀) ; s₂ = proj₂ (reserve s₁) ; s₃ = proj₂ (reserve s₂)
+        s₄ = proj₂ (reserve s₃) ; s₅ = proj₂ (reserve s₄) ; s₆ = proj₂ (reserve s₅)
+        g₀ : Grows σ s₀
+        g₀ = grows-same refl
+        g₁ = grows-trans g₀ (grows-reserve {s₀}) ; g₂ = grows-trans g₁ (grows-reserve {s₁})
+        g₃ = grows-trans g₂ (grows-reserve {s₂}) ; g₄ = grows-trans g₃ (grows-reserve {s₃})
+        g₅ = grows-trans g₄ (grows-reserve {s₄}) ; g₆ = grows-trans g₅ (grows-reserve {s₅})
+        f₁ = grows-fill {s = s₀} _ g₀ g₆ ; f₂ = grows-fill {s = s₁} _ g₁ f₁ ; f₃ = grows-fill {s = s₂} _ g₂ f₂
+        f₄ = grows-fill {s = s₃} _ g₃ f₃ ; f₅ = grows-fill {s = s₄} _ g₄ f₄
+    in grows-fill {s = s₅} _ g₅ (grows-trans f₅ (kg _ _))
+
+  -- a prim's code at its argument's names (`primC`: a node built, a layer read, else its instructions)
+  primL-g : ∀ (r : List (VIns ℕ) × Nm × ℕ) {kk} → KGN kk → ∀ σ
+          → Grows σ (proj₂ (pre (proj₁ r) (kk (proj₁ (proj₂ r)) (record σ { fresh = proj₂ (proj₂ r) }))))
+  primL-g r {kk} kg σ = pre-g (proj₁ r) (kk (proj₁ (proj₂ r)) (record σ { fresh = proj₂ (proj₂ r) })) (grows-from refl (kg _ _))
+
+  primC-g : ∀ {Γ} (ds : Defs Γ) {A B} (g : LTm Γ A B) (ev : PrimIn ds g) a {kk} → KGN kk
+          → ∀ σ → Grows σ (proj₂ (primC ds g ev a kk σ))
+  primC-g ds (lIn {F = F}) ev a {kk} kg σ   = muIn-g (muLay F) _ a {kk} kg σ
+  primC-g ds (lOutμ {F = F}) ev a {kk} kg σ = muOut-g (muLay F) _ true (hd a) {kk} kg σ
+  primC-g ds g@ρl ev a {kk} kg σ = primL-g (lowP ds g ev a (St.fresh σ)) {kk} kg σ
+  primC-g ds g@ρl⁻ ev a {kk} kg σ = primL-g (lowP ds g ev a (St.fresh σ)) {kk} kg σ
+  primC-g ds g@lul ev a {kk} kg σ = primL-g (lowP ds g ev a (St.fresh σ)) {kk} kg σ
+  primC-g ds g@lul⁻ ev a {kk} kg σ = primL-g (lowP ds g ev a (St.fresh σ)) {kk} kg σ
+  primC-g ds g@lassoc ev a {kk} kg σ = primL-g (lowP ds g ev a (St.fresh σ)) {kk} kg σ
+  primC-g ds g@lassoc⁻ ev a {kk} kg σ = primL-g (lowP ds g ev a (St.fresh σ)) {kk} kg σ
+  primC-g ds g@lswap ev a {kk} kg σ = primL-g (lowP ds g ev a (St.fresh σ)) {kk} kg σ
+  primC-g ds g@drop ev a {kk} kg σ = primL-g (lowP ds g ev a (St.fresh σ)) {kk} kg σ
+  primC-g ds g@linl ev a {kk} kg σ = primL-g (lowP ds g ev a (St.fresh σ)) {kk} kg σ
+  primC-g ds g@linr ev a {kk} kg σ = primL-g (lowP ds g ev a (St.fresh σ)) {kk} kg σ
+  primC-g ds g@ldist ev a {kk} kg σ = primL-g (lowP ds g ev a (St.fresh σ)) {kk} kg σ
+  primC-g ds g@(lclo F p) ev a {kk} kg σ = primL-g (lowP ds g ev a (St.fresh σ)) {kk} kg σ
+  primC-g ds g@(lconst v) ev a {kk} kg σ = primL-g (lowP ds g ev a (St.fresh σ)) {kk} kg σ
+  primC-g ds g@(lop s) ev a {kk} kg σ = primL-g (lowP ds g ev a (St.fresh σ)) {kk} kg σ
+  primC-g ds g@(llam b γ) ev a {kk} kg σ = primL-g (lowP ds g ev a (St.fresh σ)) {kk} kg σ
+  primC-g ds g@(llamω b γ) ev a {kk} kg σ = primL-g (lowP ds g ev a (St.fresh σ)) {kk} kg σ
+  primC-g ds g@(llamωᶜ b γ) ev a {kk} kg σ = primL-g (lowP ds g ev a (St.fresh σ)) {kk} kg σ
+  primC-g ds g@lunf ev a {kk} kg σ = primL-g (lowP ds g ev a (St.fresh σ)) {kk} kg σ
+  primC-g ds lid () a kg σ
+  primC-g ds (_ ∘l _) () a kg σ
+  primC-g ds (_ ⊗l _) () a kg σ
+  primC-g ds dup () a kg σ
+  primC-g ds (lcase _ _) () a kg σ
+  primC-g ds lzero () a kg σ
+  primC-g ds (lcata _ _ _) () a kg σ
+  primC-g ds (lapp _) () a kg σ
+  primC-g ds (lend _) () a kg σ
+  primC-g ds (blift _) () a kg σ
+  primC-g ds bcopy () a kg σ
+  primC-g ds lev () a kg σ
+  primC-g ds levω () a kg σ
+  primC-g ds lout () a kg σ
+  primC-g ds (liter _ _) () a kg σ
+
+  primK-g : ∀ {Γ} (ds : Defs Γ) {A B} (g : LTm Γ A B) (ev : PrimIn ds g) a {kk} → KGN kk
+          → ∀ σ x → Grows σ (proj₂ (primK ds g ev a kk σ x))
+  primK-g ds g ev a kg σ (ren r) = kg r σ
+  primK-g ds g ev a {kk} kg σ code    = primC-g ds g ev a {kk} kg σ
+
   lowI-g : ∀ {sh sh′} (nm : Nms sh) (i : Insᴵ sh sh′) (ev : IIn i) {k : Kont sh′} → KG k
          → ∀ σ → Grows σ (proj₂ (lowI nm i ev k σ))
   lowC-g : ∀ {sh T} (nm : Nms sh) (c : Codeᴵ sh T) (ev : CIn c) {k : Kont T} → KG k
@@ -184,9 +291,9 @@ module G (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
   lowI-g nm efst ev kg σ = kg _ σ
   lowI-g nm esnd ev kg σ = kg _ σ
   lowI-g nm (eout {F = F}) ev {k} kg σ =
-    let r = freshN (wsz (LF∙ F (μt F))) σ in pre-g (ldN (hd (hdA (Nms.envN nm))) 0 (proj₁ r)) (k _ (proj₂ r)) (grows-from refl (kg _ _))
+    muOut-g (muLay F) (wsz (LF∙ F (μt F))) false (hd (hdA (Nms.envN nm))) {λ r → k ((r ∷ Nms.envN nm) ∥ₙ Nms.opdN nm)} (λ r → kg _) σ
   lowI-g nm (eoutq {F = F}) ev {k} kg σ =
-    let r = freshN (wsz (LF∙ F (μt F))) σ in pre-g (ldN (hd (hdA (Nms.envN nm))) 0 (proj₁ r)) (k _ (proj₂ r)) (grows-from refl (kg _ _))
+    muOut-g (muLay F) (wsz (LF∙ F (μt F))) false (hd (hdA (Nms.envN nm))) {λ r → k ((r ∷ Nms.envN nm) ∥ₙ Nms.opdN nm)} (λ r → kg _) σ
   lowI-g nm eapp ev kg σ = kg _ σ
   lowI-g nm epop ev kg σ = kg _ σ
   lowI-g nm eword ev kg σ = kg _ σ
@@ -196,13 +303,13 @@ module G (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
   lowI-g nm (icall {B = B}) ev {k} kg σ = callK-g (vcallc (hd (topO nm)) 4 (topO nm)) (wsz B) {λ rs → k (withTop nm rs)} (λ rs → kg _) σ
   lowI-g nm (icallω {B = B}) ev {k} kg σ = callK-g (vcallc (hd (topE nm)) 1 (topE nm ++ topO nm)) (wsz B) {λ rs → k (withTop nm rs)} (λ rs → kg _) σ
   lowI-g nm oncify ev kg σ = kg _ σ
-  lowI-g nm (xchg {L = L} e) ev {k} kg σ =
-    let o = Nms.opdN nm ; p = hdA o ; l = hdA (tlA o) ; r = freshN (wsz L) σ
-    in pre-g (ldN (hd p) 0 (proj₁ r) ++ stN (hd p) 0 l) (k (Nms.envN nm ∥ₙ (p ∷ proj₁ r ∷ tlA (tlA o))) (proj₂ r)) (grows-from refl (kg _ _))
+  lowI-g nm (xchg {F = F} {L = L} e) ev {k} kg σ =
+    xchgL-g (muLay F) (wsz L) (hdA (Nms.opdN nm)) (hdA (tlA (Nms.opdN nm)))
+            {λ p′ old σ′ → k (Nms.envN nm ∥ₙ (p′ ∷ old ∷ tlA (tlA (Nms.opdN nm)))) σ′} (λ p′ old σ′ → kg _ σ′) σ
   lowI-g nm (iobs ds {F = F}) ev {k} kg σ = callK-g (vcallc (hd (topO nm)) 1 (topO nm)) (wsz (LF∙ F (Nu F))) {λ rs → k (withTop nm rs)} (λ rs → kg _) σ
   lowI-g nm ccopy ev {k} kg σ = callK-g (vcallc (hd (topE nm)) 2 (topE nm)) 1 {λ rs → k (withTop nm rs)} (λ rs → kg _) σ
   lowI-g nm ncopy ev {k} kg σ = callK-g (vcallc (hd (topE nm)) 2 (topE nm)) 1 {λ rs → k (withTop nm rs)} (λ rs → kg _) σ
-  lowI-g nm (lcopy {F = F} l) ev {k} kg σ = copyV-g (hd (topE nm)) (wsz (LF∙ F (μt F))) {λ rs → k (withTop nm rs)} (λ rs → kg _) σ
+  lowI-g nm (lcopy {F = F} l) ev {k} kg σ = copyL-g (muLay F) (hd (topE nm)) (wsz (LF∙ F (μt F))) {λ rs → k (withTop nm rs)} (λ rs → kg _) σ
   lowI-g nm cfree ev {k} kg σ = kg _ σ
   lowI-g nm nfree ev {k} kg σ = kg _ σ
   lowI-g nm open1 ev kg σ = grows-refl

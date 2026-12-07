@@ -38,6 +38,7 @@ open import Once.LinCore.Core fmt using (Tm; Defs; LTy; _⊗t_; _⊕t_; One; Ct;
 open import Once.LinCore.Values fmt bw using (MV; mone; mpair; minl; minr; mct; wsz; tag)
 open import Once.LinCore.Keys fmt bw using (Univ; module In)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
+open import Once.LinCore.VWords fmt ans bw using (module VRelW)
 import Once.LinCore.Events
 module Events = Once.LinCore.Events fmt ans bw
 open import Once.LinCore.Events fmt ans bw using (Run; gives; r-move; r-leaf; r-tmp; r-op; r-∘; r-⊗; r-cata; r-cata-reuse; r-lend; r-iter;
@@ -49,7 +50,8 @@ open import Once.LinCore.VCode fmt using (module Step)
 
 module PR {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) where
-  open Rel {FS} U wordOf using (W; VW; vone; vpair; vinl; vinr; vct; vw-len)
+  open Rel {FS} U wordOf using (W)
+  open VRelW {FS} U wordOf using (VV; vone; vpair; vinl; vinr; vct; vv-len)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (gets)
   open In U using (PrimIn)
   open Once.LinCore.VNames.N fmt ans bw {FS} ldConst using (Below; gets-take; gets-drop; gets-++⁺)
@@ -59,25 +61,25 @@ module PR {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → 
   -- 1. the words moved
   ----------------------------------------------------------------------
 
-  ρ-W : ∀ {rd A} {x : MV A} {w} → VW rd (mpair x mone) w → VW rd x w
-  ρ-W {rd} {x = x} (vpair {wa = wa} p vone) = subst (VW rd x) (sym (++-identityʳ wa)) p
+  ρ-W : ∀ {rd A} {x : MV A} {w} → VV rd (mpair x mone) w → VV rd x w
+  ρ-W {rd} {x = x} (vpair {wa = wa} p vone) = subst (VV rd x) (sym (++-identityʳ wa)) p
 
-  ρ⁻-W : ∀ {rd A} {x : MV A} {w} → VW rd x w → VW rd (mpair x mone) w
-  ρ⁻-W {rd} {x = x} {w} p = subst (VW rd (mpair x mone)) (++-identityʳ w) (vpair p vone)
+  ρ⁻-W : ∀ {rd A} {x : MV A} {w} → VV rd x w → VV rd (mpair x mone) w
+  ρ⁻-W {rd} {x = x} {w} p = subst (VV rd (mpair x mone)) (++-identityʳ w) (vpair p vone)
 
-  λ-W : ∀ {rd A} {x : MV A} {w} → VW rd (mpair mone x) w → VW rd x w
+  λ-W : ∀ {rd A} {x : MV A} {w} → VV rd (mpair mone x) w → VV rd x w
   λ-W (vpair vone p) = p
 
-  λ⁻-W : ∀ {rd A} {x : MV A} {w} → VW rd x w → VW rd (mpair mone x) w
+  λ⁻-W : ∀ {rd A} {x : MV A} {w} → VV rd x w → VV rd (mpair mone x) w
   λ⁻-W p = vpair vone p
 
-  α-W : ∀ {rd A B C} {a : MV A} {b : MV B} {c : MV C} {w} → VW rd (mpair (mpair a b) c) w → VW rd (mpair a (mpair b c)) w
+  α-W : ∀ {rd A B C} {a : MV A} {b : MV B} {c : MV C} {w} → VV rd (mpair (mpair a b) c) w → VV rd (mpair a (mpair b c)) w
   α-W {rd} {a = a} {b} {c} (vpair {wb = wc} (vpair {wa = wa} {wb} pa pb) pc) =
-    subst (VW rd (mpair a (mpair b c))) (sym (++-assoc wa wb wc)) (vpair pa (vpair pb pc))
+    subst (VV rd (mpair a (mpair b c))) (sym (++-assoc wa wb wc)) (vpair pa (vpair pb pc))
 
-  α⁻-W : ∀ {rd A B C} {a : MV A} {b : MV B} {c : MV C} {w} → VW rd (mpair a (mpair b c)) w → VW rd (mpair (mpair a b) c) w
+  α⁻-W : ∀ {rd A B C} {a : MV A} {b : MV B} {c : MV C} {w} → VV rd (mpair a (mpair b c)) w → VV rd (mpair (mpair a b) c) w
   α⁻-W {rd} {a = a} {b} {c} (vpair {wa = wa} pa (vpair {wa = wb} {wc} pb pc)) =
-    subst (VW rd (mpair (mpair a b) c)) (++-assoc wa wb wc) (vpair (vpair pa pb) pc)
+    subst (VV rd (mpair (mpair a b) c)) (++-assoc wa wb wc) (vpair (vpair pa pb) pc)
 
   wsz-tag : ∀ F {l X} → wsz (LF∙ F X) ≡ wsz (LF∙ F (Ct l X))
   wsz-tag Idf      = refl
@@ -88,7 +90,7 @@ module PR {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → 
   wsz-tag (G ⊕f H) = cong suc (cong₂ _⊔_ (wsz-tag G) (wsz-tag H))
   wsz-tag (G ⊗f H) = cong₂ _+_ (wsz-tag G) (wsz-tag H)
 
-  tag-W : ∀ F {l X rd} {x : MV (LF∙ F X)} {w} → VW rd x w → VW rd (tag {l} F x) w
+  tag-W : ∀ F {l X rd} {x : MV (LF∙ F X)} {w} → VV rd x w → VV rd (tag {l} F x) w
   tag-W Idf      p           = vct p
   tag-W Kone     p           = p
   tag-W Kzero    {x = ()}    p
@@ -134,11 +136,11 @@ module PR {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → 
     let (wx , gx , px) = valN-fst ns pv
     in go {ns = ns} wx gx px (valN-snd ns pv)
     where
-      go : ∀ {rd e X A B} {x : MV X} {a : MV A} {ns} wx → gets e (take (wsz X) ns) ≡ just wx → VW rd x wx → ValN rd e (drop (wsz X) ns) (minl {B = B} a)
+      go : ∀ {rd e X A B} {x : MV X} {a : MV A} {ns} wx → gets e (take (wsz X) ns) ≡ just wx → VV rd x wx → ValN rd e (drop (wsz X) ns) (minl {B = B} a)
          → ValN rd e (distN (wsz X) ns) (minl {B = X ⊗t B} (mpair x a))
       go {e = e} {X} {A} {B} {ns = ns} wx gx px (_ , gs , vinl {wa = wa} {pad} pa l) =
         _ , trans (dist-gets e (wsz X) ns gx gs) (cong (λ z → just (_ ∷ z)) (sym (++-assoc wx wa pad)))
-          , vinl (vpair px pa) (dist-len {X} {A} {B} wx wa pad (vw-len px) l)
+          , vinl (vpair px pa) (dist-len {X} {A} {B} wx wa pad (vv-len px) l)
 
   dist₂-V : ∀ {rd e X A B} {x : MV X} {b : MV B} ns → ValN rd e ns (mpair x (minr {A = A} b))
           → ValN rd e (distN (wsz X) ns) (minr {A = X ⊗t A} (mpair x b))
@@ -146,11 +148,11 @@ module PR {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → 
     let (wx , gx , px) = valN-fst ns pv
     in go {ns = ns} wx gx px (valN-snd ns pv)
     where
-      go : ∀ {rd e X A B} {x : MV X} {b : MV B} {ns} wx → gets e (take (wsz X) ns) ≡ just wx → VW rd x wx → ValN rd e (drop (wsz X) ns) (minr {A = A} b)
+      go : ∀ {rd e X A B} {x : MV X} {b : MV B} {ns} wx → gets e (take (wsz X) ns) ≡ just wx → VV rd x wx → ValN rd e (drop (wsz X) ns) (minr {A = A} b)
          → ValN rd e (distN (wsz X) ns) (minr {A = X ⊗t A} (mpair x b))
       go {e = e} {X} {A} {B} {ns = ns} wx gx px (_ , gs , vinr {wb = wb} {pad} pb l) =
         _ , trans (dist-gets e (wsz X) ns gx gs) (cong (λ z → just (_ ∷ z)) (sym (++-assoc wx wb pad)))
-          , vinr (vpair px pb) (dist-len {X} {A} {B} wx wb pad (vw-len px) l)
+          , vinr (vpair px pb) (dist-len {X} {A} {B} wx wb pad (vv-len px) l)
 
   ----------------------------------------------------------------------
   -- 3. ★ A MOVE LOWERED TO A RENAMING: the value at the renamed names, which

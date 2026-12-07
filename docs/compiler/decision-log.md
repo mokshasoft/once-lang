@@ -28607,3 +28607,21 @@ O3 needs the other direction:
   one-cell-per-node event model when budgets reach VCode.
 - Next: VNames' `ValN` (and with it VRel, VShuffle, VPrimRen, VStepOut, none yet in Certified's cone)
   moves from `VW` to `VV`. VStepOut's μ read gains the `lay-null` branch.
+
+**D670 (2026-12-07, unattended under keep-going): R2b's relation stack on the current lowering, over
+`VV`.** D610–D619's lowering-independent modules had stopped checking against D621/D633's `VLower`.
+They now check again, none in `Certified`'s cone yet:
+- `VNames.ValN`, `VShuffle`, `VPrimRen`, `VRel` and `VStepOut` read values through `VWords.VV`
+  (D669), not the slot path's `VW`.
+- `VLowBlocks`: `Grows` for the new pieces:
+  - `branchJ-g`, `muIn-g`, `muOut-g`, `xchgL-g`, `copyL-g` (the null-nil copy loop's six blocks);
+  - `primC-g`, one clause per constructor because of `primC`'s CATCHALL.
+- `VLowBlocks` is 17 s. A first version exhausted the heap: `branchJ-g`'s implicit arms were unified
+  against `muIn`'s where-bound `nilNode`/`consNode`. Passing the arms explicitly, with the same
+  bodies, turns that into a cheap conversion check.
+- `VLowAt`: an instruction that builds or reads a μ node (`lIn`, `lOutμ`, `eout`, `eoutq`, `xchg`) is
+  `Straight` only at `lay-cell` (`muLay F ≡ lay-cell`). `nextAt` reaches its straight code through
+  layout equations (`muIn-cell`, `muOut-cell`, `xchgL-cell`, `preNextEq`), so `Next.ins` computes
+  for a step proof.
+- At `lay-null` these lower to `branchJ`'s branch and join. Their point form (`JoinAt`) is next.
+- `VStepOut`'s layer read is the `lay-cell` case (`vmuC`), with `muLay F₁ ≡ lay-cell` a premise.

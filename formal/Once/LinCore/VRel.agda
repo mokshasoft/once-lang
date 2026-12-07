@@ -7,7 +7,7 @@
 -- `Relate.Related`, one layer up).
 --
 --   * names (`EnvN`/`StkN`/`CfgN`): each environment entry's and operand's
---     names hold its value's words (`Words.VW`, over the machine's heap);
+--     names hold its value's words (`VWords.VV`, over the machine's heap);
 --   * roots: main and each key's block, with their final builder states;
 --   * points (`VPnt`): a lowered point of a root (`VLowAt.VLow`), a loop's
 --     dispatch after a round (the image at `case k (loop {cnt = cnt} b ⨾ k)`, the
@@ -54,6 +54,7 @@ open import Once.LinCore.ImageRun fmt ans bw using (Ret; []ʳ; frm; _∷ⁱ_)
 open import Once.LinCore.Keys fmt bw
 open import Once.LinCore.Values fmt bw using (MV; mpair; wsz)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
+open import Once.LinCore.VWords fmt ans bw using (module VRelW)
 open import Once.LinCore.VCode fmt using (VFun; module VFun; VCode; leave; ret; module Machine; module Step)
 open import Once.LinCore.VLower fmt bw
 open import Once.LinCore.Lower fmt bw using (idx)
@@ -71,7 +72,8 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open In U using (CIn)
   open G U ncty using (KG)
   open At U ncty using (VLow; vlow; module VLow; codeOf)
-  open Rel {FS} U wordOf using (W; VW)
+  open Rel {FS} U wordOf using (W)
+  open VRelW {FS} U wordOf using (VV)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; module VState; Susp; susp)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; gets; Mem; module Mem)
 

@@ -43,6 +43,7 @@ open import Once.LinCore.ImageRun fmt ans bw using (Shuffle; sh-unpair; sh-pair;
 open import Once.LinCore.Keys fmt bw
 open import Once.LinCore.Values fmt bw using (MV; mpair; mct; mone; wsz)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
+open import Once.LinCore.VWords fmt ans bw using (module VRelW)
 open import Once.LinCore.VCode fmt using (VCode; module Step)
 open import Once.LinCore.VLower fmt bw
 open import Once.LinCore.VLowBlocks fmt bw
@@ -63,7 +64,7 @@ module S (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
          (ldConst : ∀ {b} → Lit b → AbstractInstr) where
   open Lowering U ncty
   open At U ncty F
-  open Rel {FS} U wordOf using (VW; vpair; vct; vone)
+  open VRelW {FS} U wordOf using (VV; vpair; vct; vone)
   open Once.LinCore.VNames.V fmt ans bw {FS} U wordOf ldConst
   open Once.LinCore.VNames.N fmt ans bw {FS} ldConst using (Below)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env)
