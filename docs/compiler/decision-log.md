@@ -28655,3 +28655,44 @@ the allocation counters part.**
 - `VSumSeg.vv-lseg`'s segment runs through `map (place θ) (ids v)`.
 - Updated: `VNames`, `VShuffle` (`Rd`), `VRel` (`heapOf`, `rdOf θ`, `HereV θ`), `VStepPrim`,
   `VStepS`, `VStepOut` (cells at `place θ i`). All V modules check, and `make certified` exits 0.
+
+**D673 (2026-12-07, unattended under keep-going, for review): O1/O2(b): the lag carries the image's
+predicted path to the block's return; image determinism consumes it step by step.**
+- `VRun.VStepSim` is driven by the ACTUAL image steps. At a lag point (D659 O1) the relation must know
+  the block's result before the return step. The image's own code of the algebra (`compᴵ alg`, any
+  term `CoreOpt.sev` reads, nested `kcopy`/`kfree` blocks from `dup`/`drop`/`bcopy` included) cannot
+  be characterised by inversion without a backward (image ⇒ core) theorem, which does not exist.
+- The forward route instead:
+  - (a) sev SOUNDNESS: a recognised algebra has core runs on each layer (nil: the constant; cons:
+    the add of head and folded tail), and so the fold has a core run, built by induction on the
+    list.
+  - (b) `ImageSimRun.lateTop`/`simI` turn that run into a predicted image path from the call to
+    the return, with the result `mbase (rfold c xs)`.
+  - (c) The lag point carries the predicted path's remaining steps. Each actual step equals the
+    path's first step by DETERMINISM of `StepI` at that configuration.
+- Determinism is local per step. Its only non-structural sources are `i-prim`'s `Run` of `g` and
+  `i-opend` (the world). Both are closed by `PrimDet g`: every run of `g` giving a value gives the
+  same value, counter and trace. It is proved for the generators `compᴵ` emits as prims (moves,
+  leaves, int constants, PURE SigOps: D658). Exactly the terms sev reads, plus the structural prims
+  of the loop and copy/free blocks.
+- Rejected: matching the algebra SYNTACTICALLY in `sumFold?`. The image's run of the fold loop
+  must still be followed against the actual steps, so determinism is needed either way. The
+  semantic recogniser (D625) stays.
+- Order: `PrimDet` for leaf-like prims, then `StepI` determinism under `PrimDet`, then sev
+  soundness (a), then the lag relation and its steps.
+
+**D674 (2026-12-07, unattended under keep-going): the image step is determined (`LinCore/PrimDet`,
+`LinCore/StepDet`).**
+- `PrimDet.PrimG` lists the generators the image emits as `prim`.
+- `prim-det`: any two runs of a `PrimG` that give a value give the same value and counter.
+  - Runs are taken apart through `shallow` (move, leaf or SigOp contract; `r-tmp` peeled).
+  - A pure SigOp's contract tree calls nothing (`op-det`, `pure-nc`), and gives where it does not
+    halt (`prim-halt`).
+- `StepDet.stepF` is the image machine's step as a function.
+  - Prim values are computed (`primF`); a SigOp steps by its tree (a value, or `halted`).
+  - Cell contents are read at the code's type via `TyEq.eqT` (`cast`).
+- `step-F`: every `StepI` from a configuration whose prim is a `PrimG` (`PrimOK`) lands where
+  `stepF` says. Hence `step-det`.
+- Why a function rather than splitting two derivations: Agda 2.8.0's unifier crashes
+  (`__IMPOSSIBLE__`, Unify.hs:656, as in D506) on a `StepI` or `Shuffle` whose code is already a
+  constructor. Each lemma splits one derivation over variable indices.

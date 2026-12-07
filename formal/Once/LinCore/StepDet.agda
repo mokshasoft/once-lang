@@ -1,0 +1,526 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+------------------------------------------------------------------------
+-- Once.LinCore.StepDet — plan 0.159 R2b (D673): ★ THE IMAGE STEP IS
+-- DETERMINED. `stepF` is the image machine's step as a FUNCTION (a prim's
+-- value computed for the image's prims, a SigOp's from its contract's
+-- tree); `step-F`: every `StepI` from a configuration whose prim, if any,
+-- is an image prim (`PrimOK`) lands where `stepF` says. So two steps from
+-- one configuration land at one (`step-det`).
+--
+-- Why a function: Agda 2.8.0's unifier crashes (`__IMPOSSIBLE__`,
+-- Unify.hs:656, as D506 met) splitting a `StepI` or a `Shuffle` whose
+-- code is already a constructor — their indices hold computed types
+-- (`top σ ⊳ Es`, `LF∙ F (μt F)`). Each lemma here splits ONE derivation
+-- over variable indices.
+------------------------------------------------------------------------
+
+{-# OPTIONS --guardedness #-}
+
+open import Data.Nat using (ℕ; suc)
+open import Data.Bool using (Bool; true; false)
+open import Data.Unit using (⊤; tt)
+open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Maybe using (Maybe; just; nothing)
+import Data.Maybe
+open import Data.Sum using (inj₁; inj₂)
+open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.List using ([]; _∷_)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Once.Spec.Numerics using (TargetNum)
+open import Once.IR.Semantics.Trace using (FFIAnswers; T; ret; call; halt)
+open import Once.LinCore.Flat using (Base; ⟦_⟧b)
+open import Once.SigOp.Info using (SigOpInfo; SigOpSem; blockV; primV; emitsV; haltsV; ffiV; callsV; effect-of)
+open import Once.Res using (Res; returns; stopped)
+open import Once.Denotation.DenotTrace using (sigOpSemT)
+import Once.Res
+import Once.IR.Semantics.Boundary
+import Once.IR.Semantics.Trace
+
+module Once.LinCore.StepDet
+  (fmt : TargetNum) (ans : FFIAnswers)
+  (bw : Base → ℕ)
+  where
+
+open import Once.LinCore.Core fmt
+open import Once.LinCore.CoreOpt fmt using (pureShape; pureSig)
+open import Once.LinCore.NbEPLinCore fmt ans using (opF)
+open import Once.LinCore.TyEq fmt using (eqT; eqT-ok; eqT-refl)
+open import Once.LinCore.Values fmt bw using (MV; mone; mpair; minl; minr; mmu; mfn; mnu; mct; mbase; mvF; tag; copy;
+  szμ; szc; szν; c1; cω; cωᶜ; once-of; Lam)
+open import Once.LinCore.Code fmt bw using (Sh; _∣_; Cfg; _∥_; Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; see; seeAt; tailˢ)
+open import Once.LinCore.Image fmt bw using (Codeᴵ; Insᴵ; _⨾_; end; case; ecase; halted; BSig; blockᴵ; topv;
+  tr1; trω; ktro; ktrc; ktrf;
+  unpair; pair; swap; unit; prim; untag; untag₁; tag₁; elend; eunlend; elift; efst; esnd; eout; eoutq; eapp; epop;
+  eword; epair; call; icall; icallω; oncify; xchg; iobs; ccopy; ncopy; lcopy; cfree; nfree; open1; openω; nopen;
+  copen; reclose; fopen; loop; stuck)
+open import Once.LinCore.ImageRun fmt ans bw using (Ret; []ʳ; frm; _∷ⁱ_; StepI; Shuffle; Xchg; xg;
+  i-shuffle; i-xchg; i-prim; i-opend; i-case₁; i-case₂; i-ecase₁; i-ecase₂; i-call; i-ret; i-reti; i-loop; i-icall;
+  i-oncify; i-icallω; i-iobs; i-ccopy; i-ncopy; i-lcopy; i-cfree; i-nfree; i-open1; i-nopen; i-reclose; i-recloseν;
+  i-fopen; i-fopenν;
+  sh-unpair; sh-pair; sh-swap; sh-unit; sh-untag; sh-untag₁; sh-tag₁; sh-elend; sh-eunlend; sh-elift; sh-efst; sh-esnd;
+  sh-epair; sh-eout; sh-eoutq; sh-eapp; sh-epop; sh-eword; sh-openω; sh-copen; sh-copenν)
+open import Once.LinCore.Events fmt ans bw using (Run; Move; Leaf; OpPath; p-ret; p-call; p-halt; gives; er;
+  mv-id; mv-ρ; mv-ρ⁻; mv-λ; mv-λ⁻; mv-α; mv-α⁻; mv-swap; mv-inl; mv-inr; mv-dist₁; mv-dist₂; mv-clo; mv-const;
+  lf-dup; lf-drop; lf-In; lf-Outμ; lf-copy; lf-lam; lf-lamω; lf-lamωᶜ; lf-unf; halted)
+open import Once.LinCore.PrimDet fmt ans bw using (PrimG; pg-ρ; pg-ρ⁻; pg-λ; pg-λ⁻; pg-α; pg-α⁻; pg-swap; pg-inl; pg-inr;
+  pg-dist; pg-In; pg-Outμ; pg-drop; pg-clo; pg-const; pg-op; pg-lam; pg-lamω; pg-lamωᶜ; pg-unf;
+  Shallow; s-move; s-leaf; s-op; shallow)
+
+------------------------------------------------------------------------
+-- 1. Configurations, casts
+------------------------------------------------------------------------
+
+-- a configuration of the image machine, its shapes packed
+Conf : Sh → Set
+Conf T = Σ Sh λ sh → Σ Sh λ U → Codeᴵ sh U × Ret U T × Cfg sh × ℕ
+
+conf : ∀ {T sh U} → Codeᴵ sh U → Ret U T → Cfg sh → ℕ → Conf T
+conf c r m n = _ , _ , c , r , m , n
+
+-- a value read at a type the step's code names (the rules' unification, as a check)
+private
+  castB : ∀ {A B} (b : Bool) → (b ≡ true → A ≡ B) → MV A → Maybe (MV B)
+  castB true  f x = just (subst MV (f refl) x)
+  castB false f x = nothing
+
+cast : ∀ A B → MV A → Maybe (MV B)
+cast A B = castB (eqT A B) (eqT-ok A B)
+
+private
+  subst-self : ∀ {A} (p : A ≡ A) (x : MV A) → subst MV p x ≡ x
+  subst-self refl x = refl
+
+  castB-refl : ∀ {A} (b : Bool) (e : b ≡ true) (f : b ≡ true → A ≡ A) (x : MV A) → castB b f x ≡ just x
+  castB-refl true refl f x = cong just (subst-self (f refl) x)
+
+cast-refl : ∀ A (x : MV A) → cast A A x ≡ just x
+cast-refl A x = castB-refl (eqT A A) (eqT-refl A) (eqT-ok A A) x
+
+------------------------------------------------------------------------
+-- 2. The step as a function
+------------------------------------------------------------------------
+
+-- ★ an image prim's value and counter (a SigOp's is its contract's: `opStep`)
+primF : ∀ {Γ} (ds : Defs Γ) {A B} → LTm Γ A B → MV A → ℕ → Maybe (MV B × ℕ)
+primF ds lid v n                          = just (v , n)
+primF ds ρl (mpair a u) n                 = just (a , n)
+primF ds ρl⁻ a n                          = just (mpair a mone , n)
+primF ds lul (mpair u a) n                = just (a , n)
+primF ds lul⁻ a n                         = just (mpair mone a , n)
+primF ds lassoc (mpair (mpair a b) c) n   = just (mpair a (mpair b c) , n)
+primF ds lassoc⁻ (mpair a (mpair b c)) n  = just (mpair (mpair a b) c , n)
+primF ds lswap (mpair a b) n              = just (mpair b a , n)
+primF ds linl a n                         = just (minl a , n)
+primF ds linr b n                         = just (minr b , n)
+primF ds ldist (mpair x (minl a)) n       = just (minl (mpair x a) , n)
+primF ds ldist (mpair x (minr b)) n       = just (minr (mpair x b) , n)
+primF ds (lclo F p) x n                   = just (tag F x , n)
+primF ds (lconst v) u n                   = just (mbase (lit v) , n)
+primF ds dup v n                          = just (mpair v (proj₁ (copy v n)) , proj₁ (proj₂ (copy v n)))
+primF ds drop v n                         = just (mone , n)
+primF ds (lIn {F = F}) v n                = just (mmu (szμ F , n) v , suc n)
+primF ds lOutμ (mmu i v) n                = just (v , n)
+primF ds bcopy u n                        = just (mone , n)
+primF ds (llam {X = X} b γ) x n           = just (mfn (szc X , n) (c1 ds b γ) x , suc n)
+primF ds (llamω {X = X} b γ) x n          = just (mfn (szc X , n) (cω ds b γ) x , suc n)
+primF ds (llamωᶜ {X = X} b₀ γ) x n        = just (mfn (szc X , n) (cωᶜ ds b₀ γ) x , suc n)
+primF ds (lunf {F = F} {S}) p n           = just (mnu (szν F S , n) p , suc n)
+{-# CATCHALL #-}
+primF ds g v n                            = nothing
+
+-- a SigOp's step: its contract's tree a value, or a halt
+opStep : ∀ {X Z Es B S U} → (X → MV B) → T X → Codeᴵ (Es ∣ B ∷ S) U → Ret U Z → Slots Es → Stk S → ℕ → Maybe (Conf Z)
+opStep f (ret y)      k r es os n = just (conf k r (es ∥ f y ∷ˢ os) n)
+opStep f (halt o a)   k r es os n = just (conf halted r (es ∥ os) n)
+opStep f (call o a c) k r es os n = nothing
+
+primOut : ∀ {Z Es B S U} → Codeᴵ (Es ∣ B ∷ S) U → Ret U Z → Slots Es → Stk S → MV B × ℕ → Conf Z
+primOut k r es os (w , n′) = conf k r (es ∥ w ∷ˢ os) n′
+
+primStep : ∀ {Γ} (ds : Defs Γ) {Z Es A B S U} → LTm Γ A B → Codeᴵ (Es ∣ B ∷ S) U → Ret U Z → Slots Es → MV A → Stk S → ℕ
+         → Maybe (Conf Z)
+primStep ds (lop s) k r es x os n = opStep (mvF (scod s)) (opF s (toF (sdom s) (er x))) k r es os n
+{-# CATCHALL #-}
+primStep ds g k r es v os n = Data.Maybe.map (primOut k r es os) (primF ds g v n)
+
+-- parts of a value whose type has one constructor
+fstOf : ∀ {A B} → MV (A ⊗t B) → MV A
+fstOf (mpair a b) = a
+
+sndOf : ∀ {A B} → MV (A ⊗t B) → MV B
+sndOf (mpair a b) = b
+
+outOf : ∀ {F} → MV (μt F) → MV (LF∙ F (μt F))
+outOf (mmu i v) = v
+
+ctOf : ∀ {l X} → MV (Ct l X) → MV X
+ctOf (mct x) = x
+
+baseOf : ∀ {b} → MV (Bt b) → ⟦ b ⟧b
+baseOf (mbase x) = x
+
+-- a cell's contents, read at the type the code names
+openF : ∀ {C} X → MV C → Maybe (MV X)
+openF X (mfn {X = X′} i lam x)  = cast X′ X x
+openF X (mnu {F = F} {S} i p)   = cast (Coalg F S ⊗t S) X p
+{-# CATCHALL #-}
+openF X c                       = nothing
+
+-- a fresh cell like `c` around `x′` (its code words `c`'s)
+recloseF : ∀ {C X} → MV C → MV X → ℕ → Maybe (MV C)
+recloseF {X = X} (mfn {X = X′} i lam x) x′ n = Data.Maybe.map (mfn (szc X′ , n) lam) (cast X X′ x′)
+recloseF {X = X} (mnu {F = F} {S} i p) x′ n  = Data.Maybe.map (mnu (szν F S , n)) (cast X (Coalg F S ⊗t S) x′)
+{-# CATCHALL #-}
+recloseF c x′ n                              = nothing
+
+-- a call through a viewed many-use closure, a copy of a viewed cell
+icallωF : ∀ {Z Es g A B S U} → MV (Fn many g A B) → Codeᴵ (Fn many g A B ∷ Es ∣ B ∷ S) U → Ret U Z
+        → Slots (Fn many g A B ∷ Es) → MV A → Stk S → ℕ → Maybe (Conf Z)
+icallωF (mfn i lam x) k r es a os n = just (conf (blockᴵ (trω lam)) (frm {t = just _} k es os r) (vw (see es) []ᵉ ∥ a ∷ˢ []ˢ) n)
+
+ccopyF : ∀ {Z C Es S U} → MV C → Codeᴵ (C ∷ Es ∣ C ∷ S) U → Ret U Z → Slots (C ∷ Es) → Stk S → ℕ → Maybe (Conf Z)
+ccopyF (mfn {X = X} i lam x) k r es os n =
+  just (conf (blockᴵ (ktrc X _)) (frm {t = just _} k es os r) (vw (see es) []ᵉ ∥ mone ∷ˢ []ˢ) n)
+ccopyF (mnu {F = F} {S} i p) k r es os n =
+  just (conf (blockᴵ (ktrc (Coalg F S ⊗t S) _)) (frm {t = just _} k es os r) (vw (see es) []ᵉ ∥ mone ∷ˢ []ˢ) n)
+{-# CATCHALL #-}
+ccopyF c k r es os n = nothing
+
+cfreeF : ∀ {Z C Es S U} → MV C → Codeᴵ (Es ∣ One ∷ S) U → Ret U Z → Slots Es → Stk S → ℕ → Maybe (Conf Z)
+cfreeF c@(mfn {X = X} i lam x) k r es os n = just (conf (blockᴵ (ktrf X _)) (frm {t = nothing} k es os r) ([]ᵉ ∥ c ∷ˢ []ˢ) n)
+cfreeF c@(mnu {F = F} {S} i p) k r es os n =
+  just (conf (blockᴵ (ktrf (Coalg F S ⊗t S) _)) (frm {t = nothing} k es os r) ([]ᵉ ∥ c ∷ˢ []ˢ) n)
+{-# CATCHALL #-}
+cfreeF c k r es os n = nothing
+
+-- ★ one instruction's step
+insF : ∀ {Z sh sh′ U} → Insᴵ sh sh′ → Codeᴵ sh′ U → Ret U Z → Cfg sh → ℕ → Maybe (Conf Z)
+insF unpair k r (es ∥ (mpair a b ∷ˢ os)) n = just (conf k r (es ∥ a ∷ˢ b ∷ˢ os) n)
+insF pair k r (es ∥ (a ∷ˢ b ∷ˢ os)) n      = just (conf k r (es ∥ mpair a b ∷ˢ os) n)
+insF swap k r (es ∥ (a ∷ˢ b ∷ˢ os)) n      = just (conf k r (es ∥ b ∷ˢ a ∷ˢ os) n)
+insF unit k r (es ∥ os) n                  = just (conf k r (es ∥ mone ∷ˢ os) n)
+insF (prim ds g) k r (es ∥ (v ∷ˢ os)) n    = primStep ds g k r es v os n
+insF untag k r (es ∥ (mpair (mct x) a ∷ˢ os)) n = just (conf k r (es ∥ mpair x a ∷ˢ os) n)
+insF untag₁ k r (es ∥ (mct x ∷ˢ os)) n     = just (conf k r (es ∥ x ∷ˢ os) n)
+insF tag₁ k r (es ∥ (x ∷ˢ os)) n           = just (conf k r (es ∥ mct x ∷ˢ os) n)
+insF elend k r (es ∥ (mpair x a ∷ˢ os)) n  = just (conf k r (ln (see es) x es ∥ a ∷ˢ os) n)
+insF eunlend k r (ln e x es ∥ (w ∷ˢ os)) n = just (conf k r (es ∥ mpair x w ∷ˢ os) n)
+insF eunlend k r (vw _ _ ∥ os) n           = nothing
+insF elift k r (es ∥ os) n                 = just (conf k r (vw mone es ∥ os) n)
+insF efst k r (es ∥ os) n                  = just (conf k r (vw (fstOf (see es)) es ∥ os) n)
+insF esnd k r (es ∥ os) n                  = just (conf k r (vw (sndOf (see es)) es ∥ os) n)
+insF eout k r (es ∥ os) n                  = just (conf k r (vw (outOf (see es)) es ∥ os) n)
+insF eoutq k r (es ∥ os) n                 = just (conf k r (vw (outOf (see es)) es ∥ os) n)
+insF eapp k r (es ∥ os) n                  = just (conf k r (vw (ctOf (see es)) es ∥ os) n)
+insF epop k r (vw e es ∥ os) n             = just (conf k r (es ∥ os) n)
+insF epop k r (ln e x es ∥ os) n           = nothing
+insF eword k r (es ∥ (u ∷ˢ os)) n          = just (conf k r (es ∥ mbase (baseOf (see es)) ∷ˢ os) n)
+insF (epair p q) k r (es ∥ os) n           = just (conf k r (vw (mpair (see es) (sndOf (seeAt q (tailˢ es)))) es ∥ os) n)
+insF (call {σ = σ} κ) k r (es ∥ (a ∷ˢ os)) n =
+  just (conf (blockᴵ κ) (frm k es os r) (topv (BSig.top σ) es ∥ a ∷ˢ []ˢ) n)
+insF icall k r (es ∥ (mpair (mfn i lam x) a ∷ˢ os)) n =
+  just (conf (blockᴵ (tr1 lam)) (frm {t = nothing} k es os r) ([]ᵉ ∥ mpair (mfn i lam x) a ∷ˢ []ˢ) n)
+insF icallω k r (es ∥ (a ∷ˢ os)) n         = icallωF (see es) k r es a os n
+insF oncify k r (es ∥ (mpair (mfn i lam x) a ∷ˢ os)) n = just (conf k r (es ∥ mpair (mfn i (once-of lam) x) a ∷ˢ os) n)
+insF (xchg e) k r (es ∥ (mmu i v ∷ˢ a ∷ˢ os)) n =
+  just (conf k r (es ∥ mmu i (subst MV (sym e) a) ∷ˢ subst MV e v ∷ˢ os) n)
+insF (iobs ds {F = F}) k r (es ∥ (mnu {S = S} i p ∷ˢ os)) n =
+  just (conf (blockᴵ (ktro ε F S)) (frm {t = nothing} k es os r) ([]ᵉ ∥ mnu i p ∷ˢ []ˢ) n)
+insF ccopy k r (es ∥ (u ∷ˢ os)) n          = ccopyF (see es) k r es os n
+insF ncopy k r (es ∥ (u ∷ˢ os)) n          = ccopyF (see es) k r es os n
+insF (lcopy l) k r (es ∥ (u ∷ˢ os)) n      =
+  just (conf k r (es ∥ proj₁ (copy (see es) n) ∷ˢ os) (proj₁ (proj₂ (copy (see es) n))))
+insF cfree k r (es ∥ (c ∷ˢ os)) n          = cfreeF c k r es os n
+insF nfree k r (es ∥ (c ∷ˢ os)) n          = cfreeF c k r es os n
+insF (open1 {X = X}) k r (es ∥ (mpair (mfn {X = X′} i lam x) a ∷ˢ os)) n =
+  Data.Maybe.map (λ x′ → conf k r (es ∥ mpair x′ a ∷ˢ os) n) (cast X′ X x)
+insF (openω {X = X}) k r (es ∥ os) n       = Data.Maybe.map (λ x′ → conf k r (vw x′ es ∥ os) n) (openF X (see es))
+insF (nopen {S = S}) k r (es ∥ (c ∷ˢ os)) n = Data.Maybe.map (λ p → conf k r (es ∥ p ∷ˢ os) n) (openF _ c)
+insF (copen {X = X}) k r (es ∥ os) n       = Data.Maybe.map (λ x′ → conf k r (vw x′ es ∥ os) n) (openF X (see es))
+insF reclose k r (es ∥ (x′ ∷ˢ os)) n       =
+  Data.Maybe.map (λ c → conf k r (es ∥ c ∷ˢ os) (suc n)) (recloseF (see es) x′ n)
+insF (fopen {X = X}) k r (es ∥ (c ∷ˢ os)) n = Data.Maybe.map (λ x′ → conf k r (es ∥ x′ ∷ˢ os) n) (openF X c)
+insF (loop {cnt = cn} body) k r m n        = just (conf body (case k (loop {cnt = cn} body ⨾ k) ∷ⁱ r) m n)
+insF stuck k r m n                         = nothing
+
+-- a branch on the viewed sum
+ecaseF : ∀ {Z E₁ E₂ Es S U} → Codeᴵ (E₁ ∷ (E₁ ⊕t E₂) ∷ Es ∣ S) U → Codeᴵ (E₂ ∷ (E₁ ⊕t E₂) ∷ Es ∣ S) U → Ret U Z
+       → MV (E₁ ⊕t E₂) → Slots ((E₁ ⊕t E₂) ∷ Es) → Stk S → ℕ → Maybe (Conf Z)
+ecaseF c₁ c₂ r (minl e) es os n = just (conf c₁ r (vw e es ∥ os) n)
+ecaseF c₁ c₂ r (minr e) es os n = just (conf c₂ r (vw e es ∥ os) n)
+
+-- ★ THE IMAGE'S STEP, AS A FUNCTION
+stepF : ∀ {Z sh U} → Codeᴵ sh U → Ret U Z → Cfg sh → ℕ → Maybe (Conf Z)
+stepF end []ʳ m n                                = nothing
+stepF end (frm k es os r) (e′ ∥ (b ∷ˢ []ˢ)) n    = just (conf k r (es ∥ b ∷ˢ os) n)
+stepF end (k ∷ⁱ r) m n                           = just (conf k r m n)
+stepF (ins ⨾ k) r m n                            = insF ins k r m n
+stepF (case c₁ c₂) r (es ∥ (minl a ∷ˢ os)) n     = just (conf c₁ r (es ∥ a ∷ˢ os) n)
+stepF (case c₁ c₂) r (es ∥ (minr b ∷ˢ os)) n     = just (conf c₂ r (es ∥ b ∷ˢ os) n)
+stepF (ecase c₁ c₂) r (es ∥ os) n                = ecaseF c₁ c₂ r (see es) es os n
+stepF halted r m n                               = nothing
+
+------------------------------------------------------------------------
+-- 3. Every step is the function's
+------------------------------------------------------------------------
+
+-- the code's prim, if it starts with one, is an image prim
+PrimOK : ∀ {sh U} → Codeᴵ sh U → Set
+PrimOK (prim ds g ⨾ k) = PrimG g
+{-# CATCHALL #-}
+PrimOK _ = ⊤
+
+-- a contract's tree that calls nothing (a pure SigOp's)
+NotCall : ∀ {X} → T X → Set
+NotCall (call o a c) = ⊥
+{-# CATCHALL #-}
+NotCall t = ⊤
+
+private
+  res-nc : ∀ {X Y : Set} (f : X → Y) (r : Res X) → NotCall (fmapT f (Once.IR.Semantics.Trace.resT r))
+  res-nc f (returns x) = tt
+  res-nc f stopped     = tt
+
+pure-nc : ∀ {A B X} (si : SigOpInfo A B) (z : SigOpSem A B) (f : _ → X) a
+        → pureShape (effect-of z) ≡ true → NotCall (fmapT f (sigOpSemT fmt ans si z a))
+pure-nc si (blockV e refl refl) f a pu = tt
+pure-nc si (primV p) f a pu = tt
+pure-nc {A} {B} si ffiV f a pu =
+  res-nc f (Once.Res.mapRes (Once.IR.Semantics.Boundary.atTarget fmt B) (ans (SigOpInfo.name si) A B a))
+pure-nc si (emitsV e) f a ()
+pure-nc si (haltsV e) f a ()
+pure-nc si callsV f a ()
+
+private
+  opStep-F : ∀ {X Z Es B S U} {f : X → MV B} {tr t y} {k : Codeᴵ (Es ∣ B ∷ S) U} {r : Ret U Z} {es os n}
+           → NotCall tr → OpPath tr t (inj₁ y) → opStep f tr k r es os n ≡ just (conf k r (es ∥ f y ∷ˢ os) n)
+  opStep-F nc p-ret      = refl
+  opStep-F () (p-call _)
+
+  opStep-H : ∀ {X Z Es B S U} {f : X → MV B} {tr t} {k : Codeᴵ (Es ∣ B ∷ S) U} {r : Ret U Z} {es os n}
+           → NotCall tr → OpPath tr t (inj₂ halted) → opStep f tr k r es os n ≡ just (conf halted r (es ∥ os) n)
+  opStep-H nc p-halt     = refl
+  opStep-H () (p-call _)
+
+  move-F : ∀ {Γ} {ds : Defs Γ} {A B} {f : LTm Γ A B} {v w n} → Move f v w → primF ds f v n ≡ just (w , n)
+  move-F mv-id    = refl
+  move-F mv-ρ     = refl
+  move-F mv-ρ⁻    = refl
+  move-F mv-λ     = refl
+  move-F mv-λ⁻    = refl
+  move-F mv-α     = refl
+  move-F mv-α⁻    = refl
+  move-F mv-swap  = refl
+  move-F mv-inl   = refl
+  move-F mv-inr   = refl
+  move-F mv-dist₁ = refl
+  move-F mv-dist₂ = refl
+  move-F mv-clo   = refl
+  move-F mv-const = refl
+
+  leaf-F : ∀ {Γ} {ds : Defs Γ} {A B} {f : LTm Γ A B} {v n w n′ t} → Leaf ds f mone v n w n′ t → primF ds f v n ≡ just (w , n′)
+  leaf-F lf-dup   = refl
+  leaf-F lf-drop  = refl
+  leaf-F lf-In    = refl
+  leaf-F lf-Outμ  = refl
+  leaf-F lf-copy  = refl
+  leaf-F lf-lam   = refl
+  leaf-F lf-lamω  = refl
+  leaf-F lf-lamωᶜ = refl
+  leaf-F lf-unf   = refl
+
+  NotLop : ∀ {Γ A B} → LTm Γ A B → Set
+  NotLop (lop s) = ⊥
+  {-# CATCHALL #-}
+  NotLop g = ⊤
+
+  shF : ∀ {Γ} {ds : Defs Γ} {A B} {g : LTm Γ A B} {v n w n′} → NotLop g → Shallow ds g mone v n w n′
+      → primF ds g v n ≡ just (w , n′)
+  shF nl (s-move m) = move-F m
+  shF nl (s-leaf l) = leaf-F l
+  shF () (s-op o)
+
+-- ★ an image prim's step
+prim-step-F : ∀ {Γ} {ds : Defs Γ} {Z Es A B S U} {g : LTm Γ A B} {k : Codeᴵ (Es ∣ B ∷ S) U} {r : Ret U Z} {es v os n w n′ t}
+            → PrimG g → Run ds g mone v n (gives w n′) t → primStep ds g k r es v os n ≡ just (primOut k r es os (w , n′))
+prim-step-F {ds = ds} {g = lop s} {k = k} {r = r} {es = es} {v = v} {os = os} {n = n} p@(pg-op pu) rn = at (shallow p rn)
+  where
+    at : ∀ {w n′} → Shallow ds (lop s) mone v n w n′ → primStep ds (lop s) k r es v os n ≡ just (primOut k r es os (w , n′))
+    at (s-move ())
+    at (s-leaf ())
+    at (s-op o) = opStep-F (pure-nc (Sig.info s) (SigOpInfo.sem (Sig.info s)) _ _ pu) o
+prim-step-F p@pg-ρ     r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
+prim-step-F p@pg-ρ⁻    r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
+prim-step-F p@pg-λ     r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
+prim-step-F p@pg-λ⁻    r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
+prim-step-F p@pg-α     r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
+prim-step-F p@pg-α⁻    r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
+prim-step-F p@pg-swap  r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
+prim-step-F p@pg-inl   r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
+prim-step-F p@pg-inr   r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
+prim-step-F p@pg-dist  r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
+prim-step-F p@pg-In    r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
+prim-step-F p@pg-Outμ  r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
+prim-step-F p@pg-drop  r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
+prim-step-F p@pg-clo   r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
+prim-step-F p@pg-const r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
+prim-step-F p@pg-lam   r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
+prim-step-F p@pg-lamω  r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
+prim-step-F p@pg-lamωᶜ r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
+prim-step-F p@pg-unf   r = cong (Data.Maybe.map (primOut _ _ _ _)) (shF tt (shallow p r))
+
+-- ★ a shuffle's step
+shuffle-F : ∀ {Z sh sh′ U} {ins : Insᴵ sh sh′} {k : Codeᴵ sh′ U} {r : Ret U Z} {m m′ n t}
+          → Shuffle ins m m′ t → insF ins k r m n ≡ just (conf k r m′ n)
+shuffle-F sh-unpair  = refl
+shuffle-F sh-pair    = refl
+shuffle-F sh-swap    = refl
+shuffle-F sh-unit    = refl
+shuffle-F sh-untag   = refl
+shuffle-F sh-untag₁  = refl
+shuffle-F sh-tag₁    = refl
+shuffle-F sh-elend   = refl
+shuffle-F sh-eunlend = refl
+shuffle-F sh-elift   = refl
+shuffle-F {k = k} {r} {n = n} (sh-efst {es = es} {os} p) = cong (λ z → just (conf k r (vw (fstOf z) es ∥ os) n)) p
+shuffle-F {k = k} {r} {n = n} (sh-esnd {es = es} {os} p) = cong (λ z → just (conf k r (vw (sndOf z) es ∥ os) n)) p
+shuffle-F {k = k} {r} {n = n} (sh-epair {es = es} {os} p) =
+  cong (λ z → just (conf k r (vw (mpair (see es) (sndOf z)) es ∥ os) n)) p
+shuffle-F {k = k} {r} {n = n} (sh-eout {es = es} {os} p)  = cong (λ z → just (conf k r (vw (outOf z) es ∥ os) n)) p
+shuffle-F {k = k} {r} {n = n} (sh-eoutq {es = es} {os} p) = cong (λ z → just (conf k r (vw (outOf z) es ∥ os) n)) p
+shuffle-F {k = k} {r} {n = n} (sh-eapp {es = es} {os} p)  = cong (λ z → just (conf k r (vw (ctOf z) es ∥ os) n)) p
+shuffle-F sh-epop    = refl
+shuffle-F {k = k} {r} {n = n} (sh-eword {es = es} {os} p) = cong (λ z → just (conf k r (es ∥ mbase (baseOf z) ∷ˢ os) n)) p
+shuffle-F {k = k} {r} {n = n} (sh-openω {X = X} {x = x} {es = es} {os} p) =
+  trans (cong (λ z → Data.Maybe.map (λ x′ → conf k r (vw x′ es ∥ os) n) (openF X z)) p)
+        (cong (Data.Maybe.map (λ x′ → conf k r (vw x′ es ∥ os) n)) (cast-refl X x))
+shuffle-F {k = k} {r} {n = n} (sh-copen {X = X} {x = x} {es = es} {os} p) =
+  trans (cong (λ z → Data.Maybe.map (λ x′ → conf k r (vw x′ es ∥ os) n) (openF X z)) p)
+        (cong (Data.Maybe.map (λ x′ → conf k r (vw x′ es ∥ os) n)) (cast-refl X x))
+shuffle-F {k = k} {r} {n = n} (sh-copenν {F = F} {S} {p = q} {es = es} {os} p) =
+  trans (cong (λ z → Data.Maybe.map (λ x′ → conf k r (vw x′ es ∥ os) n) (openF (Coalg F S ⊗t S) z)) p)
+        (cong (Data.Maybe.map (λ x′ → conf k r (vw x′ es ∥ os) n)) (cast-refl (Coalg F S ⊗t S) q))
+
+private
+  ecase₁-F : ∀ {Z E₁ E₂ Es S U} {c₁ : Codeᴵ (E₁ ∷ (E₁ ⊕t E₂) ∷ Es ∣ S) U} {c₂ : Codeᴵ (E₂ ∷ (E₁ ⊕t E₂) ∷ Es ∣ S) U}
+             {r : Ret U Z} {e es os n}
+           → see es ≡ minl e → stepF (ecase c₁ c₂) r (es ∥ os) n ≡ just (conf c₁ r (vw e es ∥ os) n)
+  ecase₁-F {c₁ = c₁} {c₂} {r} {es = es} {os} {n} eq = cong (λ z → ecaseF c₁ c₂ r z es os n) eq
+
+  ecase₂-F : ∀ {Z E₁ E₂ Es S U} {c₁ : Codeᴵ (E₁ ∷ (E₁ ⊕t E₂) ∷ Es ∣ S) U} {c₂ : Codeᴵ (E₂ ∷ (E₁ ⊕t E₂) ∷ Es ∣ S) U}
+             {r : Ret U Z} {e es os n}
+           → see es ≡ minr e → stepF (ecase c₁ c₂) r (es ∥ os) n ≡ just (conf c₂ r (vw e es ∥ os) n)
+  ecase₂-F {c₁ = c₁} {c₂} {r} {es = es} {os} {n} eq = cong (λ z → ecaseF c₁ c₂ r z es os n) eq
+
+  icallω-F : ∀ {Z Es g X A B S U} {k : Codeᴵ (Fn many g A B ∷ Es ∣ B ∷ S) U} {r : Ret U Z} {lam : Lam many g X A B} {i x}
+               {es : Slots (Fn many g A B ∷ Es)} {a} {os : Stk S} {n}
+           → see es ≡ mfn i lam x
+           → stepF (icallω ⨾ k) r (es ∥ a ∷ˢ os) n
+             ≡ just (conf (blockᴵ (trω lam)) (frm {t = just _} k es os r) (vw (see es) []ᵉ ∥ a ∷ˢ []ˢ) n)
+  icallω-F {k = k} {r} {es = es} {a} {os} {n} eq = cong (λ z → icallωF z k r es a os n) eq
+
+  ccopy-F : ∀ {Z Es kd g X A B S U} {k : Codeᴵ (Fn kd g A B ∷ Es ∣ Fn kd g A B ∷ S) U} {r : Ret U Z} {lam : Lam kd g X A B}
+              {i x} {es : Slots (Fn kd g A B ∷ Es)} {os : Stk S} {n}
+          → see es ≡ mfn i lam x
+          → stepF (ccopy ⨾ k) r (es ∥ mone ∷ˢ os) n
+            ≡ just (conf (blockᴵ (ktrc X (Fn kd g A B))) (frm {t = just _} k es os r) (vw (see es) []ᵉ ∥ mone ∷ˢ []ˢ) n)
+  ccopy-F {k = k} {r} {es = es} {os} {n} eq = cong (λ z → ccopyF z k r es os n) eq
+
+  ncopy-F : ∀ {Z Es F S S′ U} {k : Codeᴵ (Nu F ∷ Es ∣ Nu F ∷ S′) U} {r : Ret U Z} {i} {p : MV (Coalg F S ⊗t S)}
+              {es : Slots (Nu F ∷ Es)} {os : Stk S′} {n}
+          → see es ≡ mnu i p
+          → stepF (ncopy ⨾ k) r (es ∥ mone ∷ˢ os) n
+            ≡ just (conf (blockᴵ (ktrc (Coalg F S ⊗t S) (Nu F))) (frm {t = just _} k es os r) (vw (see es) []ᵉ ∥ mone ∷ˢ []ˢ) n)
+  ncopy-F {k = k} {r} {es = es} {os} {n} eq = cong (λ z → ccopyF z k r es os n) eq
+
+  open1-F : ∀ {Z Es g X A B S U} {k : Codeᴵ (Es ∣ (X ⊗t A) ∷ S) U} {r : Ret U Z} {es i} {lam : Lam once g X A B} {x a os n}
+          → stepF (open1 ⨾ k) r (es ∥ mpair (mfn i lam x) a ∷ˢ os) n ≡ just (conf k r (es ∥ mpair x a ∷ˢ os) n)
+  open1-F {X = X} {k = k} {r} {es} {x = x} {a} {os} {n} =
+    cong (Data.Maybe.map (λ x′ → conf k r (es ∥ mpair x′ a ∷ˢ os) n)) (cast-refl X x)
+
+  nopen-F : ∀ {Z Es F S S′ U} {k : Codeᴵ (Es ∣ (Coalg F S ⊗t S) ∷ S′) U} {r : Ret U Z} {es i} {p : MV (Coalg F S ⊗t S)} {os n}
+          → stepF (nopen ⨾ k) r (es ∥ mnu i p ∷ˢ os) n ≡ just (conf k r (es ∥ p ∷ˢ os) n)
+  nopen-F {F = F} {S} {k = k} {r} {es} {p = p} {os} {n} =
+    cong (Data.Maybe.map (λ p′ → conf k r (es ∥ p′ ∷ˢ os) n)) (cast-refl (Coalg F S ⊗t S) p)
+
+  fopen-F : ∀ {Z Es kd g X A B S U} {k : Codeᴵ (Es ∣ X ∷ S) U} {r : Ret U Z} {es i} {lam : Lam kd g X A B} {x : MV X} {os n}
+          → stepF (fopen ⨾ k) r (es ∥ mfn i lam x ∷ˢ os) n ≡ just (conf k r (es ∥ x ∷ˢ os) n)
+  fopen-F {X = X} {k = k} {r} {es} {x = x} {os} {n} =
+    cong (Data.Maybe.map (λ x′ → conf k r (es ∥ x′ ∷ˢ os) n)) (cast-refl X x)
+
+  fopenν-F : ∀ {Z Es F S S′ U} {k : Codeᴵ (Es ∣ (Coalg F S ⊗t S) ∷ S′) U} {r : Ret U Z} {es i} {p : MV (Coalg F S ⊗t S)} {os n}
+           → stepF (fopen ⨾ k) r (es ∥ mnu i p ∷ˢ os) n ≡ just (conf k r (es ∥ p ∷ˢ os) n)
+  fopenν-F {F = F} {S} {k = k} {r} {es} {p = p} {os} {n} =
+    cong (Data.Maybe.map (λ p′ → conf k r (es ∥ p′ ∷ˢ os) n)) (cast-refl (Coalg F S ⊗t S) p)
+
+  reclose-F : ∀ {Z Es kd g X A B S U} {k : Codeᴵ (Fn kd g A B ∷ Es ∣ Fn kd g A B ∷ S) U} {r : Ret U Z}
+                {lam : Lam kd g X A B} {i x} {es : Slots (Fn kd g A B ∷ Es)} {x′ : MV X} {os n}
+            → see es ≡ mfn i lam x
+            → stepF (reclose ⨾ k) r (es ∥ x′ ∷ˢ os) n ≡ just (conf k r (es ∥ mfn (szc X , n) lam x′ ∷ˢ os) (suc n))
+  reclose-F {X = X} {k = k} {r} {lam} {es = es} {x′} {os} {n} eq =
+    trans (cong (λ z → Data.Maybe.map (λ c → conf k r (es ∥ c ∷ˢ os) (suc n)) (recloseF z x′ n)) eq)
+          (cong (λ z → Data.Maybe.map (λ c → conf k r (es ∥ c ∷ˢ os) (suc n)) (Data.Maybe.map (mfn (szc X , n) lam) z))
+                (cast-refl X x′))
+
+  recloseν-F : ∀ {Z Es F S S′ U} {k : Codeᴵ (Nu F ∷ Es ∣ Nu F ∷ S′) U} {r : Ret U Z} {i} {p : MV (Coalg F S ⊗t S)}
+                 {es : Slots (Nu F ∷ Es)} {p′ : MV (Coalg F S ⊗t S)} {os n}
+             → see es ≡ mnu i p
+             → stepF (reclose ⨾ k) r (es ∥ p′ ∷ˢ os) n ≡ just (conf k r (es ∥ mnu (szν F S , n) p′ ∷ˢ os) (suc n))
+  recloseν-F {F = F} {S} {k = k} {r} {es = es} {p′} {os} {n} eq =
+    trans (cong (λ z → Data.Maybe.map (λ c → conf k r (es ∥ c ∷ˢ os) (suc n)) (recloseF z p′ n)) eq)
+          (cong (λ z → Data.Maybe.map (λ c → conf k r (es ∥ c ∷ˢ os) (suc n)) (Data.Maybe.map (mnu (szν F S , n)) z))
+                (cast-refl (Coalg F S ⊗t S) p′))
+
+  opend-F : ∀ {Γ} {ds : Defs Γ} {Z Es} {s : Sig} {S U} {k : Codeᴵ (Es ∣ ⌜ scod s ⌝ ∷ S) U} {r : Ret U Z} {es}
+              {x : MV ⌜ sdom s ⌝} {os n t}
+          → PrimG {Γ = Γ} (lop s {E = One}) → OpPath (opF s (toF (sdom s) (er x))) t (inj₂ halted)
+          → stepF (prim ds (lop s) ⨾ k) r (es ∥ x ∷ˢ os) n ≡ just (conf halted r (es ∥ os) n)
+  opend-F {s = s} (pg-op pu) q = opStep-H (pure-nc (Sig.info s) (SigOpInfo.sem (Sig.info s)) _ _ pu) q
+
+-- ★ EVERY IMAGE STEP IS THE FUNCTION'S (where its prim is an image prim)
+step-F : ∀ {Z sh U sh′ U′} {c : Codeᴵ sh U} {r : Ret U Z} {m n t} {c′ : Codeᴵ sh′ U′} {r′ m′ n′}
+       → PrimOK c → StepI c r m n t c′ r′ m′ n′ → stepF c r m n ≡ just (conf c′ r′ m′ n′)
+step-F p (i-shuffle s)   = shuffle-F s
+step-F p (i-xchg xg)     = refl
+step-F p (i-prim rn)     = prim-step-F p rn
+step-F p (i-opend {ds = ds} {x = x} q) = opend-F {ds = ds} {x = x} p q
+step-F p i-case₁         = refl
+step-F p i-case₂         = refl
+step-F p (i-ecase₁ eq)   = ecase₁-F eq
+step-F p (i-ecase₂ eq)   = ecase₂-F eq
+step-F p i-call          = refl
+step-F p i-ret           = refl
+step-F p i-reti          = refl
+step-F p i-loop          = refl
+step-F p i-icall         = refl
+step-F p i-oncify        = refl
+step-F p (i-icallω eq)   = icallω-F eq
+step-F p i-iobs          = refl
+step-F p (i-ccopy eq)    = ccopy-F eq
+step-F p (i-ncopy eq)    = ncopy-F eq
+step-F p (i-lcopy pk)    = refl
+step-F p i-cfree         = refl
+step-F p i-nfree         = refl
+step-F p (i-open1 {k = k} {r = r} {es = es} {i = i} {lam = lam} {x = x} {a = a} {os = os} {n = n}) =
+  open1-F {k = k} {r = r} {es = es} {i = i} {lam = lam} {x = x} {a = a} {os = os} {n = n}
+step-F p (i-nopen {k = k} {r = r} {es = es} {i = i} {p = q} {os = os} {n = n}) =
+  nopen-F {k = k} {r = r} {es = es} {i = i} {p = q} {os = os} {n = n}
+step-F p (i-reclose {k = k} {r = r} {lam = lam} {es = es} {x′ = x′} {os = os} {n = n} eq) =
+  reclose-F {k = k} {r = r} {lam = lam} {es = es} {x′ = x′} {os = os} {n = n} eq
+step-F p (i-recloseν {k = k} {r = r} {es = es} {p′ = p′} {os = os} {n = n} eq) =
+  recloseν-F {k = k} {r = r} {es = es} {p′ = p′} {os = os} {n = n} eq
+step-F p (i-fopen {k = k} {r = r} {es = es} {i = i} {lam = lam} {x = x} {os = os} {n = n}) =
+  fopen-F {k = k} {r = r} {es = es} {i = i} {lam = lam} {x = x} {os = os} {n = n}
+step-F p (i-fopenν {k = k} {r = r} {es = es} {i = i} {p = q} {os = os} {n = n}) =
+  fopenν-F {k = k} {r = r} {es = es} {i = i} {p = q} {os = os} {n = n}
+
+-- ★ THE IMAGE STEP IS DETERMINED
+step-det : ∀ {Z sh U sh₁ U₁ sh₂ U₂} {c : Codeᴵ sh U} {r : Ret U Z} {m n t₁ t₂}
+             {c₁ : Codeᴵ sh₁ U₁} {r₁ m₁ n₁} {c₂ : Codeᴵ sh₂ U₂} {r₂ m₂ n₂}
+         → PrimOK c → StepI c r m n t₁ c₁ r₁ m₁ n₁ → StepI c r m n t₂ c₂ r₂ m₂ n₂ → conf c₁ r₁ m₁ n₁ ≡ conf c₂ r₂ m₂ n₂
+step-det p s₁ s₂ = just-inj (trans (sym (step-F p s₁)) (step-F p s₂))
+  where
+    just-inj : ∀ {X : Set} {a b : X} → just a ≡ just b → a ≡ b
+    just-inj refl = refl
