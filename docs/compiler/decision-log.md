@@ -28575,3 +28575,16 @@ O3 needs the other direction:
   With `VSumArith` (D666), the loop's answer is the image's right fold, modulo `2 ^ bits`.
 - Considered and not taken: making the recogniser proof-carrying (`Maybe (IsAdd e)`). That changes
   extracted code and needs an asm diff, for nothing the inversion lacks.
+
+**D668 (2026-12-07, unattended under keep-going): the arm's answer as numbers
+(`LinCore/VSumAns`).**
+- `Ans` takes the arm's parameters plus two facts: `isAdd s ≡ true` (from the recogniser's `addOf`)
+  and `lit-int` (an `int` literal's word is `SV-Lit fits-int (fromℤ c)`, a per-arch `ldConst`
+  fact).
+- `acc-lfold`: the loop's `accOf` over `Int` heads is `lit (lfold hFirst a xs)`. `nil-ans`: the nil
+  block's answer is `nilW c` (the constant added last, or nothing at 0). `answer`: the call's
+  `Answer` is `lit (nilW c (lfold … (fromℤ 0) xs))`.
+- `answer-rfold`: that number equals `rfold hFirst (fromℤ c) xs`, the image's right fold over the
+  constant, modulo `2 ^ bits` (`VSumArith.reassoc`/`reassoc0`, with `fromℤ 0 ≡ 0`).
+- Left for O2: the image block's result is the core's right fold, as `lit (rfold …)` normalised
+  (`lateSim` + determinism), and both sides are already `norm`'s images, so equality holds exactly.
