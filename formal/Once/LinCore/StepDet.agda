@@ -45,14 +45,14 @@ open import Once.LinCore.CoreOpt fmt using (internalSem; pureSig)
 open import Once.LinCore.NbEPLinCore fmt ans using (opF)
 open import Once.LinCore.TyEq fmt using (eqT; eqT-ok; eqT-refl)
 open import Once.LinCore.Values fmt bw using (MV; mone; mpair; minl; minr; mmu; mfn; mnu; mct; mbase; mvF; tag; copy;
-  szμ; szc; szν; c1; cω; cωᶜ; once-of; Lam; peek; tmp; free; alloc)
+  szμ; szc; szν; c1; cω; cωᶜ; once-of; Lam)
 open import Once.LinCore.Code fmt bw using (Sh; _∣_; Cfg; _∥_; Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; see; seeAt; tailˢ)
 open import Once.LinCore.Image fmt bw using (Codeᴵ; Insᴵ; _⨾_; end; case; ecase; halted; BSig; blockᴵ; topv;
   tr1; trω; ktro; ktrc; ktrf;
   unpair; pair; swap; unit; prim; untag; untag₁; tag₁; elend; eunlend; elift; efst; esnd; eout; eoutq; eapp; epop;
   eword; epair; call; icall; icallω; oncify; xchg; iobs; ccopy; ncopy; lcopy; cfree; nfree; open1; openω; nopen;
   copen; reclose; fopen; loop; stuck)
-open import Once.LinCore.ImageRun fmt ans bw using (Ret; []ʳ; frm; _∷ⁱ_; StepI; Shuffle; Xchg; xg;
+open import Once.LinCore.ImageRun fmt ans bw using (Ret; []ʳ; frm; _∷ⁱ_; StepI; Shuffle; Xchg; xg; shuffle-quiet;
   i-shuffle; i-xchg; i-prim; i-opend; i-case₁; i-case₂; i-ecase₁; i-ecase₂; i-call; i-ret; i-reti; i-loop; i-icall;
   i-oncify; i-icallω; i-iobs; i-ccopy; i-ncopy; i-lcopy; i-cfree; i-nfree; i-open1; i-nopen; i-reclose; i-recloseν;
   i-fopen; i-fopenν;
@@ -591,15 +591,10 @@ prim-ios () ok (r-cata-reuse _ _)
 prim-ios () ok (r-lend _)
 prim-ios () ok (r-iter _ _)
 
--- a shuffle reads at most a cell
-shuffle-ios : ∀ {sh sh′} {ins : Insᴵ sh sh′} {m m′ t₀} → Shuffle ins m m′ t₀ → ios t₀ ≡ []
-shuffle-ios {t₀ = []} _          = refl
-shuffle-ios {t₀ = peek _ ∷ []} _ = refl
-
 -- ★ under `PrimOK`, a step that does not halt shows the world nothing
 step-ios : ∀ {T sh U sh′ U′} {c : Codeᴵ sh U} {r : Ret U T} {m n t} {c′ : Codeᴵ sh′ U′} {r′ : Ret U′ T} {m′ n′}
          → PrimOK c m → StepI c r m n t c′ r′ m′ n′ → (c′ ≡ halted → ⊥) → ios t ≡ []
-step-ios ok (i-shuffle s) nh                    = shuffle-ios s
+step-ios ok (i-shuffle s) nh                    = shuffle-quiet s
 step-ios (pg , oo) (i-prim r) nh                = prim-ios pg oo r
 step-ios ok (i-opend q) nh                      = ⊥-elim (nh refl)
 step-ios ok (i-lcopy {es = es} {n = n} q) nh    = ios-copy (see es) n

@@ -28794,3 +28794,14 @@ own SigOps.**
 - Why: the ahead relation (D679) must know `PrimOK` at every intermediate image configuration (for
   `step-det`, D674, and `step-ios`, D680). Its `PrimG` half comes from `CIn`'s `PrimIn`, which a
   relation would otherwise have to carry itself.
+
+**D682 (2026-12-07, unattended under keep-going): the machine ahead of the image (`LinCore/VAhead`).**
+- `ahead-step`: take a predicted image path `st₀ ⟫ rest` that is io-free and ends at no `halted`.
+  - Any actual step from its start lands where `st₀` does: `rest` is transported.
+  - That step's trace shows nothing.
+- `PrimOK` comes from the keys invariant (D681, `primIn-G : PrimIn ⇒ PrimG`) and the predicted
+  step's io-free run (`run-opOK`), through `ok-of`. Its use is `step-det` (target) and `step-ios`
+  (events).
+- Generic in the block: any VCode block that runs whole while the image walks its predicted path
+  uses the same lemma. Not specific to the sum fold.
+- StepDet's duplicate `shuffle-ios` is replaced by ImageRun's `shuffle-quiet`.
