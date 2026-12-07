@@ -60,7 +60,7 @@ import Once.Target.X86-32.Backend
 open import Once.Adequacy.ArchCorrectness.X86-32.Entry o ι x86-32-reg-range x86-32-addr-no-wrap x86-32-lit-fits
   using (x86-32-frame-semantics; entry-frame-x86-32; entry-regs; start-flat; entry-corr; entry-wf; entry-like)
 open import Once.Adequacy.ArchCorrectness.X86-32.ConcFlatSim o
-  x86-32-frame-semantics refl refl refl
+  x86-32-frame-semantics refl refl refl (λ si → refl)
   x86-32-reg-range
   (RB.AddrNoWrap.ret-no-wrap x86-32-addr-no-wrap)
   (RB.LitFits.tag-fits x86-32-lit-fits) (RB.LitFits.lit-fits x86-32-lit-fits) (RB.float-fits o ι)

@@ -155,7 +155,7 @@ module CompiledCorrespondence = Once.Adequacy.ArchCorrectness.FlatCore.CompiledC
        x86-32-link-claim
        X.State.pc Program compile-trace X.find-label blk-off blk-len X.exec
        X.W.modulus
-  using (chain-compiled; BlockStep; BlockStepAt; BlockSteps; CompiledCorr; store-guard; module CompiledCorr)
+  using (chain-compiled; BlockStep; BlockStepAt; BlockSteps; RSigopStep; CompiledCorr; store-guard; module CompiledCorr)
 open CompiledCorrespondence
 open CompiledCorrespondence.CompiledCorr using (dataCorr; ret-eq; code-eq; pc-off)
 
@@ -3146,9 +3146,11 @@ block-step-lea-slot {hv} prog fs s r slot cc h ft slot<ns rr ok =
 -- outright (`frame-op-absurd` — `ir-to-trace` emits none of
 -- them), so nothing can ever call them.
 ------------------------------------------------------------------------
-x86-32-block-steps : BlockSteps
-x86-32-block-steps = record
+-- (D643: the register SigOp's step from its own module, `X86-32.RSigopStep`)
+x86-32-block-steps : RSigopStep → BlockSteps
+x86-32-block-steps rsig = record
   { bs-load-reg             = block-step-load-reg
+  ; bs-r-sigop              = rsig
   ; bs-c-label              = block-step-c-label
   ; bs-free-heap            = block-step-free-heap
   ; bs-free-chain           = block-step-free-chain
