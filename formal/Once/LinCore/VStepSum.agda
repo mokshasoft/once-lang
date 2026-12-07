@@ -186,6 +186,7 @@ module SS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
              → sumFold? LIST alg ≡ just (c , s , hf) → isAdd s ≡ true
              → FoldR s hf c (elems v) x
              → ∀ n′ → Σ ℕ λ N → Σ VState λ σ′ → stepsS Pv N σ ≡ σ′ × VRelated k r (es ∥ mbase x ∷ˢ os) n′ σ′
+                 × LocState.ev-log (Mem.loc (VState.vmem σ′)) ≡ LocState.ev-log (Mem.loc (VState.vmem σ))
     sum-call {ds′ = ds′} {E = E} {alg = alg} {k = k} {r = r} {es = es} {v = v} {os = os} {σ = σ} {h = h} {c} {s} {hf} {x}
              V inv inj sf sadd fR n′ =
       -- (the count bound by the pattern: the two machine copies' `stepsS` then compare stuck on it)
@@ -193,7 +194,7 @@ module SS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         (N , m′ , RUN , FD) → N , σ′ m′
                             , trans (cong (λ cd → stepsS Pv N (vstate (VState.frame σ) (VState.blocks σ) cd (VState.env σ) (VState.vmem σ) (VState.stack σ))) at-code)
                                     (trans RUN (cong (λ w → vstate (VState.frame σ) (VState.blocks σ) cK (set (VState.env σ) cc w) m′ (VState.stack σ)) ANS))
-                            , REL m′ FD
+                            , REL m′ FD , Freed.f-log FD
       where
         θ = VRelated.v-θ V
         AC = at-call V

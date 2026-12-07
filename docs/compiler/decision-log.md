@@ -29056,3 +29056,21 @@ own SigOps.**
 - What stays per arch is `rx`, the add's register run. It is `EmitRegEx.RegExOf.regEx` at the arch's emission instance. That needs:
   - the add inline (`fs-rsig`);
   - the arm's frame holding the two-word buffer.
+
+**D703 (2026-12-08, unattended under keep-going, for review): the fold call as a step of the base simulation (`LinCore/VSumStep.sum-step`); the credit bound is an open obligation.**
+- **`sum-step`.** At a related call of a recognised list fold, take any actual image step `st` (premises `InvH`, `Inj`, `CIn`, and the continuation is not `halted`). It yields a `SumStep`:
+  - the image's predicted path is `sumPath` from `sumFold-inv`'s `SumAlg`, split at its first step and transported by `ahead-step`; its rest goes from `st`'s target to `k` with `mbase x` on top, io-free;
+  - the step itself is io-free;
+  - the machine runs `sum-call`'s `N` steps and is related at the rest's end, its log unchanged.
+- **The `Inj` pieces:**
+  - `held-drop`: the end's held counts are under the call's, since the list's ids leave and an `Int` holds none;
+  - `inj-less`: injectivity survives on fewer held ids.
+- **Check-time note:** a stretch is split by `uncons` over plain indices, with `clen` (code length) ruling out the empty stretch. Matching `_⟫_` at a built configuration crashes Agda (`Unify.hs:656`), as in D415/`Xchg`.
+- **Open obligation (the credit, D679).** `BaseSim.step₀` must show `loops rest′ + k₀ ≤ vctrls N σ + k`.
+  - The true count is `loops rest′ = 0`: the fold's image uses `floop` (uncounted) and the recognised algebra has no `liter`.
+  - But `simI`'s `OutI.lp` gives only `rounds run ≤ loops steps`. Its weakenings are real: `lp-pre` drops a step's count, `wkR` weakens to 0, `leaf` uses `z≤n`.
+  - A code invariant (no counted loop in the fold's codes) can't exclude the path continuing through the caller's `k`, which may hold counted loops, because `simI`'s path structure is not exposed.
+  - Options, for review:
+    - (a) **exact accounting** — `OutI`/`PausedI` carry `loops steps ≡ J run` (or an upper bound), with `J` a `RunAlg`, and `Plain` fold runs have `J = 0`. This touches the 1272-line `ImageSim*` family and `FlatTop` (the slot path, retiring per D689).
+    - (b) `SumFoldPath` built from the block-level pieces with a stack-above invariant.
+  - Proposed: (a), once the remaining base-simulation cases are stated. Until then the call case states the bound as a premise.

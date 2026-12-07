@@ -1,0 +1,184 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+------------------------------------------------------------------------
+-- Once.LinCore.VSumStep — plan 0.159 R2b (D703): ★★ THE FOLD CALL AS A STEP
+-- OF THE BASE SIMULATION. At a related call of a recognised list fold, the
+-- image's actual step (whatever it is: `StepDet` makes it the predicted
+-- path's first) leaves the image on the rest of the predicted path
+-- (`SumFoldPath.sumPath`, transported by `VAhead.ahead-step`); the machine
+-- runs the arm whole (`VStepSum.sum-call`) and is related at the path's end,
+-- the fold's value on top, its log unchanged; the placement stays injective
+-- on what is held there (the list's ids left).
+--
+-- What `VRunAhead.BaseSim.step₀` takes from here: the rest as `AheadR`'s
+-- path, its credit `loops rest′ + k`. The credit's bound, `loops rest′ ≤
+-- vctrls N σ`, is the open obligation (D703): the image's fold uses no
+-- counted loop, but `simI` records only a lower bound on a path's loops.
+------------------------------------------------------------------------
+
+{-# OPTIONS --guardedness #-}
+
+open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; z≤n; s≤s)
+import Data.Nat
+import Data.Nat.Properties
+open import Data.Nat.Properties using (≤-trans; +-monoˡ-≤; +-monoʳ-≤; m≤n+m)
+open import Data.Integer using (ℤ)
+open import Data.Bool using (Bool; true; false)
+open import Data.List using (List; []; _∷_; _++_)
+open import Data.List.Membership.Propositional using (_∈_)
+open import Data.Maybe using (Maybe; just)
+open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Empty using (⊥; ⊥-elim)
+open import Function using (case_of_)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Once.Spec.Numerics using (TargetNum)
+open import Once.IR.Semantics.Trace using (FFIAnswers)
+open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit; int)
+open import Once.CCC.FrameSemantics using (FrameSemantics)
+open import Once.CCC.Machine.SMCore using (StoredValue; AbstractInstr; LocState; module LocState)
+
+module Once.LinCore.VSumStep
+  (fmt : TargetNum) (ans : FFIAnswers)
+  (bw : Base → ℕ)
+  where
+
+open import Once.LinCore.Core fmt using (One; Defs; LTm; Tm; LF∙; μt; Bt; Sig; lcata; owns)
+open import Once.LinCore.CoreOpt fmt using (sumFold?)
+open import Once.LinCore.Image fmt bw
+open import Once.LinCore.ImageRun fmt ans bw using (Ret; StepI)
+open import Once.LinCore.ImageSim fmt ans bw using (StepsI; done; _⟫_; loops; OutI; module OutI)
+open import Once.LinCore.ImageSimLoop fmt ans bw using (ctx)
+open import Once.LinCore.Code fmt bw using (_∣_; _∥_; Slots; Stk; _∷ˢ_; see; Cfg; Sh)
+open import Once.LinCore.Keys fmt bw
+open import Once.LinCore.Values fmt bw using (MV; mbase; Id; Trace)
+open import Once.LinCore.Events fmt ans bw using (cnt; ios; er; Heap)
+open import Once.LinCore.Held fmt ans bw using (own; held)
+open import Once.LinCore.HeldI fmt ans bw using (InvH; module InvH; OwnR)
+open import Once.LinCore.VCode fmt using (VFun; module Machine; module Step)
+open import Once.LinCore.VLower fmt bw using (module Lowering; cellW; muLay)
+open import Once.LinCore.Lower fmt bw using (nameOf; idx)
+open import Once.LinCore.Values fmt bw using (wsz)
+open import Once.LinCore.SumFoldRun fmt ans bw using (LIST; FOut; module FOut; sumFold-inv; SumInv; sum-inv; SumAlg; module SumAlg)
+open import Once.LinCore.SumFoldPath fmt ans bw using (SumPath; module SumPath; sumPath)
+open import Once.LinCore.VOff fmt ans bw using (Inj)
+open import Once.LinCore.VAhead fmt ans bw using (ahead-step)
+open import Once.CCC.Label using (e-fn)
+import Once.LinCore.VRel
+import Once.LinCore.VStepSum
+import Once.LinCore.SumFoldRun
+
+-- the placement stays injective on fewer held ids
+inj-less : ∀ {θ : Id → ℕ} {h h′ : Heap} → Inj θ h → (∀ i → h′ i ≤ h i) → Inj θ h′
+inj-less inj le i j hi hj e = inj i j (≤-trans hi (le i)) (≤-trans hj (le j)) e
+
+-- an `Int` value is its base
+eta-int : ∀ (w : MV (Bt int)) → w ≡ mbase (er w)
+eta-int (mbase x) = refl
+
+-- the held counts after the top (the list) is replaced by an `Int`: fewer
+held-drop : ∀ {Es S U′ T} (es : Slots Es) {A} (v : MV A) (x : ⟦ int ⟧b) (os : Stk S) (r : Ret U′ T) {n n″ h h″}
+          → InvH (es ∥ (v ∷ˢ os)) r n h → InvH (es ∥ (mbase {b = int} x ∷ˢ os)) r n″ h″ → ∀ i → h″ i ≤ h i
+held-drop es v x os r {h = h} {h″ = h″} inv inv″ i =
+  subst (_≤ h i) (sym (InvH.i-exact inv″ i))
+    (subst ((own es i + held os i) + OwnR r i ≤_) (sym (InvH.i-exact inv i))
+      (+-monoˡ-≤ (OwnR r i) (+-monoʳ-≤ (own es i) (m≤n+m (held os i) (cnt v i)))))
+
+-- a code's length (its instructions before the end): a stretch to a shorter code is not empty
+clen : ∀ {sh U} → Codeᴵ sh U → ℕ
+clen (i ⨾ k) = suc (clen k)
+{-# CATCHALL #-}
+clen _       = 0
+
+-- ★ a stretch's first step, over plain indices (matching a stretch at a built configuration crashes
+-- Agda's unifier, Unify.hs:656, as `ImageRun`'s `Xchg` records)
+record Uncons {T sh U sh* U*} (c : Codeᴵ sh U) (r : Ret U T) (m : Cfg sh) (n : ℕ) (t : Trace)
+              (c* : Codeᴵ sh* U*) (r* : Ret U* T) (m* : Cfg sh*) (n* : ℕ) : Set where
+  constructor uc
+  field
+    {sh₁ U₁} : Sh
+    {c₁} : Codeᴵ sh₁ U₁
+    {r₁} : Ret U₁ T
+    {m₁} : Cfg sh₁
+    {n₁} : ℕ
+    {t₀ t₂} : Trace
+    first : StepI c r m n t₀ c₁ r₁ m₁ n₁
+    rest  : StepsI c₁ r₁ m₁ n₁ t₂ c* r* m* n*
+    tr    : t ≡ t₀ ++ t₂
+
+uncons : ∀ {T sh U sh* U*} {c : Codeᴵ sh U} {r : Ret U T} {m n t} {c* : Codeᴵ sh* U*} {r* m* n*}
+       → StepsI c r m n t c* r* m* n* → clen c* Data.Nat.< clen c → Uncons c r m n t c* r* m* n*
+uncons done       lt = ⊥-elim (Data.Nat.Properties.<-irrefl refl lt)
+uncons (x ⟫ rest) lt = uc x rest refl
+
+module ST {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
+          (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
+          (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS)
+          (Pv : List (VFun ℕ))
+          (fP : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} (alg : Tm Γ′ E (LF∙ F A) A)
+                  (p : (bsig (just E) (μt F) A , kfold ds′ F alg) ∈ allK (univ ds f)) {r}
+              → sumFold? F alg ≡ just r
+              → Machine.findFn {FS} {ℕ} Data.Nat._≟_ ldConst fr Pv (e-fn (nameOf (idx p)))
+                ≡ just (Lowering.sumFoldFun (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (idx p) (wsz E)
+                          (cellW (muLay F) (wsz (LF∙ F (μt F)))) r)) where
+  open ProgramW ds f (univ ds f) refl using (U)
+  open In U using (CIn)
+  open Once.LinCore.VRel.R fmt ans bw {FS} ds f ldConst fr wordOf using (VRelated; module VRelated; T₀)
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem)
+  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; module VState; stepsS)
+  open Once.LinCore.VStepSum.SS fmt ans bw {FS} ds f ldConst fr wordOf Pv fP using (SumArch; sum-call)
+
+  -- ★ what the step leaves: the image on the rest of the predicted path, the machine related at its end
+  record SumStep {E Es S U′} (k : Codeᴵ (E ∷ Es ∣ Bt int ∷ S) U′) (r : Ret U′ T₀) (es : Slots (E ∷ Es)) (os : Stk S)
+                 {sh′ U″} (c′ : Codeᴵ sh′ U″) (r′ : Ret U″ T₀) (m′ : Cfg sh′) (n′ : ℕ) (t : Trace) (σ : VState) : Set where
+    field
+      N    : ℕ
+      x    : ⟦ int ⟧b
+      n″   : ℕ
+      {t₂} : Trace
+      rest : StepsI c′ r′ m′ n′ t₂ k r (es ∥ mbase x ∷ˢ os) n″
+      nio  : ios t₂ ≡ []
+      iot  : ios t ≡ []
+      base : VRelated k r (es ∥ mbase x ∷ˢ os) n″ (stepsS Pv N σ)
+      log  : LocState.ev-log (Mem.loc (VState.vmem (stepsS Pv N σ))) ≡ LocState.ev-log (Mem.loc (VState.vmem σ))
+
+  module _ (A : SumArch) where
+    -- ★★ THE FOLD CALL, A STEP: any image step from the related call
+    sum-step : ∀ {Γ′} {ds′ : Defs Γ′} {E Es S U′} {alg : Tm Γ′ E (LF∙ LIST (Bt int)) (Bt int)}
+                 {k : Codeᴵ (E ∷ Es ∣ Bt int ∷ S) U′} {r : Ret U′ T₀}
+                 {es : Slots (E ∷ Es)} {v : MV (μt LIST)} {os : Stk S} {n σ h} {c s hf}
+                 {sh′ U″} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀} {m′ n′ t}
+             → (V : VRelated (call (kfold ds′ LIST alg) ⨾ k) r (es ∥ v ∷ˢ os) n σ)
+             → InvH (es ∥ (v ∷ˢ os)) r n h → Inj (VRelated.v-θ V) h
+             → sumFold? LIST alg ≡ just (c , s , hf)
+             → CIn (call (kfold ds′ LIST alg) ⨾ k) → (k ≡ halted → ⊥)
+             → StepI (call (kfold ds′ LIST alg) ⨾ k) r (es ∥ v ∷ˢ os) n t c′ r′ m′ n′
+             → SumStep k r es os c′ r′ m′ n′ t σ
+    sum-step {ds′ = ds′} {alg = alg} {k = k} {r = r} {es = es} {v = v} {os = os} {n = n} {σ = σ} {c = c} {s = s} {hf = hf}
+             {c′ = c′} {r′ = r′} {m′ = m′} {n′ = n′} {t = t} V inv inj sf C nh st =
+      case sumFold-inv LIST alg sf of λ where
+        (sum-inv sa) → go sa (sumPath {ds = ds′} sa (see es) v n (ctx es refl os k r))
+      where
+        κ = kfold ds′ LIST alg
+
+        -- the predicted path split at its first step, its trace a variable
+        split : SumAlg alg c s hf → ∀ {w : MV (Bt int)} {n″ mt}
+              → StepsI (call κ ⨾ k) r (es ∥ v ∷ˢ os) n mt k r (es ∥ w ∷ˢ os) n″ → ios mt ≡ []
+              → Once.LinCore.SumFoldRun.FoldR fmt ans bw s hf c (Once.LinCore.SumFoldRun.elems fmt ans bw v) (er w)
+              → SumStep k r es os c′ r′ m′ n′ t σ
+        split sa {w} {n″} ps nio fR =
+          case uncons ps (Data.Nat.Properties.n<1+n (clen k)) of λ where
+            (uc st₀ rest refl) →
+              case ahead-step U C st₀ rest nio nh st of λ where
+                (rest′ , _ , e₂ , et) →
+                  case sum-call A V inv inj sf (SumAlg.addS sa) fR n″ of λ where
+                    (N , σ′ , STEPS , REL , LOG) → record
+                      { N = N ; x = er w ; n″ = n″
+                      ; rest = subst (λ z → StepsI c′ r′ m′ n′ _ k r (es ∥ z ∷ˢ os) n″) (eta-int w) rest′
+                      ; nio = e₂ ; iot = et
+                      ; base = subst (VRelated k r (es ∥ mbase (er w) ∷ˢ os) n″) (sym STEPS) REL
+                      ; log = subst (λ σ₁ → LocState.ev-log (Mem.loc (VState.vmem σ₁)) ≡ LocState.ev-log (Mem.loc (VState.vmem σ))) (sym STEPS) LOG }
+
+        go : SumAlg alg c s hf → SumPath ds′ alg s hf c (see es) v n (ctx es refl os k r)
+           → SumStep k r es os c′ r′ m′ n′ t σ
+        go sa sp = split sa (OutI.steps (SumPath.path sp)) (SumPath.nio sp) (FOut.fr (SumPath.fo sp))
