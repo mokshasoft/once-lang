@@ -18,29 +18,30 @@
 --   NOT imported is `module AmT`/`AmTΠ`, the recursor itself.  That is
 --   the thing being measured.
 --
--- ★★ IT IS SHORTER IN LEMMAS AND FAR MORE EXPENSIVE — AND THOSE ARE THE
---    SAME FACT.  `LibAmrec` needs ten naturality lemmas (`aAuxB-sub`,
+-- ★★ IT IS SHORTER IN LEMMAS.  `LibAmrec` needs ten naturality lemmas (`aAuxB-sub`,
 --    `mot-at`, `mot-s`, `stp-w²`, `stp-w⁴`, `ih₀-w⁵`, `cancelZ`,
 --    `cancelS`, `cancelΠ`, `aIHT-fit`).  Here: ZERO — at a CONCRETE
 --    carrier `renTy vs PairT` and `renTm (extR vs) msr` just COMPUTE, so
 --    every one of those obligations discharges by `refl`.
 --
---    ⚠⚠ I PREDICTED THAT WOULD MAKE THIS CHEAP.  MEASURED, IDLE BOX, COLD,
---    ON THE SAME SHARED STEP:
+--    ⚠⚠ I PREDICTED THAT WOULD MAKE THIS CHEAP.  MEASURED 2026-08, IDLE
+--    BOX, COLD, ON THE SAME SHARED STEP: route 2 31.7 s / 1.94 GB, route 3
+--    4.0 s / 0.36 GB — 8× slower.  That finding was mostly ONE mistake:
+--    the step was used as `w (w (w gcdStp))` / `⊢wk³ ⊢gcdStp`, so every
+--    obligation re-walked the concrete step under the renamings.  On the
+--    generic syntax that went past 400 s (out of memory since S6).
 --
---        route 2, hand-rolled auxiliary   31.7 s / 1.94 GB
---        route 3, through `⊢amrecΠ`        4.0 s / 0.36 GB
+--  ★ FIXED 2026-12-07 by the known pattern STATE GENERICALLY, INSTANTIATE:
+--    `gcdStp`/`⊢gcdStp` are already context-polymorphic, so the branches
+--    use them at the deeper context directly, with no weakening at all.
+--    Measured, cold, `-A64m -c`:
 --
---    8× slower, 5× more memory.  ★ "It computes" is not a saving — it is
---    the EXPENSIVE path once the terms are big, because Agda re-normalises
---    the concrete carrier at every obligation instead of applying a NAME.
---    `LibAmrec`'s ten lemmas are `Def`-backed, so the traversal phases walk
---    a reference; that is `agda-cost-is-elaborated-term-size` and D10's
---    lever, showing up a third time.
+--        route 2, hand-rolled auxiliary   12.2 s / 14.2 GB alloc / 0.55 GB max
+--        route 3, through `⊢amrecΠ`        9.7 s / 11.7 GB alloc / 0.29 GB max
 --
---    ⇒ the library does NOT only buy genericity.  Its naturality layer is
---      also a PERFORMANCE mechanism, and a caller with a single concrete
---      carrier still wants it.
+--    ⇒ hand-rolling is NOT a performance disaster once the step is not
+--      weakened; the library still wins on memory (~2×) and on what the
+--      caller writes (the end-to-end lemma below: six steps against one).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --safe #-}
@@ -109,13 +110,13 @@ ihZ =
         (⊢var here) (⊢var (there (there here)))))
 
 zBr : RTm (ε ∙)
-zBr = lam (lam (app (app (w (w (w gcdStp))) (var (vs vz))) ihZ))
+zBr = lam (lam (app (app gcdStp (var (vs vz))) ihZ))
 
 ⊢zBr : (◇ ▹ PairT) ⊢ zBr ∷ auxB nzero
 ⊢zBr =
   ⊢lam ⊢PairT
     (⊢lam (ty-Hom ty-Nat ⊢msr ⊢nzero)
-      (⊢app (⊢app (⊢wk (⊢wk (⊢wk ⊢gcdStp))) (⊢var (there here))) ⊢ihZ))
+      (⊢app (⊢app ⊢gcdStp (⊢var (there here))) ⊢ihZ))
 
 ------------------------------------------------------------------------
 -- n = suc n' : the IH at n' is a CONTEXT VARIABLE, and `⊢strong-step` is
@@ -148,13 +149,13 @@ ihS =
 
 sBr : RTm (ε ∙ ∙ ∙)
 sBr =
-  lam (lam (app (app (w (w (w (w (w gcdStp))))) (var (vs vz))) ihS))
+  lam (lam (app (app gcdStp (var (vs vz))) ihS))
 
 ⊢sBr : (((◇ ▹ PairT) ▹ Nat) ▹ auxMot) ⊢ sBr ∷ auxB (nsuc (var (vs vz)))
 ⊢sBr =
   ⊢lam ⊢PairT
     (⊢lam (ty-Hom ty-Nat ⊢msr (⊢nsuc (⊢var (there (there here)))))
-      (⊢app (⊢app (⊢wk (⊢wk (⊢wk (⊢wk (⊢wk ⊢gcdStp))))) (⊢var (there here)))
+      (⊢app (⊢app ⊢gcdStp (⊢var (there here)))
             ⊢ihS))
 
 ------------------------------------------------------------------------
@@ -190,11 +191,10 @@ gcdKTm = lam (app (app (auxTm msr) (var vz)) (reflTm msr))
 --   then TWO more βs for the branch's own binders — and only then does the
 --   caller's step lemma apply.  Six steps against one.
 --
--- ★ ONE THING IS EASIER HERE, and it is the mirror of the cost finding:
---   the five weakenings on the step cancel DEFINITIONALLY, because
---   `gcdStp` is a CONCRETE term and `renTm vs` walks it to itself.
---   `LibAmrec` needs `stp-cancel-s` (a five-rung `wk-single` chain)
---   for exactly this, because there the step is an opaque parameter.
+-- ★ ONE THING IS EASIER HERE: the step needs no weakening at all, because
+--   `gcdStp` is context-polymorphic.  `LibAmrec` needs `stp-cancel-s` (a
+--   five-rung `wk-single` chain) because there the step is an opaque
+--   parameter of one fixed context.
 ------------------------------------------------------------------------
 
 gcdK-2-0 : app gcdKTm X20 ⟶* n2

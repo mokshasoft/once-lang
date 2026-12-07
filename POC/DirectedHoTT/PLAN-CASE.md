@@ -167,6 +167,9 @@ generic helpers (≈880 → 337 lines; 91 s → 8.7 s).
   ways") use the old step's numeral computations (`gcdStp`, `X20`,
   `gcd-computes-b0`). Their premise (the kernel computing gcd at numerals) still
   holds for the new step, so: port them to `gcdStpC`, or retire them?
+  (2026-12-07: Route2's OOM is FIXED on the old step — the branches dropped
+  `⊢wk³ ⊢gcdStp` for the context-polymorphic `⊢gcdStp`; 12.2 s. The
+  port-or-retire question now only concerns trimming the old step.)
 - rename `GcdCase` → `Gcd` once the old step is gone.
 
 **Success criterion:** C5 checks in a small fraction of `LeMid`'s 85 s (target

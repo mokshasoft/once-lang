@@ -795,7 +795,13 @@ synonyms stay out of `Spec/Typing`'s public interface (they clash with
   (170 GB) but twice the residency (4.7 vs 2.2 GB), which blocked ~60 Knot
   modules in that comparison.
 - `Comparison/GcdRoute2Kernel` was not run (out of memory since S6; port or
-  retire, PLAN-CASE).
+  retire, PLAN-CASE). **Fixed 2026-12-07** without porting: the branches
+  used the step as `w (w (w gcdStp))` / `⊢wk³ ⊢gcdStp`, re-walking the
+  concrete step under each renaming (`⊢zBr` alone ~114 s). `gcdStp` and
+  `⊢gcdStp` are context-polymorphic, so the weakenings were dropped (state
+  generically, instantiate): 12.2 s / 0.55 GB, against 9.7 s / 0.29 GB for
+  Route 3. The same text would help the base; it is a text fix, not the
+  spec. **Every module of the branch now checks.**
 
 **Dogfood, simplified (2026-12-07).** The user: Dogfood is "to try to prove
 at least parts of the Spec in the most simple way possible on this spec",
