@@ -28928,3 +28928,15 @@ own SigOps.**
 - θ's injectivity is not a `VRelated` field. It goes beside `VRelated` in the base relation, as
   `Inj θ live`, which every non-allocating step keeps because the held set only shrinks.
 - This is the `Cells` premise of `VSumCall.callRun`.
+
+**D692 (2026-12-07, unattended under keep-going): O4 frame. A value off the freed blocks keeps its words (`LinCore/VFrame`).**
+- `VFrame.F.Frm H H′ al al′ L`: the heap is unchanged off `L`'s blocks; the allocator's sizes and
+  counter are kept, and so are the marks off `L`.
+- `vv-frame : Off θ v L → VV (θ , H , al) v ws → VV (θ , H′ , al′) v ws`, where `Off θ v L` says
+  every id `v` holds is placed off `L`.
+  - By induction on `VV`: `At` read where nothing changed, `LiveB` from the kept marks, sizes and
+    counter.
+- `VSumSeg.freed-frm`: the arm's `Freed` (D687) is such a frame over `serials is`.
+- In the call case this keeps the environment's and the stack's other values, and the suspended frames'
+  values. Their ids are disjoint from the list's, because the image holds each id at most once, and θ
+  is injective.

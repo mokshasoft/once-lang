@@ -37,11 +37,12 @@ open import Once.LinCore.Core fmt
 open import Once.LinCore.Keys fmt bw using (Univ; cty)
 open import Once.LinCore.Values fmt bw
 open import Once.LinCore.Words fmt ans bw using (module Rel)
-open import Once.LinCore.VCode fmt using (VFun)
+open import Once.LinCore.VCode fmt using (VFun; module Step)
 open import Once.LinCore.VWords fmt ans bw using (module VRelW; ordW)
 open import Once.LinCore.VLower fmt bw using (lay-null; cellW)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Once.LinCore.VSumLoop fmt ans bw using (module L)
+import Once.LinCore.VFrame
 open import Once.LinCore.Events fmt ans bw using (cnt; δ; δ-same)
 open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
 open import Data.List.Relation.Unary.AllPairs using ([]; _∷_)
@@ -64,7 +65,9 @@ module S {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
          (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (P : List (VFun ℕ)) where
   open Rel {FS} U wordOf using (W; At; cellPtr)
   open VRelW {FS} U wordOf
-  open L {FS} U ncty wordOf ldConst fr P using (LSeg; Cells; serials)
+  open L {FS} U ncty wordOf ldConst fr P using (LSeg; Cells; serials; Freed; module Freed)
+  open Once.LinCore.VFrame.F fmt ans bw {FS} U wordOf using (Frm)
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem)
 
   -- a list's heads' words, first to last
   heads : ∀ {b} → MV (IL b) → List W
@@ -142,3 +145,13 @@ module S {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
       bl : ∀ is → All (λ i → LiveB al (θ i) k) is → All (λ x → x Data.Nat.< AllocState.next-heap-ref al) (serials (Data.List.map (place θ) is))
       bl [] [] = []
       bl (i ∷ is) ((_ , _ , b′) ∷ a) = b′ ∷ bl is a
+
+  -- ★ D692: the arm's frees as a frame (`VFrame.Frm`): the heap and the allocator kept off the cells
+  freed-frm : ∀ {m₀ m is} → Freed m₀ m is
+            → Frm (LocState.heapMem (Mem.loc m₀)) (LocState.heapMem (Mem.loc m)) (Mem.alloc m₀) (Mem.alloc m) (serials is)
+  freed-frm FD = record
+    { h-miss = Freed.f-miss FD
+    ; a-size = λ x → Relation.Binary.PropositionalEquality.cong (λ a → AllocState.block-size a x) (Freed.f-al FD)
+    ; a-next = Relation.Binary.PropositionalEquality.cong AllocState.next-heap-ref (Freed.f-al FD)
+    ; a-free = λ x nl → Relation.Binary.PropositionalEquality.trans
+                          (Relation.Binary.PropositionalEquality.cong (λ a → AllocState.freed a x) (Freed.f-al FD)) (Freed.f-M-miss FD x nl) }
