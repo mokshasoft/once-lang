@@ -325,15 +325,13 @@ constOf _ = nothing
 
 -- the cons layer's result: an add of the head (`v0`) and the folded tail (`v1`); `true` when the
 -- head is the add's first operand
+addIf : Sig → Data.Bool.Bool → Data.Bool.Bool → Maybe (Sig × Data.Bool.Bool)
+addIf s b Data.Bool.true  = just (s , b)
+addIf s b Data.Bool.false = nothing
+
 addOf : Maybe SV → Maybe (Sig × Data.Bool.Bool)
 addOf (just (sv-op s (sv-pair (sv-var 0) (sv-var 1)))) = addIf s Data.Bool.true (isAdd s)
-  where addIf : Sig → Data.Bool.Bool → Data.Bool.Bool → Maybe (Sig × Data.Bool.Bool)
-        addIf s b Data.Bool.true  = just (s , b)
-        addIf s b Data.Bool.false = nothing
 addOf (just (sv-op s (sv-pair (sv-var 1) (sv-var 0)))) = addIf s Data.Bool.false (isAdd s)
-  where addIf : Sig → Data.Bool.Bool → Data.Bool.Bool → Maybe (Sig × Data.Bool.Bool)
-        addIf s b Data.Bool.true  = just (s , b)
-        addIf s b Data.Bool.false = nothing
 {-# CATCHALL #-}
 addOf _ = nothing
 

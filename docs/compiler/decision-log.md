@@ -28736,3 +28736,24 @@ own SigOps.**
   - `ios t ≡ []`;
   - `Plain`.
 - Every SigOp `sev` follows returns at once (`op-ret`, D676).
+
+**D678 (2026-12-07, unattended under keep-going): D673 (a) done, a recognised sum fold runs (`LinCore/SumFoldRun`).**
+- `sumFold-inv`: `sumFold? F alg ≡ just (c , s , hf)` forces `F = LIST`, `A = Bt int` and `SumAlg`:
+  - the symbolic run gives `sv-int c` on nil;
+  - it gives `sv-op s (addArg hf)` on cons;
+  - `isAdd s`.
+- `CoreOpt.addOf`'s where-bound `addIf` is now top-level, since a where-function cannot be inverted.
+  - Re-extracted; asm diff 216/216 `.s` identical (bench/cata × modes × 3 arches × default/`--vcode`).
+- `sumRun`: on any `Int` list value, the core runs `lcata LIST owns alg` by `r-cata late`.
+  - The algebra runs come from `SevSound.sound`: on nil `σT`; on cons `σL h acc` (`v0` the head,
+    `v1` the folded tail, the lent environment's opaque leaves anything).
+  - Its value is related to the list by `FoldR`: `lit c` on nil; on cons, what the add of the head
+    and the tail's value stands for (`Mt … (sv-op s (addArg hf))`).
+  - `ios t ≡ []`, and `Plain` (`LateOK LIST` by `refl`).
+- Still open: what `isAdd s` makes the add's value (O2), the predicted image path (D673 (b)), and the
+  lag relation (D673 (c)).
+- D673 (b), `LinCore/SumFoldPath`: `sumPath` gives, from any context, the image's predicted path through the
+  recognised fold.
+  - It is `ImageSimRun.simI` on `sumRun`'s run, an `OutI` to the context's code with the fold's value
+    pushed.
+  - Its woven cell trace shows the world nothing (`ios mt ≡ []`).

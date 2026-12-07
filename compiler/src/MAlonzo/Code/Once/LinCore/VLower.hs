@@ -8825,7 +8825,7 @@ d_blockFun_3968 v0 v1 v2 v3 v4 v5 v6 v7
                                      (coe v9) (coe v10) (coe v19) (coe v18) (coe v17) (coe v14)
                                      (coe v7)
                                      (coe
-                                        MAlonzo.Code.Once.LinCore.CoreOpt.du_sumFold'63'_1600
+                                        MAlonzo.Code.Once.LinCore.CoreOpt.du_sumFold'63'_1582
                                         (coe v18) (coe v17) (coe v19) (coe v14))
                               _ -> coe v8
                        _ -> coe v8

@@ -77,25 +77,25 @@ Mt-copy {v = w} (m-op eB mx ey q) n = m-op eB mx ey (trans (copy-er w n) q)
 -- 2. Inverting the symbolic run's combinators
 ------------------------------------------------------------------------
 
+bind-inv : ∀ {X Y : Set} (m : Maybe X) {k : X → Maybe Y} {y} → (m >>= k) ≡ just y → Σ X λ x → m ≡ just x × k x ≡ just y
+bind-inv (just x) q = x , refl , q
+bind-inv nothing ()
+
+m2-inv : ∀ {X Y Z : Set} {h : X → Y → Z} (a : Maybe X) (b : Maybe Y) {z}
+       → m2 h a b ≡ just z → Σ X λ x → Σ Y λ y → a ≡ just x × b ≡ just y × h x y ≡ z
+m2-inv (just x) (just y) refl = x , y , refl , refl , refl
+m2-inv (just x) nothing ()
+m2-inv nothing b ()
+
+m1-inv : ∀ {X Z : Set} {h : X → Z} (a : Maybe X) {z} → m1 h a ≡ just z → Σ X λ x → a ≡ just x × h x ≡ z
+m1-inv (just x) refl = x , refl , refl
+m1-inv nothing ()
+
+if-inv : ∀ {X : Set} (b : Bool) {x y : X} → (if b then just x else nothing) ≡ just y → b ≡ true × x ≡ y
+if-inv true refl = refl , refl
+if-inv false ()
+
 private
-  bind-inv : ∀ {X Y : Set} (m : Maybe X) {k : X → Maybe Y} {y} → (m >>= k) ≡ just y → Σ X λ x → m ≡ just x × k x ≡ just y
-  bind-inv (just x) q = x , refl , q
-  bind-inv nothing ()
-
-  m2-inv : ∀ {X Y Z : Set} {h : X → Y → Z} (a : Maybe X) (b : Maybe Y) {z}
-         → m2 h a b ≡ just z → Σ X λ x → Σ Y λ y → a ≡ just x × b ≡ just y × h x y ≡ z
-  m2-inv (just x) (just y) refl = x , y , refl , refl , refl
-  m2-inv (just x) nothing ()
-  m2-inv nothing b ()
-
-  m1-inv : ∀ {X Z : Set} {h : X → Z} (a : Maybe X) {z} → m1 h a ≡ just z → Σ X λ x → a ≡ just x × h x ≡ z
-  m1-inv (just x) refl = x , refl , refl
-  m1-inv nothing ()
-
-  if-inv : ∀ {X : Set} (b : Bool) {x y : X} → (if b then just x else nothing) ≡ just y → b ≡ true × x ≡ y
-  if-inv true refl = refl , refl
-  if-inv false ()
-
   -- ★ the compiler's own SigOp gives a value at once
   internal-ret : ∀ {A B Y} (si : SigOpInfo A B) (z : SigOpSem A B) (f : _ → Y) a
                → internalSem z ≡ true → Σ Y λ y → fmapT f (sigOpSemT fmt ans si z a) ≡ ret y
@@ -125,9 +125,8 @@ record Out (σ : Asg) {Γ} (ds : Defs Γ) {E A B} (f : Tm Γ E A B) (e : MV E) (
     nio  : ios t ≡ []
     pl   : Plain run
 
-private
-  nio-++ : ∀ t₁ t₂ → ios t₁ ≡ [] → ios t₂ ≡ [] → ios (t₁ ++ t₂) ≡ []
-  nio-++ t₁ t₂ p q = trans (ios-++ t₁ t₂) (cong₂ _++_ p q)
+nio-++ : ∀ t₁ t₂ → ios t₁ ≡ [] → ios t₂ ≡ [] → ios (t₁ ++ t₂) ≡ []
+nio-++ t₁ t₂ p q = trans (ios-++ t₁ t₂) (cong₂ _++_ p q)
 
 mutual
   -- ★ a term the symbolic run follows runs, as the symbolic run says
