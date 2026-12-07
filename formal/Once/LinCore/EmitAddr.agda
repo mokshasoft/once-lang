@@ -80,15 +80,15 @@ ad-ns bs j (just (AtDynamic hl)) w e = blk (in-block? bs (AtDynamic (offsetHL hl
 ad-ns bs j (just (AtStack _ _)) w ()
 ad-ns bs j nothing              w ()
 
-module AddrStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) where
+module AddrStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; run; outOf; withI)
   open Rel ldConst using (MemRel; module MemRel; cur; module Names)
   open Names k B using (rdC)
-  open P ldConst k B col using (Post; module Post; FitsC)
-  open ValStep ldConst k B owner fb col using (Res; val-core; from-fs)
-  open StoreStep ldConst k B owner fb col using (rel-flat)
-  open Once.LinCore.VEmit.Emit fmt ldConst k using (module InFun)
-  open InFun owner B fb col using (insC)
+  open P ldConst k ro B col using (Post; module Post; FitsC)
+  open ValStep ldConst k ro B owner fb col us using (Res; val-core; from-fs)
+  open StoreStep ldConst k ro B owner fb col us using (rel-flat)
+  open Once.LinCore.VEmit.Emit fmt ldConst k ro using (module InFun)
+  open InFun owner B fb col us using (insC)
 
   vadM : StoredValue FS → ℕ → Mem → Mem
   vadM x j m = run (addr-at j) (withI x m)
@@ -117,9 +117,9 @@ module AddrStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (own
   -- ★★ from a state whose register `r` holds the pointer: `into d` of the address at offset `j`
   tail-core : ∀ x j d r m fsB → MemRel B m fsB → LocState.halted (floc fsB) ≡ false → FitsC (col d) fsB
             → reg-rd (floc fsB) r ≡ true → readReg (LocState.regs (floc fsB)) r ≡ x
-            → Res (vadM x j m) fsB (runS (InFun.into owner B fb col d (s-addr-at r j)) fsB) d
+            → Res (vadM x j m) fsB (runS (InFun.into owner B fb col us d (s-addr-at r j)) fsB) d
   tail-core x j d r m fsB R h Fd Hr Hx =
-    subst (λ z → Res z fsB (runS (InFun.into owner B fb col d (s-addr-at r j)) fsB) d) (sym vm-eq)
+    subst (λ z → Res z fsB (runS (InFun.into owner B fb col us d (s-addr-at r j)) fsB) d) (sym vm-eq)
       (val-core (s-addr-at r j) MV d m fsB (writeReg (LocState.regs lm) Input1 x) R h Fd refl Hr ld)
     where
       sB  = floc fsB
@@ -147,7 +147,7 @@ module AddrStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (own
       cp = col p
       jp = suc (B + cp)
       T : AbstractReg → AbstractTrace
-      T r = InFun.into owner B fb col d (s-addr-at r j)
+      T r = InFun.into owner B fb col us d (s-addr-at r j)
       bse : Bool → AbstractTrace × AbstractReg
       bse b = if b then ([] , Gp cp) else (restore-input jp ∷ [] , Input1)
       rd : ∀ b → (cp <ᵇ k) ≡ b → (if b then (if Registers.gp-ok rg cp then just (Registers.gp rg cp) else nothing)

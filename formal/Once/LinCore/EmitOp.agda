@@ -73,9 +73,9 @@ open ExecFinal {FS} using (exec-load-with-value)
 -- says of the sigop's `Output`
 ------------------------------------------------------------------------
 
-module Kinds (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) where
+module Kinds (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) where
   module V = Step {FS} {ℕ} Data.Nat._≟_ ldConst
-  module E = Once.LinCore.VEmit.Emit fmt ldConst k
+  module E = Once.LinCore.VEmit.Emit fmt ldConst k ro
 
   toE : V.Kind → E.Kind
   toE V.k-reg  = E.k-reg
@@ -161,16 +161,16 @@ module _ where
 -- ★★ BETWEEN THE INSTRUCTIONS: `Mid`
 ------------------------------------------------------------------------
 
-module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) where
+module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; run; withI; withO; faultM; outOf; bufOut; Env; set; sets; gets)
   open Rel ldConst using (MemRel; module MemRel; cur; module Names)
   open Names k B using (rdC)
-  open P ldConst k B col using (FitsC; rd-regs; rel-regs; module At; Post)
-  open StoreStep ldConst k B owner fb col using (rel-flat)
-  open BufStep ldConst k B owner fb col using (BufW; module BufW; VBuf; module VBuf; buf-rel; buf-agree; toBuf-core; bufIn-core; fits-al)
-  open Once.LinCore.VEmit.Emit fmt ldConst k using (module InFun)
-  open InFun owner B fb col using (get; fromSlot; fromBuf; toBuf; argC; ansC; outC; put; insC)
-  open Once.LinCore.VEmit.Emit fmt ldConst k using (Kind; k-reg; k-mem; k-none)
+  open P ldConst k ro B col using (FitsC; rd-regs; rel-regs; module At; Post)
+  open StoreStep ldConst k ro B owner fb col us using (rel-flat)
+  open BufStep ldConst k ro B owner fb col us using (BufW; module BufW; VBuf; module VBuf; buf-rel; buf-agree; toBuf-core; bufIn-core; fits-al)
+  open Once.LinCore.VEmit.Emit fmt ldConst k ro using (module InFun)
+  open InFun owner B fb col us using (get; fromSlot; fromBuf; toBuf; argC; ansC; outC; put; insC)
+  open Once.LinCore.VEmit.Emit fmt ldConst k ro using (Kind; k-reg; k-mem; k-none)
 
   -- ★ related, agreeing on the buffer's first `a` slots, the names as at `fs₀`, running
   record Mid (m : Mem) (fs₀ fs : FlatState) (a : ℕ) : Set where
@@ -741,7 +741,7 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (owner
   ----------------------------------------------------------------------
 
   open Def {FlatState} {StoredValue FS} rdC col using (NamesAt)
-  open BufStep ldConst k B owner fb col using (Rd)
+  open BufStep ldConst k ro B owner fb col us using (Rd)
 
   gets-cons : ∀ (e : Env) n ns {ws} → gets e (n ∷ ns) ≡ just ws
             → Σ (StoredValue FS) λ w → Σ (List (StoredValue FS)) λ ws′ → e n ≡ just w × gets e ns ≡ just ws′ × ws ≡ w ∷ ws′
@@ -946,7 +946,7 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (owner
   ----------------------------------------------------------------------
 
   open Stopped ldConst using (Stop)
-  open OutStep ldConst k B owner fb col using (put-core)
+  open OutStep ldConst k ro B owner fb col us using (put-core)
   open Def {FlatState} {StoredValue FS} rdC col using (keep-step)
   open Sets {FlatState} {StoredValue FS} rdC col using (sets-step)
 

@@ -58,17 +58,17 @@ open import Data.Sum using (_⊎_; inj₁; inj₂)
 nzF : FlatState → FlatState
 nzF fs = if LocState.halted (floc fs) then fs else do-nz (readReg (LocState.regs (floc fs)) Output) fs
 
-module NzStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) where
+module NzStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; run; withO; nzRun; faultM; outOf)
   open Rel ldConst using (MemRel; module MemRel; cur; module Names)
   open Names k B using (rdC)
-  open P ldConst k B col using (Post; module Post; FitsC; rel-regs)
-  open ValStep ldConst k B owner fb col using (Res; from-fs)
-  open StoreStep ldConst k B owner fb col using (rel-flat)
-  open OutStep ldConst k B owner fb col using (put-core)
+  open P ldConst k ro B col using (Post; module Post; FitsC; rel-regs)
+  open ValStep ldConst k ro B owner fb col us using (Res; from-fs)
+  open StoreStep ldConst k ro B owner fb col us using (rel-flat)
+  open OutStep ldConst k ro B owner fb col us using (put-core)
   open Stopped ldConst using (Stop)
-  open Once.LinCore.VEmit.Emit fmt ldConst k using (module InFun)
-  open InFun owner B fb col using (get; put)
+  open Once.LinCore.VEmit.Emit fmt ldConst k ro using (module InFun)
+  open InFun owner B fb col us using (get; put)
 
   -- ★ `vnz d s`'s flat run: the load, `out-nz`, `put d`
   vnzF : ℕ → ℕ → FlatState → FlatState

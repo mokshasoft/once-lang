@@ -186,7 +186,7 @@ open import Once.LinCore.EmitStop fmt {FS} using (NS; ns-lit; ns-tag; ns-code; n
 open import Data.Maybe.Properties using (just-injective)
 
 module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ))
-             (k B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (LI Pm ps : ℕ → List ℕ)
+             (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) (LI Pm ps : ℕ → List ℕ)
              (image : AbstractTrace) (FR : ℕ)
              (gpfit : ∀ n → (col n <ᵇ k) ≡ true → (col n <ᵇ FrameSemantics.fs-gp FS) ≡ true)
              (slfit : ∀ n → (col n <ᵇ k) ≡ false → (suc (B + col n) <ᵇ FR) ≡ true) where
@@ -194,13 +194,13 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS)
   open Rel ldConst using (MemRel; module MemRel; module Names)
   open Names k B using (rdC)
-  open Once.LinCore.VEmit.Emit fmt ldConst k using (module InFun)
-  open InFun owner B fb col using (insC; codeC)
+  open Once.LinCore.VEmit.Emit fmt ldConst k ro using (module InFun)
+  open InFun owner B fb col us using (insC; codeC)
   open Def {FlatState} {StoredValue FS} rdC col using (NamesAt)
   open Walk LI Pm using (walk)
   open OnWalk LI Pm col using (def-live; def-sep; move-sep; defs-live; defs-sep)
   open Defd LI Pm using (codeD)
-  open P ldConst k B col using (FitsC)
+  open P ldConst k ro B col using (FitsC)
   open Stopped ldConst using (Stop)
   open Words ldConst using (OutNS; run-ns; run-hns)
 
@@ -432,7 +432,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
   -- ★ the instances: their code's instructions, the step equation, the facts
   ----------------------------------------------------------------------
 
-  open InFun owner B fb col using (put)
+  open InFun owner B fb col us using (put)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (set; outOf; run)
   open import Once.LinCore.EmitFlat {FS} using (st-load; st-store; st-free)
 
@@ -471,7 +471,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
   open import Once.Type using (FitsInReg)
   open import Once.Semantics.Machine using (LitPayload)
   open import Once.LinCore.EmitLit fmt {FS} using (module LitStep)
-  open LitStep ldConst k B owner fb col using (vlit-step)
+  open LitStep ldConst k ro B owner fb col us using (vlit-step)
   open import Once.LinCore.VCode fmt using (vlit)
 
   joint-vlit : ∀ {b} (v : Lit b) {A} {p : FitsInReg A} {x : LitPayload p} → ldConst v ≡ instr-load-const p x
@@ -494,7 +494,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
         ; f-hns  = λ _ H → subst (λ I → HeapNS (Mem.loc (run I m))) (sym eq) (run-hns (instr-load-const p x) (Mem.loc m) (Mem.alloc m) H (λ H′ → H′)) }
 
   -- `into d src`'s instructions
-  open InFun owner B fb col using (into)
+  open InFun owner B fb col us using (into)
   into-all : ∀ {Q : AbstractInstr → Set} d src → Q (instr-load src (Gp (col d))) → Q (instr-load src Output) → Q (store-at-slot (suc (B + col d)))
            → All Q (into d src)
   into-all {Q} d src q₁ q₂ q₃ = go (col d <ᵇ k)
@@ -505,7 +505,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
 
   -- ★★ `vtag d t`, `vcode d ℓ`: a constant
   open import Once.LinCore.EmitInto fmt {FS} using (module IntoStep)
-  open IntoStep ldConst k B owner fb col using (vtag-step; vcode-step)
+  open IntoStep ldConst k ro B owner fb col us using (vtag-step; vcode-step)
   open import Once.LinCore.VCode fmt using (vtag; vcode; valloc)
 
   joint-vtag : ∀ d t c frm bl e m st fs → Run (vstate frm bl (vtag d t ⨾ c) e m st) fs
@@ -550,7 +550,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
 
   -- ★★ `valloc d j`
   open import Once.LinCore.EmitOut fmt {FS} using (module OutStep)
-  open OutStep ldConst k B owner fb col using (valloc-step)
+  open OutStep ldConst k ro B owner fb col us using (valloc-step)
   open import Once.LinCore.EmitFlat {FS} using (st-alloc)
 
   joint-valloc : ∀ d j c frm bl e m st fs → Run (vstate frm bl (valloc d j ⨾ c) e m st) fs
@@ -578,14 +578,14 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
   ----------------------------------------------------------------------
 
   open import Once.LinCore.EmitLoad fmt {FS} using (module LoadStep)
-  open LoadStep ldConst k B owner fb col using (vld-step; vldM; vld-ns; vld-hns)
+  open LoadStep ldConst k ro B owner fb col us using (vld-step; vldM; vld-ns; vld-hns)
   open import Once.LinCore.EmitAddr fmt {FS} using (module AddrStep)
-  open AddrStep ldConst k B owner fb col using (vaddr-step; vadM; vaddr-ns; vaddr-hns)
+  open AddrStep ldConst k ro B owner fb col us using (vaddr-step; vadM; vaddr-ns; vaddr-hns)
   open import Once.LinCore.VCode fmt using (vld; vaddr)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (faultM)
 
   -- the pointer's base, then the rest of the code on the register that holds it
-  open InFun owner B fb col using (base)
+  open InFun owner B fb col us using (base)
   base-all : ∀ {Q : AbstractInstr → Set} p (rest : AbstractReg → AbstractTrace) → (∀ r → All Q (rest r))
            → Q (instr-load (s-word (p-slot (suc (B + col p)))) Input1)
            → All Q (proj₁ (base p) ++ rest (proj₂ (base p)))
@@ -723,12 +723,12 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       fin (inj₂ q) = inj₂ q
 
   open import Once.LinCore.EmitStore fmt {FS} using (module StoreStep)
-  open StoreStep ldConst k B owner fb col using (vst-step; vstM; vst-hns)
+  open StoreStep ldConst k ro B owner fb col us using (vst-step; vstM; vst-hns)
   open import Once.LinCore.EmitFree fmt {FS} using (module FreeStep)
-  open FreeStep ldConst k B owner fb col using (vfree-step; vfrM; vfree-hns)
+  open FreeStep ldConst k ro B owner fb col us using (vfree-step; vfrM; vfree-hns)
   open import Once.LinCore.VCode fmt using (vst; vfree)
   open import Data.Bool.Properties using (∨-zeroʳ)
-  open InFun owner B fb col using (get)
+  open InFun owner B fb col us using (get)
 
   -- the first of two names is among them
   first-mem : ∀ p s → memN p (p ∷ s ∷ []) ≡ true
@@ -799,7 +799,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
   ----------------------------------------------------------------------
 
   open import Once.LinCore.EmitNz fmt {FS} using (nzF; module NzStep)
-  open NzStep ldConst k B owner fb col using (vnz-step; vnzF; nz-ns; nz-hns)
+  open NzStep ldConst k ro B owner fb col us using (vnz-step; vnzF; nz-ns; nz-hns)
   open import Once.LinCore.VCode fmt using (vnz)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (nzRun)
 
@@ -874,9 +874,9 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
   ----------------------------------------------------------------------
 
   open import Once.LinCore.EmitMov fmt {FS} using (module MovStep)
-  open MovStep ldConst k B owner fb col using (vmov-step)
+  open MovStep ldConst k ro B owner fb col us using (vmov-step)
   open import Once.LinCore.VCode fmt using (vmov)
-  open InFun owner B fb col using (locN; inReg; gp; sl)
+  open InFun owner B fb col us using (locN; inReg; gp; sl)
 
   -- the move's code: nothing, a register move, a store, or `into d` of the source's slot
   mov-all : ∀ {Q : AbstractInstr → Set} d s → (∀ src r → Q (instr-load src r)) → (∀ r p → Q (instr-store r p)) → All Q (insC (vmov d s))

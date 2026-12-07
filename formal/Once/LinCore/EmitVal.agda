@@ -49,12 +49,12 @@ open import Once.LinCore.EmitStop fmt {FS} using (module Stopped)
 
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 
-module ValStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) where
+module ValStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
   open Once.LinCore.VCode.Step fmt {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; outOf)
   open Rel ldConst using (MemRel; module MemRel)
-  open Once.LinCore.VEmit.Emit fmt ldConst k using (module InFun)
-  open InFun owner B fb col using (into)
-  open P ldConst k B col using (Post; FitsC; module At; rel-regs)
+  open Once.LinCore.VEmit.Emit fmt ldConst k ro using (module InFun)
+  open InFun owner B fb col us using (into)
+  open P ldConst k ro B col using (Post; FitsC; module At; rel-regs)
   open Stopped ldConst using (Stop)
 
   -- what a step leaves: related and running, or both stopped alike
@@ -118,7 +118,7 @@ module ValStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (owne
   -- a `Res` from a state whose colours read as `fs`'s
   open Rel ldConst using (module Names)
   open Names k B using (rdC)
-  open P ldConst k B col using (module Post)
+  open P ldConst k ro B col using (module Post)
 
   from-fs : ∀ {m′ fsB fs′ d} {fs : FlatState} → (∀ c → rdC fsB c ≡ rdC fs c) → Res m′ fsB fs′ d → Res m′ fs fs′ d
   from-fs same (inj₁ Q) = inj₁ (record { rel = Post.rel Q ; at-d = Post.at-d Q ; others = λ c ne → trans (Post.others Q c ne) (same c) ; runs = Post.runs Q })

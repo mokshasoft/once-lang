@@ -60,13 +60,13 @@ c-tag t = record { c-slot = refl ; c-rd = λ _ → refl ; c-ld = λ _ _ _ → re
 c-code : ∀ ℓ → Const (s-code ℓ) (SV-Code ℓ)
 c-code ℓ = record { c-slot = refl ; c-rd = λ _ → refl ; c-ld = λ _ _ _ → refl }
 
-module IntoStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) where
+module IntoStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; run; outOf)
   open Rel ldConst using (MemRel; module MemRel; cur; module Names)
   open Names k B using (rdC)
-  open Once.LinCore.VEmit.Emit fmt ldConst k using (module InFun)
-  open InFun owner B fb col using (into)
-  open P ldConst k B col using (Post; module Post; FitsC; module At; rel-regs)
+  open Once.LinCore.VEmit.Emit fmt ldConst k ro using (module InFun)
+  open InFun owner B fb col us using (into)
+  open P ldConst k ro B col using (Post; module Post; FitsC; module At; rel-regs)
 
   -- ★ the VCode machine's load of a constant: `Output` holds it
   run-const : ∀ {src w} → Const src w → ∀ m → run (instr-load src Output) m ≡ mem (record (Mem.loc m) { regs = writeReg (LocState.regs (Mem.loc m)) Output w }) (Mem.alloc m)
@@ -125,7 +125,7 @@ module IntoStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (own
   open import Once.LinCore.EmitNames fmt using (module Def)
   open Def {FlatState} {StoredValue FS} rdC col using (NamesAt; def-step)
   open import Once.LinCore.VAlloc fmt using (memN)
-  open InFun owner B fb col using (insC)
+  open InFun owner B fb col us using (insC)
 
   const-step : ∀ {src w} → Const src w → ∀ d (e : Env) m fs {Lin out : List ℕ}
              → MemRel B m fs → LocState.halted (floc fs) ≡ false → FitsC (col d) fs

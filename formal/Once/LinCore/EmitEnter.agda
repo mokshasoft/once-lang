@@ -61,13 +61,13 @@ open ExecFinal {FS} using (in-window; live-frames; exec-load-with-value; exec-lo
 open AbstractExec {FS} using (load-src; reg-guard)
 open FrameSemantics FS using (Frame)
 
-module EnterStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) where
+module EnterStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem)
   open Rel ldConst using (MemRel; module MemRel; cur; module Names)
   open Names k B using (rdC)
-  open P ldConst k B col using (FitsC; rd-regs; module At; Post)
-  open Once.LinCore.VEmit.Emit fmt ldConst k using (module InFun)
-  open InFun owner B fb col using (paramsIn)
+  open P ldConst k ro B col using (FitsC; rd-regs; module At; Post)
+  open Once.LinCore.VEmit.Emit fmt ldConst k ro using (module InFun)
+  open InFun owner B fb col us using (paramsIn)
   open Sets {FlatState} {StoredValue FS} rdC col using (Chain)
 
   W = StoredValue FS
@@ -92,7 +92,7 @@ module EnterStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (ow
               → Registers.input1 (LocState.regs (floc fs)) ≡ SV-Ptr (AtStack f 0)
               → in-window (live-frames (falloc fs)) f (j + 0) ≡ true
               → readLoc (floc fs) (AtStack f j) ≡ just x
-              → ParW m fs (runS (InFun.into owner B fb col n (s-word (p-at Input1 j))) fs) n x
+              → ParW m fs (runS (InFun.into owner B fb col us n (s-word (p-at Input1 j))) fs) n x
   param1-core n j x m fs f R h Fn ip win rx = go (col n <ᵇ k) refl
     where
       s₀ = floc fs
@@ -154,7 +154,7 @@ module EnterStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (ow
   paramsIn-core (p ∷ ps) (x ∷ xs) j m fs f ln R h F ip win ne (hx , H) =
     subst (λ z → Chain fs (p ∷ ps) (x ∷ xs) z × MemRel B m z × LocState.halted (floc z) ≡ false × falloc z ≡ falloc fs
                  × Registers.input1 (LocState.regs (floc z)) ≡ Registers.input1 (LocState.regs (floc fs)))
-          (sym (runS-++ (InFun.into owner B fb col p (s-word (p-at Input1 j))) (paramsIn (suc j) ps) fs))
+          (sym (runS-++ (InFun.into owner B fb col us p (s-word (p-at Input1 j))) (paramsIn (suc j) ps) fs))
           ((fs₁ , (Post.at-d (ParW.post Wp) , Post.others (ParW.post Wp)) , proj₁ IH)
            , proj₁ (proj₂ IH) , proj₁ (proj₂ (proj₂ IH)) , trans (proj₁ (proj₂ (proj₂ (proj₂ IH)))) ea
            , trans (proj₂ (proj₂ (proj₂ (proj₂ IH)))) (ParW.in1 Wp))
@@ -162,7 +162,7 @@ module EnterStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (ow
       lt₀ : j < j + length (x ∷ xs)
       lt₀ = subst (j <_) (sym (Data.Nat.Properties.+-suc j (length xs))) (Data.Nat.s≤s (Data.Nat.Properties.m≤m+n j (length xs)))
       Wp = param1-core p j x m fs f R h (F p) ip (win j lt₀) hx
-      fs₁ = runS (InFun.into owner B fb col p (s-word (p-at Input1 j))) fs
+      fs₁ = runS (InFun.into owner B fb col us p (s-word (p-at Input1 j))) fs
       ea : falloc fs₁ ≡ falloc fs
       ea = ParW.alloc Wp
       F₁ : ∀ n → FitsC (col n) fs₁
@@ -206,9 +206,9 @@ module EnterStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (ow
       go false = (λ _ _ → tt) ∷ (λ _ _ → ne-B) ∷ []
 
 -- ★ a caller's arguments out, into its buffer below its slot `B`: the frames above it and its slot `B` kept
-module ToBufFrames (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) where
-  open Once.LinCore.VEmit.Emit fmt ldConst k using (module InFun)
-  open InFun owner B fb col using (toBuf)
+module ToBufFrames (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
+  open Once.LinCore.VEmit.Emit fmt ldConst k ro using (module InFun)
+  open InFun owner B fb col us using (toBuf)
 
   toBuf-free : ∀ j ns → All Free (toBuf j ns)
   toBuf-free j []       = []
@@ -280,14 +280,14 @@ open FlatEventTrace {FS} using (chain-ctrls; chain-ctrls-++)
 open FlatMachine {FS} using (fetch; flat-exec-instr; do-call-at; find-fn; enter-call; grow-frame; do-thunk; straight-go; do-save-closure)
 
 module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ))
-                 (k B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (LI Pm ps : ℕ → List ℕ)
+                 (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) (LI Pm ps : ℕ → List ℕ)
                  (image : AbstractTrace) (FR : ℕ)
                  (gpfit : ∀ n → (col n <ᵇ k) ≡ true → (col n <ᵇ FrameSemantics.fs-gp FS) ≡ true)
                  (slfit : ∀ n → (col n <ᵇ k) ≡ false → (suc (B + col n) <ᵇ FR) ≡ true)
                  (bufit : ∀ j′ → j′ < suc B → (j′ <ᵇ FR) ≡ true) (fbfr : fb ≡ FR)
-                 (fnc : VFun ℕ) (fnbuf : Once.LinCore.VEmit.Emit.bufOf fmt ldConst k fnc ≤ B)
+                 (fnc : VFun ℕ) (fnbuf : Once.LinCore.VEmit.Emit.bufOf fmt ldConst k ro fnc ≤ B)
                  (blk : ∀ l {b} → Machine.blockAt {FS} {ℕ} Data.Nat._≟_ ldConst fr (VFun.blocks fnc) l ≡ just b
-                      → Once.LinCore.EmitJump.JumpBlock.BlockAt fmt {FS} ldConst k B owner fb col LI Pm ps image l b)
+                      → Once.LinCore.EmitJump.JumpBlock.BlockAt fmt {FS} ldConst k ro B owner fb col us LI Pm ps image l b)
                  (tgts : Once.LinCore.VCheckSound.targetsF fmt fnc ≡ true)
                  (labU : ∀ j → Once.LinCore.LabelCount.cnt {FS} (Once.LinCore.VEmit.labOf fmt owner j) image ≤ 1)
                  (crossC : ∀ {g as rs c} → Pos fnc (vcall g as rs ⨾ c) → ∀ n → memN n (minusN (proj₁ (Walk.walk LI Pm c)) rs) ≡ true → (col n <ᵇ k) ≡ false)
@@ -298,17 +298,17 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
                  (crossCc : ∀ {x w as rs c} → Pos fnc (vcallc x w as rs ⨾ c) → ∀ n → memN n (minusN (proj₁ (Walk.walk LI Pm c)) rs) ≡ true → (col n <ᵇ k) ≡ false) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; Env; gets; sets)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; callS; faultS; findFn; Susp; susp; enterM; ∅)
-  open Joint ldConst fr VP k B owner fb col LI Pm ps image FR gpfit slfit
+  open Joint ldConst fr VP k ro B owner fb col us LI Pm ps image FR gpfit slfit
     using (Run; module Run; fits; straight-flat; Flat; module Flat; step-eq; vm-runs)
   open Rel ldConst using (MemRel; module MemRel; cur; module Names)
   open Names k B using (rdC)
-  open OpStep ldConst k B owner fb col using (LSQ; toBuf-all; gets-rd; gets-len; Mid; module Mid; get-in)
-  open VopStep ldConst k B owner fb col using (gets-ns)
-  open BufStep ldConst k B owner fb col using (Rd; BufW; module BufW; toBuf-core; rd-same)
-  open ToBufFrames ldConst k B owner fb col using (toBuf-free; toBuf-freeB)
-  open Once.LinCore.VEmit.Emit fmt ldConst k using (module InFun)
-  open InFun owner B fb col using (callArea; fromBuf; codeC; toBuf; get)
-  open Calls ldConst fr VP k image using (FunP; module FunP; SavedAt; Chain; above; Frames; chain-keep; RetOK)
+  open OpStep ldConst k ro B owner fb col us using (LSQ; toBuf-all; gets-rd; gets-len; Mid; module Mid; get-in)
+  open VopStep ldConst k ro B owner fb col us using (gets-ns)
+  open BufStep ldConst k ro B owner fb col us using (Rd; BufW; module BufW; toBuf-core; rd-same)
+  open ToBufFrames ldConst k ro B owner fb col us using (toBuf-free; toBuf-freeB)
+  open Once.LinCore.VEmit.Emit fmt ldConst k ro using (module InFun)
+  open InFun owner B fb col us using (callArea; fromBuf; codeC; toBuf; get)
+  open Calls ldConst fr VP k ro image using (FunP; module FunP; SavedAt; Chain; above; Frames; chain-keep; RetOK)
   open Walk LI Pm using (walk)
   open OnWalk LI Pm col using (defs-sep)
   open FrameSemantics FS using (_≺_; ≺-irrefl; ≺-trans; shift-frame; shift-≺; shift-below)
@@ -323,14 +323,14 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
   LK = record { q-ld = kp-load ; q-st = kp-store ; q-sig = λ si → keeps-of (instr-sigop si) (λ _ _ → refl) (λ _ _ → refl) }
 
   -- the callee's side, under its own parameters
-  module CJ (P : FunP) = Joint ldConst fr VP k (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) image (FunP.FR P) (FunP.gpfit P) (FunP.slfit P)
-  module CO (P : FunP) = OpStep ldConst k (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P)
+  module CJ (P : FunP) = Joint ldConst fr VP k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) image (FunP.FR P) (FunP.gpfit P) (FunP.slfit P)
+  module CO (P : FunP) = OpStep ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P)
   module CN (P : FunP) = Names k (FunP.B P)
   module CS (P : FunP) = Sets {FlatState} {StoredValue FS} (CN.rdC P) (FunP.col P)
-  module CE (P : FunP) = InFun (FunP.owner P) (FunP.B P) (FunP.fb P) (FunP.col P)
+  module CE (P : FunP) = InFun (FunP.owner P) (FunP.B P) (FunP.fb P) (FunP.col P) (FunP.us P)
   module CW (P : FunP) = Walk (FunP.LI P) (FunP.Pm P)
   module CD (P : FunP) = Defd (FunP.LI P) (FunP.Pm P)
-  module EP (P : FunP) = EnterStep ldConst k (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P)
+  module EP (P : FunP) = EnterStep ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P)
 
   -- the caller's own parameters
   Pc : FunP
@@ -882,10 +882,10 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
       R₁ = Mid.rel M₁
       rgF = writeReg (writeReg rg₁ Output ptr) Input1 ptr
       R₄′ : MemRel B (Step.withI {FS} {ℕ} Data.Nat._≟_ ldConst p m) fs₄
-      R₄′ = P.At.rel-keep ldConst k B col (Step.withI {FS} {ℕ} Data.Nat._≟_ ldConst p m) fs₁ R₁ h₁ 0 p fs₄ refl refl refl refl refl
-                        (λ l _ → P.rd-regs ldConst k B col s₁ rgF l)
+      R₄′ = P.At.rel-keep ldConst k ro B col (Step.withI {FS} {ℕ} Data.Nat._≟_ ldConst p m) fs₁ R₁ h₁ 0 p fs₄ refl refl refl refl refl
+                        (λ l _ → P.rd-regs ldConst k ro B col s₁ rgF l)
       R₄ : MemRel B m₁ fs₄
-      R₄ = P.rel-regs ldConst k B col (writeReg (writeReg rgm Input1 p) Output (SV-Code ℓ)) R₄′
+      R₄ = P.rel-regs ldConst k ro B col (writeReg (writeReg rgm Input1 p) Output (SV-Code ℓ)) R₄′
       hw₁ : LocState.heapMem s₁ (offsetHL hl w) ≡ just (SV-Code ℓ)
       hw₁ = trans (sym (MemRel.pub R₁ (AtDynamic (offsetHL hl w)) tt)) hwV
       exe : ∀ fsB → FlatState.fclosure fsB ≡ FlatState.fclosure fs₄ → (∀ hl′ → LocState.heapMem (floc fsB) hl′ ≡ LocState.heapMem (floc fs₄) hl′)

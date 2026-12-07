@@ -61,15 +61,15 @@ free-agree : ∀ v (s₁ s₂ : LocState FS) → (∀ l → Pub l → readLoc s�
 free-agree v s₁ s₂ a (AtStack f j) ()
 free-agree v s₁ s₂ a (AtDynamic hl) p = free-at (heapRefOf v) (LocState.heapMem s₁) (LocState.heapMem s₂) hl (a (AtDynamic hl) p)
 
-module FreeStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) where
+module FreeStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; run; withI; faultM)
   open Rel ldConst using (MemRel; module MemRel; cur; module Names)
   open Names k B using (rdC)
-  open P ldConst k B col using (FitsC; rd-regs)
-  open StoreStep ldConst k B owner fb col using (Kept; Res; from-fs; rel-flat)
+  open P ldConst k ro B col using (FitsC; rd-regs)
+  open StoreStep ldConst k ro B owner fb col us using (Kept; Res; from-fs; rel-flat)
   open Stopped ldConst using (Stop)
-  open Once.LinCore.VEmit.Emit fmt ldConst k using (module InFun)
-  open InFun owner B fb col using (insC)
+  open Once.LinCore.VEmit.Emit fmt ldConst k ro using (module InFun)
+  open InFun owner B fb col us using (insC)
 
   -- ★ the VCode machine's free of `x`'s block
   vfrM : StoredValue FS → ℕ → Mem → Mem

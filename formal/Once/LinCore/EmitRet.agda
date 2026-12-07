@@ -74,15 +74,15 @@ win-saved al f sl sv j e ne lt = go₁ (FrameSemantics._≟F_ FS (AllocState.cur
     go₁ (yes p) = ⊥-elim (ne p)
     go₁ (no _)  = trans (cong (λ x → in-window x f j) e) (go₂ (FrameSemantics._≟F_ FS f f))
 
-module RetStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) where
+module RetStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem)
   open Rel ldConst using (MemRel; module MemRel; cur; module Names)
   open Names k B using (rdC)
-  open P ldConst k B col using (FitsC; rd-regs; module At)
-  open BufStep ldConst k B owner fb col using (Rd; rd-same; fits-al)
-  open Once.LinCore.VEmit.Emit fmt ldConst k using (module InFun)
-  open InFun owner B fb col using (retOut)
-  open OpStep ldConst k B owner fb col using (LSQ; module LSQ)
+  open P ldConst k ro B col using (FitsC; rd-regs; module At)
+  open BufStep ldConst k ro B owner fb col us using (Rd; rd-same; fits-al)
+  open Once.LinCore.VEmit.Emit fmt ldConst k ro using (module InFun)
+  open InFun owner B fb col us using (retOut)
+  open OpStep ldConst k ro B owner fb col us using (LSQ; module LSQ)
 
   -- the return's code is straight-line (its forms)
   retOut-all : ∀ {Q : AbstractInstr → Set} → LSQ Q → ∀ j ns → All Q (retOut j ns)
@@ -301,9 +301,9 @@ leave-∷ : ∀ (al : AllocState {FS}) f sl sv → AllocState.saved-frames al �
 leave-∷ al f sl sv e = cong (λ l → leave-frame-aux l al) e
 
 -- ★ a caller's code after the call: its results in, from its buffer — the forms keep the frames above and its slot `B`
-module FromBufFrames (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) where
-  open Once.LinCore.VEmit.Emit fmt ldConst k using (module InFun)
-  open InFun owner B fb col using (fromBuf)
+module FromBufFrames (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
+  open Once.LinCore.VEmit.Emit fmt ldConst k ro using (module InFun)
+  open InFun owner B fb col us using (fromBuf)
 
   private
     ne-B : ∀ c → ¬ suc (B + c) ≡ B
@@ -333,24 +333,24 @@ keeps-cur []       = []
 keeps-cur (K ∷ Ks) = Keeps.k-cur K ∷ keeps-cur Ks
 
 module JointRet (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ))
-                (k B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (LI Pm ps : ℕ → List ℕ)
+                (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) (LI Pm ps : ℕ → List ℕ)
                 (image : AbstractTrace) (FR : ℕ)
                 (gpfit : ∀ n → (col n <ᵇ k) ≡ true → (col n <ᵇ FrameSemantics.fs-gp FS) ≡ true)
                 (slfit : ∀ n → (col n <ᵇ k) ≡ false → (suc (B + col n) <ᵇ FR) ≡ true)
                 (bufit : ∀ j′ → j′ < suc B → (j′ <ᵇ FR) ≡ true) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; Env; gets; sets)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; retS; Susp; module Susp; leaveM)
-  open Joint ldConst fr VP k B owner fb col LI Pm ps image FR gpfit slfit
+  open Joint ldConst fr VP k ro B owner fb col us LI Pm ps image FR gpfit slfit
     using (Run; module Run; fits; straight-flat; Flat; module Flat; flat-++; step-eq; vm-runs)
   open Rel ldConst using (MemRel; module MemRel; cur; module Names)
   open Names k B using (rdC)
-  open RetStep ldConst k B owner fb col using (RetW; module RetW; retOut-core; retOut-all; restore-core; restore-keeps)
-  open OpStep ldConst k B owner fb col using (LSQ; gets-rd; gets-len)
-  open VopStep ldConst k B owner fb col using (gets-ns)
-  open BufStep ldConst k B owner fb col using (Rd; rd-same)
-  open Once.LinCore.VEmit.Emit fmt ldConst k using (module InFun)
-  open InFun owner B fb col using (retOut)
-  open Calls ldConst fr VP k image using (FunP; module FunP; SavedAt; module SavedAt; Chain; Frames; Top; module Top; chain-inv; chain-keep)
+  open RetStep ldConst k ro B owner fb col us using (RetW; module RetW; retOut-core; retOut-all; restore-core; restore-keeps)
+  open OpStep ldConst k ro B owner fb col us using (LSQ; gets-rd; gets-len)
+  open VopStep ldConst k ro B owner fb col us using (gets-ns)
+  open BufStep ldConst k ro B owner fb col us using (Rd; rd-same)
+  open Once.LinCore.VEmit.Emit fmt ldConst k ro using (module InFun)
+  open InFun owner B fb col us using (retOut)
+  open Calls ldConst fr VP k ro image using (FunP; module FunP; SavedAt; module SavedAt; Chain; Frames; Top; module Top; chain-inv; chain-keep)
   open FrameSemantics FS using (_≺_; ≺-irrefl)
   open FlatStepsAPI {FS} using ([]; _∷_)
   open FlatState using (fret)
@@ -362,12 +362,12 @@ module JointRet (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   LK = record { q-ld = kp-load ; q-st = kp-store ; q-sig = λ si → keeps-of (instr-sigop si) (λ _ _ → refl) (λ _ _ → refl) }
 
   -- the caller's side, under its own parameters
-  module CJ (P : FunP) = Joint ldConst fr VP k (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) image (FunP.FR P) (FunP.gpfit P) (FunP.slfit P)
-  module CO (P : FunP) = OpStep ldConst k (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P)
+  module CJ (P : FunP) = Joint ldConst fr VP k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) image (FunP.FR P) (FunP.gpfit P) (FunP.slfit P)
+  module CO (P : FunP) = OpStep ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P)
   module CN (P : FunP) = Names k (FunP.B P)
-  module CF (P : FunP) = FromBufFrames ldConst k (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P)
+  module CF (P : FunP) = FromBufFrames ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P)
   module CS (P : FunP) = Sets {FlatState} {StoredValue FS} (CN.rdC P) (FunP.col P)
-  module CE (P : FunP) = InFun (FunP.owner P) (FunP.B P) (FunP.fb P) (FunP.col P)
+  module CE (P : FunP) = InFun (FunP.owner P) (FunP.B P) (FunP.fb P) (FunP.col P) (FunP.us P)
   module CW (P : FunP) = Walk (FunP.LI P) (FunP.Pm P)
 
   private

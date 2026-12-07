@@ -51,7 +51,7 @@ okval false v x ()
 ∧-t : ∀ {a b} → a ≡ true → b ≡ true → a ∧ b ≡ true
 ∧-t refl refl = refl
 
-module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (col : ℕ → ℕ) where
+module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (B : ℕ) (col : ℕ → ℕ) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem)
   open Rel ldConst using (MemRel; module MemRel; cur; module Names)
   open Names k B using (rdC)

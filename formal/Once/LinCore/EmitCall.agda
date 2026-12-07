@@ -60,10 +60,10 @@ open LocState using (stackMem)
 open AllocState using (current-frame; saved-frames)
 open FrameSemantics FS using (Frame; _≺_; ≺-trans; ≺-irrefl)
 
-module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (image : AbstractTrace) where
+module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (image : AbstractTrace) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (Susp; susp; module Susp)
-  open Once.LinCore.VEmit.Emit fmt ldConst k using (module InFun; bufOf)
+  open Once.LinCore.VEmit.Emit fmt ldConst k ro using (module InFun; bufOf)
 
   W = StoredValue FS
 
@@ -85,7 +85,7 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       fnbuf    : bufOf fn ≤ B
       -- (D598) its blocks, each placed in the image and checked (a jump's target)
       blk      : ∀ l {b} → Machine.blockAt {FS} {ℕ} Data.Nat._≟_ ldConst fr (VFun.blocks fn) l ≡ just b
-               → Once.LinCore.EmitJump.JumpBlock.BlockAt fmt {FS} ldConst k B owner fb col LI Pm ps image l b
+               → Once.LinCore.EmitJump.JumpBlock.BlockAt fmt {FS} ldConst k ro B owner fb col us LI Pm ps image l b
       -- (D599) its jumps' and branches' targets there, of their arity
       tgts     : Once.LinCore.VCheckSound.targetsF fmt fn ≡ true
       -- (D602) each of its labels once at most in the image (where the branch's scan lands)
@@ -103,7 +103,7 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
   -- ★ a suspended caller, at a saved frame `f` (its reservation `sl`) and a return address `rpc`
   record SavedAt (P : FunP) (sp : Susp) (f : Frame) (sl rpc : ℕ) (fs : FlatState) : Set where
     open FunP P
-    open InFun owner B fb col using (fromBuf; codeC)
+    open InFun owner B fb col us using (fromBuf; codeC)
     open Walk LI Pm using (walk)
     open Defd LI Pm using (codeD)
     open Susp sp

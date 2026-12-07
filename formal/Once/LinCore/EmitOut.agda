@@ -68,13 +68,13 @@ o-alloc j = record
                             ; block-size = size-with j (AllocState.next-heap-ref al) (AllocState.block-size al) }
   ; o-exec = λ _ _ → refl ; o-cur = λ _ → refl ; o-slots = λ _ → refl }
 
-module OutStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) where
+module OutStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; run; outOf; stepI; set; Env)
   open Rel ldConst using (MemRel; module MemRel; cur; module Names)
   open Names k B using (rdC)
-  open Once.LinCore.VEmit.Emit fmt ldConst k using (module InFun)
-  open InFun owner B fb col using (put; insC)
-  open P ldConst k B col using (Post; module Post; FitsC; module At; rd-regs)
+  open Once.LinCore.VEmit.Emit fmt ldConst k ro using (module InFun)
+  open InFun owner B fb col us using (put; insC)
+  open P ldConst k ro B col using (Post; module Post; FitsC; module At; rd-regs)
 
   -- ★ `put d`: the `Output` word into `d`'s location
   put-core : ∀ d m fs → MemRel B m fs → LocState.halted (floc fs) ≡ false → FitsC (col d) fs

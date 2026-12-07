@@ -93,17 +93,17 @@ module VopShape (ldConst : ∀ {b} → Lit b → AbstractInstr) where
   {-# CATCHALL #-}
   vopI i             = true
 
-module VopStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) where
+module VopStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
   module V = Step {FS} {ℕ} Data.Nat._≟_ ldConst
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; run; Env; sets; gets; stepI; bufIn; argM; ansM; ansOut; opRun; bufOut; faultM)
   open Rel ldConst using (MemRel; module MemRel; module Names)
   open Names k B using (rdC)
-  open Once.LinCore.VEmit.Emit fmt ldConst k using (module InFun)
-  open InFun owner B fb col using (toBuf; argC; ansC; outC; insC; put; fromBuf)
-  open Kinds ldConst k using (toE; kinds; kind-reg; kind-none; kind-mem)
-  module E = Once.LinCore.VEmit.Emit fmt ldConst k
-  open BufStep ldConst k B owner fb col using (Rd)
-  open OpStep ldConst k B owner fb col
+  open Once.LinCore.VEmit.Emit fmt ldConst k ro using (module InFun)
+  open InFun owner B fb col us using (toBuf; argC; ansC; outC; insC; put; fromBuf)
+  open Kinds ldConst k ro using (toE; kinds; kind-reg; kind-none; kind-mem)
+  module E = Once.LinCore.VEmit.Emit fmt ldConst k ro
+  open BufStep ldConst k ro B owner fb col us using (Rd)
+  open OpStep ldConst k ro B owner fb col us
     using (Frame; module Frame; frame-al; Mid; module Mid; Armed; module Armed; Ready; Done; Seps;
            armed-reg; armed-mem; ans-none; ans-mem; out-reg; out-none; out-mem; ns-reg; op-hns;
            gets-len; gets-cons; sets-other; sets-def; sets-ns)
@@ -293,7 +293,7 @@ module VopStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (owne
                      (trans (cong (λ y → F (toE kA) y (length as)) (kinds (SigOpInfo.conB si)))
                             (cong (F (toE kA) (toE kB)) ln))
       fsE = runS (F (toE kA) (toE kB) (length ws)) fs
-      C = vop-core si as rs kA kB refl ws e m fs {Lin} {out} R h Fr ln le (OpStep.gets-rd ldConst k B owner fb col e as {ws} {fs} {Lin} g us nm)
+      C = vop-core si as rs kA kB refl ws e m fs {Lin} {out} R h Fr ln le (OpStep.gets-rd ldConst k ro B owner fb col us e as {ws} {fs} {Lin} g us nm)
                    (gets-ns e as g nsE) aok nok ex nm S
 
   -- the answer exists (D562's review item)
@@ -306,21 +306,21 @@ module VopStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (owne
 ------------------------------------------------------------------------
 
 module JointVop (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ))
-                (k B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (LI Pm ps : ℕ → List ℕ)
+                (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) (LI Pm ps : ℕ → List ℕ)
                 (image : AbstractTrace) (FR : ℕ)
                 (gpfit : ∀ n → (col n <ᵇ k) ≡ true → (col n <ᵇ FrameSemantics.fs-gp FS) ≡ true)
                 (slfit : ∀ n → (col n <ᵇ k) ≡ false → (suc (B + col n) <ᵇ FR) ≡ true)
                 (bufit : ∀ j′ → j′ < suc B → (j′ <ᵇ FR) ≡ true) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; Env; gets)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; stepS)
-  open Joint ldConst fr VP k B owner fb col LI Pm ps image FR gpfit slfit
+  open Joint ldConst fr VP k ro B owner fb col us LI Pm ps image FR gpfit slfit
     using (Run; module Run; fits; steps-core; DefsFacts; straight-flat; step-eq; vm-runs; Ends)
-  open VopStep ldConst k B owner fb col using (ArgOK; AnsOK; AnsEx; vop-step; vop-env; vop-dn; vop-hns)
+  open VopStep ldConst k ro B owner fb col us using (ArgOK; AnsOK; AnsEx; vop-step; vop-env; vop-dn; vop-hns)
   module VV = Step {FS} {ℕ} Data.Nat._≟_ ldConst
-  open OpStep ldConst k B owner fb col using (Frame; LSQ; toBuf-all; argC-all; ansC-all; outC-all)
-  open Once.LinCore.VEmit.Emit fmt ldConst k using (module InFun)
-  open InFun owner B fb col using (insC)
-  module E = Once.LinCore.VEmit.Emit fmt ldConst k
+  open OpStep ldConst k ro B owner fb col us using (Frame; LSQ; toBuf-all; argC-all; ansC-all; outC-all)
+  open Once.LinCore.VEmit.Emit fmt ldConst k ro using (module InFun)
+  open InFun owner B fb col us using (insC)
+  module E = Once.LinCore.VEmit.Emit fmt ldConst k ro
   open OnWalk LI Pm col using (defs-live; defs-sep)
   open Walk LI Pm using (walk)
 

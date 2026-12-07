@@ -111,11 +111,11 @@ ok-out rg v Input1 = refl
 ok-out rg v Output = refl
 ok-out rg v (Gp i) = refl
 
-module StoreStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) where
+module StoreStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; run; withI; withO)
   open Rel ldConst using (MemRel; module MemRel; cur; module Names)
   open Names k B using (rdC)
-  open P ldConst k B col using (FitsC; rd-regs)
+  open P ldConst k ro B col using (FitsC; rd-regs)
   open Stopped ldConst using (Stop)
 
   -- ★ a step that moves no colour: related and running, every colour as it was
@@ -235,8 +235,8 @@ module StoreStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (ow
           fsC : FlatState
           fsC = record fsB { floc = record sB { regs = writeReg rgB Output y } ; fpc = suc (fpc fsB) }
 
-  open Once.LinCore.VEmit.Emit fmt ldConst k using (module InFun)
-  open InFun owner B fb col using (insC)
+  open Once.LinCore.VEmit.Emit fmt ldConst k ro using (module InFun)
+  open InFun owner B fb col us using (insC)
 
   -- ★★ `vst p j s`'s code, from a related running state with `p`'s colour holding `x`, `s`'s `y`
   vst-core : ∀ p j s x y m fs → NS x → MemRel B m fs → LocState.halted (floc fs) ≡ false → FitsC (col p) fs → FitsC (col s) fs

@@ -52,15 +52,15 @@ open import Once.LinCore.EmitStop fmt {FS} using (NS; heapOf; gate-ns; ldOut; ld
 
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 
-module LoadStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) where
+module LoadStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; run; outOf; withI)
   open Rel ldConst using (MemRel; module MemRel; cur; module Names)
   open Names k B using (rdC)
-  open Once.LinCore.VEmit.Emit fmt ldConst k using (module InFun)
-  open InFun owner B fb col using (into)
-  open P ldConst k B col using (module Post; FitsC; rd-regs)
+  open Once.LinCore.VEmit.Emit fmt ldConst k ro using (module InFun)
+  open InFun owner B fb col us using (into)
+  open P ldConst k ro B col using (module Post; FitsC; rd-regs)
   open Stopped ldConst using (Stop)
-  open ValStep ldConst k B owner fb col using (Res; val-core; from-fs)
+  open ValStep ldConst k ro B owner fb col us using (Res; val-core; from-fs)
 
   -- ★ the VCode machine's load through `x`
   vldM : StoredValue FS → ℕ → Mem → Mem
@@ -116,7 +116,7 @@ module LoadStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (own
                       (trans (cong (λ G → exec-load-at-resolved j dst G sB) (gate-ns ns al j))
                         (trans (ld-res j dst (heapOf x) sB) (cong (λ v → exec-load-with-value dst v sB) mv-eq)))
 
-  open InFun owner B fb col using (insC)
+  open InFun owner B fb col us using (insC)
 
   -- ★★ `vld d p j`'s code, from a related running state with `p`'s colour holding `x`
   vld-core : ∀ d p j x m fs → NS x → MemRel B m fs → LocState.halted (floc fs) ≡ false → FitsC (col d) fs → FitsC (col p) fs

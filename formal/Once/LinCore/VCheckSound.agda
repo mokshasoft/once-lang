@@ -35,10 +35,11 @@ import Once.LinCore.VEmit
 import Once.LinCore.VCheck
 open import Once.LinCore.Flat using (Lit)
 open import Once.CCC.Machine.SMCore using (AbstractInstr)
+open import Once.CCC.Machine.SMCore using (RegOps)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; subst)
 open import Once.LinCore.VCode fmt using (VFun; module VFun; VBlock; module VBlock; VCode; VIns; _⨾_; jmp; brt; ret; leave;
-  vmov; vld; vst; vaddr; valloc; vfree; vlit; vtag; vcode; vop; vnz; vcall; vcallc)
+  vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vcall; vcallc)
 open import Once.LinCore.VAlloc fmt using (memN; unionN; minusN; Edges; pairs; module Walk; lookupL; paramsOf; livesF; blkG; blockAt;
   graphOf; module Graph)
 open import Once.LinCore.VCheck fmt using (apart; checkF; definedF; fixB; subN; module Defd)
@@ -208,6 +209,7 @@ module Sound (k : ℕ) (f : VFun ℕ) (col : ℕ → ℕ) (m : ℕ) (ok : checkF
     cross-tail n (vaddr d p j) c q          = mem-unionʳ n [] (cross c) q
     cross-tail n (valloc d j) c q           = mem-unionʳ n [] (cross c) q
     cross-tail n (vfree p j) c q            = mem-unionʳ n [] (cross c) q
+    cross-tail n (vfreec f′ l j) c q        = mem-unionʳ n [] (cross c) q
     cross-tail n (vlit d v) c q             = mem-unionʳ n [] (cross c) q
     cross-tail n (vtag d t) c q             = mem-unionʳ n [] (cross c) q
     cross-tail n (vcode d ℓ) c q            = mem-unionʳ n [] (cross c) q
@@ -246,11 +248,13 @@ module Sound (k : ℕ) (f : VFun ℕ) (col : ℕ → ℕ) (m : ℕ) (ok : checkF
               → apart col (pairs (VBlock.params b) (LI (l + l₀))) ≡ true × apart col (proj₂ (walk (VBlock.body b))) ≡ true
     blk-apart l₀ (b′ ∷ bs′) zero    refl a =
       let s₁ = all-++ ap (pairs (VBlock.params b′) (LI l₀)) a
-          s₂ = all-++ ap (proj₂ (walk (VBlock.body b′))) (proj₂ s₁)
+          s₀ = all-++ ap (pairs (VBlock.params b′) (VBlock.params b′)) (proj₂ s₁)
+          s₂ = all-++ ap (proj₂ (walk (VBlock.body b′))) (proj₂ s₀)
       in proj₁ s₁ , proj₁ s₂
     blk-apart l₀ (b′ ∷ bs′) (suc l) {b} e a =
       let s₁ = all-++ ap (pairs (VBlock.params b′) (LI l₀)) a
-          s₂ = all-++ ap (proj₂ (walk (VBlock.body b′))) (proj₂ s₁)
+          s₀ = all-++ ap (pairs (VBlock.params b′) (VBlock.params b′)) (proj₂ s₁)
+          s₂ = all-++ ap (proj₂ (walk (VBlock.body b′))) (proj₂ s₀)
           r  = blk-apart (suc l₀) bs′ l e (proj₂ s₂)
       in subst (λ j → apart col (pairs (VBlock.params b) (LI j)) ≡ true) (sym (off l l₀)) (proj₁ r) , proj₂ r
 
@@ -469,8 +473,8 @@ allI-at p f {i} {c} (inj₁ s)            q = ∧-l {p i} (allI-suffix p s (∧-
 allI-at p f {i} {c} (inj₂ (b , bi , s)) q =
   ∧-l {p i} (allI-suffix p s (all-in (λ b → allI p (VBlock.body b)) (VFun.blocks f) bi (∧-r {allI p (VFun.entry f)} q)))
 
-module Valid (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) where
-  open Once.LinCore.VEmit.Emit fmt ldConst k using (colOf)
+module Valid (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) where
+  open Once.LinCore.VEmit.Emit fmt ldConst k ro using (colOf)
 
   -- the colours the check counts to: every clamped colour below it
   mOf : VFun ℕ → ℕ

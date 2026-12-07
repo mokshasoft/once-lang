@@ -71,13 +71,13 @@ holds-same : ∀ {s₁ s₂ f} j ws → (∀ j′ → readLoc s₂ (AtStack f j�
 holds-same j []       e H        = tt
 holds-same j (w ∷ ws) e (h₁ , H) = trans (e j) h₁ , holds-same (suc j) ws e H
 
-module BufStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) where
+module BufStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem)
   open Rel ldConst using (MemRel; module MemRel; cur; module Names)
   open Names k B using (rdC)
-  open P ldConst k B col using (FitsC; rd-regs; module At)
-  open Once.LinCore.VEmit.Emit fmt ldConst k using (module InFun)
-  open InFun owner B fb col using (toSlot)
+  open P ldConst k ro B col using (FitsC; rd-regs; module At)
+  open Once.LinCore.VEmit.Emit fmt ldConst k ro using (module InFun)
+  open InFun owner B fb col us using (toSlot)
 
   -- ★ a buffer slot written: related, the slot its word, every other slot and every colour as they were
   record SlotW (m : Mem) (fs fs′ : FlatState) (j : ℕ) (x : StoredValue FS) : Set where
@@ -178,7 +178,7 @@ module BufStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (owne
       alloc  : falloc fs′ ≡ falloc fs
       runs   : LocState.halted (floc fs′) ≡ false
 
-  open InFun owner B fb col using (toBuf)
+  open InFun owner B fb col us using (toBuf)
 
   -- the layout's facts move with the allocator
   fits-al : ∀ {fs fs′} c → falloc fs′ ≡ falloc fs → FitsC c fs → FitsC c fs′

@@ -48,14 +48,14 @@ open MemOps {FS} using (readLoc; writeLocToStack)
 open AbstractExec {FS} using (load-src; reg-guard)
 open ExecFinal {FS} using (exec-load-with-value)
 
-module MovStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) where
+module MovStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem)
   open Rel ldConst using (MemRel; module MemRel; cur; module Names)
   open Names k B using (rdC)
-  open Once.LinCore.VEmit.Emit fmt ldConst k using (module InFun)
-  open InFun owner B fb col using (insC; locN)
+  open Once.LinCore.VEmit.Emit fmt ldConst k ro using (module InFun)
+  open InFun owner B fb col us using (insC; locN)
 
-  open P ldConst k B col using (Post; module Post; FitsC; module At)
+  open P ldConst k ro B col using (Post; module Post; FitsC; module At)
 
   -- two names at one location have one colour
   locN-col : ∀ s d → (locN s ≡ᵇ locN d) ≡ true → col s ≡ col d
