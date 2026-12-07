@@ -24,7 +24,7 @@
 {-# OPTIONS --guardedness #-}
 
 open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; z≤n)
-open import Data.Nat.Properties using (+-mono-≤; +-assoc; +-identityʳ)
+open import Data.Nat.Properties using (+-mono-≤; +-assoc; +-identityʳ; +-comm; +-monoʳ-≤; +-monoˡ-≤; ≤-trans; ≤-refl; ≤-reflexive; m≤m+n)
 open import Data.Bool using (Bool; true; false)
 open import Data.List using (List; []; _∷_; _++_; map)
 open import Data.List.Properties using (++-identityʳ; ++-assoc)
@@ -124,24 +124,26 @@ module VR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   record VStepSim (P : VProg) (v₀ : VState) : Set₁ where
     field
-      R         : ∀ {sh U′} → Codeᴵ sh U′ → Ret U′ T₀ → Cfg sh → ℕ → VState → Set
-      start-rel : R (mainᴵ ds f) []ʳ start 1 v₀
+      -- ★ D679: the last index is a CREDIT: control steps the machine made ahead of the image's loop
+      -- entries (a block it ran whole while the image follows its predicted path), spent one per entry
+      R         : ∀ {sh U′} → Codeᴵ sh U′ → Ret U′ T₀ → Cfg sh → ℕ → VState → ℕ → Set
+      start-rel : R (mainᴵ ds f) []ʳ start 1 v₀ 0
       start-log : LocState.ev-log (lo v₀) ≡ []
-      prim-at   : ∀ {sh U′} {c : Codeᴵ sh U′} {r m n σ} → R c r m n σ → PrimAt c
+      prim-at   : ∀ {sh U′} {c : Codeᴵ sh U′} {r m n σ k} → R c r m n σ k → PrimAt c
       -- ★ one image step, from a related state in the machine's world
-      step : ∀ {sh U′ sh′ U″} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m n t} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀} {m′ n′ h σ}
-           → (st : StepI c r m n t c′ r′ m′ n′) → InvI m r n h → R c r m n σ → Agrees st (flatOf σ)
-           → Σ ℕ λ N → (R c′ r′ m′ n′ (stepsS P N σ) ⊎ VHalt P c′ σ N)
+      step : ∀ {sh U′ sh′ U″} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m n t} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀} {m′ n′ h σ k}
+           → (st : StepI c r m n t c′ r′ m′ n′) → InvI m r n h → R c r m n σ k → Agrees st (flatOf σ)
+           → Σ ℕ λ N → Σ ℕ λ k′ → (R c′ r′ m′ n′ (stepsS P N σ) k′ ⊎ VHalt P c′ σ N)
                × LocState.ev-log (lo (stepsS P N σ)) ≡ LocState.ev-log (lo σ) ++ evsOf t
-               × isLoop st ≤ vctrls {FS} ldConst fr P N σ
+               × isLoop st + k′ ≤ vctrls {FS} ldConst fr P N σ + k
       -- ★ main's `end`, nothing to return to: the machine leaves, its log kept
-      end-out : ∀ {m n σ} → R (end {sh = T₀}) []ʳ m n σ
+      end-out : ∀ {m n σ k} → R (end {sh = T₀}) []ʳ m n σ k
               → Σ ℕ λ N → LocState.halted (lo (stepsS P N σ)) ≡ true
                   × ending (lo (stepsS P N σ)) ≡ (true , LocState.faulted (lo σ))
                   × LocState.ev-log (lo (stepsS P N σ)) ≡ LocState.ev-log (lo σ)
                   × LocState.halted (lo σ) ≡ false
       -- ★ no related state is at `halted`
-      no-halted : ∀ {sh U′} {r : Ret U′ T₀} {m n σ} → R (halted {sh} {U′}) r m n σ → ⊥
+      no-halted : ∀ {sh U′} {r : Ret U′ T₀} {m n σ k} → R (halted {sh} {U′}) r m n σ k → ⊥
 
   ----------------------------------------------------------------------
   -- 3. the world's agreement along an image run (`AgreeRun`'s, over `PrimAt`)
@@ -289,14 +291,14 @@ module VR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
     -- where a run lands from `σ`
     Lands : ∀ {sh U′} → List SigOpEvent → Codeᴵ sh U′ → Ret U′ T₀ → Cfg sh → ℕ → VState → Set
-    Lands E c r m n σ = Σ ℕ λ N → (R c r m n (stepsS P N σ) ⊎ VHalt P c σ N)
+    Lands E c r m n σ = Σ ℕ λ N → Σ ℕ λ k′ → (R c r m n (stepsS P N σ) k′ ⊎ VHalt P c σ N)
                           × LocState.ev-log (lo (stepsS P N σ)) ≡ LocState.ev-log (lo σ) ++ E
 
     private
       -- a landing seen from `A` steps earlier
-      shift : ∀ {sh U′} {c : Codeᴵ sh U′} {r m n} A B σ
-            → (R c r m n (stepsS P B (stepsS P A σ)) ⊎ VHalt P c (stepsS P A σ) B) → (R c r m n (stepsS P (A + B) σ) ⊎ VHalt P c σ (A + B))
-      shift {c = c} {r} {m} {n} A B σ (inj₁ G) = inj₁ (subst (R c r m n) (sym (steps-+ A B σ)) G)
+      shift : ∀ {sh U′} {c : Codeᴵ sh U′} {r m n k} A B σ
+            → (R c r m n (stepsS P B (stepsS P A σ)) k ⊎ VHalt P c (stepsS P A σ) B) → (R c r m n (stepsS P (A + B) σ) k ⊎ VHalt P c σ (A + B))
+      shift {c = c} {r} {m} {n} {k} A B σ (inj₁ G) = inj₁ (subst (λ z → R c r m n z k) (sym (steps-+ A B σ)) G)
       shift A B σ (inj₂ (e , h , N₀ , h₀ , en)) =
         inj₂ (e , subst (λ z → LocState.halted (lo z) ≡ true) (sym (steps-+ A B σ)) h
              , A + N₀ , subst (λ z → LocState.halted (lo z) ≡ false) (sym (steps-+ A N₀ σ)) h₀
@@ -305,52 +307,66 @@ module VR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           subst₂′ : ∀ {x x′ y y′} → x ≡ x′ → y ≡ y′ → ending (lo x) ≡ ending (lo y) → ending (lo x′) ≡ ending (lo y′)
           subst₂′ refl refl e = e
 
-    -- ★ a whole run from a related state, with a control step for every loop entry
-    wholeC : ∀ {sh U′ sh′ U″} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m n t} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀} {m′ n′ h σ L}
-           → (run : StepsI c r m n t c′ r′ m′ n′) → InvI m r n h → AgreesAllV L run → R c r m n σ
+    -- the credit's arithmetic: a step's entries and what it leaves, then the rest's
+    amort : ∀ a b k k₁ k₂ V₁ V₂ → a + k₁ ≤ V₁ + k → b + k₂ ≤ V₂ + k₁ → (a + b) + k₂ ≤ (V₁ + V₂) + k
+    amort a b k k₁ k₂ V₁ V₂ c₁ c₂ =
+      ≤-trans (≤-reflexive (+-assoc a b k₂))
+      (≤-trans (+-monoʳ-≤ a c₂)
+      (≤-trans (≤-reflexive (trans (cong (a +_) (+-comm V₂ k₁)) (sym (+-assoc a k₁ V₂))))
+      (≤-trans (+-monoˡ-≤ V₂ c₁)
+               (≤-reflexive (trans (+-assoc V₁ k V₂) (trans (cong (V₁ +_) (+-comm k V₂)) (sym (+-assoc V₁ V₂ k))))))))
+
+    -- ★ a whole run from a related state, with a control step for every loop entry, less the credit
+    -- held at the start, plus the credit left
+    wholeC : ∀ {sh U′ sh′ U″} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m n t} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀} {m′ n′ h σ L k}
+           → (run : StepsI c r m n t c′ r′ m′ n′) → InvI m r n h → AgreesAllV L run → R c r m n σ k
            → LocState.ev-log (lo σ) ≡ L
-           → Σ (Lands (evsOf t) c′ r′ m′ n′ σ) λ La → loops run ≤ vctrls {FS} ldConst fr P (proj₁ La) σ
-    wholeC {σ = σ} done inv ag G _ = (0 , inj₁ G , sym (++-identityʳ (LocState.ev-log (lo σ)))) , z≤n
-    wholeC {c′ = c″} {r′ = r″} {m′ = m″} {n′ = n″} {σ = σ}
+           → Σ (Lands (evsOf t) c′ r′ m′ n′ σ) λ La → loops run + proj₁ (proj₂ La) ≤ vctrls {FS} ldConst fr P (proj₁ La) σ + k
+    wholeC {σ = σ} {k = k} done inv ag G _ = (0 , k , inj₁ G , sym (++-identityʳ (LocState.ev-log (lo σ)))) , ≤-refl
+    wholeC {c′ = c″} {r′ = r″} {m′ = m″} {n′ = n″} {σ = σ} {k = k}
            (_⟫_ {c′ = c₁} {r′ = r₁} {m′ = m₁} {n′ = n₁} {t₁ = t₁} {t₂ = t₂} st rest) inv (a₁ , ag) G lL =
       go (step st inv G (a₁ (flatOf σ) (prim-at G) lL))
       where
-        go : (Σ ℕ λ N → (R c₁ r₁ m₁ n₁ (stepsS P N σ) ⊎ VHalt P c₁ σ N)
+        go : (Σ ℕ λ N → Σ ℕ λ k₁ → (R c₁ r₁ m₁ n₁ (stepsS P N σ) k₁ ⊎ VHalt P c₁ σ N)
                 × LocState.ev-log (lo (stepsS P N σ)) ≡ LocState.ev-log (lo σ) ++ evsOf t₁
-                × isLoop st ≤ vctrls {FS} ldConst fr P N σ)
-           → Σ (Lands (evsOf (t₁ ++ t₂)) c″ r″ m″ n″ σ) λ La → loops (st ⟫ rest) ≤ vctrls {FS} ldConst fr P (proj₁ La) σ
-        go (N₁ , inj₁ G₁ , lg₁ , c₁) =
-          let ((N₂ , L₂ , lg₂) , c₂) = wholeC rest (proj₂ (inv-stepI st inv)) ag G₁ (trans lg₁ (cong (_++ evsOf t₁) lL))
-          in (N₁ + N₂ , shift N₁ N₂ σ L₂
+                × isLoop st + k₁ ≤ vctrls {FS} ldConst fr P N σ + k)
+           → Σ (Lands (evsOf (t₁ ++ t₂)) c″ r″ m″ n″ σ) λ La
+               → loops (st ⟫ rest) + proj₁ (proj₂ La) ≤ vctrls {FS} ldConst fr P (proj₁ La) σ + k
+        go (N₁ , k₁ , inj₁ G₁ , lg₁ , c₁) =
+          let ((N₂ , k₂ , L₂ , lg₂) , c₂) = wholeC rest (proj₂ (inv-stepI st inv)) ag G₁ (trans lg₁ (cong (_++ evsOf t₁) lL))
+          in (N₁ + N₂ , k₂ , shift N₁ N₂ σ L₂
              , log-join t₁ t₂ lg₁ (subst (λ z → LocState.ev-log (lo z) ≡ LocState.ev-log (lo (stepsS P N₁ σ)) ++ evsOf t₂)
                                          (sym (steps-+ N₁ N₂ σ)) lg₂))
-             , subst (_ ≤_) (sym (vctrls-+ N₁ N₂ σ)) (+-mono-≤ c₁ c₂)
-        go (N₁ , inj₂ (e , hlt , pre) , lg₁ , c₁) =
+             , subst (λ z → loops (st ⟫ rest) + k₂ ≤ z + k) (sym (vctrls-+ N₁ N₂ σ))
+                     (amort (isLoop st) (loops rest) k k₁ k₂ _ _ c₁ c₂)
+        go (N₁ , k₁ , inj₂ (e , hlt , pre) , lg₁ , c₁) =
           let (e′ , t0 , l0) = rest-halt rest e
-          in (N₁ , inj₂ (e′ , hlt , pre) , log-halt t₁ lg₁ t0)
-             , subst (_≤ _) (sym (trans (cong (isLoop st +_) l0) (+-identityʳ (isLoop st)))) c₁
+          in (N₁ , k₁ , inj₂ (e′ , hlt , pre) , log-halt t₁ lg₁ t0)
+             , subst (λ z → (isLoop st + z) + k₁ ≤ _) (sym l0) (subst (λ z → z + k₁ ≤ _) (sym (+-identityʳ (isLoop st))) c₁)
 
-    -- ★ from the start
+    -- ★ from the start: no credit, so every loop entry has its control step
     from-start : ∀ {sh U′ t} {c′ : Codeᴵ sh U′} {r′ : Ret U′ T₀} {m′ n′}
                → (run : StepsI (mainᴵ ds f) []ʳ start 1 t c′ r′ m′ n′) → AgreesAllV [] run
                → Σ (Lands (evsOf t) c′ r′ m′ n′ v₀) λ La → loops run ≤ vctrls {FS} ldConst fr P (proj₁ La) v₀
-    from-start run ag = wholeC run start-invI ag start-rel start-log
+    from-start run ag =
+      let (La , c) = wholeC run start-invI ag start-rel start-log
+      in La , ≤-trans (m≤m+n (loops run) (proj₁ (proj₂ La))) (≤-trans c (≤-reflexive (+-identityʳ _)))
 
     private
       fin-case : ∀ {sh U′ t} {c′ : Codeᴵ sh U′} {r′ : Ret U′ T₀} {m′ n′} → (fin : Final c′ r′)
                → Lands (evsOf t) c′ r′ m′ n′ v₀
                → Σ ℕ λ N → LocState.halted (lo (stepsS P N v₀)) ≡ true
                    × LocState.ev-log (lo (stepsS P N v₀)) ≡ evsOf t × VEndLeft {FS} ldConst fr P v₀ fin N
-      fin-case {t = t} f-end (N , inj₁ G , lg) =
+      fin-case {t = t} f-end (N , _ , inj₁ G , lg) =
         let (M , hlt , en , lg₂ , run₀) = end-out G
             σN = stepsS P N v₀
         in N + M , subst (λ z → LocState.halted (lo z) ≡ true) (sym (steps-+ N M v₀)) hlt
            , subst (λ z → LocState.ev-log (lo z) ≡ evsOf t) (sym (steps-+ N M v₀))
                    (trans lg₂ (trans lg (cong (_++ evsOf t) start-log)))
            , N , run₀ , subst (λ z → ending (lo z) ≡ (true , LocState.faulted (lo σN))) (sym (steps-+ N M v₀)) en
-      fin-case f-end (_ , inj₂ (() , _) , _)
-      fin-case f-halt (_ , inj₁ G , _) = ⊥-elim (no-halted G)
-      fin-case {t = t} f-halt (N , inj₂ (_ , hlt , pre) , lg) = N , hlt , trans lg (cong (_++ evsOf t) start-log) , pre
+      fin-case f-end (_ , _ , inj₂ (() , _) , _)
+      fin-case f-halt (_ , _ , inj₁ G , _) = ⊥-elim (no-halted G)
+      fin-case {t = t} f-halt (N , _ , inj₂ (_ , hlt , pre) , lg) = N , hlt , trans lg (cong (_++ evsOf t) start-log) , pre
 
     -- ★★ VLower's simulation's joint: the VCode machine's runs are the core's
     vlowered : VLowered {FS} ldConst fr ds f Wι []
@@ -358,5 +374,5 @@ module VR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       { vprog = P ; v-start = v₀
       ; ends = λ {t = t} run w fin → fin-case {t = t} fin (proj₁ (from-start run (agrees-allV run w)))
       ; from-startC = λ {t = t} run w →
-          let ((N , _ , lg) , c) = from-start run (agrees-allV run w)
+          let ((N , _ , _ , lg) , c) = from-start run (agrees-allV run w)
           in N , trans lg (cong (_++ evsOf t) start-log) , c }

@@ -28757,3 +28757,18 @@ own SigOps.**
   - It is `ImageSimRun.simI` on `sumRun`'s run, an `OutI` to the context's code with the fold's value
     pushed.
   - Its woven cell trace shows the world nothing (`ios mt ≡ []`).
+
+**D679 (2026-12-07, unattended under keep-going, for review): VStepSim's loop obligation is amortised (a credit).**
+- `VStepSim.step` demanded `isLoop st ≤ vctrls N σ` per image step: each loop entry paid by a control
+  step of the machine in the same step.
+- D673's lag cannot meet that. While the image walks the recognised fold block (a loop, down and back),
+  the VCode side waits at its call (N = 0), and the image's loop entries go unpaid.
+- Decision: `R` carries a credit `k`, the control steps the machine made ahead of the image.
+  - `step` proves `isLoop st + k′ ≤ vctrls N σ + k`; `start-rel` holds at credit 0.
+  - `Whole.wholeC` proves `loops run + k′ ≤ vctrls + k` (`amort`), so `from-start` keeps exactly
+    `loops run ≤ vctrls`. `VLowered` and its consumers are unchanged.
+- How the sum arm uses it: VCode runs the whole call (its loop) at the image's call step, and is then
+  AHEAD. The image follows its predicted io-free path (`SumFoldPath`) at N = 0, its loop entries paid
+  from the credit, which is the path's remaining `loops`.
+- Principle: amortised fuel, the standard device for a simulation whose two sides take their loop
+  steps at different times. The theorem's statement does not change.
