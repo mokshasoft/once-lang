@@ -164,7 +164,7 @@ asR = arch-semantics riscv64
 -- with x86-64's application, field for field.
 ------------------------------------------------------------------------
 open import Once.Adequacy.ArchCorrectness.RiscV64.ConcFlatSim o
-  rv64-frame-semantics refl refl refl riscv64-slot-addr-no-wrap
+  rv64-frame-semantics refl refl refl (λ si → refl) refl riscv64-slot-addr-no-wrap
   riscv64-reg-range
   (RBr.AddrNoWrap.ret-no-wrap riscv64-addr-no-wrap)
   (RBr.LitFits.tag-fits riscv64-lit-fits) (RBr.LitFits.lit-fits riscv64-lit-fits)

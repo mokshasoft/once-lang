@@ -61,7 +61,7 @@ import Once.Target.RiscV64.Backend
 open import Once.Adequacy.ArchCorrectness.RiscV64.Entry o ι riscv64-reg-range riscv64-slot-addr-no-wrap riscv64-addr-no-wrap riscv64-lit-fits
   using (rv64-frame-semantics; entry-frame-riscv64; entry-regs; start-flat; entry-corr; entry-wf; entry-like)
 open import Once.Adequacy.ArchCorrectness.RiscV64.ConcFlatSim o
-  rv64-frame-semantics refl refl refl riscv64-slot-addr-no-wrap
+  rv64-frame-semantics refl refl refl (λ si → refl) refl riscv64-slot-addr-no-wrap
   riscv64-reg-range
   (RB.AddrNoWrap.ret-no-wrap riscv64-addr-no-wrap)
   (RB.LitFits.tag-fits riscv64-lit-fits) (RB.LitFits.lit-fits riscv64-lit-fits) (RB.float-fits o ι)

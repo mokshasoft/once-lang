@@ -52,6 +52,10 @@ open import Data.Maybe using (just)
 
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 import Data.List.Relation.Unary.All
+import Data.Bool
+import Once.SigOp.Info
+import Once.Arith.Machine.ThreeAddr
+import Once.CCC.Target.RiscV64.RegSigop
 open import Data.Product using (Σ)
 module Once.Adequacy.ArchCorrectness.RiscV64.ConcFlatSim
   (o : CanonicalName)
@@ -65,6 +69,11 @@ module Once.Adequacy.ArchCorrectness.RiscV64.ConcFlatSim
   -- …and its register count (plan 0.159 R4, D530): `fs-gp FS` is the `gp-k` of this
   -- target's roles, so every register the flat machine admits is one it has
   (gp-eq : FrameSemantics.fs-gp FS ≡ 2)
+  -- D643/D646: the frame semantics computes inline the SigOps this arch does, and reads no
+  -- operand from memory (`refl` at riscv64's)
+  (rsig-eq : ∀ {A B} (si : Once.SigOp.Info.SigOpInfo A B)
+           → FrameSemantics.fs-rsig FS si ≡ Once.Arith.Machine.ThreeAddr.ThreeAddr.inline? Once.CCC.Target.RiscV64.RegSigop.arch si)
+  (memop-eq : FrameSemantics.fs-memop FS ≡ Data.Bool.false)
   -- THE SLOT ADDRESS DOES NOT WRAP (plan 0.70 class, D087). riscv64 has no
   -- `lea`: it computes a slot's address with `addi`, a REAL add, so its
   -- `block-step-lea-slot` needs a range fact that x86-64's route never had.
@@ -266,11 +275,13 @@ r-nonhalt-noncall prog s (label _)    eq hnh = refl
 -- plan 0.119 D5: every control lowering is non-empty.
 open import Data.List using (length)
 open import Data.Nat using (s≤s; z≤n)
-open import Once.CCC.Machine.SMCore using (FlatCtrl; instr-ctrl; c-label; c-jmp; c-branch-tag-zero; c-entry; c-ret; c-call-fn; c-start; c-leave)
+open import Once.CCC.Machine.SMCore using (FlatCtrl; instr-ctrl; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; c-entry; c-ret; c-call-fn; c-start; c-leave)
 ctrl-len-arch : ∀ (c : FlatCtrl) → 1 ≤ length (compile-abstract (instr-ctrl c))
 ctrl-len-arch (c-label _) = s≤s z≤n
 ctrl-len-arch (c-jmp _) = s≤s z≤n
 ctrl-len-arch (c-branch-tag-zero _) = s≤s z≤n
+ctrl-len-arch (c-branch-reg _ Data.Bool.true _) = s≤s z≤n
+ctrl-len-arch (c-branch-reg _ Data.Bool.false _) = s≤s z≤n
 ctrl-len-arch (c-entry _ _) = s≤s z≤n
 ctrl-len-arch (c-ret _) = s≤s z≤n
 ctrl-len-arch (c-call-fn _) = s≤s z≤n
@@ -397,7 +408,7 @@ import Once.Adequacy.ArchCorrectness.RiscV64.FlatSimulation
 module FlatSimulation = Once.Adequacy.ArchCorrectness.RiscV64.FlatSimulation o FS word-eq fmt-eq using
   (block-step-lea-slot; room-step-riscv64; start-step-riscv64
   ; block-step-load-reg
-  ; block-step-c-label; block-step-free-heap
+  ; block-step-c-label; block-step-free-heap; block-step-free-chain; block-step-c-branch-reg
   ; block-step-save-closure-reg; block-step-load-tag
   ; block-step-load-slot; block-step-store-slot
   ; block-step-load-at; block-step-store-at; block-step-load-rec; block-step-store-rec; block-step-addr-at; addr-at-no-wrap; block-step-load-at-stack; block-step-store-at-stack
@@ -415,6 +426,8 @@ module FlatSimulation = Once.Adequacy.ArchCorrectness.RiscV64.FlatSimulation o F
   ; module CompiledCorrespondence)
 open FlatSimulation
 open FlatSimulation.CompiledCorrespondence using (CompiledCorr; BlockStep; BlockSteps)
+import Once.Adequacy.ArchCorrectness.RiscV64.RSigopStep
+module RSigopStep = Once.Adequacy.ArchCorrectness.RiscV64.RSigopStep o FS word-eq fmt-eq rsig-eq memop-eq
 open FlatSimulation.CompiledCorrespondence.CompiledCorr using (dataCorr; pc-off)
 open import Once.Adequacy.ArchCorrectness.RiscV64.FlatCorrespondence FS word-eq using
   (module FlatCorrespondence)
@@ -533,7 +546,7 @@ stuck-c-branch-tag-zero ev env prog fs s m loc cc h ftq i-eq r-eq rd fl-eq = λ 
 private
   rv-zf : ∀ (s : R.State) r z → FlatMachine.polar {FS} z (just (R.readReg (R.State.regs s) (Once.Adequacy.ArchCorrectness.FlatCore.RegRoles.RegRoles.areg riscv64-roles r) Data.Nat.≡ᵇ 0)) ≡ just true
         → FlatMachine.polar {FS} z (just (R.readReg (R.State.regs s) (Once.CCC.Target.RiscV64.AbstractToRiscV.reg-for r) Data.Nat.≡ᵇ 0)) ≡ just true
-  rv-zf s r z e = subst (λ q → FlatMachine.polar {FS} z (just (R.readReg (R.State.regs s) q Data.Nat.≡ᵇ 0)) ≡ just true) (sym (FCr.reg-for-areg r)) e
+  rv-zf s r z e = subst (λ q → FlatMachine.polar {FS} z (just (R.readReg (R.State.regs s) q Data.Nat.≡ᵇ 0)) ≡ just true) (sym (FCr.reg-for-areg FS word-eq r)) e
 
   not-t : ∀ b → just (Data.Bool.not b) ≡ just true → b ≡ false
   not-t false _ = refl
@@ -593,6 +606,7 @@ riscv64-stuck-steps = record
 riscv64-block-steps : BlockSteps
 riscv64-block-steps = record
   { bs-load-reg             = block-step-load-reg
+  ; bs-r-sigop              = RSigopStep.block-step-r-sigop
   ; bs-c-label              = block-step-c-label
   ; bs-free-heap            = block-step-free-heap
   ; bs-free-chain           = block-step-free-chain
