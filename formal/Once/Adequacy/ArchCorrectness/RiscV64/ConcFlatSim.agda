@@ -528,10 +528,59 @@ stuck-c-branch-tag-zero ev env prog fs s m loc cc h ftq i-eq r-eq rd fl-eq = λ 
              ≡ just post-beq
     step-beq rewrite find-label-none-corr prog m fl-eq = refl
 
+-- D641: THE REGISTER BRANCH, TAKEN TO A MISSING LABEL: the one `beq/bne` halts
+-- the machine (`find-label-none-corr`), as the flat machine halts.
+private
+  rv-zf : ∀ (s : R.State) r z → FlatMachine.polar {FS} z (just (R.readReg (R.State.regs s) (Once.Adequacy.ArchCorrectness.FlatCore.RegRoles.RegRoles.areg riscv64-roles r) Data.Nat.≡ᵇ 0)) ≡ just true
+        → FlatMachine.polar {FS} z (just (R.readReg (R.State.regs s) (Once.CCC.Target.RiscV64.AbstractToRiscV.reg-for r) Data.Nat.≡ᵇ 0)) ≡ just true
+  rv-zf s r z e = subst (λ q → FlatMachine.polar {FS} z (just (R.readReg (R.State.regs s) q Data.Nat.≡ᵇ 0)) ≡ just true) (sym (FCr.reg-for-areg r)) e
+
+  not-t : ∀ b → just (Data.Bool.not b) ≡ just true → b ≡ false
+  not-t false _ = refl
+  not-t true  ()
+
+stuck-c-branch-reg : ∀ {hv : HeapView} ev env prog fs s r z m → CompiledCorr hv prog fs s
+  → halted (floc fs) ≡ false
+  → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg r z m))
+  → FlatMachine.polar {FS} z (just (R.readReg (R.State.regs s) (Once.Adequacy.ArchCorrectness.FlatCore.RegRoles.RegRoles.areg riscv64-roles r) Data.Nat.≡ᵇ 0)) ≡ just true
+  → find-label prog m ≡ nothing
+  → StuckAt ev env (compile-trace prog) s
+stuck-c-branch-reg ev env prog fs s r true m cc h ftq w0 fl-eq = λ lg →
+  2 , trans (EE.RT.run-events-noncall ev env lg 1 (compile-trace prog) s
+               (beq RR rzero (once m)) halt-s fetch-b refl step-b)
+            (EE.RT.run-events-halted ev env lg 0 (compile-trace prog) (record s { halted = true }) refl)
+  where
+    RR = Once.CCC.Target.RiscV64.AbstractToRiscV.reg-for r
+    halt-s : R.State.halted s ≡ false
+    halt-s = trans (EE.CFC.FlatCorr.halt-eq (dataCorr cc)) h
+    fetch-b : R.fetch (compile-trace prog) (R.State.pc s) ≡ just (beq RR rzero (once m))
+    fetch-b = trans (cong (R.fetch (compile-trace prog)) (pc-off cc))
+                    (EE.FlatComposition.fetch-block-head prog (fpc fs) (instr-ctrl (c-branch-reg r true m)) ftq)
+    zf1 : (R.readReg (R.State.regs s) RR Data.Nat.≡ᵇ 0) ≡ true
+    zf1 = just-injective (rv-zf s r true w0)
+    step-b : R.execInstr (compile-trace prog) s (beq RR rzero (once m)) ≡ just (record s { halted = true })
+    step-b rewrite zf1 | find-label-none-corr prog m fl-eq = refl
+stuck-c-branch-reg ev env prog fs s r false m cc h ftq w0 fl-eq = λ lg →
+  2 , trans (EE.RT.run-events-noncall ev env lg 1 (compile-trace prog) s
+               (bne RR rzero (once m)) halt-s fetch-b refl step-b)
+            (EE.RT.run-events-halted ev env lg 0 (compile-trace prog) (record s { halted = true }) refl)
+  where
+    RR = Once.CCC.Target.RiscV64.AbstractToRiscV.reg-for r
+    halt-s : R.State.halted s ≡ false
+    halt-s = trans (EE.CFC.FlatCorr.halt-eq (dataCorr cc)) h
+    fetch-b : R.fetch (compile-trace prog) (R.State.pc s) ≡ just (bne RR rzero (once m))
+    fetch-b = trans (cong (R.fetch (compile-trace prog)) (pc-off cc))
+                    (EE.FlatComposition.fetch-block-head prog (fpc fs) (instr-ctrl (c-branch-reg r false m)) ftq)
+    zf0 : (R.readReg (R.State.regs s) RR Data.Nat.≡ᵇ 0) ≡ false
+    zf0 = not-t _ (rv-zf s r false w0)
+    step-b : R.execInstr (compile-trace prog) s (bne RR rzero (once m)) ≡ just (record s { halted = true })
+    step-b rewrite zf0 | find-label-none-corr prog m fl-eq = refl
+
 riscv64-stuck-steps : StuckSteps
 riscv64-stuck-steps = record
   { st-c-jmp                = stuck-c-jmp
   ; st-c-branch-tag-zero     = stuck-c-branch-tag-zero
+  ; st-c-branch-reg          = stuck-c-branch-reg
   }
 
 ------------------------------------------------------------------------
@@ -546,6 +595,7 @@ riscv64-block-steps = record
   { bs-load-reg             = block-step-load-reg
   ; bs-c-label              = block-step-c-label
   ; bs-free-heap            = block-step-free-heap
+  ; bs-free-chain           = block-step-free-chain
   -- the ONE shape that differs: riscv64 computes a slot address with `addi`,
   -- so it converts the field's `RunAt` into its own range fact (see above)
   ; bs-lea-slot             = riscv64-lea-slot
@@ -563,6 +613,7 @@ riscv64-block-steps = record
   ; bs-store-at-stack           = block-step-store-at-stack
   ; bs-c-branch-tag-zero        = block-step-c-branch-tag-zero
   ; bs-c-branch-tag-nz          = block-step-c-branch-tag-nz
+  ; bs-c-branch-reg             = block-step-c-branch-reg
   ; bs-out-nz                   = block-step-out-nz
   ; bs-c-thunk                  = block-step-c-thunk
   ; bs-c-ret                    = block-step-c-ret

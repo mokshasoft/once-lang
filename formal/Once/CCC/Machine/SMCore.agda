@@ -2440,6 +2440,28 @@ module AbstractExec {FS : FrameSemantics} where
   step-flt n f v l true  false (just nx) s al h = chain-flt n f nx l (proj₁ (freeBlock v s al)) (proj₂ (freeBlock v s al)) h
   step-flt n f v l true  false nothing   s al ()
 
+  -- ★ D642: the heap it leaves is a part of the heap it was given (it only clears)…
+  chain-heap : ∀ n f v l s (al : AllocState {FS}) hl {w}
+             → heapMem (proj₁ (chainFree n f v l s al)) hl ≡ just w → heapMem s hl ≡ just w
+  chain-heap n f v l s al hl {w} =
+    chain-ind (λ s′ _ → heapMem s′ hl ≡ just w → heapMem s hl ≡ just w)
+              (λ v′ s′ al′ p e → p (freeMem-just v′ (heapMem s′) hl e)) (λ s′ al′ p → p) n f v l s al (λ e → e)
+
+  -- …and it halts only where it faults
+  chain-halt : ∀ n f v l s (al : AllocState {FS}) → LocState.faulted (proj₁ (chainFree n f v l s al)) ≡ false
+             → LocState.halted (proj₁ (chainFree n f v l s al)) ≡ LocState.halted s
+  chain-halt n f v l s al nf =
+    out (chain-ind (λ s′ _ → (LocState.halted s′ ≡ LocState.halted s) ⊎ (LocState.faulted s′ ≡ true))
+                   (λ _ _ _ p → p) (λ _ _ _ → inj₂ refl) n f v l s al (inj₁ refl))
+    where
+      out : (LocState.halted (proj₁ (chainFree n f v l s al)) ≡ LocState.halted s)
+            ⊎ (LocState.faulted (proj₁ (chainFree n f v l s al)) ≡ true)
+          → LocState.halted (proj₁ (chainFree n f v l s al)) ≡ LocState.halted s
+      out (inj₁ e) = e
+      out (inj₂ e) = ⊥-elim (t≢f (trans (sym e) nf))
+        where t≢f : true ≡ false → ⊥
+              t≢f ()
+
   -- …and the allocator it gives is the one it was given, marked: a field the marks do not touch, set
   -- before, is set after
   chain-alloc-upd : ∀ n f v l s (al : AllocState {FS}) {u} → KeepsMarks u

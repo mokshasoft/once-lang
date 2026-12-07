@@ -247,6 +247,14 @@ branch-tag-scrutinee-wf prog fs m =
   lift-site (instr-ctrl (c-branch-tag-zero m)) (λ _ ()) (λ _ _ ()) _ (λ src fs₀ → RW.branch-tag-scrutinee-wf src fs₀ m)
     (λ _ _ _ c → c) prog fs
 
+-- D641: the register branch of the run passed its register check and tests a
+-- tag cell (only its not faulting: `RunWF.branch-reg-ok`)
+branch-reg-wf : ∀ prog (fs : FlatState) r z m → RunLow prog fs → LocState.halted (floc fs) ≡ false
+              → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg r z m))
+              → (regRd (floc fs) r ≡ true) × RW.TagCell (readReg (LocState.regs (floc fs)) r)
+branch-reg-wf prog fs r z m run h ftq =
+  RW.branch-reg-ok prog fs m z (regRd (floc fs) r) (readReg (LocState.regs (floc fs)) r) (step-ok prog fs (instr-ctrl (c-branch-reg r z m)) run h ftq)
+
 -- plan 0.123 B.4 α: the offset forms' sites
 load-at-target-ptr : ∀ prog (fs : FlatState) (r′ r : AbstractReg) (k : ℕ) → RunLow prog fs → LocState.halted (floc fs) ≡ false
                    → fetch prog (fpc fs) ≡ just (instr-load (s-word (p-at r′ k)) r)

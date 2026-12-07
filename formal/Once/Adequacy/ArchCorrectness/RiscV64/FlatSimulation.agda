@@ -54,7 +54,7 @@ module Once.Adequacy.ArchCorrectness.RiscV64.FlatSimulation
   (fmt-eq : FrameSemantics.float-format FS ≡ binary64)
   where
 
-open import Data.Nat using (ℕ; suc; _+_; zero; _∸_; _<_; s≤s; z≤n; _≤_; _<ᵇ_; _*_)
+open import Data.Nat using (ℕ; suc; _+_; zero; _∸_; _<_; s≤s; z≤n; _≤_; _<ᵇ_; _*_; _≡ᵇ_)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Product using (Σ)
 open import Once.Target.SymbolFresh using (host-exhausted-symbol; alloc-record-symbol)
@@ -63,7 +63,7 @@ open import Data.Nat.Properties using (+-identityʳ; +-assoc; +-comm)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Data.List using (List; []; _∷_; _++_; drop; length)
-open import Data.Bool using (false; true; if_then_else_)
+open import Data.Bool using (Bool; false; true; if_then_else_; not)
 import Data.Nat
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂)
 open import Once.CCC.Machine.SMCore
@@ -93,8 +93,8 @@ open import Once.Adequacy.ArchCorrectness.RiscV64.FlatComposition FS
   using (module FlatComposition)
 open FlatComposition using (blk-off; blk-len; fetch-block-head; blk-off-suc; fetch-block-nth; find-label-corr; fetch-block-2nd; fetch-block-3rd; find-thunk-corr)
 open import Once.Adequacy.ArchCorrectness.RiscV64.StepLemmas
-  using (exec-1; step-mv; step-li; step-label; step-ld; step-sd; step-addi; step-sltu; step-lla; step-lla-sym; step-j-found; step-beq-taken; step-beq-not; step-ret; step-jalr; step-jal-found; step-sub; step-bgeu-taken; step-bgeu-not; step-local-1; find-local-1-past-call; find-local-1-past-lower; step-bgeu2-taken; step-bgeu2-not; step-local-2; skip2; hit2)
-open import Once.CCC.Target.RiscV64.Syntax using (mv; li; label; ld; sd; addi; sltu; lla; lla-sym; beq; j; ret; jalr; jal; slots; sub; call-sym; bgeu-fwd; local-1; bgeu-fwd2; local-2)
+  using (exec-1; step-mv; step-li; step-label; step-ld; step-sd; step-addi; step-sltu; step-lla; step-lla-sym; step-j-found; step-beq-taken; step-beq-not; step-bne-taken; step-bne-not; step-ret; step-jalr; step-jal-found; step-sub; step-bgeu-taken; step-bgeu-not; step-local-1; find-local-1-past-call; find-local-1-past-lower; step-bgeu2-taken; step-bgeu2-not; step-local-2; skip2; hit2)
+open import Once.CCC.Target.RiscV64.Syntax using (mv; li; label; ld; sd; addi; sltu; lla; lla-sym; beq; bne; j; ret; jalr; jal; slots; sub; call-sym; bgeu-fwd; local-1; bgeu-fwd2; local-2)
 open import Once.Target.RiscV64.PhysReg using (Reg; ra; a0; t0; sp; zero; t1; t2; s2; s1)
 import Data.Integer as ℤ
 import Once.Spec.Word as OnceWord
@@ -150,7 +150,7 @@ module CompiledCorrespondence = Once.Adequacy.ArchCorrectness.FlatCore.CompiledC
        riscv64-link-claim
        R.State.pc Program compile-trace R.find-label blk-off blk-len R.exec
        R.W.modulus
-  using (BlockStep; BlockStepAt; BlockSteps; CompiledCorr; store-guard; module CompiledCorr)
+  using (chain-compiled; BlockStep; BlockStepAt; BlockSteps; CompiledCorr; store-guard; module CompiledCorr)
 open CompiledCorrespondence
 open CompiledCorrespondence.CompiledCorr using (ret-eq; code-eq; dataCorr; pc-off)
 
@@ -2255,6 +2255,107 @@ block-step-c-branch-tag-nz {hv} prog fs s n loc m cc h ft i-eq g r-eq rd = resul
                        (trans (cong (_+ 2) po)
                               (sym (blk-off-suc prog (fpc fs) (instr-ctrl (c-branch-tag-zero n)) ft)))
       ; ret-eq = ret-eq cc ; code-eq = code-eq cc }
+
+------------------------------------------------------------------------
+-- D641: THE REGISTER BRANCH, `beq/bne r, zero`. The register's word is 0
+-- exactly where the abstract test answers the tag 0 (the engine's `w-eq`; `zero`
+-- reads 0), so the machine jumps the abstract branch's way; taken, the label is
+-- there. Only the pc moves, on both machines (`brr-close`).
+private
+  brr-close : ∀ {hv : HeapView} prog (fs : FlatState) (s : R.State) q p → CompiledCorr hv prog fs s → p ≡ blk-off prog q
+            → CompiledCorr hv prog (record fs { fpc = q }) (record s { pc = p })
+  brr-close {hv} prog fs s q p cc pq = record
+    { dataCorr = record { gp-eq = C.FlatCorrespondence.FlatCorr.gp-eq dc ; in1-eq = C.FlatCorrespondence.FlatCorr.in1-eq dc ; out-eq = C.FlatCorrespondence.FlatCorr.out-eq dc
+                        ; clos-eq = C.FlatCorrespondence.FlatCorr.clos-eq dc ; halt-eq = C.FlatCorrespondence.FlatCorr.halt-eq dc ; sp-eq = C.FlatCorrespondence.FlatCorr.sp-eq dc ; frontier-eq = C.FlatCorrespondence.FlatCorr.frontier-eq dc ; dom-fresh = C.FlatCorrespondence.FlatCorr.dom-fresh dc ; dom-written = C.FlatCorrespondence.FlatCorr.dom-written dc ; dom-sized = C.FlatCorrespondence.FlatCorr.dom-sized dc ; heap-eq = C.FlatCorrespondence.FlatCorr.heap-eq dc
+                        ; lo-le = C.FlatCorrespondence.FlatCorr.lo-le dc ; stack-eq = C.FlatCorrespondence.FlatCorr.stack-eq dc ; lim-eq = C.FlatCorrespondence.FlatCorr.lim-eq dc }
+    ; pc-off = pq ; ret-eq = ret-eq cc ; code-eq = code-eq cc }
+    where dc = dataCorr cc
+
+  blen : ∀ r z m → blk-len (instr-ctrl (c-branch-reg r z m)) ≡ 1
+  blen r true  m = refl
+  blen r false m = refl
+
+  brr-taken : ∀ {hv : HeapView} prog fs s r z m jt → CompiledCorr hv prog fs s → halted (floc fs) ≡ false
+            → R.step-not-halted (compile-trace prog) s ≡ just (record s { pc = blk-off prog jt })
+            → FlatMachine.polar {FS} z (FlatMachine.reg-test {FS} (floc fs) r) ≡ just true → find-label prog m ≡ just jt
+            → BlockStep hv prog fs s (instr-ctrl (c-branch-reg r z m))
+  brr-taken {hv} prog fs s r z m jt cc h st a-eq fl =
+    _ , subst (λ k → R.exec k (compile-trace prog) s ≡ just (record s { pc = blk-off prog jt })) (sym (blen r z m))
+          (exec-1 {compile-trace prog} {0} {s} {record s { pc = blk-off prog jt }} halt-s st halt-s)
+      , subst (λ f → CompiledCorr hv prog f (record s { pc = blk-off prog jt })) (sym flat-eq) (brr-close prog fs s jt (blk-off prog jt) cc refl)
+    where
+      halt-s : R.State.halted s ≡ false
+      halt-s = trans (C.FlatCorrespondence.FlatCorr.halt-eq (dataCorr cc)) h
+      flat-eq : flat-exec-instr (instr-ctrl (c-branch-reg r z m)) prog fs ≡ record fs { fpc = jt }
+      flat-eq = trans (cong (λ b → FlatMachine.do-branch-test {FS} b m prog fs) a-eq) (cong (λ mj → FlatMachine.do-jump {FS} mj fs) fl)
+
+  brr-not : ∀ {hv : HeapView} prog fs s r z m → CompiledCorr hv prog fs s → halted (floc fs) ≡ false
+          → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg r z m))
+          → R.step-not-halted (compile-trace prog) s ≡ just (record s { pc = R.State.pc s + 1 })
+          → FlatMachine.polar {FS} z (FlatMachine.reg-test {FS} (floc fs) r) ≡ just false
+          → BlockStep hv prog fs s (instr-ctrl (c-branch-reg r z m))
+  brr-not {hv} prog fs s r z m cc h ft st a-eq =
+    _ , subst (λ k → R.exec k (compile-trace prog) s ≡ just (record s { pc = R.State.pc s + 1 })) (sym (blen r z m))
+          (exec-1 {compile-trace prog} {0} {s} {record s { pc = R.State.pc s + 1 }} halt-s st halt-s)
+      , subst (λ f → CompiledCorr hv prog f (record s { pc = R.State.pc s + 1 })) (sym flat-eq) (brr-close prog fs s (suc (fpc fs)) (R.State.pc s + 1) cc pco)
+    where
+      halt-s : R.State.halted s ≡ false
+      halt-s = trans (C.FlatCorrespondence.FlatCorr.halt-eq (dataCorr cc)) h
+      flat-eq : flat-exec-instr (instr-ctrl (c-branch-reg r z m)) prog fs ≡ record fs { fpc = suc (fpc fs) }
+      flat-eq = cong (λ b → FlatMachine.do-branch-test {FS} b m prog fs) a-eq
+      pco : R.State.pc s + 1 ≡ blk-off prog (suc (fpc fs))
+      pco = trans (cong (_+ 1) (pc-off cc)) (sym (trans (blk-off-suc prog (fpc fs) (instr-ctrl (c-branch-reg r z m)) ft) (cong (blk-off prog (fpc fs) +_) (blen r z m))))
+
+  just-inj : ∀ {A : Set} {a b : A} → just a ≡ just b → a ≡ b
+  just-inj refl = refl
+
+  not-flip : ∀ {a b} → not a ≡ b → a ≡ not b
+  not-flip {true}  refl = refl
+  not-flip {false} refl = refl
+
+  fx-b : ∀ {hv : HeapView} prog fs s r m → CompiledCorr hv prog fs s
+       → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg r true m))
+       → R.fetch (compile-trace prog) (R.State.pc s) ≡ just (beq (reg-for r) zero (once m))
+  fx-b prog fs s r m cc ft = trans (cong (R.fetch (compile-trace prog)) (pc-off cc)) (fetch-block-head prog (fpc fs) (instr-ctrl (c-branch-reg r true m)) ft)
+
+  fx-n : ∀ {hv : HeapView} prog fs s r m → CompiledCorr hv prog fs s
+       → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg r false m))
+       → R.fetch (compile-trace prog) (R.State.pc s) ≡ just (bne (reg-for r) zero (once m))
+  fx-n prog fs s r m cc ft = trans (cong (R.fetch (compile-trace prog)) (pc-off cc)) (fetch-block-head prog (fpc fs) (instr-ctrl (c-branch-reg r false m)) ft)
+
+  -- the engine's register (the role's) is the emitter's
+  w-at : ∀ s r z t → FlatMachine.polar {FS} z (just (R.readReg (R.State.regs s) (Once.Adequacy.ArchCorrectness.FlatCore.RegRoles.RegRoles.areg riscv64-roles r) ≡ᵇ 0)) ≡ just t
+       → FlatMachine.polar {FS} z (just (R.readReg (R.State.regs s) (reg-for r) ≡ᵇ 0)) ≡ just t
+  w-at s r z t e = subst (λ q → FlatMachine.polar {FS} z (just (R.readReg (R.State.regs s) q ≡ᵇ 0)) ≡ just t) (sym (C.reg-for-areg r)) e
+
+block-step-c-branch-reg : ∀ {hv : HeapView} prog fs s r z m t → CompiledCorr hv prog fs s → halted (floc fs) ≡ false
+  → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg r z m))
+  → FlatMachine.polar {FS} z (FlatMachine.reg-test {FS} (floc fs) r) ≡ just t
+  → FlatMachine.polar {FS} z (just (R.readReg (R.State.regs s) (Once.Adequacy.ArchCorrectness.FlatCore.RegRoles.RegRoles.areg riscv64-roles r) ≡ᵇ 0)) ≡ just t
+  → (t ≡ true → Σ ℕ (λ jt → find-label prog m ≡ just jt))
+  → BlockStep hv prog fs s (instr-ctrl (c-branch-reg r z m))
+block-step-c-branch-reg prog fs s r true m true cc h ft a-eq w-eq lbl =
+  brr-taken prog fs s r true m (proj₁ (lbl refl)) cc h
+    (step-beq-taken {compile-trace prog} {s} (fx-b prog fs s r m cc ft) (just-inj (w-at s r true true w-eq)) (find-label-corr prog m 0 (proj₁ (lbl refl)) (proj₂ (lbl refl))))
+    a-eq (proj₂ (lbl refl))
+block-step-c-branch-reg prog fs s r true m false cc h ft a-eq w-eq lbl =
+  brr-not prog fs s r true m cc h ft (step-beq-not {compile-trace prog} {s} (fx-b prog fs s r m cc ft) (just-inj (w-at s r true false w-eq))) a-eq
+block-step-c-branch-reg prog fs s r false m true cc h ft a-eq w-eq lbl =
+  brr-taken prog fs s r false m (proj₁ (lbl refl)) cc h
+    (step-bne-taken {compile-trace prog} {s} (fx-n prog fs s r m cc ft) (not-flip (just-inj (w-at s r false true w-eq))) (find-label-corr prog m 0 (proj₁ (lbl refl)) (proj₂ (lbl refl))))
+    a-eq (proj₂ (lbl refl))
+block-step-c-branch-reg prog fs s r false m false cc h ft a-eq w-eq lbl =
+  brr-not prog fs s r false m cc h ft (step-bne-not {compile-trace prog} {s} (fx-n prog fs s r m cc ft) (not-flip (just-inj (w-at s r false false w-eq)))) a-eq
+
+-- D642: the chain free: no code; the correspondence is the generic `chain-compiled`
+block-step-free-chain : ∀ {hv : HeapView} prog fs s n → CompiledCorr hv prog fs s → halted (floc fs) ≡ false
+  → fetch prog (fpc fs) ≡ just (instr-free-chain n)
+  → FlatMachine.gate-ok {FS} (instr-free-chain n) (floc fs) (falloc fs) ≡ true
+  → LocState.faulted (floc (FlatMachine.straight-go {FS} (instr-free-chain n) fs)) ≡ false
+  → BlockStep hv prog fs s (instr-free-chain n)
+block-step-free-chain {hv} prog fs s n cc h ft g nf =
+  s , refl , subst (λ z → CompiledCorr hv prog z s) (sym (FlatMachine.straight-pass {FS} (instr-free-chain n) fs g))
+    (chain-compiled prog fs s n cc nf (trans (pc-off cc) (sym (trans (blk-off-suc prog (fpc fs) (instr-free-chain n) ft) (+-identityʳ _)))))
 
 ------------------------------------------------------------------------
 -- ALLOCATION (plan 0.65 G2) — `mv a0, s2 ; addi s2, s2, n*8`.

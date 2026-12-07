@@ -1362,6 +1362,28 @@ branch-tag-scrutinee-wf prog fs m r h ftq = go-in1 (readReg (regs (floc fs)) Inp
     go-in1 (SV-Lit _ _) ie = ⊥-elim (true≢false (at rd ie ok))
     go-in1 (SV-Code _)  ie = ⊥-elim (true≢false (at rd ie ok))
 
+-- D641: THE REGISTER BRANCH that did not fault: its register passed the check,
+-- and holds a tag cell (the only words the test answers)
+branch-reg-ok : ∀ prog (fs : FlatState) m z b (v : StoredValue FS)
+        → LocState.faulted (floc (do-branch-test (polar z (ifRd b (tag-test (just v)))) m prog fs)) ≡ false
+        → (b ≡ true) × TagCell v
+branch-reg-ok prog fs m z     true  (SV-Tag k)              e = refl , tc-tag k
+branch-reg-ok prog fs m z     true  (SV-Ptr (AtDynamic hl)) e = refl , tc-ptr hl
+branch-reg-ok prog fs m true  true  (SV-Ptr (AtStack _ _))  ()
+branch-reg-ok prog fs m false true  (SV-Ptr (AtStack _ _))  ()
+branch-reg-ok prog fs m true  true  (SV-Lit _ _)            ()
+branch-reg-ok prog fs m false true  (SV-Lit _ _)            ()
+branch-reg-ok prog fs m true  true  (SV-Code _)             ()
+branch-reg-ok prog fs m false true  (SV-Code _)             ()
+branch-reg-ok prog fs m true  false v                       ()
+branch-reg-ok prog fs m false false v                       ()
+
+branch-reg-wf : ∀ prog (fs : FlatState) r z m → RunAt prog fs → halted (floc fs) ≡ false
+              → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg r z m))
+              → (regRd (floc fs) r ≡ true) × TagCell (readReg (regs (floc fs)) r)
+branch-reg-wf prog fs r z m run h ftq =
+  branch-reg-ok prog fs m z (regRd (floc fs) r) (readReg (regs (floc fs)) r) (step-ok prog fs (instr-ctrl (c-branch-reg r z m)) run h ftq)
+
 ------------------------------------------------------------------------
 
 -- THE FOUR IN-BOUNDS FACTS THE BLOCK-STEPS CONSUME, now read off the

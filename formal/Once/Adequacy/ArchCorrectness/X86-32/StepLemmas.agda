@@ -392,6 +392,13 @@ step-jne-not : ∀ {prog s n}
              → step-not-halted prog s ≡ just (record s { pc = pc s + 1 })
 step-jne-not ft zf-eq rewrite ft | zf-eq = refl
 
+-- D641: `test r,r` (the register branch's): ZF is the register's being 0
+step-test-rr : ∀ {prog s r}
+             → fetch prog (pc s) ≡ just (test (reg r) (reg r))
+             → step-not-halted prog s
+               ≡ just (record s { pc = pc s + 1 ; flags = mkflags (readReg (regs s) r ≡ᵇ 0) false false })
+step-test-rr ft rewrite ft = refl
+
 -- Plan 0.123 A.4: the room check's instructions (as on x86-64). `cmp` of two
 -- registers, the forward skip taken or not (CF or ZF), and its `1:` target.
 step-cmp-rr : ∀ {prog s r r'}

@@ -256,6 +256,20 @@ step-beq-not : ∀ {prog s rs1 rs2 target}
              → step-not-halted prog s ≡ just (record s { pc = pc s + 1 })
 step-beq-not ft ne rewrite ft | ne = refl
 
+-- D641: `bne` (the register branch's other polarity)
+step-bne-taken : ∀ {prog s rs1 rs2 target tgt}
+               → fetch prog (pc s) ≡ just (bne rs1 rs2 target)
+               → (readReg (regs s) rs1 ≡ᵇ readReg (regs s) rs2) ≡ false
+               → find-label prog target ≡ just tgt
+               → step-not-halted prog s ≡ just (record s { pc = tgt })
+step-bne-taken ft ne fl rewrite ft | ne | fl = refl
+
+step-bne-not : ∀ {prog s rs1 rs2 target}
+             → fetch prog (pc s) ≡ just (bne rs1 rs2 target)
+             → (readReg (regs s) rs1 ≡ᵇ readReg (regs s) rs2) ≡ true
+             → step-not-halted prog s ≡ just (record s { pc = pc s + 1 })
+step-bne-not ft eq rewrite ft | eq = refl
+
 -- Plan 0.123 A.4: the room check's skip, `bgeu rs1, rs2, 1f`, taken when
 -- rs1 ≥ rs2 (unsigned) and not when rs1 < rs2, and its `1:` target.
 step-bgeu-taken : ∀ {prog s rs1 rs2 tgt}

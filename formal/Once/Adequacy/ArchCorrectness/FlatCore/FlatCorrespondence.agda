@@ -110,7 +110,7 @@ open import Relation.Nullary using (yes; no; Dec; ¬_)
 open import Data.List using (List; []; _∷_)
 open import Data.Product using (proj₁; proj₂; _,_; _×_)
 open import Data.Maybe using (Maybe; just; nothing)
-open import Relation.Binary.PropositionalEquality using (refl; sym; trans; cong; cong₂; subst)
+open import Relation.Binary.PropositionalEquality using (refl; sym; trans; cong; cong₂; subst; subst₂)
 
 open import Once.Memory.HeapAddress
   using (HeapRef; sucHL; heap-loc; mkHeapRef; _≟HL_; HeapLocation; module HeapRef; module HeapLocation; offsetHL)
@@ -2853,3 +2853,43 @@ sim-store-rec {hv} r k fs s s' corr rg lt guard sm =
       ; lo-le = mkeep-lo-le corr sm
       ; stack-eq = windows-heap-store (rec-cell k) (enc-sv hv v) live corr sm
       ; lim-eq = mkeep-lim corr sm (dom-above hv live) }
+
+------------------------------------------------------------------------
+-- ★ D642: THE CHAIN FREE KEEPS THE CORRESPONDENCE. A chain free that did not
+-- fault changes the allocator's marks alone (`chain-alloc`, which the
+-- correspondence never reads), keeps the registers and the stack
+-- (`chain-keeps`) and the halt flag (`chain-halt`), and only clears heap cells
+-- (`chain-heap`): a cell it leaves is one it was given. Its code is none, so the
+-- machine state is the one before.
+------------------------------------------------------------------------
+chain-corr : ∀ {hv : HeapView} {fs : FlatState} {s : State} n → FlatCorr hv fs s
+           → LocState.faulted (floc (straight-go (instr-free-chain n) fs)) ≡ false
+           → FlatCorr hv (straight-go (instr-free-chain n) fs) s
+chain-corr {hv} {fs} {s} n corr nf = record
+  { in1-eq = trans (in1-eq corr) (cong (λ R → enc-sv hv (readReg R Input1)) (sym r-eq))
+  ; out-eq = trans (out-eq corr) (cong (λ R → enc-sv hv (readReg R Output)) (sym r-eq))
+  ; gp-eq = λ i re ok → trans (gp-eq corr i re (subst (λ R → reg-ok R (Gp i) ≡ true) r-eq ok))
+                              (cong (λ R → enc-sv hv (readReg R (Gp i))) (sym r-eq))
+  ; clos-eq = clos-eq corr
+  ; halt-eq = trans (halt-eq corr) (sym (AbstractExec.chain-halt {FS} n N O I (floc fs) al nf))
+  ; sp-eq = trans (sp-eq corr) (cong (λ a → frame-base (current-frame a)) (sym a-eq))
+  ; frontier-eq = frontier-eq corr
+  ; dom-fresh = λ {hl} d → subst (λ a → ref-id (heap-ref hl) < next-heap-ref a) (sym a-eq) (dom-fresh corr d)
+  ; dom-written = λ hl e → dom-written corr hl (AbstractExec.chain-heap {FS} n N O I (floc fs) al hl e)
+  ; dom-sized = λ hl b → dom-sized corr hl (subst (λ a → heap-offset hl < block-size a (ref-id (heap-ref hl))) a-eq b)
+  ; heap-eq = λ hl e → heap-eq corr hl (AbstractExec.chain-heap {FS} n N O I (floc fs) al hl e)
+  ; lo-le = lo-le corr
+  ; lim-eq = lim-eq corr
+  ; stack-eq = subst₂ (λ m fr → StackWindows (amap hv) (memory s) m (lo hv) fr) (sym st-eq) (cong frames-of (sym a-eq)) (stack-eq corr)
+  }
+  where
+    al = falloc fs
+    N = next-heap-ref al
+    O = readReg (regs (floc fs)) Output
+    I = readReg (regs (floc fs)) Input1
+    r-eq : regs (proj₁ (AbstractExec.chainFree {FS} n N O I (floc fs) al)) ≡ regs (floc fs)
+    r-eq = AbstractExec.chain-keeps {FS} regs (λ _ _ → refl) (λ _ → refl) n N O I (floc fs) al
+    st-eq : stackMem (proj₁ (AbstractExec.chainFree {FS} n N O I (floc fs) al)) ≡ stackMem (floc fs)
+    st-eq = AbstractExec.chain-keeps {FS} stackMem (λ _ _ → refl) (λ _ → refl) n N O I (floc fs) al
+    a-eq : proj₂ (AbstractExec.chainFree {FS} n N O I (floc fs) al) ≡ record al { freed = proj₁ (AbstractExec.chain-alloc {FS} n N O I (floc fs) al) }
+    a-eq = proj₂ (AbstractExec.chain-alloc {FS} n N O I (floc fs) al)

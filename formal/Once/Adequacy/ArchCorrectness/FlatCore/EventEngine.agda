@@ -31,7 +31,7 @@
 -- about the ABSTRACT machine and was never arch-specific to begin with.
 ------------------------------------------------------------------------
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _*_; _≤_; _<_; NonZero)
+open import Data.Nat using (ℕ; zero; suc; _+_; _*_; _≤_; _<_; NonZero; _≡ᵇ_)
 open import Data.Bool using (Bool; true; false)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.List using (List; []; _++_; drop)
@@ -125,7 +125,7 @@ open import Once.Adequacy.ArchCorrectness.FlatCore.RunLow o FS slot-size word-eq
 -- already binds). Same application, hence the same types.
 import Once.Adequacy.ArchCorrectness.FlatCore.FlatCorrespondence as FC
 module CFC = FC FS slot-size word-eq Reg roles State rreg memory xhalted heap-base
-  using (HeapView; Floor; Fresh; mkFloor; mkFresh; enc-sv; slots; stack-eq-cur; stack-read; rec-gate-open; RegsReal; module FlatCorr; module HeapView)
+  using (HeapView; Floor; Fresh; mkFloor; mkFresh; enc-sv; reg-eq; reg-rd-valid; slots; stack-eq-cur; stack-read; rec-gate-open; RegsReal; module FlatCorr; module HeapView)
 open CFC using (HeapView; slots)
 
 ------------------------------------------------------------------------
@@ -429,6 +429,14 @@ record StuckSteps : Set₁ where
       → readReg (regs (floc fs)) Input1 ≡ SV-Ptr loc
       → readLoc (floc fs) loc ≡ just (SV-Tag 0)
       → memory s (rreg s in1-reg + 0) ≡ just 0
+      → FlatMachine.find-label {FS} prog m ≡ nothing
+      → StuckAt ev env (compile-trace prog) s
+    -- D641: the register branch, taken (its register's zero test at its polarity)
+    st-c-branch-reg :
+      ∀ {hv : HeapView} ev env prog fs s r z m → CompiledCorr hv prog fs s
+      → halted (floc fs) ≡ false
+      → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg r z m))
+      → FlatMachine.polar {FS} z (just (rreg s (RegRoles.areg roles r) ≡ᵇ 0)) ≡ just true
       → FlatMachine.find-label {FS} prog m ≡ nothing
       → StuckAt ev env (compile-trace prog) s
 

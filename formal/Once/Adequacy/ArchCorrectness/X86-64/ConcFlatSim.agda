@@ -583,6 +583,59 @@ stuck-c-branch-tag-zero ev env prog fs s m loc cc h ftq i-eq r-eq rd fl-eq = λ 
     step-je : X.execInstr (compile-trace prog) post-cmp (je (once m)) ≡ just post-je
     step-je rewrite find-label-none-corr prog m fl-eq = refl
 
+
+-- D641: THE REGISTER BRANCH, TAKEN TO A MISSING LABEL: `test r,r`, then the
+-- jump halts the machine (`find-label-none-corr`), as the flat machine halts.
+stuck-c-branch-reg : ∀ {hv : HeapView} ev env prog fs s r z m → CompiledCorr hv prog fs s
+  → halted (floc fs) ≡ false
+  → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg r z m))
+  → FlatMachine.polar {FS} z (just (X.readReg (X.State.regs s) (Once.Adequacy.ArchCorrectness.FlatCore.RegRoles.RegRoles.areg x86-64-roles r) ≡ᵇ 0)) ≡ just true
+  → find-label prog m ≡ nothing
+  → EE.StuckAt ev env (compile-trace prog) s
+stuck-c-branch-reg ev env prog fs s r true m cc h ftq w0 fl-eq = λ lg →
+  3 , trans (RTx.RunTrace.run-events-noncall val-x86-64 (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-x86-64) ev env lg 2 (compile-trace prog) s
+               (test (reg R) (reg R)) halt-s fetch-test refl refl)
+      (trans (RTx.RunTrace.run-events-noncall val-x86-64 (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-x86-64) ev env lg 1 (compile-trace prog) post-test
+               (je (once m)) halt-s fetch-j refl step-j)
+             (RTx.RunTrace.run-events-halted val-x86-64 (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-x86-64) ev env lg 0 (compile-trace prog) (record post-test { halted = true }) refl))
+  where
+    R = C.reg-for r
+    halt-s : X.State.halted s ≡ false
+    halt-s = trans (C.FlatCorrespondence.FlatCorr.halt-eq (dataCorr cc)) h
+    fetch-test : X.fetch (compile-trace prog) (X.State.pc s) ≡ just (test (reg R) (reg R))
+    fetch-test = trans (cong (X.fetch (compile-trace prog)) (pc-off cc)) (fetch-block-head prog (fpc fs) (instr-ctrl (c-branch-reg r true m)) ftq)
+    post-test : X.State
+    post-test = record s { pc = X.State.pc s + 1 ; flags = X.mkflags (X.readReg (X.State.regs s) R ≡ᵇ 0) false false }
+    fetch-j : X.fetch (compile-trace prog) (X.State.pc post-test) ≡ just (je (once m))
+    fetch-j = trans (cong (λ p → X.fetch (compile-trace prog) (p + 1)) (pc-off cc)) (fetch-block-2nd prog (fpc fs) (instr-ctrl (c-branch-reg r true m)) ftq)
+    zf1 : (X.readReg (X.State.regs s) R ≡ᵇ 0) ≡ true
+    zf1 = Data.Maybe.Properties.just-injective (subst (λ q → just (X.readReg (X.State.regs s) q ≡ᵇ 0) ≡ just true) (sym (C.reg-for-areg r)) w0)
+    step-j : X.execInstr (compile-trace prog) post-test (je (once m)) ≡ just (record post-test { halted = true })
+    step-j rewrite zf1 | find-label-none-corr prog m fl-eq = refl
+stuck-c-branch-reg ev env prog fs s r false m cc h ftq w0 fl-eq = λ lg →
+  3 , trans (RTx.RunTrace.run-events-noncall val-x86-64 (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-x86-64) ev env lg 2 (compile-trace prog) s
+               (test (reg R) (reg R)) halt-s fetch-test refl refl)
+      (trans (RTx.RunTrace.run-events-noncall val-x86-64 (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-x86-64) ev env lg 1 (compile-trace prog) post-test
+               (jne (once m)) halt-s fetch-j refl step-j)
+             (RTx.RunTrace.run-events-halted val-x86-64 (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-x86-64) ev env lg 0 (compile-trace prog) (record post-test { halted = true }) refl))
+  where
+    R = C.reg-for r
+    halt-s : X.State.halted s ≡ false
+    halt-s = trans (C.FlatCorrespondence.FlatCorr.halt-eq (dataCorr cc)) h
+    fetch-test : X.fetch (compile-trace prog) (X.State.pc s) ≡ just (test (reg R) (reg R))
+    fetch-test = trans (cong (X.fetch (compile-trace prog)) (pc-off cc)) (fetch-block-head prog (fpc fs) (instr-ctrl (c-branch-reg r false m)) ftq)
+    post-test : X.State
+    post-test = record s { pc = X.State.pc s + 1 ; flags = X.mkflags (X.readReg (X.State.regs s) R ≡ᵇ 0) false false }
+    fetch-j : X.fetch (compile-trace prog) (X.State.pc post-test) ≡ just (jne (once m))
+    fetch-j = trans (cong (λ p → X.fetch (compile-trace prog) (p + 1)) (pc-off cc)) (fetch-block-2nd prog (fpc fs) (instr-ctrl (c-branch-reg r false m)) ftq)
+    nz0 : ∀ b → just (Data.Bool.not b) ≡ just true → b ≡ false
+    nz0 false _ = refl
+    nz0 true  ()
+    zf0 : (X.readReg (X.State.regs s) R ≡ᵇ 0) ≡ false
+    zf0 = nz0 _ (subst (λ q → just (Data.Bool.not (X.readReg (X.State.regs s) q ≡ᵇ 0)) ≡ just true) (sym (C.reg-for-areg r)) w0)
+    step-j : X.execInstr (compile-trace prog) post-test (jne (once m)) ≡ just (record post-test { halted = true })
+    step-j rewrite zf0 | find-label-none-corr prog m fl-eq = refl
+
 -- …and the supply record itself. Same role as `x86-64-block-steps`: the field
 -- types come FROM the record, so an interface weakened to fit one arch breaks
 -- here rather than silently.
@@ -590,6 +643,7 @@ x86-64-stuck-steps : EE.StuckSteps
 x86-64-stuck-steps = record
   { st-c-jmp                 = stuck-c-jmp
   ; st-c-branch-tag-zero     = stuck-c-branch-tag-zero
+  ; st-c-branch-reg          = stuck-c-branch-reg
   }
 
 postulate

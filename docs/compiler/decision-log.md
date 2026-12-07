@@ -28086,3 +28086,22 @@ target's registers had no concrete register.
   that is not a tag.
 - No code changes. The emitter writes each register before it reads it, and uses only the target's
   registers.
+
+**D642 (2026-12-07, unattended under keep-going, for review): the arch proof of the chain free and of the
+register branch. Each is one block-step field. The chain free's correspondence is proved once,
+generically; the register branch's field takes both machines' answer.**
+- The chain free has no code on any arch. A chain free that did not fault changes only the allocator's
+  marks (`chain-alloc`), which the correspondence never reads. It keeps the registers and the stack
+  (`chain-keeps`) and the halt flag (`SMCore.chain-halt`), and it only clears heap cells
+  (`SMCore.chain-heap`). So `FlatCorrespondence.chain-corr` and `CompiledCorrespondence.chain-compiled`
+  prove it once. Each arch's `bs-free-chain` is the empty run at the next block's pc. The engine gets
+  the gate and the no-fault from the run's soundness (`step-ok`).
+- The register branch is one field, `bs-c-branch-reg`, not a taken/not-taken pair (unlike
+  `bs-c-branch-tag-zero`/`-nz`). The engine supplies the abstract answer `t` at the branch's polarity,
+  the machine register's zero test at the same answer, and the label only when `t` is true. The engine
+  derives the machine side from `RunLow.branch-reg-wf`: the register passed the check (D641) and
+  holds a tag cell. Then `reg-eq` holds, and a heap pointer is nonzero (`dom-pos`). Taken to a missing
+  label, both machines halt (`StuckSteps.st-c-branch-reg`).
+- x86-64/x86-32: `test r,r; je/jne` (`StepLemmas.step-test-rr`). riscv64: one `beq/bne r, zero`
+  (`step-bne-taken/-not`). The x86 proofs are two copies of one shape, as the tag branch's are. A
+  generic "only the pc moved" correspondence lemma would remove the record rebuilds (cleanup, not done).

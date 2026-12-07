@@ -110,7 +110,7 @@ open AllocState using (block-size)
 open import Data.Bool using (true)
 open HeapLocation using (heap-ref)
 open HeapRef using (ref-id)
-open import Data.Nat using (zero; suc; _+_; _*_; _∸_; _≤_; _<_)
+open import Data.Nat using (zero; suc; _+_; _*_; _∸_; _≤_; _<_; _≡ᵇ_)
 open import Data.Nat.Properties using (<-irrefl; <-≤-trans; ≤-trans; m≤m+n)
 open import Data.List using ([]; _∷_; drop)
 open import Data.List.Properties using (drop-[])
@@ -137,7 +137,7 @@ import Once.Adequacy.ArchCorrectness.FlatCore.RunLow as RL
 -- application is by alias), so the two `RunAt`s are one type.
 private
   module CFC = FC FS slot-size word-eq Reg roles State rreg memory xhalted heap-base
-    using (FlatCorr; HeapView; RetAddrs; descend-view; Floor; Fresh; extend-view; frames-of; sep; slots; RegsReal; module FlatCorr; module HeapView)
+    using (chain-corr; FlatCorr; HeapView; RetAddrs; descend-view; Floor; Fresh; extend-view; frames-of; sep; slots; RegsReal; module FlatCorr; module HeapView)
   module CRC = RC o FS slot-size word-eq
   module CRL = RL o FS slot-size word-eq
     using (RunLow)
@@ -161,6 +161,22 @@ record CompiledCorr (hv : HeapView) (prog : AbstractTrace)
              → find-label (compile-trace prog) (thunk ℓ) ≡ just j
              → caddr hv ℓ ≡ j
 open CompiledCorr
+
+-- ★ D642: a chain free that did not fault keeps the correspondence at the same
+-- machine state (no code), its pc the next block's
+chain-compiled : ∀ {hv : HeapView} prog fs s n → CompiledCorr hv prog fs s
+               → LocState.faulted (floc (FlatMachine.straight-go {FS} (instr-free-chain n) fs)) ≡ false
+               → xpc s ≡ blk-off prog (suc (fpc fs))
+               → CompiledCorr hv prog (FlatMachine.straight-go {FS} (instr-free-chain n) fs) s
+chain-compiled {hv} prog fs s n cc nf pc′ = record
+  { dataCorr = CFC.chain-corr n (dataCorr cc) nf
+  ; pc-off = pc′
+  ; ret-eq = Relation.Binary.PropositionalEquality.subst
+               (λ a → RetAddrs (blk-off prog) (memory s) (link-claim s) (flink fs) (frames-of a) (fret fs))
+               (sym (Data.Product.proj₂ (AbstractExec.chain-alloc {FS} n (next-heap-ref (falloc fs))
+                       (readReg (regs (floc fs)) Output) (readReg (regs (floc fs)) Input1) (floc fs) (falloc fs))))
+               (ret-eq cc)
+  ; code-eq = code-eq cc }
 
 ------------------------------------------------------------------------
 -- THE ARCH-FREE HELPERS from `ConcFlatSim` (plan 0.65 G2 item 4, slice 1).
@@ -300,6 +316,14 @@ record BlockSteps : Set₁ where
       → fetch prog (fpc fs) ≡ just (instr-free-heap n)
       → FlatMachine.block-base? {FS} n (readReg (regs (floc fs)) Input1) (falloc fs) ≡ true
       → BlockStep hv prog fs s (instr-free-heap n)
+    -- D642: a chain free past its gate that did not fault (no code on any arch)
+    bs-free-chain :
+      ∀ {hv : HeapView} prog fs s n → CompiledCorr hv prog fs s
+      → halted (floc fs) ≡ false
+      → fetch prog (fpc fs) ≡ just (instr-free-chain n)
+      → FlatMachine.gate-ok {FS} (instr-free-chain n) (floc fs) (falloc fs) ≡ true
+      → LocState.faulted (floc (FlatMachine.straight-go {FS} (instr-free-chain n) fs)) ≡ false
+      → BlockStep hv prog fs s (instr-free-chain n)
     ------------------------------------------------------------------
     -- GROUP 2 — the three that still take (cc, h, ft) at the DISPATCH SITE,
     -- read off the engine's calls rather than either arch's declaration.
@@ -520,6 +544,16 @@ record BlockSteps : Set₁ where
       → FlatMachine.tag-test {FS} (readLoc (floc fs) loc) ≡ just false
       → memory s (rreg s in1-reg + 0) ≡ just (suc m)
       → BlockStep hv prog fs s (instr-ctrl (c-branch-tag-zero n))
+    -- D641: THE REGISTER BRANCH, both ways: the abstract test's answer `t` at its
+    -- polarity, the machine register's zero test the same, and, taken, the label
+    bs-c-branch-reg :
+      ∀ {hv : HeapView} prog fs s r z m t → CompiledCorr hv prog fs s
+      → halted (floc fs) ≡ false
+      → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg r z m))
+      → FlatMachine.polar {FS} z (FlatMachine.reg-test {FS} (floc fs) r) ≡ just t
+      → FlatMachine.polar {FS} z (just (rreg s (RegRoles.areg roles r) ≡ᵇ 0)) ≡ just t
+      → (t ≡ true → Σ ℕ (λ j → FlatMachine.find-label {FS} prog m ≡ just j))
+      → BlockStep hv prog fs s (instr-ctrl (c-branch-reg r z m))
     -- plan 0.108: a word's truth as a tag, given (from the shape discipline)
     -- that Output holds an `Int` word.
     bs-out-nz :
