@@ -28805,3 +28805,17 @@ own SigOps.**
 - Generic in the block: any VCode block that runs whole while the image walks its predicted path
   uses the same lemma. Not specific to the sum fold.
 - StepDet's duplicate `shuffle-ios` is replaced by ImageRun's `shuffle-quiet`.
+
+**D683 (2026-12-07, unattended under keep-going): O2(b), the recognised fold's value (`LinCore/SumFoldVal`).**
+- `cons-val`: the cons layer's symbolic add (`Mt (σL h a) (sv-op s (addArg hf))`) of a SigOp with `isAdd s`
+  stands for `h ⊕ a`, the target word add at `int-bits fmt`.
+  - The value is read off the arith block the SigOp carries (`blockV (aadd (ainput …) (ainput …))`,
+    either input order); `+-comm` covers the swapped orders.
+- `fold-val`: `FoldR … xs r ⇒ r ≡ VSumArith.rfold true (lit c) xs`. `rfold-hf` makes `rfold`'s operand
+  order immaterial.
+  - This is the image side of `VSumArith.reassoc`, which equates the VCode loop's answer with it.
+- `IsAdd`/`isAdd-inv` move from `VSumAdd` (parameterised by a frame semantics it did not use) to
+  `LinCore/AddInv`, shared by the register side and the core side.
+- Recognition is structural on the arith compiler's block. A Float block (`NFloat`) is refused,
+  since IEEE `+` is not associative and the forward loop reassociates. Other associative-commutative Int
+  blocks (`amul`, and/or/xor, min/max) would extend the recogniser, with their laws proved once.
