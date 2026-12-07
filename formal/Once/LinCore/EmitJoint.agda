@@ -29,6 +29,7 @@ open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Bool using (_∧_; _∨_)
+import Data.Bool.Properties
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (_≢_)
 open import Relation.Nullary using (yes; no)
@@ -196,39 +197,48 @@ open import Data.Maybe.Properties using (just-injective)
 module Plain (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) where
   open Once.LinCore.VEmit.Emit fmt ldConst k ro using (regSig)
 
-  -- ★ (D647) the code the generic chain covers: no SigOp inlined, no chain free (those are the arm's)
-  plainI : VIns ℕ → Bool
-  plainI (vop s as rs)    = Data.Bool.not (regSig s)
-  plainI (vfreec f l j)   = true
-  plainI (vmov d s)       = true
-  plainI (vld d p j)      = true
-  plainI (vst p j s)      = true
-  plainI (vaddr d p j)    = true
-  plainI (valloc d j)     = true
-  plainI (vfree p j)      = true
-  plainI (vlit d v)       = true
-  plainI (vtag d t)       = true
-  plainI (vcode d ℓ)      = true
-  plainI (vnz d s)        = true
-  plainI (vcall g as rs)  = true
-  plainI (vcallc x w as rs) = true
+  -- ★ (D647, D650) the code the generic chain covers: no load fused into the register SigOp after it
+  -- (D635's `fuse?`; D650 step 3 takes it in)
+  noFz : ℕ → VCode ℕ → Bool
+  noFz h (vop s as rs ⨾ c) = Data.Bool.not (regSig s ∧ memN h as)
+  {-# CATCHALL #-}
+  noFz h c                 = true
 
   plainC : VCode ℕ → Bool
-  plainC (i ⨾ c)             = plainI i ∧ plainC c
+  plainC (vld h p j ⨾ c)     = noFz h c ∧ plainC c
+  plainC (vmov d s ⨾ c)      = plainC c
+  plainC (vst p j s ⨾ c)     = plainC c
+  plainC (vaddr d p j ⨾ c)   = plainC c
+  plainC (valloc d j ⨾ c)    = plainC c
+  plainC (vfree p j ⨾ c)     = plainC c
+  plainC (vfreec f l j ⨾ c)  = plainC c
+  plainC (vlit d v ⨾ c)      = plainC c
+  plainC (vtag d t ⨾ c)      = plainC c
+  plainC (vcode d ℓ ⨾ c)     = plainC c
+  plainC (vop s as rs ⨾ c)   = plainC c
+  plainC (vnz d s ⨾ c)       = plainC c
+  plainC (vcall g as rs ⨾ c) = plainC c
+  plainC (vcallc x w as rs ⨾ c) = plainC c
   plainC (jmp l as)          = true
   plainC (brt t l₀ a₀ l₁ a₁) = true
   plainC (ret xs)            = true
   plainC leave               = true
 
   plain-tl : ∀ i c → plainC (i ⨾ c) ≡ true → plainC c ≡ true
-  plain-tl i c q = ∧-r (plainI i) q
-
-  -- a plain code's SigOp goes through the buffer
-  plain-vop : ∀ s as rs c → plainC (vop s as rs ⨾ c) ≡ true → regSig s ≡ false
-  plain-vop s as rs c q = go (regSig s) (∧-l (Data.Bool.not (regSig s)) q)
-    where
-      go : ∀ b → Data.Bool.not b ≡ true → b ≡ false
-      go false _ = refl
+  plain-tl (vld h p j) c q        = ∧-r (noFz h c) q
+  plain-tl (vmov d s) c q         = q
+  plain-tl (vst p j s) c q        = q
+  plain-tl (vaddr d p j) c q      = q
+  plain-tl (valloc d j) c q       = q
+  plain-tl (vfree p j) c q        = q
+  plain-tl (vfreec f l j) c q     = q
+  plain-tl (vlit d v) c q         = q
+  plain-tl (vtag d t) c q         = q
+  plain-tl (vcode d ℓ) c q        = q
+  plain-tl (vop s as rs) c q      = q
+  plain-tl (vnz d s) c q          = q
+  plain-tl (vcall g as rs) c q    = q
+  plain-tl (vcallc x w as rs) c q = q
 
 module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ))
              (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) (LI Pm ps : ℕ → List ℕ) (nb : ℕ)
@@ -264,15 +274,16 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
 
   -- a plain code's instruction is its own code, then the rest's (no load fused into the SigOp after)
   private
-    vld-seq : ∀ nx m h p j c → plainC c ≡ true
+    vld-seq : ∀ nx m h p j c → noFz h c ≡ true
             → proj₁ (codeC ps nx m (vld h p j ⨾ c)) ≡ insC (vld h p j) ++ proj₁ (codeC ps nx m c)
     vld-seq nx m h p j (vop s as rs ⨾ c) q =
-      cong (λ b → proj₁ (if b ∧ (IF.inReg p ∧ (IF.once h ∧ memN h as)) then IF.fuseC ps nx m (vld h p j) s as rs c (vop s as rs ⨾ c) (IF.opRegs (IF.atH h (IF.gp p , j)) IF.spillRegs as)
+      cong (λ b → proj₁ (if b then IF.fuseC ps nx m (vld h p j) s as rs c (vop s as rs ⨾ c) (IF.opRegs (IF.atH h (IF.gp p , j)) IF.spillRegs as)
                           else IF.consT (insC (vld h p j)) (codeC ps nx m (vop s as rs ⨾ c))))
-           (not-t (regSig s) (∧-l (Data.Bool.not (regSig s)) q))
+           (fz (regSig s) (IF.inReg p) (IF.once h) (memN h as) q)
       where
-        not-t : ∀ b → Data.Bool.not b ≡ true → b ≡ false
-        not-t false _ = refl
+        fz : ∀ a b c′ d → Data.Bool.not (a ∧ d) ≡ true → (a ∧ (b ∧ (c′ ∧ d))) ≡ false
+        fz false b c′ d _  = refl
+        fz true  b c′ false _ = trans (cong (b ∧_) (Data.Bool.Properties.∧-zeroʳ c′)) (Data.Bool.Properties.∧-zeroʳ b)
     vld-seq nx m h p j (vmov d s ⨾ c) q        = refl
     vld-seq nx m h p j (vld d p′ j′ ⨾ c) q     = refl
     vld-seq nx m h p j (vst p′ j′ s ⨾ c) q     = refl
@@ -292,7 +303,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
     vld-seq nx m h p j leave q                 = refl
 
   seq-plain : ∀ nx m i c → plainC (i ⨾ c) ≡ true → proj₁ (codeC ps nx m (i ⨾ c)) ≡ insC i ++ proj₁ (codeC ps nx m c)
-  seq-plain nx m (vld h p j) c q        = vld-seq nx m h p j c (plain-tl (vld h p j) c q)
+  seq-plain nx m (vld h p j) c q        = vld-seq nx m h p j c (∧-l (noFz h c) q)
   seq-plain nx m (vmov d s) c q         = refl
   seq-plain nx m (vst p j s) c q        = refl
   seq-plain nx m (vaddr d p j) c q      = refl

@@ -266,7 +266,7 @@ module VopStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
     × (LocState.halted (Mem.loc (proj₂ (stepI (vop s as rs) e m))) ≡ false
        → ∀ d w → memN d rs ≡ true → proj₁ (stepI (vop s as rs) e m) d ≡ just w → NS w)
 
-  vop-step : ∀ (s : Sig) as rs (e : Env) m fs {ws} {Lin out : List ℕ} → E.regSig s ≡ false → gets e as ≡ just ws
+  vop-step : ∀ (s : Sig) as rs (e : Env) m fs {ws} {Lin out : List ℕ} → insC (vop s as rs) ≡ E.InFun.vopBuf owner B fb col us s as rs → gets e as ≡ just ws
            → MemRel B m fs → LocState.halted (floc fs) ≡ false → Frame fs → (∀ n w → e n ≡ just w → NS w)
            → (∀ n → memN n as ≡ true → memN n Lin ≡ true) → length ws ≤ suc B
            → ArgOK (Sig.sA s) (V.kind (SigOpInfo.baseA (Sig.info s))) as
@@ -289,8 +289,7 @@ module VopStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
       F : E.Kind → E.Kind → ℕ → List AbstractInstr
       F x y n = toBuf 0 as ++ argC x as ++ ansC y n ++ instr-sigop si ∷ outC y n rs
       ins-eq : insC (vop s as rs) ≡ F (toE kA) (toE kB) (length ws)
-      ins-eq = trans (cong (λ b → if b then E.InFun.vopReg owner B fb col us s as rs (E.InFun.opRegs owner B fb col us (E.InFun.noMem owner B fb col us) (E.InFun.spillRegs owner B fb col us) as)
-                                      else E.InFun.vopBuf owner B fb col us s as rs) rg) (
+      ins-eq = trans rg (
                trans (cong (λ x → F x (E.kind (SigOpInfo.conB si)) (length as)) (kinds (SigOpInfo.baseA si)))
                      (trans (cong (λ y → F (toE kA) y (length as)) (kinds (SigOpInfo.conB si)))
                             (cong (F (toE kA) (toE kB)) ln)))
@@ -316,8 +315,7 @@ module JointVop (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; Env; gets)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; stepS)
   open Joint ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR gpfit slfit
-    using (Run; module Run; fits; steps-core; DefsFacts; straight-flat; step-eq; vm-runs; Ends; ins-vop)
-  open Plain ldConst k ro using (plain-vop)
+    using (Run; module Run; fits; steps-core; DefsFacts; straight-flat; step-eq; vm-runs; Ends)
   open VopStep ldConst k ro B owner fb col us using (ArgOK; AnsOK; AnsEx; vop-step; vop-env; vop-dn; vop-hns)
   module VV = Step {FS} {ℕ} Data.Nat._≟_ ldConst
   open OpStep ldConst k ro B owner fb col us using (Frame; LSQ; toBuf-all; argC-all; ansC-all; outC-all)
@@ -328,8 +326,8 @@ module JointVop (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   open Walk LI Pm using (walk)
 
   -- a vop's code: loads, stores and the sigop
-  vop-all : ∀ {Q : AbstractInstr → Set} → LSQ Q → ∀ s as rs → E.regSig s ≡ false → All Q (insC (vop s as rs))
-  vop-all {Q} L s as rs rg = subst (All Q) (sym (ins-vop s as rs rg)) (
+  vop-all : ∀ {Q : AbstractInstr → Set} → LSQ Q → ∀ s as rs → insC (vop s as rs) ≡ E.InFun.vopBuf owner B fb col us s as rs → All Q (insC (vop s as rs))
+  vop-all {Q} L s as rs rg = subst (All Q) (sym rg) (
     ++⁺ (toBuf-all L 0 as) (++⁺ (argC-all L kA as) (++⁺ (ansC-all L kB (length as)) (LSQ.q-sig L (Sig.info s) ∷ outC-all L kB (length as) rs))))
     where
       kA = E.kind (SigOpInfo.baseA (Sig.info s))
@@ -341,20 +339,20 @@ module JointVop (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   LK : LSQ Keeps
   LK = record { q-ld = kp-load ; q-st = kp-store ; q-sig = λ si → keeps-of (instr-sigop si) (λ _ _ → refl) (λ _ _ → refl) }
 
-  joint-vop : ∀ s as rs c frm bl e m st fs {ws} → gets e as ≡ just ws → Run (vstate frm bl (vop s as rs ⨾ c) e m st) fs
+  joint-vop : ∀ s as rs c frm bl e m st fs {ws} → insC (vop s as rs) ≡ E.InFun.vopBuf owner B fb col us s as rs
+            → gets e as ≡ just ws → Run (vstate frm bl (vop s as rs ⨾ c) e m st) fs
             → length ws ≤ suc B
             → ArgOK (Sig.sA s) (VV.kind (SigOpInfo.baseA (Sig.info s))) as
             → AnsOK (Sig.sB s) (VV.kind (SigOpInfo.conB (Sig.info s))) (length ws) rs
             → AnsEx s ws m
             → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (insC (vop s as rs)) fs)) λ ch
               → chain-ctrls ch ≡ 0 × Ends (stepS VP (vstate frm bl (vop s as rs ⨾ c) e m st)) (runS (insC (vop s as rs)) fs)
-  joint-vop s as rs c frm bl e m st fs {ws} g Rn le aok nok ex =
+  joint-vop s as rs c frm bl e m st fs {ws} rg g Rn le aok nok ex =
     steps-core (vop s as rs) rs {λ _ → ⊤} c frm bl e m st fs (runS (insC (vop s as rs)) fs) Rn
       (λ a → straight-flat (insC (vop s as rs)) fs (λ _ → a) (vop-all LS s as rs rg) (vop-all LK s as rs rg))
       facts ((λ n o nd _ d md → proj₁ D n o nd d md) , proj₁ (proj₂ D) , proj₂ (proj₂ D)) (step-eq refl (vm-runs Rn))
     where
       i = vop s as rs
-      rg = plain-vop s as rs c (Run.plain Rn)
       D = defs-sep i c rs refl refl (Run.apartC Rn)
       Fr : Frame fs
       Fr = record { fit = fits fs (Run.slots Rn) ; bf = λ j′ lt → subst (λ z → (j′ <ᵇ z) ≡ true) (sym (Run.slots Rn)) (bufit j′ lt) }

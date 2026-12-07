@@ -669,6 +669,7 @@ open import Once.LinCore.EmitVop fmt {FS} using (module JointVop; module VopStep
 open import Once.LinCore.EmitOp fmt {FS} using (module OpStep)
 open import Once.LinCore.Core fmt using (Sig; module Sig)
 open import Once.LinCore.VCode fmt using (vop)
+open import Once.LinCore.EmitRSig fmt {FS} using (module JointRSig; module RSigStep; module RegAns; kp-rsig)
 
 module AssembleOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (image : AbstractTrace) where
   open Assemble ldConst fr VP k ro image
@@ -693,13 +694,14 @@ module AssembleOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
 
   -- ★ the vop: its joint (hypotheses: the checker's shape, the answer's existence, the buffer's size), the frames kept
   step-vop : ∀ {s as rs c frm bl e m st fs} (L : Live (vstate frm bl (vop s as rs ⨾ c) e m st) fs)
+           → CE.insC (Live.P L) (vop s as rs) ≡ CE.vopBuf (Live.P L) s as rs
            → length as + length rs ≤ FunP.B (Live.P L)
            → CVS.ArgOK (Live.P L) (Sig.sA s) (kind (SigOpInfo.baseA (Sig.info s))) as
            → CVS.AnsOK (Live.P L) (Sig.sB s) (kind (SigOpInfo.conB (Sig.info s))) (length as) rs
            → (∀ {ws} → gets e as ≡ just ws → CVS.AnsEx (Live.P L) s ws m)
            → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (CE.insC (Live.P L) (vop s as rs)) fs)) λ ch
              → chain-ctrls ch ≡ 0 × Rel (stepS VP (vstate frm bl (vop s as rs ⨾ c) e m st)) (runS (CE.insC (Live.P L) (vop s as rs)) fs)
-  step-vop {s} {as} {rs} {c} {frm} {bl} {e} {m} {st} {fs} L vb aok nok ex =
+  step-vop {s} {as} {rs} {c} {frm} {bl} {e} {m} {st} {fs} L bv vb aok nok ex =
     proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J))
     , lift L (proj₂ (proj₂ (proj₂ J))) frames′ (step-frame P refl (CJ.vm-runs P Rn)) (stays L tt)
     where
@@ -713,18 +715,15 @@ module AssembleOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
       ln = COp.gets-len P e as (proj₂ G)
       la : length as ≤ FunP.B P
       la = Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m+n (length as) (length rs)) vb
-      J = CV.joint-vop P s as rs c frm bl e m st fs (proj₂ G) Rn
+      J = CV.joint-vop P s as rs c frm bl e m st fs bv (proj₂ G) Rn
             (subst (_≤ suc (FunP.B P)) ln (Data.Nat.Properties.m≤n⇒m≤1+n la)) aok
             (subst (λ a → CVS.AnsOK P (Sig.sB s) (kind (SigOpInfo.conB (Sig.info s))) a rs) ln nok) (ex (proj₂ G))
-      -- (D647) a plain vop: its SigOp through the buffer
-      rg : Once.LinCore.VEmit.Emit.regSig fmt ldConst k ro s ≡ false
-      rg = Once.LinCore.EmitJoint.Plain.plain-vop fmt {FS} ldConst k ro s as rs c (CJ.Run.plain {P} Rn)
       K : All Keeps t
-      K = CV.vop-all P (CV.LK P) s as rs rg
+      K = CV.vop-all P (CV.LK P) s as rs bv
       gt : (length as <ᵇ AllocState.frame-slots (FlatMachine.FlatState.falloc fs)) ≡ true
       gt = subst (λ z → (length as <ᵇ z) ≡ true) (sym (CJ.Run.slots {P} Rn)) (FunP.bufit P (length as) (Data.Nat.s≤s la))
       eqT : t ≡ CE.vopBuf P s as rs
-      eqT = CJ.ins-vop P s as rs rg
+      eqT = bv
       KB : All Keeps (CE.vopBuf P s as rs)
       KB = subst (All Keeps) eqT K
       BT = CVo.core P (Sig.info s) (Once.LinCore.VEmit.Emit.kind fmt ldConst k ro (SigOpInfo.baseA (Sig.info s))) (SigOpInfo.conB (Sig.info s)) as rs fs KB vb (ts-of P (SigOpInfo.conB (Sig.info s)) (length as) rs nok) gt
@@ -732,6 +731,40 @@ module AssembleOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
       sq = step-stack P refl (CJ.vm-runs P Rn)
       frames′ = subst (λ st₀ → Frames (FunP.B P) st₀ (runS t fs)) (sym sq)
                   (subst (λ t′ → Frames (FunP.B P) st (runS t′ fs)) (sym eqT) (frames-run _ KB (proj₁ BT) (proj₂ BT) (Live.frames L)))
+
+  -- ★ (D650) the register SigOp: its joint, the frames kept (loads, the `r-sigop`, a store to the result's slot)
+  module CR (P : FunP) = JointRSig ldConst fr VP k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) (FunP.nb P) image (FunP.FR P) (FunP.gpfit P) (FunP.slfit P)
+  module CRS (P : FunP) = RSigStep ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P)
+
+  private
+    ne-B : ∀ b c → ¬ suc (b + c) ≡ b
+    ne-B b c e = Data.Nat.Properties.<-irrefl (sym e) (Data.Nat.s≤s (Data.Nat.Properties.m≤m+n b c))
+
+  step-vopR : ∀ {s as r c₀ ars c frm bl e m st fs} (L : Live (vstate frm bl (vop s as (r ∷ []) ⨾ c) e m st) fs)
+            → CRS.E.regSig (Live.P L) s ≡ true → CE.opRegs (Live.P L) (CE.noMem (Live.P L)) (CE.spillRegs (Live.P L)) as ≡ just (c₀ , ars)
+            → (∀ {ws} → gets e as ≡ just ws → RegAns.RegEx ldConst s ws m)
+            → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (CE.insC (Live.P L) (vop s as (r ∷ []))) fs)) λ ch
+              → chain-ctrls ch ≡ 0 × Rel (stepS VP (vstate frm bl (vop s as (r ∷ []) ⨾ c) e m st)) (runS (CE.insC (Live.P L) (vop s as (r ∷ []))) fs)
+  step-vopR {s} {as} {r} {c₀} {ars} {c} {frm} {bl} {e} {m} {st} {fs} L rg oe ex =
+    proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J))
+    , lift L (proj₂ (proj₂ (proj₂ J))) frames′ (step-frame P refl (CJ.vm-runs P Rn)) (stays L tt)
+    where
+      P  = Live.P L
+      Rn = Live.run L
+      i  = vop s as (r ∷ [])
+      t  = CE.insC P i
+      G  = gets-total e as (λ n mn → def-use P i Rn n mn)
+      J  = CR.joint-vopR P s as r c₀ ars c frm bl e m st fs rg oe (proj₂ G) (ex (proj₂ G)) Rn
+      K : All Keeps t
+      K = CRS.vopR-all P kp-load kp-rsig s as r c₀ ars (kp-store Output _) rg oe
+      Fr : All Free t
+      Fr = CRS.vopR-all P {Free} (λ _ _ _ _ → tt) (λ _ _ _ _ _ → tt) s as r c₀ ars (λ _ _ → tt) rg oe
+      FB : All (FreeB (FunP.B P)) t
+      FB = CRS.vopR-all P {FreeB (FunP.B P)} (λ _ _ _ _ → tt) (λ _ _ _ _ _ → tt) s as r c₀ ars (λ _ _ → ne-B (FunP.B P) (FunP.col P r)) rg oe
+      sq : VState.stack (stepS VP (vstate frm bl (i ⨾ c) e m st)) ≡ st
+      sq = step-stack P refl (CJ.vm-runs P Rn)
+      frames′ = subst (λ st₀ → Frames (FunP.B P) st₀ (runS t fs)) (sym sq)
+                  (frames-run t K (free-run t Fr fs) (freeB-run (FunP.B P) t FB fs) (Live.frames L))
 
 ----------------------------------------------------------------------
 -- ★★ (D580) the control steps in the relation: jmp

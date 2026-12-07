@@ -28255,3 +28255,28 @@ belongs to the schema's lowering (R2b), on the VCode machine.**
     R2b's typing at reached states.
   - D647's plainness then goes, and so does D649's arm trigger. D649's `Seg` stays, for the fusion.
 - Order: `vfreec` first, then the unfused register SigOp, then the fusion. Plainness shrinks at each step.
+
+**D651 (2026-12-07, unattended under keep-going, for review): the register SigOp's residue, and plainness
+down to the fusion.**
+- `EmitRSig.RegAns.RegEx s ws m` (VCode alone, D650's residue). For the buffer run `opRun s ws 1 m`:
+  - its answer is `rAns s ws` (`rSigopVal` of the decoded words);
+  - the words decode (`present`, D644's gate);
+  - `fs-rsig` holds for the SigOp (D643's gate);
+  - the run keeps the allocator, the flags, the log and the public memory.
+
+  The target fact `fs-rsig` sits in the residue rather than in a new module parameter linking
+  `RegOps.inline` to `FrameSemantics.fs-rsig`. It is one boolean that R2b discharges from the
+  instantiation (each arch sets `fs-rsig` to its `RegOps.inline`, and `regSig` already includes
+  `inline`). A parameter would ripple through every `Joint`/`FunP` instance for one gate conjunct.
+  `HypI` asks for `RegEx` only when `regSig s`.
+- The flat side is proved (`EmitRSig`):
+  - `ld-go`: `opRegs noMem` loads slots into `Output`, then `Input1`; the operands' words are read
+    off the end.
+  - `rsig-post`: the `r-sigop`'s gate passes and its answer is in the result's register or slot.
+  - `vopR-step` and `joint-vopR` (`InsFacts`); `step-vopR` (the frames).
+- A register SigOp whose `vopReg` falls back to the buffer (more than two slot operands, or not one
+  result) takes the buffer proof. `vop-step`, `joint-vop` and `step-vop` now take "the code is
+  `vopBuf`" in place of `regSig ≡ false`.
+- Plainness is now only `noFz`: no `vld h` before a register SigOp that uses `h`. That condition
+  covers D635's `fuse?`, so a program with a reg SigOp fed by a fresh load is still outside until
+  step 3. `plainI` is gone; the program check is `plainC` of the entry.

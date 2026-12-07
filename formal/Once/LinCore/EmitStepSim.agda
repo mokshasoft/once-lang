@@ -69,6 +69,7 @@ open import Once.LinCore.EmitAssemble fmt using (gets-total; module Assemble; mo
                                                  module AssembleBrt; module AssembleRet; module AssembleCall; module RunFrames)
 open import Once.LinCore.EmitCall fmt using (module Calls)
 open import Once.LinCore.EmitStop fmt using (module Stopped)
+open import Once.LinCore.EmitRSig fmt using (module RegAns)
 
 module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ))
              (k : ℕ) (ro : RegOps) (image : AbstractTrace) where
@@ -82,7 +83,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   open Rel {FS} ldConst using (module MemRel)
   open Assemble {FS} ldConst fr VP k ro image
   open AssembleSt {FS} ldConst fr VP k ro image using (step-vst)
-  open AssembleOp {FS} ldConst fr VP k ro image using (step-vop; module CVS)
+  open AssembleOp {FS} ldConst fr VP k ro image using (step-vop; step-vopR; module CVS)
   open AssembleJmp {FS} ldConst fr VP k ro image using (step-jmp; module CJm)
   open AssembleBrt {FS} ldConst fr VP k ro image using (step-brt; step-leave; module CB)
   open AssembleRet {FS} ldConst fr VP k ro image using (step-ret)
@@ -98,7 +99,8 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   ----------------------------------------------------------------------
 
   HypI : FunP → VIns ℕ → VCode ℕ → Env → Mem → FlatState → Set
-  HypI P (vop s as rs)      c e m fs = ∀ {ws} → gets e as ≡ just ws → CVS.AnsEx P s ws m
+  HypI P (vop s as rs)      c e m fs = (∀ {ws} → gets e as ≡ just ws → CVS.AnsEx P s ws m)
+                                       × (Once.LinCore.VEmit.Emit.regSig fmt ldConst k ro s ≡ true → ∀ {ws} → gets e as ≡ just ws → RegAns.RegEx ldConst s ws m)
   HypI P (vcall fn as rs)   c e m fs = ∀ {ws} → gets e as ≡ just ws → CC.Callee P (e-fn fn) ws rs
   HypI P (vcallc x w as rs) c e m fs =
     Σ _ λ hl → Σ _ λ ℓ → e x ≡ just (SV-Ptr (AtDynamic hl)) × 1 ≤ w
@@ -212,6 +214,46 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
         → length as Data.Nat.≤ FunP.B (Live.P L)
   callB L as rs q = Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m⊔n (length as) (length rs)) (subst (Data.Nat._≤ _) q (insB L))
 
+  -- ★ (D650) a vop's code: through the buffer, or the register SigOp's
+  regSig : Sig → Bool
+  regSig = Once.LinCore.VEmit.Emit.regSig fmt ldConst k ro
+
+  data VopK (P : FunP) (s : Sig) (as : List ℕ) : List ℕ → Set where
+    kb : ∀ {rs} → CE.insC P (vop s as rs) ≡ CE.vopBuf P s as rs → VopK P s as rs
+    kr : ∀ {r c₀ ars} → regSig s ≡ true → CE.opRegs P (CE.noMem P) (CE.spillRegs P) as ≡ just (c₀ , ars) → VopK P s as (r ∷ [])
+
+  private
+    insReg : ∀ P s as rs → regSig s ≡ true → CE.insC P (vop s as rs) ≡ CE.vopReg P s as rs (CE.opRegs P (CE.noMem P) (CE.spillRegs P) as)
+    insReg P s as rs rg = cong (λ b → if b then CE.vopReg P s as rs (CE.opRegs P (CE.noMem P) (CE.spillRegs P) as) else CE.vopBuf P s as rs) rg
+
+    vopKR : ∀ P s as rs M → regSig s ≡ true → CE.opRegs P (CE.noMem P) (CE.spillRegs P) as ≡ M → VopK P s as rs
+    vopKR P s as []            M                 rg eq = kb (insReg P s as [] rg)
+    vopKR P s as (r ∷ [])      (just (c₀ , ars)) rg eq = kr rg eq
+    vopKR P s as (r ∷ [])      nothing           rg eq = kb (trans (insReg P s as (r ∷ []) rg) (cong (CE.vopReg P s as (r ∷ [])) eq))
+    vopKR P s as (r ∷ r′ ∷ rs) M                 rg eq = kb (insReg P s as (r ∷ r′ ∷ rs) rg)
+
+  vopK : ∀ P s as rs → VopK P s as rs
+  vopK P s as rs = go (regSig s) refl
+    where
+      go : ∀ b → regSig s ≡ b → VopK P s as rs
+      go false rg = kb (CJ.ins-vop P s as rs rg)
+      go true  rg = vopKR P s as rs _ rg refl
+
+  vopGo : ∀ {s as rs c frm bl e m st fs} (L : Live (vstate frm bl (vop s as rs ⨾ c) e m st) fs) → VopK (Live.P L) s as rs
+        → HypI (Live.P L) (vop s as rs) c e m fs → Out (vstate frm bl (vop s as rs ⨾ c) e m st) fs
+  vopGo {s} {as} {rs} L (kb bv) (ex , _) =
+    let P   = Live.P L
+        ok  = Once.LinCore.VCheckSound.allI-at fmt (Once.LinCore.EmitVop.VopShape.vopI fmt {FS} ldConst) (FunP.fn P) (proj₂ (Live.place L)) (FunP.vopT P)
+        kA  = kind (SigOpInfo.baseA (Sig.info s))
+        kB  = kind (SigOpInfo.conB (Sig.info s))
+        aok = CVS.argOK-of P (Sig.sA s) kA as
+                (Once.LinCore.VCheckSound.∧-l fmt {Once.LinCore.EmitVop.VopShape.argOKb fmt {FS} ldConst (Sig.sA s) kA as} ok)
+        nok = CVS.ansOK-of P (Sig.sB s) kB as rs
+                (Once.LinCore.VCheckSound.∧-r fmt {Once.LinCore.EmitVop.VopShape.argOKb fmt {FS} ldConst (Sig.sA s) kA as} ok) (insB L)
+        r   = step-vop L bv (insB L) aok nok ex
+    in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
+  vopGo L (kr rg oe) (_ , rx) = let r = step-vopR L rg oe (rx rg) in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
+
   module _ (lc : LitC) where
     private
       syn : ∀ {i c frm bl e m st fs} (L : Live (vstate frm bl (i ⨾ c) e m st) fs) → CF.SynI (Live.P L) i
@@ -230,17 +272,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
     stepIns (vcode d ℓ)   L _ = syn L (CF.s-code {Live.P L} d ℓ) (λ _ _ ()) refl
     stepIns (vnz d s)     L _ = let r = step-vnz lc L in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
     stepIns (vst p j s)   L _ = let r = step-vst lc L in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
-    stepIns (vop s as rs) L ex =
-      let P   = Live.P L
-          ok  = Once.LinCore.VCheckSound.allI-at fmt (Once.LinCore.EmitVop.VopShape.vopI fmt {FS} ldConst) (FunP.fn P) (proj₂ (Live.place L)) (FunP.vopT P)
-          kA  = kind (SigOpInfo.baseA (Sig.info s))
-          kB  = kind (SigOpInfo.conB (Sig.info s))
-          aok = CVS.argOK-of P (Sig.sA s) kA as
-                  (Once.LinCore.VCheckSound.∧-l fmt {Once.LinCore.EmitVop.VopShape.argOKb fmt {FS} ldConst (Sig.sA s) kA as} ok)
-          nok = CVS.ansOK-of P (Sig.sB s) kB as rs
-                  (Once.LinCore.VCheckSound.∧-r fmt {Once.LinCore.EmitVop.VopShape.argOKb fmt {FS} ldConst (Sig.sA s) kA as} ok) (insB L)
-          r   = step-vop L (insB L) aok nok ex
-      in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
+    stepIns (vop s as rs) L h = vopGo L (vopK (Live.P L) s as rs) h
     stepIns (vfreec f l j) L _ = let r = step-vfreec L in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
     stepIns (vcall fn as rs) L ce = wrap1 L refl (step-vcall L (callB L as rs refl) (FunP.crossC (Live.P L) (proj₂ (Live.place L))) ce)
     stepIns (vcallc x w as rs) L (hl , ℓ , ex , w1 , cw , ib , ce) =
@@ -367,7 +399,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
                     (pv : All (λ f → Once.LinCore.VCheckSound.Valid.validF fmt ldConst k ro f ≡ true
                                      × Once.LinCore.VCheckSound.callsF fmt VP f ≡ true
                                      × Once.LinCore.VCheckSound.allIF fmt (Once.LinCore.EmitVop.VopShape.vopI fmt {FS} ldConst) f ≡ true
-                                     × Once.LinCore.VCheckSound.allI fmt (Once.LinCore.EmitJoint.Plain.plainI fmt {FS} ldConst k ro) (VFun.entry f) ≡ true) VP) where
+                                     × Once.LinCore.EmitJoint.Plain.plainC fmt {FS} ldConst k ro (VFun.entry f) ≡ true) VP) where
     open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (findFn)
     open Once.LinCore.VCheckSound.Valid fmt ldConst k ro using (validF; module OfValid)
 
@@ -400,17 +432,6 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
       LabAtIn : AbstractTrace → VFun ℕ → ℕ → VBlock ℕ → Set
       LabAtIn image f l b = Σ ℕ λ pcB → Σ ℕ λ labB → FlatMachine.find-label {FS} image (Once.LinCore.VEmit.labOf fmt (VFun.name f) l) ≡ just pcB
                     × FL.LabTail image f (VFun.name f) l b pcB labB
-
-      -- (D647) a code plain where every instruction is
-      plainI : VIns ℕ → Data.Bool.Bool
-      plainI = Once.LinCore.EmitJoint.Plain.plainI fmt {FS} ldConst k ro
-
-      plain-all : ∀ c → Once.LinCore.EmitJoint.Plain.plainC fmt {FS} ldConst k ro c ≡ Once.LinCore.VCheckSound.allI fmt plainI c
-      plain-all (i ⨾ c)             = cong (plainI i Data.Bool.∧_) (plain-all c)
-      plain-all (jmp l as)          = refl
-      plain-all (brt t l₀ a₀ l₁ a₁) = refl
-      plain-all (ret xs)            = refl
-      plain-all leave               = refl
 
       -- a function's labels: each once in the image
       cntOf : ∀ (f : VFun ℕ) j → Once.LinCore.LabelCount.cnt {FS} (Once.LinCore.VEmit.labOf fmt (VFun.name f) j) image Data.Nat.≤ 1
@@ -549,7 +570,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
         ; found = e
         ; entry = subst (λ im → FlatMachine.find-entry {FS} im (e-fn g) ≡ just j) (sym img) (proj₁ (proj₂ EA))
         ; frF = frq F ; fnF = refl ; code = atP ; fallE = fallE
-        ; plainE = trans (plain-all (VFun.entry F)) (proj₂ (proj₂ (proj₂ v)))
+        ; plainE = proj₂ (proj₂ (proj₂ v))
         ; arity = trans (sym ar) lw
         ; pdist = OfValid.pdist F ok ; apE = OfValid.apE F ok ; dfE = OfValid.dfE F ok ; rets = rt }
 
