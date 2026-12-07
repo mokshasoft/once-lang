@@ -23,6 +23,7 @@ open import Data.List.Relation.Unary.All.Properties using (++⁺)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Unit using (⊤; tt)
 import Data.Nat
 import Data.Nat.Properties
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; cong₂; subst)
@@ -340,3 +341,46 @@ module PMove (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
       go true  e = ⊥-elim (t≢f (trans (sym (subst (λ z → eqLoc z E.tmpL ∨ E.tgtOf z al ≡ true) (sym (eqLoc-eq y d e))
                                                    (∧-l (eqLoc d E.tmpL ∨ E.tgtOf d al) c)))
                                       (cong₂ _∨_ et ea)))
+
+  ----------------------------------------------------------------------
+  -- ★ a move stores only into its target
+  ----------------------------------------------------------------------
+
+  AllT : (E.Loc → Set) → List (E.Loc × E.Loc) → Set
+  AllT T []            = ⊤
+  AllT T ((s , d) ∷ q) = T d × AllT T q
+
+  moveL-to : ∀ {Q : AbstractInstr → Set} (T : E.Loc → Set) → (∀ src r → Q (instr-load src r))
+           → (∀ r j → T (ls j) → Q (instr-store r (p-slot j))) → ∀ s d → T d → All Q (moveL (s , d))
+  moveL-to T L S (lr i) (lr j) t = L _ _ ∷ []
+  moveL-to T L S (lr i) (ls j) t = S _ _ t ∷ []
+  moveL-to T L S (ls i) (lr j) t = L _ _ ∷ []
+  moveL-to T L S (ls i) (ls j) t = L _ _ ∷ S _ _ t ∷ []
+
+  movesL-to : ∀ {Q : AbstractInstr → Set} (T : E.Loc → Set) → (∀ src r → Q (instr-load src r))
+            → (∀ r j → T (ls j) → Q (instr-store r (p-slot j))) → ∀ q → AllT T q → All Q (movesL q)
+  movesL-to T L S []            _       = []
+  movesL-to T L S ((s , d) ∷ q) (t , A) = ++⁺ (moveL-to T L S s d t) (movesL-to T L S q A)
+
+  allT⊤ : ∀ q → AllT (λ _ → ⊤) q
+  allT⊤ []            = tt
+  allT⊤ ((s , d) ∷ q) = tt , allT⊤ q
+
+  -- a colour's location is not slot `B` (the caller's area address)
+  locC-notB : ∀ c → locC c ≢ ls B
+  locC-notB c = go (c <ᵇ k)
+    where
+      go : ∀ b → (if b then lr c else ls (suc (B + c))) ≢ ls B
+      go true  ()
+      go false e = Data.Nat.Properties.<-irrefl (sym (ls-inj e)) (Data.Nat.s≤s (Data.Nat.Properties.m≤m+n B c))
+
+  -- the breaker and the targets: not slot `B`
+  tgt-notB : Data.Nat._<_ 0 B → ∀ al q → E.allM (λ m → eqLoc (proj₂ m) E.tmpL ∨ E.tgtOf (proj₂ m) al) q ≡ true
+           → (∀ z → E.tgtOf z al ≡ true → z ≢ ls B) → AllT (λ d → d ≢ ls B) q
+  tgt-notB bp al []            c T = tt
+  tgt-notB bp al ((s , d) ∷ q) c T = go (eqLoc d E.tmpL) refl , tgt-notB bp al q (∧-r (eqLoc d E.tmpL ∨ E.tgtOf d al) c) T
+    where
+      c₀ = ∧-l (eqLoc d E.tmpL ∨ E.tgtOf d al) c
+      go : ∀ b → eqLoc d E.tmpL ≡ b → d ≢ ls B
+      go true  e = λ e′ → Data.Nat.Properties.<-irrefl (ls-inj (trans (sym (eqLoc-eq d E.tmpL e)) e′)) bp
+      go false e = T d (subst (λ b → b ∨ E.tgtOf d al ≡ true) e c₀)
