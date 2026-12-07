@@ -198,8 +198,9 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
   -- cell's round, and the loop to the end block
   ----------------------------------------------------------------------
 
-  module Arm (s : Sig) (hFirst : Bool) (wE : ℕ) (IntW : W → Set) (alF : AllocState {FS})
-             (rx : ∀ h a m → IntW h → IntW a → LocState.halted (Mem.loc m) ≡ false → Mem.alloc m ≡ alF → RegEx s (argsOf hFirst h a) m)
+  module Arm (s : Sig) (hFirst : Bool) (wE : ℕ) (IntW : W → Set) (fsF : ℕ)
+             (rx : ∀ h a m → IntW h → IntW a → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fsF
+                 → RegEx s (argsOf hFirst h a) m)
              (rint : ∀ h a → IntW h → IntW a → IntW (rAns s (argsOf hFirst h a))) where
 
     ne : ∀ {a b} → a ≢ b → wE + a ≢ wE + b
@@ -262,7 +263,7 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
     round4 : ∀ frm bl st (e : Env) m {i h a f n} → IntW a → IntW h
            → e a₁ ≡ just a → e cl₁ ≡ just (cellPtr i) → e f₁ ≡ just f
            → LocState.heapMem (Mem.loc m) (cellLoc i consHead) ≡ just h → LocState.heapMem (Mem.loc m) (cellLoc i cellLink) ≡ just n
-           → LocState.halted (Mem.loc m) ≡ false → Mem.alloc m ≡ alF
+           → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fsF
            → Round4 frm bl st e m i h a f n
     round4 frm bl st e m {i} {h} {a} {f} {n} ia ih ea ecl ef hh hn hm al = record
       { e₄ = e₄ ; m₄ = m₄
@@ -316,7 +317,7 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
       loop : ∀ hs is {i h a f} (e : Env) m → IntW a → IntW h → Data.List.Relation.Unary.All.All IntW hs
            → e a₁ ≡ just a → e cl₁ ≡ just (cellPtr i) → e f₁ ≡ just f
            → LSeg (LocState.heapMem (Mem.loc m)) (cellPtr i) (h ∷ hs) (i ∷ is)
-           → LocState.halted (Mem.loc m) ≡ false → Mem.alloc m ≡ alF
+           → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fsF
            → Out e m hs is i h a f
       -- the link is nil: the end block, the accumulator, the first cell, this the last
       loop [] [] {i} {h} {a} {f} e m ia ih [] ea ecl ef (_ , hh , n , hn , refl) hm al =
@@ -364,7 +365,7 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
                 (trans (set-miss (set (set e₄ a₁ a′) cl₁ (cellPtr i′)) f₁ f cl₁ (ne (λ ()))) (set-hit (set e₄ a₁ a′) cl₁ (cellPtr i′)))
                 (set-hit (set (set e₄ a₁ a′) cl₁ (cellPtr i′)) f₁ f)
                 (lseg-stable (Kept.k-heap K₄) (h′ ∷ hs′) (i′ ∷ is′) (refl , rest′))
-                (Kept.k-hlt K₄) (trans (Kept.k-al K₄) al)
+                (Kept.k-hlt K₄) (trans (cong AllocState.frame-slots (Kept.k-al K₄)) al)
 
   ----------------------------------------------------------------------
   -- 5. ★ THE CHAIN FREE OF THE SEGMENT (`vfreec`, D633): its blocks freed

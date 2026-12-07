@@ -35,6 +35,7 @@ open import Once.Memory.HeapAddress using (HeapLocation; heap-loc; mkHeapRef)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Codegen.AllocExpandRen {FS} using (ref-of; blk)
 open import Once.CCC.Codegen.AllocExpandChain {FS} using (Lnk; lnk-last; lnk-frame; free-miss)
+import Once.CCC.Codegen.AllocExpandChain
 open LocState using (heapMem)
 open AllocState using (block-size; freed)
 
@@ -146,3 +147,38 @@ uniq-bound zero    []       u a        = z≤n
 uniq-bound zero    (x ∷ xs) u (() ∷ a)
 uniq-bound (suc k) xs       u a        = Data.Nat.Properties.≤-trans (Rm.len r) (s≤s (uniq-bound k (Rm.ys r) (Rm.uys r) (Rm.lt r)))
   where r = rm k xs u a
+
+------------------------------------------------------------------------
+-- ★ WHAT THE FREES DID: only the heap and the marks change; the blocks'
+-- words are gone, every other word is kept; the blocks are marked, no other
+------------------------------------------------------------------------
+
+freeAll-loc : ∀ bs (s : LocState FS) (al : AllocState {FS}) → Σ (HeapMem FS) λ H → proj₁ (freeAll bs s al) ≡ record s { heapMem = H }
+freeAll-loc []       s al = heapMem s , refl
+freeAll-loc (b ∷ bs) s al = freeAll-loc bs (proj₁ (AE.freeBlock (blk b) s al)) (proj₂ (AE.freeBlock (blk b) s al))
+
+freeAll-al : ∀ bs (s : LocState FS) (al : AllocState {FS}) → Σ (ℕ → Bool) λ M → proj₂ (freeAll bs s al) ≡ record al { freed = M }
+freeAll-al []       s al = freed al , refl
+freeAll-al (b ∷ bs) s al = freeAll-al bs (proj₁ (AE.freeBlock (blk b) s al)) (proj₂ (AE.freeBlock (blk b) s al))
+
+freeAll-miss : ∀ bs (s : LocState FS) (al : AllocState {FS}) hl → All (λ b → ¬ ref-of hl ≡ b) bs
+             → heapMem (proj₁ (freeAll bs s al)) hl ≡ heapMem s hl
+freeAll-miss []       s al hl []         = refl
+freeAll-miss (b ∷ bs) s al hl (ne ∷ nes) =
+  trans (freeAll-miss bs (proj₁ (AE.freeBlock (blk b) s al)) (proj₂ (AE.freeBlock (blk b) s al)) hl nes)
+        (free-miss (heapMem s) b hl ne)
+
+-- an emptied word stays empty
+freeAll-empty : ∀ bs (s : LocState FS) (al : AllocState {FS}) hl → heapMem s hl ≡ nothing
+              → heapMem (proj₁ (freeAll bs s al)) hl ≡ nothing
+freeAll-empty []       s al hl e = e
+freeAll-empty (b ∷ bs) s al hl e =
+  freeAll-empty bs (proj₁ (AE.freeBlock (blk b) s al)) (proj₂ (AE.freeBlock (blk b) s al)) hl
+    (AE.freeMem-keeps (λ w → w ≡ nothing) (blk b) (heapMem s) hl refl e)
+
+freeAll-hit : ∀ bs (s : LocState FS) (al : AllocState {FS}) hl → ref-of hl ∈ bs
+            → heapMem (proj₁ (freeAll bs s al)) hl ≡ nothing
+freeAll-hit (b ∷ bs) s al hl (here e)  =
+  freeAll-empty bs (proj₁ (AE.freeBlock (blk b) s al)) (proj₂ (AE.freeBlock (blk b) s al)) hl
+    (Once.CCC.Codegen.AllocExpandChain.free-hit {FS} (heapMem s) b hl e)
+freeAll-hit (b ∷ bs) s al hl (there m) = freeAll-hit bs (proj₁ (AE.freeBlock (blk b) s al)) (proj₂ (AE.freeBlock (blk b) s al)) hl m
