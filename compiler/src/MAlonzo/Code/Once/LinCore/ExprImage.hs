@@ -362,11 +362,11 @@ du_imageU_134 v0 v1 v2 v3 v4 v5 v6
       (coe MAlonzo.Code.Once.LinCore.Loader.d_ldConst_10) (coe v2)
       (coe v1)
       (coe
-         MAlonzo.Code.Once.LinCore.VLower.du_mainV_4336 (coe v0)
+         MAlonzo.Code.Once.LinCore.VLower.du_mainV_4368 (coe v0)
          (coe MAlonzo.Code.Once.LinCore.Loader.d_bw_6) (coe v3) (coe v4)
          (coe v5) (coe v6))
       (coe
-         MAlonzo.Code.Once.LinCore.VLower.du_vprog_4342 (coe v0)
+         MAlonzo.Code.Once.LinCore.VLower.du_vprog_4374 (coe v0)
          (coe MAlonzo.Code.Once.LinCore.Loader.d_bw_6) (coe v3) (coe v4)
          (coe v5) (coe v6))
 -- Once.LinCore.ExprImage.imageV

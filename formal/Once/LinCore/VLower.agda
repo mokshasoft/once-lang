@@ -664,13 +664,15 @@ module Lowering (U : Univ)
       {-# CATCHALL #-}
       nilEnd c a k r = vlit {b = int} k c ⨾ vop s (args k a) (r ∷ []) ⨾ ret (r ∷ [])
 
+  -- a fold block's function, by what the recogniser read (D695: top level, so a proof names it)
+  sumFoldOr : ∀ {Γ} (ds : Defs Γ) (j : ℕ) F {E A} (alg : Tm Γ E (LF∙ F A) A) → CIn (blockᴵ (kfold ds F alg))
+            → Maybe (ℤ × Sig × Bool) → VFun ℕ
+  sumFoldOr ds j F {E} alg ev (just r) = sumFoldFun j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) r
+  sumFoldOr ds j F alg ev nothing      = lowBlock j (kfold ds F alg) ev
+
   -- ★ block `j`'s function: a schema where its fold's algebra is one (T1 c), else the image's code
   blockFun : ∀ {σ} (j : ℕ) (κ : Key σ) → CIn (blockᴵ κ) → VFun ℕ
-  blockFun j (kfold ds F {E = E} alg) ev = foldOr (sumFold? F alg)
-    where
-      foldOr : Maybe (ℤ × Sig × Bool) → VFun ℕ
-      foldOr (just r) = sumFoldFun j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) r
-      foldOr nothing  = lowBlock j (kfold ds F alg) ev
+  blockFun j (kfold ds F alg) ev = sumFoldOr ds j F alg ev (sumFold? F alg)
   {-# CATCHALL #-}
   blockFun j κ ev = lowBlock j κ ev
 

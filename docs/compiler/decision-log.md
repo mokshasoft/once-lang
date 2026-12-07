@@ -28963,3 +28963,10 @@ own SigOps.**
     environment there is `set e c (wordOf x)`, the image configuration is `es ∥ mbase x ∷ os`, and the
     image counter is any `n′`.
 - Not specific to the arm: any call whose callee only frees blocks the operand held can reuse it.
+
+**D695 (2026-12-07, unattended under keep-going): `VLower.blockFun`'s fold case is the top-level `sumFoldOr`.**
+- The `where`-local `foldOr` could not be named by a proof that rewrites the recogniser's result:
+  `blockFun j (kfold …) ev ≡ sumFoldFun … r` given `sumFold? F alg ≡ just r`.
+- The change is a refactor with no change in behaviour.
+- Checks: `make malonzo` and `cabal build`, the extraction-sync check (OK), and the asm diff of every
+  bench/cata row × mode × arch × path, old vs new, with 216/216 identical.
