@@ -669,9 +669,9 @@ jdtr₍1₎ ihTy ihTm Γ a0 a1 a2 A {w} hq dq nq =
   ▷ λ eqM4 →
   decNNC {Γ = ⌊ Γ ⌋} E1 (subst (λ z → ◇ ⊢ e3 ∷ KNNC j z) eqE1 (⊢conv de3 El-⌜NNC⌝)) ne3
   ▷ λ P3 →
-  ihTm (Γ ▹ E0) (renTm vs E1) U (<ˡ eq7 (<ʳ eq6 (<ʳ eq5 (<ʳ eq4 (<ʳ eq3 (<ʳ eq2 (<ʳ eq1 (<ʳ eq0 hq)))))))) (⊢conv (subst (λ z → ◇ ⊢ r0 ∷ IMu JT (D⊢ (tN 𝓃)) (tmIx (nsuc j) (cext g (quoteTy E0)) (wk 1 j z) (kU))) eqE1 (subst (λ z → ◇ ⊢ r0 ∷ IMu JT (D⊢ (tN 𝓃)) (tmIx (nsuc j) (cext g z) (wk 1 j e1) (kU))) eqE0 dr0)) (tmIx≅ done (wk-agree-tm E1) done)) nr0
+  ihTm Γ E1 U (<ˡ eq7 (<ʳ eq6 (<ʳ eq5 (<ʳ eq4 (<ʳ eq3 (<ʳ eq2 (<ʳ eq1 (<ʳ eq0 hq)))))))) (subst (λ z → ◇ ⊢ r0 ∷ IMu JT (D⊢ (tN 𝓃)) (tmIx j g z (kU))) eqE1 dr0) nr0
   ▷ λ D0 →
-  ihTm (Γ ▹ E0) (renTm vs E2) (El (renTm vs E1)) (<ˡ eq8 (<ʳ eq7 (<ʳ eq6 (<ʳ eq5 (<ʳ eq4 (<ʳ eq3 (<ʳ eq2 (<ʳ eq1 (<ʳ eq0 hq))))))))) (⊢conv (subst (λ z → ◇ ⊢ r1 ∷ IMu JT (D⊢ (tN 𝓃)) (tmIx (nsuc j) (cext g (quoteTy E0)) (wk 1 j z) (kEl (wk 1 j (quoteTm E1))))) eqE2 (subst (λ z → ◇ ⊢ r1 ∷ IMu JT (D⊢ (tN 𝓃)) (tmIx (nsuc j) (cext g (quoteTy E0)) (wk 1 j e2) (kEl (wk 1 j z)))) eqE1 (subst (λ z → ◇ ⊢ r1 ∷ IMu JT (D⊢ (tN 𝓃)) (tmIx (nsuc j) (cext g z) (wk 1 j e2) (kEl (wk 1 j e1)))) eqE0 dr1))) (tmIx≅ done (wk-agree-tm E2) (node-1 (wk-agree-tm E1)))) nr1
+  ihTm Γ E2 (El E1) (<ˡ eq8 (<ʳ eq7 (<ʳ eq6 (<ʳ eq5 (<ʳ eq4 (<ʳ eq3 (<ʳ eq2 (<ʳ eq1 (<ʳ eq0 hq))))))))) (subst (λ z → ◇ ⊢ r1 ∷ IMu JT (D⊢ (tN 𝓃)) (tmIx j g z (kEl (quoteTm E1)))) eqE2 (subst (λ z → ◇ ⊢ r1 ∷ IMu JT (D⊢ (tN 𝓃)) (tmIx j g e2 (kEl z))) eqE1 dr1)) nr1
   ▷ λ D1 →
   ihTm (Γ ▹ E0) v₀ (El (renTm vs E1)) (<ˡ eq9 (<ʳ eq8 (<ʳ eq7 (<ʳ eq6 (<ʳ eq5 (<ʳ eq4 (<ʳ eq3 (<ʳ eq2 (<ʳ eq1 (<ʳ eq0 hq)))))))))) (⊢conv (subst (λ z → ◇ ⊢ r2 ∷ IMu JT (D⊢ (tN 𝓃)) (tmIx (nsuc j) (cext g (quoteTy E0)) (kvar fzero) (kEl (wk 1 j z)))) eqE1 (subst (λ z → ◇ ⊢ r2 ∷ IMu JT (D⊢ (tN 𝓃)) (tmIx (nsuc j) (cext g z) (kvar fzero) (kEl (wk 1 j e1)))) eqE0 dr2)) (tmIx≅ done done (node-1 (wk-agree-tm E1)))) nr2
   ▷ λ D2 →
@@ -685,7 +685,7 @@ jdtr₍1₎ ihTy ihTm Γ a0 a1 a2 A {w} hq dq nq =
   ▷ λ D6 →
   quoteTy-inj A (El (⌜Hom⌝ E1 E2 E6)) (nf-≅ (quoteTy-normal {Γ = ⌊ Γ ⌋} A) (quoteTy-normal {Γ = ⌊ Γ ⌋} (El (⌜Hom⌝ E1 E2 E6))) (subst (λ z → X0 ≅ (kEl (kcHom (quoteTm E1) (quoteTm E2) z))) eqE6 (subst (λ z → X0 ≅ (kEl (kcHom (quoteTm E1) z e6))) eqE2 (subst (λ z → X0 ≅ (kEl (kcHom z e2 e6))) eqE1 (idrefl-decᶜ dF nF)))))
   ▷ λ eqA →
-  (subst (λ z → Γ ⊢ᴺ (tr z a1 a2) ∷ A) (sym eqM4) (subst (λ z → Γ ⊢ᴺ (tr (⌜Hom⌝ (renTm vs E1) (renTm vs E2) v₀) a1 a2) ∷ z) (sym eqA) (subst (λ z → Γ ⊢ᴺ (tr (⌜Hom⌝ (renTm vs E1) (renTm vs E2) v₀) a1 a2) ∷ z) (cong₂ (λ C D → El (⌜Hom⌝ C D E6)) (wk-cancel-tm E6 E1) (wk-cancel-tm E6 E2)) (ᴺ.⊢tr D0 D1 D2 (nonatc-ren vs P3) (occ-ren-tm avoids-wk E1) (occ-ren-tm avoids-wk E2) D3 D4 D5 (subst (λ z → Γ ⊢ᴺ a2 ∷ z) (sym (cong₂ (λ C D → El (⌜Hom⌝ C D E5)) (wk-cancel-tm E5 E1) (wk-cancel-tm E5 E2))) D6))))) } } } } } } } } } } } } } } } } } } } }
+  (subst (λ z → Γ ⊢ᴺ (tr z a1 a2) ∷ A) (sym eqM4) (subst (λ z → Γ ⊢ᴺ (tr (⌜Hom⌝ (renTm vs E1) (renTm vs E2) v₀) a1 a2) ∷ z) (sym eqA) (subst (λ z → Γ ⊢ᴺ (tr (⌜Hom⌝ (renTm vs E1) (renTm vs E2) v₀) a1 a2) ∷ z) (cong₂ (λ C D → El (⌜Hom⌝ C D E6)) (wk-cancel-tm E6 E1) (wk-cancel-tm E6 E2)) (ᴺ.⊢tr D0 D1 D2 P3 D3 D4 D5 (subst (λ z → Γ ⊢ᴺ a2 ∷ z) (sym (cong₂ (λ C D → El (⌜Hom⌝ C D E5)) (wk-cancel-tm E5 E1) (wk-cancel-tm E5 E2))) D6))))) } } } } } } } } } } } } } } } } } } } }
   where
     j g f0 f1 f2 X0 p c : RTm ε
     j = dep ⌊ Γ ⌋

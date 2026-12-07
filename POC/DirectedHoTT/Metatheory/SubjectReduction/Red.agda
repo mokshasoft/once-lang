@@ -488,6 +488,18 @@ hom-step (ξ-⌜Hom⌝ᶜ r) = hsᶜ r
 hom-step (ξ-⌜Hom⌝ˡ r) = hsˡ r
 hom-step (ξ-⌜Hom⌝ʳ r) = hsʳ r
 
+-- ★ Weakening REFLECTS reduction (Stage D, §7.4.1: `⊢tr`'s motive parts
+--   are weakenings).  A step out of `wk c` introduces no variable
+--   (`occ-red`), so its target strengthens; substituting any term for
+--   `vz` (`⟶-sub`) carries the step back down to `c`.
+data WkStep {Γ} (c : RTm Γ) : RTm (Γ ∙) → Set where
+  wkˢ : {c' : RTm Γ} → c ⟶ c' → WkStep c (renTm vs c')
+
+⟶-unwk : {c : RTm Γ} {x : RTm (Γ ∙)} → renTm vs c ⟶ x → WkStep c x
+⟶-unwk {c = c} {x} r =
+  subst (WkStep c) (strengthen unit x (occ-red r (occ-ren-tm avoids-wk c)))
+        (wkˢ (subst (_⟶ subTm (single unit) x) (wk-single c) (⟶-sub (single unit) r)))
+
 
 ------------------------------------------------------------------------
 -- ★★ LEVITATION: the substitution facts the levitated rules need.

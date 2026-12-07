@@ -171,16 +171,17 @@ RULES.update({
                    tm("J", "G", E(2), El(E(0))), tm("J", "G", E(3), El(E(0))), tm("J", "G", F(2), k("Hom", El(E(0)), E(2), E(3))),
                    ("id", ("Ty", "J"), "X", k("Hom", El(F(0)), ("sub0", 1, "J", F(1), E(2)), ("sub0", 1, "J", F(1), E(3))))]),
   # two rules on one head; the motive is a pattern UNDER A BINDER, so it Fords
-  # (a case's convoy cannot be re-based from `j+1` to `j`); `occTm vz c ≡ false`
-  # is `c = wk c₀` (strengthening), and NoNatC is renaming-invariant
+  # (a case's convoy cannot be re-based from `j+1` to `j`); the motive's code
+  # and point are typed in the OUTER context and used weakened — the Spec's
+  # `⊢tr` states exactly this (Stage D §7.4.1; no occurs check)
   "tr": dict(alts=[
       dict(ex=[("Tm", "J"), ("Tm", "J"), ("IdC", ("Tm", "J+1"), F(0), V0)],
            ents=[tm("J", "G", E(0), U), tm("J", "G", E(1), U), tm("J", "G", F(1), k("Hom", U, E(0), E(1))),
                  tm("J", "G", F(2), El(E(0))), ("id", ("Ty", "J"), "X", El(E(1)))]),
       dict(ex=[("Ty", "J"), ("Tm", "J"), ("Tm", "J"), ("Pred", "NNC", "J", E(1)),
                ("IdC", ("Tm", "J+1"), F(0), k("cHom", ("wk", 1, "J", E(1)), ("wk", 1, "J", E(2)), V0)), ("Tm", "J"), ("Tm", "J")],
-           ents=[tm("J+1", ("cext", "G", E(0)), ("wk", 1, "J", E(1)), U),
-                 tm("J+1", ("cext", "G", E(0)), ("wk", 1, "J", E(2)), El(("wk", 1, "J", E(1)))),
+           ents=[tm("J", "G", E(1), U),
+                 tm("J", "G", E(2), El(E(1))),
                  tm("J+1", ("cext", "G", E(0)), V0, El(("wk", 1, "J", E(1)))),
                  tm("J", "G", E(5), E(0)), tm("J", "G", E(6), E(0)), tm("J", "G", F(1), k("Hom", E(0), E(5), E(6))),
                  tm("J", "G", F(2), El(k("cHom", E(1), E(2), E(5)))),
@@ -3761,7 +3762,7 @@ def judge_dec(fam, h, r, rec):
     app = "(%s %s)" % (ctor, args) if args else ctor
     if (fam, h, r) == ("⊢", "tr", 1):
         app = ("(subst (λ z → Γ ⊢ᴺ %s ∷ z) (cong₂ (λ C D → El (⌜Hom⌝ C D E6)) (wk-cancel-tm E6 E1) (wk-cancel-tm E6 E2))"
-               " (ᴺ.⊢tr D0 D1 D2 (nonatc-ren vs P3) (occ-ren-tm avoids-wk E1) (occ-ren-tm avoids-wk E2) D3 D4 D5"
+               " (ᴺ.⊢tr D0 D1 D2 P3 D3 D4 D5"
                " (subst (λ z → Γ ⊢ᴺ a2 ∷ z) (sym (cong₂ (λ C D → El (⌜Hom⌝ C D E5)) (wk-cancel-tm E5 E1) (wk-cancel-tm E5 E2))) D6)))") % (
                "(tr %s a1 a2)" % ov["a0"])
     res = app

@@ -118,7 +118,7 @@ open import DirectedHoTT.Spec.Typing 𝒮 n
 open import DirectedHoTT.Spec.Bind using ( Tm; _⋯_; module Trav )
 open import DirectedHoTT.Spec.Syntax using ( KBSig; Srt; Defs )
 private module TB = Trav KBSig
-open import DirectedHoTT.Spec.Rules using ( KSide; no-Nat; vz-free; flat; sideS; sideK; ⟦_⟧ˢ; kcls; RIx; rules )
+open import DirectedHoTT.Spec.Rules using ( KSide; no-Nat; flat; sideS; sideK; ⟦_⟧ˢ; kcls; RIx; rules )
 import DirectedHoTT.Metatheory.RulePres as RulePres
 import DirectedHoTT.Metatheory.SubjectReductionBase 𝒮 as ᴵSubjectReductionBase
 open ᴵSubjectReductionBase using ( ≅ᵀ-sub; ⟶-sub )
@@ -200,8 +200,7 @@ renT = record
   where
   side : (p : KSide) {Γ Δ : Cx} (ρ : Ren Γ Δ) {t : RTm (Γ ⋯ sideK p)}
        → ⟦ p ⟧ˢ t → ⟦ p ⟧ˢ (TB.trav TB.renK (TB.extN TB.renK (sideK p) ρ) t)
-  side no-Nat  ρ {t} h = subst NoNatC (TB.ren≡ᵏ 1 ρ t) (nonatc-ren (extR ρ) h)
-  side vz-free ρ {t} h = subst (λ u → occTm vz u ≡ false) (TB.ren≡ᵏ 1 ρ t) (vzfree-ren ρ t h)
+  side no-Nat  ρ {t} h = subst NoNatC (TB.ren≡ ρ t) (nonatc-ren ρ h)
   side flat    ρ {t} h = trans (cong flat? (sym (TB.ren≡ ρ t))) (trans (flat?-ren ρ t) h)
   conv : ∀ {s} {Γ Δ : Cx} (ρ : Ren Γ Δ) {A B : KTm s Γ} → A ≅ᴷ B → TB.trav TB.renK ρ A ≅ᴷ TB.trav TB.renK ρ B
   conv {Srt.ty} ρ {A} {B} c = subst₂ _≅ᵀ_ (TB.ren≡ ρ A) (TB.ren≡ ρ B) (≅ᵀ-ren ρ c)
@@ -259,8 +258,7 @@ subT = record
   where
   side : (p : KSide) {Γ Δ : Cx} (σ : Sub Γ Δ) {t : RTm (Γ ⋯ sideK p)}
        → ⟦ p ⟧ˢ t → ⟦ p ⟧ˢ (TB.trav TB.subK (TB.extN TB.subK (sideK p) σ) t)
-  side no-Nat  σ {t} h = nonatc-sub (extS σ) h
-  side vz-free σ {t} h = vzfree-sub σ t h
+  side no-Nat  σ {t} h = nonatc-sub σ h
   side flat    σ {t} h = flat?-sub σ t h
   conv : ∀ {s} {Γ Δ : Cx} (σ : Sub Γ Δ) {A B : KTm s Γ} → A ≅ᴷ B → TB.trav TB.subK σ A ≅ᴷ TB.trav TB.subK σ B
   conv {Srt.ty} σ c = ≅ᵀ-sub σ c

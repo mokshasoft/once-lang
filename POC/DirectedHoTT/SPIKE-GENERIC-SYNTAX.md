@@ -896,3 +896,25 @@ decoder (d3) costs.
   ⟪e⟫ᴷ (quote ∘ θ)` once, which needs the Knot's quotation to be generic
   (S5's switch: `Terms`, `Unquote`, `RenAgree`, `SubAgree`), not only its
   rows. So stage D includes S5's switch.
+
+**`⊢tr`'s occurs check → strengthening (2026-12-07, Spec first).** The
+Spec's `tr-Hom` now types the motive's code and point in the OUTER context
+and uses them weakened (`⌜Hom⌝ (wk c) (wk a) v₀`); the `vz-free` side
+condition is gone (`KSide` is `no-Nat | flat`). Why it is the grounded
+statement: "`c` does not mention the bound variable" IS "`c` is a
+weakening"; the Boolean test was the algorithm's view of it, and the Knot
+already stated the weakening (its row strengthened). Who pays:
+- **RulePres: nothing** — TySub's preservation covered the new rule
+  without a case (only the side lemma lost a clause).
+- **Subject reduction:** a step inside the motive must stay a weakening:
+  `⟶-unwk` (weakening REFLECTS reduction), 3 lines from `occ-red` +
+  `⟶-sub` + `strengthen`, no 52-case anti-renaming.
+- **Algorithmic side unchanged:** `⊢ᴬtr` keeps the occurs check (it reads
+  raw syntax and DECIDES strengthening); erasure reads it back with
+  `strengthen` at the source endpoint (`dt` supplies the term).
+- **Fundamental:** `sem-tr` untouched; `fund` bridges with `wkIH` (an
+  outer IH read at the extended environment's tail).
+- **Simpler:** the Overview's `⊢trans` (three premises gone), the Knot
+  encoder (`strength` and two casts gone), the generated decoder (no
+  `wk-agree-tm` casts, no `occ-ren-tm` arguments), and the Knot's `tr` row
+  now has the Spec rule's shape, which is what d2's `rowOf` needs.

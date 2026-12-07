@@ -46,7 +46,7 @@ open import DirectedHoTT.Spec.Scope using ( Cx; ε; _∙; Var; vz; vs )
 open import DirectedHoTT.Spec.Syntax
   using ( RTy; base; U; Π; Σ'; El; Hom; RTm; var; lam; app; ⌜base⌝; ⌜Π⌝; ⌜Σ⌝; ⌜Hom⌝; hrefl; tr; ap; renTm; renTy; subTm; ⌜Hom⌝-cong₃ )
 open import DirectedHoTT.Spec.Variance
-  using ( occ-ren-tm; avoids-wk; NoNatC; nonatc-ren; nnc-base )
+  using ( NoNatC; nnc-base )
 open Lib0.Spec-Typing
   using ( _⟶_; _⟶*_; done; step; β; tr-taut; tr-J-base; hrefl-pw; ap-J; _⟶ᵀ_
         ; El-⌜base⌝; El-⌜Hom⌝; Hom-U; _≅ᵀ_; crflᵀ; csymᵀ; ctrnᵀ; credᵀ; _⊢_∷_
@@ -79,9 +79,7 @@ comp c a q p = tr (⌜Hom⌝ (renTm vs c) (renTm vs a) (var vz)) q p
          Γ ⊢ comp c a q p ∷ Hom (El c) a u
 ⊢trans {c = c} {a} {t} {u} {p} {q} dc da nc dt du dp dq =
   ⊢conv
-    (⊢tr (⊢wk dc) (⊢wk da) (⊢var here) (nonatc-ren vs nc)
-         (occ-ren-tm avoids-wk c) (occ-ren-tm avoids-wk a)
-         dt du dq
+    (⊢tr dc da (⊢var here) nc dt du dq
          (subst (λ z → _ ⊢ p ∷ El z) (sym (motive-at t))
                 (⊢conv dp (csymᵀ (credᵀ (El-⌜Hom⌝ c a t))))))
     (subst (λ z → El z ≅ᵀ Hom (El c) a u) (sym (motive-at u))

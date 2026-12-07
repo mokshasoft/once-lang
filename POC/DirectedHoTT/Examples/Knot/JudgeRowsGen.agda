@@ -1828,23 +1828,23 @@ C⊢tr₂_6I-cong J J' refl = refl
 okC⊢tr₂_6I : {Ξ : Ctx} {J : RTm ⌊ Ξ ⌋} → Ξ ⊢ J ∷ El ⌜Nat⌝ → Ξ ⊢ C⊢tr₂_6I J ∷ U
 okC⊢tr₂_6I dJ = (⊢⌜Tm⌝ dJ)
 
-T⊢tr₂A : RTm Δ → RTm Δ → RTm Δ → RTm Δ → RTm Δ → RTm Δ → RTm Δ → RTm Δ → RTm Δ → RTm Δ → RTm Δ → RTm Δ → RTm Δ → Tel Δ
-T⊢tr₂A J G X F1 F2 E0 E1 E2 E5 E6 A0 A1 A2 = tρ (tmIx (nsuc J) (cext G E0) A0 (kU)) (tρ (tmIx (nsuc J) (cext G E0) A1 (kEl A0)) (tρ (tmIx (nsuc J) (cext G E0) (kvar fzero) (kEl A0)) (tρ (tmIx J G E5 E0) (tρ (tmIx J G E6 E0) (tρ (tmIx J G F1 (kHom E0 E5 E6)) (tρ (tmIx J G F2 (kEl (kcHom E1 E2 E5))) (tσ (⌜Id⌝ A2 X (kEl (kcHom E1 E2 E6))) tι)))))))
+T⊢tr₂A : RTm Δ → RTm Δ → RTm Δ → RTm Δ → RTm Δ → RTm Δ → RTm Δ → RTm Δ → RTm Δ → RTm Δ → RTm Δ → RTm Δ → Tel Δ
+T⊢tr₂A J G X F1 F2 E0 E1 E2 E5 E6 A0 A1 = tρ (tmIx J G E1 (kU)) (tρ (tmIx J G E2 (kEl E1)) (tρ (tmIx (nsuc J) (cext G E0) (kvar fzero) (kEl A0)) (tρ (tmIx J G E5 E0) (tρ (tmIx J G E6 E0) (tρ (tmIx J G F1 (kHom E0 E5 E6)) (tρ (tmIx J G F2 (kEl (kcHom E1 E2 E5))) (tσ (⌜Id⌝ A1 X (kEl (kcHom E1 E2 E6))) tι)))))))
 
 T⊢tr₂I : RTm Δ → RTm Δ → RTm Δ → RTm Δ → RTm Δ → RTm Δ → RTm Δ → RTm Δ → RTm Δ → RTm Δ → Tel Δ
-T⊢tr₂I J G X F1 F2 E0 E1 E2 E5 E6 = T⊢tr₂A J G X F1 F2 E0 E1 E2 E5 E6 (wk 1 J E1) (wk 1 J E2) (⌜Ty⌝ J)
+T⊢tr₂I J G X F1 F2 E0 E1 E2 E5 E6 = T⊢tr₂A J G X F1 F2 E0 E1 E2 E5 E6 (wk 1 J E1) (⌜Ty⌝ J)
 
-T⊢tr₂A-cong : {Δ : Cx} → (J : RTm Δ) → (G : RTm Δ) → (X : RTm Δ) → (F1 : RTm Δ) → (F2 : RTm Δ) → (E0 : RTm Δ) → (E1 : RTm Δ) → (E2 : RTm Δ) → (E5 : RTm Δ) → (E6 : RTm Δ) → (A0 A0' : RTm Δ) → (A1 A1' : RTm Δ) → (A2 A2' : RTm Δ) → A0 ≡ A0' → A1 ≡ A1' → A2 ≡ A2' → ⌜ T⊢tr₂A {Δ} J G X F1 F2 E0 E1 E2 E5 E6 A0 A1 A2 ⌝ᵗ ≡ ⌜ T⊢tr₂A J G X F1 F2 E0 E1 E2 E5 E6 A0' A1' A2' ⌝ᵗ
-T⊢tr₂A-cong J G X F1 F2 E0 E1 E2 E5 E6 A0 A0' A1 A1' A2 A2' refl refl refl = refl
+T⊢tr₂A-cong : {Δ : Cx} → (J : RTm Δ) → (G : RTm Δ) → (X : RTm Δ) → (F1 : RTm Δ) → (F2 : RTm Δ) → (E0 : RTm Δ) → (E1 : RTm Δ) → (E2 : RTm Δ) → (E5 : RTm Δ) → (E6 : RTm Δ) → (A0 A0' : RTm Δ) → (A1 A1' : RTm Δ) → A0 ≡ A0' → A1 ≡ A1' → ⌜ T⊢tr₂A {Δ} J G X F1 F2 E0 E1 E2 E5 E6 A0 A1 ⌝ᵗ ≡ ⌜ T⊢tr₂A J G X F1 F2 E0 E1 E2 E5 E6 A0' A1' ⌝ᵗ
+T⊢tr₂A-cong J G X F1 F2 E0 E1 E2 E5 E6 A0 A0' A1 A1' refl refl = refl
 
 T⊢tr₂I-sub : (σ : Sub Δ Θ) (J : RTm Δ) (G : RTm Δ) (X : RTm Δ) (F1 : RTm Δ) (F2 : RTm Δ) (E0 : RTm Δ) (E1 : RTm Δ) (E2 : RTm Δ) (E5 : RTm Δ) (E6 : RTm Δ) → subTm σ ⌜ T⊢tr₂I J G X F1 F2 E0 E1 E2 E5 E6 ⌝ᵗ ≡ ⌜ T⊢tr₂I (subTm σ J) (subTm σ G) (subTm σ X) (subTm σ F1) (subTm σ F2) (subTm σ E0) (subTm σ E1) (subTm σ E2) (subTm σ E5) (subTm σ E6) ⌝ᵗ
-T⊢tr₂I-sub σ J G X F1 F2 E0 E1 E2 E5 E6 = T⊢tr₂A-cong (subTm σ J) (subTm σ G) (subTm σ X) (subTm σ F1) (subTm σ F2) (subTm σ E0) (subTm σ E1) (subTm σ E2) (subTm σ E5) (subTm σ E6) (subTm σ (wk 1 J E1)) (wk 1 (subTm σ J) (subTm σ E1)) (subTm σ (wk 1 J E2)) (wk 1 (subTm σ J) (subTm σ E2)) (subTm σ (⌜Ty⌝ J)) (⌜Ty⌝ (subTm σ J)) (wk-sub σ 1 J E1) (wk-sub σ 1 J E2) (⌜Ty⌝-sub σ J)
+T⊢tr₂I-sub σ J G X F1 F2 E0 E1 E2 E5 E6 = T⊢tr₂A-cong (subTm σ J) (subTm σ G) (subTm σ X) (subTm σ F1) (subTm σ F2) (subTm σ E0) (subTm σ E1) (subTm σ E2) (subTm σ E5) (subTm σ E6) (subTm σ (wk 1 J E1)) (wk 1 (subTm σ J) (subTm σ E1)) (subTm σ (⌜Ty⌝ J)) (⌜Ty⌝ (subTm σ J)) (wk-sub σ 1 J E1) (⌜Ty⌝-sub σ J)
 
 T⊢tr₂I-cong : {Δ : Cx} → (J J' : RTm Δ) → (G G' : RTm Δ) → (X X' : RTm Δ) → (F1 F1' : RTm Δ) → (F2 F2' : RTm Δ) → (E0 E0' : RTm Δ) → (E1 E1' : RTm Δ) → (E2 E2' : RTm Δ) → (E5 E5' : RTm Δ) → (E6 E6' : RTm Δ) → J ≡ J' → G ≡ G' → X ≡ X' → F1 ≡ F1' → F2 ≡ F2' → E0 ≡ E0' → E1 ≡ E1' → E2 ≡ E2' → E5 ≡ E5' → E6 ≡ E6' → ⌜ T⊢tr₂I {Δ} J G X F1 F2 E0 E1 E2 E5 E6 ⌝ᵗ ≡ ⌜ T⊢tr₂I J' G' X' F1' F2' E0' E1' E2' E5' E6' ⌝ᵗ
 T⊢tr₂I-cong J J' G G' X X' F1 F1' F2 F2' E0 E0' E1 E1' E2 E2' E5 E5' E6 E6' refl refl refl refl refl refl refl refl refl refl = refl
 
 okT⊢tr₂I : {Ξ : Ctx} {J G X F1 F2 E0 E1 E2 E5 E6 : RTm ⌊ Ξ ⌋} → Ξ ⊢ J ∷ El ⌜Nat⌝ → Ξ ⊢ G ∷ KCtx J → Ξ ⊢ X ∷ K 0 J → Ξ ⊢ F1 ∷ K 1 J → Ξ ⊢ F2 ∷ K 1 J → Ξ ⊢ E0 ∷ K 0 J → Ξ ⊢ E1 ∷ K 1 J → Ξ ⊢ E2 ∷ K 1 J → Ξ ⊢ E5 ∷ K 1 J → Ξ ⊢ E6 ∷ K 1 J → TelOK Ξ JT (T⊢tr₂I J G X F1 F2 E0 E1 E2 E5 E6)
-okT⊢tr₂I dJ dG dX dF1 dF2 dE0 dE1 dE2 dE5 dE6 = ok-ρ (⊢tmIx (⊢isuc dJ) (⊢cext dJ dG dE0) (⊢wkS (lt-s lt-z) dJ dE1) (⊢kU (⊢isuc dJ))) (ok-ρ (⊢tmIx (⊢isuc dJ) (⊢cext dJ dG dE0) (⊢wkS (lt-s lt-z) dJ dE2) (⊢kEl (⊢isuc dJ) (⊢wkS (lt-s lt-z) dJ dE1))) (ok-ρ (⊢tmIx (⊢isuc dJ) (⊢cext dJ dG dE0) (⊢kvar (⊢isuc dJ) (⊢fzero (fromI dJ))) (⊢kEl (⊢isuc dJ) (⊢wkS (lt-s lt-z) dJ dE1))) (ok-ρ (⊢tmIx dJ dG dE5 dE0) (ok-ρ (⊢tmIx dJ dG dE6 dE0) (ok-ρ (⊢tmIx dJ dG dF1 (⊢kHom dJ dE0 dE5 dE6)) (ok-ρ (⊢tmIx dJ dG dF2 (⊢kEl dJ (⊢kcHom dJ dE1 dE2 dE5))) (ok-σ (⊢⌜Id⌝ (⊢⌜Ty⌝ dJ) (toTy dX) (toTy (⊢kEl dJ (⊢kcHom dJ dE1 dE2 dE6)))) ok-ι)))))))
+okT⊢tr₂I dJ dG dX dF1 dF2 dE0 dE1 dE2 dE5 dE6 = ok-ρ (⊢tmIx dJ dG dE1 (⊢kU dJ)) (ok-ρ (⊢tmIx dJ dG dE2 (⊢kEl dJ dE1)) (ok-ρ (⊢tmIx (⊢isuc dJ) (⊢cext dJ dG dE0) (⊢kvar (⊢isuc dJ) (⊢fzero (fromI dJ))) (⊢kEl (⊢isuc dJ) (⊢wkS (lt-s lt-z) dJ dE1))) (ok-ρ (⊢tmIx dJ dG dE5 dE0) (ok-ρ (⊢tmIx dJ dG dE6 dE0) (ok-ρ (⊢tmIx dJ dG dF1 (⊢kHom dJ dE0 dE5 dE6)) (ok-ρ (⊢tmIx dJ dG dF2 (⊢kEl dJ (⊢kcHom dJ dE1 dE2 dE5))) (ok-σ (⊢⌜Id⌝ (⊢⌜Ty⌝ dJ) (toTy dX) (toTy (⊢kEl dJ (⊢kcHom dJ dE1 dE2 dE6)))) ok-ι)))))))
 
 T⊢tr₂⁽7⁾ : RTm Δ → RTm Δ → RTm Δ → RTm Δ → RTm Δ → RTm Δ → RTm Δ → RTm Δ → RTm Δ → RTm Δ → RTm Δ → RTm Δ → RTm Δ → Tel Δ
 T⊢tr₂⁽7⁾ J G X F0 F1 F2 E0 E1 E2 E3 E4 E5 E6 = (T⊢tr₂I J G X F1 F2 E0 E1 E2 E5 E6)

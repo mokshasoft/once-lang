@@ -67,7 +67,8 @@ open import DirectedHoTT.Spec.Syntax
   using ( RTy; base; U; Π; Σ'; El; Hom; Id; Unit; Nat; IMu; Desc; DIh; Fin; RTm; var; lam; app; pair; fst; snd; absurd; ordtr; ⌜base⌝; ⌜Π⌝; ⌜Σ⌝; ⌜Hom⌝; hrefl; tr; ap; ⌜Id⌝; idrefl; jsub; unit; nzero; nsuc; natrec; ⌜Nat⌝; ⌜Unit⌝; con; ielim; ⌜IMu⌝; ⌜Fin⌝; dι; dσ; dρ; dpay; dih; fzero; fsuc; fcase; fcase0; psplit; Ren; renTm; renTy; Sub; subTm; subTy; renTm-subTm; subTm-id; subTy-renTy; subTy-cong; subTy-id; ref )
 open import DirectedHoTT.Spec.Variance
   using ( 𝔹; true; false; pw?; stkC?; stkA?; flat→stk; pw?-ren; occTm; subTm-occ
-        ; NoNatC; NoNatHd; nonatc→hd; nonatc-sub; stkC?→stkA?; stkC?→hd )
+        ; NoNatC; NoNatHd; nonatc→hd; nonatc-sub; stkC?→stkA?; stkC?→hd
+        ; occ-ren-tm; avoids-wk; nonatc-ren )
 open import DirectedHoTT.Spec.Typing 𝒮 n
 open import DirectedHoTT.Metatheory.Confluence 𝒮 using ( ⟶-ren; confluent; ⟶*-trans; church-rosser )
 open import DirectedHoTT.Metatheory.SubjectReductionBase 𝒮 using ( ≅ᵀ-sub )
@@ -1159,12 +1160,12 @@ mutual
         trUS m inv
           (≤-trans (≤-trans (≤+ʳ (sz dM) (sz p))
                             (≤+ˡ (sz dM + sz p) (sz e))) q)
-  ... | tgC (mkTrInv cM aM refl A tI uI dcM daM dvM ncM hcM haM dt du dp de cC) =
-        trCS m cM aM e dcM hcM ncM dt dvM dp
+  ... | tgC (mkTrInv cM aM refl A tI uI dcM daM dvM ncM dt du dp de cC) =
+        trCS m (renTm vs cM) (renTm vs aM) e (⊢wk dcM) (occ-ren-tm avoids-wk cM) (nonatc-ren vs ncM) dt dvM dp
           (≤-trans (≤-trans (≤+ʳ (sz dM) (sz p))
                             (≤+ˡ (sz dM + sz p) (sz e))) q)
-          (≤-trans (≤-suc (≤-trans (≤+ˡ (sz cM) (sz aM))
-                                   (≤+ˡ (sz cM + sz aM) (suc zero))))
+          (≤-trans (≤-suc (≤-trans (≤+ˡ (sz (renTm vs cM)) (sz (renTm vs aM)))
+                                   (≤+ˡ (sz (renTm vs cM) + sz (renTm vs aM)) (suc zero))))
                    (≤-trans (≤-trans (≤+ˡ (sz dM) (sz p))
                                      (≤+ˡ (sz dM + sz p) (sz e))) q))
 

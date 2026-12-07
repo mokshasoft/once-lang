@@ -357,21 +357,26 @@ record TrInv (Γ : Ctx) (d₀ : RTm (⌊ Γ ⌋ ∙)) (p e : RTm ⌊ Γ ⌋)
              (C : RTy ⌊ Γ ⌋) : Set where
   constructor mkTrInv
   field
-    cM aM : RTm (⌊ Γ ⌋ ∙)
-    deq  : d₀ ≡ ⌜Hom⌝ cM aM (var vz)
+    cM aM : RTm ⌊ Γ ⌋
+    deq  : d₀ ≡ ⌜Hom⌝ (renTm vs cM) (renTm vs aM) (var vz)
     A    : RTy ⌊ Γ ⌋
     t u  : RTm ⌊ Γ ⌋
-    dcM  : (Γ ▹ A) ⊢ cM ∷ U
-    daM  : (Γ ▹ A) ⊢ aM ∷ El cM
-    dvM  : (Γ ▹ A) ⊢ var vz ∷ El cM
+    dcM  : Γ ⊢ cM ∷ U
+    daM  : Γ ⊢ aM ∷ El cM
+    dvM  : (Γ ▹ A) ⊢ var vz ∷ El (renTm vs cM)
     ncM  : NoNatC cM
-    hcM  : occTm vz cM ≡ false
-    haM  : occTm vz aM ≡ false
     dt   : Γ ⊢ t ∷ A
     du   : Γ ⊢ u ∷ A
     dp   : Γ ⊢ p ∷ Hom A t u
-    de   : Γ ⊢ e ∷ El (subTm (single t) (⌜Hom⌝ cM aM (var vz)))
-    cC   : C ≅ᵀ El (subTm (single u) (⌜Hom⌝ cM aM (var vz)))
+    de   : Γ ⊢ e ∷ El (subTm (single t) (⌜Hom⌝ (renTm vs cM) (renTm vs aM) (var vz)))
+    cC   : C ≅ᵀ El (subTm (single u) (⌜Hom⌝ (renTm vs cM) (renTm vs aM) (var vz)))
+
+-- a weakened derivation, instantiated back at a term of the bound type
+-- (`sr` recurses on the STEP, so a motive part reduces under `⊢wk`)
+unwk⊢ : {Γ : Ctx} {A B : RTy ⌊ Γ ⌋} {x t : RTm ⌊ Γ ⌋} →
+        (Γ ▹ A) ⊢ renTm vs x ∷ renTy vs B → Γ ⊢ t ∷ A → Γ ⊢ x ∷ B
+unwk⊢ {B = B} {x} {t} d dt =
+  ⊢-cast (wk-cancel t B) (subst (λ z → _ ⊢ z ∷ subTy (single t) (renTy vs B)) (wk-single x) (⊢[] d dt))
 
 -- ...and the TAUT rule's inversion (`⊢trU`, motive pinned `var vz`).
 record TrInvU (Γ : Ctx) (d₀ : RTm (⌊ Γ ⌋ ∙)) (p e : RTm ⌊ Γ ⌋)
@@ -393,15 +398,46 @@ data TrGen (Γ : Ctx) (d₀ : RTm (⌊ Γ ⌋ ∙)) (p e : RTm ⌊ Γ ⌋)
 
 gen-tr : {Γ : Ctx} {d₀ : RTm (⌊ Γ ⌋ ∙)} {p e : RTm ⌊ Γ ⌋} {C : RTy ⌊ Γ ⌋} →
          Γ ⊢ tr d₀ p e ∷ C → TrGen Γ d₀ p e C
-gen-tr (⊢trᵛ dc da dv nc hc ha dt du dp de) =
-  tgC (mkTrInv _ _ refl _ _ _ dc da dv nc hc ha dt du dp de crflᵀ)
+gen-tr (⊢trᵛ dc da dv nc dt du dp de) =
+  tgC (mkTrInv _ _ refl _ _ _ dc da dv nc dt du dp de crflᵀ)
 gen-tr (⊢trUᵛ dt du dp de) = tgU (mkTrInvU refl _ _ dt du dp de crflᵀ)
 gen-tr (⊢convᵛ d c) with gen-tr d
-... | tgC (mkTrInv cM aM deq A t u dc da dv nc hc ha dt du dp de cC) =
-      tgC (mkTrInv cM aM deq A t u dc da dv nc hc ha dt du dp de
+... | tgC (mkTrInv cM aM deq A t u dc da dv nc dt du dp de cC) =
+      tgC (mkTrInv cM aM deq A t u dc da dv nc dt du dp de
                    (ctrnᵀ (csymᵀ c) cC))
 ... | tgU (mkTrInvU deq t u dt du dp de cC) =
       tgU (mkTrInvU deq t u dt du dp de (ctrnᵀ (csymᵀ c) cC))
+
+-- `ξ-trᵈ`'s two motive steps, OUTSIDE `sr`: `sr` recurses on the step
+-- itself under `⊢wk` (structural), and the view `⟶-unwk` is matched here,
+-- where re-abstracting the step costs no termination evidence.
+trStepᶜ : {Γ : Ctx} {A : RTy ⌊ Γ ⌋} {cM aM t u p e : RTm ⌊ Γ ⌋} {c' : RTm (⌊ Γ ⌋ ∙)} {C : RTy ⌊ Γ ⌋} →
+  WkStep cM c' → renTm vs cM ⟶ c' → (Γ ▹ A) ⊢ c' ∷ U →
+  Γ ⊢ aM ∷ El cM → (Γ ▹ A) ⊢ var vz ∷ El (renTm vs cM) → NoNatC cM →
+  Γ ⊢ t ∷ A → Γ ⊢ u ∷ A → Γ ⊢ p ∷ Hom A t u →
+  Γ ⊢ e ∷ El (subTm (single t) (⌜Hom⌝ (renTm vs cM) (renTm vs aM) (var vz))) →
+  C ≅ᵀ El (subTm (single u) (⌜Hom⌝ (renTm vs cM) (renTm vs aM) (var vz))) →
+  ⌜Hom⌝ (renTm vs cM) (renTm vs aM) (var vz) ⟶ ⌜Hom⌝ c' (renTm vs aM) (var vz) →
+  Γ ⊢ tr (⌜Hom⌝ c' (renTm vs aM) (var vz)) p e ∷ C
+trStepᶜ {t = t} {u} (wkˢ rc') rc dc' daM dvM ncM dt du dp de cC r =
+  ⊢conv (⊢tr (unwk⊢ dc' dt) (⊢conv daM (credᵀ (ξ-El rc')))
+             (⊢conv dvM (credᵀ (ξ-El rc)))
+             (nonatc-red ncM rc') dt du dp
+             (⊢conv de (credᵀ (ξ-El (⟶-sub (single t) r)))))
+        (csymᵀ (ctrnᵀ cC (credᵀ (ξ-El (⟶-sub (single u) r)))))
+
+trStepˡ : {Γ : Ctx} {A : RTy ⌊ Γ ⌋} {cM aM t u p e : RTm ⌊ Γ ⌋} {a' : RTm (⌊ Γ ⌋ ∙)} {C : RTy ⌊ Γ ⌋} →
+  WkStep aM a' → (Γ ▹ A) ⊢ a' ∷ renTy vs (El cM) →
+  Γ ⊢ cM ∷ U → (Γ ▹ A) ⊢ var vz ∷ El (renTm vs cM) → NoNatC cM →
+  Γ ⊢ t ∷ A → Γ ⊢ u ∷ A → Γ ⊢ p ∷ Hom A t u →
+  Γ ⊢ e ∷ El (subTm (single t) (⌜Hom⌝ (renTm vs cM) (renTm vs aM) (var vz))) →
+  C ≅ᵀ El (subTm (single u) (⌜Hom⌝ (renTm vs cM) (renTm vs aM) (var vz))) →
+  ⌜Hom⌝ (renTm vs cM) (renTm vs aM) (var vz) ⟶ ⌜Hom⌝ (renTm vs cM) a' (var vz) →
+  Γ ⊢ tr (⌜Hom⌝ (renTm vs cM) a' (var vz)) p e ∷ C
+trStepˡ {t = t} {u} (wkˢ ra') da' dcM dvM ncM dt du dp de cC r =
+  ⊢conv (⊢tr dcM (unwk⊢ da' dt) dvM ncM dt du dp
+             (⊢conv de (credᵀ (ξ-El (⟶-sub (single t) r)))))
+        (csymᵀ (ctrnᵀ cC (credᵀ (ξ-El (⟶-sub (single u) r)))))
 
 ------------------------------------------------------------------------
 -- ★ SUBJECT REDUCTION.
@@ -855,7 +891,7 @@ sr d (ξ-⌜Σ⌝ʳ r) with gen-⌜Σ⌝ d
 -- rule pins the motive to a `⌜Hom⌝`, never `var vz`.
 sr d (tr-J-base cm am mm s e₀) with gen-tr d
 ... | tgU (mkTrInvU () t u dt du dp de cC)
-... | tgC (mkTrInv cM aM refl A t u dcM daM dvM ncM hcM haM dt du dp de cC)
+... | tgC (mkTrInv cM aM refl A t u dcM daM dvM ncM dt du dp de cC)
       with gen-hrefl dp
 ...   | (dc , (ds , cH)) with church-rosserᵀ cH
 ...     | W , (rL , rR) with homred-inv baseamb-red (λ ()) (λ ()) (λ ()) ba-el rR
@@ -872,7 +908,7 @@ sr d (tr-J-base cm am mm s e₀) with gen-tr d
                        (csymᵀ cC))
 sr d (tr-J-Σ cm am mm c₁ c₂ s e₀) with gen-tr d
 ... | tgU (mkTrInvU () t u dt du dp de cC)
-... | tgC (mkTrInv cM aM refl A t u dcM daM dvM ncM hcM haM dt du dp de cC)
+... | tgC (mkTrInv cM aM refl A t u dcM daM dvM ncM dt du dp de cC)
       with gen-hrefl dp
 ...   | (dc , (ds , cH)) with church-rosserᵀ cH
 ...     | W , (rL , rR) with homred-inv σamb-red (λ ()) (λ ()) (λ ()) sa-el rR
@@ -914,7 +950,7 @@ sr d (hrefl-Nat-s m) with gen-hrefl d
 -- never unfold to Π/U, so reducts decompose componentwise).
 sr d (tr-J-Id cm am mm c₁ a₁ b₁ s e₀) with gen-tr d
 ... | tgU (mkTrInvU () t u dt du dp de cC)
-... | tgC (mkTrInv cM aM refl A t u dcM daM dvM ncM hcM haM dt du dp de cC)
+... | tgC (mkTrInv cM aM refl A t u dcM daM dvM ncM dt du dp de cC)
       with gen-hrefl dp
 ...   | (dc , (ds , cH)) with church-rosserᵀ cH
 ...     | W , (rL , rR)
@@ -937,7 +973,7 @@ sr d (tr-J-Id cm am mm c₁ a₁ b₁ s e₀) with gen-tr d
 -- `stkC?` in NbEPDirDBVar.)
 sr d (tr-J-Unit cm am mm s e₀) with gen-tr d
 ... | tgU (mkTrInvU () t u dt du dp de cC)
-... | tgC (mkTrInv cM aM refl A t u dcM daM dvM ncM hcM haM dt du dp de cC)
+... | tgC (mkTrInv cM aM refl A t u dcM daM dvM ncM dt du dp de cC)
       with gen-hrefl dp
 ...   | (dc , (ds , cH)) with church-rosserᵀ cH
 ...     | W , (rL , rR)
@@ -960,7 +996,7 @@ sr d (tr-J-Unit cm am mm s e₀) with gen-tr d
 --   with `nn-El nnh-IMu`.
 sr d (tr-J-IMu {I = Iⁱ} {D = Dⁱ} {iˣ = iˣ} cm am mm s e₀) with gen-tr d
 ... | tgU (mkTrInvU () t u dt du dp de cC)
-... | tgC (mkTrInv cM aM refl A t u dcM daM dvM ncM hcM haM dt du dp de cC)
+... | tgC (mkTrInv cM aM refl A t u dcM daM dvM ncM dt du dp de cC)
       with gen-hrefl dp
 ...   | (dc , (ds , cH)) with church-rosserᵀ cH
 ...     | W , (rL , rR)
@@ -980,7 +1016,7 @@ sr d (tr-J-IMu {I = Iⁱ} {D = Dⁱ} {iˣ = iˣ} cm am mm s e₀) with gen-tr d
 -- ★ tags: `Hom (Fin n)` computes nothing either — the same proof.
 sr d (tr-J-Fin {n = n} cm am mm s e₀) with gen-tr d
 ... | tgU (mkTrInvU () t u dt du dp de cC)
-... | tgC (mkTrInv cM aM refl A t u dcM daM dvM ncM hcM haM dt du dp de cC)
+... | tgC (mkTrInv cM aM refl A t u dcM daM dvM ncM dt du dp de cC)
       with gen-hrefl dp
 ...   | (dc , (ds , cH)) with church-rosserᵀ cH
 ...     | W , (rL , rR)
@@ -999,7 +1035,7 @@ sr d (tr-J-Fin {n = n} cm am mm s e₀) with gen-tr d
                        (csymᵀ cC))
 sr d (tr-J-Hom cm am mm c₁ a₁ b₁ s e₀ key) with gen-tr d
 ... | tgU (mkTrInvU () t u dt du dp de cC)
-... | tgC (mkTrInv cM aM refl A t u dcM daM dvM ncM hcM haM dt du dp de cC)
+... | tgC (mkTrInv cM aM refl A t u dcM daM dvM ncM dt du dp de cC)
       with gen-hrefl dp
 ...   | (dc , (ds , cH)) with church-rosserᵀ cH
 ...     | W , (rL , rR)
@@ -1025,7 +1061,7 @@ sr d (tr-J-Hom cm am mm c₁ a₁ b₁ s e₀ key) with gen-tr d
 -- the motive's components are vz-free).
 sr {Γ = Γ} d (tr-pw c a f e₀ key) with gen-tr d
 ... | tgU (mkTrInvU () t u dt du dp de cC)
-... | tgC (mkTrInv cM aM refl A t u dcM daM dvM ncM hcM haM dt du dp de cC)
+... | tgC (mkTrInv cM aM refl A t u dcM daM dvM ncM dt du dp de cC)
       with gen-var dvM
 ...   | _ , (here , cv) =
       ⊢conv
@@ -1038,6 +1074,12 @@ sr {Γ = Γ} d (tr-pw c a f e₀ key) with gen-tr d
                          (ctrnᵀ (credᵀ (El-⌜Hom⌝ C₀ A₀ u))
                                 (red→≅ᵀ chU₁)))))
   where
+  -- the motive's parts are weakenings, so vz-free by construction
+  hcM : occTm vz c ≡ false
+  hcM = occ-ren-tm avoids-wk cM
+  haM : occTm vz a ≡ false
+  haM = occ-ren-tm avoids-wk aM
+
   C₀ A₀ : RTm ⌊ Γ ⌋
   C₀ = subTm (single t) c
   A₀ = subTm (single t) a
@@ -1049,9 +1091,9 @@ sr {Γ = Γ} d (tr-pw c a f e₀ key) with gen-tr d
                     (≅ᵀ-sub (single t) cv))
 
   dC₀ : Γ ⊢ C₀ ∷ U
-  dC₀ = ⊢[] dcM dt
+  dC₀ = ⊢[] (⊢wk dcM) dt
   dA₀ : Γ ⊢ A₀ ∷ El C₀
-  dA₀ = ⊢[] daM dt
+  dA₀ = ⊢[] (⊢wk daM) dt
 
   D : RTy ⌊ Γ ⌋
   D = El (pwDom C₀)
@@ -1148,26 +1190,6 @@ sr {Γ = Γ} d (tr-pw c a f e₀ key) with gen-tr d
          (trans (cong (subTm (single w)) a-comp)
                 (wk-cancel-tm w (renTm vs A₀)))
 
-  dc-in : ΓDA ⊢ renTm pwShift (pwBody c) ∷ U
-  dc-in = subst (λ z → ΓDA ⊢ z ∷ U) (sym eq-c-in)
-                (⊢wk {Γ = ΓD} {B = A″} dBody)
-
-  da-in : ΓDA ⊢ app (renTm vs a) (var (vs vz))
-              ∷ El (renTm pwShift (pwBody c))
-  da-in = ⊢-cast (cong El (sym eq-c-in))
-            (subst (λ z → ΓDA ⊢ z ∷ El (renTm vs (pwBody C₀)))
-                   (sym eq-a-in)
-                   (⊢wk {Γ = ΓD} {B = A″} (pw-app dA₀ keyT)))
-
-  dv-in : ΓDA ⊢ var vz ∷ El (renTm pwShift (pwBody c))
-  dv-in = ⊢-cast (cong El (sym eq-c-in)) (⊢var here)
-
-  hc-in : occTm vz (renTm pwShift (pwBody c)) ≡ false
-  hc-in = occ-ren-tm avoids-pwShift (pwBody c)
-
-  ha-in : occTm vz (app (renTm vs a) (var (vs vz))) ≡ false
-  ha-in = ∨-false (occ-ren-tm avoids-wk a) refl
-
   dt-in : ΓD ⊢ t' ∷ A″
   dt-in = pw-app (⊢conv dt cA) keyT
   du-in : ΓD ⊢ u' ∷ A″
@@ -1201,6 +1223,12 @@ sr {Γ = Γ} d (tr-pw c a f e₀ key) with gen-tr d
             (cong El (sym (⌜Hom⌝-cong₃ (inst-c t') (inst-a t') refl)))
             (pw-app de keyT)
 
+  -- the rebuilt motive, as the rule states it (weakenings) and as
+  -- `tr-pw` writes it
+  eqM : ⌜Hom⌝ (renTm vs (pwBody C₀)) (renTm vs W) (var vz)
+      ≡ ⌜Hom⌝ (renTm pwShift (pwBody c)) (app (renTm vs a) (var (vs vz))) (var vz)
+  eqM = ⌜Hom⌝-cong₃ (sym eq-c-in) (sym eq-a-in) refl
+
   inner : ΓD ⊢ tr (⌜Hom⌝ (renTm pwShift (pwBody c))
                          (app (renTm vs a) (var (vs vz)))
                          (var vz))
@@ -1212,16 +1240,18 @@ sr {Γ = Γ} d (tr-pw c a f e₀ key) with gen-tr d
   -- ★ the hereditary premise earns its keep here: `tr-pw` rewrites the
   -- motive code to `pwBody c`, and `nonatc-pwBody` is exactly what says
   -- that stays Nat-free.
-  inner = ⊢tr dc-in da-in dv-in
-              (nonatc-ren pwShift (nonatc-pwBody c ncM key))
-              hc-in ha-in dt-in du-in dp-in de-in
+  inner = subst (λ M → ΓD ⊢ tr M f (app (renTm vs e₀) (var vz)) ∷ El (subTm (single u') M)) eqM
+            (⊢tr dBody (pw-app dA₀ keyT) (⊢var here)
+                 (nonatc-pwBody C₀ (nonatc-sub (single t) (nonatc-ren vs ncM)) keyT)
+                 dt-in du-in dp-in
+                 (subst (λ M → ΓD ⊢ app (renTm vs e₀) (var vz) ∷ El (subTm (single t') M)) (sym eqM) de-in))
 
   eq→≅ᵀ : {X Y : RTy ⌊ Γ ⌋} → X ≡ Y → X ≅ᵀ Y
   eq→≅ᵀ refl = crflᵀ
 
   cC' = ctrnᵀ cC (eq→≅ᵀ (cong El (⌜Hom⌝-cong₃ eq-cu eq-au refl)))
 sr d (tr-taut f e₀) with gen-tr d
-... | tgC (mkTrInv cM aM () A t u dcM daM dvM ncM hcM haM dt du dp de cC)
+... | tgC (mkTrInv cM aM () A t u dcM daM dvM ncM dt du dp de cC)
 ... | tgU (mkTrInvU refl t u dt du dp de cC) with gen-lam dp
 ...   | A₁ , (B₁ , (cΠ , (tyA₁ , d-f))) with church-rosserᵀ cΠ
 ...     | W , (rL , rR) with Π-reduct rR
@@ -1265,27 +1295,19 @@ sr d (ξ-hreflᵃ r) with gen-hrefl d
 sr d (ξ-trᵈ r) with gen-tr d
 ... | tgU (mkTrInvU refl t u dt du dp de cC) with r
 ...   | (⟶head ())
-sr d (ξ-trᵈ r) | tgC (mkTrInv cM aM refl A t u dcM daM dvM ncM hcM haM dt du dp de cC)
+sr d (ξ-trᵈ r) | tgC (mkTrInv cM aM refl A t u dcM daM dvM ncM dt du dp de cC)
   with hom-step r
-...   | hsᶜ rc =
-        ⊢conv (⊢tr (sr dcM rc) (⊢conv daM (credᵀ (ξ-El rc)))
-                   (⊢conv dvM (credᵀ (ξ-El rc)))
-                   (nonatc-red ncM rc) (occ-red rc hcM) haM dt du dp
-                   (⊢conv de (credᵀ (ξ-El (⟶-sub (single t) r)))))
-              (csymᵀ (ctrnᵀ cC (credᵀ (ξ-El (⟶-sub (single u) r)))))
-...   | hsˡ ra =
-        ⊢conv (⊢tr dcM (sr daM ra) dvM ncM hcM (occ-red ra haM) dt du dp
-                   (⊢conv de (credᵀ (ξ-El (⟶-sub (single t) r)))))
-              (csymᵀ (ctrnᵀ cC (credᵀ (ξ-El (⟶-sub (single u) r)))))
+...   | hsᶜ rc = trStepᶜ (⟶-unwk rc) rc (sr (⊢wk dcM) rc) daM dvM ncM dt du dp de cC r
+...   | hsˡ ra = trStepˡ (⟶-unwk ra) (sr (⊢wk daM) ra) dcM dvM ncM dt du dp de cC r
 ...   | hsʳ (⟶head ())
 sr d (ξ-trᵖ r) with gen-tr d
-... | tgC (mkTrInv cM aM refl A t u dcM daM dvM ncM hcM haM dt du dp de cC) =
-      ⊢conv (⊢tr dcM daM dvM ncM hcM haM dt du (sr dp r) de) (csymᵀ cC)
+... | tgC (mkTrInv cM aM refl A t u dcM daM dvM ncM dt du dp de cC) =
+      ⊢conv (⊢tr dcM daM dvM ncM dt du (sr dp r) de) (csymᵀ cC)
 ... | tgU (mkTrInvU refl t u dt du dp de cC) =
       ⊢conv (⊢trU dt du (sr dp r) de) (csymᵀ cC)
 sr d (ξ-trᵉ r) with gen-tr d
-... | tgC (mkTrInv cM aM refl A t u dcM daM dvM ncM hcM haM dt du dp de cC) =
-      ⊢conv (⊢tr dcM daM dvM ncM hcM haM dt du dp (sr de r)) (csymᵀ cC)
+... | tgC (mkTrInv cM aM refl A t u dcM daM dvM ncM dt du dp de cC) =
+      ⊢conv (⊢tr dcM daM dvM ncM dt du dp (sr de r)) (csymᵀ cC)
 ... | tgU (mkTrInvU refl t u dt du dp de cC) =
       ⊢conv (⊢trU dt du dp (sr de r)) (csymᵀ cC)
 -- ★ directed `ap` (SpikeAp).  The J case extracts the endpoint

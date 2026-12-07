@@ -21,7 +21,7 @@ open import DirectedHoTT.Metatheory.RedCong 𝒮
   using ( _⟶ᵀ*_; doneᵀ; stepᵀ; ⟶*-trans; red→≅ᵀ; ⟶ᵀ*-El; ⟶ᵀ*-trans
         ; single-mono; subTm-monoˢ )
 open import DirectedHoTT.Metatheory.TySub 𝒮 n
-  using ( MethTy-sub; wk-cancel-tm; subTy-monoˢ; DescF-sub )
+  using ( MethTy-sub; wk-cancel-tm; subTy-monoˢ; DescF-sub; ⊢wk )
 open import DirectedHoTT.Prelude
   using ( _≡_; refl; sym; trans; cong; cong₂; subst; Σ; _,_; _×_; ⊥; ⊥-elim )
 
@@ -54,7 +54,7 @@ open import DirectedHoTT.Spec.Variance
   using ( 𝔹; true; false; occTm; subTm-occ; pw?; stkC?; stkA?; pwBody; pwDom
         ; pwShift; pw?-ren; stkC?-ren; stkA?-ren; pwBody-ren; wk-ren-tm
         ; pw?-sub; stkC?→stkA?; wk-sub-tm; stk⊥pw; pw⊥stk; flat?; flat→stk
-        ; flat?-sub; eqv; occ-sub; occ-ren-tm; avoids-wk; NoNatC )
+        ; flat?-sub; eqv; occ-sub; occ-ren-tm; avoids-wk; NoNatC; nonatc-ren )
 open import DirectedHoTT.Metatheory.SubjectReductionBase 𝒮
   using ( ≅ᵀ-sub; sub-comm; wk-sub; subTy-comm; iinst-sub )
 open import DirectedHoTT.Metatheory.Confluence 𝒮
@@ -128,6 +128,16 @@ private
 --   termination is unaffected (memory `fund-mutual-helpers-cannot-be-
 --   parameterized` forbids only λ-BOUND derivations).
 ------------------------------------------------------------------------
+
+-- ★ an outer-context IH, read in the extended context (`⊢tr`'s motive
+--   parts are WEAKENINGS, Stage D §7.4.1): the extended environment's tail
+--   is an environment for the outer context.
+wkIH : {A B : RTy ⌊ Γ ⌋} {t : RTm ⌊ Γ ⌋} →
+  ({σ : Sub ⌊ Γ ⌋ Ξ} → Var Ξ → Γ ⊩ˢ σ → Rel (subTy σ B) (subTm σ t)) →
+  {σ' : Sub (⌊ Γ ⌋ ∙) Ξ} → Var Ξ → (Γ ▹ A) ⊩ˢ σ' → Rel (subTy σ' (renTy vs B)) (subTm σ' (renTm vs t))
+wkIH {B = B} {t} IH x ρ' =
+  relCast (sym (subTy-renTy B)) (sym (subTm-renTm t))
+          (IH x (λ {_} {A₀} h → relTy (subTy-renTy A₀) (ρ' (there h))))
 
 -- ★ `⊢tr`'s semantics, OUTSIDE `fund`'s mutual block (see `sem-tr`'s section note).
 sem-tr : {σ : Sub ⌊ Γ ⌋ Ξ} {A : RTy ⌊ Γ ⌋} {c a : RTm (⌊ Γ ⌋ ∙)} {p e t u : RTm ⌊ Γ ⌋} →
@@ -1905,8 +1915,9 @@ fund (⊢trUᵛ dt du dp de) x₀ ρ =
 -- permanently stuck shapes are neutral (`sne-tr` + the classifier
 -- extractors), and the J-branches hand the payload across the endpoint
 -- switch with `homSem₀-mem-endpoints`.
-fund (⊢trᵛ dc' da' dv nc hc ha dt du dp de) x₀ ρ =
-  sem-tr dc' da' dv nc hc ha dt du dp de (fund dc') (fund da') (fund dv) (fund dt) (fund du) (fund dp) (fund de) x₀ ρ
+fund (⊢trᵛ {A = A} {c = c} {a = a} dc da dv nc dt du dp de) x₀ ρ =
+  sem-tr {A = A} {c = renTm vs c} {a = renTm vs a} (⊢wk dc) (⊢wk da) dv (nonatc-ren vs nc) (occ-ren-tm avoids-wk c) (occ-ren-tm avoids-wk a) dt du dp de
+         (wkIH {A = A} {B = U} {t = c} (fund dc)) (wkIH {A = A} {B = El c} {t = a} (fund da)) (fund dv) (fund dt) (fund du) (fund dp) (fund de) x₀ ρ
 
 -- ★ `⊢conv` — no validity premise, no `⊢ty` closed under conversion.  The
 -- relation is already closed under conversion; this is the whole of §4.0.

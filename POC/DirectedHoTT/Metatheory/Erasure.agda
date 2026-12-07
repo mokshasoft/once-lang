@@ -39,7 +39,8 @@ module DirectedHoTT.Metatheory.Erasure (S : Sig) where
 open Sig S
 -- the kernel's view of the signature, at all its names (PLAN-REF)
 open import DirectedHoTT.Spec.Typing (kernel S) size
-open import DirectedHoTT.Metatheory.TySub (kernel S) size using ( sub-lemma; ⊢-cast )
+open import DirectedHoTT.Metatheory.TySub (kernel S) size using ( sub-lemma; ⊢-cast; ⊢[]; strengthen )
+open import DirectedHoTT.Spec.Variance using ( nonatc-sub )
 open import DirectedHoTT.Spec.AnnotatedDesc
 open import DirectedHoTT.Spec.TypingA S
 
@@ -83,10 +84,24 @@ erase (⊢ᴬ⌜Σ⌝ dc dd) = ⊢⌜Σ⌝ (erase dc) (erase dd)
 erase (⊢ᴬ⌜Hom⌝ dc da db) = ⊢⌜Hom⌝ (erase dc) (erase da) (erase db)
 erase (⊢ᴬhrefl dc dt) = ⊢hrefl (erase dc) (erase dt)
 erase (⊢ᴬtrU dt du dp de) = ⊢trU (erase dt) (erase du) (erase dp) (erase de)
-erase (⊢ᴬtr {c = c} {a = a} {t = t} {u = u} dA dc da dvz nn o₁ o₂ dt du dp de) =
+-- ★ the occurs checks, read back as the Spec's weakened motive parts
+--   (Stage D §7.4.1): the outer parts are the instances at the source
+erase (⊢ᴬtr {c = c} {a = a} {p = p} {e = e} {t = t} {u = u} dA dc da dvz nn o₁ o₂ dt du dp de) =
   ⊢-cast (cong C.El (sym (sub1ᵗ u (⌜Hom⌝ c a (var vz)))))
-    (⊢tr (erase dc) (erase da) (erase dvz) nn o₁ o₂ (erase dt) (erase du) (erase dp)
-         (⊢-cast (cong C.El (sub1ᵗ t (⌜Hom⌝ c a (var vz)))) (erase de)))
+    (subst (λ M → _ ⊢ C.tr M ⌈ p ⌉ ⌈ e ⌉ ∷ C.El (C.subTm (single ⌈ u ⌉) M)) eqM
+      (⊢tr (⊢[] (erase dc) (erase dt)) (⊢[] (erase da) (erase dt))
+           (⊢-cast (cong C.El (sym sc)) (erase dvz)) (nonatc-sub (single ⌈ t ⌉) nn)
+           (erase dt) (erase du) (erase dp)
+           (subst (λ M → _ ⊢ ⌈ e ⌉ ∷ C.El (C.subTm (single ⌈ t ⌉) M)) (sym eqM)
+             (⊢-cast (cong C.El (sub1ᵗ t (⌜Hom⌝ c a (var vz)))) (erase de)))))
+  where
+  sc : C.renTm vs (C.subTm (single ⌈ t ⌉) ⌈ c ⌉) ≡ ⌈ c ⌉
+  sc = strengthen ⌈ t ⌉ ⌈ c ⌉ o₁
+  sa : C.renTm vs (C.subTm (single ⌈ t ⌉) ⌈ a ⌉) ≡ ⌈ a ⌉
+  sa = strengthen ⌈ t ⌉ ⌈ a ⌉ o₂
+  eqM : C.⌜Hom⌝ (C.renTm vs (C.subTm (single ⌈ t ⌉) ⌈ c ⌉)) (C.renTm vs (C.subTm (single ⌈ t ⌉) ⌈ a ⌉)) (C.var vz)
+      ≡ C.⌜Hom⌝ ⌈ c ⌉ ⌈ a ⌉ (C.var vz)
+  eqM = C.⌜Hom⌝-cong₃ sc sa refl
 erase (⊢ᴬap {cB = cB} {b = b} {t = t} {u = u} dcA fl dcB db dt du dp) =
   ⊢-cast (cong₂' (sym (sub1ᵗ t b)) (sym (sub1ᵗ u b)))
     (⊢ap (erase dcA) fl (erase dcB)

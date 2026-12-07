@@ -44,20 +44,17 @@ kcls tm = just ty
 
 data KSide : Set where
   no-Nat   : KSide        -- a motive code is not headed by ⌜Nat⌝ (⊢tr)
-  vz-free  : KSide        -- the newest variable does not occur (⊢tr)
   flat     : KSide        -- a code is flat (⊢ap)
 
 sideS : KSide → Srt
 sideS _ = tm
 
 sideK : KSide → ℕ
-sideK no-Nat  = 1
-sideK vz-free = 1
+sideK no-Nat  = 0
 sideK flat    = 0
 
 ⟦_⟧ˢ : (p : KSide) {Γ : Cx} → Tm KBSig (sideS p) (Γ ⋯ sideK p) → Set
 ⟦ no-Nat  ⟧ˢ c = NoNatC c
-⟦ vz-free ⟧ˢ c = occTm vz c ≡ false
 ⟦ flat    ⟧ˢ c = flat? c ≡ true
 
 open import DirectedHoTT.Spec.Rule KBSig ty kcls refl KSide sideS sideK ⟦_⟧ˢ public
@@ -284,15 +281,16 @@ module RuleDefs where
                     ∷ ◇ ⊢ p ∶ Hom U t u
                     ∷ ◇ ⊢ e ∶ El t
                     ∷ [] ⟹ El u
-  -- hom-composition: the motive is `⌜Hom⌝ c a x`, not at a ⌜Nat⌝ ambient
-  rules `tr tr-Hom = ruleΛ (ty⁰ ∷ tm¹ ∷ tm¹ ∷ tm⁰ ∷ tm⁰ ∷ []) λ d p e A c a t u →
-                      d 𝑣₀ ≐¹ ⌜Hom⌝ (c 𝑣₀) (a 𝑣₀) 𝑣₀
-                    ∷ ◇ ▸ A ⊢ c 𝑣₀ ∶ U
-                    ∷ ◇ ▸ A ⊢ a 𝑣₀ ∶ El (c 𝑣₀)
-                    ∷ ◇ ▸ A ⊢ 𝑣₀ ∶ El (c 𝑣₀)
-                    ∷ side no-Nat (c 𝑣₀)
-                    ∷ side vz-free (c 𝑣₀)
-                    ∷ side vz-free (a 𝑣₀)
+  -- hom-composition: the motive is `⌜Hom⌝ c a x`, not at a ⌜Nat⌝ ambient.
+  -- ★ Stage D (§7.4.1): the motive's code `c` and point `a` are typed in
+  --   the OUTER context and used weakened (STRENGTHENING, stated), not
+  --   typed under the binder with an occurs check.
+  rules `tr tr-Hom = ruleΛ (ty⁰ ∷ tm⁰ ∷ tm⁰ ∷ tm⁰ ∷ tm⁰ ∷ []) λ d p e A c a t u →
+                      d 𝑣₀ ≐¹ ⌜Hom⌝ c a 𝑣₀
+                    ∷ ◇ ⊢ c ∶ U
+                    ∷ ◇ ⊢ a ∶ El c
+                    ∷ ◇ ▸ A ⊢ 𝑣₀ ∶ El c
+                    ∷ side no-Nat c
                     ∷ ◇ ⊢ t ∶ A
                     ∷ ◇ ⊢ u ∶ A
                     ∷ ◇ ⊢ p ∶ Hom A t u

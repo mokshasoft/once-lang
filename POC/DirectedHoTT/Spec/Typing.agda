@@ -160,8 +160,8 @@ pattern ⊢hreflᵛ {Γ} {c} {t} 𝒹0 𝒹1 =
   ⊢node {G = Γ} {c = `hrefl} {xs = c ,ᵃ t ,ᵃ ∎ᵃ} [] (𝒹0 ∷ᵖ⁰ 𝒹1 ∷ᵖ⁰ []ᵖ) refl
 pattern ⊢trUᵛ {Γ} {p} {e} {t} {u} 𝒹0 𝒹1 𝒹2 𝒹3 =
   ⊢node {G = Γ} {c = `tr} {xs = _ ,ᵃ p ,ᵃ e ,ᵃ ∎ᵃ} {r = tr-U} (t ∷ᵃ u ∷ᵃ []) (refl ∷ᵉ 𝒹0 ∷ᵖ⁰ 𝒹1 ∷ᵖ⁰ 𝒹2 ∷ᵖ⁰ 𝒹3 ∷ᵖ⁰ []ᵖ) refl
-pattern ⊢trᵛ {Γ} {A} {c} {a} {p} {e} {t} {u} 𝒹0 𝒹1 𝒹2 𝒹3 𝒹4 𝒹5 𝒹6 𝒹7 𝒹8 𝒹9 =
-  ⊢node {G = Γ} {c = `tr} {xs = _ ,ᵃ p ,ᵃ e ,ᵃ ∎ᵃ} {r = tr-Hom} (A ∷ᵃ c ∷ᵃ a ∷ᵃ t ∷ᵃ u ∷ᵃ []) (refl ∷ᵉ 𝒹0 ∷ᵖ¹ 𝒹1 ∷ᵖ¹ 𝒹2 ∷ᵖ¹ 𝒹3 ∷ˢ 𝒹4 ∷ˢ 𝒹5 ∷ˢ 𝒹6 ∷ᵖ⁰ 𝒹7 ∷ᵖ⁰ 𝒹8 ∷ᵖ⁰ 𝒹9 ∷ᵖ⁰ []ᵖ) refl
+pattern ⊢trᵛ {Γ} {A} {c} {a} {p} {e} {t} {u} 𝒹0 𝒹1 𝒹2 𝒹3 𝒹4 𝒹5 𝒹6 𝒹7 =
+  ⊢node {G = Γ} {c = `tr} {xs = _ ,ᵃ p ,ᵃ e ,ᵃ ∎ᵃ} {r = tr-Hom} (A ∷ᵃ c ∷ᵃ a ∷ᵃ t ∷ᵃ u ∷ᵃ []) (refl ∷ᵉ 𝒹0 ∷ᵖ⁰ 𝒹1 ∷ᵖ⁰ 𝒹2 ∷ᵖ¹ 𝒹3 ∷ˢ 𝒹4 ∷ᵖ⁰ 𝒹5 ∷ᵖ⁰ 𝒹6 ∷ᵖ⁰ 𝒹7 ∷ᵖ⁰ []ᵖ) refl
 pattern ⊢apᵛ {Γ} {cA} {cB} {b} {p} {t} {u} 𝒹0 𝒹1 𝒹2 𝒹3 𝒹4 𝒹5 𝒹6 =
   ⊢node {G = Γ} {c = `ap} {xs = cB ,ᵃ b ,ᵃ p ,ᵃ ∎ᵃ} (cA ∷ᵃ t ∷ᵃ u ∷ᵃ []) (𝒹0 ∷ᵖ⁰ 𝒹1 ∷ˢ 𝒹2 ∷ᵖ⁰ 𝒹3 ∷ᵖ¹ 𝒹4 ∷ᵖ⁰ 𝒹5 ∷ᵖ⁰ 𝒹6 ∷ᵖ⁰ []ᵖ) refl
 pattern ⊢⌜Id⌝ᵛ {Γ} {c} {a} {b} 𝒹0 𝒹1 𝒹2 =
@@ -309,16 +309,15 @@ pattern ty-Homᵛ {Γ} {A} {t} {u} 𝒹0 𝒹1 𝒹2 =
 ⊢trU 𝒹0 𝒹1 𝒹2 𝒹3 = ⊢trUᵛ 𝒹0 𝒹1 𝒹2 𝒹3
 
 ⊢tr : ∀ {Γ A c a p e t u} →
-        (Γ ▹ A) ⊢ c ∷ U → (Γ ▹ A) ⊢ a ∷ El c →
-        (Γ ▹ A) ⊢ var vz ∷ El c →
+        Γ ⊢ c ∷ U → Γ ⊢ a ∷ El c →
+        (Γ ▹ A) ⊢ var vz ∷ El (renTm vs c) →
         NoNatC c →
-        occTm vz c ≡ false → occTm vz a ≡ false →
         Γ ⊢ t ∷ A → Γ ⊢ u ∷ A →
         Γ ⊢ p ∷ Hom A t u →
-        Γ ⊢ e ∷ El (subTm (single t) (⌜Hom⌝ c a (var vz))) →
-        Γ ⊢ tr (⌜Hom⌝ c a (var vz)) p e
-          ∷ El (subTm (single u) (⌜Hom⌝ c a (var vz)))
-⊢tr 𝒹0 𝒹1 𝒹2 𝒹3 𝒹4 𝒹5 𝒹6 𝒹7 𝒹8 𝒹9 = ⊢trᵛ 𝒹0 𝒹1 𝒹2 𝒹3 𝒹4 𝒹5 𝒹6 𝒹7 𝒹8 𝒹9
+        Γ ⊢ e ∷ El (subTm (single t) (⌜Hom⌝ (renTm vs c) (renTm vs a) (var vz))) →
+        Γ ⊢ tr (⌜Hom⌝ (renTm vs c) (renTm vs a) (var vz)) p e
+          ∷ El (subTm (single u) (⌜Hom⌝ (renTm vs c) (renTm vs a) (var vz)))
+⊢tr 𝒹0 𝒹1 𝒹2 𝒹3 𝒹4 𝒹5 𝒹6 𝒹7 = ⊢trᵛ 𝒹0 𝒹1 𝒹2 𝒹3 𝒹4 𝒹5 𝒹6 𝒹7
 
 ⊢ap : ∀ {Γ cA cB b p t u} →
         Γ ⊢ cA ∷ U → flat? cA ≡ true →

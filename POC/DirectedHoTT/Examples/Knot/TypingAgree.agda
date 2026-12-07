@@ -19,10 +19,9 @@
 -- to the depth); its row is hand-written (`Knot/RefJudge`, PLAN-BIDI §2-ter).
 --
 -- Two rules need more than a conversion:
---   * `⊢tr` — the Knot row takes the motive's code and base point
---     STRENGTHENED (`e1`/`e2` at `Γ`), the Spec keeps them under the binder
---     with `occTm vz … ≡ false`.  The strengthened codes are `c[t]`/`a[t]`,
---     and `strength` puts them back under `vs`.
+--   * `⊢tr` — the motive's code and base point are typed at `Γ` and used
+--     weakened, in the Knot row and the Spec alike (Stage D §7.4.1); the
+--     row's binder premise reads `wk` through `wk-agree-tm`.
 --   * `⊢conv` — the Knot's conversion rows are per subject head, so it
 --     dispatches through the generated `ConvHead.convAt`.
 ------------------------------------------------------------------------
@@ -95,19 +94,6 @@ private
            Ξ ⊢ idrefl (⌜Tm⌝ d) a ∷ El (⌜Id⌝ (⌜Tm⌝ d) a b)
     idTm dd da R = ⊢conv (⊢idrefl (⊢⌜Tm⌝ dd) (toTm da)) (csymᵀ (red→≅ᵀ (stepᵀ (El-⌜Id⌝ _ _ _) (⟶ᵀ*-Idʳ R))))
 
-  -- a refutation, once, outside the lemma (not a `with` inside it)
-  t≢f : {X : Set} → true ≡ false → X
-  t≢f ()
-
-  -- a code free of the bound variable is the weakening of its instance
-  strength : {Ξ : Cx} (t : RTm Ξ) (c : RTm (Ξ ∙)) → occTm vz c ≡ false → renTm vs (subTm (single t) c) ≡ c
-  strength {Ξ} t c o = trans (renTm-subTm c) (trans (subTm-occ c agree) (subTm-id c))
-    where
-    -- typed: `_` here stood for `(vs ᵣ∘ₛ single t) x ≡ idₛ x`, a computation
-    --   Agda re-derived from `subTm-occ`'s use (≈100 GB allocated, alone)
-    agree : (x : Var (Ξ ∙)) → occTm x c ≡ true → (vs ᵣ∘ₛ single t) x ≡ idₛ x
-    agree vz oc = t≢f (trans (sym oc) o)
-    agree (vs i) oc = refl
 
   -- `⊢tr`'s source and target types, at strengthened codes
   homEq : {Γ Θ : Cx} (x c₀ a₀ : RTm Γ) →
@@ -129,13 +115,13 @@ enTm : {Γ : Ctx} {t : RTm ⌊ Γ ⌋} {A : RTy ⌊ Γ ⌋} → Γ ⊢ᴺ t ∷ 
 
 -- `⊢tr` at strengthened codes: `c`/`a` ARE weakenings
 private
-  enTr : {Γ : Ctx} {A : RTy ⌊ Γ ⌋} {c a : RTm (⌊ Γ ⌋ ∙)} {p e t u : RTm ⌊ Γ ⌋} (c₀ a₀ : RTm ⌊ Γ ⌋) →
-         renTm vs c₀ ≡ c → renTm vs a₀ ≡ a → NoNatC c₀ → {Θ : Ctx} →
-         KTm (Γ ▹ A) c U Θ → KTm (Γ ▹ A) a (El c) Θ → KTm (Γ ▹ A) v₀ (El c) Θ →
+  enTr : {Γ : Ctx} {A : RTy ⌊ Γ ⌋} {p e t u : RTm ⌊ Γ ⌋} (c₀ a₀ : RTm ⌊ Γ ⌋) →
+         NoNatC c₀ → {Θ : Ctx} →
+         KTm Γ c₀ U Θ → KTm Γ a₀ (El c₀) Θ → KTm (Γ ▹ A) v₀ (El (renTm vs c₀)) Θ →
          KTm Γ t A Θ → KTm Γ u A Θ → KTm Γ p (Hom A t u) Θ →
-         KTm Γ e (El (subTm (single t) (⌜Hom⌝ c a v₀))) Θ →
-         KTm Γ (tr (⌜Hom⌝ c a v₀) p e) (El (subTm (single u) (⌜Hom⌝ c a v₀))) Θ
-  enTr {Γ} {A} {p = p} {e} {t} {u} c₀ a₀ refl refl nc {Θ} (_ , rc) (_ , ra) (_ , rv) (_ , rt) (_ , ru) (_ , rp) (ke , re) =
+         KTm Γ e (El (subTm (single t) (⌜Hom⌝ (renTm vs c₀) (renTm vs a₀) v₀))) Θ →
+         KTm Γ (tr (⌜Hom⌝ (renTm vs c₀) (renTm vs a₀) v₀) p e) (El (subTm (single u) (⌜Hom⌝ (renTm vs c₀) (renTm vs a₀) v₀))) Θ
+  enTr {Γ} {A} {p = p} {e} {t} {u} c₀ a₀ nc {Θ} (_ , rc) (_ , ra) (_ , rv) (_ , rt) (_ , ru) (_ , rp) (ke , re) =
     subst (λ X → Σ (RTm ⌊ Θ ⌋) (λ k → Θ ⊢ k ∷ IMu JT (D⊢ (tN 𝓃)) (tmIx dj g (quoteTm (tr (⌜Hom⌝ c a v₀) p e)) X))) (sym (homEq u c₀ a₀))
       (_ , con⊢tr₂ (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteTm (⌜Hom⌝ c a v₀)) (⊢quoteTm p) (⊢quoteTm e)
                    (⊢quoteTy A) (⊢quoteTm c₀) (⊢quoteTm a₀)
@@ -143,8 +129,7 @@ private
                    (idTm (⊢dep' (⌊ Γ ⌋ ∙)) (⊢quoteTm (⌜Hom⌝ c a v₀))
                          (⟶*-trans (node-1 (wk-agree-tm c₀)) (node-2 (wk-agree-tm a₀))))
                    (⊢quoteTm t) (⊢quoteTm u)
-                   (⊢conv rc (csymᵀ (tmT (wk-agree-tm c₀))))
-                   (⊢conv (⊢conv ra (csymᵀ (tmT (wk-agree-tm a₀)))) (csymᵀ (tmA (node-1 (wk-agree-tm c₀)))))
+                   rc ra
                    (⊢conv rv (csymᵀ (tmA (node-1 (wk-agree-tm c₀)))))
                    rt ru rp
                    (subst (λ X → Θ ⊢ ke ∷ IMu JT (D⊢ (tN 𝓃)) (tmIx dj g (quoteTm e) X)) (homEq t c₀ a₀) re))
@@ -217,8 +202,8 @@ enTm {Γ} (ᴺ.⊢trUᵛ {p = p} {e} {t} {u} dt du dp de) =
   _ , con⊢tr₁ (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteTm (var {⌊ Γ ⌋ ∙} vz)) (⊢quoteTm p) (⊢quoteTm e) (⊢quoteTm t) (⊢quoteTm u)
               (idTm (⊢dep' (⌊ Γ ⌋ ∙)) (⊢quoteTm (var {⌊ Γ ⌋ ∙} vz)) done)
               (Σ.snd (enTm dt)) (Σ.snd (enTm du)) (Σ.snd (enTm dp)) (Σ.snd (enTm de))
-enTm {Γ} (ᴺ.⊢trᵛ {c = c} {a} {t = t} dc da dv nc oc oa dt du dp de) =
-  enTr (subTm (single t) c) (subTm (single t) a) (strength t c oc) (strength t a oa) (nonatc-sub (single t) nc)
+enTm {Γ} (ᴺ.⊢trᵛ {c = c} {a} dc da dv nc dt du dp de) =
+  enTr c a nc
        (enTm dc) (enTm da) (enTm dv) (enTm dt) (enTm du) (enTm dp) (enTm de)
 enTm {Γ} (ᴺ.⊢apᵛ {cA = cA} {cB} {b} {p} {t} {u} dA fl dB db dt du dp) =
   _ , ⊢conv (con⊢ap (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteTm cB) (⊢quoteTm b) (⊢quoteTm p) (⊢quoteTm cA)

@@ -233,8 +233,8 @@ validity wΓ (⊢⌜Σ⌝ᵛ dc dd) = exact ty-U
 validity wΓ (⊢⌜Hom⌝ᵛ dc da db) = exact ty-U
 validity wΓ (⊢hreflᵛ dc dt) = exact (ty-Hom (ty-El dc) dt dt)
 validity wΓ (⊢trUᵛ dt du dp de) = exact (ty-El du)
-validity wΓ (⊢trᵛ dc da dvz nn o₁ o₂ dt du dp de) =
-  exact (ty-El (sub-lemma (⊢⌜Hom⌝ dc da dvz) (⊢single du)))
+validity wΓ (⊢trᵛ dc da dvz nn dt du dp de) =
+  exact (ty-El (sub-lemma (⊢⌜Hom⌝ (⊢wk dc) (⊢wk da) dvz) (⊢single du)))
 validity wΓ (⊢apᵛ {cB = cB} {b = b} {t = t} {u = u} dcA fl dcB db dt du dp) =
   exact (ty-Hom (ty-El dcB) (at dt) (at du))
   where

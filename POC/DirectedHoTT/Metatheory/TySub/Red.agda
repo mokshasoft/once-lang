@@ -368,6 +368,17 @@ wk-inst d =
 ⟶ᵀ*-ren ρ doneᵀ       = doneᵀ
 ⟶ᵀ*-ren ρ (stepᵀ r p) = stepᵀ (⟶ᵀ-ren ρ r) (⟶ᵀ*-ren ρ p)
 
+-- ★ STRENGTHENING: a term free of the newest variable IS a weakening —
+--   of its instance at any term (Stage D §7.4.1: the occurs check of the
+--   algorithmic judgment, read back as the Spec's weakened form).
+strengthen : (w : RTm Γ) (x : RTm (Γ ∙)) → occTm vz x ≡ false → renTm vs (subTm (single w) x) ≡ x
+strengthen w x o = trans (renTm-subTm x) (trans (subTm-occ x agree) (subTm-id x))
+  where
+  agree : ∀ y → occTm y x ≡ true → (vs ᵣ∘ₛ single w) y ≡ var y
+  agree vz oc with trans (sym oc) o
+  ... | ()
+  agree (vs i) oc = refl
+
 -- Reduction never INTRODUCES a free variable — so `PosC` (whose content
 -- is vz-freeness of the motive's frozen components) survives `ξ-trᵈ`.
 occ-red : {x : Var Γ} {t t' : RTm Γ} →
