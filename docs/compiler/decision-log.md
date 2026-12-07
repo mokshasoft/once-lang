@@ -28208,3 +28208,26 @@ The proof then needs only the check's soundness. That is one induction on `q`; t
 the whole ordering argument. The fallback never fires on the compiled code: the 26 .s files are
 identical. Proving that `pmOK` always passes would remove the fallback; that is a later step, and it
 changes no code.
+
+**D649 (2026-12-07, unattended under keep-going, for review): the arm enters the emission's simulation as
+one segment step: StepSim's step takes K ≥ 1 VCode steps, the observables unchanged before the last.**
+- The gap: D647 restricts the generic emit chain to plain code, and D632 proves an arm (inlined SigOp, fused
+  load, chain free) by a loop invariant over a list segment. Nothing yet states where that proof enters the
+  apex's interface. `LayerSim.EmitSim` (D536) asks, for every `N`, a flat run to the observables of `N`
+  VCode steps. `EmitStep.StepSim` gives it from one VCode step at a time. A loop invariant relates a
+  loop's entry to its exit, not each step.
+- The choice: `StepSim.step` returns `K ≥ 1` VCode steps (`stepsS P K σ`), with the VCode observables of
+  every prefix `j ≤ K` equal to the last's. The flat run covers their control steps. `EmitSim.match` then
+  takes, for an `N` inside a segment, the flat run to the segment's end: its observables are the
+  segment's, and its control steps cover the prefix's.
+  - Plain code keeps `K = 1`.
+  - An arm's segment runs from a plain state that enters a non-plain block (the sum fold's head
+    branching into its cons block) to the next plain state (its nil block). It is an obligation
+    in the residue `HypR`, so the target is stated now. T3 discharges it for `VLower.sumFoldFun` with
+    D632's two loop invariants, the VCode machine's over its heap and the flat machine's over the
+    image's loop.
+- The alternative: grow the per-instruction simulation by the register SigOp, the chain free and a
+  "pending fused load" relation between a fused `vld` and its `vop`. That is D632's rejected shape: each
+  case's "nothing else changed" through every layer.
+- GOAL.md is unaffected: the simulation's statement (`EmitSim`) is unchanged, and only the proof's
+  bookkeeping grows.

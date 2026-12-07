@@ -62,7 +62,7 @@ open import Once.LinCore.VCode fmt using (module VFun; VFun; VIns; VCode; VBlock
                                           vmov; vld; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vnz; vst; vop; vcall; vcallc)
 open import Once.LinCore.LayerSim fmt ans bw using (vctrl; ctrlC; Obs; locOf)
 open import Once.LinCore.EmitLit fmt using (module Rel)
-open import Once.LinCore.EmitStep fmt ans bw using (StepSim)
+open import Once.LinCore.EmitStep fmt ans bw using (StepSim; one)
 open import Once.LinCore.Core fmt using (Sig; module Sig)
 open import Once.SigOp.Info using (module SigOpInfo)
 open import Once.LinCore.EmitAssemble fmt using (gets-total; module Assemble; module AssembleSt; module AssembleOp; module AssembleJmp;
@@ -293,7 +293,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
           → StepSim {FS} ldConst fr VP v₀ image fs₀
   stepSim {fs₁ = fs₁} lc ob se sl fst ini = record
     { R = Rel ; start-ending = se ; start-log = sl ; fs₁ = fs₁ ; first = fst ; init = ini
-    ; obs = obsRel ; step = stepRel lc ob }
+    ; obs = obsRel ; step = λ r → one {FS} ldConst fr (stepRel lc ob r) }
 
   ----------------------------------------------------------------------
   -- ★★ (D584) a function's layout facts, from VEmit's layout (the clamped colours)
@@ -608,7 +608,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
              → StepSim {FS} ldConst fr VP v₀ image fs₀
     stepSimR {v₀} {fs₁ = fs₁} ob se sl fst ini = record
       { R = RelR v₀ ; start-ending = se ; start-log = sl ; fs₁ = fs₁ ; first = fst ; init = ini , (0 , refl)
-      ; obs = λ r → obsRel (proj₁ r) ; step = st }
+      ; obs = λ r → obsRel (proj₁ r) ; step = λ r → one {FS} ldConst fr (st r) }
       where
         st : ∀ {σ fs} → RelR v₀ σ fs → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
              → RelR v₀ (stepS VP σ) fs′ × vctrl {FS} ldConst fr σ ≤ chain-ctrls ch
