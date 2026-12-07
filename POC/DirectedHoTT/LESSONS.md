@@ -289,6 +289,6 @@ formulation that needs an axiom is not.
   `Knot/WkProbe`, `Knot/SzProbe`, `Knot/LookupGen`, `Examples/IHCallAgree`.
 - **Cost boundaries:** `Lib/AmrecRen`, `Lib/AmrecClosed`,
   `Lib/MonusPlus`, `Lib/MonusLe`, `Examples/MaxLib`.
-- **Honest-limitation notes:** `Examples/Dogfood` (what `⊢amrec` does
-  NOT yet do), `Examples/AmrecInd` (coverage is per branch),
+- **Honest-limitation notes:** `Examples/Dogfood` (the recursor with all
+  four slots variables; replacing `prog`/`usplit` is still open), `Examples/AmrecInd` (coverage is per branch),
   `Examples/MuNest` (why `⌜Mu⌝` needed an exercise).

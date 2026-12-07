@@ -797,6 +797,30 @@ synonyms stay out of `Spec/Typing`'s public interface (they clash with
 - `Comparison/GcdRoute2Kernel` was not run (out of memory since S6; port or
   retire, PLAN-CASE).
 
+**Dogfood, simplified (2026-12-07).** The user: Dogfood is "to try to prove
+at least parts of the Spec in the most simple way possible on this spec",
+and "lets simplify it as much as possible, there are probably other things
+we can fix that does not only come from the spec change". The merge rule:
+this branch is merged only if its abstractions prove better, so every
+module must be migrated and fit memory and time.
+
+- **What Dogfood held:** the measure recursor written out by hand TWICE,
+  at carrier `Nat` and at a carrier variable `cA`. Both were line-for-line
+  copies of the proof `Lib/Amrec` ships. Its `⊢amrec` was uncallable (stated
+  AT the context, premise `Γ₄ ⊢ x ∷ El cA` unsatisfiable).
+- **Now:** `Lib/Amrec.AmTΠ` at the context of the four hypotheses as object
+  variables. Four premises, each a variable lookup; `⊢amrecΠ` is a Π-typed
+  term, so the recursor is callable. `AmrecInst` takes the bounded
+  auxiliary from `Dogfood.Bounded` (`AmT` at `Γ₄`).
+- **Cost:** 7.7 GB allocated, 0.32 GB residency (of which ~6.8 GB is
+  loading the imports), against 63 GB on `dt-dhott-poc` and >100 GB (out of
+  memory) here before. This simplification is NOT the spec change: the same
+  rewrite would shrink the base too, so the comparison must use the new
+  text on both sides. Measured before the rewrite, split in halves: Nat
+  51 GB, carrier 96 GB, of which per-definition `⊢aSBr`/`⊢aZBr` were only
+  20 + 13 s of 140 s and the rest unattributed (not imports: 10 s).
+- `Trust/Examples` had a committed `import DirectedHoTT.tmp.Dog` (gen-trust
+  run while a scratch probe existed, `cd6153291`); regenerated.
+
 Before the branch is compared with `dt-dhott-poc` and fast-forwarded: rerun
-`tools/compare-branches.sh` for the candidate on a quiet machine, and decide
-on Dogfood (the §2b use-site layer, or accept it).
+`tools/compare-branches.sh` for the candidate on a quiet machine.

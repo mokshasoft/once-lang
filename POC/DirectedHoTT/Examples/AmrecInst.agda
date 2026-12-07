@@ -71,8 +71,8 @@ open Lib0.Spec-Typing
         ; credᵀ; csymᵀ; ctrnᵀ )
 open Lib0.Metatheory-RedCong using ( red→≅ᵀ; _⟶ᵀ*_; doneᵀ; stepᵀ )
 open Lib0.Metatheory-TySub using ( sub-lemma; Sub⊢ )
-open import DirectedHoTT.Examples.Dogfood
-  using ( Γ₄; AStepT; AIHT; aAuxMot; aAuxTm; ⊢aAux )
+open import DirectedHoTT.Examples.Dogfood using ( Γ₄; AStepT; module Bounded )
+open Bounded using ( aAuxMot; aAuxTm; ⊢aAux )
 
 ------------------------------------------------------------------------
 -- 1. THE INSTANTIATION DATA — context-polymorphic, so the SAME term and
