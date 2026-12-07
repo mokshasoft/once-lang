@@ -28514,3 +28514,19 @@ O3 needs the other direction:
   next, for `nilEnd`'s two cases: `ret` at 0, or a literal and the add.
 - Split from `VSumLoop`, which had reached 76 s past the 60 s cap. It now takes 30 s, and `VSumBody`
   59 s with its imports, at the cap's edge; its cons case is the place to optimise if it grows.
+
+**D664 (2026-12-07, unattended under keep-going): the sum arm's function, entry to `ret`
+(`LinCore/VSumCall`).**
+- `Fn.Whole.fnRun` goes from `sumFoldFun`'s entry code (`vlit z 0 ⨾ jmp head [z, x]`), with the list
+  word in `x` heading a segment of `Cells`, to the nil block's `ret`. The answer is `nilAns c (accOf 0
+  hs)`: the add folded over the heads, then the constant's add when it is not 0. The cells are `Freed`
+  and everything else is kept.
+- The nil block is `nilEnd′` (`VLower.nilEnd`'s clauses). `nilRun` covers its cases: `ret` at 0, or the
+  literal and the add (`addRun`).
+- `ldConst`'s literal is three parameters: its word `litW`, that its load keeps the machine, and that an
+  integer literal's word is `IntW`. They join the add's facts as what the arm's instantiation gives.
+- Block facts (`bh`/`bc`/`be`/`bn`: `blockAt bl l`) are parameters, to be shown of
+  `VFun.blocks (sumFoldFun …)` by computation.
+- Next: the call. `callS` enters the frame (`enterM (fr f)`, the parameters bound), `retS` leaves it
+  (`leaveM`, the frame-slot gate). Then O3's whole-call statement, from a caller at `vcall` to the
+  caller's next code with the answer bound.
