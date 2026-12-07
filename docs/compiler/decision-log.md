@@ -28563,3 +28563,15 @@ O3 needs the other direction:
 - This is what D625's "associative reduction" rests on, now proved for `int` add, arch-free.
 - Still to bridge in O2: the add SigOp's `rAns` on `Int` words is this `⊕` (its `blockV aadd` semantics,
   `CoreOpt.isAdd`), and the image block's result is the core's fold (`lateSim`, image determinism).
+
+**D667 (2026-12-07, unattended under keep-going): the recognised add is the word add
+(`LinCore/VSumAdd`).**
+- `isAdd-inv` proves that `CoreOpt.isAddSem e ≡ true` holds only of the two input-add blocks
+  (`IsAdd`: `add-01`, `add-10`). It splits fully on the IR and the paths, with no change to the
+  recogniser, so emitted code is untouched.
+- `add-ans`: such a SigOp's register answer (`RegAns.rAns`) on two `Int` words `x`, `y` is
+  `SV-Lit fits-int (x ⊕ y)` at the target's `int-bits`. The two-sided `add-10` holds by `+-comm`.
+- `IntW` (an `Int`-fit literal) and `add-int` (the add keeps `IntW`) discharge the arm's `rint`.
+  With `VSumArith` (D666), the loop's answer is the image's right fold, modulo `2 ^ bits`.
+- Considered and not taken: making the recogniser proof-carrying (`Maybe (IsAdd e)`). That changes
+  extracted code and needs an asm diff, for nothing the inversion lacks.
