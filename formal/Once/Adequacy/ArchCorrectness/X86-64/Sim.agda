@@ -59,7 +59,7 @@ import Once.Target.X86-64.Backend
 open import Once.Adequacy.ArchCorrectness.X86-64.Entry o ι x86-64-reg-range x86-64-addr-no-wrap x86-64-lit-fits
   using (x86-64-frame-semantics; entry-frame-x86-64; entry-regs; start-flat; entry-corr; entry-wf; entry-like)
 open import Once.Adequacy.ArchCorrectness.X86-64.ConcFlatSim o
-  x86-64-frame-semantics refl refl refl
+  x86-64-frame-semantics refl refl refl (λ si → refl)
   x86-64-reg-range
   (RB.AddrNoWrap.ret-no-wrap x86-64-addr-no-wrap)
   (RB.LitFits.tag-fits x86-64-lit-fits) (RB.LitFits.lit-fits x86-64-lit-fits) (RB.float-fits o ι)

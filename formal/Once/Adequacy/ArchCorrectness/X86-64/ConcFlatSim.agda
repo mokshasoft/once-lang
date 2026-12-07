@@ -25,7 +25,7 @@ open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics
 open FrameSemantics using (frame-word)
 open import Once.CCC.Label using (once)
 open import Once.CCC.Target.X86-64.Syntax using
-  (slot-size; slots; imm; mem; base+disp; mov; lea; add; sub; sbb; cmp; test; jmp; je; jne; call; call-sym; ret; push; pop; nop; ud2; syscall; label; call-l; jbe-fwd; local-1; jbe-fwd2; local-2)
+  (slot-size; slots; reg; imm; mem; base+disp; mov; lea; add; sub; sbb; cmp; test; jmp; je; jne; call; call-sym; ret; push; pop; nop; ud2; syscall; label; call-l; jbe-fwd; local-1; jbe-fwd2; local-2)
 open import Once.Target.X86-64.PhysReg using (Reg; rsp; rdi; rax)
 open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _≤_; _≡ᵇ_)
 open import Relation.Binary.PropositionalEquality using (_≡_)
@@ -57,6 +57,10 @@ open import Once.Spec.Name using (CanonicalName)
 
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 import Data.List.Relation.Unary.All
+import Once.SigOp.Info
+import Once.Arith.Machine.TwoAddr
+import Once.CCC.Target.X86-64.RegSigop
+import Once.CCC.Target.X86-64.AbstractToX86
 open import Data.Product using (Σ)
 module Once.Adequacy.ArchCorrectness.X86-64.ConcFlatSim (o : CanonicalName)
   (FS : FrameSemantics)
@@ -69,6 +73,9 @@ module Once.Adequacy.ArchCorrectness.X86-64.ConcFlatSim (o : CanonicalName)
   -- …and its register count (plan 0.159 R4, D530): `fs-gp FS` is the `gp-k` of this
   -- target's roles, so every register the flat machine admits is one it has
   (gp-eq : FrameSemantics.fs-gp FS ≡ 4)
+  -- D643: the frame semantics computes inline the SigOps this arch does (`refl` at x86-64's)
+  (rsig-eq : ∀ {A B} (si : Once.SigOp.Info.SigOpInfo A B)
+           → FrameSemantics.fs-rsig FS si ≡ Once.Arith.Machine.TwoAddr.TwoAddr.inline? Once.CCC.Target.X86-64.RegSigop.arch si)
   -- PLAN 0.70 PHASE C: the machine is finite. Both D087-class. Spelled out
   -- against this module's own `FS`, as the bounds below are — the
   -- `…X86-64.ResourceBounds` copies pin `x86-64-frame-semantics` and are the
@@ -152,6 +159,8 @@ module FlatSimulation = Once.Adequacy.ArchCorrectness.X86-64.FlatSimulation o FS
   using (b-cmp-reg-imm; room-step-x86; start-step-x86; x86-64-block-steps; x86-64-link-claim; xrreg; module C; module CompiledCorrespondence)
 open FlatSimulation
 open FlatSimulation.CompiledCorrespondence using (CompiledCorr; module CompiledCorr)
+import Once.Adequacy.ArchCorrectness.X86-64.RSigopStep
+module RSigopStep = Once.Adequacy.ArchCorrectness.X86-64.RSigopStep o FS word-eq fmt-eq rsig-eq
 open FlatSimulation.CompiledCorrespondence.CompiledCorr using (dataCorr; pc-off)
 open import Once.CCC.Machine.FlatStoreWF FS using
   ()
@@ -357,6 +366,8 @@ ctrl-len-arch : ∀ (c : FlatCtrl) → 1 ≤ length (compile-abstract (instr-ctr
 ctrl-len-arch (c-label _) = s≤s z≤n
 ctrl-len-arch (c-jmp _) = s≤s z≤n
 ctrl-len-arch (c-branch-tag-zero _) = s≤s z≤n
+ctrl-len-arch (c-branch-reg _ true _) = s≤s z≤n
+ctrl-len-arch (c-branch-reg _ false _) = s≤s z≤n
 ctrl-len-arch (c-entry _ _) = s≤s z≤n
 ctrl-len-arch (c-ret _) = s≤s z≤n
 ctrl-len-arch (c-call-fn _) = s≤s z≤n
@@ -599,7 +610,7 @@ stuck-c-branch-reg ev env prog fs s r true m cc h ftq w0 fl-eq = λ lg →
                (je (once m)) halt-s fetch-j refl step-j)
              (RTx.RunTrace.run-events-halted val-x86-64 (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-x86-64) ev env lg 0 (compile-trace prog) (record post-test { halted = true }) refl))
   where
-    R = C.reg-for r
+    R = Once.CCC.Target.X86-64.AbstractToX86.reg-for r
     halt-s : X.State.halted s ≡ false
     halt-s = trans (C.FlatCorrespondence.FlatCorr.halt-eq (dataCorr cc)) h
     fetch-test : X.fetch (compile-trace prog) (X.State.pc s) ≡ just (test (reg R) (reg R))
@@ -610,8 +621,11 @@ stuck-c-branch-reg ev env prog fs s r true m cc h ftq w0 fl-eq = λ lg →
     fetch-j = trans (cong (λ p → X.fetch (compile-trace prog) (p + 1)) (pc-off cc)) (fetch-block-2nd prog (fpc fs) (instr-ctrl (c-branch-reg r true m)) ftq)
     zf1 : (X.readReg (X.State.regs s) R ≡ᵇ 0) ≡ true
     zf1 = Data.Maybe.Properties.just-injective (subst (λ q → just (X.readReg (X.State.regs s) q ≡ᵇ 0) ≡ just true) (sym (C.reg-for-areg r)) w0)
+    jt : ∀ b → b ≡ true → X.execInstr (compile-trace prog) (record s { pc = X.State.pc s + 1 ; flags = X.mkflags b false false }) (je (once m))
+                        ≡ just (record s { pc = X.State.pc s + 1 ; flags = X.mkflags b false false ; halted = true })
+    jt .true refl rewrite find-label-none-corr prog m fl-eq = refl
     step-j : X.execInstr (compile-trace prog) post-test (je (once m)) ≡ just (record post-test { halted = true })
-    step-j rewrite zf1 | find-label-none-corr prog m fl-eq = refl
+    step-j = jt (X.readReg (X.State.regs s) R ≡ᵇ 0) zf1
 stuck-c-branch-reg ev env prog fs s r false m cc h ftq w0 fl-eq = λ lg →
   3 , trans (RTx.RunTrace.run-events-noncall val-x86-64 (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-x86-64) ev env lg 2 (compile-trace prog) s
                (test (reg R) (reg R)) halt-s fetch-test refl refl)
@@ -619,7 +633,7 @@ stuck-c-branch-reg ev env prog fs s r false m cc h ftq w0 fl-eq = λ lg →
                (jne (once m)) halt-s fetch-j refl step-j)
              (RTx.RunTrace.run-events-halted val-x86-64 (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-x86-64) ev env lg 0 (compile-trace prog) (record post-test { halted = true }) refl))
   where
-    R = C.reg-for r
+    R = Once.CCC.Target.X86-64.AbstractToX86.reg-for r
     halt-s : X.State.halted s ≡ false
     halt-s = trans (C.FlatCorrespondence.FlatCorr.halt-eq (dataCorr cc)) h
     fetch-test : X.fetch (compile-trace prog) (X.State.pc s) ≡ just (test (reg R) (reg R))
@@ -633,8 +647,11 @@ stuck-c-branch-reg ev env prog fs s r false m cc h ftq w0 fl-eq = λ lg →
     nz0 true  ()
     zf0 : (X.readReg (X.State.regs s) R ≡ᵇ 0) ≡ false
     zf0 = nz0 _ (subst (λ q → just (Data.Bool.not (X.readReg (X.State.regs s) q ≡ᵇ 0)) ≡ just true) (sym (C.reg-for-areg r)) w0)
+    jt : ∀ b → b ≡ false → X.execInstr (compile-trace prog) (record s { pc = X.State.pc s + 1 ; flags = X.mkflags b false false }) (jne (once m))
+                         ≡ just (record s { pc = X.State.pc s + 1 ; flags = X.mkflags b false false ; halted = true })
+    jt .false refl rewrite find-label-none-corr prog m fl-eq = refl
     step-j : X.execInstr (compile-trace prog) post-test (jne (once m)) ≡ just (record post-test { halted = true })
-    step-j rewrite zf0 | find-label-none-corr prog m fl-eq = refl
+    step-j = jt (X.readReg (X.State.regs s) R ≡ᵇ 0) zf0
 
 -- …and the supply record itself. Same role as `x86-64-block-steps`: the field
 -- types come FROM the record, so an interface weakened to fit one arch breaks
@@ -858,7 +875,7 @@ arith-sigop-contract {hv} env prog fs s si r t int cc ftq rm h =
 ------------------------------------------------------------------------
 x86-64-supply : EE.Supply
 x86-64-supply = record
-  { bss = x86-64-block-steps ; sts = x86-64-stuck-steps
+  { bss = x86-64-block-steps RSigopStep.block-step-r-sigop ; sts = x86-64-stuck-steps
   ; room-step = λ prog fs s k run cc st h ft → room-step-x86 prog fs s k cc st h ft (reg-range prog fs s rsp run cc)
   ; start-step = λ prog fs s b rsv run cc h ft → start-step-x86 prog fs s b rsv cc h ft (reg-range prog fs s rsp run cc)
   ; reg-range = reg-range ; ret-no-wrap = ret-no-wrap

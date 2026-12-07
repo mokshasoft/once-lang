@@ -255,6 +255,17 @@ BlockStepAt hv hv' prog fs s i =
 BlockStep : HeapView → AbstractTrace → FlatState → State → AbstractInstr → Set
 BlockStep hv = BlockStepAt hv hv
 
+-- D643/D644/D645: a register SigOp past its gate (its own type: each arch proves it in a module of
+-- its own, `RSigopStep`, which its `BlockSteps` takes)
+RSigopStep : Set₁
+RSigopStep =
+  ∀ {hv : HeapView} prog fs s {A B} (si : Once.SigOp.Info.SigOpInfo A B) as d → CompiledCorr hv prog fs s
+  → halted (floc fs) ≡ false
+  → fetch prog (fpc fs) ≡ just (instr-reg-op (r-sigop si as d))
+  → CFC.RegsReal
+  → FlatMachine.gate-ok {FS} (instr-reg-op (r-sigop si as d)) (floc fs) (falloc fs) ≡ true
+  → BlockStep hv prog fs s (instr-reg-op (r-sigop si as d))
+
 ------------------------------------------------------------------------
 -- THE BLOCK-STEP SUPPLY (plan 0.65 G2 item 4, slice 2).
 --
@@ -327,13 +338,7 @@ record BlockSteps : Set₁ where
       → BlockStep hv prog fs s (instr-free-chain n)
     -- D643/D644: a register SigOp past its gate: its operand words decode as its argument, its
     -- destination is a register the target has, and its body is a chain the target computes inline
-    bs-r-sigop :
-      ∀ {hv : HeapView} prog fs s {A B} (si : Once.SigOp.Info.SigOpInfo A B) as d → CompiledCorr hv prog fs s
-      → halted (floc fs) ≡ false
-      → fetch prog (fpc fs) ≡ just (instr-reg-op (r-sigop si as d))
-      → CFC.RegsReal
-      → FlatMachine.gate-ok {FS} (instr-reg-op (r-sigop si as d)) (floc fs) (falloc fs) ≡ true
-      → BlockStep hv prog fs s (instr-reg-op (r-sigop si as d))
+    bs-r-sigop : RSigopStep
     ------------------------------------------------------------------
     -- GROUP 2 — the three that still take (cc, h, ft) at the DISPATCH SITE,
     -- read off the engine's calls rather than either arch's declaration.
