@@ -22,6 +22,7 @@ open import Once.Semantics.Machine using (module Value)
 open Value using (⟦_⟧)
 open import Once.Type using (fits-int; fits-float)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics)
+open import Once.Spec.Numerics using (TargetNum)
 open import Once.CCC.Machine.SMCore
   using (StoredValue; SV-Ptr; SV-Tag; SV-Lit; SV-Code; decodeWs; rSigopVal)
 open import Once.SigOp.Info using (SigOpInfo; mk-info'; blockV; emitsV; haltsV; primV; ffiV; callsV; effect)
@@ -107,7 +108,7 @@ rsig-chain : ∀ {FS : FrameSemantics} {A B} (si : SigOpInfo A B) lim {c} (ws : 
   → chainSem lim (SigOpInfo.sem si) ≡ just c
   → decodeWs (SigOpInfo.baseA si) ws ≡ just (a , rest)
   → (∀ i {v} → wordAt ws i ≡ just (SV-Lit fits-int v) → lv i ≡ v)
-  → rSigopVal si (effect si) (fits-in-reg? B) (just (a , rest)) ≡ SV-Lit fits-int (chainW (fs-numerics FS) lv c)
+  → rSigopVal si (effect si) (fits-in-reg? B) (just (a , rest)) ≡ SV-Lit fits-int (chainW (TargetNum.int-bits (fs-numerics FS)) lv c)
 rsig-chain {FS} (mk-info' n (blockV {sh} {NInt} e refl refl) bA cB) lim ws {a} lv ch dec L =
   cong (SV-Lit fits-int) (sym (chain-sound (fs-numerics FS) lim e lv a
          (λ p → L (flat-off p) (Decoded.leaf (decode-shape sh bA ws dec) p)) ch))

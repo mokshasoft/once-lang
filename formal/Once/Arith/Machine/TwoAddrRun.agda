@@ -32,7 +32,7 @@ open import Once.Arith.Machine.TwoAddr using (TwoAddrArch; module TwoAddr)
 record TwoAddrSem (A : TwoAddrArch) : Set₁ where
   open TwoAddrArch A
   field
-    tn    : TargetNum
+    bits  : ℕ
     S     : Set
     get   : S → Reg → ℕ
     val   : S → Opnd → Maybe ℕ
@@ -45,18 +45,20 @@ record TwoAddrSem (A : TwoAddrArch) : Set₁ where
     eqR-true   : ∀ {a b} → eqR a b ≡ true → a ≡ b
     regOf-just : ∀ {o r} → regOf o ≡ just r → o ≡ regO r
     val-reg : ∀ s r → val s (regO r) ≡ just (get s r)
-    val-imm : ∀ s n → val s (immO n) ≡ just (OnceWord.Width.fromℤ (TargetNum.int-bits tn) (+ n))
-    -- an operand that does not read `r` keeps its word through a run that keeps the other registers
-    val-keep : ∀ {s s′} o r → readsO o r ≡ false → Same s s′ → (∀ r′ → eqR r′ r ≡ false → get s′ r′ ≡ get s r′)
+    val-imm : ∀ s n → val s (immO n) ≡ just (OnceWord.Width.fromℤ bits (+ n))
+    -- the operands whose word is the registers' and what `Same` keeps (x86: no `rip`-relative one)
+    Stable   : Opnd → Set
+    -- such an operand that does not read `r` keeps its word through a run that keeps the other registers
+    val-keep : ∀ {s s′} o r → Stable o → readsO o r ≡ false → Same s s′ → (∀ r′ → eqR r′ r ≡ false → get s′ r′ ≡ get s r′)
              → val s′ o ≡ val s o
     mov-step : ∀ s t o v → val s o ≡ just v
              → Σ S (λ s′ → Steps s (movI (regO t) o ∷ []) s′ × (get s′ t ≡ v)
                          × (∀ r → eqR r t ≡ false → get s′ r ≡ get s r) × Same s s′)
     add-step : ∀ s t o v → val s o ≡ just v
-             → Σ S (λ s′ → Steps s (addI (regO t) o ∷ []) s′ × (get s′ t ≡ OnceWord.Width._⊕_ (TargetNum.int-bits tn) (get s t) v)
+             → Σ S (λ s′ → Steps s (addI (regO t) o ∷ []) s′ × (get s′ t ≡ OnceWord.Width._⊕_ bits (get s t) v)
                          × (∀ r → eqR r t ≡ false → get s′ r ≡ get s r) × Same s s′)
     sub-step : ∀ s t o v → val s o ≡ just v
-             → Σ S (λ s′ → Steps s (subI (regO t) o ∷ []) s′ × (get s′ t ≡ OnceWord.Width._⊖_ (TargetNum.int-bits tn) (get s t) v)
+             → Σ S (λ s′ → Steps s (subI (regO t) o ∷ []) s′ × (get s′ t ≡ OnceWord.Width._⊖_ bits (get s t) v)
                          × (∀ r → eqR r t ≡ false → get s′ r ≡ get s r) × Same s s′)
 
 module Run {A : TwoAddrArch} (M : TwoAddrSem A) where
@@ -64,7 +66,6 @@ module Run {A : TwoAddrArch} (M : TwoAddrSem A) where
   open TwoAddrSem M
   open TwoAddr A using (nth; opnd; readsL; readsR; swap; movReg; movIn; opsCode; chainInto; chainSwapped; chainCode)
 
-  bits = TargetNum.int-bits tn
 
   -- the registers but `t`, as in `s`
   Kept : S → S → Reg → Set
@@ -86,9 +87,9 @@ module Run {A : TwoAddrArch} (M : TwoAddrSem A) where
     same : Same s₀ post
     same = proj₂ (proj₂ (proj₂ (proj₂ x)))
 
-  -- operand `i` holds the word `lv i`
+  -- operand `i` is stable and holds the word `lv i`
   LV : S → List Opnd → (ℕ → ℕ) → ℕ → Set
-  LV s rs lv i = val s (nth rs i) ≡ just (lv i)
+  LV s rs lv i = Stable (nth rs i) × (val s (nth rs i) ≡ just (lv i))
 
   -- operand `i` does not read the spare
   NoSpare : List Opnd → ℕ → Set
@@ -115,14 +116,14 @@ module Run {A : TwoAddrArch} (M : TwoAddrSem A) where
   movIn-run : ∀ s t o v → val s o ≡ just v → Into s s (movIn t o) t v
   movIn-run s t o v ve = movReg-run s t (regOf o) o v refl ve
 
-  opnd-val : ∀ s rs lv l → LeafOK (LV s rs lv) l → val s (opnd rs l) ≡ just (leafW tn lv l)
-  opnd-val s rs lv (lword i) h = h
+  opnd-val : ∀ s rs lv l → LeafOK (LV s rs lv) l → val s (opnd rs l) ≡ just (leafW bits lv l)
+  opnd-val s rs lv (lword i) h = proj₂ h
   opnd-val s rs lv (limm n)  _ = val-imm s n
 
   -- an operand that does not read `t`, after a run that wrote only `t`
   opnd-kept : ∀ rs lv s₀ s t l → Same s₀ s → Kept s₀ s t → readsL rs t l ≡ false → LeafOK (LV s₀ rs lv) l
-            → val s (opnd rs l) ≡ just (leafW tn lv l)
-  opnd-kept rs lv s₀ s t (lword i) sm kp rl h = trans (val-keep (nth rs i) t rl sm kp) h
+            → val s (opnd rs l) ≡ just (leafW bits lv l)
+  opnd-kept rs lv s₀ s t (lword i) sm kp rl h = trans (val-keep (nth rs i) t (proj₁ h) rl sm kp) (proj₂ h)
   opnd-kept rs lv s₀ s t (limm n)  sm kp rl h = val-imm s n
 
   private
@@ -130,15 +131,15 @@ module Run {A : TwoAddrArch} (M : TwoAddrSem A) where
     opIns cadd t o = addI (regO t) o
     opIns csub t o = subI (regO t) o
 
-    op-step : ∀ s t (o : COp) opd v → val s opd ≡ just v → Into s s (opIns o t opd ∷ []) t (opW tn o (get s t) v)
+    op-step : ∀ s t (o : COp) opd v → val s opd ≡ just v → Into s s (opIns o t opd ∷ []) t (opW bits o (get s t) v)
     op-step s t cadd opd v e = add-step s t opd v e
     op-step s t csub opd v e = sub-step s t opd v e
 
   opsCode-run : ∀ rs lv s₀ s t os acc → Same s₀ s → Kept s₀ s t → get s t ≡ acc
-              → RestOK (LV s₀ rs lv) os → readsR rs t os ≡ false → Into s₀ s (opsCode rs t os) t (restW tn lv acc os)
+              → RestOK (LV s₀ rs lv) os → readsR rs t os ≡ false → Into s₀ s (opsCode rs t os) t (restW bits lv acc os)
   opsCode-cons : ∀ rs lv s₀ s t o l os acc → Same s₀ s → Kept s₀ s t → get s t ≡ acc
                → LeafOK (LV s₀ rs lv) l → RestOK (LV s₀ rs lv) os → (readsL rs t l ∨ readsR rs t os) ≡ false
-               → Into s₀ s (opIns o t (opnd rs l) ∷ opsCode rs t os) t (restW tn lv (opW tn o acc (leafW tn lv l)) os)
+               → Into s₀ s (opIns o t (opnd rs l) ∷ opsCode rs t os) t (restW bits lv (opW bits o acc (leafW bits lv l)) os)
 
   opsCode-run rs lv s₀ s t []               acc sm kp g _         _  = s , steps-[] , g , kp , sm
   opsCode-run rs lv s₀ s t ((cadd , l) ∷ os) acc sm kp g (hl , hos) rd = opsCode-cons rs lv s₀ s t cadd l os acc sm kp g hl hos rd
@@ -149,24 +150,24 @@ module Run {A : TwoAddrArch} (M : TwoAddrSem A) where
     where
       rl = proj₁ (∨-false (readsL rs t l) (readsR rs t os) rd)
       ros = proj₂ (∨-false (readsL rs t l) (readsR rs t os) rd)
-      m₁ = op-step s t o (opnd rs l) (leafW tn lv l) (opnd-kept rs lv s₀ s t l sm kp rl hl)
+      m₁ = op-step s t o (opnd rs l) (leafW bits lv l) (opnd-kept rs lv s₀ s t l sm kp rl hl)
       module M₁ = I m₁
-      m₂ = opsCode-run rs lv s₀ M₁.post t os (opW tn o acc (leafW tn lv l))
+      m₂ = opsCode-run rs lv s₀ M₁.post t os (opW bits o acc (leafW bits lv l))
              (same-trans sm M₁.same) (λ r e → trans (M₁.kept r e) (kp r e))
-             (trans M₁.wrote (cong (λ x → opW tn o x (leafW tn lv l)) g)) hos ros
+             (trans M₁.wrote (cong (λ x → opW bits o x (leafW bits lv l)) g)) hos ros
       module M₂ = I m₂
 
   -- the chain into `t`, then `t` into `d`: the registers but `d` and `t` kept
   chainInto-run : ∀ rs lv s d t f os → LeafOK (LV s rs lv) f → RestOK (LV s rs lv) os → readsR rs t os ≡ false
-    → Σ S (λ s′ → Steps s (chainInto rs d t (chain f os)) s′ × (get s′ d ≡ chainW tn lv (chain f os))
+    → Σ S (λ s′ → Steps s (chainInto rs d t (chain f os)) s′ × (get s′ d ≡ chainW bits lv (chain f os))
                 × (∀ r → eqR r d ≡ false → eqR r t ≡ false → get s′ r ≡ get s r) × Same s s′)
   chainInto-run rs lv s d t f os hf hos rd =
     M₃.post , steps-++ M₁.run (steps-++ M₂.run M₃.run) , trans M₃.wrote M₂.wrote
       , (λ r ed et → trans (M₃.kept r ed) (M₂.kept r et)) , same-trans M₂.same M₃.same
     where
-      m₁ = movIn-run s t (opnd rs f) (leafW tn lv f) (opnd-val s rs lv f hf)
+      m₁ = movIn-run s t (opnd rs f) (leafW bits lv f) (opnd-val s rs lv f hf)
       module M₁ = I m₁
-      m₂ = opsCode-run rs lv s M₁.post t os (leafW tn lv f) M₁.same M₁.kept M₁.wrote hos rd
+      m₂ = opsCode-run rs lv s M₁.post t os (leafW bits lv f) M₁.same M₁.kept M₁.wrote hos rd
       module M₂ = I m₂
       m₃ = movIn-run M₂.post d (regO t) (get M₂.post t) (val-reg M₂.post t)
       module M₃ = I m₃
@@ -182,12 +183,12 @@ module Run {A : TwoAddrArch} (M : TwoAddrSem A) where
 
   -- the target register: the spare when a later operand reads `d`
   chainSwapped-run : ∀ rs lv s d f os → LeafOK (LV s rs lv) f → RestOK (LV s rs lv) os → RestOK (NoSpare rs) os
-    → Σ S (λ s′ → Steps s (chainSwapped rs d (chain f os)) s′ × (get s′ d ≡ chainW tn lv (chain f os))
+    → Σ S (λ s′ → Steps s (chainSwapped rs d (chain f os)) s′ × (get s′ d ≡ chainW bits lv (chain f os))
                 × (∀ r → eqR r d ≡ false → eqR r spare ≡ false → get s′ r ≡ get s r) × Same s s′)
   chainSwapped-run rs lv s d f os hf hos hns = sw (readsR rs d os) refl
     where
       sw : ∀ b → readsR rs d os ≡ b
-         → Σ S (λ s′ → Steps s (chainInto rs d (if b then spare else d) (chain f os)) s′ × (get s′ d ≡ chainW tn lv (chain f os))
+         → Σ S (λ s′ → Steps s (chainInto rs d (if b then spare else d) (chain f os)) s′ × (get s′ d ≡ chainW bits lv (chain f os))
                      × (∀ r → eqR r d ≡ false → eqR r spare ≡ false → get s′ r ≡ get s r) × Same s s′)
       sw true  _ = chainInto-run rs lv s d spare f os hf hos (rest-nospare rs os hns)
       sw false e =
@@ -198,9 +199,9 @@ module Run {A : TwoAddrArch} (M : TwoAddrSem A) where
     ⊕-comm : ∀ x y → OnceWord.Width._⊕_ bits x y ≡ OnceWord.Width._⊕_ bits y x
     ⊕-comm x y = cong (OnceWord.Width.norm bits) (Data.Nat.Properties.+-comm x y)
 
-    swap-add-val : ∀ lv b f l → chainW tn lv (if b then chain l ((cadd , f) ∷ []) else chain f ((cadd , l) ∷ []))
-                              ≡ chainW tn lv (chain f ((cadd , l) ∷ []))
-    swap-add-val lv true  f l = ⊕-comm (leafW tn lv l) (leafW tn lv f)
+    swap-add-val : ∀ lv b f l → chainW bits lv (if b then chain l ((cadd , f) ∷ []) else chain f ((cadd , l) ∷ []))
+                              ≡ chainW bits lv (chain f ((cadd , l) ∷ []))
+    swap-add-val lv true  f l = ⊕-comm (leafW bits lv l) (leafW bits lv f)
     swap-add-val lv false f l = refl
 
     swap-add-ok : ∀ P b f l → ChainOK P (chain f ((cadd , l) ∷ []))
@@ -209,7 +210,7 @@ module Run {A : TwoAddrArch} (M : TwoAddrSem A) where
     swap-add-ok P false f l h             = h
 
   -- the swap computes the same and reads the same words
-  swap-val : ∀ rs d lv c → chainW tn lv (swap rs d c) ≡ chainW tn lv c
+  swap-val : ∀ rs d lv c → chainW bits lv (swap rs d c) ≡ chainW bits lv c
   swap-val rs d lv (chain f [])                         = refl
   swap-val rs d lv (chain f ((cadd , l) ∷ []))          = swap-add-val lv (readsL rs d l ∧ not (readsL rs d f)) f l
   swap-val rs d lv (chain f ((cadd , l) ∷ x ∷ xs))      = refl
@@ -223,7 +224,7 @@ module Run {A : TwoAddrArch} (M : TwoAddrSem A) where
 
   -- ★ the lowering of a chain computes it
   chain-run : ∀ rs lv s d c → ChainOK (LV s rs lv) c → ChainOK (NoSpare rs) c
-    → Σ S (λ s′ → Steps s (chainCode rs d c) s′ × (get s′ d ≡ chainW tn lv c)
+    → Σ S (λ s′ → Steps s (chainCode rs d c) s′ × (get s′ d ≡ chainW bits lv c)
                 × (∀ r → eqR r d ≡ false → eqR r spare ≡ false → get s′ r ≡ get s r) × Same s s′)
   chain-run rs lv s d c hv hn =
     proj₁ x , proj₁ (proj₂ x) , trans (proj₁ (proj₂ (proj₂ x))) (swap-val rs d lv c) , proj₂ (proj₂ (proj₂ x))

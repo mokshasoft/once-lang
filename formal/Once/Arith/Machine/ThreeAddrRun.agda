@@ -29,7 +29,7 @@ open import Once.Arith.Machine.ThreeAddr using (ThreeAddrArch; module ThreeAddr)
 record ThreeAddrSem (A : ThreeAddrArch) : Set₁ where
   open ThreeAddrArch A
   field
-    tn    : TargetNum
+    bits  : ℕ
     S     : Set
     get   : S → Reg → ℕ
     Dst   : Reg → Set
@@ -42,17 +42,17 @@ record ThreeAddrSem (A : ThreeAddrArch) : Set₁ where
     eqR-true : ∀ {a b} → eqR a b ≡ true → a ≡ b
     -- each instruction writes `t` and keeps the other registers
     addR-step : ∀ s t a b → Dst t → Σ S (λ s′ → Steps s (addR t a b ∷ []) s′
-                × (get s′ t ≡ OnceWord.Width._⊕_ (TargetNum.int-bits tn) (get s a) (get s b)) × (∀ r → eqR r t ≡ false → get s′ r ≡ get s r) × Same s s′)
+                × (get s′ t ≡ OnceWord.Width._⊕_ bits (get s a) (get s b)) × (∀ r → eqR r t ≡ false → get s′ r ≡ get s r) × Same s s′)
     subR-step : ∀ s t a b → Dst t → Σ S (λ s′ → Steps s (subR t a b ∷ []) s′
-                × (get s′ t ≡ OnceWord.Width._⊖_ (TargetNum.int-bits tn) (get s a) (get s b)) × (∀ r → eqR r t ≡ false → get s′ r ≡ get s r) × Same s s′)
+                × (get s′ t ≡ OnceWord.Width._⊖_ bits (get s a) (get s b)) × (∀ r → eqR r t ≡ false → get s′ r ≡ get s r) × Same s s′)
     addN-step : ∀ s t a n → Dst t → Σ S (λ s′ → Steps s (addN t a n ∷ []) s′
-                × (get s′ t ≡ OnceWord.Width._⊕_ (TargetNum.int-bits tn) (get s a) (OnceWord.Width.fromℤ (TargetNum.int-bits tn) (+ n)))
+                × (get s′ t ≡ OnceWord.Width._⊕_ bits (get s a) (OnceWord.Width.fromℤ bits (+ n)))
                 × (∀ r → eqR r t ≡ false → get s′ r ≡ get s r) × Same s s′)
     subN-step : ∀ s t a n → Dst t → Σ S (λ s′ → Steps s (subN t a n ∷ []) s′
-                × (get s′ t ≡ OnceWord.Width._⊖_ (TargetNum.int-bits tn) (get s a) (OnceWord.Width.fromℤ (TargetNum.int-bits tn) (+ n)))
+                × (get s′ t ≡ OnceWord.Width._⊖_ bits (get s a) (OnceWord.Width.fromℤ bits (+ n)))
                 × (∀ r → eqR r t ≡ false → get s′ r ≡ get s r) × Same s s′)
     liN-step  : ∀ s t n → Dst t → Σ S (λ s′ → Steps s (liN t n ∷ []) s′
-                × (get s′ t ≡ OnceWord.Width.fromℤ (TargetNum.int-bits tn) (+ n)) × (∀ r → eqR r t ≡ false → get s′ r ≡ get s r) × Same s s′)
+                × (get s′ t ≡ OnceWord.Width.fromℤ bits (+ n)) × (∀ r → eqR r t ≡ false → get s′ r ≡ get s r) × Same s s′)
     mvR-step  : ∀ s t a → Dst t → Σ S (λ s′ → Steps s (mvR t a ∷ []) s′
                 × (get s′ t ≡ get s a) × (∀ r → eqR r t ≡ false → get s′ r ≡ get s r) × Same s s′)
 
@@ -99,13 +99,13 @@ module Run {A : ThreeAddrArch} (M : ThreeAddrSem A) where
   mvIn-run s t a dt = mvJ s t a (eqR a t) dt refl
 
   -- one operation, `t := a op l`, with `l`'s word read in `s`
-  opOn-run : ∀ rs lv s t a o l → Dst t → LeafOK (LV s rs lv) l → Into s s (opOn rs t a (o , l) ∷ []) t (opW tn o (get s a) (leafW tn lv l))
+  opOn-run : ∀ rs lv s t a o l → Dst t → LeafOK (LV s rs lv) l → Into s s (opOn rs t a (o , l) ∷ []) t (opW bits o (get s a) (leafW bits lv l))
   opOn-run rs lv s t a cadd (lword j) dt h =
     let x = addR-step s t a (nth rs j) dt
-    in proj₁ x , proj₁ (proj₂ x) , trans (proj₁ (proj₂ (proj₂ x))) (cong (OnceWord.Width._⊕_ (TargetNum.int-bits tn) (get s a)) h) , proj₂ (proj₂ (proj₂ x))
+    in proj₁ x , proj₁ (proj₂ x) , trans (proj₁ (proj₂ (proj₂ x))) (cong (OnceWord.Width._⊕_ bits (get s a)) h) , proj₂ (proj₂ (proj₂ x))
   opOn-run rs lv s t a csub (lword j) dt h =
     let x = subR-step s t a (nth rs j) dt
-    in proj₁ x , proj₁ (proj₂ x) , trans (proj₁ (proj₂ (proj₂ x))) (cong (OnceWord.Width._⊖_ (TargetNum.int-bits tn) (get s a)) h) , proj₂ (proj₂ (proj₂ x))
+    in proj₁ x , proj₁ (proj₂ x) , trans (proj₁ (proj₂ (proj₂ x))) (cong (OnceWord.Width._⊖_ bits (get s a)) h) , proj₂ (proj₂ (proj₂ x))
   opOn-run rs lv s t a cadd (limm n) dt h = addN-step s t a n dt
   opOn-run rs lv s t a csub (limm n) dt h = subN-step s t a n dt
 
@@ -115,7 +115,7 @@ module Run {A : ThreeAddrArch} (M : ThreeAddrSem A) where
   leaf-kept rs lv s₀ s t (limm n)  kp rl h = tt
 
   opsOn-run : ∀ rs lv s₀ s t os acc → Dst t → Same s₀ s → Kept s₀ s t → get s t ≡ acc
-            → RestOK (LV s₀ rs lv) os → readsR rs t os ≡ false → Into s₀ s (opsOn rs t os) t (restW tn lv acc os)
+            → RestOK (LV s₀ rs lv) os → readsR rs t os ≡ false → Into s₀ s (opsOn rs t os) t (restW bits lv acc os)
   opsOn-run rs lv s₀ s t []             acc dt sm kp g _          _  = s , steps-[] , g , kp , sm
   opsOn-run rs lv s₀ s t ((o , l) ∷ os) acc dt sm kp g (hl , hos) rd =
     M₂.post , steps-++ M₁.run M₂.run , M₂.wrote , M₂.kept , M₂.same
@@ -124,14 +124,14 @@ module Run {A : ThreeAddrArch} (M : ThreeAddrSem A) where
       ros = proj₂ (∨-false (readsL rs t l) (readsR rs t os) rd)
       m₁ = opOn-run rs lv s t t o l dt (leaf-kept rs lv s₀ s t l kp rl hl)
       module M₁ = I m₁
-      m₂ = opsOn-run rs lv s₀ M₁.post t os (opW tn o acc (leafW tn lv l)) dt
+      m₂ = opsOn-run rs lv s₀ M₁.post t os (opW bits o acc (leafW bits lv l)) dt
              (same-trans sm M₁.same) (λ r e → trans (M₁.kept r e) (kp r e))
-             (trans M₁.wrote (cong (λ x → opW tn o x (leafW tn lv l)) g)) hos ros
+             (trans M₁.wrote (cong (λ x → opW bits o x (leafW bits lv l)) g)) hos ros
       module M₂ = I m₂
 
   -- the chain's first operand and its operations, into `t`
   firstC-run : ∀ rs lv s t f os → Dst t → LeafOK (LV s rs lv) f → RestOK (LV s rs lv) os → laterR rs t f os ≡ false
-             → Into s s (firstC rs t f os) t (chainW tn lv (chain f os))
+             → Into s s (firstC rs t f os) t (chainW bits lv (chain f os))
   firstC-run rs lv s t (lword i) [] dt hf _ _ =
     let x = mvIn-run s t (nth rs i) dt
     in proj₁ x , proj₁ (proj₂ x) , trans (proj₁ (proj₂ (proj₂ x))) hf , proj₂ (proj₂ (proj₂ x))
@@ -140,20 +140,20 @@ module Run {A : ThreeAddrArch} (M : ThreeAddrSem A) where
     where
       m₁ = opOn-run rs lv s t (nth rs i) o l dt hl
       module M₁ = I m₁
-      m₂ = opsOn-run rs lv s M₁.post t os (opW tn o (lv i) (leafW tn lv l)) dt M₁.same M₁.kept
-             (trans M₁.wrote (cong (λ x → opW tn o x (leafW tn lv l)) hf)) hos rd
+      m₂ = opsOn-run rs lv s M₁.post t os (opW bits o (lv i) (leafW bits lv l)) dt M₁.same M₁.kept
+             (trans M₁.wrote (cong (λ x → opW bits o x (leafW bits lv l)) hf)) hos rd
       module M₂ = I m₂
   firstC-run rs lv s t (limm n) os dt _ hos rd =
     M₂.post , steps-++ M₁.run M₂.run , M₂.wrote , M₂.kept , M₂.same
     where
       m₁ = liN-step s t n dt
       module M₁ = I m₁
-      m₂ = opsOn-run rs lv s M₁.post t os (leafW tn lv (limm n)) dt M₁.same M₁.kept M₁.wrote hos rd
+      m₂ = opsOn-run rs lv s M₁.post t os (leafW bits lv (limm n)) dt M₁.same M₁.kept M₁.wrote hos rd
       module M₂ = I m₂
 
   -- the chain into `t`, then `t` into `d`
   chainInto-run : ∀ rs lv s d t f os → Dst d → Dst t → LeafOK (LV s rs lv) f → RestOK (LV s rs lv) os → laterR rs t f os ≡ false
-    → Σ S (λ s′ → Steps s (chainInto rs d t (chain f os)) s′ × (get s′ d ≡ chainW tn lv (chain f os))
+    → Σ S (λ s′ → Steps s (chainInto rs d t (chain f os)) s′ × (get s′ d ≡ chainW bits lv (chain f os))
                 × (∀ r → eqR r d ≡ false → eqR r t ≡ false → get s′ r ≡ get s r) × Same s s′)
   chainInto-run rs lv s d t f os dd dt hf hos rd =
     M₂.post , steps-++ M₁.run M₂.run , trans M₂.wrote M₁.wrote , (λ r ed et → trans (M₂.kept r ed) (M₁.kept r et)) , same-trans M₁.same M₂.same
@@ -179,12 +179,12 @@ module Run {A : ThreeAddrArch} (M : ThreeAddrSem A) where
 
   -- ★ the lowering of a chain computes it
   chain-run : ∀ rs lv s d c → Dst d → Dst spare → ChainOK (LV s rs lv) c → ChainOK (NoSpare rs) c
-    → Σ S (λ s′ → Steps s (chainCode rs d c) s′ × (get s′ d ≡ chainW tn lv c)
+    → Σ S (λ s′ → Steps s (chainCode rs d c) s′ × (get s′ d ≡ chainW bits lv c)
                 × (∀ r → eqR r d ≡ false → eqR r spare ≡ false → get s′ r ≡ get s r) × Same s s′)
   chain-run rs lv s d (chain f os) dd dsp (hf , hos) (_ , hns) = sw (laterR rs d f os) refl
     where
       sw : ∀ b → laterR rs d f os ≡ b
-         → Σ S (λ s′ → Steps s (chainInto rs d (if b then spare else d) (chain f os)) s′ × (get s′ d ≡ chainW tn lv (chain f os))
+         → Σ S (λ s′ → Steps s (chainInto rs d (if b then spare else d) (chain f os)) s′ × (get s′ d ≡ chainW bits lv (chain f os))
                      × (∀ r → eqR r d ≡ false → eqR r spare ≡ false → get s′ r ≡ get s r) × Same s s′)
       sw true  _ = chainInto-run rs lv s d spare f os dd dsp hf hos (later-nospare rs f os hns)
       sw false e =

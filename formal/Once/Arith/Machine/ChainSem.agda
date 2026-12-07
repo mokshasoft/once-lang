@@ -102,8 +102,9 @@ chainOK-map {P} {Q} f (chain fst os) (h , hs) = leaf fst h , rest os hs
     rest []             _        = tt
     rest ((_ , l) ∷ os) (h , hs) = leaf l h , rest os hs
 
-module _ (tn : TargetNum) where
-  module W = OnceWord.Width (TargetNum.int-bits tn)
+-- the chain at the target's width `bits`
+module _ (bits : ℕ) where
+  module W = OnceWord.Width bits
 
   Word = OnceWord.Carrier
 
@@ -128,17 +129,21 @@ module _ (tn : TargetNum) where
   restW-snoc lv acc []              o l = refl
   restW-snoc lv acc ((o′ , l′) ∷ os) o l = restW-snoc lv (opW o′ acc (leafW lv l′)) os o l
 
+module _ (tn : TargetNum) where
+  private
+    bits = TargetNum.int-bits tn
+
   -- the argument's `Int` leaves are the words, by `flat-off`
-  Leaves : ∀ {sh} → (ℕ → Word) → M.⟦ shape-as-type sh ⟧ → Set
+  Leaves : ∀ {sh} → (ℕ → OnceWord.Carrier) → M.⟦ shape-as-type sh ⟧ → Set
   Leaves {sh} lv a = ∀ (p : Path sh NInt) → lv (flat-off p) ≡ readLeafM p a
 
   private
-    lit-leaf : ∀ lv b n {l} → (if b then just (limm n) else nothing) ≡ just l → leafW lv l ≡ W.fromℤ (+ n)
+    lit-leaf : ∀ lv b n {l} → (if b then just (limm n) else nothing) ≡ just l → leafW bits lv l ≡ OnceWord.Width.fromℤ bits (+ n)
     lit-leaf lv true  n refl = refl
     lit-leaf lv false n ()
 
   leaf-sound : ∀ {sh} lim (e : MArithIR sh NInt) lv a → Leaves lv a → ∀ {l} → leafOf lim e ≡ just l
-             → leafW lv l ≡ block-semM e tn a
+             → leafW bits lv l ≡ block-semM e tn a
   leaf-sound lim (ainput p)        lv a L refl = L p
   leaf-sound lim (alit (+ n))      lv a L eq   = lit-leaf lv (n <ᵇ lim) n eq
   leaf-sound lim (alit -[1+ n ])   lv a L ()
@@ -153,21 +158,21 @@ module _ (tn : TargetNum) where
 
   private
     snoc-sound : ∀ o (mc : Maybe Chain) (ml : Maybe Leaf) lv {v₁ v₂}
-               → (∀ {c} → mc ≡ just c → chainW lv c ≡ v₁) → (∀ {l} → ml ≡ just l → leafW lv l ≡ v₂)
-               → ∀ {c} → snoc o mc ml ≡ just c → chainW lv c ≡ opW o v₁ v₂
+               → (∀ {c} → mc ≡ just c → chainW bits lv c ≡ v₁) → (∀ {l} → ml ≡ just l → leafW bits lv l ≡ v₂)
+               → ∀ {c} → snoc o mc ml ≡ just c → chainW bits lv c ≡ opW bits o v₁ v₂
     snoc-sound o (just (chain f r)) (just l) lv h₁ h₂ refl =
-      trans (restW-snoc lv (leafW lv f) r o l) (cong₂ (opW o) (h₁ refl) (h₂ refl))
+      trans (restW-snoc bits lv (leafW bits lv f) r o l) (cong₂ (opW bits o) (h₁ refl) (h₂ refl))
     snoc-sound o (just _) nothing lv h₁ h₂ ()
     snoc-sound o nothing  _       lv h₁ h₂ ()
 
-    leafChain-sound : ∀ (ml : Maybe Leaf) lv {v} → (∀ {l} → ml ≡ just l → leafW lv l ≡ v)
-                    → ∀ {c} → leafChain ml ≡ just c → chainW lv c ≡ v
+    leafChain-sound : ∀ (ml : Maybe Leaf) lv {v} → (∀ {l} → ml ≡ just l → leafW bits lv l ≡ v)
+                    → ∀ {c} → leafChain ml ≡ just c → chainW bits lv c ≡ v
     leafChain-sound (just l) lv h refl = h refl
     leafChain-sound nothing  lv h ()
 
   -- ★ a body's chain computes the body
   chain-sound : ∀ {sh} lim (e : MArithIR sh NInt) lv a → Leaves lv a → ∀ {c} → chainOf lim e ≡ just c
-              → chainW lv c ≡ block-semM e tn a
+              → chainW bits lv c ≡ block-semM e tn a
   chain-sound lim (aadd x y) lv a L eq =
     snoc-sound cadd (chainOf lim x) (leafOf lim y) lv (chain-sound lim x lv a L) (leaf-sound lim y lv a L) eq
   chain-sound lim (asub x y) lv a L eq =
