@@ -27,7 +27,6 @@
 {-# OPTIONS --safe #-}
 module DirectedHoTT.Trust.Knot2 where
 
-import DirectedHoTT.Examples.Knot.Ctx
 import DirectedHoTT.Examples.Knot.Exact
 import DirectedHoTT.Examples.Knot.GenHelpers
 import DirectedHoTT.Examples.Knot.Judge
@@ -37,3 +36,5 @@ import DirectedHoTT.Examples.Knot.JudgeConv
 import DirectedHoTT.Examples.Knot.JudgeDecode
 import DirectedHoTT.Examples.Knot.JudgeDecodeBase
 import DirectedHoTT.Examples.Knot.JudgeDecodeHand
+import DirectedHoTT.Examples.Knot.JudgeDecodeTm
+import DirectedHoTT.Examples.Knot.JudgeDecodeTy

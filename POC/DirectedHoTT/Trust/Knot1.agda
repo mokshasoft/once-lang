@@ -37,3 +37,4 @@ import DirectedHoTT.Examples.Knot.Core
 import DirectedHoTT.Examples.Knot.CoreO
 import DirectedHoTT.Examples.Knot.CoreRef
 import DirectedHoTT.Examples.Knot.Ctors
+import DirectedHoTT.Examples.Knot.Ctx
