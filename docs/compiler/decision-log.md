@@ -28552,3 +28552,14 @@ O3 needs the other direction:
 - Next: O2 (the image block's result, which also needs the sum's reassociation: the image folds
   right, the loop left), O1 (the lag point form in `VStepSim`, once the generic call/ret relation is
   there), O4.
+
+**D666 (2026-12-07, unattended under keep-going): O2's arithmetic, the sum's reassociation
+(`LinCore/VSumArith`).**
+- The image folds the list right, `x₁ ⊕ (x₂ ⊕ … ⊕ c)` (the cata's algebra on the way back). The arm's
+  loop folds it left from 0 and adds the constant last, `((0 ⊕ x₁) ⊕ x₂ …) ⊕ c`, as the hand loop does.
+- On the target's words, `Width._⊕_ = norm (x + y)` is the sum modulo `2 ^ bits`. So both folds are
+  the total's `norm` in either operand order (`lfold-norm`, `rfold-norm`), and `reassoc`/`reassoc0`
+  equate the loop's answer with the image's, modulo `2 ^ bits`.
+- This is what D625's "associative reduction" rests on, now proved for `int` add, arch-free.
+- Still to bridge in O2: the add SigOp's `rAns` on `Int` words is this `⊕` (its `blockV aadd` semantics,
+  `CoreOpt.isAdd`), and the image block's result is the core's fold (`lateSim`, image determinism).
