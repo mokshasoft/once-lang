@@ -138,16 +138,44 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
   -- the moves in an order that reads each source before it is overwritten: a free move first; when
   -- every pending move is on a cycle, its first target saved to the breaker and read from there
   -- (the targets distinct: a block's parameters conflict pairwise, `VAlloc.blkG`); fuel two per move
-  pmGo : ℕ → List (Loc × Loc) → AbstractTrace
-  pmStep : ℕ → List (Loc × Loc) → Maybe ((Loc × Loc) × List (Loc × Loc)) → AbstractTrace
+  pmGo : ℕ → List (Loc × Loc) → List (Loc × Loc)
+  pmStep : ℕ → List (Loc × Loc) → Maybe ((Loc × Loc) × List (Loc × Loc)) → List (Loc × Loc)
   pmGo zero    ms = []
   pmGo (suc n) ms = pmStep n ms (pick ms [] ms)
-  pmStep n ms              (just (m , rest)) = moveL m ++ pmGo n rest
+  pmStep n ms              (just (m , rest)) = m ∷ pmGo n rest
   pmStep n []              nothing = []
-  pmStep n ((s , d) ∷ ms)  nothing = moveL (d , tmpL) ++ pmGo n ((s , d) ∷ Data.List.map (redirect d) ms)
+  pmStep n ((s , d) ∷ ms)  nothing = (d , tmpL) ∷ pmGo n ((s , d) ∷ Data.List.map (redirect d) ms)
 
-  pmoves : List (Loc × Loc) → AbstractTrace
-  pmoves ms = pmGo (suc (length ms + length ms)) ms
+  -- the sequence of single moves
+  pmSeq : List (Loc × Loc) → List (Loc × Loc)
+  pmSeq ms = pmGo (suc (length ms + length ms)) ms
+
+  -- their code
+  movesL : List (Loc × Loc) → AbstractTrace
+  movesL []      = []
+  movesL (m ∷ q) = moveL m ++ movesL q
+
+  -- ★ D648: the sequence checked, as D539 checks the colouring. `backL q x`: the location whose word `x`
+  -- holds after `q`. The sequence is right when each target ends with its source's word and it writes
+  -- only targets and the breaker
+  stepB : Loc → Loc → Loc → Loc
+  stepB s d y = if eqLoc y d then s else y
+
+  backL : List (Loc × Loc) → Loc → Loc
+  backL []            x = x
+  backL ((s , d) ∷ q) x = stepB s d (backL q x)
+
+  tgtOf : Loc → List (Loc × Loc) → Bool
+  tgtOf x []             = false
+  tgtOf x ((_ , d) ∷ ms) = eqLoc x d Data.Bool.∨ tgtOf x ms
+
+  allM : (Loc × Loc → Bool) → List (Loc × Loc) → Bool
+  allM p []       = true
+  allM p (m ∷ ms) = p m ∧ allM p ms
+
+  pmOK : List (Loc × Loc) → List (Loc × Loc) → Bool
+  pmOK ms q = allM (λ m → eqLoc (backL q (proj₂ m)) (proj₁ m)) ms
+              ∧ allM (λ m → eqLoc (proj₂ m) tmpL Data.Bool.∨ tgtOf (proj₂ m) ms) q
 
   ----------------------------------------------------------------------
   -- the frame: the buffer's size, then the save slot, then the names
@@ -278,9 +306,23 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
     pairsL []       ps       = []
     pairsL (a ∷ as) []       = []
 
+    -- the argument/parameter pairs whose locations differ (D566's)
+    differ : List ℕ → List ℕ → List ℕ × List ℕ
+    differ (a ∷ as) (p ∷ ps) = let r = differ as ps in if locN a ≡ᵇ locN p then r else (a ∷ proj₁ r , p ∷ proj₂ r)
+    differ []       ps       = [] , []
+    differ (a ∷ as) []       = [] , []
+
+    -- through the buffer (D566): the fallback when the sequence fails its check
+    bufMoves : List ℕ → List ℕ → AbstractTrace
+    bufMoves as ps′ = toBuf 0 (proj₁ (differ as ps′)) ++ fromBuf 0 (proj₂ (differ as ps′))
+
+    -- ★ D648: the parallel move's sequence when it passes its check, else the buffer's
+    movesChk : List ℕ → List ℕ → List (Loc × Loc) → List (Loc × Loc) → AbstractTrace
+    movesChk as ps′ ms q = if pmOK ms q then movesL q else bufMoves as ps′
+
     -- a jump's moves: its arguments onto the target's parameters, location to location
     movesTo : (ℕ → List ℕ) → ℕ → List ℕ → AbstractTrace
-    movesTo ps l as = pmoves (pairsL as (ps l))
+    movesTo ps l as = movesChk as (ps l) (pairsL as (ps l)) (pmSeq (pairsL as (ps l)))
 
     -- a jump to block `l`, none when `l` is the next block `nx` (the code falls into it)
     goto : ℕ → ℕ → AbstractTrace

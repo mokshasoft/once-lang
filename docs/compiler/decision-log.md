@@ -28184,3 +28184,23 @@ programs whose SigOps go through the buffer; inlined SigOps are the arm's.**
   over the loop invariant (SepFlat), not by growing the per-instruction emit simulation.
 - The emit chain is imported by Certified to stay checked (R5); it is not yet part of the shipped
   theorem, so the restriction narrows no shipped claim.
+
+**D648 (2026-12-07, unattended under keep-going, for review): D627's parallel move is checked, as
+D539 checks the colouring: the move sequence is used when a check passes, and the buffer moves
+(D566) otherwise.**
+D627 made a jump's moves a parallel move from location to location. It orders the moves (`pick`) and
+breaks cycles through the breaker slot (`tmpL`, the buffer's slot 0). Proving that algorithm right
+means proving: that `pick` finds a free move unless every pending move is on a cycle; that a cycle never
+leaves a pending read of the breaker (the targets are distinct, so the reads are then a permutation);
+and that the fuel `2n + 1` suffices. Instead, the sequence is checked, the way D539 checks the colouring:
+- `pmSeq ms`: the single moves, as a list of location pairs. `movesL` gives their code (the same code
+  as before).
+- `backL q x`: the location whose word `x` holds after the sequence `q`, one `stepB` per move.
+- `pmOK ms q`: every target of `ms` ends holding its source's word (`backL q d = s`), and `q` writes
+  only targets and the breaker.
+- `movesTo` = `movesL q` when `pmOK` passes, else `bufMoves` (D566's `differ`/`toBuf`/`fromBuf`,
+  restored, with its proof).
+The proof then needs only the check's soundness. That is one induction on `q`; the alternative was
+the whole ordering argument. The fallback never fires on the compiled code: the 26 .s files are
+identical. Proving that `pmOK` always passes would remove the fallback; that is a later step, and it
+changes no code.
