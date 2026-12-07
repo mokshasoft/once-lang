@@ -28198,7 +28198,8 @@ and that the fuel `2n + 1` suffices. Instead, the sequence is checked, the way D
 - `backL q x`: the location whose word `x` holds after the sequence `q`, one `stepB` per move.
 - `pmOK ms q`: every target of `ms` ends holding its source's word (`backL q d = s`); `q` writes
   only targets and the breaker; and each move reads a word that was at a source of `ms` before the
-  sequence (`rdOK`, back through the moves before it), so no move reads an undefined location.
+  sequence (`rdOK`, back through the moves before it), so no move reads an undefined location; and
+  every location `q` touches is one of `ms`'s or the breaker (`inMs`), so each fits the frame.
 - `movesTo` = `movesL q` when `pmOK` passes, else `bufMoves` (D566's `differ`/`toBuf`/`fromBuf`,
   restored, with its proof).
 The proof then needs only the check's soundness. That is one induction on `q`; the alternative was

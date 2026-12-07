@@ -183,10 +183,15 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
   rdOK f []            ms = true
   rdOK f ((s , d) ∷ q) ms = srcOf (f s) ms ∧ rdOK (λ y → f (stepB s d y)) q ms
 
+  -- a location of `ms`, or the breaker
+  inMs : List (Loc × Loc) → Loc → Bool
+  inMs ms z = eqLoc z tmpL Data.Bool.∨ (srcOf z ms Data.Bool.∨ tgtOf z ms)
+
   pmOK : List (Loc × Loc) → List (Loc × Loc) → Bool
   pmOK ms q = allM (λ m → eqLoc (backL q (proj₂ m)) (proj₁ m)) ms
               ∧ allM (λ m → eqLoc (proj₂ m) tmpL Data.Bool.∨ tgtOf (proj₂ m) ms) q
               ∧ rdOK (λ y → y) q ms
+              ∧ allM (λ m → inMs ms (proj₁ m) ∧ inMs ms (proj₂ m)) q
 
   ----------------------------------------------------------------------
   -- the frame: the buffer's size, then the save slot, then the names
