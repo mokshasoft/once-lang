@@ -17,7 +17,8 @@ open import Data.Integer using (+_; -[1+_])
 open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.List using (List; []; _∷_; _++_)
 open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (_×_; _,_)
+open import Data.Product using (_×_; _,_; proj₁; proj₂)
+open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong₂; trans)
 open import Once.Arith.Type using (NInt)
 open import Once.Arith.Machine.Shape using (Path; flat-off)
@@ -29,6 +30,77 @@ open import Once.Arith.SigOp.BlockSem using (block-semM; readLeafM)
 import Once.Spec.Word as OnceWord
 open import Once.Spec.Numerics using (TargetNum)
 import Once.IR.Semantics.Value OnceWord.Carrier OnceWord.Carrier as M
+
+-- a property of every input word a chain reads (`lword i`; a literal reads none)
+LeafOK : (ℕ → Set) → Leaf → Set
+LeafOK P (lword i) = P i
+LeafOK P (limm n)  = ⊤
+
+RestOK : (ℕ → Set) → List (COp × Leaf) → Set
+RestOK P []             = ⊤
+RestOK P ((_ , l) ∷ os) = LeafOK P l × RestOK P os
+
+ChainOK : (ℕ → Set) → Chain → Set
+ChainOK P (chain f os) = LeafOK P f × RestOK P os
+
+restOK-snoc : ∀ P r o l → RestOK P r → LeafOK P l → RestOK P (r ++ (o , l) ∷ [])
+restOK-snoc P []              o l _        hl = hl , tt
+restOK-snoc P ((o′ , l′) ∷ r) o l (h , hr) hl = h , restOK-snoc P r o l hr hl
+
+private
+  lit-ok : ∀ P b n {l} → (if b then just (limm n) else nothing) ≡ just l → LeafOK P l
+  lit-ok P true  n refl = tt
+  lit-ok P false n ()
+
+leafOf-ok : ∀ {sh} (P : ℕ → Set) lim (e : MArithIR sh NInt) → (∀ (p : Path sh NInt) → P (flat-off p))
+          → ∀ {l} → leafOf lim e ≡ just l → LeafOK P l
+leafOf-ok P lim (ainput p)      H refl = H p
+leafOf-ok P lim (alit (+ n))    H eq   = lit-ok P (n <ᵇ lim) n eq
+leafOf-ok P lim (alit -[1+ n ]) H ()
+leafOf-ok P lim (aadd x y)      H ()
+leafOf-ok P lim (asub x y)      H ()
+leafOf-ok P lim (amul x y)      H ()
+leafOf-ok P lim (adiv x y)      H ()
+leafOf-ok P lim (amod x y)      H ()
+leafOf-ok P lim (aneg x)        H ()
+leafOf-ok P lim (acmp o x y)    H ()
+leafOf-ok P lim (afcmp o x y)   H ()
+
+private
+  snoc-ok : ∀ P o (mc : Maybe Chain) (ml : Maybe Leaf) → (∀ {c} → mc ≡ just c → ChainOK P c)
+          → (∀ {l} → ml ≡ just l → LeafOK P l) → ∀ {c} → snoc o mc ml ≡ just c → ChainOK P c
+  snoc-ok P o (just (chain f r)) (just l) h₁ h₂ refl = proj₁ (h₁ refl) , restOK-snoc P r o l (proj₂ (h₁ refl)) (h₂ refl)
+  snoc-ok P o (just _) nothing h₁ h₂ ()
+  snoc-ok P o nothing  _       h₁ h₂ ()
+
+  leafChain-ok : ∀ P (ml : Maybe Leaf) → (∀ {l} → ml ≡ just l → LeafOK P l) → ∀ {c} → leafChain ml ≡ just c → ChainOK P c
+  leafChain-ok P (just l) h refl = h refl , tt
+  leafChain-ok P nothing  h ()
+
+-- ★ a body's chain reads only its leaves' words (`flat-off`)
+chainOf-ok : ∀ {sh} (P : ℕ → Set) lim (e : MArithIR sh NInt) → (∀ (p : Path sh NInt) → P (flat-off p))
+           → ∀ {c} → chainOf lim e ≡ just c → ChainOK P c
+chainOf-ok P lim (aadd x y) H eq = snoc-ok P cadd (chainOf lim x) (leafOf lim y) (chainOf-ok P lim x H) (leafOf-ok P lim y H) eq
+chainOf-ok P lim (asub x y) H eq = snoc-ok P csub (chainOf lim x) (leafOf lim y) (chainOf-ok P lim x H) (leafOf-ok P lim y H) eq
+chainOf-ok P lim (ainput p)    H eq = leafChain-ok P (leafOf lim (ainput p)) (leafOf-ok P lim (ainput p) H) eq
+chainOf-ok P lim (alit z)      H eq = leafChain-ok P (leafOf lim (alit z)) (leafOf-ok P lim (alit z) H) eq
+chainOf-ok P lim (amul x y)    H ()
+chainOf-ok P lim (adiv x y)    H ()
+chainOf-ok P lim (amod x y)    H ()
+chainOf-ok P lim (aneg x)      H ()
+chainOf-ok P lim (acmp o x y)  H ()
+chainOf-ok P lim (afcmp o x y) H ()
+
+-- a weaker property of the same words
+chainOK-map : ∀ {P Q : ℕ → Set} → (∀ i → P i → Q i) → ∀ c → ChainOK P c → ChainOK Q c
+chainOK-map {P} {Q} f (chain fst os) (h , hs) = leaf fst h , rest os hs
+  where
+    leaf : ∀ l → LeafOK P l → LeafOK Q l
+    leaf (lword i) h = f i h
+    leaf (limm n)  h = tt
+    rest : ∀ os → RestOK P os → RestOK Q os
+    rest []             _        = tt
+    rest ((_ , l) ∷ os) (h , hs) = leaf l h , rest os hs
 
 module _ (tn : TargetNum) where
   module W = OnceWord.Width (TargetNum.int-bits tn)
