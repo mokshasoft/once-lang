@@ -28166,3 +28166,21 @@ the target reads: where it reads no word in memory, registers alone.**
   holds when every operand is an `ro-reg`. On x86-64/x86-32 `fs-memop` is true and the conjunct is
   D643's. AllocExpandSim keeps the operand list, so both sides pass alike. Emitted unchanged
   (26 .s identical).
+
+**D647 (2026-12-07, unattended under keep-going, for review): the generic emit chain covers the
+programs whose SigOps go through the buffer; inlined SigOps are the arm's.**
+- The gap: since D635 VEmit inlines a register SigOp (`vopReg`, an `r-sigop`), fuses a once-used load
+  into it (`seqC`/`fuseC`), emits `vfreec` as a chain free, and lowers every branch as `testC` plus
+  `c-branch-reg`. The generic emit chain (LinCore/EmitLit … EmitStepSim) was proved against the older
+  emitter. It no longer checks, and Certified has failed since D635.
+- The choice:
+  - The chain gets `ro`/`us` threaded through.
+  - The branch is re-proved: `reg-test` is `tag-test` on the register's word, the test the VCode
+    machine makes.
+  - The chain's functions also satisfy `regSig s ≡ false` for each `vop` (no SigOp inlined). Under
+    that, `fuse?` is false, `seqC` is the plain sequence, and `insC (vop …)` is `vopBuf`, as before.
+  - The same per-instruction predicate rules out `vfreec`.
+- Inlined SigOps, fusion and the chain free are what the list-sum arm uses. Per D632 they are proved
+  over the loop invariant (SepFlat), not by growing the per-instruction emit simulation.
+- The emit chain is imported by Certified to stay checked (R5); it is not yet part of the shipped
+  theorem, so the restriction narrows no shipped claim.

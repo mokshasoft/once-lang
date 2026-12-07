@@ -131,6 +131,8 @@ module Img (nm : CanonicalName) {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     op-none .(instr-room _) (fv-room _) _ _ = refl
     op-none .(instr-alloc-heap _) (fv-alloc _) _ _ = refl
     op-none .(instr-free-heap _) (fv-free _) _ _ = refl
+    op-none .(instr-free-chain _) (FpView.fv-chain _) _ _ = refl
+    op-none .(instr-ctrl (c-branch-reg _ _ _)) (fv-ctrl (c-branch-reg _ _ _)) _ _ = refl
     op-none x (fv-other ct _ _) _ _ = cong opens-at ct
 
   opens-none : ∀ r → All IOk.OK r → Ents r ≡ [] → All (λ i → opens i ≡ nothing) r
@@ -171,6 +173,8 @@ module Img (nm : CanonicalName) {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       at-head .(instr-room _) (fv-room _) ()
       at-head .(instr-alloc-heap _) (fv-alloc _) ()
       at-head .(instr-free-heap _) (fv-free _) ()
+      at-head .(instr-free-chain _) (FpView.fv-chain _) ()
+      at-head .(instr-ctrl (c-branch-reg _ _ m)) (fv-ctrl (c-branch-reg _ _ m)) n′ = inj₂ (here (sym (just-inj n′)))
       at-head z (fv-other ct _ _) n′ = ⊥-elim (just≢nothing (trans (sym n′) (cong names-at ct)))
   pos-names (y ∷ ys) (suc q) l e n = lift-in (pos-names ys q l e n)
     where
