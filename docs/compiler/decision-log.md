@@ -28709,3 +28709,15 @@ the code's.**
     supplies it.
 - `PrimDet` keeps `PrimG` (with `pg-op` now premise-free), `Shallow` and `shallow`. Its value-level
   `prim-det`/`prim-halt` are dropped, superseded by `StepDet.step-det`.
+
+**D676 (2026-12-07, unattended under keep-going, for review): the symbolic run follows only the compiler's
+own SigOps.**
+- D658's `pureSig` accepted any SigOp whose effect shape is `Pure`. A `Pure`-shaped FFI contract
+  (`ffiV`) is answered by the world (`FFIAnswers`); unlinked, its tree may still call or halt.
+  So `NotCall` at its input, which `StepDet` needs (D675), does not follow from the shape.
+- Now `CoreOpt.pureSig s = internalSem (sem s)`: only `blockV` (arith blocks) and `primV` (primitives)
+  are followed. Their trees are values by construction (`StepDet.pure-nc`, no premise beyond this).
+- `m1`/`m2` and the recogniser's helpers (`isIntList`, `isInt`, `constOf`, `addOf`, `whenB`) become
+  public, so SevSound can invert `sumFold?` through them.
+- Emitted code: unchanged. Re-extracted, and an asm diff of old vs new compiler gave 216/216 `.s`
+  byte-identical: bench/cata rows × owned/borrowed × x86_64/x86_32/riscv64 × default/`--vcode`.

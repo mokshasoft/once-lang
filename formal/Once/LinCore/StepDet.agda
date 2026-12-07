@@ -33,11 +33,7 @@ open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers; T; ret; call; halt)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b)
 open import Once.SigOp.Info using (SigOpInfo; SigOpSem; blockV; primV; emitsV; haltsV; ffiV; callsV; effect-of)
-open import Once.Res using (Res; returns; stopped)
 open import Once.Denotation.DenotTrace using (sigOpSemT)
-import Once.Res
-import Once.IR.Semantics.Boundary
-import Once.IR.Semantics.Trace
 
 module Once.LinCore.StepDet
   (fmt : TargetNum) (ans : FFIAnswers)
@@ -45,7 +41,7 @@ module Once.LinCore.StepDet
   where
 
 open import Once.LinCore.Core fmt
-open import Once.LinCore.CoreOpt fmt using (pureShape; pureSig)
+open import Once.LinCore.CoreOpt fmt using (internalSem; pureSig)
 open import Once.LinCore.NbEPLinCore fmt ans using (opF)
 open import Once.LinCore.TyEq fmt using (eqT; eqT-ok; eqT-refl)
 open import Once.LinCore.Values fmt bw using (MV; mone; mpair; minl; minr; mmu; mfn; mnu; mct; mbase; mvF; tag; copy;
@@ -286,19 +282,14 @@ PrimOK (prim ds g ⨾ k) (es ∥ (v ∷ˢ os)) = PrimG g × OpOK g v
 {-# CATCHALL #-}
 PrimOK _ _ = ⊤
 
-private
-  res-nc : ∀ {X Y : Set} (f : X → Y) (r : Res X) → NotCall (fmapT f (Once.IR.Semantics.Trace.resT r))
-  res-nc f (returns x) = tt
-  res-nc f stopped     = tt
-
+-- ★ the compiler's own SigOp (D676): its contract's tree is a value, calling nothing
 pure-nc : ∀ {A B X} (si : SigOpInfo A B) (z : SigOpSem A B) (f : _ → X) a
-        → pureShape (effect-of z) ≡ true → NotCall (fmapT f (sigOpSemT fmt ans si z a))
+        → internalSem z ≡ true → NotCall (fmapT f (sigOpSemT fmt ans si z a))
 pure-nc si (blockV e refl refl) f a pu = tt
 pure-nc si (primV p) f a pu = tt
-pure-nc {A} {B} si ffiV f a pu =
-  res-nc f (Once.Res.mapRes (Once.IR.Semantics.Boundary.atTarget fmt B) (ans (SigOpInfo.name si) A B a))
 pure-nc si (emitsV e) f a ()
 pure-nc si (haltsV e) f a ()
+pure-nc si ffiV f a ()
 pure-nc si callsV f a ()
 
 private

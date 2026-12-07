@@ -25,7 +25,7 @@ import Data.Bool
 open import Data.Nat using (ℕ)
 open import Data.Integer using (ℤ)
 import Data.Integer
-open import Once.SigOp.Info using (SigOpSem; blockV; module SigOpInfo; EffectShape; Pure; effect)
+open import Once.SigOp.Info using (SigOpSem; blockV; primV; module SigOpInfo)
 open import Once.Arith.Machine.IR using (MArithIR; aadd; ainput)
 open import Once.Arith.Machine.Shape using (go-fst; go-snd; here-int)
 open import Once.Arith.Type using (NInt)
@@ -37,15 +37,15 @@ open import Once.LinCore.Core fmt
 -- 1. A finite block, decided (`Gd act t = Blk t`)
 ------------------------------------------------------------------------
 
-private
-  m2 : ∀ {X Y Z : Set} → (X → Y → Z) → Maybe X → Maybe Y → Maybe Z
-  m2 h (just x) (just y) = just (h x y)
-  m2 h (just x) nothing  = nothing
-  m2 h nothing  _        = nothing
+-- (public: `SevSound` inverts the symbolic run through them)
+m2 : ∀ {X Y Z : Set} → (X → Y → Z) → Maybe X → Maybe Y → Maybe Z
+m2 h (just x) (just y) = just (h x y)
+m2 h (just x) nothing  = nothing
+m2 h nothing  _        = nothing
 
-  m1 : ∀ {X Z : Set} → (X → Z) → Maybe X → Maybe Z
-  m1 h (just x) = just (h x)
-  m1 h nothing  = nothing
+m1 : ∀ {X Z : Set} → (X → Z) → Maybe X → Maybe Z
+m1 h (just x) = just (h x)
+m1 h nothing  = nothing
 
 blk? : ∀ {Γ E A B} (t : Tm Γ E A B) → Maybe (Blk t)
 blk? lid              = just k-id
@@ -244,15 +244,17 @@ envOf (A ⊗t B) = sv-pair (envOf A) (envOf B)
 {-# CATCHALL #-}
 envOf _        = sv-var 1000
 
--- D658: a SigOp the symbolic run follows is PURE (no event, no halt), so a result it drops drops nothing
--- the machine would observe
-pureShape : ∀ {B} → EffectShape B → Data.Bool.Bool
-pureShape Pure = Data.Bool.true
+-- D658, D676: a SigOp the symbolic run follows is the COMPILER'S OWN value function (an arith block, a
+-- primitive: `SigOp.Info.Internal`): no event, no halt, whatever the world. A result it drops drops nothing
+-- the machine would observe. (A `Pure`-shaped FFI contract is the world's: unlinked, it halts.)
+internalSem : ∀ {A B} → SigOpSem A B → Data.Bool.Bool
+internalSem (blockV _ _ _) = Data.Bool.true
+internalSem (primV _)      = Data.Bool.true
 {-# CATCHALL #-}
-pureShape _    = Data.Bool.false
+internalSem _              = Data.Bool.false
 
 pureSig : Sig → Data.Bool.Bool
-pureSig s = pureShape (effect (Sig.info s))
+pureSig s = internalSem (SigOpInfo.sem (Sig.info s))
 
 -- the symbolic run of a finite term (`nothing`: a generator it does not follow, or a tag it cannot see)
 sev : ∀ {Γ E A B} → Tm Γ E A B → SV → SV → Maybe SV
@@ -304,41 +306,40 @@ isAddSem _ = Data.Bool.false
 isAdd : Sig → Data.Bool.Bool
 isAdd s = isAddSem (SigOpInfo.sem (Sig.info s))
 
-private
+-- (public: `SevSound` inverts the recogniser through them)
+isIntList : LF → Data.Bool.Bool
+isIntList (Kone ⊕f (Kb int ⊗f Idf)) = Data.Bool.true
+{-# CATCHALL #-}
+isIntList _ = Data.Bool.false
 
-  isIntList : LF → Data.Bool.Bool
-  isIntList (Kone ⊕f (Kb int ⊗f Idf)) = Data.Bool.true
-  {-# CATCHALL #-}
-  isIntList _ = Data.Bool.false
+isInt : LTy → Data.Bool.Bool
+isInt (Bt int) = Data.Bool.true
+{-# CATCHALL #-}
+isInt _ = Data.Bool.false
 
-  isInt : LTy → Data.Bool.Bool
-  isInt (Bt int) = Data.Bool.true
-  {-# CATCHALL #-}
-  isInt _ = Data.Bool.false
+-- the nil layer's result: a constant
+constOf : Maybe SV → Maybe ℤ
+constOf (just (sv-int z)) = just z
+{-# CATCHALL #-}
+constOf _ = nothing
 
-  -- the nil layer's result: a constant
-  constOf : Maybe SV → Maybe ℤ
-  constOf (just (sv-int z)) = just z
-  {-# CATCHALL #-}
-  constOf _ = nothing
+-- the cons layer's result: an add of the head (`v0`) and the folded tail (`v1`); `true` when the
+-- head is the add's first operand
+addOf : Maybe SV → Maybe (Sig × Data.Bool.Bool)
+addOf (just (sv-op s (sv-pair (sv-var 0) (sv-var 1)))) = addIf s Data.Bool.true (isAdd s)
+  where addIf : Sig → Data.Bool.Bool → Data.Bool.Bool → Maybe (Sig × Data.Bool.Bool)
+        addIf s b Data.Bool.true  = just (s , b)
+        addIf s b Data.Bool.false = nothing
+addOf (just (sv-op s (sv-pair (sv-var 1) (sv-var 0)))) = addIf s Data.Bool.false (isAdd s)
+  where addIf : Sig → Data.Bool.Bool → Data.Bool.Bool → Maybe (Sig × Data.Bool.Bool)
+        addIf s b Data.Bool.true  = just (s , b)
+        addIf s b Data.Bool.false = nothing
+{-# CATCHALL #-}
+addOf _ = nothing
 
-  -- the cons layer's result: an add of the head (`v0`) and the folded tail (`v1`); `true` when the
-  -- head is the add's first operand
-  addOf : Maybe SV → Maybe (Sig × Data.Bool.Bool)
-  addOf (just (sv-op s (sv-pair (sv-var 0) (sv-var 1)))) = addIf s Data.Bool.true (isAdd s)
-    where addIf : Sig → Data.Bool.Bool → Data.Bool.Bool → Maybe (Sig × Data.Bool.Bool)
-          addIf s b Data.Bool.true  = just (s , b)
-          addIf s b Data.Bool.false = nothing
-  addOf (just (sv-op s (sv-pair (sv-var 1) (sv-var 0)))) = addIf s Data.Bool.false (isAdd s)
-    where addIf : Sig → Data.Bool.Bool → Data.Bool.Bool → Maybe (Sig × Data.Bool.Bool)
-          addIf s b Data.Bool.true  = just (s , b)
-          addIf s b Data.Bool.false = nothing
-  {-# CATCHALL #-}
-  addOf _ = nothing
-
-  whenB : ∀ {X : Set} → Data.Bool.Bool → Maybe X → Maybe X
-  whenB Data.Bool.true  m = m
-  whenB Data.Bool.false m = nothing
+whenB : ∀ {X : Set} → Data.Bool.Bool → Maybe X → Maybe X
+whenB Data.Bool.true  m = m
+whenB Data.Bool.false m = nothing
 
 -- ★ an `Int` list's fold into `Int` whose algebra is a constant `c` on nil and `+` on cons: `c`,
 -- the add, its operand order. Its law (T2): `foldr (+) c xs = foldl (+) 0 xs + c`, by `+`
