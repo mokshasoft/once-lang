@@ -28530,3 +28530,25 @@ O3 needs the other direction:
 - Next: the call. `callS` enters the frame (`enterM (fr f)`, the parameters bound), `retS` leaves it
   (`leaveM`, the frame-slot gate). Then O3's whole-call statement, from a caller at `vcall` to the
   caller's next code with the answer bound.
+
+**D665 (2026-12-07, unattended under keep-going): O3's statement proved: the call of the sum arm
+(`VSumCall.Call.callRun`).**
+- The caller is at `vcall f as [r]`, with `f` found as a function `F` whose entry and four blocks are
+  `sumFoldFun`'s code (`eF`, `bh`/`bc`/`be`/`bn`). The parameters bind the list's word `xw`, which
+  heads an `LSeg` of `Cells`. After `N` VCode steps the caller is at its next code with `r` bound to
+  `Answer hs`: the add folded over the heads, then the constant.
+- Its memory is `Freed` against the caller's: the cells' words are gone, every other heap word is
+  kept, and the allocator is the caller's with only the freed marks changed. Running and the log are
+  kept.
+- Frame: `call-step` (`callS`: `enterM`, the parameters bound), the body in the callee frame
+  (`fnRun`), `ret-step`, and `leaveM-ok` (the frame-slot gate passes: the body keeps `frame-slots`).
+  `leave-frame` undoes `enter-call`/`grow-frame` by computation.
+- The arm's parameters remain:
+  - the add's facts (`rx`: `RegEx` at each state, from `Inst`; `rint`) and the literal's (`litW`,
+    `lit-out`, `lit-kept`, `ilit`): per arch, at instantiation;
+  - the block facts, by computation of `sumFoldFun`;
+  - the parameter binding (`sets ∅ params ws wE`);
+  - the cells' facts (`Cells`, the heads `IntW`), from the image's ownership (O4).
+- Next: O2 (the image block's result, which also needs the sum's reassociation: the image folds
+  right, the loop left), O1 (the lag point form in `VStepSim`, once the generic call/ret relation is
+  there), O4.

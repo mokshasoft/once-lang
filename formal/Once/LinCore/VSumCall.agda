@@ -38,7 +38,10 @@ open import Once.LinCore.Core fmt using (Sig)
 open import Once.LinCore.Keys fmt bw using (Univ; cty)
 open import Once.LinCore.Values fmt bw using (Id)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
-open import Once.LinCore.VCode fmt using (VFun; VBlock; vblock; VCode; vlit; vop; ret; jmp; _⨾_; module Step; module Machine)
+open import Once.LinCore.VCode fmt using (VFun; module VFun; VBlock; vblock; VCode; vlit; vop; ret; jmp; vcall; vfreec; brt; _⨾_; module Step; module Machine)
+open import Once.CCC.Machine.Flat using (module FlatMachine)
+open import Once.Spec.Name using (CanonicalName)
+open import Once.CCC.Label using (e-fn)
 open import Once.LinCore.VSumLoop fmt ans bw using (module L; nm-ne)
 open import Once.LinCore.VSumBody fmt ans bw using (module B)
 import Once.LinCore.VNames
@@ -49,8 +52,8 @@ open import Data.List.Membership.Propositional using (_∈_)
 module C {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS)
          (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (P : List (VFun ℕ)) where
   open Rel {FS} U wordOf using (W; cellPtr)
-  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; Mem; module Mem; run; set; sets; gets; outOf; opRun)
-  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; stepS; stepsS; blockAt)
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; Mem; mem; module Mem; run; set; sets; gets; outOf; opRun; faultM)
+  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; stepS; stepsS; blockAt; findFn; Susp; susp; ∅; enterM; leaveM)
   open Once.LinCore.VNames.N fmt ans bw {FS} ldConst using (set-miss; set-hit)
   open Once.LinCore.VLoad.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (step-run)
   open Once.LinCore.EmitRSig fmt {FS} using (module RegAns)
@@ -58,17 +61,8 @@ module C {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
   open L {FS} U ncty wordOf ldConst fr P
   open B {FS} U ncty wordOf ldConst fr P
 
-  module Fn (s : Sig) (hFirst : Bool) (wE : ℕ) (IntW : W → Set) (fsF : ℕ)
-            (rx : ∀ h a m → IntW h → IntW a → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fsF
-                → RegEx s (argsOf hFirst h a) m)
-            (rint : ∀ h a → IntW h → IntW a → IntW (rAns s (argsOf hFirst h a)))
-            -- a literal's word, and that its load keeps the machine
-            (litW : ∀ {b} → Lit b → W)
-            (lit-out  : ∀ {b} (v : Lit b) m → LocState.halted (Mem.loc m) ≡ false → outOf (run (ldConst v) m) ≡ litW v)
-            (lit-kept : ∀ {b} (v : Lit b) m → LocState.halted (Mem.loc m) ≡ false → Kept m (run (ldConst v) m))
-            (ilit : ∀ (c : ℤ) → IntW (litW {int} c))
-            (frm : ℕ) (bl : List (VBlock ℕ)) (st : List (Machine.Susp {FS} {ℕ} Data.Nat._≟_ ldConst fr)) (wC : ℕ) (c : ℤ) where
-
+  -- the nil block's code and answer (`VLower.nilEnd`), over the arm's code parameters alone
+  module NC (s : Sig) (hFirst : Bool) (wE : ℕ) (litW : ∀ {b} → Lit b → W) where
     x z a₂ k₂ r₂ : ℕ
     x = wE ; z = wE + 1 ; a₂ = wE + 13 ; k₂ = wE + 14 ; r₂ = wE + 15
 
@@ -77,14 +71,6 @@ module C {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
     nilEnd′ (+_ zero) = ret (a₂ ∷ [])
     {-# CATCHALL #-}
     nilEnd′ c′        = vlit {b = int} k₂ c′ ⨾ vop s (argsOf hFirst k₂ a₂) (r₂ ∷ []) ⨾ ret (r₂ ∷ [])
-
-    open Body s hFirst wE IntW fsF rx rint frm bl st wC (nilEnd′ c) using (headBody; endBody; module Go)
-    open Arm s hFirst wE IntW fsF rx rint using (ne; consL; endL; consBody; accOf; a₁; cl₁; f₁; a₃; f₃; l₃)
-
-    -- ★ a literal's step
-    lit-step : ∀ cd d {b} (v : Lit b) (e : Env) m → LocState.halted (Mem.loc m) ≡ false
-             → stepS P (vstate frm bl (vlit d v ⨾ cd) e m st) ≡ vstate frm bl cd (set e d (litW v)) (run (ldConst v) m) st
-    lit-step cd d v e m h = trans (step-run refl h) (cong (λ w → vstate frm bl cd (set e d w) (run (ldConst v) m) st) (lit-out v m h))
 
     -- the nil block's answer, its name, its steps
     nilRes : ℤ → ℕ
@@ -101,6 +87,28 @@ module C {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
     nilN (+_ zero) = 0
     {-# CATCHALL #-}
     nilN _         = 2
+
+
+  module Fn (s : Sig) (hFirst : Bool) (wE : ℕ) (IntW : W → Set) (fsF : ℕ)
+            (rx : ∀ h a m → IntW h → IntW a → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fsF
+                → RegEx s (argsOf hFirst h a) m)
+            (rint : ∀ h a → IntW h → IntW a → IntW (rAns s (argsOf hFirst h a)))
+            -- a literal's word, and that its load keeps the machine
+            (litW : ∀ {b} → Lit b → W)
+            (lit-out  : ∀ {b} (v : Lit b) m → LocState.halted (Mem.loc m) ≡ false → outOf (run (ldConst v) m) ≡ litW v)
+            (lit-kept : ∀ {b} (v : Lit b) m → LocState.halted (Mem.loc m) ≡ false → Kept m (run (ldConst v) m))
+            (ilit : ∀ (c : ℤ) → IntW (litW {int} c))
+            (frm : ℕ) (bl : List (VBlock ℕ)) (st : List (Machine.Susp {FS} {ℕ} Data.Nat._≟_ ldConst fr)) (wC : ℕ) (c : ℤ) where
+
+    open NC s hFirst wE litW
+
+    open Body s hFirst wE IntW fsF rx rint frm bl st wC (nilEnd′ c) using (headBody; endBody; module Go)
+    open Arm s hFirst wE IntW fsF rx rint using (ne; consL; endL; consBody; accOf; a₁; cl₁; f₁; a₃; f₃; l₃)
+
+    -- ★ a literal's step
+    lit-step : ∀ cd d {b} (v : Lit b) (e : Env) m → LocState.halted (Mem.loc m) ≡ false
+             → stepS P (vstate frm bl (vlit d v ⨾ cd) e m st) ≡ vstate frm bl cd (set e d (litW v)) (run (ldConst v) m) st
+    lit-step cd d v e m h = trans (step-run refl h) (cong (λ w → vstate frm bl cd (set e d w) (run (ldConst v) m) st) (lit-out v m h))
 
     NilOut : ℤ → Env → Mem → W → Set
     NilOut c′ e m a = Σ Env λ e′ → Σ Mem λ m′ → stepsS P (nilN c′) (vstate frm bl (nilEnd′ c′) e m st) ≡ vstate frm bl (ret (nilRes c′ ∷ [])) e′ m′ st
@@ -210,3 +218,104 @@ module C {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
           NR : NilOut c e₂ m₂ (accOf z0 hs)
           NR = nilRun c e₂ m₂ (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ TN))))) (acc-int hs (ilit (+_ zero)) ihs) (Freed.f-hlt FN)
                  (trans (cong AllocState.frame-slots (Freed.f-al FN)) (trans (cong AllocState.frame-slots (Kept.k-al K₁)) al))
+
+  ----------------------------------------------------------------------
+  -- ★★ THE CALL (D664): the caller at `vcall`, the function's frame
+  -- entered (`enterM`), its body (`fnRun`), its `ret` past the frame's gate
+  -- (`leaveM`): the caller's next code, the answer bound, the cells freed
+  ----------------------------------------------------------------------
+
+  -- a running machine's `ret` to a suspended caller
+  ret-step : ∀ frm bl res (e : Env) m b bl₀ e₀ c rs st {w} → e res ≡ just w → LocState.halted (Mem.loc m) ≡ false
+           → stepS P (vstate frm bl (ret (res ∷ [])) e m (susp b bl₀ e₀ c rs ∷ st))
+             ≡ vstate b bl₀ c (sets e₀ rs (w ∷ [])) (leaveM frm m) st
+  ret-step frm bl res e m b bl₀ e₀ c rs st ew h =
+    trans (step-run refl h)
+      (cong (Machine.retS {FS} {ℕ} Data.Nat._≟_ ldConst fr (vstate frm bl (ret (res ∷ [])) e m (susp b bl₀ e₀ c rs ∷ st)) (susp b bl₀ e₀ c rs ∷ st))
+            (trans (cong (maybe′ (λ w′ → maybe′ (λ ws → just (w′ ∷ ws)) nothing (gets e [])) nothing) ew) refl))
+
+  -- a running machine's call of a function it finds
+  call-step : ∀ frm bl c st f as rs (e : Env) m {F ws} → findFn P (e-fn f) ≡ just F → gets e as ≡ just ws
+            → LocState.halted (Mem.loc m) ≡ false
+            → stepS P (vstate frm bl (vcall f as rs ⨾ c) e m st)
+              ≡ vstate (fr F) (VFun.blocks F) (VFun.entry F) (sets ∅ (VFun.params F) ws) (enterM (fr F) m) (susp frm bl e c rs ∷ st)
+  call-step frm bl c st f as rs e m {F} {ws} ef eg h =
+    trans (step-run refl h)
+      (trans (cong (maybe′ (λ ws′ → Machine.callS {FS} {ℕ} Data.Nat._≟_ ldConst fr σ (findFn P (e-fn f)) ws′ c rs) _) eg)
+             (cong (λ q → Machine.callS {FS} {ℕ} Data.Nat._≟_ ldConst fr σ q ws c rs) ef))
+    where σ = vstate frm bl (vcall f as rs ⨾ c) e m st
+
+  private
+    ≡ᵇ-refl : ∀ r → (r Data.Nat.≡ᵇ r) ≡ true
+    ≡ᵇ-refl zero    = refl
+    ≡ᵇ-refl (suc r) = ≡ᵇ-refl r
+
+  -- the return's gate passes when the frame in force is the function's
+  leaveM-ok : ∀ b m → AllocState.frame-slots (Mem.alloc m) ≡ b → leaveM b m ≡ mem (Mem.loc m) (FlatMachine.leave-frame {FS} (Mem.alloc m))
+  leaveM-ok b m fs = cong (λ t → if t then mem (Mem.loc m) (FlatMachine.leave-frame {FS} (Mem.alloc m)) else faultM m)
+                          (trans (cong (b Data.Nat.≡ᵇ_) fs) (≡ᵇ-refl b))
+    where open Data.Bool using (if_then_else_)
+
+  -- the cells, seen from the callee's frame (the frame changes none of their facts)
+  cells-enter : ∀ {k n al is} → Cells k al is → Cells k (FlatMachine.grow-frame {FS} n (FlatMachine.enter-call {FS} al)) is
+  cells-enter C = record { c-live = Cells.c-live C ; c-pos = Cells.c-pos C ; c-uniq = Cells.c-uniq C ; c-below = Cells.c-below C }
+
+  module Call (s : Sig) (hFirst : Bool) (wE : ℕ) (IntW : W → Set) (F : VFun ℕ)
+              (rx : ∀ h a m → IntW h → IntW a → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fr F
+                  → RegEx s (argsOf hFirst h a) m)
+              (rint : ∀ h a → IntW h → IntW a → IntW (rAns s (argsOf hFirst h a)))
+              (litW : ∀ {b} → Lit b → W)
+              (lit-out  : ∀ {b} (v : Lit b) m → LocState.halted (Mem.loc m) ≡ false → outOf (run (ldConst v) m) ≡ litW v)
+              (lit-kept : ∀ {b} (v : Lit b) m → LocState.halted (Mem.loc m) ≡ false → Kept m (run (ldConst v) m))
+              (ilit : ∀ (c : ℤ) → IntW (litW {int} c))
+              (wC : ℕ) (c : ℤ) (f : CanonicalName)
+              -- ★ the function is the arm's (`VLower.sumFoldFun`'s code, by computation at instantiation)
+              (fF : findFn P (e-fn f) ≡ just F)
+              (eF : VFun.entry F ≡ vlit {b = int} (wE + 1) (+_ zero) ⨾ jmp 0 (wE + 1 ∷ wE ∷ []))
+              (bh : blockAt (VFun.blocks F) 0 ≡ just (vblock (wE + 2 ∷ wE + 3 ∷ []) (brt (wE + 3) 3 (wE + 2 ∷ []) 1 (wE + 2 ∷ wE + 3 ∷ wE + 3 ∷ []))))
+              (bc : blockAt (VFun.blocks F) 1 ≡ just (vblock (wE + 4 ∷ wE + 5 ∷ wE + 6 ∷ []) (Arm.consBody s hFirst wE IntW (fr F) rx rint)))
+              (be : blockAt (VFun.blocks F) 2 ≡ just (vblock (wE + 10 ∷ wE + 11 ∷ wE + 12 ∷ []) (vfreec (wE + 11) (wE + 12) wC ⨾ jmp 3 (wE + 10 ∷ []))))
+              (bn : blockAt (VFun.blocks F) 3 ≡ just (vblock (wE + 13 ∷ []) (NC.nilEnd′ s hFirst wE litW c))) where
+    open NC s hFirst wE litW using (nilAns)
+    open Arm s hFirst wE IntW (fr F) rx rint using (accOf; steps-+)
+
+    Answer : List W → W
+    Answer hs = nilAns c (accOf (litW {int} (+_ zero)) hs)
+
+    -- ★★ O3: THE CALL OF THE ARM — from the caller at `vcall`, its list's word heading a segment of
+    -- cells, to the caller's next code: the answer bound, the cells freed, every other word kept
+    callRun : ∀ frm₀ bl₀ cK st₀ (e₀ : Env) m₀ as r ws hs is {xw}
+            → gets e₀ as ≡ just ws → sets ∅ (VFun.params F) ws wE ≡ just xw
+            → All IntW hs → LSeg (LocState.heapMem (Mem.loc m₀)) xw hs is → Cells wC (Mem.alloc m₀) is
+            → LocState.halted (Mem.loc m₀) ≡ false
+            → Σ ℕ λ N → Σ Mem λ m′ → stepsS P N (vstate frm₀ bl₀ (vcall f as (r ∷ []) ⨾ cK) e₀ m₀ st₀)
+                ≡ vstate frm₀ bl₀ cK (set e₀ r (Answer hs)) m′ st₀
+                × Freed m₀ m′ is
+    callRun frm₀ bl₀ cK st₀ e₀ m₀ as r ws hs is {xw} eg ex ihs sg C hm =
+      suc (N₁ + 1) , mF
+      , step+ (N₁ + 1) (vstate frm₀ bl₀ (vcall f as (r ∷ []) ⨾ cK) e₀ m₀ st₀) σ₁
+          (call-step frm₀ bl₀ cK st₀ f as (r ∷ []) e₀ m₀ fF eg hm)
+          (trans (steps-+ N₁ 1 σ₁)
+            (trans (cong (stepsS P 1) (trans (cong (λ cd → stepsS P N₁ (vstate (fr F) (VFun.blocks F) cd eP mE stF)) eF) (proj₁ (proj₂ (proj₂ (proj₂ FR))))))
+              (trans (ret-step (fr F) (VFun.blocks F) _ e′ m′ frm₀ bl₀ e₀ cK (r ∷ []) st₀ (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ FR))))) (Freed.f-hlt FD))
+                     (cong (vstate frm₀ bl₀ cK (set e₀ r (Answer hs)) ◇ st₀) (leaveM-ok (fr F) m′ fsm)))))
+      , record { f-miss = Freed.f-miss FD ; f-hit = Freed.f-hit FD ; f-M = Freed.f-M FD
+               ; f-al = cong (FlatMachine.leave-frame {FS}) (Freed.f-al FD) ; f-hlt = Freed.f-hlt FD ; f-log = Freed.f-log FD }
+      where
+        _◇_ : ∀ {A B C : Set} → (A → B → C) → B → A → C
+        (g ◇ b) a = g a b
+        stF = susp frm₀ bl₀ e₀ cK (r ∷ []) ∷ st₀
+        eP = sets ∅ (VFun.params F) ws
+        mE = enterM (fr F) m₀
+        σ₁ = vstate (fr F) (VFun.blocks F) (VFun.entry F) eP mE stF
+        open Fn s hFirst wE IntW (fr F) rx rint litW lit-out lit-kept ilit (fr F) (VFun.blocks F) stF wC c using (module Whole)
+        open Whole bh bc be bn using (fnRun)
+        FR = fnRun hs is eP mE {xw} ex ihs sg (cells-enter C) hm refl
+        N₁ = proj₁ FR
+        e′ = proj₁ (proj₂ FR)
+        m′ = proj₁ (proj₂ (proj₂ FR))
+        FD : Freed mE m′ is
+        FD = proj₂ (proj₂ (proj₂ (proj₂ (proj₂ FR))))
+        fsm : AllocState.frame-slots (Mem.alloc m′) ≡ fr F
+        fsm = cong AllocState.frame-slots (Freed.f-al FD)
+        mF = mem (Mem.loc m′) (FlatMachine.leave-frame {FS} (Mem.alloc m′))
