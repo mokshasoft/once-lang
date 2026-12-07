@@ -403,6 +403,32 @@ module RSigStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
     trans (cong (Data.Maybe.maybe′ (λ ws′ → sets e (r ∷ []) (proj₁ (opRun s ws′ 1 m)) , proj₂ (opRun s ws′ 1 m)) (e , faultM m)) g)
           (cong (λ l → sets e (r ∷ []) l , proj₂ (opRun s ws 1 m)) (RegEx.r-word X))
 
+  -- ★ (D652) the loads (any operand map), the `r-sigop`, the result's store: from a running state whose
+  -- operands read their words, the residue's answer in the result's location
+  rsig-run : ∀ mf s as r c ars (e : Env) m fs {ws} {Lin out : List ℕ}
+           → opRegs mf spillRegs as ≡ just (c , ars) → RdM mf fs as ws → RegEx s ws m
+           → MemRel B m fs → LocState.halted (floc fs) ≡ false → (∀ n → FitsC (col n) fs)
+           → NamesAt e fs Lin
+           → (∀ n → memN n out ≡ true → n ≢ r → memN n Lin ≡ true) → (∀ n → memN n out ≡ true → n ≢ r → col n ≢ col r)
+           → MemRel B (proj₂ (opRun s ws 1 m)) (runS (c ++ tailR s ars r) fs)
+             × NamesAt (set e r (rAns s ws)) (runS (c ++ tailR s ars r) fs) out × LocState.halted (floc (runS (c ++ tailR s ars r) fs)) ≡ false
+  rsig-run mf s as r c ars e m fs {ws} {Lin} {out} oe rd X R h Fi nm live sep =
+    subst (λ f → MemRel B m′ f × NamesAt (set e r v) f out × LocState.halted (floc f) ≡ false) (sym fs-eq)
+      (rel-res X (Post.rel PO) , def-step {e} {fs} {fsE} {r} {v} {Lin} {out} nm (Post.at-d PO) (Post.others PO) live sep , Post.runs PO)
+    where
+      v  = rAns s ws
+      m′ = proj₂ (opRun s ws 1 m)
+      T  = tailR s ars r
+      Ld : Loaded f2 fs c ars ws
+      Ld = subst (LdOK f2 fs ws) oe (ld-go f2 mf as ws fs h Fi rd)
+      fsL = fsW fs (Loaded.i₁ Ld) (Loaded.o₁ Ld) (Loaded.pc Ld)
+      RL : MemRel B m fsL
+      RL = rel-flat R _ (Loaded.pc Ld)
+      PO = rsig-post (Sig.info s) ars ws r m fsL RL h (Fi r) (Loaded.gated Ld) (Loaded.fit Ld) (Loaded.words Ld) (RegEx.r-dec X) (RegEx.r-rsig X)
+      fsE = runS T fsL
+      fs-eq : runS (c ++ T) fs ≡ fsE
+      fs-eq = trans (runS-++ c T fs) (cong (runS T) (Loaded.run-eq Ld))
+
   vopR-step : ∀ s as r c ars (e : Env) m fs {ws} {Lin out : List ℕ}
             → E.regSig s ≡ true → opRegs noMem spillRegs as ≡ just (c , ars) → gets e as ≡ just ws → RegEx s ws m
             → MemRel B m fs → LocState.halted (floc fs) ≡ false → (∀ n → FitsC (col n) fs)
@@ -412,22 +438,11 @@ module RSigStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
               MemRel B (proj₂ st) fs′ × NamesAt (proj₁ st) fs′ out × LocState.halted (floc fs′) ≡ false
   vopR-step s as r c ars e m fs {ws} {Lin} {out} rg oe g X R h Fi uz nm live sep =
     subst (λ z → MemRel B (proj₂ z) fs′ × NamesAt (proj₁ z) fs′ out × LocState.halted (floc fs′) ≡ false) (sym (st-reg s as r e m g X))
-      (subst (λ f → MemRel B m′ f × NamesAt (set e r v) f out × LocState.halted (floc f) ≡ false) (sym fs-eq)
-         (rel-res X (Post.rel PO) , def-step {e} {fs} {fsE} {r} {v} {Lin} {out} nm (Post.at-d PO) (Post.others PO) live sep , Post.runs PO))
+      (subst (λ f → MemRel B (proj₂ (opRun s ws 1 m)) f × NamesAt (set e r (rAns s ws)) f out × LocState.halted (floc f) ≡ false)
+             (sym (cong (λ t → runS t fs) (ins-reg s as r c ars rg oe)))
+             (rsig-run noMem s as r c ars e m fs {ws} {Lin} {out} oe (rd-noMem fs as ws (gets-rd e as {ws} {fs} {Lin} g uz nm)) X R h Fi nm live sep))
     where
       fs′ = runS (insC (vop s as (r ∷ []))) fs
-      v  = rAns s ws
-      m′ = proj₂ (opRun s ws 1 m)
-      T  = tailR s ars r
-      Ld : Loaded f2 fs c ars ws
-      Ld = subst (LdOK f2 fs ws) oe (ld-go f2 noMem as ws fs h Fi (rd-noMem fs as ws (gets-rd e as {ws} {fs} {Lin} g uz nm)))
-      fsL = fsW fs (Loaded.i₁ Ld) (Loaded.o₁ Ld) (Loaded.pc Ld)
-      RL : MemRel B m fsL
-      RL = rel-flat R _ (Loaded.pc Ld)
-      PO = rsig-post (Sig.info s) ars ws r m fsL RL h (Fi r) (Loaded.gated Ld) (Loaded.fit Ld) (Loaded.words Ld) (RegEx.r-dec X) (RegEx.r-rsig X)
-      fsE = runS T fsL
-      fs-eq : fs′ ≡ fsE
-      fs-eq = trans (cong (λ t → runS t fs) (ins-reg s as r c ars rg oe)) (trans (runS-++ c T fs) (cong (runS T) (Loaded.run-eq Ld)))
 
   ----------------------------------------------------------------------
   -- the code's instructions: loads, the `r-sigop`, a store
@@ -442,17 +457,25 @@ module RSigStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
     cons-all ro′ t nothing        qt qm = tt
     cons-all ro′ t (just (c , _)) qt qm = Data.List.Relation.Unary.All.Properties.++⁺ qt qm
 
-  ld-all : ∀ {Q : AbstractInstr → Set} → (∀ src r → Q (instr-load src r)) → ∀ fr as → AllM Q (opRegs noMem fr as)
-  ld-all {Q} ql fr []       = []
-  ld-all {Q} ql fr (a ∷ as) = go (inReg a)
+  ld-allM : ∀ {Q : AbstractInstr → Set} → (∀ src r → Q (instr-load src r)) → ∀ mf fr as → AllM Q (opRegs mf fr as)
+  ld-allM {Q} ql mf fr []       = []
+  ld-allM {Q} ql mf fr (a ∷ as) = at (mf a)
     where
-      src = s-word (p-slot (sl a))
-      sl-all : ∀ fr′ → AllM Q (opLd noMem src fr′ as)
-      sl-all []        = tt
-      sl-all (f ∷ fr′) = cons-all (ro-reg f) (instr-load src f ∷ []) (opRegs noMem fr′ as) (ql src f ∷ []) (ld-all ql fr′ as)
-      go : ∀ b → AllM Q (if b then consR (ro-reg (gp a)) [] (opRegs noMem fr as) else opLd noMem src fr as)
-      go true  = cons-all (ro-reg (gp a)) [] (opRegs noMem fr as) [] (ld-all ql fr as)
-      go false = sl-all fr
+      ldA : ∀ src fr′ → AllM Q (opLd mf src fr′ as)
+      ldA src []        = tt
+      ldA src (f ∷ fr′) = cons-all (ro-reg f) (instr-load src f ∷ []) (opRegs mf fr′ as) (ql src f ∷ []) (ld-allM ql mf fr′ as)
+      go : ∀ b → AllM Q (if b then consR (ro-reg (gp a)) [] (opRegs mf fr as) else opLd mf (s-word (p-slot (sl a))) fr as)
+      go true  = cons-all (ro-reg (gp a)) [] (opRegs mf fr as) [] (ld-allM ql mf fr as)
+      go false = ldA _ fr
+      mo : ∀ b r kk → AllM Q (opMem mf b r kk fr as)
+      mo true  r kk = cons-all (ro-at r kk) [] (opRegs mf fr as) [] (ld-allM ql mf fr as)
+      mo false r kk = ldA _ fr
+      at : ∀ M → AllM Q (opAt mf M a fr as)
+      at nothing         = go (inReg a)
+      at (just (r , kk)) = mo (RegOps.mem-opnd ro) r kk
+
+  ld-all : ∀ {Q : AbstractInstr → Set} → (∀ src r → Q (instr-load src r)) → ∀ fr as → AllM Q (opRegs noMem fr as)
+  ld-all ql fr as = ld-allM ql noMem fr as
 
   tail-all : ∀ {Q : AbstractInstr → Set} s ars r → (∀ d → Q (instr-reg-op (r-sigop (Sig.info s) ars d))) → Q (store-at-slot (sl r))
            → All Q (tailR s ars r)
@@ -464,12 +487,17 @@ module RSigStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
       go false = qo Output ∷ qs ∷ []
 
   -- the whole code
+  -- (D652) over any operand map: the loads, then the tail
+  vopR-allM : ∀ {Q : AbstractInstr → Set} → (∀ src r → Q (instr-load src r)) → (∀ {A B} (si : SigOpInfo A B) ars d → Q (instr-reg-op (r-sigop si ars d)))
+            → ∀ mf s as r c ars → Q (store-at-slot (sl r)) → opRegs mf spillRegs as ≡ just (c , ars) → All Q (c ++ tailR s ars r)
+  vopR-allM {Q} ql qo mf s as r c ars qs oe =
+    Data.List.Relation.Unary.All.Properties.++⁺ (subst (AllM Q) oe (ld-allM ql mf spillRegs as)) (tail-all s ars r (qo (Sig.info s) ars) qs)
+
+
   vopR-all : ∀ {Q : AbstractInstr → Set} → (∀ src r → Q (instr-load src r)) → (∀ {A B} (si : SigOpInfo A B) ars d → Q (instr-reg-op (r-sigop si ars d)))
            → ∀ s as r c ars → Q (store-at-slot (sl r)) → E.regSig s ≡ true → opRegs noMem spillRegs as ≡ just (c , ars) → All Q (insC (vop s as (r ∷ [])))
   vopR-all {Q} ql qo s as r c ars qs rg oe =
-    subst (All Q) (sym (ins-reg s as r c ars rg oe))
-      (Data.List.Relation.Unary.All.Properties.++⁺ (subst (AllM Q) oe (ld-all ql spillRegs as))
-                                                  (tail-all s ars r (qo (Sig.info s) ars) qs))
+    subst (All Q) (sym (ins-reg s as r c ars rg oe)) (vopR-allM ql qo noMem s as r c ars qs oe)
 
 ------------------------------------------------------------------------
 -- ★★★ (D650) THE REGISTER SIGOP IN THE JOINT
