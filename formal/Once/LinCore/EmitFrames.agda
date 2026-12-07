@@ -48,7 +48,7 @@ open MemOps {FS} using (writeLoc; readLoc)
 open ExecFinal {FS} using (exec-load-with-value; exec-load-at-resolved; exec-load-via-resolved; exec-addr-at-resolved;
                           exec-addr-in-block; exec-store-at-resolved; exec-store-in-block; exec-store-via-resolved;
                           frame-gate; stack-gate; rec-at; in-block?; in-window; live-frames; live-size; heap-gate)
-open AbstractExec {FS} using (exec-abstract; load-src; store-place; reg-guard; sigop-store-at; writeTyped; writeZeros; zero-word; tsize; sigop-answer; store-ok?; load-ok?)
+open AbstractExec {FS} using (exec-abstract; load-src; store-place; reg-guard; sigop-store-at; writeTyped; writeZeros; zero-word; tsize; sigop-answer; store-ok?; load-ok?; chainFree; chainStep; baseOk; sameBlock; heapRefOf; linkOf; freeBlock; chain-alloc)
 open FlatMachine {FS} using (FlatState; module FlatState; flat-step-straight; straight-at; gate-ok)
 open FlatState using (floc; falloc; fpc)
 open LocState using (stackMem; regs)
@@ -151,6 +151,7 @@ Ok (instr-alloc-heap _)           s f = ⊤
 Ok (instr-reg-op _)               s f = ⊤
 Ok (instr-ctrl _)                 s f = ⊤
 Ok (instr-free-heap _)            s f = ⊤
+Ok (instr-free-chain _)           s f = ⊤
 Ok (instr-room _)                 s f = ⊤
 
 private
@@ -226,6 +227,16 @@ private
   place-other r (p-at r′ k) s al o = store-at-other (current-frame al) (live-size al) k (frame-gate al k (sv-as-loc (readReg (regs s) r′))) (readReg (regs s) r) s (gate-inf (current-frame al) al k (sv-as-loc (readReg (regs s) r′)) o)
   place-other r (p-rec k)   s al o = via-store (current-frame al) (rec-at (AllocState.next-heap-ref al) k) (readReg (regs s) r) s (rec-inf (current-frame al) (AllocState.next-heap-ref al) k)
 
+  -- the chain free writes the heap alone
+  chain-stack : ∀ n f v l s al → Same s (proj₁ (chainFree n f v l s al))
+  step-stack  : ∀ n f v l g b mn s al → Same s (proj₁ (chainStep n f v l g b mn s al))
+  chain-stack n zero    v l s al = refl
+  chain-stack n (suc f) v l s al = step-stack n f v l (baseOk n v al) (sameBlock (heapRefOf v) (heapRefOf l)) (linkOf v s) s al
+  step-stack n f v l false b     mn        s al = refl
+  step-stack n f v l true  true  mn        s al = refl
+  step-stack n f v l true  false (just nx) s al = chain-stack n f nx l (proj₁ (freeBlock v s al)) (proj₂ (freeBlock v s al))
+  step-stack n f v l true  false nothing   s al = refl
+
 -- ★ an instruction keeps the other frames, its pointer into the current frame or off the stack
 exec-other : ∀ i s al → Ok i s (current-frame al) → Other (current-frame al) s (proj₁ (exec-abstract i s al))
 exec-other (instr-load src r)       s al o = guard-other _ (load-ok? src r s) s (load-src src r s al) (load-other _ src r s al)
@@ -237,6 +248,7 @@ exec-other (instr-alloc-heap n)     s al o = other-refl _ s
 exec-other (instr-reg-op op)        s al o = other-refl _ s
 exec-other (instr-ctrl c)           s al o = other-refl _ s
 exec-other (instr-free-heap n)      s al o = other-refl _ s
+exec-other (instr-free-chain n)     s al o = by-eq _ s (proj₁ (exec-abstract (instr-free-chain n) s al)) (chain-stack n (AllocState.next-heap-ref al) (readReg (regs s) Output) (readReg (regs s) Input1) s al)
 exec-other (instr-room k)           s al o = other-refl _ s
 
 -- …a flat straight step, on its fault as well
@@ -384,6 +396,7 @@ OkB (instr-alloc-heap _)           s f b = ⊤
 OkB (instr-reg-op _)               s f b = ⊤
 OkB (instr-ctrl _)                 s f b = ⊤
 OkB (instr-free-heap _)            s f b = ⊤
+OkB (instr-free-chain _)           s f b = ⊤
 OkB (instr-room _)                 s f b = ⊤
 
 private
@@ -431,6 +444,7 @@ exec-slot b (instr-alloc-heap n)     s al o = refl
 exec-slot b (instr-reg-op op)        s al o = refl
 exec-slot b (instr-ctrl c)           s al o = refl
 exec-slot b (instr-free-heap n)      s al o = refl
+exec-slot b (instr-free-chain n)     s al o = cong (λ m → m (current-frame al) b) (chain-stack n (AllocState.next-heap-ref al) (readReg (regs s) Output) (readReg (regs s) Input1) s al)
 exec-slot b (instr-room k)           s al o = refl
 
 step-slot : ∀ b i fs → OkB i (floc fs) (current-frame (falloc fs)) b
@@ -477,6 +491,7 @@ exec-saved (instr-alloc-heap n)   s al = refl
 exec-saved (instr-reg-op op)      s al = refl
 exec-saved (instr-ctrl c)         s al = refl
 exec-saved (instr-free-heap n)    s al = refl
+exec-saved (instr-free-chain n)   s al = cong AllocState.saved-frames (proj₂ (chain-alloc n (AllocState.next-heap-ref al) (readReg (regs s) Output) (readReg (regs s) Input1) s al))
 exec-saved (instr-room k)         s al = refl
 
 step-saved : ∀ i fs → AllocState.saved-frames (falloc (flat-step-straight i fs)) ≡ AllocState.saved-frames (falloc fs)
