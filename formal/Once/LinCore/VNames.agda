@@ -141,6 +141,13 @@ module N {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) w
   sets-miss e (d ∷ ds) (w ∷ ws) m (ne ∷ nes) = trans (sets-miss (set e d w) ds ws m nes) (set-miss e d w m ne)
 
   -- (D698) the last name set holds the last word
+  -- binding a concatenation: the first part, then the second
+  sets-++ : ∀ e (xs ys : List ℕ) a b → length xs ≡ length a → sets e (xs ++ ys) (a ++ b) ≡ sets (sets e xs a) ys b
+  sets-++ e []       ys []      b _  = refl
+  sets-++ e (x ∷ xs) ys (w ∷ a) b eq = sets-++ (set e x w) xs ys a b (Data.Nat.Properties.suc-injective eq)
+  sets-++ e []       ys (w ∷ a) b ()
+  sets-++ e (x ∷ xs) ys []      b ()
+
   sets-last : ∀ e ds ws d w → length ds ≡ length ws → sets e (ds ++ d ∷ []) (ws ++ w ∷ []) d ≡ just w
   sets-last e []       []       d w _  = set-hit e d w
   sets-last e (x ∷ ds) (y ∷ ws) d w eq = sets-last (set e x y) ds ws d w (Data.Nat.Properties.suc-injective eq)

@@ -29270,3 +29270,16 @@ own SigOps.**
 - **What `kr-call` now carries.** The result's names are `freshV (wsz B) c` for some `c`, the caller's environment and other operand names are below `c`, and the resumed point's names are below its own counter. With that, binding the result touches no other caller name (`envN-sets`/`stkN-sets`), and the result reads back (`gets-sets-fresh`).
 - **Effect on `o-call`.** `kr-call` was not constructed anywhere yet, so the new fields cost nothing now. `o-call` must supply them from `callK`'s `freshN` and the call point's `BelowN`.
 - **Module time.** VStepDisp now checks at 59 s, at the cap. Split it before adding to it.
+
+**D724 (2026-12-08, unattended, for review): a block's call proved (`VStepCallB.land-callB`). `o-call` leaves `Owed`, replaced by `o-fn`, a fact about the function table.**
+- **The machine.** One `vcall` step:
+  - the callee is found under its index's name;
+  - its parameters are bound fresh from 0: the top view's words, then the argument's (`sets-++`, `gets-sets-fresh`/`-below`);
+  - its frame is entered (`enterM`), which touches neither heap nor blocks, so `Frm H H al al′ []` holds and every caller value stays related;
+  - the caller is suspended at its next point (`nextAt`) with the result's fresh names. This builds `kr-call` with D723's separation facts, all from the call point's own `BelowN`.
+- **The callee's state.**
+  - It is at its block root's start (`blkRoot`'s `entry`/`blks`).
+  - `HFree` of the block is `hf-block`. Its "no trampoline" premise is now part of `HFree`: `HFreeI (call κ) = NotTr κ`. The compiler's direct calls are `key1`/`keyω` keys, so `nt-key1`/`nt-keyω` give it.
+  - `FrameOK` holds: the new frame's slots are the callee's, and the head of the saved frames is the caller's frame (`fok`).
+- **What is owed now.** `o-fn`: for every key that is no recognised sum fold, `findFn Pv (e-fn (nameOf (idx p))) ≡ just (rootFun (r-blk p))`. This is the same kind of fact as the existing `fP` for sum folds, and the apex supplies it from how `Pv` is built (`blockFun` = `lowBlock` off the sum keys).
+- **Tidying.** `below-up`/`belowA-up` were defined three times and `sets-++` lived in VStepLoop. They now live once, in VNames. The `off[]` helpers moved to VFrameKR.

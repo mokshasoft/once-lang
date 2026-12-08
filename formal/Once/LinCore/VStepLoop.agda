@@ -74,7 +74,7 @@ module SL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; gets; sets; set; Mem; module Mem)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; stepsS; blockAt; jumpS; faultS)
   open Once.LinCore.VNames.N fmt ans bw {FS} ldConst
-    using (Below; gets-++⁺; gets-++⁻; gets-len; gets-sets-below; gets-sets-fresh; freshV-ge; freshV-below; freshV-len; below-up)
+    using (Below; gets-++⁺; gets-++⁻; gets-len; gets-sets-below; gets-sets-fresh; freshV-ge; freshV-below; freshV-len; below-up; sets-++)
   open Once.LinCore.VNames.V fmt ans bw {FS} U wordOf ldConst using (ValN; EnvN; StkN; CfgN; BelowA; BelowN; belowA-up)
   open Once.LinCore.VLoad.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (step-run)
   open Once.LinCore.VStepCase.SC fmt ans bw {FS} ds f ldConst fr wordOf P using (logOf; bAt-blockAt; θ-subst; brt-at; tag-of; payload-of; LowPt; low)
@@ -103,12 +103,6 @@ module SL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   ----------------------------------------------------------------------
   -- 2. ★ FRESH NAMES BOUND TO A SHAPE'S WORDS HOLD ITS CONFIGURATION
   ----------------------------------------------------------------------
-
-  sets-++ : ∀ e (xs ys : List ℕ) a b → length xs ≡ length a → sets e (xs ++ ys) (a ++ b) ≡ sets (sets e xs a) ys b
-  sets-++ e []       ys []      b _  = refl
-  sets-++ e (x ∷ xs) ys (w ∷ a) b eq = sets-++ (set e x w) xs ys a b (suc-injective eq)
-  sets-++ e []       ys (w ∷ a) b ()
-  sets-++ e (x ∷ xs) ys []      b ()
 
   freshA-ge : ∀ {xs : List LTy} (ns : All (λ _ → Nm) xs) σ → All (St.fresh σ ≤_) (catA (proj₁ (freshA ns σ)))
   freshA-ge []       σ = []

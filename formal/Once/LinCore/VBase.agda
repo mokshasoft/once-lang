@@ -57,6 +57,7 @@ import Once.LinCore.VBaseE
 import Once.LinCore.VStepLoop
 import Once.LinCore.VStepDisp
 import Once.LinCore.VStepRet
+import Once.LinCore.VStepCallB
 import Once.LinCore.VStepSum
 open import Once.LinCore.ImageSim fmt ans bw using (loops; isLoop; done)
 open import Once.LinCore.Code fmt bw using (_∣_; _∥_; Slots; Stk; _∷ˢ_; Cfg; Sh; see; start)
@@ -108,7 +109,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                 ≡ just (Lowering.sumFoldFun (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (idx p) (wsz E)
                           (cellW (muLay F) (wsz (LF∙ F (μt F)))) r)) where
   open In (Program.U ds f) using (CIn)
-  open Once.LinCore.VRel.R fmt ans bw {FS} ds f ldConst fr wordOf using (VRelated; module VRelated; T₀; FrameOK)
+  open Once.LinCore.VRel.R fmt ans bw {FS} ds f ldConst fr wordOf using (VRelated; module VRelated; T₀; FrameOK; rootFun; r-blk)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; stepsS)
   open Once.LinCore.VBaseE.EB fmt ans bw {FS} ds f ldConst fr wordOf Pv using (end-out; vstart; start-base)
 
@@ -135,6 +136,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VStepLoop.SL fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-loop; land-reti; land-disp₂)
   open Once.LinCore.VStepDisp.SD fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-disp₁)
   open Once.LinCore.VStepRet.SR fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-ret)
+  open Once.LinCore.VStepCallB.SB fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-callB)
   open Once.LinCore.VStepSum.SS fmt ans bw {FS} ds f ldConst fr wordOf Pv fP using (SumArch)
   open Once.LinCore.VBaseSum.SM fmt ans bw {FS} ds f ldConst fr wordOf Pv fP using (land-call)
 
@@ -200,10 +202,9 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                   {x : MV ⌜ sdom s ⌝} {os n t}
               → (p : OpPath (opF s (toF (sdom s) (er x))) t (inj₂ halted))
               → Step (StepI.i-opend {ds = ds′} {s = s} {k = k} {r = r} {es = es} {x = x} {os = os} {n = n} p)
-      -- a call that is no recognised sum fold
-      o-call : ∀ {σ′ : BSig} {Es S U} {κ : Key σ′} {k : Codeᴵ (top σ′ ⊳ Es ∣ cod σ′ ∷ S) U} {r : Ret U T₀}
-                 {es : Slots (top σ′ ⊳ Es)} {a : MV (dom σ′)} {os : Stk S} {n}
-             → NotSum κ → Case (StepI.i-call {κ = κ} {k = k} {r = r} {es = es} {a = a} {os = os} {n = n})
+      -- (D724) a key no recognised sum fold's: the functions hold its block's own lowering under its index's name
+      o-fn : ∀ {σ′ : BSig} {κ : Key σ′} (p : (σ′ , κ) ∈ allK (univ ds f)) → NotSum κ
+           → Machine.findFn {FS} {ℕ} Data.Nat._≟_ ldConst fr Pv (e-fn (nameOf (idx p))) ≡ just (rootFun (r-blk p))
       o-xchg : ∀ {Es F L S U} {e : LF∙ F (μt F) ≡ L} {k : Codeᴵ (Es ∣ μt F ∷ L ∷ S) U} {r : Ret U T₀} {es}
                {x x′ : MV (μt F)} {a a′ : MV L} {os n}
            → (g : Xchg e x a x′ a′) → Case (StepI.i-xchg {k = k} {r = r} {es = es} {os = os} {n = n} g)
@@ -271,7 +272,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       ; s-case₂   = lift (λ inv kin b ag → land-case₂ inv b (land-disp₂ inv b))
       ; s-ecase₁  = λ q → lift (λ inv kin b ag → land-ecase₁ q inv b)
       ; s-ecase₂  = λ q → lift (λ inv kin b ag → land-ecase₂ q inv b)
-      ; s-call    = lift (λ inv kin b ag → land-call arch (λ ns → o-call ns inv kin b ag) inv (proj₁ kin) b)
+      ; s-call    = lift (λ inv kin b ag → land-call arch (λ ns → land-callB (λ p → o-fn p ns) inv b) inv (proj₁ kin) b)
       ; s-ret     = lift (λ inv kin b ag → land-ret inv b)
       ; s-reti    = lift (λ inv kin b ag → land-reti inv b)
       ; s-loop    = lift (λ inv kin b ag → land-loop inv b)

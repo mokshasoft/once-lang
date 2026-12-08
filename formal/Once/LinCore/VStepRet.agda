@@ -77,7 +77,7 @@ module SR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VLoad.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (step-run)
   open Once.LinCore.VFrame.F fmt ans bw {FS} U wordOf using (Frm; Off; vv-frame)
   open Once.LinCore.VFrame.N fmt ans bw {FS} U wordOf ldConst using (OffE; OffS; envN-frame; stkN-frame)
-  open Once.LinCore.VFrameKR.K fmt ans bw {FS} ds f ldConst fr wordOf using (OffR; kr-frame)
+  open Once.LinCore.VFrameKR.K fmt ans bw {FS} ds f ldConst fr wordOf using (OffR; kr-frame; off[]; offE[]; offS[]; offR[])
   open Once.LinCore.VBaseR.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module L)
   open L P using (Land; land)
 
@@ -97,24 +97,6 @@ module SR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                   × SavedOK (AllocState.saved-frames (FlatMachine.leave-frame-aux {FS} fl al)) ss
     saved-leave []            al () _
     saved-leave ((f , b) ∷ fl) al (eb , so) _ = eb , so
-
-    -- nothing is off the empty list
-    off[] : ∀ {θ A} (v : MV A) → Off θ v []
-    off[] v _ _ = []
-
-    offE[] : ∀ {θ Es} (es : Slots Es) → OffE θ [] es
-    offE[] []ᵉ         = tt
-    offE[] (vw v es)   = off[] v , offE[] es
-    offE[] (ln v x es) = (λ _ _ → []) , offE[] es
-
-    offS[] : ∀ {θ S} (os : Stk S) → OffS θ [] os
-    offS[] []ˢ       = tt
-    offS[] (v ∷ˢ os) = off[] v , offS[] os
-
-    offR[] : ∀ {θ U′} (r : Ret U′ T₀) → OffR θ [] r
-    offR[] []ʳ             = tt
-    offR[] (frm {t = t} {Es = Es} k es os r) = offE[] es , offS[] os , offR[] r
-    offR[] (k ∷ⁱ r)        = offR[] r
 
     ≡ᵇ-refl : ∀ x → (x Data.Nat.≡ᵇ x) ≡ true
     ≡ᵇ-refl zero    = refl

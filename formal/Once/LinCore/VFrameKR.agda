@@ -11,7 +11,7 @@
 {-# OPTIONS --guardedness #-}
 
 open import Data.Nat using (ℕ)
-open import Data.List using (List)
+open import Data.List using (List; [])
 open import Data.Maybe using (Maybe)
 open import Data.Product using (_×_; _,_)
 open import Data.Unit using (⊤; tt)
@@ -29,7 +29,9 @@ module Once.LinCore.VFrameKR
   where
 
 open import Once.LinCore.Core fmt using (One; Defs; LTm)
-open import Once.LinCore.Values fmt bw using (Id)
+open import Once.LinCore.Values fmt bw using (Id; MV)
+open import Once.LinCore.Code fmt bw using (Slots; []ᵉ; vw; ln; Stk; []ˢ; _∷ˢ_)
+import Data.List.Relation.Unary.All
 open import Once.LinCore.ImageRun fmt ans bw using (Ret; []ʳ; frm; _∷ⁱ_)
 open import Once.LinCore.Keys fmt bw
 open import Once.LinCore.Words fmt ans bw using (module Rel)
@@ -43,7 +45,7 @@ module K {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open ProgramW ds f (univ ds f) Relation.Binary.PropositionalEquality.refl using (U)
   open Once.LinCore.VRel.R fmt ans bw {FS} ds f ldConst fr wordOf using (KR; kr-main; kr-loop; kr-call; T₀)
   open Once.LinCore.VFrame.N fmt ans bw {FS} U wordOf ldConst using (OffE; OffS; envN-frame; stkN-frame)
-  open Once.LinCore.VFrame.F fmt ans bw {FS} U wordOf using (Frm)
+  open Once.LinCore.VFrame.F fmt ans bw {FS} U wordOf using (Frm; Off)
   open Rel {FS} U wordOf using (W)
 
   -- every value of every saved frame off `L`
@@ -51,6 +53,24 @@ module K {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   OffR θ L []ʳ              = ⊤
   OffR θ L (frm k es os r)  = OffE θ L es × OffS θ L os × OffR θ L r
   OffR θ L (k ∷ⁱ r)         = OffR θ L r
+
+  -- nothing is off the empty list (a frame change that frees nothing)
+  off[] : ∀ {θ A} (v : MV A) → Off θ v []
+  off[] v _ _ = Data.List.Relation.Unary.All.[]
+
+  offE[] : ∀ {θ Es} (es : Slots Es) → OffE θ [] es
+  offE[] []ᵉ         = tt
+  offE[] (vw v es)   = off[] v , offE[] es
+  offE[] (ln v x es) = (λ _ _ → Data.List.Relation.Unary.All.[]) , offE[] es
+
+  offS[] : ∀ {θ S} (os : Stk S) → OffS θ [] os
+  offS[] []ˢ       = tt
+  offS[] (v ∷ˢ os) = off[] v , offS[] os
+
+  offR[] : ∀ {θ U′} (r : Ret U′ T₀) → OffR θ [] r
+  offR[] []ʳ             = tt
+  offR[] (frm {t = t} {Es = Es} k es os r) = offE[] es , offS[] os , offR[] r
+  offR[] (k ∷ⁱ r)        = offR[] r
 
   -- ★ the return stack's relation, kept
   kr-frame : ∀ {θ : Id → ℕ} {H H′ : HeapLocation → Maybe W} {al al′ : AllocState {FS}} {L : List ℕ} → Frm H H′ al al′ L
