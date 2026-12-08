@@ -44,15 +44,24 @@ module K {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
          (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) where
   open ProgramW ds f (univ ds f) Relation.Binary.PropositionalEquality.refl using (U)
   open Once.LinCore.VRel.R fmt ans bw {FS} ds f ldConst fr wordOf using (KR; kr-main; kr-loop; kr-call; T₀)
-  open Once.LinCore.VFrame.N fmt ans bw {FS} U wordOf ldConst using (OffE; OffS; envN-frame; stkN-frame)
+  open Once.LinCore.VFrame.N fmt ans bw {FS} U wordOf ldConst using (OffE; OffS; AllE; AllS; allE-map; allS-map; envN-frame; stkN-frame)
   open Once.LinCore.VFrame.F fmt ans bw {FS} U wordOf using (Frm; Off)
   open Rel {FS} U wordOf using (W)
 
+  -- (D730) every value of every saved frame satisfies `Q`
+  AllR : (∀ {A} → MV A → Set) → ∀ {U′} → Ret U′ T₀ → Set
+  AllR Q []ʳ              = ⊤
+  AllR Q (frm k es os r)  = AllE Q es × AllS Q os × AllR Q r
+  AllR Q (k ∷ⁱ r)         = AllR Q r
+
+  allR-map : ∀ {P Q : ∀ {A} → MV A → Set} → (∀ {A} (w : MV A) → P w → Q w) → ∀ {U′} (r : Ret U′ T₀) → AllR P r → AllR Q r
+  allR-map f []ʳ              _            = tt
+  allR-map f (frm k es os r)  (pe , ps , pr) = allE-map f es pe , allS-map f os ps , allR-map f r pr
+  allR-map f (k ∷ⁱ r)         pr           = allR-map f r pr
+
   -- every value of every saved frame off `L`
   OffR : (Id → ℕ) → List ℕ → ∀ {U′} → Ret U′ T₀ → Set
-  OffR θ L []ʳ              = ⊤
-  OffR θ L (frm k es os r)  = OffE θ L es × OffS θ L os × OffR θ L r
-  OffR θ L (k ∷ⁱ r)         = OffR θ L r
+  OffR θ L = AllR (λ w → Off θ w L)
 
   -- nothing is off the empty list (a frame change that frees nothing)
   off[] : ∀ {θ A} (v : MV A) → Off θ v []

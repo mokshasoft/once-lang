@@ -111,15 +111,31 @@ module N {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → S
   open Rel {FS} U wordOf using (W)
   open Once.LinCore.VNames.V fmt ans bw {FS} U wordOf ldConst using (ValN; EnvN; StkN; CfgN)
 
+  -- (D730) every value of the slots, of the stack, satisfies `Q` (a lent slot: its pair)
+  AllE : (∀ {A} → MV A → Set) → ∀ {Es} → Slots Es → Set
+  AllE Q []ᵉ          = ⊤
+  AllE Q (vw v es)    = Q v × AllE Q es
+  AllE Q (ln v x es)  = Q (mpair v x) × AllE Q es
+
+  AllS : (∀ {A} → MV A → Set) → ∀ {S} → Stk S → Set
+  AllS Q []ˢ        = ⊤
+  AllS Q (v ∷ˢ os)  = Q v × AllS Q os
+
+  allE-map : ∀ {P Q : ∀ {A} → MV A → Set} → (∀ {A} (w : MV A) → P w → Q w) → ∀ {Es} (es : Slots Es) → AllE P es → AllE Q es
+  allE-map f []ᵉ          _       = tt
+  allE-map f (vw v es)    (p , q) = f v p , allE-map f es q
+  allE-map f (ln v x es)  (p , q) = f (mpair v x) p , allE-map f es q
+
+  allS-map : ∀ {P Q : ∀ {A} → MV A → Set} → (∀ {A} (w : MV A) → P w → Q w) → ∀ {S} (os : Stk S) → AllS P os → AllS Q os
+  allS-map f []ˢ        _       = tt
+  allS-map f (v ∷ˢ os)  (p , q) = f v p , allS-map f os q
+
   -- every value of the slots, of the stack, off `L`
   OffE : (Id → ℕ) → List ℕ → ∀ {Es} → Slots Es → Set
-  OffE θ L []ᵉ          = ⊤
-  OffE θ L (vw v es)    = Off θ v L × OffE θ L es
-  OffE θ L (ln v x es)  = Off θ (mpair v x) L × OffE θ L es
+  OffE θ L = AllE (λ w → Off θ w L)
 
   OffS : (Id → ℕ) → List ℕ → ∀ {S} → Stk S → Set
-  OffS θ L []ˢ        = ⊤
-  OffS θ L (v ∷ˢ os)  = Off θ v L × OffS θ L os
+  OffS θ L = AllS (λ w → Off θ w L)
 
   module _ {θ : Id → ℕ} {H H′ : HeapLocation → Maybe W} {al al′ : AllocState {FS}} {L : List ℕ} (fm : Frm H H′ al al′ L) where
     valN-frame : ∀ {e A} {v : MV A} ns → Off θ v L → ValN (θ , H , al) e ns v → ValN (θ , H′ , al′) e ns v

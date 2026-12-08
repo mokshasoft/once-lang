@@ -57,8 +57,8 @@ module O {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open ProgramW ds f (univ ds f) refl using (U)
   open Once.LinCore.VRel.R fmt ans bw {FS} ds f ldConst fr wordOf using (T₀)
   open Once.LinCore.VFrame.F fmt ans bw {FS} U wordOf using (Off)
-  open Once.LinCore.VFrame.N fmt ans bw {FS} U wordOf ldConst using (OffE; OffS)
-  open Once.LinCore.VFrameKR.K fmt ans bw {FS} ds f ldConst fr wordOf using (OffR)
+  open Once.LinCore.VFrame.N fmt ans bw {FS} U wordOf ldConst using (OffE; OffS; AllE; AllS; allE-map; allS-map)
+  open Once.LinCore.VFrameKR.K fmt ans bw {FS} ds f ldConst fr wordOf using (OffR; AllR; allR-map)
 
   private
     either : ∀ a b {x} → (1 ≤ a → 1 ≤ x) → (1 ≤ b → 1 ≤ x) → 1 ≤ a + b → 1 ≤ x
@@ -88,27 +88,40 @@ module O {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     off-of : ∀ {A} (w : MV A) → Within (cnt w) Oth → Off θ w (map θ js)
     off-of w wi i p pos = one≢ i (wi i p) pos
 
-    offE : ∀ {Es} (es : Slots Es) {O : Heap} → Sees′ O es → (∀ i → own es i + O i ≤ Oth i) → OffE θ (map θ js) es
-    offE []ᵉ          _       _ = tt
-    offE (vw e es)    (w , s) b = off-of e (λ i p → ≤-trans (w i p) (b i)) , offE es s b
-    offE (ln e x es) {O} (w , s) b =
-      off-of (mpair e x) (λ i → either (cnt e i) (cnt x i)
-                                  (λ p → ≤-trans (w i p) (≤-trans (+-monoˡ-≤ (O i) (m≤n+m (own es i) (cnt x i))) (b i)))
-                                  (λ p → ≤-trans p (≤-trans (m≤m+n (cnt x i) (own es i)) (≤-trans (m≤m+n (cnt x i + own es i) (O i)) (b i)))))
-      , offE es s (λ i → ≤-trans (+-monoˡ-≤ (O i) (m≤n+m (own es i) (cnt x i))) (b i))
+  -- ★ (D730) the walk: every value of the slots, the stack, the saved frames, within the heap `Oth` its owners give
+  module Wi (Oth : Heap) where
+    WithinV : ∀ {A} → MV A → Set
+    WithinV w = Within (cnt w) Oth
 
-    offS : ∀ {S} (os : Stk S) → (∀ i → held os i ≤ Oth i) → OffS θ (map θ js) os
-    offS []ˢ        _ = tt
-    offS (w ∷ˢ os)  b = off-of w (λ i p → ≤-trans p (≤-trans (m≤m+n (cnt w i) (held os i)) (b i)))
-                      , offS os (λ i → ≤-trans (m≤n+m (held os i) (cnt w i)) (b i))
+    withinE : ∀ {Es} (es : Slots Es) {O : Heap} → Sees′ O es → (∀ i → own es i + O i ≤ Oth i) → AllE WithinV es
+    withinE []ᵉ          _       _ = tt
+    withinE (vw e es)    (w , s) b = (λ i p → ≤-trans (w i p) (b i)) , withinE es s b
+    withinE (ln e x es) {O} (w , s) b =
+      (λ i → either (cnt e i) (cnt x i)
+               (λ p → ≤-trans (w i p) (≤-trans (+-monoˡ-≤ (O i) (m≤n+m (own es i) (cnt x i))) (b i)))
+               (λ p → ≤-trans p (≤-trans (m≤m+n (cnt x i) (own es i)) (≤-trans (m≤m+n (cnt x i + own es i) (O i)) (b i)))))
+      , withinE es s (λ i → ≤-trans (+-monoˡ-≤ (O i) (m≤n+m (own es i) (cnt x i))) (b i))
 
-    offR : ∀ {U′} (r : Ret U′ T₀) → SeesR r → (∀ i → OwnR r i ≤ Oth i) → OffR θ (map θ js) r
-    offR []ʳ              _         _ = tt
-    offR (k ∷ⁱ r)         s         b = offR r s b
-    offR (frm k es os r)  (s₁ , s₂) b =
-        offE es s₁ (λ i → ≤-trans (+-mono-≤ (m≤m+n (own es i) (held os i)) (envR≤ r i)) (b i))
-      , offS os (λ i → ≤-trans (m≤n+m (held os i) (own es i)) (≤-trans (m≤m+n (own es i + held os i) (OwnR r i)) (b i)))
-      , offR r s₂ (λ i → ≤-trans (m≤n+m (OwnR r i) (own es i + held os i)) (b i))
+    withinS : ∀ {S} (os : Stk S) → (∀ i → held os i ≤ Oth i) → AllS WithinV os
+    withinS []ˢ        _ = tt
+    withinS (w ∷ˢ os)  b = (λ i p → ≤-trans p (≤-trans (m≤m+n (cnt w i) (held os i)) (b i)))
+                         , withinS os (λ i → ≤-trans (m≤n+m (held os i) (cnt w i)) (b i))
+
+    withinR : ∀ {U′} (r : Ret U′ T₀) → SeesR r → (∀ i → OwnR r i ≤ Oth i) → AllR WithinV r
+    withinR []ʳ              _         _ = tt
+    withinR (k ∷ⁱ r)         s         b = withinR r s b
+    withinR (frm k es os r)  (s₁ , s₂) b =
+        withinE es s₁ (λ i → ≤-trans (+-mono-≤ (m≤m+n (own es i) (held os i)) (envR≤ r i)) (b i))
+      , withinS os (λ i → ≤-trans (m≤n+m (held os i) (own es i)) (≤-trans (m≤m+n (own es i + held os i) (OwnR r i)) (b i)))
+      , withinR r s₂ (λ i → ≤-trans (m≤n+m (OwnR r i) (own es i + held os i)) (b i))
+
+  -- ★★ every value of a configuration and of its frames is held (within the image's heap)
+  all-held : ∀ {Es S U′} (es : Slots Es) (os : Stk S) (r : Ret U′ T₀) {n h}
+           → InvH (es ∥ os) r n h → AllE (Wi.WithinV h) es × AllS (Wi.WithinV h) os × AllR (Wi.WithinV h) r
+  all-held es os r {h = h} inv =
+      Wi.withinE h es (InvH.i-sees inv) (λ i → subst (_ ≤_) (sym (InvH.i-exact inv i)) (+-mono-≤ (m≤m+n (own es i) (held os i)) (envR≤ r i)))
+    , Wi.withinS h os (λ i → subst (_ ≤_) (sym (InvH.i-exact inv i)) (≤-trans (m≤n+m (held os i) (own es i)) (m≤m+n (own es i + held os i) (OwnR r i))))
+    , Wi.withinR h r (InvH.i-seesR inv) (λ i → subst (_ ≤_) (sym (InvH.i-exact inv i)) (m≤n+m (OwnR r i) (own es i + held os i)))
 
   private
     rearr : ∀ o c d R → (o + (c + d)) + R ≡ c + ((o + d) + R)
@@ -127,10 +140,12 @@ module O {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           → InvH (es ∥ (v ∷ˢ os)) r n h → Inj θ h → (js : List Id) → All (λ j → 1 ≤ cnt v j) js
           → OffE θ (map θ js) es × OffS θ (map θ js) os × OffR θ (map θ js) r
   off-top θ es v os r {h = h} inv inj js jv =
-      offE θ h Oth (cnt v) inj sep oh vh js jv es (InvH.i-sees inv)
-             (λ i → ≤-trans (+-mono-≤ (m≤m+n (own es i) (held os i)) (envR≤ r i)) ≤-refl′)
-    , offS θ h Oth (cnt v) inj sep oh vh js jv os (λ i → ≤-trans (m≤n+m (held os i) (own es i)) (m≤m+n (own es i + held os i) (OwnR r i)))
-    , offR θ h Oth (cnt v) inj sep oh vh js jv r (InvH.i-seesR inv) (λ i → m≤n+m (OwnR r i) (own es i + held os i))
+      allE-map (λ w → off-of θ h Oth (cnt v) inj sep oh vh js jv w) es
+        (Wi.withinE Oth es (InvH.i-sees inv) (λ i → ≤-trans (+-mono-≤ (m≤m+n (own es i) (held os i)) (envR≤ r i)) ≤-refl′))
+    , allS-map (λ w → off-of θ h Oth (cnt v) inj sep oh vh js jv w) os
+        (Wi.withinS Oth os (λ i → ≤-trans (m≤n+m (held os i) (own es i)) (m≤m+n (own es i + held os i) (OwnR r i))))
+    , allR-map (λ w → off-of θ h Oth (cnt v) inj sep oh vh js jv w) r
+        (Wi.withinR Oth r (InvH.i-seesR inv) (λ i → m≤n+m (OwnR r i) (own es i + held os i)))
     where
       Oth : Heap
       Oth i = (own es i + held os i) + OwnR r i

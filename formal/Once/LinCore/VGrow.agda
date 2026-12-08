@@ -36,6 +36,20 @@ open import Once.LinCore.Keys fmt bw using (Univ)
 open import Once.LinCore.Events fmt ans bw using (cnt; δ; δ-same)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VWords fmt ans bw using (module VRelW)
+open import Once.LinCore.Core fmt using (One; Defs; LTm)
+open import Once.LinCore.Code fmt bw using (Slots; []ᵉ; vw; ln; Stk; []ˢ; _∷ˢ_; Cfg; _∥_)
+open import Once.LinCore.ImageRun fmt ans bw using (Ret; []ʳ; frm; _∷ⁱ_)
+open import Once.LinCore.Held fmt ans bw using (Within)
+open import Once.LinCore.Keys fmt bw using (module ProgramW; univ)
+open import Once.LinCore.VCode fmt using (VFun)
+open import Once.LinCore.VLower fmt bw using (Nm; Nms; _∥ₙ_)
+open import Once.CCC.Machine.SMCore using (AbstractInstr)
+open import Data.List.Relation.Unary.All using (All; []; _∷_)
+open import Data.Unit using (tt)
+import Once.LinCore.VNames
+import Once.LinCore.VFrame
+import Once.LinCore.VFrameKR
+import Once.LinCore.VRel
 
 module F {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) where
   open Rel {FS} U wordOf using (W; At; cellPtr)
@@ -103,3 +117,44 @@ module F {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → S
              (subst (λ y → At H (0 , y) 0 (cellPtr (0 , y) Data.List.∷ wo Data.List.∷ wc Data.List.∷ wf Data.List.∷ wo′ Data.List.∷ wp)) (sym e) at)
              (live-at i _ e lb))
       where e = ag i (self i (cnt p i))
+
+  -- a held value's ids keep their places where the placement changes only off the held ids
+  agree-of : ∀ {θ θ′ : Id → ℕ} {h} → (∀ i → 1 ≤ h i → θ′ i ≡ θ i) → ∀ {A} (w : MV A) → Within (cnt w) h → Agree θ θ′ w
+  agree-of ag w wi i p = ag i (wi i p)
+
+------------------------------------------------------------------------
+-- the configuration's names and the frames, kept
+------------------------------------------------------------------------
+
+module K {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
+         (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
+         (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) where
+  open ProgramW ds f (univ ds f) refl using (U)
+  open F {FS} U wordOf
+  open Rel {FS} U wordOf using (W)
+  open Once.LinCore.VRel.R fmt ans bw {FS} ds f ldConst fr wordOf using (KR; kr-main; kr-loop; kr-call; T₀)
+  open Once.LinCore.VNames.V fmt ans bw {FS} U wordOf ldConst using (ValN; EnvN; StkN; CfgN)
+  open Once.LinCore.VFrame.N fmt ans bw {FS} U wordOf ldConst using (AllE; AllS)
+  open Once.LinCore.VFrameKR.K fmt ans bw {FS} ds f ldConst fr wordOf using (AllR)
+
+  module _ {θ θ′ : Id → ℕ} {H : HeapLocation → Maybe W} {al al′ : AllocState {FS}} (gr : Grow al al′) where
+    valN-grow : ∀ {e A} {v : MV A} ns → Agree θ θ′ v → ValN (θ , H , al) e ns v → ValN (θ′ , H , al′) e ns v
+    valN-grow ns ag (ws , g , p) = ws , g , vv-grow gr ag p
+
+    envN-grow : ∀ {e Es} (ns : All (λ _ → Nm) Es) (es : Slots Es) → AllE (Agree θ θ′) es
+              → EnvN (θ , H , al) e ns es → EnvN (θ′ , H , al′) e ns es
+    envN-grow []       []ᵉ          _        _       = tt
+    envN-grow (n ∷ ns) (vw v es)    (a , as) (p , q) = valN-grow n a p , envN-grow ns es as q
+    envN-grow (n ∷ ns) (ln v x es)  (a , as) (p , q) = valN-grow n a p , envN-grow ns es as q
+
+    stkN-grow : ∀ {e S} (ns : All (λ _ → Nm) S) (os : Stk S) → AllS (Agree θ θ′) os
+              → StkN (θ , H , al) e ns os → StkN (θ′ , H , al′) e ns os
+    stkN-grow []       []ˢ        _        _       = tt
+    stkN-grow (n ∷ ns) (v ∷ˢ os)  (a , as) (p , q) = valN-grow n a p , stkN-grow ns os as q
+
+    kr-grow : ∀ {F U′ κ} {r : Ret U′ T₀} {st} → AllR (Agree θ θ′) r → KR (θ , H , al) F κ r st → KR (θ′ , H , al′) F κ r st
+    kr-grow _ kr-main = kr-main
+    kr-grow o (kr-loop ρ L sz kr) = kr-loop ρ L sz (kr-grow o kr)
+    kr-grow {r = frm k es os r} (ae , as , ar) (kr-call ρ L e₁ e₂ e₃ pe po c rf be bs bl kr) =
+      kr-call ρ L e₁ e₂ e₃ (envN-grow _ es ae pe) (stkN-grow _ os as po) c rf be bs bl (kr-grow ar kr)
+
