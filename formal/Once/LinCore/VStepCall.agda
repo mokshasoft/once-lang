@@ -123,7 +123,7 @@ module SC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                        , stkN-sets c₀ (c₀ ∷ []) (wordOf {int} x ∷ []) nOs os bOs (freshV-ge 1 c₀) (stkN-frame fm nOs os os′ pOs) ) )
                    , ( belowA-up {c = c₀} {Ts = E ∷ Es} (nE ∷ nEs) (bE , bEs) up
                      , (freshV-below 1 c₀ , belowA-up {c = c₀} nOs bOs up) )
-          ; v-kr   = subst (λ κ′ → KR _ κ′ _ _) (sym (Next.kk Nx)) (kr-frame fm or kr)
+          ; v-kr   = subst (λ κ′ → KR _ _ κ′ _ _) (sym (Next.kk Nx)) (kr-frame fm or kr)
           ; v-run  = hm′ }
       ; after-θ = λ x m′ {L} n′ fm oe os′ or hm′ → refl }
     where

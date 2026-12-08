@@ -143,7 +143,7 @@ module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         ; v-pt   = vp-low ρ (Next.L′ Nx)
         ; v-here = refl , hb , hf , subst (λ q → CfgN (θ , q) e′ (VLow.nm (Next.L′ Nx)) (vw v es ∥ os)) (sym hq) cfgR
                    , (freshV-below NW c , belowA-up {c = c} {Ts = μt F₁ ∷ Es} (nn ∷ nv) (bn , bv) up) , belowA-up {c = c} no bo up
-        ; v-kr   = subst (λ q → KR (θ , q) kk _ (VState.stack σ)) (sym hq) kr
+        ; v-kr   = subst (λ q → KR (θ , q) _ kk _ (VState.stack σ)) (sym hq) kr
         ; v-run  = proj₁ (proj₂ (proj₂ (proj₂ Rn))) }
 
   -- ★ the quiet read (a copy's): the same lowering
@@ -195,5 +195,5 @@ module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         ; v-pt   = vp-low ρ (Next.L′ Nx)
         ; v-here = refl , hb , hf , subst (λ q → CfgN (θ , q) e′ (VLow.nm (Next.L′ Nx)) (vw v es ∥ os)) (sym hq) cfgR
                    , (freshV-below NW c , belowA-up {c = c} {Ts = μt F₁ ∷ Es} (nn ∷ nv) (bn , bv) up) , belowA-up {c = c} no bo up
-        ; v-kr   = subst (λ q → KR (θ , q) kk _ (VState.stack σ)) (sym hq) kr
+        ; v-kr   = subst (λ q → KR (θ , q) _ kk _ (VState.stack σ)) (sym hq) kr
         ; v-run  = proj₁ (proj₂ (proj₂ (proj₂ Rn))) }
