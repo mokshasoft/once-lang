@@ -18,6 +18,7 @@ import Data.Nat
 import Data.Nat.Properties
 open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.List using (List; []; _∷_; length)
+import Data.List
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.Maybe using (Maybe; just; nothing; maybe′)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
@@ -38,7 +39,7 @@ module Once.LinCore.VLoad
 
 open import Once.LinCore.Keys fmt bw using (Univ; cty)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
-open import Once.LinCore.VCode fmt using (VFun; VCode; VIns; vld; _⨾_; module Step; module Machine)
+open import Once.LinCore.VCode fmt using (VFun; VCode; VIns; vld; vtag; _⨾_; module Step; module Machine)
 open import Once.LinCore.VLower fmt bw using (ldN)
 import Once.LinCore.VNames
 import Once.LinCore.EmitStop
@@ -87,6 +88,13 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
         (trans (cong (maybe′ (λ x → named d e (run (load-at o) (withI x m))) (e , faultM m)) ep)
                (cong (named d e) (vld-cell i o m hp))))
 
+  -- (D725) a tag literal into `Output`
+  tagM : Mem → ℕ → Mem
+  tagM m t = mem (record (Mem.loc m) { regs = writeReg (LocState.regs (Mem.loc m)) Output (SV-Tag t) }) (Mem.alloc m)
+
+  tag-run : ∀ t s al → run (instr-load-tag-lit t) (mem s al) ≡ tagM (mem s al) t
+  tag-run t s al = refl
+
   -- ★★ a cell's words, from offset `o`, into the names `ds`
   ldN-run : ∀ frm bl c st p i o ds ws (e : Env) m → e p ≡ just (cellPtr i) → All (λ d → ¬ p ≡ d) ds
           → At (LocState.heapMem (Mem.loc m)) i o ws → length ds ≡ length ws → LocState.halted (Mem.loc m) ≡ false
@@ -99,4 +107,22 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
               (trans (set-miss e d w p pd) ep) nd at (Data.Nat.Properties.suc-injective eq) h
     in proj₁ r
        , trans (cong (stepsS P (length ds)) (ld-step frm bl (seqI (ldN p (suc o) ds) c) st d p o i e m ep hw h)) (proj₁ (proj₂ r))
+       , proj₂ (proj₂ r)
+
+  -- ★ (D725) one tag step: the name bound to the tag word, only the registers changed
+  tag-step : ∀ frm bl c st d t (e : Env) m → LocState.halted (Mem.loc m) ≡ false
+           → stepS P (vstate frm bl (vtag d t ⨾ c) e m st) ≡ vstate frm bl c (set e d (SV-Tag t)) (tagM m t) st
+  tag-step frm bl c st d t e (mem s al) h = step-run refl h
+
+  -- ★ (D725) names each bound to the tag `t` (a null layer's words)
+  tagsN-run : ∀ frm bl c st ds t (e : Env) m → LocState.halted (Mem.loc m) ≡ false
+            → Σ Mem λ m′ → stepsS P (length ds) (vstate frm bl (seqI (Data.List.map (λ n → vtag n t) ds) c) e m st)
+                             ≡ vstate frm bl c (sets e ds (Data.List.map (λ _ → SV-Tag t) ds)) m′ st
+                × LocState.heapMem (Mem.loc m′) ≡ LocState.heapMem (Mem.loc m) × LocState.halted (Mem.loc m′) ≡ false
+                × Mem.alloc m′ ≡ Mem.alloc m × LocState.ev-log (Mem.loc m′) ≡ LocState.ev-log (Mem.loc m)
+  tagsN-run frm bl c st []       t e m h = m , refl , refl , h , refl , refl
+  tagsN-run frm bl c st (d ∷ ds) t e (mem s al) h =
+    let r = tagsN-run frm bl c st ds t (set e d (SV-Tag t)) (tagM (mem s al) t) h
+    in proj₁ r
+       , trans (cong (stepsS P (length ds)) (tag-step frm bl (seqI (Data.List.map (λ n → vtag n t) ds) c) st d t e (mem s al) h)) (proj₁ (proj₂ r))
        , proj₂ (proj₂ r)
