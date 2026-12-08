@@ -24,6 +24,7 @@ open import Data.Maybe using (Maybe; just; nothing; maybe′)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.Unit using (⊤; tt)
+open import Relation.Binary.PropositionalEquality using (_≡_; sym)
 open import Relation.Nullary.Decidable using (does)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.LinCore.Flat using (Base; Lit)
@@ -165,3 +166,23 @@ module F {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
   fit-steps : ∀ P → All FitF P → ∀ n σ → FitS σ → FitS (stepsS P n σ)
   fit-steps P fp zero    σ f = f
   fit-steps P fp (suc n) σ f = fit-steps P fp n (stepS P σ) (fit-step P fp σ f)
+
+  -- ★ a function made as VLower makes it (`mkFun`): its reservation is its code's need (at least one slot)
+  Made : VFun ℕ → Set
+  Made g = VFun.frame g ≡ 1 ⊔ (needC (VFun.entry g) ⊔ needB (VFun.blocks g))
+
+  -- (D541) a sizing at least the function's own reservation covers its code
+  made-fit : ∀ g → Made g → VFun.frame g ≤ fr g → FitF g
+  made-fit g mg le =
+    let top = Data.Nat.Properties.≤-trans (Data.Nat.Properties.≤-reflexive (sym mg)) le
+        up  = Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤n⊔m 1 (needC (VFun.entry g) ⊔ needB (VFun.blocks g))) top
+    in Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m⊔n (needC (VFun.entry g)) (needB (VFun.blocks g))) up
+     , Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤n⊔m (needC (VFun.entry g)) (needB (VFun.blocks g))) up
+
+  all-fit : ∀ P → All Made P → (∀ g → VFun.frame g ≤ fr g) → All FitF P
+  all-fit []       []         le = []
+  all-fit (g ∷ gs) (mg ∷ ms) le = made-fit g mg (le g) ∷ all-fit gs ms le
+
+  -- the start: a function at its entry, nothing suspended
+  start-fit : ∀ g {e : Env} {m : Mem} → FitF g → FitS (vstate (fr g) (VFun.blocks g) (VFun.entry g) e m [])
+  start-fit g (ne , nb) = fitS ne nb []

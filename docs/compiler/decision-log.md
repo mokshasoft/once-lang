@@ -29449,3 +29449,8 @@ own SigOps.**
 - **Placement.** `needC`/`needB` move out of `Lowering U ncty` to VLower's top level; they never used the universe.
 - **Cost.** VRun takes 41 s CPU (was 37.6 s).
 - **Still owed.** `o-fit₀`, `o-prog-fit`.
+- **D736, discharged.** `start-fit₀`/`prog-fit₀` now come from two owed facts about the instance:
+  - `o-fr : ∀ g → VFun.frame g ≤ fr g`, D541's stated range for the sizing;
+  - `o-made : All Made Pv`, i.e. the program's functions are `mkFun`'s, so each reservation is 1 ⊔ its code's need.
+  - `VFit.made-fit`/`all-fit` give `FitF`. The start is main's function, `Made` by refl.
+- **What the apex must show.** That the lowered program's functions are `mkFun`'s (its list is a map of `mkFun`), and that the emission's `frOf ≥ VFun.frame`.

@@ -116,7 +116,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                 ≡ just (Lowering.sumFoldFun (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (idx p) (wsz E)
                           (cellW (muLay F) (wsz (LF∙ F (μt F)))) r)) where
   open In (Program.U ds f) using (CIn)
-  open Once.LinCore.VRel.R fmt ans bw {FS} ds f ldConst fr wordOf using (VRelated; module VRelated; T₀; FrameOK; rootFun; r-blk)
+  open Once.LinCore.VRel.R fmt ans bw {FS} ds f ldConst fr wordOf using (VRelated; module VRelated; T₀; FrameOK; rootFun; r-blk; r-main)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; stepsS)
   open Once.LinCore.VBaseE.EB fmt ans bw {FS} ds f ldConst fr wordOf Pv using (end-out; vstart; start-base)
 
@@ -126,7 +126,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VRun.VR fmt ans bw {FS} ds f ldConst fr wordOf ι
          (λ {s} {x} {y₀} {tp} {L} {L′} → o-op {s} {x} {y₀} {tp} {L} {L′})
          (λ {s} {x} {tp} {L} {L′} → o-opend {s} {x} {tp} {L} {L′}) using (lo; VHalt; flatOf; AgAt; KIn; module Whole)
-  open Once.LinCore.VFit.F fmt bw {FS} ldConst fr using (FitS; FitF)
+  open Once.LinCore.VFit.F fmt bw {FS} ldConst fr using (FitS; FitF; Made; made-fit; all-fit; start-fit)
   open Agree {FS} (Program.U ds f) wordOf using (Agrees)
   open Once.LinCore.VBaseR.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module BaseR; module L)
   open L Pv using (Land; land)
@@ -196,9 +196,10 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       -- (D722) the start's reservation is main's frame
       o-fs₀       : FrameOK v₀
       o-start-log : LocState.ev-log (lo v₀) ≡ []
-      -- (D736) the frame covers the code: at the start, and every function's reservation its code's need
-      o-fit₀      : FitS v₀
-      o-prog-fit  : All FitF Pv
+      -- (D736/D541) the sizing gives each function at least its own reservation, and the program's
+      -- functions are the lowering's (`mkFun`: the reservation their code's need), so the frame covers the code
+      o-fr        : ∀ g → VFun.frame g ≤ fr g
+      o-made      : All Made Pv
       o-prim-code : ∀ {Δ} {ds′ : Defs Δ} {Es A B S U} {g : LTm Δ A B} {k : Codeᴵ (Es ∣ B ∷ S) U} {r : Ret U T₀} {es v w os n n′ t}
                       (run : Run ds′ g mone v n (gives w n′) t) {h σ k₀}
                   → InvI (es ∥ v ∷ˢ os) r n h → KIn (prim ds′ g ⨾ k) r (es ∥ v ∷ˢ os)
@@ -330,8 +331,8 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     baseSim = record
       { start₀     = start-base m₀ o-run₀ o-fs₀
       ; start-log₀ = o-start-log
-      ; start-fit₀ = o-fit₀
-      ; prog-fit₀  = o-prog-fit
+      ; start-fit₀ = start-fit (rootFun r-main) (made-fit (rootFun r-main) refl (o-fr (rootFun r-main)))
+      ; prog-fit₀  = all-fit Pv o-made o-fr
       ; step₀      = λ st inv kin b ag fσ → step-elim cases st inv kin b ag fσ
       ; end-out₀   = end-out
       ; no-halted₀ = no-halted₀ }
