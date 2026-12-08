@@ -119,6 +119,10 @@ module N {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) w
   Below : ℕ → Nm → Set
   Below c ns = All (λ n → n < c) ns
 
+  -- names below `c` are below any later counter
+  below-up : ∀ {c c′} ns → Below c ns → c ≤ c′ → Below c′ ns
+  below-up ns b le = Data.List.Relation.Unary.All.map (λ p → Data.Nat.Properties.<-≤-trans p le) b
+
   -- the same words where each name agrees
   gets-cong : ∀ e e′ ns → All (λ n → e′ n ≡ e n) ns → gets e′ ns ≡ gets e ns
   gets-cong e e′ []       []       = refl
@@ -273,6 +277,10 @@ module V {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → S
   BelowA : ℕ → ∀ {Ts : List LTy} → All (λ _ → Nm) Ts → Set
   BelowA c []       = ⊤
   BelowA c (n ∷ ns) = Below c n × BelowA c ns
+
+  belowA-up : ∀ {c c′} {Ts : List LTy} (ns : All (λ _ → Nm) Ts) → BelowA c ns → c ≤ c′ → BelowA c′ ns
+  belowA-up []       _        le = tt
+  belowA-up (n ∷ ns) (b , bs) le = below-up n b le , belowA-up ns bs le
 
   BelowN : ℕ → ∀ {sh} → Nms sh → Set
   BelowN c (en ∥ₙ on) = BelowA c en × BelowA c on

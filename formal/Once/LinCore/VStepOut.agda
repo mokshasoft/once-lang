@@ -60,8 +60,8 @@ module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open VRelW {FS} U wordOf using (VV; vmuC; vnil; vcons; vv-len; place; θR; hpR)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; gets; sets; Mem; module Mem)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepsS)
-  open Once.LinCore.VNames.N fmt ans bw {FS} ldConst using (Below; gets-∷; freshV-ge; freshV-end; freshV-below; freshV-len; gets-sets-fresh)
-  open Once.LinCore.VNames.V fmt ans bw {FS} U wordOf ldConst using (ValN; CfgN; BelowA; envN-see; envN-sets; stkN-sets)
+  open Once.LinCore.VNames.N fmt ans bw {FS} ldConst using (Below; gets-∷; freshV-ge; freshV-end; freshV-below; freshV-len; gets-sets-fresh; below-up)
+  open Once.LinCore.VNames.V fmt ans bw {FS} U wordOf ldConst using (ValN; CfgN; BelowA; envN-see; envN-sets; stkN-sets; belowA-up)
   open Once.LinCore.VLoad.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (ldN-run)
 
   logOf : VState → _
@@ -81,13 +81,6 @@ module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     let (w , ws′ , eq , ep , _) = gets-∷ e p ns g
     in trans ep (cong just (sym (Data.List.Properties.∷-injectiveˡ eq))) , b
 
-  -- names below `c` are below any later counter
-  below-up : ∀ {c c′} ns → Below c ns → c ≤ c′ → Below c′ ns
-  below-up ns b le = Data.List.Relation.Unary.All.map (λ p → Data.Nat.Properties.<-≤-trans p le) b
-
-  belowA-up : ∀ {c c′} {Ts : List LTy} (ns : All (λ _ → Nm) Ts) → BelowA c ns → c ≤ c′ → BelowA c′ ns
-  belowA-up []       _        le = tt
-  belowA-up (n ∷ ns) (b , bs) le = below-up n b le , belowA-up ns bs le
 
   -- a relation's places, its state rewritten
   θ-subst : ∀ {sh U′} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m : Cfg sh} {n} {σ₁ σ₂ : VState} (e : σ₁ ≡ σ₂) (W : VRelated c r m n σ₁)

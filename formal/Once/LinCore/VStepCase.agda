@@ -72,8 +72,8 @@ module SC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open VRelW {FS} U wordOf using (VV; vinl; vinr; vv-len)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; gets; sets; Mem; module Mem)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; stepsS; blockAt; jumpS; faultS)
-  open Once.LinCore.VNames.N fmt ans bw {FS} ldConst using (Below; gets-∷; gets-take; gets-drop)
-  open Once.LinCore.VNames.V fmt ans bw {FS} U wordOf ldConst using (ValN; CfgN; BelowA; BelowN)
+  open Once.LinCore.VNames.N fmt ans bw {FS} ldConst using (Below; gets-∷; gets-take; gets-drop; below-up)
+  open Once.LinCore.VNames.V fmt ans bw {FS} U wordOf ldConst using (ValN; CfgN; BelowA; BelowN; belowA-up)
   open Once.LinCore.VLoad.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (step-run)
   open FlatMachine {FS} using (tag-test)
 
@@ -120,12 +120,6 @@ module SC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     wa , trans (gets-take e′ (wsz A) (drop 1 ab) g) (cong just (subst (λ k → take k (wa ++ pad) ≡ wa) (vv-len va) (take-len wa pad))) , va
     where e′ = _
 
-  below-up : ∀ {c c′} ns → Below c ns → c ≤ c′ → Below c′ ns
-  below-up ns b le = Data.List.Relation.Unary.All.map (λ p → Data.Nat.Properties.<-≤-trans p le) b
-
-  belowA-up : ∀ {c c′} {Ts : List LTy} (ns : All (λ _ → Nm) Ts) → BelowA c ns → c ≤ c′ → BelowA c′ ns
-  belowA-up []       _        le = tt
-  belowA-up (n ∷ ns) (b , bs) le = below-up n b le , belowA-up ns bs le
 
   below-payload : ∀ {c} A ab → Below c ab → Below c (payload A ab)
   below-payload A ab b =

@@ -39,7 +39,7 @@ module Once.LinCore.VBaseR
   where
 
 open import Once.LinCore.Core fmt using (One; Defs; LTm)
-open import Once.LinCore.Image fmt bw using (Codeᴵ; Insᴵ; end; _⨾_; case; ecase; halted; loop; open1; openω; nopen; copen; reclose; fopen)
+open import Once.LinCore.Image fmt bw using (Codeᴵ; Insᴵ; end; _⨾_; case; ecase; halted; loop; open1; openω; nopen; copen; reclose; fopen; call; Key; ktr1; ktrω; ktro; ktrc; ktrf)
 open import Once.LinCore.ImageRun fmt ans bw using (Ret; StepI; []ʳ; frm; _∷ⁱ_)
 open import Once.LinCore.ImageSim fmt ans bw using (StepsI; done; loops; isLoop)
 open import Once.LinCore.StepOp fmt ans bw using (evsOf; ioEvent)
@@ -61,6 +61,16 @@ import Once.LinCore.VRel
 -- call). Block code: what a compiled block and main are.
 ------------------------------------------------------------------------
 
+-- ★ a key other than a trampoline (D724: what a direct call may call)
+NotTr : ∀ {σ} → Key σ → Set
+NotTr (ktr1 _ _ _) = ⊥
+NotTr (ktrω _ _ _) = ⊥
+NotTr (ktro _ _ _) = ⊥
+NotTr (ktrc _ _)   = ⊥
+NotTr (ktrf _ _)   = ⊥
+{-# CATCHALL #-}
+NotTr _            = ⊤
+
 mutual
   HFree : ∀ {sh U} → Codeᴵ sh U → Set
   HFree end         = ⊤
@@ -71,6 +81,7 @@ mutual
 
   HFreeI : ∀ {sh sh′} → Insᴵ sh sh′ → Set
   HFreeI (loop b) = HFree b
+  HFreeI (call κ) = NotTr κ
   HFreeI open1    = ⊥
   HFreeI openω    = ⊥
   HFreeI nopen    = ⊥

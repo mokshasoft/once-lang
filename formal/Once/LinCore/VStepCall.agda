@@ -66,18 +66,10 @@ module SC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; gets; set; Mem; module Mem)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState)
   open Once.LinCore.VNames.N fmt ans bw {FS} ldConst using (Below; freshV-ge; freshV-below; gets-sets-fresh)
-  open Once.LinCore.VNames.V fmt ans bw {FS} U wordOf ldConst using (ValN; CfgN; BelowA; envN-sets; stkN-sets; envN-see)
+  open Once.LinCore.VNames.V fmt ans bw {FS} U wordOf ldConst using (ValN; CfgN; BelowA; envN-sets; stkN-sets; envN-see; belowA-up)
   open Once.LinCore.VFrame.F fmt ans bw {FS} U wordOf using (Frm)
   open Once.LinCore.VFrame.N fmt ans bw {FS} U wordOf ldConst using (OffE; OffS; envN-frame; stkN-frame)
   open Once.LinCore.VFrameKR.K fmt ans bw {FS} ds f ldConst fr wordOf using (OffR; kr-frame)
-
-  private
-    below-up : ∀ {c c′} ns → Below c ns → c ≤ c′ → Below c′ ns
-    below-up ns b le = Data.List.Relation.Unary.All.map (λ p → Data.Nat.Properties.<-≤-trans p le) b
-
-    belowA-up : ∀ {c c′} {Ts : List LTy} (ns : All (λ _ → Nm) Ts) → BelowA c ns → c ≤ c′ → BelowA c′ ns
-    belowA-up []       _        le = tt
-    belowA-up (n ∷ ns) (b , bs) le = below-up n b le , belowA-up ns bs le
 
   -- ★ a related call point, the caller's side
   record AtCall {E Es S U′ A} (κ : Key (bsig (just E) A (Bt int))) (k : Codeᴵ (E ∷ Es ∣ Bt int ∷ S) U′) (r : Ret U′ T₀)

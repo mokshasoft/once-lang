@@ -33,7 +33,16 @@ module Once.LinCore.VHFree
 open import Once.LinCore.Core fmt
 open import Once.LinCore.Code fmt bw using (_∣_)
 open import Once.LinCore.Image fmt bw
-open import Once.LinCore.VBaseR fmt ans bw using (HFree; HFreeI)
+open import Once.LinCore.VBaseR fmt ans bw using (HFree; HFreeI; NotTr)
+
+-- (D724) a definition's key is a body's, never a trampoline
+nt-key1 : ∀ {Γ l g X A B} (ds : Defs Γ) (p : Γ ∋[ l ] sg once g X A B) → NotTr (key1 ds p)
+nt-key1 (ds ▸ _)      (there p) = nt-key1 ds p
+nt-key1 (ds ▸ b1 b γ) here      = tt
+
+nt-keyω : ∀ {Γ l g X A B} (ds : Defs Γ) (p : Γ ∋[ l ] sg many g X A B) → NotTr (keyω ds p)
+nt-keyω (ds ▸ _)      (there p) = nt-keyω ds p
+nt-keyω (ds ▸ bω b γ) here      = tt
 
 mutual
   hf-comp : ∀ {Γ} (ds : Defs Γ) {E A B} (t : Tm Γ E A B) {Es S T} {k : Codeᴵ (E ∷ Es ∣ B ∷ S) T}
@@ -45,7 +54,7 @@ mutual
   hf-comp ds (lcata F owns alg) h = tt , h
   hf-comp ds (lcata F (borrows p) alg) h = tt , h
   hf-comp ds (liter f φ) h = hf-comp ds f tt , h
-  hf-comp ds (lapp p) h = tt , tt , h
+  hf-comp ds (lapp p) h = tt , nt-key1 ds p , h
   hf-comp ds (lend b) h = tt , hf-comp ds b (tt , h)
   hf-comp ds (blift f) h = tt , hf-comp ds f (tt , h)
   hf-comp ds (bfst f) h = tt , hf-comp ds f (tt , h)
@@ -53,7 +62,7 @@ mutual
   hf-comp ds (bcaseE f g) h = hf-comp ds f (tt , h) , hf-comp ds g (tt , h)
   hf-comp ds (bout f) h = tt , hf-comp ds f (tt , h)
   hf-comp ds bcopy h = tt , h
-  hf-comp ds (bapp p) h = tt , tt , tt , h
+  hf-comp ds (bapp p) h = tt , nt-keyω ds p , tt , h
   hf-comp ds ρl h = tt , h
   hf-comp ds ρl⁻ h = tt , h
   hf-comp ds lul h = tt , h
@@ -189,16 +198,6 @@ hf-fold : ∀ {Γ} (ds : Defs Γ) F {E A} (alg : Tm Γ E (LF∙ F A) A) (m : May
 hf-fold ds F alg nothing         = tt , hf-trav ds F alg F (hf-comp ds alg tt)
 hf-fold ds _ alg (just l@l-list) = hf-loop l ds alg
 hf-fold ds _ alg (just l@l-nat)  = hf-loop l ds alg
-
--- ★ a key other than a trampoline
-NotTr : ∀ {σ} → Key σ → Set
-NotTr (ktr1 _ _ _) = ⊥
-NotTr (ktrω _ _ _) = ⊥
-NotTr (ktro _ _ _) = ⊥
-NotTr (ktrc _ _)   = ⊥
-NotTr (ktrf _ _)   = ⊥
-{-# CATCHALL #-}
-NotTr _            = ⊤
 
 -- ★★ a block is block code
 hf-block : ∀ {σ} (κ : Key σ) → NotTr κ → HFree (blockᴵ κ)
