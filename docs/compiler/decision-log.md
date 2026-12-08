@@ -29207,7 +29207,7 @@ own SigOps.**
 - **Bound.** A `jmp` is one control step and covers the round's budget count (`cnt`).
 - No new premise.
 
-**D716 (2026-12-08, unattended, for review): `VRel.KR` is indexed by the current frame's root (`St`).**
+**D716 (2026-12-08, unattended, for review): `VRel.KR` is indexed by the current frame's root (`Σ St Root`).**
 - **The problem.** At `reti` (a round's `end` with the loop's frame on the return stack), the dispatch point `vp-disp ρ L nT` needs the machine's blocks to be the loop's function's. Before this change, `kr-loop`'s root was unrelated to the end point's root.
 - **The index:**
   - `kr-main` is at `mainF`;
@@ -29215,3 +29215,4 @@ own SigOps.**
   - `kr-call` puts the caller's `kr` at the caller's root, with any callee root `F′` on top.
 - **`VRelated.v-kr`** is at `ptF v-pt`, the point's root. A round's end and its dispatch then share the root by unification.
 - **Edits elsewhere:** the `KR` type in `VFrameKR.kr-frame`, `VStepCase.arm`, and the `subst` motives in VStepOut, VStepCall and VStepS.
+- **Amended:** the index is the root itself (`Σ St Root`), not only its `St`. Two roots of one `St` could name different functions, and the dispatch's frame is `rootFun ρ`.

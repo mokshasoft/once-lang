@@ -155,22 +155,22 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   T₀ = One ∷ [] ∣ One ∷ []
 
   -- (D716: indexed by the current frame's root: a loop's dispatch is in its own function)
-  data KR (rd : Rd) : St → ∀ {U′} → Kont U′ → Ret U′ T₀ → List Susp → Set where
-    kr-main : KR rd mainF mainK []ʳ []
+  data KR (rd : Rd) : Σ St Root → ∀ {U′} → Kont U′ → Ret U′ T₀ → List Susp → Set where
+    kr-main : KR rd (mainF , r-main) mainK []ʳ []
     -- a round's end: the dispatch, the loop's frame; below it, what the loop continues with
     kr-loop : ∀ {F E Es A B S T} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k′ : Codeᴵ (E ∷ Es ∣ B ∷ S) T}
                 {r : Ret T T₀} {st}
-            → Root F → (L : VLow F (loop {cnt = cnt} b ⨾ k′)) → KR rd F (VLow.k L) r st
-            → KR rd F (dispK {A = A} {B = B} (length (St.blks (VLow.σ L))) (suc (length (St.blks (VLow.σ L)))))
+            → (ρ : Root F) → (L : VLow F (loop {cnt = cnt} b ⨾ k′)) → KR rd (F , ρ) (VLow.k L) r st
+            → KR rd (F , ρ) (dispK {A = A} {B = B} (length (St.blks (VLow.σ L))) (suc (length (St.blks (VLow.σ L)))))
                     (case k′ (loop {cnt = cnt} b ⨾ k′) ∷ⁱ r) st
     -- a block's end: the return to the caller, suspended at its next point
-    kr-call : ∀ {F F′ t Es B S V} {k′ : Codeᴵ (t ⊳ Es ∣ B ∷ S) V} {es : Slots (t ⊳ Es)} {os : Stk S} {r : Ret V T₀}
+    kr-call : ∀ {F t Es B S V} {k′ : Codeᴵ (t ⊳ Es ∣ B ∷ S) V} {es : Slots (t ⊳ Es)} {os : Stk S} {r : Ret V T₀}
                 {fb bl e rs st}
             → (ρ : Root F) (L : VLow F k′)
             → fb ≡ fr (rootFun ρ) → bl ≡ St.blks F → rs ≡ topO (VLow.nm L)
             → EnvN rd e (Nms.envN (VLow.nm L)) es → StkN rd e (tlA (Nms.opdN (VLow.nm L))) os
-            → KR rd F (VLow.k L) r st
-            → KR rd F′ (retK {Es = t ⊳ []} {B = B} {S = []}) (frm k′ es os r) (susp fb bl e (codeOf _ L) rs ∷ st)
+            → KR rd (F , ρ) (VLow.k L) r st
+            → ∀ {ρ′ : Σ St Root} → KR rd ρ′ (retK {Es = t ⊳ []} {B = B} {S = []}) (frm k′ es os r) (susp fb bl e (codeOf _ L) rs ∷ st)
 
   ----------------------------------------------------------------------
   -- 5. ★★ THE RELATION
@@ -195,10 +195,10 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   HereV θ vp-halt m σ = Data.Empty.⊥
 
   -- the root a point is in
-  ptF : ∀ {sh U′} {c : Codeᴵ sh U′} → VPnt c → St
-  ptF (vp-low {F} ρ L)     = F
-  ptF (vp-disp {F} ρ L nT) = F
-  ptF vp-halt              = mainF
+  ptF : ∀ {sh U′} {c : Codeᴵ sh U′} → VPnt c → Σ St Root
+  ptF (vp-low {F} ρ L)     = F , ρ
+  ptF (vp-disp {F} ρ L nT) = F , ρ
+  ptF vp-halt              = mainF , r-main
 
   -- the continuation a point's code ends in
   ptK : ∀ {sh U′} {c : Codeᴵ sh U′} → VPnt c → Kont U′

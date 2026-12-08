@@ -148,7 +148,7 @@ module SC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     arm : ∀ {sh U′} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {F} (ρ : Root F) (L′ : VLow F c) {m n} (σ : VState) θ
         → VState.blocks σ ≡ St.blks F → VState.frame σ ≡ fr (rootFun ρ)
         → CfgN (rdOf θ σ) (VState.env σ) (VLow.nm L′) m → BelowN (St.fresh (VLow.σ L′)) (VLow.nm L′)
-        → KR (rdOf θ σ) F (VLow.k L′) r (VState.stack σ) → LocState.halted (Mem.loc (VState.vmem σ)) ≡ false
+        → KR (rdOf θ σ) (F , ρ) (VLow.k L′) r (VState.stack σ) → LocState.halted (Mem.loc (VState.vmem σ)) ≡ false
         → VRelated c r m n (record σ { code = codeOf F L′ })
     arm ρ L′ σ θ hb hf hn hbl kr ru = record
       { v-θ = θ ; v-pt = vp-low ρ L′ ; v-here = refl , hb , hf , hn , hbl ; v-kr = kr ; v-run = ru }
