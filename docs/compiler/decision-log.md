@@ -29139,3 +29139,11 @@ own SigOps.**
 - **`mute-na`/`mute-nio`** give `NoAlloc` (so `inj-keep` applies) and `ios t ≡ []`.
 - **`prim-θ`:** `step-prim-ren` keeps `θ`.
 - **`base-prim-ren` / `land-prim-ren`:** the machine stays (`stayL`).
+
+**D709 (2026-12-08, unattended, for review): `step₀`'s case at a cell-laid layer-out (`VBaseO.land-eout`/`land-eoutq`).**
+- `VStepOut.step-eout`/`step-eoutq` now also return `v-θ ≡`, the placement kept (`θ-subst`). They had no other users.
+- **The case:**
+  - the machine takes the load's `N` steps, with the log kept;
+  - `Inj` is kept by `inj-keep`, since the read's trace is `peek i ∷ []` or `[]`;
+  - the credit is kept (`m≤n+m`).
+- **Premise:** `muLay F₁ ≡ lay-cell`. A `lay-null` layer's read lowers to a join and stays plan item (iv).

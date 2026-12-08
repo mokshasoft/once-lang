@@ -89,15 +89,21 @@ module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   belowA-up []       _        le = tt
   belowA-up (n ∷ ns) (b , bs) le = below-up n b le , belowA-up ns bs le
 
-  -- ★ the step
+  -- a relation's places, its state rewritten
+  θ-subst : ∀ {sh U′} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m : Cfg sh} {n} {σ₁ σ₂ : VState} (e : σ₁ ≡ σ₂) (W : VRelated c r m n σ₁)
+          → VRelated.v-θ (subst (VRelated c r m n) e W) ≡ VRelated.v-θ W
+  θ-subst refl W = refl
+
+  -- ★ the step (D709: the placement kept)
   step-eout : ∀ {F₁ Es S U′} {k : Codeᴵ (LF∙ F₁ (μt F₁) ∷ μt F₁ ∷ Es ∣ S) U′} {r : Ret U′ T₀}
                 {es : Slots (μt F₁ ∷ Es)} {os : Stk S} {i v n σ}
-            → muLay F₁ ≡ lay-cell → see es ≡ mmu i v → VRelated (eout ⨾ k) r (es ∥ os) n σ
-            → Σ ℕ λ N → VRelated k r (vw v es ∥ os) n (stepsS P N σ) × logOf (stepsS P N σ) ≡ logOf σ
+            → muLay F₁ ≡ lay-cell → see es ≡ mmu i v → (V : VRelated (eout ⨾ k) r (es ∥ os) n σ)
+            → Σ ℕ λ N → Σ (VRelated k r (vw v es ∥ os) n (stepsS P N σ)) (λ W → VRelated.v-θ W ≡ VRelated.v-θ V)
+                × logOf (stepsS P N σ) ≡ logOf σ
   step-eout {F₁} {Es} {es = es} {os} {i} {v} {n} {σ} lc eqs
     record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow ((nn ∷ nv) ∥ₙ no) (ei , ec) kk kg σL fi)
            ; v-here = (hc , hb , hf , (pe , po) , ((bn , bv) , bo)) ; v-kr = kr ; v-run = ru } =
-    length dn , subst (λ τ → VRelated _ _ (vw v es ∥ os) n τ) (sym EQ) rel′ , trans (cong logOf EQ′) (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ Rn)))))
+    length dn , (subst (λ τ → VRelated _ _ (vw v es ∥ os) n τ) (sym EQ) rel′ , θ-subst (sym EQ) rel′) , trans (cong logOf EQ′) (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ Rn)))))
     where
       c   = St.fresh σL
       NW  = wsz (LF∙ F₁ (μt F₁))
@@ -143,12 +149,13 @@ module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   -- ★ the quiet read (a copy's): the same lowering
   step-eoutq : ∀ {F₁ Es S U′} {k : Codeᴵ (LF∙ F₁ (μt F₁) ∷ μt F₁ ∷ Es ∣ S) U′} {r : Ret U′ T₀}
                 {es : Slots (μt F₁ ∷ Es)} {os : Stk S} {i v n σ}
-            → muLay F₁ ≡ lay-cell → see es ≡ mmu i v → VRelated (eoutq ⨾ k) r (es ∥ os) n σ
-            → Σ ℕ λ N → VRelated k r (vw v es ∥ os) n (stepsS P N σ) × logOf (stepsS P N σ) ≡ logOf σ
+            → muLay F₁ ≡ lay-cell → see es ≡ mmu i v → (V : VRelated (eoutq ⨾ k) r (es ∥ os) n σ)
+            → Σ ℕ λ N → Σ (VRelated k r (vw v es ∥ os) n (stepsS P N σ)) (λ W → VRelated.v-θ W ≡ VRelated.v-θ V)
+                × logOf (stepsS P N σ) ≡ logOf σ
   step-eoutq {F₁} {Es} {es = es} {os} {i} {v} {n} {σ} lc eqs
     record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow ((nn ∷ nv) ∥ₙ no) (ei , ec) kk kg σL fi)
            ; v-here = (hc , hb , hf , (pe , po) , ((bn , bv) , bo)) ; v-kr = kr ; v-run = ru } =
-    length dn , subst (λ τ → VRelated _ _ (vw v es ∥ os) n τ) (sym EQ) rel′ , trans (cong logOf EQ′) (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ Rn)))))
+    length dn , (subst (λ τ → VRelated _ _ (vw v es ∥ os) n τ) (sym EQ) rel′ , θ-subst (sym EQ) rel′) , trans (cong logOf EQ′) (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ Rn)))))
     where
       c   = St.fresh σL
       NW  = wsz (LF∙ F₁ (μt F₁))
