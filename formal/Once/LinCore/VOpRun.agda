@@ -418,3 +418,99 @@ module O {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → S
       N  = needs s′ (length ws) 1 (AllocState.frame-slots (Mem.alloc m)) nd
       A  = armed s′ ws m hm (proj₁ N) (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m+n (length ws) 1) (proj₁ (proj₂ N))) vx
       R  = C (fsOf (bufIn 0 ws m)) (Armed.a-log A) 0 ws (vw-flat (sdom s) vx) (Armed.a-slots A)
+
+  ----------------------------------------------------------------------
+  -- ★ A HALT (`OpHalt`): the sigop the op's code runs halts the machine, its events logged
+  ----------------------------------------------------------------------
+
+  -- `OpHalt` at the sigop `opSig s mo` (at `mo = cmpOf s` it is `OpHalt` itself)
+  HaltC : (s : Sig) → Maybe (CmpAt (Sig.sA s)) → MV ⌜ sdom s ⌝ → List SigOpEvent → FlatState → Set
+  HaltC s mo x E fs = (inMem (SigOpInfo.conB (Sig.info s)) ≡ false) × ∀ d (wx : List W) → VW (LocState.heapMem (floc fs)) x wx → SlotsAt (slot fs) d wx
+                → (exec-sigop-halts (Sig.info (opSig s mo)) (arg s fs d wx) ≡ true)
+                  × (sigop-events (Sig.info (opSig s mo)) (arg s fs d wx) ≡ E)
+                  × (AbstractExec.exec-sigop-faults {FS} (Sig.info (opSig s mo)) (arg s fs d wx) ≡ false)
+
+  record HaltOut (E : List SigOpEvent) (m : Mem) (q : List W × Mem) : Set where
+    field
+      h-log : LocState.ev-log (Mem.loc (proj₂ q)) ≡ LocState.ev-log (Mem.loc m) ++ E
+      h-hlt : LocState.halted (Mem.loc (proj₂ q)) ≡ true
+
+  -- the armed state of a halting op, and the contract there
+  Armed-at : ∀ (s′ : Sig) {x : MV ⌜ sdom s′ ⌝} ws m K
+           → LocState.halted (Mem.loc m) ≡ false → needOp s′ (length ws) K ≤ AllocState.frame-slots (Mem.alloc m)
+           → VW (LocState.heapMem (Mem.loc m)) x ws → Armed s′ ws m (fsOf (bufIn 0 ws m))
+  Armed-at s′ ws m K hm nd vx =
+    armed s′ ws m hm (proj₁ N) (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m+n (length ws) K) (proj₁ (proj₂ N))) vx
+    where N = needs s′ (length ws) K (AllocState.frame-slots (Mem.alloc m)) nd
+
+  R-at : ∀ (s : Sig) (mo : Maybe (CmpAt (Sig.sA s))) {x : MV ⌜ sdom s ⌝} {E} ws m
+       → Armed (opSig s mo) ws m (fsOf (bufIn 0 ws m))
+       → (vx : VW (LocState.heapMem (Mem.loc m)) x ws)
+       → (∀ fs → LocState.ev-log (floc fs) ≡ LocState.ev-log (Mem.loc m) → HaltC s mo x E fs)
+       → (exec-sigop-halts (Sig.info (opSig s mo)) (arg s (fsOf (bufIn 0 ws m)) 0 ws) ≡ true)
+         × (sigop-events (Sig.info (opSig s mo)) (arg s (fsOf (bufIn 0 ws m)) 0 ws) ≡ E)
+         × (AbstractExec.exec-sigop-faults {FS} (Sig.info (opSig s mo)) (arg s (fsOf (bufIn 0 ws m)) 0 ws) ≡ false)
+  R-at s mo ws m A vx C =
+    proj₂ (C (fsOf (bufIn 0 ws m)) (Armed.a-log A)) 0 ws (vw-flat (sdom s) vx) (Armed.a-slots A)
+
+  private
+    or-true : ∀ {h} g → h ≡ true → h ∨ g ≡ true
+    or-true g refl = refl
+
+    -- the sigop halts at the armed state: whatever the answer's read-out leaves of it
+    halt-core : ∀ (s′ : Sig) {E} ws m K fs → Armed s′ ws m fs
+              → proj₂ (ansOut (kind (SigOpInfo.conB (Sig.info s′))) (length ws) K
+                    (run (instr-sigop (Sig.info s′)) (ansM (kind (SigOpInfo.conB (Sig.info s′))) (length ws) (mem (arg s′ fs 0 ws) (falloc fs)))))
+                ≡ run (instr-sigop (Sig.info s′)) (mem (arg s′ fs 0 ws) (falloc fs))
+              → exec-sigop-halts (Sig.info s′) (arg s′ fs 0 ws) ≡ true → sigop-events (Sig.info s′) (arg s′ fs 0 ws) ≡ E
+              → HaltOut E m (opRun s′ ws K m)
+    halt-core s′ ws m K fs A ke h0 ev = record
+      { h-log = trans (cong (λ q → LocState.ev-log (Mem.loc (proj₂ q))) (Armed.a-run A K))
+                      (trans (cong (λ z → LocState.ev-log (Mem.loc z)) ke) (cong₂ _++_ (Armed.a-log A) ev))
+      ; h-hlt = trans (cong (λ q → LocState.halted (Mem.loc (proj₂ q))) (Armed.a-run A K))
+                      (trans (cong (λ z → LocState.halted (Mem.loc z)) ke) (or-true _ h0)) }
+
+    in-mem : true ≡ false → Data.Empty.⊥
+    in-mem ()
+
+  private
+    haltN : ∀ (s : Sig) {x : MV ⌜ sdom s ⌝} {E} ws m K
+             → LocState.halted (Mem.loc m) ≡ false
+             → needOp (opSig s nothing) (length ws) K ≤ AllocState.frame-slots (Mem.alloc m)
+             → VW (LocState.heapMem (Mem.loc m)) x ws
+             → (∀ fs → LocState.ev-log (floc fs) ≡ LocState.ev-log (Mem.loc m) → HaltC s nothing x E fs)
+             → HaltOut E m (opRun (opSig s nothing) ws K m)
+    haltJ : ∀ (s : Sig) (o : CmpAt (Sig.sA s)) {x : MV ⌜ sdom s ⌝} {E} ws m K
+             → LocState.halted (Mem.loc m) ≡ false
+             → needOp (opSig s (just o)) (length ws) K ≤ AllocState.frame-slots (Mem.alloc m)
+             → VW (LocState.heapMem (Mem.loc m)) x ws
+             → (∀ fs → LocState.ev-log (floc fs) ≡ LocState.ev-log (Mem.loc m) → HaltC s (just o) x E fs)
+             → HaltOut E m (opRun (opSig s (just o)) ws K m)
+    haltN (sig (mk-info' nm c bA (ST.b-var {i = ()} _)))
+    haltN s@(sig (mk-info' nm c bA ST.b-Int)) ws m K hm nd vx C =
+      halt-core s ws m K _ (Armed-at s ws m K hm nd vx) refl (proj₁ (R-at s nothing ws m (Armed-at s ws m K hm nd vx) vx C)) (proj₁ (proj₂ (R-at s nothing ws m (Armed-at s ws m K hm nd vx) vx C)))
+    haltN s@(sig (mk-info' nm c bA ST.b-Float)) ws m K hm nd vx C =
+      halt-core s ws m K _ (Armed-at s ws m K hm nd vx) refl (proj₁ (R-at s nothing ws m (Armed-at s ws m K hm nd vx) vx C)) (proj₁ (proj₂ (R-at s nothing ws m (Armed-at s ws m K hm nd vx) vx C)))
+    haltN s@(sig (mk-info' nm c bA ST.b-Unit)) ws m K hm nd vx C =
+      halt-core s ws m K _ (Armed-at s ws m K hm nd vx) refl (proj₁ (R-at s nothing ws m (Armed-at s ws m K hm nd vx) vx C)) (proj₁ (proj₂ (R-at s nothing ws m (Armed-at s ws m K hm nd vx) vx C)))
+    haltN s@(sig (mk-info' nm c bA ST.b-Void)) ws m K hm nd vx C =
+      halt-core s ws m K _ (Armed-at s ws m K hm nd vx) refl (proj₁ (R-at s nothing ws m (Armed-at s ws m K hm nd vx) vx C)) (proj₁ (proj₂ (R-at s nothing ws m (Armed-at s ws m K hm nd vx) vx C)))
+    haltN s@(sig (mk-info' nm c bA (ST.b-* _ _))) ws m K hm nd vx C =
+      Data.Empty.⊥-elim (in-mem (proj₁ (C (fsOf (bufIn 0 ws m)) (Armed.a-log (Armed-at s ws m K hm nd vx)))))
+    haltN s@(sig (mk-info' nm c bA (ST.b-+ _ _))) ws m K hm nd vx C =
+      Data.Empty.⊥-elim (in-mem (proj₁ (C (fsOf (bufIn 0 ws m)) (Armed.a-log (Armed-at s ws m K hm nd vx)))))
+    haltJ s@(sig (mk-info' nm c (ST.b-* ST.b-Int ST.b-Int) bB)) o@(int-c op) ws m K hm nd vx C =
+      halt-core (opSig s (just o)) ws m K _ (Armed-at (opSig s (just o)) ws m K hm nd vx) refl (proj₁ (R-at s (just o) ws m (Armed-at (opSig s (just o)) ws m K hm nd vx) vx C)) (proj₁ (proj₂ (R-at s (just o) ws m (Armed-at (opSig s (just o)) ws m K hm nd vx) vx C)))
+    haltJ s@(sig (mk-info' nm c (ST.b-* ST.b-Float ST.b-Float) bB)) o@(flt-c op) ws m K hm nd vx C =
+      halt-core (opSig s (just o)) ws m K _ (Armed-at (opSig s (just o)) ws m K hm nd vx) refl (proj₁ (R-at s (just o) ws m (Armed-at (opSig s (just o)) ws m K hm nd vx) vx C)) (proj₁ (proj₂ (R-at s (just o) ws m (Armed-at (opSig s (just o)) ws m K hm nd vx) vx C)))
+
+  -- ★★ A HALTING OP ON THE MACHINE: by the contract at the machine's history, the machine halts, its events logged
+  halt-run : ∀ (s : Sig) (mo : Maybe (CmpAt (Sig.sA s))) {x : MV ⌜ sdom s ⌝} {E} ws m K
+           → LocState.halted (Mem.loc m) ≡ false
+           → needOp (opSig s mo) (length ws) K ≤ AllocState.frame-slots (Mem.alloc m)
+           → VW (LocState.heapMem (Mem.loc m)) x ws
+           → (∀ fs → LocState.ev-log (floc fs) ≡ LocState.ev-log (Mem.loc m) → HaltC s mo x E fs)
+           → HaltOut E m (opRun (opSig s mo) ws K m)
+  halt-run s nothing  = haltN s
+  halt-run s (just o) = haltJ s o
+
