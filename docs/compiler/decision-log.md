@@ -29216,3 +29216,11 @@ own SigOps.**
 - **`VRelated.v-kr`** is at `ptF v-pt`, the point's root. A round's end and its dispatch then share the root by unification.
 - **Edits elsewhere:** the `KR` type in `VFrameKR.kr-frame`, `VStepCase.arm`, and the `subst` motives in VStepOut, VStepCall and VStepS.
 - **Amended:** the index is the root itself (`Σ St Root`), not only its `St`. Two roots of one `St` could name different functions, and the dispatch's frame is `rootFun ρ`.
+
+**D717 (2026-12-08, unattended, for review): `BaseR.hfr : HFreeR r`, so what the return stack resumes is block code.**
+- `HFreeR` asks `HFree` of each frame's code and each loop entry's code (`frm k …`, `k ∷ⁱ r`).
+- `reti` and `ret` land at that code, and their `BaseR.hf` comes from here.
+- **How the steps keep it:**
+  - every step that leaves `r` alone passes it on;
+  - the loop's entry adds `HFree (case k′ (loop b ⨾ k′))` from the loop's own `HFree`;
+  - main's start is `[]ʳ`, so `tt`.

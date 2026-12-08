@@ -86,10 +86,10 @@ module SM {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
              → InvI (es ∥ v ∷ˢ os) r n h → CIn (call (kfold ds′ LIST alg) ⨾ k)
              → BaseR (call (kfold ds′ LIST alg) ⨾ k) r (es ∥ v ∷ˢ os) n σ k₀
              → Land st σ k₀
-    land-sum {σ = σ} {k₀ = k₀} {t = t} sf st inv C (base V (_ , hfk) inj) =
+    land-sum {σ = σ} {k₀ = k₀} {t = t} sf st inv C (base V (_ , hfk) inj hfr) =
       case sum-step A V (InvI.i-h inv) (inj (InvI.i-h inv)) sf C (hf-nh hfk) st of λ where
         S → land (SumStep.N S) (loops (SumStep.rest S) + 0) (SumStep.rest S) (SumStep.nio S)
-                 (base (SumStep.base S) hfk (SumStep.inj′ S)) refl
+                 (base (SumStep.base S) hfk (SumStep.inj′ S) hfr) refl
                  (trans (SumStep.log S) (sym (trans (cong (λ z → LocState.ev-log (locOf {FS} ldConst fr σ) ++ map ioEvent z) (SumStep.iot S)) (++-identityʳ _))))
                  (subst (λ z → z + 0 ≤ _) (sym (SumStep.zl S)) z≤n)
 

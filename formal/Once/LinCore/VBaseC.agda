@@ -67,13 +67,13 @@ module CB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
               → (Disp b → Land (StepI.i-case₁ {c₁ = c₁} {c₂ = c₂} {r = r} {es = es} {a = a} {os = os} {n = n}) σ k₀)
               → LowPt (VRelated.v-pt (BaseR.rel b)) ⊎ Disp b
               → Land (StepI.i-case₁ {c₁ = c₁} {c₂ = c₂} {r = r} {es = es} {a = a} {os = os} {n = n}) σ k₀
-    case₁-dec {c₁ = c₁} {c₂} {r} {es} {a} {os} {n} {k₀ = k₀} inv (base V (hf₁ , _) inj) owe (inj₁ lp) =
+    case₁-dec {c₁ = c₁} {c₂} {r} {es} {a} {os} {n} {k₀ = k₀} inv (base V (hf₁ , _) inj hfr) owe (inj₁ lp) =
       case step-case₁ V lp of λ where
         (W , θW , LOG) →
           land 1 k₀ done refl
                (base W hf₁ (λ {h′} inv′ → subst (λ θ → Inj θ h′) (sym θW)
                   (inj-keep (StepI.i-case₁ {c₁ = c₁} {c₂ = c₂} {r = r} {es = es} {a = a} {os = os} {n = n})
-                            (InvI.i-h inv) [] (inj (InvI.i-h inv)) inv′)))
+                            (InvI.i-h inv) [] (inj (InvI.i-h inv)) inv′)) hfr)
                refl (trans LOG (sym (++-identityʳ _))) (m≤n+m k₀ _)
     case₁-dec inv b owe (inj₂ d) = owe d
 
@@ -83,13 +83,13 @@ module CB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
               → (Disp b → Land (StepI.i-case₂ {c₁ = c₁} {c₂ = c₂} {r = r} {es = es} {b = b′} {os = os} {n = n}) σ k₀)
               → LowPt (VRelated.v-pt (BaseR.rel b)) ⊎ Disp b
               → Land (StepI.i-case₂ {c₁ = c₁} {c₂ = c₂} {r = r} {es = es} {b = b′} {os = os} {n = n}) σ k₀
-    case₂-dec {c₁ = c₁} {c₂} {r} {es} {b′} {os} {n} {k₀ = k₀} inv (base V (_ , hf₂) inj) owe (inj₁ lp) =
+    case₂-dec {c₁ = c₁} {c₂} {r} {es} {b′} {os} {n} {k₀ = k₀} inv (base V (_ , hf₂) inj hfr) owe (inj₁ lp) =
       case step-case₂ V lp of λ where
         (W , θW , LOG) →
           land 1 k₀ done refl
                (base W hf₂ (λ {h′} inv′ → subst (λ θ → Inj θ h′) (sym θW)
                   (inj-keep (StepI.i-case₂ {c₁ = c₁} {c₂ = c₂} {r = r} {es = es} {b = b′} {os = os} {n = n})
-                            (InvI.i-h inv) [] (inj (InvI.i-h inv)) inv′)))
+                            (InvI.i-h inv) [] (inj (InvI.i-h inv)) inv′)) hfr)
                refl (trans LOG (sym (++-identityʳ _))) (m≤n+m k₀ _)
     case₂-dec inv b owe (inj₂ d) = owe d
 
@@ -113,24 +113,24 @@ module CB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                   {r : Ret U′ T₀} {e es} {os : Stk S} {n σ h k₀}
               → (q : see es ≡ minl e) → InvI (es ∥ os) r n h → BaseR (ecase c₁ c₂) r (es ∥ os) n σ k₀
               → Land (StepI.i-ecase₁ {c₁ = c₁} {c₂ = c₂} {r = r} {es = es} {os = os} {n = n} q) σ k₀
-  land-ecase₁ {c₁ = c₁} {c₂} {r} {es = es} {os} {n} {k₀ = k₀} q inv (base V (hf₁ , _) inj) =
+  land-ecase₁ {c₁ = c₁} {c₂} {r} {es = es} {os} {n} {k₀ = k₀} q inv (base V (hf₁ , _) inj hfr) =
     case step-ecase₁ q V of λ where
       (W , θW , LOG) →
         land 1 k₀ done refl
              (base W hf₁ (λ {h′} inv′ → subst (λ θ → Inj θ h′) (sym θW)
                 (inj-keep (StepI.i-ecase₁ {c₁ = c₁} {c₂ = c₂} {r = r} {es = es} {os = os} {n = n} q)
-                          (InvI.i-h inv) [] (inj (InvI.i-h inv)) inv′)))
+                          (InvI.i-h inv) [] (inj (InvI.i-h inv)) inv′)) hfr)
              refl (trans LOG (sym (++-identityʳ _))) (m≤n+m k₀ _)
 
   land-ecase₂ : ∀ {E₁ E₂ Es S U′} {c₁ : Codeᴵ (E₁ ∷ (E₁ ⊕t E₂) ∷ Es ∣ S) U′} {c₂ : Codeᴵ (E₂ ∷ (E₁ ⊕t E₂) ∷ Es ∣ S) U′}
                   {r : Ret U′ T₀} {e es} {os : Stk S} {n σ h k₀}
               → (q : see es ≡ minr e) → InvI (es ∥ os) r n h → BaseR (ecase c₁ c₂) r (es ∥ os) n σ k₀
               → Land (StepI.i-ecase₂ {c₁ = c₁} {c₂ = c₂} {r = r} {es = es} {os = os} {n = n} q) σ k₀
-  land-ecase₂ {c₁ = c₁} {c₂} {r} {es = es} {os} {n} {k₀ = k₀} q inv (base V (_ , hf₂) inj) =
+  land-ecase₂ {c₁ = c₁} {c₂} {r} {es = es} {os} {n} {k₀ = k₀} q inv (base V (_ , hf₂) inj hfr) =
     case step-ecase₂ q V of λ where
       (W , θW , LOG) →
         land 1 k₀ done refl
              (base W hf₂ (λ {h′} inv′ → subst (λ θ → Inj θ h′) (sym θW)
                 (inj-keep (StepI.i-ecase₂ {c₁ = c₁} {c₂ = c₂} {r = r} {es = es} {os = os} {n = n} q)
-                          (InvI.i-h inv) [] (inj (InvI.i-h inv)) inv′)))
+                          (InvI.i-h inv) [] (inj (InvI.i-h inv)) inv′)) hfr)
              refl (trans LOG (sym (++-identityʳ _))) (m≤n+m k₀ _)

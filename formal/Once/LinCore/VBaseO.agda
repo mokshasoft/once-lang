@@ -63,12 +63,12 @@ module OB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             → muLay F₁ ≡ lay-cell → (eq : see es ≡ mmu i v) → InvI (es ∥ os) r n h
             → BaseR (eout ⨾ k) r (es ∥ os) n σ k₀
             → Land (StepI.i-shuffle {k = k} {r = r} {n = n} (sh-eout eq)) σ k₀
-  land-eout {k = k} {r = r} {n = n} {σ = σ} {k₀ = k₀} lc eq inv (base V (_ , hfk) inj) =
+  land-eout {k = k} {r = r} {n = n} {σ = σ} {k₀ = k₀} lc eq inv (base V (_ , hfk) inj hfr) =
     case step-eout lc eq V of λ where
       (N , (W , θW) , LOG) →
         land N k₀ done refl
              (base W hfk (λ {h′} inv′ → subst (λ θ → Inj θ h′) (sym θW)
-                (inj-keep (StepI.i-shuffle {k = k} {r = r} {n = n} (sh-eout eq)) (InvI.i-h inv) (tt ∷ []) (inj (InvI.i-h inv)) inv′)))
+                (inj-keep (StepI.i-shuffle {k = k} {r = r} {n = n} (sh-eout eq)) (InvI.i-h inv) (tt ∷ []) (inj (InvI.i-h inv)) inv′)) hfr)
              refl (trans LOG (sym (++-identityʳ _))) (m≤n+m k₀ _)
 
   land-eoutq : ∀ {F₁ Es S U′} {k : Codeᴵ (LF∙ F₁ (μt F₁) ∷ μt F₁ ∷ Es ∣ S) U′} {r : Ret U′ T₀}
@@ -76,12 +76,12 @@ module OB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
              → muLay F₁ ≡ lay-cell → (eq : see es ≡ mmu i v) → InvI (es ∥ os) r n h
              → BaseR (eoutq ⨾ k) r (es ∥ os) n σ k₀
              → Land (StepI.i-shuffle {k = k} {r = r} {n = n} (sh-eoutq eq)) σ k₀
-  land-eoutq {k = k} {r = r} {n = n} {σ = σ} {k₀ = k₀} lc eq inv (base V (_ , hfk) inj) =
+  land-eoutq {k = k} {r = r} {n = n} {σ = σ} {k₀ = k₀} lc eq inv (base V (_ , hfk) inj hfr) =
     case step-eoutq lc eq V of λ where
       (N , (W , θW) , LOG) →
         land N k₀ done refl
              (base W hfk (λ {h′} inv′ → subst (λ θ → Inj θ h′) (sym θW)
-                (inj-keep (StepI.i-shuffle {k = k} {r = r} {n = n} (sh-eoutq eq)) (InvI.i-h inv) [] (inj (InvI.i-h inv)) inv′)))
+                (inj-keep (StepI.i-shuffle {k = k} {r = r} {n = n} (sh-eoutq eq)) (InvI.i-h inv) [] (inj (InvI.i-h inv)) inv′)) hfr)
              refl (trans LOG (sym (++-identityʳ _))) (m≤n+m k₀ _)
 
   private

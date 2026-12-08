@@ -40,7 +40,7 @@ module Once.LinCore.VBaseR
 
 open import Once.LinCore.Core fmt using (One; Defs; LTm)
 open import Once.LinCore.Image fmt bw using (Codeᴵ; Insᴵ; end; _⨾_; case; ecase; halted; loop; open1; openω; nopen; copen; reclose; fopen)
-open import Once.LinCore.ImageRun fmt ans bw using (Ret; StepI)
+open import Once.LinCore.ImageRun fmt ans bw using (Ret; StepI; []ʳ; frm; _∷ⁱ_)
 open import Once.LinCore.ImageSim fmt ans bw using (StepsI; done; loops; isLoop)
 open import Once.LinCore.StepOp fmt ans bw using (evsOf; ioEvent)
 open import Once.LinCore.LayerSim fmt ans bw using (locOf; vctrls)
@@ -79,6 +79,12 @@ mutual
   HFreeI fopen    = ⊥
   {-# CATCHALL #-}
   HFreeI _        = ⊤
+
+-- ★ (D717) what the return stack resumes is block code too: each frame's and loop's code
+HFreeR : ∀ {U T} → Ret U T → Set
+HFreeR []ʳ             = ⊤
+HFreeR (frm k es os r) = HFree k × HFreeR r
+HFreeR (k ∷ⁱ r)        = HFree k × HFreeR r
 
 hf-nh : ∀ {sh U} {c : Codeᴵ sh U} → HFree c → c ≡ halted → ⊥
 hf-nh () refl
@@ -164,6 +170,7 @@ module BR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       rel : VRelated c r m n σ
       hf  : HFree c
       inj : ∀ {h} → InvH m r n h → Inj (VRelated.v-θ rel) h
+      hfr : HFreeR r
 
   -- no base point is halted
   no-halted₀ : ∀ {sh U′} {r : Ret U′ T₀} {m n σ k} → BaseR (halted {sh} {U′}) r m n σ k → ⊥

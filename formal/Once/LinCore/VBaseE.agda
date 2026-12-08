@@ -66,6 +66,6 @@ module EB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
               × ending (lo (stepsS Pv N σ)) ≡ (true , LocState.faulted (lo σ))
               × LocState.ev-log (lo (stepsS Pv N σ)) ≡ LocState.ev-log (lo σ)
               × LocState.halted (lo σ) ≡ false
-  end-out {σ = σ} (base record { v-pt = vp-low ρ (vlow nm ev k kg σL fi) ; v-here = (hc , _) ; v-kr = kr-main ; v-run = ru } _ _) =
+  end-out {σ = σ} (base record { v-pt = vp-low ρ (vlow nm ev k kg σL fi) ; v-here = (hc , _) ; v-kr = kr-main ; v-run = ru } _ _ _) =
     let E = leave-step σ hc ru
     in 1 , cong (λ τ → LocState.halted (lo τ)) E , cong (λ τ → ending (lo τ)) E , cong (λ τ → LocState.ev-log (lo τ)) E , ru

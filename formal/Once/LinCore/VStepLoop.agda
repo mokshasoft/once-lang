@@ -232,12 +232,12 @@ module SL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                 {k : Codeᴵ (E ∷ Es ∣ B ∷ S) U′} {r : Ret U′ T₀} {m n σ h k₀}
             → InvI m r n h → BaseR (loop {cnt = cnt} body ⨾ k) r m n σ k₀
             → Land (StepI.i-loop {cnt = cnt} {body = body} {k = k} {r = r} {m = m} {n = n}) σ k₀
-  land-loop {cnt = cnt} {body} {k} {r} {m} {n} {k₀ = k₀} inv (base V (hfb , _) inj) =
+  land-loop {cnt = cnt} {body} {k} {r} {m} {n} {k₀ = k₀} inv (base V (hfb , hfk) inj hfr) =
     case step-loop V of λ where
       (W , θW , LOG , VC) →
         land 1 k₀ done refl
              (base W hfb (λ {h′} inv′ → subst (λ θ → Inj θ h′) (sym θW)
                 (inj-keep (StepI.i-loop {cnt = cnt} {body = body} {k = k} {r = r} {m = m} {n = n})
-                          (InvI.i-h inv) [] (inj (InvI.i-h inv)) inv′)))
+                          (InvI.i-h inv) [] (inj (InvI.i-h inv)) inv′)) ((hfk , (hfb , hfk)) , hfr))
              refl (trans LOG (sym (++-identityʳ _)))
              (subst (λ z → (if cnt then 1 else 0) + k₀ ≤ (z + 0) + k₀) (sym VC) (cnt-le cnt k₀))
