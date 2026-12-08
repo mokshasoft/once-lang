@@ -88,6 +88,7 @@ open import Once.LinCore.VBaseR fmt ans bw using (HFree; hf-nh)
 import Once.LinCore.VRun
 import Once.LinCore.VRunAhead
 import Once.LinCore.VFit
+import Once.LinCore.VHaltOp
 open import Data.List.Relation.Unary.All using (All)
 import Once.LinCore.Lower
 import Once.LinCore.LayerSim
@@ -207,11 +208,6 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                   → AgAt (StepI.i-prim {k = k} {r = r} {es = es} {os = os} run) σ → FitS σ
                   → ¬ PrimDone g
                   → Land (StepI.i-prim {k = k} {r = r} {es = es} {os = os} run) σ k₀
-      -- an op whose block halts (the image stops: VHalt)
-      o-halt : ∀ {Δ} {ds′ : Defs Δ} {Es} {s : Sig} {S U} {k : Codeᴵ (Es ∣ ⌜ scod s ⌝ ∷ S) U} {r : Ret U T₀} {es}
-                  {x : MV ⌜ sdom s ⌝} {os n t}
-              → (p : OpPath (opF s (toF (sdom s) (er x))) t (inj₂ halted))
-              → Step (StepI.i-opend {ds = ds′} {s = s} {k = k} {r = r} {es = es} {x = x} {os = os} {n = n} p)
       -- (D724) a key no recognised sum fold's: the functions hold its block's own lowering under its index's name
       o-fn : ∀ {σ′ : BSig} {κ : Key σ′} (p : (σ′ , κ) ∈ allK (univ ds f)) → NotSum κ
            → Machine.findFn {FS} {ℕ} Data.Nat._≟_ ldConst fr Pv (e-fn (nameOf (idx p))) ≡ just (rootFun (r-blk p))
@@ -282,6 +278,15 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     prim-code run inv kin b pc ag fσ (yes c) = land-done o-lit c run ag fσ inv b
     prim-code run inv kin b pc ag fσ (no nc) = o-prim-code run inv kin b pc ag fσ nc
 
+    -- (D738) an op whose block halts: the machine's one step halts it, the contract's events logged (VHaltOp)
+    halt-case : ∀ {Δ} {ds′ : Defs Δ} {Es} {s : Sig} {S U} {k : Codeᴵ (Es ∣ ⌜ scod s ⌝ ∷ S) U} {r : Ret U T₀} {es}
+                  {x : MV ⌜ sdom s ⌝} {os n t}
+              → (p : OpPath (opF s (toF (sdom s) (er x))) t (inj₂ halted))
+              → Step (StepI.i-opend {ds = ds′} {s = s} {k = k} {r = r} {es = es} {x = x} {os = os} {n = n} p)
+    halt-case p {k = k} inv kin (base V _ _ _ fok) ag fσ =
+      1 , k , inj₂ (refl , proj₁ H , 0 , VRelated.v-run V , proj₁ (proj₂ H)) , proj₂ (proj₂ H) , Data.Nat.Properties.m≤n+m k _
+      where H = Once.LinCore.VHaltOp.HO.halt-step fmt ans bw {FS} ds f ldConst fr wordOf Pv V fσ fok ag
+
     -- the exchange, by the node's layout
     xchg-dec : ∀ {Es F S U} {k : Codeᴵ (Es ∣ μt F ∷ LF∙ F (μt F) ∷ S) U} {r : Ret U T₀} {es}
                  {x x′ : MV (μt F)} {a a′ : MV (LF∙ F (μt F))} {os n}
@@ -301,7 +306,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       ; s-shuffle = λ s → lift (sh-case s)
       ; s-xchg    = λ g → lift (xchg-case g)
       ; s-prim    = λ run inv kin b ag fσ → toAhead (land-prim run inv b (λ pc → prim-code run inv kin b pc ag fσ (primDone? _)))
-      ; s-opend   = λ p → o-halt p
+      ; s-opend   = λ p → halt-case p
       ; s-case₁   = lift (λ inv kin b ag → land-case₁ inv b (land-disp₁ inv b))
       ; s-case₂   = lift (λ inv kin b ag → land-case₂ inv b (land-disp₂ inv b))
       ; s-ecase₁  = λ q → lift (λ inv kin b ag → land-ecase₁ q inv b)

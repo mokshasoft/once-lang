@@ -139,6 +139,7 @@ module O {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → S
       a-log   : LocState.ev-log (floc fs) ≡ LocState.ev-log (Mem.loc m)
       a-hp    : LocState.heapMem (floc fs) ≡ LocState.heapMem (Mem.loc m)
       a-hlt   : LocState.halted (floc fs) ≡ false
+      a-end   : ending (floc fs) ≡ ending (Mem.loc m)
       a-slots : SlotsAt (slot fs) 0 ws
       a-range : range-ok (live-frames (falloc fs)) (arg-words (SigOpInfo.baseA (Sig.info s))) (readReg (LocState.regs (arg s fs 0 ws)) Input1) ≡ true
 
@@ -194,6 +195,7 @@ module O {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → S
     ; a-log   = VBuf.v-log V
     ; a-hp    = VBuf.v-hp V
     ; a-hlt   = trans (VBuf.v-hlt V) hm
+    ; a-end   = cong₂ _,_ (VBuf.v-lft V) (VBuf.v-flt V)
     ; a-slots = holds-slots (Mem.loc m₀) (AllocState.current-frame (Mem.alloc m₀)) 0 ws
                   (subst (λ a → Once.LinCore.EmitBuf.Holds fmt {FS} (Mem.loc m₀) (AllocState.current-frame a) 0 ws) (sym (VBuf.v-alloc V)) (VBuf.v-holds V))
     ; a-range = arm-range s (fsOf m₀) B (subst (_≤ suc B) refl le′) bf₀ vx }
@@ -434,6 +436,7 @@ module O {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → S
     field
       h-log : LocState.ev-log (Mem.loc (proj₂ q)) ≡ LocState.ev-log (Mem.loc m) ++ E
       h-hlt : LocState.halted (Mem.loc (proj₂ q)) ≡ true
+      h-end : ending (Mem.loc (proj₂ q)) ≡ ending (Mem.loc m)
 
   -- the armed state of a halting op, and the contract there
   Armed-at : ∀ (s′ : Sig) {x : MV ⌜ sdom s′ ⌝} ws m K
@@ -463,12 +466,18 @@ module O {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → S
                     (run (instr-sigop (Sig.info s′)) (ansM (kind (SigOpInfo.conB (Sig.info s′))) (length ws) (mem (arg s′ fs 0 ws) (falloc fs)))))
                 ≡ run (instr-sigop (Sig.info s′)) (mem (arg s′ fs 0 ws) (falloc fs))
               → exec-sigop-halts (Sig.info s′) (arg s′ fs 0 ws) ≡ true → sigop-events (Sig.info s′) (arg s′ fs 0 ws) ≡ E
+              → AbstractExec.exec-sigop-faults {FS} (Sig.info s′) (arg s′ fs 0 ws) ≡ false
+              → sigop-gate (falloc fs) (Sig.info s′) (arg s′ fs 0 ws) ≡ true
               → HaltOut E m (opRun s′ ws K m)
-    halt-core s′ ws m K fs A ke h0 ev = record
+    halt-core s′ ws m K fs A ke h0 ev fl gt = record
       { h-log = trans (cong (λ q → LocState.ev-log (Mem.loc (proj₂ q))) (Armed.a-run A K))
                       (trans (cong (λ z → LocState.ev-log (Mem.loc z)) ke) (cong₂ _++_ (Armed.a-log A) ev))
       ; h-hlt = trans (cong (λ q → LocState.halted (Mem.loc (proj₂ q))) (Armed.a-run A K))
-                      (trans (cong (λ z → LocState.halted (Mem.loc z)) ke) (or-true _ h0)) }
+                      (trans (cong (λ z → LocState.halted (Mem.loc z)) ke) (or-true _ h0))
+      ; h-end = trans (cong (λ q → ending (Mem.loc (proj₂ q))) (Armed.a-run A K))
+                      (trans (cong (λ z → ending (Mem.loc z)) ke)
+                             (trans (cong₂ (λ a g → LocState.left (arg s′ fs 0 ws) , (a ∨ (not g ∨ LocState.faulted (arg s′ fs 0 ws)))) fl gt)
+                                    (Armed.a-end A))) }
 
     in-mem : true ≡ false → Data.Empty.⊥
     in-mem ()
@@ -488,21 +497,21 @@ module O {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → S
              → HaltOut E m (opRun (opSig s (just o)) ws K m)
     haltN (sig (mk-info' nm c bA (ST.b-var {i = ()} _)))
     haltN s@(sig (mk-info' nm c bA ST.b-Int)) ws m K hm nd vx C =
-      halt-core s ws m K _ (Armed-at s ws m K hm nd vx) refl (proj₁ (R-at s nothing ws m (Armed-at s ws m K hm nd vx) vx C)) (proj₁ (proj₂ (R-at s nothing ws m (Armed-at s ws m K hm nd vx) vx C)))
+      halt-core s ws m K _ (Armed-at s ws m K hm nd vx) refl (proj₁ (R-at s nothing ws m (Armed-at s ws m K hm nd vx) vx C)) (proj₁ (proj₂ (R-at s nothing ws m (Armed-at s ws m K hm nd vx) vx C))) (proj₂ (proj₂ (R-at s nothing ws m (Armed-at s ws m K hm nd vx) vx C))) (cong (λ g → g ∧ true) (Armed.a-range (Armed-at s ws m K hm nd vx)))
     haltN s@(sig (mk-info' nm c bA ST.b-Float)) ws m K hm nd vx C =
-      halt-core s ws m K _ (Armed-at s ws m K hm nd vx) refl (proj₁ (R-at s nothing ws m (Armed-at s ws m K hm nd vx) vx C)) (proj₁ (proj₂ (R-at s nothing ws m (Armed-at s ws m K hm nd vx) vx C)))
+      halt-core s ws m K _ (Armed-at s ws m K hm nd vx) refl (proj₁ (R-at s nothing ws m (Armed-at s ws m K hm nd vx) vx C)) (proj₁ (proj₂ (R-at s nothing ws m (Armed-at s ws m K hm nd vx) vx C))) (proj₂ (proj₂ (R-at s nothing ws m (Armed-at s ws m K hm nd vx) vx C))) (cong (λ g → g ∧ true) (Armed.a-range (Armed-at s ws m K hm nd vx)))
     haltN s@(sig (mk-info' nm c bA ST.b-Unit)) ws m K hm nd vx C =
-      halt-core s ws m K _ (Armed-at s ws m K hm nd vx) refl (proj₁ (R-at s nothing ws m (Armed-at s ws m K hm nd vx) vx C)) (proj₁ (proj₂ (R-at s nothing ws m (Armed-at s ws m K hm nd vx) vx C)))
+      halt-core s ws m K _ (Armed-at s ws m K hm nd vx) refl (proj₁ (R-at s nothing ws m (Armed-at s ws m K hm nd vx) vx C)) (proj₁ (proj₂ (R-at s nothing ws m (Armed-at s ws m K hm nd vx) vx C))) (proj₂ (proj₂ (R-at s nothing ws m (Armed-at s ws m K hm nd vx) vx C))) (cong (λ g → g ∧ true) (Armed.a-range (Armed-at s ws m K hm nd vx)))
     haltN s@(sig (mk-info' nm c bA ST.b-Void)) ws m K hm nd vx C =
-      halt-core s ws m K _ (Armed-at s ws m K hm nd vx) refl (proj₁ (R-at s nothing ws m (Armed-at s ws m K hm nd vx) vx C)) (proj₁ (proj₂ (R-at s nothing ws m (Armed-at s ws m K hm nd vx) vx C)))
+      halt-core s ws m K _ (Armed-at s ws m K hm nd vx) refl (proj₁ (R-at s nothing ws m (Armed-at s ws m K hm nd vx) vx C)) (proj₁ (proj₂ (R-at s nothing ws m (Armed-at s ws m K hm nd vx) vx C))) (proj₂ (proj₂ (R-at s nothing ws m (Armed-at s ws m K hm nd vx) vx C))) (cong (λ g → g ∧ true) (Armed.a-range (Armed-at s ws m K hm nd vx)))
     haltN s@(sig (mk-info' nm c bA (ST.b-* _ _))) ws m K hm nd vx C =
       Data.Empty.⊥-elim (in-mem (proj₁ (C (fsOf (bufIn 0 ws m)) (Armed.a-log (Armed-at s ws m K hm nd vx)))))
     haltN s@(sig (mk-info' nm c bA (ST.b-+ _ _))) ws m K hm nd vx C =
       Data.Empty.⊥-elim (in-mem (proj₁ (C (fsOf (bufIn 0 ws m)) (Armed.a-log (Armed-at s ws m K hm nd vx)))))
     haltJ s@(sig (mk-info' nm c (ST.b-* ST.b-Int ST.b-Int) bB)) o@(int-c op) ws m K hm nd vx C =
-      halt-core (opSig s (just o)) ws m K _ (Armed-at (opSig s (just o)) ws m K hm nd vx) refl (proj₁ (R-at s (just o) ws m (Armed-at (opSig s (just o)) ws m K hm nd vx) vx C)) (proj₁ (proj₂ (R-at s (just o) ws m (Armed-at (opSig s (just o)) ws m K hm nd vx) vx C)))
+      halt-core (opSig s (just o)) ws m K _ (Armed-at (opSig s (just o)) ws m K hm nd vx) refl (proj₁ (R-at s (just o) ws m (Armed-at (opSig s (just o)) ws m K hm nd vx) vx C)) (proj₁ (proj₂ (R-at s (just o) ws m (Armed-at (opSig s (just o)) ws m K hm nd vx) vx C))) (proj₂ (proj₂ (R-at s (just o) ws m (Armed-at (opSig s (just o)) ws m K hm nd vx) vx C))) (cong (λ g → g ∧ true) (Armed.a-range (Armed-at (opSig s (just o)) ws m K hm nd vx)))
     haltJ s@(sig (mk-info' nm c (ST.b-* ST.b-Float ST.b-Float) bB)) o@(flt-c op) ws m K hm nd vx C =
-      halt-core (opSig s (just o)) ws m K _ (Armed-at (opSig s (just o)) ws m K hm nd vx) refl (proj₁ (R-at s (just o) ws m (Armed-at (opSig s (just o)) ws m K hm nd vx) vx C)) (proj₁ (proj₂ (R-at s (just o) ws m (Armed-at (opSig s (just o)) ws m K hm nd vx) vx C)))
+      halt-core (opSig s (just o)) ws m K _ (Armed-at (opSig s (just o)) ws m K hm nd vx) refl (proj₁ (R-at s (just o) ws m (Armed-at (opSig s (just o)) ws m K hm nd vx) vx C)) (proj₁ (proj₂ (R-at s (just o) ws m (Armed-at (opSig s (just o)) ws m K hm nd vx) vx C))) (proj₂ (proj₂ (R-at s (just o) ws m (Armed-at (opSig s (just o)) ws m K hm nd vx) vx C))) (cong (λ g → g ∧ true) (Armed.a-range (Armed-at (opSig s (just o)) ws m K hm nd vx)))
 
   -- ★★ A HALTING OP ON THE MACHINE: by the contract at the machine's history, the machine halts, its events logged
   halt-run : ∀ (s : Sig) (mo : Maybe (CmpAt (Sig.sA s))) {x : MV ⌜ sdom s ⌝} {E} ws m K
