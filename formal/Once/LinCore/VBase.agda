@@ -201,7 +201,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       o-start-log : LocState.ev-log (lo v₀) ≡ []
       -- (D736/D541) the sizing gives each function at least its own reservation, and the program's
       -- functions are the lowering's (`mkFun`: the reservation their code's need), so the frame covers the code
-      o-fr        : ∀ g → VFun.frame g ≤ fr g
+      o-fr        : ∀ g → Made g → VFun.frame g ≤ fr g
       o-made      : All Made Pv
       -- (D724) a key no recognised sum fold's: the functions hold its block's own lowering under its index's name
       o-fn : ∀ {σ′ : BSig} {κ : Key σ′} (p : (σ′ , κ) ∈ allK (univ ds f)) → NotSum κ
@@ -328,7 +328,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     baseSim = record
       { start₀     = start-base m₀ o-run₀ o-fs₀
       ; start-log₀ = o-start-log
-      ; start-fit₀ = start-fit (rootFun r-main) (made-fit (rootFun r-main) refl (o-fr (rootFun r-main)))
+      ; start-fit₀ = start-fit (rootFun r-main) (made-fit (rootFun r-main) refl (o-fr (rootFun r-main) refl))
       ; prog-fit₀  = all-fit Pv o-made o-fr
       ; step₀      = λ st inv kin b ag fσ → step-elim cases st inv kin b ag fσ
       ; end-out₀   = end-out

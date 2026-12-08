@@ -142,8 +142,11 @@ module SS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   record SumArch : Set₁ where
     field
       -- the add's register run (`EmitRegEx.regEx`: the arch's inline add, the buffer in the arm's frame)
-      rx       : ∀ (s : Sig) (hf : Bool) (fsF : ℕ) (h a : W) (m : Mem) → isAdd s ≡ true → IntW h → IntW a
+      -- (D739) in a frame of the add's two buffer slots: at fewer the gate faults (`VOwedApex.Rx.rx2`)
+      rx       : ∀ (s : Sig) (hf : Bool) (fsF : ℕ) (h a : W) (m : Mem) → 2 ≤ fsF → isAdd s ≡ true → IntW h → IntW a
                → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fsF → RegEx s (argsOf hf h a) m
+      -- every function's frame has them (the emission's `frOf`: `VOwedApex.Fr.frOf-2`)
+      fr2      : ∀ g → 2 ≤ fr g
       -- a literal's load
       litW     : ∀ {b} → Lit b → W
       lit-out  : ∀ {b} (v : Lit b) m → LocState.halted (Mem.loc m) ≡ false → outOf (run (ldConst v) m) ≡ litW v
@@ -213,7 +216,7 @@ module SS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         F  = sumFoldFun (idx κ∈) wE wC (c , s , hf)
         rx′ : ∀ h′ a m → IntW h′ → IntW a → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fr F
             → RegEx s (argsOf hf h′ a) m
-        rx′ h′ a m ih ia hm fs = rx s hf (fr F) h′ a m sadd ih ia hm fs
+        rx′ h′ a m ih ia hm fs = rx s hf (fr F) h′ a m (fr2 F) sadd ih ia hm fs
         rint′ : ∀ h′ a → IntW h′ → IntW a → IntW (rAns s (argsOf hf h′ a))
         rint′ h′ a = rint s hf h′ a sadd
         fF : findFn Pv (e-fn g) ≡ just F
