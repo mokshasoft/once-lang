@@ -51,13 +51,15 @@ import DirectedHoTT.Spec.Typing 𝒮 𝓃 as ᴺ
 open ᴺ using () renaming ( _⊢_∷_ to _⊢ᴺ_∷_; _⊢ty_ to _⊢tyᴺ_ )
 open ᴺ.Jdg using () renaming ( Prems to Premsᴺ; J to Jᴺ )
 open import DirectedHoTT.Spec.Rules
-  using ( Meta; mt; mn; _∋ᴹ_; here; there; Ex; Prem; prem; _≐_; side; no-Nat; flat; rules; metas; prems; concl
-        ; ClE; ClM; kcls; Asg; []; _∷ᵃ_; _∷ₙ_; asgF; _++ᵃ_; ⟪_⟫; ⟪_⟫ᶜ; KSide; sideS; sideK; ⟦_⟧ˢ )
+  using ( Meta; mt; mn; _∋ᴹ_; here; there; Ex; Prem; prem; _≐_; side; rel; no-Nat; flat; stkA; stkC; rules; metas; prems; concl
+        ; ClE; ClM; kcls; Asg; []; _∷ᵃ_; _∷ₙ_; asgF; _++ᵃ_; ⟪_⟫; ⟪_⟫ᶜ; KSide; sideS; sideK; ⟦_⟧ˢ
+        ; KRel; pwBodyOf; relS; relK₁; relK₂; ⟦_⟧ʳ )
   renaming ( _▸_ to _▸ʳ_; ◇ to ◇ʳ )
 open import DirectedHoTT.Spec.Reduction 𝒮 using ( βfst; βsnd )
 open import DirectedHoTT.Metatheory.RedCong 𝒮
   using ( red→≅ᵀ; stepᵀ; ⟶ᵀ*-trans; ⟶ᵀ*-Idˡ; ⟶ᵀ*-Idʳ; ⟶ᵀ*-IMu; ⟶*-trans; ⟶*-pairˡ; ⟶*-pairʳ; ⟶*-natrecᶻ; ⟶*-appˡ; ⟶*-appʳ; ⟶*-fst; ⟶*-snd )
 open import DirectedHoTT.Metatheory.TySub 𝒮 (Defs.size 𝒮) using ( ⊢-cast )
+open import DirectedHoTT.Spec.Variance using ( pwBody )
 open import DirectedHoTT.Lib.Syn 𝒮 (Defs.size 𝒮) (Entries.okᵂ 𝒮 wf) using ( SI; SD; nsucs; ⊢nsucs; nthG-ok; nthSh-ok )
 open import DirectedHoTT.Lib.SynView 𝒮 (Defs.size 𝒮) (Entries.okᵂ 𝒮 wf) using ( PayV )
 open import DirectedHoTT.Lib.Sugar 𝒮 (Defs.size 𝒮) (Entries.okᵂ 𝒮 wf) using ( tag; _,ₚ_ )
@@ -75,7 +77,9 @@ open import DirectedHoTT.Examples.Knot.QuoteSig 𝒮 wf using ( q𝒮; tN; ⊢tN
 open import DirectedHoTT.Examples.Knot.Unquote 𝒮 wf using ( quoteℕ-num )
 open import DirectedHoTT.Examples.Knot.Preds 𝒮 wf (toKc core) using ( El-⌜NNC⌝; El-⌜Flat⌝ )
 open import DirectedHoTT.Examples.Knot.OpAgree 𝒮 wf using ( εwk-agree-ty )
-open import DirectedHoTT.Examples.Knot.PredsAgree 𝒮 wf (toKc core) using ( ⊢nncC; ⊢flatC )
+open import DirectedHoTT.Examples.Knot.PredsAgree 𝒮 wf (toKc core) using ( ⊢nncC; ⊢flatC; ⊢stkAC; ⊢stkCC )
+open import DirectedHoTT.Examples.Knot.Pw 𝒮 wf (toKc core) using ( KPw )
+open import DirectedHoTT.Examples.Knot.PwAgree 𝒮 wf (toKc core) using ( ⊢pwC )
 open import DirectedHoTT.Examples.Knot.LookupAgree 𝒮 wf using ( enLk )
 open import DirectedHoTT.Examples.Knot.JudgeConv 𝒮 wf (toKc core) using ( El-⌜∋⌝ )
 open import DirectedHoTT.Examples.Knot.ConvAgree 𝒮 wf (toKc core) using ( enConvT )
@@ -86,7 +90,7 @@ open import DirectedHoTT.Examples.Knot.RuleRow 𝒮 wf (toKc core) using ( ⌜S�
 open import DirectedHoTT.Examples.Knot.RuleCon 𝒮 wf (toKc core) using ( PremsK )
 open import DirectedHoTT.Examples.Knot.RuleAgree 𝒮 wf using ( QRed; read-agree' )
 open import DirectedHoTT.Examples.Knot.RuleDecode 𝒮 wf (toKc core) 𝓃
-  using ( ixS; quoteCl; qη; qη-red; fields-red; premAgree; KSideT; sideAgree )
+  using ( ixS; quoteCl; qη; qη-red; fields-red; premAgree; KSideT; sideAgree; KRelT; relAgree )
 open import DirectedHoTT.Examples.Knot.JudgeRows 𝒮 wf (toKc core) using ( RowAt; at-ref; at-rule; rowAtV )
 open import DirectedHoTT.Examples.Knot.RuleEncode 𝒮 wf (toKc core) using ( conRule; convCon; con⊢var; conv⊢var )
 
@@ -136,6 +140,15 @@ private
              Σ (RTm ⌊ Θ ⌋) (λ k → Θ ⊢ k ∷ KSideT p (dep (Γ ⋯ sideK p)) (quoteᴷ c))
     ⊢sideC no-Nat c w = _ , ⊢nncC w
     ⊢sideC flat   c w = _ , ⊢flatC c w
+    ⊢sideC stkA   c w = _ , ⊢stkAC c w
+    ⊢sideC stkC   c w = _ , ⊢stkCC c w
+
+    -- a relation premise's witness: the graph's Knot term (`u` is the
+    -- function's value, matched, not transported)
+    ⊢relC : (r : KRel) {Γ : Cx} (t : G.Tm KBSig (relS r) (Γ ⋯ relK₁ r)) (u : G.Tm KBSig (relS r) (Γ ⋯ relK₂ r)) →
+            ⟦ r ⟧ʳ t u → Σ (RTm ⌊ Θ ⌋) (λ k → Θ ⊢ k ∷ KRelT r (dep Γ) (quoteᴷ t) (quoteᴷ u))
+    ⊢relC (pwBodyOf k) {Γ} t _ (w , refl) =
+      _ , ⊢-cast (cong (λ d → KPw d (quoteᴷ t) (quoteᴷ (pwBody t))) (dep-⋯ Γ k)) (⊢pwC t w)
 
 ------------------------------------------------------------------------
 -- 2. The maps
@@ -215,6 +228,8 @@ enP {Γ} (_≐_ {s'} {k} e₁ e₂ ∷ qs) s C Cl θS (q , ps) eC {θK = θK} h 
   , enP qs s C Cl θS ps eC h
 enP (side p e ∷ qs) s C Cl θS (w , ps) eC h =
   (_ , ⊢conv (Σ.snd (⊢sideC p (⟪ e ⟫ θS) w)) (csymᵀ (sideAgree p e θS h))) , enP qs s C Cl θS ps eC h
+enP (rel r e₁ e₂ ∷ qs) s C Cl θS (w , ps) eC h =
+  (_ , ⊢conv (Σ.snd (⊢relC r (⟪ e₁ ⟫ θS) (⟪ e₂ ⟫ θS) w)) (csymᵀ (relAgree r e₁ e₂ θS h))) , enP qs s C Cl θS ps eC h
 
 enTy : {Γ : Ctx} {A : RTy ⌊ Γ ⌋} → Γ ⊢tyᴺ A → {Θ : Ctx} → KTy Γ A Θ
 enTy d = enJ d

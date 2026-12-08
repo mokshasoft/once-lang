@@ -1287,3 +1287,71 @@ So E0 lands as S10's stage A did: the table in the Spec, the kernel's
 hand-written relation unchanged, a proven bridge. The Knot (E2) reads the
 table and converts through the bridge.
 
+**Revised before E2 (2026-12-08): ONE rule language, no meta-operations.**
+Items 2 and 3 above gave the contractions their own instance of
+`Spec/Rule` (own sides `CSide`, own ops `KOp`). Then the Knot would need
+a second reader, row builder and decoder for the contractions' `Ex`. That
+is exactly the per-instance duplication E2 exists to remove. Each op was
+a function where the rule language already has a better word:
+
+- `↑ (a 𝑣₀)` is `a 𝑣₁`: a metavariable APPLIED at another binder;
+- `pwShift` maps both inner binders to the outer one (the old endpoint is
+  junk), so `pwShift (pwBody C)` is a depth-2 metavariable at the
+  DIAGONAL, `B 𝑣₁ 𝑣₁`;
+- `pwBody` is partial (defined at pw-able codes), so it is not an
+  expression at all but a PREMISE on its graph, its value a metavariable
+  of the rule's own: `B 𝑣₁ 𝑣₀ isPwBodyOf¹ c 𝑣₀`. The classifier `pw?` is
+  then part of the graph, `⟦ pwBodyOf k ⟧ʳ C B = (pw? C ≡ true) × (B ≡ pwBody C)`.
+
+So `Spec/Rule` replaces `Op`/`op` with RELATIONS (`Rel`, a premise
+kind `rel r e₁ e₂`, each term under its own depth), and `Spec/Rules`'
+one instance carries every side condition (`no-Nat`, `flat`, `stkA`,
+`stkC`) and the one relation (`pwBodyOf k`). `RulePres`' `op⊢` becomes
+`rel⊢` (the graph is stable: `pw?-ren/sub`, `pwBody-ren/sub`, one
+`ren≡ᵏ` for the depth), and the Knot's premise readers gain one clause
+per kind, all from existing pieces: `⌜StkA⌝`/`⌜StkC⌝` (Preds), `⌜Pw⌝`
+(PwCore), `decStkA/C`, `decPw` (whose statement IS `⟦ pwBodyOf 0 ⟧ʳ`),
+`⊢stkAC/⊢stkCC`, `⊢pwC` (matched on `refl` for the value). The one cast is
+`dep-⋯`, the same one `unqS` already makes. The bridge gains one equation,
+named in its header: `tr-pw`'s applications `a 𝑣₁` and `B 𝑣₁ 𝑣₁` are
+substitutions by variables where the kernel renames (`sub-ren`, pointwise
+`refl`).
+
+
+#### 7.5.3 E2 design (2026-12-08): the Knot's contraction rows read off the table
+
+The user, at the start: write what a proof engineer would write. So: one
+row builder, one typing lemma, one constructor, one decoder and one
+encoder, each by recursion over the TABLE (the left side's pattern, the
+right side's expression), with no per-contraction definitions.
+
+The Knot's organisation stays as D496/D497 fixed it, because it is the
+mathematics: rows BY HEAD at the top; a deep left side is a NESTED CASE
+(`Lib/SynPat`'s `Pat`: one live row at the pattern's head, the enclosing
+payloads carried in the convoy), not an `⌜Id⌝` premise; only computed
+outputs are Forded (the target `X ≡ reduct`). What changes is that the
+nesting is a FOLD over the pattern (`ExF`): a metavariable field is a
+payload projection, a `node` opens one `Pat` case whose row is the fold
+one level down, and a pattern on a variable under a binder (`tr`'s motive
+`𝑣₀`) is D497's motive Ford.
+
+- The leaf's object assignment is the projections the fold reached each
+  metavariable by; a metavariable NOT in the left side (only a graph's
+  value, `B` in `hrefl-pw`/`tr-pw`) is σ-bound, as a typing rule's
+  metavariables are (`RuleRow.prefix`).
+- The leaf: the premises, read by the TYPING rules' reader (`premsT`,
+  revised §7.5.2: one rule language, so side conditions and the `Pw`
+  graph are already read, typed and decoded there), then the Ford target,
+  the right side read at that assignment (`⟪_⟫ᴷ`).
+- Each head's contraction rows are the table's list for that head
+  (`Spec/Contractions` gains the enumeration `cixs c`); `Knot/Red`'s
+  `comp` becomes this, and `RedRowsTm`/`RedRowsTy` go.
+- The decoder: `case-any` + `pat-hit` at each `node` of the pattern,
+  recursing on the pattern; the payload is MATCHED where unification
+  allows, and any transport that survives sits in one generic lemma
+  (named as a compromise if so). Then through `Spec/ContractionsR` to
+  the kernel's `_⊳_`. The encoder is the converse.
+
+Order: rows and their typing on β, natrec-suc, ordtr-sss, tr-J-Σ,
+hrefl-pw (one of each pattern kind) in `tmp/`, the decoder on the same
+five FIRST (the risk), then the full table, then swap and delete as d4.

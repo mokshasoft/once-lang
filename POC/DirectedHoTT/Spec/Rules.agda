@@ -21,7 +21,7 @@
 
 {-# OPTIONS --safe #-}
 module DirectedHoTT.Spec.Rules where
-open import DirectedHoTT.Prelude using ( _≡_; refl )
+open import DirectedHoTT.Prelude using ( _≡_; refl; _×_ )
 open import Agda.Builtin.Nat using ( zero; suc ) renaming ( Nat to ℕ )
 open import Agda.Builtin.List using ( List; []; _∷_ )
 open import Agda.Builtin.Maybe using ( Maybe; just; nothing )
@@ -31,7 +31,7 @@ open import DirectedHoTT.Spec.Bind using ( Tm; _⋯_ )
 open import DirectedHoTT.Spec.Syntax using ( KBSig; Srt; KCon )
 open Srt
 open KCon
-open import DirectedHoTT.Spec.Variance using ( 𝔹; true; false; occTm; flat?; NoNatC )
+open import DirectedHoTT.Spec.Variance using ( 𝔹; true; false; occTm; flat?; NoNatC; pw?; stkA?; stkC?; pwBody )
 
 ------------------------------------------------------------------------
 -- 1. The judgment forms and the side conditions
@@ -42,29 +42,43 @@ kcls : Srt → Maybe Srt
 kcls ty = nothing
 kcls tm = just ty
 
+-- ★ ONE rule language for the typing rules AND the contractions
+--   (`Spec/Contractions`): their side conditions and relations together
 data KSide : Set where
   no-Nat   : KSide        -- a motive code is not headed by ⌜Nat⌝ (⊢tr)
   flat     : KSide        -- a code is flat (⊢ap)
+  stkA     : KSide        -- a code is J-able (tr-J-Hom)
+  stkC     : KSide        -- a code is permanently stable (ap-J)
 
 sideS : KSide → Srt
 sideS _ = tm
 
 sideK : KSide → ℕ
-sideK no-Nat  = 0
-sideK flat    = 0
+sideK _ = 0
 
 ⟦_⟧ˢ : (p : KSide) {Γ : Cx} → Tm KBSig (sideS p) (Γ ⋯ sideK p) → Set
 ⟦ no-Nat  ⟧ˢ c = NoNatC c
 ⟦ flat    ⟧ˢ c = flat? c ≡ true
+⟦ stkA    ⟧ˢ c = stkA? c ≡ true
+⟦ stkC    ⟧ˢ c = stkC? c ≡ true
 
--- the typing rules call no meta-operation: the family is EMPTY, so an
--- expression's `op` case is absurd wherever a typing rule is read
-data NoOp : Srt → ℕ → ℕ → Set where
+-- the relations: the GRAPH of the partial meta-function `pwBody`, under
+-- `k` binders (defined exactly at the pw-able codes, so stable under
+-- substitution, `pwBody-sub`)
+data KRel : Set where
+  pwBodyOf : ℕ → KRel
 
-⟦_⟧ⁿᵒ : ∀ {s i k} → NoOp s i k → {Γ : Cx} → Tm KBSig s (Γ ⋯ i) → Tm KBSig s (Γ ⋯ k)
-⟦ () ⟧ⁿᵒ
+relS : KRel → Srt
+relS _ = tm
 
-open import DirectedHoTT.Spec.Rule KBSig ty kcls refl KSide sideS sideK ⟦_⟧ˢ NoOp ⟦_⟧ⁿᵒ public
+relK₁ relK₂ : KRel → ℕ
+relK₁ (pwBodyOf k) = k
+relK₂ (pwBodyOf k) = suc k
+
+⟦_⟧ʳ : (r : KRel) {Γ : Cx} → Tm KBSig (relS r) (Γ ⋯ relK₁ r) → Tm KBSig (relS r) (Γ ⋯ relK₂ r) → Set
+⟦ pwBodyOf k ⟧ʳ C B = (pw? C ≡ true) × (B ≡ pwBody C)
+
+open import DirectedHoTT.Spec.Rule KBSig ty kcls refl KSide sideS sideK ⟦_⟧ˢ KRel relS relK₁ relK₂ ⟦_⟧ʳ public
 
 ------------------------------------------------------------------------
 -- 2. Notation: rules read as inference rules
@@ -160,12 +174,13 @@ module RuleNotation where
          (Π (DIh D (M 𝑣₁ 𝑣₀) (app D 𝑣₁) 𝑣₀)
             (M 𝑣₂ (con 𝑣₁))))
 
-ty⁰ ty¹ ty² tm⁰ tm¹ : Meta
+ty⁰ ty¹ ty² tm⁰ tm¹ tm² : Meta
 ty⁰ = mt ty 0
 ty¹ = mt ty 1
 ty² = mt ty 2
 tm⁰ = mt tm 0
 tm¹ = mt tm 1
+tm² = mt tm 2
 
 ------------------------------------------------------------------------
 -- 3. ★ THE RULES

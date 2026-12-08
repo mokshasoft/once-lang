@@ -32,7 +32,7 @@ open import DirectedHoTT.Metatheory.TySub 𝒮 (Defs.size 𝒮) using ( ⊢wk; �
 import DirectedHoTT.Spec.Bind as G
 open G using ( _⋯_ )
 open import DirectedHoTT.Spec.Rules
-  using ( Meta; mt; mn; _∋ᴹ_; Ex; ExF; MArgs; lv; mvi; mvw⁰; mvw¹; mvw²; mv; node; op; ⟨⟩; _,ᶠ_; _∷ⁿᶠ_; []ᵐ; _,ᵐ_; _⊕_ )
+  using ( Meta; mt; mn; _∋ᴹ_; Ex; ExF; MArgs; lv; mvi; mvw⁰; mvw¹; mvw²; mv; node; ⟨⟩; _,ᶠ_; _∷ⁿᶠ_; []ᵐ; _,ᵐ_; _⊕_ )
 open import DirectedHoTT.Lib.Syn 𝒮 (Defs.size 𝒮) (Entries.okᵂ 𝒮 wf)
   using ( nsucs; nsucs-sub; tag-sub; SD; ⊢nsucs; Args; a[]; a-rec; a-nat; ⊢conSyn )
 open import DirectedHoTT.Lib.Sugar 𝒮 (Defs.size 𝒮) (Entries.okᵂ 𝒮 wf) using ( conₗ; v₀; Lt; lt-z; lt-s )
@@ -105,7 +105,6 @@ envK  : ∀ {Ψ k j} → MArgs Ψ k j → RTm Δ → OAsg Ψ Δ → RTm Δ
        (LIFTᵒ (nsuc (nsucs k J)) (nsuc J) (LIFTᵒ (nsucs k J) J (WKN k)))
 ⟪ mv {s} {k} {j} m as ⟫ᴷ J θ = trav (srtK s) (nsucs j J) (θ m) (nsucs k J) (envK as J θ)
 ⟪ node c es ⟫ᴷ       J θ = conₗ (kix c) (⟪ es ⟫ᴷᶠ J θ)
-⟪ op () e ⟫ᴷ         J θ
 
 ⟪ ⟨⟩ ⟫ᴷᶠ       J θ = unit
 ⟪ e ,ᶠ es ⟫ᴷᶠ  J θ = pair (⟪ e ⟫ᴷ J θ) (⟪ es ⟫ᴷᶠ J θ)
@@ -177,7 +176,6 @@ envK-sub : ∀ {Ψ k j} (σ : Sub Δ Θ) (as : MArgs Ψ k j) (J : RTm Δ) (θ : 
         (cong₃ (λ d e f → trav (srtK s) d (subTm σ (θ m)) e f) (nsucs-sub σ j J) (nsucs-sub σ k J) (envK-sub σ as J θ))
 ⟪⟫ᴷ-sub σ (node c es) J θ =
   cong₂ (λ t p → con (pair t p)) (tag-sub σ (kix c)) (⟪⟫ᴷᶠ-sub σ es J θ)
-⟪⟫ᴷ-sub σ (op () e) J θ
 
 ⟪⟫ᴷᶠ-sub σ ⟨⟩ J θ = refl
 ⟪⟫ᴷᶠ-sub σ (e ,ᶠ es) J θ = cong₂ pair (⟪⟫ᴷ-sub σ e J θ) (⟪⟫ᴷᶠ-sub σ es J θ)
@@ -207,7 +205,6 @@ envK-cong : ∀ {Ψ k j} (as : MArgs Ψ k j) (J : RTm Δ) {θ θ' : OAsg Ψ Δ} 
 ⟪⟫ᴷ-cong (mv {s} {k} {j} m as) J h =
   cong₂ (λ t f → trav (srtK s) (nsucs j J) t (nsucs k J) f) (h m) (envK-cong as J h)
 ⟪⟫ᴷ-cong (node c es) J h = cong (conₗ (kix c)) (⟪⟫ᴷᶠ-cong es J h)
-⟪⟫ᴷ-cong (op () e) J h
 
 ⟪⟫ᴷᶠ-cong ⟨⟩ J h = refl
 ⟪⟫ᴷᶠ-cong (e ,ᶠ es) J h = cong₂ pair (⟪⟫ᴷ-cong e J h) (⟪⟫ᴷᶠ-cong es J h)
@@ -284,7 +281,6 @@ module _ {Ξ : Ctx} {J : RTm ⌊ Ξ ⌋} (dJ : Ξ ⊢ J ∷ El ⌜Nat⌝) where
             (⊢LIFT· (⊢isuc (⊢nsucs k dJ)) (⊢isuc dJ) (⊢LIFT· (⊢nsucs k dJ) dJ (⊢WKN k)))
     ⊢⟪⟫ᴷ (mv {s} {k} {j} m as) = ⊢trav (ltK s) (⊢nsucs j dJ) (dθ m) (⊢nsucs k dJ) (⊢envK as)
     ⊢⟪⟫ᴷ {s} {k} (node c es) = ⊢conSyn KOK (kg s) (KPos.pos (kpos c)) (⊢nsucs k dJ) (⊢⟪⟫ᴷᶠ es)
-    ⊢⟪⟫ᴷ (op () e)
 
     ⊢⟪⟫ᴷᶠ ⟨⟩ = a[]
     ⊢⟪⟫ᴷᶠ {k} (_,ᶠ_ {s} {b} e es) = a-rec (⊢-cast (cong (K (srtK s)) (nsucs-⊕ k b J)) (⊢⟪⟫ᴷ e)) (⊢⟪⟫ᴷᶠ es)

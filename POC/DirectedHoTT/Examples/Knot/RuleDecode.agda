@@ -40,7 +40,7 @@ open import DirectedHoTT.Spec.Typing 𝒮 (Defs.size 𝒮)
 import DirectedHoTT.Spec.Typing 𝒮 𝓃 as ᴺ
 open import DirectedHoTT.Spec.Rules
   using ( Meta; mt; mn; _∋ᴹ_; here; there; Ex; _++_; fms; Rule; metas; prems; concl; Prem; prem; _≐_; side
-        ; Tele; KSide; no-Nat; flat; sideS; sideK; rules; ClE; ClM; kcls; RIx; Asg; []; _∷ᵃ_; _∷ₙ_; look
+        ; rel; Tele; KSide; no-Nat; flat; stkA; stkC; sideS; sideK; KRel; pwBodyOf; relS; relK₁; relK₂; ⟦_⟧ʳ; rules; ClE; ClM; kcls; RIx; Asg; []; _∷ᵃ_; _∷ₙ_; look
         ; asgF; _++ᵃ_; ⟪_⟫; ⟪_⟫ᶜ; ⟦_⟧ˢ )
   renaming ( _▸_ to _▸ʳ_; ◇ to ◇ʳ )
 open import DirectedHoTT.Spec.Reduction 𝒮 using ( β; βfst; βsnd )
@@ -61,11 +61,14 @@ open import DirectedHoTT.Examples.Knot.Terms 𝒮 wf using ( quoteTy )
 open import DirectedHoTT.Examples.Knot.Ctx 𝒮 wf using ( quoteCtx; cext; El-⌜Ty⌝ )
 open import DirectedHoTT.Examples.Knot.JudgeIx 𝒮 wf using ( JT; tyIx; tmIx; El-⌜Tm⌝ )
 open import DirectedHoTT.Examples.Knot.Unquote 𝒮 wf using ( unqTy; unqTm; quoteTy-inj; quoteTm-inj; quoteTy-normal; quoteTm-normal )
-open import DirectedHoTT.Examples.Knot.Preds 𝒮 wf core using ( El-⌜NNC⌝; El-⌜Flat⌝; KNNC; KFlat )
-open import DirectedHoTT.Examples.Knot.PredsDecode 𝒮 wf core using ( decNNC; decFlat )
+open import DirectedHoTT.Examples.Knot.Preds 𝒮 wf core using ( El-⌜NNC⌝; El-⌜Flat⌝; KNNC; KFlat; El-⌜StkA⌝; KStkA; El-⌜StkC⌝; KStkC )
+open import DirectedHoTT.Examples.Knot.Pw 𝒮 wf core using ( KPw )
+open import DirectedHoTT.Examples.Knot.PwCore 𝒮 wf core using ( El-⌜Pw⌝ )
+open import DirectedHoTT.Examples.Knot.PwDecode 𝒮 wf core using ( decPw )
+open import DirectedHoTT.Examples.Knot.PredsDecode 𝒮 wf core using ( decNNC; decFlat; decStkA; decStkC )
 open import DirectedHoTT.Examples.Knot.RuleRead 𝒮 wf using ( OAsg; ⟪_⟫ᴷ )
 open import DirectedHoTT.Examples.Knot.RuleRow 𝒮 wf core
-  using ( ⌜S⌝; prefix; premsT; conclT; premIx; ctxK; rowOf; fieldsᵒ; _++ᵒ_; dummies; inr; setᵒ; sideCode )
+  using ( ⌜S⌝; prefix; premsT; conclT; premIx; ctxK; rowOf; fieldsᵒ; _++ᵒ_; dummies; inr; setᵒ; sideCode; relCode )
 open import DirectedHoTT.Examples.Knot.RuleCon 𝒮 wf core using ( fillᵒ; fill-row; βprefix; βprems )
 open import DirectedHoTT.Examples.Knot.RuleAgree 𝒮 wf using ( QRed; read-agree'; num-q )
 
@@ -188,17 +191,41 @@ premAgree b T s e A θS h = premConv b T s e A (ctxAgree T θS h) (read-agree' e
 KSideT : ∀ {Θ} → KSide → RTm Θ → RTm Θ → RTy Θ
 KSideT no-Nat = KNNC
 KSideT flat   = KFlat
+KSideT stkA   = KStkA
+KSideT stkC   = KStkC
 
 sideAgree : ∀ {Γ Θ Ψ} (p : KSide) (e : Ex Ψ (sideS p) (sideK p)) (θS : Asg Γ Ψ) {θK : OAsg Ψ Θ} → QRed θK θS →
             El (sideCode p (dep Γ) (⟪ e ⟫ᴷ (dep Γ) θK)) ≅ᵀ KSideT p (dep (Γ ⋯ sideK p)) (quoteᴷ (⟪ e ⟫ θS))
 sideAgree no-Nat e θS h = ctrnᵀ El-⌜NNC⌝ (red→≅ᵀ (⟶ᵀ*-IMu (⟶*-pairʳ (⟶*-pairˡ (read-agree' e θS h)))))
 sideAgree flat   e θS h = ctrnᵀ El-⌜Flat⌝ (red→≅ᵀ (⟶ᵀ*-IMu (⟶*-pairʳ (⟶*-pairˡ (read-agree' e θS h)))))
+sideAgree stkA   e θS h = ctrnᵀ El-⌜StkA⌝ (red→≅ᵀ (⟶ᵀ*-IMu (⟶*-pairʳ (⟶*-pairˡ (read-agree' e θS h)))))
+sideAgree stkC   e θS h = ctrnᵀ El-⌜StkC⌝ (red→≅ᵀ (⟶ᵀ*-IMu (⟶*-pairʳ (⟶*-pairˡ (read-agree' e θS h)))))
 
 -- a side premise decodes to its predicate
 decSideT : (p : KSide) {Γ : Cx} (c : G.Tm KBSig (sideS p) (Γ ⋯ sideK p)) {x : RTm ε} →
            ◇ ⊢ x ∷ KSideT p (dep (Γ ⋯ sideK p)) (quoteᴷ c) → IsNormal x → ⟦ p ⟧ˢ c
 decSideT no-Nat c dx nx = decNNC c dx nx
 decSideT flat   c dx nx = decFlat c dx nx
+decSideT stkA   c dx nx = decStkA c dx nx
+decSideT stkC   c dx nx = decStkC c dx nx
+
+-- a RELATION premise's code is the graph's Knot type at the two quoted
+-- expressions; the depth is the first term's (`nsucs`), as the Spec's
+-- `Γ ⋯ k` is the decoder's (`dep-⋯`, the one equation between them)
+KRelT : ∀ {Θ} → KRel → RTm Θ → RTm Θ → RTm Θ → RTy Θ
+KRelT (pwBodyOf k) d = KPw (nsucs k d)
+
+relAgree : ∀ {Γ Θ Ψ} (r : KRel) (e₁ : Ex Ψ (relS r) (relK₁ r)) (e₂ : Ex Ψ (relS r) (relK₂ r))
+           (θS : Asg Γ Ψ) {θK : OAsg Ψ Θ} → QRed θK θS →
+           El (relCode r (dep Γ) (⟪ e₁ ⟫ᴷ (dep Γ) θK) (⟪ e₂ ⟫ᴷ (dep Γ) θK))
+             ≅ᵀ KRelT r (dep Γ) (quoteᴷ (⟪ e₁ ⟫ θS)) (quoteᴷ (⟪ e₂ ⟫ θS))
+relAgree (pwBodyOf k) e₁ e₂ θS h =
+  ctrnᵀ El-⌜Pw⌝ (red→≅ᵀ (⟶ᵀ*-IMu (⟶*-pairʳ (⟶*-trans (⟶*-pairˡ (read-agree' e₁ θS h)) (⟶*-pairʳ (read-agree' e₂ θS h))))))
+
+-- a relation premise decodes to its graph
+decRelT : (r : KRel) {Γ : Cx} (t : G.Tm KBSig (relS r) (Γ ⋯ relK₁ r)) (u : G.Tm KBSig (relS r) (Γ ⋯ relK₂ r)) {x : RTm ε} →
+          ◇ ⊢ x ∷ KRelT r (dep Γ) (quoteᴷ t) (quoteᴷ u) → IsNormal x → ⟦ r ⟧ʳ t u
+decRelT (pwBodyOf k) {Γ} t u dx nx = decPw t (⊢-cast (cong (λ d → KPw d (quoteᴷ t) (quoteᴷ u)) (sym (dep-⋯ Γ k))) dx) nx
 
 ------------------------------------------------------------------------
 -- 2. ★ THE DECODER, parametric in the description and the hypothesis
@@ -267,6 +294,11 @@ module _ (D : RTm ε) where
       pay-σ dw done nw
       ▷ λ { (a , (b , (eq , ((da , db) , (na , nb))))) →
       decSideT p (⟪ e ⟫ θS) (⊢conv da (sideAgree p e θS h)) na
+      ▷ λ d → decPrems qs s C Cl θS h (<ʳ eq hw) (castD (βprems qs s C J _ _ θK a) (βD db)) nb ▷ λ { (ps , eC) → (d , ps) , eC } }
+    decPrems (rel r e₁ e₂ ∷ qs) s C Cl θS {θK} h hw dw nw =
+      pay-σ dw done nw
+      ▷ λ { (a , (b , (eq , ((da , db) , (na , nb))))) →
+      decRelT r (⟪ e₁ ⟫ θS) (⟪ e₂ ⟫ θS) (⊢conv da (relAgree r e₁ e₂ θS h)) na
       ▷ λ d → decPrems qs s C Cl θS h (<ʳ eq hw) (castD (βprems qs s C J _ _ θK a) (βD db)) nb ▷ λ { (ps , eC) → (d , ps) , eC } }
 
     -- the prefix: each σ is a metavariable's value (continuation-passing,

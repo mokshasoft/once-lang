@@ -9,8 +9,12 @@
 -- the table, every index a variable (Ford form: a computed index sticks
 -- inversion, S9c), δ primitive. It is the kernel's `_⊳_` in both
 -- directions, rule for rule. Every contraction reads to the letter but
--- one: `natrec-suc`'s step is ONE simultaneous substitution in the table
--- (`s[n, natrec z s n]`, as `iinst` since S10), two in the kernel.
+-- two, each a substitution the kernel writes otherwise:
+--   · `natrec-suc`'s step is ONE simultaneous substitution in the table
+--     (`s[n, natrec z s n]`, as `iinst` since S10), two in the kernel;
+--   · `tr-pw` applies its metavariables at other binders (`a 𝑣₁`,
+--     `B 𝑣₁ 𝑣₁`), substitutions by variables, where the kernel renames
+--     (`renTm vs`, `renTm pwShift`): `sub-ren`.
 --
 -- ★ Not (yet) the kernel's relation: with `_⊳_` itself defined this way,
 --   determinism over every pair of `tr`/`ordtr`/`hrefl`'s contractions
@@ -23,16 +27,19 @@
 {-# OPTIONS --safe #-}
 open import DirectedHoTT.Spec.Syntax using ( Defs )
 module DirectedHoTT.Spec.ContractionsR (𝒮 : Defs) where
-open import DirectedHoTT.Prelude using ( _≡_; refl; sym; trans; subst; _,_ )
+open import DirectedHoTT.Prelude using ( _≡_; refl; sym; trans; subst; cong₂; _,_ )
 open import Agda.Builtin.Nat using ( zero; suc ) renaming ( Nat to ℕ )
 open import Agda.Builtin.Unit using ( tt )
 open import DirectedHoTT.Spec.Scope using ( Cx; _∙; Var; vz; vs )
 import DirectedHoTT.Spec.Bind as G
 open import DirectedHoTT.Spec.Syntax
-  using ( KBSig; Srt; KCon; RTm; natrec; nsuc; subTm; extS; subTm-subTm; subTm-cong; ref; εwkTm; _<ˢ_ )
+  using ( KBSig; Srt; KCon; RTm; natrec; nsuc; subTm; extS; subTm-subTm; subTm-cong; ref; εwkTm; _<ˢ_
+        ; Ren; Sub; renTm; var; lam; app; tr; ⌜Hom⌝ )
+open import DirectedHoTT.Spec.Variance using ( pwBody; pwShift; ren-as-sub )
+open import DirectedHoTT.Spec.Rules using ( Asg; _∷ᵃ_; []; ⟪_⟫; ⟪_⟫ᶠ )
 open import DirectedHoTT.Spec.Base using ( single; single2; wk-single )
 open import DirectedHoTT.Spec.Contractions
-  using ( CIx; contraction; metas; lhs; rhs; sides; SidesOK; Asg; _∷ᵃ_; []; ⟪_⟫; ⟪_⟫ᶠ
+  using ( CIx; contraction; metas; lhs; rhs; sides; SidesOK
         ; c-β; c-βfst; c-βsnd; c-ordtr-z; c-ordtr-szz; c-ordtr-ssz; c-ordtr-szs; c-ordtr-sss
         ; c-tr-J-base; c-tr-J-Σ; c-tr-J-Unit; c-tr-J-Id; c-tr-J-IMu; c-tr-J-Fin; c-tr-taut; c-tr-J-Hom; c-tr-pw
         ; c-hrefl-pw; c-hrefl-Nat-z; c-hrefl-Nat-s; c-ap-J; c-jsub-refl; c-natrec-zero; c-natrec-suc; c-ι
@@ -63,6 +70,19 @@ natrec-suc-one {Γ} z s n = trans (subTm-subTm s) (subTm-cong pw s)
   pw (vs vz)     = wk-single n
   pw (vs (vs x)) = refl
 
+-- a substitution by variables is the renaming
+sub-ren : ∀ {Δ Θ} (ρ : Ren Δ Θ) {σ : Sub Δ Θ} → (∀ x → σ x ≡ var (ρ x)) → (t : RTm Δ) → subTm σ t ≡ renTm ρ t
+sub-ren ρ h t = trans (subTm-cong h t) (sym (ren-as-sub ρ t))
+
+-- tr-pw's right side: the kernel's renamings are the table's applications
+tr-pw-one : ∀ {Γ} (c a f : RTm (Γ ∙)) (e : RTm Γ) →
+            lam (tr (⌜Hom⌝ (renTm pwShift (pwBody c)) (app (renTm vs a) (var (vs vz))) (var vz)) f (app (renTm vs e) (var vz)))
+            ≡ ⟪ rhs (contraction c-tr-pw) ⟫ (c ∷ᵃ a ∷ᵃ f ∷ᵃ e ∷ᵃ pwBody c ∷ᵃ [])
+tr-pw-one c a f e =
+  cong₂ (λ X Y → lam (tr (⌜Hom⌝ X (app Y (var (vs vz))) (var vz)) f (app (renTm vs e) (var vz))))
+        (sym (sub-ren pwShift (λ { vz → refl ; (vs vz) → refl ; (vs (vs x)) → refl }) (pwBody c)))
+        (sym (sub-ren vs (λ { vz → refl ; (vs x) → refl }) a))
+
 ------------------------------------------------------------------------
 -- Sound: every row of the table is a kernel contraction
 ------------------------------------------------------------------------
@@ -84,8 +104,9 @@ natrec-suc-one {Γ} z s n = trans (subTm-subTm s) (subTm-cong pw s)
 ⊳ᶜ→⊳ (ctr c-tr-J-Fin (n ∷ᵃ c ∷ᵃ a ∷ᵃ m ∷ᵃ s ∷ᵃ e ∷ᵃ []) _ refl refl) = tr-J-Finʳ {n = n} c a m s e
 ⊳ᶜ→⊳ (ctr c-tr-taut (f ∷ᵃ e ∷ᵃ []) _ refl refl) = tr-tautʳ f e
 ⊳ᶜ→⊳ (ctr c-tr-J-Hom (c ∷ᵃ a ∷ᵃ m ∷ᵃ c₁ ∷ᵃ a₁ ∷ᵃ b₁ ∷ᵃ s ∷ᵃ e ∷ᵃ []) (h , tt) refl refl) = tr-J-Homʳ c a m c₁ a₁ b₁ s e h
-⊳ᶜ→⊳ (ctr c-tr-pw (c ∷ᵃ a ∷ᵃ f ∷ᵃ e ∷ᵃ []) (h , tt) refl refl) = tr-pwʳ c a f e h
-⊳ᶜ→⊳ (ctr c-hrefl-pw (C ∷ᵃ s ∷ᵃ []) (h , tt) refl refl) = hrefl-pwʳ C s h
+⊳ᶜ→⊳ (ctr c-tr-pw (c ∷ᵃ a ∷ᵃ f ∷ᵃ e ∷ᵃ _ ∷ᵃ []) ((h , refl) , tt) refl refl) =
+  subst (tr (⌜Hom⌝ c a (var vz)) (lam f) e ⊳_) (tr-pw-one c a f e) (tr-pwʳ c a f e h)
+⊳ᶜ→⊳ (ctr c-hrefl-pw (C ∷ᵃ s ∷ᵃ _ ∷ᵃ []) ((h , refl) , tt) refl refl) = hrefl-pwʳ C s h
 ⊳ᶜ→⊳ (ctr c-hrefl-Nat-z ([]) _ refl refl) = hrefl-Nat-zʳ
 ⊳ᶜ→⊳ (ctr c-hrefl-Nat-s (m ∷ᵃ []) _ refl refl) = hrefl-Nat-sʳ m
 ⊳ᶜ→⊳ (ctr c-ap-J (cB ∷ᵃ b ∷ᵃ c₁ ∷ᵃ s ∷ᵃ []) (h , tt) refl refl) = ap-Jʳ cB b c₁ s h
@@ -143,8 +164,8 @@ natrec-suc-one {Γ} z s n = trans (subTm-subTm s) (subTm-cong pw s)
 ⊳→⊳ᶜ (tr-J-Finʳ {n = n} c a m s e) = ctr c-tr-J-Fin (n ∷ᵃ c ∷ᵃ a ∷ᵃ m ∷ᵃ s ∷ᵃ e ∷ᵃ []) tt refl refl
 ⊳→⊳ᶜ (tr-tautʳ f e) = ctr c-tr-taut (f ∷ᵃ e ∷ᵃ []) tt refl refl
 ⊳→⊳ᶜ (tr-J-Homʳ c a m c₁ a₁ b₁ s e h) = ctr c-tr-J-Hom (c ∷ᵃ a ∷ᵃ m ∷ᵃ c₁ ∷ᵃ a₁ ∷ᵃ b₁ ∷ᵃ s ∷ᵃ e ∷ᵃ []) (h , tt) refl refl
-⊳→⊳ᶜ (tr-pwʳ c a f e h) = ctr c-tr-pw (c ∷ᵃ a ∷ᵃ f ∷ᵃ e ∷ᵃ []) (h , tt) refl refl
-⊳→⊳ᶜ (hrefl-pwʳ C s h) = ctr c-hrefl-pw (C ∷ᵃ s ∷ᵃ []) (h , tt) refl refl
+⊳→⊳ᶜ (tr-pwʳ c a f e h) = ctr c-tr-pw (c ∷ᵃ a ∷ᵃ f ∷ᵃ e ∷ᵃ pwBody c ∷ᵃ []) ((h , refl) , tt) refl (tr-pw-one c a f e)
+⊳→⊳ᶜ (hrefl-pwʳ C s h) = ctr c-hrefl-pw (C ∷ᵃ s ∷ᵃ pwBody C ∷ᵃ []) ((h , refl) , tt) refl refl
 ⊳→⊳ᶜ hrefl-Nat-zʳ = ctr c-hrefl-Nat-z ([]) tt refl refl
 ⊳→⊳ᶜ (hrefl-Nat-sʳ m) = ctr c-hrefl-Nat-s (m ∷ᵃ []) tt refl refl
 ⊳→⊳ᶜ (ap-Jʳ cB b c₁ s h) = ctr c-ap-J (cB ∷ᵃ b ∷ᵃ c₁ ∷ᵃ s ∷ᵃ []) (h , tt) refl refl

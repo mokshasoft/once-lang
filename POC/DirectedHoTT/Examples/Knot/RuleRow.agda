@@ -35,7 +35,7 @@ open import DirectedHoTT.Spec.Scope
 open import DirectedHoTT.Spec.Syntax
 open import DirectedHoTT.Spec.Rules
   using ( Meta; mt; mn; _∋ᴹ_; here; there; Ex; _++_; fms; Rule; metas; prems; concl; Prem; prem; _≐_; side
-        ; Tele; ◇; KSide; no-Nat; flat; sideS; sideK; rules; ClE; kcls )
+        ; rel; Tele; ◇; KSide; no-Nat; flat; stkA; stkC; sideS; sideK; KRel; pwBodyOf; relS; relK₁; relK₂; rules; ClE; kcls )
   renaming ( _▸_ to _▸ʳ_ )
 import DirectedHoTT.Spec.Bind as G
 open import DirectedHoTT.Lib.Syn 𝒮 (Defs.size 𝒮) (Entries.okᵂ 𝒮 wf) using ( nsucs; nsucs-sub )
@@ -44,7 +44,8 @@ open import DirectedHoTT.Lib.Tel 𝒮 (Defs.size 𝒮) (Entries.okᵂ 𝒮 wf) u
 open import DirectedHoTT.Examples.Knot.Ctx 𝒮 wf using ( ⌜Ty⌝; ⌜Ty⌝-sub; cext )
 open import DirectedHoTT.Examples.Knot.JudgeIx 𝒮 wf using ( ⌜Tm⌝; ⌜Tm⌝-sub; tmIx; tyIx; TelLaw )
 open import DirectedHoTT.Examples.Knot.JudgeCase 𝒮 wf using ( w1; w1-sub )
-open import DirectedHoTT.Examples.Knot.Preds 𝒮 wf core using ( ⌜Flat⌝; ⌜Flat⌝-sub; ⌜NNC⌝; ⌜NNC⌝-sub )
+open import DirectedHoTT.Examples.Knot.Preds 𝒮 wf core using ( ⌜Flat⌝; ⌜Flat⌝-sub; ⌜NNC⌝; ⌜NNC⌝-sub; ⌜StkA⌝; ⌜StkA⌝-sub; ⌜StkC⌝; ⌜StkC⌝-sub )
+open import DirectedHoTT.Examples.Knot.PwCore 𝒮 wf core using ( ⌜Pw⌝; ⌜Pw⌝-sub; ⊢⌜Pw⌝ )
 open import DirectedHoTT.Examples.Knot.ConTags 𝒮 wf using ( srtK )
 open import DirectedHoTT.Examples.Knot.RuleRead 𝒮 wf
   using ( OAsg; _^ᵒ_; _≗ᵒ_; ⟪_⟫ᴷ; ⟪⟫ᴷ-sub'; MTy; OAsg⊢; nsucs-ren; ⊢⟪⟫ᴷ )
@@ -60,7 +61,7 @@ open import DirectedHoTT.Examples.Knot.Ctx 𝒮 wf using ( KCtx; ⊢⌜Ty⌝; �
 open import DirectedHoTT.Examples.Knot.JudgeIx 𝒮 wf using ( ⊢⌜Tm⌝; ⊢tmIx; ⊢tyIx; JT; CTat; ⊢ctxOf; ⊢tyOf )
 open import DirectedHoTT.Examples.Knot.JudgeCase 𝒮 wf using ( okσJ; wkN; wkK; wkG; toTm; hereTm )
 open import DirectedHoTT.Examples.Knot.Lookup 𝒮 wf using ( toTy; hereTy )
-open import DirectedHoTT.Examples.Knot.Preds 𝒮 wf core using ( ⊢⌜Flat⌝; ⊢⌜NNC⌝ )
+open import DirectedHoTT.Examples.Knot.Preds 𝒮 wf core using ( ⊢⌜Flat⌝; ⊢⌜NNC⌝; ⊢⌜StkA⌝; ⊢⌜StkC⌝ )
 open import DirectedHoTT.Examples.Knot.Ctors 𝒮 wf using ( ⊢kU; ⊢knzero )
 open import DirectedHoTT.Lib.NatCode 𝒮 (Defs.size 𝒮) using ( toI )
 open import DirectedHoTT.Examples.Knot.ConTags 𝒮 wf using ( shOf; kshape )
@@ -95,10 +96,23 @@ mcode-sub σ mn       J = refl
 sideCode : KSide → RTm Δ → RTm Δ → RTm Δ
 sideCode no-Nat J c = ⌜NNC⌝ J c
 sideCode flat   J c = ⌜Flat⌝ J c
+sideCode stkA   J c = ⌜StkA⌝ J c
+sideCode stkC   J c = ⌜StkC⌝ J c
 
 sideCode-sub : (σ : Sub Δ Θ) (p : KSide) (J c : RTm Δ) → subTm σ (sideCode p J c) ≡ sideCode p (subTm σ J) (subTm σ c)
 sideCode-sub σ no-Nat J c = ⌜NNC⌝-sub σ J c
 sideCode-sub σ flat   J c = ⌜Flat⌝-sub σ J c
+sideCode-sub σ stkA   J c = ⌜StkA⌝-sub σ J c
+sideCode-sub σ stkC   J c = ⌜StkC⌝-sub σ J c
+
+-- a relation's code, at the binder depth of its first term (`J`
+-- already counts the second's extra binder through `⌜Pw⌝`'s index)
+relCode : KRel → RTm Δ → RTm Δ → RTm Δ → RTm Δ
+relCode (pwBodyOf k) J t u = ⌜Pw⌝ (nsucs k J) t u
+
+relCode-sub : (σ : Sub Δ Θ) (r : KRel) (J t u : RTm Δ) →
+              subTm σ (relCode r J t u) ≡ relCode r (subTm σ J) (subTm σ t) (subTm σ u)
+relCode-sub σ (pwBodyOf k) J t u = trans (⌜Pw⌝-sub σ (nsucs k J) t u) (cong (λ d → ⌜Pw⌝ d _ _) (nsucs-sub σ k J))
 
 -- the payload's components, as the field metavariables
 fieldsᵒ : (fs : List (G.Field Srt)) → RTm Δ → OAsg (fms fs) Δ
@@ -149,6 +163,8 @@ module _ {Ψ : List Meta} where
     tσ (⌜Id⌝ (⌜S⌝ s' (nsucs k J)) (⟪ e₁ ⟫ᴷ J θ) (⟪ e₂ ⟫ᴷ J θ)) (premsT ps s C (w1 J) (w1 G) (w1 X) (θ ^ʷ))
   premsT (side p e ∷ ps)            s C J G X θ =
     tσ (sideCode p J (⟪ e ⟫ᴷ J θ)) (premsT ps s C (w1 J) (w1 G) (w1 X) (θ ^ʷ))
+  premsT (rel r e₁ e₂ ∷ ps)         s C J G X θ =
+    tσ (relCode r J (⟪ e₁ ⟫ᴷ J θ) (⟪ e₂ ⟫ᴷ J θ)) (premsT ps s C (w1 J) (w1 G) (w1 X) (θ ^ʷ))
 
   ctxK-sub : (σ : Sub Δ Θ) {b : ℕ} (T : Tele Ψ b) (J G : RTm Δ) (θ : OAsg Ψ Δ) {θ' : OAsg Ψ Θ} → (θ ^ᵒ σ) ≗ᵒ θ' →
              subTm σ (ctxK T J G θ) ≡ ctxK T (subTm σ J) (subTm σ G) θ'
@@ -183,6 +199,11 @@ module _ {Ψ : List Meta} where
   premsT-sub σ (side p e ∷ ps) s C {J} {G} {X} {θ} refl refl refl h =
     cong₂ (λ S B → dσ S (lam B))
       (trans (sideCode-sub σ p J (⟪ e ⟫ᴷ J θ)) (cong (sideCode p (subTm σ J)) (⟪⟫ᴷ-sub' σ e J θ h)))
+      (premsT-sub (extS σ) ps s C (w1-sub σ J) (w1-sub σ G) (w1-sub σ X) (^ʷ-sub σ {θ} h))
+  premsT-sub σ (rel r e₁ e₂ ∷ ps) s C {J} {G} {X} {θ} refl refl refl h =
+    cong₂ (λ S B → dσ S (lam B))
+      (trans (relCode-sub σ r J (⟪ e₁ ⟫ᴷ J θ) (⟪ e₂ ⟫ᴷ J θ))
+             (cong₂ (relCode r (subTm σ J)) (⟪⟫ᴷ-sub' σ e₁ J θ h) (⟪⟫ᴷ-sub' σ e₂ J θ h)))
       (premsT-sub (extS σ) ps s C (w1-sub σ J) (w1-sub σ G) (w1-sub σ X) (^ʷ-sub σ {θ} h))
 
 ------------------------------------------------------------------------
@@ -350,6 +371,12 @@ module _ {Ψ : List Meta} where
     ⊢side : (p : KSide) (e : Ex Ψ (sideS p) (sideK p)) → Ξ ⊢ sideCode p J (⟪ e ⟫ᴷ J θ) ∷ U
     ⊢side no-Nat e = ⊢⌜NNC⌝ dJ (⊢⟪⟫ᴷ {J = J} dJ {θ = θ} dθ e)
     ⊢side flat   e = ⊢⌜Flat⌝ dJ (⊢⟪⟫ᴷ {J = J} dJ {θ = θ} dθ e)
+    ⊢side stkA   e = ⊢⌜StkA⌝ dJ (⊢⟪⟫ᴷ {J = J} dJ {θ = θ} dθ e)
+    ⊢side stkC   e = ⊢⌜StkC⌝ dJ (⊢⟪⟫ᴷ {J = J} dJ {θ = θ} dθ e)
+
+    ⊢rel : (r : KRel) (e₁ : Ex Ψ (relS r) (relK₁ r)) (e₂ : Ex Ψ (relS r) (relK₂ r)) →
+           Ξ ⊢ relCode r J (⟪ e₁ ⟫ᴷ J θ) (⟪ e₂ ⟫ᴷ J θ) ∷ U
+    ⊢rel (pwBodyOf k) e₁ e₂ = ⊢⌜Pw⌝ (⊢nsucs k dJ) (⊢⟪⟫ᴷ {J = J} dJ {θ = θ} dθ e₁) (⊢⟪⟫ᴷ {J = J} dJ {θ = θ} dθ e₂)
 
   okPrems : (ps : List (Prem Ψ)) (s : Srt) (C : ClE (kcls s) Ψ zero)
             {Ξ : Ctx} {J G X : RTm ⌊ Ξ ⌋} {θ : OAsg Ψ ⌊ Ξ ⌋} →
@@ -363,6 +390,9 @@ module _ {Ψ : List Meta} where
          (okPrems ps s C (wkN dJ) (wkG dG) (⊢X^ʷ s dX) (⊢^ʷ {θ = θ} dθ))
   okPrems (side p e ∷ ps) s C {J = J} {θ = θ} dJ dG dX dθ =
     okσJ (⊢side dJ {θ = θ} dθ p e)
+         (okPrems ps s C (wkN dJ) (wkG dG) (⊢X^ʷ s dX) (⊢^ʷ {θ = θ} dθ))
+  okPrems (rel r e₁ e₂ ∷ ps) s C {J = J} {θ = θ} dJ dG dX dθ =
+    okσJ (⊢rel dJ {θ = θ} dθ r e₁ e₂)
          (okPrems ps s C (wkN dJ) (wkG dG) (⊢X^ʷ s dX) (⊢^ʷ {θ = θ} dθ))
 
   okPrefix : (ms : List Meta) (ιᴹ : ∀ {m} → ms ∋ᴹ m → Ψ ∋ᴹ m) (ps : List (Prem Ψ)) (s : Srt) (C : ClE (kcls s) Ψ zero)

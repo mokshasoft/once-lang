@@ -34,7 +34,7 @@ open import DirectedHoTT.Spec.Scope
 open import DirectedHoTT.Spec.Syntax
 open import DirectedHoTT.Spec.Typing 𝒮 (Defs.size 𝒮)
 open import DirectedHoTT.Spec.Rules
-  using ( Meta; mt; mn; _∋ᴹ_; here; there; Ex; _++_; fms; Rule; metas; prems; concl; Prem; prem; _≐_; side
+  using ( Meta; mt; mn; _∋ᴹ_; here; there; Ex; _++_; fms; Rule; metas; prems; concl; Prem; prem; _≐_; side; rel
         ; ClE; kcls )
 open import DirectedHoTT.Metatheory.TySub 𝒮 (Defs.size 𝒮) using ( ⊢-cast; wk-cancel-tm )
 open import DirectedHoTT.Lib.Syn 𝒮 (Defs.size 𝒮) (Entries.okᵂ 𝒮 wf) using ( nsucs; SI; SD )
@@ -165,6 +165,8 @@ module _ {Ψ : List Meta} {Ξ : Ctx} (D : RTm ⌊ Ξ ⌋) where
     Σ (RTm ⌊ Ξ ⌋) (λ w → Ξ ⊢ w ∷ El (⌜Id⌝ (⌜S⌝ s' (nsucs k J)) (⟪ e₁ ⟫ᴷ J θ) (⟪ e₂ ⟫ᴷ J θ))) × PremsK ps s C J G X θ
   PremsK (side p e ∷ ps) s C J G X θ =
     Σ (RTm ⌊ Ξ ⌋) (λ w → Ξ ⊢ w ∷ El (sideCode p J (⟪ e ⟫ᴷ J θ))) × PremsK ps s C J G X θ
+  PremsK (rel r e₁ e₂ ∷ ps) s C J G X θ =
+    Σ (RTm ⌊ Ξ ⌋) (λ w → Ξ ⊢ w ∷ El (relCode r J (⟪ e₁ ⟫ᴷ J θ) (⟪ e₂ ⟫ᴷ J θ))) × PremsK ps s C J G X θ
 
   payK : (ps : List (Prem Ψ)) (s : Srt) (C : ClE (kcls s) Ψ zero) {J G X : RTm ⌊ Ξ ⌋} {θ : OAsg Ψ ⌊ Ξ ⌋} →
          PremsK ps s C J G X θ → RTm ⌊ Ξ ⌋
@@ -173,6 +175,7 @@ module _ {Ψ : List Meta} {Ξ : Ctx} (D : RTm ⌊ Ξ ⌋) where
   payK (prem _ _ _ _ _ ∷ ps) s C ((r , _) , pk) = pair r (payK ps s C pk)
   payK (_ ≐ _ ∷ ps)         s C ((w , _) , pk)  = pair w (payK ps s C pk)
   payK (side _ _ ∷ ps)      s C ((w , _) , pk)  = pair w (payK ps s C pk)
+  payK (rel _ _ _ ∷ ps)     s C ((w , _) , pk)  = pair w (payK ps s C pk)
 
 toM : {Ξ : Ctx} (m : Meta) {J a : RTm ⌊ Ξ ⌋} → Ξ ⊢ a ∷ MTy m J → Ξ ⊢ a ∷ El (mcode m J)
 toM (mt s b) da = toS s da
@@ -197,6 +200,9 @@ module _ {Ψ : List Meta} {Ξ : Ctx} {D : RTm ⌊ Ξ ⌋} (dD : Ξ ⊢ D ∷ Des
       (castP (sym (βprems ps s C J G X θ w)) (⊢payK ps s C dJ dG dX dθ pk))
   ⊢payK (side p e ∷ ps) s C {J} {G} {X} {θ} dJ dG dX dθ ((w , dw) , pk) =
     ⊢payσ ⊢JT dD (okPrems (side p e ∷ ps) s C {θ = θ} dJ dG dX dθ) dw
+      (castP (sym (βprems ps s C J G X θ w)) (⊢payK ps s C dJ dG dX dθ pk))
+  ⊢payK (rel r e₁ e₂ ∷ ps) s C {J} {G} {X} {θ} dJ dG dX dθ ((w , dw) , pk) =
+    ⊢payσ ⊢JT dD (okPrems (rel r e₁ e₂ ∷ ps) s C {θ = θ} dJ dG dX dθ) dw
       (castP (sym (βprems ps s C J G X θ w)) (⊢payK ps s C dJ dG dX dθ pk))
 
   ⊢metaPay : (ms : List Meta) (ιᴹ : ∀ {m} → ms ∋ᴹ m → Ψ ∋ᴹ m) (ps : List (Prem Ψ)) (s : Srt) (C : ClE (kcls s) Ψ zero)

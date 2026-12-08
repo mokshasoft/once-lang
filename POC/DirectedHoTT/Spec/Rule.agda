@@ -43,13 +43,13 @@ module DirectedHoTT.Spec.Rule
   (sideS : Side → Sort Σ)
   (sideK : Side → ℕ)
   (⟦_⟧ˢ  : (p : Side) {Γ : Cx} → Tm Σ (sideS p) (Γ ⋯ sideK p) → Set)
-  -- META-OPERATIONS: named total functions on one term, at a sort, from
-  -- `i` local binders to `k` (indexed so that `op`'s own indices are
-  -- variables: a computed index sticks inversion, S9c). The typing rules
-  -- have none (`Spec/Rules`); the contractions call `pwBody`, `pwShift`
-  -- and a weakening (`Spec/Contractions`).
-  (Op    : Sort Σ → ℕ → ℕ → Set)
-  (⟦_⟧ᵒ  : ∀ {s i k} → Op s i k → {Γ : Cx} → Tm Σ s (Γ ⋯ i) → Tm Σ s (Γ ⋯ k))
+  -- RELATIONS: named predicates on TWO terms, at a sort, each under its
+  -- own number of binders (the graph of a partial meta-function, e.g.
+  -- `pwBody`'s, which no expression can state: `Spec/Contractions`)
+  (Rel   : Set)
+  (relS  : Rel → Sort Σ)
+  (relK₁ relK₂ : Rel → ℕ)
+  (⟦_⟧ʳ  : (r : Rel) {Γ : Cx} → Tm Σ (relS r) (Γ ⋯ relK₁ r) → Tm Σ (relS r) (Γ ⋯ relK₂ r) → Set)
   where
 
 open Trav Σ public using ( T; ren; sub; extR )
@@ -154,7 +154,6 @@ data Ex Ψ where
   mvw² : ∀ {s} k → Ψ ∋ᴹ mt s 2 → Ex Ψ s (suc (suc k))
   mv  : ∀ {s k j} → Ψ ∋ᴹ mt s j → MArgs Ψ k j → Ex Ψ s k          -- … with its binders substituted
   node : ∀ {s k} (c : Con Σ s) → ExF Ψ k (fields Σ c) → Ex Ψ s k   -- a former
-  op   : ∀ {s i k} → Op s i k → Ex Ψ s i → Ex Ψ s k                -- a meta-operation
 
 infixr 5 _,ᶠ_ _∷ⁿᶠ_
 data ExF Ψ k where
@@ -188,7 +187,6 @@ wkⁿ (suc k) t = ren vs (wkⁿ k t)
 ⟪ mvw² k m ⟫     θ = ren (extR (extR (wkN k))) (look m θ)
 ⟪ mv m as ⟫     θ = sub (msub as θ) (look m θ)
 ⟪ node c es ⟫    θ = node c (⟪ es ⟫ᶠ θ)
-⟪ op o e ⟫       θ = ⟦ o ⟧ᵒ (⟪ e ⟫ θ)
 
 ⟪ ⟨⟩ ⟫ᶠ θ = ⟨⟩
 ⟪ _,ᶠ_ {b = zero} e es ⟫ᶠ                θ = ⟪ e ⟫ θ ,ᶠ ⟪ es ⟫ᶠ θ
@@ -232,6 +230,7 @@ data Prem (Ψ : List Meta) : Set where
   prem : (b : ℕ) {_ : Small b} → Tele Ψ b → (s : Sort Σ) → Ex Ψ s b → ClE (cls s) Ψ b → Prem Ψ
   _≐_  : ∀ {s k} → Ex Ψ s k → Ex Ψ s k → Prem Ψ
   side : (p : Side) → Ex Ψ (sideS p) (sideK p) → Prem Ψ
+  rel  : (r : Rel) → Ex Ψ (relS r) (relK₁ r) → Ex Ψ (relS r) (relK₂ r) → Prem Ψ
 
 record Rule {s : Sort Σ} (c : Con Σ s) : Set where
   constructor rule
@@ -361,6 +360,7 @@ module Judgment
   Prems G (prem (suc (suc (suc _))) {()} _ _ _ _ ∷ qs) θ
   Prems G (e₁ ≐ e₂ ∷ qs) θ = (⟪ e₁ ⟫ θ ≡ ⟪ e₂ ⟫ θ) × Prems G qs θ
   Prems G (side p e ∷ qs) θ = ⟦ p ⟧ˢ (⟪ e ⟫ θ) × Prems G qs θ
+  Prems G (rel r e₁ e₂ ∷ qs) θ = ⟦ r ⟧ʳ (⟪ e₁ ⟫ θ) (⟪ e₂ ⟫ θ) × Prems G qs θ
 
   -- the premise kinds' names, for writing and matching premise lists
   infixr 5 _∷ᵖ⁰_ _∷ᵖ¹_ _∷ᵖ²_ _∷ᵉ_ _∷ˢ_
@@ -410,3 +410,4 @@ module JMap
   jmapP {qs = prem (suc (suc (suc _))) {()} _ _ _ _ ∷ _} _
   jmapP {qs = _ ≐ _ ∷ _}                 (q , ps) = q , jmapP ps
   jmapP {qs = side _ _ ∷ _}              (q , ps) = q , jmapP ps
+  jmapP {qs = rel _ _ _ ∷ _}             (q , ps) = q , jmapP ps

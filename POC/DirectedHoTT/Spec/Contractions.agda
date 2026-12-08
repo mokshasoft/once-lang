@@ -5,14 +5,17 @@
 -- OCP-0009 · dHoTT — ★★★ THE KERNEL'S CONTRACTIONS, AS DATA
 -- (SPIKE-GENERIC-SYNTAX §7.5, E0).
 --
--- Each contraction reads as its rule: its metavariables are bound by λ (a
--- variable under binders is a FUNCTION of them, as in `Spec/Rules`), its
--- left side is its head former's fields (the head is the index of its
--- name), its right side an expression, and its side conditions Boolean
--- classifiers. A right side may call a META-OPERATION: `pwBody`,
--- `pwShift`, or `↑` (a weakening under a metavariable's own binder).
--- `Spec/ContractionsR` checks they are the kernel's `_⊳_`, rule for rule,
--- in both directions.
+-- Each contraction reads as its rule, in THE SAME rule language as the
+-- typing rules (`Spec/Rules`): its metavariables are bound by λ (a
+-- variable under binders is a FUNCTION of them), its left side is its
+-- head former's fields (the head is the index of its name), its right
+-- side an expression, and its premises side conditions and relations.
+-- A metavariable used deeper is weakened, and one applied to other
+-- binders is substituted, so the right sides call no meta-function: the
+-- one partial function, `pwBody`, is a premise on its GRAPH, its value a
+-- metavariable of the rule's own (`pwShift` is then that metavariable at
+-- the diagonal, `B 𝑣₁ 𝑣₁`).  `Spec/ContractionsR` checks they are the
+-- kernel's `_⊳_`, rule for rule, in both directions.
 --
 -- ★ Signature-free: δ (a reference unfolds to its body) reads the
 --   definition signature, so it is primitive, as `⊢ref` is for typing.
@@ -28,48 +31,13 @@ open import Agda.Builtin.List using ( List; []; _∷_ )
 open import Agda.Builtin.Unit using ( ⊤; tt )
 open import DirectedHoTT.Spec.Scope using ( Cx; ε; _∙; Var; vz; vs )
 open import DirectedHoTT.Spec.Bind using ( Tm; _⋯_; fields )
-open import DirectedHoTT.Spec.Syntax using ( KBSig; Srt; KCon; renTm )
+open import DirectedHoTT.Spec.Syntax using ( KBSig; Srt; KCon )
 open Srt
 open KCon
-open import DirectedHoTT.Spec.Variance using ( 𝔹; true; pw?; stkA?; stkC?; pwBody; pwShift )
-open import DirectedHoTT.Spec.Rules using ( kcls )
+open import DirectedHoTT.Spec.Rules
 
 ------------------------------------------------------------------------
--- 1. Side conditions and meta-operations
-------------------------------------------------------------------------
-
--- the classifiers a contraction is keyed by, at a depth
-data CSide : Set where
-  pwˢ stkAˢ stkCˢ : ℕ → CSide
-
-cSideS : CSide → Srt
-cSideS _ = tm
-
-cSideK : CSide → ℕ
-cSideK (pwˢ k)   = k
-cSideK (stkAˢ k) = k
-cSideK (stkCˢ k) = k
-
-⟦_⟧ᶜˢ : (p : CSide) {Γ : Cx} → Tm KBSig (cSideS p) (Γ ⋯ cSideK p) → Set
-⟦ pwˢ k ⟧ᶜˢ   c = pw? c ≡ true
-⟦ stkAˢ k ⟧ᶜˢ c = stkA? c ≡ true
-⟦ stkCˢ k ⟧ᶜˢ c = stkC? c ≡ true
-
--- the meta-operations, from `i` local binders to `k`
-data KOp : Srt → ℕ → ℕ → Set where
-  pwBodyᵒ  : ∀ k → KOp tm k (suc k)
-  pwShiftᵒ : ∀ k → KOp tm (suc (suc k)) (suc (suc k))
-  wkᵒ      : ∀ k → KOp tm k (suc k)
-
-⟦_⟧ᵏᵒ : ∀ {s i k} → KOp s i k → {Γ : Cx} → Tm KBSig s (Γ ⋯ i) → Tm KBSig s (Γ ⋯ k)
-⟦ pwBodyᵒ k ⟧ᵏᵒ  t = pwBody t
-⟦ pwShiftᵒ k ⟧ᵏᵒ t = renTm pwShift t
-⟦ wkᵒ k ⟧ᵏᵒ      t = renTm vs t
-
-open import DirectedHoTT.Spec.Rule KBSig ty kcls refl CSide cSideS cSideK ⟦_⟧ᶜˢ KOp ⟦_⟧ᵏᵒ public
-
-------------------------------------------------------------------------
--- 2. A contraction
+-- 1. A contraction
 ------------------------------------------------------------------------
 
 record Contr {s : Srt} (c : KCon s) : Set where
@@ -81,18 +49,23 @@ record Contr {s : Srt} (c : KCon s) : Set where
     sides : List (Prem metas)
 open Contr public
 
--- the side conditions hold (a contraction has no other premise)
+-- the premises hold: a contraction has side conditions and relations,
+-- never a judgement or an equation
 SidesOK : ∀ {Ψ Γ} → List (Prem Ψ) → Asg Γ Ψ → Set
 SidesOK []                    θ = ⊤
-SidesOK (side p e ∷ ps)       θ = ⟦ p ⟧ᶜˢ (⟪ e ⟫ θ) × SidesOK ps θ
+SidesOK (side p e ∷ ps)       θ = ⟦ p ⟧ˢ (⟪ e ⟫ θ) × SidesOK ps θ
+SidesOK (rel r e₁ e₂ ∷ ps)    θ = ⟦ r ⟧ʳ (⟪ e₁ ⟫ θ) (⟪ e₂ ⟫ θ) × SidesOK ps θ
 SidesOK (prem _ _ _ _ _ ∷ ps) θ = ⊥
 SidesOK (_≐_ _ _ ∷ ps)        θ = ⊥
 
 ------------------------------------------------------------------------
--- 3. Notation: contractions read as rules
+-- 2. Notation: contractions read as rules (the formers and binders are
+--    the typing rules', `RuleNotation`)
 ------------------------------------------------------------------------
 
 module ContrNotation where
+  open RuleNotation public
+
   infix 4 _⟼_ _⟼_∣_
   record CBody (Ψ : List Meta) {s : Srt} (c : KCon s) : Set where
     constructor _⟼_∣_
@@ -108,90 +81,20 @@ module ContrNotation where
   contrΛ ms f = contr ms (CBody.blhs b) (CBody.brhs b) (CBody.bsides b)
     where b = inst ms (λ p → p) f
 
-  -- the side conditions, on a term (₁: under the metavariable's own binder)
-  isPw isStkA isStkC : ∀ {Ψ} → Ex Ψ tm 0 → Prem Ψ
-  isPw   e = side (pwˢ 0) e
-  isStkA e = side (stkAˢ 0) e
-  isStkC e = side (stkCˢ 0) e
-  isPw₁ : ∀ {Ψ} → Ex Ψ tm 1 → Prem Ψ
-  isPw₁ e = side (pwˢ 1) e
+  -- the side conditions
+  isStkA isStkC : ∀ {Ψ} → Ex Ψ tm 0 → Prem Ψ
+  isStkA e = side stkA e
+  isStkC e = side stkC e
 
-  -- the meta-operations
-  pwBodyᴱ : ∀ {Ψ k} → Ex Ψ tm k → Ex Ψ tm (suc k)
-  pwBodyᴱ {k = k} e = op (pwBodyᵒ k) e
-  pwShiftᴱ : ∀ {Ψ k} → Ex Ψ tm (suc (suc k)) → Ex Ψ tm (suc (suc k))
-  pwShiftᴱ {k = k} e = op (pwShiftᵒ k) e
-  ↑ : ∀ {Ψ k} → Ex Ψ tm k → Ex Ψ tm (suc k)
-  ↑ {k = k} e = op (wkᵒ k) e
-
-  -- a premise's own binders, innermost first
-  pattern 𝑣₀ = lv vz
-  pattern 𝑣₁ = lv (vs vz)
-
-  -- the formers (as `Spec/Rules`' notation)
-  pattern 𝑣₀ = lv vz
-  pattern 𝑣₁ = lv (vs vz)
-  pattern 𝑣₂ = lv (vs (vs vz))
-  pattern base = node `base ⟨⟩
-  pattern U = node `U ⟨⟩
-  pattern Π A B = node `Π (A ,ᶠ B ,ᶠ ⟨⟩)
-  pattern Σ' A B = node `Σ' (A ,ᶠ B ,ᶠ ⟨⟩)
-  pattern El t = node `El (t ,ᶠ ⟨⟩)
-  pattern Hom A t u = node `Hom (A ,ᶠ t ,ᶠ u ,ᶠ ⟨⟩)
-  pattern Unit = node `Unit ⟨⟩
-  pattern Nat = node `Nat ⟨⟩
-  pattern Id A t u = node `Id (A ,ᶠ t ,ᶠ u ,ᶠ ⟨⟩)
-  pattern IMu I D i = node `IMu (I ,ᶠ D ,ᶠ i ,ᶠ ⟨⟩)
-  pattern Desc I = node `Desc (I ,ᶠ ⟨⟩)
-  pattern DIh D M C p = node `DIh (D ,ᶠ M ,ᶠ C ,ᶠ p ,ᶠ ⟨⟩)
-  pattern Fin n = node `Fin (n ,ᶠ ⟨⟩)
-  pattern lam t = node `lam (t ,ᶠ ⟨⟩)
-  pattern app t u = node `app (t ,ᶠ u ,ᶠ ⟨⟩)
-  pattern pair a b = node `pair (a ,ᶠ b ,ᶠ ⟨⟩)
-  pattern absurd c e = node `absurd (c ,ᶠ e ,ᶠ ⟨⟩)
-  pattern ordtr a t u p q = node `ordtr (a ,ᶠ t ,ᶠ u ,ᶠ p ,ᶠ q ,ᶠ ⟨⟩)
-  pattern fst p = node `fst (p ,ᶠ ⟨⟩)
-  pattern snd p = node `snd (p ,ᶠ ⟨⟩)
-  pattern ⌜base⌝ = node `⌜base⌝ ⟨⟩
-  pattern ⌜Π⌝ c d = node `⌜Π⌝ (c ,ᶠ d ,ᶠ ⟨⟩)
-  pattern ⌜Σ⌝ c d = node `⌜Σ⌝ (c ,ᶠ d ,ᶠ ⟨⟩)
-  pattern ⌜Hom⌝ c a b = node `⌜Hom⌝ (c ,ᶠ a ,ᶠ b ,ᶠ ⟨⟩)
-  pattern hrefl c t = node `hrefl (c ,ᶠ t ,ᶠ ⟨⟩)
-  pattern tr d p e = node `tr (d ,ᶠ p ,ᶠ e ,ᶠ ⟨⟩)
-  pattern ap c b p = node `ap (c ,ᶠ b ,ᶠ p ,ᶠ ⟨⟩)
-  pattern ⌜Id⌝ c a b = node `⌜Id⌝ (c ,ᶠ a ,ᶠ b ,ᶠ ⟨⟩)
-  pattern idrefl c t = node `idrefl (c ,ᶠ t ,ᶠ ⟨⟩)
-  pattern jsub d p e = node `jsub (d ,ᶠ p ,ᶠ e ,ᶠ ⟨⟩)
-  pattern unit = node `unit ⟨⟩
-  pattern nzero = node `nzero ⟨⟩
-  pattern nsuc n = node `nsuc (n ,ᶠ ⟨⟩)
-  pattern natrec z s n = node `natrec (z ,ᶠ s ,ᶠ n ,ᶠ ⟨⟩)
-  pattern con p = node `con (p ,ᶠ ⟨⟩)
-  pattern ielim D i e t = node `ielim (D ,ᶠ i ,ᶠ e ,ᶠ t ,ᶠ ⟨⟩)
-  pattern dι = node `dι ⟨⟩
-  pattern dσ S f = node `dσ (S ,ᶠ f ,ᶠ ⟨⟩)
-  pattern dρ j C = node `dρ (j ,ᶠ C ,ᶠ ⟨⟩)
-  pattern dpay I D C = node `dpay (I ,ᶠ D ,ᶠ C ,ᶠ ⟨⟩)
-  pattern dih D e C p = node `dih (D ,ᶠ e ,ᶠ C ,ᶠ p ,ᶠ ⟨⟩)
-  pattern fzero = node `fzero ⟨⟩
-  pattern fsuc t = node `fsuc (t ,ᶠ ⟨⟩)
-  pattern fcase t a b = node `fcase (t ,ᶠ a ,ᶠ b ,ᶠ ⟨⟩)
-  pattern fcase0 t = node `fcase0 (t ,ᶠ ⟨⟩)
-  pattern psplit b q = node `psplit (b ,ᶠ q ,ᶠ ⟨⟩)
-  pattern ⌜Nat⌝ = node `⌜Nat⌝ ⟨⟩
-  pattern ⌜IMu⌝ I D i = node `⌜IMu⌝ (I ,ᶠ D ,ᶠ i ,ᶠ ⟨⟩)
-  pattern ⌜Fin⌝ n = node `⌜Fin⌝ (n ,ᶠ ⟨⟩)
-  pattern ⌜Unit⌝ = node `⌜Unit⌝ ⟨⟩
+  -- `B` is the pointwise body of `C` (¹: both under one binder of `C`'s
+  -- own, as `_≐¹_`)
+  infix 6 _isPwBodyOf_ _isPwBodyOf¹_
+  _isPwBodyOf_ : ∀ {Ψ} → Ex Ψ tm 1 → Ex Ψ tm 0 → Prem Ψ
+  B isPwBodyOf C = rel (pwBodyOf 0) C B
+  _isPwBodyOf¹_ : ∀ {Ψ} → Ex Ψ tm 2 → Ex Ψ tm 1 → Prem Ψ
+  B isPwBodyOf¹ C = rel (pwBodyOf 1) C B
 
 open ContrNotation
-
-tm⁰ tm¹ tm² ty⁰ ty¹ ty² : Meta
-tm⁰ = mt tm 0
-tm¹ = mt tm 1
-tm² = mt tm 2
-ty⁰ = mt ty 0
-ty¹ = mt ty 1
-ty² = mt ty 2
 
 ------------------------------------------------------------------------
 -- 4. ★ THE CONTRACTIONS, by head
@@ -256,13 +159,13 @@ contraction c-tr-taut = contrΛ (tm¹ ∷ tm⁰ ∷ []) λ f e →
 contraction c-tr-J-Hom = contrΛ (tm¹ ∷ tm¹ ∷ tm¹ ∷ tm⁰ ∷ tm⁰ ∷ tm⁰ ∷ tm⁰ ∷ tm⁰ ∷ []) λ c a m c₁ a₁ b₁ s e →
   (⌜Hom⌝ (c 𝑣₀) (a 𝑣₀) (m 𝑣₀) ,ᶠ hrefl (⌜Hom⌝ c₁ a₁ b₁) s ,ᶠ e ,ᶠ ⟨⟩) ⟼ e ∣ isStkA c₁ ∷ []
 -- pointwise transport: the value at x is the inner transport of e·x
-contraction c-tr-pw = contrΛ (tm¹ ∷ tm¹ ∷ tm¹ ∷ tm⁰ ∷ []) λ c a f e →
+contraction c-tr-pw = contrΛ (tm¹ ∷ tm¹ ∷ tm¹ ∷ tm⁰ ∷ tm² ∷ []) λ c a f e B →
   (⌜Hom⌝ (c 𝑣₀) (a 𝑣₀) 𝑣₀ ,ᶠ lam (f 𝑣₀) ,ᶠ e ,ᶠ ⟨⟩)
-    ⟼ lam (tr (⌜Hom⌝ (pwShiftᴱ (pwBodyᴱ (c 𝑣₀))) (app (↑ (a 𝑣₀)) 𝑣₁) 𝑣₀) (f 𝑣₀) (app e 𝑣₀))
-    ∣ isPw₁ (c 𝑣₀) ∷ []
+    ⟼ lam (tr (⌜Hom⌝ (B 𝑣₁ 𝑣₁) (app (a 𝑣₁) 𝑣₁) 𝑣₀) (f 𝑣₀) (app e 𝑣₀))
+    ∣ B 𝑣₁ 𝑣₀ isPwBodyOf¹ c 𝑣₀ ∷ []
 -- reflexivity at a pw-able code unfolds pointwise; at the order it computes
-contraction c-hrefl-pw = contrΛ (tm⁰ ∷ tm⁰ ∷ []) λ C s →
-  (C ,ᶠ s ,ᶠ ⟨⟩) ⟼ lam (hrefl (pwBodyᴱ C) (app s 𝑣₀)) ∣ isPw C ∷ []
+contraction c-hrefl-pw = contrΛ (tm⁰ ∷ tm⁰ ∷ tm¹ ∷ []) λ C s B →
+  (C ,ᶠ s ,ᶠ ⟨⟩) ⟼ lam (hrefl (B 𝑣₀) (app s 𝑣₀)) ∣ B 𝑣₀ isPwBodyOf C ∷ []
 contraction c-hrefl-Nat-z = contrΛ [] ((⌜Nat⌝ ,ᶠ nzero ,ᶠ ⟨⟩) ⟼ unit)
 contraction c-hrefl-Nat-s = contrΛ (tm⁰ ∷ []) λ m → (⌜Nat⌝ ,ᶠ nsuc m ,ᶠ ⟨⟩) ⟼ hrefl ⌜Nat⌝ m
 -- ap along a reflexivity at a stable code

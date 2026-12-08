@@ -36,11 +36,13 @@ module DirectedHoTT.Metatheory.RulePres
   (sideS : Side → Sort Σ)
   (sideK : Side → ℕ)
   (⟦_⟧ˢ  : (p : Side) {Γ : Cx} → Tm Σ (sideS p) (Γ ⋯ sideK p) → Set)
-  (Op    : Sort Σ → ℕ → ℕ → Set)
-  (⟦_⟧ᵒ  : ∀ {s i k} → Op s i k → {Γ : Cx} → Tm Σ s (Γ ⋯ i) → Tm Σ s (Γ ⋯ k))
+  (Rel   : Set)
+  (relS  : Rel → Sort Σ)
+  (relK₁ relK₂ : Rel → ℕ)
+  (⟦_⟧ʳ  : (r : Rel) {Γ : Cx} → Tm Σ (relS r) (Γ ⋯ relK₁ r) → Tm Σ (relS r) (Γ ⋯ relK₂ r) → Set)
   where
 
-open import DirectedHoTT.Spec.Rule Σ tyS cls vcls Side sideS sideK ⟦_⟧ˢ Op ⟦_⟧ᵒ
+open import DirectedHoTT.Spec.Rule Σ tyS cls vcls Side sideS sideK ⟦_⟧ˢ Rel relS relK₁ relK₂ ⟦_⟧ʳ
 open Trav Σ hiding ( T; ren; sub; extR )
 
 -- renaming by the identity
@@ -76,10 +78,10 @@ module Rules
       -- side conditions are stable (their own binders kept)
       side⊢  : (p : Side) {Γ Δ : Cx} (ρ : Env Kt Γ Δ) {t : Tm Σ (sideS p) (Γ ⋯ sideK p)}
              → ⟦ p ⟧ˢ t → ⟦ p ⟧ˢ (trav Kt (extN Kt (sideK p) ρ) t)
-      -- the meta-operations commute with the traversal (the typing
-      -- rules' family is empty: `λ ()`)
-      op⊢    : ∀ {s i k} (o : Op s i k) {Γ Δ : Cx} (ρ : Env Kt Γ Δ) (t : Tm Σ s (Γ ⋯ i))
-             → trav Kt (extN Kt k ρ) (⟦ o ⟧ᵒ t) ≡ ⟦ o ⟧ᵒ (trav Kt (extN Kt i ρ) t)
+      -- so are the relations (each term under its own binders)
+      rel⊢   : (r : Rel) {Γ Δ : Cx} (ρ : Env Kt Γ Δ)
+               {t : Tm Σ (relS r) (Γ ⋯ relK₁ r)} {u : Tm Σ (relS r) (Γ ⋯ relK₂ r)}
+             → ⟦ r ⟧ʳ t u → ⟦ r ⟧ʳ (trav Kt (extN Kt (relK₁ r) ρ) t) (trav Kt (extN Kt (relK₂ r) ρ) u)
       -- so is conversion
       conv⊢  : ∀ {s} {Γ Δ : Cx} (ρ : Env Kt Γ Δ) {A B : Tm Σ s Γ}
              → A ≅ B → trav Kt ρ A ≅ trav Kt ρ B
@@ -215,7 +217,6 @@ module Rules
       trans (square (msub as θ) (extN Kt k ρ) (extN Kt j ρ) (msub as (θ ^ ρ)) (msub-trav ρ as θ) (look m θ))
             (cong (sub (msub as (θ ^ ρ))) (sym (look-^ ρ m θ)))
     ⟪⟫-trav ρ (node c es) θ = cong (node c) (⟪⟫ᶠ-trav ρ es θ)
-    ⟪⟫-trav ρ (op o e)    θ = trans (op⊢ o ρ (⟪ e ⟫ θ)) (cong ⟦ o ⟧ᵒ (⟪⟫-trav ρ e θ))
 
     ⟪⟫ᶠ-trav ρ ⟨⟩ θ = refl
     ⟪⟫ᶠ-trav ρ (_,ᶠ_ {b = zero} e es)          θ = cong₂ _,ᶠ_ (⟪⟫-trav ρ e θ) (⟪⟫ᶠ-trav ρ es θ)
@@ -293,3 +294,5 @@ module Rules
       trans (sym (⟪⟫-trav ρ e₁ θ)) (trans (cong (trav Kt (extN Kt k ρ)) eq) (⟪⟫-trav ρ e₂ θ)) , prems⊢ E ps
     prems⊢ {ρ = ρ} {qs = side p e ∷ _} {θ} E (h , ps) =
       subst (λ X → ⟦ p ⟧ˢ X) (⟪⟫-trav ρ e θ) (side⊢ p ρ h) , prems⊢ E ps
+    prems⊢ {ρ = ρ} {qs = rel r e₁ e₂ ∷ _} {θ} E (h , ps) =
+      subst (λ X → ⟦ r ⟧ʳ X _) (⟪⟫-trav ρ e₁ θ) (subst (λ Y → ⟦ r ⟧ʳ _ Y) (⟪⟫-trav ρ e₂ θ) (rel⊢ r ρ h)) , prems⊢ E ps

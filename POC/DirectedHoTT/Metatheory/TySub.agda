@@ -76,7 +76,7 @@ open import DirectedHoTT.Spec.Variance
   using ( 𝔹; true; false; _∨_; occTm; ∨-false; ∨-false₁; ∨-false₂; occ-ren-eq
         ; occ-sub; eqv; Avoids; occ-ren-tm; avoids-wk; PosC; posc-var
         ; posc-Hom; posc-ren; posc-sub; pw?; stkC?; pwDom; pwBody; pwShift
-        ; pw?-sub; stkC?-sub; pwBody-sub; pwDom-sub; pwBody-occ; ren-as-sub
+        ; pw?-sub; stkC?-sub; pwBody-sub; pwBody-ren; pw?-ren; pwDom-sub; pwBody-occ; ren-as-sub
         ; avoids-pwShift; subTm-occ; stkC?-ren; wk-ren-tm; wk-sub-tm; flat?
         ; flat→stk; flat?-ren; flat?-sub; NoNatC; nnc-base; nnc-Unit; nnc-Π
         ; nnc-Σ; nnc-Hom; nnc-Id; nonatc-ren; nonatc-sub; nonatc-pwBody; stkA?
@@ -118,7 +118,7 @@ open import DirectedHoTT.Spec.Typing 𝒮 n
 open import DirectedHoTT.Spec.Bind using ( Tm; _⋯_; module Trav )
 open import DirectedHoTT.Spec.Syntax using ( KBSig; Srt; Defs )
 private module TB = Trav KBSig
-open import DirectedHoTT.Spec.Rules using ( KSide; no-Nat; flat; sideS; sideK; ⟦_⟧ˢ; kcls; RIx; rules; NoOp; ⟦_⟧ⁿᵒ )
+open import DirectedHoTT.Spec.Rules using ( KSide; no-Nat; flat; stkA; stkC; sideS; sideK; ⟦_⟧ˢ; KRel; pwBodyOf; relS; relK₁; relK₂; ⟦_⟧ʳ; kcls; RIx; rules )
 import DirectedHoTT.Metatheory.RulePres as RulePres
 import DirectedHoTT.Metatheory.SubjectReductionBase 𝒮 as ᴵSubjectReductionBase
 open ᴵSubjectReductionBase using ( ≅ᵀ-sub; ⟶-sub )
@@ -190,18 +190,26 @@ private
     h vz     ()
     h (vs y) _ = occ-ren-tm avoids-wk (σ y)
 
-module RP = RulePres KBSig Srt.ty kcls refl KSide sideS sideK ⟦_⟧ˢ NoOp ⟦_⟧ⁿᵒ
+module RP = RulePres KBSig Srt.ty kcls refl KSide sideS sideK ⟦_⟧ˢ KRel relS relK₁ relK₂ ⟦_⟧ʳ
 module RPK = RP.Rules _≅ᴷ_ RIx rules Prim
 
 renT : RPK.TKit TB.renK
 renT = record
   { syn = TB.renS ; _⊢ᵛ_∷_ = _∋_∷_ ; toTm⊢ = Jdg.⊢var ; v0⊢ = here ; wkV⊢ = there
-  ; side⊢ = side ; op⊢ = λ () ; conv⊢ = conv ; prim⊢ = prim }
+  ; side⊢ = side ; rel⊢ = rel ; conv⊢ = conv ; prim⊢ = prim }
   where
   side : (p : KSide) {Γ Δ : Cx} (ρ : Ren Γ Δ) {t : RTm (Γ ⋯ sideK p)}
        → ⟦ p ⟧ˢ t → ⟦ p ⟧ˢ (TB.trav TB.renK (TB.extN TB.renK (sideK p) ρ) t)
   side no-Nat  ρ {t} h = subst NoNatC (TB.ren≡ ρ t) (nonatc-ren ρ h)
   side flat    ρ {t} h = trans (cong flat? (sym (TB.ren≡ ρ t))) (trans (flat?-ren ρ t) h)
+  side stkA    ρ {t} h = trans (cong stkA? (sym (TB.ren≡ ρ t))) (trans (stkA?-ren ρ t) h)
+  side stkC    ρ {t} h = trans (cong stkC? (sym (TB.ren≡ ρ t))) (trans (stkC?-ren ρ t) h)
+  rel : (r : KRel) {Γ Δ : Cx} (ρ : Ren Γ Δ) {t : RTm (Γ ⋯ relK₁ r)} {u : RTm (Γ ⋯ relK₂ r)}
+      → ⟦ r ⟧ʳ t u → ⟦ r ⟧ʳ (TB.trav TB.renK (TB.extN TB.renK (relK₁ r) ρ) t) (TB.trav TB.renK (TB.extN TB.renK (relK₂ r) ρ) u)
+  rel (pwBodyOf k) ρ {t} {u} (h , refl) =
+    trans (cong pw? (sym (TB.ren≡ᵏ k ρ t))) (trans (pw?-ren (TB.extRN k ρ) t) h) ,
+    trans (sym (TB.ren≡ᵏ (suc k) ρ (pwBody t)))
+          (trans (sym (pwBody-ren (TB.extRN k ρ) t h)) (cong pwBody (TB.ren≡ᵏ k ρ t)))
   conv : ∀ {s} {Γ Δ : Cx} (ρ : Ren Γ Δ) {A B : KTm s Γ} → A ≅ᴷ B → TB.trav TB.renK ρ A ≅ᴷ TB.trav TB.renK ρ B
   conv {Srt.ty} ρ {A} {B} c = subst₂ _≅ᵀ_ (TB.ren≡ ρ A) (TB.ren≡ ρ B) (≅ᵀ-ren ρ c)
   conv {Srt.tm} ρ {A} {B} c = subst₂ _≅_ (TB.ren≡ ρ A) (TB.ren≡ ρ B) (≅-ren ρ c)
@@ -254,12 +262,17 @@ subT : RPK.TKit TB.subK
 subT = record
   { syn = TB.subS ; _⊢ᵛ_∷_ = λ D v A → D ⊢ v ∷ A ; toTm⊢ = λ d → d
   ; v0⊢ = ⊢var here ; wkV⊢ = ⊢wk
-  ; side⊢ = side ; op⊢ = λ () ; conv⊢ = conv ; prim⊢ = prim }
+  ; side⊢ = side ; rel⊢ = rel ; conv⊢ = conv ; prim⊢ = prim }
   where
   side : (p : KSide) {Γ Δ : Cx} (σ : Sub Γ Δ) {t : RTm (Γ ⋯ sideK p)}
        → ⟦ p ⟧ˢ t → ⟦ p ⟧ˢ (TB.trav TB.subK (TB.extN TB.subK (sideK p) σ) t)
   side no-Nat  σ {t} h = nonatc-sub σ h
   side flat    σ {t} h = flat?-sub σ t h
+  side stkA    σ {t} h = stkA?-sub _ t h
+  side stkC    σ {t} h = stkC?-sub _ t h
+  rel : (r : KRel) {Γ Δ : Cx} (σ : Sub Γ Δ) {t : RTm (Γ ⋯ relK₁ r)} {u : RTm (Γ ⋯ relK₂ r)}
+      → ⟦ r ⟧ʳ t u → ⟦ r ⟧ʳ (TB.trav TB.subK (TB.extN TB.subK (relK₁ r) σ) t) (TB.trav TB.subK (TB.extN TB.subK (relK₂ r) σ) u)
+  rel (pwBodyOf k) σ {t} {u} (h , refl) = pw?-sub _ t h , sym (pwBody-sub _ t h)
   conv : ∀ {s} {Γ Δ : Cx} (σ : Sub Γ Δ) {A B : KTm s Γ} → A ≅ᴷ B → TB.trav TB.subK σ A ≅ᴷ TB.trav TB.subK σ B
   conv {Srt.ty} σ c = ≅ᵀ-sub σ c
   conv {Srt.tm} σ c = ≅-sub σ c
