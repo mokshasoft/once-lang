@@ -52,7 +52,7 @@ open ᴺ using () renaming ( _⊢_∷_ to _⊢ᴺ_∷_; _⊢ty_ to _⊢tyᴺ_ )
 open ᴺ.Jdg using () renaming ( Prems to Premsᴺ; J to Jᴺ )
 open import DirectedHoTT.Spec.Rules
   using ( Meta; mt; mn; _∋ᴹ_; here; there; Ex; Prem; prem; _≐_; side; no-Nat; flat; rules; metas; prems; concl
-        ; ClE; ClM; kcls; Asg; []; _∷ᵃ_; _∷ₙ_; asgF; _++ᵃ_; ⟪_⟫; ⟪_⟫ᶜ )
+        ; ClE; ClM; kcls; Asg; []; _∷ᵃ_; _∷ₙ_; asgF; _++ᵃ_; ⟪_⟫; ⟪_⟫ᶜ; KSide; sideS; sideK; ⟦_⟧ˢ )
   renaming ( _▸_ to _▸ʳ_; ◇ to ◇ʳ )
 open import DirectedHoTT.Spec.Reduction 𝒮 using ( βfst; βsnd )
 open import DirectedHoTT.Metatheory.RedCong 𝒮
@@ -86,7 +86,7 @@ open import DirectedHoTT.Examples.Knot.RuleRow 𝒮 wf (toKc core) using ( ⌜S�
 open import DirectedHoTT.Examples.Knot.RuleCon 𝒮 wf (toKc core) using ( PremsK )
 open import DirectedHoTT.Examples.Knot.RuleAgree 𝒮 wf using ( QRed; read-agree' )
 open import DirectedHoTT.Examples.Knot.RuleDecode 𝒮 wf (toKc core) 𝓃
-  using ( ixS; quoteCl; qη; qη-red; fields-red; cext-red; ClRed; premConv )
+  using ( ixS; quoteCl; qη; qη-red; fields-red; premAgree; KSideT; sideAgree )
 open import DirectedHoTT.Examples.Knot.JudgeRows 𝒮 wf (toKc core) using ( RowAt; at-ref; at-rule; rowAtV )
 open import DirectedHoTT.Examples.Knot.RuleEncode 𝒮 wf (toKc core) using ( conRule; convCon; con⊢var; conv⊢var )
 
@@ -131,10 +131,11 @@ private
     ixQ ty Cl = refl
     ixQ tm Cl = refl
 
-  clRedE : ∀ {Γ : Cx} {Θ Ψ b} (s : Srt) (A : ClE (kcls s) Ψ b) (θS : Asg Γ Ψ) {θK : OAsg Ψ Θ} → QRed θK θS →
-           ClRed s A (dep Γ) θK (quoteCl s (⟪ kcls s ⟫ᶜ A θS))
-  clRedE ty A θS h = tt
-  clRedE tm A θS h = read-agree' A θS h
+    -- a side premise's witness, as the predicate's Knot term
+    ⊢sideC : (p : KSide) {Γ : Cx} (c : G.Tm KBSig (sideS p) (Γ ⋯ sideK p)) → ⟦ p ⟧ˢ c →
+             Σ (RTm ⌊ Θ ⌋) (λ k → Θ ⊢ k ∷ KSideT p (dep (Γ ⋯ sideK p)) (quoteᴷ c))
+    ⊢sideC no-Nat c w = _ , ⊢nncC w
+    ⊢sideC flat   c w = _ , ⊢flatC c w
 
 ------------------------------------------------------------------------
 -- 2. The maps
@@ -199,32 +200,21 @@ enP [] ty C Cl θS _ eC h = tt
 enP {Γ} [] tm C Cl θS _ eC {θK = θK} h =
   _ , idAgree (⊢⌜Ty⌝ (⊢dep' ⌊ Γ ⌋)) (toTy (⊢quoteᴷ Cl)) (step (βsnd _ _) done)
               (subst (λ z → ⟪ C ⟫ᴷ (dep ⌊ Γ ⌋) θK ⟶* quoteᴷ z) (sym eC) (read-agree' C θS h))
-enP {Γ} (prem 0 ◇ʳ s' e A ∷ qs) s C Cl θS (d , ps) eC h =
-  (_ , ⊢conv (Σ.snd (enJ d))
-         (csymᵀ (premConv {D = D⊢ (tN 𝓃)} 0 ◇ʳ s' e A (step (βfst _ _) done) (read-agree' e θS h) (clRedE s' A θS h))))
-  , enP qs s C Cl θS ps eC h
-enP {Γ} (prem 1 (◇ʳ ▸ʳ A₁) s' e A ∷ qs) s C Cl θS (d , ps) eC h =
-  (_ , ⊢conv (Σ.snd (enJ d))
-         (csymᵀ (premConv {D = D⊢ (tN 𝓃)} 1 (◇ʳ ▸ʳ A₁) s' e A (cext-red (step (βfst _ _) done) (read-agree' A₁ θS h))
-                          (read-agree' e θS h) (clRedE s' A θS h))))
-  , enP qs s C Cl θS ps eC h
-enP {Γ} (prem 2 (◇ʳ ▸ʳ A₁ ▸ʳ B₁) s' e A ∷ qs) s C Cl θS (d , ps) eC h =
-  (_ , ⊢conv (Σ.snd (enJ d))
-         (csymᵀ (premConv {D = D⊢ (tN 𝓃)} 2 (◇ʳ ▸ʳ A₁ ▸ʳ B₁) s' e A
-                          (cext-red (cext-red (step (βfst _ _) done) (read-agree' A₁ θS h)) (read-agree' B₁ θS h))
-                          (read-agree' e θS h) (clRedE s' A θS h))))
-  , enP qs s C Cl θS ps eC h
+-- a judgment premise: the subderivation, at the index, which agrees
+-- (`premAgree`); the tower is only in the patterns (the Spec's `Small`)
+enP (prem 0 ◇ʳ s' e A ∷ qs) s C Cl θS (d , ps) eC h =
+  (_ , ⊢conv (Σ.snd (enJ d)) (csymᵀ (premAgree 0 ◇ʳ s' e A θS h))) , enP qs s C Cl θS ps eC h
+enP (prem 1 (◇ʳ ▸ʳ A₁) s' e A ∷ qs) s C Cl θS (d , ps) eC h =
+  (_ , ⊢conv (Σ.snd (enJ d)) (csymᵀ (premAgree 1 (◇ʳ ▸ʳ A₁) s' e A θS h))) , enP qs s C Cl θS ps eC h
+enP (prem 2 (◇ʳ ▸ʳ A₁ ▸ʳ B₁) s' e A ∷ qs) s C Cl θS (d , ps) eC h =
+  (_ , ⊢conv (Σ.snd (enJ d)) (csymᵀ (premAgree 2 (◇ʳ ▸ʳ A₁ ▸ʳ B₁) s' e A θS h))) , enP qs s C Cl θS ps eC h
 enP (prem (suc (suc (suc _))) {()} _ _ _ _ ∷ qs) s C Cl θS _ eC h
 enP {Γ} (_≐_ {s'} {k} e₁ e₂ ∷ qs) s C Cl θS (q , ps) eC {θK = θK} h =
   (_ , idAgree (⊢⌜S⌝ s' (⊢nsucs k (⊢dep' ⌊ Γ ⌋))) (toSq s' {⌊ Γ ⌋} {k} (⟪ e₁ ⟫ θS)) (read-agree' e₁ θS h)
                (subst (λ z → ⟪ e₂ ⟫ᴷ (dep ⌊ Γ ⌋) θK ⟶* quoteᴷ z) (sym q) (read-agree' e₂ θS h)))
   , enP qs s C Cl θS ps eC h
-enP {Γ} (side no-Nat e ∷ qs) s C Cl θS (w , ps) eC h =
-  (_ , ⊢conv (⊢nncC w) (csymᵀ (ctrnᵀ El-⌜NNC⌝ (red→≅ᵀ (⟶ᵀ*-IMu (⟶*-pairʳ (⟶*-pairˡ (read-agree' e θS h))))))))
-  , enP qs s C Cl θS ps eC h
-enP {Γ} (side flat e ∷ qs) s C Cl θS (w , ps) eC h =
-  (_ , ⊢conv (⊢flatC (⟪ e ⟫ θS) w) (csymᵀ (ctrnᵀ El-⌜Flat⌝ (red→≅ᵀ (⟶ᵀ*-IMu (⟶*-pairʳ (⟶*-pairˡ (read-agree' e θS h))))))))
-  , enP qs s C Cl θS ps eC h
+enP (side p e ∷ qs) s C Cl θS (w , ps) eC h =
+  (_ , ⊢conv (Σ.snd (⊢sideC p (⟪ e ⟫ θS) w)) (csymᵀ (sideAgree p e θS h))) , enP qs s C Cl θS ps eC h
 
 enTy : {Γ : Ctx} {A : RTy ⌊ Γ ⌋} → Γ ⊢tyᴺ A → {Θ : Ctx} → KTy Γ A Θ
 enTy d = enJ d

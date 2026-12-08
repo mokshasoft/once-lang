@@ -1056,6 +1056,36 @@ count. Without the contended `JudgeDecodeTm`, the family was ≈ 500 s and
 is now ≈ 75 s with d3's modules counted. The criterion "time against
 `JudgeRowsGen`'s" is met: 9 s against 131 s.
 
+#### 7.4.5 Readability after D (2026-12-08): items 1–4
+
+The user asked whether the proofs after D read as a proof engineer would
+write them. Four items remain:
+
+1. **The binder-arity tower**: `prem 0/1/2` clauses. It is NOT the
+   Knot's; it is the Spec's. `Ctx` is inductive-recursive
+   (`⌊_⌋ : Ctx → Cx`), so `G` extended by a telescope of ABSTRACT length
+   has a stuck `⌊ … ⌋`, and even STATING "the premise's judgment, in
+   `G ++ Δ`" at an abstract arity is ill-typed. `Small` (≤ 2) exists to
+   avoid that transport (`Spec/Rule` l. 61). Every consumer of `Prems`
+   (`Spec/Rule`'s `Prems`/`jmapP`, `RulePres`, the Knot's encoder and
+   decoder) splits 0/1/2. The grounded fix is SCOPE-INDEXED contexts,
+   `Ctx : Cx → Set` with `_++_ : Ctx Γ → CExt Γ b → Ctx (Γ ⋯ b)`
+   (definitional with the current right-recursive `⋯`). That is a
+   migration of ~5 300 `⌊ ⌋` uses in ~190 files, a stage of its own:
+   deferred, to discuss with 3 and 4.
+   What was done: the Knot side no longer repeats it. The quoted context
+   is extended by ONE recursion on the telescope (`qext`: object terms
+   are untyped, so nothing is stuck), so the three `prem` clauses are
+   identical one-liners and differ only in the Spec context.
+2. **Hand-spelled reduction paths** (DONE): the premise kinds' index
+   agreement is named once in `Knot/RuleDecode`: `ctxAgree` (a premise's
+   context), `clAgree` (its classifier), `premAgree` (a judgment premise's
+   index), `sideAgree` + `decSideT` (a side premise, one clause per side
+   kind). The encoder's and decoder's premise clauses are one line each,
+   and side premises one clause (was one per side kind, twice).
+3. **Anonymous tuples** from `pay-σ`/`pay-ρ`: after E.
+4. **Per-former table and lookup lines**: after E.
+
 ### 7.5 What stage D leaves generated: the reduction family (proposed 2026-12-08, NOT started)
 
 After d4 the Knot still generates, per CONTRACTION and per congruence
@@ -1080,14 +1110,46 @@ modules are a per-position unrolling of one rule). The contractions are
 not: `Spec/Reduction`'s `_⊳_` is a hand-written datatype of ~35
 constructors, some guarded (`pw? c ≡ true`).
 
-**The stage it would take, by D's template (Spec first):**
+**The stage (2026-12-08: the user chose it after items 1–2 below).**
+Read against the Spec, the two halves differ:
 
-| step | what |
-|---|---|
-| E0 | contractions as data: `Contr`, with a left side, a right side and side conditions, all as `Ex` over metavariables, as `Rule` does. `_⊳_` becomes one constructor over the table, with smart constructors and patterns keeping its API. Gate: `Confluence`/`SubjectReduction` green. |
-| E1 | the congruence row once: the ξ rows from S8's single rule, which deletes `RedXiConGen` and `RedDecodeXi` |
-| E2 | `rowOf` for a contraction, plus its constructor and decoder once (d2–d3 again, reusing `RuleRead`/`RuleAgree`) |
-| E3 | swap and delete, as d4 |
+- **Congruence is already data.** `Spec/BindRed` has one `⟶cong` rule,
+  every former and every field, and the ξ names are pattern synonyms. The
+  Knot unrolls it per (head, recursive field), which is all of
+  `RedXiConGen` and `RedDecodeXi` and every `ξ` row in `Red`/`RedT`. That
+  can be read off `KBSig`'s fields now, with no Spec change.
+- **The ~55 contractions `_⊳_` are not data.** E0 meets three things
+  `Rule` never had to say:
+  1. DEEP left-hand sides (`app (lam t) u`; `tr (⌜Hom⌝ c a m) (hrefl
+     (⌜Σ⌝ c₁ c₂) s) e`). If a contraction's source is the reading of a
+     pattern, inversion sticks (S9: computed indices stick inversion ⇒
+     Ford form).
+  2. Right-hand sides that call META FUNCTIONS: `pwBody`, `pwShift`
+     (`hrefl-pw`, `tr-pw`), and δ's `εwkTm (Defs.body 𝒮 d)`. `Ex` cannot
+     say these.
+  3. Side conditions that are Boolean CLASSIFIERS (`pw?`, `stkA?`,
+     `stkC?` `≡ true`) and δ's `d <ˢ size`. `Rule`'s sides are already
+     predicates on an expression (`no-Nat`, `flat`), so this one is the
+     closest fit.
 
-This is a choice for the user, as D was: E0 changes the Spec's
-reduction (apex).
+**One family, not two.** The Knot has two reduction families, `Red`
+(terms) and `RedT` (types), each with an all-`None` fibre at the other
+sort. A type former's TERM field steps by a σ over `Red`'s code
+(`El`, `Hom`, `Id`, `IMu`, `Desc`, `DIh`: the only rows that refer to
+`Red`). The Spec has ONE relation over both sorts (`_⟶ᴳ_ {s}`), so the
+grounded form is one family. Then every ξ premise is a ρ at the field's
+own sort, and a generic ξ row needs no per-former fact (such as "a term
+former has no type field").
+
+| step | what | criterion |
+|---|---|---|
+| E1a | `Knot/XiRow`: a recursive field's position (`RecIx`), the payload's field and its replacement (`fldAt`/`setAt`), the ξ row (σ reduct, ρ premise at the field's sort and depth, Ford target), its law and its typing, once | checks; no per-former clause |
+| E1b | one reduction family over both sorts; each head's row is its generic ξ rows, then its generated contraction rows; `K⟶ᵀ` is the family at tag 0 | Red/RedT consumers green |
+| E1c | one ξ constructor and one ξ decoder; the encoders `RedAgree`/`RedTAgree` and decoders become one each over the sort, the ξ case one clause over `Step` | `RedXiConGen`, `RedDecodeXi`, `RedTDecodeXi` and the generated ξ rows deleted; green; timed |
+| E0 | contractions as data: design the language for (1)–(3) first (a `tmp/` spike on β, `natrec-suc`, `tr-J-Σ`, `hrefl-pw`, `δref`), then `_⊳_` as one constructor over a table, keeping its API by pattern synonyms. Gate: `Confluence`/`SubjectReduction` green, no slower than noise | the five spike contractions as data; inversion by pattern synonyms costs no more than now |
+| E2 | a contraction's row, constructor and decoder once, reusing `RuleRead`/`RuleAgree` | per-contraction generated definitions → 0 |
+| E3 | swap and delete, as d4 | `Red`/`RedT`/`RedCompDecode`/… gone; green; timed |
+
+E1 first: it is independent of the Spec. It is about half of `Red`/`RedT`
+(88 ξ rows at ~28 generated lines each, against ~55 contraction rows at
+40–60), plus all of `RedXiConGen` (1 618) and `RedDecodeXi` (1 585).

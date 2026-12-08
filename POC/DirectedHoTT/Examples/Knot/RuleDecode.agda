@@ -61,7 +61,7 @@ open import DirectedHoTT.Examples.Knot.Terms 𝒮 wf using ( quoteTy )
 open import DirectedHoTT.Examples.Knot.Ctx 𝒮 wf using ( quoteCtx; cext; El-⌜Ty⌝ )
 open import DirectedHoTT.Examples.Knot.JudgeIx 𝒮 wf using ( JT; tyIx; tmIx; El-⌜Tm⌝ )
 open import DirectedHoTT.Examples.Knot.Unquote 𝒮 wf using ( unqTy; unqTm; quoteTy-inj; quoteTm-inj; quoteTy-normal; quoteTm-normal )
-open import DirectedHoTT.Examples.Knot.Preds 𝒮 wf core using ( El-⌜NNC⌝; El-⌜Flat⌝ )
+open import DirectedHoTT.Examples.Knot.Preds 𝒮 wf core using ( El-⌜NNC⌝; El-⌜Flat⌝; KNNC; KFlat )
 open import DirectedHoTT.Examples.Knot.PredsDecode 𝒮 wf core using ( decNNC; decFlat )
 open import DirectedHoTT.Examples.Knot.RuleRead 𝒮 wf using ( OAsg; ⟪_⟫ᴷ )
 open import DirectedHoTT.Examples.Knot.RuleRow 𝒮 wf core
@@ -151,6 +151,56 @@ premConv b T ty e A rg rt _  = red→≅ᵀ (⟶ᵀ*-IMu (⟶*-pairʳ (⟶*-tran
 premConv b T tm e A rg rt rA = red→≅ᵀ (⟶ᵀ*-IMu (⟶*-pairʳ (⟶*-trans (⟶*-pairˡ rt) (⟶*-pairʳ (⟶*-trans (⟶*-pairˡ rg) (⟶*-pairʳ rA))))))
 
 ------------------------------------------------------------------------
+-- ★ THE PREMISE KINDS' INDICES AGREE: a premise's Knot index, read at a
+--   Knot assignment that reduces to the quoted Spec one (`QRed`), converts
+--   to the quotation of the premise's Spec reading.  The encoder and the
+--   decoder both use these, one per premise kind.
+------------------------------------------------------------------------
+
+-- the conclusion's quoted context extended by a telescope's quoted types.
+-- ONE recursion: object terms are untyped, so nothing is stuck (the Spec's
+-- own reading needs the arity, `Small`).  At each concrete telescope it IS
+-- `quoteCtx` of the extended context.
+qext : ∀ {Γ Θ Ψ b} → RTm Θ → Tele Ψ b → Asg Γ Ψ → RTm Θ
+qext g ◇ʳ       θ = g
+qext g (T ▸ʳ A) θ = cext (qext g T θ) (quoteᴷ (⟪ A ⟫ θ))
+
+-- a classifier agrees
+clAgree : ∀ {Γ Θ Ψ b} (s : Srt) (A : ClE (kcls s) Ψ b) (θS : Asg Γ Ψ) {θK : OAsg Ψ Θ} → QRed θK θS →
+          ClRed s A (dep Γ) θK (quoteCl s (⟪ kcls s ⟫ᶜ A θS))
+clAgree ty A θS h = tt
+clAgree tm A θS h = read-agree' A θS h
+
+-- a premise's context agrees
+ctxAgree : ∀ {Γ Θ Ψ b} (T : Tele Ψ b) {g X : RTm Θ} (θS : Asg Γ Ψ) {θK : OAsg Ψ Θ} → QRed θK θS →
+           ctxK T (dep Γ) (fst (pair g X)) θK ⟶* qext g T θS
+ctxAgree ◇ʳ       θS h = step (βfst _ _) done
+ctxAgree (T ▸ʳ A) θS h = cext-red (ctxAgree T θS h) (read-agree' A θS h)
+
+-- a JUDGMENT premise's index agrees
+premAgree : ∀ {Γ Θ Ψ} {D : RTm Θ} (b : ℕ) (T : Tele Ψ b) (s : Srt) (e : Ex Ψ s b) (A : ClE (kcls s) Ψ b) {g X : RTm Θ}
+            (θS : Asg Γ Ψ) {θK : OAsg Ψ Θ} → QRed θK θS →
+            IMu JT D (premIx b T s e A (dep Γ) (fst (pair g X)) θK)
+              ≅ᵀ IMu JT D (ixS s (nsucs b (dep Γ)) (qext g T θS) (quoteᴷ (⟪ e ⟫ θS)) (quoteCl s (⟪ kcls s ⟫ᶜ A θS)))
+premAgree b T s e A θS h = premConv b T s e A (ctxAgree T θS h) (read-agree' e θS h) (clAgree s A θS h)
+
+-- a SIDE premise's code is the predicate's Knot type at the quoted expression
+KSideT : ∀ {Θ} → KSide → RTm Θ → RTm Θ → RTy Θ
+KSideT no-Nat = KNNC
+KSideT flat   = KFlat
+
+sideAgree : ∀ {Γ Θ Ψ} (p : KSide) (e : Ex Ψ (sideS p) (sideK p)) (θS : Asg Γ Ψ) {θK : OAsg Ψ Θ} → QRed θK θS →
+            El (sideCode p (dep Γ) (⟪ e ⟫ᴷ (dep Γ) θK)) ≅ᵀ KSideT p (dep (Γ ⋯ sideK p)) (quoteᴷ (⟪ e ⟫ θS))
+sideAgree no-Nat e θS h = ctrnᵀ El-⌜NNC⌝ (red→≅ᵀ (⟶ᵀ*-IMu (⟶*-pairʳ (⟶*-pairˡ (read-agree' e θS h)))))
+sideAgree flat   e θS h = ctrnᵀ El-⌜Flat⌝ (red→≅ᵀ (⟶ᵀ*-IMu (⟶*-pairʳ (⟶*-pairˡ (read-agree' e θS h)))))
+
+-- a side premise decodes to its predicate
+decSideT : (p : KSide) {Γ : Cx} (c : G.Tm KBSig (sideS p) (Γ ⋯ sideK p)) {x : RTm ε} →
+           ◇ ⊢ x ∷ KSideT p (dep (Γ ⋯ sideK p)) (quoteᴷ c) → IsNormal x → ⟦ p ⟧ˢ c
+decSideT no-Nat c dx nx = decNNC c dx nx
+decSideT flat   c dx nx = decFlat c dx nx
+
+------------------------------------------------------------------------
 -- 2. ★ THE DECODER, parametric in the description and the hypothesis
 ------------------------------------------------------------------------
 
@@ -174,18 +224,6 @@ module _ (D : RTm ε) where
       J : RTm ε
       J = dep ⌊ Γ ⌋
 
-      clRed : ∀ {Ψ b} (s : Srt) (A : ClE (kcls s) Ψ b) (θS : Asg ⌊ Γ ⌋ Ψ) {θK : OAsg Ψ ε} → QRed θK θS →
-              ClRed s A J θK (quoteCl s (⟪ kcls s ⟫ᶜ A θS))
-      clRed ty A θS h = tt
-      clRed tm A θS h = read-agree' A θS h
-
-      decSide : ∀ {Ψ} (p : KSide) (e : Ex Ψ (sideS p) (sideK p)) (θS : Asg ⌊ Γ ⌋ Ψ) {θK : OAsg Ψ ε} → QRed θK θS →
-                {x : RTm ε} → ◇ ⊢ x ∷ El (sideCode p J (⟪ e ⟫ᴷ J θK)) → IsNormal x → ⟦ p ⟧ˢ (⟪ e ⟫ θS)
-      decSide no-Nat e θS h dx nx =
-        decNNC {Γ = ⌊ Γ ⌋} (⟪ e ⟫ θS) (⊢conv (⊢conv dx El-⌜NNC⌝) (red→≅ᵀ (⟶ᵀ*-IMu (⟶*-pairʳ (⟶*-pairˡ (read-agree' e θS h)))))) nx
-      decSide flat e θS h dx nx =
-        decFlat {Γ = ⌊ Γ ⌋} (⟪ e ⟫ θS) (⊢conv (⊢conv dx El-⌜Flat⌝) (red→≅ᵀ (⟶ᵀ*-IMu (⟶*-pairʳ (⟶*-pairˡ (read-agree' e θS h)))))) nx
-
     -- the conclusion: an equation at the classifier
     decConcl : ∀ {Ψ} (s : Srt) (C : ClE (kcls s) Ψ zero) (Cl : ClM (kcls s) ⌊ Γ ⌋) (θS : Asg ⌊ Γ ⌋ Ψ) {θK : OAsg Ψ ε} → QRed θK θS →
                {w : RTm ε} → ◇ ⊢ w ∷ El (dpay JT D ⌜ conclT s C J (snd (pair (quoteCtx Γ) (quoteCl s Cl))) θK ⌝ᵗ) → IsNormal w →
@@ -203,26 +241,21 @@ module _ (D : RTm ε) where
                ◇ ⊢ w ∷ El (dpay JT D ⌜ premsT qs s C J (fst (pair (quoteCtx Γ) (quoteCl s Cl))) (snd (pair (quoteCtx Γ) (quoteCl s Cl))) θK ⌝ᵗ) →
                IsNormal w → Premsᴺ Γ qs θS × (Cl ≡ ⟪ kcls s ⟫ᶜ C θS)
     decPrems [] s C Cl θS h hw dw nw = tt , decConcl s C Cl θS h dw nw
+    -- a judgment premise: induction at the index, which agrees (`premAgree`).
+    -- Only the Spec context differs by arity: the Spec reads a telescope at
+    -- 0, 1 or 2 entries (`Small`), the Knot's `qext` at any
     decPrems (prem zero ◇ʳ s' e A ∷ qs) s C Cl θS h hw dw nw =
-      pay-ρ dw done nw
-      ▷ λ { (r , (b , (eq , ((dr , db) , (nr , nb))))) →
-      ih Γ s' (⟪ e ⟫ θS) (⟪ kcls s' ⟫ᶜ A θS) (<ˡ eq hw)
-         (⊢conv dr (premConv {D = D} zero ◇ʳ s' e A (step (βfst _ _) done) (read-agree' e θS h) (clRed s' A θS h))) nr
+      pay-ρ dw done nw ▷ λ { (r , (b , (eq , ((dr , db) , (nr , nb))))) →
+      ih Γ s' (⟪ e ⟫ θS) (⟪ kcls s' ⟫ᶜ A θS) (<ˡ eq hw) (⊢conv dr (premAgree zero ◇ʳ s' e A {g = quoteCtx Γ} θS h)) nr
       ▷ λ d → decPrems qs s C Cl θS h (<ʳ eq hw) db nb ▷ λ { (ps , eC) → (d , ps) , eC } }
     decPrems (prem (suc zero) (◇ʳ ▸ʳ A₁) s' e A ∷ qs) s C Cl θS h hw dw nw =
-      pay-ρ dw done nw
-      ▷ λ { (r , (b , (eq , ((dr , db) , (nr , nb))))) →
-      ih (Γ ▹ ⟪ A₁ ⟫ θS) s' (⟪ e ⟫ θS) (⟪ kcls s' ⟫ᶜ A θS) (<ˡ eq hw)
-         (⊢conv dr (premConv {D = D} (suc zero) (◇ʳ ▸ʳ A₁) s' e A (cext-red (step (βfst _ _) done) (read-agree' A₁ θS h))
-                             (read-agree' e θS h) (clRed s' A θS h))) nr
+      pay-ρ dw done nw ▷ λ { (r , (b , (eq , ((dr , db) , (nr , nb))))) →
+      ih (Γ ▹ ⟪ A₁ ⟫ θS) s' (⟪ e ⟫ θS) (⟪ kcls s' ⟫ᶜ A θS) (<ˡ eq hw) (⊢conv dr (premAgree (suc zero) (◇ʳ ▸ʳ A₁) s' e A {g = quoteCtx Γ} θS h)) nr
       ▷ λ d → decPrems qs s C Cl θS h (<ʳ eq hw) db nb ▷ λ { (ps , eC) → (d , ps) , eC } }
     decPrems (prem (suc (suc zero)) (◇ʳ ▸ʳ A₁ ▸ʳ B₁) s' e A ∷ qs) s C Cl θS h hw dw nw =
-      pay-ρ dw done nw
-      ▷ λ { (r , (b , (eq , ((dr , db) , (nr , nb))))) →
+      pay-ρ dw done nw ▷ λ { (r , (b , (eq , ((dr , db) , (nr , nb))))) →
       ih ((Γ ▹ ⟪ A₁ ⟫ θS) ▹ ⟪ B₁ ⟫ θS) s' (⟪ e ⟫ θS) (⟪ kcls s' ⟫ᶜ A θS) (<ˡ eq hw)
-         (⊢conv dr (premConv {D = D} (suc (suc zero)) (◇ʳ ▸ʳ A₁ ▸ʳ B₁) s' e A
-                             (cext-red (cext-red (step (βfst _ _) done) (read-agree' A₁ θS h)) (read-agree' B₁ θS h))
-                             (read-agree' e θS h) (clRed s' A θS h))) nr
+         (⊢conv dr (premAgree (suc (suc zero)) (◇ʳ ▸ʳ A₁ ▸ʳ B₁) s' e A {g = quoteCtx Γ} θS h)) nr
       ▷ λ d → decPrems qs s C Cl θS h (<ʳ eq hw) db nb ▷ λ { (ps , eC) → (d , ps) , eC } }
     decPrems (prem (suc (suc (suc _))) {()} _ _ _ _ ∷ qs) s C Cl θS h hw dw nw
     decPrems (_≐_ {s'} {k} e₁ e₂ ∷ qs) s C Cl θS {θK} h hw dw nw =
@@ -233,7 +266,7 @@ module _ (D : RTm ε) where
     decPrems (side p e ∷ qs) s C Cl θS {θK} h hw dw nw =
       pay-σ dw done nw
       ▷ λ { (a , (b , (eq , ((da , db) , (na , nb))))) →
-      decSide p e θS h da na
+      decSideT p (⟪ e ⟫ θS) (⊢conv da (sideAgree p e θS h)) na
       ▷ λ d → decPrems qs s C Cl θS h (<ʳ eq hw) (castD (βprems qs s C J _ _ θK a) (βD db)) nb ▷ λ { (ps , eC) → (d , ps) , eC } }
 
     -- the prefix: each σ is a metavariable's value (continuation-passing,
