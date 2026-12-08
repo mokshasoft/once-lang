@@ -57,6 +57,10 @@ import Once.LinCore.VStepXchg
 import Once.LinCore.VPrimNull
 import Once.LinCore.VXchgN
 import Once.LinCore.VLandOncify
+import Once.LinCore.VLandICall
+import Once.LinCore.VLandIObs
+import Once.LinCore.VLandCFree
+import Once.LinCore.VLandNFree
 import Once.LinCore.VStepPrimD
 import Once.LinCore.VLoad
 open import Once.LinCore.VPrimDone fmt bw using (PrimDone; primDone?)
@@ -79,11 +83,11 @@ open import Once.LinCore.Total fmt ans bw using (WTr)
 open import Once.LinCore.StepOp fmt ans bw using (module Agree; evsOf; ioEvent)
 open import Once.LinCore.VCode fmt using (VFun; module Machine; module Step)
 open import Once.LinCore.VLower fmt bw using (module Lowering; cellW; MuLay; muLay; lay-cell; lay-null)
-open import Once.LinCore.Lower fmt bw using (nameOf; idx)
+open import Once.LinCore.Lower fmt bw using (nameOf; idx; tl)
 open import Once.LinCore.Values fmt bw using (wsz)
 open import Once.LinCore.SumFoldRun fmt ans bw using (LIST)
 open import Once.LinCore.VOff fmt ans bw using (Inj)
-open import Once.CCC.Label using (e-fn)
+open import Once.CCC.Label using (e-fn; e-thunk)
 import Once.LinCore.BudgetSound
 import Once.LinCore.VRel
 import Once.LinCore.VBaseR
@@ -207,16 +211,14 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       -- (D724) a key no recognised sum fold's: the functions hold its block's own lowering under its index's name
       o-fn : ∀ {σ′ : BSig} {κ : Key σ′} (p : (σ′ , κ) ∈ allK (univ ds f)) → NotSum κ
            → Machine.findFn {FS} {ℕ} Data.Nat._≟_ ldConst fr Pv (e-fn (nameOf (idx p))) ≡ just (rootFun (r-blk p))
+      -- (D740) a key's trampoline (`Lowering.tramp`, made by `tfun j`): the functions hold it under its index's thunk name
+      o-tfn : ∀ {σ′ : BSig} {κ : Key σ′} (p : (σ′ , κ) ∈ allK (univ ds f)) {g}
+            → Lowering.tramp (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (idx p) κ ≡ g ∷ []
+            → Machine.findFn {FS} {ℕ} Data.Nat._≟_ ldConst fr Pv (e-thunk (tl (idx p))) ≡ just g
       -- a case at a loop's dispatch
-      o-icall : ∀ {Es g X A B S U} {k : Codeᴵ (Es ∣ B ∷ S) U} {r : Ret U T₀} {es : Slots Es} {i}
-                {lam : Lam once g X A B} {x a} {os : Stk S} {n}
-            → Case (StepI.i-icall {k = k} {r = r} {es = es} {i = i} {lam = lam} {x = x} {a = a} {os = os} {n = n})
       o-icallω : ∀ {Es g X A B S U} {k : Codeᴵ (Fn many g A B ∷ Es ∣ B ∷ S) U} {r : Ret U T₀}
                  {lam : Lam many g X A B} {i x} {es : Slots (Fn many g A B ∷ Es)} {a} {os : Stk S} {n}
              → (q : see es ≡ mfn i lam x) → Case (StepI.i-icallω {k = k} {r = r} {es = es} {a = a} {os = os} {n = n} q)
-      o-iobs : ∀ {Γ} {ds : Defs Γ} {Es F S S′ U} {k : Codeᴵ (Es ∣ LF∙ F (Nu F) ∷ S′) U} {r : Ret U T₀} {es : Slots Es} {i}
-               {p : MV (Coalg F S ⊗t S)} {os : Stk S′} {n}
-           → Case (StepI.i-iobs {ds = ds} {k = k} {r = r} {es = es} {i = i} {p = p} {os = os} {n = n})
       o-ccopy : ∀ {Es kd g X A B S U} {k : Codeᴵ (Fn kd g A B ∷ Es ∣ Fn kd g A B ∷ S) U} {r : Ret U T₀}
                 {lam : Lam kd g X A B} {i x} {es : Slots (Fn kd g A B ∷ Es)} {os : Stk S} {n}
             → (q : see es ≡ mfn i lam x) → Case (StepI.i-ccopy {k = k} {r = r} {es = es} {os = os} {n = n} q)
@@ -226,12 +228,6 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       o-lcopy : ∀ {Es F S U} {l : LoopL F} {k : Codeᴵ (μt F ∷ Es ∣ μt F ∷ S) U} {r : Ret U T₀}
                 {es : Slots (μt F ∷ Es)} {os : Stk S} {n}
             → (q : copyPick F ≡ just l) → Case (StepI.i-lcopy {k = k} {r = r} {es = es} {os = os} {n = n} q)
-      o-cfree : ∀ {Es kd g X A B S U} {c : Codeᴵ (Es ∣ One ∷ S) U} {r : Ret U T₀} {es : Slots Es} {i}
-                {lam : Lam kd g X A B} {x : MV X} {os : Stk S} {n}
-            → Case (StepI.i-cfree {c = c} {r = r} {es = es} {i = i} {lam = lam} {x = x} {os = os} {n = n})
-      o-nfree : ∀ {Es F S S′ U} {c : Codeᴵ (Es ∣ One ∷ S′) U} {r : Ret U T₀} {es : Slots Es} {i}
-                {p : MV (Coalg F S ⊗t S)} {os : Stk S′} {n}
-            → Case (StepI.i-nfree {c = c} {r = r} {es = es} {i = i} {p = p} {os = os} {n = n})
 
   module Sim (O : Owed) where
     open Owed O
@@ -305,15 +301,15 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       ; s-ret     = lift (λ inv kin b ag → land-ret inv b)
       ; s-reti    = lift (λ inv kin b ag → land-reti inv b)
       ; s-loop    = lift (λ inv kin b ag → land-loop inv b)
-      ; s-icall   = lift o-icall
+      ; s-icall   = lift (λ inv kin b ag → Once.LinCore.VLandICall.LI.land-icall fmt ans bw {FS} ds f ldConst fr wordOf Pv o-tfn inv b)
       ; s-oncify  = lift (λ inv kin b ag → Once.LinCore.VLandOncify.LO.land-oncify fmt ans bw {FS} ds f ldConst fr wordOf Pv inv b)
       ; s-icallω  = λ q → lift (o-icallω q)
-      ; s-iobs    = lift o-iobs
+      ; s-iobs    = lift (λ inv kin b ag → Once.LinCore.VLandIObs.LO.land-iobs fmt ans bw {FS} ds f ldConst fr wordOf Pv o-tfn inv b)
       ; s-ccopy   = λ q → lift (o-ccopy q)
       ; s-ncopy   = λ q → lift (o-ncopy q)
       ; s-lcopy   = λ q → lift (o-lcopy q)
-      ; s-cfree   = lift o-cfree
-      ; s-nfree   = lift o-nfree
+      ; s-cfree   = lift (λ inv kin b ag → Once.LinCore.VLandCFree.LF.land-cfree fmt ans bw {FS} ds f ldConst fr wordOf Pv o-tfn inv b)
+      ; s-nfree   = lift (λ inv kin b ag → Once.LinCore.VLandNFree.LN.land-nfree fmt ans bw {FS} ds f ldConst fr wordOf Pv o-tfn inv b)
       ; s-open1   = (λ inv kin b ag _ → ⊥-elim (proj₁ (BaseR.hf b)))
       ; s-nopen   = (λ inv kin b ag _ → ⊥-elim (proj₁ (BaseR.hf b)))
       ; s-reclose = λ q → (λ inv kin b ag _ → ⊥-elim (proj₁ (BaseR.hf b)))
