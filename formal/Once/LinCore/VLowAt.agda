@@ -27,7 +27,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Data.List.Membership.Propositional using (_∈_)
 import Data.Empty
 import Data.Unit
-open import Data.Bool using (true; false)
+open import Data.Bool using (Bool; true; false)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.LinCore.Flat using (Base)
 
@@ -41,7 +41,7 @@ open import Once.LinCore.Code fmt bw using (Sh; _∣_)
 open import Once.LinCore.Image fmt bw
 open import Once.LinCore.Keys fmt bw
 open import Once.LinCore.Values fmt bw using (wsz)
-open import Once.LinCore.VCode fmt using (VBlock; vblock; VCode; VIns; brt; jmp; _⨾_; valloc)
+open import Once.LinCore.VCode fmt using (VBlock; vblock; VCode; VIns; brt; jmp; _⨾_; valloc; vtag)
 open import Once.LinCore.VLower fmt bw
 open import Once.LinCore.VLowBlocks fmt bw
 
@@ -478,13 +478,16 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
       -- the arms' and the join's names: fresh past the branch's reservations
       σz≡  : σz ≡ proj₂ (freshN w (bjS₃ σ))
       js≡  : js ≡ proj₁ (freshN w (bjS₃ σ))
+      -- (D725) the continuation's counter past the zero side's start
+      frJ  : St.fresh σz ≤ St.fresh σJ
 
   joinAt : ∀ t w (z nz : ℕ → St → VCode ℕ × St) (kk : Nm → St → VCode ℕ × St) σ
          → (∀ J σ′ → Grows σ′ (proj₂ (z J σ′))) → (∀ J σ′ → Grows σ′ (proj₂ (nz J σ′))) → KGN kk
          → Fin σ (proj₂ (branchJ t w z nz kk σ)) F → JoinAt t w z nz kk σ
   joinAt t w z nz kk σ zg nzg kg fi =
     record { l₀ = L₀ ; l₁ = L₁ ; σz = s₄ ; σn = σ₆ ; σJ = σ₈ ; js = js ; at = refl
-           ; blk₀ = blk0 ; blk₁ = blk1 ; blkJ = blkJ′ ; finJ = finJ′ ; σz≡ = refl ; js≡ = refl }
+           ; blk₀ = blk0 ; blk₁ = blk1 ; blkJ = blkJ′ ; finJ = finJ′ ; σz≡ = refl ; js≡ = refl
+           ; frJ = ≤-trans (Grows.fr (zg J s₄)) (Grows.fr (nzg J σ₆)) }
     where
       s₁ = proj₂ (reserve σ) ; s₂ = proj₂ (reserve s₁) ; s₃ = proj₂ (reserve s₂)
       L₀ = length (St.blks σ) ; L₁ = length (St.blks s₁) ; J = length (St.blks s₂)
@@ -554,3 +557,40 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
       -- what follows the join: below it the join's fill
       finJ′ : Fin σ₈ (proj₂ a₉) F
       finJ′ = fin-fillˡ {σ′ = σ₈} J bJ fi (≤-trans (<⇒≤ (<-trans L₀<L₁ (<-trans L₁<J J<s₃))) s₃≤σ₈) J<σ₈
+
+  ----------------------------------------------------------------------
+  -- ★ (D725) a null-nil layer's read (`eout`, `eoutq`: one lowering): a join (`branchJ` on the
+  -- node's word), the zero side the null layer's tags, the other the cons tag and the cell's words
+  -- in the cell's order; the continuation at the join's names over the node's
+  ----------------------------------------------------------------------
+
+  outZ : ℕ → ℕ → St → VCode ℕ × St
+  outZ w J σ₁ = seqI (Data.List.map (λ n → vtag n nullTag) (proj₁ (freshN w σ₁))) (jmp J (proj₁ (freshN w σ₁))) , proj₂ (freshN w σ₁)
+
+  outNZ : ℕ → Bool → ℕ → ℕ → St → VCode ℕ × St
+  outNZ w fr p J σ₁ =
+    seqI (vtag (hd (proj₁ (freshN w σ₁))) consTag ∷ ldN p 0 (cellOrd (Data.List.drop 1 (proj₁ (freshN w σ₁))))
+          ++ freeIf fr p (cellW lay-null w)) (jmp J (proj₁ (freshN w σ₁))) , proj₂ (freshN w σ₁)
+
+  muOut-null : ∀ lay w fr p (kk : Nm → St → VCode ℕ × St) σ → lay ≡ lay-null
+             → muOut lay w fr p kk σ ≡ branchJ p w (outZ w) (outNZ w fr p) kk σ
+  muOut-null lay-null w fr p kk σ refl = refl
+
+  -- the join's lowering of what follows, over the layer's names then the node's
+  outK : ∀ {F₁ Es S T} (nm : Nms (μt F₁ ∷ Es ∣ S)) (c : Codeᴵ (LF∙ F₁ (μt F₁) ∷ μt F₁ ∷ Es ∣ S) T) → CIn c → Kont T
+       → Nm → St → VCode ℕ × St
+  outK nm c ec k r = lowC ((r ∷ Nms.envN nm) ∥ₙ Nms.opdN nm) c ec k
+
+  outNull : ∀ {F₁ Es S T} (nm : Nms (μt F₁ ∷ Es ∣ S)) {c : Codeᴵ (LF∙ F₁ (μt F₁) ∷ μt F₁ ∷ Es ∣ S) T} (ec : CIn c)
+              {k : Kont T} (kg : KG k) σ fr → muLay F₁ ≡ lay-null
+          → Fin σ (proj₂ (muOut (muLay F₁) (wsz (LF∙ F₁ (μt F₁))) fr (hd (hdA (Nms.envN nm))) (outK nm c ec k) σ)) F
+          → JoinAt (hd (hdA (Nms.envN nm))) (wsz (LF∙ F₁ (μt F₁))) (outZ (wsz (LF∙ F₁ (μt F₁))))
+                   (outNZ (wsz (LF∙ F₁ (μt F₁))) fr (hd (hdA (Nms.envN nm)))) (outK nm c ec k) σ
+  outNull {F₁} nm {c} ec {k} kg σ fr ln fi =
+    joinAt p w (outZ w) (outNZ w fr p) (outK nm c ec k) σ
+           (λ J σ₁ → grows-same refl (freshN-≤ w σ₁)) (λ J σ₁ → grows-same refl (freshN-≤ w σ₁))
+           (λ r σ₁ → lowC-g ((r ∷ Nms.envN nm) ∥ₙ Nms.opdN nm) c ec kg σ₁)
+           (subst (λ q → Fin σ (proj₂ q) F) (muOut-null (muLay F₁) w fr p (outK nm c ec k) σ ln) fi)
+    where
+      w = wsz (LF∙ F₁ (μt F₁))
+      p = hd (hdA (Nms.envN nm))
