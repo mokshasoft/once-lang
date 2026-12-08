@@ -18,8 +18,9 @@ open import Data.Nat using (ℕ; zero; suc; _+_; _≤_)
 import Data.Nat
 open import Data.Nat.Properties using (≤-trans; ≤-refl; n≤1+n; suc-injective; m≤n+m)
 open import Data.Bool using (Bool; true; false; if_then_else_)
-open import Data.List using (List; []; _∷_; _++_; length)
-open import Data.List.Properties using (++-assoc; ++-identityʳ; length-++)
+open import Data.List using (List; []; _∷_; _++_; length; replicate)
+open import Data.Empty using (⊥; ⊥-elim)
+open import Data.List.Properties using (++-assoc; ++-identityʳ; length-++; length-replicate)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All as All
 open import Data.List.Relation.Unary.All.Properties using (++⁺)
@@ -40,20 +41,20 @@ module Once.LinCore.VStepLoop
   where
 
 open import Once.LinCore.Core fmt using (One; Defs; LTm; LTy; _⊕t_)
-open import Once.LinCore.Values fmt bw using (wsz)
+open import Once.LinCore.Values fmt bw using (wsz; MV; minl; minr)
 open import Once.LinCore.VWords fmt ans bw using (module VRelW)
 open import Once.LinCore.Image fmt bw using (Codeᴵ; loop; _⨾_; case; end)
 open import Once.LinCore.ImageRun fmt ans bw using (Ret; StepI; _∷ⁱ_)
-open import Once.LinCore.ImageSim fmt ans bw using (done)
+open import Once.LinCore.ImageSim fmt ans bw using (done; _⟫_)
 open import Once.LinCore.Code fmt bw using (_∣_; Cfg; _∥_; Slots; []ᵉ; vw; ln; Stk; []ˢ; _∷ˢ_)
 open import Once.LinCore.Keys fmt bw
-open import Once.LinCore.HeldI fmt ans bw using (InvI; module InvI)
+open import Once.LinCore.HeldI fmt ans bw using (InvI; module InvI; inv-stepH)
 open import Once.LinCore.VOff fmt ans bw using (Inj)
 open import Once.LinCore.VBaseR fmt ans bw using (inj-keep)
 open import Once.LinCore.VCode fmt using (VFun; VBlock; vblock; jmp; module Machine; module Step)
 open import Once.LinCore.VLower fmt bw using (Nm; Nms; _∥ₙ_; St; module St; freshN; freshV; reserve; module Lowering)
 open import Once.LinCore.VLowAt fmt bw
-open import Once.LinCore.VLowBlocks fmt bw using (freshN-≤; module G)
+open import Once.LinCore.VLowBlocks fmt bw using (freshN-≤; module G; bAt)
 open import Once.LinCore.LayerSim fmt ans bw using (vctrl; vctrls; ctrlC)
 import Once.LinCore.VRel
 import Once.LinCore.VBaseR
@@ -67,16 +68,16 @@ module SL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open ProgramW ds f (univ ds f) refl using (U; ncty)
   open Once.LinCore.VRel.R fmt ans bw {FS} ds f ldConst fr wordOf
   open At U ncty using (VLow; vlow; module VLow; LoopAt; module LoopAt; loopAt; codeOf)
-  open Lowering U ncty using (catA; flatN; freshA; freshS)
+  open Lowering U ncty using (catA; flatN; freshA; freshS; withTop; payload)
   open G U ncty using (freshA-≤)
-  open VRelW {FS} U wordOf using (vv-len)
+  open VRelW {FS} U wordOf using (vv-len; vinl; vinr)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; gets; sets; set; Mem; module Mem)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; stepsS; blockAt; jumpS; faultS)
   open Once.LinCore.VNames.N fmt ans bw {FS} ldConst
     using (Below; gets-++⁺; gets-++⁻; gets-len; gets-sets-below; gets-sets-fresh; freshV-ge; freshV-below; freshV-len)
   open Once.LinCore.VNames.V fmt ans bw {FS} U wordOf ldConst using (ValN; EnvN; StkN; CfgN; BelowA; BelowN)
   open Once.LinCore.VLoad.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (step-run)
-  open Once.LinCore.VStepCase.SC fmt ans bw {FS} ds f ldConst fr wordOf P using (logOf; bAt-blockAt; below-up; belowA-up; θ-subst)
+  open Once.LinCore.VStepCase.SC fmt ans bw {FS} ds f ldConst fr wordOf P using (logOf; bAt-blockAt; below-up; belowA-up; θ-subst; brt-at; tag-of; payload-of; LowPt; low)
   open Once.LinCore.VBaseR.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module L)
   open L P using (Land; land; stayL)
 
@@ -292,3 +293,50 @@ module SL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                 (λ inv′ → inj-keep (StepI.i-reti {k = k} {r = r} {m = m} {n = n}) (InvI.i-h inv) [] (inj (InvI.i-h inv)) inv′)
                 hfr)
           refl refl
+
+  ----------------------------------------------------------------------
+  -- 6. ★ step₀'s case at the loop's DISPATCH, `inr` (D720): the head again (the image's case,
+  -- then its loop entry); `inl` (the exit) is VStepDisp's
+  ----------------------------------------------------------------------
+
+  vctrl-at : ∀ (σ : VState) {c} → VState.code σ ≡ c → LocState.halted (Mem.loc (VState.vmem σ)) ≡ false
+           → vctrl {FS} ldConst fr σ ≡ ctrlC {FS} ldConst fr c
+  vctrl-at σ hc h = trans (cong (λ z → if z then 0 else ctrlC {FS} ldConst fr (VState.code σ)) h) (cong (ctrlC {FS} ldConst fr) hc)
+
+  private
+    cnt-le₂ : ∀ c k → 0 + (((if c then 1 else 0) + 0) + k) ≤ (1 + 0) + k
+    cnt-le₂ true  k = ≤-refl
+    cnt-le₂ false k = n≤1+n k
+
+  land-disp₂ : ∀ {Es A B S U′} {c₁ : Codeᴵ (Es ∣ A ∷ S) U′} {c₂ : Codeᴵ (Es ∣ B ∷ S) U′} {r : Ret U′ T₀}
+                 {es : Slots Es} {b′ : MV B} {os : Stk S} {n σ h k₀}
+             → InvI (es ∥ minr {A = A} b′ ∷ˢ os) r n h → (bb : BaseR (case c₁ c₂) r (es ∥ minr {A = A} b′ ∷ˢ os) n σ k₀)
+             → (LowPt (VRelated.v-pt (BaseR.rel bb)) → ⊥)
+             → Land (StepI.i-case₂ {c₁ = c₁} {c₂ = c₂} {r = r} {es = es} {b = b′} {os = os} {n = n}) σ k₀
+  land-disp₂ inv (base record { v-pt = vp-low ρ L } _ _ _) d = ⊥-elim (d low)
+  land-disp₂ {A = A} {B} {c₁ = k′} {c₂} {r} {es} {b′} {os} {n} {σ} {k₀ = k₀} inv
+    (base record { v-θ = θ ; v-pt = vp-disp {F} {cnt = cnt} {b = body} ρ L@(vlow nm ev k kg σL fi) (v ∥ₙ (ab ∷ o))
+                 ; v-here = (hc , hb , hf , (pe , (_ , gab , vinr vb _) , po) , sz) ; v-kr = kr ; v-run = ru } hfc@(_ , (hfb , _)) inj hfr) d =
+    let La = loopAt F L
+        s₂ = proj₂ (reserve (proj₂ (reserve σL)))
+        tg = tag-of (VState.env σ) ab gab
+        src = v ∥ₙ (payload B ab ∷ o)
+        c′ = (pe , payload-of ab (proj₂ tg) vb , po)
+        CG = cfgN-gets src (es ∥ b′ ∷ˢ os) c′
+        eb = trans (cong (λ z → blockAt z (LoopAt.h La)) hb) (trans (sym (bAt-blockAt (St.blks F) (LoopAt.h La))) (LoopAt.blkh La))
+        Eq = trans (brt-at σ hc (proj₁ tg) refl ru) (jump-at σ (LoopAt.h La) (flatN src) eb (proj₂ CG))
+        W = record { v-θ = θ ; v-pt = vp-low ρ (LoopAt.Lb La)
+                   ; v-here = refl , hb , hf , cfg-fresh nm src s₂ (es ∥ b′ ∷ˢ os) sz c′ , freshS-below nm s₂
+                   ; v-kr = kr-loop ρ L sz kr ; v-run = ru }
+        st₁ = StepI.i-case₂ {c₁ = k′} {c₂ = c₂} {r = r} {es = es} {b = b′} {os = os} {n = n}
+        st₂ = StepI.i-loop {cnt = cnt} {body = body} {k = k′} {r = r} {m = es ∥ b′ ∷ˢ os} {n = n}
+        mid = inv-stepH st₁ (InvI.i-h inv)
+        inj₁ = inj-keep st₁ (InvI.i-h inv) [] (inj (InvI.i-h inv)) (proj₂ mid)
+        VC = vctrl-at σ hc ru
+    in land 1 (((if cnt then 1 else 0) + 0) + k₀) (st₂ ⟫ done) refl
+            (base (subst (VRelated body (case k′ (loop {cnt = cnt} body ⨾ k′) ∷ⁱ r) (es ∥ b′ ∷ˢ os) n) (sym Eq) W) hfb
+                  (λ {h′} inv′ → subst (λ θ′ → Inj θ′ h′) (sym (θ-subst (sym Eq) W))
+                     (inj-keep st₂ (proj₂ mid) [] inj₁ inv′))
+                  (hfc , hfr))
+            refl (trans (cong logOf Eq) (sym (++-identityʳ _)))
+            (subst (λ z → 0 + (((if cnt then 1 else 0) + 0) + k₀) ≤ (z + 0) + k₀) (sym VC) (cnt-le₂ cnt k₀))

@@ -202,6 +202,8 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
       kb   : VLow.k Lb ≡ dispK {A = A} {B = B} h (suc h)
       -- after the exit, what followed the loop
       kx   : VLow.k Lx ≡ VLow.k L
+      -- (D720) the state the exit's fresh names are drawn from
+      tx   : St
 
   loopAt : ∀ {E Es A B S T} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k′ : Codeᴵ (E ∷ Es ∣ B ∷ S) T}
            (L : VLow (loop {cnt = cnt} b ⨾ k′)) → LoopAt L
@@ -243,7 +245,7 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
                  (<-≤-trans (<-≤-trans σ<s₂ s₂≤r₃) r₃≤r₄) g₆
       ; blkx = fill-final (length (St.blks s₁)) bx {a = proj₂ r₆} fi (<⇒≤ σ<s₁)
                  (<-≤-trans (<-≤-trans s₁<s₂ s₂≤r₅) (grows-len (lowC-g xn k′ ek kg (proj₂ r₅)))) grows-refl
-      ; kb = refl ; kx = refl }
+      ; kb = refl ; kx = refl ; tx = σ₄ }
 
   ----------------------------------------------------------------------
   -- ★ a straight instruction: some code (none for plumbing), then the next point's

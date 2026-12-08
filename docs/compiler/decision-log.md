@@ -29234,3 +29234,9 @@ own SigOps.**
 - **Why.** A loop's exit block's parameters are fresh copies of a template, `withTop hn (replicate (wsz B) 0)`, not of the dispatch's names. The template must match the source per component, so the name count of each component must be its type's `wsz`.
 - **Where the size is kept.** `kr-loop` keeps `SizedN` of the loop's names, and `vp-disp`'s `HereV` carries it. Both come from the entry's `CfgN` (`cfgN-sized`: `ValN` lengths via `vv-len`; an `ln` slot sits at type `E ⊗t X`).
 - **The transfer.** `VStepLoop.sameA`/`cfg-fresh` now take a template `t` with `SizedN t` and a source `nm` with `CfgN`.
+
+**D720 (2026-12-08, unattended, for review): the loop's dispatch proved (`land-disp₁` in VStepDisp, `land-disp₂` in VStepLoop); `o-case₁-disp`/`o-case₂-disp` leave `Owed`.**
+- **The machine.** At `vp-disp`, one `brt` on the round's tag, with the payload's names as the arguments.
+- **`inl`.** The jump goes to the exit block. Its parameters are fresh names after the sized template `withTop hn (replicate (wsz A) 0)`. `VLowAt.LoopAt` gains `tx`, the builder state those names are drawn from.
+- **`inr`.** The jump goes to the head block, whose parameters are fresh after the loop's own names (sized by D719). The image takes its `case₂` and then `i-loop` (`path = i-loop ⟫ done`). The credit is the round's count, paid by the `brt`'s control step.
+- **Module time.** The two lands sit in two modules because together they ran past the 60 s cap: VStepDisp 49 s, VStepLoop 42 s. Explicit types on the `let`-bound `Eq`/`W` made it slower (90 s), so they are left inferred.

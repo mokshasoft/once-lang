@@ -55,6 +55,7 @@ import Once.LinCore.VBaseO
 import Once.LinCore.VBaseC
 import Once.LinCore.VBaseE
 import Once.LinCore.VStepLoop
+import Once.LinCore.VStepDisp
 import Once.LinCore.VStepSum
 open import Once.LinCore.ImageSim fmt ans bw using (loops; isLoop; done)
 open import Once.LinCore.Code fmt bw using (_∣_; _∥_; Slots; Stk; _∷ˢ_; Cfg; Sh; see; start)
@@ -126,7 +127,8 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VBaseO.OB fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-eout-any; land-eoutq-any)
   open Once.LinCore.VBaseC.CB fmt ans bw {FS} ds f ldConst fr wordOf Pv using (Disp; land-case₁; land-case₂; land-ecase₁; land-ecase₂)
   open Once.LinCore.VBaseE.EB fmt ans bw {FS} ds f ldConst fr wordOf Pv using (end-out)
-  open Once.LinCore.VStepLoop.SL fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-loop; land-reti)
+  open Once.LinCore.VStepLoop.SL fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-loop; land-reti; land-disp₂)
+  open Once.LinCore.VStepDisp.SD fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-disp₁)
   open Once.LinCore.VStepSum.SS fmt ans bw {FS} ds f ldConst fr wordOf Pv fP using (SumArch)
   open Once.LinCore.VBaseSum.SM fmt ans bw {FS} ds f ldConst fr wordOf Pv fP using (land-call)
 
@@ -198,18 +200,6 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                {x x′ : MV (μt F)} {a a′ : MV L} {os n}
            → (g : Xchg e x a x′ a′) → Case (StepI.i-xchg {k = k} {r = r} {es = es} {os = os} {n = n} g)
       -- a case at a loop's dispatch
-      o-case₁-disp : ∀ {Es A B S U} {c₁ : Codeᴵ (Es ∣ A ∷ S) U} {c₂ : Codeᴵ (Es ∣ B ∷ S) U} {r : Ret U T₀} {es : Slots Es} {a : MV A}
-                       {os : Stk S} {n} {h σ k₀}
-                   → InvI (es ∥ minl {B = B} a ∷ˢ os) r n h → KIn (case c₁ c₂) r (es ∥ minl {B = B} a ∷ˢ os)
-                   → (b : BaseR (case c₁ c₂) r (es ∥ minl {B = B} a ∷ˢ os) n σ k₀) → Disp b
-                   → Agrees (StepI.i-case₁ {c₁ = c₁} {c₂ = c₂} {r = r} {es = es} {a = a} {os = os} {n = n}) (flatOf σ)
-                   → Land (StepI.i-case₁ {c₁ = c₁} {c₂ = c₂} {r = r} {es = es} {a = a} {os = os} {n = n}) σ k₀
-      o-case₂-disp : ∀ {Es A B S U} {c₁ : Codeᴵ (Es ∣ A ∷ S) U} {c₂ : Codeᴵ (Es ∣ B ∷ S) U} {r : Ret U T₀} {es : Slots Es} {b′ : MV B}
-                       {os : Stk S} {n} {h σ k₀}
-                   → InvI (es ∥ minr {A = A} b′ ∷ˢ os) r n h → KIn (case c₁ c₂) r (es ∥ minr {A = A} b′ ∷ˢ os)
-                   → (b : BaseR (case c₁ c₂) r (es ∥ minr {A = A} b′ ∷ˢ os) n σ k₀) → Disp b
-                   → Agrees (StepI.i-case₂ {c₁ = c₁} {c₂ = c₂} {r = r} {es = es} {b = b′} {os = os} {n = n}) (flatOf σ)
-                   → Land (StepI.i-case₂ {c₁ = c₁} {c₂ = c₂} {r = r} {es = es} {b = b′} {os = os} {n = n}) σ k₀
       o-ret : ∀ {t Es B S U} {k : Codeᴵ (t ⊳ Es ∣ B ∷ S) U} {r : Ret U T₀} {es : Slots (t ⊳ Es)} {os : Stk S}
               {e′ : Slots (t ⊳ [])} {b : MV B} {n}
           → Case (StepI.i-ret {k = k} {r = r} {es = es} {os = os} {e′ = e′} {b = b} {n = n})
@@ -272,8 +262,8 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       ; s-xchg    = λ g → lift (o-xchg g)
       ; s-prim    = λ run → lift (λ inv kin b ag → land-prim run inv b (λ pc → o-prim-code run inv kin b pc ag))
       ; s-opend   = λ p → o-halt p
-      ; s-case₁   = lift (λ inv kin b ag → land-case₁ inv b (λ d → o-case₁-disp inv kin b d ag))
-      ; s-case₂   = lift (λ inv kin b ag → land-case₂ inv b (λ d → o-case₂-disp inv kin b d ag))
+      ; s-case₁   = lift (λ inv kin b ag → land-case₁ inv b (land-disp₁ inv b))
+      ; s-case₂   = lift (λ inv kin b ag → land-case₂ inv b (land-disp₂ inv b))
       ; s-ecase₁  = λ q → lift (λ inv kin b ag → land-ecase₁ q inv b)
       ; s-ecase₂  = λ q → lift (λ inv kin b ag → land-ecase₂ q inv b)
       ; s-call    = lift (λ inv kin b ag → land-call arch (λ ns → o-call ns inv kin b ag) inv (proj₁ kin) b)
