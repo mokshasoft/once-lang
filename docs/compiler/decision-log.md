@@ -29574,3 +29574,12 @@ own SigOps.**
   - A probe of `tr-straight` checked in 10 s.
 - **Open.** Each trampoline kind's arity and `retF` at vcallc (if `retF` does not reduce, VCheck records each thunk's return count), and a decoding round-trip for `RegIn` at buffer vops.
 - **Also.** `EmitStepSim` was over the cap (130 s fresh; `qt`, a where-fact at the concrete state, took 73 s). It is lifted, and `Steps.ImageFacts` is split off into `EmitStepSimI`: now 44 s and 36 s.
+
+**D745 (2026-12-08, unattended, for review): the first cata's apex is stated for the core the lowering receives (`CoreOpt.optDefs ds`, `CoreOpt.opt f`), and CoreOpt's correctness is its own obligation, proved in parallel.**
+- **The problem.** The `--vcode` image is built from `CoreOpt`'s output (D625: closure inlining, `known?`/`sub`). But `FlatTop.ExprApexL` (`decl`, `flat-ir`) is stated about the unoptimised core, and D625 recorded CoreOpt as unproved.
+- **Does the arm's proof depend on CoreOpt?** No. The schema is chosen in `VLower.blockFun`, which the VCode proof covers. CoreOpt only makes the algebra visible, by inlining known closures.
+- **The choice.** Keep the two separate, so a pass's proof is not tangled into the codegen's:
+  1. `Lowered` for the optimised program (`decl` at `Program.U (optDefs ds) (opt f)`, from `ops` of the optimised program ⊆ the original's, or `decl` stated directly).
+  2. `CoreOpt` meaning-preserving, `obsP (optDefs ds) (opt f) ≡ obsP ds f`, as its own theorem. The two compose at the apex (`ExprApexL`).
+- **Status.** Not a postulate and not deferred. Wave 4 starts both. The end-to-end claim needs both before the merge.
+- **The alternative, rejected.** Building the image from the unoptimised core loses the arm on `list-sum` (D625: 217 → ~101 instructions per element).
