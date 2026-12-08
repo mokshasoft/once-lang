@@ -19,7 +19,7 @@
 #   formal/scripts/wait-for-memory.sh make certified       # wait, then run
 #
 # Environment overrides:
-#   WAIT_MEM_MIN_MB=4500   available memory required, in MiB
+#   WAIT_MEM_MIN_MB=4000   available memory required, in MiB (one module ≤ 3 GB, the per-module cap; an apex check sets more)
 #   WAIT_INTERVAL=300      seconds between checks (5 min)
 #   WAIT_MAX_HOURS=24      give up (exit 3) after this long
 #   WAIT_ALONE=1           0: do not wait for other agda processes to end
@@ -29,7 +29,7 @@
 
 set -u
 
-MIN_MB="${WAIT_MEM_MIN_MB:-4500}"
+MIN_MB="${WAIT_MEM_MIN_MB:-4000}"
 INTERVAL="${WAIT_INTERVAL:-300}"
 MAX_S=$(( ${WAIT_MAX_HOURS:-24} * 3600 ))
 
