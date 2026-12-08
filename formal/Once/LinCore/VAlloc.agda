@@ -147,24 +147,25 @@ lookupL (x ∷ xs) (suc l) = lookupL xs l
 paramsOf : List (VBlock ℕ) → ℕ → List ℕ
 paramsOf bs l = maybe′ VBlock.params [] (blockAt bs l)
 
+-- two rounds' live-in lists equal (named: the convergence proof, VPvFix, reads them)
+eqN : List ℕ → List ℕ → Bool
+eqN []       []       = true
+eqN (x ∷ xs) (y ∷ ys) = (x ≡ᵇ y) ∧ eqN xs ys
+eqN []       (_ ∷ _)  = false
+eqN (_ ∷ _)  []       = false
+
+eqL : List (List ℕ) → List (List ℕ) → Bool
+eqL []       []       = true
+eqL (x ∷ xs) (y ∷ ys) = eqN x y ∧ eqL xs ys
+eqL []       (_ ∷ _)  = false
+eqL (_ ∷ _)  []       = false
+
 -- ★ the blocks' live-in names, by rounds over the blocks (each round only adds names; `n` rounds
 -- reach the loops' nesting)
 liveIns : List (VBlock ℕ) → ℕ → List (List ℕ) → List (List ℕ)
 liveIns bs zero    lis = lis
 liveIns bs (suc n) lis = nextOr bs n lis (map (λ b → proj₁ (Walk.walk (lookupL lis) (paramsOf bs) (VBlock.body b))) bs)
   where
-    eqN : List ℕ → List ℕ → Bool
-    eqN []       []       = true
-    eqN (x ∷ xs) (y ∷ ys) = (x ≡ᵇ y) ∧ eqN xs ys
-    eqN []       (_ ∷ _)  = false
-    eqN (_ ∷ _)  []       = false
-
-    eqL : List (List ℕ) → List (List ℕ) → Bool
-    eqL []       []       = true
-    eqL (x ∷ xs) (y ∷ ys) = eqN x y ∧ eqL xs ys
-    eqL []       (_ ∷ _)  = false
-    eqL (_ ∷ _)  []       = false
-
     -- (a round that changed nothing ends the rounds: the rest would repeat it)
     nextOr : List (VBlock ℕ) → ℕ → List (List ℕ) → List (List ℕ) → List (List ℕ)
     nextOr bs n old new = if eqL old new then new else liveIns bs n new
