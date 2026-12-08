@@ -47,10 +47,11 @@ open import Once.LinCore.Code fmt bw using (Sh; _∣_)
 open import Once.LinCore.Image fmt bw
 open import Once.LinCore.Values fmt bw using (wsz; hdr)
 open import Once.LinCore.Keys fmt bw
-open import Once.LinCore.Lower fmt bw using (nameOf; tl; idx; lentW; cmpOf; opSig)
+open import Once.LinCore.Lower fmt bw using (nameOf; tl; idx; lentW; cmpOf; opSig; inMem)
 import Once.Arith.SigOp.Compare
 open import Once.LinCore.VCode fmt
 open import Once.LinCore.CoreOpt fmt using (sumFold?)
+open import Once.SigOp.Info using (module SigOpInfo)
 open import Once.LinCore.Flat using (int)
 open import Data.Integer using (ℤ; +_)
 open import Once.CCC.Label using (EntryId; e-fn; e-thunk)
@@ -221,10 +222,15 @@ nullTag = 0
 consTag : ℕ
 consTag = 1
 
--- (D736) the frame a function's code needs: the largest sigop buffer (argument and answer words), at
--- least one slot (an argument of no words is still addressed)
+-- (D736/D737) an op's buffer: its argument's and answer's words, at least one slot (an argument of no
+-- words is still addressed: the buffer's address), and an answer in memory addressed past the argument
+-- (`lea-slot a`, even of no words)
+needOp : Sig → ℕ → ℕ → ℕ
+needOp s a r = (1 ⊔ (a + r)) ⊔ (if inMem (SigOpInfo.conB (Sig.info s)) then suc a else 0)
+
+-- (D736) the frame a function's code needs: the largest sigop buffer
 needC : VCode ℕ → ℕ
-needC (vop s as rs ⨾ c) = (length as + length rs) ⊔ needC c
+needC (vop s as rs ⨾ c) = needOp s (length as) (length rs) ⊔ needC c
 {-# CATCHALL #-}
 needC (i ⨾ c)           = needC c
 needC (jmp l as)        = 0

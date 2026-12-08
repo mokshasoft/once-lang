@@ -99,6 +99,7 @@ module VBufRun (ldConst : ∀ {b} → Lit b → AbstractInstr) (B : ℕ) where
       v-flt   : LocState.faulted (Mem.loc m′) ≡ LocState.faulted (Mem.loc m)
       v-lft   : LocState.left (Mem.loc m′) ≡ LocState.left (Mem.loc m)
       v-log   : LocState.ev-log (Mem.loc m′) ≡ LocState.ev-log (Mem.loc m)
+      v-hp    : LocState.heapMem (Mem.loc m′) ≡ LocState.heapMem (Mem.loc m)
 
   -- one store: the gate passes, the slot written
   v-store : ∀ j w m → (j <ᵇ AllocState.frame-slots (Mem.alloc m)) ≡ true
@@ -114,7 +115,7 @@ module VBufRun (ldConst : ∀ {b} → Lit b → AbstractInstr) (B : ℕ) where
   bufIn-core : ∀ j ws m → (∀ j′ → j′ < suc B → (j′ <ᵇ AllocState.frame-slots (Mem.alloc m)) ≡ true) → j + Data.List.length ws Data.Nat.≤ suc B
              → VBuf m (bufIn j ws m) j ws
   bufIn-core j []       m bf le = record
-    { v-holds = tt ; v-keep = λ _ _ → refl ; v-alloc = refl ; v-pub = λ _ _ → refl ; v-hlt = refl ; v-flt = refl ; v-lft = refl ; v-log = refl }
+    { v-holds = tt ; v-keep = λ _ _ → refl ; v-alloc = refl ; v-pub = λ _ _ → refl ; v-hlt = refl ; v-flt = refl ; v-lft = refl ; v-log = refl ; v-hp = refl }
   bufIn-core j (w ∷ ws) m bf le =
     subst (λ z → VBuf m (bufIn (suc j) ws z) j (w ∷ ws)) (sym (v-store j w m (bf j lt))) vb
     where
@@ -141,7 +142,8 @@ module VBufRun (ldConst : ∀ {b} → Lit b → AbstractInstr) (B : ℕ) where
         ; v-hlt   = VBuf.v-hlt IH
         ; v-flt   = VBuf.v-flt IH
         ; v-lft   = VBuf.v-lft IH
-        ; v-log   = VBuf.v-log IH }
+        ; v-log   = VBuf.v-log IH
+        ; v-hp    = VBuf.v-hp IH }
 
   -- holding, below the names, is kept by what keeps the buffer
   holds-below : ∀ {s₁ s₂ f} j ws → j + length ws Data.Nat.≤ suc B
