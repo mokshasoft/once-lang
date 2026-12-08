@@ -139,6 +139,15 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   -- 3. ★ POINTS
   ----------------------------------------------------------------------
 
+  -- (D719) names sized by their types: what a fresh copy of them (a loop's head and exit
+  -- blocks' parameters) must match
+  SizedA : ∀ {Ts : List LTy} → All (λ _ → Nm) Ts → Set
+  SizedA {[]}     []       = ⊤
+  SizedA {T ∷ Ts} (n ∷ ns) = length n ≡ wsz T × SizedA ns
+
+  SizedN : ∀ {sh} → Nms sh → Set
+  SizedN (en ∥ₙ on) = SizedA en × SizedA on
+
   data VPnt : ∀ {sh U′} → Codeᴵ sh U′ → Set where
     -- a lowered point of a root
     vp-low  : ∀ {F sh U′} {c : Codeᴵ sh U′} → Root F → VLow F c → VPnt c
@@ -160,7 +169,7 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     -- a round's end: the dispatch, the loop's frame; below it, what the loop continues with
     kr-loop : ∀ {F E Es A B S T} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k′ : Codeᴵ (E ∷ Es ∣ B ∷ S) T}
                 {r : Ret T T₀} {st}
-            → (ρ : Root F) → (L : VLow F (loop {cnt = cnt} b ⨾ k′)) → KR rd (F , ρ) (VLow.k L) r st
+            → (ρ : Root F) → (L : VLow F (loop {cnt = cnt} b ⨾ k′)) → SizedN (VLow.nm L) → KR rd (F , ρ) (VLow.k L) r st
             → KR rd (F , ρ) (dispK {A = A} {B = B} (length (St.blks (VLow.σ L))) (suc (length (St.blks (VLow.σ L)))))
                     (case k′ (loop {cnt = cnt} b ⨾ k′) ∷ⁱ r) st
     -- a block's end: the return to the caller, suspended at its next point
@@ -191,7 +200,7 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   HereV θ (vp-disp {F} {A = A} {B} ρ L nT) m σ =
     (VState.code σ ≡ proj₁ (dispK {A = A} {B = B} (length (St.blks (VLow.σ L))) (suc (length (St.blks (VLow.σ L)))) nT st₀))
     × (VState.blocks σ ≡ St.blks F) × (VState.frame σ ≡ fr (rootFun ρ))
-    × CfgN (rdOf θ σ) (VState.env σ) nT m
+    × CfgN (rdOf θ σ) (VState.env σ) nT m × SizedN (VLow.nm L)
   HereV θ vp-halt m σ = Data.Empty.⊥
 
   -- the root a point is in

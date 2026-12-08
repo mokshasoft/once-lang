@@ -29229,3 +29229,8 @@ own SigOps.**
 - At `end` with `k ∷ⁱ r`, the only `KR` is `kr-loop`. That forces `k` to be the loop's `case k′ (loop b ⨾ k′)` and makes the end point's root the loop's (D716).
 - The end's code is the dispatch's `brt` (`dispK` ignores its builder state), so the machine stays (`stayL`).
 - The new point is `vp-disp ρ L nm`, with the end's names and the end's `CfgN`. `hf` comes from `HFreeR`'s head (D717).
+
+**D719 (2026-12-08, unattended, for review): loop names are sized (`VRel.SizedN`); the fresh-name transfer follows a sized template.**
+- **Why.** A loop's exit block's parameters are fresh copies of a template, `withTop hn (replicate (wsz B) 0)`, not of the dispatch's names. The template must match the source per component, so the name count of each component must be its type's `wsz`.
+- **Where the size is kept.** `kr-loop` keeps `SizedN` of the loop's names, and `vp-disp`'s `HereV` carries it. Both come from the entry's `CfgN` (`cfgN-sized`: `ValN` lengths via `vv-len`; an `ln` slot sits at type `E ⊗t X`).
+- **The transfer.** `VStepLoop.sameA`/`cfg-fresh` now take a template `t` with `SizedN t` and a source `nm` with `CfgN`.
