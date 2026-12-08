@@ -29435,3 +29435,17 @@ own SigOps.**
   - VBase's per-case `Case` keeps the reducing `Agrees st (flatOf σ)`, and `lift` converts. Only the prim case is a `Step` directly, so `o-prim-code` gets `AgAt`. Carrying `AgAt` through every case cost VBase ~12 s of CPU (57 s vs 45 s, measured both ways).
   - VStepPrimD applies its landings in place rather than opening their modules. This was measured neutral; it is kept as the smaller instantiation.
 - **Checked:** `make agda MODULE=VBase`.
+
+**D736 (2026-12-08, unattended, for review): the frame covers the code, as a machine invariant.**
+- **What it is.** `VFit.FitS σ` says three things:
+  - the current code's sigop buffer need (`VLower.needC`) is at most the frame's reservation;
+  - so is its blocks' need (`needB`);
+  - each suspended caller's code and blocks fit inside its own reservation.
+- **Proof.** `fit-step` proves `stepS` keeps it from `All FitF P`, i.e. every function's reservation covers its entry and blocks. It is proved once, over the machine, and no landing carries it.
+- **Threading.**
+  - `VRun.wholeC` gets it at every reached state by `fit-steps`, from `VStepSim.start-fit`/`prog-fit`. `step`/`step₀`/VBase's `Step` take it beside `AgAt`.
+  - Only the prim case uses it: `o-prim-code` gets `FitS σ`, so lop's buffer `length as + length rs ≤ frame`.
+- **Why an invariant over the machine, not a BaseR field.** It speaks only of code the machine holds: frames grow at calls (`fr f`) and come back at returns. So it holds in every run of a well-sized program, whatever relation the image keeps. BaseR stays the image's.
+- **Placement.** `needC`/`needB` move out of `Lowering U ncty` to VLower's top level; they never used the universe.
+- **Cost.** VRun takes 41 s CPU (was 37.6 s).
+- **Still owed.** `o-fit₀`, `o-prog-fit`.

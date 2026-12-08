@@ -55,6 +55,7 @@ open import Once.LinCore.Keys fmt bw using (Univ; module Univ; module In; module
 open import Once.LinCore.KeysRun fmt ans bw using (module Keep)
 open Univ using (ops)
 import Once.LinCore.BudgetSound
+import Once.LinCore.VFit
 module BudgetSound = Once.LinCore.BudgetSound fmt ans bw
 open import Once.LinCore.NoHalt fmt ans bw using (NoHalt; gives-nh; op-elim)
 open import Once.LinCore.RunWord fmt ans bw using (log-join; log-halt)
@@ -89,6 +90,7 @@ module VA {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   open VR {FS} ds f ldConst fr wordOf ι (λ {s} {x} {y₀} {tp} {L} {L′} → o-op {s} {x} {y₀} {tp} {L} {L′})
            (λ {s} {x} {tp} {L} {L′} → o-opend {s} {x} {tp} {L} {L′}) using (lo; flatOf; AgAt; KIn; T₀; VHalt; VStepSim)
+  open Once.LinCore.VFit.F fmt bw {FS} ldConst fr using (FitS; FitF)
 
   ----------------------------------------------------------------------
   -- ★ THE MACHINE AHEAD (D684): a base relation whose step may run a
@@ -122,8 +124,10 @@ module VA {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       field
         start₀     : R₀ (mainᴵ ds f) []ʳ start 1 v₀ 0
         start-log₀ : LocState.ev-log (lo v₀) ≡ []
+        start-fit₀ : FitS v₀
+        prog-fit₀  : All FitF P
         step₀ : ∀ {sh U′ sh′ U″} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m n t} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀} {m′ n′ h σ k}
-              → (st : StepI c r m n t c′ r′ m′ n′) → InvI m r n h → KIn c r m → R₀ c r m n σ k → AgAt st σ
+              → (st : StepI c r m n t c′ r′ m′ n′) → InvI m r n h → KIn c r m → R₀ c r m n σ k → AgAt st σ → FitS σ
               → Σ ℕ λ N → Σ ℕ λ k′ → (AheadR c′ r′ m′ n′ (stepsS P N σ) k′ ⊎ VHalt P c′ σ N)
                   × LocState.ev-log (lo (stepsS P N σ)) ≡ LocState.ev-log (lo σ) ++ evsOf t
                   × isLoop st + k′ ≤ vctrls {FS} ldConst fr P N σ + k
@@ -145,6 +149,8 @@ module VA {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       { R = AheadR
       ; start-rel = ahead done refl start₀ refl
       ; start-log = start-log₀
+      ; start-fit = start-fit₀
+      ; prog-fit = prog-fit₀
       ; step = stepA
       ; end-out = endA
       ; no-halted = λ { (ahead path _ b _) → path-nh path (nh-of b) refl } }
@@ -155,12 +161,12 @@ module VA {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         nh-of b refl = no-halted₀ b
 
         stepA : ∀ {sh U′ sh′ U″} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m n t} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀} {m′ n′ h σ k}
-              → (st : StepI c r m n t c′ r′ m′ n′) → InvI m r n h → KIn c r m → AheadR c r m n σ k → AgAt st σ
+              → (st : StepI c r m n t c′ r′ m′ n′) → InvI m r n h → KIn c r m → AheadR c r m n σ k → AgAt st σ → FitS σ
               → Σ ℕ λ N → Σ ℕ λ k′ → (AheadR c′ r′ m′ n′ (stepsS P N σ) k′ ⊎ VHalt P c′ σ N)
                   × LocState.ev-log (lo (stepsS P N σ)) ≡ LocState.ev-log (lo σ) ++ evsOf t
                   × isLoop st + k′ ≤ vctrls {FS} ldConst fr P N σ + k
-        stepA st inv K (ahead done _ b refl) ag = step₀ st inv K b ag
-        stepA {t = t} {σ = σ} st inv K (ahead {k₀ = k₀} (st₀ ⟫ rest) e b refl) ag =
+        stepA st inv K (ahead done _ b refl) ag fσ = step₀ st inv K b ag fσ
+        stepA {t = t} {σ = σ} st inv K (ahead {k₀ = k₀} (st₀ ⟫ rest) e b refl) ag _ =
           let (rest′ , ll , e₂ , et) = ahead-step (Program.U ds f) (proj₁ K) st₀ rest e (nh-of b) st
           in 0 , loops rest′ + k₀ , inj₁ (ahead rest′ e₂ b refl)
              , sym (trans (cong (λ z → LocState.ev-log (lo σ) ++ map ioEvent z) et) (++-identityʳ _))

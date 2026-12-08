@@ -221,6 +221,21 @@ nullTag = 0
 consTag : ℕ
 consTag = 1
 
+-- (D736) the frame a function's code needs: the largest sigop buffer (argument and answer words), at
+-- least one slot (an argument of no words is still addressed)
+needC : VCode ℕ → ℕ
+needC (vop s as rs ⨾ c) = (length as + length rs) ⊔ needC c
+{-# CATCHALL #-}
+needC (i ⨾ c)           = needC c
+needC (jmp l as)        = 0
+needC (brt t l₀ a₀ l₁ a₁) = 0
+needC (ret xs)          = 0
+needC leave             = 0
+
+needB : List (VBlock ℕ) → ℕ
+needB []       = 0
+needB (b ∷ bs) = needC (VBlock.body b) ⊔ needB bs
+
 module Lowering (U : Univ)
                 (ncty : ∀ {F S} → (F , S) ∈ nus U → cty (F , S) ∈ cts U) where
   open In U
@@ -587,21 +602,6 @@ module Lowering (U : Univ)
   ----------------------------------------------------------------------
   -- 4. ★ FUNCTIONS: a key's block, a cell's trampoline
   ----------------------------------------------------------------------
-
-  -- the frame a function's code needs: the largest sigop buffer (argument and answer words), at
-  -- least one slot (an argument of no words is still addressed)
-  needC : VCode ℕ → ℕ
-  needC (vop s as rs ⨾ c) = (length as + length rs) ⊔ needC c
-  {-# CATCHALL #-}
-  needC (i ⨾ c)           = needC c
-  needC (jmp l as)        = 0
-  needC (brt t l₀ a₀ l₁ a₁) = 0
-  needC (ret xs)          = 0
-  needC leave             = 0
-
-  needB : List (VBlock ℕ) → ℕ
-  needB []       = 0
-  needB (b ∷ bs) = needC (VBlock.body b) ⊔ needB bs
 
   -- a function from its entry code and the builder's blocks
   mkFun : EntryId → Nm → VCode ℕ × St → VFun ℕ

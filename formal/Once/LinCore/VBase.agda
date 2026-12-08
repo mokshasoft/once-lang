@@ -87,6 +87,8 @@ import Once.LinCore.VBaseR
 open import Once.LinCore.VBaseR fmt ans bw using (HFree; hf-nh)
 import Once.LinCore.VRun
 import Once.LinCore.VRunAhead
+import Once.LinCore.VFit
+open import Data.List.Relation.Unary.All using (All)
 import Once.LinCore.Lower
 import Once.LinCore.LayerSim
 import Once.LinCore.Keys
@@ -124,6 +126,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VRun.VR fmt ans bw {FS} ds f ldConst fr wordOf ι
          (λ {s} {x} {y₀} {tp} {L} {L′} → o-op {s} {x} {y₀} {tp} {L} {L′})
          (λ {s} {x} {tp} {L} {L′} → o-opend {s} {x} {tp} {L} {L′}) using (lo; VHalt; flatOf; AgAt; KIn; module Whole)
+  open Once.LinCore.VFit.F fmt bw {FS} ldConst fr using (FitS; FitF)
   open Agree {FS} (Program.U ds f) wordOf using (Agrees)
   open Once.LinCore.VBaseR.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module BaseR; module L)
   open L Pv using (Land; land)
@@ -174,14 +177,14 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   Step : ∀ {sh U′ sh′ U″} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m : Cfg sh} {n : ℕ} {t} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀}
            {m′ : Cfg sh′} {n′ : ℕ} → StepI c r m n t c′ r′ m′ n′ → Set
   Step {c = c} {r = r} {m = m} {n = n} {t = t} {c′ = c′} {r′ = r′} {m′ = m′} {n′ = n′} st =
-    ∀ {h σ k} → InvI m r n h → KIn c r m → BaseR c r m n σ k → AgAt st σ
+    ∀ {h σ k} → InvI m r n h → KIn c r m → BaseR c r m n σ k → AgAt st σ → FitS σ
     → Σ ℕ λ N → Σ ℕ λ k′ → (AheadR c′ r′ m′ n′ (stepsS Pv N σ) k′ ⊎ VHalt Pv c′ σ N)
         × LocState.ev-log (lo (stepsS Pv N σ)) ≡ LocState.ev-log (lo σ) ++ evsOf t
         × isLoop st + k′ ≤ Once.LinCore.LayerSim.vctrls fmt ans bw {FS} ldConst fr Pv N σ + k
 
   lift : ∀ {sh U′ sh′ U″} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m : Cfg sh} {n : ℕ} {t} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀}
            {m′ : Cfg sh′} {n′ : ℕ} {st : StepI c r m n t c′ r′ m′ n′} → Case st → Step st
-  lift o {σ = σ} inv kin b ag = toAhead (o inv kin b (ag (flatOf σ) refl))
+  lift o {σ = σ} inv kin b ag _ = toAhead (o inv kin b (ag (flatOf σ) refl))
 
   -- ★ the cases owed
   record Owed : Set₁ where
@@ -193,11 +196,14 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       -- (D722) the start's reservation is main's frame
       o-fs₀       : FrameOK v₀
       o-start-log : LocState.ev-log (lo v₀) ≡ []
+      -- (D736) the frame covers the code: at the start, and every function's reservation its code's need
+      o-fit₀      : FitS v₀
+      o-prog-fit  : All FitF Pv
       o-prim-code : ∀ {Δ} {ds′ : Defs Δ} {Es A B S U} {g : LTm Δ A B} {k : Codeᴵ (Es ∣ B ∷ S) U} {r : Ret U T₀} {es v w os n n′ t}
                       (run : Run ds′ g mone v n (gives w n′) t) {h σ k₀}
                   → InvI (es ∥ v ∷ˢ os) r n h → KIn (prim ds′ g ⨾ k) r (es ∥ v ∷ˢ os)
                   → (b : BaseR (prim ds′ g ⨾ k) r (es ∥ v ∷ˢ os) n σ k₀) → PrimCode b
-                  → AgAt (StepI.i-prim {k = k} {r = r} {es = es} {os = os} run) σ
+                  → AgAt (StepI.i-prim {k = k} {r = r} {es = es} {os = os} run) σ → FitS σ
                   → ¬ PrimDone g
                   → Land (StepI.i-prim {k = k} {r = r} {es = es} {os = os} run) σ k₀
       -- an op whose block halts (the image stops: VHalt)
@@ -269,11 +275,11 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                   (run : Run ds′ g mone v n (gives w n′) t) {h σ k₀}
               → InvI (es ∥ v ∷ˢ os) r n h → KIn (prim ds′ g ⨾ k) r (es ∥ v ∷ˢ os)
               → (b : BaseR (prim ds′ g ⨾ k) r (es ∥ v ∷ˢ os) n σ k₀) → PrimCode b
-              → AgAt (StepI.i-prim {k = k} {r = r} {es = es} {os = os} run) σ
+              → AgAt (StepI.i-prim {k = k} {r = r} {es = es} {os = os} run) σ → FitS σ
               → Dec (PrimDone g)
               → Land (StepI.i-prim {k = k} {r = r} {es = es} {os = os} run) σ k₀
-    prim-code run inv kin b pc ag (yes c) = land-done o-lit c run inv b
-    prim-code run inv kin b pc ag (no nc) = o-prim-code run inv kin b pc ag nc
+    prim-code run inv kin b pc ag fσ (yes c) = land-done o-lit c run inv b
+    prim-code run inv kin b pc ag fσ (no nc) = o-prim-code run inv kin b pc ag fσ nc
 
     -- the exchange, by the node's layout
     xchg-dec : ∀ {Es F S U} {k : Codeᴵ (Es ∣ μt F ∷ LF∙ F (μt F) ∷ S) U} {r : Ret U T₀} {es}
@@ -293,7 +299,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       { P         = Step
       ; s-shuffle = λ s → lift (sh-case s)
       ; s-xchg    = λ g → lift (xchg-case g)
-      ; s-prim    = λ run inv kin b ag → toAhead (land-prim run inv b (λ pc → prim-code run inv kin b pc ag (primDone? _)))
+      ; s-prim    = λ run inv kin b ag fσ → toAhead (land-prim run inv b (λ pc → prim-code run inv kin b pc ag fσ (primDone? _)))
       ; s-opend   = λ p → o-halt p
       ; s-case₁   = lift (λ inv kin b ag → land-case₁ inv b (land-disp₁ inv b))
       ; s-case₂   = lift (λ inv kin b ag → land-case₂ inv b (land-disp₂ inv b))
@@ -312,19 +318,21 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       ; s-lcopy   = λ q → lift (o-lcopy q)
       ; s-cfree   = lift o-cfree
       ; s-nfree   = lift o-nfree
-      ; s-open1   = (λ inv kin b ag → ⊥-elim (proj₁ (BaseR.hf b)))
-      ; s-nopen   = (λ inv kin b ag → ⊥-elim (proj₁ (BaseR.hf b)))
-      ; s-reclose = λ q → (λ inv kin b ag → ⊥-elim (proj₁ (BaseR.hf b)))
-      ; s-recloseν = λ q → (λ inv kin b ag → ⊥-elim (proj₁ (BaseR.hf b)))
-      ; s-fopen   = (λ inv kin b ag → ⊥-elim (proj₁ (BaseR.hf b)))
-      ; s-fopenν  = (λ inv kin b ag → ⊥-elim (proj₁ (BaseR.hf b))) }
+      ; s-open1   = (λ inv kin b ag _ → ⊥-elim (proj₁ (BaseR.hf b)))
+      ; s-nopen   = (λ inv kin b ag _ → ⊥-elim (proj₁ (BaseR.hf b)))
+      ; s-reclose = λ q → (λ inv kin b ag _ → ⊥-elim (proj₁ (BaseR.hf b)))
+      ; s-recloseν = λ q → (λ inv kin b ag _ → ⊥-elim (proj₁ (BaseR.hf b)))
+      ; s-fopen   = (λ inv kin b ag _ → ⊥-elim (proj₁ (BaseR.hf b)))
+      ; s-fopenν  = (λ inv kin b ag _ → ⊥-elim (proj₁ (BaseR.hf b))) }
 
     -- ★★ the base simulation
     baseSim : BaseSim
     baseSim = record
       { start₀     = start-base m₀ o-run₀ o-fs₀
       ; start-log₀ = o-start-log
-      ; step₀      = λ st inv kin b ag → step-elim cases st inv kin b ag
+      ; start-fit₀ = o-fit₀
+      ; prog-fit₀  = o-prog-fit
+      ; step₀      = λ st inv kin b ag fσ → step-elim cases st inv kin b ag fσ
       ; end-out₀   = end-out
       ; no-halted₀ = no-halted₀ }
 

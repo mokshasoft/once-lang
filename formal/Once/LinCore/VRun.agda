@@ -65,6 +65,7 @@ open import Once.LinCore.Keys fmt bw using (Univ; module Univ; module In; module
 open import Once.LinCore.KeysRun fmt ans bw using (module Keep)
 open Univ using (ops)
 import Once.LinCore.BudgetSound
+import Once.LinCore.VFit
 module BudgetSound = Once.LinCore.BudgetSound fmt ans bw
 open import Once.LinCore.NoHalt fmt ans bw using (NoHalt; gives-nh; op-elim)
 open import Once.LinCore.RunWord fmt ans bw using (log-join; log-halt)
@@ -97,6 +98,7 @@ module VR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open FlatState using (floc)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VProg; VState; module VState; stepS; stepsS)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (module Mem)
+  open Once.LinCore.VFit.F fmt bw {FS} ldConst fr using (FitS; FitF; fit-steps)
 
   ----------------------------------------------------------------------
   -- 1. the VCode machine's memory as a flat state (what `Agrees` reads: the locals, the frames)
@@ -155,9 +157,12 @@ module VR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       R         : ∀ {sh U′} → Codeᴵ sh U′ → Ret U′ T₀ → Cfg sh → ℕ → VState → ℕ → Set
       start-rel : R (mainᴵ ds f) []ʳ start 1 v₀ 0
       start-log : LocState.ev-log (lo v₀) ≡ []
+      -- ★ (D736) the frame covers the code: at the start, and in every function (so at every state)
+      start-fit : FitS v₀
+      prog-fit  : All FitF P
       -- ★ one image step, from a related state in the machine's world
       step : ∀ {sh U′ sh′ U″} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m n t} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀} {m′ n′ h σ k}
-           → (st : StepI c r m n t c′ r′ m′ n′) → InvI m r n h → KIn c r m → R c r m n σ k → AgAt st σ
+           → (st : StepI c r m n t c′ r′ m′ n′) → InvI m r n h → KIn c r m → R c r m n σ k → AgAt st σ → FitS σ
            → Σ ℕ λ N → Σ ℕ λ k′ → (R c′ r′ m′ n′ (stepsS P N σ) k′ ⊎ VHalt P c′ σ N)
                × LocState.ev-log (lo (stepsS P N σ)) ≡ LocState.ev-log (lo σ) ++ evsOf t
                × isLoop st + k′ ≤ vctrls {FS} ldConst fr P N σ + k
@@ -345,12 +350,12 @@ module VR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     -- held at the start, plus the credit left
     wholeC : ∀ {sh U′ sh′ U″} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m n t} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀} {m′ n′ h σ L k}
            → (run : StepsI c r m n t c′ r′ m′ n′) → InvI m r n h → KIn c r m → AgreesAllV L run → R c r m n σ k
-           → LocState.ev-log (lo σ) ≡ L
+           → LocState.ev-log (lo σ) ≡ L → FitS σ
            → Σ (Lands (evsOf t) c′ r′ m′ n′ σ) λ La → loops run + proj₁ (proj₂ La) ≤ vctrls {FS} ldConst fr P (proj₁ La) σ + k
-    wholeC {σ = σ} {k = k} done inv K ag G _ = (0 , k , inj₁ G , sym (++-identityʳ (LocState.ev-log (lo σ)))) , ≤-refl
+    wholeC {σ = σ} {k = k} done inv K ag G _ _ = (0 , k , inj₁ G , sym (++-identityʳ (LocState.ev-log (lo σ)))) , ≤-refl
     wholeC {c′ = c″} {r′ = r″} {m′ = m″} {n′ = n″} {σ = σ} {k = k}
-           (_⟫_ {c′ = c₁} {r′ = r₁} {m′ = m₁} {n′ = n₁} {t₁ = t₁} {t₂ = t₂} st rest) inv (C , Rk , M) (a₁ , ag) G lL =
-      go (step st inv (C , Rk , M) G (λ fs l → a₁ fs (primAt _ C) (trans l lL)))
+           (_⟫_ {c′ = c₁} {r′ = r₁} {m′ = m₁} {n′ = n₁} {t₁ = t₁} {t₂ = t₂} st rest) inv (C , Rk , M) (a₁ , ag) G lL fσ =
+      go (step st inv (C , Rk , M) G (λ fs l → a₁ fs (primAt _ C) (trans l lL)) fσ)
       where
         go : (Σ ℕ λ N → Σ ℕ λ k₁ → (R c₁ r₁ m₁ n₁ (stepsS P N σ) k₁ ⊎ VHalt P c₁ σ N)
                 × LocState.ev-log (lo (stepsS P N σ)) ≡ LocState.ev-log (lo σ) ++ evsOf t₁
@@ -358,7 +363,7 @@ module VR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
            → Σ (Lands (evsOf (t₁ ++ t₂)) c″ r″ m″ n″ σ) λ La
                → loops (st ⟫ rest) + proj₁ (proj₂ La) ≤ vctrls {FS} ldConst fr P (proj₁ La) σ + k
         go (N₁ , k₁ , inj₁ G₁ , lg₁ , c₁) =
-          let ((N₂ , k₂ , L₂ , lg₂) , c₂) = wholeC rest (proj₂ (inv-stepI st inv)) (keep st C Rk M) ag G₁ (trans lg₁ (cong (_++ evsOf t₁) lL))
+          let ((N₂ , k₂ , L₂ , lg₂) , c₂) = wholeC rest (proj₂ (inv-stepI st inv)) (keep st C Rk M) ag G₁ (trans lg₁ (cong (_++ evsOf t₁) lL)) (fit-steps P prog-fit N₁ σ fσ)
           in (N₁ + N₂ , k₂ , shift N₁ N₂ σ L₂
              , log-join t₁ t₂ lg₁ (subst (λ z → LocState.ev-log (lo z) ≡ LocState.ev-log (lo (stepsS P N₁ σ)) ++ evsOf t₂)
                                          (sym (steps-+ N₁ N₂ σ)) lg₂))
@@ -374,7 +379,7 @@ module VR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                → (run : StepsI (mainᴵ ds f) []ʳ start 1 t c′ r′ m′ n′) → AgreesAllV [] run
                → Σ (Lands (evsOf t) c′ r′ m′ n′ v₀) λ La → loops run ≤ vctrls {FS} ldConst fr P (proj₁ La) v₀
     from-start run ag =
-      let (La , c) = wholeC run start-invI (Program.start-in ds f tt , tt , ((tt , tt) , tt , tt)) ag start-rel start-log
+      let (La , c) = wholeC run start-invI (Program.start-in ds f tt , tt , ((tt , tt) , tt , tt)) ag start-rel start-log start-fit
       in La , ≤-trans (m≤m+n (loops run) (proj₁ (proj₂ La))) (≤-trans c (≤-reflexive (+-identityʳ _)))
 
     private
