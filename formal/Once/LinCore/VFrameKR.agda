@@ -57,5 +57,5 @@ module K {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
            → ∀ {F U′ κ} {r : Ret U′ T₀} {st} → OffR θ L r → KR (θ , H , al) F κ r st → KR (θ , H′ , al′) F κ r st
   kr-frame fm _ kr-main = kr-main
   kr-frame fm o (kr-loop ρ L sz kr) = kr-loop ρ L sz (kr-frame fm o kr)
-  kr-frame fm {r = frm k es os r} (oe , os′ , or) (kr-call ρ L e₁ e₂ e₃ pe po kr) =
-    kr-call ρ L e₁ e₂ e₃ (envN-frame fm _ es oe pe) (stkN-frame fm _ os os′ po) (kr-frame fm or kr)
+  kr-frame fm {r = frm k es os r} (oe , os′ , or) (kr-call ρ L e₁ e₂ e₃ pe po c rf be bs bl kr) =
+    kr-call ρ L e₁ e₂ e₃ (envN-frame fm _ es oe pe) (stkN-frame fm _ os os′ po) c rf be bs bl (kr-frame fm or kr)

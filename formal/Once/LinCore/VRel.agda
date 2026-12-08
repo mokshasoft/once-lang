@@ -83,7 +83,7 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   ----------------------------------------------------------------------
 
   -- a value at names (`VNames.V.ValN`)
-  open VNames.V {FS} U wordOf ldConst using (ValN; EnvN; StkN; CfgN; BelowN)
+  open VNames.V {FS} U wordOf ldConst using (ValN; EnvN; StkN; CfgN; BelowA; BelowN)
 
 
   ----------------------------------------------------------------------
@@ -178,6 +178,9 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             → (ρ : Root F) (L : VLow F k′)
             → fb ≡ fr (rootFun ρ) → bl ≡ St.blks F → rs ≡ topO (VLow.nm L)
             → EnvN rd e (Nms.envN (VLow.nm L)) es → StkN rd e (tlA (Nms.opdN (VLow.nm L))) os
+            -- (D723) the results' names fresh at `c`, the caller's others below it; the point's names below its counter
+            → ∀ c → rs ≡ proj₁ (freshV (wsz B) c) → BelowA c (Nms.envN (VLow.nm L)) → BelowA c (tlA (Nms.opdN (VLow.nm L)))
+            → BelowN (St.fresh (VLow.σ L)) (VLow.nm L)
             → KR rd (F , ρ) (VLow.k L) r st
             → ∀ {ρ′ : Σ St Root} → KR rd ρ′ (retK {Es = t ⊳ []} {B = B} {S = []}) (frm k′ es os r) (susp fb bl e (codeOf _ L) rs ∷ st)
 

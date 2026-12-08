@@ -29261,3 +29261,12 @@ own SigOps.**
   - the layer-out: from `ldN-run`'s allocator equation;
   - the sum call: `Freed.f-al`, since the callee's way in and out restores the caller's frame.
 - **The start.** `Owed` gains `o-fs₀ : FrameOK v₀`: the start memory's reservation is main's frame.
+
+**D723 (2026-12-08, unattended, for review): a block's return proved (`VStepRet.land-ret`); `o-ret` leaves `Owed`. `kr-call` records its names' separation.**
+- **The machine.** At a block's `end` the code is `ret` of the result's names. The return stack's frame is a `kr-call`. One step:
+  - the gate passes (`fok`, D722);
+  - the caller's frame comes back from the saved frames (`SavedOK` head);
+  - `leave-frame` touches neither heap nor blocks, so `Frm H H al (leave-frame al) []` holds with nothing freed and every caller value keeps its words relation (`envN-frame`/`stkN-frame`/`vv-frame`, `kr-frame`).
+- **What `kr-call` now carries.** The result's names are `freshV (wsz B) c` for some `c`, the caller's environment and other operand names are below `c`, and the resumed point's names are below its own counter. With that, binding the result touches no other caller name (`envN-sets`/`stkN-sets`), and the result reads back (`gets-sets-fresh`).
+- **Effect on `o-call`.** `kr-call` was not constructed anywhere yet, so the new fields cost nothing now. `o-call` must supply them from `callK`'s `freshN` and the call point's `BelowN`.
+- **Module time.** VStepDisp now checks at 59 s, at the cap. Split it before adding to it.
