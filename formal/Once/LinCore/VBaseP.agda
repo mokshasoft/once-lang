@@ -136,6 +136,11 @@ module PB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                           (inj-keep (StepI.i-prim {k = k} {r = r} {es = es} {os = os} R) inv
                                     (mute-na (ren-na (proj₂ (ren-of V q)) R)) (inj inv) inv′))
 
+  -- a prim the related point lowers to code (its case is the lowering's code, owed)
+  PrimCode : ∀ {Δ} {ds′ : Defs Δ} {Es A B S U′} {g : LTm Δ A B} {k : Codeᴵ (Es ∣ B ∷ S) U′} {r : Ret U′ T₀}
+               {m n σ k₀} → BaseR (prim ds′ g ⨾ k) r m n σ k₀ → Set
+  PrimCode b = ptRen (VRelated.v-pt (BaseR.rel b)) ≡ code
+
   -- ★ step₀'s case at a renaming prim: the machine stays
   module LP (Pv : List (VFun ℕ)) where
     open L Pv using (Land; stayL)
@@ -149,3 +154,23 @@ module PB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     land-prim-ren {k = k} {r = r} {es = es} {os = os} R inv b q =
       stayL (StepI.i-prim {k = k} {r = r} {es = es} {os = os} R) (base-prim-ren R (InvI.i-h inv) b q)
             (mute-nio (ren-na (proj₂ (ren-of (BaseR.rel b) q)) R)) refl
+
+    private
+      prim-dec : ∀ {Δ} {ds′ : Defs Δ} {Es A B S U′} {g : LTm Δ A B} {k : Codeᴵ (Es ∣ B ∷ S) U′} {r : Ret U′ T₀}
+                   {es : Slots Es} {v : MV A} {w : MV B} {os : Stk S} {n n′ t σ h k₀}
+               → (R : Run ds′ g mone v n (gives w n′) t) → InvI (es ∥ v ∷ˢ os) r n h
+               → (b : BaseR (prim ds′ g ⨾ k) r (es ∥ v ∷ˢ os) n σ k₀)
+               → (PrimCode b → Land (StepI.i-prim {k = k} {r = r} {es = es} {os = os} R) σ k₀)
+               → (x : Ren) → ptRen (VRelated.v-pt (BaseR.rel b)) ≡ x
+               → Land (StepI.i-prim {k = k} {r = r} {es = es} {os = os} R) σ k₀
+      prim-dec R inv b owe (ren rn) q = land-prim-ren R inv b q
+      prim-dec R inv b owe code     q = owe q
+
+    -- ★ step₀'s case at any prim: a renaming's here, code's owed
+    land-prim : ∀ {Δ} {ds′ : Defs Δ} {Es A B S U′} {g : LTm Δ A B} {k : Codeᴵ (Es ∣ B ∷ S) U′} {r : Ret U′ T₀}
+                  {es : Slots Es} {v : MV A} {w : MV B} {os : Stk S} {n n′ t σ h k₀}
+              → (R : Run ds′ g mone v n (gives w n′) t) → InvI (es ∥ v ∷ˢ os) r n h
+              → (b : BaseR (prim ds′ g ⨾ k) r (es ∥ v ∷ˢ os) n σ k₀)
+              → (PrimCode b → Land (StepI.i-prim {k = k} {r = r} {es = es} {os = os} R) σ k₀)
+              → Land (StepI.i-prim {k = k} {r = r} {es = es} {os = os} R) σ k₀
+    land-prim R inv b owe = prim-dec R inv b owe (ptRen (VRelated.v-pt (BaseR.rel b))) refl

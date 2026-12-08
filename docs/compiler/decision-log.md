@@ -29147,3 +29147,15 @@ own SigOps.**
   - `Inj` is kept by `inj-keep`, since the read's trace is `peek i ∷ []` or `[]`;
   - the credit is kept (`m≤n+m`).
 - **Premise:** `muLay F₁ ≡ lay-cell`. A `lay-null` layer's read lowers to a join and stays plan item (iv).
+
+**D710 (2026-12-08, unattended, for review): the R2b target stated — `step₀` by one split, the unproved cases an `Owed` record, `VLowered` from it (`VBase.BB.Sim`).**
+- **`VStepElim.step-elim`:** the one split of `StepI` (27 constructors; the shuffles are one case), its cases one record (`StepCases`), so a split costs once (the StepKinds pattern).
+- **Discharge-or-defer per case module.** Each takes the owed case as a continuation at its premise:
+  - `VBaseCall.sum?` decides on the key whether a call is a recognised list sum fold. `VBaseSum.land-call` runs the arm, or defers on `NotSum κ`.
+  - `VBaseP.land-prim`: a renaming here; `PrimCode b` (lowered to code) deferred.
+  - `VBaseO.land-eout-any`/`land-eoutq-any`: `lay-cell` here; `lay-null` (item iv) deferred.
+  - `VBaseS.plumb?`/`np-elim`: plumbing here; the reads through the top view's cell by constructor.
+- **`VBase.BB.Owed`:** `arch : SumArch`, start/start-log/end-out, the deferred cases above, the opend case (`Step`: it may halt), and every other constructor (`Case`: lands).
+- **`Sim O`:** `cases` → `baseSim : BaseSim` (`no-halted₀` from `HFree`) → `vlowered = Whole.vlowered (aheadSim baseSim)`. That is LayerSim's `VLowered`, the type `Certified` joins with `EmitSim`.
+- **What remains:** discharging `Owed`'s fields; each discharged one moves from the record into a case module.
+- **Times:** VBase 53 s / 2.9 GB, near the cap; split off `Sim` if it grows.
