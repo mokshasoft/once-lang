@@ -55,7 +55,9 @@ module Once.LinCore.VOpRun
 open import Once.LinCore.Core fmt using (Sig; sig; sdom; scod; ⌜_⌝; One; Zero; Bt; _⊗t_; _⊕t_)
 open import Once.LinCore.Keys fmt bw using (Univ)
 open import Once.LinCore.Values fmt bw using (MV; mone; wsz)
-open import Once.LinCore.Lower fmt bw using (inMem; flatB)
+open import Once.LinCore.Lower fmt bw using (inMem; flatB; opSig)
+open import Once.Arith.SigOp.Compare using (CmpAt; int-c; flt-c)
+open import Once.Type using (fits-int)
 open import Once.LinCore.VLower fmt bw using (needOp)
 open import Once.LinCore.VCode fmt using (module Step)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
@@ -70,7 +72,7 @@ module O {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → S
          (ldConst : ∀ {b} → Lit b → AbstractInstr) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; run; withI; outOf; bufIn; bufOut; argM; ansM; ansOut; opRun; kind; k-mem; faultM)
   open Rel {FS} U wordOf using (W; VW; SlotsAt; vone; vpair; vinl; vinr; vbase; vw-len)
-  open Agree {FS} U wordOf using (OpValN; arg; argD)
+  open Agree {FS} U wordOf using (OpValN; OpValM; arg; argD)
   open FlatMachine {FS} using (FlatState; mkFlat; module FlatState)
   open FlatState using (floc; falloc)
   open AbstractExec {FS} using (exec-abstract; tsize; ans-words; arg-words; sigop-store; sigop-store-at; sigop-gate; exec-sigop-halts; exec-sigop-output; sigop-events; sigop-answer)
@@ -365,3 +367,54 @@ module O {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → S
       A  = armed s ws m hm (proj₁ N) (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m+n (length ws) r) (proj₁ (proj₂ N))) vx
       bf′ : ∀ j′ → j′ < suc B → (j′ <ᵇ AllocState.frame-slots (falloc fs)) ≡ true
       bf′ j′ lt = subst (λ a → (j′ <ᵇ AllocState.frame-slots a) ≡ true) (sym (Armed.a-al A)) (gate-below F (proj₁ N) j′ lt)
+
+  ----------------------------------------------------------------------
+  -- ★ A COMPARISON (`cmpOf s = just o`): the compare block's sigop, its `Int` answer, then its truth
+  ----------------------------------------------------------------------
+
+  record CmpOut (s : Sig) (y : MV ⌜ scod s ⌝) (E : List SigOpEvent) (m : Mem) (q : List W × Mem) : Set where
+    field
+      c-k   : ℕ
+      c-wd  : proj₁ q ≡ SV-Lit fits-int c-k ∷ []
+      c-val : ∀ {rd} → VW rd y (sv-nz (SV-Lit {FS} fits-int c-k) ∷ [])
+      c-log : LocState.ev-log (Mem.loc (proj₂ q)) ≡ LocState.ev-log (Mem.loc m) ++ E
+      c-hlt : LocState.halted (Mem.loc (proj₂ q)) ≡ false
+      c-hp  : LocState.heapMem (Mem.loc (proj₂ q)) ≡ LocState.heapMem (Mem.loc m)
+      c-al  : Mem.alloc (proj₂ q) ≡ Mem.alloc m
+
+  cmp-run : ∀ (s : Sig) (o : CmpAt (Sig.sA s)) {x : MV ⌜ sdom s ⌝} {y : MV ⌜ scod s ⌝} {E} ws m
+          → LocState.halted (Mem.loc m) ≡ false
+          → needOp (opSig s (just o)) (length ws) 1 ≤ AllocState.frame-slots (Mem.alloc m)
+          → VW (LocState.heapMem (Mem.loc m)) x ws
+          → (∀ fs → LocState.ev-log (floc fs) ≡ LocState.ev-log (Mem.loc m) → OpValM s (just o) x y E fs)
+          → CmpOut s y E m (opRun (opSig s (just o)) ws 1 m)
+  cmp-run s@(sig (mk-info' nm c (ST.b-* ST.b-Int ST.b-Int) bB)) o@(int-c op) ws m hm nd vx C =
+    record
+      { c-k   = proj₁ (proj₂ (proj₂ R))
+      ; c-wd  = trans (cong proj₁ (Armed.a-run A 1)) (cong (_∷ []) (proj₁ (proj₂ (proj₂ (proj₂ R)))))
+      ; c-val = vw-flat (scod s) (proj₂ (proj₂ (proj₂ (proj₂ R))))
+      ; c-log = trans (cong (λ q → LocState.ev-log (Mem.loc (proj₂ q))) (Armed.a-run A 1)) (cong₂ _++_ (Armed.a-log A) (proj₁ (proj₂ R)))
+      ; c-hlt = trans (cong (λ q → LocState.halted (Mem.loc (proj₂ q))) (Armed.a-run A 1))
+                      (cong₂ (λ h g → h ∨ not (g ∧ true)) (proj₁ R) (Armed.a-range A))
+      ; c-hp  = trans (cong (λ q → LocState.heapMem (Mem.loc (proj₂ q))) (Armed.a-run A 1)) (Armed.a-hp A)
+      ; c-al  = trans (cong (λ q → Mem.alloc (proj₂ q)) (Armed.a-run A 1)) (Armed.a-al A) }
+    where
+      s′ = opSig s (just o)
+      N  = needs s′ (length ws) 1 (AllocState.frame-slots (Mem.alloc m)) nd
+      A  = armed s′ ws m hm (proj₁ N) (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m+n (length ws) 1) (proj₁ (proj₂ N))) vx
+      R  = C (fsOf (bufIn 0 ws m)) (Armed.a-log A) 0 ws (vw-flat (sdom s) vx) (Armed.a-slots A)
+  cmp-run s@(sig (mk-info' nm c (ST.b-* ST.b-Float ST.b-Float) bB)) o@(flt-c op) ws m hm nd vx C =
+    record
+      { c-k   = proj₁ (proj₂ (proj₂ R))
+      ; c-wd  = trans (cong proj₁ (Armed.a-run A 1)) (cong (_∷ []) (proj₁ (proj₂ (proj₂ (proj₂ R)))))
+      ; c-val = vw-flat (scod s) (proj₂ (proj₂ (proj₂ (proj₂ R))))
+      ; c-log = trans (cong (λ q → LocState.ev-log (Mem.loc (proj₂ q))) (Armed.a-run A 1)) (cong₂ _++_ (Armed.a-log A) (proj₁ (proj₂ R)))
+      ; c-hlt = trans (cong (λ q → LocState.halted (Mem.loc (proj₂ q))) (Armed.a-run A 1))
+                      (cong₂ (λ h g → h ∨ not (g ∧ true)) (proj₁ R) (Armed.a-range A))
+      ; c-hp  = trans (cong (λ q → LocState.heapMem (Mem.loc (proj₂ q))) (Armed.a-run A 1)) (Armed.a-hp A)
+      ; c-al  = trans (cong (λ q → Mem.alloc (proj₂ q)) (Armed.a-run A 1)) (Armed.a-al A) }
+    where
+      s′ = opSig s (just o)
+      N  = needs s′ (length ws) 1 (AllocState.frame-slots (Mem.alloc m)) nd
+      A  = armed s′ ws m hm (proj₁ N) (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m+n (length ws) 1) (proj₁ (proj₂ N))) vx
+      R  = C (fsOf (bufIn 0 ws m)) (Armed.a-log A) 0 ws (vw-flat (sdom s) vx) (Armed.a-slots A)
