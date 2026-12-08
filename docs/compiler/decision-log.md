@@ -29557,3 +29557,20 @@ own SigOps.**
   5. The start: the initial `Live`, and `FlatSteps image 1`.
   6. The emission's per-state residue (`HypR`) at reached states: vop's AnsEx/RegIn, a fused vld's FzEx, vcallc's code word and the thunk's `Callee`. This needs an invariant over reached VCode states; none exists yet.
   7. `stepSimR → emitSim → lowered-of`, then a VCode `ApexOf` (image shape facts, start equality, the cells/room-checks wrapper from `progC` to the file).
+
+**D744 (2026-12-08, unattended, for review): the emission's per-state residue comes from a TRACE over the VCode run's own steps, delivered by each landing (D743 item 6, route (a)).**
+- **The problem.** `EmitStepSim`'s `HypR` must hold at every reached VCode state, but VLowered relates states only at segment heads. As stated, `stepSimR`'s `ob` ranges over every `Reach`-able state. Covering those needs a progress theorem for the image, which a loop under fuel does not give.
+- **The fix.** `lowered-of` only matches at N from a run, so the composition takes that run's trace:
+  - `VRes σ`: by the code's head, the facts `HypR` needs: vop AnsEx/RegIn, `LoadOK` for a fused vld, `CallOK` for vcallc;
+  - `Tr N σ = ∀ j < N → running → VRes (stepsS j σ)`;
+  - every landing, `VStepSim.step`/`end-out` and `Land`, also returns `Tr` for its run.
+  - The emission side then converts locally, `VResR σ → HypR L`, with no `Reach`. This is a windowed `EmitStepG`/`LayerSimG`. A fused pair straddling a cut backs off one step.
+- **Rejected routes.**
+  - (b) A state invariant over `stepsS`: a second, stepwise copy of VRel, 4000–6000 lines.
+  - (c) Make VCode fault where the flat code would, so `HypR` follows from not faulting: opRun on an absent answer, callS/retS arity, vcallc through `addr-at`. It is cheaper per landing, but it changes VCode's semantics and the emission's RetOK, beyond D392/D562. That is the user's call. If (a)'s per-landing cost proves too high, (c) is the alternative to propose.
+- **Cost.** About 2200–2500 lines:
+  - 5 new modules, about 900 lines;
+  - about 38 landings and loops edited, mostly a `tr-straight` chain each.
+  - A probe of `tr-straight` checked in 10 s.
+- **Open.** Each trampoline kind's arity and `retF` at vcallc (if `retF` does not reduce, VCheck records each thunk's return count), and a decoding round-trip for `RegIn` at buffer vops.
+- **Also.** `EmitStepSim` was over the cap (130 s fresh; `qt`, a where-fact at the concrete state, took 73 s). It is lifted, and `Steps.ImageFacts` is split off into `EmitStepSimI`: now 44 s and 36 s.
