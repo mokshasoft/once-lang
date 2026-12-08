@@ -22,7 +22,7 @@ import Data.List
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.Maybe using (Maybe; just; nothing; maybe′)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 open import Relation.Nullary using (¬_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
@@ -30,7 +30,13 @@ open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Locations using (ValueLocation; AtStack; AtDynamic)
-open import Once.Memory.HeapAddress using (HeapLocation; heap-loc)
+open import Once.Memory.HeapAddress using (HeapLocation; module HeapLocation; heap-loc; _≟HL_)
+open import Once.CCC.Codegen.AllocExpandRen using (ref-of)
+import Relation.Nullary
+import Data.Empty
+import Data.List.Properties
+open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Unit using (tt)
 
 module Once.LinCore.VLoad
   (fmt : TargetNum) (ans : FFIAnswers)
@@ -38,9 +44,10 @@ module Once.LinCore.VLoad
   where
 
 open import Once.LinCore.Keys fmt bw using (Univ; cty)
+open import Once.LinCore.Values fmt bw using (serial)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
-open import Once.LinCore.VCode fmt using (VFun; VCode; VIns; vld; vtag; _⨾_; module Step; module Machine)
-open import Once.LinCore.VLower fmt bw using (ldN)
+open import Once.LinCore.VCode fmt using (VFun; VCode; VIns; vld; vst; vtag; _⨾_; module Step; module Machine)
+open import Once.LinCore.VLower fmt bw using (ldN; stN)
 import Once.LinCore.VNames
 import Once.LinCore.EmitStop
 
@@ -50,9 +57,9 @@ open import Once.LinCore.VLower fmt bw using (module Lowering)
 module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS)
          (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (P : List (VFun ℕ)) where
   open Rel {FS} U wordOf using (W; At; cellLoc; cellPtr)
-  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; Mem; mem; module Mem; run; withI; withO; named; set; sets; stepI; faultM)
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; Mem; mem; module Mem; run; withI; withO; named; set; sets; gets; stepI; faultM)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; stepsS)
-  open Once.LinCore.VNames.N fmt ans bw {FS} ldConst using (set-miss)
+  open Once.LinCore.VNames.N fmt ans bw {FS} ldConst using (set-miss; gets-∷; gets-len)
   open Once.LinCore.EmitStop fmt {FS} using (ns-heap; gate-ns; ld-res)
   open ExecFinal {FS} using (exec-load-at-resolved; exec-load-with-value)
   open MemOps {FS} using (writeHeapMem; writeLoc)
@@ -154,3 +161,87 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
                     (writeLoc-dyn s′ (cellLoc i (j + 0)) y)))
     where
       s′ = record s { regs = writeReg (writeReg (LocState.regs s) Input1 (cellPtr i)) Output y }
+
+  -- the heap written: the location written holds the word, every other its old one
+  wh-hit : ∀ (H : HeapLocation → Maybe W) hl y → writeHeapMem H hl y hl ≡ just y
+  wh-hit H hl y = hit (hl ≟HL hl)
+    where
+      hit : (d : Relation.Nullary.Dec (hl ≡ hl)) → MemOps.writeHeapMem-aux {FS} d (H hl) y ≡ just y
+      hit (Relation.Nullary.yes _) = refl
+      hit (Relation.Nullary.no ne) = Data.Empty.⊥-elim (ne refl)
+
+  wh-miss : ∀ (H : HeapLocation → Maybe W) hl y hl′ → ¬ hl ≡ hl′ → writeHeapMem H hl y hl′ ≡ H hl′
+  wh-miss H hl y hl′ ne = miss (hl ≟HL hl′)
+    where
+      miss : (d : Relation.Nullary.Dec (hl ≡ hl′)) → MemOps.writeHeapMem-aux {FS} d (H hl′) y ≡ H hl′
+      miss (Relation.Nullary.yes e) = Data.Empty.⊥-elim (ne e)
+      miss (Relation.Nullary.no _)  = refl
+
+  -- a live block takes a store at an offset below its size
+  ltb : ∀ m n → m Data.Nat.< n → (m Data.Nat.<ᵇ n) ≡ true
+  ltb zero    (suc n) _                   = refl
+  ltb (suc m) (suc n) (Data.Nat.s≤s le) = ltb m n le
+
+  inb : ∀ (al : AllocState {FS}) x o → AllocState.freed al (serial x) ≡ false → o Data.Nat.< AllocState.block-size al (serial x)
+      → ExecFinal.in-block? {FS} (ExecFinal.live-size {FS} al) (AtDynamic (cellLoc x o)) ≡ true
+  inb al x o fr lt =
+    trans (cong (λ b → o Data.Nat.<ᵇ (if b then 0 else AllocState.block-size al (serial x))) fr) (ltb o _ lt)
+
+  -- ★ one store step
+  st-step : ∀ frm bl c st p o s x (e : Env) m {y} → e p ≡ just (cellPtr x) → e s ≡ just y
+          → ExecFinal.in-block? {FS} (ExecFinal.live-size {FS} (Mem.alloc m)) (AtDynamic (cellLoc x o)) ≡ true
+          → LocState.halted (Mem.loc m) ≡ false
+          → stepS P (vstate frm bl (vst p o s ⨾ c) e m st) ≡ vstate frm bl c e (stM m (cellPtr x) y (cellLoc x o)) st
+  st-step frm bl c st p o s x e m {y} ep es ib h =
+    trans (step-run refl h)
+      (cong (λ r → vstate frm bl c (proj₁ r) (proj₂ r) st)
+        (trans (cong (maybe′ (λ x′ → maybe′ (λ y′ → e , run (store-at o) (withO y′ (withI x′ m))) (e , faultM m) (e s)) (e , faultM m)) ep)
+          (trans (cong (maybe′ (λ y′ → e , run (store-at o) (withO y′ (withI (cellPtr x) m))) (e , faultM m)) es)
+                 (cong (e ,_) (trans (vst-cell x o m y (subst (λ q → ExecFinal.in-block? {FS} (ExecFinal.live-size {FS} (Mem.alloc m)) (AtDynamic (cellLoc x q)) ≡ true)
+                                                              (sym (Data.Nat.Properties.+-identityʳ o)) ib))
+                                     (cong (λ q → stM m (cellPtr x) y (cellLoc x q)) (Data.Nat.Properties.+-identityʳ o)))))))
+
+  -- ★★ the names' words into a cell, from offset `o`: the cell reads them back, the rest of the heap as it was
+  stN-run : ∀ frm bl c st p x o ns ws (e : Env) m → e p ≡ just (cellPtr x) → gets e ns ≡ just ws
+          → AllocState.freed (Mem.alloc m) (serial x) ≡ false → o + length ns Data.Nat.≤ AllocState.block-size (Mem.alloc m) (serial x)
+          → LocState.halted (Mem.loc m) ≡ false
+          → Σ Mem λ m′ → stepsS P (length ns) (vstate frm bl (seqI (stN p o ns) c) e m st) ≡ vstate frm bl c e m′ st
+              × At (LocState.heapMem (Mem.loc m′)) x o ws
+              × (∀ hl → (¬ ref-of {FS} hl ≡ serial x ⊎ HeapLocation.heap-offset hl Data.Nat.< o) → LocState.heapMem (Mem.loc m′) hl ≡ LocState.heapMem (Mem.loc m) hl)
+              × LocState.halted (Mem.loc m′) ≡ false × Mem.alloc m′ ≡ Mem.alloc m × LocState.ev-log (Mem.loc m′) ≡ LocState.ev-log (Mem.loc m)
+  stN-run frm bl c st p x o []       []       e m ep g fr le h = m , refl , tt , (λ _ _ → refl) , h , refl , refl
+  stN-run frm bl c st p x o []       (w ∷ ws) e m ep () fr le h
+  stN-run frm bl c st p x o (n ∷ ns) []       e m ep g fr le h = Data.Empty.⊥-elim (len0 (gets-len e (n ∷ ns) g))
+    where
+      len0 : ∀ {k} → 0 ≡ suc k → Data.Empty.⊥
+      len0 ()
+  stN-run frm bl c st p x o (n ∷ ns) (w ∷ ws) e m ep g fr le h =
+    proj₁ R
+    , trans (cong (stepsS P (length ns)) S₁) (proj₁ (proj₂ R))
+    , (trans (Un (cellLoc x o) (inj₂ (Data.Nat.Properties.n<1+n o))) (wh-hit H (cellLoc x o) w) , proj₁ (proj₂ (proj₂ R)))
+    , (λ hl q → trans (Un hl (weak q)) (wh-miss H (cellLoc x o) w hl (ne hl q)))
+    , proj₂ (proj₂ (proj₂ (proj₂ R)))
+    where
+      G = gets-∷ e n ns g
+      wi : w ∷ ws ≡ proj₁ G ∷ proj₁ (proj₂ G)
+      wi = proj₁ (proj₂ (proj₂ G))
+      en : e n ≡ just w
+      en = trans (proj₁ (proj₂ (proj₂ (proj₂ G)))) (cong just (sym (Data.List.Properties.∷-injectiveˡ wi)))
+      gr : gets e ns ≡ just ws
+      gr = trans (proj₂ (proj₂ (proj₂ (proj₂ G)))) (cong just (sym (Data.List.Properties.∷-injectiveʳ wi)))
+      H = LocState.heapMem (Mem.loc m)
+      lt : o Data.Nat.< AllocState.block-size (Mem.alloc m) (serial x)
+      lt = Data.Nat.Properties.<-≤-trans (Data.Nat.Properties.m<m+n o (Data.Nat.s≤s Data.Nat.z≤n)) le
+      S₁ = st-step frm bl (seqI (stN p (suc o) ns) c) st p o n x e m ep en (inb (Mem.alloc m) x o fr lt) h
+      m₁ = stM m (cellPtr x) w (cellLoc x o)
+      le′ : suc o + length ns Data.Nat.≤ AllocState.block-size (Mem.alloc m) (serial x)
+      le′ = subst (Data.Nat._≤ AllocState.block-size (Mem.alloc m) (serial x)) (Data.Nat.Properties.+-suc o (length ns)) le
+      R = stN-run frm bl c st p x (suc o) ns ws e m₁ ep gr fr le′ h
+      Un = proj₁ (proj₂ (proj₂ (proj₂ R)))
+      weak : ∀ {hl} → (¬ ref-of {FS} hl ≡ serial x ⊎ HeapLocation.heap-offset hl Data.Nat.< o)
+           → (¬ ref-of {FS} hl ≡ serial x ⊎ HeapLocation.heap-offset hl Data.Nat.< suc o)
+      weak (inj₁ a) = inj₁ a
+      weak (inj₂ b) = inj₂ (Data.Nat.Properties.m<n⇒m<1+n b)
+      ne : ∀ hl → (¬ ref-of {FS} hl ≡ serial x ⊎ HeapLocation.heap-offset hl Data.Nat.< o) → ¬ cellLoc x o ≡ hl
+      ne .(cellLoc x o) (inj₁ a) refl = a refl
+      ne .(cellLoc x o) (inj₂ b) refl = Data.Nat.Properties.<-irrefl refl b
