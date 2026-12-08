@@ -99,11 +99,11 @@ module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                 {es : Slots (μt F₁ ∷ Es)} {os : Stk S} {i v n σ}
             → muLay F₁ ≡ lay-cell → see es ≡ mmu i v → (V : VRelated (eout ⨾ k) r (es ∥ os) n σ)
             → Σ ℕ λ N → Σ (VRelated k r (vw v es ∥ os) n (stepsS P N σ)) (λ W → VRelated.v-θ W ≡ VRelated.v-θ V)
-                × logOf (stepsS P N σ) ≡ logOf σ
+                × logOf (stepsS P N σ) ≡ logOf σ × FrameKeep σ (stepsS P N σ)
   step-eout {F₁} {Es} {es = es} {os} {i} {v} {n} {σ} lc eqs
     record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow ((nn ∷ nv) ∥ₙ no) (ei , ec) kk kg σL fi)
            ; v-here = (hc , hb , hf , (pe , po) , ((bn , bv) , bo)) ; v-kr = kr ; v-run = ru } =
-    length dn , (subst (λ τ → VRelated _ _ (vw v es ∥ os) n τ) (sym EQ) rel′ , θ-subst (sym EQ) rel′) , trans (cong logOf EQ′) (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ Rn)))))
+    length dn , (subst (λ τ → VRelated _ _ (vw v es ∥ os) n τ) (sym EQ) rel′ , θ-subst (sym EQ) rel′) , trans (cong logOf EQ′) (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ Rn))))) , keep-by {σ = σ} EQ (fk (cong AllocState.frame-slots AL) (cong AllocState.saved-frames AL) refl refl)
     where
       c   = St.fresh σL
       NW  = wsz (LF∙ F₁ (μt F₁))
@@ -126,7 +126,8 @@ module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       Rn  = ldN-run (VState.frame σ) (VState.blocks σ) (codeOf F (Next.L′ Nx)) (VState.stack σ) (hd nn) (place θ i) 0 dn wv e (VState.vmem σ)
                     (proj₁ on) nd (proj₂ (proj₂ (proj₂ mw))) len ru
       m′  = proj₁ Rn
-      hq  = cong₂ _,_ (proj₁ (proj₂ (proj₂ Rn))) (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ Rn)))))
+      AL  = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ Rn))))
+      hq  = cong₂ _,_ (proj₁ (proj₂ (proj₂ Rn))) AL
       e′  = sets e dn wv
       σ′  = vstate (VState.frame σ) (VState.blocks σ) (codeOf F (Next.L′ Nx)) e′ m′ (VState.stack σ)
       EQ′ : stepsS P (length dn) σ ≡ σ′
@@ -151,11 +152,11 @@ module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                 {es : Slots (μt F₁ ∷ Es)} {os : Stk S} {i v n σ}
             → muLay F₁ ≡ lay-cell → see es ≡ mmu i v → (V : VRelated (eoutq ⨾ k) r (es ∥ os) n σ)
             → Σ ℕ λ N → Σ (VRelated k r (vw v es ∥ os) n (stepsS P N σ)) (λ W → VRelated.v-θ W ≡ VRelated.v-θ V)
-                × logOf (stepsS P N σ) ≡ logOf σ
+                × logOf (stepsS P N σ) ≡ logOf σ × FrameKeep σ (stepsS P N σ)
   step-eoutq {F₁} {Es} {es = es} {os} {i} {v} {n} {σ} lc eqs
     record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow ((nn ∷ nv) ∥ₙ no) (ei , ec) kk kg σL fi)
            ; v-here = (hc , hb , hf , (pe , po) , ((bn , bv) , bo)) ; v-kr = kr ; v-run = ru } =
-    length dn , (subst (λ τ → VRelated _ _ (vw v es ∥ os) n τ) (sym EQ) rel′ , θ-subst (sym EQ) rel′) , trans (cong logOf EQ′) (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ Rn)))))
+    length dn , (subst (λ τ → VRelated _ _ (vw v es ∥ os) n τ) (sym EQ) rel′ , θ-subst (sym EQ) rel′) , trans (cong logOf EQ′) (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ Rn))))) , keep-by {σ = σ} EQ (fk (cong AllocState.frame-slots AL) (cong AllocState.saved-frames AL) refl refl)
     where
       c   = St.fresh σL
       NW  = wsz (LF∙ F₁ (μt F₁))
@@ -178,7 +179,8 @@ module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       Rn  = ldN-run (VState.frame σ) (VState.blocks σ) (codeOf F (Next.L′ Nx)) (VState.stack σ) (hd nn) (place θ i) 0 dn wv e (VState.vmem σ)
                     (proj₁ on) nd (proj₂ (proj₂ (proj₂ mw))) len ru
       m′  = proj₁ Rn
-      hq  = cong₂ _,_ (proj₁ (proj₂ (proj₂ Rn))) (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ Rn)))))
+      AL  = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ Rn))))
+      hq  = cong₂ _,_ (proj₁ (proj₂ (proj₂ Rn))) AL
       e′  = sets e dn wv
       σ′  = vstate (VState.frame σ) (VState.blocks σ) (codeOf F (Next.L′ Nx)) e′ m′ (VState.stack σ)
       EQ′ : stepsS P (length dn) σ ≡ σ′

@@ -236,7 +236,7 @@ module SL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                 {r : Ret U′ T₀} {m n σ}
             → (V : VRelated (loop {cnt = cnt} b ⨾ k′) r m n σ)
             → Σ (VRelated b (case k′ (loop {cnt = cnt} b ⨾ k′) ∷ⁱ r) m n (stepsS P 1 σ)) λ W′
-                → VRelated.v-θ W′ ≡ VRelated.v-θ V × logOf (stepsS P 1 σ) ≡ logOf σ × vctrl {FS} ldConst fr σ ≡ 1
+                → VRelated.v-θ W′ ≡ VRelated.v-θ V × logOf (stepsS P 1 σ) ≡ logOf σ × vctrl {FS} ldConst fr σ ≡ 1 × FrameKeep σ (stepsS P 1 σ)
   step-loop {b = b} {k′} {r} {m = m} {n} {σ}
     record { v-θ = θ ; v-pt = vp-low {F} ρ (vlow nm ev k kg σL fi) ; v-here = (hc , hb , hf , hn , hbl) ; v-kr = kr ; v-run = ru } =
     let L = vlow nm ev k kg σL fi
@@ -250,7 +250,7 @@ module SL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         V′ = record { v-θ = θ ; v-pt = vp-low ρ (LoopAt.Lb La)
                     ; v-here = refl , hb , hf , cfg-fresh nm nm s₂ m (cfgN-sized nm m hn) hn , freshS-below nm s₂
                     ; v-kr = kr-loop ρ L (cfgN-sized nm m hn) kr ; v-run = ru }
-    in subst (VRelated b _ m n) (sym Eq) V′ , θ-subst (sym Eq) V′ , cong logOf Eq , vctrl-jmp σ hj ru
+    in subst (VRelated b _ m n) (sym Eq) V′ , θ-subst (sym Eq) V′ , cong logOf Eq , vctrl-jmp σ hj ru , keep-by {σ = σ} Eq (fk refl refl refl refl)
 
   ----------------------------------------------------------------------
   -- 4. ★ step₀'s case: the loop's entry
@@ -265,13 +265,13 @@ module SL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                 {k : Codeᴵ (E ∷ Es ∣ B ∷ S) U′} {r : Ret U′ T₀} {m n σ h k₀}
             → InvI m r n h → BaseR (loop {cnt = cnt} body ⨾ k) r m n σ k₀
             → Land (StepI.i-loop {cnt = cnt} {body = body} {k = k} {r = r} {m = m} {n = n}) σ k₀
-  land-loop {cnt = cnt} {body} {k} {r} {m} {n} {k₀ = k₀} inv (base V (hfb , hfk) inj hfr) =
+  land-loop {cnt = cnt} {body} {k} {r} {m} {n} {k₀ = k₀} inv (base V (hfb , hfk) inj hfr fok) =
     case step-loop V of λ where
-      (W , θW , LOG , VC) →
+      (W , θW , LOG , VC , K) →
         land 1 k₀ done refl
              (base W hfb (λ {h′} inv′ → subst (λ θ → Inj θ h′) (sym θW)
                 (inj-keep (StepI.i-loop {cnt = cnt} {body = body} {k = k} {r = r} {m = m} {n = n})
-                          (InvI.i-h inv) [] (inj (InvI.i-h inv)) inv′)) ((hfk , (hfb , hfk)) , hfr))
+                          (InvI.i-h inv) [] (inj (InvI.i-h inv)) inv′)) ((hfk , (hfb , hfk)) , hfr) (frame-keep K fok))
              refl (trans LOG (sym (++-identityʳ _)))
              (subst (λ z → (if cnt then 1 else 0) + k₀ ≤ (z + 0) + k₀) (sym VC) (cnt-le cnt k₀))
 
@@ -286,12 +286,12 @@ module SL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             → Land (StepI.i-reti {k = k} {r = r} {m = m} {n = n}) σ k₀
   land-reti {k = k} {r} {m} {n} inv
     (base record { v-θ = θ ; v-pt = vp-low ρ₁ (vlow nm ev k₁ kg σL fi) ; v-here = (hc , hb , hf , hn , _)
-                 ; v-kr = kr-loop ρ L sz kr ; v-run = ru } _ inj (hfk , hfr)) =
+                 ; v-kr = kr-loop ρ L sz kr ; v-run = ru } _ inj (hfk , hfr) fok) =
     stayL (StepI.i-reti {k = k} {r = r} {m = m} {n = n})
           (base record { v-θ = θ ; v-pt = vp-disp ρ L nm ; v-here = hc , hb , hf , hn , sz ; v-kr = kr ; v-run = ru }
                 hfk
                 (λ inv′ → inj-keep (StepI.i-reti {k = k} {r = r} {m = m} {n = n}) (InvI.i-h inv) [] (inj (InvI.i-h inv)) inv′)
-                hfr)
+                hfr fok)
           refl refl
 
   ----------------------------------------------------------------------
@@ -313,10 +313,10 @@ module SL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
              → InvI (es ∥ minr {A = A} b′ ∷ˢ os) r n h → (bb : BaseR (case c₁ c₂) r (es ∥ minr {A = A} b′ ∷ˢ os) n σ k₀)
              → (LowPt (VRelated.v-pt (BaseR.rel bb)) → ⊥)
              → Land (StepI.i-case₂ {c₁ = c₁} {c₂ = c₂} {r = r} {es = es} {b = b′} {os = os} {n = n}) σ k₀
-  land-disp₂ inv (base record { v-pt = vp-low ρ L } _ _ _) d = ⊥-elim (d low)
+  land-disp₂ inv (base record { v-pt = vp-low ρ L } _ _ _ _) d = ⊥-elim (d low)
   land-disp₂ {A = A} {B} {c₁ = k′} {c₂} {r} {es} {b′} {os} {n} {σ} {k₀ = k₀} inv
     (base record { v-θ = θ ; v-pt = vp-disp {F} {cnt = cnt} {b = body} ρ L@(vlow nm ev k kg σL fi) (v ∥ₙ (ab ∷ o))
-                 ; v-here = (hc , hb , hf , (pe , (_ , gab , vinr vb _) , po) , sz) ; v-kr = kr ; v-run = ru } hfc@(_ , (hfb , _)) inj hfr) d =
+                 ; v-here = (hc , hb , hf , (pe , (_ , gab , vinr vb _) , po) , sz) ; v-kr = kr ; v-run = ru } hfc@(_ , (hfb , _)) inj hfr fok) d =
     let La = loopAt F L
         s₂ = proj₂ (reserve (proj₂ (reserve σL)))
         tg = tag-of (VState.env σ) ab gab
@@ -337,6 +337,6 @@ module SL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             (base (subst (VRelated body (case k′ (loop {cnt = cnt} body ⨾ k′) ∷ⁱ r) (es ∥ b′ ∷ˢ os) n) (sym Eq) W) hfb
                   (λ {h′} inv′ → subst (λ θ′ → Inj θ′ h′) (sym (θ-subst (sym Eq) W))
                      (inj-keep st₂ (proj₂ mid) [] inj₁ inv′))
-                  (hfc , hfr))
+                  (hfc , hfr) (frame-keep (keep-by {σ = σ} Eq (fk refl refl refl refl)) fok))
             refl (trans (cong logOf Eq) (sym (++-identityʳ _)))
             (subst (λ z → 0 + (((if cnt then 1 else 0) + 0) + k₀) ≤ (z + 0) + k₀) (sym VC) (cnt-le₂ cnt k₀))

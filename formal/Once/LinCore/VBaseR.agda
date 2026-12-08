@@ -161,7 +161,7 @@ inj-keep {t = t} {h = h} st inv na inj {h′} inv′ =
 module BR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) where
-  open Once.LinCore.VRel.R fmt ans bw {FS} ds f ldConst fr wordOf using (VRelated; module VRelated; T₀)
+  open Once.LinCore.VRel.R fmt ans bw {FS} ds f ldConst fr wordOf using (VRelated; module VRelated; T₀; FrameOK)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState)
 
   record BaseR {sh U′} (c : Codeᴵ sh U′) (r : Ret U′ T₀) (m : Cfg sh) (n : ℕ) (σ : VState) (k : ℕ) : Set where
@@ -171,6 +171,8 @@ module BR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       hf  : HFree c
       inj : ∀ {h} → InvH m r n h → Inj (VRelated.v-θ rel) h
       hfr : HFreeR r
+      -- (D722) the frames in force
+      fok : FrameOK σ
 
   -- no base point is halted
   no-halted₀ : ∀ {sh U′} {r : Ret U′ T₀} {m n σ k} → BaseR (halted {sh} {U′}) r m n σ k → ⊥

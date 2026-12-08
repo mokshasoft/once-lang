@@ -93,10 +93,10 @@ module SD {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
              → InvI (es ∥ minl {B = B} a ∷ˢ os) r n h → (bb : BaseR (case c₁ c₂) r (es ∥ minl {B = B} a ∷ˢ os) n σ k₀)
              → (LowPt (VRelated.v-pt (BaseR.rel bb)) → ⊥)
              → Land (StepI.i-case₁ {c₁ = c₁} {c₂ = c₂} {r = r} {es = es} {a = a} {os = os} {n = n}) σ k₀
-  land-disp₁ inv (base record { v-pt = vp-low ρ L } _ _ _) d = ⊥-elim (d low)
+  land-disp₁ inv (base record { v-pt = vp-low ρ L } _ _ _ _) d = ⊥-elim (d low)
   land-disp₁ {A = A} {B} {c₁ = c₁} {c₂} {r} {es} {a} {os} {n} {σ} {k₀ = k₀} inv
     (base record { v-θ = θ ; v-pt = vp-disp {F} ρ L@(vlow nm ev k kg σL fi) (v ∥ₙ (ab ∷ o))
-                 ; v-here = (hc , hb , hf , (pe , (_ , gab , vinl va _) , po) , sz) ; v-kr = kr ; v-run = ru } (hf₁ , _) inj hfr) d =
+                 ; v-here = (hc , hb , hf , (pe , (_ , gab , vinl va _) , po) , sz) ; v-kr = kr ; v-run = ru } (hf₁ , _) inj hfr fok) d =
     let La = loopAt F L
         hh = length (St.blks σL)
         s₂ = proj₂ (reserve (proj₂ (reserve σL)))
@@ -119,6 +119,6 @@ module SD {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             (base (subst (VRelated c₁ r (es ∥ a ∷ˢ os) n) (sym Eq) W) hf₁
                   (λ {h′} inv′ → subst (λ θ′ → Inj θ′ h′) (sym (θ-subst (sym Eq) W))
                      (inj-keep st₁ (InvI.i-h inv) [] (inj (InvI.i-h inv)) inv′))
-                  hfr)
+                  hfr (frame-keep (keep-by {σ = σ} Eq (fk refl refl refl refl)) fok))
             refl (trans (cong logOf Eq) (sym (++-identityʳ _)))
             (subst (λ z → 0 + k₀ ≤ (z + 0) + k₀) (sym VC) (n≤1+n k₀))

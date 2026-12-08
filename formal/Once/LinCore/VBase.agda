@@ -107,7 +107,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                 ≡ just (Lowering.sumFoldFun (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (idx p) (wsz E)
                           (cellW (muLay F) (wsz (LF∙ F (μt F)))) r)) where
   open In (Program.U ds f) using (CIn)
-  open Once.LinCore.VRel.R fmt ans bw {FS} ds f ldConst fr wordOf using (VRelated; module VRelated; T₀)
+  open Once.LinCore.VRel.R fmt ans bw {FS} ds f ldConst fr wordOf using (VRelated; module VRelated; T₀; FrameOK)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; stepsS)
   open Once.LinCore.VBaseE.EB fmt ans bw {FS} ds f ldConst fr wordOf Pv using (end-out; vstart; start-base)
 
@@ -176,6 +176,8 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     field
       arch : SumArch
       o-run₀      : LocState.halted (lo v₀) ≡ false
+      -- (D722) the start's reservation is main's frame
+      o-fs₀       : FrameOK v₀
       o-start-log : LocState.ev-log (lo v₀) ≡ []
       -- a layer-out of a null-laid μ (a join: item iv)
       o-eout-null  : ∀ {F₁ Es S U} {k : Codeᴵ (LF∙ F₁ (μt F₁) ∷ μt F₁ ∷ Es ∣ S) U} {r : Ret U T₀}
@@ -293,7 +295,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     -- ★★ the base simulation
     baseSim : BaseSim
     baseSim = record
-      { start₀     = start-base m₀ o-run₀
+      { start₀     = start-base m₀ o-run₀ o-fs₀
       ; start-log₀ = o-start-log
       ; step₀      = λ st inv kin b ag → step-elim cases st inv kin b ag
       ; end-out₀   = end-out

@@ -163,10 +163,10 @@ module SB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   base-shuffle : ∀ {sh sh′ U′} {i : Insᴵ sh sh′} {k : Codeᴵ sh′ U′} {r : Ret U′ T₀} {m m′ n t σ h k₀}
                → (s : Shuffle i m m′ t) → Plumb i → InvH m r n h
                → BaseR (i ⨾ k) r m n σ k₀ → BaseR k r m′ n σ k₀
-  base-shuffle {k = k} {r = r} {n = n} s pl inv (base V (_ , hfk) inj hfr) =
+  base-shuffle {k = k} {r = r} {n = n} s pl inv (base V (_ , hfk) inj hfr fok) =
     base (step-shuffle s pl V) hfk
          (λ {h′} inv′ → subst (λ θ → Inj θ h′) (sym (shuffle-θ s pl V))
-                          (inj-keep (StepI.i-shuffle {k = k} {r = r} {n = n} s) inv (ShFacts.na (sh-facts s)) (inj inv) inv′)) hfr
+                          (inj-keep (StepI.i-shuffle {k = k} {r = r} {n = n} s) inv (ShFacts.na (sh-facts s)) (inj inv) inv′)) hfr fok
 
   -- ★ step₀'s case at a plumbing shuffle: the machine stays
   module LS (Pv : List (VFun ℕ)) where

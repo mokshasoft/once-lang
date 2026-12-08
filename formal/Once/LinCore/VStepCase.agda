@@ -157,7 +157,7 @@ module SC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   step-case₁ : ∀ {Es A B S U′} {c₁ : Codeᴵ (Es ∣ A ∷ S) U′} {c₂ : Codeᴵ (Es ∣ B ∷ S) U′} {r : Ret U′ T₀}
                  {es : Slots Es} {a : MV A} {os : Stk S} {n σ}
              → (V : VRelated (case c₁ c₂) r (es ∥ minl a ∷ˢ os) n σ) → LowPt (VRelated.v-pt V)
-             → Σ (VRelated c₁ r (es ∥ a ∷ˢ os) n (stepsS P 1 σ)) λ W′ → VRelated.v-θ W′ ≡ VRelated.v-θ V × logOf (stepsS P 1 σ) ≡ logOf σ
+             → Σ (VRelated c₁ r (es ∥ a ∷ˢ os) n (stepsS P 1 σ)) λ W′ → VRelated.v-θ W′ ≡ VRelated.v-θ V × logOf (stepsS P 1 σ) ≡ logOf σ × FrameKeep σ (stepsS P 1 σ)
   step-case₁ {A = A} {σ = σ}
     record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (v ∥ₙ (ab ∷ o)) (e₁ , e₂) k kg σL fi)
            ; v-here = (hc , hb , hf , (pe , (_ , gab , vinl va _) , po) , (bv , (bab , bo))) ; v-kr = kr ; v-run = ru } low =
@@ -166,13 +166,13 @@ module SC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         eb = trans (cong (λ bs → blockAt bs (CaseAt.l₁ C)) hb) (trans (sym (bAt-blockAt (St.blks F) (CaseAt.l₁ C))) (CaseAt.blk₁ C))
         E = trans (brt-at σ (trans hc (CaseAt.at C)) (proj₁ tg) refl ru) (jump0 σ (CaseAt.l₁ C) eb)
         W′ = arm ρ (CaseAt.L₁ C) σ θ hb hf (pe , payload-of ab (proj₂ tg) va , po) (bv , (below-payload A ab bab , bo)) kr ru
-    in subst (VRelated _ _ _ _) (sym E) W′ , θ-subst (sym E) W′ , cong logOf E
+    in subst (VRelated _ _ _ _) (sym E) W′ , θ-subst (sym E) W′ , cong logOf E , keep-by {σ = σ} E (fk refl refl refl refl)
 
   -- ★ an `inr`: the second arm
   step-case₂ : ∀ {Es A B S U′} {c₁ : Codeᴵ (Es ∣ A ∷ S) U′} {c₂ : Codeᴵ (Es ∣ B ∷ S) U′} {r : Ret U′ T₀}
                  {es : Slots Es} {b : MV B} {os : Stk S} {n σ}
              → (V : VRelated (case c₁ c₂) r (es ∥ minr b ∷ˢ os) n σ) → LowPt (VRelated.v-pt V)
-             → Σ (VRelated c₂ r (es ∥ b ∷ˢ os) n (stepsS P 1 σ)) λ W′ → VRelated.v-θ W′ ≡ VRelated.v-θ V × logOf (stepsS P 1 σ) ≡ logOf σ
+             → Σ (VRelated c₂ r (es ∥ b ∷ˢ os) n (stepsS P 1 σ)) λ W′ → VRelated.v-θ W′ ≡ VRelated.v-θ V × logOf (stepsS P 1 σ) ≡ logOf σ × FrameKeep σ (stepsS P 1 σ)
   step-case₂ {B = B} {σ = σ}
     record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (v ∥ₙ (ab ∷ o)) (e₁ , e₂) k kg σL fi)
            ; v-here = (hc , hb , hf , (pe , (_ , gab , vinr vb _) , po) , (bv , (bab , bo))) ; v-kr = kr ; v-run = ru } low =
@@ -183,7 +183,7 @@ module SC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         up = CaseAt.fr₂ C
         W′ = arm ρ (CaseAt.L₂ C) σ θ hb hf (pe , payload-of ab (proj₂ tg) vb , po)
                  (belowA-up v bv up , (below-up (payload B ab) (below-payload B ab bab) up , belowA-up o bo up)) kr ru
-    in subst (VRelated _ _ _ _) (sym E) W′ , θ-subst (sym E) W′ , cong logOf E
+    in subst (VRelated _ _ _ _) (sym E) W′ , θ-subst (sym E) W′ , cong logOf E , keep-by {σ = σ} E (fk refl refl refl refl)
 
   -- the point at a case: lowered, or a loop's dispatch
   low? : ∀ {sh U′} {c : Codeᴵ sh U′} (p : VPnt c) → LowPt p ⊎ (LowPt p → ⊥)
@@ -199,7 +199,7 @@ module SC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   step-ecase₁ : ∀ {E₁ E₂ Es S U′} {c₁ : Codeᴵ (E₁ ∷ (E₁ ⊕t E₂) ∷ Es ∣ S) U′} {c₂ : Codeᴵ (E₂ ∷ (E₁ ⊕t E₂) ∷ Es ∣ S) U′}
                   {r : Ret U′ T₀} {e es} {os : Stk S} {n σ}
               → see es ≡ minl e → (V : VRelated (ecase c₁ c₂) r (es ∥ os) n σ)
-              → Σ (VRelated c₁ r (vw e es ∥ os) n (stepsS P 1 σ)) λ W′ → VRelated.v-θ W′ ≡ VRelated.v-θ V × logOf (stepsS P 1 σ) ≡ logOf σ
+              → Σ (VRelated c₁ r (vw e es ∥ os) n (stepsS P 1 σ)) λ W′ → VRelated.v-θ W′ ≡ VRelated.v-θ V × logOf (stepsS P 1 σ) ≡ logOf σ × FrameKeep σ (stepsS P 1 σ)
   step-ecase₁ {E₁ = E₁} {es = vw _ _} {σ = σ} refl
     record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow ((t ∷ en) ∥ₙ on) (e₁ , e₂) k kg σL fi)
            ; v-here = (hc , hb , hf , ((pt@(_ , gt , vinl ve _) , pen) , po) , ((bt , ben) , bo)) ; v-kr = kr ; v-run = ru } =
@@ -209,12 +209,12 @@ module SC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         E = trans (brt-at σ (trans hc (ECaseAt.at C)) (proj₁ tg) refl ru) (jump0 σ (ECaseAt.l₁ C) eb)
         W′ = arm ρ (ECaseAt.L₁ C) σ θ hb hf ((payload-of t (proj₂ tg) ve , (pt , pen)) , po)
                  ((below-payload E₁ t bt , (bt , ben)) , bo) kr ru
-    in subst (VRelated _ _ _ _) (sym E) W′ , θ-subst (sym E) W′ , cong logOf E
+    in subst (VRelated _ _ _ _) (sym E) W′ , θ-subst (sym E) W′ , cong logOf E , keep-by {σ = σ} E (fk refl refl refl refl)
 
   step-ecase₂ : ∀ {E₁ E₂ Es S U′} {c₁ : Codeᴵ (E₁ ∷ (E₁ ⊕t E₂) ∷ Es ∣ S) U′} {c₂ : Codeᴵ (E₂ ∷ (E₁ ⊕t E₂) ∷ Es ∣ S) U′}
                   {r : Ret U′ T₀} {e es} {os : Stk S} {n σ}
               → see es ≡ minr e → (V : VRelated (ecase c₁ c₂) r (es ∥ os) n σ)
-              → Σ (VRelated c₂ r (vw e es ∥ os) n (stepsS P 1 σ)) λ W′ → VRelated.v-θ W′ ≡ VRelated.v-θ V × logOf (stepsS P 1 σ) ≡ logOf σ
+              → Σ (VRelated c₂ r (vw e es ∥ os) n (stepsS P 1 σ)) λ W′ → VRelated.v-θ W′ ≡ VRelated.v-θ V × logOf (stepsS P 1 σ) ≡ logOf σ × FrameKeep σ (stepsS P 1 σ)
   step-ecase₂ {E₂ = E₂} {es = vw _ _} {σ = σ} refl
     record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow ((t ∷ en) ∥ₙ on) (e₁ , e₂) k kg σL fi)
            ; v-here = (hc , hb , hf , ((pt@(_ , gt , vinr ve _) , pen) , po) , ((bt , ben) , bo)) ; v-kr = kr ; v-run = ru } =
@@ -225,4 +225,4 @@ module SC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         up = ECaseAt.fr₂ C
         W′ = arm ρ (ECaseAt.L₂ C) σ θ hb hf ((payload-of t (proj₂ tg) ve , (pt , pen)) , po)
                  ((below-up (payload E₂ t) (below-payload E₂ t bt) up , (below-up t bt up , belowA-up en ben up)) , belowA-up on bo up) kr ru
-    in subst (VRelated _ _ _ _) (sym E) W′ , θ-subst (sym E) W′ , cong logOf E
+    in subst (VRelated _ _ _ _) (sym E) W′ , θ-subst (sym E) W′ , cong logOf E , keep-by {σ = σ} E (fk refl refl refl refl)

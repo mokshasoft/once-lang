@@ -56,7 +56,7 @@ module EB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (Pv : List (VFun ℕ)) where
   open ProgramW ds f (univ ds f) refl using (U; ncty)
-  open Once.LinCore.VRel.R fmt ans bw {FS} ds f ldConst fr wordOf using (VRelated; T₀; vp-low; kr-main; r-main; mainL)
+  open Once.LinCore.VRel.R fmt ans bw {FS} ds f ldConst fr wordOf using (VRelated; T₀; vp-low; kr-main; r-main; mainL; FrameOK)
   open ProgramV ds f (univ ds f) refl using (mainV)
   open Once.LinCore.VWords.VRelW fmt ans bw {FS} U wordOf using (vone)
   open At U ncty using (vlow)
@@ -81,7 +81,7 @@ module EB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
               × ending (lo (stepsS Pv N σ)) ≡ (true , LocState.faulted (lo σ))
               × LocState.ev-log (lo (stepsS Pv N σ)) ≡ LocState.ev-log (lo σ)
               × LocState.halted (lo σ) ≡ false
-  end-out {σ = σ} (base record { v-pt = vp-low ρ (vlow nm ev k kg σL fi) ; v-here = (hc , _) ; v-kr = kr-main ; v-run = ru } _ _ _) =
+  end-out {σ = σ} (base record { v-pt = vp-low ρ (vlow nm ev k kg σL fi) ; v-here = (hc , _) ; v-kr = kr-main ; v-run = ru } _ _ _ _) =
     let E = leave-step σ hc ru
     in 1 , cong (λ τ → LocState.halted (lo τ)) E , cong (λ τ → ending (lo τ)) E , cong (λ τ → LocState.ev-log (lo τ)) E , ru
 
@@ -93,11 +93,12 @@ module EB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     no-le : 1 ≤ 0 → ⊥
     no-le ()
 
-  start-base : ∀ (m₀ : Mem) → LocState.halted (Mem.loc m₀) ≡ false → BaseR (mainᴵ ds f) []ʳ start 1 (vstart m₀) 0
-  start-base m₀ h =
+  start-base : ∀ (m₀ : Mem) → LocState.halted (Mem.loc m₀) ≡ false
+             → FrameOK (vstart m₀) → BaseR (mainᴵ ds f) []ʳ start 1 (vstart m₀) 0
+  start-base m₀ h fs₀ =
     base record { v-θ = λ _ → 0 ; v-pt = vp-low r-main mainL
                 ; v-here = refl , refl , refl , ((([] , refl , vone) , tt) , (([] , refl , vone) , tt)) , (([] , tt) , ([] , tt))
                 ; v-kr = kr-main ; v-run = h }
          (hf-main ds f)
          (λ inv i j hi hj _ → ⊥-elim (no-le (subst (1 ≤_) (InvH.i-exact inv i) hi)))
-         tt
+         tt fs₀

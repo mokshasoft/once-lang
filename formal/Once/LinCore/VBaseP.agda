@@ -130,11 +130,11 @@ module PB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                 → (b : BaseR (prim ds′ g ⨾ k) r (es ∥ v ∷ˢ os) n σ k₀)
                 → ptRen (VRelated.v-pt (BaseR.rel b)) ≡ ren rn
                 → BaseR k r (es ∥ w ∷ˢ os) n′ σ k₀
-  base-prim-ren {k = k} {r = r} {es = es} {os = os} R inv (base V (_ , hfk) inj hfr) q =
+  base-prim-ren {k = k} {r = r} {es = es} {os = os} R inv (base V (_ , hfk) inj hfr fok) q =
     base (step-prim-ren R V q) hfk
          (λ {h′} inv′ → subst (λ θ → Inj θ h′) (sym (prim-θ R V q))
                           (inj-keep (StepI.i-prim {k = k} {r = r} {es = es} {os = os} R) inv
-                                    (mute-na (ren-na (proj₂ (ren-of V q)) R)) (inj inv) inv′)) hfr
+                                    (mute-na (ren-na (proj₂ (ren-of V q)) R)) (inj inv) inv′)) hfr fok
 
   -- a prim the related point lowers to code (its case is the lowering's code, owed)
   PrimCode : ∀ {Δ} {ds′ : Defs Δ} {Es A B S U′} {g : LTm Δ A B} {k : Codeᴵ (Es ∣ B ∷ S) U′} {r : Ret U′ T₀}

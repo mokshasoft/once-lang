@@ -128,7 +128,7 @@ module ST {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                           (cellW (muLay F) (wsz (LF∙ F (μt F)))) r)) where
   open ProgramW ds f (univ ds f) refl using (U)
   open In U using (CIn)
-  open Once.LinCore.VRel.R fmt ans bw {FS} ds f ldConst fr wordOf using (VRelated; module VRelated; T₀)
+  open Once.LinCore.VRel.R fmt ans bw {FS} ds f ldConst fr wordOf using (VRelated; module VRelated; T₀; FrameKeep; keep-by)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; module VState; stepsS)
   open Once.LinCore.VStepSum.SS fmt ans bw {FS} ds f ldConst fr wordOf Pv fP using (SumArch; sum-call)
@@ -149,6 +149,8 @@ module ST {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       log  : LocState.ev-log (Mem.loc (VState.vmem (stepsS Pv N σ))) ≡ LocState.ev-log (Mem.loc (VState.vmem σ))
       -- (D705) the ids' places stay one-to-one on what the end holds
       inj′ : ∀ {h″} → InvH (es ∥ (mbase {b = int} x ∷ˢ os)) r n″ h″ → Inj (VRelated.v-θ base) h″
+      -- (D722) a call in and out: the frames in force as they were
+      keep : FrameKeep σ (stepsS Pv N σ)
 
   -- a relation's places, its state rewritten
   θ-subst : ∀ {sh U′} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m : Cfg sh} {n} {σ₁ σ₂ : VState} (e : σ₁ ≡ σ₂) (W : VRelated c r m n σ₁)
@@ -186,12 +188,13 @@ module ST {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
               case ahead-step U C st₀ rest nio nh st of λ where
                 (rest′ , el , e₂ , et) →
                   case sum-call A V inv inj sf (SumAlg.addS sa) fR n″ of λ where
-                    (N , σ′ , STEPS , (REL , TH) , LOG) → record
+                    (N , σ′ , STEPS , (REL , TH) , LOG , KP) → record
                       { N = N ; x = er w ; n″ = n″
                       ; rest = subst (λ z → StepsI c′ r′ m′ n′ _ k r z n″) (cong (λ z → es ∥ z ∷ˢ os) (eta-int w)) rest′
                       ; nio = e₂ ; iot = et
                       ; zl = trans (loops-tr (cong (λ z → es ∥ z ∷ˢ os) (eta-int w)) rest′) (trans el (trans (sym lps) lz))
                       ; base = subst (VRelated k r (es ∥ mbase (er w) ∷ˢ os) n″) (sym STEPS) REL
+                      ; keep = keep-by {σ = σ} STEPS KP
                       ; log = subst (λ σ₁ → LocState.ev-log (Mem.loc (VState.vmem σ₁)) ≡ LocState.ev-log (Mem.loc (VState.vmem σ))) (sym STEPS) LOG
                       ; inj′ = λ {h″} inv″ → subst (λ θ → Inj θ h″) (sym (trans (θ-subst (sym STEPS) REL) TH))
                                                (inj-less inj (held-drop es v (er w) os r inv inv″)) }

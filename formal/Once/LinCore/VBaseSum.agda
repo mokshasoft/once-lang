@@ -70,7 +70,7 @@ module SM {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                           (cellW (muLay F) (wsz (LF∙ F (μt F)))) r)) where
   open ProgramW ds f (univ ds f) refl using (U)
   open In U using (CIn)
-  open Once.LinCore.VRel.R fmt ans bw {FS} ds f ldConst fr wordOf using (T₀)
+  open Once.LinCore.VRel.R fmt ans bw {FS} ds f ldConst fr wordOf using (T₀; frame-keep)
   open Once.LinCore.VBaseR.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module L)
   open L Pv using (Land; land)
   open Once.LinCore.VStepSum.SS fmt ans bw {FS} ds f ldConst fr wordOf Pv fP using (SumArch)
@@ -86,10 +86,10 @@ module SM {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
              → InvI (es ∥ v ∷ˢ os) r n h → CIn (call (kfold ds′ LIST alg) ⨾ k)
              → BaseR (call (kfold ds′ LIST alg) ⨾ k) r (es ∥ v ∷ˢ os) n σ k₀
              → Land st σ k₀
-    land-sum {σ = σ} {k₀ = k₀} {t = t} sf st inv C (base V (_ , hfk) inj hfr) =
+    land-sum {σ = σ} {k₀ = k₀} {t = t} sf st inv C (base V (_ , hfk) inj hfr fok) =
       case sum-step A V (InvI.i-h inv) (inj (InvI.i-h inv)) sf C (hf-nh hfk) st of λ where
         S → land (SumStep.N S) (loops (SumStep.rest S) + 0) (SumStep.rest S) (SumStep.nio S)
-                 (base (SumStep.base S) hfk (SumStep.inj′ S) hfr) refl
+                 (base (SumStep.base S) hfk (SumStep.inj′ S) hfr (frame-keep {σ = σ} {τ = Machine.stepsS {FS} {ℕ} Data.Nat._≟_ ldConst fr Pv (SumStep.N S) σ} (SumStep.keep S) fok)) refl
                  (trans (SumStep.log S) (sym (trans (cong (λ z → LocState.ev-log (locOf {FS} ldConst fr σ) ++ map ioEvent z) (SumStep.iot S)) (++-identityʳ _))))
                  (subst (λ z → z + 0 ≤ _) (sym (SumStep.zl S)) z≤n)
 

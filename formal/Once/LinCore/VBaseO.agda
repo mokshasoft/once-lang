@@ -52,7 +52,7 @@ import Once.LinCore.VStepOut
 module OB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (Pv : List (VFun ℕ)) where
-  open Once.LinCore.VRel.R fmt ans bw {FS} ds f ldConst fr wordOf using (VRelated; module VRelated; T₀)
+  open Once.LinCore.VRel.R fmt ans bw {FS} ds f ldConst fr wordOf using (VRelated; module VRelated; T₀; frame-keep)
   open Once.LinCore.VBaseR.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module L)
   open L Pv using (Land; land)
   open Once.LinCore.VStepOut.SO fmt ans bw {FS} ds f ldConst fr wordOf Pv using (step-eout; step-eoutq)
@@ -63,12 +63,12 @@ module OB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             → muLay F₁ ≡ lay-cell → (eq : see es ≡ mmu i v) → InvI (es ∥ os) r n h
             → BaseR (eout ⨾ k) r (es ∥ os) n σ k₀
             → Land (StepI.i-shuffle {k = k} {r = r} {n = n} (sh-eout eq)) σ k₀
-  land-eout {k = k} {r = r} {n = n} {σ = σ} {k₀ = k₀} lc eq inv (base V (_ , hfk) inj hfr) =
+  land-eout {k = k} {r = r} {n = n} {σ = σ} {k₀ = k₀} lc eq inv (base V (_ , hfk) inj hfr fok) =
     case step-eout lc eq V of λ where
-      (N , (W , θW) , LOG) →
+      (N , (W , θW) , LOG , K) →
         land N k₀ done refl
              (base W hfk (λ {h′} inv′ → subst (λ θ → Inj θ h′) (sym θW)
-                (inj-keep (StepI.i-shuffle {k = k} {r = r} {n = n} (sh-eout eq)) (InvI.i-h inv) (tt ∷ []) (inj (InvI.i-h inv)) inv′)) hfr)
+                (inj-keep (StepI.i-shuffle {k = k} {r = r} {n = n} (sh-eout eq)) (InvI.i-h inv) (tt ∷ []) (inj (InvI.i-h inv)) inv′)) hfr (frame-keep K fok))
              refl (trans LOG (sym (++-identityʳ _))) (m≤n+m k₀ _)
 
   land-eoutq : ∀ {F₁ Es S U′} {k : Codeᴵ (LF∙ F₁ (μt F₁) ∷ μt F₁ ∷ Es ∣ S) U′} {r : Ret U′ T₀}
@@ -76,12 +76,12 @@ module OB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
              → muLay F₁ ≡ lay-cell → (eq : see es ≡ mmu i v) → InvI (es ∥ os) r n h
              → BaseR (eoutq ⨾ k) r (es ∥ os) n σ k₀
              → Land (StepI.i-shuffle {k = k} {r = r} {n = n} (sh-eoutq eq)) σ k₀
-  land-eoutq {k = k} {r = r} {n = n} {σ = σ} {k₀ = k₀} lc eq inv (base V (_ , hfk) inj hfr) =
+  land-eoutq {k = k} {r = r} {n = n} {σ = σ} {k₀ = k₀} lc eq inv (base V (_ , hfk) inj hfr fok) =
     case step-eoutq lc eq V of λ where
-      (N , (W , θW) , LOG) →
+      (N , (W , θW) , LOG , K) →
         land N k₀ done refl
              (base W hfk (λ {h′} inv′ → subst (λ θ → Inj θ h′) (sym θW)
-                (inj-keep (StepI.i-shuffle {k = k} {r = r} {n = n} (sh-eoutq eq)) (InvI.i-h inv) [] (inj (InvI.i-h inv)) inv′)) hfr)
+                (inj-keep (StepI.i-shuffle {k = k} {r = r} {n = n} (sh-eoutq eq)) (InvI.i-h inv) [] (inj (InvI.i-h inv)) inv′)) hfr (frame-keep K fok))
              refl (trans LOG (sym (++-identityʳ _))) (m≤n+m k₀ _)
 
   private

@@ -29249,3 +29249,15 @@ own SigOps.**
   - `Inj` is vacuous, since no cell is held (`i-exact`);
   - `hf-main` (D714) gives `HFree`, and the return stack is `[]ʳ`.
 - **Parameters.** VBase's parameter `v₀` becomes `m₀`, and `Owed.o-start` becomes `o-run₀` (m₀ not halted). The memory `m₀` is the flat machine's start, which the apex (EmitSim's side) supplies.
+
+**D722 (2026-12-08, unattended, for review): the frames in force are part of the base relation (`BaseR.fok : FrameOK σ`).**
+- **Why.** A `ret`'s gate (`leaveM`) faults unless `frame-slots` is the current function's frame. The frame it restores must be the caller's suspension. A general return (`o-ret`, next) needs both.
+- **`FrameOK σ`** (VRel) says:
+  - `frame-slots (alloc) ≡ VState.frame σ`;
+  - `SavedOK`: the saved frames' slot counts are the suspensions' `sframe`, as a prefix, so the flat start may hold more.
+- **`FrameKeep σ τ`** is a record, so that `σ`/`τ` are inferred. It says frame-slots, saved-frames, frame and stack are unchanged.
+- **Every step lemma now returns it:**
+  - case/ecase, the loop entry and the dispatch: from their state equation;
+  - the layer-out: from `ldN-run`'s allocator equation;
+  - the sum call: `Freed.f-al`, since the callee's way in and out restores the caller's frame.
+- **The start.** `Owed` gains `o-fs₀ : FrameOK v₀`: the start memory's reservation is main's frame.

@@ -30,7 +30,7 @@ open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Unit using (⊤; tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst₂)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
@@ -74,7 +74,7 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open At U ncty using (VLow; vlow; module VLow; codeOf)
   open Rel {FS} U wordOf using (W)
   open VRelW {FS} U wordOf using (VV; Rd)
-  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; module VState; Susp; susp)
+  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; module VState; Susp; module Susp; susp)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; gets; Mem; module Mem)
 
 
@@ -214,6 +214,41 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   ptK (vp-low ρ L)      = VLow.k L
   ptK (vp-disp ρ L nT)  = VLow.k L
   ptK vp-halt           = λ _ σ → leave , σ
+
+  ----------------------------------------------------------------------
+  -- ★ (D722) THE FRAMES: the reservation in force is the current function's (a `ret`'s gate,
+  -- `leaveM`), the saved ones the suspensions' (what each return restores)
+  ----------------------------------------------------------------------
+
+  SavedOK : ∀ {X : Set} → List (X × ℕ) → List Susp → Set
+  SavedOK fs             []       = ⊤
+  SavedOK []             (_ ∷ _)  = Data.Empty.⊥
+  SavedOK ((f , b) ∷ fs) (s ∷ ss) = b ≡ Susp.sframe s × SavedOK fs ss
+
+  FrameOK : VState → Set
+  FrameOK σ = AllocState.frame-slots (Mem.alloc (VState.vmem σ)) ≡ VState.frame σ
+            × SavedOK (AllocState.saved-frames (Mem.alloc (VState.vmem σ))) (VState.stack σ)
+
+  -- what a step that enters and leaves no frame keeps
+  record FrameKeep (σ τ : VState) : Set where
+    constructor fk
+    field
+      k-slots : AllocState.frame-slots (Mem.alloc (VState.vmem τ)) ≡ AllocState.frame-slots (Mem.alloc (VState.vmem σ))
+      k-saved : AllocState.saved-frames (Mem.alloc (VState.vmem τ)) ≡ AllocState.saved-frames (Mem.alloc (VState.vmem σ))
+      k-frame : VState.frame τ ≡ VState.frame σ
+      k-stack : VState.stack τ ≡ VState.stack σ
+
+  keep-refl : ∀ {σ} → FrameKeep σ σ
+  keep-refl = fk refl refl refl refl
+
+  keep-by : ∀ {σ τ τ′} → τ ≡ τ′ → FrameKeep σ τ′ → FrameKeep σ τ
+  keep-by refl k = k
+
+  keep-trans : ∀ {σ τ υ} → FrameKeep σ τ → FrameKeep τ υ → FrameKeep σ υ
+  keep-trans (fk a b c d) (fk a′ b′ c′ d′) = fk (trans a′ a) (trans b′ b) (trans c′ c) (trans d′ d)
+
+  frame-keep : ∀ {σ τ} → FrameKeep σ τ → FrameOK σ → FrameOK τ
+  frame-keep (fk a b c d) (p , q) = trans a (trans p (sym c)) , subst₂ SavedOK (sym b) (sym d) q
 
   record VRelated {sh U′} (c : Codeᴵ sh U′) (r : Ret U′ T₀) (m : Cfg sh) (n : ℕ) (σ : VState) : Set where
     field
