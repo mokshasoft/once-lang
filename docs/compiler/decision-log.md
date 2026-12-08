@@ -29191,3 +29191,11 @@ own SigOps.**
 - At `end` with `[]ʳ`, the only `KR` is `kr-main`, so the point's continuation is `VRel.mainK` and the code is `leave`.
 - One step (`leave-step`) gives the machine halted and left, with the log and the fault flag unchanged. `ending` is then `(true , faulted)`.
 - The proof takes no premise beyond `BaseR`. `o-end-out` is removed from `Owed`.
+
+**D714 (2026-12-08, unattended, for review): compiled code is block code (`VHFree`).**
+- **The lemmas:**
+  - `hf-comp`: `HFree k → HFree (compᴵ ds t k)`, clause for clause over `compᴵ`, with `rightᴵ` mutual;
+  - the same for the block builders: `travᴵ`, `travBᴵ`, `bfoldᴵ`, `copyμ`/`copyᴵ`, `peel`/`freeμ`/`freeᴵ`, the list fold's loop (`backKᴵ` … `loopᴵ`), `foldᴵ`;
+  - `hf-block κ : NotTr κ → HFree (blockᴵ κ)`, for every key but the `ktr*` trampolines;
+  - `hf-main`.
+- **Used by:** `start₀` (main), and the call and return cases (a callee's block, a frame's code).
