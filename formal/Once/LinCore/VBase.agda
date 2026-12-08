@@ -56,6 +56,7 @@ import Once.LinCore.VBaseO
 import Once.LinCore.VStepXchg
 import Once.LinCore.VPrimNull
 import Once.LinCore.VXchgN
+import Once.LinCore.VLandOncify
 import Once.LinCore.VStepPrimD
 import Once.LinCore.VLoad
 open import Once.LinCore.VPrimDone fmt bw using (PrimDone; primDone?)
@@ -210,9 +211,6 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       o-icall : ∀ {Es g X A B S U} {k : Codeᴵ (Es ∣ B ∷ S) U} {r : Ret U T₀} {es : Slots Es} {i}
                 {lam : Lam once g X A B} {x a} {os : Stk S} {n}
             → Case (StepI.i-icall {k = k} {r = r} {es = es} {i = i} {lam = lam} {x = x} {a = a} {os = os} {n = n})
-      o-oncify : ∀ {Es g X A B S U} {k : Codeᴵ (Es ∣ (Fn once g A B ⊗t A) ∷ S) U} {r : Ret U T₀} {es : Slots Es} {i}
-                 {lam : Lam many g X A B} {x a} {os : Stk S} {n}
-             → Case (StepI.i-oncify {k = k} {r = r} {es = es} {i = i} {lam = lam} {x = x} {a = a} {os = os} {n = n})
       o-icallω : ∀ {Es g X A B S U} {k : Codeᴵ (Fn many g A B ∷ Es ∣ B ∷ S) U} {r : Ret U T₀}
                  {lam : Lam many g X A B} {i x} {es : Slots (Fn many g A B ∷ Es)} {a} {os : Stk S} {n}
              → (q : see es ≡ mfn i lam x) → Case (StepI.i-icallω {k = k} {r = r} {es = es} {a = a} {os = os} {n = n} q)
@@ -308,7 +306,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       ; s-reti    = lift (λ inv kin b ag → land-reti inv b)
       ; s-loop    = lift (λ inv kin b ag → land-loop inv b)
       ; s-icall   = lift o-icall
-      ; s-oncify  = lift o-oncify
+      ; s-oncify  = lift (λ inv kin b ag → Once.LinCore.VLandOncify.LO.land-oncify fmt ans bw {FS} ds f ldConst fr wordOf Pv inv b)
       ; s-icallω  = λ q → lift (o-icallω q)
       ; s-iobs    = lift o-iobs
       ; s-ccopy   = λ q → lift (o-ccopy q)
