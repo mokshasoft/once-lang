@@ -169,7 +169,7 @@ module ST {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             (base W′ hfk
                (λ {h′} inv′ → subst (λ θ → Inj θ h′) (sym (trans θW′ θW))
                   (inj-keep (StepI.i-prim {k = k} {r = r} {es = es} {os = os} R) (InvI.i-h inv) [] (inj (InvI.i-h inv)) inv′))
-               hfr (frame-keep (keep-by {σ = σ} Eq K) fok))
+               hfr (subst FrameOK (sym Eq) (frame-keep K fok)))
             refl (trans (cong logOf Eq) (trans LOG (sym (Data.List.Properties.++-identityʳ _)))) (Data.Nat.Properties.m≤n+m k₀ _)
   land-inl (r-tmp R wv _) inv b = relog (land-inl R inv b) (ios-weave wv)
 
@@ -237,6 +237,6 @@ module ST {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             (base W′ hfk
                (λ {h′} inv′ → subst (λ θ → Inj θ h′) (sym (trans θW′ θW))
                   (inj-keep (StepI.i-prim {k = k} {r = r} {es = es} {os = os} R) (InvI.i-h inv) [] (inj (InvI.i-h inv)) inv′))
-               hfr (frame-keep (keep-by {σ = σ} Eq K) fok))
+               hfr (subst FrameOK (sym Eq) (frame-keep K fok)))
             refl (trans (cong logOf Eq) (trans LOG (sym (Data.List.Properties.++-identityʳ _)))) (Data.Nat.Properties.m≤n+m k₀ _)
   land-inr (r-tmp R wv _) inv b = relog (land-inr R inv b) (ios-weave wv)
