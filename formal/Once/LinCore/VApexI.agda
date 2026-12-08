@@ -12,7 +12,7 @@
 -- `VBase.BB.Owed`'s field of its name, at this instance:
 --
 --   * `arch` (`VStepSum.SumArch`): the add on registers in a frame of two
---     (`Rx.rx2`, from the arch's `rsig`: `VApexArch`), every `frOf` frame
+--     (`Rx.rx2`, from the arch's `rsig`: `Target.<arch>.VRSig`), every `frOf` frame
 --     has two (`Fr.frOf-2`), the literals and an `Int`'s word (`VSumLit`),
 --     the widths (`VOwedApexM.bits`);
 --   * `o-lit`, `o-run₀`, `o-fs₀`, `o-start-log`, `o-fr`, `o-made`, `o-fn`
@@ -99,7 +99,7 @@ module I {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   opaque
     unfolding fr Pv m₀ fP
 
-    -- (`rsig`: the arch computes a recognised add on registers, `VApexArch.rsig-x86-64` / `-x86-32` / `-riscv64`)
+    -- (`rsig`: the arch computes a recognised add on registers, `Target.<arch>.VRSig`)
     arch : (∀ (s : Sig) → isAdd s ≡ true → FrameSemantics.fs-rsig Mach (Sig.info s) ≡ true) → SumArch
     arch rsig = record
       { rx       = Once.LinCore.VOwedApex.Rx.rx2 (fs-numerics Mach) (fs-ffi Mach) bw {Mach} (univ ds f) (ProgramW.ncty ds f (univ ds f) refl)

@@ -11,7 +11,7 @@
 -- `c-start` (`VOwedApex.Start.m₀`).
 --
 -- `owed` builds `BB.Owed` from the proved pieces; what is still owed is
--- the record `Rest` (the arch's inline add, `rsig`, which `VApexArch`
+-- the record `Rest` (the arch's inline add, `rsig`, which `Target.<arch>.VRSig`
 -- proves at each arch, and the cell cases of D740). As a case lands, its
 -- field leaves `Rest` and `owed` takes the proof.
 --
@@ -90,7 +90,7 @@ module Apex {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   -- ★ what is still owed: the arch's inline add, and the cell cases (D740)
   record Rest : Set₁ where
     field
-      -- the arch computes a recognised add on registers (`VApexArch.rsig-x86-64` / `-x86-32` / `-riscv64`)
+      -- the arch computes a recognised add on registers (`Target.<arch>.VRSig`)
       rsig : ∀ (s : Sig) → isAdd s ≡ true → FrameSemantics.fs-rsig Mach (Sig.info s) ≡ true
 
   -- ★★ `BB.Owed` at the instance: the proved apex facts (`VApexI`), and `Rest`
