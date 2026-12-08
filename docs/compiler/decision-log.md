@@ -29383,3 +29383,19 @@ own SigOps.**
   - `primDone?` decides it over every `Tm` constructor. `VStepPrimD.land-done` answers it.
   - `o-prim-code` owes `¬ PrimDone g`. Each later prim adds a constructor and a `land-done` clause.
 - **Checked:** `make agda MODULE=VBase`. `VStepTag` takes 44 s alone and 56 s under load, near the cap: next, profile it.
+
+**D732 (2026-12-08, unattended, for review): a literal (`lconst`) is proved, and prim landings invert a view of the run, not the `Run` itself.**
+- **The literal.** The lowering's `vlit d v` runs the instance's `ldConst v`.
+  - The new Owed field `o-lit : VLoad.LitOK` says that load writes `wordOf (lit v)` to `Output` and nothing else (`outM`). It is a fact about the instance, like `arch`: `MachineLit.ld` proves it for the flat machine, and the apex discharges it.
+  - `VStepTag.step-lit` then follows the sum's step: one name, `vbase`, the placement kept.
+- **Perf: the cause, found by probe bisection.**
+  - With `--profile=definitions`, `VStepTag.land-inl`/`land-inr` took ~8 s each and `VStepIn.land-in-cell` ~9 s.
+  - Probes replaced each argument with a postulate: no change. A body of just a postulate: still 7.2 s. No `Run` split: 0.15 s.
+  - So the cost is the clause's split of `Run` at a fixed prim: coverage unifies the prim against all ~17 `Run` constructors' heavy indices. A bare `Run linl → ⊤` split alone takes 4.8 s; each nested refutation (View, Call, Leaf, Move) is ~0.3 s.
+- **The fix: `VPRun`.**
+  - `PRun` views a value-giving run as a move, a leaf, temporaries woven in, or a composite's run (`Rest`).
+  - `prun` builds the view once, over a variable term (0.7 s).
+  - Each prim inverts the view into the value, the counter and the trace's events: `inl-inv`/`inr-inv`/`const-inv`/`in-inv`, ~0.4 s each.
+  - Landings match the equations to `refl`. `relog` is gone, and the move prims share one `land-move`.
+  - Result: `VStepTag` with three landings takes 29 s (was 44 s with two); `VStepIn` takes 31 s (was 36 s).
+- **Checked:** `make agda MODULE=VBase`.

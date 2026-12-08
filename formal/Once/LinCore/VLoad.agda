@@ -46,7 +46,8 @@ module Once.LinCore.VLoad
 open import Once.LinCore.Keys fmt bw using (Univ; cty)
 open import Once.LinCore.Values fmt bw using (serial)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
-open import Once.LinCore.VCode fmt using (VFun; VCode; VIns; vld; vst; vtag; valloc; _⨾_; module Step; module Machine)
+open import Once.LinCore.VCode fmt using (VFun; VCode; VIns; vld; vst; vtag; vlit; valloc; _⨾_; module Step; module Machine)
+import Once.LinCore.Core
 open import Once.LinCore.VLower fmt bw using (ldN; stN)
 import Once.LinCore.VNames
 import Once.LinCore.EmitStop
@@ -57,7 +58,7 @@ open import Once.LinCore.VLower fmt bw using (module Lowering)
 module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS)
          (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (P : List (VFun ℕ)) where
   open Rel {FS} U wordOf using (W; At; cellLoc; cellPtr)
-  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; Mem; mem; module Mem; run; withI; withO; named; set; sets; gets; stepI; faultM)
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; Mem; mem; module Mem; run; withI; withO; named; set; sets; gets; stepI; faultM; outOf)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; stepsS)
   open Once.LinCore.VNames.N fmt ans bw {FS} ldConst using (set-miss; gets-∷; gets-len)
   open Once.LinCore.EmitStop fmt {FS} using (ns-heap; gate-ns; ld-res)
@@ -258,3 +259,20 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
              → stepS P (vstate frm bl (valloc d k ⨾ c) e m st)
                ≡ vstate frm bl c (set e d (cellPtr (0 , AllocState.next-heap-ref (Mem.alloc m)))) (allocM m k) st
   alloc-step frm bl c st d k e (mem s al) h = step-run refl h
+
+  -- ★ (D732) a step writing `Output` alone (a tag's, a literal's load)
+  outM : Mem → W → Mem
+  outM m w = mem (record (Mem.loc m) { regs = writeReg (LocState.regs (Mem.loc m)) Output w }) (Mem.alloc m)
+
+  -- the instance's literal load writes the literal's word, and nothing else (owed by the instance:
+  -- `MachineLit.ld` is the flat machine's)
+  LitOK : Set
+  LitOK = ∀ {b} (v : Lit b) m → LocState.halted (Mem.loc m) ≡ false
+        → run (ldConst v) m ≡ outM m (wordOf (Once.LinCore.Core.lit fmt v))
+
+  lit-step : ∀ frm bl c st d {b} (v : Lit b) (e : Env) m → LocState.halted (Mem.loc m) ≡ false
+           → run (ldConst v) m ≡ outM m (wordOf (Once.LinCore.Core.lit fmt v))
+           → stepS P (vstate frm bl (vlit d v ⨾ c) e m st)
+             ≡ vstate frm bl c (set e d (wordOf (Once.LinCore.Core.lit fmt v))) (outM m (wordOf (Once.LinCore.Core.lit fmt v))) st
+  lit-step frm bl c st d v e m h ok =
+    trans (step-run refl h) (cong (λ m′ → vstate frm bl c (set e d (outOf m′)) m′ st) ok)

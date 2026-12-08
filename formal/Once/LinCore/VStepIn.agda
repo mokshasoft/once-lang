@@ -49,8 +49,8 @@ open import Once.LinCore.ImageSim fmt ans bw using (done)
 open import Once.LinCore.HeldI fmt ans bw using (InvI; module InvI; inv-stepH)
 open import Once.LinCore.Code fmt bw using (_∣_; Cfg; _∥_; Slots; Stk; _∷ˢ_)
 open import Once.LinCore.Keys fmt bw
-open import Once.LinCore.Values fmt bw using (MV; mmu; mone; wsz; Id; _≟ᵢ_; szμ)
-open import Once.LinCore.Events fmt ans bw using (cnt; δ; δ-same; δ-≢; Run; gives; r-leaf; r-tmp; r-move; lf-In; ios; ios-weave)
+open import Once.LinCore.Values fmt bw using (MV; mmu; mone; wsz; Id; _≟ᵢ_; szμ; alloc)
+open import Once.LinCore.Events fmt ans bw using (cnt; δ; δ-same; δ-≢; Run; gives; ios; play)
 open import Once.LinCore.HeldI fmt ans bw using (InvH; module InvH)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VWords fmt ans bw using (module VRelW)
@@ -59,6 +59,7 @@ open import Once.LinCore.VLower fmt bw
 open import Once.LinCore.VLowAt fmt bw
 open import Once.LinCore.VOff fmt ans bw using (Inj)
 open import Once.LinCore.VBaseR fmt ans bw using (inj-less; invH-unique)
+open import Once.LinCore.VPRun fmt ans bw using (prun; in-inv)
 import Once.LinCore.VRel
 import Once.LinCore.VNames
 import Once.LinCore.VLoad
@@ -282,33 +283,34 @@ module SI {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VBaseR.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module L)
   open L P using (Land; land)
 
-  -- a prim's landing holds for a run with the same shown events
-  relog : ∀ {Δ} {ds′ : Defs Δ} {Es A B S U′} {g : LTm Δ A B} {k : Codeᴵ (Es ∣ B ∷ S) U′} {r : Ret U′ T₀}
-            {es : Slots Es} {v : MV A} {w : MV B} {os : Stk S} {n n′ t t′ σ k₀}
-            {R : Run ds′ g mone v n (gives w n′) t} {R′ : Run ds′ g mone v n (gives w n′) t′}
-        → Land (StepI.i-prim {k = k} {r = r} {es = es} {os = os} R) σ k₀ → ios t′ ≡ ios t
-        → Land (StepI.i-prim {k = k} {r = r} {es = es} {os = os} R′) σ k₀
-  relog {σ = σ} (land N k′ path nio b cred lg bd) e =
-    land N k′ path nio b cred (trans lg (cong (λ z → logOf σ ++ Data.List.map ioEvent z) (sym e))) bd
-
-  -- ★ step₀'s case: a node built in a tagged cell
+  -- ★ step₀'s case: a node built in a tagged cell (the run's view: `VPRun.in-inv`, D732)
   land-in-cell : ∀ {Δ} {ds′ : Defs Δ} {F₁ Es S U′} {k : Codeᴵ (Es ∣ μt F₁ ∷ S) U′} {r : Ret U′ T₀}
                    {es : Slots Es} {os : Stk S} {v : MV (LF∙ F₁ (μt F₁))} {w n n′ t σ h k₀}
                → muLay F₁ ≡ lay-cell → (R : Run ds′ (lIn {F = F₁}) mone v n (gives w n′) t)
                → InvI (es ∥ v ∷ˢ os) r n h → BaseR (prim ds′ (lIn {F = F₁}) ⨾ k) r (es ∥ v ∷ˢ os) n σ k₀
                → Land (StepI.i-prim {k = k} {r = r} {es = es} {os = os} R) σ k₀
-  land-in-cell {k = k} {r} {es} {os} {σ = σ} {k₀ = k₀} lc R@(r-leaf lf-In) inv (base V (_ , hfk) inj hfr fok) =
-    case step-in-cell lc V (InvI.i-h inv) fok of λ where
-      (N , σ′ , Eq , (W , θW) , FH , LOG , FO) → case moved Eq W of λ where
-        (W′ , θW′) →
-          land N k₀ done refl
-            (base W′ hfk
-               (λ {h′} inv′ → subst (λ θ → Inj θ h′) (sym (trans θW′ θW))
-                  (inj-less (ext-inj _ _ (inj (InvI.i-h inv)) FH)
-                     (λ i → Data.Nat.Properties.≤-reflexive
-                              (invH-unique inv′ (proj₂ (inv-stepH (StepI.i-prim {k = k} {r = r} {es = es} {os = os} R) (InvI.i-h inv))) i))))
-               hfr (subst FrameOK (sym Eq) FO))
-            refl (trans (cong logOf Eq) (trans LOG (sym (Data.List.Properties.++-identityʳ _)))) (Data.Nat.Properties.m≤n+m k₀ _)
-  land-in-cell lc (r-tmp R wv _) inv b = relog (land-in-cell lc R inv b) (ios-weave wv)
-  land-in-cell lc (r-move ()) inv b
-
+  land-in-cell lc R = in-land lc R (in-inv (prun R))
+    where
+      in-land : ∀ {Δ} {ds′ : Defs Δ} {F₁ Es S U′} {k : Codeᴵ (Es ∣ μt F₁ ∷ S) U′} {r : Ret U′ T₀}
+                  {es : Slots Es} {os : Stk S} {v : MV (LF∙ F₁ (μt F₁))} {w n n′ t σ h k₀}
+              → muLay F₁ ≡ lay-cell → (R : Run ds′ (lIn {F = F₁}) mone v n (gives w n′) t)
+              → (w ≡ mmu (szμ F₁ , n) v) × (n′ ≡ suc n)
+                × (∀ h → play t h ≡ play (alloc (szμ F₁ , n) ∷ []) h) × (ios t ≡ ios (alloc (szμ F₁ , n) ∷ []))
+              → InvI (es ∥ v ∷ˢ os) r n h → BaseR (prim ds′ (lIn {F = F₁}) ⨾ k) r (es ∥ v ∷ˢ os) n σ k₀
+              → Land (StepI.i-prim {k = k} {r = r} {es = es} {os = os} R) σ k₀
+      in-land {k = k} {r} {es} {os} {σ = σ} {h = h} {k₀ = k₀} lc R (refl , refl , pl , io) inv (base V (_ , hfk) inj hfr fok) =
+        case step-in-cell lc V (InvI.i-h inv) fok of λ where
+          (N , σ′ , Eq , (W , θW) , FH , LOG , FO) → case moved Eq W of λ where
+            (W′ , θW′) →
+              land N k₀ done refl
+                (base W′ hfk
+                   (λ {h′} inv′ → subst (λ θ → Inj θ h′) (sym (trans θW′ θW))
+                      (inj-less (ext-inj _ _ (inj (InvI.i-h inv)) FH)
+                         (λ i → Data.Nat.Properties.≤-reflexive
+                                  (trans (invH-unique inv′ (proj₂ (inv-stepH (StepI.i-prim {k = k} {r = r} {es = es} {os = os} R) (InvI.i-h inv))) i)
+                                         (cong (λ g → g i) (pl h))))))
+                   hfr (subst FrameOK (sym Eq) FO))
+                refl
+                (trans (cong logOf Eq) (trans LOG (sym (trans (cong (λ z → logOf σ ++ Data.List.map ioEvent z) io)
+                                                              (Data.List.Properties.++-identityʳ _)))))
+                (Data.Nat.Properties.m≤n+m k₀ _)

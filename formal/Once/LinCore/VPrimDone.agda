@@ -13,7 +13,7 @@ open import Data.Empty using (⊥)
 open import Relation.Nullary using (Dec; yes; no)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans)
 open import Once.Spec.Numerics using (TargetNum)
-open import Once.LinCore.Flat using (Base)
+open import Once.LinCore.Flat using (Base; Lit)
 
 module Once.LinCore.VPrimDone
   (fmt : TargetNum)
@@ -23,11 +23,12 @@ module Once.LinCore.VPrimDone
 open import Once.LinCore.Core fmt using (Tm; lid; _∘l_; _⊗l_; ρl; ρl⁻; lul; lul⁻; lassoc; lassoc⁻; lswap; dup; drop; linl; linr; lcase; lzero; ldist; lIn; lOutμ; lcata; lclo; lapp; lend; blift; bfst; bsnd; bcaseE; bout; bcopy; bapp; llam; llamω; lev; bev; llamωᶜ; levω; lunf; lout; lconst; lop; liter)
 open import Once.LinCore.VLower fmt bw using (MuLay; muLay; lay-cell; lay-null)
 
--- ★ the prims whose code step is proved: a node built in a tagged cell (D730), a sum built (D731)
+-- ★ the prims whose code step is proved: a node built in a tagged cell (D730), a sum built (D731), a literal (D732)
 data PrimDone {Γ} : ∀ {E A B} → Tm Γ E A B → Set where
   cell-in : ∀ {F₁ E} → muLay F₁ ≡ lay-cell → PrimDone (lIn {F = F₁} {E})
   d-inl   : ∀ {A B E} → PrimDone (linl {A = A} {B = B} {E = E})
   d-inr   : ∀ {A B E} → PrimDone (linr {A = A} {B = B} {E = E})
+  d-const : ∀ {b E} {lv : Lit b} → PrimDone (lconst {E = E} lv)
 
 private
   null≢cell : lay-null ≡ lay-cell → ⊥
@@ -76,6 +77,6 @@ primDone? (llamωᶜ _ _) = no λ ()
 primDone? levω = no λ ()
 primDone? lunf = no λ ()
 primDone? lout = no λ ()
-primDone? (lconst _) = no λ ()
+primDone? (lconst _) = yes d-const
 primDone? (lop _) = no λ ()
 primDone? (liter _ _) = no λ ()

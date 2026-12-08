@@ -30,11 +30,14 @@ open import Once.LinCore.Code fmt bw using (_∣_; _∥_; Slots; Stk; _∷ˢ_)
 open import Once.LinCore.Values fmt bw using (MV; mone)
 open import Once.LinCore.Events fmt ans bw using (Run; gives)
 open import Once.LinCore.VCode fmt using (VFun)
-open import Once.LinCore.VPrimDone fmt bw using (PrimDone; cell-in; d-inl; d-inr)
+open import Once.LinCore.Keys fmt bw using (module ProgramW; univ)
+open import Relation.Binary.PropositionalEquality using (refl)
+open import Once.LinCore.VPrimDone fmt bw using (PrimDone; cell-in; d-inl; d-inr; d-const)
 import Once.LinCore.VRel
 import Once.LinCore.VBaseR
 import Once.LinCore.VStepIn
 import Once.LinCore.VStepTag
+import Once.LinCore.VLoad
 
 module SP {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -42,14 +45,17 @@ module SP {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VRel.R fmt ans bw {FS} ds f ldConst fr wordOf using (T₀)
   open Once.LinCore.VBaseR.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; module L)
   open L P using (Land)
+  open ProgramW ds f (univ ds f) refl using (U; ncty)
+  open Once.LinCore.VLoad.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (LitOK)
   open Once.LinCore.VStepIn.SI fmt ans bw {FS} ds f ldConst fr wordOf P using (land-in-cell)
-  open Once.LinCore.VStepTag.ST fmt ans bw {FS} ds f ldConst fr wordOf P using (land-inl; land-inr)
+  open Once.LinCore.VStepTag.ST fmt ans bw {FS} ds f ldConst fr wordOf P using (land-inl; land-inr; land-lit)
 
   land-done : ∀ {Δ} {ds′ : Defs Δ} {Es A B S U′} {g : LTm Δ A B} {k : Codeᴵ (Es ∣ B ∷ S) U′} {r : Ret U′ T₀}
                 {es : Slots Es} {v : MV A} {w : MV B} {os : Stk S} {n n′ t σ h k₀}
-            → PrimDone g → (R : Run ds′ g mone v n (gives w n′) t)
+            → LitOK → PrimDone g → (R : Run ds′ g mone v n (gives w n′) t)
             → InvI (es ∥ v ∷ˢ os) r n h → BaseR (prim ds′ g ⨾ k) r (es ∥ v ∷ˢ os) n σ k₀
             → Land (StepI.i-prim {k = k} {r = r} {es = es} {os = os} R) σ k₀
-  land-done (cell-in q) R inv b = land-in-cell q R inv b
-  land-done d-inl       R inv b = land-inl R inv b
-  land-done d-inr       R inv b = land-inr R inv b
+  land-done lok (cell-in q) R inv b = land-in-cell q R inv b
+  land-done lok d-inl       R inv b = land-inl R inv b
+  land-done lok d-inr       R inv b = land-inr R inv b
+  land-done lok d-const     R inv b = land-lit lok R inv b

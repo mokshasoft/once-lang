@@ -35,27 +35,28 @@ module Once.LinCore.VStepTag
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt using (One; Defs; LTm; LTy; _⊕t_; linl; linr)
+open import Once.LinCore.Core fmt using (One; Defs; LTm; LTy; _⊕t_; Bt; linl; linr; lconst; lit)
 open import Once.LinCore.Image fmt bw
 open import Once.LinCore.ImageRun fmt ans bw using (Ret; StepI)
 open import Once.LinCore.ImageSim fmt ans bw using (done)
 open import Once.LinCore.HeldI fmt ans bw using (InvI; module InvI)
 open import Once.LinCore.Code fmt bw using (_∣_; Cfg; _∥_; Slots; Stk; _∷ˢ_)
 open import Once.LinCore.Keys fmt bw
-open import Once.LinCore.Values fmt bw using (MV; minl; minr; mone; wsz)
-open import Once.LinCore.Events fmt ans bw using (Run; gives; r-move; r-tmp; r-leaf; mv-inl; mv-inr; ios-weave)
+open import Once.LinCore.Values fmt bw using (MV; minl; minr; mone; mbase; wsz)
+open import Once.LinCore.Events fmt ans bw using (Run; gives; r-move; r-tmp; r-leaf; mv-inl; mv-inr; mv-const; ios-weave)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VWords fmt ans bw using (module VRelW)
-open import Once.LinCore.VCode fmt using (VFun; vtag; module Machine; module Step)
+open import Once.LinCore.VCode fmt using (VFun; vtag; vlit; module Machine; module Step)
 open import Once.LinCore.VLower fmt bw
 open import Once.LinCore.VLowAt fmt bw
 open import Once.LinCore.VOff fmt ans bw using (Inj)
-open import Once.LinCore.VBaseR fmt ans bw using (inj-keep)
+open import Once.LinCore.VBaseR fmt ans bw using (inj-keep; Mute; mute-na; mute-nio)
+open import Once.LinCore.VPRun fmt ans bw using (prun; inl-inv; inr-inv; const-inv)
+open import Once.LinCore.StepOp fmt ans bw using (ioEvent)
 import Once.LinCore.VRel
 import Once.LinCore.VNames
 import Once.LinCore.VLoad
 import Once.LinCore.VBaseR
-import Once.LinCore.VStepIn
 
 module ST {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -65,14 +66,13 @@ module ST {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open At U ncty using (VLow; vlow; module VLow; Next; module Next; nextAt; codeOf)
   open Lowering U ncty using (seqI)
   open Rel {FS} U wordOf using (W)
-  open VRelW {FS} U wordOf using (VV; vinl; vinr; vv-len)
+  open VRelW {FS} U wordOf using (VV; vinl; vinr; vbase; vv-len)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; gets; set; Mem; module Mem)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepsS)
-  open Once.LinCore.VNames.N fmt ans bw {FS} ldConst using (Below; gets-len; gets-∷⁺; gets-++⁺; set-hit; gets-sets-below; below-up)
+  open Once.LinCore.VNames.N fmt ans bw {FS} ldConst using (Below; gets-len; gets-∷⁺; gets-++⁺; set-hit; gets-sets-below; below-up; gets-sets-fresh; freshV-below)
   open Once.LinCore.VNames.V fmt ans bw {FS} U wordOf ldConst using (ValN; CfgN; envN-sets; stkN-sets; belowA-up)
-  open Once.LinCore.VLoad.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (tag-step; tagM)
+  open Once.LinCore.VLoad.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (tag-step; tagM; lit-step; outM; LitOK)
   open Once.LinCore.VBaseR.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module L)
-  open Once.LinCore.VStepIn.SI fmt ans bw {FS} ds f ldConst fr wordOf P using (relog)
   open L P using (Land; land)
 
   logOf : VState → _
@@ -155,24 +155,6 @@ module ST {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         ; v-kr   = kr
         ; v-run  = ru }
 
-  -- ★ step₀'s case: a left injection
-  land-inl : ∀ {Δ} {ds′ : Defs Δ} {A B Es S U′} {k : Codeᴵ (Es ∣ (A ⊕t B) ∷ S) U′} {r : Ret U′ T₀}
-               {es : Slots Es} {os : Stk S} {a : MV A} {w : MV (A ⊕t B)} {n n′ t σ h k₀}
-           → (R : Run ds′ (linl {A = A} {B = B}) mone a n (gives w n′) t)
-           → InvI (es ∥ a ∷ˢ os) r n h → BaseR (prim ds′ (linl {A = A} {B = B}) ⨾ k) r (es ∥ a ∷ˢ os) n σ k₀
-           → Land (StepI.i-prim {k = k} {r = r} {es = es} {os = os} R) σ k₀
-  land-inl {k = k} {r} {es} {os} {σ = σ} {k₀ = k₀} R@(r-move mv-inl) inv (base V (_ , hfk) inj hfr fok) =
-    case step-inl V of λ where
-      (N , σ′ , Eq , (W , θW) , LOG , K) → case moved Eq W of λ where
-        (W′ , θW′) →
-          land N k₀ done refl
-            (base W′ hfk
-               (λ {h′} inv′ → subst (λ θ → Inj θ h′) (sym (trans θW′ θW))
-                  (inj-keep (StepI.i-prim {k = k} {r = r} {es = es} {os = os} R) (InvI.i-h inv) [] (inj (InvI.i-h inv)) inv′))
-               hfr (subst FrameOK (sym Eq) (frame-keep K fok)))
-            refl (trans (cong logOf Eq) (trans LOG (sym (Data.List.Properties.++-identityʳ _)))) (Data.Nat.Properties.m≤n+m k₀ _)
-  land-inl (r-tmp R wv _) inv b = relog (land-inl R inv b) (ios-weave wv)
-
   -- ★ the right injection: the same, the tag 1
   step-inr : ∀ {Δ} {ds′ : Defs Δ} {A B Es S U′} {k : Codeᴵ (Es ∣ (A ⊕t B) ∷ S) U′} {r : Ret U′ T₀}
                {es : Slots Es} {os : Stk S} {a : MV B} {n σ}
@@ -223,20 +205,90 @@ module ST {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         ; v-kr   = kr
         ; v-run  = ru }
 
-  -- ★ step₀'s case: a right injection
-  land-inr : ∀ {Δ} {ds′ : Defs Δ} {A B Es S U′} {k : Codeᴵ (Es ∣ (A ⊕t B) ∷ S) U′} {r : Ret U′ T₀}
-               {es : Slots Es} {os : Stk S} {a : MV B} {w : MV (A ⊕t B)} {n n′ t σ h k₀}
-           → (R : Run ds′ (linr {A = A} {B = B}) mone a n (gives w n′) t)
-           → InvI (es ∥ a ∷ˢ os) r n h → BaseR (prim ds′ (linr {A = A} {B = B}) ⨾ k) r (es ∥ a ∷ˢ os) n σ k₀
-           → Land (StepI.i-prim {k = k} {r = r} {es = es} {os = os} R) σ k₀
-  land-inr {k = k} {r} {es} {os} {σ = σ} {k₀ = k₀} R@(r-move mv-inr) inv (base V (_ , hfk) inj hfr fok) =
-    case step-inr V of λ where
+  -- ★ (D732) a literal: its word loaded into a fresh name (the instance's load, `LitOK`), the placement kept
+  step-lit : ∀ {Δ} {ds′ : Defs Δ} {b} {lv : Lit b} {Es S U′} {k : Codeᴵ (Es ∣ Bt b ∷ S) U′} {r : Ret U′ T₀}
+               {es : Slots Es} {os : Stk S} {v : MV One} {n σ}
+           → LitOK → (V : VRelated (prim ds′ (lconst lv) ⨾ k) r (es ∥ v ∷ˢ os) n σ)
+           → Σ ℕ λ N → Σ VState λ σ′ → (stepsS P N σ ≡ σ′)
+               × Σ (VRelated k r (es ∥ mbase (lit lv) ∷ˢ os) n σ′) (λ W → VRelated.v-θ W ≡ VRelated.v-θ V)
+               × logOf σ′ ≡ logOf σ × FrameKeep σ σ′
+  step-lit {lv = lv} {k = k} {r} {es} {os} {n = n} {σ} lok
+    record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (na ∷ ns₀)) (ei , ec) kk kg σL fi)
+           ; v-here = (hc , hb , hf , (pe , (pv , po)) , (be , (bv , bo))) ; v-kr = kr ; v-run = ru } =
+    1 , σ′ , EQ , (rel′ , refl) , refl , fk refl refl refl refl refl (λ _ _ → refl)
+    where
+      c   = St.fresh σL
+      Nx  = nextAt F L tt
+      L′  = Next.L′ Nx
+      cK  = codeOf F L′
+      e   = VState.env σ
+      m   = VState.vmem σ
+      x   = wordOf (lit lv)
+      e₁  = set e c x
+      σ₀  = vstate (VState.frame σ) (VState.blocks σ) (seqI (vlit c lv ∷ []) cK) e m (VState.stack σ)
+      eqσ : σ ≡ σ₀
+      eqσ = cong (λ cd → record σ { code = cd }) (trans hc (Next.at Nx))
+      σ′  = vstate (VState.frame σ) (VState.blocks σ) cK e₁ (outM m x) (VState.stack σ)
+      EQ : stepsS P 1 σ ≡ σ′
+      EQ = trans (cong (stepsS P 1) eqσ)
+                 (lit-step (VState.frame σ) (VState.blocks σ) cK (VState.stack σ) c lv e m ru (lok lv m ru))
+      ge  : All (c ≤_) (c ∷ [])
+      ge  = Data.Nat.Properties.≤-refl ∷ []
+      up  : c ≤ suc c
+      up  = Data.Nat.Properties.n≤1+n c
+      rel′ : VRelated k r (es ∥ mbase (lit lv) ∷ˢ os) n σ′
+      rel′ = record
+        { v-θ    = θ
+        ; v-pt   = vp-low ρ L′
+        ; v-here = refl , hb , hf
+                   , ( envN-sets c (c ∷ []) (x ∷ []) en es be ge pe
+                     , ((x ∷ [] , gets-sets-fresh e 1 c (x ∷ []) refl , vbase)
+                       , stkN-sets c (c ∷ []) (x ∷ []) ns₀ os bo ge po))
+                   , belowA-up en be up , (freshV-below 1 c , belowA-up ns₀ bo up)
+        ; v-kr   = kr
+        ; v-run  = ru }
+
+  -- ★ (D732) step₀'s case at a prim the image runs as a move: its step on the machine, the run's view
+  land-move : ∀ {Δ} {ds′ : Defs Δ} {Es A B S U′} {g : LTm Δ A B} {k : Codeᴵ (Es ∣ B ∷ S) U′} {r : Ret U′ T₀}
+                {es : Slots Es} {v : MV A} {w₀ w : MV B} {os : Stk S} {n n′ t σ h k₀}
+            → ((V : VRelated (prim ds′ g ⨾ k) r (es ∥ v ∷ˢ os) n σ)
+               → Σ ℕ λ N → Σ VState λ σ′ → (stepsS P N σ ≡ σ′)
+                   × Σ (VRelated k r (es ∥ w₀ ∷ˢ os) n σ′) (λ W → VRelated.v-θ W ≡ VRelated.v-θ V)
+                   × logOf σ′ ≡ logOf σ × FrameKeep σ σ′)
+            → (R : Run ds′ g mone v n (gives w n′) t) → (w ≡ w₀) × (n′ ≡ n) × All Mute t
+            → InvI (es ∥ v ∷ˢ os) r n h → BaseR (prim ds′ g ⨾ k) r (es ∥ v ∷ˢ os) n σ k₀
+            → Land (StepI.i-prim {k = k} {r = r} {es = es} {os = os} R) σ k₀
+  land-move {k = k} {r} {es} {os = os} {σ = σ} {k₀ = k₀} step R (refl , refl , mt) inv (base V (_ , hfk) inj hfr fok) =
+    case step V of λ where
       (N , σ′ , Eq , (W , θW) , LOG , K) → case moved Eq W of λ where
         (W′ , θW′) →
           land N k₀ done refl
             (base W′ hfk
                (λ {h′} inv′ → subst (λ θ → Inj θ h′) (sym (trans θW′ θW))
-                  (inj-keep (StepI.i-prim {k = k} {r = r} {es = es} {os = os} R) (InvI.i-h inv) [] (inj (InvI.i-h inv)) inv′))
+                  (inj-keep (StepI.i-prim {k = k} {r = r} {es = es} {os = os} R) (InvI.i-h inv) (mute-na mt) (inj (InvI.i-h inv)) inv′))
                hfr (subst FrameOK (sym Eq) (frame-keep K fok)))
-            refl (trans (cong logOf Eq) (trans LOG (sym (Data.List.Properties.++-identityʳ _)))) (Data.Nat.Properties.m≤n+m k₀ _)
-  land-inr (r-tmp R wv _) inv b = relog (land-inr R inv b) (ios-weave wv)
+            refl
+            (trans (cong logOf Eq) (trans LOG (sym (trans (cong (λ z → logOf σ ++ Data.List.map ioEvent z) (mute-nio mt))
+                                                          (Data.List.Properties.++-identityʳ _)))))
+            (Data.Nat.Properties.m≤n+m k₀ _)
+
+  land-inl : ∀ {Δ} {ds′ : Defs Δ} {A B Es S U′} {k : Codeᴵ (Es ∣ (A ⊕t B) ∷ S) U′} {r : Ret U′ T₀}
+               {es : Slots Es} {os : Stk S} {a : MV A} {w : MV (A ⊕t B)} {n n′ t σ h k₀}
+           → (R : Run ds′ (linl {A = A} {B = B}) mone a n (gives w n′) t)
+           → InvI (es ∥ a ∷ˢ os) r n h → BaseR (prim ds′ (linl {A = A} {B = B}) ⨾ k) r (es ∥ a ∷ˢ os) n σ k₀
+           → Land (StepI.i-prim {k = k} {r = r} {es = es} {os = os} R) σ k₀
+  land-inl R = land-move step-inl R (inl-inv (prun R))
+
+  land-inr : ∀ {Δ} {ds′ : Defs Δ} {A B Es S U′} {k : Codeᴵ (Es ∣ (A ⊕t B) ∷ S) U′} {r : Ret U′ T₀}
+               {es : Slots Es} {os : Stk S} {b : MV B} {w : MV (A ⊕t B)} {n n′ t σ h k₀}
+           → (R : Run ds′ (linr {A = A} {B = B}) mone b n (gives w n′) t)
+           → InvI (es ∥ b ∷ˢ os) r n h → BaseR (prim ds′ (linr {A = A} {B = B}) ⨾ k) r (es ∥ b ∷ˢ os) n σ k₀
+           → Land (StepI.i-prim {k = k} {r = r} {es = es} {os = os} R) σ k₀
+  land-inr R = land-move step-inr R (inr-inv (prun R))
+
+  land-lit : ∀ {Δ} {ds′ : Defs Δ} {b} {lv : Lit b} {Es S U′} {k : Codeᴵ (Es ∣ Bt b ∷ S) U′} {r : Ret U′ T₀}
+               {es : Slots Es} {os : Stk S} {v : MV One} {w : MV (Bt b)} {n n′ t σ h k₀}
+           → LitOK → (R : Run ds′ (lconst lv) mone v n (gives w n′) t)
+           → InvI (es ∥ v ∷ˢ os) r n h → BaseR (prim ds′ (lconst lv) ⨾ k) r (es ∥ v ∷ˢ os) n σ k₀
+           → Land (StepI.i-prim {k = k} {r = r} {es = es} {os = os} R) σ k₀
+  land-lit lok R = land-move (step-lit lok) R (const-inv (prun R))

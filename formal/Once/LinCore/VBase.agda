@@ -55,6 +55,7 @@ import Once.LinCore.VBaseP
 import Once.LinCore.VBaseO
 import Once.LinCore.VStepXchg
 import Once.LinCore.VStepPrimD
+import Once.LinCore.VLoad
 open import Once.LinCore.VPrimDone fmt bw using (PrimDone; primDone?)
 import Once.LinCore.VBaseC
 import Once.LinCore.VBaseE
@@ -138,6 +139,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VBaseO.OB fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-eout-any; land-eoutq-any)
   open Once.LinCore.VStepXchg.SX fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-xchg-cell)
   open Once.LinCore.VStepPrimD.SP fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-done)
+  open Once.LinCore.VLoad.L fmt ans bw {FS} (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) wordOf ldConst fr Pv using (LitOK)
   open Once.LinCore.VBaseC.CB fmt ans bw {FS} ds f ldConst fr wordOf Pv using (Disp; land-case₁; land-case₂; land-ecase₁; land-ecase₂)
   open Once.LinCore.VStepLoop.SL fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-loop; land-reti; land-disp₂)
   open Once.LinCore.VStepDisp.SD fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-disp₁)
@@ -185,6 +187,8 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   record Owed : Set₁ where
     field
       arch : SumArch
+      -- (D732) the instance's literal load writes the literal's word (`MachineLit.ld` is the flat machine's)
+      o-lit : LitOK
       o-run₀      : LocState.halted (lo v₀) ≡ false
       -- (D722) the start's reservation is main's frame
       o-fs₀       : FrameOK v₀
@@ -268,7 +272,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
               → Agrees (StepI.i-prim {k = k} {r = r} {es = es} {os = os} run) (flatOf σ)
               → Dec (PrimDone g)
               → Land (StepI.i-prim {k = k} {r = r} {es = es} {os = os} run) σ k₀
-    prim-code run inv kin b pc ag (yes c) = land-done c run inv b
+    prim-code run inv kin b pc ag (yes c) = land-done o-lit c run inv b
     prim-code run inv kin b pc ag (no nc) = o-prim-code run inv kin b pc ag nc
 
     -- the exchange, by the node's layout
