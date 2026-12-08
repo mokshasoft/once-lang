@@ -130,6 +130,13 @@ module VR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   T₀ : Sh
   T₀ = One ∷ [] ∣ One ∷ []
 
+  -- ★ (D735) the world's agreement at a step: at every flat state whose events are the machine's so far
+  -- (the world answers by the history: a sigop's agreement is read where the sigop runs, after its
+  -- buffer, not at the step's start)
+  AgAt : ∀ {sh U′ sh′ U″} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m n t} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀} {m′ n′}
+       → StepI c r m n t c′ r′ m′ n′ → VState → Set
+  AgAt st σ = ∀ fs → LocState.ev-log (floc fs) ≡ LocState.ev-log (lo σ) → Agrees st fs
+
   ----------------------------------------------------------------------
   -- 2. ★ THE CONTRACT: one image step, simulated
   ----------------------------------------------------------------------
@@ -150,7 +157,7 @@ module VR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       start-log : LocState.ev-log (lo v₀) ≡ []
       -- ★ one image step, from a related state in the machine's world
       step : ∀ {sh U′ sh′ U″} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m n t} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀} {m′ n′ h σ k}
-           → (st : StepI c r m n t c′ r′ m′ n′) → InvI m r n h → KIn c r m → R c r m n σ k → Agrees st (flatOf σ)
+           → (st : StepI c r m n t c′ r′ m′ n′) → InvI m r n h → KIn c r m → R c r m n σ k → AgAt st σ
            → Σ ℕ λ N → Σ ℕ λ k′ → (R c′ r′ m′ n′ (stepsS P N σ) k′ ⊎ VHalt P c′ σ N)
                × LocState.ev-log (lo (stepsS P N σ)) ≡ LocState.ev-log (lo σ) ++ evsOf t
                × isLoop st + k′ ≤ vctrls {FS} ldConst fr P N σ + k
@@ -343,7 +350,7 @@ module VR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     wholeC {σ = σ} {k = k} done inv K ag G _ = (0 , k , inj₁ G , sym (++-identityʳ (LocState.ev-log (lo σ)))) , ≤-refl
     wholeC {c′ = c″} {r′ = r″} {m′ = m″} {n′ = n″} {σ = σ} {k = k}
            (_⟫_ {c′ = c₁} {r′ = r₁} {m′ = m₁} {n′ = n₁} {t₁ = t₁} {t₂ = t₂} st rest) inv (C , Rk , M) (a₁ , ag) G lL =
-      go (step st inv (C , Rk , M) G (a₁ (flatOf σ) (primAt _ C) lL))
+      go (step st inv (C , Rk , M) G (λ fs l → a₁ fs (primAt _ C) (trans l lL)))
       where
         go : (Σ ℕ λ N → Σ ℕ λ k₁ → (R c₁ r₁ m₁ n₁ (stepsS P N σ) k₁ ⊎ VHalt P c₁ σ N)
                 × LocState.ev-log (lo (stepsS P N σ)) ≡ LocState.ev-log (lo σ) ++ evsOf t₁

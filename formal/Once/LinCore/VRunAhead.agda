@@ -88,7 +88,7 @@ module VA {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (module Mem)
 
   open VR {FS} ds f ldConst fr wordOf ι (λ {s} {x} {y₀} {tp} {L} {L′} → o-op {s} {x} {y₀} {tp} {L} {L′})
-           (λ {s} {x} {tp} {L} {L′} → o-opend {s} {x} {tp} {L} {L′}) using (lo; flatOf; KIn; T₀; VHalt; VStepSim)
+           (λ {s} {x} {tp} {L} {L′} → o-opend {s} {x} {tp} {L} {L′}) using (lo; flatOf; AgAt; KIn; T₀; VHalt; VStepSim)
 
   ----------------------------------------------------------------------
   -- ★ THE MACHINE AHEAD (D684): a base relation whose step may run a
@@ -123,7 +123,7 @@ module VA {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         start₀     : R₀ (mainᴵ ds f) []ʳ start 1 v₀ 0
         start-log₀ : LocState.ev-log (lo v₀) ≡ []
         step₀ : ∀ {sh U′ sh′ U″} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m n t} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀} {m′ n′ h σ k}
-              → (st : StepI c r m n t c′ r′ m′ n′) → InvI m r n h → KIn c r m → R₀ c r m n σ k → Agrees st (flatOf σ)
+              → (st : StepI c r m n t c′ r′ m′ n′) → InvI m r n h → KIn c r m → R₀ c r m n σ k → AgAt st σ
               → Σ ℕ λ N → Σ ℕ λ k′ → (AheadR c′ r′ m′ n′ (stepsS P N σ) k′ ⊎ VHalt P c′ σ N)
                   × LocState.ev-log (lo (stepsS P N σ)) ≡ LocState.ev-log (lo σ) ++ evsOf t
                   × isLoop st + k′ ≤ vctrls {FS} ldConst fr P N σ + k
@@ -155,7 +155,7 @@ module VA {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         nh-of b refl = no-halted₀ b
 
         stepA : ∀ {sh U′ sh′ U″} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m n t} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀} {m′ n′ h σ k}
-              → (st : StepI c r m n t c′ r′ m′ n′) → InvI m r n h → KIn c r m → AheadR c r m n σ k → Agrees st (flatOf σ)
+              → (st : StepI c r m n t c′ r′ m′ n′) → InvI m r n h → KIn c r m → AheadR c r m n σ k → AgAt st σ
               → Σ ℕ λ N → Σ ℕ λ k′ → (AheadR c′ r′ m′ n′ (stepsS P N σ) k′ ⊎ VHalt P c′ σ N)
                   × LocState.ev-log (lo (stepsS P N σ)) ≡ LocState.ev-log (lo σ) ++ evsOf t
                   × isLoop st + k′ ≤ vctrls {FS} ldConst fr P N σ + k

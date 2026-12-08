@@ -51,24 +51,20 @@ module SP {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open L P using (Land)
   open ProgramW ds f (univ ds f) refl using (U; ncty)
   open Once.LinCore.VLoad.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (LitOK)
-  open Once.LinCore.VStepIn.SI fmt ans bw {FS} ds f ldConst fr wordOf P using (land-in-cell)
-  open Once.LinCore.VStepTag.ST fmt ans bw {FS} ds f ldConst fr wordOf P using (land-inl; land-inr; land-lit)
-  open Once.LinCore.VStepOutM.SM fmt ans bw {FS} ds f ldConst fr wordOf P using (land-outμ-cell)
-  open Once.LinCore.VStepHdr.SH fmt ans bw {FS} ds f ldConst fr wordOf P using (land-lam)
-  open Once.LinCore.VStepHdrW.SW fmt ans bw {FS} ds f ldConst fr wordOf P using (land-lamω; land-lamωᶜ)
-  open Once.LinCore.VStepHdrU.SU fmt ans bw {FS} ds f ldConst fr wordOf P using (land-unf)
 
+  -- (each landing applied in place, not opened: an open applies its whole module, and VBase applies
+  -- this one, so opens here cost VBase their modules' copies)
   land-done : ∀ {Δ} {ds′ : Defs Δ} {Es A B S U′} {g : LTm Δ A B} {k : Codeᴵ (Es ∣ B ∷ S) U′} {r : Ret U′ T₀}
                 {es : Slots Es} {v : MV A} {w : MV B} {os : Stk S} {n n′ t σ h k₀}
             → LitOK → PrimDone g → (R : Run ds′ g mone v n (gives w n′) t)
             → InvI (es ∥ v ∷ˢ os) r n h → BaseR (prim ds′ g ⨾ k) r (es ∥ v ∷ˢ os) n σ k₀
             → Land (StepI.i-prim {k = k} {r = r} {es = es} {os = os} R) σ k₀
-  land-done lok (cell-in q) R inv b = land-in-cell q R inv b
-  land-done lok (cell-out q) R inv b = land-outμ-cell q R inv b
-  land-done lok d-inl       R inv b = land-inl R inv b
-  land-done lok d-lam       R inv b = land-lam R inv b
-  land-done lok d-lamω      R inv b = land-lamω R inv b
-  land-done lok d-lamωᶜ     R inv b = land-lamωᶜ R inv b
-  land-done lok d-unf       R inv b = land-unf R inv b
-  land-done lok d-inr       R inv b = land-inr R inv b
-  land-done lok d-const     R inv b = land-lit lok R inv b
+  land-done lok (cell-in q) R inv b = Once.LinCore.VStepIn.SI.land-in-cell fmt ans bw {FS} ds f ldConst fr wordOf P q R inv b
+  land-done lok (cell-out q) R inv b = Once.LinCore.VStepOutM.SM.land-outμ-cell fmt ans bw {FS} ds f ldConst fr wordOf P q R inv b
+  land-done lok d-inl       R inv b = Once.LinCore.VStepTag.ST.land-inl fmt ans bw {FS} ds f ldConst fr wordOf P R inv b
+  land-done lok d-lam       R inv b = Once.LinCore.VStepHdr.SH.land-lam fmt ans bw {FS} ds f ldConst fr wordOf P R inv b
+  land-done lok d-lamω      R inv b = Once.LinCore.VStepHdrW.SW.land-lamω fmt ans bw {FS} ds f ldConst fr wordOf P R inv b
+  land-done lok d-lamωᶜ     R inv b = Once.LinCore.VStepHdrW.SW.land-lamωᶜ fmt ans bw {FS} ds f ldConst fr wordOf P R inv b
+  land-done lok d-unf       R inv b = Once.LinCore.VStepHdrU.SU.land-unf fmt ans bw {FS} ds f ldConst fr wordOf P R inv b
+  land-done lok d-inr       R inv b = Once.LinCore.VStepTag.ST.land-inr fmt ans bw {FS} ds f ldConst fr wordOf P R inv b
+  land-done lok d-const     R inv b = Once.LinCore.VStepTag.ST.land-lit fmt ans bw {FS} ds f ldConst fr wordOf P lok R inv b

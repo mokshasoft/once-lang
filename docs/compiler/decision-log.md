@@ -29426,3 +29426,12 @@ own SigOps.**
   - Each prim's step costs ~14 s, converting its concrete lowering (profile: `top`, `rel′`). So the prims are split: VStepHdr (core + `llam`, 43 s), VStepHdrW (`llamω`, `llamωᶜ`, 51 s, WATCH), VStepHdrU (`lunf`, 35 s).
 - **Wiring.** `PrimDone` gains `d-lam`, `d-lamω`, `d-lamωᶜ`, `d-unf`.
 - **Checked:** `make agda MODULE=VBase`.
+
+**D735 (2026-12-08, unattended, for review): a step's world agreement is read at every flat state with the machine's events so far.**
+- **The change.** `VRun.AgAt st σ = ∀ fs → ev-log fs ≡ ev-log σ → Agrees st fs` replaces `Agrees st (flatOf σ)` in `VRun.step`, `VRunAhead.BaseSim.step₀` and VBase's `Step`.
+  - `AgreesAllV` already holds this form (`∀ fs → PrimAt c → log ≡ L → …`); VRun only stopped narrowing it.
+- **Why.** An op's `OpVal` is about the state where its sigop runs, after `opRun` has buffered the argument (`bufIn`, `argM`, `ansM`), not about the step's start. The world answers by the history alone (GOAL: events are the observable), so any state with that history may be asked.
+- **Perf.**
+  - VBase's per-case `Case` keeps the reducing `Agrees st (flatOf σ)`, and `lift` converts. Only the prim case is a `Step` directly, so `o-prim-code` gets `AgAt`. Carrying `AgAt` through every case cost VBase ~12 s of CPU (57 s vs 45 s, measured both ways).
+  - VStepPrimD applies its landings in place rather than opening their modules. This was measured neutral; it is kept as the smaller instantiation.
+- **Checked:** `make agda MODULE=VBase`.

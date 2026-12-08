@@ -123,7 +123,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   v₀ = vstart m₀
   open Once.LinCore.VRun.VR fmt ans bw {FS} ds f ldConst fr wordOf ι
          (λ {s} {x} {y₀} {tp} {L} {L′} → o-op {s} {x} {y₀} {tp} {L} {L′})
-         (λ {s} {x} {tp} {L} {L′} → o-opend {s} {x} {tp} {L} {L′}) using (lo; VHalt; flatOf; KIn; module Whole)
+         (λ {s} {x} {tp} {L} {L′} → o-opend {s} {x} {tp} {L} {L′}) using (lo; VHalt; flatOf; AgAt; KIn; module Whole)
   open Agree {FS} (Program.U ds f) wordOf using (Agrees)
   open Once.LinCore.VBaseR.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module BaseR; module L)
   open L Pv using (Land; land)
@@ -174,14 +174,14 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   Step : ∀ {sh U′ sh′ U″} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m : Cfg sh} {n : ℕ} {t} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀}
            {m′ : Cfg sh′} {n′ : ℕ} → StepI c r m n t c′ r′ m′ n′ → Set
   Step {c = c} {r = r} {m = m} {n = n} {t = t} {c′ = c′} {r′ = r′} {m′ = m′} {n′ = n′} st =
-    ∀ {h σ k} → InvI m r n h → KIn c r m → BaseR c r m n σ k → Agrees st (flatOf σ)
+    ∀ {h σ k} → InvI m r n h → KIn c r m → BaseR c r m n σ k → AgAt st σ
     → Σ ℕ λ N → Σ ℕ λ k′ → (AheadR c′ r′ m′ n′ (stepsS Pv N σ) k′ ⊎ VHalt Pv c′ σ N)
         × LocState.ev-log (lo (stepsS Pv N σ)) ≡ LocState.ev-log (lo σ) ++ evsOf t
         × isLoop st + k′ ≤ Once.LinCore.LayerSim.vctrls fmt ans bw {FS} ldConst fr Pv N σ + k
 
   lift : ∀ {sh U′ sh′ U″} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m : Cfg sh} {n : ℕ} {t} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀}
            {m′ : Cfg sh′} {n′ : ℕ} {st : StepI c r m n t c′ r′ m′ n′} → Case st → Step st
-  lift o inv kin b ag = toAhead (o inv kin b ag)
+  lift o {σ = σ} inv kin b ag = toAhead (o inv kin b (ag (flatOf σ) refl))
 
   -- ★ the cases owed
   record Owed : Set₁ where
@@ -197,7 +197,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                       (run : Run ds′ g mone v n (gives w n′) t) {h σ k₀}
                   → InvI (es ∥ v ∷ˢ os) r n h → KIn (prim ds′ g ⨾ k) r (es ∥ v ∷ˢ os)
                   → (b : BaseR (prim ds′ g ⨾ k) r (es ∥ v ∷ˢ os) n σ k₀) → PrimCode b
-                  → Agrees (StepI.i-prim {k = k} {r = r} {es = es} {os = os} run) (flatOf σ)
+                  → AgAt (StepI.i-prim {k = k} {r = r} {es = es} {os = os} run) σ
                   → ¬ PrimDone g
                   → Land (StepI.i-prim {k = k} {r = r} {es = es} {os = os} run) σ k₀
       -- an op whose block halts (the image stops: VHalt)
@@ -269,7 +269,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                   (run : Run ds′ g mone v n (gives w n′) t) {h σ k₀}
               → InvI (es ∥ v ∷ˢ os) r n h → KIn (prim ds′ g ⨾ k) r (es ∥ v ∷ˢ os)
               → (b : BaseR (prim ds′ g ⨾ k) r (es ∥ v ∷ˢ os) n σ k₀) → PrimCode b
-              → Agrees (StepI.i-prim {k = k} {r = r} {es = es} {os = os} run) (flatOf σ)
+              → AgAt (StepI.i-prim {k = k} {r = r} {es = es} {os = os} run) σ
               → Dec (PrimDone g)
               → Land (StepI.i-prim {k = k} {r = r} {es = es} {os = os} run) σ k₀
     prim-code run inv kin b pc ag (yes c) = land-done o-lit c run inv b
@@ -293,7 +293,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       { P         = Step
       ; s-shuffle = λ s → lift (sh-case s)
       ; s-xchg    = λ g → lift (xchg-case g)
-      ; s-prim    = λ run → lift (λ inv kin b ag → land-prim run inv b (λ pc → prim-code run inv kin b pc ag (primDone? _)))
+      ; s-prim    = λ run inv kin b ag → toAhead (land-prim run inv b (λ pc → prim-code run inv kin b pc ag (primDone? _)))
       ; s-opend   = λ p → o-halt p
       ; s-case₁   = lift (λ inv kin b ag → land-case₁ inv b (land-disp₁ inv b))
       ; s-case₂   = lift (λ inv kin b ag → land-case₂ inv b (land-disp₂ inv b))
