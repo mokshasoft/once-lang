@@ -153,7 +153,9 @@ module SR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                   ; v-kr = kr-frame fm (offR[] r) kr ; v-run = ru }
       SL = saved-leave (AllocState.saved-frames al) al so refl
       FO : FrameOK σ′
-      FO = subst (1 ≤_) (sym (Frm.a-next fm)) nx , proj₁ SL , proj₂ SL
+      FO = ( subst (1 ≤_) (sym (Frm.a-next fm)) (proj₁ nx)
+           , λ x le → trans (Frm.a-free fm x []) (proj₂ nx x (subst (_≤ x) (Frm.a-next fm) le)) )
+         , proj₁ SL , proj₂ SL
       θ-of : ∀ {σ₁ σ₂ : VState} (q : σ₁ ≡ σ₂) (V : VRelated k r (es ∥ b ∷ˢ os) n σ₁)
            → VRelated.v-θ (subst (VRelated k r (es ∥ b ∷ˢ os) n) q V) ≡ VRelated.v-θ V
       θ-of refl V = refl

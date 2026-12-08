@@ -29336,3 +29336,17 @@ own SigOps.**
   - `land-disp₁` went from 69 s to 3.2 s; VStepLoop's `land-disp₂` got the same fix.
   - The VBase cone's slowest unit went from 59 s to 32 s, with no split.
 - **Same shape, left as is.** VStepCallB and VStepRet (23–27 s) can take the same fix.
+
+**D729 (2026-12-08, unattended, for review): a fresh block is live and no held id's. `FrameOK` keeps the counter's two facts; `VFresh` proves the freshness.**
+- **Why.** The machine's `instr-alloc-heap` bumps `next-heap-ref` and sets the new block's size, but never touches `freed`. A fresh cell is live (`LiveB`) only if no block at or past the counter is marked freed.
+  - The old flat proofs carried the same fact as a hypothesis (`CopyLoopRun`: `∀ r → next ≤ r → freed r ≡ false`).
+- **The counter's facts.** `VRel.Ctr al` is `1 ≤ next` (D728) and `∀ x → next ≤ x → freed x ≡ false`. It is `FrameOK`'s first component.
+  - The apex's `o-fs₀` now carries both for the start.
+  - `FrameKeep` gains `k-free`: blocks from the counter on keep their mark.
+  - It holds by `cong` wherever the allocator is unchanged, and by `Frm.a-free` on return.
+  - The sum arm's frees use `Freed.f-M-miss` with the cells below the counter (`Cells.c-below`).
+- **Freshness (`VFresh.fresh-held`).** Every held id placed off 0 lies below the counter.
+  - Per value, `vv-below`: a cell's block is live, so below the counter; a null nil sits at 0.
+  - Then over the configuration and the saved frames, by `InvH.i-exact`, the same split as `off-top`.
+  - At an allocation, the new block (the counter) is thus distinct from every held cell's, so the extended placement stays injective.
+- **Checked:** `make agda MODULE=VBase` and `VFresh`.

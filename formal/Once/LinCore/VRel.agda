@@ -228,9 +228,13 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   SavedOK []             (_ ∷ _)  = Data.Empty.⊥
   SavedOK ((f , b) ∷ fs) (s ∷ ss) = b ≡ Susp.sframe s × SavedOK fs ss
 
-  -- (D728) and the allocation counter past block 0 (the allocator's record): a fresh cell's block is ≥ 1
+  -- (D728) the allocation counter past block 0 (the allocator's record): a fresh cell's block is ≥ 1;
+  -- (D729) no block from the counter on freed: a fresh cell's block is live
+  Ctr : AllocState {FS} → Set
+  Ctr al = (1 ≤ AllocState.next-heap-ref al) × (∀ x → AllocState.next-heap-ref al ≤ x → AllocState.freed al x ≡ Data.Bool.false)
+
   FrameOK : VState → Set
-  FrameOK σ = 1 ≤ AllocState.next-heap-ref (Mem.alloc (VState.vmem σ))
+  FrameOK σ = Ctr (Mem.alloc (VState.vmem σ))
             × AllocState.frame-slots (Mem.alloc (VState.vmem σ)) ≡ VState.frame σ
             × SavedOK (AllocState.saved-frames (Mem.alloc (VState.vmem σ))) (VState.stack σ)
 
@@ -243,18 +247,23 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       k-frame : VState.frame τ ≡ VState.frame σ
       k-stack : VState.stack τ ≡ VState.stack σ
       k-next  : AllocState.next-heap-ref (Mem.alloc (VState.vmem τ)) ≡ AllocState.next-heap-ref (Mem.alloc (VState.vmem σ))
+      k-free  : ∀ x → AllocState.next-heap-ref (Mem.alloc (VState.vmem σ)) ≤ x
+              → AllocState.freed (Mem.alloc (VState.vmem τ)) x ≡ AllocState.freed (Mem.alloc (VState.vmem σ)) x
 
   keep-refl : ∀ {σ} → FrameKeep σ σ
-  keep-refl = fk refl refl refl refl refl
+  keep-refl = fk refl refl refl refl refl (λ _ _ → refl)
 
   keep-by : ∀ {σ τ τ′} → τ ≡ τ′ → FrameKeep σ τ′ → FrameKeep σ τ
   keep-by refl k = k
 
   keep-trans : ∀ {σ τ υ} → FrameKeep σ τ → FrameKeep τ υ → FrameKeep σ υ
-  keep-trans (fk a b c d e) (fk a′ b′ c′ d′ e′) = fk (trans a′ a) (trans b′ b) (trans c′ c) (trans d′ d) (trans e′ e)
+  keep-trans (fk a b c d e g) (fk a′ b′ c′ d′ e′ g′) =
+    fk (trans a′ a) (trans b′ b) (trans c′ c) (trans d′ d) (trans e′ e) (λ x le → trans (g′ x (subst (_≤ x) (sym e) le)) (g x le))
 
   frame-keep : ∀ {σ τ} → FrameKeep σ τ → FrameOK σ → FrameOK τ
-  frame-keep (fk a b c d e) (o , p , q) = subst (1 ≤_) (sym e) o , trans a (trans p (sym c)) , subst₂ SavedOK (sym b) (sym d) q
+  frame-keep (fk a b c d e g) ((o , z) , p , q) =
+      (subst (1 ≤_) (sym e) o , λ x le → trans (g x (subst (_≤ x) e le)) (z x (subst (_≤ x) e le)))
+    , trans a (trans p (sym c)) , subst₂ SavedOK (sym b) (sym d) q
 
   record VRelated {sh U′} (c : Codeᴵ sh U′) (r : Ret U′ T₀) (m : Cfg sh) (n : ℕ) (σ : VState) : Set where
     field

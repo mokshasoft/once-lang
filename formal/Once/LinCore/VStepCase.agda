@@ -160,7 +160,7 @@ module SC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         eb = trans (cong (λ bs → blockAt bs (CaseAt.l₁ C)) hb) (trans (sym (bAt-blockAt (St.blks F) (CaseAt.l₁ C))) (CaseAt.blk₁ C))
         E = trans (brt-at σ (trans hc (CaseAt.at C)) (proj₁ tg) refl ru) (jump0 σ (CaseAt.l₁ C) eb)
         W′ = arm ρ (CaseAt.L₁ C) σ θ hb hf (pe , payload-of ab (proj₂ tg) va , po) (bv , (below-payload A ab bab , bo)) kr ru
-    in subst (VRelated _ _ _ _) (sym E) W′ , θ-subst (sym E) W′ , cong logOf E , keep-by {σ = σ} E (fk refl refl refl refl refl)
+    in subst (VRelated _ _ _ _) (sym E) W′ , θ-subst (sym E) W′ , cong logOf E , keep-by {σ = σ} E (fk refl refl refl refl refl (λ _ _ → refl))
 
   -- ★ an `inr`: the second arm
   step-case₂ : ∀ {Es A B S U′} {c₁ : Codeᴵ (Es ∣ A ∷ S) U′} {c₂ : Codeᴵ (Es ∣ B ∷ S) U′} {r : Ret U′ T₀}
@@ -177,7 +177,7 @@ module SC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         up = CaseAt.fr₂ C
         W′ = arm ρ (CaseAt.L₂ C) σ θ hb hf (pe , payload-of ab (proj₂ tg) vb , po)
                  (belowA-up v bv up , (below-up (payload B ab) (below-payload B ab bab) up , belowA-up o bo up)) kr ru
-    in subst (VRelated _ _ _ _) (sym E) W′ , θ-subst (sym E) W′ , cong logOf E , keep-by {σ = σ} E (fk refl refl refl refl refl)
+    in subst (VRelated _ _ _ _) (sym E) W′ , θ-subst (sym E) W′ , cong logOf E , keep-by {σ = σ} E (fk refl refl refl refl refl (λ _ _ → refl))
 
   -- the point at a case: lowered, or a loop's dispatch
   low? : ∀ {sh U′} {c : Codeᴵ sh U′} (p : VPnt c) → LowPt p ⊎ (LowPt p → ⊥)
@@ -203,7 +203,7 @@ module SC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         E = trans (brt-at σ (trans hc (ECaseAt.at C)) (proj₁ tg) refl ru) (jump0 σ (ECaseAt.l₁ C) eb)
         W′ = arm ρ (ECaseAt.L₁ C) σ θ hb hf ((payload-of t (proj₂ tg) ve , (pt , pen)) , po)
                  ((below-payload E₁ t bt , (bt , ben)) , bo) kr ru
-    in subst (VRelated _ _ _ _) (sym E) W′ , θ-subst (sym E) W′ , cong logOf E , keep-by {σ = σ} E (fk refl refl refl refl refl)
+    in subst (VRelated _ _ _ _) (sym E) W′ , θ-subst (sym E) W′ , cong logOf E , keep-by {σ = σ} E (fk refl refl refl refl refl (λ _ _ → refl))
 
   step-ecase₂ : ∀ {E₁ E₂ Es S U′} {c₁ : Codeᴵ (E₁ ∷ (E₁ ⊕t E₂) ∷ Es ∣ S) U′} {c₂ : Codeᴵ (E₂ ∷ (E₁ ⊕t E₂) ∷ Es ∣ S) U′}
                   {r : Ret U′ T₀} {e es} {os : Stk S} {n σ}
@@ -219,4 +219,4 @@ module SC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         up = ECaseAt.fr₂ C
         W′ = arm ρ (ECaseAt.L₂ C) σ θ hb hf ((payload-of t (proj₂ tg) ve , (pt , pen)) , po)
                  ((below-up (payload E₂ t) (below-payload E₂ t bt) up , (below-up t bt up , belowA-up en ben up)) , belowA-up on bo up) kr ru
-    in subst (VRelated _ _ _ _) (sym E) W′ , θ-subst (sym E) W′ , cong logOf E , keep-by {σ = σ} E (fk refl refl refl refl refl)
+    in subst (VRelated _ _ _ _) (sym E) W′ , θ-subst (sym E) W′ , cong logOf E , keep-by {σ = σ} E (fk refl refl refl refl refl (λ _ _ → refl))

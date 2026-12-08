@@ -244,7 +244,7 @@ module SL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         V′ = record { v-θ = θ ; v-pt = vp-low ρ (LoopAt.Lb La)
                     ; v-here = refl , hb , hf , cfg-fresh nm nm s₂ m (cfgN-sized nm m hn) hn , freshS-below nm s₂
                     ; v-kr = kr-loop ρ L (cfgN-sized nm m hn) kr ; v-run = ru }
-    in subst (VRelated b _ m n) (sym Eq) V′ , θ-subst (sym Eq) V′ , cong logOf Eq , vctrl-jmp σ hj ru , keep-by {σ = σ} Eq (fk refl refl refl refl refl)
+    in subst (VRelated b _ m n) (sym Eq) V′ , θ-subst (sym Eq) V′ , cong logOf Eq , vctrl-jmp σ hj ru , keep-by {σ = σ} Eq (fk refl refl refl refl refl (λ _ _ → refl))
 
   ----------------------------------------------------------------------
   -- 4. ★ step₀'s case: the loop's entry
@@ -332,6 +332,6 @@ module SL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             (base W′ hfb
                   (λ {h′} inv′ → subst (λ θ′ → Inj θ′ h′) (sym θW)
                      (inj-keep st₂ (proj₂ mid) [] inj₁ inv′))
-                  (hfc , hfr) (frame-keep (keep-by {σ = σ} Eq (fk refl refl refl refl refl)) fok))
+                  (hfc , hfr) (frame-keep (keep-by {σ = σ} Eq (fk refl refl refl refl refl (λ _ _ → refl))) fok))
             refl (trans (cong logOf Eq) (sym (++-identityʳ _)))
             (subst (λ z → 0 + (((if cnt then 1 else 0) + 0) + k₀) ≤ (z + 0) + k₀) (sym VC) (cnt-le₂ cnt k₀))

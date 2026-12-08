@@ -120,6 +120,6 @@ module SD {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             (base W′ hf₁
                   (λ {h′} inv′ → subst (λ θ′ → Inj θ′ h′) (sym θW)
                      (inj-keep st₁ (InvI.i-h inv) [] (inj (InvI.i-h inv)) inv′))
-                  hfr (frame-keep (keep-by {σ = σ} Eq (fk refl refl refl refl refl)) fok))
+                  hfr (frame-keep (keep-by {σ = σ} Eq (fk refl refl refl refl refl (λ _ _ → refl))) fok))
             refl (trans (cong logOf Eq) (sym (++-identityʳ _)))
             (subst (λ z → 0 + k₀ ≤ (z + 0) + k₀) (sym VC) (n≤1+n k₀))

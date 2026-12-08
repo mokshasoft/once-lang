@@ -126,7 +126,7 @@ module SX {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
            ; v-here = (hc , hb , hf , (pe , (px , (pa , pr))) , (be , (bp , (bl , br)))) ; v-kr = kr ; v-run = ru } inv inj =
     length dn + length nl , (subst (λ τ → VRelated k r (es ∥ mmu i w ∷ˢ v ∷ˢ os) n τ) (sym EQ) rel′ , θ-subst (sym EQ) rel′)
     , trans (cong logOf EQ) (trans (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ R2)))))) (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ R1))))))
-    , keep-by {σ = σ} EQ (fk (cong AllocState.frame-slots ALL) (cong AllocState.saved-frames ALL) refl refl (cong AllocState.next-heap-ref ALL))
+    , keep-by {σ = σ} EQ (fk (cong AllocState.frame-slots ALL) (cong AllocState.saved-frames ALL) refl refl (cong AllocState.next-heap-ref ALL) (λ x _ → cong (λ a → AllocState.freed a x) ALL))
     where
       c   = St.fresh σL
       NW  = wsz (LF∙ F₁ (μt F₁))

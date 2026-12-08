@@ -112,7 +112,7 @@ module SN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   out-nil {G} {Es} {S} {c = c} {r} {es} {os} {n} {σ} {θ} {F} ρ nn nv no ec {kk} kg σL fi hc hb hf pe po bn bv bo kr ru gn =
     N , (subst (VRelated c r (vw (minl mone) es ∥ os) n) (sym EQ) W₃ , θ-subst (sym EQ) W₃)
       , trans (cong logOf EQ) LG
-      , keep-by {σ = σ} EQ (fk (cong AllocState.frame-slots AL) (cong AllocState.saved-frames AL) refl refl (cong AllocState.next-heap-ref AL))
+      , keep-by {σ = σ} EQ (fk (cong AllocState.frame-slots AL) (cong AllocState.saved-frames AL) refl refl (cong AllocState.next-heap-ref AL) (λ x _ → cong (λ a → AllocState.freed a x) AL))
     where
       w′ = wsz (LF∙ G (μt (Kone ⊕f G)))
       w  = suc w′
@@ -233,7 +233,7 @@ module SN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
            fi hc hb hf pe po bn bv bo kr ru gn pb vvp atc =
     N , (subst (VRelated c r (vw (minr pl) es ∥ os) n) (sym EQ) W₃ , θ-subst (sym EQ) W₃)
       , trans (cong logOf EQ) (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ LR)))))
-      , keep-by {σ = σ} EQ (fk (cong AllocState.frame-slots AL) (cong AllocState.saved-frames AL) refl refl (cong AllocState.next-heap-ref AL))
+      , keep-by {σ = σ} EQ (fk (cong AllocState.frame-slots AL) (cong AllocState.saved-frames AL) refl refl (cong AllocState.next-heap-ref AL) (λ x _ → cong (λ a → AllocState.freed a x) AL))
     where
       w′ = wsz (LF∙ G (μt (Kone ⊕f G)))
       w  = suc w′

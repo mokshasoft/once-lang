@@ -33,6 +33,7 @@ open import Data.Bool using (Bool; true; false)
 open import Data.List using (List; []; _∷_; _++_; map; upTo; length)
 open import Data.List.Properties using (length-upTo)
 open import Data.List.Relation.Unary.All using (All; []; _∷_; tabulate)
+import Data.List.Relation.Unary.All
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
@@ -116,7 +117,7 @@ module SS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VSumAdd fmt {FS} using (bitsF)
   open Width bitsF using (fromℤ)
 
-  open Once.LinCore.VSumLoop.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (argsOf; Kept; Freed; module Freed)
+  open Once.LinCore.VSumLoop.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (argsOf; Kept; Freed; module Freed; module Cells)
   open Once.LinCore.VSumSeg.S fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (heads; vv-lseg; cells-of; ids-cnt; freed-frm)
   open Once.LinCore.VSumCall.C fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (module Call)
   open Once.LinCore.VSumAns.A fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (lit; module Ans)
@@ -197,7 +198,7 @@ module SS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                             , trans (cong (λ cd → stepsS Pv N (vstate (VState.frame σ) (VState.blocks σ) cd (VState.env σ) (VState.vmem σ) (VState.stack σ))) at-code)
                                     (trans RUN (cong (λ w → vstate (VState.frame σ) (VState.blocks σ) cK (set (VState.env σ) cc w) m′ (VState.stack σ)) ANS))
                             , (REL m′ FD , REL-θ m′ FD) , Freed.f-log FD
-                            , (fk (cong AllocState.frame-slots (Freed.f-al FD)) (cong AllocState.saved-frames (Freed.f-al FD)) refl refl (cong AllocState.next-heap-ref (Freed.f-al FD)))
+                            , (fk (cong AllocState.frame-slots (Freed.f-al FD)) (cong AllocState.saved-frames (Freed.f-al FD)) refl refl (cong AllocState.next-heap-ref (Freed.f-al FD)) (KFREE m′ FD))
       where
         θ = VRelated.v-θ V
         AC = at-call V
@@ -232,9 +233,17 @@ module SS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         eX : sets (λ _ → nothing) (VFun.params F) (wsE ++ xw ∷ []) wE ≡ just xw
         eX = subst (λ ps → sets (λ _ → nothing) ps (wsE ++ xw ∷ []) wE ≡ just xw) (sym (sum-params (idx κ∈) wE wC c s hf)) eX′
         is = map (place θ) (ids v)
+        CL = cells-of h inj (top-le es v os r inv) (InvH.i-le1 inv) (proj₂ (proj₂ argV))
         CR = callRun (VState.frame σ) (VState.blocks σ) cK (VState.stack σ) (VState.env σ) (VState.vmem σ) (aE ++ aV) cc
                (wsE ++ xw ∷ []) (heads v) is gA eX (heads-int v) (proj₂ (proj₂ LS))
-               (cells-of h inj (top-le es v os r inv) (InvH.i-le1 inv) (proj₂ (proj₂ argV))) (VRelated.v-run V)
+               CL (VRelated.v-run V)
+        -- (D729) the frees mark only the cells, all below the counter
+        KFREE : ∀ m′ (FD : Freed (VState.vmem σ) m′ is) → ∀ x → AllocState.next-heap-ref (Mem.alloc (VState.vmem σ)) Data.Nat.≤ x
+              → AllocState.freed (Mem.alloc m′) x ≡ AllocState.freed (Mem.alloc (VState.vmem σ)) x
+        KFREE m′ FD x le =
+          trans (cong (λ a → AllocState.freed a x) (Freed.f-al FD))
+                (Freed.f-M-miss FD x (Data.List.Relation.Unary.All.map
+                   (λ lt e → Data.Nat.Properties.<⇒≢ (Data.Nat.Properties.<-≤-trans lt le) (sym e)) (Cells.c-below CL)))
         SP = serials-place θ (ids v)
         OFF = off-top θ es v os r inv inj (ids v) (ids-all v)
         -- the answer: the image fold's value
