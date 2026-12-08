@@ -15,7 +15,7 @@
 
 open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _≤_)
 import Data.Nat.Properties
-open import Relation.Nullary using (¬_)
+open import Relation.Nullary using (¬_; does; yes; no)
 open import Relation.Nullary.Decidable using (dec-true; dec-false)
 import Data.List.Relation.Unary.All.Properties
 open import Data.List using (List; []; _∷_; _++_; length; take; drop)
@@ -43,10 +43,10 @@ open import Once.LinCore.Core fmt using (LTy; _⊗t_)
 open import Once.LinCore.Values fmt bw using (MV; mpair; mct; wsz)
 open import Once.LinCore.Keys fmt bw using (Univ)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
-open import Once.LinCore.VWords fmt ans bw using (module VRelW)
+open import Once.LinCore.VWords fmt ans bw using (module VRelW; ordW; lastW; initW)
 open import Once.LinCore.VCode fmt using (module Step)
 open import Once.LinCore.Code fmt bw using (Sh; _∣_; Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; see; tailˢ; seeAt; Cfg; _∥_)
-open import Once.LinCore.VLower fmt bw using (Nm; Nms; _∥ₙ_; freshV)
+open import Once.LinCore.VLower fmt bw using (Nm; Nms; _∥ₙ_; freshV; cellOrd; lastN; initN)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Membership.Propositional using (_∈_)
@@ -191,6 +191,86 @@ module N {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) w
                (Data.List.Relation.Unary.All.map (λ p → Data.Nat.Properties.<⇒≢ p) (freshV-ge n (suc c))))
              (set-hit e c w))
       (gets-sets-fresh (set e c w) n (suc c) ws (Data.Nat.Properties.suc-injective eq))
+
+  ----------------------------------------------------------------------
+  -- (D725) a null-nil cell's words loaded in its order (`cellOrd`: the last first) bind the names
+  -- as in order, the names distinct (fresh)
+  ----------------------------------------------------------------------
+
+  -- the name's word from an environment agreeing there
+  set-pt : ∀ e e′ x w m → e′ m ≡ e m → set e′ x w m ≡ set e x w m
+  set-pt e e′ x w m p = cong (λ v → Data.Bool.if does (m Data.Nat.≟ x) then just w else v) p
+
+  sets-pt : ∀ e e′ xs ws m → e′ m ≡ e m → sets e′ xs ws m ≡ sets e xs ws m
+  sets-pt e e′ []       ws       m p = p
+  sets-pt e e′ (x ∷ xs) []       m p = p
+  sets-pt e e′ (x ∷ xs) (w ∷ ws) m p = sets-pt (set e x w) (set e′ x w) xs ws m (set-pt e e′ x w m p)
+
+  -- binding a last name: the rest's binding, then it
+  sets-snoc : ∀ e xs ws x w → length xs ≡ length ws → sets e (xs ++ x ∷ []) (ws ++ w ∷ []) ≡ set (sets e xs ws) x w
+  sets-snoc e []       []       x w _  = refl
+  sets-snoc e (y ∷ xs) (v ∷ ws) x w eq = sets-snoc (set e y v) xs ws x w (Data.Nat.Properties.suc-injective eq)
+
+  -- a name bound first or last, the others not it: the same word everywhere
+  swap-pt : ∀ e L Lw I Iw m → All (λ y → ¬ L ≡ y) I → sets (set e L Lw) I Iw m ≡ set (sets e I Iw) L Lw m
+  swap-pt e L Lw I Iw m ni = sw (m Data.Nat.≟ L)
+    where
+      sw : Relation.Nullary.Dec (m ≡ L) → sets (set e L Lw) I Iw m ≡ set (sets e I Iw) L Lw m
+      sw (yes refl) = trans (sets-miss (set e L Lw) I Iw m ni) (trans (set-hit e m Lw) (sym (set-hit (sets e I Iw) m Lw)))
+      sw (no ne)    = trans (sets-pt e (set e L Lw) I Iw m (set-miss e L Lw m ne)) (sym (set-miss (sets e I Iw) L Lw m ne))
+
+  init-last : ∀ {X : Set} (d : X) ds → d ∷ ds ≡ initW d ds ++ lastW d ds ∷ []
+  init-last d []       = refl
+  init-last d (y ∷ ys) = cong (d ∷_) (init-last y ys)
+
+  len-init : ∀ {X : Set} (d : X) ds → length (initW d ds) ≡ length ds
+  len-init d []       = refl
+  len-init d (y ∷ ys) = cong suc (len-init y ys)
+
+  ord-pt : ∀ e d ds w ws → length ds ≡ length ws → All (λ y → ¬ lastW d ds ≡ y) (initW d ds)
+         → ∀ m → sets e (ordW (d ∷ ds)) (ordW (w ∷ ws)) m ≡ sets e (d ∷ ds) (w ∷ ws) m
+  ord-pt e d ds w ws eq ni m =
+    trans (swap-pt e (lastW d ds) (lastW w ws) (initW d ds) (initW w ws) m ni)
+          (sym (trans (cong₂ (λ a b → sets e a b m) (init-last d ds) (init-last w ws))
+                      (cong (λ g → g m) (sets-snoc e (initW d ds) (initW w ws) (lastW d ds) (lastW w ws)
+                                                   (trans (len-init d ds) (trans eq (sym (len-init w ws))))))))
+
+  -- the cell order on names is the one on words
+  cellOrd-ord : ∀ ns → cellOrd ns ≡ ordW ns
+  cellOrd-ord []       = refl
+  cellOrd-ord (n ∷ ns) = cong₂ _∷_ (lastN-w n ns) (initN-w n ns)
+    where
+      lastN-w : ∀ n ns → lastN (n ∷ ns) ≡ lastW n ns
+      lastN-w n []       = refl
+      lastN-w n (m ∷ ns) = lastN-w m ns
+      initN-w : ∀ n ns → initN (n ∷ ns) ≡ initW n ns
+      initN-w n []       = refl
+      initN-w n (m ∷ ns) = cong (n ∷_) (initN-w m ns)
+
+  -- fresh names: the last above the rest
+  fresh-last-ge : ∀ n c → c ≤ lastW c (proj₁ (freshV n (suc c)))
+  fresh-last-ge zero    c = Data.Nat.Properties.≤-refl
+  fresh-last-ge (suc n) c = Data.Nat.Properties.≤-trans (Data.Nat.Properties.n≤1+n c) (fresh-last-ge n (suc c))
+
+  fresh-init< : ∀ n c → All (_< lastW c (proj₁ (freshV n (suc c)))) (initW c (proj₁ (freshV n (suc c))))
+  fresh-init< zero    c = []
+  fresh-init< (suc n) c = fresh-last-ge n (suc c) ∷ fresh-init< n (suc c)
+
+  -- ★ a fresh range bound in the cell order reads back in order
+  gets-sets-ord : ∀ e n c ws → length ws ≡ n
+                → gets (sets e (cellOrd (proj₁ (freshV n c))) (ordW ws)) (proj₁ (freshV n c)) ≡ just ws
+  gets-sets-ord e zero    c []       _  = refl
+  gets-sets-ord e zero    c (w ∷ ws) ()
+  gets-sets-ord e (suc n) c []       ()
+  gets-sets-ord e (suc n) c (w ∷ ws) eq =
+    trans (cong (λ ns′ → gets (sets e ns′ (ordW (w ∷ ws))) ds) (cellOrd-ord ds))
+          (trans (gets-cong (sets e ds (w ∷ ws)) (sets e (ordW ds) (ordW (w ∷ ws))) ds
+                   (Data.List.Relation.Unary.All.tabulate (λ {m} _ →
+                      ord-pt e c (proj₁ (freshV n (suc c))) w ws
+                        (trans (freshV-len n (suc c)) (sym (Data.Nat.Properties.suc-injective eq)))
+                        (Data.List.Relation.Unary.All.map (λ lt → λ e′ → Data.Nat.Properties.<⇒≢ lt (sym e′)) (fresh-init< n c)) m)))
+                 (gets-sets-fresh e (suc n) c (w ∷ ws) eq))
+    where ds = proj₁ (freshV (suc n) c)
 
 ------------------------------------------------------------------------
 -- 2. ★ A VALUE AT NAMES; a pair's parts at its names' prefix and suffix
