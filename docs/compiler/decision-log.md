@@ -29224,3 +29224,8 @@ own SigOps.**
   - every step that leaves `r` alone passes it on;
   - the loop's entry adds `HFree (case k′ (loop b ⨾ k′))` from the loop's own `HFree`;
   - main's start is `[]ʳ`, so `tt`.
+
+**D718 (2026-12-08, unattended, for review): a round's end proved (`VStepLoop.land-reti`); `o-reti` leaves `Owed`.**
+- At `end` with `k ∷ⁱ r`, the only `KR` is `kr-loop`. That forces `k` to be the loop's `case k′ (loop b ⨾ k′)` and makes the end point's root the loop's (D716).
+- The end's code is the dispatch's `brt` (`dispK` ignores its builder state), so the machine stays (`stayL`).
+- The new point is `vp-disp ρ L nm`, with the end's names and the end's `CfgN`. `hf` comes from `HFreeR`'s head (D717).

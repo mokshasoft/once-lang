@@ -40,7 +40,7 @@ module Once.LinCore.VStepLoop
   where
 
 open import Once.LinCore.Core fmt using (One; Defs; LTm; LTy; _⊕t_)
-open import Once.LinCore.Image fmt bw using (Codeᴵ; loop; _⨾_; case)
+open import Once.LinCore.Image fmt bw using (Codeᴵ; loop; _⨾_; case; end)
 open import Once.LinCore.ImageRun fmt ans bw using (Ret; StepI; _∷ⁱ_)
 open import Once.LinCore.ImageSim fmt ans bw using (done)
 open import Once.LinCore.Code fmt bw using (_∣_; Cfg; _∥_; Slots; []ᵉ; vw; ln; Stk; []ˢ; _∷ˢ_)
@@ -75,7 +75,7 @@ module SL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VLoad.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (step-run)
   open Once.LinCore.VStepCase.SC fmt ans bw {FS} ds f ldConst fr wordOf P using (logOf; bAt-blockAt; below-up; belowA-up; θ-subst)
   open Once.LinCore.VBaseR.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module L)
-  open L P using (Land; land)
+  open L P using (Land; land; stayL)
 
   ----------------------------------------------------------------------
   -- 1. THE MACHINE: a jump with arguments
@@ -241,3 +241,22 @@ module SL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                           (InvI.i-h inv) [] (inj (InvI.i-h inv)) inv′)) ((hfk , (hfb , hfk)) , hfr))
              refl (trans LOG (sym (++-identityʳ _)))
              (subst (λ z → (if cnt then 1 else 0) + k₀ ≤ (z + 0) + k₀) (sym VC) (cnt-le cnt k₀))
+
+  ----------------------------------------------------------------------
+  -- 5. ★ step₀'s case: a round's end (`i-reti`): the loop's dispatch, the machine stays
+  ----------------------------------------------------------------------
+
+  -- the round's end names are the dispatch's; its root the loop's (`KR`'s index, D716), its code
+  -- block code (`HFreeR`, D717)
+  land-reti : ∀ {sh U′} {k : Codeᴵ sh U′} {r : Ret U′ T₀} {m n σ h k₀}
+            → InvI m (k ∷ⁱ r) n h → BaseR end (k ∷ⁱ r) m n σ k₀
+            → Land (StepI.i-reti {k = k} {r = r} {m = m} {n = n}) σ k₀
+  land-reti {k = k} {r} {m} {n} inv
+    (base record { v-θ = θ ; v-pt = vp-low ρ₁ (vlow nm ev k₁ kg σL fi) ; v-here = (hc , hb , hf , hn , _)
+                 ; v-kr = kr-loop ρ L kr ; v-run = ru } _ inj (hfk , hfr)) =
+    stayL (StepI.i-reti {k = k} {r = r} {m = m} {n = n})
+          (base record { v-θ = θ ; v-pt = vp-disp ρ L nm ; v-here = hc , hb , hf , hn ; v-kr = kr ; v-run = ru }
+                hfk
+                (λ inv′ → inj-keep (StepI.i-reti {k = k} {r = r} {m = m} {n = n}) (InvI.i-h inv) [] (inj (InvI.i-h inv)) inv′)
+                hfr)
+          refl refl
