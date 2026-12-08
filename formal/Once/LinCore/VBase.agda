@@ -53,6 +53,7 @@ import Once.LinCore.VBaseSum
 import Once.LinCore.VBaseP
 import Once.LinCore.VBaseO
 import Once.LinCore.VBaseC
+import Once.LinCore.VBaseE
 import Once.LinCore.VStepSum
 open import Once.LinCore.ImageSim fmt ans bw using (loops; isLoop; done)
 open import Once.LinCore.Code fmt bw using (_∣_; _∥_; Slots; Stk; _∷ˢ_; Cfg; Sh; see; start)
@@ -123,6 +124,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open LP Pv using (land-prim)
   open Once.LinCore.VBaseO.OB fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-eout-any; land-eoutq-any)
   open Once.LinCore.VBaseC.CB fmt ans bw {FS} ds f ldConst fr wordOf Pv using (Disp; land-case₁; land-case₂; land-ecase₁; land-ecase₂)
+  open Once.LinCore.VBaseE.EB fmt ans bw {FS} ds f ldConst fr wordOf Pv using (end-out)
   open Once.LinCore.VStepSum.SS fmt ans bw {FS} ds f ldConst fr wordOf Pv fP using (SumArch)
   open Once.LinCore.VBaseSum.SM fmt ans bw {FS} ds f ldConst fr wordOf Pv fP using (land-call)
 
@@ -167,11 +169,6 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       arch : SumArch
       o-start     : BaseR (mainᴵ ds f) []ʳ start 1 v₀ 0
       o-start-log : LocState.ev-log (lo v₀) ≡ []
-      o-end-out   : ∀ {m n σ k} → BaseR (end {sh = T₀}) []ʳ m n σ k
-                  → Σ ℕ λ N → LocState.halted (lo (stepsS Pv N σ)) ≡ true
-                      × ending (lo (stepsS Pv N σ)) ≡ (true , LocState.faulted (lo σ))
-                      × LocState.ev-log (lo (stepsS Pv N σ)) ≡ LocState.ev-log (lo σ)
-                      × LocState.halted (lo σ) ≡ false
       -- a layer-out of a null-laid μ (a join: item iv)
       o-eout-null  : ∀ {F₁ Es S U} {k : Codeᴵ (LF∙ F₁ (μt F₁) ∷ μt F₁ ∷ Es ∣ S) U} {r : Ret U T₀}
                        {es : Slots (μt F₁ ∷ Es)} {os : Stk S} {i v n} (eq : see es ≡ mmu i v) → muLay F₁ ≡ lay-null
@@ -307,7 +304,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       { start₀     = o-start
       ; start-log₀ = o-start-log
       ; step₀      = λ st inv kin b ag → step-elim cases st inv kin b ag
-      ; end-out₀   = o-end-out
+      ; end-out₀   = end-out
       ; no-halted₀ = no-halted₀ }
 
     -- ★★ the lowering's run, as LayerSim takes it

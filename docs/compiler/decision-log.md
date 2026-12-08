@@ -29186,3 +29186,8 @@ own SigOps.**
 - **What stays allowed:** `stuck` (`compᴵ lzero`), since it has no step.
 - **Removed from `Owed`:** `o-open1`, `o-nopen`, `o-reclose`, `o-recloseν`, `o-fopen`, `o-fopenν`, and the reads `o-openω`, `o-copen`, `o-copenν`. They are absurd from `BaseR.hf`.
 - **The obligation that remains:** `HFree` of every compiled universe block, at the call and return cases.
+
+**D713 (2026-12-08, unattended, for review): `BaseSim.end-out₀` proved (`VBaseE.end-out`).**
+- At `end` with `[]ʳ`, the only `KR` is `kr-main`, so the point's continuation is `VRel.mainK` and the code is `leave`.
+- One step (`leave-step`) gives the machine halted and left, with the log and the fault flag unchanged. `ending` is then `(true , faulted)`.
+- The proof takes no premise beyond `BaseR`. `o-end-out` is removed from `Owed`.
