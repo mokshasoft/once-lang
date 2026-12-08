@@ -340,6 +340,15 @@ module Lowering (U : Univ)
   callK : (Nm → VIns ℕ) → ℕ → (Nm → St → VCode ℕ × St) → St → VCode ℕ × St
   callK i w k σ = let r = freshN w σ in pre (i (proj₁ r) ∷ []) (k (proj₁ r) (proj₂ r))
 
+  -- ★ (D741, amends D712) a copy's reclose: a fresh cell `c′` of the old cell `c`'s shape, its self
+  -- pointer, the code words 1..4 copied through `t₁ … t₄`, the copied contents `xs` stored
+  recloseIs : ℕ → ℕ → Nm → Nm → List (VIns ℕ)
+  recloseIs c w xs ns =
+    let c′ = nth ns 0 ; t₁ = nth ns 1 ; t₂ = nth ns 2 ; t₃ = nth ns 3 ; t₄ = nth ns 4
+    in valloc c′ (hdr + w) ∷ vst c′ 0 c′
+       ∷ vld t₁ c 1 ∷ vst c′ 1 t₁ ∷ vld t₂ c 2 ∷ vst c′ 2 t₂
+       ∷ vld t₃ c 3 ∷ vst c′ 3 t₃ ∷ vld t₄ c 4 ∷ vst c′ 4 t₄ ∷ stN c′ hdr xs
+
   ----------------------------------------------------------------------
   -- ★ D513: a list's copy, the pointer-reversal loop (`CopyLoop`) over names: the buffer's
   -- words, the temporary, the chain, the cursor, the copy so far, a tag's name
@@ -569,6 +578,8 @@ module Lowering (U : Univ)
   lowI nm ncopy ev k σ = callK (vcallc (hd (topE nm)) 2 (topE nm)) 1 (λ rs → k (withTop nm rs)) σ
   lowI nm cfree ev k σ = pre (vcallc (hd (topO nm)) 3 (topO nm) [] ∷ []) (k (withTop nm []) σ)
   lowI nm nfree ev k σ = pre (vcallc (hd (topO nm)) 3 (topO nm) [] ∷ []) (k (withTop nm []) σ)
+  lowI nm (reclose {X = X}) ev k σ =
+    let r = freshN 5 σ in pre (recloseIs (hd (topE nm)) (wsz X) (topO nm) (proj₁ r)) (k (withTop nm (hd (proj₁ r) ∷ [])) (proj₂ r))
   lowI nm (lcopy {F = F} l) ev k σ = copyL (muLay F) (hd (topE nm)) (wsz (LF∙ F (μt F))) (λ rs → k (withTop nm rs)) σ
   -- ★ the loop: a head block over the whole shape's fresh names, the round, the dispatch on its
   -- sum (`inl`: the exit block, over the shape after; `inr`: the head again)
@@ -727,13 +738,9 @@ module Lowering (U : Univ)
       trampC : List (VFun ℕ)
       trampC = tfun j 0 (λ c as ns →
                  let xs = Data.List.take w ns ; rs = Data.List.take w (Data.List.drop w ns)
-                     c′ = nth ns (w + w) ; t₁ = nth ns (suc (w + w)) ; t₂ = nth ns (2 + (w + w))
-                     t₃ = nth ns (3 + (w + w)) ; t₄ = nth ns (4 + (w + w))
+                     qs = Data.List.drop (w + w) ns
                  in seqI (ldN c hdr xs) (vcall (nameOf j) xs rs ⨾
-                    seqI (valloc c′ (hdr + w) ∷ vst c′ 0 c′
-                          ∷ vld t₁ c 1 ∷ vst c′ 1 t₁ ∷ vld t₂ c 2 ∷ vst c′ 2 t₂
-                          ∷ vld t₃ c 3 ∷ vst c′ 3 t₃ ∷ vld t₄ c 4 ∷ vst c′ 4 t₄ ∷ stN c′ hdr rs)
-                         (ret (c′ ∷ []))))
+                    seqI (recloseIs c w rs qs) (ret (nth qs 0 ∷ []))))
                (w + w + 5) ∷ []
   -- a free: the contents out, the cell freed, then their free
   tramp j (kfree T₀) = if liveT j then trampF else []

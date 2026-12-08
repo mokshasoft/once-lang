@@ -381,7 +381,10 @@ module G (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
   lowI-g nm openω ev kg σ = grows-refl
   lowI-g nm nopen ev kg σ = grows-refl
   lowI-g nm copen ev kg σ = grows-refl
-  lowI-g nm reclose ev kg σ = grows-refl
+  -- (D741) a copy's reclose: five fresh names, the cell built
+  lowI-g nm (reclose {X = X}) ev {k} kg σ =
+    let r = freshN 5 σ in pre-g (recloseIs (hd (topE nm)) (wsz X) (topO nm) (proj₁ r)) (k (withTop nm (hd (proj₁ r) ∷ [])) (proj₂ r))
+                                (grows-from refl (freshN-≤ 5 σ) (kg _ _))
   lowI-g nm fopen ev kg σ = grows-refl
   lowI-g nm stuck ev kg σ = grows-refl
   -- the loop: its head and exit reserved, the round lowered, the head filled, the continuation, the exit filled

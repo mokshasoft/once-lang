@@ -29507,3 +29507,15 @@ own SigOps.**
 - **Rejected alternatives.**
   - A `KR` form per trampoline: new cases in `land-ret`/`kr-frame`/`kr-grow`/`kr-below`, and Lands containing two returns.
   - Inlining the tfun: it changes the emitted code, and is a separate optimisation.
+
+**D741 (2026-12-08, unattended, for review): a copy's `reclose` is a lowered instruction (amends D712 for reclose only; D740's W3).**
+- **The problem.** The copy trampoline's tail, `epop ⨾ reclose ⨾ end`, was neither HFree (D712) nor a lowered point, because `lowI reclose` was `leave`. So `o-ccopy` and `o-ncopy` could not land at the tfun's call point.
+- **The change.** `reclose` builds a cell, as `llam` does, so it is no cell part.
+  - `VLower.Lowering.recloseIs c w xs ns` is: valloc c′, the self pointer, code words 1..4 copied through t₁..t₄, and stN of the contents. It now lowers `reclose` (five fresh names), and `trampC`'s tail is `seqI (recloseIs c w rs qs) (ret (nth qs 0 ∷ []))`.
+  - `trampC` is the same instruction list as before over the same names.
+  - VBaseR: `HFreeI reclose` is ⊤. VLowAt: `reclose` is Straight, with a `preNext` clause. VLowBlocks: its growth comes from `freshN-≤ 5`.
+- **Emitted code: unchanged.**
+  - The old compiler was HEAD's binary; the new one was re-extracted (`make malonzo`) and rebuilt.
+  - Both compiled with `--vcode --save-temps` on x86_64, x86_32 and riscv64. The inputs were 113 compiler/test programs and 47 examples/tests/bench files.
+  - 396 program/target pairs give byte-identical `.s`, including closure programs (ana-capture, apply-eff-closure) whose images hold the live copy trampolines. 84 pairs (bench fragments and examples that do not compile) failed with both compilers.
+- **What remains owed.** `o-reclose` and `o-recloseν` return to Owed until their landings exist. Each is a cell build, as D734's header construction.

@@ -262,7 +262,8 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   fin-from : ∀ {σ σ′ r F} → St.blks σ′ ≡ St.blks σ → Fin σ r F → Fin σ′ r F
   fin-from {σ} {σ′} e (fin fn) = fin λ l le lt → fn l (subst (_≤ l) (cong length e) le) lt
 
-  -- the instructions with a next point (the rest: a loop, a list's copy, a trampoline's cell part)
+  -- the instructions with a next point (the rest: a loop, a list's copy, a trampoline's cell part;
+  -- (D741) not a copy's reclose: it builds a cell, a lowered instruction)
   Straight : ∀ {sh sh′} → Insᴵ sh sh′ → Set
   Straight (loop _)    = Data.Empty.⊥
   Straight (lcopy _)   = Data.Empty.⊥
@@ -270,7 +271,6 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   Straight openω       = Data.Empty.⊥
   Straight nopen       = Data.Empty.⊥
   Straight copen       = Data.Empty.⊥
-  Straight reclose     = Data.Empty.⊥
   Straight fopen       = Data.Empty.⊥
   Straight stuck       = Data.Empty.⊥
   -- (D621: a node built or read at a null-nil layout branches to a join block: `JoinAt`)
@@ -439,6 +439,10 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
     let r = freshN 1 σ in record { L′ = vlow (withTop nm (proj₁ r)) ec k kg (proj₂ r) (fin-from refl fi) ; ins = _ ∷ [] ; at = refl ; kk = refl }
   nextAt {i = ncopy} {c = c} (vlow nm (ei , ec) k kg σ fi) _ =
     let r = freshN 1 σ in record { L′ = vlow (withTop nm (proj₁ r)) ec k kg (proj₂ r) (fin-from refl fi) ; ins = _ ∷ [] ; at = refl ; kk = refl }
+  -- (D741) a copy's reclose: the fresh cell built (`recloseIs`), its name on top
+  nextAt {i = reclose {X = X₁}} (vlow nm (ei , ec) k kg σ fi) _ =
+    let r = freshN 5 σ in
+    preNext kg (recloseIs (hd (topE nm)) (wsz X₁) (topO nm) (proj₁ r)) (withTop nm (hd (proj₁ r) ∷ [])) ec (proj₂ r) refl fi
   nextAt {i = cfree} (vlow nm (ei , ec) k kg σ fi) _ = record { L′ = vlow (withTop nm []) ec k kg σ fi ; ins = _ ∷ [] ; at = refl ; kk = refl }
   nextAt {i = nfree} (vlow nm (ei , ec) k kg σ fi) _ = record { L′ = vlow (withTop nm []) ec k kg σ fi ; ins = _ ∷ [] ; at = refl ; kk = refl }
   nextAt {i = loop _} L b = Data.Empty.⊥-elim b
@@ -447,7 +451,6 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   nextAt {i = openω} L b = Data.Empty.⊥-elim b
   nextAt {i = nopen} L b = Data.Empty.⊥-elim b
   nextAt {i = copen} L b = Data.Empty.⊥-elim b
-  nextAt {i = reclose} L b = Data.Empty.⊥-elim b
   nextAt {i = fopen} L b = Data.Empty.⊥-elim b
   nextAt {i = stuck} L b = Data.Empty.⊥-elim b
 

@@ -56,7 +56,7 @@ import Once.LinCore.VRel
 ------------------------------------------------------------------------
 -- 1. ★ HALTED-FREE CODE: no `halted` on the code or in a loop's body, and
 -- (D712) no trampoline's cell part (`open1`, `openω`, `nopen`, `copen`,
--- `reclose`, `fopen`: only in the `ktr*` blocks, which are no universe
+-- `fopen`; D741: not `reclose`, a lowered instruction: only in the `ktr*` blocks, which are no universe
 -- block — the VCode trampolines are `VLower.tramp`'s, run whole by a cell's
 -- call). Block code: what a compiled block and main are.
 ------------------------------------------------------------------------
@@ -86,7 +86,6 @@ mutual
   HFreeI openω    = ⊥
   HFreeI nopen    = ⊥
   HFreeI copen    = ⊥
-  HFreeI reclose  = ⊥
   HFreeI fopen    = ⊥
   {-# CATCHALL #-}
   HFreeI _        = ⊤
