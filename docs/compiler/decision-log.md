@@ -29240,3 +29240,12 @@ own SigOps.**
 - **`inl`.** The jump goes to the exit block. Its parameters are fresh names after the sized template `withTop hn (replicate (wsz A) 0)`. `VLowAt.LoopAt` gains `tx`, the builder state those names are drawn from.
 - **`inr`.** The jump goes to the head block, whose parameters are fresh after the loop's own names (sized by D719). The image takes its `case₂` and then `i-loop` (`path = i-loop ⟫ done`). The credit is the round's count, paid by the `brt`'s control step.
 - **Module time.** The two lands sit in two modules because together they ran past the 60 s cap: VStepDisp 49 s, VStepLoop 42 s. Explicit types on the `let`-bound `Eq`/`W` made it slower (90 s), so they are left inferred.
+
+**D721 (2026-12-08, unattended, for review): main's start proved (`VBaseE.start-base`); VBase's `v₀` is now `vstart m₀`.**
+- **The start state.** `vstart m₀` is main's function at its entry: `fr mainV`, its blocks, its entry code, the empty environment, an empty suspension stack, and the memory `m₀`.
+- **The proof.** `BaseR` at `start` holds definitionally:
+  - the point is `vp-low r-main mainL`;
+  - `start`'s two units sit at empty names (`vone`), and `kr-main` covers the empty stack;
+  - `Inj` is vacuous, since no cell is held (`i-exact`);
+  - `hf-main` (D714) gives `HFree`, and the return stack is `[]ʳ`.
+- **Parameters.** VBase's parameter `v₀` becomes `m₀`, and `Owed.o-start` becomes `o-run₀` (m₀ not halted). The memory `m₀` is the flat machine's start, which the apex (EmitSim's side) supplies.

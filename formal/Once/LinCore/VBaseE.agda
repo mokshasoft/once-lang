@@ -6,7 +6,8 @@
 -- MAIN'S END (`BaseSim.end-out₀`). At `end` with the empty return stack
 -- the continuation is main's (`kr-main`: `VRel.mainK`), whose code is
 -- `leave`: one step, the machine halted and left, its log and fault flag
--- as they were.
+-- as they were. And main's START (`o-start`, D721): main's function at
+-- its entry, the empty environment and stack, over any memory not halted.
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -16,7 +17,7 @@ import Data.Nat
 open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.List using (List)
 open import Data.Product using (Σ; _×_; _,_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; cong)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
@@ -29,25 +30,39 @@ module Once.LinCore.VBaseE
   where
 
 open import Once.LinCore.Core fmt using (One; Defs; LTm)
+open import Once.LinCore.Code fmt bw using (start)
+open import Once.LinCore.Lowered fmt ans bw using (mainᴵ)
+open import Once.LinCore.HeldI fmt ans bw using (InvH; module InvH)
+open import Once.LinCore.VOff fmt ans bw using (Inj)
+open import Once.LinCore.VHFree fmt ans bw using (hf-main)
+open import Data.Nat using (_≤_)
+open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Unit using (tt)
+open import Data.List using ([]; _∷_)
+open import Data.List.Relation.Unary.All using ([])
 open import Once.LinCore.Image fmt bw using (end)
 open import Once.LinCore.ImageRun fmt ans bw using ([]ʳ)
 open import Once.LinCore.Keys fmt bw using (module ProgramW; univ)
-open import Once.LinCore.VCode fmt using (VFun; leave; module Machine; module Step)
+open import Once.LinCore.VLower fmt bw using (module ProgramV)
+open import Once.LinCore.VCode fmt using (VFun; module VFun; leave; module Machine; module Step)
 open import Once.LinCore.VLowAt fmt bw using (module At)
 open import Once.LinCore.LayerSim fmt ans bw using (locOf)
 import Once.LinCore.VRel
 import Once.LinCore.VBaseR
 import Once.LinCore.VLoad
+import Once.LinCore.VWords
 
 module EB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (Pv : List (VFun ℕ)) where
   open ProgramW ds f (univ ds f) refl using (U; ncty)
-  open Once.LinCore.VRel.R fmt ans bw {FS} ds f ldConst fr wordOf using (VRelated; T₀; vp-low; kr-main)
+  open Once.LinCore.VRel.R fmt ans bw {FS} ds f ldConst fr wordOf using (VRelated; T₀; vp-low; kr-main; r-main; mainL)
+  open ProgramV ds f (univ ds f) refl using (mainV)
+  open Once.LinCore.VWords.VRelW fmt ans bw {FS} U wordOf using (vone)
   open At U ncty using (vlow)
   open Once.LinCore.VBaseR.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem)
-  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; stepsS)
+  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; stepsS; ∅)
   open Once.LinCore.VLoad.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (step-run)
 
   private
@@ -69,3 +84,20 @@ module EB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   end-out {σ = σ} (base record { v-pt = vp-low ρ (vlow nm ev k kg σL fi) ; v-here = (hc , _) ; v-kr = kr-main ; v-run = ru } _ _ _) =
     let E = leave-step σ hc ru
     in 1 , cong (λ τ → LocState.halted (lo τ)) E , cong (λ τ → ending (lo τ)) E , cong (λ τ → LocState.ev-log (lo τ)) E , ru
+
+  -- ★ the start: main's function at its entry, nothing bound, nothing suspended
+  vstart : Mem → VState
+  vstart m₀ = vstate (fr mainV) (VFun.blocks mainV) (VFun.entry mainV) ∅ m₀ []
+
+  private
+    no-le : 1 ≤ 0 → ⊥
+    no-le ()
+
+  start-base : ∀ (m₀ : Mem) → LocState.halted (Mem.loc m₀) ≡ false → BaseR (mainᴵ ds f) []ʳ start 1 (vstart m₀) 0
+  start-base m₀ h =
+    base record { v-θ = λ _ → 0 ; v-pt = vp-low r-main mainL
+                ; v-here = refl , refl , refl , ((([] , refl , vone) , tt) , (([] , refl , vone) , tt)) , (([] , tt) , ([] , tt))
+                ; v-kr = kr-main ; v-run = h }
+         (hf-main ds f)
+         (λ inv i j hi hj _ → ⊥-elim (no-le (subst (1 ≤_) (InvH.i-exact inv i) hi)))
+         tt

@@ -67,7 +67,7 @@ open import Once.LinCore.VShuffle fmt ans bw using (Plumb)
 open import Once.LinCore.Events fmt ans bw using (ios)
 open import Once.LinCore.Total fmt ans bw using (WTr)
 open import Once.LinCore.StepOp fmt ans bw using (module Agree; evsOf; ioEvent)
-open import Once.LinCore.VCode fmt using (VFun; module Machine)
+open import Once.LinCore.VCode fmt using (VFun; module Machine; module Step)
 open import Once.LinCore.VLower fmt bw using (module Lowering; cellW; muLay; lay-null)
 open import Once.LinCore.Lower fmt bw using (nameOf; idx)
 open import Once.LinCore.Values fmt bw using (wsz)
@@ -99,7 +99,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                 → OpPath (opF s (toF (sdom s) (er x))) tp (inj₂ halted) → WTr (Once.LinCore.BudgetSound.W.Wι fmt ans bw ι) L tp L′
                 → ∀ fs → LocState.ev-log (FlatMachine.FlatState.floc {FS} fs) ≡ L
                 → Agree.OpHalt {FS} (Program.U ds f) wordOf s x (evsOf tp) fs)
-          (Pv : List (VFun ℕ)) (v₀ : Machine.VState {FS} {ℕ} Data.Nat._≟_ ldConst fr)
+          (Pv : List (VFun ℕ)) (m₀ : Step.Mem {FS} {ℕ} Data.Nat._≟_ ldConst)
           (fP : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} (alg : Tm Γ′ E (LF∙ F A) A)
                   (p : (bsig (just E) (μt F) A , kfold ds′ F alg) ∈ allK (univ ds f)) {r}
               → sumFold? F alg ≡ just r
@@ -109,6 +109,11 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open In (Program.U ds f) using (CIn)
   open Once.LinCore.VRel.R fmt ans bw {FS} ds f ldConst fr wordOf using (VRelated; module VRelated; T₀)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; stepsS)
+  open Once.LinCore.VBaseE.EB fmt ans bw {FS} ds f ldConst fr wordOf Pv using (end-out; vstart; start-base)
+
+  -- (D721) the start: main's function at its entry over the memory `m₀`
+  v₀ : VState
+  v₀ = vstart m₀
   open Once.LinCore.VRun.VR fmt ans bw {FS} ds f ldConst fr wordOf ι
          (λ {s} {x} {y₀} {tp} {L} {L′} → o-op {s} {x} {y₀} {tp} {L} {L′})
          (λ {s} {x} {tp} {L} {L′} → o-opend {s} {x} {tp} {L} {L′}) using (lo; VHalt; flatOf; KIn; module Whole)
@@ -126,7 +131,6 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open LP Pv using (land-prim)
   open Once.LinCore.VBaseO.OB fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-eout-any; land-eoutq-any)
   open Once.LinCore.VBaseC.CB fmt ans bw {FS} ds f ldConst fr wordOf Pv using (Disp; land-case₁; land-case₂; land-ecase₁; land-ecase₂)
-  open Once.LinCore.VBaseE.EB fmt ans bw {FS} ds f ldConst fr wordOf Pv using (end-out)
   open Once.LinCore.VStepLoop.SL fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-loop; land-reti; land-disp₂)
   open Once.LinCore.VStepDisp.SD fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-disp₁)
   open Once.LinCore.VStepSum.SS fmt ans bw {FS} ds f ldConst fr wordOf Pv fP using (SumArch)
@@ -171,7 +175,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   record Owed : Set₁ where
     field
       arch : SumArch
-      o-start     : BaseR (mainᴵ ds f) []ʳ start 1 v₀ 0
+      o-run₀      : LocState.halted (lo v₀) ≡ false
       o-start-log : LocState.ev-log (lo v₀) ≡ []
       -- a layer-out of a null-laid μ (a join: item iv)
       o-eout-null  : ∀ {F₁ Es S U} {k : Codeᴵ (LF∙ F₁ (μt F₁) ∷ μt F₁ ∷ Es ∣ S) U} {r : Ret U T₀}
@@ -289,7 +293,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     -- ★★ the base simulation
     baseSim : BaseSim
     baseSim = record
-      { start₀     = o-start
+      { start₀     = start-base m₀ o-run₀
       ; start-log₀ = o-start-log
       ; step₀      = λ st inv kin b ag → step-elim cases st inv kin b ag
       ; end-out₀   = end-out
