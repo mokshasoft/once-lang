@@ -52,6 +52,7 @@ import Once.LinCore.VBaseS
 import Once.LinCore.VBaseSum
 import Once.LinCore.VBaseP
 import Once.LinCore.VBaseO
+import Once.LinCore.VStepXchg
 import Once.LinCore.VBaseC
 import Once.LinCore.VBaseE
 import Once.LinCore.VStepLoop
@@ -70,7 +71,7 @@ open import Once.LinCore.Events fmt ans bw using (ios)
 open import Once.LinCore.Total fmt ans bw using (WTr)
 open import Once.LinCore.StepOp fmt ans bw using (module Agree; evsOf; ioEvent)
 open import Once.LinCore.VCode fmt using (VFun; module Machine; module Step)
-open import Once.LinCore.VLower fmt bw using (module Lowering; cellW; muLay; lay-null)
+open import Once.LinCore.VLower fmt bw using (module Lowering; cellW; MuLay; muLay; lay-cell; lay-null)
 open import Once.LinCore.Lower fmt bw using (nameOf; idx)
 open import Once.LinCore.Values fmt bw using (wsz)
 open import Once.LinCore.SumFoldRun fmt ans bw using (LIST)
@@ -132,6 +133,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VBaseP.PB fmt ans bw {FS} ds f ldConst fr wordOf using (PrimCode; module LP)
   open LP Pv using (land-prim)
   open Once.LinCore.VBaseO.OB fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-eout-any; land-eoutq-any)
+  open Once.LinCore.VStepXchg.SX fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-xchg-cell)
   open Once.LinCore.VBaseC.CB fmt ans bw {FS} ds f ldConst fr wordOf Pv using (Disp; land-case₁; land-case₂; land-ecase₁; land-ecase₂)
   open Once.LinCore.VStepLoop.SL fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-loop; land-reti; land-disp₂)
   open Once.LinCore.VStepDisp.SD fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-disp₁)
@@ -197,9 +199,10 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       -- (D724) a key no recognised sum fold's: the functions hold its block's own lowering under its index's name
       o-fn : ∀ {σ′ : BSig} {κ : Key σ′} (p : (σ′ , κ) ∈ allK (univ ds f)) → NotSum κ
            → Machine.findFn {FS} {ℕ} Data.Nat._≟_ ldConst fr Pv (e-fn (nameOf (idx p))) ≡ just (rootFun (r-blk p))
-      o-xchg : ∀ {Es F L S U} {e : LF∙ F (μt F) ≡ L} {k : Codeᴵ (Es ∣ μt F ∷ L ∷ S) U} {r : Ret U T₀} {es}
-               {x x′ : MV (μt F)} {a a′ : MV L} {os n}
-           → (g : Xchg e x a x′ a′) → Case (StepI.i-xchg {k = k} {r = r} {es = es} {os = os} {n = n} g)
+      -- an exchange of a null-laid μ (a cell's: VStepXchg, D726)
+      o-xchg-null : ∀ {Es F S U} {k : Codeᴵ (Es ∣ μt F ∷ LF∙ F (μt F) ∷ S) U} {r : Ret U T₀} {es}
+                      {x x′ : MV (μt F)} {a a′ : MV (LF∙ F (μt F))} {os n}
+                  → muLay F ≡ lay-null → (g : Xchg refl x a x′ a′) → Case (StepI.i-xchg {k = k} {r = r} {es = es} {os = os} {n = n} g)
       -- a case at a loop's dispatch
       o-icall : ∀ {Es g X A B S U} {k : Codeᴵ (Es ∣ B ∷ S) U} {r : Ret U T₀} {es : Slots Es} {i}
                 {lam : Lam once g X A B} {x a} {os : Stk S} {n}
@@ -252,12 +255,24 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         sh-dec s (inj₁ pl) inv kin b ag = land-shuffle s pl inv b
         sh-dec s (inj₂ np) = np-elim reads s np
 
+    -- the exchange, by the node's layout
+    xchg-dec : ∀ {Es F S U} {k : Codeᴵ (Es ∣ μt F ∷ LF∙ F (μt F) ∷ S) U} {r : Ret U T₀} {es}
+                 {x x′ : MV (μt F)} {a a′ : MV (LF∙ F (μt F))} {os n}
+             → (g : Xchg refl x a x′ a′) → (l : MuLay) → muLay F ≡ l → Case (StepI.i-xchg {k = k} {r = r} {es = es} {os = os} {n = n} g)
+    xchg-dec g lay-cell q inv kin b ag = land-xchg-cell q g inv b
+    xchg-dec g lay-null q = o-xchg-null q g
+
+    xchg-case : ∀ {Es F L S U} {e : LF∙ F (μt F) ≡ L} {k : Codeᴵ (Es ∣ μt F ∷ L ∷ S) U} {r : Ret U T₀} {es}
+                  {x x′ : MV (μt F)} {a a′ : MV L} {os n}
+              → (g : Xchg e x a x′ a′) → Case (StepI.i-xchg {k = k} {r = r} {es = es} {os = os} {n = n} g)
+    xchg-case {F = F} {e = refl} g = xchg-dec g (muLay F) refl
+
     -- ★ step₀'s cases
     cases : StepCases
     cases = record
       { P         = Step
       ; s-shuffle = λ s → lift (sh-case s)
-      ; s-xchg    = λ g → lift (o-xchg g)
+      ; s-xchg    = λ g → lift (xchg-case g)
       ; s-prim    = λ run → lift (λ inv kin b ag → land-prim run inv b (λ pc → o-prim-code run inv kin b pc ag))
       ; s-opend   = λ p → o-halt p
       ; s-case₁   = lift (λ inv kin b ag → land-case₁ inv b (land-disp₁ inv b))

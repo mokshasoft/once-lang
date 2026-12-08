@@ -29296,3 +29296,14 @@ own SigOps.**
   - the join's names hold `minr` of the payload.
 - **Untouched along both paths.** The heap, the allocator, the frame and the log. Every other name is below the point's counter, and the branch's names are above it.
 - **No new obligation.** A cell's value (`vmuC`) at this layout is absurd.
+
+**D726 (2026-12-08, unattended, for review): the tagged cell's exchange proved (`VStepXchg`). `o-xchg` narrows to `o-xchg-null`.**
+- **What it covers.** `xchg` on a `lay-cell` node `mmu i v` carrying the layer `w`. The lowering is `ldN` of the cell's words into fresh names, then `stN` of `w`'s words into the same cell.
+- **The machine.**
+  - `VLoad.stN-run` stores names' words into a live cell. The cell reads them back (`At`); every location off the block, or below the offset, is unchanged. The register guards reduce as for loads (`vst-cell`).
+  - The run is `ldN-run` then `stN-run`, joined by `steps-+` and a local `seqI-++`.
+- **The relation.** The heap change is a `Frm H H′ al al [θ i]`, so `vv-frame`, `envN-frame`/`stkN-frame` and `kr-frame` carry every other value across.
+  - `VOff.off-top` with `js = [i]` puts the env, the carried layer, the rest of the stack and the frames off `θ i`.
+  - The old layer `v` is off `θ i` too. If `θ j ≡ θ i` for a `j` in `v`, injectivity gives `j ≡ i`, so `i` would count twice in `mmu i v` against `i-le1`.
+  - The new node is `vmuC` over `w`'s words at the cell, with its block live as before. The old layer is bound at the fresh names.
+- **The dispatch.** VBase matches the exchange's equation as `refl` and splits on `muLay F`. The cell case is proved; the null case stays owed as `o-xchg-null` (a freeing layer-out, then a layer-in).
