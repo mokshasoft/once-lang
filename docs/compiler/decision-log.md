@@ -29467,3 +29467,17 @@ own SigOps.**
 - **Wiring.** `PrimDone` gains `d-op`. `land-done` takes the step's `PrimOk` contract and `FitS`, which VBase passes from `AgAt`/`FitS`. `lop` is no longer owed by `o-prim-code`.
 - **Cost.** VStepOp takes 52 s (18 s of it imports; the two `rel′` take 5 s each), so the landing is in its own module (22 s).
 - **Checked:** `make agda MODULE=VBase`.
+
+**D738 (2026-12-08, unattended, for review): an op whose block halts lands in one machine step.**
+- **The image step.** `i-opend` stops the image at `halted`. On the machine, the op's code (`opCode`, plain or comparison) begins with its sigop, `vop (opSig s (cmpOf s)) …`.
+- **The machine step (`VOpRun.halt-run`).**
+  - The sigop is run at the armed state by the world's halting contract at the machine's history: `HaltC s mo` is `OpHalt` at `opSig s mo`.
+  - Result: the machine is halted, the sigop's events are logged, and `ending` is kept. `ending` is kept because `faults ≡ false` and the sigop's gate passes; `Armed.a-end` comes from the buffer's `v-lft`/`v-flt`.
+  - An in-memory answer is refuted by the contract's `inMem ≡ false`.
+  - The split on `mo` comes before the base splits (`haltN`/`haltJ`), as exact splitting requires.
+- **VBase.** `VHaltOp.halt-step` gives VBase's `halt-case`: `VHalt` at N = 1, with N₀ = 0 the running start. `o-halt` is no longer owed.
+- **Checked:** `make agda MODULE=VBase`.
+- **Parallel work.** The user opted into ultracode for the independent `Owed` groups. A workflow (wf_5c4fd36d-11a) runs:
+  - provers on the null-layout prim code/`o-xchg-null`, `o-fn`, and the apex fields, each in new modules only;
+  - a read-only design proposal for the cell calls;
+  - a skeptical verifier for each.
