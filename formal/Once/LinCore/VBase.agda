@@ -183,7 +183,6 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       -- (D722) the start's reservation is main's frame
       o-fs₀       : FrameOK v₀
       o-start-log : LocState.ev-log (lo v₀) ≡ []
-      -- a layer-out of a null-laid μ (a join: item iv)
       o-prim-code : ∀ {Δ} {ds′ : Defs Δ} {Es A B S U} {g : LTm Δ A B} {k : Codeᴵ (Es ∣ B ∷ S) U} {r : Ret U T₀} {es v w os n n′ t}
                       (run : Run ds′ g mone v n (gives w n′) t) {h σ k₀}
                   → InvI (es ∥ v ∷ˢ os) r n h → KIn (prim ds′ g ⨾ k) r (es ∥ v ∷ˢ os)

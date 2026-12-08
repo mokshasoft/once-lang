@@ -50,11 +50,12 @@ open import Once.LinCore.VLower fmt bw using (module Lowering)
 module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS)
          (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (P : List (VFun ℕ)) where
   open Rel {FS} U wordOf using (W; At; cellLoc; cellPtr)
-  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; Mem; mem; module Mem; run; withI; named; set; sets; stepI; faultM)
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; Mem; mem; module Mem; run; withI; withO; named; set; sets; stepI; faultM)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; stepsS)
   open Once.LinCore.VNames.N fmt ans bw {FS} ldConst using (set-miss)
   open Once.LinCore.EmitStop fmt {FS} using (ns-heap; gate-ns; ld-res)
   open ExecFinal {FS} using (exec-load-at-resolved; exec-load-with-value)
+  open MemOps {FS} using (writeHeapMem; writeLoc)
   open Lowering U ncty using (seqI)
 
   -- the machine after `x` in `Input1`, the word in `Output`
@@ -131,3 +132,25 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
     in proj₁ r
        , trans (cong (stepsS P (length ds)) (tag-step frm bl (seqI (Data.List.map (λ n → vtag n t) ds) c) st d t e (mem s al) h)) (proj₁ (proj₂ r))
        , proj₂ (proj₂ r)
+
+  -- ★ (D726) a store into a cell's word: `Input1` the pointer, `Output` the word, the heap written there
+  stM : Mem → W → W → HeapLocation → Mem
+  stM m x y hl = mem (record (Mem.loc m) { regs = writeReg (writeReg (LocState.regs (Mem.loc m)) Input1 x) Output y
+                                         ; heapMem = writeHeapMem (LocState.heapMem (Mem.loc m)) hl y }) (Mem.alloc m)
+
+  writeLoc-dyn : ∀ (s : LocState FS) hl v → writeLoc s (AtDynamic hl) v ≡ record s { heapMem = writeHeapMem (LocState.heapMem s) hl v }
+  writeLoc-dyn s hl (SV-Ptr (AtStack f k))  = refl
+  writeLoc-dyn s hl (SV-Ptr (AtDynamic v))  = refl
+  writeLoc-dyn s hl (SV-Tag t)              = refl
+  writeLoc-dyn s hl (SV-Lit p v)            = refl
+  writeLoc-dyn s hl (SV-Code c)             = refl
+
+  vst-cell : ∀ i j m y → ExecFinal.in-block? {FS} (ExecFinal.live-size {FS} (Mem.alloc m)) (AtDynamic (cellLoc i (j + 0))) ≡ true
+           → run (store-at j) (withO y (withI (cellPtr i) m)) ≡ stM m (cellPtr i) y (cellLoc i (j + 0))
+  vst-cell i j (mem s al) y ib =
+    cong (λ L → mem L al)
+      (trans (cong (λ G → ExecFinal.exec-store-at-resolved {FS} (ExecFinal.live-size {FS} al) j G y s′) (gate-ns ns-heap al j))
+             (trans (cong (λ b → ExecFinal.exec-store-in-block {FS} b (AtDynamic (cellLoc i (j + 0))) y s′) ib)
+                    (writeLoc-dyn s′ (cellLoc i (j + 0)) y)))
+    where
+      s′ = record s { regs = writeReg (writeReg (LocState.regs s) Input1 (cellPtr i)) Output y }
