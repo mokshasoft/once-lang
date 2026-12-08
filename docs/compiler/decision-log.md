@@ -29177,3 +29177,12 @@ own SigOps.**
   - Checks: `make malonzo` (VLower.hs, ExprImage.hs regenerated), `cabal build`, extraction sync OK.
   - Asm diff of every bench/cata row × mode × arch × path, old vs new: 216/216 identical.
 - **Times:** VStepCase 36 s, VBaseC 22 s, VBase 50 s.
+
+**D712 (2026-12-08, unattended, for review): block code has no trampoline cell part (`VBaseR.HFreeI`); nine owed cases absurd.**
+- **The new rule.** `HFreeI` is ⊥ at `open1`, `openω`, `nopen`, `copen`, `reclose` and `fopen`.
+  - `Image.blockᴵ` emits these only in the `ktr*` blocks.
+  - Those keys are no universe block (VLower: "the image's trampoline keys are not in the universe").
+  - The VCode trampolines are `VLower.tramp`'s, which a cell's call runs whole. A related point never stands in a trampoline's cell part.
+- **What stays allowed:** `stuck` (`compᴵ lzero`), since it has no step.
+- **Removed from `Owed`:** `o-open1`, `o-nopen`, `o-reclose`, `o-recloseν`, `o-fopen`, `o-fopenν`, and the reads `o-openω`, `o-copen`, `o-copenν`. They are absurd from `BaseR.hf`.
+- **The obligation that remains:** `HFree` of every compiled universe block, at the call and return cases.

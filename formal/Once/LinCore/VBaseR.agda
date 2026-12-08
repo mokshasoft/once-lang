@@ -39,7 +39,7 @@ module Once.LinCore.VBaseR
   where
 
 open import Once.LinCore.Core fmt using (One; Defs; LTm)
-open import Once.LinCore.Image fmt bw using (Codeᴵ; Insᴵ; end; _⨾_; case; ecase; halted; loop)
+open import Once.LinCore.Image fmt bw using (Codeᴵ; Insᴵ; end; _⨾_; case; ecase; halted; loop; open1; openω; nopen; copen; reclose; fopen)
 open import Once.LinCore.ImageRun fmt ans bw using (Ret; StepI)
 open import Once.LinCore.ImageSim fmt ans bw using (StepsI; done; loops; isLoop)
 open import Once.LinCore.StepOp fmt ans bw using (evsOf; ioEvent)
@@ -54,7 +54,11 @@ import Data.Nat
 import Once.LinCore.VRel
 
 ------------------------------------------------------------------------
--- 1. ★ HALTED-FREE CODE: no `halted` on the code or in a loop's body
+-- 1. ★ HALTED-FREE CODE: no `halted` on the code or in a loop's body, and
+-- (D712) no trampoline's cell part (`open1`, `openω`, `nopen`, `copen`,
+-- `reclose`, `fopen`: only in the `ktr*` blocks, which are no universe
+-- block — the VCode trampolines are `VLower.tramp`'s, run whole by a cell's
+-- call). Block code: what a compiled block and main are.
 ------------------------------------------------------------------------
 
 mutual
@@ -67,6 +71,12 @@ mutual
 
   HFreeI : ∀ {sh sh′} → Insᴵ sh sh′ → Set
   HFreeI (loop b) = HFree b
+  HFreeI open1    = ⊥
+  HFreeI openω    = ⊥
+  HFreeI nopen    = ⊥
+  HFreeI copen    = ⊥
+  HFreeI reclose  = ⊥
+  HFreeI fopen    = ⊥
   {-# CATCHALL #-}
   HFreeI _        = ⊤
 

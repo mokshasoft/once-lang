@@ -22,7 +22,7 @@ open import Data.Maybe using (Maybe; just)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (⊤; tt)
-open import Data.Empty using (⊥)
+open import Data.Empty using (⊥; ⊥-elim)
 open import Function using (case_of_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
@@ -179,16 +179,6 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       o-eoutq-null : ∀ {F₁ Es S U} {k : Codeᴵ (LF∙ F₁ (μt F₁) ∷ μt F₁ ∷ Es ∣ S) U} {r : Ret U T₀}
                        {es : Slots (μt F₁ ∷ Es)} {os : Stk S} {i v n} (eq : see es ≡ mmu i v) → muLay F₁ ≡ lay-null
                    → Case (StepI.i-shuffle {k = k} {r = r} {n = n} (sh-eoutq {es = es} {os = os} eq))
-      -- the other reads through the top view's cell
-      o-openω  : ∀ {Es g X A B S} {lam : Lam many g X A B} {i x} {es : Slots (Fn many g A B ∷ Es)} {os : Stk S} {U}
-                   {k : Codeᴵ (X ∷ Fn many g A B ∷ Es ∣ S) U} {r : Ret U T₀} {n}
-                   (eq : see es ≡ mfn i lam x) → Case (StepI.i-shuffle {k = k} {r = r} {n = n} (sh-openω {es = es} {os = os} eq))
-      o-copen  : ∀ {Es kd g X A B S} {lam : Lam kd g X A B} {i x} {es : Slots (Fn kd g A B ∷ Es)} {os : Stk S} {U}
-                   {k : Codeᴵ (X ∷ Fn kd g A B ∷ Es ∣ S) U} {r : Ret U T₀} {n}
-                   (eq : see es ≡ mfn i lam x) → Case (StepI.i-shuffle {k = k} {r = r} {n = n} (sh-copen {es = es} {os = os} eq))
-      o-copenν : ∀ {Es F S S′} {i} {p : MV (Coalg F S ⊗t S)} {es : Slots (Nu F ∷ Es)} {os : Stk S′} {U}
-                   {k : Codeᴵ ((Coalg F S ⊗t S) ∷ Nu F ∷ Es ∣ S′) U} {r : Ret U T₀} {n}
-                   (eq : see es ≡ mnu i p) → Case (StepI.i-shuffle {k = k} {r = r} {n = n} (sh-copenν {es = es} {os = os} eq))
       -- a prim the point lowers to code
       o-prim-code : ∀ {Δ} {ds′ : Defs Δ} {Es A B S U} {g : LTm Δ A B} {k : Codeᴵ (Es ∣ B ∷ S) U} {r : Ret U T₀} {es v w os n n′ t}
                       (run : Run ds′ g mone v n (gives w n′) t) {h σ k₀}
@@ -255,22 +245,6 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       o-nfree : ∀ {Es F S S′ U} {c : Codeᴵ (Es ∣ One ∷ S′) U} {r : Ret U T₀} {es : Slots Es} {i}
                 {p : MV (Coalg F S ⊗t S)} {os : Stk S′} {n}
             → Case (StepI.i-nfree {c = c} {r = r} {es = es} {i = i} {p = p} {os = os} {n = n})
-      o-open1 : ∀ {Es g X A B S U} {k : Codeᴵ (Es ∣ (X ⊗t A) ∷ S) U} {r : Ret U T₀} {es i}
-                {lam : Lam once g X A B} {x a os n}
-            → Case (StepI.i-open1 {k = k} {r = r} {es = es} {i = i} {lam = lam} {x = x} {a = a} {os = os} {n = n})
-      o-nopen : ∀ {Es F S S′ U} {k : Codeᴵ (Es ∣ (Coalg F S ⊗t S) ∷ S′) U} {r : Ret U T₀} {es i}
-                {p : MV (Coalg F S ⊗t S)} {os n}
-            → Case (StepI.i-nopen {k = k} {r = r} {es = es} {i = i} {p = p} {os = os} {n = n})
-      o-reclose : ∀ {Es kd g X A B S U} {k : Codeᴵ (Fn kd g A B ∷ Es ∣ Fn kd g A B ∷ S) U} {r : Ret U T₀}
-                  {lam : Lam kd g X A B} {i x} {es : Slots (Fn kd g A B ∷ Es)} {x′ : MV X} {os n}
-              → (q : see es ≡ mfn i lam x) → Case (StepI.i-reclose {k = k} {r = r} {es = es} {x′ = x′} {os = os} {n = n} q)
-      o-recloseν : ∀ {Es F S S′ U} {k : Codeᴵ (Nu F ∷ Es ∣ Nu F ∷ S′) U} {r : Ret U T₀}
-                   {i} {p : MV (Coalg F S ⊗t S)} {es : Slots (Nu F ∷ Es)} {p′ : MV (Coalg F S ⊗t S)} {os n}
-               → (q : see es ≡ mnu i p) → Case (StepI.i-recloseν {k = k} {r = r} {es = es} {p′ = p′} {os = os} {n = n} q)
-      o-fopen : ∀ {Es kd g X A B S U} {k : Codeᴵ (Es ∣ X ∷ S) U} {r : Ret U T₀} {es i} {lam : Lam kd g X A B} {x : MV X} {os n}
-            → Case (StepI.i-fopen {k = k} {r = r} {es = es} {i = i} {lam = lam} {x = x} {os = os} {n = n})
-      o-fopenν : ∀ {Es F S S′ U} {k : Codeᴵ (Es ∣ (Coalg F S ⊗t S) ∷ S′) U} {r : Ret U T₀} {es i} {p : MV (Coalg F S ⊗t S)} {os n}
-             → Case (StepI.i-fopenν {k = k} {r = r} {es = es} {i = i} {p = p} {os = os} {n = n})
 
   module Sim (O : Owed) where
     open Owed O
@@ -284,9 +258,9 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       { Q = ShQ
       ; n-eout   = λ eq inv kin b ag → land-eout-any eq inv b (λ ln → o-eout-null eq ln inv kin b ag)
       ; n-eoutq  = λ eq inv kin b ag → land-eoutq-any eq inv b (λ ln → o-eoutq-null eq ln inv kin b ag)
-      ; n-openω  = λ eq → o-openω eq
-      ; n-copen  = λ eq → o-copen eq
-      ; n-copenν = λ eq → o-copenν eq }
+      ; n-openω  = λ eq inv kin b ag → ⊥-elim (proj₁ (BaseR.hf b))
+      ; n-copen  = λ eq inv kin b ag → ⊥-elim (proj₁ (BaseR.hf b))
+      ; n-copenν = λ eq inv kin b ag → ⊥-elim (proj₁ (BaseR.hf b)) }
 
     sh-case : ∀ {sh sh′} {i : Insᴵ sh sh′} {m m′ t} (s : Shuffle i m m′ t) → ShQ s
     sh-case s = sh-dec s (plumb? s)
@@ -320,12 +294,12 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       ; s-lcopy   = λ q → lift (o-lcopy q)
       ; s-cfree   = lift o-cfree
       ; s-nfree   = lift o-nfree
-      ; s-open1   = lift o-open1
-      ; s-nopen   = lift o-nopen
-      ; s-reclose = λ q → lift (o-reclose q)
-      ; s-recloseν = λ q → lift (o-recloseν q)
-      ; s-fopen   = lift o-fopen
-      ; s-fopenν  = lift o-fopenν }
+      ; s-open1   = (λ inv kin b ag → ⊥-elim (proj₁ (BaseR.hf b)))
+      ; s-nopen   = (λ inv kin b ag → ⊥-elim (proj₁ (BaseR.hf b)))
+      ; s-reclose = λ q → (λ inv kin b ag → ⊥-elim (proj₁ (BaseR.hf b)))
+      ; s-recloseν = λ q → (λ inv kin b ag → ⊥-elim (proj₁ (BaseR.hf b)))
+      ; s-fopen   = (λ inv kin b ag → ⊥-elim (proj₁ (BaseR.hf b)))
+      ; s-fopenν  = (λ inv kin b ag → ⊥-elim (proj₁ (BaseR.hf b))) }
 
     -- ★★ the base simulation
     baseSim : BaseSim
