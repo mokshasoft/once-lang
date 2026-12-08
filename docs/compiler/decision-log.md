@@ -29129,3 +29129,13 @@ own SigOps.**
     - `VBaseSum.land-sum`: the fold call, was D706's `base-sum`.
   - **`VBase` only assembles** (`toAhead`), the one place `VA` is applied.
 - **Times:** VBaseR 19 s, VBaseS 19 s, VBaseSum 23 s, VBase 29 s.
+
+**D708 (2026-12-08, unattended, for review): `step₀`'s case at a prim lowered to a renaming (`VBaseP`).**
+- **`ren-na`:** a renaming prim's run has mute events only (`VBaseR.Mute`: free, peek, tmp — no alloc, io or stop). It is proved by cases on the `Run`:
+  - a move gives `[]`;
+  - `drop` gives `freeAll`;
+  - temporaries are woven in;
+  - every other run's term lowers to `code`, so `renP … ≡ ren …` is absurd.
+- **`mute-na`/`mute-nio`** give `NoAlloc` (so `inj-keep` applies) and `ios t ≡ []`.
+- **`prim-θ`:** `step-prim-ren` keeps `θ`.
+- **`base-prim-ren` / `land-prim-ren`:** the machine stays (`stayL`).

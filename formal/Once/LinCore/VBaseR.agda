@@ -97,6 +97,33 @@ play-le : ∀ t h → NoAlloc t → ∀ j → play t h j ≤ h j
 play-le []      h []         j = ≤-refl
 play-le (e ∷ t) h (na ∷ nas) j = ≤-trans (play-le t (step e h) nas j) (step-le e h na j)
 
+-- ★ an event that touches no cell's birth and shows nothing: a free, a read, a temporary
+Mute : Ev → Set
+Mute (free _)    = ⊤
+Mute (peek _)    = ⊤
+Mute (tmp _)     = ⊤
+Mute (alloc _)   = ⊥
+Mute (io _ _ _)  = ⊥
+Mute (stp _ _)   = ⊥
+
+mute-na : ∀ {t} → All Mute t → NoAlloc t
+mute-na []                        = []
+mute-na {free _ ∷ _}    (_ ∷ ms)  = tt ∷ mute-na ms
+mute-na {peek _ ∷ _}    (_ ∷ ms)  = tt ∷ mute-na ms
+mute-na {tmp _ ∷ _}     (_ ∷ ms)  = tt ∷ mute-na ms
+mute-na {alloc _ ∷ _}   (() ∷ _)
+mute-na {io _ _ _ ∷ _}  (() ∷ _)
+mute-na {stp _ _ ∷ _}   (() ∷ _)
+
+mute-nio : ∀ {t} → All Mute t → ios t ≡ []
+mute-nio []                       = refl
+mute-nio {free _ ∷ _}   (_ ∷ ms)  = mute-nio ms
+mute-nio {peek _ ∷ _}   (_ ∷ ms)  = mute-nio ms
+mute-nio {tmp _ ∷ _}    (_ ∷ ms)  = mute-nio ms
+mute-nio {alloc _ ∷ _}  (() ∷ _)
+mute-nio {io _ _ _ ∷ _} (() ∷ _)
+mute-nio {stp _ _ ∷ _}  (() ∷ _)
+
 -- the invariant fixes the held counts
 invH-unique : ∀ {sh U T} {m : Cfg sh} {r : Ret U T} {n h₁ h₂} → InvH m r n h₁ → InvH m r n h₂ → ∀ i → h₁ i ≡ h₂ i
 invH-unique inv₁ inv₂ i = trans (InvH.i-exact inv₁ i) (sym (InvH.i-exact inv₂ i))
