@@ -52,6 +52,7 @@ import Once.LinCore.VBaseS
 import Once.LinCore.VBaseSum
 import Once.LinCore.VBaseP
 import Once.LinCore.VBaseO
+import Once.LinCore.VBaseC
 import Once.LinCore.VStepSum
 open import Once.LinCore.ImageSim fmt ans bw using (loops; isLoop; done)
 open import Once.LinCore.Code fmt bw using (_∣_; _∥_; Slots; Stk; _∷ˢ_; Cfg; Sh; see; start)
@@ -121,6 +122,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VBaseP.PB fmt ans bw {FS} ds f ldConst fr wordOf using (PrimCode; module LP)
   open LP Pv using (land-prim)
   open Once.LinCore.VBaseO.OB fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-eout-any; land-eoutq-any)
+  open Once.LinCore.VBaseC.CB fmt ans bw {FS} ds f ldConst fr wordOf Pv using (Disp; land-case₁; land-case₂; land-ecase₁; land-ecase₂)
   open Once.LinCore.VStepSum.SS fmt ans bw {FS} ds f ldConst fr wordOf Pv fP using (SumArch)
   open Once.LinCore.VBaseSum.SM fmt ans bw {FS} ds f ldConst fr wordOf Pv fP using (land-call)
 
@@ -206,16 +208,19 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       o-xchg : ∀ {Es F L S U} {e : LF∙ F (μt F) ≡ L} {k : Codeᴵ (Es ∣ μt F ∷ L ∷ S) U} {r : Ret U T₀} {es}
                {x x′ : MV (μt F)} {a a′ : MV L} {os n}
            → (g : Xchg e x a x′ a′) → Case (StepI.i-xchg {k = k} {r = r} {es = es} {os = os} {n = n} g)
-      o-case₁ : ∀ {Es A B S U} {c₁ : Codeᴵ (Es ∣ A ∷ S) U} {c₂ : Codeᴵ (Es ∣ B ∷ S) U} {r : Ret U T₀} {es : Slots Es} {a : MV A} {os : Stk S} {n}
-            → Case (StepI.i-case₁ {c₁ = c₁} {c₂ = c₂} {r = r} {es = es} {a = a} {os = os} {n = n})
-      o-case₂ : ∀ {Es A B S U} {c₁ : Codeᴵ (Es ∣ A ∷ S) U} {c₂ : Codeᴵ (Es ∣ B ∷ S) U} {r : Ret U T₀} {es : Slots Es} {b : MV B} {os : Stk S} {n}
-            → Case (StepI.i-case₂ {c₁ = c₁} {c₂ = c₂} {r = r} {es = es} {b = b} {os = os} {n = n})
-      o-ecase₁ : ∀ {E₁ E₂ Es S U} {c₁ : Codeᴵ (E₁ ∷ (E₁ ⊕t E₂) ∷ Es ∣ S) U} {c₂ : Codeᴵ (E₂ ∷ (E₁ ⊕t E₂) ∷ Es ∣ S) U}
-                 {r : Ret U T₀} {e es} {os : Stk S} {n}
-             → (q : see es ≡ minl e) → Case (StepI.i-ecase₁ {c₁ = c₁} {c₂ = c₂} {r = r} {es = es} {os = os} {n = n} q)
-      o-ecase₂ : ∀ {E₁ E₂ Es S U} {c₁ : Codeᴵ (E₁ ∷ (E₁ ⊕t E₂) ∷ Es ∣ S) U} {c₂ : Codeᴵ (E₂ ∷ (E₁ ⊕t E₂) ∷ Es ∣ S) U}
-                 {r : Ret U T₀} {e es} {os : Stk S} {n}
-             → (q : see es ≡ minr e) → Case (StepI.i-ecase₂ {c₁ = c₁} {c₂ = c₂} {r = r} {es = es} {os = os} {n = n} q)
+      -- a case at a loop's dispatch
+      o-case₁-disp : ∀ {Es A B S U} {c₁ : Codeᴵ (Es ∣ A ∷ S) U} {c₂ : Codeᴵ (Es ∣ B ∷ S) U} {r : Ret U T₀} {es : Slots Es} {a : MV A}
+                       {os : Stk S} {n} {h σ k₀}
+                   → InvI (es ∥ minl {B = B} a ∷ˢ os) r n h → KIn (case c₁ c₂) r (es ∥ minl {B = B} a ∷ˢ os)
+                   → (b : BaseR (case c₁ c₂) r (es ∥ minl {B = B} a ∷ˢ os) n σ k₀) → Disp b
+                   → Agrees (StepI.i-case₁ {c₁ = c₁} {c₂ = c₂} {r = r} {es = es} {a = a} {os = os} {n = n}) (flatOf σ)
+                   → Land (StepI.i-case₁ {c₁ = c₁} {c₂ = c₂} {r = r} {es = es} {a = a} {os = os} {n = n}) σ k₀
+      o-case₂-disp : ∀ {Es A B S U} {c₁ : Codeᴵ (Es ∣ A ∷ S) U} {c₂ : Codeᴵ (Es ∣ B ∷ S) U} {r : Ret U T₀} {es : Slots Es} {b′ : MV B}
+                       {os : Stk S} {n} {h σ k₀}
+                   → InvI (es ∥ minr {A = A} b′ ∷ˢ os) r n h → KIn (case c₁ c₂) r (es ∥ minr {A = A} b′ ∷ˢ os)
+                   → (b : BaseR (case c₁ c₂) r (es ∥ minr {A = A} b′ ∷ˢ os) n σ k₀) → Disp b
+                   → Agrees (StepI.i-case₂ {c₁ = c₁} {c₂ = c₂} {r = r} {es = es} {b = b′} {os = os} {n = n}) (flatOf σ)
+                   → Land (StepI.i-case₂ {c₁ = c₁} {c₂ = c₂} {r = r} {es = es} {b = b′} {os = os} {n = n}) σ k₀
       o-ret : ∀ {t Es B S U} {k : Codeᴵ (t ⊳ Es ∣ B ∷ S) U} {r : Ret U T₀} {es : Slots (t ⊳ Es)} {os : Stk S}
               {e′ : Slots (t ⊳ [])} {b : MV B} {n}
           → Case (StepI.i-ret {k = k} {r = r} {es = es} {os = os} {e′ = e′} {b = b} {n = n})
@@ -298,10 +303,10 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       ; s-xchg    = λ g → lift (o-xchg g)
       ; s-prim    = λ run → lift (λ inv kin b ag → land-prim run inv b (λ pc → o-prim-code run inv kin b pc ag))
       ; s-opend   = λ p → o-halt p
-      ; s-case₁   = lift o-case₁
-      ; s-case₂   = lift o-case₂
-      ; s-ecase₁  = λ q → lift (o-ecase₁ q)
-      ; s-ecase₂  = λ q → lift (o-ecase₂ q)
+      ; s-case₁   = lift (λ inv kin b ag → land-case₁ inv b (λ d → o-case₁-disp inv kin b d ag))
+      ; s-case₂   = lift (λ inv kin b ag → land-case₂ inv b (λ d → o-case₂-disp inv kin b d ag))
+      ; s-ecase₁  = λ q → lift (λ inv kin b ag → land-ecase₁ q inv b)
+      ; s-ecase₂  = λ q → lift (λ inv kin b ag → land-ecase₂ q inv b)
       ; s-call    = lift (λ inv kin b ag → land-call arch (λ ns → o-call ns inv kin b ag) inv (proj₁ kin) b)
       ; s-ret     = lift o-ret
       ; s-reti    = lift o-reti

@@ -85,6 +85,11 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
       -- the arms' names: the payload's, past the tag
       nm₁  : VLow.nm L₁ ≡ withTop (VLow.nm L) (payload A (topO (VLow.nm L)))
       nm₂  : VLow.nm L₂ ≡ withTop (VLow.nm L) (payload B (topO (VLow.nm L)))
+      -- the arms' builder states: the counter no lower (D711), the continuation the case's
+      fr₁  : St.fresh (VLow.σ L) ≤ St.fresh (VLow.σ L₁)
+      fr₂  : St.fresh (VLow.σ L) ≤ St.fresh (VLow.σ L₂)
+      k₁   : VLow.k L₁ ≡ VLow.k L
+      k₂   : VLow.k L₂ ≡ VLow.k L
 
   caseAt : ∀ {Es A B S T} {c₁ : Codeᴵ (Es ∣ A ∷ S) T} {c₂ : Codeᴵ (Es ∣ B ∷ S) T} (L : VLow (case c₁ c₂)) → CaseAt L
   caseAt {A = A} {B} {c₁ = c₁} {c₂} (vlow nm (e₁ , e₂) k kg σ fi) =
@@ -118,7 +123,8 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
                  (<-≤-trans σ<s₂ s₂≤a₁) g₂
       ; blk₂ = fill-final (length (St.blks s₁)) b₂ {a = proj₂ a₂} fi (<⇒≤ σ<s₁)
                  (<-≤-trans (<-≤-trans s₁<s₂ s₂≤σ₁) (grows-len g₂)) grows-refl
-      ; nm₁ = refl ; nm₂ = refl }
+      ; nm₁ = refl ; nm₂ = refl
+      ; fr₁ = ≤-refl ; fr₂ = Grows.fr (lowC-g n₁ c₁ e₁ kg s₂) ; k₁ = refl ; k₂ = refl }
 
   ----------------------------------------------------------------------
   -- ★ an environment case: the same, over the top entry
@@ -136,6 +142,10 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
       blk₂ : bAt (St.blks F) l₂ ≡ just (vblock [] (codeOf L₂))
       nm₁  : VLow.nm L₁ ≡ (payload E₁ (topE (VLow.nm L)) ∷ Nms.envN (VLow.nm L)) ∥ₙ Nms.opdN (VLow.nm L)
       nm₂  : VLow.nm L₂ ≡ (payload E₂ (topE (VLow.nm L)) ∷ Nms.envN (VLow.nm L)) ∥ₙ Nms.opdN (VLow.nm L)
+      fr₁  : St.fresh (VLow.σ L) ≤ St.fresh (VLow.σ L₁)
+      fr₂  : St.fresh (VLow.σ L) ≤ St.fresh (VLow.σ L₂)
+      k₁   : VLow.k L₁ ≡ VLow.k L
+      k₂   : VLow.k L₂ ≡ VLow.k L
 
   ecaseAt : ∀ {E₁ E₂ Es S T} {c₁ : Codeᴵ (E₁ ∷ (E₁ ⊕t E₂) ∷ Es ∣ S) T} {c₂ : Codeᴵ (E₂ ∷ (E₁ ⊕t E₂) ∷ Es ∣ S) T}
             (L : VLow (ecase c₁ c₂)) → ECaseAt L
@@ -169,7 +179,8 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
                  (<-≤-trans σ<s₂ s₂≤a₁) g₂
       ; blk₂ = fill-final (length (St.blks s₁)) b₂ {a = proj₂ a₂} fi (<⇒≤ σ<s₁)
                  (<-≤-trans (<-≤-trans s₁<s₂ s₂≤σ₁) (grows-len g₂)) grows-refl
-      ; nm₁ = refl ; nm₂ = refl }
+      ; nm₁ = refl ; nm₂ = refl
+      ; fr₁ = ≤-refl ; fr₂ = Grows.fr (lowC-g n₁ c₁ e₁ kg s₂) ; k₁ = refl ; k₂ = refl }
 
   ----------------------------------------------------------------------
   -- ★ a loop: its head block (the round, over fresh names; its end the dispatch) and its exit block (what follows,
@@ -214,7 +225,7 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
         s₂≤r₅ : length (St.blks s₂) ≤ length (St.blks (proj₂ r₅))
         s₂≤r₅ = subst (length (St.blks s₂) ≤_) (sym r₅≡) (≤-trans s₂≤r₃ r₃≤r₄)
         g₆ : Grows σ₄ (proj₂ r₆)
-        g₆ = grows-trans (grows-same (freshS-blks (withTop {B = B} hn (Data.List.replicate (wsz B) 0)) σ₄)) (lowC-g xn k′ ek kg (proj₂ r₅))
+        g₆ = grows-trans (grows-same (freshS-blks (withTop {B = B} hn (Data.List.replicate (wsz B) 0)) σ₄) (freshS-≤ (withTop {B = B} hn (Data.List.replicate (wsz B) 0)) σ₄)) (lowC-g xn k′ ek kg (proj₂ r₅))
         -- the round: below it the exit's fill, the continuation's growth, the head's fill
         f₁ = fin-fillˡ {σ′ = proj₂ r₃} (length (St.blks s₁)) bx fi (≤-trans (<⇒≤ σ<s₂) s₂≤r₃) (<-≤-trans s₁<s₂ s₂≤r₃)
         f₂ = fin-grow {σ′ = proj₂ r₃} f₁ g₆ ≤-refl

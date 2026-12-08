@@ -29159,3 +29159,21 @@ own SigOps.**
 - **`Sim O`:** `cases` → `baseSim : BaseSim` (`no-halted₀` from `HFree`) → `vlowered = Whole.vlowered (aheadSim baseSim)`. That is LayerSim's `VLowered`, the type `Certified` joins with `EmitSim`.
 - **What remains:** discharging `Owed`'s fields; each discharged one moves from the record into a case module.
 - **Times:** VBase 53 s / 2.9 GB, near the cap; split off `Sim` if it grows.
+
+**D711 (2026-12-08, unattended, for review): `step₀`'s case and ecase steps (`VStepCase`, `VBaseC`); the builder's counter only grows (`Grows.fr`); `VLower.opCode` at top level.**
+- **The step (`VStepCase`).** At a lowered point, `case c₁ c₂` is VLower's `brt` on the operand's tag word into the arms' blocks (`VLowAt.caseAt`).
+  - The machine takes one step (`brt-at`, `jump0`): an `inl`'s `SV-Tag 0` tests true, giving the first block. The memory is untouched.
+  - The arm's point holds the payload's names (`payload-of`: the words past the tag, the payload's length by `vv-len`).
+  - `ecase` is the same over the top view's entry. The slots must be a `vw`, since an `ln` slot's type is a product. The payload is viewed above the kept sum entry.
+- **The base case (`VBaseC`).**
+  - The arm is halted-free (`HFree (case a b) = HFree a × HFree b`).
+  - `Inj` is kept (`inj-keep`, empty trace), the log is kept, and the credit is kept (`isLoop` of a case is 0).
+  - A case at a loop's dispatch (`vp-disp`, branching with arguments) stays owed: `Owed.o-case₁-disp`/`o-case₂-disp`, premise `Disp b`.
+  - `o-ecase₁`/`o-ecase₂` are discharged and removed from `Owed`.
+- **`Grows.fr : St.fresh a ≤ St.fresh b`.** The second arm's names must be below its own builder state's counter, which is the state after the first arm's lowering. So "the builder only grows" now covers the name counter too.
+  - Threaded through every growth lemma: `freshV-≤`, `freshN-≤`, `freshA-≤`, `freshS-≤`, `lowP-≤`.
+  - `CaseAt`/`ECaseAt` gain `fr₁ fr₂ k₁ k₂`.
+- **`VLower.opCode`** (was where-local in `lowP`'s `lop` clause) is at top level, so `lowP-≤` can name it (as D695).
+  - Checks: `make malonzo` (VLower.hs, ExprImage.hs regenerated), `cabal build`, extraction sync OK.
+  - Asm diff of every bench/cata row × mode × arch × path, old vs new: 216/216 identical.
+- **Times:** VStepCase 36 s, VBaseC 22 s, VBase 50 s.

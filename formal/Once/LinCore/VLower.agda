@@ -48,6 +48,7 @@ open import Once.LinCore.Image fmt bw
 open import Once.LinCore.Values fmt bw using (wsz; hdr)
 open import Once.LinCore.Keys fmt bw
 open import Once.LinCore.Lower fmt bw using (nameOf; tl; idx; lentW; cmpOf; opSig)
+import Once.Arith.SigOp.Compare
 open import Once.LinCore.VCode fmt
 open import Once.LinCore.CoreOpt fmt using (sumFold?)
 open import Once.LinCore.Flat using (int)
@@ -235,6 +236,13 @@ module Lowering (U : Univ)
         ∷ vcode n₃ (tl jf) ∷ vst c 3 n₃ ∷ vcode n₄ (tl jo) ∷ vst c 4 n₄ ∷ stN c hdr xs)
        , proj₂ r
 
+  -- a sigop's code: plain, or a comparison as its block's sigop then the flag (D711: at top level,
+  -- so a proof names it)
+  opCode : (s : Sig) → Nm → ℕ → Maybe (Once.Arith.SigOp.Compare.CmpAt (Sig.sA s)) → List (VIns ℕ) × Nm × ℕ
+  opCode s ns σ nothing  = let r = freshV (wsz ⌜ scod s ⌝) σ in vop s ns (proj₁ r) ∷ [] , proj₁ r , proj₂ r
+  opCode s ns σ (just o) = let r = freshV 2 σ ; a = hd (proj₁ r) ; t = hd (Data.List.drop 1 (proj₁ r))
+                           in vop (opSig s (just o)) ns (a ∷ []) ∷ vnz t a ∷ [] , t ∷ [] , proj₂ r
+
   -- ★ a prim that emits code, at its argument's names: its instructions, its result's names
   -- (D611: over the name counter alone, so by its type it changes no block)
   lowP : ∀ {Γ} (ds : Defs Γ) {A B} (g : LTm Γ A B) → PrimIn ds g → Nm → ℕ → List (VIns ℕ) × Nm × ℕ
@@ -250,12 +258,7 @@ module Lowering (U : Univ)
     in ldN c 0 (proj₁ r) ++ vfree c (1 ⊔ wL) ∷ [] , proj₁ r , proj₂ r
   lowP ds (lconst v) p ns σ =
     let r = freshV 1 σ ; d = hd (proj₁ r) in vlit d v ∷ [] , d ∷ [] , proj₂ r
-  lowP ds (lop s) p ns σ = opCode (cmpOf s)
-    where
-      opCode : _ → List (VIns ℕ) × Nm × ℕ
-      opCode nothing  = let r = freshV (wsz ⌜ scod s ⌝) σ in vop s ns (proj₁ r) ∷ [] , proj₁ r , proj₂ r
-      opCode (just o) = let r = freshV 2 σ ; a = hd (proj₁ r) ; t = hd (Data.List.drop 1 (proj₁ r))
-                        in vop (opSig s (just o)) ns (a ∷ []) ∷ vnz t a ∷ [] , t ∷ [] , proj₂ r
+  lowP ds (lop s) p ns σ = opCode s ns σ (cmpOf s)
   lowP ds (llam {X = X} b γ) (kb , x) ns σ =
     let r = freshV 1 σ ; c = hd (proj₁ r)
         h = header c (wsz X) (idx kb) (idx (inCc x)) (idx (inFc x)) (idx kb) ns (proj₂ r)
