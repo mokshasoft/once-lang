@@ -52,7 +52,7 @@ open import Once.LinCore.Events fmt ans bw using (cnt; δ; δ-same; δ-≢)
 open import Once.LinCore.HeldI fmt ans bw using (InvH; module InvH)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VWords fmt ans bw using (module VRelW)
-open import Once.LinCore.VCode fmt using (VFun; module Machine; module Step)
+open import Once.LinCore.VCode fmt using (VFun; valloc; module Machine; module Step)
 open import Once.LinCore.VLower fmt bw
 open import Once.LinCore.VLowAt fmt bw
 open import Once.LinCore.VOff fmt ans bw using (Inj)
@@ -108,3 +108,169 @@ ext-inj {θ} {h} j x inj fr a b ha hb pa e = go (a ≟ᵢ j) (b ≟ᵢ j)
     go (no p)  (yes q) = ⊥-elim (below a p ha (trans e (atj b q)) (subst (1 ≤_) (trans e (atj b q)) pa))
     go (no p)  (no q)  = inj a b (held a p ha) (held b q hb) (subst (1 ≤_) (ext-no θ j x a p) pa)
                              (trans (sym (ext-no θ j x a p)) (trans e (ext-no θ j x b q)))
+
+private
+  size-selfD : ∀ n {q₀} szs (d : Dec (q₀ ≡ q₀)) → size-with-aux n {q₀} {q₀} szs d ≡ n
+  size-selfD n szs (yes _) = refl
+  size-selfD n szs (no ne) = ⊥-elim (ne refl)
+
+  size-missD : ∀ n {r q₀} szs → ¬ r ≡ q₀ → (d : Dec (r ≡ q₀)) → size-with-aux n {r} {q₀} szs d ≡ szs r
+  size-missD n szs ne (yes e) = ⊥-elim (ne e)
+  size-missD n szs ne (no _)  = refl
+
+-- the allocator's sizes: the new block's, every other's kept
+size-self : ∀ n q₀ szs → size-with n q₀ szs q₀ ≡ n
+size-self n q₀ szs = size-selfD n szs (q₀ Data.Nat.≟ q₀)
+
+size-miss : ∀ n q₀ szs r → ¬ r ≡ q₀ → size-with n q₀ szs r ≡ szs r
+size-miss n q₀ szs r ne = size-missD n szs ne (r Data.Nat.≟ q₀)
+
+module SI {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
+          (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
+          (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (P : List (VFun ℕ)) where
+  open ProgramW ds f (univ ds f) refl using (U; ncty)
+  open Once.LinCore.VRel.R fmt ans bw {FS} ds f ldConst fr wordOf
+  open At U ncty using (VLow; vlow; module VLow; Next; module Next; nextAt; codeOf)
+  open Lowering U ncty using (seqI)
+  open Rel {FS} U wordOf using (W; At; cellPtr)
+  open VRelW {FS} U wordOf using (VV; vmuC; vv-len; place; LiveB)
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; gets; sets; set; Mem; module Mem)
+  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepsS)
+  open Once.LinCore.VNames.N fmt ans bw {FS} ldConst using (Below; gets-len; set-hit; gets-sets-below; freshV-below; gets-sets-fresh)
+  open Once.LinCore.VNames.V fmt ans bw {FS} U wordOf ldConst using (ValN; CfgN; envN-sets; stkN-sets; belowA-up)
+  open Once.LinCore.VLoad.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (stN-run; alloc-step; allocM)
+  open Once.LinCore.VFrame.F fmt ans bw {FS} U wordOf using (Frm; Off; vv-frame)
+  open Once.LinCore.VFrame.N fmt ans bw {FS} U wordOf ldConst using (envN-frame; stkN-frame; allE-map; allS-map)
+  open Once.LinCore.VFrameKR.K fmt ans bw {FS} ds f ldConst fr wordOf using (kr-frame; allR-map)
+  open Once.LinCore.VOff.O fmt ans bw {FS} ds f ldConst fr wordOf using (all-held; module Wi)
+  open Once.LinCore.VGrow.F fmt ans bw {FS} U wordOf using (Grow; Agree; vv-grow)
+  open Once.LinCore.VGrow.K fmt ans bw {FS} ds f ldConst fr wordOf using (envN-grow; stkN-grow; kr-grow)
+  open Once.LinCore.VFresh.R fmt ans bw {FS} ds f ldConst fr wordOf using (Fresh; fresh-held)
+
+  logOf : VState → _
+  logOf σ = LocState.ev-log (Mem.loc (VState.vmem σ))
+
+  nextOf : VState → ℕ
+  nextOf σ = AllocState.next-heap-ref (Mem.alloc (VState.vmem σ))
+
+  -- ★ the step: the counter's block allocated and filled, the placement grown at the fresh id
+  step-in-cell : ∀ {Δ} {ds′ : Defs Δ} {F₁ Es S U′} {k : Codeᴵ (Es ∣ μt F₁ ∷ S) U′} {r : Ret U′ T₀}
+                   {es : Slots Es} {os : Stk S} {v : MV (LF∙ F₁ (μt F₁))} {n σ h}
+               → muLay F₁ ≡ lay-cell → (V : VRelated (prim ds′ (lIn {F = F₁}) ⨾ k) r (es ∥ v ∷ˢ os) n σ)
+               → InvH (es ∥ (v ∷ˢ os)) r n h → FrameOK σ
+               → Σ ℕ λ N → Σ VState λ σ′ → (stepsS P N σ ≡ σ′)
+                   × Σ (VRelated k r (es ∥ mmu (szμ F₁ , n) v ∷ˢ os) (suc n) σ′)
+                       (λ W → VRelated.v-θ W ≡ ext (VRelated.v-θ V) (szμ F₁ , n) (nextOf σ))
+                   × Fresh (VRelated.v-θ V) (nextOf σ) h
+                   × logOf σ′ ≡ logOf σ × FrameOK σ′
+  step-in-cell {F₁ = F₁} {k = k} {r} {es} {os} {v} {n} {σ} {h} lc
+    record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (na ∷ ns₀)) (ei , ec) kk kg σL fi)
+           ; v-here = (hc , hb , hf , (pe , (pv , po)) , (be , (bv , bo))) ; v-kr = kr ; v-run = ru } inv fok =
+    suc (length na) , σ′ , EQ , (rel′ , refl) , FH , proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ R2))))) , FO
+    where
+      c   = St.fresh σL
+      NW  = wsz (LF∙ F₁ (μt F₁))
+      K   = cellW lay-cell NW
+      j   = (szμ F₁ , n)
+      Nx  = nextAt F L lc
+      L′  = Next.L′ Nx
+      cK  = codeOf F L′
+      e   = VState.env σ
+      m   = VState.vmem σ
+      H   = LocState.heapMem (Mem.loc m)
+      al  = Mem.alloc m
+      nx  = AllocState.next-heap-ref al
+      θ′  = ext θ j nx
+      ptr = cellPtr (0 , nx)
+      wsa = proj₁ pv
+      ga  = proj₁ (proj₂ pv)
+      pw  = proj₂ (proj₂ pv)
+      m₁  = allocM m K
+      al₁ = Mem.alloc m₁
+      e₁  = set e c ptr
+      σ₀  = vstate (VState.frame σ) (VState.blocks σ) (seqI (valloc c K ∷ stN c 0 na) cK) e m (VState.stack σ)
+      eqσ : σ ≡ σ₀
+      eqσ = cong (λ cd → record σ { code = cd }) (trans hc (Next.at Nx))
+      A1  = alloc-step (VState.frame σ) (VState.blocks σ) (seqI (stN c 0 na) cK) (VState.stack σ) c K e m ru
+      lna : length na ≡ NW
+      lna = trans (sym (gets-len e na ga)) (vv-len pw)
+      R2  = stN-run (VState.frame σ) (VState.blocks σ) cK (VState.stack σ) c (0 , nx) 0 na wsa e₁ m₁
+                    (set-hit e c ptr)
+                    (trans (gets-sets-below e c (c ∷ []) (ptr ∷ []) na bv (Data.Nat.Properties.≤-refl ∷ [])) ga)
+                    (proj₂ (proj₁ fok) nx Data.Nat.Properties.≤-refl)
+                    (subst (length na ≤_) (sym (size-self K nx (AllocState.block-size al)))
+                           (subst (_≤ K) (sym lna) (Data.Nat.Properties.m≤n⊔m 1 NW)))
+                    ru
+      m₂  = proj₁ R2
+      ALL : Mem.alloc m₂ ≡ al₁
+      ALL = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ R2)))))
+      H₂  = LocState.heapMem (Mem.loc m₂)
+      σ′  = vstate (VState.frame σ) (VState.blocks σ) cK e₁ m₂ (VState.stack σ)
+      EQ : stepsS P (suc (length na)) σ ≡ σ′
+      EQ = trans (cong (stepsS P (suc (length na))) eqσ) (trans (cong (stepsS P (length na)) A1) (proj₁ (proj₂ R2)))
+      -- the allocator grown; the heap written at the new block only
+      gr : Grow al al₁
+      gr = record { g-next = Data.Nat.Properties.n≤1+n nx
+                  ; g-size = λ x lt → size-miss K nx (AllocState.block-size al) x (Data.Nat.Properties.<⇒≢ lt)
+                  ; g-free = λ x _ → refl }
+      fm : Frm H H₂ al₁ (Mem.alloc m₂) (nx ∷ [])
+      fm = record
+        { h-miss = λ hl q → proj₁ (proj₂ (proj₂ (proj₂ R2))) hl (inj₁ (Data.List.Relation.Unary.All.head q))
+        ; a-size = λ x → cong (λ a → AllocState.block-size a x) ALL
+        ; a-next = cong AllocState.next-heap-ref ALL
+        ; a-free = λ x _ → cong (λ a → AllocState.freed a x) ALL }
+      -- every value held, below the counter, off the fresh id
+      HD  = all-held es (v ∷ˢ os) r inv
+      FH : Fresh θ nx h
+      FH  = fresh-held {nm = en ∥ₙ (na ∷ ns₀)} (pe , (pv , po)) kr inv
+      hj : h j ≡ 0
+      hj  = InvH.i-above inv j Data.Nat.Properties.≤-refl
+      nj : ∀ i → 1 ≤ h i → ¬ i ≡ j
+      nj i p q = Data.Nat.Properties.<⇒≢ (subst (1 ≤_) (cong h q) p) (sym hj)
+      ag : ∀ i → 1 ≤ h i → θ′ i ≡ θ i
+      ag i p = ext-no θ j nx i (nj i p)
+      AGw : ∀ {A} (w : MV A) → Wi.WithinV h w → Agree θ θ′ w
+      AGw w wi i p = ag i (wi i p)
+      OFw : ∀ {A} (w : MV A) → Wi.WithinV h w → Off θ′ w (nx ∷ [])
+      OFw w wi i p pos =
+        (λ q → Data.Nat.Properties.<-irrefl (trans (sym (ag i (wi i p))) q) (FH i (wi i p) (subst (1 ≤_) (ag i (wi i p)) pos))) ∷ []
+      HE  = proj₁ HD
+      Wv  = proj₁ (proj₁ (proj₂ HD))
+      HS  = proj₂ (proj₁ (proj₂ HD))
+      HR  = proj₂ (proj₂ HD)
+      ge  : All (c ≤_) (c ∷ [])
+      ge  = Data.Nat.Properties.≤-refl ∷ []
+      up  : c ≤ suc c
+      up  = Data.Nat.Properties.n≤1+n c
+      θ′j = ext-yes θ j nx
+      -- the new node: its layer's words in the new block, live
+      pv₂ : VV (θ′ , H₂ , Mem.alloc m₂) v wsa
+      pv₂ = vv-frame fm (OFw v Wv) (vv-grow gr (AGw v Wv) pw)
+      at₂ : At H₂ (place θ′ j) 0 wsa
+      at₂ = subst (λ y → At H₂ (0 , y) 0 wsa) (sym θ′j) (proj₁ (proj₂ (proj₂ R2)))
+      lb₁ : LiveB al₁ nx K
+      lb₁ = proj₂ (proj₁ fok) nx Data.Nat.Properties.≤-refl , size-self K nx (AllocState.block-size al)
+          , Data.Nat.Properties.n<1+n nx , proj₁ (proj₁ fok)
+      lb₂ : LiveB (Mem.alloc m₂) (θ′ j) K
+      lb₂ = subst (λ y → LiveB (Mem.alloc m₂) y K) (sym θ′j) (subst (λ a → LiveB a nx K) (sym ALL) lb₁)
+      top : ValN (θ′ , H₂ , Mem.alloc m₂) e₁ (c ∷ []) (mmu j v)
+      top = cellPtr (place θ′ j) ∷ []
+          , subst (λ y → gets e₁ (c ∷ []) ≡ just (cellPtr (0 , y) ∷ [])) (sym θ′j) (gets-sets-fresh e 1 c (ptr ∷ []) refl)
+          , vmuC lc pv₂ at₂ lb₂
+      cfgR : CfgN (θ′ , H₂ , Mem.alloc m₂) e₁ (VLow.nm L′) (es ∥ mmu j v ∷ˢ os)
+      cfgR = envN-sets c (c ∷ []) (ptr ∷ []) en es be ge
+               (envN-frame fm en es (allE-map OFw es HE) (envN-grow gr en es (allE-map AGw es HE) pe))
+           , ( top
+             , stkN-sets c (c ∷ []) (ptr ∷ []) ns₀ os bo ge
+                 (stkN-frame fm ns₀ os (allS-map OFw os HS) (stkN-grow gr ns₀ os (allS-map AGw os HS) po)))
+      rel′ : VRelated k r (es ∥ mmu j v ∷ˢ os) (suc n) σ′
+      rel′ = record
+        { v-θ    = θ′
+        ; v-pt   = vp-low ρ L′
+        ; v-here = refl , hb , hf , cfgR , belowA-up en be up , (freshV-below 1 c , belowA-up ns₀ bo up)
+        ; v-kr   = kr-frame fm (allR-map OFw r HR) (kr-grow gr (allR-map AGw r HR) kr)
+        ; v-run  = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ R2)))) }
+      FO : FrameOK σ′
+      FO = subst (λ a → Ctr a × AllocState.frame-slots a ≡ VState.frame σ × SavedOK (AllocState.saved-frames a) (VState.stack σ)) (sym ALL)
+             ( (s≤s z≤n , λ x le → proj₂ (proj₁ fok) x (Data.Nat.Properties.≤-trans (Data.Nat.Properties.n≤1+n nx) le))
+             , proj₁ (proj₂ fok) , proj₂ (proj₂ fok))
