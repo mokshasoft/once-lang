@@ -43,6 +43,13 @@ module DirectedHoTT.Spec.Rule
   (sideS : Side → Sort Σ)
   (sideK : Side → ℕ)
   (⟦_⟧ˢ  : (p : Side) {Γ : Cx} → Tm Σ (sideS p) (Γ ⋯ sideK p) → Set)
+  -- META-OPERATIONS: named total functions on one term, at a sort, from
+  -- `i` local binders to `k` (indexed so that `op`'s own indices are
+  -- variables: a computed index sticks inversion, S9c). The typing rules
+  -- have none (`Spec/Rules`); the contractions call `pwBody`, `pwShift`
+  -- and a weakening (`Spec/Contractions`).
+  (Op    : Sort Σ → ℕ → ℕ → Set)
+  (⟦_⟧ᵒ  : ∀ {s i k} → Op s i k → {Γ : Cx} → Tm Σ s (Γ ⋯ i) → Tm Σ s (Γ ⋯ k))
   where
 
 open Trav Σ public using ( T; ren; sub; extR )
@@ -147,6 +154,7 @@ data Ex Ψ where
   mvw² : ∀ {s} k → Ψ ∋ᴹ mt s 2 → Ex Ψ s (suc (suc k))
   mv  : ∀ {s k j} → Ψ ∋ᴹ mt s j → MArgs Ψ k j → Ex Ψ s k          -- … with its binders substituted
   node : ∀ {s k} (c : Con Σ s) → ExF Ψ k (fields Σ c) → Ex Ψ s k   -- a former
+  op   : ∀ {s i k} → Op s i k → Ex Ψ s i → Ex Ψ s k                -- a meta-operation
 
 infixr 5 _,ᶠ_ _∷ⁿᶠ_
 data ExF Ψ k where
@@ -180,6 +188,7 @@ wkⁿ (suc k) t = ren vs (wkⁿ k t)
 ⟪ mvw² k m ⟫     θ = ren (extR (extR (wkN k))) (look m θ)
 ⟪ mv m as ⟫     θ = sub (msub as θ) (look m θ)
 ⟪ node c es ⟫    θ = node c (⟪ es ⟫ᶠ θ)
+⟪ op o e ⟫       θ = ⟦ o ⟧ᵒ (⟪ e ⟫ θ)
 
 ⟪ ⟨⟩ ⟫ᶠ θ = ⟨⟩
 ⟪ _,ᶠ_ {b = zero} e es ⟫ᶠ                θ = ⟪ e ⟫ θ ,ᶠ ⟪ es ⟫ᶠ θ

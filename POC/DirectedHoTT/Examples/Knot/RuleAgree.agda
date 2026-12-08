@@ -30,7 +30,7 @@ open import DirectedHoTT.Spec.Typing 𝒮 (Defs.size 𝒮)
 import DirectedHoTT.Spec.Bind as G
 open G using ( _⋯_ )
 open import DirectedHoTT.Spec.Rules
-  using ( Meta; mt; mn; _∋ᴹ_; here; there; Ex; ExF; MArgs; lv; mvi; mvw⁰; mvw¹; mvw²; mv; node; ⟨⟩; _,ᶠ_; _∷ⁿᶠ_
+  using ( Meta; mt; mn; _∋ᴹ_; here; there; Ex; ExF; MArgs; lv; mvi; mvw⁰; mvw¹; mvw²; mv; node; op; ⟨⟩; _,ᶠ_; _∷ⁿᶠ_
         ; []ᵐ; _,ᵐ_; Asg; _∷ᵃ_; _∷ₙ_; look; ⟪_⟫; ⟪_⟫ᶠ; msub; wkⁿ; lift; wkN; consS )
 open import DirectedHoTT.Metatheory.RedCong 𝒮 using ( ⟶*-trans; ⟶*-con; ⟶*-pairˡ; ⟶*-pairʳ; ⟶*-appˡ; ⟶*-ielimᵗ )
 open import DirectedHoTT.Metatheory.Fundamental.Syntactic 𝒮 using ( ⟨_⟩ᵣ; subTm-var; subTy-var )
@@ -174,6 +174,7 @@ read-agree' {Γ = Γ} (mv {s} {k} {j} m as) θ {θK} h =
     subst₂ : {A B : Set} (P : A → B → Set) {a a' : A} {b b' : B} → a ≡ a' → b ≡ b' → P a b → P a' b'
     subst₂ P refl refl x = x
 read-agree' (node c es) θ h = ⟶*-con (⟶*-pairʳ (read-agreeᶠ' es θ h))
+read-agree' (op () e) θ h
 
 read-agreeᶠ' ⟨⟩ θ h = done
 read-agreeᶠ' (_,ᶠ_ {b = zero} e es) θ h =

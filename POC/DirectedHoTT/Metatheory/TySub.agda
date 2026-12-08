@@ -118,7 +118,7 @@ open import DirectedHoTT.Spec.Typing 𝒮 n
 open import DirectedHoTT.Spec.Bind using ( Tm; _⋯_; module Trav )
 open import DirectedHoTT.Spec.Syntax using ( KBSig; Srt; Defs )
 private module TB = Trav KBSig
-open import DirectedHoTT.Spec.Rules using ( KSide; no-Nat; flat; sideS; sideK; ⟦_⟧ˢ; kcls; RIx; rules )
+open import DirectedHoTT.Spec.Rules using ( KSide; no-Nat; flat; sideS; sideK; ⟦_⟧ˢ; kcls; RIx; rules; NoOp; ⟦_⟧ⁿᵒ )
 import DirectedHoTT.Metatheory.RulePres as RulePres
 import DirectedHoTT.Metatheory.SubjectReductionBase 𝒮 as ᴵSubjectReductionBase
 open ᴵSubjectReductionBase using ( ≅ᵀ-sub; ⟶-sub )
@@ -190,13 +190,13 @@ private
     h vz     ()
     h (vs y) _ = occ-ren-tm avoids-wk (σ y)
 
-module RP = RulePres KBSig Srt.ty kcls refl KSide sideS sideK ⟦_⟧ˢ
+module RP = RulePres KBSig Srt.ty kcls refl KSide sideS sideK ⟦_⟧ˢ NoOp ⟦_⟧ⁿᵒ
 module RPK = RP.Rules _≅ᴷ_ RIx rules Prim
 
 renT : RPK.TKit TB.renK
 renT = record
   { syn = TB.renS ; _⊢ᵛ_∷_ = _∋_∷_ ; toTm⊢ = Jdg.⊢var ; v0⊢ = here ; wkV⊢ = there
-  ; side⊢ = side ; conv⊢ = conv ; prim⊢ = prim }
+  ; side⊢ = side ; op⊢ = λ () ; conv⊢ = conv ; prim⊢ = prim }
   where
   side : (p : KSide) {Γ Δ : Cx} (ρ : Ren Γ Δ) {t : RTm (Γ ⋯ sideK p)}
        → ⟦ p ⟧ˢ t → ⟦ p ⟧ˢ (TB.trav TB.renK (TB.extN TB.renK (sideK p) ρ) t)
@@ -254,7 +254,7 @@ subT : RPK.TKit TB.subK
 subT = record
   { syn = TB.subS ; _⊢ᵛ_∷_ = λ D v A → D ⊢ v ∷ A ; toTm⊢ = λ d → d
   ; v0⊢ = ⊢var here ; wkV⊢ = ⊢wk
-  ; side⊢ = side ; conv⊢ = conv ; prim⊢ = prim }
+  ; side⊢ = side ; op⊢ = λ () ; conv⊢ = conv ; prim⊢ = prim }
   where
   side : (p : KSide) {Γ Δ : Cx} (σ : Sub Γ Δ) {t : RTm (Γ ⋯ sideK p)}
        → ⟦ p ⟧ˢ t → ⟦ p ⟧ˢ (TB.trav TB.subK (TB.extN TB.subK (sideK p) σ) t)

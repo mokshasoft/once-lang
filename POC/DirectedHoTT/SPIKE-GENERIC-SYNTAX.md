@@ -1086,7 +1086,7 @@ write them. Four items remain:
 3. **Anonymous tuples** from `pay-σ`/`pay-ρ`: after E.
 4. **Per-former table and lookup lines**: after E.
 
-### 7.5 What stage D leaves generated: the reduction family (proposed 2026-12-08; E1 done 2026-12-08)
+### 7.5 What stage D leaves generated: the reduction family (proposed 2026-12-08; E1 done, E0 as stage A 2026-12-08)
 
 After d4 the Knot still generates, per CONTRACTION and per congruence
 position, about 21 k lines:
@@ -1211,4 +1211,79 @@ Lessons, all from the known list:
   the pattern synonym.
 
 Next: E0 (contractions as data).
+
+#### 7.5.2 E0 (2026-12-08): the contractions as data; the swap measured and NOT taken
+
+**The language.** The rules' expressions (`Spec/Rule`) already say
+everything but three things. The spike (`tmp/`, deleted) settled each:
+
+1. DEEP left sides: a contraction's left side is its HEAD former's
+   fields as a pattern (`ExF`), and the head is the index of its name
+   (`CIx \`tr`), so the table is grouped by head, as the Knot's rows are.
+   Read in Ford form (`t ≡ node c (⟪ lhs ⟫ᶠ θ)`), inversion at a concrete
+   head computes; a shape with no contraction is refuted by `()`.
+2. META FUNCTIONS on the right: `Spec/Rule` gains a parameter, a family
+   `Op s i k` of named total functions from `i` local binders to `k`,
+   read by `⟦_⟧ᵒ`, and `Ex` one constructor, `op`. ★ Indexed by depth
+   so that `op`'s indices are variables: with the depths COMPUTED
+   (`opOut o k`), `apM` failed coverage with `UnificationStuck`, the S9c
+   lesson again. The typing rules pass an EMPTY family (`NoOp`), so an
+   `op` case is absurd wherever a typing rule is read (`RulePres`,
+   `RuleRead`, `RuleAgree`: one `()` clause each, and one `TKit` field,
+   `op⊢`, the ops' naturality, `λ ()` for typing). The contractions pass
+   `pwBody`, `pwShift` and `↑` (weakening a meta under its own binder:
+   `tr-pw`'s `renTm vs a`; a substitution would not be `ren`
+   definitionally).
+3. Boolean CLASSIFIERS: side conditions, as `Rule`'s are, at a depth
+   (`isPw`, `isStkA`, `isStkC`, `isPw₁`).
+
+δ (a reference unfolds to its body) reads the signature, so it is
+primitive, as `⊢ref` is for typing.
+
+**`Spec/Contractions`** (3 s): the 51 contractions, one line or two each,
+in `Spec/Rules`' named-binder notation, e.g.
+
+    contraction c-β          = contrΛ (tm¹ ∷ tm⁰ ∷ []) λ t u → (lam (t 𝑣₀) ,ᶠ u ,ᶠ ⟨⟩) ⟼ t u
+    contraction c-natrec-suc = contrΛ (tm⁰ ∷ tm² ∷ tm⁰ ∷ []) λ z s n →
+      (z ,ᶠ s 𝑣₁ 𝑣₀ ,ᶠ nsuc n ,ᶠ ⟨⟩) ⟼ s n (natrec z (s 𝑣₁ 𝑣₀) n)
+
+A metavariable used under more binders is weakened by the notation
+(`dpay I D (app f 𝑣₀)` is the kernel's `dpay (renTm vs I) (renTm vs D)
+(app (renTm vs f) (var vz))`), so most right sides are shorter than the
+kernel's.
+
+**`Spec/ContractionsR`** (6 s): `_⊳ᶜ_`, the table as a relation (one
+constructor, Ford form, δ primitive), and the kernel's `_⊳_` in both
+directions, one clause per contraction each way. Coverage holds the
+table to the kernel's whole `_⊳_`. Every contraction reads to the
+letter (`refl`) except `natrec-suc`: the table's step is ONE simultaneous
+substitution, `s[n, natrec z s n]` (`single2`, as `iinst` since S10); the
+kernel's is two. Equal by `natrec-suc-one` (fusion).
+
+**The swap (planned E0 gate) is NOT taken: measured.** The question was
+whether `_⊳_` itself can be the one constructor over the table. The
+control was determinism over every pair of contractions at the three
+heads with many (`tr` 9, `ordtr` 5, `hrefl` 3), against the same proof
+on the kernel's `_⊳_`, by `--profile=definitions`:
+
+| | table (Ford form) | kernel `_⊳_` |
+|---|---|---|
+| `det-tr` (81 pairs) | 13.0 s | 3.9 s |
+| `det-ordtr` (25) | 5.8 s | 1.6 s |
+| `det-hrefl` (9) | 1.7 s | 0.63 s |
+| module peak | 886 MB | 159 MB |
+
+That is ~3.3× per case, the S9 inversion cost again. The cost is reading
+the left side out of the table at each split. An η-record assignment
+(no `θ` split) moved it by noise (`tr` 13.0 → 10.9 s, `hrefl` 1.7 → 2.9
+s). The metatheory's contraction cases (Confluence, SubjectReduction,
+LogicalRelation, NormTy, …) are of exactly this shape, so the gate
+("no slower than noise") fails. The way past it is the S10 one:
+metatheory GENERIC over the table (determinism/orthogonality by
+computation on the patterns, stability under traversals once), not per
+case. That is a separate decision; nothing below depends on it.
+
+So E0 lands as S10's stage A did: the table in the Spec, the kernel's
+hand-written relation unchanged, a proven bridge. The Knot (E2) reads the
+table and converts through the bridge.
 

@@ -57,7 +57,14 @@ sideK flat    = 0
 ⟦ no-Nat  ⟧ˢ c = NoNatC c
 ⟦ flat    ⟧ˢ c = flat? c ≡ true
 
-open import DirectedHoTT.Spec.Rule KBSig ty kcls refl KSide sideS sideK ⟦_⟧ˢ public
+-- the typing rules call no meta-operation: the family is EMPTY, so an
+-- expression's `op` case is absurd wherever a typing rule is read
+data NoOp : Srt → ℕ → ℕ → Set where
+
+⟦_⟧ⁿᵒ : ∀ {s i k} → NoOp s i k → {Γ : Cx} → Tm KBSig s (Γ ⋯ i) → Tm KBSig s (Γ ⋯ k)
+⟦ () ⟧ⁿᵒ
+
+open import DirectedHoTT.Spec.Rule KBSig ty kcls refl KSide sideS sideK ⟦_⟧ˢ NoOp ⟦_⟧ⁿᵒ public
 
 ------------------------------------------------------------------------
 -- 2. Notation: rules read as inference rules
