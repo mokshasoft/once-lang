@@ -4,7 +4,7 @@
 ------------------------------------------------------------------------
 -- Once.LinCore.VFnOwed — plan 0.159 (D724): ★ A KEY NO SUM FOLD'S FINDS ITS
 -- BLOCK'S OWN LOWERING. `VBase.BB.Owed.o-fn` at the lowering's program
--- (`Prog`, `VFind.FB.Prog` over this module's copies: `mainV`, then each block's function and trampolines): a
+-- (`Prog`, `VFind.FB.Prog` over this module's copies: each block's function and trampolines, D743): a
 -- key no recognised sum fold's (`NotSum`) is lowered by `blockFun` as the
 -- image's code (`lowBlock`), which is the related root's function
 -- (`VRel.R.rootFun (r-blk p)`), so its index's name finds it (`find-prog`).
@@ -99,10 +99,11 @@ module F {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   root≡ : ∀ {σ} {κ : Key σ} (p : (σ , κ) ∈ allK U) → lowBlock (idx p) κ (blocks-in p) ≡ rootFun (r-blk p)
   root≡ p = refl
 
-  -- ★ the lowering's whole program (`VFind.FB.Prog`'s definition, over this module's copies: D700, a
-  -- block's evidence spelled in two module copies is compared by evaluating the universe's evidence)
+  -- ★ the lowering's program, as the compiler emits it (`ProgramV.vprog`: main is the image's start body,
+  -- never found by a call; D743), over this module's copies (D700: a block's evidence spelled in two module
+  -- copies is compared by evaluating the universe's evidence)
   Prog : List (VFun ℕ)
-  Prog = mainV ∷ funsOf (allK U) blocks-all 0
+  Prog = funsOf (allK U) blocks-all 0
 
   private
     e-fn-inj : ∀ {a b} → e-fn a ≡ e-fn b → a ≡ b
@@ -116,11 +117,7 @@ module F {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   find-prog : ∀ {σ} {κ : Key σ} (p : (σ , κ) ∈ allK U)
             → Machine.findFn {FS} {ℕ} Data.Nat._≟_ ldConst fr Prog (e-fn (nameOf (idx p)))
               ≡ just (blockFun (idx p) κ (lookupA blocks-all p))
-  find-prog p =
-    trans (skip1 mainV (funsOf (allK U) blocks-all 0) (e-fn (nameOf (idx p)))
-            (dec-false (VFun.name mainV ≟ᴱ e-fn (nameOf (idx p)))
-              (λ q → <-irrefl (sym (nameOf-inj {length (allK U)} {idx p} (e-fn-inj {nameOf (length (allK U))} {nameOf (idx p)} q))) (idx< p))))
-          (find-block0 (allK U) blocks-all p)
+  find-prog p = find-block0 (allK U) blocks-all p
 
   -- ★★ D724 `o-fn` at `Pv = Prog`: a key no sum fold's finds its root's function
   o-fn-proof : ∀ {σ′ : BSig} {κ : Key σ′} (p : (σ′ , κ) ∈ allK (univ ds f)) → NotSum κ

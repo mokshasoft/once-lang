@@ -29537,3 +29537,23 @@ own SigOps.**
   - The apex at a concrete arch, which drops `rsig`.
   - Check the chain from `VLowered` to `Lowered` through the emission.
   - Then the next cata (plan 0.159), with no merge in between (the user, 2026-12-08).
+
+**D743 (2026-12-08, unattended, for review): the VCode proof's program is the emitted one (`Pv = ProgramV.vprog`, main not in it). This also records what remains to a `Lowered` for the VCode path.**
+- **The mismatch.** The VCode layer ran over `mainV ∷ funsOf …`, but the compiler emits `progC mainV vprog`: main is the start body, and `vprog = funsOf …`. The emission's `ImageFacts` (`nu`, `img : image ≡ progC mainF VP`) needs `VP` without main, and with main in it, `nu` is unprovable.
+- **The choice.** `VFnOwed.F.Prog := funsOf (allK U) blocks-all 0`, so the proof is about exactly what is emitted (D689). The alternatives were rejected:
+  - a lemma that `stepS` over both lists agrees (main is never called): an extra invariant;
+  - generalising ImageFacts.
+- **What changed.**
+  - `find-prog` loses its main skip.
+  - `VTFnOwed.o-tfn-via` takes `P ≡ funsOf …`.
+  - `VApexI.o-made` is `made-funs` alone.
+  - `VTFnOwedI` is removed (redundant).
+  - Main's own fit and frame come from `start-fit₀`, as before.
+- **What remains to `Lowered`** (inventory 2026-12-08, read-only agent), in dependency order:
+  1. Instantiate VApex with `ι = fs-interp Mach` and `o-op`/`o-opend := OpMachine.OM.Dispatch` with `decl = FlatTop.ExprApexL.decl`. These are proved, as the slot path does (FlatTop:405).
+  2. `EmitRegEx.Inst ro` per arch: `inl` generalises `rsig` to every inlined sigop; `memop` is by definition.
+  3. Small facts: `LitC`, `kg : k ≤ fs-gp`, `frq : fr ≡ frOf` (exported from VApexI's unfolding block), `img`, `nu`.
+  4. `pv`, the checker's results for the lowering's program. D540 recommended a lemma (VLower's output passes `checkF`, `callsF`, `allIF`, `allSF`), with a per-program choice at R5 as the fallback.
+  5. The start: the initial `Live`, and `FlatSteps image 1`.
+  6. The emission's per-state residue (`HypR`) at reached states: vop's AnsEx/RegIn, a fused vld's FzEx, vcallc's code word and the thunk's `Callee`. This needs an invariant over reached VCode states; none exists yet.
+  7. `stepSimR → emitSim → lowered-of`, then a VCode `ApexOf` (image shape facts, start equality, the cells/room-checks wrapper from `progC` to the file).

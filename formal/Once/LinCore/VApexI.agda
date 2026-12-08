@@ -135,7 +135,7 @@ module I {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     -- (D700: `made-prog`'s list is spelled over `VOwedApex.Made`'s module copies, `Pv` over `VFnOwed.F`'s;
     -- comparing the two spellings evaluates the universe's evidence, 148 s. `made-funs` at metas unifies
     -- with `Pv`'s own `funsOf` term instead: 77 ms)
-    o-made = refl ∷ Once.LinCore.VOwedApex.Made.made-funs (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst fr _ _ _
+    o-made = Once.LinCore.VOwedApex.Made.made-funs (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst fr _ _ _
 
     o-fn : ∀ {σ′ : BSig} {κ : Key σ′} (p : (σ′ , κ) ∈ allK (univ ds f)) → NotSum κ
          → Machine.findFn {Mach} {ℕ} Data.Nat._≟_ ldConst fr Pv (e-fn (nameOf (idx p)))
@@ -147,4 +147,4 @@ module I {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     o-tfn : ∀ {σ′ : BSig} {κ : Key σ′} (p : (σ′ , κ) ∈ allK (univ ds f)) {g}
           → Lowering.tramp (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (idx p) κ ≡ g ∷ []
           → Machine.findFn {Mach} {ℕ} Data.Nat._≟_ ldConst fr Pv (e-thunk (tl (idx p))) ≡ just g
-    o-tfn = Once.LinCore.VTFnOwed.T.o-tfn-via (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst fr wordOf Pv _ _ refl refl
+    o-tfn = Once.LinCore.VTFnOwed.T.o-tfn-via (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst fr wordOf Pv _ refl

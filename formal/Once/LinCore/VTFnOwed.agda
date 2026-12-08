@@ -4,7 +4,7 @@
 ------------------------------------------------------------------------
 -- Once.LinCore.VTFnOwed — plan 0.159 (D740): ★ A TRAMPOLINE IS FOUND UNDER
 -- ITS INDEX'S THUNK NAME. `VBase.BB.Owed.o-tfn` at the lowering's program
--- (`VFnOwed.F.Prog`: `mainV`, then each block's function and its
+-- (`VFnOwed.F.Prog`: each block's function and its
 -- trampolines). Block `j`'s trampoline (`Lowering.tramp j κ`, made by
 -- `tfun j`) is named `e-thunk (tl j)`; main and every block function are
 -- named `e-fn _`, and another index's trampolines `e-thunk (tl j′)` with
@@ -149,24 +149,13 @@ module T {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         (subst (λ i → tramp i κ ≡ g ∷ [] → findFn (funsOf ks es (suc j)) (e-thunk (tl i)) ≡ just g)
                (sym (+-suc j (idx p))) (find-tr ks es (suc j) p) q))
 
-  -- after any function named `e-fn _` (main), over any evidence list
-  o-tfn-at : ∀ (m : VFun ℕ) {n} → VFun.name m ≡ e-fn n → (es : All BIn (allK U))
-           → ∀ {σ′ : BSig} {κ : Key σ′} (p : (σ′ , κ) ∈ allK (univ ds f)) {g}
-           → Lowering.tramp (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (idx p) κ ≡ g ∷ []
-           → findFn (m ∷ funsOf (allK U) es 0) (e-thunk (tl (idx p))) ≡ just g
-  o-tfn-at m {n} nm es p {g} q =
-    trans (skip1 m (funsOf (allK U) es 0) (e-thunk (tl (idx p)))
-            (dec-false (VFun.name m ≟ᴱ e-thunk (tl (idx p))) (λ e → fn≢thunk {n} {tl (idx p)} (trans (sym nm) e))))
-          (find-tr (allK U) es 0 p q)
-
-  -- any program that is such a function, then the blocks
-  o-tfn-via : ∀ (P : List (VFun ℕ)) (m : VFun ℕ) (es : All BIn (allK U)) {n}
-            → P ≡ m ∷ funsOf (allK U) es 0 → VFun.name m ≡ e-fn n
+  -- (D743) any program that is the blocks' functions
+  o-tfn-via : ∀ (P : List (VFun ℕ)) (es : All BIn (allK U)) → P ≡ funsOf (allK U) es 0
             → ∀ {σ′ : BSig} {κ : Key σ′} (p : (σ′ , κ) ∈ allK (univ ds f)) {g}
             → Lowering.tramp (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (idx p) κ ≡ g ∷ []
             → findFn P (e-thunk (tl (idx p))) ≡ just g
-  o-tfn-via P m es e nm p {g} q =
-    subst (λ P′ → findFn P′ (e-thunk (tl (idx p))) ≡ just g) (sym e) (o-tfn-at m nm es p q)
+  o-tfn-via P es e p {g} q =
+    subst (λ P′ → findFn P′ (e-thunk (tl (idx p))) ≡ just g) (sym e) (find-tr (allK U) es 0 p q)
 
   -- ★★ D740 `o-tfn` at `Pv = VFnOwed.F.Prog`. Main and the evidence list are `Prog`'s own, taken by
   -- unification (D700: `Prog`'s `blocks-all` against this module's copy is compared by evaluating the
@@ -174,4 +163,4 @@ module T {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   o-tfn-proof : ∀ {σ′ : BSig} {κ : Key σ′} (p : (σ′ , κ) ∈ allK (univ ds f)) {g}
               → Lowering.tramp (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (idx p) κ ≡ g ∷ []
               → Machine.findFn {FS} {ℕ} Data.Nat._≟_ ldConst fr Prog (e-thunk (tl (idx p))) ≡ just g
-  o-tfn-proof p q = o-tfn-via Prog _ _ refl refl p q
+  o-tfn-proof p q = o-tfn-via Prog _ refl p q
