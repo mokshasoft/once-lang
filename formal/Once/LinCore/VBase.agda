@@ -279,7 +279,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
               → AgAt (StepI.i-prim {k = k} {r = r} {es = es} {os = os} run) σ → FitS σ
               → Dec (PrimDone g)
               → Land (StepI.i-prim {k = k} {r = r} {es = es} {os = os} run) σ k₀
-    prim-code run inv kin b pc ag fσ (yes c) = land-done o-lit c run inv b
+    prim-code run inv kin b pc ag fσ (yes c) = land-done o-lit c run ag fσ inv b
     prim-code run inv kin b pc ag fσ (no nc) = o-prim-code run inv kin b pc ag fσ nc
 
     -- the exchange, by the node's layout

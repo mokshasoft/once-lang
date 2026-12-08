@@ -34,6 +34,7 @@ data PrimDone {Γ} : ∀ {E A B} → Tm Γ E A B → Set where
   d-lamω  : ∀ {g X A B E} {b : Tm Γ X A B} {γ : Gd g b} → PrimDone (llamω {E = E} b γ)
   d-lamωᶜ : ∀ {g X A B E} {b₀ : Tm Γ One (X ⊗t A) B} {γ : Gd g b₀} → PrimDone (llamωᶜ {E = E} b₀ γ)
   d-unf   : ∀ {F S E} → PrimDone (lunf {F = F} {S} {E})
+  d-op    : ∀ {s E} → PrimDone (lop s {E})
 
 private
   null≢cell : lay-null ≡ lay-cell → ⊥
@@ -87,5 +88,5 @@ primDone? levω = no λ ()
 primDone? lunf = yes d-unf
 primDone? lout = no λ ()
 primDone? (lconst _) = yes d-const
-primDone? (lop _) = no λ ()
+primDone? (lop _) = yes d-op
 primDone? (liter _ _) = no λ ()
