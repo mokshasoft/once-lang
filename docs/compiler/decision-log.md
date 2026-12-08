@@ -29454,3 +29454,16 @@ own SigOps.**
   - `o-made : All Made Pv`, i.e. the program's functions are `mkFun`'s, so each reservation is 1 ⊔ its code's need.
   - `VFit.made-fit`/`all-fit` give `FitF`. The start is main's function, `Made` by refl.
 - **What the apex must show.** That the lowered program's functions are `mkFun`'s (its list is a map of `mkFun`), and that the emission's `frOf ≥ VFun.frame`.
+
+**D737 (2026-12-08, unattended, for review): an op lands on the VCode machine by its contract.**
+- **Machine semantics, once for every kind.**
+  - `VOpRun.op-run`: the machine before its sigop is the contract's `arg`/`argD` at the flat state after `bufIn`, by refl, since `Registers` is a record and a repeated write of the same word is one write. Running it logs the contract's events, gives the answer's words, and keeps the heap and the allocator.
+  - `cmp-run` does the same for a comparison: the compare block's sigop at the argument, its Int answer's word, and the truth word that `vnz` makes.
+- **Buffer fit.** `VLower.needOp` gates in an in-memory answer's buffer address. A zero-word in-memory answer still needs `a < frame` for `lea-slot a`, so the frame grows only for in-memory answers.
+- **Image side.**
+  - `VOpInv.op-inv`: an op's run keeps the counter and allocates nothing, through woven temporaries. This is the one `Run` split at `lop`, in a small module (D732).
+  - `VStepOp.step-op`: one machine step for a plain sigop, two (`vop`, `vnz`) for a comparison. The relation lands at the answer's fresh names; `rdOf` is kept and the log grows by the contract's events.
+  - `VLandOp.land-op` lands it: the base is moved and `Inj` is kept by `NoAlloc`.
+- **Wiring.** `PrimDone` gains `d-op`. `land-done` takes the step's `PrimOk` contract and `FitS`, which VBase passes from `AgAt`/`FitS`. `lop` is no longer owed by `o-prim-code`.
+- **Cost.** VStepOp takes 52 s (18 s of it imports; the two `rel′` take 5 s each), so the landing is in its own module (22 s).
+- **Checked:** `make agda MODULE=VBase`.
