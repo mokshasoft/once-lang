@@ -92,12 +92,6 @@ module Apex {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     field
       -- the arch computes a recognised add on registers (`VApexArch.rsig-x86-64` / `-x86-32` / `-riscv64`)
       rsig : ∀ (s : Sig) → isAdd s ≡ true → FrameSemantics.fs-rsig Mach (Sig.info s) ≡ true
-      o-ccopy : ∀ {Es kd g X A B S U} {k : Codeᴵ (Fn kd g A B ∷ Es ∣ Fn kd g A B ∷ S) U} {r : Ret U T₀}
-                {lam : Lam kd g X A B} {i x} {es : Slots (Fn kd g A B ∷ Es)} {os : Stk S} {n}
-            → (q : see es ≡ mfn i lam x) → Case (StepI.i-ccopy {k = k} {r = r} {es = es} {os = os} {n = n} q)
-      o-ncopy : ∀ {Es F S S′ U} {k : Codeᴵ (Nu F ∷ Es ∣ Nu F ∷ S′) U} {r : Ret U T₀} {i} {p : MV (Coalg F S ⊗t S)}
-                {es : Slots (Nu F ∷ Es)} {os : Stk S′} {n}
-            → (q : see es ≡ mnu i p) → Case (StepI.i-ncopy {k = k} {r = r} {es = es} {os = os} {n = n} q)
       -- (D741) a copy's reclose: the fresh cell built (VLower.recloseIs), as a closure's header (D734)
       o-reclose : ∀ {Es kd g X A B S U} {k : Codeᴵ (Fn kd g A B ∷ Es ∣ Fn kd g A B ∷ S) U} {r : Ret U T₀}
                   {lam : Lam kd g X A B} {i x} {es : Slots (Fn kd g A B ∷ Es)} {x′ : MV X} {os n}
@@ -121,8 +115,6 @@ module Apex {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     ; o-made      = Once.LinCore.VApexI.I.o-made Mach bw ds f k ro entry-frame entry-regs image
     ; o-fn        = Once.LinCore.VApexI.I.o-fn Mach bw ds f k ro entry-frame entry-regs image
     ; o-tfn       = Once.LinCore.VApexI.I.o-tfn Mach bw ds f k ro entry-frame entry-regs image
-    ; o-ccopy     = o-ccopy
-    ; o-ncopy     = o-ncopy
     ; o-reclose   = o-reclose
     ; o-recloseν  = o-recloseν }
     where open Rest R
