@@ -78,6 +78,11 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
            → LocState.halted (Mem.loc (VState.vmem σ)) ≡ false → stepS P σ ≡ X
   step-run {σ} {X} e h = trans e (cong (λ b → if b then σ else X) h)
 
+  -- steps compose
+  steps-+ : ∀ a b σ → stepsS P (a + b) σ ≡ stepsS P b (stepsS P a σ)
+  steps-+ zero    b σ = refl
+  steps-+ (suc a) b σ = steps-+ a b (stepS P σ)
+
   -- ★ one load step
   ld-step : ∀ frm bl c st d p o i (e : Env) m {w} → e p ≡ just (cellPtr i)
           → LocState.heapMem (Mem.loc m) (cellLoc i o) ≡ just w → LocState.halted (Mem.loc m) ≡ false
