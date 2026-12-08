@@ -23,9 +23,10 @@ module Once.LinCore.VPrimDone
 open import Once.LinCore.Core fmt using (Tm; lid; _∘l_; _⊗l_; ρl; ρl⁻; lul; lul⁻; lassoc; lassoc⁻; lswap; dup; drop; linl; linr; lcase; lzero; ldist; lIn; lOutμ; lcata; lclo; lapp; lend; blift; bfst; bsnd; bcaseE; bout; bcopy; bapp; llam; llamω; lev; bev; llamωᶜ; levω; lunf; lout; lconst; lop; liter)
 open import Once.LinCore.VLower fmt bw using (MuLay; muLay; lay-cell; lay-null)
 
--- ★ the prims whose code step is proved: a node built in a tagged cell (D730), a sum built (D731), a literal (D732)
+-- ★ the prims whose code step is proved: a node built in a tagged cell (D730), a sum built (D731), a literal (D732), a node taken apart (D733)
 data PrimDone {Γ} : ∀ {E A B} → Tm Γ E A B → Set where
   cell-in : ∀ {F₁ E} → muLay F₁ ≡ lay-cell → PrimDone (lIn {F = F₁} {E})
+  cell-out : ∀ {F₁ E} → muLay F₁ ≡ lay-cell → PrimDone (lOutμ {F = F₁} {E})
   d-inl   : ∀ {A B E} → PrimDone (linl {A = A} {B = B} {E = E})
   d-inr   : ∀ {A B E} → PrimDone (linr {A = A} {B = B} {E = E})
   d-const : ∀ {b E} {lv : Lit b} → PrimDone (lconst {E = E} lv)
@@ -37,6 +38,10 @@ private
   inD : ∀ {Γ F₁ E} (l : MuLay) → muLay F₁ ≡ l → Dec (PrimDone {Γ} (lIn {F = F₁} {E}))
   inD lay-cell q = yes (cell-in q)
   inD lay-null q = no (λ { (cell-in p) → null≢cell (trans (sym q) p) })
+
+  outD : ∀ {Γ F₁ E} (l : MuLay) → muLay F₁ ≡ l → Dec (PrimDone {Γ} (lOutμ {F = F₁} {E}))
+  outD lay-cell q = yes (cell-out q)
+  outD lay-null q = no (λ { (cell-out p) → null≢cell (trans (sym q) p) })
 
 primDone? : ∀ {Γ E A B} (g : Tm Γ E A B) → Dec (PrimDone g)
 primDone? (lIn {F = F₁}) = inD (muLay F₁) refl
@@ -57,7 +62,7 @@ primDone? linr = yes d-inr
 primDone? (lcase _ _) = no λ ()
 primDone? lzero = no λ ()
 primDone? ldist = no λ ()
-primDone? lOutμ = no λ ()
+primDone? (lOutμ {F = F₁}) = outD (muLay F₁) refl
 primDone? (lcata _ _ _) = no λ ()
 primDone? (lclo _ _) = no λ ()
 primDone? (lapp _) = no λ ()

@@ -15,7 +15,7 @@
 open import Data.Nat using (ℕ; suc)
 open import Data.List using (List; []; _∷_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
-open import Data.Product using (_×_; _,_)
+open import Data.Product using (Σ; _×_; _,_)
 open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans)
 open import Once.Spec.Numerics using (TargetNum)
@@ -27,12 +27,12 @@ module Once.LinCore.VPRun
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt using (Cx; Defs; Tm; One; _⊕t_; _⊗t_; Bt; μt; LF∙; _∘l_; _⊗l_; lcata; lend; lop; liter; linl; linr; lconst; lIn; lit)
-open import Once.LinCore.Values fmt bw using (MV; mone; minl; minr; mbase; mmu; Trace; tmp; alloc; szμ)
+open import Once.LinCore.Core fmt using (Cx; Defs; Tm; One; _⊕t_; _⊗t_; Bt; μt; LF∙; _∘l_; _⊗l_; lcata; lend; lop; liter; linl; linr; lconst; lIn; lOutμ; lit)
+open import Once.LinCore.Values fmt bw using (MV; mone; minl; minr; mbase; mmu; Id; Trace; tmp; alloc; szμ)
 open import Once.LinCore.Events fmt ans bw
   using (Run; gives; Move; Leaf; View; Call;
          r-move; r-∘; r-⊗; r-leaf; r-view; r-call; r-cata; r-cata-reuse; r-bcata; r-lend; r-op; r-iter; r-tmp;
-         mv-inl; mv-inr; mv-const; lf-In; play; play-weave; ios; ios-weave)
+         mv-inl; mv-inr; mv-const; lf-In; lf-Outμ; play; play-weave; ios; ios-weave)
 open import Once.LinCore.VBaseR fmt ans bw using (Mute)
 open import Once.LinCore.Free using (Weave)
 open import Once.LinCore.VBaseP fmt ans bw using (weave-na)
@@ -109,3 +109,12 @@ in-inv (p-tmp P wv)           =
 in-inv (p-move ())
 in-inv (p-rest (c-view ()))
 in-inv (p-rest (c-call ()))
+
+out-inv : ∀ {Γ} {ds : Defs Γ} {F} {x : MV (μt F)} {w : MV (LF∙ F (μt F))} {n n′ t}
+        → PRun ds (lOutμ {F = F} {E = One}) mone x n w n′ t
+        → Σ Id λ i → (x ≡ mmu i w) × (n′ ≡ n) × All Mute t
+out-inv (p-leaf lf-Outμ)      = _ , refl , refl , tt ∷ []
+out-inv (p-tmp P wv)          = let (i , e₁ , e₂ , m) = out-inv P in i , e₁ , e₂ , weave-na wv m
+out-inv (p-move ())
+out-inv (p-rest (c-view ()))
+out-inv (p-rest (c-call ()))

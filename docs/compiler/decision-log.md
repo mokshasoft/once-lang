@@ -29399,3 +29399,14 @@ own SigOps.**
   - Landings match the equations to `refl`. `relog` is gone, and the move prims share one `land-move`.
   - Result: `VStepTag` with three landings takes 29 s (was 44 s with two); `VStepIn` takes 31 s (was 36 s).
 - **Checked:** `make agda MODULE=VBase`.
+
+**D733 (2026-12-08, unattended, for review): a node taken apart (`lOutμ`, `lay-cell`) is proved.**
+- **The machine.** The lowering's `ldN p 0 dn` loads the cell's words into fresh names (`VLoad.ldN-run`).
+  - `vfree p (1 ⊔ w)` then frees the block: `VLoad.free-step`, plus `free-run`, the gate passed by `ChainFreeOk.base-t` and the effect `ChainFreeOk.freeAll` of one block.
+- **The relation.** The heap and the marks change at the node's block only (`Frm` over `[θ i]`: `freeAll-miss`, `freeAll-mark-miss`).
+  - The rest of the configuration and the frames are off it (`off-top`). So is the layer, by `Inj` and the image's count of `i`.
+  - Blocks from the counter on keep their marks, since the node's block is below the counter (`LiveB`). So `FrameKeep` holds.
+- **Inj.** The placement is kept. The image's trace frees `i` (no allocation), so `inj-keep` applies via `VPRun.out-inv`.
+  - `land-move`'s step now receives the invariant and `Inj` too.
+- **Wiring.** `PrimDone` gains `cell-out`, decided on the layout as `lIn` is.
+- **Checked:** `make agda MODULE=VBase`.

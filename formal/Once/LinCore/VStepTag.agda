@@ -39,7 +39,7 @@ open import Once.LinCore.Core fmt using (One; Defs; LTm; LTy; _⊕t_; Bt; linl; 
 open import Once.LinCore.Image fmt bw
 open import Once.LinCore.ImageRun fmt ans bw using (Ret; StepI)
 open import Once.LinCore.ImageSim fmt ans bw using (done)
-open import Once.LinCore.HeldI fmt ans bw using (InvI; module InvI)
+open import Once.LinCore.HeldI fmt ans bw using (InvH; InvI; module InvI)
 open import Once.LinCore.Code fmt bw using (_∣_; Cfg; _∥_; Slots; Stk; _∷ˢ_)
 open import Once.LinCore.Keys fmt bw
 open import Once.LinCore.Values fmt bw using (MV; minl; minr; mone; mbase; wsz)
@@ -251,7 +251,7 @@ module ST {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   -- ★ (D732) step₀'s case at a prim the image runs as a move: its step on the machine, the run's view
   land-move : ∀ {Δ} {ds′ : Defs Δ} {Es A B S U′} {g : LTm Δ A B} {k : Codeᴵ (Es ∣ B ∷ S) U′} {r : Ret U′ T₀}
                 {es : Slots Es} {v : MV A} {w₀ w : MV B} {os : Stk S} {n n′ t σ h k₀}
-            → ((V : VRelated (prim ds′ g ⨾ k) r (es ∥ v ∷ˢ os) n σ)
+            → ((V : VRelated (prim ds′ g ⨾ k) r (es ∥ v ∷ˢ os) n σ) → InvH (es ∥ v ∷ˢ os) r n h → Inj (VRelated.v-θ V) h
                → Σ ℕ λ N → Σ VState λ σ′ → (stepsS P N σ ≡ σ′)
                    × Σ (VRelated k r (es ∥ w₀ ∷ˢ os) n σ′) (λ W → VRelated.v-θ W ≡ VRelated.v-θ V)
                    × logOf σ′ ≡ logOf σ × FrameKeep σ σ′)
@@ -259,7 +259,7 @@ module ST {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             → InvI (es ∥ v ∷ˢ os) r n h → BaseR (prim ds′ g ⨾ k) r (es ∥ v ∷ˢ os) n σ k₀
             → Land (StepI.i-prim {k = k} {r = r} {es = es} {os = os} R) σ k₀
   land-move {k = k} {r} {es} {os = os} {σ = σ} {k₀ = k₀} step R (refl , refl , mt) inv (base V (_ , hfk) inj hfr fok) =
-    case step V of λ where
+    case step V (InvI.i-h inv) (inj (InvI.i-h inv)) of λ where
       (N , σ′ , Eq , (W , θW) , LOG , K) → case moved Eq W of λ where
         (W′ , θW′) →
           land N k₀ done refl
@@ -277,18 +277,18 @@ module ST {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
            → (R : Run ds′ (linl {A = A} {B = B}) mone a n (gives w n′) t)
            → InvI (es ∥ a ∷ˢ os) r n h → BaseR (prim ds′ (linl {A = A} {B = B}) ⨾ k) r (es ∥ a ∷ˢ os) n σ k₀
            → Land (StepI.i-prim {k = k} {r = r} {es = es} {os = os} R) σ k₀
-  land-inl R = land-move step-inl R (inl-inv (prun R))
+  land-inl R = land-move (λ V _ _ → step-inl V) R (inl-inv (prun R))
 
   land-inr : ∀ {Δ} {ds′ : Defs Δ} {A B Es S U′} {k : Codeᴵ (Es ∣ (A ⊕t B) ∷ S) U′} {r : Ret U′ T₀}
                {es : Slots Es} {os : Stk S} {b : MV B} {w : MV (A ⊕t B)} {n n′ t σ h k₀}
            → (R : Run ds′ (linr {A = A} {B = B}) mone b n (gives w n′) t)
            → InvI (es ∥ b ∷ˢ os) r n h → BaseR (prim ds′ (linr {A = A} {B = B}) ⨾ k) r (es ∥ b ∷ˢ os) n σ k₀
            → Land (StepI.i-prim {k = k} {r = r} {es = es} {os = os} R) σ k₀
-  land-inr R = land-move step-inr R (inr-inv (prun R))
+  land-inr R = land-move (λ V _ _ → step-inr V) R (inr-inv (prun R))
 
   land-lit : ∀ {Δ} {ds′ : Defs Δ} {b} {lv : Lit b} {Es S U′} {k : Codeᴵ (Es ∣ Bt b ∷ S) U′} {r : Ret U′ T₀}
                {es : Slots Es} {os : Stk S} {v : MV One} {w : MV (Bt b)} {n n′ t σ h k₀}
            → LitOK → (R : Run ds′ (lconst lv) mone v n (gives w n′) t)
            → InvI (es ∥ v ∷ˢ os) r n h → BaseR (prim ds′ (lconst lv) ⨾ k) r (es ∥ v ∷ˢ os) n σ k₀
            → Land (StepI.i-prim {k = k} {r = r} {es = es} {os = os} R) σ k₀
-  land-lit lok R = land-move (step-lit lok) R (const-inv (prun R))
+  land-lit lok R = land-move (λ V _ _ → step-lit lok V) R (const-inv (prun R))
