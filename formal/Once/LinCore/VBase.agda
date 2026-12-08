@@ -54,6 +54,7 @@ import Once.LinCore.VBaseP
 import Once.LinCore.VBaseO
 import Once.LinCore.VBaseC
 import Once.LinCore.VBaseE
+import Once.LinCore.VStepLoop
 import Once.LinCore.VStepSum
 open import Once.LinCore.ImageSim fmt ans bw using (loops; isLoop; done)
 open import Once.LinCore.Code fmt bw using (_∣_; _∥_; Slots; Stk; _∷ˢ_; Cfg; Sh; see; start)
@@ -125,6 +126,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VBaseO.OB fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-eout-any; land-eoutq-any)
   open Once.LinCore.VBaseC.CB fmt ans bw {FS} ds f ldConst fr wordOf Pv using (Disp; land-case₁; land-case₂; land-ecase₁; land-ecase₂)
   open Once.LinCore.VBaseE.EB fmt ans bw {FS} ds f ldConst fr wordOf Pv using (end-out)
+  open Once.LinCore.VStepLoop.SL fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-loop)
   open Once.LinCore.VStepSum.SS fmt ans bw {FS} ds f ldConst fr wordOf Pv fP using (SumArch)
   open Once.LinCore.VBaseSum.SM fmt ans bw {FS} ds f ldConst fr wordOf Pv fP using (land-call)
 
@@ -212,9 +214,6 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
               {e′ : Slots (t ⊳ [])} {b : MV B} {n}
           → Case (StepI.i-ret {k = k} {r = r} {es = es} {os = os} {e′ = e′} {b = b} {n = n})
       o-reti : ∀ {sh U} {k : Codeᴵ sh U} {r : Ret U T₀} {m n} → Case (StepI.i-reti {k = k} {r = r} {m = m} {n = n})
-      o-loop : ∀ {E Es A B S U} {cnt} {body : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)}
-               {k : Codeᴵ (E ∷ Es ∣ B ∷ S) U} {r : Ret U T₀} {m n}
-           → Case (StepI.i-loop {cnt = cnt} {body = body} {k = k} {r = r} {m = m} {n = n})
       o-icall : ∀ {Es g X A B S U} {k : Codeᴵ (Es ∣ B ∷ S) U} {r : Ret U T₀} {es : Slots Es} {i}
                 {lam : Lam once g X A B} {x a} {os : Stk S} {n}
             → Case (StepI.i-icall {k = k} {r = r} {es = es} {i = i} {lam = lam} {x = x} {a = a} {os = os} {n = n})
@@ -281,7 +280,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       ; s-call    = lift (λ inv kin b ag → land-call arch (λ ns → o-call ns inv kin b ag) inv (proj₁ kin) b)
       ; s-ret     = lift o-ret
       ; s-reti    = lift o-reti
-      ; s-loop    = lift o-loop
+      ; s-loop    = lift (λ inv kin b ag → land-loop inv b)
       ; s-icall   = lift o-icall
       ; s-oncify  = lift o-oncify
       ; s-icallω  = λ q → lift (o-icallω q)

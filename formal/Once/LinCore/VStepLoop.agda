@@ -1,0 +1,243 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+------------------------------------------------------------------------
+-- Once.LinCore.VStepLoop — plan 0.159 R2b (D715): ★ THE LOOP'S ENTRY
+-- (`StepI.i-loop`) on the machine and in the base relation. VLower lowers
+-- `loop b ⨾ k′` to a jump into the head block (`VLowAt.loopAt`), whose
+-- parameters are the shape's FRESH names (`freshS`); the jump binds them
+-- to the words the point's names hold. The fresh names then hold the
+-- same configuration (`cfg-fresh`: each component's fresh names above the
+-- earlier ones', below the later ones'), the related point is the body's,
+-- its continuation the loop's dispatch (`kr-loop`). One control step.
+------------------------------------------------------------------------
+
+{-# OPTIONS --guardedness #-}
+
+open import Data.Nat using (ℕ; zero; suc; _+_; _≤_)
+import Data.Nat
+open import Data.Nat.Properties using (≤-trans; ≤-refl; n≤1+n; suc-injective; m≤n+m)
+open import Data.Bool using (Bool; true; false; if_then_else_)
+open import Data.List using (List; []; _∷_; _++_; length)
+open import Data.List.Properties using (++-assoc; ++-identityʳ; length-++)
+open import Data.List.Relation.Unary.All using (All; []; _∷_)
+import Data.List.Relation.Unary.All as All
+open import Data.List.Relation.Unary.All.Properties using (++⁺)
+open import Data.Maybe using (Maybe; just; nothing; maybe′)
+open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Unit using (⊤; tt)
+open import Function using (case_of_)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
+open import Once.Spec.Numerics using (TargetNum)
+open import Once.IR.Semantics.Trace using (FFIAnswers)
+open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
+open import Once.CCC.FrameSemantics using (FrameSemantics)
+open import Once.CCC.Machine.SMCore
+
+module Once.LinCore.VStepLoop
+  (fmt : TargetNum) (ans : FFIAnswers)
+  (bw : Base → ℕ)
+  where
+
+open import Once.LinCore.Core fmt using (One; Defs; LTm; LTy; _⊕t_)
+open import Once.LinCore.Image fmt bw using (Codeᴵ; loop; _⨾_; case)
+open import Once.LinCore.ImageRun fmt ans bw using (Ret; StepI; _∷ⁱ_)
+open import Once.LinCore.ImageSim fmt ans bw using (done)
+open import Once.LinCore.Code fmt bw using (_∣_; Cfg; _∥_; Slots; []ᵉ; vw; ln; Stk; []ˢ; _∷ˢ_)
+open import Once.LinCore.Keys fmt bw
+open import Once.LinCore.HeldI fmt ans bw using (InvI; module InvI)
+open import Once.LinCore.VOff fmt ans bw using (Inj)
+open import Once.LinCore.VBaseR fmt ans bw using (inj-keep)
+open import Once.LinCore.VCode fmt using (VFun; VBlock; vblock; jmp; module Machine; module Step)
+open import Once.LinCore.VLower fmt bw using (Nm; Nms; _∥ₙ_; St; module St; freshN; freshV; reserve; module Lowering)
+open import Once.LinCore.VLowAt fmt bw
+open import Once.LinCore.VLowBlocks fmt bw using (freshN-≤; module G)
+open import Once.LinCore.LayerSim fmt ans bw using (vctrl; vctrls; ctrlC)
+import Once.LinCore.VRel
+import Once.LinCore.VBaseR
+import Once.LinCore.VNames
+import Once.LinCore.VLoad
+import Once.LinCore.VStepCase
+
+module SL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
+          (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
+          (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (P : List (VFun ℕ)) where
+  open ProgramW ds f (univ ds f) refl using (U; ncty)
+  open Once.LinCore.VRel.R fmt ans bw {FS} ds f ldConst fr wordOf
+  open At U ncty using (VLow; vlow; module VLow; LoopAt; module LoopAt; loopAt; codeOf)
+  open Lowering U ncty using (catA; flatN; freshA; freshS)
+  open G U ncty using (freshA-≤)
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; gets; sets; set; Mem; module Mem)
+  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; stepsS; blockAt; jumpS; faultS)
+  open Once.LinCore.VNames.N fmt ans bw {FS} ldConst
+    using (Below; gets-++⁺; gets-++⁻; gets-len; gets-sets-below; gets-sets-fresh; freshV-ge; freshV-below; freshV-len)
+  open Once.LinCore.VNames.V fmt ans bw {FS} U wordOf ldConst using (ValN; EnvN; StkN; CfgN; BelowA; BelowN)
+  open Once.LinCore.VLoad.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (step-run)
+  open Once.LinCore.VStepCase.SC fmt ans bw {FS} ds f ldConst fr wordOf P using (logOf; bAt-blockAt; below-up; belowA-up; θ-subst)
+  open Once.LinCore.VBaseR.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module L)
+  open L P using (Land; land)
+
+  ----------------------------------------------------------------------
+  -- 1. THE MACHINE: a jump with arguments
+  ----------------------------------------------------------------------
+
+  jmp-at : ∀ (σ : VState) {l as} → VState.code σ ≡ jmp l as → LocState.halted (Mem.loc (VState.vmem σ)) ≡ false
+         → stepS P σ ≡ jumpS σ l as
+  jmp-at (vstate frm bl _ e m sk) refl h = step-run refl h
+
+  jump-at : ∀ (σ : VState) l as {ps c ws} → blockAt (VState.blocks σ) l ≡ just (vblock ps c) → gets (VState.env σ) as ≡ just ws
+          → jumpS σ l as ≡ record σ { code = c ; env = sets (VState.env σ) ps ws }
+  jump-at σ l as {ps} {c} eb eg =
+    trans (cong (maybe′ (λ b′ → maybe′ (λ ws′ → record σ { code = VBlock.body b′ ; env = sets (VState.env σ) (VBlock.params b′) ws′ })
+                                       (faultS σ) (gets (VState.env σ) as)) (faultS σ)) eb)
+          (cong (maybe′ (λ ws′ → record σ { code = c ; env = sets (VState.env σ) ps ws′ }) (faultS σ)) eg)
+
+  vctrl-jmp : ∀ (σ : VState) {l as} → VState.code σ ≡ jmp l as → LocState.halted (Mem.loc (VState.vmem σ)) ≡ false
+            → vctrl {FS} ldConst fr σ ≡ 1
+  vctrl-jmp σ hc h = trans (cong (λ z → if z then 0 else ctrlC {FS} ldConst fr (VState.code σ)) h) (cong (ctrlC {FS} ldConst fr) hc)
+
+  ----------------------------------------------------------------------
+  -- 2. ★ FRESH NAMES BOUND TO A SHAPE'S WORDS HOLD ITS CONFIGURATION
+  ----------------------------------------------------------------------
+
+  sets-++ : ∀ e (xs ys : List ℕ) a b → length xs ≡ length a → sets e (xs ++ ys) (a ++ b) ≡ sets (sets e xs a) ys b
+  sets-++ e []       ys []      b _  = refl
+  sets-++ e (x ∷ xs) ys (w ∷ a) b eq = sets-++ (set e x w) xs ys a b (suc-injective eq)
+  sets-++ e []       ys (w ∷ a) b ()
+  sets-++ e (x ∷ xs) ys []      b ()
+
+  freshA-ge : ∀ {xs : List LTy} (ns : All (λ _ → Nm) xs) σ → All (St.fresh σ ≤_) (catA (proj₁ (freshA ns σ)))
+  freshA-ge []       σ = []
+  freshA-ge (n ∷ ns) σ =
+    ++⁺ (freshV-ge (length n) (St.fresh σ))
+        (All.map (≤-trans (freshN-≤ (length n) σ)) (freshA-ge ns (proj₂ (freshN (length n) σ))))
+
+  freshA-len : ∀ {xs : List LTy} (ns : All (λ _ → Nm) xs) σ → length (catA (proj₁ (freshA ns σ))) ≡ length (catA ns)
+  freshA-len []       σ = refl
+  freshA-len (n ∷ ns) σ =
+    trans (length-++ (proj₁ (freshV (length n) (St.fresh σ))))
+          (trans (cong₂ _+_ (freshV-len (length n) (St.fresh σ)) (freshA-len ns (proj₂ (freshN (length n) σ))))
+                 (sym (length-++ n)))
+
+  freshA-below : ∀ {xs : List LTy} (ns : All (λ _ → Nm) xs) σ → BelowA (St.fresh (proj₂ (freshA ns σ))) (proj₁ (freshA ns σ))
+  freshA-below []       σ = tt
+  freshA-below (n ∷ ns) σ =
+    below-up (proj₁ (freshV (length n) (St.fresh σ))) (freshV-below (length n) (St.fresh σ)) (freshA-≤ ns (proj₂ (freshN (length n) σ)))
+    , freshA-below ns (proj₂ (freshN (length n) σ))
+
+  freshS-below : ∀ {sh} (nm : Nms sh) σ → BelowN (St.fresh (proj₂ (freshS nm σ))) (proj₁ (freshS nm σ))
+  freshS-below (en ∥ₙ on) σ =
+    belowA-up (proj₁ (freshA en σ)) (freshA-below en σ) (freshA-≤ on (proj₂ (freshA en σ))) , freshA-below on (proj₂ (freshA en σ))
+
+  -- each component's new names read what its old names read
+  SameA : Env → Env → ∀ {xs : List LTy} → All (λ _ → Nm) xs → All (λ _ → Nm) xs → Set
+  SameA e e′ []       []       = ⊤
+  SameA e e′ (n ∷ ns) (g ∷ gs) = gets e′ g ≡ gets e n × SameA e e′ ns gs
+
+  sameA : ∀ {xs : List LTy} (ns : All (λ _ → Nm) xs) σ e e₀ {ws} → gets e (catA ns) ≡ just ws → ∀ ds vs
+        → All (St.fresh (proj₂ (freshA ns σ)) ≤_) ds
+        → SameA e (sets e₀ (catA (proj₁ (freshA ns σ)) ++ ds) (ws ++ vs)) ns (proj₁ (freshA ns σ))
+  sameA []       σ e e₀ g ds vs ge = tt
+  sameA {T ∷ Ts} (n ∷ ns) σ e e₀ {ws} g ds vs ge =
+    let c = St.fresh σ ; σ₁ = proj₂ (freshN (length n) σ) ; fv = proj₁ (freshV (length n) c)
+        fs = proj₁ (freshA ns σ₁)
+        (a , b , eab , ga , gb) = gets-++⁻ e n (catA ns) g
+        la = gets-len e n ga
+        E₁ = sets e₀ fv a
+        EQ : sets e₀ ((fv ++ catA fs) ++ ds) (ws ++ vs) ≡ sets E₁ (catA fs ++ ds) (b ++ vs)
+        EQ = trans (cong₂ (sets e₀) (++-assoc fv (catA fs) ds) (trans (cong (_++ vs) eab) (++-assoc a b vs)))
+                   (sets-++ e₀ fv (catA fs ++ ds) a (b ++ vs) (trans (freshV-len (length n) c) (sym la)))
+        hd′ : gets (sets E₁ (catA fs ++ ds) (b ++ vs)) fv ≡ gets e n
+        hd′ = trans (gets-sets-below E₁ (St.fresh σ₁) (catA fs ++ ds) (b ++ vs) fv (freshV-below (length n) c)
+                       (++⁺ (freshA-ge ns σ₁) (All.map (λ p → ≤-trans (freshA-≤ ns σ₁) p) ge)))
+                    (trans (gets-sets-fresh e₀ (length n) c a la) (sym ga))
+    in subst (λ z → SameA e z {T ∷ Ts} (n ∷ ns) (fv ∷ fs)) (sym EQ) (hd′ , sameA ns σ₁ e E₁ gb ds vs ge)
+
+  valN-same : ∀ {rd e e′ A} {v : _} (n g : Nm) → gets e′ g ≡ gets e n → ValN rd e {A} n v → ValN rd e′ g v
+  valN-same n g s (ws , gw , vv) = ws , trans s gw , vv
+
+  envN-same : ∀ {rd e e′ Es} (ns gs : All (λ _ → Nm) Es) (es : Slots Es) → SameA e e′ ns gs → EnvN rd e ns es → EnvN rd e′ gs es
+  envN-same []       []       []ᵉ         _        _       = tt
+  envN-same (n ∷ ns) (g ∷ gs) (vw v es)   (s , ss) (p , q) = valN-same n g s p , envN-same ns gs es ss q
+  envN-same (n ∷ ns) (g ∷ gs) (ln v x es) (s , ss) (p , q) = valN-same n g s p , envN-same ns gs es ss q
+
+  stkN-same : ∀ {rd e e′ S} (ns gs : All (λ _ → Nm) S) (os : Stk S) → SameA e e′ ns gs → StkN rd e ns os → StkN rd e′ gs os
+  stkN-same []       []       []ˢ       _        _       = tt
+  stkN-same (n ∷ ns) (g ∷ gs) (v ∷ˢ os) (s , ss) (p , q) = valN-same n g s p , stkN-same ns gs os ss q
+
+  envN-gets : ∀ {rd e Es} (ns : All (λ _ → Nm) Es) (es : Slots Es) → EnvN rd e ns es → Σ _ λ ws → gets e (catA ns) ≡ just ws
+  envN-gets {e = e} []       []ᵉ         _       = [] , refl
+  envN-gets {e = e} (n ∷ ns) (vw v es)   (p , q) =
+    let (b , gb) = envN-gets ns es q in proj₁ p ++ b , gets-++⁺ e n (catA ns) (proj₁ (proj₂ p)) gb
+  envN-gets {e = e} (n ∷ ns) (ln v x es) (p , q) =
+    let (b , gb) = envN-gets ns es q in proj₁ p ++ b , gets-++⁺ e n (catA ns) (proj₁ (proj₂ p)) gb
+
+  stkN-gets : ∀ {rd e S} (ns : All (λ _ → Nm) S) (os : Stk S) → StkN rd e ns os → Σ _ λ ws → gets e (catA ns) ≡ just ws
+  stkN-gets {e = e} []       []ˢ       _       = [] , refl
+  stkN-gets {e = e} (n ∷ ns) (v ∷ˢ os) (p , q) =
+    let (b , gb) = stkN-gets ns os q in proj₁ p ++ b , gets-++⁺ e n (catA ns) (proj₁ (proj₂ p)) gb
+
+  cfgN-gets : ∀ {rd e sh} (nm : Nms sh) (m : Cfg sh) → CfgN rd e nm m → Σ _ λ ws → gets e (flatN nm) ≡ just ws
+  cfgN-gets {e = e} (en ∥ₙ on) (es ∥ os) (pe , po) =
+    let (we , ge) = envN-gets en es pe ; (wo , go) = stkN-gets on os po
+    in we ++ wo , gets-++⁺ e (catA en) (catA on) ge go
+
+  -- ★ the head's parameters bound: the fresh names hold the configuration
+  cfg-fresh : ∀ {rd e sh} (nm : Nms sh) s (m : Cfg sh) (c : CfgN rd e nm m)
+            → CfgN rd (sets e (flatN (proj₁ (freshS nm s))) (proj₁ (cfgN-gets nm m c))) (proj₁ (freshS nm s)) m
+  cfg-fresh {e = e} (en ∥ₙ on) s (es ∥ os) (pe , po) =
+    let (we , ge) = envN-gets en es pe ; (wo , go) = stkN-gets on os po
+        s₁ = proj₂ (freshA en s) ; fe = proj₁ (freshA en s) ; fo = proj₁ (freshA on s₁)
+        SE = sameA en s e e ge (catA fo) wo (freshA-ge on s₁)
+        SO = sameA on s₁ e (sets e (catA fe) we) go [] [] []
+        EQ : sets (sets e (catA fe) we) (catA fo ++ []) (wo ++ []) ≡ sets e (catA fe ++ catA fo) (we ++ wo)
+        EQ = trans (cong₂ (sets (sets e (catA fe) we)) (++-identityʳ (catA fo)) (++-identityʳ wo))
+                   (sym (sets-++ e (catA fe) (catA fo) we wo (trans (freshA-len en s) (sym (gets-len e (catA en) ge)))))
+    in envN-same en fe es SE pe , stkN-same on fo os (subst (λ z → SameA e z on fo) EQ SO) po
+
+  ----------------------------------------------------------------------
+  -- 3. ★ THE STEP
+  ----------------------------------------------------------------------
+
+  step-loop : ∀ {E Es A B S U′} {cnt} {b : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k′ : Codeᴵ (E ∷ Es ∣ B ∷ S) U′}
+                {r : Ret U′ T₀} {m n σ}
+            → (V : VRelated (loop {cnt = cnt} b ⨾ k′) r m n σ)
+            → Σ (VRelated b (case k′ (loop {cnt = cnt} b ⨾ k′) ∷ⁱ r) m n (stepsS P 1 σ)) λ W′
+                → VRelated.v-θ W′ ≡ VRelated.v-θ V × logOf (stepsS P 1 σ) ≡ logOf σ × vctrl {FS} ldConst fr σ ≡ 1
+  step-loop {b = b} {k′} {r} {m = m} {n} {σ}
+    record { v-θ = θ ; v-pt = vp-low {F} ρ (vlow nm ev k kg σL fi) ; v-here = (hc , hb , hf , hn , hbl) ; v-kr = kr ; v-run = ru } =
+    let L = vlow nm ev k kg σL fi
+        La = loopAt F L
+        s₂ = proj₂ (reserve (proj₂ (reserve σL)))
+        CG = cfgN-gets nm m hn
+        eb = trans (cong (λ z → blockAt z (LoopAt.h La)) hb)
+                   (trans (sym (bAt-blockAt (St.blks F) (LoopAt.h La))) (LoopAt.blkh La))
+        hj = trans hc (LoopAt.at La)
+        Eq = trans (jmp-at σ hj ru) (jump-at σ (LoopAt.h La) (flatN nm) eb (proj₂ CG))
+        V′ = record { v-θ = θ ; v-pt = vp-low ρ (LoopAt.Lb La)
+                    ; v-here = refl , hb , hf , cfg-fresh nm s₂ m hn , freshS-below nm s₂
+                    ; v-kr = kr-loop ρ L kr ; v-run = ru }
+    in subst (VRelated b _ m n) (sym Eq) V′ , θ-subst (sym Eq) V′ , cong logOf Eq , vctrl-jmp σ hj ru
+
+  ----------------------------------------------------------------------
+  -- 4. ★ step₀'s case: the loop's entry
+  ----------------------------------------------------------------------
+
+  private
+    cnt-le : ∀ c k → (if c then 1 else 0) + k ≤ (1 + 0) + k
+    cnt-le true  k = ≤-refl
+    cnt-le false k = n≤1+n k
+
+  land-loop : ∀ {E Es A B S U′} {cnt} {body : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)}
+                {k : Codeᴵ (E ∷ Es ∣ B ∷ S) U′} {r : Ret U′ T₀} {m n σ h k₀}
+            → InvI m r n h → BaseR (loop {cnt = cnt} body ⨾ k) r m n σ k₀
+            → Land (StepI.i-loop {cnt = cnt} {body = body} {k = k} {r = r} {m = m} {n = n}) σ k₀
+  land-loop {cnt = cnt} {body} {k} {r} {m} {n} {k₀ = k₀} inv (base V (hfb , _) inj) =
+    case step-loop V of λ where
+      (W , θW , LOG , VC) →
+        land 1 k₀ done refl
+             (base W hfb (λ {h′} inv′ → subst (λ θ → Inj θ h′) (sym θW)
+                (inj-keep (StepI.i-loop {cnt = cnt} {body = body} {k = k} {r = r} {m = m} {n = n})
+                          (InvI.i-h inv) [] (inj (InvI.i-h inv)) inv′)))
+             refl (trans LOG (sym (++-identityʳ _)))
+             (subst (λ z → (if cnt then 1 else 0) + k₀ ≤ (z + 0) + k₀) (sym VC) (cnt-le cnt k₀))

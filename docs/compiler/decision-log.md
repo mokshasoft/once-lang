@@ -29199,3 +29199,10 @@ own SigOps.**
   - `hf-block κ : NotTr κ → HFree (blockᴵ κ)`, for every key but the `ktr*` trampolines;
   - `hf-main`.
 - **Used by:** `start₀` (main), and the call and return cases (a callee's block, a frame's code).
+
+**D715 (2026-12-08, unattended, for review): the loop's entry proved (`VStepLoop`: `step-loop`, `land-loop`); `o-loop` leaves `Owed`.**
+- **The machine step.** `loop b ⨾ k′` lowers to `jmp h (flatN nm)`. The head block's parameters are the shape's fresh names (`freshS`). One step binds them to the words the point's names hold (`jmp-at`, `jump-at`).
+- **The transfer (`cfg-fresh`).** Each component's fresh names come above the earlier components' names and below the later ones'. So after the left-to-right `sets`, each component reads what its old names read (`SameA`/`sameA`, by `gets-sets-below` and `gets-sets-fresh`). `CfgN` carries over per value (`envN-same`, `stkN-same`).
+- **The new point.** It is the body's lowered point (`LoopAt.Lb`), with continuation `kr-loop ρ L kr`. The same root is used, so the dispatch's root is the loop's own.
+- **Bound.** A `jmp` is one control step and covers the round's budget count (`cnt`).
+- No new premise.
