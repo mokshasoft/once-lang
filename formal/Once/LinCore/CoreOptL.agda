@@ -1,0 +1,153 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+------------------------------------------------------------------------
+-- Once.LinCore.CoreOptL — plan 0.159, D745: `CoreOpt`'s pass (D625) with its
+-- helpers LIFTED to the top level, each taking the `Maybe` it decides on as
+-- an argument (no `where`, nothing private), so a proof can follow every
+-- choice (`CoreOptOk`, `CoreOptOps`). Clause for clause `CoreOpt.known?`,
+-- `optComp`, `opt`, `optBody`, `optDefs`; the parts that were already public
+-- (`blk?`, `gd?`, `KEnv`, `sub`) are `CoreOpt`'s own.
+--
+-- The same pass, spelled so that it can be reasoned about: `CoreOpt`'s
+-- `relamω`, `lamω′`, `lamωᶜ′`, `lam′`, `iter′`, `optBody.pickB` and
+-- `known?`'s `wordsKnown`/`known⊗`/`knownAfter` are private or `where`-local,
+-- so a goal stuck on them cannot be generalised without `with`.
+------------------------------------------------------------------------
+
+open import Once.Spec.Numerics using (TargetNum)
+
+module Once.LinCore.CoreOptL (fmt : TargetNum) where
+
+open import Data.Maybe using (Maybe; just; nothing)
+import Data.Bool
+open import Data.Product using (Σ; _,_)
+open import Once.LinCore.Core fmt
+open import Once.LinCore.CoreOpt fmt using (blk?; gd?; wordsOnly; KEnv; kωᶜ; kω; k⊗; sub)
+
+------------------------------------------------------------------------
+-- A producer of a known environment (`CoreOpt.known?`)
+------------------------------------------------------------------------
+
+-- `(X , k , p)`: the producer's value is the closures of `k` over `p`'s value
+Known : ∀ (Γ : Cx) (E S Y : LTy) → Set
+Known Γ E S Y = Σ LTy (λ X → Σ (KEnv {Γ} Y X) (λ _ → Tm Γ E S X))
+
+wordsKnown : ∀ {Γ E g X A B} (b₀ : LTm Γ (X ⊗t A) B) → Data.Bool.Bool → Maybe (Known Γ E X (Fn many g A B))
+wordsKnown b₀ Data.Bool.true  = just (_ , kωᶜ b₀ , lid)
+wordsKnown b₀ Data.Bool.false = nothing
+
+known⊗ : ∀ {Γ E S₁ S₂ Y₁ Y₂} → Maybe (Known Γ E S₁ Y₁) → Maybe (Known Γ E S₂ Y₂)
+       → Maybe (Known Γ E (S₁ ⊗t S₂) (Y₁ ⊗t Y₂))
+known⊗ (just (_ , k₁ , p₁)) (just (_ , k₂ , p₂)) = just (_ , k⊗ k₁ k₂ , p₁ ⊗l p₂)
+known⊗ (just _) nothing = nothing
+known⊗ nothing  _       = nothing
+
+knownAfter : ∀ {Γ E S T Y} → Maybe (Known Γ E T Y) → Tm Γ E S T → Maybe (Known Γ E S Y)
+knownAfter (just (_ , k , p)) g = just (_ , k , p ∘l g)
+knownAfter nothing            g = nothing
+
+known? : ∀ {Γ E S Y} → Tm Γ E S Y → Maybe (Known Γ E S Y)
+known? (llamω b γ)   = just (_ , kω b , lid)
+known? {Y = Fn _ _ _ _} (llamωᶜ {X = X} b₀ γ) = wordsKnown b₀ (wordsOnly X)
+known? (f ⊗l g)      = known⊗ (known? f) (known? g)
+known? (f ∘l g)      = knownAfter (known? f) g
+{-# CATCHALL #-}
+known? _ = nothing
+
+------------------------------------------------------------------------
+-- The pass (`CoreOpt` §3)
+------------------------------------------------------------------------
+
+-- the substituted body's evidence decided: the new closure, else the old one
+relamG : ∀ {Γ E S g X Y A B} (t : Tm Γ Y A B) (γ : Gd g t) (q : Tm Γ E S Y) (p : Tm Γ E S X)
+       (t′ : Tm Γ X A B) → Maybe (Gd g t′) → Tm Γ E S (Fn many g A B)
+relamG t γ q p t′ (just γ′) = llamω t′ γ′ ∘l p
+relamG t γ q p t′ nothing   = llamω t γ ∘l q
+
+-- the substitution's outcome
+relamS : ∀ {Γ E S g X Y A B} (t : Tm Γ Y A B) (γ : Gd g t) (q : Tm Γ E S Y) (p : Tm Γ E S X)
+       → Maybe (Tm Γ X A B) → Tm Γ E S (Fn many g A B)
+relamS {g = g} t γ q p (just t′) = relamG t γ q p t′ (gd? g t′)
+relamS t γ q p nothing = llamω t γ ∘l q
+
+-- a many-use closure over a known environment (`CoreOpt.relamω`)
+relamω : ∀ {Γ E S g Y A B} (t : Tm Γ Y A B) (γ : Gd g t) (q : Tm Γ E S Y)
+       → Maybe (Known Γ E S Y) → Tm Γ E S (Fn many g A B)
+relamω t γ q (just (X , k , p)) = relamS t γ q p (sub k t)
+relamω t γ q nothing = llamω t γ ∘l q
+
+-- a closure rebuilt over its optimised body (`CoreOpt.lamω′`, …)
+lamωP : ∀ {Γ E g X A B} (old : Tm Γ X A B) → Gd g old → (new : Tm Γ X A B) → Maybe (Gd g new)
+      → Tm Γ E X (Fn many g A B)
+lamωP old γ new (just γ′) = llamω new γ′
+lamωP old γ new nothing   = llamω old γ
+
+lamω′ : ∀ {Γ E g X A B} (old : Tm Γ X A B) → Gd g old → Tm Γ X A B → Tm Γ E X (Fn many g A B)
+lamω′ {g = g} old γ new = lamωP old γ new (gd? g new)
+
+lamωᶜP : ∀ {Γ E g X A B} (old : LTm Γ (X ⊗t A) B) → Gd g old → (new : LTm Γ (X ⊗t A) B) → Maybe (Gd g new)
+       → Tm Γ E X (Fn many g A B)
+lamωᶜP old γ new (just γ′) = llamωᶜ new γ′
+lamωᶜP old γ new nothing   = llamωᶜ old γ
+
+lamωᶜ′ : ∀ {Γ E g X A B} (old : LTm Γ (X ⊗t A) B) → Gd g old → LTm Γ (X ⊗t A) B → Tm Γ E X (Fn many g A B)
+lamωᶜ′ {g = g} old γ new = lamωᶜP old γ new (gd? g new)
+
+lamP : ∀ {Γ E g X A B} (old : LTm Γ (X ⊗t A) B) → Gd g old → (new : LTm Γ (X ⊗t A) B) → Maybe (Gd g new)
+     → Tm Γ E X (Fn once g A B)
+lamP old γ new (just γ′) = llam new γ′
+lamP old γ new nothing   = llam old γ
+
+lam′ : ∀ {Γ E g X A B} (old : LTm Γ (X ⊗t A) B) → Gd g old → LTm Γ (X ⊗t A) B → Tm Γ E X (Fn once g A B)
+lam′ {g = g} old γ new = lamP old γ new (gd? g new)
+
+iterP : ∀ {Γ E A B} (old : Tm Γ E A (B ⊕t A)) → Blk old → (new : Tm Γ E A (B ⊕t A)) → Maybe (Blk new) → Tm Γ E A B
+iterP old β new (just β′) = liter new β′
+iterP old β new nothing   = liter old β
+
+iter′ : ∀ {Γ E A B} (old : Tm Γ E A (B ⊕t A)) → Blk old → Tm Γ E A (B ⊕t A) → Tm Γ E A B
+iter′ old β new = iterP old β new (blk? new)
+
+-- bottom-up: every subterm first, then the closure rule where a closure meets its environment
+opt : ∀ {Γ E A B} → Tm Γ E A B → Tm Γ E A B
+optComp : ∀ {Γ E A B C} → Tm Γ E B C → Tm Γ E A B → Tm Γ E A C
+optComp (llamω t γ) q = relamω t γ q (known? q)
+{-# CATCHALL #-}
+optComp f q = f ∘l q
+
+opt (f ∘l g)       = optComp (opt f) (opt g)
+opt (f ⊗l g)       = opt f ⊗l opt g
+opt (lcase f g)    = lcase (opt f) (opt g)
+opt (lcata F w alg) = lcata F w (opt alg)
+opt (lend b)       = lend (opt b)
+opt (blift f)      = blift (opt f)
+opt (bfst f)       = bfst (opt f)
+opt (bsnd f)       = bsnd (opt f)
+opt (bcaseE f g)   = bcaseE (opt f) (opt g)
+opt (bout f)       = bout (opt f)
+opt (llam b γ)     = lam′ b γ (opt b)
+opt (llamω b γ)    = lamω′ b γ (opt b)
+opt (llamωᶜ b₀ γ)  = lamωᶜ′ b₀ γ (opt b₀)
+opt (liter f β)    = iter′ f β (opt f)
+{-# CATCHALL #-}
+opt t              = t
+
+-- a body over its optimised term (its evidence decided again, else the old body)
+body1P : ∀ {Γ g X A B} (b : LTm Γ (X ⊗t A) B) → Gd g b → (n : LTm Γ (X ⊗t A) B) → Maybe (Gd g n)
+       → Body Γ (sg once g X A B)
+body1P b γ n (just γ′) = b1 n γ′
+body1P b γ n nothing   = b1 b γ
+
+bodyωP : ∀ {Γ g X A B} (b : Tm Γ X A B) → Gd g b → (n : Tm Γ X A B) → Maybe (Gd g n)
+       → Body Γ (sg many g X A B)
+bodyωP b γ n (just γ′) = bω n γ′
+bodyωP b γ n nothing   = bω b γ
+
+optBody : ∀ {Γ σ} → Body Γ σ → Body Γ σ
+optBody {σ = sg _ g _ _ _} (b1 b γ) = body1P b γ (opt b) (gd? g (opt b))
+optBody {σ = sg _ g _ _ _} (bω b γ) = bodyωP b γ (opt b) (gd? g (opt b))
+
+optDefs : ∀ {Γ} → Defs Γ → Defs Γ
+optDefs ε        = ε
+optDefs (ds ▸ b) = optDefs ds ▸ optBody b

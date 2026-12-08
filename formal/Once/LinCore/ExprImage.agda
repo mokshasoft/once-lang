@@ -33,7 +33,7 @@ import Once.LinCore.ExprBuild
 import Once.LinCore.Lower
 import Once.LinCore.VLower
 import Once.LinCore.VEmit
-import Once.LinCore.CoreOpt
+import Once.LinCore.CoreOptL
 import Once.LinCore.Core
 import Once.SigOp.Info
 import Data.Bool
@@ -118,11 +118,11 @@ imageU io k ds f U e =
 imageV : InlineOp → ℕ → ∀ {Γ} → Once.LinCore.Core.Defs fmt Γ → Once.LinCore.Core.LTm fmt Γ Once.LinCore.Core.One Once.LinCore.Core.One → AbstractTrace
 imageV io k ds f = imageU io k ds f (Once.LinCore.Keys.univ fmt bw ds f) refl
 
--- plan 0.159 T1 b (D625): the core passes first (`CoreOpt`: known closures' bodies in place)
+-- plan 0.159 T1 b (D625): the core passes first (`CoreOptL`, D746: CoreOpt's pass with its helpers lifted, the one proved; known closures' bodies in place)
 imageT : InlineOp → ℕ → Once.LinCore.ExprBuild.ETProg fmt → ∀ {T : Type} → T <: EffUU → AbstractTrace
 imageT io k et pm =
-  imageV io k (Once.LinCore.CoreOpt.optDefs fmt (Once.LinCore.ExprBuild.ETProg.defs et))
-              (Once.LinCore.CoreOpt.opt fmt (Once.LinCore.ExprBuild.mainCore fmt (Once.LinCore.ExprBuild.ETProg.rs et) pm))
+  imageV io k (Once.LinCore.CoreOptL.optDefs fmt (Once.LinCore.ExprBuild.ETProg.defs et))
+              (Once.LinCore.CoreOptL.opt fmt (Once.LinCore.ExprBuild.mainCore fmt (Once.LinCore.ExprBuild.ETProg.rs et) pm))
 
 imageAtV : InlineOp → ℕ → List CompiledSrc → ∀ {T : Type} → T <: EffUU → AbstractTrace
 imageAtV io k tl pm = imageT io k (Once.LinCore.ExprBuild.exprTable fmt tl) pm

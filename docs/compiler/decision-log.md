@@ -29583,3 +29583,20 @@ own SigOps.**
   2. `CoreOpt` meaning-preserving, `obsP (optDefs ds) (opt f) ≡ obsP ds f`, as its own theorem. The two compose at the apex (`ExprApexL`).
 - **Status.** Not a postulate and not deferred. Wave 4 starts both. The end-to-end claim needs both before the merge.
 - **The alternative, rejected.** Building the image from the unoptimised core loses the arm on `list-sum` (D625: 217 → ~101 instructions per element).
+
+**D746 (2026-12-09, unattended, for review): the compiled core pass is `CoreOptL`, CoreOpt's pass with its private and where-local helpers lifted to the top level, the one proved (D745).**
+- **Why a copy.** CoreOpt's helpers could not be reasoned about without `with`.
+- **The change.** `CoreOptL` reuses CoreOpt's shared parts (`blk?`, `gd?`, `wordsOnly`, `KEnv`, `sub`). Its own clauses agree with CoreOpt's one by one; a verifier compared them clause by clause, by hand. `ExprImage.imageT` now calls `CoreOptL.optDefs`/`opt`.
+- **Proved over it (wave 4, verified).**
+  - `CoreOptOps`: the optimised program's ops come from the original's, so `decl` transfers.
+  - `CoreOptObs`/`CoreOptOk`: meaning preserved. The `wordsOnly` guard is not needed for correctness.
+- **Emitted code unchanged:** an asm diff of the old vs new compiler gives 396 SAME, 0 DIFF; 84 produce no `.s` in either.
+- **Left over.** CoreOpt's own `opt`/`optDefs` are now dead code in the compiler. They can be removed once nothing else reads them; `sumFold?`/`isAdd` stay in CoreOpt.
+
+**D747 (2026-12-09, unattended, for review): a returning sigop's structured answer exists. This is promised by the world contract and proved at the instance (D562's open point, option (1)).**
+- **The problem.** The vop's residue `AnsExV` needs `sigop-answer … ≡ just v` for in-memory answers. `OpValN true` did not promise it, because `sigop-store` with `nothing` leaves the slots as they were.
+- **Chosen.** Strengthen `OpValN true` with the answer's existence, and discharge it where the contract is proved (`OpMachine.OM.Dispatch` at `fs-interp`). This changes no semantics.
+- **Rejected for now.**
+  - The SMCore fix, where a missing answer faults. It is a semantics change, D562's principled fix, and left to the user.
+  - D744's route (c).
+- **If false.** If the instance cannot prove it for some sigop (for example a zero-size answer), the emission's `AnsEx` is too strong there. That would be reported as a principled blocker.

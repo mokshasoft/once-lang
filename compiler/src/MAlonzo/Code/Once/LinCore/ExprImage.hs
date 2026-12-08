@@ -34,7 +34,7 @@ import qualified MAlonzo.Code.Once.CCC.Machine.SMCore
 import qualified MAlonzo.Code.Once.CompileSrc
 import qualified MAlonzo.Code.Once.LinCore.CopyFree
 import qualified MAlonzo.Code.Once.LinCore.Core
-import qualified MAlonzo.Code.Once.LinCore.CoreOpt
+import qualified MAlonzo.Code.Once.LinCore.CoreOptL
 import qualified MAlonzo.Code.Once.LinCore.ExprBuild
 import qualified MAlonzo.Code.Once.LinCore.Image
 import qualified MAlonzo.Code.Once.LinCore.ImageBlocks
@@ -401,11 +401,11 @@ d_imageT_162 v0 v1 v2 v3 v4 v5
       d_imageV_150 (coe v0) (coe v1) (coe v2)
       (coe MAlonzo.Code.Once.LinCore.ExprBuild.d_L_1402 (coe v3))
       (coe
-         MAlonzo.Code.Once.LinCore.CoreOpt.d_optDefs_1896 (coe v0)
+         MAlonzo.Code.Once.LinCore.CoreOptL.d_optDefs_1414 (coe v0)
          (coe MAlonzo.Code.Once.LinCore.ExprBuild.d_L_1402 (coe v3))
          (coe MAlonzo.Code.Once.LinCore.ExprBuild.d_defs_1404 (coe v3)))
       (coe
-         MAlonzo.Code.Once.LinCore.CoreOpt.d_opt_1786 (coe v0)
+         MAlonzo.Code.Once.LinCore.CoreOptL.d_opt_1260 (coe v0)
          (coe MAlonzo.Code.Once.LinCore.ExprBuild.d_L_1402 (coe v3))
          (coe MAlonzo.Code.Once.LinCore.Core.C_One_180)
          (coe MAlonzo.Code.Once.LinCore.Core.C_One_180)
