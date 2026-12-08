@@ -46,7 +46,7 @@ module Once.LinCore.VLoad
 open import Once.LinCore.Keys fmt bw using (Univ; cty)
 open import Once.LinCore.Values fmt bw using (serial)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
-open import Once.LinCore.VCode fmt using (VFun; VCode; VIns; vld; vst; vtag; _⨾_; module Step; module Machine)
+open import Once.LinCore.VCode fmt using (VFun; VCode; VIns; vld; vst; vtag; valloc; _⨾_; module Step; module Machine)
 open import Once.LinCore.VLower fmt bw using (ldN; stN)
 import Once.LinCore.VNames
 import Once.LinCore.EmitStop
@@ -245,3 +245,16 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
       ne : ∀ hl → (¬ ref-of {FS} hl ≡ serial x ⊎ HeapLocation.heap-offset hl Data.Nat.< o) → ¬ cellLoc x o ≡ hl
       ne .(cellLoc x o) (inj₁ a) refl = a refl
       ne .(cellLoc x o) (inj₂ b) refl = Data.Nat.Properties.<-irrefl refl b
+
+  -- ★ (D730) an allocation: the counter's block, of `k` words, its pointer in `Output`, the counter bumped
+  allocM : Mem → ℕ → Mem
+  allocM m k =
+    mem (record (Mem.loc m) { regs = writeReg (LocState.regs (Mem.loc m)) Output
+                                       (cellPtr (0 , AllocState.next-heap-ref (Mem.alloc m))) })
+        (record (Mem.alloc m) { next-heap-ref = suc (AllocState.next-heap-ref (Mem.alloc m))
+                              ; block-size = size-with k (AllocState.next-heap-ref (Mem.alloc m)) (AllocState.block-size (Mem.alloc m)) })
+
+  alloc-step : ∀ frm bl c st d k (e : Env) m → LocState.halted (Mem.loc m) ≡ false
+             → stepS P (vstate frm bl (valloc d k ⨾ c) e m st)
+               ≡ vstate frm bl c (set e d (cellPtr (0 , AllocState.next-heap-ref (Mem.alloc m)))) (allocM m k) st
+  alloc-step frm bl c st d k e (mem s al) h = step-run refl h
