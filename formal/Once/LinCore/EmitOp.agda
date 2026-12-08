@@ -52,7 +52,7 @@ open import Once.LinCore.EmitOut fmt {FS} using (module OutStep)
 open import Once.LinCore.EmitLit fmt {FS} using (Pub; module Rel; stack-other)
 open import Once.LinCore.EmitPost fmt {FS} using (okval; ∧-t; module P)
 open import Once.LinCore.EmitStore fmt {FS} using (module StoreStep)
-open import Once.LinCore.EmitBuf fmt {FS} using (module BufStep; buf-apart; Holds)
+open import Once.LinCore.EmitBuf fmt {FS} using (module BufStep; module VBufRun; buf-apart; Holds)
 open import Once.LinCore.EmitNames fmt using (module Sets; module Def; ≢⇒≡ᵇ; ∨-r; ∨-l; refl-ᵇ)
 open import Once.LinCore.VAlloc fmt using (memN)
 open import Once.LinCore.EmitStop fmt {FS} using (NS; ns-lit; ns-tag; ns-code; ns-heap; module Words; HeapNS; module Stopped; lw-hns)
@@ -167,7 +167,8 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
   open Names k B using (rdC)
   open P ldConst k ro B col using (FitsC; rd-regs; rel-regs; module At; Post)
   open StoreStep ldConst k ro B owner fb col us using (rel-flat)
-  open BufStep ldConst k ro B owner fb col us using (BufW; module BufW; VBuf; module VBuf; buf-rel; buf-agree; toBuf-core; bufIn-core; fits-al)
+  open BufStep ldConst k ro B owner fb col us using (BufW; module BufW; buf-rel; buf-agree; toBuf-core; fits-al)
+  open VBufRun ldConst B using (VBuf; module VBuf; bufIn-core; holds-below; bufOut-core)
   open Once.LinCore.VEmit.Emit fmt ldConst k ro using (module InFun)
   open InFun owner B fb col us using (get; fromSlot; fromBuf; toBuf; argC; ansC; outC; put; insC)
   open Once.LinCore.VEmit.Emit fmt ldConst k ro using (Kind; k-reg; k-mem; k-none)
@@ -538,39 +539,6 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
   ----------------------------------------------------------------------
 
   open Sets {FlatState} {StoredValue FS} rdC col using (Chain)
-
-  -- holding, below the names, is kept by what keeps the buffer
-  holds-below : ∀ {s₁ s₂ f} j ws → j + length ws Data.Nat.≤ suc B
-              → (∀ j′ → j′ < suc B → readLoc s₂ (AtStack f j′) ≡ readLoc s₁ (AtStack f j′)) → Holds s₁ f j ws → Holds s₂ f j ws
-  holds-below j []       le e H        = tt
-  holds-below j (w ∷ ws) le e (h₁ , H) =
-    trans (e j (Data.Nat.Properties.≤-trans (Data.Nat.s≤s (Data.Nat.Properties.m≤m+n j (length ws))) (subst (Data.Nat._≤ suc B) (Data.Nat.Properties.+-suc j (length ws)) le))) h₁
-    , holds-below (suc j) ws (subst (Data.Nat._≤ suc B) (Data.Nat.Properties.+-suc j (length ws)) le) e H
-
-  -- ★ the VCode machine: `bufOut j` reads the words its buffer holds, only its registers changed
-  bufOut-core : ∀ j xs m → Holds (Mem.loc m) (cur (Mem.alloc m)) j xs
-              → (∀ j′ → j′ < suc B → (j′ <ᵇ AllocState.frame-slots (Mem.alloc m)) ≡ true) → j + length xs Data.Nat.≤ suc B
-              → (proj₁ (bufOut j (length xs) m) ≡ xs)
-                × Σ (Registers FS) λ rg → proj₂ (bufOut j (length xs) m) ≡ mem (record (Mem.loc m) { regs = rg }) (Mem.alloc m)
-  bufOut-core j []       m H bf le = refl , LocState.regs (Mem.loc m) , refl
-  bufOut-core j (x ∷ xs) m (h , H) bf le =
-    subst (λ m₁ → (outOf m₁ ∷ proj₁ (bufOut (suc j) (length xs) m₁) ≡ x ∷ xs)
-                  × Σ (Registers FS) λ rg → proj₂ (bufOut (suc j) (length xs) m₁) ≡ mem (record (Mem.loc m) { regs = rg }) (Mem.alloc m))
-          (sym m₁-eq)
-          (cong (x ∷_) (proj₁ IH) , proj₁ (proj₂ IH) , proj₂ (proj₂ IH))
-    where
-      lm = Mem.loc m
-      alm = Mem.alloc m
-      le′ : suc j + length xs Data.Nat.≤ suc B
-      le′ = subst (Data.Nat._≤ suc B) (Data.Nat.Properties.+-suc j (length xs)) le
-      bj : (j <ᵇ AllocState.frame-slots alm) ≡ true
-      bj = bf j (Data.Nat.Properties.≤-trans (Data.Nat.s≤s (Data.Nat.Properties.m≤m+n j (length xs))) le′)
-      m₁ : Mem
-      m₁ = mem (record lm { regs = writeReg (LocState.regs lm) Output x }) alm
-      m₁-eq : run (load-from-slot j) m ≡ m₁
-      m₁-eq = trans (cong (λ G → if G then mem (proj₁ (exec-abstract (load-from-slot j) lm alm)) alm else faultM m) bj)
-                    (cong (λ mv → mem (exec-load-with-value Output mv lm) alm) h)
-      IH = bufOut-core (suc j) xs m₁ (holds-below (suc j) xs le′ (λ j′ _ → rd-regs lm (writeReg (LocState.regs lm) Output x) (AtStack (cur alm) j′)) H) bf le′
 
   -- ★ the flat machine: `fromBuf j rs` puts each word the buffer holds at its name's colour, in turn
   fromBuf-core : ∀ rs xs j m fs → length rs ≡ length xs → MemRel B m fs → LocState.halted (floc fs) ≡ false

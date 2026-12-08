@@ -19,7 +19,7 @@
 
 open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _<ᵇ_; _≡ᵇ_)
 open import Data.Bool using (Bool; true; false; if_then_else_; _∧_)
-open import Data.List using (List; []; _∷_; _++_)
+open import Data.List using (List; []; _∷_; _++_; length)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Unit using (⊤; tt)
@@ -70,6 +70,112 @@ holds-agree {s₁} {s₂} {f} j (w ∷ ws) (e₁ , h₁) (e₂ , h₂) (suc i) l
 holds-same : ∀ {s₁ s₂ f} j ws → (∀ j′ → readLoc s₂ (AtStack f j′) ≡ readLoc s₁ (AtStack f j′)) → Holds s₁ f j ws → Holds s₂ f j ws
 holds-same j []       e H        = tt
 holds-same j (w ∷ ws) e (h₁ , H) = trans (e j) h₁ , holds-same (suc j) ws e H
+
+------------------------------------------------------------------------
+-- ★ (D737) THE VCODE MACHINE'S BUFFER, ALONE: `bufIn` stores the words at slots `j …` of its own stack,
+-- `bufOut` reads them back (the frame's slots below `suc B` gated in)
+------------------------------------------------------------------------
+
+module VBufRun (ldConst : ∀ {b} → Lit b → AbstractInstr) (B : ℕ) where
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; bufIn; bufOut; run; withO; outOf; faultM)
+  open AbstractExec {FS} using (exec-abstract)
+  open Rel ldConst using (cur)
+  open ExecFinal {FS} using (exec-load-with-value)
+
+  private
+    rd-regs : ∀ (s′ : LocState FS) rg′ l → readLoc (record s′ { regs = rg′ }) l ≡ readLoc s′ l
+    rd-regs s′ rg′ (AtStack f j)  = refl
+    rd-regs s′ rg′ (AtDynamic hl) = refl
+
+
+
+  record VBuf (m m′ : Mem) (j : ℕ) (ws : List (StoredValue FS)) : Set where
+    field
+      v-holds : Holds (Mem.loc m′) (cur (Mem.alloc m)) j ws
+      v-keep  : ∀ j′ → j′ < j → readLoc (Mem.loc m′) (AtStack (cur (Mem.alloc m)) j′) ≡ readLoc (Mem.loc m) (AtStack (cur (Mem.alloc m)) j′)
+      v-alloc : Mem.alloc m′ ≡ Mem.alloc m
+      v-pub   : ∀ l → Pub l → readLoc (Mem.loc m′) l ≡ readLoc (Mem.loc m) l
+      v-hlt   : LocState.halted (Mem.loc m′) ≡ LocState.halted (Mem.loc m)
+      v-flt   : LocState.faulted (Mem.loc m′) ≡ LocState.faulted (Mem.loc m)
+      v-lft   : LocState.left (Mem.loc m′) ≡ LocState.left (Mem.loc m)
+      v-log   : LocState.ev-log (Mem.loc m′) ≡ LocState.ev-log (Mem.loc m)
+
+  -- one store: the gate passes, the slot written
+  v-store : ∀ j w m → (j <ᵇ AllocState.frame-slots (Mem.alloc m)) ≡ true
+          → run (store-at-slot j) (withO w m)
+            ≡ mem (writeLocToStack (record (Mem.loc m) { regs = writeReg (LocState.regs (Mem.loc m)) Output w }) (cur (Mem.alloc m)) j w) (Mem.alloc m)
+  v-store j w m bj =
+    cong (λ G → if G then mem (proj₁ (exec-abstract (store-at-slot j) s′ (Mem.alloc m))) (proj₂ (exec-abstract (store-at-slot j) s′ (Mem.alloc m)))
+                else faultM (mem s′ (Mem.alloc m))) bj
+    where
+      s′ = record (Mem.loc m) { regs = writeReg (LocState.regs (Mem.loc m)) Output w }
+
+  -- ★★ `bufIn j ws`
+  bufIn-core : ∀ j ws m → (∀ j′ → j′ < suc B → (j′ <ᵇ AllocState.frame-slots (Mem.alloc m)) ≡ true) → j + Data.List.length ws Data.Nat.≤ suc B
+             → VBuf m (bufIn j ws m) j ws
+  bufIn-core j []       m bf le = record
+    { v-holds = tt ; v-keep = λ _ _ → refl ; v-alloc = refl ; v-pub = λ _ _ → refl ; v-hlt = refl ; v-flt = refl ; v-lft = refl ; v-log = refl }
+  bufIn-core j (w ∷ ws) m bf le =
+    subst (λ z → VBuf m (bufIn (suc j) ws z) j (w ∷ ws)) (sym (v-store j w m (bf j lt))) vb
+    where
+      open Data.Nat.Properties using (≤-trans; n≤1+n; +-suc; m≤m+n)
+      lt : j < suc B
+      lt = ≤-trans (subst (λ q → suc j Data.Nat.≤ q) (sym (+-suc j (Data.List.length ws))) (Data.Nat.s≤s (m≤m+n j (Data.List.length ws)))) le
+      lm = Mem.loc m
+      alm = Mem.alloc m
+      s′ = record lm { regs = writeReg (LocState.regs lm) Output w }
+      m₁ = mem (writeLocToStack s′ (cur alm) j w) alm
+      IH : VBuf m₁ (bufIn (suc j) ws m₁) (suc j) ws
+      IH = bufIn-core (suc j) ws m₁ bf (subst (λ q → q Data.Nat.≤ suc B) (+-suc j (Data.List.length ws)) le)
+      m₂ = bufIn (suc j) ws m₁
+      pub₁ : ∀ l → Pub l → readLoc (writeLocToStack s′ (cur alm) j w) l ≡ readLoc lm l
+      pub₁ (AtStack f j′) ()
+      pub₁ (AtDynamic hl) _ = refl
+      vb : VBuf m m₂ j (w ∷ ws)
+      vb = record
+        { v-holds = trans (VBuf.v-keep IH j (Data.Nat.Properties.n<1+n j)) (stack-same s′ (cur alm) j w) , VBuf.v-holds IH
+        ; v-keep  = λ j′ q → trans (VBuf.v-keep IH j′ (≤-trans q (n≤1+n j)))
+                                   (stack-other s′ (cur alm) j w (cur alm) j′ (λ e → Data.Nat.Properties.<-irrefl (sym e) q))
+        ; v-alloc = VBuf.v-alloc IH
+        ; v-pub   = λ l pl → trans (VBuf.v-pub IH l pl) (pub₁ l pl)
+        ; v-hlt   = VBuf.v-hlt IH
+        ; v-flt   = VBuf.v-flt IH
+        ; v-lft   = VBuf.v-lft IH
+        ; v-log   = VBuf.v-log IH }
+
+  -- holding, below the names, is kept by what keeps the buffer
+  holds-below : ∀ {s₁ s₂ f} j ws → j + length ws Data.Nat.≤ suc B
+              → (∀ j′ → j′ < suc B → readLoc s₂ (AtStack f j′) ≡ readLoc s₁ (AtStack f j′)) → Holds s₁ f j ws → Holds s₂ f j ws
+  holds-below j []       le e H        = tt
+  holds-below j (w ∷ ws) le e (h₁ , H) =
+    trans (e j (Data.Nat.Properties.≤-trans (Data.Nat.s≤s (Data.Nat.Properties.m≤m+n j (length ws))) (subst (Data.Nat._≤ suc B) (Data.Nat.Properties.+-suc j (length ws)) le))) h₁
+    , holds-below (suc j) ws (subst (Data.Nat._≤ suc B) (Data.Nat.Properties.+-suc j (length ws)) le) e H
+
+  -- ★ the VCode machine: `bufOut j` reads the words its buffer holds, only its registers changed
+  bufOut-core : ∀ j xs m → Holds (Mem.loc m) (cur (Mem.alloc m)) j xs
+              → (∀ j′ → j′ < suc B → (j′ <ᵇ AllocState.frame-slots (Mem.alloc m)) ≡ true) → j + length xs Data.Nat.≤ suc B
+              → (proj₁ (bufOut j (length xs) m) ≡ xs)
+                × Σ (Registers FS) λ rg → proj₂ (bufOut j (length xs) m) ≡ mem (record (Mem.loc m) { regs = rg }) (Mem.alloc m)
+  bufOut-core j []       m H bf le = refl , LocState.regs (Mem.loc m) , refl
+  bufOut-core j (x ∷ xs) m (h , H) bf le =
+    subst (λ m₁ → (outOf m₁ ∷ proj₁ (bufOut (suc j) (length xs) m₁) ≡ x ∷ xs)
+                  × Σ (Registers FS) λ rg → proj₂ (bufOut (suc j) (length xs) m₁) ≡ mem (record (Mem.loc m) { regs = rg }) (Mem.alloc m))
+          (sym m₁-eq)
+          (cong (x ∷_) (proj₁ IH) , proj₁ (proj₂ IH) , proj₂ (proj₂ IH))
+    where
+      lm = Mem.loc m
+      alm = Mem.alloc m
+      le′ : suc j + length xs Data.Nat.≤ suc B
+      le′ = subst (Data.Nat._≤ suc B) (Data.Nat.Properties.+-suc j (length xs)) le
+      bj : (j <ᵇ AllocState.frame-slots alm) ≡ true
+      bj = bf j (Data.Nat.Properties.≤-trans (Data.Nat.s≤s (Data.Nat.Properties.m≤m+n j (length xs))) le′)
+      m₁ : Mem
+      m₁ = mem (record lm { regs = writeReg (LocState.regs lm) Output x }) alm
+      m₁-eq : run (load-from-slot j) m ≡ m₁
+      m₁-eq = trans (cong (λ G → if G then mem (proj₁ (exec-abstract (load-from-slot j) lm alm)) alm else faultM m) bj)
+                    (cong (λ mv → mem (exec-load-with-value Output mv lm) alm) h)
+      IH = bufOut-core (suc j) xs m₁ (holds-below (suc j) xs le′ (λ j′ _ → rd-regs lm (writeReg (LocState.regs lm) Output x) (AtStack (cur alm) j′)) H) bf le′
+
 
 module BufStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem)
@@ -221,66 +327,7 @@ module BufStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
         ; alloc  = trans (BufW.alloc IH) ea
         ; runs   = BufW.runs IH }
 
-  ----------------------------------------------------------------------
-  -- ★ the VCode machine's buffer: `bufIn` stores the words at the same slots of its own stack
-  ----------------------------------------------------------------------
-
-  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (bufIn; run; withO; faultM)
-  open AbstractExec {FS} using (exec-abstract)
-
-  record VBuf (m m′ : Mem) (j : ℕ) (ws : List (StoredValue FS)) : Set where
-    field
-      v-holds : Holds (Mem.loc m′) (cur (Mem.alloc m)) j ws
-      v-keep  : ∀ j′ → j′ < j → readLoc (Mem.loc m′) (AtStack (cur (Mem.alloc m)) j′) ≡ readLoc (Mem.loc m) (AtStack (cur (Mem.alloc m)) j′)
-      v-alloc : Mem.alloc m′ ≡ Mem.alloc m
-      v-pub   : ∀ l → Pub l → readLoc (Mem.loc m′) l ≡ readLoc (Mem.loc m) l
-      v-hlt   : LocState.halted (Mem.loc m′) ≡ LocState.halted (Mem.loc m)
-      v-flt   : LocState.faulted (Mem.loc m′) ≡ LocState.faulted (Mem.loc m)
-      v-lft   : LocState.left (Mem.loc m′) ≡ LocState.left (Mem.loc m)
-      v-log   : LocState.ev-log (Mem.loc m′) ≡ LocState.ev-log (Mem.loc m)
-
-  -- one store: the gate passes, the slot written
-  v-store : ∀ j w m → (j <ᵇ AllocState.frame-slots (Mem.alloc m)) ≡ true
-          → run (store-at-slot j) (withO w m)
-            ≡ mem (writeLocToStack (record (Mem.loc m) { regs = writeReg (LocState.regs (Mem.loc m)) Output w }) (cur (Mem.alloc m)) j w) (Mem.alloc m)
-  v-store j w m bj =
-    cong (λ G → if G then mem (proj₁ (exec-abstract (store-at-slot j) s′ (Mem.alloc m))) (proj₂ (exec-abstract (store-at-slot j) s′ (Mem.alloc m)))
-                else faultM (mem s′ (Mem.alloc m))) bj
-    where
-      s′ = record (Mem.loc m) { regs = writeReg (LocState.regs (Mem.loc m)) Output w }
-
-  -- ★★ `bufIn j ws`
-  bufIn-core : ∀ j ws m → (∀ j′ → j′ < suc B → (j′ <ᵇ AllocState.frame-slots (Mem.alloc m)) ≡ true) → j + Data.List.length ws Data.Nat.≤ suc B
-             → VBuf m (bufIn j ws m) j ws
-  bufIn-core j []       m bf le = record
-    { v-holds = tt ; v-keep = λ _ _ → refl ; v-alloc = refl ; v-pub = λ _ _ → refl ; v-hlt = refl ; v-flt = refl ; v-lft = refl ; v-log = refl }
-  bufIn-core j (w ∷ ws) m bf le =
-    subst (λ z → VBuf m (bufIn (suc j) ws z) j (w ∷ ws)) (sym (v-store j w m (bf j lt))) vb
-    where
-      open Data.Nat.Properties using (≤-trans; n≤1+n; +-suc; m≤m+n)
-      lt : j < suc B
-      lt = ≤-trans (subst (λ q → suc j Data.Nat.≤ q) (sym (+-suc j (Data.List.length ws))) (Data.Nat.s≤s (m≤m+n j (Data.List.length ws)))) le
-      lm = Mem.loc m
-      alm = Mem.alloc m
-      s′ = record lm { regs = writeReg (LocState.regs lm) Output w }
-      m₁ = mem (writeLocToStack s′ (cur alm) j w) alm
-      IH : VBuf m₁ (bufIn (suc j) ws m₁) (suc j) ws
-      IH = bufIn-core (suc j) ws m₁ bf (subst (λ q → q Data.Nat.≤ suc B) (+-suc j (Data.List.length ws)) le)
-      m₂ = bufIn (suc j) ws m₁
-      pub₁ : ∀ l → Pub l → readLoc (writeLocToStack s′ (cur alm) j w) l ≡ readLoc lm l
-      pub₁ (AtStack f j′) ()
-      pub₁ (AtDynamic hl) _ = refl
-      vb : VBuf m m₂ j (w ∷ ws)
-      vb = record
-        { v-holds = trans (VBuf.v-keep IH j (Data.Nat.Properties.n<1+n j)) (stack-same s′ (cur alm) j w) , VBuf.v-holds IH
-        ; v-keep  = λ j′ q → trans (VBuf.v-keep IH j′ (≤-trans q (n≤1+n j)))
-                                   (stack-other s′ (cur alm) j w (cur alm) j′ (λ e → Data.Nat.Properties.<-irrefl (sym e) q))
-        ; v-alloc = VBuf.v-alloc IH
-        ; v-pub   = λ l pl → trans (VBuf.v-pub IH l pl) (pub₁ l pl)
-        ; v-hlt   = VBuf.v-hlt IH
-        ; v-flt   = VBuf.v-flt IH
-        ; v-lft   = VBuf.v-lft IH
-        ; v-log   = VBuf.v-log IH }
+  open VBufRun ldConst B using (VBuf; module VBuf; bufIn-core)
 
   -- ★★ both buffers written: still related, and the two agree on the buffer's window
   buf-rel : ∀ {m m′ fs fs′ j ws} → MemRel B m fs → BufW m fs fs′ j ws → VBuf m m′ j ws → MemRel B m′ fs′
