@@ -46,7 +46,7 @@ module Once.LinCore.VLoad
 open import Once.LinCore.Keys fmt bw using (Univ; cty)
 open import Once.LinCore.Values fmt bw using (serial)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
-open import Once.LinCore.VCode fmt using (VFun; VCode; VIns; vld; vst; vtag; vlit; valloc; vfree; _⨾_; module Step; module Machine)
+open import Once.LinCore.VCode fmt using (VFun; VCode; VIns; vld; vst; vtag; vlit; valloc; vfree; vcode; _⨾_; module Step; module Machine)
 import Once.CCC.Codegen.AllocExpandRen
 import Once.CCC.Codegen.ChainFreeOk
 import Once.LinCore.Core
@@ -295,3 +295,8 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
                    (proj₂ (Once.CCC.Codegen.ChainFreeOk.freeAll {FS} (b ∷ []) (Mem.loc (withI (Once.CCC.Codegen.AllocExpandRen.blk {FS} b) m)) (Mem.alloc m)))
   free-run k (mem s al) b bs fr pos =
     cong (λ g → if g then _ else faultM (withI (Once.CCC.Codegen.AllocExpandRen.blk {FS} b) (mem s al))) (Once.CCC.Codegen.ChainFreeOk.base-t {FS} k b al bs fr pos)
+
+  -- ★ (D734) a code address into a name (a cell header's words 1–4): ungated, `Output` the address
+  code-step : ∀ frm bl c st d ℓ (e : Env) m → LocState.halted (Mem.loc m) ≡ false
+            → stepS P (vstate frm bl (vcode d ℓ ⨾ c) e m st) ≡ vstate frm bl c (set e d (SV-Code ℓ)) (outM m (SV-Code ℓ)) st
+  code-step frm bl c st d ℓ e (mem s al) h = step-run refl h
