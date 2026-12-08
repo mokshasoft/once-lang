@@ -23,6 +23,7 @@ open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (⊤; tt)
 open import Data.Empty using (⊥; ⊥-elim)
+open import Relation.Nullary using (¬_; Dec; yes; no)
 open import Function using (case_of_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
@@ -53,6 +54,8 @@ import Once.LinCore.VBaseSum
 import Once.LinCore.VBaseP
 import Once.LinCore.VBaseO
 import Once.LinCore.VStepXchg
+import Once.LinCore.VStepIn
+open import Once.LinCore.VStepIn fmt ans bw using (CellIn; cellIn?)
 import Once.LinCore.VBaseC
 import Once.LinCore.VBaseE
 import Once.LinCore.VStepLoop
@@ -134,6 +137,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open LP Pv using (land-prim)
   open Once.LinCore.VBaseO.OB fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-eout-any; land-eoutq-any)
   open Once.LinCore.VStepXchg.SX fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-xchg-cell)
+  open Once.LinCore.VStepIn.SI fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-in)
   open Once.LinCore.VBaseC.CB fmt ans bw {FS} ds f ldConst fr wordOf Pv using (Disp; land-case₁; land-case₂; land-ecase₁; land-ecase₂)
   open Once.LinCore.VStepLoop.SL fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-loop; land-reti; land-disp₂)
   open Once.LinCore.VStepDisp.SD fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-disp₁)
@@ -190,6 +194,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                   → InvI (es ∥ v ∷ˢ os) r n h → KIn (prim ds′ g ⨾ k) r (es ∥ v ∷ˢ os)
                   → (b : BaseR (prim ds′ g ⨾ k) r (es ∥ v ∷ˢ os) n σ k₀) → PrimCode b
                   → Agrees (StepI.i-prim {k = k} {r = r} {es = es} {os = os} run) (flatOf σ)
+                  → ¬ CellIn g
                   → Land (StepI.i-prim {k = k} {r = r} {es = es} {os = os} run) σ k₀
       -- an op whose block halts (the image stops: VHalt)
       o-halt : ∀ {Δ} {ds′ : Defs Δ} {Es} {s : Sig} {S U} {k : Codeᴵ (Es ∣ ⌜ scod s ⌝ ∷ S) U} {r : Ret U T₀} {es}
@@ -255,6 +260,17 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         sh-dec s (inj₁ pl) inv kin b ag = land-shuffle s pl inv b
         sh-dec s (inj₂ np) = np-elim reads s np
 
+    -- a prim's code: a node built in a tagged cell (VStepIn, D730), else owed
+    prim-code : ∀ {Δ} {ds′ : Defs Δ} {Es A B S U} {g : LTm Δ A B} {k : Codeᴵ (Es ∣ B ∷ S) U} {r : Ret U T₀} {es v w os n n′ t}
+                  (run : Run ds′ g mone v n (gives w n′) t) {h σ k₀}
+              → InvI (es ∥ v ∷ˢ os) r n h → KIn (prim ds′ g ⨾ k) r (es ∥ v ∷ˢ os)
+              → (b : BaseR (prim ds′ g ⨾ k) r (es ∥ v ∷ˢ os) n σ k₀) → PrimCode b
+              → Agrees (StepI.i-prim {k = k} {r = r} {es = es} {os = os} run) (flatOf σ)
+              → Dec (CellIn g)
+              → Land (StepI.i-prim {k = k} {r = r} {es = es} {os = os} run) σ k₀
+    prim-code run inv kin b pc ag (yes c) = land-in c run inv b
+    prim-code run inv kin b pc ag (no nc) = o-prim-code run inv kin b pc ag nc
+
     -- the exchange, by the node's layout
     xchg-dec : ∀ {Es F S U} {k : Codeᴵ (Es ∣ μt F ∷ LF∙ F (μt F) ∷ S) U} {r : Ret U T₀} {es}
                  {x x′ : MV (μt F)} {a a′ : MV (LF∙ F (μt F))} {os n}
@@ -273,7 +289,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       { P         = Step
       ; s-shuffle = λ s → lift (sh-case s)
       ; s-xchg    = λ g → lift (xchg-case g)
-      ; s-prim    = λ run → lift (λ inv kin b ag → land-prim run inv b (λ pc → o-prim-code run inv kin b pc ag))
+      ; s-prim    = λ run → lift (λ inv kin b ag → land-prim run inv b (λ pc → prim-code run inv kin b pc ag (cellIn? _)))
       ; s-opend   = λ p → o-halt p
       ; s-case₁   = lift (λ inv kin b ag → land-case₁ inv b (land-disp₁ inv b))
       ; s-case₂   = lift (λ inv kin b ag → land-case₂ inv b (land-disp₂ inv b))

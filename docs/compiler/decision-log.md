@@ -29350,3 +29350,26 @@ own SigOps.**
   - Then over the configuration and the saved frames, by `InvH.i-exact`, the same split as `off-top`.
   - At an allocation, the new block (the counter) is thus distinct from every held cell's, so the extended placement stays injective.
 - **Checked:** `make agda MODULE=VBase` and `VFresh`.
+
+**D730 (2026-12-08, unattended, for review): a node built in a tagged cell (`lIn`, `lay-cell`) is proved, and the placement grows at the fresh id.**
+- **The step (`VStepIn.step-in-cell`).**
+  - The lowering's `valloc c (1 ⊔ w)` takes the counter's block (`VLoad.alloc-step`).
+  - `stN c 0 ns` stores the layer's words there (`stN-run`).
+  - The image's node gets the fresh id `j = (szμ F, n)`, held by nothing (`InvH.i-above`).
+  - The placement becomes `ext θ j next`: `j` at the counter's block, every other id as before.
+- **Old values.** Every held value (`VOff.all-held`, the generic walk over slots, stack and frames) keeps its place and lies below the counter (`VFresh.fresh-held`).
+  - So it keeps its words across the grown allocator (`VGrow`: counter up, older blocks untouched).
+  - It also keeps them across the store into the new block (`VFrame`, `Frm` over `[next]`).
+- **The new node.** `vmuC`: its words are at the block, which is live by D729's counter facts.
+- **Inj (`ext-inj`).** The held counts after the step are `h + δ j` (`inv-stepH`), and the grown placement is one-to-one on them.
+  - Distinct held ids keep θ's distinct blocks.
+  - `j`'s block is the counter, above every held id's.
+- **FrameOK after.** The counter is `suc next` and nothing from it on is freed (the allocation marks nothing).
+- **The split of `o-prim-code`.**
+  - `CellIn g` holds for `lIn` at a cell layout; `cellIn?` decides it over every `Tm` constructor. A catch-all can't refute `CellIn`, so the decision enumerates, as `VLowAt.codeNext` does.
+  - `o-prim-code` now owes only `¬ CellIn g`, and `VBase.prim-code` dispatches.
+  - A `lIn` run under `r-tmp` temporaries lands by `relog`: same shown events, by `ios-weave`.
+- **Left in `o-prim-code`.**
+  - The null-nil `lIn`, a join, like `o-xchg-null`.
+  - `lOutμ`, the arithmetic and literal prims, the closures, `lunf`.
+- **Checked:** `make agda MODULE=VBase`. `VStepIn` takes 36 s alone and 51 s under load.
