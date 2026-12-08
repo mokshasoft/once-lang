@@ -29321,3 +29321,18 @@ own SigOps.**
   - `1 ≤ next-heap-ref` from the start: an apex fact (the record allocated first), kept since the counter only grows.
   - "Every held id placed off 0 lies below the counter", by traversal of the relation: nils sit at 0 and cells' blocks are live.
 - **Checked:** `make agda MODULE=VBase`; every importer of the changed modules was rechecked.
+
+**D728 (2026-12-08, unattended, for review): the allocation counter in `FrameOK`; VStepDisp's slowness found and removed.**
+- **The counter.**
+  - `FrameOK σ` gains `1 ≤ next-heap-ref` as its first component. A fresh cell's block is then ≥ 1, as D727's `LiveB` requires.
+  - The apex's `o-fs₀` now carries it for the start: the allocator's record is block 0, allocated before any cell.
+  - `FrameKeep` gains `k-next`, so steps that allocate nothing keep the counter.
+  - Call and return build `FrameOK` directly. Entering keeps the counter definitionally; leaving keeps it by `Frm.a-next`.
+- **VStepDisp, found by probe bisection.** It went over the 60 s cap in the first D728 check. `--profile=definitions` put `land-disp₁` at 69 s of 91. Throwaway probes each postulated one part:
+  - the `FrameKeep` argument and the counter bound cost nothing;
+  - the whole `Inj` field took it to 3.6 s, yet neither its `inj-keep` call nor its `θ-subst` equation alone did.
+  - The cost is checking the field's type `Inj (v-θ (subst … (sym Eq) W)) h′`: Agda whnf's `subst` over the concrete `Eq`, a `trans` of machine-step lemmas. This is the known "computed terms compared" pattern.
+- **Fix: `VRel.moved`.** It moves a relation along a machine equation with its placement kept. Bound as a pattern variable (`case moved Eq W of λ where (W′ , θW) → …`), the moved relation stays a stuck name, as in the VBaseO/VStepXchg landings.
+  - `land-disp₁` went from 69 s to 3.2 s; VStepLoop's `land-disp₂` got the same fix.
+  - The VBase cone's slowest unit went from 59 s to 32 s, with no split.
+- **Same shape, left as is.** VStepCallB and VStepRet (23–27 s) can take the same fix.

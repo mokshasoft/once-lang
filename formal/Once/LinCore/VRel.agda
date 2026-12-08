@@ -30,7 +30,7 @@ open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Unit using (⊤; tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst₂)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; subst₂)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
@@ -228,8 +228,10 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   SavedOK []             (_ ∷ _)  = Data.Empty.⊥
   SavedOK ((f , b) ∷ fs) (s ∷ ss) = b ≡ Susp.sframe s × SavedOK fs ss
 
+  -- (D728) and the allocation counter past block 0 (the allocator's record): a fresh cell's block is ≥ 1
   FrameOK : VState → Set
-  FrameOK σ = AllocState.frame-slots (Mem.alloc (VState.vmem σ)) ≡ VState.frame σ
+  FrameOK σ = 1 ≤ AllocState.next-heap-ref (Mem.alloc (VState.vmem σ))
+            × AllocState.frame-slots (Mem.alloc (VState.vmem σ)) ≡ VState.frame σ
             × SavedOK (AllocState.saved-frames (Mem.alloc (VState.vmem σ))) (VState.stack σ)
 
   -- what a step that enters and leaves no frame keeps
@@ -240,18 +242,19 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       k-saved : AllocState.saved-frames (Mem.alloc (VState.vmem τ)) ≡ AllocState.saved-frames (Mem.alloc (VState.vmem σ))
       k-frame : VState.frame τ ≡ VState.frame σ
       k-stack : VState.stack τ ≡ VState.stack σ
+      k-next  : AllocState.next-heap-ref (Mem.alloc (VState.vmem τ)) ≡ AllocState.next-heap-ref (Mem.alloc (VState.vmem σ))
 
   keep-refl : ∀ {σ} → FrameKeep σ σ
-  keep-refl = fk refl refl refl refl
+  keep-refl = fk refl refl refl refl refl
 
   keep-by : ∀ {σ τ τ′} → τ ≡ τ′ → FrameKeep σ τ′ → FrameKeep σ τ
   keep-by refl k = k
 
   keep-trans : ∀ {σ τ υ} → FrameKeep σ τ → FrameKeep τ υ → FrameKeep σ υ
-  keep-trans (fk a b c d) (fk a′ b′ c′ d′) = fk (trans a′ a) (trans b′ b) (trans c′ c) (trans d′ d)
+  keep-trans (fk a b c d e) (fk a′ b′ c′ d′ e′) = fk (trans a′ a) (trans b′ b) (trans c′ c) (trans d′ d) (trans e′ e)
 
   frame-keep : ∀ {σ τ} → FrameKeep σ τ → FrameOK σ → FrameOK τ
-  frame-keep (fk a b c d) (p , q) = trans a (trans p (sym c)) , subst₂ SavedOK (sym b) (sym d) q
+  frame-keep (fk a b c d e) (o , p , q) = subst (1 ≤_) (sym e) o , trans a (trans p (sym c)) , subst₂ SavedOK (sym b) (sym d) q
 
   record VRelated {sh U′} (c : Codeᴵ sh U′) (r : Ret U′ T₀) (m : Cfg sh) (n : ℕ) (σ : VState) : Set where
     field
@@ -261,3 +264,10 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       v-here : HereV v-θ v-pt m σ
       v-kr   : KR (rdOf v-θ σ) (ptF v-pt) (ptK v-pt) r (VState.stack σ)
       v-run  : LocState.halted (Mem.loc (VState.vmem σ)) ≡ Data.Bool.false
+
+  -- (D728) a relation moved back along a machine equation, its placement kept. Bound as a pattern
+  -- variable (`case moved Eq W of λ where (W′ , θW) → …`), the moved relation stays a stuck name: a
+  -- `subst` over a concrete `Eq` in a field's type makes Agda whnf the machine run behind `Eq`.
+  moved : ∀ {sh U′} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m : Cfg sh} {n} {σ₁ σ₂ : VState}
+        → σ₁ ≡ σ₂ → (V : VRelated c r m n σ₂) → Σ (VRelated c r m n σ₁) λ W → VRelated.v-θ W ≡ VRelated.v-θ V
+  moved refl V = V , refl

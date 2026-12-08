@@ -110,7 +110,7 @@ module SB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     (base record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow ((nE ∷ nEs) ∥ₙ (nV ∷ nOs)) (p , ec) kk kg σL fi)
                  ; v-here = (refl , hb , hf , (pe , ((wsV , gV , vvV) , pOs)) , ((bE , bEs) , (bV , bOs)))
                  ; v-kr = kr ; v-run = ru }
-          (ntr , hfk) inj hfr (fsl , so)) =
+          (ntr , hfk) inj hfr (nx , fsl , so)) =
     land 1 k₀ done refl
          (base (subst (VRelated (blockᴵ κ) (frm k es os r) (vw (see es) []ᵉ ∥ a ∷ˢ []ˢ) n) (sym Eq) W′)
                (hf-block κ ntr)
@@ -118,7 +118,7 @@ module SB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                   (inj-keep (StepI.i-call {κ = κ} {k = k} {r = r} {es = es} {a = a} {os = os} {n = n})
                             (InvI.i-h inv) (tt ∷ []) (inj (InvI.i-h inv)) inv′))
                (hfk , hfr)
-               (subst FrameOK (sym Eq) (refl , fsl , so)))
+               (subst FrameOK (sym Eq) (nx , refl , fsl , so)))
          refl (trans (cong (λ τ → LocState.ev-log (Mem.loc (VState.vmem τ))) Eq) (sym (++-identityʳ _)))
          (m≤n+m k₀ _)
     where
@@ -183,7 +183,7 @@ module SB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     (base record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (nV ∷ nOs)) (p , ec) kk kg σL fi)
                  ; v-here = (refl , hb , hf , (pe , ((wsV , gV , vvV) , pOs)) , (be , (bV , bOs)))
                  ; v-kr = kr ; v-run = ru }
-          (ntr , hfk) inj hfr (fsl , so)) =
+          (ntr , hfk) inj hfr (nx , fsl , so)) =
     land 1 k₀ done refl
          (base (subst (VRelated (blockᴵ κ) (frm k es os r) ([]ᵉ ∥ a ∷ˢ []ˢ) n) (sym Eq) W′)
                (hf-block κ ntr)
@@ -191,7 +191,7 @@ module SB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                   (inj-keep (StepI.i-call {κ = κ} {k = k} {r = r} {es = es} {a = a} {os = os} {n = n})
                             (InvI.i-h inv) (tt ∷ []) (inj (InvI.i-h inv)) inv′))
                (hfk , hfr)
-               (subst FrameOK (sym Eq) (refl , fsl , so)))
+               (subst FrameOK (sym Eq) (nx , refl , fsl , so)))
          refl (trans (cong (λ τ → LocState.ev-log (Mem.loc (VState.vmem τ))) Eq) (sym (++-identityʳ _)))
          (m≤n+m k₀ _)
     where

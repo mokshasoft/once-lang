@@ -120,7 +120,7 @@ module SR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                  ; v-kr = kr-call {fb = fb} {bl = bl} {e = ec} {st = st} ρ L@(vlow (en ∥ₙ (.(proj₁ (freshV (wsz B) c)) ∷ on)) ev kk kg σL fi)
                                   fb≡ bl≡ refl pe po c refl be bs blw kr
                  ; v-run = ru }
-          _ inj (hfk , hfr) (fsl , so)) =
+          _ inj (hfk , hfr) (nx , fsl , so)) =
     land 1 k₀ done refl
          (base (subst (VRelated k r (es ∥ b ∷ˢ os) n) (sym Eq) W′) hfk
                (λ {h′} inv′ → subst (λ θ′ → Inj θ′ h′) (sym (θ-of (sym Eq) W′))
@@ -153,7 +153,7 @@ module SR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                   ; v-kr = kr-frame fm (offR[] r) kr ; v-run = ru }
       SL = saved-leave (AllocState.saved-frames al) al so refl
       FO : FrameOK σ′
-      FO = proj₁ SL , proj₂ SL
+      FO = subst (1 ≤_) (sym (Frm.a-next fm)) nx , proj₁ SL , proj₂ SL
       θ-of : ∀ {σ₁ σ₂ : VState} (q : σ₁ ≡ σ₂) (V : VRelated k r (es ∥ b ∷ˢ os) n σ₁)
            → VRelated.v-θ (subst (VRelated k r (es ∥ b ∷ˢ os) n) q V) ≡ VRelated.v-θ V
       θ-of refl V = refl

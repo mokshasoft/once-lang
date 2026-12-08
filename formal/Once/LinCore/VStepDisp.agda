@@ -115,10 +115,11 @@ module SD {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                    ; v-kr = kr ; v-run = ru }
         st₁ = StepI.i-case₁ {c₁ = c₁} {c₂ = c₂} {r = r} {es = es} {a = a} {os = os} {n = n}
         VC = vctrl-at σ hc ru
-    in land 1 k₀ done refl
-            (base (subst (VRelated c₁ r (es ∥ a ∷ˢ os) n) (sym Eq) W) hf₁
-                  (λ {h′} inv′ → subst (λ θ′ → Inj θ′ h′) (sym (θ-subst (sym Eq) W))
+    in case moved Eq W of λ where
+         (W′ , θW) → land 1 k₀ done refl
+            (base W′ hf₁
+                  (λ {h′} inv′ → subst (λ θ′ → Inj θ′ h′) (sym θW)
                      (inj-keep st₁ (InvI.i-h inv) [] (inj (InvI.i-h inv)) inv′))
-                  hfr (frame-keep (keep-by {σ = σ} Eq (fk refl refl refl refl)) fok))
+                  hfr (frame-keep (keep-by {σ = σ} Eq (fk refl refl refl refl refl)) fok))
             refl (trans (cong logOf Eq) (sym (++-identityʳ _)))
             (subst (λ z → 0 + k₀ ≤ (z + 0) + k₀) (sym VC) (n≤1+n k₀))
