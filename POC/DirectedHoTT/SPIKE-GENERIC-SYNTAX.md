@@ -1380,3 +1380,32 @@ field and the pattern. So pattern compilation is:
 So the leaf's row, law, typing, decoder (`decPre`/`decPrems`) and
 encoder (`⊢metaPay`, `enP`) are the typing rules' own, unchanged; only
 the case tree above the leaf is new code.
+
+**The compilation, concretely** (Knot side, `Examples/Knot/ContrRow`; the
+Spec does not grow):
+
+- *Field metavariables.* A Forded field needs a metavariable for the
+  `≐` premise to read. The compiled rule's metavariables are the
+  contraction's followed by one per Forded field (`Ψ ++ Fs`, each
+  `mt s k` at the field's sort and binders); the contraction's
+  expressions embed by a meta-renaming `renᴹ` (one structural function
+  on `Ex`, with its reading law `⟪ renᴹ ι e ⟫ᴷ J θ ≡ ⟪ e ⟫ᴷ J (θ ∘ ι)`,
+  both in the Knot).
+- *Payload sources.* A payload is named by its absolute LEVEL: 0 is the
+  head's, each `CASE` opens the next. At level L the current payload is
+  the row's `p`; level a < L is element L-1-a of the convoy's stack.
+  Field i of a payload is `fst (sndⁱ pl)`. A metavariable's value is its
+  (level, field) read this way: a projection, so the law is `refl` per
+  step.
+- *Convoy.* The head row's convoy is the target X; each `CASE` passes
+  `X ,ₚ (p ,ₚ stack)` (the generated rows' layout, `NestIx.NC`), typed by
+  the stack of the opened nodes' shapes.
+- *Work list.* The fold walks the left side in PRE-ORDER as a list of
+  pending (level, first field index, field patterns); a depth-0 `node`
+  pushes its fields at the next level and becomes a `CASE` whose row is
+  the rest of the walk; the empty list is the leaf.
+
+Order (unchanged): `tmp/` on β (one case), natrec-suc (a case, a
+depth-2 metavariable), ordtr-sss (nested cases), tr-J-Σ (a Ford and
+nested cases) and hrefl-pw (no case, a graph); the decoder on the same
+five first.
