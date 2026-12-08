@@ -29410,3 +29410,19 @@ own SigOps.**
   - `land-move`'s step now receives the invariant and `Inj` too.
 - **Wiring.** `PrimDone` gains `cell-out`, decided on the layout as `lIn` is.
 - **Checked:** `make agda MODULE=VBase`.
+
+**D734 (2026-12-08, unattended, for review): the header cells are proved (`llam`, `llamω`, `llamωᶜ`, `lunf`).**
+- **The machine.** `VLower.header` allocates the counter's block, stores its own pointer, then four code words (`vcode` into a fresh name, then `vst`), then the payload from word `hdr`.
+  - VLoad gains `code-step`: an ungated `instr-load-code-addr` writes `Output`.
+  - VLoadHdr gains `codesRun` (mirroring `stN-run`) and `hdr-run`, the whole run. The block reads the words back and every other block is unchanged.
+  - `hdrPs` gives the header's code names and labels exactly as `header` builds them, so the code equation is definitional.
+- **The relation.** `VStepHdr.hdr-core` is the four prims' common part, VStepIn's allocation proof over a header:
+  - the placement grows at the fresh id;
+  - the held values keep their words (`vv-grow`, `vv-frame`);
+  - `Fresh` / `ext-inj` give `Inj`.
+  - Each prim adds only its code-word facts (`vfn`: `Word1` via `lentW-eq`, `CodeOfC`/`CodeOfF`, `okey`; `vnu`: `kobs` via `inO`, `ncty`).
+- **Landing.** `land-alloc` is the generic landing for a prim that allocates one fresh cell; its run view is one `alloc j` (`VPRun.lam-inv`, `lamω-inv`, `lamωᶜ-inv`, `unf-inv`).
+- **Perf.** `hdr-core` must get `σ`/`θ`/`j`/`h` explicitly. Inferred through projections, Agda unfolds `stepsS` to unify and the check never finishes (probe bisection).
+  - Each prim's step costs ~14 s, converting its concrete lowering (profile: `top`, `rel′`). So the prims are split: VStepHdr (core + `llam`, 43 s), VStepHdrW (`llamω`, `llamωᶜ`, 51 s, WATCH), VStepHdrU (`lunf`, 35 s).
+- **Wiring.** `PrimDone` gains `d-lam`, `d-lamω`, `d-lamωᶜ`, `d-unf`.
+- **Checked:** `make agda MODULE=VBase`.

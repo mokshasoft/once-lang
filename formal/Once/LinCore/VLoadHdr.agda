@@ -45,7 +45,8 @@ open import Once.LinCore.Keys fmt bw using (Univ; cty)
 open import Once.LinCore.Values fmt bw using (serial)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VCode fmt using (VFun; VIns; vst; valloc; vcode; _⨾_; module Step; module Machine)
-open import Once.LinCore.VLower fmt bw using (stN; module Lowering)
+open import Once.LinCore.VLower fmt bw using (stN; hd; freshV; module Lowering)
+open import Once.LinCore.Lower fmt bw using (tl)
 open import Once.LinCore.VStepIn fmt ans bw using (size-self)
 import Once.LinCore.VNames
 import Once.LinCore.VLoad
@@ -58,6 +59,17 @@ codeSt c o ((n , ℓ) ∷ ps) = vcode n ℓ ∷ vst c o n ∷ codeSt c (suc o) p
 twoL : ∀ {X : Set} → List X → ℕ
 twoL []       = 0
 twoL (_ ∷ xs) = suc (suc (twoL xs))
+
+-- ★ a header's code words' names and labels, as `VLower.header` takes them (its names fresh after the cell's)
+hdrPs : ℕ → ℕ → ℕ → ℕ → ℕ → List (ℕ × LabelId)
+hdrPs c jb jc jf jo =
+  let ns = proj₁ (freshV 4 (suc c))
+  in (hd ns , tl jb) ∷ (hd (Data.List.drop 1 ns) , tl jc) ∷ (hd (Data.List.drop 2 ns) , tl jf) ∷ (hd (Data.List.drop 3 ns) , tl jo) ∷ []
+
+-- the four names above the cell's
+mk4 : ∀ {c n₁ n₂ n₃ n₄} {ℓ₁ ℓ₂ ℓ₃ ℓ₄ : LabelId} → All (suc c ≤_) (n₁ ∷ n₂ ∷ n₃ ∷ n₄ ∷ [])
+    → All (λ p → c < proj₁ p) ((n₁ , ℓ₁) ∷ (n₂ , ℓ₂) ∷ (n₃ , ℓ₃) ∷ (n₄ , ℓ₄) ∷ [])
+mk4 (a ∷ b ∷ d ∷ f ∷ []) = a ∷ b ∷ d ∷ f ∷ []
 
 module H {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS)
          (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (P : List (VFun ℕ)) where
@@ -132,21 +144,20 @@ module H {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
       ne .(cellLoc x o) (inj₁ a) refl = a refl
       ne .(cellLoc x o) (inj₂ b) refl = Data.Nat.Properties.<-irrefl refl b
 
-  private
-    neP : ∀ {c} (ps : List (ℕ × LabelId)) → All (λ p → c < proj₁ p) ps → All (λ p → ¬ c ≡ proj₁ p) ps
-    neP []       []       = []
-    neP (_ ∷ ps) (l ∷ ls) = Data.Nat.Properties.<⇒≢ l ∷ neP ps ls
+  neP : ∀ {c} (ps : List (ℕ × LabelId)) → All (λ p → c < proj₁ p) ps → All (λ p → ¬ c ≡ proj₁ p) ps
+  neP []       []       = []
+  neP (_ ∷ ps) (l ∷ ls) = Data.Nat.Properties.<⇒≢ l ∷ neP ps ls
 
-    neN : ∀ {c} (ps : List (ℕ × LabelId)) → All (λ p → c < proj₁ p) ps → All (λ d → ¬ c ≡ d) (codeN ps)
-    neN []       []       = []
-    neN (_ ∷ ps) (l ∷ ls) = Data.Nat.Properties.<⇒≢ l ∷ neN ps ls
+  neN : ∀ {c} (ps : List (ℕ × LabelId)) → All (λ p → c < proj₁ p) ps → All (λ d → ¬ c ≡ d) (codeN ps)
+  neN []       []       = []
+  neN (_ ∷ ps) (l ∷ ls) = Data.Nat.Properties.<⇒≢ l ∷ neN ps ls
 
-    geN : ∀ {c} (ps : List (ℕ × LabelId)) → All (λ p → c < proj₁ p) ps → All (c ≤_) (codeN ps)
-    geN []       []       = []
-    geN (_ ∷ ps) (l ∷ ls) = Data.Nat.Properties.<⇒≤ l ∷ geN ps ls
+  geN : ∀ {c} (ps : List (ℕ × LabelId)) → All (λ p → c < proj₁ p) ps → All (c ≤_) (codeN ps)
+  geN []       []       = []
+  geN (_ ∷ ps) (l ∷ ls) = Data.Nat.Properties.<⇒≤ l ∷ geN ps ls
 
-    lenW : ∀ (ps : List (ℕ × LabelId)) → length (codeW ps) ≡ length ps
-    lenW ps = Data.List.Properties.length-map (λ (p : ℕ × LabelId) → SV-Code {FS} (proj₂ p)) ps
+  lenW : ∀ (ps : List (ℕ × LabelId)) → length (codeW ps) ≡ length ps
+  lenW ps = Data.List.Properties.length-map (λ (p : ℕ × LabelId) → SV-Code {FS} (proj₂ p)) ps
 
   -- ★★ the header: the counter's block allocated; word 0 its pointer, then the code words, then the payload
   hdr-run : ∀ frm bl k st c K (ps : List (ℕ × LabelId)) xs ws (e : Env) m

@@ -20,16 +20,20 @@ module Once.LinCore.VPrimDone
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt using (Tm; lid; _∘l_; _⊗l_; ρl; ρl⁻; lul; lul⁻; lassoc; lassoc⁻; lswap; dup; drop; linl; linr; lcase; lzero; ldist; lIn; lOutμ; lcata; lclo; lapp; lend; blift; bfst; bsnd; bcaseE; bout; bcopy; bapp; llam; llamω; lev; bev; llamωᶜ; levω; lunf; lout; lconst; lop; liter)
+open import Once.LinCore.Core fmt using (Tm; One; _⊗t_; Gd; lid; _∘l_; _⊗l_; ρl; ρl⁻; lul; lul⁻; lassoc; lassoc⁻; lswap; dup; drop; linl; linr; lcase; lzero; ldist; lIn; lOutμ; lcata; lclo; lapp; lend; blift; bfst; bsnd; bcaseE; bout; bcopy; bapp; llam; llamω; lev; bev; llamωᶜ; levω; lunf; lout; lconst; lop; liter)
 open import Once.LinCore.VLower fmt bw using (MuLay; muLay; lay-cell; lay-null)
 
--- ★ the prims whose code step is proved: a node built in a tagged cell (D730), a sum built (D731), a literal (D732), a node taken apart (D733)
+-- ★ the prims whose code step is proved: a node built in a tagged cell (D730), a sum built (D731), a literal (D732), a node taken apart (D733), a header cell: closures and an unfold (D734)
 data PrimDone {Γ} : ∀ {E A B} → Tm Γ E A B → Set where
   cell-in : ∀ {F₁ E} → muLay F₁ ≡ lay-cell → PrimDone (lIn {F = F₁} {E})
   cell-out : ∀ {F₁ E} → muLay F₁ ≡ lay-cell → PrimDone (lOutμ {F = F₁} {E})
   d-inl   : ∀ {A B E} → PrimDone (linl {A = A} {B = B} {E = E})
   d-inr   : ∀ {A B E} → PrimDone (linr {A = A} {B = B} {E = E})
   d-const : ∀ {b E} {lv : Lit b} → PrimDone (lconst {E = E} lv)
+  d-lam   : ∀ {g X A B E} {b : Tm Γ One (X ⊗t A) B} {γ : Gd g b} → PrimDone (llam {E = E} b γ)
+  d-lamω  : ∀ {g X A B E} {b : Tm Γ X A B} {γ : Gd g b} → PrimDone (llamω {E = E} b γ)
+  d-lamωᶜ : ∀ {g X A B E} {b₀ : Tm Γ One (X ⊗t A) B} {γ : Gd g b₀} → PrimDone (llamωᶜ {E = E} b₀ γ)
+  d-unf   : ∀ {F S E} → PrimDone (lunf {F = F} {S} {E})
 
 private
   null≢cell : lay-null ≡ lay-cell → ⊥
@@ -74,13 +78,13 @@ primDone? (bcaseE _ _) = no λ ()
 primDone? (bout _) = no λ ()
 primDone? bcopy = no λ ()
 primDone? (bapp _) = no λ ()
-primDone? (llam _ _) = no λ ()
-primDone? (llamω _ _) = no λ ()
+primDone? (llam _ _) = yes d-lam
+primDone? (llamω _ _) = yes d-lamω
 primDone? lev = no λ ()
 primDone? bev = no λ ()
-primDone? (llamωᶜ _ _) = no λ ()
+primDone? (llamωᶜ _ _) = yes d-lamωᶜ
 primDone? levω = no λ ()
-primDone? lunf = no λ ()
+primDone? lunf = yes d-unf
 primDone? lout = no λ ()
 primDone? (lconst _) = yes d-const
 primDone? (lop _) = no λ ()

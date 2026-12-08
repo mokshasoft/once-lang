@@ -27,12 +27,12 @@ module Once.LinCore.VPRun
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt using (Cx; Defs; Tm; One; _⊕t_; _⊗t_; Bt; μt; LF∙; _∘l_; _⊗l_; lcata; lend; lop; liter; linl; linr; lconst; lIn; lOutμ; lit)
-open import Once.LinCore.Values fmt bw using (MV; mone; minl; minr; mbase; mmu; Id; Trace; tmp; alloc; szμ)
+open import Once.LinCore.Core fmt using (Cx; Defs; Tm; One; _⊕t_; _⊗t_; Bt; μt; LF∙; _∘l_; _⊗l_; lcata; lend; lop; liter; linl; linr; lconst; lIn; lOutμ; lit; llam; llamω; llamωᶜ; lunf; Coalg; Gd)
+open import Once.LinCore.Values fmt bw using (MV; mone; minl; minr; mbase; mmu; mfn; mnu; c1; cω; cωᶜ; szc; szν; Id; Trace; tmp; alloc; szμ)
 open import Once.LinCore.Events fmt ans bw
   using (Run; gives; Move; Leaf; View; Call;
          r-move; r-∘; r-⊗; r-leaf; r-view; r-call; r-cata; r-cata-reuse; r-bcata; r-lend; r-op; r-iter; r-tmp;
-         mv-inl; mv-inr; mv-const; lf-In; lf-Outμ; play; play-weave; ios; ios-weave)
+         mv-inl; mv-inr; mv-const; lf-In; lf-Outμ; lf-lam; lf-lamω; lf-lamωᶜ; lf-unf; play; play-weave; ios; ios-weave)
 open import Once.LinCore.VBaseR fmt ans bw using (Mute)
 open import Once.LinCore.Free using (Weave)
 open import Once.LinCore.VBaseP fmt ans bw using (weave-na)
@@ -118,3 +118,48 @@ out-inv (p-tmp P wv)          = let (i , e₁ , e₂ , m) = out-inv P in i , e�
 out-inv (p-move ())
 out-inv (p-rest (c-view ()))
 out-inv (p-rest (c-call ()))
+
+-- ★ (D734) a cell header's runs: the fresh id the counter's, one allocation
+lam-inv : ∀ {Γ} {ds : Defs Γ} {g X A B} {b : Tm Γ One (X ⊗t A) B} {γ : Gd g b} {x : MV X} {w n n′ t}
+        → PRun ds (llam {E = One} b γ) mone x n w n′ t
+        → (w ≡ mfn (szc X , n) (c1 ds b γ) x) × (n′ ≡ suc n)
+          × (∀ h → play t h ≡ play (alloc (szc X , n) ∷ []) h) × (ios t ≡ ios (alloc (szc X , n) ∷ []))
+lam-inv (p-leaf lf-lam)  = refl , refl , (λ h → refl) , refl
+lam-inv (p-tmp P wv)     =
+  let (e₁ , e₂ , pl , io) = lam-inv P in e₁ , e₂ , (λ h → trans (play-weave wv h) (pl h)) , trans (ios-weave wv) io
+lam-inv (p-move ())
+lam-inv (p-rest (c-view ()))
+lam-inv (p-rest (c-call ()))
+
+lamω-inv : ∀ {Γ} {ds : Defs Γ} {g X A B} {b : Tm Γ X A B} {γ : Gd g b} {x : MV X} {w n n′ t}
+         → PRun ds (llamω {E = One} b γ) mone x n w n′ t
+         → (w ≡ mfn (szc X , n) (cω ds b γ) x) × (n′ ≡ suc n)
+           × (∀ h → play t h ≡ play (alloc (szc X , n) ∷ []) h) × (ios t ≡ ios (alloc (szc X , n) ∷ []))
+lamω-inv (p-leaf lf-lamω) = refl , refl , (λ h → refl) , refl
+lamω-inv (p-tmp P wv)     =
+  let (e₁ , e₂ , pl , io) = lamω-inv P in e₁ , e₂ , (λ h → trans (play-weave wv h) (pl h)) , trans (ios-weave wv) io
+lamω-inv (p-move ())
+lamω-inv (p-rest (c-view ()))
+lamω-inv (p-rest (c-call ()))
+
+lamωᶜ-inv : ∀ {Γ} {ds : Defs Γ} {g X A B} {b₀ : Tm Γ One (X ⊗t A) B} {γ : Gd g b₀} {x : MV X} {w n n′ t}
+          → PRun ds (llamωᶜ {E = One} b₀ γ) mone x n w n′ t
+          → (w ≡ mfn (szc X , n) (cωᶜ ds b₀ γ) x) × (n′ ≡ suc n)
+            × (∀ h → play t h ≡ play (alloc (szc X , n) ∷ []) h) × (ios t ≡ ios (alloc (szc X , n) ∷ []))
+lamωᶜ-inv (p-leaf lf-lamωᶜ) = refl , refl , (λ h → refl) , refl
+lamωᶜ-inv (p-tmp P wv)      =
+  let (e₁ , e₂ , pl , io) = lamωᶜ-inv P in e₁ , e₂ , (λ h → trans (play-weave wv h) (pl h)) , trans (ios-weave wv) io
+lamωᶜ-inv (p-move ())
+lamωᶜ-inv (p-rest (c-view ()))
+lamωᶜ-inv (p-rest (c-call ()))
+
+unf-inv : ∀ {Γ} {ds : Defs Γ} {F S} {p : MV (Coalg F S ⊗t S)} {w n n′ t}
+        → PRun ds (lunf {F = F} {S = S} {E = One}) mone p n w n′ t
+        → (w ≡ mnu (szν F S , n) p) × (n′ ≡ suc n)
+          × (∀ h → play t h ≡ play (alloc (szν F S , n) ∷ []) h) × (ios t ≡ ios (alloc (szν F S , n) ∷ []))
+unf-inv (p-leaf lf-unf) = refl , refl , (λ h → refl) , refl
+unf-inv (p-tmp P wv)    =
+  let (e₁ , e₂ , pl , io) = unf-inv P in e₁ , e₂ , (λ h → trans (play-weave wv h) (pl h)) , trans (ios-weave wv) io
+unf-inv (p-move ())
+unf-inv (p-rest (c-view ()))
+unf-inv (p-rest (c-call ()))
