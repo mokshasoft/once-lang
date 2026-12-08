@@ -65,6 +65,7 @@ import Once.LinCore.VLandNCopy
 import Once.LinCore.VLandIObs
 import Once.LinCore.VLandCFree
 import Once.LinCore.VLandNFree
+import Once.LinCore.VLandRecl
 import Once.LinCore.VStepPrimD
 import Once.LinCore.VLoad
 open import Once.LinCore.VPrimDone fmt bw using (PrimDone; primDone?)
@@ -219,13 +220,6 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       o-tfn : ∀ {σ′ : BSig} {κ : Key σ′} (p : (σ′ , κ) ∈ allK (univ ds f)) {g}
             → Lowering.tramp (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (idx p) κ ≡ g ∷ []
             → Machine.findFn {FS} {ℕ} Data.Nat._≟_ ldConst fr Pv (e-thunk (tl (idx p))) ≡ just g
-      -- (D741) a copy's reclose: the fresh cell built (VLower.recloseIs), as a closure's header (D734)
-      o-reclose : ∀ {Es kd g X A B S U} {k : Codeᴵ (Fn kd g A B ∷ Es ∣ Fn kd g A B ∷ S) U} {r : Ret U T₀}
-                  {lam : Lam kd g X A B} {i x} {es : Slots (Fn kd g A B ∷ Es)} {x′ : MV X} {os n}
-              → (q : see es ≡ mfn i lam x) → Case (StepI.i-reclose {k = k} {r = r} {es = es} {x′ = x′} {os = os} {n = n} q)
-      o-recloseν : ∀ {Es F S S′ U} {k : Codeᴵ (Nu F ∷ Es ∣ Nu F ∷ S′) U} {r : Ret U T₀}
-                   {i} {p : MV (Coalg F S ⊗t S)} {es : Slots (Nu F ∷ Es)} {p′ : MV (Coalg F S ⊗t S)} {os n}
-               → (q : see es ≡ mnu i p) → Case (StepI.i-recloseν {k = k} {r = r} {es = es} {p′ = p′} {os = os} {n = n} q)
 
   module Sim (O : Owed) where
     open Owed O
@@ -310,8 +304,8 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       ; s-nfree   = lift (λ inv kin b ag → Once.LinCore.VLandNFree.LN.land-nfree fmt ans bw {FS} ds f ldConst fr wordOf Pv o-tfn inv b)
       ; s-open1   = (λ inv kin b ag _ → ⊥-elim (proj₁ (BaseR.hf b)))
       ; s-nopen   = (λ inv kin b ag _ → ⊥-elim (proj₁ (BaseR.hf b)))
-      ; s-reclose = λ q → lift (o-reclose q)
-      ; s-recloseν = λ q → lift (o-recloseν q)
+      ; s-reclose = λ q → lift (λ inv kin b ag → Once.LinCore.VLandRecl.LR.land-reclose fmt ans bw {FS} ds f ldConst fr wordOf Pv q inv b)
+      ; s-recloseν = λ q → lift (λ inv kin b ag → Once.LinCore.VLandRecl.LR.land-recloseν fmt ans bw {FS} ds f ldConst fr wordOf Pv q inv b)
       ; s-fopen   = (λ inv kin b ag _ → ⊥-elim (proj₁ (BaseR.hf b)))
       ; s-fopenν  = (λ inv kin b ag _ → ⊥-elim (proj₁ (BaseR.hf b))) }
 

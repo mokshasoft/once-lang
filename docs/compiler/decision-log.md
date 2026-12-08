@@ -29519,3 +29519,21 @@ own SigOps.**
   - Both compiled with `--vcode --save-temps` on x86_64, x86_32 and riscv64. The inputs were 113 compiler/test programs and 47 examples/tests/bench files.
   - 396 program/target pairs give byte-identical `.s`, including closure programs (ana-capture, apply-eff-closure) whose images hold the live copy trampolines. 84 pairs (bench fragments and examples that do not compile) failed with both compilers.
 - **What remains owed.** `o-reclose` and `o-recloseν` return to Owed until their landings exist. Each is a cell build, as D734's header construction.
+
+**D742 (2026-12-08, unattended, for review): a copy's reclose lands (o-reclose, o-recloseν). Every case of the VCode simulation is proved.**
+- **The proof.**
+  - VLoadCopies/VLoadRecl run `recloseIs` on the machine: valloc, the self pointer, the four code words copied, then stN. That is N = 2 + 4·2 + length xs steps.
+  - VStepRecl/VStepReclR give the relation core, D734's `hdr-core` shape: the placement grown at the fresh id, the held values kept, `Built` at an abstract next point.
+  - VLandRecl reads the old cell's vfn/vnu (its pointer and words 1–4), so the new cell's Word1/CodeOf* facts carry over word for word. `land-build`, D734's land-alloc generalised to any step whose trace is `alloc j ∷ []`, gives the landing.
+  - This is workflow wf_f4e5dcb5-1c7, accepted by a skeptical verifier.
+- **The copies landed in the same workflow:**
+  - `o-ccopy`/`o-ncopy` (VTrPtC, VLandCCopy, VLandNCopy) through the copy trampoline at word 2, at the r-tr point `call (kcopy X) ⨾ epop ⨾ reclose ⨾ end`.
+- **Where Owed stands.** VBase.BB.Owed holds only the instance's facts: arch, o-lit, o-run₀, o-fs₀, o-start-log, o-fr, o-made, o-fn, o-tfn. VApex supplies all of them, so VApex.Apex.Rest holds only `rsig`. `rsig` is proved per arch (VApexArch) and is a parameter only because Mach is generic there.
+- **Performance lessons, for the next arms:**
+  1. A concrete literal step count makes Agda unfold `stepsS` exponentially. Use an opaque count and chain lemmas over abstract counts.
+  2. A `where` abbreviation compared against its spelled-out form inside a `stepsS` argument does the same (D700 again): spell states exactly as the goal does.
+  3. Build the relation's fields as lemmas over an abstract point and id (30 s → 1 s per step).
+- **Next.**
+  - The apex at a concrete arch, which drops `rsig`.
+  - Check the chain from `VLowered` to `Lowered` through the emission.
+  - Then the next cata (plan 0.159), with no merge in between (the user, 2026-12-08).
