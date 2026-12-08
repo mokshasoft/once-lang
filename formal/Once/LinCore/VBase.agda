@@ -54,6 +54,8 @@ import Once.LinCore.VBaseSum
 import Once.LinCore.VBaseP
 import Once.LinCore.VBaseO
 import Once.LinCore.VStepXchg
+import Once.LinCore.VPrimNull
+import Once.LinCore.VXchgN
 import Once.LinCore.VStepPrimD
 import Once.LinCore.VLoad
 open import Once.LinCore.VPrimDone fmt bw using (PrimDone; primDone?)
@@ -201,20 +203,9 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       -- functions are the lowering's (`mkFun`: the reservation their code's need), so the frame covers the code
       o-fr        : ∀ g → VFun.frame g ≤ fr g
       o-made      : All Made Pv
-      o-prim-code : ∀ {Δ} {ds′ : Defs Δ} {Es A B S U} {g : LTm Δ A B} {k : Codeᴵ (Es ∣ B ∷ S) U} {r : Ret U T₀} {es v w os n n′ t}
-                      (run : Run ds′ g mone v n (gives w n′) t) {h σ k₀}
-                  → InvI (es ∥ v ∷ˢ os) r n h → KIn (prim ds′ g ⨾ k) r (es ∥ v ∷ˢ os)
-                  → (b : BaseR (prim ds′ g ⨾ k) r (es ∥ v ∷ˢ os) n σ k₀) → PrimCode b
-                  → AgAt (StepI.i-prim {k = k} {r = r} {es = es} {os = os} run) σ → FitS σ
-                  → ¬ PrimDone g
-                  → Land (StepI.i-prim {k = k} {r = r} {es = es} {os = os} run) σ k₀
       -- (D724) a key no recognised sum fold's: the functions hold its block's own lowering under its index's name
       o-fn : ∀ {σ′ : BSig} {κ : Key σ′} (p : (σ′ , κ) ∈ allK (univ ds f)) → NotSum κ
            → Machine.findFn {FS} {ℕ} Data.Nat._≟_ ldConst fr Pv (e-fn (nameOf (idx p))) ≡ just (rootFun (r-blk p))
-      -- an exchange of a null-laid μ (a cell's: VStepXchg, D726)
-      o-xchg-null : ∀ {Es F S U} {k : Codeᴵ (Es ∣ μt F ∷ LF∙ F (μt F) ∷ S) U} {r : Ret U T₀} {es}
-                      {x x′ : MV (μt F)} {a a′ : MV (LF∙ F (μt F))} {os n}
-                  → muLay F ≡ lay-null → (g : Xchg refl x a x′ a′) → Case (StepI.i-xchg {k = k} {r = r} {es = es} {os = os} {n = n} g)
       -- a case at a loop's dispatch
       o-icall : ∀ {Es g X A B S U} {k : Codeᴵ (Es ∣ B ∷ S) U} {r : Ret U T₀} {es : Slots Es} {i}
                 {lam : Lam once g X A B} {x a} {os : Stk S} {n}
@@ -276,7 +267,8 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
               → Dec (PrimDone g)
               → Land (StepI.i-prim {k = k} {r = r} {es = es} {os = os} run) σ k₀
     prim-code run inv kin b pc ag fσ (yes c) = land-done o-lit c run ag fσ inv b
-    prim-code run inv kin b pc ag fσ (no nc) = o-prim-code run inv kin b pc ag fσ nc
+    -- (D739) a prim not landed by VPrimDone: lIn/lOutμ at a null layout (VPrimNull), the rest refuted
+    prim-code run inv kin b pc ag fσ (no nc) = Once.LinCore.VPrimNull.PN.prim-code-null fmt ans bw {FS} ds f ldConst fr wordOf Pv run inv b pc nc
 
     -- (D738) an op whose block halts: the machine's one step halts it, the contract's events logged (VHaltOp)
     halt-case : ∀ {Δ} {ds′ : Defs Δ} {Es} {s : Sig} {S U} {k : Codeᴵ (Es ∣ ⌜ scod s ⌝ ∷ S) U} {r : Ret U T₀} {es}
@@ -292,7 +284,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                  {x x′ : MV (μt F)} {a a′ : MV (LF∙ F (μt F))} {os n}
              → (g : Xchg refl x a x′ a′) → (l : MuLay) → muLay F ≡ l → Case (StepI.i-xchg {k = k} {r = r} {es = es} {os = os} {n = n} g)
     xchg-dec g lay-cell q inv kin b ag = land-xchg-cell q g inv b
-    xchg-dec g lay-null q = o-xchg-null q g
+    xchg-dec g lay-null q inv kin b ag = Once.LinCore.VXchgN.XN.land-xchg-null fmt ans bw {FS} ds f ldConst fr wordOf Pv q g inv b
 
     xchg-case : ∀ {Es F L S U} {e : LF∙ F (μt F) ≡ L} {k : Codeᴵ (Es ∣ μt F ∷ L ∷ S) U} {r : Ret U T₀} {es}
                   {x x′ : MV (μt F)} {a a′ : MV L} {os n}
