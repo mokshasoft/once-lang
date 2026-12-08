@@ -92,9 +92,6 @@ module Apex {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     field
       -- the arch computes a recognised add on registers (`VApexArch.rsig-x86-64` / `-x86-32` / `-riscv64`)
       rsig : ∀ (s : Sig) → isAdd s ≡ true → FrameSemantics.fs-rsig Mach (Sig.info s) ≡ true
-      o-icallω : ∀ {Es g X A B S U} {k : Codeᴵ (Fn many g A B ∷ Es ∣ B ∷ S) U} {r : Ret U T₀}
-                 {lam : Lam many g X A B} {i x} {es : Slots (Fn many g A B ∷ Es)} {a} {os : Stk S} {n}
-             → (q : see es ≡ mfn i lam x) → Case (StepI.i-icallω {k = k} {r = r} {es = es} {a = a} {os = os} {n = n} q)
       o-ccopy : ∀ {Es kd g X A B S U} {k : Codeᴵ (Fn kd g A B ∷ Es ∣ Fn kd g A B ∷ S) U} {r : Ret U T₀}
                 {lam : Lam kd g X A B} {i x} {es : Slots (Fn kd g A B ∷ Es)} {os : Stk S} {n}
             → (q : see es ≡ mfn i lam x) → Case (StepI.i-ccopy {k = k} {r = r} {es = es} {os = os} {n = n} q)
@@ -120,7 +117,6 @@ module Apex {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     ; o-made      = Once.LinCore.VApexI.I.o-made Mach bw ds f k ro entry-frame entry-regs image
     ; o-fn        = Once.LinCore.VApexI.I.o-fn Mach bw ds f k ro entry-frame entry-regs image
     ; o-tfn       = Once.LinCore.VApexI.I.o-tfn Mach bw ds f k ro entry-frame entry-regs image
-    ; o-icallω    = o-icallω
     ; o-ccopy     = o-ccopy
     ; o-ncopy     = o-ncopy
     ; o-lcopy     = o-lcopy }

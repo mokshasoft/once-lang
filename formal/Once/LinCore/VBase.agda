@@ -58,6 +58,7 @@ import Once.LinCore.VPrimNull
 import Once.LinCore.VXchgN
 import Once.LinCore.VLandOncify
 import Once.LinCore.VLandICall
+import Once.LinCore.VLandICallW
 import Once.LinCore.VLandIObs
 import Once.LinCore.VLandCFree
 import Once.LinCore.VLandNFree
@@ -216,9 +217,6 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             → Lowering.tramp (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (idx p) κ ≡ g ∷ []
             → Machine.findFn {FS} {ℕ} Data.Nat._≟_ ldConst fr Pv (e-thunk (tl (idx p))) ≡ just g
       -- a case at a loop's dispatch
-      o-icallω : ∀ {Es g X A B S U} {k : Codeᴵ (Fn many g A B ∷ Es ∣ B ∷ S) U} {r : Ret U T₀}
-                 {lam : Lam many g X A B} {i x} {es : Slots (Fn many g A B ∷ Es)} {a} {os : Stk S} {n}
-             → (q : see es ≡ mfn i lam x) → Case (StepI.i-icallω {k = k} {r = r} {es = es} {a = a} {os = os} {n = n} q)
       o-ccopy : ∀ {Es kd g X A B S U} {k : Codeᴵ (Fn kd g A B ∷ Es ∣ Fn kd g A B ∷ S) U} {r : Ret U T₀}
                 {lam : Lam kd g X A B} {i x} {es : Slots (Fn kd g A B ∷ Es)} {os : Stk S} {n}
             → (q : see es ≡ mfn i lam x) → Case (StepI.i-ccopy {k = k} {r = r} {es = es} {os = os} {n = n} q)
@@ -303,7 +301,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       ; s-loop    = lift (λ inv kin b ag → land-loop inv b)
       ; s-icall   = lift (λ inv kin b ag → Once.LinCore.VLandICall.LI.land-icall fmt ans bw {FS} ds f ldConst fr wordOf Pv o-tfn inv b)
       ; s-oncify  = lift (λ inv kin b ag → Once.LinCore.VLandOncify.LO.land-oncify fmt ans bw {FS} ds f ldConst fr wordOf Pv inv b)
-      ; s-icallω  = λ q → lift (o-icallω q)
+      ; s-icallω  = λ q → lift (λ inv kin b ag → Once.LinCore.VLandICallW.LW.land-icallω fmt ans bw {FS} ds f ldConst fr wordOf Pv o-tfn (proj₁ (proj₁ kin)) q inv b)
       ; s-iobs    = lift (λ inv kin b ag → Once.LinCore.VLandIObs.LO.land-iobs fmt ans bw {FS} ds f ldConst fr wordOf Pv o-tfn inv b)
       ; s-ccopy   = λ q → lift (o-ccopy q)
       ; s-ncopy   = λ q → lift (o-ncopy q)
