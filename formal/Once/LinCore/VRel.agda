@@ -130,10 +130,14 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   data Root : St → Set where
     r-main : Root mainF
     r-blk  : ∀ {σ} {κ : Key σ} (p : (σ , κ) ∈ allK U) → Root (blkF p)
+    -- (D740) a cell's trampoline (`VLower.tramp`'s function) past its cell part: its function, its
+    -- names from `N`, no blocks of its own
+    r-tr   : (g : VFun ℕ) (N : ℕ) → Root (st N [])
 
   rootFun : ∀ {F} → Root F → VFun ℕ
   rootFun r-main = mainV
   rootFun (r-blk {κ = κ} p) = lowBlock (idx p) κ (blocks-in p)
+  rootFun (r-tr g N) = g
 
   ----------------------------------------------------------------------
   -- 3. ★ POINTS

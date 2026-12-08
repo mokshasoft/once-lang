@@ -29481,3 +29481,29 @@ own SigOps.**
   - provers on the null-layout prim code/`o-xchg-null`, `o-fn`, and the apex fields, each in new modules only;
   - a read-only design proposal for the cell calls;
   - a skeptical verifier for each.
+
+**D739 (2026-12-08, unattended, for review): null-layout prims and exchanges land; the apex facts take their true forms.**
+- **Null layout.** `VPrimNull.prim-code-null` lands `lIn`/`lOutμ` at a null layout, and every other prim that is not done is refuted. `VXchgN.land-xchg-null` covers old nil/cons × new nil/cons.
+- **Apex facts.** These come from workflow wf_5c4fd36d-11a, each accepted by a skeptical verifier unless noted.
+  - `o-fn` is proved at `Pv = VFnOwed.F.Prog`.
+  - `o-lit`, `o-run₀`, `o-fs₀`, `o-start-log` and `o-made` are proved at the concrete instance (Mach, MachineLit, the start state after `c-start`).
+- **Two fields were false as stated, so they take their true forms.**
+  - `o-fr` takes `Made g`. At `frOf` the unrestricted form is refuted in Agda (`Fr.frOf-not-all`). VBase uses `o-fr` only at made functions.
+  - `SumArch.rx` holds in a frame of two slots. At frame 0 the add's buffer gate faults; this was argued by the agent, not proved in Agda. `fr2` comes from `Fr.frOf-2`.
+- **Time cap.** The verifier rejected the first exchange module on the cap. Its cases are split by the old layer: `VXchgCasesN` and `VXchgCases`.
+- **Still open at the apex.** A module that instantiates BB, and `arch`'s `rsig` per arch.
+
+**D740 (2026-12-08, unattended, for review): a cell's call lands through its trampoline's cell part; a trampoline past it is a root (`VRel.Root.r-tr`).**
+- **The problem.** A cell's code word calls a `tfun` (D436), and the tfun calls the block. The image's trampoline frame could not be related: `KR.kr-call` needs a `Root` whose function is the tfun, and the roots were main and the universe blocks only. A Land over the whole call is not possible either: the body may do io or halt. So `o-icall`, `o-icallω`, `o-iobs`, `o-ccopy`, `o-ncopy`, `o-cfree` and `o-nfree` were unprovable as the relation stood. This was found by the workflow's design agent; its full proposal is in HANDOFF.md.
+- **The frames already match.** The image's `i-icall` enters `blockᴵ (tr1 lam)` in its own frame, and its `call` opens the body's frame. The machine has the same two frames.
+- **The new root.** `r-tr g N : Root (st N [])`, with `rootFun = g`. It is purely additive: only `rootFun` matches on `Root`. Checked through the whole VBase cone.
+- **A cell's call.**
+  - The image takes one step for the cell part (`open1`/`openω`/`nopen`/`copen`/`fopen`).
+  - The machine runs `vcallc` (the code entry, found by a new owed fact `o-tfn`, as D724's `o-fn`), then `ldN`, then `vfree` where the image frees.
+  - It lands at the tfun's `call κ ⨾ tail`. From there `land-callB`, `land-ret` and `land-shuffle` do the rest.
+- **The copy's `reclose` (amends D712).** It becomes an ordinary lowered instruction: the same instructions as `trampC`'s tail, so the emitted code is unchanged, to be confirmed by asm diff. Its landing is D734's header construction.
+- **`oncify`** is a renaming.
+- **`lcopy`** is a loop over list segments, as in D632.
+- **Rejected alternatives.**
+  - A `KR` form per trampoline: new cases in `land-ret`/`kr-frame`/`kr-grow`/`kr-below`, and Lands containing two returns.
+  - Inlining the tfun: it changes the emitted code, and is a separate optimisation.
