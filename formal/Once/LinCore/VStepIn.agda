@@ -129,61 +129,6 @@ size-self n q₀ szs = size-selfD n szs (q₀ Data.Nat.≟ q₀)
 size-miss : ∀ n q₀ szs r → ¬ r ≡ q₀ → size-with n q₀ szs r ≡ szs r
 size-miss n q₀ szs r ne = size-missD n szs ne (r Data.Nat.≟ q₀)
 
--- ★ (D730) a node built in a tagged cell: the prims the cell step answers
-data CellIn {Γ} : ∀ {E A B} → Tm Γ E A B → Set where
-  cell-in : ∀ {F₁ E} → muLay F₁ ≡ lay-cell → CellIn (lIn {F = F₁} {E})
-
-private
-  null≢cell : lay-null ≡ lay-cell → ⊥
-  null≢cell ()
-
-  inD : ∀ {Γ F₁ E} (l : MuLay) → muLay F₁ ≡ l → Dec (CellIn {Γ} (lIn {F = F₁} {E}))
-  inD lay-cell q = yes (cell-in q)
-  inD lay-null q = no (λ { (cell-in p) → null≢cell (trans (sym q) p) })
-
-cellIn? : ∀ {Γ E A B} (g : Tm Γ E A B) → Dec (CellIn g)
-cellIn? (lIn {F = F₁}) = inD (muLay F₁) refl
-cellIn? lid = no λ ()
-cellIn? (_ ∘l _) = no λ ()
-cellIn? (_ ⊗l _) = no λ ()
-cellIn? ρl = no λ ()
-cellIn? ρl⁻ = no λ ()
-cellIn? lul = no λ ()
-cellIn? lul⁻ = no λ ()
-cellIn? lassoc = no λ ()
-cellIn? lassoc⁻ = no λ ()
-cellIn? lswap = no λ ()
-cellIn? dup = no λ ()
-cellIn? drop = no λ ()
-cellIn? linl = no λ ()
-cellIn? linr = no λ ()
-cellIn? (lcase _ _) = no λ ()
-cellIn? lzero = no λ ()
-cellIn? ldist = no λ ()
-cellIn? lOutμ = no λ ()
-cellIn? (lcata _ _ _) = no λ ()
-cellIn? (lclo _ _) = no λ ()
-cellIn? (lapp _) = no λ ()
-cellIn? (lend _) = no λ ()
-cellIn? (blift _) = no λ ()
-cellIn? (bfst _) = no λ ()
-cellIn? (bsnd _) = no λ ()
-cellIn? (bcaseE _ _) = no λ ()
-cellIn? (bout _) = no λ ()
-cellIn? bcopy = no λ ()
-cellIn? (bapp _) = no λ ()
-cellIn? (llam _ _) = no λ ()
-cellIn? (llamω _ _) = no λ ()
-cellIn? lev = no λ ()
-cellIn? bev = no λ ()
-cellIn? (llamωᶜ _ _) = no λ ()
-cellIn? levω = no λ ()
-cellIn? lunf = no λ ()
-cellIn? lout = no λ ()
-cellIn? (lconst _) = no λ ()
-cellIn? (lop _) = no λ ()
-cellIn? (liter _ _) = no λ ()
-
 module SI {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (P : List (VFun ℕ)) where
@@ -367,10 +312,3 @@ module SI {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   land-in-cell lc (r-tmp R wv _) inv b = relog (land-in-cell lc R inv b) (ios-weave wv)
   land-in-cell lc (r-move ()) inv b
 
-  -- ★ step₀'s case at a prim the cell step answers
-  land-in : ∀ {Δ} {ds′ : Defs Δ} {Es A B S U′} {g : LTm Δ A B} {k : Codeᴵ (Es ∣ B ∷ S) U′} {r : Ret U′ T₀}
-              {es : Slots Es} {v : MV A} {w : MV B} {os : Stk S} {n n′ t σ h k₀}
-          → CellIn g → (R : Run ds′ g mone v n (gives w n′) t)
-          → InvI (es ∥ v ∷ˢ os) r n h → BaseR (prim ds′ g ⨾ k) r (es ∥ v ∷ˢ os) n σ k₀
-          → Land (StepI.i-prim {k = k} {r = r} {es = es} {os = os} R) σ k₀
-  land-in (cell-in q) R inv b = land-in-cell q R inv b

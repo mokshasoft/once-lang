@@ -29373,3 +29373,13 @@ own SigOps.**
   - The null-nil `lIn`, a join, like `o-xchg-null`.
   - `lOutμ`, the arithmetic and literal prims, the closures, `lunf`.
 - **Checked:** `make agda MODULE=VBase`. `VStepIn` takes 36 s alone and 51 s under load.
+
+**D731 (2026-12-08, unattended, for review): a sum built (`linl`, `linr`) is proved, and the proved code prims are one decided family.**
+- **The step (`VStepTag`).** The lowering's `vtag t 0/1` loads the tag into the fresh name `t`.
+  - The sum's names `sumN t ns M` are `t`, the payload's names, then `t` again as padding up to `M = wsz A ⊔ wsz B`.
+  - So the words are `tag ∷ ws ++ replicate (M ∸ |ns|) tag` (`sum-gets`), of length `M` (`sum-len`): `vinl`/`vinr`.
+  - The image moves the payload (no event). The placement, the heap and the allocator are kept (`tagM` writes a register only), so `inj-keep` applies.
+- **The decided family.** `VPrimDone.PrimDone g` (was `VStepIn.CellIn`) lists the prims whose code step is proved: `cell-in` (D730), `d-inl`, `d-inr`.
+  - `primDone?` decides it over every `Tm` constructor. `VStepPrimD.land-done` answers it.
+  - `o-prim-code` owes `¬ PrimDone g`. Each later prim adds a constructor and a `land-done` clause.
+- **Checked:** `make agda MODULE=VBase`. `VStepTag` takes 44 s alone and 56 s under load, near the cap: next, profile it.
