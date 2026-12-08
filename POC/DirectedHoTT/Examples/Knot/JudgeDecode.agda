@@ -69,7 +69,7 @@ private
 
   -- a judgement's index IS the fibre's at its subject
   ixQ : (s : Srt) {Γ : Cx} (Cl : ClM (kcls s) Γ) {j g t : RTm ε} →
-        ixS s j g t (quoteCl s Cl) ≡ ixJ ((tag (srtK s)) ,ₚ j) t (pair g (quoteCl s Cl))
+        ixS s j g t (quoteCl (kcls s) Cl) ≡ ixJ ((tag (srtK s)) ,ₚ j) t (pair g (quoteCl (kcls s) Cl))
   ixQ ty Cl = refl
   ixQ tm Cl = refl
 
@@ -92,20 +92,20 @@ module _ {N : ℕ} (ih : IHS D N) where
 
     -- a former's row: its rules, then (at a term) conversion
     tailH : (Γ : Ctx) (s : Srt) (c : KCon s) (xs : G.⟦_⟧ KBSig (kfields c) ⌊ Γ ⌋) (Cl : ClM (kcls s) ⌊ Γ ⌋) →
-            Handlers< N JT D (tailC s c (tN 𝓃) (dep ⌊ Γ ⌋) (quoteᴷᶠ (kfields c) xs) (pair (quoteCtx Γ) (quoteCl s Cl)))
+            Handlers< N JT D (tailC s c (tN 𝓃) (dep ⌊ Γ ⌋) (quoteᴷᶠ (kfields c) xs) (pair (quoteCtx Γ) (quoteCl (kcls s) Cl)))
                       (Jᴺ Γ {s} (G.node c xs) Cl)
     tailH Γ ty c xs Cl = tt
     tailH Γ tm c xs Cl = (λ h dq nq → dconvAt ihTm Γ (G.node c xs) Cl (kix c) (quoteᴷᶠ (kfields c) xs) refl h dq nq) , tt
 
     ruleH : (Γ : Ctx) (s : Srt) (c : KCon s) (xs : G.⟦_⟧ KBSig (kfields c) ⌊ Γ ⌋) (Cl : ClM (kcls s) ⌊ Γ ⌋) (rs : List (RIx c)) →
-            Handlers< N JT D (ruleCs c rs (tN 𝓃) (dep ⌊ Γ ⌋) (quoteᴷᶠ (kfields c) xs) (pair (quoteCtx Γ) (quoteCl s Cl)))
+            Handlers< N JT D (ruleCs c rs (tN 𝓃) (dep ⌊ Γ ⌋) (quoteᴷᶠ (kfields c) xs) (pair (quoteCtx Γ) (quoteCl (kcls s) Cl)))
                       (Jᴺ Γ {s} (G.node c xs) Cl)
     ruleH Γ s c xs Cl []       = tailH Γ s c xs Cl
     ruleH Γ s c xs Cl (r ∷ rs) = (λ {w} h dq nq → Dec.decRow D ih Γ {s} {c} r xs Cl {tN 𝓃} {w} h dq nq) , ruleH Γ s c xs Cl rs
 
   decNode : (Γ : Ctx) (s : Srt) (c : KCon s) → RowAt c → (xs : G.⟦_⟧ KBSig (kfields c) ⌊ Γ ⌋) (Cl : ClM (kcls s) ⌊ Γ ⌋) →
             {k : RTm ε} → sz k ≤ N →
-            ◇ ⊢ k ∷ IMu JT D (ixS s (dep ⌊ Γ ⌋) (quoteCtx Γ) (quoteᴷ (G.node c xs)) (quoteCl s Cl)) → IsNormal k →
+            ◇ ⊢ k ∷ IMu JT D (ixS s (dep ⌊ Γ ⌋) (quoteCtx Γ) (quoteᴷ (G.node c xs)) (quoteCl (kcls s) Cl)) → IsNormal k →
             Jᴺ Γ {s} (G.node c xs) Cl
   decNode Γ .tm _ at-ref (n ,ᶠ ⟨⟩) Cl hk dk nk =
     rows-elim< (rows-dec {I = JT} {D = D}
@@ -119,7 +119,7 @@ module _ {N : ℕ} (ih : IHS D N) where
                   (subst (λ i → app D i ⟶* rows Cs) (sym (ixQ s Cl)) (fibC c e)) dk nk)
       hk (ruleH Γ s c xs Cl (allR c))
     where
-      Cs = ruleCs c (allR c) (tN 𝓃) (dep ⌊ Γ ⌋) (quoteᴷᶠ (kfields c) xs) (pair (quoteCtx Γ) (quoteCl s Cl))
+      Cs = ruleCs c (allR c) (tN 𝓃) (dep ⌊ Γ ⌋) (quoteᴷᶠ (kfields c) xs) (pair (quoteCtx Γ) (quoteCl (kcls s) Cl))
 
   decVar : (Γ : Ctx) (x : Var ⌊ Γ ⌋) (A : RTy ⌊ Γ ⌋) {k : RTm ε} → sz k ≤ N →
            ◇ ⊢ k ∷ IMu JT D (tmIx (dep ⌊ Γ ⌋) (quoteCtx Γ) (quoteTm (var x)) (quoteTy A)) → IsNormal k → Γ ⊢ᴺ var x ∷ A
@@ -130,7 +130,7 @@ module _ {N : ℕ} (ih : IHS D N) where
       hk ((λ _ dq nq → jdvar Γ x A dq nq) , (dconvAt ihTm Γ (var x) A 0 (quoteVar x ,ₚ unit) refl , tt))
 
 decW : {N : ℕ} → Acc N → (Γ : Ctx) (s : Srt) (t : G.Tm KBSig s ⌊ Γ ⌋) (C : ClM (kcls s) ⌊ Γ ⌋) {k : RTm ε} → sz k ≤ N →
-       ◇ ⊢ k ∷ IMu JT D (ixS s (dep ⌊ Γ ⌋) (quoteCtx Γ) (quoteᴷ t) (quoteCl s C)) → IsNormal k → Jᴺ Γ {s} t C
+       ◇ ⊢ k ∷ IMu JT D (ixS s (dep ⌊ Γ ⌋) (quoteCtx Γ) (quoteᴷ t) (quoteCl (kcls s) C)) → IsNormal k → Jᴺ Γ {s} t C
 decW (acc rs) Γ .tm (G.var x)     C hk dk nk = decVar ih Γ x C hk dk nk
   where
     ih : IHS D _

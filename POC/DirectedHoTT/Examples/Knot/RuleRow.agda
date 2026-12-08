@@ -31,6 +31,7 @@ open import DirectedHoTT.Prelude using ( _≡_; refl; sym; trans; cong; cong₂ 
 open import Agda.Builtin.Nat using ( zero; suc ) renaming ( Nat to ℕ )
 open import Agda.Builtin.List using ( List; []; _∷_ )
 open import Agda.Builtin.Unit using ( ⊤; tt )
+open import Agda.Builtin.Maybe using ( Maybe; just; nothing )
 open import DirectedHoTT.Spec.Scope
 open import DirectedHoTT.Spec.Syntax
 open import DirectedHoTT.Spec.Rules
@@ -152,11 +153,11 @@ module _ {Ψ : List Meta} where
   premIx b T ty e _ J G θ = tyIx (nsucs b J) (ctxK T J G θ) (⟪ e ⟫ᴷ J θ)
   premIx b T tm e A J G θ = tmIx (nsucs b J) (ctxK T J G θ) (⟪ e ⟫ᴷ J θ) (⟪ A ⟫ᴷ J θ)
 
-  conclT : (s : Srt) → ClE (kcls s) Ψ zero → RTm Δ → RTm Δ → OAsg Ψ Δ → Tel Δ
-  conclT ty _ J X θ = tι
-  conclT tm A J X θ = tσ (⌜Id⌝ (⌜Ty⌝ J) X (⟪ A ⟫ᴷ J θ)) tι
+  conclT : (o : Maybe Srt) → ClE o Ψ zero → RTm Δ → RTm Δ → OAsg Ψ Δ → Tel Δ
+  conclT nothing  _ J X θ = tι
+  conclT (just s) A J X θ = tσ (⌜Id⌝ (⌜S⌝ s J) X (⟪ A ⟫ᴷ J θ)) tι
 
-  premsT : List (Prem Ψ) → (s : Srt) → ClE (kcls s) Ψ zero → RTm Δ → RTm Δ → RTm Δ → OAsg Ψ Δ → Tel Δ
+  premsT : List (Prem Ψ) → (o : Maybe Srt) → ClE o Ψ zero → RTm Δ → RTm Δ → RTm Δ → OAsg Ψ Δ → Tel Δ
   premsT []                         s C J G X θ = conclT s C J X θ
   premsT (prem b T s' e A ∷ ps)     s C J G X θ = tρ (premIx b T s' e A J G θ) (premsT ps s C J G X θ)
   premsT (_≐_ {s'} {k} e₁ e₂ ∷ ps)  s C J G X θ =
@@ -182,13 +183,13 @@ module _ {Ψ : List Meta} where
   ^ʷ-sub : (σ : Sub Δ Θ) {θ : OAsg Ψ Δ} {θ' : OAsg Ψ Θ} → (θ ^ᵒ σ) ≗ᵒ θ' → ((θ ^ʷ) ^ᵒ extS σ) ≗ᵒ (θ' ^ʷ)
   ^ʷ-sub σ {θ} h x = trans (w1-sub σ (θ x)) (cong w1 (h x))
 
-  premsT-sub : (σ : Sub Δ Θ) (ps : List (Prem Ψ)) (s : Srt) (C : ClE (kcls s) Ψ zero)
+  premsT-sub : (σ : Sub Δ Θ) (ps : List (Prem Ψ)) (o : Maybe Srt) (C : ClE o Ψ zero)
                {J G X : RTm Δ} {θ : OAsg Ψ Δ} {J' G' X' : RTm Θ} {θ' : OAsg Ψ Θ} →
                subTm σ J ≡ J' → subTm σ G ≡ G' → subTm σ X ≡ X' → (θ ^ᵒ σ) ≗ᵒ θ' →
-               subTm σ ⌜ premsT ps s C J G X θ ⌝ᵗ ≡ ⌜ premsT ps s C J' G' X' θ' ⌝ᵗ
-  premsT-sub σ [] ty C refl refl refl h = refl
-  premsT-sub σ [] tm C {J} {θ = θ} refl refl refl h =
-    cong (λ S → dσ S (lam dι)) (cong₃ ⌜Id⌝ (⌜Ty⌝-sub σ J) refl (⟪⟫ᴷ-sub' σ C J θ h))
+               subTm σ ⌜ premsT ps o C J G X θ ⌝ᵗ ≡ ⌜ premsT ps o C J' G' X' θ' ⌝ᵗ
+  premsT-sub σ [] nothing  C refl refl refl h = refl
+  premsT-sub σ [] (just s) C {J} {θ = θ} refl refl refl h =
+    cong (λ S → dσ S (lam dι)) (cong₃ ⌜Id⌝ (⌜S⌝-sub σ s J) refl (⟪⟫ᴷ-sub' σ C J θ h))
   premsT-sub σ (prem b T s' e A ∷ ps) s C {J} {G} {θ = θ} refl refl refl h =
     cong₂ dρ (premIx-sub σ b T s' e A J G θ h) (premsT-sub σ ps s C refl refl refl h)
   premsT-sub σ (_≐_ {s'} {k} e₁ e₂ ∷ ps) s C {J} {G} {X} {θ} refl refl refl h =
@@ -248,16 +249,16 @@ dummies-sub σ (m ∷ ms) (there x)  = dummies-sub σ ms x
 
 module _ {Ψ : List Meta} where
 
-  prefix : (ms : List Meta) → (∀ {m} → ms ∋ᴹ m → Ψ ∋ᴹ m) → List (Prem Ψ) → (s : Srt) → ClE (kcls s) Ψ zero →
+  prefix : (ms : List Meta) → (∀ {m} → ms ∋ᴹ m → Ψ ∋ᴹ m) → List (Prem Ψ) → (o : Maybe Srt) → ClE o Ψ zero →
            RTm Δ → RTm Δ → RTm Δ → OAsg Ψ Δ → Tel Δ
   prefix []       ιᴹ ps s C J G X θ = premsT ps s C J G X θ
   prefix (m ∷ ms) ιᴹ ps s C J G X θ =
     tσ (mcode m J) (prefix ms (λ x → ιᴹ (there x)) ps s C (w1 J) (w1 G) (w1 X) (setᵒ (ιᴹ here) v₀ (θ ^ʷ)))
 
-  prefix-sub : (σ : Sub Δ Θ) (ms : List Meta) (ιᴹ : ∀ {m} → ms ∋ᴹ m → Ψ ∋ᴹ m) (ps : List (Prem Ψ)) (s : Srt) (C : ClE (kcls s) Ψ zero)
+  prefix-sub : (σ : Sub Δ Θ) (ms : List Meta) (ιᴹ : ∀ {m} → ms ∋ᴹ m → Ψ ∋ᴹ m) (ps : List (Prem Ψ)) (o : Maybe Srt) (C : ClE o Ψ zero)
                {J G X : RTm Δ} {θ : OAsg Ψ Δ} {J' G' X' : RTm Θ} {θ' : OAsg Ψ Θ} →
                subTm σ J ≡ J' → subTm σ G ≡ G' → subTm σ X ≡ X' → (θ ^ᵒ σ) ≗ᵒ θ' →
-               subTm σ ⌜ prefix ms ιᴹ ps s C J G X θ ⌝ᵗ ≡ ⌜ prefix ms ιᴹ ps s C J' G' X' θ' ⌝ᵗ
+               subTm σ ⌜ prefix ms ιᴹ ps o C J G X θ ⌝ᵗ ≡ ⌜ prefix ms ιᴹ ps o C J' G' X' θ' ⌝ᵗ
   prefix-sub σ []       ιᴹ ps s C eJ eG eX h = premsT-sub σ ps s C eJ eG eX h
   prefix-sub σ (m ∷ ms) ιᴹ ps s C {J} {G} {X} {θ} refl refl refl h =
     cong₂ (λ S B → dσ S (lam B)) (mcode-sub σ m J)
@@ -270,7 +271,7 @@ module _ {Ψ : List Meta} where
 
 rowOf : ∀ {s} {c : KCon s} → Rule c → RTm Δ → RTm Δ → RTm Δ → RTm Δ → Tel Δ
 rowOf {s = s} {c} R q j p cl =
-  prefix (metas R) (inr (fms (kfields c))) (prems R) s (concl R) j (fst cl) (snd cl)
+  prefix (metas R) (inr (fms (kfields c))) (prems R) (kcls s) (concl R) j (fst cl) (snd cl)
          (fieldsᵒ (kfields c) p ++ᵒ dummies (metas R))
 
 fieldsᵒ-sub : (σ : Sub Δ Θ) (fs : List (G.Field Srt)) (p : RTm Δ) → (fieldsᵒ fs p ^ᵒ σ) ≗ᵒ fieldsᵒ fs (subTm σ p)
@@ -281,17 +282,18 @@ fieldsᵒ-sub σ (G.fnat ∷ fs)    p (there x) = fieldsᵒ-sub σ fs (snd p) x
 
 rowOf-law : ∀ {s} {c : KCon s} (R : Rule c) → TelLaw (rowOf R)
 rowOf-law {s = s} {c} R σ q j p cl =
-  prefix-sub σ (metas R) (inr (fms (kfields c))) (prems R) s (concl R) refl refl refl
+  prefix-sub σ (metas R) (inr (fms (kfields c))) (prems R) (kcls s) (concl R) refl refl refl
     (++ᵒ-pt {θ = fieldsᵒ (kfields c) p} {η = dummies (metas R)} (fieldsᵒ-sub σ (kfields c) p) (dummies-sub σ (metas R)))
 
 ------------------------------------------------------------------------
 -- 5. ★ THE TYPING: every row is a well-formed telescope, once
 ------------------------------------------------------------------------
 
--- what the conclusion's type must be: nothing for a type rule
-XOK : Srt → (Ξ : Ctx) → RTm ⌊ Ξ ⌋ → RTm ⌊ Ξ ⌋ → Set
-XOK ty Ξ J X = ⊤
-XOK tm Ξ J X = Ξ ⊢ X ∷ K 0 J
+-- what the output must be: nothing without a class (a type rule), a
+-- term of the class's sort with one
+XOK : Maybe Srt → (Ξ : Ctx) → RTm ⌊ Ξ ⌋ → RTm ⌊ Ξ ⌋ → Set
+XOK nothing  Ξ J X = ⊤
+XOK (just s) Ξ J X = Ξ ⊢ X ∷ K (srtK s) J
 
 ⊢⌜S⌝ : {Ξ : Ctx} (s : Srt) {d : RTm ⌊ Ξ ⌋} → Ξ ⊢ d ∷ El ⌜Nat⌝ → Ξ ⊢ ⌜S⌝ s d ∷ U
 ⊢⌜S⌝ ty dd = ⊢⌜Ty⌝ dd
@@ -347,9 +349,9 @@ module _ {Ξ : Ctx} {J : RTm ⌊ Ξ ⌋} (dJ : Ξ ⊢ J ∷ El ⌜Nat⌝) where
 ⊢^ʷ {J = J} dθ {mt s b} x = ⊢-cast (cong (K (srtK s)) (nsucs-ren vs b J)) (wkK (dθ x))
 ⊢^ʷ dθ {mn} x = wkN (dθ x)
 
-⊢X^ʷ : (s : Srt) {Ξ : Ctx} {B : RTy ⌊ Ξ ⌋} {J X : RTm ⌊ Ξ ⌋} → XOK s Ξ J X → XOK s (Ξ ▹ B) (w1 J) (w1 X)
-⊢X^ʷ ty _  = tt
-⊢X^ʷ tm dX = wkK dX
+⊢X^ʷ : (o : Maybe Srt) {Ξ : Ctx} {B : RTy ⌊ Ξ ⌋} {J X : RTm ⌊ Ξ ⌋} → XOK o Ξ J X → XOK o (Ξ ▹ B) (w1 J) (w1 X)
+⊢X^ʷ nothing  _  = tt
+⊢X^ʷ (just s) dX = wkK dX
 
 module _ {Ψ : List Meta} where
 
@@ -364,9 +366,9 @@ module _ {Ψ : List Meta} where
     ⊢premIx b T ty e A dG = ⊢tyIx (⊢nsucs b dJ) (⊢ctxK T dG) (⊢⟪⟫ᴷ {J = J} dJ {θ = θ} dθ e)
     ⊢premIx b T tm e A dG = ⊢tmIx (⊢nsucs b dJ) (⊢ctxK T dG) (⊢⟪⟫ᴷ {J = J} dJ {θ = θ} dθ e) (⊢⟪⟫ᴷ {J = J} dJ {θ = θ} dθ A)
 
-    okConcl : (s : Srt) (C : ClE (kcls s) Ψ zero) {X : RTm ⌊ Ξ ⌋} → XOK s Ξ J X → TelOK Ξ JT (conclT s C J X θ)
-    okConcl ty C dX = ok-ι
-    okConcl tm C dX = okσJ (⊢⌜Id⌝ (⊢⌜Ty⌝ dJ) (toTy dX) (toTy (⊢⟪⟫ᴷ {J = J} dJ {θ = θ} dθ C))) ok-ι
+    okConcl : (o : Maybe Srt) (C : ClE o Ψ zero) {X : RTm ⌊ Ξ ⌋} → XOK o Ξ J X → TelOK Ξ JT (conclT o C J X θ)
+    okConcl nothing  C dX = ok-ι
+    okConcl (just s) C dX = okσJ (⊢⌜Id⌝ (⊢⌜S⌝ s dJ) (toS s dX) (toS s (⊢⟪⟫ᴷ {J = J} dJ {θ = θ} dθ C))) ok-ι
 
     ⊢side : (p : KSide) (e : Ex Ψ (sideS p) (sideK p)) → Ξ ⊢ sideCode p J (⟪ e ⟫ᴷ J θ) ∷ U
     ⊢side no-Nat e = ⊢⌜NNC⌝ dJ (⊢⟪⟫ᴷ {J = J} dJ {θ = θ} dθ e)
@@ -378,10 +380,10 @@ module _ {Ψ : List Meta} where
            Ξ ⊢ relCode r J (⟪ e₁ ⟫ᴷ J θ) (⟪ e₂ ⟫ᴷ J θ) ∷ U
     ⊢rel (pwBodyOf k) e₁ e₂ = ⊢⌜Pw⌝ (⊢nsucs k dJ) (⊢⟪⟫ᴷ {J = J} dJ {θ = θ} dθ e₁) (⊢⟪⟫ᴷ {J = J} dJ {θ = θ} dθ e₂)
 
-  okPrems : (ps : List (Prem Ψ)) (s : Srt) (C : ClE (kcls s) Ψ zero)
+  okPrems : (ps : List (Prem Ψ)) (o : Maybe Srt) (C : ClE o Ψ zero)
             {Ξ : Ctx} {J G X : RTm ⌊ Ξ ⌋} {θ : OAsg Ψ ⌊ Ξ ⌋} →
-            Ξ ⊢ J ∷ El ⌜Nat⌝ → Ξ ⊢ G ∷ KCtx J → XOK s Ξ J X → OAsg⊢ Ξ J θ →
-            TelOK Ξ JT (premsT ps s C J G X θ)
+            Ξ ⊢ J ∷ El ⌜Nat⌝ → Ξ ⊢ G ∷ KCtx J → XOK o Ξ J X → OAsg⊢ Ξ J θ →
+            TelOK Ξ JT (premsT ps o C J G X θ)
   okPrems [] s C {J = J} {θ = θ} dJ dG dX dθ = okConcl dJ {θ = θ} dθ s C dX
   okPrems (prem b T s' e A ∷ ps) s C {J = J} {θ = θ} dJ dG dX dθ =
     ok-ρ (⊢premIx dJ {θ = θ} dθ b T s' e A dG) (okPrems ps s C dJ dG dX dθ)
@@ -395,10 +397,10 @@ module _ {Ψ : List Meta} where
     okσJ (⊢rel dJ {θ = θ} dθ r e₁ e₂)
          (okPrems ps s C (wkN dJ) (wkG dG) (⊢X^ʷ s dX) (⊢^ʷ {θ = θ} dθ))
 
-  okPrefix : (ms : List Meta) (ιᴹ : ∀ {m} → ms ∋ᴹ m → Ψ ∋ᴹ m) (ps : List (Prem Ψ)) (s : Srt) (C : ClE (kcls s) Ψ zero)
+  okPrefix : (ms : List Meta) (ιᴹ : ∀ {m} → ms ∋ᴹ m → Ψ ∋ᴹ m) (ps : List (Prem Ψ)) (o : Maybe Srt) (C : ClE o Ψ zero)
              {Ξ : Ctx} {J G X : RTm ⌊ Ξ ⌋} {θ : OAsg Ψ ⌊ Ξ ⌋} →
-             Ξ ⊢ J ∷ El ⌜Nat⌝ → Ξ ⊢ G ∷ KCtx J → XOK s Ξ J X → OAsg⊢ Ξ J θ →
-             TelOK Ξ JT (prefix ms ιᴹ ps s C J G X θ)
+             Ξ ⊢ J ∷ El ⌜Nat⌝ → Ξ ⊢ G ∷ KCtx J → XOK o Ξ J X → OAsg⊢ Ξ J θ →
+             TelOK Ξ JT (prefix ms ιᴹ ps o C J G X θ)
   okPrefix []       ιᴹ ps s C dJ dG dX dθ = okPrems ps s C dJ dG dX dθ
   okPrefix (m ∷ ms) ιᴹ ps s C {J = J} {θ = θ} dJ dG dX dθ =
     okσJ (⊢mcode m dJ)
@@ -406,7 +408,7 @@ module _ {Ψ : List Meta} where
                 (⊢setᵒ (wkN dJ) (ιᴹ here) {θ = θ ^ʷ} (hereM m {J}) (⊢^ʷ {θ = θ} dθ)))
 
 -- ★ every rule's row is a well-formed telescope
-xok : (s : Srt) {Ξ : Ctx} {j cl : RTm ⌊ Ξ ⌋} → Ξ ⊢ cl ∷ El (CTat ((tag (srtK s)) ,ₚ j)) → XOK s Ξ j (snd cl)
+xok : (s : Srt) {Ξ : Ctx} {j cl : RTm ⌊ Ξ ⌋} → Ξ ⊢ cl ∷ El (CTat ((tag (srtK s)) ,ₚ j)) → XOK (kcls s) Ξ j (snd cl)
 xok ty dc = tt
 xok tm dc = ⊢tyOf dc
 
@@ -414,5 +416,5 @@ okRow : ∀ {s} {c : KCon s} (R : Rule c) {Ξ : Ctx} {q j p cl : RTm ⌊ Ξ ⌋}
         Ξ ⊢ j ∷ El ⌜Nat⌝ → Ξ ⊢ p ∷ PayV (kshape c) ((tag (srtK s)) ,ₚ j) (SI 2) (SD KSig) →
         Ξ ⊢ cl ∷ El (CTat ((tag (srtK s)) ,ₚ j)) → TelOK Ξ JT (rowOf R q j p cl)
 okRow {s} {c} R {j = j} {p} dj dp dc =
-  okPrefix (metas R) (inr (fms (kfields c))) (prems R) s (concl R) dj (⊢ctxOf dc) (xok s dc)
+  okPrefix (metas R) (inr (fms (kfields c))) (prems R) (kcls s) (concl R) dj (⊢ctxOf dc) (xok s dc)
     (⊢++ᵒ dj {θ = fieldsᵒ (kfields c) p} (⊢fieldsᵒ dj (kfields c) dp) (⊢dummies dj (metas R)))

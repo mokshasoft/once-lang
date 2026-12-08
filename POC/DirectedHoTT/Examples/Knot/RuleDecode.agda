@@ -32,6 +32,7 @@ module DirectedHoTT.Examples.Knot.RuleDecode (𝒮 : Defs) (wf : WfK 𝒮) (core
 open import DirectedHoTT.Prelude using ( _≡_; refl; sym; trans; cong; subst; Σ; _,_; _×_ )
 open import Agda.Builtin.List using ( List; []; _∷_ )
 open import Agda.Builtin.Unit using ( ⊤; tt )
+open import Agda.Builtin.Maybe using ( Maybe; just; nothing )
 open import DirectedHoTT.Spec.Scope
 open import DirectedHoTT.Spec.Syntax
 import DirectedHoTT.Spec.Bind as G
@@ -88,9 +89,9 @@ ixS ty j g t X = tyIx j g t
 ixS tm j g t X = tmIx j g t X
 
 -- a classifier, quoted (a type has none)
-quoteCl : (s : Srt) {Γ : Cx} → ClM (kcls s) Γ → {Θ : Cx} → RTm Θ
-quoteCl ty _ = unit
-quoteCl tm A = quoteTy A
+quoteCl : (o : Maybe Srt) {Γ : Cx} → ClM o Γ → {Θ : Cx} → RTm Θ
+quoteCl nothing  _ = unit
+quoteCl (just s) A = quoteᴷ A
 
 quoteᴷ-normal : (s : Srt) {Γ : Cx} (t : G.Tm KBSig s Γ) → IsNormal (quoteᴷ t {ε})
 quoteᴷ-normal ty t = quoteTy-normal t
@@ -170,7 +171,7 @@ qext g (T ▸ʳ A) θ = cext (qext g T θ) (quoteᴷ (⟪ A ⟫ θ))
 
 -- a classifier agrees
 clAgree : ∀ {Γ Θ Ψ b} (s : Srt) (A : ClE (kcls s) Ψ b) (θS : Asg Γ Ψ) {θK : OAsg Ψ Θ} → QRed θK θS →
-          ClRed s A (dep Γ) θK (quoteCl s (⟪ kcls s ⟫ᶜ A θS))
+          ClRed s A (dep Γ) θK (quoteCl (kcls s) (⟪ kcls s ⟫ᶜ A θS))
 clAgree ty A θS h = tt
 clAgree tm A θS h = read-agree' A θS h
 
@@ -184,7 +185,7 @@ ctxAgree (T ▸ʳ A) θS h = cext-red (ctxAgree T θS h) (read-agree' A θS h)
 premAgree : ∀ {Γ Θ Ψ} {D : RTm Θ} (b : ℕ) (T : Tele Ψ b) (s : Srt) (e : Ex Ψ s b) (A : ClE (kcls s) Ψ b) {g X : RTm Θ}
             (θS : Asg Γ Ψ) {θK : OAsg Ψ Θ} → QRed θK θS →
             IMu JT D (premIx b T s e A (dep Γ) (fst (pair g X)) θK)
-              ≅ᵀ IMu JT D (ixS s (nsucs b (dep Γ)) (qext g T θS) (quoteᴷ (⟪ e ⟫ θS)) (quoteCl s (⟪ kcls s ⟫ᶜ A θS)))
+              ≅ᵀ IMu JT D (ixS s (nsucs b (dep Γ)) (qext g T θS) (quoteᴷ (⟪ e ⟫ θS)) (quoteCl (kcls s) (⟪ kcls s ⟫ᶜ A θS)))
 premAgree b T s e A θS h = premConv b T s e A (ctxAgree T θS h) (read-agree' e θS h) (clAgree s A θS h)
 
 -- a SIDE premise's code is the predicate's Knot type at the quoted expression
@@ -235,7 +236,7 @@ module _ (D : RTm ε) where
 
   IHS : ℕ → Set
   IHS N = (Γ : Ctx) (s : Srt) (t : G.Tm KBSig s ⌊ Γ ⌋) (C : ClM (kcls s) ⌊ Γ ⌋) {r : RTm ε} → sz r < N →
-          ◇ ⊢ r ∷ IMu JT D (ixS s (dep ⌊ Γ ⌋) (quoteCtx Γ) (quoteᴷ t) (quoteCl s C)) → IsNormal r → Jᴺ Γ {s} t C
+          ◇ ⊢ r ∷ IMu JT D (ixS s (dep ⌊ Γ ⌋) (quoteCtx Γ) (quoteᴷ t) (quoteCl (kcls s) C)) → IsNormal r → Jᴺ Γ {s} t C
 
   private
     castD : {w T T' : RTm ε} → T ≡ T' → ◇ ⊢ w ∷ El (dpay JT D T) → ◇ ⊢ w ∷ El (dpay JT D T')
@@ -252,21 +253,21 @@ module _ (D : RTm ε) where
       J = dep ⌊ Γ ⌋
 
     -- the conclusion: an equation at the classifier
-    decConcl : ∀ {Ψ} (s : Srt) (C : ClE (kcls s) Ψ zero) (Cl : ClM (kcls s) ⌊ Γ ⌋) (θS : Asg ⌊ Γ ⌋ Ψ) {θK : OAsg Ψ ε} → QRed θK θS →
-               {w : RTm ε} → ◇ ⊢ w ∷ El (dpay JT D ⌜ conclT s C J (snd (pair (quoteCtx Γ) (quoteCl s Cl))) θK ⌝ᵗ) → IsNormal w →
-               Cl ≡ ⟪ kcls s ⟫ᶜ C θS
-    decConcl ty C Cl θS h dw nw = refl
-    decConcl tm C Cl θS h dw nw =
+    decConcl : ∀ {Ψ} (o : Maybe Srt) (C : ClE o Ψ zero) (Cl : ClM o ⌊ Γ ⌋) (θS : Asg ⌊ Γ ⌋ Ψ) {θK : OAsg Ψ ε} → QRed θK θS →
+               {w : RTm ε} → ◇ ⊢ w ∷ El (dpay JT D ⌜ conclT o C J (snd (pair (quoteCtx Γ) (quoteCl o Cl))) θK ⌝ᵗ) → IsNormal w →
+               Cl ≡ ⟪ o ⟫ᶜ C θS
+    decConcl nothing  C Cl θS h dw nw = refl
+    decConcl (just s) C Cl θS h dw nw =
       pay-σ dw done nw
       ▷ λ { (e , (_ , (_ , ((de , _) , (ne , _))))) →
-      agree-eq ty Cl (⟪ C ⟫ θS) (idrefl-decᶜ de ne) (step (βsnd _ _) done) (read-agree' C θS h) }
+      agree-eq s Cl (⟪ C ⟫ θS) (idrefl-decᶜ de ne) (step (βsnd _ _) done) (read-agree' C θS h) }
 
     -- the premises, one clause per premise KIND
-    decPrems : ∀ {Ψ} (qs : List (Prem Ψ)) (s : Srt) (C : ClE (kcls s) Ψ zero) (Cl : ClM (kcls s) ⌊ Γ ⌋)
+    decPrems : ∀ {Ψ} (qs : List (Prem Ψ)) (o : Maybe Srt) (C : ClE o Ψ zero) (Cl : ClM o ⌊ Γ ⌋)
                (θS : Asg ⌊ Γ ⌋ Ψ) {θK : OAsg Ψ ε} → QRed θK θS →
                {w : RTm ε} → sz w < N →
-               ◇ ⊢ w ∷ El (dpay JT D ⌜ premsT qs s C J (fst (pair (quoteCtx Γ) (quoteCl s Cl))) (snd (pair (quoteCtx Γ) (quoteCl s Cl))) θK ⌝ᵗ) →
-               IsNormal w → Premsᴺ Γ qs θS × (Cl ≡ ⟪ kcls s ⟫ᶜ C θS)
+               ◇ ⊢ w ∷ El (dpay JT D ⌜ premsT qs o C J (fst (pair (quoteCtx Γ) (quoteCl o Cl))) (snd (pair (quoteCtx Γ) (quoteCl o Cl))) θK ⌝ᵗ) →
+               IsNormal w → Premsᴺ Γ qs θS × (Cl ≡ ⟪ o ⟫ᶜ C θS)
     decPrems [] s C Cl θS h hw dw nw = tt , decConcl s C Cl θS h dw nw
     -- a judgment premise: induction at the index, which agrees (`premAgree`).
     -- Only the Spec context differs by arity: the Spec reads a telescope at
@@ -303,12 +304,12 @@ module _ (D : RTm ε) where
 
     -- the prefix: each σ is a metavariable's value (continuation-passing,
     -- so the filled assignment is named, not existentially packed)
-    decPre : ∀ {Ψ} {X : Set} (ms : List Meta) (ιᴹ : ∀ {m} → ms ∋ᴹ m → Ψ ∋ᴹ m) (qs : List (Prem Ψ)) (s : Srt) (C : ClE (kcls s) Ψ zero)
-             (Cl : ClM (kcls s) ⌊ Γ ⌋) (θ : OAsg Ψ ε) {w : RTm ε} → sz w < N →
-             ◇ ⊢ w ∷ El (dpay JT D ⌜ prefix ms ιᴹ qs s C J (fst (pair (quoteCtx Γ) (quoteCl s Cl))) (snd (pair (quoteCtx Γ) (quoteCl s Cl))) θ ⌝ᵗ) →
+    decPre : ∀ {Ψ} {X : Set} (ms : List Meta) (ιᴹ : ∀ {m} → ms ∋ᴹ m → Ψ ∋ᴹ m) (qs : List (Prem Ψ)) (o : Maybe Srt) (C : ClE o Ψ zero)
+             (Cl : ClM o ⌊ Γ ⌋) (θ : OAsg Ψ ε) {w : RTm ε} → sz w < N →
+             ◇ ⊢ w ∷ El (dpay JT D ⌜ prefix ms ιᴹ qs o C J (fst (pair (quoteCtx Γ) (quoteCl o Cl))) (snd (pair (quoteCtx Γ) (quoteCl o Cl))) θ ⌝ᵗ) →
              IsNormal w →
              ((η : Asg ⌊ Γ ⌋ ms) {w' : RTm ε} → sz w' < N →
-              ◇ ⊢ w' ∷ El (dpay JT D ⌜ premsT qs s C J (fst (pair (quoteCtx Γ) (quoteCl s Cl))) (snd (pair (quoteCtx Γ) (quoteCl s Cl)))
+              ◇ ⊢ w' ∷ El (dpay JT D ⌜ premsT qs o C J (fst (pair (quoteCtx Γ) (quoteCl o Cl))) (snd (pair (quoteCtx Γ) (quoteCl o Cl)))
                                        (fillᵒ ms ιᴹ (qη η) θ) ⌝ᵗ) → IsNormal w' → X) → X
     decPre [] ιᴹ qs s C Cl θ hw dw nw k = k [] hw dw nw
     decPre (mt s' b ∷ ms) ιᴹ qs s C Cl θ hw dw nw k =
@@ -334,13 +335,13 @@ module _ (D : RTm ε) where
 
     -- ★ a rule's row decodes to `⊢node`, for every rule
     decRow : ∀ {s} {c : KCon s} (r : RIx c) (xs : G.⟦_⟧ KBSig (kfields c) ⌊ Γ ⌋) (Cl : ClM (kcls s) ⌊ Γ ⌋) {q w : RTm ε} → sz w < N →
-             ◇ ⊢ w ∷ El (dpay JT D ⌜ rowOf (rules c r) q J (quoteᴷᶠ (kfields c) xs) (pair (quoteCtx Γ) (quoteCl s Cl)) ⌝ᵗ) → IsNormal w →
+             ◇ ⊢ w ∷ El (dpay JT D ⌜ rowOf (rules c r) q J (quoteᴷᶠ (kfields c) xs) (pair (quoteCtx Γ) (quoteCl (kcls s) Cl)) ⌝ᵗ) → IsNormal w →
              Jᴺ Γ {s} (G.node c xs) Cl
     decRow {s} {c} r xs Cl hw dw nw =
-      decPre (metas (rules c r)) (inr (fms (kfields c))) (prems (rules c r)) s (concl (rules c r)) Cl
+      decPre (metas (rules c r)) (inr (fms (kfields c))) (prems (rules c r)) (kcls s) (concl (rules c r)) Cl
              (fieldsᵒ (kfields c) (quoteᴷᶠ (kfields c) xs) ++ᵒ dummies (metas (rules c r))) hw dw nw
         (λ η hw' dw' nw' →
-          decPrems (prems (rules c r)) s (concl (rules c r)) Cl (asgF (kfields c) xs ++ᵃ η) (fill-η η) hw' dw' nw'
+          decPrems (prems (rules c r)) (kcls s) (concl (rules c r)) Cl (asgF (kfields c) xs ++ᵃ η) (fill-η η) hw' dw' nw'
           ▷ λ { (ps , eC) → ⊢nodeᴺ {r = r} η ps eC })
       where
         fill-η : (η : Asg ⌊ Γ ⌋ (metas (rules c r))) →

@@ -1355,3 +1355,28 @@ one level down, and a pattern on a variable under a binder (`tr`'s motive
 Order: rows and their typing on β, natrec-suc, ordtr-sss, tr-J-Σ,
 hrefl-pw (one of each pattern kind) in `tmp/`, the decoder on the same
 five FIRST (the risk), then the full table, then swap and delete as d4.
+
+**Refined (2026-12-08): a left side COMPILES to a case tree whose leaves
+are rules.** Two facts settle the shape. Every left side is linear, and
+every metavariable occurs in it except a graph's value (`B` in
+`hrefl-pw`/`tr-pw`); a scan of the table confirmed both. And the
+generated `tr` rows already treat a pattern UNDER A BINDER (the motive
+`⌜Hom⌝ (c 𝑣₀) (a 𝑣₀) (m 𝑣₀)`, depth 1) by D497's Ford, not by a case:
+its metavariables σ-bound at `⌜Tm⌝ (nsuc J)`, one equation between the
+field and the pattern. So pattern compilation is:
+
+- a node at depth 0 is a `CASE` (one `Pat` level, the enclosing payloads
+  in the convoy);
+- a metavariable at its own binders is a projection of a payload;
+- a node or variable at depth > 0 is a FIELD metavariable (a projection),
+  its own metavariables σ-bound, and an equation premise
+  `F 𝑣₀ ≐ pattern`;
+- the leaf is exactly a typing rule's row: `prefix` (the σ-bound
+  metavariables, the graph's value among them), `premsT` (the equations,
+  then the side conditions and relations), and the Ford target, which is
+  `conclT (just s) rhs` once the readers take the output CLASS
+  (`o : Maybe Srt`, typing passes `kcls s`; done, this commit).
+
+So the leaf's row, law, typing, decoder (`decPre`/`decPrems`) and
+encoder (`⊢metaPay`, `enP`) are the typing rules' own, unchanged; only
+the case tree above the leaf is new code.

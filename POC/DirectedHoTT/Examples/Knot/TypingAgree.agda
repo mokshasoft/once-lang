@@ -40,6 +40,7 @@ open import DirectedHoTT.Prelude using ( _≡_; refl; sym; trans; cong; subst; �
 open import Agda.Builtin.Nat using ( zero; suc ) renaming ( Nat to ℕ )
 open import Agda.Builtin.List using ( List; []; _∷_ )
 open import Agda.Builtin.Unit using ( ⊤; tt )
+open import Agda.Builtin.Maybe using ( Maybe; just; nothing )
 open import DirectedHoTT.Spec.Scope
 open import DirectedHoTT.Spec.Syntax
 import DirectedHoTT.Spec.Bind as G
@@ -121,7 +122,7 @@ private
 
     -- the conclusion's convoy, and the node's payload
     dcl : (Γ : Ctx) (s : Srt) (Cl : ClM (kcls s) ⌊ Γ ⌋) →
-          Θ ⊢ pair (quoteCtx Γ) (quoteCl s Cl) ∷ El (CTat ((tag (srtK s)) ,ₚ dep ⌊ Γ ⌋))
+          Θ ⊢ pair (quoteCtx Γ) (quoteCl (kcls s) Cl) ∷ El (CTat ((tag (srtK s)) ,ₚ dep ⌊ Γ ⌋))
     dcl Γ ty Cl = ⊢cTy (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ)
     dcl Γ tm Cl = ⊢cTm (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteᴷ Cl)
 
@@ -131,7 +132,7 @@ private
 
     -- the row's index IS the quoted judgement's
     ixQ : (s : Srt) {Γ : Cx} (Cl : ClM (kcls s) Γ) {j g t : RTm ⌊ Θ ⌋} →
-          ixJ ((tag (srtK s)) ,ₚ j) t (pair g (quoteCl s Cl)) ≡ ixS s j g t (quoteCl s Cl)
+          ixJ ((tag (srtK s)) ,ₚ j) t (pair g (quoteCl (kcls s) Cl)) ≡ ixS s j g t (quoteCl (kcls s) Cl)
     ixQ ty Cl = refl
     ixQ tm Cl = refl
 
@@ -155,7 +156,7 @@ private
 ------------------------------------------------------------------------
 
 KJ : (Γ : Ctx) (s : Srt) → G.Tm KBSig s ⌊ Γ ⌋ → ClM (kcls s) ⌊ Γ ⌋ → (Θ : Ctx) → Set
-KJ Γ s t C Θ = Σ (RTm ⌊ Θ ⌋) (λ k → Θ ⊢ k ∷ IMu JT (D⊢ (tN 𝓃)) (ixS s (dep ⌊ Γ ⌋) (quoteCtx Γ) (quoteᴷ t) (quoteCl s C)))
+KJ Γ s t C Θ = Σ (RTm ⌊ Θ ⌋) (λ k → Θ ⊢ k ∷ IMu JT (D⊢ (tN 𝓃)) (ixS s (dep ⌊ Γ ⌋) (quoteCtx Γ) (quoteᴷ t) (quoteCl (kcls s) C)))
 
 KTy : (Γ : Ctx) → RTy ⌊ Γ ⌋ → (Θ : Ctx) → Set
 KTy Γ A Θ = KJ Γ ty A tt Θ
@@ -184,9 +185,9 @@ convNode Γ c (at-rule e) xs dA dB dd de′ =
   _ , convCon (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) c e (dpQ ⌊ Γ ⌋ c xs) (⊢quoteCtx Γ) (⊢quoteᴷ (G.node c xs)) dA dB dd de′
 
 enJ : ∀ {Γ s t C} → Jᴺ Γ {s} t C → {Θ : Ctx} → KJ Γ s t C Θ
-enP : ∀ {Γ Ψ} (qs : List (Prem Ψ)) (s : Srt) (C : ClE (kcls s) Ψ zero) (Cl : ClM (kcls s) ⌊ Γ ⌋) (θS : Asg ⌊ Γ ⌋ Ψ) →
-      Premsᴺ Γ qs θS → Cl ≡ ⟪ kcls s ⟫ᶜ C θS → {Θ : Ctx} {θK : OAsg Ψ ⌊ Θ ⌋} → QRed θK θS →
-      PremsK (D⊢ (tN 𝓃)) qs s C (dep ⌊ Γ ⌋) (fst (pair (quoteCtx Γ) (quoteCl s Cl))) (snd (pair (quoteCtx Γ) (quoteCl s Cl))) θK
+enP : ∀ {Γ Ψ} (qs : List (Prem Ψ)) (o : Maybe Srt) (C : ClE o Ψ zero) (Cl : ClM o ⌊ Γ ⌋) (θS : Asg ⌊ Γ ⌋ Ψ) →
+      Premsᴺ Γ qs θS → Cl ≡ ⟪ o ⟫ᶜ C θS → {Θ : Ctx} {θK : OAsg Ψ ⌊ Θ ⌋} → QRed θK θS →
+      PremsK (D⊢ (tN 𝓃)) qs o C (dep ⌊ Γ ⌋) (fst (pair (quoteCtx Γ) (quoteCl o Cl))) (snd (pair (quoteCtx Γ) (quoteCl o Cl))) θK
 
 enJ {Γ} (ᴺ.⊢varᵛ {x = x} {A} d) =
   _ , con⊢var (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) (⊢quoteCtx Γ) (⊢quoteTy A) (⊢quoteVar x) (⊢conv (Σ.snd (enLk d)) (csymᵀ (credᵀ El-⌜∋⌝)))
@@ -206,13 +207,12 @@ enJ {Γ} (ᴺ.⊢refᵛ {d = n} lt) =
 enJ {Γ} {s} (ᴺ.Jdg.⊢node {c = c} {xs} {Cl} {r} θ ps eC) =
   _ , ⊢-cast (cong (IMu JT (D⊢ (tN 𝓃))) (ixQ s Cl))
         (conRule (⊢tN 𝓃) (⊢dep' ⌊ Γ ⌋) c r (dpQ ⌊ Γ ⌋ c xs) (dcl Γ s Cl) (⊢quoteᴷ (G.node c xs)) (qη θ) (dqη θ)
-           (enP (prems (rules c r)) s (concl (rules c r)) Cl (asgF (kfields c) xs ++ᵃ θ) ps eC
+           (enP (prems (rules c r)) (kcls s) (concl (rules c r)) Cl (asgF (kfields c) xs ++ᵃ θ) ps eC
                 (fields-red (kfields c) xs θ (qη-red θ) done)))
 
-enP [] ty C Cl θS _ eC h = tt
-enP {Γ} [] tm C Cl θS _ eC {θK = θK} h =
-  _ , idAgree (⊢⌜Ty⌝ (⊢dep' ⌊ Γ ⌋)) (toTy (⊢quoteᴷ Cl)) (step (βsnd _ _) done)
-              (subst (λ z → ⟪ C ⟫ᴷ (dep ⌊ Γ ⌋) θK ⟶* quoteᴷ z) (sym eC) (read-agree' C θS h))
+enP [] nothing  C Cl θS _ eC h = tt
+enP {Γ} [] (just s) C _ θS _ refl {θK = θK} h =
+  _ , idAgree (⊢⌜S⌝ s (⊢dep' ⌊ Γ ⌋)) (toS s (⊢quoteᴷ (⟪ C ⟫ θS))) (step (βsnd _ _) done) (read-agree' C θS h)
 -- a judgment premise: the subderivation, at the index, which agrees
 -- (`premAgree`); the tower is only in the patterns (the Spec's `Small`)
 enP (prem 0 ◇ʳ s' e A ∷ qs) s C Cl θS (d , ps) eC h =

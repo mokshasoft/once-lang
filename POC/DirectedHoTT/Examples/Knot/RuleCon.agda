@@ -30,6 +30,7 @@ open import DirectedHoTT.Prelude using ( _≡_; refl; sym; trans; cong; Σ; _,_;
 open import Agda.Builtin.Nat using ( zero; suc ) renaming ( Nat to ℕ )
 open import Agda.Builtin.List using ( List; []; _∷_ )
 open import Agda.Builtin.Unit using ( ⊤; tt )
+open import Agda.Builtin.Maybe using ( Maybe; just; nothing )
 open import DirectedHoTT.Spec.Scope
 open import DirectedHoTT.Spec.Syntax
 open import DirectedHoTT.Spec.Typing 𝒮 (Defs.size 𝒮)
@@ -125,22 +126,22 @@ fill-row Ψ₀ ms θ₀ η x =
 
 module _ {Ψ : List Meta} where
 
-  βprems : (ps : List (Prem Ψ)) (s : Srt) (C : ClE (kcls s) Ψ zero) (J G X : RTm Δ) (θ : OAsg Ψ Δ) (a : RTm Δ) →
-           subTm (single a) ⌜ premsT ps s C (w1 J) (w1 G) (w1 X) (θ ^ʷ) ⌝ᵗ ≡ ⌜ premsT ps s C J G X θ ⌝ᵗ
+  βprems : (ps : List (Prem Ψ)) (o : Maybe Srt) (C : ClE o Ψ zero) (J G X : RTm Δ) (θ : OAsg Ψ Δ) (a : RTm Δ) →
+           subTm (single a) ⌜ premsT ps o C (w1 J) (w1 G) (w1 X) (θ ^ʷ) ⌝ᵗ ≡ ⌜ premsT ps o C J G X θ ⌝ᵗ
   βprems ps s C J G X θ a =
     premsT-sub (single a) ps s C (wk-cancel-tm a J) (wk-cancel-tm a G) (wk-cancel-tm a X) (λ y → wk-cancel-tm a (θ y))
 
-  βprefix : (ms : List Meta) (ιᴹ : ∀ {m} → ms ∋ᴹ m → Ψ ∋ᴹ m) (ps : List (Prem Ψ)) (s : Srt) (C : ClE (kcls s) Ψ zero)
+  βprefix : (ms : List Meta) (ιᴹ : ∀ {m} → ms ∋ᴹ m → Ψ ∋ᴹ m) (ps : List (Prem Ψ)) (o : Maybe Srt) (C : ClE o Ψ zero)
             (J G X : RTm Δ) (θ : OAsg Ψ Δ) {m : Meta} (y : Ψ ∋ᴹ m) (a : RTm Δ) →
-            subTm (single a) ⌜ prefix ms ιᴹ ps s C (w1 J) (w1 G) (w1 X) (setᵒ y v₀ (θ ^ʷ)) ⌝ᵗ
-            ≡ ⌜ prefix ms ιᴹ ps s C J G X (setᵒ y a θ) ⌝ᵗ
+            subTm (single a) ⌜ prefix ms ιᴹ ps o C (w1 J) (w1 G) (w1 X) (setᵒ y v₀ (θ ^ʷ)) ⌝ᵗ
+            ≡ ⌜ prefix ms ιᴹ ps o C J G X (setᵒ y a θ) ⌝ᵗ
   βprefix ms ιᴹ ps s C J G X θ y a =
     prefix-sub (single a) ms ιᴹ ps s C (wk-cancel-tm a J) (wk-cancel-tm a G) (wk-cancel-tm a X)
                (setᵒ-sub (single a) y refl (λ z → wk-cancel-tm a (θ z)))
 
   -- the premise list read at two pointwise-equal assignments
-  prems-≗ : (ps : List (Prem Ψ)) (s : Srt) (C : ClE (kcls s) Ψ zero) (J G X : RTm Δ) {θ θ' : OAsg Ψ Δ} →
-            θ ≗ᵒ θ' → ⌜ premsT ps s C J G X θ ⌝ᵗ ≡ ⌜ premsT ps s C J G X θ' ⌝ᵗ
+  prems-≗ : (ps : List (Prem Ψ)) (o : Maybe Srt) (C : ClE o Ψ zero) (J G X : RTm Δ) {θ θ' : OAsg Ψ Δ} →
+            θ ≗ᵒ θ' → ⌜ premsT ps o C J G X θ ⌝ᵗ ≡ ⌜ premsT ps o C J G X θ' ⌝ᵗ
   prems-≗ ps s C J G X {θ} h =
     trans (sym (subTm-id ⌜ premsT ps s C J G X θ ⌝ᵗ))
           (premsT-sub idₛ ps s C (subTm-id J) (subTm-id G) (subTm-id X) (λ y → trans (subTm-id (θ y)) (h y)))
@@ -156,9 +157,9 @@ metaTup (m ∷ ms) η w = pair (η here) (metaTup ms (λ x → η (there x)) w)
 module _ {Ψ : List Meta} {Ξ : Ctx} (D : RTm ⌊ Ξ ⌋) where
 
   -- the premises' pieces, typed at the assignment the caller means
-  PremsK : (ps : List (Prem Ψ)) (s : Srt) → ClE (kcls s) Ψ zero → RTm ⌊ Ξ ⌋ → RTm ⌊ Ξ ⌋ → RTm ⌊ Ξ ⌋ → OAsg Ψ ⌊ Ξ ⌋ → Set
-  PremsK [] ty C J G X θ = ⊤
-  PremsK [] tm C J G X θ = Σ (RTm ⌊ Ξ ⌋) (λ w → Ξ ⊢ w ∷ El (⌜Id⌝ (⌜Ty⌝ J) X (⟪ C ⟫ᴷ J θ)))
+  PremsK : (ps : List (Prem Ψ)) (o : Maybe Srt) → ClE o Ψ zero → RTm ⌊ Ξ ⌋ → RTm ⌊ Ξ ⌋ → RTm ⌊ Ξ ⌋ → OAsg Ψ ⌊ Ξ ⌋ → Set
+  PremsK [] nothing  C J G X θ = ⊤
+  PremsK [] (just s) C J G X θ = Σ (RTm ⌊ Ξ ⌋) (λ w → Ξ ⊢ w ∷ El (⌜Id⌝ (⌜S⌝ s J) X (⟪ C ⟫ᴷ J θ)))
   PremsK (prem b T s' e A ∷ ps) s C J G X θ =
     Σ (RTm ⌊ Ξ ⌋) (λ r → Ξ ⊢ r ∷ IMu JT D (premIx b T s' e A J G θ)) × PremsK ps s C J G X θ
   PremsK (_≐_ {s'} {k} e₁ e₂ ∷ ps) s C J G X θ =
@@ -168,10 +169,10 @@ module _ {Ψ : List Meta} {Ξ : Ctx} (D : RTm ⌊ Ξ ⌋) where
   PremsK (rel r e₁ e₂ ∷ ps) s C J G X θ =
     Σ (RTm ⌊ Ξ ⌋) (λ w → Ξ ⊢ w ∷ El (relCode r J (⟪ e₁ ⟫ᴷ J θ) (⟪ e₂ ⟫ᴷ J θ))) × PremsK ps s C J G X θ
 
-  payK : (ps : List (Prem Ψ)) (s : Srt) (C : ClE (kcls s) Ψ zero) {J G X : RTm ⌊ Ξ ⌋} {θ : OAsg Ψ ⌊ Ξ ⌋} →
-         PremsK ps s C J G X θ → RTm ⌊ Ξ ⌋
-  payK []                   ty C _              = unit
-  payK []                   tm C (w , _)        = pair w unit
+  payK : (ps : List (Prem Ψ)) (o : Maybe Srt) (C : ClE o Ψ zero) {J G X : RTm ⌊ Ξ ⌋} {θ : OAsg Ψ ⌊ Ξ ⌋} →
+         PremsK ps o C J G X θ → RTm ⌊ Ξ ⌋
+  payK []                   nothing  C _        = unit
+  payK []                   (just _) C (w , _)  = pair w unit
   payK (prem _ _ _ _ _ ∷ ps) s C ((r , _) , pk) = pair r (payK ps s C pk)
   payK (_ ≐ _ ∷ ps)         s C ((w , _) , pk)  = pair w (payK ps s C pk)
   payK (side _ _ ∷ ps)      s C ((w , _) , pk)  = pair w (payK ps s C pk)
@@ -187,12 +188,12 @@ module _ {Ψ : List Meta} {Ξ : Ctx} {D : RTm ⌊ Ξ ⌋} (dD : Ξ ⊢ D ∷ Des
     castP : {w : RTm ⌊ Ξ ⌋} {T T' : RTm ⌊ Ξ ⌋} → T ≡ T' → Ξ ⊢ w ∷ El (dpay JT D T) → Ξ ⊢ w ∷ El (dpay JT D T')
     castP e d = ⊢-cast (cong (λ Z → El (dpay JT D Z)) e) d
 
-  ⊢payK : (ps : List (Prem Ψ)) (s : Srt) (C : ClE (kcls s) Ψ zero) {J G X : RTm ⌊ Ξ ⌋} {θ : OAsg Ψ ⌊ Ξ ⌋} →
-          Ξ ⊢ J ∷ El ⌜Nat⌝ → Ξ ⊢ G ∷ KCtx J → XOK s Ξ J X → OAsg⊢ Ξ J θ →
-          (pk : PremsK D ps s C J G X θ) → Ξ ⊢ payK D ps s C pk ∷ El (dpay JT D ⌜ premsT ps s C J G X θ ⌝ᵗ)
-  ⊢payK [] ty C dJ dG dX dθ tt = ⊢payι ⊢JT dD ⊢unit
-  ⊢payK [] tm C {θ = θ} dJ dG dX dθ (w , dw) =
-    ⊢payσ ⊢JT dD (okPrems [] tm C dJ dG dX dθ) dw (⊢payι ⊢JT dD ⊢unit)
+  ⊢payK : (ps : List (Prem Ψ)) (o : Maybe Srt) (C : ClE o Ψ zero) {J G X : RTm ⌊ Ξ ⌋} {θ : OAsg Ψ ⌊ Ξ ⌋} →
+          Ξ ⊢ J ∷ El ⌜Nat⌝ → Ξ ⊢ G ∷ KCtx J → XOK o Ξ J X → OAsg⊢ Ξ J θ →
+          (pk : PremsK D ps o C J G X θ) → Ξ ⊢ payK D ps o C pk ∷ El (dpay JT D ⌜ premsT ps o C J G X θ ⌝ᵗ)
+  ⊢payK [] nothing  C dJ dG dX dθ tt = ⊢payι ⊢JT dD ⊢unit
+  ⊢payK [] (just s) C {θ = θ} dJ dG dX dθ (w , dw) =
+    ⊢payσ ⊢JT dD (okPrems [] (just s) C dJ dG dX dθ) dw (⊢payι ⊢JT dD ⊢unit)
   ⊢payK (pr@(prem _ _ _ _ _) ∷ ps) s C {θ = θ} dJ dG dX dθ ((r , dr) , pk) =
     ⊢payρ ⊢JT dD (okPrems (pr ∷ ps) s C {θ = θ} dJ dG dX dθ) dr (⊢payK ps s C dJ dG dX dθ pk)
   ⊢payK (e₁ ≐ e₂ ∷ ps) s C {J} {G} {X} {θ} dJ dG dX dθ ((w , dw) , pk) =
@@ -205,11 +206,11 @@ module _ {Ψ : List Meta} {Ξ : Ctx} {D : RTm ⌊ Ξ ⌋} (dD : Ξ ⊢ D ∷ Des
     ⊢payσ ⊢JT dD (okPrems (rel r e₁ e₂ ∷ ps) s C {θ = θ} dJ dG dX dθ) dw
       (castP (sym (βprems ps s C J G X θ w)) (⊢payK ps s C dJ dG dX dθ pk))
 
-  ⊢metaPay : (ms : List Meta) (ιᴹ : ∀ {m} → ms ∋ᴹ m → Ψ ∋ᴹ m) (ps : List (Prem Ψ)) (s : Srt) (C : ClE (kcls s) Ψ zero)
+  ⊢metaPay : (ms : List Meta) (ιᴹ : ∀ {m} → ms ∋ᴹ m → Ψ ∋ᴹ m) (ps : List (Prem Ψ)) (o : Maybe Srt) (C : ClE o Ψ zero)
              {J G X : RTm ⌊ Ξ ⌋} {θ θ' : OAsg Ψ ⌊ Ξ ⌋} (η : OAsg ms ⌊ Ξ ⌋) →
-             Ξ ⊢ J ∷ El ⌜Nat⌝ → Ξ ⊢ G ∷ KCtx J → XOK s Ξ J X → OAsg⊢ Ξ J θ → OAsg⊢ Ξ J η →
-             fillᵒ ms ιᴹ η θ ≗ᵒ θ' → OAsg⊢ Ξ J θ' → (pk : PremsK D ps s C J G X θ') →
-             Ξ ⊢ metaTup ms η (payK D ps s C pk) ∷ El (dpay JT D ⌜ prefix ms ιᴹ ps s C J G X θ ⌝ᵗ)
+             Ξ ⊢ J ∷ El ⌜Nat⌝ → Ξ ⊢ G ∷ KCtx J → XOK o Ξ J X → OAsg⊢ Ξ J θ → OAsg⊢ Ξ J η →
+             fillᵒ ms ιᴹ η θ ≗ᵒ θ' → OAsg⊢ Ξ J θ' → (pk : PremsK D ps o C J G X θ') →
+             Ξ ⊢ metaTup ms η (payK D ps o C pk) ∷ El (dpay JT D ⌜ prefix ms ιᴹ ps o C J G X θ ⌝ᵗ)
   ⊢metaPay [] ιᴹ ps s C {J} {G} {X} η dJ dG dX dθ dη h dθ' pk =
     castP (sym (prems-≗ ps s C J G X h)) (⊢payK ps s C dJ dG dX dθ' pk)
   ⊢metaPay (m ∷ ms) ιᴹ ps s C {J} {G} {X} {θ} η dJ dG dX dθ dη h dθ' pk =
@@ -223,17 +224,17 @@ module _ {Ψ : List Meta} {Ξ : Ctx} {D : RTm ⌊ Ξ ⌋} (dD : Ξ ⊢ D ∷ Des
 ------------------------------------------------------------------------
 
 rowPay : ∀ {s} {c : KCon s} (R : Rule c) {Ξ : Ctx} (D : RTm ⌊ Ξ ⌋) (j p cl : RTm ⌊ Ξ ⌋) (η : OAsg (metas R) ⌊ Ξ ⌋) →
-         PremsK D (prems R) s (concl R) j (fst cl) (snd cl) (fieldsᵒ (kfields c) p ++ᵒ η) → RTm ⌊ Ξ ⌋
-rowPay {s} R D j p cl η pk = metaTup (metas R) η (payK D (prems R) s (concl R) pk)
+         PremsK D (prems R) (kcls s) (concl R) j (fst cl) (snd cl) (fieldsᵒ (kfields c) p ++ᵒ η) → RTm ⌊ Ξ ⌋
+rowPay {s} R D j p cl η pk = metaTup (metas R) η (payK D (prems R) (kcls s) (concl R) pk)
 
 ⊢rowPay : ∀ {s} {c : KCon s} (R : Rule c) {Ξ : Ctx} {D : RTm ⌊ Ξ ⌋} → Ξ ⊢ D ∷ DescF JT →
           {q j p cl : RTm ⌊ Ξ ⌋} → Ξ ⊢ j ∷ El ⌜Nat⌝ →
           Ξ ⊢ p ∷ PayV (kshape c) ((tag (srtK s)) ,ₚ j) (SI 2) (SD KSig) → Ξ ⊢ cl ∷ El (CTat ((tag (srtK s)) ,ₚ j)) →
           (η : OAsg (metas R) ⌊ Ξ ⌋) → OAsg⊢ Ξ j η →
-          (pk : PremsK D (prems R) s (concl R) j (fst cl) (snd cl) (fieldsᵒ (kfields c) p ++ᵒ η)) →
+          (pk : PremsK D (prems R) (kcls s) (concl R) j (fst cl) (snd cl) (fieldsᵒ (kfields c) p ++ᵒ η)) →
           Ξ ⊢ rowPay R D j p cl η pk ∷ El (dpay JT D ⌜ rowOf R q j p cl ⌝ᵗ)
 ⊢rowPay {s} {c} R dD {q} {j} {p} {cl} dj dp dc η dη pk =
-  ⊢metaPay dD (metas R) (inr (fms (kfields c))) (prems R) s (concl R) η dj (⊢ctxOf dc) (xok s dc)
+  ⊢metaPay dD (metas R) (inr (fms (kfields c))) (prems R) (kcls s) (concl R) η dj (⊢ctxOf dc) (xok s dc)
     (⊢++ᵒ dj {θ = fieldsᵒ (kfields c) p} (⊢fieldsᵒ dj (kfields c) dp) (⊢dummies dj (metas R))) dη
     (fill-row (fms (kfields c)) (metas R) (fieldsᵒ (kfields c) p) η)
     (⊢++ᵒ dj {θ = fieldsᵒ (kfields c) p} (⊢fieldsᵒ dj (kfields c) dp) dη) pk

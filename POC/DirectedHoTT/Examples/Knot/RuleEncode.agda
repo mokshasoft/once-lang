@@ -28,7 +28,7 @@ open import Agda.Builtin.List using ( List; []; _∷_ )
 open import DirectedHoTT.Spec.Scope
 open import DirectedHoTT.Spec.Syntax
 open import DirectedHoTT.Spec.Typing 𝒮 (Defs.size 𝒮)
-open import DirectedHoTT.Spec.Rules using ( RIx; rules; metas; prems; concl )
+open import DirectedHoTT.Spec.Rules using ( RIx; rules; metas; prems; concl; kcls )
 open import DirectedHoTT.Spec.Reduction 𝒮 using ( βfst; βsnd )
 open import DirectedHoTT.Metatheory.RedCong 𝒮 using ( red→≅ᵀ; ⟶ᵀ*-El )
 open import DirectedHoTT.Lib.Sugar 𝒮 (Defs.size 𝒮) (Entries.okᵂ 𝒮 wf)
@@ -81,7 +81,7 @@ module _ {Ξ : Ctx} {q j : RTm ⌊ Ξ ⌋} (dq : Ξ ⊢ q ∷ El ⌜TSig⌝) (dj
             Ξ ⊢ p ∷ PayV (kshape c) ((tag (srtK s)) ,ₚ j) (SI 2) (SD KSig) → Ξ ⊢ cl ∷ El (CTat ((tag (srtK s)) ,ₚ j)) →
             Ξ ⊢ conₗ (kix c) p ∷ K (srtK s) j →
             (η : OAsg (metas (rules c r)) ⌊ Ξ ⌋) → OAsg⊢ Ξ j η →
-            (pk : PremsK (D⊢ q) (prems (rules c r)) s (concl (rules c r)) j (fst cl) (snd cl) (fieldsᵒ (kfields c) p ++ᵒ η)) →
+            (pk : PremsK (D⊢ q) (prems (rules c r)) (kcls s) (concl (rules c r)) j (fst cl) (snd cl) (fieldsᵒ (kfields c) p ++ᵒ η)) →
             Ξ ⊢ conₗ (memIx (memR c r)) (rowPay (rules c r) (D⊢ q) j p cl η pk)
               ∷ IMu JT (D⊢ q) (ixJ ((tag (srtK s)) ,ₚ j) (conₗ (kix c) p) cl)
   conRule {s} c r {p} {cl} dp dc dt η dη pk =
