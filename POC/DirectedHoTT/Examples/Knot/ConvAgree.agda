@@ -28,12 +28,10 @@ open import DirectedHoTT.Spec.Syntax
 open import DirectedHoTT.Spec.Typing 𝒮 (Defs.size 𝒮)
 open import DirectedHoTT.Examples.Knot.Terms 𝒮 wf
 open import DirectedHoTT.Examples.Knot.QView 𝒮 wf
-open import DirectedHoTT.Examples.Knot.Red 𝒮 wf core using ( El-⌜⟶⌝; K⟶ )
-open import DirectedHoTT.Examples.Knot.RedT 𝒮 wf core using ( El-⌜⟶ᵀ⌝; K⟶ᵀ )
+open import DirectedHoTT.Examples.Knot.Red 𝒮 wf core using ( El-⌜⟶⌝; K⟶; El-⌜⟶ᵀ⌝; K⟶ᵀ )
 open import DirectedHoTT.Examples.Knot.Conv 𝒮 wf core using ( K≅; K≅ᵀ )
 open import DirectedHoTT.Examples.Knot.ConvCon 𝒮 wf core
-open import DirectedHoTT.Examples.Knot.RedAgree 𝒮 wf core using ( enRed )
-open import DirectedHoTT.Examples.Knot.RedTAgree 𝒮 wf core using ( enRedT )
+open import DirectedHoTT.Examples.Knot.RedAgree 𝒮 wf core using ( enRed; enRedT )
 open import DirectedHoTT.Examples.Knot.QuoteSig 𝒮 wf using ( q𝒮; ⊢q𝒮 )
 
 ------------------------------------------------------------------------

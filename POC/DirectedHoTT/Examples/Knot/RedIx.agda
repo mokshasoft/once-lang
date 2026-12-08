@@ -56,8 +56,9 @@ opaque
   eCR : (i : RTm Δ) → subTm (single i) (CR {Δ}) ≡ ⌜IMu⌝ (SI 2) KD i
   eCR {Δ} i = cong (λ D → ⌜IMu⌝ (SI 2) D i) (SD-sub (single i) KSig)
 
-module Redₘ = SynFam KOK ⌜QSig⌝ ⌜QSig⌝-sub ⊢⌜QSig⌝ CR CR-sub ⊢CR     -- t ⟶ u
-module RedTₘ = SynFam KOK ⌜QSig⌝ ⌜QSig⌝-sub ⊢⌜QSig⌝ CR CR-sub ⊢CR    -- A ⟶ᵀ B
+-- ★ ONE reduction family over both sorts (the Spec's one relation, stage E1):
+--   `t ⟶ u` is its term fibre (tag 1), `A ⟶ᵀ B` its type fibre (tag 0)
+module Redₘ = SynFam KOK ⌜QSig⌝ ⌜QSig⌝-sub ⊢⌜QSig⌝ CR CR-sub ⊢CR
 
 
 module _ {Ξ : Ctx} {s : ℕ} {j c : RTm ⌊ Ξ ⌋} where
@@ -75,13 +76,13 @@ module _ {Ξ : Ctx} {s : ℕ} {j c : RTm ⌊ Ξ ⌋} where
 -- the two judgements' indices
 ix⟶ ix⟶ᵀ : RTm Δ → RTm Δ → RTm Δ → RTm Δ
 ix⟶ d t u = Redₘ.ixJ ((tag 1) ,ₚ d) t u
-ix⟶ᵀ d A B = RedTₘ.ixJ ((tag 0) ,ₚ d) A B
+ix⟶ᵀ d A B = Redₘ.ixJ ((tag 0) ,ₚ d) A B
 
 ⊢ix⟶ : {Ξ : Ctx} {d t u : RTm ⌊ Ξ ⌋} → Ξ ⊢ d ∷ El ⌜Nat⌝ → Ξ ⊢ t ∷ K 1 d → Ξ ⊢ u ∷ K 1 d → Ξ ⊢ ix⟶ d t u ∷ El Redₘ.J
 ⊢ix⟶ dd dt du = Redₘ.⊢ixJ (⊢kix (lt-s lt-z) dd) (⊢SK→IMu {sg = KSig} dt) (⊢toCR du)
 
-⊢ix⟶ᵀ : {Ξ : Ctx} {d A B : RTm ⌊ Ξ ⌋} → Ξ ⊢ d ∷ El ⌜Nat⌝ → Ξ ⊢ A ∷ K 0 d → Ξ ⊢ B ∷ K 0 d → Ξ ⊢ ix⟶ᵀ d A B ∷ El RedTₘ.J
-⊢ix⟶ᵀ dd dA dB = RedTₘ.⊢ixJ (⊢kix lt-z dd) (⊢SK→IMu {sg = KSig} dA) (⊢toCR dB)
+⊢ix⟶ᵀ : {Ξ : Ctx} {d A B : RTm ⌊ Ξ ⌋} → Ξ ⊢ d ∷ El ⌜Nat⌝ → Ξ ⊢ A ∷ K 0 d → Ξ ⊢ B ∷ K 0 d → Ξ ⊢ ix⟶ᵀ d A B ∷ El Redₘ.J
+⊢ix⟶ᵀ dd dA dB = Redₘ.⊢ixJ (⊢kix lt-z dd) (⊢SK→IMu {sg = KSig} dA) (⊢toCR dB)
 
 -- ★ the CONVERSIONS `t ≅ u` / `A ≅ᵀ B`: the same index; their rules
 --   (red, refl, sym, trans) have a bare-variable subject, so they sit in

@@ -41,8 +41,7 @@ open import DirectedHoTT.Examples.Knot.JudgeIx 𝒮 wf using ( rows-sub'; ⌜Tm�
 open import DirectedHoTT.Examples.Knot.JudgeCase 𝒮 wf using ( w1; w1-sub; hereTm; toTm; wkN; wkK; dσ¹-cong )
 open import DirectedHoTT.Examples.Knot.GenHelpers 𝒮 wf using ( ∷-cong4 )
 open import DirectedHoTT.Examples.Knot.RedIx 𝒮 wf
-open import DirectedHoTT.Examples.Knot.Red 𝒮 wf core using ( ⌜⟶⌝; ⊢⌜⟶⌝; ⌜⟶⌝-sub )
-open import DirectedHoTT.Examples.Knot.RedT 𝒮 wf core using ( ⌜⟶ᵀ⌝; ⊢⌜⟶ᵀ⌝; ⌜⟶ᵀ⌝-sub )
+open import DirectedHoTT.Examples.Knot.Red 𝒮 wf core using ( ⌜⟶⌝; ⊢⌜⟶⌝; ⌜⟶⌝-sub; ⌜⟶ᵀ⌝; ⊢⌜⟶ᵀ⌝; ⌜⟶ᵀ⌝-sub )
 open import DirectedHoTT.Examples.Knot.QSig 𝒮 wf using ( ⌜QSig⌝ )
 
 private

@@ -38,8 +38,7 @@ open import DirectedHoTT.Examples.Knot.Lookup 𝒮 wf using ( toTy; hereTy; rows
 open import DirectedHoTT.Examples.Knot.JudgeIx 𝒮 wf using ( ⌜Tm⌝; ⊢⌜Tm⌝ )
 open import DirectedHoTT.Examples.Knot.JudgeCase 𝒮 wf using ( w1; hereTm; toTm; wkN; wkK )
 open import DirectedHoTT.Examples.Knot.RedIx 𝒮 wf
-open import DirectedHoTT.Examples.Knot.Red 𝒮 wf core using ( ⌜⟶⌝; ⊢⌜⟶⌝ )
-open import DirectedHoTT.Examples.Knot.RedT 𝒮 wf core using ( ⌜⟶ᵀ⌝; ⊢⌜⟶ᵀ⌝ )
+open import DirectedHoTT.Examples.Knot.Red 𝒮 wf core using ( ⌜⟶⌝; ⊢⌜⟶⌝; ⌜⟶ᵀ⌝; ⊢⌜⟶ᵀ⌝ )
 open import DirectedHoTT.Examples.Knot.Conv 𝒮 wf core
 open import DirectedHoTT.Examples.Knot.QSig 𝒮 wf using ( ⌜QSig⌝ )
 

@@ -31,9 +31,9 @@ import DirectedHoTT.Examples.Knot.Quote
 import DirectedHoTT.Examples.Knot.QuoteSig
 import DirectedHoTT.Examples.Knot.Red
 import DirectedHoTT.Examples.Knot.RedAgree
+import DirectedHoTT.Examples.Knot.RedCompAgree
 import DirectedHoTT.Examples.Knot.RedCompConGen
 import DirectedHoTT.Examples.Knot.RedCompDecode
 import DirectedHoTT.Examples.Knot.RedDecode
-import DirectedHoTT.Examples.Knot.RedDecodeXi
 import DirectedHoTT.Examples.Knot.RedIx
-import DirectedHoTT.Examples.Knot.RedT
+import DirectedHoTT.Examples.Knot.RedRowsTm

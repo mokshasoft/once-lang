@@ -215,8 +215,10 @@ FAMS = {
              csig="Ξ ⊢ c ∷ El (CTat (pair (tag 1) j))", ix=None, dix=None),
   "⟶":  dict(J="Redₘ.J", dJ="Redₘ.⊢J", okσ="Redₘ.okσ", RowOK="Redₘ.RowOK", S=1, X="(⊢tgt {s = 1} dc)", XK="K 1 J",
              csig="Ξ ⊢ c ∷ El (Redₘ.Cat (pair (tag 1) j))", ix="ix⟶", dix="⊢ix⟶"),
-  "⟶ᵀ": dict(J="RedTₘ.J", dJ="RedTₘ.⊢J", okσ="RedTₘ.okσ", RowOK="RedTₘ.RowOK", S=0, X="(⊢tgt {s = 0} dc)", XK="K 0 J",
-             csig="Ξ ⊢ c ∷ El (RedTₘ.Cat (pair (tag 0) j))", ix="ix⟶ᵀ", dix="⊢ix⟶ᵀ"),
+  # ★ STAGE E1: ONE reduction family over both sorts (the Spec's one relation);
+  #   `⟶ᵀ` is its type fibre (tag 0)
+  "⟶ᵀ": dict(J="Redₘ.J", dJ="Redₘ.⊢J", okσ="Redₘ.okσ", RowOK="Redₘ.RowOK", S=0, X="(⊢tgt {s = 0} dc)", XK="K 0 J",
+             csig="Ξ ⊢ c ∷ El (Redₘ.Cat (pair (tag 0) j))", ix="ix⟶ᵀ", dix="⊢ix⟶ᵀ"),
   "Pw": dict(J="Pwₘ.J", dJ="Pwₘ.⊢J", okσ="Pwₘ.okσ", RowOK="Pwₘ.RowOK", S=1, X="(⊢pwTgt dc)", XK="K 1 (nsuc J)", Xd=1,
              csig="Ξ ⊢ c ∷ El (Pwₘ.Cat (pair (tag 1) j))", ix="ixPw", dix="⊢ixPw"),
   "≅":  dict(J="Convₘ.J", dJ="Convₘ.⊢J", okσ="Convₘ.okσ", RowOK="Convₘ.RowOK", S=1, X="(⊢tgt {s = 1} dc)", XK="K 1 J",
@@ -232,7 +234,7 @@ for _f in FAMS:
     FAMS[_f].update(P={"⊢": "⌜TSig⌝", "Pw": "⌜Unit⌝"}.get(_f, "⌜QSig⌝"))
 PARGS = {"⌜TSig⌝": "⌜TSig⌝ ⌜TSig⌝-sub ⊢⌜TSig⌝", "⌜QSig⌝": "⌜QSig⌝ ⌜QSig⌝-sub ⊢⌜QSig⌝",
          "⌜Unit⌝": "⌜Unit⌝ (λ σ → refl) ⊢⌜Unit⌝"}
-for _f, _m in (("⟶", "⟶F"), ("⟶ᵀ", "⟶ᵀF"), ("Pw", "PwF")):
+for _f, _m in (("⟶", "⟶F"), ("⟶ᵀ", "⟶F"), ("Pw", "PwF")):
     FAMS[_f].update(D=_m + ".DF", dD=_m + ".⊢DF", fib=_m + ".fibF", toC="⊢toCP" if _f == "Pw" else "⊢toCR")
 FAMS["⊢ty"] = dict(FAMS["⊢"], S=0, csig="Ξ ⊢ c ∷ El (CTat (pair (tag 0) j))")
 # ★ the `⊢ty` rules (sort 0): one per type former, the premises at their indices
@@ -1129,8 +1131,10 @@ def gen_con(al, ci, nc, R, csf):
     #   are the raw terms, so the row list `⊢conRowₖ` is given (written with the
     #   names) misses syntactically and Agda reduces every row telescope of the
     #   head to compare them — measured 3.4 s per constructor (2026-10-01).
-    L.append("    (%s {s = %d} {k = %d} {q = %s} {j = j} {p = p} {c = c} %s %s) (all%s {qs = %s} {j = j} {p = p} {c = c} %s dj dp dc)" % (
-        FAM["fib"], S, SIG[h][2], QV, ng, "(atʰ %d)" % (SIG[h][2]), R, QV, DQV))
+    allE = ("(headAll %s {q = %s} {j = j} {p = p} {X = c} %s dj dp dc)" % (R, QV, DQV) if FAMKEY in ("⟶", "⟶ᵀ")
+            else "(all%s {qs = %s} {j = j} {p = p} {c = c} %s dj dp dc)" % (R, QV, DQV))
+    L.append("    (%s {s = %d} {k = %d} {q = %s} {j = j} {p = p} {c = c} %s %s) %s" % (
+        FAM["fib"], S, SIG[h][2], QV, ng, "(atʰ %d)" % (SIG[h][2]), allE))
     L.append("    (⊢conv dPv (csymᵀ (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ R₀)))))")
     L.append("  where")
     L.append("    p c : RTm ⌊ Ξ ⌋")
@@ -1366,6 +1370,104 @@ def conv_comp(name):
     nh = "(atʰ %d)" % ki
     return (lambda qs, j, p, c: "⌜ TCVat %d %s %s %s %s ⌝ᵗ" % (ki, qs, j, p, c), "(TCVat-law %d σ qs j p c)" % ki,
             "⊢tel {Ξ} {JT} {TCVat %d qs j p c} ⊢JT (okTCVat (atᵍ 1) %s dqs dj dp dc)" % (ki, nh))
+
+def kcon(h):
+    """the Spec former (`KCon`) a generator head names"""
+    inv = {v: k for k, v in gk.NAMES.items()}
+    return "`" + inv.get(h, h)
+
+def fpos(i):
+    """the `FldIx` of field `i`"""
+    e = "fhere"
+    for _ in range(i): e = "(fthere %s)" % e
+    return e
+
+RTAILS = {"⟶": {}, "⟶ᵀ": {}}   # ★ E1: fam → head → its contraction components
+
+def gen_red_head(name, alts):
+    """★ STAGE E1 (SPIKE-GENERIC-SYNTAX §7.5): a head's ξ rows are the generic
+    `xiRow` (Knot/XiRow), one per recursive field in field order; only its
+    contraction rows are generated (`alts`).  The head's row itself is
+    `Knot/Red`'s `headRow`, read off `comp⟶`/`comp⟶ᵀ` below."""
+    L = ["-- %s%s" % (FAMKEY, name)]
+    fs = SIG[name][1]
+    kc = kcon(name)
+    xis = [i for i, f in enumerate(fs) if f[0] == "rec"]
+    n = len(xis) + len(alts)
+    tags = [""] if n == 1 else ["".join("₀₁₂₃₄₅₆₇₈₉"[int(ch)] for ch in str(i + 1)) for i in range(n)]
+    J, dJ = FAM["J"], FAM["dJ"]
+    comps, plain = [], []
+    for i in xis:
+        fp = fpos(i)
+        comps.append(((lambda fp: lambda qs, j, p, c: "⌜ xiRow %s %s %s %s %s %s ⌝ᵗ" % (kc, fp, qs, j, p, c))(fp),
+                      "(xiRow-law %s %s σ qs j p c)" % (kc, fp),
+                      "⊢tel {Ξ} {%s} {xiRow %s %s qs j p c} %s (okXi %s %s {q = qs} dj (⊢flds (kfields %s) dp) %s)" % (
+                          J, kc, fp, dJ, kc, fp, kc, FAM["X"])))
+    for t, a in zip(tags[len(xis):], alts):
+        al = Alt(name, t, None, a)
+        if al.rc.nest:
+            ls, comp = gen_nest(al)
+            L += ls
+        else:
+            L += gen_alt(al)
+            N = al.pfx
+            comp = ((lambda N: lambda qs, j, p, c: "⌜ %s %s %s %s %s ⌝ᵗ" % (N, qs, j, p, c))(N), "(%s-law σ qs j p c)" % N,
+                    "⊢tel {Ξ} {%s} {%s qs j p c} %s (ok%s dqs dj dp dc)" % (J, N, dJ, N))
+        plain.append((len(comps), al))
+        comps.append(comp)
+    RTAILS[FAMKEY][name] = comps[len(xis):]
+    for ci, al in plain:
+        REDCONL[FAMKEY + ("β" if FAMKEY == "⟶" else "")].extend(gen_con(al, ci, len(comps), kc, comps))
+    L.append("")
+    return L
+
+def gen_red_tails(fam):
+    """★ STAGE E1: each head's contraction rows, as ONE function of the former
+    (`comp⟶`), with its law and typing: `Knot/Red` puts the generic ξ rows
+    before them"""
+    F = FAMS[fam]
+    S = F["S"]
+    srt = "tm" if S else "ty"
+    heads = [h for h in (TMHEADS if S else TYHEADS) if h != "var"]
+    J, dJ = F["J"], F["dJ"]
+    tl = dict(RTAILS[fam])
+    if fam == "⟶":
+        # δ: the hand-written row of `Knot/Ref` (PLAN-BIDI §2-ter)
+        tl["ref"] = [(lambda qs, j, p, c: "⌜ Tδ %s %s %s %s ⌝ᵗ" % (qs, j, p, c), "(Tδ-law σ qs j p c)",
+                      "⊢tel {Ξ} {%s} {Tδ qs j p c} %s (okTδ' dqs dj (⊢nameOf {j = j} dp) (⊢tgt {s = 1} dc))" % (J, dJ))]
+    L = ["------------------------------------------------------------------------",
+         "-- ★ STAGE E1: each former's CONTRACTION rows, one function of the former",
+         "--   (its ξ rows are `Knot/XiRow`'s, put before these by `Knot/Red`)",
+         "------------------------------------------------------------------------", ""]
+    L.append("ncomp%s : KCon %s → ℕ" % (fam, srt))
+    for h in heads: L.append("ncomp%s %s = %d" % (fam, kcon(h), len(tl.get(h, []))))
+    L.append("")
+    L.append("comp%s : (k : KCon %s) → RTm Δ → RTm Δ → RTm Δ → RTm Δ → Cons Δ (ncomp%s k)" % (fam, srt, fam))
+    for h in heads:
+        cs = tl.get(h, [])
+        L.append("comp%s %s qs j p c = %s" % (fam, kcon(h), "".join(d("qs", "j", "p", "c") + " ∷ " for d, _, _ in cs) + "[]"))
+    L.append("")
+    L.append("comp%s-sub : (k : KCon %s) (σ : Sub Δ Θ) (qs j p c : RTm Δ) →" % (fam, srt))
+    L.append("  subC σ (comp%s k qs j p c) ≡ comp%s k (subTm σ qs) (subTm σ j) (subTm σ p) (subTm σ c)" % (fam, fam))
+    for h in heads:
+        cs = tl.get(h, [])
+        if not cs: rhs = "refl"
+        elif len(cs) == 1:
+            d0, l0, _ = cs[0]
+            rhs = "cong (λ X → X ∷ []) {x = subTm σ (%s)} {y = %s} %s" % (
+                d0("qs", "j", "p", "c"), d0("(subTm σ qs)", "(subTm σ j)", "(subTm σ p)", "(subTm σ c)"), l0)
+        else:
+            rhs = "∷-cong%d %s" % (len(cs), " ".join("(subTm σ (%s)) (%s) %s" % (
+                d("qs", "j", "p", "c"), d("(subTm σ qs)", "(subTm σ j)", "(subTm σ p)", "(subTm σ c)"), l) for d, l, _ in cs))
+        L.append("comp%s-sub %s σ qs j p c = %s" % (fam, kcon(h), rhs))
+    L.append("")
+    L.append("compAll%s : (k : KCon %s) {Ξ : Ctx} {qs j p c : RTm ⌊ Ξ ⌋} → Ξ ⊢ qs ∷ El %s → Ξ ⊢ j ∷ El ⌜Nat⌝ →" % (fam, srt, F["P"]))
+    L.append("  Ξ ⊢ p ∷ PayV (kshape k) (pair (tag %d) j) (SI 2) (SD KSig) → %s → AllD Ξ %s (comp%s k qs j p c)" % (S, F["csig"], J, fam))
+    for h in heads:
+        cs = tl.get(h, [])
+        L.append("compAll%s %s {Ξ} {qs} {j} {p} {c} dqs dj dp dc = %s[]ᵈ" % (fam, kcon(h), "".join("(%s) ∷ᵈ " % o for _, _, o in cs)))
+    L.append("")
+    return L
 
 def gen_head(name, spec):
     L = ["-- %s%s" % (FAMKEY, name)]
@@ -2140,15 +2242,17 @@ PWRULES = {
                 ents=[("red", "J", F(0), E(0)),
                       ("id", ("Tm", "J+1"), "X", k("cHom", E(0), k("app", W1(F(1)), V0), k("app", W1(F(2)), V0)))])],
 }
-REDMOD = {"⟶": ("Red", "Redₘ"), "⟶ᵀ": ("RedT", "RedTₘ"), "Pw": ("Pw", "Pwₘ")}
+RTAILIMP = ("open import DirectedHoTT.Lib.Sugar using ( subC )\n"
+            "open import DirectedHoTT.Examples.Knot.ConTags using ( kshape )\n")
+REDMOD = {"⟶": ("RedRowsTm", "Redₘ"), "⟶ᵀ": ("RedRowsTy", "Redₘ"), "Pw": ("Pw", "Pwₘ")}
 # ★ families whose CODE is the core's (PLAN-BIDI §3g P4): `Knot/<fam>Core`
 #   defines ⌜fam⌝ as a reference to the core entry, with ⊢⌜fam⌝, ⌜fam⌝-sub
 #   and El-⌜fam⌝ (a certified conversion to K<fam>)
 CORE_CODE = {"Pw": "DirectedHoTT.Examples.Knot.PwCore"}
 
 REDEXTRA = {"⟶": "open import DirectedHoTT.Examples.Knot.PwCore using ( ⌜Pw⌝; ⊢⌜Pw⌝; ⌜Pw⌝-sub )\n"
-                  "open import DirectedHoTT.Examples.Knot.Ref using ( rδ; okδ )\n",
-            "⟶ᵀ": "open import DirectedHoTT.Examples.Knot.Red using ( ⌜⟶⌝; ⊢⌜⟶⌝; ⌜⟶⌝-sub )\n", "Pw": ""}
+                  "open import DirectedHoTT.Examples.Knot.Ref using ( Tδ; Tδ-law; okTδ'; ⊢nameOf )\n" + RTAILIMP,
+            "⟶ᵀ": RTAILIMP, "Pw": ""}
 
 def gen_red(fam, only=None):
     global FAM, FAMKEY
@@ -2163,7 +2267,17 @@ def gen_red(fam, only=None):
     modname, m = REDMOD[fam]
     hdr = RHDR.replace(RDOC, PWDOC + "\n") if fam == "Pw" else RHDR
     if fam == "⟶": hdr = hdr.replace(RDOC, RDOC + REDGC)
+    if fam in ("⟶", "⟶ᵀ"): hdr = hdr.replace(RDOC, RROWSDOC)
     L = [hdr.replace("MODNAME", modname).replace("FAMNAME", fam).replace("EXTRA", REDEXTRA[fam])]
+    if fam in ("⟶", "⟶ᵀ"):
+        # ★ STAGE E1: the contraction rows only, and their per-former tails
+        for h in heads:
+            fs_ = SIG[h][1]
+            ca = [dict(a, comp=True) for a in COMP[fam].get(h, [])]
+            if ca or any(f[0] == "rec" for f in fs_): L += gen_red_head(h, ca)
+        L += gen_red_tails(fam)
+        FAM, FAMKEY = FAMS["⊢"], "⊢"
+        return L
     for h in heads:
         if h in rules and (only is None or h in only):
             L += gen_head(h, dict(alts=rules[h]))
@@ -2236,6 +2350,13 @@ PWDOC = """-- `pwBody c ≡ b` on the codes `pw? c` accepts (`Spec/Variance`), t
 -- premise of `hrefl-pw` and `tr-pw`, as a LOWER-STRATUM family (D496/D497)
 -- fibred by the code, the body one binder deeper in the convoy (`RedIx`):
 -- a ⌜Π⌝ is its own codomain, a ⌜Hom⌝ recurses on its ambient."""
+RROWSDOC = """-- The reduction family's CONTRACTION rows at sort FAMNAME (stage E1,
+-- SPIKE-GENERIC-SYNTAX §7.5): per head, its computation rules' telescopes,
+-- and `compFAMNAME`, the head's contraction rows as one function of the former.
+-- The ξ rows are not here: they are `Knot/XiRow`'s, once, and the family's
+-- table is `Knot/Red`'s.
+"""
+
 RHDR = """------------------------------------------------------------------------
 -- ⚠⚠ GENERATED by tools/gen-judge.py — DO NOT EDIT BY HAND. ⚠⚠
 --
@@ -2326,16 +2447,15 @@ def main():
             K("PredsAgree"): "\n".join(gen_preds_agree()) + "\n",
             K("PredsDecode"): "\n".join(gen_preds_dec()) + "\n",
             K("PwAgree"): "\n".join(gen_pw_agree()) + "\n",
-            K("RedAgree"): "\n".join(gen_enred()) + "\n",
-            K("RedTAgree"): "\n".join(gen_enredT()) + "\n"}
+            K("RedCompAgree"): "\n".join(gen_enred()) + "\n"}
+    # ★ STAGE E1: the reduction family's table, ξ rows, constructor, decoder
+    #   and encoder are hand-written (`Knot/Red`, `XiRow`, `XiDecode`,
+    #   `RedDecode`, `RedAgree`); only the contractions are generated
     for fam in ("⟶", "⟶ᵀ", "Pw"):
         outs[K(REDMOD[fam][0])] = "\n".join(gen_red(fam)) + "\n"
-    outs[K("RedDecode")] = "\n".join(gen_red_dec()) + "\n"
-    outs[K("RedTDecode")] = "\n".join(gen_red_dec(("⟶ᵀ",), "RedTDecode")) + "\n"
-    for _m, _L in GEN_EXTRA.items(): outs[K(_m)] = "\n".join(_L) + "\n"
     outs[K("RedCompDecode")] = "\n".join(gen_comp_decs()) + "\n"
-    for fam in ("⟶", "⟶β", "⟶ᵀ", "Pw"):
-        mod = {"⟶": "RedXiConGen", "⟶β": "RedCompConGen"}[fam] if fam in ("⟶", "⟶β") else REDMOD[fam][0] + "ConGen"
+    for fam in ("⟶β", "⟶ᵀ", "Pw"):
+        mod = {"⟶β": "RedCompConGen", "⟶ᵀ": "RedTConGen", "Pw": "PwConGen"}[fam]
         hdr = RCHDR.replace("module DirectedHoTT.Examples.Knot.RedConGen where", "module DirectedHoTT.Examples.Knot.%s where" % mod)
         hdr = hdr.replace("CONSTRUCTORS of the generated ⟶ / ⟶ᵀ / Pw rows", "CONSTRUCTORS of the generated %s rows" % {
             "⟶": "⟶ congruence (ξ)", "⟶β": "⟶ computation"}.get(fam, fam))
@@ -2994,12 +3114,23 @@ open import DirectedHoTT.Examples.Knot.NestIx
 open import DirectedHoTT.Examples.Knot.Pw
 open import DirectedHoTT.Examples.Knot.PwCore using ( El-⌜Pw⌝ )
 open import DirectedHoTT.Examples.Knot.Preds
-open import DirectedHoTT.Examples.Knot.Red
-open import DirectedHoTT.Examples.Knot.RedT
+open import DirectedHoTT.Examples.Knot.Red using ( module ⟶F )
+open import DirectedHoTT.Examples.Knot.RedRowsTm
+open import DirectedHoTT.Examples.Knot.RedRowsTy
 open import DirectedHoTT.Examples.Knot.OpAgree
 open import DirectedHoTT.Examples.Knot.PwDecode using ( decPw )
 open import DirectedHoTT.Examples.Knot.PredsDecode
-open import DirectedHoTT.Examples.Knot.QuoteSig using ( q𝒮 )
+open import DirectedHoTT.Examples.Knot.QuoteSig using ( q𝒮; homLt; sizeQ-at; bodiesQ-at )
+open import DirectedHoTT.Examples.Knot.QSig using ( sizeQ; bodiesQ )
+open import DirectedHoTT.Examples.Knot.Ref using ( Tδ; TδT; TδT-sub )
+open import DirectedHoTT.Lib.Strong using ( El-homNat )
+open import DirectedHoTT.Lib.NatNum using ( num )
+open import DirectedHoTT.Lib.RowsElim using ( Handlers< )
+open import DirectedHoTT.Examples.Knot.Quote using ( quoteᴷᶠ )
+open import DirectedHoTT.Metatheory.RedCong using ( _⟶ᵀ*_; ⟶*-natrecᶻ; ⟶*-appʳ; ⟶*-nsuc; ⟶ᵀ*-trans; ⟶ᵀ*-Homˡ; ⟶ᵀ*-Homʳ )
+import DirectedHoTT.Spec.Bind as G
+open G using ( _,ᶠ_; ⟨⟩ )
+open import Agda.Builtin.Unit using ( tt )
 
 private
   ⟶≡ : {Θ : Cx} {t u u' : RTm Θ} → u ≡ u' → t ⟶* u → t ⟶* u'
@@ -3028,7 +3159,70 @@ def gen_comp_decs():
         for spat, h, k, shyps, red in TAB:
             r = alts[h][0] + k
             L += comp_dec(fam, h, r, DECREC[(fam, h)][r], spat, shyps, red)
+    L += DDELTA
+    L += gen_comp_handlers()
     return L
+
+def gen_comp_handlers():
+    """★ STAGE E1: each former's contraction handlers, as one function of the
+    former (`compH⟶`/`compH⟶ᵀ`) — the generic decoder (`Knot/RedDecode`)
+    puts the ξ handlers (`XiDecode.xiH`) before them"""
+    L = ["------------------------------------------------------------------------",
+         "-- ★ each former's contraction handlers, one function of the former",
+         "------------------------------------------------------------------------", ""]
+    for fam, TAB, srt, RT in (("⟶", RED_COMP, "tm", "RTm"), ("⟶ᵀ", REDT_COMP, "ty", "RTy")):
+        alts = red_alts(fam)
+        heads = [h for h in (TMHEADS if srt == "tm" else TYHEADS) if h != "var"]
+        byh = {}
+        for spat, h, k, shyps, red in TAB: byh.setdefault(h, []).append(k)
+        if fam == "⟶": byh["ref"] = ["δ"]
+        n = "compH%s" % fam
+        L.append("%s : {N : ℕ} (c : KCon %s) {Γ : Cx} (xs : G.⟦_⟧ KBSig (kfields c) Γ) (u : %s Γ) →" % (n, srt, RT))
+        L.append("  Handlers< N Redₘ.J (⟶F.DF q𝒮) (comp%s c q𝒮 (dep Γ) (quoteᴷᶠ (kfields c) xs) (quoteᴷ u)) (G.node c xs ⟶ᴳ u)" % fam)
+        for h in heads:
+            fs = SIG[h][1]
+            args = ["a%d" % i for i in range(len(fs))]
+            pat = "(%s)" % " ,ᶠ ".join(args + ["⟨⟩"])
+            hs = []
+            for k in sorted(byh.get(h, []), key=lambda x: -1 if x == "δ" else x):
+                if k == "δ": hs.append("(λ _ → dδ %s u)" % args[0])
+                else: hs.append("(λ _ → %s%s u)" % (comp_name(fam, h, alts[h][0] + k), "".join(" " + a for a in args)))
+            body = "tt"
+            for x in reversed(hs): body = "(%s , %s)" % (x, body)
+            L.append("%s %s %s u = %s" % (n, kcon(h), pat if hs else "_", body))
+        L.append("")
+    return L
+
+DDELTA = [
+ "-- ★ δ (hand row `Knot/Ref`, PLAN-REF K4): the side condition `n < sizeQ q𝒮`",
+ "--   decoded to `n <ˢ size 𝒮` (`homLt`), the Ford equation against the quoted",
+ "--   body (`bodiesQ-at`, `εwk-agree`)",
+ "dδ : {Γ : Cx} (a0 : ℕ) (u : RTm Γ) {q : RTm ε} →",
+ "  ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) ⌜ Tδ q𝒮 (dep Γ) (pair (quoteℕ a0) unit) (quoteTm u) ⌝ᵗ) → IsNormal q → ref a0 ⟶ u",
+ "dδ {Γ} a0 u dq nq =",
+ "  pay-σ dq done nq",
+ "  ▷ λ { (h , (_ , (_ , ((dH , dR) , (_ , nR))))) →",
+ "  pay-σ dR (step (β _ h) (subst (λ z → z ⟶* ⌜ TδT q𝒮 (dep Γ) n' c' ⌝ᵗ) (sym (EQ h)) done)) nR",
+ "  ▷ λ { (_ , (_ , (_ , ((dF , _) , (nF , _))))) →",
+ "  close (δref {Γ} a0 (homLt a0 (Defs.size 𝒮) (⊢conv dH (red→≅ᵀ (HR h)))))",
+ "        (ctrn (idrefl-decᶜ dF nF) (⟶*→≅ (⟶*-trans (⟶*-natrecᶻ BR) (εwk-agree Γ (Defs.body 𝒮 a0))))) } }",
+ "  where",
+ "    n' c' : RTm ε",
+ "    n' = fst (pair (quoteℕ a0) unit)",
+ "    c' = quoteTm u",
+ "    EQ : (h : RTm ε) → subTm (single h) ⌜ TδT (w1 q𝒮) (w1 (dep Γ)) (w1 n') (w1 c') ⌝ᵗ ≡ ⌜ TδT q𝒮 (dep Γ) n' c' ⌝ᵗ",
+ "    EQ h = trans (TδT-sub (single h) (w1 q𝒮) (w1 (dep Γ)) (w1 n') (w1 c'))",
+ "                 (cong₄ (λ a b x y → ⌜ TδT a b x y ⌝ᵗ) (wk-cancel-tm h q𝒮) (wk-cancel-tm h (dep Γ)) (wk-cancel-tm h n') (wk-cancel-tm h c'))",
+ "    -- the side condition at numerals: the name out of the payload, the size out of the signature",
+ "    HR : (h : RTm ε) → El (⌜Hom⌝ ⌜Nat⌝ (nsuc n') (sizeQ q𝒮)) ⟶ᵀ* Hom Nat (nsuc (num a0)) (num (Defs.size 𝒮))",
+ "    HR h = ⟶ᵀ*-trans (El-homNat _ _)",
+ "             (⟶ᵀ*-trans (⟶ᵀ*-Homˡ (⟶*-nsuc (step (βfst (quoteℕ a0) unit) (subst (λ z → quoteℕ a0 ⟶* z) (quoteℕ-num a0) done))))",
+ "                        (⟶ᵀ*-Homʳ (sizeQ-at 𝒮)))",
+ "    -- the body: the name, then the lookup, computed",
+ "    BR : bodiesQ q𝒮 n' ⟶* quoteTm (Defs.body 𝒮 a0)",
+ "    BR = ⟶*-trans (⟶*-appʳ (step (βfst (quoteℕ a0) unit) (subst (λ z → quoteℕ a0 ⟶* z) (quoteℕ-num a0) done)))",
+ "                  (bodiesQ-at 𝒮 a0)",
+ ""]
 
 def comp_dec(fam, h, r, rec, spat, shyps, red):
     import re as _re
@@ -3586,64 +3780,49 @@ RED_COMP = [
 def hidΓ(spat):
     return spat
 
+def contraction_pat(spat):
+    """a Spec contraction's pattern synonym (`β t u`) as its `_⊳_` constructor (`βʳ t u`)"""
+    toks = spat.split()
+    out = [toks[0] + "ʳ"]
+    for t in toks[1:]:
+        m = re.fullmatch(r"\{(.+)\}", t)
+        out.append("{%s = %s}" % (m.group(1), m.group(1)) if m else t)
+    return "(%s)" % " ".join(out) if len(out) > 1 else out[0]
+
 def gen_enred():
-    fam = "⟶"
-    alts = red_alts(fam)
-    xi = xi_rules(fam)
-    inv = {v: k for k, v in gk.NAMES.items()}
+    """★ STAGE E1: the CONTRACTIONS' encoders, both sorts (`enHead`); the
+    congruence is encoded once, by hand (`Knot/RedAgree`)"""
     L = [ENRED_HDR]
-    seen = set()
-    # ξ: parsed from the Spec
-    for name, ty in spec_ctors("_⟶_"):
-        if not name.startswith("ξ-"): continue
-        m = re.search(r"→\s*(\S+)\s*⟶\s*(\S+)\s*→\s*(.+?)\s*⟶\s*(.+)$", ty)
-        assert m, (name, ty)
-        lt, rt = m.group(3).split(), m.group(4).split()
-        H, largs, rargs = lt[0], lt[1:], rt[1:]
-        h = gk.NAMES.get(H, H)
-        fs = SIG[h][1]
-        i = [k for k in range(len(largs)) if largs[k] != rargs[k]]
-        assert len(i) == 1 and len(largs) == len(fs), (name, lt, rt)
-        i = i[0]
-        n_xi, n_comp = alts[h]
-        rank = [k for k, f in enumerate(fs) if f[0] == "rec"].index(i) + 1
-        con = "con⟶%s%s" % (h, alt_tag(h, rank, n_xi + n_comp))
-        bs = binders(ty)
-        pat = "(%s %s r)" % (name, " ".join("{%s}" % b for b in bs))
-        fty = lambda k, x: "(⊢quoteTm %s)" % x if fs[k][0] == "rec" else "(⊢quoteℕ %s)" % x
-        args = " ".join([fty(k, largs[k]) for k in range(len(fs))] + ["(⊢quoteTm %s)" % rargs[i], "(Σ.snd (enRed r))"])
-        L.append("enRed {Γ} %s = _ , %s ⊢q𝒮 (⊢dep' Γ) %s" % (pat, con, args))
-        seen.add(name)
-    # the computation rules
-    for spat, h, k, hyps, red in RED_COMP:
-        n_xi, n_comp = alts[h]
-        con = "con⟶%s%s" % (h, alt_tag(h, n_xi + k + 1, n_xi + n_comp))
-        app = "%s ⊢q𝒮 dj %s" % (con, " ".join(hyps))
-        body = app if red is None else "⊢conv (%s) (red→≅ᵀ (⟶ᵀ*-IMu (⟶*-pairʳ (⟶*-pairʳ %s))))" % (app, red)
-        L.append("enRed {Γ} (%s) = _ , %s" % (hidΓ(spat), body))
-        L.append("  where dj = ⊢dep' Γ")
-        seen.add(spat.split()[0])
+    for fam, TAB in (("⟶", RED_COMP), ("⟶ᵀ", REDT_COMP)):
+        alts = red_alts(fam)
+        for spat, h, k, hyps, red in TAB:
+            n_xi, n_comp = alts[h]
+            con = "con%s%s%s" % (fam, h, alt_tag(h, n_xi + k + 1, n_xi + n_comp))
+            app = "%s ⊢q𝒮 dj%s" % (con, "".join(" " + x for x in hyps))
+            body = app if red is None else "⊢conv (%s) (red→≅ᵀ (⟶ᵀ*-IMu (⟶*-pairʳ (⟶*-pairʳ %s))))" % (app, red)
+            L.append("enHead {Γ = Γ} %s = _ , %s" % (contraction_pat(spat), body))
+            L.append("  where dj = ⊢dep' Γ")
     # δ: the hand-written row of `Knot/Ref` (PLAN-BIDI §2-ter, option 3)
     # ★ PLAN-REF K4: δ at the quoted ambient signature — the side condition
     #   computed (`⊢below`), the body looked up (`bodiesQ-at`)
-    L.append("enRed {Γ} (δref n lt) = _ , ⊢conv (con⟶δ ⊢q𝒮 (⊢dep' Γ) (⊢quoteℕ n) (⊢below lt)) "
+    L.append("enHead {Γ = Γ} (δrefʳ n lt) = _ , ⊢conv (con⟶δ ⊢q𝒮 (⊢dep' Γ) (⊢quoteℕ n) (⊢below lt)) "
              "(red→≅ᵀ (⟶ᵀ*-IMu (⟶*-pairʳ (⟶*-pairʳ (⟶*-trans (⟶*-natrecᶻ (⟶*-trans (⟶*-appʳ (subst (λ z → quoteℕ n ⟶* z) (quoteℕ-num n) done)) "
              "(bodiesQ-at 𝒮 n))) (εwk-agree Γ (Defs.body 𝒮 n)))))))")
-    seen.add("δref")
     return L
 
 ENRED_HDR = """------------------------------------------------------------------------
 -- ⚠⚠ GENERATED by tools/gen-judge.py — DO NOT EDIT BY HAND. ⚠⚠
 --
--- ★ THE REDUCTION JUDGEMENT IS FAITHFUL (PLAN-FAITHFUL F5, `⟶`): every Spec
--- reduction `t ⟶ u` maps to a Knot inhabitant AT THE QUOTED JUDGEMENT
--- `K⟶ ⌜Γ⌝ ⌜t⌝ ⌜u⌝` — the type names the index, so a row encoding the wrong
--- rule is a type error here.  ξ rules are parsed from `Spec/Typing`; a
--- computation rule's Knot target meets the Spec's by F3's agreements.
+-- ★ THE CONTRACTIONS ARE FAITHFUL (PLAN-FAITHFUL F5; stage E1): every Spec
+-- contraction `t ⊳ u`, at either sort, maps to a Knot inhabitant AT THE
+-- QUOTED JUDGEMENT `KR s ⌜Γ⌝ ⌜t⌝ ⌜u⌝` — the type names the index, so a row
+-- encoding the wrong rule is a type error here.  A computation rule's Knot
+-- target meets the Spec's by F3's agreements.  The congruence is encoded
+-- once, by hand (`Knot/RedAgree`).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --safe #-}
-module DirectedHoTT.Examples.Knot.RedAgree where
+module DirectedHoTT.Examples.Knot.RedCompAgree where
 
 open import DirectedHoTT.Prelude using ( _≡_; refl; cong; subst; Σ; _,_ )
 open import Agda.Builtin.Nat using ( zero; suc ) renaming ( Nat to ℕ )
@@ -3657,14 +3836,15 @@ open import DirectedHoTT.Examples.Knot.Terms
 open import DirectedHoTT.Examples.Knot.JudgeIx using ( ⊢⌜Tm⌝ )
 open import DirectedHoTT.Examples.Knot.JudgeCase using ( toTm )
 open import DirectedHoTT.Examples.Knot.RedIx
-open import DirectedHoTT.Examples.Knot.Red using ( K⟶ )
+open import DirectedHoTT.Examples.Knot.Red using ( KR )
+import DirectedHoTT.Spec.Bind as G
 open import DirectedHoTT.Examples.Knot.Preds using ( El-⌜StkA⌝; El-⌜StkC⌝ )
 open import DirectedHoTT.Examples.Knot.PwCore using ( El-⌜Pw⌝ )
 open import DirectedHoTT.Examples.Knot.PredsAgree using ( ⊢stkAC; ⊢stkCC )
 open import DirectedHoTT.Examples.Knot.PwAgree using ( ⊢pwC )
 open import DirectedHoTT.Examples.Knot.OpAgree
-open import DirectedHoTT.Examples.Knot.RedXiConGen
 open import DirectedHoTT.Examples.Knot.RedCompConGen
+open import DirectedHoTT.Examples.Knot.RedTConGen
 open import DirectedHoTT.Examples.Knot.RefCon using ( con⟶δ )
 open import DirectedHoTT.Examples.Knot.QuoteSig using ( q𝒮; ⊢q𝒮; ⊢below; bodiesQ-at )
 open import DirectedHoTT.Examples.Knot.Unquote using ( quoteℕ-num )
@@ -3674,7 +3854,8 @@ private
   ⟶≡ : {Θ : Cx} {t u u' : RTm Θ} → u ≡ u' → t ⟶* u → t ⟶* u'
   ⟶≡ refl r = r
 
-enRed : {Γ : Cx} {t u : RTm Γ} → t ⟶ u → {Θ : Ctx} → Σ (RTm ⌊ Θ ⌋) (λ c → Θ ⊢ c ∷ K⟶ q𝒮 (dep Γ) (quoteTm t) (quoteTm u))
+-- ★ a contraction, at either sort, as its row's constructor
+enHead : ∀ {s Γ} {t u : G.Tm KBSig s Γ} → t ⊳ u → {Θ : Ctx} → Σ (RTm ⌊ Θ ⌋) (λ c → Θ ⊢ c ∷ KR s q𝒮 (dep Γ) (quoteᴷ t) (quoteᴷ u))
 """
 
 
@@ -3840,10 +4021,12 @@ open import DirectedHoTT.Examples.Knot.JudgeIx using ( ⊢payK )
 open import DirectedHoTT.Examples.Knot.QSig using ( ⌜QSig⌝; ⌜TSig⌝; wkQ; wkT )
 RCIMPORTS
 """
+_RCX = ("open import DirectedHoTT.Examples.Knot.Red using ( module ⟶F; headAll )\n"
+        "open import DirectedHoTT.Examples.Knot.XiRow using ( xiRow )\n"
+        "open import DirectedHoTT.Metatheory.BindPos using ( fhere; fthere )\n")
 RCIMPORTS = {
-  "⟶β": "open import DirectedHoTT.Examples.Knot.PwCore using ( ⌜Pw⌝; ⊢⌜Pw⌝ )\nopen import DirectedHoTT.Examples.Knot.Red\n",
-  "⟶":  "open import DirectedHoTT.Examples.Knot.PwCore using ( ⌜Pw⌝; ⊢⌜Pw⌝ )\nopen import DirectedHoTT.Examples.Knot.Red\n",
-  "⟶ᵀ": "open import DirectedHoTT.Examples.Knot.Red using ( ⌜⟶⌝; ⊢⌜⟶⌝ )\nopen import DirectedHoTT.Examples.Knot.RedT\n",
+  "⟶β": "open import DirectedHoTT.Examples.Knot.PwCore using ( ⌜Pw⌝; ⊢⌜Pw⌝ )\nopen import DirectedHoTT.Examples.Knot.RedRowsTm\n" + _RCX,
+  "⟶ᵀ": "open import DirectedHoTT.Examples.Knot.RedRowsTy\n" + _RCX,
   "Pw":  "open import DirectedHoTT.Examples.Knot.Pw\nopen import DirectedHoTT.Examples.Knot.PwCore using ( El-⌜Pw⌝ )\n",
 }
 

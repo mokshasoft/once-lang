@@ -31,7 +31,8 @@ open import DirectedHoTT.Spec.Scope
 open import DirectedHoTT.Spec.Syntax
 open import DirectedHoTT.Spec.Typing 𝒮 (Defs.size 𝒮)
 open import DirectedHoTT.Spec.Variance using ( 𝔹; true; false; pw?; pwBody; stkA?; stkC? )
-open import DirectedHoTT.Metatheory.RedCong 𝒮 using ( red→≅ᵀ; ⟶ᵀ*-El; ⟶*-dpayᶜ; ⟶*-trans )
+import DirectedHoTT.Metatheory.RedCong 𝒮 as ᴵRedCong
+open ᴵRedCong using ( red→≅ᵀ; ⟶ᵀ*-El; ⟶*-dpayᶜ; ⟶*-trans )
 open import DirectedHoTT.Metatheory.TySub 𝒮 (Defs.size 𝒮) using ( ⊢-cast; wk-cancel-tm )
 open import DirectedHoTT.Metatheory.LogicalRelation 𝒮 using ( IsNormal )
 open import DirectedHoTT.Lib.Sugar 𝒮 (Defs.size 𝒮) (Entries.okᵂ 𝒮 wf) using ( Cons; []; _∷_; conₗ; tag; atᶜ; v₀; v₁; v₂; v₃; v₄; v₅; v₆; v₇; v₈; v₉; _,ₚ_; nth-z; nth-s )
@@ -56,12 +57,23 @@ open import DirectedHoTT.Examples.Knot.NestIx 𝒮 wf
 open import DirectedHoTT.Examples.Knot.Pw 𝒮 wf core
 open import DirectedHoTT.Examples.Knot.PwCore 𝒮 wf core using ( El-⌜Pw⌝ )
 open import DirectedHoTT.Examples.Knot.Preds 𝒮 wf core
-open import DirectedHoTT.Examples.Knot.Red 𝒮 wf core
-open import DirectedHoTT.Examples.Knot.RedT 𝒮 wf core
+open import DirectedHoTT.Examples.Knot.Red 𝒮 wf core using ( module ⟶F )
+open import DirectedHoTT.Examples.Knot.RedRowsTm 𝒮 wf core
+open import DirectedHoTT.Examples.Knot.RedRowsTy 𝒮 wf core
 open import DirectedHoTT.Examples.Knot.OpAgree 𝒮 wf
 open import DirectedHoTT.Examples.Knot.PwDecode 𝒮 wf core using ( decPw )
 open import DirectedHoTT.Examples.Knot.PredsDecode 𝒮 wf core
-open import DirectedHoTT.Examples.Knot.QuoteSig 𝒮 wf using ( q𝒮 )
+open import DirectedHoTT.Examples.Knot.QuoteSig 𝒮 wf using ( q𝒮; homLt; sizeQ-at; bodiesQ-at )
+open import DirectedHoTT.Examples.Knot.QSig 𝒮 wf using ( sizeQ; bodiesQ )
+open import DirectedHoTT.Examples.Knot.Ref 𝒮 wf using ( Tδ; TδT; TδT-sub )
+open import DirectedHoTT.Lib.Strong 𝒮 (Defs.size 𝒮) using ( El-homNat )
+open import DirectedHoTT.Lib.NatNum 𝒮 (Defs.size 𝒮) using ( num )
+open import DirectedHoTT.Lib.RowsElim 𝒮 wf using ( Handlers< )
+open import DirectedHoTT.Examples.Knot.Quote 𝒮 wf using ( quoteᴷᶠ )
+open ᴵRedCong using ( _⟶ᵀ*_; ⟶*-natrecᶻ; ⟶*-appʳ; ⟶*-nsuc; ⟶ᵀ*-trans; ⟶ᵀ*-Homˡ; ⟶ᵀ*-Homʳ )
+import DirectedHoTT.Spec.Bind as G
+open G using ( _,ᶠ_; ⟨⟩ )
+open import Agda.Builtin.Unit using ( tt )
 
 private
   ⟶≡ : {Θ : Cx} {t u u' : RTm Θ} → u ≡ u' → t ⟶* u → t ⟶* u'
@@ -2007,7 +2019,7 @@ cd⟶psplit₍2₎ {Γ} a0 a1 u {q} dq nq =
     dq₃ = ⊢conv dq₂ (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ (PT⟶psplit₃ᶜ0.case-any {q = q𝒮} {j = j} {pl = pfTm a1} {c = (c ,ₚ p ,ₚ unit)} (atᵍ 1) (nhTm a1)))))
 
 cd⟶ᵀEl₍1₎ᴸ1 : {Γ : Cx} (u : RTy Γ) {q : RTm ε} →
-  ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀEl₂ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm (⌜base⌝ {Γ})) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm (⌜base⌝ {Γ})) ,ₚ unit) ,ₚ unit))) → IsNormal q → (El (⌜base⌝ {Γ})) ⟶ᵀ u
+  ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀEl₂ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm (⌜base⌝ {Γ})) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm (⌜base⌝ {Γ})) ,ₚ unit) ,ₚ unit))) → IsNormal q → (El (⌜base⌝ {Γ})) ⟶ᵀ u
 cd⟶ᵀEl₍1₎ᴸ1 {Γ} u {q} dq nq =
   pay-σ (⊢conv dq (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ R₀)))) done nq
   ▷ λ { (_ , (_ , (_ , ((dF , _) , (nF , _))))) →
@@ -2025,11 +2037,11 @@ cd⟶ᵀEl₍1₎ᴸ1 {Γ} u {q} dq nq =
     R₀ = (⟶*-trans {t = (PT⟶ᵀEl₂ᶜ0.CASE q𝒮 j (fst p) (c ,ₚ p ,ₚ unit))} {u = PT⟶ᵀEl₂ᶜ0.CASE q𝒮 j (kcbase) (c ,ₚ p ,ₚ unit)} {v = ⌜ T⟶ᵀEl₂⁽0⁾ j c ⌝ᵗ} (PT⟶ᵀEl₂ᶜ0.CASE-⟶ᵃ (prj-tup {ws = (f0 ∷ [])} unit (atᶜ 0))) (⟶*-trans {t = PT⟶ᵀEl₂ᶜ0.CASE q𝒮 j (kcbase) (c ,ₚ p ,ₚ unit)} {u = ⌜ T⟶ᵀEl₂ q𝒮 j q0 cv0 ⌝ᵗ} {v = ⌜ T⟶ᵀEl₂⁽0⁾ j c ⌝ᵗ} (PT⟶ᵀEl₂ᶜ0.case-β {q = q𝒮} {j = j} {pl = q0} {c = cv0} (atᵍ 1) (atʰ 8)) R₁))
 
 cd⟶ᵀEl₍1₎ : {Γ : Cx} (a0 : RTm (Γ)) (u : RTy Γ) {q : RTm ε} →
-  ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀEl₂ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm a0) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm a0) ,ₚ unit) ,ₚ unit))) → IsNormal q → (El a0) ⟶ᵀ u
+  ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀEl₂ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm a0) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm a0) ,ₚ unit) ,ₚ unit))) → IsNormal q → (El a0) ⟶ᵀ u
 cd⟶ᵀEl₍1₎ {Γ} a0 u {q} dq nq =
   pat-hit 1 8 (hdTm a0) dq₃ nq
   ▷ λ e → iscbase a0 e
-  ▷ λ { eqv → subst (λ z → (El z) ⟶ᵀ u) (sym eqv) (cd⟶ᵀEl₍1₎ᴸ1 u (subst (λ z → ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀEl₂ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm z) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm z) ,ₚ unit) ,ₚ unit)))) eqv dq) nq) }
+  ▷ λ { eqv → subst (λ z → (El z) ⟶ᵀ u) (sym eqv) (cd⟶ᵀEl₍1₎ᴸ1 u (subst (λ z → ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀEl₂ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm z) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm z) ,ₚ unit) ,ₚ unit)))) eqv dq) nq) }
   where
     j f0 p c : RTm ε
     j = dep Γ
@@ -2037,11 +2049,11 @@ cd⟶ᵀEl₍1₎ {Γ} a0 u {q} dq nq =
     p = (f0 ,ₚ unit)
     c = quoteTy u
     dq₁ = ⊢conv dq (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ (PT⟶ᵀEl₂ᶜ0.CASE-⟶ᵃ (prj-tup {ws = (f0 ∷ [])} unit (atᶜ 0))))))
-    dq₂ = subst (λ z → ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀEl₂ᶜ0.CASE q𝒮 j z (c ,ₚ p ,ₚ unit)))) (quote-hdTm a0) dq₁
+    dq₂ = subst (λ z → ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀEl₂ᶜ0.CASE q𝒮 j z (c ,ₚ p ,ₚ unit)))) (quote-hdTm a0) dq₁
     dq₃ = ⊢conv dq₂ (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ (PT⟶ᵀEl₂ᶜ0.case-any {q = q𝒮} {j = j} {pl = pfTm a0} {c = (c ,ₚ p ,ₚ unit)} (atᵍ 1) (nhTm a0)))))
 
 cd⟶ᵀEl₍2₎ᴸ1 : {Γ : Cx} (x0ᵢ0 : RTm (Γ)) (x0ᵢ1 : RTm (Γ ∙)) (u : RTy Γ) {q : RTm ε} →
-  ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀEl₃ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm (⌜Π⌝ x0ᵢ0 x0ᵢ1)) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm (⌜Π⌝ x0ᵢ0 x0ᵢ1)) ,ₚ unit) ,ₚ unit))) → IsNormal q → (El (⌜Π⌝ x0ᵢ0 x0ᵢ1)) ⟶ᵀ u
+  ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀEl₃ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm (⌜Π⌝ x0ᵢ0 x0ᵢ1)) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm (⌜Π⌝ x0ᵢ0 x0ᵢ1)) ,ₚ unit) ,ₚ unit))) → IsNormal q → (El (⌜Π⌝ x0ᵢ0 x0ᵢ1)) ⟶ᵀ u
 cd⟶ᵀEl₍2₎ᴸ1 {Γ} x0ᵢ0 x0ᵢ1 u {q} dq nq =
   pay-σ (⊢conv dq (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ R₀)))) done nq
   ▷ λ { (_ , (_ , (_ , ((dF , _) , (nF , _))))) →
@@ -2061,11 +2073,11 @@ cd⟶ᵀEl₍2₎ᴸ1 {Γ} x0ᵢ0 x0ᵢ1 u {q} dq nq =
     R₀ = (⟶*-trans {t = (PT⟶ᵀEl₃ᶜ0.CASE q𝒮 j (fst p) (c ,ₚ p ,ₚ unit))} {u = PT⟶ᵀEl₃ᶜ0.CASE q𝒮 j (kcPi a0ᵢ0 a0ᵢ1) (c ,ₚ p ,ₚ unit)} {v = ⌜ T⟶ᵀEl₃⁽0⁾ j c a0ᵢ0 a0ᵢ1 ⌝ᵗ} (PT⟶ᵀEl₃ᶜ0.CASE-⟶ᵃ (prj-tup {ws = (f0 ∷ [])} unit (atᶜ 0))) (⟶*-trans {t = PT⟶ᵀEl₃ᶜ0.CASE q𝒮 j (kcPi a0ᵢ0 a0ᵢ1) (c ,ₚ p ,ₚ unit)} {u = ⌜ T⟶ᵀEl₃ q𝒮 j q0 cv0 ⌝ᵗ} {v = ⌜ T⟶ᵀEl₃⁽0⁾ j c a0ᵢ0 a0ᵢ1 ⌝ᵗ} (PT⟶ᵀEl₃ᶜ0.case-β {q = q𝒮} {j = j} {pl = q0} {c = cv0} (atᵍ 1) (atʰ 9)) R₁))
 
 cd⟶ᵀEl₍2₎ : {Γ : Cx} (a0 : RTm (Γ)) (u : RTy Γ) {q : RTm ε} →
-  ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀEl₃ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm a0) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm a0) ,ₚ unit) ,ₚ unit))) → IsNormal q → (El a0) ⟶ᵀ u
+  ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀEl₃ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm a0) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm a0) ,ₚ unit) ,ₚ unit))) → IsNormal q → (El a0) ⟶ᵀ u
 cd⟶ᵀEl₍2₎ {Γ} a0 u {q} dq nq =
   pat-hit 1 9 (hdTm a0) dq₃ nq
   ▷ λ e → iscPi a0 e
-  ▷ λ { (x0ᵢ0 , (x0ᵢ1 , eqv)) → subst (λ z → (El z) ⟶ᵀ u) (sym eqv) (cd⟶ᵀEl₍2₎ᴸ1 x0ᵢ0 x0ᵢ1 u (subst (λ z → ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀEl₃ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm z) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm z) ,ₚ unit) ,ₚ unit)))) eqv dq) nq) }
+  ▷ λ { (x0ᵢ0 , (x0ᵢ1 , eqv)) → subst (λ z → (El z) ⟶ᵀ u) (sym eqv) (cd⟶ᵀEl₍2₎ᴸ1 x0ᵢ0 x0ᵢ1 u (subst (λ z → ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀEl₃ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm z) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm z) ,ₚ unit) ,ₚ unit)))) eqv dq) nq) }
   where
     j f0 p c : RTm ε
     j = dep Γ
@@ -2073,11 +2085,11 @@ cd⟶ᵀEl₍2₎ {Γ} a0 u {q} dq nq =
     p = (f0 ,ₚ unit)
     c = quoteTy u
     dq₁ = ⊢conv dq (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ (PT⟶ᵀEl₃ᶜ0.CASE-⟶ᵃ (prj-tup {ws = (f0 ∷ [])} unit (atᶜ 0))))))
-    dq₂ = subst (λ z → ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀEl₃ᶜ0.CASE q𝒮 j z (c ,ₚ p ,ₚ unit)))) (quote-hdTm a0) dq₁
+    dq₂ = subst (λ z → ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀEl₃ᶜ0.CASE q𝒮 j z (c ,ₚ p ,ₚ unit)))) (quote-hdTm a0) dq₁
     dq₃ = ⊢conv dq₂ (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ (PT⟶ᵀEl₃ᶜ0.case-any {q = q𝒮} {j = j} {pl = pfTm a0} {c = (c ,ₚ p ,ₚ unit)} (atᵍ 1) (nhTm a0)))))
 
 cd⟶ᵀEl₍3₎ᴸ1 : {Γ : Cx} (x0ᵢ0 : RTm (Γ)) (x0ᵢ1 : RTm (Γ ∙)) (u : RTy Γ) {q : RTm ε} →
-  ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀEl₄ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm (⌜Σ⌝ x0ᵢ0 x0ᵢ1)) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm (⌜Σ⌝ x0ᵢ0 x0ᵢ1)) ,ₚ unit) ,ₚ unit))) → IsNormal q → (El (⌜Σ⌝ x0ᵢ0 x0ᵢ1)) ⟶ᵀ u
+  ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀEl₄ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm (⌜Σ⌝ x0ᵢ0 x0ᵢ1)) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm (⌜Σ⌝ x0ᵢ0 x0ᵢ1)) ,ₚ unit) ,ₚ unit))) → IsNormal q → (El (⌜Σ⌝ x0ᵢ0 x0ᵢ1)) ⟶ᵀ u
 cd⟶ᵀEl₍3₎ᴸ1 {Γ} x0ᵢ0 x0ᵢ1 u {q} dq nq =
   pay-σ (⊢conv dq (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ R₀)))) done nq
   ▷ λ { (_ , (_ , (_ , ((dF , _) , (nF , _))))) →
@@ -2097,11 +2109,11 @@ cd⟶ᵀEl₍3₎ᴸ1 {Γ} x0ᵢ0 x0ᵢ1 u {q} dq nq =
     R₀ = (⟶*-trans {t = (PT⟶ᵀEl₄ᶜ0.CASE q𝒮 j (fst p) (c ,ₚ p ,ₚ unit))} {u = PT⟶ᵀEl₄ᶜ0.CASE q𝒮 j (kcSg a0ᵢ0 a0ᵢ1) (c ,ₚ p ,ₚ unit)} {v = ⌜ T⟶ᵀEl₄⁽0⁾ j c a0ᵢ0 a0ᵢ1 ⌝ᵗ} (PT⟶ᵀEl₄ᶜ0.CASE-⟶ᵃ (prj-tup {ws = (f0 ∷ [])} unit (atᶜ 0))) (⟶*-trans {t = PT⟶ᵀEl₄ᶜ0.CASE q𝒮 j (kcSg a0ᵢ0 a0ᵢ1) (c ,ₚ p ,ₚ unit)} {u = ⌜ T⟶ᵀEl₄ q𝒮 j q0 cv0 ⌝ᵗ} {v = ⌜ T⟶ᵀEl₄⁽0⁾ j c a0ᵢ0 a0ᵢ1 ⌝ᵗ} (PT⟶ᵀEl₄ᶜ0.case-β {q = q𝒮} {j = j} {pl = q0} {c = cv0} (atᵍ 1) (atʰ 10)) R₁))
 
 cd⟶ᵀEl₍3₎ : {Γ : Cx} (a0 : RTm (Γ)) (u : RTy Γ) {q : RTm ε} →
-  ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀEl₄ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm a0) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm a0) ,ₚ unit) ,ₚ unit))) → IsNormal q → (El a0) ⟶ᵀ u
+  ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀEl₄ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm a0) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm a0) ,ₚ unit) ,ₚ unit))) → IsNormal q → (El a0) ⟶ᵀ u
 cd⟶ᵀEl₍3₎ {Γ} a0 u {q} dq nq =
   pat-hit 1 10 (hdTm a0) dq₃ nq
   ▷ λ e → iscSg a0 e
-  ▷ λ { (x0ᵢ0 , (x0ᵢ1 , eqv)) → subst (λ z → (El z) ⟶ᵀ u) (sym eqv) (cd⟶ᵀEl₍3₎ᴸ1 x0ᵢ0 x0ᵢ1 u (subst (λ z → ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀEl₄ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm z) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm z) ,ₚ unit) ,ₚ unit)))) eqv dq) nq) }
+  ▷ λ { (x0ᵢ0 , (x0ᵢ1 , eqv)) → subst (λ z → (El z) ⟶ᵀ u) (sym eqv) (cd⟶ᵀEl₍3₎ᴸ1 x0ᵢ0 x0ᵢ1 u (subst (λ z → ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀEl₄ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm z) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm z) ,ₚ unit) ,ₚ unit)))) eqv dq) nq) }
   where
     j f0 p c : RTm ε
     j = dep Γ
@@ -2109,11 +2121,11 @@ cd⟶ᵀEl₍3₎ {Γ} a0 u {q} dq nq =
     p = (f0 ,ₚ unit)
     c = quoteTy u
     dq₁ = ⊢conv dq (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ (PT⟶ᵀEl₄ᶜ0.CASE-⟶ᵃ (prj-tup {ws = (f0 ∷ [])} unit (atᶜ 0))))))
-    dq₂ = subst (λ z → ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀEl₄ᶜ0.CASE q𝒮 j z (c ,ₚ p ,ₚ unit)))) (quote-hdTm a0) dq₁
+    dq₂ = subst (λ z → ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀEl₄ᶜ0.CASE q𝒮 j z (c ,ₚ p ,ₚ unit)))) (quote-hdTm a0) dq₁
     dq₃ = ⊢conv dq₂ (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ (PT⟶ᵀEl₄ᶜ0.case-any {q = q𝒮} {j = j} {pl = pfTm a0} {c = (c ,ₚ p ,ₚ unit)} (atᵍ 1) (nhTm a0)))))
 
 cd⟶ᵀEl₍4₎ᴸ1 : {Γ : Cx} (x0ᵢ0 : RTm (Γ)) (x0ᵢ1 : RTm (Γ)) (x0ᵢ2 : RTm (Γ)) (u : RTy Γ) {q : RTm ε} →
-  ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀEl₅ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm (⌜Hom⌝ x0ᵢ0 x0ᵢ1 x0ᵢ2)) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm (⌜Hom⌝ x0ᵢ0 x0ᵢ1 x0ᵢ2)) ,ₚ unit) ,ₚ unit))) → IsNormal q → (El (⌜Hom⌝ x0ᵢ0 x0ᵢ1 x0ᵢ2)) ⟶ᵀ u
+  ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀEl₅ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm (⌜Hom⌝ x0ᵢ0 x0ᵢ1 x0ᵢ2)) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm (⌜Hom⌝ x0ᵢ0 x0ᵢ1 x0ᵢ2)) ,ₚ unit) ,ₚ unit))) → IsNormal q → (El (⌜Hom⌝ x0ᵢ0 x0ᵢ1 x0ᵢ2)) ⟶ᵀ u
 cd⟶ᵀEl₍4₎ᴸ1 {Γ} x0ᵢ0 x0ᵢ1 x0ᵢ2 u {q} dq nq =
   pay-σ (⊢conv dq (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ R₀)))) done nq
   ▷ λ { (_ , (_ , (_ , ((dF , _) , (nF , _))))) →
@@ -2134,11 +2146,11 @@ cd⟶ᵀEl₍4₎ᴸ1 {Γ} x0ᵢ0 x0ᵢ1 x0ᵢ2 u {q} dq nq =
     R₀ = (⟶*-trans {t = (PT⟶ᵀEl₅ᶜ0.CASE q𝒮 j (fst p) (c ,ₚ p ,ₚ unit))} {u = PT⟶ᵀEl₅ᶜ0.CASE q𝒮 j (kcHom a0ᵢ0 a0ᵢ1 a0ᵢ2) (c ,ₚ p ,ₚ unit)} {v = ⌜ T⟶ᵀEl₅⁽0⁾ j c a0ᵢ0 a0ᵢ1 a0ᵢ2 ⌝ᵗ} (PT⟶ᵀEl₅ᶜ0.CASE-⟶ᵃ (prj-tup {ws = (f0 ∷ [])} unit (atᶜ 0))) (⟶*-trans {t = PT⟶ᵀEl₅ᶜ0.CASE q𝒮 j (kcHom a0ᵢ0 a0ᵢ1 a0ᵢ2) (c ,ₚ p ,ₚ unit)} {u = ⌜ T⟶ᵀEl₅ q𝒮 j q0 cv0 ⌝ᵗ} {v = ⌜ T⟶ᵀEl₅⁽0⁾ j c a0ᵢ0 a0ᵢ1 a0ᵢ2 ⌝ᵗ} (PT⟶ᵀEl₅ᶜ0.case-β {q = q𝒮} {j = j} {pl = q0} {c = cv0} (atᵍ 1) (atʰ 11)) R₁))
 
 cd⟶ᵀEl₍4₎ : {Γ : Cx} (a0 : RTm (Γ)) (u : RTy Γ) {q : RTm ε} →
-  ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀEl₅ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm a0) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm a0) ,ₚ unit) ,ₚ unit))) → IsNormal q → (El a0) ⟶ᵀ u
+  ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀEl₅ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm a0) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm a0) ,ₚ unit) ,ₚ unit))) → IsNormal q → (El a0) ⟶ᵀ u
 cd⟶ᵀEl₍4₎ {Γ} a0 u {q} dq nq =
   pat-hit 1 11 (hdTm a0) dq₃ nq
   ▷ λ e → iscHom a0 e
-  ▷ λ { (x0ᵢ0 , (x0ᵢ1 , (x0ᵢ2 , eqv))) → subst (λ z → (El z) ⟶ᵀ u) (sym eqv) (cd⟶ᵀEl₍4₎ᴸ1 x0ᵢ0 x0ᵢ1 x0ᵢ2 u (subst (λ z → ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀEl₅ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm z) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm z) ,ₚ unit) ,ₚ unit)))) eqv dq) nq) }
+  ▷ λ { (x0ᵢ0 , (x0ᵢ1 , (x0ᵢ2 , eqv))) → subst (λ z → (El z) ⟶ᵀ u) (sym eqv) (cd⟶ᵀEl₍4₎ᴸ1 x0ᵢ0 x0ᵢ1 x0ᵢ2 u (subst (λ z → ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀEl₅ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm z) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm z) ,ₚ unit) ,ₚ unit)))) eqv dq) nq) }
   where
     j f0 p c : RTm ε
     j = dep Γ
@@ -2146,11 +2158,11 @@ cd⟶ᵀEl₍4₎ {Γ} a0 u {q} dq nq =
     p = (f0 ,ₚ unit)
     c = quoteTy u
     dq₁ = ⊢conv dq (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ (PT⟶ᵀEl₅ᶜ0.CASE-⟶ᵃ (prj-tup {ws = (f0 ∷ [])} unit (atᶜ 0))))))
-    dq₂ = subst (λ z → ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀEl₅ᶜ0.CASE q𝒮 j z (c ,ₚ p ,ₚ unit)))) (quote-hdTm a0) dq₁
+    dq₂ = subst (λ z → ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀEl₅ᶜ0.CASE q𝒮 j z (c ,ₚ p ,ₚ unit)))) (quote-hdTm a0) dq₁
     dq₃ = ⊢conv dq₂ (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ (PT⟶ᵀEl₅ᶜ0.case-any {q = q𝒮} {j = j} {pl = pfTm a0} {c = (c ,ₚ p ,ₚ unit)} (atᵍ 1) (nhTm a0)))))
 
 cd⟶ᵀEl₍5₎ᴸ1 : {Γ : Cx} (x0ᵢ0 : RTm (Γ)) (x0ᵢ1 : RTm (Γ)) (x0ᵢ2 : RTm (Γ)) (u : RTy Γ) {q : RTm ε} →
-  ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀEl₆ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm (⌜Id⌝ x0ᵢ0 x0ᵢ1 x0ᵢ2)) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm (⌜Id⌝ x0ᵢ0 x0ᵢ1 x0ᵢ2)) ,ₚ unit) ,ₚ unit))) → IsNormal q → (El (⌜Id⌝ x0ᵢ0 x0ᵢ1 x0ᵢ2)) ⟶ᵀ u
+  ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀEl₆ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm (⌜Id⌝ x0ᵢ0 x0ᵢ1 x0ᵢ2)) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm (⌜Id⌝ x0ᵢ0 x0ᵢ1 x0ᵢ2)) ,ₚ unit) ,ₚ unit))) → IsNormal q → (El (⌜Id⌝ x0ᵢ0 x0ᵢ1 x0ᵢ2)) ⟶ᵀ u
 cd⟶ᵀEl₍5₎ᴸ1 {Γ} x0ᵢ0 x0ᵢ1 x0ᵢ2 u {q} dq nq =
   pay-σ (⊢conv dq (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ R₀)))) done nq
   ▷ λ { (_ , (_ , (_ , ((dF , _) , (nF , _))))) →
@@ -2171,11 +2183,11 @@ cd⟶ᵀEl₍5₎ᴸ1 {Γ} x0ᵢ0 x0ᵢ1 x0ᵢ2 u {q} dq nq =
     R₀ = (⟶*-trans {t = (PT⟶ᵀEl₆ᶜ0.CASE q𝒮 j (fst p) (c ,ₚ p ,ₚ unit))} {u = PT⟶ᵀEl₆ᶜ0.CASE q𝒮 j (kcId a0ᵢ0 a0ᵢ1 a0ᵢ2) (c ,ₚ p ,ₚ unit)} {v = ⌜ T⟶ᵀEl₆⁽0⁾ j c a0ᵢ0 a0ᵢ1 a0ᵢ2 ⌝ᵗ} (PT⟶ᵀEl₆ᶜ0.CASE-⟶ᵃ (prj-tup {ws = (f0 ∷ [])} unit (atᶜ 0))) (⟶*-trans {t = PT⟶ᵀEl₆ᶜ0.CASE q𝒮 j (kcId a0ᵢ0 a0ᵢ1 a0ᵢ2) (c ,ₚ p ,ₚ unit)} {u = ⌜ T⟶ᵀEl₆ q𝒮 j q0 cv0 ⌝ᵗ} {v = ⌜ T⟶ᵀEl₆⁽0⁾ j c a0ᵢ0 a0ᵢ1 a0ᵢ2 ⌝ᵗ} (PT⟶ᵀEl₆ᶜ0.case-β {q = q𝒮} {j = j} {pl = q0} {c = cv0} (atᵍ 1) (atʰ 15)) R₁))
 
 cd⟶ᵀEl₍5₎ : {Γ : Cx} (a0 : RTm (Γ)) (u : RTy Γ) {q : RTm ε} →
-  ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀEl₆ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm a0) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm a0) ,ₚ unit) ,ₚ unit))) → IsNormal q → (El a0) ⟶ᵀ u
+  ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀEl₆ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm a0) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm a0) ,ₚ unit) ,ₚ unit))) → IsNormal q → (El a0) ⟶ᵀ u
 cd⟶ᵀEl₍5₎ {Γ} a0 u {q} dq nq =
   pat-hit 1 15 (hdTm a0) dq₃ nq
   ▷ λ e → iscId a0 e
-  ▷ λ { (x0ᵢ0 , (x0ᵢ1 , (x0ᵢ2 , eqv))) → subst (λ z → (El z) ⟶ᵀ u) (sym eqv) (cd⟶ᵀEl₍5₎ᴸ1 x0ᵢ0 x0ᵢ1 x0ᵢ2 u (subst (λ z → ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀEl₆ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm z) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm z) ,ₚ unit) ,ₚ unit)))) eqv dq) nq) }
+  ▷ λ { (x0ᵢ0 , (x0ᵢ1 , (x0ᵢ2 , eqv))) → subst (λ z → (El z) ⟶ᵀ u) (sym eqv) (cd⟶ᵀEl₍5₎ᴸ1 x0ᵢ0 x0ᵢ1 x0ᵢ2 u (subst (λ z → ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀEl₆ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm z) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm z) ,ₚ unit) ,ₚ unit)))) eqv dq) nq) }
   where
     j f0 p c : RTm ε
     j = dep Γ
@@ -2183,11 +2195,11 @@ cd⟶ᵀEl₍5₎ {Γ} a0 u {q} dq nq =
     p = (f0 ,ₚ unit)
     c = quoteTy u
     dq₁ = ⊢conv dq (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ (PT⟶ᵀEl₆ᶜ0.CASE-⟶ᵃ (prj-tup {ws = (f0 ∷ [])} unit (atᶜ 0))))))
-    dq₂ = subst (λ z → ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀEl₆ᶜ0.CASE q𝒮 j z (c ,ₚ p ,ₚ unit)))) (quote-hdTm a0) dq₁
+    dq₂ = subst (λ z → ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀEl₆ᶜ0.CASE q𝒮 j z (c ,ₚ p ,ₚ unit)))) (quote-hdTm a0) dq₁
     dq₃ = ⊢conv dq₂ (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ (PT⟶ᵀEl₆ᶜ0.case-any {q = q𝒮} {j = j} {pl = pfTm a0} {c = (c ,ₚ p ,ₚ unit)} (atᵍ 1) (nhTm a0)))))
 
 cd⟶ᵀEl₍6₎ᴸ1 : {Γ : Cx} (u : RTy Γ) {q : RTm ε} →
-  ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀEl₇ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm (⌜Nat⌝ {Γ})) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm (⌜Nat⌝ {Γ})) ,ₚ unit) ,ₚ unit))) → IsNormal q → (El (⌜Nat⌝ {Γ})) ⟶ᵀ u
+  ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀEl₇ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm (⌜Nat⌝ {Γ})) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm (⌜Nat⌝ {Γ})) ,ₚ unit) ,ₚ unit))) → IsNormal q → (El (⌜Nat⌝ {Γ})) ⟶ᵀ u
 cd⟶ᵀEl₍6₎ᴸ1 {Γ} u {q} dq nq =
   pay-σ (⊢conv dq (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ R₀)))) done nq
   ▷ λ { (_ , (_ , (_ , ((dF , _) , (nF , _))))) →
@@ -2205,11 +2217,11 @@ cd⟶ᵀEl₍6₎ᴸ1 {Γ} u {q} dq nq =
     R₀ = (⟶*-trans {t = (PT⟶ᵀEl₇ᶜ0.CASE q𝒮 j (fst p) (c ,ₚ p ,ₚ unit))} {u = PT⟶ᵀEl₇ᶜ0.CASE q𝒮 j (kcNat) (c ,ₚ p ,ₚ unit)} {v = ⌜ T⟶ᵀEl₇⁽0⁾ j c ⌝ᵗ} (PT⟶ᵀEl₇ᶜ0.CASE-⟶ᵃ (prj-tup {ws = (f0 ∷ [])} unit (atᶜ 0))) (⟶*-trans {t = PT⟶ᵀEl₇ᶜ0.CASE q𝒮 j (kcNat) (c ,ₚ p ,ₚ unit)} {u = ⌜ T⟶ᵀEl₇ q𝒮 j q0 cv0 ⌝ᵗ} {v = ⌜ T⟶ᵀEl₇⁽0⁾ j c ⌝ᵗ} (PT⟶ᵀEl₇ᶜ0.case-β {q = q𝒮} {j = j} {pl = q0} {c = cv0} (atᵍ 1) (atʰ 34)) R₁))
 
 cd⟶ᵀEl₍6₎ : {Γ : Cx} (a0 : RTm (Γ)) (u : RTy Γ) {q : RTm ε} →
-  ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀEl₇ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm a0) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm a0) ,ₚ unit) ,ₚ unit))) → IsNormal q → (El a0) ⟶ᵀ u
+  ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀEl₇ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm a0) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm a0) ,ₚ unit) ,ₚ unit))) → IsNormal q → (El a0) ⟶ᵀ u
 cd⟶ᵀEl₍6₎ {Γ} a0 u {q} dq nq =
   pat-hit 1 34 (hdTm a0) dq₃ nq
   ▷ λ e → iscNat a0 e
-  ▷ λ { eqv → subst (λ z → (El z) ⟶ᵀ u) (sym eqv) (cd⟶ᵀEl₍6₎ᴸ1 u (subst (λ z → ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀEl₇ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm z) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm z) ,ₚ unit) ,ₚ unit)))) eqv dq) nq) }
+  ▷ λ { eqv → subst (λ z → (El z) ⟶ᵀ u) (sym eqv) (cd⟶ᵀEl₍6₎ᴸ1 u (subst (λ z → ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀEl₇ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm z) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm z) ,ₚ unit) ,ₚ unit)))) eqv dq) nq) }
   where
     j f0 p c : RTm ε
     j = dep Γ
@@ -2217,11 +2229,11 @@ cd⟶ᵀEl₍6₎ {Γ} a0 u {q} dq nq =
     p = (f0 ,ₚ unit)
     c = quoteTy u
     dq₁ = ⊢conv dq (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ (PT⟶ᵀEl₇ᶜ0.CASE-⟶ᵃ (prj-tup {ws = (f0 ∷ [])} unit (atᶜ 0))))))
-    dq₂ = subst (λ z → ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀEl₇ᶜ0.CASE q𝒮 j z (c ,ₚ p ,ₚ unit)))) (quote-hdTm a0) dq₁
+    dq₂ = subst (λ z → ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀEl₇ᶜ0.CASE q𝒮 j z (c ,ₚ p ,ₚ unit)))) (quote-hdTm a0) dq₁
     dq₃ = ⊢conv dq₂ (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ (PT⟶ᵀEl₇ᶜ0.case-any {q = q𝒮} {j = j} {pl = pfTm a0} {c = (c ,ₚ p ,ₚ unit)} (atᵍ 1) (nhTm a0)))))
 
 cd⟶ᵀEl₍7₎ᴸ1 : {Γ : Cx} (x0ᵢ0 : RTm (Γ)) (x0ᵢ1 : RTm (Γ)) (x0ᵢ2 : RTm (Γ)) (u : RTy Γ) {q : RTm ε} →
-  ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀEl₈ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm (⌜IMu⌝ x0ᵢ0 x0ᵢ1 x0ᵢ2)) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm (⌜IMu⌝ x0ᵢ0 x0ᵢ1 x0ᵢ2)) ,ₚ unit) ,ₚ unit))) → IsNormal q → (El (⌜IMu⌝ x0ᵢ0 x0ᵢ1 x0ᵢ2)) ⟶ᵀ u
+  ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀEl₈ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm (⌜IMu⌝ x0ᵢ0 x0ᵢ1 x0ᵢ2)) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm (⌜IMu⌝ x0ᵢ0 x0ᵢ1 x0ᵢ2)) ,ₚ unit) ,ₚ unit))) → IsNormal q → (El (⌜IMu⌝ x0ᵢ0 x0ᵢ1 x0ᵢ2)) ⟶ᵀ u
 cd⟶ᵀEl₍7₎ᴸ1 {Γ} x0ᵢ0 x0ᵢ1 x0ᵢ2 u {q} dq nq =
   pay-σ (⊢conv dq (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ R₀)))) done nq
   ▷ λ { (_ , (_ , (_ , ((dF , _) , (nF , _))))) →
@@ -2242,11 +2254,11 @@ cd⟶ᵀEl₍7₎ᴸ1 {Γ} x0ᵢ0 x0ᵢ1 x0ᵢ2 u {q} dq nq =
     R₀ = (⟶*-trans {t = (PT⟶ᵀEl₈ᶜ0.CASE q𝒮 j (fst p) (c ,ₚ p ,ₚ unit))} {u = PT⟶ᵀEl₈ᶜ0.CASE q𝒮 j (kcIMu a0ᵢ0 a0ᵢ1 a0ᵢ2) (c ,ₚ p ,ₚ unit)} {v = ⌜ T⟶ᵀEl₈⁽0⁾ j c a0ᵢ0 a0ᵢ1 a0ᵢ2 ⌝ᵗ} (PT⟶ᵀEl₈ᶜ0.CASE-⟶ᵃ (prj-tup {ws = (f0 ∷ [])} unit (atᶜ 0))) (⟶*-trans {t = PT⟶ᵀEl₈ᶜ0.CASE q𝒮 j (kcIMu a0ᵢ0 a0ᵢ1 a0ᵢ2) (c ,ₚ p ,ₚ unit)} {u = ⌜ T⟶ᵀEl₈ q𝒮 j q0 cv0 ⌝ᵗ} {v = ⌜ T⟶ᵀEl₈⁽0⁾ j c a0ᵢ0 a0ᵢ1 a0ᵢ2 ⌝ᵗ} (PT⟶ᵀEl₈ᶜ0.case-β {q = q𝒮} {j = j} {pl = q0} {c = cv0} (atᵍ 1) (atʰ 35)) R₁))
 
 cd⟶ᵀEl₍7₎ : {Γ : Cx} (a0 : RTm (Γ)) (u : RTy Γ) {q : RTm ε} →
-  ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀEl₈ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm a0) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm a0) ,ₚ unit) ,ₚ unit))) → IsNormal q → (El a0) ⟶ᵀ u
+  ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀEl₈ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm a0) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm a0) ,ₚ unit) ,ₚ unit))) → IsNormal q → (El a0) ⟶ᵀ u
 cd⟶ᵀEl₍7₎ {Γ} a0 u {q} dq nq =
   pat-hit 1 35 (hdTm a0) dq₃ nq
   ▷ λ e → iscIMu a0 e
-  ▷ λ { (x0ᵢ0 , (x0ᵢ1 , (x0ᵢ2 , eqv))) → subst (λ z → (El z) ⟶ᵀ u) (sym eqv) (cd⟶ᵀEl₍7₎ᴸ1 x0ᵢ0 x0ᵢ1 x0ᵢ2 u (subst (λ z → ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀEl₈ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm z) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm z) ,ₚ unit) ,ₚ unit)))) eqv dq) nq) }
+  ▷ λ { (x0ᵢ0 , (x0ᵢ1 , (x0ᵢ2 , eqv))) → subst (λ z → (El z) ⟶ᵀ u) (sym eqv) (cd⟶ᵀEl₍7₎ᴸ1 x0ᵢ0 x0ᵢ1 x0ᵢ2 u (subst (λ z → ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀEl₈ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm z) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm z) ,ₚ unit) ,ₚ unit)))) eqv dq) nq) }
   where
     j f0 p c : RTm ε
     j = dep Γ
@@ -2254,11 +2266,11 @@ cd⟶ᵀEl₍7₎ {Γ} a0 u {q} dq nq =
     p = (f0 ,ₚ unit)
     c = quoteTy u
     dq₁ = ⊢conv dq (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ (PT⟶ᵀEl₈ᶜ0.CASE-⟶ᵃ (prj-tup {ws = (f0 ∷ [])} unit (atᶜ 0))))))
-    dq₂ = subst (λ z → ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀEl₈ᶜ0.CASE q𝒮 j z (c ,ₚ p ,ₚ unit)))) (quote-hdTm a0) dq₁
+    dq₂ = subst (λ z → ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀEl₈ᶜ0.CASE q𝒮 j z (c ,ₚ p ,ₚ unit)))) (quote-hdTm a0) dq₁
     dq₃ = ⊢conv dq₂ (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ (PT⟶ᵀEl₈ᶜ0.case-any {q = q𝒮} {j = j} {pl = pfTm a0} {c = (c ,ₚ p ,ₚ unit)} (atᵍ 1) (nhTm a0)))))
 
 cd⟶ᵀEl₍8₎ᴸ1 : {Γ : Cx} (x0ᵢ0 : RTm (Γ)) (u : RTy Γ) {q : RTm ε} →
-  ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀEl₉ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm (⌜Fin⌝ x0ᵢ0)) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm (⌜Fin⌝ x0ᵢ0)) ,ₚ unit) ,ₚ unit))) → IsNormal q → (El (⌜Fin⌝ x0ᵢ0)) ⟶ᵀ u
+  ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀEl₉ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm (⌜Fin⌝ x0ᵢ0)) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm (⌜Fin⌝ x0ᵢ0)) ,ₚ unit) ,ₚ unit))) → IsNormal q → (El (⌜Fin⌝ x0ᵢ0)) ⟶ᵀ u
 cd⟶ᵀEl₍8₎ᴸ1 {Γ} x0ᵢ0 u {q} dq nq =
   pay-σ (⊢conv dq (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ R₀)))) done nq
   ▷ λ { (_ , (_ , (_ , ((dF , _) , (nF , _))))) →
@@ -2277,11 +2289,11 @@ cd⟶ᵀEl₍8₎ᴸ1 {Γ} x0ᵢ0 u {q} dq nq =
     R₀ = (⟶*-trans {t = (PT⟶ᵀEl₉ᶜ0.CASE q𝒮 j (fst p) (c ,ₚ p ,ₚ unit))} {u = PT⟶ᵀEl₉ᶜ0.CASE q𝒮 j (kcFin a0ᵢ0) (c ,ₚ p ,ₚ unit)} {v = ⌜ T⟶ᵀEl₉⁽0⁾ j c a0ᵢ0 ⌝ᵗ} (PT⟶ᵀEl₉ᶜ0.CASE-⟶ᵃ (prj-tup {ws = (f0 ∷ [])} unit (atᶜ 0))) (⟶*-trans {t = PT⟶ᵀEl₉ᶜ0.CASE q𝒮 j (kcFin a0ᵢ0) (c ,ₚ p ,ₚ unit)} {u = ⌜ T⟶ᵀEl₉ q𝒮 j q0 cv0 ⌝ᵗ} {v = ⌜ T⟶ᵀEl₉⁽0⁾ j c a0ᵢ0 ⌝ᵗ} (PT⟶ᵀEl₉ᶜ0.case-β {q = q𝒮} {j = j} {pl = q0} {c = cv0} (atᵍ 1) (atʰ 36)) R₁))
 
 cd⟶ᵀEl₍8₎ : {Γ : Cx} (a0 : RTm (Γ)) (u : RTy Γ) {q : RTm ε} →
-  ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀEl₉ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm a0) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm a0) ,ₚ unit) ,ₚ unit))) → IsNormal q → (El a0) ⟶ᵀ u
+  ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀEl₉ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm a0) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm a0) ,ₚ unit) ,ₚ unit))) → IsNormal q → (El a0) ⟶ᵀ u
 cd⟶ᵀEl₍8₎ {Γ} a0 u {q} dq nq =
   pat-hit 1 36 (hdTm a0) dq₃ nq
   ▷ λ e → iscFin a0 e
-  ▷ λ { (x0ᵢ0 , eqv) → subst (λ z → (El z) ⟶ᵀ u) (sym eqv) (cd⟶ᵀEl₍8₎ᴸ1 x0ᵢ0 u (subst (λ z → ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀEl₉ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm z) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm z) ,ₚ unit) ,ₚ unit)))) eqv dq) nq) }
+  ▷ λ { (x0ᵢ0 , eqv) → subst (λ z → (El z) ⟶ᵀ u) (sym eqv) (cd⟶ᵀEl₍8₎ᴸ1 x0ᵢ0 u (subst (λ z → ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀEl₉ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm z) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm z) ,ₚ unit) ,ₚ unit)))) eqv dq) nq) }
   where
     j f0 p c : RTm ε
     j = dep Γ
@@ -2289,11 +2301,11 @@ cd⟶ᵀEl₍8₎ {Γ} a0 u {q} dq nq =
     p = (f0 ,ₚ unit)
     c = quoteTy u
     dq₁ = ⊢conv dq (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ (PT⟶ᵀEl₉ᶜ0.CASE-⟶ᵃ (prj-tup {ws = (f0 ∷ [])} unit (atᶜ 0))))))
-    dq₂ = subst (λ z → ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀEl₉ᶜ0.CASE q𝒮 j z (c ,ₚ p ,ₚ unit)))) (quote-hdTm a0) dq₁
+    dq₂ = subst (λ z → ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀEl₉ᶜ0.CASE q𝒮 j z (c ,ₚ p ,ₚ unit)))) (quote-hdTm a0) dq₁
     dq₃ = ⊢conv dq₂ (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ (PT⟶ᵀEl₉ᶜ0.case-any {q = q𝒮} {j = j} {pl = pfTm a0} {c = (c ,ₚ p ,ₚ unit)} (atᵍ 1) (nhTm a0)))))
 
 cd⟶ᵀEl₍9₎ᴸ1 : {Γ : Cx} (u : RTy Γ) {q : RTm ε} →
-  ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀEl₁₀ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm (⌜Unit⌝ {Γ})) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm (⌜Unit⌝ {Γ})) ,ₚ unit) ,ₚ unit))) → IsNormal q → (El (⌜Unit⌝ {Γ})) ⟶ᵀ u
+  ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀEl₁₀ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm (⌜Unit⌝ {Γ})) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm (⌜Unit⌝ {Γ})) ,ₚ unit) ,ₚ unit))) → IsNormal q → (El (⌜Unit⌝ {Γ})) ⟶ᵀ u
 cd⟶ᵀEl₍9₎ᴸ1 {Γ} u {q} dq nq =
   pay-σ (⊢conv dq (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ R₀)))) done nq
   ▷ λ { (_ , (_ , (_ , ((dF , _) , (nF , _))))) →
@@ -2311,11 +2323,11 @@ cd⟶ᵀEl₍9₎ᴸ1 {Γ} u {q} dq nq =
     R₀ = (⟶*-trans {t = (PT⟶ᵀEl₁₀ᶜ0.CASE q𝒮 j (fst p) (c ,ₚ p ,ₚ unit))} {u = PT⟶ᵀEl₁₀ᶜ0.CASE q𝒮 j (kcUnit) (c ,ₚ p ,ₚ unit)} {v = ⌜ T⟶ᵀEl₁₀⁽0⁾ j c ⌝ᵗ} (PT⟶ᵀEl₁₀ᶜ0.CASE-⟶ᵃ (prj-tup {ws = (f0 ∷ [])} unit (atᶜ 0))) (⟶*-trans {t = PT⟶ᵀEl₁₀ᶜ0.CASE q𝒮 j (kcUnit) (c ,ₚ p ,ₚ unit)} {u = ⌜ T⟶ᵀEl₁₀ q𝒮 j q0 cv0 ⌝ᵗ} {v = ⌜ T⟶ᵀEl₁₀⁽0⁾ j c ⌝ᵗ} (PT⟶ᵀEl₁₀ᶜ0.case-β {q = q𝒮} {j = j} {pl = q0} {c = cv0} (atᵍ 1) (atʰ 37)) R₁))
 
 cd⟶ᵀEl₍9₎ : {Γ : Cx} (a0 : RTm (Γ)) (u : RTy Γ) {q : RTm ε} →
-  ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀEl₁₀ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm a0) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm a0) ,ₚ unit) ,ₚ unit))) → IsNormal q → (El a0) ⟶ᵀ u
+  ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀEl₁₀ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm a0) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm a0) ,ₚ unit) ,ₚ unit))) → IsNormal q → (El a0) ⟶ᵀ u
 cd⟶ᵀEl₍9₎ {Γ} a0 u {q} dq nq =
   pat-hit 1 37 (hdTm a0) dq₃ nq
   ▷ λ e → iscUnit a0 e
-  ▷ λ { eqv → subst (λ z → (El z) ⟶ᵀ u) (sym eqv) (cd⟶ᵀEl₍9₎ᴸ1 u (subst (λ z → ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀEl₁₀ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm z) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm z) ,ₚ unit) ,ₚ unit)))) eqv dq) nq) }
+  ▷ λ { eqv → subst (λ z → (El z) ⟶ᵀ u) (sym eqv) (cd⟶ᵀEl₍9₎ᴸ1 u (subst (λ z → ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀEl₁₀ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTm z) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTm z) ,ₚ unit) ,ₚ unit)))) eqv dq) nq) }
   where
     j f0 p c : RTm ε
     j = dep Γ
@@ -2323,11 +2335,11 @@ cd⟶ᵀEl₍9₎ {Γ} a0 u {q} dq nq =
     p = (f0 ,ₚ unit)
     c = quoteTy u
     dq₁ = ⊢conv dq (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ (PT⟶ᵀEl₁₀ᶜ0.CASE-⟶ᵃ (prj-tup {ws = (f0 ∷ [])} unit (atᶜ 0))))))
-    dq₂ = subst (λ z → ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀEl₁₀ᶜ0.CASE q𝒮 j z (c ,ₚ p ,ₚ unit)))) (quote-hdTm a0) dq₁
+    dq₂ = subst (λ z → ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀEl₁₀ᶜ0.CASE q𝒮 j z (c ,ₚ p ,ₚ unit)))) (quote-hdTm a0) dq₁
     dq₃ = ⊢conv dq₂ (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ (PT⟶ᵀEl₁₀ᶜ0.case-any {q = q𝒮} {j = j} {pl = pfTm a0} {c = (c ,ₚ p ,ₚ unit)} (atᵍ 1) (nhTm a0)))))
 
 cd⟶ᵀDIh₍4₎ᴸ1 : {Γ : Cx} (a0 : RTm (Γ)) (a1 : RTy (Γ ∙ ∙)) (a3 : RTm (Γ)) (u : RTy Γ) {q : RTm ε} →
-  ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀDIh₅ᶜ0.CASE q𝒮 (dep Γ) (fst (snd (snd ((quoteTm a0) ,ₚ (quoteTy a1) ,ₚ (quoteTm (dι {Γ})) ,ₚ (quoteTm a3) ,ₚ unit)))) ((quoteTy u) ,ₚ ((quoteTm a0) ,ₚ (quoteTy a1) ,ₚ (quoteTm (dι {Γ})) ,ₚ (quoteTm a3) ,ₚ unit) ,ₚ unit))) → IsNormal q → (DIh a0 a1 (dι {Γ}) a3) ⟶ᵀ u
+  ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀDIh₅ᶜ0.CASE q𝒮 (dep Γ) (fst (snd (snd ((quoteTm a0) ,ₚ (quoteTy a1) ,ₚ (quoteTm (dι {Γ})) ,ₚ (quoteTm a3) ,ₚ unit)))) ((quoteTy u) ,ₚ ((quoteTm a0) ,ₚ (quoteTy a1) ,ₚ (quoteTm (dι {Γ})) ,ₚ (quoteTm a3) ,ₚ unit) ,ₚ unit))) → IsNormal q → (DIh a0 a1 (dι {Γ}) a3) ⟶ᵀ u
 cd⟶ᵀDIh₍4₎ᴸ1 {Γ} a0 a1 a3 u {q} dq nq =
   pay-σ (⊢conv dq (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ R₀)))) done nq
   ▷ λ { (_ , (_ , (_ , ((dF , _) , (nF , _))))) →
@@ -2348,11 +2360,11 @@ cd⟶ᵀDIh₍4₎ᴸ1 {Γ} a0 a1 a3 u {q} dq nq =
     R₀ = (⟶*-trans {t = (PT⟶ᵀDIh₅ᶜ0.CASE q𝒮 j (fst (snd (snd p))) (c ,ₚ p ,ₚ unit))} {u = PT⟶ᵀDIh₅ᶜ0.CASE q𝒮 j (kdI) (c ,ₚ p ,ₚ unit)} {v = ⌜ T⟶ᵀDIh₅⁽0⁾ j c ⌝ᵗ} (PT⟶ᵀDIh₅ᶜ0.CASE-⟶ᵃ (prj-tup {ws = (f0 ∷ f1 ∷ f2 ∷ f3 ∷ [])} unit (atᶜ 2))) (⟶*-trans {t = PT⟶ᵀDIh₅ᶜ0.CASE q𝒮 j (kdI) (c ,ₚ p ,ₚ unit)} {u = ⌜ T⟶ᵀDIh₅ q𝒮 j q0 cv0 ⌝ᵗ} {v = ⌜ T⟶ᵀDIh₅⁽0⁾ j c ⌝ᵗ} (PT⟶ᵀDIh₅ᶜ0.case-β {q = q𝒮} {j = j} {pl = q0} {c = cv0} (atᵍ 1) (atʰ 24)) R₁))
 
 cd⟶ᵀDIh₍4₎ : {Γ : Cx} (a0 : RTm (Γ)) (a1 : RTy (Γ ∙ ∙)) (a2 : RTm (Γ)) (a3 : RTm (Γ)) (u : RTy Γ) {q : RTm ε} →
-  ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀDIh₅ᶜ0.CASE q𝒮 (dep Γ) (fst (snd (snd ((quoteTm a0) ,ₚ (quoteTy a1) ,ₚ (quoteTm a2) ,ₚ (quoteTm a3) ,ₚ unit)))) ((quoteTy u) ,ₚ ((quoteTm a0) ,ₚ (quoteTy a1) ,ₚ (quoteTm a2) ,ₚ (quoteTm a3) ,ₚ unit) ,ₚ unit))) → IsNormal q → (DIh a0 a1 a2 a3) ⟶ᵀ u
+  ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀDIh₅ᶜ0.CASE q𝒮 (dep Γ) (fst (snd (snd ((quoteTm a0) ,ₚ (quoteTy a1) ,ₚ (quoteTm a2) ,ₚ (quoteTm a3) ,ₚ unit)))) ((quoteTy u) ,ₚ ((quoteTm a0) ,ₚ (quoteTy a1) ,ₚ (quoteTm a2) ,ₚ (quoteTm a3) ,ₚ unit) ,ₚ unit))) → IsNormal q → (DIh a0 a1 a2 a3) ⟶ᵀ u
 cd⟶ᵀDIh₍4₎ {Γ} a0 a1 a2 a3 u {q} dq nq =
   pat-hit 1 24 (hdTm a2) dq₃ nq
   ▷ λ e → isdI a2 e
-  ▷ λ { eqv → subst (λ z → (DIh a0 a1 z a3) ⟶ᵀ u) (sym eqv) (cd⟶ᵀDIh₍4₎ᴸ1 a0 a1 a3 u (subst (λ z → ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀDIh₅ᶜ0.CASE q𝒮 (dep Γ) (fst (snd (snd ((quoteTm a0) ,ₚ (quoteTy a1) ,ₚ (quoteTm z) ,ₚ (quoteTm a3) ,ₚ unit)))) ((quoteTy u) ,ₚ ((quoteTm a0) ,ₚ (quoteTy a1) ,ₚ (quoteTm z) ,ₚ (quoteTm a3) ,ₚ unit) ,ₚ unit)))) eqv dq) nq) }
+  ▷ λ { eqv → subst (λ z → (DIh a0 a1 z a3) ⟶ᵀ u) (sym eqv) (cd⟶ᵀDIh₍4₎ᴸ1 a0 a1 a3 u (subst (λ z → ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀDIh₅ᶜ0.CASE q𝒮 (dep Γ) (fst (snd (snd ((quoteTm a0) ,ₚ (quoteTy a1) ,ₚ (quoteTm z) ,ₚ (quoteTm a3) ,ₚ unit)))) ((quoteTy u) ,ₚ ((quoteTm a0) ,ₚ (quoteTy a1) ,ₚ (quoteTm z) ,ₚ (quoteTm a3) ,ₚ unit) ,ₚ unit)))) eqv dq) nq) }
   where
     j f0 f1 f2 f3 p c : RTm ε
     j = dep Γ
@@ -2363,11 +2375,11 @@ cd⟶ᵀDIh₍4₎ {Γ} a0 a1 a2 a3 u {q} dq nq =
     p = (f0 ,ₚ f1 ,ₚ f2 ,ₚ f3 ,ₚ unit)
     c = quoteTy u
     dq₁ = ⊢conv dq (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ (PT⟶ᵀDIh₅ᶜ0.CASE-⟶ᵃ (prj-tup {ws = (f0 ∷ f1 ∷ f2 ∷ f3 ∷ [])} unit (atᶜ 2))))))
-    dq₂ = subst (λ z → ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀDIh₅ᶜ0.CASE q𝒮 j z (c ,ₚ p ,ₚ unit)))) (quote-hdTm a2) dq₁
+    dq₂ = subst (λ z → ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀDIh₅ᶜ0.CASE q𝒮 j z (c ,ₚ p ,ₚ unit)))) (quote-hdTm a2) dq₁
     dq₃ = ⊢conv dq₂ (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ (PT⟶ᵀDIh₅ᶜ0.case-any {q = q𝒮} {j = j} {pl = pfTm a2} {c = (c ,ₚ p ,ₚ unit)} (atᵍ 1) (nhTm a2)))))
 
 cd⟶ᵀDIh₍5₎ᴸ1 : {Γ : Cx} (a0 : RTm (Γ)) (a1 : RTy (Γ ∙ ∙)) (a3 : RTm (Γ)) (x0ᵢ0 : RTm (Γ)) (x0ᵢ1 : RTm (Γ)) (u : RTy Γ) {q : RTm ε} →
-  ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀDIh₆ᶜ0.CASE q𝒮 (dep Γ) (fst (snd (snd ((quoteTm a0) ,ₚ (quoteTy a1) ,ₚ (quoteTm (dσ x0ᵢ0 x0ᵢ1)) ,ₚ (quoteTm a3) ,ₚ unit)))) ((quoteTy u) ,ₚ ((quoteTm a0) ,ₚ (quoteTy a1) ,ₚ (quoteTm (dσ x0ᵢ0 x0ᵢ1)) ,ₚ (quoteTm a3) ,ₚ unit) ,ₚ unit))) → IsNormal q → (DIh a0 a1 (dσ x0ᵢ0 x0ᵢ1) a3) ⟶ᵀ u
+  ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀDIh₆ᶜ0.CASE q𝒮 (dep Γ) (fst (snd (snd ((quoteTm a0) ,ₚ (quoteTy a1) ,ₚ (quoteTm (dσ x0ᵢ0 x0ᵢ1)) ,ₚ (quoteTm a3) ,ₚ unit)))) ((quoteTy u) ,ₚ ((quoteTm a0) ,ₚ (quoteTy a1) ,ₚ (quoteTm (dσ x0ᵢ0 x0ᵢ1)) ,ₚ (quoteTm a3) ,ₚ unit) ,ₚ unit))) → IsNormal q → (DIh a0 a1 (dσ x0ᵢ0 x0ᵢ1) a3) ⟶ᵀ u
 cd⟶ᵀDIh₍5₎ᴸ1 {Γ} a0 a1 a3 x0ᵢ0 x0ᵢ1 u {q} dq nq =
   pay-σ (⊢conv dq (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ R₀)))) done nq
   ▷ λ { (_ , (_ , (_ , ((dF , _) , (nF , _))))) →
@@ -2390,11 +2402,11 @@ cd⟶ᵀDIh₍5₎ᴸ1 {Γ} a0 a1 a3 x0ᵢ0 x0ᵢ1 u {q} dq nq =
     R₀ = (⟶*-trans {t = (PT⟶ᵀDIh₆ᶜ0.CASE q𝒮 j (fst (snd (snd p))) (c ,ₚ p ,ₚ unit))} {u = PT⟶ᵀDIh₆ᶜ0.CASE q𝒮 j (kdS a0ᵢ0 a0ᵢ1) (c ,ₚ p ,ₚ unit)} {v = ⌜ T⟶ᵀDIh₆⁽0⁾ j c f0 f1 f3 a0ᵢ1 ⌝ᵗ} (PT⟶ᵀDIh₆ᶜ0.CASE-⟶ᵃ (prj-tup {ws = (f0 ∷ f1 ∷ f2 ∷ f3 ∷ [])} unit (atᶜ 2))) (⟶*-trans {t = PT⟶ᵀDIh₆ᶜ0.CASE q𝒮 j (kdS a0ᵢ0 a0ᵢ1) (c ,ₚ p ,ₚ unit)} {u = ⌜ T⟶ᵀDIh₆ q𝒮 j q0 cv0 ⌝ᵗ} {v = ⌜ T⟶ᵀDIh₆⁽0⁾ j c f0 f1 f3 a0ᵢ1 ⌝ᵗ} (PT⟶ᵀDIh₆ᶜ0.case-β {q = q𝒮} {j = j} {pl = q0} {c = cv0} (atᵍ 1) (atʰ 25)) R₁))
 
 cd⟶ᵀDIh₍5₎ : {Γ : Cx} (a0 : RTm (Γ)) (a1 : RTy (Γ ∙ ∙)) (a2 : RTm (Γ)) (a3 : RTm (Γ)) (u : RTy Γ) {q : RTm ε} →
-  ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀDIh₆ᶜ0.CASE q𝒮 (dep Γ) (fst (snd (snd ((quoteTm a0) ,ₚ (quoteTy a1) ,ₚ (quoteTm a2) ,ₚ (quoteTm a3) ,ₚ unit)))) ((quoteTy u) ,ₚ ((quoteTm a0) ,ₚ (quoteTy a1) ,ₚ (quoteTm a2) ,ₚ (quoteTm a3) ,ₚ unit) ,ₚ unit))) → IsNormal q → (DIh a0 a1 a2 a3) ⟶ᵀ u
+  ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀDIh₆ᶜ0.CASE q𝒮 (dep Γ) (fst (snd (snd ((quoteTm a0) ,ₚ (quoteTy a1) ,ₚ (quoteTm a2) ,ₚ (quoteTm a3) ,ₚ unit)))) ((quoteTy u) ,ₚ ((quoteTm a0) ,ₚ (quoteTy a1) ,ₚ (quoteTm a2) ,ₚ (quoteTm a3) ,ₚ unit) ,ₚ unit))) → IsNormal q → (DIh a0 a1 a2 a3) ⟶ᵀ u
 cd⟶ᵀDIh₍5₎ {Γ} a0 a1 a2 a3 u {q} dq nq =
   pat-hit 1 25 (hdTm a2) dq₃ nq
   ▷ λ e → isdS a2 e
-  ▷ λ { (x0ᵢ0 , (x0ᵢ1 , eqv)) → subst (λ z → (DIh a0 a1 z a3) ⟶ᵀ u) (sym eqv) (cd⟶ᵀDIh₍5₎ᴸ1 a0 a1 a3 x0ᵢ0 x0ᵢ1 u (subst (λ z → ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀDIh₆ᶜ0.CASE q𝒮 (dep Γ) (fst (snd (snd ((quoteTm a0) ,ₚ (quoteTy a1) ,ₚ (quoteTm z) ,ₚ (quoteTm a3) ,ₚ unit)))) ((quoteTy u) ,ₚ ((quoteTm a0) ,ₚ (quoteTy a1) ,ₚ (quoteTm z) ,ₚ (quoteTm a3) ,ₚ unit) ,ₚ unit)))) eqv dq) nq) }
+  ▷ λ { (x0ᵢ0 , (x0ᵢ1 , eqv)) → subst (λ z → (DIh a0 a1 z a3) ⟶ᵀ u) (sym eqv) (cd⟶ᵀDIh₍5₎ᴸ1 a0 a1 a3 x0ᵢ0 x0ᵢ1 u (subst (λ z → ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀDIh₆ᶜ0.CASE q𝒮 (dep Γ) (fst (snd (snd ((quoteTm a0) ,ₚ (quoteTy a1) ,ₚ (quoteTm z) ,ₚ (quoteTm a3) ,ₚ unit)))) ((quoteTy u) ,ₚ ((quoteTm a0) ,ₚ (quoteTy a1) ,ₚ (quoteTm z) ,ₚ (quoteTm a3) ,ₚ unit) ,ₚ unit)))) eqv dq) nq) }
   where
     j f0 f1 f2 f3 p c : RTm ε
     j = dep Γ
@@ -2405,11 +2417,11 @@ cd⟶ᵀDIh₍5₎ {Γ} a0 a1 a2 a3 u {q} dq nq =
     p = (f0 ,ₚ f1 ,ₚ f2 ,ₚ f3 ,ₚ unit)
     c = quoteTy u
     dq₁ = ⊢conv dq (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ (PT⟶ᵀDIh₆ᶜ0.CASE-⟶ᵃ (prj-tup {ws = (f0 ∷ f1 ∷ f2 ∷ f3 ∷ [])} unit (atᶜ 2))))))
-    dq₂ = subst (λ z → ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀDIh₆ᶜ0.CASE q𝒮 j z (c ,ₚ p ,ₚ unit)))) (quote-hdTm a2) dq₁
+    dq₂ = subst (λ z → ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀDIh₆ᶜ0.CASE q𝒮 j z (c ,ₚ p ,ₚ unit)))) (quote-hdTm a2) dq₁
     dq₃ = ⊢conv dq₂ (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ (PT⟶ᵀDIh₆ᶜ0.case-any {q = q𝒮} {j = j} {pl = pfTm a2} {c = (c ,ₚ p ,ₚ unit)} (atᵍ 1) (nhTm a2)))))
 
 cd⟶ᵀDIh₍6₎ᴸ1 : {Γ : Cx} (a0 : RTm (Γ)) (a1 : RTy (Γ ∙ ∙)) (a3 : RTm (Γ)) (x0ᵢ0 : RTm (Γ)) (x0ᵢ1 : RTm (Γ)) (u : RTy Γ) {q : RTm ε} →
-  ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀDIh₇ᶜ0.CASE q𝒮 (dep Γ) (fst (snd (snd ((quoteTm a0) ,ₚ (quoteTy a1) ,ₚ (quoteTm (dρ x0ᵢ0 x0ᵢ1)) ,ₚ (quoteTm a3) ,ₚ unit)))) ((quoteTy u) ,ₚ ((quoteTm a0) ,ₚ (quoteTy a1) ,ₚ (quoteTm (dρ x0ᵢ0 x0ᵢ1)) ,ₚ (quoteTm a3) ,ₚ unit) ,ₚ unit))) → IsNormal q → (DIh a0 a1 (dρ x0ᵢ0 x0ᵢ1) a3) ⟶ᵀ u
+  ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀDIh₇ᶜ0.CASE q𝒮 (dep Γ) (fst (snd (snd ((quoteTm a0) ,ₚ (quoteTy a1) ,ₚ (quoteTm (dρ x0ᵢ0 x0ᵢ1)) ,ₚ (quoteTm a3) ,ₚ unit)))) ((quoteTy u) ,ₚ ((quoteTm a0) ,ₚ (quoteTy a1) ,ₚ (quoteTm (dρ x0ᵢ0 x0ᵢ1)) ,ₚ (quoteTm a3) ,ₚ unit) ,ₚ unit))) → IsNormal q → (DIh a0 a1 (dρ x0ᵢ0 x0ᵢ1) a3) ⟶ᵀ u
 cd⟶ᵀDIh₍6₎ᴸ1 {Γ} a0 a1 a3 x0ᵢ0 x0ᵢ1 u {q} dq nq =
   pay-σ (⊢conv dq (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ R₀)))) done nq
   ▷ λ { (_ , (_ , (_ , ((dF , _) , (nF , _))))) →
@@ -2432,11 +2444,11 @@ cd⟶ᵀDIh₍6₎ᴸ1 {Γ} a0 a1 a3 x0ᵢ0 x0ᵢ1 u {q} dq nq =
     R₀ = (⟶*-trans {t = (PT⟶ᵀDIh₇ᶜ0.CASE q𝒮 j (fst (snd (snd p))) (c ,ₚ p ,ₚ unit))} {u = PT⟶ᵀDIh₇ᶜ0.CASE q𝒮 j (kdR a0ᵢ0 a0ᵢ1) (c ,ₚ p ,ₚ unit)} {v = ⌜ T⟶ᵀDIh₇⁽0⁾ j c f0 f1 f3 a0ᵢ0 a0ᵢ1 ⌝ᵗ} (PT⟶ᵀDIh₇ᶜ0.CASE-⟶ᵃ (prj-tup {ws = (f0 ∷ f1 ∷ f2 ∷ f3 ∷ [])} unit (atᶜ 2))) (⟶*-trans {t = PT⟶ᵀDIh₇ᶜ0.CASE q𝒮 j (kdR a0ᵢ0 a0ᵢ1) (c ,ₚ p ,ₚ unit)} {u = ⌜ T⟶ᵀDIh₇ q𝒮 j q0 cv0 ⌝ᵗ} {v = ⌜ T⟶ᵀDIh₇⁽0⁾ j c f0 f1 f3 a0ᵢ0 a0ᵢ1 ⌝ᵗ} (PT⟶ᵀDIh₇ᶜ0.case-β {q = q𝒮} {j = j} {pl = q0} {c = cv0} (atᵍ 1) (atʰ 26)) R₁))
 
 cd⟶ᵀDIh₍6₎ : {Γ : Cx} (a0 : RTm (Γ)) (a1 : RTy (Γ ∙ ∙)) (a2 : RTm (Γ)) (a3 : RTm (Γ)) (u : RTy Γ) {q : RTm ε} →
-  ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀDIh₇ᶜ0.CASE q𝒮 (dep Γ) (fst (snd (snd ((quoteTm a0) ,ₚ (quoteTy a1) ,ₚ (quoteTm a2) ,ₚ (quoteTm a3) ,ₚ unit)))) ((quoteTy u) ,ₚ ((quoteTm a0) ,ₚ (quoteTy a1) ,ₚ (quoteTm a2) ,ₚ (quoteTm a3) ,ₚ unit) ,ₚ unit))) → IsNormal q → (DIh a0 a1 a2 a3) ⟶ᵀ u
+  ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀDIh₇ᶜ0.CASE q𝒮 (dep Γ) (fst (snd (snd ((quoteTm a0) ,ₚ (quoteTy a1) ,ₚ (quoteTm a2) ,ₚ (quoteTm a3) ,ₚ unit)))) ((quoteTy u) ,ₚ ((quoteTm a0) ,ₚ (quoteTy a1) ,ₚ (quoteTm a2) ,ₚ (quoteTm a3) ,ₚ unit) ,ₚ unit))) → IsNormal q → (DIh a0 a1 a2 a3) ⟶ᵀ u
 cd⟶ᵀDIh₍6₎ {Γ} a0 a1 a2 a3 u {q} dq nq =
   pat-hit 1 26 (hdTm a2) dq₃ nq
   ▷ λ e → isdR a2 e
-  ▷ λ { (x0ᵢ0 , (x0ᵢ1 , eqv)) → subst (λ z → (DIh a0 a1 z a3) ⟶ᵀ u) (sym eqv) (cd⟶ᵀDIh₍6₎ᴸ1 a0 a1 a3 x0ᵢ0 x0ᵢ1 u (subst (λ z → ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀDIh₇ᶜ0.CASE q𝒮 (dep Γ) (fst (snd (snd ((quoteTm a0) ,ₚ (quoteTy a1) ,ₚ (quoteTm z) ,ₚ (quoteTm a3) ,ₚ unit)))) ((quoteTy u) ,ₚ ((quoteTm a0) ,ₚ (quoteTy a1) ,ₚ (quoteTm z) ,ₚ (quoteTm a3) ,ₚ unit) ,ₚ unit)))) eqv dq) nq) }
+  ▷ λ { (x0ᵢ0 , (x0ᵢ1 , eqv)) → subst (λ z → (DIh a0 a1 z a3) ⟶ᵀ u) (sym eqv) (cd⟶ᵀDIh₍6₎ᴸ1 a0 a1 a3 x0ᵢ0 x0ᵢ1 u (subst (λ z → ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀDIh₇ᶜ0.CASE q𝒮 (dep Γ) (fst (snd (snd ((quoteTm a0) ,ₚ (quoteTy a1) ,ₚ (quoteTm z) ,ₚ (quoteTm a3) ,ₚ unit)))) ((quoteTy u) ,ₚ ((quoteTm a0) ,ₚ (quoteTy a1) ,ₚ (quoteTm z) ,ₚ (quoteTm a3) ,ₚ unit) ,ₚ unit)))) eqv dq) nq) }
   where
     j f0 f1 f2 f3 p c : RTm ε
     j = dep Γ
@@ -2447,11 +2459,11 @@ cd⟶ᵀDIh₍6₎ {Γ} a0 a1 a2 a3 u {q} dq nq =
     p = (f0 ,ₚ f1 ,ₚ f2 ,ₚ f3 ,ₚ unit)
     c = quoteTy u
     dq₁ = ⊢conv dq (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ (PT⟶ᵀDIh₇ᶜ0.CASE-⟶ᵃ (prj-tup {ws = (f0 ∷ f1 ∷ f2 ∷ f3 ∷ [])} unit (atᶜ 2))))))
-    dq₂ = subst (λ z → ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀDIh₇ᶜ0.CASE q𝒮 j z (c ,ₚ p ,ₚ unit)))) (quote-hdTm a2) dq₁
+    dq₂ = subst (λ z → ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀDIh₇ᶜ0.CASE q𝒮 j z (c ,ₚ p ,ₚ unit)))) (quote-hdTm a2) dq₁
     dq₃ = ⊢conv dq₂ (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ (PT⟶ᵀDIh₇ᶜ0.case-any {q = q𝒮} {j = j} {pl = pfTm a2} {c = (c ,ₚ p ,ₚ unit)} (atᵍ 1) (nhTm a2)))))
 
 cd⟶ᵀHom₍3₎ᴸ2 : {Γ : Cx} (a2 : RTm (Γ)) (u : RTy Γ) {q : RTm ε} →
-  ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀHom₄ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTy (Nat {Γ})) ,ₚ (quoteTm (nzero {Γ})) ,ₚ (quoteTm a2) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTy (Nat {Γ})) ,ₚ (quoteTm (nzero {Γ})) ,ₚ (quoteTm a2) ,ₚ unit) ,ₚ unit))) → IsNormal q → (Hom (Nat {Γ}) (nzero {Γ}) a2) ⟶ᵀ u
+  ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀHom₄ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTy (Nat {Γ})) ,ₚ (quoteTm (nzero {Γ})) ,ₚ (quoteTm a2) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTy (Nat {Γ})) ,ₚ (quoteTm (nzero {Γ})) ,ₚ (quoteTm a2) ,ₚ unit) ,ₚ unit))) → IsNormal q → (Hom (Nat {Γ}) (nzero {Γ}) a2) ⟶ᵀ u
 cd⟶ᵀHom₍3₎ᴸ2 {Γ} a2 u {q} dq nq =
   pay-σ (⊢conv dq (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ R₀)))) done nq
   ▷ λ { (_ , (_ , (_ , ((dF , _) , (nF , _))))) →
@@ -2473,11 +2485,11 @@ cd⟶ᵀHom₍3₎ᴸ2 {Γ} a2 u {q} dq nq =
     R₀ = (⟶*-trans {t = (PT⟶ᵀHom₄ᶜ0.CASE q𝒮 j (fst p) (c ,ₚ p ,ₚ unit))} {u = PT⟶ᵀHom₄ᶜ0.CASE q𝒮 j (kNat) (c ,ₚ p ,ₚ unit)} {v = ⌜ T⟶ᵀHom₄⁽0⁾ j c ⌝ᵗ} (PT⟶ᵀHom₄ᶜ0.CASE-⟶ᵃ (prj-tup {ws = (f0 ∷ f1 ∷ f2 ∷ [])} unit (atᶜ 0))) (⟶*-trans {t = PT⟶ᵀHom₄ᶜ0.CASE q𝒮 j (kNat) (c ,ₚ p ,ₚ unit)} {u = PT⟶ᵀHom₄ᶜ1.CASE q𝒮 j (fst (snd (fst (snd cv0)))) ((fst cv0) ,ₚ (fst (snd cv0)) ,ₚ q0 ,ₚ unit)} {v = ⌜ T⟶ᵀHom₄⁽0⁾ j c ⌝ᵗ} (PT⟶ᵀHom₄ᶜ0.case-β {q = q𝒮} {j = j} {pl = q0} {c = cv0} (atᵍ 0) (atʰ 7)) (⟶*-trans {t = PT⟶ᵀHom₄ᶜ1.CASE q𝒮 j (fst (snd (fst (snd cv0)))) ((fst cv0) ,ₚ (fst (snd cv0)) ,ₚ q0 ,ₚ unit)} {u = PT⟶ᵀHom₄ᶜ1.CASE q𝒮 j (knzero) ((fst cv0) ,ₚ (fst (snd cv0)) ,ₚ q0 ,ₚ unit)} {v = ⌜ T⟶ᵀHom₄⁽0⁾ j c ⌝ᵗ} (PT⟶ᵀHom₄ᶜ1.CASE-⟶ᵃ (⟶*-trans (prj-mono 1 (prj-tup {ws = (c ∷ p ∷ [])} unit (atᶜ 1))) (prj-tup {ws = (f0 ∷ f1 ∷ f2 ∷ [])} unit (atᶜ 1)))) (⟶*-trans {t = PT⟶ᵀHom₄ᶜ1.CASE q𝒮 j (knzero) ((fst cv0) ,ₚ (fst (snd cv0)) ,ₚ q0 ,ₚ unit)} {u = PT⟶ᵀHom₄ᶜ1.CASE q𝒮 j (knzero) cv1} {v = ⌜ T⟶ᵀHom₄⁽0⁾ j c ⌝ᵗ} (PT⟶ᵀHom₄ᶜ1.CASE-⟶ᶜ (tup-mono {w = unit} ((prj-tup {ws = (c ∷ p ∷ [])} unit (atᶜ 0)) ∷ʳ (prj-tup {ws = (c ∷ p ∷ [])} unit (atᶜ 1)) ∷ʳ done ∷ʳ []ʳ))) (⟶*-trans {t = PT⟶ᵀHom₄ᶜ1.CASE q𝒮 j (knzero) cv1} {u = ⌜ T⟶ᵀHom₄ q𝒮 j q1 cv1 ⌝ᵗ} {v = ⌜ T⟶ᵀHom₄⁽0⁾ j c ⌝ᵗ} (PT⟶ᵀHom₄ᶜ1.case-β {q = q𝒮} {j = j} {pl = q1} {c = cv1} (atᵍ 1) (atʰ 19)) R₁)))))
 
 cd⟶ᵀHom₍3₎ᴸ1 : {Γ : Cx} (a1 : RTm (Γ)) (a2 : RTm (Γ)) (u : RTy Γ) {q : RTm ε} →
-  ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀHom₄ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTy (Nat {Γ})) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTy (Nat {Γ})) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit) ,ₚ unit))) → IsNormal q → (Hom (Nat {Γ}) a1 a2) ⟶ᵀ u
+  ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀHom₄ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTy (Nat {Γ})) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTy (Nat {Γ})) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit) ,ₚ unit))) → IsNormal q → (Hom (Nat {Γ}) a1 a2) ⟶ᵀ u
 cd⟶ᵀHom₍3₎ᴸ1 {Γ} a1 a2 u {q} dq nq =
   pat-hit 1 19 (hdTm a1) dq₃ nq
   ▷ λ e → isnzero a1 e
-  ▷ λ { eqv → subst (λ z → (Hom (Nat {Γ}) z a2) ⟶ᵀ u) (sym eqv) (cd⟶ᵀHom₍3₎ᴸ2 a2 u (subst (λ z → ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀHom₄ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTy (Nat {Γ})) ,ₚ (quoteTm z) ,ₚ (quoteTm a2) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTy (Nat {Γ})) ,ₚ (quoteTm z) ,ₚ (quoteTm a2) ,ₚ unit) ,ₚ unit)))) eqv dq) nq) }
+  ▷ λ { eqv → subst (λ z → (Hom (Nat {Γ}) z a2) ⟶ᵀ u) (sym eqv) (cd⟶ᵀHom₍3₎ᴸ2 a2 u (subst (λ z → ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀHom₄ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTy (Nat {Γ})) ,ₚ (quoteTm z) ,ₚ (quoteTm a2) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTy (Nat {Γ})) ,ₚ (quoteTm z) ,ₚ (quoteTm a2) ,ₚ unit) ,ₚ unit)))) eqv dq) nq) }
   where
     j f0 f1 f2 p c q0 cv0 cv1 : RTm ε
     j = dep Γ
@@ -2490,15 +2502,15 @@ cd⟶ᵀHom₍3₎ᴸ1 {Γ} a1 a2 u {q} dq nq =
     cv0 = (c ,ₚ p ,ₚ unit)
     cv1 = (c ,ₚ p ,ₚ q0 ,ₚ unit)
     dq₁ = ⊢conv dq (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ (⟶*-trans {t = (PT⟶ᵀHom₄ᶜ0.CASE q𝒮 j (fst p) (c ,ₚ p ,ₚ unit))} {u = PT⟶ᵀHom₄ᶜ0.CASE q𝒮 j (kNat) (c ,ₚ p ,ₚ unit)} {v = PT⟶ᵀHom₄ᶜ1.CASE q𝒮 j f1 cv1} (PT⟶ᵀHom₄ᶜ0.CASE-⟶ᵃ (prj-tup {ws = (f0 ∷ f1 ∷ f2 ∷ [])} unit (atᶜ 0))) (⟶*-trans {t = PT⟶ᵀHom₄ᶜ0.CASE q𝒮 j (kNat) (c ,ₚ p ,ₚ unit)} {u = PT⟶ᵀHom₄ᶜ1.CASE q𝒮 j (fst (snd (fst (snd cv0)))) ((fst cv0) ,ₚ (fst (snd cv0)) ,ₚ q0 ,ₚ unit)} {v = PT⟶ᵀHom₄ᶜ1.CASE q𝒮 j f1 cv1} (PT⟶ᵀHom₄ᶜ0.case-β {q = q𝒮} {j = j} {pl = q0} {c = cv0} (atᵍ 0) (atʰ 7)) (⟶*-trans {t = PT⟶ᵀHom₄ᶜ1.CASE q𝒮 j (fst (snd (fst (snd cv0)))) ((fst cv0) ,ₚ (fst (snd cv0)) ,ₚ q0 ,ₚ unit)} {u = PT⟶ᵀHom₄ᶜ1.CASE q𝒮 j f1 ((fst cv0) ,ₚ (fst (snd cv0)) ,ₚ q0 ,ₚ unit)} {v = PT⟶ᵀHom₄ᶜ1.CASE q𝒮 j f1 cv1} (PT⟶ᵀHom₄ᶜ1.CASE-⟶ᵃ (⟶*-trans (prj-mono 1 (prj-tup {ws = (c ∷ p ∷ [])} unit (atᶜ 1))) (prj-tup {ws = (f0 ∷ f1 ∷ f2 ∷ [])} unit (atᶜ 1)))) (PT⟶ᵀHom₄ᶜ1.CASE-⟶ᶜ (tup-mono {w = unit} ((prj-tup {ws = (c ∷ p ∷ [])} unit (atᶜ 0)) ∷ʳ (prj-tup {ws = (c ∷ p ∷ [])} unit (atᶜ 1)) ∷ʳ done ∷ʳ []ʳ)))))))))
-    dq₂ = subst (λ z → ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀHom₄ᶜ1.CASE q𝒮 j z cv1))) (quote-hdTm a1) dq₁
+    dq₂ = subst (λ z → ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀHom₄ᶜ1.CASE q𝒮 j z cv1))) (quote-hdTm a1) dq₁
     dq₃ = ⊢conv dq₂ (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ (PT⟶ᵀHom₄ᶜ1.case-any {q = q𝒮} {j = j} {pl = pfTm a1} {c = cv1} (atᵍ 1) (nhTm a1)))))
 
 cd⟶ᵀHom₍3₎ : {Γ : Cx} (a0 : RTy (Γ)) (a1 : RTm (Γ)) (a2 : RTm (Γ)) (u : RTy Γ) {q : RTm ε} →
-  ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀHom₄ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTy a0) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTy a0) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit) ,ₚ unit))) → IsNormal q → (Hom a0 a1 a2) ⟶ᵀ u
+  ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀHom₄ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTy a0) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTy a0) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit) ,ₚ unit))) → IsNormal q → (Hom a0 a1 a2) ⟶ᵀ u
 cd⟶ᵀHom₍3₎ {Γ} a0 a1 a2 u {q} dq nq =
   pat-hit 0 7 (hdTy a0) dq₃ nq
   ▷ λ e → isNat a0 e
-  ▷ λ { eqv → subst (λ z → (Hom z a1 a2) ⟶ᵀ u) (sym eqv) (cd⟶ᵀHom₍3₎ᴸ1 a1 a2 u (subst (λ z → ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀHom₄ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTy z) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTy z) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit) ,ₚ unit)))) eqv dq) nq) }
+  ▷ λ { eqv → subst (λ z → (Hom z a1 a2) ⟶ᵀ u) (sym eqv) (cd⟶ᵀHom₍3₎ᴸ1 a1 a2 u (subst (λ z → ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀHom₄ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTy z) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTy z) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit) ,ₚ unit)))) eqv dq) nq) }
   where
     j f0 f1 f2 p c : RTm ε
     j = dep Γ
@@ -2508,11 +2520,11 @@ cd⟶ᵀHom₍3₎ {Γ} a0 a1 a2 u {q} dq nq =
     p = (f0 ,ₚ f1 ,ₚ f2 ,ₚ unit)
     c = quoteTy u
     dq₁ = ⊢conv dq (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ (PT⟶ᵀHom₄ᶜ0.CASE-⟶ᵃ (prj-tup {ws = (f0 ∷ f1 ∷ f2 ∷ [])} unit (atᶜ 0))))))
-    dq₂ = subst (λ z → ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀHom₄ᶜ0.CASE q𝒮 j z (c ,ₚ p ,ₚ unit)))) (quote-hdTy a0) dq₁
+    dq₂ = subst (λ z → ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀHom₄ᶜ0.CASE q𝒮 j z (c ,ₚ p ,ₚ unit)))) (quote-hdTy a0) dq₁
     dq₃ = ⊢conv dq₂ (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ (PT⟶ᵀHom₄ᶜ0.case-any {q = q𝒮} {j = j} {pl = pfTy a0} {c = (c ,ₚ p ,ₚ unit)} (atᵍ 0) (nhTy a0)))))
 
 cd⟶ᵀHom₍4₎ᴸ3 : {Γ : Cx} (x1ᵢ0 : RTm (Γ)) (u : RTy Γ) {q : RTm ε} →
-  ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀHom₅ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTy (Nat {Γ})) ,ₚ (quoteTm (nsuc x1ᵢ0)) ,ₚ (quoteTm (nzero {Γ})) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTy (Nat {Γ})) ,ₚ (quoteTm (nsuc x1ᵢ0)) ,ₚ (quoteTm (nzero {Γ})) ,ₚ unit) ,ₚ unit))) → IsNormal q → (Hom (Nat {Γ}) (nsuc x1ᵢ0) (nzero {Γ})) ⟶ᵀ u
+  ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀHom₅ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTy (Nat {Γ})) ,ₚ (quoteTm (nsuc x1ᵢ0)) ,ₚ (quoteTm (nzero {Γ})) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTy (Nat {Γ})) ,ₚ (quoteTm (nsuc x1ᵢ0)) ,ₚ (quoteTm (nzero {Γ})) ,ₚ unit) ,ₚ unit))) → IsNormal q → (Hom (Nat {Γ}) (nsuc x1ᵢ0) (nzero {Γ})) ⟶ᵀ u
 cd⟶ᵀHom₍4₎ᴸ3 {Γ} x1ᵢ0 u {q} dq nq =
   pay-σ (⊢conv dq (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ R₀)))) done nq
   ▷ λ { (_ , (_ , (_ , ((dF , _) , (nF , _))))) →
@@ -2537,11 +2549,11 @@ cd⟶ᵀHom₍4₎ᴸ3 {Γ} x1ᵢ0 u {q} dq nq =
     R₀ = (⟶*-trans {t = (PT⟶ᵀHom₅ᶜ0.CASE q𝒮 j (fst p) (c ,ₚ p ,ₚ unit))} {u = PT⟶ᵀHom₅ᶜ0.CASE q𝒮 j (kNat) (c ,ₚ p ,ₚ unit)} {v = ⌜ T⟶ᵀHom₅⁽0⁾ j c ⌝ᵗ} (PT⟶ᵀHom₅ᶜ0.CASE-⟶ᵃ (prj-tup {ws = (f0 ∷ f1 ∷ f2 ∷ [])} unit (atᶜ 0))) (⟶*-trans {t = PT⟶ᵀHom₅ᶜ0.CASE q𝒮 j (kNat) (c ,ₚ p ,ₚ unit)} {u = PT⟶ᵀHom₅ᶜ1.CASE q𝒮 j (fst (snd (fst (snd cv0)))) ((fst cv0) ,ₚ (fst (snd cv0)) ,ₚ q0 ,ₚ unit)} {v = ⌜ T⟶ᵀHom₅⁽0⁾ j c ⌝ᵗ} (PT⟶ᵀHom₅ᶜ0.case-β {q = q𝒮} {j = j} {pl = q0} {c = cv0} (atᵍ 0) (atʰ 7)) (⟶*-trans {t = PT⟶ᵀHom₅ᶜ1.CASE q𝒮 j (fst (snd (fst (snd cv0)))) ((fst cv0) ,ₚ (fst (snd cv0)) ,ₚ q0 ,ₚ unit)} {u = PT⟶ᵀHom₅ᶜ1.CASE q𝒮 j (knsuc a1ᵢ0) ((fst cv0) ,ₚ (fst (snd cv0)) ,ₚ q0 ,ₚ unit)} {v = ⌜ T⟶ᵀHom₅⁽0⁾ j c ⌝ᵗ} (PT⟶ᵀHom₅ᶜ1.CASE-⟶ᵃ (⟶*-trans (prj-mono 1 (prj-tup {ws = (c ∷ p ∷ [])} unit (atᶜ 1))) (prj-tup {ws = (f0 ∷ f1 ∷ f2 ∷ [])} unit (atᶜ 1)))) (⟶*-trans {t = PT⟶ᵀHom₅ᶜ1.CASE q𝒮 j (knsuc a1ᵢ0) ((fst cv0) ,ₚ (fst (snd cv0)) ,ₚ q0 ,ₚ unit)} {u = PT⟶ᵀHom₅ᶜ1.CASE q𝒮 j (knsuc a1ᵢ0) cv1} {v = ⌜ T⟶ᵀHom₅⁽0⁾ j c ⌝ᵗ} (PT⟶ᵀHom₅ᶜ1.CASE-⟶ᶜ (tup-mono {w = unit} ((prj-tup {ws = (c ∷ p ∷ [])} unit (atᶜ 0)) ∷ʳ (prj-tup {ws = (c ∷ p ∷ [])} unit (atᶜ 1)) ∷ʳ done ∷ʳ []ʳ))) (⟶*-trans {t = PT⟶ᵀHom₅ᶜ1.CASE q𝒮 j (knsuc a1ᵢ0) cv1} {u = PT⟶ᵀHom₅ᶜ2.CASE q𝒮 j (fst (snd (snd (fst (snd cv1))))) ((fst cv1) ,ₚ (fst (snd cv1)) ,ₚ (fst (snd (snd cv1))) ,ₚ q1 ,ₚ unit)} {v = ⌜ T⟶ᵀHom₅⁽0⁾ j c ⌝ᵗ} (PT⟶ᵀHom₅ᶜ1.case-β {q = q𝒮} {j = j} {pl = q1} {c = cv1} (atᵍ 1) (atʰ 20)) (⟶*-trans {t = PT⟶ᵀHom₅ᶜ2.CASE q𝒮 j (fst (snd (snd (fst (snd cv1))))) ((fst cv1) ,ₚ (fst (snd cv1)) ,ₚ (fst (snd (snd cv1))) ,ₚ q1 ,ₚ unit)} {u = PT⟶ᵀHom₅ᶜ2.CASE q𝒮 j (knzero) ((fst cv1) ,ₚ (fst (snd cv1)) ,ₚ (fst (snd (snd cv1))) ,ₚ q1 ,ₚ unit)} {v = ⌜ T⟶ᵀHom₅⁽0⁾ j c ⌝ᵗ} (PT⟶ᵀHom₅ᶜ2.CASE-⟶ᵃ (⟶*-trans (prj-mono 2 (prj-tup {ws = (c ∷ p ∷ q0 ∷ [])} unit (atᶜ 1))) (prj-tup {ws = (f0 ∷ f1 ∷ f2 ∷ [])} unit (atᶜ 2)))) (⟶*-trans {t = PT⟶ᵀHom₅ᶜ2.CASE q𝒮 j (knzero) ((fst cv1) ,ₚ (fst (snd cv1)) ,ₚ (fst (snd (snd cv1))) ,ₚ q1 ,ₚ unit)} {u = PT⟶ᵀHom₅ᶜ2.CASE q𝒮 j (knzero) cv2} {v = ⌜ T⟶ᵀHom₅⁽0⁾ j c ⌝ᵗ} (PT⟶ᵀHom₅ᶜ2.CASE-⟶ᶜ (tup-mono {w = unit} ((prj-tup {ws = (c ∷ p ∷ q0 ∷ [])} unit (atᶜ 0)) ∷ʳ (prj-tup {ws = (c ∷ p ∷ q0 ∷ [])} unit (atᶜ 1)) ∷ʳ (prj-tup {ws = (c ∷ p ∷ q0 ∷ [])} unit (atᶜ 2)) ∷ʳ done ∷ʳ []ʳ))) (⟶*-trans {t = PT⟶ᵀHom₅ᶜ2.CASE q𝒮 j (knzero) cv2} {u = ⌜ T⟶ᵀHom₅ q𝒮 j q2 cv2 ⌝ᵗ} {v = ⌜ T⟶ᵀHom₅⁽0⁾ j c ⌝ᵗ} (PT⟶ᵀHom₅ᶜ2.case-β {q = q𝒮} {j = j} {pl = q2} {c = cv2} (atᵍ 1) (atʰ 19)) R₁))))))))
 
 cd⟶ᵀHom₍4₎ᴸ2 : {Γ : Cx} (a2 : RTm (Γ)) (x1ᵢ0 : RTm (Γ)) (u : RTy Γ) {q : RTm ε} →
-  ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀHom₅ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTy (Nat {Γ})) ,ₚ (quoteTm (nsuc x1ᵢ0)) ,ₚ (quoteTm a2) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTy (Nat {Γ})) ,ₚ (quoteTm (nsuc x1ᵢ0)) ,ₚ (quoteTm a2) ,ₚ unit) ,ₚ unit))) → IsNormal q → (Hom (Nat {Γ}) (nsuc x1ᵢ0) a2) ⟶ᵀ u
+  ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀHom₅ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTy (Nat {Γ})) ,ₚ (quoteTm (nsuc x1ᵢ0)) ,ₚ (quoteTm a2) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTy (Nat {Γ})) ,ₚ (quoteTm (nsuc x1ᵢ0)) ,ₚ (quoteTm a2) ,ₚ unit) ,ₚ unit))) → IsNormal q → (Hom (Nat {Γ}) (nsuc x1ᵢ0) a2) ⟶ᵀ u
 cd⟶ᵀHom₍4₎ᴸ2 {Γ} a2 x1ᵢ0 u {q} dq nq =
   pat-hit 1 19 (hdTm a2) dq₃ nq
   ▷ λ e → isnzero a2 e
-  ▷ λ { eqv → subst (λ z → (Hom (Nat {Γ}) (nsuc x1ᵢ0) z) ⟶ᵀ u) (sym eqv) (cd⟶ᵀHom₍4₎ᴸ3 x1ᵢ0 u (subst (λ z → ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀHom₅ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTy (Nat {Γ})) ,ₚ (quoteTm (nsuc x1ᵢ0)) ,ₚ (quoteTm z) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTy (Nat {Γ})) ,ₚ (quoteTm (nsuc x1ᵢ0)) ,ₚ (quoteTm z) ,ₚ unit) ,ₚ unit)))) eqv dq) nq) }
+  ▷ λ { eqv → subst (λ z → (Hom (Nat {Γ}) (nsuc x1ᵢ0) z) ⟶ᵀ u) (sym eqv) (cd⟶ᵀHom₍4₎ᴸ3 x1ᵢ0 u (subst (λ z → ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀHom₅ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTy (Nat {Γ})) ,ₚ (quoteTm (nsuc x1ᵢ0)) ,ₚ (quoteTm z) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTy (Nat {Γ})) ,ₚ (quoteTm (nsuc x1ᵢ0)) ,ₚ (quoteTm z) ,ₚ unit) ,ₚ unit)))) eqv dq) nq) }
   where
     j f0 f1 f2 a1ᵢ0 p c q0 q1 cv0 cv1 cv2 : RTm ε
     j = dep Γ
@@ -2557,15 +2569,15 @@ cd⟶ᵀHom₍4₎ᴸ2 {Γ} a2 x1ᵢ0 u {q} dq nq =
     cv1 = (c ,ₚ p ,ₚ q0 ,ₚ unit)
     cv2 = (c ,ₚ p ,ₚ q0 ,ₚ q1 ,ₚ unit)
     dq₁ = ⊢conv dq (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ (⟶*-trans {t = (PT⟶ᵀHom₅ᶜ0.CASE q𝒮 j (fst p) (c ,ₚ p ,ₚ unit))} {u = PT⟶ᵀHom₅ᶜ0.CASE q𝒮 j (kNat) (c ,ₚ p ,ₚ unit)} {v = PT⟶ᵀHom₅ᶜ2.CASE q𝒮 j f2 cv2} (PT⟶ᵀHom₅ᶜ0.CASE-⟶ᵃ (prj-tup {ws = (f0 ∷ f1 ∷ f2 ∷ [])} unit (atᶜ 0))) (⟶*-trans {t = PT⟶ᵀHom₅ᶜ0.CASE q𝒮 j (kNat) (c ,ₚ p ,ₚ unit)} {u = PT⟶ᵀHom₅ᶜ1.CASE q𝒮 j (fst (snd (fst (snd cv0)))) ((fst cv0) ,ₚ (fst (snd cv0)) ,ₚ q0 ,ₚ unit)} {v = PT⟶ᵀHom₅ᶜ2.CASE q𝒮 j f2 cv2} (PT⟶ᵀHom₅ᶜ0.case-β {q = q𝒮} {j = j} {pl = q0} {c = cv0} (atᵍ 0) (atʰ 7)) (⟶*-trans {t = PT⟶ᵀHom₅ᶜ1.CASE q𝒮 j (fst (snd (fst (snd cv0)))) ((fst cv0) ,ₚ (fst (snd cv0)) ,ₚ q0 ,ₚ unit)} {u = PT⟶ᵀHom₅ᶜ1.CASE q𝒮 j (knsuc a1ᵢ0) ((fst cv0) ,ₚ (fst (snd cv0)) ,ₚ q0 ,ₚ unit)} {v = PT⟶ᵀHom₅ᶜ2.CASE q𝒮 j f2 cv2} (PT⟶ᵀHom₅ᶜ1.CASE-⟶ᵃ (⟶*-trans (prj-mono 1 (prj-tup {ws = (c ∷ p ∷ [])} unit (atᶜ 1))) (prj-tup {ws = (f0 ∷ f1 ∷ f2 ∷ [])} unit (atᶜ 1)))) (⟶*-trans {t = PT⟶ᵀHom₅ᶜ1.CASE q𝒮 j (knsuc a1ᵢ0) ((fst cv0) ,ₚ (fst (snd cv0)) ,ₚ q0 ,ₚ unit)} {u = PT⟶ᵀHom₅ᶜ1.CASE q𝒮 j (knsuc a1ᵢ0) cv1} {v = PT⟶ᵀHom₅ᶜ2.CASE q𝒮 j f2 cv2} (PT⟶ᵀHom₅ᶜ1.CASE-⟶ᶜ (tup-mono {w = unit} ((prj-tup {ws = (c ∷ p ∷ [])} unit (atᶜ 0)) ∷ʳ (prj-tup {ws = (c ∷ p ∷ [])} unit (atᶜ 1)) ∷ʳ done ∷ʳ []ʳ))) (⟶*-trans {t = PT⟶ᵀHom₅ᶜ1.CASE q𝒮 j (knsuc a1ᵢ0) cv1} {u = PT⟶ᵀHom₅ᶜ2.CASE q𝒮 j (fst (snd (snd (fst (snd cv1))))) ((fst cv1) ,ₚ (fst (snd cv1)) ,ₚ (fst (snd (snd cv1))) ,ₚ q1 ,ₚ unit)} {v = PT⟶ᵀHom₅ᶜ2.CASE q𝒮 j f2 cv2} (PT⟶ᵀHom₅ᶜ1.case-β {q = q𝒮} {j = j} {pl = q1} {c = cv1} (atᵍ 1) (atʰ 20)) (⟶*-trans {t = PT⟶ᵀHom₅ᶜ2.CASE q𝒮 j (fst (snd (snd (fst (snd cv1))))) ((fst cv1) ,ₚ (fst (snd cv1)) ,ₚ (fst (snd (snd cv1))) ,ₚ q1 ,ₚ unit)} {u = PT⟶ᵀHom₅ᶜ2.CASE q𝒮 j f2 ((fst cv1) ,ₚ (fst (snd cv1)) ,ₚ (fst (snd (snd cv1))) ,ₚ q1 ,ₚ unit)} {v = PT⟶ᵀHom₅ᶜ2.CASE q𝒮 j f2 cv2} (PT⟶ᵀHom₅ᶜ2.CASE-⟶ᵃ (⟶*-trans (prj-mono 2 (prj-tup {ws = (c ∷ p ∷ q0 ∷ [])} unit (atᶜ 1))) (prj-tup {ws = (f0 ∷ f1 ∷ f2 ∷ [])} unit (atᶜ 2)))) (PT⟶ᵀHom₅ᶜ2.CASE-⟶ᶜ (tup-mono {w = unit} ((prj-tup {ws = (c ∷ p ∷ q0 ∷ [])} unit (atᶜ 0)) ∷ʳ (prj-tup {ws = (c ∷ p ∷ q0 ∷ [])} unit (atᶜ 1)) ∷ʳ (prj-tup {ws = (c ∷ p ∷ q0 ∷ [])} unit (atᶜ 2)) ∷ʳ done ∷ʳ []ʳ))))))))))))
-    dq₂ = subst (λ z → ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀHom₅ᶜ2.CASE q𝒮 j z cv2))) (quote-hdTm a2) dq₁
+    dq₂ = subst (λ z → ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀHom₅ᶜ2.CASE q𝒮 j z cv2))) (quote-hdTm a2) dq₁
     dq₃ = ⊢conv dq₂ (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ (PT⟶ᵀHom₅ᶜ2.case-any {q = q𝒮} {j = j} {pl = pfTm a2} {c = cv2} (atᵍ 1) (nhTm a2)))))
 
 cd⟶ᵀHom₍4₎ᴸ1 : {Γ : Cx} (a1 : RTm (Γ)) (a2 : RTm (Γ)) (u : RTy Γ) {q : RTm ε} →
-  ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀHom₅ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTy (Nat {Γ})) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTy (Nat {Γ})) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit) ,ₚ unit))) → IsNormal q → (Hom (Nat {Γ}) a1 a2) ⟶ᵀ u
+  ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀHom₅ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTy (Nat {Γ})) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTy (Nat {Γ})) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit) ,ₚ unit))) → IsNormal q → (Hom (Nat {Γ}) a1 a2) ⟶ᵀ u
 cd⟶ᵀHom₍4₎ᴸ1 {Γ} a1 a2 u {q} dq nq =
   pat-hit 1 20 (hdTm a1) dq₃ nq
   ▷ λ e → isnsuc a1 e
-  ▷ λ { (x1ᵢ0 , eqv) → subst (λ z → (Hom (Nat {Γ}) z a2) ⟶ᵀ u) (sym eqv) (cd⟶ᵀHom₍4₎ᴸ2 a2 x1ᵢ0 u (subst (λ z → ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀHom₅ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTy (Nat {Γ})) ,ₚ (quoteTm z) ,ₚ (quoteTm a2) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTy (Nat {Γ})) ,ₚ (quoteTm z) ,ₚ (quoteTm a2) ,ₚ unit) ,ₚ unit)))) eqv dq) nq) }
+  ▷ λ { (x1ᵢ0 , eqv) → subst (λ z → (Hom (Nat {Γ}) z a2) ⟶ᵀ u) (sym eqv) (cd⟶ᵀHom₍4₎ᴸ2 a2 x1ᵢ0 u (subst (λ z → ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀHom₅ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTy (Nat {Γ})) ,ₚ (quoteTm z) ,ₚ (quoteTm a2) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTy (Nat {Γ})) ,ₚ (quoteTm z) ,ₚ (quoteTm a2) ,ₚ unit) ,ₚ unit)))) eqv dq) nq) }
   where
     j f0 f1 f2 p c q0 cv0 cv1 : RTm ε
     j = dep Γ
@@ -2578,15 +2590,15 @@ cd⟶ᵀHom₍4₎ᴸ1 {Γ} a1 a2 u {q} dq nq =
     cv0 = (c ,ₚ p ,ₚ unit)
     cv1 = (c ,ₚ p ,ₚ q0 ,ₚ unit)
     dq₁ = ⊢conv dq (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ (⟶*-trans {t = (PT⟶ᵀHom₅ᶜ0.CASE q𝒮 j (fst p) (c ,ₚ p ,ₚ unit))} {u = PT⟶ᵀHom₅ᶜ0.CASE q𝒮 j (kNat) (c ,ₚ p ,ₚ unit)} {v = PT⟶ᵀHom₅ᶜ1.CASE q𝒮 j f1 cv1} (PT⟶ᵀHom₅ᶜ0.CASE-⟶ᵃ (prj-tup {ws = (f0 ∷ f1 ∷ f2 ∷ [])} unit (atᶜ 0))) (⟶*-trans {t = PT⟶ᵀHom₅ᶜ0.CASE q𝒮 j (kNat) (c ,ₚ p ,ₚ unit)} {u = PT⟶ᵀHom₅ᶜ1.CASE q𝒮 j (fst (snd (fst (snd cv0)))) ((fst cv0) ,ₚ (fst (snd cv0)) ,ₚ q0 ,ₚ unit)} {v = PT⟶ᵀHom₅ᶜ1.CASE q𝒮 j f1 cv1} (PT⟶ᵀHom₅ᶜ0.case-β {q = q𝒮} {j = j} {pl = q0} {c = cv0} (atᵍ 0) (atʰ 7)) (⟶*-trans {t = PT⟶ᵀHom₅ᶜ1.CASE q𝒮 j (fst (snd (fst (snd cv0)))) ((fst cv0) ,ₚ (fst (snd cv0)) ,ₚ q0 ,ₚ unit)} {u = PT⟶ᵀHom₅ᶜ1.CASE q𝒮 j f1 ((fst cv0) ,ₚ (fst (snd cv0)) ,ₚ q0 ,ₚ unit)} {v = PT⟶ᵀHom₅ᶜ1.CASE q𝒮 j f1 cv1} (PT⟶ᵀHom₅ᶜ1.CASE-⟶ᵃ (⟶*-trans (prj-mono 1 (prj-tup {ws = (c ∷ p ∷ [])} unit (atᶜ 1))) (prj-tup {ws = (f0 ∷ f1 ∷ f2 ∷ [])} unit (atᶜ 1)))) (PT⟶ᵀHom₅ᶜ1.CASE-⟶ᶜ (tup-mono {w = unit} ((prj-tup {ws = (c ∷ p ∷ [])} unit (atᶜ 0)) ∷ʳ (prj-tup {ws = (c ∷ p ∷ [])} unit (atᶜ 1)) ∷ʳ done ∷ʳ []ʳ)))))))))
-    dq₂ = subst (λ z → ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀHom₅ᶜ1.CASE q𝒮 j z cv1))) (quote-hdTm a1) dq₁
+    dq₂ = subst (λ z → ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀHom₅ᶜ1.CASE q𝒮 j z cv1))) (quote-hdTm a1) dq₁
     dq₃ = ⊢conv dq₂ (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ (PT⟶ᵀHom₅ᶜ1.case-any {q = q𝒮} {j = j} {pl = pfTm a1} {c = cv1} (atᵍ 1) (nhTm a1)))))
 
 cd⟶ᵀHom₍4₎ : {Γ : Cx} (a0 : RTy (Γ)) (a1 : RTm (Γ)) (a2 : RTm (Γ)) (u : RTy Γ) {q : RTm ε} →
-  ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀHom₅ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTy a0) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTy a0) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit) ,ₚ unit))) → IsNormal q → (Hom a0 a1 a2) ⟶ᵀ u
+  ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀHom₅ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTy a0) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTy a0) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit) ,ₚ unit))) → IsNormal q → (Hom a0 a1 a2) ⟶ᵀ u
 cd⟶ᵀHom₍4₎ {Γ} a0 a1 a2 u {q} dq nq =
   pat-hit 0 7 (hdTy a0) dq₃ nq
   ▷ λ e → isNat a0 e
-  ▷ λ { eqv → subst (λ z → (Hom z a1 a2) ⟶ᵀ u) (sym eqv) (cd⟶ᵀHom₍4₎ᴸ1 a1 a2 u (subst (λ z → ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀHom₅ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTy z) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTy z) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit) ,ₚ unit)))) eqv dq) nq) }
+  ▷ λ { eqv → subst (λ z → (Hom z a1 a2) ⟶ᵀ u) (sym eqv) (cd⟶ᵀHom₍4₎ᴸ1 a1 a2 u (subst (λ z → ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀHom₅ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTy z) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTy z) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit) ,ₚ unit)))) eqv dq) nq) }
   where
     j f0 f1 f2 p c : RTm ε
     j = dep Γ
@@ -2596,11 +2608,11 @@ cd⟶ᵀHom₍4₎ {Γ} a0 a1 a2 u {q} dq nq =
     p = (f0 ,ₚ f1 ,ₚ f2 ,ₚ unit)
     c = quoteTy u
     dq₁ = ⊢conv dq (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ (PT⟶ᵀHom₅ᶜ0.CASE-⟶ᵃ (prj-tup {ws = (f0 ∷ f1 ∷ f2 ∷ [])} unit (atᶜ 0))))))
-    dq₂ = subst (λ z → ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀHom₅ᶜ0.CASE q𝒮 j z (c ,ₚ p ,ₚ unit)))) (quote-hdTy a0) dq₁
+    dq₂ = subst (λ z → ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀHom₅ᶜ0.CASE q𝒮 j z (c ,ₚ p ,ₚ unit)))) (quote-hdTy a0) dq₁
     dq₃ = ⊢conv dq₂ (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ (PT⟶ᵀHom₅ᶜ0.case-any {q = q𝒮} {j = j} {pl = pfTy a0} {c = (c ,ₚ p ,ₚ unit)} (atᵍ 0) (nhTy a0)))))
 
 cd⟶ᵀHom₍5₎ᴸ3 : {Γ : Cx} (x1ᵢ0 : RTm (Γ)) (x2ᵢ0 : RTm (Γ)) (u : RTy Γ) {q : RTm ε} →
-  ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀHom₆ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTy (Nat {Γ})) ,ₚ (quoteTm (nsuc x1ᵢ0)) ,ₚ (quoteTm (nsuc x2ᵢ0)) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTy (Nat {Γ})) ,ₚ (quoteTm (nsuc x1ᵢ0)) ,ₚ (quoteTm (nsuc x2ᵢ0)) ,ₚ unit) ,ₚ unit))) → IsNormal q → (Hom (Nat {Γ}) (nsuc x1ᵢ0) (nsuc x2ᵢ0)) ⟶ᵀ u
+  ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀHom₆ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTy (Nat {Γ})) ,ₚ (quoteTm (nsuc x1ᵢ0)) ,ₚ (quoteTm (nsuc x2ᵢ0)) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTy (Nat {Γ})) ,ₚ (quoteTm (nsuc x1ᵢ0)) ,ₚ (quoteTm (nsuc x2ᵢ0)) ,ₚ unit) ,ₚ unit))) → IsNormal q → (Hom (Nat {Γ}) (nsuc x1ᵢ0) (nsuc x2ᵢ0)) ⟶ᵀ u
 cd⟶ᵀHom₍5₎ᴸ3 {Γ} x1ᵢ0 x2ᵢ0 u {q} dq nq =
   pay-σ (⊢conv dq (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ R₀)))) done nq
   ▷ λ { (_ , (_ , (_ , ((dF , _) , (nF , _))))) →
@@ -2626,11 +2638,11 @@ cd⟶ᵀHom₍5₎ᴸ3 {Γ} x1ᵢ0 x2ᵢ0 u {q} dq nq =
     R₀ = (⟶*-trans {t = (PT⟶ᵀHom₆ᶜ0.CASE q𝒮 j (fst p) (c ,ₚ p ,ₚ unit))} {u = PT⟶ᵀHom₆ᶜ0.CASE q𝒮 j (kNat) (c ,ₚ p ,ₚ unit)} {v = ⌜ T⟶ᵀHom₆⁽0⁾ j c a1ᵢ0 a2ᵢ0 ⌝ᵗ} (PT⟶ᵀHom₆ᶜ0.CASE-⟶ᵃ (prj-tup {ws = (f0 ∷ f1 ∷ f2 ∷ [])} unit (atᶜ 0))) (⟶*-trans {t = PT⟶ᵀHom₆ᶜ0.CASE q𝒮 j (kNat) (c ,ₚ p ,ₚ unit)} {u = PT⟶ᵀHom₆ᶜ1.CASE q𝒮 j (fst (snd (fst (snd cv0)))) ((fst cv0) ,ₚ (fst (snd cv0)) ,ₚ q0 ,ₚ unit)} {v = ⌜ T⟶ᵀHom₆⁽0⁾ j c a1ᵢ0 a2ᵢ0 ⌝ᵗ} (PT⟶ᵀHom₆ᶜ0.case-β {q = q𝒮} {j = j} {pl = q0} {c = cv0} (atᵍ 0) (atʰ 7)) (⟶*-trans {t = PT⟶ᵀHom₆ᶜ1.CASE q𝒮 j (fst (snd (fst (snd cv0)))) ((fst cv0) ,ₚ (fst (snd cv0)) ,ₚ q0 ,ₚ unit)} {u = PT⟶ᵀHom₆ᶜ1.CASE q𝒮 j (knsuc a1ᵢ0) ((fst cv0) ,ₚ (fst (snd cv0)) ,ₚ q0 ,ₚ unit)} {v = ⌜ T⟶ᵀHom₆⁽0⁾ j c a1ᵢ0 a2ᵢ0 ⌝ᵗ} (PT⟶ᵀHom₆ᶜ1.CASE-⟶ᵃ (⟶*-trans (prj-mono 1 (prj-tup {ws = (c ∷ p ∷ [])} unit (atᶜ 1))) (prj-tup {ws = (f0 ∷ f1 ∷ f2 ∷ [])} unit (atᶜ 1)))) (⟶*-trans {t = PT⟶ᵀHom₆ᶜ1.CASE q𝒮 j (knsuc a1ᵢ0) ((fst cv0) ,ₚ (fst (snd cv0)) ,ₚ q0 ,ₚ unit)} {u = PT⟶ᵀHom₆ᶜ1.CASE q𝒮 j (knsuc a1ᵢ0) cv1} {v = ⌜ T⟶ᵀHom₆⁽0⁾ j c a1ᵢ0 a2ᵢ0 ⌝ᵗ} (PT⟶ᵀHom₆ᶜ1.CASE-⟶ᶜ (tup-mono {w = unit} ((prj-tup {ws = (c ∷ p ∷ [])} unit (atᶜ 0)) ∷ʳ (prj-tup {ws = (c ∷ p ∷ [])} unit (atᶜ 1)) ∷ʳ done ∷ʳ []ʳ))) (⟶*-trans {t = PT⟶ᵀHom₆ᶜ1.CASE q𝒮 j (knsuc a1ᵢ0) cv1} {u = PT⟶ᵀHom₆ᶜ2.CASE q𝒮 j (fst (snd (snd (fst (snd cv1))))) ((fst cv1) ,ₚ (fst (snd cv1)) ,ₚ (fst (snd (snd cv1))) ,ₚ q1 ,ₚ unit)} {v = ⌜ T⟶ᵀHom₆⁽0⁾ j c a1ᵢ0 a2ᵢ0 ⌝ᵗ} (PT⟶ᵀHom₆ᶜ1.case-β {q = q𝒮} {j = j} {pl = q1} {c = cv1} (atᵍ 1) (atʰ 20)) (⟶*-trans {t = PT⟶ᵀHom₆ᶜ2.CASE q𝒮 j (fst (snd (snd (fst (snd cv1))))) ((fst cv1) ,ₚ (fst (snd cv1)) ,ₚ (fst (snd (snd cv1))) ,ₚ q1 ,ₚ unit)} {u = PT⟶ᵀHom₆ᶜ2.CASE q𝒮 j (knsuc a2ᵢ0) ((fst cv1) ,ₚ (fst (snd cv1)) ,ₚ (fst (snd (snd cv1))) ,ₚ q1 ,ₚ unit)} {v = ⌜ T⟶ᵀHom₆⁽0⁾ j c a1ᵢ0 a2ᵢ0 ⌝ᵗ} (PT⟶ᵀHom₆ᶜ2.CASE-⟶ᵃ (⟶*-trans (prj-mono 2 (prj-tup {ws = (c ∷ p ∷ q0 ∷ [])} unit (atᶜ 1))) (prj-tup {ws = (f0 ∷ f1 ∷ f2 ∷ [])} unit (atᶜ 2)))) (⟶*-trans {t = PT⟶ᵀHom₆ᶜ2.CASE q𝒮 j (knsuc a2ᵢ0) ((fst cv1) ,ₚ (fst (snd cv1)) ,ₚ (fst (snd (snd cv1))) ,ₚ q1 ,ₚ unit)} {u = PT⟶ᵀHom₆ᶜ2.CASE q𝒮 j (knsuc a2ᵢ0) cv2} {v = ⌜ T⟶ᵀHom₆⁽0⁾ j c a1ᵢ0 a2ᵢ0 ⌝ᵗ} (PT⟶ᵀHom₆ᶜ2.CASE-⟶ᶜ (tup-mono {w = unit} ((prj-tup {ws = (c ∷ p ∷ q0 ∷ [])} unit (atᶜ 0)) ∷ʳ (prj-tup {ws = (c ∷ p ∷ q0 ∷ [])} unit (atᶜ 1)) ∷ʳ (prj-tup {ws = (c ∷ p ∷ q0 ∷ [])} unit (atᶜ 2)) ∷ʳ done ∷ʳ []ʳ))) (⟶*-trans {t = PT⟶ᵀHom₆ᶜ2.CASE q𝒮 j (knsuc a2ᵢ0) cv2} {u = ⌜ T⟶ᵀHom₆ q𝒮 j q2 cv2 ⌝ᵗ} {v = ⌜ T⟶ᵀHom₆⁽0⁾ j c a1ᵢ0 a2ᵢ0 ⌝ᵗ} (PT⟶ᵀHom₆ᶜ2.case-β {q = q𝒮} {j = j} {pl = q2} {c = cv2} (atᵍ 1) (atʰ 20)) R₁))))))))
 
 cd⟶ᵀHom₍5₎ᴸ2 : {Γ : Cx} (a2 : RTm (Γ)) (x1ᵢ0 : RTm (Γ)) (u : RTy Γ) {q : RTm ε} →
-  ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀHom₆ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTy (Nat {Γ})) ,ₚ (quoteTm (nsuc x1ᵢ0)) ,ₚ (quoteTm a2) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTy (Nat {Γ})) ,ₚ (quoteTm (nsuc x1ᵢ0)) ,ₚ (quoteTm a2) ,ₚ unit) ,ₚ unit))) → IsNormal q → (Hom (Nat {Γ}) (nsuc x1ᵢ0) a2) ⟶ᵀ u
+  ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀHom₆ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTy (Nat {Γ})) ,ₚ (quoteTm (nsuc x1ᵢ0)) ,ₚ (quoteTm a2) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTy (Nat {Γ})) ,ₚ (quoteTm (nsuc x1ᵢ0)) ,ₚ (quoteTm a2) ,ₚ unit) ,ₚ unit))) → IsNormal q → (Hom (Nat {Γ}) (nsuc x1ᵢ0) a2) ⟶ᵀ u
 cd⟶ᵀHom₍5₎ᴸ2 {Γ} a2 x1ᵢ0 u {q} dq nq =
   pat-hit 1 20 (hdTm a2) dq₃ nq
   ▷ λ e → isnsuc a2 e
-  ▷ λ { (x2ᵢ0 , eqv) → subst (λ z → (Hom (Nat {Γ}) (nsuc x1ᵢ0) z) ⟶ᵀ u) (sym eqv) (cd⟶ᵀHom₍5₎ᴸ3 x1ᵢ0 x2ᵢ0 u (subst (λ z → ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀHom₆ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTy (Nat {Γ})) ,ₚ (quoteTm (nsuc x1ᵢ0)) ,ₚ (quoteTm z) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTy (Nat {Γ})) ,ₚ (quoteTm (nsuc x1ᵢ0)) ,ₚ (quoteTm z) ,ₚ unit) ,ₚ unit)))) eqv dq) nq) }
+  ▷ λ { (x2ᵢ0 , eqv) → subst (λ z → (Hom (Nat {Γ}) (nsuc x1ᵢ0) z) ⟶ᵀ u) (sym eqv) (cd⟶ᵀHom₍5₎ᴸ3 x1ᵢ0 x2ᵢ0 u (subst (λ z → ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀHom₆ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTy (Nat {Γ})) ,ₚ (quoteTm (nsuc x1ᵢ0)) ,ₚ (quoteTm z) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTy (Nat {Γ})) ,ₚ (quoteTm (nsuc x1ᵢ0)) ,ₚ (quoteTm z) ,ₚ unit) ,ₚ unit)))) eqv dq) nq) }
   where
     j f0 f1 f2 a1ᵢ0 p c q0 q1 cv0 cv1 cv2 : RTm ε
     j = dep Γ
@@ -2646,15 +2658,15 @@ cd⟶ᵀHom₍5₎ᴸ2 {Γ} a2 x1ᵢ0 u {q} dq nq =
     cv1 = (c ,ₚ p ,ₚ q0 ,ₚ unit)
     cv2 = (c ,ₚ p ,ₚ q0 ,ₚ q1 ,ₚ unit)
     dq₁ = ⊢conv dq (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ (⟶*-trans {t = (PT⟶ᵀHom₆ᶜ0.CASE q𝒮 j (fst p) (c ,ₚ p ,ₚ unit))} {u = PT⟶ᵀHom₆ᶜ0.CASE q𝒮 j (kNat) (c ,ₚ p ,ₚ unit)} {v = PT⟶ᵀHom₆ᶜ2.CASE q𝒮 j f2 cv2} (PT⟶ᵀHom₆ᶜ0.CASE-⟶ᵃ (prj-tup {ws = (f0 ∷ f1 ∷ f2 ∷ [])} unit (atᶜ 0))) (⟶*-trans {t = PT⟶ᵀHom₆ᶜ0.CASE q𝒮 j (kNat) (c ,ₚ p ,ₚ unit)} {u = PT⟶ᵀHom₆ᶜ1.CASE q𝒮 j (fst (snd (fst (snd cv0)))) ((fst cv0) ,ₚ (fst (snd cv0)) ,ₚ q0 ,ₚ unit)} {v = PT⟶ᵀHom₆ᶜ2.CASE q𝒮 j f2 cv2} (PT⟶ᵀHom₆ᶜ0.case-β {q = q𝒮} {j = j} {pl = q0} {c = cv0} (atᵍ 0) (atʰ 7)) (⟶*-trans {t = PT⟶ᵀHom₆ᶜ1.CASE q𝒮 j (fst (snd (fst (snd cv0)))) ((fst cv0) ,ₚ (fst (snd cv0)) ,ₚ q0 ,ₚ unit)} {u = PT⟶ᵀHom₆ᶜ1.CASE q𝒮 j (knsuc a1ᵢ0) ((fst cv0) ,ₚ (fst (snd cv0)) ,ₚ q0 ,ₚ unit)} {v = PT⟶ᵀHom₆ᶜ2.CASE q𝒮 j f2 cv2} (PT⟶ᵀHom₆ᶜ1.CASE-⟶ᵃ (⟶*-trans (prj-mono 1 (prj-tup {ws = (c ∷ p ∷ [])} unit (atᶜ 1))) (prj-tup {ws = (f0 ∷ f1 ∷ f2 ∷ [])} unit (atᶜ 1)))) (⟶*-trans {t = PT⟶ᵀHom₆ᶜ1.CASE q𝒮 j (knsuc a1ᵢ0) ((fst cv0) ,ₚ (fst (snd cv0)) ,ₚ q0 ,ₚ unit)} {u = PT⟶ᵀHom₆ᶜ1.CASE q𝒮 j (knsuc a1ᵢ0) cv1} {v = PT⟶ᵀHom₆ᶜ2.CASE q𝒮 j f2 cv2} (PT⟶ᵀHom₆ᶜ1.CASE-⟶ᶜ (tup-mono {w = unit} ((prj-tup {ws = (c ∷ p ∷ [])} unit (atᶜ 0)) ∷ʳ (prj-tup {ws = (c ∷ p ∷ [])} unit (atᶜ 1)) ∷ʳ done ∷ʳ []ʳ))) (⟶*-trans {t = PT⟶ᵀHom₆ᶜ1.CASE q𝒮 j (knsuc a1ᵢ0) cv1} {u = PT⟶ᵀHom₆ᶜ2.CASE q𝒮 j (fst (snd (snd (fst (snd cv1))))) ((fst cv1) ,ₚ (fst (snd cv1)) ,ₚ (fst (snd (snd cv1))) ,ₚ q1 ,ₚ unit)} {v = PT⟶ᵀHom₆ᶜ2.CASE q𝒮 j f2 cv2} (PT⟶ᵀHom₆ᶜ1.case-β {q = q𝒮} {j = j} {pl = q1} {c = cv1} (atᵍ 1) (atʰ 20)) (⟶*-trans {t = PT⟶ᵀHom₆ᶜ2.CASE q𝒮 j (fst (snd (snd (fst (snd cv1))))) ((fst cv1) ,ₚ (fst (snd cv1)) ,ₚ (fst (snd (snd cv1))) ,ₚ q1 ,ₚ unit)} {u = PT⟶ᵀHom₆ᶜ2.CASE q𝒮 j f2 ((fst cv1) ,ₚ (fst (snd cv1)) ,ₚ (fst (snd (snd cv1))) ,ₚ q1 ,ₚ unit)} {v = PT⟶ᵀHom₆ᶜ2.CASE q𝒮 j f2 cv2} (PT⟶ᵀHom₆ᶜ2.CASE-⟶ᵃ (⟶*-trans (prj-mono 2 (prj-tup {ws = (c ∷ p ∷ q0 ∷ [])} unit (atᶜ 1))) (prj-tup {ws = (f0 ∷ f1 ∷ f2 ∷ [])} unit (atᶜ 2)))) (PT⟶ᵀHom₆ᶜ2.CASE-⟶ᶜ (tup-mono {w = unit} ((prj-tup {ws = (c ∷ p ∷ q0 ∷ [])} unit (atᶜ 0)) ∷ʳ (prj-tup {ws = (c ∷ p ∷ q0 ∷ [])} unit (atᶜ 1)) ∷ʳ (prj-tup {ws = (c ∷ p ∷ q0 ∷ [])} unit (atᶜ 2)) ∷ʳ done ∷ʳ []ʳ))))))))))))
-    dq₂ = subst (λ z → ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀHom₆ᶜ2.CASE q𝒮 j z cv2))) (quote-hdTm a2) dq₁
+    dq₂ = subst (λ z → ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀHom₆ᶜ2.CASE q𝒮 j z cv2))) (quote-hdTm a2) dq₁
     dq₃ = ⊢conv dq₂ (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ (PT⟶ᵀHom₆ᶜ2.case-any {q = q𝒮} {j = j} {pl = pfTm a2} {c = cv2} (atᵍ 1) (nhTm a2)))))
 
 cd⟶ᵀHom₍5₎ᴸ1 : {Γ : Cx} (a1 : RTm (Γ)) (a2 : RTm (Γ)) (u : RTy Γ) {q : RTm ε} →
-  ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀHom₆ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTy (Nat {Γ})) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTy (Nat {Γ})) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit) ,ₚ unit))) → IsNormal q → (Hom (Nat {Γ}) a1 a2) ⟶ᵀ u
+  ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀHom₆ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTy (Nat {Γ})) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTy (Nat {Γ})) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit) ,ₚ unit))) → IsNormal q → (Hom (Nat {Γ}) a1 a2) ⟶ᵀ u
 cd⟶ᵀHom₍5₎ᴸ1 {Γ} a1 a2 u {q} dq nq =
   pat-hit 1 20 (hdTm a1) dq₃ nq
   ▷ λ e → isnsuc a1 e
-  ▷ λ { (x1ᵢ0 , eqv) → subst (λ z → (Hom (Nat {Γ}) z a2) ⟶ᵀ u) (sym eqv) (cd⟶ᵀHom₍5₎ᴸ2 a2 x1ᵢ0 u (subst (λ z → ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀHom₆ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTy (Nat {Γ})) ,ₚ (quoteTm z) ,ₚ (quoteTm a2) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTy (Nat {Γ})) ,ₚ (quoteTm z) ,ₚ (quoteTm a2) ,ₚ unit) ,ₚ unit)))) eqv dq) nq) }
+  ▷ λ { (x1ᵢ0 , eqv) → subst (λ z → (Hom (Nat {Γ}) z a2) ⟶ᵀ u) (sym eqv) (cd⟶ᵀHom₍5₎ᴸ2 a2 x1ᵢ0 u (subst (λ z → ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀHom₆ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTy (Nat {Γ})) ,ₚ (quoteTm z) ,ₚ (quoteTm a2) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTy (Nat {Γ})) ,ₚ (quoteTm z) ,ₚ (quoteTm a2) ,ₚ unit) ,ₚ unit)))) eqv dq) nq) }
   where
     j f0 f1 f2 p c q0 cv0 cv1 : RTm ε
     j = dep Γ
@@ -2667,15 +2679,15 @@ cd⟶ᵀHom₍5₎ᴸ1 {Γ} a1 a2 u {q} dq nq =
     cv0 = (c ,ₚ p ,ₚ unit)
     cv1 = (c ,ₚ p ,ₚ q0 ,ₚ unit)
     dq₁ = ⊢conv dq (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ (⟶*-trans {t = (PT⟶ᵀHom₆ᶜ0.CASE q𝒮 j (fst p) (c ,ₚ p ,ₚ unit))} {u = PT⟶ᵀHom₆ᶜ0.CASE q𝒮 j (kNat) (c ,ₚ p ,ₚ unit)} {v = PT⟶ᵀHom₆ᶜ1.CASE q𝒮 j f1 cv1} (PT⟶ᵀHom₆ᶜ0.CASE-⟶ᵃ (prj-tup {ws = (f0 ∷ f1 ∷ f2 ∷ [])} unit (atᶜ 0))) (⟶*-trans {t = PT⟶ᵀHom₆ᶜ0.CASE q𝒮 j (kNat) (c ,ₚ p ,ₚ unit)} {u = PT⟶ᵀHom₆ᶜ1.CASE q𝒮 j (fst (snd (fst (snd cv0)))) ((fst cv0) ,ₚ (fst (snd cv0)) ,ₚ q0 ,ₚ unit)} {v = PT⟶ᵀHom₆ᶜ1.CASE q𝒮 j f1 cv1} (PT⟶ᵀHom₆ᶜ0.case-β {q = q𝒮} {j = j} {pl = q0} {c = cv0} (atᵍ 0) (atʰ 7)) (⟶*-trans {t = PT⟶ᵀHom₆ᶜ1.CASE q𝒮 j (fst (snd (fst (snd cv0)))) ((fst cv0) ,ₚ (fst (snd cv0)) ,ₚ q0 ,ₚ unit)} {u = PT⟶ᵀHom₆ᶜ1.CASE q𝒮 j f1 ((fst cv0) ,ₚ (fst (snd cv0)) ,ₚ q0 ,ₚ unit)} {v = PT⟶ᵀHom₆ᶜ1.CASE q𝒮 j f1 cv1} (PT⟶ᵀHom₆ᶜ1.CASE-⟶ᵃ (⟶*-trans (prj-mono 1 (prj-tup {ws = (c ∷ p ∷ [])} unit (atᶜ 1))) (prj-tup {ws = (f0 ∷ f1 ∷ f2 ∷ [])} unit (atᶜ 1)))) (PT⟶ᵀHom₆ᶜ1.CASE-⟶ᶜ (tup-mono {w = unit} ((prj-tup {ws = (c ∷ p ∷ [])} unit (atᶜ 0)) ∷ʳ (prj-tup {ws = (c ∷ p ∷ [])} unit (atᶜ 1)) ∷ʳ done ∷ʳ []ʳ)))))))))
-    dq₂ = subst (λ z → ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀHom₆ᶜ1.CASE q𝒮 j z cv1))) (quote-hdTm a1) dq₁
+    dq₂ = subst (λ z → ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀHom₆ᶜ1.CASE q𝒮 j z cv1))) (quote-hdTm a1) dq₁
     dq₃ = ⊢conv dq₂ (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ (PT⟶ᵀHom₆ᶜ1.case-any {q = q𝒮} {j = j} {pl = pfTm a1} {c = cv1} (atᵍ 1) (nhTm a1)))))
 
 cd⟶ᵀHom₍5₎ : {Γ : Cx} (a0 : RTy (Γ)) (a1 : RTm (Γ)) (a2 : RTm (Γ)) (u : RTy Γ) {q : RTm ε} →
-  ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀHom₆ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTy a0) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTy a0) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit) ,ₚ unit))) → IsNormal q → (Hom a0 a1 a2) ⟶ᵀ u
+  ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀHom₆ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTy a0) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTy a0) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit) ,ₚ unit))) → IsNormal q → (Hom a0 a1 a2) ⟶ᵀ u
 cd⟶ᵀHom₍5₎ {Γ} a0 a1 a2 u {q} dq nq =
   pat-hit 0 7 (hdTy a0) dq₃ nq
   ▷ λ e → isNat a0 e
-  ▷ λ { eqv → subst (λ z → (Hom z a1 a2) ⟶ᵀ u) (sym eqv) (cd⟶ᵀHom₍5₎ᴸ1 a1 a2 u (subst (λ z → ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀHom₆ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTy z) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTy z) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit) ,ₚ unit)))) eqv dq) nq) }
+  ▷ λ { eqv → subst (λ z → (Hom z a1 a2) ⟶ᵀ u) (sym eqv) (cd⟶ᵀHom₍5₎ᴸ1 a1 a2 u (subst (λ z → ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀHom₆ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTy z) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTy z) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit) ,ₚ unit)))) eqv dq) nq) }
   where
     j f0 f1 f2 p c : RTm ε
     j = dep Γ
@@ -2685,11 +2697,11 @@ cd⟶ᵀHom₍5₎ {Γ} a0 a1 a2 u {q} dq nq =
     p = (f0 ,ₚ f1 ,ₚ f2 ,ₚ unit)
     c = quoteTy u
     dq₁ = ⊢conv dq (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ (PT⟶ᵀHom₆ᶜ0.CASE-⟶ᵃ (prj-tup {ws = (f0 ∷ f1 ∷ f2 ∷ [])} unit (atᶜ 0))))))
-    dq₂ = subst (λ z → ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀHom₆ᶜ0.CASE q𝒮 j z (c ,ₚ p ,ₚ unit)))) (quote-hdTy a0) dq₁
+    dq₂ = subst (λ z → ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀHom₆ᶜ0.CASE q𝒮 j z (c ,ₚ p ,ₚ unit)))) (quote-hdTy a0) dq₁
     dq₃ = ⊢conv dq₂ (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ (PT⟶ᵀHom₆ᶜ0.case-any {q = q𝒮} {j = j} {pl = pfTy a0} {c = (c ,ₚ p ,ₚ unit)} (atᵍ 0) (nhTy a0)))))
 
 cd⟶ᵀHom₍6₎ᴸ1 : {Γ : Cx} (a1 : RTm (Γ)) (a2 : RTm (Γ)) (u : RTy Γ) {q : RTm ε} →
-  ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀHom₇ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTy (U {Γ})) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTy (U {Γ})) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit) ,ₚ unit))) → IsNormal q → (Hom (U {Γ}) a1 a2) ⟶ᵀ u
+  ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀHom₇ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTy (U {Γ})) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTy (U {Γ})) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit) ,ₚ unit))) → IsNormal q → (Hom (U {Γ}) a1 a2) ⟶ᵀ u
 cd⟶ᵀHom₍6₎ᴸ1 {Γ} a1 a2 u {q} dq nq =
   pay-σ (⊢conv dq (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ R₀)))) done nq
   ▷ λ { (_ , (_ , (_ , ((dF , _) , (nF , _))))) →
@@ -2709,11 +2721,11 @@ cd⟶ᵀHom₍6₎ᴸ1 {Γ} a1 a2 u {q} dq nq =
     R₀ = (⟶*-trans {t = (PT⟶ᵀHom₇ᶜ0.CASE q𝒮 j (fst p) (c ,ₚ p ,ₚ unit))} {u = PT⟶ᵀHom₇ᶜ0.CASE q𝒮 j (kU) (c ,ₚ p ,ₚ unit)} {v = ⌜ T⟶ᵀHom₇⁽0⁾ j c f1 f2 ⌝ᵗ} (PT⟶ᵀHom₇ᶜ0.CASE-⟶ᵃ (prj-tup {ws = (f0 ∷ f1 ∷ f2 ∷ [])} unit (atᶜ 0))) (⟶*-trans {t = PT⟶ᵀHom₇ᶜ0.CASE q𝒮 j (kU) (c ,ₚ p ,ₚ unit)} {u = ⌜ T⟶ᵀHom₇ q𝒮 j q0 cv0 ⌝ᵗ} {v = ⌜ T⟶ᵀHom₇⁽0⁾ j c f1 f2 ⌝ᵗ} (PT⟶ᵀHom₇ᶜ0.case-β {q = q𝒮} {j = j} {pl = q0} {c = cv0} (atᵍ 0) (atʰ 1)) R₁))
 
 cd⟶ᵀHom₍6₎ : {Γ : Cx} (a0 : RTy (Γ)) (a1 : RTm (Γ)) (a2 : RTm (Γ)) (u : RTy Γ) {q : RTm ε} →
-  ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀHom₇ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTy a0) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTy a0) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit) ,ₚ unit))) → IsNormal q → (Hom a0 a1 a2) ⟶ᵀ u
+  ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀHom₇ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTy a0) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTy a0) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit) ,ₚ unit))) → IsNormal q → (Hom a0 a1 a2) ⟶ᵀ u
 cd⟶ᵀHom₍6₎ {Γ} a0 a1 a2 u {q} dq nq =
   pat-hit 0 1 (hdTy a0) dq₃ nq
   ▷ λ e → isU a0 e
-  ▷ λ { eqv → subst (λ z → (Hom z a1 a2) ⟶ᵀ u) (sym eqv) (cd⟶ᵀHom₍6₎ᴸ1 a1 a2 u (subst (λ z → ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀHom₇ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTy z) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTy z) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit) ,ₚ unit)))) eqv dq) nq) }
+  ▷ λ { eqv → subst (λ z → (Hom z a1 a2) ⟶ᵀ u) (sym eqv) (cd⟶ᵀHom₍6₎ᴸ1 a1 a2 u (subst (λ z → ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀHom₇ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTy z) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTy z) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit) ,ₚ unit)))) eqv dq) nq) }
   where
     j f0 f1 f2 p c : RTm ε
     j = dep Γ
@@ -2723,11 +2735,11 @@ cd⟶ᵀHom₍6₎ {Γ} a0 a1 a2 u {q} dq nq =
     p = (f0 ,ₚ f1 ,ₚ f2 ,ₚ unit)
     c = quoteTy u
     dq₁ = ⊢conv dq (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ (PT⟶ᵀHom₇ᶜ0.CASE-⟶ᵃ (prj-tup {ws = (f0 ∷ f1 ∷ f2 ∷ [])} unit (atᶜ 0))))))
-    dq₂ = subst (λ z → ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀHom₇ᶜ0.CASE q𝒮 j z (c ,ₚ p ,ₚ unit)))) (quote-hdTy a0) dq₁
+    dq₂ = subst (λ z → ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀHom₇ᶜ0.CASE q𝒮 j z (c ,ₚ p ,ₚ unit)))) (quote-hdTy a0) dq₁
     dq₃ = ⊢conv dq₂ (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ (PT⟶ᵀHom₇ᶜ0.case-any {q = q𝒮} {j = j} {pl = pfTy a0} {c = (c ,ₚ p ,ₚ unit)} (atᵍ 0) (nhTy a0)))))
 
 cd⟶ᵀHom₍7₎ᴸ1 : {Γ : Cx} (a1 : RTm (Γ)) (a2 : RTm (Γ)) (x0ᵢ0 : RTy (Γ)) (x0ᵢ1 : RTy (Γ ∙)) (u : RTy Γ) {q : RTm ε} →
-  ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀHom₈ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTy (Π x0ᵢ0 x0ᵢ1)) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTy (Π x0ᵢ0 x0ᵢ1)) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit) ,ₚ unit))) → IsNormal q → (Hom (Π x0ᵢ0 x0ᵢ1) a1 a2) ⟶ᵀ u
+  ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀHom₈ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTy (Π x0ᵢ0 x0ᵢ1)) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTy (Π x0ᵢ0 x0ᵢ1)) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit) ,ₚ unit))) → IsNormal q → (Hom (Π x0ᵢ0 x0ᵢ1) a1 a2) ⟶ᵀ u
 cd⟶ᵀHom₍7₎ᴸ1 {Γ} a1 a2 x0ᵢ0 x0ᵢ1 u {q} dq nq =
   pay-σ (⊢conv dq (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ R₀)))) done nq
   ▷ λ { (_ , (_ , (_ , ((dF , _) , (nF , _))))) →
@@ -2749,11 +2761,11 @@ cd⟶ᵀHom₍7₎ᴸ1 {Γ} a1 a2 x0ᵢ0 x0ᵢ1 u {q} dq nq =
     R₀ = (⟶*-trans {t = (PT⟶ᵀHom₈ᶜ0.CASE q𝒮 j (fst p) (c ,ₚ p ,ₚ unit))} {u = PT⟶ᵀHom₈ᶜ0.CASE q𝒮 j (kPi a0ᵢ0 a0ᵢ1) (c ,ₚ p ,ₚ unit)} {v = ⌜ T⟶ᵀHom₈⁽0⁾ j c f1 f2 a0ᵢ0 a0ᵢ1 ⌝ᵗ} (PT⟶ᵀHom₈ᶜ0.CASE-⟶ᵃ (prj-tup {ws = (f0 ∷ f1 ∷ f2 ∷ [])} unit (atᶜ 0))) (⟶*-trans {t = PT⟶ᵀHom₈ᶜ0.CASE q𝒮 j (kPi a0ᵢ0 a0ᵢ1) (c ,ₚ p ,ₚ unit)} {u = ⌜ T⟶ᵀHom₈ q𝒮 j q0 cv0 ⌝ᵗ} {v = ⌜ T⟶ᵀHom₈⁽0⁾ j c f1 f2 a0ᵢ0 a0ᵢ1 ⌝ᵗ} (PT⟶ᵀHom₈ᶜ0.case-β {q = q𝒮} {j = j} {pl = q0} {c = cv0} (atᵍ 0) (atʰ 2)) R₁))
 
 cd⟶ᵀHom₍7₎ : {Γ : Cx} (a0 : RTy (Γ)) (a1 : RTm (Γ)) (a2 : RTm (Γ)) (u : RTy Γ) {q : RTm ε} →
-  ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀHom₈ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTy a0) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTy a0) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit) ,ₚ unit))) → IsNormal q → (Hom a0 a1 a2) ⟶ᵀ u
+  ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀHom₈ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTy a0) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTy a0) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit) ,ₚ unit))) → IsNormal q → (Hom a0 a1 a2) ⟶ᵀ u
 cd⟶ᵀHom₍7₎ {Γ} a0 a1 a2 u {q} dq nq =
   pat-hit 0 2 (hdTy a0) dq₃ nq
   ▷ λ e → isPi a0 e
-  ▷ λ { (x0ᵢ0 , (x0ᵢ1 , eqv)) → subst (λ z → (Hom z a1 a2) ⟶ᵀ u) (sym eqv) (cd⟶ᵀHom₍7₎ᴸ1 a1 a2 x0ᵢ0 x0ᵢ1 u (subst (λ z → ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀHom₈ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTy z) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTy z) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit) ,ₚ unit)))) eqv dq) nq) }
+  ▷ λ { (x0ᵢ0 , (x0ᵢ1 , eqv)) → subst (λ z → (Hom z a1 a2) ⟶ᵀ u) (sym eqv) (cd⟶ᵀHom₍7₎ᴸ1 a1 a2 x0ᵢ0 x0ᵢ1 u (subst (λ z → ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀHom₈ᶜ0.CASE q𝒮 (dep Γ) (fst ((quoteTy z) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit)) ((quoteTy u) ,ₚ ((quoteTy z) ,ₚ (quoteTm a1) ,ₚ (quoteTm a2) ,ₚ unit) ,ₚ unit)))) eqv dq) nq) }
   where
     j f0 f1 f2 p c : RTm ε
     j = dep Γ
@@ -2763,6 +2775,96 @@ cd⟶ᵀHom₍7₎ {Γ} a0 a1 a2 u {q} dq nq =
     p = (f0 ,ₚ f1 ,ₚ f2 ,ₚ unit)
     c = quoteTy u
     dq₁ = ⊢conv dq (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ (PT⟶ᵀHom₈ᶜ0.CASE-⟶ᵃ (prj-tup {ws = (f0 ∷ f1 ∷ f2 ∷ [])} unit (atᶜ 0))))))
-    dq₂ = subst (λ z → ◇ ⊢ q ∷ El (dpay RedTₘ.J (⟶ᵀF.DF q𝒮) (PT⟶ᵀHom₈ᶜ0.CASE q𝒮 j z (c ,ₚ p ,ₚ unit)))) (quote-hdTy a0) dq₁
+    dq₂ = subst (λ z → ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) (PT⟶ᵀHom₈ᶜ0.CASE q𝒮 j z (c ,ₚ p ,ₚ unit)))) (quote-hdTy a0) dq₁
     dq₃ = ⊢conv dq₂ (red→≅ᵀ (⟶ᵀ*-El (⟶*-dpayᶜ (PT⟶ᵀHom₈ᶜ0.case-any {q = q𝒮} {j = j} {pl = pfTy a0} {c = (c ,ₚ p ,ₚ unit)} (atᵍ 0) (nhTy a0)))))
+
+-- ★ δ (hand row `Knot/Ref`, PLAN-REF K4): the side condition `n < sizeQ q𝒮`
+--   decoded to `n <ˢ size 𝒮` (`homLt`), the Ford equation against the quoted
+--   body (`bodiesQ-at`, `εwk-agree`)
+dδ : {Γ : Cx} (a0 : ℕ) (u : RTm Γ) {q : RTm ε} →
+  ◇ ⊢ q ∷ El (dpay Redₘ.J (⟶F.DF q𝒮) ⌜ Tδ q𝒮 (dep Γ) ((quoteℕ a0) ,ₚ unit) (quoteTm u) ⌝ᵗ) → IsNormal q → ref a0 ⟶ u
+dδ {Γ} a0 u dq nq =
+  pay-σ dq done nq
+  ▷ λ { (h , (_ , (_ , ((dH , dR) , (_ , nR))))) →
+  pay-σ dR (step (β _ h) (subst (λ z → z ⟶* ⌜ TδT q𝒮 (dep Γ) n' c' ⌝ᵗ) (sym (EQ h)) done)) nR
+  ▷ λ { (_ , (_ , (_ , ((dF , _) , (nF , _))))) →
+  close (δref {Γ} a0 (homLt a0 (Defs.size 𝒮) (⊢conv dH (red→≅ᵀ (HR h)))))
+        (ctrn (idrefl-decᶜ dF nF) (⟶*→≅ (⟶*-trans (⟶*-natrecᶻ BR) (εwk-agree Γ (Defs.body 𝒮 a0))))) } }
+  where
+    n' c' : RTm ε
+    n' = fst ((quoteℕ a0) ,ₚ unit)
+    c' = quoteTm u
+    EQ : (h : RTm ε) → subTm (single h) ⌜ TδT (w1 q𝒮) (w1 (dep Γ)) (w1 n') (w1 c') ⌝ᵗ ≡ ⌜ TδT q𝒮 (dep Γ) n' c' ⌝ᵗ
+    EQ h = trans (TδT-sub (single h) (w1 q𝒮) (w1 (dep Γ)) (w1 n') (w1 c'))
+                 (cong₄ (λ a b x y → ⌜ TδT a b x y ⌝ᵗ) (wk-cancel-tm h q𝒮) (wk-cancel-tm h (dep Γ)) (wk-cancel-tm h n') (wk-cancel-tm h c'))
+    -- the side condition at numerals: the name out of the payload, the size out of the signature
+    HR : (h : RTm ε) → El (⌜Hom⌝ ⌜Nat⌝ (nsuc n') (sizeQ q𝒮)) ⟶ᵀ* Hom Nat (nsuc (num a0)) (num (Defs.size 𝒮))
+    HR h = ⟶ᵀ*-trans (El-homNat _ _)
+             (⟶ᵀ*-trans (⟶ᵀ*-Homˡ (⟶*-nsuc (step (βfst (quoteℕ a0) unit) (subst (λ z → quoteℕ a0 ⟶* z) (quoteℕ-num a0) done))))
+                        (⟶ᵀ*-Homʳ (sizeQ-at 𝒮)))
+    -- the body: the name, then the lookup, computed
+    BR : bodiesQ q𝒮 n' ⟶* quoteTm (Defs.body 𝒮 a0)
+    BR = ⟶*-trans (⟶*-appʳ (step (βfst (quoteℕ a0) unit) (subst (λ z → quoteℕ a0 ⟶* z) (quoteℕ-num a0) done)))
+                  (bodiesQ-at 𝒮 a0)
+
+------------------------------------------------------------------------
+-- ★ each former's contraction handlers, one function of the former
+------------------------------------------------------------------------
+
+compH⟶ : {N : ℕ} (c : KCon tm) {Γ : Cx} (xs : G.⟦_⟧ KBSig (kfields c) Γ) (u : RTm Γ) →
+  Handlers< N Redₘ.J (⟶F.DF q𝒮) (comp⟶ c q𝒮 (dep Γ) (quoteᴷᶠ (kfields c) xs) (quoteᴷ u)) (G.node c xs ⟶ᴳ u)
+compH⟶ `lam _ u = tt
+compH⟶ `app (a0 ,ᶠ a1 ,ᶠ ⟨⟩) u = ((λ _ → cd⟶app₍2₎ a0 a1 u) , tt)
+compH⟶ `pair _ u = tt
+compH⟶ `absurd _ u = tt
+compH⟶ `ordtr (a0 ,ᶠ a1 ,ᶠ a2 ,ᶠ a3 ,ᶠ a4 ,ᶠ ⟨⟩) u = ((λ _ → cd⟶ordtr₍5₎ a0 a1 a2 a3 a4 u) , ((λ _ → cd⟶ordtr₍6₎ a0 a1 a2 a3 a4 u) , ((λ _ → cd⟶ordtr₍7₎ a0 a1 a2 a3 a4 u) , ((λ _ → cd⟶ordtr₍8₎ a0 a1 a2 a3 a4 u) , ((λ _ → cd⟶ordtr₍9₎ a0 a1 a2 a3 a4 u) , tt)))))
+compH⟶ `fst (a0 ,ᶠ ⟨⟩) u = ((λ _ → cd⟶fst₍1₎ a0 u) , tt)
+compH⟶ `snd (a0 ,ᶠ ⟨⟩) u = ((λ _ → cd⟶snd₍1₎ a0 u) , tt)
+compH⟶ `⌜base⌝ _ u = tt
+compH⟶ `⌜Π⌝ _ u = tt
+compH⟶ `⌜Σ⌝ _ u = tt
+compH⟶ `⌜Hom⌝ _ u = tt
+compH⟶ `hrefl (a0 ,ᶠ a1 ,ᶠ ⟨⟩) u = ((λ _ → cd⟶hrefl₍2₎ a0 a1 u) , ((λ _ → cd⟶hrefl₍3₎ a0 a1 u) , ((λ _ → cd⟶hrefl₍4₎ a0 a1 u) , tt)))
+compH⟶ `tr (a0 ,ᶠ a1 ,ᶠ a2 ,ᶠ ⟨⟩) u = ((λ _ → cd⟶tr₍3₎ a0 a1 a2 u) , ((λ _ → cd⟶tr₍4₎ a0 a1 a2 u) , ((λ _ → cd⟶tr₍5₎ a0 a1 a2 u) , ((λ _ → cd⟶tr₍6₎ a0 a1 a2 u) , ((λ _ → cd⟶tr₍7₎ a0 a1 a2 u) , ((λ _ → cd⟶tr₍8₎ a0 a1 a2 u) , ((λ _ → cd⟶tr₍9₎ a0 a1 a2 u) , ((λ _ → cd⟶tr₍10₎ a0 a1 a2 u) , ((λ _ → cd⟶tr₍11₎ a0 a1 a2 u) , tt)))))))))
+compH⟶ `ap (a0 ,ᶠ a1 ,ᶠ a2 ,ᶠ ⟨⟩) u = ((λ _ → cd⟶ap₍3₎ a0 a1 a2 u) , tt)
+compH⟶ `⌜Id⌝ _ u = tt
+compH⟶ `idrefl _ u = tt
+compH⟶ `jsub (a0 ,ᶠ a1 ,ᶠ a2 ,ᶠ ⟨⟩) u = ((λ _ → cd⟶jsub₍3₎ a0 a1 a2 u) , tt)
+compH⟶ `unit _ u = tt
+compH⟶ `nzero _ u = tt
+compH⟶ `nsuc _ u = tt
+compH⟶ `natrec (a0 ,ᶠ a1 ,ᶠ a2 ,ᶠ ⟨⟩) u = ((λ _ → cd⟶natrec₍3₎ a0 a1 a2 u) , ((λ _ → cd⟶natrec₍4₎ a0 a1 a2 u) , tt))
+compH⟶ `con _ u = tt
+compH⟶ `ielim (a0 ,ᶠ a1 ,ᶠ a2 ,ᶠ a3 ,ᶠ ⟨⟩) u = ((λ _ → cd⟶ielim₍4₎ a0 a1 a2 a3 u) , tt)
+compH⟶ `dι _ u = tt
+compH⟶ `dσ _ u = tt
+compH⟶ `dρ _ u = tt
+compH⟶ `dpay (a0 ,ᶠ a1 ,ᶠ a2 ,ᶠ ⟨⟩) u = ((λ _ → cd⟶dpay₍3₎ a0 a1 a2 u) , ((λ _ → cd⟶dpay₍4₎ a0 a1 a2 u) , ((λ _ → cd⟶dpay₍5₎ a0 a1 a2 u) , tt)))
+compH⟶ `dih (a0 ,ᶠ a1 ,ᶠ a2 ,ᶠ a3 ,ᶠ ⟨⟩) u = ((λ _ → cd⟶dih₍4₎ a0 a1 a2 a3 u) , ((λ _ → cd⟶dih₍5₎ a0 a1 a2 a3 u) , ((λ _ → cd⟶dih₍6₎ a0 a1 a2 a3 u) , tt)))
+compH⟶ `fzero _ u = tt
+compH⟶ `fsuc _ u = tt
+compH⟶ `fcase (a0 ,ᶠ a1 ,ᶠ a2 ,ᶠ ⟨⟩) u = ((λ _ → cd⟶fcase₍3₎ a0 a1 a2 u) , ((λ _ → cd⟶fcase₍4₎ a0 a1 a2 u) , tt))
+compH⟶ `fcase0 _ u = tt
+compH⟶ `psplit (a0 ,ᶠ a1 ,ᶠ ⟨⟩) u = ((λ _ → cd⟶psplit₍2₎ a0 a1 u) , tt)
+compH⟶ `⌜Nat⌝ _ u = tt
+compH⟶ `⌜IMu⌝ _ u = tt
+compH⟶ `⌜Fin⌝ _ u = tt
+compH⟶ `⌜Unit⌝ _ u = tt
+compH⟶ `ref (a0 ,ᶠ ⟨⟩) u = ((λ _ → dδ a0 u) , tt)
+
+compH⟶ᵀ : {N : ℕ} (c : KCon ty) {Γ : Cx} (xs : G.⟦_⟧ KBSig (kfields c) Γ) (u : RTy Γ) →
+  Handlers< N Redₘ.J (⟶F.DF q𝒮) (comp⟶ᵀ c q𝒮 (dep Γ) (quoteᴷᶠ (kfields c) xs) (quoteᴷ u)) (G.node c xs ⟶ᴳ u)
+compH⟶ᵀ `base _ u = tt
+compH⟶ᵀ `U _ u = tt
+compH⟶ᵀ `Π _ u = tt
+compH⟶ᵀ `Σ' _ u = tt
+compH⟶ᵀ `El (a0 ,ᶠ ⟨⟩) u = ((λ _ → cd⟶ᵀEl₍1₎ a0 u) , ((λ _ → cd⟶ᵀEl₍2₎ a0 u) , ((λ _ → cd⟶ᵀEl₍3₎ a0 u) , ((λ _ → cd⟶ᵀEl₍4₎ a0 u) , ((λ _ → cd⟶ᵀEl₍5₎ a0 u) , ((λ _ → cd⟶ᵀEl₍6₎ a0 u) , ((λ _ → cd⟶ᵀEl₍7₎ a0 u) , ((λ _ → cd⟶ᵀEl₍8₎ a0 u) , ((λ _ → cd⟶ᵀEl₍9₎ a0 u) , tt)))))))))
+compH⟶ᵀ `Hom (a0 ,ᶠ a1 ,ᶠ a2 ,ᶠ ⟨⟩) u = ((λ _ → cd⟶ᵀHom₍3₎ a0 a1 a2 u) , ((λ _ → cd⟶ᵀHom₍4₎ a0 a1 a2 u) , ((λ _ → cd⟶ᵀHom₍5₎ a0 a1 a2 u) , ((λ _ → cd⟶ᵀHom₍6₎ a0 a1 a2 u) , ((λ _ → cd⟶ᵀHom₍7₎ a0 a1 a2 u) , tt)))))
+compH⟶ᵀ `Unit _ u = tt
+compH⟶ᵀ `Nat _ u = tt
+compH⟶ᵀ `Id _ u = tt
+compH⟶ᵀ `IMu _ u = tt
+compH⟶ᵀ `Desc _ u = tt
+compH⟶ᵀ `DIh (a0 ,ᶠ a1 ,ᶠ a2 ,ᶠ a3 ,ᶠ ⟨⟩) u = ((λ _ → cd⟶ᵀDIh₍4₎ a0 a1 a2 a3 u) , ((λ _ → cd⟶ᵀDIh₍5₎ a0 a1 a2 a3 u) , ((λ _ → cd⟶ᵀDIh₍6₎ a0 a1 a2 a3 u) , tt)))
+compH⟶ᵀ `Fin _ u = tt
 

@@ -49,11 +49,9 @@ open import DirectedHoTT.Examples.Knot.Unquote 𝒮 wf
 open import DirectedHoTT.Examples.Knot.JudgeIx 𝒮 wf using ( ⌜Tm⌝; El-⌜Tm⌝ )
 open import DirectedHoTT.Examples.Knot.JudgeCase 𝒮 wf using ( w1 )
 open import DirectedHoTT.Examples.Knot.RedIx 𝒮 wf
-open import DirectedHoTT.Examples.Knot.Red 𝒮 wf core using ( ⌜⟶⌝; El-⌜⟶⌝ )
-open import DirectedHoTT.Examples.Knot.RedT 𝒮 wf core using ( ⌜⟶ᵀ⌝; El-⌜⟶ᵀ⌝ )
+open import DirectedHoTT.Examples.Knot.Red 𝒮 wf core using ( ⌜⟶⌝; El-⌜⟶⌝; ⌜⟶ᵀ⌝; El-⌜⟶ᵀ⌝ )
 open import DirectedHoTT.Examples.Knot.Conv 𝒮 wf core
-open import DirectedHoTT.Examples.Knot.RedDecode 𝒮 wf core using ( decRed )
-open import DirectedHoTT.Examples.Knot.RedTDecode 𝒮 wf core using ( decRedT )
+open import DirectedHoTT.Examples.Knot.RedDecode 𝒮 wf core using ( decRed; decRedT )
 open import DirectedHoTT.Examples.Knot.QuoteSig 𝒮 wf using ( q𝒮 )
 
 ------------------------------------------------------------------------

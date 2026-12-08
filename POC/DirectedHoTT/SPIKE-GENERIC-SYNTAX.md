@@ -1086,7 +1086,7 @@ write them. Four items remain:
 3. **Anonymous tuples** from `pay-σ`/`pay-ρ`: after E.
 4. **Per-former table and lookup lines**: after E.
 
-### 7.5 What stage D leaves generated: the reduction family (proposed 2026-12-08, NOT started)
+### 7.5 What stage D leaves generated: the reduction family (proposed 2026-12-08; E1 done 2026-12-08)
 
 After d4 the Knot still generates, per CONTRACTION and per congruence
 position, about 21 k lines:
@@ -1153,3 +1153,62 @@ former has no type field").
 E1 first: it is independent of the Spec. It is about half of `Red`/`RedT`
 (88 ξ rows at ~28 generated lines each, against ~55 contraction rows at
 40–60), plus all of `RedXiConGen` (1 618) and `RedDecodeXi` (1 585).
+
+#### 7.5.1 E1 (2026-12-08): one family, the ξ side written once
+
+**Done, green** (sweep: ALL GREEN, 311 modules). E1b and E1c landed
+together.
+
+- `Metatheory/BindPos` (Spec side, over any `BSig`): a recursive field's
+  position `FldIx`, `getF`/`setF`, and `At R fs xs ys` (a relation at one
+  position, the rest unchanged) over ANY relation. `stepAt` turns a step
+  at a position into a `Step`; `stepPos` turns a `Step` into a position.
+  The binder-arity split of `⟦_⟧` is confined to four tuple primitives and
+  `shift`.
+- `Knot/XiRow`: the ξ row (σ reduct, ρ premise at the FIELD's sort and
+  depth, Ford target), its law, its β, its typing (`okXi`, `⊢xiPay`), and
+  a former's ξ rows before a tail (`xiCs`, `nthXi`, `xiAll`). There is no
+  per-former clause. Checked equal by `refl` to the generated rows (app,
+  lam).
+- `Knot/Red` (hand-written): ONE family over both sorts. A former's row is
+  `headRow c = rows (xiCs c … (comp s c …))`; the table is one line per
+  former; the law at a former is opaque (`RowLaw`/`rowLaw`/`fibR`, as d4).
+  `K⟶`/`K⟶ᵀ` are `KR tm`/`KR ty`, and the old code names are kept, so the
+  consumers (`Conv*`, `Exact`) changed their imports only. One ξ
+  constructor, `conXi`.
+- `Knot/XiDecode` (`decXi`, `xiH`), `Knot/RedDecode` (one `decR` over the
+  sort: one clause for a variable, one for a node, recursion on the
+  inhabitant's size), `Knot/RedAgree` (one `enR`: `⟶head` goes to the
+  generated `enHead`, `⟶cong` goes to `enAt`. The recursion through `Step`
+  is structural because `At` carries the encoded field step).
+- Generated, contractions only: `RedRowsTm`/`RedRowsTy` (each head's
+  contraction rows and `comp⟶`/`comp⟶ᵀ`, one function of the former), the
+  constructors (`RedCompConGen`, `RedTConGen`), the decoders and
+  `compH⟶`/`compH⟶ᵀ` (`RedCompDecode`), and the encoders `enHead`
+  (`RedCompAgree`).
+- Deleted: `RedXiConGen`, `RedDecodeXi`, `RedTDecodeXi`, `RedTDecode`,
+  `RedTAgree`, the type family `RedTₘ`, and every generated ξ row.
+
+| | before | after |
+|---|---|---|
+| reduction modules, lines | 20 368 | 9 740 (995 hand-written) |
+| `RedCompDecode` | 920 s (cold sweep 12-07) | 237 s / 4.5 GB (alone) |
+| `RedDecodeXi` + `RedTDecodeXi` | 486 + 65 s | deleted |
+| `Red` + `RedT` | 314 + 71 s | 12 s + the generated rows |
+| `RedXiConGen` | 164 s | deleted |
+| `RedCompConGen` / `RedTConGen` | 123 / 72 s | 108 / 34 s |
+| `RedDecode` / `RedAgree` | 42 / 29 s | 12 / 12 s |
+
+The "before" times are from the 2026-12-07 cold sweep, the "after" times
+from single-module checks with dependencies built. The two are not the
+same measurement, but the ratios are far outside noise.
+
+Lessons, all from the known list:
+- `xiRow` ignores its parameter `q`, so every use pins `{q = q}`
+  (unsolved-meta-means-missing-pin).
+- `⊢conRowₖ`'s `Cs` is not inferable through `selF`, so it is pinned.
+- Encoding needs the generic relation's CONSTRUCTORS (`RedK.⟶cong`), not
+  the pattern synonym.
+
+Next: E0 (contractions as data).
+
