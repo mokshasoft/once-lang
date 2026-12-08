@@ -29283,3 +29283,16 @@ own SigOps.**
   - `FrameOK` holds: the new frame's slots are the callee's, and the head of the saved frames is the caller's frame (`fok`).
 - **What is owed now.** `o-fn`: for every key that is no recognised sum fold, `findFn Pv (e-fn (nameOf (idx p))) ≡ just (rootFun (r-blk p))`. This is the same kind of fact as the existing `fP` for sum folds, and the apex supplies it from how `Pv` is built (`blockFun` = `lowBlock` off the sum keys).
 - **Tidying.** `below-up`/`belowA-up` were defined three times and `sets-++` lived in VStepLoop. They now live once, in VNames. The `off[]` helpers moved to VFrameKR.
+
+**D725 (2026-12-08, unattended, for review): the null-nil layer-out proved (`VStepOutN`). `o-eout-null`/`o-eoutq-null` leave `Owed`.**
+- **What it covers.** A `Kone ⊕f G` node's `eout`/`eoutq`, which share one lowering: `muOut lay-null`, a `branchJ` on the node's word.
+- **The point.** `VLowAt.outNull` instantiates the existing generic `JoinAt` (D621) at this lowering (`muOut-null`, `outZ`/`outNZ`/`outK`). `JoinAt` gains two counter facts, `frJ` and `frN`, so the join's and each side's names stay fresh.
+- **The null node** (tag 0, `vnil`):
+  - `brt` to the zero block, then each layer name tagged 0 (`VLoad.tagsN-run`; a tag step reduces to a register write, `tag-run` by `refl`), then `jmp` to the join;
+  - the join's names hold `minl mone` (`vinl vone`, the pad the tags).
+- **A cons node** (`vcons`):
+  - `brt` to the other block, the cons tag (`tag-step`), the cell's words in cell order (`ldN-run` at `cellOrd`), then the join;
+  - binding in cell order reads back in order for fresh, distinct names (`VNames.gets-sets-ord` via `ord-pt`/`swap-pt`/`sets-snoc`);
+  - the join's names hold `minr` of the payload.
+- **Untouched along both paths.** The heap, the allocator, the frame and the log. Every other name is below the point's counter, and the branch's names are above it.
+- **No new obligation.** A cell's value (`vmuC`) at this layout is absurd.

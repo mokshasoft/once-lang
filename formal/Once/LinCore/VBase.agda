@@ -184,13 +184,6 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       o-fs₀       : FrameOK v₀
       o-start-log : LocState.ev-log (lo v₀) ≡ []
       -- a layer-out of a null-laid μ (a join: item iv)
-      o-eout-null  : ∀ {F₁ Es S U} {k : Codeᴵ (LF∙ F₁ (μt F₁) ∷ μt F₁ ∷ Es ∣ S) U} {r : Ret U T₀}
-                       {es : Slots (μt F₁ ∷ Es)} {os : Stk S} {i v n} (eq : see es ≡ mmu i v) → muLay F₁ ≡ lay-null
-                   → Case (StepI.i-shuffle {k = k} {r = r} {n = n} (sh-eout {es = es} {os = os} eq))
-      o-eoutq-null : ∀ {F₁ Es S U} {k : Codeᴵ (LF∙ F₁ (μt F₁) ∷ μt F₁ ∷ Es ∣ S) U} {r : Ret U T₀}
-                       {es : Slots (μt F₁ ∷ Es)} {os : Stk S} {i v n} (eq : see es ≡ mmu i v) → muLay F₁ ≡ lay-null
-                   → Case (StepI.i-shuffle {k = k} {r = r} {n = n} (sh-eoutq {es = es} {os = os} eq))
-      -- a prim the point lowers to code
       o-prim-code : ∀ {Δ} {ds′ : Defs Δ} {Es A B S U} {g : LTm Δ A B} {k : Codeᴵ (Es ∣ B ∷ S) U} {r : Ret U T₀} {es v w os n n′ t}
                       (run : Run ds′ g mone v n (gives w n′) t) {h σ k₀}
                   → InvI (es ∥ v ∷ˢ os) r n h → KIn (prim ds′ g ⨾ k) r (es ∥ v ∷ˢ os)
@@ -247,8 +240,8 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     reads : NpCases
     reads = record
       { Q = ShQ
-      ; n-eout   = λ eq inv kin b ag → land-eout-any eq inv b (λ ln → o-eout-null eq ln inv kin b ag)
-      ; n-eoutq  = λ eq inv kin b ag → land-eoutq-any eq inv b (λ ln → o-eoutq-null eq ln inv kin b ag)
+      ; n-eout   = λ eq inv kin b ag → land-eout-any eq inv b
+      ; n-eoutq  = λ eq inv kin b ag → land-eoutq-any eq inv b
       ; n-openω  = λ eq inv kin b ag → ⊥-elim (proj₁ (BaseR.hf b))
       ; n-copen  = λ eq inv kin b ag → ⊥-elim (proj₁ (BaseR.hf b))
       ; n-copenν = λ eq inv kin b ag → ⊥-elim (proj₁ (BaseR.hf b)) }

@@ -30,6 +30,7 @@ open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Bool using (true; false)
 open import Relation.Nullary using (¬_)
+import Data.Empty
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Once.Spec.Numerics using (TargetNum)
@@ -72,14 +73,14 @@ module SN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Lowering U ncty using (seqI; muOut)
   open G U ncty using (KG)
   open Rel {FS} U wordOf using (W; At; cellPtr)
-  open VRelW {FS} U wordOf using (VV; vone; vinl; vinr; vv-len; place)
+  open VRelW {FS} U wordOf using (VV; vone; vinl; vinr; vv-len; place; vmuC; vnil; vcons)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; gets; set; sets; Mem; module Mem)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; stepsS; blockAt)
   open Once.LinCore.VNames.N fmt ans bw {FS} ldConst
     using (Below; freshV-ge; freshV-end; freshV-below; freshV-len; gets-sets-fresh; below-up; set-miss; set-hit; sets-miss; gets-∷⁺; gets-sets-ord; cellOrd-ord; len-init)
-  open Once.LinCore.VNames.V fmt ans bw {FS} U wordOf ldConst using (ValN; EnvN; StkN; CfgN; BelowA; envN-sets; stkN-sets; belowA-up)
+  open Once.LinCore.VNames.V fmt ans bw {FS} U wordOf ldConst using (ValN; EnvN; StkN; CfgN; BelowA; envN-sets; stkN-sets; belowA-up; envN-see)
   open Once.LinCore.VLoad.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (tagsN-run; steps-+; tag-step; tagM; ldN-run)
-  open Once.LinCore.VStepOut.SO fmt ans bw {FS} ds f ldConst fr wordOf P using (logOf; θ-subst)
+  open Once.LinCore.VStepOut.SO fmt ans bw {FS} ds f ldConst fr wordOf P using (logOf; θ-subst; one-name)
   open Once.LinCore.VStepCase.SC fmt ans bw {FS} ds f ldConst fr wordOf P using (bAt-blockAt; brt-at)
   open Once.LinCore.VStepLoop.SL fmt ans bw {FS} ds f ldConst fr wordOf P using (jmp-at; jump-at)
 
@@ -341,3 +342,58 @@ module SN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                    , belowA-up no bo cJ )
         ; v-kr   = subst (λ q → KR (θ , q) (F , ρ) kk r (VState.stack σ)) (sym hq) kr
         ; v-run  = h₃ }
+
+  ----------------------------------------------------------------------
+  -- 3. ★ the node's words decide the side (a cell's layout is not this one)
+  ----------------------------------------------------------------------
+
+  private
+    lay-ne : lay-cell ≡ lay-null → Data.Empty.⊥
+    lay-ne ()
+
+  out-any : ∀ {F₁ Es S U′} {c : Codeᴵ (LF∙ F₁ (μt F₁) ∷ μt F₁ ∷ Es ∣ S) U′} {r : Ret U′ T₀}
+              {es : Slots (μt F₁ ∷ Es)} {os : Stk S} {n} {σ : VState} {θ} {F} (ρ : Root F)
+              (nn : Nm) (nv : All (λ _ → Nm) Es) (no : All (λ _ → Nm) S) (ec : CIn c) {kk : Kont U′} (kg : KG kk) (σL : St)
+              {i v ws}
+          → muLay F₁ ≡ lay-null
+          → let w = wsz (LF∙ F₁ (μt F₁)) ; nm = (nn ∷ nv) ∥ₙ no in
+            Fin σL (proj₂ (muOut (muLay F₁) w false (hd nn) (outK F nm c ec kk) σL)) F
+          → VState.code σ ≡ proj₁ (muOut (muLay F₁) w false (hd nn) (outK F nm c ec kk) σL)
+          → VState.blocks σ ≡ St.blks F → VState.frame σ ≡ fr (rootFun ρ)
+          → EnvN (rdOf θ σ) (VState.env σ) (nn ∷ nv) es → StkN (rdOf θ σ) (VState.env σ) no os
+          → Below (St.fresh σL) nn → BelowA (St.fresh σL) nv → BelowA (St.fresh σL) no
+          → KR (rdOf θ σ) (F , ρ) kk r (VState.stack σ) → LocState.halted (Mem.loc (VState.vmem σ)) ≡ false
+          → gets (VState.env σ) nn ≡ just ws → VV (rdOf θ σ) (mmu {F = F₁} i v) ws
+          → Σ ℕ λ N → Σ (VRelated c r (vw v es ∥ os) n (stepsS P N σ)) (λ V → VRelated.v-θ V ≡ θ)
+              × logOf (stepsS P N σ) ≡ logOf σ × FrameKeep σ (stepsS P N σ)
+  out-any ρ nn nv no ec kg σL ln fi hc hb hf pe po bn bv bo kr ru g (vmuC lc _ _ _) = Data.Empty.⊥-elim (lay-ne (trans (sym lc) ln))
+  out-any ρ nn nv no ec kg σL ln fi hc hb hf pe po bn bv bo kr ru g vnil =
+    out-nil ρ nn nv no ec kg σL fi hc hb hf pe po bn bv bo kr ru (proj₁ (one-name nn g bn))
+  out-any ρ nn nv no ec kg σL ln fi hc hb hf pe po bn bv bo kr ru g (vcons vvp atc _) =
+    out-cons ρ nn nv no ec kg σL fi hc hb hf pe po bn bv bo kr ru (proj₁ (one-name nn g bn)) (proj₂ (one-name nn g bn)) vvp atc
+
+  ----------------------------------------------------------------------
+  -- 4. ★ the steps (`eout`, `eoutq`: one lowering)
+  ----------------------------------------------------------------------
+
+  step-eout-null : ∀ {F₁ Es S U′} {k : Codeᴵ (LF∙ F₁ (μt F₁) ∷ μt F₁ ∷ Es ∣ S) U′} {r : Ret U′ T₀}
+                     {es : Slots (μt F₁ ∷ Es)} {os : Stk S} {i v n σ}
+                 → muLay F₁ ≡ lay-null → see es ≡ mmu i v → (V : VRelated (eout ⨾ k) r (es ∥ os) n σ)
+                 → Σ ℕ λ N → Σ (VRelated k r (vw v es ∥ os) n (stepsS P N σ)) (λ W → VRelated.v-θ W ≡ VRelated.v-θ V)
+                     × logOf (stepsS P N σ) ≡ logOf σ × FrameKeep σ (stepsS P N σ)
+  step-eout-null {es = es} {σ = σ} ln eqs
+    record { v-θ = θ ; v-pt = vp-low {F} ρ (vlow ((nn ∷ nv) ∥ₙ no) (ei , ec) kk kg σL fi)
+           ; v-here = (hc , hb , hf , (pe , po) , ((bn , bv) , bo)) ; v-kr = kr ; v-run = ru } =
+    let (ws , g , vv) = subst (ValN (rdOf θ σ) (VState.env σ) nn) eqs (envN-see nn nv es pe)
+    in out-any ρ nn nv no ec kg σL ln fi hc hb hf pe po bn bv bo kr ru g vv
+
+  step-eoutq-null : ∀ {F₁ Es S U′} {k : Codeᴵ (LF∙ F₁ (μt F₁) ∷ μt F₁ ∷ Es ∣ S) U′} {r : Ret U′ T₀}
+                      {es : Slots (μt F₁ ∷ Es)} {os : Stk S} {i v n σ}
+                  → muLay F₁ ≡ lay-null → see es ≡ mmu i v → (V : VRelated (eoutq ⨾ k) r (es ∥ os) n σ)
+                  → Σ ℕ λ N → Σ (VRelated k r (vw v es ∥ os) n (stepsS P N σ)) (λ W → VRelated.v-θ W ≡ VRelated.v-θ V)
+                      × logOf (stepsS P N σ) ≡ logOf σ × FrameKeep σ (stepsS P N σ)
+  step-eoutq-null {es = es} {σ = σ} ln eqs
+    record { v-θ = θ ; v-pt = vp-low {F} ρ (vlow ((nn ∷ nv) ∥ₙ no) (ei , ec) kk kg σL fi)
+           ; v-here = (hc , hb , hf , (pe , po) , ((bn , bv) , bo)) ; v-kr = kr ; v-run = ru } =
+    let (ws , g , vv) = subst (ValN (rdOf θ σ) (VState.env σ) nn) eqs (envN-see nn nv es pe)
+    in out-any ρ nn nv no ec kg σL ln fi hc hb hf pe po bn bv bo kr ru g vv

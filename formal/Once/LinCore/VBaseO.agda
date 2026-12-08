@@ -48,6 +48,7 @@ import Data.Nat
 import Once.LinCore.VRel
 import Once.LinCore.VBaseR
 import Once.LinCore.VStepOut
+import Once.LinCore.VStepOutN
 
 module OB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -56,6 +57,7 @@ module OB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VBaseR.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module L)
   open L Pv using (Land; land)
   open Once.LinCore.VStepOut.SO fmt ans bw {FS} ds f ldConst fr wordOf Pv using (step-eout; step-eoutq)
+  open Once.LinCore.VStepOutN.SN fmt ans bw {FS} ds f ldConst fr wordOf Pv using (step-eout-null; step-eoutq-null)
 
   -- ★ step₀'s case at a layer-out
   land-eout : ∀ {F₁ Es S U′} {k : Codeᴵ (LF∙ F₁ (μt F₁) ∷ μt F₁ ∷ Es ∣ S) U′} {r : Ret U′ T₀}
@@ -84,34 +86,57 @@ module OB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                 (inj-keep (StepI.i-shuffle {k = k} {r = r} {n = n} (sh-eoutq eq)) (InvI.i-h inv) [] (inj (InvI.i-h inv)) inv′)) hfr (frame-keep K fok))
              refl (trans LOG (sym (++-identityʳ _))) (m≤n+m k₀ _)
 
+  -- ★ (D725) at a null-nil layout: a join
+  land-eout-null : ∀ {F₁ Es S U′} {k : Codeᴵ (LF∙ F₁ (μt F₁) ∷ μt F₁ ∷ Es ∣ S) U′} {r : Ret U′ T₀}
+                     {es : Slots (μt F₁ ∷ Es)} {os : Stk S} {i v n σ h k₀}
+                 → muLay F₁ ≡ lay-null → (eq : see es ≡ mmu i v) → InvI (es ∥ os) r n h
+                 → BaseR (eout ⨾ k) r (es ∥ os) n σ k₀
+                 → Land (StepI.i-shuffle {k = k} {r = r} {n = n} (sh-eout eq)) σ k₀
+  land-eout-null {k = k} {r = r} {n = n} {σ = σ} {k₀ = k₀} ln eq inv (base V (_ , hfk) inj hfr fok) =
+    case step-eout-null ln eq V of λ where
+      (N , (W , θW) , LOG , K) →
+        land N k₀ done refl
+             (base W hfk (λ {h′} inv′ → subst (λ θ → Inj θ h′) (sym θW)
+                (inj-keep (StepI.i-shuffle {k = k} {r = r} {n = n} (sh-eout eq)) (InvI.i-h inv) (tt ∷ []) (inj (InvI.i-h inv)) inv′)) hfr (frame-keep K fok))
+             refl (trans LOG (sym (++-identityʳ _))) (m≤n+m k₀ _)
+
+  land-eoutq-null : ∀ {F₁ Es S U′} {k : Codeᴵ (LF∙ F₁ (μt F₁) ∷ μt F₁ ∷ Es ∣ S) U′} {r : Ret U′ T₀}
+                      {es : Slots (μt F₁ ∷ Es)} {os : Stk S} {i v n σ h k₀}
+                  → muLay F₁ ≡ lay-null → (eq : see es ≡ mmu i v) → InvI (es ∥ os) r n h
+                  → BaseR (eoutq ⨾ k) r (es ∥ os) n σ k₀
+                  → Land (StepI.i-shuffle {k = k} {r = r} {n = n} (sh-eoutq eq)) σ k₀
+  land-eoutq-null {k = k} {r = r} {n = n} {σ = σ} {k₀ = k₀} ln eq inv (base V (_ , hfk) inj hfr fok) =
+    case step-eoutq-null ln eq V of λ where
+      (N , (W , θW) , LOG , K) →
+        land N k₀ done refl
+             (base W hfk (λ {h′} inv′ → subst (λ θ → Inj θ h′) (sym θW)
+                (inj-keep (StepI.i-shuffle {k = k} {r = r} {n = n} (sh-eoutq eq)) (InvI.i-h inv) [] (inj (InvI.i-h inv)) inv′)) hfr (frame-keep K fok))
+             refl (trans LOG (sym (++-identityʳ _))) (m≤n+m k₀ _)
+
   private
     eout-dec : ∀ {F₁ Es S U′} {k : Codeᴵ (LF∙ F₁ (μt F₁) ∷ μt F₁ ∷ Es ∣ S) U′} {r : Ret U′ T₀}
                  {es : Slots (μt F₁ ∷ Es)} {os : Stk S} {i v n σ h k₀}
              → (eq : see es ≡ mmu i v) → InvI (es ∥ os) r n h → BaseR (eout ⨾ k) r (es ∥ os) n σ k₀
-             → (muLay F₁ ≡ lay-null → Land (StepI.i-shuffle {k = k} {r = r} {n = n} (sh-eout {es = es} {os = os} eq)) σ k₀)
              → (l : MuLay) → muLay F₁ ≡ l → Land (StepI.i-shuffle {k = k} {r = r} {n = n} (sh-eout {es = es} {os = os} eq)) σ k₀
-    eout-dec eq inv b owe lay-cell q = land-eout q eq inv b
-    eout-dec eq inv b owe lay-null q = owe q
+    eout-dec eq inv b lay-cell q = land-eout q eq inv b
+    eout-dec eq inv b lay-null q = land-eout-null q eq inv b
 
     eoutq-dec : ∀ {F₁ Es S U′} {k : Codeᴵ (LF∙ F₁ (μt F₁) ∷ μt F₁ ∷ Es ∣ S) U′} {r : Ret U′ T₀}
                   {es : Slots (μt F₁ ∷ Es)} {os : Stk S} {i v n σ h k₀}
               → (eq : see es ≡ mmu i v) → InvI (es ∥ os) r n h → BaseR (eoutq ⨾ k) r (es ∥ os) n σ k₀
-              → (muLay F₁ ≡ lay-null → Land (StepI.i-shuffle {k = k} {r = r} {n = n} (sh-eoutq {es = es} {os = os} eq)) σ k₀)
               → (l : MuLay) → muLay F₁ ≡ l → Land (StepI.i-shuffle {k = k} {r = r} {n = n} (sh-eoutq {es = es} {os = os} eq)) σ k₀
-    eoutq-dec eq inv b owe lay-cell q = land-eoutq q eq inv b
-    eoutq-dec eq inv b owe lay-null q = owe q
+    eoutq-dec eq inv b lay-cell q = land-eoutq q eq inv b
+    eoutq-dec eq inv b lay-null q = land-eoutq-null q eq inv b
 
-  -- ★ step₀'s case at any layer-out: a cell's here, a null layer's (a join, item iv) owed
+  -- ★ step₀'s case at any layer-out: a cell's, a null layer's (a join, D725)
   land-eout-any : ∀ {F₁ Es S U′} {k : Codeᴵ (LF∙ F₁ (μt F₁) ∷ μt F₁ ∷ Es ∣ S) U′} {r : Ret U′ T₀}
                     {es : Slots (μt F₁ ∷ Es)} {os : Stk S} {i v n σ h k₀}
                 → (eq : see es ≡ mmu i v) → InvI (es ∥ os) r n h → BaseR (eout ⨾ k) r (es ∥ os) n σ k₀
-                → (muLay F₁ ≡ lay-null → Land (StepI.i-shuffle {k = k} {r = r} {n = n} (sh-eout {es = es} {os = os} eq)) σ k₀)
                 → Land (StepI.i-shuffle {k = k} {r = r} {n = n} (sh-eout {es = es} {os = os} eq)) σ k₀
-  land-eout-any {F₁ = F₁} eq inv b owe = eout-dec eq inv b owe (muLay F₁) refl
+  land-eout-any {F₁ = F₁} eq inv b = eout-dec eq inv b (muLay F₁) refl
 
   land-eoutq-any : ∀ {F₁ Es S U′} {k : Codeᴵ (LF∙ F₁ (μt F₁) ∷ μt F₁ ∷ Es ∣ S) U′} {r : Ret U′ T₀}
                      {es : Slots (μt F₁ ∷ Es)} {os : Stk S} {i v n σ h k₀}
                  → (eq : see es ≡ mmu i v) → InvI (es ∥ os) r n h → BaseR (eoutq ⨾ k) r (es ∥ os) n σ k₀
-                 → (muLay F₁ ≡ lay-null → Land (StepI.i-shuffle {k = k} {r = r} {n = n} (sh-eoutq {es = es} {os = os} eq)) σ k₀)
                  → Land (StepI.i-shuffle {k = k} {r = r} {n = n} (sh-eoutq {es = es} {os = os} eq)) σ k₀
-  land-eoutq-any {F₁ = F₁} eq inv b owe = eoutq-dec eq inv b owe (muLay F₁) refl
+  land-eoutq-any {F₁ = F₁} eq inv b = eoutq-dec eq inv b (muLay F₁) refl
