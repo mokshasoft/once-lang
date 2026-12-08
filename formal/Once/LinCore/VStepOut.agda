@@ -71,7 +71,7 @@ module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   mu-words : ∀ {rd e F₁} {i} {v : MV (LF∙ F₁ (μt F₁))} ns → muLay F₁ ≡ lay-cell → ValN rd e ns (mmu i v)
            → Σ (List W) λ wv → gets e ns ≡ just (cellPtr (place (θR rd) i) ∷ []) × VV rd v wv × At (hpR rd) (place (θR rd) i) 0 wv
   mu-words ns _  (_ , g , vmuC _ pv at _) = _ , g , pv , at
-  mu-words ns () (_ , g , vnil)
+  mu-words ns () (_ , g , vnil _)
   mu-words ns () (_ , g , vcons _ _ _)
 
   -- a one-word value's name

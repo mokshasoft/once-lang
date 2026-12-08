@@ -156,7 +156,7 @@ invH-unique : ∀ {sh U T} {m : Cfg sh} {r : Ret U T} {n h₁ h₂} → InvH m r
 invH-unique inv₁ inv₂ i = trans (InvH.i-exact inv₁ i) (sym (InvH.i-exact inv₂ i))
 
 inj-less : ∀ {θ : Id → ℕ} {h h′ : Heap} → Inj θ h → (∀ i → h′ i ≤ h i) → Inj θ h′
-inj-less inj le i j hi hj e = inj i j (≤-trans hi (le i)) (≤-trans hj (le j)) e
+inj-less inj le i j hi hj pos e = inj i j (≤-trans hi (le i)) (≤-trans hj (le j)) pos e
 
 -- ★ a step allocating nothing keeps the placement one-to-one
 inj-keep : ∀ {T sh U sh′ U′} {c : Codeᴵ sh U} {r : Ret U T} {c′ : Codeᴵ sh′ U′} {r′ : Ret U′ T} {m m′ n n′ t h θ}

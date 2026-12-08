@@ -16,7 +16,7 @@ open import Data.List using (List; []; _∷_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.Maybe using (Maybe)
 open import Data.Unit using (⊤; tt)
-open import Data.Product using (_×_; _,_)
+open import Data.Product using (_×_; _,_; proj₂)
 open import Relation.Nullary using (¬_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
 open import Data.Nat.Properties using (≤-trans; ≤-reflexive; m≤m+n; m≤n+m)
@@ -55,9 +55,9 @@ module F {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → S
       a-next : AllocState.next-heap-ref al′ ≡ AllocState.next-heap-ref al
       a-free : ∀ x → All (λ b → ¬ x ≡ b) L → AllocState.freed al′ x ≡ AllocState.freed al x
 
-  -- a value's cells are off `L`
+  -- a value's cells are off `L` (D727: its ids placed off 0, the cells; a node at 0 has none)
   Off : (Id → ℕ) → ∀ {A} → MV A → List ℕ → Set
-  Off θ v L = ∀ i → 1 ≤ cnt v i → All (λ b → ¬ θ i ≡ b) L
+  Off θ v L = ∀ i → 1 ≤ cnt v i → 1 ≤ θ i → All (λ b → ¬ θ i ≡ b) L
 
   private
     self : ∀ i x → 1 ≤ δ i i Data.Nat.+ x
@@ -74,7 +74,7 @@ module F {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → S
     at-frame i o (w ∷ ws) nl (hw , at) = trans (h-miss _ nl) hw , at-frame i (Data.Nat.suc o) ws nl at
 
     live-frame : ∀ i w → All (λ b → ¬ θ i ≡ b) L → LiveB al (θ i) w → LiveB al′ (θ i) w
-    live-frame i w nl (f , s , b) = trans (a-free (θ i) nl) f , trans (a-size (θ i)) s , subst (θ i <_) (sym a-next) b
+    live-frame i w nl (f , s , b , o) = trans (a-free (θ i) nl) f , trans (a-size (θ i)) s , subst (θ i <_) (sym a-next) b , o
 
     -- ★★ a value off the freed blocks keeps its words
     vv-frame : ∀ {A} {v : MV A} {ws} → Off θ v L → VV (θ , H , al) v ws → VV (θ , H′ , al′) v ws
@@ -86,19 +86,19 @@ module F {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → S
     vv-frame of (vinr p e) = vinr (vv-frame of p) e
     vv-frame of vbase = vbase
     vv-frame {v = mmu i v} of (vmuC lc p at lb) =
-      vmuC lc (vv-frame (λ j h → of j (under i j (cnt v j) h)) p) (at-frame i 0 _ (of i (self i (cnt v i))) at)
-           (live-frame i _ (of i (self i (cnt v i))) lb)
-    vv-frame of vnil = vnil
+      vmuC lc (vv-frame (λ j h → of j (under i j (cnt v j) h)) p) (at-frame i 0 _ (of i (self i (cnt v i)) (proj₂ (proj₂ (proj₂ lb)))) at)
+           (live-frame i _ (of i (self i (cnt v i)) (proj₂ (proj₂ (proj₂ lb)))) lb)
+    vv-frame of (vnil z) = vnil z
     vv-frame {v = mmu i (minr p)} of (vcons q at lb) =
-      vcons (vv-frame (λ j h → of j (under i j (cnt p j) h)) q) (at-frame i 0 _ (of i (self i (cnt p i))) at)
-            (live-frame i _ (of i (self i (cnt p i))) lb)
+      vcons (vv-frame (λ j h → of j (under i j (cnt p j) h)) q) (at-frame i 0 _ (of i (self i (cnt p i)) (proj₂ (proj₂ (proj₂ lb)))) at)
+            (live-frame i _ (of i (self i (cnt p i)) (proj₂ (proj₂ (proj₂ lb)))) lb)
     vv-frame of (vct p) = vct (vv-frame of p)
     vv-frame {v = mfn i lam x} of (vfn w1 cc cf co p at lb) =
-      vfn w1 cc cf co (vv-frame (λ j h → of j (under i j (cnt x j) h)) p) (at-frame i 0 _ (of i (self i (cnt x i))) at)
-          (live-frame i _ (of i (self i (cnt x i))) lb)
+      vfn w1 cc cf co (vv-frame (λ j h → of j (under i j (cnt x j) h)) p) (at-frame i 0 _ (of i (self i (cnt x i)) (proj₂ (proj₂ (proj₂ lb)))) at)
+          (live-frame i _ (of i (self i (cnt x i)) (proj₂ (proj₂ (proj₂ lb)))) lb)
     vv-frame {v = mnu i p} of (vnu k₁ k₂ k₃ k₄ q at lb) =
-      vnu k₁ k₂ k₃ k₄ (vv-frame (λ j h → of j (under i j (cnt p j) h)) q) (at-frame i 0 _ (of i (self i (cnt p i))) at)
-          (live-frame i _ (of i (self i (cnt p i))) lb)
+      vnu k₁ k₂ k₃ k₄ (vv-frame (λ j h → of j (under i j (cnt p j) h)) q) (at-frame i 0 _ (of i (self i (cnt p i)) (proj₂ (proj₂ (proj₂ lb)))) at)
+          (live-frame i _ (of i (self i (cnt p i)) (proj₂ (proj₂ (proj₂ lb)))) lb)
 
 ------------------------------------------------------------------------
 -- ★ the frame over names: an environment's, a stack's, a configuration's

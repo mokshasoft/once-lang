@@ -56,12 +56,12 @@ module K {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   -- nothing is off the empty list (a frame change that frees nothing)
   off[] : ∀ {θ A} (v : MV A) → Off θ v []
-  off[] v _ _ = Data.List.Relation.Unary.All.[]
+  off[] v _ _ _ = Data.List.Relation.Unary.All.[]
 
   offE[] : ∀ {θ Es} (es : Slots Es) → OffE θ [] es
   offE[] []ᵉ         = tt
   offE[] (vw v es)   = off[] v , offE[] es
-  offE[] (ln v x es) = (λ _ _ → Data.List.Relation.Unary.All.[]) , offE[] es
+  offE[] (ln v x es) = (λ _ _ _ → Data.List.Relation.Unary.All.[]) , offE[] es
 
   offS[] : ∀ {θ S} (os : Stk S) → OffS θ [] os
   offS[] []ˢ       = tt

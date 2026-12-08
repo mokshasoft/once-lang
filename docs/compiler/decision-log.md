@@ -29307,3 +29307,17 @@ own SigOps.**
   - The old layer `v` is off `θ i` too. If `θ j ≡ θ i` for a `j` in `v`, injectivity gives `j ≡ i`, so `i` would count twice in `mmu i v` against `i-le1`.
   - The new node is `vmuC` over `w`'s words at the cell, with its block live as before. The old layer is bound at the fresh names.
 - **The dispatch.** VBase matches the exchange's equation as `refl` and splits on `muLay F`. The cell case is proved; the null case stays owed as `o-xchg-null` (a freeing layer-out, then a layer-in).
+
+**D727 (2026-12-08, unattended, for review): the placement marks the cells: a null nil at 0, a live cell's block ≥ 1. `Inj` and `Off` speak of the ids placed off 0.**
+- **Why.** Allocation must extend the placement θ while keeping it injective on what the image holds (D693's `Inj`). A null nil has no block (D621), so a fresh nil has no injective placement to take. Once nils are allocated, `Inj` over every held id cannot be kept.
+- **The source.** D672 recorded the intent: "θ injective on live cells, the counter past every live cell's block", to be stated with the allocating step. This entry states it.
+- **The mark.**
+  - `vnil` carries `θ i ≡ 0`.
+  - `LiveB` gains `1 ≤ x`: block 0 is the allocator's record (the flat machine's `rec-gate`), never a cell.
+- **The guards.** `Inj θ h` holds for held ids with `1 ≤ θ i`. `Off θ v L` covers the ids of `v` with `1 ≤ θ i`.
+  - `vv-frame` needs `Off` only at cell nodes, whose `LiveB` supplies the guard.
+  - `off-of`, `inj-less`, `VSumSeg.map-uniq`/`cells-of` (the cons ids are live) and `VStepXchg`'s old layer pass the guard through.
+- **Still to come, with the first allocating step (`lIn`).**
+  - `1 ≤ next-heap-ref` from the start: an apex fact (the record allocated first), kept since the counter only grows.
+  - "Every held id placed off 0 lies below the counter", by traversal of the relation: nils sit at 0 and cells' blocks are live.
+- **Checked:** `make agda MODULE=VBase`; every importer of the changed modules was rechecked.

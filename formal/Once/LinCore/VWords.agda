@@ -19,7 +19,7 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _⊔_; _<_)
+open import Data.Nat using (ℕ; zero; suc; _+_; _⊔_; _<_; _≤_)
 open import Data.List using (List; []; _∷_; _++_; length)
 open import Data.List.Properties using (length-++)
 open import Data.Maybe using (Maybe; just; nothing)
@@ -77,9 +77,10 @@ module VRelW {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
   alR : Rd → AllocState {FS}
   alR R = proj₂ (proj₂ R)
 
-  -- ★ D690: a cell's block: live, of the cell's width, below the allocation counter
+  -- ★ D690: a cell's block: live, of the cell's width, below the allocation counter; (D727) not block 0
+  -- (the allocator's record; a node placed at 0 has no cell: the null nil)
   LiveB : AllocState {FS} → ℕ → ℕ → Set
-  LiveB al x w = (AllocState.freed al x ≡ false) × (AllocState.block-size al x ≡ w) × (x < AllocState.next-heap-ref al)
+  LiveB al x w = (AllocState.freed al x ≡ false) × (AllocState.block-size al x ≡ w) × (x < AllocState.next-heap-ref al) × (1 ≤ x)
 
   -- a node's cell, as an id whose serial is its block
   place : (Id → ℕ) → Id → Id
@@ -98,8 +99,8 @@ module VRelW {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
     vmuC  : ∀ {F i} {v : MV (LF∙ F (μt F))} {wv} → muLay F ≡ lay-cell → VV R v wv → At (hpR R) (place (θR R) i) 0 wv
           → LiveB (alR R) (θR R i) (cellW lay-cell (wsz (LF∙ F (μt F))))
           → VV R (mmu i v) (cellPtr (place (θR R) i) ∷ [])
-    -- ★ the null node (`lay-null`): the tag 0, no cell
-    vnil  : ∀ {G i} → VV R (mmu {F = Kone ⊕f G} i (minl mone)) (SV-Tag 0 ∷ [])
+    -- ★ the null node (`lay-null`): the tag 0, no cell (D727: placed at 0)
+    vnil  : ∀ {G i} → θR R i ≡ 0 → VV R (mmu {F = Kone ⊕f G} i (minl mone)) (SV-Tag 0 ∷ [])
     -- ★ a cons node (`lay-null`): a cell of the payload's words, its last first
     vcons : ∀ {G i} {p : MV (LF∙ G (μt (Kone ⊕f G)))} {wp} → VV R p wp → At (hpR R) (place (θR R) i) 0 (ordW wp)
           → LiveB (alR R) (θR R i) (cellW lay-null (wsz (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)))))
@@ -125,7 +126,7 @@ module VRelW {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
   vv-len (vinr p e)      = cong suc e
   vv-len vbase           = refl
   vv-len (vmuC _ p c _)  = refl
-  vv-len vnil            = refl
+  vv-len (vnil _)        = refl
   vv-len (vcons p c _)   = refl
   vv-len (vct p)         = vv-len p
   vv-len (vfn _ _ _ _ p c _) = refl

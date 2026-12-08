@@ -94,7 +94,7 @@ module SX {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             → Σ (List W) λ wv → gets e ns ≡ just (cellPtr (place (θR rd) i) ∷ []) × VV rd v wv × At (hpR rd) (place (θR rd) i) 0 wv
                 × LiveB (alR rd) (θR rd i) (cellW lay-cell (wsz (LF∙ F₁ (μt F₁))))
     mu-cell ns _  (_ , g , vmuC _ pv at lb) = _ , g , pv , at , lb
-    mu-cell ns () (_ , g , vnil)
+    mu-cell ns () (_ , g , vnil _)
     mu-cell ns () (_ , g , vcons _ _ _)
 
     one-name : ∀ {e c x} ns → gets e ns ≡ just (x ∷ []) → Below c ns → e (hd ns) ≡ just x × hd ns < c
@@ -195,11 +195,11 @@ module SX {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       tl : ∀ j → cnt (mmu i v) j ≤ h j
       tl = top-le es (mmu i v) (w ∷ˢ os) r inv
       offv : Off θ v (θ i ∷ [])
-      offv j hj = ne ∷ []
+      offv j hj pj = ne ∷ []
         where
           ne : ¬ θ j ≡ θ i
           ne eq = twice (subst (λ q → 1 ≤ cnt v q) (inj j i (Data.Nat.Properties.≤-trans hj (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤n+m (cnt v j) (δ i j)) (tl j)))
-                                                             (Data.Nat.Properties.≤-trans one≤ (tl i)) eq) hj)
+                                                             (Data.Nat.Properties.≤-trans one≤ (tl i)) pj eq) hj)
                         (subst (λ d → d + cnt v i ≤ 1) (δ-same i) (Data.Nat.Properties.≤-trans (tl i) (InvH.i-le1 inv i)))
       rd₂ = rdOf θ σ′
       up  : c ≤ proj₂ (freshV NW c)

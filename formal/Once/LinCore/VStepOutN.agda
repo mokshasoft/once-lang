@@ -367,7 +367,7 @@ module SN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           → Σ ℕ λ N → Σ (VRelated c r (vw v es ∥ os) n (stepsS P N σ)) (λ V → VRelated.v-θ V ≡ θ)
               × logOf (stepsS P N σ) ≡ logOf σ × FrameKeep σ (stepsS P N σ)
   out-any ρ nn nv no ec kg σL ln fi hc hb hf pe po bn bv bo kr ru g (vmuC lc _ _ _) = Data.Empty.⊥-elim (lay-ne (trans (sym lc) ln))
-  out-any ρ nn nv no ec kg σL ln fi hc hb hf pe po bn bv bo kr ru g vnil =
+  out-any ρ nn nv no ec kg σL ln fi hc hb hf pe po bn bv bo kr ru g (vnil _) =
     out-nil ρ nn nv no ec kg σL fi hc hb hf pe po bn bv bo kr ru (proj₁ (one-name nn g bn))
   out-any ρ nn nv no ec kg σL ln fi hc hb hf pe po bn bv bo kr ru g (vcons vvp atc _) =
     out-cons ρ nn nv no ec kg σL fi hc hb hf pe po bn bv bo kr ru (proj₁ (one-name nn g bn)) (proj₂ (one-name nn g bn)) vvp atc

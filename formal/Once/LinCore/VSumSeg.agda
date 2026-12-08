@@ -78,7 +78,7 @@ module S {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
   vv-lseg : ∀ {θ rd al b} {v : MV (IL b)} {ws} → VV (θ , rd , al) v ws
           → Σ W λ x → ws ≡ x ∷ [] × LSeg rd x (heads v) (Data.List.map (place θ) (ids v))
   vv-lseg (vmuC () _ _ _)
-  vv-lseg vnil = _ , refl , refl
+  vv-lseg (vnil _) = _ , refl , refl
   vv-lseg {θ} {rd} (vcons {i = i} (vpair (vbase {x = h}) pt) at _) = go (vv-lseg pt) at
     where
       go : ∀ {wt} → Σ W (λ x → wt ≡ x ∷ [] × LSeg rd x (heads _) (Data.List.map (place θ) (ids _))) → At rd (place θ i) 0 (ordW (wordOf h ∷ wt))
@@ -89,7 +89,7 @@ module S {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
   vv-live : ∀ {θ rd al b} {v : MV (IL b)} {ws} → VV (θ , rd , al) v ws
           → All (λ i → LiveB al (θ i) (cellW lay-null (wsz (LF∙ (Kone ⊕f (Kb b ⊗f Idf)) (IL b))))) (ids v)
   vv-live (vmuC () _ _ _)
-  vv-live vnil = []
+  vv-live (vnil _) = []
   vv-live (vcons (vpair vbase pt) _ lb) = lb ∷ vv-live pt
 
   ----------------------------------------------------------------------
@@ -117,24 +117,24 @@ module S {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
       two x m refl = no2 (≤-trans (ids-cnt t m) (Data.Nat.Properties.≤-pred (subst (λ z → z Data.Nat.+ cnt t j Data.Nat.≤ 1) (δ-same j) (le j))))
 
   -- distinct held ids, injectively placed, are distinct blocks
-  map-uniq : ∀ (θ : Id → ℕ) (Lv : Id → ℕ) → (∀ i j → 1 Data.Nat.≤ Lv i → 1 Data.Nat.≤ Lv j → θ i ≡ θ j → i ≡ j)
-           → ∀ is → All (λ i → 1 Data.Nat.≤ Lv i) is → Unique is → Unique (serials (Data.List.map (place θ) is))
-  map-uniq θ Lv inj [] _ [] = []
-  map-uniq θ Lv inj (i ∷ is) (li ∷ ls) (ni ∷ u) = go is ls ni ∷ map-uniq θ Lv inj is ls u
+  map-uniq : ∀ (θ : Id → ℕ) (Lv : Id → ℕ) → (∀ i j → 1 Data.Nat.≤ Lv i → 1 Data.Nat.≤ Lv j → 1 Data.Nat.≤ θ i → θ i ≡ θ j → i ≡ j)
+           → ∀ is → All (λ i → 1 Data.Nat.≤ Lv i) is → All (λ i → 1 Data.Nat.≤ θ i) is → Unique is → Unique (serials (Data.List.map (place θ) is))
+  map-uniq θ Lv inj [] _ _ [] = []
+  map-uniq θ Lv inj (i ∷ is) (li ∷ ls) (pi ∷ ps) (ni ∷ u) = go is ls ni ∷ map-uniq θ Lv inj is ls ps u
     where
       go : ∀ js → All (λ j → 1 Data.Nat.≤ Lv j) js → All (λ j → ¬ i ≡ j) js → All (λ y → ¬ θ i ≡ y) (serials (Data.List.map (place θ) js))
       go [] [] [] = []
-      go (j ∷ js) (lj ∷ ls′) (n ∷ ns) = (λ e → n (inj i j li lj e)) ∷ go js ls′ ns
+      go (j ∷ js) (lj ∷ ls′) (n ∷ ns) = (λ e → n (inj i j li lj pi e)) ∷ go js ls′ ns
 
   -- ★★ the list's cells, as the arm's call takes them
-  cells-of : ∀ {θ rd al b} {v : MV (IL b)} {ws} (Lv : Id → ℕ) → (∀ i j → 1 Data.Nat.≤ Lv i → 1 Data.Nat.≤ Lv j → θ i ≡ θ j → i ≡ j)
+  cells-of : ∀ {θ rd al b} {v : MV (IL b)} {ws} (Lv : Id → ℕ) → (∀ i j → 1 Data.Nat.≤ Lv i → 1 Data.Nat.≤ Lv j → 1 Data.Nat.≤ θ i → θ i ≡ θ j → i ≡ j)
            → (∀ i → cnt v i Data.Nat.≤ Lv i) → (∀ i → Lv i Data.Nat.≤ 1) → VV (θ , rd , al) v ws
            → Cells (cellW lay-null (wsz (LF∙ (Kone ⊕f (Kb b ⊗f Idf)) (IL b)))) al (Data.List.map (place θ) (ids v))
   cells-of {θ} {al = al} {b} {v} Lv inj cv l1 vv = record
     { c-live  = lv (ids v) (vv-live vv)
     ; c-pos   = Data.Nat.s≤s Data.Nat.z≤n
     ; c-uniq  = map-uniq θ Lv inj (ids v) (Data.List.Relation.Unary.All.tabulate (λ {x} m → ≤-trans (ids-cnt v m) (cv x)))
-                  (ids-uniq v (λ i → ≤-trans (cv i) (l1 i)))
+                  (ps (ids v) (vv-live vv)) (ids-uniq v (λ i → ≤-trans (cv i) (l1 i)))
     ; c-below = bl (ids v) (vv-live vv) }
     where
       k = cellW lay-null (wsz (LF∙ (Kone ⊕f (Kb b ⊗f Idf)) (IL b)))
@@ -144,7 +144,10 @@ module S {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
       lv (i ∷ is) ((f , sz , _) ∷ a) = (sz , f) ∷ lv is a
       bl : ∀ is → All (λ i → LiveB al (θ i) k) is → All (λ x → x Data.Nat.< AllocState.next-heap-ref al) (serials (Data.List.map (place θ) is))
       bl [] [] = []
-      bl (i ∷ is) ((_ , _ , b′) ∷ a) = b′ ∷ bl is a
+      bl (i ∷ is) ((_ , _ , b′ , _) ∷ a) = b′ ∷ bl is a
+      ps : ∀ is → All (λ i → LiveB al (θ i) k) is → All (λ i → 1 Data.Nat.≤ θ i) is
+      ps [] [] = []
+      ps (i ∷ is) ((_ , _ , _ , o) ∷ a) = o ∷ ps is a
 
   -- ★ D692: the arm's frees as a frame (`VFrame.Frm`): the heap and the allocator kept off the cells
   freed-frm : ∀ {m₀ m is} → Freed m₀ m is

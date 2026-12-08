@@ -47,9 +47,9 @@ import Once.LinCore.VRel
 import Once.LinCore.VFrame
 import Once.LinCore.VFrameKR
 
--- the placement injective on the held ids
+-- the placement injective on the held ids placed off 0 (D727: the cells; the null nils are all at 0)
 Inj : (Id → ℕ) → Heap → Set
-Inj θ h = ∀ i j → 1 ≤ h i → 1 ≤ h j → θ i ≡ θ j → i ≡ j
+Inj θ h = ∀ i j → 1 ≤ h i → 1 ≤ h j → 1 ≤ θ i → θ i ≡ θ j → i ≡ j
 
 module O {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
          (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -71,22 +71,22 @@ module O {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
            (js : List Id) (jv : All (λ j → 1 ≤ cv j) js) where
 
     private
-      one≢ : ∀ i → 1 ≤ Oth i → All (λ b → ¬ θ i ≡ b) (map θ js)
-      one≢ i p = go js jv
+      one≢ : ∀ i → 1 ≤ Oth i → 1 ≤ θ i → All (λ b → ¬ θ i ≡ b) (map θ js)
+      one≢ i p pos = go js jv
         where
           go : ∀ ks → All (λ j → 1 ≤ cv j) ks → All (λ b → ¬ θ i ≡ b) (map θ ks)
           go []       []        = []
           go (k ∷ ks) (q ∷ qs)  = no ∷ go ks qs
             where
               no : ¬ θ i ≡ θ k
-              no e = zero≢ (sep i p) (subst (λ z → 1 ≤ cv z) (sym (inj i k (≤-trans p (oh i)) (≤-trans q (vh k)) e)) q)
+              no e = zero≢ (sep i p) (subst (λ z → 1 ≤ cv z) (sym (inj i k (≤-trans p (oh i)) (≤-trans q (vh k)) pos e)) q)
                 where
                   zero≢ : ∀ {n} → n ≡ 0 → 1 ≤ n → ⊥
                   zero≢ refl ()
 
     -- a value held by the others is off the top operand's blocks
     off-of : ∀ {A} (w : MV A) → Within (cnt w) Oth → Off θ w (map θ js)
-    off-of w wi i p = one≢ i (wi i p)
+    off-of w wi i p pos = one≢ i (wi i p) pos
 
     offE : ∀ {Es} (es : Slots Es) {O : Heap} → Sees′ O es → (∀ i → own es i + O i ≤ Oth i) → OffE θ (map θ js) es
     offE []ᵉ          _       _ = tt

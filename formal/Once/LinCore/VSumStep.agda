@@ -69,7 +69,7 @@ import Once.LinCore.SumFoldRun
 
 -- the placement stays injective on fewer held ids
 inj-less : ∀ {θ : Id → ℕ} {h h′ : Heap} → Inj θ h → (∀ i → h′ i ≤ h i) → Inj θ h′
-inj-less inj le i j hi hj e = inj i j (≤-trans hi (le i)) (≤-trans hj (le j)) e
+inj-less inj le i j hi hj pos e = inj i j (≤-trans hi (le i)) (≤-trans hj (le j)) pos e
 
 -- an `Int` value is its base
 eta-int : ∀ (w : MV (Bt int)) → w ≡ mbase (er w)
