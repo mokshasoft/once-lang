@@ -46,7 +46,9 @@ module Once.LinCore.VLoad
 open import Once.LinCore.Keys fmt bw using (Univ; cty)
 open import Once.LinCore.Values fmt bw using (serial)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
-open import Once.LinCore.VCode fmt using (VFun; VCode; VIns; vld; vst; vtag; vlit; valloc; _⨾_; module Step; module Machine)
+open import Once.LinCore.VCode fmt using (VFun; VCode; VIns; vld; vst; vtag; vlit; valloc; vfree; _⨾_; module Step; module Machine)
+import Once.CCC.Codegen.AllocExpandRen
+import Once.CCC.Codegen.ChainFreeOk
 import Once.LinCore.Core
 open import Once.LinCore.VLower fmt bw using (ldN; stN)
 import Once.LinCore.VNames
@@ -276,3 +278,20 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
              ≡ vstate frm bl c (set e d (wordOf (Once.LinCore.Core.lit fmt v))) (outM m (wordOf (Once.LinCore.Core.lit fmt v))) st
   lit-step frm bl c st d v e m h ok =
     trans (step-run refl h) (cong (λ m′ → vstate frm bl c (set e d (outOf m′)) m′ st) ok)
+
+  -- ★ (D733) a free's step: the pointer into `Input1`, the free's run
+  free-step : ∀ frm bl c st p k (e : Env) m {x} → e p ≡ just x → LocState.halted (Mem.loc m) ≡ false
+            → stepS P (vstate frm bl (vfree p k ⨾ c) e m st) ≡ vstate frm bl c e (run (instr-free-heap k) (withI x m)) st
+  free-step frm bl c st p k e m {x} ep h =
+    trans (step-run refl h)
+      (cong (λ q → vstate frm bl c (proj₁ q) (proj₂ q) st)
+        (cong (maybe′ (λ x′ → e , run (instr-free-heap k) (withI x′ m)) (e , faultM m)) ep))
+
+  -- ★ the free of a live block of its size: the block freed (`ChainFreeOk.freeAll` of one)
+  free-run : ∀ k (m : Mem) b → AllocState.block-size (Mem.alloc m) b ≡ k → AllocState.freed (Mem.alloc m) b ≡ false
+           → 0 Data.Nat.< k
+           → run (instr-free-heap k) (withI (Once.CCC.Codegen.AllocExpandRen.blk {FS} b) m)
+             ≡ mem (proj₁ (Once.CCC.Codegen.ChainFreeOk.freeAll {FS} (b ∷ []) (Mem.loc (withI (Once.CCC.Codegen.AllocExpandRen.blk {FS} b) m)) (Mem.alloc m)))
+                   (proj₂ (Once.CCC.Codegen.ChainFreeOk.freeAll {FS} (b ∷ []) (Mem.loc (withI (Once.CCC.Codegen.AllocExpandRen.blk {FS} b) m)) (Mem.alloc m)))
+  free-run k (mem s al) b bs fr pos =
+    cong (λ g → if g then _ else faultM (withI (Once.CCC.Codegen.AllocExpandRen.blk {FS} b) (mem s al))) (Once.CCC.Codegen.ChainFreeOk.base-t {FS} k b al bs fr pos)
