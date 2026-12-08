@@ -59,6 +59,7 @@ import Once.LinCore.VXchgN
 import Once.LinCore.VLandOncify
 import Once.LinCore.VLandICall
 import Once.LinCore.VLandICallW
+import Once.LinCore.VLandLCopy
 import Once.LinCore.VLandIObs
 import Once.LinCore.VLandCFree
 import Once.LinCore.VLandNFree
@@ -223,9 +224,6 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       o-ncopy : ∀ {Es F S S′ U} {k : Codeᴵ (Nu F ∷ Es ∣ Nu F ∷ S′) U} {r : Ret U T₀} {i} {p : MV (Coalg F S ⊗t S)}
                 {es : Slots (Nu F ∷ Es)} {os : Stk S′} {n}
             → (q : see es ≡ mnu i p) → Case (StepI.i-ncopy {k = k} {r = r} {es = es} {os = os} {n = n} q)
-      o-lcopy : ∀ {Es F S U} {l : LoopL F} {k : Codeᴵ (μt F ∷ Es ∣ μt F ∷ S) U} {r : Ret U T₀}
-                {es : Slots (μt F ∷ Es)} {os : Stk S} {n}
-            → (q : copyPick F ≡ just l) → Case (StepI.i-lcopy {k = k} {r = r} {es = es} {os = os} {n = n} q)
 
   module Sim (O : Owed) where
     open Owed O
@@ -305,7 +303,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       ; s-iobs    = lift (λ inv kin b ag → Once.LinCore.VLandIObs.LO.land-iobs fmt ans bw {FS} ds f ldConst fr wordOf Pv o-tfn inv b)
       ; s-ccopy   = λ q → lift (o-ccopy q)
       ; s-ncopy   = λ q → lift (o-ncopy q)
-      ; s-lcopy   = λ q → lift (o-lcopy q)
+      ; s-lcopy   = λ q → lift (λ inv kin b ag → Once.LinCore.VLandLCopy.LL.land-lcopy fmt ans bw {FS} ds f ldConst fr wordOf Pv q inv b)
       ; s-cfree   = lift (λ inv kin b ag → Once.LinCore.VLandCFree.LF.land-cfree fmt ans bw {FS} ds f ldConst fr wordOf Pv o-tfn inv b)
       ; s-nfree   = lift (λ inv kin b ag → Once.LinCore.VLandNFree.LN.land-nfree fmt ans bw {FS} ds f ldConst fr wordOf Pv o-tfn inv b)
       ; s-open1   = (λ inv kin b ag _ → ⊥-elim (proj₁ (BaseR.hf b)))

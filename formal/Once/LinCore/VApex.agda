@@ -98,9 +98,6 @@ module Apex {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       o-ncopy : ∀ {Es F S S′ U} {k : Codeᴵ (Nu F ∷ Es ∣ Nu F ∷ S′) U} {r : Ret U T₀} {i} {p : MV (Coalg F S ⊗t S)}
                 {es : Slots (Nu F ∷ Es)} {os : Stk S′} {n}
             → (q : see es ≡ mnu i p) → Case (StepI.i-ncopy {k = k} {r = r} {es = es} {os = os} {n = n} q)
-      o-lcopy : ∀ {Es F S U} {l : LoopL F} {k : Codeᴵ (μt F ∷ Es ∣ μt F ∷ S) U} {r : Ret U T₀}
-                {es : Slots (μt F ∷ Es)} {os : Stk S} {n}
-            → (q : copyPick F ≡ just l) → Case (StepI.i-lcopy {k = k} {r = r} {es = es} {os = os} {n = n} q)
 
   -- ★★ `BB.Owed` at the instance: the proved apex facts (`VApexI`), and `Rest`
   owed : Rest → Once.LinCore.VBase.BB.Owed (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst (Once.LinCore.VApexI.I.fr Mach bw ds f k ro entry-frame entry-regs image) wordOf ι
@@ -118,8 +115,7 @@ module Apex {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     ; o-fn        = Once.LinCore.VApexI.I.o-fn Mach bw ds f k ro entry-frame entry-regs image
     ; o-tfn       = Once.LinCore.VApexI.I.o-tfn Mach bw ds f k ro entry-frame entry-regs image
     ; o-ccopy     = o-ccopy
-    ; o-ncopy     = o-ncopy
-    ; o-lcopy     = o-lcopy }
+    ; o-ncopy     = o-ncopy }
     where open Rest R
 
   -- ★★ the lowering's run as LayerSim takes it, at this instance (`VBase.BB.Sim.vlowered`)

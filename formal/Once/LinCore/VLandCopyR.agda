@@ -1,0 +1,280 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+------------------------------------------------------------------------
+-- Once.LinCore.VLandCopyR — plan 0.159 R2b (D740): ★ A LIST COPY LANDED,
+-- FROM ITS END FACTS. Whatever the run (the null list's three steps, or
+-- the entry and the loop), the copy step lands when the run reaches the
+-- continuation's code with: the old names kept, `x` the copy's word, the
+-- copy related at a placement agreeing with the old one on what is held,
+-- one-to-one on what the copy's trace leaves held; the heap moved only at
+-- the run's new blocks (the counter's, from the old counter on), the
+-- allocator grown, its frames, saved frames and log as they were.
+------------------------------------------------------------------------
+
+{-# OPTIONS --guardedness #-}
+
+open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _≤_; s≤s; z≤n)
+import Data.Nat
+open import Data.Nat.Properties using (≤-trans; ≤-refl; ≤-reflexive; <⇒≢; m≤n+m; <-≤-trans; +-suc)
+import Data.Nat.Properties
+open import Data.List using (List; []; _∷_; _++_; length)
+import Data.List
+import Data.List.Properties
+open import Data.List.Relation.Unary.All using (All; []; _∷_)
+import Data.List.Relation.Unary.All
+open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Bool using (true; false)
+open import Data.Unit using (tt)
+open import Data.Empty using (⊥; ⊥-elim)
+open import Function using (case_of_)
+open import Relation.Nullary using (¬_; Dec; yes; no)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Once.Spec.Numerics using (TargetNum)
+open import Once.IR.Semantics.Trace using (FFIAnswers)
+open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
+open import Once.CCC.FrameSemantics using (FrameSemantics)
+open import Once.CCC.Machine.SMCore using (StoredValue; AbstractInstr; AllocState; module AllocState; LocState; module LocState)
+open import Once.Memory.HeapAddress using (HeapLocation)
+open import Once.CCC.Codegen.AllocExpandRen using (ref-of)
+
+module Once.LinCore.VLandCopyR
+  (fmt : TargetNum) (ans : FFIAnswers)
+  (bw : Base → ℕ)
+  where
+
+open import Once.LinCore.Core fmt using (One; Defs; LTm; LF; μt; Kone; _⊕f_; LoopL; copyPick)
+open import Once.LinCore.StepOp fmt ans bw using (ioEvent)
+open import Once.LinCore.Image fmt bw
+open import Once.LinCore.ImageRun fmt ans bw using (Ret; StepI)
+open import Once.LinCore.ImageSim fmt ans bw using (done)
+open import Once.LinCore.HeldI fmt ans bw using (InvI; module InvI; inv-stepH; InvH; module InvH)
+open import Once.LinCore.Code fmt bw using (_∣_; Cfg; _∥_; Slots; Stk; _∷ˢ_; vw; ln; []ᵉ; []ˢ)
+open import Once.LinCore.Keys fmt bw
+open import Once.LinCore.Values fmt bw using (MV; mone; copy; Id; serial)
+open import Once.LinCore.Events fmt ans bw using (play; ios; ios-copy; Heap)
+open import Once.LinCore.Words fmt ans bw using (module Rel)
+open import Once.LinCore.VWords fmt ans bw using (module VRelW)
+open import Once.LinCore.VCode fmt using (VFun; VCode; module Machine; module Step)
+open import Once.LinCore.VLower fmt bw
+open import Once.LinCore.VLowBlocks fmt bw using (Fin; module G)
+open import Once.LinCore.VLowAt fmt bw
+open import Once.LinCore.VOff fmt ans bw using (Inj)
+open import Once.LinCore.VBaseR fmt ans bw using (inj-less; invH-unique; HFree; HFreeR)
+import Once.LinCore.VRel
+import Once.LinCore.VNames
+import Once.LinCore.VFrame
+import Once.LinCore.VFrameKR
+import Once.LinCore.VOff
+import Once.LinCore.VGrow
+import Once.LinCore.VFresh
+import Once.LinCore.VBaseR
+
+------------------------------------------------------------------------
+-- the run's new blocks: a range from the old counter
+------------------------------------------------------------------------
+
+rng : ℕ → ℕ → List ℕ
+rng a zero    = []
+rng a (suc k) = a ∷ rng (suc a) k
+
+rng-ge : ∀ a k → All (a ≤_) (rng a k)
+rng-ge a zero    = []
+rng-ge a (suc k) = ≤-refl ∷ Data.List.Relation.Unary.All.map (λ p → ≤-trans (Data.Nat.Properties.n≤1+n a) p) (rng-ge (suc a) k)
+
+rng-out : ∀ a k y → All (λ b → ¬ y ≡ b) (rng a k) → (y < a) ⊎ (k + a ≤ y)
+rng-out a zero    y _        = go (Data.Nat.Properties.<-cmp y a)
+  where
+    open import Relation.Binary.Definitions using (tri<; tri≈; tri>)
+    go : _ → (y < a) ⊎ (0 + a ≤ y)
+    go (tri< lt _ _) = inj₁ lt
+    go (tri≈ _ e _)  = inj₂ (≤-reflexive (sym e))
+    go (tri> _ _ gt) = inj₂ (Data.Nat.Properties.<⇒≤ gt)
+rng-out a (suc k) y (ne ∷ nes) = go (rng-out (suc a) k y nes)
+  where
+    go : (y < suc a) ⊎ (k + suc a ≤ y) → (y < a) ⊎ (suc k + a ≤ y)
+    go (inj₁ lt) = inj₁ (Data.Nat.Properties.≤∧≢⇒< (Data.Nat.Properties.≤-pred lt) ne)
+    go (inj₂ le) = inj₂ (subst (_≤ y) (+-suc k a) le)
+
+below-rng : ∀ a k y → y < a → All (λ b → ¬ y ≡ b) (rng a k)
+below-rng a k y lt = Data.List.Relation.Unary.All.map (λ {b} le e → <⇒≢ (<-≤-trans lt le) e) (rng-ge a k)
+
+module LR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
+          (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
+          (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (P : List (VFun ℕ)) where
+  open ProgramW ds f (univ ds f) refl using (U; ncty)
+  open In U using (CIn)
+  open Once.LinCore.VRel.R fmt ans bw {FS} ds f ldConst fr wordOf
+  open At U ncty using (VLow; vlow; module VLow; codeOf)
+  open Lowering U ncty using (lowC)
+  open G U ncty using (KG)
+  open Rel {FS} U wordOf using (W; At; cellPtr)
+  open VRelW {FS} U wordOf using (VV)
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; gets; Mem; mem; module Mem)
+  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepsS)
+  open Once.LinCore.VNames.N fmt ans bw {FS} ldConst using (Below; gets-cong; gets-∷⁺)
+  open Once.LinCore.VNames.V fmt ans bw {FS} U wordOf ldConst using (ValN; EnvN; StkN; CfgN; BelowA; belowA-up)
+  open Once.LinCore.VFrame.F fmt ans bw {FS} U wordOf using (Frm; Off; vv-frame)
+  open Once.LinCore.VFrame.N fmt ans bw {FS} U wordOf ldConst using (envN-frame; stkN-frame; allE-map; allS-map)
+  open Once.LinCore.VFrameKR.K fmt ans bw {FS} ds f ldConst fr wordOf using (kr-frame; allR-map)
+  open Once.LinCore.VOff.O fmt ans bw {FS} ds f ldConst fr wordOf using (all-held; module Wi)
+  open Once.LinCore.VGrow.F fmt ans bw {FS} U wordOf using (Grow; Agree)
+  open Once.LinCore.VGrow.K fmt ans bw {FS} ds f ldConst fr wordOf using (envN-grow; stkN-grow; kr-grow)
+  open Once.LinCore.VFresh.R fmt ans bw {FS} ds f ldConst fr wordOf using (Fresh; fresh-held)
+  open Once.LinCore.VBaseR.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module L)
+  open L P using (Land; land)
+
+  hpM : Mem → HeapLocation → Maybe W
+  hpM m = LocState.heapMem (Mem.loc m)
+
+  nxOf : Mem → ℕ
+  nxOf m = AllocState.next-heap-ref (Mem.alloc m)
+
+  logOf : VState → _
+  logOf σ = LocState.ev-log (Mem.loc (VState.vmem σ))
+
+  ----------------------------------------------------------------------
+  -- names below the point's counter: their words kept
+  ----------------------------------------------------------------------
+
+  valN-keep : ∀ {rd A} {v : MV A} (e e′ : Env) c ns → (∀ k → k < c → e′ k ≡ e k) → Below c ns → ValN rd e ns v → ValN rd e′ ns v
+  valN-keep e e′ c ns kp bl (w , g , p) = w , trans (gets-cong e e′ ns (Data.List.Relation.Unary.All.map (λ {k} lt → kp k lt) bl)) g , p
+
+  envN-keep : ∀ {rd Es} (e e′ : Env) c (ns : All (λ _ → Nm) Es) (es : Slots Es) → (∀ k → k < c → e′ k ≡ e k)
+            → BelowA c ns → EnvN rd e ns es → EnvN rd e′ ns es
+  envN-keep e e′ c []       []ᵉ            kp _        _       = tt
+  envN-keep e e′ c (n ∷ ns) (vw v es)      kp (b , bs) (p , q) = valN-keep e e′ c n kp b p , envN-keep e e′ c ns es kp bs q
+  envN-keep e e′ c (n ∷ ns) (ln v x es) kp (b , bs) (p , q) = valN-keep e e′ c n kp b p , envN-keep e e′ c ns es kp bs q
+
+  stkN-keep : ∀ {rd S} (e e′ : Env) c (ns : All (λ _ → Nm) S) (os : Stk S) → (∀ k → k < c → e′ k ≡ e k)
+            → BelowA c ns → StkN rd e ns os → StkN rd e′ ns os
+  stkN-keep e e′ c []       []ˢ        kp _        _       = tt
+  stkN-keep e e′ c (n ∷ ns) (v ∷ˢ os)  kp (b , bs) (p , q) = valN-keep e e′ c n kp b p , stkN-keep e e′ c ns os kp bs q
+
+  ----------------------------------------------------------------------
+  -- ★ the end facts of a copy's run
+  ----------------------------------------------------------------------
+
+  record End (σ : VState) (θ : Id → ℕ) (h : Heap) {A} (v : MV A) (tr : List _) (cL x : ℕ) (cX : VCode ℕ) : Set where
+    field
+      N    : ℕ
+      e′   : Env
+      m′   : Mem
+      eq   : stepsS P N σ ≡ vstate (VState.frame σ) (VState.blocks σ) cX e′ m′ (VState.stack σ)
+      keep : ∀ k → k < cL → e′ k ≡ VState.env σ k
+      θ′   : Id → ℕ
+      wt′  : W
+      ex   : e′ x ≡ just wt′
+      vvc  : VV (θ′ , hpM m′ , Mem.alloc m′) v (wt′ ∷ [])
+      K′   : ℕ
+      nx′  : nxOf m′ ≡ K′ + nxOf (VState.vmem σ)
+      lo   : ∀ hl → ref-of {FS} hl < nxOf (VState.vmem σ) → hpM m′ hl ≡ hpM (VState.vmem σ) hl
+      hi   : ∀ hl → nxOf m′ ≤ ref-of {FS} hl → hpM m′ hl ≡ hpM (VState.vmem σ) hl
+      gr   : Grow (Mem.alloc (VState.vmem σ)) (Mem.alloc m′)
+      sl   : AllocState.frame-slots (Mem.alloc m′) ≡ AllocState.frame-slots (Mem.alloc (VState.vmem σ))
+      sv   : AllocState.saved-frames (Mem.alloc m′) ≡ AllocState.saved-frames (Mem.alloc (VState.vmem σ))
+      ctr  : Ctr (Mem.alloc m′)
+      hal  : LocState.halted (Mem.loc m′) ≡ false
+      lg   : LocState.ev-log (Mem.loc m′) ≡ LocState.ev-log (Mem.loc (VState.vmem σ))
+      agθ  : ∀ i → 1 ≤ h i → θ′ i ≡ θ i
+      ij   : Inj θ′ (play tr h)
+
+  ----------------------------------------------------------------------
+  -- ★ the copy step lands
+  ----------------------------------------------------------------------
+
+  rebuild : ∀ {G Es S U′} {l : LoopL (Kone ⊕f G)} {k : Codeᴵ (μt (Kone ⊕f G) ∷ Es ∣ μt (Kone ⊕f G) ∷ S) U′} {r : Ret U′ T₀}
+              {t : MV (μt (Kone ⊕f G))} {es′ : Slots Es} {os : Stk S} {n h} {σ : VState} {F} {θ} {k₀}
+          → (q : copyPick (Kone ⊕f G) ≡ just l) (ρ : Root F)
+          → (na : Nm) (en : All (λ _ → Nm) Es) (o : Nm) (ns₀ : All (λ _ → Nm) S) (ec : CIn k) {K : Kont U′} (kg : KG K)
+          → (cL x : ℕ) (σX : St) (finX : Fin σX (proj₂ (lowC ((na ∷ en) ∥ₙ ((x ∷ []) ∷ ns₀)) k ec K σX)) F)
+          → cL ≤ St.fresh σX → x < St.fresh σX
+          → VState.blocks σ ≡ St.blks F → VState.frame σ ≡ fr (rootFun ρ)
+          → (cfg : CfgN (rdOf θ σ) (VState.env σ) ((na ∷ en) ∥ₙ (o ∷ ns₀)) (vw t es′ ∥ mone ∷ˢ os))
+          → Below cL na → BelowA cL en → BelowA cL ns₀
+          → KR (rdOf θ σ) (F , ρ) K r (VState.stack σ)
+          → InvI (vw t es′ ∥ mone ∷ˢ os) r n h → Inj θ h → FrameOK σ
+          → HFree k → HFreeR r
+          → End σ θ h (proj₁ (copy t n)) (proj₂ (proj₂ (copy t n))) cL x (proj₁ (lowC ((na ∷ en) ∥ₙ ((x ∷ []) ∷ ns₀)) k ec K σX))
+          → Land (StepI.i-lcopy {k = k} {r = r} {es = vw t es′} {os = os} {n = n} q) σ k₀
+  rebuild {G} {Es} {k = k} {r} {t} {es′} {os} {n} {h} {σ} {F} {θ} {k₀} q ρ na en o ns₀ ec {K} kg cL x σX finX cX≤ xlt hb hf
+          cfg bn be bo kr inv inj fok hfk hfr E =
+    case moved (End.eq E) WR of λ where
+      (W′ , θW′) →
+        land (End.N E) k₀ done refl
+          (base W′ hfk
+             (λ {h′} inv′ → subst (λ z → Inj z h′) (sym θW′)
+                (inj-less (End.ij E)
+                   (λ i → ≤-reflexive (invH-unique inv′ (proj₂ (inv-stepH stp (InvI.i-h inv))) i))))
+             hfr (subst FrameOK (sym (End.eq E)) FO))
+          refl LOG (m≤n+m k₀ _)
+    where
+      stp = StepI.i-lcopy {k = k} {r = r} {es = vw t es′} {os = os} {n = n} q
+      m  = VState.vmem σ
+      e  = VState.env σ
+      H  = hpM m
+      al = Mem.alloc m
+      nx = nxOf m
+      θ′ = End.θ′ E
+      m′ = End.m′ E
+      e′ = End.e′ E
+      H′ = hpM m′
+      al′ = Mem.alloc m′
+      Lb = rng nx (End.K′ E)
+      invh = InvI.i-h inv
+      FH : Fresh θ nx h
+      FH = fresh-held {nm = (na ∷ en) ∥ₙ (o ∷ ns₀)} cfg kr invh
+      HD = all-held (vw t es′) (mone ∷ˢ os) r invh
+      HE = proj₁ HD
+      HS = proj₂ (proj₁ (proj₂ HD))
+      HR = proj₂ (proj₂ HD)
+      AGw : ∀ {A} (u : MV A) → Wi.WithinV h u → Agree θ θ′ u
+      AGw u wi i p = End.agθ E i (wi i p)
+      OFw : ∀ {A} (u : MV A) → Wi.WithinV h u → Off θ′ u Lb
+      OFw u wi i p pos =
+        below-rng nx (End.K′ E) (θ′ i)
+          (subst (_< nx) (sym (End.agθ E i (wi i p))) (FH i (wi i p) (subst (1 ≤_) (End.agθ E i (wi i p)) pos)))
+      hmiss : ∀ hl → All (λ b → ¬ ref-of {FS} hl ≡ b) Lb → H′ hl ≡ H hl
+      hmiss hl ne = go (rng-out nx (End.K′ E) (ref-of {FS} hl) ne)
+        where
+          go : (ref-of {FS} hl < nx) ⊎ (End.K′ E + nx ≤ ref-of {FS} hl) → H′ hl ≡ H hl
+          go (inj₁ lt) = End.lo E hl lt
+          go (inj₂ le) = End.hi E hl (subst (_≤ ref-of {FS} hl) (sym (End.nx′ E)) le)
+      fm : Frm H H′ al′ al′ Lb
+      fm = record { h-miss = hmiss ; a-size = λ _ → refl ; a-next = refl ; a-free = λ _ _ → refl }
+      gr = End.gr E
+      cX = proj₁ (lowC ((na ∷ en) ∥ₙ ((x ∷ []) ∷ ns₀)) k ec K σX)
+      σ′ = vstate (VState.frame σ) (VState.blocks σ) cX e′ m′ (VState.stack σ)
+      L′ : VLow F k
+      L′ = vlow ((na ∷ en) ∥ₙ ((x ∷ []) ∷ ns₀)) ec K kg σX finX
+      kp = End.keep E
+      pe₀ = proj₁ cfg
+      po₀ = proj₂ (proj₂ cfg)
+      v = proj₁ (copy t n)
+      top : ValN (rdOf θ′ σ′) e′ (x ∷ []) v
+      top = End.wt′ E ∷ [] , gets-∷⁺ e′ x [] (End.ex E) refl , End.vvc E
+      cfgR : CfgN (rdOf θ′ σ′) e′ ((na ∷ en) ∥ₙ ((x ∷ []) ∷ ns₀)) (vw t es′ ∥ v ∷ˢ os)
+      cfgR = envN-frame fm (na ∷ en) (vw t es′) (allE-map OFw (vw t es′) HE)
+               (envN-grow gr (na ∷ en) (vw t es′) (allE-map AGw (vw t es′) HE) (envN-keep e e′ cL (na ∷ en) (vw t es′) kp (bn , be) pe₀))
+           , ( top
+             , stkN-frame fm ns₀ os (allS-map OFw os HS)
+                 (stkN-grow gr ns₀ os (allS-map AGw os HS) (stkN-keep e e′ cL ns₀ os kp bo po₀)) )
+      WR : VRelated k r (vw t es′ ∥ v ∷ˢ os) (proj₁ (proj₂ (copy t n))) σ′
+      WR = record
+        { v-θ    = θ′
+        ; v-pt   = vp-low ρ L′
+        ; v-here = refl , hb , hf , cfgR
+                 , ( (belowA-up {Ts = μt (Kone ⊕f G) ∷ Es} (na ∷ en) (bn , be) cX≤)
+                   , ((xlt ∷ []) , belowA-up ns₀ bo cX≤) )
+        ; v-kr   = kr-frame fm (allR-map OFw r HR) (kr-grow gr (allR-map AGw r HR) kr)
+        ; v-run  = End.hal E }
+      FO : FrameOK σ′
+      FO = End.ctr E
+         , trans (End.sl E) (proj₁ (proj₂ fok))
+         , subst (λ z → SavedOK z (VState.stack σ)) (sym (End.sv E)) (proj₂ (proj₂ fok))
+      LOG : logOf (stepsS P (End.N E) σ) ≡ logOf σ ++ Data.List.map ioEvent (ios (proj₂ (proj₂ (copy t n))))
+      LOG = trans (cong logOf (End.eq E))
+              (trans (End.lg E)
+                (sym (trans (cong (λ z → logOf σ ++ Data.List.map ioEvent z) (ios-copy t n)) (Data.List.Properties.++-identityʳ _))))
