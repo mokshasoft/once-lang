@@ -9,7 +9,7 @@
 # woken when it returns.
 #
 # "Clear" means both:
-#   * MemAvailable ≥ WAIT_MEM_MIN_MB (default 4500), and
+#   * MemAvailable ≥ WAIT_MEM_MIN_MB (default 3000), and
 #   * no other agda process is running (any checkout, any user session),
 #     unless WAIT_ALONE=0: a run that fits beside another session (one module
 #     per process, `make certified-per-module`, D417) only needs the memory.
