@@ -480,6 +480,7 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
       js≡  : js ≡ proj₁ (freshN w (bjS₃ σ))
       -- (D725) the continuation's counter past the zero side's start
       frJ  : St.fresh σz ≤ St.fresh σJ
+      frN  : St.fresh σz ≤ St.fresh σn
 
   joinAt : ∀ t w (z nz : ℕ → St → VCode ℕ × St) (kk : Nm → St → VCode ℕ × St) σ
          → (∀ J σ′ → Grows σ′ (proj₂ (z J σ′))) → (∀ J σ′ → Grows σ′ (proj₂ (nz J σ′))) → KGN kk
@@ -487,7 +488,7 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   joinAt t w z nz kk σ zg nzg kg fi =
     record { l₀ = L₀ ; l₁ = L₁ ; σz = s₄ ; σn = σ₆ ; σJ = σ₈ ; js = js ; at = refl
            ; blk₀ = blk0 ; blk₁ = blk1 ; blkJ = blkJ′ ; finJ = finJ′ ; σz≡ = refl ; js≡ = refl
-           ; frJ = ≤-trans (Grows.fr (zg J s₄)) (Grows.fr (nzg J σ₆)) }
+           ; frJ = ≤-trans (Grows.fr (zg J s₄)) (Grows.fr (nzg J σ₆)) ; frN = Grows.fr (zg J s₄) }
     where
       s₁ = proj₂ (reserve σ) ; s₂ = proj₂ (reserve s₁) ; s₃ = proj₂ (reserve s₂)
       L₀ = length (St.blks σ) ; L₁ = length (St.blks s₁) ; J = length (St.blks s₂)
