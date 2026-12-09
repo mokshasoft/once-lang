@@ -14,7 +14,9 @@
 --   * `LS`: every key's image code shaped (`VShBF.BFv.Sh.LowSh`) at the
 --     program `funsOf (allK U) es 0`;
 --   * `LR`: its returns of the key's widths (`VShBF.BFv.LowRet`);
---   * `SM`, `RM`: main's `Shape` (at the same program) and `retF nothing`;
+--   * `SM`, `RM`: main's `Shape` (at the same program; `VApexMS`'s one
+--     spelling, shared with its proof `VApexLSM`, D700) and `retF nothing`;
+-- (discharged at the instance in `VApexLS`)
 -- and `decl` (this program's ops declared: `ExprApexO.declO` at the
 -- optimised program), the arch's `rsig`, `I`, `kg`.
 ------------------------------------------------------------------------
@@ -54,6 +56,7 @@ import Once.LinCore.VShProgE
 import Once.LinCore.VApexI
 import Once.LinCore.VApexFacts
 import Once.LinCore.VApexL
+import Once.LinCore.VApexMS
 
 module O {Γ} (ds : Defs Γ) (f : LTm Γ One One)
          (k : ℕ) (ro : RegOps)
@@ -94,8 +97,9 @@ module O {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   LowRet : Set
   LowRet = Once.LinCore.VShProgE.G.LowRetE (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst k ro es
 
+  -- (main's code and its `Shape` in `VApexMS`'s one spelling, shared with the proof: D700)
   MainSh : Set
-  MainSh = ∀ es → Once.LinCore.VShProgE.G.ShapeE (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst k ro es (ProgramV.mainV ds f (univ ds f) refl)
+  MainSh = ∀ es → Once.LinCore.VApexMS.M.ShapeT Mach bw ds f k ro es (Once.LinCore.VApexMS.M.mainV Mach bw ds f k ro)
 
   module _ (LS : LowSh) (LR : LowRet) (SM : MainSh)
            (RM : Once.LinCore.VCheckSound.retF (fs-numerics Mach) nothing (ProgramV.mainV ds f (univ ds f) refl) ≡ true) where
@@ -108,7 +112,7 @@ module O {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                (Once.LinCore.VShProgE.G.pv-all (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst k ro es (LS es) LR)
 
     -- ★ main's, over main as a variable (its code never evaluated)
-    mfG : ∀ g → Once.LinCore.VShProgE.G.ShapeE (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst k ro es g
+    mfG : ∀ g → Once.LinCore.VApexMS.M.ShapeT Mach bw ds f k ro es g
         → Once.LinCore.VCheckSound.retF (fs-numerics Mach) nothing g ≡ true
         → Once.LinCore.VApexL.L.PvAt Mach bw ds f k ro entry-frame entry-regs decl rsig I kg g × Once.LinCore.VCheckSound.retF (fs-numerics Mach) nothing g ≡ true
     mfG g sh rt = subst (λ X → Once.LinCore.VPvAll.P.Pv (fs-numerics Mach) {Mach} ldConst k ro X (Once.LinCore.VPvFix.fix-ok (fs-numerics Mach)) g
@@ -116,13 +120,13 @@ module O {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                         (Once.LinCore.VShProgE.G.main-at (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst k ro es g sh rt)
 
     -- at main, moved to `VApexL`'s name for it (one step: never compared but syntactically)
-    eqM : ProgramV.mainV ds f (univ ds f) refl ≡ Once.LinCore.VApexL.L.mainV Mach bw ds f k ro entry-frame entry-regs decl rsig I kg
+    eqM : Once.LinCore.VApexMS.M.mainV Mach bw ds f k ro ≡ Once.LinCore.VApexL.L.mainV Mach bw ds f k ro entry-frame entry-regs decl rsig I kg
     eqM = refl
 
     mf : Once.LinCore.VApexL.L.MainAt Mach bw ds f k ro entry-frame entry-regs decl rsig I kg
     mf = subst (λ g → Once.LinCore.VApexL.L.PvAt Mach bw ds f k ro entry-frame entry-regs decl rsig I kg g × Once.LinCore.VCheckSound.retF (fs-numerics Mach) nothing g ≡ true)
-               {ProgramV.mainV ds f (univ ds f) refl} {Once.LinCore.VApexL.L.mainV Mach bw ds f k ro entry-frame entry-regs decl rsig I kg} eqM
-               (mfG (ProgramV.mainV ds f (univ ds f) refl) (SM es) RM)
+               {Once.LinCore.VApexMS.M.mainV Mach bw ds f k ro} {Once.LinCore.VApexL.L.mainV Mach bw ds f k ro entry-frame entry-regs decl rsig I kg} eqM
+               (mfG (Once.LinCore.VApexMS.M.mainV Mach bw ds f k ro) (SM es) RM)
 
     -- ★★ THE REGISTER PATH'S `Lowered`, at the instance, from the image code's obligations
     lowered : Lowered {Mach} ds f (Once.LinCore.BudgetSound.W.Wι (fs-numerics Mach) (fs-ffi Mach) bw (FrameSemantics.fs-interp Mach)) []
