@@ -18,7 +18,7 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_)
+open import Data.Nat using (ℕ; suc; _+_)
 import Data.Nat
 import Data.Nat.Properties
 open import Data.List using (List; []; _∷_; length; _++_)
@@ -27,13 +27,13 @@ import Data.List.Properties
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All.Properties
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Unit using (⊤; tt)
+open import Data.Maybe.Base using (just)
+open import Data.Product.Base using (_,_)
+open import Data.Unit.Base using (⊤; tt)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.Bool using (Bool; true; false)
-open import Relation.Nullary using (¬_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
+open import Data.Bool.Base using (Bool; true; false)
+open import Relation.Nullary.Negation.Core using (¬_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
@@ -45,8 +45,7 @@ module Once.LinCore.VTrS (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ
 
 open import Once.LinCore.Keys fmt bw using (Univ; module Univ; cty)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
-open import Once.LinCore.VCode fmt using (VFun; VIns; VCode; _⨾_; module Step; module Machine; jmp; brt; ret; leave;
-                                          vmov; vld; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vnz; vst; vop; vcall; vcallc)
+open import Once.LinCore.VCode fmt using (VFun; VIns; _⨾_; module Step; module Machine; jmp; brt; ret; leave; vmov; vld; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vnz; vst; vop; vcall; vcallc)
 open import Once.LinCore.VLower fmt bw using (ldN; stN; module Lowering)
 import Once.LinCore.VLoad
 import Once.LinCore.VNames

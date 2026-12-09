@@ -16,17 +16,16 @@ module Once.LinCore.FromExprLaws (fmt : TargetNum) (ans : FFIAnswers) where
 
 open import Agda.Builtin.Equality using (_≡_; refl)
 open import Agda.Builtin.Sigma using (Σ; _,_; fst; snd)
-open import Data.Product using (_×_; proj₁; proj₂)
-open import Data.Unit using (⊤; tt)
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Product.Base using (_×_; proj₁; proj₂)
+open import Data.Unit.Base using (tt)
+open import Data.Maybe.Base using (just; nothing)
 import Data.Fin
 
 open import Once.Spec.Type using (Ty; _⇒[_]_)
-import Once.Spec.Type
 import Once.Spec.Context as SC
-open import Once.Spec.Context using (Ctx; Usage; _⊑ᵘ_; _⊑∷_; []; _∷_)
+open import Once.Spec.Context using (Ctx; Usage; _⊑ᵘ_; []; _∷_)
 import Once.Spec.Grade as G
-open import Once.Context using (⟦_⟧ᶜ; _↾_; z≤z; z≤o; z≤m; o≤o; o≤m; m≤m)
+open import Once.Context using (⟦_⟧ᶜ; _↾_)
 open import Once.IRTy using (⌊_⌋)
 open import Once.Denotation.ValueDomain using (⟦_⟧ᴰᴵ)
 
@@ -37,13 +36,13 @@ open import Once.LinCore.PathUse
 open import Once.LinCore.FromExpr fmt
   using (ty; Co⁺; pfstT; psndT; cutS; wkS; weak⁺; spW; spS; split⁺; vatP; navO; bindP; bind0; Rs; pathRd; Pth; p-var; p-fst; p-snd; p-mfst; p-msnd; pvar; pcOf; agree-path; navC; lvNav; pu; agree; Rp; Rt; pthS; lentS; scrutA; scrutL; pairL; Lq; Rd; cast; pathPU; apω; readB; readClo; eraseL⁺; eraseR)
 import Once.LinCore.PathUse as PU
-open import Once.Surface.Syntax using (Expr; app; closed)
+open import Once.Surface.Syntax using (Expr; app)
 open import Once.Surface.Elaborate using (elaborate; projUsed; bindEnv; eraseCtx)
 open import Once.Context using (⊑ᵘ-trans; ⊑ᵘ-*Many; ⊑ᵘ-+ʳ; ⊑ᵘ-+ˡ; ⊑ᵘ-refl)
-open import Once.Spec.Context using (zeroUsage; singleUse; _*ᵘ_; _+ᵘ_)
+open import Once.Spec.Context using (zeroUsage; _*ᵘ_; _+ᵘ_)
 open import Once.IR.Semantics.Iterative using (T∞; return∞)
 import Once.IR.Semantics.Trace as Tr
-open import Data.Sum using (_⊎_; inj₁)
+open import Data.Sum.Base using (_⊎_; inj₁)
 open import Relation.Binary.PropositionalEquality using (trans)
 open import Once.LinCore.Bridge fmt ans using (W)
 open import Once.LinCore.Bisim fmt ans using (Bl; ≈ret; BlR; ≈retR; module _≈_; module _≈[_]_; _≈_; ≈-refl; ≈-trans; ≈-sym; ret-bind; bind-assoc; bind-return; ≈-blk; >>=-cong; _≈[_]_; ret≈R; >>=-congR; ≈-≈R; ≈R-≈)
@@ -55,14 +54,13 @@ open import Once.Surface.Elaborate using (restrictEnv)
 open import Once.Denotation.DenotTrace using (evalᴰ; CallEnv)
 open import Once.IRTy using (IRTy)
 open import Relation.Binary.PropositionalEquality using (cong; subst; sym)
-open import Once.LinCore.FromExprOk fmt ans using (Pure; rt-pure; bind-pure; p-id; p-∘; p-⊗; p-ρ; p-lul; p-drop; rv; rv-trans; carry-pure; mix-pure; restrict-pure; module RelM)
+open import Once.LinCore.FromExprOk fmt ans using (Pure; rt-pure; bind-pure; rv; rv-trans; restrict-pure; module RelM)
 open import Once.LinCore.Route fmt using (⟦_⟧ᵛ)
-open import Data.Bool using (false)
+open import Data.Bool.Base using (false)
 open import Once.LinCore.Grade fmt ans using (blk-coh)
 open import Once.LinCore.FromIR fmt using (grade)
 open import Once.IR.Semantics.Iterative using (_>>=∞_)
 import Once.IRTy as I
-open import Once.Surface.Properties using (erase-arg-usage)
 
 open import Once.LinCore.FromExprPath fmt ans
 

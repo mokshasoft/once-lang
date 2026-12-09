@@ -14,8 +14,8 @@ module Once.CCC.Target.X86-64.Syntax where
 
 open import Data.Nat using (ℕ)
 import Data.Nat as ℕ
-open import Data.List using (List; foldr)
-open import Data.String using (String)
+open import Data.List.Base using (List; foldr)
+open import Data.String.Base using (String)
 open import Once.CCC.Label using (LabelId; Label)
 
 ------------------------------------------------------------------------

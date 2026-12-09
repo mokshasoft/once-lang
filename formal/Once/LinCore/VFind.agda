@@ -11,24 +11,24 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _<_)
+open import Data.Nat using (ℕ; suc; _+_; _<_)
 open import Data.Nat.Properties using (+-identityʳ; +-suc; <-irrefl; m<m+n)
 open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.List using (List; []; _∷_; _++_; length)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (_,_)
+open import Data.Maybe.Base using (just; nothing)
+open import Data.Product.Base using (_,_)
 open import Relation.Nullary using (¬_; does)
 open import Relation.Nullary.Decidable using (dec-true; dec-false)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
-open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
+open import Once.LinCore.Flat using (Base; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore using (AbstractInstr)
-open import Once.CCC.Label using (EntryId; e-fn; e-thunk; _≟ᴱ_)
+open import Once.CCC.Label using (e-fn; _≟ᴱ_)
 
 module Once.LinCore.VFind
   (fmt : TargetNum) (ans : FFIAnswers)

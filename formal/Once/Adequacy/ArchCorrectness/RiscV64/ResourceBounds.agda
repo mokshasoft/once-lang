@@ -36,9 +36,9 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 -- its states are stated at one.
 module Once.Adequacy.ArchCorrectness.RiscV64.ResourceBounds (o : CanonicalName) (ι : Interp) where
 
-open import Data.Nat using (ℕ; suc; _+_)
-open import Data.Maybe using (just)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl)
+open import Data.Nat.Base using (ℕ; suc; _+_)
+open import Data.Maybe.Base using (just)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 
 import Once.Adequacy.ArchCorrectness.RiscV64.FlatCorrespondence as FCr
 import Once.Adequacy.ArchCorrectness.RiscV64.FlatSimulation as FSimr
@@ -49,7 +49,7 @@ open import Once.CCC.Machine.SMCore
 open import Once.CCC.Target.RiscV64.Syntax using (slots; slot-size)
 open import Once.Target.RiscV64.PhysReg using (sp; Reg)
 open import Once.CCC.Target.RiscV64.AbstractToRiscV using (slot-to-disp)
-open import Data.Nat using (_<_)
+open import Data.Nat.Base using (_<_)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Target.RiscV64.FrameInstantiation using () renaming (rv64-frame-semantics to rv64-frame-semantics-at)
 
@@ -60,7 +60,7 @@ open import Once.Spec.Float.Dyadic using (binary64)
 open import Once.Spec.Float.Decimal using (Decimal)
 open import Once.Float.Word using (round)
 open import Once.Float.EncodingLaws using (round-fits)
-open import Data.Integer using (ℤ)
+open import Data.Integer.Base using (ℤ)
 -- …and riscv64's ENGINE INTERFACES (plan 0.65 G2). Imported here for the same
 -- reason this module's own siblings are: nothing else reaches them, and an
 -- unimported module is invisible to the four clusters. The instantiation pins

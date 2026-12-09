@@ -24,8 +24,8 @@
 open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _⊔_; s≤s; z≤n)
 import Data.Nat
 open import Data.Nat.Properties using (+-assoc; +-comm; m≤m+n; m≤m⊔n; m≤n⊔m; <-≤-trans)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; cong₂; subst; sym; trans)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong; cong₂; subst; sym; trans)
 open import Once.Spec.Type using (Ty; var; Unit; Void; _*_; _⇒[_]_; μ; ν; Int; Float)
 import Once.Spec.Type
 open import Once.CCC.FrameSemantics using (FrameSemantics)
@@ -267,8 +267,8 @@ module Sig {A B : Ty 0} (si : SigOpInfo A B) (s₁ s₂ : LocState FS)
 
 open MemOps {FS} using (writeLoc; writeLocToStack; writeLocToHeap; writeStackMem-aux; writeHeapMem-aux)
 open AbstractExec {FS} using (writeZeros; writeTyped; zero-word; sigop-store-at)
-open import Data.Product using (_,_)
-open import Data.Sum using (inj₁; inj₂)
+open import Data.Product.Base using (_,_)
+open import Data.Sum.Base using (inj₁; inj₂)
 
 -- two states agree at the locations `P` holds of
 Agree : (ValueLocation FS → Set) → LocState FS → LocState FS → Set
@@ -326,14 +326,14 @@ module _ {P : ValueLocation FS → Set} where
 -- at or past its last word
 ------------------------------------------------------------------------
 
-open import Data.Unit using (⊤; tt)
+open import Data.Unit.Base using (⊤; tt)
 open import Data.Empty using (⊥-elim)
-open import Relation.Nullary using (Dec)
+open import Relation.Nullary.Decidable.Core using (Dec)
 open import Data.Nat.Properties using (≤-trans; ≤-reflexive; +-suc; +-monoˡ-≤; m≤n+m; <⇒≢; m∸n+n≡m; ≤-antisym; ≤-pred; <-irrefl; ≮⇒≥; n≤1+n)
 open import Data.Nat using (_<?_)
 open import Data.Empty using (⊥)
-open import Data.Sum using (_⊎_)
-open import Data.Product using (Σ; _×_)
+open import Data.Sum.Base using (_⊎_)
+open import Data.Product.Base using (Σ; _×_)
 
 Hi : ℕ → ValueLocation FS → Set
 Hi n (AtStack f j)  = n Data.Nat.≤ j
@@ -638,8 +638,8 @@ sum-plain {C} bc c M k f j s le =
 open import Once.SigOp.Info using (effect)
 open AbstractExec {FS} using (exec-abstract; sigop-store; sigop-answer)
 open import Once.CCC.Machine.SMCore using (instr-sigop)
-open import Data.Bool using (_∨_; not)
-open import Data.Product using (proj₁)
+open import Data.Bool.Base using (_∨_; not)
+open import Data.Product.Base using (proj₁)
 
 module SigStep {A B : Ty 0} (si : SigOpInfo A B) (s₁ s₂ : LocState FS) (al : AllocState {FS})
                (i1 : readReg (LocState.regs s₁) Input1 ≡ readReg (LocState.regs s₂) Input1)
@@ -669,7 +669,7 @@ module SigStep {A B : Ty 0} (si : SigOpInfo A B) (s₁ s₂ : LocState FS) (al :
   mem : ∀ {P} → Agree P s₁ s₂ → Agree P t₁ t₂
   mem {P} a l p = to-t l (st (Once.CCC.Machine.SMCore.in-memory? B) refl l p)
     where
-      open import Relation.Binary.PropositionalEquality using (subst₂)
+      open import Relation.Binary.PropositionalEquality.Core using (subst₂)
       M = Once.CCC.Machine.SMCore.in-memory? B
       L₁ = sv-as-loc (readReg (LocState.regs s₁) Output)
       L₂ = sv-as-loc (readReg (LocState.regs s₂) Output)

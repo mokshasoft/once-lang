@@ -28,7 +28,7 @@ open import Once.CCC.Target.X86-64.Syntax using
   (slot-size; slots; reg; imm; mem; base+disp; mov; lea; add; sub; sbb; cmp; test; jmp; je; jne; call; call-sym; ret; push; pop; nop; ud2; syscall; label; call-l; jbe-fwd; local-1; jbe-fwd2; local-2)
 open import Once.Target.X86-64.PhysReg using (Reg; rsp; rdi; rax)
 open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _≤_; _≡ᵇ_)
-open import Relation.Binary.PropositionalEquality using (_≡_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 -- …and the pieces the RESOURCE parameter's type needs. Imported UNAPPLIED, so
 -- the module's own `FS`/`word-eq` can be threaded into them by Agda's
 -- telescoping (`RC.RunAt o FS word-eq …`) — a parameter's type is elaborated
@@ -39,7 +39,7 @@ open import Data.Maybe using (just)
 open import Once.Type using (fits-int; fits-float)
 open import Once.Spec.Float.Dyadic using (binary64)
 open import Once.Spec.Float.Decimal using (Decimal)
-open import Data.Integer using (ℤ)
+open import Data.Integer.Base using (ℤ)
 open import Once.CCC.Machine.SMCore
   using (AbstractTrace; instr-ctrl; c-ret; instr-load; s-tag; s-const; AbstractReg; module Room)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
@@ -55,13 +55,12 @@ import Once.Adequacy.ArchCorrectness.FlatCore.RunLow as RL
 -- UNCHANGED: the emitter is imported APPLIED, so each call site reads as before.
 open import Once.Spec.Name using (CanonicalName)
 
-open import Data.Sum using (_⊎_; inj₁; inj₂)
 import Data.List.Relation.Unary.All
 import Once.SigOp.Info
 import Once.Arith.Machine.TwoAddr
 import Once.CCC.Target.X86-64.RegSigop
 import Once.CCC.Target.X86-64.AbstractToX86
-open import Data.Product using (Σ)
+open import Data.Product.Base using (Σ)
 module Once.Adequacy.ArchCorrectness.X86-64.ConcFlatSim (o : CanonicalName)
   (FS : FrameSemantics)
   (word-eq : frame-word FS ≡ slot-size)
@@ -142,7 +141,7 @@ import Data.Bool
 import Data.Unit
 import Data.Nat
 import Data.Nat.Properties
-open import Relation.Binary.PropositionalEquality using (refl; sym; trans; cong)
+open import Relation.Binary.PropositionalEquality.Core using (refl; sym; trans; cong)
 
 open import Once.CCC.Machine.SMCore
 open LocState using (halted; regs)
@@ -167,7 +166,7 @@ open import Once.CCC.Machine.FlatStoreWF FS using
 open C using ()
 open C.FlatCorrespondence using (HeapView)
 open C.FlatCorrespondence.HeapView using (hfront)
-open import Data.Product using (Σ; _,_; _×_)
+open import Data.Product.Base using (Σ; _,_; _×_)
 open import Once.Adequacy.ArchCorrectness.X86-64.FlatComposition FS
   using (is-label?; skip-law; label-hit; label-miss; headView; module FlatComposition)
 open FlatComposition using (blk-off; blk-len; fetch-block-head; find-label-none-corr; fetch-block-2nd; blk-off-suc)
@@ -198,9 +197,8 @@ open import Data.Nat.Properties using (*-distribʳ-+; *-comm; +-monoˡ-≤; m≤
 open import Data.Nat using (_*_)
 open import Data.Empty using (⊥-elim)
 open import Once.Arith.Machine.IR using (ArithBlock)
-open import Relation.Binary.PropositionalEquality using (subst)
-open import Data.String using (String)
-open import Once.Denotation.Program using (IRProgram)
+open import Relation.Binary.PropositionalEquality.Core using (subst)
+open import Data.String.Base using (String)
 open import Once.Arith.Backend.CallAnswer using (answer-at)
 import Once.Arith.Backend.X86-64.RunTrace as RTx
 open import Data.Empty using (⊥)
@@ -217,7 +215,7 @@ open import Once.Adequacy.ArchCorrectness.FlatCore.SigOpFrame
        X.W.modulus
   using (ArithRun; sigop-arith-step)
 open import Data.Nat.Properties using (+-comm)
-open import Data.Product using (uncurry)
+open import Data.Product.Base using (uncurry)
 
 -- NON-HALTING ⇒ NON-CALL: `call-sym` is the ONLY instruction `matchCall` accepts,
 -- and `execInstr (call-sym _)` always sets `halted := true`. So any step that

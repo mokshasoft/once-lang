@@ -14,27 +14,27 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _≤_; s≤s; z≤n)
+open import Data.Nat using (ℕ; suc; _+_; _<_; _≤_)
 import Data.Nat
 import Data.Nat.Properties
-open import Data.Bool using (Bool; true; false; if_then_else_)
+open import Data.Bool using (Bool; false; if_then_else_)
 open import Data.List using (List; []; _∷_; _++_; length)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All
-open import Data.Maybe using (Maybe; just; nothing; maybe′)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Unit using (tt)
+open import Data.Maybe.Base using (Maybe; just; maybe′)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Sum.Base using (_⊎_; inj₁)
+open import Data.Unit.Base using (tt)
 import Data.List.Properties
-open import Relation.Nullary using (¬_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
+open import Relation.Nullary.Negation.Core using (¬_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
-open import Once.Memory.HeapAddress using (HeapLocation; module HeapLocation; heap-loc)
+open import Once.Memory.HeapAddress using (HeapLocation; module HeapLocation)
 open import Once.CCC.Codegen.AllocExpandRen using (ref-of)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)

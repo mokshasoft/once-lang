@@ -15,23 +15,21 @@ open import Data.Nat using (ℕ; zero; suc; _≤_; _<_; _⊔_)
 import Data.Nat.Properties
 import Once.LinCore.VEmit
 open import Data.Bool using (Bool; true; false; if_then_else_)
-open import Data.List using (List; []; _∷_; length)
+open import Data.List.Base using (List; []; _∷_; length)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
-open import Data.Maybe using (Maybe; just; nothing; maybe′)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Unit using (⊤; tt)
+open import Data.Maybe.Base using (Maybe; just; nothing; maybe′)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₂)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+open import Data.Unit.Base using (⊤)
 open import Data.Empty using (⊥)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; subst)
 open import Relation.Binary.Definitions using (DecidableEquality)
 open import Once.LinCore.Flat using (Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore using (AbstractInstr; RegOps; LocState; module LocState; load-at)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Label using (e-fn)
-open import Once.LinCore.VCode fmt using (VIns; VCode; VBlock; module VBlock; VFun; module VFun; module Machine; module Step;
-  _⨾_; jmp; brt; ret; leave;
-  vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vcall; vcallc)
+open import Once.LinCore.VCode fmt using (VCode; VBlock; module VBlock; VFun; module VFun; module Machine; module Step; _⨾_; jmp; brt; ret; leave; vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vcall; vcallc)
 
 -- a code's suffixes: itself, and its tail's
 data Suffix {N : Set} : VCode N → VCode N → Set where

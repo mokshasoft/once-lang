@@ -12,8 +12,8 @@ open import Once.Spec.Numerics using (TargetNum)
 
 module Once.LinCore.CoreOptM (fmt : TargetNum) where
 
-open import Data.Maybe using (Maybe; just; nothing; _>>=_)
-open import Data.Unit using (⊤; tt)
+open import Data.Maybe.Base using (Maybe; just; nothing; _>>=_)
+open import Data.Unit.Base using (⊤; tt)
 open import Once.LinCore.CoreOpt fmt using (m1; m2)
 
 OkM : ∀ {X : Set} → (X → Set) → Maybe X → Set

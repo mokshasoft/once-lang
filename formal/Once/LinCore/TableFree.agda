@@ -15,11 +15,11 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; cong₂; subst)
-open import Data.Sum using (inj₁; inj₂)
-open import Data.Unit using (tt)
-open import Data.Bool using (true; false)
-open import Data.Product using (_,_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong₂; subst)
+open import Data.Sum.Base using (inj₁; inj₂)
+open import Data.Unit.Base using (tt)
+open import Data.Bool.Base using (true; false)
+open import Data.Product.Base using (_,_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 

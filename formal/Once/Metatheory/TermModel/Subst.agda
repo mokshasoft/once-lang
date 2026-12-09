@@ -14,14 +14,14 @@
 -- laws, `⊢sub-use` at an equality bridges them.
 ------------------------------------------------------------------------
 
-open import Data.Nat using (ℕ; zero; suc)
+open import Data.Nat.Base using (ℕ; zero; suc)
 open import Once.Spec.Signature using (Signature)
 open import Once.Spec.Core.Syntax using (Defs)
 
 module Once.Metatheory.TermModel.Subst (Σ : Signature) {s : ℕ} (S : Defs s) where
 
 open import Data.Fin using (Fin; zero; suc)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Once.Spec.Grade using (Quantity; Zero; One; Many; pure; _+q_; _*q_)
 open import Once.Spec.Type using (KCtx)
 open import Once.Spec.Context

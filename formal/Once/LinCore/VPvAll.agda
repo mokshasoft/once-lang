@@ -22,14 +22,14 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 
 module Once.LinCore.VPvAll (fmt : TargetNum) {FS : FrameSemantics} where
 
-open import Data.Nat using (ℕ)
-open import Data.Bool using (Bool; true)
+open import Data.Nat.Base using (ℕ)
+open import Data.Bool.Base using (Bool; true)
 open import Data.Bool.ListAction using (all)
 open import Data.List using (List)
 open import Data.List.Relation.Unary.All using (All)
 import Data.List.Relation.Unary.All
-open import Data.Product using (_×_; _,_)
-open import Relation.Binary.PropositionalEquality using (_≡_)
+open import Data.Product.Base using (_×_; _,_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 open import Once.CCC.Machine.SMCore using (AbstractInstr; RegOps)
 open import Once.LinCore.Flat using (Lit)
 open import Once.LinCore.VCode fmt using (VFun; module VFun; VBlock; module VBlock; VIns; VCode)

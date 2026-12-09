@@ -21,25 +21,25 @@ open import Once.Spec.Signature using (Signature)
 
 module Once.Adequacy.ModuleProgram (Σ : Signature) where
 
-open import Data.Bool using (Bool; true; false)
+open import Data.Bool.Base using (Bool; true; false)
 open import Data.Fin using (Fin; zero; suc)
 open import Data.List using (List; []; _∷_)
-open import Data.Maybe using (just; nothing)
+open import Data.Maybe.Base using (just; nothing)
 open import Data.Maybe.Properties using (just-injective)
-open import Data.Nat using (_<_; suc)
+open import Data.Nat.Base using (_<_; suc)
 import Once.Spec.Core.Typing
 import Once.Spec.Context
 open import Once.Spec.Context using ([])
-open import Data.Product using (Σ-syntax; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Product.Base using (Σ-syntax; _×_; _,_; proj₁; proj₂)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.String using (String) renaming (_≟_ to _≟str_; _==_ to _==str_)
 import Data.String.Properties as StrProp
-open import Data.Unit using (⊤; tt)
+open import Data.Unit.Base using (⊤; tt)
 open import Data.List.Relation.Unary.Any using () renaming (here to here′; there to there′)
 import Once.Module
 import Once.Spec.Core.Program
 open import Relation.Nullary using (Dec; yes; no)
-open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong; subst)
 open import Data.Empty using (⊥-elim)
 import Data.List
 open import Data.List.Relation.Unary.All using (All) renaming ([] to []ᴬ; _∷_ to _∷ᴬ_)

@@ -14,8 +14,8 @@
 
 module Once.CCC.Machine.AllocMin where
 
-open import Data.Nat using (_≤_)
-open import Data.Unit using (⊤)
+open import Data.Nat.Base using (_≤_)
+open import Data.Unit.Base using (⊤)
 open import Data.List.Relation.Unary.All using (All)
 open import Once.CCC.Machine.SMCore using (AbstractInstr; AbstractTrace; instr-alloc-heap; instr-free-heap; instr-free-chain)
 

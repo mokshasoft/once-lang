@@ -12,17 +12,17 @@
 
 module Once.CCC.Codegen.LabelDefs where
 
-open import Data.Nat using (ℕ; _≤_; _<_)
+open import Data.Nat.Base using (ℕ; _≤_; _<_)
 open import Data.Nat.Properties
   using (≤-trans; <⇒≢; <-≤-trans)
-open import Data.List using (List; []; _∷_; _++_)
+open import Data.List.Base using (List; []; _∷_; _++_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_; tabulate; lookup) renaming (map to All-map)
 open import Data.List.Relation.Unary.All.Properties using (++⁻ˡ; ++⁻ʳ) renaming (++⁺ to All-++⁺)
 open import Data.List.Relation.Unary.AllPairs using (AllPairs; []; _∷_)
 open import Data.List.Relation.Unary.AllPairs.Properties using () renaming (++⁺ to AP-++⁺)
-open import Data.Product using (_×_; _,_; proj₁; proj₂)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong)
 
 open import Once.CCC.Label using (e-thunk; e-fn; module LabelId)
 open LabelId using (idx)

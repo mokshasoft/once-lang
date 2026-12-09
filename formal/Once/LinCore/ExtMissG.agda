@@ -19,29 +19,29 @@
 
 module Once.LinCore.ExtMissG where
 
-open import Data.Bool using (Bool; true; false; if_then_else_)
+open import Data.Bool using (true; false; if_then_else_)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.List using (List; []; _∷_; map)
+open import Data.List.Base using (List; []; _∷_; map)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (Any; here; there; satisfied)
 open import Data.List.Relation.Unary.Any.Properties using (map⁻)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Nat using (ℕ; zero; suc)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.String using (String)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Nat.Base using (zero; suc)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.String.Base using (String)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.CCC.Machine.SMCore using (AbstractTrace; AbstractInstr; instr-sigop)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
-open import Once.SigOp.Info using (SigOpInfo; External; module SigOpInfo)
+open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo)
 open import Once.Target.Symbol using (once-symbol-path)
 open import Once.Target.Backend using (Backend; module Backend; file-table)
 open import Once.Arith.Machine.IR using (ArithBlock; module ArithBlock)
 open import Once.Compile.Emit using (block-symbol; dedup-go)
 open import Once.Arith.SigOp.Block using (block-digest)
 open import Once.Adequacy.ArchCorrectness.Interface using (ArchSim; module ArchSim; ExtMiss)
-open import Once.LinCore.ExtNames using (ExtOK; NotBlockSym)
+open import Once.LinCore.ExtNames using (ExtOK)
 
 -- ★ what the arch's table finds is under a key
 BlockEnvSound : ∀ {o : CanonicalName} {B : Backend} → ArchSim o B → Set

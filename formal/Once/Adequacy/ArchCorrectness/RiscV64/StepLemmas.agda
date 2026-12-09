@@ -29,12 +29,12 @@
 
 module Once.Adequacy.ArchCorrectness.RiscV64.StepLemmas where
 
-open import Data.Nat using (zero; suc; _+_; _≡ᵇ_; _<ᵇ_)
-open import Data.List using ([]; _∷_; drop)
+open import Data.Nat.Base using (zero; suc; _+_; _≡ᵇ_; _<ᵇ_)
+open import Data.List.Base using ([]; _∷_; drop)
 open import Data.Bool using (true; false; if_then_else_)
-open import Data.Maybe using (just; nothing)
-open import Data.Integer using (ℤ)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl)
+open import Data.Maybe.Base using (just; nothing)
+open import Data.Integer.Base using (ℤ)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 
 open import Once.CCC.Label using (thunk)
 open import Once.CCC.Target.RiscV64.Syntax

@@ -2,30 +2,25 @@
 -- Copyright (C) 2025-2026 Jonas Claesson
 
 ------------------------------------------------------------------------
--- Once.LinCore.ExtNames — plan 0.159 (D752): ★ THE WORLD'S NAME PREMISE,
--- AND WHAT IT GIVES: AN EXTERNAL OP'S SYMBOL IS NO ARITH BLOCK'S.
+-- Once.LinCore.ExtNames — plan 0.159 (D752, D753 amended): ★ A REFERENCE'S
+-- NAME, AND WHAT IT GIVES: AN EXTERNAL OP'S SYMBOL IS NO ARITH BLOCK'S.
 --
--- `ExtNames σ`: every name the world's signatures declare is a lexer name
--- (`SymbolInjective.ValidName`: an identifier or an operator name). The
--- prelude's builtins and a module's `primitive` declarations are written
--- by the parser (`Module.entrySig`: `funName`), so at `Certified` it is a
--- parser fact (with `moduleSig m ≡ sig ι`).
+-- The fact is on the program's canonical REFERENCES, not on the world's
+-- signatures (whose keys are renderings, which forget the parts: `import
+-- arith.block` with an imported `d0` declares the string `"arith.block.d0"`).
+-- The checker emits a generator reference `sigOp cn` only at a word name
+-- (`Once.Name.WordName`: every part nonempty and without `.`, D329), and the
+-- bridge's sources carry it (`ElaborateLinked.DeclIn`). A block's name is
+-- one part, `arith.block.<d>`, with a `.` in it; the symbol is injective
+-- over parts once the length prefix is fixed:
 --
--- Why this form and not "no name is `arith.block.<d>`": `σ` holds a name as
--- its rendering (`DeclIn σ c A = (showCanonical c , A) ∈ σ`), which forgets
--- the parts (`["a.b"]` and `["a","b"]` render alike), while the symbol
--- reads the parts (`once-symbol-path`). A reserved-string premise does not
--- bound the parts, so it does not decide the symbol; a lexer name does:
---
---   * one part: a lexer name, so its symbol reads it back
---     (`once-symbol-path-injective-peel`), and `arith.block.<d>` is none
---     (its `.` is neither an identifier's character nor, after `a`, an
---     operator's);
---   * several parts: the rendering holds a `.`, so it is an operator name
---     (an identifier has no `.`), so the first part is an operator name or
---     empty, and its mangled form ends before the block's (`peel`;
---     `digit-prefix-unique` for the empty part: `_` is no `a`);
---   * no part: the empty rendering is no lexer name.
+--   * no part: the empty body is no block's (`mangL-nonempty`);
+--   * else the first part `x` is a run of digits `ds` then `r` (empty or led
+--     by a non-digit); digits encode to themselves, so the digit prefix of
+--     both bodies is `<len x> ++ ds` and `<len block>`
+--     (`digit-prefix-unique`), and what follows, `zencL r` then `_`-and-the-
+--     rest (or nothing), is the block's z-encoding: `arith` read char by
+--     char, then `zd`, which only a `.` encodes to; `r` has none.
 --
 -- `NotBlockSym n`: `n`'s symbol is no arith block's
 -- (`Compile.Emit.block-symbol b = once-symbol-path (canonical
@@ -36,42 +31,36 @@
 
 module Once.LinCore.ExtNames where
 
-open import Data.Bool using (true; false)
-open import Data.Char using (Char)
-open import Data.Empty using (⊥)
+open import Data.Bool.Base using (Bool; true; false; T; not; _∧_; _∨_)
+open import Data.Char using (Char; isAlpha; isDigit; _≈ᵇ_)
+open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Unit.Base using (⊤; tt)
 open import Data.List using (List; []; _∷_; length; map)
 import Data.List
-open import Data.List.Properties using (∷-injective; ++-assoc; ++-cancelˡ)
-open import Data.List.Relation.Unary.All using (All; []; _∷_; lookup)
-open import Data.List.Relation.Unary.All.Properties using (++⁻ˡ; ++⁻ʳ)
-open import Data.List.Membership.Propositional using (_∈_)
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.List.Properties using (∷-injective; ++-assoc; ++-cancelˡ; ++-identityʳ)
+open import Data.List.Relation.Unary.All using (All; []; _∷_)
+open import Data.List.Relation.Unary.All.Properties using (++⁺)
+open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Nat.Show using (charsInBase)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.String using (String; toList; _++_)
-open import Data.Sum using (inj₁; inj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.String.Base using (String; toList; _++_)
+open import Data.Sum.Base using (inj₁; inj₂)
+open import Relation.Nullary using (yes; no)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Name using (CanonicalName; canonical; module CanonicalName)
-open import Once.Spec.Type using (Type)
-open import Once.Name using (showCanonical)
-open import Once.Contract using (ISig)
+open import Once.Name using (WordName; wordB; wordsB; wordCharsB; noDotB)
 open import Once.Postulates using (toList-++)
-open import Once.Name.Chars using (isOpNameChar)
-open import Once.Target.Symbol using (once-symbol-path; once-prefix)
+open import Once.Target.Symbol using (once-symbol-path; once-prefix; z-encode-char; z-encode-char-aux; symbol-char?)
 open import Once.Target.SymbolInjective
-  using (ValidName; NameChars; ValidIdentChars; Peel; PeelS; zencL; zencL-vic; mangL; joinUsL'; withSep; peel;
+  using (IsDigitC; HeadNotDigit; ZClass; zec-class; unescape; PeelS; zencL; mangL; mangL-nonempty; joinUsL'; withSep;
          digit-prefix-unique; charsInBase-all-digits; once-symbol-path-injective-peel; toList-joinUs; body-rel)
-open import Once.SigOp.Info using (SigOpInfo; SigOpSem; External; blockV; primV; ffiV; callsV; emitsV; haltsV; mk-info'; module SigOpInfo)
+open import Once.SigOp.Info using (SigOpInfo; SigOpSem; External; blockV; primV; ffiV; callsV; emitsV; haltsV; module SigOpInfo)
 open import Once.Arith.SigOp.AsBlock using (as-block; block-of; name-at; sem-at; prim-block)
 open import Once.Arith.SigOp.AsBlock using (Lifted; lifted)
 
 ------------------------------------------------------------------------
--- ★ the premise, and what an external op's name must be
+-- ★ what an external op's name must be
 ------------------------------------------------------------------------
-
--- ★ every name the signatures declare is a lexer name
-ExtNames : ISig → Set
-ExtNames σ = All (λ e → ValidName (proj₁ e)) σ
 
 -- an arith block's symbol (`block-symbol b` at `d = block-digest (block-body b)`)
 blockSym : String → String
@@ -100,14 +89,6 @@ private
   blk-peel : ∀ d → PeelS ("arith.block." ++ d)
   blk-peel d = 'a' , proj₁ (blk-zenc d) , proj₂ (blk-zenc d) , refl
 
-  -- ★ it is no lexer name: `.` continues no identifier, `a` is no operator character
-  blk-chars-invalid : ∀ (r : List Char) → NameChars ('a' ∷ 'r' ∷ 'i' ∷ 't' ∷ 'h' ∷ '.' ∷ r) → ⊥
-  blk-chars-invalid r (inj₁ (_ , (_ ∷ _ ∷ _ ∷ _ ∷ () ∷ _)))
-  blk-chars-invalid r (inj₂ (() ∷ _))
-
-  blk-invalid : ∀ d → ValidName ("arith.block." ++ d) → ⊥
-  blk-invalid d v = blk-chars-invalid _ (subst NameChars (blk-chars d) v)
-
 ------------------------------------------------------------------------
 -- symbols as character lists (`SymbolInjective.once-symbol-path-injective-peel`'s first steps)
 ------------------------------------------------------------------------
@@ -133,68 +114,170 @@ private
                      (trans (cong toList eq) (toList-++ once-prefix (M cn₂))))
 
 ------------------------------------------------------------------------
--- ★ a lexer name's symbol is no block's
+-- a part's leading digits: they encode to themselves
 ------------------------------------------------------------------------
 
 private
-  -- a rendering with a `.` is no identifier
-  ident-dot : ∀ (cs r : List Char) → ValidIdentChars (cs Data.List.++ ('.' ∷ r)) → ⊥
-  ident-dot []       r (() , _)
-  ident-dot (c ∷ cs) r (_ , a) = dot (++⁻ʳ cs a)
-    where
-      dot : All _ ('.' ∷ r) → ⊥
-      dot (() ∷ _)
+  -- a digit is none of the escaped characters, and a symbol character
+  zda : ∀ (c : Char) d1 d2 d3 d4 d5 d6 d7 (b : Bool) → isDigit c ≡ true → b ≡ true
+      → z-encode-char-aux c d1 d2 d3 d4 d5 d6 d7 b ≡ c ∷ []
+  zda c (yes refl) d2 d3 d4 d5 d6 d7 b () _
+  zda c (no _) (yes refl) d3 d4 d5 d6 d7 b () _
+  zda c (no _) (no _) (yes refl) d4 d5 d6 d7 b () _
+  zda c (no _) (no _) (no _) (yes refl) d5 d6 d7 b () _
+  zda c (no _) (no _) (no _) (no _) (yes refl) d6 d7 b () _
+  zda c (no _) (no _) (no _) (no _) (no _) (yes refl) d7 b () _
+  zda c (no _) (no _) (no _) (no _) (no _) (no _) (yes refl) b () _
+  zda c (no _) (no _) (no _) (no _) (no _) (no _) (no _) true  _ _ = refl
+  zda c (no _) (no _) (no _) (no _) (no _) (no _) (no _) false _ ()
 
-  -- several parts, the first an operator name or empty: its mangled form ends before the block's
-  multi : ∀ (cx w cb : List Char) → All (λ ch → isOpNameChar ch ≡ true) cx → Peel cb
-        → (Σ (List Char) λ t → zencL cb ≡ 'a' ∷ t)
-        → mangL cx Data.List.++ ('_' ∷ w) ≡ mangL cb Data.List.++ [] → ⊥
-  multi [] w cb _ vb (t , za) eq = under (proj₂ pu)
-    where
-      eq′ : charsInBase 10 0 Data.List.++ ('_' ∷ w) ≡ charsInBase 10 (length (zencL cb)) Data.List.++ (zencL cb Data.List.++ [])
-      eq′ = trans (sym (++-assoc (charsInBase 10 0) [] ('_' ∷ w)))
-                  (trans eq (++-assoc (charsInBase 10 (length (zencL cb))) (zencL cb) []))
-      pu = digit-prefix-unique (charsInBase 10 0) (charsInBase 10 (length (zencL cb))) ('_' ∷ w) (zencL cb Data.List.++ [])
-             (charsInBase-all-digits 0) (charsInBase-all-digits (length (zencL cb))) refl
-             (subst (λ z → Once.Target.SymbolInjective.HeadNotDigit (z Data.List.++ [])) (sym za) refl) eq′
-      under : ('_' ∷ w) ≡ zencL cb Data.List.++ [] → ⊥
-      under e = ua (trans e (cong (Data.List._++ []) za))
-        where
-          ua : ('_' ∷ w) ≡ ('a' ∷ t Data.List.++ []) → ⊥
-          ua ()
-  multi (c ∷ cs) w cb op vb _ eq = sep (proj₂ (peel {c ∷ cs} {cb} ('_' ∷ w) [] (zencL-vic {c ∷ cs} (inj₂ op)) vb eq))
-    where
-      sep : ('_' ∷ w) ≡ [] → ⊥
-      sep ()
+  or3 : ∀ a x y → x ≡ true → (a ∨ (x ∨ y)) ≡ true
+  or3 true  x     y _    = refl
+  or3 false .true y refl = refl
 
-  -- the first part's characters, from the rendering's
-  multi-chars : ∀ (cx r : List Char) → NameChars (cx Data.List.++ ('.' ∷ r)) → All (λ ch → isOpNameChar ch ≡ true) cx
-  multi-chars cx r (inj₁ v) = Data.Empty.⊥-elim (ident-dot cx r v)
-  multi-chars []       r (inj₂ _) = []
-  multi-chars (c ∷ cs) r (inj₂ a) = ++⁻ˡ (c ∷ cs) a
+  zenc-digit : ∀ c → isDigit c ≡ true → z-encode-char c ≡ c ∷ []
+  zenc-digit c h = zda c _ _ _ _ _ _ _ (symbol-char? c) h (or3 (isAlpha c) (isDigit c) _ h)
 
--- ★ a name whose rendering is a lexer name has a symbol no block has
-valid-nb : ∀ (c : CanonicalName) → ValidName (showCanonical c) → NotBlockSym c
-valid-nb (canonical [])  (inj₁ ())
-valid-nb (canonical [])  (inj₂ ())
-valid-nb (canonical (x ∷ [])) v d eq =
-  blk-invalid d (subst ValidName (proj₁ (∷-injective (cong CanonicalName.parts
-    (once-symbol-path-injective-peel (canonical (x ∷ [])) (canonical (("arith.block." ++ d) ∷ []))
-      (zencL-vic {toList x} v ∷ []) (blk-peel d ∷ []) eq)))) v)
-valid-nb (canonical (x ∷ y ∷ xs)) v d eq =
-  multi (toList x) (mangL (toList y) Data.List.++ withSep (map mangL (map toList xs))) (toList ("arith.block." ++ d))
-        firstOp (blk-peel d) (blk-zenc d) (body-eq (canonical (x ∷ y ∷ xs)) (canonical (("arith.block." ++ d) ∷ [])) eq)
+  zencL-digits : ∀ (ds r : List Char) → All IsDigitC ds → zencL (ds Data.List.++ r) ≡ ds Data.List.++ zencL r
+  zencL-digits []       r []      = refl
+  zencL-digits (c ∷ ds) r (h ∷ a) =
+    trans (cong (Data.List._++ zencL (ds Data.List.++ r)) (zenc-digit c h)) (cong (c ∷_) (zencL-digits ds r a))
+
+  -- ★ a part splits into its leading digits and the rest (empty, or led by a non-digit)
+  DSplit : List Char → Set
+  DSplit cs = Σ (List Char) λ ds → Σ (List Char) λ r → (cs ≡ ds Data.List.++ r) × All IsDigitC ds × HeadNotDigit r
+
+  dsplit : ∀ cs → DSplit cs
+  dsplit []       = [] , [] , refl , [] , tt
+  dsplit (c ∷ cs) = at (isDigit c) refl
+    where
+      at : ∀ b → isDigit c ≡ b → DSplit (c ∷ cs)
+      at false e = [] , c ∷ cs , refl , [] , e
+      at true  e = c ∷ proj₁ s , proj₁ (proj₂ s) , cong (c ∷_) (proj₁ (proj₂ (proj₂ s))) ,
+                   e ∷ proj₁ (proj₂ (proj₂ (proj₂ s))) , proj₂ (proj₂ (proj₂ (proj₂ s)))
+        where s = dsplit cs
+
+  -- an encoding led by a non-digit is led by a non-digit (an escape by `z`)
+  hz : ∀ c (R enc : List Char) → ZClass c enc → isDigit c ≡ false → HeadNotDigit (enc Data.List.++ R)
+  hz c R enc (inj₁ (t , refl , _))   _ = refl
+  hz c R enc (inj₂ (inj₁ refl))      _ = refl
+  hz c R enc (inj₂ (inj₂ (refl , _))) h = h
+
+  hnd-zenc : ∀ (r w : List Char) → HeadNotDigit r → HeadNotDigit w → HeadNotDigit (zencL r Data.List.++ w)
+  hnd-zenc []      w _ hw = hw
+  hnd-zenc (c ∷ r) w h _  =
+    subst HeadNotDigit (sym (++-assoc (z-encode-char c) (zencL r) w)) (hz c (zencL r Data.List.++ w) (z-encode-char c) (zec-class c) h)
+
+  -- what follows a first part: nothing, or `_` and the rest
+  Sep : List Char → Set
+  Sep []      = ⊤
+  Sep (c ∷ _) = c ≡ '_'
+
+  sep-W : ∀ (xs : List String) → Sep (withSep (map mangL (map toList xs)))
+  sep-W []      = tt
+  sep-W (_ ∷ _) = refl
+
+  hnd-sep : ∀ w → Sep w → HeadNotDigit w
+  hnd-sep []      _    = tt
+  hnd-sep (c ∷ w) refl = refl
+
+------------------------------------------------------------------------
+-- a word's chars hold no `.`
+------------------------------------------------------------------------
+
+private
+  ∧-l : ∀ a b → T (a ∧ b) → T a
+  ∧-l true  b _ = tt
+  ∧-l false b ()
+
+  ∧-r : ∀ a b → T (a ∧ b) → T b
+  ∧-r true  b t = t
+  ∧-r false b ()
+
+  word-nodot : ∀ cs → T (wordCharsB cs) → T (noDotB cs)
+  word-nodot []       ()
+  word-nodot (c ∷ cs) t = t
+
+  nodot-++ : ∀ (ds r : List Char) → T (noDotB (ds Data.List.++ r)) → T (noDotB r)
+  nodot-++ []       r t = t
+  nodot-++ (c ∷ ds) r t = nodot-++ ds r (∧-r (not (c ≈ᵇ '.')) (noDotB (ds Data.List.++ r)) t)
+
+------------------------------------------------------------------------
+-- reading the block's encoding: `arith`, then `zd`, which only a `.` gives
+------------------------------------------------------------------------
+
+private
+  -- an encoding meeting a char that is no `z`: it is that char, and the rests agree
+  oh : ∀ c (enc R : List Char) h S → ZClass c enc → (h ≡ 'z' → ⊥) → enc Data.List.++ R ≡ h ∷ S → R ≡ S
+  oh c enc R h S (inj₁ (t , refl , _))    nz eq = ⊥-elim (nz (sym (proj₁ (∷-injective eq))))
+  oh c enc R h S (inj₂ (inj₁ refl))       nz eq = ⊥-elim (nz (sym (proj₁ (∷-injective eq))))
+  oh c enc R h S (inj₂ (inj₂ (refl , _))) nz eq = proj₂ (∷-injective eq)
+
+  -- the escape `zd` is a `.`'s
+  dot : ∀ c (r : List Char) → unescape 'd' ≡ c → T (noDotB (c ∷ r)) → ⊥
+  dot c r refl ()
+
+  gz : ∀ c (r w R enc : List Char) → ZClass c enc → T (noDotB (c ∷ r)) → enc Data.List.++ (zencL r Data.List.++ w) ≡ 'z' ∷ 'd' ∷ R → ⊥
+  gz c r w R enc (inj₁ (t , refl , ut , _)) nd refl = dot c r ut nd
+  gz c r w R enc (inj₂ (inj₁ refl))         nd ()
+  gz c r w R enc (inj₂ (inj₂ (refl , nz)))  nd eq = nz (proj₁ (∷-injective eq))
+
+  -- the leading characters, none `z` or `_`
+  Lead : Char → Set
+  Lead h = (h ≡ 'z' → ⊥) × (h ≡ '_' → ⊥)
+
+  -- ★ no dot-free chars, then nothing or `_`, encode to `L` (lead chars) then `zd`
+  go : ∀ (L r w R : List Char) → All Lead L → T (noDotB r) → Sep w → zencL r Data.List.++ w ≡ L Data.List.++ ('z' ∷ 'd' ∷ R) → ⊥
+  go []      []      []      R _              _  _    ()
+  go []      []      (c ∷ w) R _              _  refl ()
+  go []      (c ∷ r) w       R _              nd _    eq =
+    gz c r w R (z-encode-char c) (zec-class c) nd (trans (sym (++-assoc (z-encode-char c) (zencL r) w)) eq)
+  go (h ∷ L) []      []      R _              _  _    ()
+  go (h ∷ L) []      (c ∷ w) R ((_ , nu) ∷ _) _  refl eq = nu (sym (proj₁ (∷-injective eq)))
+  go (h ∷ L) (c ∷ r) w       R ((nz , _) ∷ a) nd s    eq =
+    go L r w R a (∧-r (not (c ≈ᵇ '.')) (noDotB r) nd) s
+       (oh c (z-encode-char c) (zencL r Data.List.++ w) h _ (zec-class c) nz (trans (sym (++-assoc (z-encode-char c) (zencL r) w)) eq))
+
+  arith-lead : All Lead ('a' ∷ 'r' ∷ 'i' ∷ 't' ∷ 'h' ∷ [])
+  arith-lead = ((λ ()) , (λ ())) ∷ ((λ ()) , (λ ())) ∷ ((λ ()) , (λ ())) ∷ ((λ ()) , (λ ())) ∷ ((λ ()) , (λ ())) ∷ []
+
+------------------------------------------------------------------------
+-- ★ a word name's symbol is no block's
+------------------------------------------------------------------------
+
+word-nb : ∀ (c : CanonicalName) → WordName c → NotBlockSym c
+word-nb (canonical []) _ d eq =
+  mangL-nonempty {toList ("arith.block." ++ d)} (blk-peel d)
+    (sym (trans (body-eq (canonical []) (canonical (("arith.block." ++ d) ∷ [])) eq) (++-identityʳ _)))
+word-nb (canonical (x ∷ xs)) w d eq =
+  go ('a' ∷ 'r' ∷ 'i' ∷ 't' ∷ 'h' ∷ []) r W _ arith-lead nd (sep-W xs) (trans e2 (cong (λ z → zencL z Data.List.++ []) (blk-chars d)))
   where
-    r : String
-    r = showCanonical (canonical (y ∷ xs))
-    v′ : NameChars (toList x Data.List.++ ('.' ∷ toList r))
-    v′ = subst NameChars (trans (toList-++ x ("." ++ r)) (cong (toList x Data.List.++_) (toList-++ "." r))) v
-    firstOp : All (λ ch → isOpNameChar ch ≡ true) (toList x)
-    firstOp = multi-chars (toList x) (toList r) v′
-
--- ★ a declared name's symbol is no block's
-decl-nb : ∀ {σ : ISig} {c : CanonicalName} {A : Type} → ExtNames σ → (showCanonical c , A) ∈ σ → NotBlockSym c
-decl-nb {σ} {c} {A} h m = valid-nb c (lookup h m)
+    cx = toList x
+    bB = toList ("arith.block." ++ d)
+    W  = withSep (map mangL (map toList xs))
+    sp = dsplit cx
+    ds = proj₁ sp
+    r  = proj₁ (proj₂ sp)
+    ceq : cx ≡ ds Data.List.++ r
+    ceq = proj₁ (proj₂ (proj₂ sp))
+    zc : zencL cx ≡ ds Data.List.++ zencL r
+    zc = trans (cong zencL ceq) (zencL-digits ds r (proj₁ (proj₂ (proj₂ (proj₂ sp)))))
+    n = length (zencL cx)
+    m = length (zencL bB)
+    lhs : (charsInBase 10 n Data.List.++ ds) Data.List.++ (zencL r Data.List.++ W) ≡ mangL cx Data.List.++ W
+    lhs = trans (++-assoc (charsInBase 10 n) ds (zencL r Data.List.++ W))
+            (trans (cong (charsInBase 10 n Data.List.++_) (sym (++-assoc ds (zencL r) W)))
+              (trans (cong (λ z → charsInBase 10 n Data.List.++ (z Data.List.++ W)) (sym zc))
+                     (sym (++-assoc (charsInBase 10 n) (zencL cx) W))))
+    e1 : (charsInBase 10 n Data.List.++ ds) Data.List.++ (zencL r Data.List.++ W) ≡ charsInBase 10 m Data.List.++ (zencL bB Data.List.++ [])
+    e1 = trans lhs (trans (body-eq (canonical (x ∷ xs)) (canonical (("arith.block." ++ d) ∷ [])) eq) (++-assoc (charsInBase 10 m) (zencL bB) []))
+    e2 : zencL r Data.List.++ W ≡ zencL bB Data.List.++ []
+    e2 = proj₂ (digit-prefix-unique (charsInBase 10 n Data.List.++ ds) (charsInBase 10 m) (zencL r Data.List.++ W) (zencL bB Data.List.++ [])
+                  (++⁺ (charsInBase-all-digits n) (proj₁ (proj₂ (proj₂ (proj₂ sp))))) (charsInBase-all-digits m)
+                  (hnd-zenc r W (proj₂ (proj₂ (proj₂ (proj₂ sp)))) (hnd-sep W (sep-W xs)))
+                  (subst (λ z → HeadNotDigit (z Data.List.++ [])) (sym (proj₂ (blk-zenc d))) refl) e1)
+    nd : T (noDotB r)
+    nd = nodot-++ ds r (subst (λ z → T (noDotB z)) ceq (word-nodot cx (∧-l (wordB x) (wordsB xs) w)))
 
 ------------------------------------------------------------------------
 -- ★ the unlinked op's name (`FromIR.unlinked-i`), and `as-block`

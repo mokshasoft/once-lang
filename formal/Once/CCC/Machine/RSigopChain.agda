@@ -11,12 +11,12 @@
 
 module Once.CCC.Machine.RSigopChain where
 
-open import Data.Nat using (ℕ; zero; suc; _+_)
+open import Data.Nat.Base using (ℕ; zero; suc; _+_)
 open import Data.Nat.Properties using (+-assoc)
-open import Data.List using (List; []; _∷_)
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.List.Base using (List; []; _∷_)
+open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; sym; trans)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong; sym; trans)
 open import Once.Spec.Type using (Type; Base; b-Unit; b-Int; b-Float; b-*; ∅ₖ)
 open import Once.Semantics.Machine using (module Value)
 open Value using (⟦_⟧)
@@ -31,7 +31,7 @@ open import Once.Arith.Type using (NInt; NFloat)
 open import Once.Arith.Machine.Shape
   using (InputShape; shape-unit; shape-int; shape-float; shape-pair; shape-size; Path; here-int; go-fst; go-snd; flat-off)
 open import Once.Arith.Machine.IR using (shape-as-type)
-open import Once.Arith.Machine.Chain using (Chain; chainSem)
+open import Once.Arith.Machine.Chain using (chainSem)
 open import Once.Arith.Machine.ChainSem using (chainW; chain-sound; ChainOK; chainOf-ok)
 open import Once.Arith.SigOp.BlockSem using (readLeafM)
 

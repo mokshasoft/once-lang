@@ -14,9 +14,9 @@
 
 module Once.CCC.Target.X86-64.CodeGen.Primitives where
 
-open import Data.Nat using (ℕ)
-open import Data.List using ([]; _∷_; length)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl)
+open import Data.Nat.Base using (ℕ)
+open import Data.List.Base using ([]; _∷_; length)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 
 open import Once.CCC.Target.X86-64.Syntax
   using (reg; imm; mov; call-sym; Program)

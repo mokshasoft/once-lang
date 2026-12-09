@@ -19,19 +19,19 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _⊔_; _<_; _≤_)
-open import Data.List using (List; []; _∷_; _++_; length)
+open import Data.Nat.Base using (ℕ; suc; _+_; _⊔_; _<_; _≤_)
+open import Data.List.Base using (List; []; _∷_; _++_; length)
 open import Data.List.Properties using (length-++)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂)
+open import Data.Maybe.Base using (Maybe)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; trans; cong; cong₂)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.Memory.HeapAddress using (HeapLocation)
 open import Once.CCC.Machine.SMCore using (StoredValue; SV-Tag; AllocState; module AllocState)
-open import Data.Bool using (false)
+open import Data.Bool.Base using (false)
 
 module Once.LinCore.VWords
   (fmt : TargetNum) (ans : FFIAnswers)
@@ -44,7 +44,7 @@ open import Once.LinCore.Keys fmt bw
 open import Once.LinCore.Image fmt bw using (okey; kobs)
 open import Once.LinCore.Layout fmt bw
 open import Once.LinCore.Words fmt ans bw using (module Rel)
-open import Once.LinCore.VLower fmt bw using (MuLay; lay-cell; lay-null; muLay; cellW)
+open import Once.LinCore.VLower fmt bw using (lay-cell; lay-null; muLay; cellW)
 
 -- ★ D633: a null-nil cell's words: the payload's last word first, then the rest (`VLower.cellOrd` on words)
 lastW : ∀ {X : Set} → X → List X → X

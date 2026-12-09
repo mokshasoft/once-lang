@@ -17,19 +17,19 @@
 
 module Once.TypeCheck.SpecWitness where
 
-open import Data.Bool using (Bool; true; false)
+open import Data.Bool.Base using (Bool; true; false)
 open import Data.Fin using (Fin)
-open import Data.List using ([]; _∷_)
+open import Data.List.Base using ([]; _∷_)
 open import Data.Maybe using (just; nothing)
 import Data.Maybe
 import Data.Maybe.Properties
 import Data.Empty
-open import Data.Nat using (ℕ; _<_)
-open import Data.Product using (Σ-syntax; _×_; _,_; proj₁; proj₂)
-open import Data.String using (String)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst)
+open import Data.Nat.Base using (ℕ; _<_)
+open import Data.Product.Base using (Σ-syntax; _×_; _,_; proj₁; proj₂)
+open import Data.String.Base using (String)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; subst)
 import Relation.Binary.PropositionalEquality as PE
-open import Relation.Nullary using (¬_)
+open import Relation.Nullary.Negation.Core using (¬_)
 open import Once.Spec.Name using (CanonicalName; canonical)
 open import Once.Spec.Signature using (Signature)
 import Once.Spec.Grade as LG
@@ -208,8 +208,8 @@ WD ctx e A π B Ψ eE = InScope ctx eE × ((P : Pack ctx)
 ------------------------------------------------------------------------
 
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.Integer using (ℤ)
-open import Relation.Binary.PropositionalEquality using (trans; cong; cong₂; _≢_)
+open import Data.Integer.Base using (ℤ)
+open import Relation.Binary.PropositionalEquality.Core using (trans; cong; cong₂; _≢_)
 open import Once.Spec.Name using (own)
 open import Once.Spec.Sub using (_<:_; _⊔_≔_; sub-arr)
 open _⊔_≔_ using (left; right)
@@ -235,7 +235,7 @@ open import Once.Spec.Theory using (NumTy; ⌜_⌝ⁿ; Has; Neg; symCod; ‵neg)
 open import Once.TypeCheck.NumTable using (binDom)
 open import Once.Surface.Numeric using (numBin)
 open import Once.Surface.Map using (mp-toFloat)
-open import Data.Unit using (⊤; tt)
+open import Data.Unit.Base using (tt)
 
 -- The compiler's weakening is the Spec's `↑`.
 open import Once.Type.Closed using (sub0)
@@ -471,7 +471,7 @@ module _ {m} {ctx : NamedCtx m} where
   wt-var-resolved : ∀ {cn T A} → WordName cn
                   → lookupImport (sig ctx) (showCanonical cn) ≡ just T → (k : IsConcrete T) → (eq : A ≡ wk₀ T)
                   → WI ctx (SX.RResolved cn) A SCx.zeroUsage (subst (E SCx.zeroUsage) (sym eq) (SS.sigOp cn k))
-  wt-var-resolved {cn} {T} wn lk k refl = lk , λ P → res P (TView.View.declares (V P) lk)
+  wt-var-resolved {cn} {T} wn lk k refl = (lk , wn) , λ P → res P (TView.View.declares (V P) lk)
     where
       res : (P : Pack ctx) → TView.Declared (Sg P) (S P) (showCanonical cn) T
           → Σ[ t ∈ SC.Tm (S P) _ (size ctx) ] Σ[ w ∈ WM.W⇒ (Sg P) (S P) (nm P) (OkOf P) (OkSOf P) (kinds ctx) (L P) (SX.RResolved cn) (wk₀ T) t SCx.zeroUsage ]

@@ -24,9 +24,9 @@
 
 module Once.Arith.Backend.X86-32.ExecArith where
 
-open import Data.Nat using (suc; _*_; _+_)
-open import Data.List using (List; []; _∷_; map)
-open import Data.Product using (_×_; _,_)
+open import Data.Nat.Base using (suc; _*_; _+_)
+open import Data.List.Base using (List; []; _∷_; map)
+open import Data.Product.Base using (_×_; _,_)
 
 open import Once.Arith.Backend.XInstr.Syntax
 open import Once.Arith.Backend.X86-32.Emit using (arith-reg)

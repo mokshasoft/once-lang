@@ -21,17 +21,16 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 
 module Once.LinCore.VPvFuse (fmt : TargetNum) {FS : FrameSemantics} where
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _≡ᵇ_; z≤n; s≤s)
+open import Data.Nat.Base using (ℕ; zero; suc; _+_; _≤_; _≡ᵇ_; z≤n; s≤s)
 open import Data.Nat.Properties using (≤-trans; ≤-refl; ≤-reflexive; +-mono-≤; +-monoʳ-≤; +-monoˡ-≤; +-assoc; +-comm; +-identityʳ;
   m≤m+n; m≤n+m; m+n≤o⇒m≤o; +-cancelʳ-≤; ≡ᵇ⇒≡)
 open import Data.Bool using (Bool; true; false; not; _∧_; _∨_; if_then_else_; T)
 open import Data.Bool.ListAction using (all)
-open import Data.List using (List; []; _∷_; _++_; foldr; map; length)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Unit using (tt)
-open import Data.Empty using (⊥-elim)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Data.List.Base using (List; []; _∷_; _++_; foldr; map; length)
+open import Data.Product.Base using (_,_; proj₁; proj₂)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+open import Data.Unit.Base using (tt)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.CCC.Machine.SMCore using (AbstractInstr; RegOps)
 open import Once.CCC.Label using (EntryId)
 open import Once.LinCore.Flat using (Lit)

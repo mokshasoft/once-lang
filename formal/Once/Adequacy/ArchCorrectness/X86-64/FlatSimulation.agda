@@ -35,14 +35,14 @@ open FrameSemantics using (frame-word; frame-base; shift-frame; shift-base; slot
 open import Once.CCC.Target.X86-64.Syntax using (slot-size)
 open import Once.Type using (fits-int)
 open import Data.Nat using (ℕ; _+_; _∸_; _*_; _≡ᵇ_; _<_; _≤_; s≤s; z≤n)
-open import Relation.Binary.PropositionalEquality using (_≡_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 open import Once.Spec.Name using (CanonicalName)
 
 -- `fmt-eq`'s type names a format, so this import must precede the header.
 open import Once.Spec.Float.Dyadic using (binary64)
 open import Once.Spec.Float.Decimal using (Decimal)
 open import Once.Float.Word using (round)
-open import Data.Integer using (ℤ)
+open import Data.Integer.Base using (ℤ)
 import Once.Spec.Word as OnceWord
 module IntW = OnceWord.Width 64
   using (fromℤ)
@@ -72,7 +72,7 @@ open ExecFinal {FS} using (in-block?; live-size)
 open AllocState using (block-size)
 open HeapLocation using (heap-ref)
 open HeapRef using (ref-id)
-open import Data.Unit using (tt)
+open import Data.Unit.Base using (tt)
 open import Once.CCC.Machine.Flat
 open FlatMachine {FS}
 open FlatState using (falloc; fret; flink; floc; fpc; fclosure)
@@ -84,14 +84,14 @@ open X.State using (memory; flags; pc) renaming (regs to xregs; halted to xhalte
 open import Once.CCC.Target.X86-64.Syntax
   using (Program; reg; imm; mem; mov; add; sub; cmp; label; jmp; je; jne; test; lea; rip+label; rip+sym; sbb; base; base+disp; slots; slot-size; ret; call; call-l; call-sym; jbe-fwd; local-1)
 open import Once.Target.X86-64.PhysReg using (Reg; rsp; rax; rdi; r12; r15; r11)
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Maybe.Base using (just; nothing)
 open import Data.Bool using (Bool; true; false; if_then_else_; _∨_; not)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Product using (Σ)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+open import Data.Product.Base using (Σ)
 open import Once.Target.SymbolFresh using (host-exhausted-symbol; alloc-record-symbol)
 import Data.Nat
 open import Data.List using (_∷_; []; _++_; drop; length)
-open import Relation.Binary.PropositionalEquality using (refl)
+open import Relation.Binary.PropositionalEquality.Core using (refl)
 
 import Once.Adequacy.ArchCorrectness.X86-64.FlatCorrespondence as FC
 module C = FC FS word-eq   -- HeapView / enc-sv / FlatCorr data fields
@@ -107,9 +107,9 @@ open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles
 open import Once.Adequacy.ArchCorrectness.X86-64.FlatComposition FS
   using (module FlatComposition)
 open FlatComposition using (blk-off; blk-len; fetch-block-head; blk-off-suc; find-label-corr; fetch-block-2nd; find-thunk-corr; fetch-block-3rd; fetch-block-nth)
-open import Once.Adequacy.ArchCorrectness.X86-64.StepLemmas using (exec-1; step-mov-rr; step-mov-ri; step-label; step-jmp; step-mov-rm; step-mov-mr; step-add-ri; step-sub-ri; step-sbb-rr; nz-val; step-cmp-ri; step-cmp-mi; step-je-taken; step-jne-taken; step-jne-not; step-test-rr; step-je-not; step-lea; step-lea-label; step-ret; step-call; step-call-l; step-cmp-rr; step-cmp-rm; step-jbe-taken; step-jbe-not; step-local-1; find-local-1-past-call; find-local-1-past-lower; find-local-2-past-lower; step-jbe2-taken; step-jbe2-not; step-local-2)
+open import Once.Adequacy.ArchCorrectness.X86-64.StepLemmas using (exec-1; step-mov-rr; step-mov-ri; step-label; step-jmp; step-mov-rm; step-mov-mr; step-add-ri; step-sub-ri; step-sbb-rr; nz-val; step-cmp-ri; step-cmp-mi; step-je-taken; step-jne-taken; step-jne-not; step-test-rr; step-je-not; step-lea; step-lea-label; step-ret; step-call; step-call-l; step-cmp-rr; step-cmp-rm; step-jbe-taken; step-jbe-not; step-local-1; find-local-1-past-call; find-local-2-past-lower; step-jbe2-taken; step-jbe2-not; step-local-2)
 open import Once.CCC.Target.X86-64.AbstractToX86 using (compile-trace; compile-abstract; slot-to-disp; heap-code; stack-code; lower-code; room-code; reg-for)
-open import Data.List.Properties using (++-assoc; length-++)
+open import Data.List.Properties using (++-assoc)
 import Data.List
 open import Data.Empty using (⊥)
 open import Data.Nat using (zero; suc)
@@ -118,8 +118,8 @@ open import Data.Nat.Properties using (+-assoc; +-identityʳ; +-comm; +-monoʳ-<
 open import Data.Empty using (⊥-elim)
 import Data.Empty
 open import Data.Nat using (_⊓_)
-open import Data.Product using (_×_; _,_; proj₁; proj₂)
-open import Relation.Binary.PropositionalEquality using (sym; trans; cong; cong₂; subst; subst₂)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Relation.Binary.PropositionalEquality.Core using (sym; trans; cong; cong₂; subst; subst₂)
 open MemOps {FS} using (writeLoc; writeLocToHeap; readLoc)
 open import Once.Type using (fits-float)
 

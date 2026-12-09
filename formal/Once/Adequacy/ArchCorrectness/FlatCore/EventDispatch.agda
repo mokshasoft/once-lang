@@ -41,12 +41,12 @@
 -- about the ABSTRACT machine and was never arch-specific to begin with.
 ------------------------------------------------------------------------
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _*_; _∸_; _≤_; _<_; _⊓_; NonZero; _≡ᵇ_)
-open import Data.Bool using (Bool; true; false; not)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.List using (List; []; _∷_; _++_)
+open import Data.Nat.Base using (ℕ; zero; suc; _+_; _*_; _∸_; _≤_; _<_; _⊓_; NonZero; _≡ᵇ_)
+open import Data.Bool.Base using (Bool; true; false; not)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.List.Base using (List; []; _∷_; _++_)
 open import Once.IR.Semantics.Out using (Out; stop; ended; end-of-left; _▹_; RanOutOf; ▹-ran)
-open import Relation.Binary.PropositionalEquality using (_≡_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
 open FrameSemantics using (frame-word)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (RegRoles)
@@ -85,13 +85,13 @@ open EI.Machine   {FS} {Reg} {E} M
 open EI.TraceLoop {FS} {Reg} {E} {M} T
 
 
-open import Data.Product using (Σ; _,_; _×_; proj₁; proj₂)
-open import Function using (_$_)
-open import Data.Nat.Properties using (≤-reflexive; ≤-trans; m≤n+m; ⊓-glb; m⊓n≤m; m⊓n≤n; m+n≤o⇒m≤o∸n; +-identityʳ; +-mono-≤; +-suc; n≤1+n)
-open import Data.Nat using (s≤s; z≤n)
+open import Data.Product.Base using (Σ; _,_; _×_; proj₁; proj₂)
+open import Function.Base using (_$_)
+open import Data.Nat.Properties using (≤-reflexive; ≤-trans; m≤n+m; m⊓n≤m; m⊓n≤n; m+n≤o⇒m≤o∸n; +-identityʳ; +-mono-≤; +-suc; n≤1+n)
+open import Data.Nat.Base using (s≤s; z≤n)
 open import Once.Type using (fits-int; fits-float)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Unit using (tt)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+open import Data.Unit.Base using (tt)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List.Properties using (++-identityʳ)
 open import Once.CCC.Machine.FlatLog using (LogFree)
@@ -99,7 +99,7 @@ open import Once.CCC.Machine.FlatLeft using (LeftFree)
 import Once.CCC.Machine.FlatLeft
 import Once.CCC.Machine.FlatLog
 open import Once.CCC.Machine.SMCore using (LocState)
-open import Relation.Binary.PropositionalEquality using (refl; sym; trans; cong; cong₂; subst)
+open import Relation.Binary.PropositionalEquality.Core using (refl; sym; trans; cong; cong₂; subst)
 
 ------------------------------------------------------------------------
 -- THE THREE LAYERS THIS SITS ON, instantiated here rather than passed in.

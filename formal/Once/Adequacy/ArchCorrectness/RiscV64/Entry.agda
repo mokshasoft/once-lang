@@ -30,8 +30,8 @@ open import Once.Spec.Name using (CanonicalName)
 import Once.Adequacy.ArchCorrectness.RiscV64.ResourceBounds as RBr
 import Once.Adequacy.ArchCorrectness.RiscV64.FlatCorrespondence as FCr
 
-open import Data.List using (List)
-open import Once.Denotation.Program using (IRFun)
+open import Data.List.Base using (List)
+import Once.Denotation.Program
 open import Once.IR.Semantics.Trace using (Interp; module Interp)
 open Interp using (sig)
 module Once.Adequacy.ArchCorrectness.RiscV64.Entry (o : CanonicalName)
@@ -48,33 +48,23 @@ module Once.Adequacy.ArchCorrectness.RiscV64.Entry (o : CanonicalName)
   (riscv64-lit-fits : RBr.LitFits o ι) where
 
 import Once.CCC.Machine.SMCore
-open import Data.Nat using (ℕ)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.List using ([])
+open import Data.Nat.Base using (ℕ)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.List.Base using ([])
 open import Once.Spec.Trace using (_⊑ᵗ⟨_⟩_)
 open import Once.Adequacy.MachineTrace using (module Machine)
 import Once.Target.Arch
 open import Once.Adequacy.BudgetApex (Once.Target.Arch.arch-numerics Once.Target.Arch.riscv64) using (budget-apex-⊑; BudgetFact⊑; budget-fact-of)
-open import Once.Denotation.Program using (runIR)
-open import Once.IR.Semantics.Trace using (pureHalf)
-open import Data.Bool using (Bool; false)
-open import Data.Product using (proj₁; proj₂; _,_; _×_)
-open import Once.Adequacy.CPU.RiscV64 using (arch-semantics; call-at-riscv64; ev-riscv64; block-env; run-trace-riscv64)
-import Once.CCC.Target.RiscV64.File as RF
-import Data.Maybe
-open import Data.Sum using (inj₁; inj₂)
-open import Once.IR.Semantics.Event using (SigOpEvent)
-open import Once.Adequacy.ArchCorrectness.ArithSimRiscV64 using (val-riscv64)
-import Once.Arith.Backend.RiscV64.RunTrace as RTr
-open import Data.String using (String)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst; subst₂)
+import Once.Denotation.Program
+open import Data.Bool.Base using (false)
+open import Data.Product.Base using (proj₁; _,_; _×_)
+open import Once.Adequacy.CPU.RiscV64 using (arch-semantics)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.IR using (IR)
 open import Once.IRTy using (Unit)  -- Plan 0.52 M2: IRTy Unit
 open import Once.Target.Arch using (riscv64)
-open import Once.Arith.Backend.CallAnswer using (answer-at)
-open import Once.Denotation.ProgramTrace using (⟦_⟧IRᵗ)
 import Once.IR as IR
-open import Once.Denotation.Program using (irProgram; LinkedProgram; IRProgram)
+open import Once.Denotation.Program using (IRProgram)
 open Once.Denotation.Program.IRProgram using (main; table)
 open import Once.Target.Arch using (arch-numerics)
 open import Once.CCC.Target.RiscV64.FrameInstantiation using () renaming (rv64-frame-semantics to rv64-frame-semantics-at)
@@ -82,23 +72,20 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 
 rv64-frame-semantics : FrameSemantics
 rv64-frame-semantics = rv64-frame-semantics-at ι
-open import Once.CCC.Target.RiscV64.AbstractToRiscV using (compile-trace-cnt; compile-trace-cnt-agrees; compile-trace; slot-to-disp)
+open import Once.CCC.Target.RiscV64.AbstractToRiscV using (compile-trace; slot-to-disp)
 open import Once.CCC.Target.RiscV64.Syntax using (slot-size) renaming (Program to RVProgram)
 open import Once.Memory.HeapAddress using (HeapLocation; heap-loc; mkHeapRef; sucHL; module HeapLocation; module HeapRef)
 open HeapLocation using (heap-offset)
 open import Once.CCC.Label using (LabelId; thunk)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
-open import Once.CCC.Machine.SMCore using (module AllocState; rec-size; RecW; recw-<)
+open import Once.CCC.Machine.SMCore using (module AllocState; RecW; recw-<)
 open AllocState using (current-frame)
 open FrameSemantics using (frame-base)
-open import Data.Empty using (⊥)
-open import Data.Unit using (tt)
-open import Data.Nat using (_+_; _*_; _<_; z≤n; s≤s; suc; zero)
+open import Data.Unit.Base using (tt)
+open import Data.Nat.Base using (_+_; _*_; _<_; z≤n; s≤s; suc; zero)
 open import Data.Nat.Properties using (+-comm; +-assoc; ≤-refl; ≤-reflexive; m≤m+n; *-cancelʳ-≡; +-cancelˡ-≡; +-monoʳ-<; *-monoˡ-<; m<m+n)
 -- D100: the assembler's precondition (distinct emitted local labels), threaded
 -- into this arch's `loader-faithful` axiom.
-open import Once.CCC.Codegen.RoomChecks using (room-checks)
-open import Once.Adequacy.RoomChecksEvents using (module RoomEvents)
 import Once.CCC.Target.RiscV64.Semantics as RS
 open import Once.CCC.Target.RiscV64.Layout using (module Regions)
 open Regions using (InStack)

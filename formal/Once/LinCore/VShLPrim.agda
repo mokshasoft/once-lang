@@ -20,24 +20,24 @@ open import Once.LinCore.Flat using (Base)
 
 module Once.LinCore.VShLPrim (fmt : TargetNum) (bw : Base → ℕ) {FSm : FrameSemantics} where
 
-open import Data.Bool using (Bool; true; false; _∧_; _∨_)
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Bool.Base using (true)
+open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.List using (List; []; _∷_; _++_; length; replicate)
 import Data.List
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Unit using (⊤; tt)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Data.Unit.Base using (tt)
 import Data.List.Properties
 import Data.Nat.Properties
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Once.CCC.Machine.SMCore using (AbstractInstr)
 open import Once.LinCore.Flat using (Lit)
-open import Once.LinCore.Core fmt using (Defs; LTm; Tm; LF∙; μt; Ct; Fn; many; Sig; sdom; scod; ⌜_⌝; Idf; Kone; Kzero; Kb; Kμ; _⊕f_; _⊗f_; ρl; ρl⁻; lul; lul⁻; lassoc; lassoc⁻; drop; lclo; lswap; ldist; linl; linr; lconst; lop; lIn; lOutμ; llam; llamω; llamωᶜ; lunf; lid; _∘l_; _⊗l_; lcase; lzero; lcata; liter; lapp; dup; lev; levω; lout; blift; bcopy; lend)
+open import Once.LinCore.Core fmt using (Defs; LTm; LF∙; μt; Ct; Fn; many; Sig; sdom; scod; ⌜_⌝; Idf; Kone; Kzero; Kb; Kμ; _⊕f_; _⊗f_; ρl; ρl⁻; lul; lul⁻; lassoc; lassoc⁻; drop; lclo; lswap; ldist; linl; linr; lconst; lop; lIn; lOutμ; llam; llamω; llamωᶜ; lunf; lid; _∘l_; _⊗l_; lcase; lzero; lcata; liter; lapp; dup; lev; levω; lout; blift; bcopy; lend)
 open import Once.LinCore.Values fmt bw using (wsz; hdr)
 open import Once.LinCore.Image fmt bw
 open import Once.LinCore.Keys fmt bw using (Univ; cty; module In)
-open import Once.LinCore.Lower fmt bw using (nameOf; tl; idx; lentW; cmpOf; opSig)
-open import Once.LinCore.VCode fmt using (VFun; VBlock; vblock; VIns; VCode; _⨾_; jmp; vtag; valloc; vst; vcode; vlit; vop; vnz)
+open import Once.LinCore.Lower fmt bw using (idx; lentW; cmpOf; opSig)
+open import Once.LinCore.VCode fmt using (VFun; VCode; vtag; vlit; vop; vnz)
 open import Once.LinCore.VAlloc fmt using (memN)
 open import Once.LinCore.VShScope fmt using (_⊆_; ⟨_⟩; ⊆-++ˡ)
 open import Once.LinCore.VLower fmt bw

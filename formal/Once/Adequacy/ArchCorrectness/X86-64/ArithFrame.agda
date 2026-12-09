@@ -15,17 +15,17 @@
 module Once.Adequacy.ArchCorrectness.X86-64.ArithFrame where
 
 open import Data.Empty using (⊥-elim)
-open import Data.List using (List; []; _∷_; map)
+open import Data.List.Base using (List; []; _∷_; map)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.All.Properties using (map⁺)
 open import Data.Nat using (ℕ; suc; _+_; _*_; _∸_; _≤_; _<_)
 open import Data.Nat.Properties
   using (≤-trans; <-≤-trans; <-irrefl; m≤m+n; +-monoʳ-<; *-monoʳ-<; ∸-monoʳ-≤; ∸-+-assoc
         ; m∸n+n≡m; m∸n≤m; +-comm)
-open import Data.Product using (_×_; _,_; proj₁)
+open import Data.Product.Base using (_×_; _,_; proj₁)
 import Data.Nat.Properties
-open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
-open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; subst)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂; [_,_]′)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong; subst)
 
 open import Once.Arith.Backend.XInstr.Syntax as XI using (XInstr; XR0; XR1; XScratch)
 open import Once.Target.X86-64.PhysReg using (Reg; rax; rbx; rcx; rdx; rsi; rdi; rbp; rsp; r8; r9; r10; r11; r12; r13; r14; r15)

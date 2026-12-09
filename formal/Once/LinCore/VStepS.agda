@@ -10,18 +10,16 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ)
-open import Data.List using (List; []; _∷_)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans)
-open import Data.List.Membership.Propositional using (_∈_)
-open import Data.Unit using (tt)
+open import Data.Nat.Base using (ℕ)
+open import Data.List.Base using (List)
+open import Data.Product.Base using (_,_)
+open import Relation.Binary.PropositionalEquality using (refl; trans)
+open import Data.Unit.Base using (tt)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
-import Data.Nat
 import Relation.Binary.PropositionalEquality
 
 module Once.LinCore.VStepS

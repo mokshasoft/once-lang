@@ -18,13 +18,13 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; suc)
-open import Data.List using (List; []; _∷_; _++_)
-open import Data.Maybe using (just; nothing)
-open import Data.Sum using (inj₁; inj₂)
-open import Data.Product using (_,_; proj₁; proj₂)
+open import Data.Nat.Base using (ℕ; suc)
+open import Data.List.Base using (List; []; _∷_)
+open import Data.Maybe.Base using (just; nothing)
+open import Data.Sum.Base using (inj₂)
+open import Data.Product.Base using (_,_; proj₁; proj₂)
 open import Agda.Builtin.Equality using (_≡_; refl)
-open import Relation.Binary.PropositionalEquality using (subst; sym)
+open import Relation.Binary.PropositionalEquality.Core using (subst; sym)
 open import Data.Empty using (⊥)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)

@@ -23,9 +23,9 @@ module Once.Memory.FrameOps
   (sg : StackGrowth)
   where
 
-open import Data.Nat using (ℕ; zero)
-open import Data.Maybe using (Maybe)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong)
+open import Data.Nat.Base using (ℕ; zero)
+open import Data.Maybe.Base using (Maybe)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong)
 
 -- Import from Regions
 open import Once.Memory.Regions layout

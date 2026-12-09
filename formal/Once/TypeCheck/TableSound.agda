@@ -14,9 +14,9 @@
 module Once.TypeCheck.TableSound where
 
 open import Data.Empty using (⊥-elim)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (Σ-syntax; _,_; proj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Product.Base using (Σ-syntax; _,_; proj₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; trans)
 open import Relation.Nullary using (yes; no)
 
 open import Once.Spec.Grade using (Purity; pure; fin; Many; mk-kind)

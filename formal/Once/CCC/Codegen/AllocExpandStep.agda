@@ -17,15 +17,13 @@ module Once.CCC.Codegen.AllocExpandStep {FS : FrameSemantics} where
 
 open import Data.Maybe using (Maybe; just; nothing)
 import Data.Maybe
-open import Data.Nat using (ℕ; zero; suc; _+_)
-import Data.Nat.Properties
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Nat using (ℕ; _+_)
 open import Relation.Nullary using (¬_; yes; no; Dec)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂)
 open import Once.Memory.HeapAddress using (HeapLocation; heap-loc; mkHeapRef; module HeapLocation; module HeapRef; offsetHL; _≟HL_)
 open import Once.CCC.Machine.SMCore
-open import Once.CCC.Machine.Locations using (ValueLocation; AtStack; AtDynamic)
-open import Once.CCC.Codegen.AllocExpandRen {FS} using (ref-of; rhl; rloc; rv; blk)
+open import Once.CCC.Machine.Locations using (AtStack; AtDynamic)
+open import Once.CCC.Codegen.AllocExpandRen {FS} using (ref-of; rhl; rloc; rv)
 open MemOps {FS} using (writeHeapMem; writeHeapMem-aux)
 
 ------------------------------------------------------------------------
@@ -110,8 +108,6 @@ module _ (ρ : ℕ → ℕ) (Lv : ℕ → Set)
 open MemOps {FS} using (writeStackMem; writeStackMem-aux; writeLocToStack; readLoc; writeLoc)
 open import Data.Bool using (Bool)
 import Data.Bool
-open import Data.List using (List)
-open import Once.IR.Semantics.Event using (SigOpEvent)
 
 
 module L (ρ : ℕ → ℕ) (Lv : ℕ → Set) (inj : ∀ r r′ → Lv r → Lv r′ → ρ r ≡ ρ r′ → r ≡ r′) where

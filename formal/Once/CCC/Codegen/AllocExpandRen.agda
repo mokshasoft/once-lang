@@ -11,7 +11,7 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 
 module Once.CCC.Codegen.AllocExpandRen {FS : FrameSemantics} where
 
-open import Data.Nat using (ℕ)
+open import Data.Nat.Base using (ℕ)
 open import Once.Memory.HeapAddress using (HeapLocation; heap-loc; mkHeapRef; module HeapLocation; module HeapRef)
 open import Once.CCC.Machine.SMCore using (StoredValue; SV-Ptr; SV-Tag; SV-Lit; SV-Code)
 open import Once.CCC.Machine.Locations using (ValueLocation; AtStack; AtDynamic)

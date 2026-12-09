@@ -13,7 +13,7 @@
 
 module Once.CCC.Target.X86-64.AbstractToX86 where
 
-open import Data.Nat using (ℕ; zero; suc; _+_)
+open import Data.Nat.Base using (ℕ; zero; suc; _+_)
 import Data.Nat as ℕ
 open import Data.List using ([]; _∷_; _++_)
 
@@ -24,11 +24,11 @@ import Once.CCC.Target.X86-64.CodeGen.Primitives as CompileX86-64
 open import Once.CCC.Target.X86-64.RegSigop using (rsigop-x86)
 import Data.List
 
-open import Data.Product using (_×_; _,_; proj₁; proj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong)
 
 -- Import X86 syntax
-open import Data.Bool using (true; false)
+open import Data.Bool.Base using (true; false)
 open import Once.CCC.Target.X86-64.Syntax
   using (Operand; base; base+disp; rip+label; rip+sym; reg; mem; imm; mov; lea; add; sub; sbb; cmp; push; pop; call; call-l; call-sym; ret; jmp; je; jne; test; label; jbe-fwd; local-1; jbe-fwd2; local-2; Program; slot-size; slots)
 open import Once.Target.X86-64.PhysReg using (Reg; rax; rdi; rsp; r15; rbp; rbx; r12; r11; r13; r14)

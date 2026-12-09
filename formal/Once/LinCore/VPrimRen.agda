@@ -16,13 +16,13 @@
 open import Data.Nat using (ℕ; zero; suc; _+_; _⊔_)
 import Data.Nat
 import Data.Nat.Properties
-open import Data.List using (List; []; _∷_; _++_; length; take; drop)
+open import Data.List.Base using (List; []; _∷_; _++_; length; take; drop)
 open import Data.List.Properties using (length-++; ++-identityʳ; ++-assoc)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.All.Properties using (take⁺; drop⁺; ++⁺)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
+open import Data.Maybe.Base using (just)
+open import Data.Product.Base using (_×_; _,_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
@@ -34,17 +34,15 @@ module Once.LinCore.VPrimRen
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt using (Tm; Defs; LTy; _⊗t_; _⊕t_; One; Ct; LF∙; Idf; Kone; Kzero; Kb; Kμ; _⊕f_; _⊗f_)
-open import Once.LinCore.Values fmt bw using (MV; mone; mpair; minl; minr; mct; wsz; tag)
+open import Once.LinCore.Core fmt using (Tm; Defs; _⊗t_; One; Ct; LF∙; Idf; Kone; Kzero; Kb; Kμ; _⊕f_; _⊗f_)
+open import Once.LinCore.Values fmt bw using (MV; mone; mpair; minl; minr; wsz; tag)
 open import Once.LinCore.Keys fmt bw using (Univ; module In)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VWords fmt ans bw using (module VRelW)
 import Once.LinCore.Events
 module Events = Once.LinCore.Events fmt ans bw
-open import Once.LinCore.Events fmt ans bw using (Run; gives; r-move; r-leaf; r-tmp; r-op; r-∘; r-⊗; r-cata; r-cata-reuse; r-lend; r-iter;
-  r-drop; r-In; r-Outμ; r-lam; r-lamω; r-lamωᶜ; r-unf; r-dup; r-copy; r-case₁; r-case₂; r-app; r-lift; r-ev; r-evωᶜ; r-evω; r-nout;
-  Move; mv-ρ; mv-ρ⁻; mv-λ; mv-λ⁻; mv-α; mv-α⁻; mv-swap; mv-dist₁; mv-dist₂; mv-clo)
-open import Once.LinCore.VLower fmt bw using (Nm; Ren; ren; code; renP)
+open import Once.LinCore.Events fmt ans bw using (Run; gives; r-move; r-tmp; r-op; r-∘; r-⊗; r-cata; r-cata-reuse; r-lend; r-iter; r-drop; r-In; r-Outμ; r-lam; r-lamω; r-lamωᶜ; r-unf; r-dup; r-copy; r-case₁; r-case₂; r-app; r-lift; r-ev; r-evωᶜ; r-evω; r-nout; Move; mv-ρ; mv-ρ⁻; mv-λ; mv-λ⁻; mv-α; mv-α⁻; mv-swap; mv-dist₁; mv-dist₂; mv-clo)
+open import Once.LinCore.VLower fmt bw using (Nm; ren; renP)
 import Once.LinCore.VNames
 open import Once.LinCore.VCode fmt using (module Step)
 

@@ -11,14 +11,13 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (_×_; _,_)
-open import Data.Unit using (⊤; tt)
-open import Data.Empty using (⊥)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl)
+open import Data.Nat.Base using (ℕ)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Product.Base using (_,_)
+open import Data.Unit.Base using (tt)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List using ([]; _∷_)
+open import Data.List.Base using ([]; _∷_)
 import Data.Bool
 import Data.List.Relation.Unary.Any as Any
 open import Once.Spec.Numerics using (TargetNum)
@@ -33,7 +32,7 @@ module Once.LinCore.VHFree
 open import Once.LinCore.Core fmt
 open import Once.LinCore.Code fmt bw using (_∣_)
 open import Once.LinCore.Image fmt bw
-open import Once.LinCore.VBaseR fmt ans bw using (HFree; HFreeI; NotTr)
+open import Once.LinCore.VBaseR fmt ans bw using (HFree; NotTr)
 
 -- (D724) a definition's key is a body's, never a trampoline
 nt-key1 : ∀ {Γ l g X A B} (ds : Defs Γ) (p : Γ ∋[ l ] sg once g X A B) → NotTr (key1 ds p)

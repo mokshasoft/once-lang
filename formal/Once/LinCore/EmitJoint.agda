@@ -15,29 +15,27 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _<_)
+open import Data.Nat using (ℕ; suc; _+_; _<_)
 open import Data.Nat.Properties using (+-suc; +-identityʳ; +-assoc)
 open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.List using (List; []; _∷_; _++_; length)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.Unit using (⊤; tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
+open import Data.Unit.Base using (⊤; tt)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Bool using (_∧_; _∨_)
-import Data.Bool.Properties
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Relation.Binary.PropositionalEquality using (_≢_)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≢_)
 open import Relation.Nullary using (yes; no)
 import Data.Nat
 import Data.List.Properties
 import Once.LinCore.EmitNames
 open import Once.Spec.Numerics using (TargetNum)
-open import Once.Spec.Name using (CanonicalName)
 open import Once.CCC.Label using (EntryId; LabelId)
 open import Once.LinCore.Flat using (Lit)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
@@ -189,7 +187,7 @@ open import Once.LinCore.VCheck fmt using (apart; module Defd)
 import Once.LinCore.VEmit
 open import Once.LinCore.EmitLit fmt {FS} using (module Rel)
 open import Once.LinCore.EmitPost fmt {FS} using (module P)
-open import Once.LinCore.EmitNames fmt using (module Def; module OnWalk; not-one; ∧-l; ∧-r; mem-unionˡ; mem-unionʳ; mem-minus; refl-ᵇ; ≡ᵇ⇒≡′)
+open import Once.LinCore.EmitNames fmt using (module Def; module OnWalk; not-one; ∧-r; mem-unionˡ; mem-unionʳ; mem-minus; refl-ᵇ; ≡ᵇ⇒≡′)
 open import Once.LinCore.EmitStop fmt {FS} using (NS; ns-lit; ns-tag; ns-code; ns-heap; HeapNS; module Stopped; module Words)
 open import Data.Maybe.Properties using (just-injective)
 

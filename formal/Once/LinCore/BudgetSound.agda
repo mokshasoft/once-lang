@@ -18,21 +18,19 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc)
-open import Data.List using (List; []; _∷_; _++_; map)
+open import Data.Nat.Base using (ℕ; zero; suc)
+open import Data.List.Base using (List; []; _∷_; _++_; map)
 open import Data.List.Properties using (++-identityʳ; ++-assoc; map-++)
 open import Data.Maybe using (Maybe; just; nothing)
 import Data.Maybe
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Unit using (⊤; tt)
-open import Data.Empty using (⊥)
-open import Function using (case_of_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+open import Data.Unit.Base using (⊤; tt)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Event using (SigOpEvent)
 import Once.IR.Semantics.Trace as TM
-open import Once.IR.Semantics.Trace using (FFIAnswers; Interp; callAnswer; callEvent; haltEvent; consE; appE)
+open import Once.IR.Semantics.Trace using (FFIAnswers; Interp; callAnswer; callEvent; consE; appE)
 open import Once.Denotation.Approx using (Ap; done; cut; approx; approxBlock; tagRun)
 import Once.Res
 open import Once.LinCore.Flat using (Base)
@@ -51,7 +49,7 @@ open import Once.LinCore.NbEPLinCore fmt ans
 open Sem using (Lᶜ; travC; travS; Lg)
 open import Once.LinCore.Events fmt ans bw
 open import Once.LinCore.Values fmt bw
-open import Once.LinCore.Bisim fmt ans using (_≈_; ≈-trans; Bl; ≈ret; ≈step; ≈call; ≈halt; module _≈_; pair-drop; ownω-≈)
+open import Once.LinCore.Bisim fmt ans using (_≈_; ≈-trans; Bl; ≈ret; ≈step; ≈call; ≈halt; module _≈_; ownω-≈)
 open _≈_ using (block≈)
 open import Once.LinCore.Total fmt ans bw using (World; WTr)
 open import Once.LinCore.Spends fmt ans bw using (UnCut; UnCutM; UnCutMB)

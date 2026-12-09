@@ -17,15 +17,15 @@
 module Once.CCC.Codegen.RoomReserve where
 
 open import Data.Bool using (Bool; true; false; if_then_else_)
-open import Data.List using (List; []; _∷_; drop)
+open import Data.List.Base using (List; []; _∷_; drop)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.Maybe using (Maybe; just; nothing) renaming (map to mmap)
 open import Data.Nat using (ℕ; zero; suc)
-open import Data.Product using (Σ; _,_; _×_)
+open import Data.Product.Base using (Σ; _,_; _×_)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Level using (Level)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; cong; cong₂; sym)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; trans; cong; cong₂; sym)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Machine.SMCore

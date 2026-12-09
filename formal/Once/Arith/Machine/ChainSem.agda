@@ -12,14 +12,14 @@
 
 module Once.Arith.Machine.ChainSem where
 
-open import Data.Nat using (ℕ; _<ᵇ_)
-open import Data.Integer using (+_; -[1+_])
-open import Data.Bool using (Bool; true; false; if_then_else_)
-open import Data.List using (List; []; _∷_; _++_)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (_×_; _,_; proj₁; proj₂)
-open import Data.Unit using (⊤; tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong₂; trans)
+open import Data.Nat.Base using (ℕ; _<ᵇ_)
+open import Data.Integer.Base using (+_; -[1+_])
+open import Data.Bool using (true; false; if_then_else_)
+open import Data.List.Base using (List; []; _∷_; _++_)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Data.Unit.Base using (⊤; tt)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong₂; trans)
 open import Once.Arith.Type using (NInt)
 open import Once.Arith.Machine.Shape using (Path; flat-off)
 open import Once.Arith.Machine.IR

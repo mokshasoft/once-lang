@@ -28,21 +28,21 @@ open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _≤_; _⊔_; _<ᵇ_; pred
 import Data.Nat
 import Data.Nat.Properties
 import Data.Empty
-open import Data.List using (List; []; _∷_; _++_; length)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.List.Base using (List; []; _∷_; _++_; length)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Data.Sum.Base using (inj₁; inj₂)
 open import Data.Bool using (Bool; true; false; _∧_; _∨_; not; if_then_else_)
-open import Data.Unit using (⊤; tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
-open import Function using (case_of_)
+open import Data.Unit.Base using (tt)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
+open import Function.Base using (case_of_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.IR.Semantics.Event using (SigOpEvent)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit; FTy; funit; fvoid; fw; _f*_; _f+_)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
-open import Once.CCC.Machine.Locations using (AtStack; AtDynamic)
+open import Once.CCC.Machine.Locations using (AtStack)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.SigOp.Info using (SigOpInfo; mk-info'; module SigOpInfo)
 import Once.Spec.Type as ST
@@ -52,10 +52,10 @@ module Once.LinCore.VOpRun
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt using (Sig; sig; sdom; scod; ⌜_⌝; One; Zero; Bt; _⊗t_; _⊕t_)
+open import Once.LinCore.Core fmt using (Sig; sig; sdom; scod; ⌜_⌝; Bt)
 open import Once.LinCore.Keys fmt bw using (Univ)
 open import Once.LinCore.Values fmt bw using (MV; mone; wsz)
-open import Once.LinCore.Lower fmt bw using (inMem; flatB; opSig)
+open import Once.LinCore.Lower fmt bw using (inMem; opSig)
 open import Once.Arith.SigOp.Compare using (CmpAt; int-c; flt-c)
 open import Once.Type using (fits-int)
 open import Once.LinCore.VLower fmt bw using (needOp)

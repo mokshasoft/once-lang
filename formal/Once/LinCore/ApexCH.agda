@@ -16,49 +16,33 @@
 
 open import Once.Spec.Name using (CanonicalName)
 open import Once.Adequacy.ArchCorrectness.Interface using (ArchSim; module ArchSim; ExtMiss)
-open import Once.Target.Backend using (Backend; module Backend; file-table)
+open import Once.Target.Backend using (Backend; module Backend)
 open import Data.Nat using (ℕ)
-open import Once.LinCore.Flat using (Base; int; float)
 
 module Once.LinCore.ApexCH (o : CanonicalName) {B : Backend} (A : ArchSim o B) where
 
-open import Data.List using (List; []; _∷_)
-open import Once.LinCore.Loader using (bw)
-open import Data.String using (String)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (Σ; _×_; _,_)
-open import Data.Nat using (_<_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst; subst₂; sym)
+open import Data.List using (List)
+open import Data.Maybe.Base using (just)
+open import Data.Product.Base using (_,_)
+import Data.Nat
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; subst)
 import Data.List.Relation.Unary.All
 open import Data.List.Membership.Propositional using (_∈_)
 open import Once.Spec.Trace using (_⊑ᵗ⟨_⟩_)
 open import Once.Adequacy.MachineTrace using (module Machine)
-open import Once.Denotation.ProgramTrace using (⟦_⟧IRᵗ)
-open import Once.Denotation.Program using (IRFun; irProgram)
+open import Once.Denotation.Program using (IRFun)
 open import Once.IR.Semantics.Trace using (module Interp)
-open import Once.CCC.FrameSemantics using (fs-numerics; fs-ffi; module FrameSemantics)
-open import Once.CCC.Codegen.RoomChecks using (room-checks; room-rest; room-checks-∷; rsv-of)
+open import Once.CCC.FrameSemantics using (fs-numerics; module FrameSemantics)
+open import Once.CCC.Codegen.RoomChecks using (room-checks)
 open import Once.CCC.Machine.SMCore
   using (AbstractTrace; AbstractInstr; instr-ctrl; c-ret; c-start; start-stack-words; instr-call-closure; instr-sigop; instr-alloc-heap; instr-free-heap; SV-Ptr; SV-Code; module LocState; module AllocState)
-open import Data.Sum using (_⊎_)
-open import Data.Bool using (Bool; true; false)
+open import Data.Sum.Base using (_⊎_)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
-open import Once.CCC.Label using (LabelId)
-open import Once.Memory.HeapAddress using (HeapLocation; sucHL)
-open import Once.Arith.Machine.IR using (ArithBlock)
 import Once.Adequacy.BlockTable as BT
 import Once.Adequacy.ArchCorrectness.FlatCore.RunContext
 import Once.IR
 import Once.IRTy
-import Once.LinCore.MachineLit
 import Once.LinCore.ExprBuild
-import Once.LinCore.ImageAll
-import Once.LinCore.ImageGuard
-import Once.LinCore.ImageOwned
-import Once.LinCore.ImageBlocks
-import Once.LinCore.Keys
-import Once.LinCore.ExprImage
-import Once.LinCore.ImageSyms
 import Once.Adequacy.ArchCorrectness.ExpandSim
 import Once.Adequacy.ArchCorrectness.ExpandSimCall
 import Once.Adequacy.ArchCorrectness.OutlineEmitted
@@ -69,8 +53,6 @@ import Once.CCC.Codegen.AllocExpandEmitted
 import Once.CCC.Codegen.AllocExpand
 import Once.SigOp.Info
 import Data.Nat
-import Data.List.Relation.Unary.Any
-open import Once.CCC.Codegen.ImageExterns using (image-externs; ImageWF)
 open import Once.LinCore.ApexImage using (ImageCore)
 
 open ArchSim A

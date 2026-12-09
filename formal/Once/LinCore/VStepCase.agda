@@ -14,20 +14,18 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _≤_)
+open import Data.Nat using (ℕ; zero; suc)
 import Data.Nat
-import Data.Nat.Properties
 import Data.List.Relation.Unary.All
-open import Data.Bool using (Bool; true; false; if_then_else_)
+open import Data.Bool using (false; if_then_else_)
 open import Data.List using (List; []; _∷_; _++_; length; take; drop)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All.Properties
-open import Data.Maybe using (Maybe; just; nothing; maybe′)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
-open import Data.Unit using (⊤; tt)
+open import Data.Maybe.Base using (just; maybe′)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Data.Empty using (⊥)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
@@ -40,10 +38,10 @@ module Once.LinCore.VStepCase
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt using (One; Defs; LTm; LTy; _⊕t_)
+open import Once.LinCore.Core fmt using (One; Defs; LTm; _⊕t_)
 open import Once.LinCore.Image fmt bw
 open import Once.LinCore.ImageRun fmt ans bw using (Ret)
-open import Once.LinCore.Code fmt bw using (_∣_; Cfg; _∥_; Slots; Stk; _∷ˢ_; vw; see)
+open import Once.LinCore.Code fmt bw using (_∣_; _∥_; Slots; Stk; _∷ˢ_; vw; see)
 open import Once.LinCore.Keys fmt bw
 open import Once.LinCore.Values fmt bw using (MV; minl; minr; wsz)
 open import Once.LinCore.Words fmt ans bw using (module Rel)

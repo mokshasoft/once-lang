@@ -13,25 +13,23 @@
 
 module Once.Adequacy.ImageValid where
 
-open import Data.List using (List; []; _∷_; map)
-import Data.List
+open import Data.List.Base using (List; []; _∷_; map)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
-open import Data.List.Relation.Unary.All.Properties using (++⁺; filter⁺)
-open import Data.Product using (_×_; _,_; proj₁)
-open import Data.String using (String)
-open import Data.Unit using (tt)
+open import Data.List.Relation.Unary.All.Properties using (++⁺)
+open import Data.Product.Base using (_×_; _,_; proj₁)
+open import Data.String.Base using (String)
+open import Data.Unit.Base using (tt)
 open import Data.Bool using (true; false; if_then_else_)
 import Data.Bool.ListAction as BLA
 open import Data.String using (_==_)
 
-open import Once.Type using (fits-int; fits-float)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Codegen.ImageSymbols using (instr-defs; ctrl-defs; adefs; entry-symbol)
-open import Once.CCC.Codegen.NodesOK using (sigop-syms; leaf-syms; leaf-syms-all)
+open import Once.CCC.Codegen.NodesOK using (sigop-syms)
 open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo)
 open SigOpInfo using (name; sem)
-open import Once.Arith.SigOp.Compare using (CmpAt; cmp-of; cmp-block-info)
-open import Data.Maybe using (Maybe; just; nothing)
+open import Once.Arith.SigOp.Compare using (CmpAt; cmp-block-info)
+open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Once.Arith.Machine.IR using (ArithBlock)
 open import Once.Denotation.Program using (IRProgram; IRFun)
 open Once.Denotation.Program.IRFun using (fbody)

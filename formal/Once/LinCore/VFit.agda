@@ -18,13 +18,13 @@
 open import Data.Nat using (ℕ; zero; suc; _≤_; _⊔_)
 import Data.Nat
 import Data.Nat.Properties
-open import Data.List using (List; []; _∷_)
+open import Data.List.Base using (List; []; _∷_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
-open import Data.Maybe using (Maybe; just; nothing; maybe′)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Maybe.Base using (Maybe; just; nothing; maybe′)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Data.Bool using (Bool; true; false; if_then_else_)
-open import Data.Unit using (⊤; tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; sym)
+open import Data.Unit.Base using (⊤; tt)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; sym)
 open import Relation.Nullary.Decidable using (does)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.LinCore.Flat using (Base; Lit)

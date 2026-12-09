@@ -15,21 +15,20 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _≤_; s≤s; z≤n)
+open import Data.Nat using (ℕ; suc; _+_; _<_; _≤_; s≤s; z≤n)
 import Data.Nat
 import Data.Nat.Properties
 open import Data.List using (List; []; _∷_; length; _++_)
 import Data.List.Properties
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (inj₁)
-open import Data.Bool using (false)
+open import Data.Maybe.Base using (just)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Sum.Base using (inj₁)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Function using (case_of_)
+open import Function.Base using (case_of_)
 open import Relation.Nullary using (¬_; Dec; yes; no)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
@@ -41,16 +40,16 @@ module Once.LinCore.VStepIn
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt using (One; Defs; LTm; LTy; Tm; μt; LF∙; lid; _∘l_; _⊗l_; ρl; ρl⁻; lul; lul⁻; lassoc; lassoc⁻; lswap; dup; drop; linl; linr; lcase; lzero; ldist; lIn; lOutμ; lcata; lclo; lapp; lend; blift; bfst; bsnd; bcaseE; bout; bcopy; bapp; llam; llamω; lev; bev; llamωᶜ; levω; lunf; lout; lconst; lop; liter)
+open import Once.LinCore.Core fmt using (One; Defs; LTm; μt; LF∙; lIn)
 open import Once.LinCore.StepOp fmt ans bw using (ioEvent)
 open import Once.LinCore.Image fmt bw
 open import Once.LinCore.ImageRun fmt ans bw using (Ret; StepI)
 open import Once.LinCore.ImageSim fmt ans bw using (done)
 open import Once.LinCore.HeldI fmt ans bw using (InvI; module InvI; inv-stepH)
-open import Once.LinCore.Code fmt bw using (_∣_; Cfg; _∥_; Slots; Stk; _∷ˢ_)
+open import Once.LinCore.Code fmt bw using (_∣_; _∥_; Slots; Stk; _∷ˢ_)
 open import Once.LinCore.Keys fmt bw
 open import Once.LinCore.Values fmt bw using (MV; mmu; mone; wsz; Id; _≟ᵢ_; szμ; alloc)
-open import Once.LinCore.Events fmt ans bw using (cnt; δ; δ-same; δ-≢; Run; gives; ios; play)
+open import Once.LinCore.Events fmt ans bw using (δ; δ-≢; Run; gives; ios; play)
 open import Once.LinCore.HeldI fmt ans bw using (InvH; module InvH)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VWords fmt ans bw using (module VRelW)
@@ -71,7 +70,7 @@ import Once.LinCore.VFresh
 import Once.LinCore.VBaseR
 import Once.LinCore.VRes
 import Once.LinCore.VTrS
-open import Data.Unit using (tt)
+open import Data.Unit.Base using (tt)
 
 -- the placement grown at `j`
 private

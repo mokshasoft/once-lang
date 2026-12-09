@@ -35,15 +35,15 @@
 --             concrete code-address load and jump use.
 ------------------------------------------------------------------------
 
-open import Data.Nat using (ℕ)
-open import Data.Bool using (Bool; false)
-open import Data.Maybe using (Maybe; just)
+open import Data.Nat.Base using (ℕ)
+open import Data.Bool.Base using (Bool; false)
+open import Data.Maybe.Base using (Maybe; just)
 open import Data.Product using (Σ; _×_; _,_)
 open import Relation.Binary.PropositionalEquality using (_≡_)
 open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
 open FrameSemantics using (frame-word)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (RegRoles)
-open import Data.Nat using (NonZero)
+open import Data.Nat.Base using (NonZero)
 open import Once.CCC.Machine.SMCore
 import Once.SigOp.Info
 open AllocState using (current-frame; frame-slots; saved-frames; next-heap-ref)
@@ -53,7 +53,7 @@ open import Once.CCC.Label using (Label)
 open import Once.Spec.Name using (CanonicalName)
 
 open import Once.Spec.Float.Decimal using (Decimal)
-open import Data.Integer using (ℤ)
+open import Data.Integer.Base using (ℤ)
 
 module Once.Adequacy.ArchCorrectness.FlatCore.CompiledCorrespondence
   -- Plan 0.63 (D089): the DEFINITION'S identity, which keys its labels — and
@@ -108,14 +108,14 @@ open FlatState using (floc)
 open import Once.Memory.HeapAddress using (HeapLocation; sucHL; offsetHL; heap-loc; mkHeapRef; module HeapRef; module HeapLocation)
 open ExecFinal {FS} using (in-block?; live-size)
 open AllocState using (block-size)
-open import Data.Bool using (true)
+open import Data.Bool.Base using (true)
 open HeapLocation using (heap-ref)
 open HeapRef using (ref-id)
-open import Data.Nat using (zero; suc; _+_; _*_; _∸_; _≤_; _<_; _≡ᵇ_)
+open import Data.Nat.Base using (zero; suc; _+_; _*_; _∸_; _≤_; _<_; _≡ᵇ_)
 open import Data.Nat.Properties using (<-irrefl; <-≤-trans; ≤-trans; m≤m+n)
-open import Data.List using ([]; _∷_; drop)
+open import Data.List.Base using ([]; _∷_; drop)
 open import Data.List.Properties using (drop-[])
-open import Data.Maybe using (nothing)
+open import Data.Maybe.Base using (nothing)
 open import Data.Maybe.Properties using (just-injective)
 open import Data.Empty using (⊥)
 open import Relation.Binary.PropositionalEquality using (refl; sym; cong)

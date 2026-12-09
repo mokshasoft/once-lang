@@ -18,17 +18,16 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _≤_; _⊔_)
+open import Data.Nat using (ℕ; suc; _≤_)
 import Data.Nat
 import Data.Nat.Properties
-open import Data.List using (List; []; _∷_; length; _++_)
+open import Data.List.Base using (List; []; _∷_; length; _++_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.Maybe using (Maybe; just; nothing; maybe′)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Unit using (tt)
-open import Data.Bool using (Bool; true; false; if_then_else_)
-open import Function using (case_of_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst; subst₂)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Unit.Base using (tt)
+open import Data.Bool.Base using (true; false)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst; subst₂)
 open import Once.Arith.SigOp.Compare using (CmpAt)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.Type using (fits-int)
@@ -46,14 +45,14 @@ module Once.LinCore.VStepOp
 
 open import Once.LinCore.Core fmt using (One; Defs; LTm; Sig; sdom; scod; ⌜_⌝; lop)
 open import Once.LinCore.Image fmt bw
-open import Once.LinCore.ImageRun fmt ans bw using (Ret; StepI)
-open import Once.LinCore.Code fmt bw using (_∣_; Cfg; _∥_; Slots; Stk; _∷ˢ_)
+open import Once.LinCore.ImageRun fmt ans bw using (Ret)
+open import Once.LinCore.Code fmt bw using (_∣_; _∥_; Slots; Stk; _∷ˢ_)
 open import Once.LinCore.Keys fmt bw
 open import Once.LinCore.Values fmt bw using (MV; Id; wsz)
-open import Once.LinCore.Lower fmt bw using (cmpOf; inMem; opSig)
+open import Once.LinCore.Lower fmt bw using (cmpOf; opSig)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VWords fmt ans bw using (module VRelW)
-open import Once.LinCore.VCode fmt using (VFun; VCode; VIns; vop; vnz; _⨾_; module Machine; module Step)
+open import Once.LinCore.VCode fmt using (VFun; vop; vnz; _⨾_; module Machine; module Step)
 open import Once.LinCore.VLower fmt bw
 open import Once.LinCore.VLowAt fmt bw
 open import Once.LinCore.StepOp fmt ans bw using (module Agree)

@@ -22,7 +22,7 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _⊔_; _≤_; s≤s; z≤n)
+open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _⊔_; s≤s; z≤n)
 open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.Nat.Properties using (m≤m⊔n; +-identityʳ; +-suc)
 open import Data.List using (List; []; _∷_; _++_)
@@ -30,12 +30,12 @@ open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.All.Properties using (++⁺)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Unit using (⊤; tt)
+open import Data.Maybe.Base using (just; nothing)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Unit.Base using (⊤; tt)
 open import Data.Empty using (⊥; ⊥-elim)
 import Data.List.Relation.Unary.All
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; cong)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; subst; cong)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Label using (e-thunk)

@@ -19,18 +19,18 @@ open import Once.Target.Backend using (Backend)
 
 module Once.Adequacy.ArchCorrectness.ExpandSimCall (o : CanonicalName) {B : Backend} (A : ArchSim o B) where
 
-open import Data.List using (List; []; _∷_; _++_; map)
+open import Data.List.Base using (List; []; _∷_; _++_; map)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Nat using (ℕ; suc; _+_; _≤_; _<_)
 import Data.Nat.Properties
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Bool using (true; false)
+open import Data.Product.Base using (_×_; _,_)
+open import Data.Sum.Base using (_⊎_)
+open import Data.Bool.Base using (false)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.String using (String)
-open import Relation.Nullary using (¬_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Data.String.Base using (String)
+open import Relation.Nullary.Negation.Core using (¬_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Label using (LabelId; module LabelId; e-fn)

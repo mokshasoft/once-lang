@@ -9,8 +9,8 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Relation.Binary.PropositionalEquality using (_≡_; refl)
-open import Data.Bool using (true)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
+open import Data.Bool.Base using (true)
 open import Once.IR.Semantics.Trace using (Interp)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics)
 open import Once.CCC.Target.X86-32.FrameInstantiation using (x86-32-frame-semantics)

@@ -13,8 +13,8 @@
 -- (`sp + offset`, satisfies it from the slot bound) discharge the SAME obligation.
 ------------------------------------------------------------------------
 
-open import Data.Nat using (ℕ; _<_)
-open import Relation.Binary.PropositionalEquality using (_≡_)
+open import Data.Nat.Base using (ℕ; _<_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 
 open import Once.Arith.Backend.XInstr.Syntax
 

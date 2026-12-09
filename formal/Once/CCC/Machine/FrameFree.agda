@@ -22,10 +22,10 @@
 
 module Once.CCC.Machine.FrameFree where
 
-open import Data.Unit using (⊤; tt)
+open import Data.Unit.Base using (⊤; tt)
 open import Data.Empty using (⊥)
-open import Data.Product using (_×_; _,_; proj₁; proj₂)
-open import Data.List using ([]; _∷_; _++_)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Data.List.Base using ([]; _∷_; _++_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 
 open import Once.CCC.Machine.SMCore
@@ -33,9 +33,9 @@ open AllocState using (next-slot; current-frame)
 open LocState using (stackMem; halted)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Bool using (true; false)
-open import Data.Nat using (ℕ; _<_)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Bool.Base using (true; false)
+open import Data.Nat.Base using (ℕ)
 open import Once.CCC.Machine.Locations using (ValueLocation; AtStack; AtDynamic)
 
 -- D527: the record's words (D470/D472) are inside the record, the region's

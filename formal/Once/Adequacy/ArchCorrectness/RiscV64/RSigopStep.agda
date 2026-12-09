@@ -18,8 +18,8 @@ open FrameSemantics using (frame-word)
 open import Once.CCC.Target.RiscV64.Syntax using (slot-size)
 open import Once.Spec.Float.Dyadic using (binary64)
 open import Once.Spec.Name using (CanonicalName)
-open import Data.Bool using (Bool; true; false; _∧_; if_then_else_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; sym; trans; subst; subst₂)
+open import Data.Bool using (true; false; _∧_; if_then_else_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong; sym; trans; subst; subst₂)
 open import Once.SigOp.Info using (SigOpInfo; effect)
 open import Once.Arith.Machine.ThreeAddr using (module ThreeAddr)
 open import Once.CCC.Target.RiscV64.RegSigop using (arch; imm12-bound; eqR)
@@ -33,21 +33,21 @@ module Once.Adequacy.ArchCorrectness.RiscV64.RSigopStep
   (memop-eq : FrameSemantics.fs-memop FS ≡ false)
   where
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _*_)
+open import Data.Nat.Base using (ℕ; zero; suc; _+_; _*_)
 open import Data.Nat.Properties using (+-identityʳ; +-assoc; 1+n≢n)
 open import Data.Empty using (⊥-elim)
-open import Data.List using (List; []; _∷_; _++_; drop; length)
+open import Data.List.Base using (List; []; _∷_; _++_; drop; length)
 import Data.Maybe
 open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Unit using (tt)
-open import Relation.Nullary using (¬_)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Unit.Base using (tt)
+open import Relation.Nullary.Negation.Core using (¬_)
 open import Once.Type using (fits-int; fits-in-reg?)
 open import Once.Target.RiscV64.PhysReg using (Reg; t2; ra)
 import Once.Target.RiscV64.PhysReg as PR
 import Once.CCC.Target.RiscV64.Semantics as R
 open R.State using (memory; pc) renaming (regs to rregs; halted to rhalted)
-open import Once.CCC.Target.RiscV64.Syntax using (Instr; Program)
+open import Once.CCC.Target.RiscV64.Syntax using (Program)
 open import Once.CCC.Target.RiscV64.AbstractToRiscV using (compile-trace; compile-abstract; reg-for; regs-of; rsigop-or)
 open import Once.CCC.Machine.SMCore
 open LocState using (regs)

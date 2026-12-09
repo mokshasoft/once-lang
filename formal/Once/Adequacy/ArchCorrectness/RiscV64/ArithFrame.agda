@@ -16,16 +16,16 @@
 module Once.Adequacy.ArchCorrectness.RiscV64.ArithFrame where
 
 open import Data.Empty using (⊥-elim)
-open import Data.List using (List; []; _∷_; map)
+open import Data.List.Base using (List; []; _∷_; map)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.All.Properties using (map⁺)
-open import Data.Nat using (ℕ; _+_; _*_; _∸_; _≤_; _<_)
+open import Data.Nat.Base using (ℕ; _+_; _*_; _∸_; _≤_; _<_)
 open import Data.Nat.Properties
   using (≤-trans; <-≤-trans; <-irrefl; m≤m+n; +-monoʳ-<; *-monoʳ-<; ∸-monoʳ-≤
         ; m∸n+n≡m)
-open import Data.Product using (_×_; _,_; proj₁)
-open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
-open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; subst)
+open import Data.Product.Base using (_×_; _,_; proj₁)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂; [_,_]′)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong; subst)
 
 open import Once.Arith.Backend.XInstr.Syntax as XI using (XInstr; XR0; XR1; XScratch)
 open import Once.Target.RiscV64.PhysReg using (Reg; zero; ra; sp; fp; a0; a1; a2; a3; a4; a5; a6; a7; s1; s2; s3; s4; t0; t1; t2; t3; t4)

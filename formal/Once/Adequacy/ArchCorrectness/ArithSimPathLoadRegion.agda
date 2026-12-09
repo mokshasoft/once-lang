@@ -16,11 +16,11 @@
 -- plus `def`/`side-off`. The concrete `Memory = ℕ → Maybe ℕ` is shared.
 ------------------------------------------------------------------------
 
-open import Data.Nat using (ℕ)
-open import Data.Maybe using (Maybe)
-open import Relation.Binary.PropositionalEquality using (_≡_; cong; refl)
-open import Data.List using ([]; _∷_)
-open import Data.Unit using (⊤)
+open import Data.Nat.Base using (ℕ)
+open import Data.Maybe.Base using (Maybe)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; cong; refl)
+open import Data.List.Base using ([]; _∷_)
+open import Data.Unit.Base using (⊤)
 
 open import Once.Arith.Machine.Shape using (InputPath; flat-addr)
 open import Once.Memory.Memory using (Memory; readMem; writeMem)

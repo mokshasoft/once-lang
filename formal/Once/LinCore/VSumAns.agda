@@ -12,19 +12,19 @@
 
 open import Data.Nat using (ℕ; zero; suc)
 import Data.Nat
-open import Data.Integer using (ℤ; +_; -[1+_])
-open import Data.Bool using (Bool; true; false)
-open import Data.List using (List; []; _∷_; map)
+open import Data.Integer.Base using (ℤ; +_; -[1+_])
+open import Data.Bool.Base using (Bool; true; false)
+open import Data.List.Base using (List; []; _∷_; map)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; cong)
 import Relation.Binary.PropositionalEquality
 open import Once.Spec.Numerics using (TargetNum; module TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit; int)
-open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics)
+open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Once.Type using (fits-int)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.Product using (_,_)
+open import Data.Product.Base using (_,_)
 open import Data.Nat.DivMod using (m*n%n≡0; m%n%n≡m%n)
 import Once.Spec.Word as OnceWord
 

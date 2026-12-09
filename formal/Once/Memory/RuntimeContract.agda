@@ -20,12 +20,12 @@
 
 module Once.Memory.RuntimeContract where
 
-open import Data.Nat using (ℕ; _≤_; _<_; z≤n)
+open import Data.Nat.Base using (ℕ; _≤_; _<_; z≤n)
 open import Data.Nat.Properties using (<-irrefl; ≤-<-trans; <-trans)
 open import Data.Empty using (⊥)
-open import Relation.Binary.PropositionalEquality using (refl)
-open import Data.Product using (_×_; _,_)
-open import Relation.Nullary using (¬_)
+open import Relation.Binary.PropositionalEquality.Core using (refl)
+open import Data.Product.Base using (_×_; _,_)
+open import Relation.Nullary.Negation.Core using (¬_)
 
 -- Import core types from existing MemoryLayoutSemantics
 -- (keeping compatibility with existing codebase)

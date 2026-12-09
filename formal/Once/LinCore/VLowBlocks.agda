@@ -15,19 +15,18 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _≤_; _<_; s≤s; z≤n)
-open import Data.Nat.Properties using (m+[n∸m]≡n; ≤-trans; m≤m+n; n<1+n; ≤-refl)
+open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _≤_; _<_; s≤s)
+open import Data.Nat.Properties using (m+[n∸m]≡n; ≤-trans; m≤m+n; ≤-refl)
 import Data.Nat.Properties
 open import Data.List using (List; []; _∷_; _++_; length)
 import Data.List
 import Data.Empty
 open import Data.List.Properties using (++-identityʳ; ++-assoc; length-++)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Unit using (tt)
-open import Data.Bool using (true; false)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Data.Bool.Base using (true; false)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.LinCore.Flat using (Base)
@@ -38,7 +37,7 @@ module Once.LinCore.VLowBlocks
   where
 
 open import Once.LinCore.Core fmt
-open import Once.LinCore.Code fmt bw using (Sh; _∣_)
+open import Once.LinCore.Code fmt bw using (_∣_)
 open import Once.LinCore.Image fmt bw
 open import Once.LinCore.Keys fmt bw
 open import Once.LinCore.Values fmt bw using (wsz)

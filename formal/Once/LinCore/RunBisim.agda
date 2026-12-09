@@ -11,18 +11,16 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc)
-open import Data.List using (List; []; _∷_; _++_)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Unit using (⊤; tt)
-open import Data.Product using (_,_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong)
+open import Data.Nat.Base using (zero; suc)
+open import Data.List.Base using ([]; _∷_; _++_)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Sum.Base using (_⊎_)
+open import Data.Unit.Base using (⊤)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong)
 open import Once.Spec.Numerics using (TargetNum)
-open import Once.IR.Semantics.Event using (SigOpEvent)
-open import Once.IR.Semantics.Trace using (FFIAnswers; T; ret; call; halt; CallOp; Interp; run; run-call; callAnswer; callEvent; consE)
+open import Once.IR.Semantics.Trace using (FFIAnswers; T; CallOp; Interp; run; run-call; callAnswer; callEvent; consE)
 open import Once.IR.Semantics.Iterative using (T∞)
-open import Once.Denotation.Approx using (Ap; approx; approxBlock)
+open import Once.Denotation.Approx using (approx; approxBlock)
 
 module Once.LinCore.RunBisim (fmt : TargetNum) (ans : FFIAnswers) where
 

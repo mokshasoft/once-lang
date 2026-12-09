@@ -25,12 +25,12 @@
 
 module Once.CCC.Target.X86-32.AbstractToX86-32 where
 
-open import Data.Nat using (ℕ; zero; suc; _∸_; _+_; _<ᵇ_)
-open import Data.Bool using (Bool; true; false)
+open import Data.Nat.Base using (ℕ; zero; suc; _∸_; _+_; _<ᵇ_)
+open import Data.Bool.Base using (Bool; true; false)
 import Data.Nat as ℕ
 open import Data.List using ([]; _∷_; _++_)
-open import Data.Product using (_×_; _,_; proj₁; proj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong)
 open import Once.Target.SymbolFresh using (host-leave-symbol; host-exhausted-symbol; alloc-record-symbol)
 open import Once.Target.Symbol using (once-symbol-path)
 

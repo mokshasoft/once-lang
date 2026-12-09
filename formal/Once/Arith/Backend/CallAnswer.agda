@@ -29,12 +29,12 @@
 
 module Once.Arith.Backend.CallAnswer where
 
-open import Data.Nat using (ℕ)
-open import Data.List using (List)
-open import Data.Maybe using (Maybe; just; nothing; maybe′)
+open import Data.Nat.Base using (ℕ)
+open import Data.List.Base using (List)
+open import Data.Maybe.Base using (Maybe; just; nothing; maybe′)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.Name using (showCanonical)
-open import Data.String using (String)
+open import Data.String.Base using (String)
 
 open import Once.Spec.Type using (Type; Int; Float)
 open import Once.Spec.Word using (Carrier)

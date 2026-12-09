@@ -10,10 +10,9 @@
 
 module Once.Target.X86-32.Backend where
 
-open import Data.Maybe using (just; nothing)
-open import Data.Bool using (false)
-open import Data.List using ([])
-open import Data.Product using (proj₂)
+open import Data.Maybe.Base using (just; nothing)
+open import Data.List.Base using ([])
+open import Data.Product.Base using (proj₂)
 open import Once.Target.Backend using (Backend)
 open import Once.Compile.Emit using (entry-owner)
 import Once.CCC.Target.X86-32.File as F

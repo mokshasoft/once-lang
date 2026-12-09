@@ -37,16 +37,15 @@
 open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
 open FrameSemantics using (frame-word)
 open import Data.Nat using (ℕ; _<_)
-open import Relation.Binary.PropositionalEquality using (_≡_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 -- …and the pieces the RESOURCE parameter's type needs. Imported UNAPPLIED, so
 -- the module's own `FS`/`word-eq` can be threaded into them by Agda's
 -- telescoping (`RC.RunAt o FS word-eq …`) — a parameter's type is elaborated
 -- before the body, where the applied `open import … FS word-eq` has not run.
 open import Once.Spec.Name using (CanonicalName)
 
-open import Data.List using (List; []; _∷_)
-open import Data.Unit using (tt)
-open import Relation.Nullary using (yes; no)
+open import Data.List.Base using (List; []; _∷_)
+open import Data.Unit.Base using (tt)
 
 module Once.Adequacy.ArchCorrectness.FlatCore.RunWF
   (o : CanonicalName)
@@ -55,11 +54,11 @@ module Once.Adequacy.ArchCorrectness.FlatCore.RunWF
   (word-eq : frame-word FS ≡ slot-size)
   where
 
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Maybe.Properties using (just-injective)
 open import Data.Bool using (Bool; true; false; _∨_; not; if_then_else_)
 open import Data.Nat using (zero; suc)
-open import Relation.Binary.PropositionalEquality using (refl; sym; trans; cong; subst; subst₂)
+open import Relation.Binary.PropositionalEquality.Core using (refl; sym; trans; cong; subst; subst₂)
 
 open import Once.CCC.Machine.SMCore
 open AllocState using (frame-slots; saved-frames; block-size; next-heap-ref; current-frame)
@@ -71,7 +70,7 @@ open HeapRef using (ref-id)
 open MemOps {FS} using (readLoc)
 open ExecFinal {FS} using (exec-load-with-value; exec-load-via-resolved; exec-store-via-resolved; exec-load-at-resolved; exec-store-at-resolved; frame-gate; heap-gate; gate-or; exec-store-in-block; in-block?; exec-addr-at-resolved; exec-addr-in-block; live-size)
 open import Once.Memory.HeapAddress using (offsetHL)
-open import Data.Bool using (T)
+open import Data.Bool.Base using (T)
 open import Data.Nat.Properties using (<ᵇ⇒<)
 open AbstractExec {FS} using (exec-load-from-slot-with-value; exec-restore-input-with-value; unread?; exec-sigop-faults-of; decode-at; sigop-gate; exec-sigop-faults; load-src; store-place; load-ok?; store-ok?; guard-fault; guard-true)
 open FrameSemantics FS using (Frame)
@@ -79,7 +78,7 @@ open import Once.CCC.Machine.Flat
 open FlatMachine {FS}
 open FlatState using (fpc; fclosure; floc; fret; falloc; flink)
 open import Once.CCC.Machine.FlatStoreWF FS
-open import Data.Product using (Σ; ∃; _,_; _×_; proj₁; proj₂)
+open import Data.Product.Base using (Σ; ∃; _,_; _×_; proj₁; proj₂)
 open import Once.CCC.Machine.FrameFree
 open import Data.List.Relation.Unary.All using () renaming (All to AllL)
 open import Once.CCC.Machine.InstrSlot
@@ -88,27 +87,21 @@ open SameFrames using (sf-slots; sf-saved; sf-ret)
 open import Once.CCC.Machine.FlatPtrBounds FS
 open import Once.CCC.Machine.AllocMin using (AllocMinI)
 open import Once.CCC.Codegen.LabelSeg
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Once.CCC.Codegen.SlotSeg
 open SegState using (cur; saved)
 open SlotBelow using (below)
 open import Data.List.Relation.Unary.All using () renaming (map to All-mapL)
-open import Once.CCC.Codegen.CallOK using (InstrOK; Calls; calls-⊤)
 open import Once.SigOp.Info using (module SigOpInfo; SigOpInfo; effect; Pure)
 open SigOpInfo using (baseA)
-open import Once.Arith.SigOp.Compare using (cmp-of)
-open import Data.List.Relation.Unary.Any using (Any; here; there)
+open import Data.List.Relation.Unary.Any using (Any)
 open import Data.List.Relation.Unary.Any.Properties using () renaming (++⁺ˡ to Any++⁺ˡ; ++⁺ʳ to Any++⁺ʳ)
-open import Once.CCC.Label using (_≡ᵇᴱ_; ≡ᵇᴱ-refl; e-fn; EntryId; LabelId; e-thunk)
-open import Once.CanonicalName using (_≟ᶜ_)
-open import Once.IRTy using (_≟IRTy_; Unit)
-open import Once.Denotation.Program using (IRFun; irProgram; Linked; LinkedAt; LinkedAt-at; LinkedProgram; Leaves; leaves-map)
+open import Once.CCC.Label using (e-fn; EntryId; LabelId; e-thunk)
+open import Once.IRTy using (Unit)
+open import Once.Denotation.Program using (IRFun)
 open Once.Denotation.Program.IRFun using (fbody; fcod; fdom; fname)
-open import Once.Contract using (ISig)
-open import Data.List.Relation.Unary.All.Properties using (++⁺)
-open import Once.IR using (IR)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.Unit using (⊤; tt)
+open import Data.Unit.Base using (⊤; tt)
 open import Once.Type using (fits-int; fits-float)
 
 -- NON-HALTING ⇒ NON-CALL: `call-sym` is the ONLY instruction `matchCall` accepts,

@@ -12,16 +12,15 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; suc; _+_; _≤_; z≤n)
-open import Data.List using (List; []; _∷_; _++_)
+open import Data.Nat.Base using (ℕ; _+_)
+open import Data.List.Base using (List; []; _∷_; _++_)
 open import Data.List.Relation.Unary.All using ([]; _∷_)
 open import Agda.Builtin.Equality using (_≡_; refl)
-open import Relation.Binary.PropositionalEquality using (sym; cong)
-open import Data.Nat.Properties using (≤-trans; +-identityʳ)
+open import Relation.Binary.PropositionalEquality.Core using (sym)
+open import Data.Nat.Properties using (+-identityʳ)
 open import Data.List.Properties using (++-identityʳ)
-open import Agda.Builtin.Sigma using (Σ; _,_; fst; snd)
-open import Data.Unit using (tt)
-open import Data.Product using (_×_)
+open import Agda.Builtin.Sigma using (Σ; _,_)
+open import Data.Product.Base using (_×_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b)
@@ -31,15 +30,14 @@ module Once.LinCore.ImageSimLoop
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt using (Defs; LF; LoopL; l-list; l-nat; LF∙; LTy; One; Tm; ε; _⊗t_; _⊕t_; μt; Kone; Kb; Idf; _⊕f_; _⊗f_)
-open import Once.LinCore.Events fmt ans bw using (Outcome; Why; lateFree; gives; stop; halted; exhausted; r-λ; r-α; r-inl; r-inr; r-Outμ)
+open import Once.LinCore.Core fmt using (Defs; LF; LoopL; l-list; l-nat; LF∙; LTy; Tm; μt; Kone; Kb; Idf; _⊕f_; _⊗f_)
+open import Once.LinCore.Events fmt ans bw using (Outcome; Why; lateFree; gives; stop; r-λ; r-α; r-inl; r-inr; r-Outμ)
 open import Once.LinCore.Values fmt bw using (MV; mpair; minl; minr; mmu; mone; mbase; Trace; free)
 open import Once.LinCore.Temps fmt ans bw using (k-free)
-open import Once.LinCore.Code fmt bw using (Sh; _∣_; Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; see; Cfg; _∥_)
-open import Once.LinCore.Image fmt bw using (Codeᴵ; compᴵ; _⨾_; end; case; loop; floop; downᴵ; backᴵ; backKᴵ; baseᴵ; baseKᴵ; loopᴵ)
-open import Once.LinCore.ImageRun fmt ans bw using (Ret; frm; _∷ⁱ_; xg;
-  i-unpair; i-pair; i-swap; i-unit; i-prim; i-case₁; i-case₂; i-reti; i-xchg)
-open import Once.LinCore.ImageSim fmt ans bw using (OutI; SimRI; PausedI; paused; HaltIf; pre; preH; preR; preL; preLH; preLR; leaf; then; thenR; doneO; wkO)
+open import Once.LinCore.Code fmt bw using (Sh; _∣_; Stk; []ˢ; _∷ˢ_; Slots; see; _∥_)
+open import Once.LinCore.Image fmt bw using (Codeᴵ; compᴵ; _⨾_; end; case; floop; downᴵ; backᴵ; backKᴵ; baseᴵ; baseKᴵ)
+open import Once.LinCore.ImageRun fmt ans bw using (Ret; _∷ⁱ_; xg; i-unpair; i-pair; i-swap; i-unit; i-prim; i-case₁; i-case₂; i-reti; i-xchg)
+open import Once.LinCore.ImageSim fmt ans bw using (OutI; SimRI; PausedI; HaltIf; pre; preH; preR; preL; preLH; preLR; leaf; thenR; doneO)
 
 ------------------------------------------------------------------------
 -- 0. WHAT A SIMULATION STARTS FROM (moved here from `ImageSimRun`, which uses it)

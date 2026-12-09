@@ -12,27 +12,27 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _≡ᵇ_)
+open import Data.Nat.Base using (ℕ; suc; _+_; _∸_; _≡ᵇ_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.LinCore.Flat using (Base)
 
 module Once.LinCore.VShLMu (fmt : TargetNum) (bw : Base → ℕ) {FS : FrameSemantics} where
 
-open import Data.Bool using (Bool; true; false; _∧_; _∨_)
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Bool.Base using (true)
+open import Data.Maybe.Base using (Maybe; just)
 open import Data.List using (List; []; _∷_; _++_; length; take; drop; map)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Unit using (⊤; tt)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Unit.Base using (tt)
 import Data.List.Properties
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.CCC.Machine.SMCore using (AbstractInstr)
 open import Once.LinCore.Flat using (Lit)
 open import Once.LinCore.Core fmt using (LF; Idf; Kone; Kzero; Kb; Kμ; _⊕f_; _⊗f_)
 open import Once.LinCore.Image fmt bw
 open import Once.LinCore.Keys fmt bw using (Univ; cty)
-open import Once.LinCore.VCode fmt using (VFun; VBlock; vblock; module VBlock; VIns; VCode; _⨾_; jmp; brt; leave; vtag; valloc)
+open import Once.LinCore.VCode fmt using (VFun; VBlock; vblock; module VBlock; VCode; _⨾_; jmp; brt; vtag; valloc)
 open import Once.LinCore.VAlloc fmt using (memN; blockAt)
 open import Once.LinCore.VShScope fmt using (_⊆_; ⟨_⟩; ⊆-++ˡ)
 open import Once.LinCore.VLower fmt bw

@@ -24,11 +24,11 @@ open import Once.IR.Semantics.Trace using (FFIAnswers)
 -- environment carries.
 module Once.Adequacy.TableCall (fmt : TargetNum) (φ : FFIAnswers) where
 
-open import Data.List using (List; _∷_)
-open import Data.Unit using (tt)
+open import Data.List.Base using (List; _∷_)
+open import Data.Unit.Base using (tt)
 open import Data.Empty using (⊥-elim)
 open import Relation.Nullary using (yes; no)
-open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; cong)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; cong)
 
 open import Once.Spec.Grade using (mk-kind; Zero; One; Many)
 open import Once.Spec.Type using (Type; Unit; Void; Int; Float; _*_; _+_; _⇒[_]_)

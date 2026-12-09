@@ -16,7 +16,7 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _≤_; _∸_; s≤s; z≤n)
+open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _∸_; s≤s; z≤n)
 import Data.Nat
 import Data.Nat.Properties
 open import Data.List using (List; []; _∷_; length; _++_)
@@ -24,14 +24,14 @@ import Data.List
 import Data.List.Properties
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (inj₁)
-open import Data.Bool using (true; false)
+open import Data.Maybe.Base using (just)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Sum.Base using (inj₁)
+open import Data.Bool.Base using (false)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Function using (case_of_)
+open import Function.Base using (case_of_)
 open import Relation.Nullary using (¬_; Dec; yes; no)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
@@ -43,7 +43,7 @@ module Once.LinCore.VStepInN
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt using (One; Defs; LTm; LTy; LF; μt; LF∙; lIn; Idf; Kone; Kzero; Kb; Kμ; _⊕f_; _⊗f_)
+open import Once.LinCore.Core fmt using (One; Defs; LTm; LF; μt; LF∙; lIn; Idf; Kone; Kzero; Kb; Kμ; _⊕f_; _⊗f_)
 open import Once.LinCore.StepOp fmt ans bw using (ioEvent)
 open import Once.LinCore.Image fmt bw
 open import Once.LinCore.ImageRun fmt ans bw using (Ret; StepI)
@@ -52,10 +52,10 @@ open import Once.LinCore.HeldI fmt ans bw using (InvI; module InvI; inv-stepH; I
 open import Once.LinCore.Code fmt bw using (_∣_; Cfg; _∥_; Slots; Stk; _∷ˢ_)
 open import Once.LinCore.Keys fmt bw
 open import Once.LinCore.Values fmt bw using (MV; mmu; mone; minl; minr; wsz; Id; szμ; alloc; _≟ᵢ_)
-open import Once.LinCore.Events fmt ans bw using (cnt; δ; δ-same; δ-≢; Run; gives; ios; play)
+open import Once.LinCore.Events fmt ans bw using (δ; δ-≢; Run; gives; ios; play)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VWords fmt ans bw using (module VRelW; ordW; lastW; initW)
-open import Once.LinCore.VCode fmt using (VFun; VCode; vblock; brt; jmp; vtag; valloc; _⨾_; module Machine; module Step)
+open import Once.LinCore.VCode fmt using (VFun; VCode; brt; jmp; vtag; valloc; _⨾_; module Machine; module Step)
 open import Once.LinCore.VLower fmt bw
 open import Once.LinCore.VLowBlocks fmt bw using (Fin; module G; bAt; grows-same; freshN-≤)
 open import Once.LinCore.VLowAt fmt bw
@@ -76,7 +76,7 @@ import Once.LinCore.VStepCase
 import Once.LinCore.VStepLoop
 import Once.LinCore.VRes
 import Once.LinCore.VTrS
-open import Data.Unit using (tt)
+open import Data.Unit.Base using (tt)
 
 ------------------------------------------------------------------------
 -- a null-nil layout is a `Kone ⊕f G` layer's

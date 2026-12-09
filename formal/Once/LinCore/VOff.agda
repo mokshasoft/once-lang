@@ -14,15 +14,15 @@
 {-# OPTIONS --guardedness #-}
 
 open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; z≤n; s≤s)
-open import Data.Nat.Properties using (≤-trans; ≤-reflexive; m≤m+n; m≤n+m; +-mono-≤; +-monoˡ-≤)
+open import Data.Nat.Properties using (≤-trans; m≤m+n; m≤n+m; +-mono-≤; +-monoˡ-≤)
 open import Data.Nat.Tactic.RingSolver using (solve-∀)
-open import Data.List using (List; []; _∷_; map)
+open import Data.List.Base using (List; []; _∷_; map)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
-open import Data.Product using (_×_; _,_)
-open import Data.Unit using (⊤; tt)
+open import Data.Product.Base using (_×_; _,_)
+open import Data.Unit.Base using (tt)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Relation.Nullary using (¬_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Relation.Nullary.Negation.Core using (¬_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
@@ -35,12 +35,12 @@ module Once.LinCore.VOff
   where
 
 open import Once.LinCore.Core fmt using (One; Defs; LTm)
-open import Once.LinCore.Values fmt bw using (Id; MV; mpair)
+open import Once.LinCore.Values fmt bw using (Id; MV)
 open import Once.LinCore.Events fmt ans bw using (cnt; Heap)
 open import Once.LinCore.Code fmt bw using (Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; _∥_)
 open import Once.LinCore.ImageRun fmt ans bw using (Ret; []ʳ; frm; _∷ⁱ_)
 open import Once.LinCore.Held fmt ans bw using (own; held; Within)
-open import Once.LinCore.HeldI fmt ans bw using (OwnR; EnvR; Sees′; SeesR; envR≤; InvH; module InvH)
+open import Once.LinCore.HeldI fmt ans bw using (OwnR; Sees′; SeesR; envR≤; InvH; module InvH)
 open import Once.LinCore.Keys fmt bw
 open import Once.LinCore.VCode fmt using (VFun)
 import Once.LinCore.VRel

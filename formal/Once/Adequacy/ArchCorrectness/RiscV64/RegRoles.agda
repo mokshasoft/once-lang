@@ -25,7 +25,7 @@
 module Once.Adequacy.ArchCorrectness.RiscV64.RegRoles where
 
 open import Once.Target.RiscV64.PhysReg using (Reg; sp; s1; s2; a0; t0; s3; s4)
-open import Data.Nat using (zero; suc)
+open import Data.Nat.Base using (zero; suc)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles
   using (RegRoles; Role; role-sp; role-clos; role-heap; role-out; role-in1; role-gp)
 

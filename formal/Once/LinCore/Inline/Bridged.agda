@@ -24,6 +24,7 @@ open import Once.Spec.Numerics using (TargetNum)
 module Once.LinCore.Inline.Bridged (fmt : TargetNum) where
 
 open import Data.Bool using (false)
+open import Data.Nat using (zero; suc)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Data.Unit using (tt)
 open import Data.List using (List; []; _∷_)
@@ -45,7 +46,7 @@ open import Once.LinCore.InlineDefs using (Decider; pass; inlCs; nameOf; closedO
 open import Once.LinCore.Inline.Pass using (Same; module RefsKept; opt-inl)
 import Once.LinCore.ExprBuild
 module ET = Once.LinCore.ExprBuild fmt
-open import Once.LinCore.ExprLinked fmt using (GradeIn; refGr; NamesOK; module Walk; module Prog; graded; main-graded; ExprProgram)
+open import Once.LinCore.ExprLinked fmt using (GradeIn; TypeIn; type-there; refGr; NamesOK; module Walk; module Prog; graded; main-graded; ExprProgram)
 
 ------------------------------------------------------------------------
 -- 1. THE KEYS, in the table's order.
@@ -65,6 +66,11 @@ any-same P (_ ∷ s)       (there a) = there (any-same P s a)
 
 grade-same : ∀ {xs ys} → Same xs ys → ∀ {m} {x} {A : Once.Spec.Type.Ty m} → GradeIn xs x A → GradeIn ys x A
 grade-same s {x = x} {A} = any-same (λ n T → (n ≡ bare x) × (ET.dcGr T ≡ refGr A)) s
+
+-- …and its typed twin: a reference at its definition's type stays one
+type-same : ∀ {xs ys} → Same xs ys → ∀ {m} {x} {A : Once.Spec.Type.Ty m} → TypeIn xs x A → TypeIn ys x A
+type-same s {zero}  {x} {A} t = any-same (λ n T → (n ≡ bare x) × (T ≡ A)) s t
+type-same s {suc m} ()
 
 private
   apart-same : ∀ {n n′ : CanonicalName} {xs ys} → n ≡ n′ → Same xs ys
@@ -86,13 +92,13 @@ module Walked (σ : ISig) (d : Decider) where
   open Walk σ using (Bodies)
 
   -- the references' property over the definitions `pre` (the table before one)
-  module K (pre : List CompiledSrc) = RefsKept (DeclIn σ) (λ {m} → GradeIn pre {m}) (λ {m} → GradeIn pre {m})
+  module K (pre : List CompiledSrc) = RefsKept (DeclIn σ) (λ {m} → TypeIn pre {m}) (λ {m} → TypeIn pre {m})
 
   -- one more definition before
   weaken : ∀ {c pre m n Γ Ψ} {A : Once.Spec.Type.Ty m} (e : Once.Surface.Syntax.Expr {m} {n} Γ Ψ A) → K.R pre e → K.R (c ∷ pre) e
   weaken {c} {pre} e r =
-    Refs-map {Ps = DeclIn σ} {Ps′ = DeclIn σ} {Pc = GradeIn pre} {Pp = GradeIn pre} {Pc′ = GradeIn (c ∷ pre)} {Pp′ = GradeIn (c ∷ pre)}
-             (λ x → x) there there e r
+    Refs-map {Ps = DeclIn σ} {Ps′ = DeclIn σ} {Pc = TypeIn pre} {Pp = TypeIn pre} {Pc′ = TypeIn (c ∷ pre)} {Pp′ = TypeIn (c ∷ pre)}
+             (λ x → x) (λ {A} {x} t → type-there {c} {pre} {x = x} {A = A} t) (λ {A} {x} t → type-there {c} {pre} {x = x} {A = A} t) e r
 
   weaken-all : ∀ {c pre} (bs : Once.LinCore.InlineDefs.Bodies) → K.BodiesR pre bs → K.BodiesR (c ∷ pre) bs
   weaken-all bs h = All.map (λ {b} r → weaken (proj₂ (proj₂ b)) r) h
@@ -109,7 +115,7 @@ module Walked (σ : ISig) (d : Decider) where
               → Bodies (ET.srcOrder (pass d bs cs) accᵢ)
   bodies-pass bs []       s b bᵢ h = bᵢ
   bodies-pass bs (c ∷ cs) {acc} {accᵢ} s b bᵢ h =
-    bodies-pass (addBody (d c) (nameOf c) (csType c , closedOf (csSrc c′)) bs) cs ((refl , refl) ∷ s) b (bᵢ , o′ , r′)
+    bodies-pass (addBody (d c) (nameOf c) (csType c , closedOf (csSrc c′)) bs) cs ((refl , refl) ∷ s) b (bᵢ , o′ , r′ , proj₂ (proj₂ (proj₂ bc)))
                 (K.add-R (c′ ∷ accᵢ) (d c) (nameOf c) (csType c) (closedOf (csSrc c′)) bs
                          (K.closed-R (c′ ∷ accᵢ) (csSrc c′) (weaken (Src.expr (csSrc c′)) r′))
                          (weaken-all bs h))
@@ -120,8 +126,8 @@ module Walked (σ : ISig) (d : Decider) where
       o′ = trans (opt-inl bs (csSrc c)) (proj₁ (proj₂ bc))
       r′ : K.R accᵢ (Src.expr (csSrc c′))
       r′ = K.refs-inlSrc accᵢ bs h (csSrc c)
-             (Refs-map {Ps = DeclIn σ} {Ps′ = DeclIn σ} {Pc = GradeIn acc} {Pp = GradeIn acc} {Pc′ = GradeIn accᵢ} {Pp′ = GradeIn accᵢ}
-                       (λ x → x) (λ {A} {x} g → grade-same s {x = x} {A = A} g) (λ {A} {x} g → grade-same s {x = x} {A = A} g) (Src.expr (csSrc c)) (proj₂ (proj₂ bc)))
+             (Refs-map {Ps = DeclIn σ} {Ps′ = DeclIn σ} {Pc = TypeIn acc} {Pp = TypeIn acc} {Pc′ = TypeIn accᵢ} {Pp′ = TypeIn accᵢ}
+                       (λ x → x) (λ {A} {x} t → type-same s {x = x} {A = A} t) (λ {A} {x} t → type-same s {x = x} {A = A} t) (Src.expr (csSrc c)) (proj₁ (proj₂ (proj₂ bc))))
 
 ------------------------------------------------------------------------
 -- 3. ★★ THE BRIDGE'S FACTS at the inlined sources, from a compiled program's.

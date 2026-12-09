@@ -15,33 +15,33 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 
 module Once.CCC.Codegen.AllocExpandSim {FS : FrameSemantics} where
 
-open import Data.List using (List; []; _∷_; map; length)
+open import Data.List.Base using (List; []; _∷_; map; length)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; zero; suc; _+_; _<_)
 import Data.Nat.Properties
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Relation.Nullary using (¬_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Once.Memory.HeapAddress using (HeapLocation; heap-loc; mkHeapRef; module HeapLocation)
 open import Once.Spec.Type using (Type; Base; ∅ₖ; b-var; b-Unit; b-Void; b-Int; b-Float; b-*; b-+)
 open import Once.Res using (stopped; returns)
-open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo; effect; EffectShape; Pure; Emits; Halts; Answers; semM)
+open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo; effect; Pure; Emits; Halts; Answers; semM)
 open import Once.Type using (fits-in-reg?; fits-int; fits-float)
 open import Once.CCC.FrameSemantics using (fs-numerics; fs-ffi)
 open import Once.Semantics.Machine using (module Value)
 open Value using (⟦_⟧)
 open import Data.Bool using (true; false)
 import Data.Empty
-open import Once.CCC.Machine.Locations using (ValueLocation; AtStack; AtDynamic)
+open import Once.CCC.Machine.Locations using (AtStack; AtDynamic)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open FlatMachine {FS} using (FlatState; module FlatState)
 open FlatState
 open import Once.CCC.Codegen.AllocExpand
 open Classes
-open import Once.CCC.Codegen.AllocExpandRen {FS} using (ref-of; rhl; rv; blk; rec-loc)
+open import Once.CCC.Codegen.AllocExpandRen {FS} using (ref-of; rhl; rv; rec-loc)
 open import Once.CCC.Codegen.AllocExpandRel {FS} using (Rel; module Rel; Live; Chain)
 open import Once.CCC.Codegen.AllocExpandStep {FS} using (module L)
 open import Once.CCC.Codegen.AllocExpandPc {FS} using (off)
@@ -176,7 +176,7 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
 
   -- the store gate passed: a live block, inside its renamed block too
   open import Data.Nat using (_<ᵇ_; _≤_; z≤n; s≤s)
-  open import Data.Nat.Properties using (<ᵇ⇒<; <⇒<ᵇ; <-≤-trans; ≤-trans; n≮0)
+  open import Data.Nat.Properties using (<ᵇ⇒<; <⇒<ᵇ; <-≤-trans; n≮0)
   open import Data.Empty using (⊥; ⊥-elim)
   open import Data.Bool using (T)
 
@@ -224,7 +224,7 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
       sz = subst (AllocState.block-size (falloc fs) (ref-of hl) ≤_) (sym (live-kept (falloc gs) (ρ R (ref-of hl)) (r-nofree R _)))
                  (r-size R (ref-of hl) (proj₁ (proj₂ lv)))
 
-  open import Once.CCC.Codegen.AllocExpandStep {FS} using (rhl-off; ref-off)
+  open import Once.CCC.Codegen.AllocExpandStep {FS} using (ref-off)
   open MemOps {FS} using (writeHeapMem; writeHeapMem-aux; writeLoc)
   open import Once.Memory.HeapAddress using (offsetHL; _≟HL_)
 
@@ -527,7 +527,7 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
       (halt-loc R true) (r-clo R) (λ q _ → refl)
 
   open FlatMachine {FS} using (find-label; do-jump; fl-go)
-  open import Once.CCC.Label using (LabelId; module LabelId)
+  import Once.CCC.Label
   open import Once.CCC.Codegen.AllocExpandPc {FS} using (fl-exp)
 
   halt-only : ∀ {fs gs} (R : Rel C P Sz fs gs)

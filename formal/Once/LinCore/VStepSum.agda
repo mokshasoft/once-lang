@@ -25,24 +25,24 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _≤_)
+open import Data.Nat using (ℕ; _+_; _≤_)
 import Data.Nat
 import Data.Nat.Properties
-open import Data.Integer using (ℤ; +_)
-open import Data.Bool using (Bool; true; false)
-open import Data.List using (List; []; _∷_; _++_; map; upTo; length)
+open import Data.Integer.Base using (ℤ; +_)
+open import Data.Bool.Base using (Bool; true; false)
+open import Data.List using (List; []; _∷_; _++_; map; upTo)
 open import Data.List.Properties using (length-upTo)
 open import Data.List.Relation.Unary.All using (All; []; _∷_; tabulate)
 import Data.List.Relation.Unary.All
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Function using (case_of_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
+open import Data.Maybe.Base using (just; nothing)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Function.Base using (case_of_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit; int)
-open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics)
+open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Once.Spec.Word using (module Width)
 open import Once.CCC.Label using (e-fn)
@@ -57,13 +57,13 @@ open import Once.LinCore.Core fmt using (One; Defs; LTm; Tm; LF∙; μt; Bt; Sig
 open import Once.LinCore.CoreOpt fmt using (sumFold?; isAdd)
 open import Once.LinCore.Image fmt bw
 open import Once.LinCore.ImageRun fmt ans bw using (Ret)
-open import Once.LinCore.Code fmt bw using (_∣_; Cfg; _∥_; Slots; Stk; _∷ˢ_; see)
+open import Once.LinCore.Code fmt bw using (_∣_; _∥_; Slots; Stk; _∷ˢ_)
 open import Once.LinCore.Keys fmt bw
 open import Once.LinCore.Values fmt bw using (MV; mbase; mmu; minl; minr; mpair; mone; Id; wsz)
 open import Once.LinCore.Events fmt ans bw using (cnt)
 open import Once.LinCore.HeldI fmt ans bw using (InvH; module InvH)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
-open import Once.LinCore.VCode fmt using (VFun; module VFun; VCode; _⨾_; vcall; module Machine; module Step)
+open import Once.LinCore.VCode fmt using (VFun; module VFun; _⨾_; module Machine; module Step)
 open import Once.LinCore.VLower fmt bw
 open import Once.LinCore.Lower fmt bw using (nameOf; idx)
 open import Once.LinCore.SumFoldRun fmt ans bw using (LIST; FoldR; elems)

@@ -11,18 +11,18 @@
 -- index in the definitions table, whose schema is the entry's (`entryIs`).
 ------------------------------------------------------------------------
 
-open import Data.Nat using (ℕ)
+open import Data.Nat.Base using (ℕ)
 open import Once.Spec.Signature using (Signature)
 open import Once.Spec.Core.Syntax using (Defs)
 
 module Once.TypeCheck.View (Σ : Signature) {s : ℕ} (S : Defs s) where
 
 open import Data.Fin using (Fin)
-open import Data.Maybe using (just; nothing)
-open import Data.Product using (_,_)
+open import Data.Maybe.Base using (just; nothing)
+open import Data.Product.Base using (_,_)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.String using (String)
-open import Relation.Binary.PropositionalEquality using (_≡_)
+open import Data.String.Base using (String)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 open import Once.Spec.Type using (Type; ∅ₖ)
 open import Once.Spec.Signature using (_∶_)
 open import Once.Spec.Core.Syntax using (schema; _!!_)

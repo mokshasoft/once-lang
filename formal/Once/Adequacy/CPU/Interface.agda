@@ -11,12 +11,12 @@
 module Once.Adequacy.CPU.Interface where
 
 open import Data.Fin using (Fin)
-open import Data.List using (List)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Relation.Binary.PropositionalEquality using (_≡_; cong)
-open import Data.String using (String)
+open import Data.List.Base using (List)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; cong)
+open import Data.String.Base using (String)
 
-open import Data.Unit using (⊤)
+open import Data.Unit.Base using (⊤)
 open import Once.Spec.Trace using (Tr)
 open import Once.Adequacy.MachineTrace using (silentTr)
 open import Once.IR.Semantics.Trace using (Interp)

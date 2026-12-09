@@ -18,12 +18,12 @@ open import Once.Spec.Numerics using (TargetNum)
 
 module Once.LinCore.VPvDefd (fmt : TargetNum) where
 
-open import Data.Nat using (ℕ; zero; suc; _≡ᵇ_)
-open import Data.Bool using (Bool; true; false; _∧_; _∨_)
-open import Data.List using (List; []; _∷_)
-open import Data.Product using (proj₁)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl)
-open import Once.LinCore.VCode fmt using (VFun; module VFun; VBlock; module VBlock; VCode; _⨾_; jmp; brt; ret; leave)
+open import Data.Nat.Base using (ℕ; suc; _≡ᵇ_)
+open import Data.Bool.Base using (true; false; _∧_; _∨_)
+open import Data.List.Base using (List; []; _∷_)
+open import Data.Product.Base using (proj₁)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
+open import Once.LinCore.VCode fmt using (VFun; module VFun; VBlock; module VBlock; _⨾_; jmp; brt; ret; leave)
 open import Once.LinCore.VAlloc fmt using (memN; unionN; minusN; useI; defI; module Walk; paramsOf)
 open import Once.LinCore.VCheck fmt using (subN; fixB; module Defd; definedL)
 open import Once.LinCore.VCheckSound fmt using (all-mem)

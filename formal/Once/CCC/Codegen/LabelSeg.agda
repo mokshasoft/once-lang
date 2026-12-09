@@ -10,18 +10,18 @@
 
 module Once.CCC.Codegen.LabelSeg where
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_; s≤s)
+open import Data.Nat.Base using (ℕ; zero; suc; _+_; _≤_; _<_; s≤s)
 import Once.CCC.Label as Label
 open import Data.Nat.Properties using
   (≤-trans; m≤m+n; +-monoʳ-≤; +-suc)
-open import Data.Bool using (true)
+open import Data.Bool.Base using (true)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.Product using (_×_; _,_; proj₁; proj₂; Σ)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.List using ([]; _∷_; _++_; length)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂; Σ)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+open import Data.List.Base using ([]; _∷_; _++_; length)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; subst₂; cong)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; subst; subst₂; cong)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Label using (LabelId)
 open Label.LabelId using (idx)

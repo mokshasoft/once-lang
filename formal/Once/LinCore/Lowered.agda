@@ -17,11 +17,11 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; suc; _≤_)
-open import Data.Bool using (true; false)
-open import Data.List using (List; []; _∷_)
-open import Data.Product using (Σ; _×_; _,_)
-open import Relation.Binary.PropositionalEquality using (_≡_)
+open import Data.Nat.Base using (ℕ; suc; _≤_)
+open import Data.Bool.Base using (true; false)
+open import Data.List.Base using ([]; _∷_)
+open import Data.Product.Base using (Σ; _×_; _,_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base)

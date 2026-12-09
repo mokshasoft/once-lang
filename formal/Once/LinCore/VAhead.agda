@@ -15,11 +15,11 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ)
-open import Data.Unit using (⊤; tt)
+open import Data.Nat.Base using (ℕ)
+open import Data.Unit.Base using (tt)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.List using ([]; _++_)
+open import Data.Product.Base using (Σ; _×_; _,_)
+open import Data.List.Base using ([]; _++_)
 open import Data.List.Properties using (++-conicalˡ; ++-conicalʳ)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans)
 open import Once.Spec.Numerics using (TargetNum)
@@ -34,7 +34,7 @@ module Once.LinCore.VAhead
 open import Once.LinCore.Core fmt
 open import Once.LinCore.Values fmt bw using (Trace)
 open import Once.LinCore.Events fmt ans bw using (ios; ios-++)
-open import Once.LinCore.Code fmt bw using (Sh; Cfg)
+open import Once.LinCore.Code fmt bw using (Cfg)
 open import Once.LinCore.Image fmt bw using (Codeᴵ; halted; _⨾_; prim)
 open import Once.LinCore.ImageRun fmt ans bw using (Ret; StepI; Shuffle; halted-stuck;
   i-shuffle; i-xchg; i-prim; i-opend; i-case₁; i-case₂; i-ecase₁; i-ecase₂; i-call; i-ret; i-reti; i-loop; i-icall;
@@ -42,7 +42,7 @@ open import Once.LinCore.ImageRun fmt ans bw using (Ret; StepI; Shuffle; halted-
   i-fopen; i-fopenν;
   sh-unpair; sh-pair; sh-swap; sh-unit; sh-untag; sh-untag₁; sh-tag₁; sh-elend; sh-eunlend; sh-elift; sh-efst; sh-esnd;
   sh-epair; sh-eout; sh-eoutq; sh-eapp; sh-epop; sh-eword; sh-openω; sh-copen; sh-copenν)
-open import Once.LinCore.ImageSim fmt ans bw using (StepsI; done; _⟫_; isLoop; loops)
+open import Once.LinCore.ImageSim fmt ans bw using (StepsI; done; _⟫_; loops)
 open import Once.LinCore.Keys fmt bw using (Univ; module In)
 open import Once.LinCore.PrimDet fmt ans bw using (PrimG; pg-ρ; pg-ρ⁻; pg-λ; pg-λ⁻; pg-α; pg-α⁻; pg-swap; pg-inl; pg-inr;
   pg-dist; pg-In; pg-Outμ; pg-drop; pg-clo; pg-const; pg-op; pg-lam; pg-lamω; pg-lamωᶜ; pg-unf)

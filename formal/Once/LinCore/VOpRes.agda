@@ -23,20 +23,18 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _≤_)
+open import Data.Nat using (ℕ; suc; _+_; _≤_)
 import Data.Nat
 import Data.Nat.Properties
 open import Data.List using (List; []; _∷_; _++_; length)
 import Data.List.Properties
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Bool using (Bool; true; false; _∧_)
-open import Data.Unit using (tt)
-import Data.Empty
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Data.Unit.Base using (tt)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
-open import Once.IR.Semantics.Event using (SigOpEvent)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore

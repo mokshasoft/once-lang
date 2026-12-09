@@ -4,9 +4,9 @@
 ------------------------------------------------------------------------
 -- Once.CCC.Target.RiscV64.ExtMissArch — plan 0.159 (D752): ★ THE ARCH'S
 -- SIMULATION READS ONLY ITS TABLE'S KEYS (`ExtMissG.BlockEnvSound`), from
--- `CPU.RiscV64.block-env-sound`; and its world's signatures are `ι`'s, by
--- the definition. With `VExtMiss.ext-missV`, the `--vcode` image's
--- `ExtMissV` at this arch from `ExtNames (Interp.sig ι)`.
+-- `CPU.RiscV64.block-env-sound`. With `VExtMiss.ext-missV`, the `--vcode`
+-- image's `ExtMissV` at this arch; with `SlotExtMiss.ext-miss-slot`, the
+-- slot image's (`CoreOwed`).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -14,12 +14,9 @@
 open import Once.Spec.Name using (CanonicalName)
 open import Data.List using (List)
 import Data.List.Relation.Unary.Any
-open import Data.Product using (proj₁)
-open import Once.IR.Semantics.Trace using (Interp; module Interp)
-open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
-open import Once.Adequacy.ArchCorrectness.Interface using (ArchSim; module ArchSim)
+open import Data.Product.Base using (proj₁)
+open import Once.IR.Semantics.Trace using (Interp)
 open import Once.Denotation.Program using (IRFun)
-open import Once.LinCore.ExtNames using (ExtNames)
 open import Once.LinCore.ExtMissG using (BlockEnvSound)
 import Once.Adequacy.CPU.RiscV64
 import Once.Adequacy.ArchCorrectness.RiscV64.ResourceBounds
@@ -36,7 +33,3 @@ module At (o : CanonicalName) (tbl₀ : List IRFun) (ι : Interp)
   -- ★ what the simulation's table finds is under a key
   bes : BlockEnvSound (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι r s a l)
   bes tb str eq = Data.List.Relation.Unary.Any.map proj₁ (Once.Adequacy.CPU.RiscV64.block-env-sound tb str eq)
-
-  -- ★ the simulation's world's signatures are `ι`'s
-  names : ExtNames (Interp.sig ι) → ExtNames (Interp.sig (FrameSemantics.fs-interp (ArchSim.FS (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι r s a l))))
-  names h = h

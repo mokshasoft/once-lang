@@ -24,17 +24,17 @@ module Once.CCC.Codegen.FlatStepLemmas where
 
 open import Once.CCC.Label using (LabelId; ≢⇒≡ᵇᴵfalse; _≡ᵇᴵ_)
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _*_)
+open import Data.Nat.Base using (ℕ; zero; suc; _+_; _*_)
 open import Data.Nat.Properties using (+-suc; +-identityʳ)
-open import Data.Bool using (Bool; false; true)
-open import Data.Maybe using (just; nothing; map)
+open import Data.Bool.Base using (Bool; false; true)
+open import Data.Maybe.Base using (just; nothing; map)
 open import Data.Maybe.Properties using (just-injective)
-open import Data.List using (List; []; _∷_; _++_; length)
+open import Data.List.Base using (List; []; _∷_; _++_; length)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
-open import Data.Product using (Σ; _×_; _,_)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
-open import Relation.Nullary using (¬_)
+open import Data.Product.Base using (Σ; _×_; _,_)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
+open import Relation.Nullary.Negation.Core using (¬_)
 
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore

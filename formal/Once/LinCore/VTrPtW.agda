@@ -17,17 +17,16 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_; s≤s; z≤n)
+open import Data.Nat using (ℕ; _+_; _≤_; _<_)
 import Data.Nat
 import Data.Nat.Properties
-open import Data.List using (List; []; _∷_; _++_; take; drop)
+open import Data.List.Base using (List; []; _∷_; _++_; take; drop)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
-import Data.List.Relation.Unary.All.Properties
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Unit using (⊤; tt)
+open import Data.Product.Base using (_,_; proj₁; proj₂)
+open import Data.Unit.Base using (tt)
 import Data.Maybe
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
@@ -39,8 +38,8 @@ module Once.LinCore.VTrPtW
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt using (One; Defs; LTm; Tm; LTy; Gd; Fn; many)
-open import Once.LinCore.Image fmt bw using (Codeᴵ; Key; bsig; kbodyω; call; epop; _⨾_; end)
+open import Once.LinCore.Core fmt using (One; Defs; LTm; Tm; Gd; Fn; many)
+open import Once.LinCore.Image fmt bw using (Key; bsig; kbodyω; call; epop; _⨾_; end)
 open import Once.LinCore.Keys fmt bw using (allK; univ; module ProgramW)
 open import Once.LinCore.Lower fmt bw using (nameOf; idx)
 open import Once.LinCore.Values fmt bw using (wsz; hdr)

@@ -14,19 +14,19 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_)
+open import Data.Nat using (ℕ; suc; _+_)
 open import Data.Nat.Properties using (+-identityʳ; +-suc; <-irrefl; m<m+n)
 import Data.Nat
 open import Data.Bool using (Bool; true; false; if_then_else_)
-open import Data.List using (List; []; _∷_; _++_; length)
+open import Data.List.Base using (List; []; _∷_; _++_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Maybe using (just)
-open import Data.Product using (_,_)
+open import Data.Maybe.Base using (just)
+open import Data.Product.Base using (_,_)
 open import Relation.Nullary using (¬_; does)
 open import Relation.Nullary.Decidable using (dec-true; dec-false)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
@@ -42,7 +42,7 @@ module Once.LinCore.VTFnOwed
 open import Once.LinCore.Core fmt using (One; Defs; LTm)
 open import Once.LinCore.Image fmt bw using (Key; BSig; kbody1; kbodyω; kfold; kbfold; kobs; kcopy; kfree; ktr1; ktrω; ktro; ktrc; ktrf)
 open import Once.LinCore.Keys fmt bw using (allK; univ; module In; module ProgramW)
-open import Once.LinCore.Lower fmt bw using (nameOf; idx; tl)
+open import Once.LinCore.Lower fmt bw using (idx; tl)
 open import Once.LinCore.VCode fmt using (VFun; module VFun; module Machine)
 open import Once.LinCore.VLower fmt bw using (module Lowering; module ProgramV)
 open import Once.LinCore.LabelsI fmt ans bw using (nameOf-inj)

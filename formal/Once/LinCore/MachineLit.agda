@@ -11,9 +11,9 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; suc)
-open import Data.Maybe using (nothing)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl)
+open import Data.Nat.Base using (ℕ; suc)
+open import Data.Maybe.Base using (nothing)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 open import Once.Type using (fits-int; fits-float)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi)
 open import Once.CCC.Machine.SMCore

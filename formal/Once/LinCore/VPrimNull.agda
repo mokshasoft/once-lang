@@ -12,12 +12,12 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ)
-open import Data.List using (List; _∷_)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Empty using (⊥; ⊥-elim)
-open import Relation.Nullary using (¬_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl)
+open import Data.Nat.Base using (ℕ)
+open import Data.List.Base using (List; _∷_)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Empty using (⊥-elim)
+open import Relation.Nullary.Negation.Core using (¬_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
@@ -29,16 +29,16 @@ module Once.LinCore.VPrimNull
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt using (One; Defs; LTm; Tm; lid; _∘l_; _⊗l_; ρl; ρl⁻; lul; lul⁻; lassoc; lassoc⁻; lswap; dup; drop; linl; linr; lcase; lzero; ldist; lIn; lOutμ; lcata; lclo; lapp; lend; blift; bcopy; llam; llamω; lev; llamωᶜ; levω; lunf; lout; lconst; lop; liter)
+open import Once.LinCore.Core fmt using (One; Defs; LTm; lid; _∘l_; _⊗l_; ρl; ρl⁻; lul; lul⁻; lassoc; lassoc⁻; lswap; dup; drop; linl; linr; lcase; lzero; ldist; lIn; lOutμ; lcata; lclo; lapp; lend; blift; bcopy; llam; llamω; lev; llamωᶜ; levω; lunf; lout; lconst; lop; liter)
 open import Once.LinCore.Image fmt bw using (Codeᴵ; _⨾_; prim)
 open import Once.LinCore.ImageRun fmt ans bw using (Ret; StepI)
-open import Once.LinCore.Code fmt bw using (_∣_; Cfg; _∥_; Slots; Stk; _∷ˢ_)
+open import Once.LinCore.Code fmt bw using (_∣_; _∥_; Slots; Stk; _∷ˢ_)
 open import Once.LinCore.Values fmt bw using (MV; mone)
 open import Once.LinCore.Events fmt ans bw using (Run; gives)
 open import Once.LinCore.HeldI fmt ans bw using (InvI)
 open import Once.LinCore.Keys fmt bw using (module ProgramW; univ; module In)
 open import Once.LinCore.VCode fmt using (VFun)
-open import Once.LinCore.VLower fmt bw using (MuLay; muLay; lay-cell; lay-null; renP; Ren; ren; code; Nm; _∥ₙ_; module Lowering)
+open import Once.LinCore.VLower fmt bw using (MuLay; muLay; lay-cell; lay-null; renP; code; Nm; module Lowering)
 open import Once.LinCore.VLowAt fmt bw using (module At)
 open import Once.LinCore.VPrimDone fmt bw using (PrimDone; cell-in; cell-out; d-inl; d-inr; d-const; d-lam; d-lamω; d-lamωᶜ; d-unf; d-op)
 import Once.LinCore.VRel

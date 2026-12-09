@@ -18,11 +18,11 @@ module Once.CCC.Target.X86-32.Semantics where
 open import Once.CCC.Target.X86-32.Syntax
 open import Once.Target.X86-32.PhysReg using (Reg; eax; ebx; ecx; edx; esi; edi; ebp; esp)
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _*_; _∸_; _≡ᵇ_)
+open import Data.Nat.Base using (ℕ; zero; suc; _+_; _*_; _∸_; _≡ᵇ_)
 open import Data.Bool using (Bool; true; false; if_then_else_; _∨_)
-open import Data.List using ([]; _∷_; drop)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Function using (case_of_)
+open import Data.List.Base using ([]; _∷_; drop)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Function.Base using (case_of_)
 -- Plan 0.63: provenance-typed labels, shared with x86-64 (`Label` comes in
 -- re-exported from `Syntax`; the scan needs its boolean equality).
 open import Once.CCC.Label using (_≡ᵇᴸ_; Label; thunk)

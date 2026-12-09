@@ -10,7 +10,7 @@
 -- (with refl/trans). Composes, so a whole block preserves CCC state.
 ------------------------------------------------------------------------
 
-open import Data.Nat using (ℕ)
+open import Data.Nat.Base using (ℕ)
 
 module Once.Arith.Backend.StatePreserveCore
   {RegFile Memory State : Set}

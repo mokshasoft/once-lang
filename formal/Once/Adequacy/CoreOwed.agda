@@ -2,8 +2,8 @@
 -- Copyright (C) 2025-2026 Jonas Claesson
 
 ------------------------------------------------------------------------
--- Once.Adequacy.CoreOwed — plan 0.146 B1.7 step 3 (D466):
--- ★ WHAT THE NEW IMAGE STILL OWES, NAMED.
+-- Once.Adequacy.CoreOwed — plan 0.146 B1.7 step 3 (D466), plan 0.159
+-- (D752, D753 amended): ★ WHAT THE NEW IMAGE OWED, PROVED.
 --
 -- The linear core's image owes the arch layer one fact
 -- (`LinCore.Apex.NewImage.Owed`), and `Certified` takes it here. (Its RUN
@@ -13,8 +13,12 @@
 --
 --   * that an external op's symbol is no arith block's (`ExtMiss`): what
 --     master's `external-sigop-contract` assumes of its own file, on each
---     arch. Its discharge is a name discipline (an external's name is a source
---     name, the blocks' `arith.block.<digest>` is none), owed.
+--     arch. Its discharge is a name discipline: an external's name is a
+--     reference of the program, a word name (the checker's guard, D329,
+--     carried by the bridge: `ElaborateLinked.DeclIn`), and no word name's
+--     symbol is a block's `arith.block.<digest>` (`LinCore.ExtNames.word-nb`).
+--     Proved at each arch (`LinCore.SlotExtMiss.ext-miss-slot`, the arch's
+--     table reading only its keys: `Target/<arch>/ExtMissArch.bes`).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -35,6 +39,10 @@ import Once.IRTy
 import Once.LinCore.ExprBuild
 import Once.LinCore.Apex
 import Once.LinCore.Chosen
+import Once.LinCore.SlotExtMiss
+import Once.CCC.Target.X86-64.ExtMissArch
+import Once.CCC.Target.X86-32.ExtMissArch
+import Once.CCC.Target.RiscV64.ExtMissArch
 import Once.Adequacy.ArchCorrectness.X86-64.ResourceBounds as RB64
 import Once.Adequacy.ArchCorrectness.X86-32.ResourceBounds as RB32
 import Once.Adequacy.ArchCorrectness.RiscV64.ResourceBounds as RBrv
@@ -53,22 +61,22 @@ module X86-64 (o : CanonicalName) (tbl₀ : List IRFun) (ι : Interp)
               (r : RB64.RegRange o ι) (a : RB64.AddrNoWrap o ι) (l : RB64.LitFits o ι) where
   A : ArchSim o (backend x86-64)
   A = S64.x86-64-sim o tbl₀ ι r a l
-  postulate
-    ext-miss : ∀ (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit) (bf : BridgedAt A tbl ir)
-             → ExtMiss (ArchSim.FS A) (Once.LinCore.Apex.NewImage.env o A tbl ir bf (Once.LinCore.Chosen.apex o A tbl ir bf)) (Once.LinCore.Apex.NewImage.P′ o A tbl ir bf (Once.LinCore.Chosen.apex o A tbl ir bf))
+  ext-miss : ∀ (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit) (bf : BridgedAt A tbl ir)
+           → ExtMiss (ArchSim.FS A) (Once.LinCore.Apex.NewImage.env o A tbl ir bf (Once.LinCore.Chosen.apex o A tbl ir bf)) (Once.LinCore.Apex.NewImage.P′ o A tbl ir bf (Once.LinCore.Chosen.apex o A tbl ir bf))
+  ext-miss tbl ir bf = Once.LinCore.SlotExtMiss.ext-miss-slot o A tbl ir bf (Once.CCC.Target.X86-64.ExtMissArch.At.bes o tbl₀ ι r a l)
 
 module X86-32 (o : CanonicalName) (tbl₀ : List IRFun) (ι : Interp)
               (r : RB32.RegRange o ι) (a : RB32.AddrNoWrap o ι) (l : RB32.LitFits o ι) where
   A : ArchSim o (backend x86-32)
   A = S32.x86-32-sim o tbl₀ ι r a l
-  postulate
-    ext-miss : ∀ (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit) (bf : BridgedAt A tbl ir)
-             → ExtMiss (ArchSim.FS A) (Once.LinCore.Apex.NewImage.env o A tbl ir bf (Once.LinCore.Chosen.apex o A tbl ir bf)) (Once.LinCore.Apex.NewImage.P′ o A tbl ir bf (Once.LinCore.Chosen.apex o A tbl ir bf))
+  ext-miss : ∀ (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit) (bf : BridgedAt A tbl ir)
+           → ExtMiss (ArchSim.FS A) (Once.LinCore.Apex.NewImage.env o A tbl ir bf (Once.LinCore.Chosen.apex o A tbl ir bf)) (Once.LinCore.Apex.NewImage.P′ o A tbl ir bf (Once.LinCore.Chosen.apex o A tbl ir bf))
+  ext-miss tbl ir bf = Once.LinCore.SlotExtMiss.ext-miss-slot o A tbl ir bf (Once.CCC.Target.X86-32.ExtMissArch.At.bes o tbl₀ ι r a l)
 
 module RiscV64 (o : CanonicalName) (tbl₀ : List IRFun) (ι : Interp)
                (r : RBrv.RegRange o ι) (s : RBrv.SlotAddrNoWrap o ι) (a : RBrv.AddrNoWrap o ι) (l : RBrv.LitFits o ι) where
   A : ArchSim o (backend riscv64)
   A = Srv.riscv64-sim o tbl₀ ι r s a l
-  postulate
-    ext-miss : ∀ (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit) (bf : BridgedAt A tbl ir)
-             → ExtMiss (ArchSim.FS A) (Once.LinCore.Apex.NewImage.env o A tbl ir bf (Once.LinCore.Chosen.apex o A tbl ir bf)) (Once.LinCore.Apex.NewImage.P′ o A tbl ir bf (Once.LinCore.Chosen.apex o A tbl ir bf))
+  ext-miss : ∀ (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit) (bf : BridgedAt A tbl ir)
+           → ExtMiss (ArchSim.FS A) (Once.LinCore.Apex.NewImage.env o A tbl ir bf (Once.LinCore.Chosen.apex o A tbl ir bf)) (Once.LinCore.Apex.NewImage.P′ o A tbl ir bf (Once.LinCore.Chosen.apex o A tbl ir bf))
+  ext-miss tbl ir bf = Once.LinCore.SlotExtMiss.ext-miss-slot o A tbl ir bf (Once.CCC.Target.RiscV64.ExtMissArch.At.bes o tbl₀ ι r s a l)

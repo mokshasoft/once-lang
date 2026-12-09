@@ -24,44 +24,40 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_; s≤s; z≤n)
+open import Data.Nat.Base using (ℕ; suc; _+_; _≤_; _<_; s≤s; z≤n)
 open import Data.Nat.Properties using (≤-refl; <-irrefl; m<m+n; +-suc; ≤-trans; n≤1+n)
-import Data.Nat
 open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.List using (List; []; _∷_; _++_; length)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All
 open import Data.List.Relation.Unary.All.Properties using (++⁺)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (Σ; _×_; _,_)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Unit using (tt)
-open import Data.Empty using (⊥)
-open import Relation.Nullary using (¬_)
-open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; subst)
+open import Data.Product.Base using (Σ; _×_; _,_)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+open import Data.Unit.Base using (tt)
+open import Relation.Nullary.Negation.Core using (¬_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong; subst)
 open import Once.Type using (FitsInReg; fits-int; fits-float)
 open import Once.Semantics.Machine using (LitPayload)
 open import Once.LinCore.Flat using (Base; Lit; int; float)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi)
 open import Once.CCC.Machine.SMCore
-open import Once.CCC.Label using (EntryId; LabelId; e-fn; e-thunk)
+open import Once.CCC.Label using (LabelId; e-fn; e-thunk)
 
 module Once.LinCore.VApexFacts (Mach : FrameSemantics) (bw : Base → ℕ) where
 
 open import Once.LinCore.Core (fs-numerics Mach) using (One; Defs; LTm)
 open import Once.LinCore.Image (fs-numerics Mach) bw using (Key; kbody1; kbodyω; kfold; kbfold; kobs; kcopy; kfree; ktr1; ktrω; ktro; ktrc; ktrf)
-open import Once.LinCore.Keys (fs-numerics Mach) bw using (univ; allK; module ProgramW; module In)
+open import Once.LinCore.Keys (fs-numerics Mach) bw using (univ; module ProgramW; module In)
 open import Once.LinCore.Lower (fs-numerics Mach) bw using (nameOf; tl)
 open import Once.LinCore.LabelsI (fs-numerics Mach) (fs-ffi Mach) bw using (nameOf-inj)
 open import Once.LinCore.VCode (fs-numerics Mach) using (VFun; module VFun)
 open import Once.LinCore.VLower (fs-numerics Mach) bw using (module Lowering; module ProgramV)
-open import Once.LinCore.MachineLit Mach bw using (ldConst; wordOf)
+open import Once.LinCore.MachineLit Mach bw using (ldConst)
 import Once.LinCore.VEmit
 import Once.LinCore.EmitImage
 import Once.LinCore.EmitAssemble
 import Once.LinCore.VApexI
 import Once.LinCore.VFind
-import Once.LinCore.VFnOwed
 
 ------------------------------------------------------------------------
 -- ★ `lc`: the core's literal load is the machine's: `EmitAssemble.Assemble.LitC` (which reads `ldConst`

@@ -14,7 +14,7 @@ module Once.Adequacy.ElaborateLinked where
 
 open import Once.Spec.Type using (Ty)
 open import Data.List using (List; []; _∷_; _++_)
-open import Data.Product using (_,_)
+open import Data.Product using (_×_; _,_; proj₁)
 open import Data.Unit using (tt)
 open import Data.Empty using (⊥-elim)
 open import Data.String using (String)
@@ -28,7 +28,7 @@ open import Once.Spec.Type using (Type)
 open import Once.Spec.Sub using (sub-*; sub-+; sub-var)
 open import Once.Spec.Sub using (_<:_; sub-void; sub-unit; sub-int; sub-float; sub-arr; sub-μ; sub-ν)
 open import Once.Spec.Name using (CanonicalName; bare)
-open import Once.Name using (showCanonical)
+open import Once.Name using (showCanonical; WordName)
 open import Once.CanonicalName using (_≟ᶜ_)
 open import Once.IR using (IR)
 import Once.IR as IR
@@ -120,9 +120,12 @@ linkedAt-[] ()
 
 -- A reference elaborates to a call (`refIR`); it is linked when the call is.
 -- An FFI reference declared in the signatures, at its declared type: the call
--- links against the declaration (`contractOf`).
+-- links against the declaration (`contractOf`). Its name is a word name (D329:
+-- the checker's generator guard, `ScopeRefs.FFIRef`), so the declaration's key,
+-- its rendering, names it alone, and its symbol is no arith block's
+-- (`LinCore.ExtNames.word-nb`, D753 amended).
 DeclIn : ISig → CanonicalName → Type → Set
-DeclIn σ c A = (showCanonical c , A) ∈ σ
+DeclIn σ c A = ((showCanonical c , A) ∈ σ) × WordName c
 
 RefLinked : ∀ {m} → ISig → List IRFun → String → Ty m → Set
 RefLinked σ tbl x A = Linked σ tbl (refIR A (bare x))
@@ -360,7 +363,7 @@ module _ {σ : ISig} (tbl : List IRFun) where
   elaborate-linked′ m (num {A = nfloat} {k = unary} h o e) r = tt , elaborate-linked′ m e r
   elaborate-linked′ m (num {A = nfloat} {k = binary} h o e) r = tt , elaborate-linked′ m e r
   elaborate-linked′ m (num {A = nfloat} {k = compare} h o e) r = tt , elaborate-linked′ m e r
-  elaborate-linked′ m {Γ = Γ} (sigOp name conc) r = sigOp-linked {Γ = Γ} m name conc r
+  elaborate-linked′ m {Γ = Γ} (sigOp name conc) r = sigOp-linked {Γ = Γ} m name conc (proj₁ r)
   elaborate-linked′ m (closure name) r = r , tt
   elaborate-linked′ m (poly name _) r = r , tt
   elaborate-linked′ m (closed e) r = elaborate-linked′ m e r , tt

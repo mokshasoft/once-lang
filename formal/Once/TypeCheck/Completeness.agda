@@ -18,16 +18,16 @@
 
 module Once.TypeCheck.Completeness where
 
-open import Data.Bool using (true; false)
+open import Data.Bool.Base using (true; false)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Fin using (Fin)
-open import Data.List using ([]; _∷_)
-open import Data.Maybe using (just; nothing)
-open import Data.Nat using (ℕ; _<_)
-open import Data.Product using (∃-syntax; Σ-syntax; _×_; _,_; proj₁; proj₂)
+open import Data.List.Base using ([]; _∷_)
+open import Data.Maybe.Base using (just; nothing)
+open import Data.Nat.Base using (ℕ; _<_)
+open import Data.Product.Base using (∃-syntax; Σ-syntax; _×_; _,_; proj₁; proj₂)
 open import Data.String using (String; _≟_)
-open import Data.Sum using (inj₁; inj₂)
-open import Data.Unit using (tt)
+open import Data.Sum.Base using (inj₁; inj₂)
+open import Data.Unit.Base using (tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; subst)
 open import Relation.Nullary using (yes; no; ¬_; Dec)
 open import Once.Spec.Name using (canonical; own)
@@ -126,7 +126,7 @@ module _ {m} {ctx : NamedCtx m} (P : Pack ctx) where
 
 import Once.Type.Poly as TP
 import Once.Type
-open import Data.Unit using (tt)
+open import Data.Unit.Base using (tt)
 
 -- the answer, at an equal type
 at-type : ∀ {m} (ctx : NamedCtx m) (e : Raw.Expr) {A A′ : ST.Ty m} {Ψ}

@@ -2302,7 +2302,9 @@ du_elaborate'45'linked'8242'_1128 v0 v1 v2 v3 v4 v5 v6
                 du_elaborate'45'linked'8242'_1128 (coe v0) (coe v1) (coe v2)
                 (coe v3) (coe v10) (coe v13) (coe v6))
       MAlonzo.Code.Once.Surface.Syntax.C_sigOp_238 v9 v10 v11
-        -> coe du_sigOp'45'linked_1034 (coe v0) (coe v9) (coe v11) (coe v6)
+        -> coe
+             du_sigOp'45'linked_1034 (coe v0) (coe v9) (coe v11)
+             (coe MAlonzo.Code.Agda.Builtin.Sigma.d_fst_28 (coe v6))
       MAlonzo.Code.Once.Surface.Syntax.C_closure_246 v10
         -> coe
              MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32 (coe v6)

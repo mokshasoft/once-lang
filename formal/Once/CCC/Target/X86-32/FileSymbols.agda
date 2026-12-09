@@ -13,13 +13,13 @@ module Once.CCC.Target.X86-32.FileSymbols where
 
 import Data.Nat
 open import Data.List using ([]; _∷_; _++_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; cong₂; trans; sym)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong; cong₂; trans)
 open import Once.Type using (fits-int; fits-float)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Codegen.ImageSymbols using (instr-defs; instr-refs; adefs; arefs; part-refs; stack-refs)
 open import Once.CCC.Target.X86-32.AbstractToX86-32 using (ropnd-of; reg-for; compile-abstract; compile-trace; fits-or-out; room-code; room-fits?; start-tail; part; heap-room; stack-room; heap-code; stack-code; room-code′; lower-code; lower-pick)
 open import Data.List.Properties using (++-assoc)
-open import Data.Bool using (Bool; true; false)
+open import Data.Bool.Base using (Bool; true; false)
 open import Once.Target.SymbolFresh using (host-exhausted-symbol; alloc-record-symbol)
 open import Once.CCC.Target.X86-32.File using (label-defs; refs; ref-syms)
 open import Once.CCC.Target.X86-32.Syntax using (Program; Operand; reg; mem; imm; base+disp; mov; sub)
@@ -31,7 +31,7 @@ open import Data.List using (map)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All
 import Data.List.Relation.Unary.All.Properties
-open import Data.Product using (_×_; _,_; proj₁; proj₂)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 import Once.SigOp.Info
 
 -- D488: a check is its code or its call; both define nothing and reference `once_exhausted`

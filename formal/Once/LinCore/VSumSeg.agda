@@ -15,17 +15,15 @@ open import Data.Nat using (ℕ)
 import Data.Nat
 open import Data.List using (List; []; _∷_)
 import Data.List
-open import Data.Maybe using (Maybe; just)
-open import Data.Product using (Σ; _×_; _,_)
+open import Data.Product.Base using (Σ; _×_; _,_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst)
-open import Relation.Nullary using (¬_)
-open import Data.Bool using (false)
+open import Relation.Nullary.Negation.Core using (¬_)
+open import Data.Bool.Base using (false)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
-open import Once.Memory.HeapAddress using (HeapLocation)
 open import Data.List.Membership.Propositional using (_∈_)
 
 module Once.LinCore.VSumSeg

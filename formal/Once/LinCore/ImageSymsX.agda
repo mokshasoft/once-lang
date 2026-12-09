@@ -21,7 +21,7 @@ module Once.LinCore.ImageSymsX
   (bw : Base → ℕ)
   where
 
-open import Data.Nat using (zero; suc; _+_; _≤_; _<_; z≤n; s≤s)
+open import Data.Nat using (zero; suc; _+_; _≤_; z≤n; s≤s)
 import Data.Nat.Properties
 open import Data.List using (List; []; _∷_; _++_)
 open import Data.List.Membership.Propositional using (_∈_)
@@ -31,15 +31,15 @@ open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All
 import Data.List.Relation.Unary.All.Properties
 open import Data.List.Relation.Unary.AllPairs using (AllPairs; []; _∷_)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Maybe.Base using (just; nothing)
+open import Data.Product.Base using (Σ; _×_; _,_)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong; subst)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
-open import Once.CCC.Label using (LabelId; EntryId; module LabelId)
+open import Once.CCC.Label using (LabelId; module LabelId)
 open import Once.CCC.Codegen.AllocExpand
 open Classes
 open import Once.LinCore.LabelsC fmt ans bw using (module LabsC)
@@ -47,7 +47,7 @@ open import Once.LinCore.LabelsC fmt ans bw using (module LabsC)
 module X {FS : FrameSemantics} (C : Classes) where
   open FlatMachine {FS} using (fetch; label-of?; entry-of?)
   open LabsC {FS} using (Labs; lab; Labs-++; Ents; ent; Ents-++)
-  open import Once.CCC.Codegen.AllocExpandPc {FS} using (off; exp-view; ExpView; ev-alloc; ev-free; ev-chain; ev-start; ev-same)
+  open import Once.CCC.Codegen.AllocExpandPc {FS} using (exp-view; ExpView; ev-alloc; ev-free; ev-chain; ev-start; ev-same)
 
   ------------------------------------------------------------------------
   -- ★ What the expansion holds

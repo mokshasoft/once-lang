@@ -12,8 +12,8 @@
 module Once.CCC.Target.X86-64.Emit where
 
 open import Data.Nat.Show using () renaming (show to showNat)
-open import Data.String using (String; _++_)
-open import Data.List using (foldr)
+open import Data.String.Base using (String; _++_)
+open import Data.List.Base using (foldr)
 
 -- Import X86-64 syntax
 open import Once.CCC.Target.X86-64.Syntax

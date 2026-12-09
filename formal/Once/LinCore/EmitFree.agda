@@ -14,26 +14,23 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _<ᵇ_; _≡ᵇ_)
-open import Data.Bool using (Bool; true; false; if_then_else_; _∧_)
-open import Data.List using (List; []; _∷_; _++_)
+open import Data.Nat using (ℕ; zero; suc; _+_; _<ᵇ_)
+open import Data.Bool using (true; false; if_then_else_; _∧_)
+open import Data.List.Base using (List; []; _∷_)
 open import Data.Maybe using (Maybe; just; nothing)
 import Data.Maybe
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 import Data.Nat
-import Data.Nat.Properties
-open import Data.Empty using (⊥; ⊥-elim)
-open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; cong₂; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Once.Spec.Numerics using (TargetNum)
-open import Once.Spec.Name using (CanonicalName)
 open import Once.CCC.Label using (EntryId)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
-open import Once.CCC.Machine.Locations using (ValueLocation; AtStack; AtDynamic)
+open import Once.CCC.Machine.Locations using (AtStack; AtDynamic)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.LinCore.Flat using (Lit)
 open import Once.Memory.HeapAddress using (module HeapRef; module HeapLocation; offsetHL)
-open import Data.Unit using (tt)
+open import Data.Unit.Base using (tt)
 
 module Once.LinCore.EmitFree (fmt : TargetNum) {FS : FrameSemantics} where
 
@@ -50,7 +47,7 @@ open AbstractExec {FS} using (reg-guard; reg-rd; freeBlock; freeMem; freeMark; f
 open ExecFinal {FS} using (exec-load-with-value)
 open import Once.LinCore.EmitStop fmt {FS} using (module Stopped; HeapNS; module Words)
 
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 
 -- a free clears cell by cell: agreeing cells stay agreeing
 free-at : ∀ o (m₁ m₂ : HeapMem FS) hl → m₁ hl ≡ m₂ hl → freeAtMem o m₁ hl ≡ freeAtMem o m₂ hl

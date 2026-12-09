@@ -32,14 +32,14 @@
 
 module Once.Adequacy.ArchCorrectness.Interface where
 
-open import Data.Nat using (ℕ; suc; _≤_)
+open import Data.Nat.Base using (ℕ; suc; _≤_)
 open import Data.List using (List; []; _∷_)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.String using (String)
-open import Data.Bool using (false)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.String.Base using (String)
+open import Data.Bool.Base using (false)
 import Data.List.Relation.Unary.All
-open import Relation.Binary.PropositionalEquality using (_≡_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.Spec.Trace using (Tr; _⊑ᵗ⟨_⟩_)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi; module FrameSemantics)
@@ -58,7 +58,7 @@ open import Once.SigOp.Info using (SigOpInfo; External; module SigOpInfo)
 open import Once.Target.Symbol using (once-symbol-path)
 open import Once.Denotation.Program using (IRProgram; runIR)
 open import Once.Denotation.Approx using (Ap; approx; endAp)
-open import Data.Unit using (⊤)
+open import Data.Unit.Base using (⊤)
 import Once.IR.Semantics.Trace as TM
 import Once.Adequacy.ArchCorrectness.FlatCore.RunContext
 import Once.CCC.Machine.FlatStoreWF

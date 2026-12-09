@@ -18,20 +18,20 @@
 
 module Once.Arith.SigOp.DigestInjective where
 
-open import Data.Bool using (true)
+open import Data.Bool.Base using (true)
 open import Data.Char using (Char; isDigit)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.Integer using (ℤ; +_; -[1+_])
-open import Data.List using (List; []; _∷_; _++_)
+open import Data.Integer.Base using (ℤ; +_; -[1+_])
+open import Data.List.Base using (List; []; _∷_; _++_)
 open import Data.List.Properties using (++-assoc; ∷-injectiveˡ; ∷-injectiveʳ; ++-identityʳ; ++-cancelˡ)
 open import Data.List.Relation.Unary.All using (All; []; _∷_) renaming (map to All-map)
-open import Data.Nat using (ℕ; suc)
+open import Data.Nat.Base using (ℕ; suc)
 open import Data.Nat.Show.Properties using (charsInBase-injective)
 open import Data.Nat.Show using (charsInBase)
-open import Data.List using (length)
-open import Data.Product using (Σ; _×_; _,_; proj₂)
+open import Data.List.Base using (length)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₂)
 open import Data.String using (String; toList) renaming (_++_ to _++ˢ_)
-open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; cong₂; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong; cong₂; subst)
 
 open import Once.Postulates using (toList-++)
 open import Once.Target.Symbol using (showNat; once-symbol-own; mangle-component)

@@ -14,24 +14,23 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _≤_; s≤s; z≤n)
+open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _≤_)
 import Data.Nat
 open import Data.Nat.Properties using (≤-trans; ≤-refl; ≤-reflexive; <⇒≢; m≤n+m; <-≤-trans; +-suc)
 import Data.Nat.Properties
-open import Data.List using (List; []; _∷_; _++_; length)
+open import Data.List using (List; []; _∷_; _++_)
 import Data.List
 import Data.List.Properties
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Bool using (true; false)
-open import Data.Unit using (tt)
-open import Data.Empty using (⊥; ⊥-elim)
-open import Function using (case_of_)
-open import Relation.Nullary using (¬_; Dec; yes; no)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Data.Maybe.Base using (Maybe; just)
+open import Data.Product.Base using (_,_; proj₁; proj₂)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+open import Data.Bool.Base using (false)
+open import Data.Unit.Base using (tt)
+open import Function.Base using (case_of_)
+open import Relation.Nullary.Negation.Core using (¬_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
@@ -45,15 +44,15 @@ module Once.LinCore.VLandCopyR
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt using (One; Defs; LTm; LF; μt; Kone; _⊕f_; LoopL; copyPick)
+open import Once.LinCore.Core fmt using (One; Defs; LTm; μt; Kone; _⊕f_; LoopL; copyPick)
 open import Once.LinCore.StepOp fmt ans bw using (ioEvent)
 open import Once.LinCore.Image fmt bw
 open import Once.LinCore.ImageRun fmt ans bw using (Ret; StepI)
 open import Once.LinCore.ImageSim fmt ans bw using (done)
-open import Once.LinCore.HeldI fmt ans bw using (InvI; module InvI; inv-stepH; InvH; module InvH)
-open import Once.LinCore.Code fmt bw using (_∣_; Cfg; _∥_; Slots; Stk; _∷ˢ_; vw; ln; []ᵉ; []ˢ)
+open import Once.LinCore.HeldI fmt ans bw using (InvI; module InvI; inv-stepH)
+open import Once.LinCore.Code fmt bw using (_∣_; _∥_; Slots; Stk; _∷ˢ_; vw; ln; []ᵉ; []ˢ)
 open import Once.LinCore.Keys fmt bw
-open import Once.LinCore.Values fmt bw using (MV; mone; copy; Id; serial)
+open import Once.LinCore.Values fmt bw using (MV; mone; copy; Id)
 open import Once.LinCore.Events fmt ans bw using (play; ios; ios-copy; Heap)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VWords fmt ans bw using (module VRelW)

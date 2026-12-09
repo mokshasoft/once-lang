@@ -15,12 +15,12 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; _≤_)
-open import Data.List using ([])
+open import Data.Nat.Base using (ℕ; _≤_)
+open import Data.List.Base using ([])
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.Bool using (true)
-open import Data.Product using (proj₁)
-open import Relation.Binary.PropositionalEquality using (_≡_)
+open import Data.Bool.Base using (true)
+open import Data.Product.Base using (proj₁)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 open import Once.SigOp.Info using (SigOpInfo)
 open import Once.LinCore.Flat using (Base)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi)

@@ -24,7 +24,7 @@
 
 module Once.Target.X86-32.PhysReg where
 
-open import Data.String using (String)
+open import Data.String.Base using (String)
 
 data Reg : Set where
   eax ebx ecx edx esi edi ebp esp : Reg
@@ -57,7 +57,7 @@ owner esp = ccc
 -- registers, so k = 0 ⇒ the save/restore fallback (0.55's arith-borrows).
 ------------------------------------------------------------------------
 
-open import Data.List using (List; [])
+open import Data.List.Base using (List; [])
 import Data.List.Relation.Unary.All as All
 
 arith-budget : List Reg

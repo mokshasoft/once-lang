@@ -12,13 +12,13 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ)
-open import Data.List using (List; []; _∷_; _++_)
+open import Data.Nat.Base using (ℕ)
+open import Data.List.Base using (List; []; _∷_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.All.Properties using (++⁺)
-open import Data.Product using (Σ; _×_; _,_; proj₂)
-open import Data.Unit using (tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst)
+open import Data.Product.Base using (Σ; _,_; proj₂)
+open import Data.Unit.Base using (tt)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
@@ -30,21 +30,18 @@ module Once.LinCore.VBaseP
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt using (One; Defs; LTm; Tm)
+open import Once.LinCore.Core fmt using (One; Defs; LTm)
 open import Once.LinCore.Image fmt bw using (Codeᴵ; _⨾_; prim)
 open import Once.LinCore.ImageRun fmt ans bw using (Ret; StepI)
 open import Once.LinCore.Code fmt bw using (_∣_; _∥_; Slots; Stk; _∷ˢ_)
 open import Once.LinCore.Values fmt bw using (MV; mone; Trace; freeAll; mpair; minl; minr; mbase; mmu; mct; mfn; mnu; tmp)
-open import Once.LinCore.Events fmt ans bw using (Run; gives; r-move; r-leaf; r-∘; r-⊗; r-view; r-call; r-cata; r-cata-reuse;
-  r-bcata; r-lend; r-op; r-iter; r-tmp; lf-dup; lf-drop; lf-In; lf-Outμ; lf-copy; lf-lam; lf-lamω; lf-lamωᶜ; lf-unf;
-  vw-case₁; vw-case₂; vw-caseE₁; vw-caseE₂; vw-fst; vw-lift; vw-out; vw-snd;
-  cl-app; cl-bapp; cl-ev; cl-bev; cl-bevᶜ; cl-evωᶜ; cl-evω; cl-nout; ios)
+open import Once.LinCore.Events fmt ans bw using (Run; gives; r-move; r-leaf; r-∘; r-⊗; r-view; r-call; r-cata; r-cata-reuse; r-lend; r-op; r-iter; r-tmp; lf-dup; lf-drop; lf-In; lf-Outμ; lf-copy; lf-lam; lf-lamω; lf-lamωᶜ; lf-unf; vw-case₁; vw-case₂; vw-lift; cl-app; cl-ev; cl-evωᶜ; cl-evω; cl-nout)
 open import Once.LinCore.Free using (Weave; w-[]; w-run; w-tmp)
 open import Once.LinCore.HeldI fmt ans bw using (InvH; InvI; module InvI)
 open import Once.LinCore.VCode fmt using (VFun)
 open import Once.LinCore.VLower fmt bw using (renP; Ren; ren; code; _∥ₙ_; Nm)
 open import Once.LinCore.VOff fmt ans bw using (Inj)
-open import Once.LinCore.VBaseR fmt ans bw using (HFree; NoA; NoAlloc; inj-keep; Mute; mute-na; mute-nio)
+open import Once.LinCore.VBaseR fmt ans bw using (inj-keep; Mute; mute-na; mute-nio)
 import Once.LinCore.VRel
 import Once.LinCore.VBaseR
 import Once.LinCore.VStepPrim

@@ -15,12 +15,12 @@
 
 open import Data.Nat using (ℕ; suc; _+_)
 import Data.Nat.Properties
-open import Data.List using (List; []; _∷_; _++_; length)
+open import Data.List.Base using (List; []; _∷_; _++_; length)
 open import Data.Maybe using (Maybe; just)
 import Data.Maybe
-open import Data.Product using (_×_; _,_; proj₁; proj₂)
-open import Data.Sum using (inj₁; inj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Data.Sum.Base using (inj₁; inj₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base)
@@ -40,7 +40,7 @@ open import Once.LinCore.Core fmt
 open import Once.LinCore.Flat using (Base; int; float; ⟦_⟧b)
 open import Once.LinCore.NbEPLinCore fmt ans
 open import Once.LinCore.Events fmt ans bw using (er)
-open import Once.LinCore.Values fmt bw using (MV; mone; mpair; minl; minr; mbase; wsz)
+open import Once.LinCore.Values fmt bw using (MV; wsz)
 open import Once.LinCore.Keys fmt bw using (Univ)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.Lower fmt bw using (flatB)

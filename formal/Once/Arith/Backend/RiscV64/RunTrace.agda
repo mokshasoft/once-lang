@@ -12,12 +12,12 @@
 
 module Once.Arith.Backend.RiscV64.RunTrace where
 
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Bool using (true)
-open import Data.String using (String)
-open import Data.Nat using (ℕ; suc)
-open import Data.Product using (_×_; uncurry)
-open import Data.List using (List)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Bool.Base using (true)
+open import Data.String.Base using (String)
+open import Data.Nat.Base using (ℕ; suc)
+open import Data.Product.Base using (_×_; uncurry)
+open import Data.List.Base using (List)
 
 open import Once.Arith.Backend.XInstr.Syntax using (XInstr)
 open import Once.Target.RiscV64.PhysReg using (Reg; a0)

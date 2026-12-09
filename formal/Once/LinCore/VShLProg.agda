@@ -14,7 +14,7 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; _+_)
+open import Data.Nat.Base using (ℕ)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
@@ -22,14 +22,12 @@ open import Once.LinCore.Flat using (Base)
 
 module Once.LinCore.VShLProg (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) {FSm : FrameSemantics} where
 
-open import Data.Bool using (true)
-open import Data.List using (List; []; _∷_; length)
+open import Data.Bool.Base using (true)
+open import Data.List.Base using (List; []; length)
 open import Data.List.Relation.Unary.All using (All)
-open import Data.List.Membership.Propositional using (_∈_)
-open import Data.Maybe using (just; nothing)
-open import Data.Product using (_×_; _,_)
-open import Data.Unit using (tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans)
+open import Data.Maybe.Base using (just; nothing)
+open import Data.Unit.Base using (tt)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; trans)
 open import Once.CCC.Machine.SMCore using (AbstractInstr; RegOps)
 open import Once.CCC.Label using (e-fn)
 open import Once.LinCore.Flat using (Lit)

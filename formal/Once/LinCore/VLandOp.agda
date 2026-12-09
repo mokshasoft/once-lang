@@ -15,10 +15,10 @@
 
 open import Data.Nat using (ℕ)
 import Data.Nat.Properties
-open import Data.List using (List; _∷_)
-open import Data.Product using (Σ; _×_; _,_)
-open import Function using (case_of_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Data.List.Base using (List; _∷_)
+open import Data.Product.Base using (_×_; _,_)
+open import Function.Base using (case_of_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)

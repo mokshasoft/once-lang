@@ -40,8 +40,8 @@
 
 module Once.Adequacy.ArchCorrectness.FlatCore.RegRoles where
 
-open import Data.Nat using (ℕ; _<_)
-open import Data.Unit using (⊤)
+open import Data.Nat.Base using (ℕ; _<_)
+open import Data.Unit.Base using (⊤)
 open import Once.CCC.Machine.SMCore using (AbstractReg; Output; Input1; Gp)
 
 data Role : Set where

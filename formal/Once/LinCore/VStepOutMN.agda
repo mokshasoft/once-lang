@@ -18,7 +18,7 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _≤_; s≤s; z≤n)
+open import Data.Nat using (ℕ; suc; _+_; _<_; _≤_; s≤s; z≤n)
 import Data.Nat
 import Data.Nat.Properties
 open import Data.List using (List; []; _∷_; _++_; length)
@@ -26,12 +26,12 @@ import Data.List
 import Data.List.Properties
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Bool using (true; false)
-open import Relation.Nullary using (¬_)
+open import Data.Maybe.Base using (just)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Bool.Base using (true; false)
+open import Relation.Nullary.Negation.Core using (¬_)
 import Data.Empty
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
@@ -43,24 +43,23 @@ module Once.LinCore.VStepOutMN
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt using (One; Defs; LTm; LTy; LF; μt; LF∙; Kone; _⊕f_; lOutμ)
+open import Once.LinCore.Core fmt using (One; Defs; LTm; μt; LF∙; Kone; _⊕f_; lOutμ)
 open import Once.LinCore.Image fmt bw
 open import Once.LinCore.ImageRun fmt ans bw using (Ret; StepI)
-open import Once.LinCore.Code fmt bw using (_∣_; Cfg; _∥_; Slots; Stk; _∷ˢ_)
+open import Once.LinCore.Code fmt bw using (_∣_; _∥_; Slots; Stk; _∷ˢ_)
 open import Once.LinCore.Keys fmt bw
 open import Once.LinCore.Values fmt bw using (MV; mmu; wsz; minl; minr; mone; Id)
 open import Once.LinCore.Events fmt ans bw using (cnt; δ; δ-same; Run; gives)
 open import Once.LinCore.HeldI fmt ans bw using (InvH; module InvH; InvI)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VWords fmt ans bw using (module VRelW; ordW; lastW; initW)
-open import Once.LinCore.VCode fmt using (VFun; VCode; vblock; brt; jmp; vtag; vfree; _⨾_; module Machine; module Step)
+open import Once.LinCore.VCode fmt using (VFun; VCode; brt; jmp; vtag; vfree; _⨾_; module Machine; module Step)
 open import Once.LinCore.VLower fmt bw
 open import Once.LinCore.VLowBlocks fmt bw using (Fin; module G; bAt; grows-same; freshN-≤)
 open import Once.LinCore.VLowAt fmt bw
 open import Once.LinCore.VOff fmt ans bw using (Inj)
 open import Once.LinCore.VPRun fmt ans bw using (prun; out-inv)
 open import Once.LinCore.VBaseR fmt ans bw using (Mute)
-open import Function using (case_of_)
 import Once.LinCore.VRel
 import Once.LinCore.VNames
 import Once.LinCore.VLoad
@@ -74,7 +73,7 @@ import Once.LinCore.VStepTag
 import Once.CCC.Codegen.ChainFreeOk
 import Once.LinCore.VRes
 import Once.LinCore.VTrS
-open import Data.Unit using (tt)
+open import Data.Unit.Base using (tt)
 
 module SMN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
            (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)

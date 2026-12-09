@@ -14,35 +14,33 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _≤_; s≤s; z≤n)
+open import Data.Nat using (ℕ; suc; _+_; _<_; _≤_; s≤s; z≤n)
 import Data.Nat
 import Data.Nat.Properties
 open import Data.List using (List; []; _∷_; length; _++_)
 import Data.List.Properties
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All
-open import Data.Maybe using (Maybe; just; nothing; maybe′)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (inj₁)
-open import Data.Unit using (tt)
-open import Data.Bool using (false)
-open import Function using (case_of_)
-open import Relation.Nullary using (¬_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
+open import Data.Maybe.Base using (just; nothing; maybe′)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Unit.Base using (tt)
+open import Data.Bool.Base using (false)
+open import Function.Base using (case_of_)
+open import Relation.Nullary.Negation.Core using (¬_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Label using (LabelId)
-open import Data.List.Membership.Propositional using (_∈_)
 
 module Once.LinCore.VStepHdr
   (fmt : TargetNum) (ans : FFIAnswers)
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt using (One; Defs; LTm; LTy; Tm; _⊗t_; Gd; llam; Fn; Kd; Gr)
+open import Once.LinCore.Core fmt using (One; Defs; LTm; Tm; _⊗t_; Gd; llam; Fn; Kd)
 open import Once.LinCore.StepOp fmt ans bw using (ioEvent)
 open import Once.LinCore.Image fmt bw
 open import Once.LinCore.ImageRun fmt ans bw using (Ret; StepI)

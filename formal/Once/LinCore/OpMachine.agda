@@ -16,8 +16,8 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ)
-open import Data.List using (List; []; _∷_; _++_)
+open import Data.Nat.Base using (ℕ)
+open import Data.List.Base using (List; []; _∷_)
 open import Data.List.Membership.Propositional using (_∈_)
 import Once.IR.Semantics.Boundary
 import Once.Type
@@ -25,15 +25,14 @@ import Once.Contract
 open import Data.Maybe using (Maybe; just; nothing)
 import Data.Maybe
 import Once.Type.Core
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Unit using (⊤; tt)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Sum.Base using (inj₁; inj₂)
 open import Once.CCC.Machine.Locations using (AtStack)
-open import Data.Bool using (true)
+open import Data.Bool.Base using (true)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Once.Type.Core using (isUnit?)
 open import Relation.Nullary using (Dec; yes; no)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.LinCore.Flat using (Base)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi; module FrameSemantics)
 open import Once.CCC.Machine.SMCore
@@ -56,7 +55,7 @@ open import Once.IR.Semantics.Trace using (T)
 open Sig using (info)
 open import Once.LinCore.NbEPLinCore fmt ans
 open import Once.LinCore.Events fmt ans bw using (er; OpPath; p-ret; p-call; p-halt)
-open import Once.LinCore.Values fmt bw using (MV; mone; mbase; mpair; mvF; Trace)
+open import Once.LinCore.Values fmt bw using (MV; mbase; mpair; mvF; Trace)
 import Once.LinCore.Events
 open import Once.LinCore.Keys fmt bw using (Univ)
 open import Once.LinCore.Total fmt ans bw using (WTr; CutOp; CutAt; c-here; c-call)
@@ -311,7 +310,6 @@ module OM (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue Mach)
   open import Once.Res using (Res; stopped; mapRes)
   open import Once.SigOp.Info using (blockV; primV; ffiV)
   open import Once.Arith.Prim using (ArithPrim; p-add; p-sub; p-mul; p-div; p-mod; p-neg; p-fadd; p-fsub; p-fmul; p-fdiv; p-i2f; p-cmp; p-fneg; p-fcmp)
-  open import Once.Arith.Type using (NInt; NFloat)
 
   OpValAt : ∀ {A B} n (c : SigOpSem A B) (bA : ST.Base ST.∅ₖ A) (bB : ST.Base ST.∅ₖ B) → Set
   OpValAt n c bA bB = ∀ {x : MV ⌜ flatB bA ⌝} {y₀ tp L L′}

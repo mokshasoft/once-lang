@@ -17,21 +17,21 @@
 
 open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _≟_; _<ᵇ_; _≤?_; _<?_; _<_; _≤_)
 open import Data.Nat.Properties using (+-identityʳ; +-suc; +-comm; <-≤-trans; ≤-trans; ≤-reflexive; +-monoˡ-<; +-monoʳ-<; +-monoʳ-≤; ∸-+-assoc; m≤n+m; m≤m+n; m∸n+n≡m)
-open import Data.List using (List; []; _∷_; _++_; length)
+open import Data.List.Base using (List; []; _∷_; _++_; length)
 open import Data.List.Properties using (length-++)
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Bool using (false; true; T; _∨_; if_then_else_)
 open import Data.Nat using (_≡ᵇ_)
 open import Data.Nat.Properties using (≡ᵇ⇒≡)
-open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-++⁻)
 open import Data.List.Relation.Unary.Any using (here)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Unit using (⊤; tt)
+open import Data.Unit.Base using (⊤; tt)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Relation.Nullary using (yes; no; ¬_; Dec)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
 open import Once.CCC.Machine.Locations using (ValueLocation; AtStack; AtDynamic)
 open import Once.Memory.HeapAddress using (heap-loc; mkHeapRef; HeapLocation; HeapRef)
@@ -585,7 +585,7 @@ opaque
 
 open import Once.LinCore.MoveCode using (mvSSd)
 open import Data.Nat.Properties using (m<1+n⇒m<n∨m≡n; m<n⇒m<1+n; n<1+n; <⇒≢; +-cancelˡ-≡)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 
 record MovedD (fs fs′ : FlatState) (a b n : ℕ) : Set where
   field

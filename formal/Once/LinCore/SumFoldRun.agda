@@ -14,14 +14,14 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_)
-open import Data.Bool using (Bool; true; false; _∧_)
-open import Data.Integer using (ℤ)
-open import Data.Unit using (⊤; tt)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.List using (List; []; _∷_; _++_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; cong₂)
+open import Data.Nat.Base using (ℕ; zero; suc; _+_)
+open import Data.Bool.Base using (Bool; true; false; _∧_)
+open import Data.Integer.Base using (ℤ)
+open import Data.Unit.Base using (⊤; tt)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.List.Base using (List; []; _∷_; _++_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; trans; cong₂)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; int; float; ⟦_⟧b)
@@ -34,8 +34,7 @@ module Once.LinCore.SumFoldRun
 open import Once.LinCore.Core fmt
 open import Once.LinCore.CoreOpt fmt using (SV; sv-unit; sv-pair; sv-inl; sv-inr; sv-var; sv-int; sv-op; sev; envOf;
   sumFold?; whenB; isIntList; isInt; constOf; addOf; addIf; isAdd; m2)
-open import Once.LinCore.SevSound fmt ans bw using (Asg; Mt; m-unit; m-pair; m-inl; m-inr; m-var; m-int; m-op;
-  Out; sound; m2-inv; nio-++)
+open import Once.LinCore.SevSound fmt ans bw using (Asg; Mt; m-unit; m-pair; m-inl; m-inr; m-var; m-int; Out; sound; m2-inv; nio-++)
 open import Once.LinCore.Values fmt bw using (MV; mone; mpair; minl; minr; mbase; mmu; Trace)
 open import Once.LinCore.Events fmt ans bw using (Run; gives; go-on; fm-gives; er; ios; ios-late; late;
   r-cata; m-id; m-b; m-one; m-inl; m-inr; m-pair)

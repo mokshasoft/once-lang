@@ -34,12 +34,12 @@ open import Data.Maybe using (Maybe; just; nothing)
 open import Data.List using (List; []; _∷_; _++_; length; take; drop)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Unit using (⊤; tt)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+open import Data.Unit.Base using (⊤; tt)
 import Data.List.Properties
 import Data.Nat.Properties
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Once.CCC.Machine.SMCore using (AbstractInstr)
 open import Once.LinCore.Flat using (Lit)
 open import Once.LinCore.Core fmt using (LTy)
@@ -47,12 +47,12 @@ open import Once.LinCore.Values fmt bw using (wsz)
 open import Once.LinCore.Image fmt bw
 open import Once.LinCore.Keys fmt bw using (Univ; cty; allK)
 open import Once.LinCore.Lower fmt bw using (nameOf; idx)
-open import Once.LinCore.VCode fmt using (VFun; VBlock; vblock; module VBlock; VIns; VCode; _⨾_; jmp; brt; ret; leave)
+open import Once.LinCore.VCode fmt using (VFun; VBlock; vblock; module VBlock; VIns; VCode; _⨾_; leave)
 open import Once.LinCore.VAlloc fmt using (memN; useI; defI; blockAt)
 open import Once.LinCore.VCheckSound fmt using (codeT; tgtOK; callI; callsC; callOK; allI; retC; uniqB)
 open import Once.LinCore.VPvDefd fmt using (Sub)
 open import Once.LinCore.VPvValid fmt using (mem-++ˡ; mem-++ʳ)
-open import Once.LinCore.VShScope fmt using (Sc; sc-weak; _⊆_; ⟨_⟩; mem-++′; sub-++ʳ; ⊆-++ˡ; ⊆-++ʳ; _∈ₙ_; ∈h; ∈t; ∈ₙ-mem)
+open import Once.LinCore.VShScope fmt using (Sc; sc-weak; _⊆_; ⟨_⟩; mem-++′; sub-++ʳ; ⊆-++ˡ; ⊆-++ʳ; ∈h; ∈ₙ-mem)
 open import Once.LinCore.VLower fmt bw
 import Once.LinCore.EmitVop
 

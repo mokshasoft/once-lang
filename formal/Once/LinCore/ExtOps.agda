@@ -2,16 +2,17 @@
 -- Copyright (C) 2025-2026 Jonas Claesson
 
 ------------------------------------------------------------------------
--- Once.LinCore.ExtOps — plan 0.159 (D752): ★ THE BRIDGE'S PROGRAM'S
--- EXTERNAL OPS ARE NAMED AS THE WORLD DECLARES THEM, so their symbols are
--- no arith block's (`ExtNames.ExtOK`).
+-- Once.LinCore.ExtOps — plan 0.159 (D752, D753 amended): ★ THE BRIDGE'S
+-- PROGRAM'S EXTERNAL OPS ARE NAMED BY ITS REFERENCES, word names, so their
+-- symbols are no arith block's (`ExtNames.ExtOK`).
 --
 -- `ExprOps`' traversal at the predicate `De s = ExtOK (info s)` (its
 -- generic part, `OK`/`DefsOK`/`univ-ok`, is `ExprOps`' own; its bridge
 -- part is stated at `ExprOps.Ops.Dc`, whose `Declared` says nothing of an
 -- emit's or a halt's name, so it is restated here at `De`, case for case).
--- The leaves: an FFI reference's op is named by its declaration
--- (`ExtNames.decl-nb`, the world's premise); a numeric op and `toFloat`
+-- The leaves: an FFI reference's op is named by the reference, a word name
+-- (`ElaborateLinked.DeclIn`, the checker's D329 guard; `ExtNames.word-nb`);
+-- a numeric op and `toFloat`
 -- are primitives (internal); a miss halts by the unlinked op
 -- (`ExtNames.unlinked-nb`); `as-block` keeps an external op
 -- (`ExtNames.ext-as-block`).
@@ -19,14 +20,14 @@
 
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.LinCore.Flat using (Base)
-open import Data.Nat using (ℕ)
+open import Data.Nat.Base using (ℕ)
 
 module Once.LinCore.ExtOps (fmt : TargetNum) (bw : Base → ℕ) where
 
 open import Agda.Builtin.Equality using (_≡_; refl)
-open import Data.Unit using (⊤; tt)
-open import Data.Product using (_×_; _,_)
-open import Data.List using (List; []; _∷_; _++_)
+open import Data.Unit.Base using (⊤; tt)
+open import Data.Product.Base using (_×_; _,_)
+open import Data.List.Base using (List; []; _∷_)
 open import Data.List.Membership.Propositional using (_∈_)
 
 open import Once.LinCore.Core fmt
@@ -35,24 +36,21 @@ open Sig using (info)
 open import Once.LinCore.Keys fmt bw using (univ; module Univ)
 open Univ using (ops)
 open import Once.LinCore.ExprOps fmt bw using (OK; DefsOK; ε; _▸₁_; univ-ok)
-open import Once.LinCore.ExtNames using (ExtNames; ExtOK; decl-nb; unlinked-nb; ext-as-block)
+open import Once.LinCore.ExtNames using (ExtOK; word-nb; unlinked-nb; ext-as-block)
 
 ------------------------------------------------------------------------
 -- 2. ★ THE BRIDGE'S OPS (`ExprOps` §2, at `De`)
 ------------------------------------------------------------------------
 
-open import Relation.Binary.PropositionalEquality using (subst; subst₂)
+import Relation.Binary.PropositionalEquality
 open import Once.LinCore.LentFold fmt using (shapeL)
 open import Once.Contract using (ISig)
 open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo)
 open import Once.Arith.SigOp.AsBlock using (as-block)
 open import Once.LinCore.FromIR fmt using (⟪⌊⌋⟫-flat)
-import Once.IR as M
 open import Once.IRTy using (IRTy)
 import Once.Spec.Context as SC
-open import Once.Spec.Context using (Ctx; Usage; []; _∷_; _⊑ᵘ_; _⊑∷_)
-open import Once.Context using (z≤z; z≤o; z≤m; o≤o; o≤m; m≤m)
-import Once.Context
+open import Once.Spec.Context using (Ctx; Usage; []; _∷_)
 import Once.Spec.Grade as G
 import Data.Fin
 open import Once.LinCore.FromExpr fmt
@@ -64,12 +62,12 @@ open import Once.LinCore.PathUse
   using (LU; whole; onlyL; onlyR; bothLR; _⊑ₗ_; ⊑w; ⊑L; ⊑LB; ⊑R; ⊑RB; ⊑B; PUse; []; _∷_; _+ᵖ_; ⊑none; ⊑just; _⊑ᵖ_;
          ⊑ᵖ-+ˡ; ⊑ᵖ-+ʳ; ⊑ᵖ-trans; ⊑ᵖ-hdw; hdP; tlP; PC; here; inL; inR; plug; pathAt; agree-hd0)
 open import Once.Spec.Type using (Ty)
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Once.LinCore.Route fmt using (Rw; rid; _∘r_; _⊗r_; rρ; rρ⁻; rul; rul⁻; rassoc; rassoc⁻; rswap; rdup; rdrop; ⟦_⟧ʳ)
-open import Data.Bool using (false)
+open import Data.Bool.Base using (false)
 open import Once.LinCore.PassTr fmt using (copyIn)
 
-module Ops (Σι : ISig) (ex : ExtNames Σι) where
+module Ops (Σι : ISig) where
   -- an external op's symbol is no block's (D752)
   De : Sig → Set
   De s = ExtOK (info s)
@@ -93,11 +91,9 @@ module Ops (Σι : ISig) (ex : ExtNames Σι) where
 
   open import Once.LinCore.FromExpr fmt
     using (ty; Rs; Lq; opL; numL; sigL; mapT; callM; refL; coeL; coeR; clo; wrap; wrap₀; layerEq; lamOr; rdl?; CL; cl-def; cl-poly; cl-coe; cl-coeC; cl?; appC; fnCast; CD; cd-β; cd?; appD; BL; bl-lam; bl?; appβ; lamB; orBody; atEmpty⊗)
-  open import Once.Surface.Elaborate using (elaborate; numIR; sigOpIR)
   open import Once.TypeCheck.Table using (mapIR)
   open import Once.Surface.Map
     using (Map; mp-id; mp-fst; mp-snd; mp-terminal; mp-inl; mp-inr; mp-initial; mp-apply; mp-In; mp-Out; mp-toFloat)
-  open import Once.Surface.CoerceIR using (coeIR)
   open import Once.Spec.Sub using (_<:_; sub-void; sub-var; sub-unit; sub-int; sub-float; sub-arr; sub-*; sub-+; sub-μ; sub-ν)
   open import Once.Spec.Type using (Ty; Type; _⇒[_]_)
   import Once.Spec.Type as ST
@@ -106,8 +102,8 @@ module Ops (Σι : ISig) (ex : ExtNames Σι) where
   open import Once.Type.Concrete using (IsConcrete; con-base; con-fun)
   open import Once.Arith.SigOp.Builders using (numInfo; value-info; arrow-info)
   open import Once.Spec.Name using (CanonicalName)
-  open import Data.Maybe using (Maybe; just; nothing)
-  open import Data.Product using (Σ; proj₁; proj₂)
+  open import Data.Maybe.Base using (Maybe; just; nothing)
+  open import Data.Product.Base using (Σ; proj₁; proj₂)
   open import Relation.Binary.PropositionalEquality using (sym; cong)
   open import Relation.Nullary using (Dec; yes; no)
   open import Once.Surface.CoerceIR using (VoidFree; erase-eq)
@@ -120,9 +116,6 @@ module Ops (Σι : ISig) (ex : ExtNames Σι) where
   import Once.Surface.Syntax as S
   open import Once.Denotation.SurfaceRefs using (Refs)
   open import Once.Surface.CoerceIR using (voidFree?)
-  open import Once.Surface.Properties using (erase-arg-usage)
-  open import Once.Context using (_⊔ᵘ_; ⊑ᵘ-trans; ⊑ᵘ-refl; ⊑ᵘ-*One; ⊑ᵘ-*Many; ⊑ᵘ-⊔ˡ; ⊑ᵘ-⊔ʳ; ⊑ᵘ-+ʳ)
-  open import Once.Spec.Context using (_*ᵘ_; zeroUsage)
   open import Once.Spec.Name using (bare)
   open import Once.IRTy using (⌊wk₀⌋)
 
@@ -204,22 +197,22 @@ module Ops (Σι : ISig) (ex : ExtNames Σι) where
   -- (`ElaborateLinked.sigOpIR-linked`)
   ok-sigL : ∀ {L} (A : ST.Type) (name : CanonicalName) (c : IsConcrete A) → DeclIn Σι name A → OK De (sigL {L} A name c)
   ok-sigL (Dom ⇒[ G.mk-kind G.Zero (G.fin G.pureᶠ) ] Cod) name c@(con-fun bDom cCod) d =
-    ok-clo (ok-opL (value-info name ST.b-Unit cCod) (λ _ → decl-nb {Σι} {name} ex d) , _)
+    ok-clo (ok-opL (value-info name ST.b-Unit cCod) (λ _ → word-nb name (proj₂ d)) , _)
   ok-sigL (Dom ⇒[ G.mk-kind G.Zero G.eff ] Cod) name c@(con-fun bDom cCod) d =
-    ok-clo (ok-opL (arrow-info (G.mk-kind G.Zero G.eff) name ST.b-Unit cCod) (λ _ → decl-nb {Σι} {name} ex d) , _)
+    ok-clo (ok-opL (arrow-info (G.mk-kind G.Zero G.eff) name ST.b-Unit cCod) (λ _ → word-nb name (proj₂ d)) , _)
   ok-sigL (Dom ⇒[ G.mk-kind G.Zero (G.fin G.actᶠ) ] Cod) name c@(con-fun bDom cCod) d =
-    ok-clo (ok-opL (arrow-info (G.mk-kind G.Zero G.act) name ST.b-Unit cCod) (λ _ → decl-nb {Σι} {name} ex d) , _)
+    ok-clo (ok-opL (arrow-info (G.mk-kind G.Zero G.act) name ST.b-Unit cCod) (λ _ → word-nb name (proj₂ d)) , _)
   ok-sigL (Dom ⇒[ G.mk-kind G.One π ] Cod) name c@(con-fun bDom cCod) d =
-    ok-clo (ok-opL (arrow-info (G.mk-kind G.One π) name bDom cCod) (λ _ → decl-nb {Σι} {name} ex d) , _)
+    ok-clo (ok-opL (arrow-info (G.mk-kind G.One π) name bDom cCod) (λ _ → word-nb name (proj₂ d)) , _)
   ok-sigL (Dom ⇒[ G.mk-kind G.Many π ] Cod) name c@(con-fun bDom cCod) d =
-    ok-clo (ok-opL (arrow-info (G.mk-kind G.Many π) name bDom cCod) (λ _ → decl-nb {Σι} {name} ex d) , _)
+    ok-clo (ok-opL (arrow-info (G.mk-kind G.Many π) name bDom cCod) (λ _ → word-nb name (proj₂ d)) , _)
   ok-sigL _ name (con-base (ST.b-var {i = ()} _)) d
-  ok-sigL {L} _ name c@(con-base ib@ST.b-Unit) d = ok-opL {L} {One} (value-info name ST.b-Unit ib) (λ _ → decl-nb {Σι} {name} ex d) , tt
-  ok-sigL {L} _ name c@(con-base ib@ST.b-Void) d = ok-opL {L} {One} (value-info name ST.b-Unit ib) (λ _ → decl-nb {Σι} {name} ex d) , tt
-  ok-sigL {L} _ name c@(con-base ib@ST.b-Int) d = ok-opL {L} {One} (value-info name ST.b-Unit ib) (λ _ → decl-nb {Σι} {name} ex d) , tt
-  ok-sigL {L} _ name c@(con-base ib@ST.b-Float) d = ok-opL {L} {One} (value-info name ST.b-Unit ib) (λ _ → decl-nb {Σι} {name} ex d) , tt
-  ok-sigL {L} _ name c@(con-base ib@(ST.b-* a b)) d = ok-opL {L} {One} (value-info name ST.b-Unit ib) (λ _ → decl-nb {Σι} {name} ex d) , tt
-  ok-sigL {L} _ name c@(con-base ib@(ST.b-+ a b)) d = ok-opL {L} {One} (value-info name ST.b-Unit ib) (λ _ → decl-nb {Σι} {name} ex d) , tt
+  ok-sigL {L} _ name c@(con-base ib@ST.b-Unit) d = ok-opL {L} {One} (value-info name ST.b-Unit ib) (λ _ → word-nb name (proj₂ d)) , tt
+  ok-sigL {L} _ name c@(con-base ib@ST.b-Void) d = ok-opL {L} {One} (value-info name ST.b-Unit ib) (λ _ → word-nb name (proj₂ d)) , tt
+  ok-sigL {L} _ name c@(con-base ib@ST.b-Int) d = ok-opL {L} {One} (value-info name ST.b-Unit ib) (λ _ → word-nb name (proj₂ d)) , tt
+  ok-sigL {L} _ name c@(con-base ib@ST.b-Float) d = ok-opL {L} {One} (value-info name ST.b-Unit ib) (λ _ → word-nb name (proj₂ d)) , tt
+  ok-sigL {L} _ name c@(con-base ib@(ST.b-* a b)) d = ok-opL {L} {One} (value-info name ST.b-Unit ib) (λ _ → word-nb name (proj₂ d)) , tt
+  ok-sigL {L} _ name c@(con-base ib@(ST.b-+ a b)) d = ok-opL {L} {One} (value-info name ST.b-Unit ib) (λ _ → word-nb name (proj₂ d)) , tt
 
   -- a numeric symbol is a primitive, which owes nothing (`Builders`: every
   -- numeric SigOp is internal)
@@ -501,8 +494,8 @@ import Once.LinCore.ExprBuild
 open import Once.Compile.Source using (CompiledSrc; module CompiledSrc; Src; src; module Src)
 open import Once.Compile.Main using (EffUU)
 
-module Table (Σι : ISig) (ex : ExtNames Σι) where
-  open Ops Σι ex
+module Table (Σι : ISig) where
+  open Ops Σι
   module ET = Once.LinCore.ExprBuild fmt
   open import Once.Spec.Sub using (_<:_; sub-arr; sub-unit; sub-void)
   open import Once.Spec.Type using (Type; _⇒[_]_)

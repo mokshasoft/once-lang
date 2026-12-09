@@ -30,12 +30,12 @@ module Once.CCC.Machine.FlatStackSlot (FS : FrameSemantics) where
 
 open import Once.CCC.Label using (LabelId)
 
-open import Data.Nat using (ℕ)
-open import Data.Bool using (Bool; true; false)
+open import Data.Nat.Base using (ℕ)
+open import Data.Bool.Base using (Bool; true; false)
 open import Once.Type using (fits-int; fits-float)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (proj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Product.Base using (proj₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong)
 
 open import Once.CCC.Machine.SMCore
 open AllocState using (frame-slots; saved-frames; current-frame)

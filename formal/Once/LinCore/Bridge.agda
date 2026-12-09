@@ -19,11 +19,9 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Agda.Builtin.Equality using (_≡_; refl)
-open import Data.Empty using (⊥)
-open import Data.Unit using (⊤; tt)
-open import Data.Product using (_×_; _,_)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Agda.Builtin.Equality using (_≡_)
+open import Data.Unit.Base using (⊤)
+open import Data.Product.Base using (_×_; _,_)
 open import Data.Sum.Relation.Binary.Pointwise using (Pointwise)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)

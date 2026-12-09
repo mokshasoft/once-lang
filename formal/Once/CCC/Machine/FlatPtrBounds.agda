@@ -38,19 +38,19 @@ module Once.CCC.Machine.FlatPtrBounds (FS : FrameSemantics) where
 
 open import Once.CCC.Label using (LabelId)
 
-open import Data.Nat using (ℕ; zero; suc; _<_; _≤_; _≟_; s≤s; z≤n)
-open import Data.Nat.Properties using (≤-trans; n≤1+n; <⇒≢; <ᵇ⇒<)
-open import Data.Bool using (Bool; true; false; T; not)
+open import Data.Nat using (ℕ; _<_; _≤_; _≟_)
+open import Data.Nat.Properties using (<⇒≢; <ᵇ⇒<)
+open import Data.Bool.Base using (Bool; true; false; T; not)
 open import Data.Bool using () renaming (_∨_ to _∨_)
 open import Data.Empty using (⊥-elim)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.List using (List; []; _∷_; _++_)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.List.Base using (List; _++_)
 open import Once.IR.Semantics.Event using (SigOpEvent)
-open import Data.Product using (_×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Unit using (⊤; tt)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+open import Data.Unit.Base using (⊤; tt)
 open import Relation.Nullary using (Dec; yes; no; ¬_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; subst)
 
 open import Once.Memory.HeapAddress
   using (HeapLocation; heap-loc; mkHeapRef; _≟HL_; module HeapRef; module HeapLocation)

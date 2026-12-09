@@ -13,10 +13,10 @@
 {-# OPTIONS --guardedness #-}
 
 open import Data.Nat using (ℕ; _≤_; _<_)
-open import Data.Product using (_×_; _,_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
+open import Data.Product.Base using (_,_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; subst)
 open import Data.Nat.Properties using (≤-trans; ≤-reflexive; m≤m+n; m≤n+m; <-≤-trans)
-open import Data.Maybe using (Maybe)
+open import Data.Maybe.Base using (Maybe)
 import Data.List
 import Data.Nat
 open import Once.Spec.Numerics using (TargetNum)
@@ -37,15 +37,15 @@ open import Once.LinCore.Events fmt ans bw using (cnt; δ; δ-same)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VWords fmt ans bw using (module VRelW)
 open import Once.LinCore.Core fmt using (One; Defs; LTm)
-open import Once.LinCore.Code fmt bw using (Slots; []ᵉ; vw; ln; Stk; []ˢ; _∷ˢ_; Cfg; _∥_)
-open import Once.LinCore.ImageRun fmt ans bw using (Ret; []ʳ; frm; _∷ⁱ_)
+open import Once.LinCore.Code fmt bw using (Slots; []ᵉ; vw; ln; Stk; []ˢ; _∷ˢ_)
+open import Once.LinCore.ImageRun fmt ans bw using (Ret; frm)
 open import Once.LinCore.Held fmt ans bw using (Within)
 open import Once.LinCore.Keys fmt bw using (module ProgramW; univ)
 open import Once.LinCore.VCode fmt using (VFun)
-open import Once.LinCore.VLower fmt bw using (Nm; Nms; _∥ₙ_)
+open import Once.LinCore.VLower fmt bw using (Nm)
 open import Once.CCC.Machine.SMCore using (AbstractInstr)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
-open import Data.Unit using (tt)
+open import Data.Unit.Base using (tt)
 import Once.LinCore.VNames
 import Once.LinCore.VFrame
 import Once.LinCore.VFrameKR

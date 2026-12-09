@@ -13,25 +13,22 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _≤_; s≤s; z≤n)
+open import Data.Nat using (ℕ; suc; _+_; _<_; _≤_; s≤s; z≤n)
 import Data.Nat
 import Data.Nat.Properties
-open import Data.List using (List; []; _∷_; length)
+open import Data.List.Base using (List; []; _∷_; length)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Unit using (tt)
-open import Data.Bool using (false)
-open import Relation.Nullary using (¬_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Data.Maybe.Base using (just)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Sum.Base using (inj₁; inj₂)
+open import Data.Bool.Base using (false)
+open import Relation.Nullary.Negation.Core using (¬_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
-import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.SMCore using (StoredValue; AbstractInstr; AllocState; module AllocState; LocState; module LocState)
-open import Once.Memory.HeapAddress using (HeapLocation; module HeapLocation)
 open import Once.CCC.Codegen.AllocExpandRen using (ref-of)
 open import Data.List.Membership.Propositional using (_∈_)
 
@@ -43,7 +40,7 @@ module Once.LinCore.VLoadRecl
 open import Once.LinCore.Keys fmt bw using (Univ; cty)
 open import Once.LinCore.Values fmt bw using (serial; hdr)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
-open import Once.LinCore.VCode fmt using (VFun; VIns; vst; vld; valloc; _⨾_; module Step; module Machine)
+open import Once.LinCore.VCode fmt using (VFun; vst; module Step; module Machine)
 open import Once.LinCore.VLower fmt bw using (stN; module Lowering)
 open import Once.LinCore.VStepIn fmt ans bw using (size-self)
 open import Once.LinCore.VLoadHdr fmt ans bw using (twoL)

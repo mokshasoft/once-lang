@@ -8,14 +8,13 @@
 module Once.Float.DyadicLaws where
 
 
-import Data.Nat
-open import Data.Nat using (ℕ; zero; suc; _+_; _*_; _∸_; _^_; _<_; _≤_; s≤s; z≤n)
+open import Data.Nat.Base using (ℕ; zero; suc; _+_; _*_; _∸_; _^_; _<_; _≤_; s≤s; z≤n)
 open import Data.Nat.Properties using (≤-trans)
 open import Data.Nat.DivMod using (m%n<n)
-open import Data.Integer using (+_; -[1+_]; ∣_∣)
+open import Data.Integer.Base using (+_; -[1+_]; ∣_∣)
 open import Data.Nat.Properties using (m^n≢0)
 open import Data.Nat.Properties using (m^n>0)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 
 open import Once.Spec.Float.Dyadic
 open Dyadic
@@ -36,7 +35,7 @@ combine-bound {e} {m} k j e< m< = lemma
   where
     open import Data.Nat.Properties
       using (+-monoʳ-<; *-monoˡ-≤; ^-distribˡ-+-*; +-comm; <-≤-trans; ≤-reflexive)
-    open import Relation.Binary.PropositionalEquality using (sym)
+    open import Relation.Binary.PropositionalEquality.Core using (sym)
 
     step1 : e * (2 ^ j) + m < e * (2 ^ j) + 2 ^ j
     step1 = +-monoʳ-< (e * (2 ^ j)) m<

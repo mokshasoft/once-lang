@@ -16,10 +16,10 @@
 
 module Once.Denotation.Approx where
 
-open import Data.Nat using (ℕ; zero; suc)
-open import Data.Product using (_,_)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Unit using (⊤; tt)
+open import Data.Nat.Base using (ℕ; zero; suc)
+open import Data.Product.Base using (_,_)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+open import Data.Unit.Base using (⊤; tt)
 open import Once.IR.Semantics.Trace using (T; ret; call; halt)
 open import Once.IR.Semantics.Iterative using (T∞)
 open T∞ using (force)
@@ -66,10 +66,10 @@ budgetLeft r (returns cut)        = 0
 -- the answer the Interpretation gives.)
 ------------------------------------------------------------------------
 
-open import Data.List using (List; _++_; [_])
-open import Data.Product using (proj₁; proj₂)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong)
+open import Data.List.Base using (List; _++_; [_])
+open import Data.Product.Base using (proj₁; proj₂)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong)
 open import Once.Res using (mapRes; is-stopped)
 open import Once.IR.Semantics.Event using (SigOpEvent)
 open import Once.IR.Semantics.Iterative using (embed; embedBlock)
@@ -119,9 +119,9 @@ done-tag (returns x) refl = refl
 -- whole.
 ------------------------------------------------------------------------
 
-open import Data.List using (_∷_)
+open import Data.List.Base using (_∷_)
 open import Data.List.Properties using (++-identityʳ; ++-assoc)
-open import Relation.Binary.PropositionalEquality using (sym; trans)
+open import Relation.Binary.PropositionalEquality.Core using (sym; trans)
 open import Once.IR.Semantics.Iterative using (_>>=∞_; bindBlock)
 open import Once.IR.Semantics.Trace using (appE)
 
@@ -239,7 +239,7 @@ endAp (returns cut)        = nothing
 -- most what it was given (each silent step spends one unit).
 ------------------------------------------------------------------------
 
-open import Data.Nat using (_≤_)
+open import Data.Nat.Base using (_≤_)
 open import Data.Nat.Properties using (≤-refl; m≤n⇒m≤1+n)
 
 mutual

@@ -26,8 +26,8 @@ open import Once.Spec.Name using (CanonicalName)
 
 import Once.Adequacy.ArchCorrectness.X86-32.ResourceBounds as RB
 
-open import Data.List using (List)
-open import Once.Denotation.Program using (IRFun)
+open import Data.List.Base using (List)
+import Once.Denotation.Program
 open import Once.IR.Semantics.Trace using (Interp; module Interp)
 open Interp using (sig)
 module Once.Adequacy.ArchCorrectness.X86-32.Entry
@@ -52,22 +52,21 @@ module Once.Adequacy.ArchCorrectness.X86-32.Entry
   (x86-32-lit-fits : RB.LitFits o ι) where
 
 import Once.CCC.Machine.SMCore
-open import Data.Nat using (ℕ; _+_; _<_; z≤n; s≤s; suc; zero)
-open import Data.Unit using (tt)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.List using ([])
+open import Data.Nat.Base using (ℕ; _+_; _<_; z≤n; s≤s; suc; zero)
+open import Data.Unit.Base using (tt)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.List.Base using ([])
 open import Once.Spec.Trace using (_⊑ᵗ⟨_⟩_)
 open import Once.Adequacy.MachineTrace using (module Machine)
 import Once.Target.Arch
 open import Once.Adequacy.BudgetApex (Once.Target.Arch.arch-numerics Once.Target.Arch.x86-32) using (budget-apex-⊑; BudgetFact⊑; budget-fact-of)
-open import Once.Denotation.Program using (runIR)
-open import Once.IR.Semantics.Trace using (pureHalf)
-open import Data.Bool using (Bool; false)
-open import Data.Product using (proj₁; proj₂; _,_; _×_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+import Once.Denotation.Program
+open import Data.Bool.Base using (false)
+open import Data.Product.Base using (proj₁; _,_; _×_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Memory.HeapAddress using (HeapLocation; sucHL; heap-loc; mkHeapRef; module HeapLocation; module HeapRef)
 open HeapLocation using (heap-offset)
-open import Once.CCC.Machine.SMCore using (module AllocState; rec-size; RecW; recw-<)
+open import Once.CCC.Machine.SMCore using (module AllocState; RecW; recw-<)
 open AllocState using (current-frame)
 open import Once.CCC.FrameSemantics using (module FrameSemantics)
 open FrameSemantics using (frame-base)
@@ -75,27 +74,19 @@ open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Target.X86-32.Syntax using (slot-size)
 open import Once.CCC.Target.X86-32.AbstractToX86-32 using (slot-to-disp)
 open import Data.Empty using (⊥)
-open import Data.Nat using (_*_)
+open import Data.Nat.Base using (_*_)
 open import Data.Nat.Properties using (+-comm; +-assoc; ≤-refl; ≤-reflexive; m≤m+n; *-cancelʳ-≡; +-cancelˡ-≡; +-monoʳ-<; *-monoˡ-<; m<m+n)
-open import Once.Adequacy.CPU.X86-32 using (arch-semantics; call-at-x86-32; ev-x86-32; block-env; run-trace-x86-32)
-import Once.CCC.Target.X86-32.File as RF
-import Data.Maybe
-open import Data.Sum using (inj₁; inj₂)
-open import Once.IR.Semantics.Event using (SigOpEvent)
+open import Once.Adequacy.CPU.X86-32 using (arch-semantics)
 -- `val-x86-32` lives with the arith simulation on this arch (x86-64 re-exports
 -- its own from `Adequacy.CPU.X86-64`).
-open import Once.Adequacy.ArchCorrectness.ArithSimX86-32 using (val-x86-32)
-import Once.Arith.Backend.X86-32.RunTrace as RTx
 import Once.CCC.Target.X86-32.Semantics as X
 import Once.CCC.Target.X86-32.Syntax as XS
 open import Once.CCC.Label using (LabelId; thunk)
 open import Once.IR using (IR)
 open import Once.IRTy using (Unit)  -- Plan 0.52 M2: IRTy Unit
 open import Once.Target.Arch using (x86-32)
-open import Once.Arith.Backend.CallAnswer using (answer-at)
-open import Once.Denotation.ProgramTrace using (⟦_⟧IRᵗ)
 import Once.IR as IR
-open import Once.Denotation.Program using (irProgram; LinkedProgram; IRProgram)
+open import Once.Denotation.Program using (IRProgram)
 open Once.Denotation.Program.IRProgram using (main; table)
 open import Once.Target.Arch using (arch-numerics)
 open import Once.CCC.Target.X86-32.Layout using (module Regions; module StackSlots)
@@ -111,8 +102,6 @@ open import Once.CCC.Target.X86-32.AbstractToX86-32
   using (compile-trace; compile-trace-cnt; compile-trace-cnt-agrees)
 -- D100: the assembler's precondition (distinct emitted local labels), threaded
 -- into this arch's `loader-faithful` axiom.
-open import Once.CCC.Codegen.RoomChecks using (room-checks)
-open import Once.Adequacy.RoomChecksEvents using (module RoomEvents)
 
 -- Plan 0.91 S1 (D213): `program-bound` is GONE. It was introduced by Plan 0.54
 -- rung D / D087 as a per-arch RESOURCE BOUND, threaded from the apex so the

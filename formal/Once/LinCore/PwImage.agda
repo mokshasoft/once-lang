@@ -13,20 +13,20 @@
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base)
-open import Data.Nat using (ℕ)
+open import Data.Nat.Base using (ℕ)
 
 module Once.LinCore.PwImage
   (fmt : TargetNum) (ans : FFIAnswers)
   (bw : Base → ℕ)
   where
 
-open import Data.Product using (_×_; _,_; proj₁; proj₂)
-open import Data.Unit using (⊤; tt)
-open import Data.List using (_∷_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Data.Unit.Base using (⊤; tt)
+open import Data.List.Base using (_∷_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; subst)
 open import Once.LinCore.Core fmt using (LTy)
 open import Once.LinCore.Values fmt bw using (MV; Pw; PwAt; module PwAt)
-open import Once.LinCore.Code fmt bw using (Sh; Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; see; tailˢ; seeAt; Cfg; _∥_)
+open import Once.LinCore.Code fmt bw using (Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; see; tailˢ; seeAt; Cfg; _∥_)
 open import Data.List.Membership.Propositional using (_∈_)
 import Data.List.Relation.Unary.Any as Any
 open import Once.LinCore.Image fmt bw using (Insᴵ)

@@ -16,27 +16,27 @@
 open import Data.Nat using (ℕ; zero; suc; _+_)
 import Data.Nat
 import Data.Nat.Properties
-open import Data.Bool using (Bool; true; false; if_then_else_)
+open import Data.Bool using (true; false; if_then_else_)
 open import Data.List using (List; []; _∷_; length)
 import Data.List
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
-open import Data.Maybe using (Maybe; just; nothing; maybe′)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Data.Maybe.Base using (Maybe; just; maybe′)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Relation.Nullary using (¬_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
-open import Once.CCC.Machine.Locations using (ValueLocation; AtStack; AtDynamic)
+open import Once.CCC.Machine.Locations using (AtStack; AtDynamic)
 open import Once.Memory.HeapAddress using (HeapLocation; module HeapLocation; heap-loc; _≟HL_)
 open import Once.CCC.Codegen.AllocExpandRen using (ref-of)
 import Relation.Nullary
 import Data.Empty
 import Data.List.Properties
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Unit using (tt)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+open import Data.Unit.Base using (tt)
 
 module Once.LinCore.VLoad
   (fmt : TargetNum) (ans : FFIAnswers)
@@ -46,7 +46,7 @@ module Once.LinCore.VLoad
 open import Once.LinCore.Keys fmt bw using (Univ; cty)
 open import Once.LinCore.Values fmt bw using (serial)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
-open import Once.LinCore.VCode fmt using (VFun; VCode; VIns; vld; vst; vtag; vlit; valloc; vfree; vcode; _⨾_; module Step; module Machine)
+open import Once.LinCore.VCode fmt using (VFun; vld; vst; vtag; vlit; valloc; vfree; vcode; _⨾_; module Step; module Machine)
 import Once.CCC.Codegen.AllocExpandRen
 import Once.CCC.Codegen.ChainFreeOk
 import Once.LinCore.Core

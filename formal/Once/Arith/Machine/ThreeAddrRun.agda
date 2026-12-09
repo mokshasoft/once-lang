@@ -13,16 +13,15 @@
 
 module Once.Arith.Machine.ThreeAddrRun where
 
-open import Data.Nat using (ℕ)
-open import Data.Integer using (+_)
-open import Data.Bool using (Bool; true; false; if_then_else_; _∨_)
-open import Data.Unit using (⊤; tt)
-open import Data.List using (List; []; _∷_; _++_)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; cong₂; sym; trans)
-open import Once.Spec.Numerics using (TargetNum)
+open import Data.Nat.Base using (ℕ)
+open import Data.Integer.Base using (+_)
+open import Data.Bool using (true; false; if_then_else_; _∨_)
+open import Data.Unit.Base using (tt)
+open import Data.List.Base using (List; []; _∷_; _++_)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong; cong₂; sym; trans)
 import Once.Spec.Word as OnceWord
-open import Once.Arith.Machine.Chain using (Chain; chain; COp; cadd; csub; Leaf; lword; limm)
+open import Once.Arith.Machine.Chain using (chain; cadd; csub; lword; limm)
 open import Once.Arith.Machine.ChainSem using (leafW; opW; restW; chainW; LeafOK; RestOK; ChainOK)
 open import Once.Arith.Machine.ThreeAddr using (ThreeAddrArch; module ThreeAddr)
 

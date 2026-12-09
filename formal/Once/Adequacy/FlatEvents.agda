@@ -28,16 +28,16 @@
 
 module Once.Adequacy.FlatEvents where
 
-open import Data.Nat using (ℕ; zero; suc)
-open import Data.Bool using (Bool; true; false)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.List using (List; []; _∷_; _++_)
+open import Data.Nat.Base using (ℕ; zero; suc)
+open import Data.Bool.Base using (Bool; true; false)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.List.Base using (List; []; _∷_; _++_)
 open import Data.List.Properties using (++-assoc; ++-identityʳ)
-open import Data.Nat using (_+_; _≤_; s≤s; z≤n)
+open import Data.Nat.Base using (_+_; _≤_; s≤s; z≤n)
 open import Data.Nat.Properties using (+-assoc; m≤n+m; m≤m+n; +-mono-≤)
-open import Data.Product using (_,_)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
+open import Data.Product.Base using (_,_)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
 
 -- `fits-int`/`fits-float` must be IMPORTED, not just written: out of scope
 -- they parse as variable patterns and `decode-arg`'s scalar clauses silently
@@ -58,9 +58,9 @@ open import Once.CCC.Machine.FlatLeft using (LeftFree)
 import Once.CCC.Machine.FlatLeft
 import Once.CCC.Machine.FlatLog
 import Once.CCC.Machine.SMCore as SMC
-open import Data.Unit using (tt)
+open import Data.Unit.Base using (tt)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.Product using (proj₁)
+open import Data.Product.Base using (proj₁)
 open import Once.IR.Semantics.Out using (Out; cut; stop; ended; end-of-left; _▹_; ▹-assoc)
 
 module FlatEventTrace {FS : FrameSemantics} where

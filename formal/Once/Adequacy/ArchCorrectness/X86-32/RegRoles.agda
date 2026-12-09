@@ -34,7 +34,7 @@
 module Once.Adequacy.ArchCorrectness.X86-32.RegRoles where
 
 open import Once.Target.X86-32.PhysReg using (Reg; esp; ebx; esi; eax; ecx; edi; ebp)
-open import Data.Nat using (zero; suc)
+open import Data.Nat.Base using (zero; suc)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles
   using (RegRoles; Role; role-sp; role-clos; role-heap; role-out; role-in1; role-gp)
 

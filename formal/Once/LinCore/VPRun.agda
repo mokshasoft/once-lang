@@ -12,12 +12,12 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; suc)
-open import Data.List using (List; []; _∷_)
+open import Data.Nat.Base using (ℕ; suc)
+open import Data.List.Base using (List; []; _∷_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
-open import Data.Product using (Σ; _×_; _,_)
-open import Data.Unit using (tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans)
+open import Data.Product.Base using (Σ; _×_; _,_)
+open import Data.Unit.Base using (tt)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; trans)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; Lit)
@@ -27,7 +27,7 @@ module Once.LinCore.VPRun
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt using (Cx; Defs; Tm; One; _⊕t_; _⊗t_; Bt; μt; LF∙; _∘l_; _⊗l_; lcata; lend; lop; liter; linl; linr; lconst; lIn; lOutμ; lit; llam; llamω; llamωᶜ; lunf; Coalg; Gd)
+open import Once.LinCore.Core fmt using (Defs; Tm; One; _⊕t_; _⊗t_; Bt; μt; LF∙; _∘l_; _⊗l_; lcata; lend; lop; liter; linl; linr; lconst; lIn; lOutμ; lit; llam; llamω; llamωᶜ; lunf; Coalg; Gd)
 open import Once.LinCore.Values fmt bw using (MV; mone; minl; minr; mbase; mmu; mfn; mnu; c1; cω; cωᶜ; szc; szν; Id; Trace; tmp; alloc; szμ)
 open import Once.LinCore.Events fmt ans bw
   using (Run; gives; Move; Leaf; View; Call;

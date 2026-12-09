@@ -26,13 +26,13 @@ open import Data.Nat.Properties as ℕP
   using ( ≤-refl; ≤-trans; <-≤-trans; ≤-reflexive; <⇒≢; +-identityʳ; +-comm; *-monoˡ-≤; *-monoˡ-<; *-cancelˡ-≤; ^-distribˡ-+-*; ^-monoʳ-≤; m^n>0; m^n≢0; m+[n∸m]≡n; m∸n≤m; ∸-monoˡ-≤; suc-injective)
 open import Data.Nat.DivMod using (n/1≡n; n%1≡0)
 import Data.Integer as ℤ
-open import Data.Integer using (ℤ; +_)
+open import Data.Integer.Base using (ℤ; +_)
 import Data.Integer.Properties as ℤP
-open import Data.Bool using (true; false; T)
-open import Data.Product using (Σ; _×_; _,_)
-open import Data.Unit using (⊤; tt)
+open import Data.Bool.Base using (true; false; T)
+open import Data.Product.Base using (Σ; _×_; _,_)
+open import Data.Unit.Base using (⊤; tt)
 open import Data.Empty using (⊥-elim)
-open import Relation.Nullary using (¬_)
+open import Relation.Nullary.Negation.Core using (¬_)
 open import Relation.Binary.PropositionalEquality
   using (_≡_; _≢_; refl; sym; trans; cong; cong₂; subst)
 

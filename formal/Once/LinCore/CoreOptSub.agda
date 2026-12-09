@@ -24,20 +24,20 @@ open import Once.IR.Semantics.Trace using (FFIAnswers)
 
 module Once.LinCore.CoreOptSub (fmt : TargetNum) (ans : FFIAnswers) where
 
-open import Data.Maybe using (Maybe; just; nothing; _>>=_)
+open import Data.Maybe.Base using (Maybe; just; nothing)
 import Data.Bool
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (inj₁; inj₂)
-open import Data.Unit using (⊤; tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst)
-open import Once.IR.Semantics.Iterative using (T∞; return∞; _>>=∞_)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Data.Sum.Base using (inj₁; inj₂)
+open import Data.Unit.Base using (⊤; tt)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; subst)
+open import Once.IR.Semantics.Iterative using (T∞; _>>=∞_)
 open import Once.LinCore.Core fmt
 open import Once.LinCore.NbEPLinCore fmt ans
 open Sem using (Lᶜ; Lg; cataC; travC)
 open import Once.LinCore.Bisim fmt ans
   using (_≈_; ≈-refl; ≈-trans; ≈-sym; >>=-cong; iter-cong; _≈[_]_; ret≈R; >>=-congR; fmap-congR; ≈→≈R)
 open import Once.LinCore.Grade fmt ans using (same; blk-coh)
-open import Once.LinCore.CoreOpt fmt using (m1; m2; blk?; gd?; wordsOnly; KEnv; kid; kω; kωᶜ; k⊗; sub; go; subBev; subFst; subSnd; onlyId)
+open import Once.LinCore.CoreOpt fmt using (m1; blk?; wordsOnly; KEnv; kid; kω; kωᶜ; k⊗; sub; go; subBev; subFst; subSnd; onlyId)
 open import Once.LinCore.CoreOptL fmt using (Known; known?; wordsKnown; known⊗; knownAfter)
 open import Once.LinCore.CoreOptM fmt using (OkM; okTriv; m1-ok; m2-ok; bind-ok)
 

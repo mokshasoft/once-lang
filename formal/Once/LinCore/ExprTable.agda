@@ -19,12 +19,11 @@ open import Once.IR.Semantics.Trace using (FFIAnswers)
 module Once.LinCore.ExprTable (fmt : TargetNum) (ans : FFIAnswers) where
 
 open import Agda.Builtin.Equality using (_≡_; refl)
-open import Agda.Builtin.Sigma using (_,_; fst; snd)
-open import Data.Product using (proj₁; proj₂)
+open import Agda.Builtin.Sigma using (_,_)
 open import Data.Unit using (tt)
 import Data.Unit
 import Data.Bool
-open import Data.Product using (Σ)
+open import Data.Product.Base using (Σ)
 open import Once.Compile.Main using (EffUU; mainEntry)
 open import Once.Spec.Sub using (_<:_; sub-arr; sub-unit; sub-void)
 open import Once.Denotation.Program using (tableEnv)
@@ -33,59 +32,54 @@ import Once.Denotation.DenotTrace as DT
 import Once.Spec.Grade as G
 open import Once.Spec.Type using (Ty; Type; _⇒[_]_)
 import Once.Spec.Type as ST
-import Once.Spec.Context as SC
-open import Once.Spec.Context using (Ctx; Usage; []; _∷_)
-open import Once.Context using (⟦_⟧ᶜ; _↾_)
+open import Once.Spec.Context using ([]; _∷_)
 open import Once.IRTy using (⌊_⌋)
 import Once.IR as M
-open import Once.Surface.Elaborate using (eraseCtx)
 open import Once.Denotation.DenotTrace using (CallEnv)
 open import Once.Denotation.ValueDomain using (⟦_⟧ᴰᴵ)
 
 open import Once.LinCore.Core fmt
-open import Once.IR.Semantics.Trace using (T; ret)
+open import Once.IR.Semantics.Trace using (T)
 open import Once.IR.Semantics.Iterative using (T∞)
 open Sg using (gr)
 open import Once.LinCore.NbEPLinCore fmt ans
 open Sem using (Lᶜ; Lg)
-open import Once.LinCore.FromExpr fmt using (ty; apω; k-apω; cast; k-cast; gdB)
+open import Once.LinCore.FromExpr fmt using (ty; cast)
 open import Once.LinCore.FromIR fmt using (grade)
 open import Relation.Binary.PropositionalEquality using (cong; subst)
 open import Once.LinCore.FromIR fmt using (⟪_⟫)
 open import Once.LinCore.Bridge fmt ans using (W)
 open import Once.LinCore.Bisim fmt ans using (_≈_; _≈[_]_; ret-bind; ≈-refl; ≈-trans; ≈-sym; ret≈R; ≈-≈R; ≈R-≈; >>=-congR; >>=-cong; ≈haltR; module _≈[_]_)
 open _≈[_]_ using (blockR)
-open import Once.LinCore.FromExprOk fmt ans using (Pure; PureI; bind-pure; module RelM; module RelClo; module RelGen)
+open import Once.LinCore.FromExprOk fmt ans using (bind-pure; module RelM; module RelClo; module RelGen)
 open import Once.LinCore.FromExprMain fmt ans using (module Main)
 open import Once.LinCore.FromExprLaws fmt ans using (module Laws)
-open import Once.LinCore.FromExpr fmt using (Rs; Lq; Lq-blk; callM; refL; pu; agree)
-open import Once.IR.Ref using (refIR)
+open import Once.LinCore.FromExpr fmt using (Rs; callM; pu; agree)
 open import Once.Spec.Name using (bare)
-open import Data.String using (String)
+open import Data.String.Base using (String)
 open import Once.Compile.Source using (CompiledSrc; module CompiledSrc)
 open CompiledSrc using (csName; csType; csSrc)
 open import Once.IRTy using (_≟IRTy_)
 open import Once.CanonicalName using (_≟ᶜ_)
 open import Data.Maybe using (Maybe; just; nothing)
 import Data.Maybe
-open import Data.Nat using (ℕ)
-open import Data.List using (List; []; _∷_)
+open import Data.Nat.Base using (ℕ)
+open import Data.List.Base using (List; []; _∷_)
 open import Relation.Nullary using (Dec; yes; no)
-open import Relation.Binary.PropositionalEquality using (subst₂)
+import Relation.Binary.PropositionalEquality
 open import Once.Compile.Source using (Src; src; srcIR; module Src)
 open Src using (expr; am)
 open import Once.Denotation.SurfaceRefs using (Refs)
-open import Once.Adequacy.ElaborateLinked using (Refs-map; DeclIn)
-open import Once.Contract using (ISig)
+open import Once.Adequacy.ElaborateLinked using (Refs-map)
 open import Once.Denotation.DenotTrace using (callEnv)
-open import Once.Denotation.Program using (IRFun; irFun; tableCalls; tableEnv-at)
+open import Once.Denotation.Program using (IRFun; tableCalls; tableEnv-at)
 open import Once.IR.Semantics.Trace using (unlinkedT)
 open import Once.IR.Semantics.Iterative using (embed)
 open import Once.LinCore.Grade fmt ans using (blk-coh)
 open import Once.LinCore.ExprBuild fmt
 open ETProg
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.Product using (_×_)
+open import Data.Product.Base using (_×_)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.IRTy using (IRTy)
 

@@ -11,7 +11,7 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ)
+open import Data.Nat.Base using (ℕ)
 open import Once.LinCore.Flat using (Base)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi)
 open import Once.CCC.Machine.SMCore using (RegOps)

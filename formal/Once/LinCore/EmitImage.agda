@@ -25,15 +25,14 @@ import Relation.Nullary
 open import Data.List using (List; []; _∷_; _++_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.All.Properties using (++⁺)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Once.CCC.Label using (EntryId)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.LinCore.Flat using (Lit)
-open import Once.LinCore.VCode fmt using (module Machine; VFun; module VFun; VBlock; module VBlock; VCode; VIns; _⨾_; jmp; brt; ret; leave;
-  vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vcall; vcallc)
+open import Once.LinCore.VCode fmt using (module Machine; VFun; module VFun; VBlock; module VBlock; VCode; _⨾_; jmp; brt; ret; leave; vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vcall; vcallc)
 import Once.LinCore.VEmit
 import Once.LinCore.VAlloc
 import Once.LinCore.EmitAssemble
@@ -326,10 +325,9 @@ open FlatMachine {FS} using (ft-go; ft-at; ft-match; find-entry; ft-go-++-miss)
 open import Once.LinCore.EmitFlat {FS} using (At; At-++ˡ; At-++ʳ; At-∷)
 open import Once.CCC.Label using (_≟ᴱ_; _≡ᵇᴱ_)
 open import Relation.Nullary using (does)
-open import Data.Maybe using (Maybe; just)
-open import Relation.Binary.PropositionalEquality using (sym; trans; cong; cong₂; subst)
+open import Data.Maybe.Base using (Maybe; just)
+open import Relation.Binary.PropositionalEquality.Core using (sym; trans; cong; cong₂; subst)
 import Data.Nat.Properties
-import Once.LinCore.VCheckSound
 import Data.Nat
 
 -- a trace with no entry: the scan misses
@@ -394,7 +392,7 @@ open FlatMachine {FS} using (label-of?)
 open import Once.CCC.Label using (LabelId; _≡ᵇᴵ_)
 open import Data.Nat using (_≤_)
 
-open import Once.LinCore.LabelCount {FS} using (NL; nl; module NL; bit; labN; cnt; cnt-++; cnt-NL; cnt-at; cnt-find; cntI; cntI-split; cntI-past; cntI-≤1)
+open import Once.LinCore.LabelCount {FS} using (NL; nl; module NL; bit; cnt; cnt-++; cnt-NL; cntI; cntI-split; cntI-≤1)
 
 iteL : ∀ {L} (b : Bool) {xs ys : AbstractTrace} → All (NL L) xs → All (NL L) ys → All (NL L) (if b then xs else ys)
 iteL true  p q = p
@@ -446,9 +444,9 @@ module Labels (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
 
 open import Once.CCC.Label using (mkLabelId; module LabelId; e-fn; e-thunk; ≡ᵇᴵ-true)
 open Once.LinCore.VEmit fmt using (labOf)
-open import Relation.Binary.PropositionalEquality using (_≢_)
+open import Relation.Binary.PropositionalEquality.Core using (_≢_)
 open import Data.Empty using (⊥)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 import Data.List.Properties
 
 private

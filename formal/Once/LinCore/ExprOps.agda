@@ -12,15 +12,15 @@
 
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.LinCore.Flat using (Base)
-open import Data.Nat using (ℕ)
+open import Data.Nat.Base using (ℕ)
 
 module Once.LinCore.ExprOps (fmt : TargetNum) (bw : Base → ℕ) where
 
 open import Agda.Builtin.Equality using (_≡_; refl)
-open import Data.Unit using (⊤; tt)
-open import Data.Product using (_×_; _,_)
-open import Data.Sum using (inj₁; inj₂)
-open import Data.List using (List; []; _∷_; _++_)
+open import Data.Unit.Base using (⊤; tt)
+open import Data.Product.Base using (_×_; _,_)
+open import Data.Sum.Base using (inj₁; inj₂)
+open import Data.List.Base using (List; []; _∷_; _++_)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁻)
 open import Data.List.Relation.Unary.Any using (here)
@@ -127,7 +127,7 @@ module _ (D : Sig → Set) where
 -- `unlinked`, which owes nothing): a linked expression's bridge is OK.
 ------------------------------------------------------------------------
 
-open import Relation.Binary.PropositionalEquality using (subst; subst₂)
+import Relation.Binary.PropositionalEquality
 open import Once.LinCore.LentFold fmt using (shapeL)
 open import Once.Contract using (ISig)
 open import Once.Denotation.Program using (Declared; Leaves)
@@ -138,9 +138,7 @@ open import Once.LinCore.FromIR fmt using (⟪⌊⌋⟫-flat)
 import Once.IR as M
 open import Once.IRTy using (IRTy)
 import Once.Spec.Context as SC
-open import Once.Spec.Context using (Ctx; Usage; []; _∷_; _⊑ᵘ_; _⊑∷_)
-open import Once.Context using (z≤z; z≤o; z≤m; o≤o; o≤m; m≤m)
-import Once.Context
+open import Once.Spec.Context using (Ctx; Usage; []; _∷_)
 import Once.Spec.Grade as G
 import Data.Fin
 open import Once.LinCore.FromExpr fmt
@@ -152,9 +150,9 @@ open import Once.LinCore.PathUse
   using (LU; whole; onlyL; onlyR; bothLR; _⊑ₗ_; ⊑w; ⊑L; ⊑LB; ⊑R; ⊑RB; ⊑B; PUse; []; _∷_; _+ᵖ_; ⊑none; ⊑just; _⊑ᵖ_;
          ⊑ᵖ-+ˡ; ⊑ᵖ-+ʳ; ⊑ᵖ-trans; ⊑ᵖ-hdw; hdP; tlP; PC; here; inL; inR; plug; pathAt; agree-hd0)
 open import Once.Spec.Type using (Ty)
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Once.LinCore.Route fmt using (Rw; rid; _∘r_; _⊗r_; rρ; rρ⁻; rul; rul⁻; rassoc; rassoc⁻; rswap; rdup; rdrop; ⟦_⟧ʳ)
-open import Data.Bool using (false)
+open import Data.Bool.Base using (false)
 open import Once.LinCore.PassTr fmt using (copyIn)
 
 module Ops (Σι : ISig) where
@@ -183,11 +181,10 @@ module Ops (Σι : ISig) where
 
   open import Once.LinCore.FromExpr fmt
     using (ty; Rs; Lq; opL; numL; sigL; mapT; callM; refL; coeL; coeR; clo; wrap; wrap₀; layerEq; lamOr; rdl?; CL; cl-def; cl-poly; cl-coe; cl-coeC; cl?; appC; fnCast; CD; cd-β; cd?; appD; BL; bl-lam; bl?; appβ; lamB; orBody; atEmpty⊗)
-  open import Once.Surface.Elaborate using (elaborate; numIR; sigOpIR)
+  open import Once.Surface.Elaborate using (numIR)
   open import Once.TypeCheck.Table using (mapIR)
   open import Once.Surface.Map
     using (Map; mp-id; mp-fst; mp-snd; mp-terminal; mp-inl; mp-inr; mp-initial; mp-apply; mp-In; mp-Out; mp-toFloat)
-  open import Once.Surface.CoerceIR using (coeIR)
   open import Once.Spec.Sub using (_<:_; sub-void; sub-var; sub-unit; sub-int; sub-float; sub-arr; sub-*; sub-+; sub-μ; sub-ν)
   open import Once.Spec.Type using (Ty; Type; _⇒[_]_)
   import Once.Spec.Type as ST
@@ -196,8 +193,8 @@ module Ops (Σι : ISig) where
   open import Once.Type.Concrete using (IsConcrete; con-base; con-fun)
   open import Once.Arith.SigOp.Builders using (numInfo; value-info; arrow-info)
   open import Once.Spec.Name using (CanonicalName)
-  open import Data.Maybe using (Maybe; just; nothing)
-  open import Data.Product using (Σ; proj₁; proj₂)
+  open import Data.Maybe.Base using (Maybe; just; nothing)
+  open import Data.Product.Base using (Σ; proj₁; proj₂)
   open import Relation.Binary.PropositionalEquality using (sym; cong)
   open import Relation.Nullary using (Dec; yes; no)
   open import Once.Surface.CoerceIR using (VoidFree; erase-eq)
@@ -210,9 +207,6 @@ module Ops (Σι : ISig) where
   import Once.Surface.Syntax as S
   open import Once.Denotation.SurfaceRefs using (Refs)
   open import Once.Surface.CoerceIR using (voidFree?)
-  open import Once.Surface.Properties using (erase-arg-usage)
-  open import Once.Context using (_⊔ᵘ_; ⊑ᵘ-trans; ⊑ᵘ-refl; ⊑ᵘ-*One; ⊑ᵘ-*Many; ⊑ᵘ-⊔ˡ; ⊑ᵘ-⊔ʳ; ⊑ᵘ-+ʳ)
-  open import Once.Spec.Context using (_*ᵘ_; zeroUsage)
   open import Once.Spec.Name using (bare)
   open import Once.IRTy using (⌊wk₀⌋)
 
@@ -307,22 +301,22 @@ module Ops (Σι : ISig) where
   -- (`ElaborateLinked.sigOpIR-linked`)
   ok-sigL : ∀ {L} (A : ST.Type) (name : CanonicalName) (c : IsConcrete A) → DeclIn Σι name A → OK Dc (sigL {L} A name c)
   ok-sigL (Dom ⇒[ G.mk-kind G.Zero (G.fin G.pureᶠ) ] Cod) name c@(con-fun bDom cCod) d =
-    ok-clo (ok-opL (value-info name ST.b-Unit cCod) (proj₁ (sigOpIR-linked {tbl = []} {X = I.Unit} name c d)) , _)
+    ok-clo (ok-opL (value-info name ST.b-Unit cCod) (proj₁ (sigOpIR-linked {tbl = []} {X = I.Unit} name c (proj₁ d))) , _)
   ok-sigL (Dom ⇒[ G.mk-kind G.Zero G.eff ] Cod) name c@(con-fun bDom cCod) d =
-    ok-clo (ok-opL (arrow-info (G.mk-kind G.Zero G.eff) name ST.b-Unit cCod) (proj₁ (sigOpIR-linked {tbl = []} {X = I.Unit} name c d)) , _)
+    ok-clo (ok-opL (arrow-info (G.mk-kind G.Zero G.eff) name ST.b-Unit cCod) (proj₁ (sigOpIR-linked {tbl = []} {X = I.Unit} name c (proj₁ d))) , _)
   ok-sigL (Dom ⇒[ G.mk-kind G.Zero (G.fin G.actᶠ) ] Cod) name c@(con-fun bDom cCod) d =
-    ok-clo (ok-opL (arrow-info (G.mk-kind G.Zero G.act) name ST.b-Unit cCod) (proj₁ (sigOpIR-linked {tbl = []} {X = I.Unit} name c d)) , _)
+    ok-clo (ok-opL (arrow-info (G.mk-kind G.Zero G.act) name ST.b-Unit cCod) (proj₁ (sigOpIR-linked {tbl = []} {X = I.Unit} name c (proj₁ d))) , _)
   ok-sigL (Dom ⇒[ G.mk-kind G.One π ] Cod) name c@(con-fun bDom cCod) d =
-    ok-clo (ok-opL (arrow-info (G.mk-kind G.One π) name bDom cCod) (proj₁ (sigOpIR-linked {tbl = []} {X = I.Unit} name c d)) , _)
+    ok-clo (ok-opL (arrow-info (G.mk-kind G.One π) name bDom cCod) (proj₁ (sigOpIR-linked {tbl = []} {X = I.Unit} name c (proj₁ d))) , _)
   ok-sigL (Dom ⇒[ G.mk-kind G.Many π ] Cod) name c@(con-fun bDom cCod) d =
-    ok-clo (ok-opL (arrow-info (G.mk-kind G.Many π) name bDom cCod) (proj₁ (sigOpIR-linked {tbl = []} {X = I.Unit} name c d)) , _)
+    ok-clo (ok-opL (arrow-info (G.mk-kind G.Many π) name bDom cCod) (proj₁ (sigOpIR-linked {tbl = []} {X = I.Unit} name c (proj₁ d))) , _)
   ok-sigL _ name (con-base (ST.b-var {i = ()} _)) d
-  ok-sigL {L} _ name c@(con-base ib@ST.b-Unit) d = ok-opL {L} {One} (value-info name ST.b-Unit ib) (proj₁ (sigOpIR-linked {tbl = []} {X = I.Unit} name c d)) , tt
-  ok-sigL {L} _ name c@(con-base ib@ST.b-Void) d = ok-opL {L} {One} (value-info name ST.b-Unit ib) (proj₁ (sigOpIR-linked {tbl = []} {X = I.Unit} name c d)) , tt
-  ok-sigL {L} _ name c@(con-base ib@ST.b-Int) d = ok-opL {L} {One} (value-info name ST.b-Unit ib) (proj₁ (sigOpIR-linked {tbl = []} {X = I.Unit} name c d)) , tt
-  ok-sigL {L} _ name c@(con-base ib@ST.b-Float) d = ok-opL {L} {One} (value-info name ST.b-Unit ib) (proj₁ (sigOpIR-linked {tbl = []} {X = I.Unit} name c d)) , tt
-  ok-sigL {L} _ name c@(con-base ib@(ST.b-* a b)) d = ok-opL {L} {One} (value-info name ST.b-Unit ib) (proj₁ (sigOpIR-linked {tbl = []} {X = I.Unit} name c d)) , tt
-  ok-sigL {L} _ name c@(con-base ib@(ST.b-+ a b)) d = ok-opL {L} {One} (value-info name ST.b-Unit ib) (proj₁ (sigOpIR-linked {tbl = []} {X = I.Unit} name c d)) , tt
+  ok-sigL {L} _ name c@(con-base ib@ST.b-Unit) d = ok-opL {L} {One} (value-info name ST.b-Unit ib) (proj₁ (sigOpIR-linked {tbl = []} {X = I.Unit} name c (proj₁ d))) , tt
+  ok-sigL {L} _ name c@(con-base ib@ST.b-Void) d = ok-opL {L} {One} (value-info name ST.b-Unit ib) (proj₁ (sigOpIR-linked {tbl = []} {X = I.Unit} name c (proj₁ d))) , tt
+  ok-sigL {L} _ name c@(con-base ib@ST.b-Int) d = ok-opL {L} {One} (value-info name ST.b-Unit ib) (proj₁ (sigOpIR-linked {tbl = []} {X = I.Unit} name c (proj₁ d))) , tt
+  ok-sigL {L} _ name c@(con-base ib@ST.b-Float) d = ok-opL {L} {One} (value-info name ST.b-Unit ib) (proj₁ (sigOpIR-linked {tbl = []} {X = I.Unit} name c (proj₁ d))) , tt
+  ok-sigL {L} _ name c@(con-base ib@(ST.b-* a b)) d = ok-opL {L} {One} (value-info name ST.b-Unit ib) (proj₁ (sigOpIR-linked {tbl = []} {X = I.Unit} name c (proj₁ d))) , tt
+  ok-sigL {L} _ name c@(con-base ib@(ST.b-+ a b)) d = ok-opL {L} {One} (value-info name ST.b-Unit ib) (proj₁ (sigOpIR-linked {tbl = []} {X = I.Unit} name c (proj₁ d))) , tt
 
   -- a numeric symbol is a primitive, which owes nothing (`Builders`: every
   -- numeric SigOp is internal)

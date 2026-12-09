@@ -13,9 +13,8 @@ open import Once.IR.Semantics.Trace using (FFIAnswers)
 module Once.LinCore.FoldNow (fmt : TargetNum) (ans : FFIAnswers) where
 
 open import Agda.Builtin.Sigma using (Σ; _,_; fst; snd)
-open import Data.Product using (_×_)
-open import Data.Sum using (inj₁; inj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst)
+open import Data.Sum.Base using (inj₁; inj₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; subst)
 
 import Once.Spec.Type as ST
 import Once.IR as M
@@ -25,7 +24,7 @@ open import Once.IRTy.WF using (wf-⌈⌉)
 open import Once.Denotation.ValueDomain using (⟦_⟧ᴰᴵ)
 open import Once.Denotation.DenotTrace using (evalᴰ; CallEnv; cata-ev-algᴰ)
 open import Once.Denotation.ValueRel using (FRel; fr-K; fr-Id; fr-inl; fr-inr; fr-pair; sem-cata-rel)
-open import Once.IR.Semantics.Iterative using (T∞; return∞; _>>=∞_; seqF∞)
+open import Once.IR.Semantics.Iterative using (T∞; return∞; seqF∞)
 open import Once.LinCore.Bisim fmt ans using (_≈_; ≈-refl; ≈-trans; >>=-cong; ret-bind)
 
 module _ (ρ : CallEnv) where

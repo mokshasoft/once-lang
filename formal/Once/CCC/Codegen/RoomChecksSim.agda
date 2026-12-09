@@ -19,12 +19,12 @@
 
 module Once.CCC.Codegen.RoomChecksSim where
 
-open import Data.Bool using (Bool; true; false)
+open import Data.Bool.Base using (Bool; true; false)
 open import Data.List using (List; []; _∷_; map)
 open import Data.Maybe using (Maybe; just; nothing) renaming (map to mmap)
-open import Data.Nat using (ℕ; zero; suc; _≡ᵇ_)
-open import Data.Product using (Σ; _×_; _,_)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Nat.Base using (ℕ; zero; suc; _≡ᵇ_)
+open import Data.Product.Base using (Σ; _×_; _,_)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.Flat using (module FlatMachine)

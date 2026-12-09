@@ -16,22 +16,22 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_; _≡ᵇ_)
+open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _≡ᵇ_)
 import Data.Nat
 import Data.Nat.Properties
 open import Data.List using (List; []; _∷_; _++_; length; take; drop)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All.Properties
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Unit using (⊤; tt)
+open import Data.Product.Base using (_,_; proj₁; proj₂)
+open import Data.Unit.Base using (tt)
 import Data.Maybe
 open import Data.Bool using (Bool; true; false; if_then_else_; _∨_)
 open import Data.Bool.ListAction using (any)
 open import Data.List.Membership.Propositional using (mapWith∈)
-open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ)
+open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
@@ -45,13 +45,13 @@ module Once.LinCore.VTrPt
   where
 
 open import Once.LinCore.Core fmt using (One; Defs; LTm; Tm; LTy; _⊗t_; Gd; LF∙; Nu; Coalg)
-open import Once.LinCore.Image fmt bw using (Codeᴵ; Key; bsig; kbody1; kobs; kfree; call; _⨾_; end)
-open import Once.LinCore.Keys fmt bw using (allK; univ; module ProgramW; module In; Univ; cty)
+open import Once.LinCore.Image fmt bw using (Key; bsig; kbody1; kobs; kfree; call; _⨾_; end)
+open import Once.LinCore.Keys fmt bw using (allK; univ; module ProgramW; module In; Univ)
 open import Once.LinCore.Lower fmt bw using (nameOf; idx)
 open import Once.LinCore.Values fmt bw using (wsz; hdr)
 open import Once.LinCore.Code fmt bw using (_∣_)
-open import Once.LinCore.VCode fmt using (VFun; vfun; module VFun; VCode; VIns; vcall; vfree; ret; leave; _⨾_)
-open import Once.LinCore.VLower fmt bw using (Nm; Nms; _∥ₙ_; St; st; freshV; ldN; module Lowering)
+open import Once.LinCore.VCode fmt using (VFun; vfun; module VFun; VCode; vcall; vfree; ret; leave; _⨾_)
+open import Once.LinCore.VLower fmt bw using (Nm; Nms; _∥ₙ_; st; freshV; ldN; module Lowering)
 open import Once.LinCore.VLowBlocks fmt bw using (grows-refl; fin-root)
 open import Once.LinCore.VLowAt fmt bw
 import Once.LinCore.VRel

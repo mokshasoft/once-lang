@@ -11,7 +11,7 @@
 -- `eval-arith-W e` in reg 0.  No baked-in width — the arch supplies it.
 ------------------------------------------------------------------------
 
-open import Data.Nat using (ℕ)
+open import Data.Nat.Base using (ℕ)
 
 -- PLAN 0.75 F4: the FORMAT joins the width as a module parameter. This module
 -- is pinned at `NInt` and never reads it, but `Sem` is now parameterised by
@@ -23,15 +23,15 @@ open import Once.Spec.Float.Dyadic using (FloatFormat)
 import Once.Float.Word as FA
 module Once.Arith.Machine.CompileCorrect (bits : ℕ) (F : FloatFormat) where
 
-open import Data.Nat using (suc; _<_; _^_)
+open import Data.Nat.Base using (suc; _<_; _^_)
 open import Data.Nat.DivMod using (m%n<n)
-open import Data.Bool using (Bool; true; false)
+open import Data.Bool.Base using (Bool; true; false)
 open import Data.Nat.Properties using (<⇒≢; ≤-refl; m≤n⇒m≤1+n)
-open import Data.Integer using (+_; -[1+_])
-open import Data.List using (List; []; _∷_; _++_)
-open import Data.Maybe using (just; nothing)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂)
-open import Relation.Nullary using (¬_)
+open import Data.Integer.Base using (+_; -[1+_])
+open import Data.List.Base using (List; []; _∷_; _++_)
+open import Data.Maybe.Base using (just; nothing)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂)
+open import Relation.Nullary.Negation.Core using (¬_)
 
 open import Once.Arith.Machine.AbsState using (ArithAbsState; init; output-of; _[_↦_]; _[_]; store-write-same; store-write-other)
 open import Once.Arith.Machine.Shape using (⟦_⟧S; project; projectF; Path; ⌊_⌋ᴾ; project-path; projectF-path; IntsBelow; readLeaf-below)
@@ -57,7 +57,7 @@ open WidthLaws bits using
 open import Once.Arith.CmpOp using (CmpOp; cmp-word; cmp-bit; FCmpOp; fcmp-word; fcmp-bit)
 open import Data.Bool using (if_then_else_)
 open import Data.Nat.Properties using (*-monoʳ-≤; m^n>0)
-open import Relation.Binary.PropositionalEquality using (subst)
+open import Relation.Binary.PropositionalEquality.Core using (subst)
 open import Once.Arith.Machine.WordSem using (module Sem)
 open Sem bits F using (eval-arith-W)
 open import Once.Arith.Machine.Compile

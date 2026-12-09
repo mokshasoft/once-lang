@@ -10,13 +10,13 @@
 -- operand order: the add is the sum modulo `2 ^ bits`.
 ------------------------------------------------------------------------
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _%_)
+open import Data.Nat.Base using (ℕ; _+_; _%_)
 open import Data.Nat.Properties using (+-assoc; +-comm; +-identityʳ)
 open import Data.Nat.DivMod using (%-distribˡ-+; m%n%n≡m%n)
-open import Data.Bool using (Bool; true; false)
-open import Data.Product using (_,_)
-open import Data.List using (List; []; _∷_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂)
+open import Data.Bool.Base using (Bool; true; false)
+open import Data.Product.Base using (_,_)
+open import Data.List.Base using (List; []; _∷_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂)
 import Once.Spec.Word as OnceWord
 open import Level using (0ℓ)
 open import Algebra.Bundles using (Monoid)

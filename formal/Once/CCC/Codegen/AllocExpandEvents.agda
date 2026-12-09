@@ -22,14 +22,14 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 
 module Once.CCC.Codegen.AllocExpandEvents {FS : FrameSemantics} where
 
-open import Data.Bool using (Bool; true; false)
+open import Data.Bool.Base using (true; false)
 open import Data.List using (List; []; _∷_; _++_)
 import Data.List.Properties
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _≤_; z≤n)
 import Data.Nat.Properties
-open import Data.Product using (Σ; _×_; _,_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
+open import Data.Product.Base using (Σ; _×_; _,_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open FlatMachine {FS} using (FlatState; module FlatState; fetch; flat-exec-instr)
@@ -39,10 +39,9 @@ open FlatStepsAPI {FS} using (FlatSteps)
 open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
 open FlatEventTrace {FS} using (flat-events; flat-events-step; flat-events-fetch; event-of; flat-events-steps; chain-events
                                ; step-log; chain-log; flat-ctrls; flat-ctrls-step; flat-ctrls-fetch; ctrl-of; chain-ctrls; flat-ctrls-steps)
-open import Once.IR.Semantics.Out using (Out; _▹_; ended; end-of-left)
-open import Once.CCC.Machine.FrameFree using (EmittableI; ImageI)
+open import Once.IR.Semantics.Out using (_▹_; ended; end-of-left)
+open import Once.CCC.Machine.FrameFree using (ImageI)
 import Data.Empty
-open import Once.CCC.Label using (LabelId; module LabelId)
 open import Once.CCC.Codegen.AllocExpand
 open Classes
 open import Once.CCC.Codegen.AllocExpandRel {FS} using (Rel; module Rel)
@@ -161,7 +160,7 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
 -- its length), or the shorter ends before the longer one's end
 ------------------------------------------------------------------------
 
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Maybe.Properties using (just-injective)
 open import Data.Empty using (⊥; ⊥-elim)
 open FlatStepsAPI {FS} using ([]; _∷_; Sound)

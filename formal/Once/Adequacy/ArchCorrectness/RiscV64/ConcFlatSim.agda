@@ -27,7 +27,7 @@
 open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
 open FrameSemantics using (frame-word)
 open import Once.CCC.Target.RiscV64.Syntax using (slot-size)
-open import Relation.Binary.PropositionalEquality using (_≡_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 open import Once.Spec.Name using (CanonicalName)
 -- imported UNAPPLIED, so the module's own `FS`/`word-eq` can be threaded into
 -- the resource parameter's type — a parameter's type is elaborated before the
@@ -47,16 +47,15 @@ open import Data.Nat using (ℕ; suc; _+_; _<_; _≤_)
 open import Once.Type using (fits-int; fits-float)
 open import Once.Spec.Float.Dyadic using (binary64)
 open import Once.Spec.Float.Decimal using (Decimal)
-open import Data.Integer using (ℤ)
-open import Data.Maybe using (just)
+open import Data.Integer.Base using (ℤ)
+open import Data.Maybe.Base using (just)
 
-open import Data.Sum using (_⊎_; inj₁; inj₂)
 import Data.List.Relation.Unary.All
 import Data.Bool
 import Once.SigOp.Info
 import Once.Arith.Machine.ThreeAddr
 import Once.CCC.Target.RiscV64.RegSigop
-open import Data.Product using (Σ)
+open import Data.Product.Base using (Σ)
 module Once.Adequacy.ArchCorrectness.RiscV64.ConcFlatSim
   (o : CanonicalName)
   (FS : FrameSemantics)
@@ -144,11 +143,11 @@ import Data.Bool
 import Data.Unit
 import Data.Nat
 import Data.Nat.Properties
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.List using (List)
-open import Data.Product using (_×_; _,_; uncurry)
+open import Data.Product.Base using (_×_; _,_; uncurry)
 open import Data.Maybe.Properties using (just-injective)
-open import Relation.Binary.PropositionalEquality using (refl; sym; trans; cong)
+open import Relation.Binary.PropositionalEquality.Core using (refl; sym; trans; cong)
 
 open import Once.CCC.Target.RiscV64.Syntax using
   (Instr; label; ld; sd; add; sub; sltu; addi; li; auipc; lla; lla-sym; mv; beq; bne; jal; jalr; j; ret; call; call-sym; nop; unimp; bgeu-fwd; local-1; bgeu-fwd2; local-2)
@@ -178,10 +177,9 @@ open import Data.Nat.Properties using (*-distribʳ-+; *-comm; m≤n+m; m+n≤o�
 open import Data.Nat using (_*_)
 open import Data.Empty using (⊥-elim)
 open import Once.Arith.Machine.IR using (ArithBlock)
-open import Relation.Binary.PropositionalEquality using (subst)
-open import Data.String using (String)
-open import Data.Product using (Σ)
-open import Once.Denotation.Program using (IRProgram)
+open import Relation.Binary.PropositionalEquality.Core using (subst)
+open import Data.String.Base using (String)
+open import Data.Product.Base using (Σ)
 open import Once.Arith.Backend.CallAnswer using (answer-at)
 open import Once.CCC.Machine.SMCore using (LocState)
 open import Once.Adequacy.ArchCorrectness.ArithSimRiscV64 using (val-riscv64)

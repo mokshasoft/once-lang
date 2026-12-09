@@ -12,20 +12,18 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _⊔_; _<_; _≤_; s≤s; z≤n)
+open import Data.Nat.Base using (ℕ; zero; suc; _+_; _∸_; _⊔_; _<_; _≤_; s≤s; z≤n)
 import Data.Nat.Properties as NP
-open import Data.List using (List; []; _∷_; _++_; length; replicate)
+open import Data.List.Base using (List; []; _∷_; _++_; length; replicate)
 open import Data.List.Properties using (length-++; length-replicate)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Bool using (Bool; true)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Bool.Base using (Bool; true)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 import Data.Sum
-import Data.Maybe
 import Once.Semantics.Machine
-open import Data.Empty using (⊥-elim)
-open import Relation.Nullary using (¬_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
+open import Relation.Nullary.Negation.Core using (¬_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base)
@@ -43,7 +41,7 @@ module Once.LinCore.AnsWrite
 open import Once.LinCore.Core fmt
 open import Once.LinCore.Flat using (Base; int; float; ⟦_⟧b)
 open import Once.LinCore.NbEPLinCore fmt ans
-open import Once.LinCore.Values fmt bw using (MV; mvF; wsz)
+open import Once.LinCore.Values fmt bw using (mvF; wsz)
 open import Once.LinCore.Keys fmt bw using (Univ)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.Lower fmt bw using (flatB)

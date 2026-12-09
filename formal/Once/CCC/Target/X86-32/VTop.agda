@@ -8,8 +8,7 @@
 -- (`arch-gp x86-32`), the arch's register facts (`VTopLink`) and its
 -- table's soundness (`ExtMissArch.bes`, D752).
 --
--- `file-tr al inl ex en`: in a world whose signatures declare lexer names
--- (`en : ExtNames (Interp.sig ι)`, D752), the compiler's `--vcode` file
+-- `file-tr al inl ex`: the compiler's `--vcode` file
 -- (`ExprImage.fileAtᵛ … (imageV …) ex`, either allocator mode) runs on the
 -- CPU with master's meaning of the program; `file-wf al inl`: it is what
 -- the assembler demands. Nothing else is open.
@@ -18,7 +17,7 @@
 {-# OPTIONS --guardedness #-}
 
 open import Once.Spec.Name using (CanonicalName)
-open import Data.List using (List)
+open import Data.List.Base using (List)
 open import Once.IR.Semantics.Trace using (Interp; module Interp)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; module FrameSemantics)
 open import Once.Adequacy.ArchCorrectness.Interface using (ArchSim; module ArchSim)
@@ -44,8 +43,7 @@ module At (o : CanonicalName) (tbl₀ : List IRFun) (ι : Interp)
                   (Interp.sig (FrameSemantics.fs-interp (ArchSim.FS (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim o tbl₀ ι r a l)))) tbl ir) where
 
   -- ★★ the compiler's `--vcode` file (`Emit.fileOfᵛ`, at the image's externs `ex`), either allocator mode,
-  -- runs on the CPU with master's meaning of the program (`VTop.FileTr`), given the world's name
-  -- premise (`ExtNames`)…
+  -- runs on the CPU with master's meaning of the program (`VTop.FileTr`)…
   file-tr : Once.LinCore.VTop.FileTr (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim o tbl₀ ι r a l) tbl ir bf (arch-gp x86-32)
   file-tr = Once.LinCore.VTop.file-tr (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim o tbl₀ ι r a l) tbl ir bf (arch-gp x86-32)
               (Once.CCC.Target.X86-32.VTopLink.At.rsig o tbl₀ ι r a l) (Once.CCC.Target.X86-32.VTopLink.At.I o tbl₀ ι r a l) (Once.CCC.Target.X86-32.VTopLink.At.kg o tbl₀ ι r a l)

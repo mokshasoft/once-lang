@@ -16,15 +16,15 @@
 module Once.Adequacy.ArchCorrectness.X86-32.ArithFrame where
 
 open import Data.Empty using (⊥-elim)
-open import Data.List using (List; []; _∷_; map)
+open import Data.List.Base using (List; []; _∷_; map)
 open import Data.List.Relation.Unary.All using (All; []; _∷_) renaming (map to All-map)
 open import Data.List.Relation.Unary.All.Properties using (map⁺)
 open import Data.Nat using (ℕ; suc; _+_; _*_; _∸_; _≤_; _<_; s≤s; z≤n)
 open import Data.Nat.Properties
   using (≤-trans; <-≤-trans; <-irrefl; m≤m+n; m≤n+m; +-monoʳ-<; +-monoʳ-≤; *-monoʳ-<; ∸-monoʳ-≤; ∸-+-assoc; m∸n+n≡m; m∸n≤m; +-comm)
-open import Data.Product using (_×_; _,_; proj₁)
-open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
-open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; subst)
+open import Data.Product.Base using (_×_; _,_; proj₁)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂; [_,_]′)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong; subst)
 
 open import Once.Arith.Backend.XInstr.Syntax as XI using (XInstr; XR0; XR1; XScratch)
 open import Once.Target.X86-32.PhysReg using (Reg; eax; ebx; ecx; edx; esi; edi; ebp; esp)

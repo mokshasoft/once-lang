@@ -13,12 +13,11 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ)
-open import Data.Bool using (Bool)
-open import Data.Integer using (ℤ)
-open import Data.Product using (Σ; _,_)
-open import Data.List using ([])
-open import Relation.Binary.PropositionalEquality using (_≡_; trans)
+open import Data.Nat.Base using (ℕ)
+open import Data.Bool.Base using (Bool)
+open import Data.Integer.Base using (ℤ)
+open import Data.List.Base using ([])
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; trans)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; int)

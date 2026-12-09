@@ -24,17 +24,15 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _<_)
+open import Data.Nat using (ℕ; _+_; _<_)
 import Data.Nat
 import Data.Nat.Properties
-open import Data.Bool using (Bool; true; false)
-open import Data.List using (List; []; _∷_; _++_; length)
-open import Data.List.Relation.Unary.All using (All)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Empty using (⊥)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Data.Bool.Base using (true; false)
+open import Data.List.Base using (List; []; _∷_; _++_; length)
+open import Data.Maybe.Base using (just; nothing)
+open import Data.Product.Base using (Σ; _,_; proj₁; proj₂)
+open import Data.Sum.Base using (inj₁)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; Lit)
@@ -53,7 +51,7 @@ import Once.LinCore.EmitCall
 
 module Once.LinCore.VEmitStart (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
-open import Once.LinCore.VCode fmt using (VFun; module VFun; VBlock; VCode; module Step; module Machine)
+open import Once.LinCore.VCode fmt using (VFun; module VFun; VBlock; module Step; module Machine)
 open import Once.LinCore.VPlaced fmt using (here; PlacedIn)
 
 ------------------------------------------------------------------------

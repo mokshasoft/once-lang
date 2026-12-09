@@ -10,13 +10,13 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Agda.Builtin.Equality using (_≡_; refl)
-open import Relation.Binary.PropositionalEquality using (trans)
+open import Agda.Builtin.Equality using (_≡_)
+open import Relation.Binary.PropositionalEquality.Core using (trans)
 open import Agda.Builtin.Sigma using (_,_)
-open import Data.Product using (_×_)
-open import Data.Unit using (⊤)
-open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; z≤n; s≤s)
-open import Data.List using (_∷_)
+open import Data.Product.Base using (_×_)
+open import Data.Unit.Base using (⊤)
+open import Data.Nat.Base using (ℕ; zero; suc; _+_; _≤_; z≤n; s≤s)
+open import Data.List.Base using (_∷_)
 open import Data.Nat.Properties using (≤-trans; m≤m+n; m≤n+m; +-comm; suc-injective)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)

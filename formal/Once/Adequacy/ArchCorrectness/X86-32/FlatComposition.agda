@@ -28,22 +28,21 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 
 module Once.Adequacy.ArchCorrectness.X86-32.FlatComposition (FS : FrameSemantics) where
 
-open import Data.Nat using (ℕ; zero; suc; _+_)
-open import Data.Bool using (Bool; true; false)
-open import Data.Maybe using (just)
+open import Data.Nat.Base using (ℕ; zero; suc; _+_)
+open import Data.Bool.Base using (Bool; true; false)
+open import Data.Maybe.Base using (just)
 open import Data.List using ([]; _∷_; _++_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; cong)
-open import Data.List.Properties using (++-identityʳ)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Label using (Label; _≡ᵇᴸ_)
-open import Once.Type using (FitsInReg; fits-int; fits-float)
+open import Once.Type using (fits-int; fits-float)
 import Once.CCC.Target.X86-32.Semantics as X
 import Once.CCC.Target.X86-32.Syntax as XS
 open import Once.CCC.Target.X86-32.Syntax
   using (Program; mov; lea; add; sub; sbb; cmp; test; jmp; je; jne; call; call-sym; call-l; ret; push; pop; nop; ud2; jbe-fwd; local-1; jbe-fwd2; local-2; label; mov-code; jmp-l; reg; imm; slots)
 open import Once.Target.X86-32.PhysReg using (esp)
-open import Once.CCC.Target.X86-32.AbstractToX86-32 using (compile-abstract; compile-trace; fits-or-out; room-code; room-fits?; start-tail; part; heap-room; stack-room; heap-code; stack-code; room-code′; lower-pick; lower-room-c)
+open import Once.CCC.Target.X86-32.AbstractToX86-32 using (compile-abstract; compile-trace; fits-or-out; room-code; room-fits?; start-tail; part; heap-room; heap-code; room-code′; lower-pick; lower-room-c)
 
 ------------------------------------------------------------------------
 -- WHICH INSTRUCTIONS ARE LABELS, and the three scan equations that follow.

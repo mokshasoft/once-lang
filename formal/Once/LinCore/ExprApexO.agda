@@ -23,12 +23,12 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; suc; _≤_)
-open import Data.List using (List; [])
-open import Data.Maybe using (nothing)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; trans; cong)
-open import Function using (case_of_)
+open import Data.Nat.Base using (ℕ; suc; _≤_)
+open import Data.List.Base using (List; [])
+open import Data.Maybe.Base using (nothing)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; trans; cong)
+open import Function.Base using (case_of_)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Once.Type using (fits-int; fits-float)
 open import Once.LinCore.Flat using (Base; int; float; ⟦_⟧b)

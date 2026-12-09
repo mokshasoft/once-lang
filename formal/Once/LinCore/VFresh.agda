@@ -13,15 +13,15 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_; s≤s; z≤n)
-open import Data.Nat.Properties using (≤-trans; m≤m+n; m≤n+m)
-open import Data.List using (List)
+open import Data.Nat.Base using (ℕ; zero; suc; _+_; _≤_; _<_; s≤s; z≤n)
+open import Data.Nat.Properties using (≤-trans; m≤n+m)
+open import Data.List.Base using (List)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Product.Base using (_,_; proj₁; proj₂)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Relation.Nullary using (Dec; yes; no)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Relation.Nullary using (Dec; yes)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
@@ -34,10 +34,10 @@ module Once.LinCore.VFresh
   where
 
 open import Once.LinCore.Core fmt using (One; Defs; LTm)
-open import Once.LinCore.Values fmt bw using (Id; MV; _≟ᵢ_; δd; mone; mpair; minl; minr; mmu; mfn; mnu; mct; mbase)
+open import Once.LinCore.Values fmt bw using (Id; MV; _≟ᵢ_; δd; mone; minr; mmu; mfn; mnu)
 open import Once.LinCore.Events fmt ans bw using (cnt; δ)
 open import Once.LinCore.Code fmt bw using (Slots; []ᵉ; vw; ln; Stk; []ˢ; _∷ˢ_; _∥_)
-open import Once.LinCore.ImageRun fmt ans bw using (Ret; []ʳ; frm; _∷ⁱ_)
+open import Once.LinCore.ImageRun fmt ans bw using (Ret; frm)
 open import Once.LinCore.Held fmt ans bw using (own; held)
 open import Once.LinCore.HeldI fmt ans bw using (OwnR; InvH; module InvH)
 open import Once.LinCore.Keys fmt bw
@@ -45,7 +45,7 @@ open import Once.LinCore.VCode fmt using (VFun)
 open import Once.LinCore.VLower fmt bw using (Nm; Nms; _∥ₙ_)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.Memory.HeapAddress using (HeapLocation)
-open import Data.Maybe using (Maybe)
+open import Data.Maybe.Base using (Maybe)
 open import Once.LinCore.VWords fmt ans bw using (module VRelW)
 import Once.LinCore.VRel
 import Once.LinCore.VNames

@@ -16,19 +16,19 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 
 module Once.CCC.Codegen.AllocExpandPc {FS : FrameSemantics} where
 
-open import Data.Bool using (Bool; true; false)
-open import Data.List using (List; []; _∷_; _++_; length)
+open import Data.Bool.Base using (true; false)
+open import Data.List.Base using ([]; _∷_; _++_; length)
 open import Data.Maybe using (Maybe; just; nothing)
 import Data.Maybe
 open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; z≤n; s≤s)
 open import Data.Nat.Properties using (+-suc; +-assoc; +-comm; +-identityʳ)
-open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Empty using (⊥-elim)
 import Data.Nat.Properties
-open import Data.Product using (Σ; _×_; _,_)
-open import Relation.Nullary using (¬_)
+open import Data.Product.Base using (_,_)
+open import Relation.Nullary.Negation.Core using (¬_)
 open import Relation.Nullary.Decidable using (dec-false)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
-open import Once.CCC.Label using (LabelId; mkLabelId; module LabelId; _≟ᴵ_; _≡ᵇᴵ_; EntryId; _≡ᵇᴱ_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
+open import Once.CCC.Label using (LabelId; module LabelId; _≟ᴵ_; _≡ᵇᴵ_; _≡ᵇᴱ_)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open FlatMachine {FS} using (fetch; fl-go; fl-at; fl-label-match; label-of?; ft-go; ft-at; ft-match; entry-of?

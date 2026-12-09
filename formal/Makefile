@@ -392,10 +392,17 @@ denot-safe-strict:
 
 # Memory safety for this (and every agda target) lives in AGDA_CMD above.
 .PHONY: agda
+# Apex roots get the apex cap, as Certified does (the user, 2026-12-09). The
+# per-arch --vcode roots peak at about 3.1 GB of live heap: most of it is Agda
+# 2.8 storing each imported module's scope in every interface. Patching that out
+# of Agda is a follow-up (plan 0.159 T4b).
+APEX_ROOTS := Once/Adequacy/VCodeCorrect/X86-64.agda Once/Adequacy/VCodeCorrect/X86-32.agda \
+  Once/Adequacy/VCodeCorrect/RiscV64.agda
+
 agda:
 	@if [ -z "$(MODULE)" ]; then echo "Usage: make agda MODULE=Once/Path/To/File.agda"; exit 1; fi
 	@echo "Type-checking $(MODULE)..."
-	@sh -c '$(AGDA_CMD) $(MODULE)'
+	@$(if $(filter $(MODULE),$(APEX_ROOTS)),AGDA_SAFE_MEM_MAX=$${AGDA_SAFE_MEM_MAX:-4500M}) sh -c '$(AGDA_CMD) $(MODULE)'
 
 .PHONY: clean
 clean:

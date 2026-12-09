@@ -22,16 +22,16 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_; z≤n; s≤s)
+open import Data.Nat using (ℕ; _≤_)
 import Data.Nat
-open import Data.Bool using (Bool; true; false; _∧_)
-open import Data.List using (List; []; _∷_; length)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Unit using (⊤; tt)
-open import Data.Maybe using (Maybe; just; nothing; maybe′)
+open import Data.Bool.Base using (true; false)
+open import Data.List.Base using (List; []; _∷_)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Data.Sum.Base using (inj₁; inj₂)
+open import Data.Unit.Base using (tt)
+open import Data.Maybe.Base using (just; maybe′)
 open import Data.List.Relation.Unary.All using (All)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; Lit)
@@ -40,7 +40,7 @@ open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Locations using (AtDynamic; AtStack)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
-open import Once.CCC.Label using (e-fn; e-thunk)
+open import Once.CCC.Label using (e-thunk)
 open import Once.Memory.HeapAddress using (offsetHL)
 import Once.LinCore.VEmit
 import Once.LinCore.VCheckSound
@@ -54,11 +54,10 @@ import Once.LinCore.VRes
 
 module Once.LinCore.EmitStepSimG (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
-open import Once.LinCore.VCode fmt using (VFun; VIns; VCode; module Step; module Machine; _⨾_; jmp; brt; ret; leave;
-                                          vmov; vld; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vnz; vst; vop; vcall; vcallc)
+open import Once.LinCore.VCode fmt using (VFun; module Step; module Machine; _⨾_; jmp; brt; ret; leave; vmov; vld; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vnz; vst; vop; vcall; vcallc)
 open import Once.LinCore.EmitStep fmt ans bw using (one)
 open import Once.LinCore.EmitStepG fmt ans bw using (Fz; StepSimG)
-open import Once.LinCore.EmitAssemble fmt using (module Assemble; module AssembleOp; module AssembleCall)
+open import Once.LinCore.EmitAssemble fmt using (module Assemble; module AssembleOp)
 open import Once.LinCore.EmitCall fmt using (module Calls)
 open import Once.LinCore.EmitLit fmt using (module Rel)
 open import Once.LinCore.EmitStop fmt using (heap-same; NS; ldOut; heapOf)

@@ -16,15 +16,14 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 
 module Once.CCC.Codegen.AllocExpandDispatch {FS : FrameSemantics} where
 
-open import Data.Bool using (Bool; true; false)
-open import Data.List using (List; []; _∷_)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _≤_; z≤n)
+open import Data.Bool.Base using (false)
+open import Data.List.Base using ([]; _∷_)
+open import Data.Maybe.Base using (just)
+open import Data.Nat using (ℕ; suc; _+_; _<_; _≤_; z≤n)
 import Data.Nat.Properties
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Empty using (⊥; ⊥-elim)
-import Data.Unit
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open FlatMachine {FS} using (FlatState; module FlatState; fetch; flat-exec-instr)
@@ -33,12 +32,11 @@ open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
 open FlatStepsAPI {FS} using (FlatSteps; _∷_; [])
 open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
 open FlatEventTrace {FS} using (ctrl-of; chain-ctrls)
-open import Once.CCC.Machine.FrameFree using (EmittableI; ImageI)
-open import Once.CCC.Label using (LabelId; module LabelId)
+open import Once.CCC.Machine.FrameFree using (ImageI)
 open import Once.CCC.Codegen.AllocExpand
 open Classes
 open import Once.CCC.Codegen.AllocExpandRel {FS} using (Rel; module Rel)
-open import Once.CCC.Codegen.AllocExpandPc {FS} using (off; fetch-exp)
+open import Once.CCC.Codegen.AllocExpandPc {FS} using (fetch-exp)
 open import Once.CCC.Codegen.AllocExpandStep {FS} using (module L)
 import Once.CCC.Codegen.AllocExpandSim
 import Once.CCC.Codegen.AllocExpandFree

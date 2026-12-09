@@ -20,14 +20,14 @@ open import Once.Spec.Numerics using (TargetNum)
 
 module Once.Adequacy.BudgetApex (tn : TargetNum) where
 
-open import Data.List using ([]; _++_; map)
+open import Data.List.Base using ([]; _++_; map)
 open import Data.List.Properties using (map-++)
-open import Data.Maybe using (nothing; just)
+open import Data.Maybe.Base using (nothing; just)
 open import Data.Nat using (ℕ; suc; _≤_; s≤s)
 open import Data.Nat.Properties using (≤-pred; ≤-trans)
-open import Data.Product using (Σ-syntax; ∃-syntax; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; trans; sym; cong)
+open import Data.Product.Base using (Σ-syntax; ∃-syntax; _×_; _,_; proj₁; proj₂)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; trans; sym; cong)
 
 open import Once.IR.Semantics.Trace using (Interp; run)
 open import Once.IR.Semantics.Iterative using (T∞)

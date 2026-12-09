@@ -34,22 +34,21 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 module Once.Adequacy.ArchCorrectness.RiscV64.FlatComposition (FS : FrameSemantics) where
 
 open import Data.Nat using (ℕ; zero; suc; _+_)
-open import Data.Bool using (Bool; true; false)
-open import Data.Maybe using (just; nothing)
+open import Data.Bool.Base using (Bool; true; false)
+open import Data.Maybe.Base using (just; nothing)
 open import Data.Integer using (+_) renaming (-_ to ℤ-)
-open import Data.List using ([]; _∷_; _++_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; cong)
-open import Data.List.Properties using (++-identityʳ)
+open import Data.List.Base using ([]; _∷_; _++_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Label using (Label; _≡ᵇᴸ_)
-open import Once.Type using (FitsInReg; fits-int; fits-float)
+open import Once.Type using (fits-int; fits-float)
 import Once.CCC.Target.RiscV64.Semantics as R
 import Once.CCC.Target.RiscV64.Syntax as RS
 open import Once.CCC.Target.RiscV64.Syntax
   using (Program; ld; sd; add; sub; sltu; addi; li; auipc; lla; lla-sym; mv; beq; bne; jal; jalr; j; ret; call; call-sym; nop; unimp; bgeu-fwd; local-1; bgeu-fwd2; local-2; label; slots)
 open import Once.Target.RiscV64.PhysReg using (sp; ra)
-open import Once.CCC.Target.RiscV64.AbstractToRiscV using (compile-abstract; regs-of; rsigop-or; reg-for; compile-trace; fits-or-out; room-code; room-fits?; start-tail; part; heap-room; stack-room; heap-code; stack-code; room-code′; lower-pick; lower-room-c)
+open import Once.CCC.Target.RiscV64.AbstractToRiscV using (compile-abstract; regs-of; rsigop-or; reg-for; compile-trace; fits-or-out; room-code; room-fits?; start-tail; part; heap-room; heap-code; room-code′; lower-pick; lower-room-c)
 
 ------------------------------------------------------------------------
 -- WHICH INSTRUCTIONS ARE LABELS, and the three scan equations that follow.

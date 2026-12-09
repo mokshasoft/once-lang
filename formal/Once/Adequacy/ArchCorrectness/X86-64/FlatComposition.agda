@@ -26,21 +26,21 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 
 module Once.Adequacy.ArchCorrectness.X86-64.FlatComposition (FS : FrameSemantics) where
 
-open import Data.Nat using (ℕ; zero; suc)
-open import Data.Bool using (Bool; true; false)
-open import Data.Maybe using (just)
-open import Data.List using ([]; _∷_; _++_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl)
+open import Data.Nat.Base using (ℕ; zero; suc)
+open import Data.Bool.Base using (Bool; true; false)
+open import Data.Maybe.Base using (just)
+open import Data.List using ([]; _∷_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Label using (Label; _≡ᵇᴸ_)
-open import Once.Type using (FitsInReg; fits-int; fits-float)
+open import Once.Type using (fits-int; fits-float)
 import Once.CCC.Target.X86-64.Semantics as X
 import Once.CCC.Target.X86-64.Syntax as XS
 open import Once.CCC.Target.X86-64.Syntax
   using (Program; mov; lea; add; sub; sbb; cmp; test; jmp; je; jne; call; call-sym; call-l; ret; push; pop; nop; ud2; syscall; jbe-fwd; local-1; jbe-fwd2; local-2; label; reg; imm; slots)
 open import Once.Target.X86-64.PhysReg using (rsp)
-open import Once.CCC.Target.X86-64.AbstractToX86 using (compile-abstract; compile-trace; heap-code; stack-code; room-code)
+open import Once.CCC.Target.X86-64.AbstractToX86 using (compile-abstract; compile-trace; room-code)
 
 ------------------------------------------------------------------------
 -- WHICH INSTRUCTIONS ARE LABELS, and the three scan equations that follow.

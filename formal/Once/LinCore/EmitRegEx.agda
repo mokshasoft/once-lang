@@ -19,20 +19,19 @@
 open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _≤_; _<ᵇ_)
 open import Data.Bool using (Bool; true; false; _∧_; _∨_; not)
 open import Data.List using (List; []; _∷_; _++_; length)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Unit using (⊤; tt)
-open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Empty using (⊥-elim)
 open import Relation.Nullary using (Dec; yes; no)
 import Data.Nat
 import Data.Nat.Properties
 import Data.List.Properties
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.CCC.Label using (EntryId)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
-open import Once.CCC.Machine.Locations using (ValueLocation; AtStack; AtDynamic)
+open import Once.CCC.Machine.Locations using (AtStack; AtDynamic)
 open import Once.LinCore.Flat using (Lit)
 open import Once.Type using (fits-in-reg?; FitsInReg; fits-int; fits-float)
 open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo; effect; EffectShape; Pure; Emits; Halts; Answers)
@@ -45,7 +44,7 @@ module Once.LinCore.EmitRegEx (fmt : TargetNum) {FS : FrameSemantics} where
 open import Once.LinCore.VCode fmt using (module Step)
 open import Once.LinCore.Core fmt using (Sig; module Sig)
 open import Once.LinCore.EmitLit fmt {FS} using (Pub)
-open import Once.LinCore.EmitBuf fmt {FS} using (module BufStep; module VBufRun; Holds; holds-same)
+open import Once.LinCore.EmitBuf fmt {FS} using (module VBufRun; Holds; holds-same)
 open import Once.LinCore.EmitRSig fmt {FS} using (module RegAns)
 open import Once.LinCore.EmitNames fmt using (∧-l; ∧-r)
 import Once.LinCore.VEmit

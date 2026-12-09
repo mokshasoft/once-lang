@@ -27,8 +27,8 @@ open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics
 open FrameSemantics using (frame-word; fs-interp)
 open import Once.IR.Semantics.Trace using (module Interp)
 open Interp using (sig)
-open import Data.Nat using (ℕ)
-open import Relation.Binary.PropositionalEquality using (_≡_)
+open import Data.Nat.Base using (ℕ)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 
 -- Plan 0.63 (D089): parameterised by the DEFINITION'S identity, which keys its
 -- labels. `o` is constant for a whole definition, so it belongs on the module
@@ -44,21 +44,18 @@ module Once.Adequacy.ArchCorrectness.FlatCore.RunContext (o : CanonicalName)
   (word-eq : frame-word FS ≡ slot-size)
   where
 
-open import Data.Bool using (false)
-open import Data.Maybe using (just; nothing)
+open import Data.Bool.Base using (false)
+open import Data.Maybe.Base using (just; nothing)
 open import Data.Empty using (⊥)
-open import Data.Product using (Σ; _×_; _,_)
-open import Data.List using ([]; _∷_)
+open import Data.Product.Base using (Σ; _×_)
+open import Data.List.Base using ([])
 open import Data.List.Relation.Unary.All using (All)
-open import Data.Sum using (_⊎_)
-open import Data.Nat using (suc; _<_)
+open import Data.Sum.Base using (_⊎_)
+open import Data.Nat.Base using (suc)
 open import Once.CCC.Machine.FrameFree using (ImageI)
 open import Once.CCC.Machine.AllocMin using (AllocMinI)
-open import Once.CCC.Machine.InstrSlot using (slot-of)
-open import Once.CCC.Machine.Locations using (Slot; AtDynamic)
-open import Once.Memory.HeapAddress using (HeapLocation)
 open import Once.CCC.Label using (LabelId; EntryId)
-open import Relation.Binary.PropositionalEquality using (refl)
+open import Relation.Binary.PropositionalEquality.Core using (refl)
 
 open import Once.CCC.Machine.SMCore
 open AllocState using (next-slot; saved-frames; block-size; frame-slots)
@@ -75,7 +72,7 @@ open FlatState using (fpc; floc; falloc; fret; flink)
 open import Once.IR using (IR)
 open import Once.IRTy using (Unit)
 open import Once.Denotation.Program using (IRFun; irProgram; LinkedProgram)
-open import Data.List using (List)
+open import Data.List.Base using (List)
 
 -- A state a program can START in: at the first instruction, running, with nothing
 -- allocated on either side. (The apex's entry state is one — see `entry-run`.)

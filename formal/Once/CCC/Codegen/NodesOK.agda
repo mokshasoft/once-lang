@@ -15,13 +15,13 @@
 
 module Once.CCC.Codegen.NodesOK where
 
-open import Data.List using (List; []; _∷_; _++_)
+open import Data.List.Base using (List; []; _∷_; _++_)
 open import Data.List.Relation.Unary.All.Properties using (++⁻; ++⁺)
 open import Data.List.Relation.Unary.All using (All; [])
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (_×_; _,_; proj₁; proj₂)
-open import Data.String using (String)
-open import Data.Unit using (⊤; tt)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Data.String.Base using (String)
+open import Data.Unit.Base using (⊤; tt)
 
 open import Once.Spec.Name using (CanonicalName)
 open import Once.CCC.Label using (callee; e-fn; labelSym)

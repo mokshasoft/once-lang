@@ -23,14 +23,14 @@
 
 open import Data.Nat using (ℕ; _≤_)
 import Data.Nat
-open import Data.Bool using (Bool; true; false)
-open import Data.List using (List; []; _∷_)
+open import Data.Bool.Base using (true; false)
+open import Data.List.Base using (List; []; _∷_)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All; _∷_)
-open import Data.Maybe using (Maybe; just)
-open import Data.Product using (_,_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl)
-open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
+open import Data.Maybe.Base using (just)
+open import Data.Product.Base using (_,_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
+open import Once.LinCore.Flat using (Base)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Label using (e-fn; e-thunk)

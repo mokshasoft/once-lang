@@ -13,11 +13,11 @@
 module Once.Adequacy.PrincipalDecide where
 
 open import Once.Spec.Type using (Ty)
-open import Data.List using (List; []; _∷_)
+open import Data.List.Base using (List; []; _∷_)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Maybe using (nothing)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl)
+open import Data.Maybe.Base using (nothing)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 open import Once.Spec.Surface.Syntax using (Expr)
 open import Once.TypeCheck.Scope using (NamedCtx)
 open import Once.Principal using (Fails; fails)

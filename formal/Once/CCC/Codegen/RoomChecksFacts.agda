@@ -22,14 +22,14 @@ module Once.CCC.Codegen.RoomChecksFacts where
 open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.List using (List; []; _∷_)
 open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Nat using (ℕ; zero; suc)
+open import Data.Nat.Base using (ℕ; zero; suc)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; cong)
 import Relation.Binary.PropositionalEquality
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Machine.SMCore using (AbstractInstr; AbstractTrace; instr-room; Room; instr-ctrl; c-start)
 open import Once.CCC.Codegen.RoomChecks using (boundary?; stretch; checks; room-checks; room-checks-def; max-entry; pick; re; reserve; rsv-of)
-open import Once.CCC.Codegen.RoomReserve using (module ReserveRun; re-inv; re-same; StartAt; reserve-twice; reserve-drop; max-entry-reserve; owner-from-reserve; till-reserve; checks-reserve; strip-reserve; All-reserve)
+open import Once.CCC.Codegen.RoomReserve using (module ReserveRun; re-inv; reserve-twice; reserve-drop; max-entry-reserve; owner-from-reserve; till-reserve; checks-reserve; strip-reserve; All-reserve)
 open import Once.CCC.Codegen.StackDepth using (Depths; Owner; o-start; own; owner-from; before-from)
 
 -- one more index when the instruction just passed is a boundary (its check follows it)
@@ -93,7 +93,7 @@ module RoomFacts {FS : FrameSemantics} where
   ------------------------------------------------------------------------
   open FlatMachine {FS} using (fl-go; fl-label-match; ft-go; ft-match; find-label; find-entry; label-of?; entry-of?)
   open import Data.Maybe using () renaming (map to mmap)
-  open import Data.Nat using (_+_)
+  open import Data.Nat.Base using (_+_)
   open import Data.Nat.Properties using (+-suc; +-identityʳ)
   open import Relation.Binary.PropositionalEquality using (sym; trans; cong)
   open import Once.CCC.Label using (LabelId; _≡ᵇᴵ_; EntryId; _≡ᵇᴱ_)
@@ -372,7 +372,7 @@ module _ {X : Set} {P : X → Set} (F : AbstractTrace → List X) (f : AbstractI
 open import Once.CCC.Codegen.RoomChecks using (room?; till-check; spend; entry-frame; r0; _⊕ʳ_; strip; tbl)
 
 open import Data.List using (drop)
-open import Data.Nat using (_⊔_; _+_)
+open import Data.Nat.Base using (_⊔_; _+_)
 
 -- the program image has no checks of its own
 NoRoom : AbstractTrace → Set
@@ -560,7 +560,7 @@ image-noroom (i ∷ t) (p ∷ a) = imageI-noroom i p ∷ image-noroom t a
 module NeedFacts {FS : FrameSemantics} where
   open FlatMachine {FS} using (fetch)
   open import Data.Product using (Σ; _,_; _×_)
-  open import Data.Nat using (_≤_)
+  open import Data.Nat.Base using (_≤_)
   open import Data.Nat.Properties using (m≤m⊔n; m≤n⊔m; ≤-trans)
   open import Once.CCC.Machine.SMCore using (instr-ctrl; c-entry)
   open import Once.CCC.Label using (EntryId)
@@ -639,7 +639,7 @@ module NeedFacts {FS : FrameSemantics} where
 ------------------------------------------------------------------------
 module PickCert {FS : FrameSemantics} where
   open FlatMachine {FS} using (fetch)
-  open import Data.Nat using (_≤_)
+  open import Data.Nat.Base using (_≤_)
   open import Relation.Binary.PropositionalEquality using (sym; trans; cong; subst)
   open import Once.CCC.Machine.SMCore using (instr-ctrl; c-entry)
   open import Once.CCC.Codegen.StackDepth using (at; Cert; cert-of; cert₀; T₀; consistent?)
@@ -695,7 +695,7 @@ module NoFall {FS : FrameSemantics} where
   open import Once.CCC.Machine.SMCore using (instr-ctrl; c-jmp; c-ret; c-leave)
   open import Once.CCC.Codegen.StackDepth using (kind; entry-k; falls-k; Kind; k-start; k-label; k-entry; k-call; k-clo)
   open import Once.CCC.Codegen.RoomChecks using (boundary-k)
-  open import Data.Bool using (not)
+  open import Data.Bool.Base using (not)
 
   -- a jump, a return, the leave: control does not fall through
   leaves? : AbstractInstr → Bool

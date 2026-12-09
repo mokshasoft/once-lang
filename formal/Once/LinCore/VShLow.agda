@@ -15,7 +15,7 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_)
+open import Data.Nat.Base using (ℕ; _+_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
@@ -23,26 +23,25 @@ open import Once.LinCore.Flat using (Base)
 
 module Once.LinCore.VShLow (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) {FSm : FrameSemantics} where
 
-open import Data.Bool using (Bool; true; false)
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Bool.Base using (false)
+open import Data.Maybe.Base using (Maybe)
 open import Data.List using (List; []; _∷_; _++_; length)
 import Data.List
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Unit using (⊤; tt)
+open import Data.Product.Base using (_,_; proj₁; proj₂)
 import Data.List.Properties
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; trans; cong₂)
 open import Once.CCC.Machine.SMCore using (AbstractInstr)
 open import Once.LinCore.Flat using (Lit)
-open import Once.LinCore.Core fmt using (LTy; LF∙; μt)
+open import Once.LinCore.Core fmt using (LF∙; μt)
 open import Once.LinCore.Values fmt bw using (wsz)
 open import Once.LinCore.Code fmt bw using (Sh; _∣_)
 open import Once.LinCore.Image fmt bw
 open import Once.LinCore.Keys fmt bw using (Univ; cty; module In)
-open import Once.LinCore.VCode fmt using (VFun; VCode)
+open import Once.LinCore.VCode fmt using (VFun)
 open import Once.LinCore.VShScope fmt using (_⊆_)
 open import Once.LinCore.VLower fmt bw
 open import Once.LinCore.NoCell fmt ans bw using (NoCellI; NoCellC)

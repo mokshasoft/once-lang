@@ -12,8 +12,8 @@
 module Once.CCC.Target.X86-32.Emit where
 
 open import Data.Nat.Show using () renaming (show to showNat)
-open import Data.String using (String; _++_)
-open import Data.List using (foldr)
+open import Data.String.Base using (String; _++_)
+open import Data.List.Base using (foldr)
 
 open import Once.CCC.Label using (thunkSym; labelSym)
 open import Once.CCC.Target.X86-32.Syntax

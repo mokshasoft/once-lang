@@ -22,11 +22,11 @@ open import Once.CCC.Target.RiscV64.Syntax
 open import Once.Target.RiscV64.PhysReg using (Reg; zero; ra; sp; fp; a0; a1; a2; a3; a4; a5; a6; a7; s1; s2; s3; s4; t0; t1; t2; t3; t4)
 
 open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _*_; _≡ᵇ_; _<ᵇ_; _≟_)
-open import Data.Integer using (ℤ; +_; -[1+_]; ∣_∣)
+open import Data.Integer.Base using (ℤ; +_; -[1+_]; ∣_∣)
 open import Data.Bool using (Bool; true; false; if_then_else_)
-open import Data.List using ([]; _∷_; drop)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Function using (case_of_)
+open import Data.List.Base using ([]; _∷_; drop)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Function.Base using (case_of_)
 open import Relation.Nullary using (yes; no)
 -- Plan 0.63: provenance-typed labels, shared with x86-64 (`Label` arrives
 -- re-exported from `Syntax`; the scan needs its boolean equality).

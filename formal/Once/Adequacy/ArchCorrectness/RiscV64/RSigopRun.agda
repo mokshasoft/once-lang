@@ -16,17 +16,17 @@ import Data.Nat as ℕ
 open import Data.Nat using (ℕ; suc; _+_; _∸_)
 open import Data.Nat.Properties using (+-assoc; +-identityʳ)
 import Data.Nat.DivMod
-open import Data.Integer using (+_; -_)
-open import Data.Bool using (Bool; true; false; if_then_else_; T)
-open import Data.Unit using (⊤; tt)
-open import Data.List using (List; []; _∷_; _++_; length)
+open import Data.Integer.Base using (+_; -_)
+open import Data.Bool using (true; false; if_then_else_; T)
+open import Data.Unit.Base using (⊤; tt)
+open import Data.List.Base using (List; []; _∷_; _++_; length)
 open import Data.List.Properties using (length-++)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.String using (String)
 import Data.String
 import Relation.Nullary.Decidable
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; cong₂; sym; trans; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong; sym; trans; subst)
 import Once.Spec.Word as OnceWord
 open import Once.Target.RiscV64.PhysReg
   using (Reg; zero; ra; sp; fp; a0; a1; a2; a3; a4; a5; a6; a7; s1; s2; s3; s4; t0; t1; t2; t3; t4; showReg)

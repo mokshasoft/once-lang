@@ -20,18 +20,17 @@ module Once.TypeCheck.ElaborateSound where
 open import Once.Type.Core using (wk₀)
 open import Once.Spec.Type using (μ; ν; ⟦_⟧F)
 open import Once.Spec.Type using (var; Ty; Base)
-open import Data.String using (String)
-open import Data.String.Properties as StrProp using ()
-open import Data.Nat using (ℕ; _⊔_; _<_)
+open import Data.String.Base using (String)
+open import Data.Nat.Base using (ℕ; _⊔_; _<_)
 open import Data.Nat.Induction using (<-wellFounded)
 open import Induction.WellFounded using (Acc)
-open import Data.Bool using (Bool; true; false; T)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.List using ([]; _∷_; length)
+open import Data.Bool.Base using (Bool; true; false; T)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.List.Base using ([]; _∷_; length)
 open import Relation.Nullary using (Dec; yes; no; ¬_)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Product using (_×_; _,_; ∃-syntax; Σ-syntax; proj₁; proj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; subst; sym; trans)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; subst; sym; trans)
 
 open import Once.Spec.Grade
 open import Once.Spec.Type using (Type; Unit; Void; _*_; _+_; _⇒[_]_; Int; Float)
@@ -43,7 +42,6 @@ open import Once.Type
 -- from the unqualified open (they stay available as `IR.*`); the surface-type
 -- names resolve unambiguously to `Once.Type`.
 open import Once.IR as IR
-open import Once.IRTy using (⌊_⌋)
 open import Once.Spec.Name using (CanonicalName; canonical; own)
 import Once.Spec.Surface.Generators as G
 import Once.Spec.Surface.Typing as SUT
@@ -65,7 +63,6 @@ open import Once.Context as Surface using ()
 import Once.Spec.Context as Surface
 open import Once.Surface.Syntax as Surface using () renaming (Expr to SExpr)
 open import Once.Spec.Context using () renaming (_∷_ to _∷ᵘ_)
-open import Once.Surface.Elaborate as Elab using ()
 
 open import Once.TypeCheck.Scope
 open import Once.TypeCheck.SpecWitness
@@ -86,7 +83,7 @@ open import Once.TypeCheck.TargetView
 
 open import Once.TypeCheck.Elaborate
 import Once.TypeCheck.Elaborate as E
-open import Data.Unit using (⊤; tt)
+open import Data.Unit.Base using (⊤; tt)
 open import Data.Empty using (⊥)
 
 -- What a result owes: a success, the Spec's derivation; a failure, nothing.

@@ -23,18 +23,17 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 
 module Once.LinCore.VImgQ (fmt : TargetNum) {FS : FrameSemantics} where
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _∸_)
-open import Data.Bool using (Bool; true; false; if_then_else_)
-open import Data.Unit using (⊤; tt)
+open import Data.Nat using (ℕ; suc)
+open import Data.Bool using (true; false; if_then_else_)
+open import Data.Unit.Base using (⊤; tt)
 open import Data.List using (List; []; _∷_; _++_)
 import Data.List
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.All.Properties using (++⁺)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst)
-open import Once.CCC.Label using (EntryId; LabelId)
-open import Once.Spec.Name using (CanonicalName)
+open import Data.Maybe.Base using (just; nothing)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; subst)
+open import Once.CCC.Label using (EntryId)
 open import Once.CCC.Machine.SMCore
 open import Once.LinCore.Flat using (Lit)
 open import Once.LinCore.Core fmt using (Sig; module Sig)

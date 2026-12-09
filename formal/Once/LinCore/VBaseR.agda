@@ -18,15 +18,15 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; _≤_; _∸_; _+_)
+open import Data.Nat using (ℕ; _≤_; _+_)
 open import Data.Nat.Properties using (≤-refl; ≤-trans; m∸n≤m)
-open import Data.List using (List; []; _∷_; _++_; map)
+open import Data.List.Base using (List; []; _∷_; _++_; map)
 open import Data.List.Properties using (++-identityʳ)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
-open import Data.Product using (_×_; _,_; proj₂)
-open import Data.Unit using (⊤; tt)
+open import Data.Product.Base using (_×_; proj₂)
+open import Data.Unit.Base using (⊤; tt)
 open import Data.Empty using (⊥)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; cong)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; subst; cong)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
@@ -39,7 +39,7 @@ module Once.LinCore.VBaseR
   where
 
 open import Once.LinCore.Core fmt using (One; Defs; LTm)
-open import Once.LinCore.Image fmt bw using (Codeᴵ; Insᴵ; end; _⨾_; case; ecase; halted; loop; open1; openω; nopen; copen; reclose; fopen; call; Key; ktr1; ktrω; ktro; ktrc; ktrf)
+open import Once.LinCore.Image fmt bw using (Codeᴵ; Insᴵ; end; _⨾_; case; ecase; halted; loop; open1; openω; nopen; copen; fopen; call; Key; ktr1; ktrω; ktro; ktrc; ktrf)
 open import Once.LinCore.ImageRun fmt ans bw using (Ret; StepI; []ʳ; frm; _∷ⁱ_)
 open import Once.LinCore.ImageSim fmt ans bw using (StepsI; done; loops; isLoop)
 open import Once.LinCore.StepOp fmt ans bw using (evsOf; ioEvent)

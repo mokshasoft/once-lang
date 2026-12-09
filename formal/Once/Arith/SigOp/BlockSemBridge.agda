@@ -21,10 +21,10 @@
 
 module Once.Arith.SigOp.BlockSemBridge where
 
-open import Data.Unit using (tt)
-open import Data.Product using (_,_)
-open import Data.List using ([]; _∷_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; cong₂; sym)
+open import Data.Unit.Base using (tt)
+open import Data.Product.Base using (_,_)
+open import Data.List.Base using ([]; _∷_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong; cong₂; sym)
 
 open import Once.Arith.Machine.Shape
   using (InputShape; shape-unit; shape-int; shape-float; shape-pair; ⟦_⟧S; InputPath; Fst; Snd; project; projectF; Path; here-int; here-flt; go-fst; go-snd; readLeaf)

@@ -11,11 +11,11 @@ open import Once.IR.Semantics.Trace using (FFIAnswers)
 
 module Once.LinCore.LentFoldSem (fmt : TargetNum) (ans : FFIAnswers) where
 
-open import Data.Product using (_,_)
-open import Data.Sum using (inj₁; inj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst)
+open import Data.Product.Base using (_,_)
+open import Data.Sum.Base using (inj₁; inj₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; subst)
 
-open import Once.IR.Semantics.Iterative using (T∞; return∞; _>>=∞_; fmap∞)
+open import Once.IR.Semantics.Iterative using (T∞; _>>=∞_; fmap∞)
 open import Once.LinCore.Core fmt
 open import Once.LinCore.NbEPLinCore fmt ans
 open import Once.LinCore.Bisim fmt ans using (_≈_; ≈-refl; ≈-trans; ≈-sym; >>=-cong; ret-bind; bind-assoc)

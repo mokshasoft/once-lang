@@ -12,9 +12,9 @@
 module Once.CCC.Target.X86-64.FileSymbols where
 
 import Data.Nat
-open import Data.Bool using (true; false)
+open import Data.Bool.Base using (true; false)
 open import Data.List using ([]; _∷_; _++_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; cong₂; trans; sym)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong; cong₂; trans)
 open import Once.Type using (fits-int; fits-float)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Codegen.ImageSymbols using (instr-defs; instr-refs; adefs; arefs; part-refs; stack-refs)
@@ -30,7 +30,7 @@ open import Data.List using (map)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All
 import Data.List.Relation.Unary.All.Properties
-open import Data.Product using (_×_; _,_; proj₁; proj₂)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 import Once.SigOp.Info
 
 -- D488 (a3): a check's two parts define nothing; each reads the record, then may call

@@ -12,13 +12,13 @@ module Once.Float.ArithLaws where
 
 open import Data.Nat as ℕ using (ℕ; _*_; _^_)
 open import Data.Nat.Properties using (<ᵇ⇒<; <-asym; +-comm; *-comm)
-open import Data.Integer using (ℤ; +_)
+open import Data.Integer.Base using (ℤ; +_)
 import Data.Integer as ℤ
 import Data.Integer.Properties as ℤ
-open import Data.Bool using (Bool; true; false; T)
-open import Data.Maybe using (just; nothing)
+open import Data.Bool.Base using (Bool; true; false; T)
+open import Data.Maybe.Base using (just; nothing)
 open import Data.Empty using (⊥-elim)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; cong; cong₂; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; cong; cong₂; subst)
 
 open import Once.Spec.Float.Dyadic using (binary32; binary64)
 open import Once.Spec.Float.Value

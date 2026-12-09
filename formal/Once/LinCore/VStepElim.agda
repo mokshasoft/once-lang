@@ -13,13 +13,12 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; suc)
+open import Data.Nat.Base using (ℕ; suc)
 open import Level using (Level)
-open import Data.List using ([]; _∷_)
-open import Data.Maybe using (just; nothing)
-open import Data.Sum using (inj₂)
-open import Data.Product using (proj₁; proj₂; _,_)
-open import Relation.Binary.PropositionalEquality using (_≡_)
+open import Data.List.Base using ([]; _∷_)
+open import Data.Maybe.Base using (just)
+open import Data.Sum.Base using (inj₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base)
@@ -33,12 +32,10 @@ open import Once.LinCore.Core fmt
 open import Once.LinCore.NbEPLinCore fmt ans using (opF)
 open import Once.LinCore.Events fmt ans bw using (Run; gives; OpPath; er; halted)
 open import Once.LinCore.Values fmt bw
-open import Once.LinCore.Code fmt bw using (Sh; _∣_; Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; see; Cfg; _∥_; fsz)
+open import Once.LinCore.Code fmt bw using (Sh; _∣_; Stk; Slots; see; Cfg)
 open import Once.LinCore.Image fmt bw
 open BSig using (top; dom; cod)
-open import Once.LinCore.ImageRun fmt ans bw using (Ret; frm; _∷ⁱ_; Shuffle; Xchg; StepI; i-shuffle; i-xchg; i-prim;
-  i-opend; i-case₁; i-case₂; i-ecase₁; i-ecase₂; i-call; i-ret; i-reti; i-loop; i-icall; i-oncify; i-icallω; i-iobs;
-  i-ccopy; i-ncopy; i-lcopy; i-cfree; i-nfree; i-open1; i-nopen; i-reclose; i-recloseν; i-fopen; i-fopenν)
+open import Once.LinCore.ImageRun fmt ans bw using (Ret; Shuffle; Xchg; StepI; i-shuffle; i-xchg; i-prim; i-opend; i-case₁; i-case₂; i-ecase₁; i-ecase₂; i-call; i-ret; i-reti; i-loop; i-icall; i-oncify; i-icallω; i-iobs; i-ccopy; i-ncopy; i-lcopy; i-cfree; i-nfree; i-open1; i-nopen; i-reclose; i-recloseν; i-fopen; i-fopenν)
 
 module _ {ℓ : Level} {Tr : Sh} where
 

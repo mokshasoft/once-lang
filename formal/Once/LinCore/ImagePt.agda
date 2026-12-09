@@ -17,11 +17,10 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ)
-open import Data.List using (List; []; _∷_)
-open import Data.Maybe using (just; nothing)
-open import Data.Product using (_×_; _,_)
-open import Data.Unit using (⊤; tt)
+open import Data.Nat.Base using (ℕ)
+open import Data.List.Base using (_∷_)
+open import Data.Product.Base using (_×_; _,_)
+open import Data.Unit.Base using (⊤; tt)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base)
@@ -37,7 +36,7 @@ open import Once.IR.Semantics.Trace using (T; halt)
 open import Once.LinCore.NbEPLinCore fmt ans
 open import Once.LinCore.Events fmt ans bw
 open import Once.LinCore.Values fmt bw
-open import Once.LinCore.Code fmt bw using (Sh; _∣_; Cfg)
+open import Once.LinCore.Code fmt bw using (_∣_)
 open import Once.LinCore.Image fmt bw
 open import Once.LinCore.ImageRun fmt ans bw
 open import Once.LinCore.ImageSim fmt ans bw using (StepsI; done; _⟫_)

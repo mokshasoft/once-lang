@@ -25,7 +25,7 @@
 
 module Once.Target.X86-64.PhysReg where
 
-open import Data.String using (String)
+open import Data.String.Base using (String)
 
 ------------------------------------------------------------------------
 -- The 16 general-purpose registers
@@ -97,9 +97,9 @@ owner r14 = free
 -- priority order. `k = length arith-budget` scales the arith compiler.
 ------------------------------------------------------------------------
 
-open import Data.List using (List; []; _∷_)
+open import Data.List.Base using (List; []; _∷_)
 import Data.List.Relation.Unary.All as All
-open import Relation.Binary.PropositionalEquality using (refl)
+open import Relation.Binary.PropositionalEquality.Core using (refl)
 
 arith-budget : List Reg
 arith-budget = r8 ∷ r9 ∷ r10 ∷ r11 ∷ []

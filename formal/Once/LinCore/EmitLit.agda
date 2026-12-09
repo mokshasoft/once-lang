@@ -25,16 +25,15 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _<ᵇ_; _≡ᵇ_)
-open import Data.Bool using (Bool; true; false; if_then_else_; _∧_)
-open import Data.List using (List; []; _∷_)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Unit using (⊤; tt)
+open import Data.Nat using (ℕ; suc; _+_; _<ᵇ_)
+open import Data.Bool using (true; false; if_then_else_)
+open import Data.List.Base using (List; []; _∷_)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Data.Unit.Base using (⊤)
 import Data.Nat
 open import Data.Empty using (⊥; ⊥-elim)
-open import Relation.Nullary using (¬_)
-open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
@@ -117,9 +116,8 @@ slot-apart B c c′ ne e = ne (sym (Data.Nat.Properties.+-cancelˡ-≡ B c c′ 
 -- ★★ THE STEP OF `vlit d v`
 ------------------------------------------------------------------------
 
-open import Once.Spec.Name using (CanonicalName)
 open import Once.CCC.Label using (EntryId)
-open import Once.LinCore.VCode fmt using (VIns; vlit)
+open import Once.LinCore.VCode fmt using (vlit)
 import Once.LinCore.VEmit
 open import Once.LinCore.EmitFlat {FS} using (runS)
 

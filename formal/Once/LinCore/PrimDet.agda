@@ -14,8 +14,8 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ)
-open import Data.Sum using (inj₁)
+open import Data.Nat.Base using (ℕ)
+open import Data.Sum.Base using (inj₁)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)

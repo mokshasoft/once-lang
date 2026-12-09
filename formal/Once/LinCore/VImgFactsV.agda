@@ -26,10 +26,10 @@
 open import Once.Spec.Name using (CanonicalName)
 open import Once.Adequacy.ArchCorrectness.Interface using (ArchSim; module ArchSim)
 open import Once.Target.Backend using (Backend; module Backend)
-open import Data.Nat using (ℕ)
-open import Data.List using (List)
-open import Data.Product using (proj₂)
-open import Relation.Binary.PropositionalEquality using (refl; trans)
+open import Data.Nat.Base using (ℕ)
+open import Data.List.Base using (List)
+open import Data.Product.Base using (proj₂)
+open import Relation.Binary.PropositionalEquality.Core using (refl; trans)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi; module FrameSemantics)
 open import Once.IR.Semantics.Trace using (module Interp)
 open import Once.Denotation.Program using (IRFun)
@@ -44,7 +44,6 @@ import Once.LinCore.CoreOptOps
 import Once.LinCore.ImageSyms
 import Once.LinCore.VEmit
 import Once.LinCore.VImgQ
-import Once.LinCore.VImgOwed
 import Once.LinCore.VImgEq
 import Once.LinCore.ExprImage
 import Once.IR

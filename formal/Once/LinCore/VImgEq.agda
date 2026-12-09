@@ -15,8 +15,8 @@
 
 open import Once.Spec.Name using (CanonicalName)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi; module FrameSemantics)
-open import Data.Nat using (ℕ)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; cong₂)
+open import Data.Nat.Base using (ℕ)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; trans; cong₂)
 
 module Once.LinCore.VImgEq (o : CanonicalName) (FS : FrameSemantics) (slot-size : ℕ)
                            (word-eq : FrameSemantics.frame-word FS ≡ slot-size) where

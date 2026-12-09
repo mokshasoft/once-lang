@@ -13,7 +13,7 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Relation.Binary.PropositionalEquality using (_≡_; trans)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; trans)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.SigOp.Info using (SigOpInfo)
 open import Once.CCC.FrameSemantics using (FrameSemantics)

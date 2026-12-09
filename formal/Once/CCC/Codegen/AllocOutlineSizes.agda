@@ -14,18 +14,18 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 
 module Once.CCC.Codegen.AllocOutlineSizes {FS : FrameSemantics} where
 
-open import Data.List using (List; []; _∷_; _++_; map; length)
+open import Data.List using (List; []; _∷_; _++_; map)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-++⁻; ∈-deduplicate⁺; ∈-deduplicate⁻)
+open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-deduplicate⁺; ∈-deduplicate⁻)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Relation.Unary.All using (All)
 import Data.List.Relation.Unary.All
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Maybe.Base using (just)
 open import Data.Nat using (ℕ; zero; suc; _≤_)
 import Data.Nat.Properties
-open import Data.Product using (Σ; _×_; _,_)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Data.Product.Base using (Σ; _,_)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.AllocMin using (AllocMinI)
 open import Once.CCC.Machine.Flat using (module FlatMachine)

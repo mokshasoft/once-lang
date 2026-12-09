@@ -28,10 +28,10 @@
 {-# OPTIONS --guardedness #-}
 
 open import Once.Spec.Name using (CanonicalName)
-open import Data.Nat using (_≤_)
-open import Data.List using (List)
-open import Data.Bool using (true)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl)
+open import Data.Nat.Base using (_≤_)
+open import Data.List.Base using (List)
+open import Data.Bool.Base using (true)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 open import Once.IR.Semantics.Trace using (Interp; module Interp)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; module FrameSemantics)
 open import Once.CCC.Target.X86-64.FrameInstantiation using (x86-64-frame-semantics)

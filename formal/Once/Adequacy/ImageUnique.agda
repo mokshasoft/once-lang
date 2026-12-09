@@ -28,44 +28,31 @@ module Once.Adequacy.ImageUnique where
 open import Data.List using (List; []; _∷_; _++_; map)
 import Data.List
 import Data.List.Relation.Unary.All
-import Data.String
-import Data.Nat
-import Once.Arith.Machine.IR
-open import Data.List.Properties using (++-assoc; ++-identityʳ; map-++)
+open import Data.List.Properties using (++-assoc; ++-identityʳ)
 open import Data.List.Relation.Unary.All using (All; []; _∷_) renaming ()
 open import Data.List.Relation.Unary.All.Properties using () renaming (++⁺ to All-++⁺)
 open import Data.List.Relation.Unary.AllPairs using (AllPairs; []; _∷_)
-open import Data.Nat using (ℕ)
-import Data.Maybe
-open import Data.Product using (_×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.String using (String)
-open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; cong₂; subst)
+open import Data.Sum.Base using (inj₁; inj₂)
+open import Data.String.Base using (String)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong; subst)
 
-open import Once.Spec.Name using (CanonicalName; canonical)
-open import Once.CCC.Label using (Label; once; callee; e-thunk; e-fn; labelSym; LabelId)
 open import Once.CCC.Machine.SMCore
-open import Once.CCC.Codegen.ImageSymbols using (instr-defs; adefs)
-open import Once.CCC.Codegen.LabelDefs using (Dst; clab-of; cl-at; clabs; fdef-of; fdefs)
 open import Once.Target.Symbol using (once-symbol-path)
-open import Once.Adequacy.LabelSymbols using (key; DefL; d-once; d-callee; keys→syms)
-open import Data.Nat using (suc; _≤_)
-open import Once.Denotation.Program using (IRFun; IRProgram)
+open import Once.Denotation.Program using (IRFun)
 open Once.Denotation.Program.IRFun using (fbody; fname)
 
 ------------------------------------------------------------------------
 -- The table's entries: distinct symbols, each an identifier's (D249 guard).
 ------------------------------------------------------------------------
 
-open import Data.Bool using (Bool; true; false; if_then_else_)
-import Data.Bool
+open import Data.Bool.Base using (Bool; false)
 
-open import Data.Maybe using (nothing)
+open import Data.Maybe.Base using (nothing)
 open import Data.List using (reverse)
 open import Data.List.Properties using (unfold-reverse)
 open import Data.List.Relation.Unary.AllPairs.Properties using () renaming (++⁺ to AP-++⁺)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Relation.Unary.Any using (here; there)
+import Data.List.Relation.Unary.Any
 import Data.List.Relation.Unary.Any.Properties
 open import Once.Parser using (extractFunctions-go; funsOf; emittedNames)
 open import Once.Parser.Module.Core using (Resolved; resolved)
@@ -74,7 +61,6 @@ open import Once.Target.Symbol using (once-symbol-own)
 open import Once.Target.SymbolInjective using (ValidName)
 open import Once.Adequacy.NameClash using (guard-true; namesDistinct-sound; allValidNameB-sound; map-allpairs-own; ce-syms; ∧-elimˡ; ∧-elimʳ)
 import Once.Compile as C
-import Once.Compile.Emit as Emit
 import Once.IR as IR
 import Once.Parser as Parser
 

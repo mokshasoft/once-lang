@@ -17,8 +17,8 @@
 
 open import Once.Spec.Name using (CanonicalName)
 import Once.Adequacy.ArchCorrectness.X86-32.ResourceBounds as RB
-open import Data.List using (List; []; _∷_)
-open import Once.Denotation.Program using (IRFun; IRProgram; runIR)
+open import Data.List.Base using (List; []; _∷_)
+open import Once.Denotation.Program using (IRFun; runIR)
 open import Once.IR.Semantics.Trace using (Interp; pureHalf)
 
 module Once.Adequacy.ArchCorrectness.X86-32.Sim
@@ -28,12 +28,11 @@ module Once.Adequacy.ArchCorrectness.X86-32.Sim
   (x86-32-lit-fits : RB.LitFits o ι)
   where
 
-open import Data.Nat using (ℕ)
-open import Data.Product using (Σ; _,_; proj₁; proj₂)
-open import Data.Sum using (inj₂)
-open import Data.Unit using (tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong)
-open import Function using (case_of_)
+open import Data.Nat.Base using (ℕ)
+open import Data.Product.Base using (Σ; _,_; proj₁; proj₂)
+open import Data.Unit.Base using (tt)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong)
+open import Function.Base using (case_of_)
 open import Once.Target.Arch using (x86-32; arch-numerics)
 open import Once.Adequacy.BudgetApex (arch-numerics x86-32) using (budget-apex-⊑; budget-fact-of)
 open import Once.Arith.Backend.CallAnswer using (answer-at)
@@ -67,7 +66,7 @@ open import Once.Adequacy.ArchCorrectness.X86-32.ConcFlatSim o
   using (module Dispatch′; x86-32-arith-table)
 open Dispatch′ using (events-agree-start; AgreeAt)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RunLow o x86-32-frame-semantics slot-size refl using (RunLow; low-start)
-open import Once.Adequacy.ArchCorrectness.FlatCore.RunContext o x86-32-frame-semantics slot-size refl using (Emitted; module Emitted; mkRunAt; reach-start)
+open import Once.Adequacy.ArchCorrectness.FlatCore.RunContext o x86-32-frame-semantics slot-size refl using (mkRunAt; reach-start)
 
 private
   retarget : ∀ {A : ℕ → _} {o o′ c c′} → o ≡ o′ → c ≡ c′

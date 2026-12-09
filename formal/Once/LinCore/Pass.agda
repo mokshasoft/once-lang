@@ -35,16 +35,16 @@
 {-# OPTIONS --guardedness #-}
 
 open import Agda.Builtin.Equality using (_≡_; refl)
-open import Relation.Binary.PropositionalEquality using (sym; cong; cong₂; subst)
+open import Relation.Binary.PropositionalEquality.Core using (sym; cong; cong₂; subst)
 open import Agda.Builtin.Sigma using (Σ; _,_)
-open import Data.Product using (_×_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Product.Base using (_×_; proj₁; proj₂)
+open import Data.Sum.Base using (inj₁; inj₂)
 open import Data.Sum.Relation.Binary.Pointwise using (Pointwise)
   renaming (inj₁ to ⊎₁; inj₂ to ⊎₂)
-open import Data.Unit using (⊤; tt)
+open import Data.Unit.Base using (⊤; tt)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
-open import Once.LinCore.Flat using (Base; FTy; funit; fvoid; fw; _f*_; _f+_)
+open import Once.LinCore.Flat using (funit; fvoid; fw; _f*_; _f+_)
 
 module Once.LinCore.Pass
   (fmt : TargetNum) (ans : FFIAnswers)

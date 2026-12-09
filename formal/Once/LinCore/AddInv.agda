@@ -10,11 +10,11 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Bool using (true)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl)
+open import Data.Bool.Base using (true)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.SigOp.Info using (SigOpSem; blockV; ffiV; callsV; emitsV; haltsV; primV)
-open import Once.Arith.Machine.IR using (MArithIR; alit; aflit; ainput; aadd; asub; amul; adiv; amod; aneg; ai2f; acmp; afcmp; shape-as-type; numtype-as-type)
+open import Once.Arith.Machine.IR using (MArithIR; alit; ainput; aadd; asub; amul; adiv; amod; aneg; acmp; afcmp; shape-as-type; numtype-as-type)
 open import Once.Arith.Machine.Shape using (shape-int; shape-pair; here-int; go-fst; go-snd)
 open import Once.Arith.Type using (NInt; NFloat)
 

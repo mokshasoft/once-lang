@@ -21,31 +21,28 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ)
-import Data.Nat
-open import Data.Bool using (Bool; true; false)
-open import Data.List using (List; []; _∷_)
+open import Data.Nat.Base using (ℕ)
+open import Data.Bool.Base using (true)
+open import Data.List.Base using (List; []; _∷_)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.Maybe using (Maybe; just)
-open import Data.Product using (_,_)
-open import Data.Sum using (inj₁; inj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl)
+open import Data.Sum.Base using (inj₁; inj₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 open import Once.IR.Semantics.Trace using (Interp)
-open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
+open import Once.LinCore.Flat using (Base)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 
 module Once.LinCore.VApex (Mach : FrameSemantics) (bw : Base → ℕ) where
 
-open import Once.LinCore.Core (fs-numerics Mach) using (One; Defs; LTm; Sig; sdom; scod; ⌜_⌝; toF; _⊗t_; Fn; many; once; Nu; Coalg; LoopL; copyPick; LF∙; μt)
+open import Once.LinCore.Core (fs-numerics Mach) using (One; Defs; LTm; Sig; sdom; scod; ⌜_⌝; toF)
 open import Once.LinCore.CoreOpt (fs-numerics Mach) using (isAdd)
 open import Once.LinCore.NbEPLinCore (fs-numerics Mach) (fs-ffi Mach) using (opF)
 open import Once.LinCore.Image (fs-numerics Mach) bw using (Codeᴵ)
 open import Once.LinCore.ImageRun (fs-numerics Mach) (fs-ffi Mach) bw using (Ret; StepI)
-open import Once.LinCore.Code (fs-numerics Mach) bw using (_∣_; Slots; Stk; see; Sh; Cfg)
+open import Once.LinCore.Code (fs-numerics Mach) bw using (_∣_; Sh; Cfg)
 open import Once.LinCore.Keys (fs-numerics Mach) bw using (module Univ; module Program)
-open import Once.LinCore.Values (fs-numerics Mach) bw using (MV; mvF; mfn; mnu; Lam)
+open import Once.LinCore.Values (fs-numerics Mach) bw using (MV; mvF)
 open import Once.LinCore.Events (fs-numerics Mach) (fs-ffi Mach) bw using (er; OpPath; halted)
 open import Once.LinCore.Total (fs-numerics Mach) (fs-ffi Mach) bw using (WTr)
 open import Once.LinCore.StepOp (fs-numerics Mach) (fs-ffi Mach) bw using (module Agree; evsOf)

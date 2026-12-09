@@ -13,15 +13,15 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ)
-open import Data.Integer using (ℤ)
-open import Data.Bool using (Bool)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (_×_; _,_)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Nat.Base using (ℕ)
+open import Data.Integer.Base using (ℤ)
+open import Data.Bool.Base using (Bool)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Product.Base using (_×_; _,_)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Empty using (⊥)
-open import Function using (case_of_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans)
+open import Function.Base using (case_of_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; int)
@@ -31,7 +31,7 @@ module Once.LinCore.VBaseCall
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt using (Defs; Tm; LF∙; Bt; Sig; LF)
+open import Once.LinCore.Core fmt using (Defs; Tm; LF∙; Bt; Sig)
 open import Once.LinCore.CoreOpt fmt using (sumFold?)
 open import Once.LinCore.Image fmt bw using (Key; BSig; kbody1; kbodyω; kfold; kbfold; kobs; kcopy; kfree; ktr1; ktrω; ktro; ktrc; ktrf)
 open import Once.LinCore.SumFoldRun fmt ans bw using (LIST; sumFold-inv; sum-inv)

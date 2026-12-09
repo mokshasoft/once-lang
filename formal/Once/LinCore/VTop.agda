@@ -8,21 +8,22 @@
 -- facts, O1–O3 discharged) at `VImgSymT.symT` (the symbol invariants, D535)
 -- and `VTopRoute` (the apex record and the file), composed; the owed
 -- externals (`VTopRoute.ExtMissV`) by `VExtMiss.ext-missV`. Open: the arch's
--- register facts (`Target/<arch>/VTopLink`), that its table reads only its
--- keys (`ExtMissG.BlockEnvSound`, `Target/<arch>/ExtMissArch`), and the
--- world's name premise (`ExtNames`, D752). The budget and tail are the
+-- register facts (`Target/<arch>/VTopLink`) and that its table reads only its
+-- keys (`ExtMissG.BlockEnvSound`, `Target/<arch>/ExtMissArch`); the external
+-- ops are named by the program's references (`ExtNames.word-nb`, D753
+-- amended: no premise on the world's names). The budget and tail are the
 -- facts' own, found by unification (never restated, D700).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
 
 open import Once.Spec.Name using (CanonicalName)
-open import Data.Nat using (ℕ; _≤_)
-open import Data.Bool using (Bool; true)
-open import Data.String using (String)
-open import Data.List using (List)
-open import Data.Maybe using (just)
-open import Relation.Binary.PropositionalEquality using (_≡_)
+open import Data.Nat.Base using (ℕ; _≤_)
+open import Data.Bool.Base using (Bool; true)
+open import Data.String.Base using (String)
+open import Data.List.Base using (List)
+open import Data.Maybe.Base using (just)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 open import Once.Spec.Trace using (_⊑ᵗ⟨_⟩_)
 open import Once.Denotation.ProgramTrace using (⟦_⟧IRᵗ)
 open import Once.Denotation.Program using (IRFun; irProgram)
@@ -31,7 +32,6 @@ open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; module F
 open import Once.CCC.Codegen.ImageExterns using (image-externs)
 open import Once.Adequacy.ArchCorrectness.Interface using (ArchSim; module ArchSim)
 open import Once.Target.Backend using (Backend; module Backend)
-open import Once.LinCore.ExtNames using (ExtNames)
 open import Once.LinCore.ExtMissG using (BlockEnvSound)
 import Once.IR
 import Once.IRTy
@@ -54,11 +54,9 @@ module Once.LinCore.VTop {o : CanonicalName} {B : Backend} (A : ArchSim o B) (tb
        (k : ℕ) where
 
 -- ★★ THE STATEMENTS. The file the compiler writes for `--vcode` (`Emit.fileOfᵛ`, at the image's externs
--- `ex`), either allocator mode, runs on the simulation's machine with master's meaning of the program,
--- in a world whose signatures declare lexer names (`ExtNames`, D752)…
+-- `ex`), either allocator mode, runs on the simulation's machine with master's meaning of the program…
 FileTr : Set
 FileTr = (a : Once.CCC.Codegen.AllocExpandClasses.Alloc) (inl : Bool) (ex : List String)
-       → ExtNames (Interp.sig (FrameSemantics.fs-interp (ArchSim.FS A)))
        → ArchSim.run-file A (Once.LinCore.ExprImage.fileAtᵛ (fs-numerics (ArchSim.FS A)) B a inl (Once.LinCore.ExprBuild.Bridged.tl bf) (Once.LinCore.ExprBuild.Bridged.mpm bf)
                                (Once.LinCore.ApexImageV.imageV A tbl ir bf k) ex)
          ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics (ArchSim.FS A)) (FrameSemantics.fs-interp (ArchSim.FS A))
@@ -77,10 +75,10 @@ module _ (rsig : ∀ (s : Once.LinCore.Core.Sig (fs-numerics (ArchSim.FS A))) �
 
   -- ★★ the statements hold, given that the arch's table reads only its keys (`Target/<arch>/ExtMissArch`)
   file-tr : BlockEnvSound A → FileTr
-  file-tr bes al inl ex en = Once.LinCore.VTopRoute.file-tr A tbl ir bf k _ _
+  file-tr bes al inl ex = Once.LinCore.VTopRoute.file-tr A tbl ir bf k _ _
                  (Once.LinCore.VTopFlat.flat-sound A tbl ir bf k rsig I kg) (Once.LinCore.VTopFlat.flat-ir A tbl ir bf k rsig I kg)
                  (Once.LinCore.VTopFacts.factsT A tbl ir bf k (Once.LinCore.VImgSymT.symT A tbl ir bf k))
-                 al inl ex (Once.LinCore.VExtMiss.ext-missV A tbl ir bf k bes en)
+                 al inl ex (Once.LinCore.VExtMiss.ext-missV A tbl ir bf k bes)
 
   file-wf : FileWf
   file-wf = Once.LinCore.VTopRoute.file-wf A tbl ir bf k _ _

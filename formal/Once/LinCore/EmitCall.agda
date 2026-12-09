@@ -24,20 +24,19 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _<ᵇ_; _<_; _≤_)
-open import Data.Bool using (Bool; true; false)
-open import Data.List using (List; []; _∷_; _++_; length)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Empty using (⊥; ⊥-elim)
-open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; subst)
+open import Data.Nat using (ℕ; suc; _+_; _<ᵇ_; _<_; _≤_)
+open import Data.Bool.Base using (true; false)
+open import Data.List.Base using (List; []; _∷_; _++_; length)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; subst)
 import Data.Nat
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.CCC.Label using (EntryId; e-fn)
 open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
-open import Once.CCC.Machine.Locations using (ValueLocation; AtStack; AtDynamic)
+open import Once.CCC.Machine.Locations using (AtStack)
 open import Once.LinCore.Flat using (Lit)
 
 module Once.LinCore.EmitCall (fmt : TargetNum) {FS : FrameSemantics} where
@@ -48,7 +47,7 @@ import Once.LinCore.VCheckSound
 import Once.LinCore.LabelCount
 import Once.LinCore.EmitVop
 import Once.LinCore.EmitJoint
-open import Once.LinCore.VCode fmt using (module Step; module Machine; VFun; module VFun; VBlock; module VBlock; VCode; _⨾_; vcall; vcallc)
+open import Once.LinCore.VCode fmt using (module Step; module Machine; VFun; module VFun; _⨾_; vcall; vcallc)
 open import Once.LinCore.VPlaced fmt using (Pos)
 open import Once.LinCore.VCheck fmt using (apart; module Defd)
 open import Once.LinCore.VAlloc fmt using (memN; minusN; unionN; module Walk)

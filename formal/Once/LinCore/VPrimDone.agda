@@ -8,10 +8,10 @@
 -- `VStepPrimD.land-done` and owes the rest (`o-prim-code`, `¬ PrimDone g`).
 ------------------------------------------------------------------------
 
-open import Data.Nat using (ℕ)
+open import Data.Nat.Base using (ℕ)
 open import Data.Empty using (⊥)
 open import Relation.Nullary using (Dec; yes; no)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.LinCore.Flat using (Base; Lit)
 

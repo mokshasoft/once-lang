@@ -16,7 +16,7 @@
 
 module Once.Adequacy.LabelSymbols where
 
-open import Data.Bool using (true)
+open import Data.Bool.Base using (true)
 open import Data.Char using (Char; isDigit)
 open import Data.Char.Properties using (_≟_)
 open import Data.List using (List; []; _∷_; _++_; reverse)
@@ -25,13 +25,13 @@ open import Data.List.Properties using (++-assoc; reverse-++; unfold-reverse; re
 open import Data.List.Relation.Unary.All using (All; []; _∷_) renaming (map to All-map)
 open import Data.List.Relation.Unary.All.Properties using () renaming (++⁺ to All-++⁺)
 open import Data.List.Relation.Unary.AllPairs using (AllPairs; []; _∷_)
-open import Data.Nat using (ℕ)
+open import Data.Nat.Base using (ℕ)
 open import Data.Nat.Show.Properties using (charsInBase-injective)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Empty using (⊥-elim)
 open import Data.String using (String; toList) renaming (_++_ to _++ˢ_)
 open import Once.Postulates using (toList-++)
-open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong; subst)
 open import Relation.Nullary using (Dec; yes; no)
 
 open import Once.Spec.Name using (CanonicalName)

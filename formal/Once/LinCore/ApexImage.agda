@@ -22,15 +22,12 @@
 open import Once.Spec.Name using (CanonicalName)
 open import Once.Adequacy.ArchCorrectness.Interface using (ArchSim; module ArchSim; FlatShows)
 open import Once.Target.Backend using (Backend)
-open import Data.Nat using (ℕ)
-open import Data.List using (List; []; _∷_)
-open import Data.Maybe using (just)
-open import Data.Bool using (false)
-open import Data.Product using (_×_)
-open import Data.Sum using (_⊎_)
+open import Data.Nat.Base using (ℕ)
+open import Data.List.Base using (List; []; _∷_)
+open import Data.Maybe.Base using (just)
+open import Data.Bool.Base using (false)
 open import Data.Empty using (⊥)
-open import Relation.Nullary using (¬_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi; module FrameSemantics)
 open import Once.CCC.Machine.SMCore
@@ -39,8 +36,6 @@ open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
 open import Once.CCC.Codegen.RoomChecks using (room-checks)
-open import Once.CCC.Codegen.ImageExterns using (image-externs; ImageWF)
-open import Once.CCC.Label using (e-fn)
 open import Once.IR.Semantics.Trace using (module Interp)
 open import Once.Denotation.Program using (IRFun; irProgram)
 open import Once.SigOp.Info using (SigOpInfo)
@@ -48,11 +43,8 @@ open import Once.Spec.Type using (Type)
 open import Once.Spec.Sub using (_<:_)
 open import Once.Compile.Main using (EffUU)
 open import Once.Compile.Source using (CompiledSrc)
-import Once.Adequacy.BlockTable as BT
 open import Once.Adequacy.RewriteOwned using (Named)
 import Once.Adequacy.ArchCorrectness.FlatCore.RunContext
-import Once.CCC.Codegen.AllocExpand
-import Once.CCC.Codegen.AllocExpandClasses
 import Once.LinCore.ExprBuild
 import Once.LinCore.ExprImage
 import Once.LinCore.StackBound

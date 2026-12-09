@@ -32,9 +32,9 @@
 open import Data.Nat using (ℕ; zero; suc; _+_; _≤_)
 open import Data.Nat.Properties using (≤-trans)
 open import Data.Bool using (Bool; true; false; if_then_else_)
-open import Data.List using (List; []; _∷_)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong)
+open import Data.List.Base using (List; []; _∷_)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; sym; trans; cong)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; Lit)
@@ -49,7 +49,7 @@ import Data.Nat
 module Once.LinCore.LayerSim (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
 open import Once.LinCore.Core fmt using (Defs; LTm; One)
-open import Once.LinCore.Code fmt bw using (Sh; _∣_; start)
+open import Once.LinCore.Code fmt bw using (_∣_; start)
 open import Once.LinCore.Image fmt bw using (Codeᴵ)
 open import Once.LinCore.ImageRun fmt ans bw using (Ret; []ʳ)
 open import Once.LinCore.ImageSim fmt ans bw using (StepsI; loops)

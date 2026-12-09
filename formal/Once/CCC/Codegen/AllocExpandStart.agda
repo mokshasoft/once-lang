@@ -17,18 +17,18 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 module Once.CCC.Codegen.AllocExpandStart {FS : FrameSemantics} where
 
 open import Data.Bool using (Bool; true; false)
-open import Data.List using (List; []; _∷_; _++_; length)
+open import Data.List using (List; []; _∷_; length)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _≤_; z≤n; s≤s)
 import Data.Nat.Properties
 open import Data.Nat.Tactic.RingSolver using (solve-∀)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Empty using (⊥; ⊥-elim)
-open import Relation.Nullary using (¬_; yes; no)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
-open import Once.Memory.HeapAddress using (HeapLocation; heap-loc; mkHeapRef; module HeapLocation; module HeapRef)
+open import Data.Product.Base using (_,_; proj₁; proj₂)
+open import Data.Empty using (⊥-elim)
+open import Relation.Nullary.Negation.Core using (¬_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
+open import Once.Memory.HeapAddress using (HeapLocation; heap-loc; mkHeapRef; module HeapLocation)
 open import Once.CCC.Machine.SMCore
-open import Once.CCC.Machine.Locations using (ValueLocation; AtStack; AtDynamic)
+open import Once.CCC.Machine.Locations using (AtStack; AtDynamic)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open FlatMachine {FS} using (FlatState; module FlatState; fetch; fetch-++-left; fetch-++-right)
 open FlatState
@@ -36,7 +36,7 @@ open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
 open FlatStepsAPI {FS} using (FlatSteps; FlatSteps-++)
 open import Once.CCC.Codegen.AllocExpand
 open Classes
-open import Once.CCC.Codegen.AllocExpandRen {FS} using (ref-of; rec-loc; blk)
+open import Once.CCC.Codegen.AllocExpandRen {FS} using (rec-loc; blk)
 open import Once.CCC.Codegen.AllocExpandRun {FS}
 open import Once.CCC.Codegen.AllocExpandFree {FS} using (hw-same; hw-other)
 open MemOps {FS} using (writeLocToHeap)
@@ -158,8 +158,8 @@ module SetupRun (C : Classes) (prog : AbstractTrace) (x : FlatState)
 -- ★ The first relation
 ------------------------------------------------------------------------
 
-open import Once.CCC.Codegen.AllocExpandRen {FS} using (rv; rhl)
-open import Once.CCC.Codegen.AllocExpandRel {FS} using (Rel; Live; Chain)
+open import Once.CCC.Codegen.AllocExpandRen {FS} using (rv)
+open import Once.CCC.Codegen.AllocExpandRel {FS} using (Rel; Live)
 open import Once.CCC.Codegen.AllocExpandStep {FS} using (module L)
 open import Once.CCC.Codegen.AllocExpandPc {FS} using (off; off-suc)
 open import Data.List.Relation.Unary.AllPairs using ([])

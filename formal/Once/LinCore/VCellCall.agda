@@ -16,18 +16,17 @@
 
 open import Data.Nat using (ℕ)
 import Data.Nat
-open import Data.List using (List; []; _∷_)
-open import Data.Maybe using (Maybe; just; nothing; maybe′)
-open import Data.Bool using (false)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong)
+open import Data.List.Base using (List; []; _∷_)
+open import Data.Maybe.Base using (just; maybe′)
+open import Data.Bool.Base using (false)
+open import Data.Product.Base using (_,_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; trans; cong)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
-open import Once.CCC.Machine.Flat using (module FlatMachine)
-open import Once.CCC.Label using (LabelId; e-thunk)
+open import Once.CCC.Label using (e-thunk)
 open import Data.List.Membership.Propositional using (_∈_)
 
 module Once.LinCore.VCellCall

@@ -20,23 +20,21 @@ open import Data.Bool using (if_then_else_)
 import Data.Bool
 open import Data.Nat using (ℕ; suc; _+_; _∸_; _≤_; z≤n; s≤s; _≟_)
 import Data.Nat.Properties
-open import Data.Nat.Properties using (n∸n≡0; ≤-trans; ≤-refl; ≤-reflexive; +-mono-≤; m≤n+m; m≤m+n; +-identityʳ; +-comm)
-open import Data.List using (List; []; _∷_; _++_)
+open import Data.Nat.Properties using (n∸n≡0; +-identityʳ; +-comm)
+open import Data.List.Base using (List; []; _∷_; _++_)
 open import Data.List.Properties using (++-assoc; ++-identityʳ; map-++)
 open import Data.List.Relation.Unary.All.Properties using (++⁺)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Agda.Builtin.Equality using (_≡_; refl)
 open import Agda.Builtin.Sigma using (Σ; _,_; fst; snd)
-open import Data.Unit using (tt)
-open import Data.Product using (_×_)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Empty using (⊥-elim)
-open import Relation.Nullary using (yes; no)
-open import Relation.Binary.PropositionalEquality using (subst; sym; cong; cong₂; trans)
+open import Data.Unit.Base using (tt)
+open import Data.Product.Base using (_×_)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Relation.Binary.PropositionalEquality.Core using (subst; sym; cong; cong₂; trans)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base)
-open import Once.LinCore.Free using (_≼_; []≼; ≼-trans; ≼-refl; ++-≼; weave-pre; Weave; w-[]; w-run; w-tmp; w-++; w-self; Along-++)
+open import Once.LinCore.Free using (_≼_; ≼-trans; ++-≼; Weave; w-[]; w-tmp; w-++; w-self; Along-++)
 
 module Once.LinCore.ImageSim
   (fmt : TargetNum) (ans : FFIAnswers)
@@ -52,7 +50,7 @@ open import Once.LinCore.Events fmt ans bw
 open import Once.LinCore.Values fmt bw
 open import Once.LinCore.Temps fmt ans bw
 open import Once.LinCore.Plain fmt ans bw using (Plain; PlainM)
-open import Once.LinCore.Code fmt bw using (Sh; _∣_; Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; see; Cfg; _∥_; fsz)
+open import Once.LinCore.Code fmt bw using (Sh; _∣_; Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; see; Cfg; _∥_; fsz)
 open import Once.LinCore.Spends fmt ans bw using (rounds; roundsM)
 open import Once.LinCore.Image fmt bw
 open BSig using (top; cod)

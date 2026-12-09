@@ -11,17 +11,17 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; _≤_; z≤n; suc; _+_)
-open import Data.Nat.Properties using (≤-trans; ≤-reflexive; +-assoc; +-monoʳ-≤; n≤1+n; m≤m+n)
+open import Data.Nat using (ℕ; _≤_; z≤n; _+_)
+open import Data.Nat.Properties using (≤-reflexive; +-assoc)
 open import Data.List.Properties using (++-assoc; ++-identityʳ)
-open import Data.List using (List; []; _∷_; _++_)
+open import Data.List.Base using (List; []; _∷_; _++_)
 open import Data.List.Relation.Unary.All using ([]; _∷_)
 open import Agda.Builtin.Equality using (_≡_; refl)
 open import Agda.Builtin.Sigma using (Σ; _,_; fst; snd)
-open import Data.Unit using (tt)
-open import Data.Product using (_×_)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Relation.Binary.PropositionalEquality using (subst; sym; cong; trans)
+open import Data.Unit.Base using (tt)
+open import Data.Product.Base using (_×_)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Relation.Binary.PropositionalEquality.Core using (subst; sym; cong; trans)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base)
@@ -32,13 +32,8 @@ module Once.LinCore.ImageSimRun
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt using (Defs; LF; LF∙; LTm; LTy; One; Tm; ε; cin; cin-gd; lid; ρl; _⊗t_; lcata; owns; borrows; shapeF; lentOn; μt; Kone; Kb; Idf; _⊕f_; _⊗f_; LoopL; l-list; l-nat; foldPick)
-open import Once.LinCore.Events fmt ans bw using (now; late; lateFree; cataTrace; Outcome; Run; RunMap; gives; stop; go-on; stopped; again; done; fm-gives; fm-stop;
-  m-id; m-one; m-b; m-μ; m-inl; m-inr; m-pair; RunMapB; r-bcata; b-id; b-one; b-b; b-μ; b-inl; b-inr; b-pair;
-  r-id; r-∘; r-⊗; r-ρ; r-ρ⁻; r-λ; r-λ⁻; r-α; r-α⁻; r-swap; r-dup; r-drop; r-inl; r-inr; r-dist₁; r-dist₂; r-case₁; r-case₂; r-In; r-Outμ; r-clo;
-  r-app; r-cata; r-cata-reuse; r-lend; r-lift; r-fst; r-snd; r-caseE₁; r-caseE₂; r-out; r-copy; r-bapp; r-lam; r-lamω; r-unf;
-  r-nout; r-ev; r-bev; r-lamωᶜ; r-bevᶜ; r-evωᶜ; r-evω; r-const; r-op; r-opend; r-iter; r-exh; r-cut; r-tmp;
-  halted; exhausted; ios; ios-weave; io-call; io-halt; OK; OK-weave; Pre; play; play-weave; lent₀)
+open import Once.LinCore.Core fmt using (Defs; LF∙; LTm; One; Tm; ε; cin; cin-gd; lid; ρl; _⊗t_; lcata; owns; shapeF; μt; Kone; Idf; _⊕f_; _⊗f_; LoopL; l-list; l-nat; foldPick)
+open import Once.LinCore.Events fmt ans bw using (now; late; lateFree; Outcome; Run; RunMap; gives; stop; go-on; stopped; again; done; fm-gives; fm-stop; m-id; m-one; m-b; m-μ; m-inl; m-inr; m-pair; RunMapB; r-bcata; b-id; b-one; b-b; b-μ; b-inl; b-inr; b-pair; r-id; r-∘; r-⊗; r-ρ; r-ρ⁻; r-λ; r-λ⁻; r-α; r-α⁻; r-swap; r-dup; r-drop; r-inl; r-inr; r-dist₁; r-dist₂; r-case₁; r-case₂; r-In; r-Outμ; r-clo; r-app; r-cata; r-cata-reuse; r-lend; r-lift; r-fst; r-snd; r-caseE₁; r-caseE₂; r-out; r-copy; r-bapp; r-lam; r-lamω; r-unf; r-nout; r-ev; r-bev; r-lamωᶜ; r-bevᶜ; r-evωᶜ; r-evω; r-const; r-op; r-opend; r-iter; r-exh; r-cut; r-tmp; halted; exhausted; ios; ios-weave; io-call; io-halt; OK; OK-weave; Pre; play; play-weave; lent₀)
 open import Once.LinCore.Frame fmt ans bw using (exchange; noleak)
 open import Once.LinCore.Values fmt bw using (MV; mpair; mmu; mbase; Trace; TBal; TEv; TLeg; alloc; free; peek; io; stp; tmp; mone)
 open import Once.LinCore.Temps fmt ans bw using (NoT-Bal; TOK-≼; erase; erase-NoT; erase-clean; k-alloc; k-free; k-peek; op-NoT; plain; weave-post)
@@ -46,15 +41,12 @@ open import Once.LinCore.Plain fmt ans bw using (Plain; PlainM; PlainMB)
 open import Once.LinCore.Code fmt bw using (Sh; _∣_; Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; see; seeAt; tailˢ; Cfg; _∥_; start)
 open import Data.List.Membership.Propositional using (_∈_)
 import Data.List.Relation.Unary.Any as Any
-open import Data.Bool using (true)
 open import Once.LinCore.Spends fmt ans bw using (rounds; roundsM; roundsMB)
-open import Once.LinCore.Image fmt bw using (Codeᴵ; compᴵ; travᴵ; foldᴵ; travBᴵ; bfoldᴵ; kbfold; prim; fold-loop; loop; floop; downᴵ; baseᴵ; baseKᴵ; backKᴵ; _⨾_; end; halted; call; untag; eapp; epop; eout; openω; kbodyω; pair; swap; IsLid; is-lid; isLid?; rightᴵ)
+open import Once.LinCore.Image fmt bw using (Codeᴵ; compᴵ; travᴵ; foldᴵ; travBᴵ; prim; fold-loop; floop; downᴵ; baseᴵ; baseKᴵ; backKᴵ; _⨾_; end; halted; call; untag; eapp; epop; eout; openω; kbodyω; pair; swap; IsLid; is-lid; isLid?; rightᴵ)
 open import Once.LinCore.ImageRun fmt ans bw using (Ret; []ʳ; frm;
   i-unpair; i-pair; i-swap; i-unit; i-prim; i-opend; i-untag; i-case₁; i-case₂; i-elend; i-eunlend; i-elift; i-efst; i-esnd;
   i-eout; i-eoutq; i-eword; i-shuffle; sh-epair; i-ecase₁; i-ecase₂; i-eapp; i-epop; i-call; i-reti; i-icall; i-icallω; i-oncify; i-iobs; i-nopen; i-open1; i-openω)
-open import Once.LinCore.ImageSim fmt ans bw using (StepsI; done; loops; loops-oneI; oneI; PausedI; paused; OutI; out; HaltIf; SimRI; sim-code;
-  pre; preH; preR; preL; preLH; preLR; after; leaf; then; thenH; thenR; called′; calledH; calledR; calledR′; calledRω; around; tmpR;
-  P-[]H; O-[]; doneO; copyS; freeS; look-key1; look-keyω)
+open import Once.LinCore.ImageSim fmt ans bw using (StepsI; done; loops; loops-oneI; oneI; PausedI; paused; OutI; out; HaltIf; SimRI; sim-code; pre; preH; preR; preL; preLH; preLR; after; leaf; then; thenH; thenR; calledH; calledR; calledR′; calledRω; around; tmpR; P-[]H; O-[]; doneO; copyS; freeS; look-key1; look-keyω)
 open import Once.LinCore.ImageSimLoop fmt ans bw using (Ctx; ctx; SimK; simT; wkS; module Rounds; module ListRounds; module NatRounds)
 
 ------------------------------------------------------------------------

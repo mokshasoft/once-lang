@@ -11,10 +11,10 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ)
-open import Data.List using (List; []; _++_; map)
+open import Data.Nat.Base using (ℕ)
+open import Data.List.Base using (List; []; _++_; map)
 open import Data.List.Properties using (++-assoc; ++-identityʳ; map-++)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong)
 open import Once.IR.Semantics.Event using (SigOpEvent)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)

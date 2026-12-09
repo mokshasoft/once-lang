@@ -16,19 +16,17 @@
 ------------------------------------------------------------------------
 
 open import Once.Spec.Numerics using (TargetNum)
-open import Data.Nat using (ℕ)
+open import Data.Nat.Base using (ℕ)
 open import Once.LinCore.Flat using (Base)
 
 module Once.LinCore.ImageOwned (fmt : TargetNum) (bw : Base → ℕ) where
 
-open import Data.List using (List; []; _∷_; _++_)
+open import Data.List.Base using (List; _++_)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (Σ; _×_; _,_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst; sym)
+open import Data.List.Relation.Unary.Any using (here)
+open import Data.Product.Base using (Σ; _×_; _,_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; subst; sym)
 
-open import Once.Spec.Name using (CanonicalName)
 import Once.Spec.Type as ST
 open import Once.SigOp.Info using (SigOpInfo; SigOpSem; mk-info'; blockV; primV; ffiV; callsV; emitsV; haltsV; module SigOpInfo)
 open import Once.Arith.Prim using (p-add; p-sub; p-mul; p-div; p-mod; p-neg; p-fadd; p-fsub; p-fmul; p-fdiv; p-i2f; p-fneg; p-cmp; p-fcmp)
@@ -37,7 +35,7 @@ open import Once.Arith.Machine.IR using (ArithBlock; mk-block)
 open import Once.Arith.Machine.Rewrite using (sigop-blocks)
 open import Once.Arith.SigOp.Compare using (cmp-of; cmp-block; cmp-body; int-c; flt-c)
 open import Once.Arith.SigOp.AsBlock using (CanonicalAt; Canonical)
-open import Once.Adequacy.RewriteOwned using (Named; BlockOf; is-block)
+open import Once.Adequacy.RewriteOwned using (Named; is-block)
 open import Once.LinCore.Core fmt using (Sig; sig; module Sig)
 open Sig using (info)
 open import Once.LinCore.Lower fmt bw using (cmpOf; opSig)

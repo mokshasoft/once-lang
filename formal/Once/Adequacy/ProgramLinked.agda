@@ -30,26 +30,26 @@ open import Once.TypeCheck.Classify using (ctxAt; baseKinds)
 open import Once.Spec.Type using (Ty; KCtx; ∅ₖ)
 open import Once.Weaken using (wk₀-id)
 open import Once.TypeCheck.Classify using (TopCtx)
-open import Data.Nat using (ℕ; _<_)
+open import Data.Nat.Base using (ℕ; _<_)
 open import Data.List using (List; []; _∷_; length)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All as All
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Maybe.Properties using (just-injective)
-open import Data.Product using (_×_; _,_; proj₁; proj₂; ∃-syntax)
-open import Data.Sum using (inj₂)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂; ∃-syntax)
+open import Data.Sum.Base using (inj₂)
 open import Data.Sum.Properties using (inj₂-injective)
-open import Data.Unit using (tt)
-open import Data.Bool using (Bool; true; false)
+open import Data.Unit.Base using (tt)
+open import Data.Bool.Base using (Bool; true; false)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.String using (String)
+open import Data.String.Base using (String)
 import Data.String as Str
 import Data.String.Properties as StrProp
 import Data.List
 open import Induction.WellFounded using (Acc; acc)
 open import Data.Nat.Induction using (<-wellFounded)
 open import Relation.Nullary using (yes; no)
-open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong; subst)
 
 open import Once.Spec.Type using (Type; Unit)
 open import Once.Spec.Surface.Type using (PolyType)
@@ -299,6 +299,11 @@ sig-cons {σ = σ} x ty new old {y} {A} lk with x Str.≟ y
 ... | yes refl = subst (λ B → (x , B) ∈ σ) (just-injective lk) new
 ... | no _     = old lk
 
+-- a reference to a declaration of the scope's signature is declared in Σ (its word name kept)
+ffi-decl : ∀ (sg : Imports) → (∀ {y} {A : Type} → lookupImport sg y ≡ just A → (y , A) ∈ σ)
+         → ∀ c {A : Type} → FFIRef sg c A → DeclIn σ c A
+ffi-decl sg ok c (lk , wn) = ok lk , wn
+
 -- D274: an FFI declaration joins Σ — no table entry.
 linv-sig : ∀ {csc pre} (x : String) (ty : Type) → (x , ty) ∈ σ
          → LInv σ csc pre → LInv σ (C.extendSig csc x ty) pre
@@ -343,7 +348,7 @@ body-linked {σ = σ} {csc = csc} {pre = pre} inv x ty {body} {se = se} cf ce =
          (LInv.tel-ok inv (C.declImps (C.CScope.ctele csc)) (LInv.iself inv))
          (<-wellFounded (length (C.cpolys csc))) uf 0 se
          (Refs-map {Ps = FFIRef (C.CScope.csig csc)} {Ps′ = DeclIn σ} {Pc = ImpRef (C.CScope.cimps csc)} {Pp = PolyRef (C.cpolys csc) ∅ₖ} {Pc′ = RefLinked σ pre} {Pp′ = PolyRef (C.cpolys csc) ∅ₖ}
-                   (LInv.sig-ok inv) (imp-ref inv) (λ r → r) se refs)))
+                   (λ {c = c} f → ffi-decl (C.CScope.csig csc) (LInv.sig-ok inv) c f) (imp-ref inv) (λ r → r) se refs)))
   where -- the checker's term refers only into its scope (its witness says so)
         refs : InScope (ctxWithImportsAndPolys (C.ctop csc) (C.cpolys csc)) se
         refs = proj₁ (subst (checkSoundOf (ctxWithImportsAndPolys (C.ctop csc) (C.cpolys csc)) body ty) ce
@@ -365,7 +370,7 @@ body-linkedI {σ = σ} {csc = csc} {pre = pre} inv x ty {body} {se = se} cf ce =
          (LInv.tel-ok inv (C.declImps (C.CScope.ctele csc)) (LInv.iself inv))
          (<-wellFounded (length (C.cpolys csc))) uf 0 se
          (Refs-map {Ps = FFIRef (C.CScope.csig csc)} {Ps′ = DeclIn σ} {Pc = ImpRef (C.CScope.cimps csc)} {Pp = PolyRef (C.cpolys csc) ∅ₖ} {Pc′ = RefLinked σ pre} {Pp′ = PolyRef (C.cpolys csc) ∅ₖ}
-                   (LInv.sig-ok inv) (imp-ref inv) (λ r → r) se refs)))
+                   (λ {c = c} f → ffi-decl (C.CScope.csig csc) (LInv.sig-ok inv) c f) (imp-ref inv) (λ r → r) se refs)))
   where refs : InScope (ctxWithImportsAndPolys (C.ctop csc) (C.cpolys csc)) se
         refs = proj₁ (subst (soundOf (ctxWithImportsAndPolys (C.ctop csc) (C.cpolys csc)) body) ce
                                    (proj₂ (inferElabV (ctxWithImportsAndPolys (C.ctop csc) (C.cpolys csc)) body)))
@@ -481,7 +486,7 @@ linv-poly {σ = σ} {Σ} {S = S} {csc} {pre} {pfi} {Once.Spec.Context.[]} ss is 
              ∷ iself-step (pfi , C.ctop csc) (C.CScope.ctele csc) (C.CScope.ctele csc)
                           (++⁻ʳ (Data.List.map proj₁ (C.CScope.cimps csc)) fr) (LInv.iself inv)
   ; imp-ok = LInv.imp-ok inv
-  ; tel-ok = poly-tel (λ {m} → RefLinked {m} σ pre) ss is ts N W (LInv.sig-ok inv) (imp-ref inv) (LInv.tel-ok inv)
+  ; tel-ok = poly-tel (λ {m} → RefLinked {m} σ pre) ss is ts N W (λ {c = c} f → ffi-decl (C.CScope.csig csc) (LInv.sig-ok inv) c f) (imp-ref inv) (LInv.tel-ok inv)
   ; ent-ok = LInv.ent-ok inv
   ; ent-tele = LInv.ent-tele inv
   ; sig-ok = LInv.sig-ok inv

@@ -16,18 +16,14 @@
 --   * the arch's first-cata theorem (`Target/<arch>/VTop.At.file-tr`,
 --     over `VCodeCorrect.Glue.ArchTr`) gives the file's run refines the
 --     INLINED table's meaning;
---   * the pass's meaning obligation (`InlineMeaning`, for every decider)
---     brings it to master's meaning of the program, `moduleTable m`.
+--   * the pass's meaning (`LinCore.Inline.Meaning.inline-meaning`, for
+--     every decider; D753 (A), from effect soundness at the table) brings it
+--     to master's meaning of the program, `moduleTable m`.
 --
--- Two NAMED PREMISES of `vcode-tr`, each the open half of a D753 item:
---   * `InlineMeaning m ir`: inlining keeps the table's meaning, at every
---     decider (D753 (A): the pass's soundness; `Inline.Pass`/`Inline.Bridged`
---     prove its syntactic half, not this one);
---   * `ExtNames (moduleSig m)`: the program's declared signatures are lexer
---     names (D752). D753 (B) asked for it over canonical names, discharged
---     from the parser; the parser guarantees no capitalised module path
---     (`import arith.block` with a primitive `d0` renders
---     `arith.block.d0`, a block symbol), so it stays a premise on `m`.
+-- No premise beyond the world answering the program's declarations. The external ops' names need none (D753 amended): they are the program's
+-- references, word names by the checker's guard (D329), carried by the
+-- bridge (`ElaborateLinked.DeclIn`), and no word name's symbol is a block's
+-- (`LinCore.ExtNames.word-nb`).
 -- It sits at the apex, beside `Certified` (plan 0.154 D2: the back end does
 -- not reach the front end). It is over ANY arch's simulation and theorem
 -- (`VCodeCorrect.Glue`), so its cone is the front end's and the image's
@@ -42,20 +38,19 @@
 
 module Once.Adequacy.VCodeCorrect where
 
-open import Data.Bool using (Bool; false)
-open import Data.List using (List; [])
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Nat using (ℕ)
+open import Data.Bool.Base using (Bool; false)
+open import Data.List.Base using (List; [])
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Nat.Base using (ℕ)
 open import Data.Maybe.Properties using (just-injective)
-open import Data.Product using (Σ; _,_)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Product.Base using (Σ; _,_)
+open import Data.Sum.Base using (inj₁; inj₂)
 open import Data.Sum.Properties using (inj₂-injective)
-open import Function using (case_of_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst; subst₂)
+open import Function.Base using (case_of_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst; subst₂)
 open import Once.Spec.Type using (Type)
-open import Once.Spec.Numerics using (TargetNum)
 open import Once.Spec.Sub using (_<:_)
-open import Once.Spec.Trace using (_⊑ᵗ⟨_⟩_; _≈ᵗ⟨_⟩_)
+open import Once.Spec.Trace using (_⊑ᵗ⟨_⟩_)
 open import Once.Metatheory.Trace using (⊑≈-trans)
 open import Once.Denotation.ProgramTrace using (⟦_⟧IRᵗ)
 open import Once.Denotation.Program using (IRFun; irProgram)
@@ -77,8 +72,7 @@ open import Once.Adequacy.ArchCorrectness.Interface using (ArchSim; module ArchS
 open import Once.Adequacy.FileRun using (AsmWF-of; run-file)
 open import Once.Adequacy.ImageUnique using (table-names-distinct)
 open import Once.LinCore.Emit using (coreAfterᵛ; coreAtᵛ; srcsAtᵛ; mainAtᵛ; fileOfᵛ; toFileOf)
-open import Once.LinCore.ExtNames using (ExtNames)
-open import Once.LinCore.InlineDefs using (Decider; inlineDefs; choose)
+open import Once.LinCore.InlineDefs using (inlineDefs; choose)
 import Once.IR
 import Once.IRTy
 import Once.LinCore.ExprBuild
@@ -87,21 +81,14 @@ import Once.LinCore.ExprLinked
 import Once.LinCore.Inline.Bridged
 open import Once.Adequacy.VCodeCorrect.Glue using (BridgedAt; FileTrᵛ; FileWfᵛ; ArchTr; ArchWf)
 open import Once.CCC.Codegen.ImageExterns using (image-externs)
+open import Once.LinCore.Inline.Meaning using (inline-meaning)
 
 ------------------------------------------------------------------------
--- 1. THE PASS'S MEANING OBLIGATION (D753 (A)), named: at a compiled
--- program's sources, for every decider, the inlined sources' table means
--- what master's table of the program means (`ExprProgram.tbl-eq`: master's
--- table is the sources').
-------------------------------------------------------------------------
-
-InlineMeaning : Resolved → Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit → Set
-InlineMeaning m ir =
-  ∀ (fmt : TargetNum) (ι : Interp) (EP : Once.LinCore.ExprLinked.ExprProgram fmt m ir) (d : Decider)
-  → ⟦ just (irProgram (Once.LinCore.ExprBuild.tblOf fmt (Once.LinCore.Inline.Bridged.At.tlᵢ fmt EP d)) ir) ⟧IRᵗ fmt ι
-    ≈ᵗ⟨ _≡_ ⟩
-    ⟦ just (irProgram (moduleTable m) ir) ⟧IRᵗ fmt ι
-
+-- 1. THE PASS'S MEANING (D753 (A)): at a compiled program's sources, for
+-- every decider, the inlined sources' table means what master's table of
+-- the program means — proved (`LinCore.Inline.Meaning.inline-meaning`,
+-- from effect soundness at the table), at a world answering the program's
+-- declarations.
 ------------------------------------------------------------------------
 -- 2. ★★ THE STATEMENTS: the compiler's `--vcode` file of a module (master's
 -- gates, then `coreAfterᵛ`), every allocator mode and size/speed setting.
@@ -112,7 +99,6 @@ VCodeTr arch ι =
   ∀ (doOpt all : Bool) (a : Alloc) (inl : Bool) (m : Resolved) (F : FileOf arch)
   → coreAfterᵛ arch a inl all m (checkModule Heap doOpt arch m) ≡ inj₂ F
   → ∀ (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit) → moduleToIR m ≡ just ir → moduleSig m ≡ Interp.sig ι
-  → ExtNames (moduleSig m) → InlineMeaning m ir
   → run-file arch ι F ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram (moduleTable m) ir) ⟧IRᵗ (arch-numerics arch) ι
 
 VCodeWf : Arch → Interp → Set
@@ -195,12 +181,12 @@ module AtSim {B : Backend} (A : ArchSim entry-owner B) (k : ℕ) (a : Alloc) (in
   -- (over variables: the bridge and the sources)
   via : ∀ {tbl ir} (bf : BridgedAt A tbl ir) (srcs : List CompiledSrc)
       → Once.LinCore.ExprBuild.Bridged.tl bf ≡ Once.LinCore.ExprBuild.srcOrder (fs-numerics (ArchSim.FS A)) (inlineDefs all srcs) []
-      → FileTrᵛ A tbl ir bf k → ExtNames (Interp.sig (FrameSemantics.fs-interp (ArchSim.FS A)))
+      → FileTrᵛ A tbl ir bf k
       → ArchSim.run-file A (fileOfᵛ B a inl (fs-numerics (ArchSim.FS A)) k (inlineDefs all srcs) (Once.LinCore.ExprBuild.Bridged.mpm bf))
         ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics (ArchSim.FS A)) (FrameSemantics.fs-interp (ArchSim.FS A))
-  via bf srcs e t en =
+  via bf srcs e t =
     moveAt bf {u = Once.LinCore.ExprBuild.Bridged.tl bf} {v = Once.LinCore.ExprBuild.srcOrder (fs-numerics (ArchSim.FS A)) (inlineDefs all srcs) []} e
-      (t a inl (image-externs (Once.LinCore.ExprImage.imageAtV (fs-numerics (ArchSim.FS A)) (Backend.reg-ops B) k (Once.LinCore.ExprBuild.Bridged.tl bf) (Once.LinCore.ExprBuild.Bridged.mpm bf))) en)
+      (t a inl (image-externs (Once.LinCore.ExprImage.imageAtV (fs-numerics (ArchSim.FS A)) (Backend.reg-ops B) k (Once.LinCore.ExprBuild.Bridged.tl bf) (Once.LinCore.ExprBuild.Bridged.mpm bf))))
 
   -- …and so is its assembler's check
   viaW : ∀ {tbl ir} (bf : BridgedAt A tbl ir) (srcs : List CompiledSrc)
@@ -246,11 +232,11 @@ module AtSim {B : Backend} (A : ArchSim entry-owner B) (k : ℕ) (a : Alloc) (in
 
     private
       -- ★ the arch's theorem at the inlined sources' bridge, then the pass's meaning
-      at-inlined : FileTrᵛ A _ ir bf k → ExtNames (moduleSig m) → InlineMeaning m ir
+      at-inlined : FileTrᵛ A _ ir bf k
                  → FileTrS m ir (Once.LinCore.ExprLinked.ExprProgram.srcs EP) (Once.LinCore.ExprBuild.Bridged.mty bf) (Once.LinCore.ExprBuild.Bridged.mpm bf)
-      at-inlined t en im =
-        ⊑≈-trans trans (via bf (Once.LinCore.ExprLinked.ExprProgram.srcs EP) refl t (subst ExtNames ls en))
-                 (im (fs-numerics (ArchSim.FS A)) (FrameSemantics.fs-interp (ArchSim.FS A)) EP (choose all (Once.LinCore.ExprLinked.ExprProgram.srcs EP)))
+      at-inlined t =
+        ⊑≈-trans trans (via bf (Once.LinCore.ExprLinked.ExprProgram.srcs EP) refl t)
+                 (inline-meaning (fs-numerics (ArchSim.FS A)) (FrameSemantics.fs-interp (ArchSim.FS A)) EP (choose all (Once.LinCore.ExprLinked.ExprProgram.srcs EP)) ls)
 
       -- the sources and main the driver reads are the program's
       src≡ : ∀ {srcs} → srcModule Heap false m ≡ inj₂ srcs → Once.LinCore.ExprLinked.ExprProgram.srcs EP ≡ srcs
@@ -261,10 +247,10 @@ module AtSim {B : Backend} (A : ArchSim entry-owner B) (k : ℕ) (a : Alloc) (in
       main≡ se pm mo = just-injective (trans (sym (Once.LinCore.ExprLinked.ExprProgram.main-eq EP)) (trans (cong mainOf (src≡ se)) mo))
 
     -- ★★ the file the driver writes of the module's sources runs with master's meaning of the program…
-    file★ : FileTrᵛ A _ ir bf k → ExtNames (moduleSig m) → InlineMeaning m ir
+    file★ : FileTrᵛ A _ ir bf k
           → ∀ srcs → srcModule Heap false m ≡ inj₂ srcs → ∀ {T} (pm : T <: EffUU) → mainOf srcs ≡ just (T , pm)
           → FileTrS m ir srcs T pm
-    file★ t en im srcs se pm mo = moveT {m} {ir} (src≡ se) (main≡ se pm mo) (at-inlined t en im)
+    file★ t srcs se pm mo = moveT {m} {ir} (src≡ se) (main≡ se pm mo) (at-inlined t)
 
     -- ★★ …and is what the assembler demands
     wf★ : FileWfᵛ A _ ir bf k
@@ -288,7 +274,7 @@ module _ {arch : Arch} {ι : Interp}
          (fwf : ∀ tbl₀ → ArchWf arch (A tbl₀)) where
 
   vcode-tr : VCodeTr arch ι
-  vcode-tr doOpt all a inl m F e ir mi ls en im =
+  vcode-tr doOpt all a inl m F e ir mi ls =
     subst (λ H → run-file arch ι H ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram (moduleTable m) ir) ⟧IRᵗ (arch-numerics arch) ι)
           (sym (ProgV.core-is arch a inl all m ir mi doOpt F e))
       (subst (λ R → R ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram (moduleTable m) ir) ⟧IRᵗ (arch-numerics arch) ι) (run (moduleTable m) _)
@@ -297,7 +283,7 @@ module _ {arch : Arch} {ι : Interp}
                              ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram (moduleTable m) ir) ⟧IRᵗ fmt ι′)
                 (num (moduleTable m)) (int (moduleTable m))
                 (AtSim.Program.file★ (A (moduleTable m)) (arch-gp arch) a inl all m ir mi ls′
-                   (tr (moduleTable m) _ ir (AtSim.Program.bf (A (moduleTable m)) (arch-gp arch) a inl all m ir mi ls′)) en im
+                   (tr (moduleTable m) _ ir (AtSim.Program.bf (A (moduleTable m)) (arch-gp arch) a inl all m ir mi ls′))
                    (ProgV.EPm.srcs arch a inl all m ir mi) (ProgV.EPm.src-eq arch a inl all m ir mi)
                    (ProgV.EPm.mpm arch a inl all m ir mi) (ProgV.EPm.main-eq arch a inl all m ir mi))))
     where

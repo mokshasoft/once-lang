@@ -19,20 +19,19 @@ open import Data.List using (List; []; _∷_; _++_; map)
 import Data.List
 import Data.List.Relation.Unary.All
 import Data.String
-import Data.Nat
 import Once.Arith.Machine.IR
-open import Data.List.Properties using (++-assoc; ++-identityʳ; map-++)
+open import Data.List.Properties using (map-++)
 open import Data.List.Relation.Unary.All using (All; []; _∷_) renaming ()
 open import Data.List.Relation.Unary.All.Properties using () renaming (++⁺ to All-++⁺)
 open import Data.List.Relation.Unary.AllPairs using (AllPairs; []; _∷_)
-open import Data.Nat using (ℕ)
+open import Data.Nat.Base using (ℕ)
 import Data.Maybe
-open import Data.Product using (_×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.String using (String)
-open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; cong₂; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong; cong₂; subst)
 
-open import Once.Spec.Name using (CanonicalName; canonical)
+open import Once.Spec.Name using (CanonicalName)
 open import Once.CCC.Label using (Label; once; callee; e-thunk; e-fn; labelSym; LabelId)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Codegen.ImageSymbols using (instr-defs; adefs)
@@ -235,20 +234,17 @@ adefs-unique t dc df =
             all-map⁻ {[]}     []       = []
             all-map⁻ {y ∷ ys} (p ∷ ps) = p ∷ all-map⁻ ps
 
-open import Data.Nat using (suc; _≤_)
-open import Once.Denotation.Program using (IRFun; IRProgram)
+open import Once.Denotation.Program using (IRFun)
 open Once.Denotation.Program.IRFun using (fbody; fname)
 
 open import Data.Bool using (Bool; true; false; if_then_else_)
 import Data.Bool
 
 open import Data.Maybe using (nothing)
-open import Data.List using (reverse)
-open import Data.List.Properties using (unfold-reverse)
+import Data.List
 open import Data.List.Relation.Unary.AllPairs.Properties using () renaming (++⁺ to AP-++⁺)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)
-import Data.List.Relation.Unary.Any.Properties
 open import Once.Target.Symbol using (once-symbol-own)
 open import Once.Target.SymbolInjective using (ValidName)
 import Once.Compile.Emit as Emit
@@ -265,7 +261,7 @@ import Data.String.Properties as Str
 open import Data.Nat.Show using (charsInBase)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Relation.Nullary using (yes; no)
-open import Data.Product using (Σ-syntax)
+open import Data.Product.Base using (Σ-syntax)
 open import Once.CCC.Label using (showLabelId)
 open import Once.Target.Symbol using (once-prefix; join-us; mangle-component)
 open import Once.Target.SymbolInjective
@@ -412,8 +408,7 @@ blocks-sym bs = fsts (Emit.dedup-blocks (Data.List.map tag bs)) (dedup-⊆ [] (D
 -- function entry's.
 ------------------------------------------------------------------------
 
-import Data.List.Relation.Unary.Any.Properties as AnyP
-open import Data.List.Membership.Propositional.Properties using (∈-map⁺; ∈-map⁻)
+open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
 open import Data.List.Relation.Unary.All using (tabulate; lookup)
 open import Data.List.Relation.Unary.All.Properties using () renaming (map⁺ to All-map⁺)
 

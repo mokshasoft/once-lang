@@ -24,13 +24,13 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_)
-open import Data.List using (List; []; _∷_; _++_; length)
+open import Data.Nat using (ℕ; suc; _≤_)
+open import Data.List.Base using (List; []; _∷_; length)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Unit using (⊤; tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; subst₂)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Unit.Base using (⊤; tt)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; subst; subst₂)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
@@ -47,12 +47,12 @@ module Once.LinCore.VRel
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt using (One; Defs; LTm; LTy; _⊕t_; _⊗t_)
-open import Once.LinCore.Code fmt bw using (Sh; _∣_; Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; Cfg; _∥_)
+open import Once.LinCore.Core fmt using (One; Defs; LTm; LTy; _⊕t_)
+open import Once.LinCore.Code fmt bw using (Sh; _∣_; Stk; Slots; Cfg)
 open import Once.LinCore.Image fmt bw
 open import Once.LinCore.ImageRun fmt ans bw using (Ret; []ʳ; frm; _∷ⁱ_)
 open import Once.LinCore.Keys fmt bw
-open import Once.LinCore.Values fmt bw using (MV; mpair; wsz; Id)
+open import Once.LinCore.Values fmt bw using (wsz; Id)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VWords fmt ans bw using (module VRelW)
 open import Once.LinCore.VCode fmt using (VFun; module VFun; VCode; leave; ret; module Machine; module Step)

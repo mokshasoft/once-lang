@@ -17,15 +17,15 @@
 
 module Once.Adequacy.ArchCorrectness.ArithSimX86-64 where
 
-open import Data.Nat using (ℕ; _+_; _*_; _≡ᵇ_; _<_; _≤_)
+open import Data.Nat.Base using (ℕ; _+_; _*_; _≡ᵇ_; _<_; _≤_)
 open import Data.Nat.Properties using (≡⇒≡ᵇ; <-irrefl; <-≤-trans; m≤m+n; +-monoʳ-<)
 open import Data.Sum using (_⊎_; [_,_]′)
-open import Data.Bool using (true; false; T)
-open import Data.Maybe using (Maybe; just)
-open import Data.List using ([]; _∷_)
-open import Data.Unit using (⊤; tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
-open import Relation.Nullary using (¬_)
+open import Data.Bool.Base using (true; false; T)
+open import Data.Maybe.Base using (Maybe; just)
+open import Data.List.Base using ([]; _∷_)
+open import Data.Unit.Base using (⊤; tt)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
+open import Relation.Nullary.Negation.Core using (¬_)
 open import Data.Empty using (⊥-elim)
 open import Once.Arith.Backend.XInstr.Syntax as XI using (XInstr; XReg; XScratch; XR0; XR1)
 open import Once.Arith.Machine.Shape using (InputPath; flat-addr; InputShape; Path; ⌊_⌋ᴾ; flat-off)
@@ -344,8 +344,8 @@ module _ (N : ℕ) where
 open import Once.Arith.Backend.X86-64.Dispatch using (call-frame; dispatch-arith)
 open import Once.Arith.Machine.Shape using (⟦_⟧S; IntsBelow)
 open import Once.Arith.Machine.AbsState using (init)
-open import Data.Product using (_×_; _,_; proj₁; proj₂)
-open import Data.Nat using (_∸_)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Data.Nat.Base using (_∸_)
 open import Data.Nat.Properties using (m∸n≤m)
 
 EntryLeaf : ℕ → State → InputPath → ℕ → ℕ → Set
@@ -355,7 +355,7 @@ EntryLeaf n s (x ∷ q) k w = (readMem (memory s) (readReg (regs s) rdi + 8 * k)
                              ⊎ ((readReg (regs s) rsp ≤ readReg (regs s) rdi + 8 * k) × (8 + 8 * n ≤ readReg (regs s) rsp)))
 
 import Data.Sum
-open import Data.Nat using (suc; s≤s)
+open import Data.Nat.Base using (suc; s≤s)
 open import Data.Nat.Properties using (m∸n+n≡m; m+n≤o⇒m≤o∸n; +-comm; ≤-trans)
 
 -- a word strictly below a nonzero bound

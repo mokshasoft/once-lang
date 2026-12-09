@@ -25,31 +25,30 @@ open import Once.LinCore.Flat using (Base)
 
 module Once.LinCore.VShTramp (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) {FS : FrameSemantics} where
 
-open import Data.Bool using (Bool; true; false; _∧_; _∨_; if_then_else_)
+open import Data.Bool using (true; false; _∧_; _∨_; if_then_else_)
 open import Data.List using (List; []; _∷_; _++_; length; take; drop)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.Maybe using (just)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 import Data.List.Properties
 import Data.Nat.Properties
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.CCC.Machine.SMCore using (AbstractInstr; RegOps)
 open import Once.LinCore.Flat using (Lit)
-open import Once.LinCore.Core fmt using (Defs; LF∙; Coalg; Nu; One)
+open import Once.LinCore.Core fmt using (LF∙; Nu)
 open import Once.LinCore.Values fmt bw using (wsz; hdr)
 open import Once.LinCore.Image fmt bw
 open import Once.LinCore.Keys fmt bw
 open import Once.LinCore.Lower fmt bw using (nameOf)
-open import Once.LinCore.VCode fmt using (VFun; module VFun; VBlock; VIns; VCode; _⨾_; ret; vld; vst; valloc; vfree; vcall)
-open import Once.LinCore.VAlloc fmt using (memN; blockAt; lookupL; livesF)
+open import Once.LinCore.VCode fmt using (VFun; module VFun; VIns; VCode; _⨾_; ret; vfree; vcall)
+open import Once.LinCore.VAlloc fmt using (memN)
 open import Once.LinCore.VCheckSound fmt using (codeT; callI; callsC; allI; callOK)
 open import Once.LinCore.EmitNames fmt using (refl-ᵇ)
 open import Once.LinCore.VPvDefd fmt using (Sub; Closed)
-open import Once.LinCore.VPvValid fmt using (mem-++ˡ; mem-++ʳ)
-open import Once.LinCore.VShScope fmt using (Sc; sc-weak; closed-of; mem-++′; _⊆_; ⟨_⟩; _∈ₙ_; ∈h; ∈t; ∈-++ʳ; ∈ₙ-mem; mem-∈ₙ; ⊆-all; ⊆-[]; ⊆-++ˡ; ⊆-++ʳ; ⊆-ins)
+open import Once.LinCore.VPvValid fmt using (mem-++ˡ)
+open import Once.LinCore.VShScope fmt using (Sc; sc-weak; closed-of; mem-++′; _⊆_; ⟨_⟩; _∈ₙ_; ∈h; ∈t; ∈-++ʳ; ∈ₙ-mem; mem-∈ₙ; ⊆-all; ⊆-[]; ⊆-++ˡ; ⊆-ins)
 open import Once.LinCore.VShBF fmt ans bw {FS} using (argW)
 open import Once.LinCore.VLower fmt bw
 import Once.LinCore.VPvAll

@@ -28,12 +28,12 @@
 module Once.Adequacy.ArchCorrectness.X86-64.StepLemmas where
 
 open import Once.Memory.Memory using (≡ᵇ-refl)
-open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _≡ᵇ_; _<_; s≤s; z≤n)
+open import Data.Nat.Base using (ℕ; zero; suc; _+_; _∸_; _≡ᵇ_; _<_; s≤s; z≤n)
 open import Data.Bool using (true; false; if_then_else_; _∨_)
-open import Data.List using ([]; _∷_; drop)
-open import Data.Maybe using (just)
-open import Data.Product using (_×_; _,_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; cong)
+open import Data.List.Base using ([]; _∷_; drop)
+open import Data.Maybe.Base using (just)
+open import Data.Product.Base using (_×_; _,_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; trans; cong)
 
 open import Once.CCC.Label using (thunk)
 open import Once.CCC.Target.X86-64.Syntax

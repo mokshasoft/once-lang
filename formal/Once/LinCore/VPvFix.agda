@@ -13,12 +13,12 @@ open import Once.Spec.Numerics using (TargetNum)
 
 module Once.LinCore.VPvFix (fmt : TargetNum) where
 
-open import Data.Nat using (ℕ; _≡ᵇ_)
+open import Data.Nat.Base using (ℕ; _≡ᵇ_)
 open import Data.Nat.Properties using (≡ᵇ⇒≡)
-open import Data.Bool using (true; false; _∧_; T)
-open import Data.List using (List; []; _∷_)
-open import Data.Unit using (tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; cong₂; subst)
+open import Data.Bool.Base using (true; _∧_; T)
+open import Data.List.Base using ([]; _∷_)
+open import Data.Unit.Base using (tt)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; cong₂; subst)
 open import Once.LinCore.VCode fmt using (VFun; module VFun)
 open import Once.LinCore.VAlloc fmt using (eqN; eqL; lookupL; paramsOf; livesF)
 open import Once.LinCore.VCheck fmt using (fixB)

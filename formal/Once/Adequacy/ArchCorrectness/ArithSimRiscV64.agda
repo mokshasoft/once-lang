@@ -26,15 +26,15 @@
 
 module Once.Adequacy.ArchCorrectness.ArithSimRiscV64 where
 
-open import Data.Nat using (ℕ; _+_; _*_; _≡ᵇ_; _<_; _≤_)
+open import Data.Nat.Base using (ℕ; _+_; _*_; _≡ᵇ_; _<_; _≤_)
 open import Data.Nat.Properties using (≡⇒≡ᵇ; <-irrefl; <-≤-trans; m≤m+n; +-monoʳ-<)
 open import Data.Sum using (_⊎_; [_,_]′)
-open import Data.Bool using (true; false; T)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.List using ([]; _∷_)
-open import Data.Unit using (tt; ⊤)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
-open import Relation.Nullary using (¬_)
+open import Data.Bool.Base using (true; false; T)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.List.Base using ([]; _∷_)
+open import Data.Unit.Base using (tt; ⊤)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
+open import Relation.Nullary.Negation.Core using (¬_)
 open import Data.Empty using (⊥-elim)
 
 open import Once.Arith.Backend.XInstr.Syntax as XI using (XInstr; XReg; XScratch)
@@ -98,7 +98,7 @@ open import Once.Adequacy.ArchCorrectness.ArithSimPathLoadRegion
   InStack InHeap stackAddr-write-preserves-heap def word-bytes
   using (plg)
 
-open import Data.Product using (_×_; _,_)
+open import Data.Product.Base using (_×_; _,_)
 
 -- Bridge the (St-based) shared path-load-go to the (bare-memory) region plg
 -- (identical folds; both stuck on the path variable, so a small induction).
@@ -474,8 +474,8 @@ module _ (N : ℕ) where
 open import Once.Arith.Backend.RiscV64.Dispatch using (call-frame; dispatch-arith)
 open import Once.Arith.Machine.Shape using (⟦_⟧S; IntsBelow)
 open import Once.Arith.Machine.AbsState using (init)
-open import Data.Nat using (_∸_)
-open import Data.Product using (proj₁; proj₂)
+open import Data.Nat.Base using (_∸_)
+open import Data.Product.Base using (proj₁; proj₂)
 
 import Data.Sum
 open import Data.Sum using (_⊎_)

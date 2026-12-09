@@ -24,17 +24,17 @@ open import Once.LinCore.Flat using (Base)
 
 module Once.LinCore.VShSum (fmt : TargetNum) {FS : FrameSemantics} (bw : Base → ℕ) where
 
-open import Data.Bool using (Bool; true; false; not; _∧_; _∨_; T)
+open import Data.Bool.Base using (Bool; true; false; not; _∧_; _∨_; T)
 open import Data.Bool.ListAction using (all)
 open import Data.List using (List; []; _∷_; _++_; map)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.Integer using (ℤ; +_; -[1+_])
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Unit using (tt)
+open import Data.Integer.Base using (ℤ; +_; -[1+_])
+open import Data.Maybe.Base using (just)
+open import Data.Product.Base using (Σ; _×_; _,_)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+open import Data.Unit.Base using (tt)
 import Data.Nat.Properties
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong₂; subst)
 open import Once.CCC.Machine.SMCore using (AbstractInstr)
 open import Once.LinCore.Flat using (Lit)
 open import Once.SigOp.Info using (mk-info')
@@ -50,7 +50,7 @@ open import Once.LinCore.VCheckSound fmt using (uniqB; targetsF; callsF; allIF; 
 open import Once.LinCore.EmitNames fmt using (refl-ᵇ)
 open import Once.LinCore.VPvDefd fmt using (Sub; Closed)
 open import Once.LinCore.VPvValid fmt using (mem-++ʳ)
-open import Once.LinCore.VShScope fmt using (Sc; BlocksSc; closed-of; _⊆_; ⟨_⟩)
+open import Once.LinCore.VShScope fmt using (Sc; BlocksSc; closed-of; ⟨_⟩)
 import Once.LinCore.VLower
 import Once.LinCore.EmitVop
 

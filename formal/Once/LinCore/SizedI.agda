@@ -15,7 +15,7 @@
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base)
-open import Data.Nat using (ℕ)
+open import Data.Nat.Base using (ℕ)
 
 module Once.LinCore.SizedI
   (fmt : TargetNum)
@@ -23,15 +23,15 @@ module Once.LinCore.SizedI
   (bw : Base → ℕ)
   where
 
-open import Data.Maybe using (just; nothing)
-open import Data.List using (_∷_)
-open import Data.Product using (_×_; _,_; proj₁; proj₂)
-open import Data.Unit using (⊤; tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst; sym)
+open import Data.Maybe.Base using (just; nothing)
+open import Data.List.Base using (_∷_)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Data.Unit.Base using (tt)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; subst; sym)
 open import Once.LinCore.Core fmt
 open import Once.LinCore.Values fmt bw
 open import Once.LinCore.Events fmt ans bw
-open import Once.LinCore.Code fmt bw using (Sh; _∣_; Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; see; Cfg; _∥_; start)
+open import Once.LinCore.Code fmt bw using (Stk; Slots; see; Cfg; start)
 open import Once.LinCore.Image fmt bw using (Codeᴵ; topv; _⊳_)
 open import Once.LinCore.ImageRun fmt ans bw
 open import Once.LinCore.PwImage fmt ans bw using (PwE; PwS; PwC; PwR; pw-see; pw-seen; pw-shuffle)

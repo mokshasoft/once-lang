@@ -18,19 +18,17 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; z≤n; s≤s)
+open import Data.Nat using (ℕ; suc; _+_; _≤_)
 import Data.Nat
 import Data.Nat.Properties
 open import Data.Nat.Properties using (≤-trans; +-monoˡ-≤; +-monoʳ-≤; m≤n+m)
-open import Data.Integer using (ℤ)
-open import Data.Bool using (Bool; true; false)
-open import Data.List using (List; []; _∷_; _++_)
+open import Data.List.Base using (List; []; _∷_; _++_)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.Maybe using (Maybe; just)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Maybe.Base using (just)
+open import Data.Product.Base using (_,_)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Function using (case_of_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Function.Base using (case_of_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit; int)
@@ -42,7 +40,7 @@ module Once.LinCore.VSumStep
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt using (One; Defs; LTm; Tm; LF∙; μt; Bt; Sig; lcata; owns)
+open import Once.LinCore.Core fmt using (One; Defs; LTm; Tm; LF∙; μt; Bt)
 open import Once.LinCore.CoreOpt fmt using (sumFold?)
 open import Once.LinCore.Image fmt bw
 open import Once.LinCore.ImageRun fmt ans bw using (Ret; StepI)
@@ -58,7 +56,7 @@ open import Once.LinCore.VCode fmt using (VFun; module Machine; module Step)
 open import Once.LinCore.VLower fmt bw using (module Lowering; cellW; muLay)
 open import Once.LinCore.Lower fmt bw using (nameOf; idx)
 open import Once.LinCore.Values fmt bw using (wsz)
-open import Once.LinCore.SumFoldRun fmt ans bw using (LIST; FOut; module FOut; sumFold-inv; SumInv; sum-inv; SumAlg; module SumAlg)
+open import Once.LinCore.SumFoldRun fmt ans bw using (LIST; FOut; module FOut; sumFold-inv; sum-inv; SumAlg; module SumAlg)
 open import Once.LinCore.SumFoldPath fmt ans bw using (SumPath; module SumPath; sumPath)
 open import Once.LinCore.VOff fmt ans bw using (Inj)
 open import Once.LinCore.VAhead fmt ans bw using (ahead-step)

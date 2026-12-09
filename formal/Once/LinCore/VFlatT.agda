@@ -25,10 +25,10 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ)
-open import Data.List using (List; [])
+open import Data.Nat.Base using (ℕ)
+open import Data.List.Base using (List; [])
 open import Data.List.Membership.Propositional using (_∈_)
-open import Relation.Binary.PropositionalEquality using (_≡_; trans; sym; subst₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; trans; sym; subst₂)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi; module FrameSemantics)
 open import Once.CCC.Machine.SMCore using (RegOps; Registers)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)

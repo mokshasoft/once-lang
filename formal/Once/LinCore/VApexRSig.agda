@@ -12,8 +12,8 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Bool using (Bool; true)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans)
+open import Data.Bool.Base using (true)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; trans)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.SigOp.Info using (SigOpInfo; SigOpSem; mk-info')
 open import Once.CCC.FrameSemantics using (FrameSemantics)

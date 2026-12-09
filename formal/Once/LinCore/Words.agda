@@ -15,19 +15,19 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _⊔_)
-open import Data.List using (List; []; _∷_; _++_; length)
+open import Data.Nat using (ℕ; suc; _+_; _⊔_)
+open import Data.List.Base using (List; []; _∷_; _++_; length)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Properties using (length-++)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (Σ; ∃; _×_; _,_; proj₁; proj₂)
-open import Data.Unit using (⊤; tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂)
+open import Data.Maybe.Base using (Maybe; just)
+open import Data.Product.Base using (Σ; _×_; _,_)
+open import Data.Unit.Base using (⊤; tt)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
-open import Once.CCC.Machine.Locations using (ValueLocation; AtStack; AtDynamic)
+open import Once.CCC.Machine.Locations using (AtDynamic)
 open import Once.Memory.HeapAddress using (HeapLocation; heap-loc; mkHeapRef)
 open import Once.CCC.Machine.SMCore using (StoredValue; SV-Ptr; SV-Tag; SV-Code)
 
@@ -37,7 +37,7 @@ module Once.LinCore.Words
   where
 
 open import Once.LinCore.Core fmt
-open import Data.Bool using (true)
+open import Data.Bool.Base using (true)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b)
 open import Once.LinCore.NbEPLinCore fmt ans
 open import Once.LinCore.Events fmt ans bw
@@ -156,7 +156,7 @@ module Rel {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b →
   -- LAYER (3): A CONFIGURATION IN A FRAME. `sm` the frame's slots.
   ----------------------------------------------------------------------
 
-  open import Once.LinCore.Code fmt bw using (Sh; _∣_; Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; see; Cfg; _∥_)
+  open import Once.LinCore.Code fmt bw using (Sh; Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; Cfg)
   open import Data.Nat using (_≤_; _∸_)
 
   -- words at consecutive slots

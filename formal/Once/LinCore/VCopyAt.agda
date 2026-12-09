@@ -15,18 +15,17 @@
 {-# OPTIONS --guardedness #-}
 
 open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _≤_; _<_; s≤s; z≤n)
-open import Data.Nat.Properties using (≤-trans; ≤-refl; <-trans; <-≤-trans; <⇒≤; n<1+n; n≤1+n; <⇒≢; m≤n+m)
+open import Data.Nat.Properties using (≤-trans; ≤-refl; <-trans; <-≤-trans; <⇒≤; n≤1+n; <⇒≢; m≤n+m)
 import Data.Nat.Properties
 open import Data.List using (List; []; _∷_; _++_; length; take; drop)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All
 import Data.List.Relation.Unary.All.Properties
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
-open import Relation.Nullary using (¬_)
+open import Data.Maybe.Base using (just)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
+open import Relation.Nullary.Negation.Core using (¬_)
 open import Data.List.Membership.Propositional using (_∈_)
-import Data.Empty
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.LinCore.Flat using (Base)
 
@@ -36,7 +35,7 @@ module Once.LinCore.VCopyAt
   where
 
 open import Once.LinCore.Keys fmt bw using (Univ; cty)
-open import Once.LinCore.VCode fmt using (VBlock; vblock; VCode; VIns; brt; jmp; _⨾_; valloc; vtag; vst)
+open import Once.LinCore.VCode fmt using (vblock; VCode; brt; jmp; _⨾_; valloc; vtag; vst)
 open import Once.LinCore.VLower fmt bw
 open import Once.LinCore.VLowBlocks fmt bw
 open import Once.LinCore.VLowAt fmt bw using (res-<)

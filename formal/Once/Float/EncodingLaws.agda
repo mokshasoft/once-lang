@@ -26,11 +26,10 @@ open import Data.Nat.Properties as ℕP
   using ( ≤-refl; ≤-trans; ≤-<-trans; ≤-reflexive; <⇒≢; +-identityʳ; +-comm; ^-distribˡ-+-*; ^-monoʳ-≤
         ; ^-monoʳ-<; m^n>0; m∸n≤m)
 import Data.Integer as ℤ
-open import Data.Integer using (ℤ; +_; -[1+_])
+open import Data.Integer.Base using (ℤ; +_; -[1+_])
 import Data.Integer.Properties as ℤP
-open import Data.Bool using (false)
-open import Data.Product using (_,_)
-open import Data.Unit using (tt)
+open import Data.Bool.Base using (false)
+open import Data.Product.Base using (_,_)
 open import Relation.Binary.PropositionalEquality
   using (_≡_; refl; sym; trans; cong; cong₂; subst)
 

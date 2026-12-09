@@ -24,12 +24,12 @@
 {-# OPTIONS --guardedness #-}
 
 open import Once.Spec.Name using (CanonicalName)
-open import Data.Nat using (ℕ)
-open import Data.Bool using (Bool)
-open import Data.String using (String)
-open import Data.List using (List)
-open import Data.Maybe using (just)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; subst₂)
+open import Data.Nat.Base using (ℕ)
+open import Data.Bool.Base using (Bool)
+open import Data.String.Base using (String)
+open import Data.List.Base using (List)
+open import Data.Maybe.Base using (just)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; subst; subst₂)
 open import Once.Spec.Trace using (_⊑ᵗ⟨_⟩_)
 open import Once.Denotation.ProgramTrace using (⟦_⟧IRᵗ)
 open import Once.Denotation.Program using (IRFun; irProgram)

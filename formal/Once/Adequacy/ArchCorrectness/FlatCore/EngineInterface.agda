@@ -31,12 +31,12 @@
 --              real extractor and env. Needs both.
 ------------------------------------------------------------------------
 
-open import Data.Nat using (ℕ; zero; suc; _≤_)
-open import Data.Bool using (Bool; true; false)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.List using (List; []; _∷_; _++_; length)
-open import Data.String using (String)
-open import Relation.Binary.PropositionalEquality using (_≡_)
+open import Data.Nat.Base using (ℕ; zero; suc; _≤_)
+open import Data.Bool.Base using (Bool; true; false)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.List.Base using (List; []; _∷_; _++_; length)
+open import Data.String.Base using (String)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore using (AbstractTrace; AbstractInstr; instr-sigop; instr-ctrl; c-leave; FlatCtrl)
 open import Once.CCC.Label using (Label; _≡ᵇᴸ_)

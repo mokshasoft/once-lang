@@ -10,11 +10,11 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ)
-open import Data.List using (List; _∷_)
-open import Data.Product using (_,_)
-open import Data.Unit using (tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans)
+open import Data.Nat.Base using (ℕ)
+open import Data.List.Base using (List; _∷_)
+open import Data.Product.Base using (_,_)
+open import Data.Unit.Base using (tt)
+open import Relation.Binary.PropositionalEquality.Core using (refl; trans)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
@@ -29,7 +29,7 @@ module Once.LinCore.VTrCase
 open import Once.LinCore.Core fmt using (One; Defs; LTm; _⊕t_)
 open import Once.LinCore.Image fmt bw using (Codeᴵ; case; ecase)
 open import Once.LinCore.ImageRun fmt ans bw using (Ret)
-open import Once.LinCore.Code fmt bw using (_∣_; Cfg)
+open import Once.LinCore.Code fmt bw using (_∣_)
 open import Once.LinCore.VCode fmt using (VFun)
 open import Once.LinCore.VLower fmt bw
 open import Once.LinCore.VLowAt fmt bw

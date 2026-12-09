@@ -9,7 +9,7 @@
 
 module Once.Arith.SigOp.AsBlockSound where
 
-open import Relation.Binary.PropositionalEquality using (_≡_; refl)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.SigOp.Info using (SigOpInfo; SigOpSem; mk-info'; blockV; ffiV; callsV; emitsV; haltsV; primV; module SigOpInfo)
 open import Once.Arith.Prim using (ArithPrim; p-add; p-sub; p-mul; p-div; p-mod; p-neg; p-fadd; p-fsub; p-fmul; p-fdiv; p-i2f; p-fneg; p-cmp; p-fcmp)

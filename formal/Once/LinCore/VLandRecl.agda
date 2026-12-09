@@ -14,25 +14,24 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _≤_; s≤s; z≤n)
+open import Data.Nat using (ℕ; suc; _+_; _<_; _≤_)
 import Data.Nat
 import Data.Nat.Properties
 open import Data.List using (List; []; _∷_; length)
 import Data.List.Properties
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Unit using (tt)
-open import Data.Bool using (false)
-open import Function using (case_of_)
-open import Relation.Nullary using (¬_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Data.Maybe.Base using (just)
+open import Data.Product.Base using (Σ; _,_; proj₁; proj₂)
+open import Data.Unit.Base using (tt)
+open import Function.Base using (case_of_)
+open import Relation.Nullary.Negation.Core using (¬_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
-open import Once.CCC.Machine.SMCore using (StoredValue; AbstractInstr; AllocState; module AllocState; LocState; module LocState)
+open import Once.CCC.Machine.SMCore using (StoredValue; AbstractInstr; AllocState; module AllocState)
 
 module Once.LinCore.VLandRecl
   (fmt : TargetNum) (ans : FFIAnswers)
@@ -51,11 +50,11 @@ open import Once.LinCore.HeldI fmt ans bw using (InvH; module InvH; InvI; module
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VWords fmt ans bw using (module VRelW)
 open import Once.LinCore.VCode fmt using (VFun; module Machine; module Step)
-open import Once.LinCore.VLower fmt bw using (Nm; _∥ₙ_; module St; hd; freshV)
+open import Once.LinCore.VLower fmt bw using (Nm; _∥ₙ_; module St; hd)
 open import Once.LinCore.VLowAt fmt bw using (module At)
 open import Once.LinCore.VOff fmt ans bw using (Inj)
 open import Once.LinCore.VBaseR fmt ans bw using (HFree; HFreeR; inj-less; invH-unique)
-open import Once.LinCore.VStepIn fmt ans bw using (ext; ext-inj)
+open import Once.LinCore.VStepIn fmt ans bw using (ext-inj)
 import Once.LinCore.VRel
 import Once.LinCore.VNames
 import Once.LinCore.VBaseR

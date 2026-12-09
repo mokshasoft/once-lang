@@ -25,18 +25,18 @@ module Once.Adequacy.ArchCorrectness.X86-64.Entry
   (x86-64-addr-no-wrap : RB.AddrNoWrap o ι)
   (x86-64-lit-fits : RB.LitFits o ι) where
 
-open import Data.Nat using (ℕ; _+_; _<_; z≤n; s≤s; suc; zero; _*_)
-open import Data.Unit using (tt)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.List using ([])
-open import Data.Bool using (Bool; false)
-open import Data.Product using (proj₁; proj₂; _,_; _×_)
+open import Data.Nat.Base using (ℕ; _+_; _<_; z≤n; s≤s; suc; zero; _*_)
+open import Data.Unit.Base using (tt)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.List.Base using ([])
+open import Data.Bool.Base using (false)
+open import Data.Product.Base using (proj₁; _,_; _×_)
 open import Data.Empty using (⊥)
-open import Data.Nat.Properties using (+-comm; +-assoc; ≤-refl; ≤-reflexive; ≤-trans; m≤m+n; *-cancelʳ-≡; +-cancelˡ-≡; +-monoʳ-<; *-monoˡ-<; m<m+n)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Data.Nat.Properties using (+-comm; +-assoc; ≤-refl; ≤-reflexive; m≤m+n; *-cancelʳ-≡; +-cancelˡ-≡; +-monoʳ-<; *-monoˡ-<; m<m+n)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Memory.HeapAddress using (HeapLocation; sucHL; heap-loc; mkHeapRef; module HeapLocation; module HeapRef)
 open HeapLocation using (heap-offset)
-open import Once.CCC.Machine.SMCore using (module AllocState; AllocState; LocState; Registers; mkRegs; mkAllocState; mkLocState; SV-Tag; rec-size; RecW; recw-<)
+open import Once.CCC.Machine.SMCore using (module AllocState; AllocState; LocState; Registers; mkRegs; mkAllocState; mkLocState; SV-Tag; RecW; recw-<)
 open AllocState using (current-frame)
 open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
 open FrameSemantics using (frame-base)
@@ -86,9 +86,6 @@ open FlatMachine {x86-64-frame-semantics} using (mkFlat)
 -- and moving it means the correspondence carries NO resource postulate at all.
 -- The unapplied imports let the statement be written before `ConcFlatSim` is
 -- instantiated (it is one of its arguments).
-import Once.Adequacy.ArchCorrectness.X86-64.FlatCorrespondence as FCx
-import Once.Adequacy.ArchCorrectness.X86-64.FlatSimulation as FSimx
-import Once.Adequacy.ArchCorrectness.X86-64.RunContext as RCx
 
 open import Once.Adequacy.ArchCorrectness.X86-64.ConcFlatSim o
   x86-64-frame-semantics refl refl refl (λ si → refl)

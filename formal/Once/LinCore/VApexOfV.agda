@@ -18,10 +18,10 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Bool using (Bool; true; false)
-open import Data.List using (List)
-open import Data.String using (String)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl)
+open import Data.Bool.Base using (Bool; true; false)
+open import Data.List.Base using (List)
+open import Data.String.Base using (String)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.Spec.Type using (Type)
 open import Once.Spec.Sub using (_<:_)

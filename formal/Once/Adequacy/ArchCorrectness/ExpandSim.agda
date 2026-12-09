@@ -22,18 +22,16 @@ open import Once.Target.Backend using (Backend)
 
 module Once.Adequacy.ArchCorrectness.ExpandSim (o : CanonicalName) {B : Backend} (A : ArchSim o B) where
 
-open import Data.Bool using (true; false)
-open import Data.List using (List; []; _∷_; _++_)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _≤_)
+open import Data.List.Base using ([]; _∷_; _++_)
+open import Data.Maybe.Base using (Maybe; just)
+open import Data.Nat using (ℕ; _+_; _<_; _≤_)
 import Data.Nat.Properties
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Product.Base using (_×_; _,_)
 open import Data.Empty using (⊥)
-open import Data.String using (String)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Data.String.Base using (String)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; trans; subst)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
-open import Once.CCC.Label using (LabelId; module LabelId)
 open import Once.CCC.Codegen.AllocExpand
 open Classes
 open import Once.CCC.Codegen.RoomChecks using (room-checks)
@@ -55,7 +53,6 @@ open import Once.Adequacy.ArchCorrectness.FlatCore.RunWF o FS slot-size word-eq
 open import Once.CCC.Machine.FlatStoreWF FS using (FlatWF; sv-below; flat-wf-step; cl-step)
 import Once.CCC.Codegen.AllocExpandEmitted
 import Once.CCC.Codegen.AllocExpandEvents
-import Once.CCC.Codegen.AllocExpandDispatch
 import Once.CCC.Codegen.AllocExpandStart
 
 module _ (C : Classes) (small : 3 + count C ≤ rec-size)

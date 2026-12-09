@@ -17,16 +17,15 @@
 {-# OPTIONS --guardedness #-}
 
 open import Agda.Builtin.Equality using (_≡_; refl)
-open import Relation.Binary.PropositionalEquality using (sym; subst)
+open import Relation.Binary.PropositionalEquality.Core using (sym; subst)
 open import Agda.Builtin.Sigma using (Σ; _,_)
-open import Data.Product using (_×_)
-open import Data.Unit using (tt)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Product.Base using (_×_)
+open import Data.Unit.Base using (tt)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Sum.Relation.Binary.Pointwise using (Pointwise)
   renaming (inj₁ to ⊎₁; inj₂ to ⊎₂)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
-open import Once.LinCore.Flat using (Base; FTy)
 
 module Once.LinCore.Bisim
   (fmt : TargetNum) (ans : FFIAnswers)

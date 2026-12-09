@@ -18,25 +18,25 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _≤_; _<ᵇ_)
+open import Data.Nat using (ℕ; suc; _+_; _<_; _≤_; _<ᵇ_)
 open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.List using (List; []; _∷_; _++_; length)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.All.Properties using (++⁺)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Unit using (⊤; tt)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Unit.Base using (tt)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Relation.Nullary using (¬_)
 import Data.Nat
 import Data.Nat.Properties
-open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.CCC.Label using (EntryId)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
-open import Once.CCC.Machine.Locations using (ValueLocation; AtStack; AtDynamic)
+open import Once.CCC.Machine.Locations using (AtStack; AtDynamic)
 open import Once.LinCore.Flat using (Lit)
 
 module Once.LinCore.EmitEnter (fmt : TargetNum) {FS : FrameSemantics} where
@@ -48,8 +48,8 @@ import Once.LinCore.VCheckSound
 import Once.LinCore.LabelCount
 import Once.LinCore.EmitVop
 open import Once.LinCore.EmitFlat {FS} using (runS; runS-++)
-open import Once.LinCore.EmitLit fmt {FS} using (Pub; module Rel; stack-same; stack-other)
-open import Once.LinCore.EmitPost fmt {FS} using (okval; ∧-t; module P)
+open import Once.LinCore.EmitLit fmt {FS} using (Pub; module Rel; stack-same)
+open import Once.LinCore.EmitPost fmt {FS} using (∧-t; module P)
 open import Once.LinCore.EmitBuf fmt {FS} using (Holds)
 open import Once.LinCore.EmitNames fmt using (module Sets)
 open import Once.LinCore.EmitFrames {FS} using (Other; Free; FreeB)
@@ -250,17 +250,15 @@ run-cons i t fs h g =
 -- ★★★ (D574) `vcall` IN THE JOINT: the caller suspended, the callee's `Run` and the frames above it
 ----------------------------------------------------------------------
 
-open import Once.Spec.Name using (CanonicalName)
 open import Once.CCC.Label using (e-fn; e-thunk)
-open import Data.Maybe using (maybe′)
-open import Once.Memory.HeapAddress using (HeapLocation; heap-loc; sucHL; offsetHL)
+open import Data.Maybe.Base using (maybe′)
+open import Once.Memory.HeapAddress using (heap-loc; sucHL; offsetHL)
 open ExecFinal {FS} using (in-block?; heap-gate; exec-addr-at-resolved; exec-addr-in-block)
 open import Data.Nat using (_∸_)
 open import Once.LinCore.VCode fmt using (module Machine; VFun; module VFun; VBlock; module VBlock; VCode; VIns; vcall; vcallc; _⨾_)
 open import Once.LinCore.VPlaced fmt using (Pos)
 import Data.List.Properties
 import Data.Bool
-import Data.Bool.ListAction
 open import Once.LinCore.VAlloc fmt using (memN; minusN; unionN; module Walk; defI; useI; copyOf)
 open import Once.LinCore.VCheck fmt using (apart; module Defd)
 open import Once.LinCore.EmitNames fmt using (module OnWalk; mem-unionˡ; mem-unionʳ; ∧-r; refl-ᵇ; ∨-l)
@@ -272,7 +270,7 @@ open import Once.LinCore.EmitVop fmt {FS} using (module VopStep)
 open import Once.LinCore.EmitCall fmt {FS} using (module Calls)
 open import Once.LinCore.EmitRet fmt {FS} using (win-saved; keeps-cur)
 open import Once.LinCore.EmitStop fmt {FS} using (NS; HeapNS)
-open import Once.LinCore.EmitFrames {FS} using (KeepsCur; runS-other; runS-slot; runS-fret; free-run; freeB-run)
+open import Once.LinCore.EmitFrames {FS} using (runS-other; runS-slot; runS-fret; free-run; freeB-run)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
 open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
 open FlatStepsAPI {FS} using (FlatSteps; FlatSteps-++)
@@ -313,7 +311,7 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
   open Walk LI Pm using (walk)
   open OnWalk LI Pm col using (defs-sep)
   open FrameSemantics FS using (_≺_; ≺-irrefl; ≺-trans; shift-frame; shift-≺; shift-below)
-  open import Data.Sum using (_⊎_; inj₁; inj₂)
+  open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
   open FlatState using (fret)
   open FlatStepsAPI {FS} using ([]; _∷_)
 

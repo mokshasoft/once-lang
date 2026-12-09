@@ -25,87 +25,49 @@ open import Once.IR.Semantics.Trace using (FFIAnswers)
 module Once.LinCore.FromExprOk (fmt : TargetNum) (ans : FFIAnswers) where
 
 open import Agda.Builtin.Equality using (_≡_; refl)
-open import Relation.Binary.PropositionalEquality using (cong; subst; sym)
-import Relation.Binary.PropositionalEquality
-open import Agda.Builtin.Sigma using (Σ; _,_; fst; snd)
-open import Data.Product using (_×_; proj₁; proj₂)
-open import Data.Unit using (⊤; tt)
+open import Relation.Binary.PropositionalEquality.Core using (cong)
+open import Agda.Builtin.Sigma using (_,_; fst; snd)
+open import Data.Product.Base using (proj₁; proj₂)
+open import Data.Unit.Base using (tt)
 import Data.Sum.Relation.Binary.Pointwise
-import Data.Empty
 
 import Once.Spec.Grade as G
-open import Once.Spec.Type using (Ty; Type; _⇒[_]_; _+_; μ; ν; WFFun; KCtx; Fun)
-import Once.Spec.Type as ST
+open import Once.Spec.Type using (Ty; Type)
 import Once.Spec.Context as SC
-open import Once.Spec.Context using (Ctx; Usage; []; _∷_; _+ᵘ_; _*ᵘ_; _⊑ᵘ_; _⊑∷_; singleUse)
-open import Once.Context using (⟦_⟧ᶜ; _↾_; ⊑ᵘ-+ˡ; ⊑ᵘ-+ʳ; ⊑ᵘ-trans; ⊑ᵘ-*One; ⊑ᵘ-*Many; z≤z; z≤o; z≤m; o≤o; o≤m; m≤m)
+open import Once.Spec.Context using (Ctx; Usage; []; _⊑ᵘ_; _⊑∷_)
+open import Once.Context using (⟦_⟧ᶜ; _↾_; ⊑ᵘ-trans; z≤z; z≤o; z≤m; o≤o; o≤m; m≤m)
 open import Once.IRTy using (⌊_⌋)
 import Once.IR as M
-open import Once.Surface.Elaborate using (restrictEnv; projUsed; bindEnv; elaborate; numIR; sigOpIR; distribute; distribIR)
-open import Once.Arith.SigOp.Builders using (numInfo; value-info; arrow-info)
-open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo)
-open import Once.Arith.SigOp.AsBlock using (as-block)
-open import Once.Arith.SigOp.AsBlockSound using (as-block-ev)
-import Once.Spec.Theory as Th
-open import Once.IRTy using (⌊wk₀⌋)
-open import Once.Type.Concrete using (con-base; con-fun)
+open import Once.Surface.Elaborate using (restrictEnv)
 open import Once.Surface.Syntax
 open import Once.Surface.Map using (Map)
-open import Once.Spec.Sub using (_<:_; sub-void; sub-var; sub-unit; sub-int; sub-float; sub-arr; sub-*; sub-+; sub-μ; sub-ν)
-open import Once.Surface.CoerceIR using (coeIR; runCoe-dec; voidFree?; erase-eq; VoidFree)
-open import Relation.Nullary using (Dec; yes; no)
-open import Once.Spec.Theory using (Has; Sym; symDom)
-open import Once.Type.Concrete using (IsConcrete)
-open import Once.Spec.Name using (CanonicalName)
-open import Data.String using (String)
-import Data.Fin
-open import Once.Denotation.DenotTrace using (evalᴰ; CallEnv; callEnv)
+open import Once.Denotation.DenotTrace using (evalᴰ; CallEnv)
 open import Once.Denotation.ValueDomain using (⟦_⟧ᴰᴵ)
 
 open import Once.LinCore.Core fmt
-open import Once.LinCore.Flat using (⟦_⟧F; int; float)
-open import Once.IR.Semantics.Trace using (T; ret; call; halt)
-open import Once.IR.Semantics.Iterative using (T∞; return∞; _>>=∞_; bindBlock)
+open import Once.IR.Semantics.Iterative using (T∞; return∞; _>>=∞_)
 open import Once.LinCore.NbEPLinCore fmt ans
 open Sem using (Lᶜ; cataC; travC)
-open import Once.LinCore.FromExpr fmt using (ty; carryL; mixL; apω; Rs; opL; numL; sigL; cast; clo; callM; refL; mapT; layerEq; dist; coeL; coeR)
+open import Once.LinCore.FromExpr fmt using (ty; carryL; mixL; apω)
 open import Once.LinCore.Route fmt using (Rw; rid; _∘r_; _⊗r_; rρ; rρ⁻; rul; rul⁻; rassoc; rassoc⁻; rswap; rdup; rdrop; ⟦_⟧ʳ; ⟦_⟧ᵛ)
 open import Once.LinCore.FromExpr fmt using (Pth; p-var; p-fst; p-snd; p-mfst; p-msnd; mq; Rd; rd-path; rd-int; rd-float; rd-num; rd-pair; rd-coe; rd-app; coeRd; rd?; rdw?; rdx?; pth?)
 open import Once.LinCore.FromExpr fmt using (Im; im-var; im-lam; im-closed; im-coe; im-app1; im-appω; ImF; imf-lam; imf-closed; CP; cp; cp?; appL; appR; appS; scrutA; lamOr; rdl?)
-open import Once.LinCore.FromExpr fmt using (IsPj; pj-id; pj-fst; pj-snd; PjL; pjl; Arm; arm-map; arm-comp; arm?; pjT; rdFst; rdSnd; splitP; ArmD; armOf; forkB; forkL)
-open import Once.Surface.Elaborate using (copairIR)
-open import Once.Context using (_⊔ᵘ_; ⊑ᵘ-⊔ˡ; ⊑ᵘ-⊔ʳ; ⊑ᵘ-refl)
-open import Once.Surface.Map using (mp-id; mp-fst; mp-snd; mp-terminal; mp-inl; mp-inr; mp-initial; mp-apply; mp-In; mp-Out; mp-toFloat)
-open import Once.TypeCheck.Table using (mapIR)
-open import Once.IRTy using (⌊⟧T-commute; WellFormedFI; ⟦_⟧TI; μ-type; ν-type)
-open import Once.IRTy.WF using (wf-⌊⌋)
+open import Once.LinCore.FromExpr fmt using (IsPj; pj-id; pj-fst; pj-snd; pjT; splitP)
 open import Once.LinCore.FromIR fmt using (lf; ⟪⟫-TI)
-open import Once.Arith.SigOp.Builders using (i2f-info)
-open import Once.IR.Semantics.Trace using (unlinkedT)
-open import Once.IR.Semantics.Iterative using (embed)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Nat using (ℕ)
-open import Once.IR.Ref using (refIR)
-open import Once.Spec.Name using (bare)
-open import Once.Denotation.SurfaceRefs using (Refs)
 open import Once.LinCore.FromIR fmt using (⟪⌊⌋⟫-flat)
 open import Once.LinCore.Pass fmt ans using (ev; evB)
-import Once.LinCore.Casts
 open import Once.LinCore.Casts fmt ans using (casts)
-import Once.LinCore.BridgeProof
-open import Relation.Binary.PropositionalEquality using (subst₂; trans)
-open import Once.Surface.Properties using (erase-arg-usage)
 open import Once.LinCore.FromIR fmt using (⟪_⟫; grade)
 import Once.LinCore.PassTr
 open import Once.LinCore.PassTr fmt using (copyIn)
 open import Once.LinCore.Grade fmt ans using (blk-coh)
-open import Once.IRTy using (IRTy; _⇛[_]_)
+open import Once.IRTy using (IRTy)
 import Once.IRTy as I
 open import Once.LinCore.Bridge fmt ans using (W)
-open import Once.LinCore.Bisim fmt ans using (_≈_; Bl; Bl-refl; ≈-blk; ret-bind; bind-return; bind-assoc; assocB; ≈step; ≈call; ≈halt; ≈-refl; ≈-trans; ≈-sym; >>=-cong; _≈[_]_; ret≈R; >>=-congR; ≈-≈R; ≈R-≈; pair-drop; ≈haltR; iter-congR; module _≈_; module _≈[_]_)
+open import Once.LinCore.Bisim fmt ans using (_≈_; ret-bind; ≈-refl; ≈-trans; ≈-sym; >>=-cong; _≈[_]_; ret≈R; >>=-congR; ≈-≈R; ≈R-≈; module _≈_; module _≈[_]_)
 open _≈[_]_ using (blockR)
 open _≈_ using (block≈)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Sum using (inj₁; inj₂)
 
 ------------------------------------------------------------------------
 -- 1. THE MONAD: a bind of a return is its continuation, by `block`'s

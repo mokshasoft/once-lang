@@ -15,22 +15,19 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _<ᵇ_; _≡ᵇ_)
-open import Data.Bool using (Bool; true; false; if_then_else_; _∧_)
-open import Data.List using (List; []; _∷_; _++_)
+open import Data.Nat using (ℕ; suc; _+_; _<ᵇ_)
+open import Data.Bool using (Bool; true; false; if_then_else_)
+open import Data.List.Base using (List; []; _∷_; _++_)
 open import Data.Maybe using (Maybe; just; nothing)
 import Data.Maybe
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 import Data.Nat
-import Data.Nat.Properties
-open import Data.Empty using (⊥; ⊥-elim)
-open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; cong₂; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
-open import Once.Spec.Name using (CanonicalName)
 open import Once.CCC.Label using (EntryId)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
-open import Once.CCC.Machine.Locations using (ValueLocation; AtStack; AtDynamic)
+open import Once.CCC.Machine.Locations using (AtStack)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.LinCore.Flat using (Lit)
 
@@ -38,7 +35,6 @@ module Once.LinCore.EmitLoad (fmt : TargetNum) {FS : FrameSemantics} where
 
 open import Once.LinCore.VCode fmt using (module Step; vld)
 import Once.LinCore.VEmit
-import Once.CCC.Machine.InstrSlot
 open import Once.LinCore.EmitFlat {FS} using (runS)
 open import Once.LinCore.EmitLit fmt {FS} using (module Rel)
 open import Once.LinCore.EmitPost fmt {FS} using (okval; ∧-t; module P)
@@ -50,7 +46,7 @@ open ExecFinal {FS} using (exec-load-with-value; exec-load-at-resolved; frame-ga
 open import Once.LinCore.EmitVal fmt {FS} using (module ValStep)
 open import Once.LinCore.EmitStop fmt {FS} using (NS; heapOf; gate-ns; ldOut; ld-res; heap-same; module Stopped; HeapNS; ld-ns; lw-hns; lw-ns; module Words)
 
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 
 module LoadStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; run; outOf; withI)

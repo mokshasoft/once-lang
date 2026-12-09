@@ -10,29 +10,25 @@
 -- to `VSumArith`'s reassociation.
 ------------------------------------------------------------------------
 
-open import Data.Nat using (ℕ)
-import Data.Nat
+open import Data.Nat.Base using (ℕ)
 open import Data.Nat.Properties using (+-comm)
-open import Data.Bool using (Bool; true; false)
-open import Data.List using (List; []; _∷_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; trans)
-open import Data.Product using (Σ; _,_)
+open import Data.Bool.Base using (true)
+open import Data.List.Base using (List; []; _∷_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong)
+open import Data.Product.Base using (Σ; _,_)
 open import Once.Spec.Numerics using (TargetNum; module TargetNum)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics)
 open import Once.CCC.Machine.SMCore using (StoredValue; SV-Lit; AbstractInstr)
 open import Once.Type using (fits-int)
 open import Once.Spec.Type using (b-Int; b-*)
 open import Once.LinCore.Flat using (Lit)
-open import Once.SigOp.Info using (SigOpSem; blockV; ffiV; callsV; emitsV; haltsV; primV; mk-info')
-open import Once.Arith.Machine.IR using (MArithIR; alit; aflit; ainput; aadd; asub; amul; adiv; amod; aneg; ai2f; acmp; afcmp; shape-as-type; numtype-as-type)
-open import Once.Arith.Machine.Shape using (shape-int; shape-pair; here-int; go-fst; go-snd)
-open import Once.Arith.Type using (NInt; NFloat)
+open import Once.SigOp.Info using (SigOpSem; mk-info')
 import Once.Spec.Word as OnceWord
 
 module Once.LinCore.VSumAdd (fmt : TargetNum) {FS : FrameSemantics} where
 
 open import Once.LinCore.Core fmt using (Sig; sig)
-open import Once.LinCore.CoreOpt fmt using (isAdd; isAddSem)
+open import Once.LinCore.CoreOpt fmt using (isAdd)
 open import Once.LinCore.AddInv fmt using (IsAdd; add-01; add-10; isAdd-inv)
 open import Once.LinCore.EmitRSig fmt {FS} using (module RegAns)
 

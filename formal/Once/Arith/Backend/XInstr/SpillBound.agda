@@ -17,15 +17,15 @@
 
 module Once.Arith.Backend.XInstr.SpillBound where
 
-open import Data.Bool using (Bool; true; false)
-open import Data.List using (List; []; _∷_; _++_)
+open import Data.Bool.Base using (Bool; true; false)
+open import Data.List.Base using (List; []; _∷_; _++_)
 open import Data.List.Properties using (++-assoc)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Nat using (ℕ; suc; _+_; _≤_; _<_; _⊔_; s≤s; z≤n)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Nat.Base using (ℕ; suc; _+_; _≤_; _<_; _⊔_; s≤s; z≤n)
 open import Data.Nat.Properties using (≤-trans; <-≤-trans; +-monoʳ-≤; m≤m⊔n; m≤n⊔m; +-suc; ≤-refl; m<m+n)
-open import Data.Unit using (⊤; tt)
-open import Data.Product using (_×_; _,_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Data.Unit.Base using (⊤; tt)
+open import Data.Product.Base using (_×_; _,_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 
 open import Once.Arith.Backend.XInstr.Syntax as XI using (XInstr; XScratch)
 open import Once.Arith.Backend.XInstr.CodeGen using (emit; emit-program)

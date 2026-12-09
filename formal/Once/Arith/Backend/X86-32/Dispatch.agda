@@ -18,8 +18,8 @@
 
 module Once.Arith.Backend.X86-32.Dispatch where
 
-open import Data.Nat using (ℕ; suc; _*_; _∸_)
-open import Data.List using (List)
+open import Data.Nat.Base using (ℕ; suc; _*_; _∸_)
+open import Data.List.Base using (List)
 
 open import Once.Arith.Backend.XInstr.Syntax using (XInstr)
 open import Once.Target.X86-32.PhysReg using (Reg; ebx; esi; edx; edi; esp)

@@ -17,12 +17,12 @@
 
 module Once.Metatheory.TraceSub where
 
-open import Data.List using (List; []; _∷_; _++_; length)
-open import Data.Maybe using (just; nothing)
-open import Data.Nat using (suc)
-open import Data.Product using (∃-syntax; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; cong; subst)
+open import Data.List.Base using (List; []; _∷_; _++_; length)
+open import Data.Maybe.Base using (just; nothing)
+open import Data.Nat.Base using (suc)
+open import Data.Product.Base using (∃-syntax; _×_; _,_; proj₁; proj₂)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; cong; subst)
 
 open import Once.Spec.Signature using (Event)
 open import Once.Spec.Delay using (_⇓_)

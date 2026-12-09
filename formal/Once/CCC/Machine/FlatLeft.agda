@@ -17,17 +17,16 @@
 
 module Once.CCC.Machine.FlatLeft where
 
-open import Data.Unit using (⊤)
+open import Data.Unit.Base using (⊤)
 open import Data.Empty using (⊥)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.List using (List; []; _∷_)
-open import Data.Bool using (Bool; true; false; _∨_; not)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.List.Base using (List; []; _∷_)
+open import Data.Bool.Base using (Bool; true; false; _∨_; not)
 open import Once.SigOp.Info using (SigOpInfo; effect; EffectShape; Pure; Halts; Emits; Answers)
 open import Once.Type using (fits-int; fits-float)
-open import Data.Product using (proj₁; proj₂)
-open import Data.Nat using (ℕ; zero; suc)
-import Data.Nat
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans)
+open import Data.Product.Base using (proj₁; proj₂)
+open import Data.Nat.Base using (ℕ)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; trans)
 
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore

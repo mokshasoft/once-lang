@@ -14,17 +14,17 @@
 -- conflicts, `VAlloc.blkG`'s `pairs (params b) (LI l)`).
 ------------------------------------------------------------------------
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _≤_; _<ᵇ_; _≡ᵇ_)
-open import Data.Bool using (Bool; true; false; if_then_else_; _∨_; not)
+open import Data.Nat using (ℕ; suc; _+_; _<_; _≤_; _<ᵇ_; _≡ᵇ_)
+open import Data.Bool using (Bool; true; false; if_then_else_; _∨_)
 open import Data.List using (List; []; _∷_; _++_; length)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Unit using (⊤; tt)
+open import Data.Maybe using (Maybe; just)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Unit.Base using (⊤; tt)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Relation.Nullary using (does; yes; no)
 import Data.Nat
 import Data.Nat.Properties
-open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; subst; subst₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong; subst; subst₂)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.CCC.Label using (EntryId)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
@@ -37,7 +37,7 @@ module Once.LinCore.EmitJump (fmt : TargetNum) {FS : FrameSemantics} where
 import Once.LinCore.VEmit
 open import Once.LinCore.EmitLit fmt {FS} using (module Rel)
 open import Once.LinCore.EmitBuf fmt {FS} using (module BufStep; Holds)
-open import Once.LinCore.EmitNames fmt using (module Def; module Sets; module OnWalk; mem-minus; minus-mem; ≢⇒≡ᵇ; ≡ᵇ⇒≡′; refl-ᵇ; ∨-l; mem-unionˡ; mem-unionʳ; ∧-l; ∧-r)
+open import Once.LinCore.EmitNames fmt using (module Def; module Sets; mem-minus; minus-mem; ≢⇒≡ᵇ; ≡ᵇ⇒≡′; refl-ᵇ; ∨-l; mem-unionˡ; mem-unionʳ; ∧-l; ∧-r)
 open import Once.LinCore.EmitPMove fmt {FS} using (module PMove)
 import Data.List.Properties
 open import Once.LinCore.VAlloc fmt using (memN; minusN; unionN; module Walk)
@@ -45,7 +45,7 @@ open import Data.Maybe.Properties using (just-injective)
 open FlatMachine {FS} using (FlatState; module FlatState; find-label; fetch; flat-exec-instr; do-jump)
 import Data.Maybe
 open FlatState using (floc; falloc; fpc)
-open import Once.LinCore.VCode fmt using (module Step; module Machine; VFun; VBlock; module VBlock; VCode; jmp)
+open import Once.LinCore.VCode fmt using (module Step; module Machine; VFun; VBlock; module VBlock; jmp)
 open import Once.LinCore.VCheck fmt using (apart; module Defd; subN)
 open import Once.LinCore.EmitJoint fmt {FS} using (module Joint; mem-union)
 open import Once.LinCore.EmitFlat {FS} using (runS; runS-++; At; At-++ˡ; At-++ʳ; At-∷; Straight; st-load; st-store; st-sigop)
@@ -57,8 +57,7 @@ open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
 open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
 open FlatStepsAPI {FS} using (FlatSteps; FlatSteps-++; [];  _∷_)
 open FlatEventTrace {FS} using (chain-ctrls; chain-ctrls-++)
-open import Once.CCC.Label using (LabelId)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 
 module JumpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
   open Rel ldConst using (module Names)

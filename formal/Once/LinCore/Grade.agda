@@ -22,14 +22,13 @@
 {-# OPTIONS --guardedness #-}
 
 open import Agda.Builtin.Equality using (_≡_; refl)
-open import Relation.Binary.PropositionalEquality using (sym; cong; cong₂; subst)
+open import Relation.Binary.PropositionalEquality.Core using (sym; cong; cong₂; subst)
 open import Agda.Builtin.Sigma using (fst; snd)
 open import Agda.Builtin.Sigma using (_,_)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Unit using (tt)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+open import Data.Unit.Base using (tt)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
-open import Once.LinCore.Flat using (Base; FTy)
 
 module Once.LinCore.Grade
   (fmt : TargetNum) (ans : FFIAnswers)
@@ -42,7 +41,7 @@ open import Once.LinCore.NbEPLinCore fmt ans
 open Sem using (Lᶜ; cataC; travC; Lᴮ; cataB; travB; bcataC; travS; bcataB; travSB)
 open import Once.LinCore.Bisim fmt ans
   using (_≈_; module _≈_; Bl; ≈ret; ≈call; ≈halt; ≈-refl; ≈-trans; ≈-blk; Bl-refl; >>=-cong; iter-cong)
-open import Data.Bool using (true; false)
+open import Data.Bool.Base using (true; false)
 open _≈_ using (block≈)
 
 ------------------------------------------------------------------------

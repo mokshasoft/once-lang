@@ -14,11 +14,11 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; cong)
-open import Data.List using (List; [])
-open import Data.Bool using (true)
-open import Data.Maybe using (nothing)
+open import Data.Nat.Base using (ℕ)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; trans; cong)
+open import Data.List.Base using (List; [])
+open import Data.Bool.Base using (true)
+open import Data.Maybe.Base using (nothing)
 open import Once.LinCore.Flat using (Base; Lit; ⟦_⟧b)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi)
 open import Once.CCC.Machine.SMCore
@@ -34,7 +34,6 @@ import Once.LinCore.VEmit
 import Once.LinCore.VBaseE
 import Once.LinCore.VEmitStart
 import Once.LinCore.VApexI
-import Once.LinCore.VApexFacts
 import Once.LinCore.VOwedApex
 import Once.LinCore.VFnOwed
 import Once.LinCore.VCheckSound

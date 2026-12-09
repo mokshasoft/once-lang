@@ -13,15 +13,14 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; _+_; _≤_)
+open import Data.Nat.Base using (ℕ)
 open import Data.Nat.Properties using (m≤n+m)
-open import Data.List using (List; []; _∷_; _++_)
+open import Data.List.Base using (List; []; _∷_)
 open import Data.List.Properties using (++-identityʳ)
-open import Data.List.Relation.Unary.All using (All; []; _∷_)
-open import Data.Product using (Σ; _×_; _,_)
-open import Data.Unit using (tt)
-open import Function using (case_of_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
+open import Data.List.Relation.Unary.All using ([]; _∷_)
+open import Data.Product.Base using (Σ; _,_)
+open import Data.Unit.Base using (tt)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
@@ -37,21 +36,20 @@ open import Once.LinCore.Core fmt using (One; Defs; LTm; LF∙; μt)
 open import Once.LinCore.Image fmt bw using (Codeᴵ; _⨾_; eout; eoutq)
 open import Once.LinCore.ImageRun fmt ans bw using (Ret; StepI; sh-eout; sh-eoutq)
 open import Once.LinCore.ImageSim fmt ans bw using (done)
-open import Once.LinCore.Code fmt bw using (_∣_; _∥_; Slots; Stk; vw; see)
-open import Once.LinCore.Values fmt bw using (MV; mmu)
-open import Once.LinCore.HeldI fmt ans bw using (InvH; InvI; module InvI)
+open import Once.LinCore.Code fmt bw using (_∣_; _∥_; Slots; Stk; see)
+open import Once.LinCore.Values fmt bw using (mmu)
+open import Once.LinCore.HeldI fmt ans bw using (InvI; module InvI)
 open import Once.LinCore.VCode fmt using (VFun; module Machine)
 open import Once.LinCore.VLower fmt bw using (MuLay; muLay; lay-cell; lay-null)
 open import Once.LinCore.VOff fmt ans bw using (Inj)
 open import Once.LinCore.VBaseR fmt ans bw using (inj-keep)
-import Data.Nat
 import Once.LinCore.VRel
 import Once.LinCore.VBaseR
 import Once.LinCore.VStepOut
 import Once.LinCore.VStepOutN
 import Once.LinCore.VRes
 import Once.LinCore.VTrOut
-open import Data.Product using (proj₁)
+open import Data.Product.Base using (proj₁)
 
 module OB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)

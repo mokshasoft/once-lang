@@ -25,17 +25,17 @@ module Once.LinCore.VImgEm (fmt : TargetNum) {FS : FrameSemantics} where
 
 open import Data.Nat using (ℕ; zero; suc; _≤_)
 import Data.Nat
-open import Data.Bool using (Bool; true; false; _∧_)
+open import Data.Bool.Base using (Bool; true; false; _∧_)
 open import Data.Bool.ListAction using (all)
-open import Data.Unit using (⊤; tt)
+open import Data.Unit.Base using (⊤; tt)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All
 open import Data.Maybe using (Maybe; just; nothing)
 import Data.Maybe
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; subst)
 open import Once.Type using (FitsInReg)
 open import Once.Semantics.Machine using (LitPayload)
 open import Once.CCC.Label using (e-fn; e-thunk)
@@ -44,10 +44,9 @@ open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Machine.FrameFree using (EmittableI; ImageI; emittable-image)
 open import Once.CCC.Machine.AllocMin using (AllocMinI)
 open import Once.LinCore.Flat using (Lit; int; float)
-open import Once.LinCore.VCode fmt using (VFun; module VFun; VBlock; module VBlock; VCode; VIns; _⨾_; jmp; brt; ret; leave;
-  vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vcall; vcallc)
+open import Once.LinCore.VCode fmt using (VFun; module VFun; VBlock; module VBlock; VIns; _⨾_; jmp; brt; ret; leave; valloc; vfree; vfreec; vcode)
 open import Once.LinCore.VCheckSound fmt using (lookupF; lookupF-eq; callI; callsC; callsF)
-open import Once.LinCore.VImgQ fmt {FS} using (AllC; AllF; allC-any; allF-any; module Forms)
+open import Once.LinCore.VImgQ fmt {FS} using (AllC; AllF; allF-any; module Forms)
 import Once.LinCore.Loader
 import Once.LinCore.VEmit
 import Once.LinCore.EmitImage

@@ -27,7 +27,7 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _≡ᵇ_)
+open import Data.Nat using (ℕ; suc; _+_; _≡ᵇ_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
@@ -35,25 +35,23 @@ open import Once.LinCore.Flat using (Base)
 
 module Once.LinCore.VShProgE (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) {FS : FrameSemantics} where
 
-open import Data.Bool using (Bool; true; false; _∧_; T)
-open import Data.List using (List; []; _∷_; _++_; length)
+open import Data.Bool.Base using (true; false; _∧_; T)
+open import Data.List.Base using (List; []; _∷_; length)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.All.Properties using (++⁺)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (Maybe; just; nothing)
 import Data.Maybe
-open import Data.Integer using (ℤ; +_; -[1+_])
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Unit using (tt)
+open import Data.Integer.Base using (+_)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 import Data.Nat
 import Data.Nat.Properties
-import Data.List.Properties
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; subst)
 open import Once.CCC.Machine.SMCore using (AbstractInstr; RegOps)
 open import Once.CCC.Label using (e-fn)
 open import Once.LinCore.Flat using (Lit)
-open import Once.LinCore.Core fmt using (One; Defs; LTm; Tm; LF∙; μt; Bt)
+open import Once.LinCore.Core fmt using (One; Defs; LTm)
 open import Once.LinCore.Values fmt bw using (wsz)
 open import Once.LinCore.Image fmt bw
 open import Once.LinCore.Keys fmt bw

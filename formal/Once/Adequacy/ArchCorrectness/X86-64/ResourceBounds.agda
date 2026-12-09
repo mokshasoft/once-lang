@@ -26,9 +26,9 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 -- its states are stated at one.
 module Once.Adequacy.ArchCorrectness.X86-64.ResourceBounds (o : CanonicalName) (ι : Interp) where
 
-open import Data.Nat using (ℕ; suc; _+_; _<_)
-open import Data.Maybe using (just)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl)
+open import Data.Nat.Base using (ℕ; suc; _+_; _<_)
+open import Data.Maybe.Base using (just)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 
 import Once.Adequacy.ArchCorrectness.X86-64.FlatCorrespondence as FCx
 import Once.Adequacy.ArchCorrectness.X86-64.FlatSimulation as FSimx
@@ -46,7 +46,7 @@ open import Once.Spec.Float.Dyadic using (binary64)
 open import Once.Spec.Float.Decimal using (Decimal)
 open import Once.Float.Word using (round)
 open import Once.Float.EncodingLaws using (round-fits)
-open import Data.Integer using (ℤ)
+open import Data.Integer.Base using (ℤ)
 open import Once.CCC.Target.X86-64.Syntax using (slots; slot-size)
 open import Once.Target.X86-64.PhysReg using (Reg; rsp)
 open import Once.CCC.Machine.Flat using (module FlatMachine)

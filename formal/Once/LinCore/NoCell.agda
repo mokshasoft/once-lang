@@ -16,19 +16,19 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ)
+open import Data.Nat.Base using (ℕ)
 open import Data.Maybe using (Maybe; just; nothing)
-open import Data.List using (List; []; _∷_; _++_; map)
+open import Data.List using (List; []; _∷_; map)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁻; ∈-map⁻)
 open import Data.List.Relation.Unary.All using (All)
 open import Data.List.Relation.Unary.All.Properties using (++⁺)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (inj₁; inj₂)
-open import Data.Unit using (⊤; tt)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Data.Sum.Base using (inj₁; inj₂)
+open import Data.Unit.Base using (⊤; tt)
 open import Data.Empty using (⊥)
-open import Function using (case_of_)
-open import Relation.Binary.PropositionalEquality using (refl)
+open import Function.Base using (case_of_)
+open import Relation.Binary.PropositionalEquality.Core using (refl)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base)
@@ -44,9 +44,9 @@ open import Once.IR.Semantics.Trace using (T)
 open import Once.LinCore.NbEPLinCore fmt ans
 open import Once.LinCore.Events fmt ans bw
 open import Once.LinCore.Values fmt bw
-open import Once.LinCore.Code fmt bw using (Sh; _∣_)
+open import Once.LinCore.Code fmt bw using (_∣_)
 open import Once.LinCore.Image fmt bw
-open import Once.LinCore.Keys fmt bw using (AKey; Got; _⊹_; ks; lentsOf; lks-All; tmGot; defsGot; allK; univ; kc; kf; obsK; ∈-cmap⁻; module Univ)
+open import Once.LinCore.Keys fmt bw using (AKey; _⊹_; ks; lentsOf; lks-All; tmGot; defsGot; allK; univ; kc; kf; ∈-cmap⁻; module Univ)
 open Univ using (keys; tys; nus; obs; lct)
 open import Once.LinCore.ImagePt fmt ans bw using (Sub; whole; next; left; right; eleft; eright; body)
 

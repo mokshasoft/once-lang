@@ -31,16 +31,16 @@
 -- about the ABSTRACT machine and was never arch-specific to begin with.
 ------------------------------------------------------------------------
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _*_; _≤_; _<_; NonZero; _≡ᵇ_)
-open import Data.Bool using (Bool; true; false)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.List using (List; []; _++_; drop)
+open import Data.Nat.Base using (ℕ; zero; suc; _+_; _*_; _≤_; _<_; NonZero; _≡ᵇ_)
+open import Data.Bool.Base using (Bool; true; false)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.List.Base using (List; []; _++_; drop)
 open import Once.IR.Semantics.Out using (stop; _▹_)
-open import Relation.Binary.PropositionalEquality using (_≡_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
 open FrameSemantics using (frame-word)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (RegRoles)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Once.SigOp.Info using (SigOpInfo; effect; Pure; Internal; External; module SigOpInfo)
 open SigOpInfo using (sem)
 open import Once.Target.Symbol using (once-symbol-path)
@@ -51,7 +51,7 @@ open import Once.IR.Semantics.Event using (SigOpEvent)
 import Once.Adequacy.ArchCorrectness.FlatCore.EngineInterface as EI
 
 open import Once.Spec.Float.Decimal using (Decimal)
-open import Data.Integer using (ℤ)
+open import Data.Integer.Base using (ℤ)
 
 module Once.Adequacy.ArchCorrectness.FlatCore.EventEngine
   -- Plan 0.63 (D089): the DEFINITION'S identity, which keys its labels.
@@ -80,11 +80,11 @@ open EI.Emitter   {FS} {Reg} E
 open EI.Machine   {FS} {Reg} {E} M
 open EI.TraceLoop {FS} {Reg} {E} {M} T
 
-open import Data.Product using (Σ; _,_; _×_; proj₁; proj₂)
+open import Data.Product.Base using (Σ; _,_; _×_; proj₁; proj₂)
 open import Once.Type using (fits-int; fits-float)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Maybe.Properties using (just-injective)
-open import Relation.Binary.PropositionalEquality using (refl; sym; trans; cong)
+open import Relation.Binary.PropositionalEquality.Core using (refl; sym; trans; cong)
 
 ------------------------------------------------------------------------
 -- THE THREE LAYERS THIS SITS ON, instantiated here rather than passed in.
@@ -280,7 +280,7 @@ open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
 open FlatEventTrace {FS} using (flat-events; event-of; flat-ctrls; ctrl-of; ctrl-≤1)
 open import Data.Nat.Properties using (≤-trans; ≤-reflexive; +-identityʳ; ≤-refl)
 open import Once.CCC.Codegen.StackDepth using (sigop-need)
-open import Data.Nat using (s≤s; z≤n)
+open import Data.Nat.Base using (s≤s; z≤n)
 
 -- PROGRAM END: the abstract fetch runs out, so the concrete pc — which `pc-off`
 -- pins to `blk-off prog (fpc fs)` — sits past the compiled program, where the

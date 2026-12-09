@@ -23,19 +23,19 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _<ᵇ_; _≡ᵇ_)
-open import Data.Bool using (Bool; true; false; if_then_else_; _∧_; _∨_)
+open import Data.Nat using (ℕ; suc; _+_; _<ᵇ_; _≡ᵇ_)
+open import Data.Bool using (Bool; true; false; if_then_else_; _∨_)
 import Data.Bool.Properties
-open import Data.List using (List; []; _∷_; _++_; length)
+open import Data.List.Base using (List; []; _∷_; _++_)
 open import Data.Maybe using (Maybe; just; nothing)
 import Data.Maybe
 open import Data.Maybe.Properties using (just-injective)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Unit using (⊤; tt)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Unit.Base using (⊤; tt)
 open import Data.Empty using (⊥; ⊥-elim)
 import Data.Nat
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; cong₂; subst)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong; subst)
 open import Relation.Nullary using (Dec; yes; no)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.CCC.Label using (EntryId)
@@ -60,7 +60,7 @@ open import Once.LinCore.VAlloc fmt using (memN; unionN; minusN; module Walk)
 open import Once.LinCore.EmitFlat {FS} using (runS; At; At-++ˡ; At-++ʳ; run-straight; st-load; st-store)
 open import Once.LinCore.EmitLit fmt {FS} using (module Rel)
 open import Once.LinCore.EmitPost fmt {FS} using (okval; ∧-t; module P)
-open import Once.LinCore.EmitStop fmt {FS} using (NS; ns-lit; ns-tag; ns-code; ns-heap; heapOf; ldOut; heap-same; HeapNS)
+open import Once.LinCore.EmitStop fmt {FS} using (NS; ns-lit; ns-tag; ns-code; ns-heap; heapOf; ldOut; heap-same)
 open import Once.LinCore.EmitLoad fmt {FS} using (module LoadStep)
 open import Once.LinCore.EmitOp fmt {FS} using (module OpStep)
 open import Once.LinCore.EmitRSig fmt {FS} using (module RegAns; module RSigStep; st-rsig; kp-rsig)

@@ -25,11 +25,11 @@
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore using (AbstractInstr)
 open import Once.CCC.Label using (Label; once; callee; LabelId; _≡ᵇᴵ_; EntryId; _≡ᵇᴱ_)
-open import Data.Bool using (Bool; true; false; _∨_)
+open import Data.Bool.Base using (Bool; false; _∨_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
-open import Data.Nat using (suc)
-open import Data.List using (List; []; _∷_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong₂)
+open import Data.Nat.Base using (suc)
+open import Data.List.Base using (List; []; _∷_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong₂)
 
 module Once.Adequacy.ArchCorrectness.FlatCore.HeadView
   (FS : FrameSemantics)

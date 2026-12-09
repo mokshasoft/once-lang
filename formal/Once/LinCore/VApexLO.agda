@@ -23,14 +23,14 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; _≤_)
-open import Data.List using (List; [])
+open import Data.Nat.Base using (ℕ; _≤_)
+open import Data.List.Base using (List; [])
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All)
-open import Data.Bool using (true)
-open import Data.Maybe using (nothing)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst)
+open import Data.Bool.Base using (true)
+open import Data.Maybe.Base using (nothing)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; subst)
 open import Once.SigOp.Info using (SigOpInfo)
 open import Once.LinCore.Flat using (Base)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi)
@@ -54,7 +54,6 @@ import Once.LinCore.VPvAll
 import Once.LinCore.VPvFix
 import Once.LinCore.VShProgE
 import Once.LinCore.VApexI
-import Once.LinCore.VApexFacts
 import Once.LinCore.VApexL
 import Once.LinCore.VApexMS
 

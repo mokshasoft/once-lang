@@ -19,20 +19,20 @@
 {-# OPTIONS --guardedness #-}
 
 open import Data.Nat using (ℕ; _≡ᵇ_)
-open import Data.Nat.Properties using (≡ᵇ⇒≡; ≡⇒≡ᵇ)
+open import Data.Nat.Properties using (≡ᵇ⇒≡)
 open import Data.Bool using (Bool; true; false; not; _∧_; T; if_then_else_)
 open import Data.List using (List; []; _∷_; _++_)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Maybe.Base using (Maybe; just)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Relation.Nullary using (¬_; yes; no; Dec; does)
+open import Relation.Nullary using (yes; no; Dec; does)
 import Data.Nat
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
 
 module Once.LinCore.EmitNames (fmt : TargetNum) where
 
-open import Once.LinCore.VAlloc fmt using (memN; minusN; pairs; Edges)
+open import Once.LinCore.VAlloc fmt using (memN; minusN; pairs)
 
 ------------------------------------------------------------------------
 -- ★ THE RELATION, over a machine whose state `S` holds a word per colour
@@ -102,7 +102,7 @@ module Def {S W : Set} (rdC : S → ℕ → Maybe W) (col : ℕ → ℕ) where
 
 open import Data.Bool using (_∨_)
 open import Data.List using (filterᵇ)
-open import Data.Unit using (tt)
+open import Data.Unit.Base using (tt)
 import Data.List.Properties
 import Data.Bool
 open import Once.LinCore.VAlloc fmt using (unionN)
@@ -349,7 +349,7 @@ module Sets {S W : Set} (rdC : S → ℕ → Maybe W) (col : ℕ → ℕ) where
 -- walk at `i ⨾ c` and the checker's separation of its edges
 ------------------------------------------------------------------------
 
-open import Once.LinCore.VCode fmt using (VIns; VCode; _⨾_; vmov)
+open import Once.LinCore.VCode fmt using (VIns; _⨾_; vmov)
 open import Once.LinCore.VAlloc fmt using (module Walk; useI; defI; copyOf)
 
 module OnWalk (LI P : ℕ → List ℕ) (col : ℕ → ℕ) where

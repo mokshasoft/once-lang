@@ -19,20 +19,20 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; suc)
-open import Data.Bool using (Bool; true; false)
-open import Data.Unit using (⊤; tt)
+open import Data.Nat.Base using (ℕ; suc)
+open import Data.Bool.Base using (Bool; true; false)
+open import Data.Unit.Base using (⊤; tt)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Maybe using (Maybe; just; nothing)
 import Data.Maybe
-open import Data.Sum using (inj₁; inj₂)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.List using ([]; _∷_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Data.Sum.Base using (inj₁; inj₂)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.List.Base using ([]; _∷_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers; T; ret; call; halt)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b)
-open import Once.SigOp.Info using (SigOpInfo; SigOpSem; blockV; primV; emitsV; haltsV; ffiV; callsV; effect-of)
+open import Once.SigOp.Info using (SigOpInfo; SigOpSem; blockV; primV; emitsV; haltsV; ffiV; callsV)
 open import Once.Denotation.DenotTrace using (sigOpSemT)
 
 module Once.LinCore.StepDet
@@ -41,7 +41,7 @@ module Once.LinCore.StepDet
   where
 
 open import Once.LinCore.Core fmt
-open import Once.LinCore.CoreOpt fmt using (internalSem; pureSig)
+open import Once.LinCore.CoreOpt fmt using (internalSem)
 open import Once.LinCore.NbEPLinCore fmt ans using (opF)
 open import Once.LinCore.TyEq fmt using (eqT; eqT-ok; eqT-refl)
 open import Once.LinCore.Values fmt bw using (MV; mone; mpair; minl; minr; mmu; mfn; mnu; mct; mbase; mvF; tag; copy;
@@ -52,17 +52,8 @@ open import Once.LinCore.Image fmt bw using (Codeᴵ; Insᴵ; _⨾_; end; case; 
   unpair; pair; swap; unit; prim; untag; untag₁; tag₁; elend; eunlend; elift; efst; esnd; eout; eoutq; eapp; epop;
   eword; epair; call; icall; icallω; oncify; xchg; iobs; ccopy; ncopy; lcopy; cfree; nfree; open1; openω; nopen;
   copen; reclose; fopen; loop; stuck)
-open import Once.LinCore.ImageRun fmt ans bw using (Ret; []ʳ; frm; _∷ⁱ_; StepI; Shuffle; Xchg; xg; shuffle-quiet;
-  i-shuffle; i-xchg; i-prim; i-opend; i-case₁; i-case₂; i-ecase₁; i-ecase₂; i-call; i-ret; i-reti; i-loop; i-icall;
-  i-oncify; i-icallω; i-iobs; i-ccopy; i-ncopy; i-lcopy; i-cfree; i-nfree; i-open1; i-nopen; i-reclose; i-recloseν;
-  i-fopen; i-fopenν;
-  sh-unpair; sh-pair; sh-swap; sh-unit; sh-untag; sh-untag₁; sh-tag₁; sh-elend; sh-eunlend; sh-elift; sh-efst; sh-esnd;
-  sh-epair; sh-eout; sh-eoutq; sh-eapp; sh-epop; sh-eword; sh-openω; sh-copen; sh-copenν)
-open import Once.LinCore.Events fmt ans bw using (Run; Move; Leaf; OpPath; p-ret; p-call; p-halt; gives; er; ios; ios-weave;
-  leaf-ios; ios-copy; r-move; r-leaf; r-∘; r-⊗; r-cata; r-cata-reuse; r-bcata; r-lend; r-iter;
-  r-op; r-tmp; r-view; r-call;
-  mv-id; mv-ρ; mv-ρ⁻; mv-λ; mv-λ⁻; mv-α; mv-α⁻; mv-swap; mv-inl; mv-inr; mv-dist₁; mv-dist₂; mv-clo; mv-const;
-  lf-dup; lf-drop; lf-In; lf-Outμ; lf-copy; lf-lam; lf-lamω; lf-lamωᶜ; lf-unf; halted)
+open import Once.LinCore.ImageRun fmt ans bw using (Ret; []ʳ; frm; _∷ⁱ_; StepI; Shuffle; xg; shuffle-quiet; i-shuffle; i-xchg; i-prim; i-opend; i-case₁; i-case₂; i-ecase₁; i-ecase₂; i-call; i-ret; i-reti; i-loop; i-icall; i-oncify; i-icallω; i-iobs; i-ccopy; i-ncopy; i-lcopy; i-cfree; i-nfree; i-open1; i-nopen; i-reclose; i-recloseν; i-fopen; i-fopenν; sh-unpair; sh-pair; sh-swap; sh-unit; sh-untag; sh-untag₁; sh-tag₁; sh-elend; sh-eunlend; sh-elift; sh-efst; sh-esnd; sh-epair; sh-eout; sh-eoutq; sh-eapp; sh-epop; sh-eword; sh-openω; sh-copen; sh-copenν)
+open import Once.LinCore.Events fmt ans bw using (Run; Move; Leaf; OpPath; p-ret; p-call; p-halt; gives; er; ios; ios-weave; leaf-ios; ios-copy; r-move; r-leaf; r-∘; r-⊗; r-cata; r-cata-reuse; r-lend; r-iter; r-op; r-tmp; r-view; r-call; mv-id; mv-ρ; mv-ρ⁻; mv-λ; mv-λ⁻; mv-α; mv-α⁻; mv-swap; mv-inl; mv-inr; mv-dist₁; mv-dist₂; mv-clo; mv-const; lf-dup; lf-drop; lf-In; lf-Outμ; lf-copy; lf-lam; lf-lamω; lf-lamωᶜ; lf-unf; halted)
 open import Once.LinCore.PrimDet fmt ans bw using (PrimG; pg-ρ; pg-ρ⁻; pg-λ; pg-λ⁻; pg-α; pg-α⁻; pg-swap; pg-inl; pg-inr;
   pg-dist; pg-In; pg-Outμ; pg-drop; pg-clo; pg-const; pg-op; pg-lam; pg-lamω; pg-lamωᶜ; pg-unf;
   Shallow; s-move; s-leaf; s-op; shallow; noView; noCall)

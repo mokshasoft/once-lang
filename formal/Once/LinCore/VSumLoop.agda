@@ -23,22 +23,22 @@ open import Data.Nat using (ℕ; zero; suc; _+_)
 import Data.Nat
 import Data.Nat.Properties
 open import Data.Bool using (Bool; true; false; if_then_else_)
-open import Data.List using (List; []; _∷_; length)
+open import Data.List using (List; []; _∷_)
 import Data.List.Relation.Unary.All
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
-open import Data.Maybe using (Maybe; just; nothing; maybe′)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Maybe.Base using (Maybe; just; nothing; maybe′)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Empty using (⊥)
-open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; cong₂)
-open import Relation.Nullary using (¬_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong; cong₂)
+open import Relation.Nullary.Negation.Core using (¬_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
-open import Once.CCC.Machine.Locations using (ValueLocation; AtStack; AtDynamic)
+open import Once.CCC.Machine.Locations using (AtDynamic)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
-open import Once.Memory.HeapAddress using (HeapLocation; heap-loc)
+open import Once.Memory.HeapAddress using (HeapLocation)
 
 module Once.LinCore.VSumLoop
   (fmt : TargetNum) (ans : FFIAnswers)
@@ -49,7 +49,7 @@ open import Once.LinCore.Core fmt using (Sig)
 open import Once.LinCore.Keys fmt bw using (Univ; cty)
 open import Once.LinCore.Values fmt bw using (Id; serial)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
-open import Once.LinCore.VCode fmt using (VFun; VBlock; vblock; VCode; VIns; vld; vop; vmov; vfreec; brt; jmp; _⨾_; module Step; module Machine)
+open import Once.LinCore.VCode fmt using (VFun; VBlock; vblock; VCode; vld; vop; vmov; vfreec; brt; jmp; _⨾_; module Step; module Machine)
 open import Once.LinCore.VLower fmt bw using (cellLink; module Lowering)
 import Once.LinCore.VNames
 import Once.LinCore.VLoad

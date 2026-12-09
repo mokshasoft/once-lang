@@ -10,7 +10,7 @@
 {-# OPTIONS --guardedness #-}
 
 open import Data.Nat using (ℕ)
-open import Data.List using (List; _∷_)
+open import Data.List.Base using (List; _∷_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
@@ -31,7 +31,7 @@ open import Once.LinCore.Values fmt bw using (MV; mone)
 open import Once.LinCore.Events fmt ans bw using (Run; gives)
 open import Once.LinCore.VCode fmt using (VFun)
 open import Once.LinCore.Keys fmt bw using (module ProgramW; univ)
-open import Relation.Binary.PropositionalEquality using (refl)
+open import Relation.Binary.PropositionalEquality.Core using (refl)
 open import Once.LinCore.VPrimDone fmt bw using (PrimDone; cell-in; cell-out; d-inl; d-inr; d-const; d-lam; d-lamω; d-lamωᶜ; d-unf; d-op)
 import Once.LinCore.VRel
 import Once.LinCore.VBaseR
@@ -45,7 +45,7 @@ import Once.LinCore.VLoad
 import Once.LinCore.VLandOp
 import Once.LinCore.VFit
 import Data.Nat
-open import Relation.Binary.PropositionalEquality using (_≡_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 open import Once.CCC.Machine.SMCore using (LocState; module LocState)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.LinCore.StepOp fmt ans bw using (module Agree)

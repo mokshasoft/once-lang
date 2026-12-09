@@ -31,27 +31,22 @@
 
 module Once.CCC.Machine.SMPrimitives where
 
-open import Data.Bool using (true; false)
-open import Data.List using ([]; _∷_; _++_)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Nat using (ℕ; zero; suc; _≤_; _<_)
-open import Data.Nat.Properties using (≤-refl; ≤-trans; <-≤-trans; <⇒≢)
-open import Data.Product using (_×_; _,_; proj₁; proj₂; ∃-syntax)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Unit using (⊤; tt)
+open import Data.Bool.Base using (true; false)
+open import Data.List.Base using ([]; _∷_)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Nat.Base using (ℕ)
+open import Data.Product.Base using (proj₁; proj₂; ∃-syntax)
+open import Data.Unit.Base using (⊤)
 open import Data.Empty using (⊥)
-open import Function using (case_of_)
-open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; subst; ≢-sym)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; trans; cong)
 open import Relation.Nullary using (yes; no)
 
 open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
-open import Once.SigOp.Info using (SigOpInfo)
-open import Once.Type using (FitsInReg)
 open import Once.CCC.Machine.SMCore
 open AllocState using (current-frame; next-heap-ref; saved-frames)
 open LocState using (heapMem; regs; stackMem; halted; ev-log; left; faulted)
 open import Once.CCC.Machine.Locations using (AtStack; AtDynamic; ValueLocation)
-open import Once.Memory.HeapAddress using (HeapLocation; _≟HL_; sucHL; offsetHL; heap-loc; mkHeapRef)
+open import Once.Memory.HeapAddress using (HeapLocation; _≟HL_; offsetHL)
 
 ------------------------------------------------------------------------
 -- D175: THE `!!` HATCH IS GONE.

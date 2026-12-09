@@ -13,24 +13,24 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _⊔_; _⊓_)
+open import Data.Nat using (ℕ; suc; _+_; _⊔_; _⊓_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.LinCore.Flat using (Base)
 
 module Once.LinCore.VShLLoop (fmt : TargetNum) (bw : Base → ℕ) {FSm : FrameSemantics} where
 
-open import Data.Bool using (Bool; true; false)
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Bool.Base using (Bool; true)
+open import Data.Maybe.Base using (Maybe; just)
 open import Data.List using (List; []; _∷_; _++_; length; replicate)
 import Data.List
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Unit using (⊤; tt)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Unit.Base using (tt)
 import Data.List.Properties
 import Data.Nat.Properties
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Once.CCC.Machine.SMCore using (AbstractInstr)
 open import Once.LinCore.Flat using (Lit)
 open import Once.LinCore.Core fmt using (LTy; _⊕t_)
@@ -38,8 +38,8 @@ open import Once.LinCore.Values fmt bw using (wsz)
 open import Once.LinCore.Code fmt bw using (Sh; _∣_)
 open import Once.LinCore.Image fmt bw
 open import Once.LinCore.Keys fmt bw using (Univ; cty; module In)
-open import Once.LinCore.VCode fmt using (VFun; VBlock; vblock; module VBlock; VCode; jmp; brt)
-open import Once.LinCore.VAlloc fmt using (memN; blockAt)
+open import Once.LinCore.VCode fmt using (VFun; VBlock; vblock; module VBlock; jmp)
+open import Once.LinCore.VAlloc fmt using (blockAt)
 open import Once.LinCore.VCheckSound fmt using (uniqB)
 open import Once.LinCore.VShScope fmt using (_⊆_; ⟨_⟩; ⊆-++ˡ)
 open import Once.LinCore.VLower fmt bw

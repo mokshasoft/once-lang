@@ -15,16 +15,16 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 
 module Once.CCC.Codegen.AllocExpandRun {FS : FrameSemantics} where
 
-open import Data.Bool using (Bool; true; false)
-open import Data.List using (List; []; _∷_)
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Bool.Base using (true; false)
+open import Data.List.Base using ([]; _∷_)
+open import Data.Maybe.Base using (just)
 open import Data.Nat using (ℕ; zero; suc)
-open import Data.Product using (_,_)
+open import Data.Product.Base using (_,_)
 import Data.Sum
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Memory.HeapAddress using (HeapLocation; heap-loc; mkHeapRef)
 open import Once.CCC.Machine.SMCore
-open import Once.CCC.Machine.Locations using (ValueLocation; AtStack; AtDynamic)
+open import Once.CCC.Machine.Locations using (AtStack; AtDynamic)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open FlatMachine {FS} using (FlatState; module FlatState; fetch; flat-exec-instr)
 open FlatState
@@ -147,7 +147,7 @@ module _ (prog : AbstractTrace) where
 
 -- ★ the start's heads: every head word written from Output
 open import Data.Nat using (_+_; _<_)
-open import Data.Product using (Σ; _×_)
+open import Data.Product.Base using (Σ; _×_)
 open import Relation.Nullary using (¬_)
 open MemOps {FS} using (writeHeapMem; writeHeapMem-aux)
 open import Once.Memory.HeapAddress using (_≟HL_; module HeapLocation)

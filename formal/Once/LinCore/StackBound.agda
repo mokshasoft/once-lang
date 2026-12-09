@@ -18,23 +18,22 @@
 -- has run (`Implementation.BoundedStack`, assembled in `Certified`).
 ------------------------------------------------------------------------
 
-open import Data.Nat using (ℕ; zero; suc)
-open import Data.List using (List; []; _∷_)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Bool using (Bool; true; false)
+open import Data.Nat.Base using (ℕ; zero; suc)
+open import Data.List.Base using (List; []; _∷_)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Product.Base using (Σ; _,_; proj₂)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+open import Data.Bool.Base using (Bool; true; false)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List.Relation.Binary.Pointwise using (Pointwise; []; _∷_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
-open import Once.CCC.Label using (LabelId; EntryId; e-fn; e-thunk)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
+open import Once.CCC.Label using (EntryId; e-fn; e-thunk)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.Type using (fits-int; fits-float)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Footprint using (ctrl-of; FpView; fpView; fv-ctrl; fv-alloc; fv-free; fv-chain; fv-room; fv-other)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Machine.SMPrimitives using (module InstrPrimitives)
-open import Once.CCC.Codegen.StackDepth using (kind; entry-k)
 open import Once.CCC.Codegen.RoomChecksFacts using (module NoFall)
 
 module Once.LinCore.StackBound {FS : FrameSemantics} where

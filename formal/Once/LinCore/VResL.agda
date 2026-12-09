@@ -12,10 +12,10 @@
 
 open import Data.Nat using (ℕ; _+_)
 import Data.Nat
-open import Data.List using (List; []; _∷_; length)
+open import Data.List.Base using (List; []; _∷_; length)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.Product using (_,_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; cong)
+open import Data.Product.Base using (_,_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; trans; cong)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore using (AbstractInstr)
@@ -23,7 +23,7 @@ open import Once.LinCore.Flat using (Base; Lit)
 
 module Once.LinCore.VResL (fmt : TargetNum) (bw : Base → ℕ) where
 
-open import Once.LinCore.VCode fmt using (VFun; VIns; VCode; _⨾_; module Machine)
+open import Once.LinCore.VCode fmt using (VFun; _⨾_; module Machine)
 open import Once.LinCore.Keys fmt bw using (Univ; module Univ; cty)
 open import Once.LinCore.VLower fmt bw using (module Lowering)
 import Once.LinCore.VRes

@@ -19,34 +19,34 @@ open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics
 open FrameSemantics using (frame-word)
 open import Once.Spec.Name using (CanonicalName)
 open import Data.Nat using (ℕ; zero; suc; _+_; _≤_)
-open import Relation.Binary.PropositionalEquality using (_≡_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 
 module Once.Adequacy.ArchCorrectness.OutlineEmitted (o : CanonicalName) (FS : FrameSemantics)
   (slot-size : ℕ) (word-eq : frame-word FS ≡ slot-size) where
 
-open import Data.List using (List; []; _∷_; _++_; map; length)
+open import Data.List using (List; []; _∷_; map)
 open import Data.List.Membership.Propositional using (_∈_)
 import Data.List.Relation.Unary.Any
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All.Properties
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Maybe using (Maybe; just)
 import Data.Maybe
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Product.Base using (Σ; _×_; _,_)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.Unit using (⊤; tt)
-open import Relation.Binary.PropositionalEquality using (refl; sym; trans; cong; subst)
+open import Data.Unit.Base using (tt)
+open import Relation.Binary.PropositionalEquality.Core using (refl; sym; trans; cong; subst)
 import Data.Nat.Properties
 open import Once.CCC.Machine.SMCore
-open import Once.CCC.Label using (LabelId; EntryId; e-fn; e-thunk)
+open import Once.CCC.Label using (LabelId; e-fn; e-thunk)
 open import Once.CCC.Machine.FrameFree using (ImageI)
 open import Once.CCC.Machine.AllocMin using (AllocMinI)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open FlatMachine {FS} using (fetch; find-fn; find-thunk; find-entry)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RunContext o FS slot-size word-eq using (Emitted; module Emitted; GuardAt)
-open import Once.CCC.Codegen.AllocExpand using (alloc-fn; free-fn; site-call; site-none; prim-routines; skip; skip-label; outline)
+open import Once.CCC.Codegen.AllocExpand using (site-call; site-none; prim-routines; skip; skip-label)
 open import Once.CCC.Machine.Footprint using (HeapOpView; heapOpView; ho-alloc; ho-free; ho-chain; ho-none)
-open import Once.CCC.Codegen.AllocOutline {FS} using (site-same; NotR; RouI; ri-ae; ri-a; ri-r; ri-fe; ri-f; rou; rou-guard; module Out)
+open import Once.CCC.Codegen.AllocOutline {FS} using (site-same; NotR; RouI; rou; rou-guard; module Out)
 
 private
   just-inj : ∀ {A : Set} {x y : A} → just x ≡ just y → x ≡ y

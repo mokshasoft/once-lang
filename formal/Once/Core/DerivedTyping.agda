@@ -9,15 +9,15 @@
 -- derivation. Plan 0.122: over the Spec's core (`Δ ⊩ Γ ⊢[ Ψ ] t ∷ A ! π`).
 ------------------------------------------------------------------------
 
-open import Data.Nat using (ℕ)
+open import Data.Nat.Base using (ℕ)
 open import Once.Spec.Signature using (Signature)
 open import Once.Spec.Core.Syntax using (Defs)
 
 module Once.Core.DerivedTyping (Σ : Signature) {s : ℕ} (S : Defs s) where
 
-open import Data.Nat using (suc)
+open import Data.Nat.Base using (suc)
 open import Data.Fin using (Fin; zero; suc)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; subst; cong; cong₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; trans; subst; cong; cong₂)
 
 open import Once.Spec.Grade using (mk-kind; Many; One; Zero; Quantity; Purity; pure; act; eff; _·p_; Finite; fin; pureᶠ; actᶠ; _⊑π_)
 open import Once.Type.Grade using (≤qᵇ→≤q)

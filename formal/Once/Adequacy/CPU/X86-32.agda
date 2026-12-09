@@ -11,12 +11,12 @@
 
 module Once.Adequacy.CPU.X86-32 where
 
-open import Data.List using (List; []; _∷_)
+open import Data.List.Base using (List; []; _∷_)
 open import Data.Maybe using (Maybe; just; nothing)
-open import Data.String using (String)
-open import Data.Product using (_×_)
+open import Data.String.Base using (String)
+open import Data.Product.Base using (_×_)
 
-open import Data.Unit using (⊤)
+open import Data.Unit.Base using (⊤)
 open import Once.Spec.Trace using (Tr)
 open import Once.Adequacy.MachineTrace using (module Machine)
 open import Once.IR.Semantics.Event using (SigOpEvent)
@@ -30,14 +30,14 @@ import Once.CCC.Target.X86-32.Semantics as X32
 import Once.CCC.Target.X86-32.File as RF
 open import Data.Bool using (if_then_else_)
 open import Data.List.Relation.Unary.Any using (Any; here; there)
-open import Data.Product using (Σ; proj₁)
+open import Data.Product.Base using (Σ; proj₁)
 open import Data.Empty using (⊥-elim)
 open import Data.String using (_≟_)
 open import Relation.Nullary using (Dec; yes; no; isYes)
-open import Relation.Binary.PropositionalEquality using (refl)
+open import Relation.Binary.PropositionalEquality.Core using (refl)
 open import Data.String using (_==_)
-open import Data.Product using (_,_)
-open import Relation.Binary.PropositionalEquality using (_≡_)
+open import Data.Product.Base using (_,_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 
 -- Plan 0.54 Phase B / Option 2: the emit-and-continue trace over the REAL
 -- x86-32 machine, instanced from `Arith.Backend.RunTraceCore` like x86-64/riscv64.
@@ -84,7 +84,7 @@ block-env-hit ((s′ , p) ∷ bs) s a = go (s′ ≟ s) a
 
 -- plan 0.123 α′ (f1): …and what is found is an entry under that symbol.
 open import Data.Maybe.Properties using (just-injective)
-open import Data.Product using (proj₂)
+open import Data.Product.Base using (proj₂)
 block-env-sound : ∀ (bs : List (String × RF.Payload)) (s : String) {pl : RF.Payload} → block-env bs s ≡ just pl
                 → Any (λ x → proj₁ x ≡ s × proj₂ x ≡ pl) bs
 block-env-sound []              s ()

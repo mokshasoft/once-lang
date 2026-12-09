@@ -20,10 +20,10 @@ open import Once.IR.Semantics.Trace using (FFIAnswers)
 module Once.LinCore.FromExprPath (fmt : TargetNum) (ans : FFIAnswers) where
 
 open import Agda.Builtin.Equality using (_≡_; refl)
-open import Agda.Builtin.Sigma using (Σ; _,_; fst; snd)
-open import Data.Product using (_×_; proj₁; proj₂)
-open import Data.Unit using (⊤; tt)
-open import Data.Maybe using (Maybe; just; nothing)
+open import Agda.Builtin.Sigma using (_,_; fst; snd)
+open import Data.Product.Base using (_×_; proj₁; proj₂)
+open import Data.Unit.Base using (tt)
+open import Data.Maybe.Base using (just; nothing)
 import Data.Fin
 
 open import Once.Spec.Type using (Ty)
@@ -49,22 +49,20 @@ open import Once.Spec.Context using (zeroUsage; singleUse; _*ᵘ_)
 open import Once.IR.Semantics.Iterative using (T∞; return∞)
 open import Relation.Binary.PropositionalEquality using (trans)
 open import Once.LinCore.Bridge fmt ans using (W)
-open import Once.LinCore.Bisim fmt ans using (_≈_; ≈-refl; ≈-trans; ≈-sym; ret-bind; >>=-cong; _≈[_]_; ret≈R; >>=-congR; ≈-≈R; ≈R-≈)
+open import Once.LinCore.Bisim fmt ans using (_≈_; ≈-refl; ≈-trans; ≈-sym; >>=-cong; _≈[_]_; ret≈R; >>=-congR; ≈-≈R; ≈R-≈)
 import Once.IR as M
 open import Once.LinCore.NbEPLinCore fmt ans
 open Sem using (Lᶜ)
 open import Once.LinCore.FromIR fmt using (⟪_⟫)
 open import Once.LinCore.Route fmt using (⟦_⟧ᵛ)
-open import Data.Bool using (false)
+open import Data.Bool.Base using (false)
 open import Once.Surface.Elaborate using (restrictEnv)
 open import Once.Denotation.DenotTrace using (evalᴰ; CallEnv)
 open import Once.IRTy using (IRTy)
 open import Relation.Binary.PropositionalEquality using (cong; subst; sym)
-open import Once.LinCore.FromExprOk fmt ans using (Pure; rt-pure; bind-pure; p-id; p-∘; p-⊗; p-ρ; p-lul; p-drop; rv; carry-pure; mix-pure; restrict-pure; module RelM)
+open import Once.LinCore.FromExprOk fmt ans using (Pure; rt-pure; bind-pure; rv; restrict-pure; module RelM)
 open import Once.LinCore.Grade fmt ans using (blk-coh)
 open import Once.LinCore.FromIR fmt using (grade)
-import Once.IRTy as I
-open import Once.Surface.Properties using (erase-arg-usage)
 
 ------------------------------------------------------------------------
 -- 1. A SLOT: the IR's projection of a value onto the parts a use reaches.

@@ -52,12 +52,12 @@ open import Once.Spec.Word using (Carrier)
 open import Once.Type using (fits-int; fits-float)
 open import Data.Nat using (ℕ; _*_; NonZero; _<_; suc; s≤s; z≤n)
 open import Data.Bool using (Bool)
-open import Data.Maybe using (Maybe)
-open import Relation.Binary.PropositionalEquality using (_≡_)
+open import Data.Maybe.Base using (Maybe)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles
   using (RegRoles; Role; role-sp; role-clos; role-heap; role-out; role-in1; role-gp; role-of)
 open import Once.Spec.Float.Decimal using (Decimal)
-open import Data.Integer using (ℤ)
+open import Data.Integer.Base using (ℤ)
 
 module Once.Adequacy.ArchCorrectness.FlatCore.FlatCorrespondence
   (FS : FrameSemantics)
@@ -105,12 +105,12 @@ open import Once.Memory.Memory using (≡ᵇ-refl; ≢⇒≡ᵇfalse)
 open import Data.Nat.Properties using (+-comm; +-assoc; +-cancelˡ-≡; +-cancelʳ-≡; *-cancelʳ-≡; m≤m+n; <-irrefl; ≤-<-trans; <-≤-trans; +-monoʳ-<; *-monoˡ-<; ≤-refl; ≤-trans; m<n⇒m<1+n; <⇒≢; m∸n+n≡m; ≤-reflexive; m<m+n; +-identityʳ; m∸n≤m; *-identityˡ; <⇒≤)
 open import Data.Bool using (true; false; if_then_else_; _∧_)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.Unit using (⊤; tt)
+open import Data.Unit.Base using (⊤; tt)
 open import Relation.Nullary using (yes; no; Dec; ¬_)
-open import Data.List using (List; []; _∷_)
-open import Data.Product using (proj₁; proj₂; _,_; _×_)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Relation.Binary.PropositionalEquality using (refl; sym; trans; cong; cong₂; subst; subst₂)
+open import Data.List.Base using (List; []; _∷_)
+open import Data.Product.Base using (proj₁; proj₂; _,_; _×_)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Relation.Binary.PropositionalEquality.Core using (refl; sym; trans; cong; cong₂; subst; subst₂)
 
 open import Once.Memory.HeapAddress
   using (HeapRef; sucHL; heap-loc; mkHeapRef; _≟HL_; HeapLocation; module HeapRef; module HeapLocation; offsetHL)
@@ -2278,7 +2278,7 @@ ret-spill xoff {am} mem LK LK' stk r f b v ((f₀ , b₀) ∷ fr) (x ∷ rs) sw 
 ------------------------------------------------------------------------
 open ExecFinal {FS} using (in-window; live-frames; stack-gate-true)
 open FrameSemantics FS using (_≟F_)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 import Data.Bool
 import Data.Bool.Properties
 import Data.Nat

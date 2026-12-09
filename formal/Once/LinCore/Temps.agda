@@ -24,15 +24,14 @@
 {-# OPTIONS --guardedness #-}
 
 open import Agda.Builtin.Equality using (_≡_; refl)
-open import Relation.Binary.PropositionalEquality using (sym; trans; cong; cong₂; subst)
-open import Agda.Builtin.Sigma using (Σ; _,_; fst; snd)
-open import Data.Product using (_×_)
-open import Data.Unit using (⊤; tt)
-open import Data.Empty using (⊥)
-open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _≤_; z≤n; s≤s; _≟_)
+open import Relation.Binary.PropositionalEquality.Core using (sym; trans; cong; cong₂; subst)
+open import Agda.Builtin.Sigma using (_,_; fst; snd)
+open import Data.Product.Base using (_×_)
+open import Data.Unit.Base using (⊤; tt)
+open import Data.Nat using (ℕ; _+_; _∸_; _≤_; z≤n; _≟_)
 open import Data.Nat.Properties using (≤-trans; m≤m+n; m≤n+m; +-assoc; +-∸-comm; +-∸-assoc; +-monoˡ-≤; ∸-monoˡ-≤)
 open import Data.Nat.Tactic.RingSolver using (solve-∀)
-open import Data.List using (List; []; _∷_; _++_; concatMap)
+open import Data.List.Base using (List; []; _∷_; _++_; concatMap)
 open import Data.List.Properties using (++-monoid; foldl-++)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All as All
@@ -48,7 +47,7 @@ import Function.Endo.Setoid
 open import Relation.Nullary using (Dec; yes; no)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
-open import Once.LinCore.Flat using (Base; FTy)
+open import Once.LinCore.Flat using (Base)
 
 module Once.LinCore.Temps
   (fmt : TargetNum) (ans : FFIAnswers)

@@ -16,27 +16,25 @@
 ------------------------------------------------------------------------
 
 open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _≤_; _<ᵇ_)
-open import Data.Bool using (Bool; true; false; if_then_else_)
-open import Data.List using (List; []; _∷_; _++_; length)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Unit using (⊤; tt)
-open import Data.Empty using (⊥; ⊥-elim)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Bool using (Bool; true; false)
+open import Data.List.Base using (List; []; _∷_; _++_; length)
+open import Data.Maybe using (Maybe; just)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Unit.Base using (⊤; tt)
+open import Data.Empty using (⊥)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.All.Properties using (++⁺)
 import Data.Nat
 import Data.Nat.Properties
 import Data.Maybe
 import Data.Bool
-open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.CCC.Label using (EntryId)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.LinCore.Flat using (Lit)
-open import Once.Type using (fits-in-reg?)
 import Once.Spec.Type as ST
 
 module Once.LinCore.EmitVop (fmt : TargetNum) {FS : FrameSemantics} where

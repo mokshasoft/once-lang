@@ -22,14 +22,14 @@
 
 open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; z≤n)
 open import Data.Nat using (_<_; _∸_; s≤s; _≤?_; _≤′_; ≤′-refl; ≤′-step)
-open import Data.Nat.Properties using (≤-trans; ≤-refl; +-mono-≤; +-monoʳ-≤; +-identityʳ; +-assoc; +-comm; +-suc; ≰⇒>; m+[n∸m]≡n; m≤n+m; ≤⇒≤′; ≤′⇒≤; +-monoʳ-<)
+open import Data.Nat.Properties using (≤-trans; ≤-refl; +-mono-≤; +-monoʳ-≤; +-assoc; +-comm; +-suc; ≰⇒>; m+[n∸m]≡n; m≤n+m; ≤⇒≤′; ≤′⇒≤; +-monoʳ-<)
 open import Relation.Nullary using (Dec; yes; no)
-open import Data.List using (List; []; _∷_)
-open import Data.Unit using (⊤; tt)
+open import Data.List.Base using ([])
+open import Data.Unit.Base using (⊤)
 open import Data.Bool using (Bool; true; false; if_then_else_)
-open import Data.Maybe using (Maybe; just; nothing; maybe′)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst; sym; trans; cong)
+open import Data.Maybe.Base using (Maybe; just; nothing; maybe′)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; subst; sym; trans; cong)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; Lit)
@@ -45,9 +45,7 @@ import Once.LinCore.VRes
 
 module Once.LinCore.EmitStepG (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
-open import Once.LinCore.VCode fmt using (VFun; VCode; VIns; _⨾_; jmp; brt; ret; leave;
-                                          vmov; vld; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vnz; vst; vop; vcall; vcallc;
-                                          module Machine; module Step)
+open import Once.LinCore.VCode fmt using (VFun; VCode; _⨾_; jmp; brt; ret; leave; vmov; vld; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vnz; vst; vop; vcall; vcallc; module Machine; module Step)
 open import Once.LinCore.LayerSim fmt ans bw using (locOf; Obs; vctrl; vctrls)
 open import Once.LinCore.EmitStep fmt ans bw using (Seg; module Seg)
 

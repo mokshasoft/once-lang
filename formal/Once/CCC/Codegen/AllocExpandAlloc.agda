@@ -18,13 +18,13 @@ open import Data.Bool using (Bool; true; false)
 open import Data.List using (List; []; _∷_)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; zero; suc; _+_)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Empty using (⊥-elim)
 open import Relation.Nullary using (¬_; yes; no)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Memory.HeapAddress using (HeapLocation; heap-loc; mkHeapRef; module HeapLocation; module HeapRef)
 open import Once.CCC.Machine.SMCore
-open import Once.CCC.Machine.Locations using (ValueLocation; AtStack; AtDynamic)
+open import Once.CCC.Machine.Locations using (AtStack; AtDynamic)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open FlatMachine {FS} using (FlatState; module FlatState; fetch; flat-exec-instr; find-label)
 open FlatState
@@ -198,7 +198,7 @@ module Bump (prog : AbstractTrace) (x : FlatState) (h σ n j₁ m : ℕ) (Lb Ld 
 
 open import Data.Nat using (_<_; _≤_; _≡ᵇ_; z≤n; s≤s)
 import Data.Nat.Properties
-open import Once.CCC.Codegen.AllocExpandRen {FS} using (rv; rhl; rloc)
+open import Once.CCC.Codegen.AllocExpandRen {FS} using (rv; rhl)
 open import Once.CCC.Codegen.AllocExpandStep {FS} using (module L)
 open import Once.CCC.Codegen.AllocExpandRel {FS} using (Live)
 import Once.CCC.Machine.FlatStoreWF

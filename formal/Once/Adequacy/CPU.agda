@@ -27,9 +27,9 @@
 
 module Once.Adequacy.CPU where
 
-open import Data.List using (List)
+open import Data.List.Base using (List)
 
-open import Data.Unit using (⊤)
+open import Data.Unit.Base using (⊤)
 open import Once.Spec.Trace using (Tr)
 open import Once.IR.Semantics.Trace      using (Interp)
 open import Once.Adequacy.CPU.Interface  -- re-export

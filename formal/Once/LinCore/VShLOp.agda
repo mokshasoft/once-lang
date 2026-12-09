@@ -12,29 +12,28 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _≤ᵇ_; _≡ᵇ_)
+open import Data.Nat using (ℕ; suc; _+_; _≡ᵇ_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.LinCore.Flat using (Base)
 
 module Once.LinCore.VShLOp (fmt : TargetNum) (bw : Base → ℕ) {FS : FrameSemantics} where
 
-open import Data.Bool using (Bool; true; false; T)
-open import Data.List using (List; []; _∷_; length)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Unit using (tt)
+open import Data.Bool using (Bool; true; T)
+open import Data.List.Base using ([]; _∷_; length)
+open import Data.Maybe.Base using (just)
 import Data.Nat.Properties
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Once.CCC.Machine.SMCore using (AbstractInstr; module AbstractExec)
 open import Once.LinCore.Flat using (Lit)
 open import Once.Spec.Type using (Type; b-Unit; b-Void; b-Int; b-Float; b-*; b-+; b-var; ∅ₖ)
 import Once.Spec.Type
 open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo; SigOpSem; blockV; ffiV; callsV; emitsV; haltsV; primV)
 open import Once.Arith.Prim using (p-add; p-sub; p-mul; p-div; p-mod; p-neg; p-fadd; p-fsub; p-fmul; p-fdiv; p-i2f; p-fneg; p-fcmp; p-cmp)
-open import Once.Arith.SigOp.Compare using (CmpAt; cmp-of; cmp-block-info)
-open import Once.LinCore.Core fmt using (Sig; sig; sdom; scod; ⌜_⌝; flat)
+open import Once.Arith.SigOp.Compare using (cmp-of; cmp-block-info)
+open import Once.LinCore.Core fmt using (Sig; sdom; scod; ⌜_⌝; flat)
 open import Once.LinCore.Values fmt bw using (wsz)
-open import Once.LinCore.Lower fmt bw using (opSig; cmpOf)
+open import Once.LinCore.Lower fmt bw using (opSig)
 import Once.LinCore.EmitVop
 import Once.LinCore.EmitNames
 open AbstractExec {FS} using (tsize)

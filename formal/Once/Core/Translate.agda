@@ -18,17 +18,16 @@ open import Once.Spec.Context using (Usage)
 
 module Once.Core.Translate (Σ : Signature) where
 
-open import Data.Nat using (zero; suc)
+open import Data.Nat.Base using (zero; suc)
 open import Data.Fin using (Fin; zero; suc)
-open import Data.List using (List; []; _∷_)
-open import Data.Maybe using (just)
-import Data.Maybe
+open import Data.List.Base using (List; []; _∷_)
+open import Data.Maybe.Base using (just)
 open import Data.Maybe.Properties using (just-injective)
-open import Data.Product using (Σ-syntax; _,_; proj₁; proj₂)
-open import Data.Bool using (Bool; true; false)
+open import Data.Product.Base using (Σ-syntax; _,_; proj₁; proj₂)
+open import Data.Bool.Base using (Bool; true; false)
 import Data.String.Properties as StrProp
 open import Relation.Nullary using (yes; no)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 
 open import Once.Spec.Type using (Type; ∅ₖ)
 import Once.Spec.Type

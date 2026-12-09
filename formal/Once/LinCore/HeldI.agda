@@ -23,16 +23,16 @@
 {-# OPTIONS --guardedness #-}
 
 open import Agda.Builtin.Equality using (_≡_; refl)
-open import Relation.Binary.PropositionalEquality using (sym; trans; cong; subst)
-open import Agda.Builtin.Sigma using (Σ; _,_; fst; snd)
-open import Data.Product using (_×_)
-open import Data.Unit using (⊤; tt)
-open import Data.Maybe using (just; nothing)
+open import Relation.Binary.PropositionalEquality.Core using (sym; trans; cong; subst)
+open import Agda.Builtin.Sigma using (_,_; fst; snd)
+open import Data.Product.Base using (_×_)
+open import Data.Unit.Base using (⊤; tt)
+open import Data.Maybe.Base using (just; nothing)
 open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _≤_; z≤n; s≤s)
 open import Data.Nat.Properties
   using (≤-refl; ≤-trans; ≤-reflexive; ≤-antisym; m≤m+n; m≤n+m; 0∸n≡0; +-comm; +-identityʳ; suc-injective; +-mono-≤; +-monoˡ-≤)
 open import Data.Nat.Tactic.RingSolver using (solve-∀)
-open import Data.List using (List; []; _∷_)
+open import Data.List.Base using (List; []; _∷_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base)
@@ -51,7 +51,7 @@ open import Once.LinCore.Frame fmt ans bw using (exchange)
 open import Once.LinCore.Values fmt bw
 open import Once.LinCore.SizedI fmt ans bw using (WSC; WSR; ws-stepI; ws-start)
 open import Once.LinCore.Temps fmt ans bw using (op-NoT)
-open import Once.LinCore.Code fmt bw using (Sh; _∣_; Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; see; tailˢ; seeAt; Cfg; _∥_; fsz; start)
+open import Once.LinCore.Code fmt bw using (_∣_; Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; see; tailˢ; seeAt; Cfg; _∥_; fsz; start)
 open import Data.List.Membership.Propositional using (_∈_)
 import Data.List.Relation.Unary.Any as Any
 open import Once.LinCore.Held fmt ans bw using (own; held; Owned; Within)

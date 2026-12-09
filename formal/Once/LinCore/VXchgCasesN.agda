@@ -21,57 +21,49 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _≤_; _∸_; s≤s; z≤n)
+open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; s≤s)
 import Data.Nat
 import Data.Nat.Properties
 open import Data.Nat.Tactic.RingSolver using (solve-∀)
-open import Data.List using (List; []; _∷_; length; _++_)
-import Data.List
-import Data.List.Properties
+open import Data.List.Base using (List; []; _∷_; _++_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
-import Data.List.Relation.Unary.All
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Bool using (true; false)
-open import Data.Unit using (tt)
-open import Data.Empty using (⊥; ⊥-elim)
-open import Function using (case_of_)
-open import Relation.Nullary using (¬_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
+open import Data.Maybe.Base using (just)
+open import Data.Product.Base using (_,_; proj₁; proj₂)
+open import Data.Bool.Base using (true; false)
+open import Data.Empty using (⊥)
+open import Function.Base using (case_of_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
-open import Once.Memory.HeapAddress using (HeapLocation)
-open import Once.CCC.Codegen.AllocExpandRen using (ref-of)
 
 module Once.LinCore.VXchgCasesN
   (fmt : TargetNum) (ans : FFIAnswers)
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt using (One; Defs; LTm; LTy; LF; μt; LF∙; Kone; _⊕f_)
+open import Once.LinCore.Core fmt using (One; Defs; LTm; LF; μt; LF∙; Kone; _⊕f_)
 open import Once.LinCore.Image fmt bw
-open import Once.LinCore.ImageRun fmt ans bw using (Ret; StepI; Xchg; xg)
+open import Once.LinCore.ImageRun fmt ans bw using (Ret)
 open import Once.LinCore.ImageSim fmt ans bw using (done)
-open import Once.LinCore.Code fmt bw using (_∣_; Cfg; _∥_; Slots; []ᵉ; vw; ln; Stk; []ˢ; _∷ˢ_)
+open import Once.LinCore.Code fmt bw using (_∣_; _∥_; Slots; Stk; _∷ˢ_)
 open import Once.LinCore.Keys fmt bw
 open import Once.LinCore.Values fmt bw using (MV; mmu; mone; minl; minr; wsz; Id)
 open import Once.LinCore.Events fmt ans bw using (cnt; δ; δ-same; δ-≢)
 open import Once.LinCore.Held fmt ans bw using (own; held; Within)
 open import Once.LinCore.HeldI fmt ans bw using (InvH; module InvH; InvI; module InvI; OwnR; envR≤; inv-stepH)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
-open import Once.LinCore.VWords fmt ans bw using (module VRelW; ordW; lastW; initW)
-open import Once.LinCore.VCode fmt using (VFun; VCode; vblock; brt; jmp; vtag; valloc; vfree; _⨾_; module Machine; module Step)
+open import Once.LinCore.VWords fmt ans bw using (module VRelW)
+open import Once.LinCore.VCode fmt using (VFun; module Machine; module Step)
 open import Once.LinCore.VLower fmt bw
-open import Once.LinCore.VLowBlocks fmt bw using (Fin; module G; bAt; grows-same; freshN-≤)
+open import Once.LinCore.VLowBlocks fmt bw using (Fin; module G)
 open import Once.LinCore.VLowAt fmt bw
 open import Once.LinCore.VOff fmt ans bw using (Inj)
-open import Once.LinCore.VBaseR fmt ans bw using (inj-less; inj-keep)
-open import Once.LinCore.VStepIn fmt ans bw using (ext; ext-yes; ext-no; ext-inj; size-self; size-miss)
-open import Once.LinCore.VStepInN fmt ans bw using (ext-inj0; null-inv; module SIN)
+open import Once.LinCore.VBaseR fmt ans bw using (inj-less)
+open import Once.LinCore.VStepIn fmt ans bw using (ext; ext-yes; ext-inj)
+open import Once.LinCore.VStepInN fmt ans bw using (ext-inj0; module SIN)
 import Once.LinCore.VRel
 import Once.LinCore.VNames
 import Once.LinCore.VLoad

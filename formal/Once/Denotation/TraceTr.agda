@@ -21,11 +21,11 @@ open import Once.Spec.Numerics using (TargetNum; module TargetNum)
 
 module Once.Denotation.TraceTr (tn : TargetNum) where
 
-open import Data.List using (List; []; _∷_; _++_; [_]; map)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (_×_; _,_; proj₁; proj₂)
-open import Data.Unit using (⊤; tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong)
+open import Data.List.Base using (List; []; _∷_; _++_; [_]; map)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Data.Unit.Base using (⊤; tt)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong)
 
 open import Once.Spec.Word using (Carrier)
 import Once.IR.Semantics.Value Carrier Carrier as V
@@ -39,7 +39,7 @@ open import Once.Denotation.TraceMonadInfLaws using (RelT∞′; RelB; b-ret; b-
 open RelT∞′ using (block)
 open import Once.Spec.Trace using (End; returned; halted; Tr; _≈ᵗ⟨_⟩_)
 open import Once.Adequacy.MachineTrace using (Step; silent; emit; stop; listTr; module Machine)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 
 -- How a finite run ended.
 endOf : ∀ {X} → Res X → End ⊤
@@ -101,9 +101,9 @@ module _ (ι : Interp) where
 -- at least as many steps as the budget.
 ------------------------------------------------------------------------
 
-open import Data.Nat using (ℕ; zero; suc; _≤_; z≤n; s≤s)
+open import Data.Nat.Base using (ℕ; zero; suc; _≤_; z≤n; s≤s)
 open import Data.Nat.Properties using (m≤n⇒m≤1+n)
-open import Data.Product using (Σ-syntax)
+open import Data.Product.Base using (Σ-syntax)
 open import Once.IR.Semantics.Trace using (Run)
 open import Once.Denotation.Approx using (Ap; approx; approxBlock; endAp)
 open import Once.Adequacy.FuelTrace using (Obs; module Fuel)

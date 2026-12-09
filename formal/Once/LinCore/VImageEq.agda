@@ -23,9 +23,9 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ)
-open import Data.List using (List)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong₂; trans)
+open import Data.Nat.Base using (ℕ)
+open import Data.List.Base using (List)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong₂; trans)
 open import Once.LinCore.Flat using (Base)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi)
 open import Once.CCC.Machine.SMCore using (RegOps; Registers; AbstractTrace)

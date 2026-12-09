@@ -18,17 +18,15 @@
 module Once.Adequacy.LabelSymInj where
 
 open import Data.Char using (Char)
-open import Data.List using (List; []; _∷_; _++_; map)
-open import Data.List.Properties using (++-cancelˡ; ++-cancelʳ; ++-identityʳ; ∷-injective)
+open import Data.List.Base using (List; []; _∷_; _++_; map)
+open import Data.List.Properties using (++-cancelˡ; ++-cancelʳ; ++-identityʳ)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.AllPairs using (AllPairs; []; _∷_)
-import Data.List.Relation.Unary.All
-open import Data.Product using (_×_; _,_; proj₁; proj₂)
+open import Data.Product.Base using (_×_; _,_)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.Unit using (⊤; tt)
 open import Data.String using (String; toList) renaming (_++_ to _++ˢ_)
 open import Data.String.Properties using (toList-injective)
-open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong)
 open import Once.Postulates using (toList-++)
 open import Once.Spec.Name using (CanonicalName; module CanonicalName)
 open import Once.CCC.Label using (Label; once; callee; sigop; LabelId; mkLabelId; e-thunk; e-fn; labelSym; showLabelId; module LabelId)

@@ -4,8 +4,8 @@
 ------------------------------------------------------------------------
 -- Once.LinCore.VExtMiss — plan 0.159 (D752): ★ THE `--vcode` IMAGE'S
 -- EXTERNAL OPS MISS ITS FILE'S ARITH TABLE (`VTopRoute.ExtMissV`), at any
--- `ArchSim` whose table reads only its keys, in a world whose signatures
--- declare lexer names (`ExtNames`).
+-- `ArchSim` whose table reads only its keys (the external ops are named by
+-- the program's references, word names: `ExtNames.word-nb`, D753 amended).
 --
 -- Every op call of the room-checked image is an op of the optimised core's
 -- universe, lowered (`VImgOwed.P.sigops`: itself, or a comparison's block,
@@ -22,13 +22,13 @@
 open import Once.Spec.Name using (CanonicalName)
 open import Once.Adequacy.ArchCorrectness.Interface using (ArchSim; module ArchSim; ExtMiss)
 open import Once.Target.Backend using (Backend; module Backend; file-table)
-open import Data.Nat using (ℕ)
-open import Data.List using (List)
+open import Data.Nat.Base using (ℕ)
+open import Data.List.Base using (List)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
-open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi; module FrameSemantics)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Product.Base using (proj₁; proj₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; subst)
+open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; module FrameSemantics)
 open import Once.CCC.Machine.SMCore using (instr-sigop)
 open import Once.CCC.Codegen.RoomChecks using (room-checks)
 open import Once.IR.Semantics.Trace using (module Interp)
@@ -36,12 +36,10 @@ open import Once.Denotation.Program using (IRFun)
 open import Once.SigOp.Info using (SigOpInfo)
 open import Once.Arith.SigOp.Compare using (CmpAt; int-c; flt-c)
 open import Once.LinCore.Loader using (bw)
-open import Once.LinCore.ExtNames using (ExtNames; ExtOK)
+open import Once.LinCore.ExtNames using (ExtOK)
 open import Once.LinCore.ExtMissG using (BlockEnvSound; ext-miss)
 import Once.LinCore.Core
 import Once.LinCore.Lower
-import Once.LinCore.Loader
-import Once.LinCore.Keys
 import Once.LinCore.ExprBuild
 import Once.LinCore.ExtOps
 import Once.LinCore.CoreOptL
@@ -75,12 +73,11 @@ private
   opSig-ext s (just (flt-c c)) h ()
 
   -- ★ every op call of the room-checked image: an external one is named no block's symbol
-  calls-ok : ExtNames (Interp.sig (FrameSemantics.fs-interp (ArchSim.FS A)))
-           → ∀ {X Y} (si : SigOpInfo X Y) → instr-sigop si ∈ room-checks IP.image → ExtOK si
-  calls-ok ex si m =
+  calls-ok : ∀ {X Y} (si : SigOpInfo X Y) → instr-sigop si ∈ room-checks IP.image → ExtOK si
+  calls-ok si m =
     subst (λ t → ExtOK (Once.LinCore.Core.Sig.info t)) (sym (proj₂ (proj₂ (IO.sigops si m))))
       (opSig-ext (proj₁ (IO.sigops si m)) (Once.LinCore.Lower.cmpOf (fs-numerics (ArchSim.FS A)) bw (proj₁ (IO.sigops si m)))
-        (Once.LinCore.ExtOps.Table.ext-ok (fs-numerics (ArchSim.FS A)) bw (Interp.sig (FrameSemantics.fs-interp (ArchSim.FS A))) ex
+        (Once.LinCore.ExtOps.Table.ext-ok (fs-numerics (ArchSim.FS A)) bw (Interp.sig (FrameSemantics.fs-interp (ArchSim.FS A)))
           (Once.LinCore.ExprBuild.Bridged.tl bf) (Once.LinCore.ExprBuild.Bridged.sd bf) (Once.LinCore.ExprBuild.Bridged.mpm bf)
           (Once.LinCore.CoreOptOps.ops-opt (fs-numerics (ArchSim.FS A)) bw
             (Once.LinCore.ExprBuild.ETProg.defs (Once.LinCore.ExprBuild.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.ExprBuild.Bridged.tl bf)))
@@ -93,10 +90,10 @@ private
                  {k = Once.LinCore.ApexImageV.imageV A tbl ir bf k} IE.image≡ refl
 
 -- ★★ THE `--vcode` IMAGE'S EXTERNAL OPS MISS ITS FILE'S ARITH TABLE (`VTopRoute.ExtMissV A tbl ir bf k`, unfolded)
-ext-missV : BlockEnvSound A → ExtNames (Interp.sig (FrameSemantics.fs-interp (ArchSim.FS A)))
+ext-missV : BlockEnvSound A
           → ExtMiss (ArchSim.FS A) (ArchSim.block-env A (file-table (Backend.payload B) (Once.LinCore.ApexImageV.bsV A tbl ir bf)))
                     (room-checks (Once.LinCore.ApexImageV.imageV A tbl ir bf k))
-ext-missV bes ex =
+ext-missV bes =
   subst (λ im → ExtMiss (ArchSim.FS A) (ArchSim.block-env A (file-table (Backend.payload B) (Once.LinCore.ApexImageV.bsV A tbl ir bf))) (room-checks im))
         {IP.image} {Once.LinCore.ApexImageV.imageV A tbl ir bf k} img≡
-        (ext-miss A bes (Once.LinCore.ApexImageV.bsV A tbl ir bf) (room-checks IP.image) (calls-ok ex))
+        (ext-miss A bes (Once.LinCore.ApexImageV.bsV A tbl ir bf) (room-checks IP.image) calls-ok)

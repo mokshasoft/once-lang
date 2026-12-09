@@ -11,25 +11,22 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _≤_; _⊔_)
+open import Data.Nat using (ℕ; _+_; _≤_; _⊔_)
 import Data.Nat
 import Data.Nat.Properties
-open import Data.List using (List; []; _∷_; length; _++_)
-open import Data.List.Relation.Unary.All using (All; []; _∷_)
-open import Data.Maybe using (Maybe; just; nothing; maybe′)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Unit using (tt)
-open import Data.Bool using (Bool; true; false; if_then_else_; _∧_)
-open import Function using (case_of_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst; subst₂)
+open import Data.List.Base using (List; []; _∷_; length)
+open import Data.List.Relation.Unary.All using ([]; _∷_)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Unit.Base using (tt)
+open import Data.Bool.Base using (true; false)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Arith.SigOp.Compare using (CmpAt)
 open import Once.Spec.Numerics using (TargetNum)
-open import Once.Type using (fits-int)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
-open import Once.IR.Semantics.Event using (SigOpEvent)
-open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit; FTy; funit; fvoid; fw; _f*_; _f+_)
+open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
-open import Once.CCC.Machine.SMCore using (StoredValue; SV-Lit; sv-nz; ending; AbstractInstr; LocState; module LocState; AllocState; module AllocState)
+open import Once.CCC.Machine.SMCore using (StoredValue; AbstractInstr; LocState; module LocState; AllocState; module AllocState)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 
 module Once.LinCore.VHaltTr
@@ -39,20 +36,19 @@ module Once.LinCore.VHaltTr
 
 open import Once.LinCore.Core fmt using (One; Defs; LTm; Sig; sdom; scod; ⌜_⌝; lop)
 open import Once.LinCore.Image fmt bw
-open import Once.LinCore.ImageRun fmt ans bw using (Ret; StepI)
-open import Once.LinCore.Code fmt bw using (_∣_; Cfg; _∥_; Slots; Stk; _∷ˢ_)
+open import Once.LinCore.ImageRun fmt ans bw using (Ret)
+open import Once.LinCore.Code fmt bw using (_∣_; _∥_; Slots; Stk; _∷ˢ_)
 open import Once.LinCore.Keys fmt bw
-open import Once.LinCore.Values fmt bw using (MV; Id; wsz)
+open import Once.LinCore.Values fmt bw using (MV)
 open import Once.LinCore.Lower fmt bw using (cmpOf; inMem; opSig)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VWords fmt ans bw using (module VRelW)
-open import Once.LinCore.VCode fmt using (VFun; VCode; VIns; vop; vnz; _⨾_; module Machine; module Step)
+open import Once.LinCore.VCode fmt using (VFun; VCode; vop; _⨾_; module Machine; module Step)
 open import Once.LinCore.VLower fmt bw
 open import Once.LinCore.VLowAt fmt bw
 open import Once.LinCore.StepOp fmt ans bw using (module Agree)
 import Once.LinCore.VRel
 import Once.LinCore.VNames
-import Once.LinCore.VLoad
 import Once.LinCore.VFit
 import Once.LinCore.VOpRun
 import Once.LinCore.VStepOp

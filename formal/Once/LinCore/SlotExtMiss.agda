@@ -6,10 +6,11 @@
 -- `ext-miss`, PROVED: `ArchCorrectness.CoreOwed.<arch>.ext-miss`'s statement
 -- (`ExtMiss FS (Apex.NewImage.env … (Chosen.apex …)) (Apex.NewImage.P′ …)`,
 -- here unfolded: the table of `ExprImage.blocksAt`, the room-checked image
--- of `ApexImage.apexCore` at `Chosen.apex`), with the world's name premise
--- (`ExtNames`) and the arch's table reading only its keys
--- (`ExtMissG.BlockEnvSound`; per arch `Target/<arch>/ExtMissArch.bes`).
--- Not wired (D752: `CoreOwed`'s postulates go when it is).
+-- of `ApexImage.apexCore` at `Chosen.apex`), given the arch's table reading
+-- only its keys (`ExtMissG.BlockEnvSound`; per arch
+-- `Target/<arch>/ExtMissArch.bes`); the external ops are named by the
+-- program's references, word names (`ExtNames.word-nb`, D753 amended).
+-- `CoreOwed` is it, at each arch.
 --
 -- As `VExtMiss` for `--vcode`: every op call of the room-checked slot image
 -- is an op of the bridge's program's universe, lowered (`ImageAll.sigops`
@@ -37,7 +38,7 @@ open import Once.Denotation.Program using (IRFun)
 open import Once.SigOp.Info using (SigOpInfo)
 open import Once.Arith.SigOp.Compare using (CmpAt; int-c; flt-c)
 open import Once.LinCore.Loader using (bw)
-open import Once.LinCore.ExtNames using (ExtNames; ExtOK)
+open import Once.LinCore.ExtNames using (ExtOK)
 open import Once.LinCore.ExtMissG using (BlockEnvSound; ext-miss)
 import Once.LinCore.Core
 import Once.LinCore.Lower
@@ -66,22 +67,21 @@ private
   opSig-ext s (just (flt-c c)) h ()
 
   -- ★ every op call of the room-checked slot image: an external one is named no block's symbol
-  calls-ok : ExtNames (Interp.sig (FrameSemantics.fs-interp (ArchSim.FS A)))
-           → ∀ {X Y} (si : SigOpInfo X Y) → instr-sigop si ∈ room-checks (Once.LinCore.ApexImage.ApexImage.image (Once.LinCore.Chosen.apex o A tbl ir bf))
+  calls-ok : ∀ {X Y} (si : SigOpInfo X Y) → instr-sigop si ∈ room-checks (Once.LinCore.ApexImage.ApexImage.image (Once.LinCore.Chosen.apex o A tbl ir bf))
            → ExtOK si
-  calls-ok ex si m =
+  calls-ok si m =
     subst (λ t → ExtOK (Once.LinCore.Core.Sig.info t)) (sym (proj₂ (proj₂ (SA.IA.sigops si m))))
       (opSig-ext (proj₁ (SA.IA.sigops si m)) (Once.LinCore.Lower.cmpOf (fs-numerics (ArchSim.FS A)) bw (proj₁ (SA.IA.sigops si m)))
-        (Once.LinCore.ExtOps.Table.ext-ok (fs-numerics (ArchSim.FS A)) bw (Interp.sig (FrameSemantics.fs-interp (ArchSim.FS A))) ex
+        (Once.LinCore.ExtOps.Table.ext-ok (fs-numerics (ArchSim.FS A)) bw (Interp.sig (FrameSemantics.fs-interp (ArchSim.FS A)))
           (Once.LinCore.ExprBuild.Bridged.tl bf) (Once.LinCore.ExprBuild.Bridged.sd bf) (Once.LinCore.ExprBuild.Bridged.mpm bf)
           (proj₁ (proj₂ (SA.IA.sigops si m)))))
 
 -- ★★ THE SLOT IMAGE'S EXTERNAL OPS MISS ITS FILE'S ARITH TABLE (`CoreOwed.ext-miss`'s statement, unfolded)
-ext-miss-slot : BlockEnvSound A → ExtNames (Interp.sig (FrameSemantics.fs-interp (ArchSim.FS A)))
+ext-miss-slot : BlockEnvSound A
               → ExtMiss (ArchSim.FS A)
                         (ArchSim.block-env A (file-table (Backend.payload B) (Once.LinCore.ExprImage.blocksAt (fs-numerics (ArchSim.FS A)) (Once.LinCore.ExprBuild.Bridged.tl bf) (Once.LinCore.ExprBuild.Bridged.mpm bf))))
                         (room-checks (Once.LinCore.ApexImage.ImageCore.image (Once.LinCore.ApexImage.apexCore A tbl ir bf (Once.LinCore.Chosen.apex o A tbl ir bf))))
-ext-miss-slot bes ex =
+ext-miss-slot bes =
   subst (λ im → ExtMiss (ArchSim.FS A)
                         (ArchSim.block-env A (file-table (Backend.payload B) (Once.LinCore.ExprImage.blocksAt (fs-numerics (ArchSim.FS A)) (Once.LinCore.ExprBuild.Bridged.tl bf) (Once.LinCore.ExprBuild.Bridged.mpm bf))))
                         (room-checks im))
@@ -89,4 +89,4 @@ ext-miss-slot bes ex =
         {Once.LinCore.ApexImage.ImageCore.image (Once.LinCore.ApexImage.apexCore A tbl ir bf (Once.LinCore.Chosen.apex o A tbl ir bf))}
         (sym (Once.LinCore.ApexImage.apexCore-image A tbl ir bf (Once.LinCore.Chosen.apex o A tbl ir bf)))
         (ext-miss A bes (Once.LinCore.ExprImage.blocksAt (fs-numerics (ArchSim.FS A)) (Once.LinCore.ExprBuild.Bridged.tl bf) (Once.LinCore.ExprBuild.Bridged.mpm bf))
-                  (room-checks (Once.LinCore.ApexImage.ApexImage.image (Once.LinCore.Chosen.apex o A tbl ir bf))) (calls-ok ex))
+                  (room-checks (Once.LinCore.ApexImage.ApexImage.image (Once.LinCore.Chosen.apex o A tbl ir bf))) calls-ok)

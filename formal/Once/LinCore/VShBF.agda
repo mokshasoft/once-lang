@@ -17,7 +17,7 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_)
+open import Data.Nat.Base using (ℕ; zero; suc; _+_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
@@ -25,15 +25,15 @@ open import Once.LinCore.Flat using (Base)
 
 module Once.LinCore.VShBF (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) {FS : FrameSemantics} where
 
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Integer using (ℤ; +_; -[1+_])
-open import Data.Bool using (Bool; true)
+open import Data.Maybe.Base using (just; nothing)
+open import Data.Integer.Base using (ℤ; +_; -[1+_])
+open import Data.Bool.Base using (Bool; true)
 open import Data.List using (List; length)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Data.List.Membership.Propositional using (_∈_)
 import Data.List
 import Data.List.Properties
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; trans; cong; cong₂)
 open import Once.CCC.Machine.SMCore using (AbstractInstr; RegOps)
 open import Once.LinCore.Flat using (Lit)
 open import Once.LinCore.Core fmt using (Defs; Tm; LF∙; μt; Sig)

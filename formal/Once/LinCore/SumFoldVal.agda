@@ -13,14 +13,13 @@
 {-# OPTIONS --guardedness #-}
 
 open import Data.Nat using (ℕ)
-open import Data.Bool using (Bool; true; false)
-open import Data.List using (List; []; _∷_)
-open import Data.Product using (Σ; _×_; _,_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong)
+open import Data.Bool.Base using (true; false)
+open import Data.List.Base using ([]; _∷_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong)
 open import Once.Spec.Numerics using (TargetNum; module TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 import Once.IR.Semantics.Trace
-open import Once.LinCore.Flat using (Base; int; ⟦_⟧b)
+open import Once.LinCore.Flat using (Base; int)
 open import Once.Spec.Type using (b-Int; b-*)
 open import Once.SigOp.Info using (mk-info'; SigOpSem)
 import Once.Spec.Type
@@ -35,14 +34,14 @@ open import Once.LinCore.CoreOpt fmt using (isAdd; sv-op)
 open import Once.LinCore.AddInv fmt using (IsAdd; add-01; add-10; isAdd-inv)
 open import Once.LinCore.SevSound fmt ans bw using (Mt; m-pair; m-var; m-op)
 open import Once.LinCore.SumFoldRun fmt ans bw using (addArg; σL; FoldR; f-nil; f-cons)
-open import Once.LinCore.VSumArith (TargetNum.int-bits fmt) using (rfold; addO; addO-⊕)
+open import Once.LinCore.VSumArith (TargetNum.int-bits fmt) using (rfold; addO-⊕)
 open import Once.LinCore.Values fmt bw using (MV)
 open import Once.LinCore.Events fmt ans bw using (er)
 open import Once.Spec.Word using (module Width)
 open Width (TargetNum.int-bits fmt) using (_⊕_; norm; modulus; modulus≢0)
 open import Data.Nat.Properties using (+-comm)
 import Data.Nat.DivMod
-open import Data.Integer using (+_; -[1+_])
+open import Data.Integer.Base using (+_; -[1+_])
 
 private
   ret-inj : ∀ {X : Set} {a b : X} → Once.IR.Semantics.Trace.ret a ≡ Once.IR.Semantics.Trace.ret b → a ≡ b

@@ -16,21 +16,21 @@
 
 module Once.Type.Schema where
 
-open import Data.Nat using (zero; suc)
+open import Data.Nat.Base using (zero; suc)
 open import Data.Fin using (Fin; zero; suc)
-open import Data.List using (List; []; _∷_; length; lookup)
+open import Data.List.Base using (List; []; _∷_; length; lookup)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Bool using (true; false; if_then_else_)
 open import Data.Empty using (⊥-elim)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Product using (Σ-syntax; _×_; _,_)
-open import Data.Maybe using (Maybe; just; maybe′)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+open import Data.Product.Base using (Σ-syntax; _×_; _,_)
+open import Data.Maybe.Base using (Maybe; just; maybe′)
 import Data.Maybe as Maybe
 open import Data.String using (String; _≟_)
 open import Relation.Nullary using (yes; no)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; cong; cong₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; trans; cong; cong₂)
 
 open import Once.Spec.Grade using (mk-kind; Many; act; eff; pure)
 open import Once.Spec.Type using (Ty; KCtx; TySub; Respects; _⟨_⟩; _⟨_⟩F; var; Unit;

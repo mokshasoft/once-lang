@@ -17,11 +17,11 @@
 
 module Once.SigOp.Words where
 
-open import Data.Nat using (ℕ; suc; pred; _<_; _^_; >-nonZero)
+open import Data.Nat.Base using (ℕ; suc; pred; _<_; _^_; >-nonZero)
 open import Data.Nat.DivMod using (m%n<n)
 open import Data.Nat.Properties using (suc-pred)
-open import Data.Product using (_×_; _,_; proj₁; proj₂)
-open import Data.Unit using (⊤; tt)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Data.Unit.Base using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
 
 open import Once.Spec.Type using (Type; var; Unit; Void; _*_; _+_; _⇒[_]_; μ; ν; Int; Float)
@@ -31,8 +31,8 @@ import Once.IR.Semantics.Value Carrier Carrier as M
 open import Once.Spec.Numerics using (TargetNum; module TargetNum)
 open TargetNum using (int-bits; float-format; int-bits-pos)
 open import Once.Type using (FitsInReg; fits-int; fits-float; fits-in-reg?)
-open import Data.Sum using (inj₁; inj₂)
-open import Data.Maybe using (nothing)
+open import Data.Sum.Base using (inj₁; inj₂)
+open import Data.Maybe.Base using (nothing)
 open import Once.Res using (Res; returns; stopped; mapRes)
 open import Once.IR.Semantics.Boundary using (atTarget)
 open import Once.SigOp.Info using (SigOpSem; blockV; ffiV; callsV; emitsV; haltsV; primV; semM-of)

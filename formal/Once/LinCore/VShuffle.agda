@@ -10,17 +10,16 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc)
-open import Data.List using (List; []; _∷_; _++_; length; take; drop)
+open import Data.Nat using (ℕ)
+open import Data.List using (List; []; _∷_; drop)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All
 import Data.List.Relation.Unary.Any
 open import Data.List.Relation.Unary.All.Properties using (take⁺; drop⁺; ++⁺)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Data.Product.Base using (_,_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; subst)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.Unit using (⊤; tt)
+open import Data.Unit.Base using (⊤)
 open import Data.Empty using (⊥)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
@@ -35,16 +34,16 @@ module Once.LinCore.VShuffle
   where
 
 open import Once.LinCore.Core fmt using (LTy)
-open import Once.LinCore.Code fmt bw using (Sh; _∣_; Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; see; tailˢ; seeAt; Cfg; _∥_)
+open import Once.LinCore.Code fmt bw using (tailˢ)
 open import Once.LinCore.Image fmt bw
 open import Once.LinCore.ImageRun fmt ans bw using (Shuffle; sh-unpair; sh-pair; sh-swap; sh-unit; sh-untag; sh-untag₁;
   sh-tag₁; sh-elend; sh-eunlend; sh-elift; sh-efst; sh-esnd; sh-epair; sh-eout; sh-eoutq; sh-eapp; sh-epop; sh-eword;
   sh-openω; sh-copen; sh-copenν)
 open import Once.LinCore.Keys fmt bw
-open import Once.LinCore.Values fmt bw using (MV; mpair; mct; mone; wsz)
+open import Once.LinCore.Values fmt bw using (MV; mpair; mct; wsz)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VWords fmt ans bw using (module VRelW)
-open import Once.LinCore.VCode fmt using (VCode; module Step)
+open import Once.LinCore.VCode fmt using (module Step)
 open import Once.LinCore.VLower fmt bw
 open import Once.LinCore.VLowBlocks fmt bw
 open import Once.LinCore.VLowAt fmt bw

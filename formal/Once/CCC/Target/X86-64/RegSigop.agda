@@ -12,10 +12,10 @@
 
 module Once.CCC.Target.X86-64.RegSigop where
 
-open import Data.Nat using (ℕ)
-open import Data.Bool using (Bool; true; false)
-open import Data.List using (List)
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Nat.Base using (ℕ)
+open import Data.Bool.Base using (Bool; true; false)
+open import Data.List.Base using (List)
+open import Data.Maybe.Base using (Maybe; just; nothing)
 import Data.String
 open import Once.SigOp.Info using (SigOpInfo)
 open import Once.CCC.Machine.SMCore using (RegOps)

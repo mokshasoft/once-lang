@@ -16,9 +16,9 @@
 -- inlined telescope definition (`inline d`), named `nm d`.
 ------------------------------------------------------------------------
 
-open import Data.Bool using (Bool)
+open import Data.Bool.Base using (Bool)
 open import Data.Fin using (Fin)
-open import Data.Nat using (ℕ)
+open import Data.Nat.Base using (ℕ)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.Spec.Signature using (Signature)
 open import Once.Spec.Core.Syntax using (Defs)
@@ -27,8 +27,8 @@ open import Once.Spec.Type using (KCtx; Type)
 module Once.Denotation.RealizeS (Σ : Signature) {s : ℕ} (S : Defs s) (nm : Fin s → CanonicalName) (Ok : Fin s → Set) (OkS : CanonicalName → Type → Set)
   (inline : Fin s → Bool) {m : ℕ} (Δ : KCtx m) where
 
-open import Data.Bool using (true; false)
-open import Relation.Binary.PropositionalEquality using (subst; sym)
+open import Data.Bool.Base using (true; false)
+open import Relation.Binary.PropositionalEquality.Core using (subst; sym)
 open import Once.Spec.Grade using (Many; mk-kind; pure)
 open import Once.Spec.Type using (Ty; _⇒[_]_; _⟨_⟩)
 open import Once.Spec.Surface.Generators using (Constant; Final; k-unit; k-toFloat; final-ν; final-T∞)
@@ -41,7 +41,6 @@ import Once.Spec.Context
 open import Once.Name using (showCanonical)
 open import Once.Type.Sub using (<:-refl; ⊑π-refl; <:ᶜ⇒<:)
 open import Once.Type.Grade using (≤q-Many)
-open import Once.IR as IR using ()
 open import Once.Surface.Syntax
   using (Expr; var; lam; app; appT; pair; num; let'; case'; int; float; unit; sigOp; closure; poly; lift-morphism;
          morph-app; coerce; cata; ana; loop; comp'; copair'; fork'; curry')

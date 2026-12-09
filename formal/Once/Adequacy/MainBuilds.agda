@@ -19,29 +19,28 @@ import Once.TypeCheck.Elaborate as TE
 import Once.Context as Srf
 
 open import Once.TypeCheck.Classify using (TopCtx)
-open import Data.Bool using (Bool; false; true)
+open import Data.Bool.Base using (Bool; false; true)
 open import Data.Empty using (⊥-elim)
 import Data.String.Properties
 open import Relation.Nullary using (Dec; yes; no)
 open import Once.Denotation.Admissible using (AdmissibleM; admissibleM?)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Product using (Σ-syntax; _,_)
-open import Data.List using (List; []; _∷_)
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+open import Data.Product.Base using (Σ-syntax; _,_)
+open import Data.List.Base using (List; []; _∷_)
+open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Once.Functor.Decide using (isConcrete?)
 open import Once.Type.Honest using (honest?)
 open import Once.Type.Instance using (rigidOf; arityOf; kindsOf)
 open import Once.Principal using (below)
 open import Data.String using (String; _==_)
-open import Data.Unit using (⊤)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; cong)
-open import Function using (case_of_)
+open import Data.Unit.Base using (⊤)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; trans; cong)
+open import Function.Base using (case_of_)
 
 open import Once.IR using (IR)
 open import Once.IRTy using (⌊_⌋)
 open import Once.Spec.Type using (Unit)
 import Once.Compile as C
-import Once.Compile.Emit as Emit
 import Once.IR as IR
 import Once.Parser as Parser
 import Once.Type.Core as Type

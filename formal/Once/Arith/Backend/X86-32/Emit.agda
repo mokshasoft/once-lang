@@ -25,13 +25,13 @@
 module Once.Arith.Backend.X86-32.Emit where
 
 open import Data.Integer.Show using () renaming (show to showℤ)
-open import Data.Nat using (ℕ; _*_; _∸_)
+open import Data.Nat.Base using (ℕ; _*_; _∸_)
 open import Data.Nat.Show using () renaming (show to showℕ)
 open import Once.Float.Word using (round)
 open import Once.Spec.Float.Dyadic using (binary32)
-open import Data.List using (List; []; _∷_)
-open import Data.Product using (_×_; _,_)
-open import Data.String using (String; _++_)
+open import Data.List.Base using (List; []; _∷_)
+open import Data.Product.Base using (_×_; _,_)
+open import Data.String.Base using (String; _++_)
 
 open import Once.Arith.Backend.XInstr.Syntax
 open import Once.Arith.CmpOp using (CmpOp; c-lt; c-le; c-gt; c-ge; c-eq; c-ne; FCmpOp; fcmp)
@@ -52,7 +52,7 @@ open import Once.Target.Symbol using (once-symbol-own)
 
 open import Once.Target.X86-32.PhysReg using (Reg; edx; edi; showReg; owner)
 open import Once.Target.RegConvention using (ccc)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 
 -- ia32 is register-POOR: CCC live-uses all 8 GPRs, so there are NO CCC-free
 -- registers. The arith block BORROWS edx/edi/ebx/esi (all `ccc`-owned) from the

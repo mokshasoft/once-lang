@@ -25,7 +25,7 @@
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
-open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _⊔_; _≤_; s≤s; z≤n; _≡ᵇ_)
+open import Data.Nat.Base using (ℕ; zero; suc; _+_; _∸_; _⊔_; _≤_; s≤s; z≤n; _≡ᵇ_)
 open import Once.LinCore.Flat using (Base)
 
 module Once.LinCore.VImgLow (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) {FSm : FrameSemantics} where
@@ -33,9 +33,9 @@ module Once.LinCore.VImgLow (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → 
 open import Data.Nat.Properties using (m≤m⊔n)
 open import Data.Bool using (Bool; true; false; if_then_else_; _∨_)
 open import Data.Bool.ListAction using (any)
-open import Data.Unit using (⊤; tt)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Unit.Base using (⊤; tt)
+open import Data.Maybe.Base using (just; nothing)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.List using (List; []; _∷_; _++_; length; replicate)
 import Data.List
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
@@ -43,15 +43,15 @@ open import Data.List.Relation.Unary.All.Properties using (++⁺)
 open import Data.List.Membership.Propositional using (_∈_; mapWith∈)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Integer using (ℤ; +_; -[1+_])
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; cong)
-open import Once.CCC.Label using (LabelId; e-fn; e-thunk)
+open import Data.Integer.Base using (ℤ; +_; -[1+_])
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; cong)
+open import Once.CCC.Label using (LabelId)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.SigOp.Info using (SigOpSem; blockV; primV; ffiV; callsV; emitsV; haltsV; module SigOpInfo)
 open import Once.Arith.SigOp.Compare using (cmp-of)
 open import Once.LinCore.Flat using (int)
 open import Once.LinCore.Core fmt
-open import Once.LinCore.Code fmt bw using (Sh; _∣_)
+open import Once.LinCore.Code fmt bw using (_∣_)
 open import Once.LinCore.Image fmt bw
 open import Once.LinCore.Values fmt bw using (wsz; hdr)
 open import Once.LinCore.Keys fmt bw using (Univ; module Univ; AKey; allK; cty; module In)
@@ -59,7 +59,7 @@ open import Once.LinCore.Lower fmt bw using (nameOf; tl; idx; lentW; cmpOf; opSi
 open import Once.LinCore.VCode fmt using (VFun; module VFun; VBlock; vblock; module VBlock; VCode; VIns; _⨾_; jmp; brt; ret; leave;
   vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vcall; vcallc)
 open import Once.LinCore.VLower fmt bw
-open import Once.LinCore.CoreOpt fmt using (sumFold?; isAdd; isAddSem)
+open import Once.LinCore.CoreOpt fmt using (sumFold?; isAddSem)
 open import Once.LinCore.SumFoldRun fmt ans bw using (sumFold-inv; SumInv; sum-inv; module SumAlg)
 open import Once.LinCore.VImgQ fmt {FSm} using (AllC; AllF)
 import Once.LinCore.VImgSevOps

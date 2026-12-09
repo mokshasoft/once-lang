@@ -19,15 +19,16 @@ open import Once.Spec.Numerics using (TargetNum)
 
 module Once.LinCore.ExprLinked (fmt : TargetNum) where
 
-open import Data.Bool using (Bool; true; false)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Bool.Base using (Bool; true; false)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Sum.Properties using (inj₂-injective)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Maybe.Properties using (just-injective)
-open import Data.Unit using (⊤; tt)
+open import Data.Unit.Base using (⊤; tt)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.String using (String; _==_)
-open import Data.Empty using (⊥-elim)
+open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Nat.Base using (zero; suc)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; subst; cong; cong₂)
 import Data.List.Relation.Unary.All
 open import Relation.Nullary using (Dec; yes; no)
@@ -44,7 +45,7 @@ import Once.TypeCheck.Elaborate as TE
 open import Once.TypeCheck.Link using (resolveExpr)
 open import Once.Type.DecEq using (_≟T_)
 open import Once.Compile using (validateMain)
-open import Once.CompileSrc using (mapSrc; srcM; srcFun; srcFunI; src-aux; src-main-aux; srcI-aux; srcI-main-aux; srcBody; srcBody-aux; srcBodyI; srcBodyI-aux; srcBodyI-at)
+open import Once.CompileSrc using (mapSrc; srcM; src-aux; src-main-aux; srcI-aux; srcI-main-aux; srcBody; srcBody-aux; srcBodyI; srcBodyI-aux; srcBodyI-at)
 open import Once.Compile.Source using (Src; src; module Src; srcIR)
 import Once.Adequacy.FunBundle as FB
 
@@ -113,6 +114,7 @@ module SrcForm (ctx : TopCtx) (polys : PolyCtx) (impsOf : String → TopCtx) (x 
 ------------------------------------------------------------------------
 
 open import Data.List.Relation.Unary.Any using (Any; here; there)
+import Data.List.Relation.Unary.Any as AnyL
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.Nat.Induction using (<-wellFounded)
 open import Once.CompileSrc using (srcEntries; consCS; compileFunM-src; se-fun; se-prim; se-prim-conc; se-mono; se-mono-p; se-mono-src; se-poly-main; se-poly-p; se-poly)
@@ -127,7 +129,7 @@ open import Once.LinCore.FromIR fmt using (grade)
 import Once.LinCore.ExprBuild
 module ET = Once.LinCore.ExprBuild fmt
 open import Once.Contract using (ISig)
-open import Once.TypeCheck.Scope using (Imports; lookupImport)
+open import Once.TypeCheck.Scope using (lookupImport)
 open import Once.TypeCheck.Classify using (ctxAt; baseKinds)
 open import Once.TypeCheck.ElaborateSound using (checkElabV; inferElabV; checkSoundOf; soundOf)
 open import Once.Weaken using (wk₀-id)
@@ -144,7 +146,7 @@ import Once.Adequacy.AcceptSound as AS
 open import Data.Fin using (zero)
 open import Once.Adequacy.TelePosition
   using (IAgree; Fresh; scopeNames; declImps-head; iself-step; ++⁻ʳ; fresh-head; fresh-sig; fresh-fun; fresh-poly)
-open import Once.Adequacy.ProgramLinked using (SpliceOKR; spliceWith; poly-tel; resolve-refs; imp-defsR; sig-cons)
+open import Once.Adequacy.ProgramLinked using (SpliceOKR; spliceWith; poly-tel; resolve-refs; imp-defsR; sig-cons; ffi-decl)
 open import Once.Adequacy.ElaborateLinked using (DeclIn; Refs-map)
 open import Once.Denotation.SurfaceRefs using (Refs)
 open import Once.Denotation.ScopeRefs using (FFIRef; ImpRef; PolyRef; InScope)
@@ -179,32 +181,56 @@ dcGr-ref (ST.var ())
 GradeIn : List CompiledSrc → ∀ {m} → String → Ty m → Set
 GradeIn pre x A = Any (λ c → (csName c ≡ bare x) × (ET.dcGr (csType c) ≡ refGr A)) pre
 
+-- ★ A REFERENCE AT ITS DEFINITION'S TYPE (D753 amended): an earlier definition
+-- of the name, at exactly the reference's type. The checker checks exact types
+-- (an import's lookup is the definition's own type), so this is what the walk
+-- gives; `GradeIn`, the grade class only, follows (`type-grade`). References
+-- live at the top level's types (`m = 0`, every definition's `Src.Γ`); at a
+-- type with variables there are none.
+TypeIn : List CompiledSrc → ∀ {m} → String → Ty m → Set
+TypeIn pre {zero}  x A = Any (λ c → (csName c ≡ bare x) × (csType c ≡ A)) pre
+TypeIn pre {suc m} x A = ⊥
+
+type-grade : ∀ (pre : List CompiledSrc) {m} {x} {A : Ty m} → TypeIn pre x A → GradeIn pre x A
+type-grade pre {zero}  {x} {A} t = AnyL.map (λ {c} p → proj₁ p , trans (cong ET.dcGr (proj₂ p)) (dcGr-ref A)) t
+type-grade pre {suc m} ()
+
+-- one more definition below
+type-there : ∀ {c pre m x} {A : Ty m} → TypeIn pre x A → TypeIn (c ∷ pre) x A
+type-there {m = zero}  t = there t
+type-there {m = suc m} ()
+
+-- a definition's name is a bare one (its module's own, `bare x`)
+BareName : CompiledSrc → Set
+BareName c = Σ String (λ y → csName c ≡ bare y)
+
 module Walk (σ : ISig) where
 
-  -- each definition, over the ones before it: unoptimized, its references graded, its FFI declared
+  -- each definition, over the ones before it: unoptimized, its references at their types, its FFI
+  -- declared, its name bare
   Bodies : List CompiledSrc → Set
   Bodies []       = ⊤
-  Bodies (c ∷ cs) = Bodies cs × (Src.opt (csSrc c) ≡ false) × Refs (DeclIn σ) (GradeIn cs) (GradeIn cs) (Src.expr (csSrc c))
+  Bodies (c ∷ cs) = Bodies cs × (Src.opt (csSrc c) ≡ false) × Refs (DeclIn σ) (TypeIn cs) (TypeIn cs) (Src.expr (csSrc c)) × BareName c
 
   record TInv (csc : C.CScope) (pre : List CompiledSrc) : Set where
     field
       iself  : IAgree (C.declImps (C.CScope.ctele csc)) (C.CScope.ctele csc)
-      imp-ok : ∀ {x} {A : Type} → lookupImport (C.CScope.cimps csc) x ≡ just A → GradeIn pre x A
+      imp-ok : ∀ {x} {A : Type} → lookupImport (C.CScope.cimps csc) x ≡ just A → TypeIn pre x A
       tel-ok : ∀ (I : String → TopCtx) → IAgree I (C.CScope.ctele csc)
-             → ∀ {x} {A : Type} → PolyRef (C.cpolys csc) ∅ₖ x A → SpliceOKR (DeclIn σ) (λ {m} → GradeIn pre {m}) (C.cpolys csc) I x A
+             → ∀ {x} {A : Type} → PolyRef (C.cpolys csc) ∅ₖ x A → SpliceOKR (DeclIn σ) (λ {m} → TypeIn pre {m}) (C.cpolys csc) I x A
       bod-ok : Bodies pre
       sig-ok : ∀ {x} {A : Type} → lookupImport (C.CScope.csig csc) x ≡ just A → (x , A) ∈ σ
 
   -- a reference to an import, at its ground type
-  imp-refT : ∀ {csc pre} → TInv csc pre → ∀ {A : Type} {x} → ImpRef (C.CScope.cimps csc) x A → GradeIn pre x A
-  imp-refT {pre = pre} inv {x = x} (T , lk , e) = subst (GradeIn pre x) (sym (trans e (wk₀-id T))) (TInv.imp-ok inv lk)
+  imp-refT : ∀ {csc pre} → TInv csc pre → ∀ {A : Type} {x} → ImpRef (C.CScope.cimps csc) x A → TypeIn pre x A
+  imp-refT {pre = pre} inv {x = x} (T , lk , e) = subst (TypeIn pre x) (sym (trans e (wk₀-id T))) (TInv.imp-ok inv lk)
 
   -- the table grows
-  splice-there : ∀ {c pre polys I x} {A : Type} → SpliceOKR (DeclIn σ) (λ {m} → GradeIn pre {m}) polys I x A
-               → SpliceOKR (DeclIn σ) (λ {m} → GradeIn (c ∷ pre) {m}) polys I x A
+  splice-there : ∀ {c pre polys I x} {A : Type} → SpliceOKR (DeclIn σ) (λ {m} → TypeIn pre {m}) polys I x A
+               → SpliceOKR (DeclIn σ) (λ {m} → TypeIn (c ∷ pre) {m}) polys I x A
   splice-there {c} {pre} {polys} {I} {x} {A} sp {s} {b} {pre′} lk ac uf fresh {Γ = Γ} =
-    Refs-map {Ps = DeclIn σ} {Ps′ = DeclIn σ} {Pc = GradeIn pre} {Pp = GradeIn pre} {Pc′ = GradeIn (c ∷ pre)} {Pp′ = GradeIn (c ∷ pre)}
-             (λ r → r) there there
+    Refs-map {Ps = DeclIn σ} {Ps′ = DeclIn σ} {Pc = TypeIn pre} {Pp = TypeIn pre} {Pc′ = TypeIn (c ∷ pre)} {Pp′ = TypeIn (c ∷ pre)}
+             (λ r → r) (λ {A′} {x′} t → type-there {c} {pre} {x = x′} {A = A′} t) (λ {A′} {x′} t → type-there {c} {pre} {x = x′} {A = A′} t)
              (spliceWith {Γ = Γ} pre′ ac I uf fresh x A (checkElabV (ctxAt baseKinds (I x) pre′) b A))
              (sp lk ac uf fresh {Γ = Γ})
 
@@ -220,18 +246,18 @@ module Walk (σ : ISig) where
 
   -- a definition joins the scope, its source the table
   tinv-entry : ∀ {csc pre} (x : String) (ty : Type) (s : Src ty)
-             → Src.opt s ≡ false → Refs (DeclIn σ) (GradeIn pre) (GradeIn pre) (Src.expr s)
+             → Src.opt s ≡ false → Refs (DeclIn σ) (TypeIn pre) (TypeIn pre) (Src.expr s)
              → TInv csc pre → TInv (C.extendScope csc x ty) (mkCompiledSrc (bare x) ty s ∷ pre)
   tinv-entry {csc} {pre} x ty s o r inv = record
     { iself  = TInv.iself inv
-    ; imp-ok = imp-defsR (x == "main") {R = GradeIn pre} {R′ = GradeIn (c ∷ pre)} x ty (here (refl , dcGr-ref ty)) there (TInv.imp-ok inv)
+    ; imp-ok = imp-defsR (x == "main") {R = TypeIn pre} {R′ = TypeIn (c ∷ pre)} x ty (here (refl , refl)) there (TInv.imp-ok inv)
     ; tel-ok = λ I ia pr → splice-there {c = c} {pre = pre} {polys = C.cpolys csc} {I = I} (TInv.tel-ok inv I ia pr)
-    ; bod-ok = TInv.bod-ok inv , o , r
+    ; bod-ok = TInv.bod-ok inv , o , r , (x , refl)
     ; sig-ok = TInv.sig-ok inv
     }
     where c = mkCompiledSrc (bare x) ty s
 
-  -- a telescope entry joins the scope (`ProgramLinked.poly-tel` at `GradeIn`)
+  -- a telescope entry joins the scope (`ProgramLinked.poly-tel` at `TypeIn`)
   tinv-poly : ∀ {Σ : Signature} {s} {S : Defs s} {csc pre} {pfi : Parser.PolyFunInfo}
               (ss : TR.SigSig Σ (C.CScope.csig csc)) (is : TR.ImpSig Σ S (C.CScope.cimps csc))
               (ts : TR.TeleSig Σ S (C.telePolys (C.CScope.ctele csc))) (N : MP.Names Σ S (C.CScope.csig csc) is ts)
@@ -243,7 +269,7 @@ module Walk (σ : ISig) where
                Data.List.Relation.Unary.All.∷ iself-step (pfi , C.ctop csc) (C.CScope.ctele csc) (C.CScope.ctele csc)
                             (++⁻ʳ (Data.List.map proj₁ (C.CScope.cimps csc)) fr) (TInv.iself inv)
     ; imp-ok = TInv.imp-ok inv
-    ; tel-ok = poly-tel (λ {m} → GradeIn pre {m}) ss is ts N W (TInv.sig-ok inv) (imp-refT inv) (TInv.tel-ok inv)
+    ; tel-ok = poly-tel (λ {m} → TypeIn pre {m}) ss is ts N W (λ {c = c} f → ffi-decl (C.CScope.csig csc) (TInv.sig-ok inv) c f) (imp-refT inv) (TInv.tel-ok inv)
     ; bod-ok = TInv.bod-ok inv
     ; sig-ok = TInv.sig-ok inv
     }
@@ -258,20 +284,20 @@ module Walk (σ : ISig) where
   inScope (just _) ctx body ty ce = proj₁ (subst (checkSoundOf ctx body ty) ce (proj₂ (checkElabV ctx body ty)))
   inScope nothing  ctx body ty ce = proj₁ (subst (soundOf ctx body) ce (proj₂ (inferElabV ctx body)))
 
-  -- ★ a definition's source, checked in its scope: unoptimized, its references graded
+  -- ★ a definition's source, checked in its scope: unoptimized, its references at their types
   body-refs : ∀ {csc pre} → TInv csc pre → (ft : Maybe Type) (x : String) (ty : Type) {body : Syn.Expr} {s : Src ty} → ∀ {se d f}
             → srcM ft Heap false (C.ctop csc) (C.cpolys csc) (C.declImps (C.CScope.ctele csc)) x ty body ≡ inj₂ s
             → FB.ElabOK ft (FB.ctxC csc) body ty SC.[] se d f
-            → (Src.opt s ≡ false) × Refs (DeclIn σ) (GradeIn pre) (GradeIn pre) (Src.expr s)
+            → (Src.opt s ≡ false) × Refs (DeclIn σ) (TypeIn pre) (TypeIn pre) (Src.expr s)
   body-refs {csc} {pre} inv ft x ty {body} {se = se} cf ce =
-    subst (λ s′ → (Src.opt s′ ≡ false) × Refs (DeclIn σ) (GradeIn pre) (GradeIn pre) (Src.expr s′))
+    subst (λ s′ → (Src.opt s′ ≡ false) × Refs (DeclIn σ) (TypeIn pre) (TypeIn pre) (Src.expr s′))
           (sym (SrcForm.src-form (C.ctop csc) (C.cpolys csc) (C.declImps (C.CScope.ctele csc)) x ty body ft cf ce))
-          (refl , resolve-refs (λ {m} → GradeIn pre {m}) (C.cpolys csc) (C.declImps (C.CScope.ctele csc))
+          (refl , resolve-refs (λ {m} → TypeIn pre {m}) (C.cpolys csc) (C.declImps (C.CScope.ctele csc))
                     (TInv.tel-ok inv (C.declImps (C.CScope.ctele csc)) (TInv.iself inv))
                     (<-wellFounded (length (C.cpolys csc))) ((x , ty) ∷ TopCtx.tdefs (C.ctop csc)) 0 se
                     (Refs-map {Ps = FFIRef (C.CScope.csig csc)} {Ps′ = DeclIn σ} {Pc = ImpRef (C.CScope.cimps csc)}
-                              {Pp = PolyRef (C.cpolys csc) ∅ₖ} {Pc′ = GradeIn pre} {Pp′ = PolyRef (C.cpolys csc) ∅ₖ}
-                              (TInv.sig-ok inv) (imp-refT inv) (λ r → r) se (inScope ft (FB.ctxC csc) body ty ce)))
+                              {Pp = PolyRef (C.cpolys csc) ∅ₖ} {Pc′ = TypeIn pre} {Pp′ = PolyRef (C.cpolys csc) ∅ₖ}
+                              (λ {c = c} f → ffi-decl (C.CScope.csig csc) (TInv.sig-ok inv) c f) (imp-refT inv) (λ r → r) se (inScope ft (FB.ctxC csc) body ty ce)))
 
   cons-inv : ∀ (c : CompiledSrc) (r : String ⊎ List CompiledSrc) {srcs} → consCS c r ≡ inj₂ srcs
            → Σ (List CompiledSrc) (λ rest → (r ≡ inj₂ rest) × (srcs ≡ c ∷ rest))
@@ -346,14 +372,12 @@ module Walk (σ : ISig) where
 import Data.List.Relation.Unary.AllPairs as AP
 import Data.List.Relation.Unary.AllPairs.Properties as APP
 import Data.List.Relation.Unary.All as All
-open import Data.Nat using (ℕ)
-open import Data.Empty using (⊥)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.CanonicalName using (_≟ᶜ_)
 open import Once.IRTy using (_≟IRTy_)
 import Once.IRTy as I
 open import Once.Spec.Sub using (_<:_; sub-arr; sub-unit; sub-void)
-open import Once.Compile using (findMain; findMain-here; moduleToIR; moduleToIR-aux; moduleTable; tableOf; tableOfResult; directCallIR; irFunOf; tableOf-go; CompiledFun; compileResolvedModule; compileResolvedModule-aux)
+open import Once.Compile using (findMain; findMain-here; moduleToIR; moduleToIR-aux; moduleTable; tableOf; tableOfResult; directCallIR; irFunOf; tableOf-go; CompiledFun)
 open import Once.Compile.Main using (EffUU; mainEntry)
 open import Once.Type.SubDecide using (_<:?_)
 open import Once.CompileSrc using (toCF; mapCF; srcModule; srcModule-aux; module-src; mainOf; mainOf-at)
@@ -472,11 +496,11 @@ module Prog (σ : ISig) where
 
   bodies-graded : ∀ (tl : List CompiledSrc) → NamesOK tl → Bodies tl → ET.GradedBodies tl × ET.SrcsDecl σ tl
   bodies-graded []       _            _           = tt , tt
-  bodies-graded (c ∷ cs) (_ AP.∷ nd) (b , o , r) =
+  bodies-graded (c ∷ cs) (_ AP.∷ nd) (b , o , r , _) =
     (proj₁ rest , o ,
      Refs-map (λ _ → tt)
-              (λ {A} {x} g → graded-ref (ET.ETProg.rs (ET.exprTable cs)) x A (graded cs nd g))
-              (λ {A} {x} g → graded-ref (ET.ETProg.rs (ET.exprTable cs)) x A (graded cs nd g))
+              (λ {A} {x} t → graded-ref (ET.ETProg.rs (ET.exprTable cs)) x A (graded cs nd (type-grade cs t)))
+              (λ {A} {x} t → graded-ref (ET.ETProg.rs (ET.exprTable cs)) x A (graded cs nd (type-grade cs t)))
               (Src.expr (csSrc c)) r) ,
     (Refs-map (λ d → d) (λ _ → tt) (λ _ → tt) (Src.expr (csSrc c)) r , proj₂ rest)
     where rest = bodies-graded cs nd b

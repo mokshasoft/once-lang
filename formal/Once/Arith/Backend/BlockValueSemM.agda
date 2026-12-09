@@ -18,8 +18,8 @@
 
 module Once.Arith.Backend.BlockValueSemM where
 
-open import Data.Maybe using (just)
-open import Relation.Binary.PropositionalEquality using (_≡_; trans; cong)
+open import Data.Maybe.Base using (just)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; trans; cong)
 
 open import Once.Arith.Machine.Shape using (⟦_⟧S)
 -- PLAN 0.75 F4: the abstract-machine compile path is pinned at `NInt`, and

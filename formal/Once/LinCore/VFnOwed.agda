@@ -13,24 +13,22 @@
 {-# OPTIONS --guardedness #-}
 
 open import Data.Nat using (ℕ; _<_; s≤s; z≤n)
-open import Data.Nat.Properties using (<-irrefl)
-open import Relation.Nullary.Decidable using (dec-false)
 open import Data.List.Relation.Unary.Any using (here; there)
 import Data.Nat
-open import Data.Integer using (ℤ)
-open import Data.Bool using (Bool)
-open import Data.List using (List; _∷_; length)
+open import Data.Integer.Base using (ℤ)
+open import Data.Bool.Base using (Bool)
+open import Data.List.Base using (List; length)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (_×_; _,_)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Product.Base using (_×_; _,_)
 open import Data.Empty using (⊥-elim)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; trans; cong)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore using (AbstractInstr; StoredValue)
-open import Once.CCC.Label using (e-fn; _≟ᴱ_)
+open import Once.CCC.Label using (e-fn)
 
 module Once.LinCore.VFnOwed
   (fmt : TargetNum) (ans : FFIAnswers)

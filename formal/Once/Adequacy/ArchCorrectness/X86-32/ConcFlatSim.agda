@@ -30,7 +30,7 @@ open import Once.Target.X86-32.PhysReg using (Reg; esp; ecx; eax)
 import Once.Target.X86-32.PhysReg as PhysReg
 open import Data.Nat using (ℕ; suc; _+_; _<_; _≤_; _≡ᵇ_)
 open import Data.Nat.Properties using (+-identityʳ)
-open import Relation.Binary.PropositionalEquality using (_≡_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 -- …and the pieces the RESOURCE parameter's type needs. Imported UNAPPLIED, so
 -- the module's own `FS`/`word-eq` can be threaded into them by Agda's
 -- telescoping (`RC.RunAt o FS word-eq …`) — a parameter's type is elaborated
@@ -41,7 +41,7 @@ open import Data.Maybe using (just)
 open import Once.Type using (fits-int; fits-float)
 open import Once.Spec.Float.Dyadic using (binary32)
 open import Once.Spec.Float.Decimal using (Decimal)
-open import Data.Integer using (ℤ)
+open import Data.Integer.Base using (ℤ)
 open import Once.CCC.Machine.SMCore
   using (AbstractTrace; instr-ctrl; c-ret; c-start; start-stack-words; instr-load; s-tag; s-const; AbstractReg; instr-room; module Room)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
@@ -57,13 +57,12 @@ import Once.Adequacy.ArchCorrectness.FlatCore.RunLow as RL
 -- UNCHANGED: the emitter is imported APPLIED, so each call site reads as before.
 open import Once.Spec.Name using (CanonicalName)
 
-open import Data.Sum using (_⊎_; inj₁; inj₂)
 import Data.List.Relation.Unary.All
 import Once.SigOp.Info
 import Once.Arith.Machine.TwoAddr
 import Once.CCC.Target.X86-32.RegSigop
 import Once.CCC.Target.X86-32.AbstractToX86-32
-open import Data.Product using (Σ)
+open import Data.Product.Base using (Σ)
 module Once.Adequacy.ArchCorrectness.X86-32.ConcFlatSim (o : CanonicalName)
   (FS : FrameSemantics)
   (word-eq : frame-word FS ≡ slot-size)
@@ -146,7 +145,7 @@ import Data.Bool
 import Data.Unit
 import Data.Nat
 import Data.Nat.Properties
-open import Relation.Binary.PropositionalEquality using (refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality.Core using (refl; sym; trans; cong; subst)
 
 open import Once.CCC.Machine.SMCore
 open LocState using (halted; regs)
@@ -171,7 +170,7 @@ open import Once.CCC.Machine.FlatStoreWF FS using
 open C using ()
 open C.FlatCorrespondence using (HeapView)
 open C.FlatCorrespondence.HeapView using (hfront)
-open import Data.Product using (Σ; _,_; _×_; uncurry)
+open import Data.Product.Base using (Σ; _,_; _×_; uncurry)
 open import Once.Adequacy.ArchCorrectness.X86-32.FlatComposition FS
   using (is-label?; skip-law; label-hit; label-miss; headView; module FlatComposition)
 open FlatComposition using (blk-off; blk-len; fetch-block-head; find-label-none-corr; fetch-block-2nd; blk-off-suc)
@@ -202,8 +201,7 @@ open import Data.Nat.Properties using (*-distribʳ-+; *-comm; m+n≤o⇒n≤o; �
 open import Data.Nat using (_*_)
 open import Data.Empty using (⊥-elim)
 open import Once.Arith.Machine.IR using (ArithBlock)
-open import Data.String using (String)
-open import Once.Denotation.Program using (IRProgram)
+open import Data.String.Base using (String)
 open import Once.Arith.Backend.CallAnswer using (answer-at)
 -- `val-x86-32` is the concrete XInstr arith interpreter and lives with the arith
 -- simulation, not with the CPU instance (x86-64 re-exports its own from the CPU

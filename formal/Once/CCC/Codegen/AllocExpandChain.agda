@@ -23,12 +23,12 @@ open import Data.Bool using (Bool; true; false; _∧_; _∨_; not)
 open import Data.Empty using (⊥; ⊥-elim)
 import Data.Sum
 open import Data.List using (List; []; _∷_; _++_; map)
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Maybe.Base using (just; nothing)
 open import Data.Nat using (ℕ; zero; suc; _+_; _≡ᵇ_; _<ᵇ_; _<_; _≤_; z≤n; s≤s)
 import Data.Nat.Properties
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Relation.Nullary using (¬_; yes; no; Dec)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁻; ∈-map⁻)
 import Data.List.Membership.DecPropositional
@@ -40,7 +40,7 @@ open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
 open import Data.List.Relation.Unary.AllPairs using ([]; _∷_)
 open import Once.Memory.HeapAddress using (HeapLocation; heap-loc; mkHeapRef; module HeapLocation; module HeapRef)
 open import Once.CCC.Machine.SMCore
-open import Once.CCC.Machine.Locations using (ValueLocation; AtStack; AtDynamic)
+open import Once.CCC.Machine.Locations using (AtStack; AtDynamic)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open FlatMachine {FS} using (FlatState; module FlatState; fetch; flat-exec-instr; block-base?; straight-go; straight-at)
 open FlatState
@@ -51,7 +51,7 @@ open Classes
 open import Once.CCC.Codegen.AllocExpandRen {FS} using (ref-of; rec-loc; blk; rhl; rv)
 open import Once.CCC.Codegen.AllocExpandRun {FS}
 open MemOps {FS} using (writeLocToHeap)
-open import Once.CCC.Codegen.AllocExpandFree {FS} using (hw-same; hw-other; Base; base-of; b-ref; b-ptr; b-size; b-pos; b-live)
+open import Once.CCC.Codegen.AllocExpandFree {FS} using (hw-same; hw-other; base-of; b-ref; b-ptr; b-size)
 open import Once.CCC.Codegen.AllocExpandRel {FS} using (Rel; module Rel; Chain; Live)
 open import Once.CCC.Codegen.AllocExpandPc {FS} using (off; off-suc; fetch-exp)
 open import Once.CCC.Codegen.AllocExpandStep {FS} using (module L)

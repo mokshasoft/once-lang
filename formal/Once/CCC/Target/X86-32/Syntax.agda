@@ -16,9 +16,9 @@
 
 module Once.CCC.Target.X86-32.Syntax where
 
-open import Data.Nat using (ℕ; _*_)
-open import Data.List using (List)
-open import Data.String using (String)
+open import Data.Nat.Base using (ℕ; _*_)
+open import Data.List.Base using (List)
+open import Data.String.Base using (String)
 -- Plan 0.63: label PROVENANCE, shared with x86-64 (D082). `Once.CCC.Label` is
 -- arch-agnostic, so the two targets name code addresses the same way — which
 -- is the point: the correspondence proofs that today exist only for x86-64 are

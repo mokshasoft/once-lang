@@ -13,9 +13,9 @@
 
 module Once.Denotation.ProgramTrace where
 
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Unit using (⊤)
-open import Data.List using ([])
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Unit.Base using (⊤)
+open import Data.List.Base using ([])
 open import Once.Spec.Trace using (Tr)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.Denotation.TraceTr using (trT∞)

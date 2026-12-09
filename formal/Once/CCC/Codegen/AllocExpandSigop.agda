@@ -21,19 +21,19 @@ open import Data.Maybe using (Maybe; just; nothing)
 import Data.Maybe
 import Data.List
 open import Data.Nat using (ℕ; zero; suc)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Empty using (⊥; ⊥-elim)
-open import Relation.Nullary using (¬_)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Sum.Base using (inj₁; inj₂)
+open import Data.Empty using (⊥)
+import Relation.Nullary
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
-open import Once.Memory.HeapAddress using (HeapLocation; heap-loc; mkHeapRef)
+open import Once.Memory.HeapAddress using (heap-loc)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Locations using (ValueLocation; AtStack; AtDynamic)
-open import Once.Spec.Type using (Ty; Unit; Void; Int; Float; _*_; _+_; _⇒[_]_; μ; ν; var)
+open import Once.Spec.Type using (Ty; Unit; Void; Int; Float; _*_; _+_; _⇒[_]_; μ; ν)
 open import Once.Type using (fits-int; fits-float)
 open import Once.Semantics.Machine using (module Value)
 open Value using (⟦_⟧)
-open import Once.CCC.Codegen.AllocExpandRen {FS} using (ref-of; rhl; rloc; rv)
+open import Once.CCC.Codegen.AllocExpandRen {FS} using (rhl; rloc; rv)
 open import Once.CCC.Codegen.AllocExpandStep {FS} using (module L; rhl-off)
 open MemOps {FS} using (readLoc; writeLoc)
 open AbstractExec {FS} using (readTyped; readTyped-int; readTyped-float; readTyped-sum; combine-typed; tsize; decode-at)
@@ -128,7 +128,7 @@ module _ (ρ : ℕ → ℕ) (Lv : ℕ → Set) (inj : ∀ r r′ → Lv r → Lv
   read-rel (ν _ _) loc ()
 
 
-  open import Once.Spec.Type using (Base; b-var; b-Unit; b-Void; b-Int; b-Float; b-*; b-+; ∅ₖ)
+  open import Once.Spec.Type using (Base; b-Unit; b-Void; b-Int; b-Float; b-*; b-+; ∅ₖ)
 
   -- ★ the argument the primitive decodes, decoded alike from the renamed register
   decode-rel : ∀ {A} (b : Base ∅ₖ A) v {a} → decode-at b v s ≡ just a → decode-at b (rv ρ v) t ≡ just a
@@ -242,11 +242,11 @@ ans-heap fr (suc n) hl ()
 -- ★ A SigOp's effects, alike on both sides once its argument decoded
 ------------------------------------------------------------------------
 
-open import Once.SigOp.Info using (SigOpInfo; effect; EffectShape; Pure; Emits; Halts; Answers; module SigOpInfo)
-open import Once.Res using (Res; stopped; returns)
+open import Once.SigOp.Info using (SigOpInfo; effect; Pure; Emits; Halts; Answers; module SigOpInfo)
+open import Once.Res using (stopped; returns)
 open import Once.IR.Semantics.Trace using (callOp; answer)
 open import Once.IR.Semantics.Boundary using (atTarget)
-open import Once.Type using (FitsInReg; fits-in-reg?)
+open import Once.Type using (fits-in-reg?)
 open AbstractExec {FS} using (exec-sigop-faults-of; exec-sigop-halts-of; sigop-events-of; sigop-answer-of; exec-sigop-output-of
                              ; unread?; pure-sigop-out-aux; pure-sigop-out-val; res-sv; structured-pure-sigop-output; readReg-typed
                              ; call-sigop-val; call-sigop-ans; call-sigop-ans-at; call-sigop-dec; call-ans-at; pure-ans-at; unit-storedvalue)

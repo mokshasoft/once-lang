@@ -17,20 +17,15 @@ open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _≤_)
 import Data.Nat.Properties
 open import Relation.Nullary using (¬_; does; yes; no)
 open import Relation.Nullary.Decidable using (dec-true; dec-false)
-import Data.List.Relation.Unary.All.Properties
 open import Data.List using (List; []; _∷_; _++_; length; take; drop)
-open import Data.List.Properties using (take++drop≡id)
-import Data.List.Properties
-open import Data.Maybe using (Maybe; just; nothing; maybe′)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
-open import Relation.Binary.Definitions using (DecidableEquality)
+open import Data.Maybe.Base using (Maybe; just; nothing; maybe′)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
-open import Once.Memory.HeapAddress using (HeapLocation)
 import Data.Nat
 import Data.Bool
 
@@ -39,19 +34,19 @@ module Once.LinCore.VNames
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt using (LTy; _⊗t_)
+open import Once.LinCore.Core fmt using (LTy)
 open import Once.LinCore.Values fmt bw using (MV; mpair; mct; wsz)
 open import Once.LinCore.Keys fmt bw using (Univ)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VWords fmt ans bw using (module VRelW; ordW; lastW; initW)
 open import Once.LinCore.VCode fmt using (module Step)
-open import Once.LinCore.Code fmt bw using (Sh; _∣_; Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; see; tailˢ; seeAt; Cfg; _∥_)
+open import Once.LinCore.Code fmt bw using (Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; see; tailˢ; seeAt; Cfg; _∥_)
 open import Once.LinCore.VLower fmt bw using (Nm; Nms; _∥ₙ_; freshV; cellOrd; lastN; initN)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Membership.Propositional using (_∈_)
 import Data.List.Relation.Unary.All
-open import Data.Unit using (⊤; tt)
+open import Data.Unit.Base using (⊤; tt)
 
 module N {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; gets; W; set; sets)

@@ -33,12 +33,12 @@
 -- spending instruction the room for its own spend is there (`room-of`).
 ------------------------------------------------------------------------
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _*_; _∸_; _≤_; NonZero)
+open import Data.Nat using (ℕ; suc; _+_; _*_; _∸_; _≤_; NonZero)
 open import Data.Bool using (Bool; true; false; if_then_else_; not)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.List using (List; []; _∷_)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Unit using (⊤; tt)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.List.Base using (List; []; _∷_)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Unit.Base using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst; subst₂)
 open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
 open FrameSemantics using (frame-word)
@@ -69,12 +69,12 @@ open import Once.CCC.Machine.SMCore
         ; instr-ctrl; c-start; c-entry; c-call-fn; instr-call-closure; instr-sigop; Room; room; module Room
         ; start-stack-words)
 open AllocState using (current-frame; frame-slots; saved-frames)
-open import Once.CCC.Label using (LabelId; EntryId; e-fn; e-thunk)
+open import Once.CCC.Label using (LabelId; EntryId; e-fn)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open FlatMachine {FS} using (FlatState; fetch; find-label; find-label-sound; flat-step-straight; straight-keeps; straight-go; module FlatState)
 open FlatState using (falloc; floc; fpc; fret)
 open FrameSemantics FS using (Frame; frame-base; shift-frame; shift-base)
-open import Once.CCC.Codegen.RoomChecks using (need; spend; room?; boundary?; max-entry; r0; _⊕ʳ_; tot; tbl; stack-k; cells)
+open import Once.CCC.Codegen.RoomChecks using (need; spend; room?; boundary?; r0; _⊕ʳ_; tbl)
 open import Once.CCC.Codegen.RoomChecksFacts using (module CheckK; module NeedFacts; module PickCert; module NoFall)
 open CheckK {FS} using (till-step; till-room; own-before; before-suc)
 open NeedFacts {FS} using (boundary-next; entry-le)

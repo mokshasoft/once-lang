@@ -25,19 +25,19 @@
 module Once.Adequacy.NameClash where
 
 open import Once.Type.Instance using (kindsOf)
-open import Data.Bool using (Bool; true; false; not; _∧_; _∨_)
-open import Data.List using (List; []; _∷_; map; _++_)
-open import Data.Maybe using (nothing; just)
+open import Data.Bool.Base using (Bool; true; false; not; _∧_; _∨_)
+open import Data.List.Base using (List; []; _∷_; map; _++_)
+open import Data.Maybe.Base using (nothing; just)
 open import Data.String using (String; toList)
-open import Data.Product using (_,_)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; cong; subst)
+open import Data.Product.Base using (_,_)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; cong; subst)
 open import Relation.Nullary using (yes; no; proof)
 import Data.String.Properties
 open import Relation.Nullary.Reflects using (Reflects; invert)
 open import Relation.Nullary.Decidable using (¬?)
 open import Data.List.Relation.Unary.AllPairs using (allPairs?)
-open import Function using (case_of_)
+open import Function.Base using (case_of_)
 open import Data.List.Relation.Unary.AllPairs using (AllPairs; []; _∷_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 

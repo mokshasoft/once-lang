@@ -18,13 +18,13 @@
 
 open import Once.Spec.Name using (CanonicalName)
 open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
-open import Data.Nat using (ℕ)
-open import Relation.Binary.PropositionalEquality using (_≡_)
+open import Data.Nat.Base using (ℕ)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 
 module Once.LinCore.VImgEmitted (o : CanonicalName) (FS : FrameSemantics) (slot-size : ℕ)
                                 (word-eq : FrameSemantics.frame-word FS ≡ slot-size) where
 
-open import Data.Bool using (true)
+open import Data.Bool.Base using (true)
 open import Data.List using (List)
 open import Data.List.Relation.Unary.All using (All)
 open import Once.CCC.Machine.SMCore using (AbstractInstr; RegOps)

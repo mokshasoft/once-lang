@@ -16,8 +16,8 @@
 {-# OPTIONS --guardedness #-}
 
 open import Once.Spec.Name using (CanonicalName)
-open import Data.Nat using (ℕ)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl)
+open import Data.Nat.Base using (ℕ)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi; module FrameSemantics)
 open import Once.CCC.Machine.SMCore using (RegOps)
 open import Once.LinCore.Loader using (bw)

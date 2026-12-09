@@ -15,7 +15,7 @@
 ------------------------------------------------------------------------
 
 open import Data.Fin using (Fin)
-open import Data.Nat using (ℕ)
+open import Data.Nat.Base using (ℕ)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.Spec.Signature using (Signature)
 open import Once.Spec.Core.Syntax using (Defs)
@@ -25,8 +25,8 @@ open import Once.Spec.Type using (KCtx; Type)
 -- finds (`TypeCheck.View.InView`); the Spec's rule admits any.
 module Once.TypeCheck.Use (Σ : Signature) {s : ℕ} (S : Defs s) (nm : Fin s → CanonicalName) (Ok : Fin s → Set) (OkS : CanonicalName → Type → Set) {m : ℕ} (Δ : KCtx m) where
 
-open import Data.Bool using (true)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl)
+open import Data.Bool.Base using (true)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 open import Once.Spec.Grade using (One; Many)
 open import Once.Spec.Context using (Usage; _∷_; zeroUsage; singleUse; _+ᵘ_; _*ᵘ_; Ctx; _▸_; lookup)
 import Once.Spec.Context

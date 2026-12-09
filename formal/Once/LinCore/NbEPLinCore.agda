@@ -15,23 +15,15 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Agda.Builtin.Sigma using (Σ; _,_; fst; snd)
-open import Data.Empty using (⊥)
-open import Data.Unit using (⊤; tt)
-open import Data.Product using (_×_)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Nat using (ℕ; zero; suc)
+open import Agda.Builtin.Sigma using (_,_; fst; snd)
+open import Data.Unit.Base using (tt)
+open import Data.Sum.Base using (inj₁; inj₂)
 open import Agda.Builtin.Equality using (_≡_; refl)
-import Once.LinCore.Flat
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.Spec.Word using (Carrier)
-import Once.Spec.Word
-import Once.Spec.Numerics
-open import Once.Spec.Type using (Type; b-Unit; b-Void; b-Int; b-Float; b-*; b-+; ∅ₖ)
-import Once.Spec.Type as ST
+open import Once.Spec.Type using (Type)
 open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
-import Once.IR.Semantics.Value Carrier Carrier as Val
 open import Once.Denotation.DenotTrace using (sigOpT)
 
 module Once.LinCore.NbEPLinCore (fmt : TargetNum) (ans : FFIAnswers) where

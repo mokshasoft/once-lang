@@ -19,19 +19,18 @@
 
 module Once.Adequacy.BlockTable where
 
-open import Data.Bool using (true; false)
+open import Data.Bool.Base using (true; false)
 import Data.Bool.ListAction as BLA
-open import Data.List using (List; []; _∷_; map)
+open import Data.List.Base using (List; []; _∷_; map)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (Any; here; there)
 import Data.List.Relation.Unary.Any as Any
 open import Data.List.Relation.Unary.Any.Properties using (map⁺)
 open import Data.List.Relation.Unary.All using (All)
-open import Data.Product using (_×_; _,_; proj₁; proj₂)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Data.String using (String; _==_; _≟_)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Unit using (⊤; tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; subst; cong; sym)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; subst; cong; sym)
 open import Relation.Nullary using (yes; no)
 
 open import Once.Arith.Machine.IR using (ArithBlock)
@@ -45,9 +44,9 @@ open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo)
 open SigOpInfo using (name)
 open import Once.Target.Symbol using (once-symbol-path)
 open import Once.Spec.Name using (bare)
-open import Data.Product using (Σ)
+open import Data.Product.Base using (Σ)
 open import Data.List.Relation.Unary.Any.Properties using (map⁻)
-open import Relation.Binary.PropositionalEquality using (refl; trans)
+open import Relation.Binary.PropositionalEquality.Core using (refl; trans)
 
 ------------------------------------------------------------------------
 -- `dedup-blocks` keeps every symbol.
@@ -138,7 +137,7 @@ which-block pay bs si nd a
 -- (`Target.Backend.file-table`).
 ------------------------------------------------------------------------
 
-open import Once.CCC.Machine.SMCore using (AbstractTrace; AbstractInstr; instr-sigop)
+open import Once.CCC.Machine.SMCore using (AbstractInstr; instr-sigop)
 import Data.List.Relation.Unary.All as All
 
 -- an instruction that calls an op names a block of `bs`

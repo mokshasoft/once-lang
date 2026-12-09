@@ -23,28 +23,27 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_; _⊔_; _<ᵇ_; z≤n; s≤s)
+open import Data.Nat using (ℕ; suc; _+_; _≤_; _<_; _⊔_; _<ᵇ_; z≤n; s≤s)
 import Data.Nat
 import Data.Bool
 open import Data.Nat.Properties using (≤-trans; ≤-refl; ≤-reflexive; ⊔-lub; m≤m⊔n; m≤n⊔m; m≤m+n; n≤1+n; <⇒<ᵇ; 1+n≰n)
 open import Data.Bool using (Bool; true; false; if_then_else_)
-open import Data.List using (List; []; _∷_; _++_; length)
+open import Data.List.Base using (List; []; _∷_; length)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.All.Properties using (++⁺)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Unit using (tt)
-open import Data.Empty using (⊥)
-open import Relation.Nullary using (¬_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Data.Unit.Base using (tt)
+open import Relation.Nullary.Negation.Core using (¬_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
-open import Once.CCC.Label using (EntryId; e-fn)
-open import Once.SigOp.Info using (SigOpSem; mk-info'; Pure)
+open import Once.CCC.Label using (e-fn)
+open import Once.SigOp.Info using (SigOpSem; mk-info')
 open import Once.Type using (fits-int)
 open import Data.List.Membership.Propositional using (_∈_)
 import Once.Spec.Type as ST
@@ -58,8 +57,7 @@ module Once.LinCore.VOwedApex
 
 open import Once.LinCore.Core fmt using (One; Defs; LTm; Sig; sig; LF∙; μt)
 open import Once.LinCore.Values fmt bw using (wsz)
-open import Once.LinCore.VCode fmt using (VFun; vfun; module VFun; VCode; VBlock; module VBlock; _⨾_; jmp; brt; ret; leave;
-  vmov; vld; vst; vaddr; valloc; vfree; vlit; vtag; vcode; vop; vnz; vcall; vcallc; vfreec; module Step)
+open import Once.LinCore.VCode fmt using (VFun; vfun; module VFun; VBlock; module VBlock; _⨾_; jmp; brt; ret; leave; vmov; vld; vst; vaddr; valloc; vfree; vlit; vtag; vcode; vop; vnz; vcall; vcallc; vfreec; module Step)
 open import Once.LinCore.VLower fmt bw using (needC; needB; needOp; module Lowering; module ProgramV; cellW; muLay)
 open import Once.LinCore.Keys fmt bw using (allK; univ; module ProgramW; module In; Univ; module Univ; cty)
 open import Once.LinCore.Image fmt bw using (Key; bsig; kbody1; kbodyω; kfold; kbfold; kobs; kcopy; kfree; ktr1; ktrω; ktro; ktrc; ktrf)

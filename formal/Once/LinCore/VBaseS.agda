@@ -12,14 +12,14 @@
 {-# OPTIONS --guardedness #-}
 
 open import Data.Nat using (ℕ)
-open import Data.List using (List; []; _∷_)
-open import Data.List.Relation.Unary.All using (All; []; _∷_)
-open import Data.Product using (_×_; _,_)
-open import Data.Unit using (tt)
+open import Data.List.Base using (List; []; _∷_)
+open import Data.List.Relation.Unary.All using ([]; _∷_)
+open import Data.Product.Base using (_,_)
+open import Data.Unit.Base using (tt)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Level using (Level)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
@@ -32,19 +32,19 @@ module Once.LinCore.VBaseS
   where
 
 open import Once.LinCore.Core fmt using (One; Defs; LTm; μt; Fn; many; Nu; Coalg; _⊗t_)
-open import Once.LinCore.Image fmt bw using (Codeᴵ; Insᴵ; _⨾_; eout; eoutq; openω; copen)
+open import Once.LinCore.Image fmt bw using (Codeᴵ; Insᴵ; _⨾_)
 open import Once.LinCore.ImageRun fmt ans bw using (Ret; StepI; Shuffle; sh-unpair; sh-pair; sh-swap; sh-unit; sh-untag; sh-untag₁;
   sh-tag₁; sh-elend; sh-eunlend; sh-elift; sh-efst; sh-esnd; sh-epair; sh-eout; sh-eoutq; sh-eapp; sh-epop; sh-eword;
   sh-openω; sh-copen; sh-copenν)
 open import Once.LinCore.ImageSim fmt ans bw using (loopI)
-open import Once.LinCore.Code fmt bw using (Cfg; Slots; Stk; _∥_; vw; see)
+open import Once.LinCore.Code fmt bw using (Slots; Stk; see)
 open import Once.LinCore.Events fmt ans bw using (ios)
 open import Once.LinCore.Values fmt bw using (MV; mmu; mfn; mnu; Lam)
 open import Once.LinCore.HeldI fmt ans bw using (InvH; InvI; module InvI)
 open import Once.LinCore.VCode fmt using (VFun; module Machine)
 open import Once.LinCore.VOff fmt ans bw using (Inj)
 open import Once.LinCore.VShuffle fmt ans bw using (Plumb)
-open import Once.LinCore.VBaseR fmt ans bw using (HFree; NoAlloc; inj-keep)
+open import Once.LinCore.VBaseR fmt ans bw using (NoAlloc; inj-keep)
 import Data.Nat
 import Once.LinCore.VRel
 import Once.LinCore.VBaseR

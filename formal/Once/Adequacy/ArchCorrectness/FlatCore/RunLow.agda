@@ -21,7 +21,7 @@
 open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
 open FrameSemantics using (frame-word)
 open import Data.Nat using (ℕ; zero; suc)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Name using (CanonicalName)
 
 module Once.Adequacy.ArchCorrectness.FlatCore.RunLow (o : CanonicalName)
@@ -31,8 +31,8 @@ module Once.Adequacy.ArchCorrectness.FlatCore.RunLow (o : CanonicalName)
   where
 
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.Bool using (true; false)
-open import Data.Maybe using (just; nothing)
+open import Data.Bool.Base using (true; false)
+open import Data.Maybe.Base using (just; nothing)
 open import Data.Maybe.Properties using (just-injective)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂)
@@ -571,11 +571,10 @@ check-need .(room-checks src) .(L.lift src fs₀ p) (mkRunLow src fs₀ p refl r
                (sym (tbl-room src noroom)) (sym (before-suc o-start (room-checks src) p f)))
   where
     import Data.List
-    open import Data.List.Relation.Unary.All using (All)
     open import Once.CCC.Machine.FrameFree using (ImageI)
     open import Once.CCC.Codegen.RoomChecks using (till-check)
     open import Once.CCC.Codegen.StackDepth using (o-start)
-    open import Relation.Binary.PropositionalEquality using (cong₂)
+    open import Relation.Binary.PropositionalEquality.Core using (cong₂)
     open import Once.CCC.Codegen.RoomChecksFacts using (module CheckK; image-noroom; tbl-room; NoRoom)
     open CheckK {FS} using (check-k; before-suc)
     noroom : NoRoom src
@@ -587,7 +586,7 @@ check-need .(room-checks src) .(L.lift src fs₀ p) (mkRunLow src fs₀ p refl r
 -- into an entry (`em-guard`, across the checks)
 ------------------------------------------------------------------------
 open import Once.CCC.Codegen.StackDepth using (Cert; o-start; kind; entry-k)
-open import Once.CCC.Codegen.RoomChecks using (tbl; pick; room-checks-def)
+open import Once.CCC.Codegen.RoomChecks using (tbl)
 open import Once.CCC.Codegen.RoomChecksFacts using (module PickCert; module NoFall; image-noroom; tbl-room; NoRoom)
 open PickCert {FS} using (pick-cert)
 open NoFall {FS} using (FF; FF-room; leaves?)

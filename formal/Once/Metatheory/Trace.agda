@@ -15,13 +15,13 @@ open import Once.Spec.Signature using (Event)
 
 module Once.Metatheory.Trace where
 
-open import Data.List using (List; []; _∷_)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Nat using (ℕ; zero; suc)
-open import Data.Product using (∃-syntax; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Function using (flip)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Data.List.Base using (List; []; _∷_)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Nat.Base using (ℕ; zero; suc)
+open import Data.Product.Base using (∃-syntax; _×_; _,_; proj₁; proj₂)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+open import Function.Base using (flip)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Delay using (Delay; module Delay; now; _⇓_; now⇓; later⇓; _≈⟨_⟩_)
 open import Once.Spec.Trace using (End; returned; halted; exhausted; Tr; module Tr; EndRel; returned≈; halted≈; exhausted≈; StepRel; _≈ᵗ⟨_⟩_; module _≈ᵗ⟨_⟩_; _⊑ᵗ⟨_⟩_; module _⊑ᵗ⟨_⟩_)
 

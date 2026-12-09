@@ -15,32 +15,17 @@
 
 module Once.Adequacy.CoreFileWF where
 
-import Data.Nat
-open import Data.List using (List; []; _∷_; _++_; map)
-open import Data.List.Membership.Propositional using (_∈_)
+open import Data.List.Base using (List; []; _∷_; map)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
-import Data.List.Relation.Unary.All
 open import Data.List.Relation.Unary.All.Properties using (++⁺)
-open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
-open import Data.Maybe using (just; nothing)
 open import Data.List.Relation.Unary.AllPairs using ([])
-open import Data.Nat using (ℕ; s≤s; z≤n)
-open import Data.Product using (_×_; _,_; proj₁; proj₂)
-open import Data.String using (String)
-open import Data.Sum using (_⊎_)
-open import Data.Unit using (tt)
-open import Data.Bool using (true; false)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
-open import Once.CCC.Codegen.ImageSymbols using (adefs; arefs; entry-symbol)
-open import Once.CCC.Label using (e-thunk; e-fn)
-open import Once.CCC.Codegen.ImageExterns using (image-externs; ext-syms; ext-sym; ext-at; Defs; ImageWF)
+open import Data.Product.Base using (_×_; _,_; proj₁)
+open import Data.Unit.Base using (tt)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong)
+open import Once.CCC.Codegen.ImageExterns using (Defs)
 open import Once.Target.AsmSymbol using (AsmSym)
-open import Once.Target.SymbolValid using (once-symbol-path-asm)
-open import Once.Target.Backend using (file-table)
 open import Once.Arith.Machine.IR using (ArithBlock)
-open import Once.SigOp.Info using (SigOpInfo; SigOpSem; blockV; primV; ffiV; callsV; emitsV; haltsV; module SigOpInfo)
 open import Once.CCC.Machine.SMCore
-import Once.Compile.Emit as C
 open import Once.Adequacy.ImageValid using (adefs-asm; block-syms-asm; entry-asm)
 
 -- (used by each arch's file, `CoreFileWF.<Arch>`)

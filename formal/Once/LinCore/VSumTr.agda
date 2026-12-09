@@ -16,18 +16,18 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_)
+open import Data.Nat using (ℕ; suc; _+_)
 import Data.Nat
 import Data.Nat.Properties
-open import Data.Bool using (Bool; true; false)
-open import Data.List using (List; []; _∷_)
+open import Data.Bool.Base using (Bool; true; false)
+open import Data.List.Base using (List; []; _∷_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Maybe using (Maybe; just)
 import Data.Maybe.Properties
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Unit using (tt)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Data.Unit.Base using (tt)
 open import Data.Empty using (⊥-elim)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
@@ -44,7 +44,7 @@ open import Once.LinCore.Core fmt using (Sig; module Sig; sig)
 open import Once.LinCore.Keys fmt bw using (Univ; cty)
 open import Once.LinCore.Values fmt bw using (Id)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
-open import Once.LinCore.VCode fmt using (VFun; VBlock; vblock; VCode; VIns; vld; vop; vmov; vfreec; brt; jmp; _⨾_; module Step; module Machine)
+open import Once.LinCore.VCode fmt using (VFun; VBlock; vblock; VCode; vld; vmov; jmp; module Step; module Machine)
 open import Once.LinCore.VLower fmt bw using (cellLink; module Lowering)
 open import Once.LinCore.VSumLoop fmt ans bw using (module L)
 open import Once.LinCore.VSumBody fmt ans bw using (module B)

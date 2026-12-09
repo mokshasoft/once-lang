@@ -15,14 +15,14 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_)
+open import Data.Nat using (ℕ; suc; _+_)
 import Data.Nat
 open import Data.Bool using (Bool; true; false; if_then_else_)
-open import Data.List using (List; []; _∷_; _++_; length)
-open import Data.Product using (_×_; _,_)
-open import Data.Unit using (⊤; tt)
+open import Data.List.Base using (List; []; _∷_; _++_; length)
+open import Data.Product.Base using (_,_)
+open import Data.Unit.Base using (tt)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore using (AbstractInstr; LocState; module LocState)
@@ -30,8 +30,7 @@ open import Once.LinCore.Flat using (Base; Lit)
 
 module Once.LinCore.VTrStr (fmt : TargetNum) (bw : Base → ℕ) where
 
-open import Once.LinCore.VCode fmt using (VFun; VIns; VCode; module Machine; module Step; _⨾_;
-                                          vmov; vld; vaddr; valloc; vfree; vlit; vtag; vcode; vnz; vst; vop; vcall; vcallc; vfreec)
+open import Once.LinCore.VCode fmt using (VFun; module Machine; module Step; _⨾_; vmov; vld; vaddr; valloc; vfree; vlit; vtag; vcode; vnz; vst; vop; vcall; vcallc; vfreec)
 open import Once.LinCore.VLower fmt bw using (Nm; ldN; stN)
 import Once.LinCore.VRes
 

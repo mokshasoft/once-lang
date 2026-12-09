@@ -19,23 +19,23 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _<ᵇ_; _≤_; _<_)
+open import Data.Nat using (ℕ; suc; _+_; _<ᵇ_; _≤_; _<_)
 open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.List using (List; []; _∷_; _++_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All
 open import Data.List.Relation.Unary.All.Properties using (++⁺)
-open import Data.Product using (_×_; _,_; proj₁; proj₂)
-open import Data.Unit using (tt)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Data.Unit.Base using (tt)
 import Once.LinCore.VPlaced
 import Once.LinCore.VCheck
-open import Relation.Nullary using (¬_)
+open import Relation.Nullary.Negation.Core using (¬_)
 open import Data.Empty using (⊥-elim)
 open import Once.Type using (FitsInReg; fits-int; fits-float)
 open import Once.Semantics.Machine using (LitPayload)
 import Data.Nat
 import Data.Nat.Properties
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.CCC.Label using (EntryId)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
@@ -49,7 +49,6 @@ import Once.LinCore.EmitJump
 open import Once.LinCore.VCode fmt using (VFun; VIns; vmov; vld; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vnz)
 open import Once.LinCore.EmitFlat {FS} using (runS)
 open import Once.LinCore.EmitJoint fmt {FS} using (Keeps; runS-keeps)
-import Once.LinCore.EmitJoint
 open import Once.LinCore.EmitFrames {FS} using (OkRun; OkBRun; Free; FreeB; runS-other; runS-slot; runS-saved; runS-fret)
 open import Once.LinCore.EmitRet fmt {FS} using (keeps-cur)
 open import Once.LinCore.EmitCall fmt {FS} using (module Calls)
@@ -164,10 +163,10 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
 -- ★★ (D577) THE RELATION: the running function's `Run` and the frames below it
 ----------------------------------------------------------------------
 
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Maybe using (Maybe; just; nothing; maybe′)
-open import Data.Product using (Σ)
-open import Relation.Binary.PropositionalEquality using (trans; cong; subst)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+open import Data.Maybe.Base using (just; nothing; maybe′)
+open import Data.Product.Base using (Σ)
+open import Relation.Binary.PropositionalEquality.Core using (trans; cong; subst)
 open import Once.LinCore.VCode fmt using (module Step; module Machine; VCode; _⨾_)
 open import Once.LinCore.VAlloc fmt using (memN; useI; defI; unionN)
 open import Once.LinCore.VCheck fmt using (module Defd)
@@ -417,10 +416,10 @@ module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
 ----------------------------------------------------------------------
 
 open import Once.LinCore.EmitStop fmt {FS} using (NS; ns-lit; ns-tag; ns-code; ns-heap)
-open import Once.LinCore.EmitFrames {FS} using (Ok; OkB; InF; Away)
-open import Once.LinCore.EmitPost fmt {FS} using (okval; ∧-t; module P)
+open import Once.LinCore.EmitFrames {FS} using (InF; Away)
+open import Once.LinCore.EmitPost fmt {FS} using (okval; module P)
 open import Once.LinCore.EmitLit fmt {FS} using (module Rel)
-open import Once.CCC.Machine.Locations using (ValueLocation; AtStack; AtDynamic)
+open import Once.CCC.Machine.Locations using (AtStack; AtDynamic)
 open MemOps {FS} using (readLoc)
 open FlatMachine {FS} using (straight-at; flat-step-straight)
 open ExecFinal {FS} using (exec-load-with-value)

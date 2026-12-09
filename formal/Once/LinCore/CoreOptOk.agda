@@ -25,15 +25,15 @@ open import Once.IR.Semantics.Trace using (FFIAnswers)
 
 module Once.LinCore.CoreOptOk (fmt : TargetNum) (ans : FFIAnswers) where
 
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Nat using (ℕ)
-open import Data.List using (List)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Unit using (⊤; tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym)
+open import Data.Maybe.Base using (just; nothing)
+open import Data.Nat.Base using (ℕ)
+open import Data.List.Base using (List)
+open import Data.Product.Base using (Σ; _×_; _,_)
+open import Data.Unit.Base using (tt)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; sym)
 open import Once.IR.Semantics.Event using (SigOpEvent)
 open import Once.IR.Semantics.Trace using (T; ret; Interp; run)
-open import Data.Sum using (_⊎_; inj₁)
+open import Data.Sum.Base using (_⊎_; inj₁)
 open import Once.IR.Semantics.Iterative using (T∞; return∞)
 open import Once.Denotation.Approx using (approx)
 open import Once.LinCore.Core fmt

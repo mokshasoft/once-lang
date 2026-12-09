@@ -15,22 +15,19 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _<ᵇ_; _≡ᵇ_)
-open import Data.Bool using (Bool; true; false; if_then_else_; _∧_)
-open import Data.List using (List; []; _∷_; _++_)
+open import Data.Nat using (ℕ; suc; _+_; _<ᵇ_)
+open import Data.Bool using (true; false; if_then_else_)
+open import Data.List.Base using (List; []; _∷_)
 open import Data.Maybe using (Maybe; just; nothing)
 import Data.Maybe
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 import Data.Nat
-import Data.Nat.Properties
-open import Data.Empty using (⊥; ⊥-elim)
-open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; cong₂; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
-open import Once.Spec.Name using (CanonicalName)
 open import Once.CCC.Label using (EntryId)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
-open import Once.CCC.Machine.Locations using (ValueLocation; AtStack; AtDynamic)
+open import Once.CCC.Machine.Locations using (AtStack)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.LinCore.Flat using (Lit)
 open import Once.Type using (fits-int; fits-float)
@@ -50,9 +47,9 @@ open FlatState using (floc; falloc; fpc)
 open MemOps {FS} using (readLoc)
 open AbstractExec {FS} using (reg-guard; reg-rd)
 open ExecFinal {FS} using (exec-load-with-value)
-open import Once.LinCore.EmitStop fmt {FS} using (module Stopped; NS; ns-tag; HeapNS; module Words)
+open import Once.LinCore.EmitStop fmt {FS} using (module Stopped; ns-tag; HeapNS; module Words)
 
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 
 -- ★ the flat machine's `out-nz`, stopping at a halt
 nzF : FlatState → FlatState

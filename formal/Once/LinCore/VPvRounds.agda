@@ -14,10 +14,10 @@ open import Once.Spec.Numerics using (TargetNum)
 
 module Once.LinCore.VPvRounds (fmt : TargetNum) where
 
-open import Data.Nat using (ℕ; zero; suc)
+open import Data.Nat.Base using (ℕ; zero; suc)
 open import Data.Bool using (Bool; true; false; if_then_else_)
-open import Data.List using (List; []; _∷_; map)
-open import Data.Product using (proj₁)
+open import Data.List.Base using (List; map)
+open import Data.Product.Base using (proj₁)
 open import Once.LinCore.VCode fmt using (VBlock; module VBlock)
 open import Once.LinCore.VAlloc fmt using (module Walk; lookupL; paramsOf; liveIns)
 

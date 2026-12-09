@@ -24,16 +24,16 @@
 open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
 open FrameSemantics using (frame-word)
 open import Once.CCC.Target.RiscV64.Syntax using (slot-size)
-open import Relation.Binary.PropositionalEquality using (_≡_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 
 module Once.Adequacy.ArchCorrectness.RiscV64.FlatCorrespondence
   (FS : FrameSemantics)
   (word-eq : frame-word FS ≡ slot-size)
   where
 
-open import Data.Nat using (ℕ; zero; suc; s≤s)
-open import Relation.Binary.PropositionalEquality using (refl; trans)
-open import Relation.Nullary using (¬_)
+open import Data.Nat.Base using (ℕ; zero; suc; s≤s)
+open import Relation.Binary.PropositionalEquality.Core using (refl; trans)
+open import Relation.Nullary.Negation.Core using (¬_)
 open import Data.Empty using (⊥-elim)
 
 import Once.CCC.Target.RiscV64.Semantics as R

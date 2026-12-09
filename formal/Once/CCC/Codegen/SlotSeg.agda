@@ -13,16 +13,16 @@ open import Once.CCC.Label using (LabelId)
 
 module Once.CCC.Codegen.SlotSeg where
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_; z≤n; s≤s)
+open import Data.Nat.Base using (ℕ; zero; suc; _+_; _≤_; _<_; z≤n; s≤s)
 open import Data.Nat.Properties using
   (≤-refl; ≤-trans)
-open import Data.Bool using (Bool; true; false; _∧_)
-open import Data.Product using (_×_; _,_; Σ)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.List using (List; []; _∷_; _++_; length)
+open import Data.Bool.Base using (Bool; true; false; _∧_)
+open import Data.Product.Base using (_×_; _,_; Σ)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+open import Data.List.Base using (List; []; _∷_; _++_; length)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; cong)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; subst; cong)
 
 open import Once.CCC.Machine.SMCore using (blocks-layout)
 open import Once.CCC.Machine.SMCore using

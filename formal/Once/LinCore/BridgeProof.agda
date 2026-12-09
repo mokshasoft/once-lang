@@ -20,17 +20,17 @@
 {-# OPTIONS --guardedness #-}
 
 open import Agda.Builtin.Equality using (_≡_; refl)
-open import Relation.Binary.PropositionalEquality using (subst; subst₂; sym)
-open import Data.Unit using (⊤; tt)
-open import Data.Product using (_×_; _,_; proj₁; proj₂)
-open import Data.Sum using (inj₁; inj₂)
+open import Relation.Binary.PropositionalEquality.Core using (subst; subst₂; sym)
+open import Data.Unit.Base using (tt)
+open import Data.Product.Base using (_,_)
+open import Data.Sum.Base using (inj₁; inj₂)
 open import Data.Sum.Relation.Binary.Pointwise using () renaming (inj₁ to ⊎₁; inj₂ to ⊎₂)
-open import Data.Maybe using (just; nothing)
+open import Data.Maybe.Base using (just; nothing)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers; unlinkedT)
 open import Once.IR.Semantics.Iterative using (embed)
 open import Once.Spec.Grade using (fin; eff)
-open import Once.IRTy using (IRTy; ⌊_⌋; WellFormedFI; ⟦_⟧TI; μ-type; ν-type; _*_; _+_; _⇛[_]_)
+open import Once.IRTy using (IRTy; ⌊_⌋; WellFormedFI; ⟦_⟧TI; μ-type; ν-type; _*_)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo)
 open import Once.Denotation.DenotTrace using (evalᴰ; CallEnv; callEnv)
@@ -39,12 +39,10 @@ import Once.IR as M
 import Once.LinCore.FromIR
 import Once.LinCore.Bridge
 import Once.LinCore.Bisim
-import Once.LinCore.Pass
 
 module Once.LinCore.BridgeProof (fmt : TargetNum) (ans : FFIAnswers) where
 
 open import Once.LinCore.Core fmt
-open import Once.IR.Semantics.Trace using (T; ret)
 open import Once.IR.Semantics.Iterative using (T∞)
 open import Once.LinCore.NbEPLinCore fmt ans
 open Once.LinCore.FromIR fmt

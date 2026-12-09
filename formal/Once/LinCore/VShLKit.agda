@@ -11,30 +11,29 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _≡ᵇ_)
+open import Data.Nat using (ℕ; suc; _+_; _≡ᵇ_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.LinCore.Flat using (Base)
 
 module Once.LinCore.VShLKit (fmt : TargetNum) (bw : Base → ℕ) {FS : FrameSemantics} where
 
-open import Data.Bool using (Bool; true; false; _∧_; _∨_)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.List using (List; []; _∷_; _++_; length; take; drop; map)
+open import Data.Bool.Base using (true; false; _∨_)
+open import Data.Maybe.Base using (Maybe; just)
+open import Data.List using (List; []; _∷_; _++_; length; drop; map)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Unit using (⊤; tt)
+open import Data.Product.Base using (_,_; proj₁; proj₂)
+open import Data.Unit.Base using (tt)
 import Data.List.Properties
 import Data.Nat.Properties
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Once.CCC.Machine.SMCore using (AbstractInstr)
 open import Once.LinCore.Flat using (Lit)
 open import Once.LinCore.Image fmt bw
 open import Once.LinCore.Keys fmt bw using (Univ; cty)
-open import Once.LinCore.VCode fmt using (VFun; VBlock; vblock; module VBlock; VIns; VCode; _⨾_; jmp; brt; ret; leave; vtag; vld; vst; vfree)
-open import Once.LinCore.VAlloc fmt using (memN; useI; defI; blockAt)
-open import Once.LinCore.VShScope fmt using (_⊆_; ⟨_⟩; mem-++′; ⊆-++ˡ; _∈ₙ_; ∈h; ∈t; ∈ₙ-mem; mem-∈ₙ)
+open import Once.LinCore.VCode fmt using (VFun; vtag)
+open import Once.LinCore.VAlloc fmt using (memN; blockAt)
+open import Once.LinCore.VShScope fmt using (_⊆_; ⟨_⟩)
 open import Once.LinCore.VPvValid fmt using (mem-++ˡ; mem-++ʳ)
 open import Once.LinCore.VLower fmt bw
 open import Once.LinCore.VShLBase fmt bw {FS}

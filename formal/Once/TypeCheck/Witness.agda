@@ -14,7 +14,7 @@
 ------------------------------------------------------------------------
 
 open import Data.Fin using (Fin)
-open import Data.Nat using (ℕ)
+open import Data.Nat.Base using (ℕ)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.Spec.Signature using (Signature)
 open import Once.Spec.Core.Syntax using (Defs)
@@ -22,13 +22,13 @@ open import Once.Spec.Type using (KCtx; Type)
 
 module Once.TypeCheck.Witness (Σ : Signature) {s : ℕ} (S : Defs s) (nm : Fin s → CanonicalName) (Ok : Fin s → Set) (OkS : CanonicalName → Type → Set) {m : ℕ} (Δ : KCtx m) where
 
-open import Data.Bool using (true)
-open import Data.Integer using (ℤ)
+open import Data.Bool.Base using (true)
+open import Data.Integer.Base using (ℤ)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.Product using (Σ-syntax; _,_)
-open import Data.Nat using (_<_)
-open import Relation.Binary.PropositionalEquality using (_≡_)
-open import Relation.Nullary using (¬_)
+open import Data.Product.Base using (Σ-syntax; _,_)
+open import Data.Nat.Base using (_<_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_)
+open import Relation.Nullary.Negation.Core using (¬_)
 open import Once.Spec.Grade using (Quantity; Many; One; Purity; pure; mk-kind; _⊑π_)
 open import Once.Spec.Type using (Ty; Type; TySub; Respects; WFFun; Occurs; _⟨_⟩; _⇒[_]_; _*_; _+_; Unit; Int; Float; μ; ⟦_⟧F)
 open import Once.Spec.Sub using (_<:_; _⊔_≔_)

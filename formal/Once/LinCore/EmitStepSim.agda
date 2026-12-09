@@ -20,25 +20,19 @@ import Once.LinCore.VAlloc
 import Once.LinCore.VCheck
 import Once.LinCore.VPlaced
 import Once.LinCore.VCheckSound
-import Once.LinCore.EmitImage
 import Once.LinCore.LabelCount
-import Data.List.Properties
-import Once.LinCore.EmitOp
 import Once.LinCore.EmitVop
 import Once.LinCore.EmitJump
-import Once.LinCore.EmitFlat
 import Once.LinCore.EmitJoint
 open import Data.Bool using (Bool; true; false; if_then_else_)
-open import Data.List using (List; []; _∷_; _++_; length)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Unit using (⊤; tt)
-open import Data.Empty using (⊥)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
-open import Relation.Nullary using (¬_)
-import Relation.Nullary
-import Once.CCC.Label
+open import Data.List.Base using (List; []; _∷_; _++_; length)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Sum.Base using (inj₁; inj₂)
+open import Data.Unit.Base using (⊤; tt)
+import Data.Empty
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
+open import Relation.Nullary.Negation.Core using (¬_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; Lit)
@@ -48,8 +42,8 @@ open import Once.CCC.Machine.Locations using (AtDynamic)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
 open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
-open import Once.CCC.Label using (e-fn; e-thunk; _≟ᴱ_)
-open import Data.List.Relation.Unary.All using (All; []; _∷_)
+open import Once.CCC.Label using (e-fn; e-thunk)
+open import Data.List.Relation.Unary.All using ([]; _∷_)
 open import Once.Memory.HeapAddress using (offsetHL)
 import Data.Nat
 import Data.Nat.Properties
@@ -66,8 +60,7 @@ open import Once.LinCore.EmitStep fmt ans bw using (StepSim; one; Seg; module Se
 open import Once.LinCore.Core fmt using (Sig; module Sig)
 open import Once.SigOp.Info using (module SigOpInfo)
 import Once.LinCore.EmitRegEx
-open import Once.LinCore.EmitAssemble fmt using (gets-total; module Assemble; module AssembleSt; module AssembleOp; module AssembleJmp;
-                                                 module AssembleBrt; module AssembleRet; module AssembleCall; module RunFrames)
+open import Once.LinCore.EmitAssemble fmt using (gets-total; module Assemble; module AssembleSt; module AssembleOp; module AssembleJmp; module AssembleBrt; module AssembleRet; module AssembleCall)
 open import Once.LinCore.EmitCall fmt using (module Calls)
 open import Once.LinCore.EmitStop fmt using (module Stopped)
 open import Once.LinCore.EmitRSig fmt using (module RegAns)

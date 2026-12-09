@@ -27,14 +27,14 @@
 {-# OPTIONS --guardedness #-}
 
 open import Data.Nat using (ℕ; _≤_)
-open import Data.List using (List; []; _∷_)
+open import Data.List.Base using (List; []; _∷_)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All)
-open import Data.Bool using (true)
-open import Data.Maybe using (nothing)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (inj₁)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; subst; sym; cong)
+open import Data.Bool.Base using (true)
+open import Data.Maybe.Base using (nothing)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Sum.Base using (inj₁)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; subst; sym)
 open import Once.SigOp.Info using (SigOpInfo)
 open import Once.LinCore.Flat using (Base)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi)
@@ -54,7 +54,6 @@ open import Once.LinCore.VCode (fs-numerics Mach) using (VFun; module VFun; modu
 open import Once.LinCore.MachineLit Mach bw using (ldConst; wordOf)
 open import Once.LinCore.Lowered (fs-numerics Mach) (fs-ffi Mach) bw using (Lowered; module Lowered)
 import Once.LinCore.BudgetSound
-import Once.LinCore.LayerSim
 import Once.LinCore.VRunTr
 import Once.LinCore.VEmit
 import Once.LinCore.VCheckSound
@@ -73,7 +72,6 @@ import Once.LinCore.VApexW
 import Once.LinCore.VApexFacts
 import Once.LinCore.VApexEq
 import Once.LinCore.VBaseE
-import Once.LinCore.VOwedApex
 
 module L {Γ} (ds : Defs Γ) (f : LTm Γ One One)
          -- the emission's register count and the arch's register SigOps (`VEmit.Emit`)

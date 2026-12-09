@@ -16,14 +16,14 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 
 module Once.CCC.Machine.FlatLeaf (FS : FrameSemantics) where
 
-open import Data.Nat using (ℕ; zero; suc; _+_)
-open import Data.Nat.Properties using (+-assoc; +-identityʳ)
+open import Data.Nat using (_+_)
+open import Data.Nat.Properties using (+-assoc)
 import Data.Nat
 import Data.Nat.Properties
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Maybe.Properties using (just-injective)
 open import Data.Product using (_×_; _,_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂)
 
 open import Once.Semantics.Machine using (module Value)
 open Value using (⟦_⟧)

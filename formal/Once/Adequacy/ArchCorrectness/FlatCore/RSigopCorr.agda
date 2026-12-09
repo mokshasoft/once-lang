@@ -12,13 +12,13 @@
 
 open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
 open FrameSemantics using (frame-word)
-open import Data.Nat using (ℕ; NonZero; _+_; _*_)
-open import Data.Bool using (Bool; true; false; _∧_)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.List using (List; []; _∷_)
-open import Data.Product using (_×_; _,_; proj₁; proj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; sym; trans)
-open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (RegRoles; role-of)
+open import Data.Nat using (ℕ; NonZero; _+_)
+open import Data.Bool.Base using (Bool; true; false; _∧_)
+open import Data.Maybe.Base using (Maybe; just)
+open import Data.List.Base using ([]; _∷_)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong; sym; trans)
+open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (RegRoles)
 
 module Once.Adequacy.ArchCorrectness.FlatCore.RSigopCorr
   (FS : FrameSemantics)

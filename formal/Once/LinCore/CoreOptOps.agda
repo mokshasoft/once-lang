@@ -17,24 +17,24 @@
 
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.LinCore.Flat using (Base)
-open import Data.Nat using (ℕ)
+open import Data.Nat.Base using (ℕ)
 
 module Once.LinCore.CoreOptOps (fmt : TargetNum) (bw : Base → ℕ) where
 
-open import Data.List using (List; []; _++_)
+open import Data.List.Base using (List; []; _++_)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-++⁻)
 open import Data.List.Relation.Binary.Subset.Propositional using (_⊆_)
-open import Data.Maybe using (Maybe; just; nothing; _>>=_)
+open import Data.Maybe.Base using (Maybe; just; nothing)
 import Data.Bool
-open import Data.Product using (Σ; _×_; _,_)
+open import Data.Product.Base using (_×_; _,_)
 open import Data.Sum using (inj₁; inj₂)
-open import Data.Unit using (⊤; tt)
+open import Data.Unit.Base using (⊤; tt)
 open import Once.LinCore.Core fmt
-open import Once.LinCore.CoreOpt fmt using (m1; m2; blk?; gd?; wordsOnly; KEnv; kid; kω; kωᶜ; k⊗; sub; go; subBev; subFst; subSnd; onlyId)
+open import Once.LinCore.CoreOpt fmt using (m1; blk?; gd?; wordsOnly; KEnv; kid; kω; kωᶜ; k⊗; sub; go; subBev; subFst; subSnd; onlyId)
 open import Once.LinCore.CoreOptL fmt
 open import Once.LinCore.CoreOptM fmt using (OkM; okTriv; m1-ok; m2-ok; bind-ok)
-open import Once.LinCore.Keys fmt bw using (ps; tmGot; defsGot; _⊹_; module Program; module Univ)
+open import Once.LinCore.Keys fmt bw using (ps; tmGot; defsGot; module Program; module Univ)
 
 ------------------------------------------------------------------------
 -- Lists inside `Z`

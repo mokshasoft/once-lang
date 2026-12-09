@@ -16,24 +16,23 @@
 
 open import Data.Nat using (ℕ; zero; suc; _≤_; _+_)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.List using (List; []; _∷_; _++_; map)
+open import Data.List.Base using (List; []; _∷_; _++_; map)
 open import Data.Maybe using (Maybe; just; nothing)
 import Data.Maybe
 import Data.Bool
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Unit using (tt)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 import Data.Maybe.Properties
 import Data.Nat.Properties
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
-open import Function using (case_of_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
+open import Function.Base using (case_of_)
 open import Once.LinCore.Flat using (Base)
 open import Once.Type using (fits-int; fits-float)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi; module FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
-open import Once.IR.Semantics.Event using (SigOpEvent)
 import Once.IR.Semantics.Trace as TM
 open import Once.IR.Semantics.Out using (end-of-left; _▹_)
 open import Data.Nat.Properties using (+-comm; +-identityʳ; ≤-trans; m≤m+n)
@@ -44,7 +43,7 @@ open import Once.Denotation.Approx using (approx; endAp)
 open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
 import Once.IR
 import Once.IRTy
-open import Once.Denotation.Program using (IRFun; tableEnv; tableCalls; LinkedProgram; irProgram)
+open import Once.Denotation.Program using (IRFun; tableEnv)
 import Once.LinCore.RunOps
 import Once.Denotation.DenotTrace as DT
 import Once.LinCore.ExprTable
@@ -58,18 +57,18 @@ private
   ans = fs-ffi Mach
   ι   = FrameSemantics.fs-interp Mach
 
-open import Once.LinCore.Core fmt using (Defs; LTm; One; Sig; lit; sig; module Defs; module Sig)
-open import Once.LinCore.Flat using (funit; Base; int; float; ⟦_⟧b; Lit)
+open import Once.LinCore.Core fmt using (Defs; LTm; One; Sig; sig; module Defs; module Sig)
+open import Once.LinCore.Flat using (Base; int; float; ⟦_⟧b)
 open Sig using (info)
 open import Once.LinCore.NbEPLinCore fmt ans using (⟦_⟧D; module Sem)
-open import Once.LinCore.Events fmt ans bw using (Run; ios; Outcome; gives; stop; OpPath; er)
-open import Once.LinCore.Values fmt bw using (MV; mone; Trace; mvF)
+open import Once.LinCore.Events fmt ans bw using (Run; ios; Outcome; gives; stop)
+open import Once.LinCore.Values fmt bw using (mone; Trace)
 import Once.LinCore.Events
 open import Once.LinCore.Plain fmt ans bw using (Plain)
-open import Once.LinCore.Code fmt bw using (_∣_; Sh; Cfg; start)
+open import Once.LinCore.Code fmt bw using (_∣_; start)
 open import Once.LinCore.Total fmt ans bw using (World; exec; Ran; module Ran)
 open import Once.LinCore.Pass fmt ans using (⟦_⟧P; ev; pass-okᶠ; pass-okP)
-open import Once.LinCore.PassTr fmt using (Prog; IR; trP; tr)
+open import Once.LinCore.PassTr fmt using (IR)
 import Once.LinCore.BudgetSound
 import Once.LinCore.OpMachine
 open import Once.LinCore.Total fmt ans bw using (WTr)
@@ -85,7 +84,7 @@ open import Once.LinCore.Total fmt ans bw using (CutOp)
 module BudgetSound = Once.LinCore.BudgetSound fmt ans bw
 open import Once.LinCore.Image fmt bw using (Codeᴵ; halted)
 open import Once.LinCore.ImageRun fmt ans bw using (Ret; []ʳ)
-open import Once.LinCore.ImageSim fmt ans bw using (StepsI; loops)
+open import Once.LinCore.ImageSim fmt ans bw using (StepsI)
 open import Once.LinCore.ImageSimRun fmt ans bw using (image-noleak; image-halts; image-cut)
 open import Once.LinCore.StepOp fmt ans bw using (evsOf; ioEvent)
 open import Once.LinCore.Lowered fmt ans bw using (Lowered; module Lowered; f-end; f-halt; mainᴵ)

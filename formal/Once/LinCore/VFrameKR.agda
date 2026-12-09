@@ -10,11 +10,11 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ)
+open import Data.Nat.Base using (ℕ)
 open import Data.List using (List; [])
-open import Data.Maybe using (Maybe)
-open import Data.Product using (_×_; _,_)
-open import Data.Unit using (⊤; tt)
+open import Data.Maybe.Base using (Maybe)
+open import Data.Product.Base using (_×_; _,_)
+open import Data.Unit.Base using (⊤; tt)
 import Relation.Binary.PropositionalEquality
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)

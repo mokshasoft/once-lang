@@ -14,21 +14,21 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _≤_)
+open import Data.Nat using (ℕ; _+_; _≤_)
 import Data.Nat
-open import Data.Nat.Properties using (≤-trans; ≤-refl; n≤1+n; suc-injective; m≤n+m)
-open import Data.Bool using (Bool; true; false; if_then_else_)
-open import Data.List using (List; []; _∷_; _++_; length; replicate)
+open import Data.Nat.Properties using (≤-trans; ≤-refl; n≤1+n)
+open import Data.Bool using (true; false; if_then_else_)
+open import Data.List.Base using (List; []; _∷_; _++_; length)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.List.Properties using (++-assoc; ++-identityʳ; length-++; length-replicate)
+open import Data.List.Properties using (++-assoc; ++-identityʳ; length-++)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All as All
 open import Data.List.Relation.Unary.All.Properties using (++⁺)
-open import Data.Maybe using (Maybe; just; nothing; maybe′)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Unit using (⊤; tt)
-open import Function using (case_of_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
+open import Data.Maybe.Base using (just; maybe′)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Unit.Base using (⊤; tt)
+open import Function.Base using (case_of_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
@@ -41,7 +41,7 @@ module Once.LinCore.VStepLoop
   where
 
 open import Once.LinCore.Core fmt using (One; Defs; LTm; LTy; _⊕t_)
-open import Once.LinCore.Values fmt bw using (wsz; MV; minl; minr)
+open import Once.LinCore.Values fmt bw using (wsz; MV; minr)
 open import Once.LinCore.VWords fmt ans bw using (module VRelW)
 open import Once.LinCore.Image fmt bw using (Codeᴵ; loop; _⨾_; case; end)
 open import Once.LinCore.ImageRun fmt ans bw using (Ret; StepI; _∷ⁱ_)
@@ -54,8 +54,8 @@ open import Once.LinCore.VBaseR fmt ans bw using (inj-keep)
 open import Once.LinCore.VCode fmt using (VFun; VBlock; vblock; jmp; module Machine; module Step)
 open import Once.LinCore.VLower fmt bw using (Nm; Nms; _∥ₙ_; St; module St; freshN; freshV; reserve; module Lowering)
 open import Once.LinCore.VLowAt fmt bw
-open import Once.LinCore.VLowBlocks fmt bw using (freshN-≤; module G; bAt)
-open import Once.LinCore.LayerSim fmt ans bw using (vctrl; vctrls; ctrlC)
+open import Once.LinCore.VLowBlocks fmt bw using (freshN-≤; module G)
+open import Once.LinCore.LayerSim fmt ans bw using (vctrl; ctrlC)
 import Once.LinCore.VRel
 import Once.LinCore.VBaseR
 import Once.LinCore.VNames

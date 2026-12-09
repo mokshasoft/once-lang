@@ -18,15 +18,15 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 
 module Once.CCC.Codegen.AllocExpandEmitted {FS : FrameSemantics} where
 
-open import Data.List using (List; []; _∷_; _++_; length)
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.List.Base using (List; []; _∷_; _++_; length)
+open import Data.Maybe using (Maybe; just)
 open import Data.Nat using (ℕ; zero; suc; _+_)
 import Data.Nat.Properties
-open import Data.Product using (Σ; _×_; _,_)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Product.Base using (Σ; _×_; _,_)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 import Data.Empty
 import Data.Maybe
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open FlatMachine {FS} using (fetch)
@@ -114,7 +114,7 @@ data Gen : AbstractInstr → Set where
   g-ctrl  : ∀ c → GenCtrl c → Gen (instr-ctrl c)
 
 module Code (C : Classes) (small : 3 + count C ≤ rec-size) (in-range : ∀ k → cls C k < count C) (fits : ∀ k → k ≤ bsz C k) where
-  open import Data.Nat.Properties using (<-≤-trans; ≤-trans; +-monoʳ-<; ≤-<-trans; m≤m+n)
+  open import Data.Nat.Properties using (<-≤-trans; ≤-trans; +-monoʳ-<; m≤m+n)
 
   head< : ∀ c → c < count C → RecW (head-word c)
   head< c lt = <-≤-trans (+-monoʳ-< 3 lt) small
@@ -359,7 +359,7 @@ open import Once.CCC.Codegen.RoomReserve using (∈-reserve; ∈-reserve-back)
 open import Once.CCC.Codegen.StackDepth using (own; o-start)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Bool using (Bool; true; false; if_then_else_)
+open import Data.Bool using (true; false; if_then_else_)
 open import Once.SigOp.Info using (SigOpInfo)
 
 checks-sig : ∀ T o t {A B} (si : SigOpInfo A B) → instr-sigop si ∈ checks T o t → instr-sigop si ∈ t

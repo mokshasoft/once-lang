@@ -21,15 +21,15 @@ open import Once.IR.Semantics.Trace using (FFIAnswers)
 
 module Once.LinCore.CoreOptRel (fmt : TargetNum) (ans : FFIAnswers) where
 
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (inj₁; inj₂)
+open import Data.Product.Base using (_,_; proj₁; proj₂)
+open import Data.Sum.Base using (inj₁; inj₂)
 open import Data.Sum.Relation.Binary.Pointwise using (Pointwise)
 import Data.Sum.Relation.Binary.Pointwise as PW
-open import Data.Unit using (⊤; tt)
+open import Data.Unit.Base using (tt)
 import Data.Bool
 open import Once.LinCore.Flat using (Lit)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; subst)
-open import Once.IR.Semantics.Iterative using (T∞; return∞; _>>=∞_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong; subst)
+open import Once.IR.Semantics.Iterative using (T∞)
 open import Once.LinCore.Core fmt
 open import Once.LinCore.NbEPLinCore fmt ans
 open Sem using (Lᶜ; Lg; bcataC; travS)

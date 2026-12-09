@@ -15,11 +15,11 @@
 module Once.Denotation.ScopeRefs where
 
 open import Data.Product using (_×_; Σ)
-open import Data.Maybe using (just)
-open import Data.String using (String)
-open import Relation.Binary.PropositionalEquality using (_≡_)
+open import Data.Maybe.Base using (just)
+open import Data.String.Base using (String)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 open import Once.Spec.Name using (CanonicalName)
-open import Once.Name using (showCanonical)
+open import Once.Name using (showCanonical; WordName)
 open import Once.Spec.Type using (Ty; Type; KCtx)
 open import Once.Spec.Surface.Type using (PolyType)
 import Once.Spec.Surface.Syntax
@@ -34,9 +34,10 @@ open import Once.Denotation.SurfaceRefs using (Refs)
 -- In a scope
 ------------------------------------------------------------------------
 
--- A declaration of the scope's signature, at its type.
+-- A declaration of the scope's signature, at its type, named by a word name
+-- (D329: the checker's generator guard; a rendering names a word name alone).
 FFIRef : Imports → CanonicalName → Type → Set
-FFIRef sg c A = lookupImport sg (showCanonical c) ≡ just A
+FFIRef sg c A = (lookupImport sg (showCanonical c) ≡ just A) × WordName c
 
 -- An import, at its type.
 ImpRef : ∀ {m} → Imports → String → Ty m → Set

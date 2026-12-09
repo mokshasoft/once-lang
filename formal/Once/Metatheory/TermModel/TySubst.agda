@@ -12,14 +12,14 @@
 -- coercion stays a coercion; the signature's types are closed.
 ------------------------------------------------------------------------
 
-open import Data.Nat using (ℕ)
+open import Data.Nat.Base using (ℕ)
 open import Once.Spec.Signature using (Signature)
 open import Once.Spec.Core.Syntax using (Defs)
 
 module Once.Metatheory.TermModel.TySubst (Σ : Signature) {s : ℕ} (S : Defs s) where
 
 open import Data.Fin using (Fin; zero; suc)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; cong; cong₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; cong; cong₂)
 open import Once.Spec.Grade using (mk-kind; Many; pure; act)
 open import Once.Spec.Type
 open import Once.Spec.Type.Substitution using (base-⟨⟩; respects-∘; ⟨⟩-∘)

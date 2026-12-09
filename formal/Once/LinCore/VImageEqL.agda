@@ -10,10 +10,10 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; _≤_)
+open import Data.Nat.Base using (ℕ; _≤_)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.Bool using (true)
-open import Relation.Binary.PropositionalEquality using (_≡_)
+open import Data.Bool.Base using (true)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 open import Once.SigOp.Info using (SigOpInfo)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics)
 open import Once.CCC.Machine.SMCore using (RegOps; Registers)

@@ -22,24 +22,23 @@
 
 module Once.Adequacy.VCodeCorrect.Glue where
 
-open import Data.Bool using (Bool)
-open import Data.List using (List)
-open import Data.Maybe using (just)
-open import Data.Nat using (ℕ)
-open import Data.String using (String)
-open import Relation.Binary.PropositionalEquality using (_≡_)
+open import Data.Bool.Base using (Bool)
+open import Data.List.Base using (List)
+open import Data.Maybe.Base using (just)
+open import Data.Nat.Base using (ℕ)
+open import Data.String.Base using (String)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 open import Once.Spec.Trace using (_⊑ᵗ⟨_⟩_)
 open import Once.Denotation.ProgramTrace using (⟦_⟧IRᵗ)
 open import Once.Denotation.Program using (IRFun; irProgram)
 open import Once.IR.Semantics.Trace using (Interp; module Interp)
-open import Once.Target.Arch using (Arch; arch-numerics; arch-gp)
+open import Once.Target.Arch using (Arch; arch-gp)
 open import Once.Target.Backend using (Backend; module Backend)
 open import Once.Compile.Emit using (entry-owner)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; module FrameSemantics)
 open import Once.CCC.Codegen.AllocExpandClasses using (Alloc)
 open import Once.CCC.Codegen.ImageExterns using (image-externs)
 open import Once.Adequacy.ArchCorrectness.Interface using (ArchSim; module ArchSim)
-open import Once.LinCore.ExtNames using (ExtNames)
 import Once.IR
 import Once.IRTy
 import Once.LinCore.ExprBuild
@@ -60,7 +59,7 @@ module _ {o} {B : Backend} (A : ArchSim o B) where
   -- allocator mode, runs with the program's meaning, in a world whose signatures declare lexer names (D752)
   FileTrᵛ : ∀ tbl ir → BridgedAt tbl ir → ℕ → Set
   FileTrᵛ tbl ir bf k =
-    (a : Alloc) (inl : Bool) (ex : List String) → ExtNames (Interp.sig (FrameSemantics.fs-interp (ArchSim.FS A)))
+    (a : Alloc) (inl : Bool) (ex : List String)
     → ArchSim.run-file A (Once.LinCore.ExprImage.fileAtᵛ (fs-numerics (ArchSim.FS A)) B a inl (Once.LinCore.ExprBuild.Bridged.tl bf) (Once.LinCore.ExprBuild.Bridged.mpm bf)
                            (Once.LinCore.ApexImageV.imageV A tbl ir bf k) ex)
       ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics (ArchSim.FS A)) (FrameSemantics.fs-interp (ArchSim.FS A))

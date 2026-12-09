@@ -14,7 +14,7 @@
 ------------------------------------------------------------------------
 
 open import Data.Fin using (Fin)
-open import Data.Nat using (ℕ)
+open import Data.Nat.Base using (ℕ)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.Spec.Signature using (Signature)
 open import Once.Spec.Core.Syntax using (Defs)
@@ -22,7 +22,7 @@ open import Once.Spec.Type using (KCtx; Type)
 
 module Once.TypeCheck.UseCore (Σ : Signature) {s : ℕ} (S : Defs s) (nm : Fin s → CanonicalName) (Ok : Fin s → Set) (OkS : CanonicalName → Type → Set) {m : ℕ} (Δ : KCtx m) where
 
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; sym; trans; cong; cong₂; subst)
 open import Once.Spec.Grade using (mk-kind; Many; pure)
 open import Once.Spec.Type using (TySub; _⇒[_]_; Respects; _⟨_⟩)
 open import Data.Empty using (⊥; ⊥-elim)

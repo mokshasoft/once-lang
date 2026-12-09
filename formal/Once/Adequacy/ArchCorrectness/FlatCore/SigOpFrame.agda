@@ -17,12 +17,12 @@
 -- value (`ar-out`, the block's meaning); everything else is here, once.
 ------------------------------------------------------------------------
 
-open import Data.Nat using (ℕ; NonZero)
+open import Data.Nat.Base using (ℕ; NonZero)
 open import Data.Bool using (Bool)
 import Data.Bool
 import Data.List
-open import Data.Maybe using (Maybe)
-open import Relation.Binary.PropositionalEquality using (_≡_)
+open import Data.Maybe.Base using (Maybe)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
 open FrameSemantics using (frame-word)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (RegRoles; role-sp; role-clos; role-heap; role-out; role-in1; role-gp)
@@ -54,15 +54,15 @@ module Once.Adequacy.ArchCorrectness.FlatCore.SigOpFrame
   (modulus : ℕ)
   where
 
-open import Data.Nat using (suc; _+_; _∸_; _≤_; _<_)
+open import Data.Nat.Base using (suc; _+_; _∸_; _≤_; _<_)
 open import Data.Nat.Properties using (≤-trans; <-≤-trans; m≤m+n; m+n≤o⇒m≤o∸n; ≤-reflexive)
-open import Data.Maybe using (just; nothing)
-open import Data.Product using (_×_; _,_)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Maybe.Base using (just; nothing)
+open import Data.Product.Base using (_×_; _,_)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Empty using (⊥)
 open import Data.List using (List; []; _∷_)
-open import Relation.Nullary using (¬_)
-open import Relation.Binary.PropositionalEquality using (refl; sym; trans; subst; cong)
+open import Relation.Nullary.Negation.Core using (¬_)
+open import Relation.Binary.PropositionalEquality.Core using (refl; sym; trans; subst; cong)
 open import Once.SigOp.Info using (SigOpInfo)
 import Data.Bool.Properties
 open import Once.CCC.Machine.Flat using (module FlatMachine)
@@ -80,7 +80,7 @@ import Once.Adequacy.ArchCorrectness.FlatCore.RunLow as RL
 open import Once.SigOp.Info using (effect; Pure; Internal; internal-pure)
 open SigOpInfo using (baseA; sem)
 open import Data.Bool using (false)
-open import Data.Product using (∃)
+open import Data.Product.Base using (∃)
 private
   module CFC = FC FS slot-size word-eq Reg roles State rreg memory xhalted heap-base
     using (AddrMap; HeapView; Memory; RetAddrs; StackWindows; amap; enc-sv; frames-of; readMem; slots; windows-above; windows-lower; windows-reanchor; module FlatCorr; module HeapView)

@@ -19,7 +19,7 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _≡ᵇ_)
+open import Data.Nat.Base using (ℕ; zero; suc; _≡ᵇ_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
@@ -27,29 +27,28 @@ open import Once.LinCore.Flat using (Base)
 
 module Once.LinCore.VShLTop (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) {FSm : FrameSemantics} where
 
-open import Data.Bool using (Bool; true; false; _∧_)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.List using (List; []; _∷_; _++_; length)
-import Data.List
+open import Data.Bool.Base using (Bool; true)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.List.Base using (List; []; _∷_; _++_; length)
 open import Data.Bool.ListAction using (all)
-open import Data.List.Relation.Unary.All using (All; []; _∷_)
+open import Data.List.Relation.Unary.All using ([]; _∷_)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Unit using (⊤; tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Data.Unit.Base using (⊤; tt)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; subst)
 open import Once.CCC.Machine.SMCore using (AbstractInstr; RegOps)
 open import Once.CCC.Label using (e-fn)
 open import Once.LinCore.Lower fmt bw using (nameOf)
 open import Once.LinCore.Flat using (Lit)
-open import Once.LinCore.Core fmt using (LTy; One)
+open import Once.LinCore.Core fmt using (One)
 open import Once.LinCore.Values fmt bw using (wsz)
-open import Once.LinCore.Code fmt bw using (Sh; _∣_)
+open import Once.LinCore.Code fmt bw using (_∣_)
 open import Once.LinCore.Image fmt bw
 open import Once.LinCore.Keys fmt bw using (Univ; cty; module In)
 open import Once.LinCore.VCode fmt using (VFun; module VFun; VBlock; module VBlock; VCode; ret; leave)
 open import Once.LinCore.VAlloc fmt using (blockAt)
-open import Once.LinCore.VCheckSound fmt using (codeT; callsC; allI; retC; retF; uniqB)
-open import Once.LinCore.VShScope fmt using (_⊆_; BlocksSc; closed-of)
+open import Once.LinCore.VCheckSound fmt using (codeT; retC; retF; uniqB)
+open import Once.LinCore.VShScope fmt using (BlocksSc; closed-of)
 open import Once.LinCore.VLower fmt bw
 open import Once.LinCore.NoCell fmt ans bw using (NoCellC; block-nc)
 open import Once.LinCore.VShLBase fmt bw {FSm}

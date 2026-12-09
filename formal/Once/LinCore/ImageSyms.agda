@@ -19,10 +19,9 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _⊔_; _≤_; _<_)
-open import Data.Char using (Char)
+open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _⊔_; _≤_)
 open import Data.List using (List; []; _∷_; _++_; map; length)
-open import Data.List.Properties using (map-++)
+import Data.List.Properties
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All
 open import Data.List.Relation.Unary.All.Properties using (++⁺)
@@ -34,19 +33,19 @@ open import Data.List.Relation.Unary.Any using (Any; here; there)
 import Data.List.Relation.Unary.Any
 import Data.List.Relation.Unary.Any.Properties
 open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Relation.Nullary using (¬_)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Unit using (⊤; tt)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Relation.Nullary.Negation.Core using (¬_)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+open import Data.Unit.Base using (⊤; tt)
 open import Once.Adequacy.RewriteOwned using (Named)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.String using (String; toList) renaming (_++_ to _++ˢ_)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; subst)
-open import Function using (case_of_)
+open import Function.Base using (case_of_)
 open import Once.Postulates using (toList-++; toList∘fromList)
 open import Once.Spec.Numerics using (TargetNum)
-open import Once.Spec.Name using (CanonicalName; canonical; bare; module CanonicalName)
+open import Once.Spec.Name using (CanonicalName; bare; module CanonicalName)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base)
 open import Once.Type using (FitsInReg)
@@ -55,21 +54,20 @@ open import Once.SigOp.Info using (SigOpInfo; sigop-owner; module SigOpInfo)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
-open import Once.CCC.Label using (Label; once; callee; LabelId; EntryId; e-thunk; e-fn; labelSym; thunkSym)
+open import Once.CCC.Label using (Label; once; callee; LabelId; EntryId; e-thunk; e-fn; labelSym)
 open import Once.CCC.Codegen.RoomChecks using (room-checks)
 open import Once.CCC.Codegen.RoomChecksFacts using (fold-room; All-fold-room)
 open import Once.CCC.Codegen.ImageSymbols using (instr-defs; instr-refs; adefs; arefs; entry-symbol; part-refs; stack-refs)
 open import Once.CCC.Codegen.ImageExterns using (image-externs; ext-in; ImageWF; image-externs-valid)
 open import Once.Target.Symbol using (once-symbol-path)
-open import Once.Target.SymbolFresh using (host-leave-symbol; host-exhausted-symbol; alloc-record-symbol; record≢osp)
+open import Once.Target.SymbolFresh using (host-exhausted-symbol; alloc-record-symbol; record≢osp)
 open import Once.Target.SymbolInjective using (Peel; PeelS; once-symbol-path-injective-peel)
 open import Once.Arith.Machine.IR using (ArithBlock; module ArithBlock)
-open import Once.Arith.SigOp.Block using (block-name)
 open import Once.Arith.SigOp.AsBlock using (Canonical)
 open import Once.Compile.Emit using (block-symbol; block-syms)
 import Once.Adequacy.BlockTable as BT
 open import Once.Adequacy.LabelSymbols using (DefL; head-of; once-head; thunk-head; fn-head)
-open import Once.Adequacy.LabelSymInj using (GoodId; GoodL; syms-dst)
+open import Once.Adequacy.LabelSymInj using (GoodL; syms-dst)
 open import Once.Adequacy.ImageLabelsDistinct using (ilab; dlabs; adefs-labs; dlabs-def; entry≢osp; BlockSym; blocks-unique; blocks-sym)
 
 module Once.LinCore.ImageSyms
@@ -89,7 +87,6 @@ open import Once.LinCore.Lower fmt bw
 open import Once.LinCore.MoveCode using (mvPS; mvSP)
 open import Once.LinCore.Labels fmt ans bw using (module NoLabels)
 open import Once.LinCore.LabelsC fmt ans bw using (module LabsC)
-import Once.LinCore.LabelsC
 import Once.LinCore.LabelsI
 import Once.LinCore.EntriesI
 import Once.LinCore.ImageAll

@@ -19,22 +19,21 @@ module Once.CCC.Codegen.ChainFreeOk {FS : FrameSemantics} where
 open import Data.Bool using (Bool; true; false; _∧_; _∨_; not)
 import Data.Bool
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.List using (List; []; _∷_; length)
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.List.Base using (List; []; _∷_; length)
+open import Data.Maybe.Base using (just; nothing)
 open import Data.Nat using (ℕ; zero; suc; _≡ᵇ_; _<_; _≤_; z≤n; s≤s)
 import Data.Nat.Properties
 import Data.Unit
 import Relation.Binary.PropositionalEquality
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Relation.Nullary using (¬_; yes; no; Dec)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
-import Data.List.Relation.Unary.All
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
 open import Data.List.Relation.Unary.AllPairs using ([]; _∷_)
-open import Once.Memory.HeapAddress using (HeapLocation; heap-loc; mkHeapRef)
+open import Once.Memory.HeapAddress using (heap-loc; mkHeapRef)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Codegen.AllocExpandRen {FS} using (ref-of; blk)
 open import Once.CCC.Codegen.AllocExpandChain {FS} using (Lnk; lnk-last; lnk-frame; free-miss)

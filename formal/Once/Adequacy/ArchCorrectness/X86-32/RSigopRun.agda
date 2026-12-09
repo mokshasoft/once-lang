@@ -12,19 +12,19 @@
 
 module Once.Adequacy.ArchCorrectness.X86-32.RSigopRun where
 
-open import Data.Nat using (ℕ; suc; _+_)
-open import Data.Nat.Properties using (+-assoc; +-identityʳ; +-suc)
-open import Data.Bool using (Bool; true; false; if_then_else_; T)
-open import Data.Unit using (⊤; tt)
+open import Data.Nat.Base using (ℕ; _+_)
+open import Data.Nat.Properties using (+-assoc; +-identityʳ)
+open import Data.Bool using (true; false; if_then_else_; T)
+open import Data.Unit.Base using (⊤; tt)
 open import Data.Empty using (⊥)
-open import Data.List using (List; []; _∷_; _++_; length)
+open import Data.List.Base using (List; []; _∷_; _++_; length)
 open import Data.List.Properties using (length-++)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Data.String using (String)
 import Data.String
 import Relation.Nullary.Decidable
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; cong₂; sym; trans; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong; cong₂; sym; trans; subst)
 open import Once.Target.X86-32.PhysReg using (Reg; eax; ebx; ecx; edx; esi; edi; ebp; esp; showReg)
 open import Once.CCC.Target.X86-32.Syntax
 open import Once.CCC.Target.X86-32.Semantics

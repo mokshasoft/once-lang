@@ -21,7 +21,7 @@ open import Once.CCC.Target.X86-64.Syntax using (slot-size)
 open import Once.Target.X86-64.PhysReg using (rsp; rdi; rax)
 open import Once.Spec.Float.Dyadic using (binary64)
 open import Once.Spec.Name using (CanonicalName)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 
 module Once.Adequacy.ArchCorrectness.X86-64.ArithBlockValue
   (o : CanonicalName)
@@ -33,9 +33,8 @@ module Once.Adequacy.ArchCorrectness.X86-64.ArithBlockValue
 open import Data.Nat using (ℕ; _+_; _*_; _∸_; _<_; _≤_)
 open import Data.Nat.Properties
   using (≤-irrelevant; <-≤-trans; *-comm; ∸-+-assoc; m+n≤o⇒m≤o∸n; ≤-trans)
-open import Data.Product using (_×_; _,_; proj₁; proj₂)
-open import Data.Maybe using (just)
-open import Data.Empty using (⊥-elim)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Data.Maybe.Base using (just)
 open import Data.Bool using (false; true)
 
 open import Once.CCC.Machine.SMCore

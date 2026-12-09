@@ -11,9 +11,9 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (_≤_)
+open import Data.Nat.Base using (_≤_)
 open import Data.Nat.Properties using (≤-refl)
-open import Relation.Binary.PropositionalEquality using (refl)
+open import Relation.Binary.PropositionalEquality.Core using (refl)
 open import Once.IR.Semantics.Trace using (Interp)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics)
 open import Once.CCC.Target.RiscV64.FrameInstantiation using (rv64-frame-semantics)

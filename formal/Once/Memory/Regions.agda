@@ -21,10 +21,10 @@ open RegionBounds using (lower; upper)
 
 module Once.Memory.Regions (layout : MemoryLayout) where
 
-open import Data.Nat using (_≤_)
-open import Relation.Binary.PropositionalEquality using (_≢_; subst)
-open import Relation.Nullary using (¬_)
-open import Data.Product using (_×_; _,_; proj₁; proj₂)
+open import Data.Nat.Base using (_≤_)
+open import Relation.Binary.PropositionalEquality.Core using (_≢_; subst)
+open import Relation.Nullary.Negation.Core using (¬_)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Data.Empty using (⊥)
 
 -- Re-export Addr for convenience
