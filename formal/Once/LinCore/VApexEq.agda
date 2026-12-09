@@ -5,7 +5,7 @@
 -- Once.LinCore.VApexEq — plan 0.159 (D743 item 7): ★ THE APEX INSTANCE'S
 -- OPAQUE NAMES, UNSEALED ONCE. `VApexI.I`'s program `Pv` is `VFnOwed.F.Prog`
 -- (`pvF≡`; its equality with the compiler's `ProgramV.vprog` spelling is
--- not proved here: D700, see VApexLO's block-evidence route), and the VCode
+-- VImageEq.P.pv≡, D749), and the VCode
 -- machine's start `VBaseE.EB.vstart m₀` is the emission's start
 -- `VEmitStart.Start.v₀` (main's entry over the memory after `c-start`).
 -- Each is `refl` under the unfolding: the same spelling, never two compared

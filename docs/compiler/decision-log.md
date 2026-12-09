@@ -29616,3 +29616,21 @@ own SigOps.**
   - Agda compares the two copies of `ProgramW.blocks-all` only by evaluating them. A `refl` probe was killed at 60 s; the same probe with the evidence left as `_` took 15 s.
   - So `VApexLO` takes the obligations at every `es`, and the instance's evidence is found by unification (`ev : Σ es, Pv ≡ VPE es`).
 - **Left over.** The image equation that links `Lowered.image` (`progC mainV Pv`) with the compiler's `imageAtV` hits the same two-spellings problem. It is decided in D749.
+
+**D749 (2026-12-09, unattended, for review): the image equation goes through one additive lemma in `VFnOwed` and singleton lemmas over a variable universe equation. `Keys` and `VApexI` are unchanged, and no compiled module changed.**
+- **Result.**
+  - `VImageEqL.L.image-eqL : VApexL.L.image … ≡ ExprImage.imageV (fs-numerics Mach) ro k ds f`, for any `ds` and `f`.
+  - `VImageEq.T.imageAtV≡` reaches the compiler's `imageAtV` by `refl`.
+  - `VImageEq.P.pv≡` shows that the instance's `Pv` is the compiler's `ProgramV.vprog`.
+- **How.**
+  - `VFnOwed.GV.prog≡` proves `funsOf (allK U) blocks-all 0 ≡ vprog` by `refl` over a variable `eV : univ ds f ≡ V`. `F.Prog≡vprog` instantiates it at `refl` inside F's own module copies.
+  - `U.vprog-univ` and `U.mainV-univ` (match `eV` on `refl`) cross from any `(V , eV)` to ExprImage's `(univ ds f , refl)`. Unification finds the equation, so it is never compared.
+  - `cong₂` and `trans` are given their implicit ends explicitly.
+- **Options weighed (D748's left-over).**
+  - (3) Block evidence irrelevance: false. `allK U` is not deduplicated (`ks (G ⊹ H) = ks G ++ ks H`). An evidence's `idx` is the emitted call target, so two evidences for a repeated key lower to different programs. `CIn` also has function components.
+  - (1) Making `Keys.ProgramW.blocks-all` opaque: not needed. It would have touched a compiled module and the whole cone.
+  - (2), lighter: keep `VApexI.I.Pv`'s spelling and add one lemma in `VFnOwed`. Chosen.
+- **D700 lessons (measured).**
+  - Comparing a `funsOf`-headed term with a `vprog`-headed one reduces both into the evidence over different `ProgramW` copies: killed at 60 s. With `eV` a variable it takes 11 s.
+  - Each module elaborates `univ ds f`'s indices with its own copy of `Core.One`. That forces `univ` to unfold, so the lemma must be instantiated inside F's copies.
+  - Never restate the compiled program under a new name (`dsT`). It made Agda run `CoreOptL`.

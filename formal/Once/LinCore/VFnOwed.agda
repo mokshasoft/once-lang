@@ -40,7 +40,7 @@ module Once.LinCore.VFnOwed
 open import Once.LinCore.Core fmt using (One; Defs; LTm; Tm; LF∙; Sig; μt)
 open import Once.LinCore.CoreOpt fmt using (sumFold?)
 open import Once.LinCore.Image fmt bw using (Key; BSig; bsig; kbody1; kbodyω; kfold; kbfold; kobs; kcopy; kfree; ktr1; ktrω; ktro; ktrc; ktrf)
-open import Once.LinCore.Keys fmt bw using (allK; univ; module In; module ProgramW)
+open import Once.LinCore.Keys fmt bw using (Univ; allK; univ; module In; module ProgramW)
 open import Once.LinCore.Lower fmt bw using (nameOf; idx)
 open import Once.LinCore.VCode fmt using (VFun; module Machine)
 open import Once.LinCore.VLower fmt bw using (module Lowering; module ProgramV; cellW; muLay)
@@ -51,13 +51,23 @@ open import Once.LinCore.LabelsI fmt ans bw using (nameOf-inj)
 import Once.LinCore.VFind
 import Once.LinCore.VRel
 
+-- ★ D749: the program over the evidence is `vprog`, at a VARIABLE universe equation `eV` (the evidence
+-- stuck at `subst … eV`: nothing evaluated). At `refl` (`F.Prog≡vprog`) it is checked by comparing this
+-- module's copies only; stated at `refl` directly, both sides are reduced into the evidence (D700)
+module GV {Γ} (ds : Defs Γ) (f : LTm Γ One One) (V : Univ) (eV : univ ds f ≡ V) where
+  open ProgramW ds f V eV using (U; blocks-all)
+  open ProgramV ds f V eV using (funsOf; vprog)
+
+  prog≡ : funsOf (allK U) blocks-all 0 ≡ vprog
+  prog≡ = refl
+
 module F {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
          (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
          (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) where
   open ProgramW ds f (univ ds f) refl using (U; ncty; blocks-all; blocks-in)
   open Lowering U ncty using (blockFun; sumFoldOr; lowBlock)
   open In U using (CIn; lookupA)
-  open ProgramV ds f (univ ds f) refl using (funsOf; mainV)
+  open ProgramV ds f (univ ds f) refl using (funsOf; mainV; vprog)
   open Once.LinCore.VFind.FB fmt ans bw ds f {FS} ldConst fr using (skip1; find-block0; block-sum)
   open Once.LinCore.VRel.R fmt ans bw {FS} ds f ldConst fr wordOf using (rootFun; r-blk)
 
@@ -104,6 +114,10 @@ module F {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   -- copies is compared by evaluating the universe's evidence)
   Prog : List (VFun ℕ)
   Prog = funsOf (allK U) blocks-all 0
+
+  -- ★ D749: it is the compiler's `ProgramV.vprog` (`GV.prog≡` at `refl`)
+  Prog≡vprog : Prog ≡ vprog
+  Prog≡vprog = GV.prog≡ ds f (univ ds f) refl
 
   private
     e-fn-inj : ∀ {a b} → e-fn a ≡ e-fn b → a ≡ b
