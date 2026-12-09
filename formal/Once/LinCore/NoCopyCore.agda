@@ -32,10 +32,10 @@ import Once.Spec.Context as SC
 open import Once.Spec.Context using (Ctx; Usage; []; _∷_)
 open import Once.Spec.Sub using (_<:_; sub-arr; sub-unit; sub-void)
 open import Once.Spec.Name using (bare)
-open import Once.Compile using (EffUU)
+open import Once.Compile.Main using (EffUU)
 open import Once.IRTy using (⌊_⌋)
 import Once.IRTy
-open import Once.CompileSrc using (CompiledSrc; module CompiledSrc; Src; src; module Src)
+open import Once.Compile.Source using (CompiledSrc; module CompiledSrc; Src; src; module Src)
 
 open import Once.LinCore.Core fmt
 open import Once.LinCore.FromIR fmt using (⟪_⟫; grade)

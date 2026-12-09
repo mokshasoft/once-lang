@@ -31,6 +31,7 @@ import qualified MAlonzo.Code.Data.Nat.Show
 import qualified MAlonzo.Code.Data.String.Base
 import qualified MAlonzo.Code.Data.Sum.Base
 import qualified MAlonzo.Code.Once.Compile
+import qualified MAlonzo.Code.Once.Compile.Source
 import qualified MAlonzo.Code.Once.CompileSrc
 import qualified MAlonzo.Code.Once.Float.Word
 import qualified MAlonzo.Code.Once.IR
@@ -588,7 +589,7 @@ d_linearWarnings_380 v0 v1
   = coe
       du_bySrcs_406 (coe v0)
       (coe
-         MAlonzo.Code.Once.CompileSrc.d_srcModule_1760
+         MAlonzo.Code.Once.CompileSrc.d_srcModule_1692
          (coe MAlonzo.Code.Once.IR.C_Heap_8)
          (coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8) (coe v1))
 -- Once.Warnings._.fmt
@@ -620,13 +621,13 @@ du_render_392 v0
 d_byMain_396 ::
   MAlonzo.Code.Once.Target.Arch.T_Arch_6 ->
   MAlonzo.Code.Once.Parser.Module.Core.T_Resolved_8 ->
-  [MAlonzo.Code.Once.CompileSrc.T_CompiledSrc_1012] ->
+  [MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58] ->
   Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
   [MAlonzo.Code.Agda.Builtin.String.T_String_6]
 d_byMain_396 v0 ~v1 v2 v3 = du_byMain_396 v0 v2 v3
 du_byMain_396 ::
   MAlonzo.Code.Once.Target.Arch.T_Arch_6 ->
-  [MAlonzo.Code.Once.CompileSrc.T_CompiledSrc_1012] ->
+  [MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58] ->
   Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
   [MAlonzo.Code.Agda.Builtin.String.T_String_6]
 du_byMain_396 v0 v1 v2
@@ -640,7 +641,7 @@ du_byMain_396 v0 v1 v2
                        MAlonzo.Code.Once.LinCore.ExprImage.d_linearSites_222
                        (coe du_fmt_390 (coe v0))
                        (coe
-                          MAlonzo.Code.Once.LinCore.ExprBuild.du_srcOrder_1580 (coe v1)
+                          MAlonzo.Code.Once.LinCore.ExprBuild.du_srcOrder_1518 (coe v1)
                           (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))
                        (coe v4) (coe v5))
              _ -> MAlonzo.RTE.mazUnreachableError
@@ -665,7 +666,7 @@ du_bySrcs_406 v0 v1
       MAlonzo.Code.Data.Sum.Base.C_inj'8322'_42 v2
         -> coe
              du_byMain_396 (coe v0) (coe v2)
-             (coe MAlonzo.Code.Once.CompileSrc.d_mainOf_1810 (coe v2))
+             (coe MAlonzo.Code.Once.CompileSrc.d_mainOf_1742 (coe v2))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.Warnings.warningsFor
 d_warningsFor_410 ::

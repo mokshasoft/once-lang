@@ -17,14 +17,11 @@ import MAlonzo.RTE (coe, erased, AgdaAny, addInt, subInt, mulInt,
                     rem64, lt64, eq64, word64FromNat, word64ToNat)
 import qualified MAlonzo.RTE
 import qualified Data.Text
-import qualified MAlonzo.Code.Agda.Builtin.Sigma
 import qualified MAlonzo.Code.Agda.Builtin.String
-import qualified MAlonzo.Code.Data.Fin.Base
 import qualified MAlonzo.Code.Once.Spec.Context
 import qualified MAlonzo.Code.Once.Spec.Name
 import qualified MAlonzo.Code.Once.Spec.Type
 import qualified MAlonzo.Code.Once.Surface.Syntax
-import qualified MAlonzo.Code.Once.TypeCheck.Scope
 
 -- Once.Denotation.SurfaceRefs.Refs
 d_Refs_22 ::
@@ -41,35 +38,3 @@ d_Refs_22 ::
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Surface.Syntax.T_Expr_10 -> ()
 d_Refs_22 = erased
--- Once.Denotation.SurfaceRefs.FFIRef
-d_FFIRef_282 ::
-  [MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14] ->
-  MAlonzo.Code.Once.Spec.Name.T_CanonicalName_6 ->
-  MAlonzo.Code.Once.Spec.Type.T_Ty_8 -> ()
-d_FFIRef_282 = erased
--- Once.Denotation.SurfaceRefs.ImpRef
-d_ImpRef_292 ::
-  Integer ->
-  [MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14] ->
-  MAlonzo.Code.Agda.Builtin.String.T_String_6 ->
-  MAlonzo.Code.Once.Spec.Type.T_Ty_8 -> ()
-d_ImpRef_292 = erased
--- Once.Denotation.SurfaceRefs.PolyRef
-d_PolyRef_304 ::
-  Integer ->
-  [MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14] ->
-  (MAlonzo.Code.Data.Fin.Base.T_Fin_10 ->
-   MAlonzo.Code.Once.Spec.Type.T_Kind_70) ->
-  MAlonzo.Code.Agda.Builtin.String.T_String_6 ->
-  MAlonzo.Code.Once.Spec.Type.T_Ty_8 -> ()
-d_PolyRef_304 = erased
--- Once.Denotation.SurfaceRefs.InScope
-d_InScope_332 ::
-  Integer ->
-  MAlonzo.Code.Once.TypeCheck.Scope.T_NamedCtx_112 ->
-  Integer ->
-  MAlonzo.Code.Once.Spec.Context.T_Ctx_8 ->
-  MAlonzo.Code.Once.Spec.Context.T_Usage_34 ->
-  MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
-  MAlonzo.Code.Once.Surface.Syntax.T_Expr_10 -> ()
-d_InScope_332 = erased

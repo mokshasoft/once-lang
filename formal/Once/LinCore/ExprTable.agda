@@ -25,11 +25,10 @@ open import Data.Unit using (tt)
 import Data.Unit
 import Data.Bool
 open import Data.Product using (Σ)
-open import Once.Compile using (directCallIR; irFunOf; tableOf-go; tableOf; CompiledFun; EffUU; mainEntry)
+open import Once.Compile.Main using (EffUU; mainEntry)
 open import Once.Spec.Sub using (_<:_; sub-arr; sub-unit; sub-void)
 open import Once.Denotation.Program using (tableEnv)
 import Once.Denotation.DenotTrace as DT
-open import Once.CompileSrc using (toCF)
 
 import Once.Spec.Grade as G
 open import Once.Spec.Type using (Ty; Type; _⇒[_]_)
@@ -63,7 +62,7 @@ open import Once.LinCore.FromExpr fmt using (Rs; Lq; Lq-blk; callM; refL; pu; ag
 open import Once.IR.Ref using (refIR)
 open import Once.Spec.Name using (bare)
 open import Data.String using (String)
-open import Once.CompileSrc using (CompiledSrc; module CompiledSrc)
+open import Once.Compile.Source using (CompiledSrc; module CompiledSrc)
 open CompiledSrc using (csName; csType; csSrc)
 open import Once.IRTy using (_≟IRTy_)
 open import Once.CanonicalName using (_≟ᶜ_)
@@ -73,7 +72,7 @@ open import Data.Nat using (ℕ)
 open import Data.List using (List; []; _∷_)
 open import Relation.Nullary using (Dec; yes; no)
 open import Relation.Binary.PropositionalEquality using (subst₂)
-open import Once.CompileSrc using (Src; src; srcIR; module Src)
+open import Once.Compile.Source using (Src; src; srcIR; module Src)
 open Src using (expr; am)
 open import Once.Denotation.SurfaceRefs using (Refs)
 open import Once.Adequacy.ElaborateLinked using (Refs-map; DeclIn)

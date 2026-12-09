@@ -38,7 +38,7 @@ open import Function using (case_of_)
 open import Once.Target.Arch using (riscv64; arch-numerics)
 open import Once.Adequacy.BudgetApex (arch-numerics riscv64) using (budget-apex-⊑; budget-fact-of)
 open import Once.Arith.Backend.CallAnswer using (answer-at)
-open import Once.Adequacy.CPU.RiscV64 using (call-at-riscv64; ev-riscv64; block-env)
+open import Once.Adequacy.CPU.RiscV64 using (arch-semantics; call-at-riscv64; ev-riscv64; block-env)
 open import Once.Adequacy.ArchCorrectness.ArithSimRiscV64 using (val-riscv64)
 import Once.Arith.Backend.RiscV64.RunTrace as RTx
 import Once.CCC.Target.RiscV64.Semantics as X
@@ -46,7 +46,6 @@ open import Once.CCC.Target.RiscV64.Syntax using (slot-size)
 open import Once.CCC.Target.RiscV64.AbstractToRiscV using (compile-trace; compile-trace-cnt-agrees)
 open import Once.Compile.Emit using (entry-owner)
 open import Once.Adequacy.CPU.Interface using (module ArchSemantics)
-open import Once.Adequacy.CPU using (arch-semantics)
 open import Once.Adequacy.MachineTrace using (module Machine)
 open import Once.Target.Backend using (file-table; module Backend)
 open import Once.CCC.Codegen.RoomChecks using (room-checks; room-checks-∷)
@@ -54,7 +53,7 @@ open import Once.CCC.Machine.SMCore using (instr-ctrl; c-start)
 open import Once.Adequacy.RoomChecksEvents using (module RoomEvents)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.Adequacy.ArchCorrectness.Interface using (ArchSim)
-import Once.Adequacy.CoreFileWF
+import Once.Adequacy.CoreFileWF.RiscV64
 import Once.Target.RiscV64.Backend
 
 -- master's riscv64 apex: its machine, its entry, its arch simulation
@@ -87,7 +86,7 @@ riscv64-sim = record
   ; table = λ prog bs nm em → bs , nm , refl , em
   ; Code = _ ; compile = compile-trace
   ; S = _ ; δ = run-of ; init = [] , X.initState
-  ; run-file = λ F → ArchSemantics.run-trace (arch-semantics riscv64) ι F (ArchSemantics.initialState (arch-semantics riscv64) F)
+  ; run-file = λ F → ArchSemantics.run-trace arch-semantics ι F (ArchSemantics.initialState arch-semantics F)
   ; file-runs = λ t bs ex → cong (λ cd → Machine.trace (run-of (block-env (file-table (Backend.payload Once.Target.RiscV64.Backend.backend) bs)) cd) ([] , X.initState))
                                  (cong proj₂ (compile-trace-cnt-agrees entry-owner 0 t))
   ; file-wf = Once.Adequacy.CoreFileWF.RiscV64.core-wf

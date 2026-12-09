@@ -70,7 +70,7 @@ open import Once.Compile.Emit using (block-symbol; block-syms)
 import Once.Adequacy.BlockTable as BT
 open import Once.Adequacy.LabelSymbols using (DefL; head-of; once-head; thunk-head; fn-head)
 open import Once.Adequacy.LabelSymInj using (GoodId; GoodL; syms-dst)
-open import Once.Adequacy.ImageUnique using (ilab; dlabs; adefs-labs; dlabs-def; entry≢osp; BlockSym; blocks-unique; blocks-sym)
+open import Once.Adequacy.ImageLabelsDistinct using (ilab; dlabs; adefs-labs; dlabs-def; entry≢osp; BlockSym; blocks-unique; blocks-sym)
 
 module Once.LinCore.ImageSyms
   (fmt : TargetNum) (ans : FFIAnswers)

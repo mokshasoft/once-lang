@@ -498,8 +498,8 @@ module Ops (Σι : ISig) (ex : ExtNames Σι) where
 ------------------------------------------------------------------------
 
 import Once.LinCore.ExprBuild
-open import Once.CompileSrc using (CompiledSrc; module CompiledSrc; Src; src; module Src)
-open import Once.Compile using (EffUU)
+open import Once.Compile.Source using (CompiledSrc; module CompiledSrc; Src; src; module Src)
+open import Once.Compile.Main using (EffUU)
 
 module Table (Σι : ISig) (ex : ExtNames Σι) where
   open Ops Σι ex

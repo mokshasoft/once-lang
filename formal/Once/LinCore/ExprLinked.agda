@@ -44,9 +44,8 @@ import Once.TypeCheck.Elaborate as TE
 open import Once.TypeCheck.Link using (resolveExpr)
 open import Once.Type.DecEq using (_≟T_)
 open import Once.Compile using (validateMain)
-open import Once.CompileSrc
-  using (Src; src; module Src; mapSrc; srcM; srcFun; srcFunI; src-aux; src-main-aux; srcI-aux; srcI-main-aux;
-         srcBody; srcBody-aux; srcBodyI; srcBodyI-aux; srcBodyI-at)
+open import Once.CompileSrc using (mapSrc; srcM; srcFun; srcFunI; src-aux; src-main-aux; srcI-aux; srcI-main-aux; srcBody; srcBody-aux; srcBodyI; srcBodyI-aux; srcBodyI-at)
+open import Once.Compile.Source using (Src; src; module Src; srcIR)
 import Once.Adequacy.FunBundle as FB
 
 ------------------------------------------------------------------------
@@ -116,8 +115,8 @@ module SrcForm (ctx : TopCtx) (polys : PolyCtx) (impsOf : String → TopCtx) (x 
 open import Data.List.Relation.Unary.Any using (Any; here; there)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.Nat.Induction using (<-wellFounded)
-open import Once.CompileSrc using (CompiledSrc; mkCompiledSrc; module CompiledSrc; srcEntries; consCS; compileFunM-src;
-                                   se-fun; se-prim; se-prim-conc; se-mono; se-mono-p; se-mono-src; se-poly-main; se-poly-p; se-poly)
+open import Once.CompileSrc using (srcEntries; consCS; compileFunM-src; se-fun; se-prim; se-prim-conc; se-mono; se-mono-p; se-mono-src; se-poly-main; se-poly-p; se-poly)
+open import Once.Compile.Source using (CompiledSrc; mkCompiledSrc; module CompiledSrc)
 open CompiledSrc using (csName; csType; csSrc)
 open import Once.Spec.Name using (bare)
 import Once.Spec.Grade as G
@@ -147,7 +146,8 @@ open import Once.Adequacy.TelePosition
   using (IAgree; Fresh; scopeNames; declImps-head; iself-step; ++⁻ʳ; fresh-head; fresh-sig; fresh-fun; fresh-poly)
 open import Once.Adequacy.ProgramLinked using (SpliceOKR; spliceWith; poly-tel; resolve-refs; imp-defsR; sig-cons)
 open import Once.Adequacy.ElaborateLinked using (DeclIn; Refs-map)
-open import Once.Denotation.SurfaceRefs using (Refs; FFIRef; ImpRef; PolyRef; InScope)
+open import Once.Denotation.SurfaceRefs using (Refs)
+open import Once.Denotation.ScopeRefs using (FFIRef; ImpRef; PolyRef; InScope)
 import Data.String.Properties as SProp
 
 -- a reference's key grade
@@ -353,8 +353,8 @@ open import Once.CanonicalName using (_≟ᶜ_)
 open import Once.IRTy using (_≟IRTy_)
 import Once.IRTy as I
 open import Once.Spec.Sub using (_<:_; sub-arr; sub-unit; sub-void)
-open import Once.Compile using (EffUU; mainEntry; findMain; findMain-here; moduleToIR; moduleToIR-aux; moduleTable; tableOf; tableOfResult;
-                                CompiledFun; compileResolvedModule; compileResolvedModule-aux)
+open import Once.Compile using (findMain; findMain-here; moduleToIR; moduleToIR-aux; moduleTable; tableOf; tableOfResult; directCallIR; irFunOf; tableOf-go; CompiledFun; compileResolvedModule; compileResolvedModule-aux)
+open import Once.Compile.Main using (EffUU; mainEntry)
 open import Once.Type.SubDecide using (_<:?_)
 open import Once.CompileSrc using (toCF; mapCF; srcModule; srcModule-aux; module-src; mainOf; mainOf-at)
 open import Once.Denotation.Program using (NamesDistinct; IRFun)
@@ -366,6 +366,42 @@ open import Once.Adequacy.ModuleLaws using (teleSig≡entrySig)
 open import Once.Adequacy.ModuleSig using (sigOf; sig-in)
 open import Once.Adequacy.TelePosition using (entries-distinct; none-in-empty)
 import Once.Spec.Core.Syntax
+
+
+------------------------------------------------------------------------
+-- MASTER'S TABLE is the sources', in `Compile.tableOf`'s order (moved here from `ExprBuild`, plan
+-- 0.159 T4b: the bridge's back end does not load the compile driver). Master's direct call is
+-- `ExprBuild.dcIR`, by the same cases.
+------------------------------------------------------------------------
+
+dc-eq : (T : Type) (ir : IR ⌊ ST.Unit {0} ⌋ ⌊ T ⌋) → directCallIR T ir ≡ (ET.dcDom T , ET.dcCod T , ET.dcIR T ir)
+dc-eq (A ⇒[ G.mk-kind G.Zero π ] B) ir = refl
+dc-eq (A ⇒[ G.mk-kind G.One π ] B)  ir = refl
+dc-eq (A ⇒[ G.mk-kind G.Many π ] B) ir = refl
+dc-eq ST.Unit ir = refl
+dc-eq ST.Void ir = refl
+dc-eq (X ST.* Y) ir = refl
+dc-eq (X ST.+ Y) ir = refl
+dc-eq (ST.μ F) ir = refl
+dc-eq (ST.ν F f) ir = refl
+dc-eq ST.Int ir = refl
+dc-eq ST.Float ir = refl
+dc-eq (ST.var ()) ir
+
+irFunOf-irE : ∀ c → irFunOf (toCF c) ≡ ET.irE c
+irFunOf-irE c = cong (λ d → Once.Denotation.Program.irFun (csName c) ⌊ proj₁ d ⌋ ⌊ proj₁ (proj₂ d) ⌋ (proj₂ (proj₂ d))) (dc-eq (csType c) (srcIR (csSrc c)))
+
+tableOf-go-src : ∀ (cs sofar : List CompiledSrc)
+               → tableOf-go (Data.List.map toCF cs) (ET.tblOf sofar) ≡ ET.tblOf (ET.srcOrder cs sofar)
+tableOf-go-src []       sofar = refl
+tableOf-go-src (c ∷ cs) sofar =
+  Relation.Binary.PropositionalEquality.trans
+    (cong (λ e → tableOf-go (Data.List.map toCF cs) (e ∷ ET.tblOf sofar)) (irFunOf-irE c))
+    (tableOf-go-src cs (c ∷ sofar))
+
+-- ★ master's table of a module's compiled definitions is its sources'
+tableOf-src : ∀ (cs : List CompiledSrc) → tableOf (Data.List.map toCF cs) ≡ ET.tblOf (ET.srcOrder cs [])
+tableOf-src cs = tableOf-go-src cs []
 
 -- a definition of the name, at the grade
 Named : CanonicalName → Gr → CompiledSrc → Set
@@ -511,7 +547,7 @@ record ExprProgram (m : P.Resolved) (ir : IR ⌊ ST.Unit {0} ⌋ ⌊ ST.Unit {0}
   field
     srcs   : List CompiledSrc
     src-eq : srcModule Heap false m ≡ inj₂ srcs
-    -- master's table is the sources' (`ExprBuild.tableOf-src`)
+    -- master's table is the sources' (`tableOf-src`)
     tbl-eq : moduleTable m ≡ ET.tblOf (ET.srcOrder srcs [])
     gb     : ET.GradedBodies (ET.srcOrder srcs [])
     sd     : ET.SrcsDecl (moduleSig m) (ET.srcOrder srcs [])
@@ -561,7 +597,7 @@ expr-program′ m ir mi nd = record
     srcs = proj₁ so
     tl   = ET.srcOrder srcs []
     tbl-eq : moduleTable m ≡ ET.tblOf tl
-    tbl-eq = trans (cong tableOfResult ceq) (trans (cong tableOf (sym (proj₂ (proj₂ so)))) (ET.tableOf-src srcs))
+    tbl-eq = trans (cong tableOfResult ceq) (trans (cong tableOf (sym (proj₂ (proj₂ so)))) (tableOf-src srcs))
     names : NamesOK tl
     names = APP.map⁻ (subst NamesDistinct tbl-eq nd)
     mt₀ = typed-ef m _ (AS.moduleToIR-typed m mi) ef

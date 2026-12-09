@@ -31,8 +31,8 @@ open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi)
 open import Once.CCC.Machine.SMCore using (RegOps; Registers; AbstractTrace)
 open import Once.Spec.Type using (Type)
 open import Once.Spec.Sub using (_<:_)
-open import Once.Compile using (EffUU)
-open import Once.CompileSrc using (CompiledSrc)
+open import Once.Compile.Main using (EffUU)
+open import Once.Compile.Source using (CompiledSrc)
 import Once.LinCore.Loader
 import Once.LinCore.Core
 import Once.LinCore.VLower

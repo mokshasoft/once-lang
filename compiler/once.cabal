@@ -166,6 +166,8 @@ library
       MAlonzo.Code.Once.CanonicalName
       MAlonzo.Code.Once.Compile
       MAlonzo.Code.Once.Compile.Emit
+      MAlonzo.Code.Once.Compile.Main
+      MAlonzo.Code.Once.Compile.Source
       MAlonzo.Code.Once.Inspect
       MAlonzo.Code.Once.Principal
       MAlonzo.Code.Once.Spec.Context

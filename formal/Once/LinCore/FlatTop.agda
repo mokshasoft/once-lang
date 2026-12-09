@@ -56,8 +56,8 @@ import Once.LinCore.LinkedCore
 import Once.LinCore.RunOps
 import Once.LinCore.BridgeProof
 import Once.Denotation.DenotTrace as DT
-import Once.CompileSrc
-import Once.Compile
+import Once.Compile.Source
+import Once.Compile.Main
 import Once.Spec.Type
 import Once.Spec.Sub
 import Once.LinCore.ExprTable
@@ -211,8 +211,8 @@ module Top {Γ} (ds : Defs Γ) (f₀ : LTm Γ One One)
 -- (`Compile.mainEntry`'s, at main's grade), against master's meaning.
 ------------------------------------------------------------------------
 
-module ExprTop (tl : List Once.CompileSrc.CompiledSrc) (gb : Once.LinCore.ExprBuild.GradedBodies fmt tl)
-               {ty : Once.Spec.Type.Type} (pm : ty Once.Spec.Sub.<: Once.Compile.EffUU)
+module ExprTop (tl : List Once.Compile.Source.CompiledSrc) (gb : Once.LinCore.ExprBuild.GradedBodies fmt tl)
+               {ty : Once.Spec.Type.Type} (pm : ty Once.Spec.Sub.<: Once.Compile.Main.EffUU)
                (gm : Once.LinCore.ExprBuild.MainGraded fmt (Once.LinCore.ExprBuild.ETProg.rs (Once.LinCore.ExprBuild.exprTable fmt tl)) pm)
                (ldConst : ∀ {b} → Lit b → AbstractInstr)
                (ld-nl : ∀ {b} (v : Lit b) → NoLabels.mark {Mach} (ldConst v) ≡ nothing)

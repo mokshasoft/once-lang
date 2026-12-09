@@ -10,10 +10,8 @@
 -- `ArchCorrectness.<Arch>.Sim`s and `CoreOwed`) elaborates no proof of its
 -- own, and so that neither loads the front end's bridges
 -- (`Adequacy.Compile`, 85 modules): the arch's run of a file and its
--- assembler's check are `Adequacy.Compile.run-file`/`AsmWF-of`'s clauses,
--- spelled out here (`run-fileᶜ`/`AsmWF-ofᶜ`, by the arch: at a given arch
--- they reduce to the same CPU terms, so `ArchCorrectness` meets them by
--- one unfolding each).
+-- assembler's check are `Adequacy.FileRun`'s `run-file`/`AsmWF-of`, which
+-- `Adequacy.Compile` states its pipeline over too.
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -44,7 +42,7 @@ open import Once.Adequacy.ImageUnique using (table-names-distinct)
 open import Once.LinCore.Emit using (coreFileOf; coreAfter; fileOf; toFileOf)
 open import Once.LinCore.CoreFile using (core-gated; core-lib; module Prog)
 open import Once.CCC.FrameSemantics using (fs-numerics; module FrameSemantics)
-import Once.Adequacy.CPU
+open import Once.Adequacy.FileRun using (AsmWF-of; run-file)
 import Once.CCC.Codegen.AllocExpandClasses
 import Once.IR
 import Once.IRTy
@@ -53,21 +51,6 @@ import Once.LinCore.Top
 import Once.LinCore.Apex
 import Once.LinCore.Chosen
 import Once.LinCore.ExprBuild
-
-------------------------------------------------------------------------
--- The arch's run of a file and its assembler's check: `Adequacy.Compile.AsmWF-of`/`run-file`,
--- clause for clause
-------------------------------------------------------------------------
-
-AsmWF-ofᶜ : (arch : Arch) → FileOf arch → Set
-AsmWF-ofᶜ x86-64  = ArchSemantics.AsmWF (Once.Adequacy.CPU.arch-semantics x86-64)
-AsmWF-ofᶜ x86-32  = ArchSemantics.AsmWF (Once.Adequacy.CPU.arch-semantics x86-32)
-AsmWF-ofᶜ riscv64 = ArchSemantics.AsmWF (Once.Adequacy.CPU.arch-semantics riscv64)
-
-run-fileᶜ : (arch : Arch) → Interp → FileOf arch → Tr ⊤
-run-fileᶜ x86-64  ι F = ArchSemantics.run-trace (Once.Adequacy.CPU.arch-semantics x86-64)  ι F (ArchSemantics.initialState (Once.Adequacy.CPU.arch-semantics x86-64)  F)
-run-fileᶜ x86-32  ι F = ArchSemantics.run-trace (Once.Adequacy.CPU.arch-semantics x86-32)  ι F (ArchSemantics.initialState (Once.Adequacy.CPU.arch-semantics x86-32)  F)
-run-fileᶜ riscv64 ι F = ArchSemantics.run-trace (Once.Adequacy.CPU.arch-semantics riscv64) ι F (ArchSemantics.initialState (Once.Adequacy.CPU.arch-semantics riscv64) F)
 
 ------------------------------------------------------------------------
 -- What an arch gives the proof
@@ -88,8 +71,8 @@ record Glue (arch : Arch) (ι : Interp) : Set₁ where
     -- …and its general-purpose registers, the compiler's count of them (D534)
     gp  : ∀ tbl → FrameSemantics.fs-gp (ArchSim.FS (A tbl)) ≡ arch-gp arch
     int : ∀ tbl → FrameSemantics.fs-interp (ArchSim.FS (A tbl)) ≡ ι
-    run : ∀ tbl F → ArchSim.run-file (A tbl) F ≡ run-fileᶜ arch ι (toFileOf arch F)
-    wf  : ∀ F → Backend.AsmWF (backend arch) F → AsmWF-ofᶜ arch (toFileOf arch F)
+    run : ∀ tbl F → ArchSim.run-file (A tbl) F ≡ run-file arch ι (toFileOf arch F)
+    wf  : ∀ F → Backend.AsmWF (backend arch) F → AsmWF-of arch (toFileOf arch F)
 
 ------------------------------------------------------------------------
 -- ★ The compiler's file, on any arch
@@ -100,9 +83,9 @@ module _ {arch : Arch} {ι : Interp} (G : Glue arch ι) where
 
   core-tr : ∀ (doOpt : Bool) (m : Resolved) (F : FileOf arch) → coreFileOf arch doOpt Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false m ≡ inj₂ F
           → ∀ (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit) → moduleToIR m ≡ just ir → moduleSig m ≡ Interp.sig ι
-          → run-fileᶜ arch ι F ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram (moduleTable m) ir) ⟧IRᵗ (arch-numerics arch) ι
+          → run-file arch ι F ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram (moduleTable m) ir) ⟧IRᵗ (arch-numerics arch) ι
   core-tr doOpt m F e ir mi ls =
-    subst (λ H → run-fileᶜ arch ι H ⊑ᵗ⟨ _≡_ ⟩ Tm) (sym (P.core-is doOpt F e))
+    subst (λ H → run-file arch ι H ⊑ᵗ⟨ _≡_ ⟩ Tm) (sym (P.core-is doOpt F e))
       (subst (λ R → R ⊑ᵗ⟨ _≡_ ⟩ Tm) (run tbl _)
         (subst₂ (λ fmt ι′ → ArchSim.run-file (A tbl) (fileOf (backend arch) Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false fmt (arch-gp arch) P.EPm.srcs P.EPm.mpm)
                               ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ fmt ι′)
@@ -122,17 +105,17 @@ module _ {arch : Arch} {ι : Interp} (G : Glue arch ι) where
       O = record { o-ext-miss = ext-miss tbl ir T.bf }
 
   core-wf : ∀ (doOpt : Bool) (m : Resolved) (F : FileOf arch) → coreFileOf arch doOpt Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false m ≡ inj₂ F
-          → moduleSig m ≡ Interp.sig ι → AsmWF-ofᶜ arch F
+          → moduleSig m ≡ Interp.sig ι → AsmWF-of arch F
   core-wf doOpt m F e ls = by (moduleToIR m) refl
     where
       tbl = moduleTable m
-      by : ∀ mir → moduleToIR m ≡ mir → AsmWF-ofᶜ arch F
+      by : ∀ mir → moduleToIR m ≡ mir → AsmWF-of arch F
       by nothing mi =
         let (c , x) = core-gated arch doOpt Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false m e
-        in subst (AsmWF-ofᶜ arch) (inj₂-injective (trans (sym (trans (cong (coreAfter arch Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false m) x) (core-lib arch Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false m mi c))) e))
+        in subst (AsmWF-of arch) (inj₂-injective (trans (sym (trans (cong (coreAfter arch Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false m) x) (core-lib arch Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false m mi c))) e))
                  (wf _ (ArchSim.empty-wf (A tbl)))
       by (just ir) mi =
-        subst (AsmWF-ofᶜ arch) (sym (P.core-is doOpt F e))
+        subst (AsmWF-of arch) (sym (P.core-is doOpt F e))
           (wf _ (subst₂ (λ fmt k → Backend.AsmWF (backend arch) (fileOf (backend arch) Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false fmt k P.EPm.srcs P.EPm.mpm)) (num tbl) (gp tbl)
                    (T.file-wf★ P.EPm.srcs P.EPm.src-eq P.EPm.mpm P.EPm.main-eq)))
         where

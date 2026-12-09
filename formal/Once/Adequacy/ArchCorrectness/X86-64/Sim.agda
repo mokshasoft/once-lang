@@ -37,14 +37,13 @@ open import Function using (case_of_)
 open import Once.Target.Arch using (x86-64; arch-numerics)
 open import Once.Adequacy.BudgetApex (arch-numerics x86-64) using (budget-apex-⊑; budget-fact-of)
 open import Once.Arith.Backend.CallAnswer using (answer-at)
-open import Once.Adequacy.CPU.X86-64 using (call-at-x86-64; ev-x86-64; block-env; val-x86-64)
+open import Once.Adequacy.CPU.X86-64 using (arch-semantics; call-at-x86-64; ev-x86-64; block-env; val-x86-64)
 import Once.Arith.Backend.X86-64.RunTrace as RTx
 import Once.CCC.Target.X86-64.Semantics as X
 open import Once.CCC.Target.X86-64.Syntax using (slot-size)
 open import Once.CCC.Target.X86-64.AbstractToX86 using (compile-trace; compile-trace-cnt-agrees)
 open import Once.Compile.Emit using (entry-owner)
 open import Once.Adequacy.CPU.Interface using (module ArchSemantics)
-open import Once.Adequacy.CPU using (arch-semantics)
 open import Once.Adequacy.MachineTrace using (module Machine)
 open import Once.Target.Backend using (file-table; module Backend)
 open import Once.CCC.Codegen.RoomChecks using (room-checks; room-checks-∷)
@@ -52,7 +51,7 @@ open import Once.CCC.Machine.SMCore using (instr-ctrl; c-start)
 open import Once.Adequacy.RoomChecksEvents using (module RoomEvents)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.Adequacy.ArchCorrectness.Interface using (ArchSim)
-import Once.Adequacy.CoreFileWF
+import Once.Adequacy.CoreFileWF.X86-64
 import Once.Target.X86-64.Backend
 
 -- the arch's entry (D467: moved out of master's apex), its arch simulation
@@ -85,11 +84,11 @@ x86-64-sim = record
   ; table = λ prog bs nm em → bs , nm , refl , em
   ; Code = _ ; compile = compile-trace
   ; S = _ ; δ = run-of ; init = [] , X.initState
-  ; run-file = λ F → ArchSemantics.run-trace (arch-semantics x86-64) ι F (ArchSemantics.initialState (arch-semantics x86-64) F)
+  ; run-file = λ F → ArchSemantics.run-trace arch-semantics ι F (ArchSemantics.initialState arch-semantics F)
   ; file-runs = λ t bs ex → cong (λ cd → Machine.trace (run-of (block-env (file-table (Backend.payload Once.Target.X86-64.Backend.backend) bs)) cd) ([] , X.initState))
                                  (cong proj₂ (compile-trace-cnt-agrees entry-owner 0 t))
-  ; file-wf = Once.Adequacy.CoreFileWF.X8664.core-wf
-  ; empty-wf = Once.Adequacy.CoreFileWF.X8664.empty-wf
+  ; file-wf = Once.Adequacy.CoreFileWF.X86-64.core-wf
+  ; empty-wf = Once.Adequacy.CoreFileWF.X86-64.empty-wf
   ; entry-like = entry-like 0 ; entry-wf = entry-wf 0 ; entry-cl = tt
   ; sim = sim
   }

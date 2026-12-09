@@ -69,7 +69,8 @@ import Data.String as String
 import Once.Type.DecEq
 open FunInfo
 import Once.Adequacy.AcceptSound as AS
-open import Once.Compile using (findMain; findMain-here; mainEntry; moduleToIR; moduleToIR-aux)
+open import Once.Compile using (findMain; findMain-here; moduleToIR; moduleToIR-aux)
+open import Once.Compile.Main using (mainEntry)
 open import Once.Spec.Sub using (_<:_)
 open import Once.Type.SubDecide using (_<:?_)
 open import Once.Adequacy.MainIRForm using (bare-injective)

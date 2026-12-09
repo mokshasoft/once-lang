@@ -26,8 +26,8 @@ open import Relation.Binary.PropositionalEquality using (_≡_)
 
 open import Once.Spec.Type using (Type)
 open import Once.Spec.Sub using (_<:_)
-open import Once.Compile using (EffUU)
-open import Once.CompileSrc using (CompiledSrc)
+open import Once.Compile.Main using (EffUU)
+open import Once.Compile.Source using (CompiledSrc)
 
 open import Once.LinCore.Core fmt
 open import Once.LinCore.Loader using (bw)

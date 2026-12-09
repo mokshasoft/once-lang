@@ -44,13 +44,15 @@ open import Once.CCC.Codegen.RoomChecks using (room-checks)
 open import Once.LinCore.Flat using (Base; int; float; Lit)
 open import Once.LinCore.Loader using (bw; ldConst)
 open import Once.Compile
-  using (EffUU; printResult; checkModule; moduleToIR; CompiledFun)
+  using (printResult; checkModule; moduleToIR; CompiledFun)
+open import Once.Compile.Main using (EffUU)
 open import Once.Compile.Emit using (FileOf; printFile)
 open import Once.IR using (IR)
 open import Once.IRTy using (⌊_⌋)
 open import Once.Target.Arch using (x86-64; x86-32; riscv64)
 open import Once.CCC.Codegen.ImageExterns using (image-externs)
-open import Once.CompileSrc using (CompiledSrc; module CompiledSrc; srcModule; mainOf)
+open import Once.CompileSrc using (srcModule; mainOf)
+open import Once.Compile.Source using (CompiledSrc; module CompiledSrc)
 open CompiledSrc using (csName; csType)
 import Once.LinCore.ExprBuild
 import Once.LinCore.ExprImage

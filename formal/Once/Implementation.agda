@@ -71,8 +71,9 @@ open import Once.Spec.Sub using (_<:_)
 open import Once.CCC.FrameSemantics using (fs-numerics)
 open import Once.CCC.Codegen.RoomChecks using (room-checks)
 open import Once.Parser.Module.Core using (Resolved)
-open import Once.CompileSrc using (CompiledSrc; srcModule; mainOf)
-open import Once.Compile using (EffUU)
+open import Once.CompileSrc using (srcModule; mainOf)
+open import Once.Compile.Source using (CompiledSrc)
+open import Once.Compile.Main using (EffUU)
 open import Once.Compile.Emit using (entry-owner)
 import Once.LinCore.ExprBuild
 import Once.LinCore.ExprImage

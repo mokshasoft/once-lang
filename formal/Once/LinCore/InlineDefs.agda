@@ -30,7 +30,7 @@ open import Once.Spec.Context using (∅; [])
 open import Once.Type.DecEq using (_≟T_)
 open import Once.Spec.Name using (CanonicalName; bare)
 import Once.Surface.Syntax as SS
-open import Once.CompileSrc using (CompiledSrc; mkCompiledSrc; Src; src)
+open import Once.Compile.Source using (CompiledSrc; mkCompiledSrc; Src; src)
 open CompiledSrc
 
 -- the closed bodies inlined so far, by name

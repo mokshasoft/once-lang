@@ -77,13 +77,13 @@ open import Once.CCC.Target.X86-32.AbstractToX86-32 using (slot-to-disp)
 open import Data.Empty using (⊥)
 open import Data.Nat using (_*_)
 open import Data.Nat.Properties using (+-comm; +-assoc; ≤-refl; ≤-reflexive; m≤m+n; *-cancelʳ-≡; +-cancelˡ-≡; +-monoʳ-<; *-monoˡ-<; m<m+n)
-open import Once.Adequacy.CPU.X86-32 using (call-at-x86-32; ev-x86-32; block-env; run-trace-x86-32)
+open import Once.Adequacy.CPU.X86-32 using (arch-semantics; call-at-x86-32; ev-x86-32; block-env; run-trace-x86-32)
 import Once.CCC.Target.X86-32.File as RF
 import Data.Maybe
 open import Data.Sum using (inj₁; inj₂)
 open import Once.IR.Semantics.Event using (SigOpEvent)
 -- `val-x86-32` lives with the arith simulation on this arch (x86-64 re-exports
--- its own from `Adequacy.CPU`).
+-- its own from `Adequacy.CPU.X86-64`).
 open import Once.Adequacy.ArchCorrectness.ArithSimX86-32 using (val-x86-32)
 import Once.Arith.Backend.X86-32.RunTrace as RTx
 import Once.CCC.Target.X86-32.Semantics as X
@@ -91,7 +91,6 @@ import Once.CCC.Target.X86-32.Syntax as XS
 open import Once.CCC.Label using (LabelId; thunk)
 open import Once.IR using (IR)
 open import Once.IRTy using (Unit)  -- Plan 0.52 M2: IRTy Unit
-open import Once.Adequacy.CPU using (arch-semantics)
 open import Once.Target.Arch using (x86-32)
 open import Once.Arith.Backend.CallAnswer using (answer-at)
 open import Once.Denotation.ProgramTrace using (⟦_⟧IRᵗ)
@@ -171,7 +170,7 @@ start-flat = FlatMachine.mkFlat {x86-32-frame-semantics} entry-s (entry-alloc 0)
 entry-frame-base : frame-base x86-32-frame-semantics
                      (current-frame (entry-alloc 0)) ≡ X.stack-top
 entry-frame-base = refl
-as32 = arch-semantics x86-32
+as32 = arch-semantics
 
 ------------------------------------------------------------------------
 -- Plan 0.107: THE LOADER AXIOM IS GONE. `x86-32-loader-faithful` stood here,

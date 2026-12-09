@@ -40,7 +40,8 @@ open import Once.Target.Arch using (Arch; x86-64; x86-32; riscv64; arch-numerics
 open import Once.Compile using (moduleToIR; moduleTable)
 open import Once.Compile.Emit using (FileOf; entry-owner)
 open import Once.LinCore.Emit using (coreFileOf)
-open import Once.LinCore.CoreArchG using (Glue; run-fileᶜ; AsmWF-ofᶜ)
+open import Once.LinCore.CoreArchG using (Glue)
+open import Once.Adequacy.FileRun using (AsmWF-of; run-file)
 import Once.CCC.Codegen.AllocExpandClasses
 import Once.IR
 import Once.IRTy
@@ -51,19 +52,19 @@ import Once.Adequacy.ArchCorrectness.RiscV64.ResourceBounds as RBrv
 
 ------------------------------------------------------------------------
 -- ★ The compiler's file, on any arch (`LinCore.CoreArchG`: the proof over an arch's `Glue`; the
--- arch's run of a file and its assembler's check are `Adequacy.Compile.run-file`/`AsmWF-of`'s
--- clauses, `run-fileᶜ`/`AsmWF-ofᶜ`)
+-- arch's run of a file and its assembler's check are `Adequacy.FileRun`'s `run-file`/`AsmWF-of`,
+-- `Adequacy.Compile`'s)
 ------------------------------------------------------------------------
 
 core-tr : ∀ {arch : Arch} {ι : Interp} (G : Glue arch ι)
           (doOpt : Bool) (m : Resolved) (F : FileOf arch) → coreFileOf arch doOpt Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false m ≡ inj₂ F
         → ∀ (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit) → moduleToIR m ≡ just ir → moduleSig m ≡ Interp.sig ι
-        → run-fileᶜ arch ι F ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram (moduleTable m) ir) ⟧IRᵗ (arch-numerics arch) ι
+        → run-file arch ι F ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram (moduleTable m) ir) ⟧IRᵗ (arch-numerics arch) ι
 core-tr = Once.LinCore.CoreArchG.core-tr
 
 core-wf : ∀ {arch : Arch} {ι : Interp} (G : Glue arch ι)
           (doOpt : Bool) (m : Resolved) (F : FileOf arch) → coreFileOf arch doOpt Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false m ≡ inj₂ F
-        → moduleSig m ≡ Interp.sig ι → AsmWF-ofᶜ arch F
+        → moduleSig m ≡ Interp.sig ι → AsmWF-of arch F
 core-wf = Once.LinCore.CoreArchG.core-wf
 
 ------------------------------------------------------------------------

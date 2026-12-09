@@ -18,9 +18,8 @@ open import Data.Product using (proj₁; proj₂; Σ; _×_)
 open import Data.Unit using (tt)
 import Data.Unit
 import Data.Bool
-open import Once.Compile using (directCallIR; irFunOf; tableOf-go; tableOf; CompiledFun; EffUU; mainEntry)
+open import Once.Compile.Main using (EffUU; mainEntry)
 open import Once.Spec.Sub using (_<:_; sub-arr; sub-unit; sub-void)
-open import Once.CompileSrc using (toCF)
 import Once.Spec.Grade as G
 open import Once.Spec.Type using (Ty; Type; _⇒[_]_)
 import Once.Spec.Type as ST
@@ -39,7 +38,7 @@ open import Once.LinCore.FromExpr fmt using (Rs; Lq; Lq-blk; callM; refL; Co⁺;
 open import Once.LinCore.PathUse using (PUse; []; _∷_)
 open import Once.Spec.Name using (bare)
 open import Data.String using (String)
-open import Once.CompileSrc using (CompiledSrc; module CompiledSrc)
+open import Once.Compile.Source using (CompiledSrc; module CompiledSrc)
 open CompiledSrc using (csName; csType; csSrc)
 open import Once.IRTy using (_≟IRTy_)
 open import Once.CanonicalName using (_≟ᶜ_)
@@ -49,7 +48,7 @@ open import Data.Nat using (ℕ)
 open import Data.List using (List; []; _∷_)
 open import Relation.Nullary using (Dec; yes; no)
 open import Relation.Binary.PropositionalEquality using (subst₂)
-open import Once.CompileSrc using (Src; src; srcIR; module Src)
+open import Once.Compile.Source using (Src; src; srcIR; module Src)
 open Src using (expr; am)
 open import Once.Denotation.SurfaceRefs using (Refs)
 open import Once.Adequacy.ElaborateLinked using (DeclIn)
@@ -154,21 +153,6 @@ dcIR ST.Int ir = ir
 dcIR ST.Float ir = ir
 dcIR (ST.var ()) ir
 
--- ★ master's direct call is this one
-dc-eq : (T : Type) (ir : M.IR ⌊ ST.Unit {0} ⌋ ⌊ T ⌋) → directCallIR T ir ≡ (dcDom T , dcCod T , dcIR T ir)
-dc-eq (A ⇒[ G.mk-kind G.Zero π ] B) ir = refl
-dc-eq (A ⇒[ G.mk-kind G.One π ] B)  ir = refl
-dc-eq (A ⇒[ G.mk-kind G.Many π ] B) ir = refl
-dc-eq ST.Unit ir = refl
-dc-eq ST.Void ir = refl
-dc-eq (X ST.* Y) ir = refl
-dc-eq (X ST.+ Y) ir = refl
-dc-eq (ST.μ F) ir = refl
-dc-eq (ST.ν F f) ir = refl
-dc-eq ST.Int ir = refl
-dc-eq ST.Float ir = refl
-dc-eq (ST.var ()) ir
-
 
 ------------------------------------------------------------------------
 -- 2. A SOURCE'S VALUE: its bridge after erasure (`FromExpr.eraseL⁺`), at the unit context.
@@ -271,29 +255,15 @@ SrcsDecl σ (c ∷ cs) = Refs (DeclIn σ) (λ _ _ → Data.Unit.⊤) (λ _ _ →
 
 
 ------------------------------------------------------------------------
--- 4. MASTER'S TABLE is the sources', in `Compile.tableOf`'s order.
+-- 4. THE SOURCES IN `Compile.tableOf`'s ORDER (that master's table is the
+-- sources' in it, and its direct calls `dcIR`'s, is the front end's:
+-- `ExprLinked.tableOf-src`, `dc-eq`).
 ------------------------------------------------------------------------
 
 -- `tableOf`'s order: the last compiled definition first
 srcOrder : List CompiledSrc → List CompiledSrc → List CompiledSrc
 srcOrder []       sofar = sofar
 srcOrder (c ∷ cs) sofar = srcOrder cs (c ∷ sofar)
-
-irFunOf-irE : ∀ c → irFunOf (toCF c) ≡ irE c
-irFunOf-irE c = cong (λ d → irFun (csName c) ⌊ proj₁ d ⌋ ⌊ proj₁ (proj₂ d) ⌋ (proj₂ (proj₂ d))) (dc-eq (csType c) (srcIR (csSrc c)))
-
-tableOf-go-src : ∀ (cs sofar : List CompiledSrc)
-               → tableOf-go (Data.List.map toCF cs) (tblOf sofar) ≡ tblOf (srcOrder cs sofar)
-tableOf-go-src []       sofar = refl
-tableOf-go-src (c ∷ cs) sofar =
-  Relation.Binary.PropositionalEquality.trans
-    (cong (λ e → tableOf-go (Data.List.map toCF cs) (e ∷ tblOf sofar)) (irFunOf-irE c))
-    (tableOf-go-src cs (c ∷ sofar))
-
--- ★ master's table of a module's compiled definitions is its sources'
-tableOf-src : ∀ (cs : List CompiledSrc) → tableOf (Data.List.map toCF cs) ≡ tblOf (srcOrder cs [])
-tableOf-src cs = tableOf-go-src cs []
-
 
 mainCore : ∀ {L} → Rs L → ∀ {ty : Type} → ty <: EffUU → LTm L One One
 mainCore rs (sub-arr {π = π} a sub-unit g) = callM (rs (bare "main") Once.IRTy.Unit Once.IRTy.Unit (grade π))

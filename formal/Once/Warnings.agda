@@ -64,6 +64,7 @@ open import Data.String using (toList)
 open import Once.Compile using (silentRoundDefs; floatIdentityEqDefs)
 open import Once.Parser.Module.Core using (Resolved)
 import Once.CompileSrc
+import Once.Compile.Source
 import Once.IR
 import Once.Target.Arch
 import Once.LinCore.ExprImage
@@ -379,11 +380,11 @@ linearWarnings arch m = bySrcs (Once.CompileSrc.srcModule Once.IR.Heap false m)
     fmt = Once.Target.Arch.arch-numerics arch
     render : String → String
     render s = "warning: not linear (a copy here): " <> s
-    byMain : List Once.CompileSrc.CompiledSrc → Maybe _ → List String
+    byMain : List Once.Compile.Source.CompiledSrc → Maybe _ → List String
     byMain srcs (just (T , pm)) =
       Data.List.map render (Once.LinCore.ExprImage.linearSites fmt (Once.LinCore.ExprBuild.srcOrder fmt srcs []) pm)
     byMain srcs nothing = []
-    bySrcs : String Data.Sum.⊎ List Once.CompileSrc.CompiledSrc → List String
+    bySrcs : String Data.Sum.⊎ List Once.Compile.Source.CompiledSrc → List String
     bySrcs (Data.Sum.inj₁ _)    = []
     bySrcs (Data.Sum.inj₂ srcs) = byMain srcs (Once.CompileSrc.mainOf srcs)
 

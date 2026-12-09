@@ -48,7 +48,7 @@ import Once.TypeCheck.Witness as WM
 import Once.TypeCheck.Use as UM
 import Once.Denotation.RealizeS as RS
 open import Once.Surface.Syntax as SS using () renaming (Expr to SExpr)
-open import Once.Denotation.SurfaceRefs using (InScope)
+open import Once.Denotation.ScopeRefs using (InScope)
 open import Once.Denotation.Program using (Linked)
 import Once.Spec.Surface.Generators as G
 import Once.Spec.Core.Derived as Der

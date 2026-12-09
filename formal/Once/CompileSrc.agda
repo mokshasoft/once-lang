@@ -51,8 +51,8 @@ open import Once.Compile
         ; compileFunM
         ; CScope; ctop; cpolys; extendSig; extendScope; addEntry; declImps; firstChecking; resolveFunType; checkOK
         ; CompiledFun; mkCompiledFun; consCF; compileEntries; emptyCScope; compileResolvedModule-aux; compileResolvedModule
-        ; ce-fun; ce-prim; ce-prim-conc; ce-mono; ce-mono-p; ce-mono-ir; ce-poly-p; ce-poly; ce-poly-main
-        ; EffUU )
+        ; ce-fun; ce-prim; ce-prim-conc; ce-mono; ce-mono-p; ce-mono-ir; ce-poly-p; ce-poly; ce-poly-main )
+open import Once.Compile.Main using (EffUU)
 open import Once.Spec.Sub using (_<:_)
 open import Once.Type.SubDecide using (_<:?_)
 open import Once.CanonicalName using (_≟ᶜ_)
@@ -75,23 +75,10 @@ open import Relation.Binary.PropositionalEquality using (trans)
 -- 1. A DEFINITION'S SOURCE, and its IR.
 ------------------------------------------------------------------------
 
--- the resolved expression a definition's IR is elaborated from
-record Src (ty : Type) : Set where
-  constructor src
-  field
-    {n}  : ℕ
-    {Γ}  : SC.Ctx 0 n
-    {Ψ}  : SC.Usage n
-    δ    : Srf.⟦ Γ ⟧ᶜ ≡ Once.Spec.Type.Unit
-    am   : AllocMode
-    opt  : Bool
-    expr : SS.Expr Γ Ψ ty
+-- the resolved expression a definition's IR is elaborated from (`Src`), and its IR, as
+-- `compileFunBody` builds it (`srcIR`): `Compile.Source`
+open import Once.Compile.Source using (Src; src; module Src; srcIR; CompiledSrc; mkCompiledSrc; module CompiledSrc)
 open Src
-
--- its IR, as `compileFunBody` builds it
-srcIR : ∀ {ty} → Src ty → IR ⌊ Once.Spec.Type.Unit {0} ⌋ ⌊ ty ⌋
-srcIR {ty} (src δ m doOpt e) =
-  subst (λ X → IR X ⌊ ty ⌋) (cong ⌊_⌋ δ) (if doOpt then optimize (elaborateFull m e) else elaborateFull m e)
 
 mapSrc : ∀ {ty} → String ⊎ Src ty → String ⊎ IR ⌊ Once.Spec.Type.Unit {0} ⌋ ⌊ ty ⌋
 mapSrc = Data.Sum.map₂ srcIR
@@ -230,12 +217,7 @@ compileFunM-src nothing  = funI-src
 -- `compileEntries`), and `Compile`'s list their IR.
 ------------------------------------------------------------------------
 
-record CompiledSrc : Set where
-  constructor mkCompiledSrc
-  field
-    csName : CanonicalName
-    csType : Type
-    csSrc  : Src csType
+-- (a definition with its source: `Compile.Source.CompiledSrc`)
 open CompiledSrc
 
 toCF : CompiledSrc → CompiledFun

@@ -59,7 +59,7 @@ open import Once.Denotation.Program using (runIR)
 open import Once.IR.Semantics.Trace using (pureHalf)
 open import Data.Bool using (Bool; false)
 open import Data.Product using (proj₁; proj₂; _,_; _×_)
-open import Once.Adequacy.CPU.RiscV64 using (call-at-riscv64; ev-riscv64; block-env; run-trace-riscv64)
+open import Once.Adequacy.CPU.RiscV64 using (arch-semantics; call-at-riscv64; ev-riscv64; block-env; run-trace-riscv64)
 import Once.CCC.Target.RiscV64.File as RF
 import Data.Maybe
 open import Data.Sum using (inj₁; inj₂)
@@ -70,7 +70,6 @@ open import Data.String using (String)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst; subst₂)
 open import Once.IR using (IR)
 open import Once.IRTy using (Unit)  -- Plan 0.52 M2: IRTy Unit
-open import Once.Adequacy.CPU using (arch-semantics)
 open import Once.Target.Arch using (riscv64)
 open import Once.Arith.Backend.CallAnswer using (answer-at)
 open import Once.Denotation.ProgramTrace using (⟦_⟧IRᵗ)
@@ -149,7 +148,7 @@ entry-s = Once.CCC.Machine.SMCore.mkLocState entry-regs (λ _ _ → nothing) (λ
 start-flat : FlatMachine.FlatState {rv64-frame-semantics}
 start-flat = FlatMachine.mkFlat {rv64-frame-semantics} entry-s (entry-alloc 0) 0
 
-asR = arch-semantics riscv64
+asR = arch-semantics
 
 ------------------------------------------------------------------------
 -- Plan 0.107: THE LOADER AXIOM IS GONE. `riscv64-loader-faithful` stood here,

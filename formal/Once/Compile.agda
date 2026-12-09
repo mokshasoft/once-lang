@@ -557,17 +557,8 @@ open import Data.Integer.Show renaming (show to showℤ)
 -- only the toolchain axiom related to them — D261.)
 ------------------------------------------------------------------------
 
--- | `main`'s type, `Eff Unit Unit`.
-EffUU : ∀ {m} → Ty m
-EffUU = Unit ⇒[ mk-kind Many eff ] Unit
-
--- D253: `main` is an entry like any other; the program's own `main` is the
--- CALL of it, at `Eff Unit Unit` (D315): a `main` whose answer is `Void` never
--- answers, and the call is converted by `initial` (R7).
-mainEntry : ∀ {ty : Type} → ty <: EffUU → IR ⌊ Unit {0} ⌋ ⌊ Unit {0} ⌋
-mainEntry (sub-arr a sub-unit g) = Call (bare "main")
-mainEntry (sub-arr a sub-void g) = initial ∘ Call (bare "main")
-mainEntry sub-void               = initial ∘ Call (bare "main")
+-- `main`'s type (`EffUU`) and the program's own `main` (`mainEntry`): `Compile.Main`
+open import Once.Compile.Main using (EffUU; mainEntry)
 
 findMain-here :
   (cf : CompiledFun) → Dec (cfName cf ≡ bare "main") → Dec (cfType cf <: EffUU)

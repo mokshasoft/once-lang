@@ -23,8 +23,8 @@ open import Once.IR.Semantics.Trace using (module Interp)
 open import Once.Denotation.Program using (IRFun)
 open import Once.Spec.Type using (Type)
 open import Once.Spec.Sub using (_<:_)
-open import Once.Compile using (EffUU)
-open import Once.CompileSrc using (CompiledSrc)
+open import Once.Compile.Main using (EffUU)
+open import Once.Compile.Source using (CompiledSrc)
 open import Once.LinCore.ApexImage using (ApexImage; StackFacts)
 import Once.IR
 import Once.IRTy

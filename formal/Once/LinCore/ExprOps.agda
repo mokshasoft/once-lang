@@ -601,8 +601,8 @@ module Ops (Σι : ISig) where
 ------------------------------------------------------------------------
 
 import Once.LinCore.ExprBuild
-open import Once.CompileSrc using (CompiledSrc; module CompiledSrc; Src; src; module Src)
-open import Once.Compile using (EffUU)
+open import Once.Compile.Source using (CompiledSrc; module CompiledSrc; Src; src; module Src)
+open import Once.Compile.Main using (EffUU)
 
 module Table (Σι : ISig) where
   open Ops Σι

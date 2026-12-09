@@ -19,9 +19,9 @@ open import Data.Nat using (ℕ)
 open import Data.String using (String)
 open import Once.Spec.Type using (Type)
 open import Once.Spec.Sub using (_<:_)
-open import Once.Compile using (EffUU)
-open import Once.CompileSrc using (CompiledSrc; module CompiledSrc)
-import Once.CompileSrc
+open import Once.Compile.Main using (EffUU)
+open import Once.Compile.Source using (CompiledSrc; module CompiledSrc)
+import Once.Compile.Source
 import Once.Spec.Name
 import Data.Nat
 open import Once.CCC.Machine.SMCore using (AbstractTrace)
@@ -159,7 +159,7 @@ linearSites tl pm = L.concatMap perDef tl
     vars vs = Str.intersperse ", " (L.map (λ i → "#" Str.++ Data.Nat.Show.show i) vs)
     perDef : CompiledSrc → List String
     perDef c = L.map (λ { (k , vs) → nameOf c Str.++ ": " Str.++ k Str.++ (if L.null vs then "" else " (variables " Str.++ vars vs Str.++ ")") })
-                     (Once.LinCore.Linear.sites fmt lc (Once.CompileSrc.Src.expr (CompiledSrc.csSrc c)))
+                     (Once.LinCore.Linear.sites fmt lc (Once.Compile.Source.Src.expr (CompiledSrc.csSrc c)))
       where open import Data.Bool using (if_then_else_)
 
 -- ★ D501: the image's copy blocks at a type with cells, by their index in the universe's keys

@@ -23,7 +23,7 @@ import qualified MAlonzo.Code.Agda.Builtin.Sigma
 import qualified MAlonzo.Code.Agda.Builtin.String
 import qualified MAlonzo.Code.Data.Bool.Base
 import qualified MAlonzo.Code.Data.String.Properties
-import qualified MAlonzo.Code.Once.CompileSrc
+import qualified MAlonzo.Code.Once.Compile.Source
 import qualified MAlonzo.Code.Once.Spec.Context
 import qualified MAlonzo.Code.Once.Spec.Grade
 import qualified MAlonzo.Code.Once.Spec.Name
@@ -334,18 +334,18 @@ du_uses_20 v0 v1 v2
 -- Once.LinCore.InlineDefs.srcUses
 d_srcUses_178 ::
   MAlonzo.Code.Agda.Builtin.String.T_String_6 ->
-  MAlonzo.Code.Once.CompileSrc.T_CompiledSrc_1012 -> Integer
+  MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58 -> Integer
 d_srcUses_178 v0 v1
   = coe
       du_uses_20 (coe v0)
-      (coe MAlonzo.Code.Once.CompileSrc.d_csType_1022 (coe v1))
+      (coe MAlonzo.Code.Once.Compile.Source.d_csType_68 (coe v1))
       (coe
-         MAlonzo.Code.Once.CompileSrc.d_expr_36
-         (coe MAlonzo.Code.Once.CompileSrc.d_csSrc_1024 (coe v1)))
+         MAlonzo.Code.Once.Compile.Source.d_expr_38
+         (coe MAlonzo.Code.Once.Compile.Source.d_csSrc_70 (coe v1)))
 -- Once.LinCore.InlineDefs.usesIn
 d_usesIn_184 ::
   MAlonzo.Code.Agda.Builtin.String.T_String_6 ->
-  [MAlonzo.Code.Once.CompileSrc.T_CompiledSrc_1012] -> Integer
+  [MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58] -> Integer
 d_usesIn_184 v0 v1
   = case coe v1 of
       [] -> coe (0 :: Integer)
@@ -772,15 +772,15 @@ du_inl_262 v0 v1 v2 v3
 -- Once.LinCore.InlineDefs.closedOf
 d_closedOf_426 ::
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
-  MAlonzo.Code.Once.CompileSrc.T_Src_6 ->
+  MAlonzo.Code.Once.Compile.Source.T_Src_8 ->
   Maybe MAlonzo.Code.Once.Surface.Syntax.T_Expr_10
 d_closedOf_426 ~v0 v1 = du_closedOf_426 v1
 du_closedOf_426 ::
-  MAlonzo.Code.Once.CompileSrc.T_Src_6 ->
+  MAlonzo.Code.Once.Compile.Source.T_Src_8 ->
   Maybe MAlonzo.Code.Once.Surface.Syntax.T_Expr_10
 du_closedOf_426 v0
   = case coe v0 of
-      MAlonzo.Code.Once.CompileSrc.C_src_38 v1 v2 v3 v5 v6 v7
+      MAlonzo.Code.Once.Compile.Source.C_src_40 v1 v2 v3 v5 v6 v7
         -> let v8 = coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 in
            coe
              (case coe v1 of
@@ -797,13 +797,13 @@ du_closedOf_426 v0
 d_inlSrc_438 ::
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   [MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14] ->
-  MAlonzo.Code.Once.CompileSrc.T_Src_6 ->
-  MAlonzo.Code.Once.CompileSrc.T_Src_6
+  MAlonzo.Code.Once.Compile.Source.T_Src_8 ->
+  MAlonzo.Code.Once.Compile.Source.T_Src_8
 d_inlSrc_438 v0 v1 v2
   = case coe v2 of
-      MAlonzo.Code.Once.CompileSrc.C_src_38 v3 v4 v5 v7 v8 v9
+      MAlonzo.Code.Once.Compile.Source.C_src_40 v3 v4 v5 v7 v8 v9
         -> coe
-             MAlonzo.Code.Once.CompileSrc.C_src_38 v3 v4 v5 v7 v8
+             MAlonzo.Code.Once.Compile.Source.C_src_40 v3 v4 v5 v7 v8
              (coe du_inl_262 (coe v1) (coe (0 :: Integer)) (coe v0) (coe v9))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.InlineDefs.bareOf
@@ -821,14 +821,14 @@ d_bareOf_450 v0
          _ -> coe v1)
 -- Once.LinCore.InlineDefs.nameOf
 d_nameOf_454 ::
-  MAlonzo.Code.Once.CompileSrc.T_CompiledSrc_1012 ->
+  MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58 ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6
 d_nameOf_454 v0
   = coe
       d_bareOf_450
       (coe
          MAlonzo.Code.Once.Spec.Name.d_parts_10
-         (coe MAlonzo.Code.Once.CompileSrc.d_csName_1020 (coe v0)))
+         (coe MAlonzo.Code.Once.Compile.Source.d_csName_66 (coe v0)))
 -- Once.LinCore.InlineDefs.addBody
 d_addBody_460 ::
   Bool ->
@@ -856,10 +856,10 @@ d_addBody_460 v0 v1 v2 v3
 -- Once.LinCore.InlineDefs.go
 d_go_480 ::
   Bool ->
-  [MAlonzo.Code.Once.CompileSrc.T_CompiledSrc_1012] ->
+  [MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58] ->
   [MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14] ->
-  [MAlonzo.Code.Once.CompileSrc.T_CompiledSrc_1012] ->
-  [MAlonzo.Code.Once.CompileSrc.T_CompiledSrc_1012]
+  [MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58] ->
+  [MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58]
 d_go_480 v0 v1 v2 v3
   = case coe v3 of
       [] -> coe v3
@@ -867,13 +867,14 @@ d_go_480 v0 v1 v2 v3
         -> coe
              MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
              (coe
-                MAlonzo.Code.Once.CompileSrc.C_mkCompiledSrc_1026
-                (coe MAlonzo.Code.Once.CompileSrc.d_csName_1020 (coe v4))
-                (coe MAlonzo.Code.Once.CompileSrc.d_csType_1022 (coe v4))
+                MAlonzo.Code.Once.Compile.Source.C_mkCompiledSrc_72
+                (coe MAlonzo.Code.Once.Compile.Source.d_csName_66 (coe v4))
+                (coe MAlonzo.Code.Once.Compile.Source.d_csType_68 (coe v4))
                 (coe
                    d_inlSrc_438
-                   (coe MAlonzo.Code.Once.CompileSrc.d_csType_1022 (coe v4)) (coe v2)
-                   (coe MAlonzo.Code.Once.CompileSrc.d_csSrc_1024 (coe v4))))
+                   (coe MAlonzo.Code.Once.Compile.Source.d_csType_68 (coe v4))
+                   (coe v2)
+                   (coe MAlonzo.Code.Once.Compile.Source.d_csSrc_70 (coe v4))))
              (coe
                 d_go_480 (coe v0) (coe v1)
                 (coe
@@ -887,21 +888,22 @@ d_go_480 v0 v1 v2 v3
                    (coe d_nameOf_454 (coe v4))
                    (coe
                       MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
-                      (coe MAlonzo.Code.Once.CompileSrc.d_csType_1022 (coe v4))
+                      (coe MAlonzo.Code.Once.Compile.Source.d_csType_68 (coe v4))
                       (coe
                          du_closedOf_426
                          (coe
                             d_inlSrc_438
-                            (coe MAlonzo.Code.Once.CompileSrc.d_csType_1022 (coe v4)) (coe v2)
-                            (coe MAlonzo.Code.Once.CompileSrc.d_csSrc_1024 (coe v4)))))
+                            (coe MAlonzo.Code.Once.Compile.Source.d_csType_68 (coe v4))
+                            (coe v2)
+                            (coe MAlonzo.Code.Once.Compile.Source.d_csSrc_70 (coe v4)))))
                    (coe v2))
                 (coe v5))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.InlineDefs.inlineDefs
 d_inlineDefs_504 ::
   Bool ->
-  [MAlonzo.Code.Once.CompileSrc.T_CompiledSrc_1012] ->
-  [MAlonzo.Code.Once.CompileSrc.T_CompiledSrc_1012]
+  [MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58] ->
+  [MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58]
 d_inlineDefs_504 v0 v1
   = coe
       d_go_480 (coe v0) (coe v1)

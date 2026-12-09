@@ -92,7 +92,8 @@ open import Once.Denotation.Program using (IRFun; irProgram; LinkedAt; Linked; L
 open Once.Denotation.Program.IRFun using (fbody)
 open import Once.Module using (ModTele; []; ffi; mono; poly; ModuleTyped-ef; EffUU; teleSig; moduleSig; moduleSig-ef)
 open import Once.Adequacy.ModuleLaws using (teleSig≡entrySig)
-open import Once.Compile using (moduleToIR; moduleToIR-aux; moduleTable; tableOfResult; tableOf-go; irFunOf; mainEntry; findMain-here)
+open import Once.Compile using (moduleToIR; moduleToIR-aux; moduleTable; tableOfResult; tableOf-go; irFunOf; findMain-here)
+open import Once.Compile.Main using (mainEntry)
 open import Once.Spec.Sub using (_<:_; sub-arr; sub-unit; sub-void)
 open import Once.Type.SubDecide using (_<:?_)
 open import Once.CanonicalName using (_≟ᶜ_)
@@ -101,7 +102,8 @@ import Once.Adequacy.FunBundle as FB
 import Data.Maybe
 open import Once.Adequacy.TelePosition
 open import Once.Adequacy.ElaborateLinked
-open import Once.Denotation.SurfaceRefs using (Refs; FFIRef; ImpRef; PolyRef; InScope)
+open import Once.Denotation.SurfaceRefs using (Refs)
+open import Once.Denotation.ScopeRefs using (FFIRef; ImpRef; PolyRef; InScope)
 open import Once.TypeCheck.ElaborateSound using (checkSoundOf; soundOf; inferElabV)
 
 private variable σ : ISig

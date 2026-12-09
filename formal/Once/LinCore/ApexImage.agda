@@ -46,8 +46,8 @@ open import Once.Denotation.Program using (IRFun; irProgram)
 open import Once.SigOp.Info using (SigOpInfo)
 open import Once.Spec.Type using (Type)
 open import Once.Spec.Sub using (_<:_)
-open import Once.Compile using (EffUU)
-open import Once.CompileSrc using (CompiledSrc)
+open import Once.Compile.Main using (EffUU)
+open import Once.Compile.Source using (CompiledSrc)
 import Once.Adequacy.BlockTable as BT
 open import Once.Adequacy.RewriteOwned using (Named)
 import Once.Adequacy.ArchCorrectness.FlatCore.RunContext

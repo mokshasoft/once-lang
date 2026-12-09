@@ -169,16 +169,9 @@ import Once.Adequacy.CPU as CPU
 -- PLAN 0.107: THE FILE, PER ARCH. What the compiler emits (`Emit.FileOf arch`)
 -- and what the CPU model decodes are the SAME type, so a file's execution,
 -- well-formedness and bytes are read off the arch's own `ArchSemantics`.
-AsmWF-of : (arch : Arch) → Emit.FileOf arch → Set
-AsmWF-of x86-64  = ArchSemantics.AsmWF (CPU.arch-semantics x86-64)
-AsmWF-of x86-32  = ArchSemantics.AsmWF (CPU.arch-semantics x86-32)
-AsmWF-of riscv64 = ArchSemantics.AsmWF (CPU.arch-semantics riscv64)
-
--- the environment hands the file's program over at its entry point, and it runs
-run-file : (arch : Arch) → Interp → Emit.FileOf arch → Tr Data.Unit.⊤
-run-file x86-64  ι F = ArchSemantics.run-trace (CPU.arch-semantics x86-64)  ι F (ArchSemantics.initialState (CPU.arch-semantics x86-64)  F)
-run-file x86-32  ι F = ArchSemantics.run-trace (CPU.arch-semantics x86-32)  ι F (ArchSemantics.initialState (CPU.arch-semantics x86-32)  F)
-run-file riscv64 ι F = ArchSemantics.run-trace (CPU.arch-semantics riscv64) ι F (ArchSemantics.initialState (CPU.arch-semantics riscv64) F)
+-- `AsmWF-of`, and `run-file` (the environment hands the file's program over at its entry point,
+-- and it runs): `Adequacy.FileRun`, shared with the back end's `LinCore.CoreArchG`
+open import Once.Adequacy.FileRun using (AsmWF-of; run-file)
 
 -- the bytes: `as` on the file's canonical text
 file-bytes : (arch : Arch) → Emit.FileOf arch → List Byte
