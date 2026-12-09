@@ -157,9 +157,9 @@ open import Relation.Nullary using (yes; no)
 open AbstractExec {FS}
   using ( exec-sigop-output-of; sigop-events-of; exec-sigop-halts-of; exec-sigop-faults-of; sigop-answer-of
         ; pure-sigop-out-aux; pure-sigop-out-val; call-sigop-val; call-sigop-ans; call-sigop-ans-at; call-sigop-dec
-        ; call-ans-at; pure-ans-at; events-at-arg; unread?; machine-events; sigop-gate; arg-words; ans-words )
+        ; call-ans-at; pure-ans-at; events-at-arg; unread?; machine-events; sigop-gate; arg-words; ans-words; ans-had )
 open Once.CCC.Machine.SMCore.ExecFinal {FS} using (range-ok; ans-ok; live-frames)
-open import Data.Bool using (_∧_; true; false; if_then_else_)
+open import Data.Bool using (Bool; _∧_; true; false; if_then_else_)
 open import Once.Type using (fits-in-reg?)
 
 module Sig {A B : Ty 0} (si : SigOpInfo A B) (s₁ s₂ : LocState FS)
@@ -243,13 +243,22 @@ module Sig {A B : Ty 0} (si : SigOpInfo A B) (s₁ s₂ : LocState FS)
   gate al = go (Once.CCC.Machine.SMCore.in-memory? B) refl
     where
       fr = live-frames al
+      O₁ O₂ : StoredValue FS
+      O₁ = readReg (LocState.regs s₁) Output
+      O₂ = readReg (LocState.regs s₂) Output
+      a₁ = AbstractExec.sigop-answer {FS} si s₁
+      a₂ = AbstractExec.sigop-answer {FS} si s₂
+      G : Bool → Set
+      G b = range-ok fr (arg-words baseA) r₁ ∧ (ans-ok fr (if b then tsize B else 0) O₁ ∧ ans-had {B} b (sv-as-loc O₁) a₁)
+          ≡ range-ok fr (arg-words baseA) r₂ ∧ (ans-ok fr (if b then tsize B else 0) O₂ ∧ ans-had {B} b (sv-as-loc O₂) a₂)
       go : ∀ b → Once.CCC.Machine.SMCore.in-memory? B ≡ b → sigop-gate al si s₁ ≡ sigop-gate al si s₂
-      go true  e = cong₂ (λ x y → range-ok fr (arg-words baseA) x ∧ ans-ok fr (ans-words B) y) i1 (o1 e)
+      -- the answer in memory: the output register alike, and (D751) the answer alike
+      go true  e = subst G (sym e)
+                     (trans (cong₂ (λ x y → range-ok fr (arg-words baseA) x ∧ (ans-ok fr (tsize B) y ∧ ans-had {B} true (sv-as-loc y) a₁)) i1 (o1 e))
+                            (cong (λ a → range-ok fr (arg-words baseA) r₂ ∧ (ans-ok fr (tsize B) O₂ ∧ ans-had {B} true (sv-as-loc O₂) a))
+                                  (answer (Once.SigOp.Info.effect si))))
       -- no answer in memory: no answer words, the output register unread
-      go false e = subst (λ n → range-ok fr (arg-words baseA) r₁ ∧ ans-ok fr n (readReg (LocState.regs s₁) Output)
-                               ≡ range-ok fr (arg-words baseA) r₂ ∧ ans-ok fr n (readReg (LocState.regs s₂) Output))
-                         (sym (cong (λ b → if b then tsize B else 0) e))
-                         (cong (λ x → range-ok fr (arg-words baseA) x ∧ true) i1)
+      go false e = subst G (sym e) (cong (λ x → range-ok fr (arg-words baseA) x ∧ true) i1)
 
 ------------------------------------------------------------------------
 -- ★ THE SAME WRITES KEEP ANY AGREEMENT: a write changes each location as a

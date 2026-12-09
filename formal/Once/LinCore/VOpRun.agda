@@ -75,7 +75,7 @@ module O {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → S
   open Agree {FS} U wordOf using (OpValN; OpValM; arg; argD)
   open FlatMachine {FS} using (FlatState; mkFlat; module FlatState)
   open FlatState using (floc; falloc)
-  open AbstractExec {FS} using (exec-abstract; tsize; ans-words; arg-words; sigop-store; sigop-store-at; sigop-gate; exec-sigop-halts; exec-sigop-output; sigop-events; sigop-answer)
+  open AbstractExec {FS} using (exec-abstract; tsize; ans-words; arg-words; sigop-store; sigop-store-at; sigop-gate; exec-sigop-halts; exec-sigop-output; sigop-events; sigop-answer; ans-had; ans-had-just)
   open ExecFinal {FS} using (range-ok; ans-ok; live-frames)
   open Once.LinCore.EmitBuf.VBufRun fmt {FS} ldConst using (VBuf; module VBuf; bufIn-core; bufOut-core)
   open import Once.LinCore.Moves {FS} using (slot)
@@ -307,6 +307,11 @@ module O {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → S
         R  = C 0 a ws (vw-flat (sdom s) vx) (Armed.a-slots A)
         h0 = proj₁ R
         ev = proj₁ (proj₂ R)
+        ex = proj₁ (proj₂ (proj₂ R))
+        -- (D751) the answer there: the contract's (D747)
+        HD : ans-had {Sig.sB s} (in-memory? (Sig.sB s)) (just (AtStack (AllocState.current-frame al) a)) (sigop-answer si sD) ≡ true
+        HD = trans (cong (ans-had {Sig.sB s} (in-memory? (Sig.sB s)) (just (AtStack (AllocState.current-frame al) a))) (proj₂ ex))
+                   (ans-had-just (in-memory? (Sig.sB s)) (just (AtStack (AllocState.current-frame al) a)) (proj₁ ex))
         wy = proj₁ (proj₂ (proj₂ (proj₂ R)))
         vy = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ R))))
         sl = proj₂ (proj₂ (proj₂ (proj₂ (proj₂ R))))
@@ -325,7 +330,7 @@ module O {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → S
         out = record
           { o-val = subst (VW _ y) (sym (proj₁ BO)) (vw-flat (scod s) vy)
           ; o-log = trans (cong (λ q → LocState.ev-log (Mem.loc q)) q₂) (cong₂ _++_ (Armed.a-log A) ev)
-          ; o-hlt = trans (cong (λ q → LocState.halted (Mem.loc q)) q₂) (cong₂ (λ h g → h ∨ not g) h0 (cong₂ _∧_ (Armed.a-range A) AO))
+          ; o-hlt = trans (cong (λ q → LocState.halted (Mem.loc q)) q₂) (cong₂ (λ h g → h ∨ not g) h0 (cong₂ _∧_ (Armed.a-range A) (cong₂ _∧_ AO HD)))
           ; o-hp  = trans (cong (λ q → LocState.heapMem (Mem.loc q)) q₂)
                           (trans (store-hp (SigOpInfo.conB si) si (in-memory? (Sig.sB s)) am (AllocState.current-frame al) a (sigop-answer si sD) sD) (Armed.a-hp A))
           ; o-al  = trans (cong Mem.alloc q₂) (Armed.a-al A) }

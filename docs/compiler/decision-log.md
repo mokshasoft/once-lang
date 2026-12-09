@@ -29662,6 +29662,10 @@ own SigOps.**
 - **Effect on compiled programs.** None. D747 already proves that the answer exists at the instance, for every sigop the contract covers.
   - The change is proof-side and semantic only. `Once.CCC.Machine.*` is not compiled, so emitted code is unchanged.
 - **D747's contract conjunct.** It may become derivable from "the step did not fault". If so, it is dropped from `OpValN true`, and the vop residue comes from the step running.
+- **Outcome (wave 8, verified).** SMCore's sigop gate has a third conjunct, `ans-had`. An in-memory answer that is `nothing` halts with `faulted = true`. The VCode machine runs sigops through `exec-abstract`, so both machines fault alike.
+  - Repaired: `ReadLocal.Sig.gate`, `AllocExpandSigop.E`, `OpStep`, `EmitRegEx`, `VOpRun`.
+  - SMCore *is* compiled. The asm diff, old vs new compiler, gives 0 DIFF.
+  - D747's conjunct stays: it is what proves the gate's new conjunct, so it cannot be derived from it. Retiring the emission's `AnsEx`/`AnsExV`, through the case where both machines fault, is an optional rework of `EmitOp`, `EmitVop`, `VRes` and `VOpRes`.
 
 **D752 (2026-12-09, unattended under the user's test (principled, no Spec change, no codegen change), for review): `ExtMiss` holds under a name premise on the world. The slot path's `CoreOwed.ext-miss` postulates are refutable as stated, and they go.**
 - **Finding (wave 8, verified).** `ExtMiss` says an External sigop's symbol is not a key of the arith block table.

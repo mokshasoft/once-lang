@@ -2172,9 +2172,32 @@ module AbstractExec {FS : FrameSemantics} where
   ans-words : Type → ℕ
   ans-words B = if in-memory? B then tsize B else 0
 
+  -- D751: a returning sigop whose answer is in memory (`Output` its destination) and
+  -- missing (`sigop-answer … ≡ nothing`: the pure semantics stops, or the interpretation
+  -- has no call) FAULTS, as D392's undecoded argument does: the store would write nothing
+  -- and leave the buffer's old words. Aux-style, its clauses `sigop-store-at`'s.
+  ans-had : ∀ {B : Type} → Bool → Maybe (ValueLocation FS) → Maybe ⟦ B ⟧ → Bool
+  ans-had false _        _        = true
+  ans-had true  (just _) (just _) = true
+  ans-had true  (just _) nothing  = false
+  ans-had true  nothing  _        = true
+
+  -- an answer not in memory is never missing
+  ans-had-reg : ∀ {B : Type} (mf : Bool) ml (ma : Maybe ⟦ B ⟧) → mf ≡ false → ans-had {B} mf ml ma ≡ true
+  ans-had-reg false _ _ _ = refl
+
+  -- an answer that exists is not missing
+  ans-had-just : ∀ {B : Type} (mf : Bool) ml (v : ⟦ B ⟧) → ans-had {B} mf ml (just v) ≡ true
+  ans-had-just false _        _ = refl
+  ans-had-just true  (just _) _ = refl
+  ans-had-just true  nothing  _ = refl
+
+  -- ★ the gate: the argument's window, the answer's buffer, and (D751) the answer there
   sigop-gate : ∀ {A B} → AllocState {FS} → SigOpInfo A B → LocState FS → Bool
   sigop-gate {A} {B} al si s =
-    range-ok (live-frames al) (arg-words (baseA si)) (readReg (regs s) Input1) ∧ ans-ok (live-frames al) (ans-words B) (readReg (regs s) Output)
+    range-ok (live-frames al) (arg-words (baseA si)) (readReg (regs s) Input1)
+    ∧ (ans-ok (live-frames al) (ans-words B) (readReg (regs s) Output)
+       ∧ ans-had {B} (in-memory? B) (sv-as-loc (readReg (regs s) Output)) (sigop-answer si s))
 
   sigop-store : ∀ {A B} → SigOpInfo A B → LocState FS → LocState FS
   sigop-store {B = B} si s =

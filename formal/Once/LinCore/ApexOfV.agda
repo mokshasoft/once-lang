@@ -33,7 +33,7 @@ open import Once.LinCore.ApexImage using (shaped)
 open import Once.LinCore.ApexImageV using (ImgFactsV; ApexImageV)
 import Once.LinCore.ExprBuild
 import Once.LinCore.MachineLit
-import Once.LinCore.FlatTop
+import Once.LinCore.FlatGen
 import Once.LinCore.ExprApexO
 import Once.LinCore.Lowered
 import Once.IR
@@ -58,7 +58,7 @@ module _ {o : CanonicalName} {B : Backend} (A : ArchSim o B) (tbl : List IRFun) 
       tail   : AbstractTrace
 
       -- ★ the lowering of the optimised core: its runs are its image's, from its start
-      lowered   : LO.Lowered {FS} XO.dsO XO.fO (Once.LinCore.FlatTop.Wι FS bw) []
+      lowered   : LO.Lowered {FS} XO.dsO XO.fO (Once.LinCore.FlatGen.Wι FS bw) []
       low-image : LO.Lowered.image lowered ≡ shaped budget tail
       low-start : LO.Lowered.start-fs lowered ≡ ArchSim.start A
 

@@ -38,7 +38,7 @@ import Once.LinCore.ExprBuild
 import Once.LinCore.ExprImage
 import Once.LinCore.ImageSyms
 import Once.LinCore.MachineLit
-import Once.LinCore.FlatTop
+import Once.LinCore.FlatGen
 import Once.LinCore.ExprApexO
 import Once.LinCore.Lowered
 import Once.IR
@@ -58,11 +58,11 @@ module _ {o : CanonicalName} {B : Backend} (A : ArchSim o B) (tbl : List IRFun) 
   open Once.Adequacy.ArchCorrectness.FlatCore.RunContext o FS (ArchSim.slot-size A) (ArchSim.word-eq A) using (Emitted)
 
   -- ★ the flat fields at any image and start a lowering of the optimised core runs from
-  flat-sound-at : (Lw : LO.Lowered {FS} XO.dsO XO.fO (Once.LinCore.FlatTop.Wι FS bw) [])
+  flat-sound-at : (Lw : LO.Lowered {FS} XO.dsO XO.fO (Once.LinCore.FlatGen.Wι FS bw) [])
                 → ∀ {im s} → LO.Lowered.image Lw ≡ im → LO.Lowered.start-fs Lw ≡ s → FlatStepsAPI.Sound {FS} im s
   flat-sound-at Lw li ls = subst₂ (FlatStepsAPI.Sound {FS}) li ls (XO.flat-sound Lw)
 
-  flat-ir-at : (Lw : LO.Lowered {FS} XO.dsO XO.fO (Once.LinCore.FlatTop.Wι FS bw) [])
+  flat-ir-at : (Lw : LO.Lowered {FS} XO.dsO XO.fO (Once.LinCore.FlatGen.Wι FS bw) [])
              → ∀ {im s} → LO.Lowered.image Lw ≡ im → LO.Lowered.start-fs Lw ≡ s → FlatShows FS im s (irProgram tbl ir)
   flat-ir-at Lw li ls = subst₂ (λ im s → FlatShows FS im s (irProgram tbl ir)) li ls (XO.flat-ir Lw)
 
@@ -73,7 +73,7 @@ module _ {o : CanonicalName} {B : Backend} (A : ArchSim o B) (tbl : List IRFun) 
       tail   : AbstractTrace
 
       -- ★ the lowering of the optimised core: its runs are its image's, from its start
-      lowered   : LO.Lowered {FS} XO.dsO XO.fO (Once.LinCore.FlatTop.Wι FS bw) []
+      lowered   : LO.Lowered {FS} XO.dsO XO.fO (Once.LinCore.FlatGen.Wι FS bw) []
       low-image : LO.Lowered.image lowered ≡ shaped budget tail
       low-start : LO.Lowered.start-fs lowered ≡ ArchSim.start A
 

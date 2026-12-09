@@ -24,6 +24,8 @@ module Once.Adequacy.CoreOwed where
 open import Data.List using (List)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.Target.Backend using (Backend)
+open import Once.Target.Backends using (backend)
+open import Once.Target.Arch using (x86-64; x86-32; riscv64)
 open import Once.Adequacy.ArchCorrectness.Interface using (ArchSim; module ArchSim; ExtMiss)
 open import Once.Denotation.Program using (IRFun)
 open import Once.IR.Semantics.Trace using (Interp; module Interp)
@@ -45,9 +47,11 @@ BridgedAt : ∀ {o : CanonicalName} {B : Backend} → ArchSim o B → List IRFun
 BridgedAt A tbl ir =
   Once.LinCore.ExprBuild.Bridged (fs-numerics (ArchSim.FS A)) (Interp.sig (FrameSemantics.fs-interp (ArchSim.FS A))) tbl ir
 
--- ★ its externals miss its blocks' table, per arch
+-- ★ its externals miss its blocks' table, per arch (the simulation at the compiler's spelling of
+-- the arch's backend, `Backends.backend <arch>`, the one `CoreArch`'s glue states it at)
 module X86-64 (o : CanonicalName) (tbl₀ : List IRFun) (ι : Interp)
               (r : RB64.RegRange o ι) (a : RB64.AddrNoWrap o ι) (l : RB64.LitFits o ι) where
+  A : ArchSim o (backend x86-64)
   A = S64.x86-64-sim o tbl₀ ι r a l
   postulate
     ext-miss : ∀ (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit) (bf : BridgedAt A tbl ir)
@@ -55,6 +59,7 @@ module X86-64 (o : CanonicalName) (tbl₀ : List IRFun) (ι : Interp)
 
 module X86-32 (o : CanonicalName) (tbl₀ : List IRFun) (ι : Interp)
               (r : RB32.RegRange o ι) (a : RB32.AddrNoWrap o ι) (l : RB32.LitFits o ι) where
+  A : ArchSim o (backend x86-32)
   A = S32.x86-32-sim o tbl₀ ι r a l
   postulate
     ext-miss : ∀ (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit) (bf : BridgedAt A tbl ir)
@@ -62,6 +67,7 @@ module X86-32 (o : CanonicalName) (tbl₀ : List IRFun) (ι : Interp)
 
 module RiscV64 (o : CanonicalName) (tbl₀ : List IRFun) (ι : Interp)
                (r : RBrv.RegRange o ι) (s : RBrv.SlotAddrNoWrap o ι) (a : RBrv.AddrNoWrap o ι) (l : RBrv.LitFits o ι) where
+  A : ArchSim o (backend riscv64)
   A = Srv.riscv64-sim o tbl₀ ι r s a l
   postulate
     ext-miss : ∀ (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit) (bf : BridgedAt A tbl ir)

@@ -12,9 +12,11 @@
 --     library's is the empty file, `ArchSim.empty-wf`, D467);
 --   * running it follows the program's trace (`LinCore.Top.Program.file★`),
 --     at the meaning of the program the module compiles to, unoptimized.
--- What the new image still owes is `CoreOwed`'s. One proof over any arch (`Glue`: its `ArchSim`,
--- the image's externals, and that the sim's numerics, world, run and assembler check are the
--- arch's); each arch's glue is definitional.
+-- What the new image still owes is `CoreOwed`'s. One proof over any arch (`LinCore.CoreArchG`,
+-- over a `Glue`: its `ArchSim`, the image's externals, and that the sim's numerics, world, run
+-- and assembler check are the arch's); each arch's glue is definitional, here. (The proof sits
+-- in its own module, and neither loads `Adequacy.Compile`'s front-end bridges, so this module,
+-- which loads the three simulations beside it, fits the per-module cap.)
 -- It sits beside `ArchCorrectness`, not under it: it is about source modules
 -- (`Resolved`, `moduleToIR`), so it is the apex's join of front and back end,
 -- and `ArchCorrectness.*` is back end (D419, the layer gate). So is `CoreOwed`.
@@ -25,112 +27,44 @@
 module Once.Adequacy.CoreArch where
 
 open import Data.Bool using (Bool)
-open import Data.List using (List)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (Σ; _,_)
+open import Data.Maybe using (just)
 open import Data.Sum using (inj₂)
-open import Data.Sum.Properties using (inj₂-injective)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst; subst₂)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 open import Once.Spec.Trace using (_⊑ᵗ⟨_⟩_)
 open import Once.Denotation.ProgramTrace using (⟦_⟧IRᵗ)
-open import Once.Denotation.Program using (IRFun; irProgram)
+open import Once.Denotation.Program using (irProgram)
 open import Once.IR.Semantics.Trace using (Interp; module Interp)
 open import Once.Parser.Module.Core using (Resolved)
 open import Once.Module using (moduleSig)
-open import Once.Target.Arch using (Arch; x86-64; x86-32; riscv64; arch-numerics; arch-gp)
-open import Once.Target.Backend using (Backend; module Backend)
-open import Once.Target.Backends using (backend)
+open import Once.Target.Arch using (Arch; x86-64; x86-32; riscv64; arch-numerics)
 open import Once.Compile using (moduleToIR; moduleTable)
 open import Once.Compile.Emit using (FileOf; entry-owner)
-open import Once.Adequacy.Compile using (AsmWF-of; run-file)
-open import Once.Adequacy.ImageUnique using (table-names-distinct)
-open import Once.LinCore.Emit using (coreFileOf; coreAfter; fileOf; toFileOf)
-open import Once.LinCore.CoreFile using (core-gated; core-lib; module Prog)
-open import Once.CCC.FrameSemantics using (fs-numerics; module FrameSemantics)
+open import Once.LinCore.Emit using (coreFileOf)
+open import Once.LinCore.CoreArchG using (Glue; run-fileᶜ; AsmWF-ofᶜ)
 import Once.CCC.Codegen.AllocExpandClasses
 import Once.IR
 import Once.IRTy
-open import Once.Adequacy.ArchCorrectness.Interface using (ArchSim; module ArchSim; ExtMiss)
-import Once.LinCore.Top
-import Once.LinCore.Apex
-import Once.LinCore.Chosen
-import Once.LinCore.ExprBuild
 import Once.Adequacy.CoreOwed as CO
 import Once.Adequacy.ArchCorrectness.X86-64.ResourceBounds as RB64
 import Once.Adequacy.ArchCorrectness.X86-32.ResourceBounds as RB32
 import Once.Adequacy.ArchCorrectness.RiscV64.ResourceBounds as RBrv
 
 ------------------------------------------------------------------------
--- What an arch gives the proof
+-- ★ The compiler's file, on any arch (`LinCore.CoreArchG`: the proof over an arch's `Glue`; the
+-- arch's run of a file and its assembler's check are `Adequacy.Compile.run-file`/`AsmWF-of`'s
+-- clauses, `run-fileᶜ`/`AsmWF-ofᶜ`)
 ------------------------------------------------------------------------
 
-record Glue (arch : Arch) (ι : Interp) : Set₁ where
-  field
-    -- its simulation, at a program's table
-    A        : List IRFun → ArchSim entry-owner (backend arch)
-    -- what the new image still owes (`CoreOwed`): its externals miss its blocks' table
-    ext-miss : ∀ tbl (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
-                 (bf : Once.LinCore.ExprBuild.Bridged (fs-numerics (ArchSim.FS (A tbl)))
-                         (Interp.sig (FrameSemantics.fs-interp (ArchSim.FS (A tbl)))) tbl ir)
-             → ExtMiss (ArchSim.FS (A tbl)) (Once.LinCore.Apex.NewImage.env entry-owner (A tbl) tbl ir bf (Once.LinCore.Chosen.apex entry-owner (A tbl) tbl ir bf))
-                                           (Once.LinCore.Apex.NewImage.P′ entry-owner (A tbl) tbl ir bf (Once.LinCore.Chosen.apex entry-owner (A tbl) tbl ir bf))
-    -- the simulation is the arch's: its numerics, its world, its run of a file, its assembler's check
-    num : ∀ tbl → fs-numerics (ArchSim.FS (A tbl)) ≡ arch-numerics arch
-    -- …and its general-purpose registers, the compiler's count of them (D534)
-    gp  : ∀ tbl → FrameSemantics.fs-gp (ArchSim.FS (A tbl)) ≡ arch-gp arch
-    int : ∀ tbl → FrameSemantics.fs-interp (ArchSim.FS (A tbl)) ≡ ι
-    run : ∀ tbl F → ArchSim.run-file (A tbl) F ≡ run-file arch ι (toFileOf arch F)
-    wf  : ∀ F → Backend.AsmWF (backend arch) F → AsmWF-of arch (toFileOf arch F)
+core-tr : ∀ {arch : Arch} {ι : Interp} (G : Glue arch ι)
+          (doOpt : Bool) (m : Resolved) (F : FileOf arch) → coreFileOf arch doOpt Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false m ≡ inj₂ F
+        → ∀ (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit) → moduleToIR m ≡ just ir → moduleSig m ≡ Interp.sig ι
+        → run-fileᶜ arch ι F ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram (moduleTable m) ir) ⟧IRᵗ (arch-numerics arch) ι
+core-tr = Once.LinCore.CoreArchG.core-tr
 
-------------------------------------------------------------------------
--- ★ The compiler's file, on any arch
-------------------------------------------------------------------------
-
-module _ {arch : Arch} {ι : Interp} (G : Glue arch ι) where
-  open Glue G
-
-  core-tr : ∀ (doOpt : Bool) (m : Resolved) (F : FileOf arch) → coreFileOf arch doOpt Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false m ≡ inj₂ F
-          → ∀ (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit) → moduleToIR m ≡ just ir → moduleSig m ≡ Interp.sig ι
-          → run-file arch ι F ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram (moduleTable m) ir) ⟧IRᵗ (arch-numerics arch) ι
-  core-tr doOpt m F e ir mi ls =
-    subst (λ H → run-file arch ι H ⊑ᵗ⟨ _≡_ ⟩ Tm) (sym (P.core-is doOpt F e))
-      (subst (λ R → R ⊑ᵗ⟨ _≡_ ⟩ Tm) (run tbl _)
-        (subst₂ (λ fmt ι′ → ArchSim.run-file (A tbl) (fileOf (backend arch) Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false fmt (arch-gp arch) P.EPm.srcs P.EPm.mpm)
-                              ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ fmt ι′)
-                (num tbl) (int tbl)
-                (subst (λ k → ArchSim.run-file (A tbl) (fileOf (backend arch) Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false (fs-numerics (ArchSim.FS (A tbl))) k P.EPm.srcs P.EPm.mpm)
-                              ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics (ArchSim.FS (A tbl))) (FrameSemantics.fs-interp (ArchSim.FS (A tbl))))
-                       (gp tbl)
-                       (T.file★ O P.EPm.srcs P.EPm.src-eq P.EPm.mpm P.EPm.main-eq))))
-    where
-      tbl = moduleTable m
-      Tm = ⟦ just (irProgram tbl ir) ⟧IRᵗ (arch-numerics arch) ι
-      module P = Prog arch Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false m ir mi using (core-is; module EPm)
-      module T = Once.LinCore.Top.Program entry-owner (A tbl) m tbl ir mi (table-names-distinct m) refl
-                   (trans ls (cong Interp.sig (sym (int tbl)))) Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false
-                   using (file★; bf; module N)
-      O : T.N.Owed
-      O = record { o-ext-miss = ext-miss tbl ir T.bf }
-
-  core-wf : ∀ (doOpt : Bool) (m : Resolved) (F : FileOf arch) → coreFileOf arch doOpt Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false m ≡ inj₂ F
-          → moduleSig m ≡ Interp.sig ι → AsmWF-of arch F
-  core-wf doOpt m F e ls = by (moduleToIR m) refl
-    where
-      tbl = moduleTable m
-      by : ∀ mir → moduleToIR m ≡ mir → AsmWF-of arch F
-      by nothing mi =
-        let (c , x) = core-gated arch doOpt Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false m e
-        in subst (AsmWF-of arch) (inj₂-injective (trans (sym (trans (cong (coreAfter arch Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false m) x) (core-lib arch Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false m mi c))) e))
-                 (wf _ (ArchSim.empty-wf (A tbl)))
-      by (just ir) mi =
-        subst (AsmWF-of arch) (sym (P.core-is doOpt F e))
-          (wf _ (subst₂ (λ fmt k → Backend.AsmWF (backend arch) (fileOf (backend arch) Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false fmt k P.EPm.srcs P.EPm.mpm)) (num tbl) (gp tbl)
-                   (T.file-wf★ P.EPm.srcs P.EPm.src-eq P.EPm.mpm P.EPm.main-eq)))
-        where
-          module P = Prog arch Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false m ir mi using (core-is; module EPm)
-          module T = Once.LinCore.Top.Program entry-owner (A tbl) m tbl ir mi (table-names-distinct m) refl
-                       (trans ls (cong Interp.sig (sym (int tbl)))) Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false
-                       using (file-wf★)
+core-wf : ∀ {arch : Arch} {ι : Interp} (G : Glue arch ι)
+          (doOpt : Bool) (m : Resolved) (F : FileOf arch) → coreFileOf arch doOpt Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false m ≡ inj₂ F
+        → moduleSig m ≡ Interp.sig ι → AsmWF-ofᶜ arch F
+core-wf = Once.LinCore.CoreArchG.core-wf
 
 ------------------------------------------------------------------------
 -- Each arch's glue (definitional)

@@ -402,7 +402,7 @@ module Sig (ρ : ℕ → ℕ) (Lv : ℕ → Set) (inj : ∀ r r′ → Lv r → 
   -- ★ The SigOp's step under the renaming, given it did not fault
   ------------------------------------------------------------------------
 
-  open AbstractExec {FS} using (exec-abstract; exec-sigop-faults; exec-sigop-halts; sigop-events; exec-sigop-output; arg-words; sigop-gate; ans-words)
+  open AbstractExec {FS} using (exec-abstract; exec-sigop-faults; exec-sigop-halts; sigop-events; exec-sigop-output; arg-words; sigop-gate; ans-words; ans-had)
   open ExecFinal {FS} using (live-frames)
   open import Data.Bool using (_∨_; _∧_; not)
 
@@ -413,6 +413,15 @@ module Sig (ρ : ℕ → ℕ) (Lv : ℕ → Set) (inj : ∀ r r′ → Lv r → 
     not-f true _ = refl
     ∧-r : ∀ (a b : Bool) → (a ∧ b) ≡ true → b ≡ true
     ∧-r true b e = e
+    ∧-l : ∀ (a b : Bool) → (a ∧ b) ≡ true → a ≡ true
+    ∧-l true b e = refl
+    ∧-l false b ()
+    -- (D751) whether the answer is missing reads only whether there is a location
+    had-map : ∀ mf (f : ValueLocation FS → ValueLocation FS) ml (ma : Maybe ⟦ B ⟧) → ans-had {B} mf (Data.Maybe.map f ml) ma ≡ ans-had {B} mf ml ma
+    had-map false f ml       ma       = refl
+    had-map true  f (just _) (just _) = refl
+    had-map true  f (just _) nothing  = refl
+    had-map true  f nothing  ma       = refl
     unread-f : ∀ {X : Set} (m : Maybe X) → unread? m ≡ false → Σ X λ a → m ≡ just a
     unread-f (just a) _ = a , refl
     unread-f nothing ()
@@ -435,14 +444,23 @@ module Sig (ρ : ℕ → ℕ) (Lv : ℕ → Set) (inj : ∀ r r′ → Lv r → 
     gate-eq : sigop-gate al′ si t ≡ sigop-gate al si s
     gate-eq = Relation.Binary.PropositionalEquality.cong₂ _∧_
       (trans (Relation.Binary.PropositionalEquality.cong₂ (λ f v → range-ok f (arg-words b) v) fr in-t) (range-rv ρ (live-frames al) (arg-words b) v₁))
+      (Relation.Binary.PropositionalEquality.cong₂ _∧_
       (trans (Relation.Binary.PropositionalEquality.cong₂ (λ f v → ans-ok f (ans-words B) v) fr out-t)
              (ans-rv ρ (live-frames al) (ans-words B) (readReg (LocState.regs s) Output)))
+      (trans (Relation.Binary.PropositionalEquality.cong₂ (λ ml ma → ans-had {B} (in-memory? B) ml ma)
+                (trans (cong sv-as-loc out-t) (as-loc-rv ρ (readReg (LocState.regs s) Output))) (answer-eq (effect si)))
+             (had-map (in-memory? B) (rloc ρ) (sv-as-loc (readReg (LocState.regs s) Output)) (AbstractExec.sigop-answer {FS} si s))))
 
-    st-rel = store-rel (live-frames al) (∧-r _ _ gate-s)
+    st-rel = store-rel (live-frames al)
+               (∧-l (ans-ok (live-frames al) (ans-words B) (readReg (LocState.regs s) Output))
+                    (ans-had {B} (in-memory? B) (sv-as-loc (readReg (LocState.regs s) Output)) (AbstractExec.sigop-answer {FS} si s))
+                    (∧-r (range-ok (live-frames al) (arg-words b) v₁) _ gate-s))
 
     -- the expanded side passes the answer's gate too
     ans-t : ans-ok (live-frames al′) (ans-words B) (readReg (LocState.regs t) Output) ≡ true
-    ans-t = ∧-r _ _ (trans gate-eq gate-s)
+    ans-t = ∧-l (ans-ok (live-frames al′) (ans-words B) (readReg (LocState.regs t) Output))
+                (ans-had {B} (in-memory? B) (sv-as-loc (readReg (LocState.regs t) Output)) (AbstractExec.sigop-answer {FS} si t))
+                (∧-r (range-ok (live-frames al′) (arg-words b) (readReg (LocState.regs t) Input1)) _ (trans gate-eq gate-s))
 
     c3 : ∀ {a a′ g g′ f f′ : Bool} → a ≡ a′ → g ≡ g′ → f ≡ f′ → (a ∨ (not g ∨ f)) ≡ (a′ ∨ (not g′ ∨ f′))
     c3 refl refl refl = refl

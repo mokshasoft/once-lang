@@ -51,7 +51,6 @@ import Once.Adequacy.ArchCorrectness.FlatCore.RunContext
 import Once.IR
 import Once.IRTy
 import Once.LinCore.MachineLit
-import Once.LinCore.FlatTop
 import Once.LinCore.ExprBuild
 import Once.LinCore.ImageAll
 import Once.LinCore.ImageGuard
