@@ -29675,3 +29675,11 @@ own SigOps.**
 - **Rejected.**
   - Keeping the postulates. A refutable postulate is worse than an owed fact.
   - A codegen change (for example a symbol namespace for externals). The user's rule: the codegen stays.
+- **Premise as implemented.** `ExtNames σ = All (ValidName ∘ proj₁) σ`, i.e. σ declares only lexer names (`SymbolInjective.ValidName`: an identifier or an operator name).
+  - σ keeps a name only as its rendering (`showCanonical`), which loses the parts. So "no name equals `arith.block.<d>`" cannot rule out a symbol clash.
+  - `valid-nb` proves the needed fact:
+    - one part: an identifier has no `.`;
+    - several parts: `peel` fails on the first part.
+  - The user's point (2026-12-09): no user name reaches the reserved symbol. It is one part containing dots, and user names are parts that are identifiers; the symbol encoding is injective over parts. Capitalization plays no role.
+  - Open for the Certified discharge: σ's names are `funName`s from `entrySig`. A foreign declaration with a qualified name (`Mod.f`) would not be a `ValidName` and would need the premise restated.
+- **Modules.** `ExtNames`, `ExtOps`, `ExtMissG`, `VExtMiss` (`ext-missV`: VTop's `h`), `SlotExtMiss` (`ext-miss-slot`: CoreOwed's statement, not yet wired), and `Target/<arch>/ExtMissArch` (`bes`).
