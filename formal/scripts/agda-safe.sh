@@ -77,7 +77,10 @@ cgroup_available() {
 # while its live data still fits. Measured under 3300M (plan 0.152 E): the apex
 # on fresh interfaces holds 2.39 GB live at 2.79 GB RSS; the AST dump 2.54 GB
 # live at 2.90 GB RSS. Skipped when the caller already set GHCRTS.
-# AGDA_RTS_EXTRA is appended.
+# The nursery is 128 MB (`-A128m`, the user, 2026-12-09): with GHC's default
+# 4 MB, Gen0 collections took 20 of the 55 s on the per-arch VTop
+# (10,462 collections copying 18.9 GB). With -A128m the check takes 40.7 s at
+# the same 2.85 GB peak RSS. AGDA_RTS_EXTRA is appended.
 mem_mb() {
   case "$1" in
     *G|*g) echo $(( ${1%?} * 1024 )) ;;
@@ -88,7 +91,7 @@ mem_mb() {
 if [ -z "${GHCRTS:-}" ]; then
   cap_mb=$(mem_mb "$MEM_MAX")
   if [ -n "$cap_mb" ] && [ "$cap_mb" -gt 1400 ]; then
-    export GHCRTS="-M$(( cap_mb - 600 ))m -c${AGDA_RTS_EXTRA:+ $AGDA_RTS_EXTRA}"
+    export GHCRTS="-M$(( cap_mb - 600 ))m -c -A128m${AGDA_RTS_EXTRA:+ $AGDA_RTS_EXTRA}"
   fi
 fi
 
