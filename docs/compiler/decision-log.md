@@ -29600,3 +29600,4 @@ own SigOps.**
   - The SMCore fix, where a missing answer faults. It is a semantics change, D562's principled fix, and left to the user.
   - D744's route (c).
 - **If false.** If the instance cannot prove it for some sigop (for example a zero-size answer), the emission's `AnsEx` is too strong there. That would be reported as a principled blocker.
+- **Outcome (wave 5).** Proved at the instance. `OpValN true` now carries `Σ v, sigop-answer (info s) (argD …) ≡ just v`, discharged by `OpMachine`'s `op-mem-pure`/`op-mem-calls`. `RegInV` needs no `wordOf` premise: by D392 a pure sigop that does not halt has an argument that decodes, and an in-place read-back of the buffer slots gives `decodeWs ws`. `VOpRes` holds both residues, and `VLandOp` supplies `Land.tr`. No blocker.
