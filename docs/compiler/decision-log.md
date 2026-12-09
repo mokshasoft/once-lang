@@ -29652,3 +29652,13 @@ own SigOps.**
   - Apex/ApexX/ApexC must accept an `ApexImageV`.
   - The theorem must be applied at `ArchSim`. The Sim cone (+34 MB) does not fit beside this union, so the cones need slimming first.
 - **Margin (verifier).** The tops take 57–58 s. `RiscV64/VFlat` ran out of the 2.7 GB heap once in three plain runs. Slimming the cones (VApexL/VBase, ExprApexO's frontend) comes before anything is added on top.
+
+**D751 (2026-12-09, the user's decision): a returning sigop whose structured answer is missing faults (D562's principled fix).**
+- **The change.** SMCore's `sigop-answer` is `Maybe`, because the machine semantics is total over raw state.
+  - The answer is `nothing` when the argument does not decode (already a fault, D392), when the pure semantics stops, or when the interpretation has no call.
+  - Until now, a step whose in-memory answer was `nothing` left the buffer as it was and kept running (`sigop-store-at true (just loc) nothing s = s`).
+  - It now faults, as D392 does for an undecoded argument.
+- **Why.** The semantics should say outright that this case stops the program, rather than run on over leftover bits that the simulation cannot relate.
+- **Effect on compiled programs.** None. D747 already proves that the answer exists at the instance, for every sigop the contract covers.
+  - The change is proof-side and semantic only. `Once.CCC.Machine.*` is not compiled, so emitted code is unchanged.
+- **D747's contract conjunct.** It may become derivable from "the step did not fault". If so, it is dropped from `OpValN true`, and the vop residue comes from the step running.
