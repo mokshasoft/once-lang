@@ -29601,3 +29601,18 @@ own SigOps.**
   - D744's route (c).
 - **If false.** If the instance cannot prove it for some sigop (for example a zero-size answer), the emission's `AnsEx` is too strong there. That would be reported as a principled blocker.
 - **Outcome (wave 5).** Proved at the instance. `OpValN true` now carries `Σ v, sigop-answer (info s) (argD …) ≡ just v`, discharged by `OpMachine`'s `op-mem-pure`/`op-mem-calls`. `RegInV` needs no `wordOf` premise: by D392 a pure sigop that does not halt has an argument that decodes, and an in-place read-back of the buffer slots gives `decodeWs ws`. `VOpRes` holds both residues, and `VLandOp` supplies `Land.tr`. No blocker.
+
+**D748 (2026-12-09, unattended, for review): the first cata's `Lowered` is assembled over the block evidence as a variable (D743 item 7). Its four shape obligations are stated for every `es` (D700).**
+- **Assembly.**
+  - `VApexL.L.lowered` is `lowered-ofG` of `VApexW.W.vloweredT` and `emitSimG` at the instance.
+  - `VApexEq` unseals the instance's start and program once, by `refl`.
+  - `Target/<arch>/VLowered` gives `Lowered` per arch, with only `decl` and the four obligations open.
+- **Shape (O1–O4).**
+  - The proof is one mutual induction over `lowI`/`lowC` (`VShLow`), generic in `VShLTop.Ob`.
+  - It is stated at the program as `VShLProg.W` over block evidence `es` (`VShProgE.G`).
+  - `GoodC`'s call check is `CallH → callsC`, which breaks the LowRet → callee-all → CallH cycle.
+- **Why the evidence is a variable (D700, measured).**
+  - The instance's `Pv` (`VFnOwed.F.Prog`) and the compiler's `ProgramV.vprog` spell `funsOf (allK U) blocks-all 0` over different module copies.
+  - Agda compares the two copies of `ProgramW.blocks-all` only by evaluating them. A `refl` probe was killed at 60 s; the same probe with the evidence left as `_` took 15 s.
+  - So `VApexLO` takes the obligations at every `es`, and the instance's evidence is found by unification (`ev : Σ es, Pv ≡ VPE es`).
+- **Left over.** The image equation that links `Lowered.image` (`progC mainV Pv`) with the compiler's `imageAtV` hits the same two-spellings problem. It is decided in D749.
