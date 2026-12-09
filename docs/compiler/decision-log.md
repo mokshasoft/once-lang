@@ -29687,3 +29687,16 @@ own SigOps.**
   - The user's point (2026-12-09): no user name reaches the reserved symbol. It is one part containing dots, and user names are parts that are identifiers; the symbol encoding is injective over parts. Capitalization plays no role.
   - Open for the Certified discharge: σ's names are `funName`s from `entrySig`. A foreign declaration with a qualified name (`Mod.f`) would not be a `ValidName` and would need the premise restated.
 - **Modules.** `ExtNames`, `ExtOps`, `ExtMissG`, `VExtMiss` (`ext-missV`: VTop's `h`), `SlotExtMiss` (`ext-miss-slot`: CoreOwed's statement, not yet wired), and `Target/<arch>/ExtMissArch` (`bes`).
+
+### D753 — InlineDefs inside the proof, over any inlining choice; ExtNames over canonical names; GHC nursery -A128m (the user, 2026-12-09)
+
+- **InlineDefs.** It comes into the proof, revising D624's "outside the proof". This follows D745's pattern: the apex is stated over what the lowering receives, and the pass's soundness is its own obligation.
+  - The proof does not depend on the inlining policy. The size/speed flag (`all`) and the use count are orthogonal to it.
+  - One step is proved: `closure f` ↦ `closed e_f` preserves meaning. The pass is a fold of that step and is proved sound for any decider that picks which definitions to inline. "Not chosen" is a call.
+  - So the size setting, the speed setting, the single-use rule and any later heuristic are all covered.
+- **ExtNames.** D752's premise (`All ValidName` over σ's rendered strings) used the wrong predicate. `ValidName` is a single identifier, and a canonical name like `Path.Mod.f` is valid.
+  - Restated over canonical names: every world name renders a canonical name with `ValidName` parts and a capitalised module path. No such rendering is a block symbol `arith.block.<digest>`.
+  - It is discharged from the parser, so Certified gains nothing, and CoreOwed's ext-miss postulates go.
+  - Plan 0.163 (structured symbols in σ) still removes the string reasoning after the merge.
+- **GHC nursery.** `scripts/agda-safe.sh` runs every check with `-A128m`. Gen0 GC was about 20 of the per-arch top's 55 s. X86-64/VTop now checks in 43.6 s at 2.59 GB.
+
