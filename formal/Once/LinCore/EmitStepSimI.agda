@@ -45,7 +45,7 @@ open import Once.CCC.Machine.Locations using (AtDynamic)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
 open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
-open import Once.CCC.Label using (e-fn; e-thunk; _≟ᴱ_)
+open import Once.CCC.Label using (EntryId; e-fn; e-thunk; _≟ᴱ_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Once.Memory.HeapAddress using (offsetHL)
 import Data.Nat
@@ -240,15 +240,16 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
              ≡ just (instr-ctrl (c-label (Once.LinCore.VEmit.labOf fmt (VFun.name F) 0)))
       lab0 F ps (b ∷ bs) m _ = refl
 
-    -- ★ a direct call's callee: its record, from the program (found, valid, at home; its code where the scan lands)
-    calleeOf : ∀ (Pc : FunP) g {as : List ℕ} {ws rs F} → findFn VP (e-fn g) ≡ just F → length as ≡ length (VFun.params F) → length as ≡ length ws
-             → Once.LinCore.VCheckSound.retF fmt (just (length rs)) F ≡ true
-             → CC.Callee Pc (e-fn g) ws rs
-    calleeOf Pc g {as} {ws} {rs} {F} e ar lw rt =
-      let v   = found-all VP (e-fn g) pv e
+    -- ★ (D744) a call's callee by its entry (a function's or a thunk's): its record, from the program (found, valid,
+    -- at home; its code where the scan lands)
+    calleeOfE : ∀ (Pc : FunP) (q : EntryId) {as : List ℕ} {ws rs F} → findFn VP q ≡ just F → length as ≡ length (VFun.params F) → length as ≡ length ws
+              → Once.LinCore.VCheckSound.retF fmt (just (length rs)) F ≡ true
+              → CC.Callee Pc q ws rs
+    calleeOfE Pc q {as} {ws} {rs} {F} e ar lw rt =
+      let v   = found-all VP q pv e
           ok  = proj₁ v
-          P   = funOf (e-fn g) e
-          EA  = Once.LinCore.EmitImage.Entries.entryAt fmt {FS} ldConst k ro lit-ne fr mainF VP (e-fn g) e
+          P   = funOf q e
+          EA  = Once.LinCore.EmitImage.Entries.entryAt fmt {FS} ldConst k ro lit-ne fr mainF VP q e
           j   = proj₁ EA
           IF  = InFun.paramsIn (VFun.name F) (bufOf F) (frOf F) (colOf F) (usesF F) 0 (VFun.params F)
           ps  = InFun.paramsAt (VFun.name F) (bufOf F) (frOf F) (colOf F) (usesF F) (VFun.blocks F)
@@ -272,10 +273,16 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
       in record
         { F = F ; P = P ; j = j ; o = VFun.name F ; labE = length (VFun.blocks F)
         ; found = e
-        ; entry = subst (λ im → FlatMachine.find-entry {FS} im (e-fn g) ≡ just j) (sym img) (proj₁ (proj₂ EA))
+        ; entry = subst (λ im → FlatMachine.find-entry {FS} im q ≡ just j) (sym img) (proj₁ (proj₂ EA))
         ; frF = frq F ; fnF = refl ; code = atP ; fallE = fallE
         ; arity = trans (sym ar) lw
         ; pdist = OfValid.pdist F ok ; apE = OfValid.apE F ok ; dfE = OfValid.dfE F ok ; rets = rt }
+
+    -- ★ a direct call's callee
+    calleeOf : ∀ (Pc : FunP) g {as : List ℕ} {ws rs F} → findFn VP (e-fn g) ≡ just F → length as ≡ length (VFun.params F) → length as ≡ length ws
+             → Once.LinCore.VCheckSound.retF fmt (just (length rs)) F ≡ true
+             → CC.Callee Pc (e-fn g) ws rs
+    calleeOf Pc g {as} = calleeOfE Pc (e-fn g) {as}
 
     -- ★ Hyp's direct call, discharged: the target from the caller's check (FunP.callT), its callee from the program
     hypCall : ∀ {g as rs c frm bl e m st fs} (L : Live (vstate frm bl (vcall g as rs ⨾ c) e m st) fs)

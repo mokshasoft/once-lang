@@ -54,6 +54,7 @@ import Once.LinCore.BudgetSound
 import Once.LinCore.LayerSim
 import Once.LinCore.VBase
 import Once.LinCore.VApexI
+import Once.LinCore.VRunTr
 
 module Apex {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             -- the emission's register count and the arch's register SigOps (`VEmit.Emit`)
@@ -114,6 +115,14 @@ module Apex {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   vlowered : Rest → Once.LinCore.LayerSim.VLowered (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst (Once.LinCore.VApexI.I.fr Mach bw ds f k ro entry-frame entry-regs image) ds f
                       (Once.LinCore.BudgetSound.W.Wι (fs-numerics Mach) (fs-ffi Mach) bw ι) []
   vlowered R = Once.LinCore.VBase.BB.Sim.vlowered (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst (Once.LinCore.VApexI.I.fr Mach bw ds f k ro entry-frame entry-regs image) wordOf ι
+              (λ {s} {x} {y₀} {tp} {L} {L′} → o-op {s} {x} {y₀} {tp} {L} {L′})
+              (λ {s} {x} {tp} {L} {L′} → o-opend {s} {x} {tp} {L} {L′})
+              (Once.LinCore.VApexI.I.Pv Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VApexI.I.m₀ Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VApexI.I.fP Mach bw ds f k ro entry-frame entry-regs image) (owed R)
+
+  -- ★★ (D744) with the residue's traces, as the windowed emission takes it (`VBase.BB.Sim.vloweredT`)
+  vloweredT : Rest → Once.LinCore.VRunTr.T.VLoweredT (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst (Once.LinCore.VApexI.I.fr Mach bw ds f k ro entry-frame entry-regs image) ds f
+                       (Once.LinCore.BudgetSound.W.Wι (fs-numerics Mach) (fs-ffi Mach) bw ι) []
+  vloweredT R = Once.LinCore.VBase.BB.Sim.vloweredT (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst (Once.LinCore.VApexI.I.fr Mach bw ds f k ro entry-frame entry-regs image) wordOf ι
               (λ {s} {x} {y₀} {tp} {L} {L′} → o-op {s} {x} {y₀} {tp} {L} {L′})
               (λ {s} {x} {tp} {L} {L′} → o-opend {s} {x} {tp} {L} {L′})
               (Once.LinCore.VApexI.I.Pv Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VApexI.I.m₀ Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VApexI.I.fP Mach bw ds f k ro entry-frame entry-regs image) (owed R)

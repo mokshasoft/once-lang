@@ -1,0 +1,182 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+------------------------------------------------------------------------
+-- Once.LinCore.VShBF — plan 0.159, D743 item 4 (the lowering's half of
+-- `pv`): ★ A BLOCK'S FUNCTION, BY WHAT `VLower.blockFun` CHOSE: the image
+-- code's (`lowBlock`), or the sum fold's schema (`sumFoldFun`) where
+-- `sumFold?` read one (`bf`, an equation per case). Over these, per key:
+-- its `Shape` (the schema's whole by `VShSum`, the image code's owed:
+-- `LowSh`) and its widths as a callee (`Callee`: the image code's returns
+-- owed, `LowRet`).
+--
+-- Everything here is over an ABSTRACT universe `U` and program `VP`
+-- (module parameters): a type compared here can never reduce a concrete
+-- program's universe (D700). `VShProg` instantiates it.
+------------------------------------------------------------------------
+
+{-# OPTIONS --guardedness #-}
+
+open import Data.Nat using (ℕ; zero; suc; _+_)
+open import Once.Spec.Numerics using (TargetNum)
+open import Once.IR.Semantics.Trace using (FFIAnswers)
+open import Once.CCC.FrameSemantics using (FrameSemantics)
+open import Once.LinCore.Flat using (Base)
+
+module Once.LinCore.VShBF (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) {FS : FrameSemantics} where
+
+open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Integer using (ℤ; +_; -[1+_])
+open import Data.Bool using (Bool; true)
+open import Data.List using (List; length)
+open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.List.Membership.Propositional using (_∈_)
+import Data.List
+import Data.List.Properties
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
+open import Once.CCC.Machine.SMCore using (AbstractInstr; RegOps)
+open import Once.LinCore.Flat using (Lit)
+open import Once.LinCore.Core fmt using (Defs; Tm; LF∙; μt; Sig)
+open import Once.LinCore.Values fmt bw using (wsz)
+open import Once.LinCore.Image fmt bw
+open import Once.LinCore.Keys fmt bw
+open import Once.LinCore.VCode fmt using (VFun; module VFun)
+open import Once.LinCore.VLower fmt bw
+open import Once.LinCore.CoreOpt fmt using (sumFold?; isAdd)
+open import Once.LinCore.VCheckSound fmt using (retF)
+open import Once.LinCore.SumFoldRun fmt ans bw using (sumFold-inv; SumInv; sum-inv; module SumAlg)
+import Once.LinCore.VPvAll
+import Once.LinCore.VPvFix
+import Once.LinCore.VShSum
+
+-- a key's argument words (its top view's, then its argument's)
+argW : BSig → ℕ
+argW (bsig nothing  A B) = wsz A
+argW (bsig (just E) A B) = wsz E + wsz A
+
+private
+  len-freshV : ∀ n c → length (proj₁ (freshV n c)) ≡ n
+  len-freshV zero    c = refl
+  len-freshV (suc n) c = cong suc (len-freshV n (suc c))
+
+module BFv (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) where
+  open Lowering U ncty using (blockFun; lowBlock; sumFoldFun; sumFoldOr)
+  open In U using (BIn)
+  module SS = Once.LinCore.VShSum.Sum fmt {FS} bw U ncty
+
+  ----------------------------------------------------------------------
+  -- ★ what `blockFun` chose
+  ----------------------------------------------------------------------
+
+  data BF {σ} (j : ℕ) (κ : Key σ) (e : BIn (σ , κ)) : Set where
+    bf-low : blockFun j κ e ≡ lowBlock j κ e → BF j κ e
+    bf-sum : ∀ {Γ′} {ds′ : Defs Γ′} {F E A} {alg : Tm Γ′ E (LF∙ F A) A} (c : ℤ) (s : Sig) (hf : Bool)
+           → sumFold? F alg ≡ just (c , s , hf)
+           → _≡_ {A = AKey} (σ , κ) (bsig (just E) (μt F) A , kfold ds′ F alg)
+           → blockFun j κ e ≡ sumFoldFun j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) (c , s , hf) → BF j κ e
+
+  bf : ∀ {σ} j (κ : Key σ) e → BF j κ e
+  bf j (kfold ds′ F alg) e = go (sumFold? F alg) refl
+    where
+      go : ∀ m → sumFold? F alg ≡ m → BF j (kfold ds′ F alg) e
+      go (just (c , s , hf)) q = bf-sum {ds′ = ds′} {F = F} {alg = alg} c s hf q refl (cong (sumFoldOr ds′ j F alg e) q)
+      go nothing             q = bf-low (cong (sumFoldOr ds′ j F alg e) q)
+  bf j (kbody1 _ _ _)   e = bf-low refl
+  bf j (kbodyω _ _ _)   e = bf-low refl
+  bf j (kbfold _ _ _ _) e = bf-low refl
+  bf j (kobs _ _ _)     e = bf-low refl
+  bf j (kcopy _)        e = bf-low refl
+  bf j (kfree _)        e = bf-low refl
+  bf j (ktr1 _ _ _)     e = bf-low refl
+  bf j (ktrω _ _ _)     e = bf-low refl
+  bf j (ktro _ _ _)     e = bf-low refl
+  bf j (ktrc _ _)       e = bf-low refl
+  bf j (ktrf _ _)       e = bf-low refl
+
+  ----------------------------------------------------------------------
+  -- ★ a block's function as a callee: its parameters the key's argument words, every return the
+  -- key's result words
+  ----------------------------------------------------------------------
+
+  CalleeF : BSig → VFun ℕ → Set
+  CalleeF σ g = length (VFun.params g) ≡ argW σ × retF (just (wsz (BSig.cod σ))) g ≡ true
+
+  Callee : ∀ {σ} (j : ℕ) (κ : Key σ) → BIn (σ , κ) → Set
+  Callee {σ} j κ e = CalleeF σ (blockFun j κ e)
+
+  -- the image code's parameters: the key's argument words
+  params-low : ∀ {σ} j (κ : Key σ) e → length (VFun.params (lowBlock j κ e)) ≡ argW σ
+  params-low {bsig nothing  A B} j κ e = len-freshV (wsz A) 0
+  params-low {bsig (just E) A B} j κ e =
+    trans (Data.List.Properties.length-++ (proj₁ (freshV (wsz E) 0)))
+          (cong₂ _+_ (len-freshV (wsz E) 0) (len-freshV (wsz A) (proj₂ (freshV (wsz E) 0))))
+
+  -- ★ what the image code owes as a callee: every return the key's result words
+  LowRet : Set
+  LowRet = ∀ {σ} j (κ : Key σ) e → retF (just (wsz (BSig.cod σ))) (lowBlock j κ e) ≡ true
+
+  -- (`sumFold?` read a list of `Int`s into an `Int`: the schema's widths are the key's; over the
+  -- cell's width a variable, so each user's spelling of it is substituted, never compared)
+  sum-callee : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} (alg : Tm Γ′ E (LF∙ F A) A) j wC c s hf → SumInv F alg c s hf
+             → CalleeF (bsig (just E) (μt F) A) (sumFoldFun j (wsz E) wC (c , s , hf))
+  sum-callee ds′ F {E} alg j wC c s hf (sum-inv sa) =
+    trans (Data.List.Properties.length-++ (Data.List.upTo (wsz E))) (cong (_+ 1) (Data.List.Properties.length-upTo (wsz E)))
+    , ret1 c hf
+    where
+      ret1 : ∀ c hf → retF (just 1) (sumFoldFun j (wsz E) wC (c , s , hf)) ≡ true
+      ret1 (+_ zero)    hf = refl
+      ret1 (+_ (suc n)) hf = refl
+      ret1 -[1+ n ]     hf = refl
+
+  calleeF-eq : ∀ σ {g h : VFun ℕ} → g ≡ h → CalleeF σ h → CalleeF σ g
+  calleeF-eq σ refl x = x
+
+  callee-of : LowRet → ∀ {σ} j {κ : Key σ} {e} → BF j κ e → Callee j κ e
+  callee-of R {σ} j {κ} {e} (bf-low q) = calleeF-eq σ q (params-low j κ e , R j κ e)
+  callee-of R j (bf-sum {ds′ = ds′} {F = F} {E = E} {A = A} {alg = alg} c s hf q refl eq) =
+    calleeF-eq (bsig (just E) (μt F) A) eq
+      (sum-callee ds′ F {E} {A} alg j (cellW (muLay F) (wsz (LF∙ F (μt F)))) c s hf (sumFold-inv {E = E} {A = A} F alg q))
+
+  -- ★★ every block's function a callee of its key's widths
+  callee-all : LowRet → ∀ {σ} j (κ : Key σ) e → Callee j κ e
+  callee-all R j κ e = callee-of R j (bf j κ e)
+
+  ----------------------------------------------------------------------
+  -- ★★ THE SHAPE OF EVERY KEY'S BLOCK FUNCTION, over any program `VP`
+  ----------------------------------------------------------------------
+
+  module Sh (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (VP : List (VFun ℕ)) where
+    open Once.LinCore.VPvAll.P fmt {FS} ldConst k ro VP (Once.LinCore.VPvFix.fix-ok fmt) using (Shape)
+
+    -- (`Shape` wrapped in a record: a record type is injective, so a `Shape` of an unknown function is
+    -- solved by unification, never unfolded into the liveness rounds of a stuck one)
+    record ShR (g : VFun ℕ) : Set where
+      constructor ⟪_⟫
+      field sh : Shape g
+
+    -- the schema's, whole
+    sum-shape : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} (alg : Tm Γ′ E (LF∙ F A) A) j wC c s hf
+              → sumFold? F alg ≡ just (c , s , hf) → ShR (sumFoldFun j (wsz E) wC (c , s , hf))
+    sum-shape {Γ′} ds′ F {E} {A} alg j wC c s hf q = ⟪
+      At.closed c hf , At.uniq c hf , At.targets c hf , At.calls VP c hf
+      , SS.VopAt.allI-sum ldConst j (wsz E) wC s (addS (sumFold-inv {E = E} {A = A} F alg q)) c hf ⟫
+      where
+        module At = SS.At j (wsz E) wC s
+        addS : ∀ {F′ A′} {alg′ : Tm Γ′ E (LF∙ F′ A′) A′} → SumInv F′ alg′ c s hf → isAdd s ≡ true
+        addS (sum-inv sa) = SumAlg.addS sa
+
+    -- ★ what the image code owes, per key
+    LowSh : Set
+    LowSh = ∀ {σ} j (κ : Key σ) e → Shape (lowBlock j κ e)
+
+    shape-eq : ∀ {g h : VFun ℕ} → g ≡ h → ShR h → ShR g
+    shape-eq refl x = x
+
+    shape-of : LowSh → ∀ {σ} j {κ : Key σ} {e} → BF j κ e → ShR (blockFun j κ e)
+    shape-of L j {κ} {e} (bf-low q) = shape-eq q ⟪ L j κ e ⟫
+    shape-of L j (bf-sum {ds′ = ds′} {F = F} {E = E} {A = A} {alg = alg} c s hf q eκ eq) =
+      shape-eq eq (sum-shape ds′ F {E} {A} alg j (cellW (muLay F) (wsz (LF∙ F (μt F)))) c s hf q)
+
+    -- ★★ every key's block function
+    block-shape : LowSh → ∀ {σ} j (κ : Key σ) e → Shape (blockFun j κ e)
+    block-shape L j κ e = ShR.sh (shape-of L j (bf j κ e))

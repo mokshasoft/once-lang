@@ -48,6 +48,7 @@ import Once.LinCore.LayerSim
 import Once.LinCore.VApex
 import Once.LinCore.VApexI
 import Once.LinCore.VApexFacts
+import Once.LinCore.VRunTr
 
 module W {Γ} (ds : Defs Γ) (f : LTm Γ One One)
          -- the emission's register count and the arch's register SigOps (`VEmit.Emit`)
@@ -74,6 +75,15 @@ module W {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                       (Once.LinCore.VApexI.I.fr Mach bw ds f k ro entry-frame entry-regs (Once.LinCore.VApexFacts.At.image₀ Mach bw ds f k ro entry-frame entry-regs)) ds f
                       (Once.LinCore.BudgetSound.W.Wι (fs-numerics Mach) (fs-ffi Mach) bw (FrameSemantics.fs-interp Mach)) []
   vlowered = Once.LinCore.VApex.Apex.vlowered Mach bw ds f k ro (FrameSemantics.fs-interp Mach)
+               (λ {s} {x} {y₀} {tp} {L} {L′} → Once.LinCore.OpMachine.OM.Dispatch.o-op Mach bw (Program.U ds f) wordOf w-int w-float decl {s} {x} {y₀} {tp} {L} {L′})
+               (λ {s} {x} {tp} {L} {L′} → Once.LinCore.OpMachine.OM.Dispatch.o-opend Mach bw (Program.U ds f) wordOf w-int w-float decl {s} {x} {tp} {L} {L′})
+               entry-frame entry-regs (Once.LinCore.VApexFacts.At.image₀ Mach bw ds f k ro entry-frame entry-regs)
+
+  -- ★★ (D744) with the residue's traces, in the machine's world
+  vloweredT : Rest → Once.LinCore.VRunTr.T.VLoweredT (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst
+                       (Once.LinCore.VApexI.I.fr Mach bw ds f k ro entry-frame entry-regs (Once.LinCore.VApexFacts.At.image₀ Mach bw ds f k ro entry-frame entry-regs)) ds f
+                       (Once.LinCore.BudgetSound.W.Wι (fs-numerics Mach) (fs-ffi Mach) bw (FrameSemantics.fs-interp Mach)) []
+  vloweredT = Once.LinCore.VApex.Apex.vloweredT Mach bw ds f k ro (FrameSemantics.fs-interp Mach)
                (λ {s} {x} {y₀} {tp} {L} {L′} → Once.LinCore.OpMachine.OM.Dispatch.o-op Mach bw (Program.U ds f) wordOf w-int w-float decl {s} {x} {y₀} {tp} {L} {L′})
                (λ {s} {x} {tp} {L} {L′} → Once.LinCore.OpMachine.OM.Dispatch.o-opend Mach bw (Program.U ds f) wordOf w-int w-float decl {s} {x} {tp} {L} {L′})
                entry-frame entry-regs (Once.LinCore.VApexFacts.At.image₀ Mach bw ds f k ro entry-frame entry-regs)
