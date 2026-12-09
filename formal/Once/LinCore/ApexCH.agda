@@ -72,7 +72,7 @@ import Once.SigOp.Info
 import Data.Nat
 import Data.List.Relation.Unary.Any
 open import Once.CCC.Codegen.ImageExterns using (image-externs; ImageWF)
-open import Once.LinCore.ApexImage using (ApexImage)
+open import Once.LinCore.ApexImage using (ImageCore)
 
 open ArchSim A
 open FlatMachine {FS} using (fetch; find-thunk; module FlatState)
@@ -87,8 +87,8 @@ open import Once.LinCore.Apex o A
 
 module NewImageCH (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
   (bf : Once.LinCore.ExprBuild.Bridged (fs-numerics FS) (Interp.sig (FrameSemantics.fs-interp FS)) tbl ir)
-  (L : ApexImage A tbl ir bf) where
-  open NewImage tbl ir bf L
+  (L : ImageCore A tbl ir bf) where
+  open Core tbl ir bf L
 
   module ByAlloc (a : Once.CCC.Codegen.AllocExpandClasses.Alloc) where
     module XS = Once.Adequacy.ArchCorrectness.ExpandSim o A

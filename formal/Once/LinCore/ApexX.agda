@@ -72,7 +72,7 @@ import Once.SigOp.Info
 import Data.Nat
 import Data.List.Relation.Unary.Any
 open import Once.CCC.Codegen.ImageExterns using (image-externs; ImageWF)
-open import Once.LinCore.ApexImage using (ApexImage)
+open import Once.LinCore.ApexImage using (ImageCore)
 
 open ArchSim A
 open FlatMachine {FS} using (fetch; find-thunk; module FlatState)
@@ -87,8 +87,8 @@ open import Once.LinCore.Apex o A
 
 module NewImageX (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
   (bf : Once.LinCore.ExprBuild.Bridged (fs-numerics FS) (Interp.sig (FrameSemantics.fs-interp FS)) tbl ir)
-  (L : ApexImage A tbl ir bf) where
-  open NewImage tbl ir bf L
+  (L : ImageCore A tbl ir bf) where
+  open Core tbl ir bf L
 
   ------------------------------------------------------------------------
   -- ★★ THE ALLOCATOR'S EXPANSION OF THE IMAGE ON THE ARCH (D470, the slab:
@@ -138,18 +138,16 @@ module NewImageX (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Un
              → run-file (Backend.file B P″ (file-table (Backend.payload B) bs) ex) ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)
     file-trˣ ex O = subst (λ T → T ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)) (sym (file-runs P″ bs ex)) (conc-trˣ O)
 
-    file-atˣ : (ex : List String) → Owed
-             → run-file (Once.LinCore.ExprImage.fileAt (fs-numerics FS) B a true (FrameSemantics.fs-gp FS) BF.tl BF.mpm ex) ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)
-    file-atˣ ex O = subst (λ im → run-file (Once.LinCore.ExprImage.fileOfImage (fs-numerics FS) B a true im bs ex)
-                                   ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS))
-                          image-eq (file-trˣ ex O)
+    -- (the same, as the file of the record's image: `ExprImage.fileOfImage`; the compiler's is it
+    -- along the image's equation, `ApexFile`/`ApexFileV`)
+    file-imgˣ : (ex : List String) → Owed
+              → run-file (Once.LinCore.ExprImage.fileOfImage (fs-numerics FS) B a true image bs ex) ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)
+    file-imgˣ = file-trˣ
 
     -- (in the image's own names: the file's shape is the room-checked expansion's)
     file-wfˣ : Backend.AsmWF B (Backend.file B P″ (file-table (Backend.payload B) bs) (image-externs image))
     file-wfˣ = wf-room _ _ _ bs (image-externs image) (SW.Xp.image-wfˣ PL.C)
-    file-wf-atˣ : Backend.AsmWF B (Once.LinCore.ExprImage.fileAt (fs-numerics FS) B a true (FrameSemantics.fs-gp FS) BF.tl BF.mpm
-                                     (image-externs (Once.LinCore.ExprImage.imageAt (fs-numerics FS) (FrameSemantics.fs-gp FS) BF.tl BF.mpm)))
-    file-wf-atˣ = subst (λ im → Backend.AsmWF B (Once.LinCore.ExprImage.fileOfImage (fs-numerics FS) B a true im bs (image-externs im)))
-                        image-eq file-wfˣ
+    file-wf-imgˣ : Backend.AsmWF B (Once.LinCore.ExprImage.fileOfImage (fs-numerics FS) B a true image bs (image-externs image))
+    file-wf-imgˣ = file-wfˣ
 
 

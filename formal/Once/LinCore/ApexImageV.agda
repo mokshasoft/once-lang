@@ -68,7 +68,10 @@ module _ {o : CanonicalName} {B : Backend} (A : ArchSim o B) (tbl : List IRFun) 
   -- ★ the compiler's `--vcode` image (`Emit.fileOfᵛ`), at `k` registers (`Target.Arch.arch-gp`; per arch
   -- `fs-gp`, `Target/<arch>/VArchFacts`)
   imageV : ℕ → AbstractTrace
-  imageV k = Once.LinCore.ExprImage.imageAtV (fs-numerics FS) (Backend.reg-ops B) k BF.tl BF.mpm
+  -- (spelled without the private names, so `imageAtV` at the bridge's fields in public spelling meets it by
+  -- unfolding alone: D700)
+  imageV k = Once.LinCore.ExprImage.imageAtV (fs-numerics (ArchSim.FS A)) (Backend.reg-ops B) k
+               (Once.LinCore.ExprBuild.Bridged.tl bf) (Once.LinCore.ExprBuild.Bridged.mpm bf)
 
   -- its file's arith table (`fileAtᵛ`'s: the sources' blocks, as the default path's)
   bsV : List ArithBlock

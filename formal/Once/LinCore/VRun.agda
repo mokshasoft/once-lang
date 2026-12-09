@@ -69,7 +69,7 @@ import Once.LinCore.VFit
 import Once.LinCore.VRes
 module BudgetSound = Once.LinCore.BudgetSound fmt ans bw
 open import Once.LinCore.NoHalt fmt ans bw using (NoHalt; gives-nh; op-elim)
-open import Once.LinCore.RunWord fmt ans bw using (log-join; log-halt)
+open import Once.LinCore.RunLog fmt ans bw using (log-join; log-halt)
 open import Once.LinCore.Lowered fmt ans bw using (Final; f-end; f-halt; mainᴵ)
 open import Once.LinCore.LayerSim fmt ans bw using (locOf; vctrl; vctrls; VLowered; VEndLeft)
 open import Once.LinCore.VCode fmt using (VFun; module Machine; module Step)

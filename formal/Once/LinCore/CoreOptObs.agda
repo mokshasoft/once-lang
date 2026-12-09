@@ -3,13 +3,13 @@
 
 ------------------------------------------------------------------------
 -- Once.LinCore.CoreOptObs — plan 0.159, D745: THE PASS AT THE APEX'S
--- STATEMENTS. The two facts `FlatTop.ExprApexL` composes for a lowering of
+-- STATEMENTS. The two facts `FlatGen.ExprApexL` composes for a lowering of
 -- the optimised program (the one `ExprImage` compiles):
 --
 --   * `decl-opt` (item 1): its ops are declared, from the original's
 --     (`ExprApexL.decl`), as `Linked.o-uncut` takes them;
 --   * `obs-opt` (item 2): what the machine's interpretation observes of it at
---     a budget (`FlatTop.obsP`) is what it observes of the original, so
+--     a budget (`FlatGen.obsP`) is what it observes of the original, so
 --     `ExprApexL.o-bridge` (the original against master's meaning) carries
 --     over.
 --
@@ -39,7 +39,7 @@ private
 
 open import Once.LinCore.Core fmt using (Defs; LTm; One; module Sig)
 open Sig using (info)
-open import Once.LinCore.FlatTop Mach bw using (obsP)
+open import Once.LinCore.FlatGen Mach bw using (obsP)
 open import Once.LinCore.Keys fmt bw using (module Program; module Univ)
 open import Once.LinCore.CoreOptL fmt using (opt; optDefs)
 open import Once.LinCore.CoreOptOps fmt bw using (ops-transfer)

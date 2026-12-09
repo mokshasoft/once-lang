@@ -58,18 +58,8 @@ open import Once.LinCore.StepCov fmt ans bw using (step-covered)
 open import Once.LinCore.StepOp fmt ans bw using (module Agree; evsOf; ioEvent)
 open import Once.LinCore.Start fmt ans bw using (module StartR)
 
--- the events a trace shows the log: a homomorphism of free monoids
-evsOf-++ : ∀ t₁ t₂ → evsOf (t₁ ++ t₂) ≡ evsOf t₁ ++ evsOf t₂
-evsOf-++ t₁ t₂ = trans (cong (map ioEvent) (ios-++ t₁ t₂)) (map-++ ioEvent (ios t₁) (ios t₂))
-
--- the log over two runs, one after the other
-log-join : ∀ {a b c : List SigOpEvent} t₁ t₂ → b ≡ a ++ evsOf t₁ → c ≡ b ++ evsOf t₂ → c ≡ a ++ evsOf (t₁ ++ t₂)
-log-join {a} t₁ t₂ e₁ e₂ =
-  trans e₂ (trans (cong (_++ evsOf t₂) e₁) (trans (++-assoc a (evsOf t₁) (evsOf t₂)) (cong (a ++_) (sym (evsOf-++ t₁ t₂)))))
-
--- the log over a run whose rest shows nothing
-log-halt : ∀ {a b : List SigOpEvent} t₁ {t₂ : Trace} → b ≡ a ++ evsOf t₁ → t₂ ≡ [] → b ≡ a ++ evsOf (t₁ ++ t₂)
-log-halt {a} t₁ e refl = trans e (cong (λ z → a ++ evsOf z) (sym (++-identityʳ t₁)))
+-- the log over runs joined (`RunLog`: moved there, plan 0.159, for the VCode runs)
+open import Once.LinCore.RunLog fmt ans bw using (log-join; log-halt)
 
 module RunW {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             (ldConst : ∀ {b} → Lit b → AbstractInstr)

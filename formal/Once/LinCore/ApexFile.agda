@@ -28,7 +28,7 @@ open import Data.String using (String)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Product using (Σ; _×_; _,_)
 open import Data.Nat using (_<_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst; subst₂; sym)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst; subst₂; sym; trans)
 import Data.List.Relation.Unary.All
 open import Data.List.Membership.Propositional using (_∈_)
 open import Once.Spec.Trace using (_⊑ᵗ⟨_⟩_)
@@ -72,7 +72,7 @@ import Once.SigOp.Info
 import Data.Nat
 import Data.List.Relation.Unary.Any
 open import Once.CCC.Codegen.ImageExterns using (image-externs; ImageWF)
-open import Once.LinCore.ApexImage using (ApexImage)
+open import Once.LinCore.ApexImage using (ApexImage; ImageCore; apexCore; apexCore-image)
 
 open ArchSim A
 open FlatMachine {FS} using (fetch; find-thunk; module FlatState)
@@ -87,21 +87,49 @@ open import Once.LinCore.Apex o A
 open import Once.LinCore.ApexX o A
 open import Once.LinCore.ApexC o A
 
+-- ★★ THE FILE OF ANY IMAGE THE ROUTE READS (`ImageCore`): the backend's file of the record's image
+-- (`ExprImage.fileOfImage`, the compiler's of it in either mode, `--inline-alloc`: `true`) runs with
+-- the program's trace, and is what the assembler demands. Each image's equation to the compiler's
+-- moves it there: the slot path's (`NewImageF`), the register path's (`ApexFileV`).
+module CoreF (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
+  (bf : Once.LinCore.ExprBuild.Bridged (fs-numerics FS) (Interp.sig (FrameSemantics.fs-interp FS)) tbl ir)
+  (L : ImageCore A tbl ir bf) where
+  open Core tbl ir bf L
+  open NewImageX tbl ir bf L
+  open NewImageC tbl ir bf L
+
+  module _ (a : Once.CCC.Codegen.AllocExpandClasses.Alloc) where
+    file-img : (inl : Bool) (ex : List String) → Owed
+             → run-file (Once.LinCore.ExprImage.fileOfImage (fs-numerics FS) B a inl image bs ex) ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)
+    file-img true  = file-imgˣ a
+    file-img false = file-imgᶜ a
+
+    file-wf-img : (inl : Bool) → Backend.AsmWF B (Once.LinCore.ExprImage.fileOfImage (fs-numerics FS) B a inl image bs (image-externs image))
+    file-wf-img true  = file-wf-imgˣ a
+    file-wf-img false = file-wf-imgᶜ a
+
+-- ★ the slot path's: at the lowering's `ApexImage`, along its image equation (to `imageAt`)
 module NewImageF (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
   (bf : Once.LinCore.ExprBuild.Bridged (fs-numerics FS) (Interp.sig (FrameSemantics.fs-interp FS)) tbl ir)
   (L : ApexImage A tbl ir bf) where
   open NewImage tbl ir bf L
-  open NewImageX tbl ir bf L
-  open NewImageC tbl ir bf L
+  open CoreF tbl ir bf (apexCore A tbl ir bf L)
+
+  -- (the route's image is the record's, which is the compiler's)
+  private
+    img-eq : image ≡ Once.LinCore.ExprImage.imageAt (fs-numerics FS) (FrameSemantics.fs-gp FS) BF.tl BF.mpm
+    img-eq = trans {i = image} {j = ApexImage.image L} {k = Once.LinCore.ExprImage.imageAt (fs-numerics FS) (FrameSemantics.fs-gp FS) BF.tl BF.mpm}
+                   (apexCore-image A tbl ir bf L) (ApexImage.image-eq L)
 
   module _ (a : Once.CCC.Codegen.AllocExpandClasses.Alloc) where
     -- ★★ THE FILE THE COMPILER WRITES, in either mode (`--inline-alloc`: `true`)
     file-at : (inl : Bool) (ex : List String) → Owed
             → run-file (Once.LinCore.ExprImage.fileAt (fs-numerics FS) B a inl (FrameSemantics.fs-gp FS) BF.tl BF.mpm ex) ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)
-    file-at true  = file-atˣ a
-    file-at false = file-atᶜ a
+    file-at inl ex O = subst (λ im → run-file (Once.LinCore.ExprImage.fileOfImage (fs-numerics FS) B a inl im bs ex)
+                                     ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS))
+                             img-eq (file-img a inl ex O)
 
     file-wf-at : (inl : Bool) → Backend.AsmWF B (Once.LinCore.ExprImage.fileAt (fs-numerics FS) B a inl (FrameSemantics.fs-gp FS) BF.tl BF.mpm
                                      (image-externs (Once.LinCore.ExprImage.imageAt (fs-numerics FS) (FrameSemantics.fs-gp FS) BF.tl BF.mpm)))
-    file-wf-at true  = file-wf-atˣ a
-    file-wf-at false = file-wf-atᶜ a
+    file-wf-at inl = subst (λ im → Backend.AsmWF B (Once.LinCore.ExprImage.fileOfImage (fs-numerics FS) B a inl im bs (image-externs im)))
+                           img-eq (file-wf-img a inl)

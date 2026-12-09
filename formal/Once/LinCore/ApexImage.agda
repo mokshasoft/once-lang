@@ -30,7 +30,7 @@ open import Data.Product using (_×_)
 open import Data.Sum using (_⊎_)
 open import Data.Empty using (⊥)
 open import Relation.Nullary using (¬_)
-open import Relation.Binary.PropositionalEquality using (_≡_)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi; module FrameSemantics)
 open import Once.CCC.Machine.SMCore
@@ -100,6 +100,28 @@ module _ {o : CanonicalName} {B : Backend} (A : ArchSim o B) (tbl : List IRFun) 
   open FlatMachine {FS} using (fetch)
   open Once.Adequacy.ArchCorrectness.FlatCore.RunContext o FS (ArchSim.slot-size A) (ArchSim.word-eq A) using (Emitted)
 
+  -- ★ WHAT THE APEX'S ROUTE READS OF AN IMAGE (plan 0.159): `ApexImage`'s fields but its image
+  -- equation. The route to the arch's theorem (`Apex.Core`, `ApexX`, `ApexCH`, `ApexC`,
+  -- `ApexFile.CoreF`) is over it, at the record's own image `shaped budget tail`; the equation to
+  -- the compiler's image is the last step, per image: the slot path's `imageAt` (`ApexImage.core`,
+  -- `ApexFile.NewImageF`), the register path's `--vcode` `imageAtV` (`ApexFileV`: `ApexImageV`).
+  record ImageCore : Set where
+    field
+      budget : ℕ
+      tail   : AbstractTrace
+      flat-sound : FlatStepsAPI.Sound {FS} (shaped budget tail) (ArchSim.start A)
+      flat-ir    : FlatShows FS (shaped budget tail) (ArchSim.start A) (irProgram tbl ir)
+      emitted : Emitted (shaped budget tail)
+      named-op : ∀ {X Y} (si : SigOpInfo X Y) → instr-sigop si ∈ room-checks (shaped budget tail)
+               → Named (Once.LinCore.ExprImage.blocksAt (fs-numerics FS) BF.tl BF.mpm) si
+      no-lrec  : ∀ k w r → fetch (shaped budget tail) k ≡ just (instr-load (s-word (p-rec w)) r) → ⊥
+      no-srec  : ∀ k w r → fetch (shaped budget tail) k ≡ just (instr-store r (p-rec w)) → ⊥
+      sym-inv : Once.LinCore.ImageSyms.Inv.SymInv (fs-numerics FS) (fs-ffi FS) bw {FS}
+                  (Once.LinCore.ExprImage.blocksAt (fs-numerics FS) BF.tl BF.mpm) budget tail
+
+    image : AbstractTrace
+    image = shaped budget tail
+
   record ApexImage : Set where
     field
       budget : ℕ
@@ -131,3 +153,18 @@ module _ {o : CanonicalName} {B : Backend} (A : ArchSim o B) (tbl : List IRFun) 
 
     image : AbstractTrace
     image = shaped budget tail
+
+  -- ★ what the route reads of it (opaque, D700: two spellings of the same lowering's record, as
+  -- `Top`'s `L` and `Chosen.apex …`, compare by unfolding to it, never field by field into the
+  -- lowering's proofs; measured: transparent, `CoreArch` exhausts the heap); its image the record's
+  opaque
+    apexCore : ApexImage → ImageCore
+    apexCore L = record { budget = LI.budget ; tail = LI.tail ; flat-sound = LI.flat-sound ; flat-ir = LI.flat-ir
+                        ; emitted = LI.emitted ; named-op = LI.named-op ; no-lrec = LI.no-lrec ; no-srec = LI.no-srec
+                        ; sym-inv = LI.sym-inv }
+      where module LI = ApexImage L
+
+  opaque
+    unfolding apexCore
+    apexCore-image : ∀ L → ImageCore.image (apexCore L) ≡ ApexImage.image L
+    apexCore-image L = refl

@@ -72,7 +72,7 @@ import Once.SigOp.Info
 import Data.Nat
 import Data.List.Relation.Unary.Any
 open import Once.CCC.Codegen.ImageExterns using (image-externs; ImageWF)
-open import Once.LinCore.ApexImage using (ApexImage)
+open import Once.LinCore.ApexImage using (ImageCore)
 
 open ArchSim A
 open FlatMachine {FS} using (fetch; find-thunk; module FlatState)
@@ -89,8 +89,8 @@ open import Once.LinCore.ApexCH o A
 
 module NewImageC (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
   (bf : Once.LinCore.ExprBuild.Bridged (fs-numerics FS) (Interp.sig (FrameSemantics.fs-interp FS)) tbl ir)
-  (L : ApexImage A tbl ir bf) where
-  open NewImage tbl ir bf L
+  (L : ImageCore A tbl ir bf) where
+  open Core tbl ir bf L
   open NewImageCH tbl ir bf L
 
   module _ (a : Once.CCC.Codegen.AllocExpandClasses.Alloc) where
@@ -108,18 +108,15 @@ module NewImageC (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Un
 
     -- ★★ THE CALL MODE'S FILE (what the compiler writes by default) runs with the program's trace,
     -- and is what the assembler demands
-    file-atᶜ : (ex : List String) → Owed
-             → run-file (Once.LinCore.ExprImage.fileAt (fs-numerics FS) B a false (FrameSemantics.fs-gp FS) BF.tl BF.mpm ex) ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)
-    file-atᶜ ex O =
-      subst (λ im → run-file (Once.LinCore.ExprImage.fileOfImage (fs-numerics FS) B a false im bs ex)
-                    ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS))
-            image-eq
-            (subst (λ T → T ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)) (sym (file-runs P‴ bs ex)) (conc-trᶜ O))
+    -- (as the file of the record's image: `ExprImage.fileOfImage`; the compiler's is it along the
+    -- image's equation, `ApexFile`/`ApexFileV`)
+    file-imgᶜ : (ex : List String) → Owed
+              → run-file (Once.LinCore.ExprImage.fileOfImage (fs-numerics FS) B a false image bs ex) ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)
+    file-imgᶜ ex O =
+      subst (λ T → T ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)) (sym (file-runs P‴ bs ex)) (conc-trᶜ O)
 
     file-wfᶜ : Backend.AsmWF B (Backend.file B P‴ (file-table (Backend.payload B) bs) (image-externs image))
     file-wfᶜ = wf-room _ _ _ bs (image-externs image) (SW.Xc.image-wfᶜ PLC.C)
-    file-wf-atᶜ : Backend.AsmWF B (Once.LinCore.ExprImage.fileAt (fs-numerics FS) B a false (FrameSemantics.fs-gp FS) BF.tl BF.mpm
-                                     (image-externs (Once.LinCore.ExprImage.imageAt (fs-numerics FS) (FrameSemantics.fs-gp FS) BF.tl BF.mpm)))
-    file-wf-atᶜ = subst (λ im → Backend.AsmWF B (Once.LinCore.ExprImage.fileOfImage (fs-numerics FS) B a false im bs (image-externs im)))
-                        image-eq file-wfᶜ
+    file-wf-imgᶜ : Backend.AsmWF B (Once.LinCore.ExprImage.fileOfImage (fs-numerics FS) B a false image bs (image-externs image))
+    file-wf-imgᶜ = file-wfᶜ
 

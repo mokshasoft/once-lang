@@ -72,7 +72,7 @@ import Once.SigOp.Info
 import Data.Nat
 import Data.List.Relation.Unary.Any
 open import Once.CCC.Codegen.ImageExterns using (image-externs; ImageWF)
-open import Once.LinCore.ApexImage using (ApexImage)
+open import Once.LinCore.ApexImage using (ApexImage; ImageCore; apexCore)
 
 open ArchSim A
 open FlatMachine {FS} using (fetch; find-thunk; module FlatState)
@@ -101,13 +101,14 @@ fetch-∈ (x ∷ xs) (Data.Nat.suc k) e    = Data.List.Relation.Unary.Any.there 
 
 -- ★ the compiled program (D460–D462): the bridge's facts of `ir` over `tbl`
 -- (`ExprBuild.Bridged`; the compile pipeline's: `ExprLinked.bridged`), and its
--- lowering's image with everything the apex reads of it (`ApexImage`, D533;
--- today's: `ApexSlot`)
-module NewImage (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
+-- lowering's image with everything the route reads of it (`ApexImage.ImageCore`, any
+-- image's: the slot path's `ApexImage.apexCore`, the register path's `ApexFileV.coreV`); the
+-- equation to the compiler's image is the files' last step (`ApexFile`, `ApexFileV`)
+module Core (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
   (bf : Once.LinCore.ExprBuild.Bridged (fs-numerics FS) (Interp.sig (FrameSemantics.fs-interp FS)) tbl ir)
-  (L : ApexImage A tbl ir bf) where
+  (L : ImageCore A tbl ir bf) where
   module BF = Once.LinCore.ExprBuild.Bridged bf
-  module LI = ApexImage L
+  module LI = ImageCore L
   -- the symbol facts, from the invariants (D535)
   module SW = Once.LinCore.ImageSyms.Inv.With (fs-numerics FS) (fs-ffi FS) bw {FS}
                 (Once.LinCore.ExprImage.blocksAt (fs-numerics FS) BF.tl BF.mpm) LI.budget LI.tail LI.sym-inv
@@ -155,11 +156,8 @@ module NewImage (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Uni
            → run-file (Backend.file B P′ (file-table (Backend.payload B) bs) ex) ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)
   file-trᴺ ex O = subst (λ T → T ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)) (sym (file-runs P′ bs ex)) (conc-trᴺ O)
 
-  -- ★ the image and its blocks are the compiler's (`ExprImage`: what `Emit` writes), over the
-  -- bridge's sources and main
-  image-eq : image ≡ Once.LinCore.ExprImage.imageAt (fs-numerics FS) (FrameSemantics.fs-gp FS) BF.tl BF.mpm
-  image-eq = LI.image-eq
-
+  -- ★ its blocks are the compiler's (`ExprImage`: what `Emit` writes), over the bridge's sources
+  -- and main (its image: `ApexImage.image-eq`, `ApexImageV.image-eq`)
   blocks-eq : bs ≡ Once.LinCore.ExprImage.blocksAt (fs-numerics FS) BF.tl BF.mpm
   blocks-eq = refl
 
@@ -171,5 +169,11 @@ module NewImage (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Uni
   file-wfᴺ : Backend.AsmWF B (Backend.file B P′ (file-table (Backend.payload B) bs) (image-externs image))
   file-wfᴺ = wf-room _ _ _ bs (image-externs image) SW.image-wf
 
-  -- …the file the compiler writes (`ExprImage.fileAt`, its externs the image's)
+  -- …the file the compiler writes (`ExprImage.fileAt`, its externs the image's): `ApexFile`
+
+-- ★ the slot path's: the route at the lowering's `ApexImage` (its image equation, to `imageAt`:
+-- `ApexFile.NewImageF`)
+module NewImage (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
+  (bf : Once.LinCore.ExprBuild.Bridged (fs-numerics FS) (Interp.sig (FrameSemantics.fs-interp FS)) tbl ir)
+  (L : ApexImage A tbl ir bf) = Core tbl ir bf (apexCore A tbl ir bf L)
 

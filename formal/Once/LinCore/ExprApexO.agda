@@ -5,7 +5,7 @@
 -- Once.LinCore.ExprApexO — plan 0.159, D745: ★ THE COMPILED PROGRAM'S FLAT
 -- THEOREM FROM A LOWERING OF ITS OPTIMISED CORE.
 --
--- `FlatTop.ExprApexL` gives the flat theorem from a `Lowered` of the
+-- `FlatGen.ExprApexL` gives the flat theorem from a `Lowered` of the
 -- bridge's core (`ds`, `f₀`). The `--vcode` image is of the core the
 -- lowering receives, `CoreOptL.optDefs ds`/`CoreOptL.opt f₀` (D746:
 -- `ExprImage.imageT`). Here the two compose (D745's choice):
@@ -43,7 +43,7 @@ import Once.IR.Semantics.Trace as TM
 import Once.IR
 import Once.IRTy
 import Once.LinCore.ExprBuild
-import Once.LinCore.FlatTop
+import Once.LinCore.FlatGen
 import Once.LinCore.CoreOptObs
 
 module Once.LinCore.ExprApexO (Mach : FrameSemantics) (bw : Base → ℕ) where
@@ -58,14 +58,14 @@ open Sig using (info)
 open import Once.LinCore.Keys fmt bw using (module Program; module Univ)
 open import Once.LinCore.CoreOptL fmt using (opt; optDefs)
 open import Once.LinCore.Lowered fmt ans bw using (Lowered; module Lowered)
-open Once.LinCore.FlatTop Mach bw using (Wι; obsP; module Gen; module Linked)
+open Once.LinCore.FlatGen Mach bw using (Wι; obsP; module Gen; module Linked)
 
 module ExprApexO (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
                  (bf : Once.LinCore.ExprBuild.Bridged fmt (TM.Interp.sig ι) tbl ir)
                  (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue Mach)
                  (w-int   : ∀ (n : ⟦ int ⟧b)   → wordOf {int} n ≡ SV-Lit fits-int n)
                  (w-float : ∀ (n : ⟦ float ⟧b) → wordOf {float} n ≡ SV-Lit fits-float n) where
-  module XL = Once.LinCore.FlatTop.ExprApexL Mach bw tbl ir bf wordOf w-int w-float
+  module XL = Once.LinCore.FlatGen.ExprApexL Mach bw tbl ir bf wordOf w-int w-float
   module CO = Once.LinCore.CoreOptObs Mach bw
 
   -- the core the lowering receives (`ExprImage.imageT`'s)
