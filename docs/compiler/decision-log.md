@@ -29709,3 +29709,22 @@ own SigOps.**
     - `ExtOps.ok-sigL` reads it in place of `decl-nb`.
     - Certified, the Spec and the codegen are unchanged, and CoreOwed's ext-miss postulates go before the merge.
 
+### D754 — The first cata proven from source; how its last premises closed; the merge waits for the slot path's retirement (the user, 2026-12-09)
+
+- **The theorem.** `Adequacy.VCodeCorrect` and its per-arch roots `VCodeCorrect/<arch>` state that the file the compiler emits for a module m with `--vcode`, run on the arch, refines m's meaning, for every size/speed setting.
+  - The premises are the arch resource bounds Certified also takes, plus `moduleSig m ≡ sig ι`.
+  - `file-wf` has no premise.
+- **ExtNames closed per reference, not over σ** (D752, D753). The type checker elaborates a generator reference only at a `WordName` (every part nonempty, no '.': the D329 guard, `inferElabV-RResolved-word`). `word-nb : WordName c → NotBlockSym c` then holds.
+  - The fact travels in `DeclIn` through the walk to `ExtOps.ok-sigL`.
+  - No lexer or parser induction was needed, and imported names from `srcImports` are covered as well.
+  - CoreOwed has no postulates; each `ext-miss` is `SlotExtMiss.ext-miss-slot`.
+- **Inlining sound for every decider** (D753). References carry their exact type: `TypeIn`, in ExprLinked's walk, from which `GradeIn` follows.
+  - With it, effect soundness's `QRef` is discharged from the table.
+  - `Inline.{Sim,Step,Table,Meaning}` prove that the inlined table's trace meaning equals the original's, for every `d : Decider`.
+- **Apex cap for the per-arch roots** (the user). They peak at about 3.1 GB of live heap, most of it Agda 2.8 storing each imported module's scope in every interface. `APEX_ROOTS` in `formal/Makefile` gives them 4500M, as Certified has 5500M, until the Agda interface patch (plan 0.159 T4b) brings them back under 3 GB.
+  - Measured under the cap: each root 43–46 s.
+  - Pruning imports over about 580 files took the per-arch VTop cones from 280 to 268 MB.
+- **State of the `--vcode` exit tests** (x86_64): 95 of 98 pass. `copy-long-list`, `fold-long-list` and `fold-long-nat` abort: the generic walk uses a frame per element, and `--vcode` lacks the slot path's constant-stack loops (D503/D507/D511/D513).
+- **Resource claims over the compiler** (the user, plan 0.159 T4e). `NoLeak`, `BoundedStack` and `NoCopy` are stated over the slot path's image at `srcModule Heap false`. They are to quantify over every setting, at the image the driver emits, so no codegen path can bypass them.
+- **The merge waits for the slot path's retirement** (the user, plan 0.159 T5). Every slot-path feature that makes sense is migrated to `--vcode` in the form hand asm calls for. Then `--vcode` becomes the default and Certified's top, and the slot path is deleted.
+
