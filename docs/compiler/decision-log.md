@@ -29724,7 +29724,11 @@ own SigOps.**
 - **Apex cap for the per-arch roots** (the user). They peak at about 3.1 GB of live heap, most of it Agda 2.8 storing each imported module's scope in every interface. `APEX_ROOTS` in `formal/Makefile` gives them 4500M, as Certified has 5500M, The Agda fork is not patched to drop imported scopes (the user, later the same day). The cleanup (T4b) and the slot path's retirement (T5) are the routes down.
   - Measured under the cap: each root 43–46 s.
   - Pruning imports over about 580 files took the per-arch VTop cones from 280 to 268 MB.
-- **State of the `--vcode` exit tests** (x86_64): 95 of 98 pass. `copy-long-list`, `fold-long-list` and `fold-long-nat` abort: the generic walk uses a frame per element, and `--vcode` lacks the slot path's constant-stack loops (D503/D507/D511/D513).
+- **State of the exit tests.**
+  - `--vcode`: 95/98 on x86_64, 97/98 on x86_32, 95/98 on riscv64.
+  - The default slot path: 190/196 on x86_64 (two builds per test), 95/98 on x86_32 and on riscv64.
+  - The failures are `copy-long-list`, `fold-long-list` and `fold-long-nat`, on BOTH paths, and they are lent folds (D520 `bcata`, `Image.bfoldᴵ`, a call per node). 100000 elements abort, 50000 pass.
+  - The constant-stack loops D507/D511/D513 are not reached by these tests. (Corrected the same day by the slot inventory: the first version of this entry blamed `--vcode`'s lack of those loops.)
 - **Resource claims over the compiler** (the user, plan 0.159 T4e). `NoLeak`, `BoundedStack` and `NoCopy` are stated over the slot path's image at `srcModule Heap false`. They are to quantify over every setting, at the image the driver emits, so no codegen path can bypass them.
 - **The merge waits for the slot path's retirement** (the user, plan 0.159 T5). Every slot-path feature that makes sense is migrated to `--vcode` in the form hand asm calls for. Then `--vcode` becomes the default and Certified's top, and the slot path is deleted.
 
