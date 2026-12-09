@@ -29634,3 +29634,21 @@ own SigOps.**
   - Comparing a `funsOf`-headed term with a `vprog`-headed one reduces both into the evidence over different `ProgramW` copies: killed at 60 s. With `eV` a variable it takes 11 s.
   - Each module elaborates `univ ds f`'s indices with its own copy of `Core.One`. That forces `univ` to unfold, so the lemma must be instantiated inside F's copies.
   - Never restate the compiled program under a new name (`dsT`). It made Agda run `CoreOptL`.
+
+**D750 (2026-12-09, unattended, for review): the first cata's flat-level theorem is composed per arch over one spelling of the optimised core. It is split into `VFlatT`, `VFlatI` and the per-arch `Target/<arch>/VFlat` modules.**
+- **Result.**
+  - `Target/<arch>/VFlat.At.flat-sound` and `At.flat-ir` hold for the compiler's `--vcode` image `ExprImage.imageAtV … (Bridged.tl bf) (Bridged.mpm bf)` at `start-at`.
+  - Their meaning is master's meaning of the original program, with CoreOpt composed (D745).
+  - Postulates in the cone are pre-existing ones: `Once.Postulates`, `SymbolInjective`, and the `<arch>-runtime` contracts.
+- **One spelling (D700 corollaries, measured).**
+  - The optimised core is written out once, as `ExprImage.imageT` spells it (`DS`/`FS` in full, never named).
+  - The lowering side is stated over a variable `ds`/`f` (`VFlatI`). ExprApexO's `dsO`/`fO` are met only in a `Lowered` type and in `declO`'s type (`VFlatT.declT`).
+  - `imageV … XO.dsO XO.fO ≡ imageAtV …` by `refl` or `cong₂` was killed at 80–120 s. Hidden implicits differ (`Γ` copies, `AbstractTrace` vs `List AbstractInstr`), and Agda then evaluates `Keys.univ`.
+  - Naming the compiler's image (`cim = …`) hangs the same way.
+  - `VApexMS`: main is spelled once, as `ProgramV.mainV ds f (univ ds f) refl`. Every shape fact about it is stated in that one spelling.
+- **Why the split.** The per-arch top loads 615 modules (about 302 MB of interfaces) in 57 s. Its peak residency is 2.55 GB against the 2.7 GB heap, and its own definitions take 0.06 s.
+- **Left for the asm-level theorem.**
+  - `ImgFactsV`: `Owed` (sizes ≥ 1, trampoline code words), `named-op` and `sym-inv`.
+  - Apex/ApexX/ApexC must accept an `ApexImageV`.
+  - The theorem must be applied at `ArchSim`. The Sim cone (+34 MB) does not fit beside this union, so the cones need slimming first.
+- **Margin (verifier).** The tops take 57–58 s. `RiscV64/VFlat` ran out of the 2.7 GB heap once in three plain runs. Slimming the cones (VApexL/VBase, ExprApexO's frontend) comes before anything is added on top.
