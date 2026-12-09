@@ -24,7 +24,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
-open import Once.LinCore.Flat using (Base)
+open import Once.LinCore.Core.FlatTypes using (Base)
 open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Locations using (AtStack; AtDynamic)
@@ -37,13 +37,13 @@ module Once.LinCore.LowerSimH
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt
-open import Once.LinCore.Flat using (Base; ⟦_⟧b)
-open import Once.LinCore.NbEPLinCore fmt ans
-open import Once.LinCore.Values fmt bw using (MV; mpair; serial; Id; wsz)
-open import Once.LinCore.Events fmt ans bw using (cnt)
-open import Once.LinCore.Code fmt bw using (Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; _∥_)
-open import Once.LinCore.Keys fmt bw using (Univ)
+open import Once.LinCore.Core.Syntax fmt
+open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b)
+open import Once.LinCore.Core.Meaning fmt ans
+open import Once.LinCore.Core.Values fmt bw using (MV; mpair; serial; Id; wsz)
+open import Once.LinCore.Events.Semantics fmt ans bw using (cnt)
+open import Once.LinCore.Image.Configurations fmt bw using (Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; _∥_)
+open import Once.LinCore.Image.Universe fmt bw using (Univ)
 open import Once.LinCore.Layout fmt bw using (Frame; frame; budget; ws; module Frame)
 open Frame using (EP; OP)
 open import Once.LinCore.Words fmt ans bw

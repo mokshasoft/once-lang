@@ -6,7 +6,7 @@
 -- definition's SOURCE, the elaborator's graded expression.
 --
 -- `Compile.compileFunM` keeps a definition's IR only; the linear core's bridge
--- (`LinCore.FromExpr`) compiles the resolved `Expr` the IR is elaborated
+-- (`LinCore.Bridge.Expr.Translate`) compiles the resolved `Expr` the IR is elaborated
 -- from. This module is that chain, clause for clause `Compile`'s, returning
 -- the expression (`Src`), and the equation that `Compile`'s IR is its
 -- `srcIR` (`compileFunM-src`). Transitional (plan 0.146 B1.7): when the old
@@ -365,7 +365,7 @@ module-src m doOpt mod = module-aux-src m doOpt mod (extractFunctions mod)
 ------------------------------------------------------------------------
 -- 5. `main`, AMONG THE SOURCES (plan 0.146, D463): the first of the name, at
 -- a type below `Eff Unit Unit` — `Compile.findMain`'s choice, on the sources
--- (`LinCore.Emit` writes its image; `LinCore.ExprLinked.main-of` shows it is
+-- (`LinCore.Compile.Driver` writes its image; `LinCore.Bridge.Program.Linked.main-of` shows it is
 -- the one master's `moduleToIR` finds). Its decisions are arguments, so a
 -- proof that follows `findMain` follows this too.
 ------------------------------------------------------------------------

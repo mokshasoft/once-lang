@@ -1,0 +1,28 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+------------------------------------------------------------------------
+-- Once.CCC.Target.X86-32.VCode.RegisterAdd (was `Target.X86-32.VRSig`, T4b) — plan 0.159 (D742): ★ `VCode.Apex.BaseSimulation.Apex.Rest`'s `rsig` at
+-- X86-32: the frame semantics' `fs-rsig` is its `RegSigop.arch`'s `inline`, the two-address chain
+-- (by refl), so `VCode.Arm.ListSum.RegisterAdd` gives a recognised add on registers.
+------------------------------------------------------------------------
+
+{-# OPTIONS --guardedness #-}
+
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
+open import Data.Bool.Base using (true)
+open import Once.IR.Semantics.Trace using (Interp)
+open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics)
+open import Once.CCC.Target.X86-32.FrameInstantiation using (x86-32-frame-semantics)
+import Once.CCC.Target.X86-32.RegSigop
+import Once.LinCore.VCode.Arm.ListSum.RegisterAdd
+import Once.LinCore.Core.Syntax
+import Once.LinCore.CoreOpt.Rewrite
+
+module Once.CCC.Target.X86-32.VCode.RegisterAdd where
+
+rsig-x86-32 : ∀ (ι : Interp) (s : Once.LinCore.Core.Syntax.Sig (fs-numerics (x86-32-frame-semantics ι)))
+            → Once.LinCore.CoreOpt.Rewrite.isAdd (fs-numerics (x86-32-frame-semantics ι)) s ≡ true
+            → FrameSemantics.fs-rsig (x86-32-frame-semantics ι) (Once.LinCore.Core.Syntax.Sig.info s) ≡ true
+rsig-x86-32 ι = Once.LinCore.VCode.Arm.ListSum.RegisterAdd.rsig-two (fs-numerics (x86-32-frame-semantics ι)) (x86-32-frame-semantics ι)
+                  Once.CCC.Target.X86-32.RegSigop.arch (λ si → refl)

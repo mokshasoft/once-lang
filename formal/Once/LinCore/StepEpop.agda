@@ -16,17 +16,17 @@ open import Level using (Level)
 open import Data.List using (_∷_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
-open import Once.LinCore.Flat using (Base)
+open import Once.LinCore.Core.FlatTypes using (Base)
 
 module Once.LinCore.StepEpop
   (fmt : TargetNum) (ans : FFIAnswers)
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Values fmt bw using (MV)
-open import Once.LinCore.Code fmt bw using (Sh; _∣_; Stk; Slots; Cfg; _∥_; vw)
-open import Once.LinCore.Image fmt bw using (Codeᴵ; _⨾_; epop)
-open import Once.LinCore.ImageRun fmt ans bw using (Ret; StepI; i-epop)
+open import Once.LinCore.Core.Values fmt bw using (MV)
+open import Once.LinCore.Image.Configurations fmt bw using (Sh; _∣_; Stk; Slots; Cfg; _∥_; vw)
+open import Once.LinCore.Image.Machine fmt bw using (Codeᴵ; _⨾_; epop)
+open import Once.LinCore.Image.Run fmt ans bw using (Ret; StepI; i-epop)
 
 module _ {ℓ : Level} {T : Sh} where
 

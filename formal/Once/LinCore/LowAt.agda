@@ -7,7 +7,7 @@
 --
 -- A root's code (the start code, a block's) is lowered once, by `lowC`, at
 -- a frame `φ`, a block index `j`, a first label `m` and what its `end`
--- becomes (`fin`): its `Low`. Every point inside it (`ImagePt.Sub`) has a
+-- becomes (`fin`): its `Low`. Every point inside it (`Image.ProgramPoints.Sub`) has a
 -- `Low` of its own — the counter and `fin` its lowering was given there —
 -- and its lowered code lies INSIDE the root's (`sub-low`). A loop's dispatch
 -- point is the loop's dispatch code, followed by the code after the loop
@@ -24,7 +24,7 @@ open import Data.Product.Base using (Σ; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
-open import Once.LinCore.Flat using (Base)
+open import Once.LinCore.Core.FlatTypes using (Base)
 open import Once.CCC.Machine.SMCore
 
 module Once.LinCore.LowAt
@@ -32,18 +32,18 @@ module Once.LinCore.LowAt
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt
-open import Once.LinCore.Flat using (Base; Lit)
-open import Once.LinCore.NbEPLinCore fmt ans
-open import Once.LinCore.Code fmt bw using (_∣_)
-open import Once.LinCore.Image fmt bw
-open import Once.LinCore.Keys fmt bw
+open import Once.LinCore.Core.Syntax fmt
+open import Once.LinCore.Core.FlatTypes using (Base; Lit)
+open import Once.LinCore.Core.Meaning fmt ans
+open import Once.LinCore.Image.Configurations fmt bw using (_∣_)
+open import Once.LinCore.Image.Machine fmt bw
+open import Once.LinCore.Image.Universe fmt bw
 open Univ using (tys; nus)
 open import Once.LinCore.Layout fmt bw
-open import Once.LinCore.Values fmt bw using (wsz)
+open import Once.LinCore.Core.Values fmt bw using (wsz)
 open import Once.LinCore.Lower fmt bw
 open import Once.LinCore.MoveCode using (mvSS; mvSSd)
-open import Once.LinCore.ImagePt fmt ans bw using (Sub; whole; next; left; right; eleft; eright; body)
+open import Once.LinCore.Image.ProgramPoints fmt ans bw using (Sub; whole; next; left; right; eleft; eright; body)
 
 ------------------------------------------------------------------------
 -- 1. INSIDE: a list within a list.

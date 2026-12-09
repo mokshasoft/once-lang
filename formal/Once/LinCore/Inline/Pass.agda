@@ -3,7 +3,7 @@
 
 ------------------------------------------------------------------------
 -- Once.LinCore.Inline.Pass — plan 0.159, D753: what the inlining pass
--- (`InlineDefs.pass`) keeps, for EVERY decider.
+-- (`Inline.Defs.pass`) keeps, for EVERY decider.
 --
 --   * the definitions' names and types, one for one (`Same`; in the
 --     table's order, `Inline.Bridged.same-pass`), so the sources' table
@@ -14,7 +14,7 @@
 --     body that has the property.
 --
 -- Syntactic only, over the front end's `Refs`; the bridge's facts
--- (`ExprLinked.Walk.Bodies`) follow in `Inline.Bridged`.
+-- (`Bridge.Program.Linked.Walk.Bodies`) follow in `Inline.Bridged`.
 ------------------------------------------------------------------------
 
 module Once.LinCore.Inline.Pass where
@@ -39,7 +39,7 @@ import Once.Surface.Syntax as SS
 open import Once.Denotation.SurfaceRefs using (Refs)
 open import Once.Compile.Source using (CompiledSrc; mkCompiledSrc; module CompiledSrc; Src; src; module Src)
 open CompiledSrc using (csName; csType; csSrc)
-open import Once.LinCore.InlineDefs
+open import Once.LinCore.Inline.Defs
   using (Bodies; inl; atType; pick; find; orClosure; closedOf; inlSrc; nameOf; addBody; inlCs; Decider; pass)
 
 ------------------------------------------------------------------------

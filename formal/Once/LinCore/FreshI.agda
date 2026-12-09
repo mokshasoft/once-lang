@@ -5,7 +5,7 @@
 -- Once.LinCore.FreshI — plan 0.146 B1.4b (D436, step 3): NO CELL PAST THE
 -- COUNTER, from the image's invariant.
 --
--- `HeldI.InvI`: the live cells are exactly those the frames hold, and no
+-- `Image.HoldsImage.InvI`: the live cells are exactly those the frames hold, and no
 -- cell at or past the counter `n` is live; a view sees only cells owned
 -- below it. So no slot, view or operand of the current frame or of a saved
 -- one mentions a cell at or past `n` — the freshness an allocation's lemma
@@ -27,7 +27,7 @@ open import Data.Empty using (⊥-elim)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
-open import Once.LinCore.Flat using (Base)
+open import Once.LinCore.Core.FlatTypes using (Base)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore using (StoredValue)
 
@@ -36,17 +36,17 @@ module Once.LinCore.FreshI
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt
-open import Once.LinCore.Flat using (Base; ⟦_⟧b)
+open import Once.LinCore.Core.Syntax fmt
+open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b)
 open import Once.IR.Semantics.Trace using (T)
-open import Once.LinCore.NbEPLinCore fmt ans
-open import Once.LinCore.Events fmt ans bw
-open import Once.LinCore.Values fmt bw
-open import Once.LinCore.Code fmt bw using (Sh; Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; Cfg; _∥_)
-open import Once.LinCore.Keys fmt bw using (Univ)
-open import Once.LinCore.Held fmt ans bw using (own; held; Owned; Within)
-open import Once.LinCore.ImageRun fmt ans bw using (Ret; []ʳ; frm; _∷ⁱ_)
-open import Once.LinCore.HeldI fmt ans bw using (InvI; InvH; module InvH; OwnR; EnvR; Sees′; SeesR; envR≤)
+open import Once.LinCore.Core.Meaning fmt ans
+open import Once.LinCore.Events.Semantics fmt ans bw
+open import Once.LinCore.Core.Values fmt bw
+open import Once.LinCore.Image.Configurations fmt bw using (Sh; Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; Cfg; _∥_)
+open import Once.LinCore.Image.Universe fmt bw using (Univ)
+open import Once.LinCore.Image.Holds fmt ans bw using (own; held; Owned; Within)
+open import Once.LinCore.Image.Run fmt ans bw using (Ret; []ʳ; frm; _∷ⁱ_)
+open import Once.LinCore.Image.HoldsImage fmt ans bw using (InvI; InvH; module InvH; OwnR; EnvR; Sees′; SeesR; envR≤)
 open import Once.LinCore.LowerSim fmt ans bw using (module Sim)
 
 module Cells {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) where

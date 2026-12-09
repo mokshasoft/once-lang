@@ -35,8 +35,8 @@ import qualified MAlonzo.Code.Once.Compile.Source
 import qualified MAlonzo.Code.Once.CompileSrc
 import qualified MAlonzo.Code.Once.Float.Word
 import qualified MAlonzo.Code.Once.IR
-import qualified MAlonzo.Code.Once.LinCore.ExprBuild
-import qualified MAlonzo.Code.Once.LinCore.ExprImage
+import qualified MAlonzo.Code.Once.LinCore.Bridge.Program.Build
+import qualified MAlonzo.Code.Once.LinCore.Compile.ImageAndFile
 import qualified MAlonzo.Code.Once.Parser.Lexer
 import qualified MAlonzo.Code.Once.Parser.Module.Core
 import qualified MAlonzo.Code.Once.Parser.Token
@@ -638,11 +638,11 @@ du_byMain_396 v0 v1 v2
                -> coe
                     MAlonzo.Code.Data.List.Base.du_map_22 (coe du_render_392)
                     (coe
-                       MAlonzo.Code.Once.LinCore.ExprImage.d_linearSites_222
+                       MAlonzo.Code.Once.LinCore.Compile.ImageAndFile.d_linearSites_224
                        (coe du_fmt_390 (coe v0))
                        (coe
-                          MAlonzo.Code.Once.LinCore.ExprBuild.du_srcOrder_1518 (coe v1)
-                          (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))
+                          MAlonzo.Code.Once.LinCore.Bridge.Program.Build.du_srcOrder_1522
+                          (coe v1) (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))
                        (coe v4) (coe v5))
              _ -> MAlonzo.RTE.mazUnreachableError
       MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18

@@ -6,7 +6,7 @@
 -- CODE, statically (split from `CopyRun`, the run half).
 --
 -- A key is GOOD when its block calls no copy of cells: a body, a fold or a
--- trampoline over copy-free terms (`CopyFree.CF`), an observation whose layer
+-- trampoline over copy-free terms (`Linearity.CopyFree.CF`), an observation whose layer
 -- does not branch, a copy at a type without cells (words), any free — never a
 -- closure's copy trampoline (`ktrc`). Code is good when it calls only good keys,
 -- never copies a closure or a ν (`ccopy`, `ncopy`: the only ways into `ktrc`),
@@ -15,7 +15,7 @@
 ------------------------------------------------------------------------
 
 open import Once.Spec.Numerics using (TargetNum)
-open import Once.LinCore.Flat using (Base)
+open import Once.LinCore.Core.FlatTypes using (Base)
 open import Data.Nat using (ℕ)
 
 module Once.LinCore.CopyCode (fmt : TargetNum) (bw : Base → ℕ) where
@@ -30,10 +30,10 @@ open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst)
 open import Data.List.Membership.Propositional using (_∈_)
 
-open import Once.LinCore.Core fmt
-open import Once.LinCore.Code fmt bw using (Sh; _∣_)
-open import Once.LinCore.Image fmt bw
-open import Once.LinCore.CopyFree fmt
+open import Once.LinCore.Core.Syntax fmt
+open import Once.LinCore.Image.Configurations fmt bw using (Sh; _∣_)
+open import Once.LinCore.Image.Machine fmt bw
+open import Once.LinCore.Linearity.CopyFree fmt
 
 ------------------------------------------------------------------------
 -- 1. ★ GOOD KEYS AND GOOD CODE.
@@ -83,7 +83,7 @@ module Good (lc : LTy → Bool) where
   good-keyω (ds ▸ bω b γ) here      (d , c) = d , c
 
   ----------------------------------------------------------------------
-  -- 2. ★ A COPY-FREE TERM'S CODE IS GOOD (`Image.compᴵ`, case for case).
+  -- 2. ★ A COPY-FREE TERM'S CODE IS GOOD (`Image.Machine.compᴵ`, case for case).
   ----------------------------------------------------------------------
 
   comp-c : ∀ {Γ} (ds : Defs Γ) {E A B} (t : Tm Γ E A B) {Es S T} {k : Codeᴵ (E ∷ Es ∣ B ∷ S) T}

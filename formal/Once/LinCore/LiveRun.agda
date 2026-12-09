@@ -17,7 +17,7 @@
 
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
-open import Once.LinCore.Flat using (Base)
+open import Once.LinCore.Core.FlatTypes using (Base)
 open import Data.Nat using (ℕ)
 
 module Once.LinCore.LiveRun
@@ -38,19 +38,19 @@ open import Relation.Nullary using (¬_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; cong)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore using (AllocState; module AllocState)
-open import Once.LinCore.Core fmt
-open import Once.LinCore.Values fmt bw
-open import Once.LinCore.Events fmt ans bw
+open import Once.LinCore.Core.Syntax fmt
+open import Once.LinCore.Core.Values fmt bw
+open import Once.LinCore.Events.Semantics fmt ans bw
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Data.List using (List; []; _∷_)
 import Level
 open import Once.LinCore.StepKinds fmt ans bw using (Local; LocalCases; local-elim)
 open import Data.Sum using ([_,_]′)
-open import Once.LinCore.Code fmt bw using (Cfg; _∣_; _∥_; _∷ˢ_; []ˢ; Slots; Stk)
-open import Once.LinCore.Image fmt bw using (Codeᴵ; _⊳_)
-open import Once.LinCore.ImageRun fmt ans bw using (Ret; StepI; frm)
-open import Once.LinCore.Held fmt ans bw using (Owned; own; held)
-open import Once.LinCore.HeldI fmt ans bw using (InvI; InvH; module InvH; OwnR; i-h; inv-stepI)
+open import Once.LinCore.Image.Configurations fmt bw using (Cfg; _∣_; _∥_; _∷ˢ_; []ˢ; Slots; Stk)
+open import Once.LinCore.Image.Machine fmt bw using (Codeᴵ; _⊳_)
+open import Once.LinCore.Image.Run fmt ans bw using (Ret; StepI; frm)
+open import Once.LinCore.Image.Holds fmt ans bw using (Owned; own; held)
+open import Once.LinCore.Image.HoldsImage fmt ans bw using (InvI; InvH; module InvH; OwnR; i-h; inv-stepI)
 
 -- ★ a call: the argument onto the callee's stack under a view that owns nothing, the caller's
 -- frame saved; every cell held after is one held before

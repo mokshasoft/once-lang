@@ -101,7 +101,7 @@ open import Relation.Nullary using (Dec; yes; no; ¬_)
 open import Once.Target.Arch using (arch-numerics; x86-64; x86-32; riscv64)
 
 import Once.Compile as C
-import Once.LinCore.Emit as E
+import Once.LinCore.Compile.Driver as E
 import Once.Compile.Emit as Emit
 import Once.Grammar as G
 import Once.Parser.Module.Core as P
@@ -196,7 +196,7 @@ record ArchCorrect (arch : Arch) (ι : Interp) : Set where
     -- defined once, every reference defined or an interpretation symbol, the
     -- entry point an instruction. A PROOF obligation: the compiler must SHOW
     -- what the toolchain will check (D100/D167 were its postulated halves).
-    -- (plan 0.146 D466: the file is the compiler's, `LinCore.Emit.coreFileOf`: a program's
+    -- (plan 0.146 D466: the file is the compiler's, `LinCore.Compile.Driver.coreFileOf`: a program's
     -- is its linear core's image; in the world that declares the module's signatures)
     file-wf :
       ∀ (doOpt : Bool) (m : P.Resolved) (F : Emit.FileOf arch) →

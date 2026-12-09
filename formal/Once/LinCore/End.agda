@@ -7,7 +7,7 @@
 -- to return to, or `halted` (a halting op). At main's `end` the flat pc is
 -- at the start's way out (`c-leave`): one step, and the machine has halted
 -- and left, its log kept. A related state is never at `halted` (no root's
--- code holds it: `NoCell`). So the whole run: from the flat machine's first
+-- code holds it: `Image.NoCellPart`). So the whole run: from the flat machine's first
 -- state, flat steps to a halted machine whose log is the run's observable
 -- events (D446), relative to the machine's world at each op (D445).
 ------------------------------------------------------------------------
@@ -27,7 +27,7 @@ open import Function using (case_of_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
-open import Once.LinCore.Flat using (Base)
+open import Once.LinCore.Core.FlatTypes using (Base)
 open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
@@ -38,28 +38,28 @@ module Once.LinCore.End
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt
-open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
+open import Once.LinCore.Core.Syntax fmt
+open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
 open import Once.IR.Semantics.Trace using (T)
-open import Once.LinCore.NbEPLinCore fmt ans
-open import Once.LinCore.Code fmt bw using (Sh; Cfg; _∣_; start)
-open import Once.LinCore.Image fmt bw using (Codeᴵ; end; halted)
-open import Once.LinCore.ImageRun fmt ans bw using (Ret; []ʳ)
-open import Once.LinCore.ImageSim fmt ans bw using (StepsI)
-open import Once.LinCore.ImagePt fmt ans bw using (at)
+open import Once.LinCore.Core.Meaning fmt ans
+open import Once.LinCore.Image.Configurations fmt bw using (Sh; Cfg; _∣_; start)
+open import Once.LinCore.Image.Machine fmt bw using (Codeᴵ; end; halted)
+open import Once.LinCore.Image.Run fmt ans bw using (Ret; []ʳ)
+open import Once.LinCore.Image.Simulation fmt ans bw using (StepsI)
+open import Once.LinCore.Image.ProgramPoints fmt ans bw using (at)
 open import Once.LinCore.Labels fmt ans bw using (module NoLabels)
-open import Once.LinCore.Keys fmt bw using (module Program)
+open import Once.LinCore.Image.Universe fmt bw using (module Program)
 open import Once.LinCore.Lower fmt bw using (module Program′)
 open import Once.LinCore.PointAt fmt ans bw using (module Ctl)
 open import Once.LinCore.Global fmt ans bw using (module Relate)
-open import Once.LinCore.NoCell fmt ans bw using (sub-nc; comp-nc; block-nc; allK-nt)
-open import Once.LinCore.StepOp fmt ans bw using (evsOf)
+open import Once.LinCore.Image.NoCellPart fmt ans bw using (sub-nc; comp-nc; block-nc; allK-nt)
+open import Once.LinCore.Machine.OpStep fmt ans bw using (evsOf)
 open import Once.LinCore.RunWord fmt ans bw using (module RunW)
 open import Once.LinCore.WordStep fmt ans bw using (module StepR)
 open import Once.LinCore.Start fmt ans bw using (module StartR)
-open import Once.LinCore.Lowered fmt ans bw using (Final; f-end; f-halt)
-import Once.LinCore.Lowered
-module Lowered = Once.LinCore.Lowered fmt ans bw
+open import Once.LinCore.Apex.Lowered fmt ans bw using (Final; f-end; f-halt)
+import Once.LinCore.Apex.Lowered
+module Lowered = Once.LinCore.Apex.Lowered fmt ans bw
 
 
 module EndR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)

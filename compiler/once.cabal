@@ -59,44 +59,44 @@ library
       MAlonzo.Code.Once.CompileSrc
       MAlonzo.Code.Once.ContractLaws
       MAlonzo.Code.Once.Denotation.SurfaceRefs
-      MAlonzo.Code.Once.LinCore.Code
-      MAlonzo.Code.Once.LinCore.Core
-      MAlonzo.Code.Once.LinCore.Emit
+      MAlonzo.Code.Once.LinCore.Image.Configurations
+      MAlonzo.Code.Once.LinCore.Core.Syntax
+      MAlonzo.Code.Once.LinCore.Compile.Driver
       MAlonzo.Code.Once.CCC.Codegen.ImageExterns
       MAlonzo.Code.Once.CCC.Codegen.ImageSymbols
       MAlonzo.Code.Once.Target.SymbolValid
-      MAlonzo.Code.Once.LinCore.ExprBuild
-      MAlonzo.Code.Once.LinCore.ExprImage
-      MAlonzo.Code.Once.LinCore.Flat
-      MAlonzo.Code.Once.LinCore.Free
-      MAlonzo.Code.Once.LinCore.FromExpr
-      MAlonzo.Code.Once.LinCore.FromIR
-      MAlonzo.Code.Once.LinCore.Image
-      MAlonzo.Code.Once.LinCore.ImageBlocks
-      MAlonzo.Code.Once.LinCore.InlineDefs
-      MAlonzo.Code.Once.LinCore.ShowCore
-      MAlonzo.Code.Once.LinCore.CoreOpt
-      MAlonzo.Code.Once.LinCore.CoreOptL
-      MAlonzo.Code.Once.LinCore.Keys
+      MAlonzo.Code.Once.LinCore.Bridge.Program.Build
+      MAlonzo.Code.Once.LinCore.Compile.ImageAndFile
+      MAlonzo.Code.Once.LinCore.Core.FlatTypes
+      MAlonzo.Code.Once.LinCore.Events.FreeMonoid
+      MAlonzo.Code.Once.LinCore.Bridge.Expr.Translate
+      MAlonzo.Code.Once.LinCore.Bridge.IR.Translate
+      MAlonzo.Code.Once.LinCore.Image.Machine
+      MAlonzo.Code.Once.LinCore.Image.ArithBlocks
+      MAlonzo.Code.Once.LinCore.Inline.Defs
+      MAlonzo.Code.Once.LinCore.Core.Show
+      MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite
+      MAlonzo.Code.Once.LinCore.CoreOpt.Lifted
+      MAlonzo.Code.Once.LinCore.Image.Universe
       MAlonzo.Code.Once.LinCore.Layout
-      MAlonzo.Code.Once.LinCore.LentFold
-      MAlonzo.Code.Once.LinCore.Lent
-      MAlonzo.Code.Once.LinCore.Linear
-      MAlonzo.Code.Once.LinCore.PathUse
-      MAlonzo.Code.Once.LinCore.Route
-      MAlonzo.Code.Once.LinCore.CopyFree
+      MAlonzo.Code.Once.LinCore.Core.LentFold.Layer
+      MAlonzo.Code.Once.LinCore.Bridge.Program.LentTypes
+      MAlonzo.Code.Once.LinCore.Linearity.Linear
+      MAlonzo.Code.Once.LinCore.Bridge.Expr.PathUse
+      MAlonzo.Code.Once.LinCore.Bridge.Expr.Routing
+      MAlonzo.Code.Once.LinCore.Linearity.CopyFree
       MAlonzo.Code.Once.LinCore.CopyLoop
-      MAlonzo.Code.Once.LinCore.Loader
+      MAlonzo.Code.Once.LinCore.Compile.Loader
       MAlonzo.Code.Once.LinCore.Lower
-      MAlonzo.Code.Once.LinCore.VAlloc
-      MAlonzo.Code.Once.LinCore.VCheck
-      MAlonzo.Code.Once.LinCore.VCode
-      MAlonzo.Code.Once.LinCore.VEmit
-      MAlonzo.Code.Once.LinCore.VLower
-      MAlonzo.Code.Once.LinCore.TyEq
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Check
+      MAlonzo.Code.Once.LinCore.VCode.Syntax
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Emit
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower
+      MAlonzo.Code.Once.LinCore.Core.TypeEquality
       MAlonzo.Code.Once.LinCore.MoveCode
-      MAlonzo.Code.Once.LinCore.PassTr
-      MAlonzo.Code.Once.LinCore.Values
+      MAlonzo.Code.Once.LinCore.Bridge.IR.PassSyntax
+      MAlonzo.Code.Once.LinCore.Core.Values
       MAlonzo.Code.Once.Surface.Map
       MAlonzo.Code.Once.Adequacy.SpecTokNames
       MAlonzo.Code.Once.Float.Word

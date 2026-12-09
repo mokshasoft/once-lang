@@ -123,7 +123,7 @@ linkedAt-[] ()
 -- links against the declaration (`contractOf`). Its name is a word name (D329:
 -- the checker's generator guard, `ScopeRefs.FFIRef`), so the declaration's key,
 -- its rendering, names it alone, and its symbol is no arith block's
--- (`LinCore.ExtNames.word-nb`, D753 amended).
+-- (`LinCore.Bridge.Program.ExternalNames.word-nb`, D753 amended).
 DeclIn : ISig → CanonicalName → Type → Set
 DeclIn σ c A = ((showCanonical c , A) ∈ σ) × WordName c
 

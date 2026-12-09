@@ -18,7 +18,7 @@ open import Data.Product using (_,_)
 open import Relation.Binary.PropositionalEquality using (_≡_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
-open import Once.LinCore.Flat using (Base)
+open import Once.LinCore.Core.FlatTypes using (Base)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore using (AbstractInstr; StoredValue)
 
@@ -27,15 +27,15 @@ module Once.LinCore.GlobalTrView
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt
-open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
-open import Once.LinCore.NbEPLinCore fmt ans
-open import Once.LinCore.Events fmt ans bw
-open import Once.LinCore.Values fmt bw
-open import Once.LinCore.Code fmt bw using (_∣_)
-open import Once.LinCore.Image fmt bw
-open import Once.LinCore.Keys fmt bw
-open import Once.LinCore.ImagePt fmt ans bw using (Pt)
+open import Once.LinCore.Core.Syntax fmt
+open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
+open import Once.LinCore.Core.Meaning fmt ans
+open import Once.LinCore.Events.Semantics fmt ans bw
+open import Once.LinCore.Core.Values fmt bw
+open import Once.LinCore.Image.Configurations fmt bw using (_∣_)
+open import Once.LinCore.Image.Machine fmt bw
+open import Once.LinCore.Image.Universe fmt bw
+open import Once.LinCore.Image.ProgramPoints fmt ans bw using (Pt)
 open import Once.LinCore.Labels fmt ans bw using (module NoLabels)
 open import Once.LinCore.TrampAt fmt ans bw using (under)
 open import Once.LinCore.Global fmt ans bw using (module Relate)

@@ -7,7 +7,7 @@
 -- (`program-blocks`, `dedup-blocks`, `block-symbol`), the entry unit's owner,
 -- and each target's file type (`FileOf`, `printFile`). Master's lowering of the
 -- IR program to a file is deleted (D467); the file is the linear core's
--- (`LinCore.Emit`).
+-- (`LinCore.Compile.Driver`).
 ------------------------------------------------------------------------
 
 module Once.Compile.Emit where

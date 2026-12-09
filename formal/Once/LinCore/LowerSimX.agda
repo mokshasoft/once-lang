@@ -24,7 +24,7 @@ open import Relation.Nullary using (¬_)
 open import Function using (case_of_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
-open import Once.LinCore.Flat using (Base)
+open import Once.LinCore.Core.FlatTypes using (Base)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
   using (StoredValue; SV-Ptr; readReg; writeReg; Input1; restore-input; offsetLoc; module LocState; module AllocState; module MemOps; module ExecFinal)
@@ -36,12 +36,12 @@ module Once.LinCore.LowerSimX
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt
-open import Once.LinCore.Flat using (⟦_⟧b)
-open import Once.LinCore.Values fmt bw using (MV; mmu; wsz; serial)
-open import Once.LinCore.Events fmt ans bw using (cnt)
-open import Once.LinCore.Code fmt bw using (Stk; _∷ˢ_; Slots; _∥_)
-open import Once.LinCore.Keys fmt bw using (Univ)
+open import Once.LinCore.Core.Syntax fmt
+open import Once.LinCore.Core.FlatTypes using (⟦_⟧b)
+open import Once.LinCore.Core.Values fmt bw using (MV; mmu; wsz; serial)
+open import Once.LinCore.Events.Semantics fmt ans bw using (cnt)
+open import Once.LinCore.Image.Configurations fmt bw using (Stk; _∷ˢ_; Slots; _∥_)
+open import Once.LinCore.Image.Universe fmt bw using (Univ)
 open import Once.LinCore.Layout fmt bw
 open Frame using (EP; OP)
 open import Once.LinCore.Words fmt ans bw

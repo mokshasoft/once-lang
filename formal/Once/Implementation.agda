@@ -20,8 +20,8 @@
 -- level where an allocation and a free are instructions (in the bytes a
 -- pop-heap free is the frontier register moving down, like any arithmetic).
 -- Plan 0.146 (D467): the image is the linear core's, of the module's sources
--- at their `main`, room-checked (`LinCore.ExprImage.imageAt`, what
--- `LinCore.Emit` writes); it was master's (`ProgramImage.program-image`).
+-- at their `main`, room-checked (`LinCore.Compile.ImageAndFile.imageAt`, what
+-- `LinCore.Compile.Driver` writes); it was master's (`ProgramImage.program-image`).
 --
 -- A BLOCK IS AN ALLOCATION EVENT. The abstract allocator is a counter
 -- (`next-heap-ref`), so the block step k allocates is named by the counter at
@@ -75,10 +75,10 @@ open import Once.CompileSrc using (srcModule; mainOf)
 open import Once.Compile.Source using (CompiledSrc)
 open import Once.Compile.Main using (EffUU)
 open import Once.Compile.Emit using (entry-owner)
-import Once.LinCore.ExprBuild
-import Once.LinCore.ExprImage
+import Once.LinCore.Bridge.Program.Build
+import Once.LinCore.Compile.ImageAndFile
 import Once.LinCore.Lower
-import Once.LinCore.Loader
+import Once.LinCore.Compile.Loader
 open import Once.CCC.Label using (e-fn; e-thunk)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Binary.Pointwise using (Pointwise)
@@ -158,18 +158,18 @@ module Run (FS : FrameSemantics) (prog : AbstractTrace) where
   -- a block ends in a return): entering none, the run is never inside one.
   record CopyFree (js : List ℕ) (fs₀ : FlatState) : Set where
     field
-      no-entry : ∀ k j b → j ∈ js → ¬ Executes fs₀ k (instr-ctrl (c-entry (e-fn (Once.LinCore.Lower.nameOf (fs-numerics FS) Once.LinCore.Loader.bw j)) b))
-      no-tramp : ∀ k j b → j ∈ js → ¬ Executes fs₀ k (instr-ctrl (c-entry (e-thunk (Once.LinCore.Lower.tl (fs-numerics FS) Once.LinCore.Loader.bw j)) b))
+      no-entry : ∀ k j b → j ∈ js → ¬ Executes fs₀ k (instr-ctrl (c-entry (e-fn (Once.LinCore.Lower.nameOf (fs-numerics FS) Once.LinCore.Compile.Loader.bw j)) b))
+      no-tramp : ∀ k j b → j ∈ js → ¬ Executes fs₀ k (instr-ctrl (c-entry (e-thunk (Once.LinCore.Lower.tl (fs-numerics FS) Once.LinCore.Compile.Loader.bw j)) b))
 
 ------------------------------------------------------------------------
 -- The claim: every run of every program image the compiler emits
 ------------------------------------------------------------------------
 
 -- the image the compiler emits for a module whose sources compile, at their `main`
--- (`LinCore.Emit.fileOf`'s, before the arch lowers it)
+-- (`LinCore.Compile.Driver.fileOf`'s, before the arch lowers it)
 EmittedImage : FrameSemantics → (srcs : List CompiledSrc) → ∀ {T : Type} → T <: EffUU → AbstractTrace
 EmittedImage FS srcs pm =
-  room-checks (Once.LinCore.ExprImage.imageAt (fs-numerics FS) (FrameSemantics.fs-gp FS) (Once.LinCore.ExprBuild.srcOrder (fs-numerics FS) srcs []) pm)
+  room-checks (Once.LinCore.Compile.ImageAndFile.imageAt (fs-numerics FS) (FrameSemantics.fs-gp FS) (Once.LinCore.Bridge.Program.Build.srcOrder (fs-numerics FS) srcs []) pm)
 
 NoLeak : Set₁
 NoLeak =
@@ -211,7 +211,7 @@ BoundedStack =
 -- NoCopy — a linear program runs without a copy (plan 0.157 D6, D500, D501).
 --
 -- Linearity is not enforced; it is GUARANTEED to pay: a program the compiler
--- gives no "not linear (a copy here)" warning (`LinCore.ExprImage.linearSites`
+-- gives no "not linear (a copy here)" warning (`LinCore.Compile.ImageAndFile.linearSites`
 -- empty: what `--require-linear` refuses otherwise) never copies a value with
 -- cells. A copy at a type without cells is words (D6's exemption by type), so
 -- the claim is about the copy blocks at types with cells (`ExprImage.cellCopies`):
@@ -223,9 +223,9 @@ NoCopy : Set₁
 NoCopy =
   ∀ (FS : FrameSemantics) (m : Resolved) (srcs : List CompiledSrc) → srcModule Heap false m ≡ inj₂ srcs
   → ∀ {T : Type} (pm : T <: EffUU) → mainOf srcs ≡ just (T , pm)
-  → Once.LinCore.ExprImage.linearSites (fs-numerics FS) (Once.LinCore.ExprBuild.srcOrder (fs-numerics FS) srcs []) pm ≡ []
+  → Once.LinCore.Compile.ImageAndFile.linearSites (fs-numerics FS) (Once.LinCore.Bridge.Program.Build.srcOrder (fs-numerics FS) srcs []) pm ≡ []
   → let module RC = RunContext entry-owner FS (frame-word FS) refl
     in ∀ (fs₀ : FlatMachine.FlatState {FS})
   → RC.EntryLike fs₀ → frame-slots (FlatMachine.FlatState.falloc {FS} fs₀) ≡ 0
   → Run.CopyFree FS (EmittedImage FS srcs pm)
-      (Once.LinCore.ExprImage.cellCopies (fs-numerics FS) (Once.LinCore.ExprBuild.srcOrder (fs-numerics FS) srcs []) pm) fs₀
+      (Once.LinCore.Compile.ImageAndFile.cellCopies (fs-numerics FS) (Once.LinCore.Bridge.Program.Build.srcOrder (fs-numerics FS) srcs []) pm) fs₀

@@ -14,20 +14,20 @@ open import Data.Nat using (ℕ)
 open import Data.Unit using (tt)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
-open import Once.LinCore.Flat using (Base)
+open import Once.LinCore.Core.FlatTypes using (Base)
 
 module Once.LinCore.StepCov
   (fmt : TargetNum) (ans : FFIAnswers)
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt
-open import Once.LinCore.Flat using (Base)
+open import Once.LinCore.Core.Syntax fmt
+open import Once.LinCore.Core.FlatTypes using (Base)
 open import Once.IR.Semantics.Trace using (T)
-open import Once.LinCore.NbEPLinCore fmt ans
-open import Once.LinCore.Code fmt bw using (Sh)
-open import Once.LinCore.Image fmt bw using (Codeᴵ)
-open import Once.LinCore.ImageRun fmt ans bw
+open import Once.LinCore.Core.Meaning fmt ans
+open import Once.LinCore.Image.Configurations fmt bw using (Sh)
+open import Once.LinCore.Image.Machine fmt bw using (Codeᴵ)
+open import Once.LinCore.Image.Run fmt ans bw
 open import Once.LinCore.StepKinds fmt ans bw using (CoveredC; PrimCov; pc-op; pc-loc)
 
 -- a primitive: an op, or not

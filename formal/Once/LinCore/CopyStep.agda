@@ -4,7 +4,7 @@
 ------------------------------------------------------------------------
 -- Once.LinCore.CopyStep — plan 0.157 S2 step 7, D513 (2b): what the image's
 -- one-step list copy (`i-lcopy`) owes the local step theorem, from
--- `Values.copy`: its trace frees nothing and allocates, from the counter on,
+-- `Core.Values.copy`: its trace frees nothing and allocates, from the counter on,
 -- one block of the node's size per node; the counter moves by the nodes.
 ------------------------------------------------------------------------
 
@@ -23,7 +23,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Function using (case_of_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
-open import Once.LinCore.Flat using (Base)
+open import Once.LinCore.Core.FlatTypes using (Base)
 import Once.CCC.FrameSemantics
 
 module Once.LinCore.CopyStep
@@ -31,9 +31,9 @@ module Once.LinCore.CopyStep
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt
-open import Once.LinCore.Values fmt bw
-open import Once.LinCore.Events fmt ans bw using (freesOf; evFree)
+open import Once.LinCore.Core.Syntax fmt
+open import Once.LinCore.Core.Values fmt bw
+open import Once.LinCore.Events.Semantics fmt ans bw using (freesOf; evFree)
 open import Once.LinCore.CopySpine fmt ans bw using (consV; nilV; El; wL)
 
 private

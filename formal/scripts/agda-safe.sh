@@ -78,7 +78,7 @@ cgroup_available() {
 # on fresh interfaces holds 2.39 GB live at 2.79 GB RSS; the AST dump 2.54 GB
 # live at 2.90 GB RSS. Skipped when the caller already set GHCRTS.
 # The nursery is 128 MB (`-A128m`, the user, 2026-12-09): with GHC's default
-# 4 MB, Gen0 collections took 20 of the 55 s on the per-arch VTop
+# 4 MB, Gen0 collections took 20 of the 55 s on the per-arch `VCode.Top`
 # (10,462 collections copying 18.9 GB). With -A128m the check takes 40.7 s at
 # the same 2.85 GB peak RSS. AGDA_RTS_EXTRA is appended.
 mem_mb() {

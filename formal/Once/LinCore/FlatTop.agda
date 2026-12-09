@@ -6,16 +6,16 @@
 -- NEW IMAGE, IN THE SHAPE THE APEX CONSUMES (master's `FlatFromObs.flat-ends`).
 --
 -- Top-down: the statement first, composed from what is proved — the world's
--- run of the compiled program (`Total.exec` in the world the machine's
--- interpretation is, its state the log), the image on it (`ImageSim`), the
+-- run of the compiled program (`Events.Total.exec` in the world the machine's
+-- interpretation is, its state the log), the image on it (`Image.Simulation`), the
 -- flat machine on the image (`End.ends`). Every link was first owed as a named
 -- field and discharged in place, so every lemma below is reachable from this
 -- statement; none is owed now (D451 discharged the last, structured answers).
 --
 -- For a budget `k`: some fuel at which the flat run's events and its end are
 -- the meaning's at that budget (master's `eventsAt`/`endAp` of `⟪ m ⟫ k`, from
--- the empty log). The meaning is the pass's (`Pass.ev`); master's `evalᴰ` is
--- one link above (`BridgeProof.bridge`).
+-- the empty log). The meaning is the pass's (`Bridge.IR.PassMeaning.ev`); master's `evalᴰ` is
+-- one link above (`Bridge.IR.Proof.bridge`).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -34,7 +34,7 @@ import Data.Maybe.Properties
 import Data.Nat.Properties
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Function using (case_of_)
-open import Once.LinCore.Flat using (Base)
+open import Once.LinCore.Core.FlatTypes using (Base)
 open import Once.Type using (fits-int; fits-float)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi; module FrameSemantics)
 open import Once.CCC.Machine.SMCore
@@ -53,17 +53,17 @@ import Once.IR
 import Once.IRTy
 open import Once.Denotation.Program using (IRFun; tableEnv; tableCalls; LinkedProgram; irProgram)
 import Once.LinCore.LinkedCore
-import Once.LinCore.RunOps
-import Once.LinCore.BridgeProof
+import Once.LinCore.Events.RunOps
+import Once.LinCore.Bridge.IR.Proof
 import Once.Denotation.DenotTrace as DT
 import Once.Compile.Source
 import Once.Compile.Main
 import Once.Spec.Type
 import Once.Spec.Sub
-import Once.LinCore.ExprTable
-import Once.LinCore.ExprBuild
-import Once.LinCore.ExprOps
-import Once.LinCore.FlatGen
+import Once.LinCore.Bridge.Program.Table
+import Once.LinCore.Bridge.Program.Build
+import Once.LinCore.Bridge.Program.OpsDeclared
+import Once.LinCore.Apex.FlatTheorem
 
 module Once.LinCore.FlatTop (Mach : FrameSemantics) (bw : Base → ℕ) where
 
@@ -72,64 +72,64 @@ private
   ans = fs-ffi Mach
   ι   = FrameSemantics.fs-interp Mach
 
-open import Once.LinCore.Core fmt using (Defs; LTm; One; Sig; lit; sig; module Defs; module Sig)
-open import Once.LinCore.Flat using (funit; Base; int; float; ⟦_⟧b; Lit)
+open import Once.LinCore.Core.Syntax fmt using (Defs; LTm; One; Sig; lit; sig; module Defs; module Sig)
+open import Once.LinCore.Core.FlatTypes using (funit; Base; int; float; ⟦_⟧b; Lit)
 open Sig using (info)
-open import Once.LinCore.NbEPLinCore fmt ans using (⟦_⟧D; module Sem)
-open import Once.LinCore.Events fmt ans bw using (Run; ios; Outcome; gives; stop; OpPath; er)
-open import Once.LinCore.Values fmt bw using (MV; mone; Trace; mvF)
-import Once.LinCore.Events
-open import Once.LinCore.Plain fmt ans bw using (Plain)
-open import Once.LinCore.Code fmt bw using (_∣_; Sh; Cfg; start)
-open import Once.LinCore.Total fmt ans bw using (World; exec; Ran; module Ran)
-open import Once.LinCore.Pass fmt ans using (⟦_⟧P; ev; pass-okᶠ; pass-okP)
-open import Once.LinCore.PassTr fmt using (Prog; IR; trP; tr)
-import Once.LinCore.BudgetSound
+open import Once.LinCore.Core.Meaning fmt ans using (⟦_⟧D; module Sem)
+open import Once.LinCore.Events.Semantics fmt ans bw using (Run; ios; Outcome; gives; stop; OpPath; er)
+open import Once.LinCore.Core.Values fmt bw using (MV; mone; Trace; mvF)
+import Once.LinCore.Events.Semantics
+open import Once.LinCore.Image.PlainRuns fmt ans bw using (Plain)
+open import Once.LinCore.Image.Configurations fmt bw using (_∣_; Sh; Cfg; start)
+open import Once.LinCore.Events.Total fmt ans bw using (World; exec; Ran; module Ran)
+open import Once.LinCore.Bridge.IR.PassMeaning fmt ans using (⟦_⟧P; ev; pass-okᶠ; pass-okP)
+open import Once.LinCore.Bridge.IR.PassSyntax fmt using (Prog; IR; trP; tr)
+import Once.LinCore.Events.BudgetSound
 import Once.LinCore.AgreeRun
-import Once.LinCore.OpMachine
+import Once.LinCore.Machine.Op
 module AgreeRun = Once.LinCore.AgreeRun fmt ans bw
-open import Once.LinCore.Total fmt ans bw using (WTr)
-open import Once.LinCore.StepOp fmt ans bw using (module Agree)
-open import Once.LinCore.Keys fmt bw using (module Program; ps; defsGot; module Univ)
+open import Once.LinCore.Events.Total fmt ans bw using (WTr)
+open import Once.LinCore.Machine.OpStep fmt ans bw using (module Agree)
+open import Once.LinCore.Image.Universe fmt bw using (module Program; ps; defsGot; module Univ)
 open Univ using (ops)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Once.Denotation.Program using (Declared-at)
 open import Once.SigOp.Info using (module SigOpInfo)
-open import Once.LinCore.Spends fmt ans bw using (module Budget; UnCut; CutsIn; rounds)
-open import Once.LinCore.Total fmt ans bw using (CutOp)
-module BudgetSound = Once.LinCore.BudgetSound fmt ans bw
-open import Once.LinCore.Image fmt bw using (Codeᴵ; halted)
-open import Once.LinCore.ImageRun fmt ans bw using (Ret; []ʳ)
-open import Once.LinCore.ImageSim fmt ans bw using (StepsI; loops)
-open import Once.LinCore.ImageSimRun fmt ans bw using (image-noleak; image-halts; image-cut)
+open import Once.LinCore.Events.Spends fmt ans bw using (module Budget; UnCut; CutsIn; rounds)
+open import Once.LinCore.Events.Total fmt ans bw using (CutOp)
+module BudgetSound = Once.LinCore.Events.BudgetSound fmt ans bw
+open import Once.LinCore.Image.Machine fmt bw using (Codeᴵ; halted)
+open import Once.LinCore.Image.Run fmt ans bw using (Ret; []ʳ)
+open import Once.LinCore.Image.Simulation fmt ans bw using (StepsI; loops)
+open import Once.LinCore.Image.SimulationRun fmt ans bw using (image-noleak; image-halts; image-cut)
 open import Once.LinCore.Labels fmt ans bw using (module NoLabels)
 open import Once.LinCore.Lower fmt bw using (module Program′)
 open import Once.LinCore.PointAt fmt ans bw using (module Ctl)
-open import Once.LinCore.StepOp fmt ans bw using (evsOf; ioEvent)
+open import Once.LinCore.Machine.OpStep fmt ans bw using (evsOf; ioEvent)
 open import Once.LinCore.RunWord fmt ans bw using (module RunW)
 open import Once.LinCore.Start fmt ans bw using (module StartR)
 open import Once.LinCore.End fmt ans bw using (module EndR)
-open import Once.LinCore.Lowered fmt ans bw using (Lowered; module Lowered; f-end; f-halt; mainᴵ)
-import Once.LinCore.FromIR
-import Once.LinCore.Pass
-module BP = Once.LinCore.BridgeProof fmt ans
-open import Once.LinCore.Casts fmt ans using (casts)
+open import Once.LinCore.Apex.Lowered fmt ans bw using (Lowered; module Lowered; f-end; f-halt; mainᴵ)
+import Once.LinCore.Bridge.IR.Translate
+import Once.LinCore.Bridge.IR.PassMeaning
+module BP = Once.LinCore.Bridge.IR.Proof fmt ans
+open import Once.LinCore.Bridge.IR.Casts fmt ans using (casts)
 open import Once.LinCore.Table fmt ans using (env-ok)
-open import Once.LinCore.RunBisim fmt ans using (run-≈)
-module FromIR = Once.LinCore.FromIR fmt
+open import Once.LinCore.Events.RunBisimilar fmt ans using (run-≈)
+module FromIR = Once.LinCore.Bridge.IR.Translate fmt
 module LinkedCore = Once.LinCore.LinkedCore fmt ans bw
-module RunOps = Once.LinCore.RunOps fmt ans bw
+module RunOps = Once.LinCore.Events.RunOps fmt ans bw
 
 ------------------------------------------------------------------------
 -- ★★ R0 (D524): the flat theorem over any lowering (`Gen`), the program
 -- linked (`Linked`), the compiled program's flat theorem from any lowering
--- (`ExprApexL`), and the world/meaning they are over: moved to `FlatGen`
+-- (`ExprApexL`), and the world/meaning they are over: moved to `Apex.FlatTheorem`
 -- (plan 0.159, so the VCode tops load none of the slot lowering's
 -- simulation) and named back here, unchanged.
 ------------------------------------------------------------------------
 
-module FG = Once.LinCore.FlatGen Mach bw
+module FG = Once.LinCore.Apex.FlatTheorem Mach bw
 
 -- ★ the world the machine's interpretation is (D448)
 Wι : World
@@ -168,7 +168,7 @@ module Top {Γ} (ds : Defs Γ) (f₀ : LTm Γ One One)
   open Ctl {Mach} ds f₀ ldConst ld-nl using (main)
   start-fs = StartR.start-fs {Mach} ds f₀ ldConst ld-nl wordOf entry-frame entry-regs
   open RunW {Mach} ds f₀ ldConst ld-nl wordOf using (AgreesAll)
-  module OM = Once.LinCore.OpMachine.OM Mach bw (Program.U ds f₀) wordOf w-int w-float using (module Dispatch; module Linked)
+  module OM = Once.LinCore.Machine.Op.OM Mach bw (Program.U ds f₀) wordOf w-int w-float using (module Dispatch; module Linked)
 
   -- the meaning, and what it shows at a budget from the empty log
   obs : ℕ → TM.Run (Once.Denotation.Approx.Ap Data.Unit.⊤)
@@ -207,21 +207,21 @@ module Top {Γ} (ds : Defs Γ) (f₀ : LTm Γ One One)
 
 ------------------------------------------------------------------------
 -- ★ THE BRIDGE'S PROGRAM (D460–D462): the table from the definitions'
--- sources (`ExprTable`, in `Compile.tableOf`'s order) and the core's `main`
+-- sources (`Bridge.Program.Table`, in `Compile.tableOf`'s order) and the core's `main`
 -- (`Compile.mainEntry`'s, at main's grade), against master's meaning.
 ------------------------------------------------------------------------
 
-module ExprTop (tl : List Once.Compile.Source.CompiledSrc) (gb : Once.LinCore.ExprBuild.GradedBodies fmt tl)
+module ExprTop (tl : List Once.Compile.Source.CompiledSrc) (gb : Once.LinCore.Bridge.Program.Build.GradedBodies fmt tl)
                {ty : Once.Spec.Type.Type} (pm : ty Once.Spec.Sub.<: Once.Compile.Main.EffUU)
-               (gm : Once.LinCore.ExprBuild.MainGraded fmt (Once.LinCore.ExprBuild.ETProg.rs (Once.LinCore.ExprBuild.exprTable fmt tl)) pm)
+               (gm : Once.LinCore.Bridge.Program.Build.MainGraded fmt (Once.LinCore.Bridge.Program.Build.ETProg.rs (Once.LinCore.Bridge.Program.Build.exprTable fmt tl)) pm)
                (ldConst : ∀ {b} → Lit b → AbstractInstr)
                (ld-nl : ∀ {b} (v : Lit b) → NoLabels.mark {Mach} (ldConst v) ≡ nothing)
                (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue Mach)
                (w-int   : ∀ (n : ⟦ int ⟧b)   → wordOf {int} n ≡ SV-Lit fits-int n)
                (w-float : ∀ (n : ⟦ float ⟧b) → wordOf {float} n ≡ SV-Lit fits-float n)
                (entry-frame : FrameSemantics.Frame Mach) (entry-regs : Registers Mach) where
-  module ET = Once.LinCore.ExprTable fmt ans
-  module EB = Once.LinCore.ExprBuild fmt
+  module ET = Once.LinCore.Bridge.Program.Table fmt ans
+  module EB = Once.LinCore.Bridge.Program.Build fmt
   t = EB.exprTable tl
   ds = EB.ETProg.defs t
   f₀ = EB.mainCore (EB.ETProg.rs t) pm
@@ -229,27 +229,27 @@ module ExprTop (tl : List Once.Compile.Source.CompiledSrc) (gb : Once.LinCore.Ex
   module TP = Top ds f₀ ldConst ld-nl wordOf w-int w-float entry-frame entry-regs
 
   -- the bridge's program's ops are canonical (D464): a block named by its
-  -- digest, a primitive a comparison (`ExprOps`, beside `decl`)
-  canon : Once.LinCore.ExprBuild.SrcsDecl fmt (TM.Interp.sig ι) tl → ∀ {s} → s ∈ ops (Program.U ds f₀) → Canonical (info s)
-  canon srcs m = proj₂ (Once.LinCore.ExprOps.Table.decl-ok fmt bw (TM.Interp.sig ι) tl srcs pm m)
+  -- digest, a primitive a comparison (`Bridge.Program.OpsDeclared`, beside `decl`)
+  canon : Once.LinCore.Bridge.Program.Build.SrcsDecl fmt (TM.Interp.sig ι) tl → ∀ {s} → s ∈ ops (Program.U ds f₀) → Canonical (info s)
+  canon srcs m = proj₂ (Once.LinCore.Bridge.Program.OpsDeclared.Table.decl-ok fmt bw (TM.Interp.sig ι) tl srcs pm m)
 
 ------------------------------------------------------------------------
 -- ★ THE COMPILED PROGRAM'S (D460–D462): a program `ir` over `tbl` with the
--- bridge's facts (`ExprBuild.Bridged`, which the compile pipeline gives:
--- `ExprLinked.bridged`): its core, its ops canonical, and the slot lowering
+-- bridge's facts (`Bridge.Program.Build.Bridged`, which the compile pipeline gives:
+-- `Bridge.Program.Linked.bridged`): its core, its ops canonical, and the slot lowering
 -- of it (`XT.TP`: its image and `Lowered`). Its flat theorem at master's
 -- meaning is `ExprApexL`'s, of any lowering (plan 0.159 RT).
 ------------------------------------------------------------------------
 
 module ExprApex (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
-                (bf : Once.LinCore.ExprBuild.Bridged fmt (TM.Interp.sig ι) tbl ir)
+                (bf : Once.LinCore.Bridge.Program.Build.Bridged fmt (TM.Interp.sig ι) tbl ir)
                 (ldConst : ∀ {b} → Lit b → AbstractInstr)
                 (ld-nl : ∀ {b} (v : Lit b) → NoLabels.mark {Mach} (ldConst v) ≡ nothing)
                 (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue Mach)
                 (w-int   : ∀ (n : ⟦ int ⟧b)   → wordOf {int} n ≡ SV-Lit fits-int n)
                 (w-float : ∀ (n : ⟦ float ⟧b) → wordOf {float} n ≡ SV-Lit fits-float n)
                 (entry-frame : FrameSemantics.Frame Mach) (entry-regs : Registers Mach) where
-  module BF = Once.LinCore.ExprBuild.Bridged bf
+  module BF = Once.LinCore.Bridge.Program.Build.Bridged bf
   module XT = ExprTop BF.tl BF.gb BF.mpm BF.mg ldConst ld-nl wordOf w-int w-float entry-frame entry-regs
   ds = XT.ds
   f₀ = XT.f₀

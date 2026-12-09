@@ -1,0 +1,260 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+------------------------------------------------------------------------
+-- Once.LinCore.CoreOpt.Sound (was `CoreOptOk`, T4b) — plan 0.159, D745 item 2: ★ THE PASS MEANS WHAT
+-- THE PROGRAM MEANS. Every term is related to its optimised form
+-- (`opt-ok`), every label's body to its optimised body (`defs-V`), so the
+-- optimised program's computation is bisimilar to the original's
+-- (`opt-sound`) and runs the same against any interpretation, at every
+-- budget, from every history (`opt-run`: what `FlatTop.obsP` observes).
+--
+-- The one step that is not a congruence is the closure rule (`subst-R`): a
+-- many-use closure meeting a known environment. Its law: the producer
+-- computes the closures of `k` over what `p` computes (`known-sound`), and
+-- the substituted body run over `p`'s value is the body run over the
+-- closures (`sub-sound`), so the rebuilt closure is pointwise the old one.
+-- Where the pass keeps an old body (its evidence not decided again), the
+-- old body is related to itself (`fund`).
+------------------------------------------------------------------------
+
+{-# OPTIONS --guardedness #-}
+
+open import Once.Spec.Numerics using (TargetNum)
+open import Once.IR.Semantics.Trace using (FFIAnswers)
+
+module Once.LinCore.CoreOpt.Sound (fmt : TargetNum) (ans : FFIAnswers) where
+
+open import Data.Maybe.Base using (just; nothing)
+open import Data.Nat.Base using (ℕ)
+open import Data.List.Base using (List)
+open import Data.Product.Base using (Σ; _×_; _,_)
+open import Data.Unit.Base using (tt)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; sym)
+open import Once.IR.Semantics.Event using (SigOpEvent)
+open import Once.IR.Semantics.Trace using (T; ret; Interp; run)
+open import Data.Sum.Base using (_⊎_; inj₁)
+open import Once.IR.Semantics.Iterative using (T∞; return∞)
+open import Once.Denotation.Approx using (approx)
+open import Once.LinCore.Core.Syntax fmt
+open import Once.LinCore.Core.Meaning fmt ans
+open Sem using (Lᶜ; Lg)
+open import Once.LinCore.Events.Bisimilarity fmt ans
+  using (_≈_; ≈-trans; ≈-sym; _≈[_]_; module _≈[_]_; BlR; ≈retR; >>=-congR; ≈R-∘; ≈-≈R; ≈R-≈)
+open import Once.LinCore.Events.RunBisimilar fmt ans using (run-≈)
+open import Once.LinCore.Bridge.IR.PassMeaning fmt ans using (V; VEnv; ε; _▸_)
+open import Once.LinCore.CoreOpt.Rewrite fmt using (gd?; blk?; KEnv; sub)
+open import Once.LinCore.CoreOpt.Lifted fmt
+open import Once.LinCore.CoreOpt.Laws fmt ans using (lg-coh; KT; SubQ; KnownS; known-sound; sub-sound)
+open import Once.LinCore.CoreOpt.MaybeLaws fmt using (OkM)
+open import Once.LinCore.CoreOpt.Parametric fmt ans using (module RelAt)
+open _≈[_]_ using (blockR)
+
+------------------------------------------------------------------------
+-- A computation related to a return, related to another return
+------------------------------------------------------------------------
+
+private
+  swapB : ∀ {X Y : Set} {R S : X → Y → Set} {v w : Y} {b : T (X ⊎ T∞ X)}
+        → BlR R b (ret (inj₁ v)) → (∀ {u} → R u v → S u w) → BlR S b (ret (inj₁ w))
+  swapB (≈retR r) h = ≈retR (h r)
+
+retR-swap : ∀ {X Y : Set} {R S : X → Y → Set} {m : T∞ X} {v w : Y}
+          → m ≈[ R ] return∞ v → (∀ {u} → R u v → S u w) → m ≈[ S ] return∞ w
+blockR (retR-swap p h) = swapB (blockR p) h
+
+------------------------------------------------------------------------
+-- ★ THE PASS, at two related meanings of the labels
+------------------------------------------------------------------------
+
+module OptAt {Γ : Cx} {ρ ρ′ : Env Γ} (vρ : VEnv ρ ρ′) where
+  open RelAt vρ
+
+  private
+    -- the closure rule's continuation: the original's closure, against the rebuilt one over `p`'s value
+    subst-k : ∀ {E g X Y A B} {f₀ : Tm Γ E Y (Fn many g A B)} (t : Tm Γ Y A B) (γ : Gd g t) (k : KEnv {Γ} Y X)
+              (t′ : Tm Γ X A B) (γ′ : Gd g t′) → Rel f₀ (llamω t γ) → SubQ ρ′ k t t′
+            → ∀ {e e′} → V E e e′ → ∀ {y z} → Σ ⟦ Y ⟧ (λ y′ → V Y y y′ × KT ρ′ k y′ z)
+            → Lᶜ ρ f₀ e y ≈[ V (Fn many g A B) ] Lᶜ ρ′ (llamω {E = E} t′ γ′) e′ z
+    subst-k {g = g} t γ k t′ γ′ rf ss re {z = z} (y′ , vy , kt) =
+      retR-swap (Rel.app rf re vy)
+        (λ r {a} {a′} ra → ≈R-≈ (r ra) (≈-trans (lg-coh ρ′ g t γ y′ a′) (≈-trans (ss kt a′) (≈-sym (lg-coh ρ′ g t′ γ′ z a′)))))
+
+  -- ★ the closure rule: a many-use closure over a known environment, its lent calls substituted
+  subst-R : ∀ {E S g X Y A B} {f₀ : Tm Γ E Y (Fn many g A B)} {g₀ : Tm Γ E S Y}
+            (t : Tm Γ Y A B) (γ : Gd g t) (q : Tm Γ E S Y) (k : KEnv {Γ} Y X) (p : Tm Γ E S X) (t′ : Tm Γ X A B) (γ′ : Gd g t′)
+          → Rel f₀ (llamω t γ) → Rel g₀ q → (∀ e x → Lᶜ ρ′ q e x ≈[ KT ρ′ k ] Lᶜ ρ′ p e x) → SubQ ρ′ k t t′
+          → Rel (f₀ ∘l g₀) (llamω t′ γ′ ∘l p)
+  subst-R t γ q k p t′ γ′ rf rq ks ss =
+    rel λ {e} {e′} {x} {x′} re rx → >>=-congR (≈R-∘ (Rel.app rq re rx) (ks e′ x′)) (subst-k t γ k t′ γ′ rf ss re)
+
+  private
+    relamG-R : ∀ {E S g X Y A B} {f₀ : Tm Γ E Y (Fn many g A B)} {g₀ : Tm Γ E S Y}
+               (t : Tm Γ Y A B) (γ : Gd g t) (q : Tm Γ E S Y) (k : KEnv {Γ} Y X) (p : Tm Γ E S X) (t′ : Tm Γ X A B) m
+             → Rel f₀ (llamω t γ) → Rel g₀ q → (∀ e x → Lᶜ ρ′ q e x ≈[ KT ρ′ k ] Lᶜ ρ′ p e x) → SubQ ρ′ k t t′
+             → Rel (f₀ ∘l g₀) (relamG t γ q p t′ m)
+    relamG-R t γ q k p t′ (just γ′) rf rq ks ss = subst-R t γ q k p t′ γ′ rf rq ks ss
+    relamG-R t γ q k p t′ nothing   rf rq ks ss = comp-R rf rq
+
+    relamS-R : ∀ {E S g X Y A B} {f₀ : Tm Γ E Y (Fn many g A B)} {g₀ : Tm Γ E S Y}
+               (t : Tm Γ Y A B) (γ : Gd g t) (q : Tm Γ E S Y) (k : KEnv {Γ} Y X) (p : Tm Γ E S X) m
+             → OkM (SubQ ρ′ k t) m → Rel f₀ (llamω t γ) → Rel g₀ q → (∀ e x → Lᶜ ρ′ q e x ≈[ KT ρ′ k ] Lᶜ ρ′ p e x)
+             → Rel (f₀ ∘l g₀) (relamS t γ q p m)
+    relamS-R {g = g} t γ q k p (just t′) ss rf rq ks = relamG-R t γ q k p t′ (gd? g t′) rf rq ks ss
+    relamS-R t γ q k p nothing   ss rf rq ks = comp-R rf rq
+
+    relamω-R : ∀ {E S g Y A B} {f₀ : Tm Γ E Y (Fn many g A B)} {g₀ : Tm Γ E S Y}
+               (t : Tm Γ Y A B) (γ : Gd g t) (q : Tm Γ E S Y) m → KnownS ρ′ q m
+             → Rel f₀ (llamω t γ) → Rel g₀ q → Rel (f₀ ∘l g₀) (relamω t γ q m)
+    relamω-R t γ q (just (X , k , p)) ks rf rq = relamS-R t γ q k p (sub k t) (sub-sound ρ′ k t) rf rq ks
+    relamω-R t γ q nothing            ks rf rq = comp-R rf rq
+
+  -- a composite, at its optimised parts
+  comp-opt : ∀ {E A B C} {f₀ : Tm Γ E B C} {g₀ : Tm Γ E A B} (f : Tm Γ E B C) (q : Tm Γ E A B)
+           → Rel f₀ f → Rel g₀ q → Rel (f₀ ∘l g₀) (optComp f q)
+  comp-opt (llamω t γ) q rf rq   = relamω-R t γ q (known? q) (known-sound ρ′ q) rf rq
+  comp-opt lid q rf rq           = comp-R rf rq
+  comp-opt (f ∘l g) q rf rq      = comp-R rf rq
+  comp-opt (f ⊗l g) q rf rq      = comp-R rf rq
+  comp-opt ρl q rf rq            = comp-R rf rq
+  comp-opt ρl⁻ q rf rq           = comp-R rf rq
+  comp-opt lul q rf rq           = comp-R rf rq
+  comp-opt lul⁻ q rf rq          = comp-R rf rq
+  comp-opt lassoc q rf rq        = comp-R rf rq
+  comp-opt lassoc⁻ q rf rq       = comp-R rf rq
+  comp-opt lswap q rf rq         = comp-R rf rq
+  comp-opt dup q rf rq           = comp-R rf rq
+  comp-opt drop q rf rq          = comp-R rf rq
+  comp-opt linl q rf rq          = comp-R rf rq
+  comp-opt linr q rf rq          = comp-R rf rq
+  comp-opt (lcase f g) q rf rq   = comp-R rf rq
+  comp-opt lzero q rf rq         = comp-R rf rq
+  comp-opt ldist q rf rq         = comp-R rf rq
+  comp-opt lIn q rf rq           = comp-R rf rq
+  comp-opt lOutμ q rf rq         = comp-R rf rq
+  comp-opt (lcata F w alg) q rf rq = comp-R rf rq
+  comp-opt (lclo F p) q rf rq    = comp-R rf rq
+  comp-opt (lapp p) q rf rq      = comp-R rf rq
+  comp-opt (lend b) q rf rq      = comp-R rf rq
+  comp-opt (blift f) q rf rq     = comp-R rf rq
+  comp-opt (bfst f) q rf rq      = comp-R rf rq
+  comp-opt (bsnd f) q rf rq      = comp-R rf rq
+  comp-opt (bcaseE f g) q rf rq  = comp-R rf rq
+  comp-opt (bout f) q rf rq      = comp-R rf rq
+  comp-opt bcopy q rf rq         = comp-R rf rq
+  comp-opt (bapp p) q rf rq      = comp-R rf rq
+  comp-opt (llam b γ) q rf rq    = comp-R rf rq
+  comp-opt lev q rf rq           = comp-R rf rq
+  comp-opt bev q rf rq           = comp-R rf rq
+  comp-opt (llamωᶜ b γ) q rf rq  = comp-R rf rq
+  comp-opt levω q rf rq          = comp-R rf rq
+  comp-opt lunf q rf rq          = comp-R rf rq
+  comp-opt lout q rf rq          = comp-R rf rq
+  comp-opt (lconst v) q rf rq    = comp-R rf rq
+  comp-opt (lop s) q rf rq       = comp-R rf rq
+  comp-opt (liter f β) q rf rq   = comp-R rf rq
+
+  private
+    lamP-R : ∀ {E g X A B} (b : LTm Γ (X ⊗t A) B) (γ : Gd g b) (n : LTm Γ (X ⊗t A) B) m
+           → Rel b n → Rel (llam {E = E} b γ) (lamP b γ n m)
+    lamP-R b γ n (just γ′) rn = lam-R b γ n γ′ rn
+    lamP-R b γ n nothing   rn = lam-R b γ b γ (fund b)
+
+    lamωP-R : ∀ {E g X A B} (b : Tm Γ X A B) (γ : Gd g b) (n : Tm Γ X A B) m
+            → Rel b n → Rel (llamω {E = E} b γ) (lamωP b γ n m)
+    lamωP-R b γ n (just γ′) rn = lamω-R b γ n γ′ rn
+    lamωP-R b γ n nothing   rn = lamω-R b γ b γ (fund b)
+
+    lamωᶜP-R : ∀ {E g X A B} (b : LTm Γ (X ⊗t A) B) (γ : Gd g b) (n : LTm Γ (X ⊗t A) B) m
+             → Rel b n → Rel (llamωᶜ {E = E} b γ) (lamωᶜP b γ n m)
+    lamωᶜP-R b γ n (just γ′) rn = lamωᶜ-R b γ n γ′ rn
+    lamωᶜP-R b γ n nothing   rn = lamωᶜ-R b γ b γ (fund b)
+
+    iterP-R : ∀ {E A B} (f : Tm Γ E A (B ⊕t A)) (β : Blk f) (n : Tm Γ E A (B ⊕t A)) m
+            → Rel f n → Rel (liter f β) (iterP f β n m)
+    iterP-R f β n (just β′) rn = iter-R β β′ rn
+    iterP-R f β n nothing   rn = iter-R β β (fund f)
+
+  -- ★ every term is related to its optimised form
+  opt-ok : ∀ {E A B} (t : Tm Γ E A B) → Rel t (opt t)
+  opt-ok (f ∘l g)        = comp-opt (opt f) (opt g) (opt-ok f) (opt-ok g)
+  opt-ok (f ⊗l g)        = tens-R (opt-ok f) (opt-ok g)
+  opt-ok (lcase f g)     = case-R (opt-ok f) (opt-ok g)
+  opt-ok (lcata F owns alg)        = cataO-R (opt-ok alg)
+  opt-ok (lcata F (borrows p) alg) = cataB-R (opt-ok alg)
+  opt-ok (lend b)        = lend-R (opt-ok b)
+  opt-ok (blift f)       = blift-R (opt-ok f)
+  opt-ok (bfst f)        = bfst-R (opt-ok f)
+  opt-ok (bsnd f)        = bsnd-R (opt-ok f)
+  opt-ok (bcaseE f g)    = bcaseE-R (opt-ok f) (opt-ok g)
+  opt-ok (bout f)        = bout-R (opt-ok f)
+  opt-ok (llam {g = g} b γ)    = lamP-R b γ (opt b) (gd? g (opt b)) (opt-ok b)
+  opt-ok (llamω {g = g} b γ)   = lamωP-R b γ (opt b) (gd? g (opt b)) (opt-ok b)
+  opt-ok (llamωᶜ {g = g} b γ)  = lamωᶜP-R b γ (opt b) (gd? g (opt b)) (opt-ok b)
+  opt-ok (liter f β)     = iterP-R f β (opt f) (blk? (opt f)) (opt-ok f)
+  opt-ok lid             = fund lid
+  opt-ok ρl              = fund ρl
+  opt-ok ρl⁻             = fund ρl⁻
+  opt-ok lul             = fund lul
+  opt-ok lul⁻            = fund lul⁻
+  opt-ok lassoc          = fund lassoc
+  opt-ok lassoc⁻         = fund lassoc⁻
+  opt-ok lswap           = fund lswap
+  opt-ok dup             = fund dup
+  opt-ok drop            = fund drop
+  opt-ok linl            = fund linl
+  opt-ok linr            = fund linr
+  opt-ok lzero           = fund lzero
+  opt-ok ldist           = fund ldist
+  opt-ok lIn             = fund lIn
+  opt-ok lOutμ           = fund lOutμ
+  opt-ok (lclo F p)      = fund (lclo F p)
+  opt-ok (lapp p)        = fund (lapp p)
+  opt-ok bcopy           = fund bcopy
+  opt-ok (bapp p)        = fund (bapp p)
+  opt-ok lev             = fund lev
+  opt-ok bev             = fund bev
+  opt-ok levω            = fund levω
+  opt-ok lunf            = fund lunf
+  opt-ok lout            = fund lout
+  opt-ok (lconst v)      = fund (lconst v)
+  opt-ok (lop s)         = fund (lop s)
+
+  -- a body at its grade, against a related body at its own evidence
+  lg-R : ∀ {g X A B} (b n : Tm Γ X A B) (γ : Gd g b) (γ′ : Gd g n) → Rel b n
+       → ∀ {x x′ a a′} → V X x x′ → V A a a′ → up g (Lg ρ g b γ x a) ≈[ V B ] up g (Lg ρ′ g n γ′ x′ a′)
+  lg-R {g} b n γ γ′ r {x} {x′} {a} {a′} rx ra = ≈-≈R (lg-coh ρ g b γ x a) (≈R-≈ (Rel.app r rx ra) (≈-sym (lg-coh ρ′ g n γ′ x′ a′)))
+
+  body1-V : ∀ {g X A B} (b : LTm Γ (X ⊗t A) B) (γ : Gd g b) (n : LTm Γ (X ⊗t A) B) m → Rel b n
+          → ∀ {x x′ a a′} → V X x x′ → V A a a′
+          → up g (⟦ b1 b γ ⟧Bd ρ x a) ≈[ V B ] up g (⟦ body1P b γ n m ⟧Bd ρ′ x′ a′)
+  body1-V b γ n (just γ′) rn rx ra = lg-R b n γ γ′ rn tt (rx , ra)
+  body1-V b γ n nothing   rn rx ra = lg-R b b γ γ (fund b) tt (rx , ra)
+
+  bodyω-V : ∀ {g X A B} (b : Tm Γ X A B) (γ : Gd g b) (n : Tm Γ X A B) m → Rel b n
+          → ∀ {x x′ a a′} → V X x x′ → V A a a′
+          → up g (⟦ bω b γ ⟧Bd ρ x a) ≈[ V B ] up g (⟦ bodyωP b γ n m ⟧Bd ρ′ x′ a′)
+  bodyω-V b γ n (just γ′) rn rx ra = lg-R b n γ γ′ rn rx ra
+  bodyω-V b γ n nothing   rn rx ra = lg-R b b γ γ (fund b) rx ra
+
+------------------------------------------------------------------------
+-- ★ THE PROGRAM
+------------------------------------------------------------------------
+
+-- each label's optimised body means what its body means, at the labels before it
+defs-V : ∀ {Γ} (ds : Defs Γ) → VEnv ⟦ ds ⟧D ⟦ optDefs ds ⟧D
+defs-V ε = ε
+defs-V (ds ▸ b1 {g = g} b γ) =
+  defs-V ds ▸ OptAt.body1-V (defs-V ds) b γ (opt b) (gd? g (opt b)) (OptAt.opt-ok (defs-V ds) b)
+defs-V (ds ▸ bω {g = g} b γ) =
+  defs-V ds ▸ OptAt.bodyω-V (defs-V ds) b γ (opt b) (gd? g (opt b)) (OptAt.opt-ok (defs-V ds) b)
+
+-- ★ D745 item 2: the optimised program's computation is the original's, up to bisimilarity
+opt-sound : ∀ {Γ} (ds : Defs Γ) (f₀ : LTm Γ One One)
+          → Lᶜ ⟦ ds ⟧D f₀ tt tt ≈[ V One ] Lᶜ ⟦ optDefs ds ⟧D (opt f₀) tt tt
+opt-sound ds f₀ = RelAt.Rel.app (OptAt.opt-ok (defs-V ds) f₀) tt tt
+
+-- ★ so it runs the same: against any interpretation, at every budget, from every history
+opt-run : ∀ {Γ} (ds : Defs Γ) (f₀ : LTm Γ One One) (ι : Interp) (k : ℕ) (h : List SigOpEvent)
+        → run ι h (approx k (Lᶜ ⟦ optDefs ds ⟧D (opt f₀) tt tt)) ≡ run ι h (approx k (Lᶜ ⟦ ds ⟧D f₀ tt tt))
+opt-run ds f₀ ι k h = sym (run-≈ ι k (opt-sound ds f₀) h)

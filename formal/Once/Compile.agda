@@ -670,7 +670,7 @@ litRangeError arch mod = badLit (firstBadLit arch mod)
 -- plan 0.146 (D467): THE GATES — what is checked before a file is written: the
 -- module's functions extract, its literals fit the target, its definitions
 -- compile (type errors, `main`'s type). The file is the linear core's
--- (`LinCore.Emit.coreFileOf`), written after these pass.
+-- (`LinCore.Compile.Driver.coreFileOf`), written after these pass.
 checkGated : AllocMode → Bool → (arch : Arch) → (mod : Resolved)
            → List Entry
            → Dec (AdmissibleM arch (Resolved.rmodule mod)) → String ⊎ List CompiledFun
@@ -684,7 +684,7 @@ checkEf m doOpt arch mod (inj₂ es)  = checkGated m doOpt arch mod es (admissib
 checkModule : AllocMode → Bool → (arch : Arch) → Resolved → String ⊎ List CompiledFun
 checkModule m doOpt arch mod = checkEf m doOpt arch mod (extractFunctions mod)
 
--- | The assembly text of a file (plan 0.107; the CLI's is `LinCore.Emit.assemblyCore`).
+-- | The assembly text of a file (plan 0.107; the CLI's is `LinCore.Compile.Driver.assemblyCore`).
 -- The compiler exposes functions, not CLI stages (D352).
 printResult : (arch : Arch) → String ⊎ FileOf arch → String ⊎ String
 printResult arch (inj₁ err) = inj₁ err

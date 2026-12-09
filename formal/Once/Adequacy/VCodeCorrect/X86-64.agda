@@ -9,12 +9,13 @@
 -- The simulation is `ArchCorrectness.X86-64.Sim.x86-64-sim`, typed at the
 -- compiler's spelling of the backend (`Backends.backend x86-64`, as
 -- `CoreOwed` types its `A`); its first cata's theorem is
--- `Target/X86-64/VTop.At`'s, stated at the arch's own spelling and met at
+-- `CCC.Target.X86-64.VCode.Top.At`'s, stated at the arch's own spelling and met at
 -- the compiler's by the equation of the two (backend, simulation) pairs,
 -- `refl`, both ends given (`VCodeCorrect.BackendSpelling`, D700). Its
 -- numerics, world, run and assembler
--- check are the arch's by definition. Named premise: `InlineMeaning`
--- (`VCodeCorrect`'s).
+-- check are the arch's by definition. No premise beyond `VCodeCorrect`'s:
+-- the world answers the program's declarations (the inlining's meaning is
+-- proved, `LinCore.Inline.Meaning`, D753).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -30,7 +31,7 @@ open import Once.Adequacy.VCodeCorrect.BackendSpelling using (tr-at; wf-at)
 import Once.Adequacy.VCodeCorrect
 import Once.Adequacy.ArchCorrectness.X86-64.ResourceBounds
 import Once.Adequacy.ArchCorrectness.X86-64.Sim
-import Once.CCC.Target.X86-64.VTop
+import Once.CCC.Target.X86-64.VCode.Top
 
 module At (ι : Interp)
           (r : Once.Adequacy.ArchCorrectness.X86-64.ResourceBounds.RegRange entry-owner ι)
@@ -44,9 +45,9 @@ module At (ι : Interp)
       (λ tbl₀ → Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim entry-owner tbl₀ ι r a l)
       (λ _ → refl) (λ _ → refl) (λ _ _ → refl) (λ _ w → w)
       (λ tbl₀ → tr-at {B′ = backend x86-64} (Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim entry-owner tbl₀ ι r a l) (Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim entry-owner tbl₀ ι r a l) refl (arch-gp x86-64)
-                  (Once.CCC.Target.X86-64.VTop.At.file-tr entry-owner tbl₀ ι r a l))
+                  (Once.CCC.Target.X86-64.VCode.Top.At.file-tr entry-owner tbl₀ ι r a l))
       (λ tbl₀ → wf-at {B′ = backend x86-64} (Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim entry-owner tbl₀ ι r a l) (Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim entry-owner tbl₀ ι r a l) refl (arch-gp x86-64)
-                  (Once.CCC.Target.X86-64.VTop.At.file-wf entry-owner tbl₀ ι r a l))
+                  (Once.CCC.Target.X86-64.VCode.Top.At.file-wf entry-owner tbl₀ ι r a l))
 
   -- ★★ …and is what the assembler demands
   vcode-wf : Once.Adequacy.VCodeCorrect.VCodeWf x86-64 ι
@@ -55,6 +56,6 @@ module At (ι : Interp)
       (λ tbl₀ → Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim entry-owner tbl₀ ι r a l)
       (λ _ → refl) (λ _ → refl) (λ _ _ → refl) (λ _ w → w)
       (λ tbl₀ → tr-at {B′ = backend x86-64} (Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim entry-owner tbl₀ ι r a l) (Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim entry-owner tbl₀ ι r a l) refl (arch-gp x86-64)
-                  (Once.CCC.Target.X86-64.VTop.At.file-tr entry-owner tbl₀ ι r a l))
+                  (Once.CCC.Target.X86-64.VCode.Top.At.file-tr entry-owner tbl₀ ι r a l))
       (λ tbl₀ → wf-at {B′ = backend x86-64} (Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim entry-owner tbl₀ ι r a l) (Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim entry-owner tbl₀ ι r a l) refl (arch-gp x86-64)
-                  (Once.CCC.Target.X86-64.VTop.At.file-wf entry-owner tbl₀ ι r a l))
+                  (Once.CCC.Target.X86-64.VCode.Top.At.file-wf entry-owner tbl₀ ι r a l))

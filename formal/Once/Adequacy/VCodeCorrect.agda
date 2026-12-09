@@ -6,14 +6,14 @@
 -- OF A SOURCE MODULE, ON ANY ARCH, stated as the slot path's
 -- `Adequacy.Compile.ArchCorrect.file-tr`/`file-wf` are.
 --
--- The compiler's `--vcode` file (`LinCore.Emit.coreAfterᵛ`, after master's
+-- The compiler's `--vcode` file (`LinCore.Compile.Driver.coreAfterᵛ`, after master's
 -- gates `Compile.checkModule`) of a program is the register lowering's file
--- of its INLINED sources (`InlineDefs.inlineDefs all`, every size/speed
+-- of its INLINED sources (`Inline.Defs.inlineDefs all`, every size/speed
 -- setting: the pass at the decider `choose all`, by definition) at their
 -- main (`ProgV.core-is`); a library's is the empty file. So:
 --   * the bridge's facts hold at the inlined sources
 --     (`LinCore.Inline.Bridged.At.bridged`, for every decider);
---   * the arch's first-cata theorem (`Target/<arch>/VTop.At.file-tr`,
+--   * the arch's first-cata theorem (`CCC.Target.<arch>.VCode.Top.At.file-tr`,
 --     over `VCodeCorrect.Glue.ArchTr`) gives the file's run refines the
 --     INLINED table's meaning;
 --   * the pass's meaning (`LinCore.Inline.Meaning.inline-meaning`, for
@@ -23,15 +23,15 @@
 -- No premise beyond the world answering the program's declarations. The external ops' names need none (D753 amended): they are the program's
 -- references, word names by the checker's guard (D329), carried by the
 -- bridge (`ElaborateLinked.DeclIn`), and no word name's symbol is a block's
--- (`LinCore.ExtNames.word-nb`).
+-- (`LinCore.Bridge.Program.ExternalNames.word-nb`).
 -- It sits at the apex, beside `Certified` (plan 0.154 D2: the back end does
 -- not reach the front end). It is over ANY arch's simulation and theorem
 -- (`VCodeCorrect.Glue`), so its cone is the front end's and the image's
--- (391 modules, 81 MB), not an arch's. OPEN: its application at each arch
--- (`Target/<arch>/VTop.At`). That needs the arch's VTop cone (623 modules,
--- 280 MB, already at the heap's edge alone) together with this one's front
--- end (+38 MB): 318 MB, over what fits; the per-arch cones must be slimmed
--- first (plan 0.159 T4b).
+-- (391 modules, 81 MB), not an arch's. Its application at each arch
+-- (`CCC.Target.<arch>.VCode.Top.At`) is the per-arch root
+-- `VCodeCorrect.<arch>` (D754), checked at the apex cap (`APEX_ROOTS` in
+-- `formal/Makefile`, 4500M); their cones and times are recorded in plan
+-- 0.159 T4b.
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -71,17 +71,20 @@ open import Once.CCC.Codegen.AllocExpandClasses using (Alloc)
 open import Once.Adequacy.ArchCorrectness.Interface using (ArchSim; module ArchSim)
 open import Once.Adequacy.FileRun using (AsmWF-of; run-file)
 open import Once.Adequacy.ImageUnique using (table-names-distinct)
-open import Once.LinCore.Emit using (coreAfterᵛ; coreAtᵛ; srcsAtᵛ; mainAtᵛ; fileOfᵛ; toFileOf)
-open import Once.LinCore.InlineDefs using (inlineDefs; choose)
+open import Once.LinCore.Compile.Driver using (coreAfterᵛ; coreAtᵛ; srcsAtᵛ; mainAtᵛ; fileOfᵛ; toFileOf)
+open import Once.LinCore.Inline.Defs using (inlineDefs; choose)
 import Once.IR
 import Once.IRTy
-import Once.LinCore.ExprBuild
-import Once.LinCore.ExprImage
-import Once.LinCore.ExprLinked
+import Once.LinCore.Bridge.Program.Build
+import Once.LinCore.Compile.ImageAndFile
+import Once.LinCore.Bridge.Program.Linked
 import Once.LinCore.Inline.Bridged
 open import Once.Adequacy.VCodeCorrect.Glue using (BridgedAt; FileTrᵛ; FileWfᵛ; ArchTr; ArchWf)
 open import Once.CCC.Codegen.ImageExterns using (image-externs)
 open import Once.LinCore.Inline.Meaning using (inline-meaning)
+-- Checked with the roots, used by none yet (T4b wired it): a right fold is a
+-- forward loop in any monoid (D685), the next arm's lemma (plan 0.159 T3b).
+import Once.LinCore.VCode.Arm.Monoid.ForwardFold
 
 ------------------------------------------------------------------------
 -- 1. THE PASS'S MEANING (D753 (A)): at a compiled program's sources, for
@@ -129,8 +132,8 @@ libᵛ arch a inl all m mi c = subst (λ r → coreAtᵛ arch a inl all m r ≡ 
 -- ★ a program's file: the register lowering's of its inlined sources, at their main
 module ProgV (arch : Arch) (a : Alloc) (inl all : Bool) (m : Resolved) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
              (mi : moduleToIR m ≡ just ir) where
-  module EPm = Once.LinCore.ExprLinked.ExprProgram
-                 (Once.LinCore.ExprLinked.expr-program (arch-numerics arch) m ir mi (table-names-distinct m))
+  module EPm = Once.LinCore.Bridge.Program.Linked.ExprProgram
+                 (Once.LinCore.Bridge.Program.Linked.expr-program (arch-numerics arch) m ir mi (table-names-distinct m))
 
   newF : FileOf arch
   newF = toFileOf arch (fileOfᵛ (backend arch) a inl (arch-numerics arch) (arch-gp arch) (inlineDefs all EPm.srcs) EPm.mpm)
@@ -159,16 +162,16 @@ module AtSim {B : Backend} (A : ArchSim entry-owner B) (k : ℕ) (a : Alloc) (in
   -- the arch's file at a bridge and an order of sources (the bridge's main), and its assembler's check
   FileAt : ∀ {tbl ir} → BridgedAt A tbl ir → List CompiledSrc → Set
   FileAt {tbl} {ir} bf tl =
-    ArchSim.run-file A (Once.LinCore.ExprImage.fileAtᵛ (fs-numerics (ArchSim.FS A)) B a inl tl (Once.LinCore.ExprBuild.Bridged.mpm bf)
-                          (Once.LinCore.ExprImage.imageAtV (fs-numerics (ArchSim.FS A)) (Backend.reg-ops B) k tl (Once.LinCore.ExprBuild.Bridged.mpm bf))
-                          (image-externs (Once.LinCore.ExprImage.imageAtV (fs-numerics (ArchSim.FS A)) (Backend.reg-ops B) k tl (Once.LinCore.ExprBuild.Bridged.mpm bf))))
+    ArchSim.run-file A (Once.LinCore.Compile.ImageAndFile.fileAtᵛ (fs-numerics (ArchSim.FS A)) B a inl tl (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)
+                          (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Backend.reg-ops B) k tl (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf))
+                          (image-externs (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Backend.reg-ops B) k tl (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf))))
     ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics (ArchSim.FS A)) (FrameSemantics.fs-interp (ArchSim.FS A))
 
   WfAt : ∀ {tbl ir} → BridgedAt A tbl ir → List CompiledSrc → Set
   WfAt bf tl =
-    Backend.AsmWF B (Once.LinCore.ExprImage.fileAtᵛ (fs-numerics (ArchSim.FS A)) B a inl tl (Once.LinCore.ExprBuild.Bridged.mpm bf)
-                       (Once.LinCore.ExprImage.imageAtV (fs-numerics (ArchSim.FS A)) (Backend.reg-ops B) k tl (Once.LinCore.ExprBuild.Bridged.mpm bf))
-                       (image-externs (Once.LinCore.ExprImage.imageAtV (fs-numerics (ArchSim.FS A)) (Backend.reg-ops B) k tl (Once.LinCore.ExprBuild.Bridged.mpm bf))))
+    Backend.AsmWF B (Once.LinCore.Compile.ImageAndFile.fileAtᵛ (fs-numerics (ArchSim.FS A)) B a inl tl (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)
+                       (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Backend.reg-ops B) k tl (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf))
+                       (image-externs (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Backend.reg-ops B) k tl (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf))))
 
   -- (moved along an equal order, its ends given: never inferred by comparing two images, D700)
   moveAt : ∀ {tbl ir} (bf : BridgedAt A tbl ir) {u v : List CompiledSrc} → u ≡ v → FileAt bf u → FileAt bf v
@@ -180,21 +183,21 @@ module AtSim {B : Backend} (A : ArchSim entry-owner B) (k : ℕ) (a : Alloc) (in
   -- ★ the arch's theorem at a bridge is about the driver's file of the sources the bridge orders
   -- (over variables: the bridge and the sources)
   via : ∀ {tbl ir} (bf : BridgedAt A tbl ir) (srcs : List CompiledSrc)
-      → Once.LinCore.ExprBuild.Bridged.tl bf ≡ Once.LinCore.ExprBuild.srcOrder (fs-numerics (ArchSim.FS A)) (inlineDefs all srcs) []
+      → Once.LinCore.Bridge.Program.Build.Bridged.tl bf ≡ Once.LinCore.Bridge.Program.Build.srcOrder (fs-numerics (ArchSim.FS A)) (inlineDefs all srcs) []
       → FileTrᵛ A tbl ir bf k
-      → ArchSim.run-file A (fileOfᵛ B a inl (fs-numerics (ArchSim.FS A)) k (inlineDefs all srcs) (Once.LinCore.ExprBuild.Bridged.mpm bf))
+      → ArchSim.run-file A (fileOfᵛ B a inl (fs-numerics (ArchSim.FS A)) k (inlineDefs all srcs) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf))
         ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics (ArchSim.FS A)) (FrameSemantics.fs-interp (ArchSim.FS A))
   via bf srcs e t =
-    moveAt bf {u = Once.LinCore.ExprBuild.Bridged.tl bf} {v = Once.LinCore.ExprBuild.srcOrder (fs-numerics (ArchSim.FS A)) (inlineDefs all srcs) []} e
-      (t a inl (image-externs (Once.LinCore.ExprImage.imageAtV (fs-numerics (ArchSim.FS A)) (Backend.reg-ops B) k (Once.LinCore.ExprBuild.Bridged.tl bf) (Once.LinCore.ExprBuild.Bridged.mpm bf))))
+    moveAt bf {u = Once.LinCore.Bridge.Program.Build.Bridged.tl bf} {v = Once.LinCore.Bridge.Program.Build.srcOrder (fs-numerics (ArchSim.FS A)) (inlineDefs all srcs) []} e
+      (t a inl (image-externs (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Backend.reg-ops B) k (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf))))
 
   -- …and so is its assembler's check
   viaW : ∀ {tbl ir} (bf : BridgedAt A tbl ir) (srcs : List CompiledSrc)
-       → Once.LinCore.ExprBuild.Bridged.tl bf ≡ Once.LinCore.ExprBuild.srcOrder (fs-numerics (ArchSim.FS A)) (inlineDefs all srcs) []
+       → Once.LinCore.Bridge.Program.Build.Bridged.tl bf ≡ Once.LinCore.Bridge.Program.Build.srcOrder (fs-numerics (ArchSim.FS A)) (inlineDefs all srcs) []
        → FileWfᵛ A tbl ir bf k
-       → Backend.AsmWF B (fileOfᵛ B a inl (fs-numerics (ArchSim.FS A)) k (inlineDefs all srcs) (Once.LinCore.ExprBuild.Bridged.mpm bf))
+       → Backend.AsmWF B (fileOfᵛ B a inl (fs-numerics (ArchSim.FS A)) k (inlineDefs all srcs) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf))
   viaW bf srcs e w =
-    moveWfAt bf {u = Once.LinCore.ExprBuild.Bridged.tl bf} {v = Once.LinCore.ExprBuild.srcOrder (fs-numerics (ArchSim.FS A)) (inlineDefs all srcs) []} e (w a inl)
+    moveWfAt bf {u = Once.LinCore.Bridge.Program.Build.Bridged.tl bf} {v = Once.LinCore.Bridge.Program.Build.srcOrder (fs-numerics (ArchSim.FS A)) (inlineDefs all srcs) []} e (w a inl)
 
   -- the driver's file of sources at a main, against master's meaning of a program
   FileTrS : Resolved → Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit → List CompiledSrc → (T : Type) → T <: EffUU → Set
@@ -212,39 +215,39 @@ module AtSim {B : Backend} (A : ArchSim entry-owner B) (k : ℕ) (a : Alloc) (in
         → FileWfS s T pm → FileWfS s′ T′ pm′
   moveW refl refl t = t
 
-  -- ★ A COMPILED PROGRAM at the simulation: the front end's (`ExprLinked`), its inlined sources' bridge
+  -- ★ A COMPILED PROGRAM at the simulation: the front end's (`Bridge.Program.Linked`), its inlined sources' bridge
   -- (`Inline.Bridged`, at the compiler's decider)
   module Program (m : Resolved) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit) (mi : moduleToIR m ≡ just ir)
                  (ls : moduleSig m ≡ Interp.sig (FrameSemantics.fs-interp (ArchSim.FS A))) where
 
-    EP : Once.LinCore.ExprLinked.ExprProgram (fs-numerics (ArchSim.FS A)) m ir
-    EP = Once.LinCore.ExprLinked.expr-program (fs-numerics (ArchSim.FS A)) m ir mi (table-names-distinct m)
+    EP : Once.LinCore.Bridge.Program.Linked.ExprProgram (fs-numerics (ArchSim.FS A)) m ir
+    EP = Once.LinCore.Bridge.Program.Linked.expr-program (fs-numerics (ArchSim.FS A)) m ir mi (table-names-distinct m)
 
     -- (only the declarations' fact depends on the signatures: moved alone, as `LinCore.Top.Program.bf`)
-    bf : BridgedAt A (Once.LinCore.ExprBuild.tblOf (fs-numerics (ArchSim.FS A))
-                       (Once.LinCore.Inline.Bridged.At.tlᵢ (fs-numerics (ArchSim.FS A)) EP (choose all (Once.LinCore.ExprLinked.ExprProgram.srcs EP)))) ir
+    bf : BridgedAt A (Once.LinCore.Bridge.Program.Build.tblOf (fs-numerics (ArchSim.FS A))
+                       (Once.LinCore.Inline.Bridged.At.tlᵢ (fs-numerics (ArchSim.FS A)) EP (choose all (Once.LinCore.Bridge.Program.Linked.ExprProgram.srcs EP)))) ir
     bf = record
-      { tl = Once.LinCore.ExprBuild.Bridged.tl IB ; gb = Once.LinCore.ExprBuild.Bridged.gb IB ; mty = Once.LinCore.ExprBuild.Bridged.mty IB
-      ; mpm = Once.LinCore.ExprBuild.Bridged.mpm IB ; mg = Once.LinCore.ExprBuild.Bridged.mg IB ; tbl-eq = Once.LinCore.ExprBuild.Bridged.tbl-eq IB
-      ; mir = Once.LinCore.ExprBuild.Bridged.mir IB
-      ; sd = subst (λ σ → Once.LinCore.ExprBuild.SrcsDecl (fs-numerics (ArchSim.FS A)) σ (Once.LinCore.ExprBuild.Bridged.tl IB)) ls (Once.LinCore.ExprBuild.Bridged.sd IB) }
-      where IB = Once.LinCore.Inline.Bridged.At.bridged (fs-numerics (ArchSim.FS A)) EP (choose all (Once.LinCore.ExprLinked.ExprProgram.srcs EP))
+      { tl = Once.LinCore.Bridge.Program.Build.Bridged.tl IB ; gb = Once.LinCore.Bridge.Program.Build.Bridged.gb IB ; mty = Once.LinCore.Bridge.Program.Build.Bridged.mty IB
+      ; mpm = Once.LinCore.Bridge.Program.Build.Bridged.mpm IB ; mg = Once.LinCore.Bridge.Program.Build.Bridged.mg IB ; tbl-eq = Once.LinCore.Bridge.Program.Build.Bridged.tbl-eq IB
+      ; mir = Once.LinCore.Bridge.Program.Build.Bridged.mir IB
+      ; sd = subst (λ σ → Once.LinCore.Bridge.Program.Build.SrcsDecl (fs-numerics (ArchSim.FS A)) σ (Once.LinCore.Bridge.Program.Build.Bridged.tl IB)) ls (Once.LinCore.Bridge.Program.Build.Bridged.sd IB) }
+      where IB = Once.LinCore.Inline.Bridged.At.bridged (fs-numerics (ArchSim.FS A)) EP (choose all (Once.LinCore.Bridge.Program.Linked.ExprProgram.srcs EP))
 
     private
       -- ★ the arch's theorem at the inlined sources' bridge, then the pass's meaning
       at-inlined : FileTrᵛ A _ ir bf k
-                 → FileTrS m ir (Once.LinCore.ExprLinked.ExprProgram.srcs EP) (Once.LinCore.ExprBuild.Bridged.mty bf) (Once.LinCore.ExprBuild.Bridged.mpm bf)
+                 → FileTrS m ir (Once.LinCore.Bridge.Program.Linked.ExprProgram.srcs EP) (Once.LinCore.Bridge.Program.Build.Bridged.mty bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)
       at-inlined t =
-        ⊑≈-trans trans (via bf (Once.LinCore.ExprLinked.ExprProgram.srcs EP) refl t)
-                 (inline-meaning (fs-numerics (ArchSim.FS A)) (FrameSemantics.fs-interp (ArchSim.FS A)) EP (choose all (Once.LinCore.ExprLinked.ExprProgram.srcs EP)) ls)
+        ⊑≈-trans trans (via bf (Once.LinCore.Bridge.Program.Linked.ExprProgram.srcs EP) refl t)
+                 (inline-meaning (fs-numerics (ArchSim.FS A)) (FrameSemantics.fs-interp (ArchSim.FS A)) EP (choose all (Once.LinCore.Bridge.Program.Linked.ExprProgram.srcs EP)) ls)
 
       -- the sources and main the driver reads are the program's
-      src≡ : ∀ {srcs} → srcModule Heap false m ≡ inj₂ srcs → Once.LinCore.ExprLinked.ExprProgram.srcs EP ≡ srcs
-      src≡ se = inj₂-injective (trans (sym (Once.LinCore.ExprLinked.ExprProgram.src-eq EP)) se)
+      src≡ : ∀ {srcs} → srcModule Heap false m ≡ inj₂ srcs → Once.LinCore.Bridge.Program.Linked.ExprProgram.srcs EP ≡ srcs
+      src≡ se = inj₂-injective (trans (sym (Once.LinCore.Bridge.Program.Linked.ExprProgram.src-eq EP)) se)
 
       main≡ : ∀ {srcs} → srcModule Heap false m ≡ inj₂ srcs → ∀ {T} (pm : T <: EffUU) → mainOf srcs ≡ just (T , pm)
-            → _≡_ {A = Σ Type (λ U → U <: EffUU)} (Once.LinCore.ExprBuild.Bridged.mty bf , Once.LinCore.ExprBuild.Bridged.mpm bf) (T , pm)
-      main≡ se pm mo = just-injective (trans (sym (Once.LinCore.ExprLinked.ExprProgram.main-eq EP)) (trans (cong mainOf (src≡ se)) mo))
+            → _≡_ {A = Σ Type (λ U → U <: EffUU)} (Once.LinCore.Bridge.Program.Build.Bridged.mty bf , Once.LinCore.Bridge.Program.Build.Bridged.mpm bf) (T , pm)
+      main≡ se pm mo = just-injective (trans (sym (Once.LinCore.Bridge.Program.Linked.ExprProgram.main-eq EP)) (trans (cong mainOf (src≡ se)) mo))
 
     -- ★★ the file the driver writes of the module's sources runs with master's meaning of the program…
     file★ : FileTrᵛ A _ ir bf k
@@ -256,7 +259,7 @@ module AtSim {B : Backend} (A : ArchSim entry-owner B) (k : ℕ) (a : Alloc) (in
     wf★ : FileWfᵛ A _ ir bf k
         → ∀ srcs → srcModule Heap false m ≡ inj₂ srcs → ∀ {T} (pm : T <: EffUU) → mainOf srcs ≡ just (T , pm)
         → FileWfS srcs T pm
-    wf★ w srcs se pm mo = moveW (src≡ se) (main≡ se pm mo) (viaW bf (Once.LinCore.ExprLinked.ExprProgram.srcs EP) refl w)
+    wf★ w srcs se pm mo = moveW (src≡ se) (main≡ se pm mo) (viaW bf (Once.LinCore.Bridge.Program.Linked.ExprProgram.srcs EP) refl w)
 
 ------------------------------------------------------------------------
 -- 5. ★★ THE `--vcode` FILE ON ANY ARCH, over its simulation and theorem (`VCodeCorrect.Glue`)
@@ -269,7 +272,7 @@ module _ {arch : Arch} {ι : Interp}
          (int : ∀ tbl → FrameSemantics.fs-interp (ArchSim.FS (A tbl)) ≡ ι)
          (run : ∀ tbl F → ArchSim.run-file (A tbl) F ≡ run-file arch ι (toFileOf arch F))
          (wf  : ∀ F → Backend.AsmWF (backend arch) F → AsmWF-of arch (toFileOf arch F))
-         -- …and its first cata's theorem (`Target/<arch>/VTop.At`)
+         -- …and its first cata's theorem (`CCC.Target.<arch>.VCode.Top.At`)
          (tr  : ∀ tbl₀ → ArchTr arch (A tbl₀))
          (fwf : ∀ tbl₀ → ArchWf arch (A tbl₀)) where
 

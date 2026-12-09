@@ -44,7 +44,7 @@ open import Once.Semantics.Machine using (LitPayload)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
-open import Once.LinCore.Flat using (Base)
+open import Once.LinCore.Core.FlatTypes using (Base)
 import Once.Spec.Type as ST
 open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo)
 open import Once.CCC.Codegen.RoomChecks using (room-checks)
@@ -59,16 +59,16 @@ module Once.LinCore.ImageAll
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt
-open import Once.LinCore.Flat using (Base; Lit)
+open import Once.LinCore.Core.Syntax fmt
+open import Once.LinCore.Core.FlatTypes using (Base; Lit)
 open import Once.IR.Semantics.Trace using (T; call)
 open Sig using (info)
-open import Once.LinCore.NbEPLinCore fmt ans
-open import Once.LinCore.Image fmt bw
-open import Once.LinCore.Keys fmt bw
+open import Once.LinCore.Core.Meaning fmt ans
+open import Once.LinCore.Image.Machine fmt bw
+open import Once.LinCore.Image.Universe fmt bw
 open Univ using (tys; nus; ops; lct)
 open import Once.LinCore.Layout fmt bw
-open import Once.LinCore.Values fmt bw using (wsz; hdr)
+open import Once.LinCore.Core.Values fmt bw using (wsz; hdr)
 open import Once.LinCore.Lower fmt bw
 open import Once.LinCore.MoveCode using (mvPS; mvSP; mvSS; mvSSd; stores; swapMv)
 import Once.LinCore.CopyLoop
@@ -469,7 +469,7 @@ module Ok (nm : CanonicalName) (U : Univ)
 
 module Img (nm : CanonicalName) {Γ} (ds : Defs Γ) (f : LTm Γ One One)
            (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld-is : LoadConst ldConst) where
-  open import Once.LinCore.KeysRun fmt ans bw using (module ProgramRun)
+  open import Once.LinCore.Image.UniverseRun fmt ans bw using (module ProgramRun)
   open Program ds f using (U; blocks-in; start-in)
   open Program ds f using (ncty)
   open Program′ ds f ldConst

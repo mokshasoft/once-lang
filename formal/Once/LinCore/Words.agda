@@ -25,7 +25,7 @@ open import Data.Unit.Base using (⊤; tt)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
-open import Once.LinCore.Flat using (Base)
+open import Once.LinCore.Core.FlatTypes using (Base)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.Locations using (AtDynamic)
 open import Once.Memory.HeapAddress using (HeapLocation; heap-loc; mkHeapRef)
@@ -36,14 +36,14 @@ module Once.LinCore.Words
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt
+open import Once.LinCore.Core.Syntax fmt
 open import Data.Bool.Base using (true)
-open import Once.LinCore.Flat using (Base; ⟦_⟧b)
-open import Once.LinCore.NbEPLinCore fmt ans
-open import Once.LinCore.Events fmt ans bw
-open import Once.LinCore.Values fmt bw
-open import Once.LinCore.Image fmt bw
-open import Once.LinCore.Keys fmt bw
+open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b)
+open import Once.LinCore.Core.Meaning fmt ans
+open import Once.LinCore.Events.Semantics fmt ans bw
+open import Once.LinCore.Core.Values fmt bw
+open import Once.LinCore.Image.Machine fmt bw
+open import Once.LinCore.Image.Universe fmt bw
 open import Once.LinCore.Layout fmt bw
 open Frame using (EP; OP)
 open import Once.LinCore.Lower fmt bw using (tl; idx)
@@ -156,7 +156,7 @@ module Rel {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b →
   -- LAYER (3): A CONFIGURATION IN A FRAME. `sm` the frame's slots.
   ----------------------------------------------------------------------
 
-  open import Once.LinCore.Code fmt bw using (Sh; Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; Cfg)
+  open import Once.LinCore.Image.Configurations fmt bw using (Sh; Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; Cfg)
   open import Data.Nat using (_≤_; _∸_)
 
   -- words at consecutive slots

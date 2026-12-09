@@ -10,7 +10,7 @@
 -- its entry in the table (`Spec.Surface.Generators.Morphism`, without the
 -- Spec's term, and `toFloat`), not by its IR: its IR is a function of the
 -- entry (`TypeCheck.Table.mapIR`), and the linear core's bridge translates
--- each entry (`LinCore.FromExpr`).
+-- each entry (`LinCore.Bridge.Expr.Translate`).
 ------------------------------------------------------------------------
 
 module Once.Surface.Map where

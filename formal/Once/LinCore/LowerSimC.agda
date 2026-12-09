@@ -18,7 +18,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
-open import Once.LinCore.Flat using (Base)
+open import Once.LinCore.Core.FlatTypes using (Base)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
   using ( StoredValue; SV-Ptr; SV-Code; offsetLoc; readReg; writeReg; Input1; Output; size-with; mov-to-output; store-at-slot
@@ -33,12 +33,12 @@ module Once.LinCore.LowerSimC
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt
-open import Once.LinCore.Flat using (Base; ⟦_⟧b)
+open import Once.LinCore.Core.Syntax fmt
+open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b)
 open Sg using (env)
-open import Once.LinCore.NbEPLinCore fmt ans
-open import Once.LinCore.Values fmt bw using (Id; serial; hdr; wsz)
-open import Once.LinCore.Keys fmt bw using (Univ)
+open import Once.LinCore.Core.Meaning fmt ans
+open import Once.LinCore.Core.Values fmt bw using (Id; serial; hdr; wsz)
+open import Once.LinCore.Image.Universe fmt bw using (Univ)
 open import Once.LinCore.Layout fmt bw
 open Frame using (EP; OP)
 open import Once.LinCore.Words fmt ans bw
@@ -192,9 +192,9 @@ module SimC {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
   -- (every held cell is older than the fresh block), the pointer the top.
   ----------------------------------------------------------------------
 
-  open import Once.LinCore.Code fmt bw using (Stk; _∷ˢ_; Slots; _∥_)
-  open import Once.LinCore.Events fmt ans bw using (cnt)
-  open import Once.LinCore.Values fmt bw using (MV)
+  open import Once.LinCore.Image.Configurations fmt bw using (Stk; _∷ˢ_; Slots; _∥_)
+  open import Once.LinCore.Events.Semantics fmt ans bw using (cnt)
+  open import Once.LinCore.Core.Values fmt bw using (MV)
   open CfgW
   open import Data.Sum using (inj₁; inj₂)
 
@@ -243,12 +243,12 @@ module SimC {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
   -- the stack in its contents' place.
   ----------------------------------------------------------------------
 
-  open import Once.LinCore.Keys fmt bw using (module In; allK; kc; kf; cty; DS)
+  open import Once.LinCore.Image.Universe fmt bw using (module In; allK; kc; kf; cty; DS)
   open Univ using (tys; nus; obs; cts; lct)
   open In U using (inCc; inFc; inO)
   open import Once.LinCore.Lower fmt bw using (tl; idx; lentW; lentW-eq)
-  open import Once.LinCore.Image fmt bw using (kbody1; kbodyω; kobs; key-of; bsig)
-  open import Once.LinCore.Values fmt bw using (mfn; mnu; c1; cω; cωᶜ; szc; szν)
+  open import Once.LinCore.Image.Machine fmt bw using (kbody1; kbodyω; kobs; key-of; bsig)
+  open import Once.LinCore.Core.Values fmt bw using (mfn; mnu; c1; cω; cωᶜ; szc; szν)
   open import Data.List.Membership.Propositional using (_∈_)
 
   llam-sim : ∀ prog (fs : FlatState) (φ : Frame) {Γ} {ds : Defs Γ} {g X A B Es S} {b : Tm Γ One (X ⊗t A) B} {γ : Gd g b}

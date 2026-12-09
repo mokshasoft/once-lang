@@ -31,7 +31,7 @@ open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
-open import Once.LinCore.Flat using (Base)
+open import Once.LinCore.Core.FlatTypes using (Base)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
@@ -42,21 +42,21 @@ module Once.LinCore.LoopStep
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt
-open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
-open import Once.LinCore.NbEPLinCore fmt ans
-open import Once.LinCore.Events fmt ans bw
-open import Once.LinCore.Values fmt bw
-open import Once.LinCore.Code fmt bw using (Sh; _∣_; Stk; _∷ˢ_; Slots; Cfg; _∥_)
-open import Once.LinCore.Image fmt bw
-open import Once.LinCore.Keys fmt bw
+open import Once.LinCore.Core.Syntax fmt
+open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
+open import Once.LinCore.Core.Meaning fmt ans
+open import Once.LinCore.Events.Semantics fmt ans bw
+open import Once.LinCore.Core.Values fmt bw
+open import Once.LinCore.Image.Configurations fmt bw using (Sh; _∣_; Stk; _∷ˢ_; Slots; Cfg; _∥_)
+open import Once.LinCore.Image.Machine fmt bw
+open import Once.LinCore.Image.Universe fmt bw
 open Univ using (tys; nus)
 open import Once.LinCore.Layout fmt bw
 open import Once.LinCore.Lower fmt bw
 open import Once.LinCore.MoveCode using (mvSSd)
 open import Once.LinCore.Words fmt ans bw
 open import Once.LinCore.LowerSimD fmt ans bw using (module SimD)
-open import Once.LinCore.ImagePt fmt ans bw using (Sub; next; body)
+open import Once.LinCore.Image.ProgramPoints fmt ans bw using (Sub; next; body)
 open import Once.LinCore.LowAt fmt ans bw using (Inside; in-trans; in-∷; in-mid; module At)
 open import Once.LinCore.PointAt fmt ans bw using (module Fetch)
 open import Once.LinCore.StepLocal fmt ans bw using (module Loc)

@@ -10,7 +10,7 @@
 -- control steps (a label, a jump, a branch on a node's tag). Then the two
 -- loops, by induction on the list: down the spine reversing its links
 -- (`CopySpine.Rv`), back up restoring them while the copy grows from its
--- tail (post-order, `Values.copy`'s).
+-- tail (post-order, `Core.Values.copy`'s).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -28,7 +28,7 @@ open import Relation.Nullary using (¬_)
 open import Function using (case_of_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
-open import Once.LinCore.Flat using (Base)
+open import Once.LinCore.Core.FlatTypes using (Base)
 open import Once.CCC.Label using (LabelId)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
@@ -44,9 +44,9 @@ module Once.LinCore.LowerSimL
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Flat using (⟦_⟧b)
-open import Once.LinCore.Keys fmt bw using (Univ)
-open import Once.LinCore.Values fmt bw using (Id; serial)
+open import Once.LinCore.Core.FlatTypes using (⟦_⟧b)
+open import Once.LinCore.Image.Universe fmt bw using (Univ)
+open import Once.LinCore.Core.Values fmt bw using (Id; serial)
 open import Once.LinCore.Words fmt ans bw
 open import Once.LinCore.LowerSim fmt ans bw using (module Sim)
 open import Once.LinCore.MoveCode using (mvPS; mvSP; mvSS)

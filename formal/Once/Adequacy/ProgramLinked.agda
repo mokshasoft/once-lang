@@ -119,7 +119,7 @@ spliceWith pre ac I uf fresh x A (success Once.Spec.Context.[] eE _ _ , _) = clo
 -- A telescope reference's splice is linked: at the entry's body, checked at
 -- the instance in its declaration context.
 -- (plan 0.146 B1.7: over any predicates on the FFI references and on the
--- references, so the walk also gives the bridge's, `LinCore.ExprLinked`)
+-- references, so the walk also gives the bridge's, `LinCore.Bridge.Program.Linked`)
 SpliceOKR : ∀ {m} → (Ps : CanonicalName → Type → Set) (L : ∀ {m} → String → Ty m → Set) → PolyCtx → (String → TopCtx) → String → Ty m → Set
 SpliceOKR Ps L polys I x A =
   ∀ {s b pre} → lookupPolyPrefix polys x ≡ just (s , b , pre)

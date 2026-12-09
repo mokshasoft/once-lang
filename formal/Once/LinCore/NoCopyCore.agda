@@ -5,9 +5,9 @@
 -- Once.LinCore.NoCopyCore — plan 0.157 S2 step 3 (D6, D500): ★ THE BRIDGE
 -- HALF OF `NoCopy`, for a whole program.
 --
--- A program `once check` gives no "not linear" warning (`ExprImage.linearSites`
+-- A program `once check` gives no "not linear" warning (`Compile.ImageAndFile.linearSites`
 -- empty) has a core table and a `main` that name no copy of cells
--- (`CopyFree.CF`, at the program's lent-called types): each definition's body
+-- (`Linearity.CopyFree.CF`, at the program's lent-called types): each definition's body
 -- by `LinearCF.linear-cf`, the rest of a body (its erasure, its direct-call
 -- shape) and `main` (a call) by construction. The machine half — no run of the
 -- emitted image enters a copy block — is step 4 (`Implementation.NoCopy`).
@@ -37,18 +37,18 @@ open import Once.IRTy using (⌊_⌋)
 import Once.IRTy
 open import Once.Compile.Source using (CompiledSrc; module CompiledSrc; Src; src; module Src)
 
-open import Once.LinCore.Core fmt
-open import Once.LinCore.FromIR fmt using (⟪_⟫; grade)
-open import Once.LinCore.FromExpr fmt using (Rs; ty; pu; eraseR)
-open import Once.LinCore.Route fmt using (cf-mv)
+open import Once.LinCore.Core.Syntax fmt
+open import Once.LinCore.Bridge.IR.Translate fmt using (⟪_⟫; grade)
+open import Once.LinCore.Bridge.Expr.Translate fmt using (Rs; ty; pu; eraseR)
+open import Once.LinCore.Bridge.Expr.Routing fmt using (cf-mv)
 open import Data.Bool using (false)
-open import Once.LinCore.ExprBuild fmt using (dc; val; bodyOf; exprTable; ETProg; module ETProg; mainCore; srcOrder)
-open import Once.LinCore.Linear fmt using (sites)
-open import Once.LinCore.CopyFree fmt using (CF; CFD)
+open import Once.LinCore.Bridge.Program.Build fmt using (dc; val; bodyOf; exprTable; ETProg; module ETProg; mainCore; srcOrder)
+open import Once.LinCore.Linearity.Linear fmt using (sites)
+open import Once.LinCore.Linearity.CopyFree fmt using (CF; CFD)
 open import Once.LinCore.LinearCF fmt using (linear-cf; cf-cast; cf-callM; ++-[])
-open import Once.LinCore.Loader using (bw)
-import Once.LinCore.Keys
-import Once.LinCore.ExprImage
+open import Once.LinCore.Compile.Loader using (bw)
+import Once.LinCore.Image.Universe
+import Once.LinCore.Compile.ImageAndFile
 
 module _ (lc : LTy → Bool) where
 
@@ -102,10 +102,10 @@ private
 
 -- the program's lent-called closure types (D498), as the warning reads them
 lcOf : (tl : List CompiledSrc) → ∀ {T : Type} → T <: EffUU → LTy → Bool
-lcOf tl pm = Once.LinCore.Keys.Univ.lct (Once.LinCore.Keys.univ fmt bw (ETProg.defs (exprTable tl)) (mainCore (ETProg.rs (exprTable tl)) pm))
+lcOf tl pm = Once.LinCore.Image.Universe.Univ.lct (Once.LinCore.Image.Universe.univ fmt bw (ETProg.defs (exprTable tl)) (mainCore (ETProg.rs (exprTable tl)) pm))
 
 no-copy-core : ∀ (tl : List CompiledSrc) {T : Type} (pm : T <: EffUU)
-             → Once.LinCore.ExprImage.linearSites fmt tl pm ≡ []
+             → Once.LinCore.Compile.ImageAndFile.linearSites fmt tl pm ≡ []
              → CFD (lcOf tl pm) (ETProg.defs (exprTable tl)) × CF (lcOf tl pm) (mainCore (ETProg.rs (exprTable tl)) pm)
 no-copy-core tl pm h =
   cf-table (lcOf tl pm) tl

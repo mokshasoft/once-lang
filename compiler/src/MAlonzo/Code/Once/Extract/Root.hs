@@ -26,7 +26,7 @@ import qualified MAlonzo.Code.Once.Extract.Names
 import qualified MAlonzo.Code.Once.Format
 import qualified MAlonzo.Code.Once.IR
 import qualified MAlonzo.Code.Once.Inspect
-import qualified MAlonzo.Code.Once.LinCore.Emit
+import qualified MAlonzo.Code.Once.LinCore.Compile.Driver
 import qualified MAlonzo.Code.Once.Measure
 import qualified MAlonzo.Code.Once.Parser
 import qualified MAlonzo.Code.Once.Parser.Module.Core
@@ -283,12 +283,14 @@ d_runs_74
       (coe MAlonzo.Code.Once.Compile.d_moduleToIR_1282)
       (coe MAlonzo.Code.Once.Parser.Module.Resolve.d_resolveImports_884)
       (coe MAlonzo.Code.Once.Warnings.d_warningsFor_410)
-      (coe MAlonzo.Code.Once.LinCore.Emit.d_assemblyCore_146)
-      (coe MAlonzo.Code.Once.LinCore.Emit.d_assemblyCore'7512'_274)
+      (coe MAlonzo.Code.Once.LinCore.Compile.Driver.d_assemblyCore_148)
+      (coe
+         MAlonzo.Code.Once.LinCore.Compile.Driver.d_assemblyCore'7512'_276)
       (coe MAlonzo.Code.Once.Inspect.d_signatures_40)
       (coe MAlonzo.Code.Once.Inspect.d_check_48)
       (coe MAlonzo.Code.Once.Inspect.d_dumpIR_68)
       (\ v0 v1 -> coe MAlonzo.Code.Once.Measure.du_statsOf_112 v1)
       (coe MAlonzo.Code.Once.Format.d_formatSource_14)
-      (coe MAlonzo.Code.Once.LinCore.Emit.d_assemblyCore'7515'_532)
-      (coe MAlonzo.Code.Once.LinCore.Emit.d_dumpCore'7515'_522)
+      (coe
+         MAlonzo.Code.Once.LinCore.Compile.Driver.d_assemblyCore'7515'_534)
+      (coe MAlonzo.Code.Once.LinCore.Compile.Driver.d_dumpCore'7515'_524)

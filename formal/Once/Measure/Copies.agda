@@ -22,15 +22,15 @@ open import Data.Bool using (Bool; true; false; _∨_; _∧_; not; if_then_else_
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Data.Nat using (zero)
-open import Once.LinCore.TyEq fmt using (eqT)
+open import Once.LinCore.Core.TypeEquality fmt using (eqT)
 open import Data.Nat using (ℕ; suc; _+_)
 open import Data.Nat.Show using (show)
 open import Data.String using (String; _++_)
 open import Data.List using (List)
 import Data.List as L
 
-open import Once.LinCore.Core fmt
-open import Once.LinCore.CopyFree fmt using (cells)
+open import Once.LinCore.Core.Syntax fmt
+open import Once.LinCore.Linearity.CopyFree fmt using (cells)
 
 record Copies : Set where
   constructor copies

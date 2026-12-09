@@ -24,25 +24,25 @@ open import Data.Maybe using (just)
 open import Relation.Binary.PropositionalEquality using (_≡_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
-open import Once.LinCore.Flat using (Base)
+open import Once.LinCore.Core.FlatTypes using (Base)
 
 module Once.LinCore.StepKinds
   (fmt : TargetNum) (ans : FFIAnswers)
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt
-open import Once.LinCore.Flat using (Base)
+open import Once.LinCore.Core.Syntax fmt
+open import Once.LinCore.Core.FlatTypes using (Base)
 open import Once.IR.Semantics.Trace using (T; call)
 open Sg using (kd; dom; cod)
-open import Once.LinCore.NbEPLinCore fmt ans
-open import Once.LinCore.Events fmt ans bw
-open import Once.LinCore.Values fmt bw
-open import Once.LinCore.Code fmt bw using (Sh; _∣_; Stk; _∷ˢ_; Slots; Cfg; _∥_; see; seeAt; tailˢ)
+open import Once.LinCore.Core.Meaning fmt ans
+open import Once.LinCore.Events.Semantics fmt ans bw
+open import Once.LinCore.Core.Values fmt bw
+open import Once.LinCore.Image.Configurations fmt bw using (Sh; _∣_; Stk; _∷ˢ_; Slots; Cfg; _∥_; see; seeAt; tailˢ)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Once.LinCore.Image fmt bw
+open import Once.LinCore.Image.Machine fmt bw
 open BSig using (top; dom; cod)
-open import Once.LinCore.ImageRun fmt ans bw
+open import Once.LinCore.Image.Run fmt ans bw
 
 ------------------------------------------------------------------------
 -- 1. WHICH STEPS ARE LOCAL: they stay in their root's code.

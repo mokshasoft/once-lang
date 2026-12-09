@@ -22,7 +22,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
-open import Once.LinCore.Flat using (Base)
+open import Once.LinCore.Core.FlatTypes using (Base)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
   using ( StoredValue; SV-Ptr; SV-Tag; readReg; writeReg; Input1; Output; lea-slot; mov-to-input; instr-ctrl
@@ -35,13 +35,13 @@ module Once.LinCore.LowerSimD
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt
-open import Once.LinCore.Flat using (Base; ⟦_⟧b)
+open import Once.LinCore.Core.Syntax fmt
+open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b)
 open Sg using (env)
-open import Once.LinCore.NbEPLinCore fmt ans
-open import Once.LinCore.Values fmt bw using (MV; minl; minr; wsz)
-open import Once.LinCore.Code fmt bw using (Stk; _∷ˢ_; Slots; _∥_)
-open import Once.LinCore.Keys fmt bw using (Univ)
+open import Once.LinCore.Core.Meaning fmt ans
+open import Once.LinCore.Core.Values fmt bw using (MV; minl; minr; wsz)
+open import Once.LinCore.Image.Configurations fmt bw using (Stk; _∷ˢ_; Slots; _∥_)
+open import Once.LinCore.Image.Universe fmt bw using (Univ)
 open import Once.LinCore.Layout fmt bw
 open Frame using (EP; OP)
 open import Once.LinCore.Words fmt ans bw
@@ -243,7 +243,7 @@ module SimD {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
                     (step-at fs₃ (h , f₃) (flat-tag-branch-not prog fs₂ L₁ (trans (tag-thru fs₂ _ refl lt) (cong tag-test e1))) st)) ,
             C′ , pc , keep-trans k₃ K , nx , hp , tp
 
-  open import Once.LinCore.Code fmt bw using (see; vw)
+  open import Once.LinCore.Image.Configurations fmt bw using (see; vw)
   open import Once.LinCore.Moves {FS} using (MovedS; module MovedS)
   open MovedS using (m-pc; m-alloc; m-heap)
   open import Once.LinCore.MoveCode using (mvSS)
@@ -359,7 +359,7 @@ module SimD {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
 
   open import Once.CCC.Machine.SMCore using (AbstractInstr; store-at-slot)
   open import Once.LinCore.Moves {FS} using (store-step; store-same; store-other)
-  open import Once.LinCore.Values fmt bw using (mone; mbase)
+  open import Once.LinCore.Core.Values fmt bw using (mone; mbase)
 
   lconst-sim : ∀ prog (fs : FlatState) (φ : Frame) {b Es S} {es : Slots Es} {os : Stk S} (v : ⟦ b ⟧b) (ld : AbstractInstr)
              → FlatMachine.flat-exec-instr {FS} ld prog fs

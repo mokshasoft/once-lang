@@ -6,7 +6,7 @@
 -- definition's SOURCE, the elaborator's graded expression (`Src`), its IR
 -- (`srcIR`), and a module's definition with its source (`CompiledSrc`).
 -- Moved out of `CompileSrc` word for word (plan 0.159 T4b): the linear
--- core's bridge (`LinCore.ExprBuild`) is stated over these, and so does not
+-- core's bridge (`LinCore.Bridge.Program.Build`) is stated over these, and so does not
 -- load `CompileSrc`'s chain (the compile driver, the parser, the type checker,
 -- D419).
 ------------------------------------------------------------------------

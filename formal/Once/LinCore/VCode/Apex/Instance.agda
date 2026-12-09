@@ -1,0 +1,150 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+------------------------------------------------------------------------
+-- Once.LinCore.VCode.Apex.Instance (was `VApexI`, T4b) — plan 0.159 R2b: ★ THE APEX INSTANCE AND ITS PROVED
+-- FACTS, named once, away from `VCode.Sim.Base.Assembly`'s cone (loading it leaves `VCode.Apex.BaseSimulation`
+-- no heap to spare). The instance: a machine `Mach` (the core's format and
+-- answers its own), its literal load and words (`Machine.Literals`), the
+-- emission's sizing (`VCode.Compile.Emit.Emit.frOf`), the lowering's program
+-- (`VCode.Sim.Owed.Function.F.Prog`, the recognised folds found by `find-fold`) and main's
+-- start memory after `c-start` (`VCode.Apex.OwedInstance.Start.m₀`). Each fact below is
+-- `VCode.Sim.Base.Assembly.BB.Owed`'s field of its name, at this instance:
+--
+--   * `arch` (`VCode.Sim.Step.FoldCall.SumArch`): the add on registers in a frame of two
+--     (`Rx.rx2`, from the arch's `rsig`: `Target.<arch>.VRSig`), every `frOf` frame
+--     has two (`Fr.frOf-2`), the literals and an `Int`'s word (`VCode.Arm.ListSum.Literal`),
+--     the widths (`VCode.Apex.OwedMachine.bits`);
+--   * `o-lit`, `o-run₀`, `o-fs₀`, `o-start-log`, `o-fr`, `o-made`, `o-fn`
+--     (D739).
+------------------------------------------------------------------------
+
+{-# OPTIONS --guardedness #-}
+
+open import Data.Nat using (ℕ; _≤_)
+import Data.Nat
+open import Data.Bool.Base using (true; false)
+open import Data.List.Base using (List; []; _∷_)
+open import Data.List.Membership.Propositional using (_∈_)
+open import Data.List.Relation.Unary.All using (All; _∷_)
+open import Data.Maybe.Base using (just)
+open import Data.Product.Base using (_,_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
+open import Once.LinCore.Core.FlatTypes using (Base)
+open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi)
+open import Once.CCC.Machine.SMCore
+open import Once.CCC.Label using (e-fn; e-thunk)
+
+module Once.LinCore.VCode.Apex.Instance (Mach : FrameSemantics) (bw : Base → ℕ) where
+
+open import Once.LinCore.Core.Syntax (fs-numerics Mach) using (One; Defs; LTm; Tm; Sig; LF∙; μt)
+open import Once.LinCore.CoreOpt.Rewrite (fs-numerics Mach) using (isAdd; sumFold?)
+open import Once.LinCore.Image.Machine (fs-numerics Mach) bw using (Key; BSig; bsig; kfold)
+open import Once.LinCore.Image.Universe (fs-numerics Mach) bw using (univ; allK; module ProgramW)
+open import Once.LinCore.Core.Values (fs-numerics Mach) bw using (wsz)
+open import Once.LinCore.VCode.Syntax (fs-numerics Mach) using (VFun; module VFun; module Step; module Machine)
+open import Once.LinCore.VCode.Compile.Lower (fs-numerics Mach) bw using (module Lowering; cellW; muLay)
+open import Once.LinCore.Lower (fs-numerics Mach) bw using (nameOf; idx; tl)
+open import Once.LinCore.VCode.Sim.Base.WhichCall (fs-numerics Mach) (fs-ffi Mach) bw using (NotSum)
+open import Once.LinCore.VCode.Layers (fs-numerics Mach) (fs-ffi Mach) bw using (locOf)
+open import Once.LinCore.Machine.Literals Mach bw using (ldConst; wordOf)
+import Once.LinCore.VCode.Compile.Emit
+import Once.LinCore.VCode.Machine.FrameCoversCode
+import Once.LinCore.VCode.Sim.Relation
+import Once.LinCore.VCode.Sim.Base.MainEnd
+import Once.LinCore.VCode.Machine.LoadCell
+import Once.LinCore.VCode.Sim.Owed.Function
+import Once.LinCore.VCode.Sim.Owed.Trampoline
+import Once.LinCore.VCode.Apex.OwedInstance
+import Once.LinCore.VCode.Apex.OwedMachine
+import Once.LinCore.VCode.Arm.ListSum.Literal
+import Once.LinCore.VCode.Sim.Step.FoldCall
+
+module I {Γ} (ds : Defs Γ) (f : LTm Γ One One)
+         -- the emission's register count and the arch's register SigOps (`VCode.Compile.Emit.Emit`)
+         (k : ℕ) (ro : RegOps)
+         -- master's start state's frame and registers, and the image the flat machine runs
+         (entry-frame : FrameSemantics.Frame Mach) (entry-regs : Registers Mach) (image : AbstractTrace) where
+
+  ----------------------------------------------------------------------
+  -- ★ the instance (no module of the cone is applied: an application copies its whole signature)
+  ----------------------------------------------------------------------
+
+  -- ★ (opaque: a user of the instance never unfolds the program, its sizing or its start memory.
+  -- `VCode.Sim.Base.Assembly.BB`'s statements (`Case`: `Land … Pv`, `KIn`) at the concrete names would otherwise reduce
+  -- through the lowering when a record field's type is elaborated: past 3.5 GB in `VCode.Apex.BaseSimulation`)
+  opaque
+    fr : VFun ℕ → ℕ
+    fr = Once.LinCore.VCode.Compile.Emit.Emit.frOf (fs-numerics Mach) ldConst k ro
+
+    Pv : List (VFun ℕ)
+    Pv = Once.LinCore.VCode.Sim.Owed.Function.F.Prog (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst fr wordOf
+
+    m₀ : Step.Mem {Mach} {ℕ} Data.Nat._≟_ ldConst
+    m₀ = Once.LinCore.VCode.Apex.OwedInstance.Start.m₀ (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst fr wordOf Pv entry-frame entry-regs image
+
+    fP : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} (alg : Tm Γ′ E (LF∙ F A) A)
+           (p : (bsig (just E) (μt F) A , kfold ds′ F alg) ∈ allK (univ ds f)) {r}
+       → sumFold? F alg ≡ just r
+       → Machine.findFn {Mach} {ℕ} Data.Nat._≟_ ldConst fr Pv (e-fn (nameOf (idx p)))
+         ≡ just (Lowering.sumFoldFun (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (idx p) (wsz E)
+                   (cellW (muLay F) (wsz (LF∙ F (μt F)))) r)
+    fP = Once.LinCore.VCode.Sim.Owed.Function.F.find-fold (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst fr wordOf
+
+  -- the fold arm's target facts' record, at the instance
+  SumArch : Set₁
+  SumArch = Once.LinCore.VCode.Sim.Step.FoldCall.SS.SumArch (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst fr wordOf Pv fP
+
+  -- ★ the facts, proved over the instance's definitions
+  opaque
+    unfolding fr Pv m₀ fP
+
+    -- (`rsig`: the arch computes a recognised add on registers, `Target.<arch>.VRSig`)
+    arch : (∀ (s : Sig) → isAdd s ≡ true → FrameSemantics.fs-rsig Mach (Sig.info s) ≡ true) → SumArch
+    arch rsig = record
+      { rx       = Once.LinCore.VCode.Apex.OwedInstance.Rx.rx2 (fs-numerics Mach) (fs-ffi Mach) bw {Mach} (univ ds f) (ProgramW.ncty ds f (univ ds f) refl)
+                     wordOf ldConst fr Pv k ro rsig
+      ; fr2      = Once.LinCore.VCode.Apex.OwedInstance.Fr.frOf-2 (fs-numerics Mach) (fs-ffi Mach) bw ldConst k ro
+      ; litW     = Once.LinCore.VCode.Arm.ListSum.Literal.LL.litW Mach bw (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) fr Pv
+      ; lit-out  = Once.LinCore.VCode.Arm.ListSum.Literal.LL.lit-out Mach bw (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) fr Pv
+      ; lit-kept = Once.LinCore.VCode.Arm.ListSum.Literal.LL.lit-kept Mach bw (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) fr Pv
+      ; lit-int  = Once.LinCore.VCode.Arm.ListSum.Literal.LL.lit-int Mach bw (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) fr Pv
+      ; w-int    = Once.LinCore.VCode.Arm.ListSum.Literal.LL.w-int Mach bw (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) fr Pv
+      ; bits     = Once.LinCore.VCode.Apex.OwedMachine.M.bits Mach bw (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) fr Pv }
+
+    ----------------------------------------------------------------------
+    -- ★ the apex facts (D739), at the instance
+    ----------------------------------------------------------------------
+
+    o-lit : Once.LinCore.VCode.Machine.LoadCell.L.LitOK (fs-numerics Mach) (fs-ffi Mach) bw {Mach} (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) wordOf ldConst fr Pv
+    o-lit = Once.LinCore.VCode.Apex.OwedMachine.M.lit-ok Mach bw (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) fr Pv
+
+    o-run₀ : LocState.halted (locOf {Mach} ldConst fr (Once.LinCore.VCode.Sim.Base.MainEnd.EB.vstart (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst fr wordOf Pv m₀)) ≡ false
+    o-run₀ = Once.LinCore.VCode.Apex.OwedInstance.Start.o-run₀ (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst fr wordOf Pv entry-frame entry-regs image
+
+    o-fs₀ : Once.LinCore.VCode.Sim.Relation.R.FrameOK (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst fr wordOf (Once.LinCore.VCode.Sim.Base.MainEnd.EB.vstart (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst fr wordOf Pv m₀)
+    o-fs₀ = Once.LinCore.VCode.Apex.OwedInstance.Start.o-fs₀ (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst fr wordOf Pv entry-frame entry-regs image
+
+    o-start-log : LocState.ev-log (locOf {Mach} ldConst fr (Once.LinCore.VCode.Sim.Base.MainEnd.EB.vstart (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst fr wordOf Pv m₀)) ≡ []
+    o-start-log = Once.LinCore.VCode.Apex.OwedInstance.Start.o-start-log (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst fr wordOf Pv entry-frame entry-regs image
+
+    o-fr : ∀ g → Once.LinCore.VCode.Machine.FrameCoversCode.F.Made (fs-numerics Mach) bw {Mach} ldConst fr g → VFun.frame g ≤ fr g
+    o-fr = Once.LinCore.VCode.Apex.OwedInstance.Fr.made-frOf (fs-numerics Mach) (fs-ffi Mach) bw ldConst k ro
+
+    o-made : All (Once.LinCore.VCode.Machine.FrameCoversCode.F.Made (fs-numerics Mach) bw {Mach} ldConst fr) Pv
+    -- (D700: `made-prog`'s list is spelled over `VCode.Apex.OwedInstance.Made`'s module copies, `Pv` over `VCode.Sim.Owed.Function.F`'s;
+    -- comparing the two spellings evaluates the universe's evidence, 148 s. `made-funs` at metas unifies
+    -- with `Pv`'s own `funsOf` term instead: 77 ms)
+    o-made = Once.LinCore.VCode.Apex.OwedInstance.Made.made-funs (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst fr _ _ _
+
+    o-fn : ∀ {σ′ : BSig} {κ : Key σ′} (p : (σ′ , κ) ∈ allK (univ ds f)) → NotSum κ
+         → Machine.findFn {Mach} {ℕ} Data.Nat._≟_ ldConst fr Pv (e-fn (nameOf (idx p)))
+           ≡ just (Once.LinCore.VCode.Sim.Relation.R.rootFun (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst fr wordOf
+                     (Once.LinCore.VCode.Sim.Relation.R.r-blk p))
+    o-fn = Once.LinCore.VCode.Sim.Owed.Function.F.o-fn-proof (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst fr wordOf
+
+    -- (D740) a key's trampoline is found under its index's thunk name (`VCode.Sim.Owed.Trampoline`: the program matched as a list)
+    o-tfn : ∀ {σ′ : BSig} {κ : Key σ′} (p : (σ′ , κ) ∈ allK (univ ds f)) {g}
+          → Lowering.tramp (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (idx p) κ ≡ g ∷ []
+          → Machine.findFn {Mach} {ℕ} Data.Nat._≟_ ldConst fr Pv (e-thunk (tl (idx p))) ≡ just g
+    o-tfn = Once.LinCore.VCode.Sim.Owed.Trampoline.T.o-tfn-via (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst fr wordOf Pv _ refl

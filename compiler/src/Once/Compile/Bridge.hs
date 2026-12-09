@@ -155,7 +155,7 @@ resolveImports modMap (Module userMod) =
 
 -- | The assembly text of a resolved module, built for `arch` with or without
 -- the optimizer, or the compiler's error: the print of the file the verified
--- compiler emits (`Once.LinCore.Emit.assemblyCore`, plan 0.146 D466: a
+-- compiler emits (`Once.LinCore.Compile.Driver.assemblyCore`, plan 0.146 D466: a
 -- program's linear core image), the file the apex covers (D352, D353).
 -- D489: `unchecked` (`--unchecked`) builds the same file without room checks
 -- (`Emit.assemblyCoreᵘ`): OUTSIDE the proof, running out of memory undetected.

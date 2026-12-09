@@ -6,7 +6,7 @@
 -- loop's two LOOPS on the flat machine, by induction: down the spine
 -- (`down-it` per node, `bottom-it` at the nil), the chain growing; back up
 -- (`back-it` per node, `last-it` at the chain's first), the list restored
--- and its copy grown from the tail, post-order (`Values.copy`).
+-- and its copy grown from the tail, post-order (`Core.Values.copy`).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -27,7 +27,7 @@ open import Relation.Nullary using (¬_)
 open import Function using (case_of_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
-open import Once.LinCore.Flat using (Base)
+open import Once.LinCore.Core.FlatTypes using (Base)
 open import Once.CCC.Label using (LabelId)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
@@ -39,17 +39,17 @@ module Once.LinCore.CopyLoopRun
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt
-open import Once.LinCore.Flat using (⟦_⟧b)
-open import Once.LinCore.Keys fmt bw using (Univ)
-open import Once.LinCore.Values fmt bw using (Id; serial; szμ)
+open import Once.LinCore.Core.Syntax fmt
+open import Once.LinCore.Core.FlatTypes using (⟦_⟧b)
+open import Once.LinCore.Image.Universe fmt bw using (Univ)
+open import Once.LinCore.Core.Values fmt bw using (Id; serial; szμ)
 open import Once.LinCore.Words fmt ans bw
 open import Once.LinCore.CopySpine fmt ans bw
 open import Once.LinCore.LowerSimL fmt ans bw using (module SimL)
 open import Once.LinCore.CopyLoopSim fmt ans bw using (module Scratch; module Rounds)
 open import Once.LinCore.CopyLoopBack fmt ans bw using (module Back)
 open import Once.LinCore.CopyLoopLast fmt ans bw using (module Last)
-open import Once.LinCore.Values fmt bw using (MV; mmu; copy)
+open import Once.LinCore.Core.Values fmt bw using (MV; mmu; copy)
 open import Data.List.Properties using (++-assoc)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List.Membership.Propositional using (_∈_)

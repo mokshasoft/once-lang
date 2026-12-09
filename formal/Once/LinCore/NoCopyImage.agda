@@ -29,20 +29,20 @@ open import Once.Spec.Sub using (_<:_)
 open import Once.Compile.Main using (EffUU)
 open import Once.Compile.Source using (CompiledSrc)
 
-open import Once.LinCore.Core fmt
-open import Once.LinCore.Loader using (bw)
-open import Once.LinCore.Code fmt bw using (_∣_; start)
-open import Once.LinCore.Image fmt bw
-open import Once.LinCore.ImageRun fmt ans bw using (Ret; []ʳ)
-open import Once.LinCore.ImageSim fmt ans bw using (StepsI)
-open import Once.LinCore.CopyFree fmt using (NC)
+open import Once.LinCore.Core.Syntax fmt
+open import Once.LinCore.Compile.Loader using (bw)
+open import Once.LinCore.Image.Configurations fmt bw using (_∣_; start)
+open import Once.LinCore.Image.Machine fmt bw
+open import Once.LinCore.Image.Run fmt ans bw using (Ret; []ʳ)
+open import Once.LinCore.Image.Simulation fmt ans bw using (StepsI)
+open import Once.LinCore.Linearity.CopyFree fmt using (NC)
 open import Once.LinCore.CopyRun fmt ans bw using (module ProgramCopy)
 open import Once.LinCore.NoCopyCore fmt using (no-copy-core)
-open import Once.LinCore.ExprBuild fmt using (exprTable; ETProg; module ETProg; mainCore)
-import Once.LinCore.ExprImage
+open import Once.LinCore.Bridge.Program.Build fmt using (exprTable; ETProg; module ETProg; mainCore)
+import Once.LinCore.Compile.ImageAndFile
 
 module _ (tl : List CompiledSrc) {T : Type} (pm : T <: EffUU)
-         (h : Once.LinCore.ExprImage.linearSites fmt tl pm ≡ []) where
+         (h : Once.LinCore.Compile.ImageAndFile.linearSites fmt tl pm ≡ []) where
 
   private
     ds = ETProg.defs (exprTable tl)

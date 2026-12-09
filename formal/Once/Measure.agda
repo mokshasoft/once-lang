@@ -37,8 +37,8 @@ import Data.Nat.Show
 import Data.String
 open import Once.Parser.Module.Core using (Resolved)
 open import Once.Measure.Image using (image-stats; show-stats)
-import Once.LinCore.ExprBuild
-import Once.LinCore.ExprImage
+import Once.LinCore.Bridge.Program.Build
+import Once.LinCore.Compile.ImageAndFile
 import Once.CCC.Codegen.AllocExpandClasses
 import Once.Measure.Copies
 
@@ -102,13 +102,13 @@ private
                (Once.Measure.Copies.clo-sites (arch-numerics x86-64) tbl)
           Data.String.++ "\n" Data.String.++ Once.Measure.Copies.lent-reach (arch-numerics x86-64) tbl
           Data.String.++ Data.List.foldr (λ s acc → "\nnot linear: " Data.String.++ s Data.String.++ acc) ""
-               (Once.LinCore.ExprImage.linearSites (arch-numerics x86-64) (Once.LinCore.ExprBuild.srcOrder (arch-numerics x86-64) srcs []) pm))
-    where tbl = Once.LinCore.ExprBuild.ETProg.defs (Once.LinCore.ExprBuild.exprTable (arch-numerics x86-64)
-                  (Once.LinCore.ExprBuild.srcOrder (arch-numerics x86-64) srcs []))
-          im = Once.LinCore.ExprImage.imageAt (arch-numerics x86-64) (arch-gp x86-64)
-                 (Once.LinCore.ExprBuild.srcOrder (arch-numerics x86-64) srcs []) pm
-          imc = Once.LinCore.ExprImage.imageAtₘ (arch-numerics x86-64) false (arch-gp x86-64) Once.CCC.Codegen.AllocExpandClasses.alloc-pool
-                 (Once.LinCore.ExprBuild.srcOrder (arch-numerics x86-64) srcs []) pm
+               (Once.LinCore.Compile.ImageAndFile.linearSites (arch-numerics x86-64) (Once.LinCore.Bridge.Program.Build.srcOrder (arch-numerics x86-64) srcs []) pm))
+    where tbl = Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (arch-numerics x86-64)
+                  (Once.LinCore.Bridge.Program.Build.srcOrder (arch-numerics x86-64) srcs []))
+          im = Once.LinCore.Compile.ImageAndFile.imageAt (arch-numerics x86-64) (arch-gp x86-64)
+                 (Once.LinCore.Bridge.Program.Build.srcOrder (arch-numerics x86-64) srcs []) pm
+          imc = Once.LinCore.Compile.ImageAndFile.imageAtₘ (arch-numerics x86-64) false (arch-gp x86-64) Once.CCC.Codegen.AllocExpandClasses.alloc-pool
+                 (Once.LinCore.Bridge.Program.Build.srcOrder (arch-numerics x86-64) srcs []) pm
 
   stats-src : String ⊎ List CompiledSrc → String ⊎ String
   stats-src (inj₁ err)  = inj₁ err

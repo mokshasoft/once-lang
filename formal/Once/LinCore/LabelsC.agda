@@ -28,7 +28,7 @@ open import Data.Unit.Base using (tt)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong; cong₂)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
-open import Once.LinCore.Flat using (Base)
+open import Once.LinCore.Core.FlatTypes using (Base)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Label using (LabelId; EntryId)
@@ -39,16 +39,16 @@ module Once.LinCore.LabelsC
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt
-open import Once.LinCore.Flat using (Base; Lit)
+open import Once.LinCore.Core.Syntax fmt
+open import Once.LinCore.Core.FlatTypes using (Base; Lit)
 open import Once.IR.Semantics.Trace using (T; call)
-open import Once.LinCore.NbEPLinCore fmt ans
-open import Once.LinCore.Code fmt bw using (Sh; _∣_)
-open import Once.LinCore.Image fmt bw
-open import Once.LinCore.Keys fmt bw
+open import Once.LinCore.Core.Meaning fmt ans
+open import Once.LinCore.Image.Configurations fmt bw using (Sh; _∣_)
+open import Once.LinCore.Image.Machine fmt bw
+open import Once.LinCore.Image.Universe fmt bw
 open Univ using (tys; nus)
 open import Once.LinCore.Layout fmt bw
-open import Once.LinCore.Values fmt bw using (wsz)
+open import Once.LinCore.Core.Values fmt bw using (wsz)
 open import Once.LinCore.Lower fmt bw
 open import Once.LinCore.MoveCode using (mvSS; mvSSd; mvSP)
 import Once.LinCore.CopyLoop

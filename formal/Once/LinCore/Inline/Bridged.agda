@@ -5,15 +5,15 @@
 -- Once.LinCore.Inline.Bridged — plan 0.159, D753: THE BRIDGE'S FACTS AT
 -- THE INLINED SOURCES, for every decider.
 --
--- `--vcode` hands the bridge `InlineDefs.inlineDefs all srcs`, the pass at
+-- `--vcode` hands the bridge `Inline.Defs.inlineDefs all srcs`, the pass at
 -- the compiler's decider (`Emit.srcsAtᵛ`). The pass keeps every name, type
 -- and order (`Inline.Pass.Same`), each body unoptimized, and each reference
 -- either as it was or as a body defined before it (`RefsKept.refs-inl`). So
--- the walk's facts (`ExprLinked.Walk.Bodies`: references resolved at their
--- grade in the definitions before, FFI declared) hold of the inlined list,
--- and the bridge's (`ExprBuild.Bridged`: `GradedBodies`, `SrcsDecl`,
+-- the walk's facts (`Bridge.Program.Linked.Walk.Bodies`: references resolved at their
+-- type in the definitions before, `TypeIn`, D753 amended; FFI declared) hold of the inlined list,
+-- and the bridge's (`Bridge.Program.Build.Bridged`: `GradedBodies`, `SrcsDecl`,
 -- `MainGraded`) follow from them as from the original's
--- (`ExprLinked.Prog.bodies-graded`, `graded`).
+-- (`Bridge.Program.Linked.Prog.bodies-graded`, `graded`).
 --
 -- The table it is stated over is the inlined sources' own (`tbl-eq = refl`);
 -- relating that table's meaning to master's is the pass's meaning obligation.
@@ -41,19 +41,19 @@ open import Once.Compile.Source using (CompiledSrc; module CompiledSrc; module S
 open CompiledSrc using (csName; csType; csSrc)
 open import Once.Adequacy.ElaborateLinked using (DeclIn; Refs-map)
 import Once.Surface.Syntax
-import Once.LinCore.InlineDefs
-open import Once.LinCore.InlineDefs using (Decider; pass; inlCs; nameOf; closedOf; addBody)
+import Once.LinCore.Inline.Defs
+open import Once.LinCore.Inline.Defs using (Decider; pass; inlCs; nameOf; closedOf; addBody)
 open import Once.LinCore.Inline.Pass using (Same; module RefsKept; opt-inl)
-import Once.LinCore.ExprBuild
-module ET = Once.LinCore.ExprBuild fmt
-open import Once.LinCore.ExprLinked fmt using (GradeIn; TypeIn; type-there; refGr; NamesOK; module Walk; module Prog; graded; main-graded; ExprProgram)
+import Once.LinCore.Bridge.Program.Build
+module ET = Once.LinCore.Bridge.Program.Build fmt
+open import Once.LinCore.Bridge.Program.Linked fmt using (TypeIn; type-there; NamesOK; module Walk; module Prog; graded; main-graded; ExprProgram)
 
 ------------------------------------------------------------------------
 -- 1. THE KEYS, in the table's order.
 ------------------------------------------------------------------------
 
 -- ★ the pass keeps the names and types, for every decider
-same-pass : ∀ (d : Decider) (bs : Once.LinCore.InlineDefs.Bodies) (cs : List CompiledSrc) {acc accᵢ} → Same acc accᵢ
+same-pass : ∀ (d : Decider) (bs : Once.LinCore.Inline.Defs.Bodies) (cs : List CompiledSrc) {acc accᵢ} → Same acc accᵢ
           → Same (ET.srcOrder cs acc) (ET.srcOrder (pass d bs cs) accᵢ)
 same-pass d bs []       s = s
 same-pass d bs (c ∷ cs) s = same-pass d _ cs ((refl , refl) ∷ s)
@@ -64,10 +64,7 @@ any-same : ∀ (P : CanonicalName → Type → Set) {xs ys} → Same xs ys
 any-same P ((n , t) ∷ s) (here p)  = here (subst₂ P n t p)
 any-same P (_ ∷ s)       (there a) = there (any-same P s a)
 
-grade-same : ∀ {xs ys} → Same xs ys → ∀ {m} {x} {A : Once.Spec.Type.Ty m} → GradeIn xs x A → GradeIn ys x A
-grade-same s {x = x} {A} = any-same (λ n T → (n ≡ bare x) × (ET.dcGr T ≡ refGr A)) s
-
--- …and its typed twin: a reference at its definition's type stays one
+-- a reference at its definition's type stays one
 type-same : ∀ {xs ys} → Same xs ys → ∀ {m} {x} {A : Once.Spec.Type.Ty m} → TypeIn xs x A → TypeIn ys x A
 type-same s {zero}  {x} {A} t = any-same (λ n T → (n ≡ bare x) × (T ≡ A)) s t
 type-same s {suc m} ()
@@ -100,7 +97,7 @@ module Walked (σ : ISig) (d : Decider) where
     Refs-map {Ps = DeclIn σ} {Ps′ = DeclIn σ} {Pc = TypeIn pre} {Pp = TypeIn pre} {Pc′ = TypeIn (c ∷ pre)} {Pp′ = TypeIn (c ∷ pre)}
              (λ x → x) (λ {A} {x} t → type-there {c} {pre} {x = x} {A = A} t) (λ {A} {x} t → type-there {c} {pre} {x = x} {A = A} t) e r
 
-  weaken-all : ∀ {c pre} (bs : Once.LinCore.InlineDefs.Bodies) → K.BodiesR pre bs → K.BodiesR (c ∷ pre) bs
+  weaken-all : ∀ {c pre} (bs : Once.LinCore.Inline.Defs.Bodies) → K.BodiesR pre bs → K.BodiesR (c ∷ pre) bs
   weaken-all bs h = All.map (λ {b} r → weaken (proj₂ (proj₂ b)) r) h
 
   -- the definitions before a point of the table's order
@@ -110,7 +107,7 @@ module Walked (σ : ISig) (d : Decider) where
 
   -- ★ the pass keeps them: at each definition, its references were resolved in the
   -- definitions before it, and so are those of the bodies spliced in
-  bodies-pass : ∀ (bs : Once.LinCore.InlineDefs.Bodies) (cs : List CompiledSrc) {acc accᵢ} → Same acc accᵢ
+  bodies-pass : ∀ (bs : Once.LinCore.Inline.Defs.Bodies) (cs : List CompiledSrc) {acc accᵢ} → Same acc accᵢ
               → Bodies (ET.srcOrder cs acc) → Bodies accᵢ → K.BodiesR accᵢ bs
               → Bodies (ET.srcOrder (pass d bs cs) accᵢ)
   bodies-pass bs []       s b bᵢ h = bᵢ

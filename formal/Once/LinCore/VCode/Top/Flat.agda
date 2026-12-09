@@ -1,0 +1,74 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+------------------------------------------------------------------------
+-- Once.LinCore.VCode.Top.Flat (was `VTopFlat`, T4b) — plan 0.159 (D743 item 7, D745, D750): ★ THE
+-- FIRST CATA'S FLAT THEOREM AT ANY `ArchSim`, IN THE APEX ROUTE'S
+-- SPELLING.
+--
+-- `Target/<arch>/VFlat`'s composition (`VCode.Apex.FlatImage.F` → `VCode.Apex.FlatTheorem.T`) at the
+-- simulation's own flat machine (`ArchSim.FS A`), the backend's register
+-- SigOps (`Backend.reg-ops B`) and the simulation's entry frame/registers:
+-- so the image is the compiler's `--vcode` image exactly as
+-- `VCode.Apex.Image.imageV A tbl ir bf k` unfolds (`ExprImage.imageAtV
+-- (fs-numerics (ArchSim.FS A)) (Backend.reg-ops B) k tl mpm`) and the start
+-- is `ArchSim.start A` (`= start-at FS entry-frame entry-regs`, by its
+-- definition). No arch is named (no Sim cone); the arch supplies only its
+-- register facts (`rsig`, `I`, `kg`; per arch `VRSig`/`VInst`, at the sim's
+-- `FS` by unfolding). The optimised core is written out as the compiler's
+-- image spells it, never named (D700).
+------------------------------------------------------------------------
+
+{-# OPTIONS --guardedness #-}
+
+open import Once.Spec.Name using (CanonicalName)
+open import Data.Nat.Base using (ℕ; _≤_)
+open import Data.List.Base using (List)
+open import Data.Bool.Base using (true)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_)
+open import Once.IR.Semantics.Trace using (module Interp)
+open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; module FrameSemantics)
+open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
+open import Once.Adequacy.ArchCorrectness.Interface using (ArchSim; module ArchSim; FlatShows; start-at)
+open import Once.Target.Backend using (Backend; module Backend)
+open import Once.Denotation.Program using (IRFun; irProgram)
+import Once.IR
+import Once.IRTy
+import Once.LinCore.Core.Syntax
+import Once.LinCore.CoreOpt.Rewrite
+import Once.LinCore.CoreOpt.Lifted
+import Once.LinCore.VCode.Emit.RegisterResidue
+import Once.LinCore.Bridge.Program.Build
+import Once.LinCore.Compile.ImageAndFile
+import Once.LinCore.VCode.Apex.FlatImage
+import Once.LinCore.VCode.Apex.FlatTheorem
+
+module Once.LinCore.VCode.Top.Flat {o : CanonicalName} {B : Backend} (A : ArchSim o B) (tbl : List IRFun)
+       (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
+       (bf : Once.LinCore.Bridge.Program.Build.Bridged (fs-numerics (ArchSim.FS A)) (Interp.sig (FrameSemantics.fs-interp (ArchSim.FS A))) tbl ir)
+       (k : ℕ)
+       -- the arch's register facts, at the simulation's machine and the backend's register SigOps
+       (rsig : ∀ (s : Once.LinCore.Core.Syntax.Sig (fs-numerics (ArchSim.FS A))) → Once.LinCore.CoreOpt.Rewrite.isAdd (fs-numerics (ArchSim.FS A)) s ≡ true
+             → FrameSemantics.fs-rsig (ArchSim.FS A) (Once.LinCore.Core.Syntax.Sig.info s) ≡ true)
+       (I : Once.LinCore.VCode.Emit.RegisterResidue.Inst (fs-numerics (ArchSim.FS A)) {ArchSim.FS A} (Backend.reg-ops B))
+       (kg : k ≤ FrameSemantics.fs-gp (ArchSim.FS A)) where
+
+-- ★★ the machine never faults on the compiler's `--vcode` image, from the simulation's start…
+flat-sound : FlatStepsAPI.Sound {ArchSim.FS A} (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Backend.reg-ops B) k (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)) (start-at (ArchSim.FS A) (ArchSim.entry-frame A) (ArchSim.entry-regs A))
+flat-sound = Once.LinCore.VCode.Apex.FlatTheorem.T.flat-sound (ArchSim.FS A) tbl ir bf k (Backend.reg-ops B) (ArchSim.entry-frame A) (ArchSim.entry-regs A)
+               (Once.LinCore.VCode.Apex.FlatImage.F.Lw (ArchSim.FS A) (Once.LinCore.CoreOpt.Lifted.optDefs (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf)))) (Once.LinCore.CoreOpt.Lifted.opt (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.mainCore (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.rs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf))) k (Backend.reg-ops B) (ArchSim.entry-frame A) (ArchSim.entry-regs A)
+                 (Once.LinCore.VCode.Apex.FlatTheorem.T.declT (ArchSim.FS A) tbl ir bf) rsig I kg)
+               (Once.LinCore.VCode.Apex.FlatImage.F.low-image (ArchSim.FS A) (Once.LinCore.CoreOpt.Lifted.optDefs (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf)))) (Once.LinCore.CoreOpt.Lifted.opt (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.mainCore (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.rs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf))) k (Backend.reg-ops B) (ArchSim.entry-frame A) (ArchSim.entry-regs A)
+                 (Once.LinCore.VCode.Apex.FlatTheorem.T.declT (ArchSim.FS A) tbl ir bf) rsig I kg)
+               (Once.LinCore.VCode.Apex.FlatImage.F.low-start (ArchSim.FS A) (Once.LinCore.CoreOpt.Lifted.optDefs (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf)))) (Once.LinCore.CoreOpt.Lifted.opt (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.mainCore (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.rs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf))) k (Backend.reg-ops B) (ArchSim.entry-frame A) (ArchSim.entry-regs A)
+                 (Once.LinCore.VCode.Apex.FlatTheorem.T.declT (ArchSim.FS A) tbl ir bf) rsig I kg)
+
+-- ★★ …and its flat events are master's meaning of the program (CoreOpt composed, D745)
+flat-ir : FlatShows (ArchSim.FS A) (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Backend.reg-ops B) k (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)) (start-at (ArchSim.FS A) (ArchSim.entry-frame A) (ArchSim.entry-regs A)) (irProgram tbl ir)
+flat-ir = Once.LinCore.VCode.Apex.FlatTheorem.T.flat-ir (ArchSim.FS A) tbl ir bf k (Backend.reg-ops B) (ArchSim.entry-frame A) (ArchSim.entry-regs A)
+            (Once.LinCore.VCode.Apex.FlatImage.F.Lw (ArchSim.FS A) (Once.LinCore.CoreOpt.Lifted.optDefs (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf)))) (Once.LinCore.CoreOpt.Lifted.opt (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.mainCore (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.rs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf))) k (Backend.reg-ops B) (ArchSim.entry-frame A) (ArchSim.entry-regs A)
+              (Once.LinCore.VCode.Apex.FlatTheorem.T.declT (ArchSim.FS A) tbl ir bf) rsig I kg)
+            (Once.LinCore.VCode.Apex.FlatImage.F.low-image (ArchSim.FS A) (Once.LinCore.CoreOpt.Lifted.optDefs (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf)))) (Once.LinCore.CoreOpt.Lifted.opt (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.mainCore (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.rs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf))) k (Backend.reg-ops B) (ArchSim.entry-frame A) (ArchSim.entry-regs A)
+              (Once.LinCore.VCode.Apex.FlatTheorem.T.declT (ArchSim.FS A) tbl ir bf) rsig I kg)
+            (Once.LinCore.VCode.Apex.FlatImage.F.low-start (ArchSim.FS A) (Once.LinCore.CoreOpt.Lifted.optDefs (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf)))) (Once.LinCore.CoreOpt.Lifted.opt (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.mainCore (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.rs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf))) k (Backend.reg-ops B) (ArchSim.entry-frame A) (ArchSim.entry-regs A)
+              (Once.LinCore.VCode.Apex.FlatTheorem.T.declT (ArchSim.FS A) tbl ir bf) rsig I kg)

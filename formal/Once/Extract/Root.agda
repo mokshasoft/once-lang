@@ -38,7 +38,7 @@ import Once.Extract.Names as Names
 import Once.Format as Format
 import Once.Inspect as Inspect
 import Once.Measure as Measure
-import Once.LinCore.Emit as Emit
+import Once.LinCore.Compile.Driver as Emit
 
 -- The datatypes the Haskell side builds or reads directly (the arith IR the
 -- test evaluator walks, the IR and type modules' constructors).

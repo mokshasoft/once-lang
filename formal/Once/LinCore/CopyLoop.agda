@@ -5,7 +5,7 @@
 -- Once.LinCore.CopyLoop — plan 0.157 S2 step 7, D513 (2): a list's COPY as a
 -- LOOP, the flat code of the image's one copy step (`lcopy`). A layer of
 -- `LoopL` (`1 + C * Id`, `1 + Id`) has its one link as its LAST word. The copy
--- allocates post-order (`Values.copy`: the tail's cell first), so the loop
+-- allocates post-order (`Core.Values.copy`: the tail's cell first), so the loop
 -- goes down REVERSING the lent list's links (D503), the head marked by tag 0
 -- (the chain's end), and comes back restoring them, building each copy cell
 -- on the copy of the tail. Constant stack, no extra cell; between the image's

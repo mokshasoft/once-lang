@@ -1,0 +1,148 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+------------------------------------------------------------------------
+-- Once.LinCore.VCode.Sim.Owed.Function (was `VFnOwed`, T4b) — plan 0.159 (D724): ★ A KEY NO SUM FOLD'S FINDS ITS
+-- BLOCK'S OWN LOWERING. `VCode.Sim.Base.Assembly.BB.Owed.o-fn` at the lowering's program
+-- (`Prog`, `VCode.Lowering.FindFunction.FB.Prog` over this module's copies: each block's function and trampolines, D743): a
+-- key no recognised sum fold's (`NotSum`) is lowered by `blockFun` as the
+-- image's code (`lowBlock`), which is the related root's function
+-- (`VCode.Sim.Relation.R.rootFun (r-blk p)`), so its index's name finds it (`find-prog`).
+------------------------------------------------------------------------
+
+{-# OPTIONS --guardedness #-}
+
+open import Data.Nat using (ℕ; _<_; s≤s; z≤n)
+open import Data.List.Relation.Unary.Any using (here; there)
+import Data.Nat
+open import Data.Integer.Base using (ℤ)
+open import Data.Bool.Base using (Bool)
+open import Data.List.Base using (List; length)
+open import Data.List.Membership.Propositional using (_∈_)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Product.Base using (_×_; _,_)
+open import Data.Empty using (⊥-elim)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; trans; cong)
+open import Once.Spec.Numerics using (TargetNum)
+open import Once.IR.Semantics.Trace using (FFIAnswers)
+open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
+open import Once.CCC.FrameSemantics using (FrameSemantics)
+open import Once.CCC.Machine.SMCore using (AbstractInstr; StoredValue)
+open import Once.CCC.Label using (e-fn)
+
+module Once.LinCore.VCode.Sim.Owed.Function
+  (fmt : TargetNum) (ans : FFIAnswers)
+  (bw : Base → ℕ)
+  where
+
+open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; Tm; LF∙; Sig; μt)
+open import Once.LinCore.CoreOpt.Rewrite fmt using (sumFold?)
+open import Once.LinCore.Image.Machine fmt bw using (Key; BSig; bsig; kbody1; kbodyω; kfold; kbfold; kobs; kcopy; kfree; ktr1; ktrω; ktro; ktrc; ktrf)
+open import Once.LinCore.Image.Universe fmt bw using (Univ; allK; univ; module In; module ProgramW)
+open import Once.LinCore.Lower fmt bw using (nameOf; idx)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; module Machine)
+open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; module ProgramV; cellW; muLay)
+open import Once.LinCore.Core.Values fmt bw using (wsz)
+open import Once.LinCore.VCode.Arm.ListSum.ImageRun fmt ans bw using (SumInv; sum-inv; sumFold-inv)
+open import Once.LinCore.VCode.Sim.Base.WhichCall fmt ans bw using (SumKey; NotSum; sk)
+open import Once.LinCore.LabelsI fmt ans bw using (nameOf-inj)
+import Once.LinCore.VCode.Lowering.FindFunction
+import Once.LinCore.VCode.Sim.Relation
+
+-- ★ D749: the program over the evidence is `vprog`, at a VARIABLE universe equation `eV` (the evidence
+-- stuck at `subst … eV`: nothing evaluated). At `refl` (`F.Prog≡vprog`) it is checked by comparing this
+-- module's copies only; stated at `refl` directly, both sides are reduced into the evidence (D700)
+module GV {Γ} (ds : Defs Γ) (f : LTm Γ One One) (V : Univ) (eV : univ ds f ≡ V) where
+  open ProgramW ds f V eV using (U; blocks-all)
+  open ProgramV ds f V eV using (funsOf; vprog)
+
+  prog≡ : funsOf (allK U) blocks-all 0 ≡ vprog
+  prog≡ = refl
+
+module F {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
+         (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
+         (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) where
+  open ProgramW ds f (univ ds f) refl using (U; ncty; blocks-all; blocks-in)
+  open Lowering U ncty using (blockFun; sumFoldOr; lowBlock)
+  open In U using (CIn; lookupA)
+  open ProgramV ds f (univ ds f) refl using (funsOf; mainV; vprog)
+  open Once.LinCore.VCode.Lowering.FindFunction.FB fmt ans bw ds f {FS} ldConst fr using (skip1; find-block0; block-sum)
+  open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf using (rootFun; r-blk)
+
+  private
+    -- a fold the recogniser reads is a sum fold's key
+    sumKey : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} (alg : Tm Γ′ E (LF∙ F A) A) {c s hf}
+           → sumFold? F alg ≡ just (c , s , hf) → SumInv F alg c s hf → SumKey (kfold ds′ F alg)
+    sumKey ds′ F alg q (sum-inv _) = sk q
+
+    -- no sum fold's: the recogniser reads nothing, the block is the image's code
+    foldLow : ∀ j {Γ′} (ds′ : Defs Γ′) F {E A} (alg : Tm Γ′ E (LF∙ F A) A) (e : CIn _)
+            → NotSum (kfold ds′ F alg) → (m : Maybe (ℤ × Sig × Bool)) → sumFold? F alg ≡ m
+            → sumFoldOr ds′ j F alg e m ≡ lowBlock j (kfold ds′ F alg) e
+    foldLow j ds′ F alg e ns nothing          q = refl
+    foldLow j ds′ F alg e ns (just (c , s , hf)) q = ⊥-elim (ns (sumKey ds′ F alg q (sumFold-inv F alg q)))
+
+  -- ★ a key no sum fold's: its block function is its block's own lowering
+  block-low : ∀ j {σ} (κ : Key σ) (e : CIn _) → NotSum κ → blockFun j κ e ≡ lowBlock j κ e
+  block-low j (kfold ds′ F alg) e ns = foldLow j ds′ F alg e ns (sumFold? F alg) refl
+  block-low j (kbody1 _ _ _)   e ns = refl
+  block-low j (kbodyω _ _ _)   e ns = refl
+  block-low j (kbfold _ _ _ _) e ns = refl
+  block-low j (kobs _ _ _)     e ns = refl
+  block-low j (kcopy _)        e ns = refl
+  block-low j (kfree _)        e ns = refl
+  block-low j (ktr1 _ _ _)     e ns = refl
+  block-low j (ktrω _ _ _)     e ns = refl
+  block-low j (ktro _ _ _)     e ns = refl
+  block-low j (ktrc _ _)       e ns = refl
+  block-low j (ktrf _ _)       e ns = refl
+
+  -- the sealed evidence lookup is the program's (`Image.Universe.ProgramW.blocks-in` is opaque)
+  opaque
+    unfolding blocks-in
+    blocks-in≡ : ∀ {σ} {κ : Key σ} (p : (σ , κ) ∈ allK U) → lookupA blocks-all p ≡ blocks-in p
+    blocks-in≡ p = refl
+
+  -- the related root's function, unfolded
+  root≡ : ∀ {σ} {κ : Key σ} (p : (σ , κ) ∈ allK U) → lowBlock (idx p) κ (blocks-in p) ≡ rootFun (r-blk p)
+  root≡ p = refl
+
+  -- ★ the lowering's program, as the compiler emits it (`ProgramV.vprog`: main is the image's start body,
+  -- never found by a call; D743), over this module's copies (D700: a block's evidence spelled in two module
+  -- copies is compared by evaluating the universe's evidence)
+  Prog : List (VFun ℕ)
+  Prog = funsOf (allK U) blocks-all 0
+
+  -- ★ D749: it is the compiler's `ProgramV.vprog` (`GV.prog≡` at `refl`)
+  Prog≡vprog : Prog ≡ vprog
+  Prog≡vprog = GV.prog≡ ds f (univ ds f) refl
+
+  private
+    e-fn-inj : ∀ {a b} → e-fn a ≡ e-fn b → a ≡ b
+    e-fn-inj refl = refl
+
+    idx< : ∀ {A : Set} {x : A} {xs} (p : x ∈ xs) → idx p < length xs
+    idx< (here _)  = s≤s z≤n
+    idx< (there p) = s≤s (idx< p)
+
+  -- ★★ a block's name finds its function in it (`VCode.Lowering.FindFunction.FB.find-prog`, at this module's copies)
+  find-prog : ∀ {σ} {κ : Key σ} (p : (σ , κ) ∈ allK U)
+            → Machine.findFn {FS} {ℕ} Data.Nat._≟_ ldConst fr Prog (e-fn (nameOf (idx p)))
+              ≡ just (blockFun (idx p) κ (lookupA blocks-all p))
+  find-prog p = find-block0 (allK U) blocks-all p
+
+  -- ★★ D724 `o-fn` at `Pv = Prog`: a key no sum fold's finds its root's function
+  o-fn-proof : ∀ {σ′ : BSig} {κ : Key σ′} (p : (σ′ , κ) ∈ allK (univ ds f)) → NotSum κ
+             → Machine.findFn {FS} {ℕ} Data.Nat._≟_ ldConst fr Prog (e-fn (nameOf (idx p))) ≡ just (rootFun (r-blk p))
+  o-fn-proof {κ = κ} p ns =
+    trans (find-prog p)
+      (cong just (trans (block-low (idx p) κ (lookupA blocks-all p) ns)
+                   (trans (cong (lowBlock (idx p) κ) (blocks-in≡ p)) (root≡ p))))
+
+  -- ★ the recognised fold's (`VCode.Sim.Base.Assembly.BB`'s `fP`) at the same `Prog` (`VCode.Lowering.FindFunction.FB.find-fold` at this module's copies)
+  find-fold : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} (alg : Tm Γ′ E (LF∙ F A) A) (p : (bsig (just E) (μt F) A , kfold ds′ F alg) ∈ allK (univ ds f)) {r}
+            → sumFold? F alg ≡ just r
+            → Machine.findFn {FS} {ℕ} Data.Nat._≟_ ldConst fr Prog (e-fn (nameOf (idx p)))
+              ≡ just (Lowering.sumFoldFun (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (idx p) (wsz E)
+                        (cellW (muLay F) (wsz (LF∙ F (μt F)))) r)
+  find-fold ds′ F alg p q = trans (find-prog p) (cong just (block-sum (idx p) ds′ F alg (lookupA blocks-all p) q))

@@ -27759,7 +27759,11 @@ type checker's linker as D523 (1) said: the linker's output feeds the proved fro
 definitions arrive so). Not a core pass: core terms have no weakening along the label table (each body is typed
 over its prefix), and the bridge sees the body as an expression anyway. Measured (`list-sum` owned, N = 20000):
 the fold 330 → 217 instructions per element, answers unchanged. Unused definitions still get their entries
-(code size): removed when the size switch is measured with the rest.
+(code size): removed when the size switch is measured with the rest. *Amended (T4b, 2026-12-09): the inlining
+is inside the proof since D753.* `LinCore.Inline.Meaning.inline-meaning` proves the inlined table's meaning
+equal to the original's for every decider, and `Adequacy.VCodeCorrect` states the `--vcode` file over the inlined sources
+(D754). The modules are now `LinCore.Inline.Defs` (was `InlineDefs`) and `LinCore.Compile.Driver.srcsAtᵛ` (was
+`Emit.srcsAtᵛ`), D755.
 
 **D625 (2026-12-06, unattended under keep-going, for review): a core pass before the image, and the first fold
 schema at the fold's block (plan 0.159 T1 b, c; `--vcode` only, unproved).** (1) `LinCore.CoreOpt`, run on the
@@ -29732,3 +29736,48 @@ own SigOps.**
 - **Resource claims over the compiler** (the user, plan 0.159 T4e). `NoLeak`, `BoundedStack` and `NoCopy` are stated over the slot path's image at `srcModule Heap false`. They are to quantify over every setting, at the image the driver emits, so no codegen path can bypass them.
 - **The merge waits for the slot path's retirement** (the user, plan 0.159 T5). Every slot-path feature that makes sense is migrated to `--vcode` in the form hand asm calls for. Then `--vcode` becomes the default and Certified's top, and the slot path is deleted.
 
+### D755 — T4b layout: LinCore and the `--vcode` proof get hierarchical names; parallel-agent splits merged back (plan 0.159 T4b, 2026-12-09)
+
+- **What moved.** 340 modules (328 under `LinCore`, 12 per-arch) took hierarchical, descriptive names. Each moved module's header records its old name ("was `Old`, T4b"); merged modules record each member's under its section banner.
+  - Shared core: `Core.{Syntax,Meaning,FlatTypes,Values,Show}`, `Events.Semantics`, `Bridge.{IR,Expr,Program}.*`, `Linearity.*`, `Image.{Machine,Universe,Configurations,…}`, `Machine.*`, `Compile.{Driver,ImageAndFile,Loader}`, `Apex.*` (with `Apex.Arch.*`), `Resources.StackBound`, `CoreOpt.*`, `Inline.*`.
+  - The register path: `VCode.{Syntax,Compile.*,Emit.*,Sim.*,Arm.*,Trace.*,Check.*,Shape.*,Image.*,Apex.*,Top.*}`. Per arch: `CCC.Target.<arch>.VCode.{Instantiation,RegisterAdd,Top,TopLink}`.
+  - Slot-path modules keep their names. T5 moves the helpers the register path shares out of them, then deletes them.
+- **Merged** (one concern, split only for ownership):
+  - `VCode.Shape.Lowering` from the 12 wave-4 `VShL*` modules: one mutual induction over the lowering, in sections. It checks in 47 s and 2.0 GB.
+  - `VCode.Sim.Trampoline` from the 3 `VTrPt*` modules, with inner `OneShot`, `ManyUse` and `Copy`.
+  - `VCode.Check.LivenessConverges` from `VPvConv` and `VPvFix`.
+- **Splits kept, each for a reason:**
+  - Layering, or a merge would make an import cycle: `VCode.Sim.Base.*` and `VCode.Check.LivenessRounds`.
+  - D700 spellings, each statement in one spelling and compared once: `VCode.Apex.{Lowered*,MainShape,MainSpelling}`, `VCode.Image.Symbols*`, the image equations.
+  - Time near the cap:
+    - `Sim.Exchange.{CaseKit,OldNil,OldCons}`: 56 s together.
+    - `Sim.Step.Header*`: 74 s together.
+    - `Emit.Step`: 61 s alone.
+    - `Sim.Land.ListCopy*`: measured merged at 55 s and 2.3 GB, so the merge was undone.
+  - Cone: `VCode.Trace.Residue`/`ResidueLowering`.
+  - `Apex.Arch.*`: build time, shared with the slot path; revisited at T5.
+- **Deleted, unwired and superseded:**
+  - `ApexOfO`, `ApexOfV`: by `VCode.Top.Route`.
+  - `VApexE`: by `VCode.Apex.EmissionFacts`.
+  - `VImgSymTop`: by `VCode.Top.File`.
+  - `VShMain`, `VShProg`: by `VCode.Shape.Program`.
+  - The 15 per-arch `{VFlat,VLowered,VLoweredS,VApexFile,VArchFacts}`: by `VCode.{Top,TopLink}`, the D750 route.
+- **Wired.** `VCode.Arm.Monoid.ForwardFold` (was `FoldMonoid`, D685) is imported by `Adequacy.VCodeCorrect`, so the roots check it.
+- **Stale texts.**
+  - The "EXPERIMENTAL / OUTSIDE the proof" headers of `fileAtᵛ`, `fileOfᵛ`, `VCode.Compile.Emit`, `CoreOpt.Rewrite` and `Inline.Defs` now name the theorem that covers them (D754, D745, D753).
+  - The CLI's `--vcode` "not yet covered by the verification" warning is removed.
+  - D624 is amended.
+  - `Inline.Bridged.grade-same` was unused and is removed.
+  - The per-arch roots' headers have no InlineMeaning premise.
+- **No meaning changed.**
+  - No statement, Spec or codegen change, no postulate.
+  - `make agda` exits 0 on Certified and on the three per-arch roots.
+  - The asm diff of `once --vcode` before and after over 47 files × 3 arches gives 0 DIFF: 57 SAME, and 84 that fail identically on both compilers.
+- **Measured** (fresh process, before → after):
+
+  | top | before | after |
+  |---|---|---|
+  | Certified | 54.6 s, 3.76 GB, 1000 modules, 394 MB | 55.0 s, 3.63 GB, unchanged cone |
+  | per-arch roots | 43–45 s, 3.0–3.4 GB, 790–795 modules, 310 MB | 42–43 s, 3.1–3.4 GB, 775–780 modules, 305 MB |
+
+  - The layout is not the slimming. Per-arch pruning, instantiate-once and `opaque` remain T4b work.

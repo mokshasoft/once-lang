@@ -28,7 +28,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Function using (case_of_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
-open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
+open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore using (StoredValue; AbstractTrace; AbstractInstr; instr-ctrl; c-label; module AllocState; module LocState)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
@@ -38,17 +38,17 @@ module Once.LinCore.CopyStepSim
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt
-open import Once.LinCore.Values fmt bw
-open import Once.LinCore.Code fmt bw using (Sh; _∣_; Stk; Slots; see; Cfg; _∥_; _∷ˢ_; vw; ln)
-open import Once.LinCore.Image fmt bw
-open import Once.LinCore.Keys fmt bw
+open import Once.LinCore.Core.Syntax fmt
+open import Once.LinCore.Core.Values fmt bw
+open import Once.LinCore.Image.Configurations fmt bw using (Sh; _∣_; Stk; Slots; see; Cfg; _∥_; _∷ˢ_; vw; ln)
+open import Once.LinCore.Image.Machine fmt bw
+open import Once.LinCore.Image.Universe fmt bw
 open Univ using (nus)
 open import Once.LinCore.Layout fmt bw
 open import Once.LinCore.Lower fmt bw using (jl; module Lowering)
 open import Once.LinCore.LowAt fmt ans bw using (Inside; in-trans; in-r; in-∷; module At)
 open import Once.LinCore.PointAt fmt ans bw using (module Fetch)
-open import Once.LinCore.ImagePt fmt ans bw using (Sub; next)
+open import Once.LinCore.Image.ProgramPoints fmt ans bw using (Sub; next)
 open import Once.LinCore.StepLocal fmt ans bw using (module Loc)
 import Once.LinCore.Moves
 open import Once.LinCore.CopyLoop using (cat; cat-++; copyPieces)
@@ -59,7 +59,7 @@ import Once.LinCore.CopyLoopAll
 import Once.LinCore.LowerSimL
 open import Once.LinCore.LowerSim fmt ans bw using (module Sim)
 open import Once.LinCore.Words fmt ans bw
-open import Once.LinCore.Events fmt ans bw using (cnt; δ; δ-same; Sized; freesOf)
+open import Once.LinCore.Events.Semantics fmt ans bw using (cnt; δ; δ-same; Sized; freesOf)
 open import Once.LinCore.LiveRun fmt ans bw using (LiveId; FreshAl; StepFx; kt)
 open import Data.Empty using (⊥)
 open import Once.LinCore.CopySpine fmt ans bw using (wL)

@@ -23,12 +23,12 @@ open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi; 
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Codegen.RoomChecks using (room-checks)
-open import Once.LinCore.Flat using (Base; int; float; Lit)
-open import Once.LinCore.Loader using (bw; ldConst)
-import Once.LinCore.ExprBuild
-import Once.LinCore.ExprImage
-import Once.LinCore.StackBound
-open import Once.LinCore.ApexImage using (StackOK; module StackFacts)
+open import Once.LinCore.Core.FlatTypes using (Base; int; float; Lit)
+open import Once.LinCore.Compile.Loader using (bw; ldConst)
+import Once.LinCore.Bridge.Program.Build
+import Once.LinCore.Compile.ImageAndFile
+import Once.LinCore.Resources.StackBound
+open import Once.LinCore.Apex.ImageInterface using (StackOK; module StackFacts)
 import Once.LinCore.Chosen
 
 module Once.LinCore.StackApex where
@@ -37,16 +37,16 @@ module At (FS : FrameSemantics) (srcs : List CompiledSrc) {T : Type} (pm : T <: 
   open FlatMachine {FS} using (FlatState; exec-flat)
   open FlatState using (floc; falloc; fpc; fret)
   open AllocState using (frame-slots; saved-frames)
-  open Once.LinCore.StackBound {FS} using (F; Inv)
+  open Once.LinCore.Resources.StackBound {FS} using (F; Inv)
 
-  tl = Once.LinCore.ExprBuild.srcOrder (fs-numerics FS) srcs []
+  tl = Once.LinCore.Bridge.Program.Build.srcOrder (fs-numerics FS) srcs []
 
   -- the chosen lowering's facts (`Chosen.stack`, D533)
   S = Once.LinCore.Chosen.stack FS srcs pm
 
   -- the program the claim is about
   P : AbstractTrace
-  P = room-checks (Once.LinCore.ExprImage.imageAt (fs-numerics FS) (FrameSemantics.fs-gp FS) tl pm)
+  P = room-checks (Once.LinCore.Compile.ImageAndFile.imageAt (fs-numerics FS) (FrameSemantics.fs-gp FS) tl pm)
 
   -- ★ at every step a run from a start state has not halted at, the frames in use
   -- are `F` of where it is

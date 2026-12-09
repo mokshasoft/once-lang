@@ -5,7 +5,7 @@
 -- Once.Adequacy.CoreArch — plan 0.146 B1.7 step 3 (D466): ★ THE
 -- COMPILER'S FILE ON EACH ARCH (what `Adequacy.Compile.ArchCorrect` asks).
 --
--- The compiler's file (`LinCore.Emit.coreFileOf`) of a program is its new
+-- The compiler's file (`LinCore.Compile.Driver.coreFileOf`) of a program is its new
 -- image's (`LinCore.CoreFile.Prog.core-is`), so on each arch (its `ArchSim`,
 -- `ArchCorrectness.<Arch>.Sim`):
 --   * it is what the assembler demands (`LinCore.Top.Program.file-wf★`; a
@@ -39,7 +39,7 @@ open import Once.Module using (moduleSig)
 open import Once.Target.Arch using (Arch; x86-64; x86-32; riscv64; arch-numerics)
 open import Once.Compile using (moduleToIR; moduleTable)
 open import Once.Compile.Emit using (FileOf; entry-owner)
-open import Once.LinCore.Emit using (coreFileOf)
+open import Once.LinCore.Compile.Driver using (coreFileOf)
 open import Once.LinCore.CoreArchG using (Glue)
 open import Once.Adequacy.FileRun using (AsmWF-of; run-file)
 import Once.CCC.Codegen.AllocExpandClasses

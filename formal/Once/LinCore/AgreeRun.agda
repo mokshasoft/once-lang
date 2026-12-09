@@ -4,7 +4,7 @@
 ------------------------------------------------------------------------
 -- Once.LinCore.AgreeRun — plan 0.146 B1.5 (D445, D448): THE MACHINE AGREES
 -- WITH AN IMAGE RUN THE WORLD ANSWERED. An image run whose calls the
--- interpretation's world answered (`Total.WTr`, from the history `L`)
+-- interpretation's world answered (`Events.Total.WTr`, from the history `L`)
 -- meets the machine's world at every op step (`RunWord.AgreesAll`), given
 -- what an op owes at the machine (`o-op`, `o-opend`: the sigop at a state
 -- whose log is the history computes the op's contract path). By induction
@@ -29,7 +29,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Event using (SigOpEvent)
 open import Once.IR.Semantics.Trace using (FFIAnswers; Interp; callEvent)
-open import Once.LinCore.Flat using (Base)
+open import Once.LinCore.Core.FlatTypes using (Base)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
@@ -39,32 +39,32 @@ module Once.LinCore.AgreeRun
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt using (Sig; sdom; scod; ⌜_⌝; toF; LTm; One; Defs; lid; _∘l_; _⊗l_; ρl; ρl⁻; lul; lul⁻; lassoc; lassoc⁻; lswap; dup; drop; linl; linr; lcase; lzero; ldist; lIn; lOutμ; lcata; lclo; lapp; lend; blift; bfst; bsnd; bcaseE; bout; bcopy; bapp; llam; llamω; llamωᶜ; levω; lev; bev; lunf; lout; lconst; lop; liter)
-open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
+open import Once.LinCore.Core.Syntax fmt using (Sig; sdom; scod; ⌜_⌝; toF; LTm; One; Defs; lid; _∘l_; _⊗l_; ρl; ρl⁻; lul; lul⁻; lassoc; lassoc⁻; lswap; dup; drop; linl; linr; lcase; lzero; ldist; lIn; lOutμ; lcata; lclo; lapp; lend; blift; bfst; bsnd; bcaseE; bout; bcopy; bapp; llam; llamω; llamωᶜ; levω; lev; bev; lunf; lout; lconst; lop; liter)
+open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
 open import Once.IR.Semantics.Trace using (T)
-open import Once.LinCore.NbEPLinCore fmt ans using (opF)
-open import Once.LinCore.Events fmt ans bw using (er; OpPath; Run; gives; ios; ios-weave; Io; io-call; io-halt; halted)
-open import Once.LinCore.Values fmt bw using (MV; mvF; mone; Trace; alloc; free; peek; tmp; io; stp)
-open import Once.LinCore.Code fmt bw using (Sh; Cfg)
-open import Once.LinCore.Image fmt bw using (Codeᴵ; halted)
-open import Once.LinCore.ImageRun fmt ans bw using (halted-stuck; Ret; StepI)
-open import Once.LinCore.ImageSim fmt ans bw using (StepsI; done; _⟫_)
-open import Once.LinCore.Total fmt ans bw using (World; WTr)
-open import Once.LinCore.StepOp fmt ans bw using (module Agree; evsOf; ioEvent)
-open import Once.LinCore.Keys fmt bw using (Univ; module Univ)
+open import Once.LinCore.Core.Meaning fmt ans using (opF)
+open import Once.LinCore.Events.Semantics fmt ans bw using (er; OpPath; Run; gives; ios; ios-weave; Io; io-call; io-halt; halted)
+open import Once.LinCore.Core.Values fmt bw using (MV; mvF; mone; Trace; alloc; free; peek; tmp; io; stp)
+open import Once.LinCore.Image.Configurations fmt bw using (Sh; Cfg)
+open import Once.LinCore.Image.Machine fmt bw using (Codeᴵ; halted)
+open import Once.LinCore.Image.Run fmt ans bw using (halted-stuck; Ret; StepI)
+open import Once.LinCore.Image.Simulation fmt ans bw using (StepsI; done; _⟫_)
+open import Once.LinCore.Events.Total fmt ans bw using (World; WTr)
+open import Once.LinCore.Machine.OpStep fmt ans bw using (module Agree; evsOf; ioEvent)
+open import Once.LinCore.Image.Universe fmt bw using (Univ; module Univ)
 open Univ using (ops)
 open import Once.LinCore.StepIos fmt ans bw using (module IosG)
 open import Once.LinCore.Global fmt ans bw using (module Relate)
-import Once.LinCore.BudgetSound
-module BudgetSound = Once.LinCore.BudgetSound fmt ans bw
-open import Once.LinCore.NoHalt fmt ans bw using (IsCall; NoHalt; gives-nh; op-elim)
+import Once.LinCore.Events.BudgetSound
+module BudgetSound = Once.LinCore.Events.BudgetSound fmt ans bw
+open import Once.LinCore.Image.NoHalt fmt ans bw using (IsCall; NoHalt; gives-nh; op-elim)
 
 ------------------------------------------------------------------------
 -- 2. ★ The machine agrees along an image run the world answered
 ------------------------------------------------------------------------
 
 open import Once.LinCore.Labels fmt ans bw using (module NoLabels)
-open import Once.LinCore.Keys fmt bw using (module Program)
+open import Once.LinCore.Image.Universe fmt bw using (module Program)
 open import Once.LinCore.RunWord fmt ans bw using (module RunW)
 open import Function using (case_of_)
 
@@ -113,7 +113,7 @@ module AR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
          in (λ fs lg → subst (λ E → OpVal s x y E fs) e (A fs lg)) , trans H (cong (L ++_) e))
       run w
     where
-      -- (an op's run split once, in `NoHalt`)
+      -- (an op's run split once, in `Image.NoHalt`)
       Goal : MV ⌜ scod s ⌝ → ℕ → ℕ → Trace → Set
       Goal y n n′ t = ∀ {L L₁} → WTr Wι L t L₁ → (∀ fs → LocState.ev-log (floc fs) ≡ L → OpVal s x y (evsOf t) fs) × (L₁ ≡ L ++ evsOf t)
 
@@ -167,7 +167,7 @@ module AR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       quiet-io : ∀ {L L₁} t → ios t ≡ [] → WTr Wι L t L₁ → L₁ ≡ L ++ evsOf t
       quiet-io {L} t q w = trans (quiet (subst (λ p → WTrIo L p _) q (to-io t w))) (cong (λ p → L ++ map ioEvent p) (sym q))
 
-      -- by the step's case (`step-case`: the one split on a step, in `StepOp`)
+      -- by the step's case (`step-case`: the one split on a step, in `Machine.OpStep`)
       by-case : ∀ {sh U′ sh′ U″} {c : Codeᴵ sh U′} {r : Ret U′ T} {m n t} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T} {m′ n′}
                 {st : StepI c r m n t c′ r′ m′ n′} → StepCase st → ∀ {L L₁} → WTr Wι L t L₁
               → (∀ fs → Related c r m n fs → LocState.ev-log (floc fs) ≡ L → Agrees st fs) × ((c′ ≡ halted) ⊎ (L₁ ≡ L ++ evsOf t))

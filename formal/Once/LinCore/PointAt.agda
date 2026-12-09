@@ -29,7 +29,7 @@ open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
-open import Once.LinCore.Flat using (Base)
+open import Once.LinCore.Core.FlatTypes using (Base)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
@@ -39,17 +39,17 @@ module Once.LinCore.PointAt
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt
-open import Once.LinCore.Flat using (Base; Lit)
-open import Once.LinCore.NbEPLinCore fmt ans
-open import Once.LinCore.Code fmt bw using (Sh; _∣_)
-open import Once.LinCore.Image fmt bw
-open import Once.LinCore.Keys fmt bw
+open import Once.LinCore.Core.Syntax fmt
+open import Once.LinCore.Core.FlatTypes using (Base; Lit)
+open import Once.LinCore.Core.Meaning fmt ans
+open import Once.LinCore.Image.Configurations fmt bw using (Sh; _∣_)
+open import Once.LinCore.Image.Machine fmt bw
+open import Once.LinCore.Image.Universe fmt bw
 open import Once.LinCore.Layout fmt bw
-open import Once.LinCore.Values fmt bw using (wsz)
+open import Once.LinCore.Core.Values fmt bw using (wsz)
 open import Once.LinCore.Lower fmt bw
 open import Once.LinCore.MoveCode using (mvPS; mvSP)
-open import Once.LinCore.ImagePt fmt ans bw using (Sub; Pt; at; disp)
+open import Once.LinCore.Image.ProgramPoints fmt ans bw using (Sub; Pt; at; disp)
 open import Once.LinCore.LowAt fmt ans bw using (Inside; in-trans; in-l; in-r; in-∷; module At)
 open import Once.LinCore.Labels fmt ans bw using (module NoLabels)
 open import Once.LinCore.EntriesI fmt ans bw using (module ImgE)
@@ -79,7 +79,7 @@ module Fetch {FS : FrameSemantics} where
 module Ctl {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
            (ldConst : ∀ {b} → Lit b → AbstractInstr)
            (ld-nl : ∀ {b} (v : Lit b) → NoLabels.mark {FS} (ldConst v) ≡ nothing) where
-  open import Once.LinCore.KeysRun fmt ans bw using (module ProgramRun)
+  open import Once.LinCore.Image.UniverseRun fmt ans bw using (module ProgramRun)
   open Program ds f using (U; blocks-in; start-in)
   open Program ds f using (ncty)
   open In U

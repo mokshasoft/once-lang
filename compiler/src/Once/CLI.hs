@@ -353,15 +353,14 @@ emitWarnings requireLinear arch src m = do
   where notLinearPrefix = T.pack "warning: not linear"
 
 -- | The assembly of a resolved module: the verified compiler's file (plan 0.146
--- D466: the linear core's image of a program, `Once.LinCore.Emit.assemblyCore`).
+-- D466: the linear core's image of a program, `Once.LinCore.Compile.Driver.assemblyCore`;
+-- with `--vcode`, the register lowering's, proved by `Once.Adequacy.VCodeCorrect`, D754).
 assemblyOf :: BuildOptions -> Bridge.Arch -> Bridge.Resolved -> IO (Either T.Text T.Text)
 assemblyOf opts arch mod_ = do
   when (buildUnchecked opts) $
     hPutStrLn stderr ("warning: --unchecked: the program has no room checks. Running out of memory (stack or "
                       ++ "cells) is not detected, so the verification does not cover this build: a run that "
                       ++ "runs out writes past its region.")
-  when (buildVCode opts) $
-    hPutStrLn stderr "warning: --vcode: an experimental lowering (plan 0.159 R2), not yet covered by the verification."
   pure (Bridge.assemblyFromModule (buildOptimize opts) (buildAlloc opts) (buildInlineAlloc opts) (buildUnchecked opts) (buildVCode opts) (buildInlineAll opts) arch mod_)
 
 runVerifiedBuild :: BuildOptions -> FilePath -> Bridge.Arch -> T.Text -> Bridge.Resolved

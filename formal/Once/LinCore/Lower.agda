@@ -37,7 +37,7 @@ open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Unit using (⊤; tt)
 open import Data.Empty using (⊥)
 open import Once.Spec.Numerics using (TargetNum)
-open import Once.LinCore.Flat using (Base)
+open import Once.LinCore.Core.FlatTypes using (Base)
 import Once.Spec.Type as ST
 import Once.SigOp.Info
 open import Once.Spec.Name using (CanonicalName; canonical)
@@ -56,14 +56,14 @@ module Once.LinCore.Lower
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt
-open import Once.LinCore.Flat using (FTy; Base; Lit)
+open import Once.LinCore.Core.Syntax fmt
+open import Once.LinCore.Core.FlatTypes using (FTy; Base; Lit)
 open import Once.IR.Semantics.Trace using (call)
 open Sig using (info; sA)
-open import Once.LinCore.Code fmt bw using (Sh; _∣_)
-open import Once.LinCore.Image fmt bw
-open import Once.LinCore.Values fmt bw using (wsz; hdr)
-open import Once.LinCore.Keys fmt bw
+open import Once.LinCore.Image.Configurations fmt bw using (Sh; _∣_)
+open import Once.LinCore.Image.Machine fmt bw
+open import Once.LinCore.Core.Values fmt bw using (wsz; hdr)
+open import Once.LinCore.Image.Universe fmt bw
 open Univ using (tys; nus; cts; lct)
 open import Once.LinCore.Layout fmt bw
 
@@ -83,7 +83,7 @@ inMem (ST.b-+ _ _) = true
 inMem _            = false
 
 -- a SigOp's base type as a flat type (`flat`, under a name no machine module shares)
-flatB : ∀ {A} → ST.Base ST.∅ₖ A → FTy Once.LinCore.Flat.Base
+flatB : ∀ {A} → ST.Base ST.∅ₖ A → FTy Once.LinCore.Core.FlatTypes.Base
 flatB = flat
 
 ------------------------------------------------------------------------
@@ -127,7 +127,7 @@ lentW false k d = d
 lentW-eq : ∀ {A : Set} {x : A} {xs} (b : Bool) (k : b ≡ true → x ∈ xs) d (e : b ≡ true) → lentW b k d ≡ idx (k e)
 lentW-eq true k d refl = refl
 
--- a cell's header: `Values.hdr` (D471)
+-- a cell's header: `Core.Values.hdr` (D471)
 
 -- the address of a cell's contents (`Input1` the cell), as a view: past the
 -- header, or, for no words (an address there would be outside the block),
@@ -141,7 +141,7 @@ contentsAddr (suc _) = addr-at hdr
 --
 -- `ldConst` loads a base constant into `Output` (the target's encoding of a
 -- word, a parameter until B1.7 wires the path); `ncty` is the universe's
--- fact that a ν's contents type is a cell type (`Keys.Program.ncty`, D486).
+-- fact that a ν's contents type is a cell type (`Image.Universe.Program.ncty`, D486).
 ------------------------------------------------------------------------
 
 module Lowering (U : Univ)
@@ -538,7 +538,7 @@ module Lowering (U : Univ)
   blocksOf ((σ , κ) ∷ ks) ev j = lowBlock j κ (ev (here refl)) ++ tramp j κ ++ blocksOf ks (λ p → ev (there p)) (suc j)
     where open import Relation.Binary.PropositionalEquality using (refl)
 
--- ★ D487: over the universe computed once (`Keys.ProgramW`): every use reads the same lists
+-- ★ D487: over the universe computed once (`Image.Universe.ProgramW`): every use reads the same lists
 module Program′W {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b → AbstractInstr)
                  (V : Univ) (eV : univ ds f ≡ V) where
   open ProgramW ds f V eV using (U; blocks-in; start-in; ncty)

@@ -4,9 +4,9 @@
 -- Once.LinCore.Top — plan 0.146 B1.7 step 3, B1.7c (D460–D465): ★ THE
 -- COMPILED PROGRAM'S NEW IMAGE, ON ANY ARCH, FROM MASTER'S APEX PREMISES.
 --
--- The front end gives the bridge's facts (`ExprLinked.bridged`: the module
+-- The front end gives the bridge's facts (`Bridge.Program.Linked.bridged`: the module
 -- compiles to `ir`, its table's names are distinct, its table is `tbl`, it is
--- linked against the interpretation's signatures); the apex (`Apex.NewImage`)
+-- linked against the interpretation's signatures); the apex (`Apex.Arch.Image.NewImage`)
 -- turns them, with what the image still owes (`Owed`, B1.7b), into the
 -- program's trace on the arch (`ArchSim`: x86-64, x86-32 and riscv64 are
 -- `ArchCorrectness.<Arch>.Sim`).
@@ -38,7 +38,7 @@ open import Once.IR using (Heap)
 open import Once.Compile.Main using (EffUU)
 open import Once.CompileSrc using (srcModule; mainOf)
 open import Once.Compile.Source using (CompiledSrc)
-open import Once.LinCore.Emit using (fileOf)
+open import Once.LinCore.Compile.Driver using (fileOf)
 open import Once.CCC.Codegen.ImageExterns using (image-externs)
 open import Once.Denotation.Program using (IRFun; NamesDistinct)
 open import Once.IR.Semantics.Trace using (module Interp)
@@ -48,12 +48,12 @@ open import Once.Compile using (moduleToIR; moduleTable)
 open import Once.Module using (moduleSig)
 import Once.IR
 import Once.IRTy
-import Once.LinCore.ExprBuild
-import Once.LinCore.ExprLinked
-import Once.LinCore.Apex
-import Once.LinCore.ApexFile
+import Once.LinCore.Bridge.Program.Build
+import Once.LinCore.Bridge.Program.Linked
+import Once.LinCore.Apex.Arch.Image
+import Once.LinCore.Apex.Arch.File
 import Once.LinCore.Chosen
-import Once.LinCore.ExprImage
+import Once.LinCore.Compile.ImageAndFile
 import Once.CCC.Codegen.AllocExpandClasses
 
 module Program (m : Resolved) (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
@@ -63,16 +63,16 @@ module Program (m : Resolved) (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit
 
   -- the bridge's facts, from the compile pipeline, in the interpretation's signatures
   -- (only the declarations' fact depends on the signatures: moved alone, so the others stay the
-  -- front end's, `ExprLinked.bridged`'s)
-  module B₀ = Once.LinCore.ExprBuild.Bridged (Once.LinCore.ExprLinked.bridged (fs-numerics (ArchSim.FS A)) m ir mi nd te)
-  bf : Once.LinCore.ExprBuild.Bridged (fs-numerics (ArchSim.FS A)) (Interp.sig (FrameSemantics.fs-interp (ArchSim.FS A))) tbl ir
+  -- front end's, `Bridge.Program.Linked.bridged`'s)
+  module B₀ = Once.LinCore.Bridge.Program.Build.Bridged (Once.LinCore.Bridge.Program.Linked.bridged (fs-numerics (ArchSim.FS A)) m ir mi nd te)
+  bf : Once.LinCore.Bridge.Program.Build.Bridged (fs-numerics (ArchSim.FS A)) (Interp.sig (FrameSemantics.fs-interp (ArchSim.FS A))) tbl ir
   bf = record { tl = B₀.tl ; gb = B₀.gb ; mty = B₀.mty ; mpm = B₀.mpm ; mg = B₀.mg ; tbl-eq = B₀.tbl-eq ; mir = B₀.mir
-              ; sd = subst (λ σ → Once.LinCore.ExprBuild.SrcsDecl (fs-numerics (ArchSim.FS A)) σ B₀.tl) ls B₀.sd }
+              ; sd = subst (λ σ → Once.LinCore.Bridge.Program.Build.SrcsDecl (fs-numerics (ArchSim.FS A)) σ B₀.tl) ls B₀.sd }
 
   -- ★ the chosen lowering's image, with everything the apex reads of it (`Chosen.apex`, D533)
   L = Once.LinCore.Chosen.apex o A tbl ir bf
-  module N = Once.LinCore.Apex.NewImage o A tbl ir bf L
-  module NF = Once.LinCore.ApexFile.NewImageF o A tbl ir bf L
+  module N = Once.LinCore.Apex.Arch.Image.NewImage o A tbl ir bf L
+  module NF = Once.LinCore.Apex.Arch.File.NewImageF o A tbl ir bf L
 
   -- ★★ the compiled program's new image on the arch has the trace of the program, and so
   -- does the file the backend writes for it
@@ -82,13 +82,13 @@ module Program (m : Resolved) (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit
 
   -- ★★ THE FILE THE COMPILER WRITES (`Emit.fileOf`, of the module's sources and their main,
   -- D463) runs with the program's trace: the bridge's sources are the module's
-  -- (`ExprProgram.src-eq`), its main theirs (`main-eq`), so the file is `Apex.file-at`'s
-  module EPm = Once.LinCore.ExprLinked.ExprProgram (Once.LinCore.ExprLinked.expr-program (fs-numerics (ArchSim.FS A)) m ir mi nd)
+  -- (`ExprProgram.src-eq`), its main theirs (`main-eq`), so the file is `Apex.Arch.Image.file-at`'s
+  module EPm = Once.LinCore.Bridge.Program.Linked.ExprProgram (Once.LinCore.Bridge.Program.Linked.expr-program (fs-numerics (ArchSim.FS A)) m ir mi nd)
 
   FileAt : List CompiledSrc → Σ Type (λ T → T <: EffUU) → Set
   FileAt tl (T , pm) =
-    ArchSim.run-file A (Once.LinCore.ExprImage.fileAt (fs-numerics (ArchSim.FS A)) B a inl (FrameSemantics.fs-gp (ArchSim.FS A)) tl pm
-                         (image-externs (Once.LinCore.ExprImage.imageAt (fs-numerics (ArchSim.FS A)) (FrameSemantics.fs-gp (ArchSim.FS A)) tl pm)))
+    ArchSim.run-file A (Once.LinCore.Compile.ImageAndFile.fileAt (fs-numerics (ArchSim.FS A)) B a inl (FrameSemantics.fs-gp (ArchSim.FS A)) tl pm
+                         (image-externs (Once.LinCore.Compile.ImageAndFile.imageAt (fs-numerics (ArchSim.FS A)) (FrameSemantics.fs-gp (ArchSim.FS A)) tl pm)))
     ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics (ArchSim.FS A)) (FrameSemantics.fs-interp (ArchSim.FS A))
 
   FileTr : List CompiledSrc → Σ Type (λ T → T <: EffUU) → Set
@@ -97,7 +97,7 @@ module Program (m : Resolved) (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit
 
   private
     -- the bridge's sources and main are the front end's
-    tl-eq : N.BF.tl ≡ Once.LinCore.ExprBuild.srcOrder (fs-numerics (ArchSim.FS A)) EPm.srcs []
+    tl-eq : N.BF.tl ≡ Once.LinCore.Bridge.Program.Build.srcOrder (fs-numerics (ArchSim.FS A)) EPm.srcs []
     tl-eq = refl
     main-eq : _≡_ {A = Σ Type (λ T → T <: EffUU)} (N.BF.mty , N.BF.mpm) (EPm.mty , EPm.mpm)
     main-eq = refl
@@ -105,7 +105,7 @@ module Program (m : Resolved) (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit
     -- …so the file at them is the compiler's of them (its externs, the image's)
     at-front : N.Owed → FileTr EPm.srcs (EPm.mty , EPm.mpm)
     at-front O = subst₂ FileAt tl-eq main-eq
-                   (NF.file-at a inl (image-externs (Once.LinCore.ExprImage.imageAt (fs-numerics (ArchSim.FS A)) (FrameSemantics.fs-gp (ArchSim.FS A)) N.BF.tl N.BF.mpm)) O)
+                   (NF.file-at a inl (image-externs (Once.LinCore.Compile.ImageAndFile.imageAt (fs-numerics (ArchSim.FS A)) (FrameSemantics.fs-gp (ArchSim.FS A)) N.BF.tl N.BF.mpm)) O)
 
     move : ∀ {s s′} → s ≡ s′ → ∀ {x y} → mainOf s ≡ just x → mainOf s′ ≡ just y → FileTr s x → FileTr s′ y
     move {s} refl e e′ t = subst (λ z → FileTr s z) (just-injective (trans (sym e) e′)) t
@@ -118,8 +118,8 @@ module Program (m : Resolved) (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit
   -- ★★ THE FILE THE COMPILER WRITES IS WHAT THE ASSEMBLER DEMANDS (D466)
   FileWfAt : List CompiledSrc → Σ Type (λ T → T <: EffUU) → Set
   FileWfAt tl (T , pm) =
-    Backend.AsmWF B (Once.LinCore.ExprImage.fileAt (fs-numerics (ArchSim.FS A)) B a inl (FrameSemantics.fs-gp (ArchSim.FS A)) tl pm
-                      (image-externs (Once.LinCore.ExprImage.imageAt (fs-numerics (ArchSim.FS A)) (FrameSemantics.fs-gp (ArchSim.FS A)) tl pm)))
+    Backend.AsmWF B (Once.LinCore.Compile.ImageAndFile.fileAt (fs-numerics (ArchSim.FS A)) B a inl (FrameSemantics.fs-gp (ArchSim.FS A)) tl pm
+                      (image-externs (Once.LinCore.Compile.ImageAndFile.imageAt (fs-numerics (ArchSim.FS A)) (FrameSemantics.fs-gp (ArchSim.FS A)) tl pm)))
 
   FileWf : List CompiledSrc → Σ Type (λ T → T <: EffUU) → Set
   FileWf s (T , pm) = Backend.AsmWF B (fileOf B a inl (fs-numerics (ArchSim.FS A)) (FrameSemantics.fs-gp (ArchSim.FS A)) s pm)

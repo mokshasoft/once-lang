@@ -6,9 +6,9 @@
 -- ABOUT, chosen in one place.
 --
 -- The apex (`Top`, `StackApex`) is stated over what it reads of a lowering
--- (`ApexImage`, `StackFacts`); this module says which lowering discharges it:
+-- (`Apex.ImageInterface`, `StackFacts`); this module says which lowering discharges it:
 -- today's slot lowering (`ApexSlot`). Its image must be the compiler's
--- (`ExprImage.imageAt`, the records' `image-eq`), so switching the compiler's
+-- (`Compile.ImageAndFile.imageAt`, the records' `image-eq`), so switching the compiler's
 -- image and this choice is one step (plan 0.159 R5: the register lowering).
 ------------------------------------------------------------------------
 
@@ -25,16 +25,16 @@ open import Once.Spec.Type using (Type)
 open import Once.Spec.Sub using (_<:_)
 open import Once.Compile.Main using (EffUU)
 open import Once.Compile.Source using (CompiledSrc)
-open import Once.LinCore.ApexImage using (ApexImage; StackFacts)
+open import Once.LinCore.Apex.ImageInterface using (ApexImage; StackFacts)
 import Once.IR
 import Once.IRTy
-import Once.LinCore.ExprBuild
+import Once.LinCore.Bridge.Program.Build
 import Once.LinCore.ApexSlot
 
 module Once.LinCore.Chosen where
 
 apex : ∀ (o : CanonicalName) {B : Backend} (A : ArchSim o B) (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
-       (bf : Once.LinCore.ExprBuild.Bridged (fs-numerics (ArchSim.FS A)) (Interp.sig (FrameSemantics.fs-interp (ArchSim.FS A))) tbl ir)
+       (bf : Once.LinCore.Bridge.Program.Build.Bridged (fs-numerics (ArchSim.FS A)) (Interp.sig (FrameSemantics.fs-interp (ArchSim.FS A))) tbl ir)
      → ApexImage A tbl ir bf
 apex o A tbl ir bf = Once.LinCore.ApexSlot.At.slot o A tbl ir bf
 

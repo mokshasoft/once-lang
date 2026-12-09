@@ -26,25 +26,25 @@ open import Data.List.Membership.Propositional using (_∈_)
 import Data.List.Relation.Unary.Any as Any
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Once.Spec.Numerics using (TargetNum)
-open import Once.LinCore.Flat using (Base)
+open import Once.LinCore.Core.FlatTypes using (Base)
 
 module Once.LinCore.Layout
   (fmt : TargetNum)
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt
-open import Once.LinCore.Flat using (Base)
+open import Once.LinCore.Core.Syntax fmt
+open import Once.LinCore.Core.FlatTypes using (Base)
 open import Once.IR.Semantics.Trace using (T)
-open import Once.LinCore.Code fmt bw using (Sh; _∣_)
-open import Once.LinCore.Image fmt bw
-open import Once.LinCore.Values fmt bw using (wsz)
+open import Once.LinCore.Image.Configurations fmt bw using (Sh; _∣_)
+open import Once.LinCore.Image.Machine fmt bw
+open import Once.LinCore.Core.Values fmt bw using (wsz)
 
 ------------------------------------------------------------------------
 -- 1. WORDS.
 ------------------------------------------------------------------------
 
--- a value's words (D435; `Spec.ABI.words` on the flat types): `Values.wsz` (D471)
+-- a value's words (D435; `Spec.ABI.words` on the flat types): `Core.Values.wsz` (D471)
 
 -- a stack's words
 ws : List LTy → ℕ

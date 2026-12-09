@@ -47,7 +47,7 @@ open import Once.Postulates using (toList-++; toList∘fromList)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.Spec.Name using (CanonicalName; bare; module CanonicalName)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
-open import Once.LinCore.Flat using (Base)
+open import Once.LinCore.Core.FlatTypes using (Base)
 open import Once.Type using (FitsInReg)
 open import Once.Semantics.Machine using (LitPayload)
 open import Once.SigOp.Info using (SigOpInfo; sigop-owner; module SigOpInfo)
@@ -75,14 +75,14 @@ module Once.LinCore.ImageSyms
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt
-open import Once.LinCore.Flat using (Base; Lit)
+open import Once.LinCore.Core.Syntax fmt
+open import Once.LinCore.Core.FlatTypes using (Base; Lit)
 open Sig using (info)
-open import Once.LinCore.Image fmt bw
-open import Once.LinCore.Keys fmt bw
+open import Once.LinCore.Image.Machine fmt bw
+open import Once.LinCore.Image.Universe fmt bw
 open Univ using (ops)
 open import Once.LinCore.Layout fmt bw
-open import Once.LinCore.Values fmt bw using (wsz)
+open import Once.LinCore.Core.Values fmt bw using (wsz)
 open import Once.LinCore.Lower fmt bw
 open import Once.LinCore.MoveCode using (mvPS; mvSP)
 open import Once.LinCore.Labels fmt ans bw using (module NoLabels)
@@ -91,13 +91,13 @@ import Once.LinCore.LabelsI
 import Once.LinCore.EntriesI
 import Once.LinCore.ImageAll
 import Once.LinCore.ImageOwned
-import Once.LinCore.ImageBlocks
+import Once.LinCore.Image.ArithBlocks
 open import Once.LinCore.Jumps fmt ans bw using (jump-of; jmp; Jmps; Jmps-nj; mvPS-nj; mvSP-nj; module Closed; module Free)
 import Once.CCC.Codegen.AllocOutline
 
 import Once.CCC.Codegen.AllocExpand
 import Once.CCC.Codegen.AllocExpandClasses
-import Once.LinCore.ImageSymsX
+import Once.LinCore.Image.ExpansionSymbols
 -- D488 (a3): a check's references, per part: the record (its limit), then `once_exhausted`
 -- (D491: the stack part first — the record, `once_exhausted`, the record)
 room-refs-G : ∀ {G : String → Set} → G alloc-record-symbol → G host-exhausted-symbol
@@ -727,14 +727,14 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
     ----------------------------------------------------------------------
     -- ★★ THE ALLOCATOR'S EXPANSION OF THE IMAGE (D470/D472): its file's
     -- symbols are well-formed too — its labels the image's and each alloc
-    -- site's two (once each: `ImageSymsX.labs-dst`), its entries the image's,
+    -- site's two (once each: `Image.ExpansionSymbols.labs-dst`), its entries the image's,
     -- every reference defined or an extern (a site's jumps its own labels, the
     -- record's words the file's record)
     ----------------------------------------------------------------------
 
     module Xp (C : Once.CCC.Codegen.AllocExpand.Classes) where
       open import Data.List.Membership.Propositional.Properties using (∈-++⁻; ∈-map⁻)
-      module XX = Once.LinCore.ImageSymsX.X fmt ans bw {FS} C
+      module XX = Once.LinCore.Image.ExpansionSymbols.X fmt ans bw {FS} C
       module DLX = DL {FS}
 
       imageˣ : AbstractTrace
@@ -910,7 +910,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
       open import Once.CCC.Codegen.AllocOutline {FS} using (RouI; ri-ae; ri-a; ri-r; ri-fe; ri-f; rou)
       open import Once.CCC.Machine.Footprint using (HeapOpView; heapOpView; ho-alloc; ho-free; ho-chain; ho-none)
       import Once.CCC.Codegen.AllocOutlineSizes
-      module XX = Once.LinCore.ImageSymsX.X fmt ans bw {FS} C
+      module XX = Once.LinCore.Image.ExpansionSymbols.X fmt ans bw {FS} C
       module DLX = DL {FS}
       open Ol
 
@@ -1185,7 +1185,7 @@ module Img (nm : CanonicalName) {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Free U ncty ldConst ld-nj using (tramp-nj; view-nj)
 
   bs : List ArithBlock
-  bs = Once.LinCore.ImageBlocks.imageBlocks fmt bw U
+  bs = Once.LinCore.Image.ArithBlocks.imageBlocks fmt bw U
 
   ----------------------------------------------------------------------
   -- the image's labels and entries: each a block's

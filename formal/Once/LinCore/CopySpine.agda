@@ -32,7 +32,7 @@ open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; �
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
-open import Once.LinCore.Flat using (Base; ⟦_⟧b)
+open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore using (StoredValue; SV-Tag; SV-Ptr)
 open import Once.CCC.Machine.Locations using (AtDynamic)
@@ -43,9 +43,9 @@ module Once.LinCore.CopySpine
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt
-open import Once.LinCore.Values fmt bw using (MV; mone; minl; minr; mpair; mbase; mmu; wsz; Id; serial; copy; szμ)
-open import Once.LinCore.Keys fmt bw using (Univ)
+open import Once.LinCore.Core.Syntax fmt
+open import Once.LinCore.Core.Values fmt bw using (MV; mone; minl; minr; mpair; mbase; mmu; wsz; Id; serial; copy; szμ)
+open import Once.LinCore.Image.Universe fmt bw using (Univ)
 open import Once.LinCore.Words fmt ans bw
 
 -- a layer's words: the tag, then the branch's
@@ -246,7 +246,7 @@ module Spine {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
   sp-agree {l = l-nat} (sp-cons a₁ sp₁) (sp-cons a₂ sp₂) s (there m) k k< = sp-agree sp₁ sp₂ s m k k<
 
   ----------------------------------------------------------------------
-  -- THE COPY (`Values.copy`, post-order) of a list: a cons node's copy is
+  -- THE COPY (`Core.Values.copy`, post-order) of a list: a cons node's copy is
   -- a fresh cell over its tail's copy; the copy's cells are its counter's.
   ----------------------------------------------------------------------
 

@@ -75,7 +75,7 @@ open import Once.Adequacy.Compile using (ArchCorrect)
 import Once.Adequacy.CoreArch as Core
 
 -- plan 0.146 (D466): the compiler's file is the linear core's image of the module's sources
--- (`LinCore.Emit.coreFileOf`); on each arch it is what the assembler demands (proved, per arch)
+-- (`LinCore.Compile.Driver.coreFileOf`); on each arch it is what the assembler demands (proved, per arch)
 -- and running it has the trace of the program it was emitted from (D320), up to running out
 -- (D374): `Adequacy.CoreArch`, over each arch's `ArchSim` (`ArchCorrectness.<Arch>.Sim`).
 
@@ -114,10 +114,10 @@ open import Once.IRTy using (⌊_⌋)
 open import Once.Spec.Type using (Unit)
 open import Once.Parser.Module.Core using (Resolved; module Resolved)
 open import Once.Denotation.Admissible using (AdmissibleM)
-import Once.LinCore.Emit
+import Once.LinCore.Compile.Driver
 import Once.LinCore.CoreFile
 
 core-built : ∀ (arch : Arch) (doOpt : Bool) (m : Resolved) (ir : IR ⌊ Unit {0} ⌋ ⌊ Unit {0} ⌋) →
              AdmissibleM arch (Resolved.rmodule m) → Co.moduleToIR m ≡ just ir →
-             Σ (Emit.FileOf arch) (λ F → Once.LinCore.Emit.coreFileOf arch doOpt Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false m ≡ inj₂ F)
+             Σ (Emit.FileOf arch) (λ F → Once.LinCore.Compile.Driver.coreFileOf arch doOpt Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false m ≡ inj₂ F)
 core-built arch doOpt m ir adm mi = Once.LinCore.CoreFile.Prog.core-built arch Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false m ir mi doOpt adm

@@ -24,7 +24,7 @@ open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; cong)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
-open import Once.LinCore.Flat using (Base)
+open import Once.LinCore.Core.FlatTypes using (Base)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
@@ -35,40 +35,40 @@ module Once.LinCore.LocalStep
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt
-open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
+open import Once.LinCore.Core.Syntax fmt
+open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
 open import Once.IR.Semantics.Trace using (T)
-open import Once.LinCore.NbEPLinCore fmt ans
-open import Once.LinCore.Events fmt ans bw
-open import Once.LinCore.Values fmt bw
-open import Once.LinCore.Code fmt bw using (Sh; _∣_; Stk; _∷ˢ_; Slots; Cfg; _∥_; see)
-open import Once.LinCore.Image fmt bw
-open import Once.LinCore.ImageRun fmt ans bw
-open import Once.LinCore.Keys fmt bw
+open import Once.LinCore.Core.Meaning fmt ans
+open import Once.LinCore.Events.Semantics fmt ans bw
+open import Once.LinCore.Core.Values fmt bw
+open import Once.LinCore.Image.Configurations fmt bw using (Sh; _∣_; Stk; _∷ˢ_; Slots; Cfg; _∥_; see)
+open import Once.LinCore.Image.Machine fmt bw
+open import Once.LinCore.Image.Run fmt ans bw
+open import Once.LinCore.Image.Universe fmt bw
 open Univ using (tys; nus)
 open import Once.LinCore.Layout fmt bw using (Frame; frameOf; budget)
-open import Once.LinCore.ImagePt fmt ans bw using (Sub; next; left; right; eleft; eright)
+open import Once.LinCore.Image.ProgramPoints fmt ans bw using (Sub; next; left; right; eleft; eright)
 open import Once.LinCore.LowAt fmt ans bw using (Inside; module At)
 open import Once.LinCore.StepLocal fmt ans bw using (module Loc)
 open import Once.LinCore.StepPrim fmt ans bw using (module Prims)
 -- which steps are local: by the code's head
 open import Once.LinCore.StepKinds fmt ans bw using (NotOp; Local; LocalC; Motive; LocalCases; local-elim)
-open import Once.LinCore.HeldI fmt ans bw using (InvI)
+open import Once.LinCore.Image.HoldsImage fmt ans bw using (InvI)
 open import Once.LinCore.FreshI fmt ans bw using (module Cells)
 open import Once.LinCore.LowerSim fmt ans bw using (module Sim)
-open import Once.LinCore.Free using (Weave; cmap-weave; w-run; w-tmp)
+open import Once.LinCore.Events.FreeMonoid using (Weave; cmap-weave; w-run; w-tmp)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁻)
 open import Relation.Nullary using (¬_)
 open import Data.Sum using ([_,_]′)
-open import Once.LinCore.SizedI fmt ans bw using (WSC; ws-see)
+open import Once.LinCore.Image.Sized fmt ans bw using (WSC; ws-see)
 open import Once.LinCore.CopyStepSim fmt ans bw using (module CS)
 open import Function using (case_of_)
 open import Once.LinCore.LiveRun fmt ans bw using (LiveId; FreshAl; StepFx; kt)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Bool using (Bool; true; false)
 open import Data.List using (List; _++_)
-open import Once.LinCore.Held fmt ans bw using (Owned; own; held)
+open import Once.LinCore.Image.Holds fmt ans bw using (Owned; own; held)
 open import Data.Nat using (z≤n; s≤s; _<_)
 open import Data.Nat.Properties using (m≤n+m; ≰⇒>; ≤-refl)
 open import Relation.Binary.PropositionalEquality using (subst; subst₂; sym)

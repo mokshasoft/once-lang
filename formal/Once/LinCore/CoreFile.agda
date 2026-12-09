@@ -8,7 +8,7 @@
 -- Master's gates first: where they refuse, so does the compiler, with their
 -- error (`core-err`); a library is the empty file (`core-lib`, D467). A program (a
 -- `main`, `moduleToIR m ≡ just ir`) is the new image's file of its sources
--- at their main (`core-is`: the front end's, `ExprLinked.ExprProgram`), and
+-- at their main (`core-is`: the front end's, `Bridge.Program.Linked.ExprProgram`), and
 -- it is built whenever master's is (`core-built`, from `main⇒built`).
 ------------------------------------------------------------------------
 
@@ -38,9 +38,9 @@ open import Once.CompileSrc using (srcModule; mainOf)
 open import Once.Denotation.Admissible using (AdmissibleM)
 open import Once.Adequacy.MainBuilds using (main⇒built)
 open import Once.Adequacy.ImageUnique using (table-names-distinct)
-open import Once.LinCore.Emit using (coreFileOf; coreAfter; coreAt; srcsAt; mainAt; toFileOf; fileOf)
+open import Once.LinCore.Compile.Driver using (coreFileOf; coreAfter; coreAt; srcsAt; mainAt; toFileOf; fileOf)
 open import Once.CCC.Codegen.AllocExpandClasses using (Alloc)
-import Once.LinCore.ExprLinked
+import Once.LinCore.Bridge.Program.Linked
 
 -- ★ the gates' error is the compiler's
 core-err : ∀ (arch : Arch) (a : Alloc) (inl : Bool) (mod : Resolved) {e : String} (X : String ⊎ List CompiledFun) → X ≡ inj₁ e → coreAfter arch a inl mod X ≡ inj₁ e
@@ -62,8 +62,8 @@ core-gated arch doOpt a inl mod {F} e = go (checkModule Heap doOpt arch mod) ref
 
 -- ★ A PROGRAM'S FILE: the new image of its sources at their main
 module Prog (arch : Arch) (a : Alloc) (inl : Bool) (mod : Resolved) (ir : IR ⌊ Unit {0} ⌋ ⌊ Unit {0} ⌋) (mi : moduleToIR mod ≡ just ir) where
-  module EPm = Once.LinCore.ExprLinked.ExprProgram
-                 (Once.LinCore.ExprLinked.expr-program (arch-numerics arch) mod ir mi (table-names-distinct mod))
+  module EPm = Once.LinCore.Bridge.Program.Linked.ExprProgram
+                 (Once.LinCore.Bridge.Program.Linked.expr-program (arch-numerics arch) mod ir mi (table-names-distinct mod))
 
   newF : FileOf arch
   newF = toFileOf arch (fileOf (backend arch) a inl (arch-numerics arch) (arch-gp arch) EPm.srcs EPm.mpm)

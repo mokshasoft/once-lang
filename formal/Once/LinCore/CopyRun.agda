@@ -5,20 +5,20 @@
 -- Once.LinCore.CopyRun — plan 0.157 S2 step 4 (D501): ★ THE IMAGE OF A
 -- COPY-FREE PROGRAM NEVER COPIES CELLS.
 --
--- `KeysRun`'s twin. A key is GOOD when its block calls no copy of cells: a
--- body, a fold or a trampoline over copy-free terms (`CopyFree.CF`), an
+-- `Image.UniverseRun`'s twin. A key is GOOD when its block calls no copy of cells: a
+-- body, a fold or a trampoline over copy-free terms (`Linearity.CopyFree.CF`), an
 -- observation whose layer does not branch, a copy at a type without cells
 -- (words), any free — never a closure's copy trampoline (`ktrc`). Code is good
 -- when it calls only good keys, never copies a closure or a ν (`ccopy`,
 -- `ncopy`: the only ways into `ktrc`), and builds only copy-free closures and
 -- ν's. Every step of the image keeps good code, return stack and values
--- (given `KeysRun`'s invariant for the lent calls, D498), so a run from a
+-- (given `Image.UniverseRun`'s invariant for the lent calls, D498), so a run from a
 -- copy-free program's start never calls a cell copy.
 ------------------------------------------------------------------------
 
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
-open import Once.LinCore.Flat using (Base)
+open import Once.LinCore.Core.FlatTypes using (Base)
 open import Data.Nat using (ℕ)
 
 module Once.LinCore.CopyRun
@@ -35,34 +35,34 @@ open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst; sym)
 
-open import Once.LinCore.Core fmt
-open import Once.LinCore.Code fmt bw using (Sh; _∣_; start)
-open import Once.LinCore.Image fmt bw
-open import Once.LinCore.CopyFree fmt
+open import Once.LinCore.Core.Syntax fmt
+open import Once.LinCore.Image.Configurations fmt bw using (Sh; _∣_; start)
+open import Once.LinCore.Image.Machine fmt bw
+open import Once.LinCore.Linearity.CopyFree fmt
 open import Once.LinCore.CopyCode fmt bw
 
 ------------------------------------------------------------------------
 -- 4. ★ GOOD VALUES, RETURN STACK, CONFIGURATION — and every step keeps them.
 ------------------------------------------------------------------------
 
-open import Once.LinCore.Flat using (funit; fvoid; fw; _f*_; _f+_)
-open import Once.LinCore.NbEPLinCore fmt ans
-open import Once.LinCore.Events fmt ans bw
-open import Once.LinCore.Values fmt bw
-open import Once.LinCore.Code fmt bw using (Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; see; Cfg; _∥_)
+open import Once.LinCore.Core.FlatTypes using (funit; fvoid; fw; _f*_; _f+_)
+open import Once.LinCore.Core.Meaning fmt ans
+open import Once.LinCore.Events.Semantics fmt ans bw
+open import Once.LinCore.Core.Values fmt bw
+open import Once.LinCore.Image.Configurations fmt bw using (Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; see; Cfg; _∥_)
 open BSig using (top)
-open import Once.LinCore.ImageRun fmt ans bw
-open import Once.LinCore.PwImage fmt ans bw using (PwE; PwS; PwC; pw-see; pw-shuffle)
-open import Once.LinCore.ImageSim fmt ans bw using (StepsI; done; _⟫_)
-open import Once.LinCore.Keys fmt bw
+open import Once.LinCore.Image.Run fmt ans bw
+open import Once.LinCore.Image.Pointwise fmt ans bw using (PwE; PwS; PwC; pw-see; pw-shuffle)
+open import Once.LinCore.Image.Simulation fmt ans bw using (StepsI; done; _⟫_)
+open import Once.LinCore.Image.Universe fmt bw
 open Univ using (tys; nus; cts; lct)
-import Once.LinCore.KeysRun
+import Once.LinCore.Image.UniverseRun
 open import Data.List.Membership.Propositional using (_∈_)
 
 module Keep′ (U : Univ) where
   open Good (lct U)
   open In U using (CIn; PrimIn; BIn)
-  open Once.LinCore.KeysRun.Keep fmt ans bw U using (RIn; MIn)
+  open Once.LinCore.Image.UniverseRun.Keep fmt ans bw U using (RIn; MIn)
 
   LamC : ∀ {k g X A B} → Lam k g X A B → Set
   LamC (c1 ds b γ) = CFD (lct U) ds × CF (lct U) b
@@ -77,7 +77,7 @@ module Keep′ (U : Univ) where
   VC : ∀ {A} → MV A → Set
   VC = Pw vcAt
 
-  -- ★ D510 (b): the value half, pointwise (`PwImage`); a saved frame's code is the code half
+  -- ★ D510 (b): the value half, pointwise (`Image.Pointwise`); a saved frame's code is the code half
   SC : ∀ {S} → Stk S → Set
   SC = PwS vcAt
 
@@ -151,7 +151,7 @@ module Keep′ (U : Univ) where
   prim-c (r-nout _) () d c v
   prim-c (r-iter _ _) () d c v
 
-  -- a lent call of a closure owning its environment: at a lent-called type (`KeysRun`), so its
+  -- a lent call of a closure owning its environment: at a lent-called type (`Image.UniverseRun`), so its
   -- environment has no cells (`CF`'s `llamωᶜ`), so its lent entry copies words only
   good-cin : ∀ {Γ g X A B} {ds : Defs Γ} (b₀ : Tm Γ One (X ⊗t A) B) → lct U (Fn many g A B) ≡ true
            → CFD (lct U) ds × CF (lct U) b₀ × (T (not (lct U (Fn many g A B))) ⊎ NC X)
@@ -160,7 +160,7 @@ module Keep′ (U : Univ) where
   good-cin b₀ e (d , c , inj₂ n) = d , cf-cin (lct U) b₀ n c
 
   -- ★ EVERY STEP KEEPS THE CODE, THE RETURN STACK AND THE VALUES GOOD
-  -- (`KeysRun.keep`, case for case; its `CIn` for a prim's and a lent call's facts)
+  -- (`Image.UniverseRun.keep`, case for case; its `CIn` for a prim's and a lent call's facts)
   keep′ : ∀ {T sh U′ sh′ U″} {c : Codeᴵ sh U′} {r : Ret U′ T} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T} {m m′ n n′ t}
         → StepI c r m n t c′ r′ m′ n′ → CIn c → CC c → RC r → MC m → CC c′ × RC r′ × MC m′
   keep′ (i-shuffle s) K (_ , ck) R M = ck , R , pw-shuffle vcAt s M
@@ -205,7 +205,7 @@ module Keep′ (U : Univ) where
 
   module Steps′ (blk : ∀ {κ} → κ ∈ allK U → BIn κ)
                 (ncty : ∀ {F S} → (F , S) ∈ nus U → cty (F , S) ∈ cts U) where
-    open Once.LinCore.KeysRun.Keep.Steps fmt ans bw U blk ncty using (keep)
+    open Once.LinCore.Image.UniverseRun.Keep.Steps fmt ans bw U blk ncty using (keep)
 
     keeps′ : ∀ {T sh U′ sh′ U″} {c : Codeᴵ sh U′} {r : Ret U′ T} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T} {m m′ n n′ t}
            → StepsI c r m n t c′ r′ m′ n′ → CIn c → RIn r → MIn m → CC c → RC r → MC m → CC c′ × RC r′ × MC m′

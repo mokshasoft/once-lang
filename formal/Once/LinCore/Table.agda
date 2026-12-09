@@ -4,9 +4,9 @@
 ------------------------------------------------------------------------
 -- Once.LinCore.Table — plan 0.146 B1.3: the table's two meanings.
 --
--- ★ `env-ok`: the translated table (`FromIR.trTable`), its labels meaning
--- `Pass.⟦_⟧P`, against master's `tableCalls`: a resolved call is related to
--- master's (the entry's body by `BridgeProof.bridge`, over the entries before
+-- ★ `env-ok`: the translated table (`Bridge.IR.Translate.trTable`), its labels meaning
+-- `Bridge.IR.PassMeaning.⟦_⟧P`, against master's `tableCalls`: a resolved call is related to
+-- master's (the entry's body by `Bridge.IR.Proof.bridge`, over the entries before
 -- it), and an unresolved one is master's `unlinkedT`. By induction on the
 -- table, each entry deciding a name and its two objects as both lookups do.
 ------------------------------------------------------------------------
@@ -33,23 +33,23 @@ open import Once.CanonicalName using (_≟ᶜ_)
 open import Once.Denotation.Program using (IRFun; module IRFun; tableCalls)
 open import Once.Denotation.DenotTrace using (evalᴰ; callEnv)
 open IRFun using (fname; fdom; fcod; fbody)
-import Once.LinCore.FromIR
-import Once.LinCore.Bridge
-import Once.LinCore.BridgeProof
-import Once.LinCore.Casts
-import Once.LinCore.Bisim
+import Once.LinCore.Bridge.IR.Translate
+import Once.LinCore.Bridge.IR.Relation
+import Once.LinCore.Bridge.IR.Proof
+import Once.LinCore.Bridge.IR.Casts
+import Once.LinCore.Events.Bisimilarity
 
 module Once.LinCore.Table (fmt : TargetNum) (ans : FFIAnswers) where
 
-open import Once.LinCore.Core fmt
-open import Once.LinCore.NbEPLinCore fmt ans
+open import Once.LinCore.Core.Syntax fmt
+open import Once.LinCore.Core.Meaning fmt ans
 open Sem using (Lᶜ)
-open Once.LinCore.FromIR fmt
-open import Once.LinCore.Pass fmt ans using (ev-coh; ⟦_⟧P; evG; pass-ok; pass-okP)
-open Once.LinCore.Bridge fmt ans using (W)
-module BP = Once.LinCore.BridgeProof fmt ans
-open Once.LinCore.Casts fmt ans using (casts)
-open Once.LinCore.Bisim fmt ans using (_≈[_]_; ≈-≈R; ≈-sym; ≈R-∘)
+open Once.LinCore.Bridge.IR.Translate fmt
+open import Once.LinCore.Bridge.IR.PassMeaning fmt ans using (ev-coh; ⟦_⟧P; evG; pass-ok; pass-okP)
+open Once.LinCore.Bridge.IR.Relation fmt ans using (W)
+module BP = Once.LinCore.Bridge.IR.Proof fmt ans
+open Once.LinCore.Bridge.IR.Casts fmt ans using (casts)
+open Once.LinCore.Events.Bisimilarity fmt ans using (_≈[_]_; ≈-≈R; ≈-sym; ≈R-∘)
 import Once.IR as M
 open import Once.IRTy using (Unit)
 open TrProg using (prog; rs)
@@ -143,10 +143,10 @@ env-ok (e ∷ es) eq =
   in subst (λ t′ → EnvOKT t′ (e ∷ es)) (just-injective e₂)
        (env-at t es (env-ok es et) e (trI-Tr (rs t) (fbody e) eb) (blk? b))
 
--- ★ B1.3: master's program, compiled into the core (`Pass.tr` of its
+-- ★ B1.3: master's program, compiled into the core (`Bridge.IR.PassMeaning.tr` of its
 -- translation, over the translated table's labels), means what master's
--- `evalᴰ` says: the core against the resolved IR (`Pass.pass-ok`), that
--- against master's (`BridgeProof.bridge`)
+-- `evalᴰ` says: the core against the resolved IR (`Bridge.IR.PassMeaning.pass-ok`), that
+-- against master's (`Bridge.IR.Proof.bridge`)
 compile-ok : ∀ (tbl : List IRFun) (main : M.IR Unit Unit) {t c} → trTable tbl ≡ just t → trI (rs t) main ≡ just c
            → Lᶜ ⟦ P.trP (prog t) ⟧D (P.tr c) tt tt ≈[ _ ] evalᴰ fmt (callEnv (tableCalls fmt ans tbl) ans) main tt
 compile-ok tbl main {t} {c} et ec =

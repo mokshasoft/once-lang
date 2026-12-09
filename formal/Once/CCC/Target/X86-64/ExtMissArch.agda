@@ -17,7 +17,7 @@ import Data.List.Relation.Unary.Any
 open import Data.Product.Base using (proj₁)
 open import Once.IR.Semantics.Trace using (Interp)
 open import Once.Denotation.Program using (IRFun)
-open import Once.LinCore.ExtMissG using (BlockEnvSound)
+open import Once.LinCore.Apex.ExternalMiss using (BlockEnvSound)
 import Once.Adequacy.CPU.X86-64
 import Once.Adequacy.ArchCorrectness.X86-64.ResourceBounds
 import Once.Adequacy.ArchCorrectness.X86-64.Sim

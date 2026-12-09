@@ -29,7 +29,7 @@ open import Relation.Nullary using (¬_)
 open import Data.Empty using (⊥)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
-open import Once.LinCore.Flat using (Base)
+open import Once.LinCore.Core.FlatTypes using (Base)
 open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Label using (e-fn)
@@ -42,23 +42,23 @@ module Once.LinCore.CallStepH
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt
-open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
-open import Once.LinCore.NbEPLinCore fmt ans
-open import Once.LinCore.Events fmt ans bw
-open import Once.LinCore.Values fmt bw
-open import Once.LinCore.Code fmt bw using (Sh; _∣_; Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; Cfg; _∥_)
-open import Once.LinCore.Image fmt bw
+open import Once.LinCore.Core.Syntax fmt
+open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
+open import Once.LinCore.Core.Meaning fmt ans
+open import Once.LinCore.Events.Semantics fmt ans bw
+open import Once.LinCore.Core.Values fmt bw
+open import Once.LinCore.Image.Configurations fmt bw using (Sh; _∣_; Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; Cfg; _∥_)
+open import Once.LinCore.Image.Machine fmt bw
 open BSig using (top)
-open import Once.LinCore.Keys fmt bw
+open import Once.LinCore.Image.Universe fmt bw
 open import Once.LinCore.Layout fmt bw
 open import Once.LinCore.Lower fmt bw
 open import Once.LinCore.Words fmt ans bw
 open import Once.LinCore.LowerSimF fmt ans bw using (module SimF)
-open import Once.LinCore.ImagePt fmt ans bw using (whole)
+open import Once.LinCore.Image.ProgramPoints fmt ans bw using (whole)
 open import Once.LinCore.Labels fmt ans bw using (module NoLabels)
 open import Once.LinCore.EntriesI fmt ans bw using (module ImgE)
-open import Once.LinCore.KeysRun fmt ans bw using (module ProgramRun)
+open import Once.LinCore.Image.UniverseRun fmt ans bw using (module ProgramRun)
 open import Once.LinCore.CallStep fmt ans bw using (module Calls)
 import Once.LinCore.Moves
 

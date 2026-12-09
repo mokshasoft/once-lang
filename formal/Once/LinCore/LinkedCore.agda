@@ -4,8 +4,8 @@
 ------------------------------------------------------------------------
 -- Once.LinCore.LinkedCore — plan 0.146 B1.5 (D450): MASTER'S LINKEDNESS AT
 -- THE CORE. A linked IR program (`Denotation.Program.LinkedProgram`: every
--- SigOp leaf `Declared` by the interpretation) translates (`FromIR`, then
--- `Pass.tr`) to a core program whose universe's ops (`Keys.ops`) are all
+-- SigOp leaf `Declared` by the interpretation) translates (`Bridge.IR.Translate`, then
+-- `Bridge.IR.PassMeaning.tr`) to a core program whose universe's ops (`Image.Universe.ops`) are all
 -- declared: the translations are structural, and each keeps an IR's ops
 -- among the ops it had (FromIR adds only the halting `unlinked` op, which
 -- owes nothing).
@@ -26,17 +26,17 @@ open import Once.IRTy using (μ-type; ν-type)
 open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
-open import Once.LinCore.Flat using (Base)
-import Once.LinCore.PassTr
+open import Once.LinCore.Core.FlatTypes using (Base)
+import Once.LinCore.Bridge.IR.PassSyntax
 
 module Once.LinCore.LinkedCore (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
-open import Once.LinCore.Core fmt
-open import Once.LinCore.Flat using (Base)
+open import Once.LinCore.Core.Syntax fmt
+open import Once.LinCore.Core.FlatTypes using (Base)
 open Sig using (info)
-open import Once.LinCore.NbEPLinCore fmt ans
-module P = Once.LinCore.PassTr fmt
-open import Once.LinCore.Keys fmt bw using (Got; ps; tmGot; defsGot; univ; module Univ)
+open import Once.LinCore.Core.Meaning fmt ans
+module P = Once.LinCore.Bridge.IR.PassSyntax fmt
+open import Once.LinCore.Image.Universe fmt bw using (Got; ps; tmGot; defsGot; univ; module Univ)
 open Univ using (ops)
 
 ------------------------------------------------------------------------
@@ -138,8 +138,8 @@ open import Data.Maybe using (Maybe; just; nothing; _>>=_)
 open import Once.Contract using (ISig)
 open import Once.Denotation.Program using (Declared; Leaves; TeleLinked; IRFun; module IRFun)
 import Once.IR as M
-import Once.LinCore.FromIR
-module FromIR = Once.LinCore.FromIR fmt
+import Once.LinCore.Bridge.IR.Translate
+module FromIR = Once.LinCore.Bridge.IR.Translate fmt
 
 module FromLinked (Σι : ISig) where
   Dc : Sig → Set

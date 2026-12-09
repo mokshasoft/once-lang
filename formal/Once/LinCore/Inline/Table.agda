@@ -6,7 +6,7 @@
 -- TABLE MEANS WHAT THE SOURCES' TABLE MEANS, for every decider.
 --
 -- By induction over the definitions in source order, the pass's own order
--- (`InlineDefs.pass`; no recursion, D241: each entry is evaluated in the
+-- (`Inline.Defs.pass`; no recursion, D241: each entry is evaluated in the
 -- table below it). At each point, over the original table below (`acc`)
 -- and the inlined one (`accᵢ`, the same names and types, `Inline.Pass.Same`):
 --
@@ -15,7 +15,7 @@
 --     inlined body is `Sim` its original (`Inline.Step.sim-inl`);
 --   * `qt`: EFFECT SOUNDNESS AT THE TABLE (the premise `QRef` of
 --     `EffectSoundness.Fundamental`): a reference at its definition's type
---     (`ExprLinked.TypeIn`) returns a silent value at once, discharged entry
+--     (`Bridge.Program.Linked.TypeIn`) returns a silent value at once, discharged entry
 --     by entry from the fundamental lemma at the entry's body (`qref-hit`)
 --     and kept as the table grows (`qref-skip`);
 --   * `bo`: each body the pass keeps is related to the reference it
@@ -29,7 +29,7 @@
 
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (Interp)
-open import Once.LinCore.InlineDefs using (Decider)
+open import Once.LinCore.Inline.Defs using (Decider)
 
 module Once.LinCore.Inline.Table (fmt : TargetNum) (ι : Interp) (d : Decider) where
 
@@ -79,9 +79,9 @@ open import Once.Adequacy.ElaborateLinked using (DeclIn; RefLinked; Refs-map; el
 import Once.Adequacy.TableCall
 open import Once.Compile.Source using (CompiledSrc; mkCompiledSrc; module CompiledSrc; Src; src; module Src)
 open CompiledSrc using (csName; csType; csSrc)
-import Once.LinCore.ExprBuild
-open import Once.LinCore.ExprLinked fmt using (TypeIn; type-there; BareName; NamesOK; module Walk)
-open import Once.LinCore.InlineDefs using (Bodies; pass; inl; inlCs; addBody; nameOf; closedOf)
+import Once.LinCore.Bridge.Program.Build
+open import Once.LinCore.Bridge.Program.Linked fmt using (TypeIn; type-there; BareName; NamesOK; module Walk)
+open import Once.LinCore.Inline.Defs using (Bodies; pass; inl; inlCs; addBody; nameOf; closedOf)
 open import Once.LinCore.Inline.Pass using (Same; module RefsKept)
 open import Once.LinCore.Inline.Bridged fmt using (type-same)
 import Once.LinCore.Inline.Sim
@@ -91,7 +91,7 @@ import Once.Metatheory.EffectSoundness.Fundamental as F
 import Once.Metatheory.EffectSoundness.World as W
 
 private
-  module ET = Once.LinCore.ExprBuild fmt
+  module ET = Once.LinCore.Bridge.Program.Build fmt
   φ = pureHalf ι
   σ : ISig
   σ = Interp.sig ι

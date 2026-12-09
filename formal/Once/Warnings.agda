@@ -67,8 +67,8 @@ import Once.CompileSrc
 import Once.Compile.Source
 import Once.IR
 import Once.Target.Arch
-import Once.LinCore.ExprImage
-import Once.LinCore.ExprBuild
+import Once.LinCore.Compile.ImageAndFile
+import Once.LinCore.Bridge.Program.Build
 import Data.Sum
 import Data.List
 open import Once.Spec.Float.Decimal using (signedDecimal)
@@ -372,7 +372,7 @@ eqWarnings m = go (floatIdentityEqDefs m)
 -- | The compiler's entry point: every rounding warning this module has for
 -- this target, rendered. `Once.Compile` re-exports it and the CLI prints it,
 -- which is what keeps this module ON the apex path rather than beside it.
--- ★ D500 (decided by the user): where the program is NOT linear (`LinCore.Linear`): a value
+-- ★ D500 (decided by the user): where the program is NOT linear (`LinCore.Linearity.Linear`): a value
 -- owned twice is copied there. No such warning means `Linear₀`, the premise of `NoCopy`.
 linearWarnings : Arch → Resolved → List String
 linearWarnings arch m = bySrcs (Once.CompileSrc.srcModule Once.IR.Heap false m)
@@ -382,7 +382,7 @@ linearWarnings arch m = bySrcs (Once.CompileSrc.srcModule Once.IR.Heap false m)
     render s = "warning: not linear (a copy here): " <> s
     byMain : List Once.Compile.Source.CompiledSrc → Maybe _ → List String
     byMain srcs (just (T , pm)) =
-      Data.List.map render (Once.LinCore.ExprImage.linearSites fmt (Once.LinCore.ExprBuild.srcOrder fmt srcs []) pm)
+      Data.List.map render (Once.LinCore.Compile.ImageAndFile.linearSites fmt (Once.LinCore.Bridge.Program.Build.srcOrder fmt srcs []) pm)
     byMain srcs nothing = []
     bySrcs : String Data.Sum.⊎ List Once.Compile.Source.CompiledSrc → List String
     bySrcs (Data.Sum.inj₁ _)    = []

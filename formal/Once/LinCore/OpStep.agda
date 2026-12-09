@@ -5,7 +5,7 @@
 -- Once.LinCore.OpStep — plan 0.146 B1.4b (D445): AN OP'S STEP. The
 -- argument's address into `Input1`, the sigop, its answer (none, or the
 -- Output word) stored in the argument's place. Relative to the machine's
--- world (`StepOp.Agree.OpVal`): the machine does not halt and answers the
+-- world (`Machine.OpStep.Agree.OpVal`): the machine does not halt and answers the
 -- image's answer.
 ------------------------------------------------------------------------
 
@@ -29,7 +29,7 @@ open import Once.IR.Semantics.Event using (SigOpEvent)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; cong)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
-open import Once.LinCore.Flat using (Base)
+open import Once.LinCore.Core.FlatTypes using (Base)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Once.Arith.SigOp.Compare using (CmpAt; int-c; flt-c; cmp-block-info)
 open import Once.Type using (fits-int)
@@ -44,25 +44,25 @@ module Once.LinCore.OpStep
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt
-open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
+open import Once.LinCore.Core.Syntax fmt
+open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
 open Sg using (env)
 open Sig using (info; sA)
-open import Once.LinCore.NbEPLinCore fmt ans
-open import Once.LinCore.Values fmt bw using (MV)
-open import Once.LinCore.Code fmt bw using (Stk; _∷ˢ_; Slots; _∥_; _∣_)
-open import Once.LinCore.Keys fmt bw using (Univ; cty; module Univ)
+open import Once.LinCore.Core.Meaning fmt ans
+open import Once.LinCore.Core.Values fmt bw using (MV)
+open import Once.LinCore.Image.Configurations fmt bw using (Stk; _∷ˢ_; Slots; _∥_; _∣_)
+open import Once.LinCore.Image.Universe fmt bw using (Univ; cty; module Univ)
 open Univ using (tys; nus)
 open import Once.LinCore.Layout fmt bw
-open import Once.LinCore.Values fmt bw using (wsz)
+open import Once.LinCore.Core.Values fmt bw using (wsz)
 open Frame using (EP; OP)
 open import Once.LinCore.Words fmt ans bw
 open import Once.LinCore.LowerSim fmt ans bw
 open import Once.LinCore.Lower fmt bw using (module Lowering; flatB; cmpOf; opSig; inMem)
-open import Once.LinCore.AnsWrite fmt ans bw using (module Keep)
-open import Once.LinCore.ArgDecode fmt ans bw using (tsize-wsz)
+open import Once.LinCore.Machine.AnswerWrite fmt ans bw using (module Keep)
+open import Once.LinCore.Machine.ArgumentDecode fmt ans bw using (tsize-wsz)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Once.LinCore.StepOp fmt ans bw using (module Agree; hdOr)
+open import Once.LinCore.Machine.OpStep fmt ans bw using (module Agree; hdOr)
 
 module OpSim {FS : FrameSemantics} (U : Univ)
              (ncty : ∀ {F S} → (F , S) ∈ nus U → cty (F , S) ∈ Univ.cts U)
@@ -577,11 +577,11 @@ module OpSim {FS : FrameSemantics} (U : Univ)
 -- ★ AT A ROOT'S PATH.
 ------------------------------------------------------------------------
 
-open import Once.LinCore.Image fmt bw using (Codeᴵ; _⨾_; prim)
-open import Once.LinCore.ImagePt fmt ans bw using (Sub; next)
+open import Once.LinCore.Image.Machine fmt bw using (Codeᴵ; _⨾_; prim)
+open import Once.LinCore.Image.ProgramPoints fmt ans bw using (Sub; next)
 open import Once.LinCore.LowAt fmt ans bw using (Inside; module At)
 open import Once.LinCore.StepLocal fmt ans bw using (module Loc)
-open import Once.LinCore.Events fmt ans bw using (Run; r-op; r-tmp; Outcome; gives)
+open import Once.LinCore.Events.Semantics fmt ans bw using (Run; r-op; r-tmp; Outcome; gives)
 
 -- an op's run keeps the counter
 op-n : ∀ {Γ} {ds : Defs Γ} {E} {s : Sig} {e : MV E} {x : MV ⌜ sdom s ⌝} {y n n′ t} → Run ds (lop s) e x n (gives y n′) t → n′ ≡ n

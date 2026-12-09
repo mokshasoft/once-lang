@@ -2,7 +2,7 @@
 -- Copyright (C) 2025-2026 Jonas Claesson
 
 ------------------------------------------------------------------------
--- Once.LinCore.StackTag — plan 0.157 S2 step 8 (D514): what `StackBound.Seg`
+-- Once.LinCore.StackTag — plan 0.157 S2 step 8 (D514): what `Resources.StackBound.Seg`
 -- asks of a program, from facts about its code, and across the room checks.
 --
 --   * TAGS: a label, a jump or a branch names a label OF A BLOCK `j` (`Lab l j`,
@@ -41,7 +41,7 @@ open import Once.CCC.Codegen.RoomReserve using (StartAt; re-same; re-inv; re-kee
 module Once.LinCore.StackTag {FS : FrameSemantics} where
 
 open FlatMachine {FS}
-open import Once.LinCore.StackBound {FS}
+open import Once.LinCore.Resources.StackBound {FS}
 open NoFall {FS} using (FF; FF-room; leaves?)
 open ReserveRun {FS} using (fetch-reserve)
 

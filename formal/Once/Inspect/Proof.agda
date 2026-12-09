@@ -37,7 +37,7 @@ open import Once.Target.Arch using (arch-numerics; arch-gp)
 open import Once.Target.Backends using (backend)
 open import Once.CompileSrc using (srcModule; mainOf; toCF; mapCF; module-src)
 open import Once.Compile.Source using (CompiledSrc)
-open import Once.LinCore.Emit using (coreFileOf; toFileOf; fileOf)
+open import Once.LinCore.Compile.Driver using (coreFileOf; toFileOf; fileOf)
 open import Once.LinCore.CoreFile using (module Prog)
 open import Once.Denotation.Admissible using (AdmissibleM; admissibleM?)
 open import Once.Parser using (Entry; extractFunctions)
@@ -53,7 +53,7 @@ import Once.CCC.Codegen.AllocExpandClasses
 import Once.Compile as C
 
 -- | The build's file of a program (plan 0.146 D467): the linear core's image of its sources, at
--- their `main` (`LinCore.Emit.fileOf`).
+-- their `main` (`LinCore.Compile.Driver.fileOf`).
 EmittedFrom : ∀ (arch : Arch) → List CompiledSrc → FileOf arch → Set
 EmittedFrom arch srcs F =
   Σ[ T ∈ Type ] Σ[ pm ∈ T <: EffUU ] (mainOf srcs ≡ just (T , pm) × F ≡ toFileOf arch (fileOf (backend arch) Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false (arch-numerics arch) (arch-gp arch) srcs pm))

@@ -7,7 +7,7 @@
 --
 --   linear-cf : Linear.sites lc e ≡ [] → CopyFree.CF lc (FromExpr.Lq rs e)
 --
--- No warning ⇔ `Linear₀` (`Linear.linear?`) ⇒ the bridge names no `dup` or
+-- No warning ⇔ `Linear₀` (`Linearity.Linear.linear?`) ⇒ the bridge names no `dup` or
 -- `bcopy` of cells and no closure owning cells at a lent-called type. By
 -- induction beside `Lq`, clause for clause; each place the bridge may copy is
 -- a site of the checker:
@@ -30,7 +30,7 @@ open import Data.Sum using (_⊎_; inj₁; inj₂)
 import Data.Sum
 open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; cong)
-open import Once.LinCore.LentFold fmt using (shapeL)
+open import Once.LinCore.Core.LentFold.Layer fmt using (shapeL)
 open import Relation.Nullary using (yes; no; Dec)
 import Data.Fin
 
@@ -43,8 +43,8 @@ open import Once.Spec.Sub using (_<:_)
 open import Once.Context using (_⊔ᵘ_; z≤z; z≤o; z≤m; o≤o; o≤m; m≤m)
 open import Once.SigOp.Info using (SigOpInfo)
 open import Once.Arith.SigOp.AsBlock using (as-block)
-open import Once.LinCore.PassTr fmt using (dropl)
-open import Once.LinCore.FromIR fmt using (⟪_⟫; ⟪⌊⌋⟫-flat; grade)
+open import Once.LinCore.Bridge.IR.PassSyntax fmt using (dropl)
+open import Once.LinCore.Bridge.IR.Translate fmt using (⟪_⟫; ⟪⌊⌋⟫-flat; grade)
 open import Once.IRTy using (⌊_⌋; ⌊wk₀⌋)
 import Once.IRTy as I
 open import Once.Spec.Name using (CanonicalName; bare)
@@ -59,14 +59,14 @@ open import Once.Context using (⊑ᵘ-refl)
 open import Once.Surface.Map
 open import Once.Surface.Syntax
 
-open import Once.LinCore.Core fmt
-open import Once.LinCore.FromExpr fmt
-open import Once.LinCore.PathUse
+open import Once.LinCore.Core.Syntax fmt
+open import Once.LinCore.Bridge.Expr.Translate fmt
+open import Once.LinCore.Bridge.Expr.PathUse
   using (LU; whole; onlyL; onlyR; bothLR; rt; _⊑ₗ_; ⊑w; ⊑L; ⊑LB; ⊑R; ⊑RB; ⊑B; PUse; []; _∷_; zeroP; _+ᵖ_; ⊑none; ⊑just; _⊑ᵖ_;
          ⊑ᵖ-+ˡ; ⊑ᵖ-+ʳ; ⊑ᵖ-trans; ⊑ᵖ-hdw; hdP; tlP; PC; here; inL; inR; plug; pathAt; agree-hd0)
-open import Once.LinCore.Linear fmt
-open import Once.LinCore.CopyFree fmt
-open import Once.LinCore.Route fmt using (cpC; cf-rt; cf-mv)
+open import Once.LinCore.Linearity.Linear fmt
+open import Once.LinCore.Linearity.CopyFree fmt
+open import Once.LinCore.Bridge.Expr.Routing fmt using (cpC; cf-rt; cf-mv)
 
 ------------------------------------------------------------------------
 -- 1. Empty site lists.
@@ -130,7 +130,7 @@ nc-zeroP (Γ SC.▸ A) = nc-zeroP Γ
 ------------------------------------------------------------------------
 
 -- ★ D521: the checker's split sites empty ⇒ the split's own word copies no cells
--- (`Linear.sharedIxP` reads `ovl?`, which is the split word's `cpC` slot by slot)
+-- (`Linearity.Linear.sharedIxP` reads `ovl?`, which is the split word's `cpC` slot by slot)
 split-nc : ∀ {m n} (Γ : Ctx m n) (P Q : PUse Γ) → sharedIxP P Q ≡ [] → T (not (cpC (splitR Γ P Q)))
 split-nc SC.∅          []            []            _ = tt
 split-nc (Γ SC.▸ A) (nothing ∷ P) (nothing ∷ Q) e = split-nc Γ P Q (map-[] _ e)

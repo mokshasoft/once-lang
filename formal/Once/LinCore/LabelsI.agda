@@ -38,7 +38,7 @@ open import Agda.Builtin.String.Properties using (primStringFromListInjective)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.Spec.Name using (CanonicalName; canonical)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
-open import Once.LinCore.Flat using (Base)
+open import Once.LinCore.Core.FlatTypes using (Base)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Label using (e-fn)
@@ -51,13 +51,13 @@ module Once.LinCore.LabelsI
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt
-open import Once.LinCore.Flat using (Base; Lit)
-open import Once.LinCore.NbEPLinCore fmt ans
-open import Once.LinCore.Image fmt bw
-open import Once.LinCore.Keys fmt bw
+open import Once.LinCore.Core.Syntax fmt
+open import Once.LinCore.Core.FlatTypes using (Base; Lit)
+open import Once.LinCore.Core.Meaning fmt ans
+open import Once.LinCore.Image.Machine fmt bw
+open import Once.LinCore.Image.Universe fmt bw
 open import Once.LinCore.Layout fmt bw
-open import Once.LinCore.Values fmt bw using (wsz)
+open import Once.LinCore.Core.Values fmt bw using (wsz)
 open import Once.LinCore.Lower fmt bw
 open import Once.LinCore.MoveCode using (mvPS; mvSP)
 open import Once.LinCore.Labels fmt ans bw
@@ -150,7 +150,7 @@ module Img {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
            (ldConst : ∀ {b} → Lit b → AbstractInstr)
            (ld-nl : ∀ {b} (v : Lit b) → NoLabels.mark {FS} (ldConst v) ≡ nothing) where
   open FlatMachine {FS} using (label-of?; find-label)
-  open import Once.LinCore.KeysRun fmt ans bw using (module ProgramRun)
+  open import Once.LinCore.Image.UniverseRun fmt ans bw using (module ProgramRun)
   open Program ds f using (U; blocks-in; start-in)
   open Program ds f using (ncty)
   open In U

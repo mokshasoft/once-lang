@@ -5,7 +5,7 @@
 -- Once.LinCore.Inline.Meaning — plan 0.159, D753 (A), amended: ★★ INLINING
 -- KEEPS THE PROGRAM'S MEANING, for every decider (every size/speed setting).
 --
--- At a compiled program's sources (`ExprLinked.ExprProgram`), the inlined
+-- At a compiled program's sources (`Bridge.Program.Linked.ExprProgram`), the inlined
 -- sources' table (`Inline.Bridged.At.tlᵢ`) and master's table of the program
 -- (`ExprProgram.tbl-eq`: the sources') are related call for call
 -- (`Inline.Table.table-rel`, from effect soundness at the table), so the
@@ -36,25 +36,25 @@ open import Once.Denotation.Program using (irProgram)
 open import Once.Denotation.ProgramTrace using (⟦_⟧IRᵗ)
 open import Once.Denotation.EvalRel using (eval-rel)
 open import Once.Denotation.TraceTr using (RelS-tr)
-open import Once.LinCore.InlineDefs using (Decider)
-import Once.LinCore.ExprBuild
-import Once.LinCore.ExprLinked
+open import Once.LinCore.Inline.Defs using (Decider)
+import Once.LinCore.Bridge.Program.Build
+import Once.LinCore.Bridge.Program.Linked
 import Once.LinCore.Inline.Bridged
 import Once.LinCore.Inline.Table
 
 -- ★★ the inlined sources' program has the program's trace
 inline-meaning : ∀ (fmt : TargetNum) (ι : Interp) {m : Resolved} {ir : IR II.Unit II.Unit}
-                 (EP : Once.LinCore.ExprLinked.ExprProgram fmt m ir) (d : Decider) → moduleSig m ≡ Interp.sig ι
-               → ⟦ just (irProgram (Once.LinCore.ExprBuild.tblOf fmt (Once.LinCore.Inline.Bridged.At.tlᵢ fmt EP d)) ir) ⟧IRᵗ fmt ι
+                 (EP : Once.LinCore.Bridge.Program.Linked.ExprProgram fmt m ir) (d : Decider) → moduleSig m ≡ Interp.sig ι
+               → ⟦ just (irProgram (Once.LinCore.Bridge.Program.Build.tblOf fmt (Once.LinCore.Inline.Bridged.At.tlᵢ fmt EP d)) ir) ⟧IRᵗ fmt ι
                  ≈ᵗ⟨ _≡_ ⟩
                  ⟦ just (irProgram (moduleTable m) ir) ⟧IRᵗ fmt ι
 inline-meaning fmt ι {m} {ir} EP d ls =
-  subst (λ tbl → ⟦ just (irProgram (Once.LinCore.ExprBuild.tblOf fmt (Once.LinCore.Inline.Bridged.At.tlᵢ fmt EP d)) ir) ⟧IRᵗ fmt ι
+  subst (λ tbl → ⟦ just (irProgram (Once.LinCore.Bridge.Program.Build.tblOf fmt (Once.LinCore.Inline.Bridged.At.tlᵢ fmt EP d)) ir) ⟧IRᵗ fmt ι
                  ≈ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ fmt ι)
         (sym EPm.tbl-eq)
         (RelS-tr fmt ι [] (eval-rel fmt (T.table-rel EPm.srcs bod EPm.names) ir {tt} {tt} tt))
   where
-    module EPm = Once.LinCore.ExprLinked.ExprProgram EP
+    module EPm = Once.LinCore.Bridge.Program.Linked.ExprProgram EP
     module T = Once.LinCore.Inline.Table fmt ι d
-    bod : Once.LinCore.ExprLinked.Walk.Bodies fmt (Interp.sig ι) (Once.LinCore.ExprBuild.srcOrder fmt EPm.srcs [])
-    bod = subst (λ σ → Once.LinCore.ExprLinked.Walk.Bodies fmt σ (Once.LinCore.ExprBuild.srcOrder fmt EPm.srcs [])) ls EPm.bod
+    bod : Once.LinCore.Bridge.Program.Linked.Walk.Bodies fmt (Interp.sig ι) (Once.LinCore.Bridge.Program.Build.srcOrder fmt EPm.srcs [])
+    bod = subst (λ σ → Once.LinCore.Bridge.Program.Linked.Walk.Bodies fmt σ (Once.LinCore.Bridge.Program.Build.srcOrder fmt EPm.srcs [])) ls EPm.bod

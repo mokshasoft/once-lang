@@ -5,7 +5,7 @@
 -- Once.LinCore.Inline.Step — plan 0.159, D753 (amended): THE INLINING
 -- STEP, over the elaborator.
 --
--- `InlineDefs.inl bs e` replaces a reference `closure f` by the body kept for
+-- `Inline.Defs.inl bs e` replaces a reference `closure f` by the body kept for
 -- `f` (`closed e_f`), at the reference's type, and leaves everything else as
 -- it is. Its elaboration is therefore the original's with some leaves
 -- `refIR T f ∘ terminal` replaced by `elaborate e_f ∘ terminal`; every other
@@ -49,7 +49,7 @@ open Once.Surface.Syntax.Expr
 open import Once.Surface.Properties using (erase-arg-usage)
 open import Once.Surface.CoerceIR using (runCoe-dec; voidFree?; VoidFree; coeIR; erase-eq)
 open import Once.Surface.Elaborate using (elaborate; restrictEnv; bindEnv)
-open import Once.LinCore.InlineDefs using (Bodies; inl; atType; pick; find; orClosure)
+open import Once.LinCore.Inline.Defs using (Bodies; inl; atType; pick; find; orClosure)
 open import Once.LinCore.Inline.Sim fmt ρ₁ ρ₂ (proj₂ re) using (Sim; s-sem; s-∘; s-pair; s-case; s-curry; sim-refl; sim-subst)
 
 ------------------------------------------------------------------------

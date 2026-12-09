@@ -5,7 +5,7 @@
 -- Once.LinCore.ImageOwned — plan 0.146 B1.7 step 3 (D464): ★ EVERY OP CALL
 -- OF THE NEW IMAGE NAMES ONE OF ITS BLOCKS.
 --
--- The image's blocks are its ops' (`ImageBlocks.imageBlocks`, which the
+-- The image's blocks are its ops' (`Image.ArithBlocks.imageBlocks`, which the
 -- emitter writes into the file: `Emit.blocksOf`). The image calls an op
 -- as `lowOp` lowers it: itself, or a comparison's block (`opSig`,
 -- `ImageAll.sigops`). A canonical op (`AsBlock.Canonical`: a block named by
@@ -17,7 +17,7 @@
 
 open import Once.Spec.Numerics using (TargetNum)
 open import Data.Nat.Base using (ℕ)
-open import Once.LinCore.Flat using (Base)
+open import Once.LinCore.Core.FlatTypes using (Base)
 
 module Once.LinCore.ImageOwned (fmt : TargetNum) (bw : Base → ℕ) where
 
@@ -36,13 +36,13 @@ open import Once.Arith.Machine.Rewrite using (sigop-blocks)
 open import Once.Arith.SigOp.Compare using (cmp-of; cmp-block; cmp-body; int-c; flt-c)
 open import Once.Arith.SigOp.AsBlock using (CanonicalAt; Canonical)
 open import Once.Adequacy.RewriteOwned using (Named; is-block)
-open import Once.LinCore.Core fmt using (Sig; sig; module Sig)
+open import Once.LinCore.Core.Syntax fmt using (Sig; sig; module Sig)
 open Sig using (info)
 open import Once.LinCore.Lower fmt bw using (cmpOf; opSig)
-open import Once.LinCore.Keys fmt bw using (Univ; module Univ)
+open import Once.LinCore.Image.Universe fmt bw using (Univ; module Univ)
 open Univ using (ops)
 
-open import Once.LinCore.ImageBlocks fmt bw using (own; opBlks; imageBlocks; op-blocks)
+open import Once.LinCore.Image.ArithBlocks fmt bw using (own; opBlks; imageBlocks; op-blocks)
 
 ------------------------------------------------------------------------
 -- ★ A canonical op's call names a block of any list holding its blocks.

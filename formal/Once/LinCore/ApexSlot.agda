@@ -5,7 +5,7 @@
 -- Once.LinCore.ApexSlot — plan 0.159 R0′ (D533): ★ TODAY'S LOWERING
 -- DISCHARGES THE APEX'S RECORD.
 --
--- The slot lowering (`Lower.Program′.image`, the compiler's `ExprImage.imageAt`)
+-- The slot lowering (`Lower.Program′.image`, the compiler's `Compile.ImageAndFile.imageAt`)
 -- discharges what a lowering owes the apex (`ApexOf.Obligations`, D538): its
 -- `Lowered` (`FlatTop.Top.Lw`), the shape facts (`ImageAll`, `ImageGuard`), the arith
 -- table (`ImageOwned`), the symbols (`ImageSyms`), the bounded stack
@@ -28,20 +28,20 @@ open import Once.Spec.Type using (Type)
 open import Once.Spec.Sub using (_<:_)
 open import Once.Compile.Main using (EffUU)
 open import Once.Compile.Source using (CompiledSrc)
-open import Once.LinCore.Flat using (int; float)
-open import Once.LinCore.Loader using (bw; ldConst)
-open import Once.LinCore.ApexImage using (ApexImage; StackFacts)
+open import Once.LinCore.Core.FlatTypes using (int; float)
+open import Once.LinCore.Compile.Loader using (bw; ldConst)
+open import Once.LinCore.Apex.ImageInterface using (ApexImage; StackFacts)
 import Once.IR
 import Once.IRTy
-import Once.LinCore.MachineLit
+import Once.LinCore.Machine.Literals
 import Once.LinCore.FlatTop
-import Once.LinCore.ExprBuild
+import Once.LinCore.Bridge.Program.Build
 import Once.LinCore.ImageAll
 import Once.LinCore.ImageGuard
 import Once.LinCore.ImageOwned
 import Once.LinCore.ImageSyms
 import Once.LinCore.StackImage
-import Once.LinCore.Keys
+import Once.LinCore.Image.Universe
 import Once.LinCore.ApexOf
 
 module Once.LinCore.ApexSlot where
@@ -60,11 +60,11 @@ ld-is {FS} {float} v = _ , _ , v , refl
 stack : ∀ (FS : FrameSemantics) (srcs : List CompiledSrc) {T : Type} (pm : T <: EffUU) → StackFacts FS srcs pm
 stack FS srcs pm = record { image = _ ; image-eq = refl ; bounded = SI.bounded-image }
   where
-    tl = Once.LinCore.ExprBuild.srcOrder (fs-numerics FS) srcs []
-    ET = Once.LinCore.ExprBuild.exprTable (fs-numerics FS) tl
+    tl = Once.LinCore.Bridge.Program.Build.srcOrder (fs-numerics FS) srcs []
+    ET = Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics FS) tl
     module SI = Once.LinCore.StackImage.Img (fs-numerics FS) (fs-ffi FS) bw (canonical [])
-                  (Once.LinCore.ExprBuild.ETProg.defs ET)
-                  (Once.LinCore.ExprBuild.mainCore (fs-numerics FS) (Once.LinCore.ExprBuild.ETProg.rs ET) pm)
+                  (Once.LinCore.Bridge.Program.Build.ETProg.defs ET)
+                  (Once.LinCore.Bridge.Program.Build.mainCore (fs-numerics FS) (Once.LinCore.Bridge.Program.Build.ETProg.rs ET) pm)
                   ldConst (ld-is {FS}) {FS}
 
 ------------------------------------------------------------------------
@@ -72,13 +72,13 @@ stack FS srcs pm = record { image = _ ; image-eq = refl ; bounded = SI.bounded-i
 ------------------------------------------------------------------------
 
 module At (o : CanonicalName) {B : Backend} (A : ArchSim o B) (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
-          (bf : Once.LinCore.ExprBuild.Bridged (fs-numerics (ArchSim.FS A)) (Interp.sig (FrameSemantics.fs-interp (ArchSim.FS A))) tbl ir) where
+          (bf : Once.LinCore.Bridge.Program.Build.Bridged (fs-numerics (ArchSim.FS A)) (Interp.sig (FrameSemantics.fs-interp (ArchSim.FS A))) tbl ir) where
   open ArchSim A using (FS; entry-frame; entry-regs)
-  module ML = Once.LinCore.MachineLit FS bw
+  module ML = Once.LinCore.Machine.Literals FS bw
   module IT = Once.LinCore.FlatTop.ExprApex FS bw tbl ir bf
                 ML.ldConst ML.ld-nl ML.wordOf ML.w-int ML.w-float entry-frame entry-regs
   image = IT.XT.TP.image
-  U = Once.LinCore.Keys.Program.U (fs-numerics FS) bw IT.ds IT.f₀
+  U = Once.LinCore.Image.Universe.Program.U (fs-numerics FS) bw IT.ds IT.f₀
   module IA = Once.LinCore.ImageAll.Img (fs-numerics FS) (fs-ffi FS) bw o IT.ds IT.f₀ ML.ldConst (ld-is {FS})
   module IAF = IA.Fetch {FS}
   module IG = Once.LinCore.ImageGuard.G.Img (fs-numerics FS) (fs-ffi FS) bw {FS} IT.ds IT.f₀ ML.ldConst ML.ld-nl

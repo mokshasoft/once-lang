@@ -5,7 +5,7 @@
 -- Once.LinCore.CopyLoopAll — plan 0.157 S2 step 7, D513 (2): the list copy
 -- loop, WHOLE, on the flat machine: from the entry (an empty list copied at
 -- once; else the head marked, the loop down, the loop back) to the end. The
--- copy is `Values.copy`'s (post-order, fresh cells from the counter), and
+-- copy is `Core.Values.copy`'s (post-order, fresh cells from the counter), and
 -- the lent list is RESTORED: every block below the counter holds what it
 -- did (its nodes' words are their value's, read from the spine at the
 -- start and at the end; every other word was never written).
@@ -29,7 +29,7 @@ open import Relation.Nullary using (¬_)
 open import Function using (case_of_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
-open import Once.LinCore.Flat using (Base)
+open import Once.LinCore.Core.FlatTypes using (Base)
 open import Once.CCC.Label using (LabelId)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
@@ -41,17 +41,17 @@ module Once.LinCore.CopyLoopAll
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt
-open import Once.LinCore.Flat using (⟦_⟧b)
-open import Once.LinCore.Keys fmt bw using (Univ)
-open import Once.LinCore.Values fmt bw using (Id; serial; szμ)
+open import Once.LinCore.Core.Syntax fmt
+open import Once.LinCore.Core.FlatTypes using (⟦_⟧b)
+open import Once.LinCore.Image.Universe fmt bw using (Univ)
+open import Once.LinCore.Core.Values fmt bw using (Id; serial; szμ)
 open import Once.LinCore.Words fmt ans bw
 open import Once.LinCore.CopySpine fmt ans bw
 open import Once.LinCore.LowerSimL fmt ans bw using (module SimL)
 open import Once.LinCore.CopyLoopSim fmt ans bw using (module Scratch; module Rounds)
 open import Once.LinCore.CopyLoopBack fmt ans bw using (module Back)
 open import Once.LinCore.CopyLoopLast fmt ans bw using (module Last)
-open import Once.LinCore.Values fmt bw using (MV; mmu; copy)
+open import Once.LinCore.Core.Values fmt bw using (MV; mmu; copy)
 open import Data.List.Properties using (++-assoc)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List.Membership.Propositional using (_∈_)

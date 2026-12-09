@@ -13,7 +13,7 @@
 -- label at all. So every label, jump or branch naming block `j`'s label stands
 -- where the scan `G` is block `j`'s budget (`image-tag`), and with the start at
 -- 0 (`em-start`), the guard (`em-guard`) and no frame op (`em-image`), the
--- room-checked image has `StackBound.Seg` (`seg`): `bounded` at every step.
+-- room-checked image has `Resources.StackBound.Seg` (`seg`): `bounded` at every step.
 ------------------------------------------------------------------------
 
 open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _⊔_)
@@ -36,7 +36,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
-open import Once.LinCore.Flat using (Base)
+open import Once.LinCore.Core.FlatTypes using (Base)
 open import Once.Type using (FitsInReg)
 open import Once.Semantics.Machine using (LitPayload)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
@@ -51,12 +51,12 @@ module Once.LinCore.StackImage
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core fmt
-open import Once.LinCore.Flat using (Lit)
-open import Once.LinCore.Image fmt bw
-open import Once.LinCore.Keys fmt bw
+open import Once.LinCore.Core.Syntax fmt
+open import Once.LinCore.Core.FlatTypes using (Lit)
+open import Once.LinCore.Image.Machine fmt bw
+open import Once.LinCore.Image.Universe fmt bw
 open import Once.LinCore.Layout fmt bw
-open import Once.LinCore.Values fmt bw using (wsz)
+open import Once.LinCore.Core.Values fmt bw using (wsz)
 open import Once.LinCore.Lower fmt bw
 open import Once.LinCore.MoveCode using (mvPS; mvSP)
 open import Once.LinCore.Labels fmt ans bw using (module NoLabels)
@@ -78,7 +78,7 @@ module Img (nm : CanonicalName) {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open AllocState using (frame-slots; saved-frames)
   open LabsC {FS} using (Labs; Ents; ent; lab; Ok; module Ok)
   open Closed {FS} using (Cov; cov-nj; cov-++)
-  open import Once.LinCore.StackBound {FS}
+  open import Once.LinCore.Resources.StackBound {FS}
   open import Once.LinCore.StackTag {FS}
   open import Once.CCC.Machine.Footprint using (FpView; fpView; fv-ctrl; fv-alloc; fv-free; fv-room; fv-other)
 
