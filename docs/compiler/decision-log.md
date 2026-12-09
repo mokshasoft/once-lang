@@ -25564,6 +25564,10 @@ word blocks, shared) and `ldist-sim` (the configuration after is the distributed
 * *A case with a context* (`lcaseX : Tm E (X ⊗ A) C → Tm E (X ⊗ B) C → Tm E (X ⊗ (A ⊕ B)) C`) instead of
   `ldist`: the same power, but a branch where `ldist` needs none; `ldist ⨾ lcase` is the same code.
 
+**Measured** (against 7a6704f1f, 107 programs without alloc-forever): run 0.98×, `.text` 0.97×, case-heavy
+programs to 0.72×, none slower; `list-build-sum` 1.30M → 1.20M at N=1000 (master 1.23M), `loop-sum` 0.90×.
+Against master: run 1.35× → 1.32×, `.text` 2.00× → 1.94×.
+
 ## D493 — A MANY-USE CLOSURE'S OWNED ENTRY CONSUMES WHAT IT HOLDS (2026-11-26, proposed — unattended, for the user's review; plan 0.157 S2; amends D480)
 
 **The regression it removes.** D480 (amended) made `comp'`, `copair'`, `cata` and `loop` closures READ the
@@ -26135,6 +26139,8 @@ on purpose: HeldI's `inv-stepH` (each shuffle's own count equation and "views st
 instruction), and StepKinds' `LocalCases` fields (the Global simulations would split on the shuffle themselves).
 A saved frame's invariant (KeysRun's `RIn`, CopyRun's `RC`) already holds its code fact beside its values
 (`PwE`/`PwS`), so (b) needed no change to D498/D501's frame shape.
+The 20 old shuffle rules' names are pattern synonyms, but a synonym with named hidden arguments does not
+elaborate as an expression: StepKinds' field types and two Global simulations name `i-shuffle` and `sh-…` directly.
 
 **D507, as built (2026-11-29; D508 step 8, on the untangled core).** A list's fold (`Kone ⊕f (Kb b ⊗f Idf)`) is the
 pointer-reversal loop: `Core.foldPick F = loopL? F`. The chain, each part one place: *the run* — `Total.cataW`
@@ -26151,6 +26157,8 @@ continuation carries the pending algebra steps. The first-free fold's simulation
 (count a 200000-element list) aborted before (a frame per element), now exits 64 in 0.03 s, 4.6 MB; 300000 runs,
 400000 runs out — as building and dropping the list alone does (`free-long-list` at 400000): the fold's only limit
 is now the cells' room. Counters (`Kone ⊕f Idf`) and other layers keep the recursion.
+Module time cap: the frame rule and NoLeak live in `LinCore.Frame`, split off `Events` when `r-cata-late` came in
+(Events 62 s → 33 s, Frame 24 s).
 
 **D511 (proposed — unattended, for the user's review) — ONE FOLD LOOP FOR EVERY LAYER `1 + G` THAT `LoopL`
 NAMES; the counter's layer `1 + Id` is the second.** Counters (Nat, fuel) matter beyond D507: D509's merge and meld
@@ -26163,6 +26171,7 @@ one function, a layer's own clauses its cons node's. `Keys`/`CopyCode`/`NoCell` 
 evidence is the code's shape). `Core.l-nat`, `loopP Idf = just l-nat`. Alternative weighed: a copy of the list's
 loop for counters (≈150 lines, a third layer a third copy). Test: `compiler/test/fold-long-nat.once` (a counter of
 200000 folded back to an Int).
+Measured (x86_64, as built): `fold-long-nat` aborted before, now exits 64 in 0.03 s, 3.1 MB; 400000 runs.
 
 **D512 (proposed — unattended, for the user's review) — A ν IS OBSERVED AT THE EMPTY TABLE IN THE RUN, as in the
 image (D442's `kobs ε`).** `Events.cl-nout` ran the observation's body `obsT F S` at the caller's table while the
@@ -26173,6 +26182,7 @@ its soundness is `TableFree.obs-den` (a table-free term means the same at every 
 `TF`: no former reads the table) composed with `Grade.obs-coh`; `Total` builds the observation's runs at `ε`;
 `simI` simulates the observation directly. `simTF`, `rightTF`, `rightTFS` and `ObsTable` (the run transport between
 tables, needed only for that bridge) are gone; `TF`, `rt` and `rt-obsT` moved to `LinCore.TableFree`.
+ImageSimRun now checks in 33 s (62 s with D511 before this change).
 
 **D513 (decided by the user, 2026-11-29: "Borrow rule first") — the borrow rule before the list copy loop; the copy's
 pointer reversal (D503) as an atomic step of the image.** The last stage-1 item, a list's COPY as a loop, writes
@@ -26383,6 +26393,7 @@ words (`cutR`, `wkR`, `weakR`, `spWR`, `spSR`, `splitR`, `vatR`, `navR`, `bindR`
 (`FromExprOk.rt-pure`) are each one induction on the word; `ovl? u v = cpC (spSR u v)`. Removed: ~120 lines of
 per-function `k-`/`ok-`/`cf-`/`-pure` clauses and the hand value functions' clauses; the `-W` proofs unchanged
 (the word values reduce by projections as the old ones did). `make certified` green, 1033 tests pass.
+Measured (corpus perf-compare after D518/D521): run 0.98×, `.text` 1.00×, nothing slower than 1.01×.
 
 **D520 (proposed, unattended, 2026-12-02; for the user's review before it is built) — A FOLD OVER A LENT STRUCTURE:
 the borrowed input is walked, never copied and never freed; what the algebra keeps of a lent payload is copied out
@@ -29537,6 +29548,7 @@ own SigOps.**
   1. A concrete literal step count makes Agda unfold `stepsS` exponentially. Use an opaque count and chain lemmas over abstract counts.
   2. A `where` abbreviation compared against its spelled-out form inside a `stepsS` argument does the same (D700 again): spell states exactly as the goal does.
   3. Build the relation's fields as lemmas over an abstract point and id (30 s → 1 s per step).
+  - Measured: ν copy's run equation over an abstract count 154 s → 42 s (VLandNCopy); VLandICallW's `ep₀`/`nd` as width-only lemmas 58 s → 45 s.
 - **Next.**
   - The apex at a concrete arch, which drops `rsig`.
   - Check the chain from `VLowered` to `Lowered` through the emission.
@@ -29656,6 +29668,7 @@ own SigOps.**
   - Apex/ApexX/ApexC must accept an `ApexImageV`.
   - The theorem must be applied at `ArchSim`. The Sim cone (+34 MB) does not fit beside this union, so the cones need slimming first.
 - **Margin (verifier).** The tops take 57–58 s. `RiscV64/VFlat` ran out of the 2.7 GB heap once in three plain runs. Slimming the cones (VApexL/VBase, ExprApexO's frontend) comes before anything is added on top.
+- **Slimmed (wave 7).** `RunLog` (log-join/log-halt, out of RunWord) and `FlatGen` (FlatTop's lowering-independent part) moved word for word; the VFlat cone drops WordStep/Global*/FlatTop: 615 → 542 modules, 302 → 229 MB, 57 → 45 s, peak 2.55 → 2.0 GB.
 
 **D751 (2026-12-09, the user's decision): a returning sigop whose structured answer is missing faults (D562's principled fix).**
 - **The change.** SMCore's `sigop-answer` is `Maybe`, because the machine semantics is total over raw state.
@@ -29702,7 +29715,7 @@ own SigOps.**
   - Restated over canonical names: every world name renders a canonical name with `ValidName` parts and a capitalised module path. No such rendering is a block symbol `arith.block.<digest>`.
   - It is discharged from the parser, so Certified gains nothing, and CoreOwed's ext-miss postulates go.
   - Plan 0.163 (structured symbols in σ) still removes the string reasoning after the merge.
-- **GHC nursery.** `scripts/agda-safe.sh` runs every check with `-A128m`. Gen0 GC was about 20 of the per-arch top's 55 s. X86-64/VTop now checks in 43.6 s at 2.59 GB.
+- **GHC nursery.** `scripts/agda-safe.sh` runs every check with `-A128m`. Gen0 GC was about 20 of the per-arch top's 55 s. X86-64/VTop now checks in 43.6 s at 2.59 GB (was 54.8 s, 2.85 GB).
 - **Amended the same day, after wave 10's verified stops (the user):**
   - **Inlining needs "pure means silent".** A call runs f's body at each call, while `closed e_f` runs it once, at the reference. The two agree only if evaluating a pure-graded body is silent: it returns a value at once, with no event, halt or step.
     - That is Once's effect soundness, a metatheorem the type system promises, under the theorem's own premises (linked program, declared world).
@@ -29722,17 +29735,23 @@ own SigOps.**
   - The fact travels in `DeclIn` through the walk to `ExtOps.ok-sigL`.
   - No lexer or parser induction was needed, and imported names from `srcImports` are covered as well.
   - CoreOwed has no postulates; each `ext-miss` is `SlotExtMiss.ext-miss-slot`.
+  - `ElaborateLinked` is compiled code: asm diff 0 DIFF, the rebuilt binary byte-identical.
 - **Inlining sound for every decider** (D753). References carry their exact type: `TypeIn`, in ExprLinked's walk, from which `GradeIn` follows.
   - With it, effect soundness's `QRef` is discharged from the table.
   - `Inline.{Sim,Step,Table,Meaning}` prove that the inlined table's trace meaning equals the original's, for every `d : Decider`.
+  - Effect soundness (`Metatheory/EffectSoundness/{Predicate,Layers,Fundamental,World}`): the fundamental lemma over `Surface.Elaborate`, every Expr constructor and elaborate clause (cata/ana through functor layers, coinductive silent streams); no extensionality, no postulates. The FFI premise is discharged from the world contract (`World.q-sig`, `pureHalf-ok`).
 - **Apex cap for the per-arch roots** (the user). They peak at about 3.1 GB of live heap, most of it Agda 2.8 storing each imported module's scope in every interface. `APEX_ROOTS` in `formal/Makefile` gives them 4500M, as Certified has 5500M, The Agda fork is not patched to drop imported scopes (the user, later the same day). The cleanup (T4b) and the slot path's retirement (T5) are the routes down.
   - Measured under the cap: each root 43–46 s.
   - Pruning imports over about 580 files took the per-arch VTop cones from 280 to 268 MB.
+  - `BackendSpelling` joins the arch theorem's backend to the compiler's.
+  - Wave 9 prune (no statement change, asm diff 0 DIFF): per-arch cones load only their own arch (Sims/Entries import `Adequacy.CPU.<arch>`, `CoreFileWF.<arch>`); parser, type checker and driver are out of the back end's cone (driver lemmas in ExprLinked; `Compile.Main`, `Compile.Source`, `Denotation.ScopeRefs`, `ImageLabelsDistinct` moved out word for word; `run-file`/`AsmWF-of` in `Adequacy.FileRun`). VTop ×3 57–60 → 53–55 s, Top 63 → 58 s.
 - **State of the exit tests.**
   - `--vcode`: 95/98 on x86_64, 97/98 on x86_32, 95/98 on riscv64.
   - The default slot path: 190/196 on x86_64 (two builds per test), 95/98 on x86_32 and on riscv64.
   - The failures are `copy-long-list`, `fold-long-list` and `fold-long-nat`, on BOTH paths, and they are lent folds (D520 `bcata`, `Image.bfoldᴵ`, a call per node). 100000 elements abort, 50000 pass.
   - The constant-stack loops D507/D511/D513 are not reached by these tests. (Corrected the same day by the slot inventory: the first version of this entry blamed `--vcode`'s lack of those loops.)
+- **Closing checks.** keepgoing over Certified 1000/1000 (untouched modules rerun at `--kill 180`, the user); `make agda`: Top 33 s, CoreFile 15 s, VCodeCorrect 22 s, Inline.Meaning 14 s, per-arch roots 46 s each at the apex cap; cabal test pass.
+- **Open: the layer gate** (blocks the merge gate). After T4b it fails at 4 of 308 back-end modules (baseline 1): the three `Target/<arch>/VCode.Top` reach the front end via `Bridge.Program.Build → Adequacy.ElaborateLinked → Surface.CoerceIR`. To be resolved in T4b/T5.
 - **Resource claims over the compiler** (the user, plan 0.159 T4e). `NoLeak`, `BoundedStack` and `NoCopy` are stated over the slot path's image at `srcModule Heap false`. They are to quantify over every setting, at the image the driver emits, so no codegen path can bypass them.
 - **The merge waits for the slot path's retirement** (the user, plan 0.159 T5). Every slot-path feature that makes sense is migrated to `--vcode` in the form hand asm calls for. Then `--vcode` becomes the default and Certified's top, and the slot path is deleted.
 
