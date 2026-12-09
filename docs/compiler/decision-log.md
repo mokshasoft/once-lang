@@ -29721,7 +29721,7 @@ own SigOps.**
 - **Inlining sound for every decider** (D753). References carry their exact type: `TypeIn`, in ExprLinked's walk, from which `GradeIn` follows.
   - With it, effect soundness's `QRef` is discharged from the table.
   - `Inline.{Sim,Step,Table,Meaning}` prove that the inlined table's trace meaning equals the original's, for every `d : Decider`.
-- **Apex cap for the per-arch roots** (the user). They peak at about 3.1 GB of live heap, most of it Agda 2.8 storing each imported module's scope in every interface. `APEX_ROOTS` in `formal/Makefile` gives them 4500M, as Certified has 5500M, until the Agda interface patch (plan 0.159 T4b) brings them back under 3 GB.
+- **Apex cap for the per-arch roots** (the user). They peak at about 3.1 GB of live heap, most of it Agda 2.8 storing each imported module's scope in every interface. `APEX_ROOTS` in `formal/Makefile` gives them 4500M, as Certified has 5500M, The Agda fork is not patched to drop imported scopes (the user, later the same day). The cleanup (T4b) and the slot path's retirement (T5) are the routes down.
   - Measured under the cap: each root 43–46 s.
   - Pruning imports over about 580 files took the per-arch VTop cones from 280 to 268 MB.
 - **State of the `--vcode` exit tests** (x86_64): 95 of 98 pass. `copy-long-list`, `fold-long-list` and `fold-long-nat` abort: the generic walk uses a frame per element, and `--vcode` lacks the slot path's constant-stack loops (D503/D507/D511/D513).

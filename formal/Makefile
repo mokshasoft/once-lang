@@ -394,8 +394,8 @@ denot-safe-strict:
 .PHONY: agda
 # Apex roots get the apex cap, as Certified does (the user, 2026-12-09). The
 # per-arch --vcode roots peak at about 3.1 GB of live heap: most of it is Agda
-# 2.8 storing each imported module's scope in every interface. Patching that out
-# of Agda is a follow-up (plan 0.159 T4b).
+# 2.8 storing each imported module's scope in every interface (Agda is not
+# patched for it, the user, 2026-12-09).
 APEX_ROOTS := Once/Adequacy/VCodeCorrect/X86-64.agda Once/Adequacy/VCodeCorrect/X86-32.agda \
   Once/Adequacy/VCodeCorrect/RiscV64.agda
 
