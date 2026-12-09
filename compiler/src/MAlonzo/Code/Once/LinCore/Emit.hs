@@ -474,7 +474,7 @@ d_srcsAt'7515'_396 v0 v1 v2 v3 v4
         -> coe
              d_mainAt'7515'_372 (coe v0) (coe v1) (coe v2)
              (coe
-                MAlonzo.Code.Once.LinCore.InlineDefs.d_inlineDefs_504 (coe v3)
+                MAlonzo.Code.Once.LinCore.InlineDefs.d_inlineDefs_510 (coe v3)
                 (coe v5))
              (coe MAlonzo.Code.Once.CompileSrc.d_mainOf_1742 (coe v5))
       _ -> MAlonzo.RTE.mazUnreachableError
@@ -714,7 +714,7 @@ d_coreText'7515'_492 v0 v1 v2
         -> coe
              d_coreTextMain_470 (coe v0)
              (coe
-                MAlonzo.Code.Once.LinCore.InlineDefs.d_inlineDefs_504 (coe v1)
+                MAlonzo.Code.Once.LinCore.InlineDefs.d_inlineDefs_510 (coe v1)
                 (coe v3))
              (coe MAlonzo.Code.Once.CompileSrc.d_mainOf_1742 (coe v3))
       _ -> MAlonzo.RTE.mazUnreachableError

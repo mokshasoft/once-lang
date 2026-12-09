@@ -557,6 +557,11 @@ record ExprProgram (m : P.Resolved) (ir : IR ⌊ ST.Unit {0} ⌋ ⌊ ST.Unit {0}
     mg     : ET.MainGraded (ET.ETProg.rs (ET.exprTable (ET.srcOrder srcs []))) mpm
     -- the sources' main is it (`CompileSrc.mainOf`: what `Emit` writes the image of)
     main-eq : mainOf srcs ≡ just (mty , mpm)
+    -- the walk's facts the bridge's are derived from (`Prog.bodies-graded`, `graded`):
+    -- what a source pass carries over (`LinCore.Inline.Bridged`, D753)
+    names  : NamesOK (ET.srcOrder srcs [])
+    bod    : Walk.Bodies (moduleSig m) (ET.srcOrder srcs [])
+    mmin   : Any (Named (bare "main") (ET.dcGr mty)) (ET.srcOrder srcs [])
 
 -- the program's facts are used by their types: sealed, so their walk never
 -- unfolds where they are used
@@ -586,6 +591,9 @@ expr-program′ m ir mi nd = record
   ; mg     = main-graded (ET.ETProg.rs (ET.exprTable tl)) (MainOf.mpm mo)
                          (graded tl names (any-srcOrder srcs [] (inj₁ (MainOf.min mo))))
   ; main-eq = main-of srcs fm
+  ; names  = names
+  ; bod    = bodies
+  ; mmin   = any-srcOrder srcs [] (inj₁ (MainOf.min mo))
   }
   where
     node = FB.program-node m ir mi

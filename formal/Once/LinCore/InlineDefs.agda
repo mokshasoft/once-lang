@@ -12,7 +12,14 @@
 -- `all` is set (the speed choice; otherwise it stays a direct call, the
 -- size choice). Definitions are taken in source order, so a body spliced in
 -- has its own references already inlined (a definition only refers to
--- earlier ones). OUTSIDE THE PROOF (`--vcode`): compiler code only.
+-- earlier ones).
+--
+-- D753 (the user, 2026-12-09): INSIDE THE PROOF, over any choice. The pass
+-- is `pass d`, a fold of the one step (`closure f` ↦ `closed e_f`) over a
+-- DECIDER `d` choosing which definitions to inline; `inlineDefs all` is the
+-- pass at the compiler's decider (`choose all`), by definition. The proofs
+-- (`LinCore.Inline.*`) are stated for every decider, so the size and speed
+-- settings, the single-use rule and any later heuristic are all covered.
 ------------------------------------------------------------------------
 
 module Once.LinCore.InlineDefs where
@@ -84,24 +91,23 @@ usesIn f (c ∷ cs) = srcUses f c + usesIn f cs
 -- Replacing references by bodies
 ------------------------------------------------------------------------
 
-private
-  atType : ∀ {T A : Type} → Dec (T ≡ A) → SS.Expr {0} ∅ [] T → Maybe (SS.Expr {0} ∅ [] A)
-  atType (yes refl) e = just e
-  atType (no _)     e = nothing
+atType : ∀ {T A : Type} → Dec (T ≡ A) → SS.Expr {0} ∅ [] T → Maybe (SS.Expr {0} ∅ [] A)
+atType (yes refl) e = just e
+atType (no _)     e = nothing
 
-  -- a body at the reference's type (only at the top level's types, `m = 0`)
-  pick : ∀ {m} (A : Ty m) → Maybe (Σ Type (λ T → SS.Expr {0} ∅ [] T)) → Maybe (SS.Expr {m} ∅ [] A)
-  pick {zero}  A (just (T , e)) = atType (T ≟T A) e
-  pick {zero}  A nothing        = nothing
-  pick {suc _} A _              = nothing
+-- a body at the reference's type (only at the top level's types, `m = 0`)
+pick : ∀ {m} (A : Ty m) → Maybe (Σ Type (λ T → SS.Expr {0} ∅ [] T)) → Maybe (SS.Expr {m} ∅ [] A)
+pick {zero}  A (just (T , e)) = atType (T ≟T A) e
+pick {zero}  A nothing        = nothing
+pick {suc _} A _              = nothing
 
-  find : String → Bodies → Maybe (Σ Type (λ T → SS.Expr {0} ∅ [] T))
-  find f []                = nothing
-  find f ((g , b) ∷ bs)    = if f == g then just b else find f bs
+find : String → Bodies → Maybe (Σ Type (λ T → SS.Expr {0} ∅ [] T))
+find f []                = nothing
+find f ((g , b) ∷ bs)    = if f == g then just b else find f bs
 
-  orClosure : ∀ {m n} {Γ : Once.Spec.Context.Ctx m n} {A : Ty m} → String → Maybe (SS.Expr {m} ∅ [] A) → SS.Expr {m} Γ Once.Spec.Context.zeroUsage A
-  orClosure f (just e) = SS.closed e
-  orClosure f nothing  = SS.closure f
+orClosure : ∀ {m n} {Γ : Once.Spec.Context.Ctx m n} {A : Ty m} → String → Maybe (SS.Expr {m} ∅ [] A) → SS.Expr {m} Γ Once.Spec.Context.zeroUsage A
+orClosure f (just e) = SS.closed e
+orClosure f nothing  = SS.closure f
 
 inl : Bodies → ∀ {m n Γ Ψ} {A : Ty m} → SS.Expr {m} {n} Γ Ψ A → SS.Expr {m} {n} Γ Ψ A
 inl bs (SS.var i)              = SS.var i
@@ -139,38 +145,46 @@ inl bs (SS.loop round)         = SS.loop (inl bs round)
 -- The pass over a module's definitions (source order)
 ------------------------------------------------------------------------
 
-private
-  -- a definition's body as a closed term (definitions are typed at the empty context)
-  closedOf : ∀ {ty} → Src ty → Maybe (SS.Expr {0} ∅ [] ty)
-  closedOf (src {zero} {∅} {[]} δ am opt e) = just e
-  {-# CATCHALL #-}
-  closedOf _ = nothing
+-- a definition's body as a closed term (definitions are typed at the empty context)
+closedOf : ∀ {ty} → Src ty → Maybe (SS.Expr {0} ∅ [] ty)
+closedOf (src {zero} {∅} {[]} δ am opt e) = just e
+{-# CATCHALL #-}
+closedOf _ = nothing
 
-  inlSrc : ∀ {ty} → Bodies → Src ty → Src ty
-  inlSrc bs (src δ am opt e) = src δ am opt (inl bs e)
+inlSrc : ∀ {ty} → Bodies → Src ty → Src ty
+inlSrc bs (src δ am opt e) = src δ am opt (inl bs e)
 
-  -- a module's own definition has a bare name (`bare f`); a qualified one is never `closure f`'s
-  bareOf : List String → String
-  bareOf (s ∷ []) = s
-  {-# CATCHALL #-}
-  bareOf _        = ""
+-- a module's own definition has a bare name (`bare f`); a qualified one is never `closure f`'s
+bareOf : List String → String
+bareOf (s ∷ []) = s
+{-# CATCHALL #-}
+bareOf _        = ""
 
-  nameOf : CompiledSrc → String
-  nameOf c = bareOf (Once.Spec.Name.CanonicalName.parts (csName c))
+nameOf : CompiledSrc → String
+nameOf c = bareOf (Once.Spec.Name.CanonicalName.parts (csName c))
 
-  addBody : Bool → String → Σ Type (λ T → Maybe (SS.Expr {0} ∅ [] T)) → Bodies → Bodies
-  addBody true  f (T , just e)  bs = (f , (T , e)) ∷ bs
-  addBody true  f (T , nothing) bs = bs
-  addBody false f _             bs = bs
+addBody : Bool → String → Σ Type (λ T → Maybe (SS.Expr {0} ∅ [] T)) → Bodies → Bodies
+addBody true  f (T , just e)  bs = (f , (T , e)) ∷ bs
+addBody true  f (T , nothing) bs = bs
+addBody false f _             bs = bs
 
-  go : Bool → List CompiledSrc → Bodies → List CompiledSrc → List CompiledSrc
-  go all whole bs []       = []
-  go all whole bs (c ∷ cs) =
-    let c′ = mkCompiledSrc (csName c) (csType c) (inlSrc bs (csSrc c))
-        n  = usesIn (nameOf c) whole
-        take = (n ≡ᵇ 1) ∨ all
-    in c′ ∷ go all whole (addBody take (nameOf c) (csType c , closedOf (csSrc c′)) bs) cs
+-- one definition, its references replaced by the bodies chosen so far
+inlCs : Bodies → CompiledSrc → CompiledSrc
+inlCs bs c = mkCompiledSrc (csName c) (csType c) (inlSrc bs (csSrc c))
+
+-- ★ which definitions are inlined: ANY choice (D753); one not chosen stays a call
+Decider : Set
+Decider = CompiledSrc → Bool
+
+-- ★ the pass, at a decider: the definitions in source order, each inlined body kept for the later ones
+pass : Decider → Bodies → List CompiledSrc → List CompiledSrc
+pass d bs []       = []
+pass d bs (c ∷ cs) = inlCs bs c ∷ pass d (addBody (d c) (nameOf c) (csType c , closedOf (csSrc (inlCs bs c))) bs) cs
+
+-- the compiler's decider: single uses always, every definition when `all` (D623's speed choice)
+choose : Bool → List CompiledSrc → Decider
+choose all whole c = (usesIn (nameOf c) whole ≡ᵇ 1) ∨ all
 
 -- ★ the pass: `all` the speed choice (every definition inlined), otherwise single uses only
 inlineDefs : Bool → List CompiledSrc → List CompiledSrc
-inlineDefs all cs = go all cs [] cs
+inlineDefs all cs = pass (choose all cs) [] cs

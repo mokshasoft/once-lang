@@ -853,58 +853,70 @@ d_addBody_460 v0 v1 v2 v3
                     _ -> MAlonzo.RTE.mazUnreachableError
              _ -> MAlonzo.RTE.mazUnreachableError
       else coe v3
--- Once.LinCore.InlineDefs.go
-d_go_480 ::
-  Bool ->
-  [MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58] ->
+-- Once.LinCore.InlineDefs.inlCs
+d_inlCs_480 ::
+  [MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14] ->
+  MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58 ->
+  MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58
+d_inlCs_480 v0 v1
+  = coe
+      MAlonzo.Code.Once.Compile.Source.C_mkCompiledSrc_72
+      (coe MAlonzo.Code.Once.Compile.Source.d_csName_66 (coe v1))
+      (coe MAlonzo.Code.Once.Compile.Source.d_csType_68 (coe v1))
+      (coe
+         d_inlSrc_438
+         (coe MAlonzo.Code.Once.Compile.Source.d_csType_68 (coe v1))
+         (coe v0)
+         (coe MAlonzo.Code.Once.Compile.Source.d_csSrc_70 (coe v1)))
+-- Once.LinCore.InlineDefs.Decider
+d_Decider_486 :: ()
+d_Decider_486 = erased
+-- Once.LinCore.InlineDefs.pass
+d_pass_488 ::
+  (MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58 -> Bool) ->
   [MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14] ->
   [MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58] ->
   [MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58]
-d_go_480 v0 v1 v2 v3
-  = case coe v3 of
-      [] -> coe v3
-      (:) v4 v5
+d_pass_488 v0 v1 v2
+  = case coe v2 of
+      [] -> coe v2
+      (:) v3 v4
         -> coe
              MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+             (coe d_inlCs_480 (coe v1) (coe v3))
              (coe
-                MAlonzo.Code.Once.Compile.Source.C_mkCompiledSrc_72
-                (coe MAlonzo.Code.Once.Compile.Source.d_csName_66 (coe v4))
-                (coe MAlonzo.Code.Once.Compile.Source.d_csType_68 (coe v4))
+                d_pass_488 (coe v0)
                 (coe
-                   d_inlSrc_438
-                   (coe MAlonzo.Code.Once.Compile.Source.d_csType_68 (coe v4))
-                   (coe v2)
-                   (coe MAlonzo.Code.Once.Compile.Source.d_csSrc_70 (coe v4))))
-             (coe
-                d_go_480 (coe v0) (coe v1)
-                (coe
-                   d_addBody_460
-                   (coe
-                      MAlonzo.Code.Data.Bool.Base.d__'8744'__30
-                      (coe
-                         eqInt (coe d_usesIn_184 (coe d_nameOf_454 (coe v4)) (coe v1))
-                         (coe (1 :: Integer)))
-                      (coe v0))
-                   (coe d_nameOf_454 (coe v4))
+                   d_addBody_460 (coe v0 v3) (coe d_nameOf_454 (coe v3))
                    (coe
                       MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
-                      (coe MAlonzo.Code.Once.Compile.Source.d_csType_68 (coe v4))
+                      (coe MAlonzo.Code.Once.Compile.Source.d_csType_68 (coe v3))
                       (coe
                          du_closedOf_426
                          (coe
-                            d_inlSrc_438
-                            (coe MAlonzo.Code.Once.Compile.Source.d_csType_68 (coe v4))
-                            (coe v2)
-                            (coe MAlonzo.Code.Once.Compile.Source.d_csSrc_70 (coe v4)))))
-                   (coe v2))
-                (coe v5))
+                            MAlonzo.Code.Once.Compile.Source.d_csSrc_70
+                            (coe d_inlCs_480 (coe v1) (coe v3)))))
+                   (coe v1))
+                (coe v4))
       _ -> MAlonzo.RTE.mazUnreachableError
+-- Once.LinCore.InlineDefs.choose
+d_choose_502 ::
+  Bool ->
+  [MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58] ->
+  MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58 -> Bool
+d_choose_502 v0 v1 v2
+  = coe
+      MAlonzo.Code.Data.Bool.Base.d__'8744'__30
+      (coe
+         eqInt (coe d_usesIn_184 (coe d_nameOf_454 (coe v2)) (coe v1))
+         (coe (1 :: Integer)))
+      (coe v0)
 -- Once.LinCore.InlineDefs.inlineDefs
-d_inlineDefs_504 ::
+d_inlineDefs_510 ::
   Bool ->
   [MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58] ->
   [MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58]
-d_inlineDefs_504 v0 v1
+d_inlineDefs_510 v0 v1
   = coe
-      d_go_480 (coe v0) (coe v1)
+      d_pass_488 (coe d_choose_502 (coe v0) (coe v1))
       (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16) (coe v1)
