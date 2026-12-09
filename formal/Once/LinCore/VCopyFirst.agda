@@ -24,7 +24,9 @@ open import Data.Maybe using (Maybe; just; nothing; maybe′)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Relation.Nullary using (¬_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
+open import Data.Unit using (tt)
+import Data.List.Properties
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
@@ -41,12 +43,15 @@ module Once.LinCore.VCopyFirst
 
 open import Once.LinCore.Keys fmt bw using (Univ; cty)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
-open import Once.LinCore.VCode fmt using (VFun; VBlock; vblock; VCode; brt; jmp; valloc; vtag; _⨾_; module Machine; module Step)
+open import Once.LinCore.VCode fmt using (VFun; VBlock; vblock; VCode; VIns; brt; jmp; valloc; vtag; _⨾_; module Machine; module Step)
 open import Once.LinCore.VLower fmt bw using (Nm; ldN; stN; cellLink; nullTag; module Lowering)
 open import Once.LinCore.VCopyExt fmt ans bw using (sizeC-self)
 import Once.LinCore.VNames
 import Once.LinCore.VLoad
 import Once.LinCore.VCopyRound
+import Once.LinCore.VRes
+import Once.LinCore.VResL
+import Once.LinCore.VTrStr
 
 module CF {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS)
@@ -59,6 +64,9 @@ module CF {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open Once.LinCore.VLoad.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (steps-+; ldN-run; stN-run; alloc-step; allocM; tag-step; tagM; inb)
   open Once.LinCore.VCopyRound.CR fmt ans bw {FS} U ncty wordOf ldConst fr P
     using (heapOf; nxOf; logOf; haltOf; alA; seqI-++; at-move; hd-of; brt-go; jump-go; jmp-go)
+  open Once.LinCore.VRes.VR fmt {FS} ldConst fr P using (Tr; tr-step; pre; Str)
+  open Once.LinCore.VResL.SL fmt bw {FS} ldConst fr P U ncty using (seqI-pre)
+  open Once.LinCore.VTrStr.TS fmt bw {FS} ldConst fr P using (tr-eq; tr-len; tr-pre; str-++; str-ldN; str-stN; len-ldN; len-stN)
 
   module E (frm : ℕ) (bl : List (VBlock ℕ)) (sk : List Susp) (a r₀ c x : ℕ) (xs : Nm) (lN lF lL lX : ℕ)
            (f pv s : ℕ) (bodyL : VCode ℕ) (cw : ℕ) (cX : VCode ℕ) where
@@ -102,6 +110,14 @@ module CF {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           E₁ : stepS P (start e m) ≡ vstate frm bl (vtag r₀ nullTag ⨾ jmp lX (r₀ ∷ [])) e m sk
           E₁ = trans (brt-go frm bl sk a lN [] lF [] e m ea refl h) (jump-go (start e m) lN [] bN refl)
 
+      -- ★ (D744) the null word's trace: the branch, the tag, the jump
+      first-nil-tr : ∀ e m → e a ≡ just (SV-Tag 0) → haltOf m ≡ false → Tr 3 (start e m)
+      first-nil-tr e m ea h =
+        tr-step (λ _ → tt) (tr-eq E₁ (tr-pre (vtag r₀ nullTag ∷ []) (jmp lX (r₀ ∷ [])) _ refl (tt , tt) (λ _ _ → tt)))
+        where
+          E₁ : stepS P (start e m) ≡ vstate frm bl (vtag r₀ nullTag ⨾ jmp lX (r₀ ∷ [])) e m sk
+          E₁ = trans (brt-go frm bl sk a lN [] lF [] e m ea refl h) (jump-go (start e m) lN [] bN refl)
+
       -- ★ a cell's pointer: `Lfirst`, the first new cell, the loop's head
       record First (e : Env) (m : Mem) (w₀ : W) (rest : List W) : Set where
         field
@@ -118,6 +134,8 @@ module CF {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           al   : Mem.alloc m₁ ≡ alA cw (Mem.alloc m)
           hal  : haltOf m₁ ≡ false
           lg   : logOf m₁ ≡ logOf m
+          -- ★ (D744) the run's trace: the branch, then `bodyF` (plain) to the jump
+          tr   : Tr fN (start e m)
 
       first-cons : ∀ e m b w₀ rest
                  → e a ≡ just (cellPtr (0 , b)) → At (heapOf m) (0 , b) 0 (w₀ ∷ rest) → length (w₀ ∷ rest) ≡ length xs
@@ -136,13 +154,29 @@ module CF {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         ; hot = λ hl ne → trans (un₄ hl (inj₁ ne)) (cong (λ H → H hl) hm₂)
         ; al = trans am₄ (cong (λ z → alA cw z) am₂)
         ; hal = h₄
-        ; lg = trans lg₄ lg₂ }
+        ; lg = trans lg₄ lg₂
+        ; tr = TR }
         where
           nx = nxOf m
           ptrN = cellPtr (0 , nx)
           -- 1: the branch to `Lfirst`
           E₁ : stepS P (start e m) ≡ vstate frm bl bodyF e m sk
           E₁ = trans (brt-go frm bl sk a lN [] lF [] e m ea refl h) (jump-go (start e m) lF [] bF refl)
+          -- the trace
+          isT : List (VIns ℕ)
+          isT = valloc c cw ∷ stN c 0 xs
+          isF : List (VIns ℕ)
+          isF = ldN a 0 xs ++ isT
+          Jf : VCode ℕ
+          Jf = jmp lL (c ∷ c ∷ nth xs cellLink ∷ [])
+          STR : Str isF Jf
+          STR = str-++ (ldN a 0 xs) isT Jf (str-ldN a 0 xs (pre isT Jf) tt) (tt , str-stN c 0 xs Jf)
+          LEN : length isF + 1 ≡ length xs + suc (length xs + 1)
+          LEN = trans (cong (_+ 1) (trans (Data.List.Properties.length-++ (ldN a 0 xs))
+                        (cong₂ (λ p q → p + suc q) (len-ldN a 0 xs) (len-stN c 0 xs))))
+                      (Data.Nat.Properties.+-assoc (length xs) (suc (length xs)) 1)
+          TR : Tr fN (start e m)
+          TR = tr-step (λ _ → tt) (tr-eq E₁ (tr-len LEN (tr-pre isF Jf (vstate frm bl bodyF e m sk) (seqI-pre isF Jf) STR (λ _ _ → tt))))
           -- 2: the old cell's words
           LD = ldN-run frm bl K₁ sk a (0 , b) 0 xs (w₀ ∷ rest) e m ea axs atb (sym len) h
           m₂ = proj₁ LD

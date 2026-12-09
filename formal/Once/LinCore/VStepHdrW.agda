@@ -84,7 +84,7 @@ module SW {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; module VState)
   open Once.LinCore.VNames.N fmt ans bw {FS} ldConst using (gets-len; freshV-ge)
   open Once.LinCore.VNames.V fmt ans bw {FS} U wordOf ldConst using (ValN; belowA-up)
-  open Once.LinCore.VStepHdr.SH fmt ans bw {FS} ds f ldConst fr wordOf P using (HdrOut; module HdrOut; hdr-core; Built; land-alloc; rdH; envH; stH; nextOf; fz-up)
+  open Once.LinCore.VStepHdr.SH fmt ans bw {FS} ds f ldConst fr wordOf P using (HdrOut; module HdrOut; hdr-core; BuiltT; land-alloc; rdH; envH; stH; nextOf; fz-up)
   open Once.LinCore.VBaseR.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; module L)
   open L P using (Land)
 
@@ -92,11 +92,11 @@ module SW {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   step-lamω : ∀ {Δ} {ds′ : Defs Δ} {g X A₀ B₀ Es S U′} {b : Tm Δ X A₀ B₀} {γ : Gd g b}
                 {k : Codeᴵ (Es ∣ Fn Kd.many g A₀ B₀ ∷ S) U′} {r : Ret U′ T₀} {es : Slots Es} {os : Stk S} {x : MV X} {n σ h}
             → (V : VRelated (prim ds′ (llamω b γ) ⨾ k) r (es ∥ x ∷ˢ os) n σ) → InvH (es ∥ (x ∷ˢ os)) r n h → FrameOK σ
-            → Built k r (es ∥ mfn (szc X , n) (cω ds′ b γ) x ∷ˢ os) (suc n) σ (VRelated.v-θ V) (szc X , n) h
+            → BuiltT k r (es ∥ mfn (szc X , n) (cω ds′ b γ) x ∷ˢ os) (suc n) σ (VRelated.v-θ V) (szc X , n) h
   step-lamω {ds′ = ds′} {g = g} {X = X} {A₀} {B₀} {b = b} {γ = γ} {k = k} {r} {es} {os} {x} {n} {σ} {h}
     record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (na ∷ ns₀)) ((kbF , xX , ko) , ec) kk kg σL fi)
            ; v-here = (hc , hb , hf , (pe , (pv , po)) , (be , (bv , bo))) ; v-kr = kr ; v-run = ru } inv fok =
-    HdrOut.N O , _ , HdrOut.EQ O , (rel′ , refl) , HdrOut.fh O , HdrOut.lg O , HdrOut.fo O
+    HdrOut.N O , _ , HdrOut.EQ O , (rel′ , refl) , HdrOut.fh O , HdrOut.lg O , HdrOut.fo O , HdrOut.tr O
     where
       c   = St.fresh σL
       Nx  = nextAt F L tt
@@ -136,11 +136,11 @@ module SW {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   step-lamωᶜ : ∀ {Δ} {ds′ : Defs Δ} {g X A₀ B₀ Es S U′} {b : Tm Δ One (X ⊗t A₀) B₀} {γ : Gd g b}
                 {k : Codeᴵ (Es ∣ Fn Kd.many g A₀ B₀ ∷ S) U′} {r : Ret U′ T₀} {es : Slots Es} {os : Stk S} {x : MV X} {n σ h}
             → (V : VRelated (prim ds′ (llamωᶜ b γ) ⨾ k) r (es ∥ x ∷ˢ os) n σ) → InvH (es ∥ (x ∷ˢ os)) r n h → FrameOK σ
-            → Built k r (es ∥ mfn (szc X , n) (cωᶜ ds′ b γ) x ∷ˢ os) (suc n) σ (VRelated.v-θ V) (szc X , n) h
+            → BuiltT k r (es ∥ mfn (szc X , n) (cωᶜ ds′ b γ) x ∷ˢ os) (suc n) σ (VRelated.v-θ V) (szc X , n) h
   step-lamωᶜ {ds′ = ds′} {g = g} {X = X} {A₀} {B₀} {b = b} {γ = γ} {k = k} {r} {es} {os} {x} {n} {σ} {h}
     record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (na ∷ ns₀)) ((kbF , xX , ko) , ec) kk kg σL fi)
            ; v-here = (hc , hb , hf , (pe , (pv , po)) , (be , (bv , bo))) ; v-kr = kr ; v-run = ru } inv fok =
-    HdrOut.N O , _ , HdrOut.EQ O , (rel′ , refl) , HdrOut.fh O , HdrOut.lg O , HdrOut.fo O
+    HdrOut.N O , _ , HdrOut.EQ O , (rel′ , refl) , HdrOut.fh O , HdrOut.lg O , HdrOut.fo O , HdrOut.tr O
     where
       c   = St.fresh σL
       Nx  = nextAt F L tt

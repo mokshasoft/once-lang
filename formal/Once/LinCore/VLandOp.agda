@@ -75,7 +75,7 @@ module LO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
              → Land (StepI.i-prim {k = k} {r = r} {es = es} {os = os} R) σ k₀
     land-op′ {k = k} {r} {es} {os = os} {σ = σ} {k₀ = k₀} R (refl , na) C fit inv (base V (_ , hfk) inj hfr fok) =
       case step-op V fit fok C of λ where
-        (N , σ′ , Eq , (W , θW) , LOG , K) → case moved Eq W of λ where
+        (N , σ′ , Eq , (W , θW) , LOG , K , T) → case moved Eq W of λ where
           (W′ , θW′) →
             land N k₀ done refl
               (base W′ hfk
@@ -85,6 +85,7 @@ module LO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
               refl
               (trans (cong logOf Eq) LOG)
               (Data.Nat.Properties.m≤n+m k₀ _)
+              T
 
   -- ★ an op lands: by its run, the contract at the machine's history, the frame covering its code
   land-op : ∀ {Δ} {ds′ : Defs Δ} {s : Sig} {Es S U′} {k : Codeᴵ (Es ∣ ⌜ scod s ⌝ ∷ S) U′} {r : Ret U′ T₀}

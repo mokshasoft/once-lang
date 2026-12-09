@@ -68,6 +68,7 @@ import Once.LinCore.VLoad
 import Once.LinCore.VFresh
 import Once.LinCore.VBaseR
 import Once.LinCore.VStepCase
+import Once.LinCore.VTrStr
 
 module LL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -93,6 +94,7 @@ module LL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VStepCase.SC fmt ans bw {FS} ds f ldConst fr wordOf P using (bAt-blockAt)
   open Once.LinCore.VLandCopyR.LR fmt ans bw {FS} ds f ldConst fr wordOf P using (End; rebuild; hpM; nxOf)
   open Once.LinCore.VGrow.F fmt ans bw {FS} U wordOf using (Grow)
+  open Once.LinCore.VTrStr.TS fmt bw {FS} ldConst fr P using (tr-eq; tr-run)
 
   private
     -- a name list read as one word: its head below the bound
@@ -320,4 +322,5 @@ module LL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           ; hal = MM.Out.hal oC
           ; lg = lgC
           ; agθ = agC
-          ; ij = ijC }
+          ; ij = ijC
+          ; trc = tr-eq σ≡ (tr-run (EH.First.tr FR) (EH.First.run FR) (MM.Out.tr oC)) }

@@ -69,6 +69,7 @@ import Once.LinCore.VOff
 import Once.LinCore.VTrPt
 import Once.LinCore.VCellCall
 import Once.LinCore.VCellOpen
+import Once.LinCore.VCallTr
 
 
 module LN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
@@ -96,6 +97,7 @@ module LN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCellCall.CC fmt ans bw {FS} U ncty wordOf ldConst fr P using (cell-call; callM; frm-call)
   open Once.LinCore.VCellOpen.CO fmt ans bw {FS} U ncty wordOf ldConst fr P using (open-free; Kept; module Kept; off-in)
   open L P using (Land; land)
+  open Once.LinCore.VCallTr.CT fmt ans bw {FS} U ncty wordOf ldConst fr P using (tr-cell; tr-ldN-free; callOK-cell; retF-of; retC-seqI)
 
   -- ★ (D740) the trampoline table's fact (`VBase.BB.Owed.o-tfn`'s form)
   OTfn : Set
@@ -148,6 +150,7 @@ module LN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
          refl
          (trans (cong (λ τ → LocState.ev-log (locOf {FS} ldConst fr τ)) EQ) (trans (Kept.k-log KP) (sym (++-identityʳ _))))
          (m≤n+m k₀ (vctrls {FS} ldConst fr P (suc (length xs + 1)) σ))
+         TR
     where
       X = Coalg F S ⊗t S
       H = LocState.heapMem s
@@ -188,6 +191,16 @@ module LN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       S1′ = trans S1 (cong (λ cd′ → vstate (fr gT) (VFun.blocks gT) cd′ (sets ∅ (VFun.params gT) (ptr ∷ [])) m₁ st₁) (entryF X j))
       EQ : stepsS P (suc (length xs + 1)) σ ≡ σ₂
       EQ = steps-join σ (length xs + 1) S1′ (proj₁ (proj₂ OF))
+      -- ★ (D744) the trace: the cell call (its arity, no results), then the prologue
+      ar : length (ptr ∷ []) ≡ length (VFun.params gT)
+      ar = refl
+      bq : VFun.blocks gT ≡ []
+      bq = refl
+      rt = retF-of gT 0 _ bq (entryF X j) (retC-seqI (just 0) (ldN 0 hdr xs) _)
+      OKc = callOK-cell e (mem s al) (hd np) 3 np [] ι (tl j) gT wX (ptr ∷ []) ep (s≤s z≤n) (s≤s (s≤s (s≤s z≤n)))
+                        hw (proj₁ (proj₂ lb)) fg gV ar rt
+      TR = tr-cell fb₀ bl₀ cK sk e (mem s al) (hd np) 3 np [] S1′ OKc
+                   (tr-ldN-free 0 hdr xs 0 (hdr + wX) (codeTF X j) _ refl)
       fmT : Frm H (LocState.heapMem (Mem.loc m₂)) al (Mem.alloc m₂) (θ i ∷ [])
       fmT = frm-∘ (frm-call (fr gT) (mem s al) ptr (SV-Code (tl j))) (Kept.k-frm KP)
       inH = InvI.i-h inv

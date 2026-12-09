@@ -184,11 +184,11 @@ module XN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
          → Land (StepI.i-xchg {k = k} {r = r} {es = es} {os = os} {n = n} g) σ k₀
       go {k = k} {r} {es} {os = os} {n} {σ} {h} {k₀} (G , refl) g@xg inv (base V (_ , hfk) inj hfr fok) =
         case step-xchg-null V (InvI.i-h inv) (inj (InvI.i-h inv)) fok of λ where
-          (N , σ′ , Eq , (W , IJ) , LOG , FO) → case moved Eq W of λ where
+          (N , σ′ , Eq , (W , IJ) , LOG , FO , T) → case moved Eq W of λ where
             (W′ , θW′) →
               land N k₀ done refl
                 (base W′ hfk
                    (λ {h′} inv′ → subst (λ θ → Inj θ h′) (sym θW′)
                       (inj-keep (StepI.i-xchg {k = k} {r = r} {es = es} {os = os} {n = n} g) (InvI.i-h inv) [] IJ inv′))
                    hfr (subst FrameOK (sym Eq) FO))
-                refl (trans (cong logOf Eq) (trans LOG (sym (Data.List.Properties.++-identityʳ _)))) (Data.Nat.Properties.m≤n+m k₀ _)
+                refl (trans (cong logOf Eq) (trans LOG (sym (Data.List.Properties.++-identityʳ _)))) (Data.Nat.Properties.m≤n+m k₀ _) T

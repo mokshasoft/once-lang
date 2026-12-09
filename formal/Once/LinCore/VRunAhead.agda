@@ -56,6 +56,7 @@ open import Once.LinCore.KeysRun fmt ans bw using (module Keep)
 open Univ using (ops)
 import Once.LinCore.BudgetSound
 import Once.LinCore.VFit
+import Once.LinCore.VRes
 module BudgetSound = Once.LinCore.BudgetSound fmt ans bw
 open import Once.LinCore.NoHalt fmt ans bw using (NoHalt; gives-nh; op-elim)
 open import Once.LinCore.RunWord fmt ans bw using (log-join; log-halt)
@@ -89,7 +90,7 @@ module VA {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (module Mem)
 
   open VR {FS} ds f ldConst fr wordOf ι (λ {s} {x} {y₀} {tp} {L} {L′} → o-op {s} {x} {y₀} {tp} {L} {L′})
-           (λ {s} {x} {tp} {L} {L′} → o-opend {s} {x} {tp} {L} {L′}) using (lo; flatOf; AgAt; KIn; T₀; VHalt; VStepSim)
+           (λ {s} {x} {tp} {L} {L′} → o-opend {s} {x} {tp} {L} {L′}) using (lo; flatOf; AgAt; KIn; T₀; VHalt; VStepSim; TrP)
   open Once.LinCore.VFit.F fmt bw {FS} ldConst fr using (FitS; FitF)
 
   ----------------------------------------------------------------------
@@ -102,6 +103,7 @@ module VA {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   module Ahead {P : VProg} {v₀ : VState}
     (R₀ : ∀ {sh U′} → Codeᴵ sh U′ → Ret U′ T₀ → Cfg sh → ℕ → VState → ℕ → Set) where
+    open Once.LinCore.VRes.VR fmt {FS} ldConst fr P using (tr-0)
 
     -- the image on its predicted io-free path to a base-related point; the credit, the path's entries
     -- and the base's
@@ -131,11 +133,14 @@ module VA {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
               → Σ ℕ λ N → Σ ℕ λ k′ → (AheadR c′ r′ m′ n′ (stepsS P N σ) k′ ⊎ VHalt P c′ σ N)
                   × LocState.ev-log (lo (stepsS P N σ)) ≡ LocState.ev-log (lo σ) ++ evsOf t
                   × isLoop st + k′ ≤ vctrls {FS} ldConst fr P N σ + k
+                  -- ★ (D744) the residue along the machine's `N` steps
+                  × TrP P N σ
         end-out₀ : ∀ {m n σ k} → R₀ (end {sh = T₀}) []ʳ m n σ k
                  → Σ ℕ λ N → LocState.halted (lo (stepsS P N σ)) ≡ true
                      × ending (lo (stepsS P N σ)) ≡ (true , LocState.faulted (lo σ))
                      × LocState.ev-log (lo (stepsS P N σ)) ≡ LocState.ev-log (lo σ)
                      × LocState.halted (lo σ) ≡ false
+                     × TrP P N σ
         no-halted₀ : ∀ {sh U′} {r : Ret U′ T₀} {m n σ k} → R₀ (halted {sh} {U′}) r m n σ k → ⊥
 
     private
@@ -165,18 +170,21 @@ module VA {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
               → Σ ℕ λ N → Σ ℕ λ k′ → (AheadR c′ r′ m′ n′ (stepsS P N σ) k′ ⊎ VHalt P c′ σ N)
                   × LocState.ev-log (lo (stepsS P N σ)) ≡ LocState.ev-log (lo σ) ++ evsOf t
                   × isLoop st + k′ ≤ vctrls {FS} ldConst fr P N σ + k
+                  × TrP P N σ
         stepA st inv K (ahead done _ b refl) ag fσ = step₀ st inv K b ag fσ
         stepA {t = t} {σ = σ} st inv K (ahead {k₀ = k₀} (st₀ ⟫ rest) e b refl) ag _ =
           let (rest′ , ll , e₂ , et) = ahead-step (Program.U ds f) (proj₁ K) st₀ rest e (nh-of b) st
           in 0 , loops rest′ + k₀ , inj₁ (ahead rest′ e₂ b refl)
              , sym (trans (cong (λ z → LocState.ev-log (lo σ) ++ map ioEvent z) et) (++-identityʳ _))
              , ≤-reflexive (trans (cong (λ z → isLoop st + (z + k₀)) ll) (sym (+-assoc (isLoop st₀) (loops rest) k₀)))
+             , tr-0 {σ}
 
         endA : ∀ {m n σ k} → AheadR (end {sh = T₀}) []ʳ m n σ k
              → Σ ℕ λ N → LocState.halted (lo (stepsS P N σ)) ≡ true
                  × ending (lo (stepsS P N σ)) ≡ (true , LocState.faulted (lo σ))
                  × LocState.ev-log (lo (stepsS P N σ)) ≡ LocState.ev-log (lo σ)
                  × LocState.halted (lo σ) ≡ false
+                 × TrP P N σ
         endA (ahead done _ b refl)       = end-out₀ b
         endA (ahead (st ⟫ _) _ _ _)      = ⊥-elim (end-stuck st)
 

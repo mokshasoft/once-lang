@@ -10,7 +10,10 @@
 -- contract at its history (`VOpRun.op-run`, `cmp-run`: `AgAt`, D735), in a
 -- frame covering its buffer (`FitS`, D736): the relation lands at the
 -- answer, its events logged, the heap and allocator kept (so `rdOf`, and
--- every other value's words, are the same).
+-- every other value's words, are the same). The step's trace (D744): the
+-- vop's residue from the same contract (`VOpRes`: an in-memory answer
+-- exists, D747; a register sigop's argument decodes), a compare's `vnz`
+-- owing nothing.
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -59,6 +62,9 @@ import Once.LinCore.VNames
 import Once.LinCore.VLoad
 import Once.LinCore.VFit
 import Once.LinCore.VOpRun
+import Once.LinCore.VOpRes
+import Data.Maybe.Properties
+import Once.LinCore.VRes
 
 module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -79,6 +85,8 @@ module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VLoad.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (step-run)
   open Once.LinCore.VFit.F fmt bw {FS} ldConst fr using (FitS; f-code)
   open Once.LinCore.VOpRun.O fmt ans bw {FS} U wordOf ldConst using (op-run; OpOut; module OpOut; cmp-run; CmpOut; module CmpOut)
+  open Once.LinCore.VOpRes.OR fmt ans bw {FS} U wordOf ldConst fr P using (op-res; cmp-res)
+  open Once.LinCore.VRes.VR fmt {FS} ldConst fr P using (Tr; ResOp; AnsExV; RegInV; regShape; res-at; tr-step; tr-0)
 
   logOf : VState → _
   logOf σ = LocState.ev-log (Mem.loc (VState.vmem σ))
@@ -144,6 +152,8 @@ module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     Σ ℕ λ N → Σ VState λ σ′ → (stepsS P N σ ≡ σ′)
       × Σ (VRelated k r (es ∥ y ∷ˢ os) n σ′) (λ W → VRelated.v-θ W ≡ θ)
       × logOf σ′ ≡ logOf σ ++ E × FrameKeep σ σ′
+      -- (D744/D747) the residue along the machine's `N` steps
+      × Tr N σ
 
   private
     keep-al : ∀ {σ σ′} → VState.frame σ′ ≡ VState.frame σ → VState.stack σ′ ≡ VState.stack σ
@@ -181,6 +191,7 @@ module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       -- a sigop whose answer is its words
       plain : cmpOf s ≡ nothing → OpStep {s = s} k r es os y E n σ θ
       plain eq = 1 , σ′ , EQ , (rel′ , refl) , OpOut.o-log O′ , keep-al refl refl (OpOut.o-al O′)
+                 , tr-step {0} {σ} (λ _ → res-at σ cdE resO) (tr-0 {stepS P σ})
         where
           ocE : oc ≡ opCode s na c nothing
           ocE = cong (opCode s na c) eq
@@ -203,6 +214,10 @@ module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           O   = op-run s ws m ru nd (vv-vw (sdom s) pa) (λ fs l → subst (λ mo → OpValM s mo x y E fs) eq (C fs l))
           O′  : OpOut s y E m (opRun s ws (length rs) m)
           O′  = subst (λ j → OpOut s y E m (opRun s ws j m)) (sym lrs) O
+          -- (D747) the vop's residue: its answer in memory exists, a register sigop's argument decodes
+          resO : ResOp s na e m
+          resO {ws′} g′ = subst (λ z → AnsExV s z m × (regShape s ≡ true → RegInV s z)) (Data.Maybe.Properties.just-injective (trans (sym ga) g′))
+                            (op-res s ws m ru nd (vv-vw (sdom s) pa) (λ fs l → subst (λ mo → OpValM s mo x y E fs) eq (C fs l)))
           wy  = proj₁ (opRun s ws (length rs) m)
           m′  = proj₂ (opRun s ws (length rs) m)
           e₁  = sets e rs wy
@@ -236,6 +251,7 @@ module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       -- a comparison: the compare block's sigop, its answer word's truth
       cmpB : (o : CmpAt (Sig.sA s)) → cmpOf s ≡ just o → OpStep {s = s} k r es os y E n σ θ
       cmpB o eq = 2 , σ′ , EQ , (rel′ , refl) , CmpOut.c-log Q , keep-al refl refl (CmpOut.c-al Q)
+                , tr-step {1} {σ} (λ _ → res-at σ cdE resO) (tr-step {0} {stepS P σ} (λ _ → res-at (stepS P σ) cd₁ tt) (tr-0 {stepS P (stepS P σ)}))
         where
           ocE : oc ≡ opCode s na c (just o)
           ocE = cong (opCode s na c) eq
@@ -252,6 +268,12 @@ module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           nd  = subst (λ a → needOp s′ a 1 ≤ AllocState.frame-slots (Mem.alloc m)) (sym lws) (subst (needOp s′ (length na) 1 ≤_) frm nd₀)
           Q   : CmpOut s y E m (opRun s′ ws 1 m)
           Q   = cmp-run s o ws m ru nd (vv-vw (sdom s) pa) (λ fs l → subst (λ mo → OpValM s mo x y E fs) eq (C fs l))
+          -- (D747) the compare block's vop's residue, then the truth's (nothing)
+          resO : ResOp s′ na e m
+          resO {ws′} g′ = subst (λ z → AnsExV s′ z m × (regShape s′ ≡ true → RegInV s′ z)) (Data.Maybe.Properties.just-injective (trans (sym ga) g′))
+                            (cmp-res s o ws m ru nd (vv-vw (sdom s) pa) (λ fs l → subst (λ mo → OpValM s mo x y E fs) eq (C fs l)))
+          cd₁ : VState.code (stepS P σ) ≡ vnz (suc c) c ⨾ cK
+          cd₁ = cong VState.code (trans (cong (stepS P) eqσ) (op-step (VState.frame σ) (VState.blocks σ) (vnz (suc c) c ⨾ cK) (VState.stack σ) s′ na (c ∷ []) e m ga ru))
           q   = opRun s′ ws 1 m
           m₁  = proj₂ q
           e₁  = sets e (c ∷ []) (proj₁ q)

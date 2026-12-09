@@ -167,9 +167,9 @@ module XKS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             → XRes c r (es ∥ mmu i (minl mone) ∷ˢ minr p ∷ˢ os) n σ h
     case-cn gp pb atc lb vp gpd gl =
       case outCons w′ (hd np) kO kOg σL fi frm bl₀ e m sk hb (θ i) gp pb atc (vv-len vp) lb ru of λ where
-        (σJ , fJ , bJ , N₁ , e₁ , m₁ , EQ₁ , gO , A₁ , fm1 , SL₁ , SV₁ , h₁ , LG₁) →
+        (σJ , fJ , bJ , N₁ , e₁ , m₁ , EQ₁ , gO , A₁ , fm1 , SL₁ , SV₁ , h₁ , LG₁ , T₁) →
           case inNil w nl (kI js) (kIg js) σJ fJ frm bl₀ e₁ m₁ sk hb (proj₁ (hd-word nl (trans (gets-agr nl A₁ bl) gl))) h₁ of λ where
-            (σJ′ , fJ′ , bJ′ , N₂ , e₂ , m₂ , EQ₂ , gN , A₂ , HE₂ , AL₂ , h₂ , LG₂) →
+            (σJ′ , fJ′ , bJ′ , N₂ , e₂ , m₂ , EQ₂ , gN , A₂ , HE₂ , AL₂ , h₂ , LG₂ , T₂) →
               let fm2 = frmEq HE₂ AL₂
                   O1  : ∀ {A} (u : MV A) → Good i h u → Off θ u (θ i ∷ [])
                   O1  = offOld inj hi
@@ -181,7 +181,7 @@ module XKS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                    (XT.stkT fm1 growId fm2 O1 (agOf 0) O0′ nr os GS)
                    (XT.krT fm1 growId fm2 O1 (agOf 0) O0′ GR kr)
                    (inj-less (ext-inj0 i inj) less) h₂ (trans LG₂ LG₁)
-                   (eqOK AL₂ (freeOK fm1 lb SL₁ SV₁))
+                   (eqOK AL₂ (freeOK fm1 lb SL₁ SV₁)) T₁ T₂
 
     ------------------------------------------------------------------
     -- old cons, new cons
@@ -193,7 +193,7 @@ module XKS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             → XRes c r (es ∥ mmu i (minr q) ∷ˢ minr p ∷ˢ os) n σ h
     case-cc gp pb atc lb vp gpd gl vq gq =
       case outCons w′ (hd np) kO kOg σL fi frm bl₀ e m sk hb (θ i) gp pb atc (vv-len vp) lb ru of λ where
-        (σJ , fJ , bJ , N₁ , e₁ , m₁ , EQ₁ , gO , A₁ , fm1 , SL₁ , SV₁ , h₁ , LG₁) →
+        (σJ , fJ , bJ , N₁ , e₁ , m₁ , EQ₁ , gO , A₁ , fm1 , SL₁ , SV₁ , h₁ , LG₁ , T₁) →
           let FO₁ : FOKa (Mem.alloc m₁)
               FO₁ = freeOK fm1 lb SL₁ SV₁
               NX : AllocState.next-heap-ref (Mem.alloc m₁) ≡ AllocState.next-heap-ref al
@@ -201,7 +201,7 @@ module XKS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
               cJ  = Data.Nat.Properties.≤-trans (up-fresh w cL) bJ
           in case inCons w′ nl (kI js) (kIg js) σJ fJ frm bl₀ e₁ m₁ sk hb (trans (gets-agr nl A₁ bl) gl) (below-up nl bl cJ) (vv-len vq)
                          (proj₂ (proj₁ FO₁) _ Data.Nat.Properties.≤-refl) h₁ of λ where
-            (σJ′ , fJ′ , bJ′ , N₂ , e₂ , m₂ , EQ₂ , gN , A₂ , ALL₂ , HM₂ , AT₂ , h₂ , LG₂) →
+            (σJ′ , fJ′ , bJ′ , N₂ , e₂ , m₂ , EQ₂ , gN , A₂ , ALL₂ , HM₂ , AT₂ , h₂ , LG₂ , T₂) →
               let nx₁ = AllocState.next-heap-ref (Mem.alloc m₁)
                   gr  = growAlloc m₁ K
                   fm2 = frmIn {m₁} {m₂} ALL₂ HM₂
@@ -217,7 +217,7 @@ module XKS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                    (XT.envT fm1 gr fm2 O1 (agOf nx₁) O2 en es GE)
                    (XT.stkT fm1 gr fm2 O1 (agOf nx₁) O2 nr os GS)
                    (XT.krT fm1 gr fm2 O1 (agOf nx₁) O2 GR kr)
-                   (inj-less (ext-inj i nx₁ inj FH₁) less) h₂ (trans LG₂ LG₁) (allocOK m₁ m₂ FO₁ ALL₂)
+                   (inj-less (ext-inj i nx₁ inj FH₁) less) h₂ (trans LG₂ LG₁) (allocOK m₁ m₂ FO₁ ALL₂) T₁ T₂
 
     ------------------------------------------------------------------
     -- the node's and the layer's words decide the case

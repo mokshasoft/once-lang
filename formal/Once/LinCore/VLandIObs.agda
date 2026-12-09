@@ -68,6 +68,7 @@ import Once.LinCore.VOff
 import Once.LinCore.VTrPt
 import Once.LinCore.VCellCall
 import Once.LinCore.VCellOpen
+import Once.LinCore.VCallTr
 
 
 module LO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
@@ -94,6 +95,7 @@ module LO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCellCall.CC fmt ans bw {FS} U ncty wordOf ldConst fr P using (cell-call; callM; frm-call)
   open Once.LinCore.VCellOpen.CO fmt ans bw {FS} U ncty wordOf ldConst fr P using (open-free; Kept; module Kept; off-in)
   open L P using (Land; land)
+  open Once.LinCore.VCallTr.CT fmt ans bw {FS} U ncty wordOf ldConst fr P using (tr-cell; tr-ldN-free; callOK-cell; retF-of; retC-seqI; ≡ᵇ-eq)
 
   -- ★ (D740) the trampoline table's fact (`VBase.BB.Owed.o-tfn`'s form)
   OTfn : Set
@@ -146,6 +148,7 @@ module LO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
          refl
          (trans (cong (λ τ → LocState.ev-log (locOf {FS} ldConst fr τ)) EQ) (trans (Kept.k-log KP) (sym (++-identityʳ _))))
          (m≤n+m k₀ (vctrls {FS} ldConst fr P (suc (length ps + 1)) σ))
+         TR
     where
       H = LocState.heapMem s
       wP = wsz (Coalg F S ⊗t S)
@@ -189,6 +192,18 @@ module LO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       S1′ = trans S1 (cong (λ cd′ → vstate (fr gT) (VFun.blocks gT) cd′ (sets ∅ (VFun.params gT) (ptr ∷ [])) m₁ st₁) (entryO ε F S j))
       EQ : stepsS P (suc (length ps + 1)) σ ≡ σ₂
       EQ = steps-join σ (length ps + 1) S1′ (proj₁ (proj₂ OF))
+      -- ★ (D744) the trace: the cell call (its arity, its return count), then the prologue
+      ar : length (ptr ∷ []) ≡ length (VFun.params gT)
+      ar = refl
+      bq : VFun.blocks gT ≡ []
+      bq = refl
+      rt = retF-of gT (length rs₀) _ bq (entryO ε F S j)
+             (trans (retC-seqI (just (length rs₀)) (ldN 0 hdr ps) _)
+                    (≡ᵇ-eq (length (rsO ε F S j)) (length rs₀) (trans (freshV-len wR (cO ε F S j)) (sym (freshV-len wR c₀)))))
+      OKc = callOK-cell e (mem s al) (hd np) 1 np rs₀ ι (tl j) gT wP (ptr ∷ []) ep (s≤s z≤n) (s≤s z≤n)
+                        hw (proj₁ (proj₂ lb)) fg gV ar rt
+      TR = tr-cell fb₀ bl₀ cK sk e (mem s al) (hd np) 1 np rs₀ S1′ OKc
+                   (tr-ldN-free 0 hdr ps 0 (hdr + wP) (codeTO ε F S j) _ refl)
       fmT : Frm H (LocState.heapMem (Mem.loc m₂)) al (Mem.alloc m₂) (θ i ∷ [])
       fmT = frm-∘ (frm-call (fr gT) (mem s al) ptr (SV-Code (tl j))) (Kept.k-frm KP)
       -- the image's counts: the cell once, its contents beside it

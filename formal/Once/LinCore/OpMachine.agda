@@ -264,7 +264,7 @@ module OM (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue Mach)
       body d dst wx px sx =
         trans (cong (λ e → exec-sigop-halts-of e si st) ep) (cong unread? dec) ,
         trans (cong (λ e → sigop-events-of e si st) ep) (cong evsOf (sym (proj₁ rp))) ,
-        wd (st-words bB (in-memory? B) im (sigop-answer si st) w ans≡ cf dst st {h = LocState.heapMem (floc fs)})
+        (w , ans≡) , wd (st-words bB (in-memory? B) im (sigop-answer si st) w ans≡ cf dst st {h = LocState.heapMem (floc fs)})
         where
           cf = AllocState.current-frame (FlatMachine.FlatState.falloc fs)
           st = argD (sig si) fs d dst wx
@@ -297,7 +297,7 @@ module OM (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue Mach)
       body : OpValN true (sig si) x (mvF (flatB bB) y₀) (evsOf tp) fs
       body d dst wx px sx =
         cong (AbstractExec.unread? {Mach}) dec , cong (events-at-arg si) dec ,
-        wd (st-words bB (in-memory? B) im (sigop-answer si st) _ ans≡ cf dst st {h = LocState.heapMem (floc fs)})
+        (_ , ans≡) , wd (st-words bB (in-memory? B) im (sigop-answer si st) _ ans≡ cf dst st {h = LocState.heapMem (floc fs)})
         where
           cf = AllocState.current-frame (FlatMachine.FlatState.falloc fs)
           st = argD (sig si) fs d dst wx

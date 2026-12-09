@@ -55,6 +55,8 @@ open import Once.LinCore.VCopyExt fmt ans bw using (InjC; extC; extC-yes; extC-n
 open import Once.LinCore.VCopyPay fmt ans bw using (μF; LG; Spine; snil; scons; PayV; module PayV; module PV; module PW; AllA; play-+; play-snoc)
 import Once.LinCore.VCopyRound
 import Once.LinCore.VLoad
+import Once.LinCore.VRes
+import Once.LinCore.VTrStr
 
 module CL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS)
@@ -66,6 +68,8 @@ module CL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; stepsS; blockAt; Susp)
   open Once.LinCore.VCopyRound.CR fmt ans bw {FS} U ncty wordOf ldConst fr P using (heapOf; nxOf; logOf; haltOf; alA; module R)
   open Once.LinCore.VLoad.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (steps-+)
+  open Once.LinCore.VRes.VR fmt {FS} ldConst fr P using (Tr)
+  open Once.LinCore.VTrStr.TS fmt bw {FS} ldConst fr P using (tr-run)
   open PayV py using (tl; put; cpv; cpn; cpt)
   open PV py using (nout; trc; mono; allA)
 
@@ -144,6 +148,7 @@ module CL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   module L (frm : ℕ) (bl : List (VBlock ℕ)) (sk : List Susp)
            (lL lS lE lX : ℕ) (f pv s f′ pv′ s′ c′ f″ x : ℕ) (ys : Nm) (cX : VCode ℕ) where
     open R frm bl sk lL lS lE lX f pv s f′ pv′ s′ c′ f″ x ys cw cX using (atL; atX; rN; module H)
+      -- (D744: the run's trace, `Out.tr`, by the loop's own induction: the exit's, a round's then the rest's)
 
     module M (bL : blockAt bl lL ≡ just (vblock (f ∷ pv ∷ s ∷ []) (R.bodyL frm bl sk lL lS lE lX f pv s f′ pv′ s′ c′ f″ x ys cw cX)))
              (bS : blockAt bl lS ≡ just (vblock (f′ ∷ pv′ ∷ s′ ∷ []) (R.bodyS frm bl sk lL lS lE lX f pv s f′ pv′ s′ c′ f″ x ys cw cX)))
@@ -160,7 +165,7 @@ module CL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
              (θ₀ : Id → ℕ) (H₀ : HeapLocation → Maybe W) (al₀ : AllocState {FS}) (n₀ : ℕ) (wF : W) where
       open H bL bS bE bX d-fpv d-fs d-pvs d-f′pv′ d-f′s′ d-pv′s′ d-c′pv′ d-c′f′ s′ys c′ys pv′ys f′ys rdY cL ge geY
              (subst (_≤ cw) (sym lenY) (m≤n⊔m 1 (wsz (LG G)))) (m≤m⊔n 1 (wsz (LG G)))
-        using (endEnv; endL; endEnv-x; endEnv-keep; Round; module Round; round)
+        using (endEnv; endL; endL-tr; endEnv-x; endEnv-keep; Round; module Round; round)
 
       nx₀ : ℕ
       nx₀ = AllocState.next-heap-ref al₀
@@ -193,6 +198,8 @@ module CL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           lg   : logOf m′ ≡ logOf m
           agθ  : ∀ i → (serial i < n₀ ⊎ nout t n₀ ≤ serial i) → θ′ i ≡ θ i
           inj′ : InjC θ′ (play (trc t n₀) hh)
+          -- ★ (D744) the run's trace
+          tr   : Tr N (atL e m)
 
       PutF : MV (LG G) → List W → Set
       PutF pl rest = ∀ {rd′} {t′ : MV (μF G)} {wt′} → VV rd′ t′ (wt′ ∷ [])
@@ -234,7 +241,7 @@ module CL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       q-nil (vnil z) e m p θ hh ef epv es hp frp szp pnx le ctr old h inj fp unh =
         record { N = 2 ; e′ = endEnv e wF ; m′ = m ; run = endL e m wF ef es h ; ex = endEnv-x e wF ; keep = endEnv-keep e wF
                ; θ′ = extC θ j₀ 0 ; wt′ = SV-Tag 0 ; vv = vnil (extC-yes θ j₀ 0) ; hi = λ _ _ → refl ; k = 0 ; alk = refl
-               ; hal = h ; lg = refl ; agθ = AG ; inj′ = extC-inj0 j₀ inj }
+               ; hal = h ; lg = refl ; agθ = AG ; inj′ = extC-inj0 j₀ inj ; tr = endL-tr e m wF ef es h }
         , hp , λ _ _ _ → refl
         where
           j₀ : Id
@@ -309,7 +316,8 @@ module CL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
             ; hal = Out.hal o₂
             ; lg = trans (Out.lg o₂) (Round.lg RD)
             ; agθ = Out.agθ o₂
-            ; inj′ = Out.inj′ o₂ }
+            ; inj′ = Out.inj′ o₂
+            ; tr = tr-run (Round.tr RD) (Round.run RD) (Out.tr o₂) }
           HP : heapOf (Out.m′ o₂) (cellLoc (0 , p) 0) ≡ just (Out.wt′ o₂)
           HP = trans (lo₂ (cellLoc (0 , p) 0) pnx) (trans (Round.hp RD) (cong just (sym (proj₁ (proj₂ CR)))))
           LO : ∀ hl → ref-of {FS} hl < nxOf m → ¬ hl ≡ cellLoc (0 , p) 0 → heapOf (Out.m′ o₂) hl ≡ heapOf m hl
@@ -399,7 +407,7 @@ module CL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           o = record
             { N = Out.N o₁ ; e′ = Out.e′ o₁ ; m′ = m′ ; run = Out.run o₁ ; ex = Out.ex o₁ ; keep = Out.keep o₁
             ; θ′ = θ′ ; wt′ = cellPtr (0 , nx) ; vv = vvn ; hi = Out.hi o₁ ; k = Out.k o₁ ; alk = Out.alk o₁
-            ; hal = Out.hal o₁ ; lg = Out.lg o₁ ; agθ = AG ; inj′ = inj-pw PL (Out.inj′ o₁) }
+            ; hal = Out.hal o₁ ; lg = Out.lg o₁ ; agθ = AG ; inj′ = inj-pw PL (Out.inj′ o₁) ; tr = Out.tr o₁ }
           LO : ∀ hl → ref-of {FS} hl < nx → heapOf m′ hl ≡ heapOf m hl
           LO hl lt = lo₁ hl (Data.Nat.Properties.<-trans lt nx<m) (ref-ne hl (<⇒≢ lt))
 

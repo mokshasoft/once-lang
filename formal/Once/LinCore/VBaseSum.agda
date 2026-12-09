@@ -92,6 +92,7 @@ module SM {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                  (base (SumStep.base S) hfk (SumStep.inj′ S) hfr (frame-keep {σ = σ} {τ = Machine.stepsS {FS} {ℕ} Data.Nat._≟_ ldConst fr Pv (SumStep.N S) σ} (SumStep.keep S) fok)) refl
                  (trans (SumStep.log S) (sym (trans (cong (λ z → LocState.ev-log (locOf {FS} ldConst fr σ) ++ map ioEvent z) (SumStep.iot S)) (++-identityʳ _))))
                  (subst (λ z → z + 0 ≤ _) (sym (SumStep.zl S)) z≤n)
+                 (SumStep.tr S)
 
     private
       call-dec : ∀ {σ′ : BSig} {Es S U′} {κ : Key σ′} {k : Codeᴵ (top σ′ ⊳ Es ∣ cod σ′ ∷ S) U′} {r : Ret U′ T₀}

@@ -46,6 +46,7 @@ open import Once.LinCore.VBaseR fmt ans bw using (inj-keep)
 import Once.LinCore.VRel
 import Once.LinCore.VBaseR
 import Once.LinCore.VStepCase
+import Once.LinCore.VTrCase
 
 module CB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -55,6 +56,7 @@ module CB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open L Pv using (Land; land)
   open Once.LinCore.VStepCase.SC fmt ans bw {FS} ds f ldConst fr wordOf Pv
     using (LowPt; low?; step-case₁; step-case₂; step-ecase₁; step-ecase₂)
+  open Once.LinCore.VTrCase.TC fmt ans bw {FS} ds f ldConst fr wordOf Pv using (case-tr; ecase-tr)
 
   -- a case at a loop's dispatch (owed)
   Disp : ∀ {sh U′} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m n σ k₀} → BaseR c r m n σ k₀ → Set
@@ -74,7 +76,7 @@ module CB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                (base W hf₁ (λ {h′} inv′ → subst (λ θ → Inj θ h′) (sym θW)
                   (inj-keep (StepI.i-case₁ {c₁ = c₁} {c₂ = c₂} {r = r} {es = es} {a = a} {os = os} {n = n})
                             (InvI.i-h inv) [] (inj (InvI.i-h inv)) inv′)) hfr (frame-keep K fok))
-               refl (trans LOG (sym (++-identityʳ _))) (m≤n+m k₀ _)
+               refl (trans LOG (sym (++-identityʳ _))) (m≤n+m k₀ _) (case-tr V lp)
     case₁-dec inv b owe (inj₂ d) = owe d
 
     case₂-dec : ∀ {Es A B S U′} {c₁ : Codeᴵ (Es ∣ A ∷ S) U′} {c₂ : Codeᴵ (Es ∣ B ∷ S) U′} {r : Ret U′ T₀}
@@ -90,7 +92,7 @@ module CB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                (base W hf₂ (λ {h′} inv′ → subst (λ θ → Inj θ h′) (sym θW)
                   (inj-keep (StepI.i-case₂ {c₁ = c₁} {c₂ = c₂} {r = r} {es = es} {b = b′} {os = os} {n = n})
                             (InvI.i-h inv) [] (inj (InvI.i-h inv)) inv′)) hfr (frame-keep K fok))
-               refl (trans LOG (sym (++-identityʳ _))) (m≤n+m k₀ _)
+               refl (trans LOG (sym (++-identityʳ _))) (m≤n+m k₀ _) (case-tr V lp)
     case₂-dec inv b owe (inj₂ d) = owe d
 
   -- ★ step₀'s cases at a case: a lowered point's here, a dispatch's owed
@@ -120,7 +122,7 @@ module CB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
              (base W hf₁ (λ {h′} inv′ → subst (λ θ → Inj θ h′) (sym θW)
                 (inj-keep (StepI.i-ecase₁ {c₁ = c₁} {c₂ = c₂} {r = r} {es = es} {os = os} {n = n} q)
                           (InvI.i-h inv) [] (inj (InvI.i-h inv)) inv′)) hfr (frame-keep K fok))
-             refl (trans LOG (sym (++-identityʳ _))) (m≤n+m k₀ _)
+             refl (trans LOG (sym (++-identityʳ _))) (m≤n+m k₀ _) (ecase-tr V)
 
   land-ecase₂ : ∀ {E₁ E₂ Es S U′} {c₁ : Codeᴵ (E₁ ∷ (E₁ ⊕t E₂) ∷ Es ∣ S) U′} {c₂ : Codeᴵ (E₂ ∷ (E₁ ⊕t E₂) ∷ Es ∣ S) U′}
                   {r : Ret U′ T₀} {e es} {os : Stk S} {n σ h k₀}
@@ -133,4 +135,4 @@ module CB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
              (base W hf₂ (λ {h′} inv′ → subst (λ θ → Inj θ h′) (sym θW)
                 (inj-keep (StepI.i-ecase₂ {c₁ = c₁} {c₂ = c₂} {r = r} {es = es} {os = os} {n = n} q)
                           (InvI.i-h inv) [] (inj (InvI.i-h inv)) inv′)) hfr (frame-keep K fok))
-             refl (trans LOG (sym (++-identityʳ _))) (m≤n+m k₀ _)
+             refl (trans LOG (sym (++-identityʳ _))) (m≤n+m k₀ _) (ecase-tr V)

@@ -69,6 +69,9 @@ import Once.LinCore.VOff
 import Once.LinCore.VGrow
 import Once.LinCore.VFresh
 import Once.LinCore.VBaseR
+import Once.LinCore.VRes
+import Once.LinCore.VTrS
+open import Data.Unit using (tt)
 
 -- the placement grown at `j`
 private
@@ -151,6 +154,8 @@ module SI {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VGrow.F fmt ans bw {FS} U wordOf using (Grow; Agree; vv-grow)
   open Once.LinCore.VGrow.K fmt ans bw {FS} ds f ldConst fr wordOf using (envN-grow; stkN-grow; kr-grow)
   open Once.LinCore.VFresh.R fmt ans bw {FS} ds f ldConst fr wordOf using (Fresh; fresh-held)
+  open Once.LinCore.VRes.VR fmt {FS} ldConst fr P using (Tr)
+  open Once.LinCore.VTrS.TS fmt ans bw {FS} U ncty wordOf ldConst fr P using (tr-smp; all-stN; len-stN)
 
   logOf : VState → _
   logOf σ = LocState.ev-log (Mem.loc (VState.vmem σ))
@@ -167,11 +172,12 @@ module SI {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                    × Σ (VRelated k r (es ∥ mmu (szμ F₁ , n) v ∷ˢ os) (suc n) σ′)
                        (λ W → VRelated.v-θ W ≡ ext (VRelated.v-θ V) (szμ F₁ , n) (nextOf σ))
                    × Fresh (VRelated.v-θ V) (nextOf σ) h
-                   × logOf σ′ ≡ logOf σ × FrameOK σ′
+                   × logOf σ′ ≡ logOf σ × FrameOK σ′ × Tr N σ
   step-in-cell {F₁ = F₁} {k = k} {r} {es} {os} {v} {n} {σ} {h} lc
     record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (na ∷ ns₀)) (ei , ec) kk kg σL fi)
            ; v-here = (hc , hb , hf , (pe , (pv , po)) , (be , (bv , bo))) ; v-kr = kr ; v-run = ru } inv fok =
     suc (length na) , σ′ , EQ , (rel′ , refl) , FH , proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ R2))))) , FO
+    , tr-smp (valloc c K ∷ stN c 0 na) cK σ (trans hc (Next.at Nx)) (tt ∷ all-stN c 0 na) (cong suc (len-stN c 0 na))
     where
       c   = St.fresh σL
       NW  = wsz (LF∙ F₁ (μt F₁))
@@ -300,7 +306,7 @@ module SI {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
               → Land (StepI.i-prim {k = k} {r = r} {es = es} {os = os} R) σ k₀
       in-land {k = k} {r} {es} {os} {σ = σ} {h = h} {k₀ = k₀} lc R (refl , refl , pl , io) inv (base V (_ , hfk) inj hfr fok) =
         case step-in-cell lc V (InvI.i-h inv) fok of λ where
-          (N , σ′ , Eq , (W , θW) , FH , LOG , FO) → case moved Eq W of λ where
+          (N , σ′ , Eq , (W , θW) , FH , LOG , FO , T) → case moved Eq W of λ where
             (W′ , θW′) →
               land N k₀ done refl
                 (base W′ hfk
@@ -313,4 +319,4 @@ module SI {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                 refl
                 (trans (cong logOf Eq) (trans LOG (sym (trans (cong (λ z → logOf σ ++ Data.List.map ioEvent z) io)
                                                               (Data.List.Properties.++-identityʳ _)))))
-                (Data.Nat.Properties.m≤n+m k₀ _)
+                (Data.Nat.Properties.m≤n+m k₀ _) T

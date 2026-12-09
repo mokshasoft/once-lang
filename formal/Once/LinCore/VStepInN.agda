@@ -74,6 +74,9 @@ import Once.LinCore.VFresh
 import Once.LinCore.VBaseR
 import Once.LinCore.VStepCase
 import Once.LinCore.VStepLoop
+import Once.LinCore.VRes
+import Once.LinCore.VTrS
+open import Data.Unit using (tt)
 
 ------------------------------------------------------------------------
 -- a null-nil layout is a `Kone ⊕f G` layer's
@@ -137,6 +140,8 @@ module SIN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VStepLoop.SL fmt ans bw {FS} ds f ldConst fr wordOf P using (jmp-at; jump-at)
   open Once.LinCore.VBaseR.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module L)
   open L P using (Land; land)
+  open Once.LinCore.VRes.VR fmt {FS} ldConst fr P using (Tr; tr-+; tr-1; tr-step; res-code)
+  open Once.LinCore.VTrS.TS fmt ans bw {FS} U ncty wordOf ldConst fr P using (tr-smp; all-stN; len-stN)
 
   logOf : VState → _
   logOf σ = LocState.ev-log (Mem.loc (VState.vmem σ))
@@ -222,7 +227,7 @@ module SIN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   Res : ∀ {sh U′} (c : Codeᴵ sh U′) (r : Ret U′ T₀) (m : Cfg sh) (n : ℕ) (σ : VState) (h : Id → ℕ) (j : Id) → Set
   Res c r m n σ h j = Σ ℕ λ N → Σ VState λ σ′ → (stepsS P N σ ≡ σ′)
                         × Σ (VRelated c r m (suc n) σ′) (λ W → Inj (VRelated.v-θ W) (λ i → h i + δ j i))
-                        × logOf σ′ ≡ logOf σ × FrameOK σ′
+                        × logOf σ′ ≡ logOf σ × FrameOK σ′ × Tr N σ
 
   ----------------------------------------------------------------------
   -- 1. ★ the nil layer: the tag 0, then the join
@@ -242,6 +247,7 @@ module SIN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
          → Res c r (es ∥ mmu (szμ (Kone ⊕f G) , n) (minl mone) ∷ˢ os) n σ h (szμ (Kone ⊕f G) , n)
   in-nil {G} {Es} {S} {c = c} {r} {es} {os} {n} {σ} {θ} {F} {h} ρ na en ns₀ ec {kk} kg σL fi hc hb hf pe po be bo kr ru inv inj fok gn =
     3 , σ₃ , EQ , (W₃ , ext-inj0 j inj) , refl , fok
+      , tr-step (λ _ → res-code σ at0 tt) (subst (Tr 2) (sym E₁) (tr-step (λ _ → tt) (subst (Tr 1) (sym E₂) (tr-1 (λ _ → tt)))))
     where
       j  = (szμ (Kone ⊕f G) , n)
       θ′ = ext θ j 0
@@ -331,6 +337,13 @@ module SIN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   in-cons {G} {Es} {S} {c = c} {r} {es} {os} {n} {σ} {θ} {F} {h} ρ na en ns₀ ec {kk} kg σL {pl} {wp} {pad}
           fi hc hb hf pe po bn be bo kr ru inv inj fok ga vvp lpad =
     N , σ₄ , EQ , (W₄ , ext-inj j nx inj FH) , LOG , FO
+      , tr-step (λ _ → res-code σ at0 tt)
+          (subst (Tr (suc (length nc + 1))) (sym E₁)
+             (tr-step (λ _ → tt)
+                (subst (Tr (length nc + 1)) (sym E₂)
+                   (tr-+ {length nc} {1} {σ₂}
+                      (tr-smp (stN cn 0 nc) (jmp J r1) σ₂ refl (all-stN cn 0 nc) (len-stN cn 0 nc))
+                      (subst (Tr 1) (sym (proj₁ (proj₂ R2))) (tr-1 (λ _ → tt)))))))
     where
       w′ = wsz (LF∙ G (μt (Kone ⊕f G)))
       w  = suc w′
@@ -532,7 +545,7 @@ module SIN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
               → Land (StepI.i-prim {k = k} {r = r} {es = es} {os = os} R) σ k₀
       in-land {k = k} {r} {es} {os} {σ = σ} {h = h} {k₀ = k₀} (G , refl) R (refl , refl , pl , io) inv (base V (_ , hfk) inj hfr fok) =
         case step-in-null V (InvI.i-h inv) (inj (InvI.i-h inv)) fok of λ where
-          (N , σ′ , Eq , (W , IJ) , LOG , FO) → case moved Eq W of λ where
+          (N , σ′ , Eq , (W , IJ) , LOG , FO , T) → case moved Eq W of λ where
             (W′ , θW′) →
               land N k₀ done refl
                 (base W′ hfk
@@ -545,4 +558,4 @@ module SIN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                 refl
                 (trans (cong logOf Eq) (trans LOG (sym (trans (cong (λ z → logOf σ ++ Data.List.map ioEvent z) io)
                                                               (Data.List.Properties.++-identityʳ _)))))
-                (Data.Nat.Properties.m≤n+m k₀ _)
+                (Data.Nat.Properties.m≤n+m k₀ _) T

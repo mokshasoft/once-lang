@@ -57,6 +57,8 @@ import Once.LinCore.VRel
 import Once.LinCore.VNames
 import Once.LinCore.VLoad
 import Once.LinCore.VBaseR
+import Once.LinCore.VRes
+import Once.LinCore.VResL
 
 module ST {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -74,6 +76,8 @@ module ST {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VLoad.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (tag-step; tagM; lit-step; outM; LitOK)
   open Once.LinCore.VBaseR.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module L)
   open L P using (Land; land)
+  open Once.LinCore.VRes.VR fmt {FS} ldConst fr P using (Tr)
+  open Once.LinCore.VResL.SL fmt bw {FS} ldConst fr P U ncty using (tr-seq)
 
   logOf : VState → _
   logOf σ = LocState.ev-log (Mem.loc (VState.vmem σ))
@@ -111,11 +115,12 @@ module ST {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
            → (V : VRelated (prim ds′ (linl {A = A} {B = B}) ⨾ k) r (es ∥ a ∷ˢ os) n σ)
            → Σ ℕ λ N → Σ VState λ σ′ → (stepsS P N σ ≡ σ′)
                × Σ (VRelated k r (es ∥ minl {B = B} a ∷ˢ os) n σ′) (λ W → VRelated.v-θ W ≡ VRelated.v-θ V)
-               × logOf σ′ ≡ logOf σ × FrameKeep σ σ′
+               × logOf σ′ ≡ logOf σ × FrameKeep σ σ′ × Tr N σ
   step-inl {A = A} {B} {k = k} {r} {es} {os} {a} {n} {σ}
     record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (na ∷ ns₀)) (ei , ec) kk kg σL fi)
            ; v-here = (hc , hb , hf , (pe , (pv , po)) , (be , (bv , bo))) ; v-kr = kr ; v-run = ru } =
     1 , σ′ , EQ , (rel′ , refl) , refl , fk refl refl refl refl refl (λ _ _ → refl)
+      , tr-seq (vtag c 0 ∷ []) cK σ (trans hc (Next.at Nx)) (tt , tt)
     where
       c   = St.fresh σL
       M   = wsz A ⊔ wsz B
@@ -161,11 +166,12 @@ module ST {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
            → (V : VRelated (prim ds′ (linr {A = A} {B = B}) ⨾ k) r (es ∥ a ∷ˢ os) n σ)
            → Σ ℕ λ N → Σ VState λ σ′ → (stepsS P N σ ≡ σ′)
                × Σ (VRelated k r (es ∥ minr {A = A} a ∷ˢ os) n σ′) (λ W → VRelated.v-θ W ≡ VRelated.v-θ V)
-               × logOf σ′ ≡ logOf σ × FrameKeep σ σ′
+               × logOf σ′ ≡ logOf σ × FrameKeep σ σ′ × Tr N σ
   step-inr {A = A} {B} {k = k} {r} {es} {os} {a} {n} {σ}
     record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (na ∷ ns₀)) (ei , ec) kk kg σL fi)
            ; v-here = (hc , hb , hf , (pe , (pv , po)) , (be , (bv , bo))) ; v-kr = kr ; v-run = ru } =
     1 , σ′ , EQ , (rel′ , refl) , refl , fk refl refl refl refl refl (λ _ _ → refl)
+      , tr-seq (vtag c 1 ∷ []) cK σ (trans hc (Next.at Nx)) (tt , tt)
     where
       c   = St.fresh σL
       M   = wsz A ⊔ wsz B
@@ -211,11 +217,12 @@ module ST {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
            → LitOK → (V : VRelated (prim ds′ (lconst lv) ⨾ k) r (es ∥ v ∷ˢ os) n σ)
            → Σ ℕ λ N → Σ VState λ σ′ → (stepsS P N σ ≡ σ′)
                × Σ (VRelated k r (es ∥ mbase (lit lv) ∷ˢ os) n σ′) (λ W → VRelated.v-θ W ≡ VRelated.v-θ V)
-               × logOf σ′ ≡ logOf σ × FrameKeep σ σ′
+               × logOf σ′ ≡ logOf σ × FrameKeep σ σ′ × Tr N σ
   step-lit {lv = lv} {k = k} {r} {es} {os} {n = n} {σ} lok
     record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (na ∷ ns₀)) (ei , ec) kk kg σL fi)
            ; v-here = (hc , hb , hf , (pe , (pv , po)) , (be , (bv , bo))) ; v-kr = kr ; v-run = ru } =
     1 , σ′ , EQ , (rel′ , refl) , refl , fk refl refl refl refl refl (λ _ _ → refl)
+      , tr-seq (vlit c lv ∷ []) cK σ (trans hc (Next.at Nx)) (tt , tt)
     where
       c   = St.fresh σL
       Nx  = nextAt F L tt
@@ -254,13 +261,13 @@ module ST {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             → ((V : VRelated (prim ds′ g ⨾ k) r (es ∥ v ∷ˢ os) n σ) → InvH (es ∥ v ∷ˢ os) r n h → Inj (VRelated.v-θ V) h
                → Σ ℕ λ N → Σ VState λ σ′ → (stepsS P N σ ≡ σ′)
                    × Σ (VRelated k r (es ∥ w₀ ∷ˢ os) n σ′) (λ W → VRelated.v-θ W ≡ VRelated.v-θ V)
-                   × logOf σ′ ≡ logOf σ × FrameKeep σ σ′)
+                   × logOf σ′ ≡ logOf σ × FrameKeep σ σ′ × Tr N σ)
             → (R : Run ds′ g mone v n (gives w n′) t) → (w ≡ w₀) × (n′ ≡ n) × All Mute t
             → InvI (es ∥ v ∷ˢ os) r n h → BaseR (prim ds′ g ⨾ k) r (es ∥ v ∷ˢ os) n σ k₀
             → Land (StepI.i-prim {k = k} {r = r} {es = es} {os = os} R) σ k₀
   land-move {k = k} {r} {es} {os = os} {σ = σ} {k₀ = k₀} step R (refl , refl , mt) inv (base V (_ , hfk) inj hfr fok) =
     case step V (InvI.i-h inv) (inj (InvI.i-h inv)) of λ where
-      (N , σ′ , Eq , (W , θW) , LOG , K) → case moved Eq W of λ where
+      (N , σ′ , Eq , (W , θW) , LOG , K , T) → case moved Eq W of λ where
         (W′ , θW′) →
           land N k₀ done refl
             (base W′ hfk
@@ -270,7 +277,7 @@ module ST {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             refl
             (trans (cong logOf Eq) (trans LOG (sym (trans (cong (λ z → logOf σ ++ Data.List.map ioEvent z) (mute-nio mt))
                                                           (Data.List.Properties.++-identityʳ _)))))
-            (Data.Nat.Properties.m≤n+m k₀ _)
+            (Data.Nat.Properties.m≤n+m k₀ _) T
 
   land-inl : ∀ {Δ} {ds′ : Defs Δ} {A B Es S U′} {k : Codeᴵ (Es ∣ (A ⊕t B) ∷ S) U′} {r : Ret U′ T₀}
                {es : Slots Es} {os : Stk S} {a : MV A} {w : MV (A ⊕t B)} {n n′ t σ h k₀}

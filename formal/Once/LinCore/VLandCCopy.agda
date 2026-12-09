@@ -59,7 +59,7 @@ open import Once.LinCore.VBaseR fmt ans bw using (inj-keep; HFree; HFreeR)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VWords fmt ans bw using (module VRelW)
 open import Once.LinCore.VCode fmt using (VFun; module VFun; module Machine; module Step)
-open import Once.LinCore.VLower fmt bw using (Nm; Nms; _∥ₙ_; St; module St; st; freshV; hd; module Lowering)
+open import Once.LinCore.VLower fmt bw using (Nm; Nms; _∥ₙ_; St; module St; st; freshV; hd; ldN; module Lowering)
 open import Once.LinCore.VLowAt fmt bw
 open import Once.LinCore.LayerSim fmt ans bw using (vctrls)
 import Once.LinCore.VRel
@@ -70,6 +70,7 @@ import Once.LinCore.VFrameKR
 import Once.LinCore.VTrPtC
 import Once.LinCore.VCellCall
 import Once.LinCore.VCellOpen
+import Once.LinCore.VCallTr
 import Once.LinCore.VLandICall
 
 module LC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
@@ -90,11 +91,13 @@ module LC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VFrame.N fmt ans bw {FS} U wordOf ldConst using (envN-frame; stkN-frame)
   open Once.LinCore.VFrameKR.K fmt ans bw {FS} ds f ldConst fr wordOf using (kr-frame; off[]; offE[]; offS[]; offR[])
   open Once.LinCore.VBaseR.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module L)
-  open Once.LinCore.VTrPtC.T fmt ans bw {FS} ds f ldConst fr wordOf using (xsC; gC; trampC-eq; entryC; codeTC; FC; LtC; atC; belowC)
+  open Once.LinCore.VTrPtC.T fmt ans bw {FS} ds f ldConst fr wordOf using (xsC; rsC; qsC; gC; trampC-eq; entryC; codeTC; FC; LtC; atC; belowC)
   open Once.LinCore.VCellCall.CC fmt ans bw {FS} U ncty wordOf ldConst fr P using (cell-call; callM; frm-call)
   open Once.LinCore.VCellOpen.CO fmt ans bw {FS} U ncty wordOf ldConst fr P using (open-keep)
   open Once.LinCore.VLandICall.LI fmt ans bw {FS} ds f ldConst fr wordOf P using (OTfn)
   open L P using (Land; land)
+  open Lowering U ncty using (recloseIs; nth)
+  open Once.LinCore.VCallTr.CT fmt ans bw {FS} U ncty wordOf ldConst fr P using (tr-cell; tr-ldN; callOK-cell; retF-of; retC-seqI; ≡ᵇ-eq)
 
   private
     up-fresh : ∀ w c → c ≤ proj₂ (freshV w c)
@@ -142,6 +145,7 @@ module LC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
          refl
          (trans (cong (λ τ → LocState.ev-log (Mem.loc (VState.vmem τ))) EQ) (trans LG (sym (++-identityʳ _))))
          (m≤n+m k₀ (vctrls {FS} ldConst fr P (suc (length xs)) σ))
+         TR
     where
       H = LocState.heapMem s
       w = wsz X
@@ -185,6 +189,20 @@ module LC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       xs = xsC w
       e₀ = set ∅ 0 ptr
       S1 = cell-call fb₀ bl₀ cK sk e (mem s al) (hd nc) 2 nc rs₀ ι (tl j) (ptr ∷ []) gT ep hw gV fg ru
+      -- ★ (D744) the trace: the cell call (its arity, its one result), then the prologue
+      ar : length (ptr ∷ []) ≡ length (VFun.params gT)
+      ar = refl
+      bq : VFun.blocks gT ≡ []
+      bq = refl
+      rt = retF-of gT (length rs₀) _ bq (entryC X j)
+             (trans (retC-seqI (just (length rs₀)) (ldN 0 hdr xs) _)
+                    (trans (retC-seqI (just (length rs₀)) (recloseIs 0 w (rsC w) (qsC w)) _)
+                           (≡ᵇ-eq 1 (length rs₀) (sym (freshV-len 1 c₀)))))
+      OKc = callOK-cell e (mem s al) (hd nc) 2 nc rs₀ ι (tl j) gT w (ptr ∷ []) ep (s≤s z≤n) (s≤s (s≤s z≤n))
+                        hw (proj₁ (proj₂ lb)) fg gV ar rt
+      TR = tr-cell fb₀ bl₀ cK sk e (mem s al) (hd nc) 2 nc rs₀
+                   (trans S1 (cong (λ cd′ → vstate (fr gT) (VFun.blocks gT) cd′ (sets ∅ (VFun.params gT) (ptr ∷ [])) m₁ st₁) (entryC X j)))
+                   OKc (tr-ldN 0 hdr xs (codeTC w j) _ refl tt)
       -- the prologue: the contents loaded, the cell kept
       nd : All (λ d → ¬ 0 ≡ d) xs
       nd = nd-lem w

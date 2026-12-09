@@ -28,7 +28,7 @@ open import Data.Unit using (tt)
 open import Data.Bool using (false)
 open import Function using (case_of_)
 open import Relation.Nullary using (¬_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
@@ -73,6 +73,8 @@ import Once.LinCore.VOff
 import Once.LinCore.VGrow
 import Once.LinCore.VFresh
 import Once.LinCore.VBaseR
+import Once.LinCore.VRes
+import Once.LinCore.VTrS
 
 module SH {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -97,6 +99,17 @@ module SH {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VGrow.F fmt ans bw {FS} U wordOf using (Grow; Agree; vv-grow)
   open Once.LinCore.VGrow.K fmt ans bw {FS} ds f ldConst fr wordOf using (envN-grow; stkN-grow; kr-grow)
   open Once.LinCore.VFresh.R fmt ans bw {FS} ds f ldConst fr wordOf using (Fresh; fresh-held)
+  open Once.LinCore.VRes.VR fmt {FS} ldConst fr P using (Tr)
+  open Once.LinCore.VTrS.TS fmt ans bw {FS} U ncty wordOf ldConst fr P using (Smp; tr-smp; all-++; all-stN; len-stN)
+
+  -- a header's code words owe nothing
+  all-codeSt : ∀ c o (ps : List (ℕ × LabelId)) → All Smp (codeSt c o ps)
+  all-codeSt c o []             = []
+  all-codeSt c o ((n , ℓ) ∷ ps) = tt ∷ tt ∷ all-codeSt c (suc o) ps
+
+  len-codeSt : ∀ c o (ps : List (ℕ × LabelId)) → length (codeSt c o ps) ≡ twoL ps
+  len-codeSt c o []             = refl
+  len-codeSt c o ((n , ℓ) ∷ ps) = cong (λ q → suc (suc q)) (len-codeSt c (suc o) ps)
 
   logOf : VState → _
   logOf σ = LocState.ev-log (Mem.loc (VState.vmem σ))
@@ -134,6 +147,8 @@ module SH {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       lg   : LocState.ev-log (Mem.loc m′) ≡ logOf σ
       fh   : Fresh θ (nextOf σ) h
       fo   : FrameOK (stH σ cK c ps m′)
+      -- ★ (D744) the run's residue: a stretch that owes nothing
+      tr   : Tr N σ
 
   -- ★★ the core: the header run, the placement grown at the fresh id
   hdr-core : ∀ {σ : VState} {θ : Id → ℕ} {j : Id} {h} (cK : VCode ℕ) c K ps {Es S} (en : All (λ _ → Nm) Es) (ns₀ : All (λ _ → Nm) S)
@@ -166,7 +181,11 @@ module SH {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     ; fh   = FH
     ; fo   = subst (λ a′ → Ctr a′ × AllocState.frame-slots a′ ≡ VState.frame σ × SavedOK (AllocState.saved-frames a′) (VState.stack σ)) (sym ALL)
                ( (s≤s z≤n , λ x le → proj₂ (proj₁ fok) x (Data.Nat.Properties.≤-trans (Data.Nat.Properties.n≤1+n nx) le))
-               , proj₁ (proj₂ fok) , proj₂ (proj₂ fok)) }
+               , proj₁ (proj₂ fok) , proj₂ (proj₂ fok))
+    ; tr   = tr-smp (valloc c K ∷ vst c 0 c ∷ codeSt c 1 ps ++ stN c (suc (length ps)) na) cK σ hc
+               (tt ∷ tt ∷ all-++ (all-codeSt c 1 ps) (all-stN c (suc (length ps)) na))
+               (cong (λ q → suc (suc q)) (trans (Data.List.Properties.length-++ (codeSt c 1 ps))
+                                                (cong₂ _+_ (len-codeSt c 1 ps) (len-stN c (suc (length ps)) na)))) }
     where
       e   = VState.env σ
       m   = VState.vmem σ
@@ -225,6 +244,12 @@ module SH {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       × Σ (VRelated k r m′ n′ σ′) (λ W → VRelated.v-θ W ≡ ext θ j (nextOf σ))
       × Fresh θ (nextOf σ) h × logOf σ′ ≡ logOf σ × FrameOK σ′
 
+  -- ★ (D744) the same with the run's residue
+  BuiltT : ∀ {sh′ U′} (k : Codeᴵ sh′ U′) (r : Ret U′ T₀) (m′ : Cfg sh′) (n′ : ℕ) (σ : VState) (θ : Id → ℕ) (j : Id) (h : Id → ℕ) → Set
+  BuiltT k r m′ n′ σ θ j h = Σ ℕ λ N → Σ VState λ σ′ → (stepsS P N σ ≡ σ′)
+      × Σ (VRelated k r m′ n′ σ′) (λ W → VRelated.v-θ W ≡ ext θ j (nextOf σ))
+      × Fresh θ (nextOf σ) h × logOf σ′ ≡ logOf σ × FrameOK σ′ × Tr N σ
+
   -- the counter after the header's names
   fz-up : ∀ c → c < proj₂ (freshV 4 (suc c))
   fz-up c = subst (c <_) (sym (freshV-end 4 (suc c))) (Data.Nat.Properties.m≤n+m (suc c) 4)
@@ -233,11 +258,11 @@ module SH {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   step-lam : ∀ {Δ} {ds′ : Defs Δ} {g X A₀ B₀ Es S U′} {b : Tm Δ One (X ⊗t A₀) B₀} {γ : Gd g b}
                {k : Codeᴵ (Es ∣ Fn Kd.once g A₀ B₀ ∷ S) U′} {r : Ret U′ T₀} {es : Slots Es} {os : Stk S} {x : MV X} {n σ h}
            → (V : VRelated (prim ds′ (llam b γ) ⨾ k) r (es ∥ x ∷ˢ os) n σ) → InvH (es ∥ (x ∷ˢ os)) r n h → FrameOK σ
-           → Built k r (es ∥ mfn (szc X , n) (c1 ds′ b γ) x ∷ˢ os) (suc n) σ (VRelated.v-θ V) (szc X , n) h
+           → BuiltT k r (es ∥ mfn (szc X , n) (c1 ds′ b γ) x ∷ˢ os) (suc n) σ (VRelated.v-θ V) (szc X , n) h
   step-lam {X = X} {k = k} {r} {es} {os} {x} {n} {σ} {h}
     record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (na ∷ ns₀)) ((kb , xX) , ec) kk kg σL fi)
            ; v-here = (hc , hb , hf , (pe , (pv , po)) , (be , (bv , bo))) ; v-kr = kr ; v-run = ru } inv fok =
-    HdrOut.N O , _ , HdrOut.EQ O , (rel′ , refl) , HdrOut.fh O , HdrOut.lg O , HdrOut.fo O
+    HdrOut.N O , _ , HdrOut.EQ O , (rel′ , refl) , HdrOut.fh O , HdrOut.lg O , HdrOut.fo O , HdrOut.tr O
     where
       c   = St.fresh σL
       Nx  = nextAt F L tt
@@ -271,14 +296,14 @@ module SH {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   land-alloc : ∀ {Δ} {ds′ : Defs Δ} {A B Es S U′} {g : LTm Δ A B} {k : Codeᴵ (Es ∣ B ∷ S) U′} {r : Ret U′ T₀}
                  {es : Slots Es} {os : Stk S} {a : MV A} {y : MV B} {j : Id} {w n n′ t σ h k₀}
              → (∀ {σ h} (V : VRelated (prim ds′ g ⨾ k) r (es ∥ a ∷ˢ os) n σ) → InvH (es ∥ (a ∷ˢ os)) r n h → FrameOK σ
-                  → Built k r (es ∥ y ∷ˢ os) (suc n) σ (VRelated.v-θ V) j h)
+                  → BuiltT k r (es ∥ y ∷ˢ os) (suc n) σ (VRelated.v-θ V) j h)
              → (R : Run ds′ g mone a n (gives w n′) t)
              → (w ≡ y) × (n′ ≡ suc n) × (∀ h → play t h ≡ play (alloc j ∷ []) h) × (ios t ≡ ios (alloc j ∷ []))
              → InvI (es ∥ a ∷ˢ os) r n h → BaseR (prim ds′ g ⨾ k) r (es ∥ a ∷ˢ os) n σ k₀
              → Land (StepI.i-prim {k = k} {r = r} {es = es} {os = os} R) σ k₀
   land-alloc {k = k} {r} {es} {os} {σ = σ} {h = h} {k₀ = k₀} step R (refl , refl , pl , io) inv (base V (_ , hfk) inj hfr fok) =
     case step V (InvI.i-h inv) fok of λ where
-      (N , σ′ , Eq , (W , θW) , FH , LOG , FO) → case moved Eq W of λ where
+      (N , σ′ , Eq , (W , θW) , FH , LOG , FO , T) → case moved Eq W of λ where
         (W′ , θW′) →
           land N k₀ done refl
             (base W′ hfk
@@ -291,7 +316,7 @@ module SH {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             refl
             (trans (cong logOf Eq) (trans LOG (sym (trans (cong (λ z → logOf σ ++ Data.List.map ioEvent z) io)
                                                           (Data.List.Properties.++-identityʳ _)))))
-            (Data.Nat.Properties.m≤n+m k₀ _)
+            (Data.Nat.Properties.m≤n+m k₀ _) T
 
   land-lam : ∀ {Δ} {ds′ : Defs Δ} {g X A₀ B₀ Es S U′} {b : Tm Δ One (X ⊗t A₀) B₀} {γ : Gd g b}
                {k : Codeᴵ (Es ∣ Fn Kd.once g A₀ B₀ ∷ S) U′} {r : Ret U′ T₀} {es : Slots Es} {os : Stk S} {x : MV X} {w n n′ t σ h k₀}

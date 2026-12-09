@@ -1,0 +1,47 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+------------------------------------------------------------------------
+-- Once.LinCore.VResL — plan 0.159 R4 (D744): `VRes`'s straight stretches
+-- over the lowering's own sequencing (`VLower.Lowering.seqI`): `seqI is K`
+-- is `VRes.VR.pre is K`, so a landing whose code is `seqI is K` (its
+-- `Next.at`) takes `tr-straight` through `tr-seq`.
+------------------------------------------------------------------------
+
+{-# OPTIONS --guardedness #-}
+
+open import Data.Nat using (ℕ; _+_)
+import Data.Nat
+open import Data.List using (List; []; _∷_; length)
+open import Data.List.Membership.Propositional using (_∈_)
+open import Data.Product using (_,_)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; cong)
+open import Once.Spec.Numerics using (TargetNum)
+open import Once.CCC.FrameSemantics using (FrameSemantics)
+open import Once.CCC.Machine.SMCore using (AbstractInstr)
+open import Once.LinCore.Flat using (Base; Lit)
+
+module Once.LinCore.VResL (fmt : TargetNum) (bw : Base → ℕ) where
+
+open import Once.LinCore.VCode fmt using (VFun; VIns; VCode; _⨾_; module Machine)
+open import Once.LinCore.Keys fmt bw using (Univ; module Univ; cty)
+open import Once.LinCore.VLower fmt bw using (module Lowering)
+import Once.LinCore.VRes
+
+module SL {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (P : List (VFun ℕ))
+          (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) where
+  open Lowering U ncty using (seqI)
+  open Once.LinCore.VRes.VR fmt {FS} ldConst fr P using (pre; Str; Tr; VResR; tr-straight; tr-straight′)
+  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; module VState; stepsS)
+
+  seqI-pre : ∀ is K → seqI is K ≡ pre is K
+  seqI-pre []       K = refl
+  seqI-pre (i ∷ is) K = cong (i ⨾_) (seqI-pre is K)
+
+  -- ★ a straight stretch in the lowering's sequencing
+  tr-seq : ∀ is K σ → VState.code σ ≡ seqI is K → Str is K → Tr (length is) σ
+  tr-seq is K σ e str = tr-straight is K σ (trans e (seqI-pre is K)) str
+
+  tr-seq′ : ∀ is i K σ → VState.code σ ≡ seqI is (i ⨾ K) → Str is (i ⨾ K)
+          → VResR (stepsS P (length is) σ) → Tr (length is + 1) σ
+  tr-seq′ is i K σ e str r = tr-straight′ is i K σ (trans e (seqI-pre is (i ⨾ K))) str r

@@ -142,6 +142,25 @@ module O {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → S
       a-end   : ending (floc fs) ≡ ending (Mem.loc m)
       a-slots : SlotsAt (slot fs) 0 ws
       a-range : range-ok (live-frames (falloc fs)) (arg-words (SigOpInfo.baseA (Sig.info s))) (readReg (LocState.regs (arg s fs 0 ws)) Input1) ≡ true
+      -- (D747) the argument set itself: the machine's state before the answer's buffer is the contract's `arg`
+      a-arg   : argM (kind (SigOpInfo.baseA (Sig.info s))) ws (bufIn 0 ws m) ≡ mem (arg s fs 0 ws) (falloc fs)
+
+  private
+    -- (by the argument's base: a scalar's word in `Input1`, any other the buffer's address)
+    arm-arg : ∀ (s : Sig) {rd} {x : MV ⌜ sdom s ⌝} {ws} m → (0 <ᵇ AllocState.frame-slots (Mem.alloc (bufIn 0 ws m))) ≡ true
+            → (0 <ᵇ AllocState.frame-slots (Mem.alloc m)) ≡ true → VW rd x ws
+            → argM (kind (SigOpInfo.baseA (Sig.info s))) ws (bufIn 0 ws m) ≡ mem (arg s (fsOf (bufIn 0 ws m)) 0 ws) (Mem.alloc (bufIn 0 ws m))
+    arm-arg (sig (mk-info' nm c (ST.b-var {i = ()} _) bB))
+    arm-arg (sig (mk-info' nm c ST.b-Void bB)) m b₀ b ()
+    arm-arg s@(sig (mk-info' nm c ST.b-Int bB)) {ws = w ∷ []} m b₀ b vbase =
+      subst (λ z → withI w z ≡ mem (arg s (fsOf z) 0 (w ∷ [])) (Mem.alloc z))
+            (sym (Once.LinCore.EmitBuf.VBufRun.v-store fmt {FS} ldConst 0 0 w m b)) refl
+    arm-arg s@(sig (mk-info' nm c ST.b-Float bB)) {ws = w ∷ []} m b₀ b vbase =
+      subst (λ z → withI w z ≡ mem (arg s (fsOf z) 0 (w ∷ [])) (Mem.alloc z))
+            (sym (Once.LinCore.EmitBuf.VBufRun.v-store fmt {FS} ldConst 0 0 w m b)) refl
+    arm-arg s@(sig (mk-info' nm c ST.b-Unit bB)) {ws = []} m b₀ b vone = cong (run mov-to-input) (lea-run 0 m b)
+    arm-arg s@(sig (mk-info' nm c (ST.b-* bl br) bB)) {ws = ws} m b₀ b vx = cong (run mov-to-input) (lea-run 0 (bufIn 0 ws m) b₀)
+    arm-arg s@(sig (mk-info' nm c (ST.b-+ bl br) bB)) {ws = ws} m b₀ b vx = cong (run mov-to-input) (lea-run 0 (bufIn 0 ws m) b₀)
 
   private
     -- (by the argument's base: a scalar's word in `Input1`, any other the buffer's address)
@@ -198,7 +217,8 @@ module O {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → S
     ; a-end   = cong₂ _,_ (VBuf.v-lft V) (VBuf.v-flt V)
     ; a-slots = holds-slots (Mem.loc m₀) (AllocState.current-frame (Mem.alloc m₀)) 0 ws
                   (subst (λ a → Once.LinCore.EmitBuf.Holds fmt {FS} (Mem.loc m₀) (AllocState.current-frame a) 0 ws) (sym (VBuf.v-alloc V)) (VBuf.v-holds V))
-    ; a-range = arm-range s (fsOf m₀) B (subst (_≤ suc B) refl le′) bf₀ vx }
+    ; a-range = arm-range s (fsOf m₀) B (subst (_≤ suc B) refl le′) bf₀ vx
+    ; a-arg   = arm-arg s m (subst (λ a → (0 <ᵇ AllocState.frame-slots a) ≡ true) (sym (VBuf.v-alloc V)) b0) b0 vx }
     where
       F  = AllocState.frame-slots (Mem.alloc m)
       B  = pred F
@@ -244,15 +264,16 @@ module O {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → S
     no-word : ∀ {rd} {b} {v : MV (Bt b)} → VW rd v [] → Data.Empty.⊥
     no-word ()
 
-    needs : ∀ (s : Sig) a r F → needOp s a r ≤ F
-          → (1 ≤ F) × (a + r ≤ F) × (inMem (SigOpInfo.conB (Sig.info s)) ≡ true → suc a ≤ F)
-    needs s a r F le =
-      Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m⊔n 1 (a + r)) l₁
-      , Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤n⊔m 1 (a + r)) l₁
-      , λ e → Data.Nat.Properties.≤-trans (subst (λ b → suc a ≤ (if b then suc a else 0)) (sym e) Data.Nat.Properties.≤-refl)
-                (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤n⊔m (1 ⊔ (a + r)) _) le)
-      where
-        l₁ = Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m⊔n (1 ⊔ (a + r)) _) le
+  -- (public, D747: VOpRes reads the buffer's gates off it)
+  needs : ∀ (s : Sig) a r F → needOp s a r ≤ F
+        → (1 ≤ F) × (a + r ≤ F) × (inMem (SigOpInfo.conB (Sig.info s)) ≡ true → suc a ≤ F)
+  needs s a r F le =
+    Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m⊔n 1 (a + r)) l₁
+    , Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤n⊔m 1 (a + r)) l₁
+    , λ e → Data.Nat.Properties.≤-trans (subst (λ b → suc a ≤ (if b then suc a else 0)) (sym e) Data.Nat.Properties.≤-refl)
+              (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤n⊔m (1 ⊔ (a + r)) _) le)
+    where
+      l₁ = Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m⊔n (1 ⊔ (a + r)) _) le
 
   -- the answer's run, from the argument set
   AnsRun : (s : Sig) → List W → FlatState → List W × Mem
@@ -286,9 +307,9 @@ module O {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → S
         R  = C 0 a ws (vw-flat (sdom s) vx) (Armed.a-slots A)
         h0 = proj₁ R
         ev = proj₁ (proj₂ R)
-        wy = proj₁ (proj₂ (proj₂ R))
-        vy = proj₁ (proj₂ (proj₂ (proj₂ R)))
-        sl = proj₂ (proj₂ (proj₂ (proj₂ R)))
+        wy = proj₁ (proj₂ (proj₂ (proj₂ R)))
+        vy = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ R))))
+        sl = proj₂ (proj₂ (proj₂ (proj₂ (proj₂ R))))
         eq : length wy ≡ r
         eq = vw-len vy
         le′ : a + length wy ≤ suc B

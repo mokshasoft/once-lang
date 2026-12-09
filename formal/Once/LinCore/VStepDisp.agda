@@ -60,6 +60,7 @@ import Once.LinCore.VNames
 import Once.LinCore.VLoad
 import Once.LinCore.VStepCase
 import Once.LinCore.VStepLoop
+import Once.LinCore.VRes
 
 module SD {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -79,6 +80,7 @@ module SD {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VStepCase.SC fmt ans bw {FS} ds f ldConst fr wordOf P using (logOf; bAt-blockAt; θ-subst; brt-at; tag-of; payload-of; LowPt; low)
   open Once.LinCore.VBaseR.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module L)
   open L P using (Land; land; stayL)
+  open Once.LinCore.VRes.VR fmt {FS} ldConst fr P using (tr-1; res-code)
 
   open Once.LinCore.VStepLoop.SL fmt ans bw {FS} ds f ldConst fr wordOf P
     using (jump-at; cfgN-gets; cfg-fresh; freshS-below; freshS-sized; vctrl-at)
@@ -123,3 +125,4 @@ module SD {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                   hfr (frame-keep (keep-by {σ = σ} Eq (fk refl refl refl refl refl (λ _ _ → refl))) fok))
             refl (trans (cong logOf Eq) (sym (++-identityʳ _)))
             (subst (λ z → 0 + k₀ ≤ (z + 0) + k₀) (sym VC) (n≤1+n k₀))
+            (tr-1 (λ _ → res-code σ hc _))

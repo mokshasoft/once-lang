@@ -66,6 +66,7 @@ open import Once.LinCore.KeysRun fmt ans bw using (module Keep)
 open Univ using (ops)
 import Once.LinCore.BudgetSound
 import Once.LinCore.VFit
+import Once.LinCore.VRes
 module BudgetSound = Once.LinCore.BudgetSound fmt ans bw
 open import Once.LinCore.NoHalt fmt ans bw using (NoHalt; gives-nh; op-elim)
 open import Once.LinCore.RunWord fmt ans bw using (log-join; log-halt)
@@ -99,6 +100,10 @@ module VR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VProg; VState; module VState; stepS; stepsS)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (module Mem)
   open Once.LinCore.VFit.F fmt bw {FS} ldConst fr using (FitS; FitF; fit-steps)
+
+  -- ★ (D744) the residue's trace over a program's run (`VRes.VR.Tr`)
+  TrP : VProg → ℕ → VState → Set
+  TrP P = Once.LinCore.VRes.VR.Tr fmt {FS} ldConst fr P
 
   ----------------------------------------------------------------------
   -- 1. the VCode machine's memory as a flat state (what `Agrees` reads: the locals, the frames)
@@ -166,12 +171,15 @@ module VR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
            → Σ ℕ λ N → Σ ℕ λ k′ → (R c′ r′ m′ n′ (stepsS P N σ) k′ ⊎ VHalt P c′ σ N)
                × LocState.ev-log (lo (stepsS P N σ)) ≡ LocState.ev-log (lo σ) ++ evsOf t
                × isLoop st + k′ ≤ vctrls {FS} ldConst fr P N σ + k
+               -- ★ (D744) the residue along the machine's `N` steps
+               × TrP P N σ
       -- ★ main's `end`, nothing to return to: the machine leaves, its log kept
       end-out : ∀ {m n σ k} → R (end {sh = T₀}) []ʳ m n σ k
               → Σ ℕ λ N → LocState.halted (lo (stepsS P N σ)) ≡ true
                   × ending (lo (stepsS P N σ)) ≡ (true , LocState.faulted (lo σ))
                   × LocState.ev-log (lo (stepsS P N σ)) ≡ LocState.ev-log (lo σ)
                   × LocState.halted (lo σ) ≡ false
+                  × TrP P N σ
       -- ★ no related state is at `halted`
       no-halted : ∀ {sh U′} {r : Ret U′ T₀} {m n σ k} → R (halted {sh} {U′}) r m n σ k → ⊥
 
@@ -308,6 +316,7 @@ module VR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   module Whole {P : VProg} {v₀ : VState} (S : VStepSim P v₀) where
     open VStepSim S
+    open Once.LinCore.VRes.VR fmt {FS} ldConst fr P using (tr-0; tr-+)
 
     steps-+ : ∀ A B σ → stepsS P (A + B) σ ≡ stepsS P B (stepsS P A σ)
     steps-+ zero    B σ = refl
@@ -351,58 +360,86 @@ module VR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     wholeC : ∀ {sh U′ sh′ U″} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m n t} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀} {m′ n′ h σ L k}
            → (run : StepsI c r m n t c′ r′ m′ n′) → InvI m r n h → KIn c r m → AgreesAllV L run → R c r m n σ k
            → LocState.ev-log (lo σ) ≡ L → FitS σ
-           → Σ (Lands (evsOf t) c′ r′ m′ n′ σ) λ La → loops run + proj₁ (proj₂ La) ≤ vctrls {FS} ldConst fr P (proj₁ La) σ + k
-    wholeC {σ = σ} {k = k} done inv K ag G _ _ = (0 , k , inj₁ G , sym (++-identityʳ (LocState.ev-log (lo σ)))) , ≤-refl
+           → Σ (Lands (evsOf t) c′ r′ m′ n′ σ) λ La → (loops run + proj₁ (proj₂ La) ≤ vctrls {FS} ldConst fr P (proj₁ La) σ + k)
+                                                      × TrP P (proj₁ La) σ
+    wholeC {σ = σ} {k = k} done inv K ag G _ _ = (0 , k , inj₁ G , sym (++-identityʳ (LocState.ev-log (lo σ)))) , ≤-refl , tr-0 {σ}
     wholeC {c′ = c″} {r′ = r″} {m′ = m″} {n′ = n″} {σ = σ} {k = k}
            (_⟫_ {c′ = c₁} {r′ = r₁} {m′ = m₁} {n′ = n₁} {t₁ = t₁} {t₂ = t₂} st rest) inv (C , Rk , M) (a₁ , ag) G lL fσ =
       go (step st inv (C , Rk , M) G (λ fs l → a₁ fs (primAt _ C) (trans l lL)) fσ)
       where
         go : (Σ ℕ λ N → Σ ℕ λ k₁ → (R c₁ r₁ m₁ n₁ (stepsS P N σ) k₁ ⊎ VHalt P c₁ σ N)
                 × LocState.ev-log (lo (stepsS P N σ)) ≡ LocState.ev-log (lo σ) ++ evsOf t₁
-                × isLoop st + k₁ ≤ vctrls {FS} ldConst fr P N σ + k)
+                × isLoop st + k₁ ≤ vctrls {FS} ldConst fr P N σ + k
+                × TrP P N σ)
            → Σ (Lands (evsOf (t₁ ++ t₂)) c″ r″ m″ n″ σ) λ La
-               → loops (st ⟫ rest) + proj₁ (proj₂ La) ≤ vctrls {FS} ldConst fr P (proj₁ La) σ + k
-        go (N₁ , k₁ , inj₁ G₁ , lg₁ , c₁) =
-          let ((N₂ , k₂ , L₂ , lg₂) , c₂) = wholeC rest (proj₂ (inv-stepI st inv)) (keep st C Rk M) ag G₁ (trans lg₁ (cong (_++ evsOf t₁) lL)) (fit-steps P prog-fit N₁ σ fσ)
+               → (loops (st ⟫ rest) + proj₁ (proj₂ La) ≤ vctrls {FS} ldConst fr P (proj₁ La) σ + k) × TrP P (proj₁ La) σ
+        go (N₁ , k₁ , inj₁ G₁ , lg₁ , c₁ , T₁) =
+          let ((N₂ , k₂ , L₂ , lg₂) , c₂ , T₂) = wholeC rest (proj₂ (inv-stepI st inv)) (keep st C Rk M) ag G₁ (trans lg₁ (cong (_++ evsOf t₁) lL)) (fit-steps P prog-fit N₁ σ fσ)
           in (N₁ + N₂ , k₂ , shift N₁ N₂ σ L₂
              , log-join t₁ t₂ lg₁ (subst (λ z → LocState.ev-log (lo z) ≡ LocState.ev-log (lo (stepsS P N₁ σ)) ++ evsOf t₂)
                                          (sym (steps-+ N₁ N₂ σ)) lg₂))
              , subst (λ z → loops (st ⟫ rest) + k₂ ≤ z + k) (sym (vctrls-+ N₁ N₂ σ))
                      (amort (isLoop st) (loops rest) k k₁ k₂ _ _ c₁ c₂)
-        go (N₁ , k₁ , inj₂ (e , hlt , pre) , lg₁ , c₁) =
+             , tr-+ {N₁} {N₂} {σ} T₁ T₂
+        go (N₁ , k₁ , inj₂ (e , hlt , pre) , lg₁ , c₁ , T₁) =
           let (e′ , t0 , l0) = rest-halt rest e
           in (N₁ , k₁ , inj₂ (e′ , hlt , pre) , log-halt t₁ lg₁ t0)
              , subst (λ z → (isLoop st + z) + k₁ ≤ _) (sym l0) (subst (λ z → z + k₁ ≤ _) (sym (+-identityʳ (isLoop st))) c₁)
+             , T₁
 
     -- ★ from the start: no credit, so every loop entry has its control step
     from-start : ∀ {sh U′ t} {c′ : Codeᴵ sh U′} {r′ : Ret U′ T₀} {m′ n′}
                → (run : StepsI (mainᴵ ds f) []ʳ start 1 t c′ r′ m′ n′) → AgreesAllV [] run
-               → Σ (Lands (evsOf t) c′ r′ m′ n′ v₀) λ La → loops run ≤ vctrls {FS} ldConst fr P (proj₁ La) v₀
+               → Σ (Lands (evsOf t) c′ r′ m′ n′ v₀) λ La → (loops run ≤ vctrls {FS} ldConst fr P (proj₁ La) v₀) × TrP P (proj₁ La) v₀
     from-start run ag =
-      let (La , c) = wholeC run start-invI (Program.start-in ds f tt , tt , ((tt , tt) , tt , tt)) ag start-rel start-log start-fit
-      in La , ≤-trans (m≤m+n (loops run) (proj₁ (proj₂ La))) (≤-trans c (≤-reflexive (+-identityʳ _)))
+      let W = wholeC run start-invI (Program.start-in ds f tt , tt , ((tt , tt) , tt , tt)) ag start-rel start-log start-fit
+          La = proj₁ W
+      in La , ≤-trans (m≤m+n (loops run) (proj₁ (proj₂ La))) (≤-trans (proj₁ (proj₂ W)) (≤-reflexive (+-identityʳ _))) , proj₂ (proj₂ W)
 
     private
       fin-case : ∀ {sh U′ t} {c′ : Codeᴵ sh U′} {r′ : Ret U′ T₀} {m′ n′} → (fin : Final c′ r′)
-               → Lands (evsOf t) c′ r′ m′ n′ v₀
+               → (La : Lands (evsOf t) c′ r′ m′ n′ v₀) → TrP P (proj₁ La) v₀
                → Σ ℕ λ N → LocState.halted (lo (stepsS P N v₀)) ≡ true
-                   × LocState.ev-log (lo (stepsS P N v₀)) ≡ evsOf t × VEndLeft {FS} ldConst fr P v₀ fin N
-      fin-case {t = t} f-end (N , _ , inj₁ G , lg) =
-        let (M , hlt , en , lg₂ , run₀) = end-out G
+                   × LocState.ev-log (lo (stepsS P N v₀)) ≡ evsOf t × VEndLeft {FS} ldConst fr P v₀ fin N × TrP P N v₀
+      fin-case {t = t} f-end (N , _ , inj₁ G , lg) T =
+        let (M , hlt , en , lg₂ , run₀ , TM) = end-out G
             σN = stepsS P N v₀
         in N + M , subst (λ z → LocState.halted (lo z) ≡ true) (sym (steps-+ N M v₀)) hlt
            , subst (λ z → LocState.ev-log (lo z) ≡ evsOf t) (sym (steps-+ N M v₀))
                    (trans lg₂ (trans lg (cong (_++ evsOf t) start-log)))
-           , N , run₀ , subst (λ z → ending (lo z) ≡ (true , LocState.faulted (lo σN))) (sym (steps-+ N M v₀)) en
-      fin-case f-end (_ , _ , inj₂ (() , _) , _)
-      fin-case f-halt (_ , _ , inj₁ G , _) = ⊥-elim (no-halted G)
-      fin-case {t = t} f-halt (N , _ , inj₂ (_ , hlt , pre) , lg) = N , hlt , trans lg (cong (_++ evsOf t) start-log) , pre
+           , (N , run₀ , subst (λ z → ending (lo z) ≡ (true , LocState.faulted (lo σN))) (sym (steps-+ N M v₀)) en)
+           , tr-+ {N} {M} {v₀} T TM
+      fin-case f-end (_ , _ , inj₂ (() , _) , _) _
+      fin-case f-halt (_ , _ , inj₁ G , _) _ = ⊥-elim (no-halted G)
+      fin-case {t = t} f-halt (N , _ , inj₂ (_ , hlt , pre) , lg) T = N , hlt , trans lg (cong (_++ evsOf t) start-log) , pre , T
+
+    -- a whole run's end, with its trace
+    endsT : ∀ {sh U′ t L′} {c′ : Codeᴵ sh U′} {r′ : Ret U′ T₀} {m′ n′}
+          → (run : StepsI (mainᴵ ds f) []ʳ start 1 t c′ r′ m′ n′) → WTr Wι [] t L′ → (fin : Final c′ r′)
+          → Σ ℕ λ N → LocState.halted (lo (stepsS P N v₀)) ≡ true
+              × LocState.ev-log (lo (stepsS P N v₀)) ≡ evsOf t × VEndLeft {FS} ldConst fr P v₀ fin N × TrP P N v₀
+    endsT {t = t} run w fin =
+      let F = from-start run (agrees-allV run w)
+      in fin-case {t = t} fin (proj₁ F) (proj₂ (proj₂ F))
 
     -- ★★ VLower's simulation's joint: the VCode machine's runs are the core's
     vlowered : VLowered {FS} ldConst fr ds f Wι []
     vlowered = record
       { vprog = P ; v-start = v₀
-      ; ends = λ {t = t} run w fin → fin-case {t = t} fin (proj₁ (from-start run (agrees-allV run w)))
+      ; ends = λ {t = t} run w fin →
+          let X = endsT {t = t} run w fin
+          in proj₁ X , proj₁ (proj₂ X) , proj₁ (proj₂ (proj₂ X)) , proj₁ (proj₂ (proj₂ (proj₂ X)))
       ; from-startC = λ {t = t} run w →
-          let ((N , _ , _ , lg) , c) = from-start run (agrees-allV run w)
-          in N , trans lg (cong (_++ evsOf t) start-log) , c }
+          let F = from-start run (agrees-allV run w)
+          in proj₁ (proj₁ F) , trans (proj₂ (proj₂ (proj₂ (proj₁ F)))) (cong (_++ evsOf t) start-log) , proj₁ (proj₂ F) }
+
+    -- ★★ (D744) the traces of the runs `vlowered` gives: a whole run's, a cut run's
+    ends-tr : ∀ {sh U′ t L′} {c′ : Codeᴵ sh U′} {r′ : Ret U′ T₀} {m′ n′}
+            → (run : StepsI (mainᴵ ds f) []ʳ start 1 t c′ r′ m′ n′) → (w : WTr Wι [] t L′) → (fin : Final c′ r′)
+            → TrP P (proj₁ (VLowered.ends vlowered run w fin)) v₀
+    ends-tr run w fin = proj₂ (proj₂ (proj₂ (proj₂ (endsT run w fin))))
+
+    from-tr : ∀ {sh U′ t L′} {c′ : Codeᴵ sh U′} {r′ : Ret U′ T₀} {m′ n′}
+            → (run : StepsI (mainᴵ ds f) []ʳ start 1 t c′ r′ m′ n′) → (w : WTr Wι [] t L′)
+            → TrP P (proj₁ (VLowered.from-startC vlowered run w)) v₀
+    from-tr run w = proj₂ (proj₂ (from-start run (agrees-allV run w)))

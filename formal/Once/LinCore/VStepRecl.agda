@@ -22,6 +22,7 @@ import Data.List.Relation.Unary.All
 open import Data.Maybe using (Maybe; just; nothing; maybe′)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Bool using (false)
+open import Data.Unit using (tt)
 open import Relation.Nullary using (¬_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
@@ -56,6 +57,9 @@ import Once.LinCore.VFrameKR
 import Once.LinCore.VOff
 import Once.LinCore.VGrow
 import Once.LinCore.VFresh
+import Once.LinCore.VRes
+import Once.LinCore.VResL
+import Once.LinCore.VTrStr
 
 module SR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -71,7 +75,10 @@ module SR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VNames.V fmt ans bw {FS} U wordOf ldConst using (ValN; EnvN; StkN; BelowA; envN-sets; stkN-sets)
   open Once.LinCore.VLoad.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (allocM)
   open Once.LinCore.VLoadRecl.RL fmt ans bw {FS} U ncty wordOf ldConst fr P using (recl-run; N4; W4)
-  open Once.LinCore.VLoadCopies.RC fmt ans bw {FS} U ncty wordOf ldConst fr P using (twoLo)
+  open Once.LinCore.VLoadCopies.RC fmt ans bw {FS} U ncty wordOf ldConst fr P using (twoLo; twoLo-eq)
+  open Once.LinCore.VRes.VR fmt {FS} ldConst fr P using (Tr; Str)
+  open Once.LinCore.VResL.SL fmt bw {FS} ldConst fr P U ncty using (tr-seq)
+  open Once.LinCore.VTrStr.TS fmt bw {FS} ldConst fr P using (tr-len; str-stN; len-stN)
   open Once.LinCore.VFrame.F fmt ans bw {FS} U wordOf using (Frm; Off; vv-frame)
   open Once.LinCore.VFrame.N fmt ans bw {FS} U wordOf ldConst using (envN-frame; stkN-frame; allE-map; allS-map)
   open Once.LinCore.VFrameKR.K fmt ans bw {FS} ds f ldConst fr wordOf using (kr-frame; allR-map)
@@ -116,6 +123,8 @@ module SR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       lg   : LocState.ev-log (Mem.loc m′) ≡ LocState.ev-log (Mem.loc (VState.vmem σ))
       fh   : Fresh θ (nextOf σ) h
       fo   : FrameOK (stR σ cK c′ ts ws m′)
+      -- ★ (D744) the run's trace: `recloseIs` is plain
+      tr   : Tr N σ
 
   -- ★★ the core: the reclose's run, the placement grown at the fresh id
   rc-core : ∀ {σ : VState} {θ : Id → ℕ} {j : Id} {h} (cK : VCode ℕ) c x c′ t₁ t₂ t₃ t₄ w w₁ w₂ w₃ w₄
@@ -151,8 +160,13 @@ module SR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     ; fh   = FH
     ; fo   = subst (λ a′ → Ctr a′ × AllocState.frame-slots a′ ≡ VState.frame σ × SavedOK (AllocState.saved-frames a′) (VState.stack σ)) (sym ALL)
                ( (s≤s z≤n , λ y le → proj₂ (proj₁ fok) y (Data.Nat.Properties.≤-trans (Data.Nat.Properties.n≤1+n nx) le))
-               , proj₁ (proj₂ fok) , proj₂ (proj₂ fok)) }
+               , proj₁ (proj₂ fok) , proj₂ (proj₂ fok))
+    ; tr   = tr-len LENR (tr-seq (recloseIs c w na (c′ ∷ N4 t₁ t₂ t₃ t₄)) cK σ hc STRR) }
     where
+      STRR : Str (recloseIs c w na (c′ ∷ N4 t₁ t₂ t₃ t₄)) cK
+      STRR = tt , tt , tt , tt , tt , tt , tt , tt , tt , tt , str-stN c′ hdr na cK
+      LENR : length (recloseIs c w na (c′ ∷ N4 t₁ t₂ t₃ t₄)) ≡ suc (suc (twoLo (N4 t₁ t₂ t₃ t₄) + length na))
+      LENR = trans (cong (λ z → 10 + z) (len-stN c′ hdr na)) (cong (λ z → suc (suc (z + length na))) (sym (twoLo-eq (N4 t₁ t₂ t₃ t₄))))
       K   = hdr + w
       e   = VState.env σ
       m   = VState.vmem σ

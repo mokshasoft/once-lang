@@ -83,6 +83,8 @@ import Once.LinCore.VBaseR
 import Once.LinCore.VStepCase
 import Once.LinCore.VStepLoop
 import Once.CCC.Codegen.ChainFreeOk
+import Once.LinCore.VRes
+import Once.LinCore.VXchgTr
 import Once.LinCore.VXchgRun
 
 module XI {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
@@ -116,6 +118,8 @@ module XI {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.CCC.Codegen.ChainFreeOk {FS} using (freeAll; freeAll-miss; freeAll-mark-miss)
   open L P using (Land; land)
   open SIN {FS} ds f ldConst fr wordOf P using (inZ; inNZ)
+  open Once.LinCore.VRes.VR fmt {FS} ldConst fr P using (Tr; res-code; tr-1)
+  open Once.LinCore.VXchgTr.XT fmt bw {FS} ldConst fr P U ncty using (tr-stN; tr-then; tr-plus)
 
   logOf : VState → _
   logOf σ = LocState.ev-log (Mem.loc (VState.vmem σ))
@@ -136,8 +140,9 @@ module XI {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
               × Agr e′ e (St.fresh σ₀)
               × (LocState.heapMem (Mem.loc m′) ≡ LocState.heapMem (Mem.loc m)) × (Mem.alloc m′ ≡ Mem.alloc m)
               × (LocState.halted (Mem.loc m′) ≡ false) × (LocState.ev-log (Mem.loc m′) ≡ LocState.ev-log (Mem.loc m))
+              × Tr N (vstate frm bl (proj₁ (muIn lay-null w nl kI σ₀)) e m sk)
   inNil {F} w nl kI kIg σ₀ fi frm bl e m sk hb gn ru =
-    σJ , JoinAt.finJ JA , JoinAt.frJ JA , 3 , e₃ , tagM m nullTag , EQ , gets-sets-fresh e₁ 1 c₀ tw refl , AG , refl , refl , ru , refl
+    σJ , JoinAt.finJ JA , JoinAt.frJ JA , 3 , e₃ , tagM m nullTag , EQ , gets-sets-fresh e₁ 1 c₀ tw refl , AG , refl , refl , ru , refl , TRc
     where
       c₀ = St.fresh σ₀
       JA = joinAt F (hd nl) 1 inZ (inNZ w nl) kI σ₀ (λ J σ₁ → grows-same refl (freshN-≤ 1 σ₁)) (λ J σ₁ → grows-same refl (freshN-≤ 1 σ₁)) kIg fi
@@ -165,6 +170,8 @@ module XI {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       EQ = steps3 σs {σ₁} {σ₂} E₁ E₂ E₃
       AG : Agr e₃ e c₀
       AG = agr-trans (agr-sets e₁ c₀ js tw (freshV-ge 1 c₀)) (agr-sets e c₀ (cz ∷ []) tw (Data.Nat.Properties.n≤1+n c₀ ∷ []))
+      TRc : Tr 3 σs
+      TRc = tr-then E₁ (λ _ → res-code σs (JoinAt.at JA) tt) (tr-then E₂ (λ _ → tt) (tr-1 {σ₂} (λ _ → tt)))
 
   -- a null-nil node built from a cons layer (a fresh cell of the payload's words, in its order), then the join
   inCons : ∀ {F} (w′ : ℕ) (nl : Nm) (kI : Nm → St → VCode ℕ × St) → KGN kI → (σ₀ : St)
@@ -184,9 +191,10 @@ module XI {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                × (∀ hl → ¬ ref-of {FS} hl ≡ AllocState.next-heap-ref (Mem.alloc m) → LocState.heapMem (Mem.loc m′) hl ≡ LocState.heapMem (Mem.loc m) hl)
                × At (LocState.heapMem (Mem.loc m′)) (0 , AllocState.next-heap-ref (Mem.alloc m)) 0 (ordW wp)
                × (LocState.halted (Mem.loc m′) ≡ false) × (LocState.ev-log (Mem.loc m′) ≡ LocState.ev-log (Mem.loc m))
+               × Tr N (vstate frm bl (proj₁ (muIn lay-null (suc w′) nl kI σ₀)) e m sk)
   inCons {F} w′ nl kI kIg σ₀ fi frm bl e m sk hb {wp} {pad} ga bn lwp fz ru =
     σJ , JoinAt.finJ JA , JoinAt.frJ JA , N , e₄ , m₂ , EQ , gets-sets-fresh e₁ 1 c₀ (ptr ∷ []) refl , AG
-    , ALL , (λ hl q → proj₁ (proj₂ (proj₂ (proj₂ R2))) hl (inj₁ q)) , proj₁ (proj₂ (proj₂ R2)) , h₂ , LOG
+    , ALL , (λ hl q → proj₁ (proj₂ (proj₂ (proj₂ R2))) hl (inj₁ q)) , proj₁ (proj₂ (proj₂ R2)) , h₂ , LOG , TRc
     where
       w  = suc w′
       K  = cellW lay-null w
@@ -247,4 +255,8 @@ module XI {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                (trans (steps-+ (length nc) 1 σ₂) (trans (cong (stepsS P 1) (proj₁ (proj₂ R2))) E₄)))
       AG : Agr e₄ e c₀
       AG = agr-trans (agr-sets e₁ c₀ js (ptr ∷ []) (freshV-ge 1 c₀)) (agr-sets e c₀ (cn ∷ []) (ptr ∷ []) (cn≥ ∷ []))
+      TRc : Tr N σs
+      TRc = tr-then E₁ (λ _ → res-code σs (JoinAt.at JA) tt)
+              (tr-then E₂ (λ _ → tt)
+                (tr-plus {length nc} {1} (proj₁ (proj₂ R2)) (tr-stN frm bl (jmp J r1) sk cn 0 nc e₁ m₁) (tr-1 {σ₃} (λ _ → tt))))
 

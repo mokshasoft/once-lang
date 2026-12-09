@@ -64,6 +64,9 @@ import Once.LinCore.VOff
 import Once.LinCore.VBaseR
 import Once.LinCore.VStepTag
 import Once.CCC.Codegen.ChainFreeOk
+import Once.LinCore.VRes
+import Once.LinCore.VTrS
+open import Data.Unit using (tt)
 
 module SM {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -87,6 +90,8 @@ module SM {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VStepTag.ST fmt ans bw {FS} ds f ldConst fr wordOf P using (land-move)
   open Once.CCC.Codegen.ChainFreeOk {FS} using (freeAll; freeAll-miss; freeAll-mark-miss)
   open L P using (Land)
+  open Once.LinCore.VRes.VR fmt {FS} ldConst fr P using (Tr; tr-+; tr-1)
+  open Once.LinCore.VTrS.TS fmt ans bw {FS} U ncty wordOf ldConst fr P using (tr-ldN)
 
   logOf : VState → _
   logOf σ = LocState.ev-log (Mem.loc (VState.vmem σ))
@@ -119,12 +124,13 @@ module SM {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             → InvH (es ∥ (mmu i v ∷ˢ os)) r n h → Inj (VRelated.v-θ V) h
             → Σ ℕ λ N → Σ VState λ σ′ → (stepsS P N σ ≡ σ′)
                 × Σ (VRelated k r (es ∥ v ∷ˢ os) n σ′) (λ W → VRelated.v-θ W ≡ VRelated.v-θ V)
-                × logOf σ′ ≡ logOf σ × FrameKeep σ σ′
-  step-outμ {F₁ = F₁} {k = k} {r} {es} {os} {i} {v} {n} {σ} {h} lc
+                × logOf σ′ ≡ logOf σ × FrameKeep σ σ′ × Tr N σ
+  step-outμ{F₁ = F₁} {k = k} {r} {es} {os} {i} {v} {n} {σ} {h} lc
     record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (np ∷ ns₀)) (ei , ec) kk kg σL fi)
            ; v-here = (hc , hb , hf , (pe , (px , po)) , (be , (bp , bo))) ; v-kr = kr ; v-run = ru } inv inj =
     length dn + 1 , σ′ , EQ , (rel′ , refl) , trans (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ R1))))) refl
     , fk (cong AllocState.frame-slots AL1) (cong AllocState.saved-frames AL1) refl refl (cong AllocState.next-heap-ref AL1) KFREE
+    , tr-+ {length dn} {1} {σ} T1 T2
     where
       c   = St.fresh σL
       NW  = wsz (LF∙ F₁ (μt F₁))
@@ -153,6 +159,13 @@ module SM {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       R1  = ldN-run (VState.frame σ) (VState.blocks σ) (seqI (vfree (hd np) K ∷ []) cK) (VState.stack σ) (hd np) (place θ i) 0 dn wv e m
                     (proj₁ on) nd (proj₁ (proj₂ (proj₂ (proj₂ mc)))) len ru
       m₁  = proj₁ R1
+      -- ★ (D744) the loads' trace, then the free's
+      T1 : Tr (length dn) σ
+      T1 = subst (Tr (length dn)) (sym eqσ)
+             (tr-ldN (VState.frame σ) (VState.blocks σ) (seqI (vfree (hd np) K ∷ []) cK) (VState.stack σ) (hd np) (place θ i) 0 dn wv e m
+                     (proj₁ on) nd (proj₁ (proj₂ (proj₂ (proj₂ mc)))) len ru)
+      T2 : Tr 1 (stepsS P (length dn) σ)
+      T2 = subst (Tr 1) (sym (trans (cong (stepsS P (length dn)) eqσ) (proj₁ (proj₂ R1)))) (tr-1 (λ _ → tt))
       AL1 : Mem.alloc m₁ ≡ al
       AL1 = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ R1))))
       e₁  = sets e dn wv

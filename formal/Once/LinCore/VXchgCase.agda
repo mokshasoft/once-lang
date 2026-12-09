@@ -86,6 +86,8 @@ import Once.LinCore.VStepLoop
 import Once.CCC.Codegen.ChainFreeOk
 import Once.LinCore.VXchgRun
 import Once.LinCore.VXchgIn
+import Once.LinCore.VRes
+import Once.LinCore.VXchgTr
 
 private
   rearr : ∀ o c d R → (o + (c + d)) + R ≡ c + ((o + d) + R)
@@ -137,6 +139,8 @@ module XK {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     using (module H; Agr; agr-trans; agr-down; gets-agr; envN-agr; stkN-agr; outNil; outCons)
   open Once.LinCore.VXchgIn.XI fmt ans bw {FS} ds f ldConst fr wordOf P using (inNil; inCons)
   open H using (up-fresh; hd-word; one-name)
+  open Once.LinCore.VRes.VR fmt {FS} ldConst fr P using (Tr)
+  open Once.LinCore.VXchgTr.XT fmt bw {FS} ldConst fr P U ncty using (tr-plus)
 
   ----------------------------------------------------------------------
   -- 2. ★ THE VALUES CARRIED ACROSS: held off `i`, below the counter
@@ -231,7 +235,7 @@ module XK {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   XRes : ∀ {sh U′} (c : Codeᴵ sh U′) (r : Ret U′ T₀) (m : Cfg sh) (n : ℕ) (σ : VState) (h : (Id → ℕ)) → Set
   XRes c r m n σ h = Σ ℕ λ N → Σ VState λ σ′ → (stepsS P N σ ≡ σ′)
                       × Σ (VRelated c r m n σ′) (λ W → Inj (VRelated.v-θ W) h)
-                      × logOf σ′ ≡ logOf σ × FrameOK σ′
+                      × logOf σ′ ≡ logOf σ × FrameOK σ′ × Tr N σ
 
   module XC {G : LF} {Es S U′} {c : Codeᴵ (Es ∣ μt (Kone ⊕f G) ∷ LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ∷ S) U′} {r : Ret U′ T₀}
             {es : Slots Es} {os : Stk S} {i : Id} {n : ℕ} {σ : VState} {θ : Id → ℕ} {F : St} {h : (Id → ℕ)}
@@ -309,9 +313,10 @@ module XK {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
            → Inj θ′ h → LocState.halted (Mem.loc m₂) ≡ false
            → LocState.ev-log (Mem.loc m₂) ≡ LocState.ev-log (Mem.loc m)
            → FOKa (Mem.alloc m₂)
+           → Tr N₁ σ₀ → Tr N₂ (vstate frm bl₀ (proj₁ (kO js σJ)) e₁ m₁ sk)
            → XRes c r (es ∥ mmu i a ∷ˢ v ∷ˢ os) n σ h
-    finish {a} {v} σJ bJ N₁ e₁ m₁ EQ₁ A₁ σJ′ fJ′ bJ′ N₂ e₂ m₂ EQ₂ A₂ θ′ {wsN} {wsO} gN vN gO vO envX stkX kr′ IJ h₂ lg FO =
-      N₁ + N₂ , σ′ , EQ , (Wf , IJ) , lg , FO
+    finish {a} {v} σJ bJ N₁ e₁ m₁ EQ₁ A₁ σJ′ fJ′ bJ′ N₂ e₂ m₂ EQ₂ A₂ θ′ {wsN} {wsO} gN vN gO vO envX stkX kr′ IJ h₂ lg FO T₁ T₂ =
+      N₁ + N₂ , σ′ , EQ , (Wf , IJ) , lg , FO , tr-plus {N₁} {N₂} (trans (cong (stepsS P N₁) eqσ) EQ₁) (subst (Tr N₁) (sym eqσ) T₁) T₂
       where
         c₀ = St.fresh σJ
         js′ = proj₁ (freshV 1 c₀)

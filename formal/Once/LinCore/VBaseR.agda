@@ -52,6 +52,7 @@ open import Once.LinCore.VCode fmt using (VFun; module Machine)
 open import Once.LinCore.VOff fmt ans bw using (Inj)
 import Data.Nat
 import Once.LinCore.VRel
+import Once.LinCore.VRes
 
 ------------------------------------------------------------------------
 -- 1. ★ HALTED-FREE CODE: no `halted` on the code or in a loop's body, and
@@ -193,6 +194,7 @@ module BR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   -- into `AheadR` by the assembly (so a case module applies no simulation module)
   module L (Pv : List (VFun ℕ)) where
     open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (stepsS)
+    open Once.LinCore.VRes.VR fmt {FS} ldConst fr Pv using (Tr; tr-0)
 
     record Land {sh U′ sh′ U″} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m n t} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀} {m′ n′}
                 (st : StepI c r m n t c′ r′ m′ n′) (σ : VState) (k : ℕ) : Set where
@@ -211,6 +213,8 @@ module BR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         cred  : k′ ≡ loops path + k₀
         log   : LocState.ev-log (locOf {FS} ldConst fr (stepsS Pv N σ)) ≡ LocState.ev-log (locOf {FS} ldConst fr σ) ++ evsOf t
         bound : isLoop st + k′ ≤ vctrls {FS} ldConst fr Pv N σ + k
+        -- ★ (D744) the residue along the machine's `N` steps
+        tr    : Tr N σ
 
     -- ★ a step the machine does not take: the base at the image's next point, the credit kept
     stayL : ∀ {sh U′ sh′ U″} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m n t} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀} {m′ n′ σ k₀}
@@ -219,3 +223,4 @@ module BR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       land 0 k₀ done refl b refl
            (sym (trans (cong (λ z → LocState.ev-log (locOf {FS} ldConst fr σ) ++ map ioEvent z) e) (++-identityʳ _)))
            (subst (λ z → z + k₀ ≤ k₀) (sym l) ≤-refl)
+           (tr-0 {σ})

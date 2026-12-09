@@ -17,7 +17,7 @@ import Data.Nat
 open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.List using (List)
 open import Data.Product using (Σ; _×_; _,_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
@@ -51,6 +51,7 @@ import Once.LinCore.VRel
 import Once.LinCore.VBaseR
 import Once.LinCore.VLoad
 import Once.LinCore.VWords
+import Once.LinCore.VRes
 
 module EB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -64,6 +65,7 @@ module EB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; stepsS; ∅)
   open Once.LinCore.VLoad.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (step-run)
+  open Once.LinCore.VRes.VR fmt {FS} ldConst fr Pv using (Tr; ResC; tr-0; tr-step)
 
   private
     lo : VState → LocState FS
@@ -81,9 +83,12 @@ module EB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
               × ending (lo (stepsS Pv N σ)) ≡ (true , LocState.faulted (lo σ))
               × LocState.ev-log (lo (stepsS Pv N σ)) ≡ LocState.ev-log (lo σ)
               × LocState.halted (lo σ) ≡ false
+              × Tr N σ
   end-out {σ = σ} (base record { v-pt = vp-low ρ (vlow nm ev k kg σL fi) ; v-here = (hc , _) ; v-kr = kr-main ; v-run = ru } _ _ _ _) =
     let E = leave-step σ hc ru
     in 1 , cong (λ τ → LocState.halted (lo τ)) E , cong (λ τ → ending (lo τ)) E , cong (λ τ → LocState.ev-log (lo τ)) E , ru
+       -- (D744) `leave` owes no residue
+       , tr-step {0} {σ} (λ _ → subst (λ cd → ResC cd (VState.env σ) (VState.vmem σ)) (sym hc) tt) (tr-0 {stepS Pv σ})
 
   -- ★ the start: main's function at its entry, nothing bound, nothing suspended
   vstart : Mem → VState

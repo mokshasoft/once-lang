@@ -63,6 +63,8 @@ import Once.LinCore.VFrame
 import Once.LinCore.VFrameKR
 import Once.LinCore.VOff
 import Once.LinCore.VBaseR
+import Once.LinCore.VRes
+import Once.LinCore.VXchgTr
 
 module SX {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -84,6 +86,8 @@ module SX {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VOff.O fmt ans bw {FS} ds f ldConst fr wordOf using (off-top; top-le)
   open Once.LinCore.VBaseR.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module L)
   open L P using (Land; land)
+  open Once.LinCore.VRes.VR fmt {FS} ldConst fr P using (Tr)
+  open Once.LinCore.VXchgTr.XT fmt bw {FS} ldConst fr P U ncty using (tr-ldst; tr-stN; tr-plus)
 
   logOf : VState → _
   logOf σ = LocState.ev-log (Mem.loc (VState.vmem σ))
@@ -120,13 +124,14 @@ module SX {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                  → muLay F₁ ≡ lay-cell → (V : VRelated (xchg refl ⨾ k) r (es ∥ mmu i v ∷ˢ w ∷ˢ os) n σ)
                  → InvH (es ∥ (mmu i v ∷ˢ w ∷ˢ os)) r n h → Inj (VRelated.v-θ V) h
                  → Σ ℕ λ N → Σ (VRelated k r (es ∥ mmu i w ∷ˢ v ∷ˢ os) n (stepsS P N σ)) (λ W → VRelated.v-θ W ≡ VRelated.v-θ V)
-                     × logOf (stepsS P N σ) ≡ logOf σ × FrameKeep σ (stepsS P N σ)
+                     × logOf (stepsS P N σ) ≡ logOf σ × FrameKeep σ (stepsS P N σ) × Tr N σ
   step-xchg-cell {F₁} {Es} {S} {k = k} {r} {es} {os} {i} {v} {w} {n} {σ} {h} lc
     record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (np ∷ nl ∷ nr)) (ei , ec) kk kg σL fi)
            ; v-here = (hc , hb , hf , (pe , (px , (pa , pr))) , (be , (bp , (bl , br)))) ; v-kr = kr ; v-run = ru } inv inj =
     length dn + length nl , (subst (λ τ → VRelated k r (es ∥ mmu i w ∷ˢ v ∷ˢ os) n τ) (sym EQ) rel′ , θ-subst (sym EQ) rel′)
     , trans (cong logOf EQ) (trans (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ R2)))))) (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ R1))))))
     , keep-by {σ = σ} EQ (fk (cong AllocState.frame-slots ALL) (cong AllocState.saved-frames ALL) refl refl (cong AllocState.next-heap-ref ALL) (λ x _ → cong (λ a → AllocState.freed a x) ALL))
+    , TRc
     where
       c   = St.fresh σL
       NW  = wsz (LF∙ F₁ (μt F₁))
@@ -152,8 +157,10 @@ module SX {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       nd  = Data.List.Relation.Unary.All.map (λ g → Data.Nat.Properties.<⇒≢ (Data.Nat.Properties.<-≤-trans (proj₂ on) g)) ge
       cK  = codeOf F L′
       σ₀  = vstate (VState.frame σ) (VState.blocks σ) (seqI (ldN (hd np) 0 dn) (seqI (stN (hd np) 0 nl) cK)) e m (VState.stack σ)
+      codeEq : VState.code σ ≡ seqI (ldN (hd np) 0 dn) (seqI (stN (hd np) 0 nl) cK)
+      codeEq = trans hc (trans (Next.at Nx) (seqI-++ (ldN (hd np) 0 dn) (stN (hd np) 0 nl) cK))
       eqσ : σ ≡ σ₀
-      eqσ = cong (λ cd → record σ { code = cd }) (trans hc (trans (Next.at Nx) (seqI-++ (ldN (hd np) 0 dn) (stN (hd np) 0 nl) cK)))
+      eqσ = cong (λ cd → record σ { code = cd }) codeEq
       R1  = ldN-run (VState.frame σ) (VState.blocks σ) (seqI (stN (hd np) 0 nl) cK) (VState.stack σ) (hd np) (place θ i) 0 dn wv e m
                     (proj₁ on) nd (proj₁ (proj₂ (proj₂ (proj₂ mc)))) len ru
       m₁  = proj₁ R1
@@ -176,6 +183,10 @@ module SX {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       ALL : Mem.alloc m₂ ≡ al
       ALL = trans (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ R2)))))) AL1
       H₂  = LocState.heapMem (Mem.loc m₂)
+      TRc : Tr (length dn + length nl) σ
+      TRc = tr-plus {length dn} {length nl} (trans (cong (stepsS P (length dn)) eqσ) (proj₁ (proj₂ R1)))
+              (tr-ldst σ (hd np) dn nl cK codeEq (trans (freshV-len NW c) (sym lnl)))
+              (tr-stN (VState.frame σ) (VState.blocks σ) cK (VState.stack σ) (hd np) 0 nl e₁ m₁)
       σ′  = vstate (VState.frame σ) (VState.blocks σ) cK e₁ m₂ (VState.stack σ)
       EQ : stepsS P (length dn + length nl) σ ≡ σ′
       EQ = trans (steps-+ (length dn) (length nl) σ)
@@ -228,8 +239,8 @@ module SX {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                  → Land (StepI.i-xchg {k = k} {r = r} {es = es} {os = os} {n = n} g) σ k₀
   land-xchg-cell {k = k} {r} {es} {os = os} {n} {σ} {k₀ = k₀} lc g@xg inv (base V (_ , hfk) inj hfr fok) =
     case step-xchg-cell lc V (InvI.i-h inv) (inj (InvI.i-h inv)) of λ where
-      (N , (W , θW) , LOG , K) →
+      (N , (W , θW) , LOG , K , T) →
         land N k₀ done refl
              (base W hfk (λ {h′} inv′ → subst (λ θ → Inj θ h′) (sym θW)
                 (inj-keep (StepI.i-xchg {k = k} {r = r} {es = es} {os = os} {n = n} g) (InvI.i-h inv) [] (inj (InvI.i-h inv)) inv′)) hfr (frame-keep K fok))
-             refl (trans LOG (sym (Data.List.Properties.++-identityʳ _))) (Data.Nat.Properties.m≤n+m k₀ _)
+             refl (trans LOG (sym (Data.List.Properties.++-identityʳ _))) (Data.Nat.Properties.m≤n+m k₀ _) T

@@ -83,6 +83,8 @@ import Once.LinCore.VBaseR
 import Once.LinCore.VStepCase
 import Once.LinCore.VStepLoop
 import Once.CCC.Codegen.ChainFreeOk
+import Once.LinCore.VRes
+import Once.LinCore.VXchgTr
 
 module XR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -115,6 +117,8 @@ module XR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.CCC.Codegen.ChainFreeOk {FS} using (freeAll; freeAll-miss; freeAll-mark-miss)
   open L P using (Land; land)
   open SIN {FS} ds f ldConst fr wordOf P using (inZ; inNZ)
+  open Once.LinCore.VRes.VR fmt {FS} ldConst fr P using (Tr; res-code; tr-1)
+  open Once.LinCore.VXchgTr.XT fmt bw {FS} ldConst fr P U ncty using (tr-tags; tr-ldN; tr-then; tr-plus)
 
   logOf : VState → _
   logOf σ = LocState.ev-log (Mem.loc (VState.vmem σ))
@@ -239,8 +243,9 @@ module XR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                × Agr e′ e (St.fresh σL)
                × (LocState.heapMem (Mem.loc m′) ≡ LocState.heapMem (Mem.loc m)) × (Mem.alloc m′ ≡ Mem.alloc m)
                × (LocState.halted (Mem.loc m′) ≡ false) × (LocState.ev-log (Mem.loc m′) ≡ LocState.ev-log (Mem.loc m))
+               × Tr N (vstate frm bl (proj₁ (muOut lay-null (suc w′) true p kO σL)) e m sk)
   outNil {F} w′ p kO kOg σL fi frm bl e m sk hb gn ru =
-    σJ , JoinAt.finJ JA , JoinAt.frJ JA , N , e₃ , m₂ , EQ , (pad , lpad , gz) , AG , HE , AL , h₂ , LG
+    σJ , JoinAt.finJ JA , JoinAt.frJ JA , N , e₃ , m₂ , EQ , (pad , lpad , gz) , AG , HE , AL , h₂ , LG , TRc
     where
       w  = suc w′
       cL = St.fresh σL
@@ -286,6 +291,9 @@ module XR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       gez = Data.List.Relation.Unary.All.map (Data.Nat.Properties.≤-trans (up-fresh w cL)) (freshV-ge w cz)
       AG : Agr e₃ e cL
       AG = agr-trans (agr-sets e₂ cL js zw (freshV-ge w cL)) (agr-sets e cL rz zw gez)
+      TRc : Tr N σ₀
+      TRc = tr-then E₁ (λ _ → res-code σ₀ (JoinAt.at JA) tt)
+              (tr-plus {length rz} {1} (proj₁ (proj₂ TR)) (tr-tags frm bl (jmp J rz) sk rz 0 e m) (tr-1 {σ₂} (λ _ → tt)))
 
   -- a cons node read (the cons tag, the cell's words in its order, the cell freed), then the join
   outCons : ∀ {F} (w′ p : ℕ) (kO : Nm → St → VCode ℕ × St) → KGN kO → (σL : St)
@@ -305,9 +313,10 @@ module XR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                 × (AllocState.frame-slots (Mem.alloc m′) ≡ AllocState.frame-slots (Mem.alloc m))
                 × (AllocState.saved-frames (Mem.alloc m′) ≡ AllocState.saved-frames (Mem.alloc m))
                 × (LocState.halted (Mem.loc m′) ≡ false) × (LocState.ev-log (Mem.loc m′) ≡ LocState.ev-log (Mem.loc m))
+                × Tr N (vstate frm bl (proj₁ (muOut lay-null (suc w′) true p kO σL)) e m sk)
   outCons {F} w′ p kO kOg σL fi frm bl e m sk hb b {wp} gn pb atc lwp lb ru =
     σJ , JoinAt.finJ JA , JoinAt.frJ JA , N , e₅ , m₄ , EQ , glw′ , AG , fm
-    , cong AllocState.frame-slots AL , cong AllocState.saved-frames AL , h₃ , LOG
+    , cong AllocState.frame-slots AL , cong AllocState.saved-frames AL , h₃ , LOG , TRc
     where
       w  = suc w′
       K  = cellW lay-null w
@@ -386,6 +395,12 @@ module XR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                (trans (steps-+ (length (cellOrd rn′) + 1) 1 σ₂)
                  (trans (cong (stepsS P 1) (trans (steps-+ (length (cellOrd rn′)) 1 σ₂) (trans (cong (stepsS P 1) (proj₁ (proj₂ LR))) E₄)))
                         E₅)))
+      TRc : Tr N σ₀
+      TRc = tr-then E₁ (λ _ → res-code σ₀ (JoinAt.at JA) tt)
+              (tr-then E₂ (λ _ → tt)
+                (tr-plus {length (cellOrd rn′) + 1} {1} (trans (steps-+ (length (cellOrd rn′)) 1 σ₂) (trans (cong (stepsS P 1) (proj₁ (proj₂ LR))) E₄))
+                   (tr-plus {length (cellOrd rn′)} {1} (proj₁ (proj₂ LR)) (tr-ldN frm bl kF sk p 0 (cellOrd rn′) e₁ m₁ tt) (tr-1 {σ₃} (λ _ → tt)))
+                   (tr-1 {σ₄} (λ _ → tt))))
       LOG : LocState.ev-log (Mem.loc m₄) ≡ LocState.ev-log (Mem.loc m)
       LOG = proj₂ (proj₂ (proj₂ (proj₂ (proj₂ LR))))
       glw′ : gets e₅ js ≡ just lw

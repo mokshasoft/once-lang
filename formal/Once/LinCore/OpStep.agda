@@ -482,7 +482,7 @@ module OpSim {FS : FrameSemantics} (U : Univ)
           keep : ∀ z → (z < dst ⊎ dst + AbstractExec.tsize {FS} B ≤ z) → slot fs₃ z ≡ slot fs z
           keep z o = st-out (SigOpInfo.conB si) (in-memory? B) im ma cf dst st₀ z o
           fin : _ → _
-          fin (hf , ee , wy , pw , sy) =
+          fin (hf , ee , _ , wy , pw , sy) =
             fs₃ ,
             step-at fs₁ (h , g₁) a-step (step-at fs₂ (h , g₂) (mov-in-step fs₁) (step-at fs₂′ (h , g₃) (lea-step fs₂ dst (below φ dst (≤-trans (Data.Nat.Properties.m∸n≤m bot wB) (Data.Nat.Properties.m∸n≤m (budget φ) (ws S))) fb))
               (step-at fs₃ (h , g₄) refl done))) ,

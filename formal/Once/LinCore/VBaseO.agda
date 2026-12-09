@@ -49,6 +49,9 @@ import Once.LinCore.VRel
 import Once.LinCore.VBaseR
 import Once.LinCore.VStepOut
 import Once.LinCore.VStepOutN
+import Once.LinCore.VRes
+import Once.LinCore.VTrOut
+open import Data.Product using (proj₁)
 
 module OB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -58,6 +61,13 @@ module OB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open L Pv using (Land; land)
   open Once.LinCore.VStepOut.SO fmt ans bw {FS} ds f ldConst fr wordOf Pv using (step-eout; step-eoutq)
   open Once.LinCore.VStepOutN.SN fmt ans bw {FS} ds f ldConst fr wordOf Pv using (step-eout-null; step-eoutq-null)
+  open Once.LinCore.VRes.VR fmt {FS} ldConst fr Pv using (Tr)
+  open Once.LinCore.VTrOut.TO fmt ans bw {FS} ds f ldConst fr wordOf Pv using (tr-eout; tr-eoutq; tr-eout-null; tr-eoutq-null)
+
+  private
+    -- a step's result and its run's trace, taken apart together
+    with-tr : ∀ {σ} {A : ℕ → Set} {C : Set} (X : Σ ℕ A) → Tr (proj₁ X) σ → ((N : ℕ) → A N → Tr N σ → C) → C
+    with-tr (N , a) t k = k N a t
 
   -- ★ step₀'s case at a layer-out
   land-eout : ∀ {F₁ Es S U′} {k : Codeᴵ (LF∙ F₁ (μt F₁) ∷ μt F₁ ∷ Es ∣ S) U′} {r : Ret U′ T₀}
@@ -66,12 +76,12 @@ module OB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             → BaseR (eout ⨾ k) r (es ∥ os) n σ k₀
             → Land (StepI.i-shuffle {k = k} {r = r} {n = n} (sh-eout eq)) σ k₀
   land-eout {k = k} {r = r} {n = n} {σ = σ} {k₀ = k₀} lc eq inv (base V (_ , hfk) inj hfr fok) =
-    case step-eout lc eq V of λ where
-      (N , (W , θW) , LOG , K) →
+    with-tr (step-eout lc eq V) (tr-eout lc eq V) λ where
+      N ((W , θW) , LOG , K) T →
         land N k₀ done refl
              (base W hfk (λ {h′} inv′ → subst (λ θ → Inj θ h′) (sym θW)
                 (inj-keep (StepI.i-shuffle {k = k} {r = r} {n = n} (sh-eout eq)) (InvI.i-h inv) (tt ∷ []) (inj (InvI.i-h inv)) inv′)) hfr (frame-keep K fok))
-             refl (trans LOG (sym (++-identityʳ _))) (m≤n+m k₀ _)
+             refl (trans LOG (sym (++-identityʳ _))) (m≤n+m k₀ _) T
 
   land-eoutq : ∀ {F₁ Es S U′} {k : Codeᴵ (LF∙ F₁ (μt F₁) ∷ μt F₁ ∷ Es ∣ S) U′} {r : Ret U′ T₀}
                  {es : Slots (μt F₁ ∷ Es)} {os : Stk S} {i v n σ h k₀}
@@ -79,12 +89,12 @@ module OB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
              → BaseR (eoutq ⨾ k) r (es ∥ os) n σ k₀
              → Land (StepI.i-shuffle {k = k} {r = r} {n = n} (sh-eoutq eq)) σ k₀
   land-eoutq {k = k} {r = r} {n = n} {σ = σ} {k₀ = k₀} lc eq inv (base V (_ , hfk) inj hfr fok) =
-    case step-eoutq lc eq V of λ where
-      (N , (W , θW) , LOG , K) →
+    with-tr (step-eoutq lc eq V) (tr-eoutq lc eq V) λ where
+      N ((W , θW) , LOG , K) T →
         land N k₀ done refl
              (base W hfk (λ {h′} inv′ → subst (λ θ → Inj θ h′) (sym θW)
                 (inj-keep (StepI.i-shuffle {k = k} {r = r} {n = n} (sh-eoutq eq)) (InvI.i-h inv) [] (inj (InvI.i-h inv)) inv′)) hfr (frame-keep K fok))
-             refl (trans LOG (sym (++-identityʳ _))) (m≤n+m k₀ _)
+             refl (trans LOG (sym (++-identityʳ _))) (m≤n+m k₀ _) T
 
   -- ★ (D725) at a null-nil layout: a join
   land-eout-null : ∀ {F₁ Es S U′} {k : Codeᴵ (LF∙ F₁ (μt F₁) ∷ μt F₁ ∷ Es ∣ S) U′} {r : Ret U′ T₀}
@@ -93,12 +103,12 @@ module OB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                  → BaseR (eout ⨾ k) r (es ∥ os) n σ k₀
                  → Land (StepI.i-shuffle {k = k} {r = r} {n = n} (sh-eout eq)) σ k₀
   land-eout-null {k = k} {r = r} {n = n} {σ = σ} {k₀ = k₀} ln eq inv (base V (_ , hfk) inj hfr fok) =
-    case step-eout-null ln eq V of λ where
-      (N , (W , θW) , LOG , K) →
+    with-tr (step-eout-null ln eq V) (tr-eout-null ln eq V) λ where
+      N ((W , θW) , LOG , K) T →
         land N k₀ done refl
              (base W hfk (λ {h′} inv′ → subst (λ θ → Inj θ h′) (sym θW)
                 (inj-keep (StepI.i-shuffle {k = k} {r = r} {n = n} (sh-eout eq)) (InvI.i-h inv) (tt ∷ []) (inj (InvI.i-h inv)) inv′)) hfr (frame-keep K fok))
-             refl (trans LOG (sym (++-identityʳ _))) (m≤n+m k₀ _)
+             refl (trans LOG (sym (++-identityʳ _))) (m≤n+m k₀ _) T
 
   land-eoutq-null : ∀ {F₁ Es S U′} {k : Codeᴵ (LF∙ F₁ (μt F₁) ∷ μt F₁ ∷ Es ∣ S) U′} {r : Ret U′ T₀}
                       {es : Slots (μt F₁ ∷ Es)} {os : Stk S} {i v n σ h k₀}
@@ -106,12 +116,12 @@ module OB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                   → BaseR (eoutq ⨾ k) r (es ∥ os) n σ k₀
                   → Land (StepI.i-shuffle {k = k} {r = r} {n = n} (sh-eoutq eq)) σ k₀
   land-eoutq-null {k = k} {r = r} {n = n} {σ = σ} {k₀ = k₀} ln eq inv (base V (_ , hfk) inj hfr fok) =
-    case step-eoutq-null ln eq V of λ where
-      (N , (W , θW) , LOG , K) →
+    with-tr (step-eoutq-null ln eq V) (tr-eoutq-null ln eq V) λ where
+      N ((W , θW) , LOG , K) T →
         land N k₀ done refl
              (base W hfk (λ {h′} inv′ → subst (λ θ → Inj θ h′) (sym θW)
                 (inj-keep (StepI.i-shuffle {k = k} {r = r} {n = n} (sh-eoutq eq)) (InvI.i-h inv) [] (inj (InvI.i-h inv)) inv′)) hfr (frame-keep K fok))
-             refl (trans LOG (sym (++-identityʳ _))) (m≤n+m k₀ _)
+             refl (trans LOG (sym (++-identityʳ _))) (m≤n+m k₀ _) T
 
   private
     eout-dec : ∀ {F₁ Es S U′} {k : Codeᴵ (LF∙ F₁ (μt F₁) ∷ μt F₁ ∷ Es ∣ S) U′} {r : Ret U′ T₀}

@@ -64,6 +64,7 @@ import Once.LinCore.VNames
 import Once.LinCore.VLoad
 import Once.LinCore.VFrame
 import Once.LinCore.VFrameKR
+import Once.LinCore.VRes
 
 module SB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -84,6 +85,7 @@ module SB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VFrameKR.K fmt ans bw {FS} ds f ldConst fr wordOf using (kr-frame; off[]; offE[]; offS[]; offR[])
   open Once.LinCore.VBaseR.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module L)
   open L P using (Land; land)
+  open Once.LinCore.VRes.VR fmt {FS} ldConst fr P using (tr-1)
 
   ----------------------------------------------------------------------
   -- 1. THE FRAMES: entering keeps the heap and the blocks
@@ -120,7 +122,7 @@ module SB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                (hfk , hfr)
                (subst FrameOK (sym Eq) (nx , refl , fsl , so)))
          refl (trans (cong (λ τ → LocState.ev-log (Mem.loc (VState.vmem τ))) Eq) (sym (++-identityʳ _)))
-         (m≤n+m k₀ _)
+         (m≤n+m k₀ _) (tr-1 (λ _ → tt))
     where
       σ = vstate fb₀ bl₀ cd e (mem s al) sk
       Fn = rootFun (r-blk p)
@@ -193,7 +195,7 @@ module SB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                (hfk , hfr)
                (subst FrameOK (sym Eq) (nx , refl , fsl , so)))
          refl (trans (cong (λ τ → LocState.ev-log (Mem.loc (VState.vmem τ))) Eq) (sym (++-identityʳ _)))
-         (m≤n+m k₀ _)
+         (m≤n+m k₀ _) (tr-1 (λ _ → tt))
     where
       σ = vstate fb₀ bl₀ cd e (mem s al) sk
       Fn = rootFun (r-blk p)

@@ -63,6 +63,7 @@ import Once.LinCore.VStepHdr
 import Once.LinCore.VStepRecl
 import Once.LinCore.VLoadRecl
 import Once.LinCore.VStepReclR
+import Once.LinCore.VRes
 
 module LR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -82,6 +83,7 @@ module LR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VStepHdr.SH fmt ans bw {FS} ds f ldConst fr wordOf Pv using (Built; logOf)
   open Once.LinCore.VBaseR.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module L)
   open L Pv using (Land; land)
+  open Once.LinCore.VRes.VR fmt {FS} ldConst fr Pv using (Tr)
 
   ----------------------------------------------------------------------
   -- the old cell, as its words read it
@@ -163,11 +165,11 @@ module LR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                    {lam : Lam kd g X A B} {i x} {es : Slots (Fn kd g A B ∷ Es)} {x′ : MV X} {os : Stk S} {n σ h} (j : Id)
                → see es ≡ mfn i lam x
                → (V : VRelated (reclose ⨾ k) r (es ∥ x′ ∷ˢ os) n σ) → InvH (es ∥ (x′ ∷ˢ os)) r n h → h j ≡ 0 → FrameOK σ
-               → Built k r (es ∥ mfn j lam x′ ∷ˢ os) (suc n) σ (VRelated.v-θ V) j h
+               → Σ (Built k r (es ∥ mfn j lam x′ ∷ˢ os) (suc n) σ (VRelated.v-θ V) j h) λ B → Tr (proj₁ B) σ
   step-recl-fn {X = X} {k = k} {r} {lam} {i} {x} {es} {x′} {os} {n} {σ} {h} j q
     record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow ((c₀ ∷ en) ∥ₙ (na ∷ ns₀)) (ei , ec) kk kg σL fi)
            ; v-here = (hc , hb , hf , (pe , (pv , po)) , ((bc₀ , be) , (bv , bo))) ; v-kr = kr ; v-run = ru } inv hj fok =
-    rc-rel ρ L′ R refl hb hf top ((below-up c₀ bc₀ up , belowA-up en be up) , ((up5 c₅ ∷ []) , belowA-up ns₀ bo up))
+    rc-rel ρ L′ R refl hb hf top ((below-up c₀ bc₀ up , belowA-up en be up) , ((up5 c₅ ∷ []) , belowA-up ns₀ bo up)) , RcOut.tr R
     where
       c₅  = St.fresh σL
       Nx  = nextAt F L tt
@@ -193,11 +195,11 @@ module LR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                    {i} {p : MV (Coalg F S ⊗t S)} {es : Slots (Nu F ∷ Es)} {p′ : MV (Coalg F S ⊗t S)} {os : Stk S′} {n σ h} (j : Id)
                → see es ≡ mnu i p
                → (V : VRelated (reclose ⨾ k) r (es ∥ p′ ∷ˢ os) n σ) → InvH (es ∥ (p′ ∷ˢ os)) r n h → h j ≡ 0 → FrameOK σ
-               → Built k r (es ∥ mnu j p′ ∷ˢ os) (suc n) σ (VRelated.v-θ V) j h
+               → Σ (Built k r (es ∥ mnu j p′ ∷ˢ os) (suc n) σ (VRelated.v-θ V) j h) λ B → Tr (proj₁ B) σ
   step-recl-nu {F = Fν} {S = Sν} {k = k} {r} {i} {p} {es} {p′} {os} {n} {σ} {h} j q
     record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow ((c₀ ∷ en) ∥ₙ (na ∷ ns₀)) (ei , ec) kk kg σL fi)
            ; v-here = (hc , hb , hf , (pe , (pv , po)) , ((bc₀ , be) , (bv , bo))) ; v-kr = kr ; v-run = ru } inv hj fok =
-    rc-rel ρ L′ R refl hb hf top ((below-up c₀ bc₀ up , belowA-up en be up) , ((up5 c₅ ∷ []) , belowA-up ns₀ bo up))
+    rc-rel ρ L′ R refl hb hf top ((below-up c₀ bc₀ up , belowA-up en be up) , ((up5 c₅ ∷ []) , belowA-up ns₀ bo up)) , RcOut.tr R
     where
       c₅  = St.fresh σL
       Nx  = nextAt F L tt
@@ -226,9 +228,9 @@ module LR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   land-build : ∀ {sh U′ sh′} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m : Cfg sh} {n} {k : Codeᴵ sh′ U′} {m′ : Cfg sh′} {j : Id} {σ h k₀}
                (st : StepI c r m n (alloc j ∷ []) k r m′ (suc n)) → isLoop st ≡ 0 → HFree k
              → (V : VRelated c r m n σ) → (∀ {h′} → InvH m r n h′ → Inj (VRelated.v-θ V) h′) → HFreeR r → InvI m r n h
-             → Built k r m′ (suc n) σ (VRelated.v-θ V) j h
+             → Σ (Built k r m′ (suc n) σ (VRelated.v-θ V) j h) (λ B → Tr (proj₁ B) σ)
              → Land st σ k₀
-  land-build {k₀ = k₀} st il hfk V inj hfr inv (N , σ′ , Eq , (W , θW) , FH , LOG , FO) =
+  land-build {k₀ = k₀} st il hfk V inj hfr inv ((N , σ′ , Eq , (W , θW) , FH , LOG , FO) , T) =
     case moved Eq W of λ where
       (W′ , θW′) →
         land N k₀ done refl
@@ -240,6 +242,7 @@ module LR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           refl
           (trans (cong logOf Eq) (trans LOG (sym (Data.List.Properties.++-identityʳ _))))
           (subst (λ z → z + k₀ ≤ _) (sym il) (Data.Nat.Properties.m≤n+m k₀ _))
+          T
 
   -- ★ step₀'s case at a closure's reclose
   land-reclose : ∀ {Es kd g X A B S U′} {k : Codeᴵ (Fn kd g A B ∷ Es ∣ Fn kd g A B ∷ S) U′} {r : Ret U′ T₀}

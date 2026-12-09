@@ -87,6 +87,8 @@ import Once.LinCore.VFrame
 import Once.LinCore.VFrameKR
 import Once.LinCore.EmitRSig
 import Once.LinCore.VSumBlocks
+import Once.LinCore.VRes
+import Once.LinCore.VSumTr
 
 -- (the arm's width is the frame semantics'; the image's is `fmt`'s: equal, the fold's value carries over)
 fold-bits : ∀ (b : ℕ) → b ≡ TargetNum.int-bits fmt → ∀ hf (c : ℤ) xs {r : ℕ}
@@ -126,6 +128,7 @@ module SS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VOff.O fmt ans bw {FS} ds f ldConst fr wordOf using (off-top; top-le)
   open Once.LinCore.VWords.VRelW fmt ans bw {FS} U wordOf using (VV; vv-len; place)
   open Once.LinCore.VSumBlocks.SB fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (sum-entry; sum-params; sum-head; sum-cons; sum-end; sum-nil)
+  open Once.LinCore.VRes.VR fmt {FS} ldConst fr Pv using (Tr)
 
   ----------------------------------------------------------------------
   -- ★ THE TARGET'S FACTS the arm's run takes
@@ -193,15 +196,18 @@ module SS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                  × Σ (VRelated k r (es ∥ mbase x ∷ˢ os) n′ σ′) (λ W → VRelated.v-θ W ≡ VRelated.v-θ V)
                  × LocState.ev-log (Mem.loc (VState.vmem σ′)) ≡ LocState.ev-log (Mem.loc (VState.vmem σ))
                  × FrameKeep σ σ′
+                 -- (D744) the residue along the call
+                 × Tr N σ
     sum-call {ds′ = ds′} {E = E} {alg = alg} {k = k} {r = r} {es = es} {v = v} {os = os} {σ = σ} {h = h} {c} {s} {hf} {x}
              V inv inj sf sadd fR n′ =
       -- (the count bound by the pattern: the two machine copies' `stepsS` then compare stuck on it)
       case CR of λ where
-        (N , m′ , RUN , FD) → N , σ′ m′
+        (N , m′ , RUN , FD , T) → N , σ′ m′
                             , trans (cong (λ cd → stepsS Pv N (vstate (VState.frame σ) (VState.blocks σ) cd (VState.env σ) (VState.vmem σ) (VState.stack σ))) at-code)
                                     (trans RUN (cong (λ w → vstate (VState.frame σ) (VState.blocks σ) cK (set (VState.env σ) cc w) m′ (VState.stack σ)) ANS))
                             , (REL m′ FD , REL-θ m′ FD) , Freed.f-log FD
                             , (fk (cong AllocState.frame-slots (Freed.f-al FD)) (cong AllocState.saved-frames (Freed.f-al FD)) refl refl (cong AllocState.next-heap-ref (Freed.f-al FD)) (KFREE m′ FD))
+                            , subst (λ cd → Tr N (vstate (VState.frame σ) (VState.blocks σ) cd (VState.env σ) (VState.vmem σ) (VState.stack σ))) (sym at-code) T
       where
         θ = VRelated.v-θ V
         AC = at-call V
@@ -238,7 +244,7 @@ module SS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         is = map (place θ) (ids v)
         CL = cells-of h inj (top-le es v os r inv) (InvH.i-le1 inv) (proj₂ (proj₂ argV))
         CR = callRun (VState.frame σ) (VState.blocks σ) cK (VState.stack σ) (VState.env σ) (VState.vmem σ) (aE ++ aV) cc
-               (wsE ++ xw ∷ []) (heads v) is gA eX (heads-int v) (proj₂ (proj₂ LS))
+               (wsE ++ xw ∷ []) (heads v) is (Once.LinCore.VSumTr.add-nim fmt ans bw s sadd) gA eX (heads-int v) (proj₂ (proj₂ LS))
                CL (VRelated.v-run V)
         -- (D729) the frees mark only the cells, all below the counter
         KFREE : ∀ m′ (FD : Freed (VState.vmem σ) m′ is) → ∀ x → AllocState.next-heap-ref (Mem.alloc (VState.vmem σ)) Data.Nat.≤ x

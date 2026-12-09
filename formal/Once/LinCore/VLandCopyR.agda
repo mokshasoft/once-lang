@@ -71,6 +71,7 @@ import Once.LinCore.VOff
 import Once.LinCore.VGrow
 import Once.LinCore.VFresh
 import Once.LinCore.VBaseR
+import Once.LinCore.VRes
 
 ------------------------------------------------------------------------
 -- the run's new blocks: a range from the old counter
@@ -125,6 +126,7 @@ module LR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VFresh.R fmt ans bw {FS} ds f ldConst fr wordOf using (Fresh; fresh-held)
   open Once.LinCore.VBaseR.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module L)
   open L P using (Land; land)
+  open Once.LinCore.VRes.VR fmt {FS} ldConst fr P using (Tr)
 
   hpM : Mem → HeapLocation → Maybe W
   hpM m = LocState.heapMem (Mem.loc m)
@@ -180,6 +182,8 @@ module LR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       lg   : LocState.ev-log (Mem.loc m′) ≡ LocState.ev-log (Mem.loc (VState.vmem σ))
       agθ  : ∀ i → 1 ≤ h i → θ′ i ≡ θ i
       ij   : Inj θ′ (play tr h)
+      -- ★ (D744) the run's trace
+      trc  : Tr N σ
 
   ----------------------------------------------------------------------
   -- ★ the copy step lands
@@ -209,7 +213,7 @@ module LR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                 (inj-less (End.ij E)
                    (λ i → ≤-reflexive (invH-unique inv′ (proj₂ (inv-stepH stp (InvI.i-h inv))) i))))
              hfr (subst FrameOK (sym (End.eq E)) FO))
-          refl LOG (m≤n+m k₀ _)
+          refl LOG (m≤n+m k₀ _) (End.trc E)
     where
       stp = StepI.i-lcopy {k = k} {r = r} {es = vw t es′} {os = os} {n = n} q
       m  = VState.vmem σ

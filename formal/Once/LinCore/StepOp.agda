@@ -103,6 +103,9 @@ module Agree {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
 
   -- an answer not in memory: none, or the sigop's `Output` word; one in memory: its words
   -- where the sigop writes them, at any destination `dst` of the frame (`sigop-store`)
+  -- ★ D747 (D562's open point): one in memory EXISTS (`sigop-answer … ≡ just v`): without it a
+  -- missing answer writes nothing and the slots' old words could pass for it; the instance
+  -- discharges it (`OpMachine`: a pure op's semantics returns, an answering op's world answers)
   OpValN : Bool → (s : Sig) → MV ⌜ sdom s ⌝ → MV ⌜ scod s ⌝ → List SigOpEvent → FlatState → Set
   OpValN false s x y E fs = ∀ d (wx : List W) → VW (LocState.heapMem (floc fs)) x wx → SlotsAt (slot fs) d wx
                  → (exec-sigop-halts (info s) (arg s fs d wx) ≡ false)
@@ -112,6 +115,8 @@ module Agree {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
   OpValN true s x y E fs = ∀ d dst (wx : List W) → VW (LocState.heapMem (floc fs)) x wx → SlotsAt (slot fs) d wx
                  → (exec-sigop-halts (info s) (argD s fs d dst wx) ≡ false)
                    × (sigop-events (info s) (argD s fs d dst wx) ≡ E)
+                   -- ★ D747: the answer exists (the machine's run of a returning sigop gives it)
+                   × Σ _ (λ v → AbstractExec.sigop-answer {FS} (info s) (argD s fs d dst wx) ≡ just v)
                    × Σ (List W) λ wy → VW (LocState.heapMem (floc fs)) y wy
                        × SlotsAt (LocState.stackMem (AbstractExec.sigop-store {FS} (info s) (argD s fs d dst wx))
                                    (AllocState.current-frame (falloc fs))) dst wy

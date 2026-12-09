@@ -67,6 +67,7 @@ import Once.LinCore.VLoad
 import Once.LinCore.VFresh
 import Once.LinCore.VBaseR
 import Once.LinCore.VStepCase
+import Once.LinCore.VTrStr
 
 module LL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -92,6 +93,7 @@ module LL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VStepCase.SC fmt ans bw {FS} ds f ldConst fr wordOf P using (bAt-blockAt)
   open Once.LinCore.VLandCopyR.LR fmt ans bw {FS} ds f ldConst fr wordOf P using (End; rebuild; hpM; nxOf)
   open Once.LinCore.VGrow.F fmt ans bw {FS} U wordOf using (Grow)
+  open Once.LinCore.VTrStr.TS fmt bw {FS} ldConst fr P using (tr-eq)
 
   private
     -- a name list read as one word: its head below the bound
@@ -190,7 +192,8 @@ module LL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           ; gr = record { g-next = ≤-refl ; g-size = λ _ _ → refl ; g-free = λ _ _ → refl }
           ; sl = refl ; sv = refl ; ctr = proj₁ fok ; hal = ru ; lg = refl
           ; agθ = λ i′ p → extC-no θ j 0 i′ (λ e′ → <⇒≢ (held-ser (InvI.i-h inv) i′ p) (cong serial e′))
-          ; ij = extC-inj0 j (inj (InvI.i-h inv)) }
+          ; ij = extC-inj0 j (inj (InvI.i-h inv))
+          ; trc = tr-eq σ≡ (EH.first-nil-tr e m (hd-of′ e na ga) ru) }
           where
             open import Data.List.Relation.Unary.Any using (there)
             there¹⁰ : ∀ {A : Set} {P : A → Set} {a₁ a₂ a₃ a₄ a₅ a₆ a₇ a₈ a₉ a₁₀ : A} {as} → Data.List.Relation.Unary.Any.Any P as

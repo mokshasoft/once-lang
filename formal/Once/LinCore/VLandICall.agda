@@ -57,7 +57,7 @@ open import Once.LinCore.VBaseR fmt ans bw using (inj-keep)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VWords fmt ans bw using (module VRelW)
 open import Once.LinCore.VCode fmt using (VFun; module VFun; module Machine; module Step)
-open import Once.LinCore.VLower fmt bw using (Nm; Nms; _∥ₙ_; St; module St; st; freshV; hd; module Lowering)
+open import Once.LinCore.VLower fmt bw using (Nm; Nms; _∥ₙ_; St; module St; st; freshV; hd; ldN; module Lowering)
 open import Once.LinCore.VLowAt fmt bw
 open import Once.LinCore.LayerSim fmt ans bw using (vctrls)
 import Once.LinCore.VRel
@@ -69,6 +69,7 @@ import Once.LinCore.VOff
 import Once.LinCore.VTrPt
 import Once.LinCore.VCellCall
 import Once.LinCore.VCellOpen
+import Once.LinCore.VCallTr
 
 module LI {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -90,10 +91,11 @@ module LI {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VOff.O fmt ans bw {FS} ds f ldConst fr wordOf using (off-top; top-le)
   open Once.LinCore.VBaseR.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module L)
   open Once.LinCore.VTrPt.T fmt ans bw {FS} ds f ldConst fr wordOf
-    using (as₁; c₁; xs₁; c₂; rs₁; c₃; g1; tramp1; entry1; codeT1; F1; nm1; Lt1; below1)
+    using (as₁; c₁; xs₁; c₂; rs₁; c₃; g1; tramp1; entry1; codeT1; F1; nm1; Lt1; below1; params1; blocks1)
   open Once.LinCore.VCellCall.CC fmt ans bw {FS} U ncty wordOf ldConst fr P using (cell-call; callM; frm-call)
   open Once.LinCore.VCellOpen.CO fmt ans bw {FS} U ncty wordOf ldConst fr P using (open-free; Kept; module Kept; off-in)
   open L P using (Land; land)
+  open Once.LinCore.VCallTr.CT fmt ans bw {FS} U ncty wordOf ldConst fr P using (tr-cell; tr-ldN-free; callOK-cell; retF-of; retC-seqI; ≡ᵇ-eq)
 
   -- ★ (D740) the trampoline table's fact (`VBase.BB.Owed.o-tfn`'s form)
   OTfn : Set
@@ -150,6 +152,7 @@ module LI {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
          refl
          (trans (cong (λ τ → LocState.ev-log (Mem.loc (VState.vmem τ))) EQ) (trans (Kept.k-log KP) (sym (++-identityʳ _))))
          (m≤n+m k₀ (vctrls {FS} ldConst fr P (suc (length xs + 1)) σ))
+         TR
     where
       H = LocState.heapMem s
       wA = wsz A
@@ -180,6 +183,16 @@ module LI {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       xs = xs₁ wA wX
       e₀ = sets (set ∅ 0 ptr) as wv
       S1 = cell-call fb₀ bl₀ cK sk e (mem s al) (hd np) 4 np rs₀ ι (tl j) (ptr ∷ wv) gT ep hw gV fg ru
+      -- ★ (D744) the trace: the cell call (its arity, its return count), then the prologue
+      ar : length (ptr ∷ wv) ≡ length (VFun.params gT)
+      ar = trans (cong suc (trans (vv-len va) (sym (freshV-len wA 1)))) (cong length (sym (params1 dz b γ j)))
+      rt = retF-of gT (length rs₀) _ (blocks1 dz b γ j) (entry1 dz b γ j)
+             (trans (retC-seqI (just (length rs₀)) (ldN 0 hdr xs) _)
+                    (≡ᵇ-eq (length (rs₁ wA wX wB)) (length rs₀) (trans (freshV-len wB (c₂ wA wX)) (sym (freshV-len wB c₀)))))
+      OKc = callOK-cell e (mem s al) (hd np) 4 np rs₀ ι (tl j) gT wX (ptr ∷ wv) ep (s≤s z≤n) (s≤s (s≤s (s≤s (s≤s z≤n))))
+                        hw (proj₁ (proj₂ lb)) fg gV ar rt
+      TR = tr-cell fb₀ bl₀ cK sk e (mem s al) (hd np) 4 np rs₀ S1 OKc
+                   (tr-ldN-free 0 hdr xs 0 (hdr + wX) (codeT1 dz b γ j) _ (entry1 dz b γ j))
       -- the prologue
       nd : All (λ d → ¬ 0 ≡ d) xs
       nd = Data.List.Relation.Unary.All.map (λ le → <⇒≢ (≤-trans (one≤c₁ wA) le)) (freshV-ge wX (c₁ wA))

@@ -24,8 +24,10 @@ import Data.List.Relation.Unary.All
 open import Data.Maybe using (Maybe; just; nothing; maybe′)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Unit using (tt)
+import Data.List.Properties
 open import Relation.Nullary using (¬_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Flat using (Base; ⟦_⟧b; Lit)
@@ -49,6 +51,9 @@ open import Once.LinCore.VLower fmt bw using (Nm; ldN; stN; cellLink; module Low
 open import Once.LinCore.VCopyExt fmt ans bw using (sizeC-self; sizeC-miss)
 import Once.LinCore.VNames
 import Once.LinCore.VLoad
+import Once.LinCore.VRes
+import Once.LinCore.VResL
+import Once.LinCore.VTrStr
 
 module CR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS)
@@ -61,6 +66,13 @@ module CR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open Once.LinCore.VLoad.L fmt ans bw {FS} U ncty wordOf ldConst fr P
     using (step-run; steps-+; ldN-run; stN-run; st-step; alloc-step; allocM; stM; inb; wh-hit; wh-miss)
   open FlatMachine {FS} using (tag-test)
+  open Once.LinCore.VRes.VR fmt {FS} ldConst fr P using (Tr; tr-step; tr-1; pre; Str)
+  open Once.LinCore.VResL.SL fmt bw {FS} ldConst fr P U ncty using (seqI-pre)
+  open Once.LinCore.VTrStr.TS fmt bw {FS} ldConst fr P using (tr-eq; tr-len; tr-pre; str-++; str-ldN; str-stN; len-ldN; len-stN)
+
+  -- a stretch of loads, a run of stores: its length
+  len-round : ∀ a b → (a + suc (b + 1)) + 1 ≡ a + suc (b + 2)
+  len-round a b = trans (Data.Nat.Properties.+-assoc a (suc (b + 1)) 1) (cong (λ z → a + suc z) (Data.Nat.Properties.+-assoc b 1 1))
 
   heapOf : Mem → HeapLocation → Maybe W
   heapOf m = LocState.heapMem (Mem.loc m)
@@ -193,6 +205,14 @@ module CR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           E₁ = trans (brt-go frm bl sk s lE (f ∷ []) lS (f ∷ pv ∷ s ∷ []) e m es refl h)
                      (jump-go (atL e m) lE (f ∷ []) bE (gets-∷⁺ e f [] ef refl))
 
+      -- ★ (D744) the exit's trace: a branch, a jump
+      endL-tr : ∀ e m wF → e f ≡ just wF → e s ≡ just (SV-Tag 0) → haltOf m ≡ false → Tr 2 (atL e m)
+      endL-tr e m wF ef es h = tr-step (λ _ → tt) (tr-eq E₁ (tr-1 (λ _ → tt)))
+        where
+          E₁ : stepS P (atL e m) ≡ vstate frm bl (jmp lX (f″ ∷ [])) (set e f″ wF) m sk
+          E₁ = trans (brt-go frm bl sk s lE (f ∷ []) lS (f ∷ pv ∷ s ∷ []) e m es refl h)
+                     (jump-go (atL e m) lE (f ∷ []) bE (gets-∷⁺ e f [] ef refl))
+
       endEnv-x : ∀ e wF → endEnv e wF x ≡ just wF
       endEnv-x e wF = set-hit (set e f″ wF) x wF
 
@@ -220,6 +240,8 @@ module CR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           al   : Mem.alloc m₅ ≡ alA cw (Mem.alloc m)
           hal  : haltOf m₅ ≡ false
           lg   : logOf m₅ ≡ logOf m
+          -- ★ (D744) the round's trace: the branch, then a plain stretch to the jump
+          tr   : Tr rN (atL e m)
 
       round : ∀ e m wF p b w₀ rest
             → e f ≡ just wF → e pv ≡ just (cellPtr (0 , p)) → e s ≡ just (cellPtr (0 , b))
@@ -247,7 +269,8 @@ module CR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         ; hot = HOT
         ; al = trans am₄ (cong (alA cw) am₂)
         ; hal = h₄
-        ; lg = trans lg₄ lg₂ }
+        ; lg = trans lg₄ lg₂
+        ; tr = TR }
         where
           ptrP = cellPtr (0 , p)
           ptrB = cellPtr (0 , b)
@@ -265,6 +288,21 @@ module CR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           E₁ = trans (brt-go frm bl sk s lE (f ∷ []) lS (f ∷ pv ∷ s ∷ []) e m es refl h)
                      (jump-go (atL e m) lS (f ∷ pv ∷ s ∷ []) bS
                               (gets-∷⁺ e f (pv ∷ s ∷ []) ef (gets-∷⁺ e pv (s ∷ []) epv (gets-∷⁺ e s [] es refl))))
+          -- the trace: the branch, then `bodyS` (plain) to the jump
+          isT : List (VIns ℕ)
+          isT = valloc c′ cw ∷ stN c′ 0 ys ++ vst pv′ cellLink c′ ∷ []
+          isS : List (VIns ℕ)
+          isS = ldN s′ 0 ys ++ isT
+          STR : Str isS Jmp
+          STR = str-++ (ldN s′ 0 ys) isT Jmp (str-ldN s′ 0 ys (pre isT Jmp) tt)
+                  (tt , str-++ (stN c′ 0 ys) (vst pv′ cellLink c′ ∷ []) Jmp (str-stN c′ 0 ys (pre (vst pv′ cellLink c′ ∷ []) Jmp)) (tt , tt))
+          LEN : length isS + 1 ≡ length ys + suc (length ys + 2)
+          LEN = trans (cong (_+ 1) (trans (Data.List.Properties.length-++ (ldN s′ 0 ys))
+                        (cong₂ (λ a b → a + suc b) (len-ldN s′ 0 ys)
+                               (trans (Data.List.Properties.length-++ (stN c′ 0 ys)) (cong (_+ 1) (len-stN c′ 0 ys))))))
+                      (len-round (length ys) (length ys))
+          TR : Tr rN (atL e m)
+          TR = tr-step (λ _ → tt) (tr-eq E₁ (tr-len LEN (tr-pre isS Jmp (vstate frm bl bodyS e₁ m sk) (seqI-pre isS Jmp) STR (λ _ _ → tt))))
           -- 2: the old cell's words loaded
           LD = ldN-run frm bl K₁ sk s′ (0 , b) 0 ys (w₀ ∷ rest) e₁ m e₁s′ s′ys atb (sym len) h
           m₂ = proj₁ LD

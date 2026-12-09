@@ -82,7 +82,7 @@ module SU {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; module VState)
   open Once.LinCore.VNames.N fmt ans bw {FS} ldConst using (gets-len; freshV-ge)
   open Once.LinCore.VNames.V fmt ans bw {FS} U wordOf ldConst using (ValN; belowA-up)
-  open Once.LinCore.VStepHdr.SH fmt ans bw {FS} ds f ldConst fr wordOf P using (HdrOut; module HdrOut; hdr-core; Built; land-alloc; rdH; envH; stH; nextOf; fz-up)
+  open Once.LinCore.VStepHdr.SH fmt ans bw {FS} ds f ldConst fr wordOf P using (HdrOut; module HdrOut; hdr-core; BuiltT; land-alloc; rdH; envH; stH; nextOf; fz-up)
   open Once.LinCore.VBaseR.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; module L)
   open L P using (Land)
 
@@ -90,11 +90,11 @@ module SU {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   step-unf : ∀ {Δ} {ds′ : Defs Δ} {F₁ S₁ Es S U′}
                {k : Codeᴵ (Es ∣ LTy.Nu F₁ ∷ S) U′} {r : Ret U′ T₀} {es : Slots Es} {os : Stk S} {p : MV (Coalg F₁ S₁ ⊗t S₁)} {n σ h}
            → (V : VRelated (prim ds′ (lunf {F = F₁} {S = S₁}) ⨾ k) r (es ∥ p ∷ˢ os) n σ) → InvH (es ∥ (p ∷ˢ os)) r n h → FrameOK σ
-           → Built k r (es ∥ mnu (szν F₁ S₁ , n) p ∷ˢ os) (suc n) σ (VRelated.v-θ V) (szν F₁ S₁ , n) h
+           → BuiltT k r (es ∥ mnu (szν F₁ S₁ , n) p ∷ˢ os) (suc n) σ (VRelated.v-θ V) (szν F₁ S₁ , n) h
   step-unf {F₁ = F₁} {S₁} {k = k} {r} {es} {os} {p} {n} {σ} {h}
     record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (na ∷ ns₀)) ((nS , o) , ec) kk kg σL fi)
            ; v-here = (hc , hb , hf , (pe , (pv , po)) , (be , (bv , bo))) ; v-kr = kr ; v-run = ru } inv fok =
-    HdrOut.N O , _ , HdrOut.EQ O , (rel′ , refl) , HdrOut.fh O , HdrOut.lg O , HdrOut.fo O
+    HdrOut.N O , _ , HdrOut.EQ O , (rel′ , refl) , HdrOut.fh O , HdrOut.lg O , HdrOut.fo O , HdrOut.tr O
     where
       c   = St.fresh σL
       Nx  = nextAt F L tt

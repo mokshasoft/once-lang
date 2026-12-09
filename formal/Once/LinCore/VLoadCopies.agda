@@ -122,6 +122,10 @@ module RC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     twoLo : List ℕ → ℕ
     twoLo = twoL
 
+    -- its value, where a count is compared (D744: a trace's length)
+    twoLo-eq : ∀ ts → twoLo ts ≡ twoL ts
+    twoLo-eq ts = refl
+
     copiesRun : ∀ frm bl k st c c′ x x′ o (ts : List ℕ) (ws : List W) (e : Env) m
               → e c ≡ just (cellPtr x) → e c′ ≡ just (cellPtr x′)
               → All (λ t → ¬ c ≡ t) ts → All (λ t → ¬ c′ ≡ t) ts → length ts ≡ length ws

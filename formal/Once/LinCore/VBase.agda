@@ -101,6 +101,9 @@ import Once.LinCore.VRun
 import Once.LinCore.VRunAhead
 import Once.LinCore.VFit
 import Once.LinCore.VHaltOp
+import Once.LinCore.VHaltTr
+import Once.LinCore.VRes
+import Once.LinCore.VRunTr
 open import Data.List.Relation.Unary.All using (All)
 import Once.LinCore.Lower
 import Once.LinCore.LayerSim
@@ -143,6 +146,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Agree {FS} (Program.U ds f) wordOf using (Agrees)
   open Once.LinCore.VBaseR.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module BaseR; module L)
   open L Pv using (Land; land)
+  open Once.LinCore.VRes.VR fmt {FS} ldConst fr Pv using (Tr)
   open Once.LinCore.VRunAhead.VA fmt ans bw {FS} ds f ldConst fr wordOf ι
          (λ {s} {x} {y₀} {tp} {L} {L′} → o-op {s} {x} {y₀} {tp} {L} {L′})
          (λ {s} {x} {tp} {L} {L′} → o-opend {s} {x} {tp} {L} {L′}) using (module Ahead)
@@ -171,7 +175,8 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           → Σ ℕ λ N → Σ ℕ λ k′ → (AheadR c′ r′ m′ n′ (stepsS Pv N σ) k′ ⊎ VHalt Pv c′ σ N)
               × LocState.ev-log (lo (stepsS Pv N σ)) ≡ LocState.ev-log (lo σ) ++ evsOf t
               × isLoop st + k′ ≤ Once.LinCore.LayerSim.vctrls fmt ans bw {FS} ldConst fr Pv N σ + k
-  toAhead (land N k′ path nio b cred log bound) = N , k′ , inj₁ (ahead path nio b cred) , log , bound
+              × Tr N σ
+  toAhead (land N k′ path nio b cred log bound tr) = N , k′ , inj₁ (ahead path nio b cred) , log , bound , tr
 
   ----------------------------------------------------------------------
   -- ★★ THE TARGET (D710): step₀ by the one split of a step
@@ -194,6 +199,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     → Σ ℕ λ N → Σ ℕ λ k′ → (AheadR c′ r′ m′ n′ (stepsS Pv N σ) k′ ⊎ VHalt Pv c′ σ N)
         × LocState.ev-log (lo (stepsS Pv N σ)) ≡ LocState.ev-log (lo σ) ++ evsOf t
         × isLoop st + k′ ≤ Once.LinCore.LayerSim.vctrls fmt ans bw {FS} ldConst fr Pv N σ + k
+        × Tr N σ
 
   lift : ∀ {sh U′ sh′ U″} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m : Cfg sh} {n : ℕ} {t} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀}
            {m′ : Cfg sh′} {n′ : ℕ} {st : StepI c r m n t c′ r′ m′ n′} → Case st → Step st
@@ -263,6 +269,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
               → Step (StepI.i-opend {ds = ds′} {s = s} {k = k} {r = r} {es = es} {x = x} {os = os} {n = n} p)
     halt-case p {k = k} inv kin (base V _ _ _ fok) ag fσ =
       1 , k , inj₂ (refl , proj₁ H , 0 , VRelated.v-run V , proj₁ (proj₂ H)) , proj₂ (proj₂ H) , Data.Nat.Properties.m≤n+m k _
+      , Once.LinCore.VHaltTr.HT.halt-tr fmt ans bw {FS} ds f ldConst fr wordOf Pv V fσ fok ag
       where H = Once.LinCore.VHaltOp.HO.halt-step fmt ans bw {FS} ds f ldConst fr wordOf Pv V fσ fok ag
 
     -- the exchange, by the node's layout
@@ -323,3 +330,9 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     -- ★★ the lowering's run, as LayerSim takes it
     vlowered : Once.LinCore.LayerSim.VLowered fmt ans bw {FS} ldConst fr ds f (Once.LinCore.BudgetSound.W.Wι fmt ans bw ι) []
     vlowered = Whole.vlowered {P = Pv} {v₀ = v₀} (aheadSim baseSim)
+
+    -- ★★ (D744) with the residue's traces, as the windowed emission takes it
+    vloweredT : Once.LinCore.VRunTr.T.VLoweredT fmt ans bw {FS} ldConst fr ds f (Once.LinCore.BudgetSound.W.Wι fmt ans bw ι) []
+    vloweredT = Once.LinCore.VRunTr.VT.vloweredT fmt ans bw {FS} ds f ldConst fr wordOf ι
+                  (λ {s} {x} {y₀} {tp} {L} {L′} → o-op {s} {x} {y₀} {tp} {L} {L′})
+                  (λ {s} {x} {tp} {L} {L′} → o-opend {s} {x} {tp} {L} {L′}) {P = Pv} {v₀ = v₀} (aheadSim baseSim)

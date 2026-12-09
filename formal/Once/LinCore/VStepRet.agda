@@ -61,6 +61,7 @@ import Once.LinCore.VNames
 import Once.LinCore.VLoad
 import Once.LinCore.VFrame
 import Once.LinCore.VFrameKR
+import Once.LinCore.VRes
 
 module SR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -80,6 +81,7 @@ module SR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VFrameKR.K fmt ans bw {FS} ds f ldConst fr wordOf using (OffR; kr-frame; off[]; offE[]; offS[]; offR[])
   open Once.LinCore.VBaseR.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module L)
   open L P using (Land; land)
+  open Once.LinCore.VRes.VR fmt {FS} ldConst fr P using (tr-1)
 
   ----------------------------------------------------------------------
   -- 1. THE FRAMES: leaving keeps the heap and the blocks, brings the caller's frame back
@@ -129,7 +131,7 @@ module SR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                hfr
                (subst FrameOK (sym Eq) FO))
          refl (trans (cong (λ τ → LocState.ev-log (Mem.loc (VState.vmem τ))) Eq) (sym (++-identityʳ _)))
-         (m≤n+m k₀ _)
+         (m≤n+m k₀ _) (tr-1 (λ _ → tt))
     where
       σ = vstate frm₀ bl₀ cd e m sk
       rs = proj₁ (freshV (wsz B) c)
