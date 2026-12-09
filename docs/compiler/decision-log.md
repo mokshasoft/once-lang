@@ -29699,4 +29699,13 @@ own SigOps.**
   - It is discharged from the parser, so Certified gains nothing, and CoreOwed's ext-miss postulates go.
   - Plan 0.163 (structured symbols in σ) still removes the string reasoning after the merge.
 - **GHC nursery.** `scripts/agda-safe.sh` runs every check with `-A128m`. Gen0 GC was about 20 of the per-arch top's 55 s. X86-64/VTop now checks in 43.6 s at 2.59 GB.
+- **Amended the same day, after wave 10's verified stops (the user):**
+  - **Inlining needs "pure means silent".** A call runs f's body at each call, while `closed e_f` runs it once, at the reference. The two agree only if evaluating a pure-graded body is silent: it returns a value at once, with no event, halt or step.
+    - That is Once's effect soundness, a metatheorem the type system promises, under the theorem's own premises (linked program, declared world).
+    - It is proved once over the elaborated IR: a unary logical predicate over types, plus its fundamental lemma. Later passes reuse it.
+    - The compiler is not restricted to inline only values to avoid it, and the front end is not pulled into the cone.
+  - **ExtNames: facts on references.** The module-path grammar takes any identifier, so σ's strings can render a block symbol: `import arith.block` with an imported `d0` gives `"arith.block.d0"`. The emitted code is fine, because symbols are injective over parts.
+    - So the fact goes on the program's canonical references, not on σ: their first part is a lexer identifier. That is a lexer, parser and resolver lemma.
+    - `ExtOps.ok-sigL` reads it in place of `decl-nb`.
+    - Certified, the Spec and the codegen are unchanged, and CoreOwed's ext-miss postulates go before the merge.
 
