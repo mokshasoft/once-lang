@@ -29662,3 +29662,16 @@ own SigOps.**
 - **Effect on compiled programs.** None. D747 already proves that the answer exists at the instance, for every sigop the contract covers.
   - The change is proof-side and semantic only. `Once.CCC.Machine.*` is not compiled, so emitted code is unchanged.
 - **D747's contract conjunct.** It may become derivable from "the step did not fault". If so, it is dropped from `OpValN true`, and the vop residue comes from the step running.
+
+**D752 (2026-12-09, unattended under the user's test (principled, no Spec change, no codegen change), for review): `ExtMiss` holds under a name premise on the world. The slot path's `CoreOwed.ext-miss` postulates are refutable as stated, and they go.**
+- **Finding (wave 8, verified).** `ExtMiss` says an External sigop's symbol is not a key of the arith block table.
+  - That table's keys are `once-symbol-path (canonical ["arith.block." ++ digest])` (`block-symbol`). They are not the image's `once-lincore.b<j>`, which are code-block labels (D466 item 3).
+  - External op names use the same symbol scheme, and nothing in `Interp`, `Bridged`, `ArchSim` or `Glue` constrains them.
+  - So a world that declares an External op named `arith.block.<d>`, for a block the program also mints, refutes `ExtMiss`. `CoreOwed`'s three universally quantified `ext-miss` postulates are therefore refutable at such a world: inconsistent in principle.
+- **Chosen.** The fact holds because of the language's names: a sigop declared in source has an identifier name, which is never in the compiler's reserved `arith.block.` space.
+  - It becomes a premise on the world (`ExtNames σ`, over `Interp.sig ι`'s External ops), carried as a hypothesis of the top statements in place of the postulate.
+  - `ExtMiss` is proved from it, via `block-env-sound` (all three arches), `file-table`'s keys being `block-symbol`s, and `SymbolInjective`.
+  - At `Certified`, the premise is to be discharged from `moduleSig m ≡ sig ι` and a parser lemma: declared sigop names, including the prelude's External builtins, are identifiers.
+- **Rejected.**
+  - Keeping the postulates. A refutable postulate is worse than an owed fact.
+  - A codegen change (for example a symbol namespace for externals). The user's rule: the codegen stays.
