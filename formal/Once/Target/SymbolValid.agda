@@ -37,7 +37,7 @@ open import Once.Target.Symbol
   using (z-encode-char; z-encode-char-aux; symbol-char?; showNat; once-symbol-path; once-symbol-own; once-prefix;
          mangle-component; join-us)
 open import Once.Target.SymbolInjective
-  using (zencL; mangL; joinUsL'; withSep; toList-joinUs; body-rel; charsInBase-all-digits)
+  using (zencL; mangL; joinUsL'; withSep; toList-joinUs; body-rel; charsInBase-all-digits; IsDigitC; digit-elim)
 open import Once.CCC.Label using (LabelId; showLabelId; showPath; labelSym; thunkSym; entrySym; once; callee; EntryId; e-thunk; e-fn)
 open LabelId using (owner; path; idx)
 
@@ -60,8 +60,9 @@ private
   bool-lem false false true  x _ = tt
   bool-lem false false false x ()
 
-digit-cont : ∀ {c} → isDigit c ≡ true → T (sym-continue c)
-digit-cont {c} p = subst (λ d → T ((isAlpha c ∨ sym-punct c) ∨ d)) (sym p) (∨-true (isAlpha c ∨ sym-punct c))
+-- A digit (one of the ten literals, `digit-elim`) continues a symbol.
+digit-cont : ∀ {c} → IsDigitC c → T (sym-continue c)
+digit-cont {c} = digit-elim (λ k → T (sym-continue k)) (tt ∷ tt ∷ tt ∷ tt ∷ tt ∷ tt ∷ tt ∷ tt ∷ tt ∷ tt ∷ []) {c}
 
 digits-cont : ∀ (n : ℕ) → SymCont (charsInBase 10 n)
 digits-cont n = All-map (λ {c} → digit-cont {c}) (charsInBase-all-digits n)

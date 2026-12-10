@@ -17,7 +17,7 @@
 module Once.Adequacy.LabelSymbols where
 
 open import Data.Bool.Base using (true)
-open import Data.Char using (Char; isDigit)
+open import Data.Char using (Char)
 open import Data.Char.Properties using (_≟_)
 open import Data.List using (List; []; _∷_; _++_; reverse)
 import Data.List
@@ -38,7 +38,7 @@ open import Once.Spec.Name using (CanonicalName)
 open import Once.CCC.Label using (Label; once; callee; sigop; LabelId; e-thunk; e-fn; labelSym; showLabelId; showPath; module LabelId)
 open LabelId using (idx; owner; path)
 open import Once.Target.Symbol using (showNat; once-symbol-path; once-prefix; join-us; mangle-component)
-open import Once.Target.SymbolInjective using (toList-showNat; charsInBase-all-digits)
+open import Once.Target.SymbolInjective using (toList-showNat; charsInBase-all-digits; isDecDigit)
 
 ------------------------------------------------------------------------
 -- The key
@@ -94,7 +94,7 @@ last-seg-split xs ds nd =
                   (++-assoc (reverse ds) ('_' ∷ []) (reverse xs)))
 
 private
-  digit≢_ : ∀ {c : Char} → isDigit c ≡ true → c ≢ '_'
+  digit≢_ : ∀ {c : Char} → isDecDigit c ≡ true → c ≢ '_'
   digit≢_ d refl = case d of λ ()
     where open import Function using (case_of_)
 

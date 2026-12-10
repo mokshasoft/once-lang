@@ -14,7 +14,7 @@
 module Once.Target.SymbolFresh where
 
 open import Data.Bool using (true; false)
-open import Data.Char using (Char; isDigit)
+open import Data.Char using (Char)
 open import Data.Digit using (toDigits)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; _++_; reverse)
@@ -32,7 +32,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym
 
 open import Once.Spec.Name using (CanonicalName)
 open import Once.Target.Symbol using (once-prefix; once-symbol-path; join-us; mangle-component)
-open import Once.Target.SymbolInjective using (charsInBase-all-digits; zencL; toList-mangle)
+open import Once.Target.SymbolInjective using (charsInBase-all-digits; zencL; toList-mangle; isDecDigit)
 
 private
   hd : List Char → Char
@@ -57,16 +57,16 @@ private
       0≢s : ∀ {m} → 0 ≢ Data.Nat.suc m
       0≢s ()
 
-  cib-head-digit : ∀ (n : ℕ) (rest : List Char) → isDigit (hd (charsInBase 10 n ++ rest)) ≡ true
+  cib-head-digit : ∀ (n : ℕ) (rest : List Char) → isDecDigit (hd (charsInBase 10 n ++ rest)) ≡ true
   cib-head-digit n rest = go (charsInBase 10 n) refl (charsInBase-all-digits n)
     where
-      go : ∀ (cs : List Char) → charsInBase 10 n ≡ cs → All (λ c → isDigit c ≡ true) cs → isDigit (hd (cs ++ rest)) ≡ true
+      go : ∀ (cs : List Char) → charsInBase 10 n ≡ cs → All (λ c → isDecDigit c ≡ true) cs → isDecDigit (hd (cs ++ rest)) ≡ true
       go []      e _       = ⊥-elim (cib-ne n e)
       go (c ∷ _) e (d ∷ _) = d
 
 -- The prefix followed by a non-digit is no canonical name's symbol.
 letter≢osp : ∀ (s : String) (c : Char) (cs : List Char)
-           → toList s ≡ 'o' ∷ 'n' ∷ 'c' ∷ 'e' ∷ '_' ∷ c ∷ cs → isDigit c ≡ false
+           → toList s ≡ 'o' ∷ 'n' ∷ 'c' ∷ 'e' ∷ '_' ∷ c ∷ cs → isDecDigit c ≡ false
            → ∀ (cn : CanonicalName) → s ≢ once-symbol-path cn
 letter≢osp s c cs ts nd cn eq = body (CanonicalName.parts cn) (trans (sym ts) (trans (cong toList eq) (toList-osp cn)))
   where
@@ -80,7 +80,7 @@ letter≢osp s c cs ts nd cn eq = body (CanonicalName.parts cn) (trans (sym ts) 
     body : ∀ (ps : List String) → 'o' ∷ 'n' ∷ 'c' ∷ 'e' ∷ '_' ∷ c ∷ cs
                                 ≡ 'o' ∷ 'n' ∷ 'c' ∷ 'e' ∷ '_' ∷ toList (join-us (Data.List.map mangle-component ps)) → ⊥
     body [] ()
-    body (p ∷ ps) e = false≢true (trans (sym nd) (trans (cong (λ z → isDigit (hd z)) (peel e)) (digitRHS ps)))
+    body (p ∷ ps) e = false≢true (trans (sym nd) (trans (cong (λ z → isDecDigit (hd z)) (peel e)) (digitRHS ps)))
       where
         peel : 'o' ∷ 'n' ∷ 'c' ∷ 'e' ∷ '_' ∷ c ∷ cs
              ≡ 'o' ∷ 'n' ∷ 'c' ∷ 'e' ∷ '_' ∷ toList (join-us (Data.List.map mangle-component (p ∷ ps)))
@@ -89,10 +89,10 @@ letter≢osp s c cs ts nd cn eq = body (CanonicalName.parts cn) (trans (sym ts) 
         L = Data.List.length (zencL (toList p))
         mangle-shape : toList (mangle-component p) ≡ charsInBase 10 L ++ zencL (toList p)
         mangle-shape = toList-mangle p
-        digitRHS : ∀ (qs : List String) → isDigit (hd (toList (join-us (Data.List.map mangle-component (p ∷ qs))))) ≡ true
-        digitRHS []       = subst (λ z → isDigit (hd z) ≡ true) (sym mangle-shape) (cib-head-digit L (zencL (toList p)))
+        digitRHS : ∀ (qs : List String) → isDecDigit (hd (toList (join-us (Data.List.map mangle-component (p ∷ qs))))) ≡ true
+        digitRHS []       = subst (λ z → isDecDigit (hd z) ≡ true) (sym mangle-shape) (cib-head-digit L (zencL (toList p)))
         digitRHS (q ∷ qs) =
-          subst (λ z → isDigit (hd z) ≡ true)
+          subst (λ z → isDecDigit (hd z) ≡ true)
                 (sym (trans (toList-++ (mangle-component p) R) (trans (cong (_++ toList R) mangle-shape) (++-assoc (charsInBase 10 L) _ (toList R)))))
                 (cib-head-digit L _)
           where R = "_" ++ˢ join-us (Data.List.map mangle-component (q ∷ qs))

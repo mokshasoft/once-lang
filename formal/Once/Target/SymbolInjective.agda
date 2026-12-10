@@ -18,17 +18,23 @@
 -- unambiguous, the length pins the component's char-count, and the whole
 -- thing decodes uniquely.
 --
--- The proof bottoms out at primitive facts: `alpha⇒¬digit` — the
--- disjointness of the opaque Unicode predicates `isAlpha`/`isDigit` — which
--- cannot be derived (both are `prim…` black boxes), and the String tool
--- hypotheses T1/T2 (`Once.Postulates`, D329), the facts the stdlib's
--- `Data.String.Unsafe` states by `trustMe`. Everything else is proved.
+-- The proof bottoms out at the String tool hypotheses T1/T2
+-- (`Once.Postulates`, D329), the facts the stdlib's `Data.String.Unsafe`
+-- states by `trustMe`. Everything else is proved.
+--
+-- Plan 0.159 (small postulates, plan 0.111 §5): the digit the argument
+-- needs is `isDecDigit` — one of the ten chars '0'..'9', decided on the
+-- char's CODE — not the primitive `isDigit`. The length prefix is made of
+-- those ten literals, so nothing about `isDigit` was ever needed; and with
+-- a code-decided digit the disjointness from `isAlpha` (formerly the
+-- postulate `alpha⇒¬digit`, about two opaque primitives) is PROVED: a
+-- digit is one of ten literals (`digit-elim`), on which `isAlpha` computes.
 ------------------------------------------------------------------------
 
 module Once.Target.SymbolInjective where
 
 open import Data.Bool using (Bool; true; false; _∨_; T)
-open import Data.Char using (Char; isAlpha; isDigit; toℕ)
+open import Data.Char using (Char; isAlpha; toℕ)
 open import Data.Char.Properties using (_≟_) renaming (toℕ-injective to charToℕ-injective)
 open import Data.Fin using (Fin; zero; suc)
 open import Data.List using (List; []; _∷_; _++_; map; concatMap; length)
@@ -67,27 +73,56 @@ open CanonicalName using (parts)
 -- Digit-character predicate.
 ------------------------------------------------------------------------
 
--- A char is a decimal digit exactly when the opaque `isDigit` says so.
+-- The ten decimal digit chars, and membership decided on the char's code:
+-- unlike the primitive `isDigit` (opaque on a variable char), a `true`
+-- answer here pins the char to one of ten literals (`digit-elim`).
+decDigits : List Char
+decDigits = '0' ∷ '1' ∷ '2' ∷ '3' ∷ '4' ∷ '5' ∷ '6' ∷ '7' ∷ '8' ∷ '9' ∷ []
+
+isDecDigit : Char → Bool
+isDecDigit c = Data.Bool.ListAction.any (λ k → toNat c ≡ᵇ toNat k) decDigits
+
 IsDigitC : Char → Set
-IsDigitC c = isDigit c ≡ true
+IsDigitC c = isDecDigit c ≡ true
 
 NotDigitC : Char → Set
-NotDigitC c = isDigit c ≡ false
+NotDigitC c = isDecDigit c ≡ false
+
+-- A char among `ks` (by code) has every property all of `ks` have.
+among-elim : ∀ (Q : Char → Set) {c} ks → All Q ks
+           → Data.Bool.ListAction.any (λ k → toNat c ≡ᵇ toNat k) ks ≡ true → Q c
+among-elim Q {c} []       []       ()
+among-elim Q {c} (k ∷ ks) (qk ∷ a) h = at (toNat c ≡ᵇ toNat k) refl h
+  where
+    at : ∀ b → (toNat c ≡ᵇ toNat k) ≡ b
+       → (b ∨ Data.Bool.ListAction.any (λ k → toNat c ≡ᵇ toNat k) ks) ≡ true → Q c
+    at true  e _  = subst Q (sym (charToℕ-injective c k (≡ᵇ⇒≡ (toNat c) (toNat k) (subst T (sym e) tt)))) qk
+    at false _ h′ = among-elim Q ks a h′
+
+-- A digit has every property the ten digit literals have.
+digit-elim : ∀ (Q : Char → Set) → All Q decDigits → ∀ {c} → IsDigitC c → Q c
+digit-elim Q a {c} = among-elim Q {c} decDigits a
 
 ------------------------------------------------------------------------
--- The ONE primitive postulate: `isAlpha` and `isDigit` are disjoint.
--- True of the Unicode categories, but both are opaque `prim…` functions
--- with no equational theory, so this is irreducible (cf. stdlib `trustMe`).
+-- `isAlpha` and the digits are disjoint — PROVED (formerly a postulate about
+-- the primitive `isDigit`): a digit is a literal, on which `isAlpha` computes.
 ------------------------------------------------------------------------
-postulate
-  alpha⇒¬digit : ∀ {c} → isAlpha c ≡ true → isDigit c ≡ false
+alpha⇒¬digit : ∀ {c} → isAlpha c ≡ true → isDecDigit c ≡ false
+alpha⇒¬digit {c} a = at (isDecDigit c) refl
+  where
+    f≢t : false ≡ true → ⊥
+    f≢t ()
+    at : ∀ b → isDecDigit c ≡ b → isDecDigit c ≡ false
+    at false e = e
+    at true  e = ⊥-elim (f≢t (trans (sym (digit-elim (λ k → isAlpha k ≡ false)
+                   (refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ []) {c} e)) a))
 
 ------------------------------------------------------------------------
 -- Every char produced by `charsInBase 10` is a digit char.
 ------------------------------------------------------------------------
 
 -- `showDigit` of a base-10 digit is one of '0'..'9' — a digit char.
-showDigit10-isDigit : ∀ (d : Fin 10) → isDigit (showDigit {10} d) ≡ true
+showDigit10-isDigit : ∀ (d : Fin 10) → isDecDigit (showDigit {10} d) ≡ true
 showDigit10-isDigit zero = refl
 showDigit10-isDigit (suc zero) = refl
 showDigit10-isDigit (suc (suc zero)) = refl
@@ -212,17 +247,17 @@ charsInBase-all-digits n = all-digits-mapped _
 ∨-true-split false false ()
 
 -- A lexer identifier-start char is never a decimal digit.
-identStart⇒¬digit : ∀ {c} → isIdentStart c ≡ true → isDigit c ≡ false
+identStart⇒¬digit : ∀ {c} → isIdentStart c ≡ true → isDecDigit c ≡ false
 identStart⇒¬digit {c} h = go (∨-true-split (isAlpha c) (toNat c ≡ᵇ toNat '_') h)
   where
-    go : (isAlpha c ≡ true) ⊎ ((toNat c ≡ᵇ toNat '_') ≡ true) → isDigit c ≡ false
+    go : (isAlpha c ≡ true) ⊎ ((toNat c ≡ᵇ toNat '_') ≡ true) → isDecDigit c ≡ false
     go (inj₁ a) = alpha⇒¬digit {c} a
-    go (inj₂ u) = cong isDigit (charToℕ-injective c '_' (≡ᵇ⇒≡ (toNat c) (toNat '_') (subst T (sym u) tt)))
+    go (inj₂ u) = cong isDecDigit (charToℕ-injective c '_' (≡ᵇ⇒≡ (toNat c) (toNat '_') (subst T (sym u) tt)))
 
 -- "the list is empty, or its head is a non-digit char"
 HeadNotDigit : List Char → Set
 HeadNotDigit [] = ⊤
-HeadNotDigit (c ∷ _) = isDigit c ≡ false
+HeadNotDigit (c ∷ _) = isDecDigit c ≡ false
 
 -- The decimal length-prefix is uniquely determined: matching digit prefixes
 -- (each followed by a non-digit) coincide, and so do the remainders.
@@ -333,16 +368,9 @@ NameChars cs = ValidIdentChars cs ⊎ OpNameChars cs
 
 private
   -- an operator character is no digit
-  opName⇒¬digit : ∀ {c} → isOpNameChar c ≡ true → isDigit c ≡ false
-  opName⇒¬digit {c} = go opNameChars (refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ [])
-    where
-      go : ∀ ks → All (λ k → isDigit k ≡ false) ks → Data.Bool.ListAction.any (λ k → toNat c ≡ᵇ toNat k) ks ≡ true → isDigit c ≡ false
-      go []       []       ()
-      go (k ∷ ks) (nk ∷ a) h = at (toNat c ≡ᵇ toNat k) refl h
-        where
-          at : ∀ b → (toNat c ≡ᵇ toNat k) ≡ b → (b ∨ Data.Bool.ListAction.any (λ k → toNat c ≡ᵇ toNat k) ks) ≡ true → isDigit c ≡ false
-          at true  e _  = trans (cong isDigit (charToℕ-injective c k (≡ᵇ⇒≡ (toNat c) (toNat k) (subst T (sym e) tt)))) nk
-          at false _ h′ = go ks a h′
+  opName⇒¬digit : ∀ {c} → isOpNameChar c ≡ true → isDecDigit c ≡ false
+  opName⇒¬digit {c} = among-elim (λ k → isDecDigit k ≡ false) {c} opNameChars
+    (refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ [])
 
 mangL : List Char → List Char
 mangL cs = charsInBase 10 (length (zencL cs)) ++ zencL cs
@@ -351,7 +379,7 @@ mangL cs = charsInBase 10 (length (zencL cs)) ++ zencL cs
 -- length-prefix argument needs of it (every lexer name is one, `zencL-vic`; so is a
 -- compiler name led by a letter, plan 0.146 D466).
 Peel : List Char → Set
-Peel cs = Σ[ h ∈ Char ] Σ[ t ∈ List Char ] (zencL cs ≡ h ∷ t) × (isDigit h ≡ false)
+Peel cs = Σ[ h ∈ Char ] Σ[ t ∈ List Char ] (zencL cs ≡ h ∷ t) × (isDecDigit h ≡ false)
 
 -- z-encoding of a valid identifier: a cons cell with a non-digit head.
 zencL-vic : ∀ {cs} → NameChars cs → Peel cs
@@ -359,11 +387,11 @@ zencL-vic {[]} (inj₁ ())
 zencL-vic {[]} (inj₂ ())
 zencL-vic {c0 ∷ cs'} n = go (zec-class c0)
   where
-    head¬digit : NameChars (c0 ∷ cs') → isDigit c0 ≡ false
+    head¬digit : NameChars (c0 ∷ cs') → isDecDigit c0 ≡ false
     head¬digit (inj₁ (isC0 , _)) = identStart⇒¬digit {c0} isC0
     head¬digit (inj₂ (o ∷ _))    = opName⇒¬digit {c0} o
     go : ZClass c0 (z-encode-char c0)
-       → Σ[ h ∈ Char ] Σ[ t ∈ List Char ] (zencL (c0 ∷ cs') ≡ h ∷ t) × (isDigit h ≡ false)
+       → Σ[ h ∈ Char ] Σ[ t ∈ List Char ] (zencL (c0 ∷ cs') ≡ h ∷ t) × (isDecDigit h ≡ false)
     go (inj₁ (tag , ex , _)) = 'z' , tag ∷ zencL cs' , cong (_++ zencL cs') ex , refl
     go (inj₂ (inj₁ ex))      = 'z' , _ , cong (_++ zencL cs') ex , refl
     go (inj₂ (inj₂ (ex , _))) = c0 , zencL cs'        , cong (_++ zencL cs') ex , head¬digit n

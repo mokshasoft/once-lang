@@ -30007,3 +30007,9 @@ own SigOps.**
   - **Recognition only.** The normal form is what recognisers read, not what is emitted. The codegen changes only where an arm fires (T3b's purpose, approved at merge, plan 0.164 D5). Emitting the reduced form, e.g. the lent fold without its per-element closure call, is a separate item: bench/audit A2 (β for known closures) and G6 (closed function values static).
 - **(3) How far recognition follows.** Definitions and closures: the normaliser. A case on a head of a finite type (Bool, `Unit + Unit`): the recogniser, which checks each arm (and: one arm `false`, the other the folded tail; `false` is the zero).
 - **Not touched.** The Spec. The codegen, except where the monoid arm fires.
+
+### D766 — Two small postulates removed: `bisimS-to-eq` and `alpha⇒¬digit` (plan 0.111 §5, the user's target "trust only the CPU semantics", 2026-12-10)
+- **`bisimS-to-eq` gone.** Its three uses (`anaS-Out-id`, `sem-CoIn-CoOut`, `sem-ana-Out-id`; none imported) are stated up to `_∼S_`, which is what is proved; `Functor.Laws` gains `∼S-refl`. `Once.Semantics.Value.Laws` checks again against the `Res` layer (plan 0.98) and leaves `backstop.islands`.
+- **`alpha⇒¬digit` proved.** Symbol injectivity's digit test is `isDecDigit` (decided on the char code); `digit-elim` pins a digit to ten literals, on which `isAlpha` computes. Consumers follow. The compiler's `symbol-char?` is untouched: no codegen change.
+- **Not provable in stock Agda (findings, `docs/design/trusted-base.md`):** `toList-++`, `toList∘fromList` (Agda exports only string injectivity; the stdlib trusts the same facts by `trustMe`) → plan 0.163. `isDigit-value`: the Spec's lexer decides digits with the primitive `isDigit`; the fix (decide on the char code in `Once.Spec.Surface.Lexing`) changes Spec text, so it waits for the user.
+- Checks: Certified exit 0 on the merged tree; with/public/layer/implementation/pragma gates OK.

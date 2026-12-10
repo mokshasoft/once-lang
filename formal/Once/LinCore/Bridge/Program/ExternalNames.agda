@@ -32,7 +32,7 @@
 module Once.LinCore.Bridge.Program.ExternalNames where
 
 open import Data.Bool.Base using (Bool; true; false; T; not; _∧_; _∨_)
-open import Data.Char using (Char; isAlpha; isDigit; _≈ᵇ_)
+open import Data.Char using (Char; _≈ᵇ_)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit.Base using (⊤; tt)
 open import Data.List using (List; []; _∷_; length; map)
@@ -52,7 +52,7 @@ open import Once.Name using (WordName; wordB; wordsB; wordCharsB; noDotB)
 open import Once.Postulates using (toList-++)
 open import Once.Target.Symbol using (once-symbol-path; once-prefix; z-encode-char; z-encode-char-aux; symbol-char?)
 open import Once.Target.SymbolInjective
-  using (IsDigitC; HeadNotDigit; ZClass; zec-class; unescape; PeelS; zencL; mangL; mangL-nonempty; joinUsL'; withSep;
+  using (IsDigitC; isDecDigit; digit-elim; HeadNotDigit; ZClass; zec-class; unescape; PeelS; zencL; mangL; mangL-nonempty; joinUsL'; withSep;
          digit-prefix-unique; charsInBase-all-digits; once-symbol-path-injective-peel; toList-joinUs; body-rel)
 open import Once.SigOp.Info using (SigOpInfo; SigOpSem; External; blockV; primV; ffiV; callsV; emitsV; haltsV; module SigOpInfo)
 open import Once.Arith.SigOp.AsBlock using (as-block; block-of; name-at; sem-at; prim-block)
@@ -118,25 +118,10 @@ private
 ------------------------------------------------------------------------
 
 private
-  -- a digit is none of the escaped characters, and a symbol character
-  zda : ∀ (c : Char) d1 d2 d3 d4 d5 d6 d7 (b : Bool) → isDigit c ≡ true → b ≡ true
-      → z-encode-char-aux c d1 d2 d3 d4 d5 d6 d7 b ≡ c ∷ []
-  zda c (yes refl) d2 d3 d4 d5 d6 d7 b () _
-  zda c (no _) (yes refl) d3 d4 d5 d6 d7 b () _
-  zda c (no _) (no _) (yes refl) d4 d5 d6 d7 b () _
-  zda c (no _) (no _) (no _) (yes refl) d5 d6 d7 b () _
-  zda c (no _) (no _) (no _) (no _) (yes refl) d6 d7 b () _
-  zda c (no _) (no _) (no _) (no _) (no _) (yes refl) d7 b () _
-  zda c (no _) (no _) (no _) (no _) (no _) (no _) (yes refl) b () _
-  zda c (no _) (no _) (no _) (no _) (no _) (no _) (no _) true  _ _ = refl
-  zda c (no _) (no _) (no _) (no _) (no _) (no _) (no _) false _ ()
-
-  or3 : ∀ a x y → x ≡ true → (a ∨ (x ∨ y)) ≡ true
-  or3 true  x     y _    = refl
-  or3 false .true y refl = refl
-
-  zenc-digit : ∀ c → isDigit c ≡ true → z-encode-char c ≡ c ∷ []
-  zenc-digit c h = zda c _ _ _ _ _ _ _ (symbol-char? c) h (or3 (isAlpha c) (isDigit c) _ h)
+  -- a digit (one of the ten literals, `digit-elim`) encodes to itself
+  zenc-digit : ∀ c → IsDigitC c → z-encode-char c ≡ c ∷ []
+  zenc-digit c = digit-elim (λ k → z-encode-char k ≡ k ∷ [])
+    (refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ []) {c}
 
   zencL-digits : ∀ (ds r : List Char) → All IsDigitC ds → zencL (ds Data.List.++ r) ≡ ds Data.List.++ zencL r
   zencL-digits []       r []      = refl
@@ -149,16 +134,16 @@ private
 
   dsplit : ∀ cs → DSplit cs
   dsplit []       = [] , [] , refl , [] , tt
-  dsplit (c ∷ cs) = at (isDigit c) refl
+  dsplit (c ∷ cs) = at (isDecDigit c) refl
     where
-      at : ∀ b → isDigit c ≡ b → DSplit (c ∷ cs)
+      at : ∀ b → isDecDigit c ≡ b → DSplit (c ∷ cs)
       at false e = [] , c ∷ cs , refl , [] , e
       at true  e = c ∷ proj₁ s , proj₁ (proj₂ s) , cong (c ∷_) (proj₁ (proj₂ (proj₂ s))) ,
                    e ∷ proj₁ (proj₂ (proj₂ (proj₂ s))) , proj₂ (proj₂ (proj₂ (proj₂ s)))
         where s = dsplit cs
 
   -- an encoding led by a non-digit is led by a non-digit (an escape by `z`)
-  hz : ∀ c (R enc : List Char) → ZClass c enc → isDigit c ≡ false → HeadNotDigit (enc Data.List.++ R)
+  hz : ∀ c (R enc : List Char) → ZClass c enc → isDecDigit c ≡ false → HeadNotDigit (enc Data.List.++ R)
   hz c R enc (inj₁ (t , refl , _))   _ = refl
   hz c R enc (inj₂ (inj₁ refl))      _ = refl
   hz c R enc (inj₂ (inj₂ (refl , _))) h = h

@@ -52,8 +52,9 @@ by adequacy. A module's namespace prefix tells you its tier.
 - **Denotation (spec)** — the *meaning*: `eval`'s observable extension via
   the trace monad, the source denotation `⟦_⟧ˢ`, and the observable
   `Behavior`. Self-contained — imports the kernel, nothing operational.
-  Typechecks escape-hatch-clean (`make denot-safe`): the only axioms are
-  `funext` + `bisimS-to-eq`; the residual domain contracts are the
+  Typechecks escape-hatch-clean (`make denot-safe`): the only axiom is
+  `funext` (`bisimS-to-eq` is gone, plan 0.159: the ν laws are stated up
+  to bisimilarity); the residual domain contracts are the
   SigOp/arith value specs.
 - **Operational (impl)** — the compiler proper: the abstract machine, the
   per-IR well-formedness proofs codegen needs (`Once.CCC.Machine.IR.*WF`),
