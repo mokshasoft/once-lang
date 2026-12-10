@@ -311,6 +311,7 @@ record MovedP (fs fs′ : FlatState) (loc : ValueLocation FS) (o b n : ℕ) : Se
     p-halt  : halted (floc fs′) ≡ halted (floc fs)
     p-log   : LocState.ev-log (floc fs′) ≡ LocState.ev-log (floc fs)
     p-in    : readReg (regs (floc fs′)) Input1 ≡ readReg (regs (floc fs)) Input1
+    p-io    : Registers.in1-ok (regs (floc fs′)) ≡ Registers.in1-ok (regs (floc fs))   -- D769: its bit too
     p-moved : ∀ k → k < n → slot fs′ (k + b) ≡ readLoc (floc fs) (offsetLoc loc (k + o))
     p-rest  : ∀ x → (∀ k → k < n → ¬ x ≡ k + b) → slot fs′ x ≡ slot fs x
     p-frame : ∀ f x → ¬ f ≡ current-frame (falloc fs) → stackMem (floc fs′) f x ≡ stackMem (floc fs) f x
@@ -335,12 +336,12 @@ mvPS-run′ : ∀ prog (fs : FlatState) (loc : ValueLocation FS) o b n → Seg p
          → Σ FlatState λ fs′ → FlatSteps prog (ln n) fs fs′ × MovedP fs fs′ loc o b n
 mvPS-run′ prog fs loc o b zero s h i io d gt nc rb =
   fs , [] , record { p-pc = refl ; p-alloc = refl ; p-ret = refl ; p-clo = refl ; p-link = refl ; p-heap = refl
-                   ; p-halt = refl ; p-log = refl ; p-in = refl ; p-moved = λ k () ; p-rest = λ x _ → refl ; p-frame = λ _ _ _ → refl }
+                   ; p-halt = refl ; p-log = refl ; p-in = refl ; p-io = refl ; p-moved = λ k () ; p-rest = λ x _ → refl ; p-frame = λ _ _ _ → refl }
 mvPS-run′ prog fs loc o b (suc n) (f₁ , f₂ , s) h i io d gt nc rb =
   fs′ , step-at _ (h , f₁) (loadat-step fs o i (gt 0 (s≤s z≤n)) e io) (step-at _ (h , f₂) (store-step _ b (infr-hd rb) refl) st)
   , record { p-pc = trans (p-pc M) (ln-pc n (fpc fs))
            ; p-alloc = p-alloc M ; p-ret = p-ret M ; p-clo = p-clo M ; p-link = p-link M
-           ; p-heap = p-heap M ; p-halt = p-halt M ; p-log = p-log M ; p-in = trans (p-in M) i′
+           ; p-heap = p-heap M ; p-halt = p-halt M ; p-log = p-log M ; p-in = trans (p-in M) i′ ; p-io = p-io M
            ; p-moved = moved ; p-rest = rest ; p-frame = frm }
   where
     v = proj₁ (d 0 (s≤s z≤n))
@@ -495,6 +496,7 @@ record MovedW (fs fs′ : FlatState) (loc : ValueLocation FS) (a o n : ℕ) : Se
     w-halt  : halted (floc fs′) ≡ halted (floc fs)
     w-log   : LocState.ev-log (floc fs′) ≡ LocState.ev-log (floc fs)
     w-in    : readReg (regs (floc fs′)) Input1 ≡ readReg (regs (floc fs)) Input1
+    w-io    : Registers.in1-ok (regs (floc fs′)) ≡ Registers.in1-ok (regs (floc fs))   -- D769: its bit too
     w-moved : ∀ k → k < n → readLoc (floc fs′) (offsetLoc loc (k + o)) ≡ slot fs (k + a)
     w-rest  : ∀ l → (∀ k → k < n → ¬ l ≡ offsetLoc loc (k + o)) → readLoc (floc fs′) l ≡ readLoc (floc fs) l
 open MovedW
@@ -511,12 +513,13 @@ mvSP-run′ : ∀ prog (fs : FlatState) (loc : ValueLocation FS) a o n → Seg p
          → Σ FlatState λ fs′ → FlatSteps prog (ln n) fs fs′ × MovedW fs fs′ loc a o n
 mvSP-run′ prog fs loc a o zero s h i io d gt ib nl nc ra =
   fs , [] , record { w-pc = refl ; w-alloc = refl ; w-ret = refl ; w-clo = refl ; w-link = refl
-                   ; w-halt = refl ; w-log = refl ; w-in = refl ; w-moved = λ k () ; w-rest = λ l _ → refl }
+                   ; w-halt = refl ; w-log = refl ; w-in = refl ; w-io = refl ; w-moved = λ k () ; w-rest = λ l _ → refl }
 mvSP-run′ prog fs loc a o (suc n) (f₁ , f₂ , s) h i io d gt ib nl nc ra =
   fs′ , step-at _ (h , f₁) (load-step fs a (infr-hd ra) e) (step-at _ (wh , f₂) (storeat-step fs₁ o i (gt 0 (s≤s z≤n)) nl (ib 0 (s≤s z≤n)) refl io) st)
   , record { w-pc = trans (w-pc M) (ln-pc n (fpc fs))
            ; w-alloc = w-alloc M ; w-ret = w-ret M ; w-clo = w-clo M ; w-link = w-link M
            ; w-halt = trans (w-halt M) (wl-halt (floc fs₁) (offsetLoc loc o) v) ; w-log = trans (w-log M) (LogPres.writeLoc-log {FS} (floc fs₁) (offsetLoc loc o) v) ; w-in = trans (w-in M) (wl-in (floc fs₁) (offsetLoc loc o) v)
+           ; w-io = trans (w-io M) (cong Registers.in1-ok (writeLoc-regs (floc fs₁) (offsetLoc loc o) v))
            ; w-moved = moved ; w-rest = rest }
   where
     v = proj₁ (d 0 (s≤s z≤n))

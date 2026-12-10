@@ -1093,7 +1093,7 @@ module Sim {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b →
   open Once.CCC.Machine.SMCore.AbstractExec {FS} using (freeMem; freeMem-miss)
   open FlatMachine {FS} using (block-base?)
   open import Relation.Binary.PropositionalEquality using (subst₂)
-  open MovedP using (p-pc; p-heap; p-in; p-alloc; p-moved; p-rest) renaming (p-halt to pm-halt)
+  open MovedP using (p-pc; p-heap; p-in; p-io; p-alloc; p-moved; p-rest) renaming (p-halt to pm-halt)
   open import Once.LinCore.MoveCode using (mvPS)
   import Once.LinCore.MoveCode
   open import Once.CCC.Machine.Locations using (AtDynamic)
@@ -1220,7 +1220,7 @@ module Sim {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b →
           fin : Σ FlatState (λ fs₂ → FlatSteps prog (nsteps wL) fs₁ fs₂ × MovedP fs₁ fs₂ (AtDynamic (cellLoc i 0)) 0 dst wL) → Goal
           fin (fs₂ , st₂ , P) =
             fs₃ ,
-            step-at fs₁ (h , f₀) (restore-step fs (bot ∸ 1) (in-fr (infr {fs = fs} Bf (top-in (budget φ) (ws S) 1 (≤-trans (c-sfit C) (m≤n+m (OP φ) (EP φ))))) 0 (s≤s z≤n)) ptrEq) (FlatSteps-++ st₂ (step-at fs₃ (h₂ , ffree) (ffree-step fs₂ (1 ⊔ wL) gate₂) [])) ,
+            step-at fs₁ (h , f₀) (restore-step fs (bot ∸ 1) (in-fr (infr {fs = fs} Bf (top-in (budget φ) (ws S) 1 (≤-trans (c-sfit C) (m≤n+m (OP φ) (EP φ))))) 0 (s≤s z≤n)) ptrEq) (FlatSteps-++ st₂ (step-at fs₃ (h₂ , ffree) (ffree-step fs₂ (1 ⊔ wL) gate₂ (p-io P)) [])) ,
             record { c-env  = envW-heap es (λ j k c → miss j k (nd j (lft′ {b = cnt v j + cntS os j} c)))
                                 (subst (λ r → EnvW r (slot fs₃) es) (sym (p-heap P))
                                   (envW-frame es (λ x x< → p-rest P x (λ k _ e → Data.Nat.Properties.<-irrefl e (<-≤-trans (env< x x<) (m≤n+m dst k)))) (c-env C)))
@@ -1282,7 +1282,7 @@ module Sim {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b →
       (λ k k< → trans (cong (λ z → rd (cellLoc i z)) (+-suc k o)) (trans (h (suc k) (s≤s k<)) (cong sm (sym (+-suc k src))))) s
 
   open import Once.LinCore.Moves {FS} using (alloc-step; mov-in-step; mov-out-step; mvSP-run; MovedW; module MovedW)
-  open MovedW using (w-pc; w-alloc; w-in; w-moved; w-rest)
+  open MovedW using (w-pc; w-alloc; w-in; w-io; w-moved; w-rest)
     renaming (w-halt to wm-halt)
   open import Once.LinCore.MoveCode using (mvSP)
   open import Once.CCC.Machine.SMCore using (instr-alloc-heap; mov-to-input; mov-to-output)
@@ -1364,7 +1364,7 @@ module Sim {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b →
           fin (fs₃ , st₃ , Wd) =
             fs₅ ,
             step-at fs₁ (h , f₀) (alloc-step fs (1 ⊔ wL)) (step-at fs₂ (h , f₁) (mov-in-step fs₁ refl)
-              (FlatSteps-++ st₃ (step-at fs₄ (h₃ , f₄) (mov-out-step fs₃ refl) (step-at fs₅ (h₃ , f₅) (store-step fs₄ (bot ∸ 1)
+              (FlatSteps-++ st₃ (step-at fs₄ (h₃ , f₄) (mov-out-step fs₃ (w-io Wd)) (step-at fs₅ (h₃ , f₅) (store-step fs₄ (bot ∸ 1)
                                                                                       (in-fr (infr {fs = fs₄} (subst (budget φ ≤_) (sym (cong AllocState.frame-slots (w-alloc Wd))) Bf)
                                                                                          (top-in (budget φ) (ws S) 1 (≤-trans fit (m≤n+m (OP φ) (EP φ))))) 0 (s≤s z≤n)) refl) [])))) ,
             record { c-env  = envW-heap es (λ j k c → hp (serial j) k (ne-env j c))

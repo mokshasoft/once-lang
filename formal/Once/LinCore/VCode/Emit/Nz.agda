@@ -90,8 +90,9 @@ module NzStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
 
   -- ★★ from a state whose `Output` holds the word: `out-nz`, then `put d`
   nz-core : ∀ d m fsB → MemRel B m fsB → LocState.halted (floc fsB) ≡ false → FitsC (col d) fsB
+          → Registers.out-ok (LocState.regs (floc fsB)) ≡ true
           → Res (nzRun (readReg (LocState.regs (floc fsB)) Output) m) fsB (runS (put d) (nzF fsB)) d
-  nz-core d m fsB R h Fd =
+  nz-core d m fsB R h Fd oo =
     subst (λ b′ → Res (nzRun x m) fsB (runS (put d) (if b′ then fsB else do-nz x fsB)) d) (sym h) (at x refl)
     where
       sB  = floc fsB
@@ -109,10 +110,12 @@ module NzStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
       bad : Res (faultM m) fsB (runS (put d) (flat-fault (record fsB { fpc = suc (fpc fsB) }))) d
       bad = inj₂ (stop _ (cong floc (runS-halted (put d) (flat-fault (record fsB { fpc = suc (fpc fsB) })) refl)))
       at : ∀ z → x ≡ z → Res (nzRun z m) fsB (runS (put d) (do-nz z fsB)) d
+      -- D769: `out-nz` checks `Output`'s bit, set on the flat side (`oo`)
       at (SV-Lit fits-int n) e =
-        from-fs {fsB = fs₁} {fs = fsB} (λ c → refl)
+        subst (λ G → Res (nzRun (SV-Lit fits-int n) m) fsB (runS (put d) (straight-at G (instr-reg-op out-nz) fsB)) d) (sym oo)
+        (from-fs {fsB = fs₁} {fs = fsB} (λ c → refl)
           (inj₁ (subst (λ w → Post m₁ fs₁ (runS (put d) fs₁) d (sv-nz w)) e
-                   (put-core d m₁ fs₁ (rel-flat (rel-regs _ R) (writeReg rgB Output (sv-nz x)) (suc (fpc fsB))) h Fd)))
+                   (put-core d m₁ fs₁ (rel-flat (rel-regs _ R) (writeReg rgB Output (sv-nz x)) (suc (fpc fsB))) h Fd refl))))
         where
           z  = SV-Lit fits-int n
           m₁ : Mem
@@ -142,7 +145,7 @@ module NzStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
                                  else readLoc s₀ (AtStack (cur al) js)) ≡ just x) es rs
       after : ∀ w → w ≡ x → Res (nzRun x m) fs (Q (record fs { floc = record s₀ { regs = writeReg rg Output w } ; fpc = suc (fpc fs) })) d
       after w e = subst (λ z → Res (nzRun z m) fs (Q fsB) d) e
-                    (from-fs {fsB = fsB} {fs = fs} (λ c → refl) (nz-core d m fsB (rel-flat R (writeReg rg Output w) (suc (fpc fs))) h Fd))
+                    (from-fs {fsB = fsB} {fs = fs} (λ c → refl) (nz-core d m fsB (rel-flat R (writeReg rg Output w) (suc (fpc fs))) h Fd refl))
         where
           fsB : FlatState
           fsB = record fs { floc = record s₀ { regs = writeReg rg Output w } ; fpc = suc (fpc fs) }

@@ -302,9 +302,10 @@ module FreeStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
 
   -- ★★ from a state whose `Output` and `Input1` hold the chain's ends: the chain free
   fc-core : ∀ j m fsB → MemRel B m fsB → LocState.halted (floc fsB) ≡ false
+          → Registers.out-ok (LocState.regs (floc fsB)) ≡ true → Registers.in1-ok (LocState.regs (floc fsB)) ≡ true
           → Res (vfcM (readReg (LocState.regs (floc fsB)) Output) (readReg (LocState.regs (floc fsB)) Input1) j m) fsB
                 (runS (instr-free-chain j ∷ []) fsB)
-  fc-core j m fsB R h =
+  fc-core j m fsB R h oo io =
     subst (λ b′ → Res V fsB (if b′ then fsB else flat-step-straight i fsB)) (sym h) (go (block-base? j x alm ∧ block-base? j y alm) refl)
     where
       sB  = floc fsB
@@ -346,19 +347,28 @@ module FreeStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
       fin false = inj₂ (record
         { v-halted = refl ; f-halted = refl
         ; end-eq = cong (λ b → b , true) (MemRel.lft-eq R) ; log-eq = MemRel.log-eq R })
-      go : ∀ b → (block-base? j x alm ∧ block-base? j y alm) ≡ b → Res V fsB (straight-at (block-base? j x al ∧ block-base? j y al) i fsB)
+      -- D769: the gate also checks both registers' bits (set by the VCode writes, `oo`/`io` on the flat side)
+      rgB = LocState.regs sB
+      gB  = block-base? j x al ∧ (block-base? j y al ∧ (Registers.out-ok rgB ∧ Registers.in1-ok rgB))
+      go : ∀ b → (block-base? j x alm ∧ block-base? j y alm) ≡ b → Res V fsB (straight-at gB i fsB)
       go b eb =
-        subst (λ b′ → Res (if b′ then V₁ else faultM (mem s′ alm)) fsB (straight-at (block-base? j x al ∧ block-base? j y al) i fsB)) (sym eb)
+        subst (λ b′ → Res (if b′ then V₁ else faultM (mem s′ alm)) fsB (straight-at gB i fsB)) (sym eb′)
           (subst (λ b′ → Res (if b then V₁ else faultM (mem s′ alm)) fsB (straight-at b′ i fsB))
-                 (sym (trans (cong (λ a → block-base? j x a ∧ block-base? j y a) (sym (MemRel.al-eq R))) eb))
+                 (sym (trans flat-eq eb′))
                  (fin b))
+        where
+          eb′ : (block-base? j x alm ∧ (block-base? j y alm ∧ true)) ≡ b
+          eb′ = trans (cong (block-base? j x alm ∧_) (Data.Bool.Properties.∧-identityʳ _)) eb
+          flat-eq : gB ≡ (block-base? j x alm ∧ (block-base? j y alm ∧ true))
+          flat-eq = trans (cong (λ a → block-base? j x a ∧ (block-base? j y a ∧ (Registers.out-ok rgB ∧ Registers.in1-ok rgB))) (sym (MemRel.al-eq R)))
+                          (cong₂ (λ u v → block-base? j x alm ∧ (block-base? j y alm ∧ (u ∧ v))) oo io)
 
   -- ★★ `vfreec f l j`'s code: `f`'s word into `Output`, `l`'s into `Input1`, the chain free
   vfreec-core : ∀ f l j x y m fs → MemRel B m fs → LocState.halted (floc fs) ≡ false → FitsC (col f) fs → FitsC (col l) fs
               → rdC fs (col f) ≡ just x → rdC fs (col l) ≡ just y → Res (vfcM x y j m) fs (runS (insC (vfreec f l j)) fs)
   vfreec-core f l j x y m fs R h Ff Fl rf rl =
     subst (Res (vfcM x y j m) fs) (sym (trans e₁ e₂))
-      (from-fs {fsB = fs₂} {fs = fs} (λ c → refl) (fc-core j m fs₂ (rel-flat R (writeReg (writeReg rg Output x) Input1 y) (suc (suc (fpc fs)))) h))
+      (from-fs {fsB = fs₂} {fs = fs} (λ c → refl) (fc-core j m fs₂ (rel-flat R (writeReg (writeReg rg Output x) Input1 y) (suc (suc (fpc fs)))) h refl refl))
     where
       s₀  = floc fs
       rg  = LocState.regs s₀

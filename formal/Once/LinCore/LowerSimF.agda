@@ -399,7 +399,7 @@ module SimF {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
                → MovedP fs fs′ (AtDynamic (cellLoc i 0)) o₀ b n
   moved-rebase {fs} {i = i} {o₀} M = record
     { p-pc = p-pc M ; p-alloc = p-alloc M ; p-ret = p-ret M ; p-clo = p-clo M ; p-link = p-link M ; p-heap = p-heap M
-    ; p-halt = p-halt M ; p-log = p-log M ; p-in = p-in M
+    ; p-halt = p-halt M ; p-log = p-log M ; p-in = p-in M ; p-io = p-io M
     ; p-moved = λ k k< → trans (p-moved M k k<)
                   (cong (λ z → LocState.heapMem (floc fs) (heap-loc (mkHeapRef (serial i)) z))
                         (trans (cong (_+ o₀) (Data.Nat.Properties.+-identityʳ k)) (sym (Data.Nat.Properties.+-identityʳ (k + o₀)))))
