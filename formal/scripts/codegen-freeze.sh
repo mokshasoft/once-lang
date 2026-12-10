@@ -222,7 +222,7 @@ case "${1:-}" in
     fi
     echo "codegen-freeze: the emitted code differs from the approved record ($LIST):"
     echo "  PROGRAM TARGET SETTING: before -> after (sha/NOBUILD, .s instructions, .text bytes, rc)"
-    join -a1 -a2 -e MISSING -o 0,1.2,1.3,1.4,1.5,2.2,2.3,2.4,2.5 \
+    LC_ALL=C join -a1 -a2 -e MISSING -o 0,1.2,1.3,1.4,1.5,2.2,2.3,2.4,2.5 \
       <(awk '{print $1"|"$2"|"$3, $4, $5, $6, $7}' "$old" | LC_ALL=C sort) \
       <(awk '{print $1"|"$2"|"$3, $4, $5, $6, $7}' "$WORK/record" | LC_ALL=C sort) \
       | awk '$2 != $6 || $5 != $9 { split($1, k, "|"); printf "  %s %s %s: %s %s %s %s -> %s %s %s %s\n", k[1], k[2], k[3], substr($2,1,12), $3, $4, $5, substr($6,1,12), $7, $8, $9 }' \

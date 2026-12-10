@@ -62,6 +62,7 @@ import Once.LinCore.VCode.Sim.Land.Observation
 import Once.LinCore.VCode.Sim.Land.CellFree
 import Once.LinCore.VCode.Sim.Land.NuFree
 import Once.LinCore.VCode.Sim.Land.Reclose
+import Once.LinCore.VCode.Sim.Land.FlatCall
 import Once.LinCore.VCode.Sim.Step.PrimDone
 import Once.LinCore.VCode.Machine.LoadCell
 open import Once.LinCore.VCode.Sim.PrimDone fmt bw using (PrimDone; primDone?)
@@ -83,7 +84,7 @@ open import Once.LinCore.Events.Semantics fmt ans bw using (ios)
 open import Once.LinCore.Events.Total fmt ans bw using (WTr)
 open import Once.LinCore.Machine.OpStep fmt ans bw using (module Agree; evsOf)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module Machine; module Step)
-open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; cellW; MuLay; muLay; lay-cell; lay-null)
+open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; cellW; MuLay; muLay; lay-cell; lay-null; flatK?)
 open import Once.LinCore.Lower fmt bw using (nameOf; idx; tl)
 open import Once.LinCore.Core.Values fmt bw using (wsz)
 open import Once.LinCore.VCode.Arm.ListSum.ImageRun fmt ans bw using (LIST)
@@ -161,6 +162,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Sim.Step.BlockCall.SB fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-callB)
   open Once.LinCore.VCode.Sim.Step.FoldCall.SS fmt ans bw {FS} ds f ldConst fr wordOf Pv fP using (SumArch)
   open Once.LinCore.VCode.Sim.Base.FoldCall.SM fmt ans bw {FS} ds f ldConst fr wordOf Pv fP using (land-call)
+  open Once.LinCore.VCode.Sim.Land.FlatCall.LF fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-flatOr)
 
   -- ★ a case's landing, as `BaseSim.step₀` gives it
   toAhead : ∀ {sh U′ sh′ U″} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m n t} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀} {m′ n′ σ k}
@@ -290,7 +292,9 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       ; s-case₂   = lift (λ inv kin b ag → land-case₂ inv b (land-disp₂ inv b))
       ; s-ecase₁  = λ q → lift (λ inv kin b ag → land-ecase₁ q inv b)
       ; s-ecase₂  = λ q → lift (λ inv kin b ag → land-ecase₂ q inv b)
-      ; s-call    = lift (λ inv kin b ag → land-call arch (λ ns → land-callB (λ p → o-fn p ns) inv b) inv (proj₁ kin) b)
+      ; s-call    = lift (λ inv kin b ag → land-call arch
+                       (λ ns → land-flatOr (flatK? _) refl (λ nf → land-callB nf (λ p → o-fn p ns) inv b) inv (proj₁ kin) b)
+                       inv (proj₁ kin) b)
       ; s-ret     = lift (λ inv kin b ag → land-ret inv b)
       ; s-reti    = lift (λ inv kin b ag → land-reti inv b)
       ; s-loop    = lift (λ inv kin b ag → land-loop inv b)

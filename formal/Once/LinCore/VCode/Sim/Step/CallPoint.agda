@@ -19,10 +19,10 @@ import Data.Nat
 import Data.Nat.Properties
 open import Data.List.Base using (List; []; _∷_; _++_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
-open import Data.Maybe.Base using (just)
-open import Data.Product.Base using (_,_)
+open import Data.Maybe.Base using (just; nothing)
+open import Data.Product.Base using (_,_; proj₁; proj₂)
 open import Data.Bool.Base using (false)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; subst; cong)
 open import Data.Unit.Base using (tt)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
@@ -47,6 +47,7 @@ open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; VCode; _⨾_; vcall; module Machine; module Step)
 open import Once.LinCore.VCode.Compile.Lower fmt bw
 open import Once.LinCore.VCode.Lowering.PointLowering fmt bw
+open import Once.LinCore.VCode.Lowering.BlocksGrow fmt bw using (Fin)
 open import Once.LinCore.Lower fmt bw using (nameOf; idx)
 open import Data.List.Membership.Propositional using (_∈_)
 import Once.LinCore.VCode.Sim.Relation
@@ -59,7 +60,8 @@ module SC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) where
   open ProgramW ds f (univ ds f) refl using (U; ncty)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf
-  open At U ncty using (VLow; vlow; module VLow; Next; module Next; nextAt; codeOf)
+  open At U ncty using (VLow; vlow; module VLow; Next; module Next; callJNext; codeOf)
+  open Lowering U ncty using (callJ; lowC)
   open Rel {FS} U wordOf using (W)
   open VRelW {FS} U wordOf using (VV; vbase)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; gets; set; Mem; module Mem)
@@ -95,13 +97,14 @@ module SC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   at-call : ∀ {E Es S U′ A} {κ : Key (bsig (just E) A (Bt int))} {k : Codeᴵ (E ∷ Es ∣ Bt int ∷ S) U′} {r : Ret U′ T₀}
               {es : Slots (E ∷ Es)} {v : MV A} {os : Stk S} {n σ}
+          → flatK? κ ≡ nothing
           → (V : VRelated (call κ ⨾ k) r (es ∥ v ∷ˢ os) n σ) → AtCall κ k r es v os σ (VRelated.v-θ V)
-  at-call {E = E} {Es = Es} {es = es} {v} {os} {σ = σ}
+  at-call {E = E} {Es = Es} {κ = κ} {k = k} {es = es} {v} {os} {σ = σ} nf
     record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow ((nE ∷ nEs) ∥ₙ (nV ∷ nOs)) (ei , ec) kk kg σL fi)
            ; v-here = (hc , hb , hf , (pe , (pV , pOs)) , ((bE , bEs) , (bV , bOs))) ; v-kr = kr ; v-run = ru } =
     record
       { g = _ ; κ∈ = ei ; g-at = refl ; aE = nE ; aV = nV ; c = c₀ ; cK = codeOf F (Next.L′ Nx)
-      ; at-code = trans hc (Next.at Nx)
+      ; at-code = trans hc (trans (cong (λ q → proj₁ (callJ nm κ (idx ei) K σL q)) nf) (Next.at Nx))
       ; argE = envN-see nE nEs es pe
       ; argV = pV
       ; after = λ x m′ {L} n′ fm oe os′ or hm′ → record
@@ -119,6 +122,9 @@ module SC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       ; after-θ = λ x m′ {L} n′ fm oe os′ or hm′ → refl }
     where
       c₀ = St.fresh σL
-      Nx = nextAt F L tt
+      nm = (nE ∷ nEs) ∥ₙ (nV ∷ nOs)
+      K = λ nm′ σ′ → lowC nm′ k ec kk σ′
+      -- (G1) not a flat copy: the call's code (over variables, D700)
+      Nx = callJNext F nm κ (idx ei) ec kg σL nothing (subst (λ q → Fin σL (proj₂ (callJ nm κ (idx ei) K σL q)) F) nf fi)
       up : c₀ ≤ suc c₀
       up = Data.Nat.Properties.n≤1+n c₀

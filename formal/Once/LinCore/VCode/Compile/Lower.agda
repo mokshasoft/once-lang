@@ -50,7 +50,8 @@ open import Once.LinCore.Image.Universe fmt bw
 open import Once.LinCore.Lower fmt bw using (nameOf; tl; idx; lentW; cmpOf; opSig; inMem)
 import Once.Arith.SigOp.Compare
 open import Once.LinCore.VCode.Syntax fmt
-open import Once.LinCore.CoreOpt.Rewrite fmt using (sumFold?)
+open import Once.LinCore.CoreOpt.Rewrite fmt using (sumFold?; wordsOnly)
+import Data.Bool
 open import Once.SigOp.Info using (module SigOpInfo)
 open import Once.LinCore.Core.FlatTypes using (int)
 open import Data.Integer using (ℤ; +_)
@@ -221,6 +222,29 @@ nullTag = 0
 -- a layer's tag at its non-nil side (`1 + G`: `inr`)
 consTag : ℕ
 consTag = 1
+
+------------------------------------------------------------------------
+-- ★ G1 (plan 0.159 T4d, bench/audit): A FLAT COPY OR FREE IS RENAMING. A type of words only (no cell
+-- anywhere in a value of it: `CoreOpt.Rewrite.wordsOnly`) is copied by its words and freed by nothing,
+-- so `call (kcopy A)` is the view's names as the result and `call (kfree A)` no names: no call, no code.
+-- The copy and free blocks of such a type stay in the table (a trampoline's `vcall` never names them:
+-- its call is lowered the same way); only the calls go.
+------------------------------------------------------------------------
+
+data FlatK : ∀ {σ} → Key σ → Set where
+  fcopy : ∀ {A} → Data.Bool.T (wordsOnly A) → FlatK (kcopy A)
+  ffree : ∀ {A} → Data.Bool.T (wordsOnly A) → FlatK (kfree A)
+
+flatIf : ∀ {σ} {κ : Key σ} (b : Bool) → (Data.Bool.T b → FlatK κ) → Maybe (FlatK κ)
+flatIf true  g = just (g tt)
+flatIf false g = nothing
+
+-- a key's flatness, decided
+flatK? : ∀ {σ} (κ : Key σ) → Maybe (FlatK κ)
+flatK? (kcopy A) = flatIf (wordsOnly A) fcopy
+flatK? (kfree A) = flatIf (wordsOnly A) ffree
+{-# CATCHALL #-}
+flatK? κ         = nothing
 
 -- (D736/D737) an op's buffer: its argument's and answer's words, at least one slot (an argument of no
 -- words is still addressed: the buffer's address), and an answer in memory addressed past the argument
@@ -499,6 +523,19 @@ module Lowering (U : Univ)
   withTop : ∀ {Es A B S} → Nms (Es ∣ A ∷ S) → Nm → Nms (Es ∣ B ∷ S)
   withTop (es ∥ₙ (a ∷ os)) b = es ∥ₙ (b ∷ os)
 
+  -- ★ G1: a direct call of block `j` by its key's flatness (`flatK?`): a flat free is no names, a flat copy the
+  -- view's names; else the call, by name (the top view's words, then the argument's). (Top level, so a proof
+  -- names it.)
+  callN : ∀ {Es A B S} → Nms (Es ∣ A ∷ S) → (κ : Key (bsig nothing A B)) → ℕ → Kont (Es ∣ B ∷ S) → St
+        → Maybe (FlatK κ) → VCode ℕ × St
+  callN nm κ j k σ (just (ffree w)) = k (withTop nm []) σ
+  callN {B = B} nm κ j k σ nothing  = callK (vcall (nameOf j) (topO nm)) (wsz B) (λ rs → k (withTop nm rs)) σ
+
+  callJ : ∀ {E Es A B S} → Nms (E ∷ Es ∣ A ∷ S) → (κ : Key (bsig (just E) A B)) → ℕ → Kont (E ∷ Es ∣ B ∷ S) → St
+        → Maybe (FlatK κ) → VCode ℕ × St
+  callJ nm κ j k σ (just (fcopy w)) = k (withTop nm (topE nm)) σ
+  callJ {B = B} nm κ j k σ nothing  = callK (vcall (nameOf j) (topE nm ++ topO nm)) (wsz B) (λ rs → k (withTop nm rs)) σ
+
   -- ★ a prim at its argument's names `a`, `kk` what follows on its result's: a renaming, or its code
   -- (D611: top level, so a proof names it)
   -- (D621: a node's construction and its layer's read branch at a null-nil layout: `muIn`, `muOut`)
@@ -567,10 +604,8 @@ module Lowering (U : Univ)
     xchgL (muLay F) (wsz L) (hdA (Nms.opdN nm)) (hdA (tlA (Nms.opdN nm)))
           (λ p′ old σ′ → k (Nms.envN nm ∥ₙ (p′ ∷ old ∷ tlA (tlA (Nms.opdN nm)))) σ′) σ
   -- calls: by name (the top view's words, then the argument's), through a cell's code word
-  lowI nm (call {bsig nothing A B} κ) κ∈ k σ =
-    callK (vcall (nameOf (idx κ∈)) (topO nm)) (wsz B) (λ rs → k (withTop nm rs)) σ
-  lowI nm (call {bsig (just E) A B} κ) κ∈ k σ =
-    callK (vcall (nameOf (idx κ∈)) (topE nm ++ topO nm)) (wsz B) (λ rs → k (withTop nm rs)) σ
+  lowI nm (call {bsig nothing A B} κ) κ∈ k σ = callN nm κ (idx κ∈) k σ (flatK? κ)
+  lowI nm (call {bsig (just E) A B} κ) κ∈ k σ = callJ nm κ (idx κ∈) k σ (flatK? κ)
   lowI nm (icall {B = B}) ev k σ = callK (vcallc (hd (topO nm)) 4 (topO nm)) (wsz B) (λ rs → k (withTop nm rs)) σ
   lowI nm (icallω {B = B}) ev k σ = callK (vcallc (hd (topE nm)) 1 (topE nm ++ topO nm)) (wsz B) (λ rs → k (withTop nm rs)) σ
   lowI nm (iobs ds {F = F}) ev k σ = callK (vcallc (hd (topO nm)) 1 (topO nm)) (wsz (LF∙ F (Nu F))) (λ rs → k (withTop nm rs)) σ
@@ -710,6 +745,35 @@ module Lowering (U : Univ)
   liveT : ℕ → Bool
   liveT j = any (j ≡ᵇ_) liveIdx
 
+  -- the copy trampoline's code after its cell, and its other names' count, by `m` (only these
+  -- differ: its name, parameters and blocks are the same)
+  copyBody : ∀ {T₀} → ℕ → ℕ → ℕ → Nm → Maybe (FlatK (kcopy T₀)) → VCode ℕ
+  copyBody j w c ns nothing =
+    let xs = Data.List.take w ns ; rs = Data.List.take w (Data.List.drop w ns)
+        qs = Data.List.drop (w + w) ns
+    in seqI (ldN c hdr xs) (vcall (nameOf j) xs rs ⨾ seqI (recloseIs c w rs qs) (ret (nth qs 0 ∷ [])))
+  copyBody j w c ns (just _) =
+    let xs = Data.List.take w ns ; qs = Data.List.drop w ns
+    in seqI (ldN c hdr xs) (seqI (recloseIs c w xs qs) (ret (nth qs 0 ∷ [])))
+
+  copyN : ∀ {T₀} → ℕ → Maybe (FlatK (kcopy T₀)) → ℕ
+  copyN w nothing  = w + w + 5
+  copyN w (just _) = w + 5
+
+  -- ★ D486: a cell type's copy trampoline: the contents copied by the block, a fresh cell with the same code
+  -- words; (G1) a flat contents' copy is its words, no call (the call lowered as `callJ` lowers it)
+  trampCm : ℕ → (T₀ : LTy) → Maybe (FlatK (kcopy T₀)) → VFun ℕ
+  trampCm j T₀ m = tfun j 0 (λ c as ns → copyBody j (wsz T₀) c ns m) (copyN (wsz T₀) m)
+
+  -- the free trampoline's code after the cell freed: the contents' free, or (G1, flat) nothing
+  freeTail : ∀ {T₀} → ℕ → Nm → Maybe (FlatK (kfree T₀)) → VCode ℕ
+  freeTail j xs nothing  = vcall (nameOf j) xs [] ⨾ ret []
+  freeTail j xs (just _) = ret []
+
+  -- a cell type's free trampoline: the contents out, the cell freed, then their free
+  trampFm : ℕ → (T₀ : LTy) → Maybe (FlatK (kfree T₀)) → VFun ℕ
+  trampFm j T₀ m = tfun j 0 (λ c as xs → seqI (ldN c hdr xs ++ vfree c (hdr + wsz T₀) ∷ []) (freeTail j xs m)) (wsz T₀)
+
   -- ★ block `j`'s trampoline (`Lower.tramp`): the cell's part, then the block
   tramp : ∀ {σ} (j : ℕ) → Key σ → List (VFun ℕ)
   -- one-shot body: the environment out of the cell, the cell freed, the block on it and the argument
@@ -732,22 +796,9 @@ module Lowering (U : Univ)
             (wP + wsz (LF∙ F (Nu F))) ∷ []
   -- ★ D486: a cell type's copy and free trampolines, only at a LIVE index (`Lower.liveT`)
   -- a copy: the contents copied by the block, a fresh cell with the same code words
-  tramp j (kcopy T₀) = if liveT j then trampC else []
-    where
-      w = wsz T₀
-      trampC : List (VFun ℕ)
-      trampC = tfun j 0 (λ c as ns →
-                 let xs = Data.List.take w ns ; rs = Data.List.take w (Data.List.drop w ns)
-                     qs = Data.List.drop (w + w) ns
-                 in seqI (ldN c hdr xs) (vcall (nameOf j) xs rs ⨾
-                    seqI (recloseIs c w rs qs) (ret (nth qs 0 ∷ []))))
-               (w + w + 5) ∷ []
+  tramp j (kcopy T₀) = if liveT j then trampCm j T₀ (flatK? (kcopy T₀)) ∷ [] else []
   -- a free: the contents out, the cell freed, then their free
-  tramp j (kfree T₀) = if liveT j then trampF else []
-    where
-      w = wsz T₀
-      trampF : List (VFun ℕ)
-      trampF = tfun j 0 (λ c as xs → seqI (ldN c hdr xs ++ vfree c (hdr + w) ∷ []) (vcall (nameOf j) xs [] ⨾ ret [])) w ∷ []
+  tramp j (kfree T₀) = if liveT j then trampFm j T₀ (flatK? (kfree T₀)) ∷ [] else []
   -- a fold is never called through a cell; the image's trampoline keys are not in the universe
   tramp j (kfold ds F alg) = []
   tramp j (kbfold ds F p alg) = []

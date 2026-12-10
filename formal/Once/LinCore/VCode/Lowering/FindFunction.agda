@@ -59,7 +59,7 @@ module FB {Γ} (ds : Defs Γ) (f : LTm Γ One One) {FS : FrameSemantics}
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) where
   open ProgramW ds f (univ ds f) refl using (U; ncty; blocks-all)
   open ProgramV ds f (univ ds f) refl using (funsOf; vprog; mainV)
-  open Lowering U ncty using (blockFun; sumFoldOr; lowBlock; tramp; sumFoldFun)
+  open Lowering U ncty using (blockFun; sumFoldOr; lowBlock; tramp; sumFoldFun; trampCm; trampFm)
   open In U using (BIn; lookupA)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (findFn)
 
@@ -95,12 +95,21 @@ module FB {Γ} (ds : Defs Γ) (f : LTm Γ One One) {FS : FrameSemantics}
     allIf true  xs a = a
     allIf false xs a = []
 
+  -- (G1) a cell's copy or free trampoline, its type flat or not
+  thunkC : ∀ j T₀ m → Thunk (trampCm j T₀ m)
+  thunkC j T₀ nothing  = λ _ → refl
+  thunkC j T₀ (just _) = λ _ → refl
+
+  thunkF : ∀ j T₀ m → Thunk (trampFm j T₀ m)
+  thunkF j T₀ nothing  = λ _ → refl
+  thunkF j T₀ (just _) = λ _ → refl
+
   tramp-thunk : ∀ {σ} j (κ : Key σ) → All Thunk (tramp j κ)
   tramp-thunk j (kbody1 _ _ _)   = (λ _ → refl) ∷ []
   tramp-thunk j (kbodyω _ _ _)   = (λ _ → refl) ∷ []
   tramp-thunk j (kobs _ _ _)     = (λ _ → refl) ∷ []
-  tramp-thunk j (kcopy _)        = allIf _ _ ((λ _ → refl) ∷ [])
-  tramp-thunk j (kfree _)        = allIf _ _ ((λ _ → refl) ∷ [])
+  tramp-thunk j (kcopy T₀)       = allIf _ _ (thunkC j T₀ (flatK? (kcopy T₀)) ∷ [])
+  tramp-thunk j (kfree T₀)       = allIf _ _ (thunkF j T₀ (flatK? (kfree T₀)) ∷ [])
   tramp-thunk j (kfold _ _ _)    = []
   tramp-thunk j (kbfold _ _ _ _) = []
   tramp-thunk j (ktr1 _ _ _)     = []

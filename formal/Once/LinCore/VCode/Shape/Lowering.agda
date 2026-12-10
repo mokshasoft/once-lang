@@ -1771,15 +1771,25 @@ module Cl (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   call-ok : ∀ {Ω Dk D σ Es S} (κ : Key σ) (ev : IIn (call {σ} {Es} {S} κ)) (nm : Nms (BSig.top σ ⊳ Es ∣ BSig.dom σ ∷ S))
             (k : Kont (BSig.top σ ⊳ Es ∣ BSig.cod σ ∷ S)) σ₀ → OkN D nm → Dk ⊆ D → KH Ω Dk k
           → Run Ω (St.blks σ₀) D (lowI nm (call κ) ev k σ₀)
-  call-ok {Ω} {Dk} {D} {bsig nothing A B} κ ev nm@(v ∥ₙ (a ∷ o)) k σ₀ (ov , ((sa , la) , oo)) dk kh =
-    callK-ok (vcall (nameOf (idx ev)) a) (wsz B) _ σ₀
-      (λ rs lr → sa , (λ ch → ch ev a rs la lr) , refl) (λ _ → refl) ⊆-refl
-      (kn-top nm k kh (ov , ((sa , la) , oo)) dk)
-  call-ok {Ω} {Dk} {D} {bsig (just E) A B} κ ev nm@((e ∷ v) ∥ₙ (a ∷ o)) k σ₀ (((se , le) , ov) , ((sa , la) , oo)) dk kh =
-    callK-ok (vcall (nameOf (idx ev)) (e ++ a)) (wsz B) _ σ₀
-      (λ rs lr → ⊆-app se sa , (λ ch → ch ev (e ++ a) rs (trans (Data.List.Properties.length-++ e) (cong₂ _+_ le la)) lr) , refl)
-      (λ _ → refl) ⊆-refl
-      (kn-top nm k kh (((se , le) , ov) , ((sa , la) , oo)) dk)
+  call-ok {Ω} {Dk} {D} {bsig nothing A B} κ ev nm@(v ∥ₙ (a ∷ o)) k σ₀ (ov , ((sa , la) , oo)) dk kh = go (flatK? κ)
+    where
+      kn = kn-top nm k kh (ov , ((sa , la) , oo)) dk
+      go : ∀ m → Run Ω (St.blks σ₀) D (callN nm κ (idx ev) k σ₀ m)
+      -- (G1) a flat free: the rest at no names
+      go (just (ffree w)) = kn [] σ₀ D refl ⊆-[] ⊆-refl
+      go nothing          =
+        callK-ok (vcall (nameOf (idx ev)) a) (wsz B) _ σ₀
+          (λ rs lr → sa , (λ ch → ch ev a rs la lr) , refl) (λ _ → refl) ⊆-refl kn
+  call-ok {Ω} {Dk} {D} {bsig (just E) A B} κ ev nm@((e ∷ v) ∥ₙ (a ∷ o)) k σ₀ (((se , le) , ov) , ((sa , la) , oo)) dk kh = go (flatK? κ)
+    where
+      kn = kn-top nm k kh (((se , le) , ov) , ((sa , la) , oo)) dk
+      go : ∀ m → Run Ω (St.blks σ₀) D (callJ nm κ (idx ev) k σ₀ m)
+      -- (G1) a flat copy: the rest at the view's names
+      go (just (fcopy w)) = kn e σ₀ D le se ⊆-refl
+      go nothing          =
+        callK-ok (vcall (nameOf (idx ev)) (e ++ a)) (wsz B) _ σ₀
+          (λ rs lr → ⊆-app se sa , (λ ch → ch ev (e ++ a) rs (trans (Data.List.Properties.length-++ e) (cong₂ _+_ le la)) lr) , refl)
+          (λ _ → refl) ⊆-refl kn
 
   icall-ok : ∀ {Ω Dk D Es g A B S} ev (nm : Nms (Es ∣ (Fn once g A B ⊗t A) ∷ S)) (k : Kont (Es ∣ B ∷ S)) σ₀
            → OkN D nm → Dk ⊆ D → KH Ω Dk k → Run Ω (St.blks σ₀) D (lowI nm icall ev k σ₀)

@@ -48,6 +48,7 @@ open import Once.LinCore.VCode.Check.Soundness fmt using (codeT; callI; callsC; 
 open import Once.LinCore.VCode.Emit.Names fmt using (refl-ᵇ)
 open import Once.LinCore.VCode.Check.DefinedBeforeUse fmt using (Sub; Closed)
 open import Once.LinCore.VCode.Check.Valid fmt using (mem-++ˡ)
+open import Data.Maybe.Base using (just; nothing)
 open import Once.LinCore.VCode.Shape.Scope fmt using (Sc; sc-weak; closed-of; mem-++′; _⊆_; ⟨_⟩; _∈ₙ_; ∈h; ∈t; ∈-++ʳ; ∈ₙ-mem; mem-∈ₙ; ⊆-all; ⊆-[]; ⊆-++ˡ; ⊆-ins)
 open import Once.LinCore.VCode.Shape.BlockFunction fmt ans bw {FS} using (argW)
 open import Once.LinCore.VCode.Compile.Lower fmt bw
@@ -85,7 +86,7 @@ private
 
 module T (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
          (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (VP : List (VFun ℕ)) where
-  open Lowering U ncty using (seqI; tfun; tramp; recloseIs; nth; liveT)
+  open Lowering U ncty using (seqI; tfun; tramp; recloseIs; nth; liveT; trampCm; trampFm)
   open Once.LinCore.VCode.Emit.Vop.VopShape fmt {FS} ldConst using (vopI)
   open Once.LinCore.VCode.Check.FromShape.P fmt {FS} ldConst k ro VP (Once.LinCore.VCode.Check.LivenessConverges.fix-ok fmt) using (Shape)
 
@@ -240,6 +241,29 @@ module T (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
     where
       K = vcall (nameOf j) xs rs ⨾ seqI (recloseIs c w rs qs) (ret (nth qs 0 ∷ []))
 
+  -- (G1) a flat contents' copy: loaded, a fresh cell of the same words, no call
+  body-copyF : ∀ (c : ℕ) as (xs qs : List ℕ) w
+             → BodyOK c as (seqI (ldN c hdr xs) (seqI (recloseIs c w xs qs) (ret (nth qs 0 ∷ []))))
+  body-copyF c as xs qs w =
+    sc-ldN c hdr xs (c ∷ as) K ∈h (sc-recl c w xs qs (xs ++ c ∷ as) (∈-++ʳ xs ∈h) (⊆-++ˡ xs))
+    , trans (codeT-seq (ldN c hdr xs) K) (codeT-seq (recloseIs c w xs qs) (ret (nth qs 0 ∷ [])))
+    , trans (calls-seq (ldN c hdr xs) K (pl-ldN c hdr xs)) (calls-seq (recloseIs c w xs qs) (ret (nth qs 0 ∷ [])) (pl-recl c w xs qs))
+    , trans (allI-seq (ldN c hdr xs) K (pl-ldN c hdr xs)) (allI-seq (recloseIs c w xs qs) (ret (nth qs 0 ∷ [])) (pl-recl c w xs qs))
+    where
+      K = seqI (recloseIs c w xs qs) (ret (nth qs 0 ∷ []))
+
+  -- (G1) a flat contents' free: loaded, the cell freed, nothing more
+  body-freeF : ∀ (c : ℕ) as (xs : List ℕ) wF → BodyOK c as (seqI (ldN c hdr xs ++ vfree c wF ∷ []) (ret []))
+  body-freeF c as xs wF =
+    subst (Sc S₀ (c ∷ as)) (sym (seqI-++ (ldN c hdr xs) (vfree c wF ∷ []) (ret [])))
+          (sc-ldN c hdr xs (c ∷ as) (vfree c wF ⨾ ret []) ∈h (⊆-all (∈-++ʳ xs ∈h ∷ []) , ⊆-[]))
+    , codeT-seq is (ret [])
+    , calls-seq is (ret []) pl
+    , allI-seq is (ret []) pl
+    where
+      is = ldN c hdr xs ++ vfree c wF ∷ []
+      pl = pl-++ (pl-ldN c hdr xs) ((refl , refl) ∷ [])
+
   ----------------------------------------------------------------------
   -- ★★ EVERY TRAMPOLINE, given its block's call of the key's widths passes (`CO`)
   ----------------------------------------------------------------------
@@ -286,8 +310,15 @@ module T (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
                            (CO (take (wsz (cty (F , S))) ns) (drop (wsz (cty (F , S))) ns)
                                (len-take (wsz (cty (F , S))) (wsz (LF∙ F (Nu F))) ns ln) (len-drop (wsz (cty (F , S))) (wsz (LF∙ F (Nu F))) ns ln)))
     ∷ []
-  tr-ok j (kcopy T₀) CO = ifAll (liveT j)
-    (tfun-shape j 0
+  tr-ok j (kcopy T₀) CO = ifAll (liveT j) (trC (flatK? (kcopy T₀)) ∷ [])
+    where
+    trC : ∀ m → ShR (trampCm j T₀ m)
+    trC (just _) = tfun-shape j 0
+      (λ c as ns → seqI (ldN c hdr (take (wsz T₀) ns))
+                        (seqI (recloseIs c (wsz T₀) (take (wsz T₀) ns) (drop (wsz T₀) ns)) (ret (nth (drop (wsz T₀) ns) 0 ∷ []))))
+      (wsz T₀ + 5)
+      (λ c as ns la ln → body-copyF c as (take (wsz T₀) ns) (drop (wsz T₀) ns) (wsz T₀))
+    trC nothing = tfun-shape j 0
       (λ c as ns → seqI (ldN c hdr (take (wsz T₀) ns))
                         (vcall (nameOf j) (take (wsz T₀) ns) (take (wsz T₀) (drop (wsz T₀) ns))
                          ⨾ seqI (recloseIs c (wsz T₀) (take (wsz T₀) (drop (wsz T₀) ns)) (drop (wsz T₀ + wsz T₀) ns))
@@ -301,13 +332,17 @@ module T (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
                                   (trans (Data.List.Properties.length-drop (wsz T₀) ns)
                                          (trans (cong (_∸ wsz T₀) (trans ln (Data.Nat.Properties.+-assoc (wsz T₀) (wsz T₀) 5)))
                                                 (Data.Nat.Properties.m+n∸m≡n (wsz T₀) (wsz T₀ + 5)))))))
-    ∷ [])
-  tr-ok j (kfree T₀) CO = ifAll (liveT j)
-    (tfun-shape j 0
+  tr-ok j (kfree T₀) CO = ifAll (liveT j) (trF (flatK? (kfree T₀)) ∷ [])
+    where
+    trF : ∀ m → ShR (trampFm j T₀ m)
+    trF (just _) = tfun-shape j 0
+      (λ c as xs → seqI (ldN c hdr xs ++ vfree c (hdr + wsz T₀) ∷ []) (ret []))
+      (wsz T₀)
+      (λ c as xs la lx → body-freeF c as xs (hdr + wsz T₀))
+    trF nothing = tfun-shape j 0
       (λ c as xs → seqI (ldN c hdr xs ++ vfree c (hdr + wsz T₀) ∷ []) (vcall (nameOf j) xs [] ⨾ ret []))
       (wsz T₀)
       (λ c as xs la lx → body-ldF j c as xs xs [] (hdr + wsz T₀) (⊆-++ˡ xs) (CO xs [] lx refl))
-    ∷ [])
   tr-ok j (kfold ds F alg)     CO = []
   tr-ok j (kbfold ds F q alg)  CO = []
   tr-ok j (ktr1 ds b γ)        CO = []

@@ -29952,3 +29952,21 @@ own SigOps.**
 - D754's "Open: the layer gate" item is closed. D758's gate note ("layer-gate fails as before") is superseded.
 
 - **The with/public gates (same night).** This branch's new with/rewrite clauses are rewritten without them: cong chains and shared exec lemmas (`fetch-exec`, `exec-*`, `je-exec`, `jump-to-exec`) generalised from lemmas that already had the rewrite. The one inherited `with` moved word for word from ImageUnique into ImageLabelsDistinct (T4b), and its baseline entry moved with it. The branch's new `public` re-exports are removed, and importers open what they use. The with-gate count fell from 3075 to 3023, and no baseline was raised. On a loaded machine MeaningProof, LiveRun and GlobalCall were over the 60 s cap. Rechecked alone on a quiet machine, all are within it: MeaningProof 57 s, LiveRun 11 s, GlobalCall 51 s.
+
+### D760 — G1: on `--vcode` a dup or drop of a flat type emits nothing (plan 0.159 T4d, the user, 2026-12-10)
+
+- **Why.** The T4d audit (`bench/audit/`) found that 88 of the Iter round's 162 `--vcode` instructions were calls to per-type dup/drop helpers for flat words and Unit. The hand target does no such work: a flat value is its own words.
+- **The rule.** A dup or drop of a flat type is a type with no heap cells (`CoreOpt.Rewrite.wordsOnly`: Int, Unit, Void, and sums, products and tags of these; never `Fn`, `Nu`, `μt`). On `--vcode` it lowers to nothing.
+  - A copy is the view's own names, and a drop leaves the unit at no names.
+  - The copy and free trampolines of a cell type with flat contents follow the same rule in their bodies. The proof relates them to the lowering of `call (kcopy X)`/`call (kfree X)` through the `r-tr` root.
+  - The decision lives only in the VCode lowering (`VCode.Compile.Lower.FlatK`/`flatK?`, applied in `Lowering.callN`/`callJ`). The image and the slot path are unchanged.
+- **Proof.** New `VCode.Sim.Land.FlatCall` (24 s): a flat call is a step the machine does not take (D673/D684). The image runs the copy or free block whole along an io-free path with no loops (`ahead-step`), and the machine is related at the path's end. It uses `copy-flat` (the copy of a flat value is itself) and `cnt-words` (a flat value holds no cell), so NoCopy, NoLeak and BoundedStack are unaffected in kind. The other changes are under `LinCore/VCode/` (lowering, shape, symbols, trampolines, landings). There are no postulates, no `with` and no `public`, and D700 is kept.
+- **Codegen** (the freeze, D757; approved at merge, plan 0.164 D5):
+  - 7920 builds change: 165 programs × the 48 `--vcode` settings. The slot path shows 0 changes, no build grows, and no exit code changes.
+  - Over those builds, `.s` instructions fall from 19.34 M to 15.99 M (−17.4 %) and `.text` from 79.0 MB to 64.6 MB (−18.2 %). With `--inline` the saving is −21 to −23 %.
+  - The nine unchanged programs have no flat dup or drop.
+- **Measured** (`bench/audit`, x86_64, `--vcode`, per round): iter 162 → 59, and the hand target is 4, so G2–G8 remain. Per use: pair 93 → 0, add 17 → 1, const 45 → 3. The `--vcode --inline` column equals `--vcode`, and the default path is unchanged.
+- **Left for later.**
+  - The flat copy/free block functions are still emitted, now unreferenced. Removing them needs a reachability argument over the function table, whose index proofs are keyed by position.
+  - Found while measuring: `codegen-freeze.sh` ran `join` without `LC_ALL=C`, so the listing of changed builds stopped at the first collation mismatch. The exit status was right. Fixed with this entry.
+- **Checked:** the VCodeCorrect roots on all three arches (50 s at most), Certified, the gates, `cabal test` 1033/1033, and the `--vcode` exit tests (96 pass; the three lent-fold aborts are D754's, the same before).

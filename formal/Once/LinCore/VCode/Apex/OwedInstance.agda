@@ -58,7 +58,7 @@ module Once.LinCore.VCode.Apex.OwedInstance
 open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; Sig; sig; LF∙; μt)
 open import Once.LinCore.Core.Values fmt bw using (wsz)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; vfun; module VFun; VBlock; module VBlock; _⨾_; jmp; brt; ret; leave; vmov; vld; vst; vaddr; valloc; vfree; vlit; vtag; vcode; vop; vnz; vcall; vcallc; vfreec; module Step)
-open import Once.LinCore.VCode.Compile.Lower fmt bw using (needC; needB; needOp; module Lowering; module ProgramV; cellW; muLay)
+open import Once.LinCore.VCode.Compile.Lower fmt bw using (needC; needB; needOp; module Lowering; module ProgramV; cellW; muLay; flatK?)
 open import Once.LinCore.Image.Universe fmt bw using (allK; univ; module ProgramW; module In; Univ; module Univ; cty)
 open import Once.LinCore.Image.Machine fmt bw using (Key; bsig; kbody1; kbodyω; kfold; kbfold; kobs; kcopy; kfree; ktr1; ktrω; ktro; ktrc; ktrf)
 open import Once.LinCore.Lower fmt bw using (nameOf)
@@ -178,7 +178,7 @@ module Made {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) where
   open ProgramW ds f (univ ds f) refl using (U; ncty; blocks-all)
   open ProgramV ds f (univ ds f) refl using (funsOf; mainV)
-  open Lowering U ncty using (mkFun; lowBlock; sumFoldFun; sumFoldOr; blockFun; tramp; tfun)
+  open Lowering U ncty using (mkFun; lowBlock; sumFoldFun; sumFoldOr; blockFun; tramp; tfun; trampCm; trampFm)
   open In U using (BIn)
   open Once.LinCore.VCode.Machine.FrameCoversCode.F fmt bw {FS} ldConst fr using (Made)
 
@@ -215,12 +215,21 @@ module Made {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     all-if true  a = a
     all-if false a = []
 
+  -- (G1) a cell's copy or free trampoline, its type flat or not
+  made-trC : ∀ j T₀ m → Made (trampCm j T₀ m)
+  made-trC j T₀ nothing  = refl
+  made-trC j T₀ (just _) = refl
+
+  made-trF : ∀ j T₀ m → Made (trampFm j T₀ m)
+  made-trF j T₀ nothing  = refl
+  made-trF j T₀ (just _) = refl
+
   made-tramp : ∀ {σ} j (κ : Key σ) → All Made (tramp j κ)
   made-tramp j (kbody1 _ _ _)   = refl ∷ []
   made-tramp j (kbodyω _ _ _)   = refl ∷ []
   made-tramp j (kobs _ _ _)     = refl ∷ []
-  made-tramp j (kcopy _)        = all-if _ (refl ∷ [])
-  made-tramp j (kfree _)        = all-if _ (refl ∷ [])
+  made-tramp j (kcopy T₀)       = all-if _ (made-trC j T₀ (flatK? (kcopy T₀)) ∷ [])
+  made-tramp j (kfree T₀)       = all-if _ (made-trF j T₀ (flatK? (kfree T₀)) ∷ [])
   made-tramp j (kfold _ _ _)    = []
   made-tramp j (kbfold _ _ _ _) = []
   made-tramp j (ktr1 _ _ _)     = []
