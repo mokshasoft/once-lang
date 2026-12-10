@@ -6,9 +6,21 @@
 # target's word size, which is the whole reason it exists: `emitF` here writes
 # FOUR bytes of `binary32` where the 64-bit targets write eight of `binary64`.
 #
-# Once x86-32 convention: the argument arrives in Input1 (%ecx). Both routines
-# preserve every role register — clos (%ebx), heap (%esi), scratch (%edx),
-# count (%edi) and Input1 itself — and return Unit (0) in Output (%eax).
+# Once x86-32 convention (`Once.Target.X86-32.ABI`, fastcall, D767): the
+# argument arrives in %ecx. Both routines preserve the callee-saved registers
+# (%ebx %esi %edi %ebp) and return Unit (0) in %eax.
+#
+# A WORST-CASE conforming callee (plan 0.111 S5, D769): before returning, both
+# overwrite the caller-saved %ecx and %edx, which the convention leaves
+# unspecified after a call, with a marker. An emitter that kept a live value in
+# one of them across an external call (S5's probe: a value in %edx) makes a
+# trace or exit test go red here; a stub that preserved them, as these did under
+# the old "the callee changes nothing" contract, hid it.
+
+.macro WORST_CASE_CALLEE
+    movl    $0x5eed0001, %ecx
+    movl    $0x5eed0002, %edx
+.endm
 
 .text
 
@@ -21,7 +33,7 @@
 .type emit, @function
 emit:
     pushl   %ebx
-    pushl   %ecx                # Input1 — must survive the call
+    pushl   %ecx                # the argument, read below
     pushl   %edx
     pushl   %esi
     pushl   %edi
@@ -39,6 +51,7 @@ emit:
     popl    %ecx
     popl    %ebx
     xorl    %eax, %eax          # return Unit (0)
+    WORST_CASE_CALLEE
     ret
 .size emit, .-emit
 
@@ -74,5 +87,6 @@ emitF:
     popl    %ecx
     popl    %ebx
     xorl    %eax, %eax
+    WORST_CASE_CALLEE
     ret
 .size emitF, .-emitF
