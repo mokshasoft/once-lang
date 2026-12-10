@@ -158,7 +158,7 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
     go-ok lIn k h hk          = h
     go-ok lOutμ k h hk        = h
     go-ok (lcata F owns alg) k h hk        = m1-ok {Q = λ t′ → P ds t′ ⊆ Z} (go alg k) (go-ok alg k h hk) (λ a q → q)
-    go-ok (lcata F (borrows p) alg) k h hk = onlyId-ok k (lcata F (borrows p) alg) h
+    go-ok (lcata F {at = a} (borrows p) alg) k h hk = onlyId-ok k (lcata F {at = a} (borrows p) alg) h
     go-ok (lclo F p) k h hk   = h
     go-ok (lapp p) k h hk     = h
     go-ok (lend b) k h hk     = m1-ok {Q = λ t′ → P ds t′ ⊆ Z} (go b (k⊗ k kid)) (go-ok b (k⊗ k kid) h (⊆++ hk ⊆[])) (λ a q → q)

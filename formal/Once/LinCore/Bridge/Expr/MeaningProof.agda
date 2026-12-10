@@ -49,6 +49,7 @@ import Once.Spec.Theory as Th
 open import Once.IRTy using (⌊wk₀⌋)
 open import Once.Type.Concrete using (con-base; con-fun)
 open import Once.Surface.Syntax
+open import Once.SourcePath using (SrcPath)
 open import Once.Surface.Map using (Map)
 open import Once.Spec.Sub using (_<:_; sub-void; sub-var; sub-unit; sub-int; sub-float; sub-arr; sub-*; sub-+; sub-μ; sub-ν)
 open import Once.Surface.CoerceIR using (coeIR; runCoe-dec; voidFree?; erase-eq; VoidFree)
@@ -811,9 +812,9 @@ module Main {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : IRT
   foldPF : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A B : Ty m} {f : Expr Γ Ψ (A ⇒[ G.mk-kind G.Many G.pure ] B)} (c : FDC f)
          → AlgIm c → PF (elaborate am f)
   foldPF {m = m} {Γ = Γ} (fdc (fc wf alg n)) q = pf-closed {A = ⌊ ⟦ Γ ↾ SC.zeroUsage ⟧ᶜ ⌋} (pf-cata wf (pf-∘ (imf-I q) (pi-restrict {Γ = SC.∅ {m}} (⊑ᵘ-*Many []))))
-  foldPF {Γ = Γ} (fdc-coe c vf h (fc wf alg n)) q =
-    subst (λ d → PF (runCoe-dec c d (elaborate am (closed {Γ = Γ} (cata wf alg))))) (sym h)
-          (pf-subst (erase-eq c vf) (foldPF {Γ = Γ} (fdc (fc wf alg n)) q))
+  foldPF {Γ = Γ} (fdc-coe c vf h (fc {at = a} wf alg n)) q =
+    subst (λ d → PF (runCoe-dec c d (elaborate am (closed {Γ = Γ} (cata {at = a} wf alg))))) (sym h)
+          (pf-subst (erase-eq c vf) (foldPF {Γ = Γ} (fdc (fc {at = a} wf alg n)) q))
 
   rdPI : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} {e : Expr Γ Ψ A} (d : Rd e) → PRd d → PI (elaborate am e)
   rdPI (rd-path d) pr-path = pth-I d
@@ -884,17 +885,17 @@ module Main {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : IRT
   -- ★ D522 (c): the fold read in place over a node means the owned fold's closure,
   -- built from the algebra's closure, applied to it (`Core.LentFold.Meaning.bcata≈`: no `Kμ`,
   -- the algebra cast to the shape, `subst-coh`)
-  foldCore : ∀ {m} {F : ST.Fun m} {Δₖ : KCtx m} {A : Ty m} (wf : WFFun Δₖ F) (n : NoMu (lf (I.eraseF F)))
+  foldCore : ∀ {m} {F : ST.Fun m} {Δₖ : KCtx m} {A : Ty m} {at : SrcPath} (wf : WFFun Δₖ F) (n : NoMu (lf (I.eraseF F)))
                (P : PUse {m} SC.∅) (X : LTm L (Co⁺ SC.∅ P) (Fn many act (ty (ST.⟦ F ⟧F A)) (ty A)))
-               (γ : Blk (lcata (lf (I.eraseF F)) owns (cast {L} (layerEq F wf A) refl (bev {g = act} {ty (ST.⟦ F ⟧F A)} {ty A}))))
+               (γ : Blk (lcata (lf (I.eraseF F)) {at = at} owns (cast {L} (layerEq F wf A) refl (bev {g = act} {ty (ST.⟦ F ⟧F A)} {ty A}))))
                (v : Mu (lf (I.eraseF F)))
            → Lᶜ δ (lul ∘l (drop ⊗l lid)
-                   ∘l lend (lcata (lf (I.eraseF F)) (borrows refl)
+                   ∘l lend (lcata (lf (I.eraseF F)) {at = at} (borrows refl)
                               (bsnd (cast {L} (sym (shapeL n (ty A))) refl (cast {L} (layerEq F wf A) refl (bev {g = act} {ty (ST.⟦ F ⟧F A)} {ty A})))))
                    ∘l ρl⁻ ∘l blift (atEmpty rs P X)) v tt
-             ≈ (Lᶜ δ (atEmpty rs P (llamω (lcata (lf (I.eraseF F)) owns (cast {L} (layerEq F wf A) refl (bev {g = act} {ty (ST.⟦ F ⟧F A)} {ty A}))) γ ∘l X)) tt tt
+             ≈ (Lᶜ δ (atEmpty rs P (llamω (lcata (lf (I.eraseF F)) {at = at} owns (cast {L} (layerEq F wf A) refl (bev {g = act} {ty (ST.⟦ F ⟧F A)} {ty A}))) γ ∘l X)) tt tt
                 >>=∞ λ cl → Lᶜ δ (apω {E = One} {g = act} {ty (ST.μ F)} {ty A}) tt (cl , v))
-  foldCore {F = F} {A = A} wf n [] X γ v =
+  foldCore {F = F} {A = A} {at = a₀} wf n [] X γ v =
     ≈-trans (bind-assoc _ _ _)
       (≈-trans (bind-assoc _ _ _)
         (≈-trans (bind-assoc _ _ _)
@@ -912,17 +913,17 @@ module Main {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : IRT
       FnT = Fn many act (ty (ST.⟦ F ⟧F A)) (ty A)
       K : ∀ (x : ⟦ FnT ⟧) (r : ⟦ ty A ⟧) → (Lᶜ δ (drop {A = FnT} {E = μt F′} ⊗l lid {A = ty A} {E = μt F′}) v (x , r) >>=∞ Lᶜ δ (lul {A = ty A} {E = μt F′}) v) ≈ return∞ r
       K x r = ≈-trans (>>=-cong (≈-trans ret-bind ret-bind) (λ _ → ≈-refl)) ret-bind
-      body : ∀ x → (fmap∞ (x ,_) (Lᶜ δ (lcata F′ (borrows refl) (bsnd (cast {L} (sym (shapeL n (ty A))) refl algO))) (v , x) tt)
+      body : ∀ x → (fmap∞ (x ,_) (Lᶜ δ (lcata F′ {at = a₀} (borrows refl) (bsnd (cast {L} (sym (shapeL n (ty A))) refl algO))) (v , x) tt)
                     >>=∞ λ y → Lᶜ δ (drop {A = FnT} {E = μt F′} ⊗l lid {A = ty A} {E = μt F′}) v y >>=∞ Lᶜ δ (lul {A = ty A} {E = μt F′}) v)
-                   ≈ Lᶜ δ (lcata F′ (borrows refl) (bsnd (cast {L} (sym (shapeL n (ty A))) refl algO))) (v , x) tt
+                   ≈ Lᶜ δ (lcata F′ {at = a₀} (borrows refl) (bsnd (cast {L} (sym (shapeL n (ty A))) refl algO))) (v , x) tt
       body x = ≈-trans (bind-assoc _ _ _) (≈-trans (>>=-cong ≈-refl (λ r → ≈-trans ret-bind (K x r))) bind-return)
 
   -- ★ D522 (c): a linked fold's closure, at the empty context, against its elaboration
   -- after the application's restriction
-  closedK : ∀ {m n} {Γ : Ctx m n} {Ψ₂ : Usage n} {F : ST.Fun m} {Δₖ : KCtx m} {A : Ty m} (wf : WFFun Δₖ F)
-              (alg : Expr SC.∅ [] (ST.⟦ F ⟧F A ⇒[ G.mk-kind G.Many G.pure ] A)) → Goal (cata wf alg)
-          → ∀ z → Lᶜ δ (atEmpty rs (pu alg) (Lq rs (cata wf alg))) tt tt
-                  ≈[ W (⌊ ST.μ F ⌋ I.⇛[ G.pure ] ⌊ A ⌋) ] evalᴰ fmt ρ (elaborate am (closed {Γ = Γ} (cata wf alg)) M.∘ restrictEnv {Γ = Γ} am (⊑ᵘ-+ˡ SC.zeroUsage (G.Many *ᵘ Ψ₂))) z
+  closedK : ∀ {m n} {Γ : Ctx m n} {Ψ₂ : Usage n} {F : ST.Fun m} {Δₖ : KCtx m} {A : Ty m} {at : SrcPath} (wf : WFFun Δₖ F)
+              (alg : Expr SC.∅ [] (ST.⟦ F ⟧F A ⇒[ G.mk-kind G.Many G.pure ] A)) → Goal (cata {at = at} wf alg)
+          → ∀ z → Lᶜ δ (atEmpty rs (pu alg) (Lq rs (cata {at = at} wf alg))) tt tt
+                  ≈[ W (⌊ ST.μ F ⌋ I.⇛[ G.pure ] ⌊ A ⌋) ] evalᴰ fmt ρ (elaborate am (closed {Γ = Γ} (cata {at = at} wf alg)) M.∘ restrictEnv {Γ = Γ} am (⊑ᵘ-+ˡ SC.zeroUsage (G.Many *ᵘ Ψ₂))) z
   closedK {Γ = Γ} {Ψ₂ = Ψ₂} wf alg g z =
     ≈R-≈ (relGOf (closedU (pu alg) (PU.agree-*Many (agree alg)) g) {tt} {tt} tt)
          (≈-sym (≈-trans (bind-pure (restrict-pure ρ am {Γ = Γ} (⊑ᵘ-+ˡ SC.zeroUsage (G.Many *ᵘ Ψ₂)) z)) ret-bind))
@@ -947,31 +948,31 @@ module Main {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : IRT
              (read-ok d (PU.⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q) aΦ (⊑ᵘ-trans (⊑ᵘ-trans (⊑ᵘ-*Many Ψ₂) (⊑ᵘ-+ʳ Ψ₁ (G.Many *ᵘ Ψ₂))) p) rx)
   -- ★ D522 (c): the fold read in place means the fold's closure applied to the path's end; the
   -- checker's coercions from a type to itself, on the function or the argument, are the identity (`coeId`)
-  read-ok {Γ = Γ} (rd-fold {Ψ₂ = Ψ₂} {f = f} {x = x} (fdc (fc {F = F} {A = A} wf alg n)) (fa-path px)) q aΦ p (ra , rx) =
-    read-closed f x x px refl (pthS {L = L} px (PU.⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q)) aΦ p (foldRd rs (fc wf alg n))
-                {K = atEmpty rs (pu alg) (Lq rs (cata wf alg))}
-                (closedK {Γ = Γ} {Ψ₂ = Ψ₂} wf alg (Lq-ok (cata wf alg) ra))
+  read-ok {Γ = Γ} (rd-fold {Ψ₂ = Ψ₂} {f = f} {x = x} (fdc (fc {F = F} {A = A} {at = a} wf alg n)) (fa-path px)) q aΦ p (ra , rx) =
+    read-closed f x x px refl (pthS {L = L} px (PU.⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q)) aΦ p (foldRd rs (fc {at = a} wf alg n))
+                {K = atEmpty rs (pu alg) (Lq rs (cata {at = a} wf alg))}
+                (closedK {Γ = Γ} {Ψ₂ = Ψ₂} wf alg (Lq-ok (cata {at = a} wf alg) ra))
                 (λ v → foldCore wf n (pu alg) (Lq rs alg) _ v)
-  read-ok {Γ = Γ} (rd-fold {Ψ₂ = Ψ₂} {f = f} {x = x} (fdc (fc {F = F} {A = A} wf alg n)) (fa-coe {x = x′} k vf h px)) q aΦ p (ra , rx) =
-    read-closed f x x′ px (coeId k vf h (elaborate am x′)) (pthS {L = L} px (PU.⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q)) aΦ p (foldRd rs (fc wf alg n))
-                {K = atEmpty rs (pu alg) (Lq rs (cata wf alg))}
-                (closedK {Γ = Γ} {Ψ₂ = Ψ₂} wf alg (Lq-ok (cata wf alg) ra))
+  read-ok {Γ = Γ} (rd-fold {Ψ₂ = Ψ₂} {f = f} {x = x} (fdc (fc {F = F} {A = A} {at = a} wf alg n)) (fa-coe {x = x′} k vf h px)) q aΦ p (ra , rx) =
+    read-closed f x x′ px (coeId k vf h (elaborate am x′)) (pthS {L = L} px (PU.⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q)) aΦ p (foldRd rs (fc {at = a} wf alg n))
+                {K = atEmpty rs (pu alg) (Lq rs (cata {at = a} wf alg))}
+                (closedK {Γ = Γ} {Ψ₂ = Ψ₂} wf alg (Lq-ok (cata {at = a} wf alg) ra))
                 (λ v → foldCore wf n (pu alg) (Lq rs alg) _ v)
-  read-ok {Γ = Γ} (rd-fold {Ψ₂ = Ψ₂} {f = f} {x = x} (fdc-coe cf vff hf (fc {F = F} {A = A} wf alg n)) (fa-path px)) q aΦ p (ra , rx) =
-    read-closed f x x px refl (pthS {L = L} px (PU.⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q)) aΦ p (foldRd rs (fc wf alg n))
-                {K = atEmpty rs (pu alg) (Lq rs (cata wf alg))}
-                (λ z → subst (λ T′ → Lᶜ δ (atEmpty rs (pu alg) (Lq rs (cata wf alg))) tt tt
+  read-ok {Γ = Γ} (rd-fold {Ψ₂ = Ψ₂} {f = f} {x = x} (fdc-coe cf vff hf (fc {F = F} {A = A} {at = a} wf alg n)) (fa-path px)) q aΦ p (ra , rx) =
+    read-closed f x x px refl (pthS {L = L} px (PU.⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q)) aΦ p (foldRd rs (fc {at = a} wf alg n))
+                {K = atEmpty rs (pu alg) (Lq rs (cata {at = a} wf alg))}
+                (λ z → subst (λ T′ → Lᶜ δ (atEmpty rs (pu alg) (Lq rs (cata {at = a} wf alg))) tt tt
                                      ≈[ W (⌊ ST.μ F ⌋ I.⇛[ G.pure ] ⌊ A ⌋) ] evalᴰ fmt ρ (T′ M.∘ restrictEnv {Γ = Γ} am (⊑ᵘ-+ˡ SC.zeroUsage (G.Many *ᵘ Ψ₂))) z)
-                             (sym (coeId cf vff hf (elaborate am (closed {Γ = Γ} (cata wf alg)))))
-                             (closedK {Γ = Γ} {Ψ₂ = Ψ₂} wf alg (Lq-ok (cata wf alg) ra) z))
+                             (sym (coeId cf vff hf (elaborate am (closed {Γ = Γ} (cata {at = a} wf alg)))))
+                             (closedK {Γ = Γ} {Ψ₂ = Ψ₂} wf alg (Lq-ok (cata {at = a} wf alg) ra) z))
                 (λ v → foldCore wf n (pu alg) (Lq rs alg) _ v)
-  read-ok {Γ = Γ} (rd-fold {Ψ₂ = Ψ₂} {f = f} {x = x} (fdc-coe cf vff hf (fc {F = F} {A = A} wf alg n)) (fa-coe {x = x′} k vf h px)) q aΦ p (ra , rx) =
-    read-closed f x x′ px (coeId k vf h (elaborate am x′)) (pthS {L = L} px (PU.⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q)) aΦ p (foldRd rs (fc wf alg n))
-                {K = atEmpty rs (pu alg) (Lq rs (cata wf alg))}
-                (λ z → subst (λ T′ → Lᶜ δ (atEmpty rs (pu alg) (Lq rs (cata wf alg))) tt tt
+  read-ok {Γ = Γ} (rd-fold {Ψ₂ = Ψ₂} {f = f} {x = x} (fdc-coe cf vff hf (fc {F = F} {A = A} {at = a} wf alg n)) (fa-coe {x = x′} k vf h px)) q aΦ p (ra , rx) =
+    read-closed f x x′ px (coeId k vf h (elaborate am x′)) (pthS {L = L} px (PU.⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q)) aΦ p (foldRd rs (fc {at = a} wf alg n))
+                {K = atEmpty rs (pu alg) (Lq rs (cata {at = a} wf alg))}
+                (λ z → subst (λ T′ → Lᶜ δ (atEmpty rs (pu alg) (Lq rs (cata {at = a} wf alg))) tt tt
                                      ≈[ W (⌊ ST.μ F ⌋ I.⇛[ G.pure ] ⌊ A ⌋) ] evalᴰ fmt ρ (T′ M.∘ restrictEnv {Γ = Γ} am (⊑ᵘ-+ˡ SC.zeroUsage (G.Many *ᵘ Ψ₂))) z)
-                             (sym (coeId cf vff hf (elaborate am (closed {Γ = Γ} (cata wf alg)))))
-                             (closedK {Γ = Γ} {Ψ₂ = Ψ₂} wf alg (Lq-ok (cata wf alg) ra) z))
+                             (sym (coeId cf vff hf (elaborate am (closed {Γ = Γ} (cata {at = a} wf alg)))))
+                             (closedK {Γ = Γ} {Ψ₂ = Ψ₂} wf alg (Lq-ok (cata {at = a} wf alg) ra) z))
                 (λ v → foldCore wf n (pu alg) (Lq rs alg) _ v)
 
   -- ★ the case's scrutinee and the arms' share: split off, or read in place
@@ -1349,11 +1350,11 @@ module Main {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : IRT
             ≈[ W B ] evalᴰ fmt ρ (subst (λ o → M.IR ((X I.⇛[ π ] B) I.* o) B) c (M.apply M.∘ M.⟨ M.fst , M.snd ⟩)) x′
   fold-ih refl {f , y} {f′ , y′} (wf , wy) = ≈R-≈ (wf wy) (≈-sym (bind-pure (≈-trans ret-bind ret-bind)))
 
-  rel-foldL : ∀ {m} {Δ : KCtx m} (F : Fun m) (wf : WFFun Δ F) (A : Ty m) {π} {e e′}
+  rel-foldL : ∀ {m} {Δ : KCtx m} (F : Fun m) (wf : WFFun Δ F) (A : Ty m) {π} {at : SrcPath} {e e′}
             → W (⌊ ST.⟦ F ⟧F A ⌋ I.⇛[ π ] ⌊ A ⌋) e e′ → ∀ {x x′} → W ⌊ ST.μ F ⌋ x x′
-            → Lᶜ δ (lcata (lf (I.eraseF F)) owns (cast (layerEq F wf A) refl (bev {g = grade π} {ty (ST.⟦ F ⟧F A)} {ty A}))) e x
+            → Lᶜ δ (lcata (lf (I.eraseF F)) {at = at} owns (cast (layerEq F wf A) refl (bev {g = grade π} {ty (ST.⟦ F ⟧F A)} {ty A}))) e x
               ≈[ W ⌊ A ⌋ ] evalᴰ fmt ρ (M.Cata (wf-⌊⌋ wf) (subst (λ o → M.IR ((⌊ ST.⟦ F ⟧F A ⌋ I.⇛[ π ] ⌊ A ⌋) I.* o) ⌊ A ⌋) (⌊⟧T-commute F A) (M.apply M.∘ M.⟨ M.fst , M.snd ⟩))) (e′ , x′)
-  rel-foldL F wf A {π} {e} {e′} we {x} {x′} wx =
+  rel-foldL F wf A {π} {_} {e} {e′} we {x} {x′} wx =
     ≈-≈R (cataC-≡ (lf (I.eraseF F))
             (λ y → trans (alg-eq (layerEq F wf A) e (coh⁻¹ (lf (I.eraseF F)) _ y))
                          (cong (λ c → ev δ c (e , coh⁻¹ (lf (I.eraseF F)) _ y))
@@ -1364,9 +1365,9 @@ module Main {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : IRT
             (subst (λ Z → P.IR L (Fn many (grade π) (ty (ST.⟦ F ⟧F A)) (ty A) ⊗t Z) (ty A)) (cong ⟪_⟫ (⌊⟧T-commute F A)) (P.apply {g = grade π}))
             (fold-ih (⌊⟧T-commute F A)) (we , wx))
 
-  ok-cata : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {F : Fun m} {Δₖ : KCtx m} {A : Ty m} {π}
-              (wf : WFFun Δₖ F) (alg : Expr Γ Ψ (ST.⟦ F ⟧F A ⇒[ G.mk-kind G.Many π ] A)) → Goal alg → Goal (cata wf alg)
-  ok-cata {Γ = Γ} {Ψ} {F} {A = A} {π} wf alg ra = rel-∘G (rel-cloL π _ (rel-foldL F wf A {π})) (rel-restrictU (agree alg) (agree (cata wf alg)) (⊑ᵘ-*Many Ψ) ra)
+  ok-cata : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {F : Fun m} {Δₖ : KCtx m} {A : Ty m} {π} {at : SrcPath}
+              (wf : WFFun Δₖ F) (alg : Expr Γ Ψ (ST.⟦ F ⟧F A ⇒[ G.mk-kind G.Many π ] A)) → Goal alg → Goal (cata {at = at} wf alg)
+  ok-cata {Γ = Γ} {Ψ} {F} {A = A} {π} {a₀} wf alg ra = rel-∘G (rel-cloL π _ (rel-foldL F wf A {π} {a₀})) (rel-restrictU (agree alg) (agree (cata {at = a₀} wf alg)) (⊑ᵘ-*Many Ψ) ra)
 
   -- ★ THE UNFOLD. A cast of the identity returns its input, moved
   cast-id : ∀ {X Y : LTy} (q : X ≡ Y) (v : ⟦ X ⟧) → Lᶜ δ (cast {L} {One} refl q (lid {A = X})) tt v ≡ return∞ (subst ⟦_⟧ q v)

@@ -19,6 +19,7 @@ open import Data.String using (String; _++_; intersperse)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.SigOp.Info using (module SigOpInfo)
 open import Once.LinCore.Core.Syntax fmt
+open import Once.SourcePath using (showPath)
 open import Once.LinCore.CoreOpt.Rewrite fmt using (SV; sv-unit; sv-pair; sv-inl; sv-inr; sv-var; sv-int; sv-op; sev; envOf; isAdd)
 import Data.Bool
 open import Once.LinCore.Core.FlatTypes using (int; float)
@@ -101,11 +102,11 @@ showTm lzero          = "zero"
 showTm ldist          = "dist"
 showTm lIn            = "In"
 showTm lOutμ          = "Out"
-showTm (lcata F {A = A} {E = E} owns alg) =
-  "(cata " ++ showLF F ++ " →" ++ carrierS A ++ " [nil: " ++ showMSV (sev alg (envOf E) (sv-inl sv-unit))
+showTm (lcata F {A = A} {E = E} {at = a} owns alg) =
+  "(cata@" ++ showPath a ++ " " ++ showLF F ++ " →" ++ carrierS A ++ " [nil: " ++ showMSV (sev alg (envOf E) (sv-inl sv-unit))
   ++ " cons: " ++ showMSV (sev alg (envOf E) (sv-inr (sv-pair (sv-var 0) (sv-var 1)))) ++ "] "
   ++ showTm alg ++ ")"
-showTm (lcata F (borrows _) alg) = p1 "bcata" (showTm alg)
+showTm (lcata F {at = a} (borrows _) alg) = p1 ("bcata@" ++ showPath a) (showTm alg)
 showTm (lclo F p)     = p1 "clo" (labS p)
 showTm (lapp p)       = p1 "app" (labS p)
 showTm (lend b)       = p1 "lend" (showTm b)

@@ -32,6 +32,7 @@ module Once.LinCore.VCode.Arm.ListSum.ImageRun
   where
 
 open import Once.LinCore.Core.Syntax fmt
+open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.CoreOpt.Rewrite fmt using (SV; sv-unit; sv-pair; sv-inl; sv-inr; sv-var; sv-int; sv-op; sev; envOf;
   sumFold?; whenB; isIntList; isInt; constOf; addOf; addIf; isAdd; m2)
 open import Once.LinCore.CoreOpt.SymbolicRun fmt ans bw using (Asg; Mt; m-unit; m-pair; m-inl; m-inr; m-var; m-int; Out; sound; m2-inv; nio-++)
@@ -246,28 +247,28 @@ private
   nilR m-int = f-nil
 
 -- the fold's run on a list, its value, nothing shown, plain
-record FOut {Γ} (ds : Defs Γ) {E} (alg : Tm Γ E (LF∙ LIST (Bt int)) (Bt int)) (s : Sig) (hf : Bool) (c : ℤ)
+record FOut {Γ} (ds : Defs Γ) {E} (at : SrcPath) (alg : Tm Γ E (LF∙ LIST (Bt int)) (Bt int)) (s : Sig) (hf : Bool) (c : ℤ)
             (e : MV E) (v : MV (μt LIST)) (n : ℕ) : Set where
   constructor fout
   field
     {w}  : MV (Bt int)
     {n′} : ℕ
     {t}  : Trace
-    run  : Run ds (lcata LIST owns alg) e v n (gives w n′) t
+    run  : Run ds (lcata LIST {at = at} owns alg) e v n (gives w n′) t
     fr   : FoldR s hf c (elems v) (er w)
     nio  : ios t ≡ []
     pl   : Plain run
     r0   : rounds run ≡ 0     -- ★ D704: it enters no loop
 
 -- ★ the recognised fold runs on any list
-sumRun : ∀ {Γ} {ds : Defs Γ} {E} {alg : Tm Γ E (LF∙ LIST (Bt int)) (Bt int)} {c s hf}
-       → SumAlg alg c s hf → (e : MV E) (v : MV (μt LIST)) (n : ℕ) → FOut ds alg s hf c e v n
+sumRun : ∀ {Γ} {ds : Defs Γ} {E} {at} {alg : Tm Γ E (LF∙ LIST (Bt int)) (Bt int)} {c s hf}
+       → SumAlg alg c s hf → (e : MV E) (v : MV (μt LIST)) (n : ℕ) → FOut ds at alg s hf c e v n
 sumRun {ds = ds} {alg = alg} sa e (mmu i (minl mone)) n =
   let o = sound {σ = σT} {ds = ds} alg {e = e} {v = minl mone} n (SumAlg.nilS sa) (env-mt (λ _ _ → tt) e) (m-inl m-unit)
   in fout (r-cata late (m-inl (fm-gives m-one)) (go-on (Out.run o))) (nilR (Out.mt o))
           (trans (ios-late (Out.t o) i (gives (Out.w o) (Out.n′ o))) (Out.nio o)) ((_ , refl) , (tt , Out.pl o)) (Out.r0 o)
-sumRun {ds = ds} {alg = alg} sa e (mmu i (minr (mpair (mbase h) tl))) n =
-  let r = sumRun sa e tl n
+sumRun {ds = ds} {at = a₀} {alg = alg} sa e (mmu i (minr (mpair (mbase h) tl))) n =
+  let r = sumRun {at = a₀} sa e tl n
       o = sound {σ = σL h (er (FOut.w r))} {ds = ds} alg {e = e} {v = minr (mpair (mbase h) (FOut.w r))} (FOut.n′ r) (SumAlg.consS sa) (env-mt (λ _ _ → tt) e)
                 (m-inr (m-pair (m-var refl) (m-var refl)))
   in fout (r-cata late (m-inr (fm-gives (m-pair m-b (go-on (fm-gives (m-id (FOut.run r))))))) (go-on (Out.run o)))

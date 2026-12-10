@@ -30,6 +30,7 @@ open import Once.LinCore.Core.FlatTypes using (Base)
 module Once.LinCore.Events.RunOps (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
 open import Once.LinCore.Core.Syntax fmt
+open import Once.SourcePath using (unplaced)
 open import Once.LinCore.Core.FlatTypes using (funit; fvoid; fw; _f*_; _f+_; Base)
 open import Once.LinCore.Core.Meaning fmt ans
 open import Once.LinCore.Events.Semantics fmt ans bw
@@ -297,8 +298,9 @@ module _ (D : Sig → Set) where
     run-ok (r-cut r q) tm ek vk = proj₁ (run-ok r tm ek vk) , tt
     run-ok (r-tmp r w p) tm ek vk = run-ok r tm ek vk
 
+    -- (T3b: `TmOK` does not read a fold's source path, so `unplaced` stands for every one)
     map-ok : ∀ {Γ} {ds : Defs Γ} {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {G x n o t}
-             (rm : RunMap ds F alg e G x n o t) → TmOK ds (lcata F owns alg) → VOk e → VOk x → CutsInM D rm × OutOK o
+             (rm : RunMap ds F alg e G x n o t) → TmOK ds (lcata F {at = unplaced} owns alg) → VOk e → VOk x → CutsInM D rm × OutOK o
     map-ok (m-id r) tm ek vx = run-ok r tm ek vx
     map-ok m-one tm ek vx = tt , vx
     map-ok m-b tm ek vx = tt , vx
@@ -316,7 +318,7 @@ module _ (D : Sig → Set) where
 
     -- ★ D520: a lent layer's walk: each child's run on `e` and the child, a unit given
     map-okB : ∀ {Γ} {ds : Defs Γ} {E A F p} {alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A} {e : MV E} {G x n o t}
-              (rm : RunMapB ds F p alg e G x n o t) → TmOK ds (lcata F (borrows p) alg) → VOk e → VOk x → CutsInMB D rm × OutOK o
+              (rm : RunMapB ds F p alg e G x n o t) → TmOK ds (lcata F {at = unplaced} (borrows p) alg) → VOk e → VOk x → CutsInMB D rm × OutOK o
     map-okB (b-id r) tm ek vx = run-ok r tm (vx , ek) tt
     map-okB b-one tm ek vx = tt , tt
     map-okB b-b tm ek vx = tt , vx

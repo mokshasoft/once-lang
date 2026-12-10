@@ -639,8 +639,8 @@ mutual
   faithful {Γ = Γ} (closed {A = A} e) {dγ} r =
     retargetˡ (force-∘ {_} {Unit} {A} {⟦ Γ ↾ zeroUsage ⟧ᶜ} {elaborate IR.Heap e} {terminal} {dγ} {tt} (now-terminal {_} {⟦ Γ ↾ zeroUsage ⟧ᶜ} dγ)) (faithful e {tt} {tt} tt)
   -- Plan 0.113 B1: the (co)algebra reads the environment through `⊑ᵘ-*Many`.
-  faithful {Γ = Γ} (cata {Ψ = Ψ} {F = F} {A = A} {π = π} wf alg) {dγ} {dγ′} r =
-    FL.cata-body {Γ = Γ} wf alg dγ dγ′ (ih∘ (⊑ᵘ-*Many Ψ) alg r)
+  faithful {Γ = Γ} (cata {Ψ = Ψ} {F = F} {A = A} {π = π} {at = a₀} wf alg) {dγ} {dγ′} r =
+    FL.cata-body {Γ = Γ} {at = a₀} wf alg dγ dγ′ (ih∘ (⊑ᵘ-*Many Ψ) alg r)
   faithful {Γ = Γ} (ana {Ψ = Ψ} {F = F} {A = A} {π₀ = π₀} {φ = φ} wf coalg) {dγ} {dγ′} r =
     FL.ana-body {Γ = Γ} {π₀ = π₀} {φ = φ} wf coalg dγ dγ′ (ih∘ (⊑ᵘ-*Many Ψ) coalg r)
   -- the loop: the round reads the environment through `⊑ᵘ-*Many`, as `ana`'s coalgebra.

@@ -81,7 +81,7 @@ open import Once.Compile.Source using (CompiledSrc; mkCompiledSrc; module Compil
 open CompiledSrc using (csName; csType; csSrc)
 import Once.LinCore.Bridge.Program.Build
 open import Once.LinCore.Bridge.Program.Linked fmt using (TypeIn; type-there; BareName; NamesOK; module Walk)
-open import Once.LinCore.Inline.Defs using (Bodies; pass; inl; inlCs; addBody; nameOf; closedOf)
+open import Once.LinCore.Inline.Defs using (Bodies; pass; inl; inlCs; addBody; nameOf; closedOf; rootOf)
 open import Once.LinCore.Inline.Pass using (Same; module RefsKept)
 open import Once.LinCore.Inline.Bridged fmt using (type-same)
 import Once.LinCore.Inline.Sim
@@ -360,11 +360,11 @@ step bs s (mkCompiledSrc n T (src {Γ = Γ ▸ A} () am o e)) o≡ r bn fr inv
 step bs {acc} {accᵢ} s (mkCompiledSrc n T (src {Γ = ∅} {Ψ = []} refl am o e)) refl r (y , refl) fr inv = record
   { re = re′
   ; qt = qt′
-  ; bo = add-inv (d c) y T (just (inl bs e)) bs (MAll.just new) (All.map (λ {b} i → old b i) (Inv.bo inv))
+  ; bo = add-inv (d c) y T (just (inl bs (rootOf c) e)) bs (MAll.just new) (All.map (λ {b} i → old b i) (Inv.bo inv))
   }
   where
     c  = mkCompiledSrc (bare y) T (src refl am false e)
-    cᵢ = mkCompiledSrc (bare y) T (src refl am false (inl bs e))
+    cᵢ = mkCompiledSrc (bare y) T (src refl am false (inl bs (rootOf c) e))
 
     module SimA = Once.LinCore.Inline.Sim fmt (Env accᵢ) (Env acc) (proj₂ (Inv.re inv))
     module S = Once.LinCore.Inline.Step fmt (Env accᵢ) (Env acc) (Inv.re inv)
@@ -413,16 +413,16 @@ step bs {acc} {accᵢ} s (mkCompiledSrc n T (src {Γ = ∅} {Ψ = []} refl am o 
                    (weakʳ (ET.irE c) (ET.tblOf acc) (apart acc fr) (refIR T′ (bare f)) (type-linked acc tf) {tt} {tt} tt))
 
     -- ★ the body kept now: the reference `y` at `T` becomes the inlined body (S1)
-    rᵢ : Refs (DeclIn σ) (TypeIn accᵢ) (TypeIn accᵢ) (inl bs e)
+    rᵢ : Refs (DeclIn σ) (TypeIn accᵢ) (TypeIn accᵢ) (inl bs (rootOf c) e)
     rᵢ = K.refs-inl bs (All.map (λ i → proj₁ (proj₂ i)) (Inv.bo inv)) e
            (Refs-map {Ps = DeclIn σ} {Ps′ = DeclIn σ} {Pc = TypeIn acc} {Pp = TypeIn acc} {Pc′ = TypeIn accᵢ} {Pp′ = TypeIn accᵢ}
                      (λ x → x) (λ t → type-same s t) (λ t → type-same s t) e r)
 
-    new : BodyInv (cᵢ ∷ accᵢ) (c ∷ acc) (y , T , inl bs e)
+    new : BodyInv (cᵢ ∷ accᵢ) (c ∷ acc) (y , T , inl bs (rootOf c) e)
     new =
-      here (refl , refl) , weaken-refs (inl bs e) rᵢ ,
+      here (refl , refl) , weaken-refs (inl bs (rootOf c) e) rᵢ ,
       λ am′ → RelS-trans (RelD-trans ⌈ ⌊ T ⌋ ⌉)
-                (weakˡ (ET.irE cᵢ) (ET.tblOf accᵢ) (apart accᵢ frᵢ) (elaborate am′ (inl bs e)) (refs-linked accᵢ am′ (inl bs e) rᵢ) {tt} {tt} tt)
+                (weakˡ (ET.irE cᵢ) (ET.tblOf accᵢ) (apart accᵢ frᵢ) (elaborate am′ (inl bs (rootOf c) e)) (refs-linked accᵢ am′ (inl bs (rootOf c) e) rᵢ) {tt} {tt} tt)
                 (RelS-trans (RelD-trans ⌈ ⌊ T ⌋ ⌉)
                    (SimA.eval-sim (S.sim-inl am′ am bs hb e) {tt} {tt} tt)
                    (retargetˡ refl (abi-quiet T y (ET.tblOf acc) (elaborate am e ∘ id) (Quiet.is qM))))

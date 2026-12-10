@@ -167,8 +167,8 @@ module _ {m n} {Γ : Ctx m n} where
              → f ≈ˢ f′ → curry' {π₀ = π₀} f ≈ˢ curry' f′
   curry-congˢ ef σ rσ r = RelS-bind (ef σ rσ r) λ rf → relS-ret (λ ra → relS-ret (λ rb → rf (ra , rb)))
 
-  cata-congˢ : ∀ {Δₖ : KCtx m} {A : Ty m} {F : Fun m} {Ψ π} (wf : WFFun Δₖ F) {g g′ : Expr Γ Ψ (SpT.⟦ F ⟧F A ⇒[ mk-kind Many π ] A)}
-            → g ≈ˢ g′ → cata {Γ = Γ} wf g ≈ˢ cata wf g′
+  cata-congˢ : ∀ {Δₖ : KCtx m} {A : Ty m} {F : Fun m} {Ψ π} {at at′} (wf : WFFun Δₖ F) {g g′ : Expr Γ Ψ (SpT.⟦ F ⟧F A ⇒[ mk-kind Many π ] A)}
+            → g ≈ˢ g′ → cata {Γ = Γ} {at = at} wf g ≈ˢ cata {at = at′} wf g′
   cata-congˢ {A = A} {F = F} {π = π} wf eg σ rσ r =
     RelS-bind (eg σ rσ (restrict-rel {Γ = Γ} _ r)) λ ralg → relS-ret (cata-clo-rel {A = A} {F = F} {π = π} wf ralg)
 

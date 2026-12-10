@@ -37,19 +37,20 @@ open import Once.LinCore.Image.SimulationLoop fmt ans bw using (Ctx)
 open import Once.LinCore.Image.SimulationRun fmt ans bw using (simI; ios-erase)
 open import Once.LinCore.Events.Spends fmt ans bw using (rounds)
 open import Once.LinCore.VCode.Arm.ListSum.ImageRun fmt ans bw using (LIST; SumAlg; FOut; sumRun)
+open import Once.SourcePath using (SrcPath)
 
 -- ★ the fold's run, and the image's path through it from the context
-record SumPath {Γ} (ds : Defs Γ) {E} (alg : Tm Γ E (LF∙ LIST (Bt int)) (Bt int)) (s : Sig) (hf : Bool) (c : ℤ)
+record SumPath {Γ} (ds : Defs Γ) {E} (at : SrcPath) (alg : Tm Γ E (LF∙ LIST (Bt int)) (Bt int)) (s : Sig) (hf : Bool) (c : ℤ)
                (e : MV E) (v : MV (μt LIST)) (n : ℕ) (κ : Ctx e (Bt int)) : Set where
   constructor spath
   field
-    fo   : FOut ds alg s hf c e v n
-    path : OutI (compᴵ ds (lcata LIST owns alg) (Ctx.k κ)) (Ctx.ρ κ) (Ctx.es κ ∥ v ∷ˢ Ctx.os κ) n (FOut.t fo)
+    fo   : FOut ds at alg s hf c e v n
+    path : OutI (compᴵ ds (lcata LIST {at = at} owns alg) (Ctx.k κ)) (Ctx.ρ κ) (Ctx.es κ ∥ v ∷ˢ Ctx.os κ) n (FOut.t fo)
                 (Ctx.k κ) (Ctx.ρ κ) (Ctx.es κ ∥ FOut.w fo ∷ˢ Ctx.os κ) (FOut.n′ fo) (rounds (FOut.run fo))
     nio  : ios (OutI.mt path) ≡ []
 
-sumPath : ∀ {Γ} {ds : Defs Γ} {E} {alg : Tm Γ E (LF∙ LIST (Bt int)) (Bt int)} {c s hf}
-        → SumAlg alg c s hf → (e : MV E) (v : MV (μt LIST)) (n : ℕ) (κ : Ctx e (Bt int)) → SumPath ds alg s hf c e v n κ
+sumPath : ∀ {Γ} {ds : Defs Γ} {E} {at} {alg : Tm Γ E (LF∙ LIST (Bt int)) (Bt int)} {c s hf}
+        → SumAlg alg c s hf → (e : MV E) (v : MV (μt LIST)) (n : ℕ) (κ : Ctx e (Bt int)) → SumPath ds at alg s hf c e v n κ
 sumPath sa e v n κ =
   let fo = sumRun sa e v n
       p  = simI (FOut.run fo) (FOut.pl fo) κ

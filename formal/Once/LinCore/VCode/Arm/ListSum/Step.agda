@@ -58,6 +58,7 @@ open import Once.LinCore.Lower fmt bw using (nameOf; idx)
 open import Once.LinCore.Core.Values fmt bw using (wsz)
 open import Once.LinCore.VCode.Arm.ListSum.ImageRun fmt ans bw using (LIST; FOut; module FOut; sumFold-inv; sum-inv; SumAlg; module SumAlg)
 open import Once.LinCore.VCode.Arm.ListSum.ImagePath fmt ans bw using (SumPath; module SumPath; sumPath)
+open import Once.SourcePath using (unplaced)
 open import Once.LinCore.VCode.Sim.TopOperandOwned fmt ans bw using (Inj)
 open import Once.LinCore.VCode.Sim.AheadRun fmt ans bw using (ahead-step)
 open import Once.CCC.Label using (e-fn)
@@ -202,7 +203,7 @@ module ST {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                       ; inj′ = λ {h″} inv″ → subst (λ θ → Inj θ h″) (sym (trans (θ-subst (sym STEPS) REL) TH))
                                                (inj-less inj (held-drop es v (er w) os r inv inv″)) }
 
-        go : SumAlg alg c s hf → SumPath ds′ alg s hf c (see es) v n (ctx es refl os k r)
+        go : SumAlg alg c s hf → SumPath ds′ unplaced alg s hf c (see es) v n (ctx es refl os k r)
            → SumStep k r es os c′ r′ m′ n′ t σ
         go sa sp = split sa (OutI.steps (SumPath.path sp)) (SumPath.nio sp) (FOut.fr (SumPath.fo sp))
                      (trans (OutI.lp (SumPath.path sp)) (FOut.r0 (SumPath.fo sp)))

@@ -159,8 +159,8 @@ mutual
   go ldist k        = just ldist
   go lIn k          = just lIn
   go lOutμ k        = just lOutμ
-  go (lcata F owns alg) k        = m1 (lcata F owns) (go alg k)
-  go (lcata F (borrows p) alg) k = onlyId k (lcata F (borrows p) alg)
+  go (lcata F {at = a} owns alg) k = m1 (lcata F {at = a} owns) (go alg k)
+  go (lcata F {at = a} (borrows p) alg) k = onlyId k (lcata F {at = a} (borrows p) alg)
   go (lclo F p) k   = just (lclo F p)
   go (lapp p) k     = just (lapp p)
   go (lend b) k     = m1 lend (go b (k⊗ k kid))
@@ -411,7 +411,7 @@ optComp f q = f ∘l q
 opt (f ∘l g)       = optComp (opt f) (opt g)
 opt (f ⊗l g)       = opt f ⊗l opt g
 opt (lcase f g)    = lcase (opt f) (opt g)
-opt (lcata F w alg) = lcata F w (opt alg)
+opt (lcata F {at = a} w alg) = lcata F {at = a} w (opt alg)
 opt (lend b)       = lend (opt b)
 opt (blift f)      = blift (opt f)
 opt (bfst f)       = bfst (opt f)

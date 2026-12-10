@@ -58,6 +58,7 @@ open import Once.Surface.Properties using (erase-arg-usage)
 open import Once.Surface.Map
   using (Map; mp-id; mp-fst; mp-snd; mp-terminal; mp-inl; mp-inr; mp-initial; mp-apply; mp-In; mp-Out; mp-toFloat)
 open import Once.Surface.Syntax
+open import Once.SourcePath using (SrcPath)
 open import Once.Type.Concrete using (IsConcrete; con-base; con-fun)
 open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo)
 open import Once.Arith.SigOp.Builders using (numInfo; i2f-info; value-info; arrow-info)
@@ -570,9 +571,9 @@ data Pth {m n} {Γ : Ctx m n} : ∀ {Ψ : Usage n} {A : Ty m} → Expr Γ Ψ A �
 -- algebra serves the lent fold unchanged, `Core.LentFold.Layer`); indexed at any usage so
 -- that matching a `cata` (at `Many *ᵘ Ψ`) is not stuck
 data FC {m} : ∀ {Ψ : Usage 0} {T : Ty m} → Expr SC.∅ Ψ T → Set where
-  fc : ∀ {F : ST.Fun m} {Δₖ : ST.KCtx m} {A : Ty m} (wf : ST.WFFun Δₖ F)
+  fc : ∀ {F : ST.Fun m} {Δₖ : ST.KCtx m} {A : Ty m} {at : SrcPath} (wf : ST.WFFun Δₖ F)
          (alg : Expr SC.∅ [] (ST.⟦ F ⟧F A ⇒[ G.mk-kind G.Many G.pure ] A))
-     → NoMu (lf (I.eraseF F)) → FC (cata wf alg)
+     → NoMu (lf (I.eraseF F)) → FC (cata {at = at} wf alg)
 
 fc? : ∀ {m} {Ψ : Usage 0} {T : Ty m} (e : Expr SC.∅ Ψ T) → Maybe (FC e)
 fc? (cata {Ψ = []} {F = F} {π = G.fin G.pureᶠ} wf alg) = Data.Maybe.map (fc wf alg) (noMu? (lf (I.eraseF F)))
@@ -1388,9 +1389,9 @@ module _ {L : Cx} (rs : Rs L) where
   -- closure built and lent beside it (`μ ⊗ E`), the owned fold's algebra cast
   -- to the shape (`shapeL`), the closure freed after
   foldRd : ∀ {m} {Ψ : Usage 0} {A B : Ty m} {e : Expr SC.∅ Ψ (A ⇒[ G.mk-kind G.Many G.pure ] B)} → FC e → Tm L (ty A) One (ty B)
-  foldRd (fc {F = F} {A = A} wf alg n) =
+  foldRd (fc {F = F} {A = A} {at = a} wf alg n) =
     lul ∘l (drop ⊗l lid)
-    ∘l lend (lcata (lf (I.eraseF F)) (borrows refl)
+    ∘l lend (lcata (lf (I.eraseF F)) {at = a} (borrows refl)
                (bsnd (cast (sym (shapeL n (ty A))) refl (cast (layerEq F wf A) refl (bev {g = act} {ty (ST.⟦ F ⟧F A)} {ty A})))))
     ∘l ρl⁻ ∘l blift (atEmpty (pu alg) (Lq alg))
 
@@ -1694,8 +1695,8 @@ module _ {L : Cx} (rs : Rs L) where
     clo π₀ (llamωᶜ (apω ∘l lassoc) (gdB π (λ { refl → k-∘ k-apω k-assoc }))) k-lamωᶜ
     ∘l Lq f
   -- the fold: the algebra LENT to every layer, no copy per layer (the closure reads it: `llamω`)
-  Lq (cata {F = F} {A = A} {π = π} wfF alg) =
-    llamω (lcata (lf (I.eraseF F)) owns (cast (layerEq F wfF A) refl bev))
+  Lq (cata {F = F} {A = A} {π = π} {at = a} wfF alg) =
+    llamω (lcata (lf (I.eraseF F)) {at = a} owns (cast (layerEq F wfF A) refl bev))
           (gdL π (λ { refl → k-cata (k-cast (layerEq F wfF A) refl k-bev) }))
     ∘l Lq alg
   -- the unfold: the coalgebra and the seed, a ν

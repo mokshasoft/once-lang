@@ -87,6 +87,7 @@ open import Once.Spec.Context using () renaming (Ctx to SCtx)
 open import Once.Surface.Syntax as Surface using () renaming (Expr to SExpr)
 open import Once.Spec.Context using () renaming (_∷_ to _∷ᵘ_)
 open import Once.Surface.Elaborate as Elab using ()
+open import Once.SourcePath using (unplaced)
 
 open import Once.TypeCheck.Scope
 open import Once.TypeCheck.Classify
@@ -259,7 +260,7 @@ given-cata-dec : ∀ {m} (ctx : NamedCtx m) (alg : Syn.Expr) (F : Once.Spec.Type
                         ≡ (⟦ F ⟧F A Once.Spec.Type.⇒[ Once.Spec.Grade.mk-kind Once.Spec.Grade.Many π ] A))
                → GivenElabResult (NamedCtx.debruijn ctx) (Once.Spec.Type.μ F) π
 given-cata-dec ctx alg F π wfF X A k Ψ algE d fr (yes refl) = withUnit (failure (BuiltinTypeMismatch "cata")) π λ u →
-  success A (Once.Spec.Grade.Many Surface.*ᵘ Ψ) (Surface.cata wfF algE) (suc d) fr
+  success A (Once.Spec.Grade.Many Surface.*ᵘ Ψ) (Surface.cata {at = unplaced} wfF algE) (suc d) fr
 given-cata-dec ctx alg F π wfF X A k Ψ algE d fr (no _) = failure (BuiltinTypeMismatch "cata")
 
 given-cata : ∀ {m} (ctx : NamedCtx m) (alg : Syn.Expr) (F : Once.Spec.Type.Fun m) (π : Once.Spec.Grade.Purity)
@@ -1042,7 +1043,7 @@ givenCata-alg : ∀ {m} (ctx : NamedCtx m) (F : Once.Spec.Type.Fun m) (π : Once
               → Dec (⟦ F ⟧F A <: A₁) → Dec (π′ ⊑π π)
               → GivenElabResult (NamedCtx.debruijn ctx) (Once.Spec.Type.μ F) π
 givenCata-alg ctx F π w A₁ A π′ algE d fr (yes p) (yes o) =
-  success A _ (Surface.cata w (Surface.coerce (sub-arr {q = Once.Spec.Grade.Many} p (<:-refl A) o) algE)) (suc d) fr
+  success A _ (Surface.cata {at = unplaced} w (Surface.coerce (sub-arr {q = Once.Spec.Grade.Many} p (<:-refl A) o) algE)) (suc d) fr
 givenCata-alg ctx F π w A₁ A π′ algE d fr (no _) _ = failure (BuiltinTypeMismatch "cata")
 givenCata-alg ctx F π w A₁ A π′ algE d fr (yes _) (no _) = failure (BuiltinTypeMismatch "cata")
 givenCata-wf ctx F π nothing  r = failure (BuiltinTypeMismatch "cata")
@@ -1495,7 +1496,7 @@ mutual
   checkCataGo ctx alg F A π nothing = failure (BuiltinTypeMismatch "cata")
   checkCataGo ctx alg F A π (just wfF) with checkElab ctx alg (⟦ F ⟧F A ⇒ω⟨ π ⟩ A)
   ... | failure err = failure err
-  ... | success Ψ algE d fr = success _ (Surface.cata wfF algE) (suc d) fr
+  ... | success Ψ algE d fr = success _ (Surface.cata {at = unplaced} wfF algE) (suc d) fr
 
   -- `c-ana`: at `eff`, into `T∞ B` (the round a block); otherwise a stream.
   checkAnaOn ctx coalg _ (ana-at A π₀ F π ua) = checkAnaGo ctx coalg F A π₀ π (wfFun? (NamedCtx.kinds ctx) F)
