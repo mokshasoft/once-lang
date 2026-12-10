@@ -73,24 +73,11 @@ module Once.Adequacy.ArchCorrectness.RiscV64.ConcFlatSim
   (rsig-eq : ∀ {A B} (si : Once.SigOp.Info.SigOpInfo A B)
            → FrameSemantics.fs-rsig FS si ≡ Once.Arith.Machine.ThreeAddr.ThreeAddr.inline? Once.CCC.Target.RiscV64.RegSigop.arch si)
   (memop-eq : FrameSemantics.fs-memop FS ≡ Data.Bool.false)
-  -- THE SLOT ADDRESS DOES NOT WRAP (plan 0.70 class, D087). riscv64 has no
-  -- `lea`: it computes a slot's address with `addi`, a REAL add, so its
-  -- `block-step-lea-slot` needs a range fact that x86-64's route never had.
-  --
-  -- CONDITIONED ON `RunAt`, and it took the 2026-07-30 probe to put it there
-  -- (2026-08-16). Stated first without the run context — the engine's
-  -- `bs-lea-slot` field handed an arch only `(cc, h, ft)`, because that is
-  -- what it passed on x86-64 — and in that form it is REFUTABLE: a hand-picked
-  -- `prog ≡ lea-slot modulus ∷ []` satisfies the empty-view correspondence
-  -- while the conclusion says `modulus * 8 < modulus`. A correspondence does
-  -- not bound a slot INDEX; `RunAt` does. See `ResourceBounds.SlotAddrNoWrap`.
-  (slot-addr-no-wrap :
-     ∀ {hv : FCr.FlatCorrespondence.HeapView FS word-eq} (prog : AbstractTrace)
-       (fs : FlatMachine.FlatState {FS}) (s : RS.State) (slot : ℕ) (r : AbstractReg)
-     → RLr.RunLow o FS slot-size word-eq prog fs
-     → FSimr.CompiledCorrespondence.CompiledCorr o FS word-eq fmt-eq hv prog fs s
-     → FlatMachine.fetch {FS} prog (FlatMachine.FlatState.fpc {FS} fs) ≡ just (instr-load (s-addr-slot slot) r)
-     → RS.readReg (RS.State.regs s) sp + slot-to-disp slot < RS.W.modulus)
+  -- (THE SLOT ADDRESS DOES NOT WRAP — `slot-addr-no-wrap`, riscv64's `addi`
+  -- computing a slot's address, a real add — STOOD HERE as a parameter, D087
+  -- class. D765 continued: it is `InSpace.slot-range`, from the correspondence
+  -- (a frame ends at the next frame's base) and the run (the outermost frame
+  -- ends at a frame base, `FlatCore.OuterFrame`); see `riscv64-lea-slot`.)
   -- …AND THE REST OF THE FAMILY (plan 0.65 G2). Bundled as the two records
   -- `RiscV64/ResourceBounds` defines, exactly as x86-64 threads them (the three
   -- room bounds left with plan 0.123 A.4 step 5): resource bounds are PARAMETERS, never postulates
@@ -395,9 +382,10 @@ open import Once.Adequacy.ArchCorrectness.FlatCore.FlatComposition FS Instr
 --
 -- `bs-lea-slot` offers `(cc, h, ft, run)`. riscv64's block-step wants a range
 -- fact instead of the run context, and this is the arch converting one into
--- the other through its own resource parameter — the pattern the slice-2 note
--- described: the field is the ENGINE's interface, and an arch needing
--- something else derives it here.
+-- the other — once through a resource parameter, since D765 continued through
+-- a theorem (`InS.slot-range` over the run's `OFr.low-outer`). The pattern the
+-- slice-2 note described: the field is the ENGINE's interface, and an arch
+-- needing something else derives it here.
 --
 -- The `RunAt` is in that interface BECAUSE OF THIS ARCH (2026-08-16): without
 -- it the bound below is refutable, and x86-64 — which pays nothing, its `lea`
@@ -450,6 +438,7 @@ open import Once.Adequacy.ArchCorrectness.FlatCore.CompiledCorrespondence
        R.find-label blk-off blk-len R.exec R.W.modulus
   using (module InSpace)
 module InS = InSpace frame-range
+import Once.Adequacy.ArchCorrectness.FlatCore.OuterFrame as OFr
 open import Data.Nat.Properties using (+-comm)
 
 riscv64-lea-slot : ∀ {hv : HeapView} prog fs s r slot → CompiledCorr hv prog fs s
@@ -461,7 +450,7 @@ riscv64-lea-slot : ∀ {hv : HeapView} prog fs s r slot → CompiledCorr hv prog
                  → BlockStep hv prog fs s (instr-load (s-addr-slot slot) r)
 riscv64-lea-slot prog fs s r slot cc h ft lt run rr ok =
   block-step-lea-slot prog fs s r slot cc h ft lt
-    (slot-addr-no-wrap prog fs s slot r run cc ft) rr ok
+    (InS.slot-range slot cc (OFr.low-outer o FS slot-size word-eq prog fs run) lt) rr ok
 
 -- plan 0.123 B.4 α (D385): `addr-at k` is `addi t0, t0, 8k`; its no-wrap
 -- fact comes from the target being a mapped cell (below the frontier, which

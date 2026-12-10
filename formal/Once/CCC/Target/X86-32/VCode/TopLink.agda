@@ -5,7 +5,7 @@
 -- Once.CCC.Target.X86-32.VCode.TopLink (was `Target.X86-32.VTopLink`, T4b) — plan 0.159 (D750's left-over): ★ THE
 -- ARCH'S SIMULATION MEETS THE REGISTER PATH, BY DEFINITION.
 --
--- At `A = ArchCorrectness.X86-32.Sim.x86-32-sim o tbl₀ ι r l`:
+-- At `A = ArchCorrectness.X86-32.Sim.x86-32-sim o tbl₀ ι r`:
 --   * the arch's register facts (`VCode.RegisterAdd.rsig-x86-32`, `VCode.Instantiation.inst-x86-32`,
 --     `VCode.Instantiation.kg-x86-32`, stated at `x86-32-frame-semantics ι` and
 --     `RegSigop.reg-ops`) ARE the ones `VCode.Top.Flat` asks at `ArchSim.FS A`
@@ -51,24 +51,23 @@ import Once.Adequacy.ArchCorrectness.X86-32.Sim
 module Once.CCC.Target.X86-32.VCode.TopLink where
 
 module At (o : CanonicalName) (tbl₀ : List IRFun) (ι : Interp)
-          (r : Once.Adequacy.ArchCorrectness.X86-32.ResourceBounds.RegRange o ι)
-          (l : Once.Adequacy.ArchCorrectness.X86-32.ResourceBounds.LitFits o ι) where
+          (r : Once.Adequacy.ArchCorrectness.X86-32.ResourceBounds.RegRange o ι) where
 
   -- ★ the arch's register facts, at the simulation's machine and the backend's register SigOps
-  rsig : ∀ (s : Once.LinCore.Core.Syntax.Sig (fs-numerics (ArchSim.FS (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim o tbl₀ ι r l))))
-       → Once.LinCore.CoreOpt.Rewrite.isAdd (fs-numerics (ArchSim.FS (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim o tbl₀ ι r l))) s ≡ true
-       → FrameSemantics.fs-rsig (ArchSim.FS (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim o tbl₀ ι r l)) (Once.LinCore.Core.Syntax.Sig.info s) ≡ true
+  rsig : ∀ (s : Once.LinCore.Core.Syntax.Sig (fs-numerics (ArchSim.FS (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim o tbl₀ ι r))))
+       → Once.LinCore.CoreOpt.Rewrite.isAdd (fs-numerics (ArchSim.FS (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim o tbl₀ ι r))) s ≡ true
+       → FrameSemantics.fs-rsig (ArchSim.FS (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim o tbl₀ ι r)) (Once.LinCore.Core.Syntax.Sig.info s) ≡ true
   rsig = Once.CCC.Target.X86-32.VCode.RegisterAdd.rsig-x86-32 ι
 
-  I : Once.LinCore.VCode.Emit.RegisterResidue.Inst (fs-numerics (ArchSim.FS (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim o tbl₀ ι r l)))
-        {ArchSim.FS (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim o tbl₀ ι r l)} (Backend.reg-ops Once.Target.X86-32.Backend.backend)
+  I : Once.LinCore.VCode.Emit.RegisterResidue.Inst (fs-numerics (ArchSim.FS (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim o tbl₀ ι r)))
+        {ArchSim.FS (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim o tbl₀ ι r)} (Backend.reg-ops Once.Target.X86-32.Backend.backend)
   I = Once.CCC.Target.X86-32.VCode.Instantiation.inst-x86-32 ι
 
-  kg : arch-gp x86-32 ≤ FrameSemantics.fs-gp (ArchSim.FS (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim o tbl₀ ι r l))
+  kg : arch-gp x86-32 ≤ FrameSemantics.fs-gp (ArchSim.FS (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim o tbl₀ ι r))
   kg = Once.CCC.Target.X86-32.VCode.Instantiation.kg-x86-32 ι
 
   -- ★ the simulation's start is `VFlat`'s, at the sim's entry
-  start≡ : ArchSim.start (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim o tbl₀ ι r l)
-         ≡ start-at (x86-32-frame-semantics ι) (ArchSim.entry-frame (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim o tbl₀ ι r l))
-                    (ArchSim.entry-regs (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim o tbl₀ ι r l))
+  start≡ : ArchSim.start (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim o tbl₀ ι r)
+         ≡ start-at (x86-32-frame-semantics ι) (ArchSim.entry-frame (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim o tbl₀ ι r))
+                    (ArchSim.entry-regs (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim o tbl₀ ι r))
   start≡ = refl

@@ -320,7 +320,7 @@ module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b �
     QRef : QR I.RefI IO.RR.RI
     QRef = record
       { q-lreg = λ _ _ → tt ; q-lslot = λ _ _ → tt ; q-lat = λ _ _ _ → tt ; q-lads = λ _ _ → tt
-      ; q-lada = λ _ _ _ → tt ; q-ltag = λ _ _ → tt ; q-lcode = codeRef
+      ; q-lada = λ _ _ _ → tt ; q-ltag = λ _ _ _ _ → tt ; q-lcode = codeRef
       ; q-sslot = λ _ _ → tt ; q-sat = λ _ _ _ → tt
       ; q-alloc = λ _ _ _ → tt ; q-free = λ _ _ _ → tt ; q-chain = λ _ _ _ _ → tt
       ; q-op = λ _ → tt ; q-sig = λ s _ _ ok → sigRef s ok ; q-lit = λ d v _ → EE.litQ {I.RefI} (λ p x → tt) v

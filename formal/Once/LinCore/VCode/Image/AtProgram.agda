@@ -37,7 +37,7 @@ open import Once.LinCore.Image.Universe (fs-numerics FS) bw using (univ; allK; m
 open import Once.LinCore.VCode.Compile.Lower (fs-numerics FS) bw using (module ProgramV)
 open import Once.LinCore.VCode.Syntax (fs-numerics FS) using (VFun)
 open import Once.LinCore.VCode.Image.EveryInstruction (fs-numerics FS) {FS} using (AllF; module Forms)
-open import Once.LinCore.VCode.Image.EmittedFields (fs-numerics FS) {FS} using (LdC; SzI; CodeP; module E)
+open import Once.LinCore.VCode.Image.EmittedFields (fs-numerics FS) {FS} using (LdC; SzI; TgI; CodeP; module E)
 open import Once.LinCore.Apex.ImageInterface using (shaped)
 import Once.LinCore.VCode.Shape.Program
 import Once.LinCore.VCode.Image.Emitted
@@ -74,23 +74,26 @@ module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b �
     field
       sizes-main : AllF SzI mainV
       sizes      : All (AllF SzI) VP
+      -- D765 continued: every tag a coproduct injection's
+      tags-main  : AllF TgI mainV
+      tags       : All (AllF TgI) VP
       codes-main : AllF (CodeP VP) mainV
       codes      : All (AllF (CodeP VP)) VP
 
   private
-    vf : ∀ {g} → SG.ShapeE g → AllF SzI g → AllF (CodeP VP) g → EM.VFacts VP g
-    vf (cl , uq , tg , cs , ai) s c = record { targets = tg ; calls = cs ; sizes = s ; codes = c }
+    vf : ∀ {g} → SG.ShapeE g → AllF SzI g → AllF TgI g → AllF (CodeP VP) g → EM.VFacts VP g
+    vf (cl , uq , tg , cs , ai) s t c = record { targets = tg ; calls = cs ; sizes = s ; tags = t ; codes = c }
 
-    vfs : ∀ gs → All SG.ShapeE gs → All (AllF SzI) gs → All (AllF (CodeP VP)) gs → All (EM.VFacts VP) gs
-    vfs []       []       []       []       = []
-    vfs (g ∷ gs) (h ∷ hs) (s ∷ ss) (c ∷ cs) = vf h s c ∷ vfs gs hs ss cs
+    vfs : ∀ gs → All SG.ShapeE gs → All (AllF SzI) gs → All (AllF TgI) gs → All (AllF (CodeP VP)) gs → All (EM.VFacts VP) gs
+    vfs []       []       []       []       []       = []
+    vfs (g ∷ gs) (h ∷ hs) (s ∷ ss) (t ∷ ts) (c ∷ cs) = vf h s t c ∷ vfs gs hs ss ts cs
 
   -- ★★ the image's `Emitted`, from O1–O3 (`LS`, `LR`: every function's shape; `SM`: main's) and `Owed`
   emitted : SG.LowShE → SG.LowRetE → SG.ShapeE mainV → Owed
           → Once.Adequacy.ArchCorrectness.FlatCore.RunContext.Emitted o FS slot-size word-eq image
   emitted LS LR SM ow =
-    EM.emitted mainV VP (vf SM (Owed.sizes-main ow) (Owed.codes-main ow))
-               (vfs VP (SG.all-shape-of LS LR) (Owed.sizes ow) (Owed.codes ow))
+    EM.emitted mainV VP (vf SM (Owed.sizes-main ow) (Owed.tags-main ow) (Owed.codes-main ow))
+               (vfs VP (SG.all-shape-of LS LR) (Owed.sizes ow) (Owed.tags ow) (Owed.codes ow))
 
   -- ★ no record word (any emitted program)
   no-lrec : ∀ p w r → fetch image p ≡ just (instr-load (s-word (p-rec w)) r) → ⊥

@@ -97,7 +97,7 @@ module Once.Adequacy.ArchCorrectness.X86-32.ConcFlatSim (o : CanonicalName)
                  ≡ just (Once.CCC.Machine.SMCore.instr-reg-op Once.CCC.Machine.SMCore.out-nz)
              → X.readReg (X.State.regs s) eax < X.W.modulus)
   -- THE LITERAL SEAM (phase D): an emitted immediate fits in a machine word.
-  -- `…ResourceBounds.LitFits`'s three fields.
+  -- Each a theorem now (D765, continued): `…ResourceBounds.{tag,lit,float}-fits`.
   (tag-fits : ∀ {hv : FC.FlatCorrespondence.HeapView FS word-eq}
                 (prog : AbstractTrace) (fs : FlatMachine.FlatState {FS})
                 (s : X.State) (n : ℕ) (r : AbstractReg)
