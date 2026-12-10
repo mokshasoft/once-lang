@@ -1,0 +1,30 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+-- Codegen corpus (plan 0.164 step 1): the `--vcode` sum-fold arm (`CoreOpt.Rewrite.sumFold?`,
+-- `VCode.Compile.Lower.sumFoldFun`) at the two variants no other corpus program reaches:
+--   * a NONZERO constant at nil (`nilEnd c` with c /= 0: the constant added at the end), and
+--   * the add's operands SWAPPED, the folded tail first (`addOf`'s `<v1,v0>`, hFirst = false).
+-- The rest of the corpus matches the arm only at nil 0 with `head + tail`.
+--
+-- sum [10, 20, 12] with 5 at nil, as `tail + head`: 5 + 12 + 20 + 10 = 47.
+--
+-- Expected: exit code 47.
+
+import I.Linux.Syscalls as S
+
+five : Unit -> Int
+five _ = 5
+
+addSwapped : Int * Int -> Int
+addSwapped p = snd p + fst p
+
+sumFrom5 : Mu (K Unit + K Int * Id) -> Int
+sumFrom5 = cata (case five addSwapped)
+
+-- [10, 20, 12]
+xs : Mu (K Unit + K Int * Id)
+xs = In (inr (10, In (inr (20, In (inr (12, In (inl unit)))))))
+
+main : Act Unit Void
+main = exit@S (sumFrom5 xs)

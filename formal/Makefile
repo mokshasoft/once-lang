@@ -112,10 +112,11 @@ backstop:
 
 # Every mechanical merge gate in one go (MERGE.md §5): the ratchets and the
 # metatheory boundary first (seconds),
-# then the backstop and the certified apex. (lint-imports is not part of it:
+# then the backstop and the certified apex, then the codegen freeze (the emitted code,
+# about 15 min). (lint-imports is not part of it:
 # under -W error, the backstop and the apex already fail on a stale import.)
 .PHONY: merge-gate
-merge-gate: public-gate layer-gate pragma-gate with-gate metatheory-gate spec-gate implementation-gate backstop certified
+merge-gate: public-gate layer-gate pragma-gate with-gate metatheory-gate spec-gate implementation-gate backstop certified codegen-gate
 	@echo "merge-gate: OK"
 
 # Per-module cost: wall time and peak memory, one Agda process per module,
@@ -251,6 +252,20 @@ spec-gate:
 # approved the change (scripts/spec-freeze.sh).
 spec-approve:
 	@scripts/spec-freeze.sh --approve
+
+.PHONY: codegen-gate
+# The emitted code is frozen (plan 0.164): every corpus program x target x codegen
+# setting (24 per target) built with --save-temps, each .s hashed and compared with
+# scripts/codegen.sha256; on a difference it prints the changed builds and their
+# measurement, and fails. Needs the cabal-built compiler and the riscv64 cross binutils.
+codegen-gate:
+	@scripts/codegen-freeze.sh --gate
+
+.PHONY: codegen-approve
+# The codegen freeze: record the current emitted code and its corpus totals
+# (scripts/codegen-totals.txt). Only after the user approved the change.
+codegen-approve:
+	@scripts/codegen-freeze.sh --approve
 
 .PHONY: implementation-gate
 # Plan 0.138 §5: the implementation Spec (Once.Implementation) is statements only,

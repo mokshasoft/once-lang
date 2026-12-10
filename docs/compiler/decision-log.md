@@ -29843,3 +29843,51 @@ own SigOps.**
   - The compiled modules `Driver` (new definitions only), `ImageAndFile` (`cellCopiesV` added) and `Extract.Root` (one `assembly` field) were re-extracted with `make malonzo`, and only those three `.hs` changed.
   - In the Haskell, `Bridge.hs` calls the dispatch, and the Root accessor names were renumbered (`check-extraction-sync` OK).
   - The asm diff compared the old binary with the new one over 113 `compiler/test/*.once` files × 3 arches × 11 flag settings: default, `--unchecked`, `--vcode`, `--vcode --inline`, `--vcode --unchecked`, `--inline`, `--alloc=pool --inline-alloc`, `--vcode --alloc=pool --inline-alloc --inline`, `--no-optimize`, `--unchecked --alloc=pool --inline-alloc`, `--vcode --inline-alloc`. All 3729 `.s` files are byte-identical (0 DIFF), and the exit codes and logs are identical.
+
+### D757 — The emitted code is frozen: every corpus program × target × codegen setting is hashed, and a change fails the merge gate until approved (the user, plan 0.164 steps 1–3, 2026-12-10)
+
+- **The user** (2026-12-09): freeze the emitted code before any migration, "so we don't start drifting". Build the ENTIRE corpus under ALL COMBINATIONS of every flag that affects the codegen, and diff. The corpus is the measurement, and coverage comes first.
+- **What is frozen (plan 0.164 D1, the full product).** The `.s` the compiler writes (`--save-temps`) for every corpus program, on x86_64, x86_32 and riscv64.
+  - The settings are `--vcode` × `--alloc=slab|pool` × `--inline-alloc` × `--unchecked`, with `--inline` under `--vcode` only (the slot path ignores it). That is 8 slot + 16 vcode = 24 per target and 72 per program. (The T5 inventory's "48" counted `--inline` nowhere.)
+  - `--no-optimize`, `--lib`/`--exe`, `--dump-core` and `--require-linear` change no emitted byte. For `--no-optimize` this was re-checked: 0 of 344 x86_64 builds differ, on slot and vcode. So they are not enumerated.
+  - The codegen's source is not frozen, because proof refactors that emit the same bytes need no approval (plan 0.164 §1).
+- **The record.** `formal/scripts/codegen.sha256` has one line per build: `PROGRAM TARGET SETTING SHA256|NOBUILD ASM-INSTRS TEXT-BYTES RC`.
+  - The hash covers the build's `.s` files (name and content).
+  - The instruction lines exclude labels, directives and comments.
+  - `.text` is measured over the objects assembled from those `.s` files.
+  - RC is the compiler's exit status, so a build that newly fails to assemble or link is a difference too.
+  - `formal/scripts/codegen-totals.txt` holds, per target × setting, the programs built and the sums of instructions and `.text`. It also holds the static costs over the corpus and per program (`once stats` and IR tokens, the `codegen-measure.sh` columns).
+- **The tools.**
+  - `formal/scripts/codegen-freeze.sh --gate | --approve | --build | --list [SRCDIR]`, with `codegen-freeze-scan.py` (the record's lines).
+  - `make codegen-gate` is the last step of `merge-gate`. `make codegen-approve` is run only after the user approves a change, as `spec-approve` is.
+  - On a difference the gate prints every changed build before → after, the totals over the changed builds, and the static costs of the changed programs, then fails.
+  - This replaces the hand-run asm diff (old vs new `once`, D753, D755, D756), whose corpus was 47 files with 84 of 141 pairs building nothing.
+- **The corpus** (174 programs, 12528 builds). Every build writes a `.s`. All exit 0 except the 48 x86 builds of `tests/codegen-linux-interps`, whose File interpretation does not link on x86. The corpus is:
+  - `compiler/test` (114), `tests` (5) and `examples` (8, plus the 5 seL4 images as `examples/seL4/flake.nix` builds them with `--host SeL4`);
+  - `bench/*.once` with `BENCH_N=1000`;
+  - the `bench/cata` (18) and `bench/sort` (2) rows, each owned and borrowed, assembled as their `run.sh` does (LIST_N=50000, TREE_D=14).
+- **The build failures of the old corpus, classified.**
+  - The bench rows are fragments, with `sumL` and `BENCH_N` unbound: a corpus problem, now assembled.
+  - The seL4 programs were built singly for Linux: a corpus problem, now built as images.
+  - `examples/effects/*` are OCP-0007 proposals that today's language does not parse: excluded.
+  - riscv64 needs the cross binutils (`riscv64-unknown-linux-gnu-{as,ld,objcopy}`): a missing tool, and the script refuses to run without them.
+  - No compiler bug was found.
+  - Found outside the compiler, not fixed:
+    - `Strata/Interpretations/Linux/{Argv,File,Memory,Thread}.x86_64` do not assemble with GNU as (`//` comments).
+    - x86_32 has only the Syscalls interpretation.
+    - Library mode writes an empty `.s`, so the 9 library programs freeze nothing.
+- **Coverage (plan 0.164 D4, step 1), from the compiler's output** (`formal/scripts/codegen-coverage.py`: `once elaborate`/`optimize`, `--vcode --dump-core`, `once stats`, the record):
+  - Every IR constructor is reached except `out-μ` and `in-ν`, which have no surface form.
+  - Every linear-core constructor is reached except the six the bridge never emits: `Out`, `bcaseE`, `bout`, `bapp`, `lam`/`ev`, `many`.
+  - The vcode sum-fold arm, the generic owned fold (Int list and other functors) and the generic lent fold are each reached.
+  - 57 SigOps are reached.
+  - Every flag changes the `.s` of 165 of the 174 programs, except two: `--unchecked` changes nothing under `--vcode` (T5), and `--inline` changes 30.
+  - Two tests were added: `compiler/test/sum-fold-arm-const-swapped.once` (the arm at nil ≠ 0 with the operands swapped) and `tests/codegen-linux-interps.once` (I.Linux.File).
+  - Not measurable from today's output: the slot path's constant-stack loops and reuse in place. They need a per-fragment tag (`--report`, plan 0.159 T3c).
+- **Cost.** About 15 min on the shared 8-core machine (838–909 s for 12384–12528 builds; 8 parallel builds at about 100 MB each, GHC `-N1 -qg`). The compiler's own time per build (0.1–1 s) is most of it. Two full runs gave identical records.
+- **First record** written from the compiler at `b061a9646` plus the two new tests. It records the current state and approves no change; the user is to confirm it.
+- **Open.**
+  - D3, the ratchet (a worse program only with a stated reason; the distance to the hand asm only shrinks).
+  - Step 4, the hand-asm distances in the record.
+  - Run time and peak memory in the measurement (D2).
+- **No compiler change, no Spec change.** The record, the scripts, the Makefile targets and two corpus programs are new.
