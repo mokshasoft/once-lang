@@ -6,8 +6,9 @@
 # words only: no IPC buffer is needed.
 #
 # SigOp ABI: the argument in t0 (Input1; a tuple is one flat block of
-# words, D381), the answer in a0 (a tuple answer: written in place into
-# the buffer at the address the program put in a0, D451); every other
+# words, D381), the answer in a0 (a tuple answer: written at the
+# destination the caller passes in a1, dst, Once.Spec.ABI D767 D4
+# amending D451's a0; a0 = that destination on return); every other
 # register is preserved.
 #
 # ======================================================================
@@ -46,7 +47,7 @@
     sd      t4, 96(sp)
     sd      t5, 104(sp)
     sd      t6, 112(sp)
-    sd      a0, 120(sp)                 # Output: a tuple answer's buffer (D451)
+    sd      a0, 120(sp)                 # a0 on entry (not restored: a0 is the answer)
 .endm
 
 .macro RESTORE_ALL
@@ -108,10 +109,10 @@
     sd      a5, (RES + 8 * (\r + 3))(sp)
 .endm
 
-# Answer the n results in RES as a tuple, in the answer's buffer: the
-# address the program put in a0 (Output) before the SigOp (D451)
+# Answer the n results in RES as a tuple, at the destination the caller
+# passed in a1 (dst, SAVE_ALL's 8(sp); D767 D4), which stays in a0
 .macro LEAVE_TUPLE n
-    ld      a0, (FRAME + 120)(sp)
+    ld      a0, (FRAME + 8)(sp)
     addi    a1, sp, RES
     li      a2, \n
     call    once_sel4_answer

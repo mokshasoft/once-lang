@@ -152,9 +152,10 @@ once_sel4_copy_arg:
     ret
 .size once_sel4_copy_arg, .-once_sel4_copy_arg
 
-# The n words at a1 (n >= 1, in a2) into the answer's buffer at a0, the
-# address the program put in Output before the SigOp (D451: a structured
-# answer is written in place); a0 is kept. Clobbers a2, t1, t2.
+# The n words at a1 (n >= 1, in a2) into the answer's destination at a0;
+# a0 is kept. The caller loads a0 with the dst the program passed in a1
+# at the SigOp (Once.Spec.ABI D767 D4, amending D451's Output), so the
+# SigOp returns a0 = dst. Clobbers a2, t1, t2.
 .global once_sel4_answer
 .type once_sel4_answer, @function
 once_sel4_answer:
