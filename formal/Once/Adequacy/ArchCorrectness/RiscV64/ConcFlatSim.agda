@@ -40,7 +40,7 @@ open import Once.CCC.Machine.SMCore using
   (AbstractTrace; instr-load; s-addr-slot; s-addr-at; s-tag; s-const; AbstractReg; instr-ctrl; c-ret; c-start; start-stack-words; instr-room; instr-sigop; module Room)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Target.RiscV64.Syntax using (slots)
-open import Once.Target.RiscV64.PhysReg using (sp) renaming (Reg to Reg')
+open import Once.Target.RiscV64.PhysReg using (sp; a0)
 open import Once.Target.RiscV64.PhysReg using (Reg)
 open import Once.CCC.Target.RiscV64.AbstractToRiscV using (slot-to-disp)
 open import Data.Nat using (ℕ; suc; _+_; _<_; _≤_)
@@ -101,19 +101,21 @@ module Once.Adequacy.ArchCorrectness.RiscV64.ConcFlatSim
   -- (it is what keeps this file reachable from the four clusters), so naming
   -- its types here is a cycle. x86-64 does the same, and its apex is where the
   -- two meet.
-  (reg-range : ∀ {hv : FCr.FlatCorrespondence.HeapView FS word-eq} (prog : AbstractTrace)
-                 (fs : FlatMachine.FlatState {FS}) (s : RS.State) (r : Reg')
+  -- D765: `reg-range` (every register, REFUTED: `RegRangeRefuted`) and
+  -- `ret-no-wrap` stood here. What they gave — `sp`, `s2` and a return's
+  -- caller base in range — are frame bases by the correspondence
+  -- (`CompiledCorrespondence.InSpace`), so this is all that is taken: a frame
+  -- base is a word (`ResourceBounds.frame-range`, from the platform contract).
+  (frame-range : ∀ (f : FrameSemantics.Frame FS) → FrameSemantics.frame-base FS f < RS.W.modulus)
+  -- …and the one VALUE fact, the Int word `out-nz` tests (`ResourceBounds.RegRange`).
+  (out-range : ∀ {hv : FCr.FlatCorrespondence.HeapView FS word-eq} (prog : AbstractTrace)
+                 (fs : FlatMachine.FlatState {FS}) (s : RS.State)
              → RLr.RunLow o FS slot-size word-eq prog fs
              → FSimr.CompiledCorrespondence.CompiledCorr o FS word-eq fmt-eq hv prog fs s
-             → RS.readReg (RS.State.regs s) r < RS.W.modulus)
-  -- `suc b`: THE CALLER'S FRAME BASE, not just the frame. See D106.
-  (ret-no-wrap : ∀ {hv : FCr.FlatCorrespondence.HeapView FS word-eq} (prog : AbstractTrace)
-                   (fs : FlatMachine.FlatState {FS}) (s : RS.State) (b : ℕ)
-               → RLr.RunLow o FS slot-size word-eq prog fs
-               → FSimr.CompiledCorrespondence.CompiledCorr o FS word-eq fmt-eq hv prog fs s
-               → FlatMachine.fetch {FS} prog (FlatMachine.FlatState.fpc {FS} fs)
-                   ≡ just (instr-ctrl (c-ret b))
-               → RS.readReg (RS.State.regs s) sp + slots (suc b) < RS.W.modulus)
+             → Once.CCC.Machine.SMCore.LocState.halted (FlatMachine.FlatState.floc {FS} fs) ≡ Data.Bool.false
+             → FlatMachine.fetch {FS} prog (FlatMachine.FlatState.fpc {FS} fs)
+                 ≡ just (Once.CCC.Machine.SMCore.instr-reg-op Once.CCC.Machine.SMCore.out-nz)
+             → RS.readReg (RS.State.regs s) a0 < RS.W.modulus)
   (tag-fits : ∀ {hv : FCr.FlatCorrespondence.HeapView FS word-eq} (prog : AbstractTrace)
                 (fs : FlatMachine.FlatState {FS}) (s : RS.State) (n : ℕ) (r : AbstractReg)
             → RLr.RunLow o FS slot-size word-eq prog fs
@@ -441,6 +443,13 @@ open import Once.Adequacy.ArchCorrectness.FlatCore.SigOpFrame
        (FSimr.riscv64-link-claim o FS word-eq fmt-eq) R.State.pc Once.CCC.Target.RiscV64.Syntax.Program compile-trace
        R.find-label blk-off blk-len R.exec R.W.modulus
   using (ArithRun; sigop-arith-step)
+-- D765: `sp` is a frame base and `s2` below it, so words (`CompiledCorrespondence.InSpace`)
+open import Once.Adequacy.ArchCorrectness.FlatCore.CompiledCorrespondence
+       o FS slot-size word-eq Reg riscv64-roles R.State (FSimr.rreg' o FS word-eq fmt-eq) R.State.memory R.State.halted R.heap-base
+       (FSimr.riscv64-link-claim o FS word-eq fmt-eq) R.State.pc Once.CCC.Target.RiscV64.Syntax.Program compile-trace
+       R.find-label blk-off blk-len R.exec R.W.modulus
+  using (module InSpace)
+module InS = InSpace frame-range
 open import Data.Nat.Properties using (+-comm)
 
 riscv64-lea-slot : ∀ {hv : HeapView} prog fs s r slot → CompiledCorr hv prog fs s
@@ -456,7 +465,7 @@ riscv64-lea-slot prog fs s r slot cc h ft lt run rr ok =
 
 -- plan 0.123 B.4 α (D385): `addr-at k` is `addi t0, t0, 8k`; its no-wrap
 -- fact comes from the target being a mapped cell (below the frontier, which
--- `reg-range` bounds as the heap register's value).
+-- `InS.heap-range` bounds as the heap register's value, D765).
 riscv64-addr-at : ∀ {hv : HeapView} prog fs s r′ r k hl → CompiledCorr hv prog fs s
   → halted (floc fs) ≡ false
   → fetch prog (fpc fs) ≡ just (instr-load (s-addr-at r′ k) r)
@@ -468,7 +477,7 @@ riscv64-addr-at : ∀ {hv : HeapView} prog fs s r′ r k hl → CompiledCorr hv 
   → BlockStep hv prog fs s (instr-load (s-addr-at r′ k) r)
 riscv64-addr-at prog fs s r′ r k hl cc h ft i-eq live ib run rr ok =
   block-step-addr-at prog fs s r′ r k hl cc h ft i-eq ib
-    (addr-at-no-wrap prog fs s r′ k hl {FCr.FlatCorrespondence.load-src-valid FS word-eq rr (s-addr-at r′ k) r (floc fs) ok r′ refl} cc i-eq live (λ x → reg-range prog fs s x run cc)) rr ok
+    (addr-at-no-wrap prog fs s r′ k hl {FCr.FlatCorrespondence.load-src-valid FS word-eq rr (s-addr-at r′ k) r (floc fs) ok r′ refl} cc i-eq live (InS.heap-range (dataCorr cc))) rr ok
 
 ------------------------------------------------------------------------
 -- THE TWO STUCK ROUTES (plan 0.65 G2).
@@ -803,10 +812,10 @@ riscv64-supply : EE.Supply
 riscv64-supply = record
   { bss = riscv64-block-steps ; sts = riscv64-stuck-steps
   ; room-step = λ prog fs s k run cc st h ft → room-step-riscv64 prog fs s k cc st h ft
-      (reg-range prog fs s sp run cc)
+      (InS.sp-range (dataCorr cc))
   ; start-step = λ prog fs s b rsv run cc h ft _ nf nst loq → start-step-riscv64 prog fs s b rsv cc h ft
-      (reg-range prog fs s sp run cc) nf nst loq
-  ; reg-range = reg-range ; ret-no-wrap = ret-no-wrap
+      (InS.sp-range (dataCorr cc)) nf nst loq
+  ; frame-range = frame-range ; out-range = out-range
   ; tag-fits = tag-fits ; lit-fits = lit-fits ; float-fits = float-fits
   ; arith-sigop-contract = arith-sigop-contract
   ; regs-real = λ { Input1 _ → Data.Unit.tt ; Output _ → Data.Unit.tt

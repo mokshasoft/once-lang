@@ -44,7 +44,6 @@ module Once.Adequacy.ArchCorrectness.RiscV64.Entry (o : CanonicalName)
   -- bounds left with plan 0.123 A.4 step 5: the checks and their budget.)
   (riscv64-reg-range : RBr.RegRange o ι)
   (riscv64-slot-addr-no-wrap : RBr.SlotAddrNoWrap o ι)
-  (riscv64-addr-no-wrap : RBr.AddrNoWrap o ι)
   (riscv64-lit-fits : RBr.LitFits o ι) where
 
 import Once.CCC.Machine.SMCore
@@ -151,9 +150,8 @@ asR = arch-semantics
 ------------------------------------------------------------------------
 open import Once.Adequacy.ArchCorrectness.RiscV64.ConcFlatSim o
   rv64-frame-semantics refl refl refl (λ si → refl) refl riscv64-slot-addr-no-wrap
-  riscv64-reg-range
-  (RBr.AddrNoWrap.ret-no-wrap riscv64-addr-no-wrap)
-  (RBr.LitFits.tag-fits riscv64-lit-fits) (RBr.LitFits.lit-fits riscv64-lit-fits)
+  (RBr.frame-range o ι) riscv64-reg-range
+  (RBr.LitFits.tag-fits riscv64-lit-fits) (RBr.lit-fits o ι)
   (RBr.float-fits o ι)
   using (module EE; module FlatSimulation)
 open EE.RunContext′ using (EntryLike)

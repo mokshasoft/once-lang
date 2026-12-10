@@ -24,7 +24,6 @@ open import Once.IR.Semantics.Trace using (Interp; pureHalf)
 module Once.Adequacy.ArchCorrectness.X86-64.Sim
   (o : CanonicalName) (tbl : List IRFun) (ι : Interp)
   (x86-64-reg-range : RB.RegRange o ι)
-  (x86-64-addr-no-wrap : RB.AddrNoWrap o ι)
   (x86-64-lit-fits : RB.LitFits o ι)
   where
 
@@ -54,13 +53,12 @@ import Once.Adequacy.CoreFileWF.X86-64
 import Once.Target.X86-64.Backend
 
 -- the arch's entry (D467: moved out of master's apex), its arch simulation
-open import Once.Adequacy.ArchCorrectness.X86-64.Entry o ι x86-64-reg-range x86-64-addr-no-wrap x86-64-lit-fits
+open import Once.Adequacy.ArchCorrectness.X86-64.Entry o ι x86-64-reg-range x86-64-lit-fits
   using (x86-64-frame-semantics; entry-frame-x86-64; entry-regs; start-flat; entry-corr; entry-wf; entry-like)
 open import Once.Adequacy.ArchCorrectness.X86-64.ConcFlatSim o
   x86-64-frame-semantics refl refl refl (λ si → refl)
-  x86-64-reg-range
-  (RB.AddrNoWrap.ret-no-wrap x86-64-addr-no-wrap)
-  (RB.LitFits.tag-fits x86-64-lit-fits) (RB.LitFits.lit-fits x86-64-lit-fits) (RB.float-fits o ι)
+  (RB.frame-range o ι) x86-64-reg-range
+  (RB.LitFits.tag-fits x86-64-lit-fits) (RB.lit-fits o ι) (RB.float-fits o ι)
   using (module Dispatch′; x86-64-arith-table)
 open Dispatch′ using (events-agree-start; AgreeAt)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RunLow o x86-64-frame-semantics slot-size refl using (RunLow; low-start)

@@ -209,6 +209,8 @@ module Dispatch (sup : Supply) where
   private module LP = Once.CCC.Machine.FlatLog.LogPres {FS}
   private module LL = Once.CCC.Machine.FlatLeft.LeftPres {FS}
   open Supply sup
+  -- D765: the stack pointer and a return's caller base are frame bases, so words
+  open CompiledCorrespondence.InSpace frame-range using (sp-range; ret-range)
 
   -- D320: a step that is not the leave keeps the run from having left.
   left-post : ∀ {ev env} (i : AbstractInstr) prog fs → LeftFree i → FlatInv ev env prog fs
@@ -367,7 +369,7 @@ module Dispatch (sup : Supply) where
       (bs-c-thunk bss prog fs s m b (proj₁ lnk) (proj₁ pend) (proj₁ (proj₂ pend))
                           cc h ftq lo' lo'≤lo front-lo' lo'≤rsp fits
                           (entry-empty prog fs m b (inv-run wf) ftq)
-                          (reg-range prog fs s sp-reg (inv-run wf) cc)
+                          (sp-range (dataCorr cc))
                           (proj₂ lnk) (proj₂ (proj₂ pend)))
       -- past an entry, a check is next
       (λ cc′ → bg-entry bg (inv-run wf) ftq refl refl refl refl
@@ -435,7 +437,9 @@ module Dispatch (sup : Supply) where
             ccc-step-bs n IH ev env prog fs s (instr-ctrl (c-ret b))
               (bs-c-ret bss prog fs s b rpc rest f₀ b₀ frs cc h ftq req
                  (ret-budget-matches prog fs b (inv-run wf) h ftq) feq
-                 (ret-no-wrap prog fs s b (inv-run wf) cc ftq)
+                 (ret-range b rpc rest f₀ b₀ frs cc req be feq
+                    (run-link-nothing prog fs (inv-run wf) ftq (λ _ ())
+                       (λ ℓ bb teq → ret≢thunk (trans (sym ftq) teq))))
                  (run-link-nothing prog fs (inv-run wf) ftq (λ _ ())
                     (λ ℓ bb teq → ret≢thunk (trans (sym ftq) teq))))
               -- one past a call, a check is there
@@ -490,7 +494,7 @@ module Dispatch (sup : Supply) where
           (bs-call bss prog fs s hl ℓ j cc h ftq ceq heq
              (CFC.FlatCorr.dom-written (dataCorr cc) (sucHL hl) heq)
              fteq lo' lo'≤lo front-lo' lo'≤rsp fits
-             (reg-range prog fs s sp-reg (inv-run wf) cc)
+             (sp-range (dataCorr cc))
              (run-link-nothing prog fs (inv-run wf) ftq (λ _ ())
                 (λ ℓ bb teq → call≢thunk (trans (sym ftq) teq))))
           -- the call lands on its body's entry, one slot down
@@ -555,7 +559,7 @@ module Dispatch (sup : Supply) where
       go (j , fe) =
         ccc-step-bs n IH ev env prog fs s (instr-ctrl (c-call-fn f))
           (bs-call-fn bss prog fs s f j cc h ftq fe lo' lo'≤lo front-lo' lo'≤rsp fits
-             (reg-range prog fs s sp-reg (inv-run wf) cc)
+             (sp-range (dataCorr cc))
              (run-link-nothing prog fs (inv-run wf) ftq (λ _ ())
                 (λ ℓ bb teq → callfn≢thunk (trans (sym ftq) teq))))
           -- the call lands on the function's entry, one slot down
@@ -868,7 +872,7 @@ module Dispatch (sup : Supply) where
   out-nz-step {hv} n IH ev env prog fs s cc bg wf h ftq =
     ccc-step-bs {hv} n IH ev env prog fs s (instr-reg-op out-nz)
       (bs-out-nz bss prog fs s (proj₁ wd) cc h ftq (proj₂ wd)
-                 (reg-range prog fs s out-reg (inv-run wf) cc)) (λ _ → bg′) wf ftq h refl tt tt hpost
+                 (out-range prog fs s (inv-run wf) cc h ftq)) (λ _ → bg′) wf ftq h refl tt tt hpost
     where wd = out-nz-output-word prog fs (inv-run wf) h ftq
           hpost : halted (floc (flat-exec-instr (instr-reg-op out-nz) prog fs)) ≡ false
           hpost rewrite proj₂ wd = h
@@ -1266,7 +1270,7 @@ module Dispatch (sup : Supply) where
            (λ hl eq → wf-fresh (inv-wf wf) hl (≤-reflexive (sym eq)))
            -- the allocation's room, from the budget (plan 0.123 A.4 step 5)
            (fresh-of bg (dataCorr cc) ftq)
-           (reg-range prog fs s sp-reg (inv-run wf) cc))
+           (sp-range (dataCorr cc)))
         (λ _ → bg-alloc bg ftq refl refl refl refl (straight-frame (instr-alloc-heap k) fs)
                   (fret-straight (instr-alloc-heap k) fs) (straight-saved (instr-alloc-heap k) fs)) wf ftq h refl tt tt h
     -- a free (plan 0.146: the new image emits one), past its gate (D470, the run is sound): no code

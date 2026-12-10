@@ -24,7 +24,6 @@ open import Once.IR.Semantics.Trace using (Interp; pureHalf)
 module Once.Adequacy.ArchCorrectness.X86-32.Sim
   (o : CanonicalName) (tbl : List IRFun) (ι : Interp)
   (x86-32-reg-range : RB.RegRange o ι)
-  (x86-32-addr-no-wrap : RB.AddrNoWrap o ι)
   (x86-32-lit-fits : RB.LitFits o ι)
   where
 
@@ -55,13 +54,12 @@ import Once.Adequacy.CoreFileWF.X86-32
 import Once.Target.X86-32.Backend
 
 -- master's x86-32 apex: its machine, its entry, its arch simulation
-open import Once.Adequacy.ArchCorrectness.X86-32.Entry o ι x86-32-reg-range x86-32-addr-no-wrap x86-32-lit-fits
+open import Once.Adequacy.ArchCorrectness.X86-32.Entry o ι x86-32-reg-range x86-32-lit-fits
   using (x86-32-frame-semantics; entry-frame-x86-32; entry-regs; start-flat; entry-corr; entry-wf; entry-like)
 open import Once.Adequacy.ArchCorrectness.X86-32.ConcFlatSim o
   x86-32-frame-semantics refl refl refl (λ si → refl)
-  x86-32-reg-range
-  (RB.AddrNoWrap.ret-no-wrap x86-32-addr-no-wrap)
-  (RB.LitFits.tag-fits x86-32-lit-fits) (RB.LitFits.lit-fits x86-32-lit-fits) (RB.float-fits o ι)
+  (RB.frame-range o ι) x86-32-reg-range
+  (RB.LitFits.tag-fits x86-32-lit-fits) (RB.lit-fits o ι) (RB.float-fits o ι)
  
   using (module Dispatch′; x86-32-arith-table)
 open Dispatch′ using (events-agree-start; AgreeAt)

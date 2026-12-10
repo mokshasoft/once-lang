@@ -49,14 +49,12 @@ module Once.Adequacy.ArchCorrectness
   -- emitted room checks make running out observable, and the budget they
   -- re-arm, `FlatCore.Budget`, gives every spending instruction its room.)
   (x86-64-reg-range : ∀ ι → RB.RegRange Emit.entry-owner ι)
-  (x86-64-addr-no-wrap : ∀ ι → RB.AddrNoWrap Emit.entry-owner ι)
   (x86-64-lit-fits : ∀ ι → RB.LitFits Emit.entry-owner ι)
   -- riscv64's family, now the SAME as x86-64's plus `SlotAddrNoWrap` (plan 0.65
   -- G3): three of them were all that existed while its simulation was
   -- whole-cloth.
   (riscv64-reg-range : ∀ ι → RBr.RegRange Emit.entry-owner ι)
   (riscv64-slot-addr-no-wrap : ∀ ι → RBr.SlotAddrNoWrap Emit.entry-owner ι)
-  (riscv64-addr-no-wrap : ∀ ι → RBr.AddrNoWrap Emit.entry-owner ι)
   (riscv64-lit-fits : ∀ ι → RBr.LitFits Emit.entry-owner ι)
   -- …and x86-32's, the SAME family again (plan 0.66 X3). It had NONE until now,
   -- for the reason D107 names: its simulation was whole-cloth, so nothing above
@@ -64,7 +62,6 @@ module Once.Adequacy.ArchCorrectness
   -- riscv64's — `SlotAddrNoWrap` is riscv64's alone (D104: x86-32 computes a slot address
   -- with `lea`, which carries no range obligation, exactly as x86-64 does).
   (x86-32-reg-range : ∀ ι → RB32.RegRange Emit.entry-owner ι)
-  (x86-32-addr-no-wrap : ∀ ι → RB32.AddrNoWrap Emit.entry-owner ι)
   (x86-32-lit-fits : ∀ ι → RB32.LitFits Emit.entry-owner ι) where
 
 o : CanonicalName
@@ -81,20 +78,20 @@ import Once.Adequacy.CoreArch as Core
 
 x86-64-correct : ∀ (ι : Interp) → ArchCorrect x86-64 ι
 x86-64-correct ι = record
-  { file-wf = Core.core-wf (Core.x86-64-glue ι (x86-64-reg-range ι) (x86-64-addr-no-wrap ι) (x86-64-lit-fits ι))
-  ; file-tr = Core.core-tr (Core.x86-64-glue ι (x86-64-reg-range ι) (x86-64-addr-no-wrap ι) (x86-64-lit-fits ι))
+  { file-wf = Core.core-wf (Core.x86-64-glue ι (x86-64-reg-range ι) (x86-64-lit-fits ι))
+  ; file-tr = Core.core-tr (Core.x86-64-glue ι (x86-64-reg-range ι) (x86-64-lit-fits ι))
   }
 
 x86-32-correct : ∀ (ι : Interp) → ArchCorrect x86-32 ι
 x86-32-correct ι = record
-  { file-wf = Core.core-wf (Core.x86-32-glue ι (x86-32-reg-range ι) (x86-32-addr-no-wrap ι) (x86-32-lit-fits ι))
-  ; file-tr = Core.core-tr (Core.x86-32-glue ι (x86-32-reg-range ι) (x86-32-addr-no-wrap ι) (x86-32-lit-fits ι))
+  { file-wf = Core.core-wf (Core.x86-32-glue ι (x86-32-reg-range ι) (x86-32-lit-fits ι))
+  ; file-tr = Core.core-tr (Core.x86-32-glue ι (x86-32-reg-range ι) (x86-32-lit-fits ι))
   }
 
 riscv64-correct : ∀ (ι : Interp) → ArchCorrect riscv64 ι
 riscv64-correct ι = record
-  { file-wf = Core.core-wf (Core.riscv64-glue ι (riscv64-reg-range ι) (riscv64-slot-addr-no-wrap ι) (riscv64-addr-no-wrap ι) (riscv64-lit-fits ι))
-  ; file-tr = Core.core-tr (Core.riscv64-glue ι (riscv64-reg-range ι) (riscv64-slot-addr-no-wrap ι) (riscv64-addr-no-wrap ι) (riscv64-lit-fits ι))
+  { file-wf = Core.core-wf (Core.riscv64-glue ι (riscv64-reg-range ι) (riscv64-slot-addr-no-wrap ι) (riscv64-lit-fits ι))
+  ; file-tr = Core.core-tr (Core.riscv64-glue ι (riscv64-reg-range ι) (riscv64-slot-addr-no-wrap ι) (riscv64-lit-fits ι))
   }
 
 arch-correctness : ∀ (ι : Interp) (arch : Arch) → ArchCorrect arch ι
