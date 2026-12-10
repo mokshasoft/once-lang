@@ -60,6 +60,7 @@ module Once.LinCore.VCode.Sim.Step.FoldCall
 open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; Tm; LF∙; μt; Bt; Sig)
 open import Once.LinCore.CoreOpt.Rewrite fmt using (sumFold?; isAdd)
 open import Once.LinCore.Image.Machine fmt bw
+open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Image.Run fmt ans bw using (Ret)
 open import Once.LinCore.Image.Configurations fmt bw using (_∣_; _∥_; Slots; Stk; _∷ˢ_)
 open import Once.LinCore.Image.Universe fmt bw
@@ -106,8 +107,8 @@ module SS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           -- the whole program (a parameter: its term is large, and only the call's lookup reads it)
           (Pv : List (VFun ℕ))
           -- a recognised fold's name finds the arm in it: `VCode.Lowering.FindFunction.FB.find-fold`, with `Pv = VCode.Lowering.FindFunction.FB.Prog`
-          (fP : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} (alg : Tm Γ′ E (LF∙ F A) A)
-                  (p : (bsig (just E) (μt F) A , kfold ds′ F alg) ∈ allK (univ ds f)) {r}
+          (fP : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (alg : Tm Γ′ E (LF∙ F A) A)
+                  (p : (bsig (just E) (μt F) A , kfold {at = pa} ds′ F alg) ∈ allK (univ ds f)) {r}
               → sumFold? F alg ≡ just r
               → Machine.findFn {FS} {ℕ} Data.Nat._≟_ ldConst fr Pv (e-fn (nameOf (idx p)))
                 ≡ just (Lowering.sumFoldFun (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (idx p) (wsz E)
@@ -189,10 +190,10 @@ module SS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     heads-lit (mmu i (minr (mpair (mbase h) t))) = cong₂ _∷_ (w-int h) (heads-lit t)
 
     -- ★★ THE FOLD CALL: from the related call point to the related next point, the fold's value bound
-    sum-call : ∀ {Γ′} {ds′ : Defs Γ′} {E Es S U′} {alg : Tm Γ′ E (LF∙ LIST (Bt int)) (Bt int)}
+    sum-call : ∀ {Γ′} {ds′ : Defs Γ′} {E Es S U′} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ LIST (Bt int)) (Bt int)}
                  {k : Codeᴵ (E ∷ Es ∣ Bt int ∷ S) U′} {r : Ret U′ T₀}
                  {es : Slots (E ∷ Es)} {v : MV (μt LIST)} {os : Stk S} {n σ h} {c s hf} {x : ⟦ int ⟧b}
-             → (V : VRelated (call (kfold ds′ LIST alg) ⨾ k) r (es ∥ v ∷ˢ os) n σ)
+             → (V : VRelated (call (kfold {at = pa} ds′ LIST alg) ⨾ k) r (es ∥ v ∷ˢ os) n σ)
              → InvH (es ∥ (v ∷ˢ os)) r n h → Inj (VRelated.v-θ V) h
              → sumFold? LIST alg ≡ just (c , s , hf) → isAdd s ≡ true
              → FoldR s hf c (elems v) x

@@ -25,6 +25,7 @@ module Once.Compile.Bridge
   , resolveImports
   , assemblyFromModule
   , dumpCoreFromModule
+  , reportFromModule
   , Alloc (..)
   ) where
 
@@ -94,7 +95,7 @@ toMArch RiscV64 = MTA.C_riscv64_12
 -- rather than silently producing a module with missing decls.
 parseSource :: Text -> Either Text Module
 parseSource source =
-  case MR.d_parse'45'source_36 runs (textToAgda source) of
+  case MR.d_parse'45'source_38 runs (textToAgda source) of
     MSum.C_inj'8321'_38 err -> Left (agdaToText err)
     MSum.C_inj'8322'_42 m   -> Right (Module (unsafeCoerce m))
 
@@ -106,9 +107,9 @@ parseSource source =
 -- checked by nobody.
 moduleImports :: Module -> [ImportRef]
 moduleImports (Module m) =
-  [ ImportRef (map agdaToText (MR.d_import'45'path_40 runs pr))
-              (fmap agdaToText (MR.d_import'45'alias_42 runs pr))
-  | pr <- MR.d_module'45'imports_38 runs m
+  [ ImportRef (map agdaToText (MR.d_import'45'path_42 runs pr))
+              (fmap agdaToText (MR.d_import'45'alias_44 runs pr))
+  | pr <- MR.d_module'45'imports_40 runs m
   ]
 
 -- | Is the module a program (it has a `main` the compiler compiles), or a
@@ -116,7 +117,7 @@ moduleImports (Module m) =
 -- on (`Adequacy.Compile.compile-mir`): `build` links an executable exactly when
 -- the theorem says there are bytes to run (D354).
 isProgram :: Resolved -> Bool
-isProgram (Resolved r) = isJust (MR.d_main'45'ir_44 runs r)
+isProgram (Resolved r) = isJust (MR.d_main'45'ir_46 runs r)
 
 -- | D123/D116: the rounding warnings this module has AT THIS TARGET, rendered.
 --
@@ -129,7 +130,7 @@ isProgram (Resolved r) = isJust (MR.d_main'45'ir_44 runs r)
 -- was only half true — the refusal was gone and the replacement unreachable.
 moduleWarnings :: Arch -> Text -> Resolved -> [Text]
 moduleWarnings arch src (Resolved m) =
-  map agdaToText (MR.d_warnings_48 runs (toMArch arch) (textToAgda src) (unsafeCoerce m))
+  map agdaToText (MR.d_warnings_50 runs (toMArch arch) (textToAgda src) (unsafeCoerce m))
 
 -- | Resolve the user's module against the module map: its references are
 -- resolved, and the signatures of the modules it imports are read from the
@@ -144,7 +145,7 @@ resolveImports
   -> Either Text Resolved
 resolveImports modMap (Module userMod) =
   let agdaMap = map mapEntry modMap
-      agdaResult = MR.d_resolve'45'imports_46 runs (unsafeCoerce agdaMap) (unsafeCoerce userMod)
+      agdaResult = MR.d_resolve'45'imports_48 runs (unsafeCoerce agdaMap) (unsafeCoerce userMod)
   in case agdaResult of
        MSum.C_inj'8321'_38 err -> Left (agdaToText err)
        MSum.C_inj'8322'_42 r   -> Right (Resolved (unsafeCoerce r))
@@ -167,12 +168,17 @@ resolveImports modMap (Module userMod) =
 -- without it a definition referenced once is inlined, the others stay direct calls.
 assemblyFromModule :: Bool -> Alloc -> Bool -> Bool -> Bool -> Bool -> Arch -> Resolved -> Either Text Text
 assemblyFromModule doOpt alloc inlineAlloc unchecked vcode inlineAll arch (Resolved mod_) =
-  eitherText (MR.d_assembly_50 runs vcode unchecked inlineAll (toMAlloc alloc) inlineAlloc doOpt (toMArch arch) (unsafeCoerce mod_))
+  eitherText (MR.d_assembly_52 runs vcode unchecked inlineAll (toMAlloc alloc) inlineAlloc doOpt (toMArch arch) (unsafeCoerce mod_))
 
 -- | plan 0.159 T1: the `--vcode` path's linear core, printed (`--dump-core`; `Emit.dumpCoreᵛ`)
 dumpCoreFromModule :: Bool -> Bool -> Arch -> Resolved -> Either Text Text
 dumpCoreFromModule inlineAll doOpt arch (Resolved mod_) =
-  eitherText (MR.d_dump'45'core'45'vcode_62 runs inlineAll doOpt (toMArch arch) (unsafeCoerce mod_))
+  eitherText (MR.d_dump'45'core'45'vcode_64 runs inlineAll doOpt (toMArch arch) (unsafeCoerce mod_))
+
+-- | plan 0.159 T3b (D768): the `--vcode` image's decided fold blocks (`--report`; `Driver.reportᵛ`)
+reportFromModule :: Bool -> Bool -> Arch -> Resolved -> Either Text Text
+reportFromModule inlineAll doOpt arch (Resolved mod_) =
+  eitherText (MR.d_report'45'vcode_66 runs inlineAll doOpt (toMArch arch) (unsafeCoerce mod_))
 
 -- | D470: the cell allocator the compiled program uses (`--alloc`): the slab (a
 -- free list per node size, the default) or the pool (one list, every block the

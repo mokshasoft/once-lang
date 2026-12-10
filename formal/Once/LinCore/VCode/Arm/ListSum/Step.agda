@@ -43,6 +43,7 @@ module Once.LinCore.VCode.Arm.ListSum.Step
 open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; Tm; LF∙; μt; Bt)
 open import Once.LinCore.CoreOpt.Rewrite fmt using (sumFold?)
 open import Once.LinCore.Image.Machine fmt bw
+open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Image.Run fmt ans bw using (Ret; StepI)
 open import Once.LinCore.Image.Simulation fmt ans bw using (StepsI; done; _⟫_; loops; isLoop; OutI; module OutI)
 open import Once.LinCore.Image.SimulationLoop fmt ans bw using (ctx)
@@ -58,7 +59,6 @@ open import Once.LinCore.Lower fmt bw using (nameOf; idx)
 open import Once.LinCore.Core.Values fmt bw using (wsz)
 open import Once.LinCore.VCode.Arm.ListSum.ImageRun fmt ans bw using (LIST; FOut; module FOut; sumFold-inv; sum-inv; SumAlg; module SumAlg)
 open import Once.LinCore.VCode.Arm.ListSum.ImagePath fmt ans bw using (SumPath; module SumPath; sumPath)
-open import Once.SourcePath using (unplaced)
 open import Once.LinCore.VCode.Sim.TopOperandOwned fmt ans bw using (Inj)
 open import Once.LinCore.VCode.Sim.AheadRun fmt ans bw using (ahead-step)
 open import Once.CCC.Label using (e-fn)
@@ -120,8 +120,8 @@ module ST {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS)
           (Pv : List (VFun ℕ))
-          (fP : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} (alg : Tm Γ′ E (LF∙ F A) A)
-                  (p : (bsig (just E) (μt F) A , kfold ds′ F alg) ∈ allK (univ ds f)) {r}
+          (fP : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (alg : Tm Γ′ E (LF∙ F A) A)
+                  (p : (bsig (just E) (μt F) A , kfold {at = pa} ds′ F alg) ∈ allK (univ ds f)) {r}
               → sumFold? F alg ≡ just r
               → Machine.findFn {FS} {ℕ} Data.Nat._≟_ ldConst fr Pv (e-fn (nameOf (idx p)))
                 ≡ just (Lowering.sumFoldFun (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (idx p) (wsz E)
@@ -162,22 +162,22 @@ module ST {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   module _ (A : SumArch) where
     -- ★★ THE FOLD CALL, A STEP: any image step from the related call
-    sum-step : ∀ {Γ′} {ds′ : Defs Γ′} {E Es S U′} {alg : Tm Γ′ E (LF∙ LIST (Bt int)) (Bt int)}
+    sum-step : ∀ {Γ′} {ds′ : Defs Γ′} {E Es S U′} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ LIST (Bt int)) (Bt int)}
                  {k : Codeᴵ (E ∷ Es ∣ Bt int ∷ S) U′} {r : Ret U′ T₀}
                  {es : Slots (E ∷ Es)} {v : MV (μt LIST)} {os : Stk S} {n σ h} {c s hf}
                  {sh′ U″} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀} {m′ n′ t}
-             → (V : VRelated (call (kfold ds′ LIST alg) ⨾ k) r (es ∥ v ∷ˢ os) n σ)
+             → (V : VRelated (call (kfold {at = pa} ds′ LIST alg) ⨾ k) r (es ∥ v ∷ˢ os) n σ)
              → InvH (es ∥ (v ∷ˢ os)) r n h → Inj (VRelated.v-θ V) h
              → sumFold? LIST alg ≡ just (c , s , hf)
-             → CIn (call (kfold ds′ LIST alg) ⨾ k) → (k ≡ halted → ⊥)
-             → StepI (call (kfold ds′ LIST alg) ⨾ k) r (es ∥ v ∷ˢ os) n t c′ r′ m′ n′
+             → CIn (call (kfold {at = pa} ds′ LIST alg) ⨾ k) → (k ≡ halted → ⊥)
+             → StepI (call (kfold {at = pa} ds′ LIST alg) ⨾ k) r (es ∥ v ∷ˢ os) n t c′ r′ m′ n′
              → SumStep k r es os c′ r′ m′ n′ t σ
-    sum-step {ds′ = ds′} {alg = alg} {k = k} {r = r} {es = es} {v = v} {os = os} {n = n} {σ = σ} {c = c} {s = s} {hf = hf}
+    sum-step {ds′ = ds′} {pa = pa} {alg = alg} {k = k} {r = r} {es = es} {v = v} {os = os} {n = n} {σ = σ} {c = c} {s = s} {hf = hf}
              {c′ = c′} {r′ = r′} {m′ = m′} {n′ = n′} {t = t} V inv inj sf C nh st =
       case sumFold-inv LIST alg sf of λ where
         (sum-inv sa) → go sa (sumPath {ds = ds′} sa (see es) v n (ctx es refl os k r))
       where
-        κ = kfold ds′ LIST alg
+        κ = kfold {at = pa} ds′ LIST alg
 
         -- the predicted path split at its first step, its trace a variable
         split : SumAlg alg c s hf → ∀ {w : MV (Bt int)} {n″ mt}
@@ -203,7 +203,7 @@ module ST {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                       ; inj′ = λ {h″} inv″ → subst (λ θ → Inj θ h″) (sym (trans (θ-subst (sym STEPS) REL) TH))
                                                (inj-less inj (held-drop es v (er w) os r inv inv″)) }
 
-        go : SumAlg alg c s hf → SumPath ds′ unplaced alg s hf c (see es) v n (ctx es refl os k r)
+        go : SumAlg alg c s hf → SumPath ds′ pa alg s hf c (see es) v n (ctx es refl os k r)
            → SumStep k r es os c′ r′ m′ n′ t σ
         go sa sp = split sa (OutI.steps (SumPath.path sp)) (SumPath.nio sp) (FOut.fr (SumPath.fo sp))
                      (trans (OutI.lp (SumPath.path sp)) (FOut.r0 (SumPath.fo sp)))

@@ -39,6 +39,7 @@ open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; Tm; LF∙; μt; 
 open import Once.LinCore.CoreOpt.Rewrite fmt using (sumFold?)
 open import Once.LinCore.Core.Meaning fmt ans using (opF)
 open import Once.LinCore.Image.Machine fmt bw using (Codeᴵ; Insᴵ; _⨾_; case; halted; kfold; bsig; Key; BSig; prim)
+open import Once.SourcePath using (SrcPath)
 open BSig using (top; dom; cod)
 open import Once.LinCore.Image.Run fmt ans bw using (Ret; StepI; Shuffle; Xchg)
 open import Once.LinCore.Apex.Lowered fmt ans bw using (mainᴵ)
@@ -120,8 +121,8 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                 → ∀ fs → LocState.ev-log (FlatMachine.FlatState.floc {FS} fs) ≡ L
                 → Agree.OpHalt {FS} (Program.U ds f) wordOf s x (evsOf tp) fs)
           (Pv : List (VFun ℕ)) (m₀ : Step.Mem {FS} {ℕ} Data.Nat._≟_ ldConst)
-          (fP : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} (alg : Tm Γ′ E (LF∙ F A) A)
-                  (p : (bsig (just E) (μt F) A , kfold ds′ F alg) ∈ allK (univ ds f)) {r}
+          (fP : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (alg : Tm Γ′ E (LF∙ F A) A)
+                  (p : (bsig (just E) (μt F) A , kfold {at = pa} ds′ F alg) ∈ allK (univ ds f)) {r}
               → sumFold? F alg ≡ just r
               → Machine.findFn {FS} {ℕ} Data.Nat._≟_ ldConst fr Pv (e-fn (nameOf (idx p)))
                 ≡ just (Lowering.sumFoldFun (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (idx p) (wsz E)

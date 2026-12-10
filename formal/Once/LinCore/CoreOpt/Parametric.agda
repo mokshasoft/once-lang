@@ -127,11 +127,11 @@ module RelAt {Γ : Cx} {ρ ρ′ : Env Γ} (vρ : VEnv ρ ρ′) where
   case-R rf rg = rel (case-r rf rg)
 
   cataO-R : ∀ {F A E a a′} {alg alg′ : Tm Γ E (LF∙ F A) A} → Rel alg alg′ → Rel (lcata F {at = a} owns alg) (lcata F {at = a′} owns alg′)
-  cataO-R ra = rel (cataO-r ra)
+  cataO-R {a = a} {a′ = a′} ra = rel (cataO-r {a = a} {a′ = a′} ra)
 
   cataB-R : ∀ {F A E a a′} {p : lentOn ≡ Data.Bool.true} {alg alg′ : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A}
           → Rel alg alg′ → Rel (lcata F {at = a} (borrows p) alg) (lcata F {at = a′} (borrows p) alg′)
-  cataB-R {p = p} ra = rel (cataB-r {p = p} ra)
+  cataB-R {a = a} {a′ = a′} {p = p} ra = rel (cataB-r {a = a} {a′ = a′} {p = p} ra)
 
   lend-R : ∀ {E X A B} {b b′ : Tm Γ (E ⊗t X) A B} → Rel b b′ → Rel (lend b) (lend b′)
   lend-R rb = rel λ re rx → fmap-congR (app rb (re , proj₁ rx) (proj₂ rx)) (λ r → proj₁ rx , r)

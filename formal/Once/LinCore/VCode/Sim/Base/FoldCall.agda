@@ -36,6 +36,7 @@ module Once.LinCore.VCode.Sim.Base.FoldCall
 open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; Tm; LF∙; μt; Bt)
 open import Once.LinCore.CoreOpt.Rewrite fmt using (sumFold?)
 open import Once.LinCore.Image.Machine fmt bw using (Codeᴵ; _⨾_; call; kfold; bsig; Key; BSig; _⊳_)
+open import Once.SourcePath using (SrcPath)
 open BSig using (top; dom; cod)
 open import Once.LinCore.VCode.Sim.Base.WhichCall fmt ans bw using (SumKey; NotSum; sk; sum?)
 open import Once.LinCore.Image.Run fmt ans bw using (Ret; StepI)
@@ -62,8 +63,8 @@ module SM {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS)
           (Pv : List (VFun ℕ))
-          (fP : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} (alg : Tm Γ′ E (LF∙ F A) A)
-                  (p : (bsig (just E) (μt F) A , kfold ds′ F alg) ∈ allK (univ ds f)) {r}
+          (fP : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (alg : Tm Γ′ E (LF∙ F A) A)
+                  (p : (bsig (just E) (μt F) A , kfold {at = pa} ds′ F alg) ∈ allK (univ ds f)) {r}
               → sumFold? F alg ≡ just r
               → Machine.findFn {FS} {ℕ} Data.Nat._≟_ ldConst fr Pv (e-fn (nameOf (idx p)))
                 ≡ just (Lowering.sumFoldFun (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (idx p) (wsz E)
@@ -77,14 +78,14 @@ module SM {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Arm.ListSum.Step.ST fmt ans bw {FS} ds f ldConst fr wordOf Pv fP using (module SumStep; sum-step)
 
   module _ (A : SumArch) where
-    land-sum : ∀ {Γ′} {ds′ : Defs Γ′} {E Es S U′} {alg : Tm Γ′ E (LF∙ LIST (Bt int)) (Bt int)}
+    land-sum : ∀ {Γ′} {ds′ : Defs Γ′} {E Es S U′} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ LIST (Bt int)) (Bt int)}
                  {k : Codeᴵ (E ∷ Es ∣ Bt int ∷ S) U′} {r : Ret U′ T₀}
                  {es : Slots (E ∷ Es)} {v : MV (μt LIST)} {os : Stk S} {n σ h k₀} {c s hf}
                  {sh′ U″} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀} {m′ n′ t}
              → sumFold? LIST alg ≡ just (c , s , hf)
-             → (st : StepI (call (kfold ds′ LIST alg) ⨾ k) r (es ∥ v ∷ˢ os) n t c′ r′ m′ n′)
-             → InvI (es ∥ v ∷ˢ os) r n h → CIn (call (kfold ds′ LIST alg) ⨾ k)
-             → BaseR (call (kfold ds′ LIST alg) ⨾ k) r (es ∥ v ∷ˢ os) n σ k₀
+             → (st : StepI (call (kfold {at = pa} ds′ LIST alg) ⨾ k) r (es ∥ v ∷ˢ os) n t c′ r′ m′ n′)
+             → InvI (es ∥ v ∷ˢ os) r n h → CIn (call (kfold {at = pa} ds′ LIST alg) ⨾ k)
+             → BaseR (call (kfold {at = pa} ds′ LIST alg) ⨾ k) r (es ∥ v ∷ˢ os) n σ k₀
              → Land st σ k₀
     land-sum {σ = σ} {k₀ = k₀} {t = t} sf st inv C (base V (_ , hfk) inj hfr fok) =
       case sum-step A V (InvI.i-h inv) (inj (InvI.i-h inv)) sf C (hf-nh hfk) st of λ where

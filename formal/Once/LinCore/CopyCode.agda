@@ -33,6 +33,7 @@ open import Data.List.Membership.Propositional using (_∈_)
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.Image.Configurations fmt bw using (Sh; _∣_)
 open import Once.LinCore.Image.Machine fmt bw
+open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Linearity.CopyFree fmt
 
 ------------------------------------------------------------------------
@@ -141,8 +142,8 @@ module Good (lc : LTy → Bool) where
   -- 3. ★ A GOOD KEY'S BLOCK IS GOOD CODE.
   ----------------------------------------------------------------------
 
-  trav-c : ∀ {Γ} (ds : Defs Γ) F {E A} (alg : Tm Γ E (LF∙ F A) A) G {Es S T} {k : Codeᴵ (E ∷ Es ∣ LF∙ G A ∷ S) T}
-         → GoodK (kfold ds F alg) → CC k → CC (travᴵ ds F alg G k)
+  trav-c : ∀ {Γ} (ds : Defs Γ) F {E A} {pa : SrcPath} (alg : Tm Γ E (LF∙ F A) A) G {Es S T} {k : Codeᴵ (E ∷ Es ∣ LF∙ G A ∷ S) T}
+         → GoodK (kfold {at = pa} ds F alg) → CC k → CC (travᴵ ds F pa alg G k)
   trav-c ds F alg Idf      g ck = g , ck
   trav-c ds F alg Kone     g ck = ck
   trav-c ds F alg Kzero    g ck = ck
@@ -190,9 +191,9 @@ module Good (lc : LTy → Bool) where
 
   -- ★ D507: a fold's block, the loop or a call per child
   -- ★ D520: the lent fold's block: views, its own calls, the algebra; no copy
-  travB-c : ∀ {Γ} (ds : Defs Γ) F {E A p} (alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A) G {Es S T}
+  travB-c : ∀ {Γ} (ds : Defs Γ) F {E A p} {pa : SrcPath} (alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A) G {Es S T}
             (q : (μt F ⊗t E) ∈ Es) {k : Codeᴵ (LF∙ G (μt F) ∷ Es ∣ LF∙ (shapeF G) A ∷ S) T}
-          → GoodK (kbfold ds F p alg) → CC k → CC (travBᴵ ds F p alg G q k)
+          → GoodK (kbfold {at = pa} ds F p alg) → CC k → CC (travBᴵ ds F pa p alg G q k)
   travB-c ds F alg Idf      q g ck = tt , tt , g , tt , ck
   travB-c ds F alg Kone     q g ck = tt , ck
   travB-c ds F alg Kzero    q g ck = tt , ck
@@ -201,12 +202,12 @@ module Good (lc : LTy → Bool) where
   travB-c ds F alg (G ⊕f H) q g ck = travB-c ds F alg G _ g ((tt , tt) , tt , ck) , travB-c ds F alg H _ g ((tt , tt) , tt , ck)
   travB-c ds F alg (G ⊗f H) q g ck = tt , travB-c ds F alg G _ g (tt , tt , travB-c ds F alg H _ g (tt , tt , tt , ck))
 
-  bfold-c : ∀ {Γ} (ds : Defs Γ) F {E A} (p : lentOn ≡ true) (alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A)
-          → CFD lc ds → CF lc alg → CC (bfoldᴵ ds F p alg)
+  bfold-c : ∀ {Γ} (ds : Defs Γ) F {E A} {pa : SrcPath} (p : lentOn ≡ true) (alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A)
+          → CFD lc ds → CF lc alg → CC (bfoldᴵ ds F pa p alg)
   bfold-c ds F p alg d c = tt , tt , travB-c ds F alg F _ (d , c) (tt , comp-c ds alg d c (tt , tt , tt , tt , (tt , tt) , tt))
 
-  fold-c : ∀ {Γ} (ds : Defs Γ) F {E A} (alg : Tm Γ E (LF∙ F A) A) (m : Maybe (LoopL F))
-         → CFD lc ds → CF lc alg → CC (foldᴵ ds F alg m)
+  fold-c : ∀ {Γ} (ds : Defs Γ) F {E A} {pa : SrcPath} (alg : Tm Γ E (LF∙ F A) A) (m : Maybe (LoopL F))
+         → CFD lc ds → CF lc alg → CC (foldᴵ ds F pa alg m)
   fold-c ds F alg nothing d c = (d , tt) , trav-c ds F alg F (d , c) (comp-c ds alg d c tt)
   fold-c ds _ alg (just l-list) d c =
     _ , _ , _ , _ , _ , _ , _ , comp-c ds alg d c (_ , (d , _) , _ , _ , back-c , _)

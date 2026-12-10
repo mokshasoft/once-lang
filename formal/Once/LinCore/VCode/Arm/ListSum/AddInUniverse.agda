@@ -32,6 +32,7 @@ open import Once.LinCore.Core.FlatTypes using (int; float)
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.CoreOpt.Rewrite fmt using (SV; sv-unit; sv-pair; sv-inl; sv-inr; sv-var; sv-int; sv-op; sev; envOf; m1; m2; pureSig)
 open import Once.LinCore.Image.Machine fmt bw
+open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; module In; module Univ)
 
 module S (U : Univ) where
@@ -287,15 +288,15 @@ module S (U : Univ) where
   LIST : LF
   LIST = Kone ⊕f (Kb int ⊗f Idf)
 
-  alg-in : ∀ {Γ} (ds : Defs Γ) {E A} (alg : Tm Γ E (LF∙ LIST A) A)
-         → CIn (blockᴵ (kfold ds LIST alg)) → Σ (Codeᴵ (E ∷ [] ∣ A ∷ μt LIST ∷ []) (E ∷ [] ∣ A ∷ [])) λ k → CIn (compᴵ ds alg k)
+  alg-in : ∀ {Γ} (ds : Defs Γ) {E A} {pa : SrcPath} (alg : Tm Γ E (LF∙ LIST A) A)
+         → CIn (blockᴵ (kfold {at = pa} ds LIST alg)) → Σ (Codeᴵ (E ∷ [] ∣ A ∷ μt LIST ∷ []) (E ∷ [] ∣ A ∷ [])) λ k → CIn (compᴵ ds alg k)
   alg-in ds alg (_ , _ , _ , _ , _ , _ , _ , c) = _ , c
 
   -- ★★ an op the symbolic run of the algebra gives (`VCode.Arm.ListSum.ImageRun.SumAlg.consS`) is the universe's
-  sum-op : ∀ {Γ} (ds : Defs Γ) {E} (alg : Tm Γ E (LF∙ LIST (Bt int)) (Bt int)) → CIn (blockᴵ (kfold ds LIST alg))
+  sum-op : ∀ {Γ} (ds : Defs Γ) {E} {pa : SrcPath} (alg : Tm Γ E (LF∙ LIST (Bt int)) (Bt int)) → CIn (blockᴵ (kfold {at = pa} ds LIST alg))
          → ∀ {s a} → sev alg (envOf E) (sv-inr (sv-pair (sv-var 0) (sv-var 1))) ≡ just (sv-op s a) → s ∈ ops
-  sum-op ds {E} alg ev {s} {a} q = go (sev alg (envOf E) (sv-inr (sv-pair (sv-var 0) (sv-var 1)))) q
-    (sev-ops ds alg (proj₂ (alg-in ds alg ev)) (envOf E) (sv-inr (sv-pair (sv-var 0) (sv-var 1))) (envOf-ok E) (tt , tt))
+  sum-op ds {E} {pa} alg ev {s} {a} q = go (sev alg (envOf E) (sv-inr (sv-pair (sv-var 0) (sv-var 1)))) q
+    (sev-ops ds alg (proj₂ (alg-in ds {pa = pa} alg ev)) (envOf E) (sv-inr (sv-pair (sv-var 0) (sv-var 1))) (envOf-ok E) (tt , tt))
     where
       go : ∀ m → m ≡ just (sv-op s a) → SevOK m → s ∈ ops
       go .(just (sv-op s a)) refl o = proj₁ o

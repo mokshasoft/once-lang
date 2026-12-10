@@ -61,12 +61,14 @@ library
       MAlonzo.Code.Once.Denotation.SurfaceRefs
       MAlonzo.Code.Once.LinCore.Image.Configurations
       MAlonzo.Code.Once.LinCore.Core.Syntax
+      MAlonzo.Code.Once.SourcePath
       MAlonzo.Code.Once.LinCore.Compile.Driver
       MAlonzo.Code.Once.CCC.Codegen.ImageExterns
       MAlonzo.Code.Once.CCC.Codegen.ImageSymbols
       MAlonzo.Code.Once.Target.SymbolValid
       MAlonzo.Code.Once.LinCore.Bridge.Program.Build
       MAlonzo.Code.Once.LinCore.Compile.ImageAndFile
+      MAlonzo.Code.Once.LinCore.Compile.Report
       MAlonzo.Code.Once.LinCore.Core.FlatTypes
       MAlonzo.Code.Once.LinCore.Events.FreeMonoid
       MAlonzo.Code.Once.LinCore.Bridge.Expr.Translate
@@ -76,6 +78,7 @@ library
       MAlonzo.Code.Once.LinCore.Inline.Defs
       MAlonzo.Code.Once.LinCore.Core.Show
       MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite
+      MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict
       MAlonzo.Code.Once.LinCore.CoreOpt.KnownTag
       MAlonzo.Code.Once.LinCore.CoreOpt.Lifted
       MAlonzo.Code.Once.LinCore.Image.Universe

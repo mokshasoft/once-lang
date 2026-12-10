@@ -143,6 +143,7 @@ data BuildOptions = BuildOptions
   , buildVCode     :: Bool                        -- ^ D524: the register lowering's first stage (`--vcode`): EXPERIMENTAL, OUTSIDE the proof
   , buildInlineAll :: Bool                        -- ^ D623/D624: every definition inlined (`--inline`, speed); default: single uses only (size)
   , buildDumpCore  :: Bool                        -- ^ plan 0.159 T1: write the `--vcode` path's linear core to OUTPUT.core (`--dump-core`)
+  , buildReport    :: Bool                        -- ^ plan 0.159 T3b (D768): write the `--vcode` image's fold decisions to OUTPUT.report (`--report`)
   , buildRequireLinear :: Bool                    -- ^ D500: refuse a program that is not linear (`--require-linear`)
   -- Future options (not yet wired to Agda)
   , buildStrata    :: Maybe FilePath              -- ^ Strata directory path
@@ -372,6 +373,16 @@ runVerifiedBuild opts outputBase arch source mod_ strataDir importPaths = do
     case Bridge.dumpCoreFromModule (buildInlineAll opts) (buildOptimize opts) arch mod_ of
       Right coreText -> TIO.writeFile (outputBase ++ ".core") coreText
       Left err       -> hPutStrLn stderr ("--dump-core: " ++ T.unpack err)
+  -- plan 0.159 T3b (D768): `--report` writes the `--vcode` image's decided fold blocks to OUTPUT.report
+  -- (`Driver.reportᵛ`: the verdicts the lowering chose by, over the image's own keys)
+  when (buildReport opts) $
+    if not (buildVCode opts)
+      then do
+        hPutStrLn stderr "--report: the slot path has no schemas; use --vcode"
+        exitFailure
+      else case Bridge.reportFromModule (buildInlineAll opts) (buildOptimize opts) arch mod_ of
+        Right reportText -> TIO.writeFile (outputBase ++ ".report") reportText
+        Left err         -> hPutStrLn stderr ("--report: " ++ T.unpack err)
   asm <- assemblyOf opts arch mod_
   case asm of
     Right asmText -> do

@@ -81,6 +81,8 @@ record Runs : Set₁ where
     format          : String → String ⊎ String
     -- plan 0.159 T1: the `--vcode` path's linear core printed (`--dump-core`; a debug print)
     dump-core-vcode : Bool → Bool → Arch → Resolved → String ⊎ String
+    -- plan 0.159 T3b S2 (D768): the `--vcode` image's decided fold blocks (`--report`, `Driver.reportᵛ`)
+    report-vcode    : Bool → Bool → Arch → Resolved → String ⊎ String
     -- plan 0.146 B1.7 (D463): the linear core's image, beside master's until its apex is the top
 
 runs : Runs
@@ -99,4 +101,5 @@ runs = record
   ; stats           = Measure.statsOf
   ; format          = Format.formatSource
   ; dump-core-vcode = Emit.dumpCoreᵛ
+  ; report-vcode    = Emit.reportᵛ
   }

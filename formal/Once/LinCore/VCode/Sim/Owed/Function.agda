@@ -38,6 +38,7 @@ module Once.LinCore.VCode.Sim.Owed.Function
 open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; Tm; LF∙; Sig; μt)
 open import Once.LinCore.CoreOpt.Rewrite fmt using (sumFold?)
 open import Once.LinCore.Image.Machine fmt bw using (Key; BSig; bsig; kbody1; kbodyω; kfold; kbfold; kobs; kcopy; kfree; ktr1; ktrω; ktro; ktrc; ktrf)
+open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; allK; univ; module In; module ProgramW)
 open import Once.LinCore.Lower fmt bw using (nameOf; idx)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module Machine)
@@ -71,14 +72,14 @@ module F {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   private
     -- a fold the recogniser reads is a sum fold's key
-    sumKey : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} (alg : Tm Γ′ E (LF∙ F A) A) {c s hf}
-           → sumFold? F alg ≡ just (c , s , hf) → SumInv F alg c s hf → SumKey (kfold ds′ F alg)
+    sumKey : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (alg : Tm Γ′ E (LF∙ F A) A) {c s hf}
+           → sumFold? F alg ≡ just (c , s , hf) → SumInv F alg c s hf → SumKey (kfold {at = pa} ds′ F alg)
     sumKey ds′ F alg q (sum-inv _) = sk q
 
     -- no sum fold's: the recogniser reads nothing, the block is the image's code
-    foldLow : ∀ j {Γ′} (ds′ : Defs Γ′) F {E A} (alg : Tm Γ′ E (LF∙ F A) A) (e : CIn _)
-            → NotSum (kfold ds′ F alg) → (m : Maybe (ℤ × Sig × Bool)) → sumFold? F alg ≡ m
-            → sumFoldOr ds′ j F alg e m ≡ lowBlock j (kfold ds′ F alg) e
+    foldLow : ∀ j {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (alg : Tm Γ′ E (LF∙ F A) A) (e : CIn _)
+            → NotSum (kfold {at = pa} ds′ F alg) → (m : Maybe (ℤ × Sig × Bool)) → sumFold? F alg ≡ m
+            → sumFoldOr ds′ j F alg e m ≡ lowBlock j (kfold {at = pa} ds′ F alg) e
     foldLow j ds′ F alg e ns nothing          q = refl
     foldLow j ds′ F alg e ns (just (c , s , hf)) q = ⊥-elim (ns (sumKey ds′ F alg q (sumFold-inv F alg q)))
 
@@ -140,7 +141,7 @@ module F {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                    (trans (cong (lowBlock (idx p) κ) (blocks-in≡ p)) (root≡ p))))
 
   -- ★ the recognised fold's (`VCode.Sim.Base.Assembly.BB`'s `fP`) at the same `Prog` (`VCode.Lowering.FindFunction.FB.find-fold` at this module's copies)
-  find-fold : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} (alg : Tm Γ′ E (LF∙ F A) A) (p : (bsig (just E) (μt F) A , kfold ds′ F alg) ∈ allK (univ ds f)) {r}
+  find-fold : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (alg : Tm Γ′ E (LF∙ F A) A) (p : (bsig (just E) (μt F) A , kfold {at = pa} ds′ F alg) ∈ allK (univ ds f)) {r}
             → sumFold? F alg ≡ just r
             → Machine.findFn {FS} {ℕ} Data.Nat._≟_ ldConst fr Prog (e-fn (nameOf (idx p)))
               ≡ just (Lowering.sumFoldFun (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (idx p) (wsz E)

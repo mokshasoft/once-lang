@@ -341,37 +341,37 @@ du_resolveExprWF_18 v0 v1 v2 v3 v4 v5 v6
                            _ -> MAlonzo.RTE.mazUnreachableError
                     _ -> MAlonzo.RTE.mazUnreachableError
              _ -> MAlonzo.RTE.mazUnreachableError
-      MAlonzo.Code.Once.Surface.Syntax.C_cata_376 v9 v11 v14 v15
+      MAlonzo.Code.Once.Surface.Syntax.C_cata_378 v9 v11 v14 v15 v16
         -> case coe v1 of
-             MAlonzo.Code.Once.Spec.Type.C__'8658''91'_'93'__26 v16 v17 v18
-               -> case coe v16 of
-                    MAlonzo.Code.Once.Spec.Type.C_μ_28 v19
-                      -> case coe v17 of
-                           MAlonzo.Code.Once.Spec.Grade.C_mk'45'kind_90 v20 v21
+             MAlonzo.Code.Once.Spec.Type.C__'8658''91'_'93'__26 v17 v18 v19
+               -> case coe v17 of
+                    MAlonzo.Code.Once.Spec.Type.C_μ_28 v20
+                      -> case coe v18 of
+                           MAlonzo.Code.Once.Spec.Grade.C_mk'45'kind_90 v21 v22
                              -> coe
-                                  MAlonzo.Code.Once.Surface.Syntax.C_cata_376 v9 v11 v14
+                                  MAlonzo.Code.Once.Surface.Syntax.C_cata_378 v9 v11 v14 v15
                                   (coe
                                      du_resolveExprWF_18 (coe v0)
                                      (coe
                                         MAlonzo.Code.Once.Spec.Type.C__'8658''91'_'93'__26
                                         (coe
                                            MAlonzo.Code.Once.Spec.Type.du_'10214'_'10215'F_50
-                                           (coe v19) (coe v18))
+                                           (coe v20) (coe v19))
                                         (coe
                                            MAlonzo.Code.Once.Spec.Grade.C_mk'45'kind_90
-                                           (coe MAlonzo.Code.Once.Spec.Grade.C_Many_12) (coe v21))
-                                        (coe v18))
-                                     (coe v2) (coe v3) (coe v4) (coe v5) (coe v15))
+                                           (coe MAlonzo.Code.Once.Spec.Grade.C_Many_12) (coe v22))
+                                        (coe v19))
+                                     (coe v2) (coe v3) (coe v4) (coe v5) (coe v16))
                            _ -> MAlonzo.RTE.mazUnreachableError
                     _ -> MAlonzo.RTE.mazUnreachableError
              _ -> MAlonzo.RTE.mazUnreachableError
-      MAlonzo.Code.Once.Surface.Syntax.C_ana_394 v9 v11 v15 v16
+      MAlonzo.Code.Once.Surface.Syntax.C_ana_396 v9 v11 v15 v16
         -> case coe v1 of
              MAlonzo.Code.Once.Spec.Type.C__'8658''91'_'93'__26 v17 v18 v19
                -> case coe v19 of
                     MAlonzo.Code.Once.Spec.Type.C_ν_30 v20 v21
                       -> coe
-                           MAlonzo.Code.Once.Surface.Syntax.C_ana_394 v9 v11 v15
+                           MAlonzo.Code.Once.Surface.Syntax.C_ana_396 v9 v11 v15
                            (coe
                               du_resolveExprWF_18 (coe v0)
                               (coe
@@ -386,11 +386,11 @@ du_resolveExprWF_18 v0 v1 v2 v3 v4 v5 v6
                               (coe v2) (coe v3) (coe v4) (coe v5) (coe v16))
                     _ -> MAlonzo.RTE.mazUnreachableError
              _ -> MAlonzo.RTE.mazUnreachableError
-      MAlonzo.Code.Once.Surface.Syntax.C_loop_406 v9 v12
+      MAlonzo.Code.Once.Surface.Syntax.C_loop_408 v9 v12
         -> case coe v1 of
              MAlonzo.Code.Once.Spec.Type.C__'8658''91'_'93'__26 v13 v14 v15
                -> coe
-                    MAlonzo.Code.Once.Surface.Syntax.C_loop_406 v9
+                    MAlonzo.Code.Once.Surface.Syntax.C_loop_408 v9
                     (coe
                        du_resolveExprWF_18 (coe v0)
                        (coe
@@ -502,7 +502,7 @@ du_applySplice_56 v0 v1 v2 v3 v4 v5 v6 v7
         -> coe MAlonzo.Code.Once.Surface.Syntax.C_poly_256 v4
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.TypeCheck.Link.resolveExpr
-d_resolveExpr_500 ::
+d_resolveExpr_502 ::
   Integer ->
   Integer ->
   MAlonzo.Code.Once.Spec.Context.T_Ctx_8 ->
@@ -515,9 +515,9 @@ d_resolveExpr_500 ::
   Integer ->
   MAlonzo.Code.Once.Surface.Syntax.T_Expr_10 ->
   MAlonzo.Code.Once.Surface.Syntax.T_Expr_10
-d_resolveExpr_500 v0 ~v1 ~v2 ~v3 v4 v5 v6 v7 v8 v9
-  = du_resolveExpr_500 v0 v4 v5 v6 v7 v8 v9
-du_resolveExpr_500 ::
+d_resolveExpr_502 v0 ~v1 ~v2 ~v3 v4 v5 v6 v7 v8 v9
+  = du_resolveExpr_502 v0 v4 v5 v6 v7 v8 v9
+du_resolveExpr_502 ::
   Integer ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   [MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14] ->
@@ -527,7 +527,7 @@ du_resolveExpr_500 ::
   Integer ->
   MAlonzo.Code.Once.Surface.Syntax.T_Expr_10 ->
   MAlonzo.Code.Once.Surface.Syntax.T_Expr_10
-du_resolveExpr_500 v0 v1 v2 v3 v4 v5 v6
+du_resolveExpr_502 v0 v1 v2 v3 v4 v5 v6
   = coe
       du_resolveExprWF_18 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4)
       (coe v5) (coe v6)

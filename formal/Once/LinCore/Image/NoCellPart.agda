@@ -46,6 +46,7 @@ open import Once.LinCore.Events.Semantics fmt ans bw
 open import Once.LinCore.Core.Values fmt bw
 open import Once.LinCore.Image.Configurations fmt bw using (_∣_)
 open import Once.LinCore.Image.Machine fmt bw
+open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Image.Universe fmt bw using (AKey; _⊹_; ks; lentsOf; lks-All; tmGot; defsGot; allK; univ; kc; kf; ∈-cmap⁻; module Univ)
 open Univ using (keys; tys; nus; obs; lct)
 open import Once.LinCore.Image.ProgramPoints fmt ans bw using (Sub; whole; next; left; right; eleft; eright; body)
@@ -139,8 +140,8 @@ comp-nc ds lout          n = tt , n
 right-nc ds g (just is-lid) n = n
 right-nc ds g nothing       n = tt , comp-nc ds g (tt , n)
 
-trav-nc : ∀ {Γ} (ds : Defs Γ) F {E A} (alg : Tm Γ E (LF∙ F A) A) G {Es S T} {k : Codeᴵ (E ∷ Es ∣ LF∙ G A ∷ S) T}
-        → NoCellC k → NoCellC (travᴵ ds F alg G k)
+trav-nc : ∀ {Γ} (ds : Defs Γ) F {E A} {pa : SrcPath} (alg : Tm Γ E (LF∙ F A) A) G {Es S T} {k : Codeᴵ (E ∷ Es ∣ LF∙ G A ∷ S) T}
+        → NoCellC k → NoCellC (travᴵ ds F pa alg G k)
 trav-nc ds F alg Idf      n = tt , n
 trav-nc ds F alg Kone     n = n
 trav-nc ds F alg Kzero    n = n
@@ -208,7 +209,7 @@ NTk : AKey → Set
 NTk (_ , κ) = NT κ
 
 -- ★ D507: a fold's block, the loop or a call per child
-fold-nc : ∀ {Γ} (ds : Defs Γ) F {E A} (alg : Tm Γ E (LF∙ F A) A) (m : Maybe (LoopL F)) → NoCellC (foldᴵ ds F alg m)
+fold-nc : ∀ {Γ} (ds : Defs Γ) F {E A} {pa : SrcPath} (alg : Tm Γ E (LF∙ F A) A) (m : Maybe (LoopL F)) → NoCellC (foldᴵ ds F pa alg m)
 fold-nc ds F alg nothing        = tt , trav-nc ds F alg F (comp-nc ds alg tt)
 fold-nc ds _ alg (just l-list) = _ , _ , _ , _ , _ , _ , _ , comp-nc ds alg (_ , _ , _ , _ , back , _)
   where back = _ , _ , _ , (_ , _ , _ , _ , _ , _ , _ , _ , comp-nc ds alg _)
@@ -216,9 +217,9 @@ fold-nc ds _ alg (just l-nat) = _ , _ , _ , _ , _ , _ , _ , comp-nc ds alg (_ , 
   where back = _ , _ , _ , (_ , _ , comp-nc ds alg _)
 
 -- ★ D520: the lent fold's block: views, its own calls, the algebra
-travB-nc : ∀ {Γ} (ds : Defs Γ) F {E A p} (alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A) G {Es S T}
+travB-nc : ∀ {Γ} (ds : Defs Γ) F {E A p} {pa : SrcPath} (alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A) G {Es S T}
            (q : (μt F ⊗t E) ∈ Es) {k : Codeᴵ (LF∙ G (μt F) ∷ Es ∣ LF∙ (shapeF G) A ∷ S) T}
-         → NoCellC k → NoCellC (travBᴵ ds F p alg G q k)
+         → NoCellC k → NoCellC (travBᴵ ds F pa p alg G q k)
 travB-nc ds F alg Idf      q n = tt , tt , tt , tt , n
 travB-nc ds F alg Kone     q n = tt , n
 travB-nc ds F alg Kzero    q n = tt , n

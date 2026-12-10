@@ -34,12 +34,13 @@ module Once.LinCore.VCode.Sim.Base.WhichCall
 open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LF∙; Bt; Sig)
 open import Once.LinCore.CoreOpt.Rewrite fmt using (sumFold?)
 open import Once.LinCore.Image.Machine fmt bw using (Key; BSig; kbody1; kbodyω; kfold; kbfold; kobs; kcopy; kfree; ktr1; ktrω; ktro; ktrc; ktrf)
+open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.VCode.Arm.ListSum.ImageRun fmt ans bw using (LIST; sumFold-inv; sum-inv)
 
 -- ★ a recognised list sum fold's key
 data SumKey : ∀ {σ : BSig} → Key σ → Set where
-  sk : ∀ {Γ′} {ds′ : Defs Γ′} {E} {alg : Tm Γ′ E (LF∙ LIST (Bt int)) (Bt int)} {c : ℤ} {s : Sig} {hf : Bool}
-     → sumFold? LIST alg ≡ just (c , s , hf) → SumKey (kfold ds′ LIST alg)
+  sk : ∀ {Γ′} {ds′ : Defs Γ′} {E} {alg : Tm Γ′ E (LF∙ LIST (Bt int)) (Bt int)} {c : ℤ} {s : Sig} {hf : Bool} {pa : SrcPath}
+     → sumFold? LIST alg ≡ just (c , s , hf) → SumKey (kfold {at = pa} ds′ LIST alg)
 
 NotSum : ∀ {σ : BSig} → Key σ → Set
 NotSum κ = SumKey κ → ⊥
@@ -49,8 +50,8 @@ private
   just≢nothing ()
 
   -- the fold's reading, with its equation
-  fold? : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} (alg : Tm Γ′ E (LF∙ F A) A) (m : Maybe (ℤ × Sig × Bool))
-        → sumFold? F alg ≡ m → SumKey (kfold ds′ F alg) ⊎ NotSum (kfold ds′ F alg)
+  fold? : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (alg : Tm Γ′ E (LF∙ F A) A) (m : Maybe (ℤ × Sig × Bool))
+        → sumFold? F alg ≡ m → SumKey (kfold {at = pa} ds′ F alg) ⊎ NotSum (kfold {at = pa} ds′ F alg)
   fold? ds′ F alg (just (c , s , hf)) q = case sumFold-inv F alg q of λ where
     (sum-inv _) → inj₁ (sk q)
   fold? ds′ F alg nothing q = inj₂ λ where

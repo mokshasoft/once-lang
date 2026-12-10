@@ -40,6 +40,7 @@ import Data.Bool
 open import Data.Bool using (Bool; true; false)
 open import Relation.Binary.PropositionalEquality using (refl; _≡_)
 import Once.LinCore.Image.Universe
+import Once.LinCore.Compile.Report
 import Once.LinCore.Image.ArithBlocks
 import Once.LinCore.Image.Machine
 import Once.LinCore.Linearity.CopyFree
@@ -124,6 +125,22 @@ imageT : InlineOp → ℕ → Once.LinCore.Bridge.Program.Build.ETProg fmt → �
 imageT io k et pm =
   imageV io k (Once.LinCore.CoreOpt.Lifted.optDefs fmt (Once.LinCore.Bridge.Program.Build.ETProg.defs et))
               (Once.LinCore.CoreOpt.Lifted.opt fmt (Once.LinCore.Bridge.Program.Build.mainCore fmt (Once.LinCore.Bridge.Program.Build.ETProg.rs et) pm))
+
+-- ★ plan 0.159 T3b S2 (D768): the universe `imageT`'s image is lowered from (`imageV` computes
+-- `univ ds f` at these very arguments): the report's keys are the image's own. It is spelled
+-- with `imageT`'s argument terms verbatim, and `imageT` is NOT re-spelled through shared names: a
+-- second spelling of the concrete program makes every `refl` over `imageAtV` (`VCode.Apex.
+-- ImageEquation.T.imageAtV≡`) compare the two by evaluating the passes (D700; measured: over 420 s)
+univT : Once.LinCore.Bridge.Program.Build.ETProg fmt → ∀ {T : Type} → T <: EffUU → Once.LinCore.Image.Universe.Univ fmt bw
+univT et pm =
+  Once.LinCore.Image.Universe.univ fmt bw
+    (Once.LinCore.CoreOpt.Lifted.optDefs fmt (Once.LinCore.Bridge.Program.Build.ETProg.defs et))
+    (Once.LinCore.CoreOpt.Lifted.opt fmt (Once.LinCore.Bridge.Program.Build.mainCore fmt (Once.LinCore.Bridge.Program.Build.ETProg.rs et) pm))
+
+-- ★ the `--report` text of the `--vcode` image over the sources `tl` (`Compile.Report.reportText` of
+-- `univT`, the universe `imageAtV`'s image is lowered from)
+reportAtV : List CompiledSrc → ∀ {T : Type} → T <: EffUU → String
+reportAtV tl pm = Once.LinCore.Compile.Report.reportText fmt bw (univT (Once.LinCore.Bridge.Program.Build.exprTable fmt tl) pm)
 
 imageAtV : InlineOp → ℕ → List CompiledSrc → ∀ {T : Type} → T <: EffUU → AbstractTrace
 imageAtV io k tl pm = imageT io k (Once.LinCore.Bridge.Program.Build.exprTable fmt tl) pm

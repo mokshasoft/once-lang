@@ -148,7 +148,7 @@ module _ {Γ : Cx} (ρ : Env Γ) where
     go-sound ldist k        = ldist-s {k = k}
     go-sound lIn k          = λ kt a → ≈-refl
     go-sound lOutμ k        = λ kt a → ≈-refl
-    go-sound (lcata F {at = a} owns alg) k = m1-ok {Q = SubQ k (lcata F {at = a} owns alg)} (go alg k) (go-sound alg k) (cata-s k alg)
+    go-sound (lcata F {at = a} owns alg) k = m1-ok {Q = SubQ k (lcata F {at = a} owns alg)} (go alg k) (go-sound alg k) (cata-s {a = a} k alg)
     go-sound (lcata F {at = a} (borrows p) alg) k = onlyId-s k (lcata F {at = a} (borrows p) alg)
     go-sound (lclo F p) k   = λ kt a → ≈-refl
     go-sound (lapp p) k     = λ kt a → ≈-refl

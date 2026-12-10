@@ -39,6 +39,7 @@ open import Once.LinCore.Core.FlatTypes using (Lit)
 open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LF∙; μt; Sig)
 open import Once.LinCore.Core.Values fmt bw using (wsz)
 open import Once.LinCore.Image.Machine fmt bw
+open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Image.Universe fmt bw
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun)
 open import Once.LinCore.VCode.Compile.Lower fmt bw
@@ -70,15 +71,15 @@ module BFv (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
 
   data BF {σ} (j : ℕ) (κ : Key σ) (e : BIn (σ , κ)) : Set where
     bf-low : blockFun j κ e ≡ lowBlock j κ e → BF j κ e
-    bf-sum : ∀ {Γ′} {ds′ : Defs Γ′} {F E A} {alg : Tm Γ′ E (LF∙ F A) A} (c : ℤ) (s : Sig) (hf : Bool)
+    bf-sum : ∀ {Γ′} {ds′ : Defs Γ′} {F E A} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ F A) A} (c : ℤ) (s : Sig) (hf : Bool)
            → sumFold? F alg ≡ just (c , s , hf)
-           → _≡_ {A = AKey} (σ , κ) (bsig (just E) (μt F) A , kfold ds′ F alg)
+           → _≡_ {A = AKey} (σ , κ) (bsig (just E) (μt F) A , kfold {at = pa} ds′ F alg)
            → blockFun j κ e ≡ sumFoldFun j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) (c , s , hf) → BF j κ e
 
   bf : ∀ {σ} j (κ : Key σ) e → BF j κ e
-  bf j (kfold ds′ F alg) e = go (sumFold? F alg) refl
+  bf j κ@(kfold ds′ F alg) e = go (sumFold? F alg) refl
     where
-      go : ∀ m → sumFold? F alg ≡ m → BF j (kfold ds′ F alg) e
+      go : ∀ m → sumFold? F alg ≡ m → BF j κ e
       go (just (c , s , hf)) q = bf-sum {ds′ = ds′} {F = F} {alg = alg} c s hf q refl (cong (sumFoldOr ds′ j F alg e) q)
       go nothing             q = bf-low (cong (sumFoldOr ds′ j F alg e) q)
   bf j (kbody1 _ _ _)   e = bf-low refl

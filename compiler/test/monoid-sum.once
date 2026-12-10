@@ -1,0 +1,29 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+-- plan 0.159 T3b S2 (D768; docs/design/t3b/design.md §6): an owned Int list folded by `+` from 0 is
+-- the forward-monoid arm, and `--report` says so (asserted on the `--vcode` runs by
+-- tests/check-report.sh). The borrowed line joins in S6b. The path is the fold's place in the checked,
+-- inlined tree: `sumL` is linked into `main` by `TypeCheck.Link` (a `closed` splice, transparent to the
+-- path), so the fold sits at `main`'s `exit@S` argument, the function of its application (D768).
+--
+-- Expected: exit 42 (sum [10, 20, 12])
+-- report: fold main/effApp.1/app.0 owned forward-monoid(+)
+
+import I.Linux.Syscalls as S
+
+zeroI : Unit -> Int
+zeroI _ = 0
+
+addPair : Int * Int -> Int
+addPair p = fst p + snd p
+
+sumL : Mu (K Unit + K Int * Id) -> Int
+sumL = cata (case zeroI addPair)
+
+-- [10, 20, 12]
+xs : Mu (K Unit + K Int * Id)
+xs = In (inr (10, In (inr (20, In (inr (12, In (inl unit)))))))
+
+main : Act Unit Void
+main = exit@S (sumL xs)

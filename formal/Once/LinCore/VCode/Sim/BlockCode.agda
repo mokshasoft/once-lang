@@ -32,6 +32,7 @@ module Once.LinCore.VCode.Sim.BlockCode
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.Image.Configurations fmt bw using (_∣_)
 open import Once.LinCore.Image.Machine fmt bw
+open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.VCode.Sim.Base.Relation fmt ans bw using (HFree; NotTr)
 
 -- (D724) a definition's key is a body's, never a trampoline
@@ -94,8 +95,8 @@ mutual
   hf-right ds g (just is-lid) h = h
   hf-right ds g nothing       h = tt , hf-comp ds g (tt , h)
 
-hf-trav : ∀ {Γ} (ds : Defs Γ) F {E A} (alg : Tm Γ E (LF∙ F A) A) G {Es S T} {k : Codeᴵ (E ∷ Es ∣ LF∙ G A ∷ S) T}
-        → HFree k → HFree (travᴵ ds F alg G k)
+hf-trav : ∀ {Γ} (ds : Defs Γ) F {E A} {pa : SrcPath} (alg : Tm Γ E (LF∙ F A) A) G {Es S T} {k : Codeᴵ (E ∷ Es ∣ LF∙ G A ∷ S) T}
+        → HFree k → HFree (travᴵ ds F pa alg G k)
 hf-trav ds F alg Idf      h = tt , h
 hf-trav ds F alg Kone     h = h
 hf-trav ds F alg Kzero    h = h
@@ -104,9 +105,9 @@ hf-trav ds F alg (Kμ _)   h = h
 hf-trav ds F alg (G ⊕f H) h = hf-trav ds F alg G (tt , h) , hf-trav ds F alg H (tt , h)
 hf-trav ds F alg (G ⊗f H) h = tt , hf-trav ds F alg G (tt , hf-trav ds F alg H (tt , tt , h))
 
-hf-travB : ∀ {Γ} (ds : Defs Γ) F {E A} (p : lentOn ≡ Data.Bool.true) (alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A) G
+hf-travB : ∀ {Γ} (ds : Defs Γ) F {E A} {pa : SrcPath} (p : lentOn ≡ Data.Bool.true) (alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A) G
            {Es S T} (q : (μt F ⊗t E) ∈ Es) {k : Codeᴵ (LF∙ G (μt F) ∷ Es ∣ LF∙ (shapeF G) A ∷ S) T}
-         → HFree k → HFree (travBᴵ ds F p alg G q k)
+         → HFree k → HFree (travBᴵ ds F pa p alg G q k)
 hf-travB ds F p alg Idf      q h = tt , tt , tt , tt , h
 hf-travB ds F p alg Kone     q h = tt , h
 hf-travB ds F p alg Kzero    q h = tt , h
@@ -117,8 +118,8 @@ hf-travB ds F p alg (G ⊕f H) q h =
 hf-travB ds F p alg (G ⊗f H) q h =
   tt , hf-travB ds F p alg G (Any.there q) (tt , tt , hf-travB ds F p alg H (Any.there q) (tt , tt , tt , h))
 
-hf-bfold : ∀ {Γ} (ds : Defs Γ) F {E A} (p : lentOn ≡ Data.Bool.true) (alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A)
-         → HFree (bfoldᴵ ds F p alg)
+hf-bfold : ∀ {Γ} (ds : Defs Γ) F {E A} {pa : SrcPath} (p : lentOn ≡ Data.Bool.true) (alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A)
+         → HFree (bfoldᴵ ds F pa p alg)
 hf-bfold ds F p alg = tt , tt , hf-travB ds F p alg F _ (tt , hf-comp ds alg (tt , tt , tt , tt , tt , tt))
 
 hf-copyμ : ∀ F (m : Maybe (LoopL F)) → HFree (copyμ F m)
@@ -193,7 +194,7 @@ module _ {G : LF} where
           → HFree (loopᴵ l ds alg)
   hf-loop l ds alg = tt , tt , tt , tt , hf-down l , hf-base l ds alg
 
-hf-fold : ∀ {Γ} (ds : Defs Γ) F {E A} (alg : Tm Γ E (LF∙ F A) A) (m : Maybe (LoopL F)) → HFree (foldᴵ ds F alg m)
+hf-fold : ∀ {Γ} (ds : Defs Γ) F {E A} {pa : SrcPath} (alg : Tm Γ E (LF∙ F A) A) (m : Maybe (LoopL F)) → HFree (foldᴵ ds F pa alg m)
 hf-fold ds F alg nothing         = tt , hf-trav ds F alg F (hf-comp ds alg tt)
 hf-fold ds _ alg (just l@l-list) = hf-loop l ds alg
 hf-fold ds _ alg (just l@l-nat)  = hf-loop l ds alg

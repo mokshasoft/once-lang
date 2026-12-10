@@ -32,6 +32,7 @@ import Data.List.Relation.Unary.All
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
+import Relation.Binary.PropositionalEquality
 open import Data.Unit using (tt)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Once.Spec.Numerics using (TargetNum)
@@ -51,6 +52,8 @@ open import Once.LinCore.Lower fmt bw using (nameOf; tl; idx; lentW; cmpOf; opSi
 import Once.Arith.SigOp.Compare
 open import Once.LinCore.VCode.Syntax fmt
 open import Once.LinCore.CoreOpt.Rewrite fmt using (sumFold?; wordsOnly)
+open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (Verdict; forward-monoid; general; foldVerdict; sumVerdict; sumWhy)
+open import Once.SourcePath using (SrcPath)
 import Data.Bool
 open import Once.SigOp.Info using (module SigOpInfo)
 open import Once.LinCore.Core.FlatTypes using (int)
@@ -265,6 +268,15 @@ needC leave             = 0
 needB : List (VBlock ℕ) → ℕ
 needB []       = 0
 needB (b ∷ bs) = needC (VBlock.body b) ⊔ needB bs
+
+-- ★ plan 0.159 T3b S2 (D768): a key's verdict (`nothing`: not a fold's key), by the one choice
+-- (`CoreOpt.Recognise.Verdict.foldVerdict`): `Lowering.blockFun` cases on it, `Compile.Report`
+-- prints it, so the two are one function
+verdictOf : ∀ {σ} → Key σ → Maybe Verdict
+verdictOf (kfold ds F alg)    = just (foldVerdict ds F owns alg)
+verdictOf (kbfold ds F p alg) = just (foldVerdict ds F (borrows p) alg)
+{-# CATCHALL #-}
+verdictOf κ                   = nothing
 
 module Lowering (U : Univ)
                 (ncty : ∀ {F S} → (F , S) ∈ nus U → cty (F , S) ∈ cts U) where
@@ -719,17 +731,32 @@ module Lowering (U : Univ)
       {-# CATCHALL #-}
       nilEnd c a k r = vlit {b = int} k c ⨾ vop s (args k a) (r ∷ []) ⨾ ret (r ∷ [])
 
-  -- a fold block's function, by what the recogniser read (D695: top level, so a proof names it)
-  sumFoldOr : ∀ {Γ} (ds : Defs Γ) (j : ℕ) F {E A} (alg : Tm Γ E (LF∙ F A) A) → CIn (blockᴵ (kfold ds F alg))
-            → Maybe (ℤ × Sig × Bool) → VFun ℕ
-  sumFoldOr ds j F {E} alg ev (just r) = sumFoldFun j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) r
-  sumFoldOr ds j F alg ev nothing      = lowBlock j (kfold ds F alg) ev
+  -- ★ plan 0.159 T3b S2 (D768): a fold block's function, by its key's verdict (`verdictOf`): the arm
+  -- where it is `forward-monoid`, else the image's code (D695: top level, so a proof names it)
+  armOr : ∀ {Γ} (ds : Defs Γ) (j : ℕ) F {E A} {pa : SrcPath} (alg : Tm Γ E (LF∙ F A) A) → CIn (blockᴵ (kfold {at = pa} ds F alg))
+        → Maybe Verdict → VFun ℕ
+  armOr ds j F {E} alg ev (just (forward-monoid r)) = sumFoldFun j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) r
+  armOr ds j F {pa = pa} alg ev (just (general _))  = lowBlock j (kfold {at = pa} ds F alg) ev
+  armOr ds j F {pa = pa} alg ev nothing             = lowBlock j (kfold {at = pa} ds F alg) ev
 
-  -- ★ block `j`'s function: a schema where its fold's algebra is one (T1 c), else the image's code
+  -- the same, by what `CoreOpt.Rewrite.sumFold?` read (the verdict it gives, `Recognise.Verdict.foldVerdict`):
+  -- the arm proofs case on `sumFold?`, and `blockFun` of a fold unfolds to this at `sumFold? F alg`
+  sumFoldOr : ∀ {Γ} (ds : Defs Γ) (j : ℕ) F {E A} {pa : SrcPath} (alg : Tm Γ E (LF∙ F A) A) → CIn (blockᴵ (kfold {at = pa} ds F alg))
+            → Maybe (ℤ × Sig × Bool) → VFun ℕ
+  sumFoldOr ds j F alg ev m = armOr ds j F alg ev (just (sumVerdict m (sumWhy F alg)))
+
+  -- ★ block `j`'s function: a schema where its fold's verdict is an arm (T1 c), else the image's code.
+  -- It cases on `verdictOf κ`, the value `Compile.Report` prints: the report is this choice
   blockFun : ∀ {σ} (j : ℕ) (κ : Key σ) → CIn (blockᴵ κ) → VFun ℕ
-  blockFun j (kfold ds F alg) ev = sumFoldOr ds j F alg ev (sumFold? F alg)
+  blockFun j κ@(kfold ds F alg) ev = armOr ds j F alg ev (verdictOf κ)
   {-# CATCHALL #-}
   blockFun j κ ev = lowBlock j κ ev
+
+  -- ★ the verdict picks the arm (a substitution into `blockFun`'s clause, not `refl` on the code)
+  pick-arm : ∀ {Γ} (ds : Defs Γ) (j : ℕ) F {E A} {pa : SrcPath} (alg : Tm Γ E (LF∙ F A) A) (ev : CIn (blockᴵ (kfold {at = pa} ds F alg))) {r}
+           → verdictOf (kfold {at = pa} ds F alg) ≡ just (forward-monoid r)
+           → blockFun j (kfold {at = pa} ds F alg) ev ≡ sumFoldFun j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) r
+  pick-arm ds j F alg ev q = Relation.Binary.PropositionalEquality.cong (armOr ds j F alg ev) q
 
   -- a trampoline's code from its fresh names: the cell `c`, a list of others
   tfun : ℕ → ℕ → (ℕ → Nm → Nm → VCode ℕ) → ℕ → VFun ℕ

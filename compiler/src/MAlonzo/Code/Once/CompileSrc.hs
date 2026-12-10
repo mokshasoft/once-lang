@@ -100,7 +100,7 @@ du_srcBody'45'aux_16 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9
              (coe
                 MAlonzo.Code.Once.Compile.Source.C_src_40 v0 v1 v10 v2 v3
                 (coe
-                   MAlonzo.Code.Once.TypeCheck.Link.du_resolveExpr_500
+                   MAlonzo.Code.Once.TypeCheck.Link.du_resolveExpr_502
                    (coe (0 :: Integer)) (coe v8) (coe v5) (coe v6)
                    (coe
                       MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
@@ -254,7 +254,7 @@ du_srcBodyI'45'at_190 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11
                        (coe
                           MAlonzo.Code.Once.Compile.Source.C_src_40 v0 v1 v2 v4 v5
                           (coe
-                             MAlonzo.Code.Once.TypeCheck.Link.du_resolveExpr_500
+                             MAlonzo.Code.Once.TypeCheck.Link.du_resolveExpr_502
                              (coe (0 :: Integer)) (coe v10) (coe v7) (coe v8)
                              (coe
                                 MAlonzo.Code.Agda.Builtin.List.C__'8759'__22

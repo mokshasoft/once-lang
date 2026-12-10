@@ -108,6 +108,10 @@ the rule that every pass keeps it.
   `KnownTag`'s case-of-case and every other pass copy subterms verbatim; where a pass REBUILDS an `lcata`
   (`opt (lcata F w alg) = lcata F w (opt alg)` and its kin) it binds and passes `at`. A pass that synthesises
   a fold that has no source (none today; `Bridge.IR`'s slot bridge) writes `unplaced`.
+  (As built, S2: a body `TypeCheck.Link` splices — every reference to a definition with a `PolyType`, as
+  `closed e`, BEFORE `Inline.Defs` runs — is walked at its use, `closed` adding no step, so its folds say the
+  use's path: `monoid-sum`'s `sumL` fold is `main/effApp.1/app.0`. Naming the definition there needs `closed`
+  to carry its origin, a front-end change left to T3c; D768.)
 - **The bridge copies it.** `Lq (cata {at = a} …) = llamω (lcata … {at = a} …) ∘l Lq alg`; `FC`'s `fc` binds
   `a` and `foldRd` copies it to the lent `lcata`. `tmGot` copies it to the key.
 - **No proof reads it.** Meanings, images and lowerings match `lcata F w alg` / `kfold ds F alg` with the field
@@ -179,9 +183,11 @@ lowered from:
   κ ∈ allK U → foldLine κ ∈ foldLines U` and its converse, by `map`'s membership lemmas. A key collected twice
   (the `llamω` body under `?!` and again via `ownω`, §0) gives the same `(at, own, verdict)` twice, which the
   printer deduplicates.
-- One shared function computes the universe for both: `Compile.ImageAndFile.coreT io et pm` returns
-  `(optDefs ds , opt main)` and `univT` its universe; `imageT` is redefined through them (no change in what it
-  computes: `refl`), and the report reads `univT`. At the driver, `srcsAtᵛ` and the new `reportAtᵛ` share
+- The universe for both: `Compile.ImageAndFile.univT et pm` is `univ` at the very argument terms `imageT`
+  passes to `imageV` (which computes `univ ds f` of them), and the report reads `univT`. (As built, S2:
+  `imageT` is NOT re-spelled through shared names `coreT`: a second spelling of the concrete program made
+  `VCode.Apex.ImageEquation`'s and `VCode.Image.Facts`' `refl`s over `imageAtV` evaluate the passes, over
+  420 s each, D700.) At the driver, `srcsAtᵛ` and the new `reportAtᵛ` share
   their prefix by one function `vcodeSrcs all srcs = inlineDefs all srcs` (with `mainOf srcs`), so the report
   is of the sources the file is built from at the same `all`.
 
@@ -497,7 +503,7 @@ change must be seen to stay put). Certified and the merge gates at merge only.
 | | commit | modules | codegen | expected cost |
 |---|---|---|---|---|
 | S1 | **Provenance.** `SourcePath`; `{at}` on checked `cata` and core `lcata` (the fold keys gain it in S2, where the report reads them; the run relation's fold rules and `RunMap`'s `m-id`/`b-id` quantify it, a child fold's run at any path); checker writes `unplaced` (3 sites); `Inline.Defs.inl` locates; bridge copies; every rebuild passes it; `Core.Show` prints `cata@path` | new `SourcePath`; `Surface/Syntax`, `TypeCheck/{Elaborate,ElaborateSound,SpecWitness,Link}`, `Surface/Elaborate`, `Metatheory/EffectSoundness/Fundamental`, `Denotation/{SourceDenote,RealizeS}`, `Adequacy/{MeaningBridgeS,FaithfulLemmas,SourceRefl,ResolveFaithful,CoherenceLaws*,Coherence*}`, `Inline/{Defs,Step,Pass,Bridged,Table,Sim}`, `Core/Syntax`, `Core/Show`, `Image/{Machine,Universe}`, `Bridge/Expr/{Translate,MeaningProof}`, `CoreOpt/*`, the rest of the 46 `lcata` files | none: freeze 0 diff (`.s` cmp) | `Core.Syntax` is the cone's root: everything rechecks; ~125 core and ~300 checked-tree edits, mechanical; each lemma type naming a fold binds `{at}` |
-| S2 | **`--report` with today's choice.** `Verdict`/`Reason`; `foldVerdict` wrapping `sumFold?`; `blockFun` through `verdictOf` (`pick-arm`); `Compile.Report.foldLines` over `allK` (`line-of-key`); `ImageAndFile.coreT`/`univT` shared with `imageT`; `Driver.vcodeSrcs` shared by `srcsAtᵛ` and `reportAtᵛ`; CLI flag; `tests/check-report.sh`; `monoid-sum.once` (owned line) | new `Compile/Report`, `CoreOpt/Recognise/Verdict`; `VCode/Compile/Lower`, `Sim/Base/WhichCall`, `Sim/Owed/Function`, `Lowering/FindFunction`, `Apex/{Instance,OwedInstance}`, `Compile/{ImageAndFile,Driver}`, extraction root, `compiler/app/Main.hs`, tests | none: freeze 0 diff | small; the `sumFold?` consumers re-spelled once |
+| S2 | **`--report` with today's choice.** `Verdict`/`Reason`; `foldVerdict` wrapping `sumFold?`; `blockFun` through `verdictOf` (`pick-arm`); `Compile.Report.foldLines` over `allK` (`line-of-key`); `ImageAndFile.univT` at `imageT`'s argument terms; `Driver.vcodeSrcs` shared by `srcsAtᵛ` and `reportAtᵛ`; CLI flag; `tests/check-report.sh`; `monoid-sum.once` (owned line) | new `Compile/Report`, `CoreOpt/Recognise/Verdict`; `VCode/Compile/Lower`, `Sim/Base/WhichCall`, `Sim/Owed/Function`, `Lowering/FindFunction`, `Apex/{Instance,OwedInstance}`, `Compile/{ImageAndFile,Driver}`, extraction root, `compiler/app/Main.hs`, tests | none: freeze 0 diff | small; the `sumFold?` consumers re-spelled once |
 | S3 | **The normaliser.** `CoreOpt.Normalise` (`sev` removed; fuel threaded), `CoreOpt.NormaliseSound` (replaces `SymbolicRun`, `Out` kept whole); `sumFold?` over `nf` | new `CoreOpt/{Normalise,NormaliseSound}`; `CoreOpt/{Rewrite,IsAdd}`, `Image/Refers`, `Arm/ListSum/{ImageRun,ImageValue}` (`SV Γ`) | possible: a sum whose nil or algebra calls a definition is now recognised (every probe nil above is a label call): recorded from the freeze diff, approved at merge | `NormaliseSound` ~500–700 lines (the closure `Mt` clauses with their Σ-equalities); split by former group only if over 60 s |
 | S4 | **ListSum's proofs generic in the op.** `Arm/ListSum/*` → `Arm/Monoid/{Loop,Blocks,Segment,Step,Trace,Answer,…}` over the table entry; `SumArch` → `MonoidArch` (an `rx` per entry); the sum still the only instance; `Sim/Step/FoldCall`, `WhichCall` over the generic arm | `VCode/Arm/*`, `Sim/Step/FoldCall`, `Sim/Base/WhichCall`, per-arch instances | none (asm cmp) | the largest proof move (~3000 lines migrated); D632's invariant, op a variable |
 | S5 | **The monoid recogniser, op form.** `Recognise.Monoid` (`monoidFold?`, the order of §4.3, the reads of §4.2, `showReason`), `MonoidInversion`; sum and count as `opIns +`, owned folds only; the arm switch in `Lower` to `monoidFoldFun`, now covered by S4's generic proofs | new `CoreOpt/Recognise/{Monoid,MonoidInversion}`, `Arm/Monoid/{Op,Function}`; `Lower` | `list-count` owned changes (+91 → about 0 per element over the drop, est.); `list-sum` byte-identical | `Arm/Monoid/Function` from `ListSum/Function` |

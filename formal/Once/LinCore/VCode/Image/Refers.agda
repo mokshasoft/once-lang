@@ -53,6 +53,7 @@ open import Once.LinCore.Core.FlatTypes using (int)
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.Image.Configurations fmt bw using (_∣_)
 open import Once.LinCore.Image.Machine fmt bw
+open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Core.Values fmt bw using (wsz; hdr)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; module Univ; AKey; allK; cty; module In)
 open import Once.LinCore.Lower fmt bw using (nameOf; tl; idx; lentW; cmpOf; opSig)
@@ -627,20 +628,20 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
     (tt , tt) , (tt ∷ (tt , (o , (tt , (tt , tt)))) ∷ (w , tt) ∷ (tt , (o , tt)) ∷ [])
 
   private
-    sum-opK : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} (alg : Tm Γ′ E (LF∙ F A) A) → CIn (blockᴵ (kfold ds′ F alg))
+    sum-opK : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (alg : Tm Γ′ E (LF∙ F A) A) → CIn (blockᴵ (kfold {at = pa} ds′ F alg))
             → ∀ {c s hf} → SumInv F alg c s hf → OpK s
-    sum-opK ds′ .(Kone ⊕f (Kb int ⊗f Idf)) alg ev {s = s} (sum-inv sa) =
-      s , sum-op ds′ alg ev (SumAlg.consS sa) , sym (cong (opSig s) (add-cmp (SigOpInfo.sem (Sig.info s)) (SumAlg.addS sa)))
+    sum-opK ds′ .(Kone ⊕f (Kb int ⊗f Idf)) {pa = pa} alg ev {s = s} (sum-inv sa) =
+      s , sum-op ds′ {pa = pa} alg ev (SumAlg.consS sa) , sym (cong (opSig s) (add-cmp (SigOpInfo.sem (Sig.info s)) (SumAlg.addS sa)))
 
   -- ★ a key's function
   blockFun-ok : ∀ {σ} j (κ : Key σ) ev → AllF RI (blockFun j κ ev)
-  blockFun-ok j (kfold ds′ F {E} {A} alg) ev = go (sumFold? F alg) refl
+  blockFun-ok j κ@(kfold ds′ F {E} {A} alg) ev = go (sumFold? F alg) refl
     where
       go : ∀ m → sumFold? F alg ≡ m → AllF RI (sumFoldOr ds′ j F alg ev m)
       go (just (c , s , hf)) q =
         sumFold-ok j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) (c , s , hf) (cellW-ok (muLay F) _)
                    (sum-opK ds′ F alg ev (sumFold-inv F alg q))
-      go nothing q = lowBlock-ok j (kfold ds′ F alg) ev
+      go nothing q = lowBlock-ok j κ ev
   blockFun-ok j κ@(kbody1 _ _ _) ev = lowBlock-ok j κ ev
   blockFun-ok j κ@(kbodyω _ _ _) ev = lowBlock-ok j κ ev
   blockFun-ok j κ@(kbfold _ _ _ _) ev = lowBlock-ok j κ ev

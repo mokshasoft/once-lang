@@ -2974,13 +2974,13 @@ du_elaborate_522 v0 v1 v2 v3 v4 v5
                            _ -> MAlonzo.RTE.mazUnreachableError
                     _ -> MAlonzo.RTE.mazUnreachableError
              _ -> MAlonzo.RTE.mazUnreachableError
-      MAlonzo.Code.Once.Surface.Syntax.C_cata_376 v8 v10 v13 v14
+      MAlonzo.Code.Once.Surface.Syntax.C_cata_378 v8 v10 v13 v14 v15
         -> case coe v4 of
-             MAlonzo.Code.Once.Spec.Type.C__'8658''91'_'93'__26 v15 v16 v17
-               -> case coe v15 of
-                    MAlonzo.Code.Once.Spec.Type.C_μ_28 v18
-                      -> case coe v16 of
-                           MAlonzo.Code.Once.Spec.Grade.C_mk'45'kind_90 v19 v20
+             MAlonzo.Code.Once.Spec.Type.C__'8658''91'_'93'__26 v16 v17 v18
+               -> case coe v16 of
+                    MAlonzo.Code.Once.Spec.Type.C_μ_28 v19
+                      -> case coe v17 of
+                           MAlonzo.Code.Once.Spec.Grade.C_mk'45'kind_90 v20 v21
                              -> coe
                                   MAlonzo.Code.Once.IR.C__'8728'__28
                                   (coe
@@ -2989,13 +2989,13 @@ du_elaborate_522 v0 v1 v2 v3 v4 v5
                                         MAlonzo.Code.Once.IRTy.d_'8970'_'8971'_56 (coe v0)
                                         (coe
                                            MAlonzo.Code.Once.Spec.Type.du_'10214'_'10215'F_50
-                                           (coe v18) (coe v17)))
-                                     (coe v20)
+                                           (coe v19) (coe v18)))
+                                     (coe v21)
                                      (coe
                                         MAlonzo.Code.Once.IRTy.d_'8970'_'8971'_56 (coe v0)
-                                        (coe v17)))
+                                        (coe v18)))
                                   (coe
-                                     du_cataM_404 (coe v20) (coe v0) (coe v18) (coe v17) (coe v13))
+                                     du_cataM_404 (coe v21) (coe v0) (coe v19) (coe v18) (coe v14))
                                   (coe
                                      MAlonzo.Code.Once.IR.C__'8728'__28
                                      (MAlonzo.Code.Once.IRTy.d_'8970'_'8971'_56
@@ -3011,13 +3011,13 @@ du_elaborate_522 v0 v1 v2 v3 v4 v5
                                            MAlonzo.Code.Once.Spec.Type.C__'8658''91'_'93'__26
                                            (coe
                                               MAlonzo.Code.Once.Spec.Type.du_'10214'_'10215'F_50
-                                              (coe v18) (coe v17))
+                                              (coe v19) (coe v18))
                                            (coe
                                               MAlonzo.Code.Once.Spec.Grade.C_mk'45'kind_90
                                               (coe MAlonzo.Code.Once.Spec.Grade.C_Many_12)
-                                              (coe v20))
-                                           (coe v17))
-                                        (coe v14))
+                                              (coe v21))
+                                           (coe v18))
+                                        (coe v15))
                                      (coe
                                         du_restrictEnv_126 (coe v0) (coe v2)
                                         (coe
@@ -3030,7 +3030,7 @@ du_elaborate_522 v0 v1 v2 v3 v4 v5
                            _ -> MAlonzo.RTE.mazUnreachableError
                     _ -> MAlonzo.RTE.mazUnreachableError
              _ -> MAlonzo.RTE.mazUnreachableError
-      MAlonzo.Code.Once.Surface.Syntax.C_ana_394 v8 v10 v14 v15
+      MAlonzo.Code.Once.Surface.Syntax.C_ana_396 v8 v10 v14 v15
         -> case coe v4 of
              MAlonzo.Code.Once.Spec.Type.C__'8658''91'_'93'__26 v16 v17 v18
                -> case coe v18 of
@@ -3080,7 +3080,7 @@ du_elaborate_522 v0 v1 v2 v3 v4 v5
                                     (coe v8))))
                     _ -> MAlonzo.RTE.mazUnreachableError
              _ -> MAlonzo.RTE.mazUnreachableError
-      MAlonzo.Code.Once.Surface.Syntax.C_loop_406 v8 v11
+      MAlonzo.Code.Once.Surface.Syntax.C_loop_408 v8 v11
         -> case coe v4 of
              MAlonzo.Code.Once.Spec.Type.C__'8658''91'_'93'__26 v12 v13 v14
                -> coe

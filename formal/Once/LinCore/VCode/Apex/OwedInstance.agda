@@ -60,6 +60,7 @@ open import Once.LinCore.Core.Values fmt bw using (wsz)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; vfun; module VFun; VBlock; module VBlock; _⨾_; jmp; brt; ret; leave; vmov; vld; vst; vaddr; valloc; vfree; vlit; vtag; vcode; vop; vnz; vcall; vcallc; vfreec; module Step)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (needC; needB; needOp; module Lowering; module ProgramV; cellW; muLay; flatK?)
 open import Once.LinCore.Image.Universe fmt bw using (allK; univ; module ProgramW; module In; Univ; module Univ; cty)
+open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Image.Machine fmt bw using (Key; bsig; kbody1; kbodyω; kfold; kbfold; kobs; kcopy; kfree; ktr1; ktrω; ktro; ktrc; ktrf)
 open import Once.LinCore.Lower fmt bw using (nameOf)
 open import Once.LinCore.CoreOpt.Rewrite fmt using (sumFold?; isAdd)
@@ -192,9 +193,9 @@ module Made {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   made-sum : ∀ j wE wC r → Made (sumFoldFun j wE wC r)
   made-sum j wE wC (c , s , h) = refl
 
-  made-or : ∀ {Γ′} (ds′ : Defs Γ′) j F {E A} alg ev (m : Maybe _) → Made (sumFoldOr ds′ j F {E} {A} alg ev m)
+  made-or : ∀ {Γ′} (ds′ : Defs Γ′) j F {E A} {pa : SrcPath} alg ev (m : Maybe _) → Made (sumFoldOr ds′ j F {E} {A} {pa} alg ev m)
   made-or ds′ j F {E} alg ev (just r) = made-sum j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) r
-  made-or ds′ j F alg ev nothing  = made-low j (kfold ds′ F alg) ev
+  made-or ds′ j F {pa = pa} alg ev nothing  = made-low j (kfold {at = pa} ds′ F alg) ev
 
   made-block : ∀ {σ} j (κ : Key σ) ev → Made (blockFun j κ ev)
   made-block j (kfold ds′ F alg) ev       = made-or ds′ j F alg ev (sumFold? F alg)

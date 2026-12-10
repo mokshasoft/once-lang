@@ -40,6 +40,7 @@ module Once.LinCore.VCode.Apex.Instance (Mach : FrameSemantics) (bw : Base → �
 open import Once.LinCore.Core.Syntax (fs-numerics Mach) using (One; Defs; LTm; Tm; Sig; LF∙; μt)
 open import Once.LinCore.CoreOpt.Rewrite (fs-numerics Mach) using (isAdd; sumFold?)
 open import Once.LinCore.Image.Machine (fs-numerics Mach) bw using (Key; BSig; bsig; kfold)
+open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Image.Universe (fs-numerics Mach) bw using (univ; allK; module ProgramW)
 open import Once.LinCore.Core.Values (fs-numerics Mach) bw using (wsz)
 open import Once.LinCore.VCode.Syntax (fs-numerics Mach) using (VFun; module VFun; module Step; module Machine)
@@ -83,8 +84,8 @@ module I {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     m₀ : Step.Mem {Mach} {ℕ} Data.Nat._≟_ ldConst
     m₀ = Once.LinCore.VCode.Apex.OwedInstance.Start.m₀ (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst fr wordOf Pv entry-frame entry-regs image
 
-    fP : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} (alg : Tm Γ′ E (LF∙ F A) A)
-           (p : (bsig (just E) (μt F) A , kfold ds′ F alg) ∈ allK (univ ds f)) {r}
+    fP : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (alg : Tm Γ′ E (LF∙ F A) A)
+           (p : (bsig (just E) (μt F) A , kfold {at = pa} ds′ F alg) ∈ allK (univ ds f)) {r}
        → sumFold? F alg ≡ just r
        → Machine.findFn {Mach} {ℕ} Data.Nat._≟_ ldConst fr Pv (e-fn (nameOf (idx p)))
          ≡ just (Lowering.sumFoldFun (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (idx p) (wsz E)
