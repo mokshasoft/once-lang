@@ -116,8 +116,7 @@ module RoomEvents {FS : FrameSemantics} (t : AbstractTrace) where
   -- instruction (no check before it), so the fuel that matches the original's
   -- `suc n` is a `suc N` from the start's image.
   ev-start : ∀ (n : ℕ) (fs : FlatState) → Σ ℕ (λ N → Same (suc N) (lift fs (φ t (fpc fs))) (suc n) fs)
-  ev-start n fs with ev-step n fs (LocState.halted (floc fs)) refl
-  ... | m , ee , ec = m , ee , ec
+  ev-start n fs = ev-step n fs (LocState.halted (floc fs)) refl
 
   -- THE BOOT'S FUEL: from a check state (the lowered start is one), the fuel
   -- that matches the original's `suc n` is of the form `suc (suc N)` — the check

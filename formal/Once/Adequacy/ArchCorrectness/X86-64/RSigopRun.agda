@@ -29,7 +29,7 @@ open import Once.Target.X86-64.PhysReg using (Reg; rax; rbx; rcx; rdx; rsi; rdi;
 open import Once.CCC.Target.X86-64.Syntax
 open import Once.CCC.Target.X86-64.Semantics
 open State
-open import Once.Adequacy.ArchCorrectness.X86-64.StepLemmas using (Steps; []; _∷_)
+open import Once.Adequacy.ArchCorrectness.X86-64.StepLemmas using (Steps; []; _∷_; fetch-exec; exec-mov; exec-add; exec-sub)
 open import Once.CCC.Target.X86-64.RegSigop using (eqR; arch; readsO; regOf)
 open import Once.Arith.Machine.TwoAddrRun using (TwoAddrSem; module Run)
 
@@ -420,17 +420,17 @@ step-at st hh pp h (f , _) = ((h , st f , trans hh h) ∷ []) , pp , trans hh h
 
 step-mov-ro : ∀ {prog s t o v} → fetch prog (pc s) ≡ just (mov (reg t) o) → readOperand s o ≡ just v
             → step-not-halted prog s ≡ just (record s { regs = writeReg (regs s) t v ; pc = pc s + 1 })
-step-mov-ro ft rv rewrite ft | rv = refl
+step-mov-ro {prog} {s} {t} {o} ft rv = trans (fetch-exec {prog} ft) (exec-mov {prog} {s} {reg t} {o} rv)
 
 step-add-ro : ∀ {prog s t o v} → fetch prog (pc s) ≡ just (add (reg t) o) → readOperand s o ≡ just v
             → step-not-halted prog s ≡ just (record s { regs = writeReg (regs s) t (readReg (regs s) t W.⊕ v) ; pc = pc s + 1
                                                        ; flags = updateFlags (readReg (regs s) t W.⊕ v) (readReg (regs s) t) })
-step-add-ro ft rv rewrite ft | rv = refl
+step-add-ro {prog} {s} {t} {o} ft rv = trans (fetch-exec {prog} ft) (exec-add {prog} {s} {reg t} {o} refl rv)
 
 step-sub-ro : ∀ {prog s t o v} → fetch prog (pc s) ≡ just (sub (reg t) o) → readOperand s o ≡ just v
             → step-not-halted prog s ≡ just (record s { regs = writeReg (regs s) t (readReg (regs s) t W.⊖ v) ; pc = pc s + 1
                                                        ; flags = updateFlags (readReg (regs s) t W.⊖ v) (readReg (regs s) t) })
-step-sub-ro ft rv rewrite ft | rv = refl
+step-sub-ro {prog} {s} {t} {o} ft rv = trans (fetch-exec {prog} ft) (exec-sub {prog} {s} {reg t} {o} refl rv)
 
 ------------------------------------------------------------------------
 -- the operands

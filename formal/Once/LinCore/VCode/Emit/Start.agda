@@ -191,10 +191,10 @@ module Init {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr
 
     apG : ∀ {col LI Pm} → col ≡ colOf mainF → LI ≡ LIM → Pm ≡ PmM
         → apart col (proj₂ (Walk.walk LI Pm (VFun.entry mainF))) ≡ true
-    apG refl refl refl = OfValid.apE mainF okM
+    apG refl refl refl = OfValid.S.apE mainF okM
 
     dfG : ∀ {LI Pm} → LI ≡ LIM → Pm ≡ PmM → Defd.codeD LI Pm (VFun.params mainF) (VFun.entry mainF) ≡ true
-    dfG refl refl = OfValid.dfE mainF okM
+    dfG refl refl = OfValid.S.dfE mainF okM
 
     dfn₀ : ∀ n → Once.LinCore.VCode.Compile.Alloc.memN fmt n (VFun.params mainF) ≡ true → Σ (StoredValue FS) λ w → Machine.∅ {FS} {ℕ} Data.Nat._≟_ ldConst fr n ≡ just w
     dfn₀ n m = absurd (subst (λ ps → Once.LinCore.VCode.Compile.Alloc.memN fmt n ps ≡ true) pmM m)

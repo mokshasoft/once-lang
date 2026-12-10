@@ -640,7 +640,8 @@ module Relate {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   -- 3. ★ THE RELATION.
   ----------------------------------------------------------------------
 
-  open import Once.LinCore.LiveRun fmt ans bw using (LiveG; FreshAl; StepFx; kt; keepT; kshape; AlFx; al-of; al-quiet; live-after; fresh-after; away-local; local-ownR)
+  open import Once.LinCore.LiveRun fmt ans bw using (LiveG; FreshAl; StepFx; module StepFx; kt; AlFx; al-of; al-quiet; live-after; fresh-after; away-local; local-ownR)
+  open StepFx using (keepT; kshape)
 
   record Related {T sh U′} (c : Codeᴵ sh U′) (r : Ret U′ T) (m : Cfg sh) (n : ℕ) (fs : FlatState) : Set where
     field
@@ -864,7 +865,8 @@ module Relate {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open import Once.LinCore.Image.Run fmt ans bw using (StepI)
   open import Once.LinCore.LocalStep fmt ans bw using (module Steps)
   open import Once.LinCore.StepKinds fmt ans bw using (Local; LocalC; StraightC; straight-local; CoveredC; covered-elim)
-  open import Once.LinCore.Image.HoldsImage fmt ans bw using (InvI; InvH; module InvH; i-h; i-ws; inv-stepI; OwnR)
+  open import Once.LinCore.Image.HoldsImage fmt ans bw using (InvI; module InvI; InvH; module InvH; inv-stepI; OwnR)
+  open InvI using (i-h; i-ws)
   open import Once.LinCore.Image.Holds fmt ans bw using (Owned)
   open import Once.LinCore.LabelsI fmt ans bw using (module Img)
   open import Once.LinCore.LowAt fmt ans bw using (Inside)

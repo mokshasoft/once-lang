@@ -56,8 +56,9 @@ module Back {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
   open Steps prog
   open Scratch b (wL l)
   open Rounds U wordOf prog l b L
-  open import Once.LinCore.CopyLoop using (module Pieces)
+  open import Once.LinCore.CopyLoop using (module Pieces; module Slots)
   open Pieces b (wL l)
+  open Slots b (wL l)
   open import Once.LinCore.LowerSim fmt ans bw using (module Sim)
   open Sim {FS} U wordOf using (slots-frame; len-mvPS; len-mvSP)
   open import Once.LinCore.Moves {FS} using (Seg; Seg-++ˡ; slot; Fr; InFr; mkInFr; ln; Keep; keep-trans; module Keep; module RanW)

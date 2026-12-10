@@ -5,7 +5,7 @@
 -- Once.Adequacy.VCodeCorrect.BackendSpelling — plan 0.159 (D753): an
 -- arch's first-cata theorem (`VCodeCorrect.Glue.ArchTrK`/`ArchWfK`) at its
 -- simulation as the arch spells its backend (`Target.<Arch>.Backend.backend`,
--- `CCC.Target.<arch>.VCode.Top.At`'s spelling) is the theorem at the same simulation
+-- `VCodeCorrect.<arch>.File.At`'s spelling) is the theorem at the same simulation
 -- typed at the compiler's spelling (`Backends.backend <arch>`, the one
 -- `VCodeCorrect.vcode-tr` states it at), given the equation of the two
 -- (backend, simulation) pairs with both ends explicit.

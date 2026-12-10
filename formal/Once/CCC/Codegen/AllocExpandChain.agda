@@ -51,7 +51,8 @@ open Classes
 open import Once.CCC.Codegen.AllocExpandRen {FS} using (ref-of; rec-loc; blk; rhl; rv)
 open import Once.CCC.Codegen.AllocExpandRun {FS}
 open MemOps {FS} using (writeLocToHeap)
-open import Once.CCC.Codegen.AllocExpandFree {FS} using (hw-same; hw-other; base-of; b-ref; b-ptr; b-size)
+open import Once.CCC.Codegen.AllocExpandFree {FS} using (hw-same; hw-other; base-of; Base)
+open Base using (b-ref; b-ptr; b-size)
 open import Once.CCC.Codegen.AllocExpandRel {FS} using (Rel; module Rel; Chain; Live)
 open import Once.CCC.Codegen.AllocExpandPc {FS} using (off; off-suc; fetch-exp)
 open import Once.CCC.Codegen.AllocExpandStep {FS} using (module L)

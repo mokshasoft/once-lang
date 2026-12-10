@@ -269,7 +269,7 @@ module CA (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
       -- below the exit: the final blocks are the continuation's, and those the fills' before it
       gx : ∀ l → l < lX → lN ≤ l → bAt (St.blks F) l ≡ bAt (St.blks σ₆) l
       gx l lt le =
-        trans (fin-at fi l le (subst (l <_) (sym (len-fill lX bX′ (proj₂ q))) (<-trans lt lX<q)))
+        trans (Fin.fin-at fi l le (subst (l <_) (sym (len-fill lX bX′ (proj₂ q))) (<-trans lt lX<q)))
               (trans (bAt-setAt-≢ (St.blks (proj₂ q)) lX bX′ l (<⇒≢ lt))
                      (grows-at g₇ l (<-trans lt (subst (lX <_) (sym len₆) lX<s₆))))
       up : ∀ k → c₀ ≤ k + c₀

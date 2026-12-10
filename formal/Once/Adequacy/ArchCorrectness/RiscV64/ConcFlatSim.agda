@@ -156,7 +156,7 @@ open import Once.CCC.Target.RiscV64.AbstractToRiscV using (compile-abstract; com
 open import Once.Adequacy.ArchCorrectness.RiscV64.RegRoles using (riscv64-roles)
 open import Once.Adequacy.ArchCorrectness.RiscV64.FlatComposition FS using
   (is-label?; skip-law; label-hit; label-miss; headView)
-open import Once.Adequacy.ArchCorrectness.RiscV64.StepLemmas using (execInstr-ld)
+open import Once.Adequacy.ArchCorrectness.RiscV64.StepLemmas using (execInstr-ld; jump-to-exec; land)
 open import Once.Adequacy.CPU.RiscV64 using (ev-riscv64; block-env; call-at-riscv64)
 import Once.Compile.Emit as Emit
 import Once.Adequacy.BlockTable as BT
@@ -570,7 +570,8 @@ stuck-c-branch-reg ev env prog fs s r true m cc h ftq w0 fl-eq = λ lg →
     zf1 : (R.readReg (R.State.regs s) RR Data.Nat.≡ᵇ 0) ≡ true
     zf1 = just-injective (rv-zf s r true w0)
     step-b : R.execInstr (compile-trace prog) s (beq RR rzero (once m)) ≡ just (record s { halted = true })
-    step-b rewrite zf1 | find-label-none-corr prog m fl-eq = refl
+    step-b = trans (cong (λ b → Data.Bool.if b then R.jump-to (compile-trace prog) s (once m) else just (record s { pc = R.State.pc s + 1 })) zf1)
+                   (trans (jump-to-exec {compile-trace prog} {s} {once m}) (cong (land s) (find-label-none-corr prog m fl-eq)))
 stuck-c-branch-reg ev env prog fs s r false m cc h ftq w0 fl-eq = λ lg →
   2 , trans (EE.RT.run-events-noncall ev env lg 1 (compile-trace prog) s
                (bne RR rzero (once m)) halt-s fetch-b refl step-b)
@@ -585,7 +586,8 @@ stuck-c-branch-reg ev env prog fs s r false m cc h ftq w0 fl-eq = λ lg →
     zf0 : (R.readReg (R.State.regs s) RR Data.Nat.≡ᵇ 0) ≡ false
     zf0 = not-t _ (rv-zf s r false w0)
     step-b : R.execInstr (compile-trace prog) s (bne RR rzero (once m)) ≡ just (record s { halted = true })
-    step-b rewrite zf0 | find-label-none-corr prog m fl-eq = refl
+    step-b = trans (cong (λ b → Data.Bool.if b then just (record s { pc = R.State.pc s + 1 }) else R.jump-to (compile-trace prog) s (once m)) zf0)
+                   (trans (jump-to-exec {compile-trace prog} {s} {once m}) (cong (land s) (find-label-none-corr prog m fl-eq)))
 
 riscv64-stuck-steps : StuckSteps
 riscv64-stuck-steps = record

@@ -9,7 +9,7 @@
 -- The simulation is `ArchCorrectness.RiscV64.Sim.riscv64-sim`, typed at the
 -- compiler's spelling of the backend (`Backends.backend riscv64`, as
 -- `CoreOwed` types its `A`); its first cata's theorem is
--- `CCC.Target.RiscV64.VCode.Top.At`'s, stated at the arch's own spelling and met at
+-- `VCodeCorrect.RiscV64.File.At`'s, stated at the arch's own spelling and met at
 -- the compiler's by the equation of the two (backend, simulation) pairs,
 -- `refl`, both ends given (`VCodeCorrect.BackendSpelling`, D700). Its
 -- numerics, world, run and assembler
@@ -31,7 +31,7 @@ open import Once.Adequacy.VCodeCorrect.BackendSpelling using (tr-at; wf-at)
 import Once.Adequacy.VCodeCorrect
 import Once.Adequacy.ArchCorrectness.RiscV64.ResourceBounds
 import Once.Adequacy.ArchCorrectness.RiscV64.Sim
-import Once.CCC.Target.RiscV64.VCode.Top
+import Once.Adequacy.VCodeCorrect.RiscV64.File
 
 module At (ι : Interp)
           (r : Once.Adequacy.ArchCorrectness.RiscV64.ResourceBounds.RegRange entry-owner ι)
@@ -46,9 +46,9 @@ module At (ι : Interp)
       (λ tbl₀ → Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim entry-owner tbl₀ ι r s a l)
       (λ _ → refl) (λ _ → refl) (λ _ _ → refl) (λ _ w → w)
       (λ tbl₀ → tr-at {B′ = backend riscv64} (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim entry-owner tbl₀ ι r s a l) (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim entry-owner tbl₀ ι r s a l) refl (arch-gp riscv64)
-                  (Once.CCC.Target.RiscV64.VCode.Top.At.file-tr entry-owner tbl₀ ι r s a l))
+                  (Once.Adequacy.VCodeCorrect.RiscV64.File.At.file-tr entry-owner tbl₀ ι r s a l))
       (λ tbl₀ → wf-at {B′ = backend riscv64} (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim entry-owner tbl₀ ι r s a l) (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim entry-owner tbl₀ ι r s a l) refl (arch-gp riscv64)
-                  (Once.CCC.Target.RiscV64.VCode.Top.At.file-wf entry-owner tbl₀ ι r s a l))
+                  (Once.Adequacy.VCodeCorrect.RiscV64.File.At.file-wf entry-owner tbl₀ ι r s a l))
 
   -- ★★ …and is what the assembler demands
   vcode-wf : Once.Adequacy.VCodeCorrect.VCodeWf riscv64 ι
@@ -57,6 +57,6 @@ module At (ι : Interp)
       (λ tbl₀ → Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim entry-owner tbl₀ ι r s a l)
       (λ _ → refl) (λ _ → refl) (λ _ _ → refl) (λ _ w → w)
       (λ tbl₀ → tr-at {B′ = backend riscv64} (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim entry-owner tbl₀ ι r s a l) (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim entry-owner tbl₀ ι r s a l) refl (arch-gp riscv64)
-                  (Once.CCC.Target.RiscV64.VCode.Top.At.file-tr entry-owner tbl₀ ι r s a l))
+                  (Once.Adequacy.VCodeCorrect.RiscV64.File.At.file-tr entry-owner tbl₀ ι r s a l))
       (λ tbl₀ → wf-at {B′ = backend riscv64} (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim entry-owner tbl₀ ι r s a l) (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim entry-owner tbl₀ ι r s a l) refl (arch-gp riscv64)
-                  (Once.CCC.Target.RiscV64.VCode.Top.At.file-wf entry-owner tbl₀ ι r s a l))
+                  (Once.Adequacy.VCodeCorrect.RiscV64.File.At.file-wf entry-owner tbl₀ ι r s a l))

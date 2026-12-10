@@ -36,7 +36,7 @@ open import Once.IR.Semantics.Trace using (module Interp)
 open import Once.CCC.FrameSemantics using (fs-numerics; module FrameSemantics)
 open import Once.CCC.Codegen.ImageExterns using (image-externs)
 open import Once.LinCore.Apex.ImageInterface using (ImageCore)
-open import Once.LinCore.VCode.Apex.Image using (ApexImageV; module ApexImageV; imageV; file-route; file-route-ex)
+open import Once.LinCore.VCode.Apex.Image using (ApexImageV; module ApexImageV; module ImgFactsV; imageV; file-route; file-route-ex)
 import Once.CCC.Codegen.AllocExpandClasses
 import Once.LinCore.Bridge.Program.Build
 import Once.LinCore.Compile.ImageAndFile
@@ -59,9 +59,10 @@ opaque
             (bf : Once.LinCore.Bridge.Program.Build.Bridged (fs-numerics FS) (Interp.sig (FrameSemantics.fs-interp FS)) tbl ir) {cim}
         → ApexImageV A tbl ir bf cim → ImageCore A tbl ir bf
   coreV tbl ir bf L = record
-    { budget = LV.budget ; tail = LV.tail ; flat-sound = LV.flat-sound ; flat-ir = LV.flat-ir ; emitted = LV.emitted
-    ; named-op = LV.named-op ; no-lrec = LV.no-lrec ; no-srec = LV.no-srec ; sym-inv = LV.sym-inv }
+    { budget = LV.budget ; tail = LV.tail ; flat-sound = LV.flat-sound ; flat-ir = LV.flat-ir ; emitted = LF.emitted
+    ; named-op = LF.named-op ; no-lrec = LF.no-lrec ; no-srec = LF.no-srec ; sym-inv = LF.sym-inv }
     where module LV = ApexImageV L
+          module LF = ImgFactsV (ApexImageV.facts L)
 
 opaque
   unfolding coreV

@@ -6,14 +6,14 @@
 -- THE `--vcode` FILE'S PROOF (`Adequacy.VCodeCorrect`).
 --
 -- Its first cata's theorem at any bridge, at its simulation
--- (`CCC.Target.<arch>.VCode.Top.At.file-tr`/`file-wf`: `ArchTr`/`ArchWf`); the
+-- (`VCodeCorrect.<arch>.File.At.file-tr`/`file-wf`: `ArchTr`/`ArchWf`); the
 -- simulation's numerics, world, run and assembler check being the arch's are
 -- the proof's other parameters. (Not a record: a record field over the
 -- simulation field, `ArchTr arch (A t)`, exhausted the heap when checked; the
 -- same type as a function's argument checks in 11 s.) The theorem's types are
 -- `LinCore.VCode.Top.File.FileTr`/`FileWf` written out word for word, so that neither
 -- this module nor the front-end proof over it loads `LinCore.VCode.Top.File`'s cone
--- (its image, `VCode.Apex.Image.imageV`, is light); an arch's `CCC.Target.<arch>.VCode.Top.At` meets them
+-- (its image, `VCode.Apex.Image.imageV`, is light); an arch's `VCodeCorrect.<arch>.File.At` meets them
 -- by unfolding alone. Back end only: no
 -- source module, parser or driver here.
 ------------------------------------------------------------------------
@@ -46,7 +46,7 @@ import Once.LinCore.Compile.ImageAndFile
 import Once.LinCore.VCode.Apex.Image
 
 -- (Every statement here is `LinCore.VCode.Top.File`'s word for word, with no local abbreviation, so that an
--- arch's `CCC.Target.<arch>.VCode.Top.At` meets it by unfolding alone and never compares two spellings of an image: D700.
+-- arch's `VCodeCorrect.<arch>.File.At` meets it by unfolding alone and never compares two spellings of an image: D700.
 -- At a variable simulation the two spellings meet in 36 s (`LinCore.VCode.Top.File`'s cone); an arch's own
 -- cone leaves no room: X86-64's alone peaks at 2.83 GB.)
 module _ {o} {B : Backend} (A : ArchSim o B) where
@@ -72,8 +72,8 @@ module _ {o} {B : Backend} (A : ArchSim o B) where
                         (Once.LinCore.VCode.Apex.Image.imageV A tbl ir bf k)
                         (image-externs (Once.LinCore.VCode.Apex.Image.imageV A tbl ir bf k)))
 
--- ★ what an arch gives (`CCC.Target.<arch>.VCode.Top.At`): its first cata's theorem at every bridge, at `k`
--- registers, at its simulation as the arch spells its backend (`CCC.Target.<arch>.VCode.Top.At`'s spelling, met by unfolding)…
+-- ★ what an arch gives (`VCodeCorrect.<arch>.File.At`): its first cata's theorem at every bridge, at `k`
+-- registers, at its simulation as the arch spells its backend (`VCodeCorrect.<arch>.File.At`'s spelling, met by unfolding)…
 ArchTrK : ∀ {B : Backend} → ArchSim entry-owner B → ℕ → Set
 ArchTrK A k = ∀ (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit) (bf : BridgedAt A tbl ir) → FileTrᵛ A tbl ir bf k
 

@@ -85,7 +85,8 @@ module CS {FS : FrameSemantics} (U : Univ)
   open CfgW
   open Here
   open Once.LinCore.LowerSimL.SimL fmt ans bw {FS} U wordOf using (module Steps)
-  open Steps prog using (Go; g-n; g-st; g-keep)
+  open Steps prog using (Go; module Go)
+  open Go using (g-n; g-st; g-keep)
   open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
   open FlatStepsAPI {FS} using (FlatSteps)
   open import Once.LinCore.Moves {FS} using (Keep)
@@ -172,7 +173,8 @@ module CS {FS : FrameSemantics} (U : Univ)
 
     module Step (lab : Labelled) where
       open Labels lab
-      open Once.LinCore.CopyLoopSim.Scratch fmt ans bw b wl using (Out; t; p; c; a)
+      open Once.LinCore.CopyLoopSim.Scratch fmt ans bw b wl using (Out)
+      open Once.LinCore.CopyLoop.Slots b wl using (t; p; c; a)
       open Once.LinCore.CopySpine.Spine fmt ans bw {FS} U wordOf using (Sp; sers; vw→sp; sp→vwμ; sp-dist)
       open Once.LinCore.CopyLoopRun.Run fmt ans bw {FS} U wordOf prog l b L using (Live)
       open Once.LinCore.CopyLoopAll.AllM fmt ans bw {FS} U wordOf prog l b L using (module All)

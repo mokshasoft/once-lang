@@ -60,7 +60,7 @@ record Base (al : AllocState {FS}) (k : ℕ) (v : StoredValue FS) : Set where
     b-size : AllocState.block-size al b-ref ≡ k
     b-pos  : (0 <ᵇ k) ≡ true
     b-live : AllocState.freed al b-ref ≡ false
-open Base public
+open Base
 
 base-of : ∀ al k v → block-base? k v al ≡ true → Base al k v
 base-of al k (SV-Ptr (AtDynamic (heap-loc (mkHeapRef r) o))) e = record

@@ -112,7 +112,7 @@ open _≈_ using (block≈)
 open import Data.Sum using (inj₁; inj₂)
 
 open import Once.LinCore.Bridge.Expr.Meaning fmt ans
-open import Once.LinCore.Bridge.Expr.ContextParts fmt ans using (WP)
+open import Once.LinCore.Bridge.Expr.ContextParts fmt ans using (WP; module RelU; module PathOK)
 open import Once.LinCore.Bridge.Expr.ContextLaws fmt ans
 open import Once.LinCore.Bridge.Expr.PathUse using (PUse; []; _∷_; zeroP; _+ᵖ_; _⊑ᵖ_; tlP; Agree; ⊑ᵖ-+ˡ; ⊑ᵖ-+ʳ; ⊑ᵖ-hdw)
 import Once.LinCore.Bridge.Expr.PathUse as PU
@@ -133,6 +133,8 @@ module Main {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : IRT
   open RelGen δ ρ am
   open RelClo δ ρ
   open Laws rs δ ρ am
+  open RelU δ ρ am using (RelG; mkRelG; relGOf; RelU; rel-∘G; rel-pairU; rel-restrictU; rel-agreeU)
+  open PathOK rs δ ρ am using (path-ok)
 
   -- ★ D518: the theorem's statement at one expression: on a context restricted to
   -- the parts the expression reaches, against the IR's environment projected onto them

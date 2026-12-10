@@ -107,8 +107,6 @@ module _ {o : CanonicalName} {B : Backend} (A : ArchSim o B) (tbl : List IRFun) 
     image : AbstractTrace
     image = shaped budget tail
 
-    open ImgFactsV facts public
-
   -- ★★ THE FILE: a fact of the default path's file of the record's image is one of the compiler's `--vcode` file
   file-route : (k : ℕ) (L : ApexImageV (imageV k)) (a : Once.CCC.Codegen.AllocExpandClasses.Alloc) (inl : Bool) (ex : List String)
                (Q : Backend.File B → Set)
@@ -117,7 +115,7 @@ module _ {o : CanonicalName} {B : Backend} (A : ArchSim o B) (tbl : List IRFun) 
   file-route k L a inl ex Q q =
     subst Q (sym (Once.LinCore.VCode.Apex.FileWrapper.file-eqᵛ (fs-numerics FS) B a inl BF.tl BF.mpm (imageV k) ex))
       (subst (λ im → Q (Once.LinCore.Compile.ImageAndFile.fileOfImage (fs-numerics FS) B a inl im bsV ex))
-             {ApexImageV.image L} {imageV k} (ApexImageV.image-eq L) q)
+             {ApexImageV.image L} {imageV k} (ImgFactsV.image-eq (ApexImageV.facts L)) q)
 
   -- (the externs a function of the image: the compiler's, `image-externs` of the image it writes)
   file-route-ex : (k : ℕ) (L : ApexImageV (imageV k)) (a : Once.CCC.Codegen.AllocExpandClasses.Alloc) (inl : Bool)
@@ -127,4 +125,4 @@ module _ {o : CanonicalName} {B : Backend} (A : ArchSim o B) (tbl : List IRFun) 
   file-route-ex k L a inl ex Q q =
     subst Q (sym (Once.LinCore.VCode.Apex.FileWrapper.file-eqᵛ (fs-numerics FS) B a inl BF.tl BF.mpm (imageV k) (ex (imageV k))))
       (subst (λ im → Q (Once.LinCore.Compile.ImageAndFile.fileOfImage (fs-numerics FS) B a inl im bsV (ex im)))
-             {ApexImageV.image L} {imageV k} (ApexImageV.image-eq L) q)
+             {ApexImageV.image L} {imageV k} (ImgFactsV.image-eq (ApexImageV.facts L)) q)

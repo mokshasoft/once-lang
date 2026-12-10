@@ -150,6 +150,7 @@ open import Once.CCC.Machine.Flat
 open FlatMachine {FS}
 open FlatState using (floc; fpc)
 import Once.CCC.Target.X86-64.Semantics as X
+open import Once.Adequacy.ArchCorrectness.X86-64.StepLemmas using (je-exec; jne-exec; land)
 
 -- `using`: an unrestricted application copies all of the simulation (and
 -- the correspondence it re-exports) into this interface.
@@ -621,7 +622,8 @@ stuck-c-branch-reg ev env prog fs s r true m cc h ftq w0 fl-eq = λ lg →
     zf1 = Data.Maybe.Properties.just-injective (subst (λ q → just (X.readReg (X.State.regs s) q ≡ᵇ 0) ≡ just true) (sym (C.reg-for-areg r)) w0)
     jt : ∀ b → b ≡ true → X.execInstr (compile-trace prog) (record s { pc = X.State.pc s + 1 ; flags = X.mkflags b false false }) (je (once m))
                         ≡ just (record s { pc = X.State.pc s + 1 ; flags = X.mkflags b false false ; halted = true })
-    jt .true refl rewrite find-label-none-corr prog m fl-eq = refl
+    jt .true refl = trans (je-exec {compile-trace prog} {S} {once m} refl) (cong (land S) (find-label-none-corr prog m fl-eq))
+      where S = record s { pc = X.State.pc s + 1 ; flags = X.mkflags true false false }
     step-j : X.execInstr (compile-trace prog) post-test (je (once m)) ≡ just (record post-test { halted = true })
     step-j = jt (X.readReg (X.State.regs s) R ≡ᵇ 0) zf1
 stuck-c-branch-reg ev env prog fs s r false m cc h ftq w0 fl-eq = λ lg →
@@ -647,7 +649,8 @@ stuck-c-branch-reg ev env prog fs s r false m cc h ftq w0 fl-eq = λ lg →
     zf0 = nz0 _ (subst (λ q → just (Data.Bool.not (X.readReg (X.State.regs s) q ≡ᵇ 0)) ≡ just true) (sym (C.reg-for-areg r)) w0)
     jt : ∀ b → b ≡ false → X.execInstr (compile-trace prog) (record s { pc = X.State.pc s + 1 ; flags = X.mkflags b false false }) (jne (once m))
                          ≡ just (record s { pc = X.State.pc s + 1 ; flags = X.mkflags b false false ; halted = true })
-    jt .false refl rewrite find-label-none-corr prog m fl-eq = refl
+    jt .false refl = trans (jne-exec {compile-trace prog} {S} {once m} refl) (cong (land S) (find-label-none-corr prog m fl-eq))
+      where S = record s { pc = X.State.pc s + 1 ; flags = X.mkflags false false false }
     step-j : X.execInstr (compile-trace prog) post-test (jne (once m)) ≡ just (record post-test { halted = true })
     step-j = jt (X.readReg (X.State.regs s) R ≡ᵇ 0) zf0
 

@@ -54,6 +54,7 @@ open _≈[_]_ using (blockR)
 open import Once.LinCore.Bridge.Expr.Meaning fmt ans using (bind-pure; module RelM; module RelClo; module RelGen)
 open import Once.LinCore.Bridge.Expr.MeaningProof fmt ans using (module Main)
 open import Once.LinCore.Bridge.Expr.ContextLaws fmt ans using (module Laws)
+open import Once.LinCore.Bridge.Expr.ContextParts fmt ans using (module RelU)
 open import Once.LinCore.Bridge.Expr.Translate fmt using (Rs; callM; pu; agree)
 open import Once.Spec.Name using (bare)
 open import Data.String.Base using (String)
@@ -121,7 +122,7 @@ module ValRel {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : I
           → RelM.Rel δ (callEnv cs ans) (val rs s) (srcIR s)
   rel-val (src {Γ = Γ} {Ψ = Ψ} δ₀ m Data.Bool.false e) refl refs =
     rel-dom′ (cong ⌊_⌋ δ₀)
-      (RelM.mkRel (Laws.relGOf rs δ (callEnv cs ans) m
+      (RelM.mkRel (RelU.relGOf δ (callEnv cs ans) m
         (Laws.rel-∘GG rs δ (callEnv cs ans) m (Main.Lq-ok rs δ cs m e refs) (Laws.rel-eraseU rs δ (callEnv cs ans) m Γ (pu e) (agree e)))))
 
 ------------------------------------------------------------------------

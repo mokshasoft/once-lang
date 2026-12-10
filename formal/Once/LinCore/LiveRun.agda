@@ -50,7 +50,8 @@ open import Once.LinCore.Image.Configurations fmt bw using (Cfg; _∣_; _∥_; _
 open import Once.LinCore.Image.Machine fmt bw using (Codeᴵ; _⊳_)
 open import Once.LinCore.Image.Run fmt ans bw using (Ret; StepI; frm)
 open import Once.LinCore.Image.Holds fmt ans bw using (Owned; own; held)
-open import Once.LinCore.Image.HoldsImage fmt ans bw using (InvI; InvH; module InvH; OwnR; i-h; inv-stepI)
+open import Once.LinCore.Image.HoldsImage fmt ans bw using (InvI; module InvI; InvH; module InvH; OwnR; inv-stepI)
+open InvI using (i-h)
 
 -- ★ a call: the argument onto the callee's stack under a view that owns nothing, the caller's
 -- frame saved; every cell held after is one held before
@@ -143,7 +144,7 @@ module _ {FS : FrameSemantics} where
       kshape : freesOf t ≡ [] ⊎ (∀ i → ¬ (alloc i ∈ t))
       -- every cell the step allocated: its block live at its id's size
       bornT : ∀ i → alloc i ∈ t → LiveId (falloc fs′) i
-  open StepFx public
+  open StepFx
 
   -- the held cells of a configuration and its saved frames, live
   LiveG : ∀ {sh U T} → Ret U T → Cfg sh → FlatState → Set

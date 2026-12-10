@@ -2,7 +2,8 @@
 -- Copyright (C) 2025-2026 Jonas Claesson
 
 ------------------------------------------------------------------------
--- Once.CCC.Target.X86-64.VCode.Top (was `Target.X86-64.VTop`, T4b) — plan 0.159 (D750): ★★ THE FIRST CATA'S
+-- Once.Adequacy.VCodeCorrect.X86-64.File (was `CCC.Target.X86-64.VCode.Top`, D759; was
+-- `Target.X86-64.VTop`, T4b) — plan 0.159 (D750): ★★ THE FIRST CATA'S
 -- `--vcode` FILE ON X86-64: `LinCore.VCode.Top.File` at the arch's simulation
 -- (`ArchCorrectness.X86-64.Sim.x86-64-sim`), the compiler's register count
 -- (`arch-gp x86-64`), the arch's register facts (`VCode.TopLink`) and its
@@ -12,6 +13,12 @@
 -- (`Compile.ImageAndFile.fileAtᵛ … (imageV …) ex`, either allocator mode) runs on the
 -- CPU with master's meaning of the program; `file-wf al inl`: it is what
 -- the assembler demands. Nothing else is open.
+--
+-- Its statement is over the program's sources (`Bridge.Program.Build.Bridged`),
+-- so it composes the front end with the back end and sits in the top layer,
+-- beside its root `Adequacy.VCodeCorrect.X86-64` (D759, plan 0.154 D2); the
+-- arch's back-end facts it composes (`VCode.TopLink`, `ExtMissArch`) stay in
+-- `CCC.Target.X86-64`, which imports no front-end module (`make layer-gate`).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -32,7 +39,7 @@ import Once.CCC.Target.X86-64.ExtMissArch
 import Once.Adequacy.ArchCorrectness.X86-64.ResourceBounds
 import Once.Adequacy.ArchCorrectness.X86-64.Sim
 
-module Once.CCC.Target.X86-64.VCode.Top where
+module Once.Adequacy.VCodeCorrect.X86-64.File where
 
 module At (o : CanonicalName) (tbl₀ : List IRFun) (ι : Interp)
           (r : Once.Adequacy.ArchCorrectness.X86-64.ResourceBounds.RegRange o ι)

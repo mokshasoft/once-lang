@@ -124,7 +124,7 @@ module L (ρ : ℕ → ℕ) (Lv : ℕ → Set) (inj : ∀ r r′ → Lv r → Lv
       l-log   : LocState.ev-log t ≡ LocState.ev-log s
       -- plan 0.159 R4 (D530): the registers' validity bits agree (a move's check reads them)
       l-ok    : ∀ r → reg-ok (LocState.regs t) r ≡ reg-ok (LocState.regs s) r
-  open LRel public
+  open LRel
 
   -- a register written on both sides, with the renamed value
   lrel-reg : ∀ {s t} r v → LRel s t

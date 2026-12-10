@@ -56,7 +56,7 @@ module F {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
       f-code   : needC (VState.code σ) ≤ VState.frame σ
       f-blocks : needB (VState.blocks σ) ≤ VState.frame σ
       f-stack  : All FitSusp (VState.stack σ)
-  open FitS public
+  open FitS
 
   -- a function's entry and blocks inside its reservation
   FitF : VFun ℕ → Set

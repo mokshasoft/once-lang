@@ -13,7 +13,7 @@
 -- main (`ProgV.core-is`); a library's is the empty file. So:
 --   * the bridge's facts hold at the inlined sources
 --     (`LinCore.Inline.Bridged.At.bridged`, for every decider);
---   * the arch's first-cata theorem (`CCC.Target.<arch>.VCode.Top.At.file-tr`,
+--   * the arch's first-cata theorem (`VCodeCorrect.<arch>.File.At.file-tr`,
 --     over `VCodeCorrect.Glue.ArchTr`) gives the file's run refines the
 --     INLINED table's meaning;
 --   * the pass's meaning (`LinCore.Inline.Meaning.inline-meaning`, for
@@ -28,7 +28,7 @@
 -- not reach the front end). It is over ANY arch's simulation and theorem
 -- (`VCodeCorrect.Glue`), so its cone is the front end's and the image's
 -- (391 modules, 81 MB), not an arch's. Its application at each arch
--- (`CCC.Target.<arch>.VCode.Top.At`) is the per-arch root
+-- (`VCodeCorrect.<arch>.File.At`) is the per-arch root
 -- `VCodeCorrect.<arch>` (D754), checked at the apex cap (`APEX_ROOTS` in
 -- `formal/Makefile`, 4500M); their cones and times are recorded in plan
 -- 0.159 T4b.
@@ -272,7 +272,7 @@ module _ {arch : Arch} {ι : Interp}
          (int : ∀ tbl → FrameSemantics.fs-interp (ArchSim.FS (A tbl)) ≡ ι)
          (run : ∀ tbl F → ArchSim.run-file (A tbl) F ≡ run-file arch ι (toFileOf arch F))
          (wf  : ∀ F → Backend.AsmWF (backend arch) F → AsmWF-of arch (toFileOf arch F))
-         -- …and its first cata's theorem (`CCC.Target.<arch>.VCode.Top.At`)
+         -- …and its first cata's theorem (`VCodeCorrect.<arch>.File.At`)
          (tr  : ∀ tbl₀ → ArchTr arch (A tbl₀))
          (fwf : ∀ tbl₀ → ArchWf arch (A tbl₀)) where
 

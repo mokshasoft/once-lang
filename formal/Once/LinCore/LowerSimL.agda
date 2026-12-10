@@ -328,7 +328,7 @@ module SimL {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
         g-n    : ℕ
         g-st   : FlatSteps prog g-n fs fs′
         g-keep : Keep [] fs fs′
-    open Go public
+    open Go
 
     go-trans : ∀ {fs₁ fs₂ fs₃} → Go fs₁ fs₂ → Go fs₂ fs₃ → Go fs₁ fs₃
     go-trans (go n₁ s₁ k₁) (go n₂ s₂ k₂) = go (n₁ + n₂) (FlatSteps-++ s₁ s₂) (keep-trans k₁ k₂)

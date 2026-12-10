@@ -9,7 +9,7 @@
 -- The simulation is `ArchCorrectness.X86-32.Sim.x86-32-sim`, typed at the
 -- compiler's spelling of the backend (`Backends.backend x86-32`, as
 -- `CoreOwed` types its `A`); its first cata's theorem is
--- `CCC.Target.X86-32.VCode.Top.At`'s, stated at the arch's own spelling and met at
+-- `VCodeCorrect.X86-32.File.At`'s, stated at the arch's own spelling and met at
 -- the compiler's by the equation of the two (backend, simulation) pairs,
 -- `refl`, both ends given (`VCodeCorrect.BackendSpelling`, D700). Its
 -- numerics, world, run and assembler
@@ -31,7 +31,7 @@ open import Once.Adequacy.VCodeCorrect.BackendSpelling using (tr-at; wf-at)
 import Once.Adequacy.VCodeCorrect
 import Once.Adequacy.ArchCorrectness.X86-32.ResourceBounds
 import Once.Adequacy.ArchCorrectness.X86-32.Sim
-import Once.CCC.Target.X86-32.VCode.Top
+import Once.Adequacy.VCodeCorrect.X86-32.File
 
 module At (ι : Interp)
           (r : Once.Adequacy.ArchCorrectness.X86-32.ResourceBounds.RegRange entry-owner ι)
@@ -45,9 +45,9 @@ module At (ι : Interp)
       (λ tbl₀ → Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim entry-owner tbl₀ ι r a l)
       (λ _ → refl) (λ _ → refl) (λ _ _ → refl) (λ _ w → w)
       (λ tbl₀ → tr-at {B′ = backend x86-32} (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim entry-owner tbl₀ ι r a l) (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim entry-owner tbl₀ ι r a l) refl (arch-gp x86-32)
-                  (Once.CCC.Target.X86-32.VCode.Top.At.file-tr entry-owner tbl₀ ι r a l))
+                  (Once.Adequacy.VCodeCorrect.X86-32.File.At.file-tr entry-owner tbl₀ ι r a l))
       (λ tbl₀ → wf-at {B′ = backend x86-32} (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim entry-owner tbl₀ ι r a l) (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim entry-owner tbl₀ ι r a l) refl (arch-gp x86-32)
-                  (Once.CCC.Target.X86-32.VCode.Top.At.file-wf entry-owner tbl₀ ι r a l))
+                  (Once.Adequacy.VCodeCorrect.X86-32.File.At.file-wf entry-owner tbl₀ ι r a l))
 
   -- ★★ …and is what the assembler demands
   vcode-wf : Once.Adequacy.VCodeCorrect.VCodeWf x86-32 ι
@@ -56,6 +56,6 @@ module At (ι : Interp)
       (λ tbl₀ → Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim entry-owner tbl₀ ι r a l)
       (λ _ → refl) (λ _ → refl) (λ _ _ → refl) (λ _ w → w)
       (λ tbl₀ → tr-at {B′ = backend x86-32} (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim entry-owner tbl₀ ι r a l) (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim entry-owner tbl₀ ι r a l) refl (arch-gp x86-32)
-                  (Once.CCC.Target.X86-32.VCode.Top.At.file-tr entry-owner tbl₀ ι r a l))
+                  (Once.Adequacy.VCodeCorrect.X86-32.File.At.file-tr entry-owner tbl₀ ι r a l))
       (λ tbl₀ → wf-at {B′ = backend x86-32} (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim entry-owner tbl₀ ι r a l) (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim entry-owner tbl₀ ι r a l) refl (arch-gp x86-32)
-                  (Once.CCC.Target.X86-32.VCode.Top.At.file-wf entry-owner tbl₀ ι r a l))
+                  (Once.Adequacy.VCodeCorrect.X86-32.File.At.file-wf entry-owner tbl₀ ι r a l))

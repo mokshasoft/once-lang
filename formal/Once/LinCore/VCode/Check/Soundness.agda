@@ -505,7 +505,8 @@ module Valid (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
   validF f = checkF k f (colOf f) (mOf f) ∧ (all (λ b → uniqB (VBlock.params b)) (VFun.blocks f) ∧ targetsF f)
 
   module OfValid (f : VFun ℕ) (ok : validF f ≡ true) where
-    open Sound k f (colOf f) (mOf f) (∧-l {checkF k f (colOf f) (mOf f)} ok) public
+    -- the check's facts at this function, as one named instance (plan 0.152 A(2b)): importers use `OfValid.S`
+    module S = Sound k f (colOf f) (mOf f) (∧-l {checkF k f (colOf f) (mOf f)} ok)
 
     uniqAt : ∀ {l b} → blockAt (VFun.blocks f) l ≡ just b → uniqB (VBlock.params b) ≡ true
     uniqAt {l} e = all-at (λ b → uniqB (VBlock.params b)) (VFun.blocks f) l

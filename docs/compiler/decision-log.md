@@ -29923,3 +29923,32 @@ own SigOps.**
   - `AGDA_SAFE_MEM_MAX=5500M AGDA_UNIT_SECS=300 make agda MODULE=Once/Certified.agda`: exit 0, 57 s, 4.0 GB RSS (D756: 60 s, 3.9 GB).
   - `implementation-gate` and `pragma-gate` OK. `with-gate`, `public-gate` and `layer-gate` fail as before this change, on modules it does not touch (layer: the three `Target/<arch>/VCode.Top`, D754's open item).
 - **No Spec change, no codegen change, no compiled module touched.** Only `Certified` changed, and the two modules are new. So the codegen record (D757) is unaffected. No postulate, `with`, renaming, hiding or `public`.
+
+### D759 — The per-arch `--vcode` file theorems compose front and back end, so they sit in the top layer; the layer gate passes at its baseline (plan 0.159 T4b, D754's open item, 2026-12-10)
+
+- **The failure.** After T4b `make layer-gate` failed at 4 of 308 back-end modules (baseline 1). The three `CCC.Target.<arch>.VCode.Top` reached the front end via `Bridge.Program.Build → Adequacy.ElaborateLinked → Surface.CoerceIR`. These modules are new on this branch (`Target.<arch>.VTop` before T4b, absent on master), so the branch fixes it.
+- **What Build gives them.** `CCC.Target.<arch>.VCode.Top.At` takes `bf : Bridge.Program.Build.Bridged …`, the program's sources (`List CompiledSrc`), and states `LinCore.VCode.Top.File.FileTr`/`FileWf`. The file is `fileAtᵛ … (Bridged.tl bf) (Bridged.mpm bf)`, the compiler's `--vcode` file of those sources.
+  - The edge through `ElaborateLinked` is only `DeclIn`. Moving it would not help: `Build` also reaches the front end through `Compile.Source` (→ `Surface.Elaborate`), `Denotation.SurfaceRefs` (→ `Surface.Syntax`) and `Bridge.Expr.Translate` (→ `Surface.CoerceIR`).
+  - This is by design. `Build` is the bridge's program, built from the definitions' surface terms (D460–D462). The LinCore compiler translates them directly (`Compile.Driver`), so `Build` cannot be restated over the IR without a codegen change.
+- **The decision.** A theorem stated over the program's sources is a front-end + back-end composition. Per D419 and plan 0.154 D2, that composition belongs in the top layer, where front and back end meet. The three modules move word for word, statements unchanged, beside the per-arch roots that already compose them:
+  - `CCC.Target.X86-64.VCode.Top` → `Adequacy.VCodeCorrect.X86-64.File`
+  - `CCC.Target.X86-32.VCode.Top` → `Adequacy.VCodeCorrect.X86-32.File`
+  - `CCC.Target.RiscV64.VCode.Top` → `Adequacy.VCodeCorrect.RiscV64.File`
+  
+  Their headers record the old names. The arch's back-end facts they compose stay in the back end and do not reach the front end: `CCC.Target.<arch>.VCode.TopLink` (register facts) and `CCC.Target.<arch>.ExtMissArch` (table soundness).
+- **Rejected.**
+  - (a) Moving `DeclIn` to a shared module: it removes one edge of four.
+  - (b) Stating `LinCore.VCode.Top.File` over the LinCore program instead of `Bridged`: that is a larger proof refactor of a module the gate does not count (`Once.LinCore` is outside `BACK`), and it would not remove the per-arch modules' need for the sources, since the compiler's `fileAtᵛ` takes them.
+  - (c) Inlining into the roots: root 42 s plus file 38 s exceeds the 60 s module cap.
+- **No meaning changed.** No statement, Spec, codegen or compiled-module change, and no postulate. The per-arch roots, `VCodeCorrect` and `Certified` state what they did. The baseline is unchanged (`Adequacy.ArchCorrectness`, inherited from master).
+- **Checked.**
+  - `make layer-gate`: 1 of 305 back-end modules reach the front end (baseline 1), OK.
+  - Each moved module alone: X86-32 38 s / 2.8 GB, RiscV64 38 s / 2.8 GB, X86-64 52 s including stale LinCore dependencies.
+  - Per-arch roots at the apex cap (4500M): 42–44 s, 3.3 GB.
+  - `Certified` (5500M): exit 0, 55 s / 4.0 GB.
+  - keepgoing over Certified: Certified's cone (1038 modules) contains none of the moved or edited modules.
+    - Run 1: 1033 ok; 1 scope error in `ArchCorrectness.X86-64.StepLemmas`, which a concurrent session was editing at the time.
+    - Run 2, with another session's Certified check running at the same time on a 7 GB machine: 1012 ok, 4 timeouts at 180 s in untouched modules (`LinCore.CoreArchG`, `SlotExtMiss`, `StackApex`, `VCode.Emit.Branch`). Rerun these on a quiet machine before merging.
+- D754's "Open: the layer gate" item is closed. D758's gate note ("layer-gate fails as before") is superseded.
+
+- **The with/public gates (same night).** This branch's new with/rewrite clauses are rewritten without them: cong chains and shared exec lemmas (`fetch-exec`, `exec-*`, `je-exec`, `jump-to-exec`) generalised from lemmas that already had the rewrite. The one inherited `with` moved word for word from ImageUnique into ImageLabelsDistinct (T4b), and its baseline entry moved with it. The branch's new `public` re-exports are removed, and importers open what they use. The with-gate count fell from 3075 to 3023, and no baseline was raised. Modules over the 60 s cap while the machine was loaded: MeaningProof 72–80 s (65 s before), LiveRun 76 s, GlobalCall 223 s (not edited). To be measured on a quiet machine before the merge.

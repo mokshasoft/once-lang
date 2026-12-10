@@ -161,12 +161,12 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
           module V = OfValid f ok
       in record
         { ps-eq  = ps-at (VFun.name f) (bufOf f) (frOf f) (colOf f) (usesF f) (VFun.blocks f) l eb
-        ; pm-eq  = V.pm-eq eb
-        ; sub    = V.subB eb
-        ; apartB = V.apartB eb
-        ; head   = V.headB eb
+        ; pm-eq  = V.S.pm-eq eb
+        ; sub    = V.S.subB eb
+        ; apartB = V.S.apartB eb
+        ; head   = V.S.headB eb
         ; uniq   = uniq-of (VFun.name f) (bufOf f) (frOf f) (colOf f) (usesF f) (VBlock.params b) (V.uniqAt eb)
-        ; defdB  = V.defdB eb
+        ; defdB  = V.S.defdB eb
         ; labB   = proj₁ (proj₂ la)
         ; pcB    = proj₁ la
         ; found  = proj₁ (proj₂ (proj₂ la))
@@ -190,7 +190,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
       ; fbfr = refl ; fn = f ; fnbuf = Data.Nat.Properties.≤-refl
       ; blk = blockAtOf f ok h ; tgts = OfValid.targetsOK f ok
       ; labU = cntOf f
-      ; crossC = OfValid.cross-call f ok ; crossCc = OfValid.cross-callc f ok
+      ; crossC = OfValid.S.cross-call f ok ; crossCc = OfValid.S.cross-callc f ok
       ; callT = λ p → let r = Once.LinCore.VCode.Check.Soundness.call-at fmt VP f p cf
                       in proj₁ r , trans (Once.LinCore.VCode.Check.Soundness.lookupF-eq fmt {FS} Data.Nat._≟_ ldConst fr VP _) (proj₁ (proj₂ r)) , proj₂ (proj₂ r)
       ; vopT = vf ; fzT = zf }
@@ -271,7 +271,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
         ; entry = subst (λ im → FlatMachine.find-entry {FS} im q ≡ just j) (sym img) (proj₁ (proj₂ EA))
         ; frF = frq F ; fnF = refl ; code = atP ; fallE = fallE
         ; arity = trans (sym ar) lw
-        ; pdist = OfValid.pdist F ok ; apE = OfValid.apE F ok ; dfE = OfValid.dfE F ok ; rets = rt }
+        ; pdist = OfValid.S.pdist F ok ; apE = OfValid.S.apE F ok ; dfE = OfValid.S.dfE F ok ; rets = rt }
 
     -- ★ a direct call's callee
     calleeOf : ∀ (Pc : FunP) g {as : List ℕ} {ws rs F} → findFn VP (e-fn g) ≡ just F → length as ≡ length (VFun.params F) → length as ≡ length ws

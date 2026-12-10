@@ -607,22 +607,25 @@ module Dispatch (sup : Supply) where
             ccc-step-bs {hv} n IH ev env prog fs s (instr-ctrl (c-jmp m))
               (bs-c-jmp bss prog fs s m j cc h ftq fl-eq) (λ cc′ → bg-label bg (inv-run wf) ftq refl fl-eq refl refl refl pc′ fb′ rq′ sq′)
               wf ftq h refl tt tt hpost
-            where hpost : halted (floc (flat-exec-instr (instr-ctrl (c-jmp m)) prog fs)) ≡ false
-                  hpost rewrite fl-eq = h
+            -- the jump's post-state, read through the label found (`do-jump`)
+            where jp : ∀ {A : Set} (F : FlatMachine.FlatState {FS} → A) → F (flat-exec-instr (instr-ctrl (c-jmp m)) prog fs) ≡ F (FlatMachine.do-jump {FS} (just j) fs)
+                  jp F = cong (λ x → F (FlatMachine.do-jump {FS} x fs)) fl-eq
+                  hpost : halted (floc (flat-exec-instr (instr-ctrl (c-jmp m)) prog fs)) ≡ false
+                  hpost = trans (jp (λ x → halted (floc x))) h
                   pc′ : fpc (flat-exec-instr (instr-ctrl (c-jmp m)) prog fs) ≡ j
-                  pc′ rewrite fl-eq = refl
+                  pc′ = jp fpc
                   fb′ : FrameSemantics.frame-base FS (current-frame (falloc (flat-exec-instr (instr-ctrl (c-jmp m)) prog fs)))
                       ≡ FrameSemantics.frame-base FS (current-frame (falloc fs))
-                  fb′ rewrite fl-eq = refl
+                  fb′ = jp (λ x → FrameSemantics.frame-base FS (current-frame (falloc x)))
                   rq′ : fret (flat-exec-instr (instr-ctrl (c-jmp m)) prog fs) ≡ fret fs
-                  rq′ rewrite fl-eq = refl
+                  rq′ = jp fret
                   sq′ : saved-frames (falloc (flat-exec-instr (instr-ctrl (c-jmp m)) prog fs)) ≡ saved-frames (falloc fs)
-                  sq′ rewrite fl-eq = refl
+                  sq′ = jp (λ x → saved-frames (falloc x))
           go-fl nothing fl-eq = agree-eq (
             stuck-result ev env (LocState.ev-log (floc fs)) n prog fs s (instr-ctrl (c-jmp m)) hpost (left-post (instr-ctrl (c-jmp m)) prog fs tt wf) refl
               (st-c-jmp sts ev env prog fs s m cc h ftq fl-eq))
             where hpost : halted (floc (flat-exec-instr (instr-ctrl (c-jmp m)) prog fs)) ≡ true
-                  hpost rewrite fl-eq = refl
+                  hpost = cong (λ x → halted (floc (FlatMachine.do-jump {FS} x fs))) fl-eq
 
   -- CONTROL c-branch-tag-zero: the condition reads a tag THROUGH Input1's pointer. Chain
   -- load-indirect's witness bridge (Input1 ⇒ dynamic ptr hl; heapMem hl ⇒ just (SV-Tag k))
@@ -657,17 +660,26 @@ module Dispatch (sup : Supply) where
         ccc-step-bs {hv} n IH ev env prog fs s (instr-ctrl (c-branch-tag-zero m))
           (bs-c-branch-tag-zero bss prog fs s m loc zero j cc h ftq i-eq g r-eq rd fl-eq)
           (λ cc′ → bg-label bg (inv-run wf) ftq refl fl-eq refl refl refl pc′ fb′ rq′ sq′) wf ftq h refl tt tt hpost
-        where hpost : halted (floc (flat-exec-instr (instr-ctrl (c-branch-tag-zero m)) prog fs)) ≡ false
-              hpost rewrite i-eq | g | r-eq | fl-eq = h
+        -- the taken branch's post-state, read through the tag (i-eq, g, r-eq) and the label found (fl-eq)
+        where tg : FlatMachine.tag-test {FS} (FlatMachine.flat-read-tag {FS} (falloc fs) (floc fs)) ≡ just true
+              tg = cong (FlatMachine.tag-test {FS})
+                     (trans (cong (λ z → FlatMachine.flat-read-at {FS} (floc fs) (ExecFinal.frame-gate {FS} (falloc fs) 0 (sv-as-loc z))) i-eq)
+                            (trans (cong (FlatMachine.flat-read-at {FS} (floc fs)) g) r-eq))
+              bp : ∀ {A : Set} (F : FlatMachine.FlatState {FS} → A)
+                 → F (flat-exec-instr (instr-ctrl (c-branch-tag-zero m)) prog fs) ≡ F (FlatMachine.do-jump {FS} (just j) fs)
+              bp F = trans (cong (λ t → F (FlatMachine.do-branch-test {FS} t m prog fs)) tg)
+                           (cong (λ x → F (FlatMachine.do-jump {FS} x fs)) fl-eq)
+              hpost : halted (floc (flat-exec-instr (instr-ctrl (c-branch-tag-zero m)) prog fs)) ≡ false
+              hpost = trans (bp (λ x → halted (floc x))) h
               pc′ : fpc (flat-exec-instr (instr-ctrl (c-branch-tag-zero m)) prog fs) ≡ j
-              pc′ rewrite i-eq | g | r-eq | fl-eq = refl
+              pc′ = bp fpc
               fb′ : FrameSemantics.frame-base FS (current-frame (falloc (flat-exec-instr (instr-ctrl (c-branch-tag-zero m)) prog fs)))
                   ≡ FrameSemantics.frame-base FS (current-frame (falloc fs))
-              fb′ rewrite i-eq | g | r-eq | fl-eq = refl
+              fb′ = bp (λ x → FrameSemantics.frame-base FS (current-frame (falloc x)))
               rq′ : fret (flat-exec-instr (instr-ctrl (c-branch-tag-zero m)) prog fs) ≡ fret fs
-              rq′ rewrite i-eq | g | r-eq | fl-eq = refl
+              rq′ = bp fret
               sq′ : saved-frames (falloc (flat-exec-instr (instr-ctrl (c-branch-tag-zero m)) prog fs)) ≡ saved-frames (falloc fs)
-              sq′ rewrite i-eq | g | r-eq | fl-eq = refl
+              sq′ = bp (λ x → saved-frames (falloc x))
       go-fl loc (suc k') i-eq g r-eq rd (just j) fl-eq =
         ccc-step-bs {hv} n IH ev env prog fs s (instr-ctrl (c-branch-tag-zero m))
           (bs-c-branch-tag-zero bss prog fs s m loc (suc k') j cc h ftq i-eq g r-eq rd fl-eq)

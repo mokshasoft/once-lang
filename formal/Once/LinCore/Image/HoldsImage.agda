@@ -134,7 +134,7 @@ record InvH {sh U T} (m : Cfg sh) (r : Ret U T) (n : ℕ) (h : Heap) : Set where
     i-exact : ∀ i → h i ≡ Owned m i + OwnR r i
     i-sees  : Sees′ (EnvR r) (Cfg.envs m)
     i-seesR : SeesR r
-open InvH public
+open InvH
 
 private
   cancelˡ : ∀ c {a b} → c + a ≡ c + b → a ≡ b
@@ -431,7 +431,7 @@ record InvI {sh U T} (m : Cfg sh) (r : Ret U T) (n : ℕ) (h : Heap) : Set where
   field
     i-h  : InvH m r n h
     i-ws : WSC m × WSR r
-open InvI public
+open InvI
 
 inv-stepI : ∀ {T sh U sh′ U′} {c : Codeᴵ sh U} {r : Ret U T} {c′ : Codeᴵ sh′ U′} {r′ : Ret U′ T} {m m′ n n′ t h}
           → StepI c r m n t c′ r′ m′ n′ → InvI m r n h → OK t h × InvI m′ r′ n′ (play t h)

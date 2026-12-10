@@ -77,9 +77,9 @@ module Laws {L : Cx} (rs : Rs L) (δ : Env L) (ρ : CallEnv) (am : M.AllocMode) 
   open RelBind δ ρ am using (bind-W)
   open PathOK rs δ ρ am using (projUsed-pure; pthv-eq)
 
-  -- the theorem's relation, re-exported
-  open RelU δ ρ am public using (RelG; mkRelG; relGOf; RelU; rel-∘G; rel-pairU; rel-restrictU; rel-agreeU)
-  open PathOK rs δ ρ am public using (path-ok)
+  -- the theorem's relation (an importer opens `ContextParts.RelU`/`PathOK` itself)
+  open RelU δ ρ am using (RelG; mkRelG; relGOf; RelU; rel-∘G; rel-pairU; rel-restrictU; rel-agreeU)
+  open PathOK rs δ ρ am using (path-ok)
 
   -- related terms in sequence, through any middle relation
   rel-∘GG : ∀ {X Y Z : LTy} {A B C : IRTy} {Ri : ⟦ X ⟧ → ⟦ A ⟧ᴰᴵ → Set} {Rm : ⟦ Y ⟧ → ⟦ B ⟧ᴰᴵ → Set} {Ro : ⟦ Z ⟧ → ⟦ C ⟧ᴰᴵ → Set}

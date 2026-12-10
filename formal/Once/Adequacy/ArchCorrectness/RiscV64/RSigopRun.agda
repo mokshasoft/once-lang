@@ -33,6 +33,7 @@ open import Once.Target.RiscV64.PhysReg
 open import Once.CCC.Target.RiscV64.Syntax
 open import Once.CCC.Target.RiscV64.Semantics
 open State
+open import Once.Adequacy.ArchCorrectness.RiscV64.StepLemmas using (fetch-exec)
 open import Once.CCC.Target.RiscV64.RegSigop using (eqR; arch)
 open import Once.Arith.Machine.ThreeAddrRun using (ThreeAddrSem; module Run)
 
@@ -615,15 +616,15 @@ private
   post s t v = record s { regs = writeReg (regs s) t v ; pc = pc s + 1 }
 
   st-add : ∀ {prog s t a b} → fetch prog (pc s) ≡ just (add t a b) → step-not-halted prog s ≡ just (post s t (readReg (regs s) a W.⊕ readReg (regs s) b))
-  st-add ft rewrite ft = refl
+  st-add {prog} ft = fetch-exec {prog} ft
   st-sub : ∀ {prog s t a b} → fetch prog (pc s) ≡ just (sub t a b) → step-not-halted prog s ≡ just (post s t (readReg (regs s) a W.⊖ readReg (regs s) b))
-  st-sub ft rewrite ft = refl
+  st-sub {prog} ft = fetch-exec {prog} ft
   st-addi : ∀ {prog s t a z} → fetch prog (pc s) ≡ just (addi t a z) → step-not-halted prog s ≡ just (post s t (readReg (regs s) a W.⊕ W.fromℤ z))
-  st-addi ft rewrite ft = refl
+  st-addi {prog} ft = fetch-exec {prog} ft
   st-li : ∀ {prog s t z} → fetch prog (pc s) ≡ just (li t z) → step-not-halted prog s ≡ just (post s t (W.fromℤ z))
-  st-li ft rewrite ft = refl
+  st-li {prog} ft = fetch-exec {prog} ft
   st-mv : ∀ {prog s t a} → fetch prog (pc s) ≡ just (mv t a) → step-not-halted prog s ≡ just (post s t (readReg (regs s) a))
-  st-mv ft rewrite ft = refl
+  st-mv {prog} ft = fetch-exec {prog} ft
 
   -- the post-state of a write of `v` to `t`
   wrote : ∀ {prog} (s : State) t v {i} → eqR t zero ≡ false → (∀ {w} → v ≡ w → fetch prog (pc s) ≡ just i → step-not-halted prog s ≡ just (post s t v))

@@ -466,7 +466,6 @@ record Fin (σ r F : St) : Set where
   constructor fin
   field
     fin-at : ∀ l → length (St.blks σ) ≤ l → l < length (St.blks r) → bAt (St.blks F) l ≡ bAt (St.blks r) l
-open Fin public
 
 -- the root: the final state itself
 fin-root : ∀ {σ F} → Fin σ F F

@@ -53,7 +53,7 @@ open import Once.LinCore.MoveCode using (mvPS; mvSP; mvSS)
 -- ★ the scratch's arithmetic: the buffer `k + b` (`k < wl`), then `t p c a`
 module Scratch (b wl : ℕ) where
   open import Once.LinCore.CopyLoop using (module Slots)
-  open Slots b wl public
+  open Slots b wl
 
   -- a slot outside the scratch
   Out : ℕ → Set
@@ -94,8 +94,9 @@ module Rounds {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b 
   open SimL {FS} U wordOf
   open Steps prog
   open Scratch b (wL l)
-  open import Once.LinCore.CopyLoop using (module Pieces)
+  open import Once.LinCore.CopyLoop using (module Pieces; module Slots)
   open Pieces b (wL l)
+  open Slots b (wL l)
   open import Once.LinCore.LowerSim fmt ans bw using (module Sim)
   open Sim {FS} U wordOf using (slots-frame; len-mvPS; len-mvSP)
   open import Once.LinCore.Moves {FS} using (Seg; Seg-++ˡ; slot; Fr; InFr; mkInFr; infr; ln; Keep; keep-trans; module Keep)
