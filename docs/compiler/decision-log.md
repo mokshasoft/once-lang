@@ -29891,3 +29891,35 @@ own SigOps.**
   - Step 4, the hand-asm distances in the record.
   - Run time and peak memory in the measurement (D2).
 - **No compiler change, no Spec change.** The record, the scripts, the Makefile targets and two corpus programs are new.
+
+### D758 — `BoundedStack` on `--vcode`, proved: one static frame per function, D514's route over the register path's image; the bounded stack leaves `ResourceObligations` (plan 0.159 T4e, 2026-12-10)
+
+- **What is proved.** `Certified.once-bounded-stack-vcode : ∀ all a inl → BoundedStackAt (setting (vcode all) a inl)`.
+  - With the slot path's `once-bounded-stack-slot` (D514, unchanged), `once-bounded-stack : BoundedStack` is `from-cases`. It holds at every checked setting of the driver.
+  - `CertifiedBuild.bounded-stack : BoundedStack` is a field again. It replaces `bounded-stack-slot : SlotCases BoundedStackAt`, and the `SlotCases` record is gone.
+  - `ResourceObligations` loses `bounded-stack-vcode`: `Owed NL NC`, with fields `no-leak-slot`, `no-copy-slot`, `no-leak-vcode` and `no-copy-vcode`.
+  - `once-resources` gives `ResourceClaims.bounded-stack` from the proof alone. D756's "done when" is met: what is owed is `NoLeak` and the flat `NoCopy`, on both paths.
+- **The route is D514's, unchanged in kind.** `Resources.StackBound` (the invariant: every flat instruction keeps the frames or halts) and `StackTag.SegRoom` (`Seg` across the room checks, from the image's start, guard and tags) are reused word for word. Only the image's facts are new.
+- **The `--vcode` image's segments** (`LinCore.VCode.Image.StackSegments`, for any main and functions, D700). The image `progC mainF VP` is `c-start (frOf mainF)` and main's body, then each function `c-entry (name g) (frOf g)` and its copy-in and body. That is one static frame per function, and a segment is a function.
+  - The start is at 0 only (`EmittedFields.E.em-start`). Every entry is guarded (`Guarded.G.em-guard`, from the functions' targets).
+  - No opener lies inside a function. There is no entry (`Entries.restNE`, `Body.bodyNE`) and no start (`EmittableI`, `E.tailS`).
+  - **Tags by function.** `Lab l j` says `l` is `labOf` the name of function `j` of `mainF ∷ VP`, and `Bud j` is that function's `frOf`.
+    - A function's labels are its own (`SymbolsAny.F.funOwn`, `IF.bodyOwn`).
+    - Its jumps and branches name its own labels (`funCl`, `IF.bodyCl`: targets checked).
+    - So where a label is named, `G` is its function's frame.
+    - `Lab l` names one function because the functions' names are apart (`NamesU`) and `labOf` is injective (`ImageFacts.labOf-inj`).
+    - The slot path's tags were by block index (`jl`, `jl-inj`). Here they are by function, which is what the register path's image has.
+- **At the compiler's image** (`LinCore.VCode.Image.StackCompiled`).
+  - `G`, over a variable `ds`/`f`, takes the image at the compiler's block evidence (`Equation.G`'s copy). Its premises come from the `--vcode` proof's existing facts: names apart from `Symbols.P.nu`, and targets from O1–O3 (`Top.Obligations.G`). The image moves to `ImageAndFile.imageV` along `Equation.G.image≡`.
+  - `At` states it at `settingImage (setting (vcode all) a inl)`, spelled as `Implementation.EmittedImage` spells it. `Certified` packs `Run.FramesAt` exactly as for the slot path.
+  - The image depends on neither allocator flag. Under D756 those flags act below the claims' events.
+- **Measured: D700 again.** A private alias for the inlined sources' table (`et = exprTable …`) in `At` made `settingImage …` vs `imageV …` compare by unfolding into the lowering: over 300 s.
+  - Spelled in place, as `imageAtV` unfolds, the check takes 28 s.
+  - The probe bisection found it. The cross-copy steps (`Symbols`' `nu` into `Equation`'s `mainV`/`VP`, the targets, the `subst` along `image≡`) were each cheap.
+- **Statements are kept behind names (D756).** The `--vcode` claim appears only as `BoundedStackAt (setting (vcode all) a inl)` in a definition's type. No record field is at a concrete `--vcode` setting. The field is `BoundedStack`, over a variable setting.
+- **Checks.**
+  - Modules alone (fresh process, loading included): `StackSegments` 17 s / 1.4 GB, `StackCompiled` 28 s / 2.4 GB.
+  - keepgoing over Certified: 1038/1038 ok (35 modules newly in the cone, about 24 MB of interfaces; Certified 11 s in-process).
+  - `AGDA_SAFE_MEM_MAX=5500M AGDA_UNIT_SECS=300 make agda MODULE=Once/Certified.agda`: exit 0, 57 s, 4.0 GB RSS (D756: 60 s, 3.9 GB).
+  - `implementation-gate` and `pragma-gate` OK. `with-gate`, `public-gate` and `layer-gate` fail as before this change, on modules it does not touch (layer: the three `Target/<arch>/VCode.Top`, D754's open item).
+- **No Spec change, no codegen change, no compiled module touched.** Only `Certified` changed, and the two modules are new. So the codegen record (D757) is unaffected. No postulate, `with`, renaming, hiding or `public`.

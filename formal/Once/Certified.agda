@@ -100,6 +100,7 @@ open import Once.LinCore.Compile.Driver using (Setting; setting; slot; vcode)
 open import Once.LinCore.Compile.SettingImage using (FileAtSetting; file-at)
 import Once.LinCore.StackApex
 import Once.LinCore.Resources.StackBound
+import Once.LinCore.VCode.Image.StackCompiled
 open import Data.Product using (_,_; proj₁; proj₂)
 
 -- The correctness theorem, on the Spec (plan 0.121, D332): the compiler's own
@@ -115,21 +116,20 @@ once-compiler = SA.spec-compiler SA.bridges
 -- setting (`Implementation.NoLeak`, `BoundedStack`, `NoCopy`), so a claim is its `Cases`, one per
 -- path of the driver. WHAT IS STILL OWED is this record: each field a case not yet proved. It is
 -- data, not a postulate and not a premise (nothing assumes it); `resources` below gives the three
--- claims at every setting from an inhabitant, the proved cases (`bounded-stack-slot`) discharged.
+-- claims at every setting from an inhabitant, the proved claim (`bounded-stack`, every setting) discharged.
 -- (The records are over the claims as parameters, instantiated below: a record whose fields are the
 -- `--vcode` claims at concrete settings exhausts the heap checking its declaration, > 4.9 GB.)
-record Owed (NL BS NC : Setting → Set₁) : Set₁ where
+record Owed (NL NC : Setting → Set₁) : Set₁ where
   field
     -- the slot path: stated, owed (plan 0.123 B.0; the image level of `NoCopy` is proved, D501)
     no-leak-slot        : ∀ a inl → NL (setting slot a inl)
     no-copy-slot        : ∀ a inl → NC (setting slot a inl)
     -- `--vcode` (every inlining choice and allocator setting): owed
     no-leak-vcode       : ∀ all a inl → NL (setting (vcode all) a inl)
-    bounded-stack-vcode : ∀ all a inl → BS (setting (vcode all) a inl)
     no-copy-vcode       : ∀ all a inl → NC (setting (vcode all) a inl)
 
 ResourceObligations : Set₁
-ResourceObligations = Owed NoLeakAt BoundedStackAt NoCopyAt
+ResourceObligations = Owed NoLeakAt NoCopyAt
 
 -- the full target: the three claims at every setting
 record Claims (NL BS NC : Set₁) : Set₁ where
@@ -140,11 +140,6 @@ record Claims (NL BS NC : Set₁) : Set₁ where
 
 ResourceClaims : Set₁
 ResourceClaims = Claims NoLeak BoundedStack NoCopy
-
--- a claim's slot-path cases (over the claim as a parameter: a field at the concrete claim costs 13 s)
-record SlotCases (C : Setting → Set₁) : Set₁ where
-  field
-    at : ∀ a inl → C (setting slot a inl)
 
 -- a claim at every setting from its cases (the driver's paths)
 from-cases : ∀ {C : Setting → Set₁} → Cases C → ∀ s → C s
@@ -177,8 +172,8 @@ record CertifiedBuild : Set₁ where
     -- the stack never slowly grows: at every step of every run of the emitted
     -- image the frames in use are a static function of where the run is
     -- (`Implementation.BoundedStack`, plan 0.157 D502, D514), at every setting of
-    -- the slot path (T4e: its `--vcode` cases are owed, `ResourceObligations`)
-    bounded-stack-slot : SlotCases BoundedStackAt
+    -- the compiler (T4e: the slot path's and `--vcode`'s)
+    bounded-stack : BoundedStack
     -- T4e: the three resource claims at EVERY setting follow from what they still owe
     resources     : ResourceObligations → ResourceClaims
 
@@ -199,11 +194,32 @@ once-bounded-stack-slot a inl FS io m srcs _ pm _ =
     in record { current = Once.LinCore.Resources.StackBound.Inv.cur I ; saved = Once.LinCore.Resources.StackBound.Inv.svd I }
   where module SA = Once.LinCore.StackApex.At FS srcs pm
 
--- T4e: the target from the obligations, the slot path's bounded stack discharged by its proof
+-- Plan 0.159 T4e — THE SAME ON `--vcode`, PROVED by D514's route: the register path's image is the
+-- start and main's body, then each function under its entry, one static frame per function
+-- (`VCode.Compile.Emit.frOf`); nothing inside a function opens a frame, and whatever a function's code
+-- names is its own label (its names apart from every other function's, its targets checked), so the
+-- room-checked image has segments (`LinCore.VCode.Image.StackSegments`, for any main and functions)
+-- and every flat instruction keeps the frames (`LinCore.Resources.StackBound`, unchanged). At the
+-- image the compiler emits (`LinCore.VCode.Image.StackCompiled`: the image equation, O1–O3 and the
+-- names apart of the `--vcode` proof). The image depends on neither allocator flag (they act below
+-- the claim's events), so one proof per inlining choice covers each of its settings.
+once-bounded-stack-vcode : ∀ all a inl → BoundedStackAt (setting (vcode all) a inl)
+once-bounded-stack-vcode all a inl FS io m srcs _ pm _ =
+  Once.LinCore.Resources.StackBound.F {FS} SV.P ,
+  λ fs₀ el z k h →
+    let I = SV.bounded fs₀ (proj₁ el) z (proj₁ (proj₂ (proj₂ (proj₂ el)))) (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ el))))) k h
+    in record { current = Once.LinCore.Resources.StackBound.Inv.cur I ; saved = Once.LinCore.Resources.StackBound.Inv.svd I }
+  where module SV = Once.LinCore.VCode.Image.StackCompiled.At FS io all a inl srcs pm
+
+-- ★ BOUNDED STACK AT EVERY SETTING: its cases, one per path of the driver
+once-bounded-stack : BoundedStack
+once-bounded-stack = from-cases {C = BoundedStackAt} (record { slot-cases = once-bounded-stack-slot ; vcode-cases = once-bounded-stack-vcode })
+
+-- T4e: the target from the obligations, the bounded stack discharged by its proof
 once-resources : ResourceObligations → ResourceClaims
 once-resources o = record
   { no-leak       = from-cases {C = NoLeakAt} (record { slot-cases = Owed.no-leak-slot o ; vcode-cases = Owed.no-leak-vcode o })
-  ; bounded-stack = from-cases {C = BoundedStackAt} (record { slot-cases = once-bounded-stack-slot ; vcode-cases = Owed.bounded-stack-vcode o })
+  ; bounded-stack = once-bounded-stack
   ; no-copy       = from-cases {C = NoCopyAt} (record { slot-cases = Owed.no-copy-slot o ; vcode-cases = Owed.no-copy-vcode o })
   }
 
@@ -230,7 +246,7 @@ once-certified = record
   ; loader      = verifiedLoader
   ; checker     = verifiedChecker
   ; driver-image  = file-at
-  ; bounded-stack-slot = record { at = once-bounded-stack-slot }
+  ; bounded-stack = once-bounded-stack
   ; resources     = once-resources
   }
 
