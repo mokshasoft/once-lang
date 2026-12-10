@@ -142,7 +142,7 @@ entry-alloc : ℕ → Once.CCC.Machine.SMCore.AllocState {x86-32-frame-semantics
 entry-alloc slots = Once.CCC.Machine.SMCore.mkAllocState entry-frame-x86-32 [] slots 0 1 (λ _ → 0) (λ _ → false)
 
 entry-s : Once.CCC.Machine.SMCore.LocState x86-32-frame-semantics
-entry-s = Once.CCC.Machine.SMCore.mkLocState entry-regs (λ _ _ → nothing) (λ _ → nothing) false [] false false
+entry-s = Once.CCC.Machine.SMCore.mkLocState entry-regs (λ _ _ → nothing) (λ _ → nothing) false [] false false (λ _ → false)
 
 start-flat : FlatMachine.FlatState {x86-32-frame-semantics}
 start-flat = FlatMachine.mkFlat {x86-32-frame-semantics} entry-s (entry-alloc 0) 0

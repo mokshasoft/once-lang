@@ -80,7 +80,7 @@ module Start {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
 
   -- master's start (`VCode.Apex.OwedInstance.Start.start-fs`)
   start-fs : FlatState
-  start-fs = mkFlat (mkLocState entry-regs (λ _ _ → nothing) (λ _ → nothing) false [] false false)
+  start-fs = mkFlat (mkLocState entry-regs (λ _ _ → nothing) (λ _ → nothing) false [] false false (λ _ → false))
                     (mkAllocState entry-frame [] 0 0 1 (λ _ → 0) (λ _ → false)) 0
 
   -- after the image's first instruction (`VCode.Apex.OwedInstance.Start.fs₁`)

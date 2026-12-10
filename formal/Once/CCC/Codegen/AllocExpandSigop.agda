@@ -20,6 +20,9 @@ open import Data.Bool using (Bool; true; false)
 open import Data.Maybe using (Maybe; just; nothing)
 import Data.Maybe
 import Data.List
+import Data.Sum.Base
+import Data.Bool
+import Once.SigOp.Info
 open import Data.Nat using (ℕ; zero; suc)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (inj₁; inj₂)
@@ -251,16 +254,36 @@ open AbstractExec {FS} using (exec-sigop-faults-of; exec-sigop-halts-of; sigop-e
                              ; unread?; pure-sigop-out-aux; pure-sigop-out-val; res-sv; structured-pure-sigop-output; readReg-typed
                              ; call-sigop-val; call-sigop-ans; call-sigop-ans-at; call-sigop-dec; call-ans-at; pure-ans-at; unit-storedvalue)
 
+-- D769: a bit an op keeps (internal) unless the answer has a word there
+keep-bit : ∀ {A′ B′ : Ty 0} {sm : Once.SigOp.Info.SigOpSem A′ B′} (w : Once.SigOp.Info.Internal sm Data.Sum.Base.⊎ Once.SigOp.Info.External sm)
+           (aw b₀ : Bool) → bit-after w (aw Data.Bool.∨ b₀) aw ≡ true → aw ≡ false → b₀ ≡ true
+keep-bit (inj₁ _) .false b₀ k refl = k
+keep-bit (inj₂ _) .false b₀ () refl
+
+-- D769: an answer with no register word is in memory, or has no word at all
+nofit-word : ∀ (B : Ty 0) → fits-in-reg? B ≡ nothing → ans-word B ≡ in-memory? B
+nofit-word (Once.Spec.Type.var ())
+nofit-word Unit          _ = refl
+nofit-word Void          _ = refl
+nofit-word (_ * _)       _ = refl
+nofit-word (_ + _)       _ = refl
+nofit-word (_ ⇒[ _ ] _)  _ = refl
+nofit-word (μ _)         _ = refl
+nofit-word (ν _ _)       _ = refl
+nofit-word Int           ()
+nofit-word Float         ()
+
 module Sig (ρ : ℕ → ℕ) (Lv : ℕ → Set) (inj : ∀ r r′ → Lv r → Lv r′ → ρ r ≡ ρ r′ → r ≡ r′)
            {s t : LocState FS} (R : L.LRel ρ Lv inj s t) {A B} (si : SigOpInfo A B) where
   b = SigOpInfo.baseA si
   v₁ = readReg (LocState.regs s) Input1
-  in-t : readReg (LocState.regs t) Input1 ≡ rv ρ v₁
-  in-t = L.LRel.l-regs R Input1
+  -- (D769: the gate checks the registers it reads, `sigop-regs-ok`)
+  in-t : Registers.in1-ok (LocState.regs s) ≡ true → readReg (LocState.regs t) Input1 ≡ rv ρ v₁
+  in-t io = L.LRel.l-regs R Input1 io
 
-  module D {a} (dec : decode-at b v₁ s ≡ just a) where
+  module D (io : Registers.in1-ok (LocState.regs s) ≡ true) {a} (dec : decode-at b v₁ s ≡ just a) where
     dec-t : decode-at b (readReg (LocState.regs t) Input1) t ≡ decode-at b v₁ s
-    dec-t = trans (cong (λ v → decode-at b v t) in-t) (trans (decode-rel ρ Lv inj R b v₁ dec) (sym dec))
+    dec-t = trans (cong (λ v → decode-at b v t) (in-t io)) (trans (decode-rel ρ Lv inj R b v₁ dec) (sym dec))
 
     faults-eq : ∀ e → exec-sigop-faults-of e si t ≡ exec-sigop-faults-of e si s
     faults-eq Pure      = cong unread? dec-t
@@ -316,12 +339,14 @@ module Sig (ρ : ℕ → ℕ) (Lv : ℕ → Set) (inj : ∀ r r′ → Lv r → 
         res-fix stopped     = refl
     out-val-fix fitB nothing = refl
 
-    output-eq : ∀ e → exec-sigop-output-of e si t ≡ rv ρ (exec-sigop-output-of e si s)
-    output-eq Pure      = pure (fits-in-reg? B)
+    -- (an answer with no register word leaves Output: its bit is set then, `pre`)
+    output-eq : (fits-in-reg? B ≡ nothing → Registers.out-ok (LocState.regs s) ≡ true)
+              → ∀ e → exec-sigop-output-of e si t ≡ rv ρ (exec-sigop-output-of e si s)
+    output-eq pre Pure      = pure (fits-in-reg? B) refl
       where
-        pure : ∀ mf → pure-sigop-out-aux si t mf (sv-as-loc (readReg (LocState.regs t) Input1)) ≡ rv ρ (pure-sigop-out-aux si s mf (sv-as-loc v₁))
-        pure nothing = trans refl (L.LRel.l-regs R Output)
-        pure (just fitB) = trans (cong (pure-sigop-out-aux si t (just fitB)) (trans (cong sv-as-loc in-t) (as-loc-rv ρ v₁)))
+        pure : ∀ mf → fits-in-reg? B ≡ mf → pure-sigop-out-aux si t mf (sv-as-loc (readReg (LocState.regs t) Input1)) ≡ rv ρ (pure-sigop-out-aux si s mf (sv-as-loc v₁))
+        pure nothing e = trans refl (L.LRel.l-regs R Output (pre e))
+        pure (just fitB) _ = trans (cong (pure-sigop-out-aux si t (just fitB)) (trans (cong sv-as-loc (in-t io)) (as-loc-rv ρ v₁)))
                                  (at-kind (sv-as-loc v₁) refl)
           where
             at-kind : ∀ ml → sv-as-loc v₁ ≡ ml → pure-sigop-out-aux si t (just fitB) (Data.Maybe.map (rloc ρ) ml) ≡ rv ρ (pure-sigop-out-aux si s (just fitB) ml)
@@ -333,15 +358,15 @@ module Sig (ρ : ℕ → ℕ) (Lv : ℕ → Set) (inj : ∀ r r′ → Lv r → 
                 ptr-of (SV-Tag _) ()
                 ptr-of (SV-Lit _ _) ()
                 ptr-of (SV-Code _) ()
-            at-kind nothing e′ = trans (cong (λ v → pure-sigop-out-val si fitB (readReg-typed A v)) (trans in-t (rv-nonptr ρ v₁ e′)))
+            at-kind nothing e′ = trans (cong (λ v → pure-sigop-out-val si fitB (readReg-typed A v)) (trans (in-t io) (rv-nonptr ρ v₁ e′)))
                                        (sym (out-val-fix fitB (readReg-typed A v₁)))
-    output-eq (Emits _) = refl
-    output-eq (Halts _) = refl
-    output-eq Answers   = call (fits-in-reg? B)
+    output-eq pre (Emits _) = refl
+    output-eq pre (Halts _) = refl
+    output-eq pre Answers   = call (fits-in-reg? B) refl
       where
-        call : ∀ mf → call-sigop-val si t mf ≡ rv ρ (call-sigop-val si s mf)
-        call nothing = L.LRel.l-regs R Output
-        call (just fitB) = ans (call-sigop-dec si)
+        call : ∀ mf → fits-in-reg? B ≡ mf → call-sigop-val si t mf ≡ rv ρ (call-sigop-val si s mf)
+        call nothing e = L.LRel.l-regs R Output (pre e)
+        call (just fitB) _ = ans (call-sigop-dec si)
           where
             ans : ∀ D → call-sigop-ans si t fitB D ≡ rv ρ (call-sigop-ans si s fitB D)
             ans (Relation.Nullary.no _) = refl
@@ -361,15 +386,20 @@ module Sig (ρ : ℕ → ℕ) (Lv : ℕ → Set) (inj : ∀ r r′ → Lv r → 
 
     module W = Words ρ Lv inj
 
-    out-t : readReg (LocState.regs t) Output ≡ rv ρ (readReg (LocState.regs s) Output)
-    out-t = L.LRel.l-regs R Output
+    -- (an answer in memory: the gate checks Output, its destination)
+    out-t : Registers.out-ok (LocState.regs s) ≡ true → readReg (LocState.regs t) Output ≡ rv ρ (readReg (LocState.regs s) Output)
+    out-t oo = L.LRel.l-regs R Output oo
 
-    store-rel : ∀ fr → ans-ok fr (ans-words B) (readReg (LocState.regs s) Output) ≡ true
+    store-rel : ∀ fr → (in-memory? B ≡ true → Registers.out-ok (LocState.regs s) ≡ true) → ans-ok fr (ans-words B) (readReg (LocState.regs s) Output) ≡ true
               → L.LRel ρ Lv inj (sigop-store si s) (sigop-store si t)
-    store-rel fr ok =
-      subst₂′ (trans (cong sv-as-loc out-t) (as-loc-rv ρ (readReg (LocState.regs s) Output))) (answer-eq (effect si))
-        (by (in-memory? B) refl (sv-as-loc (readReg (LocState.regs s) Output)) refl (sigop-answer si s))
+    store-rel fr oo ok = top (in-memory? B) refl
       where
+       st-mem : ∀ fr → ans-ok fr (ans-words B) (readReg (LocState.regs s) Output) ≡ true → Registers.out-ok (LocState.regs s) ≡ true
+              → L.LRel ρ Lv inj (sigop-store si s) (sigop-store si t)
+       st-mem fr ok ooe =
+        subst₂′ (trans (cong sv-as-loc (out-t ooe)) (as-loc-rv ρ (readReg (LocState.regs s) Output))) (answer-eq (effect si))
+          (by (in-memory? B) refl (sv-as-loc (readReg (LocState.regs s) Output)) refl (sigop-answer si s))
+        where
         o = readReg (LocState.regs s) Output
         subst₂′ : ∀ {ml′ ma′} → ml′ ≡ Data.Maybe.map (rloc ρ) (sv-as-loc o) → ma′ ≡ sigop-answer si s
                 → L.LRel ρ Lv inj (sigop-store si s) (sigop-store-at {B = B} (in-memory? B) (Data.Maybe.map (rloc ρ) (sv-as-loc o)) (sigop-answer si s) t)
@@ -397,6 +427,11 @@ module Sig (ρ : ℕ → ℕ) (Lv : ℕ → Set) (inj : ∀ r r′ → Lv r → 
             zero-words = trans (sym (cong (λ b′ → Data.Bool.if b′ then tsize B else 0) im))
                                (ans-heap fr (ans-words B) hl (subst (λ v′ → ans-ok fr (ans-words B) v′ ≡ true) ptr ok))
         by true  _ (just (AtDynamic hl)) _ nothing = R
+       top : ∀ im → in-memory? B ≡ im → L.LRel ρ Lv inj (sigop-store si s) (sigop-store si t)
+       top false e = Relation.Binary.PropositionalEquality.subst₂ (L.LRel ρ Lv inj)
+                       (cong (λ m → sigop-store-at {B = B} m (sv-as-loc (readReg (LocState.regs s) Output)) (sigop-answer si s) s) (sym e))
+                       (cong (λ m → sigop-store-at {B = B} m (sv-as-loc (readReg (LocState.regs t) Output)) (sigop-answer si t) t) (sym e)) R
+       top true e = st-mem fr ok (oo e)
 
   ------------------------------------------------------------------------
   -- ★ The SigOp's step under the renaming, given it did not fault
@@ -439,22 +474,45 @@ module Sig (ρ : ℕ → ℕ) (Lv : ℕ → Set) (inj : ∀ r r′ → Lv r → 
     dec = proj₂ (decoded (effect si) (proj₁ sp))
     gate-s : sigop-gate al si s ≡ true
     gate-s = not-f _ (proj₁ (split∨ (not (sigop-gate al si s)) _ (proj₂ sp)))
-    open D dec
+    -- D769: the registers it reads, written (the gate's register check)
+    rk : AbstractExec.sigop-regs-ok {FS} B s ≡ true
+    rk = ∧-l _ _ gate-s
+    io : Registers.in1-ok (LocState.regs s) ≡ true
+    io = ∧-l _ _ rk
+    oo : in-memory? B ≡ true → Registers.out-ok (LocState.regs s) ≡ true
+    oo e = subst (λ m → (not m ∨ Registers.out-ok (LocState.regs s)) ≡ true) e (∧-r _ _ rk)
+    open D io dec
+
+    os = readReg (LocState.regs s) Output
+    ot = readReg (LocState.regs t) Output
+
+    -- the answer's checks: of the destination when in memory, else none
+    ans-eq : (ans-ok (live-frames al′) (ans-words B) ot ∧ ans-had {B} (in-memory? B) (sv-as-loc ot) (AbstractExec.sigop-answer {FS} si t))
+           ≡ (ans-ok (live-frames al) (ans-words B) os ∧ ans-had {B} (in-memory? B) (sv-as-loc os) (AbstractExec.sigop-answer {FS} si s))
+    ans-eq = ae (in-memory? B) refl
+      where
+        ae : ∀ m → in-memory? B ≡ m
+           → (ans-ok (live-frames al′) (ans-words B) ot ∧ ans-had {B} (in-memory? B) (sv-as-loc ot) (AbstractExec.sigop-answer {FS} si t))
+             ≡ (ans-ok (live-frames al) (ans-words B) os ∧ ans-had {B} (in-memory? B) (sv-as-loc os) (AbstractExec.sigop-answer {FS} si s))
+        ae true e = Relation.Binary.PropositionalEquality.cong₂ _∧_
+          (trans (Relation.Binary.PropositionalEquality.cong₂ (λ f v → ans-ok f (ans-words B) v) fr (out-t (oo e)))
+                 (ans-rv ρ (live-frames al) (ans-words B) os))
+          (trans (Relation.Binary.PropositionalEquality.cong₂ (λ ml ma → ans-had {B} (in-memory? B) ml ma)
+                    (trans (cong sv-as-loc (out-t (oo e))) (as-loc-rv ρ os)) (answer-eq (effect si)))
+                 (had-map (in-memory? B) (rloc ρ) (sv-as-loc os) (AbstractExec.sigop-answer {FS} si s)))
+        ae false e =
+          trans (cong (λ m → ans-ok (live-frames al′) (Data.Bool.if m then tsize B else 0) ot ∧ ans-had {B} m (sv-as-loc ot) (AbstractExec.sigop-answer {FS} si t)) e)
+                (sym (cong (λ m → ans-ok (live-frames al) (Data.Bool.if m then tsize B else 0) os ∧ ans-had {B} m (sv-as-loc os) (AbstractExec.sigop-answer {FS} si s)) e))
 
     gate-eq : sigop-gate al′ si t ≡ sigop-gate al si s
     gate-eq = Relation.Binary.PropositionalEquality.cong₂ _∧_
       -- D769: the register checks, kept by the relation (`l-ok`)
       (Relation.Binary.PropositionalEquality.cong₂ (λ x y → x ∧ (not (in-memory? B) ∨ y)) (L.LRel.l-ok R Input1) (L.LRel.l-ok R Output))
       (Relation.Binary.PropositionalEquality.cong₂ _∧_
-      (trans (Relation.Binary.PropositionalEquality.cong₂ (λ f v → range-ok f (arg-words b) v) fr in-t) (range-rv ρ (live-frames al) (arg-words b) v₁))
-      (Relation.Binary.PropositionalEquality.cong₂ _∧_
-      (trans (Relation.Binary.PropositionalEquality.cong₂ (λ f v → ans-ok f (ans-words B) v) fr out-t)
-             (ans-rv ρ (live-frames al) (ans-words B) (readReg (LocState.regs s) Output)))
-      (trans (Relation.Binary.PropositionalEquality.cong₂ (λ ml ma → ans-had {B} (in-memory? B) ml ma)
-                (trans (cong sv-as-loc out-t) (as-loc-rv ρ (readReg (LocState.regs s) Output))) (answer-eq (effect si)))
-             (had-map (in-memory? B) (rloc ρ) (sv-as-loc (readReg (LocState.regs s) Output)) (AbstractExec.sigop-answer {FS} si s)))))
+      (trans (Relation.Binary.PropositionalEquality.cong₂ (λ f v → range-ok f (arg-words b) v) fr (in-t io)) (range-rv ρ (live-frames al) (arg-words b) v₁))
+      ans-eq)
 
-    st-rel = store-rel (live-frames al)
+    st-rel = store-rel (live-frames al) oo
                (∧-l (ans-ok (live-frames al) (ans-words B) (readReg (LocState.regs s) Output))
                     (ans-had {B} (in-memory? B) (sv-as-loc (readReg (LocState.regs s) Output)) (AbstractExec.sigop-answer {FS} si s))
                     (∧-r (range-ok (live-frames al) (arg-words b) v₁) _ (∧-r (AbstractExec.sigop-regs-ok {FS} B s) _ gate-s)))
@@ -470,7 +528,9 @@ module Sig (ρ : ℕ → ℕ) (Lv : ℕ → Set) (inj : ∀ r r′ → Lv r → 
 
     step-rel : L.LRel ρ Lv inj (proj₁ (exec-abstract (instr-sigop si) s al)) (proj₁ (exec-abstract (instr-sigop si) t al′))
     step-rel = record
-      { l-regs = λ { Input1 → L.LRel.l-regs R Input1 ; Output → output-eq (effect si) ; (Gp i) → L.LRel.l-regs R (Gp i) }
+      { l-regs = λ { Input1 _ → L.LRel.l-regs R Input1 io
+                   ; Output ok → output-eq (pre ok) (effect si)
+                   ; (Gp i) ok → L.LRel.l-regs R (Gp i) ok }
       ; l-stack = L.LRel.l-stack st-rel
       ; l-heap = L.LRel.l-heap st-rel
       ; l-live = L.LRel.l-live st-rel
@@ -480,7 +540,17 @@ module Sig (ρ : ℕ → ℕ) (Lv : ℕ → Set) (inj : ∀ r r′ → Lv r → 
       ; l-log = Relation.Binary.PropositionalEquality.cong₂ Data.List._++_ (L.LRel.l-log R) (events-eq (effect si))
       -- D769: an external call drops `Input1`, on both sides alike
       ; l-ok = λ { Input1 → cong (λ b → bit-after (Once.SigOp.Info.sigop-owner (SigOpInfo.sem si)) b false) (L.LRel.l-ok R Input1)
-                 ; Output → refl ; (Gp i) → L.LRel.l-ok R (Gp i) } }
+                 ; Output → cong (λ b′ → bit-after (Once.SigOp.Info.sigop-owner (SigOpInfo.sem si)) (ans-word B ∨ b′) (ans-word B)) (L.LRel.l-ok R Output)
+                 ; (Gp i) → L.LRel.l-ok R (Gp i) } }
+      where
+        -- an answer with no register word: Output kept, its bit with it
+        pre : bit-after (Once.SigOp.Info.sigop-owner (SigOpInfo.sem si)) (ans-word B ∨ Registers.out-ok (LocState.regs s)) (ans-word B) ≡ true
+            → fits-in-reg? B ≡ nothing → Registers.out-ok (LocState.regs s) ≡ true
+        pre ok nfit = by (in-memory? B) refl
+          where
+            by : ∀ m → in-memory? B ≡ m → Registers.out-ok (LocState.regs s) ≡ true
+            by true  m = oo m
+            by false m = keep-bit (Once.SigOp.Info.sigop-owner (SigOpInfo.sem si)) (ans-word B) _ ok (trans (nofit-word B nfit) m)
 
 -- an answer stored in a frame, or of no words, leaves the heap
 module Heap where

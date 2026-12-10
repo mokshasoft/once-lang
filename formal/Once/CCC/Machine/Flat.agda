@@ -615,10 +615,13 @@ module FlatMachine {FS : FrameSemantics} where
   opnds-fit false (ro-at r k ∷ os)  = false
 
   free-ok : AbstractInstr → LocState FS → AllocState {FS} → Bool
-  free-ok (instr-free-heap n) loc al = block-base? n (readReg (regs loc) Input1) al
+  -- (D769, plan 0.111 S3a: and the registers a free reads written, D641: the expansion
+  -- reads them as an address, `AllocExpand`)
+  free-ok (instr-free-heap n) loc al = block-base? n (readReg (regs loc) Input1) al ∧ reg-ok (regs loc) Input1
   -- (D633: a chain's ends; its walk faults off a pointer)
   free-ok (instr-free-chain n) loc al =
     block-base? n (readReg (regs loc) Output) al ∧ block-base? n (readReg (regs loc) Input1) al
+    ∧ (reg-ok (regs loc) Output ∧ reg-ok (regs loc) Input1)
   -- (D639: a register SigOp's operand words are there: a word in memory it reads as the load it fuses
   -- would, which faults on an absent word. D645: through the load's frame gate, so a slot past the live
   -- frames' windows faults. D644: and they decode as its argument, which faults an argument of another

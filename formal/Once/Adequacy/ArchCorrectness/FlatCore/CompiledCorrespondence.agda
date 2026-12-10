@@ -326,7 +326,7 @@ record BlockSteps : Set₁ where
       ∀ {hv : HeapView} prog fs s n → CompiledCorr hv prog fs s
       → halted (floc fs) ≡ false
       → fetch prog (fpc fs) ≡ just (instr-free-heap n)
-      → FlatMachine.block-base? {FS} n (readReg (regs (floc fs)) Input1) (falloc fs) ≡ true
+      → (FlatMachine.block-base? {FS} n (readReg (regs (floc fs)) Input1) (falloc fs) Data.Bool.Base.∧ reg-ok (regs (floc fs)) Input1) ≡ true
       → BlockStep hv prog fs s (instr-free-heap n)
     -- D642: a chain free past its gate that did not fault (no code on any arch)
     bs-free-chain :

@@ -93,11 +93,13 @@ load-step fs a lt e =
         open AbstractExec {FS} using (exec-load-from-slot-with-value)
 
 -- a store: the slot holds `Output`'s word
+-- (D769: through `Output`'s register check: it was written)
 store-step : ∀ (fs : FlatState) b → b < AllocState.frame-slots (falloc fs)
+           → Registers.out-ok (regs (floc fs)) ≡ true
            → flat-step-straight (store-at-slot b) fs
              ≡ record fs { floc = writeLoc (floc fs) (AtStack (current-frame (falloc fs)) b) (readReg (regs (floc fs)) Output)
                          ; fpc = suc (fpc fs) }
-store-step fs b lt = gate (store-at-slot b) fs refl lt
+store-step fs b lt oo = trans (gate (store-at-slot b) fs refl lt) (store-go Output (p-slot b) fs (cong (λ x → x Data.Bool.∧ true) oo))
 
 -- what a store to the current frame leaves: the slot written, the rest as before
 private
@@ -226,7 +228,7 @@ mvSS-run′ prog fs a b zero s h ra rb d nc =
   fs , [] , record { m-pc = refl ; m-alloc = refl ; m-ret = refl ; m-clo = refl ; m-link = refl ; m-heap = refl
                    ; m-halt = refl ; m-log = refl ; m-in = refl ; m-moved = λ k () ; m-rest = λ x _ → refl ; m-frame = λ _ _ _ → refl }
 mvSS-run′ prog fs a b (suc n) (f₁ , f₂ , s) h ra rb d nc =
-  fs′ , step-at _ (h , f₁) (load-step fs a (infr-hd ra) e) (step-at _ (h , f₂) (store-step _ b (infr-hd rb)) st)
+  fs′ , step-at _ (h , f₁) (load-step fs a (infr-hd ra) e) (step-at _ (h , f₂) (store-step _ b (infr-hd rb) refl) st)
   , record { m-pc = trans (m-pc M) (ln-pc n (fpc fs))
            ; m-alloc = m-alloc M ; m-ret = m-ret M ; m-clo = m-clo M ; m-link = m-link M
            ; m-heap = m-heap M ; m-halt = m-halt M ; m-log = m-log M ; m-in = m-in M
@@ -334,7 +336,7 @@ mvPS-run′ prog fs loc o b zero s h i d gt nc rb =
   fs , [] , record { p-pc = refl ; p-alloc = refl ; p-ret = refl ; p-clo = refl ; p-link = refl ; p-heap = refl
                    ; p-halt = refl ; p-log = refl ; p-in = refl ; p-moved = λ k () ; p-rest = λ x _ → refl ; p-frame = λ _ _ _ → refl }
 mvPS-run′ prog fs loc o b (suc n) (f₁ , f₂ , s) h i d gt nc rb =
-  fs′ , step-at _ (h , f₁) (loadat-step fs o i (gt 0 (s≤s z≤n)) e) (step-at _ (h , f₂) (store-step _ b (infr-hd rb)) st)
+  fs′ , step-at _ (h , f₁) (loadat-step fs o i (gt 0 (s≤s z≤n)) e) (step-at _ (h , f₂) (store-step _ b (infr-hd rb) refl) st)
   , record { p-pc = trans (p-pc M) (ln-pc n (fpc fs))
            ; p-alloc = p-alloc M ; p-ret = p-ret M ; p-clo = p-clo M ; p-link = p-link M
            ; p-heap = p-heap M ; p-halt = p-halt M ; p-log = p-log M ; p-in = trans (p-in M) i′
@@ -613,7 +615,7 @@ mvSSd-run′ prog fs a b zero s h ra rb d nc =
   fs , [] , record { d-pc = refl ; d-alloc = refl ; d-ret = refl ; d-clo = refl ; d-link = refl ; d-heap = refl
                    ; d-halt = refl ; d-log = refl ; d-in = refl ; d-moved = λ k () ; d-rest = λ x _ → refl ; d-frame = λ _ _ _ → refl }
 mvSSd-run′ prog fs a b (suc n) (f₁ , f₂ , s) h ra rb d nc =
-  fs′ , step-at _ (h , f₁) (load-step fs (a + n) (in-frD ra n (n<1+n n)) e) (step-at _ (h , f₂) (store-step _ (b + n) (in-frD rb n (n<1+n n))) st)
+  fs′ , step-at _ (h , f₁) (load-step fs (a + n) (in-frD ra n (n<1+n n)) e) (step-at _ (h , f₂) (store-step _ (b + n) (in-frD rb n (n<1+n n)) refl) st)
   , record { d-pc = trans (d-pc M) (ln-pc n (fpc fs))
            ; d-alloc = d-alloc M ; d-ret = d-ret M ; d-clo = d-clo M ; d-link = d-link M
            ; d-heap = d-heap M ; d-halt = d-halt M ; d-log = d-log M ; d-in = d-in M
@@ -687,13 +689,14 @@ record Filled (fs fs′ : FlatState) (b n : ℕ) : Set where
 open Filled
 
 stores-run′ : ∀ prog (fs : FlatState) b n → Seg prog (fpc fs) (stores b n) → halted (floc fs) ≡ false
+           → Registers.out-ok (regs (floc fs)) ≡ true
            → InFr fs b n
            → Σ FlatState λ fs′ → FlatSteps prog n fs fs′ × Filled fs fs′ b n
-stores-run′ prog fs b zero s h rb =
+stores-run′ prog fs b zero s h oo rb =
   fs , [] , record { f-pc = refl ; f-alloc = refl ; f-ret = refl ; f-clo = refl ; f-link = refl ; f-heap = refl
                    ; f-halt = refl ; f-log = refl ; f-regs = refl ; f-set = λ k () ; f-rest = λ x _ → refl ; f-frame = λ _ _ _ → refl }
-stores-run′ prog fs b (suc n) (f₁ , s) h rb =
-  fs′ , step-at _ (h , f₁) (store-step fs b (infr-hd rb)) st
+stores-run′ prog fs b (suc n) (f₁ , s) h oo rb =
+  fs′ , step-at _ (h , f₁) (store-step fs b (infr-hd rb) oo) st
   , record { f-pc = trans (f-pc F) (+-suc n (fpc fs))
            ; f-alloc = f-alloc F ; f-ret = f-ret F ; f-clo = f-clo F ; f-link = f-link F
            ; f-heap = f-heap F ; f-halt = f-halt F ; f-log = f-log F ; f-regs = f-regs F
@@ -701,7 +704,7 @@ stores-run′ prog fs b (suc n) (f₁ , s) h rb =
   where
     cf = current-frame (falloc fs)
     fs₁ = record fs { floc = writeLoc (floc fs) (AtStack cf b) (readReg (regs (floc fs)) Output) ; fpc = suc (fpc fs) }
-    nxt = stores-run′ prog fs₁ (suc b) n s h (infr-tl refl rb)
+    nxt = stores-run′ prog fs₁ (suc b) n s h oo (infr-tl refl rb)
     fs′ = proj₁ nxt
     st = proj₁ (proj₂ nxt)
     F = proj₂ (proj₂ nxt)
@@ -719,6 +722,7 @@ stores-run′ prog fs b (suc n) (f₁ , s) h rb =
 -- sealed: a use sees its facts, never its unfolded end state
 opaque
   stores-run : ∀ prog (fs : FlatState) b n → Seg prog (fpc fs) (stores b n) → halted (floc fs) ≡ false
+             → Registers.out-ok (regs (floc fs)) ≡ true
              → InFr fs b n
              → Σ FlatState λ fs′ → FlatSteps prog n fs fs′ × Filled fs fs′ b n
   stores-run = stores-run′

@@ -921,7 +921,7 @@ slot-read-in-frame prog fs slot i r h ftq soq = slot-gate-ok i prog fs soq (step
 -- D470: the machine's free gate, passed at a reached free (it did not fault: the run is sound)
 free-gate : ∀ prog (fs : FlatState) n → RunAt prog fs → halted (floc fs) ≡ false
           → fetch prog (fpc fs) ≡ just (instr-free-heap n)
-          → block-base? n (readReg (regs (floc fs)) Input1) (falloc fs) ≡ true
+          → (block-base? n (readReg (regs (floc fs)) Input1) (falloc fs) Data.Bool.∧ reg-ok (regs (floc fs)) Input1) ≡ true
 free-gate prog fs n r h ftq = straight-ok (instr-free-heap n) fs (step-sound prog fs r h ftq)
 
 ------------------------------------------------------------------------

@@ -112,7 +112,7 @@ module StartR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   -- (`FlatFromObs.start-flat`: the heap counter past the one ref master reserves), the
   -- state the arch layer's entry facts are about (plan 0.146 B1.6)
   start-fs : FlatState
-  start-fs = FlatMachine.mkFlat {FS} (mkLocState entry-regs (λ _ _ → nothing) (λ _ → nothing) false [] false false)
+  start-fs = FlatMachine.mkFlat {FS} (mkLocState entry-regs (λ _ _ → nothing) (λ _ → nothing) false [] false false (λ _ → false))
                                 (mkAllocState entry-frame [] 0 0 1 (λ _ → 0) (λ _ → false)) 0
 
   -- ★ one step (`c-start`) to main's first point, related

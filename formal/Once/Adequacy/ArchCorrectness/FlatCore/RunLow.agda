@@ -470,7 +470,7 @@ slot-read-in-frame prog fs slot i r h f so = slot-gate-ok i prog fs so (step-ok 
 -- D470: the machine's free gate, passed at a reached free (it did not fault)
 free-gate : ∀ prog (fs : FlatState) n → RunLow prog fs → LocState.halted (floc fs) ≡ false
           → fetch prog (fpc fs) ≡ just (instr-free-heap n)
-          → block-base? n (readReg (LocState.regs (floc fs)) Input1) (falloc fs) ≡ true
+          → (block-base? n (readReg (LocState.regs (floc fs)) Input1) (falloc fs) Data.Bool.Base.∧ reg-ok (LocState.regs (floc fs)) Input1) ≡ true
 free-gate prog fs n r h f = straight-ok (instr-free-heap n) fs (step-ok prog fs (instr-free-heap n) r h f)
 
 -- the state invariants: the lift keeps what they speak of

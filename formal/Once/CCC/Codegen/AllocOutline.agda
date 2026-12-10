@@ -130,7 +130,10 @@ shifted-instrᵍ : ∀ (d : ℕ) (i : AbstractInstr) (p p′ : AbstractTrace) (f
 shifted-instrᵍ d (instr-load s r) p p′ fs fs' _ sh = shifted-straight d (instr-load s r) fs fs' sh
 shifted-instrᵍ d (instr-store r q) p p′ fs fs' _ sh = shifted-straight d (instr-store r q) fs fs' sh
 shifted-instrᵍ d (instr-sigop k)                        p p′ fs fs' _ sh = shifted-straight d (instr-sigop k) fs fs' sh
-shifted-instrᵍ d instr-save-closure-reg                 p p′ fs fs' _ sh = shifted-save-closure d fs fs' sh
+shifted-instrᵍ d instr-save-closure-reg                 p p′ fs fs' _ sh@(lo , _) =
+  subst (λ b → Shifted d (save-closure-at b fs) (save-closure-at (regRd (floc fs') Input1) fs'))
+        (sym (cong (λ L → regRd L Input1) lo))
+        (shifted-save-at d (regRd (floc fs') Input1) fs fs' sh)
 shifted-instrᵍ d (instr-alloc-heap k)                   p p′ fs fs' _ sh = shifted-straight d (instr-alloc-heap k) fs fs' sh
 shifted-instrᵍ d (instr-reg-op out-nz)                  p p′ fs fs' _ sh@(lo , _) =
   subst (λ v → Shifted d (do-nz v fs) (do-nz (readReg (regs (floc fs')) Output) fs'))

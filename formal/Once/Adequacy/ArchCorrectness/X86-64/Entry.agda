@@ -69,7 +69,7 @@ entry-alloc : ℕ → AllocState {x86-64-frame-semantics}
 entry-alloc slots = mkAllocState entry-frame-x86-64 [] slots 0 1 (λ _ → 0) (λ _ → false)
 
 entry-s : LocState x86-64-frame-semantics
-entry-s = mkLocState entry-regs (λ _ _ → nothing) (λ _ → nothing) false [] false false
+entry-s = mkLocState entry-regs (λ _ _ → nothing) (λ _ → nothing) false [] false false (λ _ → false)
 
 start-flat : FlatMachine.FlatState {x86-64-frame-semantics}
 start-flat = FlatMachine.mkFlat {x86-64-frame-semantics} entry-s (entry-alloc 0) 0

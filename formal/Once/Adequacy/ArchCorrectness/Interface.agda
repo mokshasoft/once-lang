@@ -67,7 +67,7 @@ import Once.CCC.Machine.FlatStoreWF
 -- state `LinCore.Start.start-fs` and master's `FlatFromObs.start-flat` are)
 start-at : ∀ (FS : FrameSemantics) → FrameSemantics.Frame FS → Registers FS → FlatMachine.FlatState {FS}
 start-at FS entry-frame entry-regs =
-  FlatMachine.mkFlat {FS} (mkLocState entry-regs (λ _ _ → nothing) (λ _ → nothing) false [] false false)
+  FlatMachine.mkFlat {FS} (mkLocState entry-regs (λ _ _ → nothing) (λ _ → nothing) false [] false false (λ _ → false))
                           (mkAllocState entry-frame [] 0 0 1 (λ _ → 0) (λ _ → false)) 0
 
 -- a program's meaning at a budget, from the empty log

@@ -17,6 +17,7 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 module Once.CCC.Codegen.AllocExpandStart {FS : FrameSemantics} where
 
 open import Data.Bool using (Bool; true; false)
+import Data.Bool
 open import Data.List using (List; []; _∷_; length)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _≤_; z≤n; s≤s)
@@ -48,10 +49,13 @@ module SetupRun (C : Classes) (prog : AbstractTrace) (x : FlatState)
 
   O = readReg (LocState.regs (floc x)) Output
   I = readReg (LocState.regs (floc x)) Input1
+  -- D769: the roles' bits, saved and restored with them (at the entry neither is set)
+  bO = Registers.out-ok (LocState.regs (floc x))
+  bI = Registers.in1-ok (LocState.regs (floc x))
 
-  y₁ = record x  { floc = writeLocToHeap (floc x) (rec-loc w-s1) O ; fpc = suc (fpc x) }
-  y₂ = record y₁ { floc = record (floc y₁) { regs = writeReg (LocState.regs (floc y₁)) Output I } ; fpc = suc (fpc y₁) }
-  y₃ = record y₂ { floc = writeLocToHeap (floc y₂) (rec-loc w-s2) I ; fpc = suc (fpc y₂) }
+  y₁ = record x  { floc = rec-put (floc x) w-s1 bO O ; fpc = suc (fpc x) }
+  y₂ = record y₁ { floc = record (floc y₁) { regs = mv-reg (LocState.regs (floc y₁)) Input1 Output } ; fpc = suc (fpc y₁) }
+  y₃ = record y₂ { floc = rec-put (floc y₂) w-s2 bI I ; fpc = suc (fpc y₂) }
   y₄ = record y₃ { floc = record (floc y₃) { regs = writeReg (LocState.regs (floc y₃)) Output (blk (AllocState.next-heap-ref (falloc y₃))) }
                  ; falloc = record (falloc y₃) { next-heap-ref = suc (AllocState.next-heap-ref (falloc y₃))
                                                ; block-size = size-with 1 (AllocState.next-heap-ref (falloc y₃)) (AllocState.block-size (falloc y₃)) }
@@ -74,7 +78,7 @@ module SetupRun (C : Classes) (prog : AbstractTrace) (x : FlatState)
                      (trans (cong (_+ fpc x) (Data.Nat.Properties.+-comm 4 j)) (Data.Nat.Properties.+-assoc j 4 (fpc x)))
                      (fe (4 + j) i (fetch-++-left (heads C (count C)) rest j i e))
 
-  HR = heads-run C prog y₄ (count C) 1 nx₄ hx fe-heads
+  HR = heads-run C prog y₄ (count C) 1 nx₄ refl hx fe-heads
   z  = proj₁ HR
   stH = proj₁ (proj₂ HR)
   H  = proj₂ (proj₂ HR)
@@ -102,12 +106,12 @@ module SetupRun (C : Classes) (prog : AbstractTrace) (x : FlatState)
   out-z : readReg (LocState.regs (floc z)) Output ≡ blk 1
   out-z = trans (cong (λ rs → readReg rs Output) (h-regs H)) (cong blk nx)
 
-  z₁ = record z  { floc = record (floc z) { regs = writeReg (LocState.regs (floc z)) Input1 (readReg (LocState.regs (floc z)) Output) } ; fpc = suc (fpc z) }
+  z₁ = record z  { floc = record (floc z) { regs = mv-reg (LocState.regs (floc z)) Output Input1 } ; fpc = suc (fpc z) }
   z₂ = record z₁ { floc = record (floc z₁) { regs = writeReg (LocState.regs (floc z₁)) Output (SV-Tag 0) } ; fpc = suc (fpc z₁) }
   z₃ = record z₂ { floc = writeLocToHeap (floc z₂) (heap-loc (mkHeapRef 1) 0) (SV-Tag 0) ; fpc = suc (fpc z₂) }
-  z₄ = record z₃ { floc = record (floc z₃) { regs = writeReg (LocState.regs (floc z₃)) Output I } ; fpc = suc (fpc z₃) }
-  z₅ = record z₄ { floc = record (floc z₄) { regs = writeReg (LocState.regs (floc z₄)) Input1 I } ; fpc = suc (fpc z₄) }
-  z₆ = record z₅ { floc = record (floc z₅) { regs = writeReg (LocState.regs (floc z₅)) Output O } ; fpc = suc (fpc z₅) }
+  z₄ = record z₃ { floc = record (floc z₃) { regs = restore (LocState.regs (floc z₃)) bI I } ; fpc = suc (fpc z₃) }
+  z₅ = record z₄ { floc = record (floc z₄) { regs = mv-reg (LocState.regs (floc z₄)) Output Input1 } ; fpc = suc (fpc z₄) }
+  z₆ = record z₅ { floc = record (floc z₅) { regs = restore (LocState.regs (floc z₅)) bO O } ; fpc = suc (fpc z₅) }
 
   private
     head≢ : ∀ k → k < 3 → ∀ c′ → ¬ rec-loc k ≡ rec-loc (head-word c′)
@@ -117,15 +121,25 @@ module SetupRun (C : Classes) (prog : AbstractTrace) (x : FlatState)
     blk1≢rec k ()
 
   -- the scratch words, read back past the heads and the sentinel's word
-  s2 : LocState.heapMem (floc z₃) (rec-loc w-s2) ≡ just I
+  s2 : LocState.heapMem (floc z₃) (rec-loc w-s2) ≡ cell-of bI I
   s2 = trans (hw-other (LocState.heapMem (floc z)) (heap-loc (mkHeapRef 1) 0) (rec-loc w-s2) (SV-Tag 0) (blk1≢rec w-s2))
          (trans (h-other H (rec-loc w-s2) (λ c′ _ → head≢ 2 (s≤s (s≤s (s≤s z≤n))) c′))
-                (hw-same (LocState.heapMem (floc y₁)) (rec-loc w-s2) I))
-  s1 : LocState.heapMem (floc z₅) (rec-loc w-s1) ≡ just O
+                (pc-same bI (LocState.heapMem (floc y₁)) (rec-loc w-s2) I))
+  s1 : LocState.heapMem (floc z₅) (rec-loc w-s1) ≡ cell-of bO O
   s1 = trans (hw-other (LocState.heapMem (floc z)) (heap-loc (mkHeapRef 1) 0) (rec-loc w-s1) (SV-Tag 0) (blk1≢rec w-s1))
          (trans (h-other H (rec-loc w-s1) (λ c′ _ → head≢ 1 (s≤s (s≤s z≤n)) c′))
-           (trans (hw-other (LocState.heapMem (floc y₁)) (rec-loc w-s2) (rec-loc w-s1) I (λ ()))
-                  (hw-same (LocState.heapMem (floc x)) (rec-loc w-s1) O)))
+           (trans (pc-other bI (LocState.heapMem (floc y₁)) (rec-loc w-s2) (rec-loc w-s1) I (λ ()))
+                  (pc-same bO (LocState.heapMem (floc x)) (rec-loc w-s1) O)))
+
+  -- the words stored dead are marked so (the heads keep the marks)
+  d0 = dead-upd bI w-s2 (dead-upd bO w-s1 (LocState.rdead (floc x)))
+  d2 : bI ≡ false → LocState.rdead (floc z₃) w-s2 ≡ true
+  d2 e = trans (cong (λ d → d w-s2) (h-dead H))
+               (subst (λ c → dead-upd c w-s2 (dead-upd bO w-s1 (LocState.rdead (floc x))) w-s2 ≡ true) (sym e) (du-same w-s2 (dead-upd bO w-s1 (LocState.rdead (floc x)))))
+  d1 : bO ≡ false → LocState.rdead (floc z₅) w-s1 ≡ true
+  d1 e = trans (cong (λ d → d w-s1) (h-dead H))
+               (trans (du-other bI w-s2 w-s1 (dead-upd bO w-s1 (LocState.rdead (floc x))) (λ ()))
+                      (subst (λ c → dead-upd c w-s1 (LocState.rdead (floc x)) w-s1 ≡ true) (sym e) (du-same w-s1 (LocState.rdead (floc x)))))
 
   ib : ExecFinal.in-block? {FS} (ExecFinal.live-size {FS} (falloc z₂)) (AtDynamic (heap-loc (mkHeapRef 1) 0)) ≡ true
   ib = trans (cong (λ al → ExecFinal.in-block? {FS} (ExecFinal.live-size {FS} al) (AtDynamic (heap-loc (mkHeapRef 1) 0))) (h-alloc H))
@@ -142,10 +156,10 @@ module SetupRun (C : Classes) (prog : AbstractTrace) (x : FlatState)
   run-rest : FlatSteps prog 6 z z₆
   run-rest = FlatSteps-++ (run-mov-in prog z hz (fe-rest 0 mov-to-input refl))
             (FlatSteps-++ (run-tag prog z₁ 0 hz (fe-rest 1 (instr-load-tag-lit 0) refl))
-            (FlatSteps-++ (run-store-at0 prog z₂ 1 out-z ib hz (fe-rest 2 (store-at 0) refl))
-            (FlatSteps-++ (run-load-rec prog z₃ w-s2 1 I nz hz (fe-rest 3 (load-rec w-s2) refl) s2)
+            (FlatSteps-++ (run-store-at0 prog z₂ 1 out-z ib refl (cong Registers.out-ok (h-regs H)) hz (fe-rest 2 (store-at 0) refl))
+            (FlatSteps-++ (run-load-saved prog z₃ w-s2 1 bI I nz hz (fe-rest 3 (load-rec w-s2) refl) s2 d2)
             (FlatSteps-++ (run-mov-in prog z₄ hz (fe-rest 4 mov-to-input refl))
-                          (run-load-rec prog z₅ w-s1 1 O nz hz (fe-rest 5 (load-rec w-s1) refl) s1)))))
+                          (run-load-saved prog z₅ w-s1 1 bO O nz hz (fe-rest 5 (load-rec w-s1) refl) s1 d1)))))
 
   -- the sentinel's word
   sent : LocState.heapMem (floc z₆) (heap-loc (mkHeapRef 1) 0) ≡ just (SV-Tag 0)
@@ -215,8 +229,9 @@ module First (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) (x : FlatState
     ; r-slots = cong AllocState.frame-slots (h-alloc H) ; r-next-slot = cong AllocState.next-slot (h-alloc H)
     ; r-inj = λ r r′ l → ⊥-elim (none r l)
     ; r-loc = record
-        { l-regs = λ { Input1 → sym (rv-id I) ; Output → sym (rv-id O)
-                     ; (Gp i) → trans (cong (λ rs → readReg rs (Gp i)) (h-regs H)) (sym (rv-id _)) }
+        { l-regs = λ { Input1 ok → trans (cong (λ c → Data.Bool.if c then I else SV-Tag 0) ok) (sym (rv-id I))
+                     ; Output ok → trans (cong (λ c → Data.Bool.if c then O else Data.Bool.if SR.bI then I else SV-Tag 0) ok) (sym (rv-id O))
+                     ; (Gp i) _ → trans (cong (λ rs → readReg rs (Gp i)) (h-regs H)) (sym (rv-id _)) }
         ; l-stack = λ f k → trans (cong (λ m → m f k) (h-stack H)) (sym (mrv-id (LocState.stackMem (floc x) f k)))
         ; l-heap = λ hl v l e → ⊥-elim (nothing≢ (trans (sym (s-heap hl)) e))
         ; l-live = λ hl v e → ⊥-elim (nothing≢ (trans (sym (s-heap hl)) e))

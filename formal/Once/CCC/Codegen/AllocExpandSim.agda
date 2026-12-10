@@ -19,6 +19,7 @@ open import Data.List.Base using (List; []; _∷_; map; length)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Unit.Base using (⊤; tt)
 open import Data.Nat using (ℕ; zero; suc; _+_; _<_)
 import Data.Nat.Properties
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
@@ -154,12 +155,27 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
   frames-eq : ∀ {fs gs} → Rel C P Sz fs gs → live-frames (falloc gs) ≡ live-frames (falloc fs)
   frames-eq R = cong₂ _∷_ (cong₂ _,_ (r-frame R) (r-slots R)) (r-saved R)
 
-  -- the expanded side's gate, by the primitive's
-  gate-is : ∀ {fs gs} (R : Rel C P Sz fs gs) r′ k
+  -- D769: a register check passed: the register written
+  ∧l : ∀ (a b : Bool) → (a Data.Bool.∧ b) ≡ true → a ≡ true
+  ∧l true  b _ = refl
+  ∧l false b ()
+  ∧r : ∀ (a b : Bool) → (a Data.Bool.∧ b) ≡ true → b ≡ true
+  ∧r true  b e = e
+  ∧r false b ()
+  rd-ok : ∀ (s : LocState FS) r → AbstractExec.reg-rd {FS} s r ≡ true → reg-ok (LocState.regs s) r ≡ true
+  rd-ok s r e = ∧r (regIn FS r) (reg-ok (LocState.regs s) r) e
+
+  -- a checked read: alike when the check passes
+  ifRd-cong : ∀ {X : Set} b {x y : Maybe X} → (b ≡ true → x ≡ y) → ifRd b x ≡ ifRd b y
+  ifRd-cong true  f = f refl
+  ifRd-cong false f = refl
+
+  -- the expanded side's gate, by the primitive's (its register written)
+  gate-is : ∀ {fs gs} (R : Rel C P Sz fs gs) r′ k → reg-ok (LocState.regs (floc fs)) r′ ≡ true
           → frame-gate (falloc gs) k (sv-as-loc (readReg (LocState.regs (floc gs)) r′))
             ≡ Data.Maybe.map (rloc (ρ R)) (frame-gate (falloc fs) k (sv-as-loc (readReg (LocState.regs (floc fs)) r′)))
-  gate-is {fs} {gs} R r′ k =
-    trans (cong (λ v → frame-gate (falloc gs) k (sv-as-loc v)) (L.LRel.l-regs (r-loc R) r′))
+  gate-is {fs} {gs} R r′ k ok =
+    trans (cong (λ v → frame-gate (falloc gs) k (sv-as-loc v)) (L.LRel.l-regs (r-loc R) r′ ok))
       (trans (cong (frame-gate (falloc gs) k) (L.as-loc-rv (ρ R) (Live (falloc fs)) (r-inj R) (readReg (LocState.regs (floc fs)) r′)))
              (L.frame-gate-rv (ρ R) (Live (falloc fs)) (r-inj R) (falloc fs) (falloc gs) k (frames-eq R)
                 (sv-as-loc (readReg (LocState.regs (floc fs)) r′))))
@@ -277,11 +293,11 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
   aa-heap r bs k nothing s q = refl
 
   -- the expanded side's address gate, by the primitive's
-  hgate-is : ∀ {fs gs} (R : Rel C P Sz fs gs) r′
+  hgate-is : ∀ {fs gs} (R : Rel C P Sz fs gs) r′ → reg-ok (LocState.regs (floc fs)) r′ ≡ true
            → heap-gate (sv-as-loc (readReg (LocState.regs (floc gs)) r′))
              ≡ Data.Maybe.map (rloc (ρ R)) (heap-gate (sv-as-loc (readReg (LocState.regs (floc fs)) r′)))
-  hgate-is {fs} {gs} R r′ =
-    trans (cong (λ v → heap-gate (sv-as-loc v)) (L.LRel.l-regs (r-loc R) r′))
+  hgate-is {fs} {gs} R r′ ok =
+    trans (cong (λ v → heap-gate (sv-as-loc v)) (L.LRel.l-regs (r-loc R) r′ ok))
       (trans (cong heap-gate (L.as-loc-rv (ρ R) (Live (falloc fs)) (r-inj R) (readReg (LocState.regs (floc fs)) r′)))
              (L.heap-gate-rv (ρ R) (Live (falloc fs)) (r-inj R) (sv-as-loc (readReg (LocState.regs (floc fs)) r′))))
 
@@ -340,7 +356,7 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
             → LocState.faulted (floc (flat-exec-instr (instr-load src r) P fs)) ≡ false
             → Rel C P Sz (flat-exec-instr (instr-load src r) P fs) (flat-exec-instr (instr-load src r) E gs)
   step-load {fs} {gs} R (s-reg r′) r nr f nf =
-    lift-L R (s-reg r′) r nf (core-straight R _ _ (L.reg-mov (ρ R) (Live (falloc fs)) (r-inj R) r′ r (r-loc R)) (λ q _ → refl) (next-pc R _ f refl))
+    lift-L R (s-reg r′) r nf (core-straight R _ _ (L.mov-rel (ρ R) (Live (falloc fs)) (r-inj R) r′ r (okL R (s-reg r′) r nf) (r-loc R)) (λ q _ → refl) (next-pc R _ f refl))
   step-load {fs} {gs} R (s-word (p-slot k)) r nr f nf =
     gated-step R (instr-load (s-word (p-slot k)) r) _ _ _ _ refl refl (cong (k Data.Nat.<ᵇ_) (r-slots R)) (FlatMachine.load-go {FS} (s-word (p-slot k)) r fs (okL R (s-word (p-slot k)) r nf)) (FlatMachine.load-go {FS} (s-word (p-slot k)) r gs (okLE R (s-word (p-slot k)) r nf))
       (L.Moves.slot-load (ρ R) (Live (falloc fs)) (r-inj R) {al = falloc fs} {al′ = falloc gs} (r-frame R) k r (r-loc R))
@@ -349,11 +365,12 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
   step-load {fs} {gs} R (s-word (p-at r′ k)) r nr f nf =
     lift-L R (s-word (p-at r′ k)) r nf (core-straight R _ _
       (subst (λ m → L.LRel (ρ R) (Live (falloc fs)) (r-inj R) (exec-load-at-resolved k r ml (floc fs)) (exec-load-at-resolved k r m (floc gs)))
-             (sym (gate-is R r′ k))
+             (sym (gate-is R r′ k okr))
              (L.load-at-rel (ρ R) (Live (falloc fs)) (r-inj R) r k ml (r-loc R) (pnL fs (s-word (p-at r′ k)) r nf)))
       (λ q _ → la-heap r k (frame-gate (falloc gs) k (sv-as-loc (readReg (LocState.regs (floc gs)) r′))) (floc gs) q) (next-pc R _ f refl))
     where
       ml = frame-gate (falloc fs) k (sv-as-loc (readReg (LocState.regs (floc fs)) r′))
+      okr = rd-ok (floc fs) r′ (∧l _ (AbstractExec.reg-in {FS} r) (okL R (s-word (p-at r′ k)) r nf))
   step-load R (s-word (p-rec k)) r nr f nf = ⊥-elim (nr k refl)
   step-load {fs} {gs} R (s-addr-slot k) r nr f nf =
     gated-step R (instr-load (s-addr-slot k) r) _ _ _ _ refl refl (cong (k Data.Nat.<ᵇ_) (r-slots R)) (FlatMachine.load-go {FS} (s-addr-slot k) r fs (okL R (s-addr-slot k) r nf)) (FlatMachine.load-go {FS} (s-addr-slot k) r gs (okLE R (s-addr-slot k) r nf))
@@ -363,13 +380,14 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
     lift-L R (s-addr-at r′ k) r nf (core-straight R _ _
       (subst (λ m → L.LRel (ρ R) (Live (falloc fs)) (r-inj R) (exec-addr-at-resolved r (AllocState.block-size (falloc fs)) k ml (floc fs))
                        (exec-addr-at-resolved r (AllocState.block-size (falloc gs)) k m (floc gs)))
-             (sym (hgate-is R r′))
+             (sym (hgate-is R r′ okr))
              (L.addr-at-rel (ρ R) (Live (falloc fs)) (r-inj R) r (AllocState.block-size (falloc fs)) (AllocState.block-size (falloc gs)) k ml (r-loc R)
                 (ib-size R) (pnL fs (s-addr-at r′ k) r nf)))
       (λ q _ → aa-heap r (AllocState.block-size (falloc gs)) k (heap-gate (sv-as-loc (readReg (LocState.regs (floc gs)) r′))) (floc gs) q)
       (next-pc R _ f refl))
     where
       ml = heap-gate (sv-as-loc (readReg (LocState.regs (floc fs)) r′))
+      okr = rd-ok (floc fs) r′ (∧l _ (AbstractExec.reg-in {FS} r) (okL R (s-addr-at r′ k) r nf))
   step-load {fs} {gs} R (s-tag n) r nr f nf =
     lift-L R (s-tag n) r nf (core-straight R _ _ (L.const-to (ρ R) (Live (falloc fs)) (r-inj R) r (SV-Tag n) refl (r-loc R)) (λ q _ → refl) (next-pc R _ f refl))
   step-load {fs} {gs} R (s-const p v) r nr f nf =
@@ -383,21 +401,25 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
              → Rel C P Sz (flat-exec-instr (instr-store r pl) P fs) (flat-exec-instr (instr-store r pl) E gs)
   step-store {fs} {gs} R r (p-slot k) nr f nf =
     gated-step R (instr-store r (p-slot k)) _ _ _ _ refl refl (cong (k Data.Nat.<ᵇ_) (r-slots R)) (FlatMachine.store-go {FS} r (p-slot k) fs (okS R r (p-slot k) nf)) (FlatMachine.store-go {FS} r (p-slot k) gs (okSE R r (p-slot k) nf))
-      (L.Moves.slot-store (ρ R) (Live (falloc fs)) (r-inj R) {al = falloc fs} {al′ = falloc gs} (r-frame R) r k (r-loc R))
+      (L.Moves.slot-store (ρ R) (Live (falloc fs)) (r-inj R) {al = falloc fs} {al′ = falloc gs} (r-frame R) r k
+         (rd-ok (floc fs) r (∧l _ true (okS R r (p-slot k) nf))) (r-loc R))
       (λ q _ → refl) (next-pc R _ f refl) nf
   step-store {fs} {gs} R r (p-at r′ k) nr f nf =
     lift-S R r (p-at r′ k) nf (core-straight R _ _
       (subst₂ (λ m w → L.LRel (ρ R) (Live (falloc fs)) (r-inj R) (exec-store-at-resolved (live-size (falloc fs)) k ml v (floc fs))
                                 (exec-store-at-resolved (live-size (falloc gs)) k m w (floc gs)))
-              (sym (gate-is R r′ k)) (sym (L.LRel.l-regs (r-loc R) r))
+              (sym (gate-is R r′ k okr′)) (sym (L.LRel.l-regs (r-loc R) r okr))
               (L.store-at-rel (ρ R) (Live (falloc fs)) (r-inj R) (live-size (falloc fs)) (live-size (falloc gs)) k ml v (r-loc R)
                  (ib-live R) (ib-mono R) (pnS fs r (p-at r′ k) nf)))
-      (λ q miss → trans (cong (λ m → LocState.heapMem (exec-store-at-resolved (live-size (falloc gs)) k m (readReg (LocState.regs (floc gs)) r) (floc gs)) q) (gate-is R r′ k))
+      (λ q miss → trans (cong (λ m → LocState.heapMem (exec-store-at-resolved (live-size (falloc gs)) k m (readReg (LocState.regs (floc gs)) r) (floc gs)) q) (gate-is R r′ k okr′))
                         (store-frame R k ml v (readReg (LocState.regs (floc gs)) r) (pnS fs r (p-at r′ k) nf) q miss))
       (next-pc R _ f refl))
     where
       ml = frame-gate (falloc fs) k (sv-as-loc (readReg (LocState.regs (floc fs)) r′))
       v = readReg (LocState.regs (floc fs)) r
+      sk = okS R r (p-at r′ k) nf
+      okr = rd-ok (floc fs) r (∧l _ _ sk)
+      okr′ = rd-ok (floc fs) r′ (∧r (AbstractExec.reg-rd {FS} (floc fs) r) _ sk)
   step-store R r (p-rec k) nr f nf = ⊥-elim (nr k refl)
 
 
@@ -500,11 +522,19 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
     ; m-nextE = cong AllocState.next-heap-ref ag ; m-freeE = λ r → cong (λ a → AllocState.freed a r) ag
     ; m-sizeE = λ r → cong (λ a → AllocState.block-size a r) ag }
 
+  -- (D769: through `Input1`'s check, which a run that goes on passed)
   step-save-clo : ∀ {fs gs} (R : Rel C P Sz fs gs) → fetch P (fpc fs) ≡ just instr-save-closure-reg
+                → LocState.faulted (floc (flat-exec-instr instr-save-closure-reg P fs)) ≡ false
                 → Rel C P Sz (flat-exec-instr instr-save-closure-reg P fs) (flat-exec-instr instr-save-closure-reg E gs)
-  step-save-clo {fs} {gs} R f =
-    core-gen R (moves-next R _ _ (next-pc R instr-save-closure-reg f refl) refl refl refl refl refl refl refl refl)
-      (r-loc R) (L.LRel.l-regs (r-loc R) Input1) (λ q _ → refl)
+  step-save-clo {fs} {gs} R f nf = go (Registers.in1-ok (LocState.regs (floc fs))) refl nf
+    where
+      go : ∀ b → Registers.in1-ok (LocState.regs (floc fs)) ≡ b → LocState.faulted (floc (FlatMachine.save-closure-at {FS} b fs)) ≡ false
+         → Rel C P Sz (FlatMachine.save-closure-at {FS} b fs) (FlatMachine.save-closure-at {FS} (Registers.in1-ok (LocState.regs (floc gs))) gs)
+      go false _ ()
+      go true e _ =
+        subst (λ c → Rel C P Sz (FlatMachine.do-save-closure {FS} fs) (FlatMachine.save-closure-at {FS} c gs)) (sym (trans (L.LRel.l-ok (r-loc R) Input1) e))
+          (core-gen R (moves-next R _ _ (next-pc R instr-save-closure-reg f refl) refl refl refl refl refl refl refl refl)
+            (r-loc R) (L.LRel.l-regs (r-loc R) Input1 e) (λ q _ → refl))
 
   step-label : ∀ {fs gs} (R : Rel C P Sz fs gs) l → fetch P (fpc fs) ≡ just (instr-ctrl (c-label l))
              → Rel C P Sz (flat-exec-instr (instr-ctrl (c-label l)) P fs) (flat-exec-instr (instr-ctrl (c-label l)) E gs)
@@ -575,11 +605,11 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
   -- the expanded side's tag test, by the primitive's (which did not fault)
   read-tag-rel : ∀ {fs gs} (R : Rel C P Sz fs gs) → ¬ tag-test (flat-read-tag (falloc fs) (floc fs)) ≡ nothing
                → tag-test (flat-read-tag (falloc gs) (floc gs)) ≡ tag-test (flat-read-tag (falloc fs) (floc fs))
-  read-tag-rel {fs} {gs} R nn =
-    trans (cong (λ m → tag-test (flat-read-at (floc gs) m)) (gate-is R Input1 0)) (go ml refl nn)
+  read-tag-rel {fs} {gs} R nn = top (Registers.in1-ok (LocState.regs (floc fs))) refl
     where
       open MemOps {FS} using (readLoc)
       ml = frame-gate (falloc fs) 0 (sv-as-loc (readReg (LocState.regs (floc fs)) Input1))
+      mlg = frame-gate (falloc gs) 0 (sv-as-loc (readReg (LocState.regs (floc gs)) Input1))
       go : ∀ m → m ≡ ml → ¬ tag-test (flat-read-at (floc fs) m) ≡ nothing
          → tag-test (flat-read-at (floc gs) (Data.Maybe.map (rloc (ρ R)) m)) ≡ tag-test (flat-read-at (floc fs) m)
       go nothing _ nn′ = refl
@@ -592,6 +622,15 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
           cell (just v) e nn″ =
             trans (cong tag-test (L.LRel.l-heap (r-loc R) hl v (L.LRel.l-live (r-loc R) hl v e) e))
                   (trans (tag-rv (ρ R) (just v)) (cong tag-test (sym e)))
+      -- (D769: through `Input1`'s check, which the primitive passed)
+      top : ∀ c → Registers.in1-ok (LocState.regs (floc fs)) ≡ c
+          → tag-test (flat-read-tag (falloc gs) (floc gs)) ≡ tag-test (flat-read-tag (falloc fs) (floc fs))
+      top false e = ⊥-elim (subst (λ c → ¬ tag-test (ifRd c (flat-read-at (floc fs) ml)) ≡ nothing) e nn refl)
+      top true e =
+        trans (cong (λ c → tag-test (ifRd c (flat-read-at (floc gs) mlg))) (trans (L.LRel.l-ok (r-loc R) Input1) e))
+          (trans (cong (λ m → tag-test (flat-read-at (floc gs) m)) (gate-is R Input1 0 e))
+            (trans (go ml refl (subst (λ c → ¬ tag-test (ifRd c (flat-read-at (floc fs) ml)) ≡ nothing) e nn))
+                   (cong (λ c → tag-test (ifRd c (flat-read-at (floc fs) ml))) (sym e))))
 
   step-branch : ∀ {fs gs} (R : Rel C P Sz fs gs) l → ImgL l → fetch P (fpc fs) ≡ just (instr-ctrl (c-branch-tag-zero l))
               → LocState.faulted (floc (flat-exec-instr (instr-ctrl (c-branch-tag-zero l)) P fs)) ≡ false
@@ -622,8 +661,10 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
                   → Rel C P Sz (flat-exec-instr (instr-ctrl (c-branch-reg r z l)) P fs) (flat-exec-instr (instr-ctrl (c-branch-reg r z l)) E gs)
   step-branch-reg {fs} {gs} R r z l pe f nf =
     subst (λ m → Rel C P Sz (do-branch-test (polar z (reg-test (floc fs) r)) l P fs) (do-branch-test (polar z m) l E gs))
-          (sym (cong₂ ifRd (cong (Data.Bool._∧_ (regIn FS r)) (L.LRel.l-ok (r-loc R) r))
-                           (trans (cong (λ v → tag-test (just v)) (L.LRel.l-regs (r-loc R) r)) (tag-rv (ρ R) (just (readReg (LocState.regs (floc fs)) r))))))
+          (sym (trans (cong (λ x → ifRd x (tag-test (just (readReg (LocState.regs (floc gs)) r)))) (cong (Data.Bool._∧_ (regIn FS r)) (L.LRel.l-ok (r-loc R) r)))
+                      (ifRd-cong (regIn FS r Data.Bool.∧ reg-ok (LocState.regs (floc fs)) r)
+                         (λ t → trans (cong (λ v → tag-test (just v)) (L.LRel.l-regs (r-loc R) r (∧r (regIn FS r) _ t)))
+                                      (tag-rv (ρ R) (just (readReg (LocState.regs (floc fs)) r)))))))
           (go (polar z (reg-test (floc fs) r)) nf)
     where
       br : ∀ b′ → Rel C P Sz (do-branch b′ l P fs) (do-branch b′ l E gs)
@@ -810,12 +851,27 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
 
   open FlatMachine {FS} using (do-nz)
 
+  -- (D769: through `Output`'s check, which a run that goes on passed)
   step-nz : ∀ {fs gs} (R : Rel C P Sz fs gs) → fetch P (fpc fs) ≡ just (instr-reg-op out-nz)
+          → LocState.faulted (floc (flat-exec-instr (instr-reg-op out-nz) P fs)) ≡ false
           → Rel C P Sz (flat-exec-instr (instr-reg-op out-nz) P fs) (flat-exec-instr (instr-reg-op out-nz) E gs)
-  step-nz {fs} {gs} R f =
+  step-nz {fs} {gs} R f nf =
     subst (λ v → Rel C P Sz (do-nz (readReg (LocState.regs (floc fs)) Output) fs) (do-nz v gs))
-          (sym (L.LRel.l-regs (r-loc R) Output)) (go (readReg (LocState.regs (floc fs)) Output) refl)
+          (sym (L.LRel.l-regs (r-loc R) Output oo)) (go (readReg (LocState.regs (floc fs)) Output) refl)
     where
+      by : ∀ b → Registers.out-ok (LocState.regs (floc fs)) ≡ b
+         → LocState.faulted (floc (straight-at b (instr-reg-op out-nz) fs)) ≡ false → Registers.out-ok (LocState.regs (floc fs)) ≡ true
+      by true  e _ = e
+      by false e ()
+      nz-ok : ∀ v → LocState.faulted (floc (do-nz v fs)) ≡ false → Registers.out-ok (LocState.regs (floc fs)) ≡ true
+      nz-ok (SV-Lit Once.Type.fits-int _) h = by (Registers.out-ok (LocState.regs (floc fs))) refl h
+      nz-ok (SV-Lit Once.Type.fits-float _) ()
+      nz-ok (SV-Tag _) ()
+      nz-ok (SV-Ptr _) ()
+      nz-ok (SV-Code _) ()
+      oo = nz-ok (readReg (LocState.regs (floc fs)) Output) nf
+      oog : Registers.out-ok (LocState.regs (floc gs)) ≡ true
+      oog = trans (L.LRel.l-ok (r-loc R) Output) oo
       pc = next-pc R (instr-reg-op out-nz) f refl
       flt : Rel C P Sz (flat-fault (record fs { fpc = suc (fpc fs) })) (flat-fault (record gs { fpc = suc (fpc gs) }))
       flt = core-gen R (moves-next R _ _ pc refl refl refl refl refl refl refl refl)
@@ -824,14 +880,15 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
               (r-clo R) (λ q _ → refl)
       go : ∀ v → readReg (LocState.regs (floc fs)) Output ≡ v → Rel C P Sz (do-nz v fs) (do-nz (rv (ρ R) v) gs)
       go (SV-Lit Once.Type.fits-int w) e =
+        subst₂ (Rel C P Sz) (sym (FlatMachine.straight-pass {FS} (instr-reg-op out-nz) fs oo)) (sym (FlatMachine.straight-pass {FS} (instr-reg-op out-nz) gs oog)) (
         core-straight R _ _
           (subst (λ u → L.LRel (ρ R) (Live (falloc fs)) (r-inj R) (exec-reg-op out-nz (floc fs))
                           (record (floc gs) { regs = writeReg (LocState.regs (floc gs)) Output (sv-nz u) }))
-                 (sym (trans (L.LRel.l-regs (r-loc R) Output) (cong (rv (ρ R)) e)))
+                 (sym (trans (L.LRel.l-regs (r-loc R) Output oo) (cong (rv (ρ R)) e)))
                  (subst (λ u → L.LRel (ρ R) (Live (falloc fs)) (r-inj R) (exec-reg-op out-nz (floc fs))
                                  (record (floc gs) { regs = writeReg (LocState.regs (floc gs)) Output (sv-nz u) }))
                         e (L.const-rel (ρ R) (Live (falloc fs)) (r-inj R) (sv-nz (readReg (LocState.regs (floc fs)) Output)) (nz-fix (readReg (LocState.regs (floc fs)) Output)) (r-loc R))))
-          (λ q _ → refl) pc
+          (λ q _ → refl) pc)
         where
           nz-fix : ∀ u → rv (ρ R) (sv-nz u) ≡ sv-nz u
           nz-fix (SV-Lit Once.Type.fits-int _)   = refl
@@ -865,11 +922,17 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
     present-map f nothing  = refl
 
     -- D645: the expanded side's operands pass the frame gate as the primitive's (`gate-is`)
-    gated-rel : ∀ {fs gs} (R : Rel C P Sz fs gs) as → opnds-gated (falloc gs) (floc gs) as ≡ opnds-gated (falloc fs) (floc fs) as
-    gated-rel R []               = refl
-    gated-rel R (ro-reg r ∷ os)  = gated-rel R os
-    gated-rel R (ro-at r k ∷ os) =
-      cong₂ Data.Bool._∧_ (trans (cong present (gate-is R r k)) (present-map (rloc (ρ R)) _)) (gated-rel R os)
+    -- (D769: through the operands' registers, written: their words are there)
+    OpOk : LocState FS → List ROpnd → Set
+    OpOk s₀ []               = ⊤
+    OpOk s₀ (ro-reg r ∷ os)  = OpOk s₀ os
+    OpOk s₀ (ro-at r k ∷ os) = reg-ok (LocState.regs s₀) r ≡ true × OpOk s₀ os
+
+    gated-rel : ∀ {fs gs} (R : Rel C P Sz fs gs) as → OpOk (floc fs) as → opnds-gated (falloc gs) (floc gs) as ≡ opnds-gated (falloc fs) (floc fs) as
+    gated-rel R []               _ = refl
+    gated-rel R (ro-reg r ∷ os)  ok = gated-rel R os ok
+    gated-rel R (ro-at r k ∷ os) (okr , ok) =
+      cong₂ Data.Bool._∧_ (trans (cong present (gate-is R r k okr)) (present-map (rloc (ρ R)) _)) (gated-rel R os ok)
 
     dec2-rv : ∀ ρ′ {A B : Type} (a : ⟦ A ⟧) (m : Maybe (⟦ B ⟧ × List (StoredValue FS)))
             → decPair2 {FS} {A} {B} a (MapR ρ′ m) ≡ MapR ρ′ (decPair2 {FS} {A} {B} a m)
@@ -934,6 +997,17 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
     consW-just {just w} {nothing}  ()
     consW-just {nothing}           ()
 
+    ifRd-t : ∀ {X : Set} b′ (m : Maybe X) {w} → ifRd b′ m ≡ just w → b′ ≡ true
+    ifRd-t true  m _ = refl
+    ifRd-t false m ()
+
+    -- the operands' words there: their registers written
+    ops-ok : ∀ (s₀ : LocState FS) as {ws} → opndWords s₀ as ≡ just ws → OpOk s₀ as
+    ops-ok s₀ []               e = tt
+    ops-ok s₀ (ro-reg r ∷ os)  e = ops-ok s₀ os (proj₁ (proj₂ (proj₂ (proj₂ (consW-just e)))))
+    ops-ok s₀ (ro-at r k ∷ os) e =
+      rd-ok s₀ r (ifRd-t (regRd s₀ r) _ (proj₁ (proj₂ (proj₂ (consW-just e))))) , ops-ok s₀ os (proj₁ (proj₂ (proj₂ (proj₂ (consW-just e)))))
+
   module _ {fs gs} (R : Rel C P Sz fs gs) where
     private
       LRr = r-loc R
@@ -944,16 +1018,16 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
     rd-rel : ∀ r → regRd (floc gs) r ≡ regRd (floc fs) r
     rd-rel r = cong (Data.Bool._∧_ (regIn FS r)) (L.LRel.l-ok LRr r)
 
-    ifRd-rel : ∀ b b′ (m m′ : Maybe (StoredValue FS)) {w} → b′ ≡ b → (m ≡ just w → m′ ≡ just (rv ρr w))
+    ifRd-rel : ∀ b b′ (m m′ : Maybe (StoredValue FS)) {w} → b′ ≡ b → (b ≡ true → m ≡ just w → m′ ≡ just (rv ρr w))
              → ifRd b m ≡ just w → ifRd b′ m′ ≡ just (rv ρr w)
-    ifRd-rel true  .true  m m′ refl k e = k e
+    ifRd-rel true  .true  m m′ refl k e = k refl e
     ifRd-rel false .false m m′ refl k ()
 
     word-rel : ∀ o {w} → opndWord (floc fs) o ≡ just w → opndWord (floc gs) o ≡ just (rv ρr w)
-    word-rel (ro-reg r)  e = ifRd-rel (regRd (floc fs) r) _ _ _ (rd-rel r) (λ { refl → cong just (L.LRel.l-regs LRr r) }) e
+    word-rel (ro-reg r)  e = ifRd-rel (regRd (floc fs) r) _ _ _ (rd-rel r) (λ t → λ { refl → cong just (L.LRel.l-regs LRr r (∧r (regIn FS r) _ t)) }) e
     word-rel (ro-at r k) {w} e =
       ifRd-rel (regRd (floc fs) r) _ _ _ (rd-rel r)
-        (λ e′ → trans (cong (atWord (floc gs) k) (L.LRel.l-regs LRr r)) (at (readReg (LocState.regs (floc fs)) r) e′)) e
+        (λ t e′ → trans (cong (atWord (floc gs) k) (L.LRel.l-regs LRr r (∧r (regIn FS r) _ t))) (at (readReg (LocState.regs (floc fs)) r) e′)) e
       where
         at : ∀ v → atWord (floc fs) k v ≡ just w → atWord (floc gs) k (rv ρr v) ≡ just (rv ρr w)
         at (SV-Ptr (AtStack f j)) e′ = trans (L.LRel.l-stack LRr f (k + j)) (cong (Data.Maybe.map (rv ρr)) e′)
@@ -1003,7 +1077,7 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
       go (just ws) e =
         Relation.Binary.PropositionalEquality.subst₂ (Rel C P Sz)
           (sym (straight-pass i fs (cong₂ Data.Bool._∧_ gT (cong₂ Data.Bool._∧_ xT dIn))))
-          (sym (straight-pass i gs (cong₂ Data.Bool._∧_ (trans (gated-rel R as) gT) (cong₂ Data.Bool._∧_ xG dIn))))
+          (sym (straight-pass i gs (cong₂ Data.Bool._∧_ (trans (gated-rel R as (ops-ok (floc fs) as e)) gT) (cong₂ Data.Bool._∧_ xG dIn))))
           (core-straight R _ _ LR (λ q _ → refl) (next-pc R i f refl))
         where
           eG = words-rel R as e
