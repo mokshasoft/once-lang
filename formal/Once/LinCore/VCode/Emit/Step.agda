@@ -9,6 +9,10 @@
 -- assumes is one type over the running state (`Hyp`), so the obligations
 -- are a single field (`∀ L → Hyp L`), discharged later from the layout and
 -- the checker (R3b) and from the run's invariants.
+-- Build time: the observation fact `qt2` is stated over abstract states;
+-- the earlier `qt`, a where-fact at the concrete `vld ⨾ vop` state, alone
+-- took 73 s and the module 130 s fresh (D744). `Steps.ImageFacts` lives in
+-- `VCode.Emit.StepImageFacts` for the cap (44 s + 36 s).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}

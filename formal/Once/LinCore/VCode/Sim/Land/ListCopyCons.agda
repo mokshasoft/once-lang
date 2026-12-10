@@ -5,6 +5,9 @@
 -- Once.LinCore.VCode.Sim.Land.ListCopyCons (was `VLandLCopyCons`, T4b) — plan 0.159 R2b (D740): a cons list's copy
 -- lands (`VCode.Sim.ListCopy.Entry.first-cons`, the loop `VCode.Sim.ListCopy.Loop.cell`, then
 -- `VCode.Sim.Land.ListCopyRebuild.rebuild`).
+-- `CopyAt` comes in as a plain argument (`CA`), not bound in a `where`:
+-- the metavariable instantiation of the where-bound form exhausted the
+-- heap (D740/D742).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}

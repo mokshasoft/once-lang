@@ -20,6 +20,10 @@
 --
 -- Trampolines (a cell's code word calls a `tfun`, which calls the block:
 -- two VCode frames for the image's one) are the next form (D612, open).
+--
+-- `moved` (D728) moves a relation back along a machine equation as a bound
+-- variable, so it stays a stuck name: with it `VCode.Sim.Step.LoopDispatch`'s
+-- `land-disp₁` went 69 s → 3 s (found by probe bisection), `land-disp₂` likewise.
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}

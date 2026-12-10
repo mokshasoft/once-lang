@@ -8,6 +8,9 @@
 -- payload's names, then `t` again as padding up to the wider side
 -- (`sumN`). The image moves the payload (no event): the placement, the heap
 -- and the allocator are kept.
+-- FrameOK after the step comes by `subst` over the run (as
+-- `VCode.Sim.Step.NodeIn`). Before D732's `VPRun` view, `land-inl`/`land-inr`
+-- took ~8 s each and the module 42 s alone.
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}

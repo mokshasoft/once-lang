@@ -14,6 +14,11 @@
 --
 -- The walk is `ProgramLinked`'s, in lockstep with master's bundle, over the
 -- sources' table; its splice step is `ProgramLinked.poly-tel` at `TypeIn`.
+--
+-- It also holds the driver lemmas once in `Bridge.Program.Build` (master's
+-- table in `Compile.tableOf`'s order, `dc-eq`): moved here (T4b, wave 9,
+-- D754) so the back end's cone loads no compile driver, parser or type
+-- checker; this module, on the front end's side, already does.
 ------------------------------------------------------------------------
 
 open import Once.Spec.Numerics using (TargetNum)

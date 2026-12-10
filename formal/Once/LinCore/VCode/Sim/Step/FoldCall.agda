@@ -20,7 +20,11 @@
 --
 -- The target's facts (its add's register effect, the literals, an `Int`'s
 -- word, the integer width agreeing with `fmt`) are one record, `SumArch`,
--- which each arch discharges.
+-- which each arch discharges. `SumArch` holds only the target's facts;
+-- `IntW`/`rint`/`iw`/`ilit` are derived from them (D701).
+-- Build time: `sum-call`'s step count is matched by pattern (`case CR of
+-- λ where (N , …)`), not computed, so the two machine copies' `stepsS`
+-- compare stuck on it: 59 s → 26 s (D701).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}

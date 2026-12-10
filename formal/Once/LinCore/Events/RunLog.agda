@@ -7,6 +7,10 @@
 -- 0.159, slimming the VCode tops' cone): the register lowering's runs
 -- (`VCode.Sim.Contract`, `VCode.Sim.AheadSimulation`) use only these, not the slot lowering's word
 -- simulation (`WordStep`, `Global*`) `RunWord` carries. Meaning unchanged.
+-- `log-join`/`log-halt` moved word for word, so the VCode tops do not load
+-- `WordStep`/`Global*`/`FlatTop`. Measured with `Apex.FlatTheorem`'s move
+-- (the then VFlat cone): 615 → 542 modules, 302 → 229 MB, 57 → 45 s, peak
+-- 2.55 → 2.0 GB (D750).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}

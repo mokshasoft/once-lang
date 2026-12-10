@@ -8,6 +8,10 @@
 -- parameters fresh names after a sized template: the head's names, the
 -- exit's type on top), `inr` to the head again (the image: its case,
 -- then its loop entry). The transfer is `VCode.Sim.Step.LoopEntry.cfg-fresh`.
+-- Build time: the relation moved back along the run is bound as a variable
+-- (`case moved Eq W of …`, `VCode.Sim.Relation.moved`, D728), never a
+-- `subst` in a field's type: `land-disp₁` 69 s → 3 s (probe bisection),
+-- `land-disp₂` likewise.
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}

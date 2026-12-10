@@ -6,7 +6,9 @@
 -- (A16's `Machine.sim`, for the image; the runs of the image and the
 -- combinators are `Image.Simulation`'s). Split from `Image.Simulation` for its build time
 -- (each module under 60 s alone); its context is one argument (`Ctx`), for
--- the termination checker.
+-- the termination checker. D512 removed `simTF`/`rightTF`/`rightTFS` (a
+-- second `simI` for table-free terms, 21–27 s of coverage checking): the
+-- module went 62 s → 33 s.
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}

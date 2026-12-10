@@ -5,7 +5,7 @@
 -- Once.LinCore.VCode.Emit.StepImageFacts (was `EmitStepSimI`, T4b) — plan 0.159 R4 (g): the image facts half of
 -- EmitStepSim (`Steps.ImageFacts`: a function's layout facts, the jump's
 -- block, the residue `HypR` and `stepSimR`), split off for the module time
--- cap (EmitStepSim was 130 s fresh). Same parameters as `VCode.Emit.Step.Steps`.
+-- cap (EmitStepSim was 130 s fresh; now 44 s + 36 s, D744). Same parameters as `VCode.Emit.Step.Steps`.
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}

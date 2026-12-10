@@ -6,6 +6,7 @@
 -- ARM'S BODY from its head block to its nil block, over `VCode.Arm.ListSum.Loop`'s
 -- loop and end block: the list's word tested; nil goes straight on, a cell
 -- runs the loop (five steps a cell) and the end block (the segment freed).
+-- Split from `VCode.Arm.ListSum.Loop` for the module time cap (D663).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}

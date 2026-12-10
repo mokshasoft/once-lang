@@ -3,7 +3,8 @@
 
 ------------------------------------------------------------------------
 -- Once.LinCore.GlobalDispatchW — plan 0.146 B1.4b (D436, D444): A MANY-USE DISPATCH (icallω), ITS TRAMPOLINE'S
--- CELL PART (openω) (beside `GlobalDispatchF`, for its build time).
+-- CELL PART (openω) (beside `GlobalDispatchF`, for its build time: split
+-- off from `GlobalDispatch` over the 60 s cap with D498).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}

@@ -10,6 +10,8 @@
 -- start, the image's shape facts (`ImageAll`, `ImageGuard`, and what it
 -- still owes, `Owed`: B1.7b), its arith table (D464: `ImageOwned`), into
 -- the arch's theorem (`ArchSim.sim`). Nothing here names an arch.
+-- (`LinCore.Apex`, 102 s, split along its parts, no proof changed; see
+-- `Apex.Arch.Image`. `LinCore.Top` takes `file-at` from here.)
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}

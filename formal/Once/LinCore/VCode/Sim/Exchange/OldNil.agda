@@ -17,6 +17,11 @@
 --    over any continuation: `VCode.Sim.Exchange.Runs`, `VCode.Sim.Exchange.BuildNode`;
 -- 2. the values carried across a heap freed, grown, written;
 -- 3. the four cases (old nil/cons × new nil/cons); step₀'s case.
+--
+-- This module holds the old-nil cases; `VCode.Sim.Exchange.OldCons` the
+-- old-cons ones. The exchange's cases are split by the OLD layer for the
+-- module time cap (D739): 36 / 39 / 45 s CPU for the split modules, and
+-- `VCode.Sim.Base.Assembly` 54 s with them applied.
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}

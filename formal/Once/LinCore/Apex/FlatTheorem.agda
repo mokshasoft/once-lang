@@ -9,7 +9,9 @@
 -- cone): nothing here is the slot lowering's, so its word simulation (`End`,
 -- `RunWord`, `Start`, `WordStep`, `Global*`) is not loaded. `FlatTop` keeps
 -- the slot lowering's `Top`/`ExprTop`/`ExprApex` and names these back.
--- Meaning unchanged.
+-- Meaning unchanged. Measured with `Events.RunLog`'s move (the then VFlat
+-- cone): 615 → 542 modules, 302 → 229 MB, 57 → 45 s, peak 2.55 → 2.0 GB
+-- (D750).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}

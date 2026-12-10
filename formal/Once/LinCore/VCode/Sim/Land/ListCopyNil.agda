@@ -4,6 +4,9 @@
 ------------------------------------------------------------------------
 -- Once.LinCore.VCode.Sim.Land.ListCopyNil (was `VLandLCopyNil`, T4b) — plan 0.159 R2b (D740): a null list's copy
 -- lands (`VCode.Sim.ListCopy.Entry.first-nil`, then `VCode.Sim.Land.ListCopyRebuild.rebuild`).
+-- `CopyAt` comes in as a plain argument (`CA`), not bound in a `where`:
+-- the metavariable instantiation of the where-bound form exhausted the
+-- heap (D740/D742).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}

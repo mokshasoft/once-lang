@@ -10,6 +10,13 @@
 -- start, the image's shape facts (`ImageAll`, `ImageGuard`, and what it
 -- still owes, `Owed`: B1.7b), its arith table (D464: `ImageOwned`), into
 -- the arch's theorem (`ArchSim.sim`). Nothing here names an arch.
+--
+-- Build time: `LinCore.Apex` (102 s) was split along its parts (this
+-- module, `Apex.Arch.Expansion`, `Apex.Arch.CallModeHelpers`,
+-- `Apex.Arch.CallMode`, `Apex.Arch.File`), no proof changed; `LinCore.Top`
+-- takes `file-at` through `Apex.Arch.File`. Before that, the owned-entry
+-- evidence was sealed per docs/performance-patterns.md item 8 (D493):
+-- 117 s → 43 s.
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}

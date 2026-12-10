@@ -13,6 +13,9 @@
 -- end` in its root (`VRel.Root.r-tr`, `VTrPtW.Ltω`), the caller suspended
 -- at its next point (`kr-call`, as `VCode.Sim.Step.BlockCall`); nothing is freed, so
 -- every value keeps its words (`Frm` over nothing).
+-- Build time: the prologue's facts `ep₀`/`nd` are lemmas over the widths
+-- only (`ep-lem`, `nd-lem`), lifted out of the landing so they are not
+-- elaborated in its context: 58 s → 45 s for the module (D742).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}

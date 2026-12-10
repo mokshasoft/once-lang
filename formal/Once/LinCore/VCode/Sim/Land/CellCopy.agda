@@ -15,6 +15,9 @@
 -- point (`kr-call`); nothing is freed, so every value keeps its words.
 -- A closure's cell and a ν's are the same shape (word 2 `CodeOfC`), each
 -- landed by its own case.
+-- Build time: the copy's run equation is `run-eq` over an abstract step
+-- count N, never a concrete literal count (Agda unfolds `stepsS`
+-- exponentially at a literal; `VCode.Sim.Land.NuCopy` 154 s → 42 s, D742).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
