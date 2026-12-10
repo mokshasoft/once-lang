@@ -15,6 +15,10 @@
 -- on `x` (the closure's meaning, D424/D428); for an owned body, a lent call
 -- runs it on a copy (D480: `copyIn`). Where the environment is used any other
 -- way, nothing is rewritten.
+--
+-- (G4, plan 0.159 T4d: the compiled pass is `CoreOpt.Lifted`, which also takes known tags,
+-- `CoreOpt.KnownTag`; this module's `opt` is no longer called by the driver. Its shared parts,
+-- `blk?`, `gd?`, `KEnv`, `sub`, are used by the lifted pass.)
 ------------------------------------------------------------------------
 
 open import Once.Spec.Numerics using (TargetNum)

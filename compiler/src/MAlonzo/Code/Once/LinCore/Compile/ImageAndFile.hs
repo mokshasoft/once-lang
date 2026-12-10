@@ -405,14 +405,14 @@ d_imageT_164 v0 v1 v2 v3 v4 v5
       (coe
          MAlonzo.Code.Once.LinCore.Bridge.Program.Build.d_L_1344 (coe v3))
       (coe
-         MAlonzo.Code.Once.LinCore.CoreOpt.Lifted.d_optDefs_1416 (coe v0)
+         MAlonzo.Code.Once.LinCore.CoreOpt.Lifted.d_optDefs_1458 (coe v0)
          (coe
             MAlonzo.Code.Once.LinCore.Bridge.Program.Build.d_L_1344 (coe v3))
          (coe
             MAlonzo.Code.Once.LinCore.Bridge.Program.Build.d_defs_1346
             (coe v3)))
       (coe
-         MAlonzo.Code.Once.LinCore.CoreOpt.Lifted.d_opt_1262 (coe v0)
+         MAlonzo.Code.Once.LinCore.CoreOpt.Lifted.d_opt_1284 (coe v0)
          (coe
             MAlonzo.Code.Once.LinCore.Bridge.Program.Build.d_L_1344 (coe v3))
          (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182)
@@ -739,7 +739,7 @@ d_cellCopiesV_288 v0 v1 v2 v3
                   MAlonzo.Code.Once.LinCore.Bridge.Program.Build.d_exprTable_1352
                   (coe v0) (coe v1)))
             (coe
-               MAlonzo.Code.Once.LinCore.CoreOpt.Lifted.d_optDefs_1416 (coe v0)
+               MAlonzo.Code.Once.LinCore.CoreOpt.Lifted.d_optDefs_1458 (coe v0)
                (coe
                   MAlonzo.Code.Once.LinCore.Bridge.Program.Build.d_L_1344
                   (coe
@@ -754,7 +754,7 @@ d_cellCopiesV_288 v0 v1 v2 v3
             (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182)
             (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182)
             (coe
-               MAlonzo.Code.Once.LinCore.CoreOpt.Lifted.d_opt_1262 (coe v0)
+               MAlonzo.Code.Once.LinCore.CoreOpt.Lifted.d_opt_1284 (coe v0)
                (coe
                   MAlonzo.Code.Once.LinCore.Bridge.Program.Build.d_L_1344
                   (coe

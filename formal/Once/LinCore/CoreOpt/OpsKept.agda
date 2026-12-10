@@ -33,6 +33,7 @@ open import Data.Unit.Base using (⊤; tt)
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.CoreOpt.Rewrite fmt using (m1; blk?; gd?; wordsOnly; KEnv; kid; kω; kωᶜ; k⊗; sub; go; subBev; subFst; subSnd; onlyId)
 open import Once.LinCore.CoreOpt.Lifted fmt
+open import Once.LinCore.CoreOpt.KnownTag fmt using (Arm; al; ar; Sd; sk; ss; Pd; pd; afterA; afterSd; afterP; liftA; liftS; combA; combS; distA; fromP; DistV; dv; nv; distV; sd?; pd?; sdComp; pick; foldTm; caseK; CaseV; cv; ncv; caseV; liftCaseK; liftK; CompV; cv-lamω; cv-case; cv-lift; cv-other; compV; ktC; ktIter; kt)
 open import Once.LinCore.CoreOpt.MaybeLaws fmt using (OkM; okTriv; m1-ok; m2-ok; bind-ok)
 open import Once.LinCore.Image.Universe fmt bw using (ps; tmGot; defsGot; module Program; module Univ)
 
@@ -258,6 +259,241 @@ module _ {Γ} (ds : Defs Γ) where
   known-ok (liter f β)    = tt
 
 ------------------------------------------------------------------------
+-- ★ G4 (`CoreOpt.KnownTag`): the known-tag rules' parts are the term's parts
+------------------------------------------------------------------------
+
+module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
+  ArmOk : ∀ {E S A B} → Arm {Γ} {E} S A B → Set
+  ArmOk (al k) = P ds k ⊆ Z
+  ArmOk (ar k) = P ds k ⊆ Z
+
+  SdOk : ∀ {E S Y} → Sd {Γ} {E} S Y → Set
+  SdOk (sk a)       = ArmOk a
+  SdOk (ss a₁ a₂ r) = ArmOk a₁ × ArmOk a₂ × P ds r ⊆ Z
+
+  PdOk : ∀ {E S Y} → Pd {Γ} {E} S Y → Set
+  PdOk (pd a) = ArmOk a
+
+  private
+    afterA-ok : ∀ {E S T A B} (a : Arm {Γ} {E} T A B) (g : Tm Γ E S T) → ArmOk a → P ds g ⊆ Z → ArmOk (afterA a g)
+    afterA-ok (al k) g ha hg = ⊆++ ha hg
+    afterA-ok (ar k) g ha hg = ⊆++ ha hg
+
+    afterSd-ok : ∀ {E S T Y} (s : Sd {Γ} {E} T Y) (g : Tm Γ E S T) → SdOk s → P ds g ⊆ Z → SdOk (afterSd s g)
+    afterSd-ok (sk a) g hs hg                   = afterA-ok a g hs hg
+    afterSd-ok (ss a₁ a₂ r) g (h₁ , h₂ , hr) hg = h₁ , h₂ , ⊆++ hr hg
+
+    afterP-ok : ∀ {E S T Y} m (g : Tm Γ E S T) → OkM (PdOk {E} {T} {Y}) m → P ds g ⊆ Z → OkM PdOk (afterP m g)
+    afterP-ok (just (pd a)) g hm hg = afterA-ok a g hm hg
+    afterP-ok nothing g hm hg       = tt
+
+    liftA-ok : ∀ {E S A B} (a : Arm {Γ} {One} S A B) → ArmOk a → ArmOk (liftA {E = E} a)
+    liftA-ok (al k) h = h
+    liftA-ok (ar k) h = h
+
+    liftS-ok : ∀ {E S Y} m → OkM (SdOk {One} {S} {Y}) m → OkM SdOk (liftS {E = E} m)
+    liftS-ok (just (sk a)) h                  = liftA-ok a h
+    liftS-ok (just (ss a₁ a₂ r)) (h₁ , h₂ , hr) = liftA-ok a₁ h₁ , liftA-ok a₂ h₂ , hr
+    liftS-ok nothing h                        = tt
+
+    combA-ok : ∀ {E S₁ S₂ A B} (a₁ : Arm {Γ} {E} S₁ A B) (a₂ : Arm {Γ} {E} S₂ A B) → ArmOk a₁ → ArmOk a₂ → SdOk (combA a₁ a₂)
+    combA-ok (al k₁) (al k₂) h₁ h₂ = ⊆++ h₁ h₂
+    combA-ok (ar k₁) (ar k₂) h₁ h₂ = ⊆++ h₁ h₂
+    combA-ok (al k₁) (ar k₂) h₁ h₂ = h₁ , h₂ , ⊆[]
+    combA-ok (ar k₁) (al k₂) h₁ h₂ = h₁ , h₂ , ⊆[]
+
+    combS-ok : ∀ {E S₁ S₂ Y} m n → OkM (SdOk {E} {S₁} {Y}) m → OkM (SdOk {E} {S₂} {Y}) n → OkM SdOk (combS m n)
+    combS-ok (just (sk a₁)) (just (sk a₂)) h₁ h₂    = combA-ok a₁ a₂ h₁ h₂
+    combS-ok (just (sk a₁)) (just (ss _ _ _)) h₁ h₂ = tt
+    combS-ok (just (sk a₁)) nothing h₁ h₂           = tt
+    combS-ok (just (ss _ _ _)) n h₁ h₂              = tt
+    combS-ok nothing n h₁ h₂                        = tt
+
+    distA-ok : ∀ {E S₁ S₂ X Y} (h : Tm Γ E S₁ X) m → P ds h ⊆ Z → OkM (SdOk {E} {S₂} {Y}) m → OkM PdOk (distA h m)
+    distA-ok h (just (sk (al k))) hh hm = ⊆++ hh hm
+    distA-ok h (just (sk (ar k))) hh hm = ⊆++ hh hm
+    distA-ok h (just (ss _ _ _)) hh hm  = tt
+    distA-ok h nothing hh hm            = tt
+
+    fromP-ok : ∀ {E S X A B} m → OkM (PdOk {E} {S} {X ⊗t (A ⊕t B)}) m → OkM SdOk (fromP m)
+    fromP-ok (just (pd a)) h = h
+    fromP-ok nothing h       = tt
+
+  mutual
+    sd-ok : ∀ {E S Y} (q : Tm Γ E S Y) → P ds q ⊆ Z → OkM SdOk (sd? q)
+    sd-ok linl          = λ h → ⊆[]
+    sd-ok linr          = λ h → ⊆[]
+    sd-ok (f ∘l g)      = λ h → sdComp-ok f g (sd? f) (distV f) (sd-ok f (l⊆ h)) (r⊆ {xs = P ds f} h)
+    sd-ok (lcase f g)   = λ h → combS-ok (sd? f) (sd? g) (sd-ok f (l⊆ h)) (sd-ok g (r⊆ {xs = P ds f} h))
+    sd-ok (blift f)     = λ h → liftS-ok (sd? f) (sd-ok f h)
+    sd-ok lid = λ h → tt
+    sd-ok (f ⊗l g) = λ h → tt
+    sd-ok ρl = λ h → tt
+    sd-ok ρl⁻ = λ h → tt
+    sd-ok lul = λ h → tt
+    sd-ok lul⁻ = λ h → tt
+    sd-ok lassoc = λ h → tt
+    sd-ok lassoc⁻ = λ h → tt
+    sd-ok lswap = λ h → tt
+    sd-ok dup = λ h → tt
+    sd-ok drop = λ h → tt
+    sd-ok lzero = λ h → tt
+    sd-ok ldist = λ h → tt
+    sd-ok lIn = λ h → tt
+    sd-ok lOutμ = λ h → tt
+    sd-ok (lcata F w alg) = λ h → tt
+    sd-ok (lclo F p) = λ h → tt
+    sd-ok (lapp p) = λ h → tt
+    sd-ok (lend b) = λ h → tt
+    sd-ok (bfst f) = λ h → tt
+    sd-ok (bsnd f) = λ h → tt
+    sd-ok (bcaseE f g) = λ h → tt
+    sd-ok (bout f) = λ h → tt
+    sd-ok bcopy = λ h → tt
+    sd-ok (bapp p) = λ h → tt
+    sd-ok (llam b γ) = λ h → tt
+    sd-ok (llamω b γ) = λ h → tt
+    sd-ok lev = λ h → tt
+    sd-ok bev = λ h → tt
+    sd-ok (llamωᶜ b γ) = λ h → tt
+    sd-ok levω = λ h → tt
+    sd-ok lunf = λ h → tt
+    sd-ok lout = λ h → tt
+    sd-ok (lconst v) = λ h → tt
+    sd-ok (lop s) = λ h → tt
+    sd-ok (liter f β) = λ h → tt
+
+    pd-ok : ∀ {E S Y} (q : Tm Γ E S Y) → P ds q ⊆ Z → OkM PdOk (pd? q)
+    pd-ok (f ⊗l g)      = λ h → distA-ok f (sd? g) (l⊆ h) (sd-ok g (r⊆ {xs = P ds f} h))
+    pd-ok (f ∘l g)      = λ h → afterP-ok (pd? f) g (pd-ok f (l⊆ h)) (r⊆ {xs = P ds f} h)
+    pd-ok lid = λ h → tt
+    pd-ok ρl = λ h → tt
+    pd-ok ρl⁻ = λ h → tt
+    pd-ok lul = λ h → tt
+    pd-ok lul⁻ = λ h → tt
+    pd-ok lassoc = λ h → tt
+    pd-ok lassoc⁻ = λ h → tt
+    pd-ok lswap = λ h → tt
+    pd-ok dup = λ h → tt
+    pd-ok drop = λ h → tt
+    pd-ok linl = λ h → tt
+    pd-ok linr = λ h → tt
+    pd-ok (lcase f g) = λ h → tt
+    pd-ok lzero = λ h → tt
+    pd-ok ldist = λ h → tt
+    pd-ok lIn = λ h → tt
+    pd-ok lOutμ = λ h → tt
+    pd-ok (lcata F w alg) = λ h → tt
+    pd-ok (lclo F p) = λ h → tt
+    pd-ok (lapp p) = λ h → tt
+    pd-ok (lend b) = λ h → tt
+    pd-ok (blift f) = λ h → tt
+    pd-ok (bfst f) = λ h → tt
+    pd-ok (bsnd f) = λ h → tt
+    pd-ok (bcaseE f g) = λ h → tt
+    pd-ok (bout f) = λ h → tt
+    pd-ok bcopy = λ h → tt
+    pd-ok (bapp p) = λ h → tt
+    pd-ok (llam b γ) = λ h → tt
+    pd-ok (llamω b γ) = λ h → tt
+    pd-ok lev = λ h → tt
+    pd-ok bev = λ h → tt
+    pd-ok (llamωᶜ b γ) = λ h → tt
+    pd-ok levω = λ h → tt
+    pd-ok lunf = λ h → tt
+    pd-ok lout = λ h → tt
+    pd-ok (lconst v) = λ h → tt
+    pd-ok (lop s) = λ h → tt
+    pd-ok (liter f β) = λ h → tt
+
+    sdComp-ok : ∀ {E S T Y} (f : Tm Γ E T Y) (g : Tm Γ E S T) m (v : DistV f) → OkM SdOk m → P ds g ⊆ Z
+              → OkM SdOk (sdComp f g m v)
+    sdComp-ok f g (just s) v hm hg = afterSd-ok s g hm hg
+    sdComp-ok _ g nothing dv hm hg = fromP-ok (pd? g) (pd-ok g hg)
+    sdComp-ok f g nothing nv hm hg = tt
+
+  private
+    pick-ok : ∀ {E S A B C} (f : Tm Γ E A C) (g : Tm Γ E B C) (a : Arm {Γ} {E} S A B) → P ds f ⊆ Z → P ds g ⊆ Z → ArmOk a
+            → P ds (pick f g a) ⊆ Z
+    pick-ok f g (al k) hf hg ha = ⊆++ hf ha
+    pick-ok f g (ar k) hf hg ha = ⊆++ hg ha
+
+    fold-ok : ∀ {E S A B C} (f : Tm Γ E A C) (g : Tm Γ E B C) (s : Sd {Γ} {E} S (A ⊕t B)) → P ds f ⊆ Z → P ds g ⊆ Z → SdOk s
+            → P ds (foldTm f g s) ⊆ Z
+    fold-ok f g (sk a) hf hg hs = pick-ok f g a hf hg hs
+    fold-ok f g (ss a₁ a₂ r) hf hg (h₁ , h₂ , hr) = ⊆++ (⊆++ (pick-ok f g a₁ hf hg h₁) (pick-ok f g a₂ hf hg h₂)) hr
+
+    caseK-ok : ∀ {E S A B C} (f : Tm Γ E A C) (g : Tm Γ E B C) (q : Tm Γ E S (A ⊕t B)) m → OkM SdOk m
+             → P ds f ⊆ Z → P ds g ⊆ Z → P ds q ⊆ Z → P ds (caseK f g q m) ⊆ Z
+    caseK-ok f g q (just s) hm hf hg hq = fold-ok f g s hf hg hm
+    caseK-ok f g q nothing hm hf hg hq  = ⊆++ (⊆++ hf hg) hq
+
+    liftCaseK-ok : ∀ {E S A B C} (f : Tm Γ One A C) (g : Tm Γ One B C) (q : Tm Γ E S (A ⊕t B)) m → OkM SdOk m
+                 → P ds f ⊆ Z → P ds g ⊆ Z → P ds q ⊆ Z → P ds (liftCaseK f g q m) ⊆ Z
+    liftCaseK-ok f g q (just s) hm hf hg hq = fold-ok (blift f) (blift g) s hf hg hm
+    liftCaseK-ok f g q nothing hm hf hg hq  = ⊆++ (⊆++ hf hg) hq
+
+    liftK-ok : ∀ {E S A C} (t : Tm Γ One A C) (q : Tm Γ E S A) (v : CaseV t) → P ds t ⊆ Z → P ds q ⊆ Z → P ds (liftK t q v) ⊆ Z
+    liftK-ok _ q (cv f g) ht hq = liftCaseK-ok f g q (sd? q) (sd-ok q hq) (l⊆ ht) (r⊆ {xs = P ds f} ht) hq
+    liftK-ok t q ncv ht hq      = ⊆++ ht hq
+
+  ktC-ok : ∀ {E A B C} (f : Tm Γ E B C) (q : Tm Γ E A B) (v : CompV f) → P ds f ⊆ Z → P ds q ⊆ Z → P ds (ktC f q v) ⊆ Z
+  ktC-ok _ q (cv-case f g) hf hq = caseK-ok f g q (sd? q) (sd-ok q hq) (l⊆ hf) (r⊆ {xs = P ds f} hf) hq
+  ktC-ok _ q (cv-lift t) hf hq   = liftK-ok t q (caseV t) hf hq
+  ktC-ok f q (cv-lamω t γ) hf hq = ⊆++ hf hq
+  ktC-ok f q cv-other hf hq      = ⊆++ hf hq
+
+  private
+    ktIter-ok : ∀ {E A B} (f : Tm Γ E A (B ⊕t A)) (β : Blk f) (n : Tm Γ E A (B ⊕t A)) m → P ds f ⊆ Z → P ds n ⊆ Z
+              → P ds (ktIter f β n m) ⊆ Z
+    ktIter-ok f β n (just β′) hf hn = hn
+    ktIter-ok f β n nothing hf hn   = hf
+
+  kt-ok : ∀ {E A B} (t : Tm Γ E A B) → P ds t ⊆ Z → P ds (kt t) ⊆ Z
+  kt-ok (f ∘l g) h = ktC-ok (kt f) (kt g) (compV (kt f)) (kt-ok f (l⊆ h)) (kt-ok g (r⊆ {xs = P ds f} h))
+  kt-ok (f ⊗l g) h = ⊆++ (kt-ok f (l⊆ h)) (kt-ok g (r⊆ {xs = P ds f} h))
+  kt-ok (lcase f g) h = ⊆++ (kt-ok f (l⊆ h)) (kt-ok g (r⊆ {xs = P ds f} h))
+  kt-ok (lcata F owns alg) h = kt-ok alg h
+  kt-ok (lend b) h = kt-ok b h
+  kt-ok (blift f) h = kt-ok f h
+  kt-ok (bfst f) h = kt-ok f h
+  kt-ok (bsnd f) h = kt-ok f h
+  kt-ok (bcaseE f g) h = ⊆++ (kt-ok f (l⊆ h)) (kt-ok g (r⊆ {xs = P ds f} h))
+  kt-ok (bout f) h = kt-ok f h
+  kt-ok (liter f β) h = ktIter-ok f β (kt f) (blk? (kt f)) h (kt-ok f h)
+  kt-ok lid h = h
+  kt-ok ρl h = h
+  kt-ok ρl⁻ h = h
+  kt-ok lul h = h
+  kt-ok lul⁻ h = h
+  kt-ok lassoc h = h
+  kt-ok lassoc⁻ h = h
+  kt-ok lswap h = h
+  kt-ok dup h = h
+  kt-ok drop h = h
+  kt-ok linl h = h
+  kt-ok linr h = h
+  kt-ok lzero h = h
+  kt-ok ldist h = h
+  kt-ok lIn h = h
+  kt-ok lOutμ h = h
+  kt-ok (lclo F p) h = h
+  kt-ok (lapp p) h = h
+  kt-ok bcopy h = h
+  kt-ok (bapp p) h = h
+  kt-ok (llam b γ) h = h
+  kt-ok (llamω b γ) h = h
+  kt-ok lev h = h
+  kt-ok bev h = h
+  kt-ok (llamωᶜ b γ) h = h
+  kt-ok levω h = h
+  kt-ok lunf h = h
+  kt-ok lout h = h
+  kt-ok (lconst v) h = h
+  kt-ok (lop s) h = h
+  kt-ok (lcata F (borrows p) alg) h = h
+
+------------------------------------------------------------------------
 -- The pass: the optimised term's ops among the original's
 ------------------------------------------------------------------------
 
@@ -271,7 +507,7 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
     relamS-ok : ∀ {E S g X Y A B} (t : Tm Γ Y A B) (γ : Gd g t) (q : Tm Γ E S Y) (p : Tm Γ E S X) m
               → P ds (llamω {E = E} t γ) ⊆ Z → P ds q ⊆ Z → P ds p ⊆ Z → OkM (λ t′ → P ds t′ ⊆ Z) m
               → P ds (relamS t γ q p m) ⊆ Z
-    relamS-ok {g = g} t γ q p (just t′) hf hq hp ht = relamG-ok t γ q p t′ (gd? g t′) hf hq hp ht
+    relamS-ok {g = g} t γ q p (just t′) hf hq hp ht = relamG-ok t γ q p (kt t′) (gd? g (kt t′)) hf hq hp (kt-ok ds t′ ht)
     relamS-ok t γ q p nothing hf hq hp ht = ⊆++ hf hq
 
     relamω-ok : ∀ {E S g Y A B} (t : Tm Γ Y A B) (γ : Gd g t) (q : Tm Γ E S Y) m → KnownOps ds q m
@@ -280,49 +516,15 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
       relamS-ok t γ q p (sub k t) hf hq (λ m → hq (pq m)) (go-ok ds t k (l⊆ hf) (λ m → hq (kq m)))
     relamω-ok t γ q nothing _ hf hq = ⊆++ hf hq
 
-  -- a composite, at its optimised parts
+  -- a composite, at its optimised parts (by the head's view, `CoreOpt.KnownTag.compV`)
+  optV-ok : ∀ {E A B C} (f : Tm Γ E B C) (q : Tm Γ E A B) (v : CompV f) → P ds f ⊆ Z → P ds q ⊆ Z → P ds (optV f q v) ⊆ Z
+  optV-ok _ q (cv-lamω t γ) hf hq = relamω-ok t γ q (known? q) (known-ok ds q) hf hq
+  optV-ok f q (cv-case g h) hf hq = ktC-ok ds f q (cv-case g h) hf hq
+  optV-ok f q (cv-lift t) hf hq   = ktC-ok ds f q (cv-lift t) hf hq
+  optV-ok f q cv-other hf hq      = ktC-ok ds f q cv-other hf hq
+
   comp-ok : ∀ {E A B C} (f : Tm Γ E B C) (q : Tm Γ E A B) → P ds f ⊆ Z → P ds q ⊆ Z → P ds (optComp f q) ⊆ Z
-  comp-ok (llamω t γ) q hf hq   = relamω-ok t γ q (known? q) (known-ok ds q) hf hq
-  comp-ok lid q hf hq           = ⊆++ hf hq
-  comp-ok (f ∘l g) q hf hq      = ⊆++ hf hq
-  comp-ok (f ⊗l g) q hf hq      = ⊆++ hf hq
-  comp-ok ρl q hf hq            = ⊆++ hf hq
-  comp-ok ρl⁻ q hf hq           = ⊆++ hf hq
-  comp-ok lul q hf hq           = ⊆++ hf hq
-  comp-ok lul⁻ q hf hq          = ⊆++ hf hq
-  comp-ok lassoc q hf hq        = ⊆++ hf hq
-  comp-ok lassoc⁻ q hf hq       = ⊆++ hf hq
-  comp-ok lswap q hf hq         = ⊆++ hf hq
-  comp-ok dup q hf hq           = ⊆++ hf hq
-  comp-ok drop q hf hq          = ⊆++ hf hq
-  comp-ok linl q hf hq          = ⊆++ hf hq
-  comp-ok linr q hf hq          = ⊆++ hf hq
-  comp-ok (lcase f g) q hf hq   = ⊆++ hf hq
-  comp-ok lzero q hf hq         = ⊆++ hf hq
-  comp-ok ldist q hf hq         = ⊆++ hf hq
-  comp-ok lIn q hf hq           = ⊆++ hf hq
-  comp-ok lOutμ q hf hq         = ⊆++ hf hq
-  comp-ok (lcata F w alg) q hf hq = ⊆++ hf hq
-  comp-ok (lclo F p) q hf hq    = ⊆++ hf hq
-  comp-ok (lapp p) q hf hq      = ⊆++ hf hq
-  comp-ok (lend b) q hf hq      = ⊆++ hf hq
-  comp-ok (blift f) q hf hq     = ⊆++ hf hq
-  comp-ok (bfst f) q hf hq      = ⊆++ hf hq
-  comp-ok (bsnd f) q hf hq      = ⊆++ hf hq
-  comp-ok (bcaseE f g) q hf hq  = ⊆++ hf hq
-  comp-ok (bout f) q hf hq      = ⊆++ hf hq
-  comp-ok bcopy q hf hq         = ⊆++ hf hq
-  comp-ok (bapp p) q hf hq      = ⊆++ hf hq
-  comp-ok (llam b γ) q hf hq    = ⊆++ hf hq
-  comp-ok lev q hf hq           = ⊆++ hf hq
-  comp-ok bev q hf hq           = ⊆++ hf hq
-  comp-ok (llamωᶜ b γ) q hf hq  = ⊆++ hf hq
-  comp-ok levω q hf hq          = ⊆++ hf hq
-  comp-ok lunf q hf hq          = ⊆++ hf hq
-  comp-ok lout q hf hq          = ⊆++ hf hq
-  comp-ok (lconst v) q hf hq    = ⊆++ hf hq
-  comp-ok (lop s) q hf hq       = ⊆++ hf hq
-  comp-ok (liter f β) q hf hq   = ⊆++ hf hq
+  comp-ok f q hf hq = optV-ok f q (compV f) hf hq
 
 -- ★ the optimised term's ops (at any table) among the original's
 module _ {Γ} (ds ds′ : Defs Γ) where
