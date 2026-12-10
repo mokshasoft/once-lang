@@ -124,7 +124,8 @@ record Owed (NL NC : Setting → Set₁) : Set₁ where
     -- the slot path: stated, owed (plan 0.123 B.0; the image level of `NoCopy` is proved, D501)
     no-leak-slot        : ∀ a inl → NL (setting slot a inl)
     no-copy-slot        : ∀ a inl → NC (setting slot a inl)
-    -- `--vcode` (every inlining choice and allocator setting): owed
+    -- `--vcode` (every inlining choice and allocator setting): owed. (D761: `Frees` states each
+    -- free instruction, so the chain free `--vcode` emits, D633, counts; route 2′, a plan item)
     no-leak-vcode       : ∀ all a inl → NL (setting (vcode all) a inl)
     no-copy-vcode       : ∀ all a inl → NC (setting (vcode all) a inl)
 

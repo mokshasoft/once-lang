@@ -4,7 +4,8 @@
 ------------------------------------------------------------------------
 -- Once.Implementation — the implementation Spec (plan 0.138 §5, plan 0.123
 -- B.0.9): the claims that constrain the compiler but not the meaning, stated
--- beside `correct`. STATEMENTS ONLY: nothing here is proved or postulated,
+-- beside `correct`. STATEMENTS ONLY: nothing here is proved or postulated
+-- (but `Run.frees-heap`, a definitional check of `Frees`' statement, D761),
 -- and nothing but `Once.Certified` imports it (`make implementation-gate`).
 -- A claim's proof lives elsewhere and becomes a field of `CertifiedBuild`.
 --
@@ -37,6 +38,21 @@
 -- (`next-heap-ref`), so the block step k allocates is named by the counter at
 -- k: the n-th allocation of the run, unique and never reused.
 --
+-- A FREE IS STATED PER INSTRUCTION (D761, the user, 2026-12-10). `FreedBy i fs r`
+-- says which blocks executing `i` in state `fs` frees, by one clause per
+-- `AbstractInstr` constructor and no catch-all: a new instruction breaks this
+-- definition's coverage until its free behaviour is stated, so no free form
+-- can slip past the claim (as `Cases` does for the driver's paths, T4e). Two
+-- instructions free: `instr-free-heap` (the block `Input1` points into) and
+-- `instr-free-chain` (D633/D640, `--vcode`'s batched free of a consumed list:
+-- every block on the walk from `Output`'s block along word `free-link` to
+-- `Input1`'s, `InChain`, the walk `AbstractExec.chainFree` makes). The user kept
+-- the batched chain free (it saves memory bandwidth and code size) and chose
+-- this structural statement over a semantic one (a `freed` mark flipping),
+-- which would hide a double free from `frees-live`. Each case names concrete
+-- blocks, whether or not the machine's gate then accepts the free, so a free of
+-- a dead block is still a `Frees` of a non-live one.
+--
 -- THE CLAIM, for every run from an entry state of every program image the
 -- compiler emits (D429 amended, D474: a safety claim, at every step):
 --   * every free hits a live block (allocated, not freed since), so a block
@@ -55,6 +71,7 @@
 module Once.Implementation where
 
 open import Data.Bool using (true; false)
+open import Data.Empty using (⊥)
 open import Data.List using (List)
 open import Data.Maybe using (just)
 open import Data.Nat using (ℕ; _<_; _≤_)
@@ -121,10 +138,40 @@ module Run (FS : FrameSemantics) (prog : AbstractTrace) where
   Allocates fs₀ k r = Σ ℕ (λ n → Executes fs₀ k (instr-alloc-heap n))
                     × next-heap-ref (falloc (at fs₀ k)) ≡ r
 
-  -- Step k frees block r: a free of the block `Input1` points into.
+  -- D761: block r is on the chain `instr-free-chain` frees in state s: from `v`'s block (`Output`'s)
+  -- along each block's word `free-link` (`linkOf`, read as `chainFree` reads it) to `l`'s block
+  -- (`Input1`'s), inclusive. The walk is read in s, before the free: `chainFree` reads each block's
+  -- link before it clears that block and faults on a block it already freed (D640's gate), so up to
+  -- a fault the two walks agree.
+  data InChain (s : LocState FS) (l : StoredValue FS) : StoredValue FS → ℕ → Set where
+    c-here : ∀ {v r} → PointsTo v r → InChain s l v r
+    c-next : ∀ {v nx r} → AbstractExec.sameBlock {FS} (AbstractExec.heapRefOf {FS} v) (AbstractExec.heapRefOf {FS} l) ≡ false
+           → AbstractExec.linkOf {FS} v s ≡ just nx → InChain s l nx r → InChain s l v r
+
+  -- ★ D761: executing i in state fs frees block r. One clause per instruction, no catch-all: a new
+  -- instruction breaks coverage here until its free behaviour is stated.
+  FreedBy : AbstractInstr → FlatState → ℕ → Set
+  FreedBy (instr-load _ _)       fs r = ⊥
+  FreedBy (instr-store _ _)      fs r = ⊥
+  FreedBy instr-call-closure     fs r = ⊥
+  FreedBy (instr-sigop _)        fs r = ⊥
+  FreedBy instr-save-closure-reg fs r = ⊥
+  FreedBy (instr-alloc-heap _)   fs r = ⊥
+  FreedBy (instr-reg-op _)       fs r = ⊥
+  FreedBy (instr-ctrl _)         fs r = ⊥
+  FreedBy (instr-free-heap _)    fs r = PointsTo (readReg (regs (floc fs)) Input1) r
+  FreedBy (instr-room _)         fs r = ⊥
+  FreedBy (instr-free-chain _)   fs r = InChain (floc fs) (readReg (regs (floc fs)) Input1) (readReg (regs (floc fs)) Output) r
+
+  -- Step k frees block r: the instruction it executes frees r.
   Frees : FlatState → ℕ → ℕ → Set
-  Frees fs₀ k r = Σ ℕ (λ n → Executes fs₀ k (instr-free-heap n))
-                × PointsTo (readReg (regs (floc (at fs₀ k))) Input1) r
+  Frees fs₀ k r = Σ AbstractInstr (λ i → Executes fs₀ k i × FreedBy i (at fs₀ k) r)
+
+  -- (the statement's sanity check, definitional: a free of the block `Input1` points into, the form
+  -- before D761, is a `Frees`)
+  frees-heap : ∀ fs₀ k r → Σ ℕ (λ n → Executes fs₀ k (instr-free-heap n))
+             → PointsTo (readReg (regs (floc (at fs₀ k))) Input1) r → Frees fs₀ k r
+  frees-heap fs₀ k r (n , ex) p = instr-free-heap n , ex , p
 
   -- Block r is live at k: allocated by an earlier step, freed by none since.
   Live : FlatState → ℕ → ℕ → Set
