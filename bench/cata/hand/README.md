@@ -218,3 +218,20 @@ Every row has its ideal code in D621's layout; the list variants show that chunk
 beat it. Still to try before choosing the representation: growing chunks (memory for short lists) and
 SIMD over full chunks (x86-64-v3); then one representation that
 works with the ABI and everything else (the user, 2026-12-05), and the compiler change once.
+
+## T4c rows 2 and 3 on all three arches (2026-12-10; ../results-2026-12-10-map-ana.txt)
+
+`x86_32/` and `riscv64/` hold the same rows by hand for those arches: `list-common.s` (the build, `sumL`, `chk`, and
+inlined size-class alloc with the free list in `%edi` / `s3`, Once's frontier `%esi` / `s2` as the bump), `list-map.s`,
+and `build.s`. `run-arch.sh ARCH [ROW...]` runs them against C (`../c/freestanding/`: the rows built without a C library)
+and against `once build --vcode` for that arch. x86_32 runs natively under perf. riscv64 runs under qemu, and its count
+is the exact number of executed instructions, with no cycles. `build.s` (x86_64 and both others) is the `ana` row:
+list.main.once's loop by hand, with `run` = `sumL`. `../c/build.c` is its C.
+
+- **list-map** (`list-map-target.md`): owned in place, 6 instructions per element on x86_64 and x86_32 and 7 on
+  riscv64 RV64I (6 with Zba). Borrowed destination passing: 16 / 15 / 13. Whole program, hand / `c-null`
+  instructions: 0.67–0.88. Once `--vcode` today is 459 (x86_64), 529 (x86_32) and 685 (riscv64) per element owned.
+- **build** (`build-target.md`): the round is 13 / 12 / 9, and 9 / 8 / 8 versioned on the free list (`SPLITFL`, the
+  shape gcc gives the C). Once `--vcode` today spends 236 per round on x86_64, almost all of it in the step's two
+  closure cells and the indirect call. The linear core runs each iteration as its own round (`build-target.md` §0,
+  cited).

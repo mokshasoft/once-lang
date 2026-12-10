@@ -73,6 +73,7 @@
 .endm
 
 .section .text
+.ifndef OWN_MAIN                 # build.s: a once_main of its own (the `ana` row)
 .globl once_main
 once_main:
     xorl %r14d, %r14d
@@ -111,6 +112,7 @@ once_main:
     movq %rax, %rdi
     andl $255, %edi
     call once_15Interpretations_5Linux_8Syscalls_4exit
+.endif
 
 # [1 .. N]: N consed first onto nil (the main's `ana` server loop, fused). A bool-* row sets
 # BOOL_Z (the monoid's zero, a `Unit + Unit` tag: 0 for and, 1 for or) before the include: its

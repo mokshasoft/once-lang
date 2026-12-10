@@ -60,6 +60,7 @@ static long chkL(L *l) {             /* general: payloads down onto the stack, f
 static void freeL(L *l) { while (ISC(l)) { L *n = l->next; PFREE(l); l = n; } PFREE(l); }
 #endif
 
+#ifndef LIST_OWN_MAIN   /* build.c: a main of its own (the `ana` row) */
 static long run(L *xs);
 #ifdef TIMING
 /* the row alone: TSC ticks around run, written to fd 3 (hand/run.sh) */
@@ -73,4 +74,5 @@ int main(void) {
 }
 #else
 int main(void) { return (int)(run(build()) % 256); }
+#endif
 #endif
