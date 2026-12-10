@@ -1,11 +1,20 @@
-// ======================================================================
-// Command-line Argument Access - x86_64 Implementation
-// ======================================================================
-//
-// Provides access to argc/argv by reading /proc/self/cmdline at startup.
-// Uses a constructor function to parse arguments before main().
-//
-// ======================================================================
+# ======================================================================
+# Command-line Argument Access - x86_64 Implementation
+# ======================================================================
+#
+# Provides access to argc/argv by reading /proc/self/cmdline.
+#
+# The image is linked without a C runtime, so no .init_array constructor
+# ever runs (before 0.111 S2.5 argc/argn answered 0): the table is filled
+# lazily, by the first argc/argv/argn call (g_argv_ready).
+#
+# Convention (Once.Spec.ABI, D767): `Act Unit Int`: the argument is
+# absent (rdi not read), the answer in rax; rbx rbp r12-r15 rsp
+# preserved (once_argv_init saves the ones it uses); at most 8 words of
+# stack below the call-site rsp. The table lives in this file's .bss
+# (the stub's own state, not the program's Owned memory, design 2.6).
+#
+# ======================================================================
 
 .text
 .align 16
@@ -21,18 +30,20 @@
 .equ MAX_ARGS,      256
 .equ CMDLINE_SIZE,  4096
 
-// ======================================================================
-// Data Section
-// ======================================================================
+# ======================================================================
+# Data Section
+# ======================================================================
 
 .section .bss
 .align 8
+g_argv_ready:
+    .space 8                    # 0 until once_argv_init has run
 g_argc:
-    .space 8                    // int64_t
+    .space 8                    # int64_t
 g_argv:
-    .space 8 * MAX_ARGS         // char* array
+    .space 8 * MAX_ARGS         # char* array
 g_cmdline_buf:
-    .space CMDLINE_SIZE         // raw cmdline buffer
+    .space CMDLINE_SIZE         # raw cmdline buffer
 
 .section .rodata
 .align 1
@@ -41,19 +52,21 @@ g_cmdline_buf:
 
 .text
 
-// ======================================================================
-// Initialization (constructor)
-// ======================================================================
+# ======================================================================
+# Initialization (lazy, on the first query)
+# ======================================================================
 
-.section .init_array,"aw"
-.align 8
-    .quad once_argv_init
+# ----------------------------------------------------------------------
+# .Largv_ensure - run once_argv_init unless it has run (tail call)
+# ----------------------------------------------------------------------
+.Largv_ensure:
+    cmpq    $0, g_argv_ready(%rip)
+    je      once_argv_init
+    ret
 
-.text
-
-// ----------------------------------------------------------------------
-// once_argv_init - Parse /proc/self/cmdline at startup
-// ----------------------------------------------------------------------
+# ----------------------------------------------------------------------
+# once_argv_init - Parse /proc/self/cmdline
+# ----------------------------------------------------------------------
 .type once_argv_init, @function
 once_argv_init:
     push    %rbp
@@ -63,7 +76,7 @@ once_argv_init:
     push    %r14
     push    %r15
 
-    // Open /proc/self/cmdline
+    # Open /proc/self/cmdline
     lea     .Lprocpath(%rip), %rdi
     mov     $O_RDONLY, %esi
     xor     %edx, %edx
@@ -73,18 +86,18 @@ once_argv_init:
     test    %rax, %rax
     js      .init_done
 
-    mov     %rax, %r12              // r12 = fd
+    mov     %rax, %r12              # r12 = fd
 
-    // Read cmdline
+    # Read cmdline
     mov     %r12, %rdi
     lea     g_cmdline_buf(%rip), %rsi
     mov     $CMDLINE_SIZE - 1, %edx
     mov     $SYS_read, %rax
     syscall
 
-    mov     %rax, %r13              // r13 = bytes read
+    mov     %rax, %r13              # r13 = bytes read
 
-    // Close fd
+    # Close fd
     mov     %r12, %rdi
     mov     $SYS_close, %rax
     syscall
@@ -92,13 +105,13 @@ once_argv_init:
     test    %r13, %r13
     jle     .init_done
 
-    // Null-terminate
+    # Null-terminate
     lea     g_cmdline_buf(%rip), %r14
     movb    $0, (%r14,%r13)
 
-    // Parse null-separated arguments
-    xor     %r15d, %r15d            // r15 = argc = 0
-    xor     %rcx, %rcx              // rcx = position
+    # Parse null-separated arguments
+    xor     %r15d, %r15d            # r15 = argc = 0
+    xor     %rcx, %rcx              # rcx = position
 
 .parse_loop:
     cmp     %r13, %rcx
@@ -106,18 +119,18 @@ once_argv_init:
     cmp     $MAX_ARGS, %r15d
     jge     .parse_done
 
-    // Skip leading nulls
+    # Skip leading nulls
     movzbl  (%r14,%rcx), %eax
     test    %al, %al
     jz      .skip_null
 
-    // Found start of argument
+    # Found start of argument
     lea     (%r14,%rcx), %rax
     lea     g_argv(%rip), %rdx
     mov     %rax, (%rdx,%r15,8)
     inc     %r15
 
-    // Skip to end of argument
+    # Skip to end of argument
 .skip_arg:
     inc     %rcx
     cmp     %r13, %rcx
@@ -132,11 +145,12 @@ once_argv_init:
     jmp     .parse_loop
 
 .parse_done:
-    // Store argc
+    # Store argc
     lea     g_argc(%rip), %rax
     mov     %r15, (%rax)
 
 .init_done:
+    movq    $1, g_argv_ready(%rip)
     pop     %r15
     pop     %r14
     pop     %r13
@@ -145,38 +159,42 @@ once_argv_init:
     ret
 .size once_argv_init, .-once_argv_init
 
-// ======================================================================
-// Public Functions
-// ======================================================================
+# ======================================================================
+# Public Functions
+# ======================================================================
 
-// ----------------------------------------------------------------------
-// argc - Get argument count
-// ----------------------------------------------------------------------
-// Input: Unit (ignored) in rdi
-// Output: int64 in rax
+# ----------------------------------------------------------------------
+# argc - Get argument count
+# ----------------------------------------------------------------------
+# Input: Unit (ignored) in rdi
+# Output: int64 in rax
 .global argc
 .type argc, @function
 argc:
+    call    .Largv_ensure
     lea     g_argc(%rip), %rax
     mov     (%rax), %rax
     ret
 .size argc, .-argc
 
-// ----------------------------------------------------------------------
-// argv - Get argument at index
-// ----------------------------------------------------------------------
-// Input: int64 index in rdi
-// Output: OnceString (data, len) in rax (pointer to struct)
-//
-// Note: Returns struct by value. On x86_64, small structs are returned
-// in rax:rdx. We return data in rax, len in rdx.
+# ----------------------------------------------------------------------
+# argv - Get argument at index
+# ----------------------------------------------------------------------
+# Input: int64 index in rdi
+# Output: OnceString (data, len) in rax (pointer to struct)
+#
+# Note: Returns struct by value. On x86_64, small structs are returned
+# in rax:rdx. We return data in rax, len in rdx.
 .global argv
 .type argv, @function
 argv:
+    push    %rdi
+    call    .Largv_ensure
+    pop     %rdi
     push    %rbp
     mov     %rsp, %rbp
 
-    // Check bounds: 0 <= idx < g_argc
+    # Check bounds: 0 <= idx < g_argc
     test    %rdi, %rdi
     js      .argv_empty
 
@@ -184,15 +202,15 @@ argv:
     cmp     (%rax), %rdi
     jge     .argv_empty
 
-    // Get pointer: g_argv[idx]
+    # Get pointer: g_argv[idx]
     lea     g_argv(%rip), %rax
-    mov     (%rax,%rdi,8), %rax     // rax = g_argv[idx]
+    mov     (%rax,%rdi,8), %rax     # rax = g_argv[idx]
     test    %rax, %rax
     jz      .argv_empty
 
-    // Calculate length (strlen)
-    mov     %rax, %rcx              // save pointer
-    xor     %edx, %edx              // len = 0
+    # Calculate length (strlen)
+    mov     %rax, %rcx              # save pointer
+    xor     %edx, %edx              # len = 0
 .strlen_loop:
     movzbl  (%rax,%rdx), %esi
     test    %sil, %sil
@@ -201,8 +219,8 @@ argv:
     jmp     .strlen_loop
 
 .strlen_done:
-    mov     %rcx, %rax              // rax = data pointer
-    // rdx already has length
+    mov     %rcx, %rax              # rax = data pointer
+    # rdx already has length
     pop     %rbp
     ret
 
@@ -219,37 +237,38 @@ argv:
 
 .text
 
-// ----------------------------------------------------------------------
-// argn - Get first argument as integer
-// ----------------------------------------------------------------------
-// Input: Unit (ignored) in rdi
-// Output: int64 in rax
-//
-// Parses argv[1] as integer, returns 0 if not available or invalid.
+# ----------------------------------------------------------------------
+# argn - Get first argument as integer
+# ----------------------------------------------------------------------
+# Input: Unit (ignored) in rdi
+# Output: int64 in rax
+#
+# Parses argv[1] as integer, returns 0 if not available or invalid.
 .global argn
 .type argn, @function
 argn:
+    call    .Largv_ensure
     push    %rbp
     mov     %rsp, %rbp
     push    %r12
 
-    // Check if argc >= 2
+    # Check if argc >= 2
     lea     g_argc(%rip), %rax
     mov     (%rax), %rax
     cmp     $2, %rax
     jl      .argn_zero
 
-    // Get argv[1]
+    # Get argv[1]
     lea     g_argv(%rip), %rax
-    mov     8(%rax), %rdi           // rdi = g_argv[1]
+    mov     8(%rax), %rdi           # rdi = g_argv[1]
     test    %rdi, %rdi
     jz      .argn_zero
 
-    // Parse as integer (simple atoll)
-    xor     %rax, %rax              // result = 0
-    xor     %r12d, %r12d            // negative flag = 0
+    # Parse as integer (simple atoll)
+    xor     %rax, %rax              # result = 0
+    xor     %r12d, %r12d            # negative flag = 0
 
-    // Check for negative
+    # Check for negative
     movzbl  (%rdi), %ecx
     cmp     $'-', %cl
     jne     .atoll_loop
@@ -261,12 +280,12 @@ argn:
     test    %cl, %cl
     jz      .atoll_done
 
-    // Check if digit
+    # Check if digit
     sub     $'0', %cl
     cmp     $9, %cl
     ja      .atoll_done
 
-    // result = result * 10 + digit
+    # result = result * 10 + digit
     imul    $10, %rax, %rax
     movzbl  %cl, %ecx
     add     %rcx, %rax
@@ -275,7 +294,7 @@ argn:
     jmp     .atoll_loop
 
 .atoll_done:
-    // Apply sign
+    # Apply sign
     test    %r12d, %r12d
     jz      .argn_return
     neg     %rax
@@ -292,4 +311,4 @@ argn:
     ret
 .size argn, .-argn
 
-#endif // ONCE_LINUX_X86_64_ARGV_DEFINED
+#endif # ONCE_LINUX_X86_64_ARGV_DEFINED

@@ -16,10 +16,12 @@
 #   rax: return value (pointer to tuple for multi-return)
 #   rbx, rbp, r12-r15: callee-saved
 #
-# Once tuple layout (nested pairs):
-#   (a, b, c) = (a, (b, c))
-#   Each pair: [fst: 8 bytes][snd: 8 bytes]
-#   Access: mov reg, [ptr] for fst, mov reg, [ptr+8] for snd
+# Once tuple layout (Once.Spec.ABI.Layout, D767): a tuple argument is ONE
+# flat block of words, no inner pointers:
+#   (a, b, c) = [a][b][c] at 0, 8, 16(%rdi)
+# Only stubs declared by a signature in Syscalls.once are reachable from
+# Once; the undeclared ones below (bind, send, ...) still describe their
+# own nested layouts and are not part of the convention.
 #
 # OnceString/OnceBuffer layout:
 #   { data: ptr, len: size_t } = 16 bytes
@@ -675,17 +677,14 @@ chroot:
 #----------------------------------------------------------------------
 #lseek - Seek in file
 #----------------------------------------------------------------------
-#Input: (fd, (offset, whence))
+#Input: (fd, offset, whence), the flat block [fd, offset, whence] at rdi
 #Output: Int (new position or -errno)
 .global lseek
 .type lseek, @function
 lseek:
-    mov     (%rdi), %r8         #r8 = fd
-    mov     8(%rdi), %r9        #r9 = ptr to (offset, whence)
-
-    mov     %r8, %rdi           #rdi = fd
-    mov     (%r9), %rsi         #rsi = offset
-    mov     8(%r9), %rdx        #rdx = whence
+    mov     8(%rdi), %rsi       #rsi = offset
+    mov     16(%rdi), %rdx      #rdx = whence
+    mov     (%rdi), %rdi        #rdi = fd
 
     mov     $SYS_lseek, %rax
     syscall
@@ -1031,17 +1030,14 @@ pipe:
 #----------------------------------------------------------------------
 #socket - Create socket
 #----------------------------------------------------------------------
-#Input: (domain, (type, protocol))
+#Input: (domain, type, protocol), the flat block [domain, type, protocol] at rdi
 #Output: Int (fd or -errno)
 .global socket
 .type socket, @function
 socket:
-    mov     (%rdi), %r8         #r8 = domain
-    mov     8(%rdi), %r9        #r9 = ptr to (type, protocol)
-
-    mov     %r8, %rdi           #rdi = domain
-    mov     (%r9), %rsi         #rsi = type
-    mov     8(%r9), %rdx        #rdx = protocol
+    mov     8(%rdi), %rsi       #rsi = type
+    mov     16(%rdi), %rdx      #rdx = protocol
+    mov     (%rdi), %rdi        #rdi = domain
 
     mov     $SYS_socket, %rax
     syscall
