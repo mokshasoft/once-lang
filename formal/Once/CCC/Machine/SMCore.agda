@@ -64,7 +64,8 @@ import Once.Spec.Type as Ty
 open import Once.Semantics.Machine using (LitPayload; module Value)
 open Value using (⟦_⟧)
 open import Once.IR.Semantics.Boundary using (atTarget)
-open import Once.SigOp.Info using (SigOpInfo; semM; effect; EffectShape; Pure; Emits; Halts; Answers; module SigOpInfo)
+open import Once.SigOp.Info using (SigOpInfo; semM; effect; EffectShape; Pure; Emits; Halts; Answers; module SigOpInfo
+                                  ; SigOpSem; blockV; primV; Internal; External; int-block; int-prim; sigop-owner)
 open SigOpInfo using (name; baseA)
 open import Once.Res using (Res; stopped; returns)
 
@@ -329,12 +330,18 @@ Gp i   ≟R Gp j   = Relation.Nullary.Decidable.map′ (cong Gp) gp-inj (i ≟ j
 -- Plan 0.159 R4 (D529): the register file `gp`, and its VALIDITY bits `gp-ok`
 -- — a write sets a register's bit, a call clears them all (caller-saved), and
 -- reading a register whose bit is clear is a fault (the instruction's gate).
+-- Plan 0.111 S3a (D769): `Input1` and `Output` have their bits too (`in1-ok`,
+-- `out-ok`). An EXTERNAL call clears `in1-ok` (the argument register is
+-- caller-saved under every convention, `Once.Spec.ABI.Frame`) and leaves
+-- `out-ok` set only when the answer has a word in the return register
+-- (`sigop-regs`); every other write sets the written register's bit.
 record Registers (FS : FrameSemantics) : Set where
   constructor mkRegs
   field
     input1 output : StoredValue FS
     gp            : ℕ → StoredValue FS
     gp-ok         : ℕ → Bool
+    in1-ok out-ok : Bool
 
 open Registers
 
@@ -348,19 +355,64 @@ readReg r Output = output r
 readReg r (Gp i) = gp r i
 
 writeReg : ∀ {FS} → Registers FS → AbstractReg → StoredValue FS → Registers FS
-writeReg r Input1 v = record r { input1 = v }
-writeReg r Output v = record r { output = v }
+writeReg r Input1 v = record r { input1 = v ; in1-ok = true }
+writeReg r Output v = record r { output = v ; out-ok = true }
 writeReg r (Gp i) v = record r { gp = gp-upd i v (gp r) ; gp-ok = gp-upd i true (gp-ok r) }
 
--- a register's validity: `Input1`/`Output` always; `Gp i` by its bit
+-- a register's validity: its bit (D529; `Input1`/`Output` since D769)
 reg-ok : ∀ {FS} → Registers FS → AbstractReg → Bool
-reg-ok r Input1 = true
-reg-ok r Output = true
+reg-ok r Input1 = in1-ok r
+reg-ok r Output = out-ok r
 reg-ok r (Gp i) = gp-ok r i
 
 -- a call clobbers every `Gp` (D524 (5) phase 1: all caller-saved)
 clear-gp : ∀ {FS} → Registers FS → Registers FS
 clear-gp r = record r { gp-ok = λ _ → false }
+
+-- Plan 0.111 S3a (D769): WHAT AN EXTERNAL CALL LEAVES IN THE ROLES. The callee
+-- is someone else's code (`Once.Spec.ABI.Call.Callee`): its `Frame` keeps the
+-- convention's preserved registers and nothing else, so the argument register
+-- holds some word afterwards (`in1-ok` cleared) and the return register holds
+-- the answer only when the answer has a word there (`w`: a scalar, or a block's
+-- destination, which the callee returns, D767 D4); `Unit` leaves it unread.
+-- An INTERNAL SigOp is Once's own code (`ArithRun`: every role but `Output`
+-- kept), so its registers are the write alone. Only the BITS depend on the
+-- owner: every value projects through `sigop-regs` by reduction, whoever owns
+-- the SigOp.
+bit-after : ∀ {A B : Type} {s : SigOpSem A B} → Internal s ⊎ External s → Bool → Bool → Bool
+bit-after (inj₁ _) kept ext = kept
+bit-after (inj₂ _) kept ext = ext
+
+-- the answer has a word in the return register: a scalar, or a block's address
+ans-word : Type → Bool
+ans-word Int        = true
+ans-word Float      = true
+ans-word (A * B)    = true
+ans-word (A Ty.+ B) = true
+{-# CATCHALL #-}
+ans-word _          = false
+
+sigop-regs : ∀ {FS} {A B : Type} → SigOpInfo A B → Registers FS → Registers FS
+sigop-regs {B = B} si r =
+  record r { in1-ok = bit-after (sigop-owner (SigOpInfo.sem si)) (in1-ok r) false
+           ; out-ok = bit-after (sigop-owner (SigOpInfo.sem si)) (out-ok r) (ans-word B) }
+
+-- an internal SigOp's registers are its write alone
+sigop-regs-int : ∀ {FS} {A B : Type} (si : SigOpInfo A B) → Internal (SigOpInfo.sem si)
+               → (r : Registers FS) → sigop-regs si r ≡ r
+sigop-regs-int {B = B} si i r = go (SigOpInfo.sem si) i
+  where go : ∀ (s : SigOpSem _ B) → Internal s
+           → record r { in1-ok = bit-after (sigop-owner s) (in1-ok r) false
+                      ; out-ok = bit-after (sigop-owner s) (out-ok r) (ans-word B) } ≡ r
+        go .(blockV _ _ _) int-block = refl
+        go .(primV _)      int-prim  = refl
+
+-- the values are the write's, whoever owns the SigOp
+sigop-regs-read : ∀ {FS} {A B : Type} (si : SigOpInfo A B) (r : Registers FS) x
+                → readReg (sigop-regs si r) x ≡ readReg r x
+sigop-regs-read si r Input1 = refl
+sigop-regs-read si r Output = refl
+sigop-regs-read si r (Gp i) = refl
 
 private
   ≡ᵇ-refl : ∀ i → (i ≡ᵇ i) ≡ true
@@ -383,13 +435,13 @@ gp-upd-other i j v f ne = cong (λ b → if b then v else f j) (≡ᵇ-ne j i ne
 writeReg-ok : ∀ {FS} (rg rg′ : Registers FS) dst v v′ → (∀ r → reg-ok rg′ r ≡ reg-ok rg r)
             → ∀ r → reg-ok (writeReg rg′ dst v′) r ≡ reg-ok (writeReg rg dst v) r
 writeReg-ok rg rg′ Input1 v v′ e Input1 = refl
-writeReg-ok rg rg′ Input1 v v′ e Output = refl
+writeReg-ok rg rg′ Input1 v v′ e Output = e Output
 writeReg-ok rg rg′ Input1 v v′ e (Gp i) = e (Gp i)
-writeReg-ok rg rg′ Output v v′ e Input1 = refl
+writeReg-ok rg rg′ Output v v′ e Input1 = e Input1
 writeReg-ok rg rg′ Output v v′ e Output = refl
 writeReg-ok rg rg′ Output v v′ e (Gp i) = e (Gp i)
-writeReg-ok rg rg′ (Gp j) v v′ e Input1 = refl
-writeReg-ok rg rg′ (Gp j) v v′ e Output = refl
+writeReg-ok rg rg′ (Gp j) v v′ e Input1 = e Input1
+writeReg-ok rg rg′ (Gp j) v v′ e Output = e Output
 writeReg-ok rg rg′ (Gp j) v v′ e (Gp i) = cong (λ b → if i ≡ᵇ j then true else b) (e (Gp i))
 
 -- Key lemma: writing to one register preserves others
@@ -2192,12 +2244,18 @@ module AbstractExec {FS : FrameSemantics} where
   ans-had-just true  (just _) _ = refl
   ans-had-just true  nothing  _ = refl
 
+  -- D769 (plan 0.111 S3a): the registers it reads were written (D641's check):
+  -- the argument's, and the destination's when the answer is in memory
+  sigop-regs-ok : Type → LocState FS → Bool
+  sigop-regs-ok B s = reg-ok (regs s) Input1 ∧ (not (in-memory? B) ∨ reg-ok (regs s) Output)
+
   -- ★ the gate: the argument's window, the answer's buffer, and (D751) the answer there
   sigop-gate : ∀ {A B} → AllocState {FS} → SigOpInfo A B → LocState FS → Bool
   sigop-gate {A} {B} al si s =
-    range-ok (live-frames al) (arg-words (baseA si)) (readReg (regs s) Input1)
-    ∧ (ans-ok (live-frames al) (ans-words B) (readReg (regs s) Output)
-       ∧ ans-had {B} (in-memory? B) (sv-as-loc (readReg (regs s) Output)) (sigop-answer si s))
+    sigop-regs-ok B s ∧
+    (range-ok (live-frames al) (arg-words (baseA si)) (readReg (regs s) Input1)
+     ∧ (ans-ok (live-frames al) (ans-words B) (readReg (regs s) Output)
+        ∧ ans-had {B} (in-memory? B) (sv-as-loc (readReg (regs s) Output)) (sigop-answer si s)))
 
   sigop-store : ∀ {A B} → SigOpInfo A B → LocState FS → LocState FS
   sigop-store {B = B} si s =
@@ -2618,8 +2676,10 @@ module AbstractExec {FS : FrameSemantics} where
   -- postulates.
   -- D451: a structured answer's words are stored (`sigop-store`: the memory
   -- only; every other field is the state's own).
+  -- D769 (plan 0.111 S3a): an external one leaves `Input1` unread, and `Output`
+  -- too when the answer has no word (`sigop-regs`)
   exec-abstract (instr-sigop si) s alloc =
-    record s { regs     = writeReg (regs s) Output (exec-sigop-output si s)
+    record s { regs     = sigop-regs si (writeReg (regs s) Output (exec-sigop-output si s))
              ; stackMem = stackMem (sigop-store si s)
              ; heapMem  = heapMem (sigop-store si s)
              ; halted   = exec-sigop-halts si s ∨ not (sigop-gate alloc si s)

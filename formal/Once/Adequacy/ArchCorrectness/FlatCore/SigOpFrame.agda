@@ -156,9 +156,9 @@ sigop-arith-corr₀ : ∀ {hv : HeapView} (prog : AbstractTrace) (fs : FlatState
                  → CompiledCorr hv prog (sigop-at fs si (floc fs)) s′
 sigop-arith-corr₀ {hv} prog fs s s′ si {W} {v} cc rm lk ar val hl pc′ = record
   { dataCorr = record
-      { in1-eq      = trans (ar-role ar role-in1 (λ ())) (CFC.FlatCorr.in1-eq corr)
+      { in1-eq      = λ ok → trans (ar-role ar role-in1 (λ ())) (CFC.FlatCorr.in1-eq corr ok)
       ; gp-eq       = λ i re ok → trans (ar-role ar (role-gp i) {re} (λ ())) (CFC.FlatCorr.gp-eq corr i re ok)
-      ; out-eq      = trans (ar-out ar) val
+      ; out-eq      = λ _ → trans (ar-out ar) val
       ; clos-eq     = trans (ar-role ar role-clos (λ ())) (CFC.FlatCorr.clos-eq corr)
       ; halt-eq     = trans (ar-halt ar) (trans (CFC.FlatCorr.halt-eq corr) (sym hl))
       ; sp-eq       = trans (ar-role ar role-sp (λ ())) (CFC.FlatCorr.sp-eq corr)
@@ -205,10 +205,11 @@ sigop-arith-corr₀ {hv} prog fs s s′ si {W} {v} cc rm lk ar val hl pc′ = re
 -- abstract side, the run supplies: no link is pending there (it is not an
 -- entry), and its Pure argument decoded (D392), so it does not halt.
 ------------------------------------------------------------------------
--- D451: a sigop whose answer is not in memory stores none (`sigop-store-id`)
+-- D451: a sigop whose answer is not in memory stores none (`sigop-store-id`);
+-- D769: an internal one's registers are its write alone (`sigop-regs-int`)
 sigop-arith-corr : ∀ {hv : HeapView} (prog : AbstractTrace) (fs : FlatState) (s s′ : State)
                      {A B} (si : SigOpInfo A B) {W v : ℕ}
-                 → in-memory? B ≡ false
+                 → Internal (sem si) → in-memory? B ≡ false
                  → CompiledCorr hv prog fs s
                  → hfront hv + W ≤ rreg s sp-reg
                  → flink fs ≡ nothing
@@ -217,9 +218,14 @@ sigop-arith-corr : ∀ {hv : HeapView} (prog : AbstractTrace) (fs : FlatState) (
                  → (exec-sigop-halts si (floc fs) Data.Bool.∨ Data.Bool.not (sigop-gate (falloc fs) si (floc fs))) ≡ halted (floc fs)
                  → xpc s′ ≡ blk-off prog (suc (fpc fs))
                  → CompiledCorr hv prog (flat-exec-instr (instr-sigop si) prog fs) s′
-sigop-arith-corr {hv} prog fs s s′ si nm cc rm lk ar val hl pc′ =
-  subst (λ x → CompiledCorr hv prog (sigop-at fs si x) s′) (sym (AbstractExec.sigop-store-id {FS} si (floc fs) nm))
-    (sigop-arith-corr₀ prog fs s s′ si cc rm lk ar val hl pc′)
+sigop-arith-corr {hv} prog fs s s′ si int nm cc rm lk ar val hl pc′ =
+  subst (λ R → CompiledCorr hv prog (sigop-on R) s′)
+        (sym (sigop-regs-int si int (writeReg (regs (floc fs)) Output (exec-sigop-output si (floc fs)))))
+    (subst (λ x → CompiledCorr hv prog (sigop-at fs si x) s′) (sym (AbstractExec.sigop-store-id {FS} si (floc fs) nm))
+      (sigop-arith-corr₀ prog fs s s′ si cc rm lk ar val hl pc′))
+  where
+    sigop-on : Registers FS → FlatState
+    sigop-on R = record (sigop-at fs si (AbstractExec.sigop-store {FS} si (floc fs))) { floc = record (floc (sigop-at fs si (AbstractExec.sigop-store {FS} si (floc fs)))) { regs = R } }
 
 private
   module CRL = RL o FS slot-size word-eq
@@ -243,7 +249,7 @@ sigop-arith-step : ∀ {hv : HeapView} (prog : AbstractTrace) (fs : FlatState) (
                  → xpc s′ ≡ blk-off prog (suc (fpc fs))
                  → CompiledCorr hv prog (flat-exec-instr (instr-sigop si) prog fs) s′
 sigop-arith-step prog fs s s′ si r int nm cc ftq h rm ar val pc′ =
-  sigop-arith-corr prog fs s s′ si nm cc rm
+  sigop-arith-corr prog fs s s′ si int nm cc rm
     (CRL.run-link-nothing prog fs r ftq (λ _ ()) (λ ℓ bb fe → clash (trans (sym ftq) fe)))
     ar val
     (trans (cong (λ g → exec-sigop-halts si (floc fs) Data.Bool.∨ Data.Bool.not g) (CRL.sigop-gated prog fs si r h ftq))

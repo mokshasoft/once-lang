@@ -427,13 +427,15 @@ pb-sigop-store : ∀ (bs : ℕ → ℕ) {A B} (si : SigOpInfo A B) (ls : LocStat
 pb-sigop-store bs si ls wf = sigop-store-keeps (PBInv bs) (λ s loc w pw p → pb-write-mem bs s loc w (pb-plain bs pw) p) si ls wf
 
 -- the SigOp step: the stored state's memory, the old state's registers
-pb-write-reg-halt-on : ∀ (bs : ℕ → ℕ) (ls : LocState FS) (x : AbstractReg)
+-- (D769: the SigOp's register update, `sigop-regs`, changes validity bits only)
+pb-write-reg-halt-on : ∀ (bs : ℕ → ℕ) (ls : LocState FS) {A B} (si : SigOpInfo A B) (x : AbstractReg)
                          (v : StoredValue FS) (b fl : Bool) (es : List SigOpEvent)
                      → PtrB bs v → PBInv bs ls → ∀ {ls₀} → PBInv bs ls₀
-                     → PBInv bs (record ls { regs = writeReg (regs ls) x v ; stackMem = stackMem ls₀ ; heapMem = heapMem ls₀ ; halted = b ; faulted = fl ; ev-log = es })
-pb-write-reg-halt-on bs ls x v b fl es ok wf wf₀ =
+                     → PBInv bs (record ls { regs = sigop-regs si (writeReg (regs ls) x v) ; stackMem = stackMem ls₀ ; heapMem = heapMem ls₀ ; halted = b ; faulted = fl ; ev-log = es })
+pb-write-reg-halt-on bs ls si x v b fl es ok wf wf₀ =
   let w = pb-write-reg bs ls x v ok wf in
-  record { pb-regs = pb-regs w ; pb-heap = pb-heap wf₀ ; pb-stack = pb-stack wf₀ }
+  record { pb-regs = λ r → subst (PtrB bs) (sym (sigop-regs-read si (writeReg (regs ls) x v) r)) (pb-regs w r)
+         ; pb-heap = pb-heap wf₀ ; pb-stack = pb-stack wf₀ }
 
 -- D527: a load or a store keeps the bounds, by its operand and whichever
 -- registers it uses (a stack pointer is unconstrained by this invariant)
@@ -494,7 +496,7 @@ pb-abstract (instr-room n)     ls alloc ff am wfS wf = wf
 -- the case is unemittable since item 6 (`case` compiles to flat control)
 pb-abstract instr-call-closure    ls alloc ff am wfS wf = wf
 pb-abstract (instr-sigop si) ls alloc ff am wfS wf =
-  pb-write-reg-halt-on _ ls Output (exec-sigop-output si ls) (exec-sigop-halts si ls ∨ not (sigop-gate alloc si ls)) (exec-sigop-faults si ls ∨ (not (sigop-gate alloc si ls) ∨ LocState.faulted ls)) (ev-log ls ++ sigop-events si ls)
+  pb-write-reg-halt-on _ ls si Output (exec-sigop-output si ls) (exec-sigop-halts si ls ∨ not (sigop-gate alloc si ls)) (exec-sigop-faults si ls ∨ (not (sigop-gate alloc si ls) ∨ LocState.faulted ls)) (ev-log ls ++ sigop-events si ls)
                     (sigop-output-pb _ si ls wf) wf (pb-sigop-store _ si ls wf)
 pb-abstract instr-save-closure-reg   ls alloc ff am wfS wf = wf
 -- THE PRODUCER: fresh block start, `n ≥ 1` cells (the emitter premise);
@@ -572,7 +574,7 @@ pb-test (just b) m prog fs wf = pb-branch b m prog fs wf
 pb-test nothing  m prog fs wf = pb-fault _ (floc fs) wf
 
 pb-nz-step : ∀ (v : StoredValue FS) (fs : FlatState) → PtrBoundsWF fs → PtrBoundsWF (do-nz v fs)
-pb-nz-step (SV-Lit fits-int _)   fs wf = pb-reg-op _ (floc fs) out-nz wf
+pb-nz-step (SV-Lit fits-int _)   fs wf = straight-keeps PtrBoundsWF (instr-reg-op out-nz) fs (pb-reg-op _ (floc fs) out-nz wf) (pb-fault _ (floc fs) wf)
 pb-nz-step (SV-Lit fits-float _) fs wf = pb-fault _ (floc fs) wf
 pb-nz-step (SV-Tag _)            fs wf = pb-fault _ (floc fs) wf
 pb-nz-step (SV-Ptr _)            fs wf = pb-fault _ (floc fs) wf
@@ -625,7 +627,7 @@ flat-ptr-bounds instr-call-closure       prog fs ff am wfS wf = pb-call prog fs 
 flat-ptr-bounds (instr-sigop si)         prog fs ff am wfS wf =
   pb-abstract (instr-sigop si) (floc fs) (falloc fs) ff am wfS wf
 flat-ptr-bounds instr-save-closure-reg   prog fs ff am wfS wf =
-  pb-abstract instr-save-closure-reg (floc fs) (falloc fs) ff am wfS wf
+  save-keeps PtrBoundsWF (regRd (floc fs) Input1) fs (pb-abstract instr-save-closure-reg (floc fs) (falloc fs) ff am wfS wf) (pb-fault _ (floc fs) wf)
 flat-ptr-bounds (instr-alloc-heap k)     prog fs ff am wfS wf =
   pb-abstract (instr-alloc-heap k) (floc fs) (falloc fs) ff am wfS wf
 flat-ptr-bounds (instr-reg-op out-nz)    prog fs ff am wfS wf =

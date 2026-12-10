@@ -146,7 +146,7 @@ module LogPres {FS : FrameSemantics} where
   do-test-log nothing  n prog fs = refl
 
   do-nz-log : ∀ (v : StoredValue FS) fs → flog (do-nz v fs) ≡ flog fs
-  do-nz-log (SV-Lit fits-int _)   fs = refl
+  do-nz-log (SV-Lit fits-int _)   fs = straight-keeps (λ t → flog t ≡ flog fs) (instr-reg-op out-nz) fs refl refl
   do-nz-log (SV-Lit fits-float _) fs = refl
   do-nz-log (SV-Tag _)            fs = refl
   do-nz-log (SV-Ptr _)            fs = refl
@@ -188,7 +188,7 @@ module LogPres {FS : FrameSemantics} where
   flat-exec-instr-log (instr-ctrl (c-branch-tag-zero n))     _ prog fs =
     do-test-log (tag-test (flat-read-tag (falloc fs) (floc fs))) n prog fs
   flat-exec-instr-log instr-call-closure                     _ prog fs = do-call-sv-log prog (fclosure fs) fs
-  flat-exec-instr-log instr-save-closure-reg                 _ prog fs = refl
+  flat-exec-instr-log instr-save-closure-reg                 _ prog fs = save-keeps (λ t → flog t ≡ flog fs) (regRd (floc fs) Input1) fs refl refl
   flat-exec-instr-log (instr-sigop si)         () prog fs
   flat-exec-instr-log (instr-alloc-heap n)     lf prog fs = exec-abstract-log (instr-alloc-heap n) lf (floc fs) (falloc fs)
   flat-exec-instr-log (instr-reg-op out-nz)    lf prog fs = do-nz-log (readReg (regs (floc fs)) Output) fs

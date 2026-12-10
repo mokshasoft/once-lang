@@ -534,11 +534,12 @@ wf-sigop-store {n} {ls} {B = B} si wf =
     (sigop-answer si ls) (λ nf → answer-leaves si ls nf (effect si)) wf
 
 -- the SigOp step: the stored state's memory, the old state's registers
-wf-write-reg-halt-on : ∀ {n ls ls₀} (x : AbstractReg) (v : StoredValue FS) (b fl : Bool) (es : List SigOpEvent)
+-- (D769: the SigOp's register update, `sigop-regs`, changes validity bits only)
+wf-write-reg-halt-on : ∀ {n ls ls₀} {A B} (si : SigOpInfo A B) (x : AbstractReg) (v : StoredValue FS) (b fl : Bool) (es : List SigOpEvent)
                      → StoreWF n ls → StoreWF n ls₀ → sv-below (n) v
-                     → StoreWF n (record ls { regs = writeReg (regs ls) x v ; stackMem = stackMem ls₀ ; heapMem = heapMem ls₀ ; halted = b ; faulted = fl ; ev-log = es })
-wf-write-reg-halt-on {n} {ls} x v b fl es wf wf₀ bv = record
-  { wf-regs  = λ y → rw-below (n) (regs ls) x y v bv (wf-regs wf y)
+                     → StoreWF n (record ls { regs = sigop-regs si (writeReg (regs ls) x v) ; stackMem = stackMem ls₀ ; heapMem = heapMem ls₀ ; halted = b ; faulted = fl ; ev-log = es })
+wf-write-reg-halt-on {n} {ls} si x v b fl es wf wf₀ bv = record
+  { wf-regs  = λ y → subst (sv-below n) (sym (sigop-regs-read si (writeReg (regs ls) x v) y)) (rw-below (n) (regs ls) x y v bv (wf-regs wf y))
   ; wf-heap  = wf-heap wf₀ ; wf-stack = wf-stack wf₀ ; wf-fresh = wf-fresh wf₀ }
 
 ------------------------------------------------------------------------
@@ -740,7 +741,7 @@ mutual
   wf-abstract (instr-room n) ls alloc wf = wf , ≤-refl
   wf-abstract instr-call-closure ls alloc wf = wf , ≤-refl
   wf-abstract (instr-sigop si) ls alloc wf =
-    wf-write-reg-halt-on Output (exec-sigop-output si ls) (exec-sigop-halts si ls ∨ not (sigop-gate alloc si ls)) (exec-sigop-faults si ls ∨ (not (sigop-gate alloc si ls) ∨ LocState.faulted ls)) (ev-log ls ++ sigop-events si ls) wf
+    wf-write-reg-halt-on si Output (exec-sigop-output si ls) (exec-sigop-halts si ls ∨ not (sigop-gate alloc si ls)) (exec-sigop-faults si ls ∨ (not (sigop-gate alloc si ls) ∨ LocState.faulted ls)) (ev-log ls ++ sigop-events si ls) wf
       (wf-sigop-store si wf) (sigop-output-below (next-heap-ref alloc) si ls wf) , ≤-refl
   wf-abstract instr-save-closure-reg ls alloc wf = wf , ≤-refl
   -- THE ALLOCATION: the fresh block is handed out (its ref is the OLD frontier,
@@ -799,7 +800,7 @@ wf-test (just b) m prog fs wf = wf-branch b m prog fs wf
 wf-test nothing  m prog fs wf = wf-fault wf
 
 wf-nz : ∀ (v : StoredValue FS) (fs : FlatState) → FlatWF fs → FlatWF (do-nz v fs)
-wf-nz (SV-Lit fits-int _)   fs wf = proj₁ (wf-abstract (instr-reg-op out-nz) (floc fs) (falloc fs) wf)
+wf-nz (SV-Lit fits-int _)   fs wf = straight-keeps FlatWF (instr-reg-op out-nz) fs (proj₁ (wf-abstract (instr-reg-op out-nz) (floc fs) (falloc fs) wf)) (wf-fault wf)
 wf-nz (SV-Lit fits-float _) fs wf = wf-fault wf
 wf-nz (SV-Tag _)            fs wf = wf-fault wf
 wf-nz (SV-Ptr _)            fs wf = wf-fault wf
@@ -880,7 +881,7 @@ cl-test nothing  m prog fs b = b
 cl-nz : ∀ (v : StoredValue FS) (fs : FlatState) → FlatWF fs
       → sv-below (next-heap-ref (falloc fs)) (fclosure fs)
       → sv-below (next-heap-ref (falloc (do-nz v fs))) (fclosure (do-nz v fs))
-cl-nz (SV-Lit fits-int _)   fs wf b = sv-mono (fclosure fs) (proj₂ (wf-abstract (instr-reg-op out-nz) (floc fs) (falloc fs) wf)) b
+cl-nz (SV-Lit fits-int _)   fs wf b = straight-keeps (λ t → sv-below (next-heap-ref (falloc t)) (fclosure t)) (instr-reg-op out-nz) fs (sv-mono (fclosure fs) (proj₂ (wf-abstract (instr-reg-op out-nz) (floc fs) (falloc fs) wf)) b) b
 cl-nz (SV-Lit fits-float _) fs wf b = b
 cl-nz (SV-Tag _)            fs wf b = b
 cl-nz (SV-Ptr _)            fs wf b = b
@@ -936,7 +937,7 @@ cl-step (instr-ctrl (c-branch-tag-zero m))     prog fs wf b =
   cl-test (tag-test (flat-read-tag (falloc fs) (floc fs))) m prog fs b
 cl-step instr-call-closure                     prog fs wf b = cl-call prog fs b
 -- the ONE writer: the register takes `Input1`, whose bound is `wf-regs`
-cl-step instr-save-closure-reg                 prog fs wf b = wf-regs wf Input1
+cl-step instr-save-closure-reg                 prog fs wf b = save-keeps (λ t → sv-below (next-heap-ref (falloc t)) (fclosure t)) (regRd (floc fs) Input1) fs (wf-regs wf Input1) b
 cl-step (instr-sigop si)         prog fs wf b = sv-mono (fclosure fs) (proj₂ (wf-abstract (instr-sigop si) (floc fs) (falloc fs) wf)) b
 cl-step (instr-alloc-heap k)     prog fs wf b = sv-mono (fclosure fs) (proj₂ (wf-abstract (instr-alloc-heap k) (floc fs) (falloc fs) wf)) b
 cl-step (instr-reg-op out-nz)    prog fs wf b = cl-nz (readReg (regs (floc fs)) Output) fs wf b
@@ -970,7 +971,7 @@ flat-wf-step (instr-ctrl (c-branch-tag-zero m))     prog fs wf =
 -- alloc-stack / push-frame need nothing).
 flat-wf-step instr-call-closure       prog fs wf = wf-call prog fs wf
 flat-wf-step (instr-sigop si)         prog fs wf = proj₁ (wf-abstract (instr-sigop si) (floc fs) (falloc fs) wf)
-flat-wf-step instr-save-closure-reg   prog fs wf = proj₁ (wf-abstract instr-save-closure-reg (floc fs) (falloc fs) wf)
+flat-wf-step instr-save-closure-reg   prog fs wf = save-keeps FlatWF (regRd (floc fs) Input1) fs wf (wf-fault wf)
 flat-wf-step (instr-alloc-heap k)     prog fs wf = proj₁ (wf-abstract (instr-alloc-heap k) (floc fs) (falloc fs) wf)
 flat-wf-step (instr-reg-op out-nz)    prog fs wf = wf-nz (readReg (regs (floc fs)) Output) fs wf
 flat-wf-step (instr-free-heap n)      prog fs wf = wf-slot (instr-free-heap n) fs wf

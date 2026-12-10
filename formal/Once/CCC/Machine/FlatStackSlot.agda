@@ -81,7 +81,7 @@ sf-test (just b) m prog fs = sf-branch b m prog fs
 sf-test nothing  m prog fs = mkSameFrames refl refl refl
 
 sf-nz : ∀ (v : StoredValue FS) (fs : FlatState) → SameFrames (do-nz v fs) fs
-sf-nz (SV-Lit fits-int _)   fs = mkSameFrames refl refl refl
+sf-nz (SV-Lit fits-int _)   fs = straight-keeps (λ t → SameFrames t fs) (instr-reg-op out-nz) fs (mkSameFrames refl refl refl) (mkSameFrames refl refl refl)
 sf-nz (SV-Lit fits-float _) fs = mkSameFrames refl refl refl
 sf-nz (SV-Tag _)            fs = mkSameFrames refl refl refl
 sf-nz (SV-Ptr _)            fs = mkSameFrames refl refl refl
@@ -140,7 +140,7 @@ flat-same-frames (instr-room n) prog fs ff = mkSameFrames refl refl refl
 -- return pc), so it left `FrameFreeI` — the route is absurd like the markers'.
 flat-same-frames instr-call-closure       prog fs ()
 flat-same-frames (instr-sigop si)         prog fs ff = mkSameFrames refl refl refl
-flat-same-frames instr-save-closure-reg   prog fs ff = mkSameFrames refl refl refl
+flat-same-frames instr-save-closure-reg   prog fs ff = save-keeps (λ t → SameFrames t fs) (regRd (floc fs) Input1) fs (mkSameFrames refl refl refl) (mkSameFrames refl refl refl)
 flat-same-frames (instr-alloc-heap k)     prog fs ff = mkSameFrames refl refl refl
 flat-same-frames (instr-reg-op out-nz)    prog fs ff = sf-nz (readReg (regs (floc fs)) Output) fs
 flat-same-frames (instr-reg-op (r-sigop si as d)) prog fs ff =

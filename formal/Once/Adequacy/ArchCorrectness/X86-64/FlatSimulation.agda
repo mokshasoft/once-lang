@@ -300,8 +300,8 @@ ret-slot-store {hv} prog fs s slot v cc slot<b =
 -- D527: what the compiler's register for an abstract one holds (its role's)
 reg-at : ∀ {hv : HeapView} {fs : FlatState} {s : X.State} → C.FlatCorrespondence.FlatCorr hv fs s
        → ∀ r → {C.FlatCorrespondence.ValidReg (regs (floc fs)) r} → xreadReg (xregs s) (reg-for r) ≡ C.FlatCorrespondence.enc-sv hv (readReg (regs (floc fs)) r)
-reg-at dc Output = C.FlatCorrespondence.FlatCorr.out-eq dc
-reg-at dc Input1 = C.FlatCorrespondence.FlatCorr.in1-eq dc
+reg-at dc Output {v} = C.FlatCorrespondence.FlatCorr.out-eq dc v
+reg-at dc Input1 {v} = C.FlatCorrespondence.FlatCorr.in1-eq dc v
 reg-at {s = s} dc (Gp i) {v} = trans (cong (xreadReg (xregs s)) (C.reg-for-areg (Gp i))) (C.FlatCorrespondence.reg-eq dc (Gp i) {v})
 
 -- Generic single-`mov reg,reg` block-step: any straight-line instruction
@@ -1280,9 +1280,12 @@ block-step-load-code-addr {hv} prog fs s r n j cc h ft fl rr ok =
 -- whole FlatCorr copies through (sim-save-closure-reg).
 block-step-save-closure-reg : ∀ {hv : HeapView} prog fs s → CompiledCorr hv prog fs s → halted (floc fs) ≡ false
   → fetch prog (fpc fs) ≡ just instr-save-closure-reg
+  → reg-ok (regs (floc fs)) Input1 ≡ true
   → BlockStep hv prog fs s instr-save-closure-reg
-block-step-save-closure-reg {hv} prog fs s cc h ft =
-  post , exec-eq , record { dataCorr = C.FlatCorrespondence.sim-save-closure-reg fs s _ dc (C.sets-role-x86 s role-clos _ _ _) ; pc-off = pco' ; ret-eq = ret-eq cc ; code-eq = code-eq cc }
+block-step-save-closure-reg {hv} prog fs s cc h ft ok =
+  post , exec-eq , subst (λ b → CompiledCorr hv prog (save-closure-at b fs) post) (sym ok) (record
+    { dataCorr = subst (λ b → C.FlatCorrespondence.FlatCorr hv (save-closure-at b fs) post) ok (C.FlatCorrespondence.sim-save-closure-reg fs s _ dc ok (C.sets-role-x86 s role-clos _ _ _))
+    ; pc-off = pco' ; ret-eq = ret-eq cc ; code-eq = code-eq cc })
   where
     dc = dataCorr cc ; po = pc-off cc
     halt-s : X.State.halted s ≡ false
@@ -1296,7 +1299,7 @@ block-step-save-closure-reg {hv} prog fs s cc h ft =
     snh = step-mov-rr {compile-trace prog} {s} {r12} {rdi} fetch-x86
     exec-eq : X.exec 1 (compile-trace prog) s ≡ just post
     exec-eq = exec-1 {compile-trace prog} {0} {s} {post} halt-s snh halt-s
-    pco' : X.State.pc post ≡ blk-off prog (fpc (flat-exec-instr instr-save-closure-reg prog fs))
+    pco' : X.State.pc post ≡ blk-off prog (suc (fpc fs))
     pco' = trans (cong (_+ 1) po) (sym (blk-off-suc prog (fpc fs) instr-save-closure-reg ft))
 
 -- worklist-push / worklist-pop: their abstract semantics + x86 lowering are
@@ -1631,21 +1634,23 @@ block-step-store-slot {hv} prog fs s r slot cc h ft slot<ns disj rr ok =
 block-step-out-nz : ∀ {hv : HeapView} prog fs s w → CompiledCorr hv prog fs s → halted (floc fs) ≡ false
   → fetch prog (fpc fs) ≡ just (instr-reg-op out-nz)
   → readReg (regs (floc fs)) Output ≡ SV-Lit fits-int w
+  → reg-ok (regs (floc fs)) Output ≡ true
   → xreadReg (xregs s) rax < X.W.modulus
   → BlockStep hv prog fs s (instr-reg-op out-nz)
-block-step-out-nz {hv} prog fs s w cc h ft o-eq rng =
+block-step-out-nz {hv} prog fs s w cc h ft o-eq ok rng =
   -- D367: `out-nz` steps only on an `Int` word — `o-eq` says this is one.
   post , exec-eq , subst (λ fs' → CompiledCorr hv prog fs' post) (sym nz-eq) (record
-    { dataCorr = C.FlatCorrespondence.sim-out-nz w fs s _ dc o-eq (C.sets-role-x86 s role-out _ _ _)
+    { dataCorr = subst (λ t → C.FlatCorrespondence.FlatCorr hv t post) (straight-pass (instr-reg-op out-nz) fs ok)
+                       (C.FlatCorrespondence.sim-out-nz w fs s _ dc ok o-eq (C.sets-role-x86 s role-out _ _ _))
     ; pc-off = pco' ; ret-eq = ret-eq cc ; code-eq = code-eq cc })
   where
-    nz-eq : flat-exec-instr (instr-reg-op out-nz) prog fs ≡ flat-step-straight (instr-reg-op out-nz) fs
-    nz-eq = cong (λ v → do-nz v fs) o-eq
+    nz-eq : flat-exec-instr (instr-reg-op out-nz) prog fs ≡ straight-go (instr-reg-op out-nz) fs
+    nz-eq = trans (cong (λ v → do-nz v fs) o-eq) (straight-pass (instr-reg-op out-nz) fs ok)
     dc = dataCorr cc ; po = pc-off cc
     x : ℕ
     x = xreadReg (xregs s) rax
     x≡w : x ≡ w
-    x≡w = trans (C.FlatCorrespondence.FlatCorr.out-eq dc) (cong (C.FlatCorrespondence.enc-sv hv) o-eq)
+    x≡w = trans (C.FlatCorrespondence.FlatCorr.out-eq dc ok) (cong (C.FlatCorrespondence.enc-sv hv) o-eq)
     halt-s : X.State.halted s ≡ false
     halt-s = trans (C.FlatCorrespondence.FlatCorr.halt-eq dc) h
     t : ℕ
@@ -1686,7 +1691,7 @@ block-step-out-nz {hv} prog fs s w cc h ft o-eq rng =
     exec-eq = trans (exec-1 {compile-trace prog} {2} {s} {s1} halt-s st1 halt-s)
              (trans (exec-1 {compile-trace prog} {1} {s1} {s2} halt-s st2 halt-s)
                     (exec-1 {compile-trace prog} {0} {s2} {post} halt-s st3 halt-s))
-    pco' : X.State.pc post ≡ blk-off prog (fpc (flat-step-straight (instr-reg-op out-nz) fs))
+    pco' : X.State.pc post ≡ blk-off prog (suc (fpc fs))
     pco' = trans (trans (+-assoc (pc s + 1) 1 1) (trans (+-assoc (pc s) 1 2) (cong (_+ 3) po)))
                  (sym (blk-off-suc prog (fpc fs) (instr-reg-op out-nz) ft))
 
@@ -1703,13 +1708,14 @@ block-step-out-nz {hv} prog fs s w cc h ft o-eq rng =
 -- stack slot — so the old `AtDynamic`-only form was REFUTABLE (probe).
 block-step-c-branch-tag-zero : ∀ {hv : HeapView} prog fs s n loc k j → CompiledCorr hv prog fs s → halted (floc fs) ≡ false
   → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-tag-zero n))
+  → reg-ok (regs (floc fs)) Input1 ≡ true
   → readReg (regs (floc fs)) Input1 ≡ SV-Ptr loc
   → ExecFinal.frame-gate {FS} (falloc fs) 0 (just loc) ≡ just loc
   → readLoc (floc fs) loc ≡ just (SV-Tag k)
   → X.readMem (memory s) (X.effectiveAddr s (base+disp rdi 0)) ≡ just k
   → find-label prog n ≡ just j
   → BlockStep hv prog fs s (instr-ctrl (c-branch-tag-zero n))
-block-step-c-branch-tag-zero {hv} prog fs s n loc zero j cc h ft i-eq g r-eq rd fl-eq = result
+block-step-c-branch-tag-zero {hv} prog fs s n loc zero j cc h ft k1 i-eq g r-eq rd fl-eq = result
   where
     dc = dataCorr cc ; po = pc-off cc
     halt-s : X.State.halted s ≡ false
@@ -1734,14 +1740,14 @@ block-step-c-branch-tag-zero {hv} prog fs s n loc zero j cc h ft i-eq g r-eq rd 
     exec-eq = trans (exec-1 {compile-trace prog} {1} {s} {post-cmp} halt-s step-cmp halt-s)
                     (exec-1 {compile-trace prog} {0} {post-cmp} {post-je} halt-s step-je halt-s)
     cond-eq : tag-test (flat-read-tag (falloc fs) (floc fs)) ≡ just true
-    cond-eq = cong tag-test (trans (cong (λ z → flat-read-at (floc fs) (ExecFinal.frame-gate {FS} (falloc fs) 0 (sv-as-loc z))) i-eq) (trans (cong (flat-read-at (floc fs)) g) r-eq))
+    cond-eq = cong tag-test (trans (cong (λ b → ifRd b (flat-read-at (floc fs) (ExecFinal.frame-gate {FS} (falloc fs) 0 (sv-as-loc (readReg (regs (floc fs)) Input1))))) k1) (trans (cong (λ z → flat-read-at (floc fs) (ExecFinal.frame-gate {FS} (falloc fs) 0 (sv-as-loc z))) i-eq) (trans (cong (flat-read-at (floc fs)) g) r-eq)))
     result : BlockStep hv prog fs s (instr-ctrl (c-branch-tag-zero n))
     result rewrite cond-eq | fl-eq = post-je , exec-eq , record
       { dataCorr = record { gp-eq = C.FlatCorrespondence.FlatCorr.gp-eq dc ; in1-eq = C.FlatCorrespondence.FlatCorr.in1-eq dc ; out-eq = C.FlatCorrespondence.FlatCorr.out-eq dc
                           ; clos-eq = C.FlatCorrespondence.FlatCorr.clos-eq dc ; halt-eq = C.FlatCorrespondence.FlatCorr.halt-eq dc ; sp-eq = C.FlatCorrespondence.FlatCorr.sp-eq dc ; frontier-eq = C.FlatCorrespondence.FlatCorr.frontier-eq dc ; dom-fresh = C.FlatCorrespondence.FlatCorr.dom-fresh dc ; dom-written = C.FlatCorrespondence.FlatCorr.dom-written dc ; dom-sized = C.FlatCorrespondence.FlatCorr.dom-sized dc ; heap-eq = C.FlatCorrespondence.FlatCorr.heap-eq dc
                       ; lo-le = C.FlatCorrespondence.FlatCorr.lo-le dc ; stack-eq = C.FlatCorrespondence.FlatCorr.stack-eq dc ; lim-eq = C.FlatCorrespondence.FlatCorr.lim-eq dc }
       ; pc-off = refl ; ret-eq = ret-eq cc ; code-eq = code-eq cc }
-block-step-c-branch-tag-zero {hv} prog fs s n loc (suc m) j cc h ft i-eq g r-eq rd fl-eq = result
+block-step-c-branch-tag-zero {hv} prog fs s n loc (suc m) j cc h ft k1 i-eq g r-eq rd fl-eq = result
   where
     dc = dataCorr cc ; po = pc-off cc
     halt-s : X.State.halted s ≡ false
@@ -1764,7 +1770,7 @@ block-step-c-branch-tag-zero {hv} prog fs s n loc (suc m) j cc h ft i-eq g r-eq 
     exec-eq = trans (exec-1 {compile-trace prog} {1} {s} {post-cmp} halt-s step-cmp halt-s)
                     (exec-1 {compile-trace prog} {0} {post-cmp} {post-je} halt-s step-je halt-s)
     cond-eq : tag-test (flat-read-tag (falloc fs) (floc fs)) ≡ just false
-    cond-eq = cong tag-test (trans (cong (λ z → flat-read-at (floc fs) (ExecFinal.frame-gate {FS} (falloc fs) 0 (sv-as-loc z))) i-eq) (trans (cong (flat-read-at (floc fs)) g) r-eq))
+    cond-eq = cong tag-test (trans (cong (λ b → ifRd b (flat-read-at (floc fs) (ExecFinal.frame-gate {FS} (falloc fs) 0 (sv-as-loc (readReg (regs (floc fs)) Input1))))) k1) (trans (cong (λ z → flat-read-at (floc fs) (ExecFinal.frame-gate {FS} (falloc fs) 0 (sv-as-loc z))) i-eq) (trans (cong (flat-read-at (floc fs)) g) r-eq)))
     pco' : X.State.pc post-je ≡ blk-off prog (suc (fpc fs))
     pco' = trans (+-assoc (pc s) 1 1) (trans (cong (_+ 2) po) (sym (blk-off-suc prog (fpc fs) (instr-ctrl (c-branch-tag-zero n)) ft)))
     result : BlockStep hv prog fs s (instr-ctrl (c-branch-tag-zero n))
@@ -1781,12 +1787,13 @@ block-step-c-branch-tag-zero {hv} prog fs s n loc (suc m) j cc h ft i-eq g r-eq 
 -- `suc` clause above minus the unused label witness.
 block-step-c-branch-tag-nz : ∀ {hv : HeapView} prog fs s n loc m → CompiledCorr hv prog fs s → halted (floc fs) ≡ false
   → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-tag-zero n))
+  → reg-ok (regs (floc fs)) Input1 ≡ true
   → readReg (regs (floc fs)) Input1 ≡ SV-Ptr loc
   → ExecFinal.frame-gate {FS} (falloc fs) 0 (just loc) ≡ just loc
   → tag-test (readLoc (floc fs) loc) ≡ just false
   → X.readMem (memory s) (X.effectiveAddr s (base+disp rdi 0)) ≡ just (suc m)
   → BlockStep hv prog fs s (instr-ctrl (c-branch-tag-zero n))
-block-step-c-branch-tag-nz {hv} prog fs s n loc m cc h ft i-eq g r-eq rd = result
+block-step-c-branch-tag-nz {hv} prog fs s n loc m cc h ft k1 i-eq g r-eq rd = result
   where
     dc = dataCorr cc ; po = pc-off cc
     halt-s : X.State.halted s ≡ false
@@ -1809,7 +1816,7 @@ block-step-c-branch-tag-nz {hv} prog fs s n loc m cc h ft i-eq g r-eq rd = resul
     exec-eq = trans (exec-1 {compile-trace prog} {1} {s} {post-cmp} halt-s step-cmp halt-s)
                     (exec-1 {compile-trace prog} {0} {post-cmp} {post-je} halt-s step-je halt-s)
     cond-eq : tag-test (flat-read-tag (falloc fs) (floc fs)) ≡ just false
-    cond-eq = trans (cong (λ z → tag-test (flat-read-at (floc fs) (ExecFinal.frame-gate {FS} (falloc fs) 0 (sv-as-loc z)))) i-eq) (trans (cong (λ z → tag-test (flat-read-at (floc fs) z)) g) r-eq)
+    cond-eq = trans (cong (λ b → tag-test (ifRd b (flat-read-at (floc fs) (ExecFinal.frame-gate {FS} (falloc fs) 0 (sv-as-loc (readReg (regs (floc fs)) Input1)))))) k1) (trans (cong (λ z → tag-test (flat-read-at (floc fs) (ExecFinal.frame-gate {FS} (falloc fs) 0 (sv-as-loc z)))) i-eq) (trans (cong (λ z → tag-test (flat-read-at (floc fs) z)) g) r-eq))
     pco' : X.State.pc post-je ≡ blk-off prog (suc (fpc fs))
     pco' = trans (+-assoc (pc s) 1 1) (trans (cong (_+ 2) po) (sym (blk-off-suc prog (fpc fs) (instr-ctrl (c-branch-tag-zero n)) ft)))
     result : BlockStep hv prog fs s (instr-ctrl (c-branch-tag-zero n))

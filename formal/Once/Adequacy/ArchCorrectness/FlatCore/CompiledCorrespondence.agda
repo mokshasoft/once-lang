@@ -374,6 +374,8 @@ record BlockSteps : Set₁ where
       ∀ {hv : HeapView} prog fs s → CompiledCorr hv prog fs s
       → halted (floc fs) ≡ false
       → fetch prog (fpc fs) ≡ just instr-save-closure-reg
+      -- D769 (plan 0.111 S3a): `Input1` passed the register check
+      → reg-ok (regs (floc fs)) Input1 ≡ true
       → BlockStep hv prog fs s instr-save-closure-reg
     -- …and the group's one FOUR-premise field. The engine does not merely
     -- forward `cc`/`h`/`ft` here: it applies its own literal-fits resource
@@ -544,6 +546,7 @@ record BlockSteps : Set₁ where
       ∀ {hv : HeapView} prog fs s n loc k j → CompiledCorr hv prog fs s
       → halted (floc fs) ≡ false
       → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-tag-zero n))
+      → reg-ok (regs (floc fs)) Input1 ≡ true
       → readReg (regs (floc fs)) Input1 ≡ SV-Ptr loc
       → ExecFinal.frame-gate {FS} (falloc fs) 0 (just loc) ≡ just loc
       → readLoc (floc fs) loc ≡ just (SV-Tag k)
@@ -554,6 +557,7 @@ record BlockSteps : Set₁ where
       ∀ {hv : HeapView} prog fs s n loc m → CompiledCorr hv prog fs s
       → halted (floc fs) ≡ false
       → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-tag-zero n))
+      → reg-ok (regs (floc fs)) Input1 ≡ true
       → readReg (regs (floc fs)) Input1 ≡ SV-Ptr loc
       → ExecFinal.frame-gate {FS} (falloc fs) 0 (just loc) ≡ just loc
       → FlatMachine.tag-test {FS} (readLoc (floc fs) loc) ≡ just false
@@ -576,6 +580,8 @@ record BlockSteps : Set₁ where
       → halted (floc fs) ≡ false
       → fetch prog (fpc fs) ≡ just (instr-reg-op out-nz)
       → readReg (regs (floc fs)) Output ≡ SV-Lit fits-int w
+      -- D769 (plan 0.111 S3a): …written since the last external call
+      → reg-ok (regs (floc fs)) Output ≡ true
       → rreg s out-reg < modulus
       → BlockStep hv prog fs s (instr-reg-op out-nz)
     -- …AND THE TWO FRAME MARKERS, the band's top end.

@@ -157,7 +157,7 @@ module LeftPres {FS : FrameSemantics} where
   do-test-left nothing  n prog fs = refl
 
   do-nz-left : ∀ (v : StoredValue FS) fs → flft (do-nz v fs) ≡ flft fs
-  do-nz-left (SV-Lit fits-int _)   fs = refl
+  do-nz-left (SV-Lit fits-int _)   fs = straight-keeps (λ t → flft t ≡ flft fs) (instr-reg-op out-nz) fs refl refl
   do-nz-left (SV-Lit fits-float _) fs = refl
   do-nz-left (SV-Tag _)            fs = refl
   do-nz-left (SV-Ptr _)            fs = refl
@@ -199,7 +199,7 @@ module LeftPres {FS : FrameSemantics} where
   flat-exec-instr-left (instr-ctrl (c-branch-tag-zero n))     _ prog fs =
     do-test-left (tag-test (flat-read-tag (falloc fs) (floc fs))) n prog fs
   flat-exec-instr-left instr-call-closure                     _ prog fs = do-call-sv-left prog (fclosure fs) fs
-  flat-exec-instr-left instr-save-closure-reg                 _ prog fs = refl
+  flat-exec-instr-left instr-save-closure-reg                 _ prog fs = save-keeps (λ t → flft t ≡ flft fs) (regRd (floc fs) Input1) fs refl refl
   flat-exec-instr-left (instr-sigop si)         lf prog fs = exec-abstract-left (instr-sigop si) lf (floc fs) (falloc fs)
   flat-exec-instr-left (instr-alloc-heap n)     lf prog fs = exec-abstract-left (instr-alloc-heap n) lf (floc fs) (falloc fs)
   flat-exec-instr-left (instr-reg-op out-nz)    lf prog fs = do-nz-left (readReg (regs (floc fs)) Output) fs
@@ -363,7 +363,7 @@ module FaultPres {FS : FrameSemantics} where
   do-test-fault nothing  n prog fs ()
 
   do-nz-fault : ∀ (v : StoredValue FS) fs → fhlt (do-nz v fs) ≡ false → fflt (do-nz v fs) ≡ fflt fs
-  do-nz-fault (SV-Lit fits-int _)   fs _ = refl
+  do-nz-fault (SV-Lit fits-int _)   fs h = straight-keeps (λ t → fhlt t ≡ false → fflt t ≡ fflt fs) (instr-reg-op out-nz) fs (λ _ → refl) (λ ()) h
   do-nz-fault (SV-Lit fits-float _) fs ()
   do-nz-fault (SV-Tag _)            fs ()
   do-nz-fault (SV-Ptr _)            fs ()
@@ -405,7 +405,7 @@ module FaultPres {FS : FrameSemantics} where
   flat-exec-instr-fault (instr-ctrl (c-branch-tag-zero n)) prog fs h =
     do-test-fault (tag-test (flat-read-tag (falloc fs) (floc fs))) n prog fs h
   flat-exec-instr-fault instr-call-closure                 prog fs h = do-call-sv-fault prog (fclosure fs) fs h
-  flat-exec-instr-fault instr-save-closure-reg             prog fs _ = refl
+  flat-exec-instr-fault instr-save-closure-reg             prog fs h = save-keeps (λ t → fhlt t ≡ false → fflt t ≡ fflt fs) (regRd (floc fs) Input1) fs (λ _ → refl) (λ ()) h
   flat-exec-instr-fault (instr-sigop si)         prog fs h = abs-fault (instr-sigop si) (floc fs) (falloc fs) h
   flat-exec-instr-fault (instr-alloc-heap n)     prog fs h = abs-fault (instr-alloc-heap n) (floc fs) (falloc fs) h
   flat-exec-instr-fault (instr-reg-op out-nz)    prog fs h = do-nz-fault (readReg (regs (floc fs)) Output) fs h

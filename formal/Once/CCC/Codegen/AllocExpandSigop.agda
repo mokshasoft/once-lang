@@ -443,24 +443,27 @@ module Sig (ρ : ℕ → ℕ) (Lv : ℕ → Set) (inj : ∀ r r′ → Lv r → 
 
     gate-eq : sigop-gate al′ si t ≡ sigop-gate al si s
     gate-eq = Relation.Binary.PropositionalEquality.cong₂ _∧_
+      -- D769: the register checks, kept by the relation (`l-ok`)
+      (Relation.Binary.PropositionalEquality.cong₂ (λ x y → x ∧ (not (in-memory? B) ∨ y)) (L.LRel.l-ok R Input1) (L.LRel.l-ok R Output))
+      (Relation.Binary.PropositionalEquality.cong₂ _∧_
       (trans (Relation.Binary.PropositionalEquality.cong₂ (λ f v → range-ok f (arg-words b) v) fr in-t) (range-rv ρ (live-frames al) (arg-words b) v₁))
       (Relation.Binary.PropositionalEquality.cong₂ _∧_
       (trans (Relation.Binary.PropositionalEquality.cong₂ (λ f v → ans-ok f (ans-words B) v) fr out-t)
              (ans-rv ρ (live-frames al) (ans-words B) (readReg (LocState.regs s) Output)))
       (trans (Relation.Binary.PropositionalEquality.cong₂ (λ ml ma → ans-had {B} (in-memory? B) ml ma)
                 (trans (cong sv-as-loc out-t) (as-loc-rv ρ (readReg (LocState.regs s) Output))) (answer-eq (effect si)))
-             (had-map (in-memory? B) (rloc ρ) (sv-as-loc (readReg (LocState.regs s) Output)) (AbstractExec.sigop-answer {FS} si s))))
+             (had-map (in-memory? B) (rloc ρ) (sv-as-loc (readReg (LocState.regs s) Output)) (AbstractExec.sigop-answer {FS} si s)))))
 
     st-rel = store-rel (live-frames al)
                (∧-l (ans-ok (live-frames al) (ans-words B) (readReg (LocState.regs s) Output))
                     (ans-had {B} (in-memory? B) (sv-as-loc (readReg (LocState.regs s) Output)) (AbstractExec.sigop-answer {FS} si s))
-                    (∧-r (range-ok (live-frames al) (arg-words b) v₁) _ gate-s))
+                    (∧-r (range-ok (live-frames al) (arg-words b) v₁) _ (∧-r (AbstractExec.sigop-regs-ok {FS} B s) _ gate-s)))
 
     -- the expanded side passes the answer's gate too
     ans-t : ans-ok (live-frames al′) (ans-words B) (readReg (LocState.regs t) Output) ≡ true
     ans-t = ∧-l (ans-ok (live-frames al′) (ans-words B) (readReg (LocState.regs t) Output))
                 (ans-had {B} (in-memory? B) (sv-as-loc (readReg (LocState.regs t) Output)) (AbstractExec.sigop-answer {FS} si t))
-                (∧-r (range-ok (live-frames al′) (arg-words b) (readReg (LocState.regs t) Input1)) _ (trans gate-eq gate-s))
+                (∧-r (range-ok (live-frames al′) (arg-words b) (readReg (LocState.regs t) Input1)) _ (∧-r (AbstractExec.sigop-regs-ok {FS} B t) _ (trans gate-eq gate-s)))
 
     c3 : ∀ {a a′ g g′ f f′ : Bool} → a ≡ a′ → g ≡ g′ → f ≡ f′ → (a ∨ (not g ∨ f)) ≡ (a′ ∨ (not g′ ∨ f′))
     c3 refl refl refl = refl
@@ -475,7 +478,9 @@ module Sig (ρ : ℕ → ℕ) (Lv : ℕ → Set) (inj : ∀ r r′ → Lv r → 
       ; l-fault = c3 (faults-eq (effect si)) gate-eq (L.LRel.l-fault R)
       ; l-left = L.LRel.l-left R
       ; l-log = Relation.Binary.PropositionalEquality.cong₂ Data.List._++_ (L.LRel.l-log R) (events-eq (effect si))
-      ; l-ok = λ { Input1 → refl ; Output → refl ; (Gp i) → L.LRel.l-ok R (Gp i) } }
+      -- D769: an external call drops `Input1`, on both sides alike
+      ; l-ok = λ { Input1 → cong (λ b → bit-after (Once.SigOp.Info.sigop-owner (SigOpInfo.sem si)) b false) (L.LRel.l-ok R Input1)
+                 ; Output → refl ; (Gp i) → L.LRel.l-ok R (Gp i) } }
 
 -- an answer stored in a frame, or of no words, leaves the heap
 module Heap where

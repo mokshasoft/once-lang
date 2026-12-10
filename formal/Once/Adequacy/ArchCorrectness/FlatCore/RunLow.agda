@@ -237,6 +237,25 @@ out-nz-output-word : ∀ prog (fs : FlatState) → RunLow prog fs → LocState.h
                    → ∃ λ w → readReg (LocState.regs (floc fs)) Output ≡ SV-Lit fits-int w
 out-nz-output-word = lift-site (instr-reg-op out-nz) (λ _ ()) (λ _ _ ()) _ RW.out-nz-output-word (λ _ _ _ c → c)
 
+-- D769 (plan 0.111 S3a): the register checks of `out-nz`, the closure save and the tag branch
+out-nz-out-ok : ∀ prog (fs : FlatState) → RunLow prog fs → LocState.halted (floc fs) ≡ false
+              → fetch prog (fpc fs) ≡ just (instr-reg-op out-nz)
+              → reg-ok (LocState.regs (floc fs)) Output ≡ true
+out-nz-out-ok = lift-site (instr-reg-op out-nz) (λ _ ()) (λ _ _ ()) _ RW.out-nz-out-ok (λ _ _ _ c → c)
+
+save-closure-in1-ok : ∀ prog (fs : FlatState) → RunLow prog fs → LocState.halted (floc fs) ≡ false
+                    → fetch prog (fpc fs) ≡ just instr-save-closure-reg
+                    → reg-ok (LocState.regs (floc fs)) Input1 ≡ true
+save-closure-in1-ok = lift-site instr-save-closure-reg (λ _ ()) (λ _ _ ()) _ RW.save-closure-in1-ok (λ _ _ _ c → c)
+
+branch-tag-in1-ok : ∀ prog (fs : FlatState) (m : LabelId) → RunLow prog fs
+                  → LocState.halted (floc fs) ≡ false
+                  → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-tag-zero m))
+                  → reg-ok (LocState.regs (floc fs)) Input1 ≡ true
+branch-tag-in1-ok prog fs m =
+  lift-site (instr-ctrl (c-branch-tag-zero m)) (λ _ ()) (λ _ _ ()) _ (λ src fs₀ → RW.branch-tag-in1-ok src fs₀ m)
+    (λ _ _ _ c → c) prog fs
+
 branch-tag-scrutinee-wf : ∀ prog (fs : FlatState) (m : LabelId) → RunLow prog fs
                         → LocState.halted (floc fs) ≡ false
                         → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-tag-zero m))

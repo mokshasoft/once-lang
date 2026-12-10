@@ -123,7 +123,7 @@ entry-frame-riscv64 = stack-addr RS.stack-top stack-top-in-stack , 0
 -- the entry state (`FlatFromObs`'s, `Interface.start-at`): outside every frame, nothing in its
 -- heap or log, every register the tag filler (D074)
 entry-regs : Once.CCC.Machine.SMCore.Registers rv64-frame-semantics
-entry-regs = Once.CCC.Machine.SMCore.mkRegs (Once.CCC.Machine.SMCore.SV-Tag 0) (Once.CCC.Machine.SMCore.SV-Tag 0) (λ _ → Once.CCC.Machine.SMCore.SV-Tag 0) (λ _ → false)
+entry-regs = Once.CCC.Machine.SMCore.mkRegs (Once.CCC.Machine.SMCore.SV-Tag 0) (Once.CCC.Machine.SMCore.SV-Tag 0) (λ _ → Once.CCC.Machine.SMCore.SV-Tag 0) (λ _ → false) false false
 
 entry-alloc : ℕ → Once.CCC.Machine.SMCore.AllocState {rv64-frame-semantics}
 entry-alloc slots = Once.CCC.Machine.SMCore.mkAllocState entry-frame-riscv64 [] slots 0 1 (λ _ → 0) (λ _ → false)
@@ -248,7 +248,7 @@ entry-corr : ∀ (prog : AbstractTrace)
                           start-flat RS.initState
 entry-corr prog = record
   { dataCorr = record
-      { gp-eq = λ _ _ () ; in1-eq = refl ; out-eq = refl
+      { gp-eq = λ _ _ () ; in1-eq = λ () ; out-eq = λ ()
       ; clos-eq = refl
       ; halt-eq = refl
       -- initState's `sp` IS the entry frame's base — TRUE only since the model

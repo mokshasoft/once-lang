@@ -335,7 +335,9 @@ module Steps (prog : AbstractTrace) (S : Seg prog) where
   step (instr-store r p) fs I fe = straight (instr-store r p) fs I fe refl refl
   step instr-call-closure       fs I fe = call-clo fs I fe
   step (instr-sigop si)         fs I fe = straight (instr-sigop si) fs I fe refl refl
-  step instr-save-closure-reg   fs I fe = inj₂ (mkInv (trans (cur I) (sym (fall (fpc fs) instr-save-closure-reg fe refl refl))) (svd I))
+  step instr-save-closure-reg   fs I fe =
+    save-keeps (Good prog) (regRd (floc fs) Input1) fs
+      (inj₂ (mkInv (trans (cur I) (sym (fall (fpc fs) instr-save-closure-reg fe refl refl))) (svd I))) (inj₁ refl)
   step (instr-alloc-heap n)     fs I fe = straight (instr-alloc-heap n) fs I fe refl refl
   step (instr-reg-op out-nz)    fs I fe = nz fs (readReg (LocState.regs (floc fs)) Output) I fe
   step (instr-free-heap n)      fs I fe = straight (instr-free-heap n) fs I fe refl refl

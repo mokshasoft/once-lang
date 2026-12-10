@@ -166,7 +166,9 @@ module Sig {A B : Ty 0} (si : SigOpInfo A B) (s₁ s₂ : LocState FS)
            (i1 : readReg (LocState.regs s₁) Input1 ≡ readReg (LocState.regs s₂) Input1)
            (o1 : Once.CCC.Machine.SMCore.in-memory? B ≡ true → readReg (LocState.regs s₁) Output ≡ readReg (LocState.regs s₂) Output)
            (lg : LocState.ev-log s₁ ≡ LocState.ev-log s₂)
-           (win : ∀ loc → readReg (LocState.regs s₁) Input1 ≡ SV-Ptr loc → Win s₁ s₂ loc (tsize A)) where
+           (win : ∀ loc → readReg (LocState.regs s₁) Input1 ≡ SV-Ptr loc → Win s₁ s₂ loc (tsize A))
+           -- D769: the gate's register checks alike
+           (rk : AbstractExec.sigop-regs-ok {FS} B s₁ ≡ AbstractExec.sigop-regs-ok {FS} B s₂) where
   open SigOpInfo si using (baseA)
 
   r₁ r₂ : StoredValue FS
@@ -240,7 +242,7 @@ module Sig {A B : Ty 0} (si : SigOpInfo A B) (s₁ s₂ : LocState FS)
 
   -- ★ the gate
   gate : ∀ (al : AllocState {FS}) → sigop-gate al si s₁ ≡ sigop-gate al si s₂
-  gate al = go (Once.CCC.Machine.SMCore.in-memory? B) refl
+  gate al = cong₂ _∧_ rk (go (Once.CCC.Machine.SMCore.in-memory? B) refl)
     where
       fr = live-frames al
       O₁ O₂ : StoredValue FS
@@ -251,7 +253,9 @@ module Sig {A B : Ty 0} (si : SigOpInfo A B) (s₁ s₂ : LocState FS)
       G : Bool → Set
       G b = range-ok fr (arg-words baseA) r₁ ∧ (ans-ok fr (if b then tsize B else 0) O₁ ∧ ans-had {B} b (sv-as-loc O₁) a₁)
           ≡ range-ok fr (arg-words baseA) r₂ ∧ (ans-ok fr (if b then tsize B else 0) O₂ ∧ ans-had {B} b (sv-as-loc O₂) a₂)
-      go : ∀ b → Once.CCC.Machine.SMCore.in-memory? B ≡ b → sigop-gate al si s₁ ≡ sigop-gate al si s₂
+      go : ∀ b → Once.CCC.Machine.SMCore.in-memory? B ≡ b
+         → range-ok fr (arg-words baseA) r₁ ∧ (ans-ok fr (ans-words B) O₁ ∧ ans-had {B} (Once.CCC.Machine.SMCore.in-memory? B) (sv-as-loc O₁) a₁)
+         ≡ range-ok fr (arg-words baseA) r₂ ∧ (ans-ok fr (ans-words B) O₂ ∧ ans-had {B} (Once.CCC.Machine.SMCore.in-memory? B) (sv-as-loc O₂) a₂)
       -- the answer in memory: the output register alike, and (D751) the answer alike
       go true  e = subst G (sym e)
                      (trans (cong₂ (λ x y → range-ok fr (arg-words baseA) x ∧ (ans-ok fr (tsize B) y ∧ ans-had {B} true (sv-as-loc y) a₁)) i1 (o1 e))
@@ -646,8 +650,9 @@ module SigStep {A B : Ty 0} (si : SigOpInfo A B) (s₁ s₂ : LocState FS) (al :
                (o1 : Once.CCC.Machine.SMCore.in-memory? B ≡ true → readReg (LocState.regs s₁) Output ≡ readReg (LocState.regs s₂) Output)
                (lg : LocState.ev-log s₁ ≡ LocState.ev-log s₂)
                (fl : LocState.faulted s₁ ≡ LocState.faulted s₂)
-               (win : ∀ loc → readReg (LocState.regs s₁) Input1 ≡ SV-Ptr loc → Win s₁ s₂ loc (tsize A)) where
-  module S = Sig si s₁ s₂ i1 o1 lg win
+               (win : ∀ loc → readReg (LocState.regs s₁) Input1 ≡ SV-Ptr loc → Win s₁ s₂ loc (tsize A))
+               (rk : AbstractExec.sigop-regs-ok {FS} B s₁ ≡ AbstractExec.sigop-regs-ok {FS} B s₂) where
+  module S = Sig si s₁ s₂ i1 o1 lg win rk
   t₁ t₂ : LocState FS
   t₁ = proj₁ (exec-abstract (instr-sigop si) s₁ al)
   t₂ = proj₁ (exec-abstract (instr-sigop si) s₂ al)

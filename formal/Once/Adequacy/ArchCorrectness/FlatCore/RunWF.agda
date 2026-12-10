@@ -391,13 +391,6 @@ dt-aux : ∀ (mb : Maybe Bool) (m : LabelId) (prog : AbstractTrace) (fs : FlatSt
 dt-aux (just b) m prog fs = db-aux b m prog fs
 dt-aux nothing  m prog fs = inj₂ (inj₁ refl)
 
--- D367: `out-nz` moves past itself whether it steps or faults.
-nz-pc : ∀ (v : StoredValue FS) (fs : FlatState) → fpc (do-nz v fs) ≡ suc (fpc fs)
-nz-pc (SV-Lit fits-int _)   fs = refl
-nz-pc (SV-Lit fits-float _) fs = refl
-nz-pc (SV-Tag _)            fs = refl
-nz-pc (SV-Ptr _)            fs = refl
-nz-pc (SV-Code _)           fs = refl
 
 -- "not the unconditional jump" (D094). The ONE instruction that can sit
 -- immediately before a body entry is `c-jmp` — that is the guard `ir-to-trace'`
@@ -450,6 +443,20 @@ slot-adv i fs = go (straightView i fs)
     go (sp-fault e) = inj₂ e
     go (sp-go _ e) = inj₁ (cong fpc e)
 
+-- D367: `out-nz` on a value that is no word moves past itself and faults; on a
+-- word it is a straight step (D769: whose register check may fault it in place)
+nz-pc : ∀ (v : StoredValue FS) (fs : FlatState) → (fpc (do-nz v fs) ≡ suc (fpc fs)) ⊎ (do-nz v fs ≡ flat-fault fs)
+nz-pc (SV-Lit fits-int _)   fs = slot-adv (instr-reg-op out-nz) fs
+nz-pc (SV-Lit fits-float _) fs = inj₁ refl
+nz-pc (SV-Tag _)            fs = inj₁ refl
+nz-pc (SV-Ptr _)            fs = inj₁ refl
+nz-pc (SV-Code _)           fs = inj₁ refl
+
+-- D769: the closure save moves past itself whether its register check passes or faults
+save-adv : ∀ (b : Bool) (fs : FlatState) → (fpc (save-closure-at b fs) ≡ suc (fpc fs)) ⊎ (save-closure-at b fs ≡ flat-fault fs)
+save-adv true  fs = inj₁ refl
+save-adv false fs = inj₁ refl
+
 pcView : ∀ (i : AbstractInstr) → ImageI i → PcView i
 pcView (instr-load s r) e = pv-suc e tt (λ _ fs → slot-adv (instr-load s r) fs)
 pcView (instr-store r p) e = pv-suc e tt (λ _ fs → slot-adv (instr-store r p) fs)
@@ -482,9 +489,9 @@ pcView (instr-free-heap n)                    _ = pv-suc tt tt (λ _ fs → slot
 pcView (instr-room _)                    ()
 pcView instr-call-closure                     _ = pv-call refl
 pcView (instr-sigop _)                        _ = pv-suc tt tt (λ _ _ → inj₁ refl)
-pcView instr-save-closure-reg                 _ = pv-suc tt tt (λ _ _ → inj₁ refl)
+pcView instr-save-closure-reg                 _ = pv-suc tt tt (λ _ fs → save-adv (regRd (floc fs) Input1) fs)
 pcView (instr-alloc-heap _)                   _ = pv-suc tt tt (λ _ _ → inj₁ refl)
-pcView (instr-reg-op out-nz)                  _ = pv-suc tt tt (λ _ fs → inj₁ (nz-pc (readReg (regs (floc fs)) Output) fs))
+pcView (instr-reg-op out-nz)                  _ = pv-suc tt tt (λ _ fs → nz-pc (readReg (regs (floc fs)) Output) fs)
 pcView (instr-reg-op (r-sigop si as d))       _ = pv-suc tt tt (λ _ fs → slot-adv (instr-reg-op (r-sigop si as d)) fs)
 pcView (instr-free-chain n)                   _ = pv-suc tt tt (λ _ fs → slot-adv (instr-free-chain n) fs)
 -- D629: a register's test, the branch-tag's shape
@@ -1295,6 +1302,27 @@ out-nz-output-word prog fs r h ftq = go (readReg (regs (floc fs)) Output) refl
     go (SV-Ptr _)            e = ⊥-elim (true≢false (at (λ v → LocState.faulted (floc (do-nz v fs))) e ok))
     go (SV-Code _)           e = ⊥-elim (true≢false (at (λ v → LocState.faulted (floc (do-nz v fs))) e ok))
 
+-- D769 (plan 0.111 S3a): …and `Output` passed the register check: the run wrote it
+-- since the last external call (`out-nz`'s gate, `Flat.free-ok`)
+out-nz-out-ok : ∀ prog (fs : FlatState) → RunAt prog fs → halted (floc fs) ≡ false
+              → fetch prog (fpc fs) ≡ just (instr-reg-op out-nz)
+              → reg-ok (regs (floc fs)) Output ≡ true
+out-nz-out-ok prog fs r h ftq =
+  straight-ok (instr-reg-op out-nz) fs
+    (at (λ v → LocState.faulted (floc (do-nz v fs))) (proj₂ (out-nz-output-word prog fs r h ftq))
+        (step-ok prog fs (instr-reg-op out-nz) r h ftq))
+
+-- D769: at an emitted closure save `Input1` passed the register check
+save-closure-in1-ok : ∀ prog (fs : FlatState) → RunAt prog fs → halted (floc fs) ≡ false
+                    → fetch prog (fpc fs) ≡ just instr-save-closure-reg
+                    → reg-ok (regs (floc fs)) Input1 ≡ true
+save-closure-in1-ok prog fs r h ftq = go (reg-ok (regs (floc fs)) Input1) refl
+  where
+    go : ∀ b → reg-ok (regs (floc fs)) Input1 ≡ b → reg-ok (regs (floc fs)) Input1 ≡ true
+    go true  e = e
+    go false e = ⊥-elim (true≢false (at (λ b → LocState.faulted (floc (save-closure-at b fs))) e
+                                         (step-ok prog fs instr-save-closure-reg r h ftq)))
+
 -- the non-pointer routes of a store site are absurd
 
 -- THE BRANCH SCRUTINEE (D073, D367): at an emitted `c-branch-tag-zero` site
@@ -1307,6 +1335,20 @@ data TagCell : StoredValue FS → Set where
   tc-tag : ∀ (k : ℕ) → TagCell (SV-Tag k)
   tc-ptr : ∀ (hl : HeapLocation) → TagCell (SV-Ptr (AtDynamic hl))
 
+-- D769 (plan 0.111 S3a): at an emitted tag branch `Input1` passed D641's register
+-- check: the run wrote it since the last external call
+branch-tag-in1-ok : ∀ prog (fs : FlatState) (m : LabelId) → RunAt prog fs
+                  → halted (floc fs) ≡ false
+                  → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-tag-zero m))
+                  → reg-ok (regs (floc fs)) Input1 ≡ true
+branch-tag-in1-ok prog fs m r h ftq = go (reg-ok (regs (floc fs)) Input1) refl
+  where
+    fb : Bool → Bool
+    fb b = LocState.faulted (floc (do-branch-test (tag-test (ifRd b (flat-read-at (floc fs) (frame-gate (falloc fs) 0 (sv-as-loc (readReg (regs (floc fs)) Input1)))))) m prog fs))
+    go : ∀ b → reg-ok (regs (floc fs)) Input1 ≡ b → reg-ok (regs (floc fs)) Input1 ≡ true
+    go true  e = e
+    go false e = ⊥-elim (true≢false (at fb e (step-ok prog fs (instr-ctrl (c-branch-tag-zero m)) r h ftq)))
+
 branch-tag-scrutinee-wf : ∀ prog (fs : FlatState) (m : LabelId) → RunAt prog fs
                         → halted (floc fs) ≡ false
                         → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-tag-zero m))
@@ -1315,7 +1357,9 @@ branch-tag-scrutinee-wf : ∀ prog (fs : FlatState) (m : LabelId) → RunAt prog
                             × (readLoc (floc fs) loc ≡ just v) × TagCell v × (frame-gate (falloc fs) 0 (just loc) ≡ just loc)))
 branch-tag-scrutinee-wf prog fs m r h ftq = go-in1 (readReg (regs (floc fs)) Input1) refl
   where
-    ok = step-ok prog fs (instr-ctrl (c-branch-tag-zero m)) r h ftq
+    -- D769: the register check passed (`branch-tag-in1-ok`), so the branch read the cell
+    ok = at (λ b → LocState.faulted (floc (do-branch-test (tag-test (ifRd b (flat-read-at (floc fs) (frame-gate (falloc fs) 0 (sv-as-loc (readReg (regs (floc fs)) Input1)))))) m prog fs)))
+            (branch-tag-in1-ok prog fs m r h ftq) (step-ok prog fs (instr-ctrl (c-branch-tag-zero m)) r h ftq)
     -- the fault flag of the branch, as a function of what it reads
     flt : Maybe (StoredValue FS) → Bool
     flt mv = LocState.faulted (floc (do-branch-test (tag-test mv) m prog fs))
