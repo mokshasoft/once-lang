@@ -26,9 +26,8 @@ module Once.CCC.Target.X86-32.ExtMissArch where
 
 module At (o : CanonicalName) (tbl₀ : List IRFun) (ι : Interp)
           (r : Once.Adequacy.ArchCorrectness.X86-32.ResourceBounds.RegRange o ι)
-          (a : Once.Adequacy.ArchCorrectness.X86-32.ResourceBounds.AddrNoWrap o ι)
           (l : Once.Adequacy.ArchCorrectness.X86-32.ResourceBounds.LitFits o ι) where
 
   -- ★ what the simulation's table finds is under a key
-  bes : BlockEnvSound (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim o tbl₀ ι r a l)
+  bes : BlockEnvSound (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim o tbl₀ ι r l)
   bes tb str eq = Data.List.Relation.Unary.Any.map proj₁ (Once.Adequacy.CPU.X86-32.block-env-sound tb str eq)

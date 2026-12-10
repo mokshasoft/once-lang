@@ -27,9 +27,8 @@ module Once.CCC.Target.RiscV64.ExtMissArch where
 module At (o : CanonicalName) (tbl₀ : List IRFun) (ι : Interp)
           (r : Once.Adequacy.ArchCorrectness.RiscV64.ResourceBounds.RegRange o ι)
           (s : Once.Adequacy.ArchCorrectness.RiscV64.ResourceBounds.SlotAddrNoWrap o ι)
-          (a : Once.Adequacy.ArchCorrectness.RiscV64.ResourceBounds.AddrNoWrap o ι)
           (l : Once.Adequacy.ArchCorrectness.RiscV64.ResourceBounds.LitFits o ι) where
 
   -- ★ what the simulation's table finds is under a key
-  bes : BlockEnvSound (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι r s a l)
+  bes : BlockEnvSound (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι r s l)
   bes tb str eq = Data.List.Relation.Unary.Any.map proj₁ (Once.Adequacy.CPU.RiscV64.block-env-sound tb str eq)

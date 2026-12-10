@@ -67,8 +67,11 @@ import Once.Spec.Surface.Typing      -- which expressions are typed, and their c
 import Once.Spec.Surface.Program     -- the program a module denotes
 import Once.Spec.Source              -- what a source text denotes
 
--- What a value looks like where it crosses a boundary (plan 0.138, D381).
-import Once.Spec.ABI                 -- the layout of a base value, in target words
+-- What a value looks like where it crosses a boundary, and what code called
+-- there owes (plan 0.138, D381; plan 0.111, D767).
+import Once.Spec.ABI.Layout          -- the words of a base value
+import Once.Spec.ABI                 -- what a callee owes at a call, over any machine and convention
+import Once.Spec.ABI.Conform         -- an interpretation's machine half: each callee tracks its meaning
 
 -- What a correct compiler is, and what the language promises about itself.
 import Once.Spec.Correct

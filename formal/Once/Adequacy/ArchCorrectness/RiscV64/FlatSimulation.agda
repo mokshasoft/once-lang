@@ -1739,11 +1739,11 @@ block-step-addr-at {hv} prog fs s r′ r k hl cc h ft i-eq ib no-wrap rr ok =
 
 -- …and the no-wrap fact, from what the run already gives: the address is a
 -- mapped cell's (`HDom`), so it is below the frontier, which is a register's
--- value, so a word (`RegRange`).
+-- value, so a word (D765: `CompiledCorrespondence.InSpace.heap-range`, below `sp`, a frame base).
 addr-at-no-wrap : ∀ {hv : HeapView} prog fs s r′ k hl → {vr : C.FlatCorrespondence.ValidReg (regs (floc fs)) r′} → CompiledCorr hv prog fs s
   → readReg (regs (floc fs)) r′ ≡ SV-Ptr (AtDynamic hl)
   → HDom hv (offsetHL hl k)
-  → (∀ r → R.readReg (R.State.regs s) r < R.W.modulus)
+  → R.readReg (R.State.regs s) s2 < R.W.modulus
   → R.readReg (R.State.regs s) (reg-for r′) + slot-to-disp k < R.W.modulus
 addr-at-no-wrap {hv} prog fs s r′ k hl {vr} cc i-eq live rr =
   subst (_< R.W.modulus) (sym eq) (<-trans (C.FlatCorrespondence.HeapView.dom-below hv live) fr)
@@ -1754,7 +1754,7 @@ addr-at-no-wrap {hv} prog fs s r′ k hl {vr} cc i-eq live rr =
     eq : R.readReg (R.State.regs s) (reg-for r′) + slot-to-disp k ≡ haddr hv (offsetHL hl k)
     eq = trans (cong (_+ slot-to-disp k) t0-val) (sym (C.FlatCorrespondence.haddr-offset hv hl k))
     fr : C.FlatCorrespondence.HeapView.hfront hv < R.W.modulus
-    fr = subst (_< R.W.modulus) (C.FlatCorrespondence.FlatCorr.frontier-eq dc) (rr s2)
+    fr = subst (_< R.W.modulus) (C.FlatCorrespondence.FlatCorr.frontier-eq dc) rr
 
 -- plan 0.123 B.4 α: store-at k ↔ `sd a0, 8k(t0)`, a cell of its block.
 block-step-store-at : ∀ {hv : HeapView} prog fs s r r′ k hl → CompiledCorr hv prog fs s

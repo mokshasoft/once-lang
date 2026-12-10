@@ -40,12 +40,8 @@ module Once.Adequacy.ArchCorrectness.X86-32.Entry
   -- program that a loader or the emitter establishes, and a parameter is the
   -- hole its proof slots into.
   (x86-32-reg-range : RB.RegRange o ι)
-  -- …and the emitted `add` sites' range obligations, bundled: `add` computes
-  -- `W.⊕` unconditionally (D054 — wraparound is correct, defined semantics, so
-  -- no no-overflow precondition may sit on the instruction), which moves the
-  -- range obligation to the consumer. All are LAYOUT facts, never claims about
-  -- user arithmetic.
-  (x86-32-addr-no-wrap : RB.AddrNoWrap o ι)
+  -- (D765: the emitted `add` sites' range obligations, `AddrNoWrap`, stood here;
+  -- a return's caller base is a frame base, `RB.frame-range`.)
   -- …and the LITERAL seam (phase D): an emitted immediate fits in a machine
   -- word. Not a linker fact like the rooms — D054 makes an elaborated literal
   -- in range BY CONSTRUCTION; this is the frontend's range, not yet threaded.
@@ -183,9 +179,8 @@ open FlatMachine {x86-32-frame-semantics} using (mkFlat)
 
 open import Once.Adequacy.ArchCorrectness.X86-32.ConcFlatSim o
   x86-32-frame-semantics refl refl refl (λ si → refl)
-  x86-32-reg-range
-  (RB.AddrNoWrap.ret-no-wrap x86-32-addr-no-wrap)
-  (RB.LitFits.tag-fits x86-32-lit-fits) (RB.LitFits.lit-fits x86-32-lit-fits) (RB.float-fits o ι)
+  (RB.frame-range o ι) x86-32-reg-range
+  (RB.LitFits.tag-fits x86-32-lit-fits) (RB.lit-fits o ι) (RB.float-fits o ι)
  
   using (module RunContext′; module FlatSimulation)
 open FlatSimulation.C using ()

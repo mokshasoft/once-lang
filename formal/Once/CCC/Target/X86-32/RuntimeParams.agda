@@ -13,13 +13,14 @@
 module Once.CCC.Target.X86-32.RuntimeParams where
 
 open import Once.Memory.RuntimeContract
+import Once.Spec.Word
 
 ------------------------------------------------------------------------
 -- X86-32 RuntimeContract
 --
 -- Memory bounds, region validity, and disjointness guarantees
--- provided by the runtime environment.
+-- provided by the runtime environment — in the 32-bit address space (D765).
 ------------------------------------------------------------------------
 
 postulate
-  x86-32-runtime : RuntimeContract
+  x86-32-runtime : RuntimeContract (Once.Spec.Word.Width.modulus 32)
