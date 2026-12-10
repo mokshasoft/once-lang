@@ -13,13 +13,14 @@
 module Once.CCC.Target.RiscV64.RuntimeParams where
 
 open import Once.Memory.RuntimeContract
+import Once.Spec.Word
 
 ------------------------------------------------------------------------
 -- RISC-V64 RuntimeContract
 --
 -- Memory bounds, region validity, and disjointness guarantees
--- provided by the runtime environment.
+-- provided by the runtime environment — in the 64-bit address space (D765).
 ------------------------------------------------------------------------
 
 postulate
-  rv64-runtime : RuntimeContract
+  rv64-runtime : RuntimeContract (Once.Spec.Word.Width.modulus 64)

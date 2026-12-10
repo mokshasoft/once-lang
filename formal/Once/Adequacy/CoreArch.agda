@@ -71,20 +71,20 @@ core-wf = Once.LinCore.CoreArchG.core-wf
 -- Each arch's glue (definitional)
 ------------------------------------------------------------------------
 
-x86-64-glue : ∀ (ι : Interp) → RB64.RegRange entry-owner ι → RB64.AddrNoWrap entry-owner ι → RB64.LitFits entry-owner ι
+x86-64-glue : ∀ (ι : Interp) → RB64.RegRange entry-owner ι → RB64.LitFits entry-owner ι
             → Glue x86-64 ι
-x86-64-glue ι r a l = record
-  { A = λ tbl → CO.X86-64.A entry-owner tbl ι r a l ; ext-miss = λ tbl → CO.X86-64.ext-miss entry-owner tbl ι r a l tbl
+x86-64-glue ι r l = record
+  { A = λ tbl → CO.X86-64.A entry-owner tbl ι r l ; ext-miss = λ tbl → CO.X86-64.ext-miss entry-owner tbl ι r l tbl
   ; num = λ _ → refl ; gp = λ _ → refl ; int = λ _ → refl ; run = λ _ _ → refl ; wf = λ _ w → w }
 
-x86-32-glue : ∀ (ι : Interp) → RB32.RegRange entry-owner ι → RB32.AddrNoWrap entry-owner ι → RB32.LitFits entry-owner ι
+x86-32-glue : ∀ (ι : Interp) → RB32.RegRange entry-owner ι → RB32.LitFits entry-owner ι
             → Glue x86-32 ι
-x86-32-glue ι r a l = record
-  { A = λ tbl → CO.X86-32.A entry-owner tbl ι r a l ; ext-miss = λ tbl → CO.X86-32.ext-miss entry-owner tbl ι r a l tbl
+x86-32-glue ι r l = record
+  { A = λ tbl → CO.X86-32.A entry-owner tbl ι r l ; ext-miss = λ tbl → CO.X86-32.ext-miss entry-owner tbl ι r l tbl
   ; num = λ _ → refl ; gp = λ _ → refl ; int = λ _ → refl ; run = λ _ _ → refl ; wf = λ _ w → w }
 
-riscv64-glue : ∀ (ι : Interp) → RBrv.RegRange entry-owner ι → RBrv.SlotAddrNoWrap entry-owner ι → RBrv.AddrNoWrap entry-owner ι
+riscv64-glue : ∀ (ι : Interp) → RBrv.RegRange entry-owner ι → RBrv.SlotAddrNoWrap entry-owner ι
              → RBrv.LitFits entry-owner ι → Glue riscv64 ι
-riscv64-glue ι r s a l = record
-  { A = λ tbl → CO.RiscV64.A entry-owner tbl ι r s a l ; ext-miss = λ tbl → CO.RiscV64.ext-miss entry-owner tbl ι r s a l tbl
+riscv64-glue ι r s l = record
+  { A = λ tbl → CO.RiscV64.A entry-owner tbl ι r s l ; ext-miss = λ tbl → CO.RiscV64.ext-miss entry-owner tbl ι r s l tbl
   ; num = λ _ → refl ; gp = λ _ → refl ; int = λ _ → refl ; run = λ _ _ → refl ; wf = λ _ w → w }

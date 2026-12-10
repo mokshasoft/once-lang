@@ -60,6 +60,7 @@ import Once.SigOp.Info
 import Once.Arith.Machine.TwoAddr
 import Once.CCC.Target.X86-64.RegSigop
 import Once.CCC.Target.X86-64.AbstractToX86
+import Data.Bool.Base
 open import Data.Product.Base using (Σ)
 module Once.Adequacy.ArchCorrectness.X86-64.ConcFlatSim (o : CanonicalName)
   (FS : FrameSemantics)
@@ -75,37 +76,24 @@ module Once.Adequacy.ArchCorrectness.X86-64.ConcFlatSim (o : CanonicalName)
   -- D643: the frame semantics computes inline the SigOps this arch does (`refl` at x86-64's)
   (rsig-eq : ∀ {A B} (si : Once.SigOp.Info.SigOpInfo A B)
            → FrameSemantics.fs-rsig FS si ≡ Once.Arith.Machine.TwoAddr.TwoAddr.inline? Once.CCC.Target.X86-64.RegSigop.arch si)
-  -- PLAN 0.70 PHASE C: the machine is finite. Both D087-class. Spelled out
-  -- against this module's own `FS`, as the bounds below are — the
-  -- `…X86-64.ResourceBounds` copies pin `x86-64-frame-semantics` and are the
-  -- types the APEX threads, which is a different job.
-  (reg-range : ∀ {hv : FC.FlatCorrespondence.HeapView FS word-eq}
-                 (prog : AbstractTrace) (fs : FlatMachine.FlatState {FS})
-                 (s : X.State) (r : Reg)
+  -- PLAN 0.70 PHASE C: the machine is finite. Spelled out against this
+  -- module's own `FS`, as the bounds below are — the `…X86-64.ResourceBounds`
+  -- copies pin `x86-64-frame-semantics` and are the types the APEX threads.
+  -- D765: `reg-range` (every register, REFUTED: `RegRangeRefuted`) and
+  -- `ret-no-wrap` stood here. What they gave — `%rsp`, `%r15` and a return's
+  -- caller base in range — are frame bases by the correspondence
+  -- (`CompiledCorrespondence.InSpace`), so this is all that is taken: a frame
+  -- base is a word (`ResourceBounds.frame-range`, from the platform contract).
+  (frame-range : ∀ (f : FrameSemantics.Frame FS) → FrameSemantics.frame-base FS f < X.W.modulus)
+  -- …and the one VALUE fact, the Int word `out-nz` tests (`ResourceBounds.RegRange`).
+  (out-range : ∀ {hv : FC.FlatCorrespondence.HeapView FS word-eq}
+                 (prog : AbstractTrace) (fs : FlatMachine.FlatState {FS}) (s : X.State)
              → RL.RunLow o FS slot-size word-eq prog fs
              → FSim.CompiledCorrespondence.CompiledCorr o FS word-eq fmt-eq hv prog fs s
-             → X.readReg (X.State.regs s) r < X.W.modulus)
-  -- THE ADDRESS SPACE DOES NOT WRAP at the emitted `add` sites (plan 0.70
-  -- phase C). `execInstr`'s `add` computes `W.⊕` unconditionally, because D054
-  -- makes wraparound *correct, defined* Once semantics — so no no-overflow
-  -- precondition may sit on the instruction, and the range obligation lands
-  -- here instead. NOT a claim about user arithmetic: every `add` the compiler
-  -- emits computes an address (frame release, heap bump) or `out-nz`'s 0/1
-  -- flag; a user `Int` addition
-  -- goes through the Arith backend over `Once.Word` and wraps there by design.
-  -- These are `…ResourceBounds.AddrNoWrap`'s fields.
-  (ret-no-wrap : ∀ {hv : FC.FlatCorrespondence.HeapView FS word-eq}
-                   (prog : AbstractTrace) (fs : FlatMachine.FlatState {FS})
-                   (s : X.State) (b : ℕ)
-               → RL.RunLow o FS slot-size word-eq prog fs
-               → FSim.CompiledCorrespondence.CompiledCorr o FS word-eq fmt-eq hv prog fs s
-               → FlatMachine.fetch {FS} prog (FlatMachine.FlatState.fpc {FS} fs)
-                   ≡ just (instr-ctrl (c-ret b))
-               -- `suc b`: the representable quantity is THE CALLER'S FRAME
-               -- BASE, frame AND the slot the call spent. x86-64 only needs the
-               -- weaker half here; riscv64, which adds both in one `addi`,
-               -- needs this one. See `Resources.ret-no-wrap`.
-               → X.readReg (X.State.regs s) rsp + slots (suc b) < X.W.modulus)
+             → Once.CCC.Machine.SMCore.LocState.halted (FlatMachine.FlatState.floc {FS} fs) ≡ Data.Bool.Base.false
+             → FlatMachine.fetch {FS} prog (FlatMachine.FlatState.fpc {FS} fs)
+                 ≡ just (Once.CCC.Machine.SMCore.instr-reg-op Once.CCC.Machine.SMCore.out-nz)
+             → X.readReg (X.State.regs s) rax < X.W.modulus)
   -- THE LITERAL SEAM (phase D): an emitted immediate fits in a machine word.
   -- `…ResourceBounds.LitFits`'s three fields.
   (tag-fits : ∀ {hv : FC.FlatCorrespondence.HeapView FS word-eq}
@@ -875,12 +863,20 @@ arith-sigop-contract {hv} env prog fs s si r t int cc ftq rm h =
 -- `FlatCore.EventDispatch`. x86-64 supplies the record below and gets the
 -- whole induction back.
 ------------------------------------------------------------------------
+-- D765: `%rsp` is a frame base, so a word (`CompiledCorrespondence.InSpace`)
+open import Once.Adequacy.ArchCorrectness.FlatCore.CompiledCorrespondence
+       o FS slot-size word-eq Reg x86-64-roles X.State xrreg X.State.memory X.State.halted X.heap-base
+       x86-64-link-claim X.State.pc Once.CCC.Target.X86-64.Syntax.Program compile-trace X.find-label blk-off blk-len X.exec
+       X.W.modulus
+  using (module InSpace)
+module InS = InSpace frame-range
+
 x86-64-supply : EE.Supply
 x86-64-supply = record
   { bss = x86-64-block-steps RSigopStep.block-step-r-sigop ; sts = x86-64-stuck-steps
-  ; room-step = λ prog fs s k run cc st h ft → room-step-x86 prog fs s k cc st h ft (reg-range prog fs s rsp run cc)
-  ; start-step = λ prog fs s b rsv run cc h ft → start-step-x86 prog fs s b rsv cc h ft (reg-range prog fs s rsp run cc)
-  ; reg-range = reg-range ; ret-no-wrap = ret-no-wrap
+  ; room-step = λ prog fs s k run cc st h ft → room-step-x86 prog fs s k cc st h ft (InS.sp-range (dataCorr cc))
+  ; start-step = λ prog fs s b rsv run cc h ft → start-step-x86 prog fs s b rsv cc h ft (InS.sp-range (dataCorr cc))
+  ; frame-range = frame-range ; out-range = out-range
   ; tag-fits = tag-fits ; lit-fits = lit-fits ; float-fits = float-fits
   ; arith-sigop-contract = arith-sigop-contract
   ; regs-real = λ { Input1 _ → Data.Unit.tt ; Output _ → Data.Unit.tt

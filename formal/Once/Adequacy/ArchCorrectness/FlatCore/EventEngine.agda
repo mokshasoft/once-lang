@@ -105,7 +105,7 @@ import Once.Adequacy.ArchCorrectness.FlatCore.CompiledCorrespondence
 module CompiledCorrespondence = Once.Adequacy.ArchCorrectness.FlatCore.CompiledCorrespondence
        o FS slot-size word-eq Reg roles State rreg memory xhalted heap-base link-claim
        xpc (List Instr) compile-trace find-label blk-off blk-len exec modulus
-  using (BlockStep; BlockSteps; CompiledCorr; fetch-just-drop; fetch-nothing-drop; slot-heap-disj; store-guard; module BlockSteps; module CompiledCorr)
+  using (BlockStep; BlockSteps; CompiledCorr; fetch-just-drop; fetch-nothing-drop; slot-heap-disj; store-guard; module BlockSteps; module CompiledCorr; module InSpace)
 open CompiledCorrespondence
 open CompiledCorrespondence.CompiledCorr using (pc-off; dataCorr)
 
@@ -132,7 +132,7 @@ open CFC using (HeapView; slots)
 -- THE TRACE LOOP. `RT.run-events` here IS the arch's `run-events`: both are
 -- the same application of `RunTraceCore.RunTrace`.
 ------------------------------------------------------------------------
-open RegRoles roles using (in1-reg; sp-reg)
+open RegRoles roles using (in1-reg; sp-reg; out-reg)
 import Once.Arith.Backend.RunTraceCore as Core
 module RT = Core.RunTrace State (List Instr) Instr Payload
                           xhalted xpc mfetch mexecInstr matchCall ret-call dispatchArith
@@ -570,19 +570,21 @@ record Supply : Set₁ where
     -- budget the checks re-arm (`FlatCore.Budget`) is what gives each spending
     -- instruction its room, `Budget.room-of`.)
     -- THE MACHINE IS FINITE, and the emitted `add` sites do not wrap (plan 0.70).
-    reg-range : ∀ {hv : HeapView} prog fs s r → RunAt prog fs
-             → CompiledCorr hv prog fs s → rreg s r < modulus
-    ret-no-wrap : ∀ {hv : HeapView} prog fs s b → RunAt prog fs
-               → CompiledCorr hv prog fs s
-               → fetch prog (fpc fs) ≡ just (instr-ctrl (c-ret b))
-               -- `suc b`, NOT `b` (plan 0.65 G2, 2026-08-16). The quantity that
-               -- must be representable is THE CALLER'S FRAME BASE, which is the
-               -- frame AND the slot the call spent. x86-64 reaches it in two
-               -- instructions (`add rsp,8b` then the `ret`'s own pop) and needed
-               -- only the first bound; riscv64 does both in one `addi`, so the
-               -- x86-64-shaped premise was short by a slot. Same D104 shape: a
-               -- field's premise copied from the arch that needs the least.
-               → rreg s sp-reg + slots (suc b) < modulus
+    -- D765: `reg-range` (every register of every related state, REFUTED:
+    -- `…RegRangeRefuted`) and `ret-no-wrap` stood here. The stack pointer, the
+    -- heap frontier and the caller's frame base at a return are frame bases by
+    -- the correspondence (`CompiledCorrespondence.InSpace`), so the arch owes
+    -- only that a frame base is a word — a stack address, in the platform's
+    -- address space (`RuntimeContract.in-space`):
+    frame-range : ∀ (f : FrameSemantics.Frame FS) → FrameSemantics.frame-base FS f < modulus
+    -- …and the one VALUE fact: the Int word `out-nz` tests is a word. The
+    -- premise `…ResourceBounds.RegRange` now says only this (D765; its proof is
+    -- the flat run's word invariant, the external step's half plan 0.111 S3).
+    out-range : ∀ {hv : HeapView} prog fs s → RunAt prog fs
+             → CompiledCorr hv prog fs s
+             → halted (floc fs) ≡ false
+             → fetch prog (fpc fs) ≡ just (instr-reg-op out-nz)
+             → rreg s out-reg < modulus
     -- THE LITERAL SEAM: an emitted immediate fits in a machine word.
     tag-fits : ∀ {hv : HeapView} prog fs s n r → RunAt prog fs
             → CompiledCorr hv prog fs s

@@ -20,7 +20,7 @@
 open import Once.Spec.Name using (CanonicalName)
 
 open import Once.IR.Semantics.Trace using (Interp)
-open import Once.CCC.FrameSemantics using (FrameSemantics)
+open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
 
 -- Plan 0.105: the machine runs against an interpretation, so these facts about
 -- its states are stated at one.
@@ -40,7 +40,13 @@ module W = W64.Width 64
   using (modulus)
 module WL = W64L.WidthLaws 64
 open import Once.CCC.Machine.SMCore
-  using (AbstractTrace; instr-ctrl; c-ret; instr-load; s-tag; s-const; AbstractReg)
+  using (AbstractTrace; instr-load; s-tag; s-const; AbstractReg; instr-reg-op; out-nz; module LocState)
+open import Data.Bool.Base using (false)
+open import Data.Product.Base using (_,_; proj₂)
+open import Data.Nat.Properties using (≤-<-trans)
+open import Once.CCC.Target.X86-64.Layout using (module StackSlots)
+open import Once.Memory.RuntimeContract using (module RuntimeContract)
+open import Once.CCC.Target.X86-64.RuntimeParams using (x86-64-runtime)
 open import Once.Type using (fits-int; fits-float)
 open import Once.Spec.Float.Dyadic using (binary64)
 open import Once.Spec.Float.Decimal using (Decimal)
@@ -48,7 +54,7 @@ open import Once.Float.Word using (round)
 open import Once.Float.EncodingLaws using (round-fits)
 open import Data.Integer.Base using (ℤ)
 open import Once.CCC.Target.X86-64.Syntax using (slots; slot-size)
-open import Once.Target.X86-64.PhysReg using (Reg; rsp)
+open import Once.Target.X86-64.PhysReg using (rax)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Target.X86-64.FrameInstantiation using () renaming (x86-64-frame-semantics to x86-64-frame-semantics-at)
 
@@ -62,92 +68,74 @@ x86-64-frame-semantics = x86-64-frame-semantics-at ι
 -- they re-arm (`FlatCore.Budget`) gives every spending instruction its room.)
 
 ------------------------------------------------------------------------
--- THE MACHINE IS FINITE (plan 0.70 phase C).
+-- THE MACHINE IS FINITE (plan 0.70 phase C; D765, plan 0.159).
 --
--- Once the model's arithmetic is MODULAR, two facts the ℕ model gave for free
--- have to be said. Both are D087-class — properties of a running program that
--- a loader or the emitter establishes — so both are PARAMETERS, which is the
--- hole a future proof slots into.
---
--- (1) REGISTERS HOLD MACHINE WORDS. Trivially true of any real state, and not
--- derivable here: `⊕`/`⊖` produce normed results, but `mov reg, imm n` and
--- `lea` write values this model does not bound. It becomes a THEOREM the day
--- the register file carries its range, and this parameter is where that proof
--- will land.
+-- (1) A FRAME BASE IS A WORD — a THEOREM. `RegRange` used to bound EVERY
+-- register of EVERY model state the correspondence relates, and that is
+-- REFUTABLE (`RegRangeRefuted`: a free register set to `modulus` keeps every
+-- premise), so `Certified` was vacuous through it. What the engine read off it
+-- was the stack pointer, the heap frontier and (with `AddrNoWrap.ret-no-wrap`,
+-- which stood below) a return's caller base; all three are frame bases by the
+-- correspondence (`FlatCore.CompiledCorrespondence.InSpace`), and a frame base
+-- is a stack address by its type (`StackAddr.in-stack`), below the platform's
+-- stack top, inside the address space (`RuntimeContract.in-space`, a clause of
+-- the accepted platform contract). So this, and no premise:
+frame-range : ∀ (f : FrameSemantics.Frame x86-64-frame-semantics)
+            → FrameSemantics.frame-base x86-64-frame-semantics f < W.modulus
+frame-range (sa , _) =
+  ≤-<-trans (proj₂ (StackSlots.StackAddr.in-stack sa)) (RuntimeContract.stack-in-space x86-64-runtime)
+
+-- (2) THE ONE VALUE PREMISE (D765): the Int word `out-nz` tests is a word.
+-- `out-nz` is `cmp rax, 1; sbb rax, rax; add rax, 1`, modular on the machine;
+-- the flat machine tests the word itself (`sv-nz`), so they agree only on a
+-- word. Site-conditioned (the fetched `out-nz`, a running reached state), so
+-- a free register no longer refutes it. Its proof is the flat run's WORD
+-- INVARIANT (every `Int` word a reached state holds is below `modulus`: the
+-- literals by `lit-fits`, the internal SigOps' results by `Once.Word`'s
+-- norming, copies by the store): its EXTERNAL step — an Interpretation's
+-- answer — is plan 0.111 S3's (the external call leaves words in the
+-- caller-saved registers, `Once.Spec.ABI`, D767); until then the premise stands.
 RegRange : Set₁
 RegRange =
   ∀ {hv : FCx.FlatCorrespondence.HeapView x86-64-frame-semantics refl}
     (prog : AbstractTrace) (fs : FlatMachine.FlatState {x86-64-frame-semantics})
-    (s : X.State) (r : Reg)
+    (s : X.State)
   → RLx.RunLow o x86-64-frame-semantics slot-size refl prog fs
   → FSimx.CompiledCorrespondence.CompiledCorr o x86-64-frame-semantics refl refl hv prog fs s
-  → X.readReg (X.State.regs s) r < W.modulus
+  → LocState.halted (FlatMachine.FlatState.floc {x86-64-frame-semantics} fs) ≡ false
+  → FlatMachine.fetch {x86-64-frame-semantics} prog
+      (FlatMachine.FlatState.fpc {x86-64-frame-semantics} fs) ≡ just (instr-reg-op out-nz)
+  → X.readReg (X.State.regs s) rax < W.modulus
 
-------------------------------------------------------------------------
--- (2) THE ADDRESS SPACE DOES NOT WRAP at the emitted `add` sites.
---
--- Plan 0.70 phase C. `execInstr`'s `add` computes `W.⊕` — modular, always,
--- with NO no-overflow premise, because D054 makes wraparound *correct,
--- defined* Once semantics, "not something the programmer or the compiler
--- must prove absent". A precondition there would be exactly "the narrow
--- regime where the impossible accidentally holds", which D054 rejects.
---
--- So the obligation moves to the CONSUMER, and this is it. It is NOT a claim
--- about user arithmetic: every `add` the compiler emits computes an ADDRESS
--- (`rsp` frame release, `r15` heap bump; the only other `add` is `out-nz`'s
--- `+1` after `sbb`, a 0/1 flag whose wraparound is the intended result). A user `Int` addition never reaches this
--- instruction — it goes through the Arith backend over `Once.Word` and wraps
--- there by design, which is why a program whose `Int` arithmetic overflows is
--- still fully covered by the correctness theorem.
---
--- What this says is therefore the same KIND of thing as `HeapRoom` /
--- `StackRoom` / `CallRoom`: the compiled program's layout fits in the machine's
--- address space. Same discharge route too — a linker that sizes the image.
---
--- SITE-CONDITIONED, and that is forced: quantified over an arbitrary addend
--- `n` this family is REFUTABLE (take `n ≡ modulus`), the residual-inconsistency
--- trap. Every field therefore pins its addend to the fetched instruction.
---
--- A RECORD rather than loose definitions so the thread above
--- (`ArchCorrectness.X86-64` → `ArchCorrectness` → `Compiler` → `Certified`)
--- is written once and does not change as fields are added.
-record AddrNoWrap : Set₁ where
-  field
-    -- `c-ret b` → `add rsp, slots b`: releasing the frame stays in range.
-    -- (The released address is the caller's frame base less one slot — see
-    -- `block-step-c-ret`'s `addr-eq`/`gap` — so this is a layout fact.)
-    ret-no-wrap :
-      ∀ {hv : FCx.FlatCorrespondence.HeapView x86-64-frame-semantics refl}
-        (prog : AbstractTrace) (fs : FlatMachine.FlatState {x86-64-frame-semantics})
-        (s : X.State) (b : ℕ)
-      → RLx.RunLow o x86-64-frame-semantics slot-size refl prog fs
-      → FSimx.CompiledCorrespondence.CompiledCorr o x86-64-frame-semantics refl refl hv prog fs s
-      → FlatMachine.fetch {x86-64-frame-semantics} prog
-          (FlatMachine.FlatState.fpc {x86-64-frame-semantics} fs) ≡ just (instr-ctrl (c-ret b))
-      → X.readReg (X.State.regs s) rsp + slots (suc b) < W.modulus
-
-    -- (`lo-fits`, "the stack's high-water mark is representable", STOOD HERE: it
-    -- discharged the heap bump's no-wrap while `HeapRoom` bounded the frontier
-    -- by `lo`. `HeapRoom` now bounds it by `%rsp`, whose range is `reg-range`'s,
-    -- so it went — plan 0.123 A.4 step 4.)
+-- (`AddrNoWrap` — `ret-no-wrap`, "releasing the frame stays in range" —
+-- STOOD HERE: the released address plus the slot the call spent is the
+-- caller's frame base (`RetAddrs`' gap row), so `frame-range` gives it,
+-- `CompiledCorrespondence.InSpace.ret-range`; D765.)
 
 ------------------------------------------------------------------------
 -- (3) THE EMITTED LITERALS FIT IN A MACHINE WORD — plan 0.70 phase D.
 --
--- THE `lit-word` SEAM, and the last thing phase D had to make visible. The
--- machine NORMS an immediate, because an instruction's immediate field holds a
--- machine word and a wider value has no encoding. `lit-word : Carrier → Word`
--- is the identity, so it is faithful exactly on literals that fit — and before
--- phase D nothing said so: the model silently concluded that a register held
--- `v` for ANY `v`, i.e. a register holding a value no register can hold.
+-- THE `lit-word` SEAM. The machine NORMS an immediate, because an
+-- instruction's immediate field holds a machine word and a wider value has no
+-- encoding. `lit-word : Carrier → Word` is the identity, so it is faithful
+-- exactly on literals that fit.
 --
--- NOT THE SAME CLASS AS THE ROOMS, and worth being precise about. D054 makes
--- Once's `Int` a modular `Word`, so an ELABORATED literal is in range BY
--- CONSTRUCTION; this is not a fact about the world that a linker establishes,
--- it is a fact about the frontend that is simply not threaded here yet. The day
--- the elaborator's range is carried through to the trace, these are discharged
--- rather than assumed — which is exactly what a parameter, and not a postulate,
--- leaves room for (D087).
+-- The user literal is DISCHARGED (D765): `lit-value fits-int` is `fromℤ` at
+-- this target's width, which ends in `norm` (`WidthLaws.fromℤ-in-range`) — the
+-- frontend's range (D054), carried by the machine's own literal semantics.
+lit-fits :
+  ∀ {hv : FCx.FlatCorrespondence.HeapView x86-64-frame-semantics refl}
+    (prog : AbstractTrace) (fs : FlatMachine.FlatState {x86-64-frame-semantics})
+    (s : X.State) (v : ℤ) (r : AbstractReg)
+  → RLx.RunLow o x86-64-frame-semantics slot-size refl prog fs
+  → FSimx.CompiledCorrespondence.CompiledCorr o x86-64-frame-semantics refl refl hv prog fs s
+  → FlatMachine.fetch {x86-64-frame-semantics} prog
+      (FlatMachine.FlatState.fpc {x86-64-frame-semantics} fs) ≡ just (instr-load (s-const fits-int v) r)
+  → Once.CCC.Machine.SMCore.AbstractExec.lit-value {x86-64-frame-semantics} fits-int v < W.modulus
+lit-fits _ _ _ v _ _ _ _ = WL.fromℤ-in-range v
+
+-- The tags are still a premise: `Emitted` does not bound a tag
+-- (`FrameFree.SrcW (s-tag _) = ⊤`), though every tag the compiler emits is 0 or 1.
 record LitFits : Set₁ where
   field
     -- `instr-load-tag-lit n` → `mov rax, imm n`: sum/loop tags.
@@ -160,17 +148,6 @@ record LitFits : Set₁ where
       → FlatMachine.fetch {x86-64-frame-semantics} prog
           (FlatMachine.FlatState.fpc {x86-64-frame-semantics} fs) ≡ just (instr-load (s-tag n) r)
       → n < W.modulus
-
-    -- `instr-load-const fits-int v` → `mov rax, imm v`: THE user literal.
-    lit-fits :
-      ∀ {hv : FCx.FlatCorrespondence.HeapView x86-64-frame-semantics refl}
-        (prog : AbstractTrace) (fs : FlatMachine.FlatState {x86-64-frame-semantics})
-        (s : X.State) (v : ℤ) (r : AbstractReg)
-      → RLx.RunLow o x86-64-frame-semantics slot-size refl prog fs
-      → FSimx.CompiledCorrespondence.CompiledCorr o x86-64-frame-semantics refl refl hv prog fs s
-      → FlatMachine.fetch {x86-64-frame-semantics} prog
-          (FlatMachine.FlatState.fpc {x86-64-frame-semantics} fs) ≡ just (instr-load (s-const fits-int v) r)
-      → Once.CCC.Machine.SMCore.AbstractExec.lit-value {x86-64-frame-semantics} fits-int v < W.modulus
 
 
 ------------------------------------------------------------------------

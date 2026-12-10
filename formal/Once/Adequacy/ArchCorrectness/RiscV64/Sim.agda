@@ -25,7 +25,6 @@ module Once.Adequacy.ArchCorrectness.RiscV64.Sim
   (o : CanonicalName) (tbl : List IRFun) (ι : Interp)
   (riscv64-reg-range : RB.RegRange o ι)
   (riscv64-slot-addr-no-wrap : RB.SlotAddrNoWrap o ι)
-  (riscv64-addr-no-wrap : RB.AddrNoWrap o ι)
   (riscv64-lit-fits : RB.LitFits o ι)
   where
 
@@ -56,13 +55,12 @@ import Once.Adequacy.CoreFileWF.RiscV64
 import Once.Target.RiscV64.Backend
 
 -- master's riscv64 apex: its machine, its entry, its arch simulation
-open import Once.Adequacy.ArchCorrectness.RiscV64.Entry o ι riscv64-reg-range riscv64-slot-addr-no-wrap riscv64-addr-no-wrap riscv64-lit-fits
+open import Once.Adequacy.ArchCorrectness.RiscV64.Entry o ι riscv64-reg-range riscv64-slot-addr-no-wrap riscv64-lit-fits
   using (rv64-frame-semantics; entry-frame-riscv64; entry-regs; start-flat; entry-corr; entry-wf; entry-like)
 open import Once.Adequacy.ArchCorrectness.RiscV64.ConcFlatSim o
   rv64-frame-semantics refl refl refl (λ si → refl) refl riscv64-slot-addr-no-wrap
-  riscv64-reg-range
-  (RB.AddrNoWrap.ret-no-wrap riscv64-addr-no-wrap)
-  (RB.LitFits.tag-fits riscv64-lit-fits) (RB.LitFits.lit-fits riscv64-lit-fits) (RB.float-fits o ι)
+  (RB.frame-range o ι) riscv64-reg-range
+  (RB.LitFits.tag-fits riscv64-lit-fits) (RB.lit-fits o ι) (RB.float-fits o ι)
   using (module Dispatch′; riscv64-arith-table)
 open Dispatch′ using (events-agree-start; AgreeAt)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RunLow o rv64-frame-semantics slot-size refl using (RunLow; low-start)

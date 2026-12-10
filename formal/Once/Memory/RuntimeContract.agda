@@ -36,7 +36,10 @@ open import Once.Memory.MemoryLayoutSemantics
 -- RuntimeContract: Everything the runtime must guarantee
 ------------------------------------------------------------------------
 
-record RuntimeContract : Set where
+-- D765: indexed by the machine's ADDRESS SPACE, `space` (= 2^w, the word
+-- modulus of the target): an address is a machine word, so every region the
+-- platform hands the program lies below it.
+record RuntimeContract (space : ℕ) : Set where
   field
     --------------------------------------------------------------------
     -- Memory Region Bounds (provided by OS/linker)
@@ -60,6 +63,22 @@ record RuntimeContract : Set where
     heap-valid : heap-lower ≤ heap-upper
     heap<code  : heap-upper < code-lower
     code-valid : code-lower ≤ code-upper
+
+    -- D765 (plan 0.159, "Certified has no unproved parameters"): THE REGIONS
+    -- ARE ADDRESSES. The highest region ends inside the address space, so every
+    -- stack, heap and code address the platform gives out is a machine word.
+    -- Before it, nothing said the loader's stack top (`stack-top`, `InStack`)
+    -- was representable, and the per-arch `RegRange`/`AddrNoWrap` premises
+    -- stood in for it (one of them refutable). With it, the stack pointer and
+    -- every frame base are words by their type (`StackAddr.in-stack`), a
+    -- theorem (`…ResourceBounds.frame-range`). A clause of the accepted
+    -- platform contract, like the order above: satisfiable
+    -- (`Once.Certified.Models`), and true of every real loader.
+    in-space   : code-upper < space
+
+  -- the stack, below the code, is in the address space too
+  stack-in-space : stack-upper < space
+  stack-in-space = <-trans stack<heap (≤-<-trans heap-valid (<-trans heap<code (≤-<-trans code-valid in-space)))
 
   --------------------------------------------------------------------
   -- Derived: Construct RegionBounds from fields

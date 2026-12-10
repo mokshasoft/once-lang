@@ -17,13 +17,13 @@ open import Once.IR.Semantics.Trace using (Interp)
 
 module Once.Adequacy.ArchCorrectness.X86-32.RegRangeRefuted (o : CanonicalName) (ι : Interp) where
 
-open import Data.Nat.Base using (zero; suc)
+open import Data.Nat.Base using (zero; suc; _<_)
 open import Data.Nat.Properties using (n≮n)
 open import Data.Empty using (⊥)
 open import Relation.Binary.PropositionalEquality.Core using (refl)
 
 open import Once.Adequacy.ArchCorrectness.X86-32.ResourceBounds o ι
-  using (RegRange; x86-32-frame-semantics)
+  using (x86-32-frame-semantics)
 import Once.Adequacy.ArchCorrectness.X86-32.FlatCorrespondence as FCx
 import Once.Adequacy.ArchCorrectness.X86-32.FlatSimulation as FSimx
 import Once.Adequacy.ArchCorrectness.FlatCore.RunLow as RLx
@@ -33,13 +33,23 @@ module W = W32.Width 32
   using (modulus)
 open import Once.CCC.Machine.SMCore using (AbstractTrace)
 open import Once.CCC.Target.X86-32.Syntax using (slot-size)
-open import Once.Target.X86-32.PhysReg using (edx)
+open import Once.Target.X86-32.PhysReg using (edx; Reg)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 
 private
   FS = x86-32-frame-semantics
   module CC = FSimx.CompiledCorrespondence o FS refl refl
   module FC = FCx.FlatCorrespondence FS refl
+
+-- D765: the statement `RegRange` HAD — every register of every related state.
+-- `ResourceBounds.RegRange` now bounds only the word `out-nz` tests, at its site;
+-- this module stays as the record of why (checked from `Once.Certified`).
+EveryRegRange : Set₁
+EveryRegRange =
+  ∀ {hv : FC.HeapView} (prog : AbstractTrace) (fs : FlatMachine.FlatState {FS}) (s : X.State) (r : Reg)
+  → RLx.RunLow o FS slot-size refl prog fs
+  → CC.CompiledCorr hv prog fs s
+  → X.readReg (X.State.regs s) r < W.modulus
 
 -- the state with `edx`, the register no role holds, out of range
 bump : X.State → X.State
@@ -78,8 +88,8 @@ corr-bump prog fs s cc = record
       zero    → gp-eq d zero
       (suc i) → gp-eq d (suc i)
 
--- THE REFUTATION: `RegRange` contradicts every state the simulation relates.
-reg-range-refuted : RegRange
+-- THE REFUTATION: the old `RegRange` contradicts every state the simulation relates.
+reg-range-refuted : EveryRegRange
                   → ∀ {hv : FC.HeapView}
                       (prog : AbstractTrace) (fs : FlatMachine.FlatState {FS}) (s : X.State)
                   → RLx.RunLow o FS slot-size refl prog fs

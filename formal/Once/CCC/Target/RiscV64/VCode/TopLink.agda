@@ -5,7 +5,7 @@
 -- Once.CCC.Target.RiscV64.VCode.TopLink (was `Target.RiscV64.VTopLink`, T4b) — plan 0.159 (D750's left-over): ★ THE
 -- ARCH'S SIMULATION MEETS THE REGISTER PATH, BY DEFINITION.
 --
--- At `A = ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι r s a l`:
+-- At `A = ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι r s l`:
 --   * the arch's register facts (`VCode.RegisterAdd.rsig-riscv64`, `VCode.Instantiation.inst-riscv64`,
 --     `VCode.Instantiation.kg-riscv64`, stated at `rv64-frame-semantics ι` and
 --     `RegSigop.reg-ops`) ARE the ones `VCode.Top.Flat` asks at `ArchSim.FS A`
@@ -53,24 +53,23 @@ module Once.CCC.Target.RiscV64.VCode.TopLink where
 module At (o : CanonicalName) (tbl₀ : List IRFun) (ι : Interp)
           (r : Once.Adequacy.ArchCorrectness.RiscV64.ResourceBounds.RegRange o ι)
           (s : Once.Adequacy.ArchCorrectness.RiscV64.ResourceBounds.SlotAddrNoWrap o ι)
-          (a : Once.Adequacy.ArchCorrectness.RiscV64.ResourceBounds.AddrNoWrap o ι)
           (l : Once.Adequacy.ArchCorrectness.RiscV64.ResourceBounds.LitFits o ι) where
 
   -- ★ the arch's register facts, at the simulation's machine and the backend's register SigOps
-  rsig : ∀ (σ : Once.LinCore.Core.Syntax.Sig (fs-numerics (ArchSim.FS (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι r s a l))))
-       → Once.LinCore.CoreOpt.Rewrite.isAdd (fs-numerics (ArchSim.FS (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι r s a l))) σ ≡ true
-       → FrameSemantics.fs-rsig (ArchSim.FS (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι r s a l)) (Once.LinCore.Core.Syntax.Sig.info σ) ≡ true
+  rsig : ∀ (σ : Once.LinCore.Core.Syntax.Sig (fs-numerics (ArchSim.FS (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι r s l))))
+       → Once.LinCore.CoreOpt.Rewrite.isAdd (fs-numerics (ArchSim.FS (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι r s l))) σ ≡ true
+       → FrameSemantics.fs-rsig (ArchSim.FS (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι r s l)) (Once.LinCore.Core.Syntax.Sig.info σ) ≡ true
   rsig = Once.CCC.Target.RiscV64.VCode.RegisterAdd.rsig-riscv64 ι
 
-  I : Once.LinCore.VCode.Emit.RegisterResidue.Inst (fs-numerics (ArchSim.FS (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι r s a l)))
-        {ArchSim.FS (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι r s a l)} (Backend.reg-ops Once.Target.RiscV64.Backend.backend)
+  I : Once.LinCore.VCode.Emit.RegisterResidue.Inst (fs-numerics (ArchSim.FS (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι r s l)))
+        {ArchSim.FS (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι r s l)} (Backend.reg-ops Once.Target.RiscV64.Backend.backend)
   I = Once.CCC.Target.RiscV64.VCode.Instantiation.inst-riscv64 ι
 
-  kg : arch-gp riscv64 ≤ FrameSemantics.fs-gp (ArchSim.FS (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι r s a l))
+  kg : arch-gp riscv64 ≤ FrameSemantics.fs-gp (ArchSim.FS (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι r s l))
   kg = Once.CCC.Target.RiscV64.VCode.Instantiation.kg-riscv64 ι
 
   -- ★ the simulation's start is `VFlat`'s, at the sim's entry
-  start≡ : ArchSim.start (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι r s a l)
-         ≡ start-at (rv64-frame-semantics ι) (ArchSim.entry-frame (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι r s a l))
-                    (ArchSim.entry-regs (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι r s a l))
+  start≡ : ArchSim.start (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι r s l)
+         ≡ start-at (rv64-frame-semantics ι) (ArchSim.entry-frame (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι r s l))
+                    (ArchSim.entry-regs (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι r s l))
   start≡ = refl

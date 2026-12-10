@@ -25,7 +25,7 @@
 --
 -- A model shows a type is INHABITED, not that the postulate at it is TRUE.
 -- Not yet covered (plan 0.11) (the block-table hypotheses are gone, plan 0.135 S5):
--- the 19 resource-bound parameters of `Once.Certified`, the propositional CPU
+-- the resource-bound parameters of `Once.Certified` (seven since D765), the propositional CPU
 -- postulates (`as-faithful-*`, …), and — the real
 -- target — ONE concrete program for which every hypothesis holds together.
 ------------------------------------------------------------------------
@@ -36,25 +36,32 @@ open import Data.List using ([])
 open import Data.Nat.Properties using (≤-refl; m≤m+n)
 open import Once.IR.Semantics.Trace using (Interp; interp)
 open import Once.Memory.RuntimeContract using (RuntimeContract)
+open import Data.Nat.Base using (ℕ; _<_; _∸_)
+open import Once.Spec.Word using (module Width)
 
 record NonVacuous : Set where
   field
     -- the apex's `∀ ι` is not over an empty type (plan 0.105)
     an-interp     : Interp
-    -- the per-arch `<arch>-runtime : RuntimeContract` postulates are not of
-    -- `⊥` (plan 0.100 P0); one type for all three arches, so one model
-    runtime-model : RuntimeContract
+    -- the per-arch `<arch>-runtime : RuntimeContract space` postulates are not
+    -- of `⊥` (plan 0.100 P0); D765 indexes the contract by the address space,
+    -- so one model per width: 64 bits (x86-64, riscv64) and 32 (x86-32)
+    runtime-model-64 : RuntimeContract (Width.modulus 64)
+    runtime-model-32 : RuntimeContract (Width.modulus 32)
 
 -- The interpretation that declares nothing.
 no-world : Interp
 no-world = interp [] (record { answerI = λ _ _ () ; pureI = λ _ () })
 
--- stack [0,9], heap [10,19], code [20,29]
-an-instance : RuntimeContract
-an-instance = record
+-- stack [0,9], heap [10,19], code [20,29], in any address space past 29
+an-instance : ∀ (space : ℕ) → 29 < space → RuntimeContract space
+an-instance space fits = record
   { stack-upper = 9 ; heap-lower = 10 ; heap-upper = 19 ; code-lower = 20 ; code-upper = 29
   ; stack<heap = ≤-refl ; heap-valid = m≤m+n 10 9
-  ; heap<code = ≤-refl ; code-valid = m≤m+n 20 9 }
+  ; heap<code = ≤-refl ; code-valid = m≤m+n 20 9 ; in-space = fits }
 
 models : NonVacuous
-models = record { an-interp = no-world ; runtime-model = an-instance }
+models = record
+  { an-interp = no-world
+  ; runtime-model-64 = an-instance (Width.modulus 64) (m≤m+n 30 (Width.modulus 64 ∸ 30))
+  ; runtime-model-32 = an-instance (Width.modulus 32) (m≤m+n 30 (Width.modulus 32 ∸ 30)) }

@@ -749,3 +749,68 @@ record BlockSteps : Set₁ where
       → BlockStep (extend-view hv (next-heap-ref (falloc fs)) n
                                (dom-fresh (dataCorr cc)) rm)
                   prog fs s (instr-alloc-heap n)
+
+------------------------------------------------------------------------
+-- D765 (plan 0.159, "Certified has no unproved parameters"): THE STACK IS IN
+-- THE ADDRESS SPACE, as theorems of the correspondence.
+--
+-- `RegRange` bounded EVERY register of EVERY model state the correspondence
+-- relates, which a free register set to `modulus` refutes (`…RegRangeRefuted`).
+-- What the engine read off it was only ever three registers: the stack
+-- pointer, the heap frontier, and (at a return) the caller's frame base. All
+-- three are pinned by the correspondence to a FRAME BASE, and a frame base is a
+-- stack address (`StackAddr.in-stack`), below the platform's stack top, below
+-- the address space (`RuntimeContract.in-space`): the arch supplies that one
+-- fact as `frame-range`, and the rest follows here — no run invariant, no
+-- premise. (The word `out-nz` reads is a VALUE, not an address: `…ResourceBounds.RegRange`.)
+------------------------------------------------------------------------
+open import Data.Nat.Properties using (≤-<-trans; +-comm; +-assoc)
+open import Relation.Binary.PropositionalEquality using (trans; subst; cong₂)
+open import Data.Product using (proj₁; proj₂)
+open import Data.List.Base using (List)
+open RegRoles roles using (heap-reg)
+
+module InSpace
+  (frame-range : ∀ (f : FrameSemantics.Frame FS) → FrameSemantics.frame-base FS f < modulus)
+  where
+
+  -- the stack pointer is the current frame's base
+  sp-range : ∀ {hv : HeapView} {fs : FlatState} {s : State} → FlatCorr hv fs s → rreg s sp-reg < modulus
+  sp-range {fs = fs} dc =
+    subst (_< modulus) (sym (FlatCorr.sp-eq dc)) (frame-range (current-frame (falloc fs)))
+
+  -- the heap frontier is below the stack's high-water mark, below the stack pointer
+  heap-range : ∀ {hv : HeapView} {fs : FlatState} {s : State} → FlatCorr hv fs s → rreg s heap-reg < modulus
+  heap-range dc =
+    subst (_< modulus) (sym (FlatCorr.frontier-eq dc)) (≤-<-trans (CFC.sep dc) (sp-range dc))
+
+  -- at a return, the frame AND the slot the call spent end at the caller's
+  -- frame base (`RetAddrs`' gap row, D093/D095): `suc b` slots above the stack
+  -- pointer is a frame base, so representable
+  ret-range : ∀ {hv : HeapView} {prog : AbstractTrace} {fs : FlatState} {s : State}
+                b rpc rest (f₀ : FrameSemantics.Frame FS) b₀ frs
+            → CompiledCorr hv prog fs s
+            → fret fs ≡ rpc ∷ rest → b ≡ frame-slots (falloc fs)
+            → saved-frames (falloc fs) ≡ (f₀ , b₀) ∷ frs → flink fs ≡ nothing
+            → rreg s sp-reg + suc b * slot-size < modulus
+  ret-range {prog = prog} {fs = fs} {s = s} b rpc rest f₀ b₀ frs cc req be feq lnk =
+    subst (_< modulus) (sym eq) (frame-range f₀)
+    where
+      cur = current-frame (falloc fs)
+      fsl = frame-slots (falloc fs)
+      RA : Maybe ℕ → List (FrameSemantics.Frame FS × ℕ) → List ℕ → Set
+      RA lk fr rs = RetAddrs (blk-off prog) (memory s) (link-claim s) lk fr rs
+      ra₁ : RA nothing ((cur , fsl) ∷ saved-frames (falloc fs)) (fret fs)
+      ra₁ = subst (λ lk → RA lk ((cur , fsl) ∷ saved-frames (falloc fs)) (fret fs)) lnk (ret-eq cc)
+      ra₂ : RA nothing ((cur , fsl) ∷ (f₀ , b₀) ∷ frs) (fret fs)
+      ra₂ = subst (λ fr → RA nothing ((cur , fsl) ∷ fr) (fret fs)) feq ra₁
+      ra₃ : RA nothing ((cur , fsl) ∷ (f₀ , b₀) ∷ frs) (rpc ∷ rest)
+      ra₃ = subst (RA nothing ((cur , fsl) ∷ (f₀ , b₀) ∷ frs)) req ra₂
+      gap : FrameSemantics.frame-base FS cur + slots fsl + slot-size ≡ FrameSemantics.frame-base FS f₀
+      gap = proj₁ (proj₂ ra₃)
+      x = FrameSemantics.frame-base FS cur
+      eq : rreg s sp-reg + suc b * slot-size ≡ FrameSemantics.frame-base FS f₀
+      eq = trans (cong₂ (λ y n → y + suc n * slot-size) (FlatCorr.sp-eq (dataCorr cc)) be)
+             (trans (trans (cong (x +_) (+-comm slot-size (fsl * slot-size)))
+                           (sym (+-assoc x (fsl * slot-size) slot-size)))
+                    gap)
