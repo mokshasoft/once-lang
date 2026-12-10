@@ -57,8 +57,10 @@ import Once.Adequacy.ArchCorrectness.X86-32.ResourceBounds as RB32
 open import Once.Compile.Emit using (entry-owner)
 
 -- D765 (plan 0.159, "Certified has no unproved parameters"): the premises left.
--- `AddrNoWrap` (each arch) and `LitFits.lit-fits` are THEOREMS now (a frame base is a
--- stack address inside the platform's address space, `RuntimeContract.in-space`;
+-- `AddrNoWrap` (each arch) and `LitFits.lit-fits` are discharged (a frame base is a
+-- stack address inside the platform's address space, `RuntimeContract.in-space`: a
+-- clause ADDED to the postulated platform records `<arch>-runtime`, so the trusted
+-- platform contract grew by it — for the user's approval at merge;
 -- a literal ends in `fromℤ`'s `norm`); `RegRange` was REFUTABLE as stated (every
 -- register of every related state, `…RegRangeRefuted`, imported below) and is
 -- restated as the one value fact the engine reads, the `out-nz` word at its site
