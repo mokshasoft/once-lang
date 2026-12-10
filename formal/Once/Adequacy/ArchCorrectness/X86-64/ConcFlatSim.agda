@@ -25,7 +25,7 @@ open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics
 open FrameSemantics using (frame-word)
 open import Once.CCC.Label using (once)
 open import Once.CCC.Target.X86-64.Syntax using
-  (slot-size; slots; reg; imm; mem; base+disp; mov; lea; add; sub; sbb; cmp; test; jmp; je; jne; call; call-sym; ret; push; pop; nop; ud2; syscall; label; call-l; jbe-fwd; local-1; jbe-fwd2; local-2)
+  (slot-size; slots; reg; imm; mem; base+disp; mov; lea; add; sub; sbb; imul; cmp; test; jmp; je; jne; call; call-sym; ret; push; pop; nop; ud2; syscall; label; call-l; jbe-fwd; local-1; jbe-fwd2; local-2)
 open import Once.Target.X86-64.PhysReg using (Reg; rsp; rdi; rax)
 open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _≤_; _≡ᵇ_)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_)
@@ -233,6 +233,7 @@ nonhalt-noncall prog s (lea _ _)  eq hnh = refl
 nonhalt-noncall prog s (add _ _)  eq hnh = refl
 nonhalt-noncall prog s (sub _ _)  eq hnh = refl
 nonhalt-noncall prog s (sbb _ _)  eq hnh = refl
+nonhalt-noncall prog s (imul _ _) eq hnh = refl
 nonhalt-noncall prog s (cmp _ _)  eq hnh = refl
 nonhalt-noncall prog s (test _ _) eq hnh = refl
 nonhalt-noncall prog s (jmp _)    eq hnh = refl

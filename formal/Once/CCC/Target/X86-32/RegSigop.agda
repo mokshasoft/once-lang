@@ -50,7 +50,7 @@ arch : TwoAddrArch
 arch = record
   { Reg = Reg ; Opnd = Operand ; Ins = Instr
   ; eqR = eqR ; regO = reg ; immO = imm ; regOf = regOf ; readsO = readsO
-  ; movI = mov ; addI = add ; subI = sub ; trapI = ud2
+  ; movI = mov ; addI = add ; subI = sub ; mulI = imul ; trapI = ud2
   ; spare = edx ; imm-bound = imm32-bound }
 
 -- ★ x86-32's register SigOps: the chains, an operand in a register or in memory

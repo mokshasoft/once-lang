@@ -10,7 +10,7 @@
 -- registers (`regs-of`); each holds its word's literal (`RSigopCorr.opnd-at`) and none is `t2`, the
 -- spare; `ThreeAddrRun.chain-run` runs the chain to `chainW` in the destination, which is never
 -- `zero`. No role is `t2`, and `ra`, where the head return row lives, is neither the destination nor
--- the spare.
+-- the spare. D762: nor is any of them `t3`, where a `*`'s literal is formed.
 ------------------------------------------------------------------------
 
 open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
@@ -43,7 +43,7 @@ open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Unit.Base using (tt)
 open import Relation.Nullary.Negation.Core using (¬_)
 open import Once.Type using (fits-int; fits-in-reg?)
-open import Once.Target.RiscV64.PhysReg using (Reg; t2; ra)
+open import Once.Target.RiscV64.PhysReg using (Reg; t2; t3; ra)
 import Once.Target.RiscV64.PhysReg as PR
 import Once.CCC.Target.RiscV64.Semantics as R
 open R.State using (memory; pc) renaming (regs to rregs; halted to rhalted)
@@ -117,6 +117,13 @@ private
   no-t2 (Gp zero)    = refl
   no-t2 (Gp (suc _)) = refl
 
+  -- D762: nor `t3`, the literal register
+  no-t3 : ∀ r → eqR (reg-for r) t3 ≡ false
+  no-t3 Input1       = refl
+  no-t3 Output       = refl
+  no-t3 (Gp zero)    = refl
+  no-t3 (Gp (suc _)) = refl
+
   no-zero : ∀ r → eqR (reg-for r) PR.zero ≡ false
   no-zero Input1       = refl
   no-zero Output       = refl
@@ -137,6 +144,15 @@ private
   role-t2 role-in1           = refl
   role-t2 (role-gp zero)     = refl
   role-t2 (role-gp (suc _))  = refl
+
+  role-t3 : ∀ ρ → eqR (reg-of ρ) t3 ≡ false
+  role-t3 role-sp            = refl
+  role-t3 role-clos          = refl
+  role-t3 role-heap          = refl
+  role-t3 role-out           = refl
+  role-t3 role-in1           = refl
+  role-t3 (role-gp zero)     = refl
+  role-t3 (role-gp (suc _))  = refl
 
   role-zero : ∀ ρ → eqR (reg-of ρ) PR.zero ≡ false
   role-zero role-sp            = refl
@@ -245,7 +261,13 @@ block-step-r-sigop {hv} prog fs s {A} {B} si as d cc h ft rr gk = go
       where
         w = words-at (floc fs) as j ew L
         n = nth-rlist as j fT (proj₁ (proj₂ w))
-    run = K.chain-run rs lv s d′ c (no-zero d) refl (chainOK-map lvOK c leaves) (chainOK-map nsOK c leaves)
+    nlOK : ∀ j → LitAt ws j → K.NoSpL rs j
+    nlOK j L = trans (cong (λ x → eqR x t3) (proj₂ (proj₂ n))) (no-t3 (proj₁ n))
+      where
+        w = words-at (floc fs) as j ew L
+        n = nth-rlist as j fT (proj₁ (proj₂ w))
+    run = K.chain-run rs lv s d′ c (no-zero d) refl (no-t3 d) (chainOK-map lvOK c leaves) (chainOK-map nsOK c leaves)
+            (chainOK-map nlOK c leaves)
     s′ = proj₁ run
     got : R.readReg (rregs s′) d′ ≡ chainW 64 lv c
     got = proj₁ (proj₂ (proj₂ run))
@@ -264,7 +286,7 @@ block-step-r-sigop {hv} prog fs s {A} {B} si as d cc h ft rr gk = go
       { at-role = trans (cong (R.readReg (rregs s′)) (sym (C.reg-for-areg d))) got
       ; off-role = λ ρ′ {re′} ne → kept (reg-of ρ′)
           (subst (λ q → eqR (reg-of ρ′) q ≡ false) (sym (C.reg-for-areg d)) (off-eqR s ρ′ (role-of d) re′ reD ne))
-          (role-t2 ρ′)
+          (role-t2 ρ′) (role-t3 ρ′)
       ; keeps-mem = same
       ; keeps-halt = trans (proj₂ (proj₂ st)) (sym halt-s) }
     len-eq : length (compile-abstract i) ≡ length (ThreeAddr.chainCode arch rs d′ c)
@@ -277,7 +299,7 @@ block-step-r-sigop {hv} prog fs s {A} {B} si as d cc h ft rr gk = go
               (trans (cong (blk-off prog (fpc fs) +_) (sym len-eq)) (sym (blk-off-suc prog (fpc fs) i ft))))
     -- the head return row is `ra`'s, which the chain keeps
     raK : rreg' s′ ra ≡ rreg' s ra
-    raK = kept ra (no-ra d) refl
+    raK = kept ra (no-ra d) refl refl
     cc′ : CompiledCorr hv prog (straight-go i fs) s′
     cc′ = record
       { dataCorr = RC.FC.sim-set fs s s′ (suc (fpc fs)) d v dc sr eW

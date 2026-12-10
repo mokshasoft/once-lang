@@ -32,7 +32,7 @@ open import Once.CCC.Label using (_≡ᵇᴸ_; Label; thunk)
 import Once.Spec.Word as W32
 import Once.Word as W32L
 module W = W32.Width 32
-  using (_⊕_; _⊖_; modulus; norm)
+  using (_⊕_; _⊖_; _⊗_; modulus; norm)
 module WL = W32L.WidthLaws 32
   using (1<modulus; norm-id; norm-range; room-word; sbb-pos; sbb-zero; ⊕-normʳ; ⊕≡+; ⊖-normʳ; ⊖≡∸
         ; ⊖⊕-cancel)
@@ -268,6 +268,14 @@ jump-fwd s true  (just pc') = just (record s { pc = pc' })
 jump-fwd s true  nothing    = just (record s { halted = true })
 jump-fwd s false _          = just (record s { pc = pc s + 1 })
 
+-- D762: `imul r, src` once the source is read (`execInstr`'s clause)
+imul-on : State → Reg → Maybe Word → Maybe State
+imul-on s r nothing  = nothing
+imul-on s r (just v) =
+  let result = readReg (regs s) r W.⊗ v
+  in just (record s { regs = writeReg (regs s) r result
+                    ; pc = pc s + 1 ; flags = updateFlags result })
+
 execInstr : Program → State → Instr → Maybe State
 
 execInstr prog s (mov dst src) =
@@ -326,6 +334,17 @@ execInstr prog s (sbb dst src) =
         let result = (d W.⊖ v) W.⊖ (if Flags.cf (flags s) then 1 else 0)
         in just (record (writeOperand s dst result)
                  { pc = pc s + 1 ; flags = updateFlags result })
+
+-- D762: `imul dst, src` (Intel SDM, IMUL, `IMUL r32, r/m32`, and `IMUL r32, r/m32, imm32`
+-- with r/m32 = dst): dst := the low 32 bits of dst × src. The low word of a two's-complement
+-- product is the low word of the unsigned product of the two words, so on this model's words
+-- (ℕ below 2^32) it is `⊗`, the product mod 2^32 — the wrap-around of the Spec's `Int` `*` at
+-- this target's width (D054). An immediate is read as every immediate here (`readOperand`);
+-- the lowering gives only `n < 2^31`, where imm32 is `n`. Flags: the SDM leaves ZF and SF
+-- undefined and sets CF = OF = signed overflow; the model sets them as `add`'s, the same
+-- approximation `add`/`sub` make: nothing branches on an arithmetic instruction's flags.
+-- (`imul-on`: the clause on the source's word, read or not.)
+execInstr prog s (imul r src) = imul-on s r (readOperand s src)
 
 execInstr prog s (cmp op1 op2) =
   case readOperand s op1 of λ where

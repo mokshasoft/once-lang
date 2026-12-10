@@ -106,6 +106,9 @@ data Instr : Set where
   sub   : Operand → Operand → Instr   -- sub dst, src
   -- plan 0.108: subtract with borrow (see the x86-64 model).
   sbb   : Operand → Operand → Instr   -- sbb dst, src
+  -- D762: signed multiply, the low word of the product: `imul r, r/m` (and with an
+  -- immediate source `imul r, r, imm32`). Its destination is a register.
+  imul  : Reg → Operand → Instr       -- imul dst, src
 
   -- Comparison
   cmp   : Operand → Operand → Instr   -- cmp dst, src

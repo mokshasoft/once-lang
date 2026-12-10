@@ -46,24 +46,26 @@ d_arch_18 ::
   MAlonzo.Code.Once.Arith.Machine.ThreeAddr.T_ThreeAddrArch_8
 d_arch_18
   = coe
-      MAlonzo.Code.Once.Arith.Machine.ThreeAddr.C_constructor_58 d_eqR_12
+      MAlonzo.Code.Once.Arith.Machine.ThreeAddr.C_constructor_66 d_eqR_12
       (coe MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_add_16)
       (coe MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_sub_18)
       (\ v0 v1 v2 ->
          coe
-           MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_addi_22 (coe v0)
+           MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_addi_24 (coe v0)
            (coe v1) (coe v2))
       (\ v0 v1 v2 ->
          coe
-           MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_addi_22 (coe v0)
+           MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_addi_24 (coe v0)
            (coe v1) (coe MAlonzo.Code.Data.Integer.Base.d_'45'__260 (coe v2)))
+      (coe MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_mul_20)
       (\ v0 v1 ->
          coe
-           MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_li_24 (coe v0)
+           MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_li_26 (coe v0)
            (coe v1))
-      (coe MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_mv_32)
-      (coe MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_unimp_60)
+      (coe MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_mv_34)
+      (coe MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_unimp_62)
       (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t2_46)
+      (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t3_48)
       d_imm12'45'bound_10
 -- Once.CCC.Target.RiscV64.RegSigop.reg-ops
 d_reg'45'ops_36 ::
@@ -73,7 +75,7 @@ d_reg'45'ops_36
       MAlonzo.Code.Once.CCC.Machine.SMCore.C_constructor_568
       (\ v0 v1 v2 ->
          coe
-           MAlonzo.Code.Once.Arith.Machine.ThreeAddr.du_inline'63'_266
+           MAlonzo.Code.Once.Arith.Machine.ThreeAddr.du_inline'63'_294
            (coe d_arch_18) v2)
       (coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8)
 -- Once.CCC.Target.RiscV64.RegSigop.rsigop-riscv
@@ -93,5 +95,5 @@ du_rsigop'45'riscv_42 ::
   [MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.T_Instr_10]
 du_rsigop'45'riscv_42 v0 v1 v2
   = coe
-      MAlonzo.Code.Once.Arith.Machine.ThreeAddr.du_rsigop_286
+      MAlonzo.Code.Once.Arith.Machine.ThreeAddr.du_rsigop_314
       (coe d_arch_18) (coe v0) (coe v1) (coe v2)

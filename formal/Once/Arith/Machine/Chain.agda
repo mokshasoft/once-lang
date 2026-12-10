@@ -20,11 +20,12 @@ open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Product using (_×_; _,_)
 open import Once.Arith.Type using (NInt)
 open import Once.Arith.Machine.Shape using (flat-off)
-open import Once.Arith.Machine.IR using (MArithIR; alit; ainput; aadd; asub)
+open import Once.Arith.Machine.IR using (MArithIR; alit; ainput; aadd; asub; amul)
 open import Once.SigOp.Info using (SigOpSem; blockV)
 
+-- D762: `*` (the low word of the product, wrapping as `Once.Spec.Word`'s `⊗`)
 data COp : Set where
-  cadd csub : COp
+  cadd csub cmul : COp
 
 -- an operand: input word `i`, or the literal `n` (below the arch's immediate bound `lim`: what one of
 -- its instructions holds as an operand; x86-64 `RegSigop.imm32-bound`)
@@ -56,6 +57,7 @@ leafChain nothing  = nothing
 chainOf : ∀ {sh} → ℕ → MArithIR sh NInt → Maybe Chain
 chainOf lim (aadd x y) = snoc cadd (chainOf lim x) (leafOf lim y)
 chainOf lim (asub x y) = snoc csub (chainOf lim x) (leafOf lim y)
+chainOf lim (amul x y) = snoc cmul (chainOf lim x) (leafOf lim y)
 {-# CATCHALL #-}
 chainOf lim e          = leafChain (leafOf lim e)
 

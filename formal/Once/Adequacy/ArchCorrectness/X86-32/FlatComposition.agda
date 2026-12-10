@@ -40,7 +40,7 @@ open import Once.Type using (fits-int; fits-float)
 import Once.CCC.Target.X86-32.Semantics as X
 import Once.CCC.Target.X86-32.Syntax as XS
 open import Once.CCC.Target.X86-32.Syntax
-  using (Program; mov; lea; add; sub; sbb; cmp; test; jmp; je; jne; call; call-sym; call-l; ret; push; pop; nop; ud2; jbe-fwd; local-1; jbe-fwd2; local-2; label; mov-code; jmp-l; reg; imm; slots)
+  using (Program; mov; lea; add; sub; sbb; imul; cmp; test; jmp; je; jne; call; call-sym; call-l; ret; push; pop; nop; ud2; jbe-fwd; local-1; jbe-fwd2; local-2; label; mov-code; jmp-l; reg; imm; slots)
 open import Once.Target.X86-32.PhysReg using (esp)
 open import Once.CCC.Target.X86-32.AbstractToX86-32 using (compile-abstract; compile-trace; fits-or-out; room-code; room-fits?; start-tail; part; heap-room; heap-code; room-code′; lower-pick; lower-room-c)
 
@@ -58,6 +58,7 @@ is-label? (lea _ _) = false
 is-label? (add _ _) = false
 is-label? (sub _ _) = false
 is-label? (sbb _ _) = false
+is-label? (imul _ _) = false
 is-label? (cmp _ _) = false
 is-label? (test _ _) = false
 is-label? (jmp _) = false
@@ -89,6 +90,7 @@ skip-law t (lea _ _) rest xi _ = refl
 skip-law t (add _ _) rest xi _ = refl
 skip-law t (sub _ _) rest xi _ = refl
 skip-law t (sbb _ _) rest xi _ = refl
+skip-law t (imul _ _) rest xi _ = refl
 skip-law t (cmp _ _) rest xi _ = refl
 skip-law t (test _ _) rest xi _ = refl
 skip-law t (jmp _) rest xi _ = refl
@@ -136,10 +138,10 @@ import Data.List.Relation.Unary.All
 
 reg-op-no-label : ∀ (op : RegOp) → has-label (compile-abstract (instr-reg-op op)) ≡ false
 reg-op-no-label out-nz = refl
--- D636: the two-address chain: movs, adds, subs, the trap — no label
+-- D636: the two-address chain: movs, adds, subs, imuls (D762), the trap — no label
 reg-op-no-label (r-sigop si as d) =
   no-label-all _ (TwoAddr.Only.rsigop-all RSig.arch (λ _ → Data.Unit.⊤) (λ _ → Data.Unit.tt) (λ _ → Data.Unit.tt)
-    (λ i → is-label? i ≡ false) (λ _ _ _ _ → refl) (λ _ _ _ _ → refl) (λ _ _ _ _ → refl) refl si _ _
+    (λ i → is-label? i ≡ false) (λ _ _ _ _ → refl) (λ _ _ _ _ → refl) (λ _ _ _ _ → refl) (λ _ _ _ → refl) refl si _ _
     (Data.List.Relation.Unary.All.universal (λ _ → Data.Unit.tt) _))
 
 

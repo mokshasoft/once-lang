@@ -7,7 +7,10 @@
 --
 -- The run is `Once.Implementation.Run`'s (`at fs₀ k = exec-flat k prog fs₀`;
 -- the notions are restated here, as `Once.Implementation` is imported by
--- `Once.Certified` alone). A run's step `k` either leaves the allocator as it
+-- `Once.Certified` alone). Its `Frees` is the `instr-free-heap` case of
+-- `Run.Frees` (D761: that one states every free instruction, `FreedBy`); the
+-- chain free's case (`InChain`) is the NoLeak proof's, a plan item of its own.
+-- A run's step `k` either leaves the allocator as it
 -- was (the run has stopped) or executes the instruction it fetches.
 ------------------------------------------------------------------------
 
