@@ -1,0 +1,6 @@
+-- terminal: `five = (\u -> 5) . terminal`, applied to a word (reference: `const`).
+five : Int -> Int
+five = (\u -> 5) . terminal
+
+f : Int * Int -> Int
+f p = snd p * 31 + fst p + five (fst p)

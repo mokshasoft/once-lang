@@ -1,0 +1,23 @@
+-- whole: iter-caseclo: the `iter` row with the round written as bench/cata/*.main.once
+-- writes it: `case (next p) (stop p) b`, each arm a `Unit -> _` closure over p.
+-- Its cost over `iter` is the case-of-closures idiom (curry, apply, a closure cell).
+
+import I.Linux.Syscalls as S
+
+f : Int * Int -> Int
+f p = snd p * 31 + fst p
+
+stop : Int * Int -> Unit -> Int + Void
+stop p _ = inl (snd p % 256)
+
+next : Int * Int -> Unit -> Void + Int * Int
+next p _ = inr (fst p - 1, f p)
+
+step : Int * Int -> Int + Int * Int
+step p = case (next p) (stop p) (fst p == 0)
+
+loop : Eff (Int * Int) Int
+loop = ana step
+
+main : Eff Unit Void
+main = exit@S . (loop . (\_ -> (BENCH_N, 0)))

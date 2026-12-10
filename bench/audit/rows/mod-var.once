@@ -1,0 +1,3 @@
+-- mod-var: `%` by a runtime divisor.
+f : Int * Int -> Int
+f p = snd p * 31 + 1000003 % fst p

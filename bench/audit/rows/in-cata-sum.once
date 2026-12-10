@@ -1,0 +1,13 @@
+-- in-cata-sum: In twice (a one-element list), consumed by an owned sum cata (the
+-- sum arm on --vcode): 2 In, 2 layers of Cata, the cell freed.
+zeroI : Unit -> Int
+zeroI _ = 0
+
+addPair : Int * Int -> Int
+addPair p = fst p + snd p
+
+sumL : Mu (K Unit + K Int * Id) -> Int
+sumL = cata (case zeroI addPair)
+
+f : Int * Int -> Int
+f p = snd p * 31 + sumL (In (inr (fst p, In (inl unit))))

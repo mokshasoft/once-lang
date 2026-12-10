@@ -1,0 +1,7 @@
+-- initial: a case on `Int + Void` whose Right arm is `initial` (unreachable: it costs
+-- code, never time). The rest is case-known.
+fromVoid : Void -> Int
+fromVoid = (initial : Void -> Int)
+
+f : Int * Int -> Int
+f p = destruct (inl (fst p) : Int + Void) of { Left a -> snd p * 31 + a ; Right v -> fromVoid v }

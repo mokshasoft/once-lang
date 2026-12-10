@@ -1,0 +1,3 @@
+-- id: two `id` applications on the round's words.
+f : Int * Int -> Int
+f p = id (snd p) * 31 + id (fst p)

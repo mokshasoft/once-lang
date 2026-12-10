@@ -1,0 +1,12 @@
+-- in-cata-gen: as in-cata-sum, the cata a general (non-associative) fold: the generic walk.
+zeroI : Unit -> Int
+zeroI _ = 0
+
+chkCons : Int * Int -> Int
+chkCons p = snd p * 31 + fst p
+
+chkL : Mu (K Unit + K Int * Id) -> Int
+chkL = cata (case zeroI chkCons)
+
+f : Int * Int -> Int
+f p = snd p * 31 + chkL (In (inr (fst p, In (inl unit))))

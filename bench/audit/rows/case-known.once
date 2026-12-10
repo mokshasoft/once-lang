@@ -1,0 +1,3 @@
+-- case-known: inl then case on it (a case of a known constructor).
+f : Int * Int -> Int
+f p = destruct (inl (fst p) : Int + Int) of { Left a -> snd p * 31 + a ; Right b -> b }

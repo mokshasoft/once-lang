@@ -1,0 +1,11 @@
+-- closure: two closures built (`adder a`, a partial application of a def used twice)
+-- and passed to a higher-order def used twice (`app1`): the closure is not known at
+-- the call, so it is built and entered.
+adder : Int -> Int -> Int
+adder a b = a + b
+
+app1 : (Int -> Int) * Int -> Int
+app1 q = fst q (snd q)
+
+f : Int * Int -> Int
+f p = app1 (adder (snd p * 31), app1 (adder 0, fst p))

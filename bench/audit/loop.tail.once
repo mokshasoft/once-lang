@@ -1,0 +1,11 @@
+
+-- bench/audit/loop.tail.once: the Iter driver (the round as a `destruct`, no closures).
+
+step : Int * Int -> Int + Int * Int
+step p = destruct (fst p == 0) of { Left u -> (inr (fst p - 1, f p) : Int + Int * Int) ; Right v -> (inl (snd p % 256) : Int + Int * Int) }
+
+loop : Eff (Int * Int) Int
+loop = ana step
+
+main : Eff Unit Void
+main = exit@S . (loop . (\_ -> (BENCH_N, 0)))

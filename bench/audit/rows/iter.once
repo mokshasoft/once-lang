@@ -1,0 +1,3 @@
+-- iter: the baseline round. Iter + `==` + `-` + `*` + `+` + fst/snd of a flat pair.
+f : Int * Int -> Int
+f p = snd p * 31 + fst p

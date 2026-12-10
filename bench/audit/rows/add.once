@@ -1,0 +1,3 @@
+-- add: one more integer `+` (a pure SigOp of the compiler's arith).
+f : Int * Int -> Int
+f p = snd p * 31 + fst p + fst p

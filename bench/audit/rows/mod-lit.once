@@ -1,0 +1,3 @@
+-- mod-lit: `%` by a safe literal.
+f : Int * Int -> Int
+f p = snd p * 31 + fst p % 7

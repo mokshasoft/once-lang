@@ -1,0 +1,11 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+-- bench/audit/loop.head.once: the driver's head (see README.md). run.sh joins this,
+-- a row (rows/<row>.once, which defines `f : Int * Int -> Int` and its helpers) and
+-- loop.tail.once. The loop is an `Iter` (`ana step` at `Eff`): BENCH_N rounds over the
+-- state (i, acc), i counting down to 0, acc := f (i, acc); the exit is acc mod 256.
+-- A row's cost per use is (its count - the `iter` row's count) / BENCH_N.
+
+import I.Linux.Syscalls as S
+
