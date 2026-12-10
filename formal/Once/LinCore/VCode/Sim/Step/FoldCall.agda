@@ -214,7 +214,7 @@ module SS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                             , subst (λ cd → Tr N (vstate (VState.frame σ) (VState.blocks σ) cd (VState.env σ) (VState.vmem σ) (VState.stack σ))) (sym at-code) T
       where
         θ = VRelated.v-θ V
-        AC = at-call V
+        AC = at-call refl V
         open AtCall AC renaming (c to cc)
         open Once.LinCore.VCode.Sim.FreeKeepsWords.N fmt ans bw {FS} U wordOf ldConst using (OffE; OffS)
         open Once.LinCore.VCode.Sim.FreeKeepsReturnStack.K fmt ans bw {FS} ds f ldConst fr wordOf using (OffR)

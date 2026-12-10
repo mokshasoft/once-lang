@@ -46,7 +46,7 @@ open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All
 open import Data.List.Relation.Unary.All.Properties using (++⁺)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.Maybe.Base using (just)
+open import Data.Maybe.Base using (just; nothing)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Relation.Nullary.Negation.Core using (¬_)
@@ -63,7 +63,7 @@ open import Once.LinCore.Lower (fs-numerics FS) bw using (nameOf; tl; idx)
 open import Once.LinCore.LabelsI (fs-numerics FS) (fs-ffi FS) bw using (nameOf-inj)
 open import Once.LinCore.Core.Values (fs-numerics FS) bw using (wsz; hdr)
 open import Once.LinCore.VCode.Syntax (fs-numerics FS) using (VFun; module VFun; VCode; _⨾_; ret; vfree; vcall; vcode)
-open import Once.LinCore.VCode.Compile.Lower (fs-numerics FS) bw using (module ProgramV; module Lowering; ldN)
+open import Once.LinCore.VCode.Compile.Lower (fs-numerics FS) bw using (module ProgramV; module Lowering; ldN; flatK?)
 open import Once.LinCore.VCode.Check.Soundness (fs-numerics FS) using (lookupF)
 open import Once.LinCore.VCode.Image.EmittedFields (fs-numerics FS) {FS} using (LdC; module E)
 import Once.LinCore.VCode.Image.EveryInstruction
@@ -252,28 +252,32 @@ module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b �
     ∷ []
   tr-nl j (kcopy T₀) =
     allIf (Lowering.liveT U ncty j)
-      (tfun j 0
-         (λ c as ns → seqI (ldN c hdr (Data.List.take (wsz T₀) ns))
-                           (vcall (nameOf j) (Data.List.take (wsz T₀) ns) (Data.List.take (wsz T₀) (Data.List.drop (wsz T₀) ns))
-                            ⨾ seqI (recloseIs c (wsz T₀) (Data.List.take (wsz T₀) (Data.List.drop (wsz T₀) ns)) (Data.List.drop (wsz T₀ + wsz T₀) ns))
-                                   (ret (nth (Data.List.drop (wsz T₀ + wsz T₀) ns) 0 ∷ []))))
-         (wsz T₀ + wsz T₀ + 5) ∷ [])
-      (tfun-ok j 0
-         (λ c as ns → seqI (ldN c hdr (Data.List.take (wsz T₀) ns))
-                           (vcall (nameOf j) (Data.List.take (wsz T₀) ns) (Data.List.take (wsz T₀) (Data.List.drop (wsz T₀) ns))
-                            ⨾ seqI (recloseIs c (wsz T₀) (Data.List.take (wsz T₀) (Data.List.drop (wsz T₀) ns)) (Data.List.drop (wsz T₀ + wsz T₀) ns))
-                                   (ret (nth (Data.List.drop (wsz T₀ + wsz T₀) ns) 0 ∷ []))))
-         (wsz T₀ + wsz T₀ + 5)
-         (λ c as ns → nb-seq (ldN c hdr (Data.List.take (wsz T₀) ns))
-                        (nb-seq (recloseIs c (wsz T₀) (Data.List.take (wsz T₀) (Data.List.drop (wsz T₀) ns)) (Data.List.drop (wsz T₀ + wsz T₀) ns))
-                                {ret (nth (Data.List.drop (wsz T₀ + wsz T₀) ns) 0 ∷ [])} tt))
+      (Lowering.trampCm U ncty j T₀ (flatK? (kcopy T₀)) ∷ [])
+      (tfun-ok j 0 (λ c as ns → Lowering.copyBody U ncty {T₀} j (wsz T₀) c ns (flatK? (kcopy T₀)))
+         (Lowering.copyN U ncty {T₀} (wsz T₀) (flatK? (kcopy T₀)))
+         (λ c as ns → nb-copy T₀ c ns (flatK? (kcopy T₀)))
        ∷ [])
+    where
+      -- (G1) the copy trampoline's body, its contents flat or not
+      nb-copy : ∀ T₀ c ns m → NB (Lowering.copyBody U ncty {T₀} j (wsz T₀) c ns m)
+      nb-copy T₀ c ns nothing =
+        nb-seq (ldN c hdr (Data.List.take (wsz T₀) ns))
+          (nb-seq (recloseIs c (wsz T₀) (Data.List.take (wsz T₀) (Data.List.drop (wsz T₀) ns)) (Data.List.drop (wsz T₀ + wsz T₀) ns))
+                  {ret (nth (Data.List.drop (wsz T₀ + wsz T₀) ns) 0 ∷ [])} tt)
+      nb-copy T₀ c ns (just _) =
+        nb-seq (ldN c hdr (Data.List.take (wsz T₀) ns))
+          (nb-seq (recloseIs c (wsz T₀) (Data.List.take (wsz T₀) ns) (Data.List.drop (wsz T₀) ns))
+                  {ret (nth (Data.List.drop (wsz T₀) ns) 0 ∷ [])} tt)
   tr-nl j (kfree T₀) =
     allIf (Lowering.liveT U ncty j)
-      (tfun j 0 (λ c as xs → seqI (ldN c hdr xs ++ vfree c (hdr + wsz T₀) ∷ []) (vcall (nameOf j) xs [] ⨾ ret [])) (wsz T₀) ∷ [])
-      (tfun-ok j 0 (λ c as xs → seqI (ldN c hdr xs ++ vfree c (hdr + wsz T₀) ∷ []) (vcall (nameOf j) xs [] ⨾ ret [])) (wsz T₀)
-         (λ c as xs → nb-seq (ldN c hdr xs ++ vfree c (hdr + wsz T₀) ∷ []) tt)
+      (Lowering.trampFm U ncty j T₀ (flatK? (kfree T₀)) ∷ [])
+      (tfun-ok j 0 (λ c as xs → seqI (ldN c hdr xs ++ vfree c (hdr + wsz T₀) ∷ []) (Lowering.freeTail U ncty {T₀} j xs (flatK? (kfree T₀)))) (wsz T₀)
+         (λ c as xs → nb-seq (ldN c hdr xs ++ vfree c (hdr + wsz T₀) ∷ []) (nb-free xs (flatK? (kfree T₀))))
        ∷ [])
+    where
+      nb-free : ∀ xs m → NB (Lowering.freeTail U ncty {T₀} j xs m)
+      nb-free xs nothing  = tt
+      nb-free xs (just _) = tt
   tr-nl j (kfold _ _ _)    = []
   tr-nl j (kbfold _ _ _ _) = []
   tr-nl j (ktr1 _ _ _)     = []

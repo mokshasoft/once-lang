@@ -56,7 +56,7 @@ open import Once.LinCore.VCode.Sim.Base.Relation fmt ans bw using (inj-keep)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; vfree; _⨾_; module Machine; module Step)
-open import Once.LinCore.VCode.Compile.Lower fmt bw using (_∥ₙ_; St; module St; freshV; hd; ldN; module Lowering)
+open import Once.LinCore.VCode.Compile.Lower fmt bw using (_∥ₙ_; St; module St; freshV; hd; ldN; module Lowering; flatK?)
 open import Once.LinCore.VCode.Layers fmt ans bw using (locOf; vctrls)
 open import Once.LinCore.VCode.Lowering.PointLowering fmt bw
 import Once.LinCore.VCode.Sim.Relation
@@ -161,7 +161,7 @@ module LN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       L′ = Next.L′ Nx
       cK = codeOf Fs L′
       c₀ = St.fresh σL
-      gT = gF X j
+      gT = gF X j (flatK? (kfree X))
       fg : findFn P (e-thunk (tl j)) ≡ just gT
       fg = oT (inFc xm) (trampF-eq xm)
       ep : e (hd np) ≡ just ptr
@@ -179,15 +179,15 @@ module LN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       nd = Data.List.Relation.Unary.All.map (λ le → <⇒≢ le) (freshV-ge wX 1)
       len : length xs ≡ length wp
       len = trans (freshV-len wX 1) (sym (vv-len vp))
-      OF = open-free (fr gT) (VFun.blocks gT) (codeTF X j) st₁ 0 ι xs wp wX e₀ m₁ (set-hit ∅ 0 ptr) nd at5 len
+      OF = open-free (fr gT) (VFun.blocks gT) (codeTF X j (flatK? (kfree X))) st₁ 0 ι xs wp wX e₀ m₁ (set-hit ∅ 0 ptr) nd at5 len
                      (proj₁ lb) (proj₁ (proj₂ lb)) ru
       m₂ = proj₁ OF
       KP : Kept m₁ m₂ (θ i ∷ [])
       KP = proj₂ (proj₂ OF)
       e₂ = sets e₀ xs wp
-      σ₂ = vstate (fr gT) (VFun.blocks gT) (codeTF X j) e₂ m₂ st₁
-      S1′ : stepS P σ ≡ vstate (fr gT) (VFun.blocks gT) (seqI (ldN 0 hdr xs) (vfree 0 (hdr + wX) ⨾ codeTF X j)) e₀ m₁ st₁
-      S1′ = trans S1 (cong (λ cd′ → vstate (fr gT) (VFun.blocks gT) cd′ (sets ∅ (VFun.params gT) (ptr ∷ [])) m₁ st₁) (entryF X j))
+      σ₂ = vstate (fr gT) (VFun.blocks gT) (codeTF X j (flatK? (kfree X))) e₂ m₂ st₁
+      S1′ : stepS P σ ≡ vstate (fr gT) (VFun.blocks gT) (seqI (ldN 0 hdr xs) (vfree 0 (hdr + wX) ⨾ codeTF X j (flatK? (kfree X)))) e₀ m₁ st₁
+      S1′ = trans S1 (cong (λ cd′ → vstate (fr gT) (VFun.blocks gT) cd′ (sets ∅ (VFun.params gT) (ptr ∷ [])) m₁ st₁) (entryF X j (flatK? (kfree X))))
       EQ : stepsS P (suc (length xs + 1)) σ ≡ σ₂
       EQ = steps-join σ (length xs + 1) S1′ (proj₁ (proj₂ OF))
       -- ★ (D744) the trace: the cell call (its arity, no results), then the prologue
@@ -195,11 +195,11 @@ module LN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       ar = refl
       bq : VFun.blocks gT ≡ []
       bq = refl
-      rt = retF-of gT 0 _ bq (entryF X j) (retC-seqI (just 0) (ldN 0 hdr xs) _)
+      rt = retF-of gT 0 _ bq (entryF X j (flatK? (kfree X))) (retC-seqI (just 0) (ldN 0 hdr xs) _)
       OKc = callOK-cell e (mem s al) (hd np) 3 np [] ι (tl j) gT wX (ptr ∷ []) ep (s≤s z≤n) (s≤s (s≤s (s≤s z≤n)))
                         hw (proj₁ (proj₂ lb)) fg gV ar rt
       TR = tr-cell fb₀ bl₀ cK sk e (mem s al) (hd np) 3 np [] S1′ OKc
-                   (tr-ldN-free 0 hdr xs 0 (hdr + wX) (codeTF X j) _ refl)
+                   (tr-ldN-free 0 hdr xs 0 (hdr + wX) (codeTF X j (flatK? (kfree X))) _ refl)
       fmT : Frm H (LocState.heapMem (Mem.loc m₂)) al (Mem.alloc m₂) (θ i ∷ [])
       fmT = frm-∘ (frm-call (fr gT) (mem s al) ptr (SV-Code (tl j))) (Kept.k-frm KP)
       inH = InvI.i-h inv
@@ -215,7 +215,7 @@ module LN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       W′ : VRelated (call (kfree X) ⨾ end) (frm c es os r) ([]ᵉ ∥ p ∷ˢ []ˢ) n σ₂
       W′ = record
         { v-θ    = θ
-        ; v-pt   = vp-low (r-tr gT (FF X j)) (LtF X j (inFc xm))
+        ; v-pt   = vp-low (r-tr gT (FF X j)) (LtF X (inFc xm))
         ; v-here = refl , refl , refl
                  , (tt , ((wp , gx , vv-frame fmT offp vp) , tt))
                  , belowF X j (inFc xm)

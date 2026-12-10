@@ -44,6 +44,7 @@ open import Once.LinCore.Core.Values fmt bw using (wsz)
 open import Once.LinCore.VCode.Syntax fmt using (vblock; VCode; VIns; brt; jmp; _⨾_; valloc; vtag)
 open import Once.LinCore.VCode.Compile.Lower fmt bw
 open import Once.LinCore.VCode.Lowering.BlocksGrow fmt bw
+open import Once.LinCore.Lower fmt bw using (idx)
 
 -- a reservation's index is past every earlier block
 res-< : ∀ a → length (St.blks a) < length (St.blks (proj₂ (reserve a)))
@@ -315,6 +316,24 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
              → xchgL lay w p l kk σ ≡ pre (ldN (hd p) 0 (proj₁ (freshN w σ)) ++ stN (hd p) 0 l) (kk p (proj₁ (freshN w σ)) (proj₂ (freshN w σ)))
   xchgL-cell lay-cell w p l kk σ refl = refl
 
+  -- ★ (G1) a direct call's next point: the call then the results' fresh names, or (a flat copy or free) the
+  -- names only, at the same state
+  callNNext : ∀ {Es A B S T} {c : Codeᴵ (Es ∣ B ∷ S) T} (nm : Nms (Es ∣ A ∷ S)) (κ : Key (bsig nothing A B)) j (ec : CIn c)
+                {k : Kont T} (kg : KG k) σ m
+            → Fin σ (proj₂ (callN nm κ j (λ nm′ σ′ → lowC nm′ c ec k σ′) σ m)) F
+            → Next (callN nm κ j (λ nm′ σ′ → lowC nm′ c ec k σ′) σ m) c k
+  callNNext nm κ j ec {k} kg σ (just (ffree w)) fi = record { L′ = vlow (withTop nm []) ec k kg σ fi ; ins = [] ; at = refl ; kk = refl }
+  callNNext {B = B} nm κ j ec {k} kg σ nothing fi =
+    let r = freshN (wsz B) σ in record { L′ = vlow (withTop nm (proj₁ r)) ec k kg (proj₂ r) (fin-from refl fi) ; ins = _ ∷ [] ; at = refl ; kk = refl }
+
+  callJNext : ∀ {E Es A B S T} {c : Codeᴵ (E ∷ Es ∣ B ∷ S) T} (nm : Nms (E ∷ Es ∣ A ∷ S)) (κ : Key (bsig (just E) A B)) j (ec : CIn c)
+                {k : Kont T} (kg : KG k) σ m
+            → Fin σ (proj₂ (callJ nm κ j (λ nm′ σ′ → lowC nm′ c ec k σ′) σ m)) F
+            → Next (callJ nm κ j (λ nm′ σ′ → lowC nm′ c ec k σ′) σ m) c k
+  callJNext nm κ j ec {k} kg σ (just (fcopy w)) fi = record { L′ = vlow (withTop nm (topE nm)) ec k kg σ fi ; ins = [] ; at = refl ; kk = refl }
+  callJNext {B = B} nm κ j ec {k} kg σ nothing fi =
+    let r = freshN (wsz B) σ in record { L′ = vlow (withTop nm (proj₁ r)) ec k kg (proj₂ r) (fin-from refl fi) ; ins = _ ∷ [] ; at = refl ; kk = refl }
+
   nextAt : ∀ {sh sh′ T} {i : Insᴵ sh sh′} {c : Codeᴵ sh′ T} (L : VLow (i ⨾ c)) → Straight i
          → Next (lowC (VLow.nm L) (i ⨾ c) (VLow.ev L) (VLow.k L) (VLow.σ L)) c (VLow.k L)
   -- plumbing: the names only
@@ -424,11 +443,9 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
       xN lay e f = let r = freshN (wsz L₁) σ in
         preNextEq kg (ldN (hd p) 0 (proj₁ r) ++ stN (hd p) 0 l) (Nms.envN nm ∥ₙ (p ∷ proj₁ r ∷ tlA (tlA o))) ec (proj₂ r)
           (xchgL-cell lay (wsz L₁) p l kk σ e) refl f
-  -- a call: the call, its results' fresh names
-  nextAt {i = call {bsig nothing A B} κ} {c = c} (vlow nm (ei , ec) k kg σ fi) _ =
-    let r = freshN (wsz B) σ in record { L′ = vlow (withTop nm (proj₁ r)) ec k kg (proj₂ r) (fin-from refl fi) ; ins = _ ∷ [] ; at = refl ; kk = refl }
-  nextAt {i = call {bsig (just E) A B} κ} {c = c} (vlow nm (ei , ec) k kg σ fi) _ =
-    let r = freshN (wsz B) σ in record { L′ = vlow (withTop nm (proj₁ r)) ec k kg (proj₂ r) (fin-from refl fi) ; ins = _ ∷ [] ; at = refl ; kk = refl }
+  -- a call: the call, its results' fresh names; (G1) a flat copy or free: the names only
+  nextAt {i = call {bsig nothing A B} κ} {c = c} (vlow nm (ei , ec) k kg σ fi) _ = callNNext nm κ (idx ei) ec kg σ (flatK? κ) fi
+  nextAt {i = call {bsig (just E) A B} κ} {c = c} (vlow nm (ei , ec) k kg σ fi) _ = callJNext nm κ (idx ei) ec kg σ (flatK? κ) fi
   nextAt {i = icall {B = B}} {c = c} (vlow nm (ei , ec) k kg σ fi) _ =
     let r = freshN (wsz B) σ in record { L′ = vlow (withTop nm (proj₁ r)) ec k kg (proj₂ r) (fin-from refl fi) ; ins = _ ∷ [] ; at = refl ; kk = refl }
   nextAt {i = icallω {B = B}} {c = c} (vlow nm (ei , ec) k kg σ fi) _ =

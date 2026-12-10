@@ -56,8 +56,9 @@ open import Once.LinCore.VCode.Sim.BlockCode fmt ans bw using (hf-block)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; module Machine; module Step)
-open import Once.LinCore.VCode.Compile.Lower fmt bw using (_∥ₙ_; St; module St; freshV)
+open import Once.LinCore.VCode.Compile.Lower fmt bw using (_∥ₙ_; St; module St; freshV; flatK?; module Lowering)
 open import Once.LinCore.VCode.Lowering.PointLowering fmt bw
+open import Once.LinCore.VCode.Lowering.BlocksGrow fmt bw using (Fin)
 import Once.LinCore.VCode.Sim.Relation
 import Once.LinCore.VCode.Sim.Base.Relation
 import Once.LinCore.VCode.Sim.Names
@@ -71,7 +72,8 @@ module SB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (P : List (VFun ℕ)) where
   open ProgramW ds f (univ ds f) refl using (U; ncty; blocks-in)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf
-  open At U ncty using (VLow; vlow; module VLow; codeOf; nextAt; module Next)
+  open At U ncty using (VLow; vlow; module VLow; codeOf; callJNext; callNNext; module Next)
+  open Lowering U ncty using (callJ; callN; lowC)
   open Rel {FS} U wordOf using (W)
   open VRelW {FS} U wordOf using (vv-len)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; gets; sets; Mem; mem; module Mem)
@@ -85,7 +87,7 @@ module SB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Sim.FreeKeepsReturnStack.K fmt ans bw {FS} ds f ldConst fr wordOf using (kr-frame; off[]; offE[]; offS[]; offR[])
   open Once.LinCore.VCode.Sim.Base.Relation.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module L)
   open L P using (Land; land)
-  open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (tr-1)
+  open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (tr-1; VRes)
 
   ----------------------------------------------------------------------
   -- 1. THE FRAMES: entering keeps the heap and the blocks
@@ -105,12 +107,13 @@ module SB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   land-callB : ∀ {σ′ : BSig} {Es S U′} {κ : Key σ′} {k : Codeᴵ (top σ′ ⊳ Es ∣ cod σ′ ∷ S) U′} {r : Ret U′ T₀}
                  {es : Slots (top σ′ ⊳ Es)} {a : MV (dom σ′)} {os : Stk S} {n σ h k₀}
+             → flatK? κ ≡ nothing
              → (∀ (p : (σ′ , κ) ∈ allK U) → findFn P (e-fn (nameOf (idx p))) ≡ just (rootFun (r-blk p)))
              → InvI (es ∥ a ∷ˢ os) r n h → BaseR (call κ ⨾ k) r (es ∥ a ∷ˢ os) n σ k₀
              → Land (StepI.i-call {κ = κ} {k = k} {r = r} {es = es} {a = a} {os = os} {n = n}) σ k₀
-  land-callB {bsig (just E) A B} {Es} {S} {U′} {κ} {k} {r} {es} {a} {os} {n} {vstate fb₀ bl₀ cd e (mem s al) sk} {k₀ = k₀} fF inv
+  land-callB {bsig (just E) A B} {Es} {S} {U′} {κ} {k} {r} {es} {a} {os} {n} {vstate fb₀ bl₀ cd e (mem s al) sk} {k₀ = k₀} nf fF inv
     (base record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow ((nE ∷ nEs) ∥ₙ (nV ∷ nOs)) (p , ec) kk kg σL fi)
-                 ; v-here = (refl , hb , hf , (pe , ((wsV , gV , vvV) , pOs)) , ((bE , bEs) , (bV , bOs)))
+                 ; v-here = (hc , hb , hf , (pe , ((wsV , gV , vvV) , pOs)) , ((bE , bEs) , (bV , bOs)))
                  ; v-kr = kr ; v-run = ru }
           (ntr , hfk) inj hfr (nx , fsl , so)) =
     land 1 k₀ done refl
@@ -122,17 +125,23 @@ module SB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                (hfk , hfr)
                (subst FrameOK (sym Eq) (nx , refl , fsl , so)))
          refl (trans (cong (λ τ → LocState.ev-log (Mem.loc (VState.vmem τ))) Eq) (sym (++-identityʳ _)))
-         (m≤n+m k₀ _) (tr-1 (λ _ → tt))
+         (m≤n+m k₀ _) (tr-1 (λ _ → subst (λ c → VRes (vstate fb₀ bl₀ c e (mem s al) sk)) (sym hc′) tt))
     where
       σ = vstate fb₀ bl₀ cd e (mem s al) sk
       Fn = rootFun (r-blk p)
       BRt = blkRoot (idx p) κ (blocks-in p)
       Lc = BlkRoot.L BRt
-      Nx = nextAt F L tt
+      nm = (nE ∷ nEs) ∥ₙ (nV ∷ nOs)
+      K = λ nm′ σ′ → lowC nm′ k ec kk σ′
+      -- (G1) not a flat copy: the call's code, by the key's equation (over variables, D700)
+      Nx = callJNext F nm κ (idx p) ec kg σL nothing (subst (λ q → Fin σL (proj₂ (callJ nm κ (idx p) K σL q)) F) nf fi)
       L′ = Next.L′ Nx
       cK = codeOf F L′
       c₀ = St.fresh σL
       rs = proj₁ (freshV (wsz B) c₀)
+      σc = vstate fb₀ bl₀ (proj₁ (callJ nm κ (idx p) K σL nothing)) e (mem s al) sk
+      hc′ : cd ≡ proj₁ (callJ nm κ (idx p) K σL nothing)
+      hc′ = trans hc (cong (λ q → proj₁ (callJ nm κ (idx p) K σL q)) nf)
       -- the arguments' words: the top view's, then the operand's
       wE = envN-see nE nEs es pe
       wsE = proj₁ wE
@@ -158,9 +167,9 @@ module SB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       mE = enterM (fr Fn) (mem s al)
       σ′ = vstate (fr Fn) (VFun.blocks Fn) (VFun.entry Fn) eP mE (susp fb₀ bl₀ e cK rs ∷ sk)
       Eq : stepS P σ ≡ σ′
-      Eq = trans (step-run refl ru)
-             (trans (cong (maybe′ (λ ws′ → callS σ (findFn P (e-fn (nameOf (idx p)))) ws′ cK rs) (faultS σ)) gw)
-                    (cong (λ q → callS σ q ws cK rs) (fF p)))
+      Eq = trans (cong (λ c → stepS P (vstate fb₀ bl₀ c e (mem s al) sk)) hc′) (trans (step-run refl ru)
+             (trans (cong (maybe′ (λ ws′ → callS σc (findFn P (e-fn (nameOf (idx p)))) ws′ cK rs) (faultS σc)) gw)
+                    (cong (λ q → callS σc q ws cK rs) (fF p))))
       up = up-fresh (wsz B) c₀
       W′ : VRelated (blockᴵ κ) (frm k es os r) (vw (see es) []ᵉ ∥ a ∷ˢ []ˢ) n σ′
       W′ = record
@@ -181,9 +190,9 @@ module SB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       θ-of : ∀ {σ₁ σ₂ : VState} (q : σ₁ ≡ σ₂) (V : VRelated (blockᴵ κ) (frm k es os r) (vw (see es) []ᵉ ∥ a ∷ˢ []ˢ) n σ₁)
            → VRelated.v-θ (subst (VRelated (blockᴵ κ) (frm k es os r) (vw (see es) []ᵉ ∥ a ∷ˢ []ˢ) n) q V) ≡ VRelated.v-θ V
       θ-of refl V = refl
-  land-callB {bsig nothing A B} {Es} {S} {U′} {κ} {k} {r} {es} {a} {os} {n} {vstate fb₀ bl₀ cd e (mem s al) sk} {k₀ = k₀} fF inv
+  land-callB {bsig nothing A B} {Es} {S} {U′} {κ} {k} {r} {es} {a} {os} {n} {vstate fb₀ bl₀ cd e (mem s al) sk} {k₀ = k₀} nf fF inv
     (base record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (nV ∷ nOs)) (p , ec) kk kg σL fi)
-                 ; v-here = (refl , hb , hf , (pe , ((wsV , gV , vvV) , pOs)) , (be , (bV , bOs)))
+                 ; v-here = (hc , hb , hf , (pe , ((wsV , gV , vvV) , pOs)) , (be , (bV , bOs)))
                  ; v-kr = kr ; v-run = ru }
           (ntr , hfk) inj hfr (nx , fsl , so)) =
     land 1 k₀ done refl
@@ -195,17 +204,23 @@ module SB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                (hfk , hfr)
                (subst FrameOK (sym Eq) (nx , refl , fsl , so)))
          refl (trans (cong (λ τ → LocState.ev-log (Mem.loc (VState.vmem τ))) Eq) (sym (++-identityʳ _)))
-         (m≤n+m k₀ _) (tr-1 (λ _ → tt))
+         (m≤n+m k₀ _) (tr-1 (λ _ → subst (λ c → VRes (vstate fb₀ bl₀ c e (mem s al) sk)) (sym hc′) tt))
     where
       σ = vstate fb₀ bl₀ cd e (mem s al) sk
       Fn = rootFun (r-blk p)
       BRt = blkRoot (idx p) κ (blocks-in p)
       Lc = BlkRoot.L BRt
-      Nx = nextAt F L tt
+      nm = en ∥ₙ (nV ∷ nOs)
+      K = λ nm′ σ′ → lowC nm′ k ec kk σ′
+      -- (G1) not a flat free: the call's code, by the key's equation (over variables, D700)
+      Nx = callNNext F nm κ (idx p) ec kg σL nothing (subst (λ q → Fin σL (proj₂ (callN nm κ (idx p) K σL q)) F) nf fi)
       L′ = Next.L′ Nx
       cK = codeOf F L′
       c₀ = St.fresh σL
       rs = proj₁ (freshV (wsz B) c₀)
+      σc = vstate fb₀ bl₀ (proj₁ (callN nm κ (idx p) K σL nothing)) e (mem s al) sk
+      hc′ : cd ≡ proj₁ (callN nm κ (idx p) K σL nothing)
+      hc′ = trans hc (cong (λ q → proj₁ (callN nm κ (idx p) K σL q)) nf)
       -- the callee's parameters: the argument's, fresh from 0
       rA = proj₁ (freshV (wsz A) 0)
       eP = sets ∅ rA wsV
@@ -216,9 +231,9 @@ module SB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       mE = enterM (fr Fn) (mem s al)
       σ′ = vstate (fr Fn) (VFun.blocks Fn) (VFun.entry Fn) eP mE (susp fb₀ bl₀ e cK rs ∷ sk)
       Eq : stepS P σ ≡ σ′
-      Eq = trans (step-run refl ru)
-             (trans (cong (maybe′ (λ ws′ → callS σ (findFn P (e-fn (nameOf (idx p)))) ws′ cK rs) (faultS σ)) gV)
-                    (cong (λ q → callS σ q wsV cK rs) (fF p)))
+      Eq = trans (cong (λ c → stepS P (vstate fb₀ bl₀ c e (mem s al) sk)) hc′) (trans (step-run refl ru)
+             (trans (cong (maybe′ (λ ws′ → callS σc (findFn P (e-fn (nameOf (idx p)))) ws′ cK rs) (faultS σc)) gV)
+                    (cong (λ q → callS σc q wsV cK rs) (fF p))))
       up = up-fresh (wsz B) c₀
       W′ : VRelated (blockᴵ κ) (frm k es os r) ([]ᵉ ∥ a ∷ˢ []ˢ) n σ′
       W′ = record

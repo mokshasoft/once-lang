@@ -202,6 +202,17 @@ module G (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
   callK-g : ∀ (i : Nm → VIns ℕ) w {kk} → KGN kk → ∀ σ → Grows σ (proj₂ (callK i w kk σ))
   callK-g i w {kk} kg σ = let r = freshN w σ in pre-g (i (proj₁ r) ∷ []) (kk (proj₁ r) (proj₂ r)) (grows-from refl (freshN-≤ w σ) (kg _ _))
 
+  -- (G1) a direct call, or a flat copy's or free's renaming
+  callN-g : ∀ {Es A B S} (nm : Nms (Es ∣ A ∷ S)) (κ : Key (bsig nothing A B)) j {k : Kont (Es ∣ B ∷ S)} → KG k
+          → ∀ σ m → Grows σ (proj₂ (callN nm κ j k σ m))
+  callN-g nm κ j kg σ (just (ffree w)) = kg _ σ
+  callN-g {B = B} nm κ j {k} kg σ nothing = callK-g (vcall (nameOf j) (topO nm)) (wsz B) {λ rs → k (withTop nm rs)} (λ rs → kg _) σ
+
+  callJ-g : ∀ {E Es A B S} (nm : Nms (E ∷ Es ∣ A ∷ S)) (κ : Key (bsig (just E) A B)) j {k : Kont (E ∷ Es ∣ B ∷ S)} → KG k
+          → ∀ σ m → Grows σ (proj₂ (callJ nm κ j k σ m))
+  callJ-g nm κ j kg σ (just (fcopy w)) = kg _ σ
+  callJ-g {B = B} nm κ j {k} kg σ nothing = callK-g (vcall (nameOf j) (topE nm ++ topO nm)) (wsz B) {λ rs → k (withTop nm rs)} (λ rs → kg _) σ
+
   -- the list copy's loop: nine blocks reserved, the continuation, the nine filled (each at an index past `σ₀`'s)
   copyV-g : ∀ e wL {kk} → KGN kk → ∀ σ₀ → Grows σ₀ (proj₂ (copyV e wL kk σ₀))
   copyV-g e wL {kk} kg σ₀ =
@@ -362,8 +373,8 @@ module G (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
   lowI-g nm epop ev kg σ = kg _ σ
   lowI-g nm eword ev kg σ = kg _ σ
   lowI-g nm (epair p q) ev kg σ = kg _ σ
-  lowI-g nm (call {bsig nothing A B} κ) κ∈ {k} kg σ = callK-g (vcall (nameOf (idx κ∈)) (topO nm)) (wsz B) {λ rs → k (withTop nm rs)} (λ rs → kg _) σ
-  lowI-g nm (call {bsig (just E) A B} κ) κ∈ {k} kg σ = callK-g (vcall (nameOf (idx κ∈)) (topE nm ++ topO nm)) (wsz B) {λ rs → k (withTop nm rs)} (λ rs → kg _) σ
+  lowI-g nm (call {bsig nothing A B} κ) κ∈ kg σ = callN-g nm κ (idx κ∈) kg σ (flatK? κ)
+  lowI-g nm (call {bsig (just E) A B} κ) κ∈ kg σ = callJ-g nm κ (idx κ∈) kg σ (flatK? κ)
   lowI-g nm (icall {B = B}) ev {k} kg σ = callK-g (vcallc (hd (topO nm)) 4 (topO nm)) (wsz B) {λ rs → k (withTop nm rs)} (λ rs → kg _) σ
   lowI-g nm (icallω {B = B}) ev {k} kg σ = callK-g (vcallc (hd (topE nm)) 1 (topE nm ++ topO nm)) (wsz B) {λ rs → k (withTop nm rs)} (λ rs → kg _) σ
   lowI-g nm oncify ev kg σ = kg _ σ

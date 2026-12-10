@@ -30,7 +30,7 @@ open import Data.List.Properties using (++-identityʳ)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.Maybe.Base using (just)
+open import Data.Maybe.Base using (just; nothing)
 import Data.Bool
 open import Data.Product.Base using (_,_; proj₁; proj₂)
 open import Data.Unit.Base using (tt)
@@ -62,7 +62,7 @@ open import Once.LinCore.VCode.Sim.Base.Relation fmt ans bw using (inj-keep; HFr
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; module Machine; module Step)
-open import Once.LinCore.VCode.Compile.Lower fmt bw using (_∥ₙ_; St; module St; freshV; hd; ldN; module Lowering)
+open import Once.LinCore.VCode.Compile.Lower fmt bw using (_∥ₙ_; St; module St; freshV; hd; ldN; module Lowering; flatK?)
 open import Once.LinCore.VCode.Lowering.PointLowering fmt bw
 open import Once.LinCore.VCode.Layers fmt ans bw using (vctrls)
 import Once.LinCore.VCode.Sim.Relation
@@ -74,6 +74,8 @@ import Once.LinCore.VCode.Sim.Trampoline
 import Once.LinCore.VCode.Machine.CellCall
 import Once.LinCore.VCode.Machine.CellOpen
 import Once.LinCore.VCode.Trace.CellCall
+import Once.LinCore.VCode.Trace.Residue
+open import Once.LinCore.VCode.Check.Soundness fmt using (retC)
 import Once.LinCore.VCode.Sim.Land.OneShotCall
 
 module LC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
@@ -94,12 +96,13 @@ module LC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Sim.FreeKeepsWords.N fmt ans bw {FS} U wordOf ldConst using (envN-frame; stkN-frame)
   open Once.LinCore.VCode.Sim.FreeKeepsReturnStack.K fmt ans bw {FS} ds f ldConst fr wordOf using (kr-frame; off[]; offE[]; offS[]; offR[])
   open Once.LinCore.VCode.Sim.Base.Relation.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module L)
-  open Once.LinCore.VCode.Sim.Trampoline.Copy fmt ans bw {FS} ds f ldConst fr wordOf using (xsC; rsC; qsC; gC; trampC-eq; entryC; codeTC; FC; LtC; atC; belowC)
+  open Once.LinCore.VCode.Sim.Trampoline.Copy fmt ans bw {FS} ds f ldConst fr wordOf using (xsC; rsC; qsC; qsCf; gC; trampC-eq; entryC; codeTC; FC; FCm; LtC; atC; belowC)
   open Once.LinCore.VCode.Machine.CellCall.CC fmt ans bw {FS} U ncty wordOf ldConst fr P using (cell-call; callM; frm-call)
   open Once.LinCore.VCode.Machine.CellOpen.CO fmt ans bw {FS} U ncty wordOf ldConst fr P using (open-keep)
   open Once.LinCore.VCode.Sim.Land.OneShotCall.LI fmt ans bw {FS} ds f ldConst fr wordOf P using (OTfn)
   open L P using (Land; land)
   open Lowering U ncty using (recloseIs; nth)
+  open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (NotVop)
   open Once.LinCore.VCode.Trace.CellCall.CT fmt ans bw {FS} U ncty wordOf ldConst fr P using (tr-cell; tr-ldN; callOK-cell; retF-of; retC-seqI; ≡ᵇ-eq)
 
   private
@@ -126,6 +129,15 @@ module LC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     hd-get e (n ∷ ns) g =
       let (w′ , ws′ , eq , en , _) = gets-∷ e n ns g
       in trans en (cong just (sym (Data.List.Properties.∷-injectiveˡ eq)))
+
+  -- (G1) the copy trampoline's point, its contents flat or not: it returns one word, it starts with no SigOp
+  retTC : ∀ X j m n → 1 ≡ n → retC (just n) (codeTC X j m) ≡ Data.Bool.true
+  retTC X j nothing  n e = trans (retC-seqI (just n) (recloseIs 0 (wsz X) (rsC (wsz X)) (qsC (wsz X))) _) (≡ᵇ-eq 1 n e)
+  retTC X j (just _) n e = trans (retC-seqI (just n) (recloseIs 0 (wsz X) (xsC (wsz X)) (qsCf (wsz X))) _) (≡ᵇ-eq 1 n e)
+
+  nvTC : ∀ X j m → NotVop (codeTC X j m)
+  nvTC X j nothing  = tt
+  nvTC X j (just _) = tt
 
   ----------------------------------------------------------------------
   -- ★★ a closure's copy
@@ -178,7 +190,8 @@ module LC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       cK = codeOf F L′
       c₀ = St.fresh σL
       rs₀ = proj₁ (freshV 1 c₀)
-      gT = gC X j
+      mF = flatK? (kcopy X)
+      gT = gC X j mF
       fg : findFn P (e-thunk (tl j)) ≡ just gT
       fg = oT mo (trampC-eq mc)
       ep : e (hd nc) ≡ just ptr
@@ -197,15 +210,13 @@ module LC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       ar = refl
       bq : VFun.blocks gT ≡ []
       bq = refl
-      rt = retF-of gT (length rs₀) _ bq (entryC X j)
-             (trans (retC-seqI (just (length rs₀)) (ldN 0 hdr xs) _)
-                    (trans (retC-seqI (just (length rs₀)) (recloseIs 0 w (rsC w) (qsC w)) _)
-                           (≡ᵇ-eq 1 (length rs₀) (sym (freshV-len 1 c₀)))))
+      rt = retF-of gT (length rs₀) _ bq (entryC X j mF)
+             (trans (retC-seqI (just (length rs₀)) (ldN 0 hdr xs) _) (retTC X j mF (length rs₀) (sym (freshV-len 1 c₀))))
       OKc = callOK-cell e (mem s al) (hd nc) 2 nc rs₀ ι (tl j) gT w (ptr ∷ []) ep (s≤s z≤n) (s≤s (s≤s z≤n))
                         hw (proj₁ (proj₂ lb)) fg gV ar rt
       TR = tr-cell fb₀ bl₀ cK sk e (mem s al) (hd nc) 2 nc rs₀
-                   (trans S1 (cong (λ cd′ → vstate (fr gT) (VFun.blocks gT) cd′ (sets ∅ (VFun.params gT) (ptr ∷ [])) m₁ st₁) (entryC X j)))
-                   OKc (tr-ldN 0 hdr xs (codeTC w j) _ refl tt)
+                   (trans S1 (cong (λ cd′ → vstate (fr gT) (VFun.blocks gT) cd′ (sets ∅ (VFun.params gT) (ptr ∷ [])) m₁ st₁) (entryC X j mF)))
+                   OKc (tr-ldN 0 hdr xs (codeTC X j mF) _ refl (nvTC X j mF))
       -- the prologue: the contents loaded, the cell kept
       nd : All (λ d → ¬ 0 ≡ d) xs
       nd = nd-lem w
@@ -213,7 +224,7 @@ module LC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       ep₀ = set-hit ∅ 0 ptr
       len : length xs ≡ length wx
       len = trans (freshV-len w 1) (sym (vv-len vx))
-      OK = open-keep (fr gT) (VFun.blocks gT) (codeTC w j) st₁ 0 ι xs wx e₀ m₁ ep₀ nd at5 len ru
+      OK = open-keep (fr gT) (VFun.blocks gT) (codeTC X j mF) st₁ 0 ι xs wx e₀ m₁ ep₀ nd at5 len ru
       m₂ = proj₁ OK
       HP : LocState.heapMem (Mem.loc m₂) ≡ LocState.heapMem (Mem.loc m₁)
       HP = proj₁ (proj₂ (proj₂ OK))
@@ -224,10 +235,10 @@ module LC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       LG : LocState.ev-log (Mem.loc m₂) ≡ LocState.ev-log (Mem.loc m₁)
       LG = proj₂ (proj₂ (proj₂ (proj₂ (proj₂ OK))))
       e₂ = sets e₀ xs wx
-      σ₂ = vstate (fr gT) (VFun.blocks gT) (codeTC w j) e₂ m₂ st₁
+      σ₂ = vstate (fr gT) (VFun.blocks gT) (codeTC X j mF) e₂ m₂ st₁
       EQ : stepsS P (suc (length xs)) σ ≡ σ₂
       EQ = run-eq (length xs) σ _ _ σ₂ S1
-                  (cong (λ cd′ → vstate (fr gT) (VFun.blocks gT) cd′ (sets ∅ (VFun.params gT) (ptr ∷ [])) m₁ st₁) (entryC X j))
+                  (cong (λ cd′ → vstate (fr gT) (VFun.blocks gT) cd′ (sets ∅ (VFun.params gT) (ptr ∷ [])) m₁ st₁) (entryC X j mF))
                   (proj₁ (proj₂ OK))
       -- the frames: nothing freed
       fc = frm-call (fr gT) (mem s al) ptr (SV-Code (tl j))
@@ -248,7 +259,7 @@ module LC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       W′ : VRelated (call (kcopy X) ⨾ epop ⨾ reclose ⨾ end) (frm k es₀ os r) m₂′ n σ₂
       W′ = record
         { v-θ    = θ
-        ; v-pt   = vp-low (r-tr gT (FC w)) (LtC X C mo)
+        ; v-pt   = vp-low (r-tr gT (FCm X mF)) (LtC X C mo)
         ; v-here = sym (atC X C mo) , refl , refl
                  , ( ((wx , gx , vv-frame fmT (off[] x) vx) , ((ptr ∷ [] , g0 , vv-frame fmT (off[] v) cellV) , tt))
                    , (([] , refl , vone) , tt))
