@@ -708,7 +708,10 @@ postulate
   -- abstract `event-of` (`ev ≡ machine-event` — matching the observable value); and the
   -- concrete post-call state (ret-past) is the CompiledCorr of the flat post-state.
   -- `sigop-external` proves the run-events emission mechanics AROUND this.
-  external-sigop-contract : ∀ {hv : HeapView} (ev : RTx.RunTrace.EvExtractor val-x86-64 (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-x86-64)) (env : RTx.RunTrace.ArithEnv val-x86-64 (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-x86-64))
+  -- plan 0.111 S4 (a) (D769): the `env` conjunct is a theorem (below, from the
+  -- file's table); what stays postulated is the event and the post-call state,
+  -- (b) and (c), under the same premises (weaker than before, not stronger).
+  external-sigop-call : ∀ {hv : HeapView} (ev : RTx.RunTrace.EvExtractor val-x86-64 (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-x86-64)) (env : RTx.RunTrace.ArithEnv val-x86-64 (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-x86-64))
                               prog fs s {A B} (si : SigOpInfo A B)
                           → RunLow prog fs
                           -- THE REAL EXTRACTOR AND ENV (2026-07-30): over arbitrary
@@ -720,11 +723,29 @@ postulate
                           -- plan 0.111 S2.4 (D769): the same clause, read at the
                           -- call itself, past the move into `rsi` (`ext-pre-x86-64`;
                           -- the identity unless the answer is a block)
-                          → (env (once-symbol-path (SigOpInfo.name si)) ≡ nothing)
-                            × (ev (once-symbol-path (SigOpInfo.name si)) (ext-pre-x86-64 si s) ≡ event-of (instr-sigop si) fs)
+                          → (ev (once-symbol-path (SigOpInfo.name si)) (ext-pre-x86-64 si s) ≡ event-of (instr-sigop si) fs)
                             × CompiledCorr hv prog (flat-exec-instr (instr-sigop si) prog fs)
                                 (RTx.ret-call (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-x86-64)
                                    (LocState.ev-log (FlatMachine.FlatState.floc {FS} fs)) (once-symbol-path (SigOpInfo.name si)) (ext-pre-x86-64 si s))
+
+-- plan 0.111 S4 (D769): the contract the engine asks for. (a) `env sym ≡
+-- nothing` is the file's table at this SigOp (an external SigOp names no
+-- arith block, `x86-64-arith-table`'s last conjunct, D262/D464); (b) and (c)
+-- are `external-sigop-call`'s, until S3 gives the call to the callee.
+external-sigop-contract : ∀ {hv : HeapView} (ev : RTx.RunTrace.EvExtractor val-x86-64 (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-x86-64)) (env : RTx.RunTrace.ArithEnv val-x86-64 (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-x86-64))
+                            prog fs s {A B} (si : SigOpInfo A B)
+                        → RunLow prog fs
+                        → ev ≡ ev-x86-64 → x86-64-arith-table prog env
+                        → External (sem si)
+                        → CompiledCorr hv prog fs s
+                        → fetch prog (fpc fs) ≡ just (instr-sigop si)
+                        → (env (once-symbol-path (SigOpInfo.name si)) ≡ nothing)
+                          × (ev (once-symbol-path (SigOpInfo.name si)) (ext-pre-x86-64 si s) ≡ event-of (instr-sigop si) fs)
+                          × CompiledCorr hv prog (flat-exec-instr (instr-sigop si) prog fs)
+                              (RTx.ret-call (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-x86-64)
+                                 (LocState.ev-log (FlatMachine.FlatState.floc {FS} fs)) (once-symbol-path (SigOpInfo.name si)) (ext-pre-x86-64 si s))
+external-sigop-contract ev env prog fs s si rl e tab@(_ , _ , _ , miss) ext cc ftq =
+  miss si (fpc fs) ext ftq , external-sigop-call ev env prog fs s si rl e tab ext cc ftq
 
 ------------------------------------------------------------------------
 -- Plan 0.129 B5: THE LOOKUP HALF IS A THEOREM. A compiler-owned SigOp of the

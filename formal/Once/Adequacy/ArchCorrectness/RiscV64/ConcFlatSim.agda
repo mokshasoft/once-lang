@@ -687,8 +687,11 @@ riscv64-block-steps = record
 -- arith conclusion `env sym ≡ just pl` is refuted by `λ _ → nothing`, and over
 -- an arbitrary `ev` the emission claim is refuted by `λ _ _ → []`.
 ------------------------------------------------------------------------
+-- plan 0.111 S4 (a) (D769): the `env` conjunct is a theorem (below, from the
+-- file's table); what stays postulated is the event and the post-call state,
+-- (b) and (c), under the same premises (weaker than before, not stronger).
 postulate
-  external-sigop-contract : ∀ {hv : HeapView} (ev : EE.RT.EvExtractor) (env : EE.RT.ArithEnv)
+  external-sigop-call : ∀ {hv : HeapView} (ev : EE.RT.EvExtractor) (env : EE.RT.ArithEnv)
                               prog fs s {A B} (si : SigOpInfo A B)
                           → RLr.RunLow o FS slot-size word-eq prog fs
                           → ev ≡ ev-riscv64
@@ -700,13 +703,34 @@ postulate
                           -- call itself, past the moves into `a1`/`a0`
                           -- (`ext-pre-riscv64`): no stronger, and no longer false
                           -- for the argument register (the stubs read `a0`)
-                          → (env (once-symbol-path (SigOpInfo.name si)) ≡ nothing)
-                            × (ev (once-symbol-path (SigOpInfo.name si)) (ext-pre-riscv64 si s)
+                          → (ev (once-symbol-path (SigOpInfo.name si)) (ext-pre-riscv64 si s)
                                 ≡ event-of (instr-sigop si) fs)
                             × CompiledCorr hv prog
                                 (flat-exec-instr (instr-sigop si) prog fs)
                                 (RTr.ret-call (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-riscv64)
                                    (LocState.ev-log (FlatMachine.FlatState.floc {FS} fs)) (once-symbol-path (SigOpInfo.name si)) (ext-pre-riscv64 si s))
+
+-- plan 0.111 S4 (D769): the contract the engine asks for. (a) `env sym ≡
+-- nothing` is the file's table at this SigOp (an external SigOp names no
+-- arith block, `riscv64-arith-table`'s last conjunct, D262/D464); (b) and (c)
+-- are `external-sigop-call`'s, until S3 gives the call to the callee.
+external-sigop-contract : ∀ {hv : HeapView} (ev : EE.RT.EvExtractor) (env : EE.RT.ArithEnv)
+                            prog fs s {A B} (si : SigOpInfo A B)
+                        → RLr.RunLow o FS slot-size word-eq prog fs
+                        → ev ≡ ev-riscv64
+                        → riscv64-arith-table prog env
+                        → External (sem si)
+                        → CompiledCorr hv prog fs s
+                        → fetch prog (fpc fs) ≡ just (instr-sigop si)
+                        → (env (once-symbol-path (SigOpInfo.name si)) ≡ nothing)
+                          × (ev (once-symbol-path (SigOpInfo.name si)) (ext-pre-riscv64 si s)
+                              ≡ event-of (instr-sigop si) fs)
+                          × CompiledCorr hv prog
+                              (flat-exec-instr (instr-sigop si) prog fs)
+                              (RTr.ret-call (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-riscv64)
+                                 (LocState.ev-log (FlatMachine.FlatState.floc {FS} fs)) (once-symbol-path (SigOpInfo.name si)) (ext-pre-riscv64 si s))
+external-sigop-contract ev env prog fs s si rl e tab@(_ , _ , _ , miss) ext cc ftq =
+  miss si (fpc fs) ext ftq , external-sigop-call ev env prog fs s si rl e tab ext cc ftq
 
 ------------------------------------------------------------------------
 -- Plan 0.129 B5: THE LOOKUP HALF IS A THEOREM. A compiler-owned SigOp of the
