@@ -142,7 +142,7 @@ module SimX {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
              (rest : StkW (heapMem (floc fs)) (slot fs) φ os)
          → Goal
       go wv pv ca ep ww pw sw rest =
-        fin₂ (mvPS-run prog fs₁ loc 0 sc wL s₁ h refl def₁ (λ k _ → refl) (λ k k′ _ _ ()) (infr Bf sc≤))
+        fin₂ (mvPS-run prog fs₁ loc 0 sc wL s₁ h refl refl def₁ (λ k _ → refl) (λ k k′ _ _ ()) (infr Bf sc≤))
         where
           sc≤ : sc + wL ≤ B
           sc≤ = subst (_≤ B) (sym sc+) (≤-trans (Data.Nat.Properties.<⇒≤ p<src) src≤)
@@ -167,7 +167,7 @@ module SimX {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
                                    (Data.Nat.Properties.+-identityʳ (k + 0))) ex
           fin₂ : Σ FlatState (λ fs₂ → FlatSteps prog (ln wL) fs₁ fs₂ × MovedP fs₁ fs₂ loc 0 sc wL) → Goal
           fin₂ (fs₂ , st₂ , P) =
-            fin₃ (mvSP-run prog fs₂ loc src 0 wL s₂ h₂ (MovedP.p-in P) def₂ (λ k _ → refl) ib₂ nf₂ (λ k k′ _ _ ()) (infr Bf₂ src≤B))
+            fin₃ (mvSP-run prog fs₂ loc src 0 wL s₂ h₂ (MovedP.p-in P) refl def₂ (λ k _ → refl) ib₂ nf₂ (λ k k′ _ _ ()) (infr Bf₂ src≤B))
             where
               h₂ : LocState.halted (floc fs₂) ≡ false
               h₂ = trans (MovedP.p-halt P) h

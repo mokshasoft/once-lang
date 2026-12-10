@@ -221,6 +221,7 @@ entry-corr prog = record
       ; stack-eq = ≤-reflexive (sym entry-frame-base) , (λ _ _ _ ()) , tt
       -- D488: the limit is not set before the start
       ; lim-eq = λ ()
+      ; rdead-def = λ _ ()
       }
   ; pc-off = refl
   -- NOTHING IS OWED AT ENTRY (D093): `mkFlat` starts the ghost return stack

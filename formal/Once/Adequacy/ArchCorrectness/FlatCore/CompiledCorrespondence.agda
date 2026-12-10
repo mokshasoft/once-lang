@@ -473,6 +473,16 @@ record BlockSteps : Set₁ where
       → heapMem (floc fs) (heap-loc (mkHeapRef 0) k) ≡ just w
       → CFC.RegsReal → AbstractExec.load-ok? {FS} (s-word (p-rec k)) r (floc fs) ≡ true
       → BlockStep hv prog fs s (instr-load (s-word (p-rec k)) r)
+    -- D769: …a word stored dead (`rdead`) reads whatever word the arch stored
+    -- there (`FlatCorr.rdead-def`), the register's bit cleared
+    bs-load-rec-dead :
+      ∀ {hv : HeapView} prog fs s r k → CompiledCorr hv prog fs s
+      → halted (floc fs) ≡ false
+      → fetch prog (fpc fs) ≡ just (instr-load (s-word (p-rec k)) r)
+      → heapMem (floc fs) (heap-loc (mkHeapRef 0) k) ≡ nothing
+      → LocState.rdead (floc fs) k ≡ true
+      → CFC.RegsReal → AbstractExec.load-ok? {FS} (s-word (p-rec k)) r (floc fs) ≡ true
+      → BlockStep hv prog fs s (instr-load (s-word (p-rec k)) r)
     bs-store-rec :
       ∀ {hv : HeapView} prog fs s r k → CompiledCorr hv prog fs s
       → halted (floc fs) ≡ false

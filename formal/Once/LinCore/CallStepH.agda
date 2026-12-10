@@ -213,16 +213,17 @@ module CallsH {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
               → slot fs 0 ≡ just (SV-Ptr (AtStack cf area))
               → AllocState.current-frame (falloc fs) ≺ cf
               → readReg (LocState.regs (floc fs)) Output ≡ SV-Ptr (AtDynamic (cellLoc i o₀))
+              → Registers.out-ok (LocState.regs (floc fs)) ≡ true
               → VW (LocState.heapMem (floc fs)) x wx → At (LocState.heapMem (floc fs)) i o₀ wx
               → VW (LocState.heapMem (floc fs)) a wa → SlotsAt (LocState.stackMem (floc fs) cf) (((wsz A ⊔ wsz B) ∸ wsz A) + area) wa
               → (∀ k → k Data.Nat.< wsz A → ExecFinal.in-window {FS} (ExecFinal.live-frames {FS} (falloc fs)) cf ((k + ((wsz A ⊔ wsz B) ∸ wsz A)) + area) ≡ true)
               → Σ ℕ λ N → Σ FlatState λ fs′ → FlatSteps image N fs fs′
                   × K.Here p whole (vw x []ᵉ ∥ a ∷ˢ []ˢ) fs′
                   × CalledH fs fs′ (suc (suc (fpc fs))) (fbudget (frameOf (blockᴵ κ))) (sv₁ (frameOf (blockᴵ κ))) (SV-Ptr (AtStack cf area))
-  call-core-h {X} {A} {B} {κ} p cf area o₀ i {x} {a} {fs} wx wa seg h z0 s0 lt out px ax pa sa win =
+  call-core-h {X} {A} {B} {κ} p cf area o₀ i {x} {a} {fs} wx wa seg h z0 s0 lt out oo px ax pa sa win =
     fin (call-in-h image fs 0 (SV-Ptr (AtStack cf area)) (SV-Ptr (AtDynamic (cellLoc i o₀))) (nameOf (idx p)) (e-fn (nameOf (idx p)))
            (CalleeV.q p) (fbudget (frameOf (blockᴵ κ))) (sv₁ (frameOf (blockᴵ κ))) (sv₂ (frameOf (blockᴵ κ)))
-           (sv-ne (budget (frameOf (blockᴵ κ)))) s0 out seg (image-fn p) (CalleeV.entry-seg p) h
+           (sv-ne (budget (frameOf (blockᴵ κ)))) s0 out oo seg (image-fn p) (CalleeV.entry-seg p) h
            z0 (sv₁<fb (frameOf (blockᴵ κ))) (sv₂<fb (frameOf (blockᴵ κ))))
     where
       cur = AllocState.current-frame (falloc fs)

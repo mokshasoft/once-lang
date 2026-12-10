@@ -74,6 +74,7 @@ corr-bump prog fs s cc = record
       ; heap-eq     = heap-eq d
       ; lo-le       = lo-le d
       ; lim-eq      = lim-eq d
+      ; rdead-def   = rdead-def d
       ; stack-eq    = stack-eq d
       }
   ; pc-off  = CC.CompiledCorr.pc-off cc

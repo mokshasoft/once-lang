@@ -193,7 +193,7 @@ module TrampW {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
               ≡ record fs { floc = record (floc fs) { regs = writeReg (LocState.regs (floc fs)) Output (SV-Ptr (AtDynamic (cellLoc i (cOff n)))) }
                           ; fpc = suc (fpc fs) }
     ca-step zero fs i [] _ e _ _ =
-      trans (mov-out-step fs) (cong (λ v → record fs { floc = record (floc fs) { regs = writeReg (LocState.regs (floc fs)) Output v } ; fpc = suc (fpc fs) }) e)
+      trans (mov-out-step fs refl) (cong (λ v → record fs { floc = record (floc fs) { regs = writeReg (LocState.regs (floc fs)) Output v } ; fpc = suc (fpc fs) }) e)
     ca-step (suc n) fs i (w ∷ wx) _ e (aw , _) I = addr-step fs hdr e refl (proj₂ (I (cellLoc i hdr) aw))
 
     at-cOff : ∀ (n : ℕ) {rd i} (wx : List (StoredValue FS)) → length wx ≡ n → Rel.At {FS} U wordOf rd i hdr wx → Rel.At {FS} U wordOf rd i (cOff n) wx
@@ -211,7 +211,7 @@ module TrampW {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       FlatStepsAPI.[] ,
     record { w1-pc = trans (cong suc (TrW0.w0-pc T)) (sym (tW-pos₁ p)) ; w1-run = TrW0.w0-run T ; w1-slots = TrW0.w0-slots T
            ; w1-wx = TrW0.w0-wx T ; w1-wa = TrW0.w0-wa T ; w1-af = TrW0.w0-af T ; w1-area = TrW0.w0-area T
-           ; w1-x = TrW0.w0-x T ; w1-at = TrW0.w0-at T ; w1-a = TrW0.w0-a T ; w1-out = refl
+           ; w1-x = TrW0.w0-x T ; w1-at = TrW0.w0-at T ; w1-a = TrW0.w0-a T ; w1-out = refl ; w1-oo = refl
            ; w1-s0 = TrW0.w0-s0 T ; w1-ne = TrW0.w0-ne T ; w1-lt = TrW0.w0-lt T ; w1-arg = TrW0.w0-arg T ; w1-win = TrW0.w0-win T } ,
     ran-regs _
     where
@@ -229,7 +229,7 @@ module TrampW {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   tw-call {X = X} p {i} T =
     call-core-h p (TrW1.w1-af T) (TrW1.w1-area T) (cOff (wsz X)) i (TrW1.w1-wx T) (TrW1.w1-wa T)
       (tW-seg1 p (TrW1.w1-pc T)) (TrW1.w1-run T)
-      (subst (0 Data.Nat.<_) (sym (TrW1.w1-slots T)) (Data.Nat.s≤s Data.Nat.z≤n)) (TrW1.w1-s0 T) (TrW1.w1-lt T) (TrW1.w1-out T) (TrW1.w1-x T)
+      (subst (0 Data.Nat.<_) (sym (TrW1.w1-slots T)) (Data.Nat.s≤s Data.Nat.z≤n)) (TrW1.w1-s0 T) (TrW1.w1-lt T) (TrW1.w1-out T) (TrW1.w1-oo T) (TrW1.w1-x T)
       (at-cOff (wsz X) (TrW1.w1-wx T) (vw-len (TrW1.w1-x T)) (TrW1.w1-at T)) (TrW1.w1-a T) (TrW1.w1-arg T) (TrW1.w1-win T)
 
   -- ★ its way out: a bare return (the result already in the dispatcher's area)

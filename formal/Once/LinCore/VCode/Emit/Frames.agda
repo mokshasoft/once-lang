@@ -175,6 +175,16 @@ private
   via-resolved r (just loc) s = with-value r (readLoc s loc) s
   via-resolved r nothing    s = refl
 
+  -- D769: a record word's load, its bit cleared or set
+  rec-value : ∀ r mv d s → Same s (ExecFinal.rec-load-value r mv d s)
+  rec-value r (just v) d     s = refl
+  rec-value r nothing  true  s = refl
+  rec-value r nothing  false s = refl
+
+  rec-loaded : ∀ r k ml s → Same s (ExecFinal.rec-load r k ml s)
+  rec-loaded r k (just loc) s = rec-value r (readLoc s loc) (LocState.rdead s k) s
+  rec-loaded r k nothing    s = refl
+
   addr-block : ∀ r b loc s → Same s (exec-addr-in-block r b loc s)
   addr-block r true  loc s = refl
   addr-block r false loc s = refl
@@ -187,7 +197,7 @@ private
   load-same (s-reg r′)           r s al = refl
   load-same (s-word (p-slot k))  r s al = with-value r (readLoc s (AtStack (current-frame al) k)) s
   load-same (s-word (p-at r′ k)) r s al = at-resolved k r (frame-gate al k (sv-as-loc (readReg (regs s) r′))) s
-  load-same (s-word (p-rec k))   r s al = via-resolved r (rec-at (AllocState.next-heap-ref al) k) s
+  load-same (s-word (p-rec k))   r s al = rec-loaded r k (rec-at (AllocState.next-heap-ref al) k) s
   load-same (s-addr-slot k)      r s al = refl
   load-same (s-addr-at r′ k)     r s al = addr-resolved r (AllocState.block-size al) k (heap-gate (sv-as-loc (readReg (regs s) r′))) s
   load-same (s-tag n)            r s al = refl
@@ -218,6 +228,13 @@ private
   via-store f (just loc) v s p = write-other f s loc v p
   via-store f nothing    v s p = other-refl f s
 
+  -- D769: a record store, the word or (an unwritten register) none; the stack kept either way
+  rec-st : ∀ f k ml b v s → InF f ml → Other f s (ExecFinal.rec-store k ml b v s)
+  rec-st f k ml                    true  v s p = via-store f ml v s p
+  rec-st f k (just (AtDynamic hl)) false v s p = other-refl f s
+  rec-st f k (just (AtStack _ _))  false v s p = other-refl f s
+  rec-st f k nothing               false v s p = other-refl f s
+
   rec-inf : ∀ f n k → InF f (rec-at n k)
   rec-inf f zero    k = tt
   rec-inf f (suc n) k = tt
@@ -225,7 +242,7 @@ private
   place-other : ∀ r p s al → Ok (instr-store r p) s (current-frame al) → Other (current-frame al) s (store-place r p s al)
   place-other r (p-slot k)  s al o = write-other (current-frame al) s (AtStack (current-frame al) k) (readReg (regs s) r) refl
   place-other r (p-at r′ k) s al o = store-at-other (current-frame al) (live-size al) k (frame-gate al k (sv-as-loc (readReg (regs s) r′))) (readReg (regs s) r) s (gate-inf (current-frame al) al k (sv-as-loc (readReg (regs s) r′)) o)
-  place-other r (p-rec k)   s al o = via-store (current-frame al) (rec-at (AllocState.next-heap-ref al) k) (readReg (regs s) r) s (rec-inf (current-frame al) (AllocState.next-heap-ref al) k)
+  place-other r (p-rec k)   s al o = rec-st (current-frame al) k (rec-at (AllocState.next-heap-ref al) k) (reg-ok (regs s) r) (readReg (regs s) r) s (rec-inf (current-frame al) (AllocState.next-heap-ref al) k)
 
   -- the chain free writes the heap alone
   chain-stack : ∀ n f v l s al → Same s (proj₁ (chainFree n f v l s al))
@@ -426,12 +443,18 @@ private
   rec-slot f b zero    j v s = refl
   rec-slot f b (suc n) j v s = cong (λ m → m f b) (heap-stack s _ v)
 
+  -- D769: a record store, its bit `ok` (unset: the word forgotten, on the heap)
+  rec-slot-ok : ∀ f b n j ok v s → SlotKept f b s (ExecFinal.rec-store j (rec-at n j) ok v s)
+  rec-slot-ok f b n       j true  v s = rec-slot f b n j v s
+  rec-slot-ok f b zero    j false v s = refl
+  rec-slot-ok f b (suc n) j false v s = refl
+
   store-slot : ∀ b r p s al → OkB (instr-store r p) s (current-frame al) b → SlotKept (current-frame al) b s (store-place r p s al)
   store-slot b r (p-slot k)  s al o = store-other s (current-frame al) k (readReg (regs s) r) b o
   store-slot b r (p-at r′ j) s al o =
     at-slot (current-frame al) b (live-size al) j (frame-gate al j (sv-as-loc (readReg (regs s) r′))) (readReg (regs s) r) s
             (λ loc e → o loc (gate-just al j (sv-as-loc (readReg (regs s) r′)) loc e))
-  store-slot b r (p-rec j)   s al o = rec-slot (current-frame al) b (AllocState.next-heap-ref al) j (readReg (regs s) r) s
+  store-slot b r (p-rec j)   s al o = rec-slot-ok (current-frame al) b (AllocState.next-heap-ref al) j (reg-ok (regs s) r) (readReg (regs s) r) s
 
 -- ★ an instruction keeps slot `b` of the current frame
 exec-slot : ∀ b i s al → OkB i s (current-frame al) b → SlotKept (current-frame al) b s (proj₁ (exec-abstract i s al))

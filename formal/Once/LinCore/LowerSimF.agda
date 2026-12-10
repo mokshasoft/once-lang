@@ -195,7 +195,7 @@ module SimF {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
                (M₁ : MovedP fs fs₁ (AtStack cf area) o dst (wsz A))
            → Goal
       run₂ fs₁ st₁ pa₁ sa₁ M₁ =
-        fin (mvPS-run prog fs₂ (AtStack cf v) 0 0 (wsz E) seg₃ h₁ refl def₃
+        fin (mvPS-run prog fs₂ (AtStack cf v) 0 0 (wsz E) seg₃ h₁ refl refl def₃
                (λ k k< → gate-stack (falloc fs₂) (k + 0) cf v (subst (λ al → ExecFinal.in-window {FS} (ExecFinal.live-frames {FS} al) cf ((k + 0) + v) ≡ true) (sym (Once.LinCore.Moves.MovedP.p-alloc M₁)) (winv k k<)))
                (λ k k′ _ _ e′ → ne₁ (frame-eq e′)) (infr {fs = fs₂} B₂ envE))
         where
@@ -444,7 +444,7 @@ module SimF {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
                  × VW (LocState.heapMem (floc fs₁)) a wa × SlotsAt (slot fs₁) dst wa
                  × MovedP fs fs₁ (AtStack cf area) o dst (wsz A)) → _
       after₁ (fs₁ , st₁ , pa₁ , sa₁ , M₁) =
-        fin (mvPS-run prog fs₂ (AtDynamic (cellLoc i o₀)) 0 0 (wsz E) seg₃ h₁ refl def₃ (λ k _ → refl) (λ k k′ _ _ ())
+        fin (mvPS-run prog fs₂ (AtDynamic (cellLoc i o₀)) 0 0 (wsz E) seg₃ h₁ refl refl def₃ (λ k _ → refl) (λ k k′ _ _ ())
                (infr {fs = fs₂} (subst (budget φ′ ≤_) (sym (cong AllocState.frame-slots (Once.LinCore.Moves.MovedP.p-alloc M₁))) B′)
                   (≤-trans (≤-reflexive (sym (Data.Nat.Properties.+-identityʳ (wsz E)))) (≤-trans fitE (m≤m+n (EP φ′) (OP φ′))))))
         where

@@ -443,8 +443,9 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
     out-okT : ans-word Bt ≡ true → Registers.out-ok (LocState.regs T₂) ≡ true
     out-okT aw = ba (sigop-owner (SigOpInfo.sem si))
       where
-        ba : ∀ {sm : SigOpSem At Bt} (o : Internal sm ⊎ External sm) → bit-after o true (ans-word Bt) ≡ true
-        ba (inj₁ _) = refl
+        ba : ∀ {sm : SigOpSem At Bt} (o : Internal sm ⊎ External sm)
+           → bit-after o (ans-word Bt ∨ Registers.out-ok (LocState.regs s₂)) (ans-word Bt) ≡ true
+        ba (inj₁ _) = cong (_∨ Registers.out-ok (LocState.regs s₂)) aw
         ba (inj₂ _) = aw
 
     -- ★ a structured answer, its words alike (D562, for review: the answer is assumed to exist, `aj`)

@@ -923,7 +923,7 @@ module Sim {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b →
       -- the payload moved down
       run₁ : Σ FlatState (λ fs₁ → FlatSteps prog (nsteps wP) fs fs₁ × MovedS fs fs₁ (bot ∸ wP) (bot ∸ M) wP) → Goal
       run₁ (fs₁ , st₁ , M₁) =
-        run₂ (stores-run prog fs₃ pp (M ∸ wP) seg₄ h₁ (infr Bb₁ (Data.Nat.Properties.≤-reflexive
+        run₂ (stores-run prog fs₃ pp (M ∸ wP) seg₄ h₁ refl (infr Bb₁ (Data.Nat.Properties.≤-reflexive
                                                        (m∸n+n≡m (≤-trans (Data.Nat.Properties.m∸n≤m M wP) M≤)))))
         where
           cf = AllocState.current-frame (falloc fs₁)
@@ -946,7 +946,7 @@ module Sim {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b →
           run₂ : Σ FlatState (λ fs₄ → FlatSteps prog (M ∸ wP) fs₃ fs₄ × Filled fs₃ fs₄ pp (M ∸ wP)) → Goal
           run₂ (fs₄ , st₄ , F) =
             fs₄ ,
-            FlatSteps-++ st₁ (step-at fs₂ (h₁ , ftag) (tag-step fs₁ t) (step-at fs₃ (h₁ , fstore) (store-step fs₂ tp (<-≤-trans tp< Bb₁)) st₄)) ,
+            FlatSteps-++ st₁ (step-at fs₂ (h₁ , ftag) (tag-step fs₁ t) (step-at fs₃ (h₁ , fstore) (store-step fs₂ tp (<-≤-trans tp< Bb₁) refl) st₄)) ,
             (tagEq , subst (λ z → SlotsAt (slot fs₄) z (w ++ pad)) (sym (suc-∸ bot M Mb))
                        (slots-join {slot fs₄} w pad payload padS)) ,
             outside ,
@@ -1208,7 +1208,7 @@ module Sim {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b →
                    (rest : StkW (heapMem (floc fs)) (slot fs) φ os)
                → Goal
       out-move wv pv ca ep rest =
-        fin (mvPS-run prog fs₁ (AtDynamic (cellLoc i 0)) 0 dst wL (Seg-++ˡ prog (suc (fpc fs)) (mvPS 0 dst wL) _ s) h refl def (λ k _ → refl)
+        fin (mvPS-run prog fs₁ (AtDynamic (cellLoc i 0)) 0 dst wL (Seg-++ˡ prog (suc (fpc fs)) (mvPS 0 dst wL) _ s) h refl refl def (λ k _ → refl)
                (λ k k′ _ _ ()) (infr Bf (top-in (budget φ) (ws S) wL (≤-trans fit (m≤n+m (OP φ) (EP φ))))))
         where
           def : ∀ k → k < wL → Σ W λ x → MemOps.readLoc {FS} (floc fs₁) (offsetLoc (AtDynamic (cellLoc i 0)) (k + 0)) ≡ just x
@@ -1354,7 +1354,7 @@ module Sim {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b →
                    (rest : StkW (heapMem (floc fs)) (slot fs) φ os)
                → Goal
       lin-move wv pv sv rest =
-        fin (mvSP-run prog fs₂ loc src 0 wL (Seg-++ˡ prog (suc (suc (fpc fs))) (mvSP src 0 wL) _ s) h refl def (λ k _ → refl) ib fz (λ k k′ _ _ ())
+        fin (mvSP-run prog fs₂ loc src 0 wL (Seg-++ˡ prog (suc (suc (fpc fs))) (mvSP src 0 wL) _ s) h refl refl def (λ k _ → refl) ib fz (λ k k′ _ _ ())
                (infr Bf (top-in (budget φ) (ws S) wL (≤-trans (c-sfit C) (m≤n+m (OP φ) (EP φ))))))
         where
           def : ∀ k → k < wL → Σ W λ x → slot fs₂ (k + src) ≡ just x
@@ -1363,10 +1363,10 @@ module Sim {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b →
           fin : Σ FlatState (λ fs₃ → FlatSteps prog (nsteps wL) fs₂ fs₃ × MovedW fs₂ fs₃ loc src 0 wL) → Goal
           fin (fs₃ , st₃ , Wd) =
             fs₅ ,
-            step-at fs₁ (h , f₀) (alloc-step fs (1 ⊔ wL)) (step-at fs₂ (h , f₁) (mov-in-step fs₁)
-              (FlatSteps-++ st₃ (step-at fs₄ (h₃ , f₄) (mov-out-step fs₃) (step-at fs₅ (h₃ , f₅) (store-step fs₄ (bot ∸ 1)
+            step-at fs₁ (h , f₀) (alloc-step fs (1 ⊔ wL)) (step-at fs₂ (h , f₁) (mov-in-step fs₁ refl)
+              (FlatSteps-++ st₃ (step-at fs₄ (h₃ , f₄) (mov-out-step fs₃ refl) (step-at fs₅ (h₃ , f₅) (store-step fs₄ (bot ∸ 1)
                                                                                       (in-fr (infr {fs = fs₄} (subst (budget φ ≤_) (sym (cong AllocState.frame-slots (w-alloc Wd))) Bf)
-                                                                                         (top-in (budget φ) (ws S) 1 (≤-trans fit (m≤n+m (OP φ) (EP φ))))) 0 (s≤s z≤n))) [])))) ,
+                                                                                         (top-in (budget φ) (ws S) 1 (≤-trans fit (m≤n+m (OP φ) (EP φ))))) 0 (s≤s z≤n)) refl) [])))) ,
             record { c-env  = envW-heap es (λ j k c → hp (serial j) k (ne-env j c))
                                 (envW-frame es (λ x x< → stk-kept x (λ e → Data.Nat.Properties.<-irrefl e (<-≤-trans x< env≤))) (c-env C))
                    ; c-stk  = ( cellPtr (szμ F , r) ∷ []
@@ -1445,7 +1445,7 @@ module Sim {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b →
                    (ep : slot fs (ws Es) ≡ just (cellPtr i))
                → Goal
       out-move wv pv ca ep =
-        fin (mvPS-run prog fs₁ (AtDynamic (cellLoc i 0)) 0 (suc (ws Es)) wL s h refl def (λ k _ → refl) (λ k k′ _ _ ())
+        fin (mvPS-run prog fs₁ (AtDynamic (cellLoc i 0)) 0 (suc (ws Es)) wL s h refl refl def (λ k _ → refl) (λ k k′ _ _ ())
                (infr Bf (≤-trans (Data.Nat.Properties.≤-reflexive (+-comm (suc (ws Es)) wL)) (env-in φ fit))))
         where
           def : ∀ k → k < wL → Σ W λ x → MemOps.readLoc {FS} (floc fs₁) (offsetLoc (AtDynamic (cellLoc i 0)) (k + 0)) ≡ just x

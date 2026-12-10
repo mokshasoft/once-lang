@@ -639,8 +639,9 @@ module Out (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
       g₂ : gate-ok (instr-free-heap k) (floc s₂) (falloc s₂) ≡ true
       g₂ = trans (bb (readReg (LocState.regs (floc fs′)) Input1)) (trans (cong₂ (λ L A → gate-ok (instr-free-heap k) L A) lo al) g)
         where
-          -- the gate reads a block's size and mark, not the frame
-          bb : ∀ v → block-base? k v (falloc s₂) ≡ block-base? k v (falloc fs′)
+          -- the gate reads a block's size and mark, not the frame (D769: and `Input1`'s bit)
+          bb : ∀ v → (block-base? k v (falloc s₂) Data.Bool.∧ reg-ok (LocState.regs (floc fs′)) Input1)
+                   ≡ (block-base? k v (falloc fs′) Data.Bool.∧ reg-ok (LocState.regs (floc fs′)) Input1)
           bb (SV-Ptr (AtDynamic hl)) = refl
           bb (SV-Ptr (AtStack _ _))  = refl
           bb (SV-Tag _)              = refl

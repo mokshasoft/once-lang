@@ -275,7 +275,7 @@ block-step-load-reg : ∀ {hv : HeapView} prog fs s r′ r → CompiledCorr hv p
   → BlockStep hv prog fs s (instr-load (s-reg r′) r)
 block-step-load-reg {hv} prog fs s r′ r cc h ft rr ok =
   block-step-mv prog fs s (instr-load (s-reg r′) r) (reg-for r) (reg-for r′) cc h ft refl refl (refl , refl , refl) (ra-miss (R.State.regs s) r _)
-    (C.FlatCorrespondence.sim-load-reg r′ r fs s _ (dataCorr cc) ok (C.sets-role-at s r _ _ {C.FlatCorrespondence.load-dst rr (s-reg r′) r (floc fs) ok}) (reg-at (dataCorr cc) r′ {C.FlatCorrespondence.load-src-valid rr (s-reg r′) r (floc fs) ok r′ refl}))
+    (C.FlatCorrespondence.sim-load-reg r′ r fs s _ (dataCorr cc) ok (C.sets-role-at s r _ _ {C.FlatCorrespondence.load-dst rr (s-reg r′) r (floc fs) ok}) (λ ok′ → reg-at (dataCorr cc) r′ {C.FlatCorrespondence.mv-src-valid rr r′ r (floc fs) ok ok′}))
 
 
 ------------------------------------------------------------------------
@@ -366,7 +366,7 @@ block-step-c-label {hv} prog fs s n cc h ft = post , exec-eq , record
                       ; sp-eq = C.FlatCorrespondence.FlatCorr.sp-eq (dataCorr cc) ; frontier-eq = C.FlatCorrespondence.FlatCorr.frontier-eq (dataCorr cc)
                       ; dom-fresh = C.FlatCorrespondence.FlatCorr.dom-fresh (dataCorr cc) ; dom-written = C.FlatCorrespondence.FlatCorr.dom-written (dataCorr cc)
                       ; dom-sized = C.FlatCorrespondence.FlatCorr.dom-sized (dataCorr cc) ; lo-le = C.FlatCorrespondence.FlatCorr.lo-le (dataCorr cc)
-                      ; stack-eq = C.FlatCorrespondence.FlatCorr.stack-eq (dataCorr cc) ; lim-eq = C.FlatCorrespondence.FlatCorr.lim-eq (dataCorr cc) }
+                      ; stack-eq = C.FlatCorrespondence.FlatCorr.stack-eq (dataCorr cc) ; lim-eq = C.FlatCorrespondence.FlatCorr.lim-eq (dataCorr cc) ; rdead-def = C.FlatCorrespondence.FlatCorr.rdead-def (dataCorr cc) }
   ; pc-off = pco' ; ret-eq = ret-eq cc ; code-eq = code-eq cc }
   where
     dc = dataCorr cc ; po = pc-off cc
@@ -500,7 +500,7 @@ block-step-store-slot {hv} prog fs s r slot cc h ft slot<ns disj rr ok =
                             (R.writeMem (R.State.memory s)
                                (R.readReg (R.State.regs s) sp + slot-to-disp slot) v)
                             (R.State.pc s + 1) (R.State.halted s))
-                   (reg-at dc r {C.FlatCorrespondence.store-val-valid rr r (p-slot slot) (floc fs) ok})
+                   (reg-at dc r {C.FlatCorrespondence.store-val-valid rr r (p-slot slot) (floc fs) ok refl})
     dataPost : C.FlatCorrespondence.FlatCorr hv (flat-exec-instr (instr-store r (p-slot slot)) prog fs) post
     dataPost = subst (C.FlatCorrespondence.FlatCorr hv (flat-exec-instr (instr-store r (p-slot slot)) prog fs)) (sym post-eq)
                      (C.FlatCorrespondence.sim-store-slot r slot fs s _ dc ok slot<ns disj (C.sets-mem-riscv64 s _ _ _))
@@ -1097,7 +1097,7 @@ room-step-riscv64 {hv} prog fs s k cc st h ft sp<m = by-s (Room.room-s k) refl
           { gp-eq = C.FlatCorrespondence.FlatCorr.gp-eq d ; in1-eq = C.FlatCorrespondence.FlatCorr.in1-eq d ; out-eq = C.FlatCorrespondence.FlatCorr.out-eq d
           ; clos-eq = C.FlatCorrespondence.FlatCorr.clos-eq d ; halt-eq = C.FlatCorrespondence.FlatCorr.halt-eq d ; heap-eq = C.FlatCorrespondence.FlatCorr.heap-eq d
           ; sp-eq = C.FlatCorrespondence.FlatCorr.sp-eq d ; frontier-eq = C.FlatCorrespondence.FlatCorr.frontier-eq d ; dom-fresh = C.FlatCorrespondence.FlatCorr.dom-fresh d ; dom-written = C.FlatCorrespondence.FlatCorr.dom-written d ; dom-sized = C.FlatCorrespondence.FlatCorr.dom-sized d
-          ; lo-le = C.FlatCorrespondence.FlatCorr.lo-le d ; stack-eq = C.FlatCorrespondence.FlatCorr.stack-eq d ; lim-eq = C.FlatCorrespondence.FlatCorr.lim-eq d }
+          ; lo-le = C.FlatCorrespondence.FlatCorr.lo-le d ; stack-eq = C.FlatCorrespondence.FlatCorr.stack-eq d ; lim-eq = C.FlatCorrespondence.FlatCorr.lim-eq d ; rdead-def = C.FlatCorrespondence.FlatCorr.rdead-def d }
       ; pc-off = trans pce (trans (cong (_+ length (compile-abstract i)) po) (sym (blk-off-suc prog (fpc fs) i ft)))
       ; ret-eq = C.FlatCorrespondence.ret-agree-above (blk-off prog) (R.State.memory s) (R.State.memory s′)
                    (riscv64-link-claim s) (riscv64-link-claim s′) (flink fs) (stackMem (floc fs))
@@ -1803,7 +1803,7 @@ block-step-store-at {hv} prog fs s r r′ k hl cc h ft i-eq live ib guard rr ok 
                            (C.FlatCorrespondence.enc-sv hv (readReg (regs (floc fs)) r)))
                         (R.State.pc s + 1) (R.State.halted s)
     post-eq = cong (λ m → R.mkstate (R.State.regs s) m (R.State.pc s + 1) (R.State.halted s))
-                   (cong₂ (R.writeMem (R.State.memory s)) addr-eq (reg-at dc r {C.FlatCorrespondence.store-val-valid rr r (p-at r′ k) (floc fs) ok}))
+                   (cong₂ (R.writeMem (R.State.memory s)) addr-eq (reg-at dc r {C.FlatCorrespondence.store-val-valid rr r (p-at r′ k) (floc fs) ok refl}))
     dataPost : C.FlatCorrespondence.FlatCorr hv (flat-exec-instr (instr-store r (p-at r′ k)) prog fs) post
     dataPost = subst (C.FlatCorrespondence.FlatCorr hv (flat-exec-instr (instr-store r (p-at r′ k)) prog fs)) (sym post-eq)
                      (C.FlatCorrespondence.sim-store-at r r′ k hl fs s _ dc ok i-eq live ib guard (C.sets-mem-riscv64 s _ _ _))
@@ -1849,6 +1849,43 @@ block-step-load-rec {hv} prog fs s r k w cc h ft h-eq rr ok =
     pco' = trans (trans (cong (λ p → (p + 1) + 1) po) (+-assoc (blk-off prog (fpc fs)) 1 1))
                  (sym (blk-off-suc prog (fpc fs) (instr-load (s-word (p-rec k)) r) ft))
 
+-- D769: …a word stored dead: the arch reads the word its store left (`rdead-def`)
+block-step-load-rec-dead : ∀ {hv : HeapView} prog fs s r k → CompiledCorr hv prog fs s
+  → halted (floc fs) ≡ false
+  → fetch prog (fpc fs) ≡ just (instr-load (s-word (p-rec k)) r)
+  → heapMem (floc fs) (heap-loc (mkHeapRef 0) k) ≡ nothing
+  → LocState.rdead (floc fs) k ≡ true
+  → C.FlatCorrespondence.RegsReal → AbstractExec.load-ok? {FS} (s-word (p-rec k)) r (floc fs) ≡ true
+  → BlockStep hv prog fs s (instr-load (s-word (p-rec k)) r)
+block-step-load-rec-dead {hv} prog fs s r k cc h ft h-eq d rr ok = go (C.FlatCorrespondence.FlatCorr.rdead-def dc k d)
+  where
+    dc = dataCorr cc ; po = pc-off cc
+    cp = compile-trace prog
+    halt-s : R.State.halted s ≡ false
+    halt-s = trans (C.FlatCorrespondence.FlatCorr.halt-eq dc) h
+    f1 : R.fetch cp (R.State.pc s) ≡ just (lla-sym t1 alloc-record-symbol)
+    f1 = trans (cong (R.fetch cp) po) (fetch-block-head prog (fpc fs) (instr-load (s-word (p-rec k)) r) ft)
+    q1 : R.State
+    q1 = record s { regs = R.writeReg (R.State.regs s) t1 R.heap-base ; pc = R.State.pc s + 1 }
+    f2 : R.fetch cp (R.State.pc q1) ≡ just (ld (reg-for r) t1 (slot-to-disp k))
+    f2 = trans (cong (λ p → R.fetch cp (p + 1)) po) (fetch-block-2nd prog (fpc fs) (instr-load (s-word (p-rec k)) r) ft)
+    st1 : R.step-not-halted cp s ≡ just q1
+    st1 = step-lla-sym {cp} {s} {t1} {alloc-record-symbol} f1
+    go : C.FlatCorrespondence.RecDef (R.State.memory s) k → BlockStep hv prog fs s (instr-load (s-word (p-rec k)) r)
+    go (rw , w′ , rd) =
+      post , exec-eq , record { dataCorr = C.FlatCorrespondence.sim-load-rec-dead r k fs s _ dc ok h-eq d (C.sets-out-t1-at s r R.heap-base _ _ {C.FlatCorrespondence.load-dst rr (s-word (p-rec k)) r (floc fs) ok})
+                              ; pc-off = pco' ; ret-eq = ret-ra (λ a v p → trans (ra-miss (R.writeReg (R.State.regs s) t1 R.heap-base) r _) p) (ret-eq cc) ; code-eq = code-eq cc }
+      where
+        post : R.State
+        post = record q1 { regs = R.writeReg (R.State.regs q1) (reg-for r) w′ ; pc = R.State.pc q1 + 1 }
+        st2 : R.step-not-halted cp q1 ≡ just post
+        st2 = step-ld {cp} {q1} {(reg-for r)} {t1} {slot-to-disp k} {w′} f2 rd
+        exec-eq : R.exec 2 cp s ≡ just post
+        exec-eq = trans (exec-1 {cp} {1} {s} {q1} halt-s st1 halt-s) (exec-1 {cp} {0} {q1} {post} halt-s st2 halt-s)
+        pco' : R.State.pc post ≡ blk-off prog (fpc (flat-exec-instr (instr-load (s-word (p-rec k)) r) prog fs))
+        pco' = trans (trans (cong (λ p → (p + 1) + 1) po) (+-assoc (blk-off prog (fpc fs)) 1 1))
+                     (sym (blk-off-suc prog (fpc fs) (instr-load (s-word (p-rec k)) r) ft))
+
 block-step-store-rec : ∀ {hv : HeapView} prog fs s r k → CompiledCorr hv prog fs s
   → halted (floc fs) ≡ false
   → fetch prog (fpc fs) ≡ just (instr-store r (p-rec k))
@@ -1889,15 +1926,28 @@ block-step-store-rec {hv} prog fs s r k cc h ft lt rr ok =
     st2 = step-sd {cp} {q1} {(reg-for r)} {t1} {slot-to-disp k} f2
     exec-eq : R.exec 2 cp s ≡ just post
     exec-eq = trans (exec-1 {cp} {1} {s} {q1} halt-s st1 halt-s) (exec-1 {cp} {0} {q1} {post} halt-s st2 halt-s)
-    post-eq : post ≡ R.mkstate (R.writeReg (R.State.regs s) t1 R.heap-base)
-                        (R.writeMem (R.State.memory s) (haddr hv cell)
-                           (C.FlatCorrespondence.enc-sv hv (readReg (regs (floc fs)) r)))
-                        ((R.State.pc s + 1) + 1) (R.State.halted s)
-    post-eq = cong (λ m → R.mkstate (R.writeReg (R.State.regs s) t1 R.heap-base) m ((R.State.pc s + 1) + 1) (R.State.halted s))
-                   (cong₂ (R.writeMem (R.State.memory s)) addr-eq (trans (C.t1-miss (R.State.regs s) r R.heap-base) (reg-at dc r {C.FlatCorrespondence.store-val-valid rr r (p-rec k) (floc fs) ok})))
+    -- (D769: a written register stores its value's word, an unwritten one some word, stored dead)
     dataPost : C.FlatCorrespondence.FlatCorr hv (flat-exec-instr (instr-store r (p-rec k)) prog fs) post
-    dataPost = subst (C.FlatCorrespondence.FlatCorr hv (flat-exec-instr (instr-store r (p-rec k)) prog fs)) (sym post-eq)
-                     (C.FlatCorrespondence.sim-store-rec r k fs s _ dc ok lt (store-guard fs r cell) (C.sets-mem-t1-riscv64 s R.heap-base _ _ _))
+    dataPost = by (reg-ok (regs (floc fs)) r) refl
+      where
+        by : ∀ b → reg-ok (regs (floc fs)) r ≡ b → C.FlatCorrespondence.FlatCorr hv (flat-exec-instr (instr-store r (p-rec k)) prog fs) post
+        by true e = subst (C.FlatCorrespondence.FlatCorr hv (flat-exec-instr (instr-store r (p-rec k)) prog fs)) (sym post-eq)
+                      (C.FlatCorrespondence.sim-store-rec r k fs s _ dc ok e lt (store-guard fs r cell) (C.sets-mem-t1-riscv64 s R.heap-base _ _ _))
+          where
+            post-eq : post ≡ R.mkstate (R.writeReg (R.State.regs s) t1 R.heap-base)
+                                (R.writeMem (R.State.memory s) (haddr hv cell)
+                                   (C.FlatCorrespondence.enc-sv hv (readReg (regs (floc fs)) r)))
+                                ((R.State.pc s + 1) + 1) (R.State.halted s)
+            post-eq = cong (λ m → R.mkstate (R.writeReg (R.State.regs s) t1 R.heap-base) m ((R.State.pc s + 1) + 1) (R.State.halted s))
+                           (cong₂ (R.writeMem (R.State.memory s)) addr-eq (trans (C.t1-miss (R.State.regs s) r R.heap-base) (reg-at dc r {C.FlatCorrespondence.rec-val-valid rr r k (floc fs) ok e})))
+        by false e = subst (C.FlatCorrespondence.FlatCorr hv (flat-exec-instr (instr-store r (p-rec k)) prog fs)) (sym post-eq)
+                       (C.FlatCorrespondence.sim-store-rec-dead r k fs s _ dc ok e lt (C.sets-mem-t1-riscv64 s R.heap-base _ _ _))
+          where
+            post-eq : post ≡ R.mkstate (R.writeReg (R.State.regs s) t1 R.heap-base)
+                                (R.writeMem (R.State.memory s) (haddr hv cell) (R.readReg (R.State.regs q1) (reg-for r)))
+                                ((R.State.pc s + 1) + 1) (R.State.halted s)
+            post-eq = cong (λ m → R.mkstate (R.writeReg (R.State.regs s) t1 R.heap-base) m ((R.State.pc s + 1) + 1) (R.State.halted s))
+                           (cong₂ (R.writeMem (R.State.memory s)) addr-eq refl)
     pco' : R.State.pc post ≡ blk-off prog (fpc (flat-exec-instr (instr-store r (p-rec k)) prog fs))
     pco' = trans (trans (cong (λ p → (p + 1) + 1) po) (+-assoc (blk-off prog (fpc fs)) 1 1))
                  (sym (blk-off-suc prog (fpc fs) (instr-store r (p-rec k)) ft))
@@ -1979,7 +2029,7 @@ block-step-store-at-stack {hv} prog fs s r r′ k f q cc h ft i-eq g rr ok =
                            (C.FlatCorrespondence.enc-sv hv (readReg (regs (floc fs)) r)))
                         (R.State.pc s + 1) (R.State.halted s)
     post-eq = cong (λ m → R.mkstate (R.State.regs s) m (R.State.pc s + 1) (R.State.halted s))
-                   (cong₂ (R.writeMem (R.State.memory s)) addr-eq (reg-at dc r {C.FlatCorrespondence.store-val-valid rr r (p-at r′ k) (floc fs) ok}))
+                   (cong₂ (R.writeMem (R.State.memory s)) addr-eq (reg-at dc r {C.FlatCorrespondence.store-val-valid rr r (p-at r′ k) (floc fs) ok refl}))
     dataPost : C.FlatCorrespondence.FlatCorr hv (flat-exec-instr (instr-store r (p-at r′ k)) prog fs) post
     dataPost = subst (C.FlatCorrespondence.FlatCorr hv (flat-exec-instr (instr-store r (p-at r′ k)) prog fs)) (sym post-eq)
                      (C.FlatCorrespondence.sim-store-at-stack r r′ k f q fs s _ dc ok i-eq g (C.sets-mem-riscv64 s _ _ _))
@@ -2011,7 +2061,7 @@ block-step-save-closure-reg {hv} prog fs s cc h ft ok =
 block-step-free-heap : ∀ {hv : HeapView} prog fs s n → CompiledCorr hv prog fs s
   → halted (floc fs) ≡ false
   → fetch prog (fpc fs) ≡ just (instr-free-heap n)
-  → FlatMachine.block-base? {FS} n (readReg (regs (floc fs)) Input1) (falloc fs) ≡ true
+  → (FlatMachine.block-base? {FS} n (readReg (regs (floc fs)) Input1) (falloc fs) Data.Bool.∧ reg-ok (regs (floc fs)) Input1) ≡ true
   → BlockStep hv prog fs s (instr-free-heap n)
 block-step-free-heap {hv} prog fs s n cc h ft g =
   s , refl , subst (λ z → CompiledCorr hv prog z s) (sym (FlatMachine.straight-pass {FS} (instr-free-heap n) fs g)) (record
@@ -2020,7 +2070,7 @@ block-step-free-heap {hv} prog fs s n cc h ft g =
                       ; halt-eq = C.FlatCorrespondence.FlatCorr.halt-eq dc ; sp-eq = C.FlatCorrespondence.FlatCorr.sp-eq dc ; frontier-eq = C.FlatCorrespondence.FlatCorr.frontier-eq dc
                       ; dom-fresh = C.FlatCorrespondence.FlatCorr.dom-fresh dc ; dom-written = λ hl e → C.FlatCorrespondence.FlatCorr.dom-written dc hl (AbstractExec.freeMem-just {FS} (readReg (regs (floc fs)) Input1) (heapMem (floc fs)) hl e) ; dom-sized = C.FlatCorrespondence.FlatCorr.dom-sized dc
                       ; heap-eq = λ hl e → C.FlatCorrespondence.FlatCorr.heap-eq dc hl (AbstractExec.freeMem-just {FS} (readReg (regs (floc fs)) Input1) (heapMem (floc fs)) hl e)
-                      ; lo-le = C.FlatCorrespondence.FlatCorr.lo-le dc ; stack-eq = C.FlatCorrespondence.FlatCorr.stack-eq dc ; lim-eq = C.FlatCorrespondence.FlatCorr.lim-eq dc }
+                      ; lo-le = C.FlatCorrespondence.FlatCorr.lo-le dc ; stack-eq = C.FlatCorrespondence.FlatCorr.stack-eq dc ; lim-eq = C.FlatCorrespondence.FlatCorr.lim-eq dc ; rdead-def = C.FlatCorrespondence.FlatCorr.rdead-def dc }
   ; pc-off = trans (pc-off cc)
              (sym (trans (blk-off-suc prog (fpc fs) (instr-free-heap n) ft) (+-identityʳ _)))
   ; ret-eq = ret-eq cc ; code-eq = code-eq cc })
@@ -2085,7 +2135,7 @@ block-step-c-jmp {hv} prog fs s n j₀ cc h ft fl-eq = block-step
                           ; halt-eq = C.FlatCorrespondence.FlatCorr.halt-eq dc ; sp-eq = C.FlatCorrespondence.FlatCorr.sp-eq dc ; frontier-eq = C.FlatCorrespondence.FlatCorr.frontier-eq dc
                           ; dom-fresh = C.FlatCorrespondence.FlatCorr.dom-fresh dc ; dom-written = C.FlatCorrespondence.FlatCorr.dom-written dc ; dom-sized = C.FlatCorrespondence.FlatCorr.dom-sized dc
                           ; heap-eq = C.FlatCorrespondence.FlatCorr.heap-eq dc
-                          ; lo-le = C.FlatCorrespondence.FlatCorr.lo-le dc ; stack-eq = C.FlatCorrespondence.FlatCorr.stack-eq dc ; lim-eq = C.FlatCorrespondence.FlatCorr.lim-eq dc }
+                          ; lo-le = C.FlatCorrespondence.FlatCorr.lo-le dc ; stack-eq = C.FlatCorrespondence.FlatCorr.stack-eq dc ; lim-eq = C.FlatCorrespondence.FlatCorr.lim-eq dc ; rdead-def = C.FlatCorrespondence.FlatCorr.rdead-def dc }
       ; pc-off = refl ; ret-eq = ret-eq cc ; code-eq = code-eq cc }
 
 
@@ -2140,7 +2190,7 @@ block-step-c-branch-tag-zero {hv} prog fs s n loc zero j₀ cc h ft k1 i-eq g r-
                           ; halt-eq = C.FlatCorrespondence.FlatCorr.halt-eq dc ; sp-eq = C.FlatCorrespondence.FlatCorr.sp-eq dc ; frontier-eq = C.FlatCorrespondence.FlatCorr.frontier-eq dc
                           ; dom-fresh = C.FlatCorrespondence.FlatCorr.dom-fresh dc ; dom-written = C.FlatCorrespondence.FlatCorr.dom-written dc ; dom-sized = C.FlatCorrespondence.FlatCorr.dom-sized dc
                           ; heap-eq = C.FlatCorrespondence.FlatCorr.heap-eq dc
-                          ; lo-le = C.FlatCorrespondence.FlatCorr.lo-le dc ; stack-eq = C.FlatCorrespondence.FlatCorr.stack-eq dc ; lim-eq = C.FlatCorrespondence.FlatCorr.lim-eq dc }
+                          ; lo-le = C.FlatCorrespondence.FlatCorr.lo-le dc ; stack-eq = C.FlatCorrespondence.FlatCorr.stack-eq dc ; lim-eq = C.FlatCorrespondence.FlatCorr.lim-eq dc ; rdead-def = C.FlatCorrespondence.FlatCorr.rdead-def dc }
       ; pc-off = refl ; ret-eq = ret-eq cc ; code-eq = code-eq cc }
 block-step-c-branch-tag-zero {hv} prog fs s n loc (suc m) j₀ cc h ft k1 i-eq g r-eq rd fl-eq = result
   where
@@ -2173,7 +2223,7 @@ block-step-c-branch-tag-zero {hv} prog fs s n loc (suc m) j₀ cc h ft k1 i-eq g
                           ; halt-eq = C.FlatCorrespondence.FlatCorr.halt-eq dc ; sp-eq = C.FlatCorrespondence.FlatCorr.sp-eq dc ; frontier-eq = C.FlatCorrespondence.FlatCorr.frontier-eq dc
                           ; dom-fresh = C.FlatCorrespondence.FlatCorr.dom-fresh dc ; dom-written = C.FlatCorrespondence.FlatCorr.dom-written dc ; dom-sized = C.FlatCorrespondence.FlatCorr.dom-sized dc
                           ; heap-eq = C.FlatCorrespondence.FlatCorr.heap-eq dc
-                          ; lo-le = C.FlatCorrespondence.FlatCorr.lo-le dc ; stack-eq = C.FlatCorrespondence.FlatCorr.stack-eq dc ; lim-eq = C.FlatCorrespondence.FlatCorr.lim-eq dc }
+                          ; lo-le = C.FlatCorrespondence.FlatCorr.lo-le dc ; stack-eq = C.FlatCorrespondence.FlatCorr.stack-eq dc ; lim-eq = C.FlatCorrespondence.FlatCorr.lim-eq dc ; rdead-def = C.FlatCorrespondence.FlatCorr.rdead-def dc }
       ; pc-off = trans (+-assoc (R.State.pc s) 1 1)
                        (trans (cong (_+ 2) po)
                               (sym (blk-off-suc prog (fpc fs) (instr-ctrl (c-branch-tag-zero n)) ft)))
@@ -2257,7 +2307,7 @@ block-step-c-branch-tag-nz {hv} prog fs s n loc m cc h ft k1 i-eq g r-eq rd = re
                           ; halt-eq = C.FlatCorrespondence.FlatCorr.halt-eq dc ; sp-eq = C.FlatCorrespondence.FlatCorr.sp-eq dc ; frontier-eq = C.FlatCorrespondence.FlatCorr.frontier-eq dc
                           ; dom-fresh = C.FlatCorrespondence.FlatCorr.dom-fresh dc ; dom-written = C.FlatCorrespondence.FlatCorr.dom-written dc ; dom-sized = C.FlatCorrespondence.FlatCorr.dom-sized dc
                           ; heap-eq = C.FlatCorrespondence.FlatCorr.heap-eq dc
-                          ; lo-le = C.FlatCorrespondence.FlatCorr.lo-le dc ; stack-eq = C.FlatCorrespondence.FlatCorr.stack-eq dc ; lim-eq = C.FlatCorrespondence.FlatCorr.lim-eq dc }
+                          ; lo-le = C.FlatCorrespondence.FlatCorr.lo-le dc ; stack-eq = C.FlatCorrespondence.FlatCorr.stack-eq dc ; lim-eq = C.FlatCorrespondence.FlatCorr.lim-eq dc ; rdead-def = C.FlatCorrespondence.FlatCorr.rdead-def dc }
       ; pc-off = trans (+-assoc (R.State.pc s) 1 1)
                        (trans (cong (_+ 2) po)
                               (sym (blk-off-suc prog (fpc fs) (instr-ctrl (c-branch-tag-zero n)) ft)))
@@ -2274,7 +2324,7 @@ private
   brr-close {hv} prog fs s q p cc pq = record
     { dataCorr = record { gp-eq = C.FlatCorrespondence.FlatCorr.gp-eq dc ; in1-eq = C.FlatCorrespondence.FlatCorr.in1-eq dc ; out-eq = C.FlatCorrespondence.FlatCorr.out-eq dc
                         ; clos-eq = C.FlatCorrespondence.FlatCorr.clos-eq dc ; halt-eq = C.FlatCorrespondence.FlatCorr.halt-eq dc ; sp-eq = C.FlatCorrespondence.FlatCorr.sp-eq dc ; frontier-eq = C.FlatCorrespondence.FlatCorr.frontier-eq dc ; dom-fresh = C.FlatCorrespondence.FlatCorr.dom-fresh dc ; dom-written = C.FlatCorrespondence.FlatCorr.dom-written dc ; dom-sized = C.FlatCorrespondence.FlatCorr.dom-sized dc ; heap-eq = C.FlatCorrespondence.FlatCorr.heap-eq dc
-                        ; lo-le = C.FlatCorrespondence.FlatCorr.lo-le dc ; stack-eq = C.FlatCorrespondence.FlatCorr.stack-eq dc ; lim-eq = C.FlatCorrespondence.FlatCorr.lim-eq dc }
+                        ; lo-le = C.FlatCorrespondence.FlatCorr.lo-le dc ; stack-eq = C.FlatCorrespondence.FlatCorr.stack-eq dc ; lim-eq = C.FlatCorrespondence.FlatCorr.lim-eq dc ; rdead-def = C.FlatCorrespondence.FlatCorr.rdead-def dc }
     ; pc-off = pq ; ret-eq = ret-eq cc ; code-eq = code-eq cc }
     where dc = dataCorr cc
 

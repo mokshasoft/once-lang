@@ -97,15 +97,15 @@ module OM (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue Mach)
 
   -- ★ an answering op whose answer is a register word: the interpretation's answer at the history
   private
-    ans-word : ∀ {A B} (si : SigOpInfo A B) (fit : Once.Type.FitsInReg B) (st : LocState Mach) {a b L} (nu : B ≡ ST.Unit → ⊥)
+    ans-reg-word : ∀ {A B} (si : SigOpInfo A B) (fit : Once.Type.FitsInReg B) (st : LocState Mach) {a b L} (nu : B ≡ ST.Unit → ⊥)
              → LocState.ev-log st ≡ L
              → decode-at (SigOpInfo.baseA si) (readReg (LocState.regs st) Input1) st ≡ just a
              → (D : Dec (TM.callKey (TM.callOp (SigOpInfo.name si) A (SigOpInfo.baseA si) B) ∈ TM.calls ι))
              → TM.callAnswer-at ι L (TM.callOp (SigOpInfo.name si) A (SigOpInfo.baseA si) B) a (no nu) D ≡ just b
              → AbstractExec.call-sigop-ans {Mach} si st fit D ≡ SV-Lit fit (Once.IR.Semantics.Boundary.atTarget fmt B b)
-    ans-word si fit st nu refl dec (yes p) refl =
+    ans-reg-word si fit st nu refl dec (yes p) refl =
       cong (λ m → AbstractExec.call-sigop-ans-at {Mach} si st fit p m) dec
-    ans-word si fit st nu lg dec (no _) ()
+    ans-reg-word si fit st nu lg dec (no _) ()
 
   -- an answering op, by its codomain
   op-calls-int : ∀ {A} {n} {bA : ST.Base ST.∅ₖ A} {x : MV ⌜ flatB bA ⌝} {y₀ tp L L′}
@@ -115,7 +115,7 @@ module OM (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue Mach)
   op-calls-int {A} {n = n} {bA = bA} {x = x} {L = L} (p-call p-ret) (h₁ , e , w) fs lg d wx px sx =
     cong (AbstractExec.unread? {Mach}) (arg-dec bA fs d _ px sx) , cong (events-at-arg (mk-info' n callsV bA ST.b-Int)) (arg-dec bA fs d _ px sx) ,
     _ , vbase , inj₂ (cong (_∷ []) (trans (w-int _)
-                       (sym (ans-word (mk-info' n callsV bA ST.b-Int) fits-int _ (λ ()) lg (arg-dec bA fs d _ px sx)
+                       (sym (ans-reg-word (mk-info' n callsV bA ST.b-Int) fits-int _ (λ ()) lg (arg-dec bA fs d _ px sx)
                              (TM.callKey (TM.callOp n A bA ST.Int) Once.Contract.∈K? TM.calls ι)
                              (proj₁ (answered {h = L} {o = TM.callOp n A bA ST.Int} {a = toV bA (toF (flatB bA) (er x))} e))))))
 
@@ -126,7 +126,7 @@ module OM (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue Mach)
   op-calls-float {A} {n = n} {bA = bA} {x = x} {L = L} (p-call p-ret) (h₁ , e , w) fs lg d wx px sx =
     cong (AbstractExec.unread? {Mach}) (arg-dec bA fs d _ px sx) , cong (events-at-arg (mk-info' n callsV bA ST.b-Float)) (arg-dec bA fs d _ px sx) ,
     _ , vbase , inj₂ (cong (_∷ []) (trans (w-float _)
-                       (sym (ans-word (mk-info' n callsV bA ST.b-Float) fits-float _ (λ ()) lg (arg-dec bA fs d _ px sx)
+                       (sym (ans-reg-word (mk-info' n callsV bA ST.b-Float) fits-float _ (λ ()) lg (arg-dec bA fs d _ px sx)
                              (TM.callKey (TM.callOp n A bA ST.Float) Once.Contract.∈K? TM.calls ι)
                              (proj₁ (answered {h = L} {o = TM.callOp n A bA ST.Float} {a = toV bA (toF (flatB bA) (er x))} e))))))
 

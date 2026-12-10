@@ -91,7 +91,7 @@ module LoadStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
             → Res (vldM x j m) fsB (runS (into d (s-word (p-at r j))) fsB) d
   tail-core x j d r m fsB ns R h Fd Hr Hx =
     subst (λ z → Res z fsB (runS (into d (s-word (p-at r j))) fsB) d) (sym vm-eq)
-      (val-core (s-word (p-at r j)) MV d m fsB (writeReg (LocState.regs lm) Input1 x) R h Fd refl Hr ld-flat)
+      (val-core (s-word (p-at r j)) MV d m fsB (writeReg (LocState.regs lm) Input1 x) R h Fd refl (λ _ → Hr) ld-flat)
     where
       sB  = floc fsB
       rgB = LocState.regs sB

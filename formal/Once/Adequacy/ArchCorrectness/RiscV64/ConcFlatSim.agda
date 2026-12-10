@@ -441,7 +441,7 @@ module FlatSimulation = Once.Adequacy.ArchCorrectness.RiscV64.FlatSimulation o F
   ; block-step-c-label; block-step-free-heap; block-step-free-chain; block-step-c-branch-reg
   ; block-step-save-closure-reg; block-step-load-tag
   ; block-step-load-slot; block-step-store-slot
-  ; block-step-load-at; block-step-store-at; block-step-load-rec; block-step-store-rec; block-step-addr-at; addr-at-no-wrap; block-step-load-at-stack; block-step-store-at-stack
+  ; block-step-load-at; block-step-store-at; block-step-load-rec; block-step-load-rec-dead; block-step-store-rec; block-step-addr-at; addr-at-no-wrap; block-step-load-at-stack; block-step-store-at-stack
   ; block-step-c-jmp
   ; block-step-c-branch-tag-zero; block-step-c-branch-tag-nz
   ; block-step-c-thunk; block-step-out-nz; block-step-c-ret
@@ -659,6 +659,7 @@ riscv64-block-steps = record
   ; bs-load-at                  = block-step-load-at
   ; bs-store-at                 = block-step-store-at
   ; bs-load-rec                 = block-step-load-rec
+  ; bs-load-rec-dead            = block-step-load-rec-dead
   ; bs-store-rec                = block-step-store-rec
   ; bs-addr-at                  = riscv64-addr-at
   ; bs-c-jmp                    = block-step-c-jmp

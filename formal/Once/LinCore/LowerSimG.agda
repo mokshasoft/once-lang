@@ -82,8 +82,8 @@ closure-in prog fs x y hl ℓ e q b s₁ s₂ s≢ sx code (g₁ , g₂ , g₃ ,
   fs₈ ,
   step-at fs₁ (h , g₁) (restore-step fs x lx sx) (step-at fs₂ (h , g₂) (lea-step fs₁ y ly) (step-at fs₃ (h , g₃) refl
   (step-at fs₄ (h , g₄) (closure-step prog fs₃ hl ℓ refl code ff)
-  (step-at fs₅ (h , h₁) refl (step-at fs₆ (h , h₂) (store-step fs₅ s₂ l₂)
-  (step-at fs₇ (h , h₃) (mov-out-step fs₆) (step-at fs₈ (h , h₄) (store-step fs₇ s₁ l₁) FlatStepsAPI.[]))))))) ,
+  (step-at fs₅ (h , h₁) refl (step-at fs₆ (h , h₂) (store-step fs₅ s₂ l₂ refl)
+  (step-at fs₇ (h , h₃) (mov-out-step fs₆ refl) (step-at fs₈ (h , h₄) (store-step fs₇ s₁ l₁ refl) FlatStepsAPI.[]))))))) ,
   record { cl-frame = refl ; cl-saved = refl ; cl-slots = refl ; cl-ret = refl ; cl-pc = refl ; cl-in = refl ; cl-clo = refl
          ; cl-s₁ = store-same (floc fs₇) cf′ s₁ cell
          ; cl-s₂ = trans (store-other (floc fs₇) cf′ s₁ cell s₂ s≢) (store-same (floc fs₅) cf′ s₂ area)
@@ -142,12 +142,12 @@ closure-in4 : ∀ prog (fs : FlatState) (x y : ℕ) (hl : HeapLocation) (ℓ : L
             → Σ FlatState λ fs′ → FlatSteps prog 11 fs fs′ × ClosIn4 fs fs′ (SV-Ptr (AtDynamic hl)) y b s₁ s₂ q
 closure-in4 prog fs x y hl ℓ e q b s₁ s₂ s≢ sx ib code (g₁ , g₂ , g₃ , g₄ , g₅ , g₆ , g₇ , _) ff (h₁ , h₂ , h₃ , h₄ , _) h lx ly l₁ l₂ =
   fs₁₁ ,
-  step-at fs₁ (h , g₁) (restore-step fs x lx sx) (step-at fs₂ (h , g₂) (addr-step fs₁ 3 refl refl ib)
+  step-at fs₁ (h , g₁) (restore-step fs x lx sx) (step-at fs₂ (h , g₂) (addr-step fs₁ 3 refl refl ib refl)
   (step-at fs₃ (h , g₃) refl (step-at fs₄ (h , g₄) refl
   (step-at fs₅ (h , g₅) (restore-step fs₄ x lx sx) (step-at fs₆ (h , g₆) (lea-step fs₅ y ly)
   (step-at fs₇ (h , g₇) (closure-step prog fs₆ (offsetHL hl 3) ℓ refl code ff)
-  (step-at fs₈ (h , h₁) refl (step-at fs₉ (h , h₂) (store-step fs₈ s₂ l₂)
-  (step-at fs₁₀ (h , h₃) (mov-out-step fs₉) (step-at fs₁₁ (h , h₄) (store-step fs₁₀ s₁ l₁) FlatStepsAPI.[])))))))))) ,
+  (step-at fs₈ (h , h₁) refl (step-at fs₉ (h , h₂) (store-step fs₈ s₂ l₂ refl)
+  (step-at fs₁₀ (h , h₃) (mov-out-step fs₉ refl) (step-at fs₁₁ (h , h₄) (store-step fs₁₀ s₁ l₁ refl) FlatStepsAPI.[])))))))))) ,
   record { c4-frame = refl ; c4-saved = refl ; c4-slots = refl ; c4-ret = refl ; c4-pc = refl ; c4-in = refl
          ; c4-s₁ = store-same (floc fs₁₀) cf′ s₁ cell
          ; c4-s₂ = trans (store-other (floc fs₁₀) cf′ s₁ cell s₂ s≢) (store-same (floc fs₈) cf′ s₂ area)
@@ -208,7 +208,7 @@ closure-inω prog fs x y hl ℓ e q b s sx code (g₁ , g₂ , g₃ , g₄ , _) 
   fs₆ ,
   step-at fs₁ (h , g₁) (restore-step fs x lx sx) (step-at fs₂ (h , g₂) (lea-step fs₁ y ly) (step-at fs₃ (h , g₃) refl
   (step-at fs₄ (h , g₄) (closure-step prog fs₃ hl ℓ refl code ff)
-  (step-at fs₅ (h , h₁) refl (step-at fs₆ (h , h₂) (store-step fs₅ s ls) FlatStepsAPI.[]))))) ,
+  (step-at fs₅ (h , h₁) refl (step-at fs₆ (h , h₂) (store-step fs₅ s ls refl) FlatStepsAPI.[]))))) ,
   record { cw-frame = refl ; cw-saved = refl ; cw-slots = refl ; cw-ret = refl ; cw-pc = refl ; cw-in = refl
          ; cw-s = store-same (floc fs₅) cf′ s area
          ; cw-other = λ f′ x′ ne → trans (store-frame (floc fs₅) cf′ s area f′ x′ ne) (clear-other (LocState.stackMem (floc fs)) cf′ b f′ x′ ne)
@@ -262,11 +262,11 @@ free-in : ∀ prog (fs : FlatState) (c : ℕ) (hl : HeapLocation) (ℓ : LabelId
         → Σ FlatState λ fs′ → FlatSteps prog 9 fs fs′ × FreeIn fs fs′ (SV-Ptr (AtDynamic hl)) b s q
 free-in prog fs c hl ℓ e q b s sx ib code (g₁ , g₂ , g₃ , g₄ , g₅ , g₆ , g₇ , _) ff (h₁ , h₂ , _) h lc ls =
   fs₉ ,
-  step-at fs₁ (h , g₁) (restore-step fs c lc sx) (step-at fs₂ (h , g₂) (addr-step fs₁ 2 refl refl ib)
+  step-at fs₁ (h , g₁) (restore-step fs c lc sx) (step-at fs₂ (h , g₂) (addr-step fs₁ 2 refl refl ib refl)
   (step-at fs₃ (h , g₃) refl (step-at fs₄ (h , g₄) refl
   (step-at fs₅ (h , g₅) (restore-step fs₄ c lc sx) (step-at fs₆ (h , g₆) refl
   (step-at fs₇ (h , g₇) (closure-step prog fs₆ (offsetHL hl 2) ℓ refl code ff)
-  (step-at fs₈ (h , h₁) refl (step-at fs₉ (h , h₂) (store-step fs₈ s ls) FlatStepsAPI.[])))))))) ,
+  (step-at fs₈ (h , h₁) refl (step-at fs₉ (h , h₂) (store-step fs₈ s ls refl) FlatStepsAPI.[])))))))) ,
   record { fr-frame = refl ; fr-saved = refl ; fr-slots = refl ; fr-ret = refl ; fr-pc = refl ; fr-in = refl
          ; fr-s = store-same (floc fs₈) cf′ s cell
          ; fr-other = λ f′ x′ ne → trans (store-frame (floc fs₈) cf′ s cell f′ x′ ne) (clear-other (LocState.stackMem (floc fs)) cf′ b f′ x′ ne)
@@ -324,13 +324,13 @@ copy-in : ∀ prog (fs : FlatState) (c d : ℕ) (hl : HeapLocation) (ℓ : Label
         → Σ FlatState λ fs′ → FlatSteps prog 12 fs fs′ × CopyIn fs fs′ (SV-Ptr (AtDynamic hl)) d b s₁ s₂ q
 copy-in prog fs c d hl ℓ e q b s₁ s₂ s≢ sx ib code (g₁ , g₂ , g₃ , g₄ , g₅ , g₆ , g₇ , g₈ , _) ff (h₁ , h₂ , h₃ , h₄ , _) h lc ld l₁ l₂ =
   fs₁₂ ,
-  step-at fs₁ (h , g₁) (restore-step fs c lc sx) (step-at fs₂ (h , g₂) (addr-step fs₁ 1 refl refl ib)
-  (step-at fs₃ (h , g₃) (mov-in-step fs₂) (step-at fs₄ (h , g₄) refl
-  (step-at fs₅ (h , g₅) (lea-step fs₄ d ld) (step-at fs₆ (h , g₆) (mov-in-step fs₅)
+  step-at fs₁ (h , g₁) (restore-step fs c lc sx) (step-at fs₂ (h , g₂) (addr-step fs₁ 1 refl refl ib refl)
+  (step-at fs₃ (h , g₃) (mov-in-step fs₂ refl) (step-at fs₄ (h , g₄) refl
+  (step-at fs₅ (h , g₅) (lea-step fs₄ d ld) (step-at fs₆ (h , g₆) (mov-in-step fs₅ refl)
   (step-at fs₇ (h , g₇) (load-step fs₆ c lc sx)
   (step-at fs₈ (h , g₈) (closure-step prog fs₇ (offsetHL hl 1) ℓ refl code ff)
-  (step-at fs₉ (h , h₁) refl (step-at fs₁₀ (h , h₂) (store-step fs₉ s₂ l₂)
-  (step-at fs₁₁ (h , h₃) (mov-out-step fs₁₀) (step-at fs₁₂ (h , h₄) (store-step fs₁₁ s₁ l₁) FlatStepsAPI.[]))))))))))) ,
+  (step-at fs₉ (h , h₁) refl (step-at fs₁₀ (h , h₂) (store-step fs₉ s₂ l₂ refl)
+  (step-at fs₁₁ (h , h₃) (mov-out-step fs₁₀ refl) (step-at fs₁₂ (h , h₄) (store-step fs₁₁ s₁ l₁ refl) FlatStepsAPI.[]))))))))))) ,
   record { cy-frame = refl ; cy-saved = refl ; cy-slots = refl ; cy-ret = refl ; cy-pc = refl
          ; cy-s₁ = store-same (floc fs₁₁) cf′ s₁ dst
          ; cy-s₂ = trans (store-other (floc fs₁₁) cf′ s₁ dst s₂ s≢) (store-same (floc fs₉) cf′ s₂ cell)

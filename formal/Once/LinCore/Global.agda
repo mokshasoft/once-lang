@@ -249,6 +249,7 @@ module Relate {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       w1-at   : Rel.At {FS} U wordOf (LocState.heapMem (floc fs)) i hdr w1-wx
       w1-a    : VW (LocState.heapMem (floc fs)) a w1-wa
       w1-out  : readReg (LocState.regs (floc fs)) Output ≡ SV-Ptr (AtDynamic (cellLoc i (cOff (wsz X))))
+      w1-oo   : Registers.out-ok (LocState.regs (floc fs)) ≡ true
       w1-s0   : slot fs 0 ≡ just (SV-Ptr (AtStack w1-af w1-area))
       w1-ne   : ¬ w1-af ≡ AllocState.current-frame (falloc fs)
       w1-lt   : AllocState.current-frame (falloc fs) ≺ w1-af

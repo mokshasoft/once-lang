@@ -294,15 +294,15 @@ module OpSim {FS : FrameSemantics} (U : Univ)
                  × OpRan (3 + length (answerN n bot)) (AllocState.next-heap-ref (falloc fs)) (budget φ) fs fs′ E
           go zero eC (g₁ , g₂ , g₃ , _) (hf , ee , .[] , pw , inj₁ refl) =
             fs₃ ,
-            step-at fs₁ (h , g₁) a-step (step-at fs₂ (h , g₂) (mov-in-step fs₁) (step-at fs₃ (h , g₃) eq₃ done)) ,
+            step-at fs₁ (h , g₁) a-step (step-at fs₂ (h , g₂) (mov-in-step fs₁ refl) (step-at fs₃ (h , g₃) eq₃ done)) ,
             record { c-env = c-env C ; c-stk = (([] , pw , tt) , st) ; c-efit = c-efit C ; c-sfit = fit } ,
             ran₃ hf ee
           go zero eC _ (hf , ee , .(out ∷ []) , pw , inj₂ refl) = ⊥-elim (Data.Nat.Properties.1+n≢0 (trans (vw-len pw) eC))
           go (suc zero) eC _ (hf , ee , .[] , pw , inj₁ refl) = ⊥-elim (Data.Nat.Properties.0≢1+n (trans (vw-len pw) eC))
           go (suc zero) eC (g₁ , g₂ , g₃ , g₄ , _) (hf , ee , .(out ∷ []) , pw , inj₂ refl) =
             fs₄ ,
-            step-at fs₁ (h , g₁) a-step (step-at fs₂ (h , g₂) (mov-in-step fs₁) (step-at fs₃ (h , g₃) eq₃
-              (step-at fs₄ (h₃ , g₄) (store-step fs₃ dst (below φ dst (≤-trans (Data.Nat.Properties.m∸n≤m bot 1) (Data.Nat.Properties.m∸n≤m (budget φ) (ws S))) fb)) done))) ,
+            step-at fs₁ (h , g₁) a-step (step-at fs₂ (h , g₂) (mov-in-step fs₁ refl) (step-at fs₃ (h , g₃) eq₃
+              (step-at fs₄ (h₃ , g₄) (store-step fs₃ dst (below φ dst (≤-trans (Data.Nat.Properties.m∸n≤m bot 1) (Data.Nat.Properties.m∸n≤m (budget φ) (ws S))) fb) refl) done))) ,
             record { c-env  = envW-frame es (λ z z< → store-other (floc fs₃) cf dst out z
                                              (λ e → Data.Nat.Properties.<-irrefl (sym e) (<-≤-trans z< env≤))) (c-env C)
                    ; c-stk  = ( out ∷ [] , pw
@@ -377,8 +377,8 @@ module OpSim {FS : FrameSemantics} (U : Univ)
                   × OpRan 5 (AllocState.next-heap-ref (falloc fs)) (budget φ) fs fs′ E
           fin (hf₀ , ee , k , ek , pw) =
             fs₅ ,
-            step-at fs₁ (h , g₁) a-step (step-at fs₂ (h , g₂) (mov-in-step fs₁) (step-at fs₃ (h , g₃) refl
-              (step-at fs₄ (hf , g₄) nz-step (step-at fs₅ (hf , g₅) (store-step fs₄ dst (below φ dst (≤-trans (Data.Nat.Properties.m∸n≤m bot 1) (Data.Nat.Properties.m∸n≤m (budget φ) (ws S))) fb)) done)))) ,
+            step-at fs₁ (h , g₁) a-step (step-at fs₂ (h , g₂) (mov-in-step fs₁ refl) (step-at fs₃ (h , g₃) refl
+              (step-at fs₄ (hf , g₄) nz-step (step-at fs₅ (hf , g₅) (store-step fs₄ dst (below φ dst (≤-trans (Data.Nat.Properties.m∸n≤m bot 1) (Data.Nat.Properties.m∸n≤m (budget φ) (ws S))) fb) refl) done)))) ,
             record { c-env  = envW-frame es (λ z z< → store-other (floc fs₄) cf dst tw z
                                              (λ e → Data.Nat.Properties.<-irrefl (sym e) (<-≤-trans z< env≤))) (c-env C)
                    ; c-stk  = ( tw ∷ [] , pw
@@ -489,7 +489,7 @@ module OpSim {FS : FrameSemantics} (U : Univ)
           fin : _ → _
           fin (hf , ee , ex , wy , pw , sy) =
             fs₃ ,
-            step-at fs₁ (h , g₁) a-step (step-at fs₂ (h , g₂) (mov-in-step fs₁) (step-at fs₂′ (h , g₃) (lea-step fs₂ dst (below φ dst (≤-trans (Data.Nat.Properties.m∸n≤m bot wB) (Data.Nat.Properties.m∸n≤m (budget φ) (ws S))) fb))
+            step-at fs₁ (h , g₁) a-step (step-at fs₂ (h , g₂) (mov-in-step fs₁ refl) (step-at fs₂′ (h , g₃) (lea-step fs₂ dst (below φ dst (≤-trans (Data.Nat.Properties.m∸n≤m bot wB) (Data.Nat.Properties.m∸n≤m (budget φ) (ws S))) fb))
               (step-at fs₃ (h , g₄) refl done))) ,
             subst (λ hp → CfgW hp (slot fs₃) φ (es ∥ y ∷ˢ os)) (sym eqh)
               (record { c-env  = envW-frame es (λ z z< → keep z (inj₁ (<-≤-trans z< env≤))) (c-env C)
@@ -543,7 +543,7 @@ module OpSim {FS : FrameSemantics} (U : Univ)
         fs₃ ,
         step-at fs₁ (h , g₁) (arg-step (SigOpInfo.baseA (info s)) prog fs (budget φ ∸ ws S) px sx₀
                                 (below φ (budget φ ∸ ws S) (Data.Nat.Properties.m∸n≤m (budget φ) (ws S)) fb))
-          (step-at fs₂ (h , g₂) (mov-in-step fs₁) (step-at fs₃ (h , g₃) refl done)) ,
+          (step-at fs₂ (h , g₂) (mov-in-step fs₁ refl) (step-at fs₃ (h , g₃) refl done)) ,
         fin (ag d₀ wx px sx₀)
         where
           import Data.Nat.Properties

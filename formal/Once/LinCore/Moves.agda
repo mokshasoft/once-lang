@@ -31,7 +31,7 @@ open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Unit.Base using (⊤; tt)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Relation.Nullary using (yes; no; ¬_; Dec)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
 open import Once.CCC.Machine.Locations using (ValueLocation; AtStack; AtDynamic)
 open import Once.Memory.HeapAddress using (heap-loc; mkHeapRef; HeapLocation; HeapRef)
@@ -287,16 +287,17 @@ opaque
 open ExecFinal {FS} using (exec-load-at-resolved; exec-load-with-value; frame-gate; heap-gate)
 open import Once.LinCore.MoveCode using (mvPS)
 
--- a load at an offset from `Input1`'s pointer
+-- a load at an offset from `Input1`'s pointer (D769: `Input1` written)
 loadat-step : ∀ (fs : FlatState) o {loc v} → readReg (regs (floc fs)) Input1 ≡ SV-Ptr loc
             → frame-gate (falloc fs) o (just loc) ≡ just loc
             → readLoc (floc fs) (offsetLoc loc o) ≡ just v
+            → Registers.in1-ok (regs (floc fs)) ≡ true
             → flat-step-straight (load-at o) fs
               ≡ record fs { floc = record (floc fs) { regs = writeReg (regs (floc fs)) Output v } ; fpc = suc (fpc fs) }
-loadat-step fs o {loc} e₁ g e₂ =
-  trans (cong (λ r → record fs { floc = exec-load-at-resolved o Output (frame-gate (falloc fs) o (sv-as-loc r)) (floc fs) ; fpc = suc (fpc fs) }) e₁)
+loadat-step fs o {loc} e₁ g e₂ io =
+  trans (load-go (s-word (p-at Input1 o)) Output fs (cong (λ x → x Data.Bool.∧ true) io)) (trans (cong (λ r → record fs { floc = exec-load-at-resolved o Output (frame-gate (falloc fs) o (sv-as-loc r)) (floc fs) ; fpc = suc (fpc fs) }) e₁)
     (trans (cong (λ m → record fs { floc = exec-load-at-resolved o Output m (floc fs) ; fpc = suc (fpc fs) }) g)
-        (cong (λ m → record fs { floc = exec-load-with-value Output m (floc fs) ; fpc = suc (fpc fs) }) e₂))
+        (cong (λ m → record fs { floc = exec-load-with-value Output m (floc fs) ; fpc = suc (fpc fs) }) e₂)))
 
 -- what a move from a pointer leaves
 record MovedP (fs fs′ : FlatState) (loc : ValueLocation FS) (o b n : ℕ) : Set where
@@ -326,17 +327,17 @@ readLoc-regs s r (AtDynamic hl) = refl
 
 -- ★ a move from a pointer whose stores never clobber a word still to be read
 mvPS-run′ : ∀ prog (fs : FlatState) (loc : ValueLocation FS) o b n → Seg prog (fpc fs) (mvPS o b n)
-         → halted (floc fs) ≡ false → readReg (regs (floc fs)) Input1 ≡ SV-Ptr loc
+         → halted (floc fs) ≡ false → readReg (regs (floc fs)) Input1 ≡ SV-Ptr loc → Registers.in1-ok (regs (floc fs)) ≡ true
          → (∀ k → k < n → Σ (StoredValue FS) λ v → readLoc (floc fs) (offsetLoc loc (k + o)) ≡ just v)
          → (∀ k → k < n → frame-gate (falloc fs) (k + o) (just loc) ≡ just loc)
          → (∀ k k′ → k < k′ → k′ < n → ¬ AtStack (current-frame (falloc fs)) (k + b) ≡ offsetLoc loc (k′ + o))
          → InFr fs b n
          → Σ FlatState λ fs′ → FlatSteps prog (ln n) fs fs′ × MovedP fs fs′ loc o b n
-mvPS-run′ prog fs loc o b zero s h i d gt nc rb =
+mvPS-run′ prog fs loc o b zero s h i io d gt nc rb =
   fs , [] , record { p-pc = refl ; p-alloc = refl ; p-ret = refl ; p-clo = refl ; p-link = refl ; p-heap = refl
                    ; p-halt = refl ; p-log = refl ; p-in = refl ; p-moved = λ k () ; p-rest = λ x _ → refl ; p-frame = λ _ _ _ → refl }
-mvPS-run′ prog fs loc o b (suc n) (f₁ , f₂ , s) h i d gt nc rb =
-  fs′ , step-at _ (h , f₁) (loadat-step fs o i (gt 0 (s≤s z≤n)) e) (step-at _ (h , f₂) (store-step _ b (infr-hd rb) refl) st)
+mvPS-run′ prog fs loc o b (suc n) (f₁ , f₂ , s) h i io d gt nc rb =
+  fs′ , step-at _ (h , f₁) (loadat-step fs o i (gt 0 (s≤s z≤n)) e io) (step-at _ (h , f₂) (store-step _ b (infr-hd rb) refl) st)
   , record { p-pc = trans (p-pc M) (ln-pc n (fpc fs))
            ; p-alloc = p-alloc M ; p-ret = p-ret M ; p-clo = p-clo M ; p-link = p-link M
            ; p-heap = p-heap M ; p-halt = p-halt M ; p-log = p-log M ; p-in = trans (p-in M) i′
@@ -358,7 +359,7 @@ mvPS-run′ prog fs loc o b (suc n) (f₁ , f₂ , s) h i d gt nc rb =
     nc₂ : ∀ k k′ → k < k′ → k′ < n → ¬ AtStack cf (k + suc b) ≡ offsetLoc loc (k′ + suc o)
     nc₂ k k′ lt lt′ eq = nc (suc k) (suc k′) (s≤s lt) (s≤s lt′)
                            (trans (cong (AtStack cf) (sym (+-suc k b))) (trans eq (off-suc loc k′ o)))
-    nxt = mvPS-run′ prog fs₂ loc (suc o) (suc b) n s h i d₂ gt₂ nc₂ (infr-tl refl rb)
+    nxt = mvPS-run′ prog fs₂ loc (suc o) (suc b) n s h i io d₂ gt₂ nc₂ (infr-tl refl rb)
     fs′ = proj₁ nxt
     st = proj₁ (proj₂ nxt)
     M = proj₂ (proj₂ nxt)
@@ -386,7 +387,7 @@ mvPS-run′ prog fs loc o b (suc n) (f₁ , f₂ , s) h i d gt nc rb =
 -- sealed: a use sees its facts, never its unfolded end state
 opaque
   mvPS-run : ∀ prog (fs : FlatState) (loc : ValueLocation FS) o b n → Seg prog (fpc fs) (mvPS o b n)
-           → halted (floc fs) ≡ false → readReg (regs (floc fs)) Input1 ≡ SV-Ptr loc
+           → halted (floc fs) ≡ false → readReg (regs (floc fs)) Input1 ≡ SV-Ptr loc → Registers.in1-ok (regs (floc fs)) ≡ true
            → (∀ k → k < n → Σ (StoredValue FS) λ v → readLoc (floc fs) (offsetLoc loc (k + o)) ≡ just v)
            → (∀ k → k < n → frame-gate (falloc fs) (k + o) (just loc) ≡ just loc)
            → (∀ k k′ → k < k′ → k′ < n → ¬ AtStack (current-frame (falloc fs)) (k + b) ≡ offsetLoc loc (k′ + o))
@@ -425,15 +426,16 @@ storeat-step : ∀ (fs : FlatState) o {loc} → readReg (regs (floc fs)) Input1 
              → frame-gate (falloc fs) o (just loc) ≡ just loc
              → nf (falloc fs) loc
              → in-block? (block-size (falloc fs)) (offsetLoc loc o) ≡ true
+             → Registers.out-ok (regs (floc fs)) ≡ true → Registers.in1-ok (regs (floc fs)) ≡ true
              → flat-step-straight (store-at o) fs
                ≡ record fs { floc = writeLoc (floc fs) (offsetLoc loc o) (readReg (regs (floc fs)) Output) ; fpc = suc (fpc fs) }
-storeat-step fs o {loc} e₁ g nl e₂ =
-  trans (cong (λ r → record fs { floc = exec-store-at-resolved (live-size (falloc fs)) o (frame-gate (falloc fs) o (sv-as-loc r))
+storeat-step fs o {loc} e₁ g nl e₂ oo io =
+  trans (store-go Output (p-at Input1 o) fs (cong₂ Data.Bool._∧_ oo io)) (trans (cong (λ r → record fs { floc = exec-store-at-resolved (live-size (falloc fs)) o (frame-gate (falloc fs) o (sv-as-loc r))
                                           (readReg (regs (floc fs)) Output) (floc fs) ; fpc = suc (fpc fs) }) e₁)
     (trans (cong (λ m → record fs { floc = exec-store-at-resolved (live-size (falloc fs)) o m
                                           (readReg (regs (floc fs)) Output) (floc fs) ; fpc = suc (fpc fs) }) g)
         (cong (λ q → record fs { floc = exec-store-in-block q (offsetLoc loc o) (readReg (regs (floc fs)) Output) (floc fs)
-                               ; fpc = suc (fpc fs) }) (live-in (falloc fs) (offsetLoc loc o) (nf-off (falloc fs) loc o nl) e₂)))
+                               ; fpc = suc (fpc fs) }) (live-in (falloc fs) (offsetLoc loc o) (nf-off (falloc fs) loc o nl) e₂))))
 
 -- distinct offsets are distinct words
 offset-inj : ∀ (loc : ValueLocation FS) {m n} → offsetLoc loc m ≡ offsetLoc loc n → m ≡ n
@@ -499,7 +501,7 @@ open MovedW
 
 -- ★ a move to a pointer whose stores never clobber a slot still to be read
 mvSP-run′ : ∀ prog (fs : FlatState) (loc : ValueLocation FS) a o n → Seg prog (fpc fs) (mvSP a o n)
-         → halted (floc fs) ≡ false → readReg (regs (floc fs)) Input1 ≡ SV-Ptr loc
+         → halted (floc fs) ≡ false → readReg (regs (floc fs)) Input1 ≡ SV-Ptr loc → Registers.in1-ok (regs (floc fs)) ≡ true
          → (∀ k → k < n → Σ (StoredValue FS) λ v → slot fs (k + a) ≡ just v)
          → (∀ k → k < n → frame-gate (falloc fs) (k + o) (just loc) ≡ just loc)
          → (∀ k → k < n → in-block? (block-size (falloc fs)) (offsetLoc loc (k + o)) ≡ true)
@@ -507,11 +509,11 @@ mvSP-run′ : ∀ prog (fs : FlatState) (loc : ValueLocation FS) a o n → Seg p
          → (∀ k k′ → k < k′ → k′ < n → ¬ offsetLoc loc (k + o) ≡ AtStack (current-frame (falloc fs)) (k′ + a))
          → InFr fs a n
          → Σ FlatState λ fs′ → FlatSteps prog (ln n) fs fs′ × MovedW fs fs′ loc a o n
-mvSP-run′ prog fs loc a o zero s h i d gt ib nl nc ra =
+mvSP-run′ prog fs loc a o zero s h i io d gt ib nl nc ra =
   fs , [] , record { w-pc = refl ; w-alloc = refl ; w-ret = refl ; w-clo = refl ; w-link = refl
                    ; w-halt = refl ; w-log = refl ; w-in = refl ; w-moved = λ k () ; w-rest = λ l _ → refl }
-mvSP-run′ prog fs loc a o (suc n) (f₁ , f₂ , s) h i d gt ib nl nc ra =
-  fs′ , step-at _ (h , f₁) (load-step fs a (infr-hd ra) e) (step-at _ (wh , f₂) (storeat-step fs₁ o i (gt 0 (s≤s z≤n)) nl (ib 0 (s≤s z≤n))) st)
+mvSP-run′ prog fs loc a o (suc n) (f₁ , f₂ , s) h i io d gt ib nl nc ra =
+  fs′ , step-at _ (h , f₁) (load-step fs a (infr-hd ra) e) (step-at _ (wh , f₂) (storeat-step fs₁ o i (gt 0 (s≤s z≤n)) nl (ib 0 (s≤s z≤n)) refl io) st)
   , record { w-pc = trans (w-pc M) (ln-pc n (fpc fs))
            ; w-alloc = w-alloc M ; w-ret = w-ret M ; w-clo = w-clo M ; w-link = w-link M
            ; w-halt = trans (w-halt M) (wl-halt (floc fs₁) (offsetLoc loc o) v) ; w-log = trans (w-log M) (LogPres.writeLoc-log {FS} (floc fs₁) (offsetLoc loc o) v) ; w-in = trans (w-in M) (wl-in (floc fs₁) (offsetLoc loc o) v)
@@ -538,7 +540,9 @@ mvSP-run′ prog fs loc a o (suc n) (f₁ , f₂ , s) h i d gt ib nl nc ra =
     nc₂ : ∀ k k′ → k < k′ → k′ < n → ¬ offsetLoc loc (k + suc o) ≡ AtStack cf (k′ + suc a)
     nc₂ k k′ lt lt′ eq = nc (suc k) (suc k′) (s≤s lt) (s≤s lt′)
                            (trans (cong (offsetLoc loc) (sym (+-suc k o))) (trans eq (cong (AtStack cf) (+-suc k′ a))))
-    nxt = mvSP-run′ prog fs₂ loc (suc a) (suc o) n s h₂ i₂ d₂ gt₂ ib₂ nl nc₂ (infr-tl refl ra)
+    io₂ : Registers.in1-ok (regs (floc fs₂)) ≡ true
+    io₂ = trans (cong Registers.in1-ok (writeLoc-regs (floc fs₁) (offsetLoc loc o) v)) io
+    nxt = mvSP-run′ prog fs₂ loc (suc a) (suc o) n s h₂ i₂ io₂ d₂ gt₂ ib₂ nl nc₂ (infr-tl refl ra)
     fs′ = proj₁ nxt
     st = proj₁ (proj₂ nxt)
     M = proj₂ (proj₂ nxt)
@@ -570,7 +574,7 @@ mvSP-run′ prog fs loc a o (suc n) (f₁ , f₂ , s) h i d gt ib nl nc ra =
 -- sealed: a use sees its facts, never its unfolded end state
 opaque
   mvSP-run : ∀ prog (fs : FlatState) (loc : ValueLocation FS) a o n → Seg prog (fpc fs) (mvSP a o n)
-           → halted (floc fs) ≡ false → readReg (regs (floc fs)) Input1 ≡ SV-Ptr loc
+           → halted (floc fs) ≡ false → readReg (regs (floc fs)) Input1 ≡ SV-Ptr loc → Registers.in1-ok (regs (floc fs)) ≡ true
            → (∀ k → k < n → Σ (StoredValue FS) λ v → slot fs (k + a) ≡ just v)
            → (∀ k → k < n → frame-gate (falloc fs) (k + o) (just loc) ≡ just loc)
            → (∀ k → k < n → in-block? (block-size (falloc fs)) (offsetLoc loc (k + o)) ≡ true)
@@ -746,18 +750,19 @@ restore-step fs a lt e =
   where import Data.Product
         open AbstractExec {FS} using (exec-restore-input-with-value)
 
--- the register moves
-mov-in-step : ∀ (fs : FlatState)
+-- the register moves (D769: the bit moves with the word, `mv-reg`; from a
+-- written register, the plain write)
+mov-in-step : ∀ (fs : FlatState) → Registers.out-ok (regs (floc fs)) ≡ true
             → flat-step-straight mov-to-input fs
               ≡ record fs { floc = record (floc fs) { regs = writeReg (regs (floc fs)) Input1 (readReg (regs (floc fs)) Output) }
                           ; fpc = suc (fpc fs) }
-mov-in-step fs = refl
+mov-in-step fs oo = cong (λ b → record fs { floc = record (floc fs) { regs = record (regs (floc fs)) { input1 = readReg (regs (floc fs)) Output ; in1-ok = b } } ; fpc = suc (fpc fs) }) oo
 
-mov-out-step : ∀ (fs : FlatState)
+mov-out-step : ∀ (fs : FlatState) → Registers.in1-ok (regs (floc fs)) ≡ true
              → flat-step-straight mov-to-output fs
                ≡ record fs { floc = record (floc fs) { regs = writeReg (regs (floc fs)) Output (readReg (regs (floc fs)) Input1) }
                            ; fpc = suc (fpc fs) }
-mov-out-step fs = refl
+mov-out-step fs io = cong (λ b → record fs { floc = record (floc fs) { regs = record (regs (floc fs)) { output = readReg (regs (floc fs)) Input1 ; out-ok = b } } ; fpc = suc (fpc fs) }) io
 
 -- a slot's address
 lea-step : ∀ (fs : FlatState) a → a < AllocState.frame-slots (falloc fs)
@@ -783,8 +788,9 @@ freed-st fs = record fs { floc   = record (floc fs) { heapMem = freeMem (readReg
 
 -- a free: past the gate (`Input1` the base of a live block of `n` words), that state
 free-step : ∀ (fs : FlatState) n → block-base? n (readReg (regs (floc fs)) Input1) (falloc fs) ≡ true
+          → Registers.in1-ok (regs (floc fs)) ≡ true
           → flat-step-straight (instr-free-heap n) fs ≡ freed-st fs
-free-step fs n g = straight-pass (instr-free-heap n) fs g
+free-step fs n g io = straight-pass (instr-free-heap n) fs (cong₂ Data.Bool._∧_ g io)
 
 
 -- an allocation: the counter names the fresh block, of `n` words
@@ -803,13 +809,14 @@ open ExecFinal {FS} using (exec-addr-at-resolved; exec-addr-in-block)
 addr-step : ∀ (fs : FlatState) o {loc} → readReg (regs (floc fs)) Input1 ≡ SV-Ptr loc
           → heap-gate (just loc) ≡ just loc
           → in-block? (block-size (falloc fs)) (offsetLoc loc o) ≡ true
+          → Registers.in1-ok (regs (floc fs)) ≡ true
           → flat-step-straight (addr-at o) fs
             ≡ record fs { floc = record (floc fs) { regs = writeReg (regs (floc fs)) Output (SV-Ptr (offsetLoc loc o)) }
                         ; fpc = suc (fpc fs) }
-addr-step fs o {loc} e₁ g e₂ =
-  trans (cong (λ r → record fs { floc = exec-addr-at-resolved Output (block-size (falloc fs)) o (heap-gate (sv-as-loc r)) (floc fs) ; fpc = suc (fpc fs) }) e₁)
+addr-step fs o {loc} e₁ g e₂ io =
+  trans (load-go (s-addr-at Input1 o) Output fs (cong (λ x → x Data.Bool.∧ true) io)) (trans (cong (λ r → record fs { floc = exec-addr-at-resolved Output (block-size (falloc fs)) o (heap-gate (sv-as-loc r)) (floc fs) ; fpc = suc (fpc fs) }) e₁)
     (trans (cong (λ m → record fs { floc = exec-addr-at-resolved Output (block-size (falloc fs)) o m (floc fs) ; fpc = suc (fpc fs) }) g)
-        (cong (λ q → record fs { floc = exec-addr-in-block Output q (offsetLoc loc o) (floc fs) ; fpc = suc (fpc fs) }) e₂))
+        (cong (λ q → record fs { floc = exec-addr-in-block Output q (offsetLoc loc o) (floc fs) ; fpc = suc (fpc fs) }) e₂)))
 
 -- ★ D443: every written heap word lies in its block, below the counter
 -- (so an address inside a cell the relation knows the words of is in it)

@@ -110,7 +110,7 @@ module SimL {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
              × slot fs′ y ≡ just (SV-Tag k) × (∀ z → ¬ z ≡ y → slot fs′ z ≡ slot fs z)
              × readReg (regs (floc fs′)) Input1 ≡ readReg (regs (floc fs)) Input1
     tag1 fs k y (f₁ , f₂ , _) h y< =
-      fs₂ , step-at fs₁ (h , f₁) (tag-step fs k) (step-at fs₂ (h , f₂) (store-step fs₁ y y<) FlatStepsAPI.[])
+      fs₂ , step-at fs₁ (h , f₁) (tag-step fs k) (step-at fs₂ (h , f₂) (store-step fs₁ y y< refl) FlatStepsAPI.[])
       , record { s-pc = refl ; s-keep = keep-trans (keep-regs _ _) (keep-store fs₁ y _) ; s-alloc = refl ; s-heap = refl }
       , store-same (floc fs₁) cf y _
       , (λ z ne → store-other (floc fs₁) cf y _ z (λ e → ne (sym e)))
@@ -284,8 +284,8 @@ module SimL {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
         fin : ∀ fs₃ → FlatSteps prog (ln wl) fs₂ fs₃ → MovedW fs₂ fs₃ loc b 0 wl → Goal
         fin fs₃ st₃ Wd =
           fs₅ ,
-          step-at fs₁ (h , f₀) (alloc-step fs (1 ⊔ wl)) (step-at fs₂ (h , f₁) (mov-in-step fs₁)
-            (FlatSteps-++ st₃ (step-at fs₄ (h₃ , f₄) (mov-out-step fs₃) (step-at fs₅ (h₃ , f₅) (store-step fs₄ a a<₄) FlatStepsAPI.[])))) ,
+          step-at fs₁ (h , f₀) (alloc-step fs (1 ⊔ wl)) (step-at fs₂ (h , f₁) (mov-in-step fs₁ refl)
+            (FlatSteps-++ st₃ (step-at fs₄ (h₃ , f₄) (mov-out-step fs₃ refl) (step-at fs₅ (h₃ , f₅) (store-step fs₄ a a<₄ refl) FlatStepsAPI.[])))) ,
           ran-trans (ran-heap fs (1 ⊔ wl)) (ran-trans (ran-regs _)
             (ran-trans (ranW Wd (λ f x ne k k< ()) (λ x k k< ()) (λ hl lt k k< → fresh-block r hl (k + 0) lt) (inb-write r Wd lt₂ bnd₂))
                        (ran-trans (ran-regs _) (ran-store fs₄ a _ (Data.Nat.Properties.n<1+n a))))) ,
