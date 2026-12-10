@@ -44,6 +44,7 @@ open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 -- DERIVES `run-trace` from `X32.run`'s step semantics, replacing the old opaque
 -- observable postulate with the real machine + three small named sub-gaps.
 import Once.Arith.Backend.X86-32.RunTrace as RT
+open import Once.Adequacy.CPU.X86-32.ABIMachine using (Callees)
 open import Once.Adequacy.ArchCorrectness.ArithSimX86-32 using (val-x86-32)
 
 ------------------------------------------------------------------------
@@ -97,9 +98,11 @@ block-env-sound ((s′ , p) ∷ bs) s {pl} eq = go (s′ ≟ s) eq
 
 -- D320: the binary's TRACE — the machine read off step by step (`RT.Run.δ`,
 -- `MachineTrace`): no fuel, so a run that never calls again never arrives.
-run-trace-x86-32 : Interp → RF.Image → X32.State → Tr ⊤
-run-trace-x86-32 ι P s =
-  Machine.trace (RT.Run.δ val-x86-32 (answer-at (arch-numerics x86-32) ι call-at-x86-32) ev-x86-32 (block-env (RF.Image.blocks P)) (RF.Image.code P)) ([] , s)
+-- Plan 0.111 S2.3 (D769): at the implementation's callees too, threaded to the
+-- call (`RT.Called`, `RT.ret-call-by`), not yet read.
+run-trace-x86-32 : Interp → Callees → RF.Image → X32.State → Tr ⊤
+run-trace-x86-32 ι cs P s =
+  Machine.trace (RT.Called.RunBy.δ cs val-x86-32 (answer-at (arch-numerics x86-32) ι call-at-x86-32) ev-x86-32 (block-env (RF.Image.blocks P)) (RF.Image.code P)) ([] , s)
 
 postulate
   decode-x86-32 : List Byte → Maybe RF.Image
@@ -113,6 +116,7 @@ arch-semantics : ArchSemantics
 arch-semantics = record
   { Program      = RF.Image
   ; State        = X32.State
+  ; Callees      = Callees
   ; initialState = λ P → X32.initStateAt (Data.Maybe.fromMaybe 0 (RF.Image.entry P))
   ; run          = λ P → X32.run (RF.Image.code P)
   ; run-trace    = run-trace-x86-32

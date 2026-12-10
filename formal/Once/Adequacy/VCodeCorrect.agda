@@ -70,6 +70,7 @@ open import Once.CCC.FrameSemantics using (fs-numerics; module FrameSemantics)
 open import Once.CCC.Codegen.AllocExpandClasses using (Alloc)
 open import Once.Adequacy.ArchCorrectness.Interface using (ArchSim; module ArchSim)
 open import Once.Adequacy.FileRun using (AsmWF-of; run-file)
+open import Once.Adequacy.CPU using (CalleesOf)
 open import Once.Adequacy.ImageUnique using (table-names-distinct)
 open import Once.LinCore.Compile.Driver using (coreAfterᵛ; coreAtᵛ; srcsAtᵛ; mainAtᵛ; fileOfᵛ; toFileOf)
 open import Once.LinCore.Inline.Defs using (inlineDefs; choose)
@@ -99,10 +100,11 @@ import Once.LinCore.VCode.Arm.Monoid.ForwardFold
 
 VCodeTr : Arch → Interp → Set
 VCodeTr arch ι =
-  ∀ (doOpt all : Bool) (a : Alloc) (inl : Bool) (m : Resolved) (F : FileOf arch)
+  -- (plan 0.111 S2.3, D769: at every implementation's callees `cs`; S2 threads them, unread)
+  ∀ (cs : CalleesOf arch) (doOpt all : Bool) (a : Alloc) (inl : Bool) (m : Resolved) (F : FileOf arch)
   → coreAfterᵛ arch a inl all m (checkModule Heap doOpt arch m) ≡ inj₂ F
   → ∀ (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit) → moduleToIR m ≡ just ir → moduleSig m ≡ Interp.sig ι
-  → run-file arch ι F ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram (moduleTable m) ir) ⟧IRᵗ (arch-numerics arch) ι
+  → run-file arch ι cs F ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram (moduleTable m) ir) ⟧IRᵗ (arch-numerics arch) ι
 
 VCodeWf : Arch → Interp → Set
 VCodeWf arch ι =
@@ -270,17 +272,17 @@ module _ {arch : Arch} {ι : Interp}
          (A   : List IRFun → ArchSim entry-owner (backend arch))
          (num : ∀ tbl → fs-numerics (ArchSim.FS (A tbl)) ≡ arch-numerics arch)
          (int : ∀ tbl → FrameSemantics.fs-interp (ArchSim.FS (A tbl)) ≡ ι)
-         (run : ∀ tbl F → ArchSim.run-file (A tbl) F ≡ run-file arch ι (toFileOf arch F))
+         (run : ∀ tbl F (cs : CalleesOf arch) → ArchSim.run-file (A tbl) F ≡ run-file arch ι cs (toFileOf arch F))
          (wf  : ∀ F → Backend.AsmWF (backend arch) F → AsmWF-of arch (toFileOf arch F))
          -- …and its first cata's theorem (`VCodeCorrect.<arch>.File.At`)
          (tr  : ∀ tbl₀ → ArchTr arch (A tbl₀))
          (fwf : ∀ tbl₀ → ArchWf arch (A tbl₀)) where
 
   vcode-tr : VCodeTr arch ι
-  vcode-tr doOpt all a inl m F e ir mi ls =
-    subst (λ H → run-file arch ι H ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram (moduleTable m) ir) ⟧IRᵗ (arch-numerics arch) ι)
+  vcode-tr cs doOpt all a inl m F e ir mi ls =
+    subst (λ H → run-file arch ι cs H ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram (moduleTable m) ir) ⟧IRᵗ (arch-numerics arch) ι)
           (sym (ProgV.core-is arch a inl all m ir mi doOpt F e))
-      (subst (λ R → R ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram (moduleTable m) ir) ⟧IRᵗ (arch-numerics arch) ι) (run (moduleTable m) _)
+      (subst (λ R → R ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram (moduleTable m) ir) ⟧IRᵗ (arch-numerics arch) ι) (run (moduleTable m) _ cs)
         (subst₂ (λ fmt ι′ → ArchSim.run-file (A (moduleTable m))
                                (fileOfᵛ (backend arch) a inl fmt (arch-gp arch) (inlineDefs all (ProgV.EPm.srcs arch a inl all m ir mi)) (ProgV.EPm.mpm arch a inl all m ir mi))
                              ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram (moduleTable m) ir) ⟧IRᵗ fmt ι′)

@@ -43,7 +43,7 @@ module At (ι : Interp)
   vcode-tr =
     Once.Adequacy.VCodeCorrect.vcode-tr {arch = riscv64} {ι = ι}
       (λ tbl₀ → Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim entry-owner tbl₀ ι r s l)
-      (λ _ → refl) (λ _ → refl) (λ _ _ → refl) (λ _ w → w)
+      (λ _ → refl) (λ _ → refl) (λ _ _ _ → refl) (λ _ w → w)
       (λ tbl₀ → tr-at {B′ = backend riscv64} (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim entry-owner tbl₀ ι r s l) (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim entry-owner tbl₀ ι r s l) refl (arch-gp riscv64)
                   (Once.Adequacy.VCodeCorrect.RiscV64.File.At.file-tr entry-owner tbl₀ ι r s l))
       (λ tbl₀ → wf-at {B′ = backend riscv64} (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim entry-owner tbl₀ ι r s l) (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim entry-owner tbl₀ ι r s l) refl (arch-gp riscv64)
@@ -54,7 +54,7 @@ module At (ι : Interp)
   vcode-wf =
     Once.Adequacy.VCodeCorrect.vcode-wf {arch = riscv64} {ι = ι}
       (λ tbl₀ → Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim entry-owner tbl₀ ι r s l)
-      (λ _ → refl) (λ _ → refl) (λ _ _ → refl) (λ _ w → w)
+      (λ _ → refl) (λ _ → refl) (λ _ _ _ → refl) (λ _ w → w)
       (λ tbl₀ → tr-at {B′ = backend riscv64} (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim entry-owner tbl₀ ι r s l) (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim entry-owner tbl₀ ι r s l) refl (arch-gp riscv64)
                   (Once.Adequacy.VCodeCorrect.RiscV64.File.At.file-tr entry-owner tbl₀ ι r s l))
       (λ tbl₀ → wf-at {B′ = backend riscv64} (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim entry-owner tbl₀ ι r s l) (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim entry-owner tbl₀ ι r s l) refl (arch-gp riscv64)

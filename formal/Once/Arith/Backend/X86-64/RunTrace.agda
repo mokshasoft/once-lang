@@ -32,6 +32,7 @@ open import Once.Arith.Backend.X86-64.Dispatch using (dispatch-arith)
 import Once.Arith.Backend.RunTraceCore as Core
 import Once.Arith.Backend.RunTraceMachine as RTM
 open import Once.Spec.Float.Dyadic using (binary64)
+open import Once.Adequacy.CPU.X86-64.ABIMachine using (Callees)
 
 -- Classify a `call-sym` (the generic core's `matchCall`): reduces on the
 -- `call-sym` constructor, so the trace loop still reduces definitionally.
@@ -65,3 +66,15 @@ module _ (val : XInstr → State → Reg → Word) (answer : List SigOpEvent →
   module Run = RTM.RunMachine binary64 State Program Instr (List XInstr × ℕ)
     halted pc fetch execInstr matchCall (ret-call answer) (uncurry (dispatch-arith val))
     using (outObs; runN-events; δ)
+
+-- Plan 0.111 S2.3 (D769): THE IMPLEMENTATION'S CALLEES reach the external call
+-- here, beside the world's answer. S2 only threads them: the call still returns
+-- the answer (`ret-call`); S3b makes it the callee's outcome (`Spec.ABI.Call.Outcome`).
+ret-call-by : Callees → (List SigOpEvent → String → State → Maybe Word) → List SigOpEvent → String → State → State
+ret-call-by cs answer = ret-call answer
+
+-- the machine run at an implementation's callees (`Adequacy.CPU.X86-64.run-trace-x86-64`)
+module Called (cs : Callees) (val : XInstr → State → Reg → Word) (answer : List SigOpEvent → String → State → Maybe Word) where
+  module RunBy = RTM.RunMachine binary64 State Program Instr (List XInstr × ℕ)
+    halted pc fetch execInstr matchCall (ret-call-by cs answer) (uncurry (dispatch-arith val))
+    using (δ)

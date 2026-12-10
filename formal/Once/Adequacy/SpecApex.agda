@@ -5,7 +5,8 @@
 -- Once.Adequacy.SpecApex — the compiler over the Spec's source (plan 0.119
 -- D6): `Spec.Correct` instantiated with `Spec.Source`'s `Source`, `Typed`,
 -- `_⊢_`, `behaviour` and `Admissible`, its signatures the Spec's and its
--- implementations the Spec's Interpretations.
+-- implementations a Spec Interpretation with, per target, callees that conform
+-- to it (`Implementation`, plan 0.111 S2.3, D769: `Spec.ABI.Conform`).
 --
 -- The compiler runs on its own front end (`Once.Adequacy.Compile`): a source's
 -- module texts are parsed by the compiler's parser, and a binary is run
@@ -68,6 +69,9 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (yes; no)
 
 open import Once.Adequacy.CPU.Interface using (Byte)
+open import Once.Adequacy.CPU using (CalleesOf; abi-machine; callees-at)
+open import Once.Target.ABI using (convention)
+import Once.Spec.ABI.Conform as Conform
 open import Once.Target.Arch using (arch-numerics)
 import Once.Denotation.Behavior as B
 open import Once.Spec.Trace using (Tr; _≈ᵗ⟨_⟩_; _⊑ᵗ⟨_⟩_)
@@ -113,12 +117,36 @@ module VC = Compile.WithCPU arch-correct core-built
 compile : Arch → Bool → Source → Maybe (List Byte)
 compile arch doOpt src = toSource src >>= VC.compile arch doOpt
 
--- A binary run against a Spec Interpretation of a well-formed signature, as
--- the compiler's Interpretation. (Every Spec program's signature is
--- well-formed; for any other the run is the silent one.)
-exec : Arch → (Σ : Signature) → Obs.Interp Σ → List Byte → Tr ⊤
-exec arch Σ J bytes with wellFormed? Σ
-... | yes wf = VC.exec (toInterp (arch-numerics arch) Σ wf J) arch bytes
+------------------------------------------------------------------------
+-- An implementation of a signature (plan 0.111 S2.3, D769)
+------------------------------------------------------------------------
+
+-- What the author of an interpretation provides, both halves (design §1):
+-- its MEANING (`interp`, a Spec Interpretation: the model and the world), and
+-- on every target its CODE, one callee per declaration over the target's
+-- machine (`CPU.abi-machine`) and calling convention (`Target.ABI.convention`),
+-- with the obligation that each callee tracks its declaration's meaning
+-- (`Spec.ABI.Conform.Conforms`, D767). `Spec.Correct`'s claim is over every
+-- implementation, so over every interpretation with conforming callees.
+-- S2 threads the callees to each arch's `ret-call` and reads nothing from them,
+-- nor from `conforms`; S3 makes an external call the callee's outcome, and S4
+-- proves the SigOp contract from `conforms`.
+record Implementation (Σ : Signature) : Set where
+  field
+    interp   : Obs.Interp Σ
+    callees  : ∀ arch → Conform.Callees Σ (abi-machine arch) (convention arch) (arch-numerics arch)
+    conforms : ∀ arch → Conform.Conforms Σ (abi-machine arch) (convention arch) (arch-numerics arch) interp (callees arch)
+
+-- the callees, as each arch's run takes them
+calleesOf : ∀ {Σ} → Implementation Σ → (arch : Arch) → CalleesOf arch
+calleesOf {Σ} I arch = callees-at arch Σ (Implementation.callees I arch)
+
+-- A binary run against an implementation of a well-formed signature: its
+-- interpretation as the compiler's, and its callees. (Every Spec program's
+-- signature is well-formed; for any other the run is the silent one.)
+exec : Arch → (Σ : Signature) → Implementation Σ → List Byte → Tr ⊤
+exec arch Σ I bytes with wellFormed? Σ
+... | yes wf = VC.exec (toInterp (arch-numerics arch) Σ wf (Implementation.interp I)) (calleesOf I) arch bytes
 ... | no  _  = silentTr
 
 _≈_ : Tr ⊤ → Tr ⊤ → Set
@@ -165,10 +193,11 @@ module _ (br : Bridges) where
     bind-just (just a) f eq = a , refl , eq
 
     -- A program's signature is well-formed, so `exec` runs the translation.
-    exec-wf : ∀ arch (tp′ : Typed) J bytes
+    exec-wf : ∀ arch (tp′ : Typed) I bytes
             → Σ[ wf ∈ WellFormed (signature tp′) ]
-                exec arch (signature tp′) J bytes ≡ VC.exec (toInterp (arch-numerics arch) (signature tp′) wf J) arch bytes
-    exec-wf arch tp′ J bytes with wellFormed? (signature tp′)
+                exec arch (signature tp′) I bytes
+                ≡ VC.exec (toInterp (arch-numerics arch) (signature tp′) wf (Implementation.interp I)) (calleesOf I) arch bytes
+    exec-wf arch tp′ I bytes with wellFormed? (signature tp′)
     ... | yes wf = wf , refl
     ... | no ¬wf = ⊥-elim′ (¬wf (CoreProgram.Library.wf (CoreProgram.Program.library (program tp′))))
       where
@@ -178,23 +207,24 @@ module _ (br : Bridges) where
   correct : ∀ arch doOpt src →
       ( ∀ bytes → compile arch doOpt src ≡ just bytes →
           Σ[ tp ∈ Typed ] ((src ⊢ tp) × Admissible (arch-numerics arch) tp
-                           × (∀ J → exec arch (signature tp) J bytes ⊑ behaviour (arch-numerics arch) tp J)) )
+                           × (∀ I → exec arch (signature tp) I bytes ⊑ behaviour (arch-numerics arch) tp (Implementation.interp I))) )
     × ( ∀ tp → src ⊢ tp → Admissible (arch-numerics arch) tp →
           Σ[ bytes ∈ List Byte ] (compile arch doOpt src ≡ just bytes) )
   correct arch doOpt src = soundness , completeness
     where
       soundness : ∀ bytes → compile arch doOpt src ≡ just bytes →
           Σ[ tp ∈ Typed ] ((src ⊢ tp) × Admissible (arch-numerics arch) tp
-                           × (∀ J → exec arch (signature tp) J bytes ⊑ behaviour (arch-numerics arch) tp J))
+                           × (∀ I → exec arch (signature tp) I bytes ⊑ behaviour (arch-numerics arch) tp (Implementation.interp I)))
       -- (plan 0.144: the pieces taken apart by `let`, not abstracted by `with`: 8.6 s)
       soundness bytes eq =
         let (srcC , eqS , eqC)              = bind-just (toSource src) (VC.compile arch doOpt) eq
             (tp , ⊢tp , adm , runs)         = proj₁ (VC.correctᵈ arch doOpt srcC) bytes eqC
             (tp′ , ⊢tp′ , adm′ , u , means) = sound arch src srcC tp eqS ⊢tp adm
-        in tp′ , ⊢tp′ , adm′ , λ J →
-             let (wf , eqE) = exec-wf arch tp′ J bytes
+        in tp′ , ⊢tp′ , adm′ , λ I →
+             let (wf , eqE) = exec-wf arch tp′ I bytes
+                 J          = Implementation.interp I
              in subst (λ x → x ⊑ behaviour (arch-numerics arch) tp′ J) (sym eqE)
-                      (⊑≈-trans trans (runs (signature tp′) u wf J) (means J))
+                      (⊑≈-trans trans (runs (signature tp′) u wf J (calleesOf I)) (means J))
 
       completeness : ∀ tp → src ⊢ tp → Admissible (arch-numerics arch) tp →
           Σ[ bytes ∈ List Byte ] (compile arch doOpt src ≡ just bytes)
@@ -213,11 +243,11 @@ module _ (br : Bridges) where
     ; Bytes          = List Byte
     ; Behavior       = Tr ⊤
     ; Signature      = Signature
-    ; Implementation = Obs.Interp
+    ; Implementation = Implementation
     ; Typed          = Typed
     ; _⊢_            = _⊢_
     ; sigOf          = signature
-    ; ⟦_⟧ˢ           = λ arch tp J → behaviour (arch-numerics arch) tp J
+    ; ⟦_⟧ˢ           = λ arch tp I → behaviour (arch-numerics arch) tp (Implementation.interp I)
     ; exec           = exec
     ; _⊑_            = _⊑_
     ; Admissible     = λ arch → Admissible (arch-numerics arch)

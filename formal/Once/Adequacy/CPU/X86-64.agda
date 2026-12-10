@@ -69,6 +69,7 @@ open import Once.Target.X86-64.PhysReg using (Reg; rsp; rdi)
 open import Once.Arith.Backend.X86-64.Emit using (arith-reg)
 open import Once.Arith.Machine.Shape using (InputPath; flat-addr)
 import Once.Arith.Backend.X86-64.RunTrace as RT
+open import Once.Adequacy.CPU.X86-64.ABIMachine using (Callees)
 open X64 using (State; readReg; readMem)
 open X64.State using (regs; memory)
 import Once.Spec.Word as OnceWord
@@ -205,9 +206,11 @@ block-env-sound ((s′ , p) ∷ bs) s {pl} eq = go (s′ ≟ s) eq
 
 -- D320: the binary's TRACE — the machine read off step by step (`RT.Run.δ`,
 -- `MachineTrace`): no fuel, so a run that never calls again never arrives.
-run-trace-x86-64 : Interp → RF.Image → X64.State → Tr ⊤
-run-trace-x86-64 ι P s =
-  Machine.trace (RT.Run.δ val-x86-64 (answer-at (arch-numerics x86-64) ι call-at-x86-64) ev-x86-64 (block-env (RF.Image.blocks P)) (RF.Image.code P)) ([] , s)
+-- Plan 0.111 S2.3 (D769): at the implementation's callees too, threaded to the
+-- call (`RT.Called`, `RT.ret-call-by`), not yet read.
+run-trace-x86-64 : Interp → Callees → RF.Image → X64.State → Tr ⊤
+run-trace-x86-64 ι cs P s =
+  Machine.trace (RT.Called.RunBy.δ cs val-x86-64 (answer-at (arch-numerics x86-64) ι call-at-x86-64) ev-x86-64 (block-env (RF.Image.blocks P)) (RF.Image.code P)) ([] , s)
 
 postulate
   -- decode-x86-64 — POSTULATED. Concrete byte-encoder/decoder per the
@@ -229,6 +232,7 @@ arch-semantics : ArchSemantics
 arch-semantics = record
   { Program      = RF.Image
   ; State        = X64.State
+  ; Callees      = Callees
   ; initialState = λ P → X64.initStateAt (Data.Maybe.fromMaybe 0 (RF.Image.entry P))
   ; run          = λ P → X64.run (RF.Image.code P)
   ; run-trace    = run-trace-x86-64

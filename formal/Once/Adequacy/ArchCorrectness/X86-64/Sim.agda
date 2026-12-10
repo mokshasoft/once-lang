@@ -38,6 +38,7 @@ open import Once.Arith.Backend.CallAnswer using (answer-at)
 open import Once.Adequacy.CPU.X86-64 using (arch-semantics; call-at-x86-64; ev-x86-64; block-env; val-x86-64)
 import Once.Arith.Backend.X86-64.RunTrace as RTx
 import Once.CCC.Target.X86-64.Semantics as X
+import Once.CCC.Target.X86-64.File as RFi
 open import Once.CCC.Target.X86-64.Syntax using (slot-size)
 open import Once.CCC.Target.X86-64.AbstractToX86 using (compile-trace; compile-trace-cnt-agrees)
 open import Once.Compile.Emit using (entry-owner)
@@ -81,7 +82,11 @@ x86-64-sim = record
   ; table = λ prog bs nm em → bs , nm , refl , em
   ; Code = _ ; compile = compile-trace
   ; S = _ ; δ = run-of ; init = [] , X.initState
-  ; run-file = λ F → ArchSemantics.run-trace arch-semantics ι F (ArchSemantics.initialState arch-semantics F)
+  -- plan 0.111 S2.3 (D769): the CPU's run of the file (`run-trace-x86-64`) at
+  -- ANY callees: S2 threads them to the call and does not read them, so this is
+  -- that run at every `cs` (`CoreArchG.Glue.run`, `VCodeCorrect`'s `run`: `refl`
+  -- at each); S3c gives the simulation the callees.
+  ; run-file = λ F → Machine.trace (run-of (block-env (RFi.Image.blocks F)) (RFi.Image.code F)) ([] , ArchSemantics.initialState arch-semantics F)
   ; file-runs = λ t bs ex → cong (λ cd → Machine.trace (run-of (block-env (file-table (Backend.payload Once.Target.X86-64.Backend.backend) bs)) cd) ([] , X.initState))
                                  (cong proj₂ (compile-trace-cnt-agrees entry-owner 0 t))
   ; file-wf = Once.Adequacy.CoreFileWF.X86-64.core-wf

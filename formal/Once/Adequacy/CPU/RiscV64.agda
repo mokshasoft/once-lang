@@ -57,6 +57,7 @@ import Once.CCC.Target.RiscV64.Semantics as RV
 -- DERIVES `run-trace` from `RV.run`'s step semantics, replacing the old opaque
 -- observable postulate with the real machine + three small named sub-gaps.
 import Once.Arith.Backend.RiscV64.RunTrace as RT
+open import Once.Adequacy.CPU.RiscV64.ABIMachine using (Callees)
 open import Once.Adequacy.ArchCorrectness.ArithSimRiscV64 using (val-riscv64)
 
 ------------------------------------------------------------------------
@@ -110,9 +111,11 @@ block-env-sound ((s′ , p) ∷ bs) s {pl} eq = go (s′ ≟ s) eq
 
 -- D320: the binary's TRACE — the machine read off step by step (`RT.Run.δ`,
 -- `MachineTrace`): no fuel, so a run that never calls again never arrives.
-run-trace-riscv64 : Interp → RF.Image → RV.State → Tr ⊤
-run-trace-riscv64 ι P s =
-  Machine.trace (RT.Run.δ val-riscv64 (answer-at (arch-numerics riscv64) ι call-at-riscv64) ev-riscv64 (block-env (RF.Image.blocks P)) (RF.Image.code P)) ([] , s)
+-- Plan 0.111 S2.3 (D769): at the implementation's callees too, threaded to the
+-- call (`RT.Called`, `RT.ret-call-by`), not yet read.
+run-trace-riscv64 : Interp → Callees → RF.Image → RV.State → Tr ⊤
+run-trace-riscv64 ι cs P s =
+  Machine.trace (RT.Called.RunBy.δ cs val-riscv64 (answer-at (arch-numerics riscv64) ι call-at-riscv64) ev-riscv64 (block-env (RF.Image.blocks P)) (RF.Image.code P)) ([] , s)
 
 postulate
   -- The CPU's decoder (the ISA's encoding) — only ever used through
@@ -128,6 +131,7 @@ arch-semantics : ArchSemantics
 arch-semantics = record
   { Program      = RF.Image
   ; State        = RV.State
+  ; Callees      = Callees
   ; initialState = λ P → RV.initStateAt (Data.Maybe.fromMaybe 0 (RF.Image.entry P))
   ; run          = λ P → RV.run (RF.Image.code P)
   ; run-trace    = run-trace-riscv64

@@ -42,6 +42,7 @@ open import Once.Compile.Emit using (FileOf; entry-owner)
 open import Once.LinCore.Compile.Driver using (coreFileOf)
 open import Once.LinCore.CoreArchG using (Glue)
 open import Once.Adequacy.FileRun using (AsmWF-of; run-file)
+open import Once.Adequacy.CPU using (CalleesOf)
 import Once.CCC.Codegen.AllocExpandClasses
 import Once.IR
 import Once.IRTy
@@ -56,10 +57,10 @@ import Once.Adequacy.ArchCorrectness.RiscV64.ResourceBounds as RBrv
 -- `Adequacy.Compile`'s)
 ------------------------------------------------------------------------
 
-core-tr : ∀ {arch : Arch} {ι : Interp} (G : Glue arch ι)
+core-tr : ∀ {arch : Arch} {ι : Interp} (G : Glue arch ι) (cs : CalleesOf arch)
           (doOpt : Bool) (m : Resolved) (F : FileOf arch) → coreFileOf arch doOpt Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false m ≡ inj₂ F
         → ∀ (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit) → moduleToIR m ≡ just ir → moduleSig m ≡ Interp.sig ι
-        → run-file arch ι F ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram (moduleTable m) ir) ⟧IRᵗ (arch-numerics arch) ι
+        → run-file arch ι cs F ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram (moduleTable m) ir) ⟧IRᵗ (arch-numerics arch) ι
 core-tr = Once.LinCore.CoreArchG.core-tr
 
 core-wf : ∀ {arch : Arch} {ι : Interp} (G : Glue arch ι)
@@ -75,16 +76,16 @@ x86-64-glue : ∀ (ι : Interp) → RB64.RegRange entry-owner ι → RB64.LitFit
             → Glue x86-64 ι
 x86-64-glue ι r l = record
   { A = λ tbl → CO.X86-64.A entry-owner tbl ι r l ; ext-miss = λ tbl → CO.X86-64.ext-miss entry-owner tbl ι r l tbl
-  ; num = λ _ → refl ; gp = λ _ → refl ; int = λ _ → refl ; run = λ _ _ → refl ; wf = λ _ w → w }
+  ; num = λ _ → refl ; gp = λ _ → refl ; int = λ _ → refl ; run = λ _ _ _ → refl ; wf = λ _ w → w }
 
 x86-32-glue : ∀ (ι : Interp) → RB32.RegRange entry-owner ι → RB32.LitFits entry-owner ι
             → Glue x86-32 ι
 x86-32-glue ι r l = record
   { A = λ tbl → CO.X86-32.A entry-owner tbl ι r l ; ext-miss = λ tbl → CO.X86-32.ext-miss entry-owner tbl ι r l tbl
-  ; num = λ _ → refl ; gp = λ _ → refl ; int = λ _ → refl ; run = λ _ _ → refl ; wf = λ _ w → w }
+  ; num = λ _ → refl ; gp = λ _ → refl ; int = λ _ → refl ; run = λ _ _ _ → refl ; wf = λ _ w → w }
 
 riscv64-glue : ∀ (ι : Interp) → RBrv.RegRange entry-owner ι → RBrv.SlotAddrNoWrap entry-owner ι
              → RBrv.LitFits entry-owner ι → Glue riscv64 ι
 riscv64-glue ι r s l = record
   { A = λ tbl → CO.RiscV64.A entry-owner tbl ι r s l ; ext-miss = λ tbl → CO.RiscV64.ext-miss entry-owner tbl ι r s l tbl
-  ; num = λ _ → refl ; gp = λ _ → refl ; int = λ _ → refl ; run = λ _ _ → refl ; wf = λ _ w → w }
+  ; num = λ _ → refl ; gp = λ _ → refl ; int = λ _ → refl ; run = λ _ _ _ → refl ; wf = λ _ w → w }
