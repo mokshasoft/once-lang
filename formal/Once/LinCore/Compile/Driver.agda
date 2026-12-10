@@ -17,7 +17,7 @@
 
 module Once.LinCore.Compile.Driver where
 
-open import Data.Bool using (Bool; false)
+open import Data.Bool using (Bool; true; false)
 open import Data.List using (List; []; _∷_)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ)
@@ -39,7 +39,7 @@ open import Once.Target.Backends using (backend)
 open import Once.IR using (Heap)
 open import Once.Parser.Module.Core using (Resolved)
 open import Once.Denotation.Program using (IRProgram; irProgram)
-open import Once.CCC.Machine.SMCore using (AbstractTrace; AbstractInstr; instr-load-const)
+open import Once.CCC.Machine.SMCore using (AbstractTrace; AbstractInstr; instr-load-const; RegOps)
 open import Once.CCC.Codegen.RoomChecks using (room-checks)
 open import Once.LinCore.Core.FlatTypes using (Base; int; float; Lit)
 open import Once.LinCore.Compile.Loader using (bw; ldConst)
@@ -194,3 +194,64 @@ dumpCoreᵛ all doOpt arch mod = coreAfterText arch all mod (checkModule Heap do
 -- `all`: `--inline` (every definition inlined, the speed choice); otherwise single uses only
 assemblyCoreᵛ : Bool → Bool → Alloc → Bool → Arch → Resolved → String ⊎ String
 assemblyCoreᵛ all doOpt a inl arch mod = printResult arch (coreAfterᵛ arch a inl all mod (checkModule Heap doOpt arch mod))
+
+------------------------------------------------------------------------
+-- ★★ T4e (plan 0.159): THE DISPATCH. The CLI writes a module's file at a setting through
+-- `assemblyFlags` (`Extract.Root.assembly`, the only assembly the CLI runs), and the resource claims
+-- (`Implementation.NoLeak`, `BoundedStack`, `NoCopy`) are stated at every setting over `settingImage`,
+-- the image that setting's file is built from (`Compile.SettingImage.file-at`, proved). A new path is a
+-- new `Path`: the dispatch, the image and the claims' cases each gain a case, so none can bypass them.
+------------------------------------------------------------------------
+
+-- the driver's paths: the slot lowering, or `--vcode`, the register lowering of the sources with
+-- their definitions inlined (`all`: `--inline`, every one; otherwise single uses only, D624)
+data Path : Set where
+  slot  : Path
+  vcode : Bool → Path
+
+-- ★ a CHECKED setting: every flag that changes the emitted code but `--target` (the arch's lowering,
+-- below the flat level) and `--unchecked` (D489: outside the proof, so outside the claims' settings):
+-- the path, the allocator (`--alloc`) and its mode (`--inline-alloc`)
+record Setting : Set where
+  constructor setting
+  field
+    path        : Path
+    alloc       : Alloc
+    inlineAlloc : Bool
+
+-- ★ a checked setting's file of a module: master's gates, then a program's image, a library's empty file
+coreFileAt : Setting → Bool → (arch : Arch) → Resolved → String ⊎ FileOf arch
+coreFileAt (setting slot a inl)      doOpt arch mod = coreFileOf arch doOpt a inl mod
+coreFileAt (setting (vcode all) a inl) doOpt arch mod = coreAfterᵛ arch a inl all mod (checkModule Heap doOpt arch mod)
+
+assemblyAt : Setting → Bool → Arch → Resolved → String ⊎ String
+assemblyAt s doOpt arch mod = printResult arch (coreFileAt s doOpt arch mod)
+
+-- ★★ WHAT THE CLI RUNS, from its flags (`--vcode`, `--unchecked`, `--inline`, `--alloc`, `--inline-alloc`,
+-- `--no-optimize`): `--vcode` the register lowering (`--inline` its choice; off it, `--inline` has no
+-- effect); off it, `--unchecked` the file without room checks (OUTSIDE the proof, D489; under `--vcode` it
+-- has no effect today: plan 0.159 T5); otherwise the checked setting's file
+assemblyFlags : (vc unchecked all : Bool) → Alloc → (inl doOpt : Bool) → Arch → Resolved → String ⊎ String
+assemblyFlags true  u     all a inl doOpt arch mod = assemblyAt (setting (vcode all) a inl) doOpt arch mod
+assemblyFlags false true  all a inl doOpt arch mod = assemblyCoreᵘ doOpt a inl arch mod
+assemblyFlags false false all a inl doOpt arch mod = assemblyAt (setting slot a inl) doOpt arch mod
+
+-- ★ the sources a setting's image is over, in the table's order (`--vcode`: inlined first)
+settingOrder : Setting → TargetNum → List CompiledSrc → List CompiledSrc
+settingOrder (setting slot a inl)      fmt srcs = Once.LinCore.Bridge.Program.Build.srcOrder fmt srcs []
+settingOrder (setting (vcode all) a inl) fmt srcs = Once.LinCore.Bridge.Program.Build.srcOrder fmt (inlineDefs all srcs) []
+
+-- ★★ THE IMAGE a checked setting's file is built from (before its cells, `--alloc`/`--inline-alloc`, and
+-- its room checks), at numerics `fmt`, the arch's register SigOps `io` and `k` general-purpose registers
+settingImage : Setting → (fmt : TargetNum) → RegOps → ℕ → List CompiledSrc → ∀ {T : Type} → T <: EffUU → AbstractTrace
+settingImage (setting slot a inl)      fmt io k srcs pm =
+  Once.LinCore.Compile.ImageAndFile.imageAt fmt k (Once.LinCore.Bridge.Program.Build.srcOrder fmt srcs []) pm
+settingImage (setting (vcode all) a inl) fmt io k srcs pm =
+  Once.LinCore.Compile.ImageAndFile.imageAtV fmt io k (Once.LinCore.Bridge.Program.Build.srcOrder fmt (inlineDefs all srcs) []) pm
+
+-- its copy blocks at a type with cells, by their index in its universe (what `NoCopy` says no run enters)
+settingCellCopies : Setting → (fmt : TargetNum) → List CompiledSrc → ∀ {T : Type} → T <: EffUU → List ℕ
+settingCellCopies (setting slot a inl)      fmt srcs pm =
+  Once.LinCore.Compile.ImageAndFile.cellCopies fmt (Once.LinCore.Bridge.Program.Build.srcOrder fmt srcs []) pm
+settingCellCopies (setting (vcode all) a inl) fmt srcs pm =
+  Once.LinCore.Compile.ImageAndFile.cellCopiesV fmt (Once.LinCore.Bridge.Program.Build.srcOrder fmt (inlineDefs all srcs) []) pm

@@ -178,3 +178,11 @@ cellCopies : List CompiledSrc → ∀ {T : Type} → T <: EffUU → List Data.Na
 cellCopies tl pm =
   cellCopyIdx (Once.LinCore.Image.Universe.allK fmt bw (Once.LinCore.Image.Universe.univ fmt bw (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable fmt tl))
     (Once.LinCore.Bridge.Program.Build.mainCore fmt (Once.LinCore.Bridge.Program.Build.ETProg.rs (Once.LinCore.Bridge.Program.Build.exprTable fmt tl)) pm))) 0
+
+-- ★ T4e: the same, of the `--vcode` image's universe (`imageT`: its table after the core passes,
+-- `CoreOpt.Lifted`), whose blocks the register lowering names by the same `Lower.nameOf j`/`tl j`
+cellCopiesV : List CompiledSrc → ∀ {T : Type} → T <: EffUU → List Data.Nat.ℕ
+cellCopiesV tl pm =
+  cellCopyIdx (Once.LinCore.Image.Universe.allK fmt bw (Once.LinCore.Image.Universe.univ fmt bw
+    (Once.LinCore.CoreOpt.Lifted.optDefs fmt (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable fmt tl)))
+    (Once.LinCore.CoreOpt.Lifted.opt fmt (Once.LinCore.Bridge.Program.Build.mainCore fmt (Once.LinCore.Bridge.Program.Build.ETProg.rs (Once.LinCore.Bridge.Program.Build.exprTable fmt tl)) pm)))) 0

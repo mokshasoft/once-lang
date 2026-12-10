@@ -29800,3 +29800,46 @@ own SigOps.**
   | per-arch roots | 43–45 s, 3.0–3.4 GB, 790–795 modules, 310 MB | 42–43 s, 3.1–3.4 GB, 775–780 modules, 305 MB |
 
   - The layout is not the slimming. Per-arch pruning, instantiate-once and `opaque` remain T4b work.
+
+### D756 — The resource claims hold at every setting of the compiler: the driver dispatches, the claims are stated per path, and what is owed is a record (the user, plan 0.159 T4e, 2026-12-10)
+
+- **The user** (2026-12-09): "NoLeak should be stated over the entire compiler, otherwise what is the point? … someone [could] create a compiler path that bypasses the invariant."
+- **The dispatch moves into the driver.** Before this, the CLI chose a path in Haskell (`Bridge.hs`: `if vcode … else if unchecked … else …`), which no theorem could see.
+  - Now `LinCore.Compile.Driver` defines `data Path = slot | vcode all` and `record Setting { path; alloc; inlineAlloc }`.
+  - It also defines the dispatch `coreFileAt`/`assemblyAt : Setting → …` and `assemblyFlags`, which maps the CLI's flags to it.
+  - `Extract.Root.assembly` is now `assemblyFlags`, and it is the only assembly the CLI runs. The fields `assembly-unchecked` and `assembly-vcode` are gone, and `Bridge.hs` passes the flags through without choosing.
+  - `--unchecked` off `--vcode` is still `assemblyCoreᵘ`. Under `--vcode` it still has no effect, as before; T5 decides that.
+  - Each case of `assemblyAt` is the chain the existing theorems are about: `coreFileOf` for the slot path (the apex), `coreAfterᵛ` for `--vcode` (`VCodeCorrect`). So no proof moved.
+- **The settings the claims cover are the CHECKED settings.** The claims are about the checked compiler. `--unchecked` is outside the proof (D489), so it is outside `Setting`.
+  - `--target` acts below the flat level (the arch's lowering), as before.
+  - `--no-optimize` reaches only the gates (plan 0.164 D1), so it is not a setting either.
+- **The image** is `Driver.settingImage s fmt io k srcs pm`: per path, the image that setting's file is built from.
+  - On the slot path: `imageAt` of the sources in order.
+  - On `--vcode`: `imageAtV` of the inlined sources in order, after the core passes.
+  - `Compile.SettingImage.file-at` proves it: at every setting, a program whose gates pass gets `coreFileAt s` equal to the backend's file of `settingImage s` (`ImageAndFile.fileOfImage`: cells, room checks, blocks' table, externs). One case per path; on `--vcode` one per allocator mode, because `expandV` and `ofImageₘ` are spelled apart.
+  - The proof is a `CertifiedBuild` field (`driver-image`).
+  - `Implementation.EmittedImage FS io s srcs pm = room-checks (settingImage s …)`. The parameter `io : RegOps` is the arch's register SigOps (`Backend.reg-ops`, which the vcode image reads). It is quantified, as `FS` is.
+- **The allocator's flags act below the claims' events** (stated, not decided anew). `NoLeak`'s events are the abstract allocator's instructions (`instr-alloc-heap`/`instr-free-heap`). `--alloc` and `--inline-alloc` expand those into free-list code (`AllocExpand`, D470), which has no such events.
+  - So the claims' image is the one before that expansion, at every `(alloc, inlineAlloc)`, just as it is the one before the arch's lowering.
+  - On the slot path this image does not depend on those flags, so one proof covers every slot setting.
+  - Carrying the claims through the expansion, like carrying them to the arch run, needs a simulation that relates heaps. That is a later step (plan 0.159 T4e "Restated").
+- **NoCopy per path.** The "not linear" warning is the CLI's, of the sources, and is the same at every setting.
+  - The copy blocks are the setting's image's: `Driver.settingCellCopies`. On `--vcode` they are `ImageAndFile.cellCopiesV`, the universe of the table after inlining and `CoreOpt.Lifted`, whose blocks the register lowering names by the same `Lower.nameOf j`/`tl j`.
+  - Open question for the `--vcode` proof: if `--vcode` copies inline rather than through a block, the block form is weaker than intended.
+- **Restated.** `NoLeak = ∀ s → NoLeakAt s`, and likewise `BoundedStack` and `NoCopy`. `Implementation.Cases C` has one field per path (`slot-cases : ∀ a inl`, `vcode-cases : ∀ all a inl`). A new `Path` constructor breaks the coverage of `assemblyAt`, `settingImage`, `file-at` and `Certified.from-cases`, so a new path cannot bypass the claims.
+- **Top-down in Certified.**
+  - `ResourceObligations` is a record, not a postulate and not a premise. Its fields are the cases still owed: `no-leak-slot`, `no-copy-slot`, `no-leak-vcode`, `bounded-stack-vcode`, `no-copy-vcode`.
+  - `ResourceClaims` is the full target: `NoLeak`, `BoundedStack` and `NoCopy` at every setting.
+  - The field `CertifiedBuild.resources : ResourceObligations → ResourceClaims` builds the target, discharging the proved case.
+  - Proved and in `CertifiedBuild`: `bounded-stack-slot : ∀ a inl → BoundedStackAt (setting slot a inl)`, which is the D514 proof unchanged, and `driver-image`.
+  - `bounded-stack : BoundedStack` was a field. It is replaced by `bounded-stack-slot` plus `resources`, because its `--vcode` cases are not proved.
+- **Done when** (plan 0.159 T4e): the `--vcode` cases of the proved claim (`bounded-stack-vcode`) are proved. The remaining fields are `NoLeak` and the flat `NoCopy`, owed on both paths. At T5 the `slot` constructor and its fields go.
+- **Checking cost.** A record whose fields are the `--vcode` claims at concrete settings exhausted Certified's heap (over 4.9 GB). Agda's check of the record declaration unfolds the vcode image.
+  - A field at the concrete slot claim cost 13 s.
+  - So the records are over the claims as parameters: `Owed NL BS NC`, `Claims`, `SlotCases C`, `Implementation.Cases C`. They are instantiated by definition (`ResourceObligations = Owed NoLeakAt BoundedStackAt NoCopyAt`), and `from-cases` is given `C` explicitly.
+  - Certified now checks in 60 s at 3.9 GB RSS, against T4b's 55 s at 3.63 GB. The new `once-bounded-stack-slot` probe costs about 8 s, as the old proof did.
+  - The proofs of the `--vcode` fields will meet the same unfolding. Their statements should be kept behind names or parameters.
+- **No Spec change. No codegen change.**
+  - The compiled modules `Driver` (new definitions only), `ImageAndFile` (`cellCopiesV` added) and `Extract.Root` (one `assembly` field) were re-extracted with `make malonzo`, and only those three `.hs` changed.
+  - In the Haskell, `Bridge.hs` calls the dispatch, and the Root accessor names were renumbered (`check-extraction-sync` OK).
+  - The asm diff compared the old binary with the new one over 113 `compiler/test/*.once` files × 3 arches × 11 flag settings: default, `--unchecked`, `--vcode`, `--vcode --inline`, `--vcode --unchecked`, `--inline`, `--alloc=pool --inline-alloc`, `--vcode --alloc=pool --inline-alloc --inline`, `--no-optimize`, `--unchecked --alloc=pool --inline-alloc`, `--vcode --inline-alloc`. All 3729 `.s` files are byte-identical (0 DIFF), and the exit codes and logs are identical.

@@ -9,6 +9,8 @@
 -- A claim's proof lives elsewhere and becomes a field of `CertifiedBuild`.
 --
 -- The claims: `NoLeak`, `BoundedStack` and `NoCopy` (below). Next: plan 0.138's layout claim.
+-- Each is stated at every checked setting of the compiler (plan 0.159 T4e), as its
+-- `Cases`: one field per path of the driver.
 ------------------------------------------------------------------------
 
 ------------------------------------------------------------------------
@@ -20,8 +22,16 @@
 -- level where an allocation and a free are instructions (in the bytes a
 -- pop-heap free is the frontier register moving down, like any arithmetic).
 -- Plan 0.146 (D467): the image is the linear core's, of the module's sources
--- at their `main`, room-checked (`LinCore.Compile.ImageAndFile.imageAt`, what
--- `LinCore.Compile.Driver` writes); it was master's (`ProgramImage.program-image`).
+-- at their `main`, room-checked; it was master's (`ProgramImage.program-image`).
+-- Plan 0.159 T4e: at EVERY checked setting of the compiler (`Driver.Setting`: the
+-- path, slot or `--vcode`, and the allocator's flags), the image that setting's
+-- file is built from (`Driver.settingImage`, the driver's own dispatch, the one
+-- the CLI runs: `LinCore.Compile.SettingImage.file-at`), so no path of the
+-- compiler is outside the claim. `--unchecked` is outside the proof, so outside
+-- the settings (D489); `--target` acts below the flat level. The allocator's
+-- flags act below the claim's events too (an allocation and a free are the
+-- abstract allocator's instructions, which `--alloc`/`--inline-alloc` expand):
+-- the image is the one before that expansion, as before the arch's lowering.
 --
 -- A BLOCK IS AN ALLOCATION EVENT. The abstract allocator is a counter
 -- (`next-heap-ref`), so the block step k allocates is named by the counter at
@@ -72,6 +82,7 @@ open import Once.CCC.FrameSemantics using (fs-numerics)
 open import Once.CCC.Codegen.RoomChecks using (room-checks)
 open import Once.Parser.Module.Core using (Resolved)
 open import Once.CompileSrc using (srcModule; mainOf)
+open import Once.LinCore.Compile.Driver using (Setting; setting; slot; vcode; settingImage; settingCellCopies)
 open import Once.Compile.Source using (CompiledSrc)
 open import Once.Compile.Main using (EffUU)
 open import Once.Compile.Emit using (entry-owner)
@@ -165,20 +176,32 @@ module Run (FS : FrameSemantics) (prog : AbstractTrace) where
 -- The claim: every run of every program image the compiler emits
 ------------------------------------------------------------------------
 
--- the image the compiler emits for a module whose sources compile, at their `main`
--- (`LinCore.Compile.Driver.fileOf`'s, before the arch lowers it)
-EmittedImage : FrameSemantics → (srcs : List CompiledSrc) → ∀ {T : Type} → T <: EffUU → AbstractTrace
-EmittedImage FS srcs pm =
-  room-checks (Once.LinCore.Compile.ImageAndFile.imageAt (fs-numerics FS) (FrameSemantics.fs-gp FS) (Once.LinCore.Bridge.Program.Build.srcOrder (fs-numerics FS) srcs []) pm)
+-- the image the compiler emits at a checked setting `s` for a module whose sources compile, at
+-- their `main` (`Driver.settingImage`: the one `s`'s file is built from, before the arch lowers
+-- it), room-checked, at FS's numerics and registers and an arch's register SigOps `io`
+-- (`Backend.reg-ops`; the slot path reads none)
+EmittedImage : FrameSemantics → RegOps → Setting → (srcs : List CompiledSrc) → ∀ {T : Type} → T <: EffUU → AbstractTrace
+EmittedImage FS io s srcs pm =
+  room-checks (settingImage s (fs-numerics FS) io (FrameSemantics.fs-gp FS) srcs pm)
 
-NoLeak : Set₁
-NoLeak =
-  ∀ (FS : FrameSemantics) (m : Resolved) (srcs : List CompiledSrc) → srcModule Heap false m ≡ inj₂ srcs
+-- ★ T4e: a claim over every setting is its cases, one field per path (a new path, a new field)
+record Cases (C : Setting → Set₁) : Set₁ where
+  field
+    slot-cases  : ∀ a inl → C (setting slot a inl)
+    vcode-cases : ∀ all a inl → C (setting (vcode all) a inl)
+
+-- the claim at one setting
+NoLeakAt : Setting → Set₁
+NoLeakAt s =
+  ∀ (FS : FrameSemantics) (io : RegOps) (m : Resolved) (srcs : List CompiledSrc) → srcModule Heap false m ≡ inj₂ srcs
   → ∀ {T : Type} (pm : T <: EffUU) → mainOf srcs ≡ just (T , pm)
   → let module RC = RunContext entry-owner FS (frame-word FS) refl
     in ∀ (fs₀ : FlatMachine.FlatState {FS})
   → RC.EntryLike fs₀ → frame-slots (FlatMachine.FlatState.falloc {FS} fs₀) ≡ 0
-  → Run.LeakFree FS (EmittedImage FS srcs pm) fs₀
+  → Run.LeakFree FS (EmittedImage FS io s srcs pm) fs₀
+
+NoLeak : Set₁
+NoLeak = ∀ (s : Setting) → NoLeakAt s
 
 ------------------------------------------------------------------------
 -- BoundedStack — the stack never slowly grows (plan 0.157 D502, the user's).
@@ -197,15 +220,18 @@ NoLeak =
 -- growth.
 ------------------------------------------------------------------------
 
-BoundedStack : Set₁
-BoundedStack =
-  ∀ (FS : FrameSemantics) (m : Resolved) (srcs : List CompiledSrc) → srcModule Heap false m ≡ inj₂ srcs
+BoundedStackAt : Setting → Set₁
+BoundedStackAt s =
+  ∀ (FS : FrameSemantics) (io : RegOps) (m : Resolved) (srcs : List CompiledSrc) → srcModule Heap false m ≡ inj₂ srcs
   → ∀ {T : Type} (pm : T <: EffUU) → mainOf srcs ≡ just (T , pm)
   → ∃[ F ] (let module RC = RunContext entry-owner FS (frame-word FS) refl
             in ∀ (fs₀ : FlatMachine.FlatState {FS})
             → RC.EntryLike fs₀ → frame-slots (FlatMachine.FlatState.falloc {FS} fs₀) ≡ 0
-            → ∀ k → halted (FlatMachine.FlatState.floc {FS} (Run.at FS (EmittedImage FS srcs pm) fs₀ k)) ≡ false
-            → Run.FramesAt FS (EmittedImage FS srcs pm) F (Run.at FS (EmittedImage FS srcs pm) fs₀ k))
+            → ∀ k → halted (FlatMachine.FlatState.floc {FS} (Run.at FS (EmittedImage FS io s srcs pm) fs₀ k)) ≡ false
+            → Run.FramesAt FS (EmittedImage FS io s srcs pm) F (Run.at FS (EmittedImage FS io s srcs pm) fs₀ k))
+
+BoundedStack : Set₁
+BoundedStack = ∀ (s : Setting) → BoundedStackAt s
 
 ------------------------------------------------------------------------
 -- NoCopy — a linear program runs without a copy (plan 0.157 D6, D500, D501).
@@ -217,15 +243,20 @@ BoundedStack =
 -- the claim is about the copy blocks at types with cells (`ExprImage.cellCopies`):
 -- no run of the image, from an entry state as `NoLeak`'s, enters one.
 -- (The image level is proved, `LinCore.NoCopyImage`; the flat run's, owed.)
+-- T4e: the warning is the CLI's, of the sources (one per module, every setting);
+-- the copy blocks are the setting's image's (`Driver.settingCellCopies`: on
+-- `--vcode`, its table's after the inlining and the core passes).
 ------------------------------------------------------------------------
 
-NoCopy : Set₁
-NoCopy =
-  ∀ (FS : FrameSemantics) (m : Resolved) (srcs : List CompiledSrc) → srcModule Heap false m ≡ inj₂ srcs
+NoCopyAt : Setting → Set₁
+NoCopyAt s =
+  ∀ (FS : FrameSemantics) (io : RegOps) (m : Resolved) (srcs : List CompiledSrc) → srcModule Heap false m ≡ inj₂ srcs
   → ∀ {T : Type} (pm : T <: EffUU) → mainOf srcs ≡ just (T , pm)
   → Once.LinCore.Compile.ImageAndFile.linearSites (fs-numerics FS) (Once.LinCore.Bridge.Program.Build.srcOrder (fs-numerics FS) srcs []) pm ≡ []
   → let module RC = RunContext entry-owner FS (frame-word FS) refl
     in ∀ (fs₀ : FlatMachine.FlatState {FS})
   → RC.EntryLike fs₀ → frame-slots (FlatMachine.FlatState.falloc {FS} fs₀) ≡ 0
-  → Run.CopyFree FS (EmittedImage FS srcs pm)
-      (Once.LinCore.Compile.ImageAndFile.cellCopies (fs-numerics FS) (Once.LinCore.Bridge.Program.Build.srcOrder (fs-numerics FS) srcs []) pm) fs₀
+  → Run.CopyFree FS (EmittedImage FS io s srcs pm) (settingCellCopies s (fs-numerics FS) srcs pm) fs₀
+
+NoCopy : Set₁
+NoCopy = ∀ (s : Setting) → NoCopyAt s

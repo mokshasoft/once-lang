@@ -69,18 +69,16 @@ record Runs : Set₁ where
     resolve-imports : ModuleMap → Module → String ⊎ Resolved
     warnings        : Arch → String → Resolved → List String
     -- the compiler (`once build`)
-    -- (D470: the cell allocator, `--alloc`)
-    assembly        : Bool → Once.CCC.Codegen.AllocExpandClasses.Alloc → Bool → Arch → Resolved → String ⊎ String
-    -- D489: the same without room checks (`--unchecked`; outside the proof)
-    assembly-unchecked : Bool → Once.CCC.Codegen.AllocExpandClasses.Alloc → Bool → Arch → Resolved → String ⊎ String
+    -- (T4e: the driver's dispatch from the flags `--vcode`, `--unchecked`, `--inline`, `--alloc`,
+    -- `--inline-alloc` and the optimizer's, `Driver.assemblyFlags`: the only assembly the CLI runs, so
+    -- every file it writes is a checked setting's, which the resource claims cover, or `--unchecked`'s)
+    assembly        : Bool → Bool → Bool → Once.CCC.Codegen.AllocExpandClasses.Alloc → Bool → Bool → Arch → Resolved → String ⊎ String
     -- the tools beside it (D352)
     signatures      : Resolved → String ⊎ String
     check           : Resolved → String ⊎ ⊤
     dump-ir         : Bool → Resolved → String ⊎ String
     stats           : Bool → Resolved → String ⊎ String
     format          : String → String ⊎ String
-    -- D524: the register lowering's first stage (`--vcode`; experimental, outside the proof)
-    assembly-vcode  : Bool → Bool → Once.CCC.Codegen.AllocExpandClasses.Alloc → Bool → Arch → Resolved → String ⊎ String
     -- plan 0.159 T1: the `--vcode` path's linear core printed (`--dump-core`; a debug print)
     dump-core-vcode : Bool → Bool → Arch → Resolved → String ⊎ String
     -- plan 0.146 B1.7 (D463): the linear core's image, beside master's until its apex is the top
@@ -94,13 +92,11 @@ runs = record
   ; main-ir         = Compile.moduleToIR
   ; resolve-imports = Resolve.resolveImports
   ; warnings        = Warnings.warningsFor
-  ; assembly        = Emit.assemblyCore
-  ; assembly-unchecked = Emit.assemblyCoreᵘ
+  ; assembly        = Emit.assemblyFlags
   ; signatures      = Inspect.signatures
   ; check           = Inspect.check
   ; dump-ir         = Inspect.dumpIR
   ; stats           = Measure.statsOf
   ; format          = Format.formatSource
-  ; assembly-vcode  = Emit.assemblyCoreᵛ
   ; dump-core-vcode = Emit.dumpCoreᵛ
   }

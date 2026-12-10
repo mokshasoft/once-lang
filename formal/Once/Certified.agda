@@ -94,7 +94,10 @@ open import Once.Format.Proof using (VerifiedFormatter; verifiedFormatter)
 open import Once.Inspect.Proof using (VerifiedInspector; verifiedInspector)
 open import Once.Extract.Names.Proof using (VerifiedLoader; verifiedLoader)
 open import Once.Adequacy.SpecCheck using (VerifiedChecker; verifiedChecker)
-open import Once.Implementation using (NoLeak; NoCopy; BoundedStack)
+open import Once.Implementation
+  using (NoLeak; NoCopy; BoundedStack; NoLeakAt; BoundedStackAt; NoCopyAt; Cases; module Cases)
+open import Once.LinCore.Compile.Driver using (Setting; setting; slot; vcode)
+open import Once.LinCore.Compile.SettingImage using (FileAtSetting; file-at)
 import Once.LinCore.StackApex
 import Once.LinCore.Resources.StackBound
 open import Data.Product using (_,_; proj₁; proj₂)
@@ -106,6 +109,47 @@ once-compiler : CorrectCompiler
 once-compiler = SA.spec-compiler SA.bridges
   where
     module SA = SpecApex arch-correctness core-built
+
+-- ★★ Plan 0.159 T4e (the user, 2026-12-09: "NoLeak should be stated over the entire compiler")
+-- — THE RESOURCE CLAIMS OVER THE WHOLE COMPILER, TOP-DOWN. Each claim is stated at every checked
+-- setting (`Implementation.NoLeak`, `BoundedStack`, `NoCopy`), so a claim is its `Cases`, one per
+-- path of the driver. WHAT IS STILL OWED is this record: each field a case not yet proved. It is
+-- data, not a postulate and not a premise (nothing assumes it); `resources` below gives the three
+-- claims at every setting from an inhabitant, the proved cases (`bounded-stack-slot`) discharged.
+-- (The records are over the claims as parameters, instantiated below: a record whose fields are the
+-- `--vcode` claims at concrete settings exhausts the heap checking its declaration, > 4.9 GB.)
+record Owed (NL BS NC : Setting → Set₁) : Set₁ where
+  field
+    -- the slot path: stated, owed (plan 0.123 B.0; the image level of `NoCopy` is proved, D501)
+    no-leak-slot        : ∀ a inl → NL (setting slot a inl)
+    no-copy-slot        : ∀ a inl → NC (setting slot a inl)
+    -- `--vcode` (every inlining choice and allocator setting): owed
+    no-leak-vcode       : ∀ all a inl → NL (setting (vcode all) a inl)
+    bounded-stack-vcode : ∀ all a inl → BS (setting (vcode all) a inl)
+    no-copy-vcode       : ∀ all a inl → NC (setting (vcode all) a inl)
+
+ResourceObligations : Set₁
+ResourceObligations = Owed NoLeakAt BoundedStackAt NoCopyAt
+
+-- the full target: the three claims at every setting
+record Claims (NL BS NC : Set₁) : Set₁ where
+  field
+    no-leak       : NL
+    bounded-stack : BS
+    no-copy       : NC
+
+ResourceClaims : Set₁
+ResourceClaims = Claims NoLeak BoundedStack NoCopy
+
+-- a claim's slot-path cases (over the claim as a parameter: a field at the concrete claim costs 13 s)
+record SlotCases (C : Setting → Set₁) : Set₁ where
+  field
+    at : ∀ a inl → C (setting slot a inl)
+
+-- a claim at every setting from its cases (the driver's paths)
+from-cases : ∀ {C : Setting → Set₁} → Cases C → ∀ s → C s
+from-cases c (setting slot a inl)      = Cases.slot-cases c a inl
+from-cases c (setting (vcode all) a inl) = Cases.vcode-cases c all a inl
 
 record CertifiedBuild : Set₁ where
   field
@@ -127,10 +171,16 @@ record CertifiedBuild : Set₁ where
     -- `once check` accepts exactly the sources the Spec types as a module,
     -- libraries included (`Spec.Source._⊢ᴹ_`, D355)
     checker     : VerifiedChecker
+    -- T4e: the file the CLI writes at every checked setting is built from the
+    -- image the resource claims are about (`LinCore.Compile.SettingImage`)
+    driver-image  : FileAtSetting
     -- the stack never slowly grows: at every step of every run of the emitted
     -- image the frames in use are a static function of where the run is
-    -- (`Implementation.BoundedStack`, plan 0.157 D502, D514)
-    bounded-stack : BoundedStack
+    -- (`Implementation.BoundedStack`, plan 0.157 D502, D514), at every setting of
+    -- the slot path (T4e: its `--vcode` cases are owed, `ResourceObligations`)
+    bounded-stack-slot : SlotCases BoundedStackAt
+    -- T4e: the three resource claims at EVERY setting follow from what they still owe
+    resources     : ResourceObligations → ResourceClaims
 
 -- Plan 0.157 D502 (the user's) — THE STACK NEVER SLOWLY GROWS, PROVED (D514):
 -- at every step the stack in use is exactly the active calls' frames, each a
@@ -139,13 +189,23 @@ record CertifiedBuild : Set₁ where
 -- at `F` or halts (`LinCore.Resources.StackBound`); the emitted image has segments: jumps
 -- stay in their block, nothing falls into an entry, no frame moves
 -- (`LinCore.StackImage`, across the room checks: `LinCore.StackTag`).
-once-bounded-stack : BoundedStack
-once-bounded-stack FS m srcs _ pm _ =
+-- T4e: on the slot path the image does not depend on the allocator's flags (they act below
+-- the claim's events), so one proof covers each of its settings.
+once-bounded-stack-slot : ∀ a inl → BoundedStackAt (setting slot a inl)
+once-bounded-stack-slot a inl FS io m srcs _ pm _ =
   Once.LinCore.Resources.StackBound.F {FS} SA.P ,
   λ fs₀ el z k h →
     let I = SA.bounded fs₀ (proj₁ el) z (proj₁ (proj₂ (proj₂ (proj₂ el)))) (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ el))))) k h
     in record { current = Once.LinCore.Resources.StackBound.Inv.cur I ; saved = Once.LinCore.Resources.StackBound.Inv.svd I }
   where module SA = Once.LinCore.StackApex.At FS srcs pm
+
+-- T4e: the target from the obligations, the slot path's bounded stack discharged by its proof
+once-resources : ResourceObligations → ResourceClaims
+once-resources o = record
+  { no-leak       = from-cases {C = NoLeakAt} (record { slot-cases = Owed.no-leak-slot o ; vcode-cases = Owed.no-leak-vcode o })
+  ; bounded-stack = from-cases {C = BoundedStackAt} (record { slot-cases = once-bounded-stack-slot ; vcode-cases = Owed.bounded-stack-vcode o })
+  ; no-copy       = from-cases {C = NoCopyAt} (record { slot-cases = Owed.no-copy-slot o ; vcode-cases = Owed.no-copy-vcode o })
+  }
 
 -- plan 0.135 S5 — UNCONDITIONAL AGAIN, AND NOT VACUOUS ON THIS ACCOUNT.
 --
@@ -169,7 +229,9 @@ once-certified = record
   ; inspector   = verifiedInspector
   ; loader      = verifiedLoader
   ; checker     = verifiedChecker
-  ; bounded-stack = once-bounded-stack
+  ; driver-image  = file-at
+  ; bounded-stack-slot = record { at = once-bounded-stack-slot }
+  ; resources     = once-resources
   }
 
 -- Plan 0.123 B.0 — THE SECOND CLAIM, STATED AND OWED: the compiler emits no
@@ -178,10 +240,11 @@ once-certified = record
 -- operation into `Void` is exempt).
 --
 -- It is a named statement here, not a hypothesis of `once-certified`, and not
--- yet a field of `CertifiedBuild`. It is FALSE of today's compiler, which
--- emits no free (M4 does): as a premise it would make `once-certified`
--- vacuous, the D213 lesson, and `nonvacuous` could not model it. When it is
--- proved, its proof becomes a field of `CertifiedBuild` beside `correctness`.
+-- yet a field of `CertifiedBuild`: as a premise it would make `once-certified`
+-- vacuous, the D213 lesson, and `nonvacuous` could not model it. T4e: it is
+-- stated at every setting, its cases owed (`ResourceObligations.no-leak-slot`,
+-- `no-leak-vcode`). When they are proved, its proof becomes a field of
+-- `CertifiedBuild` beside `correctness`.
 once-no-leak : Set₁
 once-no-leak = NoLeak
 
@@ -192,7 +255,9 @@ once-no-leak = NoLeak
 -- run of its image no step calls a copy at a type with cells or copies a closure
 -- or a ν (`LinCore.NoCopyImage`, by `LinCore.CopyRun`'s invariant). Owed: the
 -- flat run's form, `Implementation.NoCopy` beside `NoLeak` (D501 route (3),
--- plan 0.157 S2 step 8): a named statement, not a premise, as `once-no-leak`.
+-- plan 0.157 S2 step 8): a named statement, not a premise, as `once-no-leak`;
+-- T4e: at every setting, its cases owed (`ResourceObligations.no-copy-slot`,
+-- `no-copy-vcode`).
 import Once.LinCore.NoCopyImage
 
 once-no-copy : Set₁
