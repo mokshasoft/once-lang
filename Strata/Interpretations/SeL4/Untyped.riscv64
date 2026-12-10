@@ -6,8 +6,9 @@
 # Host's `once_sel4_invoke` (root task only). Every seL4 number is in the
 # block below, checked against the pinned kernel.
 #
-# SigOp ABI: the argument in t0 (Input1; a tuple is one flat block of
-# words, D381), the answer in a0; every other register is preserved.
+# SigOp ABI (`Once.Target.RiscV64.ABI.lp64-riscv64`, D767; plan 0.111
+# S2.1, D769): the argument in a0 (a tuple is one flat block of words,
+# D381), the answer in a0; every other register is preserved.
 #
 # ======================================================================
 
@@ -81,9 +82,8 @@
     SAVE_ALL
     addi    sp, sp, -FRAME
 .if \n == 1
-    sd      t0, ARGS(sp)
+    sd      a0, ARGS(sp)
 .else
-    mv      a0, t0
     addi    a1, sp, ARGS
     li      a2, \n
     call    once_sel4_copy_arg

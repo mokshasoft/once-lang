@@ -427,7 +427,11 @@ x86-32-traceloop = record
   ; ret-call = RTx.ret-call (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-x86-32)
   ; dispatchArith = uncurry (dispatch-arith val-x86-32)
   ; ev-arch = ev-x86-32 ; ArithTable = x86-32-arith-table
-  ; sigop-call = call-sym ; sigop-lowering = λ _ → refl ; sigop-matchCall = λ _ → refl
+  ; sigop-call = call-sym ; sigop-lowering = λ _ _ → refl ; sigop-matchCall = λ _ → refl
+  -- plan 0.111 S2.1 (D769): no moves before an external call: Input1 is the
+  -- convention's argument register here
+  ; ext-setup = λ _ → Data.List.[] ; ext-pre = λ _ s → s ; sigop-lowering-ext = λ _ _ → refl
+  ; ext-moves = λ _ _ _ _ → EI.moves-none
   ; leave-lowering = refl
   ; nonhalt-noncall = nonhalt-noncall
   }

@@ -3,13 +3,12 @@
 #
 # riscv64 implementation of `I.Test.Emit` — the OBSERVABLE test interpretation.
 #
-# Once RV64 convention: the argument arrives in Input1 (t0), NOT a0. The shipped
-# nop `Strata/Interpretations/Test/Emit.riscv64` says a0 in its comment; that is
-# wrong, and it never showed because a nop reads nothing. The emitted call
-# sequence is `ld a0, 8(t0)` / `mv t0, a0` / `call emitF` — the value is in t0.
+# The argument arrives in a0, the convention's argument register
+# (`Once.Target.RiscV64.ABI.lp64-riscv64`, D767); the caller moves it there
+# from Input1 (t0) before the call (plan 0.111 S2.1, D769).
 #
-# Both routines preserve every role register (t0, s1 clos, s2 heap, s3 scratch,
-# s4 count) and return Unit (0) in Output (a0).
+# Both routines preserve every register but a0 (t0, s1 clos, s2 heap, s3/s4)
+# and return Unit (0) in a0.
 
 .text
 
@@ -24,7 +23,7 @@ emit:
     sd      a1, 0(sp)
     sd      a2, 8(sp)
     sd      a7, 16(sp)
-    sd      t0, 24(sp)          # the whole machine word, little-endian
+    sd      a0, 24(sp)          # the whole machine word, little-endian
     li      a0, 1               # fd = stdout
     addi    a1, sp, 24          # buf
     li      a2, 8               # count (the whole word)
@@ -50,15 +49,14 @@ emitF:
     sd      a1, 0(sp)
     sd      a2, 8(sp)
     sd      a7, 16(sp)
-    slli    a0, t0, 1
-    srli    a0, a0, 1           # the magnitude bits
+    sd      a0, 24(sp)          # the word, as passed
+    slli    a1, a0, 1
+    srli    a1, a1, 1           # the magnitude bits
     li      a2, 0x7ff0000000000000
-    bgtu    a0, a2, 1f          # above +inf's pattern: a NaN
-    mv      a0, t0
-    j       2f
-1:  li      a0, 0x7ff8000000000000   # THE NaN's encoding
-2:  sd      a0, 24(sp)          # the word, little-endian in memory
-    li      a0, 1               # fd = stdout
+    bleu    a1, a2, 2f          # not above +inf's pattern: no NaN
+    li      a0, 0x7ff8000000000000   # a NaN: THE NaN's encoding
+    sd      a0, 24(sp)          # the word, little-endian in memory
+2:  li      a0, 1               # fd = stdout
     addi    a1, sp, 24          # buf
     li      a2, 8               # count (the whole word)
     li      a7, 64              # SYS_write

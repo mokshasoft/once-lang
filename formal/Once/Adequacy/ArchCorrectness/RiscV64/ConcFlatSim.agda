@@ -40,7 +40,7 @@ open import Once.CCC.Machine.SMCore using
   (AbstractTrace; instr-load; s-addr-slot; s-addr-at; s-tag; s-const; AbstractReg; instr-ctrl; c-ret; c-start; start-stack-words; instr-room; instr-sigop; module Room)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Target.RiscV64.Syntax using (slots)
-open import Once.Target.RiscV64.PhysReg using (sp; a0)
+open import Once.Target.RiscV64.PhysReg using (sp; a0; a1; t0)
 open import Once.Target.RiscV64.PhysReg using (Reg)
 open import Once.CCC.Target.RiscV64.AbstractToRiscV using (slot-to-disp)
 open import Data.Nat using (ℕ; suc; _+_; _<_; _≤_)
@@ -154,7 +154,7 @@ open import Relation.Binary.PropositionalEquality.Core using (refl; sym; trans; 
 open import Once.CCC.Target.RiscV64.Syntax using
   (Instr; label; ld; sd; add; sub; mul; sltu; addi; li; auipc; lla; lla-sym; mv; beq; bne; jal; jalr; j; ret; call; call-sym; nop; unimp; bgeu-fwd; local-1; bgeu-fwd2; local-2)
 import Once.CCC.Target.RiscV64.Semantics as R
-open import Once.CCC.Target.RiscV64.AbstractToRiscV using (compile-abstract; compile-trace)
+open import Once.CCC.Target.RiscV64.AbstractToRiscV using (compile-abstract; compile-trace; block-answer; ext-move; sigop-code-int; sigop-code-ext)
 open import Once.Adequacy.ArchCorrectness.RiscV64.RegRoles using (riscv64-roles)
 open import Once.Adequacy.ArchCorrectness.RiscV64.FlatComposition FS using
   (is-label?; skip-law; label-hit; label-miss; headView)
@@ -175,7 +175,7 @@ open import Once.Arith.Machine.IR using (mk-block)
 open import Once.Arith.Type using (NInt; NFloat)
 open import Once.CCC.Codegen.StackDepth using (sigop-scratch; sigop-need)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (role-sp; role-clos; role-heap; role-in1; role-out; role-gp)
-open import Data.Nat.Properties using (*-distribʳ-+; *-comm; m≤n+m; m+n≤o⇒n≤o; ≤-trans; +-monoʳ-≤)
+open import Data.Nat.Properties using (*-distribʳ-+; *-comm; m≤n+m; m+n≤o⇒n≤o; ≤-trans; +-monoʳ-≤; +-comm)
 open import Data.Nat using (_*_)
 open import Data.Empty using (⊥-elim)
 open import Once.Arith.Machine.IR using (ArithBlock)
@@ -341,6 +341,28 @@ riscv64-arith-table prog env =
                                 × (∀ {A B} (si : SigOpInfo A B) k → External (sem si) → FlatMachine.fetch {FS} prog k ≡ just (instr-sigop si)
                                      → env (once-symbol-path (SigOpInfo.name si)) ≡ nothing))
 
+------------------------------------------------------------------------
+-- plan 0.111 S2.1 (D769): THE MOVES BEFORE AN EXTERNAL CALL, as the model runs
+-- them (`AbstractToRiscV.ext-move`): a block answer's destination into `a1`,
+-- then the argument into `a0` (`Once.Target.RiscV64.ABI.lp64-riscv64`).
+------------------------------------------------------------------------
+mv-step : Reg → Reg → R.State → R.State
+mv-step rd rs s = record s { regs = R.writeReg (R.State.regs s) rd (R.readReg (R.State.regs s) rs)
+                           ; pc = R.State.pc s + 1 }
+
+ext-pre-at : Data.Bool.Bool → R.State → R.State
+ext-pre-at Data.Bool.true  s = mv-step a0 t0 (mv-step a1 a0 s)
+ext-pre-at Data.Bool.false s = mv-step a0 t0 s
+
+ext-pre-riscv64 : ∀ {A B} → SigOpInfo A B → R.State → R.State
+ext-pre-riscv64 si = ext-pre-at (block-answer (SigOpInfo.conB si))
+
+ext-moves-at : ∀ d prog s → R.State.halted s ≡ Data.Bool.false
+             → EI.Moves FS Reg RTr.matchCall (R.execInstr prog) R.State.halted R.State.pc (ext-move d) s (ext-pre-at d s)
+ext-moves-at Data.Bool.true  prog s h =
+  EI.moves-one refl refl h (+-comm (R.State.pc s) 1) (EI.moves-one refl refl h (+-comm (R.State.pc s + 1) 1) EI.moves-none)
+ext-moves-at Data.Bool.false prog s h = EI.moves-one refl refl h (+-comm (R.State.pc s) 1) EI.moves-none
+
 riscv64-traceloop : EI.TraceLoop FS Reg riscv64-emitter riscv64-machine
 riscv64-traceloop = record
   { Payload = List XInstr × ℕ
@@ -350,7 +372,13 @@ riscv64-traceloop = record
   ; ret-call = RTr.ret-call (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-riscv64)
   ; dispatchArith = uncurry (dispatch-arith val-riscv64)
   ; ev-arch = ev-riscv64 ; ArithTable = riscv64-arith-table
-  ; sigop-call = call-sym ; sigop-lowering = λ _ → refl ; sigop-matchCall = λ _ → refl
+  ; sigop-call = call-sym
+  ; sigop-lowering = λ si int → sigop-code-int int (block-answer (SigOpInfo.conB si)) (once-symbol-path (SigOpInfo.name si))
+  ; ext-setup = λ si → ext-move (block-answer (SigOpInfo.conB si))
+  ; ext-pre = ext-pre-riscv64
+  ; sigop-lowering-ext = λ si ext → sigop-code-ext ext (block-answer (SigOpInfo.conB si)) (once-symbol-path (SigOpInfo.name si))
+  ; ext-moves = λ si prog s h → ext-moves-at (block-answer (SigOpInfo.conB si)) prog s h
+  ; sigop-matchCall = λ _ → refl
   ; leave-lowering = refl
   ; nonhalt-noncall = r-nonhalt-noncall
   }
@@ -667,13 +695,17 @@ postulate
                           → External (sem si)
                           → CompiledCorr hv prog fs s
                           → fetch prog (fpc fs) ≡ just (instr-sigop si)
+                          -- plan 0.111 S2.1 (D769): the same clause, read at the
+                          -- call itself, past the moves into `a1`/`a0`
+                          -- (`ext-pre-riscv64`): no stronger, and no longer false
+                          -- for the argument register (the stubs read `a0`)
                           → (env (once-symbol-path (SigOpInfo.name si)) ≡ nothing)
-                            × (ev (once-symbol-path (SigOpInfo.name si)) s
+                            × (ev (once-symbol-path (SigOpInfo.name si)) (ext-pre-riscv64 si s)
                                 ≡ event-of (instr-sigop si) fs)
                             × CompiledCorr hv prog
                                 (flat-exec-instr (instr-sigop si) prog fs)
                                 (RTr.ret-call (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-riscv64)
-                                   (LocState.ev-log (FlatMachine.FlatState.floc {FS} fs)) (once-symbol-path (SigOpInfo.name si)) s)
+                                   (LocState.ev-log (FlatMachine.FlatState.floc {FS} fs)) (once-symbol-path (SigOpInfo.name si)) (ext-pre-riscv64 si s))
 
 ------------------------------------------------------------------------
 -- Plan 0.129 B5: THE LOOKUP HALF IS A THEOREM. A compiler-owned SigOp of the
@@ -791,7 +823,11 @@ arith-sigop-run {hv} env prog fs s si r t int cc ftq rm h pl hit
   sigop-arith-step prog fs s (uncurry (dispatch-arith val-riscv64) (AE.block-payload b) s) si r int (block-not-in-memory bo) cc ftq h rm
     (arith-dispatch-run {hv} prog fs s si r int cc ftq rm h b bo) refl
     (trans (cong suc (pc-off cc))
-           (sym (trans (blk-off-suc prog (fpc fs) (instr-sigop si) ftq) (+-comm (blk-off prog (fpc fs)) 1))))
+           (sym (trans (blk-off-suc prog (fpc fs) (instr-sigop si) ftq)
+                       -- plan 0.111 S2.1: an internal SigOp's block is its one call
+                       (trans (cong (blk-off prog (fpc fs) +_)
+                                    (cong length (sigop-code-int int (block-answer (SigOpInfo.conB si)) (once-symbol-path (SigOpInfo.name si)))))
+                              (+-comm (blk-off prog (fpc fs)) 1)))))
 
 arith-sigop-contract : ∀ {hv : HeapView} (env : EE.RT.ArithEnv) prog fs s {A B} (si : SigOpInfo A B)
                      → RLr.RunLow o FS slot-size word-eq prog fs

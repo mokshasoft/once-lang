@@ -273,7 +273,7 @@ d_ext'45'sym'45'asm_146 v0
              du_ext'45'at'45'asm_118
              (coe MAlonzo.Code.Once.SigOp.Info.d_sem_118 (coe v3))
              (coe
-                MAlonzo.Code.Once.Target.SymbolValid.d_once'45'symbol'45'path'45'asm_234
+                MAlonzo.Code.Once.Target.SymbolValid.d_once'45'symbol'45'path'45'asm_232
                 (coe MAlonzo.Code.Once.SigOp.Info.d_name_116 (coe v3)))
       MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'save'45'closure'45'reg_3008
         -> coe MAlonzo.Code.Data.List.Relation.Unary.All.C_'91''93'_50

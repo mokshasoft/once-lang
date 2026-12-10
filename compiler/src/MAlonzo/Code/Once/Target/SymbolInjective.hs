@@ -22,6 +22,7 @@ import qualified MAlonzo.Code.Agda.Builtin.Equality
 import qualified MAlonzo.Code.Agda.Builtin.List
 import qualified MAlonzo.Code.Agda.Builtin.Sigma
 import qualified MAlonzo.Code.Agda.Builtin.String
+import qualified MAlonzo.Code.Data.Bool.ListAction
 import qualified MAlonzo.Code.Data.Char.Properties
 import qualified MAlonzo.Code.Data.Digit
 import qualified MAlonzo.Code.Data.Empty
@@ -35,27 +36,141 @@ import qualified MAlonzo.Code.Data.Nat.DivMod
 import qualified MAlonzo.Code.Data.Nat.Show
 import qualified MAlonzo.Code.Data.Sum.Base
 import qualified MAlonzo.Code.Induction.WellFounded
+import qualified MAlonzo.Code.Once.Name.Chars
 import qualified MAlonzo.Code.Once.Spec.Name
 import qualified MAlonzo.Code.Once.Target.Symbol
 import qualified MAlonzo.Code.Relation.Nullary.Decidable.Core
 
+-- Once.Target.SymbolInjective.decDigits
+d_decDigits_6 :: [MAlonzo.Code.Agda.Builtin.Char.T_Char_6]
+d_decDigits_6
+  = coe
+      MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe '0')
+      (coe
+         MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe '1')
+         (coe
+            MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe '2')
+            (coe
+               MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe '3')
+               (coe
+                  MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe '4')
+                  (coe
+                     MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe '5')
+                     (coe
+                        MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe '6')
+                        (coe
+                           MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe '7')
+                           (coe
+                              MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe '8')
+                              (coe
+                                 MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe '9')
+                                 (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))))))))))
+-- Once.Target.SymbolInjective.isDecDigit
+d_isDecDigit_8 :: MAlonzo.Code.Agda.Builtin.Char.T_Char_6 -> Bool
+d_isDecDigit_8 v0
+  = coe
+      MAlonzo.Code.Data.Bool.ListAction.du_any_14
+      (coe
+         (\ v1 ->
+            eqInt
+              (coe MAlonzo.Code.Once.Name.Chars.d_toNat_6 v0)
+              (coe MAlonzo.Code.Once.Name.Chars.d_toNat_6 v1)))
+      (coe d_decDigits_6)
 -- Once.Target.SymbolInjective.IsDigitC
-d_IsDigitC_6 :: MAlonzo.Code.Agda.Builtin.Char.T_Char_6 -> ()
-d_IsDigitC_6 = erased
+d_IsDigitC_14 :: MAlonzo.Code.Agda.Builtin.Char.T_Char_6 -> ()
+d_IsDigitC_14 = erased
 -- Once.Target.SymbolInjective.NotDigitC
-d_NotDigitC_10 :: MAlonzo.Code.Agda.Builtin.Char.T_Char_6 -> ()
-d_NotDigitC_10 = erased
+d_NotDigitC_18 :: MAlonzo.Code.Agda.Builtin.Char.T_Char_6 -> ()
+d_NotDigitC_18 = erased
+-- Once.Target.SymbolInjective.among-elim
+d_among'45'elim_30 ::
+  (MAlonzo.Code.Agda.Builtin.Char.T_Char_6 -> ()) ->
+  MAlonzo.Code.Agda.Builtin.Char.T_Char_6 ->
+  [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] ->
+  MAlonzo.Code.Data.List.Relation.Unary.All.T_All_44 ->
+  MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 -> AgdaAny
+d_among'45'elim_30 ~v0 v1 v2 v3 ~v4 = du_among'45'elim_30 v1 v2 v3
+du_among'45'elim_30 ::
+  MAlonzo.Code.Agda.Builtin.Char.T_Char_6 ->
+  [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] ->
+  MAlonzo.Code.Data.List.Relation.Unary.All.T_All_44 -> AgdaAny
+du_among'45'elim_30 v0 v1 v2
+  = case coe v1 of
+      (:) v3 v4
+        -> case coe v2 of
+             MAlonzo.Code.Data.List.Relation.Unary.All.C__'8759'__60 v7 v8
+               -> coe
+                    du_at_58 (coe v0) (coe v4) (coe v7) (coe v8)
+                    (coe
+                       eqInt (coe MAlonzo.Code.Once.Name.Chars.d_toNat_6 v0)
+                       (coe MAlonzo.Code.Once.Name.Chars.d_toNat_6 v3))
+             _ -> MAlonzo.RTE.mazUnreachableError
+      _ -> MAlonzo.RTE.mazUnreachableError
+-- Once.Target.SymbolInjective._.at
+d_at_58 ::
+  (MAlonzo.Code.Agda.Builtin.Char.T_Char_6 -> ()) ->
+  MAlonzo.Code.Agda.Builtin.Char.T_Char_6 ->
+  MAlonzo.Code.Agda.Builtin.Char.T_Char_6 ->
+  [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] ->
+  AgdaAny ->
+  MAlonzo.Code.Data.List.Relation.Unary.All.T_All_44 ->
+  MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
+  Bool ->
+  MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
+  MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 -> AgdaAny
+d_at_58 ~v0 v1 ~v2 v3 v4 v5 ~v6 v7 ~v8 ~v9
+  = du_at_58 v1 v3 v4 v5 v7
+du_at_58 ::
+  MAlonzo.Code.Agda.Builtin.Char.T_Char_6 ->
+  [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] ->
+  AgdaAny ->
+  MAlonzo.Code.Data.List.Relation.Unary.All.T_All_44 ->
+  Bool -> AgdaAny
+du_at_58 v0 v1 v2 v3 v4
+  = if coe v4
+      then coe v2
+      else coe du_among'45'elim_30 (coe v0) (coe v1) (coe v3)
+-- Once.Target.SymbolInjective.digit-elim
+d_digit'45'elim_68 ::
+  (MAlonzo.Code.Agda.Builtin.Char.T_Char_6 -> ()) ->
+  MAlonzo.Code.Data.List.Relation.Unary.All.T_All_44 ->
+  MAlonzo.Code.Agda.Builtin.Char.T_Char_6 ->
+  MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 -> AgdaAny
+d_digit'45'elim_68 ~v0 v1 v2 = du_digit'45'elim_68 v1 v2
+du_digit'45'elim_68 ::
+  MAlonzo.Code.Data.List.Relation.Unary.All.T_All_44 ->
+  MAlonzo.Code.Agda.Builtin.Char.T_Char_6 ->
+  MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 -> AgdaAny
+du_digit'45'elim_68 v0 v1 v2
+  = coe du_among'45'elim_30 (coe v1) (coe d_decDigits_6) (coe v0)
 -- Once.Target.SymbolInjective.alpha⇒¬digit
-d_alpha'8658''172'digit_16
-  = error
-      "MAlonzo Runtime Error: postulate evaluated: Once.Target.SymbolInjective.alpha\8658\172digit"
+d_alpha'8658''172'digit_78 ::
+  MAlonzo.Code.Agda.Builtin.Char.T_Char_6 ->
+  MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
+  MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
+d_alpha'8658''172'digit_78 = erased
+-- Once.Target.SymbolInjective._.f≢t
+d_f'8802't_88 ::
+  MAlonzo.Code.Agda.Builtin.Char.T_Char_6 ->
+  MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
+  MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
+  MAlonzo.Code.Data.Irrelevant.T_Irrelevant_20
+d_f'8802't_88 = erased
+-- Once.Target.SymbolInjective._.at
+d_at_92 ::
+  MAlonzo.Code.Agda.Builtin.Char.T_Char_6 ->
+  MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
+  Bool ->
+  MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
+  MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
+d_at_92 = erased
 -- Once.Target.SymbolInjective.showDigit10-isDigit
-d_showDigit10'45'isDigit_20 ::
+d_showDigit10'45'isDigit_102 ::
   MAlonzo.Code.Data.Fin.Base.T_Fin_10 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_showDigit10'45'isDigit_20 = erased
+d_showDigit10'45'isDigit_102 = erased
 -- Once.Target.SymbolInjective.unescape-aux
-d_unescape'45'aux_24 ::
+d_unescape'45'aux_106 ::
   MAlonzo.Code.Agda.Builtin.Char.T_Char_6 ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
@@ -65,7 +180,7 @@ d_unescape'45'aux_24 ::
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   MAlonzo.Code.Agda.Builtin.Char.T_Char_6
-d_unescape'45'aux_24 v0 v1 v2 v3 v4 v5 v6 v7
+d_unescape'45'aux_106 v0 v1 v2 v3 v4 v5 v6 v7
   = case coe v1 of
       MAlonzo.Code.Relation.Nullary.Decidable.Core.C__because__32 v8 v9
         -> if coe v8
@@ -140,12 +255,12 @@ d_unescape'45'aux_24 v0 v1 v2 v3 v4 v5 v6 v7
                        _ -> MAlonzo.RTE.mazUnreachableError)
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.Target.SymbolInjective.unescape
-d_unescape_42 ::
+d_unescape_124 ::
   MAlonzo.Code.Agda.Builtin.Char.T_Char_6 ->
   MAlonzo.Code.Agda.Builtin.Char.T_Char_6
-d_unescape_42 v0
+d_unescape_124 v0
   = coe
-      d_unescape'45'aux_24 (coe v0)
+      d_unescape'45'aux_106 (coe v0)
       (coe
          MAlonzo.Code.Data.Char.Properties.d__'8799'__14 (coe v0) (coe 'z'))
       (coe
@@ -161,31 +276,31 @@ d_unescape_42 v0
       (coe
          MAlonzo.Code.Data.Char.Properties.d__'8799'__14 (coe v0) (coe 'd'))
 -- Once.Target.SymbolInjective.TagEsc
-d_TagEsc_46 ::
+d_TagEsc_128 ::
   MAlonzo.Code.Agda.Builtin.Char.T_Char_6 ->
   [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] -> ()
-d_TagEsc_46 = erased
+d_TagEsc_128 = erased
 -- Once.Target.SymbolInjective.GenEsc
-d_GenEsc_54 ::
+d_GenEsc_136 ::
   MAlonzo.Code.Agda.Builtin.Char.T_Char_6 ->
   [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] -> ()
-d_GenEsc_54 = erased
+d_GenEsc_136 = erased
 -- Once.Target.SymbolInjective.OrdChar
-d_OrdChar_60 ::
+d_OrdChar_142 ::
   MAlonzo.Code.Agda.Builtin.Char.T_Char_6 ->
   [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] -> ()
-d_OrdChar_60 = erased
+d_OrdChar_142 = erased
 -- Once.Target.SymbolInjective.ZClass
-d_ZClass_66 ::
+d_ZClass_148 ::
   MAlonzo.Code.Agda.Builtin.Char.T_Char_6 ->
   [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] -> ()
-d_ZClass_66 = erased
+d_ZClass_148 = erased
 -- Once.Target.SymbolInjective.toList-showNat′
-d_toList'45'showNat'8242'_74 ::
+d_toList'45'showNat'8242'_156 ::
   Integer -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_toList'45'showNat'8242'_74 = erased
+d_toList'45'showNat'8242'_156 = erased
 -- Once.Target.SymbolInjective.zec-class-aux
-d_zec'45'class'45'aux_96 ::
+d_zec'45'class'45'aux_178 ::
   MAlonzo.Code.Agda.Builtin.Char.T_Char_6 ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
@@ -195,9 +310,9 @@ d_zec'45'class'45'aux_96 ::
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Bool -> MAlonzo.Code.Data.Sum.Base.T__'8846'__30
-d_zec'45'class'45'aux_96 ~v0 v1 v2 v3 v4 v5 v6 v7 v8
-  = du_zec'45'class'45'aux_96 v1 v2 v3 v4 v5 v6 v7 v8
-du_zec'45'class'45'aux_96 ::
+d_zec'45'class'45'aux_178 ~v0 v1 v2 v3 v4 v5 v6 v7 v8
+  = du_zec'45'class'45'aux_178 v1 v2 v3 v4 v5 v6 v7 v8
+du_zec'45'class'45'aux_178 ::
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
@@ -206,7 +321,7 @@ du_zec'45'class'45'aux_96 ::
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Bool -> MAlonzo.Code.Data.Sum.Base.T__'8846'__30
-du_zec'45'class'45'aux_96 v0 v1 v2 v3 v4 v5 v6 v7
+du_zec'45'class'45'aux_178 v0 v1 v2 v3 v4 v5 v6 v7
   = case coe v0 of
       MAlonzo.Code.Relation.Nullary.Decidable.Core.C__because__32 v8 v9
         -> if coe v8
@@ -370,12 +485,12 @@ du_zec'45'class'45'aux_96 v0 v1 v2 v3 v4 v5 v6 v7
                        _ -> MAlonzo.RTE.mazUnreachableError)
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.Target.SymbolInjective.zec-class
-d_zec'45'class_138 ::
+d_zec'45'class_220 ::
   MAlonzo.Code.Agda.Builtin.Char.T_Char_6 ->
   MAlonzo.Code.Data.Sum.Base.T__'8846'__30
-d_zec'45'class_138 v0
+d_zec'45'class_220 v0
   = coe
-      du_zec'45'class'45'aux_96
+      du_zec'45'class'45'aux_178
       (coe
          MAlonzo.Code.Data.Char.Properties.d__'8799'__14 (coe v0) (coe 'z'))
       (coe
@@ -394,44 +509,44 @@ d_zec'45'class_138 v0
       (coe
          MAlonzo.Code.Once.Target.Symbol.d_symbol'45'char'63'_10 (coe v0))
 -- Once.Target.SymbolInjective.zencL
-d_zencL_142 ::
+d_zencL_224 ::
   [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] ->
   [MAlonzo.Code.Agda.Builtin.Char.T_Char_6]
-d_zencL_142
+d_zencL_224
   = coe
       MAlonzo.Code.Data.List.Base.du_concatMap_246
       (coe MAlonzo.Code.Once.Target.Symbol.d_z'45'encode'45'char_36)
 -- Once.Target.SymbolInjective.cons≢[]
-d_cons'8802''91''93'_150 ::
+d_cons'8802''91''93'_232 ::
   () ->
   AgdaAny ->
   [AgdaAny] ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Data.Irrelevant.T_Irrelevant_20
-d_cons'8802''91''93'_150 = erased
+d_cons'8802''91''93'_232 = erased
 -- Once.Target.SymbolInjective.false≢true
-d_false'8802'true_152 ::
+d_false'8802'true_234 ::
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Data.Irrelevant.T_Irrelevant_20
-d_false'8802'true_152 = erased
+d_false'8802'true_234 = erased
 -- Once.Target.SymbolInjective.all-digits-mapped
-d_all'45'digits'45'mapped_156 ::
+d_all'45'digits'45'mapped_238 ::
   [MAlonzo.Code.Data.Fin.Base.T_Fin_10] ->
   MAlonzo.Code.Data.List.Relation.Unary.All.T_All_44
-d_all'45'digits'45'mapped_156 v0
+d_all'45'digits'45'mapped_238 v0
   = case coe v0 of
       [] -> coe MAlonzo.Code.Data.List.Relation.Unary.All.C_'91''93'_50
       (:) v1 v2
         -> coe
              MAlonzo.Code.Data.List.Relation.Unary.All.C__'8759'__60 erased
-             (d_all'45'digits'45'mapped_156 (coe v2))
+             (d_all'45'digits'45'mapped_238 (coe v2))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.Target.SymbolInjective.charsInBase-all-digits
-d_charsInBase'45'all'45'digits_164 ::
+d_charsInBase'45'all'45'digits_246 ::
   Integer -> MAlonzo.Code.Data.List.Relation.Unary.All.T_All_44
-d_charsInBase'45'all'45'digits_164 v0
+d_charsInBase'45'all'45'digits_246 v0
   = coe
-      d_all'45'digits'45'mapped_156
+      d_all'45'digits'45'mapped_238
       (coe
          MAlonzo.Code.Data.List.Base.du_foldl_230
          (coe
@@ -504,39 +619,39 @@ d_charsInBase'45'all'45'digits_164 v0
                                               MAlonzo.Code.Data.Fin.Base.du_toℕ_18
                                               (coe v4))))))))))))
 -- Once.Target.SymbolInjective.∨-true-split
-d_'8744''45'true'45'split_172 ::
+d_'8744''45'true'45'split_254 ::
   Bool ->
   Bool ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Data.Sum.Base.T__'8846'__30
-d_'8744''45'true'45'split_172 v0 v1 ~v2
-  = du_'8744''45'true'45'split_172 v0 v1
-du_'8744''45'true'45'split_172 ::
+d_'8744''45'true'45'split_254 v0 v1 ~v2
+  = du_'8744''45'true'45'split_254 v0 v1
+du_'8744''45'true'45'split_254 ::
   Bool -> Bool -> MAlonzo.Code.Data.Sum.Base.T__'8846'__30
-du_'8744''45'true'45'split_172 v0 v1
+du_'8744''45'true'45'split_254 v0 v1
   = if coe v0
       then coe MAlonzo.Code.Data.Sum.Base.C_inj'8321'_38 erased
       else coe
              seq (coe v1) (coe MAlonzo.Code.Data.Sum.Base.C_inj'8322'_42 erased)
 -- Once.Target.SymbolInjective.identStart⇒¬digit
-d_identStart'8658''172'digit_178 ::
+d_identStart'8658''172'digit_260 ::
   MAlonzo.Code.Agda.Builtin.Char.T_Char_6 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_identStart'8658''172'digit_178 = erased
+d_identStart'8658''172'digit_260 = erased
 -- Once.Target.SymbolInjective._.go
-d_go_188 ::
+d_go_270 ::
   MAlonzo.Code.Agda.Builtin.Char.T_Char_6 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Data.Sum.Base.T__'8846'__30 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_go_188 = erased
+d_go_270 = erased
 -- Once.Target.SymbolInjective.HeadNotDigit
-d_HeadNotDigit_194 ::
+d_HeadNotDigit_276 ::
   [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] -> ()
-d_HeadNotDigit_194 = erased
+d_HeadNotDigit_276 = erased
 -- Once.Target.SymbolInjective.digit-prefix-unique
-d_digit'45'prefix'45'unique_206 ::
+d_digit'45'prefix'45'unique_288 ::
   [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] ->
   [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] ->
   [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] ->
@@ -547,16 +662,16 @@ d_digit'45'prefix'45'unique_206 ::
   AgdaAny ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_digit'45'prefix'45'unique_206 v0 v1 ~v2 ~v3 v4 v5 ~v6 ~v7 v8
-  = du_digit'45'prefix'45'unique_206 v0 v1 v4 v5 v8
-du_digit'45'prefix'45'unique_206 ::
+d_digit'45'prefix'45'unique_288 v0 v1 ~v2 ~v3 v4 v5 ~v6 ~v7 v8
+  = du_digit'45'prefix'45'unique_288 v0 v1 v4 v5 v8
+du_digit'45'prefix'45'unique_288 ::
   [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] ->
   [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] ->
   MAlonzo.Code.Data.List.Relation.Unary.All.T_All_44 ->
   MAlonzo.Code.Data.List.Relation.Unary.All.T_All_44 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-du_digit'45'prefix'45'unique_206 v0 v1 v2 v3 v4
+du_digit'45'prefix'45'unique_288 v0 v1 v2 v3 v4
   = case coe v0 of
       []
         -> case coe v1 of
@@ -581,14 +696,14 @@ du_digit'45'prefix'45'unique_206 v0 v1 v2 v3 v4
                                   (coe
                                      MAlonzo.Code.Agda.Builtin.Sigma.d_snd_30
                                      (coe
-                                        du_digit'45'prefix'45'unique_206 (coe v6) (coe v8) (coe v12)
+                                        du_digit'45'prefix'45'unique_288 (coe v6) (coe v8) (coe v12)
                                         (coe v16) erased))
                            _ -> MAlonzo.RTE.mazUnreachableError
                     _ -> MAlonzo.RTE.mazUnreachableError
              _ -> MAlonzo.RTE.mazUnreachableError
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.Target.SymbolInjective.len-prefix-cancel
-d_len'45'prefix'45'cancel_280 ::
+d_len'45'prefix'45'cancel_362 ::
   [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] ->
   [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] ->
   [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] ->
@@ -596,14 +711,14 @@ d_len'45'prefix'45'cancel_280 ::
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_len'45'prefix'45'cancel_280 v0 v1 ~v2 ~v3 ~v4 v5
-  = du_len'45'prefix'45'cancel_280 v0 v1 v5
-du_len'45'prefix'45'cancel_280 ::
+d_len'45'prefix'45'cancel_362 v0 v1 ~v2 ~v3 ~v4 v5
+  = du_len'45'prefix'45'cancel_362 v0 v1 v5
+du_len'45'prefix'45'cancel_362 ::
   [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] ->
   [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-du_len'45'prefix'45'cancel_280 v0 v1 v2
+du_len'45'prefix'45'cancel_362 v0 v1 v2
   = case coe v0 of
       []
         -> coe
@@ -616,11 +731,11 @@ du_len'45'prefix'45'cancel_280 v0 v1 v2
                     MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32 erased
                     (coe
                        MAlonzo.Code.Agda.Builtin.Sigma.d_snd_30
-                       (coe du_len'45'prefix'45'cancel_280 (coe v4) (coe v6) erased))
+                       (coe du_len'45'prefix'45'cancel_362 (coe v4) (coe v6) erased))
              _ -> MAlonzo.RTE.mazUnreachableError
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.Target.SymbolInjective._.cong-pred
-d_cong'45'pred_312 ::
+d_cong'45'pred_394 ::
   MAlonzo.Code.Agda.Builtin.Char.T_Char_6 ->
   [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] ->
   MAlonzo.Code.Agda.Builtin.Char.T_Char_6 ->
@@ -633,33 +748,33 @@ d_cong'45'pred_312 ::
   Integer ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_cong'45'pred_312 = erased
+d_cong'45'pred_394 = erased
 -- Once.Target.SymbolInjective.zenc++-nonempty
-d_zenc'43''43''45'nonempty_326 ::
+d_zenc'43''43''45'nonempty_408 ::
   MAlonzo.Code.Agda.Builtin.Char.T_Char_6 ->
   MAlonzo.Code.Data.Sum.Base.T__'8846'__30 ->
   [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Data.Irrelevant.T_Irrelevant_20
-d_zenc'43''43''45'nonempty_326 = erased
+d_zenc'43''43''45'nonempty_408 = erased
 -- Once.Target.SymbolInjective.gen-split
-d_gen'45'split_368 ::
+d_gen'45'split_450 ::
   MAlonzo.Code.Agda.Builtin.Char.T_Char_6 ->
   MAlonzo.Code.Agda.Builtin.Char.T_Char_6 ->
   [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] ->
   [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_gen'45'split_368 ~v0 ~v1 ~v2 ~v3 ~v4 = du_gen'45'split_368
-du_gen'45'split_368 :: MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-du_gen'45'split_368
+d_gen'45'split_450 ~v0 ~v1 ~v2 ~v3 ~v4 = du_gen'45'split_450
+du_gen'45'split_450 :: MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
+du_gen'45'split_450
   = coe
       MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32 erased
       (coe
          MAlonzo.Code.Agda.Builtin.Sigma.d_snd_30
          (coe MAlonzo.Code.Data.List.Properties.du_'8759''45'injective_48))
 -- Once.Target.SymbolInjective.consStep
-d_consStep_394 ::
+d_consStep_476 ::
   MAlonzo.Code.Agda.Builtin.Char.T_Char_6 ->
   MAlonzo.Code.Agda.Builtin.Char.T_Char_6 ->
   [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] ->
@@ -668,12 +783,12 @@ d_consStep_394 ::
   MAlonzo.Code.Data.Sum.Base.T__'8846'__30 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_consStep_394 ~v0 ~v1 ~v2 ~v3 v4 v5 ~v6 = du_consStep_394 v4 v5
-du_consStep_394 ::
+d_consStep_476 ~v0 ~v1 ~v2 ~v3 v4 v5 ~v6 = du_consStep_476 v4 v5
+du_consStep_476 ::
   MAlonzo.Code.Data.Sum.Base.T__'8846'__30 ->
   MAlonzo.Code.Data.Sum.Base.T__'8846'__30 ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-du_consStep_394 v0 v1
+du_consStep_476 v0 v1
   = case coe v0 of
       MAlonzo.Code.Data.Sum.Base.C_inj'8321'_38 v2
         -> case coe v2 of
@@ -728,7 +843,7 @@ du_consStep_394 v0 v1
                     MAlonzo.Code.Data.Sum.Base.C_inj'8322'_42 v4
                       -> case coe v4 of
                            MAlonzo.Code.Data.Sum.Base.C_inj'8321'_38 v5
-                             -> coe du_gen'45'split_368
+                             -> coe du_gen'45'split_450
                            MAlonzo.Code.Data.Sum.Base.C_inj'8322'_42 v5
                              -> coe
                                   seq (coe v5) (coe MAlonzo.Code.Data.Empty.du_'8869''45'elim_12)
@@ -758,102 +873,81 @@ du_consStep_394 v0 v1
              _ -> MAlonzo.RTE.mazUnreachableError
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.Target.SymbolInjective.zencL-inj
-d_zencL'45'inj_608 ::
+d_zencL'45'inj_690 ::
   [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] ->
   [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_zencL'45'inj_608 = erased
+d_zencL'45'inj_690 = erased
 -- Once.Target.SymbolInjective.ValidIdentChars
-d_ValidIdentChars_638 ::
+d_ValidIdentChars_720 ::
   [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] -> ()
-d_ValidIdentChars_638 = erased
+d_ValidIdentChars_720 = erased
 -- Once.Target.SymbolInjective.OpNameChars
-d_OpNameChars_646 ::
+d_OpNameChars_728 ::
   [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] -> ()
-d_OpNameChars_646 = erased
+d_OpNameChars_728 = erased
 -- Once.Target.SymbolInjective.NameChars
-d_NameChars_654 :: [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] -> ()
-d_NameChars_654 = erased
+d_NameChars_736 :: [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] -> ()
+d_NameChars_736 = erased
 -- Once.Target.SymbolInjective.opName⇒¬digit
-d_opName'8658''172'digit_660 ::
+d_opName'8658''172'digit_742 ::
   MAlonzo.Code.Agda.Builtin.Char.T_Char_6 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_opName'8658''172'digit_660 = erased
--- Once.Target.SymbolInjective._.go
-d_go_674 ::
-  MAlonzo.Code.Agda.Builtin.Char.T_Char_6 ->
-  [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] ->
-  MAlonzo.Code.Data.List.Relation.Unary.All.T_All_44 ->
-  MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
-  MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_go_674 = erased
--- Once.Target.SymbolInjective._._.at
-d_at_694 ::
-  MAlonzo.Code.Agda.Builtin.Char.T_Char_6 ->
-  MAlonzo.Code.Agda.Builtin.Char.T_Char_6 ->
-  [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] ->
-  MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
-  MAlonzo.Code.Data.List.Relation.Unary.All.T_All_44 ->
-  MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
-  Bool ->
-  MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
-  MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
-  MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_at_694 = erased
+d_opName'8658''172'digit_742 = erased
 -- Once.Target.SymbolInjective.mangL
-d_mangL_700 ::
+d_mangL_748 ::
   [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] ->
   [MAlonzo.Code.Agda.Builtin.Char.T_Char_6]
-d_mangL_700 v0
+d_mangL_748 v0
   = coe
       MAlonzo.Code.Data.List.Base.du__'43''43'__32
       (coe
          MAlonzo.Code.Data.Nat.Show.du_charsInBase_64 (coe (10 :: Integer))
          (coe
-            MAlonzo.Code.Data.List.Base.du_length_268 (coe d_zencL_142 v0)))
-      (coe d_zencL_142 v0)
+            MAlonzo.Code.Data.List.Base.du_length_268 (coe d_zencL_224 v0)))
+      (coe d_zencL_224 v0)
 -- Once.Target.SymbolInjective.Peel
-d_Peel_704 :: [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] -> ()
-d_Peel_704 = erased
+d_Peel_752 :: [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] -> ()
+d_Peel_752 = erased
 -- Once.Target.SymbolInjective.zencL-vic
-d_zencL'45'vic_714 ::
+d_zencL'45'vic_762 ::
   [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] ->
   MAlonzo.Code.Data.Sum.Base.T__'8846'__30 ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_zencL'45'vic_714 v0 ~v1 = du_zencL'45'vic_714 v0
-du_zencL'45'vic_714 ::
+d_zencL'45'vic_762 v0 ~v1 = du_zencL'45'vic_762 v0
+du_zencL'45'vic_762 ::
   [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-du_zencL'45'vic_714 v0
+du_zencL'45'vic_762 v0
   = case coe v0 of
       (:) v1 v2
         -> coe
-             du_go_736 (coe v1) (coe v2) (coe d_zec'45'class_138 (coe v1))
+             du_go_784 (coe v1) (coe v2) (coe d_zec'45'class_220 (coe v1))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.Target.SymbolInjective._.head¬digit
-d_head'172'digit_726 ::
+d_head'172'digit_774 ::
   MAlonzo.Code.Agda.Builtin.Char.T_Char_6 ->
   [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] ->
   MAlonzo.Code.Data.Sum.Base.T__'8846'__30 ->
   MAlonzo.Code.Data.Sum.Base.T__'8846'__30 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_head'172'digit_726 = erased
+d_head'172'digit_774 = erased
 -- Once.Target.SymbolInjective._.go
-d_go_736 ::
+d_go_784 ::
   MAlonzo.Code.Agda.Builtin.Char.T_Char_6 ->
   [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] ->
   MAlonzo.Code.Data.Sum.Base.T__'8846'__30 ->
   MAlonzo.Code.Data.Sum.Base.T__'8846'__30 ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_go_736 v0 v1 ~v2 v3 = du_go_736 v0 v1 v3
-du_go_736 ::
+d_go_784 v0 v1 ~v2 v3 = du_go_784 v0 v1 v3
+du_go_784 ::
   MAlonzo.Code.Agda.Builtin.Char.T_Char_6 ->
   [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] ->
   MAlonzo.Code.Data.Sum.Base.T__'8846'__30 ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-du_go_736 v0 v1 v2
+du_go_784 v0 v1 v2
   = case coe v2 of
       MAlonzo.Code.Data.Sum.Base.C_inj'8321'_38 v3
         -> case coe v3 of
@@ -866,7 +960,7 @@ du_go_736 v0 v1 v2
                           MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
                           (coe
                              MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe v4)
-                             (coe d_zencL_142 v1))
+                             (coe d_zencL_224 v1))
                           (coe MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32 erased erased)))
              _ -> MAlonzo.RTE.mazUnreachableError
       MAlonzo.Code.Data.Sum.Base.C_inj'8322'_42 v3
@@ -889,7 +983,7 @@ du_go_736 v0 v1 v2
                                 (coe
                                    MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe '_')
                                    (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))))
-                          (coe d_zencL_142 v1))
+                          (coe d_zencL_224 v1))
                        (coe MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32 erased erased))
              MAlonzo.Code.Data.Sum.Base.C_inj'8322'_42 v4
                -> coe
@@ -897,57 +991,57 @@ du_go_736 v0 v1 v2
                     (coe
                        MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32 (coe v0)
                        (coe
-                          MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32 (coe d_zencL_142 v1)
+                          MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32 (coe d_zencL_224 v1)
                           (coe MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32 erased erased)))
              _ -> MAlonzo.RTE.mazUnreachableError
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.Target.SymbolInjective.zencL-suffix-headND
-d_zencL'45'suffix'45'headND_756 ::
+d_zencL'45'suffix'45'headND_804 ::
   [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] ->
   [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 -> AgdaAny
-d_zencL'45'suffix'45'headND_756 ~v0 ~v1 v2
-  = du_zencL'45'suffix'45'headND_756 v2
-du_zencL'45'suffix'45'headND_756 ::
+d_zencL'45'suffix'45'headND_804 ~v0 ~v1 v2
+  = du_zencL'45'suffix'45'headND_804 v2
+du_zencL'45'suffix'45'headND_804 ::
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 -> AgdaAny
-du_zencL'45'suffix'45'headND_756 v0
+du_zencL'45'suffix'45'headND_804 v0
   = coe
       MAlonzo.Code.Agda.Builtin.Sigma.d_snd_30
       (coe
          MAlonzo.Code.Agda.Builtin.Sigma.d_snd_30
          (coe MAlonzo.Code.Agda.Builtin.Sigma.d_snd_30 (coe v0)))
 -- Once.Target.SymbolInjective.++-cons-≢[]
-d_'43''43''45'cons'45''8802''91''93'_780 ::
+d_'43''43''45'cons'45''8802''91''93'_828 ::
   [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] ->
   MAlonzo.Code.Agda.Builtin.Char.T_Char_6 ->
   [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Data.Irrelevant.T_Irrelevant_20
-d_'43''43''45'cons'45''8802''91''93'_780 = erased
+d_'43''43''45'cons'45''8802''91''93'_828 = erased
 -- Once.Target.SymbolInjective.mangL-nonempty
-d_mangL'45'nonempty_788 ::
+d_mangL'45'nonempty_836 ::
   [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Data.Irrelevant.T_Irrelevant_20
-d_mangL'45'nonempty_788 = erased
+d_mangL'45'nonempty_836 = erased
 -- Once.Target.SymbolInjective.joinUsL'
-d_joinUsL''_804 ::
+d_joinUsL''_852 ::
   [[MAlonzo.Code.Agda.Builtin.Char.T_Char_6]] ->
   [MAlonzo.Code.Agda.Builtin.Char.T_Char_6]
-d_joinUsL''_804 v0
+d_joinUsL''_852 v0
   = case coe v0 of
       [] -> coe v0
       (:) v1 v2
         -> coe
              MAlonzo.Code.Data.List.Base.du__'43''43'__32 (coe v1)
-             (coe d_withSep_806 (coe v2))
+             (coe d_withSep_854 (coe v2))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.Target.SymbolInjective.withSep
-d_withSep_806 ::
+d_withSep_854 ::
   [[MAlonzo.Code.Agda.Builtin.Char.T_Char_6]] ->
   [MAlonzo.Code.Agda.Builtin.Char.T_Char_6]
-d_withSep_806 v0
+d_withSep_854 v0
   = case coe v0 of
       [] -> coe v0
       (:) v1 v2
@@ -955,10 +1049,10 @@ d_withSep_806 v0
              MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe '_')
              (coe
                 MAlonzo.Code.Data.List.Base.du__'43''43'__32 (coe v1)
-                (coe d_withSep_806 (coe v2)))
+                (coe d_withSep_854 (coe v2)))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.Target.SymbolInjective.peel
-d_peel_824 ::
+d_peel_872 ::
   [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] ->
   [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] ->
   [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] ->
@@ -967,87 +1061,87 @@ d_peel_824 ::
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_peel_824 v0 v1 ~v2 ~v3 ~v4 ~v5 ~v6 = du_peel_824 v0 v1
-du_peel_824 ::
+d_peel_872 v0 v1 ~v2 ~v3 ~v4 ~v5 ~v6 = du_peel_872 v0 v1
+du_peel_872 ::
   [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] ->
   [MAlonzo.Code.Agda.Builtin.Char.T_Char_6] ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-du_peel_824 v0 v1
+du_peel_872 v0 v1
   = coe
       MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32 erased
       (coe
          MAlonzo.Code.Agda.Builtin.Sigma.d_snd_30
          (coe
-            du_len'45'prefix'45'cancel_280 (coe d_zencL_142 v0)
-            (coe d_zencL_142 v1) erased))
+            du_len'45'prefix'45'cancel_362 (coe d_zencL_224 v0)
+            (coe d_zencL_224 v1) erased))
 -- Once.Target.SymbolInjective.withSep-inj
-d_withSep'45'inj_856 ::
+d_withSep'45'inj_904 ::
   [[MAlonzo.Code.Agda.Builtin.Char.T_Char_6]] ->
   [[MAlonzo.Code.Agda.Builtin.Char.T_Char_6]] ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Data.List.Relation.Unary.All.T_All_44 ->
   MAlonzo.Code.Data.List.Relation.Unary.All.T_All_44 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_withSep'45'inj_856 = erased
+d_withSep'45'inj_904 = erased
 -- Once.Target.SymbolInjective.joinL-inj
-d_joinL'45'inj_910 ::
+d_joinL'45'inj_958 ::
   [[MAlonzo.Code.Agda.Builtin.Char.T_Char_6]] ->
   [[MAlonzo.Code.Agda.Builtin.Char.T_Char_6]] ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Data.List.Relation.Unary.All.T_All_44 ->
   MAlonzo.Code.Data.List.Relation.Unary.All.T_All_44 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_joinL'45'inj_910 = erased
+d_joinL'45'inj_958 = erased
 -- Once.Target.SymbolInjective.ValidName
-d_ValidName_960 ::
+d_ValidName_1008 ::
   MAlonzo.Code.Agda.Builtin.String.T_String_6 -> ()
-d_ValidName_960 = erased
+d_ValidName_1008 = erased
 -- Once.Target.SymbolInjective.toList-showNat
-d_toList'45'showNat_966 ::
+d_toList'45'showNat_1014 ::
   Integer -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_toList'45'showNat_966 = erased
+d_toList'45'showNat_1014 = erased
 -- Once.Target.SymbolInjective.toList-zencode
-d_toList'45'zencode_972 ::
+d_toList'45'zencode_1020 ::
   MAlonzo.Code.Agda.Builtin.String.T_String_6 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_toList'45'zencode_972 = erased
+d_toList'45'zencode_1020 = erased
 -- Once.Target.SymbolInjective.toList-mangle
-d_toList'45'mangle_978 ::
+d_toList'45'mangle_1026 ::
   MAlonzo.Code.Agda.Builtin.String.T_String_6 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_toList'45'mangle_978 = erased
+d_toList'45'mangle_1026 = erased
 -- Once.Target.SymbolInjective._.L
-d_L_986 :: MAlonzo.Code.Agda.Builtin.String.T_String_6 -> Integer
-d_L_986 v0
+d_L_1034 :: MAlonzo.Code.Agda.Builtin.String.T_String_6 -> Integer
+d_L_1034 v0
   = coe
       MAlonzo.Code.Data.List.Base.du_length_268
       (coe
          MAlonzo.Code.Agda.Builtin.String.d_primStringToList_12
          (MAlonzo.Code.Once.Target.Symbol.d_z'45'encode_40 (coe v0)))
 -- Once.Target.SymbolInjective.toList-joinUs
-d_toList'45'joinUs_990 ::
+d_toList'45'joinUs_1038 ::
   [MAlonzo.Code.Agda.Builtin.String.T_String_6] ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_toList'45'joinUs_990 = erased
+d_toList'45'joinUs_1038 = erased
 -- Once.Target.SymbolInjective.body-rel
-d_body'45'rel_1010 ::
+d_body'45'rel_1058 ::
   [MAlonzo.Code.Agda.Builtin.String.T_String_6] ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_body'45'rel_1010 = erased
+d_body'45'rel_1058 = erased
 -- Once.Target.SymbolInjective.PeelS
-d_PeelS_1014 :: MAlonzo.Code.Agda.Builtin.String.T_String_6 -> ()
-d_PeelS_1014 = erased
+d_PeelS_1062 :: MAlonzo.Code.Agda.Builtin.String.T_String_6 -> ()
+d_PeelS_1062 = erased
 -- Once.Target.SymbolInjective.once-symbol-path-injective-peel
-d_once'45'symbol'45'path'45'injective'45'peel_1022 ::
+d_once'45'symbol'45'path'45'injective'45'peel_1070 ::
   MAlonzo.Code.Once.Spec.Name.T_CanonicalName_6 ->
   MAlonzo.Code.Once.Spec.Name.T_CanonicalName_6 ->
   MAlonzo.Code.Data.List.Relation.Unary.All.T_All_44 ->
   MAlonzo.Code.Data.List.Relation.Unary.All.T_All_44 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_once'45'symbol'45'path'45'injective'45'peel_1022 = erased
+d_once'45'symbol'45'path'45'injective'45'peel_1070 = erased
 -- Once.Target.SymbolInjective._.M
-d_M_1038 ::
+d_M_1086 ::
   MAlonzo.Code.Once.Spec.Name.T_CanonicalName_6 ->
   MAlonzo.Code.Once.Spec.Name.T_CanonicalName_6 ->
   MAlonzo.Code.Data.List.Relation.Unary.All.T_All_44 ->
@@ -1055,11 +1149,11 @@ d_M_1038 ::
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Once.Spec.Name.T_CanonicalName_6 ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6
-d_M_1038 ~v0 ~v1 ~v2 ~v3 ~v4 v5 = du_M_1038 v5
-du_M_1038 ::
+d_M_1086 ~v0 ~v1 ~v2 ~v3 ~v4 v5 = du_M_1086 v5
+du_M_1086 ::
   MAlonzo.Code.Once.Spec.Name.T_CanonicalName_6 ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6
-du_M_1038 v0
+du_M_1086 v0
   = coe
       MAlonzo.Code.Once.Target.Symbol.d_join'45'us_48
       (coe
@@ -1067,43 +1161,43 @@ du_M_1038 v0
          (coe MAlonzo.Code.Once.Target.Symbol.d_mangle'45'component_44)
          (coe MAlonzo.Code.Once.Spec.Name.d_parts_10 (coe v0)))
 -- Once.Target.SymbolInjective._.teq
-d_teq_1042 ::
+d_teq_1090 ::
   MAlonzo.Code.Once.Spec.Name.T_CanonicalName_6 ->
   MAlonzo.Code.Once.Spec.Name.T_CanonicalName_6 ->
   MAlonzo.Code.Data.List.Relation.Unary.All.T_All_44 ->
   MAlonzo.Code.Data.List.Relation.Unary.All.T_All_44 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_teq_1042 = erased
+d_teq_1090 = erased
 -- Once.Target.SymbolInjective._.bodyEq
-d_bodyEq_1044 ::
+d_bodyEq_1092 ::
   MAlonzo.Code.Once.Spec.Name.T_CanonicalName_6 ->
   MAlonzo.Code.Once.Spec.Name.T_CanonicalName_6 ->
   MAlonzo.Code.Data.List.Relation.Unary.All.T_All_44 ->
   MAlonzo.Code.Data.List.Relation.Unary.All.T_All_44 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_bodyEq_1044 = erased
+d_bodyEq_1092 = erased
 -- Once.Target.SymbolInjective.once-symbol-path-injective
-d_once'45'symbol'45'path'45'injective_1054 ::
+d_once'45'symbol'45'path'45'injective_1102 ::
   MAlonzo.Code.Once.Spec.Name.T_CanonicalName_6 ->
   MAlonzo.Code.Once.Spec.Name.T_CanonicalName_6 ->
   MAlonzo.Code.Data.List.Relation.Unary.All.T_All_44 ->
   MAlonzo.Code.Data.List.Relation.Unary.All.T_All_44 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_once'45'symbol'45'path'45'injective_1054 = erased
+d_once'45'symbol'45'path'45'injective_1102 = erased
 -- Once.Target.SymbolInjective.once-symbol-own-injective
-d_once'45'symbol'45'own'45'injective_1076 ::
+d_once'45'symbol'45'own'45'injective_1124 ::
   MAlonzo.Code.Agda.Builtin.String.T_String_6 ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6 ->
   MAlonzo.Code.Data.Sum.Base.T__'8846'__30 ->
   MAlonzo.Code.Data.Sum.Base.T__'8846'__30 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_once'45'symbol'45'own'45'injective_1076 = erased
+d_once'45'symbol'45'own'45'injective_1124 = erased
 -- Once.Target.SymbolInjective.once-symbol-own-≢
-d_once'45'symbol'45'own'45''8802'_1092 ::
+d_once'45'symbol'45'own'45''8802'_1140 ::
   MAlonzo.Code.Agda.Builtin.String.T_String_6 ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6 ->
   MAlonzo.Code.Data.Sum.Base.T__'8846'__30 ->
@@ -1112,4 +1206,4 @@ d_once'45'symbol'45'own'45''8802'_1092 ::
    MAlonzo.Code.Data.Irrelevant.T_Irrelevant_20) ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Data.Irrelevant.T_Irrelevant_20
-d_once'45'symbol'45'own'45''8802'_1092 = erased
+d_once'45'symbol'45'own'45''8802'_1140 = erased
