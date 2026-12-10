@@ -13,6 +13,12 @@
 -- `relamω`, `lamω′`, `lamωᶜ′`, `lam′`, `iter′`, `optBody.pickB` and
 -- `known?`'s `wordsKnown`/`known⊗`/`knownAfter` are private or `where`-local,
 -- so a goal stuck on them cannot be generalised without `with`.
+--
+-- ★ G4 (plan 0.159 T4d): this pass is no longer only `CoreOpt.Rewrite`'s. A composite whose
+-- head is not a many-use closure takes the known-tag rules (`CoreOpt.KnownTag.ktC`: a case
+-- after a producer of a known tag takes its arm), and a known closure's substituted body is
+-- rewritten by them throughout (`kt`) before its grade is decided again. `CoreOpt.Rewrite.opt`
+-- is no longer compiled (the driver's `--dump-core` prints this pass).
 ------------------------------------------------------------------------
 
 open import Once.Spec.Numerics using (TargetNum)
@@ -24,6 +30,7 @@ import Data.Bool
 open import Data.Product using (Σ; _,_)
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.CoreOpt.Rewrite fmt using (blk?; gd?; wordsOnly; KEnv; kωᶜ; kω; k⊗; sub)
+open import Once.LinCore.CoreOpt.KnownTag fmt using (CompV; cv-lamω; compV; ktC; kt)
 
 ------------------------------------------------------------------------
 -- A producer of a known environment (`CoreOpt.Rewrite.known?`)
@@ -68,7 +75,9 @@ relamG t γ q p t′ nothing   = llamω t γ ∘l q
 -- the substitution's outcome
 relamS : ∀ {Γ E S g X Y A B} (t : Tm Γ Y A B) (γ : Gd g t) (q : Tm Γ E S Y) (p : Tm Γ E S X)
        → Maybe (Tm Γ X A B) → Tm Γ E S (Fn many g A B)
-relamS {g = g} t γ q p (just t′) = relamG t γ q p t′ (gd? g t′)
+-- (G4: the substituted body's known tags taken, `CoreOpt.KnownTag.kt`: a lent call replaced by its
+-- body is where a case first meets the producer of its tag)
+relamS {g = g} t γ q p (just t′) = relamG t γ q p (kt t′) (gd? g (kt t′))
 relamS t γ q p nothing = llamω t γ ∘l q
 
 -- a many-use closure over a known environment (`CoreOpt.Rewrite.relamω`)
@@ -112,9 +121,14 @@ iter′ old β new = iterP old β new (blk? new)
 -- bottom-up: every subterm first, then the closure rule where a closure meets its environment
 opt : ∀ {Γ E A B} → Tm Γ E A B → Tm Γ E A B
 optComp : ∀ {Γ E A B C} → Tm Γ E B C → Tm Γ E A B → Tm Γ E A C
-optComp (llamω t γ) q = relamω t γ q (known? q)
+-- the head, by its view (`CoreOpt.KnownTag.compV`): the closure rule, else (G4) the known-tag
+-- rules (`ktC`: a case after a producer of a known tag takes its arm)
+optV : ∀ {Γ E A B C} (f : Tm Γ E B C) → Tm Γ E A B → CompV f → Tm Γ E A C
+optV _ q (cv-lamω t γ) = relamω t γ q (known? q)
 {-# CATCHALL #-}
-optComp f q = f ∘l q
+optV f q v             = ktC f q v
+
+optComp f q = optV f q (compV f)
 
 opt (f ∘l g)       = optComp (opt f) (opt g)
 opt (f ⊗l g)       = opt f ⊗l opt g

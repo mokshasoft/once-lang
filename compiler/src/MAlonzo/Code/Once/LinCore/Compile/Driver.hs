@@ -34,7 +34,7 @@ import qualified MAlonzo.Code.Once.LinCore.Bridge.Program.Build
 import qualified MAlonzo.Code.Once.LinCore.Compile.ImageAndFile
 import qualified MAlonzo.Code.Once.LinCore.Core.Show
 import qualified MAlonzo.Code.Once.LinCore.Core.Syntax
-import qualified MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite
+import qualified MAlonzo.Code.Once.LinCore.CoreOpt.Lifted
 import qualified MAlonzo.Code.Once.LinCore.Inline.Defs
 import qualified MAlonzo.Code.Once.Parser.Module.Core
 import qualified MAlonzo.Code.Once.Spec.Numerics
@@ -618,7 +618,7 @@ d_coreTextMain_472 v0 v1 v2
                                                      (coe
                                                         MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))))
                                             (coe
-                                               MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite.d_optDefs_1898
+                                               MAlonzo.Code.Once.LinCore.CoreOpt.Lifted.d_optDefs_1458
                                                (coe
                                                   MAlonzo.Code.Once.Target.Arch.d_arch'45'numerics_62
                                                   (coe v0))
@@ -660,7 +660,7 @@ d_coreTextMain_472 v0 v1 v2
                                                   (coe
                                                      MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182)
                                                   (coe
-                                                     MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite.d_opt_1788
+                                                     MAlonzo.Code.Once.LinCore.CoreOpt.Lifted.d_opt_1284
                                                      (coe
                                                         MAlonzo.Code.Once.Target.Arch.d_arch'45'numerics_62
                                                         (coe v0))

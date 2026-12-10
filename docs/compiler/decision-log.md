@@ -29997,6 +29997,35 @@ own SigOps.**
 - **Codegen** (against a clean base build of the same commit; approved at merge, plan 0.164 D5): 2832 `--vcode` builds change in 59 programs, **none grows**, the slot path 0, no exit status changes. x86_64 944 builds −24768 instructions −107944 `.text` bytes; riscv64 944, −25456, −122752; x86_32 944, −24752, −95912.
 - **Not done (left for later):** hand asm vs C for the audit rows `mul`/`inline2`, and those rows' before/after counts.
 
+### D763 — G4: a case of a known tag is taken at compile time, and the arm it never selects is dropped (plan 0.159 T4d G4, 2026-12-10)
+
+- **Why.** The T4d audit (`bench/audit`) found that a case whose producer's tag is known is still compiled as a stored tag and a branch. `case-known` (`destruct (inl x)`) and `initial` (`Int + Void`, the `Right` arm `initial`) cost 3 instructions per use over `iter` on `--vcode`. The Iter round itself builds `inl`/`inr` in the step's case and re-tests it in the loop's adapter case. The hand target does neither.
+- **The rule.** It is the coproduct's β law, `[f , g] ∘ inl = f` and `[f , g] ∘ inr = g`, applied in the core optimiser (`CoreOpt`) to every producer whose tag is known:
+  - an injection after anything (`inl ∘ k`);
+  - `dist` over a pair whose right half is a known injection (`dist ∘ (h ⊗ (inl ∘ k)) = inl ∘ (h ⊗ k)`, the bridge's `destruct` of a built sum);
+  - a case whose arms are both known injections. On one side it is that injection after the case of the arms' rests. On two sides it is a split, and the case after it is pushed into the split's arms (case-of-case). Each of `f`, `g` lands in one arm, so nothing is copied;
+  - a lent lift (`blift`) of any of these, and a lifted case after one (the loop's adapter).
+
+  An arm the tag never selects is dropped, so a dead `Void` arm costs no code at the use. Nothing is copied and nothing is added: `CoreOpt.OpsKept` shows the result has no op the term did not have.
+- **What changed.** New `CoreOpt.KnownTag` (`sd?`, `ktC` at a composite's head, `kt` over a whole term, `compV` the head's view; no `with`) and `CoreOpt.KnownTagLaws` (`sd-sound`, `fold-sound`, `liftCase-sound`, `ktC-sound`, `kt-sound`: the monad's laws and the meaning's clauses, up to bisimilarity). In `CoreOpt.Lifted`, a composite whose head is not a many-use closure takes `ktC`, and a known closure's substituted body is rewritten by `kt` before its grade is decided again. That is where the Iter round's adapter case first meets the step's sum. `CoreOpt.Sound` (`kt-R`, `optV-R`), `CoreOpt.OpsKept` and `CoreOpt.Rewrite` follow. `Compile.Driver`'s `--dump-core` now prints `CoreOpt.Lifted`'s pass, the one the image is built from, instead of `CoreOpt.Rewrite.opt`. The VCode lowering, the image and the slot path are unchanged. There are no postulates, no `with`, and no renaming, hiding or `public`.
+- **Checked** (each Agda run slot-wrapped, at most two at once):
+  - Exit 0: `Compile/Driver`, `Adequacy/VCodeCorrect`, `Adequacy/VCodeCorrect/{X86-64,X86-32,RiscV64}` (4500M; the slowest unit 55 s, `X86-32.ExtMissArch`, untouched), `VCode/Image/StackCompiled`, and `Certified` (5500M, 300 s).
+  - `with-gate`, `public-gate`, `layer-gate`, `implementation-gate` and `pragma-gate` OK. The regenerated MAlonzo equals the committed one.
+  - Exit tests on all three arches and both paths, against a clean base build of the dev branch (a455c1d18): x86_64 194/200 default and 97/100 `--vcode`, x86_32 194/200 and 99/100, riscv64 194/200 default. The failure sets equal the base's (D754's lent-fold aborts).
+  - riscv64 `--vcode` fails 84/100 on the base and on G4, the same set of tests. The cause is plan 0.111's false `external-sigop-contract`. Three of these tests exit with a different wrong code (`layer2-case-inl-direct`, `layer2-case-inr-direct`, `layer3-pair-in-sum`): the code is whatever the false contract leaves in `a0`.
+- **Codegen** (the freeze, D757, recorded as two full tables, the clean base and G4; approved at merge, plan 0.164 D5):
+  - 912 builds change: 19 programs × the 48 `--vcode` settings. The slot path shows 0 changes, no build grows, and no exit code changes.
+  - The programs: the Iter and loop tests (`loop-sum`, `loop-emit`, the `loop-forever-*` tests, `alloc-forever`, `free-long-list`, `bench/loop-sum`), the case tests (`layer2-case-inl-direct`, `layer2-case-inr-direct`, `layer3-pair-in-sum`, `layer4-mksum`), `opt-rules`, `s0151-cata-pure-alg`, and the seL4 examples `caps`, `echo`, `exhausted`, `monitored` and `words`.
+  - Over those builds, `.s` instructions fall from 4183096 to 4156808 (−26288, −0.63 %) and `.text` from 17074664 to 16969320 bytes (−105344, −0.62 %). Per arch: x86_64 304 builds, −8704 instructions, −35248 bytes; x86_32 304, −9296, −30928; riscv64 304, −8288, −39168.
+- **Measured** (`bench/audit`, x86_64, instructions per use over `iter`, base a455c1d18 → G4):
+  - `iter`: 45 → 41 per round on `--vcode` and `--vcode --inline`; the hand target is 4. `.text` 4886 → 4710.
+  - `case-known`: 3 → 0 on `--vcode` and `--vcode --inline`. `.text` 5158 → 4710, equal to `iter`.
+  - `initial`: 3 → 0. `.text` 6342 → 4998, still 288 bytes over `iter`.
+  - The default path is unchanged (42 per use).
+- **Not done (left for later).**
+  - The loop's dispatch on the round's tag (`VCode.Compile.Lower.dispK`) now branches on a constant tag that the lowering does not fold, 2 instructions a round. Folding it needs a known-tag fact in the VCode simulation, not a core rewrite.
+  - `initial`'s remaining 288 bytes are two functions that nothing in the `.s` references (`lincore_3b17`, `3b18`; by their place, the definition `fromVoid`'s). Removing them needs the same reachability argument over the function table as D760's flat copy/free blocks.
+
 ### D764 — T3b's recognition: a fold is named by its source path, and recognisers read the normal form of its algebra (the user, plan 0.159 T3b, 2026-12-10)
 
 - **The three questions** T3b stopped on (plan 0.159 T3b): how `--report` names a fold, how a lent fold's algebra reaches the recogniser, and how far the recogniser follows the algebra.

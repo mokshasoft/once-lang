@@ -46,6 +46,8 @@ open import Once.LinCore.Bridge.IR.PassMeaning fmt ans using (V; VEnv; ε; _▸_
 open import Once.LinCore.CoreOpt.Rewrite fmt using (gd?; blk?; KEnv; sub)
 open import Once.LinCore.CoreOpt.Lifted fmt
 open import Once.LinCore.CoreOpt.Laws fmt ans using (lg-coh; KT; SubQ; KnownS; known-sound; sub-sound)
+open import Once.LinCore.CoreOpt.KnownTag fmt using (CompV; cv-lamω; cv-case; cv-lift; cv-other; compV; ktC; kt)
+open import Once.LinCore.CoreOpt.KnownTagLaws fmt ans using (ktC-sound; kt-sound)
 open import Once.LinCore.CoreOpt.MaybeLaws fmt using (OkM)
 open import Once.LinCore.CoreOpt.Parametric fmt ans using (module RelAt)
 open _≈[_]_ using (blockR)
@@ -100,7 +102,9 @@ module OptAt {Γ : Cx} {ρ ρ′ : Env Γ} (vρ : VEnv ρ ρ′) where
                (t : Tm Γ Y A B) (γ : Gd g t) (q : Tm Γ E S Y) (k : KEnv {Γ} Y X) (p : Tm Γ E S X) m
              → OkM (SubQ ρ′ k t) m → Rel f₀ (llamω t γ) → Rel g₀ q → (∀ e x → Lᶜ ρ′ q e x ≈[ KT ρ′ k ] Lᶜ ρ′ p e x)
              → Rel (f₀ ∘l g₀) (relamS t γ q p m)
-    relamS-R {g = g} t γ q k p (just t′) ss rf rq ks = relamG-R t γ q k p t′ (gd? g t′) rf rq ks ss
+    -- (G4: the substituted body with its known tags taken, `KnownTagLaws.kt-sound`)
+    relamS-R {g = g} t γ q k p (just t′) ss rf rq ks =
+      relamG-R t γ q k p (kt t′) (gd? g (kt t′)) rf rq ks (λ {y} {z} ky a → ≈-trans (ss ky a) (kt-sound ρ′ t′ z a))
     relamS-R t γ q k p nothing   ss rf rq ks = comp-R rf rq
 
     relamω-R : ∀ {E S g Y A B} {f₀ : Tm Γ E Y (Fn many g A B)} {g₀ : Tm Γ E S Y}
@@ -109,50 +113,23 @@ module OptAt {Γ : Cx} {ρ ρ′ : Env Γ} (vρ : VEnv ρ ρ′) where
     relamω-R t γ q (just (X , k , p)) ks rf rq = relamS-R t γ q k p (sub k t) (sub-sound ρ′ k t) rf rq ks
     relamω-R t γ q nothing            ks rf rq = comp-R rf rq
 
-  -- a composite, at its optimised parts
+  -- ★ G4: a composite whose head is not a many-use closure: the known-tag rules (`CoreOpt.KnownTag.ktC`),
+  -- by their law at the optimised side's labels (`KnownTagLaws.ktC-sound`)
+  kt-R : ∀ {E A B C} {f₀ : Tm Γ E B C} {g₀ : Tm Γ E A B} (f : Tm Γ E B C) (q : Tm Γ E A B) (v : CompV f)
+       → Rel f₀ f → Rel g₀ q → Rel (f₀ ∘l g₀) (ktC f q v)
+  kt-R f q v rf rq = rel λ {e} {e′} {x} {x′} re rx → ≈R-≈ (Rel.app (comp-R rf rq) re rx) (ktC-sound ρ′ f q v e′ x′)
+
+  -- a composite, at its optimised parts (by the head's view, `CoreOpt.KnownTag.compV`)
+  optV-R : ∀ {E A B C} {f₀ : Tm Γ E B C} {g₀ : Tm Γ E A B} (f : Tm Γ E B C) (q : Tm Γ E A B) (v : CompV f)
+         → Rel f₀ f → Rel g₀ q → Rel (f₀ ∘l g₀) (optV f q v)
+  optV-R _ q (cv-lamω t γ) rf rq = relamω-R t γ q (known? q) (known-sound ρ′ q) rf rq
+  optV-R f q (cv-case g h) rf rq = kt-R f q (cv-case g h) rf rq
+  optV-R f q (cv-lift t) rf rq   = kt-R f q (cv-lift t) rf rq
+  optV-R f q cv-other rf rq      = kt-R f q cv-other rf rq
+
   comp-opt : ∀ {E A B C} {f₀ : Tm Γ E B C} {g₀ : Tm Γ E A B} (f : Tm Γ E B C) (q : Tm Γ E A B)
            → Rel f₀ f → Rel g₀ q → Rel (f₀ ∘l g₀) (optComp f q)
-  comp-opt (llamω t γ) q rf rq   = relamω-R t γ q (known? q) (known-sound ρ′ q) rf rq
-  comp-opt lid q rf rq           = comp-R rf rq
-  comp-opt (f ∘l g) q rf rq      = comp-R rf rq
-  comp-opt (f ⊗l g) q rf rq      = comp-R rf rq
-  comp-opt ρl q rf rq            = comp-R rf rq
-  comp-opt ρl⁻ q rf rq           = comp-R rf rq
-  comp-opt lul q rf rq           = comp-R rf rq
-  comp-opt lul⁻ q rf rq          = comp-R rf rq
-  comp-opt lassoc q rf rq        = comp-R rf rq
-  comp-opt lassoc⁻ q rf rq       = comp-R rf rq
-  comp-opt lswap q rf rq         = comp-R rf rq
-  comp-opt dup q rf rq           = comp-R rf rq
-  comp-opt drop q rf rq          = comp-R rf rq
-  comp-opt linl q rf rq          = comp-R rf rq
-  comp-opt linr q rf rq          = comp-R rf rq
-  comp-opt (lcase f g) q rf rq   = comp-R rf rq
-  comp-opt lzero q rf rq         = comp-R rf rq
-  comp-opt ldist q rf rq         = comp-R rf rq
-  comp-opt lIn q rf rq           = comp-R rf rq
-  comp-opt lOutμ q rf rq         = comp-R rf rq
-  comp-opt (lcata F w alg) q rf rq = comp-R rf rq
-  comp-opt (lclo F p) q rf rq    = comp-R rf rq
-  comp-opt (lapp p) q rf rq      = comp-R rf rq
-  comp-opt (lend b) q rf rq      = comp-R rf rq
-  comp-opt (blift f) q rf rq     = comp-R rf rq
-  comp-opt (bfst f) q rf rq      = comp-R rf rq
-  comp-opt (bsnd f) q rf rq      = comp-R rf rq
-  comp-opt (bcaseE f g) q rf rq  = comp-R rf rq
-  comp-opt (bout f) q rf rq      = comp-R rf rq
-  comp-opt bcopy q rf rq         = comp-R rf rq
-  comp-opt (bapp p) q rf rq      = comp-R rf rq
-  comp-opt (llam b γ) q rf rq    = comp-R rf rq
-  comp-opt lev q rf rq           = comp-R rf rq
-  comp-opt bev q rf rq           = comp-R rf rq
-  comp-opt (llamωᶜ b γ) q rf rq  = comp-R rf rq
-  comp-opt levω q rf rq          = comp-R rf rq
-  comp-opt lunf q rf rq          = comp-R rf rq
-  comp-opt lout q rf rq          = comp-R rf rq
-  comp-opt (lconst v) q rf rq    = comp-R rf rq
-  comp-opt (lop s) q rf rq       = comp-R rf rq
-  comp-opt (liter f β) q rf rq   = comp-R rf rq
+  comp-opt f q rf rq = optV-R f q (compV f) rf rq
 
   private
     lamP-R : ∀ {E g X A B} (b : LTm Γ (X ⊗t A) B) (γ : Gd g b) (n : LTm Γ (X ⊗t A) B) m
