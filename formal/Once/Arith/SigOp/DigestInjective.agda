@@ -19,7 +19,7 @@
 module Once.Arith.SigOp.DigestInjective where
 
 open import Data.Bool.Base using (true)
-open import Data.Char using (Char; isDigit)
+open import Data.Char using (Char)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Integer.Base using (ℤ; +_; -[1+_])
 open import Data.List.Base using (List; []; _∷_; _++_)
@@ -36,7 +36,8 @@ open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl
 open import Once.Postulates using (toList-++)
 open import Once.Target.Symbol using (showNat; once-symbol-own; mangle-component)
 open import Once.Target.SymbolInjective
-  using (toList-showNat; charsInBase-all-digits; zencL; zencL-inj; mangL; toList-mangle; HeadNotDigit; digit-prefix-unique)
+  using (toList-showNat; charsInBase-all-digits; zencL; zencL-inj; mangL; toList-mangle; HeadNotDigit; digit-prefix-unique;
+         isDecDigit)
 open import Once.Arith.CmpOp using (CmpOp; FCmpOp; fcmp; c-lt; c-le; c-gt; c-ge; c-eq; c-ne)
 open import Once.Spec.Theory using (float-rounded; float-order; float-equality; ‵==ᵈ; ‵!=ᵈ; ‵<ᵈ; ‵<=ᵈ; ‵>ᵈ; ‵>=ᵈ; ‵<; ‵<=; ‵>; ‵>=; ‵==; ‵!=)
 open import Once.Arith.Type using (NumType; NInt; NFloat)
@@ -190,16 +191,16 @@ tree-br (afcmp (fcmp float-equality ‵!=) a b) = br2 "Q" "l" (show-arith-ir a +
 ------------------------------------------------------------------------
 
 private
-  digit≢_ : ∀ {c : Char} → isDigit c ≡ true → c ≢ '_'
+  digit≢_ : ∀ {c : Char} → isDecDigit c ≡ true → c ≢ '_'
   digit≢_ d refl = case d of λ ()
     where open import Function using (case_of_)
 
-  digit≢n : ∀ {c : Char} → isDigit c ≡ true → c ≢ 'n'
+  digit≢n : ∀ {c : Char} → isDecDigit c ≡ true → c ≢ 'n'
   digit≢n d refl = case d of λ ()
     where open import Function using (case_of_)
 
-  digits : ∀ n → All (λ c → isDigit c ≡ true) (toList (showNat n))
-  digits n = subst (All (λ c → isDigit c ≡ true)) (sym (toList-showNat n)) (charsInBase-all-digits n)
+  digits : ∀ n → All (λ c → isDecDigit c ≡ true) (toList (showNat n))
+  digits n = subst (All (λ c → isDecDigit c ≡ true)) (sym (toList-showNat n)) (charsInBase-all-digits n)
 
   -- a `_`-free word, its `_`, then anything
   split-_ : ∀ (ds ds′ r r′ : List Char) → All (_≢ '_') ds → All (_≢ '_') ds′
