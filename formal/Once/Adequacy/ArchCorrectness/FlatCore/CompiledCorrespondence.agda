@@ -138,7 +138,7 @@ import Once.Adequacy.ArchCorrectness.FlatCore.RunLow as RL
 -- application is by alias), so the two `RunAt`s are one type.
 private
   module CFC = FC FS slot-size word-eq Reg roles State rreg memory xhalted heap-base
-    using (chain-corr; FlatCorr; HeapView; RetAddrs; descend-view; Floor; Fresh; extend-view; frames-of; sep; slots; RegsReal; module FlatCorr; module HeapView)
+    using (chain-corr; FlatCorr; HeapView; RetAddrs; descend-view; Floor; Fresh; extend-view; frames-of; sep; slots; RegsReal; StackWindows; amap; module FlatCorr; module HeapView)
   module CRC = RC o FS slot-size word-eq
   module CRL = RL o FS slot-size word-eq
     using (RunLow)
@@ -761,14 +761,22 @@ record BlockSteps : Set₁ where
 -- three are pinned by the correspondence to a FRAME BASE, and a frame base is a
 -- stack address (`StackAddr.in-stack`), below the platform's stack top, below
 -- the address space (`RuntimeContract.in-space`): the arch supplies that one
--- fact as `frame-range`, and the rest follows here — no run invariant, no
--- premise. (The word `out-nz` reads is a VALUE, not an address: `…ResourceBounds.RegRange`.)
+-- fact as `frame-range`, and the rest follows here — no premise. (D765
+-- continued: a SLOT address, `slot-range`, also reads the outermost frame's
+-- end, a run invariant of the flat machine, `OuterFrame`.) (The word `out-nz`
+-- reads is a VALUE, not an address: `…ResourceBounds.RegRange`.)
 ------------------------------------------------------------------------
-open import Data.Nat.Properties using (≤-<-trans; +-comm; +-assoc)
+open import Data.Nat.Properties using (≤-<-trans; +-comm; +-assoc; <-trans; +-monoʳ-<; *-monoˡ-<)
 open import Relation.Binary.PropositionalEquality using (trans; subst; cong₂)
 open import Data.Product using (proj₁; proj₂)
 open import Data.List.Base using (List)
+open import Data.Sum.Base using (inj₁; inj₂)
+open import Data.Empty using (⊥-elim)
 open RegRoles roles using (heap-reg)
+import Once.Adequacy.ArchCorrectness.FlatCore.OuterFrame
+private
+  module OF = Once.Adequacy.ArchCorrectness.FlatCore.OuterFrame o FS slot-size word-eq
+    using (OuterEnds; Ends; outer)
 
 module InSpace
   (frame-range : ∀ (f : FrameSemantics.Frame FS) → FrameSemantics.frame-base FS f < modulus)
@@ -814,3 +822,32 @@ module InSpace
              (trans (trans (cong (x +_) (+-comm slot-size (fsl * slot-size)))
                            (sym (+-assoc x (fsl * slot-size) slot-size)))
                     gap)
+
+  -- D765 continued: A SLOT OF THE CURRENT FRAME IS A WORD (riscv64's `addi`
+  -- computes its address, a real add). The slot is below the frame's top, and
+  -- the top is at most the next frame's base (`StackWindows`' floor), or, for
+  -- the outermost frame, the frame base it ends at (`OuterFrame.OuterEnds`, a
+  -- run invariant): the other case, a base of 0, is not the stack pointer,
+  -- which is above the heap frontier, which is above 0 (`front-pos`).
+  slot-range : ∀ {hv : HeapView} {prog : AbstractTrace} {fs : FlatState} {s : State} (slot : ℕ)
+             → CompiledCorr hv prog fs s
+             → OF.OuterEnds (falloc fs)
+             → slot < frame-slots (falloc fs)
+             → rreg s sp-reg + slot * slot-size < modulus
+  slot-range {hv} {fs = fs} {s = s} slot cc oe lt =
+    subst (λ y → y + slot * slot-size < modulus) (sym (FlatCorr.sp-eq dc))
+      (<-trans (+-monoʳ-< (FrameSemantics.frame-base FS cur) (*-monoˡ-< slot-size lt))
+               (top (saved-frames (falloc fs)) (FlatCorr.stack-eq dc) oe))
+    where
+      dc  = dataCorr cc
+      cur = current-frame (falloc fs)
+      fsl = frame-slots (falloc fs)
+      base-pos : 0 < FrameSemantics.frame-base FS cur
+      base-pos = subst (0 <_) (FlatCorr.sp-eq dc) (<-≤-trans (CFC.HeapView.front-pos hv) (CFC.sep dc))
+      top : ∀ (fl : List (FrameSemantics.Frame FS × ℕ))
+          → CFC.StackWindows (CFC.amap hv) (memory s) (stackMem (floc fs)) (lo hv) ((cur , fsl) ∷ fl)
+          → OF.Ends (OF.outer (cur , fsl) fl)
+          → FrameSemantics.frame-base FS cur + slots fsl < modulus
+      top []                (_ , _ , _) (inj₁ (F , e)) = subst (_< modulus) (sym e) (frame-range F)
+      top []                (_ , _ , _) (inj₂ z)       = ⊥-elim (<-irrefl (sym z) base-pos)
+      top ((f₀ , b₀) ∷ frs) (_ , _ , (le , _)) _       = ≤-<-trans le (frame-range f₀)

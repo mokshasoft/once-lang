@@ -96,7 +96,7 @@ module At (o : CanonicalName) {B : Backend} (A : ArchSim o B) (tbl : List IRFun)
     ; lowered = Lw ; low-image = refl ; low-start = refl
     ; emitted = record
         { em-budget = IA.em-budget ; em-zero = IAF.em-zero ; em-start = IAF.em-start
-        ; em-image = IA.em-image ; em-alloc = IA.em-alloc
+        ; em-image = IA.em-image ; em-alloc = IA.em-alloc ; em-tags = IA.em-tags
         ; em-calls = IAF.em-calls ; em-code = IAF.em-code
         ; em-guard = IG.em-guard }
     ; named-op = λ si m → Once.LinCore.ImageOwned.named-call (fs-numerics FS) bw U IT.canon si (IA.sigops si m)

@@ -90,7 +90,7 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
       q-lat   : ∀ a j r → Q (instr-load (s-word (p-at a j)) r)
       q-lads  : ∀ j r → Q (instr-load (s-addr-slot j) r)
       q-lada  : ∀ a j r → Q (instr-load (s-addr-at a j) r)
-      q-ltag  : ∀ t r → Q (instr-load (s-tag t) r)
+      q-ltag  : ∀ d t → P (vtag d t) → ∀ r → Q (instr-load (s-tag t) r)
       q-lcode : ∀ d ℓ → P (vcode d ℓ) → ∀ r → Q (instr-load (s-code ℓ) r)
       q-sslot : ∀ r j → Q (instr-store r (p-slot j))
       q-sat   : ∀ r a j → Q (instr-store r (p-at a j))
@@ -258,7 +258,7 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
       insQ (vfree p j)        pi = getQ Input1 p ∷ q-free p j pi ∷ []
       insQ (vfreec f l j)     pi = getQ Output f ∷ getQ Input1 l ∷ q-chain f l j pi ∷ []
       insQ (vlit d v)         pi = q-lit d v pi ∷ putQ d
-      insQ (vtag d t)         pi = intoQ d _ (λ _ → q-ltag _ _)
+      insQ (vtag d t)         pi = intoQ d _ (q-ltag d t pi)
       insQ (vcode d ℓ)        pi = intoQ d _ (q-lcode d ℓ pi)
       insQ (vop s as rs)      pi = iteQ (regSig s) (vopRegQ s as rs _ pi (opRegsQ noMem spillRegs as)) (vopBufQ s as rs pi)
       insQ (vnz d s)          pi = getQ Output s ∷ q-op _ ∷ putQ d

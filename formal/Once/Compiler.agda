@@ -25,16 +25,11 @@ import Once.Adequacy.ArchCorrectness.X86-32.ResourceBounds as RB32
 open import Once.Compile.Emit using (entry-owner)
 
 module Once.Compiler
+  -- (D765 continued: one per arch, the `out-nz` word; `LitFits` and riscv64's
+  -- `SlotAddrNoWrap` are theorems now.)
   (x86-64-reg-range : ∀ ι → RB.RegRange entry-owner ι)
-  (x86-64-lit-fits : ∀ ι → RB.LitFits entry-owner ι)
   (riscv64-reg-range : ∀ ι → RBr.RegRange entry-owner ι)
-  (riscv64-slot-addr-no-wrap : ∀ ι → RBr.SlotAddrNoWrap entry-owner ι)
-  (riscv64-lit-fits : ∀ ι → RBr.LitFits entry-owner ι)
-  -- …and x86-32's three (plan 0.66 X3): the arch had none while its simulation
-  -- was a whole-cloth postulate, which is precisely what a deleted apex
-  -- postulate makes visible — the resources a running program needs.
-  (x86-32-reg-range : ∀ ι → RB32.RegRange entry-owner ι)
-  (x86-32-lit-fits : ∀ ι → RB32.LitFits entry-owner ι) where
+  (x86-32-reg-range : ∀ ι → RB32.RegRange entry-owner ι) where
 
 -- The driver is where the per-arch CPU semantics are INJECTED (D054
 -- wired-not-imported). Importing `Once.Adequacy.CPU` here pulls in the
@@ -44,10 +39,7 @@ module Once.Compiler
 open import Once.Adequacy.CPU using ()
 import Once.Adequacy.ArchCorrectness
 module ArchCorrectness = Once.Adequacy.ArchCorrectness
-       x86-64-reg-range x86-64-lit-fits
-       riscv64-reg-range riscv64-slot-addr-no-wrap
-       riscv64-lit-fits
-       x86-32-reg-range x86-32-lit-fits
+       x86-64-reg-range riscv64-reg-range x86-32-reg-range
        using (arch-correctness; core-built)
 -- The CLI is extracted from `Once.Extract.Root`; the correctness theorem over
 -- what it runs is `Once.Certified` (plan 0.121, D332).

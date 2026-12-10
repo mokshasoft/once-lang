@@ -182,6 +182,7 @@ module Code (C : Classes) (small : 3 + count C ≤ rec-size) (in-range : ∀ k �
   ------------------------------------------------------------------------
 
   open import Once.CCC.Machine.FrameFree using (ImageI)
+  open import Once.CCC.Machine.TagBound using (TagI)
   open import Once.CCC.Machine.AllocMin using (AllocMinI)
   import Data.List.Relation.Unary.All as All′
 
@@ -211,12 +212,27 @@ module Code (C : Classes) (small : 3 + count C ≤ rec-size) (in-range : ∀ k �
   gen-alloc (g-ctrl _ (gc-jmp s)) = _
   gen-alloc (g-ctrl _ (gc-lbl l)) = _
 
-  exp-all : ∀ {Q : AbstractInstr → Set} → (∀ {j} → Gen j → Q j) → (∀ i → ImageI i → AllocMinI i → Q i)
-          → ∀ s P → All ImageI P → All AllocMinI P → All Q (expand-from C s P)
+  -- (D765 continued: over any per-instruction fact `K` of the kept ones, `ImageI` or `TagI`)
+  -- D765 continued: a generated instruction's tag, if any, is 0
+  gen-tag : ∀ {j} → Gen j → TagI j
+  gen-tag g-out = _
+  gen-tag g-in = _
+  gen-tag (g-srec w lt) = _
+  gen-tag (g-lrec w lt) = _
+  gen-tag g-lat0 = _
+  gen-tag g-sat0 = _
+  gen-tag g-tag0 = _
+  gen-tag (g-alloc n _) = _
+  gen-tag (g-ctrl _ (gc-br s)) = _
+  gen-tag (g-ctrl _ (gc-jmp s)) = _
+  gen-tag (g-ctrl _ (gc-lbl l)) = _
+
+  exp-all : ∀ {K Q : AbstractInstr → Set} → (∀ {j} → Gen j → Q j) → (∀ i → K i → AllocMinI i → Q i)
+          → ∀ s P → All K P → All AllocMinI P → All Q (expand-from C s P)
   exp-all gq kq s []      []         []         = []
-  exp-all {Q} gq kq s (x ∷ P) (ix ∷ is) (ax ∷ as) = ++⁺ (one (exp-view C s x) ix ax) (exp-all gq kq (suc s) P is as)
+  exp-all {K} {Q} gq kq s (x ∷ P) (ix ∷ is) (ax ∷ as) = ++⁺ (one (exp-view C s x) ix ax) (exp-all gq kq (suc s) P is as)
     where
-      one : ExpView C s x → ImageI x → AllocMinI x → All Q (expand-at C s x)
+      one : ExpView C s x → K x → AllocMinI x → All Q (expand-at C s x)
       one (ev-alloc k) _ a = All′.map gq (alloc-gen s k a)
       one (ev-free k)  _ _ = All′.map gq (free-gen k)
       one (ev-chain k) _ _ = All′.map gq (chain-gen k)
@@ -272,6 +288,7 @@ module Code (C : Classes) (small : 3 + count C ≤ rec-size) (in-range : ∀ k �
         ; em-start = start
         ; em-image = exp-all gen-image (λ i ii _ → ii) 0 P em-image em-alloc
         ; em-alloc = exp-all gen-alloc (λ i _ ai → ai) 0 P em-image em-alloc
+        ; em-tags = exp-all gen-tag (λ i t _ → t) 0 P em-tags em-alloc
         ; em-calls = calls
         ; em-code = code
         ; em-guard = guard

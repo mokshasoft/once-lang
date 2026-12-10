@@ -65,23 +65,26 @@ open import Once.Compile.Emit using (entry-owner)
 -- register of every related state, `…RegRangeRefuted`, imported below) and is
 -- restated as the one value fact the engine reads, the `out-nz` word at its site
 -- (its proof: the flat run's word invariant, the external step plan 0.111 S3's).
--- Still owed: `RegRange` (×3), `LitFits.tag-fits` (×3: `Emitted` bounds no tag),
--- riscv64's `SlotAddrNoWrap` (the outermost frame's top is not bounded by the
--- correspondence: a run invariant from the loader's stack top).
+-- D765 continued: `LitFits.tag-fits` (×3) is discharged — `Emitted` bounds a tag
+-- (`em-tags`: a coproduct injection's, 0 or 1, `CCC.Machine.TagBound`), proved at
+-- every image the compiler writes (slot path, outlined, expanded, `--vcode`
+-- through the VCode's own tag fact) — and riscv64's `SlotAddrNoWrap` too: a slot
+-- of a frame lies below the frame's end, which is the next frame's base or, for
+-- the outermost frame, the frame base it was reserved below (a run invariant
+-- of the flat machine, `FlatCore.OuterFrame`; the floor case is excluded by the
+-- stack pointer sitting above the heap frontier): `InSpace.slot-range`. No
+-- platform clause was added for it.
+-- Still owed: `RegRange` (×3), the `out-nz` word (plan 0.111 S3).
 module Once.Certified
   (x86-64-reg-range : ∀ ι → RB.RegRange entry-owner ι)
-  (x86-64-lit-fits : ∀ ι → RB.LitFits entry-owner ι)
   -- Plan 0.65: riscv64's, threaded the same way (D087). They could not
   -- be stated until riscv64 had a correspondence to condition them on; now
   -- they are, the apex constrains their shape instead of G2 inventing it.
   (riscv64-reg-range : ∀ ι → RBr.RegRange entry-owner ι)
-  (riscv64-slot-addr-no-wrap : ∀ ι → RBr.SlotAddrNoWrap entry-owner ι)
-  (riscv64-lit-fits : ∀ ι → RBr.LitFits entry-owner ι)
   -- …and x86-32's (plan 0.66 X3): the arch had none while its simulation
   -- was a whole-cloth postulate, which is precisely what a deleted apex
   -- postulate makes visible — the resources a running program needs.
-  (x86-32-reg-range : ∀ ι → RB32.RegRange entry-owner ι)
-  (x86-32-lit-fits : ∀ ι → RB32.LitFits entry-owner ι) where
+  (x86-32-reg-range : ∀ ι → RB32.RegRange entry-owner ι) where
 
 -- D765: why the old `RegRange` (every register) went — its refutation, per arch
 import Once.Adequacy.ArchCorrectness.X86-64.RegRangeRefuted
@@ -92,10 +95,7 @@ import Once.Adequacy.ArchCorrectness.RiscV64.RegRangeRefuted
 open import Once.Spec.Correct using (CorrectCompiler)
 open import Once.Spec.Metatheory using (Metatheory)
 open import Once.Compiler
-       x86-64-reg-range x86-64-lit-fits
-       riscv64-reg-range riscv64-slot-addr-no-wrap
-       riscv64-lit-fits
-       x86-32-reg-range x86-32-lit-fits
+       x86-64-reg-range riscv64-reg-range x86-32-reg-range
        using (module ArchCorrectness)
 open ArchCorrectness using (arch-correctness; core-built)
 import Once.Adequacy.SpecApex as SpecApex
