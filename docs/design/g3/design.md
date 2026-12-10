@@ -297,14 +297,17 @@ scratch (D762's scratch stays outside the `Gp` file).
     written by external code: the volatile set is required, not merely permitted. Over all 305 external call sites,
     values live across a call sit in callee-saved registers and no caller-saved register is read before being
     rewritten — "true by luck", an emitter habit. G3's checker item 2 turns that habit into a checked fact for every
-    `Gp`. x86-32: the i386 ABI lets a stub clobber eax, ecx, edx (none is a `Gp`); riscv64's sweep is not recorded yet
-    (0.111 §6: "run but its result is not recorded here yet"), and s3–s11 are callee-saved in the RISC-V psABI. That
-    s5–s11 are callee-saved *in the psABI* is not enough to widen riscv's `Gp` file: 0.111 S0 found x86's
-    callee-saved preservation "true by luck" (every stub honours it today, nothing checks it). **Gate (S2a): before
-    riscv64's file is widened, plan 0.111 S0's riscv sweep is recorded in its §6 and confirms that every riscv stub
-    (`Syscalls.riscv64` and every interpretation's riscv64 code) preserves s5–s11 (and s3, s4, as today).** A stub
-    that writes one is a 0.111 finding (the stub violates the ABI and is fixed there), never a reason for G3 to treat
-    the register as volatile. The other S0 findings (3-tuple argument layout,
+    `Gp`. x86-32: the i386 ABI lets a stub clobber eax, ecx, edx (none is a `Gp`). s3–s11 are callee-saved in the
+    RISC-V psABI, but that is not enough to widen riscv's `Gp` file: 0.111 S0 found callee-saved preservation "true
+    by luck" (honoured by the stubs, checked by nothing). **Gate (S2a): before riscv64's file is widened, plan 0.111
+    S0's riscv sweep confirms that every riscv stub (`Syscalls.riscv64`, every interpretation's riscv64 code, both
+    Hosts) preserves s5–s11 (and s3, s4, as today).** Status: the sweep was recorded in 0.111 §6 at b2a47b4ed
+    (landed while this revision was written). Every stub and Host helper saves and restores the `s` registers it
+    writes, except `raise`, which writes `s0` without restoring it (`Syscalls.riscv64:1039`): `s0` is not and will
+    not be a `Gp`, and the stub is a 0.111 S4 fix. So the gate reads as passed for s5–s11; S2a re-reads 0.111 §6 (and
+    re-runs its sweep script over the stubs then present) before widening, since stubs change. A stub that writes
+    one of them is a 0.111 finding (the stub violates the ABI and is fixed there), never a reason for G3 to treat the
+    register as volatile. The other S0 findings (3-tuple argument layout,
     structured answers, the 5-word room below `rsp`, entry layout) are 0.111's and independent of G3: G3 changes no
     external call's arguments, answer, stack room or memory.
   - **Roles are 0.111's, not G3's.** `Input1`/`Output` (x86-64 rdi/rax, riscv64 t0/a0, x86-32 ecx/eax) are
@@ -693,8 +696,9 @@ Each stage is committed green and pushed. Codegen changes are recorded by the fr
     fallback's colour for it is a slot or a non-volatile register (`--vcode` `.s`: no rcx/rsi/r10 live across the
     `call`).
 - **S2. riscv64 and x86-32, unproved.**
-  - **S2a gate:** plan 0.111 S0's riscv64 sweep is recorded (0.111 §6) and confirms every riscv stub preserves
-    s3–s11 (§3.2). Until then riscv stays at k = 2.
+  - **S2a gate:** plan 0.111 S0's riscv64 sweep (0.111 §6, recorded at b2a47b4ed) confirms every riscv stub
+    preserves s3–s11, re-checked over the stubs present at S2a (§3.2). If it does not, riscv stays at k = 2 until
+    0.111 fixes the stub.
   - **S2a** probe the riscv register-model widening (§7): the generic `rw` refactor first, then s5–s11; whole-cone
     check measured. If over the cap, riscv stays at k = 2 for G3 and the widening becomes its own item.
   - **S2b** riscv64 k = 9 (no volatile), x86-32 k = 2: the same generic code. **Gate per row on riscv64 and x86-32
@@ -809,5 +813,5 @@ Checked against 99cc06d02 (grep and reads; no Agda, no build).
 | 1 | **soundness:** "under `fallbackP`, item 2 is D537's `Cross`" is false; `allocV` at k = 7 can put a name live across an external `vop` in a volatile register | accepted | `Compile/Alloc.agda:105-109`: `atCall` counts `vcall`/`vcallc` only (`vop` → `[]`; likewise `Check/Valid.atCall-in`, `Check/Soundness.cross-tail`). Fixed by extending D537 to external sites (`Walk.atExt`, `Graph.crossX`, `checkG`'s conjunct, `good`'s third component) in `allocV`, so in the fallback, and in `allocP`; the non-volatile-fallback alternative costed and rejected. §3.3.1, §4, §7, S1a, S1 probe |
 | 2 | "13 modules match `vlit`" is wrong | accepted | 31 modules under `LinCore/VCode` mention `vlit`; 9 of them match the emitted literal, plus `Image/{EmittedFields, Symbols}` outside (11); `StackSegments`/`Guarded` do not match it. §3.1, §7 |
 | 3 | `volatile-covers` should be stated over "not callee-saved" | accepted | plan 0.111 §2 item 1 states what the callee preserves; everything else is unspecified. §3.2 |
-| 4 | riscv64 widening needs 0.111 S0's riscv sweep first | accepted | 0.111 §6: "run but its result is not recorded here yet"; x86's callee-saved discipline was "true by luck". Gate in §3.2 and S2a |
+| 4 | riscv64 widening needs 0.111 S0's riscv sweep first | accepted | gate in §3.2 and S2a; the sweep was recorded at b2a47b4ed (every stub preserves s1–s11 except `raise`, which writes s0, not a `Gp`), re-checked at S2a |
 | 5 | say that G3 composes with `Once.Spec.ABI` (caller-saved unspecified) | accepted | §3.2 first composition bullet, §10 item 2 (D767) |
