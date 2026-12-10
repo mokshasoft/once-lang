@@ -154,7 +154,8 @@ open import Relation.Binary.PropositionalEquality.Core using (refl; sym; trans; 
 open import Once.CCC.Target.RiscV64.Syntax using
   (Instr; label; ld; sd; add; sub; mul; sltu; addi; li; auipc; lla; lla-sym; mv; beq; bne; jal; jalr; j; ret; call; call-sym; nop; unimp; bgeu-fwd; local-1; bgeu-fwd2; local-2)
 import Once.CCC.Target.RiscV64.Semantics as R
-open import Once.CCC.Target.RiscV64.AbstractToRiscV using (compile-abstract; compile-trace; block-answer; ext-move; sigop-code-int; sigop-code-ext)
+open import Once.CCC.Target.RiscV64.AbstractToRiscV using (compile-abstract; compile-trace; ext-move; sigop-code-int; sigop-code-ext)
+open import Once.CCC.Codegen.SigOpCall using (block-answer)
 open import Once.Adequacy.ArchCorrectness.RiscV64.RegRoles using (riscv64-roles)
 open import Once.Adequacy.ArchCorrectness.RiscV64.FlatComposition FS using
   (is-label?; skip-law; label-hit; label-miss; headView)
@@ -173,7 +174,7 @@ open import Once.Arith.Backend.XInstr.CodeGen using (emit-program)
 open import Once.Arith.Machine.Compile using (compile-abs; required-scratch; normalize)
 open import Once.Arith.Machine.IR using (mk-block)
 open import Once.Arith.Type using (NInt; NFloat)
-open import Once.CCC.Codegen.StackDepth using (sigop-scratch; sigop-need)
+open import Once.CCC.Codegen.StackDepth using (sigop-scratch; sigop-need; call-words)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (role-sp; role-clos; role-heap; role-in1; role-out; role-gp)
 open import Data.Nat.Properties using (*-distribʳ-+; *-comm; m≤n+m; m+n≤o⇒n≤o; ≤-trans; +-monoʳ-≤; +-comm)
 open import Data.Nat using (_*_)
@@ -772,13 +773,13 @@ arith-block-value  : ∀ {hv : HeapView} prog fs s {A B} (si : SigOpInfo A B)
 arith-block-value {hv} prog fs s si r int cc ftq rm h .(mk-block _ NInt e) (is-block {n = NInt} e refl refl eq) =
   ABV.value-int prog fs s si e eq r int cc ftq h
     (≤-trans (+-monoʳ-≤ (CFr.FlatCorrespondence.HeapView.hfront hv)
-               (subst (8 * required-scratch (normalize e) ≤_) (sym (cong (λ x → (5 + sigop-scratch x) * 8) eq))
+               (subst (8 * required-scratch (normalize e) ≤_) (sym (cong (λ x → (call-words (Once.SigOp.Info.sigop-owner x) + sigop-scratch x) * 8) eq))
                       (fits-W (required-scratch (normalize e)))))
              rm)
 arith-block-value {hv} prog fs s si r int cc ftq rm h .(mk-block _ NFloat e) (is-block {n = NFloat} e refl refl eq) =
   ABV.value-flt prog fs s si e eq r int cc ftq h
     (≤-trans (+-monoʳ-≤ (CFr.FlatCorrespondence.HeapView.hfront hv)
-               (subst (8 * required-scratch e ≤_) (sym (cong (λ x → (5 + sigop-scratch x) * 8) eq))
+               (subst (8 * required-scratch e ≤_) (sym (cong (λ x → (call-words (Once.SigOp.Info.sigop-owner x) + sigop-scratch x) * 8) eq))
                       (fits-W (required-scratch e))))
              rm)
 
@@ -795,13 +796,13 @@ arith-dispatch-run : ∀ {hv : HeapView} prog fs s {A B} (si : SigOpInfo A B)
 arith-dispatch-run {hv} prog fs s si r int cc ftq rm h .(mk-block _ NInt e) bo@(is-block {n = NInt} e eA eB eq) =
   frame-run s (required-scratch (normalize e)) (emit-program (compile-abs (normalize e))) _ _
     (block-spills (normalize e))
-    (subst (8 * required-scratch (normalize e) ≤_) (sym (cong (λ x → (5 + sigop-scratch x) * 8) eq)) (fits-W (required-scratch (normalize e))))
+    (subst (8 * required-scratch (normalize e) ≤_) (sym (cong (λ x → (call-words (Once.SigOp.Info.sigop-owner x) + sigop-scratch x) * 8) eq)) (fits-W (required-scratch (normalize e))))
     (m+n≤o⇒n≤o (CFr.FlatCorrespondence.HeapView.hfront hv) rm)
     (arith-block-value {hv} prog fs s si r int cc ftq rm h _ bo)
 arith-dispatch-run {hv} prog fs s si r int cc ftq rm h .(mk-block _ NFloat e) bo@(is-block {n = NFloat} e eA eB eq) =
   frame-run s (required-scratch e) (emit-program (compile-abs e)) _ _
     (block-spills e)
-    (subst (8 * required-scratch e ≤_) (sym (cong (λ x → (5 + sigop-scratch x) * 8) eq)) (fits-W (required-scratch e)))
+    (subst (8 * required-scratch e ≤_) (sym (cong (λ x → (call-words (Once.SigOp.Info.sigop-owner x) + sigop-scratch x) * 8) eq)) (fits-W (required-scratch e)))
     (m+n≤o⇒n≤o (CFr.FlatCorrespondence.HeapView.hfront hv) rm)
     (arith-block-value {hv} prog fs s si r int cc ftq rm h _ bo)
 

@@ -48,7 +48,8 @@ import Once.CCC.Target.RiscV64.Syntax as RS
 open import Once.CCC.Target.RiscV64.Syntax
   using (Program; ld; sd; add; sub; mul; sltu; addi; li; auipc; lla; lla-sym; mv; beq; bne; jal; jalr; j; ret; call; call-sym; nop; unimp; bgeu-fwd; local-1; bgeu-fwd2; local-2; label; slots)
 open import Once.Target.RiscV64.PhysReg using (sp; ra)
-open import Once.CCC.Target.RiscV64.AbstractToRiscV using (compile-abstract; regs-of; rsigop-or; reg-for; compile-trace; fits-or-out; room-code; room-fits?; start-tail; part; heap-room; heap-code; room-code′; lower-pick; lower-room-c; sigop-code; block-answer)
+open import Once.CCC.Target.RiscV64.AbstractToRiscV using (compile-abstract; regs-of; rsigop-or; reg-for; compile-trace; fits-or-out; room-code; room-fits?; start-tail; part; heap-room; heap-code; room-code′; lower-pick; lower-room-c; sigop-code)
+open import Once.CCC.Codegen.SigOpCall using (block-answer)
 open import Once.SigOp.Info using (SigOpInfo; SigOpSem; Internal; External; sigop-owner)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 

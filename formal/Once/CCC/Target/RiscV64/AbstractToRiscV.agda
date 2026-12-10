@@ -57,8 +57,9 @@ open import Once.CCC.Target.RiscV64.RegSigop using (rsigop-riscv)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Once.CCC.Label using (once; callee; e-fn)
 open import Once.Spec.Name using (CanonicalName)
-open import Once.SigOp.Info using (SigOpInfo; SigOpSem; Internal; External; sigop-owner; int-block; int-prim; ext-ffi; ext-calls; ext-emits; ext-halts)
-open import Once.Spec.Type using (Base; ∅ₖ; b-var; b-Unit; b-Void; b-Int; b-Float; b-*; b-+)
+open import Once.SigOp.Info using (SigOpInfo; SigOpSem; Internal; External; sigop-owner)
+import Once.CCC.Codegen.SigOpCall as SigOpCall
+open import Once.CCC.Codegen.SigOpCall using (block-answer)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.String using (String)
 open import Once.Type using (fits-int; fits-float)
@@ -206,41 +207,26 @@ reg-for Output = a0
 reg-for (Gp zero)    = s3
 reg-for (Gp (suc _)) = s4
 
--- plan 0.111 S2.1 (D769): an answer of block kind (a product or a sum, as the
--- lowering's `kind` reads it) is written at the destination the caller passes
-block-answer : ∀ {B} → Base ∅ₖ B → Bool
-block-answer (b-var {i = ()} _)
-block-answer b-Unit    = false
-block-answer b-Void    = false
-block-answer b-Int     = false
-block-answer b-Float   = false
-block-answer (b-* _ _) = true
-block-answer (b-+ _ _) = true
-
--- the moves into the convention's registers before an external call: the
--- destination (`a1`, from Output's `a0`) when the answer is a block, then the
--- argument (`a0`, from Input1's `t0`)
+-- plan 0.111 S2.1 (D769): the moves into the convention's registers before an
+-- external call: the destination (`a1`, from Output's `a0`) when the answer is
+-- a block (`SigOpCall.block-answer`), then the argument (`a0`, from Input1's `t0`)
 ext-move : Bool → Program
 ext-move true  = mv a1 a0 ∷ mv a0 t0 ∷ []
 ext-move false = mv a0 t0 ∷ []
 
--- a SigOp's call: an internal block's alone, an external one after the moves
-sigop-code : ∀ {A B} {σ : SigOpSem A B} → Internal σ ⊎ External σ → Bool → String → Program
-sigop-code (inj₁ _) d sym = call-sym sym ∷ []
-sigop-code (inj₂ _) d sym = ext-move d ++ call-sym sym ∷ []
+-- a SigOp's call on this target (`SigOpCall.Lower`, the same rule on every target)
+module SigOpLower = SigOpCall.Lower call-sym ext-move
 
--- …read off the owner's proof
+sigop-code : ∀ {A B} {σ : SigOpSem A B} → Internal σ ⊎ External σ → Bool → String → Program
+sigop-code = SigOpLower.sigop-code
+
 sigop-code-int : ∀ {A B} {σ : SigOpSem A B} → Internal σ → ∀ d sym
                → sigop-code (sigop-owner σ) d sym ≡ call-sym sym ∷ []
-sigop-code-int int-block d sym = refl
-sigop-code-int int-prim  d sym = refl
+sigop-code-int = SigOpLower.sigop-code-int
 
 sigop-code-ext : ∀ {A B} {σ : SigOpSem A B} → External σ → ∀ d sym
                → sigop-code (sigop-owner σ) d sym ≡ ext-move d ++ call-sym sym ∷ []
-sigop-code-ext ext-ffi   d sym = refl
-sigop-code-ext ext-calls d sym = refl
-sigop-code-ext ext-emits d sym = refl
-sigop-code-ext ext-halts d sym = refl
+sigop-code-ext = SigOpLower.sigop-code-ext
 
 -- D637: a register SigOp's operands as registers (none in memory on this arch)
 regs-of : List ROpnd → Maybe (List Reg)

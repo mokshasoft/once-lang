@@ -26,7 +26,7 @@ open FrameSemantics using (frame-word)
 open import Once.CCC.Label using (once)
 open import Once.CCC.Target.X86-32.Syntax using
   (slot-size; slots; reg; imm; mem; base; mov; lea; add; sub; sbb; imul; cmp; test; jmp; je; jne; call; call-sym; ret; push; pop; nop; ud2; label; mov-code; jmp-l; call-l; jbe-fwd; local-1; jbe-fwd2; local-2)
-open import Once.Target.X86-32.PhysReg using (Reg; esp; ecx; eax)
+open import Once.Target.X86-32.PhysReg using (Reg; esp; ecx; eax; edx)
 import Once.Target.X86-32.PhysReg as PhysReg
 open import Data.Nat using (ℕ; suc; _+_; _<_; _≤_; _≡ᵇ_)
 open import Data.Nat.Properties using (+-identityʳ)
@@ -163,7 +163,8 @@ open import Data.Product.Base using (Σ; _,_; _×_; uncurry)
 open import Once.Adequacy.ArchCorrectness.X86-32.FlatComposition FS
   using (is-label?; skip-law; label-hit; label-miss; headView; module FlatComposition)
 open FlatComposition using (blk-off; blk-len; fetch-block-head; find-label-none-corr; fetch-block-2nd; blk-off-suc)
-open import Once.CCC.Target.X86-32.AbstractToX86-32 using (compile-trace; compile-abstract)
+open import Once.CCC.Target.X86-32.AbstractToX86-32 using (compile-trace; compile-abstract; ext-move; sigop-code-int; sigop-code-ext)
+open import Once.CCC.Codegen.SigOpCall using (block-answer)
 open import Once.CCC.Machine.FlatPtrBounds FS using
   ()
 
@@ -184,7 +185,7 @@ open import Once.Arith.Backend.XInstr.CodeGen using (emit-program)
 open import Once.Arith.Machine.Compile using (compile-abs; required-scratch; normalize)
 open import Once.Arith.Machine.IR using (mk-block)
 open import Once.Arith.Type using (NInt; NFloat)
-open import Once.CCC.Codegen.StackDepth using (sigop-scratch; sigop-need)
+open import Once.CCC.Codegen.StackDepth using (sigop-scratch; sigop-need; call-words)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (role-sp; role-clos; role-heap; role-in1; role-out; role-gp)
 open import Data.Nat.Properties using (*-distribʳ-+; *-comm; m+n≤o⇒n≤o; ≤-reflexive; ≤-trans; +-monoʳ-≤)
 open import Data.Nat using (_*_)
@@ -416,6 +417,23 @@ x86-32-arith-table prog env =
                                 × (∀ {A B} (si : SigOpInfo A B) k → External (sem si) → fetch prog k ≡ just (instr-sigop si)
                                      → env (once-symbol-path (SigOpInfo.name si)) ≡ nothing))
 
+------------------------------------------------------------------------
+-- plan 0.111 S2.4 (D769): THE MOVE BEFORE AN EXTERNAL CALL, as the model runs
+-- it (`AbstractToX86-32.ext-move`): a block answer's destination into `edx`
+-- (`Once.Target.X86-32.ABI`, D767 D4); the argument is already in `ecx`.
+------------------------------------------------------------------------
+ext-pre-at : Data.Bool.Bool → X.State → X.State
+ext-pre-at true  s = record (X.writeOperand s (reg edx) (X.readReg (X.State.regs s) eax)) { pc = X.State.pc s + 1 }
+ext-pre-at false s = s
+
+ext-pre-x86-32 : ∀ {A B} → SigOpInfo A B → X.State → X.State
+ext-pre-x86-32 si = ext-pre-at (block-answer (SigOpInfo.conB si))
+
+ext-moves-at : ∀ d prog s → X.State.halted s ≡ false
+             → EI.Moves FS Reg RTx.matchCall (X.execInstr prog) X.State.halted X.State.pc (ext-move d) s (ext-pre-at d s)
+ext-moves-at true  prog s h = EI.moves-one refl refl h (+-comm (X.State.pc s) 1) EI.moves-none
+ext-moves-at false prog s h = EI.moves-none
+
 x86-32-traceloop : EI.TraceLoop FS Reg x86-32-emitter x86-32-machine
 -- THE ARITH PAYLOAD is the block and its scratch words, as on the other two
 -- arches (D394: the dispatch enters the block's frame, so it needs its size).
@@ -427,11 +445,14 @@ x86-32-traceloop = record
   ; ret-call = RTx.ret-call (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-x86-32)
   ; dispatchArith = uncurry (dispatch-arith val-x86-32)
   ; ev-arch = ev-x86-32 ; ArithTable = x86-32-arith-table
-  ; sigop-call = call-sym ; sigop-lowering = λ _ _ → refl ; sigop-matchCall = λ _ → refl
-  -- plan 0.111 S2.1 (D769): no moves before an external call: Input1 is the
-  -- convention's argument register here
-  ; ext-setup = λ _ → Data.List.[] ; ext-pre = λ _ s → s ; sigop-lowering-ext = λ _ _ → refl
-  ; ext-moves = λ _ _ _ _ → EI.moves-none
+  ; sigop-call = call-sym
+  -- plan 0.111 S2.4 (D769): an external call after its move (`ext-move`)
+  ; sigop-lowering = λ si int → sigop-code-int int (block-answer (SigOpInfo.conB si)) (once-symbol-path (SigOpInfo.name si))
+  ; ext-setup = λ si → ext-move (block-answer (SigOpInfo.conB si))
+  ; ext-pre = ext-pre-x86-32
+  ; sigop-lowering-ext = λ si ext → sigop-code-ext ext (block-answer (SigOpInfo.conB si)) (once-symbol-path (SigOpInfo.name si))
+  ; ext-moves = λ si prog s h → ext-moves-at (block-answer (SigOpInfo.conB si)) prog s h
+  ; sigop-matchCall = λ _ → refl
   ; leave-lowering = refl
   ; nonhalt-noncall = nonhalt-noncall
   }
@@ -718,11 +739,14 @@ postulate
                           → External (sem si)
                           → CompiledCorr hv prog fs s
                           → fetch prog (fpc fs) ≡ just (instr-sigop si)
+                          -- plan 0.111 S2.4 (D769): the same clause, read at the
+                          -- call itself, past the move into `edx` (`ext-pre-x86-32`;
+                          -- the identity unless the answer is a block)
                           → (env (once-symbol-path (SigOpInfo.name si)) ≡ nothing)
-                            × (ev (once-symbol-path (SigOpInfo.name si)) s ≡ event-of (instr-sigop si) fs)
+                            × (ev (once-symbol-path (SigOpInfo.name si)) (ext-pre-x86-32 si s) ≡ event-of (instr-sigop si) fs)
                             × CompiledCorr hv prog (flat-exec-instr (instr-sigop si) prog fs)
                                 (RTx.ret-call (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-x86-32)
-                                   (LocState.ev-log (FlatMachine.FlatState.floc {FS} fs)) (once-symbol-path (SigOpInfo.name si)) s)
+                                   (LocState.ev-log (FlatMachine.FlatState.floc {FS} fs)) (once-symbol-path (SigOpInfo.name si)) (ext-pre-x86-32 si s))
 
 ------------------------------------------------------------------------
 -- Plan 0.129 B5: THE LOOKUP HALF IS A THEOREM. A compiler-owned SigOp of the
@@ -789,13 +813,13 @@ arith-block-value  : ∀ {hv : HeapView} prog fs s {A B} (si : SigOpInfo A B)
 arith-block-value {hv} prog fs s si r int cc ftq rm h .(mk-block _ NInt e) (is-block {n = NInt} e refl refl eq) =
   ABV.value-int prog fs s si e eq r int cc ftq h
     (≤-trans (+-monoʳ-≤ (hfront hv)
-               (subst (20 + 4 * required-scratch (normalize e) ≤_) (sym (cong (λ x → (5 + sigop-scratch x) * 4) eq))
+               (subst (20 + 4 * required-scratch (normalize e) ≤_) (sym (cong (λ x → (call-words (Once.SigOp.Info.sigop-owner x) + sigop-scratch x) * 4) eq))
                       (fits-W (required-scratch (normalize e)))))
              rm)
 arith-block-value {hv} prog fs s si r int cc ftq rm h .(mk-block _ NFloat e) (is-block {n = NFloat} e refl refl eq) =
   ABV.value-flt prog fs s si e eq r int cc ftq h
     (≤-trans (+-monoʳ-≤ (hfront hv)
-               (subst (20 + 4 * required-scratch e ≤_) (sym (cong (λ x → (5 + sigop-scratch x) * 4) eq))
+               (subst (20 + 4 * required-scratch e ≤_) (sym (cong (λ x → (call-words (Once.SigOp.Info.sigop-owner x) + sigop-scratch x) * 4) eq))
                       (fits-W (required-scratch e))))
              rm)
 
@@ -812,13 +836,13 @@ arith-dispatch-run : ∀ {hv : HeapView} prog fs s {A B} (si : SigOpInfo A B)
 arith-dispatch-run {hv} prog fs s si r int cc ftq rm h .(mk-block _ NInt e) bo@(is-block {n = NInt} e eA eB eq) =
   frame-run s (required-scratch (normalize e)) (emit-program (compile-abs (normalize e))) _ _
     (block-spills (normalize e))
-    (subst (20 + 4 * required-scratch (normalize e) ≤_) (sym (cong (λ x → (5 + sigop-scratch x) * 4) eq)) (fits-W (required-scratch (normalize e))))
+    (subst (20 + 4 * required-scratch (normalize e) ≤_) (sym (cong (λ x → (call-words (Once.SigOp.Info.sigop-owner x) + sigop-scratch x) * 4) eq)) (fits-W (required-scratch (normalize e))))
     (m+n≤o⇒n≤o (hfront hv) rm)
     (arith-block-value {hv} prog fs s si r int cc ftq rm h _ bo)
 arith-dispatch-run {hv} prog fs s si r int cc ftq rm h .(mk-block _ NFloat e) bo@(is-block {n = NFloat} e eA eB eq) =
   frame-run s (required-scratch e) (emit-program (compile-abs e)) _ _
     (block-spills e)
-    (subst (20 + 4 * required-scratch e ≤_) (sym (cong (λ x → (5 + sigop-scratch x) * 4) eq)) (fits-W (required-scratch e)))
+    (subst (20 + 4 * required-scratch e ≤_) (sym (cong (λ x → (call-words (Once.SigOp.Info.sigop-owner x) + sigop-scratch x) * 4) eq)) (fits-W (required-scratch e)))
     (m+n≤o⇒n≤o (hfront hv) rm)
     (arith-block-value {hv} prog fs s si r int cc ftq rm h _ bo)
 
@@ -840,7 +864,11 @@ arith-sigop-run {hv} env prog fs s si r t int cc ftq rm h pl hit
   sigop-arith-step prog fs s (uncurry (dispatch-arith val-x86-32) (AE.block-payload b) s) si r int (block-not-in-memory bo) cc ftq h rm
     (arith-dispatch-run {hv} prog fs s si r int cc ftq rm h b bo) refl
     (trans (cong suc (pc-off cc))
-           (sym (trans (blk-off-suc prog (fpc fs) (instr-sigop si) ftq) (+-comm (blk-off prog (fpc fs)) 1))))
+           (sym (trans (blk-off-suc prog (fpc fs) (instr-sigop si) ftq)
+                       -- plan 0.111 S2.4: an internal SigOp's block is its one call
+                       (trans (cong (blk-off prog (fpc fs) +_)
+                                    (cong length (sigop-code-int int (block-answer (SigOpInfo.conB si)) (once-symbol-path (SigOpInfo.name si)))))
+                              (+-comm (blk-off prog (fpc fs)) 1)))))
 
 arith-sigop-contract : ∀ {hv : HeapView} (env : RTx.RunTrace.ArithEnv val-x86-32 (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-x86-32)) prog fs s {A B} (si : SigOpInfo A B)
                      → RunLow prog fs

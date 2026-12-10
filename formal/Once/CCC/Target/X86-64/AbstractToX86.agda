@@ -17,10 +17,10 @@ open import Data.Nat.Base using (ℕ; zero; suc; _+_)
 import Data.Nat as ℕ
 open import Data.List using ([]; _∷_; _++_)
 
--- Plan 0.10 Phase B: SigOp dispatch. Plan 0.30 cleanup: the two live
--- emitters now live in CodeGen.Primitives (decoupled from the dead
--- compile-ir in CodeGen.Compile).
+-- Plan 0.30 cleanup: the live constant emitter lives in CodeGen.Primitives
+-- (decoupled from the dead compile-ir in CodeGen.Compile).
 import Once.CCC.Target.X86-64.CodeGen.Primitives as CompileX86-64
+
 open import Once.CCC.Target.X86-64.RegSigop using (rsigop-x86)
 import Data.List
 
@@ -28,17 +28,22 @@ open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong)
 
 -- Import X86 syntax
-open import Data.Bool.Base using (true; false)
+open import Data.Bool.Base using (Bool; true; false)
 open import Once.CCC.Target.X86-64.Syntax
   using (Operand; base; base+disp; rip+label; rip+sym; reg; mem; imm; mov; lea; add; sub; sbb; cmp; push; pop; call; call-l; call-sym; ret; jmp; je; jne; test; label; jbe-fwd; local-1; jbe-fwd2; local-2; Program; slot-size; slots)
-open import Once.Target.X86-64.PhysReg using (Reg; rax; rdi; rsp; r15; rbp; rbx; r12; r11; r13; r14)
+open import Once.Target.X86-64.PhysReg using (Reg; rax; rdi; rsi; rsp; r15; rbp; rbx; r12; r11; r13; r14)
 
 -- Import AbstractInstr from SMCore
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Locations using (Slot)
 open import Data.List.Relation.Unary.All using ([]; _∷_)
 open import Once.Spec.Name using (CanonicalName)
-open import Once.SigOp.Info using (SigOpInfo)
+open import Once.SigOp.Info using (SigOpInfo; SigOpSem; Internal; External; sigop-owner)
+import Once.CCC.Codegen.SigOpCall as SigOpCall
+open import Once.CCC.Codegen.SigOpCall using (block-answer)
+open import Data.Sum using (_⊎_)
+open import Data.String using (String)
+open import Once.Target.Symbol using (once-symbol-path)
 open import Once.Target.SymbolFresh using (host-leave-symbol; host-exhausted-symbol; alloc-record-symbol)
 open import Once.CCC.Label using (once; callee; e-fn)
 
@@ -118,6 +123,28 @@ reg-for (Gp (suc zero)) = r14
 -- untouched by the room checks and the allocator's code)
 reg-for (Gp (suc (suc zero))) = rbx
 reg-for (Gp (suc (suc (suc _)))) = rbp
+
+-- plan 0.111 S2.4 (D769): the moves into the convention's registers before an
+-- external call (`Once.Target.X86-64.ABI`, D767): the argument is already in
+-- `rdi` (Input1); a block answer's destination (`SigOpCall.block-answer`)
+-- moves from Output's `rax`, where the lowering put it (D451), to `dst` = `rsi` (D4)
+ext-move : Bool → Program
+ext-move true  = mov (reg rsi) (reg rax) ∷ []
+ext-move false = []
+
+-- a SigOp's call on this target (`SigOpCall.Lower`, the same rule on every target)
+module SigOpLower = SigOpCall.Lower call-sym ext-move
+
+sigop-code : ∀ {A B} {σ : SigOpSem A B} → Internal σ ⊎ External σ → Bool → String → Program
+sigop-code = SigOpLower.sigop-code
+
+sigop-code-int : ∀ {A B} {σ : SigOpSem A B} → Internal σ → ∀ d sym
+               → sigop-code (sigop-owner σ) d sym ≡ call-sym sym ∷ []
+sigop-code-int = SigOpLower.sigop-code-int
+
+sigop-code-ext : ∀ {A B} {σ : SigOpSem A B} → External σ → ∀ d sym
+               → sigop-code (sigop-owner σ) d sym ≡ ext-move d ++ call-sym sym ∷ []
+sigop-code-ext = SigOpLower.sigop-code-ext
 
 -- a place's memory operand. Plan 0.2.4.5 D1 (frameless): a slot is
 -- %rsp-relative, private to its function's frame; a flat value's word k is at
@@ -212,10 +239,12 @@ compile-abstract (instr-free-chain n) = []
 -- D491: the stack part first (it may lower the limit), then the cells' part
 compile-abstract (instr-room r) = room-code (Room.room-h r) (Room.room-s r)
 
--- Plan 0.10 Phase B: SigOp dispatch.
--- Delegates to the existing per-name handler in CodeGen/Compile.
+-- Plan 0.10 Phase B: SigOp dispatch, one symbolic call.
+-- plan 0.111 S2.4 (D769): an EXTERNAL call follows the convention (D767): a
+-- block answer's destination in `rsi` (`ext-move`); an internal SigOp's block
+-- is Once's own code: the call alone.
 compile-abstract (instr-sigop si) =
-  CompileX86-64.compile-sigOp (SigOpInfo.name si)
+  sigop-code (sigop-owner (SigOpInfo.sem si)) (block-answer (SigOpInfo.conB si)) (once-symbol-path (SigOpInfo.name si))
 
 -- Plan 0.2.4.2 Phase D follow-up: save Input1 register to the
 -- closure register. On x86-64 SysV: rdi holds the apply argument
