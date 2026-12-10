@@ -30,7 +30,7 @@ open LabelId using (idx)
 import Once.Spec.Word as W64
 import Once.Word as W64L
 module W = W64.Width 64
-  using (_⊕_; _⊖_; modulus; norm)
+  using (_⊕_; _⊖_; _⊗_; modulus; norm)
 module WL = W64L.WidthLaws 64
   using (1<modulus; norm-id; sbb-pos; sbb-zero; ⊕-normʳ; ⊕≡+; ⊖-normʳ; ⊖≡∸)
 
@@ -319,6 +319,16 @@ jump-fwd s true  (just pc') = just (record s { pc = pc' })
 jump-fwd s true  nothing    = just (record s { halted = true })
 jump-fwd s false _          = just (record s { pc = pc s + 1 })
 
+-- D762: `imul r, src` once the source is read (`execInstr`'s clause)
+imul-on : State → Reg → Maybe Word → Maybe State
+imul-on s r nothing  = nothing
+imul-on s r (just v) =
+  let d      = readReg (regs s) r
+      result = d W.⊗ v
+  in just (record s { regs  = writeReg (regs s) r result
+                    ; pc    = pc s + 1
+                    ; flags = updateFlags result d })
+
 execInstr : Program → State → Instr → Maybe State
 
 execInstr prog s (mov dst src) =
@@ -384,6 +394,19 @@ execInstr prog s (sbb dst src) =
         in just (record (writeOperand s dst result)
                  { pc    = pc s + 1
                  ; flags = updateFlags result d })
+
+-- D762: `imul dst, src` (Intel SDM, IMUL, the two-operand form `IMUL r64, r/m64`, and the
+-- three-operand `IMUL r64, r/m64, imm32` with r/m64 = dst): dst := the low 64 bits of
+-- dst × src. The low word of a two's-complement product is the low word of the unsigned
+-- product of the two words, so on this model's words (ℕ below 2^64) it is `⊗`, the product
+-- mod 2^64 — the wrap-around of the Spec's `Int` `*` (D054). An immediate is read as
+-- every immediate here (`readOperand`: `norm n`); the lowering gives only `n < 2^31`,
+-- where the sign extension of imm32 is `n`. Flags: the SDM leaves ZF and SF undefined
+-- and sets CF = OF = signed overflow; the model sets them as `add`'s (ZF from the
+-- result, CF and SF clear), the same approximation `add`/`sub` make: nothing branches on
+-- the flags of an arithmetic instruction (a branch follows its own `cmp`/`test`).
+-- (`imul-on`: the clause on the source's word, read or not.)
+execInstr prog s (imul r src) = imul-on s r (readOperand s src)
 
 execInstr prog s (cmp op1 op2) =
   case readOperand s op1 of λ where

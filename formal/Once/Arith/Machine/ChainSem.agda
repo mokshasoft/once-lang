@@ -3,8 +3,8 @@
 
 ------------------------------------------------------------------------
 -- Once.Arith.Machine.ChainSem — D643 (plan 0.159): what a CHAIN (`Arith.Machine.Chain`) computes.
--- `chainW lv c` is the chain on words: its first operand, then each `+`/`−` in turn, at the
--- target's width (`Once.Spec.Word`'s `⊕`/`⊖`, as `block-semM`'s). An operand is the input word
+-- `chainW lv c` is the chain on words: its first operand, then each `+`/`−`/`*` in turn, at the
+-- target's width (`Once.Spec.Word`'s `⊕`/`⊖`/`⊗`, as `block-semM`'s). An operand is the input word
 -- `lv i` or the literal. ★ `chain-sound`: a body's chain computes the body (`block-semM`) on an
 -- argument whose `Int` leaf `p` is word `flat-off p`. Arch-generic: each arch proves its lowering
 -- leaves `chainW` in the answer's register, and this gives that it is the SigOp's answer.
@@ -25,7 +25,7 @@ open import Once.Arith.Machine.Shape using (Path; flat-off)
 open import Once.Arith.Machine.IR
   using (MArithIR; alit; ainput; aadd; asub; amul; adiv; amod; aneg; acmp; afcmp; shape-as-type)
 open import Once.Arith.Machine.Chain
-  using (Chain; chain; COp; cadd; csub; Leaf; lword; limm; leafOf; snoc; leafChain; chainOf)
+  using (Chain; chain; COp; cadd; csub; cmul; Leaf; lword; limm; leafOf; snoc; leafChain; chainOf)
 open import Once.Arith.SigOp.BlockSem using (block-semM; readLeafM)
 import Once.Spec.Word as OnceWord
 open import Once.Spec.Numerics using (TargetNum)
@@ -82,9 +82,9 @@ chainOf-ok : ∀ {sh} (P : ℕ → Set) lim (e : MArithIR sh NInt) → (∀ (p :
            → ∀ {c} → chainOf lim e ≡ just c → ChainOK P c
 chainOf-ok P lim (aadd x y) H eq = snoc-ok P cadd (chainOf lim x) (leafOf lim y) (chainOf-ok P lim x H) (leafOf-ok P lim y H) eq
 chainOf-ok P lim (asub x y) H eq = snoc-ok P csub (chainOf lim x) (leafOf lim y) (chainOf-ok P lim x H) (leafOf-ok P lim y H) eq
+chainOf-ok P lim (amul x y) H eq = snoc-ok P cmul (chainOf lim x) (leafOf lim y) (chainOf-ok P lim x H) (leafOf-ok P lim y H) eq
 chainOf-ok P lim (ainput p)    H eq = leafChain-ok P (leafOf lim (ainput p)) (leafOf-ok P lim (ainput p) H) eq
 chainOf-ok P lim (alit z)      H eq = leafChain-ok P (leafOf lim (alit z)) (leafOf-ok P lim (alit z) H) eq
-chainOf-ok P lim (amul x y)    H ()
 chainOf-ok P lim (adiv x y)    H ()
 chainOf-ok P lim (amod x y)    H ()
 chainOf-ok P lim (aneg x)      H ()
@@ -115,6 +115,7 @@ module _ (bits : ℕ) where
   opW : COp → Word → Word → Word
   opW cadd = W._⊕_
   opW csub = W._⊖_
+  opW cmul = W._⊗_
 
   -- the ops, in turn, on the word so far
   restW : (ℕ → Word) → Word → List (COp × Leaf) → Word
@@ -177,9 +178,10 @@ module _ (tn : TargetNum) where
     snoc-sound cadd (chainOf lim x) (leafOf lim y) lv (chain-sound lim x lv a L) (leaf-sound lim y lv a L) eq
   chain-sound lim (asub x y) lv a L eq =
     snoc-sound csub (chainOf lim x) (leafOf lim y) lv (chain-sound lim x lv a L) (leaf-sound lim y lv a L) eq
+  chain-sound lim (amul x y) lv a L eq =
+    snoc-sound cmul (chainOf lim x) (leafOf lim y) lv (chain-sound lim x lv a L) (leaf-sound lim y lv a L) eq
   chain-sound lim (ainput p)    lv a L eq = leafChain-sound (leafOf lim (ainput p)) lv (leaf-sound lim (ainput p) lv a L) eq
   chain-sound lim (alit z)      lv a L eq = leafChain-sound (leafOf lim (alit z)) lv (leaf-sound lim (alit z) lv a L) eq
-  chain-sound lim (amul x y)    lv a L ()
   chain-sound lim (adiv x y)    lv a L ()
   chain-sound lim (amod x y)    lv a L ()
   chain-sound lim (aneg x)      lv a L ()

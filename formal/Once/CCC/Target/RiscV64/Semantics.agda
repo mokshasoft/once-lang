@@ -36,7 +36,7 @@ open import Once.CCC.Label using (_≡ᵇᴸ_; Label; thunk)
 import Once.Spec.Word as W64R
 import Once.Word as W64RL
 module W = W64R.Width 64
-  using (_⊕_; _⊖_; fromℤ; modulus)
+  using (_⊕_; _⊖_; _⊗_; fromℤ; modulus)
 module WL = W64RL.WidthLaws 64
   using (norm-id; ⊕-neg; ⊕-normʳ; ⊕≡+; ⊖≡∸)
 
@@ -374,6 +374,17 @@ execInstr prog s (sub rd rs1 rs2) =
   let v1 = readReg (regs s) rs1
       v2 = readReg (regs s) rs2
       result = v1 W.⊖ v2
+  in just (record s { regs = writeReg (regs s) rd result
+                    ; pc = pc s + 1 })
+
+-- D762: RV64M `mul rd, rs1, rs2` (the unprivileged ISA, "M" extension: MUL places the
+-- lower XLEN bits of rs1 × rs2 in rd; the low word is the same for signed and unsigned
+-- operands): on this model's words (ℕ below 2^64) `⊗`, the product mod 2^64 — the
+-- wrap-around of the Spec's `Int` `*` (D054). A write to `zero` is dropped by `writeReg`.
+execInstr prog s (mul rd rs1 rs2) =
+  let v1 = readReg (regs s) rs1
+      v2 = readReg (regs s) rs2
+      result = v1 W.⊗ v2
   in just (record s { regs = writeReg (regs s) rd result
                     ; pc = pc s + 1 })
 

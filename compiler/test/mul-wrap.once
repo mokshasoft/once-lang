@@ -1,0 +1,31 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+-- D762: Int `*` wraps like `+` (D054), on every arch and both paths (`*` is an inline
+-- multiply on --vcode: imul on x86, mul on riscv64). Each product is checked against the
+-- same value built by doubling with `+`, which wraps at the target's word width too:
+-- x * 1024 = x doubled 10 times. x = 3^19 fits a signed 32-bit word, and x * 1024
+-- overflows it, so the x86_32 run wraps; the negative case wraps there too. The 64-bit
+-- arches wrap in the last case (x^4 * 1024 > 2^63). Exit 42 when every product agrees.
+--
+-- Expected: exit 42
+
+import I.Linux.Syscalls as S
+
+d : Int -> Int
+d x = x + x
+
+d10 : Int -> Int
+d10 = d . d . d . d . d . d . d . d . d . d
+
+same : Int * Int -> Int
+same p = case (\_ -> 0) (\_ -> 1) (fst p == snd p)
+
+x : Int
+x = 1162261467
+
+check : Int -> Int
+check v = same (v * 1024, d10 v)
+
+main : Act Unit Void
+main = exit@S (38 + check x + check (0 - x) + check ((x * x) * (x * x)) + check 7)

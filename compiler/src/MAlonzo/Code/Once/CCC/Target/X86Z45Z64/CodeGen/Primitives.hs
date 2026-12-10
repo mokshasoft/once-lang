@@ -41,7 +41,7 @@ d_compile'45'sigOp_16 v0
   = coe
       MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
       (coe
-         MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_call'45'sym_54
+         MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_call'45'sym_56
          (coe
             MAlonzo.Code.Once.Target.Symbol.d_once'45'symbol'45'path_58
             (coe v0)))

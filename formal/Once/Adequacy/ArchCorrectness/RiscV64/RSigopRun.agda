@@ -5,7 +5,7 @@
 -- Once.Adequacy.ArchCorrectness.RiscV64.RSigopRun — D643 (plan 0.159): riscv64's machine as the
 -- three-address run proof reads it (`ThreeAddrRun.ThreeAddrSem`). This module gives the registers
 -- (`readReg` after `writeReg`, a write to a register other than `zero`: `Dst`), a run of a list of
--- instructions at the pc (`StepsAt`), and `add`/`sub`/`addi`/`li`/`mv`. `subN` is `addi` of the
+-- instructions at the pc (`StepsAt`), and `add`/`sub`/`mul` (D762)/`addi`/`li`/`mv`. `subN` is `addi` of the
 -- negated literal, which is `⊖` (`sub-imm`). ★ `riscv64-chain`: `ThreeAddrRun.Run`'s `chain-run` at
 -- riscv64.
 ------------------------------------------------------------------------
@@ -619,6 +619,8 @@ private
   st-add {prog} ft = fetch-exec {prog} ft
   st-sub : ∀ {prog s t a b} → fetch prog (pc s) ≡ just (sub t a b) → step-not-halted prog s ≡ just (post s t (readReg (regs s) a W.⊖ readReg (regs s) b))
   st-sub {prog} ft = fetch-exec {prog} ft
+  st-mul : ∀ {prog s t a b} → fetch prog (pc s) ≡ just (mul t a b) → step-not-halted prog s ≡ just (post s t (readReg (regs s) a W.⊗ readReg (regs s) b))
+  st-mul {prog} ft = fetch-exec {prog} ft
   st-addi : ∀ {prog s t a z} → fetch prog (pc s) ≡ just (addi t a z) → step-not-halted prog s ≡ just (post s t (readReg (regs s) a W.⊕ W.fromℤ z))
   st-addi {prog} ft = fetch-exec {prog} ft
   st-li : ∀ {prog s t z} → fetch prog (pc s) ≡ just (li t z) → step-not-halted prog s ≡ just (post s t (W.fromℤ z))
@@ -656,6 +658,9 @@ riscv64-sem prog = record
   ; subN-step = λ s t a n dt → wrote {prog} s t _ dt (λ _ f → st-addi {prog} f) _ (sub-imm (readReg (regs s) a) n)
   ; liN-step  = λ s t n dt → wrote {prog} s t _ dt (λ _ f → st-li {prog} f) _ refl
   ; mvR-step  = λ s t a dt → wrote {prog} s t _ dt (λ _ f → st-mv {prog} f) _ refl
+  ; mulR-step = λ s t a b dt → wrote {prog} s t _ dt (λ _ f → st-mul {prog} f) _ refl
+  ; dst-spareL   = refl
+  ; spare-spareL = refl
   }
 
 module riscv64-chain (prog : Program) = Run (riscv64-sem prog)

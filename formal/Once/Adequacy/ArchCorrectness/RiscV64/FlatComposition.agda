@@ -46,7 +46,7 @@ open import Once.Type using (fits-int; fits-float)
 import Once.CCC.Target.RiscV64.Semantics as R
 import Once.CCC.Target.RiscV64.Syntax as RS
 open import Once.CCC.Target.RiscV64.Syntax
-  using (Program; ld; sd; add; sub; sltu; addi; li; auipc; lla; lla-sym; mv; beq; bne; jal; jalr; j; ret; call; call-sym; nop; unimp; bgeu-fwd; local-1; bgeu-fwd2; local-2; label; slots)
+  using (Program; ld; sd; add; sub; mul; sltu; addi; li; auipc; lla; lla-sym; mv; beq; bne; jal; jalr; j; ret; call; call-sym; nop; unimp; bgeu-fwd; local-1; bgeu-fwd2; local-2; label; slots)
 open import Once.Target.RiscV64.PhysReg using (sp; ra)
 open import Once.CCC.Target.RiscV64.AbstractToRiscV using (compile-abstract; regs-of; rsigop-or; reg-for; compile-trace; fits-or-out; room-code; room-fits?; start-tail; part; heap-room; heap-code; room-code′; lower-pick; lower-room-c)
 
@@ -62,6 +62,7 @@ is-label? (sd _ _ _) = false
 is-label? (add _ _ _) = false
 is-label? (sub _ _ _) = false
 is-label? (sltu _ _ _) = false
+is-label? (mul _ _ _) = false
 is-label? (addi _ _ _) = false
 is-label? (li _ _) = false
 is-label? (auipc _ _) = false
@@ -92,6 +93,7 @@ skip-law t (sd _ _ _) rest xi _ = refl
 skip-law t (add _ _ _) rest xi _ = refl
 skip-law t (sub _ _ _) rest xi _ = refl
 skip-law t (sltu _ _ _) rest xi _ = refl
+skip-law t (mul _ _ _) rest xi _ = refl
 skip-law t (addi _ _ _) rest xi _ = refl
 skip-law t (li _ _) rest xi _ = refl
 skip-law t (auipc _ _) rest xi _ = refl
@@ -138,7 +140,7 @@ reg-op-no-label (r-sigop si as d) = ro (regs-of as)
   where
     ro : ∀ m → has-label (rsigop-or si (reg-for d) m) ≡ false
     ro (just rs) = no-label-all _ (ThreeAddr.Only.rsigop-all RSig.arch (λ i → is-label? i ≡ false)
-                     (λ _ _ _ → refl) (λ _ _ _ → refl) (λ _ _ _ → refl) (λ _ _ _ → refl) (λ _ _ → refl) (λ _ _ → refl) refl si rs (reg-for d))
+                     (λ _ _ _ → refl) (λ _ _ _ → refl) (λ _ _ _ → refl) (λ _ _ _ → refl) (λ _ _ _ → refl) (λ _ _ → refl) (λ _ _ → refl) refl si rs (reg-for d))
     ro nothing   = refl
 
 

@@ -5,9 +5,9 @@
 -- Once.Arith.Machine.TwoAddr — D636 (plan 0.159): a CHAIN (`Arith.Machine.Chain`) on a TWO-ADDRESS
 -- machine, generic over the arch (`TwoAddrArch`: its registers, operands, `mov`/`add`/`sub`, its
 -- spare register, its immediate bound). A register SigOp (`SMCore.r-sigop si as d`) whose body is a
--- chain: `mov first, T; add/sub operand, T …`, `T` the answer's register `d`, or the spare when a later
--- operand reads `d` (then `mov spare, d`). A two-operand `+` whose second operand is in `d` is swapped
--- (`y + x`: one instruction). Each x86 instantiates it (`Target/X86-64/RegSigop`, `X86-32/RegSigop`).
+-- chain: `mov first, T; add/sub/imul operand, T …` (`imul` by D762), `T` the answer's register `d`, or the spare when a later
+-- operand reads `d` (then `mov spare, d`). A two-operand `+` or `*` whose second operand is in `d` is
+-- swapped (`y + x`, `y * x`: one instruction). Each x86 instantiates it (`Target/X86-64/RegSigop`, `X86-32/RegSigop`).
 -- OUTSIDE THE PROOF until T3.
 ------------------------------------------------------------------------
 
@@ -21,7 +21,7 @@ open import Data.Product using (_×_; _,_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.All.Properties using (++⁺)
 open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo)
-open import Once.Arith.Machine.Chain using (Chain; chain; COp; cadd; csub; Leaf; lword; limm; chainSem)
+open import Once.Arith.Machine.Chain using (Chain; chain; COp; cadd; csub; cmul; Leaf; lword; limm; chainSem)
 
 record TwoAddrArch : Set₁ where
   field
@@ -34,6 +34,9 @@ record TwoAddrArch : Set₁ where
     readsO    : Opnd → Reg → Bool
     -- `ins dst src`
     movI addI subI : Opnd → Opnd → Ins
+    -- D762: `imul dst, src`, the low word of the product; its destination is a register (x86's
+    -- two-operand `imul r, r/m` and `imul r, r/m, imm`)
+    mulI      : Reg → Opnd → Ins
     -- no code: the emitter gives no other body (`inline?`)
     trapI     : Ins
     -- the register a chain is formed in when its answer's register is read by a later operand (no
@@ -63,10 +66,13 @@ module TwoAddr (A : TwoAddrArch) where
   readsR rs d []             = false
   readsR rs d ((_ , l) ∷ os) = readsL rs d l ∨ readsR rs d os
 
-  -- `x + y` with `y` in `d` (and `x` not): `y + x`, so the sum is formed in place
+  -- `x ∘ y` (`∘` commutative) with `y` in `d` (and `x` not): `y ∘ x`, so it is formed in place
+  swap1 : List Opnd → Reg → COp → Leaf → Leaf → Chain
+  swap1 rs d o f l = if readsL rs d l ∧ not (readsL rs d f) then chain l ((o , f) ∷ []) else chain f ((o , l) ∷ [])
+
   swap : List Opnd → Reg → Chain → Chain
-  swap rs d (chain f ((cadd , l) ∷ [])) =
-    if readsL rs d l ∧ not (readsL rs d f) then chain l ((cadd , f) ∷ []) else chain f ((cadd , l) ∷ [])
+  swap rs d (chain f ((cadd , l) ∷ [])) = swap1 rs d cadd f l
+  swap rs d (chain f ((cmul , l) ∷ [])) = swap1 rs d cmul f l
   {-# CATCHALL #-}
   swap rs d c = c
 
@@ -81,6 +87,7 @@ module TwoAddr (A : TwoAddrArch) where
   opsCode rs t []                = []
   opsCode rs t ((cadd , l) ∷ os) = addI (regO t) (opnd rs l) ∷ opsCode rs t os
   opsCode rs t ((csub , l) ∷ os) = subI (regO t) (opnd rs l) ∷ opsCode rs t os
+  opsCode rs t ((cmul , l) ∷ os) = mulI t (opnd rs l) ∷ opsCode rs t os
 
   -- the chain into `t`, then `t` into `d`
   chainInto : List Opnd → Reg → Reg → Chain → List Ins
@@ -108,13 +115,13 @@ module TwoAddr (A : TwoAddrArch) where
   rsigop : ∀ {A B} → SigOpInfo A B → List Opnd → Reg → List Ins
   rsigop si rs d = codeOr rs d (chainSem imm-bound (SigOpInfo.sem si))
 
-  -- ★ D636: every instruction of the lowering is a `mov`, an `add`, a `sub` or the trap, over its
+  -- ★ D636: every instruction of the lowering is a `mov`, an `add`, a `sub`, an `imul` or the trap, over its
   -- operands, its registers and its immediates (for a property of the arch's instructions, as "no
   -- label" or "no symbol": `FlatComposition.reg-op-no-label`, `FileSymbols`). `Q`: what the operands
   -- given satisfy (a register's and an immediate do)
   module Only (Q : Opnd → Set) (qr : ∀ r → Q (regO r)) (qi : ∀ n → Q (immO n))
               (P : Ins → Set) (pm : ∀ a b → Q a → Q b → P (movI a b)) (pa : ∀ a b → Q a → Q b → P (addI a b))
-              (ps : ∀ a b → Q a → Q b → P (subI a b)) (pt : P trapI) where
+              (ps : ∀ a b → Q a → Q b → P (subI a b)) (pml : ∀ t b → Q b → P (mulI t b)) (pt : P trapI) where
 
     nthQ : ∀ {rs} → All Q rs → ∀ i → Q (nth rs i)
     nthQ []       i       = qr spare
@@ -137,6 +144,7 @@ module TwoAddr (A : TwoAddrArch) where
     opsCode-all qs t []                = []
     opsCode-all qs t ((cadd , l) ∷ os) = pa _ _ (qr t) (opndQ qs l) ∷ opsCode-all qs t os
     opsCode-all qs t ((csub , l) ∷ os) = ps _ _ (qr t) (opndQ qs l) ∷ opsCode-all qs t os
+    opsCode-all qs t ((cmul , l) ∷ os) = pml _ _ (opndQ qs l) ∷ opsCode-all qs t os
 
     chainSwapped-all : ∀ {rs} → All Q rs → ∀ d c → All P (chainSwapped rs d c)
     chainSwapped-all {rs} qs d (chain f os) =

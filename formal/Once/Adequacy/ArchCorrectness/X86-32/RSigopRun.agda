@@ -6,7 +6,7 @@
 -- two-address run proof reads it (`TwoAddrRun.TwoAddrSem`). This module gives the registers
 -- (`readReg` after `writeReg`), the operands (`readOperand`; a stable one is a register, an immediate,
 -- or a word through a base register), a run of a list of instructions at the pc (`StepsAt`: the
--- consecutive steps of `StepLemmas.Steps`, the pc past them), and the `mov`/`add`/`sub` into a
+-- consecutive steps of `StepLemmas.Steps`, the pc past them), and the `mov`/`add`/`sub`/`imul` (D762) into a
 -- register. ★ `x86-32-chain`: `TwoAddrRun.Run`'s `chain-run` at x86-32.
 ------------------------------------------------------------------------
 
@@ -216,6 +216,12 @@ step-sub-ro : ∀ {prog s t o v} → fetch prog (pc s) ≡ just (sub (reg t) o) 
                                                        ; flags = updateFlags (readReg (regs s) t W.⊖ v) })
 step-sub-ro {prog} {s} {t} {o} ft rv = trans (fetch-exec {prog} ft) (exec-sub {prog} {s} {reg t} {o} refl rv)
 
+-- D762
+step-imul-ro : ∀ {prog s t o v} → fetch prog (pc s) ≡ just (imul t o) → readOperand s o ≡ just v
+             → step-not-halted prog s ≡ just (record s { regs = writeReg (regs s) t (readReg (regs s) t W.⊗ v) ; pc = pc s + 1
+                                                        ; flags = updateFlags (readReg (regs s) t W.⊗ v) })
+step-imul-ro {prog} {s} {t} {o} ft rv = trans (fetch-exec {prog} ft) (cong (imul-on s t) rv)
+
 ------------------------------------------------------------------------
 -- the operands
 
@@ -271,6 +277,10 @@ x86-32-sem prog = record
       record s { regs = writeReg (regs s) t (readReg (regs s) t W.⊖ v) ; pc = pc s + 1
                ; flags = updateFlags (readReg (regs s) t W.⊖ v) }
       , step-at {prog} (λ f → step-sub-ro {prog} f rv) refl refl , wr-same (regs s) t _ , (λ r e → wr-other (regs s) t _ r e) , refl
+  ; mul-step = λ s t o v rv →
+      record s { regs = writeReg (regs s) t (readReg (regs s) t W.⊗ v) ; pc = pc s + 1
+               ; flags = updateFlags (readReg (regs s) t W.⊗ v) }
+      , step-at {prog} (λ f → step-imul-ro {prog} f rv) refl refl , wr-same (regs s) t _ , (λ r e → wr-other (regs s) t _ r e) , refl
   }
 
 module x86-32-chain (prog : Program) = Run (x86-32-sem prog)

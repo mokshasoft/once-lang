@@ -150,7 +150,7 @@ open import Data.Maybe.Properties using (just-injective)
 open import Relation.Binary.PropositionalEquality.Core using (refl; sym; trans; cong)
 
 open import Once.CCC.Target.RiscV64.Syntax using
-  (Instr; label; ld; sd; add; sub; sltu; addi; li; auipc; lla; lla-sym; mv; beq; bne; jal; jalr; j; ret; call; call-sym; nop; unimp; bgeu-fwd; local-1; bgeu-fwd2; local-2)
+  (Instr; label; ld; sd; add; sub; mul; sltu; addi; li; auipc; lla; lla-sym; mv; beq; bne; jal; jalr; j; ret; call; call-sym; nop; unimp; bgeu-fwd; local-1; bgeu-fwd2; local-2)
 import Once.CCC.Target.RiscV64.Semantics as R
 open import Once.CCC.Target.RiscV64.AbstractToRiscV using (compile-abstract; compile-trace)
 open import Once.Adequacy.ArchCorrectness.RiscV64.RegRoles using (riscv64-roles)
@@ -245,6 +245,7 @@ r-nonhalt-noncall prog s (sd _ _ _)   eq hnh = refl
 r-nonhalt-noncall prog s (add _ _ _)  eq hnh = refl
 r-nonhalt-noncall prog s (sub _ _ _)  eq hnh = refl
 r-nonhalt-noncall prog s (sltu _ _ _)  eq hnh = refl
+r-nonhalt-noncall prog s (mul _ _ _)   eq hnh = refl
 r-nonhalt-noncall prog s (addi _ _ _) eq hnh = refl
 r-nonhalt-noncall prog s (li _ _)     eq hnh = refl
 r-nonhalt-noncall prog s (auipc _ _)  eq hnh = refl

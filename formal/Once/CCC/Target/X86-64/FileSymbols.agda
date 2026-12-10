@@ -85,7 +85,7 @@ private
   chain-clean : ∀ {A B} (si : Once.SigOp.Info.SigOpInfo A B) as d → All Clean (rsigop-x86 si (map ropnd-of as) (reg-for d))
   chain-clean si as d =
     TwoAddr.Only.rsigop-all RSig.arch NoSym ns-reg ns-imm Clean mov-clean
-      (λ _ _ _ _ → (λ _ → refl) , refl) (λ _ _ _ _ → (λ _ → refl) , refl) ((λ _ → refl) , refl) si _ _
+      (λ _ _ _ _ → (λ _ → refl) , refl) (λ _ _ _ _ → (λ _ → refl) , refl) (λ _ _ _ → (λ _ → refl) , refl) ((λ _ → refl) , refl) si _ _
       (Data.List.Relation.Unary.All.Properties.map⁺ (Data.List.Relation.Unary.All.universal ropnd-ns as))
 
   defs-clean : ∀ (xs r : Program) → All Clean xs → label-defs (xs ++ r) ≡ label-defs r

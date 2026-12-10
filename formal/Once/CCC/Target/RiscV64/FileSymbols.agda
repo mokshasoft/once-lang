@@ -96,7 +96,7 @@ private
 
 ------------------------------------------------------------------------
 -- D637: a register SigOp's chain (`ThreeAddr`) defines no label and references no symbol: its
--- instructions are adds, subs, `li`s, `mv`s and the trap
+-- instructions are adds, subs, muls (D762), `li`s, `mv`s and the trap
 ------------------------------------------------------------------------
 private
   Clean : Once.CCC.Target.RiscV64.Syntax.Instr → Set
@@ -105,7 +105,7 @@ private
   rsigop-clean : ∀ {A B} (si : Once.SigOp.Info.SigOpInfo A B) d m → All Clean (rsigop-or si d m)
   rsigop-clean si d (just rs) =
     ThreeAddr.Only.rsigop-all RSig.arch Clean (λ _ _ _ → (λ _ → refl) , refl) (λ _ _ _ → (λ _ → refl) , refl) (λ _ _ _ → (λ _ → refl) , refl) (λ _ _ _ → (λ _ → refl) , refl)
-      (λ _ _ → (λ _ → refl) , refl) (λ _ _ → (λ _ → refl) , refl) ((λ _ → refl) , refl) si rs d
+      (λ _ _ _ → (λ _ → refl) , refl) (λ _ _ → (λ _ → refl) , refl) (λ _ _ → (λ _ → refl) , refl) ((λ _ → refl) , refl) si rs d
   rsigop-clean si d nothing   = ((λ _ → refl) , refl) ∷ []
 
   defs-clean : ∀ (xs r : Program) → All Clean xs → label-defs (xs ++ r) ≡ label-defs r

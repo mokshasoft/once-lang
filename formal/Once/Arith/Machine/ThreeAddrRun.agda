@@ -8,7 +8,8 @@
 -- riscv64's `zero` ignores one), a run of a list of instructions (`Steps`), what a run keeps besides
 -- the registers (`Same`), and one lemma per instruction. ★ `chain-run`: from a state whose operand
 -- registers hold the chain's words, the code leaves the chain in `d`. It keeps every register but
--- `d` and the spare. riscv64 instantiates it.
+-- `d`, the spare and the literal register `spareL` (D762: a `*` by a literal is formed there).
+-- riscv64 instantiates it.
 ------------------------------------------------------------------------
 
 module Once.Arith.Machine.ThreeAddrRun where
@@ -21,7 +22,7 @@ open import Data.List.Base using (List; []; _∷_; _++_)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong; cong₂; sym; trans)
 import Once.Spec.Word as OnceWord
-open import Once.Arith.Machine.Chain using (chain; cadd; csub; lword; limm)
+open import Once.Arith.Machine.Chain using (chain; cadd; csub; cmul; lword; limm)
 open import Once.Arith.Machine.ChainSem using (leafW; opW; restW; chainW; LeafOK; RestOK; ChainOK)
 open import Once.Arith.Machine.ThreeAddr using (ThreeAddrArch; module ThreeAddr)
 
@@ -54,17 +55,27 @@ record ThreeAddrSem (A : ThreeAddrArch) : Set₁ where
                 × (get s′ t ≡ OnceWord.Width.fromℤ bits (+ n)) × (∀ r → eqR r t ≡ false → get s′ r ≡ get s r) × Same s s′)
     mvR-step  : ∀ s t a → Dst t → Σ S (λ s′ → Steps s (mvR t a ∷ []) s′
                 × (get s′ t ≡ get s a) × (∀ r → eqR r t ≡ false → get s′ r ≡ get s r) × Same s s′)
+    mulR-step : ∀ s t a b → Dst t → Σ S (λ s′ → Steps s (mulR t a b ∷ []) s′
+                × (get s′ t ≡ OnceWord.Width._⊗_ bits (get s a) (get s b)) × (∀ r → eqR r t ≡ false → get s′ r ≡ get s r) × Same s s′)
+    -- the literal register takes a write, and is not the spare
+    dst-spareL   : Dst spareL
+    spare-spareL : eqR spare spareL ≡ false
 
 module Run {A : ThreeAddrArch} (M : ThreeAddrSem A) where
   open ThreeAddrArch A
   open ThreeAddrSem M
   open ThreeAddr A using (nth; readsL; readsR; opOn; opsOn; mvIn; firstC; laterR; chainInto; chainCode)
 
+  -- the registers but `t` and the literal register, as in `s`
   Kept : S → S → Reg → Set
-  Kept s s′ t = ∀ r → eqR r t ≡ false → get s′ r ≡ get s r
+  Kept s s′ t = ∀ r → eqR r t ≡ false → eqR r spareL ≡ false → get s′ r ≡ get s r
 
   Into : S → S → List Ins → Reg → ℕ → Set
   Into s₀ s is t v = Σ S (λ s′ → Steps s is s′ × (get s′ t ≡ v) × Kept s₀ s′ t × Same s₀ s′)
+
+  -- what one instruction's lemma gives (it writes `t` alone)
+  One : S → List Ins → Reg → ℕ → Set
+  One s is t v = Σ S (λ s′ → Steps s is s′ × (get s′ t ≡ v) × (∀ r → eqR r t ≡ false → get s′ r ≡ get s r) × Same s s′)
 
   module I {s₀ s is t v} (x : Into s₀ s is t v) where
     post : S
@@ -78,6 +89,18 @@ module Run {A : ThreeAddrArch} (M : ThreeAddrSem A) where
     same : Same s₀ post
     same = proj₂ (proj₂ (proj₂ (proj₂ x)))
 
+  module O {s is t v} (x : One s is t v) where
+    post : S
+    post = proj₁ x
+    run : Steps s is post
+    run = proj₁ (proj₂ x)
+    wrote : get post t ≡ v
+    wrote = proj₁ (proj₂ (proj₂ x))
+    kept : ∀ r → eqR r t ≡ false → get post r ≡ get s r
+    kept = proj₁ (proj₂ (proj₂ (proj₂ x)))
+    same : Same s post
+    same = proj₂ (proj₂ (proj₂ (proj₂ x)))
+
   -- operand register `i` holds the word `lv i`
   LV : S → List Reg → (ℕ → ℕ) → ℕ → Set
   LV s rs lv i = get s (nth rs i) ≡ lv i
@@ -85,79 +108,97 @@ module Run {A : ThreeAddrArch} (M : ThreeAddrSem A) where
   NoSpare : List Reg → ℕ → Set
   NoSpare rs i = eqR (nth rs i) spare ≡ false
 
+  -- D762: operand register `i` is not the literal register
+  NoSpL : List Reg → ℕ → Set
+  NoSpL rs i = eqR (nth rs i) spareL ≡ false
+
   private
     ∨-false : ∀ a b → (a ∨ b) ≡ false → (a ≡ false) × (b ≡ false)
     ∨-false false b e = refl , e
     ∨-false true  b ()
 
+    -- one instruction, its word as `v′`
+    one : ∀ {s is t v v′} → v ≡ v′ → One s is t v → Into s s is t v′
+    one e x = O.post x , O.run x , trans (O.wrote x) e , (λ r et _ → O.kept x r et) , O.same x
+
     mvJ : ∀ s t a b → Dst t → eqR a t ≡ b → Into s s (if b then [] else mvR t a ∷ []) t (get s a)
-    mvJ s t a true  dt e = s , steps-[] , cong (get s) (sym (eqR-true e)) , (λ r _ → refl) , same-refl
-    mvJ s t a false dt e = mvR-step s t a dt
+    mvJ s t a true  dt e = s , steps-[] , cong (get s) (sym (eqR-true e)) , (λ r _ _ → refl) , same-refl
+    mvJ s t a false dt e = one refl (mvR-step s t a dt)
 
   mvIn-run : ∀ s t a → Dst t → Into s s (mvIn t a) t (get s a)
   mvIn-run s t a dt = mvJ s t a (eqR a t) dt refl
 
-  -- one operation, `t := a op l`, with `l`'s word read in `s`
-  opOn-run : ∀ rs lv s t a o l → Dst t → LeafOK (LV s rs lv) l → Into s s (opOn rs t a (o , l) ∷ []) t (opW bits o (get s a) (leafW bits lv l))
-  opOn-run rs lv s t a cadd (lword j) dt h =
-    let x = addR-step s t a (nth rs j) dt
-    in proj₁ x , proj₁ (proj₂ x) , trans (proj₁ (proj₂ (proj₂ x))) (cong (OnceWord.Width._⊕_ bits (get s a)) h) , proj₂ (proj₂ (proj₂ x))
-  opOn-run rs lv s t a csub (lword j) dt h =
-    let x = subR-step s t a (nth rs j) dt
-    in proj₁ x , proj₁ (proj₂ x) , trans (proj₁ (proj₂ (proj₂ x))) (cong (OnceWord.Width._⊖_ bits (get s a)) h) , proj₂ (proj₂ (proj₂ x))
-  opOn-run rs lv s t a cadd (limm n) dt h = addN-step s t a n dt
-  opOn-run rs lv s t a csub (limm n) dt h = subN-step s t a n dt
+  -- one operation, `t := a op l`, with `l`'s word read in `s` (`a` not the literal register)
+  opOn-run : ∀ rs lv s t a o l → Dst t → eqR a spareL ≡ false → LeafOK (LV s rs lv) l
+           → Into s s (opOn rs t a (o , l)) t (opW bits o (get s a) (leafW bits lv l))
+  opOn-run rs lv s t a cadd (lword j) dt na h = one (cong (OnceWord.Width._⊕_ bits (get s a)) h) (addR-step s t a (nth rs j) dt)
+  opOn-run rs lv s t a csub (lword j) dt na h = one (cong (OnceWord.Width._⊖_ bits (get s a)) h) (subR-step s t a (nth rs j) dt)
+  opOn-run rs lv s t a cmul (lword j) dt na h = one (cong (OnceWord.Width._⊗_ bits (get s a)) h) (mulR-step s t a (nth rs j) dt)
+  opOn-run rs lv s t a cadd (limm n)  dt na h = one refl (addN-step s t a n dt)
+  opOn-run rs lv s t a csub (limm n)  dt na h = one refl (subN-step s t a n dt)
+  opOn-run rs lv s t a cmul (limm n)  dt na h =
+    O.post x₂ , steps-++ (O.run x₁) (O.run x₂)
+      , trans (O.wrote x₂) (cong₂ (OnceWord.Width._⊗_ bits) (O.kept x₁ a na) (O.wrote x₁))
+      , (λ r et el → trans (O.kept x₂ r et) (O.kept x₁ r el)) , same-trans (O.same x₁) (O.same x₂)
+    where
+      x₁ = liN-step s spareL n dst-spareL
+      x₂ = mulR-step (O.post x₁) t a spareL dt
 
-  -- a leaf that does not read `t`, after a run that wrote only `t`
-  leaf-kept : ∀ rs lv s₀ s t l → Kept s₀ s t → readsL rs t l ≡ false → LeafOK (LV s₀ rs lv) l → LeafOK (LV s rs lv) l
-  leaf-kept rs lv s₀ s t (lword i) kp rl h = trans (kp (nth rs i) rl) h
-  leaf-kept rs lv s₀ s t (limm n)  kp rl h = tt
+  -- a leaf that does not read `t`, after a run that wrote only `t` and the literal register
+  leaf-kept : ∀ rs lv s₀ s t l → Kept s₀ s t → readsL rs t l ≡ false → LeafOK (NoSpL rs) l → LeafOK (LV s₀ rs lv) l
+            → LeafOK (LV s rs lv) l
+  leaf-kept rs lv s₀ s t (lword i) kp rl nl h = trans (kp (nth rs i) rl nl) h
+  leaf-kept rs lv s₀ s t (limm n)  kp rl nl h = tt
 
-  opsOn-run : ∀ rs lv s₀ s t os acc → Dst t → Same s₀ s → Kept s₀ s t → get s t ≡ acc
-            → RestOK (LV s₀ rs lv) os → readsR rs t os ≡ false → Into s₀ s (opsOn rs t os) t (restW bits lv acc os)
-  opsOn-run rs lv s₀ s t []             acc dt sm kp g _          _  = s , steps-[] , g , kp , sm
-  opsOn-run rs lv s₀ s t ((o , l) ∷ os) acc dt sm kp g (hl , hos) rd =
+  opsOn-run : ∀ rs lv s₀ s t os acc → Dst t → eqR t spareL ≡ false → Same s₀ s → Kept s₀ s t → get s t ≡ acc
+            → RestOK (LV s₀ rs lv) os → RestOK (NoSpL rs) os → readsR rs t os ≡ false
+            → Into s₀ s (opsOn rs t os) t (restW bits lv acc os)
+  opsOn-run rs lv s₀ s t []             acc dt tl sm kp g _          _          _  = s , steps-[] , g , kp , sm
+  opsOn-run rs lv s₀ s t ((o , l) ∷ os) acc dt tl sm kp g (hl , hos) (nl , nos) rd =
     M₂.post , steps-++ M₁.run M₂.run , M₂.wrote , M₂.kept , M₂.same
     where
       rl = proj₁ (∨-false (readsL rs t l) (readsR rs t os) rd)
       ros = proj₂ (∨-false (readsL rs t l) (readsR rs t os) rd)
-      m₁ = opOn-run rs lv s t t o l dt (leaf-kept rs lv s₀ s t l kp rl hl)
+      m₁ = opOn-run rs lv s t t o l dt tl (leaf-kept rs lv s₀ s t l kp rl nl hl)
       module M₁ = I m₁
-      m₂ = opsOn-run rs lv s₀ M₁.post t os (opW bits o acc (leafW bits lv l)) dt
-             (same-trans sm M₁.same) (λ r e → trans (M₁.kept r e) (kp r e))
-             (trans M₁.wrote (cong (λ x → opW bits o x (leafW bits lv l)) g)) hos ros
+      m₂ = opsOn-run rs lv s₀ M₁.post t os (opW bits o acc (leafW bits lv l)) dt tl
+             (same-trans sm M₁.same) (λ r e el → trans (M₁.kept r e el) (kp r e el))
+             (trans M₁.wrote (cong (λ x → opW bits o x (leafW bits lv l)) g)) hos nos ros
       module M₂ = I m₂
 
   -- the chain's first operand and its operations, into `t`
-  firstC-run : ∀ rs lv s t f os → Dst t → LeafOK (LV s rs lv) f → RestOK (LV s rs lv) os → laterR rs t f os ≡ false
+  firstC-run : ∀ rs lv s t f os → Dst t → eqR t spareL ≡ false → LeafOK (LV s rs lv) f → RestOK (LV s rs lv) os
+             → LeafOK (NoSpL rs) f → RestOK (NoSpL rs) os → laterR rs t f os ≡ false
              → Into s s (firstC rs t f os) t (chainW bits lv (chain f os))
-  firstC-run rs lv s t (lword i) [] dt hf _ _ =
+  firstC-run rs lv s t (lword i) [] dt tl hf _ _ _ _ =
     let x = mvIn-run s t (nth rs i) dt
     in proj₁ x , proj₁ (proj₂ x) , trans (proj₁ (proj₂ (proj₂ x))) hf , proj₂ (proj₂ (proj₂ x))
-  firstC-run rs lv s t (lword i) ((o , l) ∷ os) dt hf (hl , hos) rd =
+  firstC-run rs lv s t (lword i) ((o , l) ∷ os) dt tl hf (hl , hos) nf (nl , nos) rd =
     M₂.post , steps-++ M₁.run M₂.run , M₂.wrote , M₂.kept , M₂.same
     where
-      m₁ = opOn-run rs lv s t (nth rs i) o l dt hl
+      m₁ = opOn-run rs lv s t (nth rs i) o l dt nf hl
       module M₁ = I m₁
-      m₂ = opsOn-run rs lv s M₁.post t os (opW bits o (lv i) (leafW bits lv l)) dt M₁.same M₁.kept
-             (trans M₁.wrote (cong (λ x → opW bits o x (leafW bits lv l)) hf)) hos rd
+      m₂ = opsOn-run rs lv s M₁.post t os (opW bits o (lv i) (leafW bits lv l)) dt tl M₁.same M₁.kept
+             (trans M₁.wrote (cong (λ x → opW bits o x (leafW bits lv l)) hf)) hos nos rd
       module M₂ = I m₂
-  firstC-run rs lv s t (limm n) os dt _ hos rd =
+  firstC-run rs lv s t (limm n) os dt tl _ hos _ nos rd =
     M₂.post , steps-++ M₁.run M₂.run , M₂.wrote , M₂.kept , M₂.same
     where
-      m₁ = liN-step s t n dt
+      m₁ = one refl (liN-step s t n dt)
       module M₁ = I m₁
-      m₂ = opsOn-run rs lv s M₁.post t os (leafW bits lv (limm n)) dt M₁.same M₁.kept M₁.wrote hos rd
+      m₂ = opsOn-run rs lv s M₁.post t os (leafW bits lv (limm n)) dt tl M₁.same M₁.kept M₁.wrote hos nos rd
       module M₂ = I m₂
 
   -- the chain into `t`, then `t` into `d`
-  chainInto-run : ∀ rs lv s d t f os → Dst d → Dst t → LeafOK (LV s rs lv) f → RestOK (LV s rs lv) os → laterR rs t f os ≡ false
+  chainInto-run : ∀ rs lv s d t f os → Dst d → Dst t → eqR t spareL ≡ false → LeafOK (LV s rs lv) f → RestOK (LV s rs lv) os
+    → LeafOK (NoSpL rs) f → RestOK (NoSpL rs) os → laterR rs t f os ≡ false
     → Σ S (λ s′ → Steps s (chainInto rs d t (chain f os)) s′ × (get s′ d ≡ chainW bits lv (chain f os))
-                × (∀ r → eqR r d ≡ false → eqR r t ≡ false → get s′ r ≡ get s r) × Same s s′)
-  chainInto-run rs lv s d t f os dd dt hf hos rd =
-    M₂.post , steps-++ M₁.run M₂.run , trans M₂.wrote M₁.wrote , (λ r ed et → trans (M₂.kept r ed) (M₁.kept r et)) , same-trans M₁.same M₂.same
+                × (∀ r → eqR r d ≡ false → eqR r t ≡ false → eqR r spareL ≡ false → get s′ r ≡ get s r) × Same s s′)
+  chainInto-run rs lv s d t f os dd dt tl hf hos nf nos rd =
+    M₂.post , steps-++ M₁.run M₂.run , trans M₂.wrote M₁.wrote
+      , (λ r ed et el → trans (M₂.kept r ed el) (M₁.kept r et el)) , same-trans M₁.same M₂.same
     where
-      m₁ = firstC-run rs lv s t f os dt hf hos rd
+      m₁ = firstC-run rs lv s t f os dt tl hf hos nf nos rd
       module M₁ = I m₁
       m₂ = mvIn-run M₁.post d t dd
       module M₂ = I m₂
@@ -177,15 +218,16 @@ module Run {A : ThreeAddrArch} (M : ThreeAddrSem A) where
     later-nospare rs (limm n)  os       hs = rest-nospare rs os hs
 
   -- ★ the lowering of a chain computes it
-  chain-run : ∀ rs lv s d c → Dst d → Dst spare → ChainOK (LV s rs lv) c → ChainOK (NoSpare rs) c
+  chain-run : ∀ rs lv s d c → Dst d → Dst spare → eqR d spareL ≡ false
+    → ChainOK (LV s rs lv) c → ChainOK (NoSpare rs) c → ChainOK (NoSpL rs) c
     → Σ S (λ s′ → Steps s (chainCode rs d c) s′ × (get s′ d ≡ chainW bits lv c)
-                × (∀ r → eqR r d ≡ false → eqR r spare ≡ false → get s′ r ≡ get s r) × Same s s′)
-  chain-run rs lv s d (chain f os) dd dsp (hf , hos) (_ , hns) = sw (laterR rs d f os) refl
+                × (∀ r → eqR r d ≡ false → eqR r spare ≡ false → eqR r spareL ≡ false → get s′ r ≡ get s r) × Same s s′)
+  chain-run rs lv s d (chain f os) dd dsp dl (hf , hos) (_ , hns) (nf , nos) = sw (laterR rs d f os) refl
     where
       sw : ∀ b → laterR rs d f os ≡ b
          → Σ S (λ s′ → Steps s (chainInto rs d (if b then spare else d) (chain f os)) s′ × (get s′ d ≡ chainW bits lv (chain f os))
-                     × (∀ r → eqR r d ≡ false → eqR r spare ≡ false → get s′ r ≡ get s r) × Same s s′)
-      sw true  _ = chainInto-run rs lv s d spare f os dd dsp hf hos (later-nospare rs f os hns)
+                     × (∀ r → eqR r d ≡ false → eqR r spare ≡ false → eqR r spareL ≡ false → get s′ r ≡ get s r) × Same s s′)
+      sw true  _ = chainInto-run rs lv s d spare f os dd dsp spare-spareL hf hos nf nos (later-nospare rs f os hns)
       sw false e =
-        let x = chainInto-run rs lv s d d f os dd dd hf hos e
-        in proj₁ x , proj₁ (proj₂ x) , proj₁ (proj₂ (proj₂ x)) , (λ r ed _ → proj₁ (proj₂ (proj₂ (proj₂ x))) r ed ed) , proj₂ (proj₂ (proj₂ (proj₂ x)))
+        let x = chainInto-run rs lv s d d f os dd dd dl hf hos nf nos e
+        in proj₁ x , proj₁ (proj₂ x) , proj₁ (proj₂ (proj₂ x)) , (λ r ed _ el → proj₁ (proj₂ (proj₂ (proj₂ x))) r ed ed el) , proj₂ (proj₂ (proj₂ (proj₂ x)))

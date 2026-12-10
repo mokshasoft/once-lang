@@ -6,7 +6,7 @@
 -- (`TwoAddr.chainCode`) computes it. Generic over the arch: `TwoAddrSem` is what the proof reads of
 -- its machine. That is a state's registers (`get`) and operands' words (`val`), a run of a list of
 -- instructions (`Steps`), what a run keeps besides the registers (`Same`: the memory, …), and one
--- lemma each for `mov`, `add` and `sub` into a register. ★ `chain-run`: from a state whose operands
+-- lemma each for `mov`, `add`, `sub` and `imul` (D762) into a register. ★ `chain-run`: from a state whose operands
 -- hold the chain's words, the code leaves the chain (`ChainSem.chainW`) in `d`. It keeps every
 -- register but `d` and the spare, and keeps what `Same` keeps. An operand must not read the spare.
 -- Each x86 instantiates it.
@@ -24,7 +24,7 @@ open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong; cong₂; sym; trans)
 import Once.Spec.Word as OnceWord
-open import Once.Arith.Machine.Chain using (Chain; chain; COp; cadd; csub; lword; limm)
+open import Once.Arith.Machine.Chain using (Chain; chain; COp; cadd; csub; cmul; Leaf; lword; limm)
 open import Once.Arith.Machine.ChainSem using (leafW; opW; restW; chainW; LeafOK; RestOK; ChainOK)
 open import Once.Arith.Machine.TwoAddr using (TwoAddrArch; module TwoAddr)
 
@@ -59,11 +59,14 @@ record TwoAddrSem (A : TwoAddrArch) : Set₁ where
     sub-step : ∀ s t o v → val s o ≡ just v
              → Σ S (λ s′ → Steps s (subI (regO t) o ∷ []) s′ × (get s′ t ≡ OnceWord.Width._⊖_ bits (get s t) v)
                          × (∀ r → eqR r t ≡ false → get s′ r ≡ get s r) × Same s s′)
+    mul-step : ∀ s t o v → val s o ≡ just v
+             → Σ S (λ s′ → Steps s (mulI t o ∷ []) s′ × (get s′ t ≡ OnceWord.Width._⊗_ bits (get s t) v)
+                         × (∀ r → eqR r t ≡ false → get s′ r ≡ get s r) × Same s s′)
 
 module Run {A : TwoAddrArch} (M : TwoAddrSem A) where
   open TwoAddrArch A
   open TwoAddrSem M
-  open TwoAddr A using (nth; opnd; readsL; readsR; swap; movReg; movIn; opsCode; chainInto; chainSwapped; chainCode)
+  open TwoAddr A using (nth; opnd; readsL; readsR; swap1; swap; movReg; movIn; opsCode; chainInto; chainSwapped; chainCode)
 
 
   -- the registers but `t`, as in `s`
@@ -129,10 +132,12 @@ module Run {A : TwoAddrArch} (M : TwoAddrSem A) where
     opIns : COp → Reg → Opnd → Ins
     opIns cadd t o = addI (regO t) o
     opIns csub t o = subI (regO t) o
+    opIns cmul t o = mulI t o
 
     op-step : ∀ s t (o : COp) opd v → val s opd ≡ just v → Into s s (opIns o t opd ∷ []) t (opW bits o (get s t) v)
     op-step s t cadd opd v e = add-step s t opd v e
     op-step s t csub opd v e = sub-step s t opd v e
+    op-step s t cmul opd v e = mul-step s t opd v e
 
   opsCode-run : ∀ rs lv s₀ s t os acc → Same s₀ s → Kept s₀ s t → get s t ≡ acc
               → RestOK (LV s₀ rs lv) os → readsR rs t os ≡ false → Into s₀ s (opsCode rs t os) t (restW bits lv acc os)
@@ -143,6 +148,7 @@ module Run {A : TwoAddrArch} (M : TwoAddrSem A) where
   opsCode-run rs lv s₀ s t []               acc sm kp g _         _  = s , steps-[] , g , kp , sm
   opsCode-run rs lv s₀ s t ((cadd , l) ∷ os) acc sm kp g (hl , hos) rd = opsCode-cons rs lv s₀ s t cadd l os acc sm kp g hl hos rd
   opsCode-run rs lv s₀ s t ((csub , l) ∷ os) acc sm kp g (hl , hos) rd = opsCode-cons rs lv s₀ s t csub l os acc sm kp g hl hos rd
+  opsCode-run rs lv s₀ s t ((cmul , l) ∷ os) acc sm kp g (hl , hos) rd = opsCode-cons rs lv s₀ s t cmul l os acc sm kp g hl hos rd
 
   opsCode-cons rs lv s₀ s t o l os acc sm kp g hl hos rd =
     M₂.post , steps-++ M₁.run M₂.run , M₂.wrote , M₂.kept , M₂.same
@@ -195,31 +201,48 @@ module Run {A : TwoAddrArch} (M : TwoAddrSem A) where
         in proj₁ x , proj₁ (proj₂ x) , proj₁ (proj₂ (proj₂ x)) , (λ r ed _ → proj₁ (proj₂ (proj₂ (proj₂ x))) r ed ed) , proj₂ (proj₂ (proj₂ (proj₂ x)))
 
   private
-    ⊕-comm : ∀ x y → OnceWord.Width._⊕_ bits x y ≡ OnceWord.Width._⊕_ bits y x
+    -- a commutative op
+    Comm : COp → Set
+    Comm o = ∀ x y → opW bits o x y ≡ opW bits o y x
+
+    ⊕-comm : Comm cadd
     ⊕-comm x y = cong (OnceWord.Width.norm bits) (Data.Nat.Properties.+-comm x y)
 
-    swap-add-val : ∀ lv b f l → chainW bits lv (if b then chain l ((cadd , f) ∷ []) else chain f ((cadd , l) ∷ []))
-                              ≡ chainW bits lv (chain f ((cadd , l) ∷ []))
-    swap-add-val lv true  f l = ⊕-comm (leafW bits lv l) (leafW bits lv f)
-    swap-add-val lv false f l = refl
+    ⊗-comm : Comm cmul
+    ⊗-comm x y = cong (OnceWord.Width.norm bits) (Data.Nat.Properties.*-comm x y)
 
-    swap-add-ok : ∀ P b f l → ChainOK P (chain f ((cadd , l) ∷ []))
-                → ChainOK P (if b then chain l ((cadd , f) ∷ []) else chain f ((cadd , l) ∷ []))
-    swap-add-ok P true  f l (hf , hl , _) = hl , hf , tt
-    swap-add-ok P false f l h             = h
+    swap-if-val : ∀ lv o → Comm o → ∀ b f l → chainW bits lv (if b then chain l ((o , f) ∷ []) else chain f ((o , l) ∷ []))
+                                              ≡ chainW bits lv (chain f ((o , l) ∷ []))
+    swap-if-val lv o cm true  f l = cm (leafW bits lv l) (leafW bits lv f)
+    swap-if-val lv o cm false f l = refl
+
+    swap-if-ok : ∀ P o b f l → ChainOK P (chain f ((o , l) ∷ []))
+               → ChainOK P (if b then chain l ((o , f) ∷ []) else chain f ((o , l) ∷ []))
+    swap-if-ok P o true  f l (hf , hl , _) = hl , hf , tt
+    swap-if-ok P o false f l h             = h
+
+    swap1-val : ∀ rs d lv o → Comm o → ∀ f l → chainW bits lv (swap1 rs d o f l) ≡ chainW bits lv (chain f ((o , l) ∷ []))
+    swap1-val rs d lv o cm f l = swap-if-val lv o cm (readsL rs d l ∧ not (readsL rs d f)) f l
+
+    swap1-ok : ∀ rs d P o f l → ChainOK P (chain f ((o , l) ∷ [])) → ChainOK P (swap1 rs d o f l)
+    swap1-ok rs d P o f l = swap-if-ok P o (readsL rs d l ∧ not (readsL rs d f)) f l
 
   -- the swap computes the same and reads the same words
   swap-val : ∀ rs d lv c → chainW bits lv (swap rs d c) ≡ chainW bits lv c
   swap-val rs d lv (chain f [])                         = refl
-  swap-val rs d lv (chain f ((cadd , l) ∷ []))          = swap-add-val lv (readsL rs d l ∧ not (readsL rs d f)) f l
+  swap-val rs d lv (chain f ((cadd , l) ∷ []))          = swap1-val rs d lv cadd ⊕-comm f l
   swap-val rs d lv (chain f ((cadd , l) ∷ x ∷ xs))      = refl
   swap-val rs d lv (chain f ((csub , l) ∷ xs))          = refl
+  swap-val rs d lv (chain f ((cmul , l) ∷ []))          = swap1-val rs d lv cmul ⊗-comm f l
+  swap-val rs d lv (chain f ((cmul , l) ∷ x ∷ xs))      = refl
 
   swap-ok : ∀ rs d P c → ChainOK P c → ChainOK P (swap rs d c)
   swap-ok rs d P (chain f [])                    h = h
-  swap-ok rs d P (chain f ((cadd , l) ∷ []))     h = swap-add-ok P (readsL rs d l ∧ not (readsL rs d f)) f l h
+  swap-ok rs d P (chain f ((cadd , l) ∷ []))     h = swap1-ok rs d P cadd f l h
   swap-ok rs d P (chain f ((cadd , l) ∷ x ∷ xs)) h = h
   swap-ok rs d P (chain f ((csub , l) ∷ xs))     h = h
+  swap-ok rs d P (chain f ((cmul , l) ∷ []))     h = swap1-ok rs d P cmul f l h
+  swap-ok rs d P (chain f ((cmul , l) ∷ x ∷ xs)) h = h
 
   -- ★ the lowering of a chain computes it
   chain-run : ∀ rs lv s d c → ChainOK (LV s rs lv) c → ChainOK (NoSpare rs) c

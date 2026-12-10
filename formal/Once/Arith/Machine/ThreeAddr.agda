@@ -4,10 +4,11 @@
 ------------------------------------------------------------------------
 -- Once.Arith.Machine.ThreeAddr — D637 (plan 0.159 T4): a CHAIN (`Arith.Machine.Chain`) on a
 -- THREE-ADDRESS load/store machine, generic over the arch (`ThreeAddrArch`: its registers, `add`/`sub`
--- of registers and of an immediate, `li`, `mv`, its spare register, its immediate bound). The operands
+-- of registers and of an immediate, `mul` of registers (D762), `li`, `mv`, its spare register, the
+-- register a `*` literal is formed in, its immediate bound). The operands
 -- are registers (no word in memory: `RegOps.mem-opnd` is false on such an arch). The chain is formed in
 -- `T`: its first instruction combines the first two leaves (`add T, a, b`: a two-leaf chain is one
--- instruction), each further leaf one more. `T` is the answer's register `d`, or the spare when an
+-- instruction), each further leaf one more (a `*` by a literal two: `li L, n; mul T, a, L`). `T` is the answer's register `d`, or the spare when an
 -- instruction after the first reads `d` (then `mv d, spare`). riscv64 instantiates it
 -- (`Target/RiscV64/RegSigop`). OUTSIDE THE PROOF until T3.
 ------------------------------------------------------------------------
@@ -22,7 +23,7 @@ open import Data.Product using (_×_; _,_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.All.Properties using (++⁺)
 open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo)
-open import Once.Arith.Machine.Chain using (Chain; chain; COp; cadd; csub; Leaf; lword; limm; chainSem)
+open import Once.Arith.Machine.Chain using (Chain; chain; COp; cadd; csub; cmul; Leaf; lword; limm; chainSem)
 
 record ThreeAddrArch : Set₁ where
   field
@@ -31,6 +32,8 @@ record ThreeAddrArch : Set₁ where
     -- `ins d a b`: `d := a ∘ b`; `ins d a n`: `d := a ∘ n` (`n` below `imm-bound`)
     addR subR : Reg → Reg → Reg → Ins
     addN subN : Reg → Reg → ℕ → Ins
+    -- D762: `mul d a b`: `d := a * b`, the low word of the product (no immediate form)
+    mulR      : Reg → Reg → Reg → Ins
     liN       : Reg → ℕ → Ins
     mvR       : Reg → Reg → Ins
     -- no code: the emitter gives no other body (`inline?`)
@@ -38,6 +41,8 @@ record ThreeAddrArch : Set₁ where
     -- the register a chain is formed in when a later instruction reads the answer's register (no
     -- role's: none of the operands names it)
     spare     : Reg
+    -- D762: the register a `*`'s literal is formed in (no operand's, not the spare)
+    spareL    : Reg
     -- the literals one of its instructions holds as an operand
     imm-bound : ℕ
 
@@ -59,15 +64,17 @@ module ThreeAddr (A : ThreeAddrArch) where
   readsR rs d ((_ , l) ∷ os) = readsL rs d l ∨ readsR rs d os
 
   -- `t := a ∘ l`
-  opOn : List Reg → Reg → Reg → COp × Leaf → Ins
-  opOn rs t a (cadd , lword i) = addR t a (nth rs i)
-  opOn rs t a (cadd , limm n)  = addN t a n
-  opOn rs t a (csub , lword i) = subR t a (nth rs i)
-  opOn rs t a (csub , limm n)  = subN t a n
+  opOn : List Reg → Reg → Reg → COp × Leaf → List Ins
+  opOn rs t a (cadd , lword i) = addR t a (nth rs i) ∷ []
+  opOn rs t a (cadd , limm n)  = addN t a n ∷ []
+  opOn rs t a (csub , lword i) = subR t a (nth rs i) ∷ []
+  opOn rs t a (csub , limm n)  = subN t a n ∷ []
+  opOn rs t a (cmul , lword i) = mulR t a (nth rs i) ∷ []
+  opOn rs t a (cmul , limm n)  = liN spareL n ∷ mulR t a spareL ∷ []
 
   opsOn : List Reg → Reg → List (COp × Leaf) → List Ins
   opsOn rs t []       = []
-  opsOn rs t (o ∷ os) = opOn rs t t o ∷ opsOn rs t os
+  opsOn rs t (o ∷ os) = opOn rs t t o ++ opsOn rs t os
 
   mvIn : Reg → Reg → List Ins
   mvIn t a = if eqR a t then [] else mvR t a ∷ []
@@ -75,7 +82,7 @@ module ThreeAddr (A : ThreeAddrArch) where
   -- the chain into `t` (the first leaf a register: it and the next leaf in one instruction)
   firstC : List Reg → Reg → Leaf → List (COp × Leaf) → List Ins
   firstC rs t (lword i) []       = mvIn t (nth rs i)
-  firstC rs t (lword i) (o ∷ os) = opOn rs t (nth rs i) o ∷ opsOn rs t os
+  firstC rs t (lword i) (o ∷ os) = opOn rs t (nth rs i) o ++ opsOn rs t os
   firstC rs t (limm n)  os       = liN t n ∷ opsOn rs t os
 
   -- what the instructions after the first read
@@ -109,7 +116,7 @@ module ThreeAddr (A : ThreeAddrArch) where
   -- ★ D637: every instruction of the lowering is one of the arch record's (for a property of the
   -- arch's instructions, as "no label": `FlatComposition.reg-op-no-label`)
   module Only (P : Ins → Set) (par : ∀ d a b → P (addR d a b)) (psr : ∀ d a b → P (subR d a b))
-              (pan : ∀ d a n → P (addN d a n)) (psn : ∀ d a n → P (subN d a n))
+              (pan : ∀ d a n → P (addN d a n)) (psn : ∀ d a n → P (subN d a n)) (pmr : ∀ d a b → P (mulR d a b))
               (pli : ∀ d n → P (liN d n)) (pmv : ∀ d a → P (mvR d a)) (pt : P trapI) where
 
     mvIn-all : ∀ t a → All P (mvIn t a)
@@ -119,19 +126,21 @@ module ThreeAddr (A : ThreeAddrArch) where
         ifAll true  = []
         ifAll false = pmv _ _ ∷ []
 
-    opOn-all : ∀ rs t a o → P (opOn rs t a o)
-    opOn-all rs t a (cadd , lword i) = par _ _ _
-    opOn-all rs t a (cadd , limm n)  = pan _ _ _
-    opOn-all rs t a (csub , lword i) = psr _ _ _
-    opOn-all rs t a (csub , limm n)  = psn _ _ _
+    opOn-all : ∀ rs t a o → All P (opOn rs t a o)
+    opOn-all rs t a (cadd , lword i) = par _ _ _ ∷ []
+    opOn-all rs t a (cadd , limm n)  = pan _ _ _ ∷ []
+    opOn-all rs t a (csub , lword i) = psr _ _ _ ∷ []
+    opOn-all rs t a (csub , limm n)  = psn _ _ _ ∷ []
+    opOn-all rs t a (cmul , lword i) = pmr _ _ _ ∷ []
+    opOn-all rs t a (cmul , limm n)  = pli _ _ ∷ pmr _ _ _ ∷ []
 
     opsOn-all : ∀ rs t os → All P (opsOn rs t os)
     opsOn-all rs t []       = []
-    opsOn-all rs t (o ∷ os) = opOn-all rs t t o ∷ opsOn-all rs t os
+    opsOn-all rs t (o ∷ os) = ++⁺ (opOn-all rs t t o) (opsOn-all rs t os)
 
     firstC-all : ∀ rs t f os → All P (firstC rs t f os)
     firstC-all rs t (lword i) []       = mvIn-all t (nth rs i)
-    firstC-all rs t (lword i) (o ∷ os) = opOn-all rs t (nth rs i) o ∷ opsOn-all rs t os
+    firstC-all rs t (lword i) (o ∷ os) = ++⁺ (opOn-all rs t (nth rs i) o) (opsOn-all rs t os)
     firstC-all rs t (limm n)  os       = pli _ _ ∷ opsOn-all rs t os
 
     chainCode-all : ∀ rs d c → All P (chainCode rs d c)
