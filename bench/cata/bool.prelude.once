@@ -1,0 +1,18 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+-- bench/cata/bool.prelude.once: the Bool-list half of the cata suite (plan 0.159 T3b, README.md).
+-- run.sh joins: this prelude, a row (bool-*.once, which defines `elemB`, the i-th element),
+-- `run : B -> Int`, and bool.main.once. Bool is `Unit + Unit` (false = inl, true = inr); the list
+-- holds BENCH_N Bools, each the row's unit except element BENCH_AT (1-based; 0 = none), its zero.
+
+import I.Linux.Syscalls as S
+
+falseB : Unit -> Unit + Unit
+falseB _ = (inl unit : Unit + Unit)
+
+trueB : Unit -> Unit + Unit
+trueB _ = (inr unit : Unit + Unit)
+
+toI : Unit + Unit -> Int
+toI b = case (\_ -> 0) (\_ -> 1) b

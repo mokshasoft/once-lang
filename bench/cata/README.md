@@ -42,6 +42,8 @@ algebra does with those results decides whether a forward loop is enough. Three 
 | list-filter | filter | store or pass through | **no**: a dropped element leaves the hole open | kept cells relinked, dropped freed | 1 alloc/kept |
 | list-expand | concatMap (1 → 2) | store (into the innermost new cell) | **no** | reuse + 1 alloc/elem | 2 alloc/elem |
 | list-sum | sum | reduce, associative | **no**: an accumulator, front to back | free/elem | nothing |
+| list-count | length (`1 + acc`) | reduce, a monoid over g(head) = 1 | **no** | free/elem | nothing |
+| bool-and, bool-or | all-and / all-or over `List Bool` | reduce, a monoid with a zero; the algebra a `case` | **no** | free/elem | nothing; stops at the zero |
 | list-foldl | left fold | function carrier (acc), applied at once | **no**: fused, a loop carrying acc | free/elem | nothing |
 | list-rev | reverse | function carrier building cells | **no**: fused | links rewired in place, 0 alloc | 1 alloc/elem |
 | list-general | `(r·r + a) mod 1009` | reduce, neither associative nor affine | **yes**: pending payloads on a stack (or links reversed) | free on the way down | stack only |
@@ -120,3 +122,28 @@ The costs below are per element, after subtracting the same mode's drop baseline
      never slower, but recursion is not slower either.
    - The specialised shape pays off most where it removes allocation (owned map, filter,
      rev, scan: in place).
+
+## The monoid arm's targets (plan 0.159 T3b; results-2026-12-10-monoid.txt)
+
+Three rows test the sum arm generalised to any monoid (D685, D689): `bool-and` and `bool-or`
+over a list of `Bool` (`Unit + Unit`: its own prelude and main, `bool.*.once`; `BOOL_AT=k` puts
+the monoid's zero at element k), and `list-count` (`cons x acc = 1 + acc`). Their hand code is
+in `hand/` (`hand/run.sh` runs them; `ASX="--defsym CASE=1"` the variant below).
+
+- **Layout.** `Bool` is one word, its tag: false = `inl` = 0, true = `inr` = 1. A `List Bool`
+  is null-nil, 2-word cells. So `and`/`or` on the tags are the machine's `and`/`or`.
+- **Owned**: the plain forward loop, as `sumL`: the op on the head word, the chain spliced
+  onto the free list at the end. 5 instructions per element; gcc's loop is 6 (a free per cell).
+- **Borrowed**: a forward read loop that **leaves at the zero** (false for and, true for or).
+  The op is one instruction (`andq`/`orq` with the head in memory) and its flags are the exit
+  test, so the exit costs one branch: 5 instructions per element, gcc 6. A variant (`CASE`)
+  tests the head's tag instead (the algebra's `case`, no accumulator). Borrowed, it has the same
+  count. Owned, it has 6 per element up to the zero and 4 after it (a walk to the splice). The
+  time is the same.
+- **count** never loads the head: `inc` plus the link chain, 4 (borrowed) or 5 (owned).
+- **Time.** Every loop is the dependent link-load chain: the row alone is 0.96–1.00 of C
+  (`c-null`), about 2.85 TSC ticks per element. A zero halfway halves the borrowed fold.
+- **Once today.** Neither the default path nor `--vcode` recognises these folds (the sum arm
+  is `head + acc` on `Int` only), so they run the general fold. Under `--vcode` that costs +91
+  (count) and +330 (and/or) instructions per element owned, and 333 / 622 for the lent fold,
+  with no early exit. The sum arm costs less than the list's drop.

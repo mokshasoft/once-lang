@@ -16,7 +16,8 @@
 #             destination passing, in place over owned data, an explicit stack
 # and checks that all four exit with the same code (a wrong answer prints FAIL).
 # Prints user-mode instructions retired (perf) and cycles, per program.
-# Env: LIST_N (default 50000 elements), TREE_D (default 14 levels), ONCE (compiler),
+# Env: LIST_N (default 50000 elements), TREE_D (default 14 levels), BOOL_AT (bool-* rows: the
+#      1-based position of the row's zero, default 0 = none), ONCE (compiler),
 #      CC (default gcc), OUT (work dir, default a temp dir).
 
 set -u
@@ -24,6 +25,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
 LIST_N=${LIST_N:-50000}
 TREE_D=${TREE_D:-14}
+BOOL_AT=${BOOL_AT:-0}
 CC=${CC:-gcc}
 ONCE=${ONCE:-$(cd "$ROOT/compiler" && cabal list-bin once 2>/dev/null)}
 OUT=${OUT:-$(mktemp -d)}
@@ -34,14 +36,18 @@ command -v perf >/dev/null || { echo "run.sh: needs perf" >&2; exit 2; }
 # assemble ROW MODE FILE — the Once program of ROW in MODE
 assemble() {
   local row=$1 mode=$2 kind=${1%%-*} n
-  if [ "$kind" = list ]; then n=$LIST_N; else n=$TREE_D; fi
+  if [ "$kind" = tree ]; then n=$TREE_D; else n=$LIST_N; fi
   {
     cat "$HERE/$kind.prelude.once" "$HERE/$row.once"
     printf '\nrun : %s -> Int\nrun xs = %s xs\n' "$(ty "$kind")" "$mode"
     cat "$HERE/$kind.main.once"
-  } | sed "s/BENCH_N/$n/" > "$3"
+  } | sed "s/BENCH_N/$n/; s/BENCH_AT/$BOOL_AT/" > "$3"
 }
-ty() { if [ "$1" = list ]; then echo 'Mu (K Unit + K Int * Id)'; else echo 'Mu (K Unit + Id * (K Int * Id))'; fi; }
+ty() { case $1 in
+  list) echo 'Mu (K Unit + K Int * Id)' ;;
+  bool) echo 'Mu (K Unit + K (Unit + Unit) * Id)' ;;
+  *)    echo 'Mu (K Unit + Id * (K Int * Id))' ;;
+esac; }
 
 # measure BIN — "status instructions cycles" (best cycles of 3)
 measure() {
@@ -57,14 +63,18 @@ measure() {
 
 rows=("$@")
 if [ ${#rows[@]} -eq 0 ]; then
-  for f in "$HERE"/list-*.once "$HERE"/tree-*.once; do rows+=("$(basename "$f" .once)"); done
+  for f in "$HERE"/list-*.once "$HERE"/bool-*.once "$HERE"/tree-*.once; do rows+=("$(basename "$f" .once)"); done
 fi
 
 printf '%-13s %-8s %4s %12s %12s %12s %12s  %8s %8s  %s\n' row mode exit \
   once once-u c-rec c-best once/rec once/best "(instructions; cycles below)"
 for row in "${rows[@]}"; do
   kind=${row%%-*}
-  if [ "$kind" = list ]; then cdef="-DLIST_N=$LIST_N"; else cdef="-DTREE_D=$TREE_D"; fi
+  case $kind in
+    list) cdef="-DLIST_N=$LIST_N" ;;
+    bool) cdef="-DLIST_N=$LIST_N -DBOOL_AT=$BOOL_AT" ;;
+    *)    cdef="-DTREE_D=$TREE_D" ;;
+  esac
   for mode in owned borrowed; do
     b="$OUT/$row-$mode"
     assemble "$row" "$mode" "$b.once"

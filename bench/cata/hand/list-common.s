@@ -112,14 +112,29 @@ once_main:
     andl $255, %edi
     call once_15Interpretations_5Linux_8Syscalls_4exit
 
-# [1 .. N]: N consed first onto nil (the main's `ana` server loop, fused)
+# [1 .. N]: N consed first onto nil (the main's `ana` server loop, fused). A bool-* row sets
+# BOOL_Z (the monoid's zero, a `Unit + Unit` tag: 0 for and, 1 for or) before the include: its
+# list is N Bools, each the unit (1 - BOOL_Z) except element BOOL_AT (1-based; 0 = none), the zero.
+.ifdef BOOL_Z
+.ifndef BOOL_AT
+.set BOOL_AT, 0
+.endif
+.endif
 build:
     xorl %eax, %eax
     movq $LIST_N, %rcx
     testq %rcx, %rcx
     jz 2f
 1:  ALLOC2 %rdx
+.ifdef BOOL_Z
+    movl $(1 - BOOL_Z), %esi
+    movl $BOOL_Z, %r8d
+    cmpq $BOOL_AT, %rcx
+    cmoveq %r8, %rsi
+    movq %rsi, (%rdx)
+.else
     movq %rcx, (%rdx)
+.endif
     movq %rax, 8(%rdx)
     movq %rdx, %rax
     decq %rcx

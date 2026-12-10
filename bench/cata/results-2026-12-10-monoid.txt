@@ -1,0 +1,110 @@
+# bench/cata, the monoid arm's hand targets (plan 0.159 T3b), x86_64, LIST_N=20000, 2026-12-10
+# (machine shared; cycles best of 5 (hand/run.sh) or 3 (run.sh); row = least of 15 TSC readings around `run`).
+# Rows: bool-and / bool-or (all-and / all-or over a list of Bool = `Unit + Unit`, one tag word, false = inl = 0,
+# true = inr = 1; the list N units, element BOOL_AT the zero, unset/0 = none) and list-count (`cons x acc = 1 + acc`
+# over [1..N]); list-sum and list-drop are the reference rows.
+# Owned: plain forward loop, the list spliced onto the free list at the end. Borrowed: `run` = B(xs) + 2·L(xs)
+# (count: B + 1000·L, as list-sum), B leaving at the zero. CASE=1: B's op a case on the head's tag, else the
+# instruction (`andq`/`orq` on the tag word, its flags the exit test).
+
+## 1. hand vs C (bench/cata/hand/run.sh)
+# hand: null-nil layout; c-null: C's best shape, same layout; c-best: C's best shape in Once's 3-word layout.
+# Whole-program instructions include the build. The hand bool build tests every element against BOOL_AT (cmov,
+# 3 instructions/element); gcc folds that test away when BOOL_AT is a constant 0, so for bool rows compare
+# instructions per loop (below) and the row's TSC time, not whole-program instructions.
+
+# full walk (no zero met)
+row                                mode      exit  hand-ins c-null-ins c-best-ins  hand-cyc c-null-cyc c-best-cyc hand-row c-null-row  hand/c-null (ins, cyc, row)
+list-sum                           owned       16    360108    528796    548848    213906    485091    542351    57440    58710  0.68 0.44 0.98
+list-sum                           borrowed   144    440119    628794    648847    463418    582588    839583   113412   115272  0.70 0.80 0.98
+list-drop                          owned        0    340109    508791    528845    213571    547479    543361    58122    64642  0.67 0.39 0.90
+list-drop                          borrowed    16    360108    528795    548848    246927    482194    543301    57778    58072  0.68 0.51 0.99
+list-count                         owned       32    360108    528795    548848    269298    493905    618502    57052    58800  0.68 0.55 0.97
+list-count                         borrowed    32    440119    608796    628848    302279    686888    665477   112564   115334  0.72 0.44 0.98
+bool-and                           owned        1    440108    528790    528850    298481    481629    618231    57302    58248  0.83 0.62 0.98
+bool-and                           borrowed     3    540119    648791    648853    482959    711005    666655   113954   115026  0.83 0.68 0.99
+bool-or                            owned        0    440108    528772    528828    313024    546924    534640    57098    58972  0.83 0.57 0.97
+bool-or                            borrowed     0    540119    628800    648855    448889    580225    662968   114050   115812  0.86 0.77 0.98
+bool-and:--defsymCASE=1            owned        1    460108    529591    529652    310667    497318    528445    57034    59486  0.87 0.62 0.96
+bool-and:--defsymCASE=1            borrowed     3    560119    649592    649653    482589    579353    680746   113976   123018  0.86 0.83 0.93
+bool-or:--defsymCASE=1             owned        0    460108    529302    529358    233013    502431    535110    58050    60924  0.87 0.46 0.95
+bool-or:--defsymCASE=1             borrowed     0    560119    629279    649334    324734    707447    666517   113748   115208  0.89 0.46 0.99
+
+# BOOL_AT=10000 (the zero halfway: B leaves there, L walks all)
+bool-and                           owned        0    440108    589056    609112    234602    566034    572106    58174    58314  0.75 0.41 1.00
+bool-and                           borrowed     0    490116    649052    669108    276031    557154    635236    83478    84862  0.76 0.50 0.98
+bool-or                            owned        1    440108    589062    609115    314580    536192    573957    58506    58938  0.75 0.59 0.99
+bool-or                            borrowed     3    490116    639062    669118    276202    645020    638926    82164    85934  0.77 0.43 0.96
+bool-and:--defsymCASE=1            owned        0    440109    589536    609592    299499    504746    569079    56998    58856  0.75 0.59 0.97
+bool-and:--defsymCASE=1            borrowed     0    490118    649532    669587    277050    555071    754544    83368    84778  0.75 0.50 0.98
+bool-or:--defsymCASE=1             owned        1    440109    589592    609645    234156    510452    579561    59420    60166  0.75 0.46 0.99
+bool-or:--defsymCASE=1             borrowed     3    490119    639541    669596    279965    548976    752476    84770    86324  0.77 0.51 0.98
+
+# BOOL_AT=1 (the zero first: B is a few instructions)
+bool-and                           owned        0    440108    589058    609111    236517    507902    635298    56574    58606  0.75 0.47 0.97
+bool-and                           borrowed     0    440121    589059    609111    311129    510876    552270    56788    58952  0.75 0.61 0.96
+bool-or                            owned        1    440108    589062    609115    232668    506454    600675    57414    58130  0.75 0.46 0.99
+bool-or                            borrowed     3    440121    589066    609119    232679    506678    553928    56952    58668  0.75 0.46 0.97
+
+# per element, the loops (from the code; confirmed by the instruction deltas above)
+#   hand owned  (andL/orL/sumL/cntL): op-or-inc, keep prev, load link, test, jnz      5 instr (count: no head load)
+#   hand borrowed, count/sum (cntB):   inc (add mem); load link; test; jnz              4 instr (no zero, no exit)
+#   hand borrowed, op form (andB/orB): andq/orq mem; jz/jnz out; load link; test; jnz 5 instr, the op's flags the exit
+#   hand borrowed, CASE form:          cmpq $0,mem; je/jne out; load link; test; jnz 5 instr, no loop-carried acc
+#   hand owned, CASE form:             cmpq $0,mem; je/jne drain; keep prev; load link; test; jnz   6 instr
+#                                      until the zero, then the drain (keep prev; load link; test; jnz) 4 instr
+#   gcc owned (c-null, andL):          load link; and mem; store free link; mov; test; jnz   6 instr (a free per cell)
+#   gcc borrowed (c-null, andB):       load link; test; je; load head; test; jne             6 instr
+#   Row time: every loop is the dependent link-load chain, ~2.85 TSC ticks per element, hand and C alike
+#   (hand/c-null 0.93-1.00 outside two noisy readings rerun); the op form and the CASE form are equal
+#   within noise, owned and borrowed.
+# CASE form, BOOL_AT=1 (zero first; owned: 2 instructions less per element after it, the drain)
+bool-and:--defsymCASE=1            owned        0    420111    589587    609642    289392    505091    556712    57276    59072  0.71 0.57 0.97
+bool-and:--defsymCASE=1            borrowed     0    420125    589588    609641    232382    503201    556884    57396    59796  0.71 0.46 0.96
+bool-or:--defsymCASE=1             owned        1    420111    589592    609645    289391    562575    572211    57716    58570  0.71 0.51 0.99
+bool-or:--defsymCASE=1             borrowed     3    420125    589596    609649    235405    565156    552135    60674    62438  0.71 0.42 0.97
+# code size (hand, .text bytes): andL 36 (CASE 61), andB 25 (CASE 29), orL 33 (CASE 61), orB 22 (CASE 29),
+#   cntL 33, cntB 20; sumL 33, sumB 20 for reference.
+
+## 2. Once today (bench/cata/run.sh; once = default path, once-u = --unchecked)
+row           mode     exit         once       once-u        c-rec       c-best  once/rec once/best  (instructions; cycles below)
+list-sum      owned      16     21742246     21122051       648929       548848     33.5x    39.6x
+              cycles            10497147     10300534       812313       620070     12.9x    16.9x
+list-sum      borrowed  144     28963513     27903293       748930       648847     38.7x    44.6x
+              cycles            14858304     14866120       845346       824543     17.6x    18.0x
+list-count    owned      32     21182247     20562051       613929       548848     34.5x    38.6x
+              cycles            10139822     10059387       724653       544231     14.0x    18.6x
+list-count    borrowed   32     27843513     26783294       713932       628849     39.0x    44.3x
+              cycles            14470595     14191551      1003428       799056     14.4x    18.1x
+bool-and      owned       1     31242672     29942480       598935       528850     52.2x    59.1x
+              cycles            15474681     14574788       736758       529522     21.0x    29.2x
+bool-and      borrowed    3     46444780     44444536       728947       648852     63.7x    71.6x
+              cycles            24602690     23487966      1056299       674441     23.3x    36.5x
+bool-or       owned       0     31322671     29942481       628931       528851     49.8x    59.2x
+              cycles            15295756     14810351       712435       612459     21.5x    25.0x
+bool-or       borrowed    0     46604781     44444539       758944       648856     61.4x    71.8x
+              cycles            25158299     23934760      1021576       675682     24.6x    37.2x
+# BOOL_AT=10000: Once's instruction counts unchanged to 4 digits (no early exit; the general fold).
+bool-and      owned       0     31242817     29942618       679170       609085     46.0x    51.3x
+bool-and      borrowed    0     46445069     44444812       744181       669131     62.4x    69.4x
+bool-or       owned       1     31322796     29942605       709170       609088     44.2x    51.4x
+bool-or       borrowed    3     46605030     44444788       774177       669094     60.2x    69.7x
+
+## 3. Once --vcode on the same programs (instructions, best-of-3 cycles, .text bytes)
+row                     exit  instructions     cycles   text
+list-sum-owned            16       7020816    2982200   9734
+list-sum-borrowed        144      16761789    7377527  13286
+list-count-owned          32       9500883    3732322  11478
+list-count-borrowed       32      16161788    6848992  13702
+bool-and-owned             1      17781561    8759531  17174
+bool-and-borrowed          3      30222900   17635160  18022
+bool-or-owned              0      17761559    8715575  17174
+bool-or-borrowed           0      30182900   17392005  18006
+list-drop (owned xs = 0)   0       7680672
+bool-drop (owned xs = 0)   0      11180661                     (bool.prelude/main, run xs = 0; ad hoc)
+# the fold alone, per element (row minus its drop baseline, or borrowed minus owned for the lent fold):
+#   list-sum owned   -33  (the sum arm: the chain splice is cheaper than the drop's free walk)
+#   list-count owned +91  (not recognised: `1 + acc` is not `head + acc`; the general fold)
+#   bool-and owned  +330  (not recognised: the algebra is a case, not a sigop; the general fold)
+#   lent folds (borrowed - owned): list-sum 487, list-count 333, bool-and 622, bool-or 621
+#   hand: 4-5 per element, every row and mode.

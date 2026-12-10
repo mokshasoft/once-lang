@@ -80,6 +80,7 @@ N / depth 0, 1, 2, 3 and 7.
 | row | owned (linear) | borrowed |
 |---|---|---|
 | list sum, drop, foldl | forward loop; the list **spliced** onto the free list at the end | read loop |
+| list count; bool and, or (T3b, 2026-12-10) | forward loop, the op one instruction on the head word (count: `inc`, no load); spliced | read loop leaving at the zero, the op's flags the test (`../results-2026-12-10-monoid.txt`) |
 | list map | **in place** (0 alloc / free / copy) | destination passing, 1 alloc/elem |
 | list mapw (`Int → Int × Int`) | destination passing, 1 alloc of the larger cell/elem; the input spliced away | the same, input kept |
 | list filter | kept cells relinked in place, dropped freed | destination passing, 1 alloc/kept |
