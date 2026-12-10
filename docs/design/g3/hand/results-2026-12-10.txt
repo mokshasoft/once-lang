@@ -23,3 +23,7 @@ list-general-walk.s    G3X    exit  10     92.00 instr     37.21 cycles (per uni
 #   ideal (A5, bench/cata/hand/list-general.s, link reversal): 18 over the drop
 #   G3 hand above: walk 107 - 22 (build) = 85 incl. frees; bench convention 107 - 37 = 70; cycles 55 over the drop
 #   G3X hand: walk 70 incl. frees; bench convention 55; cycles 19 over the drop
+
+# Added for design.md (revision of draft 1, same machine, same day): frames stay >= 1 word (the user's decision).
+call.s                 G5G3   exit   0     50.00 instr     16.52 cycles (per unit, cycles at N=1000000 over the run)
+call.s                 G5G3F1 exit   0     54.00 instr     18.10 cycles (per unit, cycles at N=1000000 over the run)

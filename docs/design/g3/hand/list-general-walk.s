@@ -1,4 +1,4 @@
-# g3-hand/list-general-walk.s — bench/cata `list-general`, OWNED (r ↦ (r*r + v) % 1009 from the
+# docs/design/g3/hand/list-general-walk.s — bench/cata `list-general`, OWNED (r ↦ (r*r + v) % 1009 from the
 # end; neither associative nor affine), by Once's GENERIC WALK — the algorithm today's `--vcode`
 # runs (`Image` loopᴵ as lowered, one layer pending): going down, each consumed cell is freed and
 # the pending layer pushed on a stack of 2-word cells [prev, head]; coming back, each stack cell is

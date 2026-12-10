@@ -1,6 +1,6 @@
-# g3-hand/iter.s — the bench/audit `iter` round (f p = snd p * 31 + fst p; Iter over (i, acc),
+# docs/design/g3/hand/iter.s — the bench/audit `iter` round (f p = snd p * 31 + fst p; Iter over (i, acc),
 # i from N down to 1; exit acc mod 256), hand-written for plan 0.159 T4d G3. Linked with Once's
-# runtime objects and g3-hand/once-rt.s. Variant by --defsym (exactly one):
+# runtime objects and docs/design/g3/hand/once-rt.s. Variant by --defsym (exactly one):
 #   IDEAL=1  the ideal loop (bench/audit/hand/loop.s): imul, add, dec, jnz           (4 / round)
 #   NOG3=1   what the compiler emits after G1 (done) + `*` inline (D762) + known tags (D763),
 #            WITHOUT G3: `==` is still the arith block through the stack buffer (plan 0.165),
