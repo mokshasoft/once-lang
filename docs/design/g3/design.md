@@ -5,6 +5,12 @@ reviews (`reviews-draft-1.md`) rejected 2 of 3, fixably. Every review point was 
 a455c1d18 (read-only; no Agda, no build). Appendix A gives each point's disposition with its evidence. What a
 re-reviewer must check is in `reviews-draft-2-request.md`.
 
+**Revision 2.1** (2026-12-10, after the verification of revision 2; checked against 99cc06d02, no Agda, no build):
+fixes the one soundness defect the verifier found (the fallback did not separate names live across an *external*
+SigOp from the volatile registers: §3.3.1) and its nits (the `vlit` module count, §3.1; `volatile-covers` stated over
+"not callee-saved", §3.2; the riscv64 stub-sweep gate before widening, §3.2 and S2a; the composition with
+`Once.Spec.ABI`, D767, stated, §3.2). Appendix B lists them.
+
 Decided before this revision (the user, 2026-12-10): **frames stay ≥ 1 word.** VLower is untouched
 (`FrameCoversCode.Made g = VFun.frame g ≡ 1 ⊔ …`); a frame-0 leaf is a later item, not G3.
 
@@ -45,7 +51,8 @@ marked **(m)**; derived or estimated ones **(est)** and are re-measured at S0 be
      "caller-saved registers unspecified after a call", keyed on `sigop-owner`, never on the effect (§3.2);
   3. each call site's **clobber set**, computed per callee and checked, replacing D537's "never in a register across
      a call" with "never in a register that call may change" (§3.3), with a **program-level fallback that passes the
-     check for every program** (§3.3, §6.0);
+     check for every program** (§3.3, §6.0). An external SigOp is a site too (its clobber the volatile set), in the
+     allocator, the per-function check and therefore the fallback (§3.3.1, the verifier's defect in revision 2);
   4. an internal calling convention: argument and result word `j` in `Gp j` for `j < k`, the rest through the buffer;
      the `Input1` save only when something overflows; frames sized by need **but never below `VFun.frame` (≥ 1)**
      (§3.4).
@@ -194,10 +201,26 @@ instr-load-const p x` for some `p`, `x`, i.e. `instr-load (s-const p x) Output`.
   `mov (reg (reg-for r)) (imm …)`, riscv `li (reg-for r)`; confirmed by review 2).
 - **Proof (costed, review 3 item 7):** one generic lemma `retarget-run`: from `LdC`, running `retarget (Gp d) (ldConst
   v)` writes to `Gp d` the value `ldConst v` writes to `Output`, and nothing else (`load-src` does not depend on the
-  target; `load-ok?` passes for `d < k`). Then every module that matches `insC (vlit …)` takes one changed clause:
-  `Emit/Lit`, `Emit/Assemble` (`synQ`/`LitC`), `Emit/{Step, StepResidue, StepImageFacts, ImageFacts, Joint, Placed,
-  StepSimulationWindowed}`, `Image/{EveryInstruction, SymbolsAny, Refers, Owed}`, and the `StackSegments` /
-  `Guarded` structural facts (13 modules match `vlit` today). Each is a local clause; none changes a statement.
+  target; `load-ok?` passes for `d < k`). Then every module that matches the *emitted* literal takes one changed
+  clause. Recounted (grep at 99cc06d02; revision 2's "13 modules" was wrong): **31 modules under `LinCore/VCode`
+  mention `vlit`**, but 21 of them match it at the VCode level only (`Syntax`'s step, liveness in `Compile/Alloc`,
+  `Compile/Lower`, `Shape/Lowering`, `Check/{Soundness, Valid, FusedLoad}`, `Trace/{Residue, Straight,
+  StraightCopy}`, `Machine/{FrameCoversCode, LoadCell}`, `Sim/Step/SumTag`, `Arm/ListSum/{Blocks, Function}`,
+  `Apex/OwedInstance`, `Image/Refers`, `Emit/{Placed, StepSimulationWindowed, StepResidue, StepImageFacts}`: their
+  clauses are `tt`, `refl` or VCode steps) and `Emit/Output` names it in a comment only; these 22 are untouched,
+  since VCode's semantics does not change. **The modules that match the
+  emitted form** (`insC (vlit …)` = `ldConst v ∷ put d`, `SynI`'s `s-lit`, `EveryInstruction`'s `q-lit`,
+  `joint-vlit`/`vlit-step`):
+  - among the 31: `Compile/Emit` (the definition), `Emit/Lit` (`vlit-step`), `Emit/Joint` (`joint-vlit`),
+    `Emit/Assemble` (`s-lit`, `LitC`'s `lit-free`/`lit-freeB`), `Emit/Step` (`stepIns (vlit …)`), `Emit/ImageFacts`
+    (`insQ (vlit …)`), `Image/EveryInstruction` (`q-lit`, `insQ`), `Image/SymbolsAny` (`insJ`), `Image/Owed`
+    (`q-lit`): **9**;
+  - outside the 31 (no `vlit` token, but they instantiate `q-lit : P (vlit d v) → Q (ldConst v)`):
+    `Image/EmittedFields` (4 instances) and `Image/Symbols`: **2**; `Emit/Output`'s `put d` lemma is reused, plus
+    the new `retarget-run` beside it.
+  So **11 modules**, each a local clause; none changes a statement. `Image/{StackSegments, Guarded}` (named in
+  revision 2) do not match `vlit`: they read `funC` structurally through `SymbolsAny`/`ImageFacts` and are
+  rechecked, not edited. `LitC` (`Apex/EmissionFacts`) is unchanged: it is a fact about `ldConst` alone.
 - **Gain:** one instruction per literal into a register name (x86-64 `iter`: 3 per round; x86-32: ≈ 0, §1).
 - Independent of the rest; can land first, verified (S1a).
 
@@ -229,21 +252,34 @@ scratch (D762's scratch stays outside the `Gp` file).
   **unsound; fixed** (review 1 item 1). Every place below keys on `sigop-owner`, as `FlatCore/EventDispatch.sigop-step`
   and `ImageSyms` already do.
 - **The arch's volatile set** `arch-volatile : Arch → ℕ → Bool` is the set of `j < arch-gp a` with `reg-for (Gp j)`
-  caller-saved **in plan 0.111's `Once.Spec.ABI` for that arch**: x86-64 `Gp 4..6` (rcx, rsi, r10); riscv64 none
-  (s3–s11 callee-saved); x86-32 none (edi, ebp callee-saved). It is not a new fact about the platform: each arch proves
-  `volatile-covers : ∀ j → j < arch-gp a → CallerSaved (ABI a) (reg-for (Gp j)) → arch-volatile a j ≡ true` against
-  0.111's Spec module, by cases (the converse is not needed; a larger volatile set is only slower).
-  `FrameSemantics` gains `fs-volatile` (instantiated from `arch-volatile`).
+  **not callee-saved in plan 0.111's `Once.Spec.ABI` (D767) for that arch**: x86-64 `Gp 4..6` (rcx, rsi, r10);
+  riscv64 none (s3–s11 callee-saved); x86-32 none (edi, ebp callee-saved). It is not a new fact about the platform:
+  each arch proves
+  `volatile-covers : ∀ j → j < arch-gp a → ¬ CalleeSaved (ABI a) (reg-for (Gp j)) → arch-volatile a j ≡ true`
+  against 0.111's Spec module, by cases. It is phrased over **callee-saved, negated**, because that is what the ABI
+  states positively: 0.111 §2 item 1 lists what the callee *preserves* (the callee-saved registers, `sp`, memory
+  outside its frame and given cells) and leaves everything else unspecified. A register the ABI does not list as
+  preserved is volatile, whether or not some document calls it "caller-saved"; there is no third class G3 could rely
+  on. (The converse is not needed; a larger volatile set is only slower.) `FrameSemantics` gains `fs-volatile`
+  (instantiated from `arch-volatile`).
 - **The flat machine:** `exec-abstract (instr-sigop si)` additionally clears the `gp-ok` bit of every volatile `Gp`
   **when `sigop-owner (sem si)` is external**. Internal SigOps (`blockV`, `primV`: the out-of-line arith blocks and
   the inline r-sigops) are proved code and keep every `Gp` (`ArithFrame.block-ccc`, the r-sigop runs); they clear
   nothing.
   - The clear changes only `gp-ok`. `readReg` reads `gp`, `input1`, `output`, never `gp-ok`, so every lemma about a
-    register's *value* after a sigop is unchanged (with record η, definitionally). What changes is every lemma about
+    register's *value* after a sigop is unchanged (with record η, definitionally). **This needs the `sigop-owner`
+    test inside the `gp-ok` field** (as `clear-gp` builds it), never a case around the whole `regs` record: on an
+    abstract `si` a test outside the field blocks reduction of every field, values included (verifier of revision
+    2; today's step dispatches on `effect`, `SMCore.agda:2621`). What changes is every lemma about
     *validity* after a sigop (`reg-ok`, `load-ok?`, `RegsReal`/`ValidReg`). That is the cone §7 costs and S3a probes.
   - A read of a cleared register faults (D529's gate). The run never faults (`run-sound`), so no reached step reads a
     volatile register after an external call: the checker's facts (§3.3) say so statically.
 - **Composition with plan 0.111** (stated here, executed by 0.111; G3 does not edit plan 0.111):
+  - **G3 composes with `Once.Spec.ABI` (D767) as stated there: caller-saved registers are UNSPECIFIED after an
+    external call.** G3 reads only the ABI's positive clause (the callee-saved registers and `sp` are preserved) and
+    never relies on a register outside it surviving an external call: the volatile clear (above) and the checker's
+    separation at every external `vop` site (§3.3, item 2, in the checked path *and* the fallback) make that a checked
+    fact of every allocation G3 emits. G3 needs no ABI clause beyond 0.111's and does not strengthen any.
   - 0.111 S1 states the ABI in the Spec; S3 makes the model's external step (`ret-call`) leave caller-saved registers
     arbitrary; S4 proves `external-sigop-contract`, including `CompiledCorr` after the call, from the ABI's
     guarantees. With today's `Gp` files the volatile set is empty, so 0.111's theorem needs no clear for `Gp`.
@@ -262,7 +298,13 @@ scratch (D762's scratch stays outside the `Gp` file).
     values live across a call sit in callee-saved registers and no caller-saved register is read before being
     rewritten — "true by luck", an emitter habit. G3's checker item 2 turns that habit into a checked fact for every
     `Gp`. x86-32: the i386 ABI lets a stub clobber eax, ecx, edx (none is a `Gp`); riscv64's sweep is not recorded yet
-    (0.111 §6), but s3–s11 are callee-saved in the RISC-V psABI. The other S0 findings (3-tuple argument layout,
+    (0.111 §6: "run but its result is not recorded here yet"), and s3–s11 are callee-saved in the RISC-V psABI. That
+    s5–s11 are callee-saved *in the psABI* is not enough to widen riscv's `Gp` file: 0.111 S0 found x86's
+    callee-saved preservation "true by luck" (every stub honours it today, nothing checks it). **Gate (S2a): before
+    riscv64's file is widened, plan 0.111 S0's riscv sweep is recorded in its §6 and confirms that every riscv stub
+    (`Syscalls.riscv64` and every interpretation's riscv64 code) preserves s5–s11 (and s3, s4, as today).** A stub
+    that writes one is a 0.111 finding (the stub violates the ABI and is fixed there), never a reason for G3 to treat
+    the register as volatile. The other S0 findings (3-tuple argument layout,
     structured answers, the 5-word room below `rsp`, entry layout) are 0.111's and independent of G3: G3 changes no
     external call's arguments, answer, stack room or memory.
   - **Roles are 0.111's, not G3's.** `Input1`/`Output` (x86-64 rdi/rax, riscv64 t0/a0, x86-32 ecx/eax) are
@@ -309,8 +351,9 @@ fuel. None of this is in the proof.
 **The checker** `checkP` (new, program level; extends `checkF`, proved sound) holds iff for every function `g`:
 
 1. `checkF` as today, except D537's cross conjunct (`k ≤ col n` for a cross name) is replaced by item 2;
-2. **separation:** for every call site `s` of `g`, every name live across `s` (`Walk.cross` at that site) has a colour
-   outside `K(s)` (a slot colour `≥ k` is always outside);
+2. **separation:** for every call site `s` of `g` — `vcall`, `vcallc` **and every external `vop`** — every name live
+   across `s` (live after it, not its results: `Walk.atCall` at a `vcall`/`vcallc`, the new `Walk.atExt` at an
+   external `vop`, §3.3.1) has a colour outside `K(s)` (a slot colour `≥ k` is always outside);
 3. **writes:** every register `g`'s emitted code writes (names' colours `< k`, the convention moves) is in `C(g)`;
 4. **sites:** `K(s) ⊆ C(g)` for every call site `s` of `g`.
 
@@ -328,10 +371,58 @@ fallbackP P = (per function: today's allocV k g — itself falling back per func
             , C ≡ λ _ → upTo k
 ```
 
-Under `fallbackP`, item 2 is D537's `Cross` (already proved for `allocV`'s output: `Check/Valid.good`), item 3 holds
-because every written register is `< k`, item 4 because every `K(s) ⊆ upTo k`. So **`checkP P (allocG P) ≡ true` for
-every `P`** is a general lemma (`if-dep`, as `Valid.good` does per function today), and the apex discharges it
-for its parameter program with no new hypothesis (§6.0). This is D537's behaviour under the new calling convention.
+Under `fallbackP`, item 2 at a `vcall`/`vcallc` site is D537's `Cross` (proved for `allocV`'s output:
+`Check/Valid.good`); **at an external `vop` site it is the new external conjunct of §3.3.1, which `allocV` must
+therefore also check and fall back on**. Item 3 holds because every written register is `< k`, item 4 because every
+`K(s) ⊆ upTo k`. So **`checkP P (allocG P) ≡ true` for every `P`** is a general lemma (`if-dep`, as `Valid.good`
+does per function today), and the apex discharges it for its parameter program with no new hypothesis (§6.0). This
+is D537's behaviour under the new calling convention, with D537 extended to external SigOps.
+
+#### 3.3.1 The external-SigOp site (verification defect in revision 2, fixed)
+
+**The defect.** Revision 2 said "under `fallbackP`, item 2 is D537's `Cross`". That is false. D537's `Cross`
+is computed by `Walk.atCall` (`Compile/Alloc.agda:105-109`), which counts only `vcall` and `vcallc`; `atCall` of a
+`vop` is `[]` (also `Check/Valid.atCall-in`, `Check/Soundness.cross-tail`). An external `vop`'s clobber is the
+volatile set, so `allocV` at `k = 7` — and hence `fallbackP` — can colour a name live across an external `vop` with
+`Gp 4..6` (rcx, rsi, r10). After the call that register is unspecified (0.111's ABI; the stubs really write rcx and
+rsi, 0.111 §6), the abstract clear invalidates it, and the next read of the name faults — or, without the clear, reads
+garbage. `goodP` would not hold, so the apex discharge of §6.0 would fail. Today this is latent: every arch's
+volatile set is empty (every `Gp` is callee-saved), so `atCall` missing external sites costs nothing.
+
+**The fix chosen: D537 is extended to external SigOp sites, in the allocator and the per-function check, keyed on
+`sigop-owner`.** One notion of "a site and what it may change", used identically by `allocV` (and so by the
+fallback), `allocP` and `checkP`:
+
+- `Compile/Alloc`: `Walk.atExt : VIns ℕ → List ℕ → List ℕ`, `atExt (vop s as rs) out = minusN out rs` when
+  `sigop-owner (SigOpInfo.sem (Sig.info s))` is `inj₂ _` (external), `[]` otherwise and for every other
+  instruction. `walk3` carries it as one more accumulated component (`crossX`), exactly as it carries `atCall`'s;
+  `Graph` gains `crossX`. `colourAll` forbids a `crossX` name the volatile colours `filterᵇ vol (upTo k)` (beside
+  today's `upTo k` for a `cross` name). The volatile set enters as a parameter `vol : ℕ → Bool` beside `k`
+  (instantiated from `fs-volatile`, i.e. `arch-volatile`); 6 modules open `allocV` today (`Compile/{Check, Emit}`,
+  `Check/{Valid, Soundness}`, `Emit/{Step, StepImageFacts}`), each takes the extra parameter.
+- `Compile/Check.checkG` gains the conjunct `all (λ n → k ≤ᵇ col n ∨ not (vol (col n))) (Graph.crossX g)`. Stated
+  with the disjunct, it needs no arch fact (`vol j → j < k` is not assumed): a slot colour passes outright.
+- `allocP` uses the same `atExt` per site with `K(s) = vol` (§3.3's definition, now actually computed by the walk).
+- **Proof:** `Check/Valid.good` gains its third component. The allocator's branch reads it from `S.crossX-ok`
+  (as `cross-ok` today); the fallback's branch from `k ≤ k + n` (the left disjunct), as today's `goodF` does for
+  `Cross`. Plus `atExt-in`/`crossX-in` (the names live across an external `vop` are among the graph's names), the
+  14-clause pattern of `atCall-in`/`cross-in`. `Check/Soundness` gains `crossX-ok` and the external-site analogue of
+  `cross-tail`. The consumer is the `vop` step's simulation (`Emit/Op`, through `Emit/Step`'s `vop` case and
+  `HeldRegisters`, §6.1): after an external `vop`, every live name's register is outside the volatile set, so the
+  abstract clear invalidates no register a live name occupies, and `RegsReal` holds after the step.
+- With `vol` empty (x86-32, riscv64, x86-64 before k = 7) the conjunct is `true` for every colouring and `colourAll`
+  forbids nothing new: **no codegen change** until S1b; it can land first, verified, with S1a.
+
+**The alternative, costed and rejected: the fallback colours only from non-volatile registers.** `fallbackP`
+would run `allocV` at `k′ = k − |vol|` and shift slot colours `c ≥ k′` by `|vol|`. It needs the arch fact that the
+volatile set is the top segment `{k′ … k−1}` of the `Gp` numbering (true for x86-64's planned `reg-for` order, but an
+arch-layout fact inside generic code: memory "arch instantiates specifics"), a colour renaming threaded through the
+proof of `good` and the emission, and it gives up rcx/rsi/r10 in every fallback function, also in those with no
+external call. And it fixes only the fallback: the checked path (`allocP`, item 2) needs the external sites anyway.
+Its proof cost is not smaller (the shift is a new lemma over every conjunct of `checkF`). Option (a) is the
+categorical reading: a site is a morphism out of the function's code, `K(s)` is what it may change, and the cross
+names at `s` are separated from `K(s)` whichever kind of site it is; D537's `vcall`/`vcallc` rule is the instance
+`K = all`, the external `vop` the instance `K = vol`, internal `vop`s the instance `K = ∅`.
 
 **Allocator heuristics** (unproved; measured, not proved):
 
@@ -415,11 +506,13 @@ know its thunk). No new arch field: the convention's width is `k`.
 
 | module | change |
 |---|---|
-| `LinCore/VCode/Compile/Alloc` | `Walk.atCall` per call site; `colourAll` forbids a name the union of the clobbers it crosses (not `upTo k`); heuristics 1–4 |
+| `LinCore/VCode/Compile/Alloc` | `Walk.atCall` per call site and **`Walk.atExt` per external `vop` site (keyed on `sigop-owner`; `walk3`'s `crossX` component, `Graph.crossX`), §3.3.1**; `colourAll` forbids a name the union of the clobbers it crosses (`upTo k` at a call, `vol` at an external `vop`); parameter `vol`; heuristics 1–4 |
 | `LinCore/VCode/Compile/Clobber` (new) | call graph from `vcall` names, `C` by fuelled fixpoint (recursive groups "all"), `K(s)`; extracted, unproved |
-| `LinCore/VCode/Compile/Check` | `checkP` (items 1–4 of §3.3); `fallbackP`; `allocG` = `if checkP … then … else fallbackP` |
+| `LinCore/VCode/Compile/Check` | `checkG`'s external conjunct (`k ≤ col n ∨ not (vol (col n))` over `crossX`, §3.3.1); `checkP` (items 1–4 of §3.3); `fallbackP`; `allocG` = `if checkP … then … else fallbackP` |
 | `LinCore/VCode/Check/Clobber` (new) | soundness of items 2–4 (Bool → facts, `Check/Soundness`' pattern) |
-| `LinCore/VCode/Check/Valid` | **not ≈ today** (review 3 item 1): `goodP : checkP P (allocG P) ≡ true` for every `P`, from today's `good` plus the three `C ≡ all` lemmas; `Check/FromShape` reads it |
+| `LinCore/VCode/Check/Valid` | **not ≈ today** (review 3 item 1): `good` gains the external conjunct (`atExt-in`, `crossX-in`; fallback by `k ≤ k + n`, §3.3.1); `goodP : checkP P (allocG P) ≡ true` for every `P`, from that `good` plus the three `C ≡ all` lemmas; `Check/FromShape` reads it |
+| `LinCore/VCode/Check/Soundness` | `crossX-ok`; the external-site analogue of `cross-tail` (§3.3.1) |
+| `LinCore/VCode/Emit/Op` | the external `vop` step: live names' registers are outside `vol`, so the clear keeps `RegsReal` (§3.3.1) |
 | `LinCore/VCode/Compile/Emit` | `insC vlit` (§3.1); call/entry/return moves (§3.4); save slot and buffer by need; `frOf = VFun.frame ⊔ …`; `progC` takes the program's colouring and `C` |
 | `LinCore/VCode/Emit/*` | §6 |
 | `CCC/Machine/SMCore`, `CCC/FrameSemantics` | `fs-volatile`; external (`sigop-owner`) `instr-sigop` clears the volatile `gp-ok` bits. The one low-cone edit |
@@ -456,8 +549,9 @@ exempt — weaker, not stronger — but HANDOFF's order makes that moot.
 
 **What the proofs gain:**
 
-- the checker's soundness (`Check/Clobber`): separation (item 2), writes ⊆ `C(g)` (item 3), `K(s) ⊆ C(g)` (item 4),
-  replacing D537's `Cross` (its special case `K = all`);
+- the checker's soundness (`Check/Clobber`): separation (item 2, at calls and external `vop`s), writes ⊆ `C(g)`
+  (item 3), `K(s) ⊆ C(g)` (item 4), replacing D537's `Cross` (its special case `K = all`);
+- the per-function external conjunct (`Check/{Valid, Soundness}`, §3.3.1), which the fallback passes by construction;
 - `goodP` for every program (§3.3), so `Check/FromShape` stays general.
 
 **BoundedStack.** `StackSegments`' facts are structural over `funC`: the new entry and call code contains no
@@ -548,15 +642,17 @@ anything above about 45 s is split by ownership, never by prompt. **Probes befor
 | `VCode/Compile/Clobber` (new) | extracted code | < 10 s | plain list functions |
 | `VCode/Compile/{Alloc, Check, Emit}` | extracted code | 10–20 s each | as today |
 | `VCode/Check/Clobber` (new) | soundness of items 2–4 | ≈ 15 s | |
-| `VCode/Check/Valid` | `goodP` | today + ≈ 10 s | not "≈ today": a new general lemma |
-| `VCode/Check/{Soundness, FromShape}` | edited | ≈ today | |
+| `VCode/Compile/{Alloc, Check}`: external sites (§3.3.1) | extracted code | + < 2 s | one walk component, one conjunct, parameter `vol` in 6 openers |
+| `VCode/Check/Valid` | `good`'s external conjunct (≈ 40 lines: `atExt-in` 14 clauses, `crossX-in`, two branches) + `goodP` | today + ≈ 15 s | not "≈ today": a new general lemma |
+| `VCode/Check/{Soundness, FromShape}` | edited (`crossX-ok`, external `cross-tail`, ≈ 30 lines) | ≈ today | |
+| `VCode/Emit/Op` | external `vop` step keeps `RegsReal` under the clear | ≈ today + 5 s | already one of the 7 sigop-step matchers (low-cone row) |
 | `VCode/Emit/CallMoves` (new) | moves to and from `lr j` over `ParallelMove` | ≈ 25 s | |
 | `VCode/Emit/HeldRegisters` (new) | `GpKept` per form; the per-step premise | ≈ 20 s | |
 | `VCode/Emit/SuspendedCallers`, `Frames` | **data-type change** (`held`, conditional slot `B`, `C ⊆ K`) | ≈ 30 s each | redesign, not a field |
 | `VCode/Emit/Assemble` (4.75 MB) | every step case threads the premise | **risk** | probe at S3 start; split by ownership (step cases by family) before G3 touches it if over 45 s |
 | `VCode/Emit/Enter` (2.4 MB), `Return` (1.7 MB) | redone | ≈ 40 / 30 s | split `Enter.Registers`/`Enter.Overflow` if over 45 s |
 | `VCode/Emit/{Step, StepImageFacts}` | hypotheses threaded | risk | Step was 73/130 s before its split (D744); keep its `Hyp` abstract |
-| 13 `vlit` matchers (§3.1) | one clause each | ≈ today | StackCompiled 28 s, StackSegments 17 s (D758) |
+| 11 emitted-literal matchers (§3.1; 9 of the 31 `vlit` modules + `Image/{EmittedFields, Symbols}`) | one clause each | ≈ today | StackCompiled 28 s, StackSegments 17 s (D758), rechecked only |
 | **low cone: `SMCore`, `FrameSemantics` and everything reading `gp-ok` after a sigop** | whole-cone recheck | **probe S3a** | `SMCore` is imported by 422 modules; 7 match on `exec-abstract (instr-sigop …)` (`AllocExpandSigop`, `FlatLog`, `FlatCore/SigOpFrame`, `SMCore`, `ReadLocal`, `Emit/RegisterResidue`, `Emit/Op`). Value lemmas are unaffected (§3.2); validity lemmas change. S3a measures every module of the cone against the cap |
 | x86-64 per arch: `PhysReg`, `RegRoles`, `ArithFrame`, `Preserve`, `Confine`, `Instantiation`, `FrameInstantiation`, `ConcFlatSim` | small | ≈ today each | `ArithFrame` + ≈ 60 lines (r10) |
 | **riscv64 register model** (24 importers of `PhysReg`; `RSigopRun.rw` 422 → ≈ 784 clauses) | **low cone, riscv** | **probe S2a** | first replace the quadratic `rw` table by one generic lemma over a decidable `Reg` equality (stdlib structure, memory: standard structures), then add s5–s11; or, if the probe exceeds the cap, stage riscv at k = 2 (G3's convention and clobber sets still apply) and widen later |
@@ -575,11 +671,13 @@ Each stage is committed green and pushed. Codegen changes are recorded by the fr
     on riscv64 and x86-32 (review 2 item 4); `.text` bytes and frame sizes (review 2 item 5). Every **(est)** above
     becomes measured or is dropped.
   - One measurement convention for the walk (row − build, same binary), §2.
-  - Write the D-entry (the branch's next number at S0; D764 is taken): this design, D537 amended (per-site clobber),
+  - Write the D-entry (the branch's next number at S0; D764–D767 are taken or reserved): this design, D537 amended
+    (per-site clobber; external SigOp sites included, §3.3.1),
     D529 amended (calls clear nothing; external SigOps clear the volatile set), the volatile set derived from 0.111's
     ABI.
 - **S1. x86-64, unproved, behind a development switch** (`runs-unproved.allow` until S3, T1's precedent).
-  - **S1a** literals (§3.1): `iter` 40 → 37 (this one may land verified on its own: §3.1's lemma + 13 clauses);
+  - **S1a** literals (§3.1): `iter` 40 → 37 (this one may land verified on its own: §3.1's lemma + 11 modules'
+    clauses); with it, verified, the external-site conjunct of §3.3.1 (`vol` empty on every arch: no codegen change);
   - **S1b** k = 7 plus the volatile clear at external SigOps (keyed on `sigop-owner`) and r10's ownership: the walk's
     spills go;
   - **S1c** clobber sets and `checkP`/`fallbackP` (§3.3), heuristics 1–3; then heuristic 4 (coalescing) measured as
@@ -590,8 +688,13 @@ Each stage is committed green and pushed. Codegen changes are recorded by the fr
     three arches** (HANDOFF rule), `bench/audit` and `bench/cata` (no FAIL), the asm diff of changed rows against
     `hand/`. Gate on the direction and the per-sub-step delta, not on the composite 85 (§1).
   - A regression probe for the volatile rule: force a cross name into rcx at an external call; `checkP` must fail and
-    the program fall back (and, after S3, the apex must stay green because the fallback is taken).
+    the program fall back (and, after S3, the apex must stay green because the fallback is taken). A second probe
+    for §3.3.1: force `allocP` to fail on a program with a name live across an external `vop` and check that the
+    fallback's colour for it is a slot or a non-volatile register (`--vcode` `.s`: no rcx/rsi/r10 live across the
+    `call`).
 - **S2. riscv64 and x86-32, unproved.**
+  - **S2a gate:** plan 0.111 S0's riscv64 sweep is recorded (0.111 §6) and confirms every riscv stub preserves
+    s3–s11 (§3.2). Until then riscv stays at k = 2.
   - **S2a** probe the riscv register-model widening (§7): the generic `rw` refactor first, then s5–s11; whole-cone
     check measured. If over the cap, riscv stays at k = 2 for G3 and the widening becomes its own item.
   - **S2b** riscv64 k = 9 (no volatile), x86-32 k = 2: the same generic code. **Gate per row on riscv64 and x86-32
@@ -636,8 +739,9 @@ gated at S2b.
    one free … moved only when it must be, at a call" and "nothing known at compile time is kept at run time". D623
    asked for this convention. §3.3.
 2. **Using the platform's caller-saved registers on x86-64.** Not a Spec change by G3: plan 0.111 states the ABI
-   (caller-saved unspecified after an external call) in the Spec, under its own D-entry; G3 relies on exactly that and
-   nothing more, keyed on `External` (§3.2). The alternative, requiring Interpretations to preserve rcx, rsi and r10,
+   (caller-saved unspecified after an external call) in the Spec, under its own D-entry (D767); G3 composes with it
+   as stated, relies on its callee-saved clause and nothing more, keyed on `External`, and checks at every external
+   site, the fallback included, that no live name sits in a register the ABI leaves unspecified (§3.2, §3.3.1). The alternative, requiring Interpretations to preserve rcx, rsi and r10,
    would impose on every Interpretation author a contract stronger than the platform ABI and stronger than 0.111's
    Spec module: rejected.
 3. **The apex discharge.** A per-program check hypothesis would weaken the theorem (a blocker); the program-level
@@ -689,9 +793,21 @@ evidence; "refined" = right in substance, with a correction.
 | 4 | stack invariant changes shape; 28 uses in `Assemble` | accepted | `SuspendedCallers.agda:153–158` (`Chain.above`'s slot-`B` premise), `SavedAt.cross`, `FunP.crossC`/`crossCc`; `Assemble` 18 × `frames-run` + 10 × `frames-straight`. §6.2, §7 |
 | 5 | riscv s5–s11; `RSigopRun` 446 quadratic clauses | accepted | `RSigopRun.rw`: 422 clauses for 21 registers (plus `eqR-refl`, `parse-show` tables). §7, S2a (generic `rw` first) |
 | 6 | x86-64 arith facts misstated | accepted | as review 1 item 4 |
-| 7 | §3.1 is more than one clause | accepted | `ldConst` abstract, `LdC` a Σ, `Step` defines `vlit` via `ldConst`; 13 modules match `vlit`. §3.1 `retarget` + lemma + clauses |
+| 7 | §3.1 is more than one clause | accepted | `ldConst` abstract, `LdC` a Σ, `Step` defines `vlit` via `ldConst`; 11 modules match the emitted literal (recounted in revision 2.1; draft said 13). §3.1 `retarget` + lemma + clauses |
 | 8 | "no statement changes" too strong; D529 needs amending | accepted | §5 states the changed definition; D529 amendment in §3.2 and S0's D-entry. `SMCore.clear-gp` exists, unused (grep) |
 
 No review point was refuted outright. Two were refined (review 2 item 2: §1 and §3.6 consistent once split; review 1
 item 5: the cone is narrower than "every structured-trace lemma about the sigop step", because the clear touches only
 `gp-ok`, to be confirmed by S3a).
+
+## Appendix B. Verification of revision 2 (dispositions in revision 2.1)
+
+Checked against 99cc06d02 (grep and reads; no Agda, no build).
+
+| # | point | disposition | evidence / where fixed |
+|---|---|---|---|
+| 1 | **soundness:** "under `fallbackP`, item 2 is D537's `Cross`" is false; `allocV` at k = 7 can put a name live across an external `vop` in a volatile register | accepted | `Compile/Alloc.agda:105-109`: `atCall` counts `vcall`/`vcallc` only (`vop` → `[]`; likewise `Check/Valid.atCall-in`, `Check/Soundness.cross-tail`). Fixed by extending D537 to external sites (`Walk.atExt`, `Graph.crossX`, `checkG`'s conjunct, `good`'s third component) in `allocV`, so in the fallback, and in `allocP`; the non-volatile-fallback alternative costed and rejected. §3.3.1, §4, §7, S1a, S1 probe |
+| 2 | "13 modules match `vlit`" is wrong | accepted | 31 modules under `LinCore/VCode` mention `vlit`; 9 of them match the emitted literal, plus `Image/{EmittedFields, Symbols}` outside (11); `StackSegments`/`Guarded` do not match it. §3.1, §7 |
+| 3 | `volatile-covers` should be stated over "not callee-saved" | accepted | plan 0.111 §2 item 1 states what the callee preserves; everything else is unspecified. §3.2 |
+| 4 | riscv64 widening needs 0.111 S0's riscv sweep first | accepted | 0.111 §6: "run but its result is not recorded here yet"; x86's callee-saved discipline was "true by luck". Gate in §3.2 and S2a |
+| 5 | say that G3 composes with `Once.Spec.ABI` (caller-saved unspecified) | accepted | §3.2 first composition bullet, §10 item 2 (D767) |

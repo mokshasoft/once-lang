@@ -1,9 +1,14 @@
 # Encoder: making `as-faithful-<arch>` a theorem
 
-status: DESIGN (2026-12-10). Nothing is decided. The choice between the options in §4 is the user's (§8).
+status: DESIGN (2026-12-10; revised the same day after its verification, Appendix A). **Decided (the user,
+2026-12-10): the encoder is done AFTER the merge** of branch `0.146-linear-core-4`, as its own plan started from
+master; this document is that plan's input. The route (§4) and D1–D4 (§8) are still the user's. **Option (B) of
+D765 (modular CPU models) goes with the encoder** (§5): D765 took (A), a reached-state invariant beside
+`CompiledCorr`, on the branch.
 relates: plan 0.111 §5 (the trusted-base target), plan 0.163 (structured symbols), plan 0.107 / D262 (the
-`as-faithful` trust law), D272 (`as-faithful` was once ⊥), `GOAL.md` "Verified, without axioms" and "Three compile
-times", `<arch>-runtime` (the runtime objects).
+`as-faithful` trust law), D272 (`as-faithful` was once ⊥), D765 (`RegRange` restated; option B deferred here),
+`GOAL.md` "Verified, without axioms" and "Three compile times", the `<arch>-runtime` postulate (the runtime objects;
+no plan exists for it yet: plan 0.111 §5 only says "provable, to plan").
 
 ## 0. Summary
 
@@ -27,7 +32,8 @@ The options differ in what produces the bytes and in how they are tied to L1:
 2. The system `as`/`ld` stay, and each build is checked by decoding what they produced.
 3. Hybrids of the two.
 
-**Recommendation: option 1, in stages, with option 2's check used as the test oracle during migration.** The
+**Recommendation: option 1, reached through 3b (Once writes a relocatable `.o`, `ld` links it with the runtime
+objects), with option 2's check used as the test oracle during migration.** The
 recommendation rests on four facts:
 
 - Option 1 proves everything at the compiler's compile time. `GOAL.md` says no proof obligation may surface when a
@@ -60,6 +66,10 @@ b. **`as`'s encoding choices.** Measured with binutils 2.44 on this machine:
    - x86 branch relaxation (`jmp` to a near label is `eb fe`, rel8), and imm8 or imm32 picked by value
      (`add $8,%rsp` is `48 83 c4 08`; `add $1000,%rsp` is `48 81 …`).
    - Displacement size.
+   - **riscv branch relaxation by `as`.** A B-type conditional branch (`beq`, …) whose target is out of its ±4 KiB
+     range is rewritten by `as` into the inverted branch over a `j`: a `beq` to a label about 8 KiB away assembles
+     to `bne +8; j far` (verified 2026-12-10). This is `as`'s own relaxation and happens whatever `ld` is told;
+     `--no-relax` (§1.2e) only turns off *linker* relaxation.
    - riscv pseudo-instruction expansion. `li rd, imm` with any `ℤ` takes up to 8 instructions, `call` becomes
      `auipc`+`jalr`, and `lla`, `mv`, `j` and `ret` are expanded too.
    - **Whether riscv code is compressed (RVC) depends on the toolchain's default `-march`.** This machine's
@@ -85,12 +95,24 @@ d. **Arith blocks run as payloads.** `run-trace-<arch>` dispatches `block-env (b
    - x86-64 `Xdiv-safe-rrr` becomes `movq/cqto/idivq/movq`.
    - `Xsdiv-pow2-rri` becomes a six-instruction sign-bias sequence.
    - Float operations get NaN canonicalisation, and `Xfcmp` gets a flag-to-word sequence.
+   - **Not all idioms are straight-line.** The guarded div/rem idioms (`Arith/Backend/X86-64/Emit.agda`, around
+     line 270) contain local numeric labels (`2:`, `3:`) and a `jmp`: an `XInstr` payload has internal branches,
+     which the encoder must lay out (and relax, where a target can be far) and the L1→L0 lemmas must simulate as
+     control flow inside one L1 step.
 
    `Arith/Backend/X86-64/Emit.agda` calls this "the same trusted-printer seam". The float part is also the named
    `float-xinstr-sim` residual.
 
 e. **Linking.**
    - `ld` runs with `--no-relax` on riscv64 and `-m elf_i386` on x86-32.
+   - **On riscv64 `ld` resolves every intra-function branch and code address, not only the external calls.** With
+     binutils' default `-mrelax` (the CLI passes no `-mno-relax` to `as`), `as` leaves relocations even for near local
+     labels inside Once's own code: `R_RISCV_BRANCH` on `beq`/`bne`, `R_RISCV_JAL` on `j`, and
+     `R_RISCV_PCREL_HI20`/`R_RISCV_PCREL_LO12_I` plus `R_RISCV_RELAX` on `lla`. `--no-relax` stops `ld` from
+     shrinking those sequences, but `ld` still computes every one of those offsets. So today's riscv trust in `ld` is
+     trust in its application of these relocation kinds at every branch and code address, which `as-faithful` also
+     hides. (On x86 `as` resolves branches to local labels in the same section itself, as measured above; which of
+     Once's other symbols it leaves to `ld` is measured at S0.)
    - `objcopy --redefine-sym` renames `once_main` to `once_program_<n>`, and the impl files' clean names to the
      mangled ones.
    - The Host objects (`Strata/Hosts/*/Host.<arch>`, 971 lines in total) and the impl objects
@@ -151,7 +173,9 @@ Once computes the layout and the bytes itself:
 - `size : Instr → ℕ` and `encode : Instr → Addr → (Label → Addr) → List Byte` per arch.
 - A layout pass that is generic over the arch record and maps `Image → (offsets, bytes)`.
 - Branch relaxation as a monotone fixpoint (start with every branch short and grow the ones that do not reach). This
-  matches `as` byte for byte.
+  matches `as` byte for byte. On x86 it chooses rel8/rel32; on riscv64 it rewrites an out-of-range B-type branch
+  into the inverted branch over a `j` (§1.2b), exactly as `as` does; it also lays out the local branches inside the
+  `XInstr` idioms (§1.2d).
 - A static ELF writer (`ET_EXEC`, a few `PT_LOAD` segments, a symbol table for debugging only).
 
 Per arch it proves `decode₀ (encode i a L) ≡ just (i₀ , size i)` for each emitted form. Each such lemma is local, and
@@ -168,14 +192,19 @@ a pattern match on the form proves it. Together with the layout, this gives
   - (b) Keep `as` for them as an interim, emit a relocatable `.o` for Once's code (option 3b), and validate the
     link. 4888 lines of x86-64 impl assembly is real porting work, though much of it is syscall stubs.
 - **Plan 0.163.** Symbols become addresses inside Once's own layout. `Sym` (`src c` / `blk d`) maps to an offset,
-  and `call-at-<arch>`/`ev-<arch>` ("which SigOp a call target is") become lookups in the layout's inverse map,
-  injective because `Sym` is. `symStr` survives only for the ELF symbol table and for the Host's
+  injective because `Sym` is. The postulates `call-at-<arch>`/`ev-<arch>` ("which SigOp a call target is") are
+  **plan 0.111 S4's**, which discharges them by its own route (symbol ↦ key through the resolved `CanonicalName`,
+  the CLI rename the remaining trusted step); the encoder does not open a second route. After 0.111 the encoder's
+  layout only has to preserve what 0.111's statement reads (each external call site's symbol), which the layout's
+  inverse map gives. `symStr` survives only for the ELF symbol table and for the Host's
   `once_program_<n>` entry names. The `objcopy` renames disappear: Once writes the final names. `AsmSym` validity
   (D272) is moot for the code Once encodes. **0.163 should land first.** It changes no codegen, and it removes the
   string reasoning the layout map would otherwise inherit.
 - **Runtime impact:** none if the encoder matches `as`'s choices (§1.2b), which is the S2 byte-diff criterion
   (§6). If it diverges deliberately (for example rel32 everywhere at first), x86 code grows by about 3 bytes per
-  short branch. riscv64 needs no relaxation because of `--no-relax`, and RVC is off on this toolchain.
+  short branch. riscv64 **does** need relaxation: `--no-relax` turns off only the linker's, and `as` relaxes
+  out-of-range B-type branches itself (§1.2b), so the encoder must do the same to match. RVC is off on this
+  toolchain.
 - **Compile time (program):** faster. No `as`/`ld`/`objcopy` processes start, and encoding is linear. MAlonzo
   `List (Fin 256)` is slow, so bytes should be `ℕ` below 256 or `Word8` at the FFI boundary. The final file write is
   one `ByteString` write in the CLI, which only copies bytes.
@@ -183,8 +212,9 @@ a pattern match on the form proves it. Together with the layout, this gives
   and each instruction family its own module (KEEP-GOING §4). Literal-byte normalisation must not run at check time:
   keep `encode`'s immediates opaque in lemmas, with no concrete-program comparison (D700).
 - **Size (estimates, Agda lines):**
-  - L0: x86-64 600–900 (REX/ModRM/SIB decoding plus SSE), x86-32 500–700, riscv64 300–400 (fixed formats plus D).
-  - Encoder and round trip: x86-64 700–1000, x86-32 500–800, riscv64 300–400.
+  - L0: x86-64 800–1300 (REX/ModRM/SIB decoding plus the SSE subset with bit-exact float semantics; the first
+    estimate, 600–900, was low per the verification), x86-32 500–700, riscv64 300–400 (fixed formats plus D).
+  - Encoder and round trip: x86-64 700–1000, x86-32 500–800, riscv64 400–500 (with B-type relaxation).
   - Layout, relaxation and the ELF writer: 600–900 generic.
   - L1→L0 simulation: 1500–3000 generic plus 500–1200 per arch. Float idioms are the largest per-arch part.
 
@@ -201,9 +231,12 @@ parses the ELF, finds the Once code by its symbols, decodes it with the same tru
   `off(k)` decode to instruction `k`".
 - **Extra work over option 1:**
   - An ELF reader for the linked executable. Symbols are needed; relocations are not, because the final executable
-    is already resolved.
+    is already resolved. But on riscv64 that resolution is `ld`'s at every intra-function branch and code address
+    (§1.2e), so the checker validates `ld`'s output everywhere, not only at external call sites: each decoded
+    branch/`jal`/`auipc`+`addi` pair must land on the offset of the label the `Image` names.
   - **Recognisers for `as`'s choices:** both branch widths, imm8 and imm32, every `li` expansion
-    (lui/addiw/slli/addi chains, proved to load the constant), and RVC if a toolchain compresses.
+    (lui/addiw/slli/addi chains, proved to load the constant), riscv's relaxed out-of-range branch (`bne +8; j far`
+    for a far `beq`, §1.2b), the idioms' internal branches (§1.2d), and RVC if a toolchain compresses.
   - The checker must accept whatever `as` legitimately emits. Option 1 decides each of these once.
 - **Saved over option 1:** the encoder, layout and ELF writer. That is roughly the same amount of code as the
   recognisers and the reader.
@@ -224,10 +257,14 @@ parses the ELF, finds the Once code by its symbols, decodes it with the same tru
 - **3a. `.byte` text.** Once encodes and the `.s` file holds `.byte` lines, so `as` only containerises them.
   Symbols are still `.globl` labels, and external calls are `.reloc` directives or `call sym` lines. This is option 1
   minus the ELF writer. The trust in `as` shrinks to copying bytes, which is still a trust unless the link is
-  validated. It is a useful **migration stage**, not an end state.
+  validated. On riscv64 it also removes today's intra-function relocations (§1.2e): the offsets are in the bytes, so
+  `ld` no longer computes them. Possible as a stepping stone, but **not on the recommended route** (§4): 3b gives the
+  same and drops `as` for Once's code as well.
 - **3b. Once writes a relocatable `.o`, and `ld` links it with the Host and impl objects.** Once encodes its own
   `.text` and emits relocations only for external symbols (x86-64 `R_X86_64_PLT32`, x86-32 `R_386_PC32`, riscv
-  `R_RISCV_CALL` with no `RELAX`). The trust left is `ld`'s application of a few relocation kinds, and a link-level
+  `R_RISCV_CALL` with no `RELAX`). "Relocations only for external symbols" holds on riscv64 too, but only because
+  Once picks every intra-function offset itself; today's `as` does not (§1.2e). The trust left is `ld`'s
+  application of a few relocation kinds, and a link-level
   validation like option 2's, restricted to the relocated call sites, closes it. This is the **interim for the
   runtime objects** under option 1 (D4 (b)).
 - **3c. An external verified encoder** (CakeML's HOL4 x86-64/RISC-V encoders, or Sail-generated decoders). This
@@ -253,7 +290,8 @@ parses the ELF, finds the Once code by its symbols, decodes it with the same tru
 
 ## 4. Recommendation
 
-**Option 1, reached through 3a and 3b, with option 2's check as the test oracle at every stage.** Neither option
+**Option 1, reached through 3b, with option 2's check as the test oracle at every stage.** (3a is not a stage of
+this route, §3.3.) Neither option
 saves the dominant cost (L0 plus the simulation). Option 1 then wins on four counts:
 
 - **Proof at the compiler's compile time.** It is proved when the compiler is built.
@@ -270,11 +308,27 @@ executable by `objdump` in the test scripts. While `as` still exists it is a tes
 - **Plan 0.111 first.** S1–S5 fix the false `external-sigop-contract`, and the ABI they put in the Spec is what L0's
   call/`ecall` clauses must respect. This design does not touch 0.111's files.
 - **Plan 0.163 before stage S4** (§3.1 "Plan 0.163").
-- **The `<arch>-runtime` plan** coincides with D4 (a). Porting the Host and impl files to `Image`s gives them L1
-  semantics, which is what discharging `<arch>-runtime` needs anyway.
-- **The `Certified` premises `RegRange`, `LitFits`, `SlotAddrNoWrap` and `AddrNoWrap`** (plan 0.159) also carry
-  `LitFits`-style facts. The encoder needs the same ones (an immediate fits its encoded width), so they should be
-  stated once and shared.
+- **After the merge (the user, 2026-12-10).** Everything this design builds on (plan 0.111, the `Certified`
+  premises under D765 (A), G3, …) lands on branch `0.146-linear-core-4` first; the encoder is a separate plan
+  started from master after that merge, so it builds on the branch's CPU-model changes (plan 0.111 S3's `ret-call`,
+  G3's riscv s5–s11) instead of conflicting with them. Its files (`Adequacy/CPU/*`, the CPU models, `CLI.hs`'s
+  link step, a new encoder/layout/ELF layer) and its size warrant its own MERGE.md round.
+- **D765 option (B), modular CPU models, goes with the encoder.** D765 refuted `Certified`'s `RegRange` (it bounds
+  every register of every related model state; models are `ℕ`) and took (A) on the branch: a reached-state invariant
+  `InRange s` carried beside `CompiledCorr`. (B) makes the CPU models modular as the hardware is (`lea`,
+  `push`/`pop`/`call`/`ret` through `W.⊕`/`W.⊖`), a change to the trusted CPU semantics. The encoder changes that
+  semantics anyway: L0 (§2) is the new trusted model, and it is modular by construction (byte memory, `w`-bit
+  registers, wrapping arithmetic, byte-address `pc`). So (B) is not a second edit of today's models: it is L0, and
+  today's `ℕ`-valued L1 becomes a proved layer whose non-modular steps (`rsp ± 8`, `r + d`, code indices) are shown
+  to agree with L0's wrapping ones. That agreement needs exactly the no-wrap facts (A)'s `InRange` invariant and the
+  `SlotAddrNoWrap`/`AddrNoWrap` premises already carry, so (A) is reused by S3's simulation, not thrown away. Once L0
+  is the base, `InRange` for L0 states holds by the model; for L1 it remains the simulation's invariant.
+- **`<arch>-runtime`** coincides with D4 (a). Porting the Host and impl files to `Image`s gives them L1 semantics,
+  which is what discharging the `<arch>-runtime` postulate needs anyway. No plan for it exists yet (plan 0.111 §5:
+  "provable, to plan"); the encoder plan's S5 would be its natural home.
+- **The `Certified` premises `RegRange` (restated by D765), `LitFits`, `SlotAddrNoWrap` and `AddrNoWrap`** (plan
+  0.159) also carry `LitFits`-style facts. The encoder needs the same ones (an immediate fits its encoded width), so
+  they should be stated once and shared.
 
 ## 6. Staged plan (proposal, to become a plan file once chosen)
 
@@ -300,15 +354,16 @@ oracle where one applies.
   - Emission still goes through the text path.
 - **S3, the L1→L0 simulation (proved). The bulk.**
   - First the generic layer over the arch record: the code-address relation, memory, flags and the call/return
-    relation.
+    relation. This is where D765 (B) lands: L0's words wrap, L1's `ℕ` steps are shown to agree with them under D765
+    (A)'s `InRange` invariant and the no-wrap facts (§5).
   - Then the per-arch instruction and macro lemmas. Floats last, since they discharge `float-xinstr-sim`.
   - The theorem replaces `as-faithful` in `ArchSemantics`. `exec` becomes L0 over the loaded bytes.
   - `decode-<arch>`, `assemble-<arch>` and `as-faithful-<arch>` are deleted.
 - **S4, emission (after plan 0.163).**
-  - Stage 3a/3b: the CLI writes Once's code as a relocatable `.o` (3b) and keeps `ld` for the runtime objects.
+  - Stage 3b: the CLI writes Once's code as a relocatable `.o` and keeps `ld` for the runtime objects.
   - A link-level check closes `ld` (option 2 restricted to external call sites).
   - The `objcopy` renames go.
-- **S5, the runtime as `Image`s (with the `<arch>-runtime` plan).**
+- **S5, the runtime as `Image`s (discharging the `<arch>-runtime` postulate; no plan for it exists yet).**
   - Port the Host and impl files. Once writes the static ELF itself, and `ld` and `as` leave the pipeline.
   - Bare-metal and seL4 Hosts supply their memory map as the platform contract's parameter, in place of a linker
     script.
@@ -351,7 +406,8 @@ encoding" as the only machine trust) but not the route. The route decides whethe
   **Recommended: option 1 via 3b, with option 2's comparison as the oracle.**
 - **D2, the trusted base becomes a byte-level CPU model (L0), and today's `Image` machine becomes a proved layer
   (L1).** Every option needs this. It is a change to the trusted CPU semantics, so it needs a D-entry, and a
-  `GOAL.md` edit when "the assembler and the linker" leave the hypotheses. No Spec change. **Recommended: yes.**
+  `GOAL.md` edit when "the assembler and the linker" leave the hypotheses. No Spec change. It subsumes D765's
+  option (B) (modular CPU models, §5). **Recommended: yes.**
 - **D3, riscv64 compression.**
   - Pin `-march` without C now, and do no RVC in the encoder. Bytes stay as today on this toolchain and are
     reproducible on any toolchain.
@@ -364,3 +420,21 @@ encoding" as the only machine trust) but not the route. The route decides whethe
   - (b) Keep `as`+`ld` for them, with link validation.
 
   **Recommended: (b) as the interim in S4 and (a) as the end state in S5.**
+
+## Appendix A. Verification of the first version (77a314dbc) and what changed
+
+The verifier accepted the design (recommendation and D1–D4 hold) and asked for corrections before the user decides.
+All were checked and applied the same day (2026-12-10; no Agda, no build):
+
+| # | point | disposition | where |
+|---|---|---|---|
+| 1 | §3.1 "riscv64 needs no relaxation because of `--no-relax`" is wrong: `--no-relax` is linker-only; `as` relaxes an out-of-range B-type branch (`beq` ~8 KiB away → `bne +8; j far`) | accepted | §1.2b (new item), §3.1 relaxation and runtime impact, §3.2 recognisers, riscv encoder estimate 400–500 |
+| 2 | §1.2e under-states `ld` on riscv64: with `as`'s default `-mrelax`, near local labels get `R_RISCV_BRANCH`/`R_RISCV_JAL`/`PCREL_HI20`+`LO12_I`+`RELAX`, so `ld` resolves every intra-function branch and code address | accepted | §1.2e, §3.2 ELF reader, §3.3 3a and 3b |
+| 3 | recommendation worded three ways ("via 3b", "through 3a and 3b", "Stage 3a/3b") | accepted: **option 1 via 3b** everywhere; 3a is not on the route | §0, §3.3, §4, §6 S4 |
+| 4a | the guarded div/rem idioms have local labels and a `jmp` | accepted | §1.2d, §3.1 relaxation |
+| 4b | "the `<arch>-runtime` plan" does not exist | accepted: named as the postulate; no plan yet | header, §5, §6 S5 |
+| 4c | `call-at`/`ev` as layout lookups overlaps plan 0.111 S4 | accepted: deferred to 0.111 S4 | §3.1 "Plan 0.163" |
+| 5 | x86-64 L0 600–900 lines may be low with bit-exact SSE | accepted: 800–1300 | §3.1 size |
+
+Added after the verification: the encoder is done **after the merge** (the user, 2026-12-10), and **D765 option (B)
+(modular CPU models) goes with it** (header, §5, §6 S3, §8 D2).
