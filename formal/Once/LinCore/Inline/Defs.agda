@@ -111,7 +111,7 @@ orClosure : ∀ {m n} {Γ : Once.Spec.Context.Ctx m n} {A : Ty m} → String →
 orClosure f (just e) = SS.closed e
 orClosure f nothing  = SS.closure f
 
--- (plan 0.159 T3b, D768: the walk carries the node's source path `p` (`Surface.SourcePath`): each child
+-- (plan 0.159 T3b, D768: the walk carries the node's source path `p` (`Once.SourcePath`): each child
 -- one step further, `coerce`/`closed` none; a `cata` takes `p` as its `at`. A spliced body is not
 -- walked again: it keeps the path of the definition it came from.)
 inl : Bodies → SrcPath → ∀ {m n Γ Ψ} {A : Ty m} → SS.Expr {m} {n} Γ Ψ A → SS.Expr {m} {n} Γ Ψ A
