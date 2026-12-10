@@ -1,43 +1,57 @@
-/* Integer arithmetic primitives for Once
- *
- * RISC-V LP64D ABI implementation of Arith.once primitives.
- * OncePair (16 bytes) passed in: a0 (fst), a1 (snd)
- * int64_t passed in: a0
- * Return value in: a0
- */
+# Integer arithmetic primitives for Once (Math/Int.once), riscv64.
+#
+# Convention (Once.Spec.ABI, D767; docs/design/abi/design.md 2.3-2.4):
+#   Int argument          in a0 (the word itself)
+#   Int * Int argument    by reference: a0 = address of the flat block
+#                         [fst][snd] at 0(a0), 8(a0)
+#   Int answer            in a0
+#   preserved             sp gp tp s0-s11 (only a0 a1 are written); no stack
+#
+# Plain `as` input: comments are `#`.
+#
+# div/mod are total: x / 0 = 0, x % 0 = 0 (as Int.c); INT64_MIN / -1 =
+# INT64_MIN and INT64_MIN % -1 = 0 are the RISC-V div/rem results.
 
 .text
 
-/*========================================================================
- * Basic Arithmetic
- *========================================================================*/
+#=======================================================================
+# Basic Arithmetic
+#=======================================================================
 
 .globl add
 .type add, @function
 add:
-    add     a0, a0, a1      // return fst + snd
+    ld      a1, 8(a0)       # snd
+    ld      a0, 0(a0)       # fst
+    add     a0, a0, a1      # return fst + snd
     ret
 .size add, .-add
 
 .globl sub
 .type sub, @function
 sub:
-    sub     a0, a0, a1      // return fst - snd
+    ld      a1, 8(a0)       # snd
+    ld      a0, 0(a0)       # fst
+    sub     a0, a0, a1      # return fst - snd
     ret
 .size sub, .-sub
 
 .globl mul
 .type mul, @function
 mul:
-    mul     a0, a0, a1      // return fst * snd
+    ld      a1, 8(a0)       # snd
+    ld      a0, 0(a0)       # fst
+    mul     a0, a0, a1      # return fst * snd
     ret
 .size mul, .-mul
 
 .globl div
 .type div, @function
 div:
-    beqz    a1, .Ldiv_zero  // if snd == 0, return 0
-    div     a0, a0, a1      // signed divide
+    ld      a1, 8(a0)       # snd
+    ld      a0, 0(a0)       # fst
+    beqz    a1, .Ldiv_zero  # if snd == 0, return 0
+    div     a0, a0, a1      # signed divide
     ret
 .Ldiv_zero:
     li      a0, 0
@@ -47,8 +61,10 @@ div:
 .globl mod
 .type mod, @function
 mod:
-    beqz    a1, .Lmod_zero  // if snd == 0, return 0
-    rem     a0, a0, a1      // signed remainder
+    ld      a1, 8(a0)       # snd
+    ld      a0, 0(a0)       # fst
+    beqz    a1, .Lmod_zero  # if snd == 0, return 0
+    rem     a0, a0, a1      # signed remainder
     ret
 .Lmod_zero:
     li      a0, 0
@@ -65,69 +81,83 @@ neg:
 .globl abs
 .type abs, @function
 abs:
-    bgez    a0, .Labs_done  // if a0 >= 0, already positive
+    bgez    a0, .Labs_done  # if a0 >= 0, already positive
     neg     a0, a0
 .Labs_done:
     ret
 .size abs, .-abs
 
-/*========================================================================
- * Comparisons (return 0 or 1)
- *========================================================================*/
+#=======================================================================
+# Comparisons (return 0 or 1)
+#=======================================================================
 
 .globl eq
 .type eq, @function
 eq:
-    xor     a0, a0, a1      // a0 = 0 if equal
-    seqz    a0, a0          // a0 = 1 if a0 == 0
+    ld      a1, 8(a0)       # snd
+    ld      a0, 0(a0)       # fst
+    xor     a0, a0, a1      # a0 = 0 if equal
+    seqz    a0, a0          # a0 = 1 if a0 == 0
     ret
 .size eq, .-eq
 
 .globl neq
 .type neq, @function
 neq:
-    xor     a0, a0, a1      // a0 = 0 if equal
-    snez    a0, a0          // a0 = 1 if a0 != 0
+    ld      a1, 8(a0)       # snd
+    ld      a0, 0(a0)       # fst
+    xor     a0, a0, a1      # a0 = 0 if equal
+    snez    a0, a0          # a0 = 1 if a0 != 0
     ret
 .size neq, .-neq
 
 .globl lt
 .type lt, @function
 lt:
-    slt     a0, a0, a1      // a0 = 1 if fst < snd (signed)
+    ld      a1, 8(a0)       # snd
+    ld      a0, 0(a0)       # fst
+    slt     a0, a0, a1      # a0 = 1 if fst < snd (signed)
     ret
 .size lt, .-lt
 
 .globl le
 .type le, @function
 le:
-    slt     a0, a1, a0      // a0 = 1 if snd < fst
-    xori    a0, a0, 1       // a0 = !(snd < fst) = (fst <= snd)
+    ld      a1, 8(a0)       # snd
+    ld      a0, 0(a0)       # fst
+    slt     a0, a1, a0      # a0 = 1 if snd < fst
+    xori    a0, a0, 1       # a0 = !(snd < fst) = (fst <= snd)
     ret
 .size le, .-le
 
 .globl gt
 .type gt, @function
 gt:
-    slt     a0, a1, a0      // a0 = 1 if snd < fst (i.e., fst > snd)
+    ld      a1, 8(a0)       # snd
+    ld      a0, 0(a0)       # fst
+    slt     a0, a1, a0      # a0 = 1 if snd < fst (i.e., fst > snd)
     ret
 .size gt, .-gt
 
 .globl ge
 .type ge, @function
 ge:
-    slt     a0, a0, a1      // a0 = 1 if fst < snd
-    xori    a0, a0, 1       // a0 = !(fst < snd) = (fst >= snd)
+    ld      a1, 8(a0)       # snd
+    ld      a0, 0(a0)       # fst
+    slt     a0, a0, a1      # a0 = 1 if fst < snd
+    xori    a0, a0, 1       # a0 = !(fst < snd) = (fst >= snd)
     ret
 .size ge, .-ge
 
-/*========================================================================
- * Bitwise Operations
- *========================================================================*/
+#=======================================================================
+# Bitwise Operations
+#=======================================================================
 
 .globl band
 .type band, @function
 band:
+    ld      a1, 8(a0)       # snd
+    ld      a0, 0(a0)       # fst
     and     a0, a0, a1
     ret
 .size band, .-band
@@ -135,6 +165,8 @@ band:
 .globl bor
 .type bor, @function
 bor:
+    ld      a1, 8(a0)       # snd
+    ld      a0, 0(a0)       # fst
     or      a0, a0, a1
     ret
 .size bor, .-bor
@@ -142,6 +174,8 @@ bor:
 .globl bxor
 .type bxor, @function
 bxor:
+    ld      a1, 8(a0)       # snd
+    ld      a0, 0(a0)       # fst
     xor     a0, a0, a1
     ret
 .size bxor, .-bxor
@@ -156,26 +190,32 @@ bnot:
 .globl shl
 .type shl, @function
 shl:
-    sll     a0, a0, a1      // logical left shift
+    ld      a1, 8(a0)       # snd
+    ld      a0, 0(a0)       # fst
+    sll     a0, a0, a1      # logical left shift
     ret
 .size shl, .-shl
 
 .globl shr
 .type shr, @function
 shr:
-    sra     a0, a0, a1      // arithmetic right shift
+    ld      a1, 8(a0)       # snd
+    ld      a0, 0(a0)       # fst
+    sra     a0, a0, a1      # arithmetic right shift
     ret
 .size shr, .-shr
 
-/*========================================================================
- * Min/Max
- *========================================================================*/
+#=======================================================================
+# Min/Max
+#=======================================================================
 
 .globl min
 .type min, @function
 min:
-    blt     a0, a1, .Lmin_done  // if fst < snd, use fst
-    mv      a0, a1              // else use snd
+    ld      a1, 8(a0)       # snd
+    ld      a0, 0(a0)       # fst
+    blt     a0, a1, .Lmin_done  # if fst < snd, use fst
+    mv      a0, a1              # else use snd
 .Lmin_done:
     ret
 .size min, .-min
@@ -183,8 +223,10 @@ min:
 .globl max
 .type max, @function
 max:
-    bgt     a0, a1, .Lmax_done  // if fst > snd, use fst
-    mv      a0, a1              // else use snd
+    ld      a1, 8(a0)       # snd
+    ld      a0, 0(a0)       # fst
+    bgt     a0, a1, .Lmax_done  # if fst > snd, use fst
+    mv      a0, a1              # else use snd
 .Lmax_done:
     ret
 .size max, .-max

@@ -1,20 +1,30 @@
-// ======================================================================
-// Floating-point Arithmetic Primitives - RISC-V64 Implementation
-// ======================================================================
-//
-// Double-precision (64-bit) floating-point operations using RV64D.
-// Required for n-body, spectral-norm, mandelbrot benchmarks.
-//
-// Note: Transcendental functions (sin, cos, exp, log, pow) require
-// libm or software implementations. This file provides hardware-only
-// operations. Use the C implementation for transcendentals.
-//
-// Calling convention:
-// - Float values passed/returned in fa0
-// - Pairs passed as pointer to OncePair in a0
-// - Integer results returned in a0
-//
-// ======================================================================
+# ======================================================================
+# Floating-point Arithmetic Primitives - RISC-V64 Implementation
+# ======================================================================
+#
+# Double-precision (64-bit) floating-point operations using RV64D.
+#
+# Convention (Once.Spec.ABI, D767; docs/design/abi/design.md 2.3-2.4):
+#   a Float is its word (the IEEE-754 binary64 bits), passed and
+#   answered in GENERAL registers, never in fa0 (the CPU model has no FP
+#   register file; fa0/fa1 are scratch inside a stub only):
+#   Float / Int argument      in a0 (the word itself)
+#   Float * Float argument    by reference: a0 = address of the flat
+#                             block [fst][snd] at 0(a0), 8(a0)
+#   Unit argument             absent (a0 unspecified, not read)
+#   Float / Int answer        in a0
+#   preserved                 sp gp tp s0-s11 fs0-fs11 (only a0 t0 fa0
+#                             fa1 are written); no stack
+#
+# Plain `as` input: comments are `#`.
+#
+# Declared in Float.once and provided here: fabs fsqrt floatToInt pi
+# fmin fmax. The rest (fadd ... fne, fneg, intToFloat) are not declared
+# and are kept to the same convention. fsin fcos fpow flog fexp are
+# declared but have no assembly implementation (they need libm): a
+# program using them does not link on this target.
+#
+# ======================================================================
 
 .text
 .align 2
@@ -22,129 +32,139 @@
 #ifndef ONCE_LINUX_RISCV64_FLOAT_DEFINED
 #define ONCE_LINUX_RISCV64_FLOAT_DEFINED
 
-// ======================================================================
-// Basic Arithmetic
-// ======================================================================
+# ======================================================================
+# Basic Arithmetic
+# ======================================================================
 
-// ----------------------------------------------------------------------
-// fadd - Add two floats
-// ----------------------------------------------------------------------
-// Input: OncePair* (fst, snd) in a0
-// Output: double in fa0
+# ----------------------------------------------------------------------
+# fadd - Add two floats
+# ----------------------------------------------------------------------
+# Input: a0 = &[fst][snd]
+# Output: a0 = fst + snd
 .global fadd
 .type fadd, @function
 fadd:
-    fld     fa0, 0(a0)          // fa0 = fst
-    fld     fa1, 8(a0)          // fa1 = snd
+    fld     fa0, 0(a0)          # fa0 = fst
+    fld     fa1, 8(a0)          # fa1 = snd
     fadd.d  fa0, fa0, fa1
+    fmv.x.d a0, fa0
     ret
 .size fadd, .-fadd
 
-// ----------------------------------------------------------------------
-// fsub - Subtract two floats
-// ----------------------------------------------------------------------
-// Input: OncePair* (fst, snd) in a0
-// Output: double in fa0
+# ----------------------------------------------------------------------
+# fsub - Subtract two floats
+# ----------------------------------------------------------------------
+# Input: a0 = &[fst][snd]
+# Output: a0 = fst - snd
 .global fsub
 .type fsub, @function
 fsub:
     fld     fa0, 0(a0)
     fld     fa1, 8(a0)
     fsub.d  fa0, fa0, fa1
+    fmv.x.d a0, fa0
     ret
 .size fsub, .-fsub
 
-// ----------------------------------------------------------------------
-// fmul - Multiply two floats
-// ----------------------------------------------------------------------
-// Input: OncePair* (fst, snd) in a0
-// Output: double in fa0
+# ----------------------------------------------------------------------
+# fmul - Multiply two floats
+# ----------------------------------------------------------------------
+# Input: a0 = &[fst][snd]
+# Output: a0 = fst * snd
 .global fmul
 .type fmul, @function
 fmul:
     fld     fa0, 0(a0)
     fld     fa1, 8(a0)
     fmul.d  fa0, fa0, fa1
+    fmv.x.d a0, fa0
     ret
 .size fmul, .-fmul
 
-// ----------------------------------------------------------------------
-// fdiv - Divide two floats
-// ----------------------------------------------------------------------
-// Input: OncePair* (fst, snd) in a0
-// Output: double in fa0
+# ----------------------------------------------------------------------
+# fdiv - Divide two floats
+# ----------------------------------------------------------------------
+# Input: a0 = &[fst][snd]
+# Output: a0 = fst / snd
 .global fdiv
 .type fdiv, @function
 fdiv:
     fld     fa0, 0(a0)
     fld     fa1, 8(a0)
     fdiv.d  fa0, fa0, fa1
+    fmv.x.d a0, fa0
     ret
 .size fdiv, .-fdiv
 
-// ----------------------------------------------------------------------
-// fneg - Negate a float
-// ----------------------------------------------------------------------
-// Input: double in fa0
-// Output: double in fa0
+# ----------------------------------------------------------------------
+# fneg - Negate a float
+# ----------------------------------------------------------------------
+# Input: a0 = x
+# Output: a0 = -x (sign bit flipped)
 .global fneg
 .type fneg, @function
 fneg:
+    fmv.d.x fa0, a0
     fneg.d  fa0, fa0
+    fmv.x.d a0, fa0
     ret
 .size fneg, .-fneg
 
-// ----------------------------------------------------------------------
-// fabs - Absolute value
-// ----------------------------------------------------------------------
-// Input: double in fa0
-// Output: double in fa0
+# ----------------------------------------------------------------------
+# fabs - Absolute value
+# ----------------------------------------------------------------------
+# Input: a0 = x
+# Output: a0 = |x| (sign bit cleared)
 .global fabs
 .type fabs, @function
 fabs:
+    fmv.d.x fa0, a0
     fabs.d  fa0, fa0
+    fmv.x.d a0, fa0
     ret
 .size fabs, .-fabs
 
-// ======================================================================
-// Hardware-supported operations
-// ======================================================================
+# ======================================================================
+# Hardware-supported operations
+# ======================================================================
 
-// ----------------------------------------------------------------------
-// fsqrt - Square root
-// ----------------------------------------------------------------------
-// Input: double in fa0
-// Output: double in fa0
+# ----------------------------------------------------------------------
+# fsqrt - Square root
+# ----------------------------------------------------------------------
+# Input: a0 = x
+# Output: a0 = sqrt x
 .global fsqrt
 .type fsqrt, @function
 fsqrt:
+    fmv.d.x fa0, a0
     fsqrt.d fa0, fa0
+    fmv.x.d a0, fa0
     ret
 .size fsqrt, .-fsqrt
 
-// ======================================================================
-// Comparisons (return 0 for false, 1 for true)
-// ======================================================================
+# ======================================================================
+# Comparisons (return 0 for false, 1 for true)
+# ======================================================================
 
-// ----------------------------------------------------------------------
-// flt - Less than
-// ----------------------------------------------------------------------
-// Input: OncePair* (fst, snd) in a0
-// Output: int64 (0 or 1) in a0
+# ----------------------------------------------------------------------
+# flt - Less than
+# ----------------------------------------------------------------------
+# Input: a0 = &[fst][snd]
+# Output: a0 = 1 if fst < snd (0 if unordered)
 .global flt
 .type flt, @function
 flt:
     fld     fa0, 0(a0)
     fld     fa1, 8(a0)
-    flt.d   a0, fa0, fa1        // a0 = (fa0 < fa1) ? 1 : 0
+    flt.d   a0, fa0, fa1        # a0 = (fa0 < fa1) ? 1 : 0
     ret
 .size flt, .-flt
 
-// ----------------------------------------------------------------------
-// fle - Less than or equal
-// ----------------------------------------------------------------------
-// Input: OncePair* (fst, snd) in a0
-// Output: int64 (0 or 1) in a0
+# ----------------------------------------------------------------------
+# fle - Less than or equal
+# ----------------------------------------------------------------------
+# Input: a0 = &[fst][snd]
+# Output: a0 = 1 if fst <= snd (0 if unordered)
 .global fle
 .type fle, @function
 fle:
@@ -154,39 +174,39 @@ fle:
     ret
 .size fle, .-fle
 
-// ----------------------------------------------------------------------
-// fgt - Greater than
-// ----------------------------------------------------------------------
-// Input: OncePair* (fst, snd) in a0
-// Output: int64 (0 or 1) in a0
+# ----------------------------------------------------------------------
+# fgt - Greater than
+# ----------------------------------------------------------------------
+# Input: a0 = &[fst][snd]
+# Output: a0 = 1 if fst > snd (0 if unordered)
 .global fgt
 .type fgt, @function
 fgt:
     fld     fa0, 0(a0)
     fld     fa1, 8(a0)
-    flt.d   a0, fa1, fa0        // fgt(a,b) = flt(b,a)
+    flt.d   a0, fa1, fa0        # fgt(a,b) = flt(b,a)
     ret
 .size fgt, .-fgt
 
-// ----------------------------------------------------------------------
-// fge - Greater than or equal
-// ----------------------------------------------------------------------
-// Input: OncePair* (fst, snd) in a0
-// Output: int64 (0 or 1) in a0
+# ----------------------------------------------------------------------
+# fge - Greater than or equal
+# ----------------------------------------------------------------------
+# Input: a0 = &[fst][snd]
+# Output: a0 = 1 if fst >= snd (0 if unordered)
 .global fge
 .type fge, @function
 fge:
     fld     fa0, 0(a0)
     fld     fa1, 8(a0)
-    fle.d   a0, fa1, fa0        // fge(a,b) = fle(b,a)
+    fle.d   a0, fa1, fa0        # fge(a,b) = fle(b,a)
     ret
 .size fge, .-fge
 
-// ----------------------------------------------------------------------
-// feq - Equal
-// ----------------------------------------------------------------------
-// Input: OncePair* (fst, snd) in a0
-// Output: int64 (0 or 1) in a0
+# ----------------------------------------------------------------------
+# feq - Equal
+# ----------------------------------------------------------------------
+# Input: a0 = &[fst][snd]
+# Output: a0 = 1 if fst == snd (0 if unordered)
 .global feq
 .type feq, @function
 feq:
@@ -196,63 +216,65 @@ feq:
     ret
 .size feq, .-feq
 
-// ----------------------------------------------------------------------
-// fne - Not equal
-// ----------------------------------------------------------------------
-// Input: OncePair* (fst, snd) in a0
-// Output: int64 (0 or 1) in a0
+# ----------------------------------------------------------------------
+# fne - Not equal
+# ----------------------------------------------------------------------
+# Input: a0 = &[fst][snd]
+# Output: a0 = 1 if fst != snd (1 if unordered)
 .global fne
 .type fne, @function
 fne:
     fld     fa0, 0(a0)
     fld     fa1, 8(a0)
     feq.d   a0, fa0, fa1
-    xori    a0, a0, 1           // invert result
+    xori    a0, a0, 1           # invert result
     ret
 .size fne, .-fne
 
-// ======================================================================
-// Conversions
-// ======================================================================
+# ======================================================================
+# Conversions
+# ======================================================================
 
-// ----------------------------------------------------------------------
-// intToFloat - Convert integer to float
-// ----------------------------------------------------------------------
-// Input: int64 in a0
-// Output: double in fa0
+# ----------------------------------------------------------------------
+# intToFloat - Convert integer to float
+# ----------------------------------------------------------------------
+# Input: a0 = n (Int)
+# Output: a0 = (double) n
 .global intToFloat
 .type intToFloat, @function
 intToFloat:
     fcvt.d.l fa0, a0
+    fmv.x.d a0, fa0
     ret
 .size intToFloat, .-intToFloat
 
-// ----------------------------------------------------------------------
-// floatToInt - Convert float to integer (truncate toward zero)
-// ----------------------------------------------------------------------
-// Input: double in fa0
-// Output: int64 in a0
+# ----------------------------------------------------------------------
+# floatToInt - Convert float to integer (truncate toward zero)
+# ----------------------------------------------------------------------
+# Input: a0 = x (Float)
+# Output: a0 = trunc x (Int)
 .global floatToInt
 .type floatToInt, @function
 floatToInt:
-    fcvt.l.d a0, fa0, rtz       // rtz = round toward zero
+    fmv.d.x fa0, a0
+    fcvt.l.d a0, fa0, rtz       # rtz = round toward zero
     ret
 .size floatToInt, .-floatToInt
 
-// ======================================================================
-// Constants
-// ======================================================================
+# ======================================================================
+# Constants
+# ======================================================================
 
-// ----------------------------------------------------------------------
-// pi - Return pi constant
-// ----------------------------------------------------------------------
-// Input: Unit (ignored)
-// Output: double in fa0
+# ----------------------------------------------------------------------
+# pi - Return pi constant
+# ----------------------------------------------------------------------
+# Input: Unit (absent, not read)
+# Output: a0 = pi
 .global pi
 .type pi, @function
 pi:
     lla     t0, .Lpi_const
-    fld     fa0, 0(t0)
+    ld      a0, 0(t0)
     ret
 .size pi, .-pi
 
@@ -263,48 +285,38 @@ pi:
 
 .text
 
-// ======================================================================
-// Min/Max
-// ======================================================================
+# ======================================================================
+# Min/Max
+# ======================================================================
 
-// ----------------------------------------------------------------------
-// fmin - Minimum of two floats
-// ----------------------------------------------------------------------
-// Input: OncePair* (fst, snd) in a0
-// Output: double in fa0
+# ----------------------------------------------------------------------
+# fmin - Minimum of two floats
+# ----------------------------------------------------------------------
+# Input: a0 = &[fst][snd]
+# Output: a0 = fmin.d fst snd
 .global fmin
 .type fmin, @function
 fmin:
     fld     fa0, 0(a0)
     fld     fa1, 8(a0)
     fmin.d  fa0, fa0, fa1
+    fmv.x.d a0, fa0
     ret
 .size fmin, .-fmin
 
-// ----------------------------------------------------------------------
-// fmax - Maximum of two floats
-// ----------------------------------------------------------------------
-// Input: OncePair* (fst, snd) in a0
-// Output: double in fa0
+# ----------------------------------------------------------------------
+# fmax - Maximum of two floats
+# ----------------------------------------------------------------------
+# Input: a0 = &[fst][snd]
+# Output: a0 = fmax.d fst snd
 .global fmax
 .type fmax, @function
 fmax:
     fld     fa0, 0(a0)
     fld     fa1, 8(a0)
     fmax.d  fa0, fa0, fa1
+    fmv.x.d a0, fa0
     ret
 .size fmax, .-fmax
 
-// ======================================================================
-// Transcendental functions - STUB implementations
-// ======================================================================
-// These require libm or software implementations.
-// For now, they are not implemented in pure assembly.
-// Use the C implementation (Float.c) for these functions.
-//
-// Not implemented: fsin, fcos, fpow, flog, fexp
-// Not implemented: parseFloat, floatToString (require string handling)
-//
-// ======================================================================
-
-#endif // ONCE_LINUX_RISCV64_FLOAT_DEFINED
+#endif

@@ -7,8 +7,9 @@
 # seL4_BootInfo's on ia32, checked against the pinned kernel.
 #
 # SigOp ABI: the argument in %ecx (a tuple is one flat block of words,
-# D381), the answer in %eax (a tuple answer: written in place into the
-# buffer at the address the program put in %eax, D451); every other
+# D381), the answer in %eax (a tuple answer: written at the destination
+# the caller passes in %edx, dst, Once.Spec.ABI D767 D4 amending D451's
+# %eax; %eax = that destination on return); every other
 # register is preserved, %esi
 # (Once's heap pointer, and seL4's message-info register) too.
 #
@@ -127,8 +128,7 @@ bootinfo_domainInfo:
 .type bootinfo_getUntyped, @function
 bootinfo_getUntyped:
     pushl   %ebx
-    pushl   %edx
-    movl    %eax, %edx                  # the answer's buffer (Output, D451)
+    pushl   %edx                        # %edx: the answer's destination (dst, D767 D4)
     movl    4(%ecx), %ebx               # index
     shll    $UNTYPED_DESC_SIZE_BITS, %ebx
     addl    (%ecx), %ebx                # + bootinfo

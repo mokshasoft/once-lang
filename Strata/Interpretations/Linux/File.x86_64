@@ -1,13 +1,13 @@
-// ======================================================================
-// File I/O Convenience Functions - x86_64 Implementation
-// ======================================================================
-//
-// Higher-level file operations using raw syscalls (no libc).
-// These provide a more convenient interface than raw fd_read/fd_write.
-//
-// Note: No buffering - all writes go directly to kernel.
-//
-// ======================================================================
+# ======================================================================
+# File I/O Convenience Functions - x86_64 Implementation
+# ======================================================================
+#
+# Higher-level file operations using raw syscalls (no libc).
+# These provide a more convenient interface than raw fd_read/fd_write.
+#
+# Note: No buffering - all writes go directly to kernel.
+#
+# ======================================================================
 
 .text
 .align 16
@@ -22,67 +22,67 @@
 .equ SYS_stat,      4
 .equ SYS_fsync,     74
 
-// File descriptors
+# File descriptors
 .equ STDIN,         0
 .equ STDOUT,        1
 .equ STDERR,        2
 
-// Open flags
+# Open flags
 .equ O_RDONLY,      0
 
-// Stat structure offset for st_size (x86_64 Linux)
+# Stat structure offset for st_size (x86_64 Linux)
 .equ STAT_ST_SIZE,  48
 
-// ======================================================================
-// Output Operations
-// ======================================================================
+# ======================================================================
+# Output Operations
+# ======================================================================
 
-// ----------------------------------------------------------------------
-// print - Write string to stdout (no newline)
-// ----------------------------------------------------------------------
-// Input: (str_data, str_len)
-// Output: Unit (NULL)
+# ----------------------------------------------------------------------
+# print - Write string to stdout (no newline)
+# ----------------------------------------------------------------------
+# Input: (str_data, str_len)
+# Output: Unit (NULL)
 .global print
 .type print, @function
 print:
     push    %rbp
     mov     %rsp, %rbp
 
-    // Unpack string
-    mov     (%rdi), %rsi        // rsi = str_data
-    mov     8(%rdi), %rdx       // rdx = str_len
+    # Unpack string
+    mov     (%rdi), %rsi        # rsi = str_data
+    mov     8(%rdi), %rdx       # rdx = str_len
 
-    mov     $STDOUT, %edi       // fd = stdout
+    mov     $STDOUT, %edi       # fd = stdout
     mov     $SYS_write, %rax
     syscall
 
-    xor     %eax, %eax          // Return NULL
+    xor     %eax, %eax          # Return NULL
     pop     %rbp
     ret
 .size print, .-print
 
-// ----------------------------------------------------------------------
-// println - Write string to stdout with newline
-// ----------------------------------------------------------------------
-// Input: (str_data, str_len)
-// Output: Unit (NULL)
+# ----------------------------------------------------------------------
+# println - Write string to stdout with newline
+# ----------------------------------------------------------------------
+# Input: (str_data, str_len)
+# Output: Unit (NULL)
 .global println
 .type println, @function
 println:
     push    %rbp
     mov     %rsp, %rbp
-    sub     $8, %rsp            // Space for newline
+    sub     $8, %rsp            # Space for newline
 
-    // Unpack string
-    mov     (%rdi), %rsi        // rsi = str_data
-    mov     8(%rdi), %rdx       // rdx = str_len
+    # Unpack string
+    mov     (%rdi), %rsi        # rsi = str_data
+    mov     8(%rdi), %rdx       # rdx = str_len
 
-    // Write string
+    # Write string
     mov     $STDOUT, %edi
     mov     $SYS_write, %rax
     syscall
 
-    // Write newline
+    # Write newline
     movb    $'\n', -1(%rbp)
     lea     -1(%rbp), %rsi
     mov     $1, %edx
@@ -96,11 +96,11 @@ println:
     ret
 .size println, .-println
 
-// ----------------------------------------------------------------------
-// err - Write string to stderr (no newline)
-// ----------------------------------------------------------------------
-// Input: (str_data, str_len)
-// Output: Unit (NULL)
+# ----------------------------------------------------------------------
+# err - Write string to stderr (no newline)
+# ----------------------------------------------------------------------
+# Input: (str_data, str_len)
+# Output: Unit (NULL)
 .global err
 .type err, @function
 err:
@@ -119,11 +119,11 @@ err:
     ret
 .size err, .-err
 
-// ----------------------------------------------------------------------
-// errln - Write string to stderr with newline
-// ----------------------------------------------------------------------
-// Input: (str_data, str_len)
-// Output: Unit (NULL)
+# ----------------------------------------------------------------------
+# errln - Write string to stderr with newline
+# ----------------------------------------------------------------------
+# Input: (str_data, str_len)
+# Output: Unit (NULL)
 .global errln
 .type errln, @function
 errln:
@@ -151,11 +151,11 @@ errln:
     ret
 .size errln, .-errln
 
-// ----------------------------------------------------------------------
-// putc - Write single character to stdout
-// ----------------------------------------------------------------------
-// Input: Int (character code)
-// Output: Unit (NULL)
+# ----------------------------------------------------------------------
+# putc - Write single character to stdout
+# ----------------------------------------------------------------------
+# Input: Int (character code)
+# Output: Unit (NULL)
 .global putc
 .type putc, @function
 putc:
@@ -163,10 +163,10 @@ putc:
     mov     %rsp, %rbp
     sub     $8, %rsp
 
-    // Store char on stack
+    # Store char on stack
     movb    %dil, -1(%rbp)
 
-    // Write it
+    # Write it
     lea     -1(%rbp), %rsi
     mov     $1, %edx
     mov     $STDOUT, %edi
@@ -179,14 +179,14 @@ putc:
     ret
 .size putc, .-putc
 
-// ----------------------------------------------------------------------
-// flush - Flush stdout
-// ----------------------------------------------------------------------
-// Input: Unit (ignored)
-// Output: Unit (NULL)
-//
-// Note: With raw syscalls there's no buffering to flush.
-// We call fsync anyway for completeness.
+# ----------------------------------------------------------------------
+# flush - Flush stdout
+# ----------------------------------------------------------------------
+# Input: Unit (ignored)
+# Output: Unit (NULL)
+#
+# Note: With raw syscalls there's no buffering to flush.
+# We call fsync anyway for completeness.
 .global flush
 .type flush, @function
 flush:
@@ -198,15 +198,15 @@ flush:
     ret
 .size flush, .-flush
 
-// ======================================================================
-// Input Operations
-// ======================================================================
+# ======================================================================
+# Input Operations
+# ======================================================================
 
-// ----------------------------------------------------------------------
-// getc - Read single character from stdin
-// ----------------------------------------------------------------------
-// Input: Unit (ignored)
-// Output: Int (character code, or -1 on EOF)
+# ----------------------------------------------------------------------
+# getc - Read single character from stdin
+# ----------------------------------------------------------------------
+# Input: Unit (ignored)
+# Output: Int (character code, or -1 on EOF)
 .global getc
 .type getc, @function
 getc:
@@ -214,18 +214,18 @@ getc:
     mov     %rsp, %rbp
     sub     $8, %rsp
 
-    // Read one byte
+    # Read one byte
     lea     -1(%rbp), %rsi
     mov     $1, %edx
     mov     $STDIN, %edi
     mov     $SYS_read, %rax
     syscall
 
-    // Check result
+    # Check result
     test    %rax, %rax
     jle     .getc_eof
 
-    // Return the character (zero-extended)
+    # Return the character (zero-extended)
     movzbl  -1(%rbp), %eax
     jmp     .getc_done
 
@@ -238,14 +238,14 @@ getc:
     ret
 .size getc, .-getc
 
-// ----------------------------------------------------------------------
-// getline - Read line from stdin into buffer
-// ----------------------------------------------------------------------
-// Input: ((buf_data, buf_len), maxlen)
-// Output: Int (bytes read, or -1 on EOF with no data)
-//
-// Reads until newline or maxlen-1 reached. Does not include newline.
-// Null-terminates the result.
+# ----------------------------------------------------------------------
+# getline - Read line from stdin into buffer
+# ----------------------------------------------------------------------
+# Input: ((buf_data, buf_len), maxlen)
+# Output: Int (bytes read, or -1 on EOF with no data)
+#
+# Reads until newline or maxlen-1 reached. Does not include newline.
+# Null-terminates the result.
 .global getline
 .type getline, @function
 getline:
@@ -256,37 +256,37 @@ getline:
     push    %r14
     sub     $8, %rsp
 
-    // Unpack: ((buf_data, buf_len), maxlen)
-    mov     (%rdi), %r12        // r12 = ptr to buffer
-    mov     8(%rdi), %r13       // r13 = maxlen
+    # Unpack: ((buf_data, buf_len), maxlen)
+    mov     (%rdi), %r12        # r12 = ptr to buffer
+    mov     8(%rdi), %r13       # r13 = maxlen
 
-    mov     (%r12), %r14        // r14 = buf_data
+    mov     (%r12), %r14        # r14 = buf_data
 
-    // Validate
+    # Validate
     test    %r13, %r13
     jle     .getline_error
     test    %r14, %r14
     jz      .getline_error
 
-    dec     %r13                // Leave room for null terminator
-    xor     %r12d, %r12d        // r12 = count = 0
+    dec     %r13                # Leave room for null terminator
+    xor     %r12d, %r12d        # r12 = count = 0
 
 .getline_loop:
     cmp     %r13, %r12
     jge     .getline_done
 
-    // Read one byte
+    # Read one byte
     lea     (%r14,%r12), %rsi
     mov     $1, %edx
     mov     $STDIN, %edi
     mov     $SYS_read, %rax
     syscall
 
-    // Check for EOF
+    # Check for EOF
     test    %rax, %rax
     jle     .getline_check_eof
 
-    // Check for newline
+    # Check for newline
     movzbl  (%r14,%r12), %eax
     cmp     $'\n', %al
     je      .getline_done
@@ -295,13 +295,13 @@ getline:
     jmp     .getline_loop
 
 .getline_check_eof:
-    // EOF - return -1 if no data read, else return count
+    # EOF - return -1 if no data read, else return count
     test    %r12, %r12
     jz      .getline_error
     jmp     .getline_done
 
 .getline_done:
-    // Null-terminate
+    # Null-terminate
     movb    $0, (%r14,%r12)
     mov     %r12, %rax
     jmp     .getline_exit
@@ -318,15 +318,15 @@ getline:
     ret
 .size getline, .-getline
 
-// ======================================================================
-// File Reading Helpers
-// ======================================================================
+# ======================================================================
+# File Reading Helpers
+# ======================================================================
 
-// ----------------------------------------------------------------------
-// readfile - Read entire file into buffer
-// ----------------------------------------------------------------------
-// Input: ((path_data, path_len), ((buf_data, buf_len), maxlen))
-// Output: Int (bytes read, or -1 on error)
+# ----------------------------------------------------------------------
+# readfile - Read entire file into buffer
+# ----------------------------------------------------------------------
+# Input: ((path_data, path_len), ((buf_data, buf_len), maxlen))
+# Output: Int (bytes read, or -1 on error)
 .global readfile
 .type readfile, @function
 readfile:
@@ -337,56 +337,56 @@ readfile:
     push    %r14
     push    %r15
 
-    // Unpack: ((path_data, path_len), ((buf_data, buf_len), maxlen))
-    mov     (%rdi), %r12        // r12 = ptr to path
-    mov     8(%rdi), %r13       // r13 = ptr to rest
+    # Unpack: ((path_data, path_len), ((buf_data, buf_len), maxlen))
+    mov     (%rdi), %r12        # r12 = ptr to path
+    mov     8(%rdi), %r13       # r13 = ptr to rest
 
-    mov     (%r12), %rdi        // rdi = path_data
+    mov     (%r12), %rdi        # rdi = path_data
 
-    mov     (%r13), %r14        // r14 = ptr to buffer
-    mov     8(%r13), %r15       // r15 = maxlen
+    mov     (%r13), %r14        # r14 = ptr to buffer
+    mov     8(%r13), %r15       # r15 = maxlen
 
-    mov     (%r14), %r14        // r14 = buf_data
+    mov     (%r14), %r14        # r14 = buf_data
 
-    // Open file
+    # Open file
     mov     $O_RDONLY, %esi
-    xor     %edx, %edx          // mode (ignored for O_RDONLY)
+    xor     %edx, %edx          # mode (ignored for O_RDONLY)
     mov     $SYS_open, %rax
     syscall
 
     test    %rax, %rax
     js      .readfile_error
 
-    mov     %rax, %r12          // r12 = fd
-    xor     %r13d, %r13d        // r13 = total bytes read
+    mov     %rax, %r12          # r12 = fd
+    xor     %r13d, %r13d        # r13 = total bytes read
 
 .readfile_loop:
     cmp     %r15, %r13
     jge     .readfile_done
 
-    // Read chunk
-    mov     %r12, %rdi          // fd
-    lea     (%r14,%r13), %rsi   // buf + total
+    # Read chunk
+    mov     %r12, %rdi          # fd
+    lea     (%r14,%r13), %rsi   # buf + total
     mov     %r15, %rdx
-    sub     %r13, %rdx          // remaining
+    sub     %r13, %rdx          # remaining
 
     mov     $SYS_read, %rax
     syscall
 
     test    %rax, %rax
     js      .readfile_close_error
-    jz      .readfile_done      // EOF
+    jz      .readfile_done      # EOF
 
     add     %rax, %r13
     jmp     .readfile_loop
 
 .readfile_done:
-    // Close file
+    # Close file
     mov     %r12, %rdi
     mov     $SYS_close, %rax
     syscall
 
-    mov     %r13, %rax          // Return total bytes
+    mov     %r13, %rax          # Return total bytes
     jmp     .readfile_exit
 
 .readfile_close_error:
@@ -406,21 +406,21 @@ readfile:
     ret
 .size readfile, .-readfile
 
-// ----------------------------------------------------------------------
-// filesize - Get file size
-// ----------------------------------------------------------------------
-// Input: (path_data, path_len)
-// Output: Int (size in bytes, or -1 on error)
+# ----------------------------------------------------------------------
+# filesize - Get file size
+# ----------------------------------------------------------------------
+# Input: (path_data, path_len)
+# Output: Int (size in bytes, or -1 on error)
 .global filesize
 .type filesize, @function
 filesize:
     push    %rbp
     mov     %rsp, %rbp
-    sub     $144, %rsp          // Space for struct stat (144 bytes on x86_64)
+    sub     $144, %rsp          # Space for struct stat (144 bytes on x86_64)
 
-    // Unpack path
-    mov     (%rdi), %rdi        // rdi = path_data
-    lea     -144(%rbp), %rsi    // rsi = stat buffer
+    # Unpack path
+    mov     (%rdi), %rdi        # rdi = path_data
+    lea     -144(%rbp), %rsi    # rsi = stat buffer
 
     mov     $SYS_stat, %rax
     syscall
@@ -428,7 +428,7 @@ filesize:
     test    %rax, %rax
     js      .filesize_error
 
-    // Extract st_size (offset 48 in struct stat on x86_64)
+    # Extract st_size (offset 48 in struct stat on x86_64)
     mov     -144+STAT_ST_SIZE(%rbp), %rax
     jmp     .filesize_done
 
@@ -441,5 +441,5 @@ filesize:
     ret
 .size filesize, .-filesize
 
-#endif // ONCE_LINUX_X86_64_FILE_DEFINED
+#endif # ONCE_LINUX_X86_64_FILE_DEFINED
 

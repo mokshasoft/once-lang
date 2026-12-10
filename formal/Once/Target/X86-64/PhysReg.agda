@@ -10,17 +10,27 @@
 -- CCC/arith register disjointness DEFINITIONAL (a `refl`) rather than an
 -- informal comment papered over by `x86-flat-from-obs`.
 --
--- Partition (from the 0.55 concrete-register audit of CCC's codegen):
---   * io   — rdi (Input1 / arith block input), rax (Output / arith result):
---            the calling-convention registers the arith block reads/writes
---            on purpose.
---   * ccc  — registers CCC keeps live across a SigOp call: rcx rbx rbp rsi
---            rsp, plus r12 (closure ptr) and r15 (heap-top ptr).
---   * arith— the arith block's private working registers (r8 r9 r10 r11):
---            chosen to be BOTH caller-saved (a `call` already clobbers them,
---            so the frameless block owes no callee-save) AND in the set CCC
---            never emits (so disjointness with `ccc` is definitional).
---   * free — rdx r13 r14 (emitted by neither today).
+-- Partition (the 0.55 audit, corrected by plan 0.111 S0/S2.5, 2026-12-10,
+-- against the emitted corpus of both paths):
+--   * io   — rdi (Input1 / arith block input / an external call's
+--            argument, `Once.Target.X86-64.ABI`), rax (Output / arith
+--            result / an external call's answer). rdi is caller-saved: it
+--            does not survive an external call (plan 0.111 S3a).
+--   * ccc  — rbx rbp rsp r12 (closure ptr) r15 (frontier), all preserved
+--            by the convention: the only registers whose values live
+--            across an external call. rcx and rsi are owned here by
+--            history but NEITHER path emits them (S0), so nothing of CCC's
+--            sits in a caller-saved register at a call.
+--   * arith— the arith block's working registers (r8 r9 r10 r11),
+--            caller-saved, so the frameless block owes no callee-save. CCC
+--            ALSO emits r11 (the room checks' scratch, `heap-code`/
+--            `stack-code` in `CCC/Target/X86-64/AbstractToX86`) and r8 (the
+--            r-sigop spare, `RegSigop`); the disjointness with `ccc` is of
+--            roles (neither use is live across a block or a call), not of
+--            emitted registers.
+--   * free — rdx r13 r14 by role. Emitted nonetheless: r13 r14 are the
+--            VCode lowering's general registers (`reg-for` in
+--            `AbstractToX86`), rdx the arith division's scratch.
 ------------------------------------------------------------------------
 
 module Once.Target.X86-64.PhysReg where
