@@ -69,6 +69,21 @@ Options:
 Recommendation: **A** — it is the user's target (no trusted assumption about the tools), it costs nothing at
 run time, and it makes the Spec say what it means instead of inheriting a primitive's documentation.
 
+## The external call (plan 0.111, status 2026-12-10, branch 0.111-s2: S5 run without S3, not closed)
+
+| Trusted item | Where | State |
+|---|---|---|
+| `external-sigop-contract` ×3 | `ArchCorrectness/<arch>/ConcFlatSim` | **A definition** (D769 S4 (a)): its `env sym ≡ nothing` conjunct is the file's arith table. Restated at the call past the moves on all three arches (S2.1, S2.4), flagged for the user at merge. |
+| `external-sigop-call` ×3 (the rest of the old contract: the event (b) and `CompiledCorr` after the call (c)) | same | **Postulate**, same premises as the old contract, one conjunct fewer. Holds of any state at the call, so it hides every S5 probe from the apex. Goes with S4 (b), (c), after S3. |
+| `ret-call` "the callee changes nothing" | `Arith/Backend/<arch>/RunTrace` (parameter, through `ret-call-by`) | **Still the model** (false for a conforming callee, §5 of the plan); the callees are threaded (S2.3) but unread. S3b replaces it by the callee's outcome. |
+| `ev-<arch>`, `call-at-<arch>` | `Adequacy/CPU/<arch>` | **Postulates**, unchanged. S4 (b) keeps only the symbol ↦ declaration naming (plan 0.163). |
+| `RegRange` ×3 (`Certified` premise) | `Once.Certified` | **Premise**, waits on S3b (D765). |
+
+Runtime evidence (not a proof, S5): with the test stubs `Test/Emit.<arch>` now a worst-case conforming callee
+(every caller-saved register overwritten), the emitter's corpus output is unchanged on every arch and path, and
+mutant emitters that keep a value in `r8` (x86-64) or `edx` (x86-32) across a call, or pass riscv64's argument in
+`t0` only, go red in the exit tests. The apex catches none of them until the two postulate rows above go.
+
 ## Kept (out of scope here)
 
 `extensionality` (`Once.Postulates`) and `funext` (`Semantics.Value.Laws`): the logic, accepted (plan 0.111 §5).
