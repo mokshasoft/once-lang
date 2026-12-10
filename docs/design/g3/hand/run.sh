@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# g3-hand/run.sh — builds and measures the G3 hand targets (x86-64, perf instructions:u, best-of-5
+# docs/design/g3/hand/run.sh — builds and measures the G3 hand targets (x86-64, perf instructions:u, best-of-5
 # cycles:u). Needs Once's runtime objects: RT_DIR with rt.Host.Linux.o and
 # rt.Interpretations.Linux.Syscalls.o (from `once build --save-temps` of any program), and OUT.
 # Per round/element = the difference of two sizes (N and 2N), so start-up cost cancels.
@@ -17,5 +17,5 @@ one() { # FILE VARIANT N1 N2
     "$(echo "($b2-$a)/($n2-$n1)" | bc -l)" "$(echo "$c/$n1" | bc -l)" "$n1"
 }
 for v in IDEAL NOG3 G3 G3X; do one iter.s $v 1000000 2000000; done
-for v in G5 G5G3 SYSV; do one call.s $v 1000000 2000000; done
+for v in G5 G5G3 G5G3F1 SYSV; do one call.s $v 1000000 2000000; done
 for v in BUILD DROP G3 G3X; do one list-general-walk.s $v 20000 40000; done

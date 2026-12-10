@@ -1,4 +1,4 @@
-# g3-hand/call.s — the bench/audit `call` row (f p = mix (fst p, mix p), mix q = snd q * 31 + fst q)
+# docs/design/g3/hand/call.s — the bench/audit `call` row (f p = mix (fst p, mix p), mix q = snd q * 31 + fst q)
 # with `mix` NOT inlined (D623's size setting: a def used twice is called), to show G3's internal
 # calling convention. Every variant assumes G1 (done), `*` inline (D762), known tags (D763) and a
 # DIRECT call of the def (G5: no closure cell, thunk or room check), and keeps `==` as the arith
@@ -9,13 +9,22 @@
 #   G5G3=1  G3: arguments and results in Gp 0, 1, … (r13, r14, …), the callee's clobber set known
 #           (mix writes r13, r14, rbx; IPRA), so i and acc stay in registers (rbp, rcx) across
 #           both calls; mix has an empty frame (no %rsp adjustment, no save slot)
+#   G5G3F1=1  G5G3 with frames >= 1 word (VLower's `1 ⊔`, FrameCoversCode.Made, kept by the user's
+#           decision 2026-12-10): mix_reg adjusts %rsp by one word at entry and return
 #   SYSV=1  the ideal out-of-line call (what a C compiler emits for a noinline leaf): 3 + 3 per call
 .include "once-rt.s"
 .ifndef G5
 .set G5, 0
 .endif
+.ifndef G5G3F1
+.set G5G3F1, 0
+.endif
 .ifndef G5G3
+.if G5G3F1
+.set G5G3, 1
+.else
 .set G5G3, 0
+.endif
 .endif
 .ifndef SYSV
 .set SYSV, 0
@@ -120,11 +129,17 @@ mix_buf:                         # c-entry, Input1 saved to slot B, parameters i
 9:  movq %rcx, %rdi
     call once_15Interpretations_5Linux_8Syscalls_4exit
 mix_reg:                         # q = (r13, r14); the result in r13; an empty frame
+.if G5G3F1
+    subq $8, %rsp                # frames >= 1 word: the one-word frame VLower always reserves
+.endif
     movq $31, %rbx
     movq %r14, %r8
     imulq %rbx, %r8
     movq %r8, %r14
     addq %r14, %r13
+.if G5G3F1
+    addq $8, %rsp
+.endif
     ret
 .endif
 .if SYSV

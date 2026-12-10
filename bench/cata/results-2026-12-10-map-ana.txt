@@ -1,0 +1,59 @@
+# bench/cata, plan 0.159 T4c rows 2 (list-map, destination passing) and 3 (ana, the build loop): hand asm vs C vs
+# Once --vcode, all three arches, LIST_N=20000, 2026-12-10 (machine shared). Targets: hand/list-map-target.md,
+# hand/build-target.md. Compiler: the main worktree's (a455c1d18 tree), not rebuilt.
+# Harnesses: hand/run.sh (x86_64; cycles best of 5; row = least of 15 TSC readings around run / the loop),
+# hand/run-arch.sh (x86_32 native, perf; riscv64 under qemu-riscv64: exact executed instructions, one instruction
+# per translation block, no cycles). C for x86_32/riscv64: c/freestanding/ (no C library). build: one program
+# (both modes the same; its `stop` runs sumL owned). Variants: ASX="--defsym TOPTEST=1|SPLITFL=1|ZBA=1".
+# riscv64 Once --vcode exits are wrong today (0: plan 0.111 §5, exit's argument in t0); counts unaffected.
+
+## 1. x86_64 (hand/run.sh)
+row                                mode      exit  hand-ins c-null-ins c-best-ins  hand-cyc c-null-cyc c-best-cyc hand-row c-null-row  hand/c-null (ins, cyc, row)
+list-map                           owned      208    620118    928803    968859    432805    679286    735251   332624   432568  0.67 0.64 0.77
+list-map                           borrowed    80    920209   1269825   1349935    582674    815691   1034521   742798   848992  0.72 0.71 0.87
+build                              owned       16    360105    528759    548810    215507    469758    530402   450636   406610  0.68 0.46 1.11
+build                              borrowed    16    360105    528760    548810    218266    495664    524712   408672   369574  0.68 0.44 1.11
+build:--defsymTOPTEST=1            owned       16    400105    528992    549063    272963    474435    530450   408744   417564  0.76 0.58 0.98
+build:--defsymTOPTEST=1            borrowed    16    400106    528997    549048    269783    442961    543727   382008   388268  0.76 0.61 0.98
+build:--defsymSPLITFL=1            owned       16    280107    528992    549043    195666    470787    506881   361422   376234  0.53 0.42 0.96
+build:--defsymSPLITFL=1            borrowed    16    280107    528997    549048    195726    474915    564882   338344   362508  0.53 0.41 0.93
+
+## 2. x86_32 (hand/run-arch.sh x86_32)
+row                    mode     arch    exit   hand-ins c-null-ins c-best-ins    once-ins  hand-cyc c-null-cyc c-best-cyc   once-cyc  hand/c-null (ins, cyc); once exit
+list-map               owned    x86_32   208     600075     680150     740198    10580788    366932    409849    519185    5640287  0.88 0.90; 208
+list-map               borrowed x86_32    80     880131    1040256    1100379    13481133    563566    702393    777133    4632408  0.85 0.80; 80
+build                  owned    x86_32    16     340064     360120     400171     5760586    204652    233664    395654    2202458  0.94 0.88; 16
+build:--defsymTOPTEST=1 owned    x86_32    16     380064     360122     400169          NA    218416    270505    401464         NA  1.06 0.81; NA
+build:--defsymSPLITFL=1 owned    x86_32    16     280070     360123     400169          NA    215224    233057    394478         NA  0.78 0.92; NA
+
+## 3. riscv64 (hand/run-arch.sh riscv64; instructions only)
+row                    mode     arch    exit   hand-ins c-null-ins c-best-ins    once-ins  hand-cyc c-null-cyc c-best-cyc   once-cyc  hand/c-null (ins, cyc); once exit
+list-map               owned    riscv64   208     560029     720034     780046    13700873        NA        NA        NA         NA  0.78 NA; 0
+list-map               borrowed riscv64    80     780056    1080060    1200113    17421333        NA        NA        NA         NA  0.72 NA; 0
+build                  owned    riscv64    16     280023     360027     400040     7300660        NA        NA        NA         NA  0.78 NA; 0
+build:--defsymTOPTEST=1 owned    riscv64    16     300023     360027     400040          NA        NA        NA        NA         NA  0.83 NA; NA
+build:--defsymSPLITFL=1 owned    riscv64    16     260024     360027     400040          NA        NA        NA        NA         NA  0.72 NA; NA
+list-map:--defsymZBA=1-march=rv64gc_zba owned    riscv64   208     540029     720034     780046          NA        NA        NA        NA         NA  0.75 NA; NA
+list-map:--defsymZBA=1-march=rv64gc_zba borrowed riscv64    80     760056    1080060    1200113          NA        NA        NA        NA         NA  0.70 NA; NA
+
+## 4. Once --vcode, x86_64, per element (N = 20000 and 40000; perf instructions:u, cycles:u best of 5)
+# row               N=20000 ins / cyc        N=40000 ins / cyc        (ins40k-ins20k)/20000
+# list-map owned     9180723 / 3021252       18360803 / 6031427        459.0
+# list-map borrowed 11661134 / 3816067       23321293 / 7683370        583.0
+# list-sum owned     4820540 / 1720175        9640618 / 3462745        241.0   (= the build row: ana + the sum arm)
+# list-drop owned    5260460 / 1791880       10520539 / 3667581        263.0
+# flags (N = 20000, instructions per element): --inline-alloc: list-sum 221, list-map owned 411, borrowed 519;
+#   --inline: 241 / 459 / 546; both: 221 / 411 / 498.
+
+## 5. Once --vcode, x86_64, where the instructions go (qemu-x86_64 -one-insn-per-tb -d exec trace, per function)
+# list-sum owned (the build row), per round of the ana loop (20000 rounds):
+#   lincore_3b13 (the round's block)            62
+#   lincore_2b7 + 2b8 (the case's arm closures)  94   (48 + 46, entered through a code word)
+#   alloc_2a7 + 2a6 (the two closure cells)      34   frees 2f7 + 2f6: 18
+#   alloc_2a2 (In, the cons cell)                16
+#   arith.block K4 (==, out of line)             12
+#   total                                       236;  the sum arm (lincore_3b10): 5 per element
+# list-map owned: the map (lincore_3b12, D507's general list fold: 2 allocs + 2 frees per element) ~124 per element,
+#   chkL (lincore_3b10) ~98, the ana loop 236 (lincore_3b15): 459 in all. Not in place: a new cell per element.
+# list-map borrowed: 583 per element; ana 236 (lincore_3b19), the rest in three general-fold loops with 1-2 allocs and
+#   2 frees per element each, and the sum arm (lincore_3b28, 13 per element).

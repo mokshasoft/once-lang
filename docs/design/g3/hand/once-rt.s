@@ -1,4 +1,4 @@
-# g3-hand/once-rt.s — Once's own call-mode allocator routines (2-word class: alloc_2a2 / free
+# docs/design/g3/hand/once-rt.s — Once's own call-mode allocator routines (2-word class: alloc_2a2 / free
 # alloc_2f2) and its out-of-line arith blocks (K4 ==, M *, R %), copied VERBATIM from the
 # `once --vcode` output of list-general (compiler 98c94c538 + G1, the G4 unit's base build
 # `once-g4a`), so a hand target that calls them pays exactly what the compiler's code pays.
