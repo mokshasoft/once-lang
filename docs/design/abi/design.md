@@ -1,15 +1,17 @@
-# `Once.Spec.ABI`: the machine-level half of an interpretation's obligation (plan 0.111 S1)
+# `Once.Spec.ABI`: what a callee owes at a call (plan 0.111 S1)
 
-**Status.** Design, 2026-12-10, written in keep-going mode for the user's review at merge time, together with the codegen.
-No Agda has been written yet. Inputs: plan 0.111 §0–§6, including S0's per-arch measurements (§6, all three arches); the
-Spec (`Once.Spec`, `Spec.Signature`, `Spec.Observation`, `Spec.Boundary`, `Spec.Correct`, today's `Spec.ABI`); GOAL.md;
-D061, D080, D257, D381–D383, D398, D447, D451, D074; plan 0.110. The decision-log entry is **D767** (§9 has its draft). It
-amends three earlier entries, and each amendment is marked **[amends Dnnn]** where it is made.
+**Status.** Revision 2, 2026-12-10, keep-going mode, for the user's review at merge time together with the codegen.
+Revision 1 (a32597754) was rejected by three reviews (category theory; the stubs and Hosts; provability with today's
+machinery). This revision answers every point (§10 lists them, each with where it is fixed and how it was checked
+against the code). **S1 is implemented**: the Agda in §4 is the checked code, not a sketch. Inputs: plan 0.111 §0–§6
+(S0's per-arch measurements in §6); the Spec (`Once.Spec`, `Spec.Signature`, `Spec.Observation`, `Spec.Boundary`,
+`Spec.Trace`, `Spec.Correct`); GOAL.md; D061, D080, D257, D374, D381–D383, D398, D447, D451, D074; plan 0.110. The
+decision-log entry is **D767**.
 
 The question the user asked: *"Review the Spec patch so that it is principled and in a way that a category theorist would
-like it."* The answer below is that the ABI is **not** a list of register facts. It is one realisability square,
-stated once for any machine and any convention. The register facts are three small records, one per target, at the
-bottom of the module.
+like it."* The answer is one statement, over any machine and any convention, of when a callee meets a meaning: a
+Hoare-style tracking relation whose pre- and postconditions are built from one layout and one placement rule. The
+register facts of each target are a three-line instance in the target layer.
 
 ---
 
@@ -17,27 +19,21 @@ bottom of the module.
 
 **The Spec has the meaning half.** An interpretation of Σ is `Spec.Observation.Interp`: a `Model` (constants, pure
 functions) and a `World` (`answer : (o : Op Σ) → History → ⟦arg o⟧ᵇ → NotEmpty (ans o) → ⟦ans o⟧ᵇ`). `CorrectCompiler`
-quantifies `∀ I → exec arch (sigOf tp) I bytes ⊑ ⟦ arch ⟧ˢ tp I`.
+quantifies `∀ I → exec arch (sigOf tp) I bytes ⊑ ⟦ arch ⟧ˢ tp I`; the apex instance takes `Implementation = Obs.Interp`
+(`Adequacy/SpecApex.agda`).
 
-**The Spec has half a boundary.** `Spec.ABI` (D381) gives the layout of a base value in words. That part is right and
-stays. It also gives D382's passing rules, `PCS`/`Class`/`Loc`/`argument`/`answer`: C's struct-by-value rules, with
-float and integer classes, ≤ 2 words in registers, x87 `st0` on i386, and so on. **Nothing implements them.** No emitter
-marshals to them, no stub reads them, and nothing imports them. The machine actually passes one word: the value, or the
-address of a flat block (D447).
+**The Spec had half a boundary.** `Spec.ABI` (D381) gave the layout of a base value in words; that part stays. It also
+gave D382's passing rules (`PCS`/`Class`/`Loc`/`argument`/`answer`: C's struct-by-value rules with float/integer
+classes). Nothing implemented or imported them; the machine passes one word, the value or the address of a flat block
+(D447).
 
-**The machine-level half is in three trusted places, and S0 found each of them false somewhere** (plan 0.111 §6):
-
-- `ret-call` claims that the callee changes nothing. In fact stubs clobber caller-saved registers on all three arches,
-  and on riscv64 that includes `t0` = `Input1`. Stubs use far more stack than the 5-word room: up to 34 words on
-  riscv64 seL4. Structured answers are written to memory.
-- `ev-`/`call-at-<arch>` and `external-sigop-contract` (b) claim the argument is in a fixed register. On riscv64 the
-  model's register is `t0` and the Linux stubs read `a0`: this is the `--vcode` 16/100 regression. The 3-tuple stubs
-  (`socket`, `lseek`) read a nested layout that no caller passes, and SIGSEGV on x86-64 and riscv64.
-- `external-sigop-contract` (c) concludes `CompiledCorr`, which is the compiler's own invariant inside an axiom
-  (D161/D165).
-
-Several other facts hold only by luck: no read of a caller-saved register after a call, callee-saved discipline
-(riscv64 `raise` breaks it for `s0`), alignment, and the entry layout.
+**The machine-level half is in three trusted places, and S0 found each false somewhere** (plan 0.111 §6): `ret-call`
+("the callee changes nothing": stubs clobber caller-saved registers on all three arches, use up to 34 words of stack
+against a 5-word room, and write structured answers to memory); `ev-`/`call-at-<arch>` and conjunct (b) of
+`external-sigop-contract` (riscv64's model passes in `t0`, the Linux stubs read `a0`: the `--vcode` 16/100 regression;
+the 3-tuple stubs read a nested layout nobody passes); conjunct (c), which concludes the compiler's own `CompiledCorr`
+inside an axiom (D161/D165). Several facts hold by luck: no caller-saved register read after a call, callee-saved
+discipline (riscv64 `raise` writes `s0`), alignment, the entry layout.
 
 ---
 
@@ -45,140 +41,181 @@ Several other facts hold only by luck: no read of a caller-saved register after 
 
 ### 2.1 The objects
 
-The base types `BTy` (`Spec.Signature`) are the objects of the free distributive category on the two generators `Int`
-and `Float`: `unit`, `void`, `_*_`, `_+_`. `⟦_⟧ᵇ` is their standard model in `Set`, and it preserves 1, 0, × and +.
-An operation `o : Op Σ` is an arrow `arg o → ans o` of the Kleisli category of Σ's free monad. At a history `h`, the
-world interprets it as the function `World.answer o h : ⟦arg o⟧ᵇ → ⟦ans o⟧ᵇ`, partial only where `ans o` is empty. A
-value declaration is a plain arrow `a → b`, interpreted by `Model.valueᵐ`.
+The base types `BTy` (`Spec.Signature`) are `unit`, `void`, `int`, `float`, `_*_`, `_+_`: **first order**. There is no
+`⇒` among them, `DeclType` is first order, so no closure crosses a boundary and the structure at the boundary is
+distributive, not cartesian closed. `⟦_⟧ᵇ` is their standard model in `Set`.
 
-A target supplies a **machine**: a set of states, each giving a word for every register and every address (no
-undefined values: *a register always holds a word*), a resumption relation ("continues after the call"), and the
-predicate `Owned` (which addresses are the program's own memory: image and region). The Spec does not contain the CPU
-semantics. It is stated over any `Machine`, and the CPU models instantiate it (S2). In model-theoretic terms, this is
-a theory and its models.
+An operation `o` is interpreted by the world as a **history-indexed function**: at history `h`,
+`World.answer o h : ⟦arg o⟧ᵇ → NotEmpty (ans o) → ⟦ans o⟧ᵇ` (the state-passing reading of `Spec.Observation`; the trace
+semantics there threads `h`). A value declaration is a plain function, `Model.valueᵐ`.
 
-### 2.2 The layout is a strict monoidal functor (flat products)
+A target supplies a **machine** (`Spec.ABI.Machine`): states, a word in every register (*a register always holds a
+word*), memory read a word at a time at word-aligned byte addresses (`load : State → Carrier → Maybe Carrier`,
+`nothing` = not mapped), a relation `Resumes` ("continues after the call"), and `Owned`, the calling program's own
+memory (§2.6). The Spec does not contain any CPU semantics: it is stated over any `Machine`, and the CPU models
+instantiate it (S2).
 
-`Layout F b v ws` (D381, unchanged in content) relates a value to its words. It sends
+### 2.2 The layout is a monoidal relation, strict on (×, 1)
 
-- `a * b` to the concatenation: `Layout (a * b) (x , y) (ws ++ vs)`;
-- `unit` to the empty sequence;
-- `a + b` to a tag word followed by the payload, padded to the larger side;
-- `void` to nothing: no value, so no layout.
+`Layout F b v ws` (D381, re-indexed on `BTy`) relates a value to its words: `int` one word, `float` its encoding,
+`unit` none, `a * b` the concatenation, `a + b` a tag word, the payload and unspecified padding to the larger side,
+`void` nothing. It is a **relation** (it has no action on arrows, so it is not a functor). On the (×, 1) fragment it is
+strict monoidal, and this is now **proved** (`Once.ABI.Laws`, from the List monoid):
 
-On products this is a **strict** monoidal functor `(BTy, ×, 1) → (Words, ++, [])`. The associator `(a × b) × c ≅
-a × (b × c)` and the unitors `a × 1 ≅ a ≅ 1 × a` are sent to identities on words. A canonical isomorphism of the
-language therefore costs no code at a boundary. This is GOAL's "the categorical plumbing compiles to nothing", at the
-boundary itself.
+- `words` is a monoid homomorphism `(BTy, *, unit) → (ℕ, +, 0)` (`words-unit`, `words-*`: definitional);
+- `layout-assoc : Layout ((a*b)*c) ((x,y),z) ws ⇔ Layout (a*(b*c)) (x,(y,z)) ws`;
+- `layout-unitˡ : Layout (unit*a) (tt,x) ws ⇔ Layout a x ws`, and `layout-unitʳ`, its mirror.
 
-A nested layout (one pointer per pair) is also a functor, but not a strict one. Its associator is real code that
-rebuilds pointers, and it needs memory to do so. `Unit` would occupy a cell instead of nothing, and C could not read the
-value as a struct. **That is the principle that decides flat over nested** (§3, D1). S0 found both in use: the Linux
-3-tuple stubs read the nested form, and they are the ones that crash.
+So a re-association or a unit of a **product** costs no code at a boundary. **The claim stops there.** The coproduct
+structure is not free in words: `(a+b)+c` and `a+(b+c)` have different tag words; `a+void` carries a tag
+(`words (a+void) = 1 + words a`); the distributor moves the tag (`(x, inj₁ y)` is `ws ++ 0 ∷ ys`, `inj₁ (x,y)` is
+`0 ∷ ws ++ ys`); and the symmetry `a×b ≅ b×a` permutes words. A sum-of-products normal form (one n-ary tag word first)
+would make every distributive iso except symmetry an identity on words, but it changes D381 and the codegen for no
+present need; it is recorded as a possible later refinement, not taken (D767).
 
-`Layout` is total and length-exact (`length ws ≡ words b`). It is *functional backwards*: the words determine the value
-read at the target (§4.1, `layout-decode`). That is what lets the machine *observe* an argument (§2.6).
+Flat versus nested products: a nested layout (a pointer per pair) is also a monoidal relation, but its associator is
+real code that rebuilds pointers and needs memory, `unit` occupies a cell, and C cannot read it as a struct. The flat
+one is the strict one: **that is the principle that decides flat** (D381 confirmed). S0 found the nested reading only in
+the Linux 3-tuple stubs (`socket`, `lseek`, on x86-64 and riscv64), which are the ones that crash.
 
-### 2.3 The placement factors through the layout
+`Layout` is total (padding by zeros, as the image writes it: `layout-total`) and length-exact (`layout-length`).
+`readWords F b ws` reads a value back from the first words of `ws` and returns the rest; `layout-read` proves that a
+value *at the target* (one `readAt` leaves unchanged: an `Int` normalised, a `Float` fitted) is read back from its
+layout whatever follows it. That is what lets the machine *observe* an argument (§2.7).
 
-Where the words go at a call depends **only on the word sequence**, which means only on its length. It does not depend
-on the type's syntax, and it does not depend on the C type that would represent it:
+### 2.3 Placement: one rule for arguments and answers
 
-| words | argument | answer |
+```agda
+data Place = absent | in-reg | by-ref
+place : BTy → Place
+place int = in-reg ; place float = in-reg            -- a scalar is its word
+place unit = absent ; place void = absent            -- no words: nothing is passed
+place (a * b) = absent if words (a * b) = 0, else by-ref
+place (a + b) = by-ref                               -- a block: its address
+```
+
+and one `At s r base p ws` ("the words `ws` are at place `p`, by register `r`, the block at `base`"):
+
+| place | `At` says |
+|---|---|
+| `absent` | nothing (`ws = []`; the register is unspecified) |
+| `in-reg` | `reg s r ≡ w` (`ws = [w]`) |
+| `by-ref` | `reg s r ≡ base` and the words are at `base` |
+
+The argument is `At s arg (reg s arg) (place a) ws`. The answer is `At s' ret (reg s dst) (place b) ws`: a block answer
+is written at the destination the caller named in the *pre*-state, and the callee returns that address in `ret`, as C's
+`sret` does on SysV. So for every place **the register holds the value's handle**: the word itself, or the address of
+the words. One definition serves both directions; the threshold is stated once, in `place`, and the windows (§2.5) are
+derived from it (`inMemory (place b) (words b)`).
+
+**Placement is by kind, as D447 has it, not by word count.** A scalar generator is its word; a composite is a block,
+even of one word (`Bool = unit + unit` is passed by reference). Revision 1 proposed word count, which would put `Bool`
+in a register; review 3 showed that conflicts with the abstract machine (`SMCore.in-memory?`, `fits-in-reg?`,
+`decode-at` D398, `call-sigop-val`, VEmit's `r-sigop` marshalling, `ReadTypedAdequate`), i.e. a change at the bottom of
+the cone plus codegen, for one-word compounds only. By kind is principled too (generators by value, composites by
+their block, no-word values not at all) and needs neither. **D447 stands; D382's class rules are replaced** (nothing
+implements them).
+
+Each operation has a plain C prototype under the platform's C convention (`word_t` = `uint64_t` on x86-64 and riscv64,
+`uint32_t` on x86-32, which uses `__attribute__((fastcall))`):
+
+| argument | answer | prototype |
 |---|---|---|
-| 0 | nothing (the argument register is unspecified) | nothing (the return register is unspecified) |
-| 1 | the word, in the argument register | the word, in the return register |
-| ≥ 2 | the address of the words, in the argument register (read-only for the callee, valid for the call) | written at the address the caller put in the destination register |
+| scalar | scalar | `word_t f(word_t a)` |
+| block | scalar | `word_t f(const word_t *a)` |
+| scalar or block | block | `word_t *f(A a, word_t *dst)` (returns `dst`; `A` as in the rows above) |
+| no words | block | `word_t *f(word_t unused, word_t *dst)` (the first parameter is a dummy, so `dst` stays second) |
+| any | no words | as above, returning `void` |
 
-So the encoding of a base type at a target is the composite `Placement ∘ Layout`. This replaces D382's per-class rules
-**[amends D382]**. It also replaces D447's "scalar vs compound by base kind": a one-word compound such as `Bool` or
-`Int * Unit` is now passed in the register **[amends D447]**.
+A C function written to D382's struct-by-value rules (a `Float` in `xmm0`/`fa0`/`st0`, a two-word struct in two
+registers) is reached through a wrapper stub, which owes `Tracks` like any stub. No generic "adapter lemma" is claimed
+(revision 1's §2.7 pasting claim is withdrawn, §10). This keeps the C struct rules out of the Spec and keeps a
+floating-point register file out of the CPU models, which have none.
 
-Each operation still has a plain C prototype under the platform's C calling convention, so D382's reason (an
-interpretation can be written in C, and a library export can be called from C) is kept:
+### 2.4 The precondition: the argument together with the answer's destination
 
-```c
-word_t f(word_t a);                       /* 1 word → 1 word                 */
-word_t f(const word_t *a);                /* ≥2 words → 1 word               */
-void   f(const word_t *a, word_t *dst);   /* any → ≥2 words (dst: 2nd param) */
+`Asks a b s v` is over **A ⊗ Dst_b**, not over A: a block answer is written where the caller says, so the destination
+is part of the question. It holds when
+
+- `argument`: `s ⊩ᵃ a ∋ v`, i.e. `Σ ws. Layout a v ws × At s arg (reg s arg) (place a) ws`;
+- `sp-aligned`: `sp` is a multiple of `sp-align-words` words;
+- `arg-aligned`, `dst-aligned`: a block's address is word-aligned;
+- `stack-own`, `arg-own`, `dst-own`: the stack window, the argument block and the destination block are the program's;
+- `arg-apart`: the argument block is apart from the stack window (otherwise a stub that pushes would corrupt its own
+  input);
+- `dst-apart`: the destination block is apart from the argument block and from the stack window (C `restrict`).
+
+### 2.5 The postcondition, and the frame as its own conjunct
+
+A callee is `Callee = State → Outcome`, with three outcomes:
+
+```agda
+data Outcome = returns State | halts | exhausts
+data Post b s f : Outcome → Set where
+  answered  : (p : NotEmpty b) → s ⨾ s' ⊩ʳ b ∋ readAt tn b (f p) → Frame b s s' → Post b s f (returns s')
+  no-answer : ¬ NotEmpty b → Post b s f halts
+  ran-out   : Post b s f exhausts
+Tracks a b f c = ∀ s v → Asks a b s v → Post b s (f v) (c s)
 ```
 
-Here `word_t` is `uint64_t` on x86-64 and riscv64, and `uint32_t` on x86-32. i386 uses `__attribute__((fastcall))`.
+The totality condition is in **one place**: a callee answers exactly when an answer exists, and that is not a
+consequence of `void` being initial (revision 1 said so; it was a clause, and `void-initial` was vacuous: both are
+gone). `ran-out` is the out-of-memory end: `Spec.Trace`'s `⊑` already lets any run end `exhausted` at any point
+(D374), so a callee that runs out (an allocation stub whose `mmap` fails) is honest, not a breach. The answer is read
+at the target (`readAt`, D397): the world is width-free, the register is not.
 
-D382's class split (a `Float` in `xmm0`/`fa0`/`st0`) is a fact about C's *types*. The boundary's type is the word
-sequence, and a `Float` word *is* its encoding (`Spec.Float.Encoding`). A C function that takes a struct by value is
-reached through a wrapper that realises the identity between the two conventions (§2.7). That keeps the C struct rules
-out of the Spec and out of every call site. It also keeps a floating-point register file out of the CPU models, which
-have none today.
+`Frame b s s'` is a separate conjunct of `answered`, and says:
 
-### 2.4 The encodings are assemblies
+- `resumes`: `s'` continues after the call;
+- `regs`: every register in `preserved = sp ∷ others` holds what it held;
+- `memory`: every **aligned** word of `Owned` memory outside the stack window and the destination window holds what it
+  held. The stack window is `stack-words` words below the pre-call `sp`; the destination window is the answer's block.
 
-For a base type `b`, the relation `s ⊩ b ∋ v` ("the state `s` realises the value `v` at the argument place") is
-`Σ ws. Layout b v ws × ArgAt s ws`. The pair `(⟦b⟧ᵇ, ⊩_b)` is an **assembly** over machine states, in the sense of
-realisability. The answer side `⊩ʳ` is the same over a pair (pre-state, post-state), because the destination is named
-before the call.
+Nothing else is said: caller-saved registers and flags hold *some* words; memory that is not `Owned` may change. The
+proof has to hold whatever the callee chose (S3): demonic choice by universal quantification, no havoc value.
 
-Two consequences follow from the universal properties alone, with no case analysis:
+**Word granularity.** Revision 1 read a word at any *byte* address. On a byte-addressed CPU the word at `base−1`
+overlaps a window at `base`, so its frame forbade the very write the answer needs, and `Conforms` would have been
+unprovable for real stubs. Now `load` is read only at aligned addresses, windows are unions of aligned words, and a
+write of any width changes only the aligned words it overlaps, so a frame over aligned words is a frame over every
+byte. The models' memory (`Addr → Maybe Word`, keyed by address) instantiates `load` directly.
 
-- **`unit` is terminal.** Its only value has the empty layout, and `ArgAt s []` holds for every state. So every state
-  realises `tt`. A `Unit` answer requires nothing: the return register is unspecified afterwards. Today's stubs return
-  0, which is allowed but not required.
-- **`void` is initial.** There is no value, so nothing realises an answer. The square below can then only be met by a
-  callee that **does not return**. "A `Void` op halts" is a consequence of the definition, not a clause of it.
+This is a tracking relation (a Hoare triple over `Asks` and `Post`), and is named so (`Tracks`). Revision 1 called the
+encodings assemblies and the call a realisability square; without an identity tracker and composition of callees
+(a `Callee` resumes "after the call", so `c₁ ; c₂` does not start `c₂` at a call) that vocabulary was not earned, and
+it is dropped.
 
-### 2.5 The call is a realisability square
+### 2.6 What `Owned` is
 
-Let `f : ⟦a⟧ᵇ → ⟦b⟧ᵇ` be the meaning: the world's answer at history `h` for an operation, or the model's function for a
-value. A callee `c : State → Maybe State` (`nothing`: the run ends there) **realises** `f` when
-
-```
-        ⟦a⟧ᵇ ───────── f ────────▶ ⟦b⟧ᵇ  (read at the target: Spec.Boundary.readAt)
-         ▲                            ▲
-     ⊩ᵃ  │                            │  ⊩ʳ  (and Frame)
-         │                            │
-       State ───────── c ────────▶ State
-```
-
-commutes laxly. For every pre-state `s` and value `v` such that the caller **asks** (`Asks a b s v`: `s` realises `v`,
-the destination window is the program's and lies apart from the argument and the stack window, and `sp` is aligned),
-`c s` is one of two things:
-
-- `just s'`, where `s'` realises `readAt (f v)` at the answer place and keeps the **frame**; or
-- `nothing`, and then `b` is empty.
-
-The world's value is width-free, which is why the answer is read at the target (D397's `readAt`): the register holds
-the word at the target's width.
-
-### 2.6 The frame is the identity part of the call
-
-Let `Frame a b s s'` say:
-
-- `s'` resumes after the call;
-- every **preserved** register (the platform's callee-saved set, `sp` among them) holds what it held;
-- every `Owned` address outside the two windows holds what it held. The windows are the stack window (`stack-words`
-  words below the pre-call `sp`) and the destination window (the answer's words, when there are ≥ 2).
-
-Write the state as `Kept × Footprint`. The callee is then `id_Kept × c₀`, which is the frame rule. Nothing is said
-about the rest:
-
-- caller-saved registers and flags hold *some words*;
-- memory that is not `Owned` (kernel, mmapped regions, the seL4 IPC buffer) may change.
-
-So "havoc" needs no special value. The callee simply chooses, and the proof must hold whatever it chooses (§6, S3).
+`Owned` is **the calling program's own memory**: its region (heap and stack) and its own image sections. It is
+*not* the whole image. Review 2 showed why: the seL4 `start` stub writes the Host's `.bss`
+(`Program.x86_64:71-74`: `once_sel4_program_tcb`, `once_sel4_program_arg`; `Program.riscv64:85-88`), and in a
+multi-program image (`examples/seL4/Echo`, `Exhausted/Monitor`) other threads write the Host's tables
+(`once_sel4_program_regions`) while the caller is blocked in `seL4_Call`/`Recv`/`Wait`. The Host's mutable state is
+the platform's, not the program's, so it is not `Owned`, and a stub may change it. The obligation this puts on the
+compiler (S2/S4): compiled code does not keep a value in Host-mutable memory across an external call. It does not
+today; the S2 sweep checks it. Where the image and region lie is the platform contract's business (§7); `Owned` is its
+one interface.
 
 ### 2.7 The event is the question, the answer is the world's move
 
-For an operation, the observable event `eventOf o v` is **not** part of the callee's obligation. The machine *observes*
-it at the call by decoding the argument place (`decode-arg`, D383: "the event extractor reads the argument by
-`Spec.ABI`"). The callee realises the world's *answer*.
+For an operation the observable event `eventOf o v` is **not** part of the callee's obligation. The machine observes it
+at the call by reading the argument place (`decode-arg`, D383), and `decode-asks` (proved) says that what it reads is
+the value the caller asked at. The callee tracks the world's *answer*. What the event means outside the process
+(bytes on stdout, an exit status) is the interpretation's semantic contract (D061).
 
-This is the interaction-tree reading of D257. The program asks a question, the encoded `(o, v)`. The world answers,
-and the answer comes back encoded in the post-state. What the event means outside the process (bytes on stdout, an
-exit status) is the interpretation's semantic contract (D061), proved or postulated offline.
+### 2.8 What is not covered, stated
 
-**Squares paste.** If `c₁` realises `id` from convention κ to κ′ (an adapter) and `c₂` realises `f` under κ′, then
-`c₁ ; c₂` realises `f` under κ. So a C function written to D382's struct-by-value rules, or any other convention, is
-reached through an adapter. That adapter is proved once, generically, and the Spec's one convention stays one.
+- **The environment ending the run at an inhabited answer type.** Linux `raise` with a terminating signal, `kill` of
+  the own pid, `pause`, a write killed by `SIGPIPE`, seL4 `Recv`/`Wait` with no sender, `TCB_Suspend` of the caller.
+  `Spec.Observation`'s world answers whenever an answer exists, and `Tracks` follows it. Such a run is outside the
+  model, as a process killed from outside is outside any verified compiler's statement. It is a **platform-contract
+  clause** (§7): *the environment does not end or indefinitely block the run at an operation whose answer type is
+  inhabited*. The alternative, a `Spec.Trace` end "ended by the environment" (or reading a never-answered block as a
+  prefix), is a Spec change to `Spec.Trace` outside this ABI addition, so it is recorded for the user (D767), not made.
+- **FFI in.** `Tracks` is direction-neutral, but S1 states only the obligation of code Once calls (`Conform`). That a
+  compiled library export tracks its meaning under κ (so a C client can call it) is the dual statement, with the
+  export as `c`; it is plan 0.137's, not claimed here.
 
 ---
 
@@ -186,19 +223,20 @@ reached through an adapter. That adapter is proved once, generically, and the Sp
 
 | # | Decision | Principle |
 |---|---|---|
-| D1 | **Products are flat** (D381 confirmed). The nested Linux tuple stubs (`socket`, `lseek`, `bind`, `send`, `recv`, … ×3 arches) change to flat. | The layout is a strict monoidal functor: canonical isomorphisms cost no code, and `Unit` occupies nothing (§2.2). The nested form is the one that crashes in S0. |
-| D2 | **Placement by word count** (0 / 1 / ≥ 2), at fixed places: argument = the platform's 1st integer-argument register, destination = the 2nd, answer = the integer return register. **[amends D382, D447]** | The encoding factors through the layout (§2.3). One rule, one C prototype per operation, no floating-point register file. The argument never moves with the answer type: the destination comes *after* the argument, `void f(const A*, R* dst)`. |
-| D3 | **`Unit` = no words, `Void` = no layout.** A `Unit` answer leaves the return register unspecified. A `Void` op must not return. | `unit` is terminal and `void` is initial in the assembly category (§2.4). Neither is a special case in the square. D074 already says a `Unit` has no residence. |
-| D4 | **Structured answers are written in place at `dst`** (D451's destination passing, D147). `dst` is its own register, and its window is disjoint from the argument's words and from the stack window (C `restrict`). The return register is unspecified after a buffered answer. **[amends D451: no overlap; the buffer is no longer in the return register on entry]** | Destination passing: an answer `R` with ≥ 2 words is the arrow `A × Dst → 1` that fills `Dst`. The weakest callee obligation is preferred: the caller provides disjoint windows, so the callee need not order reads before writes. |
-| D5 | **One stack window per target**: `stack-words = 64` words below the pre-call `sp`, the return-address push included (512 B on 64-bit, 256 B on x86-32). It replaces `sigop-call-words = 5`. | The callee's resources are part of its interface. A per-target constant keeps declarations unchanged (the third compile time sees only signatures). Measured maxima: riscv64 34 words (seL4 CNode/TCB/Untyped), x86-64 seL4 > 33, x86-32 seL4 ≥ 28, Linux ≤ 20. A per-op grade is a later refinement if a callee needs more. |
-| D6 | **Preserved = the platform C ABI's callee-saved set plus `sp`** (riscv64 also `gp`, `tp`). Everything else, flags included, is unspecified. | "Assume what the boundary really guarantees" (plan 0.110's shape). Preserved registers are stated positively, so "volatile" is simply "not preserved" (G3 §3.2 reads exactly this). |
-| D7 | **`sp` is 16-aligned at the call** on all three targets. | It is the platform C value, which is what a C-written callee assumes (S0: today it holds by luck, because no stub needs it). Codegen cost: frames containing an external call round to 16. |
-| D8 | **Memory**: the callee may write the stack window, the destination window, and memory that is not the program's (`¬ Owned`). The argument block is `Owned` and outside both windows, so it is unchanged. | The frame rule (§2.6). Allocation stubs and seL4 IPC buffers write outside `Owned` and conform. |
-| D9 | **Pure FFI uses the same square** with `Model.valueᵐ`. Its codomain is non-empty (`WellFormedDecl`), so it never halts, and it has no event. | An external call is external whether or not it is effectful (G3: "External = sigop-owner, never effect"). One square serves both. |
-| D10 | **The model's external step is a parameter**: the implementation's callee, under ∀ I. There is no nondeterministic CPU model. | `CorrectCompiler` already quantifies over implementations. A proof that holds for every conforming callee holds for whatever the hardware does: demonic choice, by universal quantification. |
-| D11 | **The Spec names registers, not semantics.** `Once.Spec.ABI.Targets` declares each target's register names and its `Convention`. The CPU models map their register files onto those names (S2). | It keeps the Spec independent of the implementation's models. A reader of the Spec sees each target's convention in a few lines. |
+| D1 | **Products are flat** (D381 confirmed). The nested Linux 3-tuple stubs, `socket` and `lseek` on x86-64 and riscv64 (the only `Int * Int * Int` signatures in `Syscalls.once`; x86-32's `Syscalls.x86_32` has only `exit0`, `exit`, `fd_dup`), change to flat. | The flat layout is strict monoidal on (×, 1), proved (§2.2); the nested one is not. |
+| D2 | **Placement by kind** (D447 kept): scalar in the register, no-word value not passed, any other value by reference. One `At` for arguments and answers; a block answer's address is returned in `ret` (sret). Argument = 1st integer-argument register, destination = 2nd, answer = integer return register. **[replaces D382's class rules]** | One rule, stated once (§2.3); every op has a C prototype; no FP register file; no change to the abstract machine's classification. |
+| D3 | **The totality condition in one place** (`Post`): answer iff an answer exists; plus `ran-out` (D374). `Unit` = no words, so its answer leaves `ret` unspecified. | Matches `Spec.Observation` and `Spec.Trace`'s `⊑` exactly; no special case. |
+| D4 | **Block answers are written at `dst`**, its own register, its window disjoint from the argument's and the stack's; `ret = dst` on return. **[amends D451: `dst` is not the return register on entry; no overlap]** | Destination passing (D451, D147), with the domain A ⊗ Dst_b (§2.4). `ret = dst` is the C sret rule and is what today's stubs do (S0). |
+| D5 | **One stack window per target**: 64 words below the pre-call `sp` (return address included). Replaces `sigop-call-words = 5`. | The callee's resources are part of its interface. Measured: riscv64 ≤ 34 words, x86-64 seL4 CNode/TCB 34, x86-32 about 28, Linux ≤ 20. A per-op grade is a later refinement. |
+| D6 | **Preserved = sp ∷ the platform's callee-saved set** (riscv64 with `gp`, `tp`); everything else, flags included, unspecified. | Assume what the boundary really guarantees (plan 0.110's shape). |
+| D7 | **`sp` 16-aligned at the call** on all three targets. | The platform C value. Codegen: frames containing an external call round to 16 (approved at merge). |
+| D8 | **Memory**: the callee may write the stack window, the destination window and memory that is not `Owned`; `Owned` = the calling program's region and own image, not the Host's mutable state (§2.6); word-granular frame (§2.5). | The frame rule, honest about seL4's Host. |
+| D9 | **Pure FFI uses the same `Tracks`** with `Model.valueᵐ` (`WellFormedDecl`: inhabited codomain, so `no-answer` never applies) and no event. | An external call is external whether or not it is effectful (G3). |
+| D10 | **The model's external step is a parameter**: the implementation's callee, under ∀ I. | `CorrectCompiler` already quantifies over implementations: demonic choice by ∀. |
+| D11 | **The Spec states the convention record; the instances live in the target layer** (`Once.Target.<arch>.ABI`), as `Spec.Numerics` / `Target.Arch.arch-numerics` do. | The Spec stays arch-free; arch facts are instances (the arch-placement rule). |
+| D12 | **The environment ending the run at an inhabited answer is a platform-contract clause** (§2.8), not a `Post` outcome. | Changing `Spec.Trace` is outside this addition; the clause states honestly what Linux/seL4 can do. |
 
-The concrete conventions:
+The concrete conventions (`Once/Target/<arch>/ABI.agda`):
 
 | | x86-64 (SysV) | x86-32 (fastcall) | riscv64 (LP64) |
 |---|---|---|---|
@@ -206,293 +244,41 @@ The concrete conventions:
 | argument | `rdi` | `ecx` | `a0` |
 | destination | `rsi` | `edx` | `a1` |
 | answer | `rax` | `eax` | `a0` |
-| preserved | `rbx rbp r12 r13 r14 r15 rsp` | `ebx esi edi ebp esp` | `sp gp tp s0`–`s11` |
+| preserved | `rsp rbx rbp r12 r13 r14 r15` | `esp ebx esi edi ebp` | `sp gp tp s0`–`s11` |
 | stack window | 64 words | 64 words | 64 words |
-| `sp` alignment at the call | 16 | 16 | 16 |
+| `sp` alignment | 2 words (16 B) | 4 words (16 B) | 2 words (16 B) |
 
-Two things about the table:
-
-- **The argument registers are today's** `Input1` on x86-64 (`rdi`) and on x86-32 (`ecx`, which is also fastcall's
-  first register). riscv64 moves from `t0` to the LP64 `a0`, which the Linux stubs already read. That is the fix for
-  the riscv64 `--vcode` regression.
-- **The 64-bit targets have no `Float` argument in FP registers**: a `Float` word travels as its bits (D2).
+- The argument registers are today's `Input1` on x86-64 (`rdi`) and x86-32 (`ecx`). riscv64 moves from `t0` to `a0`,
+  which the Linux stubs read: the fix of the riscv64 `--vcode` regression.
+- x86-64 and x86-32: the models' register files are the whole integer files, so the convention is over
+  `PhysReg.Reg`. riscv64: the model lacks `gp tp s5`–`s11 t5 t6`, so the convention is over the whole file `GPR` and
+  `fromPhys : PhysReg.Reg → GPR` embeds the model's (**`fp` is `s0`**: a real preserved register in the model, which
+  `raise`'s `s0` write breaks; S2 fixes the stub). For the registers the model lacks, `Frame.regs` holds trivially on
+  the model; that a *real* stub keeps them is guaranteed only by the S2 stub sweep (a gate), which S0 calls TRUE BY
+  LUCK today. This is stated, not called sound.
 
 ---
 
-## 4. The proposed Agda
+## 4. The Agda (S1, checked)
 
-These are the signatures. The proofs listed under "laws" are S1 work. Everything is `--safe`, with no postulate, no
-`with`, and no renaming/hiding/public. There are three modules, each imported by `Once.Spec` under the existing heading
-"What a value looks like where it crosses a boundary". Today's `Spec.ABI` content is split: the layout moves to
-`ABI.Layout`, and D382's `PCS`/`Class`/`Loc`/`argument`/`answer` are deleted (nothing imports them).
+All `--safe` in the Spec; no postulate, no `with`, no renaming/hiding/public. The old `Spec.ABI` (indexed on
+`Base ∅ₖ A`, with D382's `PCS`/`Class`/`Loc`/`argument`/`answer`, imported only by `Once.Spec`) is replaced.
 
-### 4.1 `Once.Spec.ABI.Layout` (D381, re-indexed on `BTy`)
+- **`Once.Spec.ABI.Layout`**: `words`, `Layout` (on `BTy`), `readWords` (with its two combinators `after`, `both`).
+- **`Once.Spec.ABI`**: `Machine`, `Convention` (`preserved = sp ∷ others`; `sp-align-words`), `Place`, `place`,
+  `inMemory`, and `module Call M κ tn`: `Aligned`, `WordsAt`, `At`, `_⊩ᵃ_∋_`, `_⨾_⊩ʳ_∋_`, windows, `Asks`, `Frame`,
+  `Outcome`, `Callee`, `Post`, `Tracks`, `loadWords`, `wordsOf`, `decode-arg`.
+- **`Once.Spec.ABI.Conform Σ`**: `Callees` (one per declaration: `op : History → Op Σ → Callee`, `fun`, `const`) and
+  `Conforms I cs` (every callee tracks its declaration's meaning in `I`).
+- **`Once.Target.{X86-64,X86-32,RiscV64}.ABI`**: `sysv-x86-64`, `fastcall-i386`, `lp64-riscv64` (+ riscv64's `GPR`,
+  `fromPhys`).
+- **`Once.ABI.Laws`** (not Spec: proofs, checked, never trusted): `layout-length`, `layout-total`, `words-unit`,
+  `words-*`, `layout-assoc`, `layout-unitˡ`, `layout-unitʳ`, `layout-read`, `unit-arg`, `decode-asks`. It uses
+  `Once.Float.EncodingLaws.decode-encode` and `Metatheory.Float.Range.fitV-inRange`, which is why it is outside the
+  Spec (the Spec imports only the Spec, plan 0.114).
 
-```agda
-{-# OPTIONS --safe #-}
-module Once.Spec.ABI.Layout where
-
-open import Data.List using (List; []; _∷_; _++_; length)
-open import Data.Maybe using (Maybe; just)
-open import Data.Nat using (ℕ; suc; _+_; _⊔_)
-open import Data.Product using (Σ-syntax; _,_)
-open import Data.Sum using (inj₁; inj₂)
-open import Data.Unit using (tt)
-open import Relation.Binary.PropositionalEquality using (_≡_)
-open import Once.Spec.Signature using (BTy; unit; void; int; float; ⟦_⟧ᵇ)
-import Once.Spec.Signature as S    -- `S._*_`, `S._+_`: the types' product and sum (ℕ's `_+_` is open), as in Spec.Boundary
-open import Once.Spec.Word using (Carrier)
-open import Once.Spec.Float.Dyadic using (FloatFormat)
-open import Once.Spec.Float.Encoding using (encode)
-open import Once.Spec.Numerics using (TargetNum; module TargetNum)
-open import Once.Spec.Boundary using (readAt)
-
--- a base type's size in words: static
-words : BTy → ℕ
-words unit    = 0
-words void    = 0
-words int     = 1
-words float   = 1
-words (a S.* b) = words a + words b
-words (a S.+ b) = suc (words a ⊔ words b)
-
--- the value `v` of `b` occupies the words `ws`, lowest address first
-data Layout (F : FloatFormat) : (b : BTy) → ⟦ b ⟧ᵇ → List Carrier → Set where
-  l-unit  : Layout F unit tt []
-  l-int   : ∀ {v} → Layout F int v (v ∷ [])
-  l-float : ∀ {v} → Layout F float v (encode F v ∷ [])
-  l-pair  : ∀ {a b x y ws vs} → Layout F a x ws → Layout F b y vs → Layout F (a S.* b) (x , y) (ws ++ vs)
-  l-inl   : ∀ {a b x ws pad} → Layout F a x ws → length (ws ++ pad) ≡ words a ⊔ words b
-          → Layout F (a S.+ b) (inj₁ x) (0 ∷ ws ++ pad)
-  l-inr   : ∀ {a b y vs pad} → Layout F b y vs → length (vs ++ pad) ≡ words a ⊔ words b
-          → Layout F (a S.+ b) (inj₂ y) (1 ∷ vs ++ pad)
-
--- reading words back as a value (padding ignored, a float by `Spec.Float.Encoding.decode`)
-decodeᵇ : FloatFormat → (b : BTy) → List Carrier → Maybe ⟦ b ⟧ᵇ
-
--- laws (S1):
-layout-length : ∀ {F b v ws} → Layout F b v ws → length ws ≡ words b
-layout-total  : ∀ F (b : BTy) (v : ⟦ b ⟧ᵇ) → Σ[ ws ∈ List Carrier ] Layout F b v ws
-layout-decode : ∀ tn {b v ws} → Layout (TargetNum.float-format tn) b (readAt tn b v) ws
-              → decodeᵇ (TargetNum.float-format tn) b ws ≡ just (readAt tn b v)
-```
-
-`layout-total` needs a canonical padding. It uses zeros, which is what the image writes (D451's `writeZeros`).
-`layout-decode` is the "functional backwards" law. It is stated at values read at the target, because Layout stores an
-`Int` unnormalised.
-
-### 4.2 `Once.Spec.ABI` (the square)
-
-```agda
-{-# OPTIONS --safe #-}
-module Once.Spec.ABI where
-
-open import Data.Bool using (Bool; true; false; if_then_else_)
-open import Data.Empty using (⊥)
-open import Data.List using (List; []; _∷_)
-open import Data.List.Membership.Propositional using (_∈_)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Nat using (ℕ; _+_; _*_; _∸_; _≤_; _<_; _≤ᵇ_)
-open import Data.Product using (Σ-syntax; _×_; _,_)
-open import Relation.Binary.PropositionalEquality using (_≡_)
-open import Relation.Nullary using (¬_)
-open import Once.Spec.Signature using (BTy; ⟦_⟧ᵇ; NotEmpty; unit)
-open import Once.Spec.Word using (Carrier)
-open import Once.Spec.Numerics using (TargetNum; module TargetNum)
-open import Once.Spec.Boundary using (readAt)
-open import Once.Spec.ABI.Layout using (Layout; words)
-
--- A MACHINE, as the boundary sees it: total registers and memory (a register always holds a word)
-record Machine (Reg : Set) : Set₁ where
-  field
-    State   : Set
-    reg     : State → Reg → Carrier
-    load    : State → Carrier → Carrier       -- the word at a byte address
-    Resumes : State → State → Set             -- s' continues after the call s is at
-    Owned   : Carrier → Set                   -- the program's memory: its image and its region
-
--- A CONVENTION: where the words go, what the callee keeps, what it may use
-record Convention (Reg : Set) : Set where
-  field
-    word-bytes  : ℕ
-    arg dst ret : Reg
-    sp          : Reg
-    preserved   : List Reg                    -- callee-saved
-    sp-kept     : sp ∈ preserved
-    stack-words : ℕ                           -- the callee's window below the pre-call sp
-    sp-align    : ℕ
-
-CalleeSaved : ∀ {Reg} → Convention Reg → Reg → Set
-CalleeSaved κ r = r ∈ Convention.preserved κ
-
-module Call {Reg : Set} (M : Machine Reg) (κ : Convention Reg) (tn : TargetNum) where
-  open Machine M
-  open Convention κ
-
-  F = TargetNum.float-format tn
-
-  -- the words ws, from the address a up
-  data WordsAt (s : State) : Carrier → List Carrier → Set where
-    []  : ∀ {a} → WordsAt s a []
-    _∷_ : ∀ {a w ws} → load s a ≡ w → WordsAt s (a + word-bytes) ws → WordsAt s a (w ∷ ws)
-
-  -- PLACEMENT, by the number of words only (§2.3)
-  data ArgAt (s : State) : List Carrier → Set where
-    a-none : ArgAt s []
-    a-one  : ∀ {w} → reg s arg ≡ w → ArgAt s (w ∷ [])
-    a-many : ∀ {w₁ w₂ ws} → WordsAt s (reg s arg) (w₁ ∷ w₂ ∷ ws) → ArgAt s (w₁ ∷ w₂ ∷ ws)
-
-  data AnsAt (s s' : State) : List Carrier → Set where      -- dst is read in the PRE-state
-    r-none : AnsAt s s' []
-    r-one  : ∀ {w} → reg s' ret ≡ w → AnsAt s s' (w ∷ [])
-    r-many : ∀ {w₁ w₂ ws} → WordsAt s' (reg s dst) (w₁ ∷ w₂ ∷ ws) → AnsAt s s' (w₁ ∷ w₂ ∷ ws)
-
-  -- THE ENCODINGS (assemblies over states, §2.4)
-  _⊩ᵃ_∋_ : State → (b : BTy) → ⟦ b ⟧ᵇ → Set
-  s ⊩ᵃ b ∋ v = Σ[ ws ∈ List Carrier ] (Layout F b v ws × ArgAt s ws)
-
-  _⨾_⊩ʳ_∋_ : State → State → (b : BTy) → ⟦ b ⟧ᵇ → Set
-  s ⨾ s' ⊩ʳ b ∋ v = Σ[ ws ∈ List Carrier ] (Layout F b v ws × AnsAt s s' ws)
-
-  -- WINDOWS: a base address and a number of words
-  Window : Set
-  Window = Carrier × ℕ
-
-  _∈ʷ_ : Carrier → Window → Set
-  x ∈ʷ (base , n) = base ≤ x × x < base + n * word-bytes
-
-  -- a value's words in memory: those it has, when it has ≥ 2 (else none)
-  memWords : BTy → ℕ
-  memWords b = if 2 ≤ᵇ words b then words b else 0
-
-  stack-window : State → Window
-  stack-window s = (reg s sp ∸ stack-words * word-bytes , stack-words)
-
-  arg-window : BTy → State → Window
-  arg-window a s = (reg s arg , memWords a)
-
-  dst-window : BTy → State → Window
-  dst-window b s = (reg s dst , memWords b)
-
-  -- WHAT THE CALLER GIVES, at the call (argument type a, answer type b)
-  record Asks (a b : BTy) (s : State) (v : ⟦ a ⟧ᵇ) : Set where
-    field
-      argument  : s ⊩ᵃ a ∋ v
-      aligned   : Σ[ k ∈ ℕ ] reg s sp ≡ k * sp-align
-      stack-own : ∀ {x} → x ∈ʷ stack-window s → Owned x
-      dst-own   : ∀ {x} → x ∈ʷ dst-window b s → Owned x
-      dst-apart : ∀ {x} → x ∈ʷ dst-window b s → ¬ (x ∈ʷ arg-window a s) × ¬ (x ∈ʷ stack-window s)
-
-  -- WHAT THE CALLEE KEEPS (§2.6)
-  record Frame (b : BTy) (s s' : State) : Set where
-    field
-      resumes : Resumes s s'
-      regs    : ∀ r → r ∈ preserved → reg s' r ≡ reg s r
-      memory  : ∀ x → Owned x → ¬ (x ∈ʷ stack-window s) → ¬ (x ∈ʷ dst-window b s) → load s' x ≡ load s x
-
-  -- A CALLEE: from the call to its return (`just`), or the end of the run (`nothing`)
-  Callee : Set
-  Callee = State → Maybe State
-
-  -- THE SQUARE (§2.5)
-  data Post (b : BTy) (s : State) (f : NotEmpty b → ⟦ b ⟧ᵇ) : Maybe State → Set where
-    returns : ∀ {s'} (p : NotEmpty b) → s ⨾ s' ⊩ʳ b ∋ readAt tn b (f p) → Frame b s s' → Post b s f (just s')
-    halts   : ¬ NotEmpty b → Post b s f nothing
-
-  Realises : (a b : BTy) → (⟦ a ⟧ᵇ → NotEmpty b → ⟦ b ⟧ᵇ) → Callee → Set
-  Realises a b f c = ∀ s v → Asks a b s v → Post b s (f v) (c s)
-
-  -- THE OBSERVATION of an argument (D383): the machine reads it, and the callee does not choose it
-  decode-arg : State → (a : BTy) → Maybe ⟦ a ⟧ᵇ
-  -- law (S1):
-  decode-asks : ∀ {a v s} → s ⊩ᵃ a ∋ readAt tn a v → decode-arg s a ≡ just (readAt tn a v)
-```
-
-`decode-arg` reads `memWords a` words at `reg s arg`, or the register, or nothing. It is total because `load` and `reg`
-are total. The laws `unit-terminal : ∀ s → s ⊩ᵃ unit ∋ tt` and `void-initial : ∀ s s' v → ¬ (s ⨾ s' ⊩ʳ void ∋ v)` are
-one line each, and they are stated so a reader sees §2.4.
-
-### 4.3 `Once.Spec.ABI.Conform` (an interpretation's machine half, per target)
-
-```agda
-{-# OPTIONS --safe #-}
-open import Once.Spec.Signature using (Signature)
-module Once.Spec.ABI.Conform (Σ : Signature) where
-
-open import Data.List.Membership.Propositional using (_∈_)
-open import Once.Spec.Signature using (Op; module Op; arg; argAt; _∶_; value; constant; unit)
-open import Once.Spec.Numerics using (TargetNum)
-open import Once.Spec.Observation Σ using (History; Interp; module Interp; World; module World; Model; module Model)
-open import Once.Spec.ABI using (Machine; Convention; module Call)
-
-module _ {Reg : Set} (M : Machine Reg) (κ : Convention Reg) (tn : TargetNum) where
-  open Call M κ tn
-
-  -- one callee per declaration: an operation's answers depend on the history, a value's do not
-  record Callees : Set where
-    field
-      op    : History → Op Σ → Callee
-      fun   : ∀ {c a q b} → (c ∶ value a q b) ∈ Σ → Callee
-      const : ∀ {c b} → (c ∶ constant b) ∈ Σ → Callee
-
-  -- THE OBLIGATION: every callee realises its declaration's meaning in I
-  record Conforms (I : Interp) (cs : Callees) : Set where
-    field
-      ops    : ∀ h (o : Op Σ) →
-               Realises (arg o) (Op.ans o) (λ v p → World.answer (Interp.world I) o h v p) (Callees.op cs h o)
-      funs   : ∀ {c a q b} (d : (c ∶ value a q b) ∈ Σ) →
-               Realises (argAt q a) b (λ v _ → Model.valueᵐ (Interp.model I) d v) (Callees.fun cs d)
-      consts : ∀ {c b} (d : (c ∶ constant b) ∈ Σ) →
-               Realises unit b (λ _ _ → Model.constantᵐ (Interp.model I) d) (Callees.const cs d)
-```
-
-### 4.4 `Once.Spec.ABI.Targets` (the three instances)
-
-```agda
-{-# OPTIONS --safe #-}
-module Once.Spec.ABI.Targets where
-
-open import Data.List using (List; []; _∷_)
-open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Relation.Unary.Any using (here; there)
-open import Relation.Binary.PropositionalEquality using (refl)
-open import Once.Spec.ABI using (Convention)
-
-data X86-64 : Set where
-  rax rbx rcx rdx rsi rdi rbp rsp r8 r9 r10 r11 r12 r13 r14 r15 : X86-64
-data I386 : Set where
-  eax ebx ecx edx esi edi ebp esp : I386
-data RV64 : Set where
-  zero ra sp gp tp t0 t1 t2 t3 t4 t5 t6 s0 s1 s2 s3 s4 s5 s6 s7 s8 s9 s10 s11
-    a0 a1 a2 a3 a4 a5 a6 a7 : RV64
-
-sysv-x86-64 : Convention X86-64     -- System V AMD64
-sysv-x86-64 = record
-  { word-bytes = 8 ; arg = rdi ; dst = rsi ; ret = rax ; sp = rsp
-  ; preserved = rbx ∷ rbp ∷ r12 ∷ r13 ∷ r14 ∷ r15 ∷ rsp ∷ []
-  ; sp-kept = there (there (there (there (there (there (here refl))))))
-  ; stack-words = 64 ; sp-align = 16 }
-
-fastcall-i386 : Convention I386     -- i386 System V, fastcall: the first two words in ecx, edx
-fastcall-i386 = record
-  { word-bytes = 4 ; arg = ecx ; dst = edx ; ret = eax ; sp = esp
-  ; preserved = ebx ∷ esi ∷ edi ∷ ebp ∷ esp ∷ []
-  ; sp-kept = there (there (there (there (here refl))))
-  ; stack-words = 64 ; sp-align = 16 }
-
-lp64-riscv64 : Convention RV64      -- RISC-V LP64 (no FP state in the model: fs0–fs11 join `preserved` with it)
-lp64-riscv64 = record
-  { word-bytes = 8 ; arg = a0 ; dst = a1 ; ret = a0 ; sp = sp
-  ; preserved = sp ∷ gp ∷ tp ∷ s0 ∷ s1 ∷ s2 ∷ s3 ∷ s4 ∷ s5 ∷ s6 ∷ s7 ∷ s8 ∷ s9 ∷ s10 ∷ s11 ∷ []
-  ; sp-kept = here refl
-  ; stack-words = 64 ; sp-align = 16 }
-```
-
-The CPU models (`Target/<arch>/PhysReg.Reg`) have *subsets* of these registers. riscv64 has no `s0`, `s5`–`s11`, `gp`,
-`tp`, `t5`, `t6`, and the G3 design costs that widening. S2 gives each model a map `toSpec : PhysReg.Reg → <Target>`.
-The model's `Machine` (`reg s r` for `r` a Spec name) reads registers the model lacks as a fixed word (0). This is
-sound: the compiler never writes them, and the convention only asks to *preserve* them, which a fixed value does
-trivially.
+`Once.Spec` imports the three Spec modules under "What a value looks like where it crosses a boundary, and what code
+called there owes".
 
 ---
 
@@ -500,150 +286,115 @@ trivially.
 
 | S0 finding (plan 0.111 §6) | Under the ABI | Where it is fixed |
 |---|---|---|
-| riscv64 argument `t0` (model) vs `a0` (Linux stubs) | `arg = a0` | Emitter: put the argument in `a0` at `call-sym` (the slot path already does). Stubs: `Test/Emit.riscv64` and every seL4 riscv64 stub read `a0`, not `t0` (S2). |
-| 3-tuple stubs read nested (x86-64, riscv64) | D1: flat | `Syscalls.<arch>` tuple stubs read `0,8,16(arg)` ×3 arches (S2). |
-| Structured answers: `ret-call` writes a register, the stub writes memory | D4: `dst` window, return register unspecified | Model: S3. Stubs: seL4 IPC/`getUntyped` read the buffer from `rsi`/`edx`/`a1` instead of `rax`/`eax`/`a0` (S2). |
-| Caller-saved registers clobbered (all arches; riscv64 `t0` = `Input1`) | D6: unspecified | Model: S3 (the callee chooses them). Proofs: no `in1-eq`/`ecx`/`t0` after a call (S4). |
-| Callee-saved: riscv64 `raise` writes `s0` | D6: `s0` preserved | Stub fix (S2). |
-| Stack room 5 words vs measured 4–34 | D5: 64 words | `sigop-call-words` → `stack-words κ` (S2). Each stub's depth is checked ≤ 64 (S2 gate). |
-| Alignment by luck | D7: 16 | Frames containing an external call round to 16 (S2, codegen). |
-| Flags kept (x86-32) | unspecified | S3. Proofs that read a flag after a call go red, and the lowering never does. |
-| Entry layout by luck; `Owned` | `Owned` = image ∪ region | Platform contract and runtime verification (plan 0.111 §5); `Owned` is its one interface. |
-| `Math/{Int,Float}.riscv64`, six `.x86_64` files do not assemble | D2 (`Math/Int.riscv64` reads `a0, a1` by value: C struct style) | Rewrite to the convention (S2), and add them to the assemble gate. |
+| riscv64 argument `t0` (model) vs `a0` (Linux stubs) | `arg = a0` | Emitter at `call-sym`; `Test/Emit.riscv64` and every seL4 riscv64 stub read `a0` (S2). |
+| 3-tuple stubs read nested (x86-64, riscv64: `socket`, `lseek`) | D1: flat | `Syscalls.{x86_64,riscv64}` read `0,8,16(arg)` (S2). |
+| Structured answers: `ret-call` writes a register, the stub writes memory | D4: `dst`, `ret = dst` | Model: S3. Stubs read the buffer from `rsi`/`edx`/`a1` and return it in `rax`/`eax`/`a0` (S2). |
+| Caller-saved registers clobbered (all arches) | D6: unspecified | S3: the abstract step and `FlatCorr` stop claiming `Input1` after a call (§6 S3a). |
+| riscv64 `raise` writes `s0` (= the model's `fp`) | D6: `s0` preserved | Stub fix (S2). |
+| Stack room 5 words vs measured up to 34 | D5: 64 words | `sigop-call-words` → `stack-words κ` (S2). |
+| Alignment by luck | D7: 16 | Frame rounding (S2, codegen). |
+| Flags kept (x86-32) | unspecified | S3. |
+| Entry layout by luck; Host's `.bss` written by `start` | `Owned` = the program's own memory (§2.6) | Platform contract and runtime verification (plan 0.111 §5). |
+| `Math/{Int,Float}.riscv64`, six `.x86_64` files do not assemble | rewrite to the convention | S2, plus the assemble gate. |
 
 ---
 
-## 6. The steps that follow
+## 6. The steps that follow (summary; the per-module list is plan 0.111 §7)
 
-**S1: the modules above.** Write §4's four modules, prove the laws (`layout-length`, `layout-total`, `layout-decode`,
-`decode-asks`, `unit-terminal`, `void-initial`), delete D382's `PCS`/`Loc`/`argument`/`answer`, and import the modules
-in `Once.Spec`. Write D767 into the log. No consumer exists yet, so the cone is the Spec.
+**S2: the implementation gains its machine half.** There is no `Implementation` record in `Once.Compiler`; the apex
+instance is `Adequacy/SpecApex.agda`, `Implementation = Obs.Interp`, with `exec arch Σ J bytes = VC.exec (toInterp …
+J) arch bytes`. S2 makes it a record `{ interp : Obs.Interp Σ ; callees : ∀ arch → Callees … ; conforms : ∀ arch →
+Conforms … interp (callees arch) }` and carries `callees` through `VC.exec`, `FileRun`, the `TraceLoop` records, down to
+each arch's `ret-call` field (e.g. `X86-64/ConcFlatSim.agda`), which today is built from the FrameSemantics world
+(`fs-interp FS`). Each CPU model instantiates `Machine`. Emitter, stubs and gates as §5.
 
-**S2: `Implementation` gains its machine half.** The instance's `Implementation S` (in `Once.Compiler`) becomes
+**S3: `ret-call` is the implementation's callee, and the abstract machine follows the ABI.** Not only the `RunTrace`
+files: `FlatCorr` (`FlatCorrespondence.agda`) has unconditional `in1-eq` and `out-eq`, and the abstract sigop step
+(`SigOpFrame`, `SMCore`) keeps `Input1`. `Input1` (`rdi`, `ecx`, `t0`) is caller-saved on **all three** arches, so
+`in1-eq` after a call is unprovable on each. S3a changes this at the bottom of the cone; S3b–d follow the red up. With
+`ret = dst` (D4) `out-eq` stays provable after a block answer (`Output` is `rax`/`eax`/`a0` = `ret`, holding the
+buffer as `SMCore` says); after a no-word answer (`Unit`, a no-word product) `Output` is unspecified and S3a makes
+`out-eq` follow.
 
-```agda
-record Implementation (S : ISig) : Set where
-  field
-    meaning   : Contract.Impl S                                       -- the semantic half, as today
-    callees   : (a : Arch) → ABI.Conform.Callees (sigΣ S) (machine a) (conv a) (tn a)
-    conforms  : (a : Arch) → ABI.Conform.Conforms (sigΣ S) (machine a) (conv a) (tn a)
-                               (interp-of meaning) (callees a)
-```
+**S4: `external-sigop-contract` a theorem, ×3**, by D080's split: (a) internal; (b) the model's observation is
+`eventOf o (decode-arg s (arg o))`, from the emitter's `call-site-asks` and `decode-asks`; (c) `CompiledCorr` after the
+call from `Post.answered`. (c) needs that every value live across an external call is in a preserved register or in
+`Owned` memory outside both windows. With today's register roles this holds **without G3**: the compiler's registers
+other than `Output`/`Input1` are preserved (x86-64 `rbx rbp r12`–`r15 rsp`; x86-32 `ebx esi edi ebp esp`; riscv64
+`s1`–`s4 sp`, with `fp` = `s0`; `ra`, which the call itself writes, is spilled by each function's prologue, `AbstractToRiscV.agda:299`, re-checked in S4). So S4 does not wait for G3.
 
-Here `interp-of` is the existing bridge from `Contract.Impl` to `Spec.Observation.Interp` (`Adequacy/SpecInterp`), and
-`sigΣ` the signature bridge. S2 also does the following:
-
-- Each CPU model instantiates `Machine` with `toSpec`, `Resumes` = pc after the call and not halted, and `Owned` =
-  image ∪ region from the runtime parameters.
-- Emitter at `call-sym`, by D2/D4: argument in `arg`, destination in `dst`. One `mv a0,t0` on riscv64, and the
-  `Output`→`dst` move for buffered answers. A one-word compound is passed by value (D447 amended). The answer slots
-  are kept apart from the argument's (D451 amended). Frames round to 16 (D7). The room check uses `stack-words`.
-- Stubs, ×3 arches: flat tuples, `dst` register, riscv64 `a0`, `raise`, the files that do not assemble.
-- **Gates:** `--vcode` and slot exit tests on all three arches. A stub sweep (the S0 tools) shows every stub within
-  64 words, preserving its set, and reading `arg`/`dst`. Codegen freeze diff for the merge approval.
-
-The riscv64 `a0` change lands **first** in S2: it is what unblocks trusting any riscv64 `--vcode` result.
-
-**S3: `ret-call` reads the ABI.** `RunTraceMachine.RunMachine` already takes `ret-call` as a parameter. Each arch's
-`exec` passes the implementation's callee for the called symbol's declaration instead of `ret-with`. Because
-`CorrectCompiler` is `∀ I`, the proof sees only what `Conforms` grants: the answer at the answer place, the frame, and
-nothing else. Caller-saved registers, flags and the two windows become whatever the callee chose. This is the "any state
-the ABI permits" of plan 0.111 §2.3, with no nondeterminism in the CPU model.
-
-Expected red, by S0:
-
-- the 5-word room;
-- `in1-eq` after a call (x86-32 `ecx`, riscv64 `t0`);
-- any use of `Output` = 0 after a `Unit` op (D074 says a Unit has no residence, so the *proof* is fixed);
-- flags after a call on x86-32.
-
-Each red is either an emitter fix or a proof that used a fact it must not.
-
-**S4: `external-sigop-contract` becomes a theorem, ×3, by D080's split.**
-
-- (a) `env sym ≡ nothing` is internal: the symbol is not an arith block (`ArithTable`, D262).
-- (b) The event is the abstract one. The model's observation at a call is defined as `eventOf o (decode-arg s (arg o))`.
-  The emitter's lemma `call-site-asks : CompiledCorr … → Asks (arg o) (ans o) s v` (with `v` the correspondence's
-  abstract argument) and `decode-asks` give it.
-- (c) `CompiledCorr` after the call is proved from `Post.returns`: the answer encoded at the answer place, and `Frame`.
-  It also uses the compiler's own invariant at an external `call-sym` that every live value is in a preserved register
-  or in `Owned` memory outside both windows (G3's volatile clear, §3.2–3.3.1 of `docs/design/g3/design.md`).
-
-After S4, `ev-<arch>` and `call-at-<arch>` keep only the **symbol ↦ declaration** naming, read from the symbol table
-and the CLI's rename. Plan 0.163's structured symbols make that a theorem.
-
-**S5: gate and regression probes.** The apex and backstop, extraction, `cabal test`, and exit tests ×3. These probes
-must turn the apex red:
-
-- an x86-64 emitter keeping a value in `rdi`/`r8` across a call;
-- an x86-32 model callee clobbering `edx`;
-- a riscv64 emitter passing in `t0` only;
-- the frontier inside the stack window at a call.
-
-Plus a structured-answer conformance test, and the A3 runtime test carried over from plan 0.113 D.
+**S5: gates and probes** (the apex red on an x86-64 value kept in `rdi`/`r8` across a call, an x86-32 model callee
+clobbering `edx`, a riscv64 emitter passing in `t0` only, the frontier inside the stack window).
 
 ---
 
 ## 7. What stays trusted
 
-After S4, the apex `CorrectCompiler` rests on three things:
-
-- **The CPU semantics** of each target. With the encoder (after the merge, `docs/design/encoder.md`) this includes the
-  instruction encoding, so `decode-`, `assemble-` and `as-faithful-<arch>` stop being trusted.
-- **The platform contract**, accepted (the user, 2026-12-10: "outside main"). It has three parts:
-  - the entry state: `pc` at the entry, `sp` in the stack region, the image loaded, `.bss` zeroed (plan 0.110 for the
-    registers);
-  - what `syscall`/`ecall`/`int 0x80` do to registers and memory and what they make observable;
-  - the placement of the image and region, which `Owned` names.
-- **The logic**: Agda's kernel, plus `funext` where it is still listed.
-
-The interpretations' `Conforms` are **hypotheses of the apex, not trust in it** (∀ I). They become trust only when a
-concrete interpretation is linked. Even then, D061 says each one is discharged per (operation × target), by proof from
-the CPU semantics of the stub's code plus the platform's syscall contract. A Linux stub's `Realises` is exactly that
-proof. The remaining naming step (symbol ↦ declaration) goes with plan 0.163.
+After S4 the apex rests on: **the CPU semantics** (with the encoder after the merge, the encoding too); **the platform
+contract** (accepted, the user 2026-12-10: "outside main"): the entry state, what `syscall`/`ecall`/`int 0x80` do,
+where the image and region lie (which `Owned` names, Host mutable state excluded), and **that the environment does not
+end or indefinitely block the run at an operation whose answer type is inhabited** (§2.8); and **the logic**.
+`Conforms` is a hypothesis of the apex (∀ I), discharged per (operation × target) by proof from the CPU semantics of the
+stub plus the syscall contract (D061). The naming step (symbol ↦ declaration) goes with plan 0.163.
 
 ---
 
 ## 8. For the user's review at merge
 
-1. **D2 amends D382** (C struct-by-value per class). It becomes the word convention, with by-reference for ≥ 2 words
-   and C-callable prototypes. D382's goal is kept, and its class rules become an adapter (§2.7). If D382 as written is
-   preferred, §4.2 changes only in `ArgAt`/`AnsAt`. The square, the frame and the S3/S4 route are unchanged, but the
-   CPU models then need FP registers (and x87 `st0` on i386).
-2. **D2 amends D447**: by word count, not by base kind. A one-word compound such as `Bool` goes in the register.
-3. **D4 amends D451**:
-   - the buffer is in its own register (`dst`), not the return register on entry;
-   - the answer's window is disjoint from the argument's;
-   - the return register is unspecified after a buffered answer.
-4. **D5**: 64 words is a uniform per-target allowance. Per-operation grades are deferred.
-5. **D7**: 16-byte alignment is a codegen change (frame rounding), approved with the freeze diff.
-6. **D11**: register names in the Spec (`Targets`) and a `toSpec` map per CPU model. riscv64 registers the model lacks
-   read as a fixed word.
-
-Risks: S3's red is expected to be wide (every `ret-call` user ×3 arches), and G3's checker and volatile clear (§3.3.1
-there) are the matching emitter-side invariant. Do 0.111 S2–S4 before G3's implementation, which is already the order
-in HANDOFF.
+1. **The Spec change** (`make spec-approve` is the user's; until then `spec-freeze --gate` reports the four files).
+2. **D2 replaces D382's class rules** with the word convention; **D447 stands** (placement by kind).
+3. **D4 amends D451**: `dst` its own register, disjoint windows, `ret = dst` on return.
+4. **D5** 64 words uniform; **D7** 16-byte alignment (a codegen change, with the freeze diff).
+5. **D11** instances in the target layer; riscv64's absent registers rest on the stub sweep.
+6. **D12 / §2.8**: the environment-ends-the-run clause is platform contract; the alternative is a `Spec.Trace` change.
+7. **Not taken**: the sum-of-products layout (§2.2); word-count placement (§2.3).
 
 ---
 
-## 9. D767, draft for the log
+## 9. D767
 
-> **D767: `Once.Spec.ABI`: AN EXTERNAL CALL IS A REALISABILITY SQUARE (plan 0.111 S1) (2026-12-10).**
-> **Proposed** (keep-going; the user approves the Spec patch at merge with the codegen).
-> **Decision:**
-> - The Spec states, for any machine and convention, when a callee realises a declaration's meaning. A value's
->   encoding is `Placement ∘ Layout`, with the layout flat (strict monoidal, D381). For an operation or a value
->   function `f`, from any state where the caller asks at `v`, the callee either returns with `readAt (f v)` at the
->   answer place, keeping the frame (callee-saved registers, `sp`, `Owned` memory outside the stack and destination
->   windows), or halts exactly when the answer type is empty.
-> - The event is the call, read by `decode-arg` (D383). Placement is by word count: 0 nothing, 1 the register, ≥ 2 by
->   reference, answers into `dst`. The conventions are SysV x86-64 (`rdi`/`rsi`/`rax`), fastcall i386
->   (`ecx`/`edx`/`eax`) and LP64 riscv64 (`a0`/`a1`/`a0`), each with a 64-word stack window, 16-byte alignment and the
->   platform's callee-saved set.
-> - `Implementation` gains `Callees` + `Conforms` per arch (S2). The model's external step is the implementation's
->   callee (S3). `external-sigop-contract` becomes a theorem (S4).
->
-> **Amends:** D382 (classes replaced by the word convention; C struct-by-value through adapters), D447 (word count,
-> not base kind), D451 (`dst` register, disjoint windows).
->
-> **Why:** see `docs/design/abi/design.md` §2–§3.
+The entry is in `docs/compiler/decision-log.md`.
+
+---
+
+## 10. The reviews of revision 1, point by point
+
+**Review 1 (category theory).**
+1. Strict monoidal functor asserted, not stated → called a monoidal relation; `layout-assoc`, `layout-unitˡ`,
+   `layout-unitʳ`, `words-unit`, `words-*` proved (`Once.ABI.Laws`), §2.2.
+2. "A canonical iso costs no code" too strong → restricted to (×, 1); the coproduct isos and symmetry named as not free;
+   SOP normal form recorded, not taken, §2.2.
+3. The domain depends on `b`; Asm vocabulary unearned → `Asks` stated over A ⊗ Dst_b (§2.4); `Frame` a separate
+   conjunct; "assembly/realisability" dropped, `Tracks` named a tracking relation (§2.5).
+4. Pasting claim unbacked → withdrawn; a C struct-by-value function is reached through a stub that owes `Tracks`
+   itself; D382 is replaced on its own grounds (nothing implements it; no FP register file), §2.3.
+5. "Void halts is a consequence" false; `void-initial` vacuous → totality in one place (`Post`), no terminal/initial
+   claim, `void-initial` deleted, §2.5.
+6. Rules stated more than once → one `Place`/`place`/`At`, windows derived via `inMemory`; `CalleeSaved` removed;
+   `preserved = sp ∷ others`, §2.3, §4.
+7. Byte addresses vs words → `load` at aligned addresses (Maybe), `Aligned` in the frame and in `Asks`, §2.5.
+8. `arg` vs stack window → `arg-apart` and `arg-own` in `Asks`, §2.4.
+9. Exponentials, FFI in → first order stated (§2.1); FFI in stated as not covered (plan 0.137), §2.8.
+10. Kleisli wording → history-indexed function (§2.1); `Kept × Footprint` heuristic removed; C prototype table fixed
+    (§2.3).
+
+**Review 2 (stubs and Hosts).**
+1. `Owned = image ∪ region` false (seL4 `start`, Host tables) → `Owned` = the calling program's own memory, Host mutable
+   state excluded; checked `Host.x86_64:82-87`, `Host.riscv64:61-65`; §2.6.
+2. "halts exactly when empty" false for raise/kill/pause/SIGPIPE/Recv → platform-contract clause (§2.8, §7, D12);
+   `ran-out` added for out-of-memory ends.
+3. riscv64 has `fp` = `s0` → `fromPhys fp = s0`; absent registers rest on the S2 sweep, stated; checked
+   `RiscV64/PhysReg.agda:26-33`; §3.
+4. Scope nits → D1 lists `socket`, `lseek`, x86-64 and riscv64 only; checked `Syscalls.once:81,132` and
+   `Syscalls.x86_32` (`exit0`, `exit`, `fd_dup`).
+5. C prototype → table fixed (§2.3), with the dummy first parameter for a no-word argument.
+
+**Review 3 (provability).** (The review text reached this revision cut off inside item 5, at "The square has no
+out-of"; read as the out-of-memory outcome, which `ran-out` adds.)
+1. S2 targets a nonexistent record → S2 rewritten over `SpecApex`'s `Implementation = Obs.Interp` and the chain down to
+   `ret-call` (§6; plan 0.111 §7 per module); checked `SpecApex.agda:116-121,216`.
+2. `in1-eq`/`out-eq` → S3a at the bottom of the cone (all three arches, x86-64 included); `ret = dst` keeps `out-eq` for
+   block answers; checked `SMCore.agda:1655-1660,1944-1948`.
+3. D447 amendment conflicts with SMCore → withdrawn; placement by kind (§2.3).
+4. S4(c) depends on G3 → it does not: today's roles keep every live value in preserved registers (§6).
+5. Out-of-memory outcome → `ran-out` (§2.5).
