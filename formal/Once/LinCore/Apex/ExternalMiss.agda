@@ -33,7 +33,8 @@ open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.CCC.Machine.SMCore using (AbstractTrace; AbstractInstr; instr-sigop)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
-open import Once.CCC.FrameSemantics using (FrameSemantics)
+open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
+import Once.IR.Semantics.Trace as TM
 open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo)
 open import Once.Target.Symbol using (once-symbol-path)
 open import Once.Target.Backend using (Backend; module Backend; file-table)
@@ -78,15 +79,17 @@ private
   miss (just p) h = ⊥-elim (h p refl)
   miss nothing  h = refl
 
--- ★★ an image whose external ops are named no block's symbol misses the file's table at each
+-- ★★ an image whose external ops are named no block's symbol misses the file's table at each,
+-- and each is declared
 ext-miss : ∀ {o : CanonicalName} {B : Backend} (A : ArchSim o B) → BlockEnvSound A → (bs : List ArithBlock) (t : AbstractTrace)
-         → (∀ {X Y} (si : SigOpInfo X Y) → instr-sigop si ∈ t → ExtOK si)
+         → (∀ {X Y} (si : SigOpInfo X Y) → instr-sigop si ∈ t → ExtOK (TM.Interp.sig (FrameSemantics.fs-interp (ArchSim.FS A))) si)
          → ExtMiss (ArchSim.FS A) (ArchSim.block-env A (file-table (Backend.payload B) bs)) t
 ext-miss {o} {B} A bes bs t h si k e f =
-  miss (ArchSim.block-env A (file-table (Backend.payload B) bs) (once-symbol-path (SigOpInfo.name si))) hit
+  (miss (ArchSim.block-env A (file-table (Backend.payload B) bs) (once-symbol-path (SigOpInfo.name si))) hit)
+  , proj₂ (h si (fetch-∈ (ArchSim.FS A) t k f) e)
   where
     hit : ∀ p → ArchSim.block-env A (file-table (Backend.payload B) bs) (once-symbol-path (SigOpInfo.name si)) ≡ just p → ⊥
-    hit p eq = h si (fetch-∈ (ArchSim.FS A) t k f) e (block-digest (ArithBlock.block-body (proj₁ key))) (sym (proj₂ key))
+    hit p eq = proj₁ (h si (fetch-∈ (ArchSim.FS A) t k f) e) (block-digest (ArithBlock.block-body (proj₁ key))) (sym (proj₂ key))
       where
         key : Σ ArithBlock λ b → block-symbol b ≡ once-symbol-path (SigOpInfo.name si)
         key = table-keys (Backend.payload B) bs (once-symbol-path (SigOpInfo.name si))

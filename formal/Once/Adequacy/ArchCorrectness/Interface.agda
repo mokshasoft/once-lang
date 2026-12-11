@@ -55,6 +55,7 @@ open import Once.Adequacy.BlockTable using (SigNamed)
 open import Once.Target.Backend using (Backend; module Backend; file-table)
 open import Once.CCC.Codegen.ImageExterns using (ImageWF)
 open import Once.SigOp.Info using (SigOpInfo; External; module SigOpInfo)
+open import Once.SigOp.Declared using (DeclaredIn)
 open import Once.Target.Symbol using (once-symbol-path)
 open import Once.Denotation.Program using (IRProgram; runIR)
 open import Once.Denotation.Approx using (Ap; approx; endAp)
@@ -81,10 +82,10 @@ FlatShows FS image start q =
   ∀ k → Σ ℕ λ N → (FlatEventTrace.flat-events {FS} (suc N) image start ≡ (proj₁ (obs-at FS q k) , endAp (proj₂ (obs-at FS q k))))
                 × (endAp (proj₂ (obs-at FS q k)) ≡ nothing → k ≤ FlatEventTrace.flat-ctrls {FS} (suc N) image start)
 
--- an external op's symbol is no block's (the file's table misses it)
+-- an external op's symbol is no block's (the file's table misses it), and the op is declared (plan 0.111 S4)
 ExtMiss : ∀ (FS : FrameSemantics) {P : Set} → (String → Maybe P) → AbstractTrace → Set
 ExtMiss FS env prog = ∀ {A B} (si : SigOpInfo A B) k → External (SigOpInfo.sem si) → FlatMachine.fetch {FS} prog k ≡ just (instr-sigop si)
-                    → env (once-symbol-path (SigOpInfo.name si)) ≡ nothing
+                    → (env (once-symbol-path (SigOpInfo.name si)) ≡ nothing) × DeclaredIn (TM.Interp.sig (FrameSemantics.fs-interp FS)) si
 
 record ArchSim (o : CanonicalName) (B : Backend) : Set₁ where
   field

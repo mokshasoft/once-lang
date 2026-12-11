@@ -32,7 +32,7 @@ open import Data.List.Relation.Unary.Any using (Any; here; there)
 import Data.List.Relation.Unary.All as All
 open import Data.List.Relation.Unary.AllPairs using ([]; _∷_)
 open import Data.List.Relation.Binary.Pointwise using ([]; _∷_)
-open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; trans; subst₂; sym)
+open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; cong; trans; subst₂; sym)
 open import Once.Spec.Type using (Type)
 open import Once.Spec.Name using (CanonicalName; bare)
 open import Once.Contract using (ISig)
@@ -46,7 +46,7 @@ open import Once.LinCore.Inline.Defs using (Decider; pass; inlCs; nameOf; closed
 open import Once.LinCore.Inline.Pass using (Same; module RefsKept; opt-inl)
 import Once.LinCore.Bridge.Program.Build
 module ET = Once.LinCore.Bridge.Program.Build fmt
-open import Once.LinCore.Bridge.Program.Linked fmt using (TypeIn; type-there; NamesOK; module Walk; module Prog; graded; main-graded; ExprProgram)
+open import Once.LinCore.Bridge.Program.Linked fmt using (TypeIn; type-there; NamesOK; module Walk; module Prog; graded; main-graded; found; main-found; ExprProgram)
 
 ------------------------------------------------------------------------
 -- 1. THE KEYS, in the table's order.
@@ -155,8 +155,10 @@ module At {m ir} (EP : ExprProgram m ir) (d : Decider) where
     ; mty    = mty
     ; mpm    = mpm
     ; mg     = main-graded (ET.ETProg.rs (ET.exprTable tlᵢ)) mpm
-                 (graded tlᵢ namesᵢ (any-same (λ n T → (n ≡ bare "main") × (ET.dcGr T ≡ ET.dcGr mty)) same mmin))
+                 (graded tlᵢ namesᵢ (Data.List.Relation.Unary.Any.map (λ p → proj₁ p , cong ET.dcGr (proj₂ p)) mminᵢ))
+    ; mf     = main-found (ET.ETProg.rs (ET.exprTable tlᵢ)) mpm (found tlᵢ namesᵢ mminᵢ)
     ; tbl-eq = refl
     ; mir    = mir
     }
-    where bg = Prog.bodies-graded (moduleSig m) tlᵢ namesᵢ bodᵢ
+    where mminᵢ = any-same (λ n T → (n ≡ bare "main") × (T ≡ mty)) same mmin
+          bg = Prog.bodies-graded (moduleSig m) tlᵢ namesᵢ bodᵢ

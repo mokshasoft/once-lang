@@ -61,20 +61,20 @@ module SA = Once.LinCore.ApexSlot.At o A tbl ir bf
 private
   -- a lowered op: itself, or a comparison's block (internal)
   opSig-ext : ∀ (s : Once.LinCore.Core.Syntax.Sig (fs-numerics (ArchSim.FS A))) (m : Maybe (CmpAt (Once.LinCore.Core.Syntax.Sig.sA s)))
-            → ExtOK (Once.LinCore.Core.Syntax.Sig.info s)
-            → ExtOK (Once.LinCore.Core.Syntax.Sig.info (Once.LinCore.Lower.opSig (fs-numerics (ArchSim.FS A)) bw s m))
+            → ExtOK (Interp.sig (FrameSemantics.fs-interp (ArchSim.FS A))) (Once.LinCore.Core.Syntax.Sig.info s)
+            → ExtOK (Interp.sig (FrameSemantics.fs-interp (ArchSim.FS A))) (Once.LinCore.Core.Syntax.Sig.info (Once.LinCore.Lower.opSig (fs-numerics (ArchSim.FS A)) bw s m))
   opSig-ext s nothing          h = h
   opSig-ext s (just (int-c c)) h ()
   opSig-ext s (just (flt-c c)) h ()
 
   -- ★ every op call of the room-checked slot image: an external one is named no block's symbol
   calls-ok : ∀ {X Y} (si : SigOpInfo X Y) → instr-sigop si ∈ room-checks (Once.LinCore.Apex.ImageInterface.ApexImage.image (Once.LinCore.Chosen.apex o A rd tbl ir bf))
-           → ExtOK si
+           → ExtOK (Interp.sig (FrameSemantics.fs-interp (ArchSim.FS A))) si
   calls-ok si m =
-    subst (λ t → ExtOK (Once.LinCore.Core.Syntax.Sig.info t)) (sym (proj₂ (proj₂ (SA.IA.sigops si m))))
+    subst (λ t → ExtOK (Interp.sig (FrameSemantics.fs-interp (ArchSim.FS A))) (Once.LinCore.Core.Syntax.Sig.info t)) (sym (proj₂ (proj₂ (SA.IA.sigops si m))))
       (opSig-ext (proj₁ (SA.IA.sigops si m)) (Once.LinCore.Lower.cmpOf (fs-numerics (ArchSim.FS A)) bw (proj₁ (SA.IA.sigops si m)))
         (Once.LinCore.Bridge.Program.ExternalOps.Table.ext-ok (fs-numerics (ArchSim.FS A)) bw (Interp.sig (FrameSemantics.fs-interp (ArchSim.FS A)))
-          (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.sd bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)
+          (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.sd bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf) (Once.LinCore.Bridge.Program.Build.Bridged.mf bf)
           (proj₁ (proj₂ (SA.IA.sigops si m)))))
 
 -- ★★ THE SLOT IMAGE'S EXTERNAL OPS MISS ITS FILE'S ARITH TABLE (`CoreOwed.ext-miss`'s statement, unfolded)

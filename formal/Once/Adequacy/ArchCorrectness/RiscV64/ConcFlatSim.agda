@@ -51,6 +51,8 @@ open import Data.Integer.Base using (ℤ)
 import Data.Maybe.Relation.Unary.All
 open import Data.Maybe.Base using (just)
 
+open import Once.SigOp.Declared using (DeclaredIn)
+import Once.IR.Semantics.Trace
 import Data.List.Relation.Unary.All
 import Data.Bool
 import Once.SigOp.Info
@@ -346,7 +348,7 @@ riscv64-arith-table prog env =
   Σ (List ArithBlock) (λ bs → Data.List.Relation.Unary.All.All (BT.SigNamed bs) prog
                                 × (env ≡ block-env (file-table AE.block-payload bs))
                                 × (∀ {A B} (si : SigOpInfo A B) k → External (sem si) → FlatMachine.fetch {FS} prog k ≡ just (instr-sigop si)
-                                     → env (once-symbol-path (SigOpInfo.name si)) ≡ nothing))
+                                     → (env (once-symbol-path (SigOpInfo.name si)) ≡ nothing) × DeclaredIn (Once.IR.Semantics.Trace.Interp.sig (FrameSemantics.fs-interp FS)) si))
 
 ------------------------------------------------------------------------
 -- plan 0.111 S2.1 (D769): THE MOVES BEFORE AN EXTERNAL CALL, as the model runs
@@ -737,7 +739,7 @@ external-sigop-contract : ∀ {hv : HeapView} (ev : EE.RT.EvExtractor) (env : EE
                               (RTr.ret-call-by callees
                                  (LocState.ev-log (FlatMachine.FlatState.floc {FS} fs)) (once-symbol-path (SigOpInfo.name si)) (ext-pre-riscv64 si s))
 external-sigop-contract ev env prog fs s si rl e tab@(_ , _ , _ , miss) ext cc ftq _ _ =
-  miss si (fpc fs) ext ftq , external-sigop-call ev env prog fs s si rl e tab ext cc ftq
+  proj₁ (miss si (fpc fs) ext ftq) , external-sigop-call ev env prog fs s si rl e tab ext cc ftq
 
 ------------------------------------------------------------------------
 -- Plan 0.129 B5: THE LOOKUP HALF IS A THEOREM. A compiler-owned SigOp of the

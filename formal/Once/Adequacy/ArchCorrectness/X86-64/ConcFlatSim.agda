@@ -56,6 +56,8 @@ import Once.Adequacy.ArchCorrectness.FlatCore.RunLow as RL
 -- UNCHANGED: the emitter is imported APPLIED, so each call site reads as before.
 open import Once.Spec.Name using (CanonicalName)
 
+open import Once.SigOp.Declared using (DeclaredIn)
+import Once.IR.Semantics.Trace
 import Data.List.Relation.Unary.All
 import Once.SigOp.Info
 import Once.Arith.Machine.TwoAddr
@@ -418,7 +420,7 @@ x86-64-arith-table prog env =
   Σ (List ArithBlock) (λ bs → Data.List.Relation.Unary.All.All (BT.SigNamed bs) prog
                                 × (env ≡ block-env (file-table AE.block-payload bs))
                                 × (∀ {A B} (si : SigOpInfo A B) k → External (sem si) → fetch prog k ≡ just (instr-sigop si)
-                                     → env (once-symbol-path (SigOpInfo.name si)) ≡ nothing))
+                                     → (env (once-symbol-path (SigOpInfo.name si)) ≡ nothing) × DeclaredIn (Once.IR.Semantics.Trace.Interp.sig (FrameSemantics.fs-interp FS)) si))
 
 ------------------------------------------------------------------------
 -- plan 0.111 S2.4 (D769): THE MOVE BEFORE AN EXTERNAL CALL, as the model runs
@@ -770,7 +772,7 @@ external-sigop-contract : ∀ {hv : HeapView} (ev : RTx.RunTrace.EvExtractor val
                               (RTx.ret-call-by callees
                                  (LocState.ev-log (FlatMachine.FlatState.floc {FS} fs)) (once-symbol-path (SigOpInfo.name si)) (ext-pre-x86-64 si s))
 external-sigop-contract {hv} ev env prog fs s si rl e tab@(_ , _ , _ , miss) ext cc ftq rm run =
-  miss si (fpc fs) ext ftq , external-sigop-event ev env prog fs s si rl e tab ext cc ftq
+  proj₁ (miss si (fpc fs) ext ftq) , external-sigop-event ev env prog fs s si rl e tab ext cc ftq
   , at si (XC.typed (SigOpInfo.conB si)) ext ftq rm
   where
     at : ∀ {A B} (si : SigOpInfo A B) → Σ S.BTy (λ b → S.⌜_⌝ {0} b ≡ B) → External (sem si) → fetch prog (fpc fs) ≡ just (instr-sigop si)

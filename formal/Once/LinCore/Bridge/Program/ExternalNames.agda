@@ -28,17 +28,20 @@ open import Data.Bool.Base using (true; false; T; _∧_)
 open import Data.Empty using (⊥)
 open import Data.Unit.Base using (tt)
 open import Data.List using ([]; _∷_)
-open import Data.List.Properties using (∷-injective)
+open import Data.List.Membership.Propositional using (_∈_)
 open import Data.Maybe.Base using (Maybe; just; nothing)
-open import Data.Product.Base using (proj₂)
+open import Data.Product.Base using (_×_; _,_)
 open import Data.String.Base using (String; toList; _++_)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; cong; subst)
 open import Once.Spec.Name using (CanonicalName; canonical; module CanonicalName)
-open import Once.Name using (WordName; wordB; wordCharsB; noDotB)
+open import Once.Contract using (ISig)
+open import Once.SigOp.Declared using (DeclaredIn; Form)
+open import Once.Spec.Type using (Base; ∅ₖ)
+open import Once.Name using (showCanonical; WordName; wordB; wordCharsB; noDotB)
 open import Once.Postulates using (toList-++)
 open import Once.Target.Symbol using (once-symbol-path)
 open import Once.Target.SymbolInjective using (once-symbol-path-injective)
-open import Once.SigOp.Info using (SigOpInfo; SigOpSem; External; blockV; primV; ffiV; callsV; emitsV; haltsV; module SigOpInfo)
+open import Once.SigOp.Info using (SigOpInfo; SigOpSem; External; blockV; primV; ffiV; callsV; emitsV; haltsV; mk-info'; module SigOpInfo)
 open import Once.Arith.SigOp.AsBlock using (as-block; block-of; name-at; sem-at; prim-block)
 open import Once.Arith.SigOp.AsBlock using (Lifted; lifted)
 
@@ -54,9 +57,9 @@ blockSym d = once-symbol-path (canonical (("arith.block." ++ d) ∷ []))
 NotBlockSym : CanonicalName → Set
 NotBlockSym n = ∀ d → once-symbol-path n ≡ blockSym d → ⊥
 
--- ★ an external op's name is such
-ExtOK : ∀ {A B} → SigOpInfo A B → Set
-ExtOK si = External (SigOpInfo.sem si) → NotBlockSym (SigOpInfo.name si)
+-- ★ an external op's name is such, and it is declared in the signature `σ` (plan 0.111 S4)
+ExtOK : ISig → ∀ {A B} → SigOpInfo A B → Set
+ExtOK σ si = External (SigOpInfo.sem si) → NotBlockSym (SigOpInfo.name si) × DeclaredIn σ si
 
 ------------------------------------------------------------------------
 -- the block's name, as characters
@@ -85,35 +88,27 @@ word-nb c w d eq = subst (λ z → T (noDotB z)) (blk-chars d)
       (subst WordName (once-symbol-path-injective c (canonical (("arith.block." ++ d) ∷ [])) eq) w)))
 
 ------------------------------------------------------------------------
--- ★ the unlinked op's name (`Bridge.IR.Translate.unlinked-i`), and `as-block`
+-- ★ a declared op, and `as-block`
 ------------------------------------------------------------------------
 
--- two parts, the block's one
-unlinked-nb : NotBlockSym (canonical ("Generators" ∷ "unlinked" ∷ []))
-unlinked-nb d eq = two (cong CanonicalName.parts
-  (once-symbol-path-injective (canonical ("Generators" ∷ "unlinked" ∷ [])) (canonical (("arith.block." ++ d) ∷ [])) eq))
-  where
-    two : ("Generators" ∷ "unlinked" ∷ []) ≡ (("arith.block." ++ d) ∷ []) → ⊥
-    two e = tl (proj₂ (∷-injective e))
-      where
-        tl : ("unlinked" ∷ []) ≡ [] → ⊥
-        tl ()
+ext-declared : ∀ {σ : ISig} {A B} {si : SigOpInfo A B} {T} → ((showCanonical (SigOpInfo.name si) , T) ∈ σ) × WordName (SigOpInfo.name si) → Form si T → ExtOK σ si
+ext-declared {si = si} (m , w) f _ = word-nb (SigOpInfo.name si) w , (_ , m , w , f)
 
 private
-  -- an op as its block: a block or a primitive is internal, an external op keeps its name
-  at-block : ∀ {A B} (nm : CanonicalName) (s : SigOpSem A B) → (External s → NotBlockSym nm)
-           → External (sem-at s (block-of s)) → NotBlockSym (name-at nm (block-of s))
-  at-block nm (blockV e eA eB) h ()
-  at-block nm (primV p) h e = at-prim (prim-block p) e
+  -- an op as its block: a block or a primitive is internal, an external op is itself
+  at-block : ∀ {σ : ISig} {A B} (nm : CanonicalName) (s : SigOpSem A B) (bA : Base ∅ₖ A) (bB : Base ∅ₖ B) → ExtOK σ (mk-info' nm s bA bB)
+           → ExtOK σ (as-block (mk-info' nm s bA bB))
+  at-block nm (blockV e eA eB) bA bB h ()
+  at-block {σ} nm (primV p) bA bB h e = at-prim (prim-block p) e
     where
-      at-prim : (m : Maybe (Lifted _ _)) → External (sem-at (primV p) m) → NotBlockSym (name-at nm m)
-      at-prim nothing                 ()
+      at-prim : (m : Maybe (Lifted _ _)) → ExtOK σ (mk-info' (name-at nm m) (sem-at (primV p) m) bA bB)
+      at-prim nothing                  ()
       at-prim (just (lifted e′ eA eB)) ()
-  at-block nm ffiV       h e = h e
-  at-block nm callsV     h e = h e
-  at-block nm (emitsV x) h e = h e
-  at-block nm (haltsV x) h e = h e
+  at-block nm ffiV       bA bB h e = h e
+  at-block nm callsV     bA bB h e = h e
+  at-block nm (emitsV x) bA bB h e = h e
+  at-block nm (haltsV x) bA bB h e = h e
 
--- ★ `as-block` keeps an external op's name
-ext-as-block : ∀ {A B} (si : SigOpInfo A B) → ExtOK si → ExtOK (as-block si)
-ext-as-block si h = at-block (SigOpInfo.name si) (SigOpInfo.sem si) h
+-- ★ `as-block` keeps an external op
+ext-as-block : ∀ {σ : ISig} {A B} (si : SigOpInfo A B) → ExtOK σ si → ExtOK σ (as-block si)
+ext-as-block (mk-info' nm s bA bB) h = at-block nm s bA bB h
