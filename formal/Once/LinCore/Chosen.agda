@@ -33,10 +33,10 @@ import Once.LinCore.ApexSlot
 
 module Once.LinCore.Chosen where
 
-apex : ∀ (o : CanonicalName) {B : Backend} (A : ArchSim o B) (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
+apex : ∀ (o : CanonicalName) {B : Backend} (A : ArchSim o B) (rd : Once.LinCore.ApexSlot.SlotRounded o A) (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
        (bf : Once.LinCore.Bridge.Program.Build.Bridged (fs-numerics (ArchSim.FS A)) (Interp.sig (FrameSemantics.fs-interp (ArchSim.FS A))) tbl ir)
      → ApexImage A tbl ir bf
-apex o A tbl ir bf = Once.LinCore.ApexSlot.At.slot o A tbl ir bf
+apex o A rd tbl ir bf = Once.LinCore.ApexSlot.At.slot o A tbl ir bf (rd tbl ir bf)
 
 stack : ∀ (FS : FrameSemantics) (srcs : List CompiledSrc) {T : Type} (pm : T <: EffUU) → StackFacts FS srcs pm
 stack = Once.LinCore.ApexSlot.stack

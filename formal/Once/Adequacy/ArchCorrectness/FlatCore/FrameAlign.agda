@@ -18,7 +18,7 @@ open FrameSemantics using (frame-word)
 open import Once.Spec.Name using (CanonicalName)
 
 module Once.Adequacy.ArchCorrectness.FlatCore.FrameAlign (o : CanonicalName)
-  (FS : FrameSemantics) (slot-size : ℕ) (word-eq : frame-word FS ≡ slot-size) (A : ℕ) where
+  (FS : FrameSemantics) (slot-size : ℕ) (word-eq : frame-word FS ≡ slot-size) where
 
 open import Data.Bool.Base using (Bool; true; false)
 open import Data.Empty using (⊥; ⊥-elim)
@@ -42,10 +42,14 @@ open import Once.CCC.Machine.FrameFree using (FrameFreeI)
 open import Once.CCC.Machine.FrameStep {FS} using (frames; frame-step; FrameStep; kept; called; entered; returned; Enters; e-entry; e-start; Calls; c-clos; c-fn)
 open import Once.CCC.Machine.LeafPoints {FS} using (Multiple; Falls; Leaves; module Leaves)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RunContext o FS slot-size word-eq
+open import Once.Adequacy.ArchCorrectness.FlatCore.RunLow o FS slot-size word-eq using (RunLow; mkRunLow; LowView; at-check; at-image; low-view; image-at)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RunWF o FS slot-size word-eq
   using (PcView; pv-suc; pv-jump; pv-thunk; pv-ret; pv-start; pv-leave; pv-call; pv-call-fn; pcView
        ; JumpPost; jp-suc; jp-halt; jp-to; NotJmpI; RetMatch; rm-[]; rm-∷; module FrameWF; run-frame-wf-at; frame-op-absurd
        ; entry-link; run-link-nothing; fetch-zero)
+
+private
+  A = FrameSemantics.frame-align FS
 
 -- an aligned address
 Al : ℕ → Set
@@ -197,11 +201,10 @@ module Run {prog : AbstractTrace} (LF : Leaves A prog) where
               land (_ ∷ _) (rm-∷ _ _) (a ∷ as) = inv (any (leaf p) a) as
 
   -- ★★ every reached state
-  reach-aligned : (∀ fs → EntryLike fs → Al (frame-base (current-frame (falloc fs)))) → Emitted prog
-                → ∀ {fs} → Reachable prog 0 fs → Aligned fs
-  reach-aligned st em (reach-start fs el@(_ , _ , _ , nf , _ , _ , _ , _ , _ , fl , _) b0 _) =
-    re fl refl (inv (any _ (st fs el)) (subst (All (λ p → Al (frame-base (proj₁ p)))) (sym nf) []))
-  reach-aligned st em (reach-step i fs r ftq h) = step fs (mkRunAt em r) ftq (reach-aligned st em r)
+  reach-aligned : Emitted prog → ∀ {fs} → Reachable prog 0 fs → Aligned fs
+  reach-aligned em (reach-start fs (_ , _ , _ , nf , _ , _ , _ , _ , _ , fl , _ , al) b0 _) =
+    re fl refl (inv (any _ al) (subst (All (λ p → Al (frame-base (proj₁ p)))) (sym nf) []))
+  reach-aligned em (reach-step i fs r ftq h) = step fs (mkRunAt em r) ftq (reach-aligned em r)
 
   -- ★★★ at an external call's point
   sigop-aligned : ∀ {fs} → RunAt prog fs → Aligned fs → ∀ {X Y} (si : SigOpInfo X Y) → fetch prog (fpc fs) ≡ just (instr-sigop si)
@@ -209,3 +212,13 @@ module Run {prog : AbstractTrace} (LF : Leaves A prog) where
   sigop-aligned {fs} r I si ftq = top (run-link-nothing prog fs r (λ ℓ b e → absurd (trans (sym ftq) e))) (lf-sigop (fpc fs) si ftq) (hd I)
     where absurd : ∀ {X Y} {x : SigOpInfo X Y} {ℓ b} → just (instr-sigop x) ≡ just (instr-ctrl (c-entry ℓ b)) → ⊥
           absurd ()
+
+-- ★★★ the same, in the lowered image's run (the checks move the pcs alone)
+low-sigop-aligned : ∀ {prog fs} → RunLow prog fs → ∀ {X Y} (si : SigOpInfo X Y) → fetch prog (fpc fs) ≡ just (instr-sigop si)
+                  → Al (frame-base (current-frame (falloc fs)))
+low-sigop-aligned (mkRunLow src fs₀ p refl r refl pc) si ftq = go (low-view src fs₀ p pc ftq)
+  where
+    open Run (Emitted.em-leaves (run-emitted r)) using (reach-aligned; sigop-aligned)
+    go : LowView src fs₀ p (instr-sigop si) → Al (frame-base (current-frame (falloc fs₀)))
+    go (at-check k () _)
+    go (at-image y _ fy ey) = sigop-aligned r (reach-aligned (run-emitted r) (RunAt.run-reach r)) si (image-at {src} {fs₀} fy ey (λ _ _ ()))

@@ -19,7 +19,7 @@
 open import Once.Spec.Name using (CanonicalName)
 open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
 open import Data.Nat.Base using (ℕ)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; subst)
 
 module Once.LinCore.VCode.Image.Emitted (o : CanonicalName) (FS : FrameSemantics) (slot-size : ℕ)
                                 (word-eq : FrameSemantics.frame-word FS ≡ slot-size) where
@@ -30,11 +30,13 @@ open import Data.List.Relation.Unary.All using (All)
 open import Once.CCC.Machine.SMCore using (AbstractInstr; RegOps)
 open import Once.LinCore.Core.FlatTypes using (Lit)
 open import Once.CCC.FrameSemantics using (fs-numerics)
-open import Once.LinCore.VCode.Syntax (fs-numerics FS) using (VFun)
+open import Once.LinCore.VCode.Syntax (fs-numerics FS) using (VFun; module VFun)
 open import Once.LinCore.VCode.Check.Soundness (fs-numerics FS) using (targetsF; callsF)
 open import Once.LinCore.VCode.Image.EveryInstruction (fs-numerics FS) {FS} using (AllF)
 open import Once.LinCore.VCode.Image.EmittedFields (fs-numerics FS) {FS} using (LdC; SzI; CodeP; module E)
 open import Once.LinCore.VCode.Image.Guarded (fs-numerics FS) {FS} using (module G)
+open import Once.CCC.Machine.LeafPoints {FS} using (Rounded; rounded-leaves)
+import Once.LinCore.VCode.Image.FramesRounded
 import Once.LinCore.VCode.Compile.Emit
 import Once.Adequacy.ArchCorrectness.FlatCore.RunContext
 
@@ -42,6 +44,7 @@ module Em (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k 
   open Once.LinCore.VCode.Compile.Emit.Emit (fs-numerics FS) ldConst k ro using (progC; frOf)
   module EE = E ldConst ld k ro
   module GG = G ldConst ld k ro
+  module RR = Once.LinCore.VCode.Image.FramesRounded.R (fs-numerics FS) {FS} ldConst ld k ro
 
   -- ★ the VCode's facts `Emitted` reads, per function
   record VFacts (VP : List (VFun ℕ)) (f : VFun ℕ) : Set where
@@ -61,10 +64,16 @@ module Em (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k 
     cd : ∀ {VP} → All (VFacts VP) VP → All (AllF (CodeP VP)) VP
     cd = Data.List.Relation.Unary.All.map VFacts.codes
 
+  -- ★ its frames rounded (D772): the emission's alignment is the machine's
+  rounded : RegOps.align-1 ro ≡ FrameSemantics.frame-align FS → ∀ mainF VP → VFun.retw mainF ≡ 0 → All (λ f → VFun.retw f ≡ 1) VP
+          → Rounded (FrameSemantics.frame-align FS) (progC mainF VP)
+  rounded al mainF VP rm rs = subst (λ a → Rounded a (progC mainF VP)) al (RR.rounded mainF VP rm rs)
+
   -- ★★ the emitted program's `Emitted`
-  emitted : ∀ mainF VP → VFacts VP mainF → All (VFacts VP) VP
+  emitted : RegOps.align-1 ro ≡ FrameSemantics.frame-align FS → ∀ mainF VP → VFun.retw mainF ≡ 0 → All (λ f → VFun.retw f ≡ 1) VP
+          → VFacts VP mainF → All (VFacts VP) VP
           → Once.Adequacy.ArchCorrectness.FlatCore.RunContext.Emitted o FS slot-size word-eq (progC mainF VP)
-  emitted mainF VP fm fs = record
+  emitted al mainF VP rm rs fm fs = record
     { em-budget = frOf mainF
     ; em-zero   = EE.em-zero mainF VP
     ; em-start  = EE.em-start mainF VP
@@ -72,4 +81,5 @@ module Em (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k 
     ; em-alloc  = EE.em-alloc mainF VP (VFacts.sizes fm) (sz fs)
     ; em-calls  = EE.em-calls mainF VP (VFacts.calls fm) (cl fs)
     ; em-code   = EE.em-code mainF VP (VFacts.codes fm) (cd fs)
-    ; em-guard  = GG.em-guard mainF VP (VFacts.targets fm) (tg fs) }
+    ; em-guard  = GG.em-guard mainF VP (VFacts.targets fm) (tg fs)
+    ; em-leaves = rounded-leaves (rounded al mainF VP rm rs) }

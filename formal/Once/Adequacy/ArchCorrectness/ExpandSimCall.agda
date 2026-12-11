@@ -56,6 +56,7 @@ open import Once.CCC.Machine.Footprint using (HeapOpView; heapOpView; ho-alloc; 
 open import Once.CCC.Codegen.AllocOutline {FS} using (module Out; NotR; JumpsTo; RouI; ri-a; ri-f; rou; site-same)
 open import Once.Adequacy.ArchCorrectness.OutlineEmitted o FS slot-size word-eq using (emitted)
 import Once.Adequacy.ArchCorrectness.ExpandSim
+import Once.CCC.Machine.LeafPoints
 
 module _ (C : Classes) (small : 3 + count C ≤ rec-size)
          (in-range : ∀ k → cls C k < count C) (fits : ∀ k → k ≤ bsz C k)
@@ -66,7 +67,7 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
   open Out ks b rsv T
 
   module _ -- the image's
-           (em     : Emitted P) (snd : Sound P start)
+           (em     : Emitted P) (rd : Once.CCC.Machine.LeafPoints.Rounded {FS} (FrameSemantics.frame-align FS) P) (snd : Sound P start)
            (ks-pos : ∀ k → k ∈ ks → 1 ≤ k)
            (ks-sz  : ∀ k → k ∈ ks → Sz k)
            (sz     : ∀ q′ k → (fetch T q′ ≡ just (instr-alloc-heap k)) ⊎ (fetch T q′ ≡ just (instr-free-heap k)) → k ∈ ks)
@@ -117,7 +118,7 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
 
       -- the outlined image: emitted, its run sound
       em′ : Emitted P′
-      em′ = emitted ks b rsv T em ks-pos sz nc
+      em′ = emitted ks b rsv T em ks-pos sz nc rd
 
       snd′ : Sound P′ start
       snd′ = R.sound-start start refl refl refl refl G₁ (run-sound r₀ ((refl , refl) ∷ []))

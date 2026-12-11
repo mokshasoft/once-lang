@@ -77,7 +77,7 @@ private
 -- ★ x86-64
 x86-64-sim : ArchSim o Once.Target.X86-64.Backend.backend
 x86-64-sim = record
-  { FS = x86-64-frame-semantics ; slot-size = slot-size ; word-eq = refl
+  { FS = x86-64-frame-semantics ; slot-size = slot-size ; word-eq = refl ; align-eq = refl
   ; entry-frame = entry-frame-x86-64 ; entry-regs = entry-regs
   ; block-env = block-env
   ; ArithTable = x86-64-arith-table

@@ -17,8 +17,10 @@
 open import Once.Spec.Name using (CanonicalName)
 open import Once.Adequacy.ArchCorrectness.Interface using (ArchSim; module ArchSim)
 open import Once.Target.Backend using (Backend; module Backend)
+import Once.LinCore.ApexSlot
 
-module Once.LinCore.Top (o : CanonicalName) {B : Backend} (A : ArchSim o B) where
+module Once.LinCore.Top (o : CanonicalName) {B : Backend} (A : ArchSim o B)
+  (rd : Once.LinCore.ApexSlot.SlotRounded o A) where
 
 open import Data.List using (List; [])
 open import Data.Maybe using (just)
@@ -70,7 +72,7 @@ module Program (m : Resolved) (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit
               ; sd = subst (λ σ → Once.LinCore.Bridge.Program.Build.SrcsDecl (fs-numerics (ArchSim.FS A)) σ B₀.tl) ls B₀.sd }
 
   -- ★ the chosen lowering's image, with everything the apex reads of it (`Chosen.apex`, D533)
-  L = Once.LinCore.Chosen.apex o A tbl ir bf
+  L = Once.LinCore.Chosen.apex o A rd tbl ir bf
   module N = Once.LinCore.Apex.Arch.Image.NewImage o A tbl ir bf L
   module NF = Once.LinCore.Apex.Arch.File.NewImageF o A tbl ir bf L
 

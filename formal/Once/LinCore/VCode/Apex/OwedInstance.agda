@@ -67,6 +67,7 @@ open import Once.LinCore.CoreOpt.Rewrite fmt using (sumFold?; isAdd)
 open import Once.LinCore.CoreOpt.IsAdd fmt using (IsAdd; add-01; add-10; isAdd-inv)
 open import Once.LinCore.VCode.Layers fmt ans bw using (locOf)
 import Once.LinCore.VCode.Compile.Emit
+import Once.LinCore.VCode.Image.FunctionsWalk
 import Once.LinCore.VCode.Machine.FrameCoversCode
 import Once.LinCore.VCode.Sim.Relation
 import Once.LinCore.VCode.Sim.Base.MainEnd
@@ -184,69 +185,12 @@ module Made {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) where
   open ProgramW ds f (univ ds f) refl using (U; ncty; blocks-all)
   open ProgramV ds f (univ ds f) refl using (funsOf; mainV)
-  open Lowering U ncty using (mkFun; lowBlock; sumFoldFun; sumFoldOr; blockFun; tramp; tfun; trampCm; trampFm)
   open In U using (BIn)
   open Once.LinCore.VCode.Machine.FrameCoversCode.F fmt bw {FS} ldConst fr using (Made)
 
-  made-mk : ∀ x ps r → Made (mkFun x ps r)
-  made-mk x ps r = refl
-
-  made-low : ∀ {σ} j (κ : Key σ) ev → Made (lowBlock j κ ev)
-  made-low {bsig nothing A B}  j κ ev = refl
-  made-low {bsig (just E) A B} j κ ev = refl
-
-  made-sum : ∀ j wE wC r → Made (sumFoldFun j wE wC r)
-  made-sum j wE wC (c , s , h) = refl
-
-  made-or : ∀ {Γ′} (ds′ : Defs Γ′) j F {E A} alg ev (m : Maybe _) → Made (sumFoldOr ds′ j F {E} {A} alg ev m)
-  made-or ds′ j F {E} alg ev (just r) = made-sum j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) r
-  made-or ds′ j F alg ev nothing  = made-low j (kfold ds′ F alg) ev
-
-  made-block : ∀ {σ} j (κ : Key σ) ev → Made (blockFun j κ ev)
-  made-block j (kfold ds′ F alg) ev       = made-or ds′ j F alg ev (sumFold? F alg)
-  made-block j κ@(kbody1 _ _ _) ev        = made-low j κ ev
-  made-block j κ@(kbodyω _ _ _) ev        = made-low j κ ev
-  made-block j κ@(kbfold _ _ _ _) ev      = made-low j κ ev
-  made-block j κ@(kobs _ _ _) ev          = made-low j κ ev
-  made-block j κ@(kcopy _) ev             = made-low j κ ev
-  made-block j κ@(kfree _) ev             = made-low j κ ev
-  made-block j κ@(ktr1 _ _ _) ev          = made-low j κ ev
-  made-block j κ@(ktrω _ _ _) ev          = made-low j κ ev
-  made-block j κ@(ktro _ _ _) ev          = made-low j κ ev
-  made-block j κ@(ktrc _ _) ev            = made-low j κ ev
-  made-block j κ@(ktrf _ _) ev            = made-low j κ ev
-
-  private
-    all-if : ∀ (b : Bool) {xs : List (VFun ℕ)} → All Made xs → All Made (if b then xs else [])
-    all-if true  a = a
-    all-if false a = []
-
-  -- (G1) a cell's copy or free trampoline, its type flat or not
-  made-trC : ∀ j T₀ m → Made (trampCm j T₀ m)
-  made-trC j T₀ nothing  = refl
-  made-trC j T₀ (just _) = refl
-
-  made-trF : ∀ j T₀ m → Made (trampFm j T₀ m)
-  made-trF j T₀ nothing  = refl
-  made-trF j T₀ (just _) = refl
-
-  made-tramp : ∀ {σ} j (κ : Key σ) → All Made (tramp j κ)
-  made-tramp j (kbody1 _ _ _)   = refl ∷ []
-  made-tramp j (kbodyω _ _ _)   = refl ∷ []
-  made-tramp j (kobs _ _ _)     = refl ∷ []
-  made-tramp j (kcopy T₀)       = all-if _ (made-trC j T₀ (flatK? (kcopy T₀)) ∷ [])
-  made-tramp j (kfree T₀)       = all-if _ (made-trF j T₀ (flatK? (kfree T₀)) ∷ [])
-  made-tramp j (kfold _ _ _)    = []
-  made-tramp j (kbfold _ _ _ _) = []
-  made-tramp j (ktr1 _ _ _)     = []
-  made-tramp j (ktrω _ _ _)     = []
-  made-tramp j (ktro _ _ _)     = []
-  made-tramp j (ktrc _ _)       = []
-  made-tramp j (ktrf _ _)       = []
-
+  -- (the walk over the program's functions: `VCode.Image.FunctionsWalk`)
   made-funs : ∀ ks (es : All BIn ks) j → All Made (funsOf ks es j)
-  made-funs []             []       j = []
-  made-funs ((σ , κ) ∷ ks) (e ∷ es) j = made-block j κ e ∷ ++⁺ (made-tramp j κ) (made-funs ks es (suc j))
+  made-funs = Once.LinCore.VCode.Image.FunctionsWalk.Walk.q-funs fmt bw ds f Made (λ _ _ _ _ → refl)
 
   -- ★★ o-made, at `Pv = VCode.Lowering.FindFunction.FB.Prog` (= `mainV ∷ funsOf (allK U) blocks-all 0`)
   made-prog : All Made (mainV ∷ funsOf (allK U) blocks-all 0)

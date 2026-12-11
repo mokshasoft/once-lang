@@ -86,7 +86,7 @@ open FrameSemantics using (frame-base)
 open import Data.Unit.Base using (tt)
 open import Data.Nat.Base using (_+_; _*_; _<_; z≤n; s≤s; suc; zero)
 open import Data.Nat.Properties using (+-comm; +-assoc; ≤-refl; ≤-reflexive; m≤m+n; *-cancelʳ-≡; +-cancelˡ-≡; +-monoʳ-<; *-monoˡ-<; m<m+n)
-open import Once.Memory.RuntimeContract using (HostContract; module HostContract; aligned-to)
+open import Once.Memory.RuntimeContract using (HostContract; module HostContract)
 open import Once.Spec.ABI using (module Convention)
 open import Once.Target.RiscV64.ABI using (lp64-riscv64)
 -- D100: the assembler's precondition (distinct emitted local labels), threaded
@@ -308,8 +308,8 @@ entry-like B = refl , refl , refl , refl , refl
              , no-ptr
              , refl
              , no-lit
-             -- the Host's stack pointer is at a whole word (plan 0.111 S4)
-             , aligned-to (Convention.sp-align-words lp64-riscv64 , refl) (HostContract.top-aligned host)
+             -- the Host's stack pointer is aligned (D772) (plan 0.111 S4)
+             , HostContract.top-aligned host
   where
     no-ptr : ∀ (r : AbstractReg) (loc : _) → readReg (regs entry-s) r ≡ SV-Ptr loc → _
     no-ptr Input1  loc ()

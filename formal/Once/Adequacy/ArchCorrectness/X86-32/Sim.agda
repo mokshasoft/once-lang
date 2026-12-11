@@ -79,7 +79,7 @@ private
 -- ★ x86-32
 x86-32-sim : ArchSim o Once.Target.X86-32.Backend.backend
 x86-32-sim = record
-  { FS = x86-32-frame-semantics ; slot-size = slot-size ; word-eq = refl
+  { FS = x86-32-frame-semantics ; slot-size = slot-size ; word-eq = refl ; align-eq = refl
   ; entry-frame = entry-frame-x86-32 ; entry-regs = entry-regs
   ; block-env = block-env
   ; ArithTable = x86-32-arith-table

@@ -60,7 +60,7 @@ opaque
         → ApexImageV A tbl ir bf cim → ImageCore A tbl ir bf
   coreV tbl ir bf L = record
     { budget = LV.budget ; tail = LV.tail ; flat-sound = LV.flat-sound ; flat-ir = LV.flat-ir ; emitted = LF.emitted
-    ; named-op = LF.named-op ; no-lrec = LF.no-lrec ; no-srec = LF.no-srec ; sym-inv = LF.sym-inv }
+    ; rounded = LF.rounded ; named-op = LF.named-op ; no-lrec = LF.no-lrec ; no-srec = LF.no-srec ; sym-inv = LF.sym-inv }
     where module LV = ApexImageV L
           module LF = ImgFactsV (ApexImageV.facts L)
 

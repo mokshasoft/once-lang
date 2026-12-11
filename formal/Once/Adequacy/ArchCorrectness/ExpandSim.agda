@@ -53,6 +53,7 @@ open import Once.Adequacy.ArchCorrectness.FlatCore.RunWF o FS slot-size word-eq
 open import Once.CCC.Machine.FlatStoreWF FS using (FlatWF; sv-below; flat-wf-step; cl-step)
 import Once.CCC.Codegen.AllocExpandEmitted
 import Once.CCC.Codegen.AllocExpandEvents
+import Once.CCC.Codegen.AllocExpandLeaves
 import Once.CCC.Codegen.AllocExpandStart
 
 module _ (C : Classes) (small : 3 + count C ≤ rec-size)
@@ -122,7 +123,9 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
     sim-exp : ArithTable (room-checks E) env → FlatShows FS P start q
             → Machine.trace (δ env (compile (room-checks E))) init ⊑ᵗ⟨ _≡_ ⟩ ⟦ just q ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)
     sim-exp tb fl = sim q b rsv (setup C ++ expand-from C 1 tail) env
-                        (Cd.Em.emitted o slot-size word-eq P em) tb (St.sound-start refl refl) shows
+                        (Cd.Em.emitted o slot-size word-eq P em
+                          (Once.CCC.Codegen.AllocExpandLeaves.leaves {FS} C small in-range fits (FrameSemantics.frame-align FS) P (Emitted.em-leaves em) (Emitted.em-alloc em)
+                             (Once.CCC.Codegen.AllocExpandLeaves.img-labels {FS} {P} img jmp-lbl br-lbl brr-lbl))) tb (St.sound-start refl refl) shows
       where
         shows : FlatShows FS E start q
         shows k = let (N , e , c) = fl k ; (m , ee , ec) = St.ev-start N

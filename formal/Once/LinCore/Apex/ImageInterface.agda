@@ -45,6 +45,7 @@ open import Once.Compile.Main using (EffUU)
 open import Once.Compile.Source using (CompiledSrc)
 open import Once.Adequacy.RewriteOwned using (Named)
 import Once.Adequacy.ArchCorrectness.FlatCore.RunContext
+import Once.CCC.Machine.LeafPoints
 import Once.LinCore.Bridge.Program.Build
 import Once.LinCore.Compile.ImageAndFile
 import Once.LinCore.Resources.StackBound
@@ -104,6 +105,8 @@ module _ {o : CanonicalName} {B : Backend} (A : ArchSim o B) (tbl : List IRFun) 
       flat-sound : FlatStepsAPI.Sound {FS} (shaped budget tail) (ArchSim.start A)
       flat-ir    : FlatShows FS (shaped budget tail) (ArchSim.start A) (irProgram tbl ir)
       emitted : Emitted (shaped budget tail)
+      -- (its frames rounded, D772)
+      rounded : Once.CCC.Machine.LeafPoints.Rounded {FS} (FrameSemantics.frame-align FS) (shaped budget tail)
       named-op : ∀ {X Y} (si : SigOpInfo X Y) → instr-sigop si ∈ room-checks (shaped budget tail)
                → Named (Once.LinCore.Compile.ImageAndFile.blocksAt (fs-numerics FS) BF.tl BF.mpm) si
       no-lrec  : ∀ k w r → fetch (shaped budget tail) k ≡ just (instr-load (s-word (p-rec w)) r) → ⊥
@@ -128,6 +131,8 @@ module _ {o : CanonicalName} {B : Backend} (A : ArchSim o B) (tbl : List IRFun) 
 
       -- ★ what the arch layer reads of it (`Emitted`)
       emitted : Emitted (shaped budget tail)
+      -- (its frames rounded, D772)
+      rounded : Once.CCC.Machine.LeafPoints.Rounded {FS} (FrameSemantics.frame-align FS) (shaped budget tail)
 
       -- ★ every op call, room-checked, names one of the program's blocks (the arith table)
       named-op : ∀ {X Y} (si : SigOpInfo X Y) → instr-sigop si ∈ room-checks (shaped budget tail)
@@ -152,7 +157,7 @@ module _ {o : CanonicalName} {B : Backend} (A : ArchSim o B) (tbl : List IRFun) 
   opaque
     apexCore : ApexImage → ImageCore
     apexCore L = record { budget = LI.budget ; tail = LI.tail ; flat-sound = LI.flat-sound ; flat-ir = LI.flat-ir
-                        ; emitted = LI.emitted ; named-op = LI.named-op ; no-lrec = LI.no-lrec ; no-srec = LI.no-srec
+                        ; emitted = LI.emitted ; rounded = LI.rounded ; named-op = LI.named-op ; no-lrec = LI.no-lrec ; no-srec = LI.no-srec
                         ; sym-inv = LI.sym-inv }
       where module LI = ApexImage L
 

@@ -279,3 +279,30 @@ module _ (C : Classes) where
         sigop : ∀ {k j} (f : Fr k j) → (fetch P (From.n f) ≡ just j) ⊎ Gen j → ∀ {X Y} (si : SigOpInfo X Y) → j ≡ instr-sigop si → leafE k ≡ false
         sigop f (inj₁ fP) si refl = trans (leaf-at f) (L.lf-sigop (From.n f) si fP)
         sigop f (inj₂ ()) si refl
+
+-- every label an image names is no expansion's, kind by kind (as `ExpandSim` has it)
+img-labels : ∀ {P : AbstractTrace}
+           → (∀ n m → fetch P n ≡ just (instr-ctrl (c-label m)) → ImgL m)
+           → (∀ n m → fetch P n ≡ just (instr-ctrl (c-jmp m)) → ImgL m)
+           → (∀ n m → fetch P n ≡ just (instr-ctrl (c-branch-tag-zero m)) → ImgL m)
+           → (∀ n r z m → fetch P n ≡ just (instr-ctrl (c-branch-reg r z m)) → ImgL m)
+           → ∀ n i l → fetch P n ≡ just i → once-label-of i ≡ just l → ImgL l
+img-labels a b c d n (instr-ctrl (c-label m))           .m f refl = a n m f
+img-labels a b c d n (instr-ctrl (c-jmp m))             .m f refl = b n m f
+img-labels a b c d n (instr-ctrl (c-branch-tag-zero m)) .m f refl = c n m f
+img-labels a b c d n (instr-ctrl (c-branch-reg r z m))  .m f refl = d n r z m f
+img-labels a b c d n (instr-ctrl (c-entry _ _)) l f ()
+img-labels a b c d n (instr-ctrl (c-ret _))     l f ()
+img-labels a b c d n (instr-ctrl (c-call-fn _)) l f ()
+img-labels a b c d n (instr-ctrl (c-start _ _)) l f ()
+img-labels a b c d n (instr-ctrl c-leave)       l f ()
+img-labels a b c d n (instr-load _ _)           l f ()
+img-labels a b c d n (instr-store _ _)          l f ()
+img-labels a b c d n instr-call-closure         l f ()
+img-labels a b c d n (instr-sigop _)            l f ()
+img-labels a b c d n instr-save-closure-reg     l f ()
+img-labels a b c d n (instr-alloc-heap _)       l f ()
+img-labels a b c d n (instr-reg-op _)           l f ()
+img-labels a b c d n (instr-free-heap _)        l f ()
+img-labels a b c d n (instr-free-chain _)       l f ()
+img-labels a b c d n (instr-room _)             l f ()

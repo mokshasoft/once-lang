@@ -39,6 +39,7 @@ open import Once.Adequacy.RewriteOwned using (Named)
 open import Once.LinCore.Compile.Loader using (bw)
 open import Once.LinCore.Apex.ImageInterface using (ApexImage; shaped)
 import Once.Adequacy.ArchCorrectness.FlatCore.RunContext
+import Once.CCC.Machine.LeafPoints
 import Once.LinCore.Bridge.Program.Build
 import Once.LinCore.Compile.ImageAndFile
 import Once.LinCore.ImageSyms
@@ -75,6 +76,7 @@ module _ {o : CanonicalName} {B : Backend} (A : ArchSim o B) (tbl : List IRFun) 
       -- ★ the image's facts (as `Apex.ImageInterface`'s)
       image-eq : shaped budget tail ≡ Once.LinCore.Compile.ImageAndFile.imageAt (fs-numerics FS) (FrameSemantics.fs-gp FS) BF.tl BF.mpm
       emitted  : Emitted (shaped budget tail)
+      rounded  : Once.CCC.Machine.LeafPoints.Rounded {FS} (FrameSemantics.frame-align FS) (shaped budget tail)
       named-op : ∀ {X Y} (si : SigOpInfo X Y) → instr-sigop si ∈ room-checks (shaped budget tail)
                → Named (Once.LinCore.Compile.ImageAndFile.blocksAt (fs-numerics FS) BF.tl BF.mpm) si
       no-lrec  : ∀ k w r → fetch (shaped budget tail) k ≡ just (instr-load (s-word (p-rec w)) r) → ⊥
@@ -88,5 +90,5 @@ module _ {o : CanonicalName} {B : Backend} (A : ArchSim o B) (tbl : List IRFun) 
     { budget = budget ; tail = tail ; image-eq = image-eq
     ; flat-sound = subst₂ (FlatStepsAPI.Sound {FS}) low-image low-start (XL.flat-sound lowered)
     ; flat-ir    = subst₂ (λ im s → FlatShows FS im s (irProgram tbl ir)) low-image low-start (XL.flat-ir lowered)
-    ; emitted = emitted ; named-op = named-op ; no-lrec = no-lrec ; no-srec = no-srec ; sym-inv = sym-inv }
+    ; emitted = emitted ; rounded = rounded ; named-op = named-op ; no-lrec = no-lrec ; no-srec = no-srec ; sym-inv = sym-inv }
     where open Obligations ob

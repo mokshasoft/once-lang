@@ -46,6 +46,8 @@ open FlatMachine {FS} using (fetch; find-fn; find-thunk; find-entry)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RunContext o FS slot-size word-eq using (Emitted; module Emitted; GuardAt)
 open import Once.CCC.Codegen.AllocExpand using (site-call; site-none; prim-routines; skip; skip-label)
 open import Once.CCC.Machine.Footprint using (HeapOpView; heapOpView; ho-alloc; ho-free; ho-chain; ho-none)
+import Once.CCC.Codegen.AllocOutlineLeaves
+open import Once.CCC.Machine.LeafPoints {FS} using (Rounded)
 open import Once.CCC.Codegen.AllocOutline {FS} using (site-same; NotR; RouI; rou; rou-guard; module Out)
 
 private
@@ -112,8 +114,8 @@ module _ (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
       skip-all qj qr ql = qj ∷ Data.List.Relation.Unary.All.Properties.++⁺ qr (ql ∷ [])
 
     -- ★ the outlined program is emitted
-    emitted : Emitted P′
-    emitted = record
+    emitted : Rounded (FrameSemantics.frame-align FS) P → Emitted P′
+    emitted rd = record
       { em-budget = E.em-budget
       ; em-zero   = E.em-zero
       ; em-start  = start
@@ -122,6 +124,7 @@ module _ (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
       ; em-calls  = calls
       ; em-code   = code
       ; em-guard  = guard
+      ; em-leaves = Once.CCC.Codegen.AllocOutlineLeaves.leaves {FS} ks b rsv T rd
       }
       where
         start : ∀ k b′ rsv → fetch P′ k ≡ just (instr-ctrl (c-start b′ rsv)) → k ≡ 0

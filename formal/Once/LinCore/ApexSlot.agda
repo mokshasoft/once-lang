@@ -43,6 +43,7 @@ import Once.LinCore.ImageSyms
 import Once.LinCore.StackImage
 import Once.LinCore.Image.Universe
 import Once.LinCore.ApexOf
+import Once.CCC.Machine.LeafPoints
 
 module Once.LinCore.ApexSlot where
 
@@ -90,18 +91,26 @@ module At (o : CanonicalName) {B : Backend} (A : ArchSim o B) (tbl : List IRFun)
   Lw = IT.XT.TP.Lw (λ v → ML.ld v image) XL.decl
 
   -- ★ its obligations (D538: the route any lowering takes, `ApexOf`)
-  obligations : Once.LinCore.ApexOf.Obligations A tbl ir bf
-  obligations = record
+  obligations : Once.CCC.Machine.LeafPoints.Rounded {FS} (FrameSemantics.frame-align FS) image → Once.LinCore.ApexOf.Obligations A tbl ir bf
+  obligations rd = record
     { budget = IA.em-budget ; tail = IA.tail ; image-eq = refl
     ; lowered = Lw ; low-image = refl ; low-start = refl
     ; emitted = record
         { em-budget = IA.em-budget ; em-zero = IAF.em-zero ; em-start = IAF.em-start
         ; em-image = IA.em-image ; em-alloc = IA.em-alloc
         ; em-calls = IAF.em-calls ; em-code = IAF.em-code
-        ; em-guard = IG.em-guard }
+        ; em-guard = IG.em-guard ; em-leaves = Once.CCC.Machine.LeafPoints.rounded-leaves {FS} rd }
+    ; rounded = rd
     ; named-op = λ si m → Once.LinCore.ImageOwned.named-call (fs-numerics FS) bw U IT.canon si (IA.sigops si m)
     ; no-lrec = IAF.no-lrec ; no-srec = IAF.no-srec
     ; sym-inv = IS.sym-inv }
 
-  slot : ApexImage A tbl ir bf
-  slot = Once.LinCore.ApexOf.apexOf A tbl ir bf obligations
+  slot : Once.CCC.Machine.LeafPoints.Rounded {FS} (FrameSemantics.frame-align FS) image → ApexImage A tbl ir bf
+  slot rd = Once.LinCore.ApexOf.apexOf A tbl ir bf (obligations rd)
+
+-- ★ what this lowering does not do (D772): it does not round its frames, so on it the stack pointer is not
+-- aligned at an external call wherever the target asks for more than a word. A hypothesis of the slot path's
+-- theorems, false of most programs there; `--vcode` rounds (`VCode.Image.FramesRounded`), and is what
+-- `Certified` is about (D770).
+SlotRounded : ∀ (o : CanonicalName) {B : Backend} (A : ArchSim o B) → Set
+SlotRounded o A = ∀ tbl ir bf → Once.CCC.Machine.LeafPoints.Rounded {ArchSim.FS A} (FrameSemantics.frame-align (ArchSim.FS A)) (At.image o A tbl ir bf)

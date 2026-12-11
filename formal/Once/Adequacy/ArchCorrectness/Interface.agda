@@ -92,6 +92,8 @@ record ArchSim (o : CanonicalName) (B : Backend) : Set₁ where
     FS          : FrameSemantics
     slot-size   : ℕ
     word-eq     : FrameSemantics.frame-word FS ≡ slot-size
+    -- the backend's frames are rounded for the machine's stack alignment (D772)
+    align-eq    : RegOps.align-1 (Backend.reg-ops B) ≡ FrameSemantics.frame-align FS
     entry-frame : FrameSemantics.Frame FS
     entry-regs  : Registers FS
 

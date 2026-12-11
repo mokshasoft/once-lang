@@ -41,6 +41,8 @@ open import Once.LinCore.VCode.Image.EmittedFields (fs-numerics FS) {FS} using (
 open import Once.LinCore.Apex.ImageInterface using (shaped)
 import Once.LinCore.VCode.Shape.Program
 import Once.LinCore.VCode.Image.Emitted
+import Once.LinCore.VCode.Image.FunctionsWalk
+import Once.CCC.Machine.LeafPoints
 import Once.LinCore.VCode.Compile.Emit
 import Once.Adequacy.ArchCorrectness.FlatCore.RunContext
 
@@ -85,12 +87,23 @@ module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b �
     vfs []       []       []       []       = []
     vfs (g ∷ gs) (h ∷ hs) (s ∷ ss) (c ∷ cs) = vf h s c ∷ vfs gs hs ss cs
 
+  -- every function but main is entered by a call
+  private
+    entered : All (λ g → VFun.retw g ≡ 1) VP
+    entered = Once.LinCore.VCode.Image.FunctionsWalk.Entered.funs-entered (fs-numerics FS) bw ds f _ es 0
+
   -- ★★ the image's `Emitted`, from O1–O3 (`LS`, `LR`: every function's shape; `SM`: main's) and `Owed`
   emitted : SG.LowShE → SG.LowRetE → SG.ShapeE mainV → Owed
+          → RegOps.align-1 ro ≡ FrameSemantics.frame-align FS
           → Once.Adequacy.ArchCorrectness.FlatCore.RunContext.Emitted o FS slot-size word-eq image
-  emitted LS LR SM ow =
-    EM.emitted mainV VP (vf SM (Owed.sizes-main ow) (Owed.codes-main ow))
+  emitted LS LR SM ow al =
+    EM.emitted al mainV VP refl entered (vf SM (Owed.sizes-main ow) (Owed.codes-main ow))
                (vfs VP (SG.all-shape-of LS LR) (Owed.sizes ow) (Owed.codes ow))
+
+  -- ★ its frames rounded
+  rounded : RegOps.align-1 ro ≡ FrameSemantics.frame-align FS
+          → Once.CCC.Machine.LeafPoints.Rounded {FS} (FrameSemantics.frame-align FS) image
+  rounded al = EM.rounded al mainV VP refl entered
 
   -- ★ no record word (any emitted program)
   no-lrec : ∀ p w r → fetch image p ≡ just (instr-load (s-word (p-rec w)) r) → ⊥

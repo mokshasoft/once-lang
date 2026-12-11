@@ -75,7 +75,7 @@ open import Once.CCC.Target.X86-32.AbstractToX86-32 using (slot-to-disp)
 open import Data.Empty using (⊥)
 open import Data.Nat.Base using (_*_)
 open import Data.Nat.Properties using (+-comm; +-assoc; ≤-refl; ≤-reflexive; m≤m+n; *-cancelʳ-≡; +-cancelˡ-≡; +-monoʳ-<; *-monoˡ-<; m<m+n)
-open import Once.Memory.RuntimeContract using (HostContract; module HostContract; aligned-to)
+open import Once.Memory.RuntimeContract using (HostContract; module HostContract)
 open import Once.Spec.ABI using (module Convention)
 open import Once.Target.X86-32.ABI using (fastcall-i386)
 open import Once.Adequacy.CPU.X86-32 using (arch-semantics)
@@ -380,8 +380,8 @@ entry-like B = refl , refl , refl , refl , refl
              , refl
              -- no register holds a literal either (D397's word range starts)
              , no-lit
-             -- the Host's stack pointer is at a whole word (plan 0.111 S4)
-             , aligned-to (Convention.sp-align-words fastcall-i386 , refl) (HostContract.top-aligned host)
+             -- the Host's stack pointer is aligned (D772) (plan 0.111 S4)
+             , HostContract.top-aligned host
   where no-ptr : ∀ (r : AbstractReg) loc
                → readReg (regs entry-s) r ≡ SV-Ptr loc → ⊥
         no-ptr Input1  loc ()

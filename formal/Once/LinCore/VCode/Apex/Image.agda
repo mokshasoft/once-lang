@@ -44,6 +44,7 @@ open import Once.Adequacy.RewriteOwned using (Named)
 open import Once.LinCore.Compile.Loader using (bw)
 open import Once.LinCore.Apex.ImageInterface using (shaped)
 import Once.Adequacy.ArchCorrectness.FlatCore.RunContext
+import Once.CCC.Machine.LeafPoints
 import Once.CCC.Codegen.AllocExpandClasses
 import Once.LinCore.Bridge.Program.Build
 import Once.LinCore.Compile.ImageAndFile
@@ -86,6 +87,8 @@ module _ {o : CanonicalName} {B : Backend} (A : ArchSim o B) (tbl : List IRFun) 
       image-eq : shaped budget tail ≡ cim
       -- ★ what the arch layer reads of it
       emitted  : Emitted (shaped budget tail)
+      -- ★ its frames rounded (D772)
+      rounded  : Once.CCC.Machine.LeafPoints.Rounded {FS} (FrameSemantics.frame-align FS) (shaped budget tail)
       -- ★ every op call, room-checked, names one of the file's blocks
       named-op : ∀ {X Y} (si : SigOpInfo X Y) → instr-sigop si ∈ room-checks (shaped budget tail) → Named bsV si
       -- ★ no record word moves (`ExpandSim`)

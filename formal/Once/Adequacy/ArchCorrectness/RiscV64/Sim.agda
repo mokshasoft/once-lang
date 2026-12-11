@@ -79,7 +79,7 @@ private
 -- ★ riscv64
 riscv64-sim : ArchSim o Once.Target.RiscV64.Backend.backend
 riscv64-sim = record
-  { FS = rv64-frame-semantics ; slot-size = slot-size ; word-eq = refl
+  { FS = rv64-frame-semantics ; slot-size = slot-size ; word-eq = refl ; align-eq = refl
   ; entry-frame = entry-frame-riscv64 ; entry-regs = entry-regs
   ; block-env = block-env
   ; ArithTable = riscv64-arith-table

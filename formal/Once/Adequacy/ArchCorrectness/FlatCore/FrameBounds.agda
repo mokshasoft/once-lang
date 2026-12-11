@@ -4,7 +4,7 @@
 ------------------------------------------------------------------------
 -- Once.Adequacy.ArchCorrectness.FlatCore.FrameBounds — WHERE THE LIVE FRAMES
 -- OF A RUN ARE (plan 0.111 S4): each at a whole word, its slots ending at or
--- below the loader's stack pointer (or it starts at 0, which no frame of a run
+-- below the Host's stack pointer (or it starts at 0, which no frame of a run
 -- above the heap does). So a live slot is a word of the program's stack, which
 -- an external callee keeps (`Spec.ABI.Call.Frame.memory`).
 ------------------------------------------------------------------------
@@ -21,7 +21,7 @@ module Once.Adequacy.ArchCorrectness.FlatCore.FrameBounds (o : CanonicalName)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Base using ([])
 open import Data.Nat.Base using (_+_; _*_; _∸_; _≤_)
-open import Data.Nat.Properties using (*-distribʳ-∸; *-monoˡ-≤; +-monoʳ-≤; m∸n+n≡m; m≤n⇒m∸n≡0; m+n≤o⇒m≤o; ≤-trans; ≤-reflexive; ≤-total; +-identityʳ)
+open import Data.Nat.Properties using (*-assoc; *-distribʳ-∸; *-monoˡ-≤; +-monoʳ-≤; m∸n+n≡m; m≤n⇒m∸n≡0; m+n≤o⇒m≤o; ≤-trans; ≤-reflexive; ≤-total; +-identityʳ)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality.Core using (refl; sym; trans; cong; subst)
@@ -70,16 +70,20 @@ in-shifts T f b n m le (sl , bd) =
     subst Slot (sym (base-at f n)) (slot-∸ n sl)
   , subst (λ x → x ≡ 0 ⊎ x + m * slot-size ≤ T) (sym (base-at f n)) (down (frame-base f) n m le (base≤ (frame-base f) b bd))
 
--- THE LIVE FRAMES of a state, under the base of some frame (the loader's)
+-- THE LIVE FRAMES of a state, under the base of some frame (the start's)
 FramesIn : FlatState → Set
 FramesIn fs = Σ Frame (λ top → All (In (frame-base top)) (frames (falloc fs)))
 
 reach-frames : ∀ {prog fs} → Reachable prog 0 fs → FramesIn fs
 reach-frames (reach-start fs (_ , _ , _ , nf , _ , _ , _ , _ , _ , _ , _ , sl) b0 _) =
     AllocState.current-frame (falloc fs)
-  , (sl , inj₂ (≤-reflexive (trans (cong (λ b → base + b * slot-size) b0) (+-identityʳ base))))
+  , (whole sl , inj₂ (≤-reflexive (trans (cong (λ b → base + b * slot-size) b0) (+-identityʳ base))))
     ∷ subst (All (In base)) (sym nf) []
-  where base = frame-base (AllocState.current-frame (falloc fs))
+  where
+    base = frame-base (AllocState.current-frame (falloc fs))
+    -- aligned, so at a whole word
+    whole : ∀ {x m} → Σ ℕ (λ k → x ≡ k * (m * slot-size)) → Slot x
+    whole {m = m} (k , e) = k * m , trans e (sym (*-assoc k m slot-size))
 reach-frames {prog} (reach-step i fs r _ _) =
   let (top , L) = reach-frames r in top , Keep.step-live (In (frame-base top)) (in-shifts (frame-base top)) i prog fs L
 
