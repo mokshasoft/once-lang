@@ -39,7 +39,7 @@ open import Data.Maybe.Base using (Maybe; just)
 import Data.Maybe.Relation.Unary.All as MA
 open import Data.Nat.Base using (zero; _+_; _*_; s≤s; z≤n)
 open import Data.Nat.Properties using (+-comm; +-assoc; ≤-trans)
-open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.String.Base using (String)
 open import Data.Sum.Base using (inj₁)
 open import Relation.Binary.PropositionalEquality.Core using (refl; sym; trans; cong; cong₂)
@@ -58,7 +58,8 @@ import Once.Spec.ABI
 open import Once.Spec.ABI using (place; by-ref)
 import Once.Spec.Signature as S
 open S using (BTy)
-open import Once.Spec.Type using (Base; ∅ₖ; b-var; b-*; b-+)
+import Once.Spec.Type as T
+open import Once.Spec.Type using (Base; ∅ₖ; b-var; b-Unit; b-Void; b-Int; b-Float; b-*; b-+)
 open import Once.Target.Arch using (arch-numerics; x86-64)
 open import Once.Target.Symbol using (once-symbol-path)
 open import Once.Target.X86-64.ABI using (sysv-x86-64)
@@ -112,6 +113,16 @@ module Owed64 = EO o FS machine sysv-x86-64 (arch-numerics x86-64) x86-64-roles 
   (RuntimeContract.stack-upper x86-64-runtime) (λ le → inj₁ (z≤n , le)) in-stack
   using (Meant; Steps; module Steps; external)
 open Owed64 using (Meant; Steps; external)
+
+-- a SigOp's codomain is a Spec type's
+typed : ∀ {B} → Base ∅ₖ B → Σ BTy λ b → S.⌜_⌝ {0} b ≡ B
+typed (b-var {i = ()} _)
+typed b-Unit    = S.unit , refl
+typed b-Void    = S.void , refl
+typed b-Int     = S.int , refl
+typed b-Float   = S.float , refl
+typed (b-* a b) = proj₁ (typed a) S.* proj₁ (typed b) , cong₂ T._*_ (proj₂ (typed a)) (proj₂ (typed b))
+typed (b-+ a b) = proj₁ (typed a) S.+ proj₁ (typed b) , cong₂ T._+_ (proj₂ (typed a)) (proj₂ (typed b))
 
 ------------------------------------------------------------------------
 -- THE CALL: past the move of a block answer's destination into `rsi`

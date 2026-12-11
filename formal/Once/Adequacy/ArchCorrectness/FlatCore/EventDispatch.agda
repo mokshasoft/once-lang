@@ -1071,7 +1071,7 @@ module Dispatch (sup : Supply) where
                  → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
                        (event-of (instr-sigop si) fs ▹ flat-events n prog (flat-exec-instr (instr-sigop si) prog fs)) (ctrl-of (instr-sigop si) + flat-ctrls n prog (flat-exec-instr (instr-sigop si) prog fs)) M)
   sigop-external {hv} n IH ev env prog fs s si cc bg wf h ftq ext = M′ , goal
-    where contract = external-sigop-contract ev env prog fs s si (inv-run wf) (inv-ev wf) (inv-env wf) ext cc ftq
+    where contract = external-sigop-contract ev env prog fs s si (inv-run wf) (inv-ev wf) (inv-env wf) ext cc ftq (sigop-room bg (dataCorr cc) ftq) h
           lbl = once-symbol-path (SigOpInfo.name si)
           -- plan 0.111 S2.1 (D769): the call is past the moves (`ext-pre`)
           s₁ = ext-pre si s

@@ -728,13 +728,15 @@ external-sigop-contract : ∀ {hv : HeapView} (ev : EE.RT.EvExtractor) (env : EE
                         → External (sem si)
                         → CompiledCorr hv prog fs s
                         → fetch prog (fpc fs) ≡ just (instr-sigop si)
+                        → CFr.FlatCorrespondence.HeapView.hfront hv + CFr.FlatCorrespondence.slots (sigop-need si) ≤ FSimr.rreg' o FS word-eq fmt-eq s sp
+                        → LocState.halted (FlatMachine.FlatState.floc {FS} fs) ≡ false
                         → (env (once-symbol-path (SigOpInfo.name si)) ≡ nothing)
                           × (ev (once-symbol-path (SigOpInfo.name si)) (ext-pre-riscv64 si s)
                               ≡ event-of (instr-sigop si) fs)
                           × Data.Maybe.Relation.Unary.All.All (CompiledCorr hv prog (flat-exec-instr (instr-sigop si) prog fs))
                               (RTr.ret-call-by callees
                                  (LocState.ev-log (FlatMachine.FlatState.floc {FS} fs)) (once-symbol-path (SigOpInfo.name si)) (ext-pre-riscv64 si s))
-external-sigop-contract ev env prog fs s si rl e tab@(_ , _ , _ , miss) ext cc ftq =
+external-sigop-contract ev env prog fs s si rl e tab@(_ , _ , _ , miss) ext cc ftq _ _ =
   miss si (fpc fs) ext ftq , external-sigop-call ev env prog fs s si rl e tab ext cc ftq
 
 ------------------------------------------------------------------------

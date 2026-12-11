@@ -64,6 +64,8 @@ import Once.CCC.Target.X86-64.AbstractToX86
 import Data.Bool.Base
 open import Data.Product.Base using (Σ)
 import Once.Adequacy.CPU.X86-64.ABIMachine
+import Once.Memory.RuntimeContract
+import Once.CCC.Target.X86-64.RuntimeParams
 import Once.Adequacy.CPU.Implements
 module Once.Adequacy.ArchCorrectness.X86-64.ConcFlatSim (o : CanonicalName)
   (FS : FrameSemantics)
@@ -89,6 +91,9 @@ module Once.Adequacy.ArchCorrectness.X86-64.ConcFlatSim (o : CanonicalName)
   -- base is a word (`ResourceBounds.frame-range`, from the platform contract).
   (frame-range : ∀ (f : FrameSemantics.Frame FS) → FrameSemantics.frame-base FS f < X.W.modulus)
   -- …and the one VALUE fact, the Int word `out-nz` tests (`ResourceBounds.RegRange`).
+  -- plan 0.111 S4 (c): a frame is in the stack's region, and aligned as the convention asks
+  (in-stack : ∀ f → FrameSemantics.frame-base FS f ≤ Once.Memory.RuntimeContract.RuntimeContract.stack-upper Once.CCC.Target.X86-64.RuntimeParams.x86-64-runtime)
+  (align-eq : suc (FrameSemantics.frame-align FS) ≡ 2)
   (out-range : ∀ {hv : FC.FlatCorrespondence.HeapView FS word-eq}
                  (prog : AbstractTrace) (fs : FlatMachine.FlatState {FS}) (s : X.State)
              → RL.RunLow o FS slot-size word-eq prog fs
@@ -182,6 +187,11 @@ import Once.Arith.Backend.X86-64.Emit as AE
 open import Once.Adequacy.CPU.X86-64 using (block-env-hit; block-env-sound)
 open import Once.Adequacy.RewriteOwned using (BlockOf; is-block; block-not-in-memory)
 import Once.Adequacy.ArchCorrectness.X86-64.ArithFrame as AF
+import Once.Adequacy.ArchCorrectness.X86-64.ExternalCall as XCall
+module XC = XCall o FS word-eq fmt-eq align-eq in-stack using (pre-at; typed; external-call; module Owed64)
+import Once.Spec.Signature as S
+open import Once.Adequacy.CPU.Callees using (callee-at)
+open import Once.IR.Semantics.Event using (toEvent)
 import Once.Adequacy.ArchCorrectness.X86-64.ArithBlockValue o FS word-eq fmt-eq as ABV
 open import Once.Arith.Backend.XInstr.SpillBound using (SpillsWF; block-spills)
 open import Once.Arith.Backend.XInstr.CodeGen using (emit-program)
@@ -416,8 +426,7 @@ x86-64-arith-table prog env =
 -- (`Once.Target.X86-64.ABI`, D767 D4); the argument is already in `rdi`.
 ------------------------------------------------------------------------
 ext-pre-at : Data.Bool.Bool → X.State → X.State
-ext-pre-at true  s = record (X.writeOperand s (reg rsi) (X.readReg (X.State.regs s) rax)) { pc = X.State.pc s + 1 }
-ext-pre-at false s = s
+ext-pre-at = XC.pre-at
 
 ext-pre-x86-64 : ∀ {A B} → SigOpInfo A B → X.State → X.State
 ext-pre-x86-64 si = ext-pre-at (block-answer (SigOpInfo.conB si))
@@ -717,7 +726,7 @@ postulate
   -- plan 0.111 S4 (a) (D769): the `env` conjunct is a theorem (below, from the
   -- file's table); what stays postulated is the event and the post-call state,
   -- (b) and (c), under the same premises (weaker than before, not stronger).
-  external-sigop-call : ∀ {hv : HeapView} (ev : RTx.RunTrace.EvExtractor val-x86-64 (RTx.ret-call-by callees)) (env : RTx.RunTrace.ArithEnv val-x86-64 (RTx.ret-call-by callees))
+  external-sigop-event : ∀ {hv : HeapView} (ev : RTx.RunTrace.EvExtractor val-x86-64 (RTx.ret-call-by callees)) (env : RTx.RunTrace.ArithEnv val-x86-64 (RTx.ret-call-by callees))
                               prog fs s {A B} (si : SigOpInfo A B)
                           → RunLow prog fs
                           -- THE REAL EXTRACTOR AND ENV (2026-07-30): over arbitrary
@@ -726,13 +735,21 @@ postulate
                           → External (sem si)
                           → CompiledCorr hv prog fs s
                           → fetch prog (fpc fs) ≡ just (instr-sigop si)
-                          -- plan 0.111 S2.4 (D769): the same clause, read at the
-                          -- call itself, past the move into `rsi` (`ext-pre-x86-64`;
-                          -- the identity unless the answer is a block)
-                          → (ev (once-symbol-path (SigOpInfo.name si)) (ext-pre-x86-64 si s) ≡ event-of (instr-sigop si) fs)
-                            × Data.Maybe.Relation.Unary.All.All (CompiledCorr hv prog (flat-exec-instr (instr-sigop si) prog fs))
-                                (RTx.ret-call-by callees
-                                   (LocState.ev-log (FlatMachine.FlatState.floc {FS} fs)) (once-symbol-path (SigOpInfo.name si)) (ext-pre-x86-64 si s))
+                          -- plan 0.111 S2.4 (D769): read at the call itself, past
+                          -- the move into `rsi` (`ext-pre-x86-64`)
+                          → ev (once-symbol-path (SigOpInfo.name si)) (ext-pre-x86-64 si s) ≡ event-of (instr-sigop si) fs
+  -- plan 0.111 S4 (c): the DECLARATION's half of the call (`ExternalOwed.Meant`):
+  -- the callee reached is the declared one, and the abstract machine's answer is
+  -- what it is declared to give. The caller's half is proved (`ExternalCaller`).
+  external-sigop-declared : ∀ {hv : HeapView} (env : RTx.RunTrace.ArithEnv val-x86-64 (RTx.ret-call-by callees))
+                              prog fs s {A b} (si : SigOpInfo A (S.⌜_⌝ {0} b))
+                          → RunLow prog fs → x86-64-arith-table prog env
+                          → External (sem si)
+                          → CompiledCorr hv prog fs s
+                          → fetch prog (fpc fs) ≡ just (instr-sigop si)
+                          → ∀ x → Once.CCC.Machine.SMCore.AbstractExec.decode-at {FS} (SigOpInfo.baseA si) (readReg (regs (floc fs)) Input1) (floc fs) ≡ just x
+                          → XC.Owed64.Meant hv fs (ext-pre-x86-64 si s) b si
+                              (callee-at callees (Data.List.map (toEvent binary64) (LocState.ev-log (floc fs))) (once-symbol-path (SigOpInfo.name si))) x
 
 -- plan 0.111 S4 (D769): the contract the engine asks for. (a) `env sym ≡
 -- nothing` is the file's table at this SigOp (an external SigOp names no
@@ -745,13 +762,22 @@ external-sigop-contract : ∀ {hv : HeapView} (ev : RTx.RunTrace.EvExtractor val
                         → External (sem si)
                         → CompiledCorr hv prog fs s
                         → fetch prog (fpc fs) ≡ just (instr-sigop si)
+                        → hfront hv + C.FlatCorrespondence.slots (sigop-need si) ≤ xrreg s rsp
+                        → LocState.halted (floc fs) ≡ false
                         → (env (once-symbol-path (SigOpInfo.name si)) ≡ nothing)
                           × (ev (once-symbol-path (SigOpInfo.name si)) (ext-pre-x86-64 si s) ≡ event-of (instr-sigop si) fs)
                           × Data.Maybe.Relation.Unary.All.All (CompiledCorr hv prog (flat-exec-instr (instr-sigop si) prog fs))
                               (RTx.ret-call-by callees
                                  (LocState.ev-log (FlatMachine.FlatState.floc {FS} fs)) (once-symbol-path (SigOpInfo.name si)) (ext-pre-x86-64 si s))
-external-sigop-contract ev env prog fs s si rl e tab@(_ , _ , _ , miss) ext cc ftq =
-  miss si (fpc fs) ext ftq , external-sigop-call ev env prog fs s si rl e tab ext cc ftq
+external-sigop-contract {hv} ev env prog fs s si rl e tab@(_ , _ , _ , miss) ext cc ftq rm run =
+  miss si (fpc fs) ext ftq , external-sigop-event ev env prog fs s si rl e tab ext cc ftq
+  , at si (XC.typed (SigOpInfo.conB si)) ext ftq rm
+  where
+    at : ∀ {A B} (si : SigOpInfo A B) → Σ S.BTy (λ b → S.⌜_⌝ {0} b ≡ B) → External (sem si) → fetch prog (fpc fs) ≡ just (instr-sigop si)
+       → hfront hv + C.FlatCorrespondence.slots (sigop-need si) ≤ xrreg s rsp
+       → Data.Maybe.Relation.Unary.All.All (CompiledCorr hv prog (flat-exec-instr (instr-sigop si) prog fs))
+           (RTx.ret-call-by callees (LocState.ev-log (floc fs)) (once-symbol-path (SigOpInfo.name si)) (ext-pre-x86-64 si s))
+    at si (b , refl) ext ftq rm = XC.external-call si rl run ftq ext cc rm (external-sigop-declared env prog fs s si rl tab ext cc ftq)
 
 ------------------------------------------------------------------------
 -- Plan 0.129 B5: THE LOOKUP HALF IS A THEOREM. A compiler-owned SigOp of the

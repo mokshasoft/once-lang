@@ -684,6 +684,10 @@ record Supply : Set₁ where
                            → External (sem si)
                            → CompiledCorr hv prog fs s
                            → fetch prog (fpc fs) ≡ just (instr-sigop si)
+                           -- plan 0.111 S4 (c): the room the check left for the callee's
+                           -- window, and the run has not stopped
+                           → CFC.HeapView.hfront hv + slots (sigop-need si) ≤ rreg s sp-reg
+                           → LocState.halted (floc fs) ≡ false
                            -- plan 0.111 S2.1 (D769): read at the call, past the
                            -- moves into the convention's registers (`ext-pre`)
                            → (env (once-symbol-path (SigOpInfo.name si)) ≡ nothing)

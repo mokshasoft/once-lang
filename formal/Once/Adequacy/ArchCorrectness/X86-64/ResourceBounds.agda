@@ -26,7 +26,7 @@ open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics
 -- its states are stated at one.
 module Once.Adequacy.ArchCorrectness.X86-64.ResourceBounds (o : CanonicalName) (ι : Interp) where
 
-open import Data.Nat.Base using (ℕ; suc; _+_; _<_)
+open import Data.Nat.Base using (ℕ; suc; _+_; _<_; _≤_)
 open import Data.Maybe.Base using (just)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 
@@ -80,10 +80,13 @@ x86-64-frame-semantics = x86-64-frame-semantics-at ι
 -- is a stack address by its type (`StackAddr.in-stack`), below the platform's
 -- stack top, inside the address space (`RuntimeContract.in-space`, a clause of
 -- the accepted platform contract). So this, and no premise:
+in-stack : ∀ (f : FrameSemantics.Frame x86-64-frame-semantics)
+         → FrameSemantics.frame-base x86-64-frame-semantics f ≤ RuntimeContract.stack-upper x86-64-runtime
+in-stack (sa , _) = proj₂ (StackSlots.StackAddr.in-stack sa)
+
 frame-range : ∀ (f : FrameSemantics.Frame x86-64-frame-semantics)
             → FrameSemantics.frame-base x86-64-frame-semantics f < W.modulus
-frame-range (sa , _) =
-  ≤-<-trans (proj₂ (StackSlots.StackAddr.in-stack sa)) (RuntimeContract.stack-in-space x86-64-runtime)
+frame-range f = ≤-<-trans (in-stack f) (RuntimeContract.stack-in-space x86-64-runtime)
 
 -- (2) THE ONE VALUE PREMISE (D765): the Int word `out-nz` tests is a word.
 -- `out-nz` is `cmp rax, 1; sbb rax, rax; add rax, 1`, modular on the machine;
