@@ -41,7 +41,7 @@ open import Once.Spec.Float.Encoding using (encode; decode)
 open import Once.Spec.Float.Value using (fitV)
 open import Once.Float.EncodingLaws using (decode-encode)
 open import Once.Metatheory.Float.Range using (InRange; fitV-inRange)
-open import Once.Spec.ABI.Layout using (words; Layout; l-unit; l-int; l-float; l-pair; l-inl; l-inr; readWords; after; both)
+open import Once.Spec.ABI.Layout using (Cell; words; Layout; l-unit; l-int; l-float; l-pair; l-inl; l-inr; readWords; after; both)
 open import Once.Spec.ABI using (Machine; Convention; module Call; absent; in-reg; by-ref)
 
 ------------------------------------------------------------------------
@@ -49,7 +49,7 @@ open import Once.Spec.ABI using (Machine; Convention; module Call; absent; in-re
 ------------------------------------------------------------------------
 
 private
-  drop-length : ∀ (xs ys : List Carrier) → drop (length xs) (xs ++ ys) ≡ ys
+  drop-length : ∀ (xs ys : List Cell) → drop (length xs) (xs ++ ys) ≡ ys
   drop-length []       ys = refl
   drop-length (x ∷ xs) ys = drop-length xs ys
 
@@ -69,30 +69,30 @@ module _ {F : FloatFormat} where
 
   private
     -- a payload of m words padded with zeros to n ≥ m words
-    padded : ∀ (ws : List Carrier) {m n} → length ws ≡ m → m Data.Nat.≤ n
-           → length (ws ++ replicate (n ∸ m) 0) ≡ n
+    padded : ∀ (ws : List Cell) {m n} → length ws ≡ m → m Data.Nat.≤ n
+           → length (ws ++ replicate (n ∸ m) (just 0)) ≡ n
     padded ws {m} {n} len m≤n =
       trans (length-++ ws) (trans (cong₂ _+_ len (length-replicate (n ∸ m))) (m+[n∸m]≡n m≤n))
 
-  layout-total : ∀ (b : BTy) (v : ⟦ b ⟧ᵇ) → Σ[ ws ∈ List Carrier ] Layout F b v ws
+  layout-total : ∀ (b : BTy) (v : ⟦ b ⟧ᵇ) → Σ[ ws ∈ List Cell ] Layout F b v ws
   layout-total unit      tt       = [] , l-unit
   layout-total void      ()
-  layout-total int       v        = v ∷ [] , l-int
-  layout-total float     v        = encode F v ∷ [] , l-float
+  layout-total int       v        = just v ∷ [] , l-int
+  layout-total float     v        = just (encode F v) ∷ [] , l-float
   layout-total (a S.* b) (x , y)  = pair (layout-total a x) (layout-total b y)
     where
-      pair : Σ[ ws ∈ List Carrier ] Layout F a x ws → Σ[ vs ∈ List Carrier ] Layout F b y vs
-           → Σ[ us ∈ List Carrier ] Layout F (a S.* b) (x , y) us
+      pair : Σ[ ws ∈ List Cell ] Layout F a x ws → Σ[ vs ∈ List Cell ] Layout F b y vs
+           → Σ[ us ∈ List Cell ] Layout F (a S.* b) (x , y) us
       pair (ws , p) (vs , q) = ws ++ vs , l-pair p q
   layout-total (a S.+ b) (inj₁ x) = left (layout-total a x)
     where
-      left : Σ[ ws ∈ List Carrier ] Layout F a x ws → Σ[ us ∈ List Carrier ] Layout F (a S.+ b) (inj₁ x) us
-      left (ws , p) = 0 ∷ ws ++ replicate ((words a ⊔ words b) ∸ words a) 0
+      left : Σ[ ws ∈ List Cell ] Layout F a x ws → Σ[ us ∈ List Cell ] Layout F (a S.+ b) (inj₁ x) us
+      left (ws , p) = just 0 ∷ ws ++ replicate ((words a ⊔ words b) ∸ words a) (just 0)
                     , l-inl p (padded ws (layout-length p) (m≤m⊔n (words a) (words b)))
   layout-total (a S.+ b) (inj₂ y) = right (layout-total b y)
     where
-      right : Σ[ vs ∈ List Carrier ] Layout F b y vs → Σ[ us ∈ List Carrier ] Layout F (a S.+ b) (inj₂ y) us
-      right (vs , q) = 1 ∷ vs ++ replicate ((words a ⊔ words b) ∸ words b) 0
+      right : Σ[ vs ∈ List Cell ] Layout F b y vs → Σ[ us ∈ List Cell ] Layout F (a S.+ b) (inj₂ y) us
+      right (vs , q) = just 1 ∷ vs ++ replicate ((words a ⊔ words b) ∸ words b) (just 0)
                      , l-inr q (padded vs (layout-length q) (m≤n⊔m (words a) (words b)))
 
 ------------------------------------------------------------------------
@@ -161,7 +161,7 @@ module _ (tn : TargetNum) where
         (trans (cong (λ k → just (_ , drop k (pad ++ rest))) (pad-is ws pad (layout-length p) len))
           (cong (λ us → just (_ , us)) (drop-length pad rest))))
     where
-      pad-is : ∀ (ws pad : List Carrier) {m n} → length ws ≡ m → length (ws ++ pad) ≡ n → n ∸ m ≡ length pad
+      pad-is : ∀ (ws pad : List Cell) {m n} → length ws ≡ m → length (ws ++ pad) ≡ n → n ∸ m ≡ length pad
       pad-is ws pad {m} lw lwp =
         trans (cong (_∸ m) (sym lwp)) (trans (cong (_∸ m) (trans (length-++ ws) (cong (_+ length pad) lw))) (m+n∸m≡n m (length pad)))
   layout-read {S._+_ a b} (l-inr {vs = vs} {pad = pad} q len) fit rest =
@@ -170,7 +170,7 @@ module _ (tn : TargetNum) where
         (trans (cong (λ k → just (_ , drop k (pad ++ rest))) (pad-is vs pad (layout-length q) len))
           (cong (λ us → just (_ , us)) (drop-length pad rest))))
     where
-      pad-is : ∀ (ws pad : List Carrier) {m n} → length ws ≡ m → length (ws ++ pad) ≡ n → n ∸ m ≡ length pad
+      pad-is : ∀ (ws pad : List Cell) {m n} → length ws ≡ m → length (ws ++ pad) ≡ n → n ∸ m ≡ length pad
       pad-is ws pad {m} lw lwp =
         trans (cong (_∸ m) (sym lwp)) (trans (cong (_∸ m) (trans (length-++ ws) (cong (_+ length pad) lw))) (m+n∸m≡n m (length pad)))
 
@@ -188,18 +188,18 @@ module _ {Reg : Set} (M : Machine Reg) (κ : Convention Reg) (tn : TargetNum) wh
   unit-arg s = [] , l-unit , at-none
 
   private
-    loadWords-at : ∀ {s x ws} → WordsAt s x ws → loadWords s x (length ws) ≡ just ws
+    loadWords-at : ∀ {s x ws} → WordsAt s x ws → loadWords s x (length ws) ≡ ws
     loadWords-at []         = refl
-    loadWords-at (e ∷ rest) = cong₂ (Data.Maybe.zipWith _∷_) e (loadWords-at rest)
+    loadWords-at (e ∷ rest) = cong₂ _∷_ e (loadWords-at rest)
 
-    wordsOf-at : ∀ {s p ws n} → At s arg (reg s arg) p ws → length ws ≡ n → wordsOf s p n ≡ just ws
+    wordsOf-at : ∀ {s p ws n} → At s arg (reg s arg) p ws → length ws ≡ n → wordsOf s p n ≡ ws
     wordsOf-at at-none       _   = refl
-    wordsOf-at (at-reg e)    _   = cong (λ w → just (w ∷ [])) e
+    wordsOf-at (at-reg e)    _   = cong (λ w → just w ∷ []) e
     wordsOf-at {s} (at-mem _ ws-at) len = trans (cong (loadWords s (reg s arg)) (sym len)) (loadWords-at ws-at)
 
   -- the machine reads the argument the caller asked at (D383)
   decode-asks : ∀ {a v s} → s ⊩ᵃ a ∋ v → readAt tn a v ≡ v → decode-arg s a ≡ just v
   decode-asks {a} {v} {s} (ws , lay , at) fit =
-    trans (cong (λ m → Data.Maybe.map proj₁ (m Data.Maybe.>>= readWords F a)) (wordsOf-at at (layout-length lay)))
+    trans (cong (λ us → Data.Maybe.map proj₁ (readWords F a us)) (wordsOf-at at (layout-length lay)))
       (cong (Data.Maybe.map proj₁)
         (trans (cong (readWords F a) (sym (++-identityʳ ws))) (layout-read tn lay fit [])))

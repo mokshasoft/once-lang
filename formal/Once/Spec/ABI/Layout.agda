@@ -17,7 +17,8 @@
 --   a * b        a's words, then b's (flat);
 --   a + b        a tag word (0 for `inj₁`, 1 for `inj₂`), then the payload,
 --                padded to the larger alternative; the padding is
---                UNSPECIFIED (any words), and a reader does not look at it;
+--                UNSPECIFIED (any word, or none readable: a `Cell`), and
+--                a reader does not look at it;
 --   void         no value, so no layout.
 --
 -- `Layout` is a RELATION between values and word sequences (it has no action
@@ -55,18 +56,23 @@ words float     = 1
 words (a S.* b) = words a + words b
 words (a S.+ b) = suc (words a ⊔ words b)
 
--- `Layout F b v ws`: the value `v` of `b` occupies the words `ws`, lowest
+-- A CELL of a block: the word there, or `nothing`, no word that can be read
+-- (`Machine.load`). A value's own cells are words; a sum's padding is any cells.
+Cell : Set
+Cell = Maybe Carrier
+
+-- `Layout F b v ws`: the value `v` of `b` occupies the cells `ws`, lowest
 -- address first, at the float format `F`.
-data Layout (F : FloatFormat) : (b : BTy) → ⟦ b ⟧ᵇ → List Carrier → Set where
+data Layout (F : FloatFormat) : (b : BTy) → ⟦ b ⟧ᵇ → List Cell → Set where
   l-unit  : Layout F unit tt []
-  l-int   : ∀ {v} → Layout F int v (v ∷ [])
-  l-float : ∀ {v} → Layout F float v (encode F v ∷ [])
+  l-int   : ∀ {v} → Layout F int v (just v ∷ [])
+  l-float : ∀ {v} → Layout F float v (just (encode F v) ∷ [])
   l-pair  : ∀ {a b x y ws vs} → Layout F a x ws → Layout F b y vs → Layout F (a S.* b) (x , y) (ws ++ vs)
-  -- a sum: the tag, the payload, then padding (any words) to the larger side
+  -- a sum: the tag, the payload, then padding (any cells) to the larger side
   l-inl   : ∀ {a b x ws pad} → Layout F a x ws → length (ws ++ pad) ≡ words a ⊔ words b
-          → Layout F (a S.+ b) (inj₁ x) (0 ∷ ws ++ pad)
+          → Layout F (a S.+ b) (inj₁ x) (just 0 ∷ ws ++ pad)
   l-inr   : ∀ {a b y vs pad} → Layout F b y vs → length (vs ++ pad) ≡ words a ⊔ words b
-          → Layout F (a S.+ b) (inj₂ y) (1 ∷ vs ++ pad)
+          → Layout F (a S.+ b) (inj₂ y) (just 1 ∷ vs ++ pad)
 
 -- READING words back: the value the first words of `ws` lay out, and the
 -- words after it (a sum's padding skipped unread; a float by
@@ -75,25 +81,28 @@ data Layout (F : FloatFormat) : (b : BTy) → ⟦ b ⟧ᵇ → List Carrier → 
 -- `Once.ABI.Laws.layout-read`: a value read at the target is read back.
 
 -- a read, then f on its value and k words skipped
-after : ∀ {A B : Set} → (A → B) → ℕ → Maybe (A × List Carrier) → Maybe (B × List Carrier)
+after : ∀ {A B : Set} → (A → B) → ℕ → Maybe (A × List Cell) → Maybe (B × List Cell)
 after f k nothing         = nothing
 after f k (just (x , rs)) = just (f x , drop k rs)
 
 -- a read, then the next one from the words after it
-both : ∀ {A B : Set} → Maybe (A × List Carrier) → (List Carrier → Maybe (B × List Carrier))
-     → Maybe ((A × B) × List Carrier)
+both : ∀ {A B : Set} → Maybe (A × List Cell) → (List Cell → Maybe (B × List Cell))
+     → Maybe ((A × B) × List Cell)
 both nothing          k = nothing
 both (just (x , rs)) k = after (λ y → x , y) 0 (k rs)
 
-readWords : FloatFormat → (b : BTy) → List Carrier → Maybe (⟦ b ⟧ᵇ × List Carrier)
+readWords : FloatFormat → (b : BTy) → List Cell → Maybe (⟦ b ⟧ᵇ × List Cell)
 readWords F unit      ws                   = just (tt , ws)
 readWords F void      ws                   = nothing
 readWords F int       []                   = nothing
-readWords F int       (w ∷ ws)             = just (w , ws)
+readWords F int       (just w ∷ ws)        = just (w , ws)
+readWords F int       (nothing ∷ ws)       = nothing
 readWords F float     []                   = nothing
-readWords F float     (w ∷ ws)             = just (decode F w , ws)
+readWords F float     (just w ∷ ws)        = just (decode F w , ws)
+readWords F float     (nothing ∷ ws)       = nothing
 readWords F (a S.* b) ws                   = both (readWords F a ws) (readWords F b)
 readWords F (a S.+ b) []                   = nothing
-readWords F (a S.+ b) (zero ∷ ws)          = after inj₁ ((words a ⊔ words b) ∸ words a) (readWords F a ws)
-readWords F (a S.+ b) (suc zero ∷ ws)      = after inj₂ ((words a ⊔ words b) ∸ words b) (readWords F b ws)
-readWords F (a S.+ b) (suc (suc _) ∷ ws)   = nothing
+readWords F (a S.+ b) (just zero ∷ ws)     = after inj₁ ((words a ⊔ words b) ∸ words a) (readWords F a ws)
+readWords F (a S.+ b) (just (suc zero) ∷ ws) = after inj₂ ((words a ⊔ words b) ∸ words b) (readWords F b ws)
+readWords F (a S.+ b) (just (suc (suc _)) ∷ ws) = nothing
+readWords F (a S.+ b) (nothing ∷ ws)       = nothing

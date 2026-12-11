@@ -58,7 +58,7 @@ import Once.Spec.Signature as S
 open import Once.Spec.Word using (Carrier)
 open import Once.Spec.Numerics using (TargetNum; module TargetNum)
 open import Once.Spec.Boundary using (readAt)
-open import Once.Spec.ABI.Layout using (Layout; words; readWords)
+open import Once.Spec.ABI.Layout using (Cell; Layout; words; readWords)
 
 ------------------------------------------------------------------------
 -- The machine and the convention
@@ -129,27 +129,27 @@ module Call {Reg : Set} (M : Machine Reg) (κ : Convention Reg) (tn : TargetNum)
   Aligned : Carrier → Set
   Aligned x = Σ[ k ∈ ℕ ] x ≡ k * word-bytes
 
-  -- the words ws, from the address a up
-  data WordsAt (s : State) : Carrier → List Carrier → Set where
+  -- the cells ws, from the address a up
+  data WordsAt (s : State) : Carrier → List Cell → Set where
     []  : ∀ {a} → WordsAt s a []
-    _∷_ : ∀ {a w ws} → load s a ≡ just w → WordsAt s (a + word-bytes) ws → WordsAt s a (w ∷ ws)
+    _∷_ : ∀ {a w ws} → load s a ≡ w → WordsAt s (a + word-bytes) ws → WordsAt s a (w ∷ ws)
 
   -- `At s r base p ws`: the words ws are at place p, by the register r, whose
   -- block (if any) is at base. A block's address is in the register: for an
   -- argument base is the register itself; for an answer base is the
   -- destination the caller gave, and the callee returns it (as C's sret).
-  data At (s : State) (r : Reg) (base : Carrier) : Place → List Carrier → Set where
+  data At (s : State) (r : Reg) (base : Carrier) : Place → List Cell → Set where
     at-none : At s r base absent []
-    at-reg  : ∀ {w} → reg s r ≡ w → At s r base in-reg (w ∷ [])
+    at-reg  : ∀ {w} → reg s r ≡ w → At s r base in-reg (just w ∷ [])
     at-mem  : ∀ {ws} → reg s r ≡ base → WordsAt s base ws → At s r base by-ref ws
 
   -- THE ENCODINGS: a state holds v as the argument; a pre/post pair holds v as
   -- the answer (the destination is the pre-state's)
   _⊩ᵃ_∋_ : State → (b : BTy) → ⟦ b ⟧ᵇ → Set
-  s ⊩ᵃ b ∋ v = Σ[ ws ∈ List Carrier ] (Layout F b v ws × At s arg (reg s arg) (place b) ws)
+  s ⊩ᵃ b ∋ v = Σ[ ws ∈ List Cell ] (Layout F b v ws × At s arg (reg s arg) (place b) ws)
 
   _⨾_⊩ʳ_∋_ : State → State → (b : BTy) → ⟦ b ⟧ᵇ → Set
-  s ⨾ s' ⊩ʳ b ∋ v = Σ[ ws ∈ List Carrier ] (Layout F b v ws × At s' ret (reg s dst) (place b) ws)
+  s ⨾ s' ⊩ʳ b ∋ v = Σ[ ws ∈ List Cell ] (Layout F b v ws × At s' ret (reg s dst) (place b) ws)
 
   -- WINDOWS: a base address and a number of words
   Window : Set
@@ -212,16 +212,16 @@ module Call {Reg : Set} (M : Machine Reg) (κ : Convention Reg) (tn : TargetNum)
   -- THE OBSERVATION of an argument (D383): the machine reads it at the call;
   -- the callee does not choose it
 
-  -- n words from the address x up
-  loadWords : State → Carrier → ℕ → Maybe (List Carrier)
-  loadWords s x zero    = just []
-  loadWords s x (suc n) = Data.Maybe.zipWith _∷_ (load s x) (loadWords s (x + word-bytes) n)
+  -- n cells from the address x up
+  loadWords : State → Carrier → ℕ → List Cell
+  loadWords s x zero    = []
+  loadWords s x (suc n) = load s x ∷ loadWords s (x + word-bytes) n
 
-  -- the argument's words, at its place
-  wordsOf : State → Place → ℕ → Maybe (List Carrier)
-  wordsOf s absent n = just []
-  wordsOf s in-reg n = just (reg s arg ∷ [])
+  -- the argument's cells, at its place
+  wordsOf : State → Place → ℕ → List Cell
+  wordsOf s absent n = []
+  wordsOf s in-reg n = just (reg s arg) ∷ []
   wordsOf s by-ref n = loadWords s (reg s arg) n
 
   decode-arg : State → (a : BTy) → Maybe ⟦ a ⟧ᵇ
-  decode-arg s a = Data.Maybe.map proj₁ (wordsOf s (place a) (words a) Data.Maybe.>>= readWords F a)
+  decode-arg s a = Data.Maybe.map proj₁ (readWords F a (wordsOf s (place a) (words a)))
