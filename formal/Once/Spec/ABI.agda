@@ -167,8 +167,8 @@ module Call {Reg : Set} (M : Machine Reg) (κ : Convention Reg) (tn : TargetNum)
     field
       argument    : s ⊩ᵃ a ∋ v
       sp-aligned  : Σ[ k ∈ ℕ ] reg s sp ≡ k * (sp-align-words * word-bytes)
-      arg-aligned : place a ≡ by-ref → Aligned (reg s arg)
-      dst-aligned : place b ≡ by-ref → Aligned (reg s dst)
+      arg-aligned : ∀ {x} → x ∈ʷ arg-window a s → Aligned (reg s arg)
+      dst-aligned : ∀ {x} → x ∈ʷ dst-window b s → Aligned (reg s dst)
       stack-own   : ∀ {x} → x ∈ʷ stack-window s → Owned x
       arg-own     : ∀ {x} → x ∈ʷ arg-window a s → Owned x
       dst-own     : ∀ {x} → x ∈ʷ dst-window b s → Owned x
