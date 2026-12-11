@@ -24,10 +24,14 @@ import Once.Adequacy.ArchCorrectness.X86-64.Sim
 
 module Once.CCC.Target.X86-64.ExtMissArch where
 
+import Once.Adequacy.CPU.X86-64.ABIMachine
+import Once.Adequacy.CPU.Implements
+
 module At (o : CanonicalName) (tbl₀ : List IRFun) (ι : Interp)
+          (callees : Once.Adequacy.CPU.X86-64.ABIMachine.Callees) (implements : Once.Adequacy.CPU.Implements.Implements ι callees)
           (r : Once.Adequacy.ArchCorrectness.X86-64.ResourceBounds.RegRange o ι)
           (l : Once.Adequacy.ArchCorrectness.X86-64.ResourceBounds.LitFits o ι) where
 
   -- ★ what the simulation's table finds is under a key
-  bes : BlockEnvSound (Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim o tbl₀ ι r l)
+  bes : BlockEnvSound (Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim o tbl₀ ι callees implements r l)
   bes tb str eq = Data.List.Relation.Unary.Any.map proj₁ (Once.Adequacy.CPU.X86-64.block-env-sound tb str eq)

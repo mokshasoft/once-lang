@@ -33,28 +33,32 @@ import Once.Adequacy.ArchCorrectness.X86-32.ResourceBounds
 import Once.Adequacy.ArchCorrectness.X86-32.Sim
 import Once.Adequacy.VCodeCorrect.X86-32.File
 
+import Once.Adequacy.CPU.X86-32.ABIMachine
+import Once.Adequacy.CPU.Implements
+
 module At (ι : Interp)
+          (callees : Once.Adequacy.CPU.X86-32.ABIMachine.Callees) (implements : Once.Adequacy.CPU.Implements.Implements ι callees)
           (r : Once.Adequacy.ArchCorrectness.X86-32.ResourceBounds.RegRange entry-owner ι)
           (l : Once.Adequacy.ArchCorrectness.X86-32.ResourceBounds.LitFits entry-owner ι) where
 
   -- ★★ the compiler's `--vcode` file of a program runs on X86-32 with master's meaning of it…
-  vcode-tr : Once.Adequacy.VCodeCorrect.VCodeTr x86-32 ι
+  vcode-tr : Once.Adequacy.VCodeCorrect.VCodeTr x86-32 ι callees
   vcode-tr =
-    Once.Adequacy.VCodeCorrect.vcode-tr {arch = x86-32} {ι = ι}
-      (λ tbl₀ → Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim entry-owner tbl₀ ι r l)
-      (λ _ → refl) (λ _ → refl) (λ _ _ _ → refl) (λ _ w → w)
-      (λ tbl₀ → tr-at {B′ = backend x86-32} (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim entry-owner tbl₀ ι r l) (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim entry-owner tbl₀ ι r l) refl (arch-gp x86-32)
-                  (Once.Adequacy.VCodeCorrect.X86-32.File.At.file-tr entry-owner tbl₀ ι r l))
-      (λ tbl₀ → wf-at {B′ = backend x86-32} (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim entry-owner tbl₀ ι r l) (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim entry-owner tbl₀ ι r l) refl (arch-gp x86-32)
-                  (Once.Adequacy.VCodeCorrect.X86-32.File.At.file-wf entry-owner tbl₀ ι r l))
+    Once.Adequacy.VCodeCorrect.vcode-tr {arch = x86-32} {ι = ι} {cs = callees}
+      (λ tbl₀ → Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim entry-owner tbl₀ ι callees implements r l)
+      (λ _ → refl) (λ _ → refl) (λ _ _ → refl) (λ _ w → w)
+      (λ tbl₀ → tr-at {B′ = backend x86-32} (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim entry-owner tbl₀ ι callees implements r l) (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim entry-owner tbl₀ ι callees implements r l) refl (arch-gp x86-32)
+                  (Once.Adequacy.VCodeCorrect.X86-32.File.At.file-tr entry-owner tbl₀ ι callees implements r l))
+      (λ tbl₀ → wf-at {B′ = backend x86-32} (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim entry-owner tbl₀ ι callees implements r l) (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim entry-owner tbl₀ ι callees implements r l) refl (arch-gp x86-32)
+                  (Once.Adequacy.VCodeCorrect.X86-32.File.At.file-wf entry-owner tbl₀ ι callees implements r l))
 
   -- ★★ …and is what the assembler demands
   vcode-wf : Once.Adequacy.VCodeCorrect.VCodeWf x86-32 ι
   vcode-wf =
-    Once.Adequacy.VCodeCorrect.vcode-wf {arch = x86-32} {ι = ι}
-      (λ tbl₀ → Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim entry-owner tbl₀ ι r l)
-      (λ _ → refl) (λ _ → refl) (λ _ _ _ → refl) (λ _ w → w)
-      (λ tbl₀ → tr-at {B′ = backend x86-32} (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim entry-owner tbl₀ ι r l) (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim entry-owner tbl₀ ι r l) refl (arch-gp x86-32)
-                  (Once.Adequacy.VCodeCorrect.X86-32.File.At.file-tr entry-owner tbl₀ ι r l))
-      (λ tbl₀ → wf-at {B′ = backend x86-32} (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim entry-owner tbl₀ ι r l) (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim entry-owner tbl₀ ι r l) refl (arch-gp x86-32)
-                  (Once.Adequacy.VCodeCorrect.X86-32.File.At.file-wf entry-owner tbl₀ ι r l))
+    Once.Adequacy.VCodeCorrect.vcode-wf {arch = x86-32} {ι = ι} {cs = callees}
+      (λ tbl₀ → Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim entry-owner tbl₀ ι callees implements r l)
+      (λ _ → refl) (λ _ → refl) (λ _ _ → refl) (λ _ w → w)
+      (λ tbl₀ → tr-at {B′ = backend x86-32} (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim entry-owner tbl₀ ι callees implements r l) (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim entry-owner tbl₀ ι callees implements r l) refl (arch-gp x86-32)
+                  (Once.Adequacy.VCodeCorrect.X86-32.File.At.file-tr entry-owner tbl₀ ι callees implements r l))
+      (λ tbl₀ → wf-at {B′ = backend x86-32} (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim entry-owner tbl₀ ι callees implements r l) (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim entry-owner tbl₀ ι callees implements r l) refl (arch-gp x86-32)
+                  (Once.Adequacy.VCodeCorrect.X86-32.File.At.file-wf entry-owner tbl₀ ι callees implements r l))

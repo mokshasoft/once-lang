@@ -22,7 +22,7 @@
 
 module Once.Adequacy.CPU.Callees where
 
-open import Data.List.Base using (List; []; _∷_)
+open import Data.List.Base using (List; []; _∷_; map)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe.Base using (Maybe; just; nothing)
@@ -34,6 +34,8 @@ open import Once.Spec.Signature using (Signature; Event; Decl; _∶_; constant; 
 open import Once.Target.Symbol using (once-symbol-path)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.Spec.ABI using (Machine; Convention)
+open import Once.IR.Semantics.Event using (SigOpEvent; toEvent)
+open import Once.Spec.Numerics using (module TargetNum)
 import Once.Spec.ABI
 import Once.Spec.Signature
 import Once.Spec.ABI.Conform as Conform
@@ -67,3 +69,21 @@ module _ {Reg : Set} {M : Machine Reg} {κ : Convention Reg} {tn : TargetNum} wh
   -- the callee a symbol names, at the calls so far (`nothing`: no declaration's)
   callee-at : ImplCallees M κ tn → List Event → String → Maybe Callee
   callee-at (implCallees Σ cs) h = find cs h Σ (λ p → p)
+
+  -- WHERE AN EXTERNAL CALL LEAVES THE RUN, for the trace loop (`RunTraceCore`'s
+  -- `ret-call`): the callee returned (its state), or halted (the state at the
+  -- call, halted by the arch's `halt`), or ran out of memory (`nothing`). A symbol
+  -- no declaration has cannot be linked; it halts.
+  module _ (halt : Machine.State M → Machine.State M) where
+
+    left : Machine.State M → Once.Spec.ABI.Call.Outcome M κ tn → Maybe (Machine.State M)
+    left s (Once.Spec.ABI.Call.returns s′) = just s′
+    left s Once.Spec.ABI.Call.halts        = just (halt s)
+    left s Once.Spec.ABI.Call.exhausts     = nothing
+
+    called : Maybe Callee → Machine.State M → Maybe (Machine.State M)
+    called (just c) s = left s (c s)
+    called nothing  s = just (halt s)
+
+    call-by : ImplCallees M κ tn → List SigOpEvent → String → Machine.State M → Maybe (Machine.State M)
+    call-by cs h sym = called (callee-at cs (map (toEvent (TargetNum.float-format tn)) h) sym)

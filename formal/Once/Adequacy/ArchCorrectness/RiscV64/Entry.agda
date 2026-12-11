@@ -34,9 +34,12 @@ open import Data.List.Base using (List)
 import Once.Denotation.Program
 open import Once.IR.Semantics.Trace using (Interp; module Interp)
 open Interp using (sig)
+import Once.Adequacy.CPU.RiscV64.ABIMachine
+import Once.Adequacy.CPU.Implements
 module Once.Adequacy.ArchCorrectness.RiscV64.Entry (o : CanonicalName)
   -- Plan 0.105: the interpretation the program runs against.
   (ι : Interp)
+  (callees : Once.Adequacy.CPU.RiscV64.ABIMachine.Callees) (implements : Once.Adequacy.CPU.Implements.Implements ι callees)
   -- Plan 0.65: the resource bounds, as PARAMETERS threaded from the apex (D087),
   -- symmetric with x86-64. G3 (2026-08-17) is where they finally get CONSUMED:
   -- until the simulation was whole-cloth nothing below had asked for them, and
@@ -152,7 +155,7 @@ open import Once.Adequacy.ArchCorrectness.RiscV64.ConcFlatSim o
   rv64-frame-semantics refl refl refl (λ si → refl) refl riscv64-slot-addr-no-wrap
   (RBr.frame-range o ι) riscv64-reg-range
   (RBr.LitFits.tag-fits riscv64-lit-fits) (RBr.lit-fits o ι)
-  (RBr.float-fits o ι)
+  (RBr.float-fits o ι) callees implements
   using (module EE; module FlatSimulation)
 open EE.RunContext′ using (EntryLike)
 open FlatSimulation using ()

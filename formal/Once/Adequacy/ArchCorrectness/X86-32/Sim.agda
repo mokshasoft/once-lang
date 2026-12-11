@@ -21,8 +21,11 @@ open import Data.List.Base using (List; []; _∷_)
 open import Once.Denotation.Program using (IRFun; runIR)
 open import Once.IR.Semantics.Trace using (Interp; pureHalf)
 
+import Once.Adequacy.CPU.X86-32.ABIMachine
+import Once.Adequacy.CPU.Implements
 module Once.Adequacy.ArchCorrectness.X86-32.Sim
   (o : CanonicalName) (tbl : List IRFun) (ι : Interp)
+  (callees : Once.Adequacy.CPU.X86-32.ABIMachine.Callees) (implements : Once.Adequacy.CPU.Implements.Implements ι callees)
   (x86-32-reg-range : RB.RegRange o ι)
   (x86-32-lit-fits : RB.LitFits o ι)
   where
@@ -34,8 +37,7 @@ open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong)
 open import Function.Base using (case_of_)
 open import Once.Target.Arch using (x86-32; arch-numerics)
 open import Once.Adequacy.BudgetApex (arch-numerics x86-32) using (budget-apex-⊑; budget-fact-of)
-open import Once.Arith.Backend.CallAnswer using (answer-at)
-open import Once.Adequacy.CPU.X86-32 using (arch-semantics; call-at-x86-32; ev-x86-32; block-env)
+open import Once.Adequacy.CPU.X86-32 using (arch-semantics; ev-x86-32; block-env)
 open import Once.Adequacy.ArchCorrectness.ArithSimX86-32 using (val-x86-32)
 import Once.Arith.Backend.X86-32.RunTrace as RTx
 import Once.CCC.Target.X86-32.Semantics as X
@@ -55,12 +57,12 @@ import Once.Adequacy.CoreFileWF.X86-32
 import Once.Target.X86-32.Backend
 
 -- master's x86-32 apex: its machine, its entry, its arch simulation
-open import Once.Adequacy.ArchCorrectness.X86-32.Entry o ι x86-32-reg-range x86-32-lit-fits
+open import Once.Adequacy.ArchCorrectness.X86-32.Entry o ι callees implements x86-32-reg-range x86-32-lit-fits
   using (x86-32-frame-semantics; entry-frame-x86-32; entry-regs; start-flat; entry-corr; entry-wf; entry-like)
 open import Once.Adequacy.ArchCorrectness.X86-32.ConcFlatSim o
   x86-32-frame-semantics refl refl refl (λ si → refl)
   (RB.frame-range o ι) x86-32-reg-range
-  (RB.LitFits.tag-fits x86-32-lit-fits) (RB.lit-fits o ι) (RB.float-fits o ι)
+  (RB.LitFits.tag-fits x86-32-lit-fits) (RB.lit-fits o ι) (RB.float-fits o ι) callees implements
  
   using (module Dispatch′; x86-32-arith-table)
 open Dispatch′ using (events-agree-start; AgreeAt)
@@ -72,7 +74,7 @@ private
            → Σ ℕ (λ M → AgreeAt (A M) o c M) → Σ ℕ (λ M → AgreeAt (A M) o′ c′ M)
   retarget refl refl x = x
 
-  run-of = λ env → RTx.Run.δ val-x86-32 (answer-at (arch-numerics x86-32) ι call-at-x86-32) ev-x86-32 env
+  run-of = λ env → RTx.Run.δ val-x86-32 (RTx.ret-call-by callees) ev-x86-32 env
 
 -- ★ x86-32
 x86-32-sim : ArchSim o Once.Target.X86-32.Backend.backend
@@ -85,9 +87,7 @@ x86-32-sim = record
   ; Code = _ ; compile = compile-trace
   ; S = _ ; δ = run-of ; init = [] , X.initState
   -- plan 0.111 S2.3 (D769): the CPU's run of the file (`run-trace-x86-32`) at
-  -- ANY callees: S2 threads them to the call and does not read them, so this is
-  -- that run at every `cs` (`CoreArchG.Glue.run`, `VCodeCorrect`'s `run`: `refl`
-  -- at each); S3c gives the simulation the callees.
+  -- these callees (`VCodeCorrect`'s `run`: `refl`).
   ; run-file = λ F → Machine.trace (run-of (block-env (RFi.Image.blocks F)) (RFi.Image.code F)) ([] , ArchSemantics.initialState arch-semantics F)
   ; file-runs = λ t bs ex → cong (λ cd → Machine.trace (run-of (block-env (file-table (Backend.payload Once.Target.X86-32.Backend.backend) bs)) cd) ([] , X.initState))
                                  (cong proj₂ (compile-trace-cnt-agrees entry-owner 0 t))
@@ -114,7 +114,7 @@ x86-32-sim = record
                 agree = retarget (proj₁ (proj₂ boot)) (proj₂ (proj₂ boot)) agree₀
             in budget-fact-of (run-of env (compile-trace P′)) ([] , X.initState) ι (runIR (arch-numerics x86-32) (pureHalf ι) q) k (proj₁ agree) _
                  -- (the run's events named, so they are matched, not computed)
-                 (RTx.RunTrace.run-events val-x86-32 (answer-at (arch-numerics x86-32) ι call-at-x86-32) ev-x86-32 env [] (proj₁ agree) (compile-trace P′) X.initState) _
-                 (RTx.Run.runN-events val-x86-32 (answer-at (arch-numerics x86-32) ι call-at-x86-32) ev-x86-32 env (compile-trace P′) (proj₁ agree) [] X.initState)
-                 (cong (RTx.Run.outObs val-x86-32 (answer-at (arch-numerics x86-32) ι call-at-x86-32) ev-x86-32 env (compile-trace P′)) e)
+                 (RTx.RunTrace.run-events val-x86-32 (RTx.ret-call-by callees) ev-x86-32 env [] (proj₁ agree) (compile-trace P′) X.initState) _
+                 (RTx.Run.runN-events val-x86-32 (RTx.ret-call-by callees) ev-x86-32 env (compile-trace P′) (proj₁ agree) [] X.initState)
+                 (cong (RTx.Run.outObs val-x86-32 (RTx.ret-call-by callees) ev-x86-32 env (compile-trace P′)) e)
                  c (proj₂ agree)

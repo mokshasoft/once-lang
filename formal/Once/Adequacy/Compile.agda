@@ -172,6 +172,7 @@ import Once.Adequacy.CPU as CPU
 -- well-formedness and bytes are read off the arch's own `ArchSemantics`.
 -- `AsmWF-of`, and `run-file` (the environment hands the file's program over at its entry point,
 -- and it runs): `Adequacy.FileRun`, shared with the back end's `LinCore.CoreArchG`
+open import Once.Adequacy.CPU.Implementing using (Implementing)
 open import Once.Adequacy.FileRun using (AsmWF-of; run-file)
 
 -- the bytes: `as` on the file's canonical text
@@ -192,7 +193,7 @@ exec-file riscv64 ι cs F wf = ArchSemantics.exec-print (CPU.arch-semantics risc
 -- PLAN 0.107: the obligations are about the FILE the compiler emits — never its
 -- text. The text is `print` of the file; `as` is trusted to assemble a
 -- well-formed file faithfully, and nothing else is.
-record ArchCorrect (arch : Arch) (ι : Interp) : Set where
+record ArchCorrect (arch : Arch) (ι : Interp) (cs : CPU.CalleesOf arch) : Set where
   field
     -- THE FILE IS WELL-FORMED: what `as` (with `ld`) demands — every symbol
     -- defined once, every reference defined or an interpretation symbol, the
@@ -214,10 +215,9 @@ record ArchCorrect (arch : Arch) (ι : Interp) : Set where
     -- program, plan 0.39.)
     -- (plan 0.146 D466: at the meaning of the program the module compiles to: the new
     -- image is the sources', unoptimized, at either build)
-    -- (plan 0.111 S2.3, D769: at every implementation's callees `cs`; S2 threads
-    -- them to the call, S3 makes the call theirs)
+    -- (plan 0.111 S3c, D769: at an implementation's callees `cs`: an external call is theirs)
     file-tr :
-      ∀ (cs : CPU.CalleesOf arch) (doOpt : Bool) (m : P.Resolved) (F : Emit.FileOf arch) →
+      ∀ (doOpt : Bool) (m : P.Resolved) (F : Emit.FileOf arch) →
       E.coreFileAt certified doOpt arch m ≡ inj₂ F →
       ∀ (ir : IR ⌊ Unit {0} ⌋ ⌊ Unit {0} ⌋) (mi : moduleToIR m ≡ just ir) →
       (ls : moduleSig m ≡ sig ι) →
@@ -268,7 +268,7 @@ import Once.Adequacy.FrontEndBridge as FB
 -- `Once.Adequacy.CPU.arch-semantics`.
 ------------------------------------------------------------------------
 
-module WithCPU (arch-correct : ∀ (ι : Interp) (arch : Arch) → ArchCorrect arch ι)
+module WithCPU (arch-correct : ∀ (ι : Interp) (arch : Arch) (cs : CPU.CalleesOf arch) → Implementing arch ι cs → ArchCorrect arch ι cs)
   -- plan 0.146 (D466): a module with a compilable `main` Builds (`main⇒built`, through the
   -- compiler's file: `LinCore.CoreFile.Prog.core-built`), injected as `arch-correct` is
   (core-built : ∀ (arch : Arch) (doOpt : Bool) (m : P.Resolved) (ir : IR ⌊ Unit {0} ⌋ ⌊ Unit {0} ⌋) →
@@ -510,11 +510,12 @@ module WithCPU (arch-correct : ∀ (ι : Interp) (arch : Arch) → ArchCorrect a
       E.coreFileAt certified doOpt arch m ≡ inj₂ F →
       moduleToIR m ≡ just ir →
       moduleSig m ≡ sig ι →
+      Implementing arch ι (cs arch) →
       exec arch (file-bytes arch F) ≋ ⟦ just (irProgram (moduleTable m) ir) ⟧IRᵗ (arch-numerics arch) ι
-    file-correct arch doOpt m F ir eq mi ls =
+    file-correct arch doOpt m F ir eq mi ls im =
       subst (_≋ ⟦ just (irProgram (moduleTable m) ir) ⟧IRᵗ (arch-numerics arch) ι)
-            (sym (exec-file arch ι (cs arch) F (ArchCorrect.file-wf (arch-correct ι arch) doOpt m F eq ls)))
-            (ArchCorrect.file-tr (arch-correct ι arch) (cs arch) doOpt m F eq ir mi ls)
+            (sym (exec-file arch ι (cs arch) F (ArchCorrect.file-wf (arch-correct ι arch (cs arch) im) doOpt m F eq ls)))
+            (ArchCorrect.file-tr (arch-correct ι arch (cs arch) im) doOpt m F eq ir mi ls)
 
     --------------------------------------------------------------------
     -- The grand theorem — by composition of the per-stage postulates.
@@ -665,9 +666,10 @@ module WithCPU (arch-correct : ∀ (ι : Interp) (arch : Arch) → ArchCorrect a
     -- resolves to.
     correct : ∀ (arch : Arch) (doOpt : Bool) (src : Source) →
               (∀ m → srcToModule src ≡ just m → moduleSig m ≡ sig ι) →
-              Pointwise _≋_ (map (exec arch) (compile arch doOpt src)) (⟦ src ⟧⊥ arch)
-    correct arch doOpt src ls = correct-gm arch doOpt (srcToModule src)
-      (λ m sm ir mi F cf → file-correct arch doOpt m F ir cf mi (ls m sm))
+              Implementing arch ι (cs arch) →
+      Pointwise _≋_ (map (exec arch) (compile arch doOpt src)) (⟦ src ⟧⊥ arch)
+    correct arch doOpt src ls im = correct-gm arch doOpt (srcToModule src)
+      (λ m sm ir mi F cf → file-correct arch doOpt m F ir cf mi (ls m sm) im)
 
     -- ════════════════════════════════════════════════════════════════════
     -- SOUNDNESS, as a COROLLARY OF `correct` (Plan 0.48): not a sibling
@@ -763,14 +765,15 @@ module WithCPU (arch-correct : ∀ (ι : Interp) (arch : Arch) → ArchCorrect a
       ∀ (mR : P.Resolved) (stm-eq : srcToModule src ≡ just mR)
         (ir : IR ⌊ Unit {0} ⌋ ⌊ Unit {0} ⌋) (mi : moduleToIR mR ≡ just ir) →
       moduleSig mR ≡ sig ι →
+      Implementing arch ι (cs arch) →
       exec arch bytes ≋ ⟦ moduleToProgram mR ⟧IRᵗ (arch-numerics arch) ι
-    sound-trace arch doOpt src bytes pf mR stm-eq ir mi ls = e≋
+    sound-trace arch doOpt src bytes pf mR stm-eq ir mi ls im = e≋
       where
         -- the module `src` resolves to is `mR`
         ls′ : ∀ m → srcToModule src ≡ just m → moduleSig m ≡ sig ι
         ls′ m sm = trans (cong moduleSig (just-injective (trans (sym sm) stm-eq))) ls
         p   = subst (λ c → Pointwise _≋_ (map (exec arch) c) (⟦ src ⟧⊥ arch)) pf
-                    (correct arch doOpt src ls′)
+                    (correct arch doOpt src ls′ im)
         -- J4, THE LOOP-CLOSING STEP. `pf` says bytes came out; the ONLY route to
         -- bytes runs through `cfm-build-gated`, so the gate must have said `yes`.
         admR = accept-gm arch doOpt mR
@@ -803,13 +806,13 @@ module WithCPU (arch-correct : ∀ (ι : Interp) (arch : Arch) → ArchCorrect a
   -- A typed module is compiled against its FFI declarations; its meaning is
   -- relative to a signature `Σs` of them (`SigOf`) and a Spec Interpretation
   -- `J` of it (`⟦_⟧ᵈᴵ`), and its bytes run in the world `J` makes.
-  -- Plan 0.111 S2.3 (D769): …and against any callees `cs` (the implementation's
-  -- code half, per arch); S2 threads them, unread.
+  -- Plan 0.111 S3c (D769): …and against callees `cs` (the implementation's code
+  -- half) that implement that world on the arch.
   correctᵈ : ∀ (arch : Arch) (doOpt : Bool) (src : Source) →
     ( ∀ bytes → compile arch doOpt src ≡ just bytes →
         Σ-syntax Typed (λ tp → (src ⊢R tp) × Admissible arch tp
                                × (∀ (Σs : Signature) (u : SigOf tp Σs) (wf : WellFormed Σs) (J : Obs.Interp Σs)
-                                    (cs : (a : Arch) → CPU.CalleesOf a)
+                                    (cs : (a : Arch) → CPU.CalleesOf a) → Implementing arch (toInterp (arch-numerics arch) Σs wf J) (cs arch)
                                   → _≋_ (exec (toInterp (arch-numerics arch) Σs wf J) cs arch bytes) (⟦ arch ⟧ᵈᴵ tp Σs u J))) )
     × ( ∀ tp → src ⊢R tp → Admissible arch tp →
         Σ-syntax (List Byte) (λ bytes → compile arch doOpt src ≡ just bytes) )
@@ -818,7 +821,7 @@ module WithCPU (arch-correct : ∀ (ι : Interp) (arch : Arch) → ArchCorrect a
       sound : ∀ bytes → compile arch doOpt src ≡ just bytes →
         Σ-syntax Typed (λ tp → (src ⊢R tp) × Admissible arch tp
                                × (∀ (Σs : Signature) (u : SigOf tp Σs) (wf : WellFormed Σs) (J : Obs.Interp Σs)
-                                    (cs : (a : Arch) → CPU.CalleesOf a)
+                                    (cs : (a : Arch) → CPU.CalleesOf a) → Implementing arch (toInterp (arch-numerics arch) Σs wf J) (cs arch)
                                   → _≋_ (exec (toInterp (arch-numerics arch) Σs wf J) cs arch bytes) (⟦ arch ⟧ᵈᴵ tp Σs u J)))
       sound bytes pf with accept-typed arch doOpt src bytes pf
       ... | (mR , stm-eq , MT) with compile-just-ir arch doOpt src mR bytes stm-eq pf
@@ -829,5 +832,5 @@ module WithCPU (arch-correct : ∀ (ι : Interp) (arch : Arch) → ArchCorrect a
                   , FB.parseStrict-sound (Source.srcText src) mU p-eq
                   , RBR.resolvesModule-complete (Source.srcImports src) (Syn.Module.decls mU) mR res-eq )
                 , accept-gm arch doOpt mR (trans (sym (cong (compile-gm arch doOpt) stm-eq)) pf)
-                , (λ Σs u wf J cs → ⊑≈-trans trans (sound-trace (toInterp (arch-numerics arch) Σs wf J) cs arch doOpt src bytes pf mR stm-eq ir mi (sym (SigOf.same u)))
+                , (λ Σs u wf J cs im → ⊑≈-trans trans (sound-trace (toInterp (arch-numerics arch) Σs wf J) cs arch doOpt src bytes pf mR stm-eq ir mi (sym (SigOf.same u)) im)
                                  (ir-core-tr arch (mR , MT , MC.moduleToIR-sound mR MT mi) Σs u wf J ir mi))

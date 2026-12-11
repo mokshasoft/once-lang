@@ -71,6 +71,8 @@ open import Once.Target.Arch using (Arch; x86-64; x86-32; riscv64)
 open import Once.Adequacy.Compile using (ArchCorrect)
 import Data.Bool
 import Once.CCC.Codegen.AllocExpandClasses as AC
+open import Once.Adequacy.CPU using (CalleesOf)
+open import Once.Adequacy.CPU.Implementing using (Implementing)
 import Once.Adequacy.VCodeCorrect.X86-64
 import Once.Adequacy.VCodeCorrect.X86-32
 import Once.Adequacy.VCodeCorrect.RiscV64
@@ -80,28 +82,28 @@ import Once.Adequacy.VCodeCorrect.RiscV64
 -- and running it has the trace of the program it was emitted from (D320), up to running out
 -- (D374): `Adequacy.VCodeCorrect`, over each arch's `ArchSim` (`ArchCorrectness.<Arch>.Sim`).
 
-x86-64-correct : ∀ (ι : Interp) → ArchCorrect x86-64 ι
-x86-64-correct ι = record
-  { file-wf = λ doOpt → Once.Adequacy.VCodeCorrect.X86-64.At.vcode-wf ι (x86-64-reg-range ι) (x86-64-lit-fits ι) doOpt Data.Bool.false AC.alloc-slab Data.Bool.false
-  ; file-tr = λ cs doOpt → Once.Adequacy.VCodeCorrect.X86-64.At.vcode-tr ι (x86-64-reg-range ι) (x86-64-lit-fits ι) cs doOpt Data.Bool.false AC.alloc-slab Data.Bool.false
+x86-64-correct : ∀ (ι : Interp) (cs : CalleesOf x86-64) → Implementing x86-64 ι cs → ArchCorrect x86-64 ι cs
+x86-64-correct ι cs im = record
+  { file-wf = λ doOpt → Once.Adequacy.VCodeCorrect.X86-64.At.vcode-wf ι cs im (x86-64-reg-range ι) (x86-64-lit-fits ι) doOpt Data.Bool.false AC.alloc-slab Data.Bool.false
+  ; file-tr = λ doOpt → Once.Adequacy.VCodeCorrect.X86-64.At.vcode-tr ι cs im (x86-64-reg-range ι) (x86-64-lit-fits ι) doOpt Data.Bool.false AC.alloc-slab Data.Bool.false
   }
 
-x86-32-correct : ∀ (ι : Interp) → ArchCorrect x86-32 ι
-x86-32-correct ι = record
-  { file-wf = λ doOpt → Once.Adequacy.VCodeCorrect.X86-32.At.vcode-wf ι (x86-32-reg-range ι) (x86-32-lit-fits ι) doOpt Data.Bool.false AC.alloc-slab Data.Bool.false
-  ; file-tr = λ cs doOpt → Once.Adequacy.VCodeCorrect.X86-32.At.vcode-tr ι (x86-32-reg-range ι) (x86-32-lit-fits ι) cs doOpt Data.Bool.false AC.alloc-slab Data.Bool.false
+x86-32-correct : ∀ (ι : Interp) (cs : CalleesOf x86-32) → Implementing x86-32 ι cs → ArchCorrect x86-32 ι cs
+x86-32-correct ι cs im = record
+  { file-wf = λ doOpt → Once.Adequacy.VCodeCorrect.X86-32.At.vcode-wf ι cs im (x86-32-reg-range ι) (x86-32-lit-fits ι) doOpt Data.Bool.false AC.alloc-slab Data.Bool.false
+  ; file-tr = λ doOpt → Once.Adequacy.VCodeCorrect.X86-32.At.vcode-tr ι cs im (x86-32-reg-range ι) (x86-32-lit-fits ι) doOpt Data.Bool.false AC.alloc-slab Data.Bool.false
   }
 
-riscv64-correct : ∀ (ι : Interp) → ArchCorrect riscv64 ι
-riscv64-correct ι = record
-  { file-wf = λ doOpt → Once.Adequacy.VCodeCorrect.RiscV64.At.vcode-wf ι (riscv64-reg-range ι) (riscv64-slot-addr-no-wrap ι) (riscv64-lit-fits ι) doOpt Data.Bool.false AC.alloc-slab Data.Bool.false
-  ; file-tr = λ cs doOpt → Once.Adequacy.VCodeCorrect.RiscV64.At.vcode-tr ι (riscv64-reg-range ι) (riscv64-slot-addr-no-wrap ι) (riscv64-lit-fits ι) cs doOpt Data.Bool.false AC.alloc-slab Data.Bool.false
+riscv64-correct : ∀ (ι : Interp) (cs : CalleesOf riscv64) → Implementing riscv64 ι cs → ArchCorrect riscv64 ι cs
+riscv64-correct ι cs im = record
+  { file-wf = λ doOpt → Once.Adequacy.VCodeCorrect.RiscV64.At.vcode-wf ι cs im (riscv64-reg-range ι) (riscv64-slot-addr-no-wrap ι) (riscv64-lit-fits ι) doOpt Data.Bool.false AC.alloc-slab Data.Bool.false
+  ; file-tr = λ doOpt → Once.Adequacy.VCodeCorrect.RiscV64.At.vcode-tr ι cs im (riscv64-reg-range ι) (riscv64-slot-addr-no-wrap ι) (riscv64-lit-fits ι) doOpt Data.Bool.false AC.alloc-slab Data.Bool.false
   }
 
-arch-correctness : ∀ (ι : Interp) (arch : Arch) → ArchCorrect arch ι
-arch-correctness ι x86-64  = x86-64-correct ι
-arch-correctness ι x86-32  = x86-32-correct ι
-arch-correctness ι riscv64 = riscv64-correct ι
+arch-correctness : ∀ (ι : Interp) (arch : Arch) (cs : CalleesOf arch) → Implementing arch ι cs → ArchCorrect arch ι cs
+arch-correctness ι x86-64 cs im  = x86-64-correct ι cs im
+arch-correctness ι x86-32 cs im  = x86-32-correct ι cs im
+arch-correctness ι riscv64 cs im = riscv64-correct ι cs im
 
 -- ★ a module with a compilable `main` Builds: master's gates pass it (`main⇒built`), and the
 -- compiler's file of it is its new image's (`CertifiedFile.certified-built`)

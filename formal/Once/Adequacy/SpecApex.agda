@@ -47,9 +47,11 @@ import Once.Compile
 import Once.Compile.Emit
 import Once.LinCore.Compile.Driver
 import Once.Adequacy.CertifiedFile
+import Once.Adequacy.CPU
+open import Once.Adequacy.CPU.Implementing using (Implementing; implementing-at)
 
 module Once.Adequacy.SpecApex
-  (arch-correct : ∀ (ι : Interp) (arch : Arch) → Compile.ArchCorrect arch ι)
+  (arch-correct : ∀ (ι : Interp) (arch : Arch) (cs : Once.Adequacy.CPU.CalleesOf arch) → Implementing arch ι cs → Compile.ArchCorrect arch ι cs)
   -- plan 0.146 (D466): a program Builds (the compiler's file, `LinCore.CoreFile`)
   (core-built : ∀ (arch : Arch) (doOpt : Bool) (m : Once.Parser.Module.Core.Resolved)
                   (ir : Once.IR.IR (Once.IRTy.⌊_⌋ (Once.Spec.Type.Unit {0})) (Once.IRTy.⌊_⌋ (Once.Spec.Type.Unit {0}))) →
@@ -129,9 +131,8 @@ compile arch doOpt src = toSource src >>= VC.compile arch doOpt
 -- with the obligation that each callee tracks its declaration's meaning
 -- (`Spec.ABI.Conform.Conforms`, D767). `Spec.Correct`'s claim is over every
 -- implementation, so over every interpretation with conforming callees.
--- S2 threads the callees to each arch's `ret-call` and reads nothing from them,
--- nor from `conforms`; S3 makes an external call the callee's outcome, and S4
--- proves the SigOp contract from `conforms`.
+-- An external call of the binary's run is its callee's (S3); `conforms` reaches
+-- the simulation (`CPU.Implementing`), where S4 proves the SigOp contract from it.
 record Implementation (Σ : Signature) : Set where
   field
     interp   : Obs.Interp Σ
@@ -225,7 +226,8 @@ module _ (br : Bridges) where
              let (wf , eqE) = exec-wf arch tp′ I bytes
                  J          = Implementation.interp I
              in subst (λ x → x ⊑ behaviour (arch-numerics arch) tp′ J) (sym eqE)
-                      (⊑≈-trans trans (runs (signature tp′) u wf J (calleesOf I)) (means J))
+                      (⊑≈-trans trans (runs (signature tp′) u wf J (calleesOf I)
+                         (implementing-at arch (signature tp′) wf J (Implementation.callees I arch) (Implementation.conforms I arch))) (means J))
 
       completeness : ∀ tp → src ⊢ tp → Admissible (arch-numerics arch) tp →
           Σ[ bytes ∈ List Byte ] (compile arch doOpt src ≡ just bytes)

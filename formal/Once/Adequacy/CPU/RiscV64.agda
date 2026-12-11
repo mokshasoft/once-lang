@@ -46,7 +46,6 @@ open import Once.Adequacy.MachineTrace using (module Machine)
 open import Once.IR.Semantics.Event using (SigOpEvent)
 open import Once.IR.Semantics.Trace using (Interp)
 open import Once.Target.Arch using (arch-numerics; riscv64)
-open import Once.Arith.Backend.CallAnswer using (CallResolver; answer-at)
 open import Once.Adequacy.CPU.Interface using (Byte; ArchSemantics)
 
 import Once.CCC.Target.RiscV64.Semantics as RV
@@ -72,11 +71,6 @@ open import Once.Adequacy.ArchCorrectness.ArithSimRiscV64 using (val-riscv64)
 
 postulate
   ev-riscv64        : String → RV.State → List SigOpEvent
-  -- plan 0.105: WHICH answering call a label is, and its argument — the same
-  -- label→SigOp resolution boundary as `ev-riscv64` (the loaded binary's
-  -- symbol table and argument decoding). The answer itself is DEFINED
-  -- (`CallAnswer.answer-at`): the world's, at the binary's log.
-  call-at-riscv64   : CallResolver RV.State
 
 -- Plan 0.107: the arith blocks are IN THE FILE, so which block a symbol names is
 -- a lookup, not a postulate (it was `arith-env-riscv64`).
@@ -111,11 +105,11 @@ block-env-sound ((s′ , p) ∷ bs) s {pl} eq = go (s′ ≟ s) eq
 
 -- D320: the binary's TRACE — the machine read off step by step (`RT.Run.δ`,
 -- `MachineTrace`): no fuel, so a run that never calls again never arrives.
--- Plan 0.111 S2.3 (D769): at the implementation's callees too, threaded to the
--- call (`RT.Called`, `RT.ret-call-by`), not yet read.
+-- Plan 0.111 S3b (D769): an external call is the implementation's callee's
+-- (`RT.ret-call-by`); the world `ι` is read by no step.
 run-trace-riscv64 : Interp → Callees → RF.Image → RV.State → Tr ⊤
 run-trace-riscv64 ι cs P s =
-  Machine.trace (RT.Called.RunBy.δ cs val-riscv64 (answer-at (arch-numerics riscv64) ι call-at-riscv64) ev-riscv64 (block-env (RF.Image.blocks P)) (RF.Image.code P)) ([] , s)
+  Machine.trace (RT.Run.δ val-riscv64 (RT.ret-call-by cs) ev-riscv64 (block-env (RF.Image.blocks P)) (RF.Image.code P)) ([] , s)
 
 postulate
   -- The CPU's decoder (the ISA's encoding) — only ever used through

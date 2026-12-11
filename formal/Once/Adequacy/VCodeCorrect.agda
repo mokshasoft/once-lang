@@ -99,10 +99,10 @@ import Once.LinCore.VCode.Arm.Monoid.ForwardFold
 -- gates, then `coreAfterᵛ`), every allocator mode and size/speed setting.
 ------------------------------------------------------------------------
 
-VCodeTr : Arch → Interp → Set
-VCodeTr arch ι =
-  -- (plan 0.111 S2.3, D769: at every implementation's callees `cs`; S2 threads them, unread)
-  ∀ (cs : CalleesOf arch) (doOpt all : Bool) (a : Alloc) (inl : Bool) (m : Resolved) (F : FileOf arch)
+VCodeTr : (arch : Arch) → Interp → CalleesOf arch → Set
+VCodeTr arch ι cs =
+  -- (plan 0.111 S3c, D769: at an implementation's callees `cs`)
+  ∀ (doOpt all : Bool) (a : Alloc) (inl : Bool) (m : Resolved) (F : FileOf arch)
   → coreAfterᵛ arch a inl all m (checkModule Heap doOpt arch m) ≡ inj₂ F
   → ∀ (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit) → moduleToIR m ≡ just ir → moduleSig m ≡ Interp.sig ι
   → run-file arch ι cs F ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram (moduleTable m) ir) ⟧IRᵗ (arch-numerics arch) ι
@@ -228,22 +228,22 @@ module AtSim {B : Backend} (A : ArchSim entry-owner B) (k : ℕ) (a : Alloc) (in
 -- 5. ★★ THE `--vcode` FILE ON ANY ARCH, over its simulation and theorem (`VCodeCorrect.Glue`)
 ------------------------------------------------------------------------
 
-module _ {arch : Arch} {ι : Interp}
+module _ {arch : Arch} {ι : Interp} {cs : CalleesOf arch}
          -- the arch's simulation at a table, its numerics, world, run of a file and assembler's check the arch's
          (A   : List IRFun → ArchSim entry-owner (backend arch))
          (num : ∀ tbl → fs-numerics (ArchSim.FS (A tbl)) ≡ arch-numerics arch)
          (int : ∀ tbl → FrameSemantics.fs-interp (ArchSim.FS (A tbl)) ≡ ι)
-         (run : ∀ tbl F (cs : CalleesOf arch) → ArchSim.run-file (A tbl) F ≡ run-file arch ι cs (toFileOf arch F))
+         (run : ∀ tbl F → ArchSim.run-file (A tbl) F ≡ run-file arch ι cs (toFileOf arch F))
          (wf  : ∀ F → Backend.AsmWF (backend arch) F → AsmWF-of arch (toFileOf arch F))
          -- …and its first cata's theorem (`VCodeCorrect.<arch>.File.At`)
          (tr  : ∀ tbl₀ → ArchTr arch (A tbl₀))
          (fwf : ∀ tbl₀ → ArchWf arch (A tbl₀)) where
 
-  vcode-tr : VCodeTr arch ι
-  vcode-tr cs doOpt all a inl m F e ir mi ls =
+  vcode-tr : VCodeTr arch ι cs
+  vcode-tr doOpt all a inl m F e ir mi ls =
     subst (λ H → run-file arch ι cs H ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram (moduleTable m) ir) ⟧IRᵗ (arch-numerics arch) ι)
           (sym (ProgV.core-is arch a inl all m ir mi doOpt F e))
-      (subst (λ R → R ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram (moduleTable m) ir) ⟧IRᵗ (arch-numerics arch) ι) (run (moduleTable m) _ cs)
+      (subst (λ R → R ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram (moduleTable m) ir) ⟧IRᵗ (arch-numerics arch) ι) (run (moduleTable m) _)
         (subst₂ (λ fmt ι′ → ArchSim.run-file (A (moduleTable m))
                                (fileOfᵛ (backend arch) a inl fmt (arch-gp arch) (inlineDefs all (ProgV.EPm.srcs arch a inl all m ir mi)) (ProgV.EPm.mpm arch a inl all m ir mi))
                              ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram (moduleTable m) ir) ⟧IRᵗ fmt ι′)

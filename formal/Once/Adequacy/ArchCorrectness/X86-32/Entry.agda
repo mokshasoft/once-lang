@@ -30,10 +30,13 @@ open import Data.List.Base using (List)
 import Once.Denotation.Program
 open import Once.IR.Semantics.Trace using (Interp; module Interp)
 open Interp using (sig)
+import Once.Adequacy.CPU.X86-32.ABIMachine
+import Once.Adequacy.CPU.Implements
 module Once.Adequacy.ArchCorrectness.X86-32.Entry
   (o : CanonicalName)
   -- Plan 0.105: the interpretation the program runs against.
   (ι : Interp)
+  (callees : Once.Adequacy.CPU.X86-32.ABIMachine.Callees) (implements : Once.Adequacy.CPU.Implements.Implements ι callees)
   -- (`HeapRoom`, `StackRoom`, `CallRoom` stood here until plan 0.123 A.4 step 5:
   -- the room checks and their budget, `FlatCore.Budget`, retired them.)
   -- PLAN 0.70 PHASE C: the machine is finite (D087) — a fact about the running
@@ -180,7 +183,7 @@ open FlatMachine {x86-32-frame-semantics} using (mkFlat)
 open import Once.Adequacy.ArchCorrectness.X86-32.ConcFlatSim o
   x86-32-frame-semantics refl refl refl (λ si → refl)
   (RB.frame-range o ι) x86-32-reg-range
-  (RB.LitFits.tag-fits x86-32-lit-fits) (RB.lit-fits o ι) (RB.float-fits o ι)
+  (RB.LitFits.tag-fits x86-32-lit-fits) (RB.lit-fits o ι) (RB.float-fits o ι) callees implements
  
   using (module RunContext′; module FlatSimulation)
 open FlatSimulation.C using ()

@@ -57,6 +57,8 @@ import Once.SigOp.Info
 import Once.Arith.Machine.ThreeAddr
 import Once.CCC.Target.RiscV64.RegSigop
 open import Data.Product.Base using (Σ)
+import Once.Adequacy.CPU.RiscV64.ABIMachine
+import Once.Adequacy.CPU.Implements
 module Once.Adequacy.ArchCorrectness.RiscV64.ConcFlatSim
   (o : CanonicalName)
   (FS : FrameSemantics)
@@ -138,6 +140,10 @@ module Once.Adequacy.ArchCorrectness.RiscV64.ConcFlatSim
               → FlatMachine.fetch {FS} prog (FlatMachine.FlatState.fpc {FS} fs)
                   ≡ just (instr-load (s-const fits-float v) r)
               → Once.CCC.Machine.SMCore.AbstractExec.lit-value {FS} fits-float v < RS.W.modulus)
+  -- plan 0.111 S3c (D769): the implementation's callees, and that they implement
+  -- the world this frame semantics runs in: an external call is the callee's.
+  (callees : Once.Adequacy.CPU.RiscV64.ABIMachine.Callees)
+  (implements : Once.Adequacy.CPU.Implements.Implements (FrameSemantics.fs-interp FS) callees)
   where
 
 open import Data.Nat using (ℕ; suc; _+_)
@@ -161,7 +167,7 @@ open import Once.Adequacy.ArchCorrectness.RiscV64.RegRoles using (riscv64-roles)
 open import Once.Adequacy.ArchCorrectness.RiscV64.FlatComposition FS using
   (is-label?; skip-law; label-hit; label-miss; headView)
 open import Once.Adequacy.ArchCorrectness.RiscV64.StepLemmas using (execInstr-ld; jump-to-exec; land)
-open import Once.Adequacy.CPU.RiscV64 using (ev-riscv64; block-env; call-at-riscv64)
+open import Once.Adequacy.CPU.RiscV64 using (ev-riscv64; block-env)
 import Once.Compile.Emit as Emit
 import Once.Adequacy.BlockTable as BT
 open import Once.Target.Backend using (file-table)
@@ -184,7 +190,6 @@ open import Once.Arith.Machine.IR using (ArithBlock)
 open import Relation.Binary.PropositionalEquality.Core using (subst)
 open import Data.String.Base using (String)
 open import Data.Product.Base using (Σ)
-open import Once.Arith.Backend.CallAnswer using (answer-at)
 open import Once.CCC.Machine.SMCore using (LocState)
 open import Once.Adequacy.ArchCorrectness.ArithSimRiscV64 using (val-riscv64)
 open import Once.Arith.Backend.XInstr.Syntax using (XInstr)
@@ -371,7 +376,7 @@ riscv64-traceloop = record
   ; matchCall = RTr.matchCall
   -- plan 0.105: an external call returns with the world's answer in `a0`, the
   -- world being the frame semantics' interpretation.
-  ; ret-call = RTr.ret-call (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-riscv64)
+  ; ret-call = RTr.ret-call-by callees
   ; dispatchArith = uncurry (dispatch-arith val-riscv64)
   ; ev-arch = ev-riscv64 ; ArithTable = riscv64-arith-table
   ; sigop-call = call-sym
@@ -708,7 +713,7 @@ postulate
                           → (ev (once-symbol-path (SigOpInfo.name si)) (ext-pre-riscv64 si s)
                                 ≡ event-of (instr-sigop si) fs)
                             × Data.Maybe.Relation.Unary.All.All (CompiledCorr hv prog (flat-exec-instr (instr-sigop si) prog fs))
-                                (RTr.ret-call (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-riscv64)
+                                (RTr.ret-call-by callees
                                    (LocState.ev-log (FlatMachine.FlatState.floc {FS} fs)) (once-symbol-path (SigOpInfo.name si)) (ext-pre-riscv64 si s))
 
 -- plan 0.111 S4 (D769): the contract the engine asks for. (a) `env sym ≡
@@ -727,7 +732,7 @@ external-sigop-contract : ∀ {hv : HeapView} (ev : EE.RT.EvExtractor) (env : EE
                           × (ev (once-symbol-path (SigOpInfo.name si)) (ext-pre-riscv64 si s)
                               ≡ event-of (instr-sigop si) fs)
                           × Data.Maybe.Relation.Unary.All.All (CompiledCorr hv prog (flat-exec-instr (instr-sigop si) prog fs))
-                              (RTr.ret-call (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-riscv64)
+                              (RTr.ret-call-by callees
                                  (LocState.ev-log (FlatMachine.FlatState.floc {FS} fs)) (once-symbol-path (SigOpInfo.name si)) (ext-pre-riscv64 si s))
 external-sigop-contract ev env prog fs s si rl e tab@(_ , _ , _ , miss) ext cc ftq =
   miss si (fpc fs) ext ftq , external-sigop-call ev env prog fs s si rl e tab ext cc ftq

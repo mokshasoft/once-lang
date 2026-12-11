@@ -19,8 +19,11 @@ open import Once.Spec.Name using (CanonicalName)
 import Once.Adequacy.ArchCorrectness.X86-64.ResourceBounds as RB
 open import Once.IR.Semantics.Trace using (Interp)
 
+import Once.Adequacy.CPU.X86-64.ABIMachine
+import Once.Adequacy.CPU.Implements
 module Once.Adequacy.ArchCorrectness.X86-64.Entry
   (o : CanonicalName) (ι : Interp)
+  (callees : Once.Adequacy.CPU.X86-64.ABIMachine.Callees) (implements : Once.Adequacy.CPU.Implements.Implements ι callees)
   (x86-64-reg-range : RB.RegRange o ι)
   (x86-64-lit-fits : RB.LitFits o ι) where
 
@@ -89,7 +92,7 @@ open FlatMachine {x86-64-frame-semantics} using (mkFlat)
 open import Once.Adequacy.ArchCorrectness.X86-64.ConcFlatSim o
   x86-64-frame-semantics refl refl refl (λ si → refl)
   (RB.frame-range o ι) x86-64-reg-range
-  (RB.LitFits.tag-fits x86-64-lit-fits) (RB.lit-fits o ι) (RB.float-fits o ι)
+  (RB.LitFits.tag-fits x86-64-lit-fits) (RB.lit-fits o ι) (RB.float-fits o ι) callees implements
   using (module RunContext′; module FlatSimulation)
 open FlatSimulation.C using ()
 open FlatSimulation.C.FlatCorrespondence using (HeapView)

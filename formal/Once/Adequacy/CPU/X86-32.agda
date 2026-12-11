@@ -22,7 +22,6 @@ open import Once.Adequacy.MachineTrace using (module Machine)
 open import Once.IR.Semantics.Event using (SigOpEvent)
 open import Once.IR.Semantics.Trace using (Interp)
 open import Once.Target.Arch using (arch-numerics; x86-32)
-open import Once.Arith.Backend.CallAnswer using (CallResolver; answer-at)
 open import Once.Adequacy.CPU.Interface using (Byte; ArchSemantics)
 
 import Data.Maybe
@@ -57,11 +56,6 @@ open import Once.Adequacy.ArchCorrectness.ArithSimX86-32 using (val-x86-32)
 
 postulate
   ev-x86-32        : String → X32.State → List SigOpEvent
-  -- plan 0.105: WHICH answering call a label is, and its argument — the same
-  -- label→SigOp resolution boundary as `ev-x86-32` (the loaded binary's
-  -- symbol table and argument decoding). The answer itself is DEFINED
-  -- (`CallAnswer.answer-at`): the world's, at the binary's log.
-  call-at-x86-32   : CallResolver X32.State
 
 -- Plan 0.105: at the world `ι` the binary runs in — its external calls are
 -- answered by `ι`, and the answer lands in the return register.
@@ -98,11 +92,11 @@ block-env-sound ((s′ , p) ∷ bs) s {pl} eq = go (s′ ≟ s) eq
 
 -- D320: the binary's TRACE — the machine read off step by step (`RT.Run.δ`,
 -- `MachineTrace`): no fuel, so a run that never calls again never arrives.
--- Plan 0.111 S2.3 (D769): at the implementation's callees too, threaded to the
--- call (`RT.Called`, `RT.ret-call-by`), not yet read.
+-- Plan 0.111 S3b (D769): an external call is the implementation's callee's
+-- (`RT.ret-call-by`); the world `ι` is read by no step.
 run-trace-x86-32 : Interp → Callees → RF.Image → X32.State → Tr ⊤
 run-trace-x86-32 ι cs P s =
-  Machine.trace (RT.Called.RunBy.δ cs val-x86-32 (answer-at (arch-numerics x86-32) ι call-at-x86-32) ev-x86-32 (block-env (RF.Image.blocks P)) (RF.Image.code P)) ([] , s)
+  Machine.trace (RT.Run.δ val-x86-32 (RT.ret-call-by cs) ev-x86-32 (block-env (RF.Image.blocks P)) (RF.Image.code P)) ([] , s)
 
 postulate
   decode-x86-32 : List Byte → Maybe RF.Image

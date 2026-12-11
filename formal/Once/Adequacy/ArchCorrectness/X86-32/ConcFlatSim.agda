@@ -65,6 +65,8 @@ import Once.CCC.Target.X86-32.RegSigop
 import Once.CCC.Target.X86-32.AbstractToX86-32
 import Data.Bool.Base
 open import Data.Product.Base using (Σ)
+import Once.Adequacy.CPU.X86-32.ABIMachine
+import Once.Adequacy.CPU.Implements
 module Once.Adequacy.ArchCorrectness.X86-32.ConcFlatSim (o : CanonicalName)
   (FS : FrameSemantics)
   (word-eq : frame-word FS ≡ slot-size)
@@ -125,6 +127,10 @@ module Once.Adequacy.ArchCorrectness.X86-32.ConcFlatSim (o : CanonicalName)
               → Once.CCC.Machine.SMCore.AbstractExec.lit-value {FS} fits-float v < X.W.modulus)
   -- D378: a room check's need `4k` is an emitted immediate (in the compare's
   -- `2³² − 4k − 1`) and fits a word — the literal seam, as `tag-fits`.
+  -- plan 0.111 S3c (D769): the implementation's callees, and that they implement
+  -- the world this frame semantics runs in: an external call is the callee's.
+  (callees : Once.Adequacy.CPU.X86-32.ABIMachine.Callees)
+  (implements : Once.Adequacy.CPU.Implements.Implements (FrameSemantics.fs-interp FS) callees)
   where
 
 open import Data.Maybe using (Maybe; just; nothing)
@@ -172,7 +178,7 @@ open import Once.CCC.Machine.FlatPtrBounds FS using
 ------------------------------------------------------------------------
 -- Imports for the run-events event-trace correspondence (block-run-exec + the
 -- events-agree induction below).
-open import Once.Adequacy.CPU.X86-32 using (ev-x86-32; block-env; call-at-x86-32)
+open import Once.Adequacy.CPU.X86-32 using (ev-x86-32; block-env)
 import Once.Compile.Emit as Emit
 import Once.Adequacy.BlockTable as BT
 open import Once.Target.Backend using (file-table)
@@ -193,7 +199,6 @@ open import Data.Nat using (_*_)
 open import Data.Empty using (⊥-elim)
 open import Once.Arith.Machine.IR using (ArithBlock)
 open import Data.String.Base using (String)
-open import Once.Arith.Backend.CallAnswer using (answer-at)
 -- `val-x86-32` is the concrete XInstr arith interpreter and lives with the arith
 -- simulation, not with the CPU instance (x86-64 re-exports its own from the CPU
 -- module; this arch does not).
@@ -443,7 +448,7 @@ x86-32-traceloop = record
   ; matchCall = RTx.matchCall
   -- plan 0.105: an external call returns with the world's answer in `eax`, the
   -- world being the frame semantics' interpretation.
-  ; ret-call = RTx.ret-call (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-x86-32)
+  ; ret-call = RTx.ret-call-by callees
   ; dispatchArith = uncurry (dispatch-arith val-x86-32)
   ; ev-arch = ev-x86-32 ; ArithTable = x86-32-arith-table
   ; sigop-call = call-sym
@@ -571,9 +576,9 @@ stuck-c-jmp : ∀ {hv : HeapView} ev env prog fs s m → CompiledCorr hv prog fs
   → find-label prog m ≡ nothing
   → EE.StuckAt ev env (compile-trace prog) s
 stuck-c-jmp ev env prog fs s m cc h ftq fl-eq = λ lg →
-  2 , trans (RTx.RunTrace.run-events-noncall val-x86-32 (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-x86-32) ev env lg 1 (compile-trace prog) s
+  2 , trans (RTx.RunTrace.run-events-noncall val-x86-32 (RTx.ret-call-by callees) ev env lg 1 (compile-trace prog) s
                (jmp-l (once m)) halt-s fetch-x86 refl step-eq)
-            (RTx.RunTrace.run-events-halted val-x86-32 (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-x86-32) ev env lg 0 (compile-trace prog) s' refl)
+            (RTx.RunTrace.run-events-halted val-x86-32 (RTx.ret-call-by callees) ev env lg 0 (compile-trace prog) s' refl)
   where
     halt-s : X.State.halted s ≡ false
     halt-s = trans (C.FlatCorrespondence.FlatCorr.halt-eq (dataCorr cc)) h
@@ -596,11 +601,11 @@ stuck-c-branch-tag-zero : ∀ {hv : HeapView} ev env prog fs s m loc → Compile
   → find-label prog m ≡ nothing
   → EE.StuckAt ev env (compile-trace prog) s
 stuck-c-branch-tag-zero ev env prog fs s m loc cc h ftq i-eq r-eq rd fl-eq = λ lg →
-  3 , trans (RTx.RunTrace.run-events-noncall val-x86-32 (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-x86-32) ev env lg 2 (compile-trace prog) s
+  3 , trans (RTx.RunTrace.run-events-noncall val-x86-32 (RTx.ret-call-by callees) ev env lg 2 (compile-trace prog) s
                (cmp (mem (base ecx)) (imm 0)) halt-s fetch-cmp refl step-cmp)
-      (trans (RTx.RunTrace.run-events-noncall val-x86-32 (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-x86-32) ev env lg 1 (compile-trace prog) post-cmp
+      (trans (RTx.RunTrace.run-events-noncall val-x86-32 (RTx.ret-call-by callees) ev env lg 1 (compile-trace prog) post-cmp
                (je (once m)) halt-s fetch-je refl step-je)
-             (RTx.RunTrace.run-events-halted val-x86-32 (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-x86-32) ev env lg 0 (compile-trace prog) post-je refl))
+             (RTx.RunTrace.run-events-halted val-x86-32 (RTx.ret-call-by callees) ev env lg 0 (compile-trace prog) post-je refl))
   where
     dc = dataCorr cc
     halt-s : X.State.halted s ≡ false
@@ -639,11 +644,11 @@ stuck-c-branch-reg : ∀ {hv : HeapView} ev env prog fs s r z m → CompiledCorr
   → find-label prog m ≡ nothing
   → EE.StuckAt ev env (compile-trace prog) s
 stuck-c-branch-reg ev env prog fs s r true m cc h ftq w0 fl-eq = λ lg →
-  3 , trans (RTx.RunTrace.run-events-noncall val-x86-32 (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-x86-32) ev env lg 2 (compile-trace prog) s
+  3 , trans (RTx.RunTrace.run-events-noncall val-x86-32 (RTx.ret-call-by callees) ev env lg 2 (compile-trace prog) s
                (test (reg R) (reg R)) halt-s fetch-test refl refl)
-      (trans (RTx.RunTrace.run-events-noncall val-x86-32 (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-x86-32) ev env lg 1 (compile-trace prog) post-test
+      (trans (RTx.RunTrace.run-events-noncall val-x86-32 (RTx.ret-call-by callees) ev env lg 1 (compile-trace prog) post-test
                (je (once m)) halt-s fetch-j refl step-j)
-             (RTx.RunTrace.run-events-halted val-x86-32 (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-x86-32) ev env lg 0 (compile-trace prog) (record post-test { halted = true }) refl))
+             (RTx.RunTrace.run-events-halted val-x86-32 (RTx.ret-call-by callees) ev env lg 0 (compile-trace prog) (record post-test { halted = true }) refl))
   where
     R = Once.CCC.Target.X86-32.AbstractToX86-32.reg-for r
     halt-s : X.State.halted s ≡ false
@@ -663,11 +668,11 @@ stuck-c-branch-reg ev env prog fs s r true m cc h ftq w0 fl-eq = λ lg →
     step-j : X.execInstr (compile-trace prog) post-test (je (once m)) ≡ just (record post-test { halted = true })
     step-j = jt (X.readReg (X.State.regs s) R ≡ᵇ 0) zf1
 stuck-c-branch-reg ev env prog fs s r false m cc h ftq w0 fl-eq = λ lg →
-  3 , trans (RTx.RunTrace.run-events-noncall val-x86-32 (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-x86-32) ev env lg 2 (compile-trace prog) s
+  3 , trans (RTx.RunTrace.run-events-noncall val-x86-32 (RTx.ret-call-by callees) ev env lg 2 (compile-trace prog) s
                (test (reg R) (reg R)) halt-s fetch-test refl refl)
-      (trans (RTx.RunTrace.run-events-noncall val-x86-32 (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-x86-32) ev env lg 1 (compile-trace prog) post-test
+      (trans (RTx.RunTrace.run-events-noncall val-x86-32 (RTx.ret-call-by callees) ev env lg 1 (compile-trace prog) post-test
                (jne (once m)) halt-s fetch-j refl step-j)
-             (RTx.RunTrace.run-events-halted val-x86-32 (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-x86-32) ev env lg 0 (compile-trace prog) (record post-test { halted = true }) refl))
+             (RTx.RunTrace.run-events-halted val-x86-32 (RTx.ret-call-by callees) ev env lg 0 (compile-trace prog) (record post-test { halted = true }) refl))
   where
     R = Once.CCC.Target.X86-32.AbstractToX86-32.reg-for r
     halt-s : X.State.halted s ≡ false
@@ -734,7 +739,7 @@ postulate
   -- plan 0.111 S4 (a) (D769): the `env` conjunct is a theorem (below, from the
   -- file's table); what stays postulated is the event and the post-call state,
   -- (b) and (c), under the same premises (weaker than before, not stronger).
-  external-sigop-call : ∀ {hv : HeapView} (ev : RTx.RunTrace.EvExtractor val-x86-32 (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-x86-32)) (env : RTx.RunTrace.ArithEnv val-x86-32 (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-x86-32))
+  external-sigop-call : ∀ {hv : HeapView} (ev : RTx.RunTrace.EvExtractor val-x86-32 (RTx.ret-call-by callees)) (env : RTx.RunTrace.ArithEnv val-x86-32 (RTx.ret-call-by callees))
                               prog fs s {A B} (si : SigOpInfo A B)
                           → RunLow prog fs
                           -- THE REAL EXTRACTOR AND ENV (2026-07-30): over arbitrary
@@ -748,14 +753,14 @@ postulate
                           -- the identity unless the answer is a block)
                           → (ev (once-symbol-path (SigOpInfo.name si)) (ext-pre-x86-32 si s) ≡ event-of (instr-sigop si) fs)
                             × Data.Maybe.Relation.Unary.All.All (CompiledCorr hv prog (flat-exec-instr (instr-sigop si) prog fs))
-                                (RTx.ret-call (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-x86-32)
+                                (RTx.ret-call-by callees
                                    (LocState.ev-log (FlatMachine.FlatState.floc {FS} fs)) (once-symbol-path (SigOpInfo.name si)) (ext-pre-x86-32 si s))
 
 -- plan 0.111 S4 (D769): the contract the engine asks for. (a) `env sym ≡
 -- nothing` is the file's table at this SigOp (an external SigOp names no
 -- arith block, `x86-32-arith-table`'s last conjunct, D262/D464); (b) and (c)
 -- are `external-sigop-call`'s, until S3 gives the call to the callee.
-external-sigop-contract : ∀ {hv : HeapView} (ev : RTx.RunTrace.EvExtractor val-x86-32 (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-x86-32)) (env : RTx.RunTrace.ArithEnv val-x86-32 (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-x86-32))
+external-sigop-contract : ∀ {hv : HeapView} (ev : RTx.RunTrace.EvExtractor val-x86-32 (RTx.ret-call-by callees)) (env : RTx.RunTrace.ArithEnv val-x86-32 (RTx.ret-call-by callees))
                             prog fs s {A B} (si : SigOpInfo A B)
                         → RunLow prog fs
                         → ev ≡ ev-x86-32 → x86-32-arith-table prog env
@@ -765,7 +770,7 @@ external-sigop-contract : ∀ {hv : HeapView} (ev : RTx.RunTrace.EvExtractor val
                         → (env (once-symbol-path (SigOpInfo.name si)) ≡ nothing)
                           × (ev (once-symbol-path (SigOpInfo.name si)) (ext-pre-x86-32 si s) ≡ event-of (instr-sigop si) fs)
                           × Data.Maybe.Relation.Unary.All.All (CompiledCorr hv prog (flat-exec-instr (instr-sigop si) prog fs))
-                              (RTx.ret-call (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-x86-32)
+                              (RTx.ret-call-by callees
                                  (LocState.ev-log (FlatMachine.FlatState.floc {FS} fs)) (once-symbol-path (SigOpInfo.name si)) (ext-pre-x86-32 si s))
 external-sigop-contract ev env prog fs s si rl e tab@(_ , _ , _ , miss) ext cc ftq =
   miss si (fpc fs) ext ftq , external-sigop-call ev env prog fs s si rl e tab ext cc ftq
@@ -775,7 +780,7 @@ external-sigop-contract ev env prog fs s si rl e tab@(_ , _ , _ , miss) ext cc f
 -- image names a block of the program (`BlockTable.image-owned`), the file's
 -- table keeps that block's symbol (`table-has`), and `block-env` finds it.
 ------------------------------------------------------------------------
-arith-sigop-lookup : ∀ (env : RTx.RunTrace.ArithEnv val-x86-32 (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-x86-32)) prog fs {A B} (si : SigOpInfo A B)
+arith-sigop-lookup : ∀ (env : RTx.RunTrace.ArithEnv val-x86-32 (RTx.ret-call-by callees)) prog fs {A B} (si : SigOpInfo A B)
                    → x86-32-arith-table prog env → Internal (sem si) → fetch prog (fpc fs) ≡ just (instr-sigop si)
                    → Σ (List XInstr × ℕ) (λ pl → env (once-symbol-path (SigOpInfo.name si)) ≡ just pl)
 arith-sigop-lookup .(block-env (file-table AE.block-payload bs)) prog fs si (bs , nm , refl , _) int ftq =
@@ -786,7 +791,7 @@ arith-sigop-lookup .(block-env (file-table AE.block-payload bs)) prog fs si (bs 
 -- plan 0.123 α′ (f1): …and what it finds is the SigOp's OWN block — the
 -- table entry under its symbol is a program block with that symbol, and one
 -- symbol is one block (`BlockTable.which-block`, D395).
-arith-sigop-block : ∀ (env : RTx.RunTrace.ArithEnv val-x86-32 (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-x86-32)) prog fs {A B} (si : SigOpInfo A B)
+arith-sigop-block : ∀ (env : RTx.RunTrace.ArithEnv val-x86-32 (RTx.ret-call-by callees)) prog fs {A B} (si : SigOpInfo A B)
                   → x86-32-arith-table prog env → Internal (sem si) → fetch prog (fpc fs) ≡ just (instr-sigop si)
                   → ∀ (pl : List XInstr × ℕ) → env (once-symbol-path (SigOpInfo.name si)) ≡ just pl
                   → Σ ArithBlock (λ b → BlockOf si b × pl ≡ AE.block-payload b)
@@ -872,7 +877,7 @@ arith-dispatch-run {hv} prog fs s si r int cc ftq rm h .(mk-block _ NFloat e) bo
 -- Plan 0.123 α′ (e): THE RUN HALF, from the frame lemma — the link, the halt
 -- flag and the decode come from the run, the pc from the block offsets.
 ------------------------------------------------------------------------
-arith-sigop-run : ∀ {hv : HeapView} (env : RTx.RunTrace.ArithEnv val-x86-32 (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-x86-32)) prog fs s {A B} (si : SigOpInfo A B)
+arith-sigop-run : ∀ {hv : HeapView} (env : RTx.RunTrace.ArithEnv val-x86-32 (RTx.ret-call-by callees)) prog fs s {A B} (si : SigOpInfo A B)
                 → RunLow prog fs
                 → x86-32-arith-table prog env
                 → Internal (sem si) → CompiledCorr hv prog fs s → fetch prog (fpc fs) ≡ just (instr-sigop si)
@@ -892,7 +897,7 @@ arith-sigop-run {hv} env prog fs s si r t int cc ftq rm h pl hit
                                     (cong length (sigop-code-int int (block-answer (SigOpInfo.conB si)) (once-symbol-path (SigOpInfo.name si)))))
                               (+-comm (blk-off prog (fpc fs)) 1)))))
 
-arith-sigop-contract : ∀ {hv : HeapView} (env : RTx.RunTrace.ArithEnv val-x86-32 (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-x86-32)) prog fs s {A B} (si : SigOpInfo A B)
+arith-sigop-contract : ∀ {hv : HeapView} (env : RTx.RunTrace.ArithEnv val-x86-32 (RTx.ret-call-by callees)) prog fs s {A B} (si : SigOpInfo A B)
                      → RunLow prog fs
                      → x86-32-arith-table prog env
                      → Internal (sem si) → CompiledCorr hv prog fs s → fetch prog (fpc fs) ≡ just (instr-sigop si)

@@ -21,8 +21,11 @@ open import Data.List.Base using (List; []; _∷_)
 open import Once.Denotation.Program using (IRFun; runIR)
 open import Once.IR.Semantics.Trace using (Interp; pureHalf)
 
+import Once.Adequacy.CPU.RiscV64.ABIMachine
+import Once.Adequacy.CPU.Implements
 module Once.Adequacy.ArchCorrectness.RiscV64.Sim
   (o : CanonicalName) (tbl : List IRFun) (ι : Interp)
+  (callees : Once.Adequacy.CPU.RiscV64.ABIMachine.Callees) (implements : Once.Adequacy.CPU.Implements.Implements ι callees)
   (riscv64-reg-range : RB.RegRange o ι)
   (riscv64-slot-addr-no-wrap : RB.SlotAddrNoWrap o ι)
   (riscv64-lit-fits : RB.LitFits o ι)
@@ -35,8 +38,7 @@ open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong)
 open import Function.Base using (case_of_)
 open import Once.Target.Arch using (riscv64; arch-numerics)
 open import Once.Adequacy.BudgetApex (arch-numerics riscv64) using (budget-apex-⊑; budget-fact-of)
-open import Once.Arith.Backend.CallAnswer using (answer-at)
-open import Once.Adequacy.CPU.RiscV64 using (arch-semantics; call-at-riscv64; ev-riscv64; block-env)
+open import Once.Adequacy.CPU.RiscV64 using (arch-semantics; ev-riscv64; block-env)
 open import Once.Adequacy.ArchCorrectness.ArithSimRiscV64 using (val-riscv64)
 import Once.Arith.Backend.RiscV64.RunTrace as RTx
 import Once.CCC.Target.RiscV64.Semantics as X
@@ -56,12 +58,12 @@ import Once.Adequacy.CoreFileWF.RiscV64
 import Once.Target.RiscV64.Backend
 
 -- master's riscv64 apex: its machine, its entry, its arch simulation
-open import Once.Adequacy.ArchCorrectness.RiscV64.Entry o ι riscv64-reg-range riscv64-slot-addr-no-wrap riscv64-lit-fits
+open import Once.Adequacy.ArchCorrectness.RiscV64.Entry o ι callees implements riscv64-reg-range riscv64-slot-addr-no-wrap riscv64-lit-fits
   using (rv64-frame-semantics; entry-frame-riscv64; entry-regs; start-flat; entry-corr; entry-wf; entry-like)
 open import Once.Adequacy.ArchCorrectness.RiscV64.ConcFlatSim o
   rv64-frame-semantics refl refl refl (λ si → refl) refl riscv64-slot-addr-no-wrap
   (RB.frame-range o ι) riscv64-reg-range
-  (RB.LitFits.tag-fits riscv64-lit-fits) (RB.lit-fits o ι) (RB.float-fits o ι)
+  (RB.LitFits.tag-fits riscv64-lit-fits) (RB.lit-fits o ι) (RB.float-fits o ι) callees implements
   using (module Dispatch′; riscv64-arith-table)
 open Dispatch′ using (events-agree-start; AgreeAt)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RunLow o rv64-frame-semantics slot-size refl using (RunLow; low-start)
@@ -72,7 +74,7 @@ private
            → Σ ℕ (λ M → AgreeAt (A M) o c M) → Σ ℕ (λ M → AgreeAt (A M) o′ c′ M)
   retarget refl refl x = x
 
-  run-of = λ env → RTx.Run.δ val-riscv64 (answer-at (arch-numerics riscv64) ι call-at-riscv64) ev-riscv64 env
+  run-of = λ env → RTx.Run.δ val-riscv64 (RTx.ret-call-by callees) ev-riscv64 env
 
 -- ★ riscv64
 riscv64-sim : ArchSim o Once.Target.RiscV64.Backend.backend
@@ -85,9 +87,7 @@ riscv64-sim = record
   ; Code = _ ; compile = compile-trace
   ; S = _ ; δ = run-of ; init = [] , X.initState
   -- plan 0.111 S2.3 (D769): the CPU's run of the file (`run-trace-riscv64`) at
-  -- ANY callees: S2 threads them to the call and does not read them, so this is
-  -- that run at every `cs` (`CoreArchG.Glue.run`, `VCodeCorrect`'s `run`: `refl`
-  -- at each); S3c gives the simulation the callees.
+  -- these callees (`VCodeCorrect`'s `run`: `refl`).
   ; run-file = λ F → Machine.trace (run-of (block-env (RFi.Image.blocks F)) (RFi.Image.code F)) ([] , ArchSemantics.initialState arch-semantics F)
   ; file-runs = λ t bs ex → cong (λ cd → Machine.trace (run-of (block-env (file-table (Backend.payload Once.Target.RiscV64.Backend.backend) bs)) cd) ([] , X.initState))
                                  (cong proj₂ (compile-trace-cnt-agrees entry-owner 0 t))
@@ -114,7 +114,7 @@ riscv64-sim = record
                 agree = retarget (proj₁ (proj₂ boot)) (proj₂ (proj₂ boot)) agree₀
             in budget-fact-of (run-of env (compile-trace P′)) ([] , X.initState) ι (runIR (arch-numerics riscv64) (pureHalf ι) q) k (proj₁ agree) _
                  -- (the run's events named, so they are matched, not computed)
-                 (RTx.RunTrace.run-events val-riscv64 (answer-at (arch-numerics riscv64) ι call-at-riscv64) ev-riscv64 env [] (proj₁ agree) (compile-trace P′) X.initState) _
-                 (RTx.Run.runN-events val-riscv64 (answer-at (arch-numerics riscv64) ι call-at-riscv64) ev-riscv64 env (compile-trace P′) (proj₁ agree) [] X.initState)
-                 (cong (RTx.Run.outObs val-riscv64 (answer-at (arch-numerics riscv64) ι call-at-riscv64) ev-riscv64 env (compile-trace P′)) e)
+                 (RTx.RunTrace.run-events val-riscv64 (RTx.ret-call-by callees) ev-riscv64 env [] (proj₁ agree) (compile-trace P′) X.initState) _
+                 (RTx.Run.runN-events val-riscv64 (RTx.ret-call-by callees) ev-riscv64 env (compile-trace P′) (proj₁ agree) [] X.initState)
+                 (cong (RTx.Run.outObs val-riscv64 (RTx.ret-call-by callees) ev-riscv64 env (compile-trace P′)) e)
                  c (proj₂ agree)
