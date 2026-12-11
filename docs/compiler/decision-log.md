@@ -30110,3 +30110,15 @@ carries. **Decided:** a leading digit takes D275's generic escape (`Target.Symbo
 premise. **Rejected:** restricting `CanonicalName` to identifiers: the Spec's lexing rules already reject such names,
 operators and the compiler's own `arith.…` names are no identifiers, and 222 files use the type. No real name starts
 with a digit, so no emitted symbol changes.
+
+### D772 — Stack alignment: 16 bytes at an external call; the Host starts aligned (the user, 2026-12-11; plan 0.111)
+
+- **16 bytes on today's targets**, because an interpretation is callable as plain C with no adapter. No ABI binds Once
+  itself; C compiled for x86-64, i386 (GCC) and riscv64 relies on it. The number is the target's
+  (`Convention.sp-align-words`), so a small CPU gets its own C's. No CLI flag: it is a promise to authors.
+- **Three owners:** the Spec requires alignment at a call (`Asks`); the arch says how much; the **Host** (D376) starts
+  `once_main` that aligned: `Memory.RuntimeContract.HostContract` (×3, a postulate; it replaces `LoaderContract` and
+  its platform number `loader-align`). No Host uses the loader's stack pointer. All six Hosts meet it. Trusted;
+  approval at merge.
+- **The compiler makes up the missing return word of `main`**, which is jumped to, not called. A Host does not know how
+  Once calls.

@@ -35,8 +35,7 @@ open import Data.Bool.Base using (false)
 open import Data.Product.Base using (proj₁; _,_; _×_)
 open import Data.Empty using (⊥)
 open import Data.Nat.Properties using (+-comm; +-assoc; ≤-refl; ≤-reflexive; m≤m+n; *-cancelʳ-≡; +-cancelˡ-≡; +-monoʳ-<; *-monoˡ-<; m<m+n)
-open import Once.Memory.RuntimeContract using (LoaderContract; module LoaderContract; Aligned; aligned-to)
-open import Once.CCC.Target.X86-64.RuntimeParams using (loader-align)
+open import Once.Memory.RuntimeContract using (HostContract; module HostContract; aligned-to)
 open import Once.Spec.ABI using (module Convention)
 open import Once.Target.X86-64.ABI using (sysv-x86-64)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
@@ -62,19 +61,10 @@ x86-64-frame-semantics : FrameSemantics
 x86-64-frame-semantics = Once.CCC.Target.X86-64.FrameInstantiation.x86-64-frame-semantics ι
 
 postulate
-  loader : LoaderContract InStack loader-align X.stack-top
+  host : HostContract InStack (Convention.sp-align-words sysv-x86-64 * Convention.word-bytes sysv-x86-64) X.stack-top
 
 stack-top-in-stack : InStack X.stack-top
-stack-top-in-stack = LoaderContract.top-in-stack loader
-
--- what the platform's loader gives is what an external call needs: a multiple
--- of the convention's alignment…
-call-aligned : Aligned (Convention.sp-align-words sysv-x86-64 * Convention.word-bytes sysv-x86-64) loader-align
-call-aligned = 1 , refl
-
--- …which is a whole number of words
-word-aligned : Aligned (Convention.word-bytes sysv-x86-64) loader-align
-word-aligned = aligned-to (Convention.sp-align-words sysv-x86-64 , refl) call-aligned
+stack-top-in-stack = HostContract.top-in-stack host
 
 entry-frame-x86-64 : X86Frame
 entry-frame-x86-64 = stack-addr X.stack-top stack-top-in-stack , 0
@@ -298,8 +288,8 @@ entry-like B = refl , refl , refl , refl , refl
              , refl
              -- no register holds a literal either (D397's word range starts)
              , no-lit
-             -- the loader's stack pointer is at a whole word (plan 0.111 S4)
-             , aligned-to word-aligned (LoaderContract.top-aligned loader)
+             -- the Host's stack pointer is at a whole word (plan 0.111 S4)
+             , aligned-to (Convention.sp-align-words sysv-x86-64 , refl) (HostContract.top-aligned host)
   where no-ptr : ∀ (r : AbstractReg) loc
                → readReg (regs entry-s) r ≡ SV-Ptr loc → ⊥
         no-ptr Input1  loc ()

@@ -75,8 +75,7 @@ open import Once.CCC.Target.X86-32.AbstractToX86-32 using (slot-to-disp)
 open import Data.Empty using (⊥)
 open import Data.Nat.Base using (_*_)
 open import Data.Nat.Properties using (+-comm; +-assoc; ≤-refl; ≤-reflexive; m≤m+n; *-cancelʳ-≡; +-cancelˡ-≡; +-monoʳ-<; *-monoˡ-<; m<m+n)
-open import Once.Memory.RuntimeContract using (LoaderContract; module LoaderContract; Aligned; aligned-to)
-open import Once.CCC.Target.X86-32.RuntimeParams using (loader-align)
+open import Once.Memory.RuntimeContract using (HostContract; module HostContract; aligned-to)
 open import Once.Spec.ABI using (module Convention)
 open import Once.Target.X86-32.ABI using (fastcall-i386)
 open import Once.Adequacy.CPU.X86-32 using (arch-semantics)
@@ -135,19 +134,10 @@ open import Once.CCC.Target.X86-32.AbstractToX86-32
 -- says where it lives. It is the honest residue of the two it replaces.
 ------------------------------------------------------------------------
 postulate
-  loader : LoaderContract InStack loader-align X.stack-top
+  host : HostContract InStack (Convention.sp-align-words fastcall-i386 * Convention.word-bytes fastcall-i386) X.stack-top
 
 stack-top-in-stack : InStack X.stack-top
-stack-top-in-stack = LoaderContract.top-in-stack loader
-
--- what the platform's loader gives is what an external call needs: a multiple
--- of the convention's alignment…
-call-aligned : Aligned (Convention.sp-align-words fastcall-i386 * Convention.word-bytes fastcall-i386) loader-align
-call-aligned = 1 , refl
-
--- …which is a whole number of words
-word-aligned : Aligned (Convention.word-bytes fastcall-i386) loader-align
-word-aligned = aligned-to (Convention.sp-align-words fastcall-i386 , refl) call-aligned
+stack-top-in-stack = HostContract.top-in-stack host
 
 entry-frame-x86-32 : X86-32Frame
 entry-frame-x86-32 = stack-addr X.stack-top stack-top-in-stack , 0
@@ -390,8 +380,8 @@ entry-like B = refl , refl , refl , refl , refl
              , refl
              -- no register holds a literal either (D397's word range starts)
              , no-lit
-             -- the loader's stack pointer is at a whole word (plan 0.111 S4)
-             , aligned-to word-aligned (LoaderContract.top-aligned loader)
+             -- the Host's stack pointer is at a whole word (plan 0.111 S4)
+             , aligned-to (Convention.sp-align-words fastcall-i386 , refl) (HostContract.top-aligned host)
   where no-ptr : ∀ (r : AbstractReg) loc
                → readReg (regs entry-s) r ≡ SV-Ptr loc → ⊥
         no-ptr Input1  loc ()

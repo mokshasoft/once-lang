@@ -116,16 +116,15 @@ record RuntimeContract (space : ℕ) : Set where
     , (λ { ((_ , a≤h) , (c≤a , _)) → gap a≤h heap<code c≤a })
 
 ------------------------------------------------------------------------
--- WHAT THE LOADER HANDS THE PROGRAM (plan 0.111 S4): a stack pointer `top` in
--- the stack's region, at a multiple of `align` bytes. `align` is what the
--- PLATFORM gives (its executable format, or its start code), not what the
--- target's calls need, which is the convention's (`Spec.ABI.Convention`): a
--- target shows that the first suffices for the second.
+-- WHAT THE HOST HANDS THE PROGRAM (plan 0.111 S4, D772): its process entry (D376)
+-- starts `once_main` with a stack pointer `top` in the stack's region, at a
+-- multiple of `align` bytes: what the target's external calls need (the
+-- convention's, `Spec.ABI.Convention`).
 ------------------------------------------------------------------------
 Aligned : ℕ → ℕ → Set
 Aligned align a = Σ ℕ (λ k → a ≡ k * align)
 
-record LoaderContract (InStack : ℕ → Set) (align top : ℕ) : Set where
+record HostContract (InStack : ℕ → Set) (align top : ℕ) : Set where
   field
     top-in-stack : InStack top
     top-aligned  : Aligned align top

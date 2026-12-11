@@ -25,10 +25,3 @@ open import Data.Nat.Base using (ℕ)
 
 postulate
   x86-64-runtime : RuntimeContract (Once.Spec.Word.Width.modulus 64)
-
--- THE PLATFORM'S STACK ALIGNMENT, in bytes (plan 0.111 S4): the stack pointer an
--- ELF executable starts with, by the X86-64 psABI. Another format or a bare-metal
--- start has its own; what the calls need is the convention's
--- (`Once.Target.X86-64.ABI`), compared in `…ArchCorrectness.X86-64.Entry`.
-loader-align : ℕ
-loader-align = 16
