@@ -48,6 +48,7 @@ open import Once.Type using (fits-int; fits-float)
 open import Once.Spec.Float.Dyadic using (binary64)
 open import Once.Spec.Float.Decimal using (Decimal)
 open import Data.Integer.Base using (ℤ)
+import Data.Maybe.Relation.Unary.All
 open import Data.Maybe.Base using (just)
 
 import Data.List.Relation.Unary.All
@@ -706,8 +707,7 @@ postulate
                           -- for the argument register (the stubs read `a0`)
                           → (ev (once-symbol-path (SigOpInfo.name si)) (ext-pre-riscv64 si s)
                                 ≡ event-of (instr-sigop si) fs)
-                            × CompiledCorr hv prog
-                                (flat-exec-instr (instr-sigop si) prog fs)
+                            × Data.Maybe.Relation.Unary.All.All (CompiledCorr hv prog (flat-exec-instr (instr-sigop si) prog fs))
                                 (RTr.ret-call (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-riscv64)
                                    (LocState.ev-log (FlatMachine.FlatState.floc {FS} fs)) (once-symbol-path (SigOpInfo.name si)) (ext-pre-riscv64 si s))
 
@@ -726,8 +726,7 @@ external-sigop-contract : ∀ {hv : HeapView} (ev : EE.RT.EvExtractor) (env : EE
                         → (env (once-symbol-path (SigOpInfo.name si)) ≡ nothing)
                           × (ev (once-symbol-path (SigOpInfo.name si)) (ext-pre-riscv64 si s)
                               ≡ event-of (instr-sigop si) fs)
-                          × CompiledCorr hv prog
-                              (flat-exec-instr (instr-sigop si) prog fs)
+                          × Data.Maybe.Relation.Unary.All.All (CompiledCorr hv prog (flat-exec-instr (instr-sigop si) prog fs))
                               (RTr.ret-call (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-riscv64)
                                  (LocState.ev-log (FlatMachine.FlatState.floc {FS} fs)) (once-symbol-path (SigOpInfo.name si)) (ext-pre-riscv64 si s))
 external-sigop-contract ev env prog fs s si rl e tab@(_ , _ , _ , miss) ext cc ftq =

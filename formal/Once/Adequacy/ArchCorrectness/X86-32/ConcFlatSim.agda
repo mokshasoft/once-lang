@@ -35,6 +35,7 @@ open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 -- the module's own `FS`/`word-eq` can be threaded into them by Agda's
 -- telescoping (`RC.RunAt o FS word-eq …`) — a parameter's type is elaborated
 -- before the body, where the applied `open import … FS word-eq` has not run.
+import Data.Maybe.Relation.Unary.All
 open import Data.Maybe using (just)
 -- …and the pieces the LITERAL parameters' types need (phase D), likewise
 -- imported before the module header.
@@ -746,7 +747,7 @@ postulate
                           -- call itself, past the move into `edx` (`ext-pre-x86-32`;
                           -- the identity unless the answer is a block)
                           → (ev (once-symbol-path (SigOpInfo.name si)) (ext-pre-x86-32 si s) ≡ event-of (instr-sigop si) fs)
-                            × CompiledCorr hv prog (flat-exec-instr (instr-sigop si) prog fs)
+                            × Data.Maybe.Relation.Unary.All.All (CompiledCorr hv prog (flat-exec-instr (instr-sigop si) prog fs))
                                 (RTx.ret-call (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-x86-32)
                                    (LocState.ev-log (FlatMachine.FlatState.floc {FS} fs)) (once-symbol-path (SigOpInfo.name si)) (ext-pre-x86-32 si s))
 
@@ -763,7 +764,7 @@ external-sigop-contract : ∀ {hv : HeapView} (ev : RTx.RunTrace.EvExtractor val
                         → fetch prog (fpc fs) ≡ just (instr-sigop si)
                         → (env (once-symbol-path (SigOpInfo.name si)) ≡ nothing)
                           × (ev (once-symbol-path (SigOpInfo.name si)) (ext-pre-x86-32 si s) ≡ event-of (instr-sigop si) fs)
-                          × CompiledCorr hv prog (flat-exec-instr (instr-sigop si) prog fs)
+                          × Data.Maybe.Relation.Unary.All.All (CompiledCorr hv prog (flat-exec-instr (instr-sigop si) prog fs))
                               (RTx.ret-call (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-x86-32)
                                  (LocState.ev-log (FlatMachine.FlatState.floc {FS} fs)) (once-symbol-path (SigOpInfo.name si)) (ext-pre-x86-32 si s))
 external-sigop-contract ev env prog fs s si rl e tab@(_ , _ , _ , miss) ext cc ftq =

@@ -52,11 +52,11 @@ ret-past s = record s { pc = suc (pc s) }
 -- (`CallAnswer.answer-at`), at the binary's log `h` before the call.
 -- D320: a call with NO answer (its answer type is empty: an `exit`, the Host's
 -- `leave`) does not return — the machine halts at it.
-ret-with : Maybe Word → State → State
-ret-with (just w) s = record (ret-past s) { regs = writeReg (regs s) eax w }
-ret-with nothing  s = record s { halted = true }
+ret-with : Maybe Word → State → Maybe State
+ret-with (just w) s = just (record (ret-past s) { regs = writeReg (regs s) eax w })
+ret-with nothing  s = just (record s { halted = true })
 
-ret-call : (List SigOpEvent → String → State → Maybe Word) → List SigOpEvent → String → State → State
+ret-call : (List SigOpEvent → String → State → Maybe Word) → List SigOpEvent → String → State → Maybe State
 ret-call answer h lbl s = ret-with (answer h lbl s) s
 
 module _ (val : XInstr → State → Reg → Word) (answer : List SigOpEvent → String → State → Maybe Word) where
@@ -71,7 +71,7 @@ module _ (val : XInstr → State → Reg → Word) (answer : List SigOpEvent →
 -- Plan 0.111 S2.3 (D769): THE IMPLEMENTATION'S CALLEES reach the external call
 -- here, beside the world's answer. S2 only threads them: the call still returns
 -- the answer (`ret-call`); S3b makes it the callee's outcome (`Spec.ABI.Call.Outcome`).
-ret-call-by : Callees → (List SigOpEvent → String → State → Maybe Word) → List SigOpEvent → String → State → State
+ret-call-by : Callees → (List SigOpEvent → String → State → Maybe Word) → List SigOpEvent → String → State → Maybe State
 ret-call-by cs answer = ret-call answer
 
 -- the machine run at an implementation's callees (`Adequacy.CPU.X86-32.run-trace-x86-32`)

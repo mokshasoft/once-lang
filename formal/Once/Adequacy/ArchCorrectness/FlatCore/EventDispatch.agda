@@ -43,6 +43,7 @@
 
 open import Data.Nat.Base using (ℕ; zero; suc; _+_; _*_; _∸_; _≤_; _<_; _⊓_; NonZero; _≡ᵇ_)
 open import Data.Bool.Base using (Bool; true; false; not)
+import Data.Maybe.Relation.Unary.All
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.List.Base using (List; []; _∷_; _++_; length)
 open import Once.IR.Semantics.Out using (Out; stop; ended; end-of-left; _▹_; RanOutOf; ▹-ran)
@@ -1069,15 +1070,21 @@ module Dispatch (sup : Supply) where
                  → fetch prog (fpc fs) ≡ just (instr-sigop si) → External (sem si)
                  → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
                        (event-of (instr-sigop si) fs ▹ flat-events n prog (flat-exec-instr (instr-sigop si) prog fs)) (ctrl-of (instr-sigop si) + flat-ctrls n prog (flat-exec-instr (instr-sigop si) prog fs)) M)
-  sigop-external n IH ev env prog fs s si cc bg wf h ftq ext = M′ , goal
+  sigop-external {hv} n IH ev env prog fs s si cc bg wf h ftq ext = M′ , goal
     where contract = external-sigop-contract ev env prog fs s si (inv-run wf) (inv-ev wf) (inv-env wf) ext cc ftq
           lbl = once-symbol-path (SigOpInfo.name si)
           -- plan 0.111 S2.1 (D769): the call is past the moves (`ext-pre`)
           s₁ = ext-pre si s
-          rec = IH ev env prog (flat-exec-instr (instr-sigop si) prog fs)
-                  (ret-call (LocState.ev-log (floc fs)) lbl s₁) (proj₂ (proj₂ contract))
-                  (bg-spent-str _ bg ftq refl refl)
-                  (flat-inv-step (instr-sigop si) prog fs ftq h tt wf)
+          fs′ = flat-exec-instr (instr-sigop si) prog fs
+          -- plan 0.111 S3b: the callee left the run in the program (recurse), or
+          -- out of memory (the binary's run ends `exhausted`, after the event)
+          after : ∀ r → Data.Maybe.Relation.Unary.All.All (CompiledCorr hv prog fs′) r
+                → Σ ℕ (λ M → AgreeAt (RT.run-events-ret ev env (LocState.ev-log (floc fs′)) M (compile-trace prog) r)
+                                     (flat-events n prog fs′) (flat-ctrls n prog fs′) M)
+          after (just s′) (Data.Maybe.Relation.Unary.All.just cc′) =
+            IH ev env prog fs′ s′ cc′ (bg-spent-str _ bg ftq refl refl) (flat-inv-step (instr-sigop si) prog fs ftq h tt wf)
+          after nothing _ = zero , inj₂ (refl , proj₁ (flat-events n prog fs′) , refl)
+          rec = after (ret-call (LocState.ev-log (floc fs)) lbl s₁) (proj₂ (proj₂ contract))
           M′ = length (ext-setup si) + suc (proj₁ rec)
           -- plan 0.105: both logs grow by the call's event — the flat one by
           -- definition, the concrete one by the event the contract pins.
@@ -1085,10 +1092,10 @@ module Dispatch (sup : Supply) where
           log≡ = cong ((LocState.ev-log (floc fs)) ++_) (proj₁ (proj₂ contract))
           pre-eq : RT.run-events ev env (LocState.ev-log (floc fs)) M′ (compile-trace prog) s
                  ≡ event-of (instr-sigop si) fs
-                   ▹ RT.run-events ev env (LocState.ev-log (floc (flat-exec-instr (instr-sigop si) prog fs))) (proj₁ rec)
+                   ▹ RT.run-events-ret ev env (LocState.ev-log (floc (flat-exec-instr (instr-sigop si) prog fs))) (proj₁ rec)
                        (compile-trace prog) (ret-call (LocState.ev-log (floc fs)) lbl s₁)
           pre-eq = trans (sigop-run-external ev env (LocState.ev-log (floc fs)) (proj₁ rec) prog fs s si ext cc h ftq (proj₁ contract))
-                         (cong₂ (λ e lg → e ▹ RT.run-events ev env lg (proj₁ rec) (compile-trace prog) (ret-call (LocState.ev-log (floc fs)) lbl s₁))
+                         (cong₂ (λ e lg → e ▹ RT.run-events-ret ev env lg (proj₁ rec) (compile-trace prog) (ret-call (LocState.ev-log (floc fs)) lbl s₁))
                                 (proj₁ (proj₂ contract)) log≡)
           goal : AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M′ (compile-trace prog) s)
                          (event-of (instr-sigop si) fs ▹ flat-events n prog (flat-exec-instr (instr-sigop si) prog fs))

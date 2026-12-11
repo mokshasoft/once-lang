@@ -33,6 +33,7 @@
 
 open import Data.Nat.Base using (ℕ; zero; suc; _+_; _*_; _≤_; _<_; NonZero; _≡ᵇ_)
 open import Data.Bool.Base using (Bool; true; false)
+import Data.Maybe.Relation.Unary.All
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.List.Base using (List; []; _∷_; _++_; drop; length)
 open import Data.List.Properties using (++-assoc)
@@ -140,7 +141,7 @@ module RT = Core.RunTrace State (List Instr) Instr Payload
                           xhalted xpc mfetch mexecInstr matchCall ret-call dispatchArith
   using (ArithEnv; EvExtractor; run-events; run-events-arith; run-events-exhausted
         ; run-events-external; run-events-fetch-none; run-events-halted; run-events-leave
-        ; run-events-noncall)
+        ; run-events-noncall; run-events-ret)
 
 -- unqualified, as `CompiledCorrespondence` imports it: `halted`/`regs`/… are
 -- `LocState` fields that `Machine.Flat` itself picks up this way.
@@ -415,7 +416,7 @@ sigop-run-external : ∀ {hv : HeapView} ev env lg n prog fs s {A B} (si : SigOp
                    → env (once-symbol-path (SigOpInfo.name si)) ≡ nothing
                    → RT.run-events ev env lg (length (ext-setup si) + suc n) (compile-trace prog) s
                        ≡ ev (once-symbol-path (SigOpInfo.name si)) (ext-pre si s)
-                         ▹ RT.run-events ev env (lg ++ ev (once-symbol-path (SigOpInfo.name si)) (ext-pre si s)) n
+                         ▹ RT.run-events-ret ev env (lg ++ ev (once-symbol-path (SigOpInfo.name si)) (ext-pre si s)) n
                               (compile-trace prog) (ret-call lg (once-symbol-path (SigOpInfo.name si)) (ext-pre si s))
 sigop-run-external ev env lg n prog fs s si ext cc h ftq env-eq =
   trans (moves-run ev env lg (suc n) (compile-trace prog) (ext-setup si) rest s (ext-pre si s) mv hs
@@ -691,6 +692,6 @@ record Supply : Set₁ where
                              -- plan 0.105: at the call's return, with the world's
                              -- answer in place — answered at the FLAT log, which the
                              -- binary's log equals (`events-agree` runs from it).
-                             × CompiledCorr hv prog (flat-exec-instr (instr-sigop si) prog fs)
+                             × Data.Maybe.Relation.Unary.All.All (CompiledCorr hv prog (flat-exec-instr (instr-sigop si) prog fs))
                                  (ret-call (LocState.ev-log (floc fs)) (once-symbol-path (SigOpInfo.name si)) (ext-pre si s))
 -- The dispatch opens `Supply` at its own `sup`.

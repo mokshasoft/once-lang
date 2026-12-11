@@ -62,7 +62,9 @@ module RunTrace
   -- binary's log `h` of the calls before it. This is the ABI's half of a
   -- call: the callee (the world) leaves its answer where the calling
   -- convention says, and control returns past the `call`.
-  (ret-call      : List SigOpEvent → String → State → State)
+  -- Plan 0.111 S3b: or the callee RUNS OUT of memory (`nothing`), and the run ends
+  -- `exhausted` (`Spec.ABI.Call.Outcome`); a callee that halts leaves a halted state.
+  (ret-call      : List SigOpEvent → String → State → Maybe State)
   (dispatchArith : Payload → State → State)   -- arith-block dispatch (val baked in)
   where
 
@@ -91,6 +93,7 @@ module RunTrace
   run-events-site  : EvExtractor → ArithEnv → List SigOpEvent → ℕ → Program → State → (lbl : String) → Dec (lbl ≡ host-leave-symbol) → Out
   run-events-host  : EvExtractor → ArithEnv → List SigOpEvent → ℕ → Program → State → (lbl : String) → Dec (lbl ≡ host-exhausted-symbol) → Out
   run-events-call  : EvExtractor → ArithEnv → List SigOpEvent → ℕ → Program → State → String → Maybe Payload → Out
+  run-events-ret   : EvExtractor → ArithEnv → List SigOpEvent → ℕ → Program → Maybe State → Out
   run-events-exec  : EvExtractor → ArithEnv → List SigOpEvent → ℕ → Program → State → Maybe State → Out
 
   run-events ev env h zero    prog s = cut
@@ -120,7 +123,11 @@ module RunTrace
   -- external SigOp: emit its event, and continue from where the call returns
   -- — with the world's answer in place, at the log before the call.
   run-events-call ev env h n prog s lbl nothing =
-    ev lbl s ▹ run-events ev env (h ++ ev lbl s) n prog (ret-call h lbl s)
+    ev lbl s ▹ run-events-ret ev env (h ++ ev lbl s) n prog (ret-call h lbl s)
+
+  -- where the callee leaves the run: back in the program, or out of memory.
+  run-events-ret ev env h n prog (just s′) = run-events ev env h n prog s′
+  run-events-ret ev env h n prog nothing   = ended exhausted
 
   run-events-exec ev env h n prog s nothing   = stop
   run-events-exec ev env h n prog s (just s') = run-events ev env h n prog s'
@@ -228,7 +235,7 @@ module RunTrace
                       → halted s ≡ false → fetch prog (pc s) ≡ just i
                       → matchCall i ≡ just lbl → ¬ (lbl ≡ host-leave-symbol) → ¬ (lbl ≡ host-exhausted-symbol)
                       → env lbl ≡ nothing
-                      → run-events ev env h (suc n) prog s ≡ ev lbl s ▹ run-events ev env (h ++ ev lbl s) n prog (ret-call h lbl s)
+                      → run-events ev env h (suc n) prog s ≡ ev lbl s ▹ run-events-ret ev env (h ++ ev lbl s) n prog (ret-call h lbl s)
   run-events-external ev env h n prog s i lbl hs ft mc nl ne el
     rewrite hs | ft | mc | dec-no (lbl ≟ host-leave-symbol) nl | dec-no (lbl ≟ host-exhausted-symbol) ne | el = refl
 
