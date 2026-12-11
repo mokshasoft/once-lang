@@ -2,11 +2,11 @@
 -- Copyright (C) 2025-2026 Jonas Claesson
 
 ------------------------------------------------------------------------
--- Once.LinCore.VCode.Arm.ListSum.Segment (was `VSumSeg`, T4b) — plan 0.159 R2b (D659 O2/O4, D669): ★ A LIST'S
+-- Once.LinCore.VCode.Arm.Monoid.Segment (was `ListSum.Segment`, `VSumSeg`, T4b) — plan 0.159 R2b (D659 O2/O4, D669): ★ A LIST'S
 -- WORDS ARE A SEGMENT. A core list value (`μ (1 + b × X)`) whose words at
--- VLower's layout are `VV rd v ws` is one word heading `VCode.Arm.ListSum.Loop.LSeg` of
+-- VLower's layout are `VV rd v ws` is one word heading `VCode.Arm.Monoid.Loop.LSeg` of
 -- its heads' words (`heads v`) through its cons nodes' cells (`ids v`):
--- what the arm's call (`VCode.Arm.ListSum.Function.Call.callRun`) takes.
+-- what the arm's call (`VCode.Arm.Monoid.Function.Call.callRun`) takes.
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -26,7 +26,7 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Data.List.Membership.Propositional using (_∈_)
 
-module Once.LinCore.VCode.Arm.ListSum.Segment
+module Once.LinCore.VCode.Arm.Monoid.Segment
   (fmt : TargetNum) (ans : FFIAnswers)
   (bw : Base → ℕ)
   where
@@ -39,7 +39,7 @@ open import Once.LinCore.VCode.Syntax fmt using (VFun; module Step)
 open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW; ordW)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (lay-null; cellW)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
-open import Once.LinCore.VCode.Arm.ListSum.Loop fmt ans bw using (module L)
+open import Once.LinCore.VCode.Arm.Monoid.Loop fmt ans bw using (module L)
 import Once.LinCore.VCode.Sim.FreeKeepsWords
 open import Once.LinCore.Events.Semantics fmt ans bw using (cnt; δ; δ-same)
 open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
@@ -91,7 +91,7 @@ module S {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
   vv-live (vcons (vpair vbase pt) _ lb) = lb ∷ vv-live pt
 
   ----------------------------------------------------------------------
-  -- ★ D691: THE CELLS THE ARM FREES (`VCode.Arm.ListSum.Loop.Cells`): live, of the cons width (`vv-live`), below the
+  -- ★ D691: THE CELLS THE ARM FREES (`VCode.Arm.Monoid.Loop.Cells`): live, of the cons width (`vv-live`), below the
   -- counter, distinct: the image holds each id at most once (`i-le1`) and θ is injective on what it holds
   ----------------------------------------------------------------------
 

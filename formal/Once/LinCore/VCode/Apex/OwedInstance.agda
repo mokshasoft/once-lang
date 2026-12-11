@@ -17,7 +17,7 @@
 --     `Made g` (see the result's wiring).
 --   * `o-run₀`, `o-start-log`, `o-fs₀` (D721/D722/D728/D729): at the start
 --     memory `Start.m₀`, by refl.
---   * `arch`'s register add (`SumArch.rx`) at a frame of two slots or more
+--   * `arch`'s register add (`MonoidArch.rx`) at a frame of two slots or more
 --     (`Rx.rx2`); every `frOf` frame has two (`frOf-2`).
 ------------------------------------------------------------------------
 
@@ -63,8 +63,10 @@ open import Once.LinCore.Image.Universe fmt bw using (allK; univ; module Program
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Image.Machine fmt bw using (Key; bsig; kbody1; kbodyω; kfold; kbfold; kobs; kcopy; kfree; ktr1; ktrω; ktro; ktrc; ktrf)
 open import Once.LinCore.Lower fmt bw using (nameOf)
-open import Once.LinCore.CoreOpt.Rewrite fmt using (sumFold?; isAdd)
-open import Once.LinCore.CoreOpt.IsAdd fmt using (IsAdd; add-01; add-10; isAdd-inv)
+open import Once.LinCore.CoreOpt.Rewrite fmt using (sumFold?)
+open import Once.LinCore.CoreOpt.Recognise.Entry using (Entry; plus)
+open import Once.LinCore.CoreOpt.Recognise.Table fmt using (isOp; isOp-inv)
+open import Once.LinCore.CoreOpt.IsAdd fmt using (IsAdd; add-01; add-10)
 open import Once.LinCore.VCode.Layers fmt ans bw using (locOf)
 import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Machine.FrameCoversCode
@@ -72,8 +74,8 @@ import Once.LinCore.VCode.Sim.Relation
 import Once.LinCore.VCode.Sim.Base.MainEnd
 import Once.LinCore.VCode.Emit.RegisterResidue
 import Once.LinCore.VCode.Emit.RegisterSigop
-import Once.LinCore.VCode.Arm.ListSum.Add
-import Once.LinCore.VCode.Arm.ListSum.Loop
+import Once.LinCore.VCode.Arm.Monoid.Op
+import Once.LinCore.VCode.Arm.Monoid.Loop
 
 ------------------------------------------------------------------------
 -- ★ o-fr: the emission's sizing covers a made function's reservation
@@ -290,13 +292,13 @@ module Start {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   fs₀-of m c e s = c , e , tt
 
 ------------------------------------------------------------------------
--- ★ arch's register add (`VCode.Sim.Step.FoldCall.SumArch.rx`) at a frame of two slots or more
+-- ★ arch's register add (`VCode.Sim.Step.FoldCall.MonoidArch.rx`) at a frame of two slots or more
 ------------------------------------------------------------------------
 
 module Rx {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
           (Pv : List (VFun ℕ)) (k : ℕ) (ro : RegOps) where
-  open Once.LinCore.VCode.Arm.ListSum.Loop.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (argsOf)
+  open Once.LinCore.VCode.Arm.Monoid.Loop.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (argsOf)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; kind; k-reg)
   open Once.LinCore.VCode.Emit.RegisterResidue fmt {FS} using (module RegExOf)
   open RegExOf ldConst k ro 1 (e-fn (nameOf 0)) 0 (λ _ → 0) [] using (regEx)
@@ -304,7 +306,7 @@ module Rx {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open RegAns ldConst using (RegEx)
 
   IntW : StoredValue FS → Set
-  IntW = Once.LinCore.VCode.Arm.ListSum.Add.IntW fmt {FS} ldConst
+  IntW = Once.LinCore.VCode.Arm.Monoid.Op.IntW fmt {FS} ldConst
 
   private
     T-true : ∀ b → Data.Bool.T b → b ≡ true
@@ -328,9 +330,9 @@ module Rx {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     rx-add n _ (ST.b-* ST.b-Int ST.b-Int) cB add-10 rs true  x y m hm bf = regEx _ _ m refl (kind-int cB) refl rs hm bf ≤-refl
     rx-add n _ (ST.b-* ST.b-Int ST.b-Int) cB add-10 rs false x y m hm bf = regEx _ _ m refl (kind-int cB) refl rs hm bf ≤-refl
 
-  -- ★ `SumArch.rx` with the frame's two slots assumed (the arch's fact: it computes the add inline)
-  rx2 : (rsig : ∀ (s : Sig) → isAdd s ≡ true → FrameSemantics.fs-rsig FS (Sig.info s) ≡ true)
-      → ∀ (s : Sig) (hf : Bool) (fsF : ℕ) (h a : StoredValue FS) (m : Mem) → 2 ≤ fsF → isAdd s ≡ true → IntW h → IntW a
+  -- ★ `MonoidArch.rx` with the frame's two slots assumed (the arch's fact: it computes the add inline)
+  rx2 : (rsig : ∀ e (s : Sig) → isOp e s ≡ true → FrameSemantics.fs-rsig FS (Sig.info s) ≡ true)
+      → ∀ e (s : Sig) (hf : Bool) (fsF : ℕ) (h a : StoredValue FS) (m : Mem) → 2 ≤ fsF → isOp e s ≡ true → IntW h → IntW a
       → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fsF → RegEx s (argsOf hf h a) m
-  rx2 rsig (sig (mk-info' n e bA cB)) hf fsF h a m le sadd (x , refl) (y , refl) hm fs =
-    rx-add n e bA cB (isAdd-inv e sadd) (rsig (sig (mk-info' n e bA cB)) sadd) hf x y m hm (win m fsF le fs)
+  rx2 rsig plus (sig (mk-info' n e bA cB)) hf fsF h a m le iso (x , refl) (y , refl) hm fs =
+    rx-add n e bA cB (isOp-inv plus (sig (mk-info' n e bA cB)) iso) (rsig plus (sig (mk-info' n e bA cB)) iso) hf x y m hm (win m fsF le fs)

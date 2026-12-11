@@ -77,6 +77,7 @@ library
       MAlonzo.Code.Once.LinCore.Image.ArithBlocks
       MAlonzo.Code.Once.LinCore.Inline.Defs
       MAlonzo.Code.Once.LinCore.Core.Show
+      MAlonzo.Code.Once.LinCore.CoreOpt.Normalise
       MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite
       MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict
       MAlonzo.Code.Once.LinCore.CoreOpt.KnownTag

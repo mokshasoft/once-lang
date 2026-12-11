@@ -8,8 +8,8 @@
 -- format the core's (`fmt = fs-numerics Mach`):
 --
 --   * `o-lit` (D732): the literal load writes the literal's word (`lit-ok`);
---   * `arch`'s arch-free parts (`VCode.Sim.Step.FoldCall.SumArch`): the literals
---     (`VCode.Arm.ListSum.Literal`), an `Int`'s word, the widths agreeing (`bits`).
+--   * `arch`'s arch-free parts (`VCode.Sim.Step.FoldCall.MonoidArch`): the literals
+--     (`VCode.Arm.Monoid.Literal`), an `Int`'s word, the widths agreeing (`bits`).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -32,7 +32,7 @@ open import Once.LinCore.Image.Universe (fs-numerics Mach) bw using (Univ; modul
 open import Once.LinCore.VCode.Syntax (fs-numerics Mach) using (VFun; module Step)
 open import Once.LinCore.Machine.Literals Mach bw using (ldConst; wordOf)
 import Once.LinCore.VCode.Machine.LoadCell
-import Once.LinCore.VCode.Arm.ListSum.Add
+import Once.LinCore.VCode.Arm.Monoid.Op
 
 module M (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
          (fr : VFun ℕ → ℕ) (Pv : List (VFun ℕ)) where
@@ -45,7 +45,7 @@ module M (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
   lit-ok {float} d (mem s al) h = refl
 
   -- the arm's width is the machine's: the core's format is the machine's
-  bits : Once.LinCore.VCode.Arm.ListSum.Add.bitsF (fs-numerics Mach) {Mach} ≡ TargetNum.int-bits (fs-numerics Mach)
+  bits : Once.LinCore.VCode.Arm.Monoid.Op.bitsF (fs-numerics Mach) {Mach} ≡ TargetNum.int-bits (fs-numerics Mach)
   bits = refl
 
   -- an `Int`'s word is its literal

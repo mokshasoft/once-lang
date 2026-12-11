@@ -16,7 +16,7 @@
 -- `VCode.Compile.Lower.lowC`/`lowI` (as `ImageAll.Low`, but over the builder's state:
 -- every block the run fills has `RI` throughout, `Gd`). Then each key's
 -- function (`blockFun-ok`: the recognised fold's schema with its add an op
--- of the universe, `VCode.Arm.ListSum.AddInUniverse.sum-op`; else the image code's), its
+-- of the universe, `VCode.Arm.Monoid.AddInUniverse.sum-op`; else the image code's), its
 -- trampolines (`tramp-ok`), and main (`main-ok`, at any code: D700).
 ------------------------------------------------------------------------
 
@@ -61,9 +61,9 @@ open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; vblo
   vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vcall; vcallc)
 open import Once.LinCore.VCode.Compile.Lower fmt bw
 open import Once.LinCore.CoreOpt.Rewrite fmt using (sumFold?; isAddSem)
-open import Once.LinCore.VCode.Arm.ListSum.ImageRun fmt ans bw using (sumFold-inv; SumInv; sum-inv; module SumAlg)
+open import Once.LinCore.VCode.Arm.Monoid.ImageRun fmt ans bw using (sumFold-inv; SumInv; sum-inv; module SumAlg)
 open import Once.LinCore.VCode.Image.EveryInstruction fmt {FSm} using (AllC; AllF)
-import Once.LinCore.VCode.Arm.ListSum.AddInUniverse
+import Once.LinCore.VCode.Arm.Monoid.AddInUniverse
 
 -- a cell of `1 ⊔` words, or a header and more, has a word
 one≤⊔ : ∀ n → 1 ≤ 1 ⊔ n
@@ -89,7 +89,7 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
          (kin : ∀ {κ} → κ ∈ allK U → In.BIn U κ) where   -- every block inside (`Image.Universe.ProgramW.blocks-in`)
   open Lowering U ncty
   open In U using (BIn; CIn; IIn; PrimIn; inCc; inFc; inO)
-  open Once.LinCore.VCode.Arm.ListSum.AddInUniverse.S fmt bw U kin using (sum-op)
+  open Once.LinCore.VCode.Arm.Monoid.AddInUniverse.S fmt bw U kin using (sum-op)
 
   ----------------------------------------------------------------------
   -- ★ the property

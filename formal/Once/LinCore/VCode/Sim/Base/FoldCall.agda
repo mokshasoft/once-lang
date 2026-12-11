@@ -5,7 +5,7 @@
 -- Once.LinCore.VCode.Sim.Base.FoldCall (was `VBaseSum`, T4b) — plan 0.159 R2b (D706/D707): ★★ THE BASE
 -- RELATION'S STEP AT A FOLD CALL. At a recognised list fold's call
 -- (`sumFold? ≡ just …`) the machine runs the arm whole
--- (`VCode.Arm.ListSum.Step.sum-step`), the image is left on the predicted path's rest,
+-- (`VCode.Arm.Monoid.Step.sum-step`), the image is left on the predicted path's rest,
 -- the base holds at its end (the continuation halted-free: the call's
 -- code's tail; the placement one-to-one: `SumStep.inj′`), the log is the
 -- step's (none), and the credit is the rest's loop entries, none (D704).
@@ -50,14 +50,14 @@ open import Once.LinCore.VCode.Layers fmt ans bw using (locOf)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module Machine)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; cellW; muLay)
 open import Once.LinCore.Lower fmt bw using (nameOf; idx)
-open import Once.LinCore.VCode.Arm.ListSum.ImageRun fmt ans bw using (LIST)
+open import Once.LinCore.VCode.Arm.Monoid.ImageRun fmt ans bw using (LIST)
 open import Once.LinCore.VCode.Sim.Base.Relation fmt ans bw using (hf-nh)
 open import Once.CCC.Label using (e-fn)
 import Data.Nat
 import Once.LinCore.VCode.Sim.Relation
 import Once.LinCore.VCode.Sim.Base.Relation
 import Once.LinCore.VCode.Sim.Step.FoldCall
-import Once.LinCore.VCode.Arm.ListSum.Step
+import Once.LinCore.VCode.Arm.Monoid.Step
 
 module SM {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -74,10 +74,10 @@ module SM {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf using (T₀; frame-keep)
   open Once.LinCore.VCode.Sim.Base.Relation.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module L)
   open L Pv using (Land; land)
-  open Once.LinCore.VCode.Sim.Step.FoldCall.SS fmt ans bw {FS} ds f ldConst fr wordOf Pv fP using (SumArch)
-  open Once.LinCore.VCode.Arm.ListSum.Step.ST fmt ans bw {FS} ds f ldConst fr wordOf Pv fP using (module SumStep; sum-step)
+  open Once.LinCore.VCode.Sim.Step.FoldCall.SS fmt ans bw {FS} ds f ldConst fr wordOf Pv fP using (MonoidArch)
+  open Once.LinCore.VCode.Arm.Monoid.Step.ST fmt ans bw {FS} ds f ldConst fr wordOf Pv fP using (module SumStep; sum-step)
 
-  module _ (A : SumArch) where
+  module _ (A : MonoidArch) where
     land-sum : ∀ {Γ′} {ds′ : Defs Γ′} {E Es S U′} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ LIST (Bt int)) (Bt int)}
                  {k : Codeᴵ (E ∷ Es ∣ Bt int ∷ S) U′} {r : Ret U′ T₀}
                  {es : Slots (E ∷ Es)} {v : MV (μt LIST)} {os : Stk S} {n σ h k₀} {c s hf}

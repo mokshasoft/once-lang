@@ -47,7 +47,7 @@ import Once.IR.Semantics.Trace
 module Once.LinCore.VCode.Apex.Lowered (Mach : FrameSemantics) (bw : Base → ℕ) where
 
 open import Once.LinCore.Core.Syntax (fs-numerics Mach) using (One; Defs; LTm; Sig)
-open import Once.LinCore.CoreOpt.Rewrite (fs-numerics Mach) using (isAdd)
+open import Once.LinCore.CoreOpt.Recognise.Table (fs-numerics Mach) using (isOp)
 open import Once.LinCore.Image.Universe (fs-numerics Mach) bw using (univ; module Univ; module Program)
 open import Once.LinCore.VCode.Compile.Lower (fs-numerics Mach) bw using (module ProgramV)
 open import Once.LinCore.VCode.Syntax (fs-numerics Mach) using (VFun; module VFun; module Machine)
@@ -82,7 +82,7 @@ module L {Γ} (ds : Defs Γ) (f : LTm Γ One One)
          (decl : ∀ {s} → s ∈ Univ.ops (Program.U ds f)
                → Declared-at (Once.IR.Semantics.Trace.Interp.sig (FrameSemantics.fs-interp Mach)) (Sig.info s) (SigOpInfo.sem (Sig.info s)))
          -- the arch's (`Target.<arch>.VRSig`, `Target.<arch>.VInst`)
-         (rsig : ∀ (s : Sig) → isAdd s ≡ true → FrameSemantics.fs-rsig Mach (Sig.info s) ≡ true)
+         (rsig : ∀ e (s : Sig) → isOp e s ≡ true → FrameSemantics.fs-rsig Mach (Sig.info s) ≡ true)
          (I : Once.LinCore.VCode.Emit.RegisterResidue.Inst (fs-numerics Mach) {Mach} ro)
          (kg : k ≤ FrameSemantics.fs-gp Mach) where
 

@@ -2,7 +2,7 @@
 -- Copyright (C) 2025-2026 Jonas Claesson
 
 ------------------------------------------------------------------------
--- Once.LinCore.VCode.Arm.ListSum.AddInUniverse (was `VImgSevOps`, T4b) — plan 0.159 (D743 item 7, the VCode image's
+-- Once.LinCore.VCode.Arm.Monoid.AddInUniverse (was `ListSum.AddInUniverse`, `VImgSevOps`, T4b) — plan 0.159 (D743 item 7, the VCode image's
 -- `named-op`): ★ THE RECOGNISED FOLD'S ADD IS AN OP OF THE UNIVERSE.
 --
 -- `VCode.Compile.Lower.sumFoldFun` calls the add `s` that `CoreOpt.Rewrite.sumFold?` read off the
@@ -21,7 +21,7 @@ open import Once.Spec.Numerics using (TargetNum)
 open import Data.Nat.Base using (ℕ; zero; suc)
 open import Once.LinCore.Core.FlatTypes using (Base)
 
-module Once.LinCore.VCode.Arm.ListSum.AddInUniverse (fmt : TargetNum) (bw : Base → ℕ) where
+module Once.LinCore.VCode.Arm.Monoid.AddInUniverse (fmt : TargetNum) (bw : Base → ℕ) where
 
 open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.Unit.Base using (⊤; tt)
@@ -300,7 +300,7 @@ module S (U : Univ) (kin : ∀ {κ} → κ ∈ allK U → In.BIn U κ) where
          → CIn (blockᴵ (kfold {at = pa} ds LIST alg)) → Σ (Codeᴵ (E ∷ [] ∣ A ∷ μt LIST ∷ []) (E ∷ [] ∣ A ∷ [])) λ k → CIn (compᴵ ds alg k)
   alg-in ds alg (_ , _ , _ , _ , _ , _ , _ , c) = _ , c
 
-  -- ★★ an op the algebra's normal form gives (`VCode.Arm.ListSum.ImageRun.SumAlg.consS`) is the universe's
+  -- ★★ an op the algebra's normal form gives (`VCode.Arm.Monoid.ImageRun.SumAlg.consS`) is the universe's
   sum-op : ∀ {Γ} (ds : Defs Γ) {E} {pa : SrcPath} (alg : Tm Γ E (LF∙ LIST (Bt int)) (Bt int)) → CIn (blockᴵ (kfold {at = pa} ds LIST alg))
          → ∀ {s a} → normal ds alg (envOf E) (sv-inr (sv-pair (sv-var 0) (sv-var 1))) ≡ just (sv-op s a) → s ∈ ops
   sum-op ds {E} {pa} alg ev {s} {a} q =

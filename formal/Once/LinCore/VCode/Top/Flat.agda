@@ -35,7 +35,7 @@ open import Once.Denotation.Program using (IRFun; irProgram)
 import Once.IR
 import Once.IRTy
 import Once.LinCore.Core.Syntax
-import Once.LinCore.CoreOpt.Rewrite
+import Once.LinCore.CoreOpt.Recognise.Table
 import Once.LinCore.CoreOpt.Lifted
 import Once.LinCore.VCode.Emit.RegisterResidue
 import Once.LinCore.Bridge.Program.Build
@@ -48,7 +48,7 @@ module Once.LinCore.VCode.Top.Flat {o : CanonicalName} {B : Backend} (A : ArchSi
        (bf : Once.LinCore.Bridge.Program.Build.Bridged (fs-numerics (ArchSim.FS A)) (Interp.sig (FrameSemantics.fs-interp (ArchSim.FS A))) tbl ir)
        (k : ℕ)
        -- the arch's register facts, at the simulation's machine and the backend's register SigOps
-       (rsig : ∀ (s : Once.LinCore.Core.Syntax.Sig (fs-numerics (ArchSim.FS A))) → Once.LinCore.CoreOpt.Rewrite.isAdd (fs-numerics (ArchSim.FS A)) s ≡ true
+       (rsig : ∀ e (s : Once.LinCore.Core.Syntax.Sig (fs-numerics (ArchSim.FS A))) → Once.LinCore.CoreOpt.Recognise.Table.isOp (fs-numerics (ArchSim.FS A)) e s ≡ true
              → FrameSemantics.fs-rsig (ArchSim.FS A) (Once.LinCore.Core.Syntax.Sig.info s) ≡ true)
        (I : Once.LinCore.VCode.Emit.RegisterResidue.Inst (fs-numerics (ArchSim.FS A)) {ArchSim.FS A} (Backend.reg-ops B))
        (kg : k ≤ FrameSemantics.fs-gp (ArchSim.FS A)) where

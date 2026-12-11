@@ -470,7 +470,7 @@ d_reportAtV_184 ::
   MAlonzo.Code.Agda.Builtin.String.T_String_6
 d_reportAtV_184 v0 v1 v2 v3
   = coe
-      MAlonzo.Code.Once.LinCore.Compile.Report.du_reportText_314
+      MAlonzo.Code.Once.LinCore.Compile.Report.du_reportText_314 (coe v0)
       (coe
          d_univT_176 (coe v0)
          (coe

@@ -31,7 +31,7 @@ open import Once.Adequacy.ArchCorrectness.Interface using (start-at)
 open import Once.LinCore.Compile.Loader using (bw)
 import Once.IR.Semantics.Trace
 import Once.LinCore.Core.Syntax
-import Once.LinCore.CoreOpt.Rewrite
+import Once.LinCore.CoreOpt.Recognise.Table
 import Once.LinCore.Image.Universe
 import Once.LinCore.Machine.Literals
 import Once.LinCore.Compile.ImageAndFile
@@ -51,7 +51,7 @@ module F {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics Mach) Γ) (f : On
          (entry-frame : FrameSemantics.Frame Mach) (entry-regs : Registers Mach)
          (decl : ∀ {s} → s ∈ Once.LinCore.Image.Universe.Univ.ops (Once.LinCore.Image.Universe.Program.U (fs-numerics Mach) bw ds f)
                → Declared-at (Once.IR.Semantics.Trace.Interp.sig (FrameSemantics.fs-interp Mach)) (Once.LinCore.Core.Syntax.Sig.info s) (SigOpInfo.sem (Once.LinCore.Core.Syntax.Sig.info s)))
-         (rsig : ∀ (s : Once.LinCore.Core.Syntax.Sig (fs-numerics Mach)) → Once.LinCore.CoreOpt.Rewrite.isAdd (fs-numerics Mach) s ≡ true
+         (rsig : ∀ e (s : Once.LinCore.Core.Syntax.Sig (fs-numerics Mach)) → Once.LinCore.CoreOpt.Recognise.Table.isOp (fs-numerics Mach) e s ≡ true
                → FrameSemantics.fs-rsig Mach (Once.LinCore.Core.Syntax.Sig.info s) ≡ true)
          (I : Once.LinCore.VCode.Emit.RegisterResidue.Inst (fs-numerics Mach) {Mach} ro)
          (kg : k ≤ FrameSemantics.fs-gp Mach) where

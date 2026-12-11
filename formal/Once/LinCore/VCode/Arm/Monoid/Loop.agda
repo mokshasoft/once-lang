@@ -2,7 +2,7 @@
 -- Copyright (C) 2025-2026 Jonas Claesson
 
 ------------------------------------------------------------------------
--- Once.LinCore.VCode.Arm.ListSum.Loop (was `VSumLoop`, T4b) — plan 0.159 R2b (D659 O3): ★ THE SUM ARM'S LOOP
+-- Once.LinCore.VCode.Arm.Monoid.Loop (was `ListSum.Loop`, `VSumLoop`, T4b) — plan 0.159 R2b (D659 O3): ★ THE SUM ARM'S LOOP
 -- on the VCode machine, as D632's spike proved it on its own machine: a
 -- loop invariant over a list segment, one step lemma per instruction.
 --
@@ -40,7 +40,7 @@ open import Once.CCC.Machine.Locations using (AtDynamic)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.Memory.HeapAddress using (HeapLocation)
 
-module Once.LinCore.VCode.Arm.ListSum.Loop
+module Once.LinCore.VCode.Arm.Monoid.Loop
   (fmt : TargetNum) (ans : FFIAnswers)
   (bw : Base → ℕ)
   where

@@ -36,7 +36,7 @@ open import Once.CCC.Machine.Flat using (module FlatMachine)
 module Once.LinCore.VCode.Apex.BaseSimulation (Mach : FrameSemantics) (bw : Base → ℕ) where
 
 open import Once.LinCore.Core.Syntax (fs-numerics Mach) using (One; Defs; LTm; Sig; sdom; scod; ⌜_⌝; toF)
-open import Once.LinCore.CoreOpt.Rewrite (fs-numerics Mach) using (isAdd)
+open import Once.LinCore.CoreOpt.Recognise.Table (fs-numerics Mach) using (isOp)
 open import Once.LinCore.Core.Meaning (fs-numerics Mach) (fs-ffi Mach) using (opF)
 open import Once.LinCore.Image.Machine (fs-numerics Mach) bw using (Codeᴵ)
 open import Once.LinCore.Image.Run (fs-numerics Mach) (fs-ffi Mach) bw using (Ret; StepI)
@@ -89,7 +89,7 @@ module Apex {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   record Rest : Set₁ where
     field
       -- the arch computes a recognised add on registers (`Target.<arch>.VRSig`)
-      rsig : ∀ (s : Sig) → isAdd s ≡ true → FrameSemantics.fs-rsig Mach (Sig.info s) ≡ true
+      rsig : ∀ e (s : Sig) → isOp e s ≡ true → FrameSemantics.fs-rsig Mach (Sig.info s) ≡ true
 
   -- ★★ `BB.Owed` at the instance: the proved apex facts (`VCode.Apex.Instance`), and `Rest`
   owed : Rest → Once.LinCore.VCode.Sim.Base.Assembly.BB.Owed (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) wordOf ι

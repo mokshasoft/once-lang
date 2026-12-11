@@ -40,7 +40,7 @@ open import Once.Denotation.Program using (IRFun)
 open import Once.Target.Arch using (x86-32; arch-gp)
 open import Once.Target.Backend using (module Backend)
 import Once.LinCore.Core.Syntax
-import Once.LinCore.CoreOpt.Rewrite
+import Once.LinCore.CoreOpt.Recognise.Table
 import Once.LinCore.VCode.Emit.RegisterResidue
 import Once.Target.X86-32.Backend
 import Once.CCC.Target.X86-32.VCode.RegisterAdd
@@ -55,8 +55,8 @@ module At (o : CanonicalName) (tbl₀ : List IRFun) (ι : Interp)
           (l : Once.Adequacy.ArchCorrectness.X86-32.ResourceBounds.LitFits o ι) where
 
   -- ★ the arch's register facts, at the simulation's machine and the backend's register SigOps
-  rsig : ∀ (s : Once.LinCore.Core.Syntax.Sig (fs-numerics (ArchSim.FS (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim o tbl₀ ι r l))))
-       → Once.LinCore.CoreOpt.Rewrite.isAdd (fs-numerics (ArchSim.FS (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim o tbl₀ ι r l))) s ≡ true
+  rsig : ∀ e (s : Once.LinCore.Core.Syntax.Sig (fs-numerics (ArchSim.FS (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim o tbl₀ ι r l))))
+       → Once.LinCore.CoreOpt.Recognise.Table.isOp (fs-numerics (ArchSim.FS (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim o tbl₀ ι r l))) e s ≡ true
        → FrameSemantics.fs-rsig (ArchSim.FS (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim o tbl₀ ι r l)) (Once.LinCore.Core.Syntax.Sig.info s) ≡ true
   rsig = Once.CCC.Target.X86-32.VCode.RegisterAdd.rsig-x86-32 ι
 

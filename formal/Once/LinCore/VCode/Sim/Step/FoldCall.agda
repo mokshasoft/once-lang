@@ -5,7 +5,7 @@
 -- Once.LinCore.VCode.Sim.Step.FoldCall (was `VStepSum`, T4b) — plan 0.159 R2b (D700): ★★ THE FOLD CALL, ON THE
 -- MACHINE. At a related call of a recognised list fold (`sumFold? ≡ just`),
 -- held as the image's invariant says (`InvH`) with the placement injective
--- on the held ids (`Inj`), the machine runs the arm (`VCode.Arm.ListSum.Function.callRun`) to
+-- on the held ids (`Inj`), the machine runs the arm (`VCode.Arm.Monoid.Function.callRun`) to
 -- the caller's next point, related there with the fold's value at the
 -- result's name (`VCode.Sim.Step.CallPoint.after`).
 --
@@ -13,14 +13,14 @@
 --   - the callee is the arm (`VCode.Lowering.FindFunction.find-prog`, `block-sum`);
 --   - the arguments are the entry's words, then the list's word, at the
 --     arm's last parameter (`VCode.Sim.Names.gets-++⁺`, `sets-last`);
---   - the list is a segment of live, distinct cells (`VCode.Arm.ListSum.Segment.vv-lseg`,
+--   - the list is a segment of live, distinct cells (`VCode.Arm.Monoid.Segment.vv-lseg`,
 --     `cells-of`), framed off every other value (`VCode.Sim.TopOperandOwned.off-top`);
---   - the answer is the image fold's value (`VCode.Arm.ListSum.Answer.answer-exact`,
---     `VCode.Arm.ListSum.ImageValue.fold-ans`).
+--   - the answer is the image fold's value (`VCode.Arm.Monoid.Answer.answer-exact`,
+--     `VCode.Arm.Monoid.ImageValue.fold-ans`).
 --
 -- The target's facts (its add's register effect, the literals, an `Int`'s
--- word, the integer width agreeing with `fmt`) are one record, `SumArch`,
--- which each arch discharges. `SumArch` holds only the target's facts;
+-- word, the integer width agreeing with `fmt`) are one record, `MonoidArch`,
+-- which each arch discharges. `MonoidArch` holds only the target's facts;
 -- `IntW`/`rint`/`iw`/`ilit` are derived from them (D701).
 -- Build time: `sum-call`'s step count is matched by pattern (`case CR of
 -- λ where (N , …)`), not computed, so the two machine copies' `stepsS`
@@ -58,7 +58,7 @@ module Once.LinCore.VCode.Sim.Step.FoldCall
   where
 
 open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; Tm; LF∙; μt; Bt; Sig)
-open import Once.LinCore.CoreOpt.Rewrite fmt using (sumFold?; isAdd)
+open import Once.LinCore.CoreOpt.Rewrite fmt using (sumFold?)
 open import Once.LinCore.Image.Machine fmt bw
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Image.Run fmt ans bw using (Ret)
@@ -71,16 +71,19 @@ open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; _⨾_; module Machine; module Step)
 open import Once.LinCore.VCode.Compile.Lower fmt bw
 open import Once.LinCore.Lower fmt bw using (nameOf; idx)
-open import Once.LinCore.VCode.Arm.ListSum.ImageRun fmt ans bw using (LIST; FoldR; elems)
-open import Once.LinCore.VCode.Arm.ListSum.ImageValue fmt ans bw using (fold-ans)
-open import Once.LinCore.VCode.Arm.ListSum.Segment fmt ans bw using (IL; ids)
+open import Once.LinCore.VCode.Arm.Monoid.ImageRun fmt ans bw using (LIST; FoldR; elems)
+open import Once.LinCore.VCode.Arm.Monoid.ImageValue fmt ans bw using (fold-ans)
+open import Once.LinCore.VCode.Arm.Monoid.Segment fmt ans bw using (IL; ids)
 open import Once.LinCore.VCode.Sim.TopOperandOwned fmt ans bw using (Inj)
-import Once.LinCore.VCode.Arm.ListSum.Reassociate
-import Once.LinCore.VCode.Arm.ListSum.Add
-import Once.LinCore.VCode.Arm.ListSum.Loop
-import Once.LinCore.VCode.Arm.ListSum.Segment
-import Once.LinCore.VCode.Arm.ListSum.Function
-import Once.LinCore.VCode.Arm.ListSum.Answer
+open import Once.LinCore.VCode.Arm.Monoid.OrderedFold using (rfold)
+open import Once.LinCore.VCode.Arm.Monoid.WordOp using (wordMonoid)
+open import Once.LinCore.CoreOpt.Recognise.Entry using (Entry; unitLit)
+open import Once.LinCore.CoreOpt.Recognise.Table fmt using (isOp)
+import Once.LinCore.VCode.Arm.Monoid.Op
+import Once.LinCore.VCode.Arm.Monoid.Loop
+import Once.LinCore.VCode.Arm.Monoid.Segment
+import Once.LinCore.VCode.Arm.Monoid.Function
+import Once.LinCore.VCode.Arm.Monoid.Answer
 import Once.LinCore.VCode.Sim.Relation
 import Once.LinCore.VCode.Sim.Names
 import Once.LinCore.VCode.Sim.Words
@@ -91,15 +94,15 @@ import Once.LinCore.VCode.Sim.FreeKeepsReturnStack
 import Once.LinCore.VCode.Sim.FreeKeepsWords
 import Once.LinCore.VCode.Sim.FreeKeepsReturnStack
 import Once.LinCore.VCode.Emit.RegisterSigop
-import Once.LinCore.VCode.Arm.ListSum.Blocks
+import Once.LinCore.VCode.Arm.Monoid.Blocks
 import Once.LinCore.VCode.Trace.Residue
-import Once.LinCore.VCode.Arm.ListSum.Trace
+import Once.LinCore.VCode.Arm.Monoid.Trace
 
 -- (the arm's width is the frame semantics'; the image's is `fmt`'s: equal, the fold's value carries over)
-fold-bits : ∀ (b : ℕ) → b ≡ TargetNum.int-bits fmt → ∀ hf (c : ℤ) xs {r : ℕ}
-          → Width.norm (TargetNum.int-bits fmt) (Once.LinCore.VCode.Arm.ListSum.Reassociate.rfold (TargetNum.int-bits fmt) hf (Width.fromℤ (TargetNum.int-bits fmt) c) xs) ≡ r
-          → Width.norm b (Once.LinCore.VCode.Arm.ListSum.Reassociate.rfold b hf (Width.fromℤ b c) xs) ≡ r
-fold-bits _ refl hf c xs e = e
+fold-bits : ∀ o (b : ℕ) → b ≡ TargetNum.int-bits fmt → ∀ hf (c : ℤ) xs {r : ℕ}
+          → Width.norm (TargetNum.int-bits fmt) (rfold (wordMonoid (TargetNum.int-bits fmt) o) hf (Width.fromℤ (TargetNum.int-bits fmt) c) xs) ≡ r
+          → Width.norm b (rfold (wordMonoid b o) hf (Width.fromℤ b c) xs) ≡ r
+fold-bits o _ refl hf c xs e = e
 
 module SS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -121,37 +124,37 @@ module SS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepsS; findFn)
   open Once.LinCore.VCode.Emit.RegisterSigop fmt {FS} using (module RegAns)
   open RegAns ldConst using (RegEx; rAns)
-  open Once.LinCore.VCode.Arm.ListSum.Add fmt {FS} using (bitsF)
+  open Once.LinCore.VCode.Arm.Monoid.Op fmt {FS} using (bitsF)
   open Width bitsF using (fromℤ)
 
-  open Once.LinCore.VCode.Arm.ListSum.Loop.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (argsOf; Kept; Freed; module Freed; module Cells)
-  open Once.LinCore.VCode.Arm.ListSum.Segment.S fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (heads; vv-lseg; cells-of; ids-cnt; freed-frm)
-  open Once.LinCore.VCode.Arm.ListSum.Function.C fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (module Call)
-  open Once.LinCore.VCode.Arm.ListSum.Answer.A fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (lit; module Ans)
+  open Once.LinCore.VCode.Arm.Monoid.Loop.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (argsOf; Kept; Freed; module Freed; module Cells)
+  open Once.LinCore.VCode.Arm.Monoid.Segment.S fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (heads; vv-lseg; cells-of; ids-cnt; freed-frm)
+  open Once.LinCore.VCode.Arm.Monoid.Function.C fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (module Call)
+  open Once.LinCore.VCode.Arm.Monoid.Answer.A fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (lit; module Ans)
   open Once.LinCore.VCode.Sim.Names.N fmt ans bw {FS} ldConst using (gets-++⁺; sets-last)
   open Once.LinCore.VCode.Sim.Step.CallPoint.SC fmt ans bw {FS} ds f ldConst fr wordOf using (AtCall; module AtCall; at-call)
   open Once.LinCore.VCode.Sim.TopOperandOwned.O fmt ans bw {FS} ds f ldConst fr wordOf using (off-top; top-le)
   open Once.LinCore.VCode.Sim.Words.VRelW fmt ans bw {FS} U wordOf using (VV; vv-len; place)
-  open Once.LinCore.VCode.Arm.ListSum.Blocks.SB fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (sum-entry; sum-params; sum-head; sum-cons; sum-end; sum-nil)
+  open Once.LinCore.VCode.Arm.Monoid.Blocks.SB fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (sum-entry; sum-params; sum-head; sum-cons; sum-end; sum-nil)
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr Pv using (Tr)
 
   ----------------------------------------------------------------------
   -- ★ THE TARGET'S FACTS the arm's run takes
   ----------------------------------------------------------------------
-  -- an `Int` word (`VCode.Arm.ListSum.Add.IntW`): a literal at the `Int` fit
+  -- an `Int` word (`VCode.Arm.Monoid.Op.IntW`): a literal at the `Int` fit
   IntW : W → Set
-  IntW = Once.LinCore.VCode.Arm.ListSum.Add.IntW fmt {FS} ldConst
+  IntW = Once.LinCore.VCode.Arm.Monoid.Op.IntW fmt {FS} ldConst
 
-  -- the add keeps `Int` words, in either operand order (arch-free: `VCode.Arm.ListSum.Add.add-int`)
-  rint : ∀ (s : Sig) (hf : Bool) (h a : W) → isAdd s ≡ true → IntW h → IntW a → IntW (rAns s (argsOf hf h a))
-  rint s true  h a sadd ih ia = Once.LinCore.VCode.Arm.ListSum.Add.add-int fmt {FS} ldConst s sadd ih ia
-  rint s false h a sadd ih ia = Once.LinCore.VCode.Arm.ListSum.Add.add-int fmt {FS} ldConst s sadd ia ih
+  -- the add keeps `Int` words, in either operand order (arch-free: `VCode.Arm.Monoid.Op.op-int`)
+  rint : ∀ o (s : Sig) (hf : Bool) (h a : W) → isOp o s ≡ true → IntW h → IntW a → IntW (rAns s (argsOf hf h a))
+  rint o s true  h a iso ih ia = Once.LinCore.VCode.Arm.Monoid.Op.op-int fmt {FS} ldConst o s iso ih ia
+  rint o s false h a iso ih ia = Once.LinCore.VCode.Arm.Monoid.Op.op-int fmt {FS} ldConst o s iso ia ih
 
-  record SumArch : Set₁ where
+  record MonoidArch : Set₁ where
     field
-      -- the add's register run (`VCode.Emit.RegisterResidue.regEx`: the arch's inline add, the buffer in the arm's frame)
+      -- each table entry's register run (`VCode.Emit.RegisterResidue.regEx`: the arch's inline add, the buffer in the arm's frame)
       -- (D739) in a frame of the add's two buffer slots: at fewer the gate faults (`VCode.Apex.OwedInstance.Rx.rx2`)
-      rx       : ∀ (s : Sig) (hf : Bool) (fsF : ℕ) (h a : W) (m : Mem) → 2 ≤ fsF → isAdd s ≡ true → IntW h → IntW a
+      rx       : ∀ o (s : Sig) (hf : Bool) (fsF : ℕ) (h a : W) (m : Mem) → 2 ≤ fsF → isOp o s ≡ true → IntW h → IntW a
                → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fsF → RegEx s (argsOf hf h a) m
       -- every function's frame has them (the emission's `frOf`: `VCode.Apex.OwedInstance.Fr.frOf-2`)
       fr2      : ∀ g → 2 ≤ fr g
@@ -171,15 +174,15 @@ module SS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     iw n = n , w-int n
 
   private
-    serials-place : ∀ (θ : Id → ℕ) js → Once.LinCore.VCode.Arm.ListSum.Loop.L.serials fmt ans bw {FS} U ncty wordOf ldConst fr Pv (map (place θ) js) ≡ map θ js
+    serials-place : ∀ (θ : Id → ℕ) js → Once.LinCore.VCode.Arm.Monoid.Loop.L.serials fmt ans bw {FS} U ncty wordOf ldConst fr Pv (map (place θ) js) ≡ map θ js
     serials-place θ []       = refl
     serials-place θ (j ∷ js) = cong (θ j ∷_) (serials-place θ js)
 
     ids-all : ∀ {b} (v : MV (IL b)) → All (λ j → 1 ≤ cnt v j) (ids v)
     ids-all v = tabulate (λ m → ids-cnt v m)
 
-  module _ (A : SumArch) where
-    open SumArch A
+  module _ (A : MonoidArch) where
+    open MonoidArch A
 
     heads-int : ∀ (v : MV (μt LIST)) → All IntW (heads v)
     heads-int (mmu i (minl mone))                = []
@@ -195,7 +198,7 @@ module SS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                  {es : Slots (E ∷ Es)} {v : MV (μt LIST)} {os : Stk S} {n σ h} {c s hf} {x : ⟦ int ⟧b}
              → (V : VRelated (call (kfold {at = pa} ds′ LIST alg) ⨾ k) r (es ∥ v ∷ˢ os) n σ)
              → InvH (es ∥ (v ∷ˢ os)) r n h → Inj (VRelated.v-θ V) h
-             → sumFold? ds′ LIST alg ≡ just (c , s , hf) → isAdd s ≡ true
+             → sumFold? ds′ LIST alg ≡ just (c , s , hf) → ∀ o → isOp o s ≡ true
              → FoldR s hf c (elems v) x
              → ∀ n′ → Σ ℕ λ N → Σ VState λ σ′ → stepsS Pv N σ ≡ σ′
                  × Σ (VRelated k r (es ∥ mbase x ∷ˢ os) n′ σ′) (λ W → VRelated.v-θ W ≡ VRelated.v-θ V)
@@ -204,7 +207,7 @@ module SS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                  -- (D744) the residue along the call
                  × Tr N σ
     sum-call {ds′ = ds′} {E = E} {alg = alg} {k = k} {r = r} {es = es} {v = v} {os = os} {σ = σ} {h = h} {c} {s} {hf} {x}
-             V inv inj sf sadd fR n′ =
+             V inv inj sf o iso fR n′ =
       -- (the count bound by the pattern: the two machine copies' `stepsS` then compare stuck on it)
       case CR of λ where
         (N , m′ , RUN , FD , T) → N , σ′ m′
@@ -227,15 +230,15 @@ module SS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         F  = sumFoldFun (idx κ∈) wE wC (c , s , hf)
         rx′ : ∀ h′ a m → IntW h′ → IntW a → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fr F
             → RegEx s (argsOf hf h′ a) m
-        rx′ h′ a m ih ia hm fs = rx s hf (fr F) h′ a m (fr2 F) sadd ih ia hm fs
+        rx′ h′ a m ih ia hm fs = rx o s hf (fr F) h′ a m (fr2 F) iso ih ia hm fs
         rint′ : ∀ h′ a → IntW h′ → IntW a → IntW (rAns s (argsOf hf h′ a))
-        rint′ h′ a = rint s hf h′ a sadd
+        rint′ h′ a = rint o s hf h′ a iso
         fF : findFn Pv (e-fn g) ≡ just F
         fF = trans (cong (λ q → findFn Pv (e-fn q)) g-at) (fP ds′ LIST alg κ∈ sf)
-        open Call s hf wE IntW F rx′ rint′ litW lit-out lit-kept ilit wC c g fF
-               (sum-entry (idx κ∈) wE wC c s hf) (sum-head (idx κ∈) wE wC c s hf)
+        open Call s hf wE (unitLit o) IntW F rx′ rint′ litW lit-out lit-kept ilit wC c g fF
+               (sum-entry (idx κ∈) wE wC c s o hf) (sum-head (idx κ∈) wE wC c s hf)
                (sum-cons (idx κ∈) wE wC c s hf IntW (fr F) rx′ rint′) (sum-end (idx κ∈) wE wC c s hf)
-               (sum-nil (idx κ∈) wE wC c s hf litW) using (Answer; callRun)
+               (sum-nil o (idx κ∈) wE wC c s hf litW) using (Answer; callRun)
         -- the arguments
         wsE = proj₁ argE
         LS = vv-lseg (proj₂ (proj₂ argV))
@@ -249,7 +252,7 @@ module SS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         is = map (place θ) (ids v)
         CL = cells-of h inj (top-le es v os r inv) (InvH.i-le1 inv) (proj₂ (proj₂ argV))
         CR = callRun (VState.frame σ) (VState.blocks σ) cK (VState.stack σ) (VState.env σ) (VState.vmem σ) (aE ++ aV) cc
-               (wsE ++ xw ∷ []) (heads v) is (Once.LinCore.VCode.Arm.ListSum.Trace.add-nim fmt ans bw s sadd) gA eX (heads-int v) (proj₂ (proj₂ LS))
+               (wsE ++ xw ∷ []) (heads v) is (Once.LinCore.VCode.Arm.Monoid.Op.op-nim fmt {FS} o s iso) gA eX (heads-int v) (proj₂ (proj₂ LS))
                CL (VRelated.v-run V)
         -- (D729) the frees mark only the cells, all below the counter
         KFREE : ∀ m′ (FD : Freed (VState.vmem σ) m′ is) → ∀ x → AllocState.next-heap-ref (Mem.alloc (VState.vmem σ)) Data.Nat.≤ x
@@ -261,10 +264,10 @@ module SS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         SP = serials-place θ (ids v)
         OFF = off-top θ es v os r inv inj (ids v) (ids-all v)
         -- the answer: the image fold's value
-        open Ans s sadd hf wE IntW (fr F) rx′ rint′ litW lit-int using (answer-exact)
+        open Ans o s iso hf wE IntW (fr F) rx′ rint′ litW lit-int using (answer-exact)
         ANS : Answer (heads v) ≡ wordOf {int} x
         ANS = trans (cong Answer (heads-lit v))
-                (trans (answer-exact c (elems v) (fold-bits bitsF bits hf c (elems v) (fold-ans sadd fR)))
+                (trans (answer-exact c (elems v) (fold-bits o bitsF bits hf c (elems v) (fold-ans {o} iso fR)))
                        (sym (w-int x)))
         σ′ : Mem → VState
         σ′ m′ = vstate (VState.frame σ) (VState.blocks σ) cK (set (VState.env σ) cc (wordOf {int} x)) m′ (VState.stack σ)

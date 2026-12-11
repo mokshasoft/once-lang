@@ -35,7 +35,7 @@ open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LF∙; Bt; Sig)
 open import Once.LinCore.CoreOpt.Rewrite fmt using (sumFold?)
 open import Once.LinCore.Image.Machine fmt bw using (Key; BSig; kbody1; kbodyω; kfold; kbfold; kobs; kcopy; kfree; ktr1; ktrω; ktro; ktrc; ktrf)
 open import Once.SourcePath using (SrcPath)
-open import Once.LinCore.VCode.Arm.ListSum.ImageRun fmt ans bw using (LIST; sumFold-inv; sum-inv)
+open import Once.LinCore.VCode.Arm.Monoid.ImageRun fmt ans bw using (LIST; sumFold-inv; sum-inv)
 
 -- ★ a recognised list sum fold's key
 data SumKey : ∀ {σ : BSig} → Key σ → Set where

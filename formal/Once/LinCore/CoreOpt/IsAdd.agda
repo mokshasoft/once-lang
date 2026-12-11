@@ -5,7 +5,7 @@
 -- Once.LinCore.CoreOpt.IsAdd (was `AddInv`, T4b) — plan 0.159 R2b (D667, D683): ★ WHAT `isAdd`
 -- ACCEPTS. `CoreOpt.Rewrite.isAdd s` holds only of the integer add of the two
 -- inputs, either order (`IsAdd`, `isAdd-inv`). Shared by the register side
--- (`VCode.Arm.ListSum.Add`) and the core side (`VCode.Arm.ListSum.ImageValue`).
+-- (`VCode.Arm.Monoid.Op`) and the core side (`VCode.Arm.Monoid.ImageValue`).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}

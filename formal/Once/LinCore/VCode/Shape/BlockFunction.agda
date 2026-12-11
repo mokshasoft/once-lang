@@ -6,7 +6,7 @@
 -- `pv`): ★ A BLOCK'S FUNCTION, BY WHAT `VCode.Compile.Lower.blockFun` CHOSE: the image
 -- code's (`lowBlock`), or the sum fold's schema (`sumFoldFun`) where
 -- `sumFold?` read one (`bf`, an equation per case). Over these, per key:
--- its `Shape` (the schema's whole by `VCode.Arm.ListSum.Shape`, the image code's owed:
+-- its `Shape` (the schema's whole by `VCode.Arm.Monoid.Shape`, the image code's owed:
 -- `LowSh`) and its widths as a callee (`Callee`: the image code's returns
 -- owed, `LowRet`).
 --
@@ -45,10 +45,10 @@ open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun)
 open import Once.LinCore.VCode.Compile.Lower fmt bw
 open import Once.LinCore.CoreOpt.Rewrite fmt using (sumFold?; isAdd)
 open import Once.LinCore.VCode.Check.Soundness fmt using (retF)
-open import Once.LinCore.VCode.Arm.ListSum.ImageRun fmt ans bw using (sumFold-inv; SumInv; sum-inv; module SumAlg)
+open import Once.LinCore.VCode.Arm.Monoid.ImageRun fmt ans bw using (sumFold-inv; SumInv; sum-inv; module SumAlg)
 import Once.LinCore.VCode.Check.FromShape
 import Once.LinCore.VCode.Check.LivenessConverges
-import Once.LinCore.VCode.Arm.ListSum.Shape
+import Once.LinCore.VCode.Arm.Monoid.Shape
 
 -- a key's argument words (its top view's, then its argument's)
 argW : BSig → ℕ
@@ -63,7 +63,7 @@ private
 module BFv (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) where
   open Lowering U ncty using (blockFun; lowBlock; sumFoldFun; sumFoldOr)
   open In U using (BIn)
-  module SS = Once.LinCore.VCode.Arm.ListSum.Shape.Sum fmt {FS} bw U ncty
+  module SS = Once.LinCore.VCode.Arm.Monoid.Shape.Sum fmt {FS} bw U ncty
 
   ----------------------------------------------------------------------
   -- ★ what `blockFun` chose

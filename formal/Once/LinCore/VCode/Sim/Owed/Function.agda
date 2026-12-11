@@ -44,7 +44,7 @@ open import Once.LinCore.Lower fmt bw using (nameOf; idx)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module Machine)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; module ProgramV; cellW; muLay)
 open import Once.LinCore.Core.Values fmt bw using (wsz)
-open import Once.LinCore.VCode.Arm.ListSum.ImageRun fmt ans bw using (SumInv; sum-inv; sumFold-inv)
+open import Once.LinCore.VCode.Arm.Monoid.ImageRun fmt ans bw using (SumInv; sum-inv; sumFold-inv)
 open import Once.LinCore.VCode.Sim.Base.WhichCall fmt ans bw using (SumKey; NotSum; sk)
 open import Once.LinCore.LabelsI fmt ans bw using (nameOf-inj)
 import Once.LinCore.VCode.Lowering.FindFunction

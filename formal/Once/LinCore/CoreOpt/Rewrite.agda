@@ -42,7 +42,7 @@ open import Once.LinCore.CoreOpt.Normalise fmt using (SV; sv-unit; sv-pair; sv-i
 -- 1. A finite block, decided (`Gd act t = Blk t`)
 ------------------------------------------------------------------------
 
--- (public: `VCode.Arm.ListSum.ImageRun` inverts the recogniser through `m2`)
+-- (public: `VCode.Arm.Monoid.ImageRun` inverts the recogniser through `m2`)
 m2 : ∀ {X Y Z : Set} → (X → Y → Z) → Maybe X → Maybe Y → Maybe Z
 m2 h (just x) (just y) = just (h x y)
 m2 h (just x) nothing  = nothing
@@ -247,7 +247,7 @@ isAddSem _ = Data.Bool.false
 isAdd : Sig → Data.Bool.Bool
 isAdd s = isAddSem (SigOpInfo.sem (Sig.info s))
 
--- (public: `VCode.Arm.ListSum.ImageRun` inverts the recogniser through them)
+-- (public: `VCode.Arm.Monoid.ImageRun` inverts the recogniser through them)
 isIntList : LF → Data.Bool.Bool
 isIntList (Kone ⊕f (Kb int ⊗f Idf)) = Data.Bool.true
 {-# CATCHALL #-}

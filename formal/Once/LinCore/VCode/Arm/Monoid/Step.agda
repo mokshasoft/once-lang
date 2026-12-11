@@ -2,11 +2,11 @@
 -- Copyright (C) 2025-2026 Jonas Claesson
 
 ------------------------------------------------------------------------
--- Once.LinCore.VCode.Arm.ListSum.Step (was `VSumStep`, T4b) — plan 0.159 R2b (D703): ★★ THE FOLD CALL AS A STEP
+-- Once.LinCore.VCode.Arm.Monoid.Step (was `ListSum.Step`, `VSumStep`, T4b) — plan 0.159 R2b (D703): ★★ THE FOLD CALL AS A STEP
 -- OF THE BASE SIMULATION. At a related call of a recognised list fold, the
 -- image's actual step (whatever it is: `Image.StepFunction` makes it the predicted
 -- path's first) leaves the image on the rest of the predicted path
--- (`VCode.Arm.ListSum.ImagePath.sumPath`, transported by `VCode.Sim.AheadRun.ahead-step`); the machine
+-- (`VCode.Arm.Monoid.ImagePath.sumPath`, transported by `VCode.Sim.AheadRun.ahead-step`); the machine
 -- runs the arm whole (`VCode.Sim.Step.FoldCall.sum-call`) and is related at the path's end,
 -- the fold's value on top, its log unchanged; the placement stays injective
 -- on what is held there (the list's ids left).
@@ -35,12 +35,13 @@ open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit; int)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore using (StoredValue; AbstractInstr; LocState; module LocState)
 
-module Once.LinCore.VCode.Arm.ListSum.Step
+module Once.LinCore.VCode.Arm.Monoid.Step
   (fmt : TargetNum) (ans : FFIAnswers)
   (bw : Base → ℕ)
   where
 
 open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; Tm; LF∙; μt; Bt)
+open import Once.LinCore.CoreOpt.Recognise.Entry using (plus)
 open import Once.LinCore.CoreOpt.Rewrite fmt using (sumFold?)
 open import Once.LinCore.Image.Machine fmt bw
 open import Once.SourcePath using (SrcPath)
@@ -57,15 +58,15 @@ open import Once.LinCore.VCode.Syntax fmt using (VFun; module Machine; module St
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; cellW; muLay)
 open import Once.LinCore.Lower fmt bw using (nameOf; idx)
 open import Once.LinCore.Core.Values fmt bw using (wsz)
-open import Once.LinCore.VCode.Arm.ListSum.ImageRun fmt ans bw using (LIST; FOut; module FOut; sumFold-inv; sum-inv; SumAlg; module SumAlg)
-open import Once.LinCore.VCode.Arm.ListSum.ImagePath fmt ans bw using (SumPath; module SumPath; sumPath)
+open import Once.LinCore.VCode.Arm.Monoid.ImageRun fmt ans bw using (LIST; FOut; module FOut; sumFold-inv; sum-inv; SumAlg; module SumAlg)
+open import Once.LinCore.VCode.Arm.Monoid.ImagePath fmt ans bw using (SumPath; module SumPath; sumPath)
 open import Once.LinCore.VCode.Sim.TopOperandOwned fmt ans bw using (Inj)
 open import Once.LinCore.VCode.Sim.AheadRun fmt ans bw using (ahead-step)
 open import Once.CCC.Label using (e-fn)
 import Once.LinCore.VCode.Sim.Relation
 import Once.LinCore.VCode.Sim.Step.FoldCall
 import Once.LinCore.VCode.Trace.Residue
-import Once.LinCore.VCode.Arm.ListSum.ImageRun
+import Once.LinCore.VCode.Arm.Monoid.ImageRun
 
 -- the placement stays injective on fewer held ids
 inj-less : ∀ {θ : Id → ℕ} {h h′ : Heap} → Inj θ h → (∀ i → h′ i ≤ h i) → Inj θ h′
@@ -131,7 +132,7 @@ module ST {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf using (VRelated; module VRelated; T₀; FrameKeep; keep-by)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; module VState; stepsS)
-  open Once.LinCore.VCode.Sim.Step.FoldCall.SS fmt ans bw {FS} ds f ldConst fr wordOf Pv fP using (SumArch; sum-call)
+  open Once.LinCore.VCode.Sim.Step.FoldCall.SS fmt ans bw {FS} ds f ldConst fr wordOf Pv fP using (MonoidArch; sum-call)
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr Pv using (Tr)
 
   -- ★ what the step leaves: the image on the rest of the predicted path, the machine related at its end
@@ -160,7 +161,7 @@ module ST {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           → VRelated.v-θ (subst (VRelated c r m n) e W) ≡ VRelated.v-θ W
   θ-subst refl W = refl
 
-  module _ (A : SumArch) where
+  module _ (A : MonoidArch) where
     -- ★★ THE FOLD CALL, A STEP: any image step from the related call
     sum-step : ∀ {Γ′} {ds′ : Defs Γ′} {E Es S U′} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ LIST (Bt int)) (Bt int)}
                  {k : Codeᴵ (E ∷ Es ∣ Bt int ∷ S) U′} {r : Ret U′ T₀}
@@ -182,7 +183,7 @@ module ST {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         -- the predicted path split at its first step, its trace a variable
         split : SumAlg ds′ alg c s hf → ∀ {w : MV (Bt int)} {n″ mt}
               → (ps : StepsI (call κ ⨾ k) r (es ∥ v ∷ˢ os) n mt k r (es ∥ w ∷ˢ os) n″) → ios mt ≡ []
-              → Once.LinCore.VCode.Arm.ListSum.ImageRun.FoldR fmt ans bw s hf c (Once.LinCore.VCode.Arm.ListSum.ImageRun.elems fmt ans bw v) (er w)
+              → Once.LinCore.VCode.Arm.Monoid.ImageRun.FoldR fmt ans bw s hf c (Once.LinCore.VCode.Arm.Monoid.ImageRun.elems fmt ans bw v) (er w)
               → loops ps ≡ 0
               → SumStep k r es os c′ r′ m′ n′ t σ
         split sa {w} {n″} ps nio fR lz =
@@ -190,7 +191,7 @@ module ST {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             (uc st₀ rest refl lps) →
               case ahead-step U C st₀ rest nio nh st of λ where
                 (rest′ , el , e₂ , et) →
-                  case sum-call A V inv inj sf (SumAlg.addS sa) fR n″ of λ where
+                  case sum-call A V inv inj sf plus (SumAlg.addS sa) fR n″ of λ where
                     (N , σ′ , STEPS , (REL , TH) , LOG , KP , T) → record
                       { N = N ; x = er w ; n″ = n″
                       ; rest = subst (λ z → StepsI c′ r′ m′ n′ _ k r z n″) (cong (λ z → es ∥ z ∷ˢ os) (eta-int w)) rest′

@@ -28,7 +28,7 @@ import Once.LinCore.VCode.Apex.ImageEquation
 module Once.LinCore.VCode.Apex.LoweredImageEquation (Mach : FrameSemantics) where
 
 open import Once.LinCore.Core.Syntax (fs-numerics Mach) using (One; Defs; LTm; Sig)
-open import Once.LinCore.CoreOpt.Rewrite (fs-numerics Mach) using (isAdd)
+open import Once.LinCore.CoreOpt.Recognise.Table (fs-numerics Mach) using (isOp)
 open import Once.LinCore.Image.Universe (fs-numerics Mach) Once.LinCore.Compile.Loader.bw using (module Univ; module Program)
 
 module L {Γ} (ds : Defs Γ) (f : LTm Γ One One)
@@ -36,7 +36,7 @@ module L {Γ} (ds : Defs Γ) (f : LTm Γ One One)
          (entry-frame : FrameSemantics.Frame Mach) (entry-regs : Registers Mach)
          (decl : ∀ {s} → s ∈ Univ.ops (Program.U ds f)
                → Declared-at (Once.IR.Semantics.Trace.Interp.sig (FrameSemantics.fs-interp Mach)) (Sig.info s) (SigOpInfo.sem (Sig.info s)))
-         (rsig : ∀ (s : Sig) → isAdd s ≡ true → FrameSemantics.fs-rsig Mach (Sig.info s) ≡ true)
+         (rsig : ∀ e (s : Sig) → isOp e s ≡ true → FrameSemantics.fs-rsig Mach (Sig.info s) ≡ true)
          (I : Once.LinCore.VCode.Emit.RegisterResidue.Inst (fs-numerics Mach) {Mach} ro)
          (kg : k ≤ FrameSemantics.fs-gp Mach) where
 

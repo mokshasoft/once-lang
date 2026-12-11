@@ -7,7 +7,7 @@
 -- register SigOps ARE the emission's: `fs-rsig` is `RegOps.inline ro` and
 -- `fs-memop` is `RegOps.mem-opnd ro` (every arch's `FrameInstantiation`,
 -- by definition). `inl` then holds of every SigOp the emission inlines, not
--- only of a recognised add (`VCode.Arm.ListSum.RegisterAdd`); `memop` likewise. Each arch
+-- only of a recognised add (`VCode.Arm.Monoid.RegisterOp`); `memop` likewise. Each arch
 -- supplies the two equations (`Target.<arch>.VInst`, by `refl`).
 ------------------------------------------------------------------------
 

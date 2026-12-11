@@ -88,7 +88,7 @@ open import Once.LinCore.VCode.Syntax fmt using (VFun; module Machine; module St
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; cellW; MuLay; muLay; lay-cell; lay-null; flatK?)
 open import Once.LinCore.Lower fmt bw using (nameOf; idx; tl)
 open import Once.LinCore.Core.Values fmt bw using (wsz)
-open import Once.LinCore.VCode.Arm.ListSum.ImageRun fmt ans bw using (LIST)
+open import Once.LinCore.VCode.Arm.Monoid.ImageRun fmt ans bw using (LIST)
 open import Once.LinCore.VCode.Sim.TopOperandOwned fmt ans bw using (Inj)
 open import Once.CCC.Label using (e-fn; e-thunk)
 import Once.LinCore.Events.BudgetSound
@@ -161,7 +161,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Sim.Step.LoopDispatch.SD fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-disp₁)
   open Once.LinCore.VCode.Sim.Step.BlockReturn.SR fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-ret)
   open Once.LinCore.VCode.Sim.Step.BlockCall.SB fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-callB)
-  open Once.LinCore.VCode.Sim.Step.FoldCall.SS fmt ans bw {FS} ds f ldConst fr wordOf Pv fP using (SumArch)
+  open Once.LinCore.VCode.Sim.Step.FoldCall.SS fmt ans bw {FS} ds f ldConst fr wordOf Pv fP using (MonoidArch)
   open Once.LinCore.VCode.Sim.Base.FoldCall.SM fmt ans bw {FS} ds f ldConst fr wordOf Pv fP using (land-call)
   open Once.LinCore.VCode.Sim.Land.FlatCall.LF fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-flatOr)
 
@@ -205,7 +205,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   -- ★ the cases owed
   record Owed : Set₁ where
     field
-      arch : SumArch
+      arch : MonoidArch
       -- (D732) the instance's literal load writes the literal's word (`Machine.Literals.ld` is the flat machine's)
       o-lit : LitOK
       o-run₀      : LocState.halted (lo v₀) ≡ false

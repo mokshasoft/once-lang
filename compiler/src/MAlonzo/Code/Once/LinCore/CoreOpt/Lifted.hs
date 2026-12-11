@@ -126,7 +126,7 @@ du_wordsKnown_850 v0 v1 v2
                 MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32 (coe v0)
                 (coe
                    MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
-                   (coe MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite.C_kω'7580'_950 v1)
+                   (coe MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite.C_kω'7580'_996 v1)
                    (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_lid_846)))
       else coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
 -- Once.LinCore.CoreOpt.Lifted.known⊗
@@ -170,7 +170,7 @@ du_known'8855'_868 v0 v1
                                                    (coe
                                                       MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
                                                       (coe
-                                                         MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite.C_k'8855'_960
+                                                         MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite.C_k'8855'_1006
                                                          v5 v10)
                                                       (coe
                                                          MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855'l__868
@@ -264,7 +264,7 @@ du_known'63'_906 v0 v1 v2
                           MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32 (coe v0)
                           (coe
                              MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
-                             (coe MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite.C_kω_940 v9)
+                             (coe MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite.C_kω_986 v9)
                              (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_lid_846)))
                 _ -> coe v3
          MAlonzo.Code.Once.LinCore.Core.Syntax.C_llamω'7580'_1166 v9 v10
@@ -273,7 +273,7 @@ du_known'63'_906 v0 v1 v2
                   -> coe
                        du_wordsKnown_850 (coe v0) (coe v9)
                        (coe
-                          MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite.du_wordsOnly_894
+                          MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite.du_wordsOnly_940
                           (coe v0))
                 _ -> coe v3
          _ -> coe v3)
@@ -360,7 +360,7 @@ du_relamS_1000 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11
                 MAlonzo.Code.Once.LinCore.CoreOpt.KnownTag.d_kt_1546 (coe v0)
                 (coe v1) (coe v3) (coe v5) (coe v6) (coe v12))
              (coe
-                MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite.du_gd'63'_884 (coe v3)
+                MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite.du_gd'63'_930 (coe v3)
                 (coe v5) (coe v6) (coe v2)
                 (coe
                    MAlonzo.Code.Once.LinCore.CoreOpt.KnownTag.d_kt_1546 (coe v0)
@@ -410,7 +410,7 @@ du_relamω_1042 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9
                            du_relamS_1000 (coe v0) (coe v1) (coe v2) (coe v11) (coe v3)
                            (coe v4) (coe v5) (coe v6) (coe v7) (coe v8) (coe v14)
                            (coe
-                              MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite.d_sub_972 (coe v0)
+                              MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite.d_sub_1018 (coe v0)
                               (coe v1) (coe v3) (coe v11) (coe v4) (coe v5) (coe v13) (coe v6))
                     _ -> MAlonzo.RTE.mazUnreachableError
              _ -> MAlonzo.RTE.mazUnreachableError
@@ -474,7 +474,7 @@ du_lamω'8242'_1108 v0 v1 v2 v3 v4 v5 v6
   = coe
       du_lamωP_1078 (coe v4) (coe v5) (coe v6)
       (coe
-         MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite.du_gd'63'_884 (coe v1)
+         MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite.du_gd'63'_930 (coe v1)
          (coe v2) (coe v3) (coe v0) (coe v6))
 -- Once.LinCore.CoreOpt.Lifted.lamωᶜP
 d_lamω'7580'P_1134 ::
@@ -533,7 +533,7 @@ du_lamω'7580''8242'_1164 v0 v1 v2 v3 v4 v5 v6
   = coe
       du_lamω'7580'P_1134 (coe v4) (coe v5) (coe v6)
       (coe
-         MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite.du_gd'63'_884
+         MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite.du_gd'63'_930
          (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182)
          (coe
             MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855't__186 (coe v1)
@@ -594,7 +594,7 @@ du_lam'8242'_1220 v0 v1 v2 v3 v4 v5 v6
   = coe
       du_lamP_1190 (coe v4) (coe v5) (coe v6)
       (coe
-         MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite.du_gd'63'_884
+         MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite.du_gd'63'_930
          (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182)
          (coe
             MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855't__186 (coe v1)
@@ -652,7 +652,7 @@ du_iter'8242'_1268 v0 v1 v2 v3 v4 v5
   = coe
       du_iterP_1242 (coe v3) (coe v4) (coe v5)
       (coe
-         MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite.du_blk'63'_806 (coe v0)
+         MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite.du_blk'63'_852 (coe v0)
          (coe v1)
          (coe
             MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8853't__188 (coe v2)
@@ -946,7 +946,7 @@ d_optBody_1444 v0 v1 v2 v3
                           (coe v7))
                        (coe v8) (coe v13))
                     (coe
-                       MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite.du_gd'63'_884
+                       MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite.du_gd'63'_930
                        (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182)
                        (coe
                           MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855't__186 (coe v6)
@@ -965,7 +965,7 @@ d_optBody_1444 v0 v1 v2 v3
                     (coe
                        d_opt_1284 (coe v0) (coe v1) (coe v6) (coe v7) (coe v8) (coe v13))
                     (coe
-                       MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite.du_gd'63'_884 (coe v6)
+                       MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite.du_gd'63'_930 (coe v6)
                        (coe v7) (coe v8) (coe v5)
                        (coe
                           d_opt_1284 (coe v0) (coe v1) (coe v6) (coe v7) (coe v8) (coe v13)))

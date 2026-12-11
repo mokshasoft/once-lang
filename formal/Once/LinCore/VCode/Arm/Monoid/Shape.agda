@@ -2,7 +2,7 @@
 -- Copyright (C) 2025-2026 Jonas Claesson
 
 ------------------------------------------------------------------------
--- Once.LinCore.VCode.Arm.ListSum.Shape (was `VShSum`, T4b) — plan 0.159, D743 item 4 (the lowering's half of
+-- Once.LinCore.VCode.Arm.Monoid.Shape (was `ListSum.Shape`, `VShSum`, T4b) — plan 0.159, D743 item 4 (the lowering's half of
 -- `pv`): ★ THE SUM-FOLD SCHEMA'S SHAPE (`VCode.Compile.Lower.sumFoldFun`): its entry
 -- closed, its blocks' parameters distinct, its jumps' targets there with
 -- their arity, no direct call, its sigops (the recognised `Int` add) of two
@@ -22,7 +22,7 @@ open import Once.Spec.Numerics using (TargetNum)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.LinCore.Core.FlatTypes using (Base)
 
-module Once.LinCore.VCode.Arm.ListSum.Shape (fmt : TargetNum) {FS : FrameSemantics} (bw : Base → ℕ) where
+module Once.LinCore.VCode.Arm.Monoid.Shape (fmt : TargetNum) {FS : FrameSemantics} (bw : Base → ℕ) where
 
 open import Data.Bool.Base using (Bool; true; false; not; _∧_; _∨_; T)
 open import Data.Bool.ListAction using (all)

@@ -2,11 +2,11 @@
 -- Copyright (C) 2025-2026 Jonas Claesson
 
 ------------------------------------------------------------------------
--- Once.LinCore.VCode.Arm.ListSum.Body (was `VSumBody`, T4b) — plan 0.159 R2b (D659 O3, D663): ★ THE SUM
--- ARM'S BODY from its head block to its nil block, over `VCode.Arm.ListSum.Loop`'s
+-- Once.LinCore.VCode.Arm.Monoid.Body (was `ListSum.Body`, `VSumBody`, T4b) — plan 0.159 R2b (D659 O3, D663): ★ THE SUM
+-- ARM'S BODY from its head block to its nil block, over `VCode.Arm.Monoid.Loop`'s
 -- loop and end block: the list's word tested; nil goes straight on, a cell
 -- runs the loop (five steps a cell) and the end block (the segment freed).
--- Split from `VCode.Arm.ListSum.Loop` for the module time cap (D663).
+-- Split from `VCode.Arm.Monoid.Loop` for the module time cap (D663).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -25,7 +25,7 @@ open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
 
-module Once.LinCore.VCode.Arm.ListSum.Body
+module Once.LinCore.VCode.Arm.Monoid.Body
   (fmt : TargetNum) (ans : FFIAnswers)
   (bw : Base → ℕ)
   where
@@ -35,7 +35,7 @@ open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
 open import Once.LinCore.Core.Values fmt bw using (Id)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; VBlock; vblock; VCode; vfreec; brt; jmp; _⨾_; module Step; module Machine)
-open import Once.LinCore.VCode.Arm.ListSum.Loop fmt ans bw using (module L)
+open import Once.LinCore.VCode.Arm.Monoid.Loop fmt ans bw using (module L)
 import Once.LinCore.VCode.Sim.Names
 import Once.LinCore.VCode.Emit.RegisterSigop
 open import Data.List.Membership.Propositional using (_∈_)

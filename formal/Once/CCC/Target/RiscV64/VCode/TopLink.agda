@@ -40,7 +40,7 @@ open import Once.Denotation.Program using (IRFun)
 open import Once.Target.Arch using (riscv64; arch-gp)
 open import Once.Target.Backend using (module Backend)
 import Once.LinCore.Core.Syntax
-import Once.LinCore.CoreOpt.Rewrite
+import Once.LinCore.CoreOpt.Recognise.Table
 import Once.LinCore.VCode.Emit.RegisterResidue
 import Once.Target.RiscV64.Backend
 import Once.CCC.Target.RiscV64.VCode.RegisterAdd
@@ -56,8 +56,8 @@ module At (o : CanonicalName) (tbl₀ : List IRFun) (ι : Interp)
           (l : Once.Adequacy.ArchCorrectness.RiscV64.ResourceBounds.LitFits o ι) where
 
   -- ★ the arch's register facts, at the simulation's machine and the backend's register SigOps
-  rsig : ∀ (σ : Once.LinCore.Core.Syntax.Sig (fs-numerics (ArchSim.FS (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι r s l))))
-       → Once.LinCore.CoreOpt.Rewrite.isAdd (fs-numerics (ArchSim.FS (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι r s l))) σ ≡ true
+  rsig : ∀ e (σ : Once.LinCore.Core.Syntax.Sig (fs-numerics (ArchSim.FS (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι r s l))))
+       → Once.LinCore.CoreOpt.Recognise.Table.isOp (fs-numerics (ArchSim.FS (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι r s l))) e σ ≡ true
        → FrameSemantics.fs-rsig (ArchSim.FS (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι r s l)) (Once.LinCore.Core.Syntax.Sig.info σ) ≡ true
   rsig = Once.CCC.Target.RiscV64.VCode.RegisterAdd.rsig-riscv64 ι
 

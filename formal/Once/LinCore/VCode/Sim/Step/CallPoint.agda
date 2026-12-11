@@ -9,7 +9,7 @@
 -- whatever the callee does to the memory, if it only frees blocks no other
 -- value of the caller holds (`VCode.Sim.FreeKeepsWords.Frm`, `Off*`), the caller is related
 -- at the next point with the result's word at the fresh name `c`: what
--- the sum arm's call (`VCode.Arm.ListSum.Function.callRun`) gives.
+-- the sum arm's call (`VCode.Arm.Monoid.Function.callRun`) gives.
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}

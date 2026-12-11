@@ -2,7 +2,7 @@
 -- Copyright (C) 2025-2026 Jonas Claesson
 
 ------------------------------------------------------------------------
--- Once.LinCore.VCode.Arm.ListSum.Trace (was `VSumTr`, T4b) — plan 0.159 R4 (D744): ★ THE SUM ARM'S RESIDUE
+-- Once.LinCore.VCode.Arm.Monoid.Trace (was `ListSum.Trace`, `VSumTr`, T4b) — plan 0.159 R4 (D744): ★ THE SUM ARM'S RESIDUE
 -- TRACE, by the arm's own induction.
 --
 -- The arm (`VCode.Compile.Lower.sumFoldFun`) owes the emission two things along its run
@@ -10,7 +10,7 @@
 -- head word is there (`LoadOK`); at each add (the cons block's and the nil
 -- block's), its answer is not in memory and its operands decode (`ResOp`,
 -- from the add's `RegEx`). Everything else is plain. The traces here
--- follow `VCode.Arm.ListSum.Loop.Arm.Loop.loop` and `VCode.Arm.ListSum.Body.Body.Go.toNil` step by
+-- follow `VCode.Arm.Monoid.Loop.Arm.Loop.loop` and `VCode.Arm.Monoid.Body.Body.Go.toNil` step by
 -- step, over the same hypotheses; their counts are those lemmas' own.
 ------------------------------------------------------------------------
 
@@ -35,7 +35,7 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Once.Memory.HeapAddress using (heap-loc)
 
-module Once.LinCore.VCode.Arm.ListSum.Trace
+module Once.LinCore.VCode.Arm.Monoid.Trace
   (fmt : TargetNum) (ans : FFIAnswers)
   (bw : Base → ℕ)
   where
@@ -46,25 +46,15 @@ open import Once.LinCore.Core.Values fmt bw using (Id)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; VBlock; vblock; VCode; vld; vmov; jmp; module Step; module Machine)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (cellLink; module Lowering)
-open import Once.LinCore.VCode.Arm.ListSum.Loop fmt ans bw using (module L)
-open import Once.LinCore.VCode.Arm.ListSum.Body fmt ans bw using (module B)
+open import Once.LinCore.VCode.Arm.Monoid.Loop fmt ans bw using (module L)
+open import Once.LinCore.VCode.Arm.Monoid.Body fmt ans bw using (module B)
 open import Data.List.Membership.Propositional using (_∈_)
 import Once.LinCore.VCode.Sim.Names
 import Once.LinCore.VCode.Machine.LoadCell
 import Once.LinCore.VCode.Emit.RegisterSigop
 import Once.LinCore.VCode.Emit.Stop
 import Once.LinCore.VCode.Trace.Residue
-open import Once.LinCore.CoreOpt.Rewrite fmt using (isAdd)
-open import Once.LinCore.CoreOpt.IsAdd fmt using (IsAdd; add-01; add-10; isAdd-inv)
 open import Once.SigOp.Info using (SigOpSem; mk-info')
-
--- ★ the recognised add's answer is an `Int`: not in memory
-add-nim : ∀ (s : Sig) → isAdd s ≡ true → in-memory? (Sig.sB s) ≡ false
-add-nim (sig (mk-info' n e bA cB)) h = go e (isAdd-inv e h)
-  where
-    go : ∀ {A B} (e : SigOpSem A B) → IsAdd e → in-memory? B ≡ false
-    go _ add-01 = refl
-    go _ add-10 = refl
 
 module T {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS)
          (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (P : List (VFun ℕ)) where

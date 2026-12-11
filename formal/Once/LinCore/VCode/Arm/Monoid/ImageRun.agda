@@ -2,7 +2,7 @@
 -- Copyright (C) 2025-2026 Jonas Claesson
 
 ------------------------------------------------------------------------
--- Once.LinCore.VCode.Arm.ListSum.ImageRun (was `SumFoldRun`, T4b) — plan 0.159 R2b (D673 (a)): ★ A RECOGNISED SUM
+-- Once.LinCore.VCode.Arm.Monoid.ImageRun (was `SumFoldRun`, T4b) — plan 0.159 R2b (D673 (a)): ★ A RECOGNISED SUM
 -- FOLD RUNS. When `CoreOpt.Rewrite.sumFold?` accepts a fold's algebra (`SumAlg`: the
 -- normal form is the constant `c` on nil and the add `s` of the head and
 -- the folded tail on cons), the core runs the fold (`r-cata late`, the loop's
@@ -26,7 +26,7 @@ open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base; int; float; ⟦_⟧b)
 
-module Once.LinCore.VCode.Arm.ListSum.ImageRun
+module Once.LinCore.VCode.Arm.Monoid.ImageRun
   (fmt : TargetNum) (ans : FFIAnswers)
   (bw : Base → ℕ)
   where

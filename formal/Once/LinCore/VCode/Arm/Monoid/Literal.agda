@@ -2,7 +2,7 @@
 -- Copyright (C) 2025-2026 Jonas Claesson
 
 ------------------------------------------------------------------------
--- Once.LinCore.VCode.Arm.ListSum.Literal (was `VSumLit`, T4b) — plan 0.159 R2b (D702): ★ THE ARM'S LITERAL FACTS ON
+-- Once.LinCore.VCode.Arm.Monoid.Literal (was `ListSum.Literal`, `VSumLit`, T4b) — plan 0.159 R2b (D702): ★ THE ARM'S LITERAL FACTS ON
 -- EVERY MACHINE. With the compiler's literal load (`Compile.Loader.ldConst`) and a
 -- base value's word its literal (`Machine.Literals.wordOf`), at the machine's own
 -- format (`fmt = fs-numerics`), the literal facts of `VCode.Sim.Step.FoldCall.SumArch`
@@ -28,13 +28,13 @@ open import Once.Spec.Numerics using (TargetNum)
 open import Once.Spec.Word using (module Width)
 open import Once.Type using (fits-int)
 
-module Once.LinCore.VCode.Arm.ListSum.Literal (Mach : FrameSemantics) (bw : Base → ℕ) where
+module Once.LinCore.VCode.Arm.Monoid.Literal (Mach : FrameSemantics) (bw : Base → ℕ) where
 
 open import Once.LinCore.Core.Syntax (fs-numerics Mach) using (lit)
 open import Once.LinCore.Image.Universe (fs-numerics Mach) bw using (Univ; cty)
 open import Once.LinCore.VCode.Syntax (fs-numerics Mach) using (VFun; module Step)
 open import Once.LinCore.Machine.Literals Mach bw using (ldConst; wordOf)
-open import Once.LinCore.VCode.Arm.ListSum.Loop (fs-numerics Mach) (fs-ffi Mach) bw using (module L)
+open import Once.LinCore.VCode.Arm.Monoid.Loop (fs-numerics Mach) (fs-ffi Mach) bw using (module L)
 
 module LL (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
           (fr : VFun ℕ → ℕ) (P : List (VFun ℕ)) where
