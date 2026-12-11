@@ -10,7 +10,7 @@
 -- gates `Compile.checkModule`) of a program is the register lowering's file
 -- of its INLINED sources (`Inline.Defs.inlineDefs all`, every size/speed
 -- setting: the pass at the decider `choose all`, by definition) at their
--- main (`ProgV.core-is`); a library's is the empty file. So:
+-- main (`CertifiedFile.ProgV.core-is`); a library's is the empty file. So:
 --   * the bridge's facts hold at the inlined sources
 --     (`LinCore.Inline.Bridged.At.bridged`, for every decider);
 --   * the arch's first-cata theorem (`VCodeCorrect.<arch>.File.At.file-tr`,
@@ -74,6 +74,7 @@ open import Once.Adequacy.CPU using (CalleesOf)
 open import Once.Adequacy.ImageUnique using (table-names-distinct)
 open import Once.LinCore.Compile.Driver using (coreAfterᵛ; coreAtᵛ; srcsAtᵛ; mainAtᵛ; fileOfᵛ; toFileOf)
 open import Once.LinCore.Inline.Defs using (inlineDefs; choose)
+open import Once.Adequacy.CertifiedFile using (gatedᵛ; libᵛ; module ProgV)
 import Once.IR
 import Once.IRTy
 import Once.LinCore.Bridge.Program.Build
@@ -111,46 +112,6 @@ VCodeWf arch ι =
   ∀ (doOpt all : Bool) (a : Alloc) (inl : Bool) (m : Resolved) (F : FileOf arch)
   → coreAfterᵛ arch a inl all m (checkModule Heap doOpt arch m) ≡ inj₂ F
   → moduleSig m ≡ Interp.sig ι → AsmWF-of arch F
-
-------------------------------------------------------------------------
--- 3. WHAT THE `--vcode` DRIVER WRITES
-------------------------------------------------------------------------
-
--- the compiler's file comes after master's gates passed
-gatedᵛ : ∀ (arch : Arch) (doOpt all : Bool) (a : Alloc) (inl : Bool) (m : Resolved) {F}
-       → coreAfterᵛ arch a inl all m (checkModule Heap doOpt arch m) ≡ inj₂ F
-       → Σ (List CompiledFun) λ c → checkModule Heap doOpt arch m ≡ inj₂ c
-gatedᵛ arch doOpt all a inl m {F} e = go (checkModule Heap doOpt arch m) refl
-  where
-    go : ∀ X → checkModule Heap doOpt arch m ≡ X → Σ (List CompiledFun) λ c → checkModule Heap doOpt arch m ≡ inj₂ c
-    go (inj₁ e′) x = case trans (sym e) (cong (coreAfterᵛ arch a inl all m) x) of λ ()
-    go (inj₂ c)  x = c , x
-
--- ★ a library's file is the empty one (D467)
-libᵛ : ∀ (arch : Arch) (a : Alloc) (inl all : Bool) (m : Resolved) → moduleToIR m ≡ nothing → ∀ c
-     → coreAfterᵛ arch a inl all m (inj₂ c) ≡ inj₂ (toFileOf arch (Backend.empty (backend arch)))
-libᵛ arch a inl all m mi c = subst (λ r → coreAtᵛ arch a inl all m r ≡ inj₂ (toFileOf arch (Backend.empty (backend arch)))) (sym mi) refl
-
--- ★ a program's file: the register lowering's of its inlined sources, at their main
-module ProgV (arch : Arch) (a : Alloc) (inl all : Bool) (m : Resolved) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
-             (mi : moduleToIR m ≡ just ir) where
-  module EPm = Once.LinCore.Bridge.Program.Linked.ExprProgram
-                 (Once.LinCore.Bridge.Program.Linked.expr-program (arch-numerics arch) m ir mi (table-names-distinct m))
-
-  newF : FileOf arch
-  newF = toFileOf arch (fileOfᵛ (backend arch) a inl (arch-numerics arch) (arch-gp arch) (inlineDefs all EPm.srcs) EPm.mpm)
-
-  prog : ∀ c → coreAfterᵛ arch a inl all m (inj₂ c) ≡ inj₂ newF
-  prog c =
-    subst (λ r → coreAtᵛ arch a inl all m r ≡ inj₂ newF) (sym mi)
-      (subst (λ r → srcsAtᵛ arch a inl all r ≡ inj₂ newF) (sym EPm.src-eq)
-        (subst (λ r → mainAtᵛ arch a inl (inlineDefs all EPm.srcs) r ≡ inj₂ newF) (sym EPm.main-eq) refl))
-
-  -- ★ the compiler's `--vcode` file of a program is it
-  core-is : ∀ doOpt F → coreAfterᵛ arch a inl all m (checkModule Heap doOpt arch m) ≡ inj₂ F → F ≡ newF
-  core-is doOpt F e =
-    let (c , x) = gatedᵛ arch doOpt all a inl m e
-    in inj₂-injective (trans (sym e) (trans (cong (coreAfterᵛ arch a inl all m) x) (prog c)))
 
 ------------------------------------------------------------------------
 -- 4. AT A SIMULATION: the arch's theorem at the inlined sources' bridge,

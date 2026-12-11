@@ -7,7 +7,7 @@
 -- The compile pipeline is a composition of named stages:
 --
 --   GModule  ──gmoduleToModule──▶  Module
---   Module   ──coreFileOf (D466)    ──▶  FileOf arch (or the error)
+--   Module   ──coreFileAt certified ──▶  FileOf arch (or the error)
 --   file     ──file-bytes─────────▶  bytes
 --   bytes    ──exec arch──────────▶  Tr ⊤                (CPU semantics, D320)
 --
@@ -102,6 +102,7 @@ open import Once.Target.Arch using (arch-numerics; x86-64; x86-32; riscv64)
 
 import Once.Compile as C
 import Once.LinCore.Compile.Driver as E
+open import Once.Adequacy.CertifiedFile using (certified)
 import Once.Compile.Emit as Emit
 import Once.Grammar as G
 import Once.Parser.Module.Core as P
@@ -118,7 +119,7 @@ import Once.Adequacy.CPU as CPU
 
 -- `Arch` (here, via `Once.Adequacy.CPU.Interface`) and `C.Arch` (via
 -- `Once.Compile`) are now the SAME type — both re-export `Once.Target.Arch`
--- — so `coreFileOf` takes `arch` directly; no coercion needed.
+-- — so `coreFileAt` takes `arch` directly; no coercion needed.
 
 ------------------------------------------------------------------------
 -- Per-stage adapters and trust postulates.
@@ -197,11 +198,11 @@ record ArchCorrect (arch : Arch) (ι : Interp) : Set where
     -- defined once, every reference defined or an interpretation symbol, the
     -- entry point an instruction. A PROOF obligation: the compiler must SHOW
     -- what the toolchain will check (D100/D167 were its postulated halves).
-    -- (plan 0.146 D466: the file is the compiler's, `LinCore.Compile.Driver.coreFileOf`: a program's
+    -- (plan 0.146 D466: the file is the compiler's, `LinCore.Compile.Driver.coreFileAt` at `certified`: a program's
     -- is its linear core's image; in the world that declares the module's signatures)
     file-wf :
       ∀ (doOpt : Bool) (m : P.Resolved) (F : Emit.FileOf arch) →
-      E.coreFileOf arch doOpt Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false m ≡ inj₂ F →
+      E.coreFileAt certified doOpt arch m ≡ inj₂ F →
       moduleSig m ≡ sig ι →
       AsmWF-of arch F
     -- RUNNING THE FILE FOLLOWS THE TRACE OF THE PROGRAM IT WAS EMITTED FROM, UP
@@ -217,7 +218,7 @@ record ArchCorrect (arch : Arch) (ι : Interp) : Set where
     -- them to the call, S3 makes the call theirs)
     file-tr :
       ∀ (cs : CPU.CalleesOf arch) (doOpt : Bool) (m : P.Resolved) (F : Emit.FileOf arch) →
-      E.coreFileOf arch doOpt Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false m ≡ inj₂ F →
+      E.coreFileAt certified doOpt arch m ≡ inj₂ F →
       ∀ (ir : IR ⌊ Unit {0} ⌋ ⌊ Unit {0} ⌋) (mi : moduleToIR m ≡ just ir) →
       (ls : moduleSig m ≡ sig ι) →
       run-file arch ι cs F ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram (moduleTable m) ir) ⟧IRᵗ (arch-numerics arch) ι
@@ -272,7 +273,7 @@ module WithCPU (arch-correct : ∀ (ι : Interp) (arch : Arch) → ArchCorrect a
   -- compiler's file: `LinCore.CoreFile.Prog.core-built`), injected as `arch-correct` is
   (core-built : ∀ (arch : Arch) (doOpt : Bool) (m : P.Resolved) (ir : IR ⌊ Unit {0} ⌋ ⌊ Unit {0} ⌋) →
                 AdmissibleM arch (P.Resolved.rmodule m) → moduleToIR m ≡ just ir →
-                Σ-syntax (Emit.FileOf arch) (λ F → E.coreFileOf arch doOpt Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false m ≡ inj₂ F)) where
+                Σ-syntax (Emit.FileOf arch) (λ F → E.coreFileAt certified doOpt arch m ≡ inj₂ F)) where
 
   -- The compile function — the VERIFIED *executable* compiler (Plan 0.48): bytes
   -- only for a runnable program (a module with a compilable `main`); a library
@@ -292,7 +293,7 @@ module WithCPU (arch-correct : ∀ (ι : Interp) (arch : Arch) → ArchCorrect a
 
   compile-mir : Arch → Bool → P.Resolved → Maybe (IR ⌊ Unit {0} ⌋ ⌊ Unit {0} ⌋) → Maybe (List Byte)
   compile-mir arch doOpt m nothing   = nothing
-  compile-mir arch doOpt m (just _)  = compile-text arch (E.assemblyCore doOpt Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false arch m)
+  compile-mir arch doOpt m (just _)  = compile-text arch (E.assemblyAt certified doOpt arch m)
 
   compile-gm : Arch → Bool → Maybe P.Resolved → Maybe (List Byte)
   compile-gm arch doOpt nothing   = nothing
@@ -312,9 +313,9 @@ module WithCPU (arch-correct : ∀ (ι : Interp) (arch : Arch) → ArchCorrect a
   -- what makes this the compiler's refusal rather than a coincidence about
   -- some other path returning `nothing`.
   -- plan 0.146 (D466, D467): the bytes of a gate's result — the compiler's file, written after
-  -- master's gates (`C.checkModule`, `E.coreAfter`)
+  -- master's gates (`C.checkModule`, `E.coreAfterᵛ`)
   compile-ck : (arch : Arch) → P.Resolved → String ⊎ List C.CompiledFun → Maybe (List Byte)
-  compile-ck arch m X = compile-fe arch (E.coreAfter arch Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false m X)
+  compile-ck arch m X = compile-fe arch (E.coreAfterᵛ arch Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false Data.Bool.false m X)
 
   refuse-gated : ∀ (arch : Arch) (doOpt : Bool) (m : P.Resolved)
                    (es : List Parser.Entry)
@@ -506,7 +507,7 @@ module WithCPU (arch-correct : ∀ (ι : Interp) (arch : Arch) → ArchCorrect a
     -- optimizer between them (master's `rewrite-program-trace`, `opt-trace`).
     file-correct :
       ∀ (arch : Arch) (doOpt : Bool) (m : P.Resolved) (F : Emit.FileOf arch) (ir : IR ⌊ Unit {0} ⌋ ⌊ Unit {0} ⌋) →
-      E.coreFileOf arch doOpt Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false m ≡ inj₂ F →
+      E.coreFileAt certified doOpt arch m ≡ inj₂ F →
       moduleToIR m ≡ just ir →
       moduleSig m ≡ sig ι →
       exec arch (file-bytes arch F) ≋ ⟦ just (irProgram (moduleTable m) ir) ⟧IRᵗ (arch-numerics arch) ι
@@ -602,7 +603,7 @@ module WithCPU (arch-correct : ∀ (ι : Interp) (arch : Arch) → ArchCorrect a
     -- (the proven codegen chain for `false`; `opt-trace`, its optimized twin, for `true`).
     TraceAt : Arch → Bool → P.Resolved → IR ⌊ Unit {0} ⌋ ⌊ Unit {0} ⌋ → Set
     TraceAt arch doOpt m ir =
-      ∀ (F : Emit.FileOf arch) → E.coreFileOf arch doOpt Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false m ≡ inj₂ F →
+      ∀ (F : Emit.FileOf arch) → E.coreFileAt certified doOpt arch m ≡ inj₂ F →
       exec arch (file-bytes arch F) ≋ ⟦ just (irProgram (moduleTable m) ir) ⟧IRᵗ (arch-numerics arch) ι
 
     -- Layer 3 — over the compile RESULT. The accept case is `PW.just` of the
@@ -610,7 +611,7 @@ module WithCPU (arch-correct : ∀ (ι : Interp) (arch : Arch) → ArchCorrect a
     -- `main⇒built` (a `main` always Builds), so `compile` here can only Build.
     correct-fe : ∀ (arch : Arch) (doOpt : Bool) (m : P.Resolved) (ir : IR ⌊ Unit {0} ⌋ ⌊ Unit {0} ⌋)
                    (fe : String ⊎ Emit.FileOf arch) → AdmissibleM arch (P.Resolved.rmodule m) →
-                   E.coreFileOf arch doOpt Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false m ≡ fe →
+                   E.coreFileAt certified doOpt arch m ≡ fe →
                    moduleToIR m ≡ just ir →
                    TraceAt arch doOpt m ir →
                    Pointwise _≋_ (map (exec arch) (compile-fe arch fe)) (⟦ programAt (moduleTable m) (just ir) ⟧⊥-ir arch)
@@ -628,7 +629,7 @@ module WithCPU (arch-correct : ∀ (ι : Interp) (arch : Arch) → ArchCorrect a
                     Pointwise _≋_ (map (exec arch) (compile-mir arch doOpt m mir)) (⟦ programAt (moduleTable m) mir ⟧⊥-ir arch)
     correct-mir arch doOpt m nothing   adm mi-eq tw = PW.nothing
     correct-mir arch doOpt m (just ir) adm mi-eq tw =
-      correct-fe arch doOpt m ir (E.coreFileOf arch doOpt Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false m) adm refl mi-eq (tw ir refl)
+      correct-fe arch doOpt m ir (E.coreFileAt certified doOpt arch m) adm refl mi-eq (tw ir refl)
 
 
     -- Layer 1 — over `gmoduleToModule src`. Unparseable ⇒ both `nothing`;
@@ -657,7 +658,7 @@ module WithCPU (arch-correct : ∀ (ι : Interp) (arch : Arch) → ArchCorrect a
       correct-gm-adm arch doOpt m (admissibleM? arch (P.Resolved.rmodule m)) (λ ir mi → tw m refl ir mi)
 
     -- THE unconditional claim (Plan 0.48), COMPOSED from three layers. They
-    -- walk `gmoduleToModule → moduleToIR → coreFileOf` on explicit
+    -- walk `gmoduleToModule → moduleToIR → coreFileAt` on explicit
     -- arguments (no `with`); only the Built-case trace differs by `doOpt`:
     -- `false` is the PROVEN codegen chain, `true` is `opt-trace` (proven, plan 0.39).
     -- plan 0.105: in a world that declares the signatures of the module `src`
