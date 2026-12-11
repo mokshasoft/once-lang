@@ -92,7 +92,7 @@ open import Once.CCC.Codegen.SlotSeg
 open SegState using (cur; saved)
 open SlotBelow using (below)
 open import Data.List.Relation.Unary.All using () renaming (map to All-mapL)
-open import Once.SigOp.Info using (module SigOpInfo; SigOpInfo; effect; Pure)
+open import Once.SigOp.Info using (module SigOpInfo; SigOpInfo; effect; Pure; Emits; Halts; Answers)
 open SigOpInfo using (baseA)
 open import Data.List.Relation.Unary.Any using (Any)
 open import Data.List.Relation.Unary.Any.Properties using () renaming (++⁺ˡ to Any++⁺ˡ; ++⁺ʳ to Any++⁺ʳ)
@@ -1129,11 +1129,17 @@ private
   read-of nothing ()
 
 sigop-decodes : ∀ prog (fs : FlatState) {A B} (si : SigOpInfo A B) → RunAt prog fs → halted (floc fs) ≡ false
-              → fetch prog (fpc fs) ≡ just (instr-sigop si) → effect si ≡ Pure
+              → fetch prog (fpc fs) ≡ just (instr-sigop si)
               → ∃ (λ a → decode-at (baseA si) (readReg (regs (floc fs)) Input1) (floc fs) ≡ just a)
-sigop-decodes prog fs si r h ftq pe =
-  read-of _ (subst (λ e → exec-sigop-faults-of e si (floc fs) ≡ false) pe
-              (∨-false-l _ _ (step-ok prog fs (instr-sigop si) r h ftq)))
+sigop-decodes prog fs si r h ftq =
+  read-of _ (unread (effect si) (∨-false-l _ _ (step-ok prog fs (instr-sigop si) r h ftq)))
+  where
+    -- (every effect faults on an argument that does not decode)
+    unread : ∀ e → exec-sigop-faults-of e si (floc fs) ≡ false → unread? (decode-at (baseA si) (readReg (regs (floc fs)) Input1) (floc fs)) ≡ false
+    unread Pure      e = e
+    unread (Emits _) e = e
+    unread (Halts _) e = e
+    unread Answers   e = e
 
 -- D454 (d): A SIGOP'S WINDOW CHECK PASSED, at a non-faulting step — its
 -- argument's and its answer's words, when on the stack, are in a live window.

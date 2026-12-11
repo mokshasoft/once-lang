@@ -264,7 +264,7 @@ sigop-arith-step prog fs s s′ si r int nm cc ftq h rm ar val pc′ =
     (trans (cong (λ g → exec-sigop-halts si (floc fs) Data.Bool.∨ Data.Bool.not g) (CRL.sigop-gated prog fs si r h ftq))
     (trans (Data.Bool.Properties.∨-identityʳ _)
     (trans (sigop-halts-pure si (floc fs) (internal-pure int)
-              (CRL.sigop-decodes prog fs si r h ftq (internal-pure int)))
+              (CRL.sigop-decodes prog fs si r h ftq))
            (sym h))))
     pc′
   where

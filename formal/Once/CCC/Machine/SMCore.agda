@@ -1217,18 +1217,19 @@ module ExecFinal {FS : FrameSemantics} where
   gate-or al k (AtDynamic hl) = inj₁ refl
 
   -- D454 (d): a value of `n` words passed BY ADDRESS (a SigOp's argument, its
-  -- answer's buffer) is inside a live frame's window when the address is a
-  -- stack one: its last word is (a window is a prefix of its frame, so every
-  -- word below is too). A heap address, a word that is no address, and a value
-  -- of no words pass.
+  -- answer's buffer) is inside a live frame's window: its last word is (a window
+  -- is a prefix of its frame, so every word below is too). A value of no words
+  -- passes; a heap address (plan 0.111 S4: the lowering copies an argument to
+  -- the call's area, and a heap block's extent is not known here) and a word
+  -- that is no address do not.
   -- (`fr` the live frames, `live-frames al`)
   range-ok : List (FrameSemantics.Frame FS × ℕ) → ℕ → StoredValue FS → Bool
   range-ok fr zero    _                          = true
   range-ok fr (suc n) (SV-Ptr (AtStack f j))     = in-window fr f (n + j)
-  range-ok fr (suc n) (SV-Ptr (AtDynamic _))     = true
-  range-ok fr (suc n) (SV-Lit _ _)               = true
-  range-ok fr (suc n) (SV-Tag _)                 = true
-  range-ok fr (suc n) (SV-Code _)                = true
+  range-ok fr (suc n) (SV-Ptr (AtDynamic _))     = false
+  range-ok fr (suc n) (SV-Lit _ _)               = false
+  range-ok fr (suc n) (SV-Tag _)                 = false
+  range-ok fr (suc n) (SV-Code _)                = false
 
   -- D470 (3c3b): an in-memory ANSWER is written without the store gate, so its
   -- words must lie in a live frame (D451: a caller's buffer); a heap pointer
@@ -1240,6 +1241,19 @@ module ExecFinal {FS : FrameSemantics} where
   ans-ok fr (suc n) (SV-Lit _ _)               = false
   ans-ok fr (suc n) (SV-Tag _)                 = false
   ans-ok fr (suc n) (SV-Code _)                = false
+
+  -- plan 0.111 S4: an answer's buffer comes after the argument's `n` words, in
+  -- the same frame, so that a callee may write the one while it reads the other
+  -- (`Once.Spec.ABI`'s `dst-apart`)
+  same-frame : ∀ {P : Set} → Dec P → Bool → Bool
+  same-frame (yes _) b = b
+  same-frame (no _)  _ = false
+
+  after-arg : ℕ → StoredValue FS → StoredValue FS → Bool
+  after-arg zero    _ _ = true
+  after-arg (suc n) (SV-Ptr (AtStack f j)) (SV-Ptr (AtStack g k)) = same-frame (FrameSemantics._≟F_ FS f g) ((n + j) <ᵇ k)
+  {-# CATCHALL #-}
+  after-arg (suc n) _ _ = false
 
   exec : Instr FS → LocState FS → LocState FS
 
@@ -2328,12 +2342,13 @@ module AbstractExec {FS : FrameSemantics} where
   sigop-regs-ok : Type → LocState FS → Bool
   sigop-regs-ok B s = reg-ok (regs s) Input1 ∧ (not (in-memory? B) ∨ reg-ok (regs s) Output)
 
-  -- ★ the gate: the argument's window, the answer's buffer, and (D751) the answer there
+  -- ★ the gate: the argument's window, the answer's buffer (after the argument), and (D751) the answer there
   sigop-gate : ∀ {A B} → AllocState {FS} → SigOpInfo A B → LocState FS → Bool
   sigop-gate {A} {B} al si s =
     sigop-regs-ok B s ∧
     (range-ok (live-frames al) (arg-words (baseA si)) (readReg (regs s) Input1)
      ∧ (ans-ok (live-frames al) (ans-words B) (readReg (regs s) Output)
+        ∧ (not (in-memory? B) ∨ after-arg (arg-words (baseA si)) (readReg (regs s) Input1) (readReg (regs s) Output))
         ∧ ans-had {B} (in-memory? B) (sv-as-loc (readReg (regs s) Output)) (sigop-answer si s)))
 
   sigop-store : ∀ {A B} → SigOpInfo A B → LocState FS → LocState FS

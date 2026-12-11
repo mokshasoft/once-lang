@@ -283,12 +283,12 @@ load-at-target-ptr prog fs r′ r k =
 
 -- D392: a non-faulting Pure SigOp's argument decoded
 sigop-decodes : ∀ prog (fs : FlatState) {A B} (si : SigOpInfo A B) → RunLow prog fs → LocState.halted (floc fs) ≡ false
-              → fetch prog (fpc fs) ≡ just (instr-sigop si) → effect si ≡ Pure
+              → fetch prog (fpc fs) ≡ just (instr-sigop si)
               → ∃ (λ a → decode-at (baseA si) (readReg (LocState.regs (floc fs)) Input1) (floc fs) ≡ just a)
-sigop-decodes prog fs si r h f pe =
+sigop-decodes prog fs si r h f =
   lift-site (instr-sigop si) (λ _ ()) (λ _ _ ())
     (λ g → ∃ (λ a → decode-at (baseA si) (readReg (LocState.regs (floc g)) Input1) (floc g) ≡ just a))
-    (λ src fs₀ r′ h′ f′ → RW.sigop-decodes src fs₀ si r′ h′ f′ pe) (λ _ _ _ c → c) prog fs r h f
+    (λ src fs₀ r′ h′ f′ → RW.sigop-decodes src fs₀ si r′ h′ f′) (λ _ _ _ c → c) prog fs r h f
 
 -- D454 (d): a non-faulting SigOp passed its window check
 sigop-gated : ∀ prog (fs : FlatState) {A B} (si : SigOpInfo A B) → RunLow prog fs → LocState.halted (floc fs) ≡ false

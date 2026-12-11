@@ -18,6 +18,7 @@ open import Once.Spec.Name using (CanonicalName)
 open import Once.Adequacy.ArchCorrectness.Interface using (ArchSim; module ArchSim)
 open import Once.Target.Backend using (Backend)
 open import Data.List using (List)
+open import Data.Product using (proj₁; proj₂)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; module FrameSemantics)
 open import Once.IR.Semantics.Trace using (module Interp)
 open import Once.Denotation.Program using (IRFun)
@@ -36,7 +37,7 @@ module Once.LinCore.Chosen where
 apex : ∀ (o : CanonicalName) {B : Backend} (A : ArchSim o B) (rd : Once.LinCore.ApexSlot.SlotRounded o A) (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
        (bf : Once.LinCore.Bridge.Program.Build.Bridged (fs-numerics (ArchSim.FS A)) (Interp.sig (FrameSemantics.fs-interp (ArchSim.FS A))) tbl ir)
      → ApexImage A tbl ir bf
-apex o A rd tbl ir bf = Once.LinCore.ApexSlot.At.slot o A tbl ir bf (rd tbl ir bf)
+apex o A rd tbl ir bf = Once.LinCore.ApexSlot.At.slot o A tbl ir bf (proj₁ (rd tbl ir bf)) (proj₂ (rd tbl ir bf))
 
 stack : ∀ (FS : FrameSemantics) (srcs : List CompiledSrc) {T : Type} (pm : T <: EffUU) → StackFacts FS srcs pm
 stack = Once.LinCore.ApexSlot.stack

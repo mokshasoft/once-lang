@@ -34,6 +34,7 @@ open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (inj₁; inj₂)
 open import Data.Bool using (Bool; true; false; _∧_; _∨_; not; if_then_else_)
 open import Data.Unit.Base using (tt)
+open import Relation.Nullary.Decidable.Core using (yes; no)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Function.Base using (case_of_)
 open import Once.Spec.Numerics using (TargetNum)
@@ -76,7 +77,7 @@ module O {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → S
   open FlatMachine {FS} using (FlatState; mkFlat; module FlatState)
   open FlatState using (floc; falloc)
   open AbstractExec {FS} using (exec-abstract; tsize; ans-words; arg-words; sigop-store; sigop-store-at; sigop-gate; exec-sigop-halts; exec-sigop-output; sigop-events; sigop-answer; ans-had; ans-had-just)
-  open ExecFinal {FS} using (range-ok; ans-ok; live-frames)
+  open ExecFinal {FS} using (range-ok; ans-ok; after-arg; same-frame; live-frames)
   open Once.LinCore.VCode.Emit.Buffer.VBufRun fmt {FS} ldConst using (VBuf; module VBuf; bufIn-core; bufOut-core)
   open import Once.LinCore.Moves {FS} using (slot)
 
@@ -204,6 +205,30 @@ module O {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → S
       Once.LinCore.VCode.Emit.RegisterResidue.buf-range fmt {FS} B (falloc fs) (tsize A)
         (subst (_≤ suc B) (trans (vw-len vx) (sym (tsize-wsz {FS = FS} b))) le) bf
 
+    -- the answer's buffer is past the argument's words
+    in-frame : ∀ f {b} → b ≡ true → same-frame (FrameSemantics._≟F_ FS f f) b ≡ true
+    in-frame f {b} e = go (FrameSemantics._≟F_ FS f f)
+      where go : ∀ d → same-frame d b ≡ true
+            go (yes _) = e
+            go (no ¬e) = Data.Empty.⊥-elim (¬e refl)
+
+    past-arg : ∀ f n a → n ≤ a → after-arg n (SV-Ptr (AtStack f 0)) (SV-Ptr (AtStack f a)) ≡ true
+    past-arg f zero    a le = refl
+    past-arg f (suc n) a le = in-frame f (t≡ (Data.Nat.Properties.<⇒<ᵇ (subst (_< a) (sym (Data.Nat.Properties.+-identityʳ n)) le)))
+
+    arm-after : ∀ (s : Sig) {rd} {x : MV ⌜ sdom s ⌝} {ws} (fs : FlatState) → VW rd x ws
+              → after-arg (arg-words (SigOpInfo.baseA (Sig.info s))) (readReg (LocState.regs (arg s fs 0 ws)) Input1)
+                          (SV-Ptr (AtStack (AllocState.current-frame (falloc fs)) (length ws))) ≡ true
+    arm-after (sig (mk-info' nm c (ST.b-var {i = ()} _) bB))
+    arm-after (sig (mk-info' nm c ST.b-Void bB)) fs ()
+    arm-after (sig (mk-info' nm c ST.b-Int bB)) fs vx   = refl
+    arm-after (sig (mk-info' nm c ST.b-Float bB)) fs vx = refl
+    arm-after (sig (mk-info' nm c ST.b-Unit bB)) fs vx  = refl
+    arm-after (sig {sA = A} (mk-info' nm c b@(ST.b-* bl br) bB)) fs vx =
+      past-arg _ (tsize A) _ (Data.Nat.Properties.≤-reflexive (sym (trans (vw-len vx) (sym (tsize-wsz {FS = FS} b)))))
+    arm-after (sig {sA = A} (mk-info' nm c b@(ST.b-+ bl br) bB)) fs vx =
+      past-arg _ (tsize A) _ (Data.Nat.Properties.≤-reflexive (sym (trans (vw-len vx) (sym (tsize-wsz {FS = FS} b)))))
+
   -- ★★ the argument set, in a frame of its words (at least one slot)
   armed : ∀ (s : Sig) {rd} {x : MV ⌜ sdom s ⌝} ws m → LocState.halted (Mem.loc m) ≡ false
         → 1 ≤ AllocState.frame-slots (Mem.alloc m) → length ws ≤ AllocState.frame-slots (Mem.alloc m)
@@ -326,11 +351,12 @@ module O {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → S
                    (sym am)
                    (ans-range al B (tsize (Sig.sB s)) a
                       (subst (_≤ suc B) (trans (Data.Nat.Properties.+-comm a r) (cong (_+ a) ts)) le) bf)
+        AA = arm-after s fs vx
         out : OpOut s y E m (bufOut a (length wy) mS)
         out = record
           { o-val = subst (VW _ y) (sym (proj₁ BO)) (vw-flat (scod s) vy)
           ; o-log = trans (cong (λ q → LocState.ev-log (Mem.loc q)) q₂) (cong₂ _++_ (Armed.a-log A) ev)
-          ; o-hlt = trans (cong (λ q → LocState.halted (Mem.loc q)) q₂) (cong₂ (λ h g → h ∨ not g) h0 (cong₂ _∧_ (cong (λ b → not b ∨ true) am) (cong₂ _∧_ (Armed.a-range A) (cong₂ _∧_ AO HD))))
+          ; o-hlt = trans (cong (λ q → LocState.halted (Mem.loc q)) q₂) (cong₂ (λ h g → h ∨ not g) h0 (cong₂ _∧_ (cong (λ b → not b ∨ true) am) (cong₂ _∧_ (Armed.a-range A) (cong₂ _∧_ AO (cong₂ _∧_ (cong₂ (λ b g → not b ∨ g) am AA) HD)))))
           ; o-hp  = trans (cong (λ q → LocState.heapMem (Mem.loc q)) q₂)
                           (trans (store-hp (SigOpInfo.conB si) si (in-memory? (Sig.sB s)) am (AllocState.current-frame al) a (sigop-answer si sD) sD) (Armed.a-hp A))
           ; o-al  = trans (cong Mem.alloc q₂) (Armed.a-al A) }

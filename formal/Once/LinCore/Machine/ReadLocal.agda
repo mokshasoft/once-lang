@@ -158,8 +158,8 @@ open AbstractExec {FS}
   using ( exec-sigop-output-of; sigop-events-of; exec-sigop-halts-of; exec-sigop-faults-of; sigop-answer-of
         ; pure-sigop-out-aux; pure-sigop-out-val; call-sigop-val; call-sigop-ans; call-sigop-ans-at; call-sigop-dec
         ; call-ans-at; pure-ans-at; events-at-arg; unread?; machine-events; sigop-gate; arg-words; ans-words; ans-had )
-open Once.CCC.Machine.SMCore.ExecFinal {FS} using (range-ok; ans-ok; live-frames)
-open import Data.Bool using (Bool; _∧_; true; false; if_then_else_)
+open Once.CCC.Machine.SMCore.ExecFinal {FS} using (range-ok; ans-ok; after-arg; live-frames)
+open import Data.Bool using (Bool; _∧_; _∨_; not; true; false; if_then_else_)
 open import Once.Type using (fits-in-reg?)
 
 module Sig {A B : Ty 0} (si : SigOpInfo A B) (s₁ s₂ : LocState FS)
@@ -251,15 +251,15 @@ module Sig {A B : Ty 0} (si : SigOpInfo A B) (s₁ s₂ : LocState FS)
       a₁ = AbstractExec.sigop-answer {FS} si s₁
       a₂ = AbstractExec.sigop-answer {FS} si s₂
       G : Bool → Set
-      G b = range-ok fr (arg-words baseA) r₁ ∧ (ans-ok fr (if b then tsize B else 0) O₁ ∧ ans-had {B} b (sv-as-loc O₁) a₁)
-          ≡ range-ok fr (arg-words baseA) r₂ ∧ (ans-ok fr (if b then tsize B else 0) O₂ ∧ ans-had {B} b (sv-as-loc O₂) a₂)
+      G b = range-ok fr (arg-words baseA) r₁ ∧ (ans-ok fr (if b then tsize B else 0) O₁ ∧ (not b ∨ after-arg (arg-words baseA) r₁ O₁) ∧ ans-had {B} b (sv-as-loc O₁) a₁)
+          ≡ range-ok fr (arg-words baseA) r₂ ∧ (ans-ok fr (if b then tsize B else 0) O₂ ∧ (not b ∨ after-arg (arg-words baseA) r₂ O₂) ∧ ans-had {B} b (sv-as-loc O₂) a₂)
       go : ∀ b → Once.CCC.Machine.SMCore.in-memory? B ≡ b
-         → range-ok fr (arg-words baseA) r₁ ∧ (ans-ok fr (ans-words B) O₁ ∧ ans-had {B} (Once.CCC.Machine.SMCore.in-memory? B) (sv-as-loc O₁) a₁)
-         ≡ range-ok fr (arg-words baseA) r₂ ∧ (ans-ok fr (ans-words B) O₂ ∧ ans-had {B} (Once.CCC.Machine.SMCore.in-memory? B) (sv-as-loc O₂) a₂)
+         → range-ok fr (arg-words baseA) r₁ ∧ (ans-ok fr (ans-words B) O₁ ∧ (not (Once.CCC.Machine.SMCore.in-memory? B) ∨ after-arg (arg-words baseA) r₁ O₁) ∧ ans-had {B} (Once.CCC.Machine.SMCore.in-memory? B) (sv-as-loc O₁) a₁)
+         ≡ range-ok fr (arg-words baseA) r₂ ∧ (ans-ok fr (ans-words B) O₂ ∧ (not (Once.CCC.Machine.SMCore.in-memory? B) ∨ after-arg (arg-words baseA) r₂ O₂) ∧ ans-had {B} (Once.CCC.Machine.SMCore.in-memory? B) (sv-as-loc O₂) a₂)
       -- the answer in memory: the output register alike, and (D751) the answer alike
       go true  e = subst G (sym e)
-                     (trans (cong₂ (λ x y → range-ok fr (arg-words baseA) x ∧ (ans-ok fr (tsize B) y ∧ ans-had {B} true (sv-as-loc y) a₁)) i1 (o1 e))
-                            (cong (λ a → range-ok fr (arg-words baseA) r₂ ∧ (ans-ok fr (tsize B) O₂ ∧ ans-had {B} true (sv-as-loc O₂) a))
+                     (trans (cong₂ (λ x y → range-ok fr (arg-words baseA) x ∧ (ans-ok fr (tsize B) y ∧ after-arg (arg-words baseA) x y ∧ ans-had {B} true (sv-as-loc y) a₁)) i1 (o1 e))
+                            (cong (λ a → range-ok fr (arg-words baseA) r₂ ∧ (ans-ok fr (tsize B) O₂ ∧ after-arg (arg-words baseA) r₂ O₂ ∧ ans-had {B} true (sv-as-loc O₂) a))
                                   (answer (Once.SigOp.Info.effect si))))
       -- no answer in memory: no answer words, the output register unread
       go false e = subst G (sym e) (cong (λ x → range-ok fr (arg-words baseA) x ∧ true) i1)
@@ -642,7 +642,6 @@ sum-plain {C} bc c M k f j s le =
 open import Once.SigOp.Info using (effect)
 open AbstractExec {FS} using (exec-abstract; sigop-store; sigop-answer)
 open import Once.CCC.Machine.SMCore using (instr-sigop)
-open import Data.Bool.Base using (_∨_; not)
 open import Data.Product.Base using (proj₁)
 
 module SigStep {A B : Ty 0} (si : SigOpInfo A B) (s₁ s₂ : LocState FS) (al : AllocState {FS})

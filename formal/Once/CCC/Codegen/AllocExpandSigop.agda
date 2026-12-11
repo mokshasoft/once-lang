@@ -205,7 +205,7 @@ module Words (ρ : ℕ → ℕ) (Lv : ℕ → Set) (inj : ∀ r r′ → Lv r �
 -- The gates and the register's kind under the renaming
 ------------------------------------------------------------------------
 
-open ExecFinal {FS} using (range-ok; ans-ok)
+open ExecFinal {FS} using (range-ok; ans-ok; after-arg)
 
 range-rv : ∀ ρ fr n v → range-ok fr n (rv ρ v) ≡ range-ok fr n v
 range-rv ρ fr zero    v = refl
@@ -222,6 +222,18 @@ ans-rv ρ fr (suc n) (SV-Ptr (AtDynamic _)) = refl
 ans-rv ρ fr (suc n) (SV-Lit _ _) = refl
 ans-rv ρ fr (suc n) (SV-Tag _) = refl
 ans-rv ρ fr (suc n) (SV-Code _) = refl
+
+after-rv : ∀ ρ n v w → after-arg n (rv ρ v) (rv ρ w) ≡ after-arg n v w
+after-rv ρ zero    v w = refl
+after-rv ρ (suc n) (SV-Ptr (AtStack _ _)) (SV-Ptr (AtStack _ _)) = refl
+after-rv ρ (suc n) (SV-Ptr (AtStack _ _)) (SV-Ptr (AtDynamic _)) = refl
+after-rv ρ (suc n) (SV-Ptr (AtStack _ _)) (SV-Lit _ _) = refl
+after-rv ρ (suc n) (SV-Ptr (AtStack _ _)) (SV-Tag _) = refl
+after-rv ρ (suc n) (SV-Ptr (AtStack _ _)) (SV-Code _) = refl
+after-rv ρ (suc n) (SV-Ptr (AtDynamic _)) w = refl
+after-rv ρ (suc n) (SV-Lit _ _) w = refl
+after-rv ρ (suc n) (SV-Tag _) w = refl
+after-rv ρ (suc n) (SV-Code _) w = refl
 
 -- a value that is no pointer is its own renaming
 rv-nonptr : ∀ ρ v → sv-as-loc v ≡ nothing → rv ρ v ≡ v
@@ -487,22 +499,25 @@ module Sig (ρ : ℕ → ℕ) (Lv : ℕ → Set) (inj : ∀ r r′ → Lv r → 
     ot = readReg (LocState.regs t) Output
 
     -- the answer's checks: of the destination when in memory, else none
-    ans-eq : (ans-ok (live-frames al′) (ans-words B) ot ∧ ans-had {B} (in-memory? B) (sv-as-loc ot) (AbstractExec.sigop-answer {FS} si t))
-           ≡ (ans-ok (live-frames al) (ans-words B) os ∧ ans-had {B} (in-memory? B) (sv-as-loc os) (AbstractExec.sigop-answer {FS} si s))
+    ans-eq : (ans-ok (live-frames al′) (ans-words B) ot ∧ (not (in-memory? B) ∨ after-arg (arg-words b) (readReg (LocState.regs t) Input1) ot) ∧ ans-had {B} (in-memory? B) (sv-as-loc ot) (AbstractExec.sigop-answer {FS} si t))
+           ≡ (ans-ok (live-frames al) (ans-words B) os ∧ (not (in-memory? B) ∨ after-arg (arg-words b) (readReg (LocState.regs s) Input1) os) ∧ ans-had {B} (in-memory? B) (sv-as-loc os) (AbstractExec.sigop-answer {FS} si s))
     ans-eq = ae (in-memory? B) refl
       where
         ae : ∀ m → in-memory? B ≡ m
-           → (ans-ok (live-frames al′) (ans-words B) ot ∧ ans-had {B} (in-memory? B) (sv-as-loc ot) (AbstractExec.sigop-answer {FS} si t))
-             ≡ (ans-ok (live-frames al) (ans-words B) os ∧ ans-had {B} (in-memory? B) (sv-as-loc os) (AbstractExec.sigop-answer {FS} si s))
+           → (ans-ok (live-frames al′) (ans-words B) ot ∧ (not (in-memory? B) ∨ after-arg (arg-words b) (readReg (LocState.regs t) Input1) ot) ∧ ans-had {B} (in-memory? B) (sv-as-loc ot) (AbstractExec.sigop-answer {FS} si t))
+             ≡ (ans-ok (live-frames al) (ans-words B) os ∧ (not (in-memory? B) ∨ after-arg (arg-words b) (readReg (LocState.regs s) Input1) os) ∧ ans-had {B} (in-memory? B) (sv-as-loc os) (AbstractExec.sigop-answer {FS} si s))
         ae true e = Relation.Binary.PropositionalEquality.cong₂ _∧_
           (trans (Relation.Binary.PropositionalEquality.cong₂ (λ f v → ans-ok f (ans-words B) v) fr (out-t (oo e)))
                  (ans-rv ρ (live-frames al) (ans-words B) os))
+          (Relation.Binary.PropositionalEquality.cong₂ _∧_
+            (cong (not (in-memory? B) ∨_)
+              (trans (Relation.Binary.PropositionalEquality.cong₂ (after-arg (arg-words b)) (in-t io) (out-t (oo e))) (after-rv ρ (arg-words b) v₁ os)))
           (trans (Relation.Binary.PropositionalEquality.cong₂ (λ ml ma → ans-had {B} (in-memory? B) ml ma)
                     (trans (cong sv-as-loc (out-t (oo e))) (as-loc-rv ρ os)) (answer-eq (effect si)))
-                 (had-map (in-memory? B) (rloc ρ) (sv-as-loc os) (AbstractExec.sigop-answer {FS} si s)))
+                 (had-map (in-memory? B) (rloc ρ) (sv-as-loc os) (AbstractExec.sigop-answer {FS} si s))))
         ae false e =
-          trans (cong (λ m → ans-ok (live-frames al′) (Data.Bool.if m then tsize B else 0) ot ∧ ans-had {B} m (sv-as-loc ot) (AbstractExec.sigop-answer {FS} si t)) e)
-                (sym (cong (λ m → ans-ok (live-frames al) (Data.Bool.if m then tsize B else 0) os ∧ ans-had {B} m (sv-as-loc os) (AbstractExec.sigop-answer {FS} si s)) e))
+          trans (cong (λ m → ans-ok (live-frames al′) (Data.Bool.if m then tsize B else 0) ot ∧ (not m ∨ after-arg (arg-words b) (readReg (LocState.regs t) Input1) ot) ∧ ans-had {B} m (sv-as-loc ot) (AbstractExec.sigop-answer {FS} si t)) e)
+                (sym (cong (λ m → ans-ok (live-frames al) (Data.Bool.if m then tsize B else 0) os ∧ (not m ∨ after-arg (arg-words b) (readReg (LocState.regs s) Input1) os) ∧ ans-had {B} m (sv-as-loc os) (AbstractExec.sigop-answer {FS} si s)) e))
 
     gate-eq : sigop-gate al′ si t ≡ sigop-gate al si s
     gate-eq = Relation.Binary.PropositionalEquality.cong₂ _∧_
@@ -514,13 +529,13 @@ module Sig (ρ : ℕ → ℕ) (Lv : ℕ → Set) (inj : ∀ r r′ → Lv r → 
 
     st-rel = store-rel (live-frames al) oo
                (∧-l (ans-ok (live-frames al) (ans-words B) (readReg (LocState.regs s) Output))
-                    (ans-had {B} (in-memory? B) (sv-as-loc (readReg (LocState.regs s) Output)) (AbstractExec.sigop-answer {FS} si s))
+                    _
                     (∧-r (range-ok (live-frames al) (arg-words b) v₁) _ (∧-r (AbstractExec.sigop-regs-ok {FS} B s) _ gate-s)))
 
     -- the expanded side passes the answer's gate too
     ans-t : ans-ok (live-frames al′) (ans-words B) (readReg (LocState.regs t) Output) ≡ true
     ans-t = ∧-l (ans-ok (live-frames al′) (ans-words B) (readReg (LocState.regs t) Output))
-                (ans-had {B} (in-memory? B) (sv-as-loc (readReg (LocState.regs t) Output)) (AbstractExec.sigop-answer {FS} si t))
+                _
                 (∧-r (range-ok (live-frames al′) (arg-words b) (readReg (LocState.regs t) Input1)) _ (∧-r (AbstractExec.sigop-regs-ok {FS} B t) _ (trans gate-eq gate-s)))
 
     c3 : ∀ {a a′ g g′ f f′ : Bool} → a ≡ a′ → g ≡ g′ → f ≡ f′ → (a ∨ (not g ∨ f)) ≡ (a′ ∨ (not g′ ∨ f′))

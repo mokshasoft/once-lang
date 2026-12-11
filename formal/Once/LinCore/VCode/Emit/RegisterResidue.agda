@@ -53,7 +53,7 @@ open MemOps {FS} using (readLoc)
 open AbstractExec {FS} using (unread?; exec-abstract; tsize; readTyped; readTyped-int; readTyped-float; pure-sigop-out-aux; pure-sigop-out-val; res-sv
                              ; sigop-store; sigop-store-id; sigop-gate; arg-words; ans-words; decode-at; exec-sigop-output; exec-sigop-halts
                              ; exec-sigop-faults; sigop-events; ans-had; sigop-answer)
-open ExecFinal {FS} using (range-ok; ans-ok; in-window; live-frames)
+open ExecFinal {FS} using (range-ok; ans-ok; after-arg; in-window; live-frames)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open FlatMachine {FS} using (present)
 
@@ -296,6 +296,7 @@ module RegExOf (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
       gS : sigop-gate alA si sA ≡ true
       gS = cong₂ _∧_ (cong₂ (λ i b → i ∧ (not b ∨ reg-ok (LocState.regs sA) Output)) (ArgOK.a-io G) (proj₁ RC)) (cong₂ _∧_ (ArgOK.a-range G)
              (cong (λ b → ans-ok (live-frames alA) (Data.Bool.if b then tsize (Sig.sB s) else 0) (readReg (LocState.regs sA) Output)
+                          ∧ (not b ∨ after-arg (arg-words bA) (readReg (LocState.regs sA) Input1) (readReg (LocState.regs sA) Output))
                           ∧ ans-had {Sig.sB s} b (sv-as-loc (readReg (LocState.regs sA) Output)) (sigop-answer si sA)) (proj₁ RC)))
       -- it decodes: no fault
       fS : exec-sigop-faults si sA ≡ false

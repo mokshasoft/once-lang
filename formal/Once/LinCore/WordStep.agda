@@ -80,6 +80,7 @@ open import Once.LinCore.GlobalDispatchC fmt ans bw using (module DispC)
 open import Once.LinCore.GlobalOpenC fmt ans bw using (module OpenC)
 open import Once.LinCore.GlobalRecloseC fmt ans bw using (module RecloseC)
 open import Once.LinCore.GlobalOp fmt ans bw using (module OpG)
+open import Once.LinCore.OpStep fmt ans bw using (SlotApart)
 open import Once.LinCore.Machine.OpStep fmt ans bw using (module Agree; evsOf; ioEvent)
 open import Once.LinCore.StepIos fmt ans bw using (module IosG)
 open import Once.IR.Semantics.Event using (SigOpEvent)
@@ -178,7 +179,8 @@ module StepR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   module Theorem (ld : ∀ {b} (v : Lit b) (fs : FlatState)
                        → FlatMachine.flat-exec-instr {FS} (ldConst v) image fs
-                         ≡ record fs { floc = record (floc fs) { regs = writeReg (LocState.regs (floc fs)) Output (wordOf (lit v)) } ; fpc = suc (FlatMachine.FlatState.fpc fs) }) where
+                         ≡ record fs { floc = record (floc fs) { regs = writeReg (LocState.regs (floc fs)) Output (wordOf (lit v)) } ; fpc = suc (FlatMachine.FlatState.fpc fs) })
+                 (ap : SlotApart {FS} image) where
     open WL.Whole ld using (gstep-local)
     open WC.Whole ld using (gcase₁; gcase₂; gloop; gloop-ctrl)
     open WE.Whole ld using (greti)
@@ -312,8 +314,8 @@ module StepR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       ; coν = λ eq inv G _ → z0 (lift refl (gcopenν (g-pt G) eq inv (g-here G) (g-next G) (g-ret G) (g-blk G) (g-live G) (g-fal G)))
       ; rc  = λ eq inv G _ → z0 (lift refl (greclose (g-pt G) eq inv (g-here G) (g-next G) (g-ret G) (g-blk G) (g-live G) (g-fal G)))
       ; rcν = λ eq inv G _ → z0 (lift refl (grecloseν (g-pt G) eq inv (g-here G) (g-next G) (g-ret G) (g-blk G) (g-live G) (g-fal G)))
-      ; op  = λ run inv G ag → z0 (op-out (gop (g-pt G) run inv (g-here G) (g-next G) (g-ret G) (g-blk G) ag (g-live G) (g-fal G)))
-      ; ope = λ p inv G ag → z0 (halt-out (gopend (g-pt G) (g-here G) ag))
+      ; op  = λ run inv G ag → z0 (op-out (gop ap (g-pt G) run inv (g-here G) (g-next G) (g-ret G) (g-blk G) ag (g-live G) (g-fal G)))
+      ; ope = λ p inv G ag → z0 (halt-out (gopend ap (g-pt G) (g-here G) ag))
       }
 
     -- ★ by the step's kind (the one split on a step is StepKinds'), with a control step per loop entry

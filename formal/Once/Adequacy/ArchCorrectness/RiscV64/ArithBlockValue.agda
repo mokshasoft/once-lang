@@ -255,7 +255,7 @@ value-int : ∀ {hv : HeapView} prog fs s {sh} (si : SigOpInfo (shape-as-type sh
           → hfront hv + 8 * required-scratch (normalize e) ≤ rreg' s sp
           → rreg' (dispatch-arith val-riscv64 (emit-program (compile-abs (normalize e))) (required-scratch (normalize e)) s) a0
             ≡ enc-sv hv (exec-sigop-output si (floc fs))
-value-int {hv} prog fs s {sh} si e eq r int cc ftq h room₀ with sigop-decodes prog fs si r h ftq (internal-pure int)
+value-int {hv} prog fs s {sh} si e eq r int cc ftq h room₀ with sigop-decodes prog fs si r h ftq
 ... | a , d =
   trans (AS.block-value-riscv64 e (fromM tn sh a) s (entry-leaves prog fs s r cc n room₀ (gate-io prog fs si r h ftq) (baseA si) (gate-in prog fs si r h ftq) d) ib)
     (trans (cong (block-semM e tn) (toWord-fromM tn sh a))
@@ -274,7 +274,7 @@ value-flt : ∀ {hv : HeapView} prog fs s {sh} (si : SigOpInfo (shape-as-type sh
           → hfront hv + 8 * required-scratch e ≤ rreg' s sp
           → rreg' (dispatch-arith val-riscv64 (emit-program (compile-abs e)) (required-scratch e) s) a0
             ≡ enc-sv hv (exec-sigop-output si (floc fs))
-value-flt {hv} prog fs s {sh} si e eq r int cc ftq h room₀ with sigop-decodes prog fs si r h ftq (internal-pure int)
+value-flt {hv} prog fs s {sh} si e eq r int cc ftq h room₀ with sigop-decodes prog fs si r h ftq
 ... | a , d =
   trans (AS.block-value-riscv64-flt e (fromM tn sh a) s (entry-leaves prog fs s r cc (required-scratch e) room₀ (gate-io prog fs si r h ftq) (baseA si) (gate-in prog fs si r h ftq) d))
     (trans (cong (block-semM e tn) (toWord-fromM tn sh a))

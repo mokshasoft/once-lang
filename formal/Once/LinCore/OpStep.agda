@@ -63,6 +63,14 @@ open import Once.LinCore.Machine.AnswerWrite fmt ans bw using (module Keep)
 open import Once.LinCore.Machine.ArgumentDecode fmt ans bw using (tsize-wsz)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Once.LinCore.Machine.OpStep fmt ans bw using (module Agree; hdOr)
+open import Once.CCC.Machine.Flat using (module FlatMachine)
+
+-- ★ what this lowering does not do (plan 0.111 S4): the argument and an answer in memory share the operand stack's
+-- top, so the callee's answer overwrites the argument it reads. A hypothesis of the slot path's theorems: a call
+-- with an answer in memory has no argument there. `--vcode` puts the answer after the argument.
+SlotApart : {FS : FrameSemantics} → AbstractTrace → Set
+SlotApart {FS} prog = ∀ k {A B} (si : SigOpInfo A B) → FlatMachine.fetch {FS} prog k ≡ just (instr-sigop si)
+                    → in-memory? B ≡ true → AbstractExec.arg-words {FS} (SigOpInfo.baseA si) ≡ 0
 
 module OpSim {FS : FrameSemantics} (U : Univ)
              (ncty : ∀ {F S} → (F , S) ∈ nus U → cty (F , S) ∈ Univ.cts U)
@@ -82,7 +90,7 @@ module OpSim {FS : FrameSemantics} (U : Univ)
   open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
   open FlatStepsAPI {FS} using (FlatSteps; step-at) renaming ([] to done)
   open AbstractExec {FS} using (exec-sigop-output; exec-sigop-halts; sigop-gate; arg-words; tsize; ans-had; ans-had-just)
-  open ExecFinal {FS} using (range-ok; ans-ok; live-frames)
+  open ExecFinal {FS} using (range-ok; ans-ok; after-arg; live-frames)
 
   -- what an op's flat run leaves: as `Ran`, but the log grows by the sigop's events
   record OpRan (n lo hi : ℕ) (fs fs′ : FlatState) (evs : List SigOpEvent) : Set where
@@ -165,9 +173,12 @@ module OpSim {FS : FrameSemantics} (U : Univ)
     inmem-false (ST.b-+ _ _) ()
 
     -- (D751: and no answer in memory is missing)
-    no-buffer : ∀ (B : ST.Type) fr v ml ma → in-memory? B ≡ false
-              → (ans-ok fr (AbstractExec.ans-words {FS} B) v ∧ ans-had {B} (in-memory? B) ml ma) ≡ true
-    no-buffer B fr v ml ma nm = cong (λ b → ans-ok fr (if b then tsize B else 0) v ∧ ans-had {B} b ml ma) nm
+    no-buffer : ∀ (B : ST.Type) fr v ml ma {g} → in-memory? B ≡ false
+              → (ans-ok fr (AbstractExec.ans-words {FS} B) v ∧ (not (in-memory? B) ∨ g) ∧ ans-had {B} (in-memory? B) ml ma) ≡ true
+    no-buffer B fr v ml ma {g} nm = cong (λ b → ans-ok fr (if b then tsize B else 0) v ∧ (not b ∨ g) ∧ ans-had {B} b ml ma) nm
+
+    no-arg : ∀ n v w → n ≡ 0 → after-arg n v w ≡ true
+    no-arg _ v w refl = refl
 
     -- a stack buffer passes the answer's gate as the argument's
     ans-stack : ∀ fr n f d → ans-ok fr n (SV-Ptr (AtStack f d)) ≡ range-ok fr n (SV-Ptr (AtStack f d))
@@ -437,7 +448,7 @@ module OpSim {FS : FrameSemantics} (U : Univ)
   -- address into `Output` (the result's slots), the sigop, which writes the answer there
   open Keep {FS} using (st-heap; st-frame; st-out)
   open import Once.LinCore.Moves {FS} using (inb-same)
-  lop-mem : ∀ prog (fs : FlatState) (φ : Frame) {A B} (si : SigOpInfo A B) {Es S} {es : Slots Es} {os : Stk S}
+  lop-mem : ∀ prog (ap : SlotApart {FS} prog) (fs : FlatState) (φ : Frame) {A B} (si : SigOpInfo A B) {Es S} {es : Slots Es} {os : Stk S}
               {x : MV ⌜ sdom (sig si) ⌝} {y : MV ⌜ scod (sig si) ⌝} {E}
           → (im : in-memory? B ≡ true)
           → OpValN true (sig si) x y E fs
@@ -450,7 +461,7 @@ module OpSim {FS : FrameSemantics} (U : Univ)
           → Σ FlatState λ fs′ → FlatSteps prog 4 fs fs′
               × CfgW (heapMem (floc fs′)) (slot fs′) φ (es ∥ y ∷ˢ os)
               × OpRan 4 (AllocState.next-heap-ref (falloc fs)) (budget φ) fs fs′ E
-  lop-mem prog fs φ {A} {B} si {Es} {S} {es} {os} {x} {y} {E} im ag (g₁ , g₂ , g₃ , g₄ , _) h C fit fb = with-arg (c-stk C)
+  lop-mem prog ap fs φ {A} {B} si {Es} {S} {es} {os} {x} {y} {E} im ag (g₁ , g₂ , g₃ , g₄ , _) h C fit fb = with-arg (c-stk C)
     where
       s = sig si
       cf = AllocState.current-frame (falloc fs)
@@ -497,7 +508,8 @@ module OpSim {FS : FrameSemantics} (U : Univ)
                            (subst (_≤ AllocState.frame-slots (falloc fs)) (sym dst+)
                               (≤-trans (Data.Nat.Properties.m∸n≤m (budget φ) (ws S))
                                  (≤-trans (Data.Nat.Properties.n≤1+n _) (≤-trans (Data.Nat.Properties.n≤1+n _) fb)))))))
-                 (trans (cong (ans-had {B} (in-memory? B) (just (AtStack cf dst))) ev) (ans-had-just (in-memory? B) (just (AtStack cf dst)) v))))
+                 (cong₂ _∧_ (cong₂ (λ b g → not b ∨ g) im (no-arg _ _ _ (ap _ si g₄ im)))
+                 (trans (cong (ans-had {B} (in-memory? B) (just (AtStack cf dst))) ev) (ans-had-just (in-memory? B) (just (AtStack cf dst)) v)))))
           eqh : heapMem (floc fs₃) ≡ heapMem (floc fs)
           eqh = st-heap (SigOpInfo.conB si) (in-memory? B) im ma cf dst st₀
           -- the frame outside the answer's words is as it was
@@ -522,7 +534,7 @@ module OpSim {FS : FrameSemantics} (U : Univ)
                                          (≤-trans (Data.Nat.Properties.m∸n≤m (budget φ) (ws S)) le))) }
 
   -- ★ an op, by the sigop its code runs (D447)
-  lop-sim : ∀ prog (fs : FlatState) (φ : Frame) (s : Sig) {Es S} {es : Slots Es} {os : Stk S} {x : MV ⌜ sdom s ⌝} {y : MV ⌜ scod s ⌝} {E}
+  lop-sim : ∀ prog (ap : SlotApart {FS} prog) (fs : FlatState) (φ : Frame) (s : Sig) {Es S} {es : Slots Es} {os : Stk S} {x : MV ⌜ sdom s ⌝} {y : MV ⌜ scod s ⌝} {E}
             (m : Maybe (CmpAt (sA s))) → cmpOf s ≡ m
           → OpValM s m x y E fs
           → Seg prog (fpc fs) (lowOp s m (budget φ ∸ ws S))
@@ -533,14 +545,14 @@ module OpSim {FS : FrameSemantics} (U : Univ)
           → Σ FlatState λ fs′ → FlatSteps prog (length (lowOp s m (budget φ ∸ ws S))) fs fs′
               × CfgW (heapMem (floc fs′)) (slot fs′) φ (es ∥ y ∷ˢ os)
               × OpRan (length (lowOp s m (budget φ ∸ ws S))) (AllocState.next-heap-ref (falloc fs)) (budget φ) fs fs′ E
-  lop-sim prog fs φ s (just o) eo ag seg h C fit fb = lop-cmp prog fs φ s o eo ag seg h C fit fb
-  lop-sim prog fs φ (sig (mk-info' n c bA (ST.b-var {i = ()} _))) nothing _ ag seg h C fit fb
-  lop-sim prog fs φ s@(sig (mk-info' n c bA ST.b-Unit))  nothing _ ag seg h C fit fb = lop-sim₀ prog fs φ s refl ag seg h C fit fb
-  lop-sim prog fs φ s@(sig (mk-info' n c bA ST.b-Void))  nothing _ ag seg h C fit fb = lop-sim₀ prog fs φ s refl ag seg h C fit fb
-  lop-sim prog fs φ s@(sig (mk-info' n c bA ST.b-Int))   nothing _ ag seg h C fit fb = lop-sim₀ prog fs φ s refl ag seg h C fit fb
-  lop-sim prog fs φ s@(sig (mk-info' n c bA ST.b-Float)) nothing _ ag seg h C fit fb = lop-sim₀ prog fs φ s refl ag seg h C fit fb
-  lop-sim prog fs φ (sig si@(mk-info' n c bA (ST.b-* _ _))) nothing _ ag seg h C fit fb = lop-mem prog fs φ si refl ag seg h C fit fb
-  lop-sim prog fs φ (sig si@(mk-info' n c bA (ST.b-+ _ _))) nothing _ ag seg h C fit fb = lop-mem prog fs φ si refl ag seg h C fit fb
+  lop-sim prog ap fs φ s (just o) eo ag seg h C fit fb = lop-cmp prog fs φ s o eo ag seg h C fit fb
+  lop-sim prog ap fs φ (sig (mk-info' n c bA (ST.b-var {i = ()} _))) nothing _ ag seg h C fit fb
+  lop-sim prog ap fs φ s@(sig (mk-info' n c bA ST.b-Unit))  nothing _ ag seg h C fit fb = lop-sim₀ prog fs φ s refl ag seg h C fit fb
+  lop-sim prog ap fs φ s@(sig (mk-info' n c bA ST.b-Void))  nothing _ ag seg h C fit fb = lop-sim₀ prog fs φ s refl ag seg h C fit fb
+  lop-sim prog ap fs φ s@(sig (mk-info' n c bA ST.b-Int))   nothing _ ag seg h C fit fb = lop-sim₀ prog fs φ s refl ag seg h C fit fb
+  lop-sim prog ap fs φ s@(sig (mk-info' n c bA ST.b-Float)) nothing _ ag seg h C fit fb = lop-sim₀ prog fs φ s refl ag seg h C fit fb
+  lop-sim prog ap fs φ (sig si@(mk-info' n c bA (ST.b-* _ _))) nothing _ ag seg h C fit fb = lop-mem prog ap fs φ si refl ag seg h C fit fb
+  lop-sim prog ap fs φ (sig si@(mk-info' n c bA (ST.b-+ _ _))) nothing _ ag seg h C fit fb = lop-mem prog ap fs φ si refl ag seg h C fit fb
 
   -- ★ a halting op: the argument's address, the sigop, the machine halted
   lop-halt : ∀ prog (fs : FlatState) (φ : Frame) (s : Sig) {Es S} {es : Slots Es} {os : Stk S} {x : MV ⌜ sdom s ⌝} {E}
@@ -609,7 +621,7 @@ module OpR {FS : FrameSemantics} (U : Univ)
            (ncty : ∀ {F S} → (F , S) ∈ nus U → cty (F , S) ∈ Univ.cts U)
            (ldConst : ∀ {b} → Lit b → AbstractInstr)
            (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS)
-           (prog : AbstractTrace)
+           (prog : AbstractTrace) (ap : SlotApart {FS} prog)
            {sh₀ U₀} (root : Codeᴵ sh₀ U₀) (j : ℕ)
            (L₀ : At.Low U ncty ldConst (frameOf root) j root)
            (R : Inside prog (At.code U ncty ldConst (frameOf root) j L₀)) where
@@ -630,7 +642,7 @@ module OpR {FS : FrameSemantics} (U : Univ)
         → Here sb (es ∥ x ∷ˢ os) fs → OpVal s x y E fs
         → Σ ℕ λ N → Σ FlatState λ fs′ → FlatSteps prog N fs fs′ × Here (next sb) (es ∥ y ∷ˢ os) fs′
             × OpRan N (AllocState.next-heap-ref (falloc fs)) (budget φ) fs fs′ E
-  st-op {S = S} {s = s} sb {fs = fs} H ag = fin (lop-sim prog fs φ s (cmpOf s) refl ag (Seg-++ˡ prog (fpc fs) (insC sb) _ (seg-at sb H)) (Here.h-run H) (Here.h-cfg H)
+  st-op {S = S} {s = s} sb {fs = fs} H ag = fin (lop-sim prog ap fs φ s (cmpOf s) refl ag (Seg-++ˡ prog (fpc fs) (insC sb) _ (seg-at sb H)) (Here.h-run H) (Here.h-cfg H)
                                                   (proj₂ (shape-fits (next sb))) (Data.Nat.Properties.≤-reflexive (sym (Here.h-slots H))))
     where
       fin : _ → _
