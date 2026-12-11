@@ -276,24 +276,26 @@ module Answered {mem mem′ : Memory} {am : CFC.AddrMap} (sp top : ℕ) (spos : 
 -- and `Output` readable when the answer has a word.
 ------------------------------------------------------------------------
 private
-  after : FlatState → Registers FS → Bool → Bool → List _ → FlatState
-  after fs R hb fb lg = record fs
-    { floc = record (floc fs) { regs = R ; halted = hb ; faulted = fb ; ev-log = lg } ; fpc = suc (fpc fs) }
+  after : FlatState → Registers FS → StackMem FS → Bool → Bool → List _ → FlatState
+  after fs R stk hb fb lg = record fs
+    { floc = record (floc fs) { regs = R ; stackMem = stk ; halted = hb ; faulted = fb ; ev-log = lg } ; fpc = suc (fpc fs) }
 
   ext-regs : Registers FS → StoredValue FS → Bool → Registers FS
   ext-regs r v ob = record (writeReg r Output v) { in1-ok = false ; out-ok = ob }
 
-returned-corr : ∀ {hv : HeapView} (prog : AbstractTrace) (fs : FlatState) (s s′ : State) (v : StoredValue FS) (ob hb fb : Bool) lg
-                {top : Frame}
+carried-corr : ∀ {hv : HeapView} (prog : AbstractTrace) (fs : FlatState) (s s′ : State) (v : StoredValue FS) (stk′ : StackMem FS) (ob hb fb : Bool) lg
+                 {top : Frame} {D : ℕ → Set}
               → CompiledCorr hv prog fs s
-              → All (In (frame-base top)) (frames-of (falloc fs))
               → flink fs ≡ nothing
-              → PreservesCaller (hfront hv) (frame-base top) (λ _ → ⊥) s s′
+              → PreservesCaller (hfront hv) (frame-base top) D s s′
+              → (∀ a → a < hfront hv → ¬ D a)
+              → StackWindows (amap hv) (memory s′) stk′ (rreg s sp-reg) (frames-of (falloc fs))
+              → RetAddrs (blk-off prog) (memory s′) (link-claim s′) nothing (frames-of (falloc fs)) (fret fs)
               → (ob ≡ true → rreg s′ out-reg ≡ enc-sv hv v)
               → hb ≡ halted (floc fs)
               → xpc s′ ≡ blk-off prog (suc (fpc fs))
-              → CompiledCorr hv prog (after fs (ext-regs (regs (floc fs)) v ob) hb fb lg) s′
-returned-corr {hv} prog fs s s′ v ob hb fb lg {top} cc ins lk pv val hl pc′ = record
+              → CompiledCorr hv prog (after fs (ext-regs (regs (floc fs)) v ob) stk′ hb fb lg) s′
+carried-corr {hv} prog fs s s′ v stk′ ob hb fb lg {top} cc lk pv off sw′ ra′ val hl pc′ = record
   { dataCorr = record
       { in1-eq      = λ ()
       ; gp-eq       = λ i re ok → trans (pv-role pv (role-gp i) {re} (λ ()) (λ ())) (CFC.FlatCorr.gp-eq corr i re ok)
@@ -308,14 +310,13 @@ returned-corr {hv} prog fs s s′ v ob hb fb lg {top} cc ins lk pv val hl pc′ 
       ; heap-eq     = λ hl′ d → trans (cell (dom-slotted hv (wr hl′ d)) (dom-below hv (wr hl′ d))) (CFC.FlatCorr.heap-eq corr hl′ d)
       ; lo-le       = subst (lo hv ≤_) (sym spk) (CFC.FlatCorr.lo-le corr)
       ; stack-eq    = windows-lower sp (lo hv) (frames-of (falloc fs)) (CFC.FlatCorr.lo-le corr)
-                        (K.windows-kept (stackMem (floc fs)) sp (frames-of (falloc fs)) ≤-refl ins sw-sp)
+                        sw′
       ; lim-eq      = λ e → trans (cell base-slotted (base-front hv)) (CFC.FlatCorr.lim-eq corr e)
       ; rdead-def   = λ k e → rec-keep k (CFC.FlatCorr.rdead-def corr k e)
       }
   ; pc-off  = pc′
   ; ret-eq  = subst (λ l → RetAddrs (blk-off prog) (memory s′) (link-claim s′) l (frames-of (falloc fs)) (fret fs)) (sym lk)
-                (K.rets-kept (blk-off prog) (link-claim s) (link-claim s′) (stackMem (floc fs)) sp (frames-of (falloc fs)) (fret fs) ≤-refl ins sw-sp
-                   (subst (λ l → RetAddrs (blk-off prog) (memory s) (link-claim s) l (frames-of (falloc fs)) (fret fs)) lk (ret-eq cc)))
+                ra′
   ; code-eq = code-eq cc
   }
   where
@@ -325,7 +326,7 @@ returned-corr {hv} prog fs s s′ v ob hb fb lg {top} cc ins lk pv val hl pc′ 
     wr : ∀ hl′ {w} → heapMem (floc fs) hl′ ≡ just w → _
     wr hl′ d = CFC.FlatCorr.dom-written corr hl′ d
     cell : ∀ {a} → Slotted a → a < hfront hv → readMem (memory s′) a ≡ readMem (memory s) a
-    cell {a} sl lt = pv-mem pv a (sl , inj₁ lt) (λ ())
+    cell {a} sl lt = pv-mem pv a (sl , inj₁ lt) (off a lt)
     -- the record's base: one word below its word 1, a mapped cell
     base-slotted : Slotted heap-base
     base-slotted = pred (subst Slotted (rec-addr hv) (dom-slotted hv (rec-dom hv 1 (Data.Nat.Base.s≤s (Data.Nat.Base.s≤s z≤n)))))
@@ -338,12 +339,67 @@ returned-corr {hv} prog fs s s′ v ob hb fb lg {top} cc ins lk pv val hl pc′ 
     rec-keep k (rw , w , d) =
       rw , w , trans (cell (subst Slotted (CFC.rec-cell-addr hv k (rec-dom hv k rw)) (dom-slotted hv (rec-dom hv k rw)))
                            (subst (_< hfront hv) (CFC.rec-cell-addr hv k (rec-dom hv k rw)) (dom-below hv (rec-dom hv k rw)))) d
-    sw-sp : StackWindows (amap hv) (memory s) (stackMem (floc fs)) sp (frames-of (falloc fs))
-    sw-sp = windows-reanchor (lo hv) sp (current-frame (falloc fs)) (frame-slots (falloc fs))
-              (saved-frames (falloc fs)) (≤-reflexive (CFC.FlatCorr.sp-eq corr)) (CFC.FlatCorr.stack-eq corr)
-    module K = Kept {memory s} {memory s′} sp (frame-base top)
-                 (<-≤-trans (front-pos hv) (≤-trans (front-lo hv) (CFC.FlatCorr.lo-le corr)))
-                 (λ a sl l u → pv-mem pv a (sl , inj₂ (l , u)) (λ ()))
+
+-- the live frames, from the stack pointer
+at-sp : ∀ {hv prog fs s} → CompiledCorr hv prog fs s → StackWindows (amap hv) (memory s) (stackMem (floc fs)) (rreg s sp-reg) (frames-of (falloc fs))
+at-sp {hv} {fs = fs} {s} cc = windows-reanchor (lo hv) (rreg s sp-reg) (current-frame (falloc fs)) (frame-slots (falloc fs))
+  (saved-frames (falloc fs)) (≤-reflexive (CFC.FlatCorr.sp-eq (dataCorr cc))) (CFC.FlatCorr.stack-eq (dataCorr cc))
+
+sp-pos : ∀ {hv prog fs s} → CompiledCorr hv prog fs s → 0 < rreg s sp-reg
+sp-pos {hv} cc = <-≤-trans (front-pos hv) (≤-trans (front-lo hv) (CFC.FlatCorr.lo-le (dataCorr cc)))
+
+rets-nothing : ∀ {hv prog fs s} → CompiledCorr hv prog fs s → flink fs ≡ nothing
+             → RetAddrs (blk-off prog) (memory s) (link-claim s) nothing (frames-of (falloc fs)) (fret fs)
+rets-nothing {prog = prog} {fs} {s} cc lk = subst (λ l → RetAddrs (blk-off prog) (memory s) (link-claim s) l (frames-of (falloc fs)) (fret fs)) lk (ret-eq cc)
+
+returned-corr : ∀ {hv : HeapView} (prog : AbstractTrace) (fs : FlatState) (s s′ : State) (v : StoredValue FS) (ob hb fb : Bool) lg
+                {top : Frame}
+              → CompiledCorr hv prog fs s
+              → All (In (frame-base top)) (frames-of (falloc fs))
+              → flink fs ≡ nothing
+              → PreservesCaller (hfront hv) (frame-base top) (λ _ → ⊥) s s′
+              → (ob ≡ true → rreg s′ out-reg ≡ enc-sv hv v)
+              → hb ≡ halted (floc fs)
+              → xpc s′ ≡ blk-off prog (suc (fpc fs))
+              → CompiledCorr hv prog (after fs (ext-regs (regs (floc fs)) v ob) (stackMem (floc fs)) hb fb lg) s′
+returned-corr prog fs s s′ v ob hb fb lg {top} cc ins lk pv val hl pc′ =
+  carried-corr prog fs s s′ v (stackMem (floc fs)) ob hb fb lg {top} cc lk pv (λ _ _ ())
+    (K.windows-kept (stackMem (floc fs)) (rreg s sp-reg) (frames-of (falloc fs)) ≤-refl ins (at-sp cc))
+    (K.rets-kept (blk-off prog) (link-claim s) (link-claim s′) (stackMem (floc fs)) (rreg s sp-reg) (frames-of (falloc fs)) (fret fs) ≤-refl ins (at-sp cc) (rets-nothing cc lk))
+    val hl pc′
+  where module K = Kept {memory s} {memory s′} (rreg s sp-reg) (frame-base top) (sp-pos cc) (λ a sl l u → pv-mem pv a (sl , inj₂ (l , u)) (λ ()))
+
+-- …for an answer in memory: `suc m` words of a live frame's window, from slot `j` of frame `g`
+answered-corr : ∀ {hv : HeapView} (prog : AbstractTrace) (fs : FlatState) (s s′ : State) (v : StoredValue FS) (stk′ : StackMem FS) (ob hb fb : Bool) lg
+                  {top : Frame} (g : Frame) (j m : ℕ)
+              → CompiledCorr hv prog fs s
+              → All (In (frame-base top)) (frames-of (falloc fs))
+              → flink fs ≡ nothing
+              → in-window (frames-of (falloc fs)) g (m + j) ≡ true
+              → PreservesCaller (hfront hv) (frame-base top)
+                  (λ a → (frame-base g + j * slot-size ≤ a) × (a < frame-base g + j * slot-size + suc m * slot-size)) s s′
+              → (∀ f k → ¬ (f ≡ g) → stk′ f k ≡ stackMem (floc fs) f k)
+              → (∀ k → k < j → stk′ g k ≡ stackMem (floc fs) g k)
+              → (∀ k → suc m + j ≤ k → stk′ g k ≡ stackMem (floc fs) g k)
+              → (∀ k {w} → j ≤ k → k < suc m + j → stk′ g k ≡ just w → readMem (memory s′) (frame-base g + k * slot-size) ≡ just (enc-sv hv w))
+              → (ob ≡ true → rreg s′ out-reg ≡ enc-sv hv v)
+              → hb ≡ halted (floc fs)
+              → xpc s′ ≡ blk-off prog (suc (fpc fs))
+              → CompiledCorr hv prog (after fs (ext-regs (regs (floc fs)) v ob) stk′ hb fb lg) s′
+answered-corr {hv} prog fs s s′ v stk′ ob hb fb lg {top} g j m cc ins lk win pv far low high new val hl pc′ =
+  carried-corr prog fs s s′ v stk′ ob hb fb lg {top} cc lk pv
+    (λ a lt d → <-irrefl refl (<-≤-trans lt (≤-trans front-buf (proj₁ d))))
+    (A.windows ag far low high new m refl sp (frames-of (falloc fs)) win ≤-refl ins (at-sp cc))
+    (A.rets ag far low high new (blk-off prog) (link-claim s) (link-claim s′) m refl sp (frames-of (falloc fs)) (fret fs) win ≤-refl ins (at-sp cc) (rets-nothing cc lk))
+    val hl pc′
+  where
+    sp = rreg s sp-reg
+    module A = Answered {memory s} {memory s′} {amap hv} sp (frame-base top) (sp-pos cc) g j (suc m) (stackMem (floc fs)) stk′
+    ag : ∀ a → Slotted a → sp ≤ a → a ≤ frame-base top → ¬ A.D a → readMem (memory s′) a ≡ readMem (memory s) a
+    ag a sl l u nd = pv-mem pv a (sl , inj₂ (l , u)) nd
+    front-buf : hfront hv ≤ frame-base g + j * slot-size
+    front-buf = ≤-trans (≤-trans (front-lo hv) (CFC.FlatCorr.lo-le (dataCorr cc)))
+                  (≤-trans (CFC.window-floor sp (frames-of (falloc fs)) g (m + j) win (at-sp cc)) (m≤m+n (frame-base g) (j * slot-size)))
 
 -- an external SigOp's registers: its answer in `Output`, `Input1` unreadable
 sigop-regs-ext : ∀ {A B : Type} (si : SigOpInfo A B) → External (sem si) → ∀ b₀ (r : Registers FS) (v : StoredValue FS)
