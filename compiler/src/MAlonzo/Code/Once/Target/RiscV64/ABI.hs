@@ -1,0 +1,98 @@
+{-# LANGUAGE BangPatterns #-}
+{-# LANGUAGE EmptyCase #-}
+{-# LANGUAGE EmptyDataDecls #-}
+{-# LANGUAGE ExistentialQuantification #-}
+{-# LANGUAGE NoMonomorphismRestriction #-}
+{-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE PatternSynonyms #-}
+{-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE ScopedTypeVariables #-}
+
+{-# OPTIONS_GHC -Wno-overlapping-patterns #-}
+
+module MAlonzo.Code.Once.Target.RiscV64.ABI where
+
+import MAlonzo.RTE (coe, erased, AgdaAny, addInt, subInt, mulInt,
+                    quotInt, remInt, geqInt, ltInt, eqInt, add64, sub64, mul64, quot64,
+                    rem64, lt64, eq64, word64FromNat, word64ToNat)
+import qualified MAlonzo.RTE
+import qualified Data.Text
+import qualified MAlonzo.Code.Agda.Builtin.List
+import qualified MAlonzo.Code.Once.Spec.ABI
+import qualified MAlonzo.Code.Once.Target.RiscV64.PhysReg
+
+-- Once.Target.RiscV64.ABI.GPR
+d_GPR_8 = ()
+data T_GPR_8
+  = C_zero_10 | C_ra_12 | C_sp_14 | C_gp_16 | C_tp_18 | C_t0_20 |
+    C_t1_22 | C_t2_24 | C_s0_26 | C_s1_28 | C_a0_30 | C_a1_32 |
+    C_a2_34 | C_a3_36 | C_a4_38 | C_a5_40 | C_a6_42 | C_a7_44 |
+    C_s2_46 | C_s3_48 | C_s4_50 | C_s5_52 | C_s6_54 | C_s7_56 |
+    C_s8_58 | C_s9_60 | C_s10_62 | C_s11_64 | C_t3_66 | C_t4_68 |
+    C_t5_70 | C_t6_72
+-- Once.Target.RiscV64.ABI.fromPhys
+d_fromPhys_74 ::
+  MAlonzo.Code.Once.Target.RiscV64.PhysReg.T_Reg_8 -> T_GPR_8
+d_fromPhys_74 v0
+  = case coe v0 of
+      MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_zero_10 -> coe C_zero_10
+      MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_ra_12 -> coe C_ra_12
+      MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_sp_14 -> coe C_sp_14
+      MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_fp_16 -> coe C_s0_26
+      MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_a0_18 -> coe C_a0_30
+      MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_a1_20 -> coe C_a1_32
+      MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_a2_22 -> coe C_a2_34
+      MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_a3_24 -> coe C_a3_36
+      MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_a4_26 -> coe C_a4_38
+      MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_a5_28 -> coe C_a5_40
+      MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_a6_30 -> coe C_a6_42
+      MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_a7_32 -> coe C_a7_44
+      MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_s1_34 -> coe C_s1_28
+      MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_s2_36 -> coe C_s2_46
+      MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_s3_38 -> coe C_s3_48
+      MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_s4_40 -> coe C_s4_50
+      MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t0_42 -> coe C_t0_20
+      MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t1_44 -> coe C_t1_22
+      MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t2_46 -> coe C_t2_24
+      MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t3_48 -> coe C_t3_66
+      MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t4_50 -> coe C_t4_68
+      _ -> MAlonzo.RTE.mazUnreachableError
+-- Once.Target.RiscV64.ABI.lp64-riscv64
+d_lp64'45'riscv64_76 :: MAlonzo.Code.Once.Spec.ABI.T_Convention_36
+d_lp64'45'riscv64_76
+  = coe
+      MAlonzo.Code.Once.Spec.ABI.C_constructor_74 (coe (8 :: Integer))
+      (coe C_a0_30) (coe C_a1_32) (coe C_a0_30) (coe C_sp_14)
+      (coe
+         MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe C_gp_16)
+         (coe
+            MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe C_tp_18)
+            (coe
+               MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe C_s0_26)
+               (coe
+                  MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe C_s1_28)
+                  (coe
+                     MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe C_s2_46)
+                     (coe
+                        MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe C_s3_48)
+                        (coe
+                           MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe C_s4_50)
+                           (coe
+                              MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe C_s5_52)
+                              (coe
+                                 MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe C_s6_54)
+                                 (coe
+                                    MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe C_s7_56)
+                                    (coe
+                                       MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe C_s8_58)
+                                       (coe
+                                          MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe C_s9_60)
+                                          (coe
+                                             MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+                                             (coe C_s10_62)
+                                             (coe
+                                                MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+                                                (coe C_s11_64)
+                                                (coe
+                                                   MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)))))))))))))))
+      (coe (64 :: Integer)) (coe (2 :: Integer))

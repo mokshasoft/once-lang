@@ -93,6 +93,7 @@ library
       MAlonzo.Code.Once.LinCore.VCode.Compile.Check
       MAlonzo.Code.Once.LinCore.VCode.Syntax
       MAlonzo.Code.Once.LinCore.VCode.Compile.Emit
+      MAlonzo.Code.Once.LinCore.VCode.Compile.FrameSize
       MAlonzo.Code.Once.LinCore.VCode.Compile.Lower
       MAlonzo.Code.Once.LinCore.Core.TypeEquality
       MAlonzo.Code.Once.LinCore.MoveCode

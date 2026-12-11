@@ -19,6 +19,7 @@ import qualified MAlonzo.RTE
 import qualified Data.Text
 import qualified MAlonzo.Code.Agda.Builtin.Bool
 import qualified MAlonzo.Code.Agda.Builtin.Maybe
+import qualified MAlonzo.Code.Data.Nat.Base
 import qualified MAlonzo.Code.Data.String.Properties
 import qualified MAlonzo.Code.Once.Arith.Machine.TwoAddr
 import qualified MAlonzo.Code.Once.CCC.Machine.SMCore
@@ -98,15 +99,16 @@ d_arch_48
       d_imm32'45'bound_10
 -- Once.CCC.Target.X86-32.RegSigop.reg-ops
 d_reg'45'ops_50 ::
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_550
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_750
 d_reg'45'ops_50
   = coe
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_constructor_568
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_constructor_772
       (\ v0 v1 v2 ->
          coe
            MAlonzo.Code.Once.Arith.Machine.TwoAddr.du_inline'63'_280
            (coe d_arch_48) v2)
       (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10)
+      (coe MAlonzo.Code.Data.Nat.Base.d_pred_196 (coe (4 :: Integer)))
 -- Once.CCC.Target.X86-32.RegSigop.rsigop-x86-32
 d_rsigop'45'x86'45'32_56 ::
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
