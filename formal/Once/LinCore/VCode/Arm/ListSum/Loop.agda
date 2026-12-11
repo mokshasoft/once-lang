@@ -415,7 +415,7 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
       lvt = Data.List.Relation.Unary.All.lookup lv (lnk-last (LocState.heapMem s) b bs t lk)
       gate : FlatMachine.gate-ok {FS} (instr-free-chain k) s′ al ≡ true
       gate = cong₂ Data.Bool._∧_ (base-t k b al (proj₁ (Data.List.Relation.Unary.All.head lv)) (proj₂ (Data.List.Relation.Unary.All.head lv)) pos)
-                                 (base-t k t al (proj₁ lvt) (proj₂ lvt) pos)
+                                 (cong (Data.Bool._∧ true) (base-t k t al (proj₁ lvt) (proj₂ lvt) pos))
 
   ----------------------------------------------------------------------
   -- 6. ★ THE END BLOCK (`vfreec f₃ l₃ wC ⨾ jmp nilL [a₃]`): the segment's

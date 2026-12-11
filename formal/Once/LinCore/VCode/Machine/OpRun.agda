@@ -330,7 +330,7 @@ module O {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → S
         out = record
           { o-val = subst (VW _ y) (sym (proj₁ BO)) (vw-flat (scod s) vy)
           ; o-log = trans (cong (λ q → LocState.ev-log (Mem.loc q)) q₂) (cong₂ _++_ (Armed.a-log A) ev)
-          ; o-hlt = trans (cong (λ q → LocState.halted (Mem.loc q)) q₂) (cong₂ (λ h g → h ∨ not g) h0 (cong₂ _∧_ (Armed.a-range A) (cong₂ _∧_ AO HD)))
+          ; o-hlt = trans (cong (λ q → LocState.halted (Mem.loc q)) q₂) (cong₂ (λ h g → h ∨ not g) h0 (cong₂ _∧_ (cong (λ b → not b ∨ true) am) (cong₂ _∧_ (Armed.a-range A) (cong₂ _∧_ AO HD))))
           ; o-hp  = trans (cong (λ q → LocState.heapMem (Mem.loc q)) q₂)
                           (trans (store-hp (SigOpInfo.conB si) si (in-memory? (Sig.sB s)) am (AllocState.current-frame al) a (sigop-answer si sD) sD) (Armed.a-hp A))
           ; o-al  = trans (cong Mem.alloc q₂) (Armed.a-al A) }
