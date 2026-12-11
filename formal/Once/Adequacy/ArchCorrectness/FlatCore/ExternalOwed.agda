@@ -1,0 +1,224 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+------------------------------------------------------------------------
+-- Once.Adequacy.ArchCorrectness.FlatCore.ExternalOwed (plan 0.111 S4 (c))
+--
+-- WHAT THE JOINT READS (`ExternalJoint.Owed`), from the two halves of an
+-- external call: the caller's (`ExternalCaller`: the run, and the machine's
+-- state at the call) and the declaration's (`Meant`: the callee reached is the
+-- one declared, and the abstract machine's answer is the one it is declared to
+-- give). What is left for the targets is how their call moves the machine.
+------------------------------------------------------------------------
+
+{-# OPTIONS --guardedness #-}
+
+open import Data.Nat.Base using (ℕ; NonZero; suc; _≤_)
+open import Data.Bool using (Bool; true)
+open import Data.Maybe.Base using (Maybe)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_)
+open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
+open FrameSemantics using (frame-word)
+open import Once.CCC.Machine.SMCore
+open import Once.CCC.Label using (Label)
+open import Once.Spec.Name using (CanonicalName)
+open import Once.Spec.ABI using (Machine; Convention; module Machine; module Convention; module Call)
+open import Once.Spec.Numerics using (TargetNum)
+open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (RegRoles; module RegRoles; role-out; role-in1)
+
+open import Data.List.Membership.Propositional using (_∈_)
+open import Relation.Nullary.Negation.Core using (¬_)
+open import Once.CCC.Codegen.StackDepth using (callee-window-words)
+
+module Once.Adequacy.ArchCorrectness.FlatCore.ExternalOwed
+  (o : CanonicalName)
+  (FS : FrameSemantics)
+  {Reg : Set} (M : Machine Reg) (κ : Convention Reg) (tn : TargetNum) (roles : RegRoles Reg)
+  ⦃ slot-size-nz : NonZero (Convention.word-bytes κ) ⦄
+  (word-eq : frame-word FS ≡ Convention.word-bytes κ)
+  (xhalted : Machine.State M → Bool)
+  (heap-base : ℕ)
+  (link-claim : Machine.State M → ℕ → ℕ → Set)
+  (xpc : Machine.State M → ℕ)
+  (Program : Set)
+  (compile-trace : AbstractTrace → Program)
+  (find-label : Program → Label → Maybe ℕ)
+  (blk-off : AbstractTrace → ℕ → ℕ)
+  (blk-len : AbstractInstr → ℕ)
+  (exec : ℕ → Program → Machine.State M → Maybe (Machine.State M))
+  (modulus : ℕ)
+  (out-is  : RegRoles.out-reg roles ≡ Convention.ret κ)
+  (arg-is  : RegRoles.in1-reg roles ≡ Convention.arg κ)
+  (sp-is   : RegRoles.sp-reg roles ≡ Convention.sp κ)
+  (saved   : ∀ ρ → RegRoles.Realised roles ρ → ¬ (ρ ≡ role-out) → ¬ (ρ ≡ role-in1) → RegRoles.reg-of roles ρ ∈ Convention.preserved κ)
+  (dst-own : ∀ {r} → r ∈ Convention.preserved κ → ¬ (r ≡ Convention.dst κ))
+  (arg-dst : ¬ (Convention.arg κ ≡ Convention.dst κ))
+  (window  : Convention.stack-words κ ≡ callee-window-words)
+  (align   : suc (FrameSemantics.frame-align FS) ≡ Convention.sp-align-words κ)
+  (limit   : ℕ)
+  (owned   : ∀ {a} → a ≤ limit → Machine.Owned M a)
+  (below   : ∀ f → FrameSemantics.frame-base FS f ≤ limit)
+  where
+
+open import Data.Bool.Base using (false; true)
+import Data.Bool
+open import Data.Empty using (⊥; ⊥-elim)
+open import Data.List.Base using ([]; _∷_)
+open import Data.Maybe.Base using (just; nothing)
+import Data.Maybe.Relation.Unary.All as MA
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Relation.Binary.PropositionalEquality.Core using (refl; sym; trans; cong; cong₂; subst)
+open import Once.Spec.Type using (Type)
+open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo; effect; EffectShape; Pure; Emits; Halts; Answers; External)
+open SigOpInfo using (sem; baseA)
+import Once.Spec.Signature as S
+open S using (BTy; ⟦_⟧ᵇ; NotEmpty)
+open import Once.Spec.ABI using (place; by-ref; in-reg)
+open import Once.Spec.ABI.Layout using (Layout; Written)
+open import Once.Spec.Boundary using (readAt)
+open import Once.IR.Semantics.Event using (baseOf; valOf)
+open import Once.Semantics.Machine using (module Value)
+open Value using (⟦_⟧)
+open import Once.CCC.Machine.Flat using (module FlatMachine)
+open FlatMachine {FS} using (FlatState; fetch; module FlatState; flat-exec-instr)
+open FlatState using (floc; fpc; falloc)
+open LocState using (regs)
+open AbstractExec {FS} using (exec-sigop-output; exec-sigop-output-of; exec-sigop-halts; sigop-answer; sigop-store-id; decode-at; sigop-gate)
+open Machine M using (State; reg)
+open Convention κ using (word-bytes; dst; preserved)
+open Call M κ tn using (F; Asks; Post; Callee; _⊩ᵃ_∋_; _∈ʷ_)
+open RegRoles roles using (reg-of)
+open import Once.Adequacy.CPU.Callees using (called)
+
+import Once.Adequacy.ArchCorrectness.FlatCore.ExternalJoint as EJ
+import Once.Adequacy.ArchCorrectness.FlatCore.ExternalCaller as EX
+import Once.Adequacy.ArchCorrectness.FlatCore.ExternalCall as EC
+import Once.Adequacy.ArchCorrectness.FlatCore.ArgumentAsked as AA
+import Once.Adequacy.ArchCorrectness.FlatCore.AnswerEncoded as AE
+import Once.Adequacy.ArchCorrectness.FlatCore.FlatCorrespondence as FC
+import Once.Adequacy.ArchCorrectness.FlatCore.CompiledCorrespondence as CC
+import Once.Adequacy.ArchCorrectness.FlatCore.Budget as BG
+import Once.Adequacy.ArchCorrectness.FlatCore.RunLow as RL
+private
+  module CFC = FC FS word-bytes word-eq Reg roles State (Machine.reg M) (Machine.load M) xhalted heap-base
+    using (HeapView; enc-sv)
+  module CCC = CC o FS word-bytes word-eq Reg roles State (Machine.reg M) (Machine.load M) xhalted heap-base link-claim
+                 xpc Program compile-trace find-label blk-off blk-len exec modulus
+    using (CompiledCorr; module CompiledCorr)
+  module E = EC o FS word-bytes word-eq Reg roles State (Machine.reg M) (Machine.load M) xhalted heap-base link-claim
+               xpc Program compile-trace find-label blk-off blk-len exec modulus
+    using (external-returned)
+  module J = EJ o FS M κ tn roles word-eq xhalted heap-base link-claim xpc Program compile-trace find-label blk-off blk-len exec modulus out-is
+    using (Owed; joint)
+  module X = EX o FS M κ tn roles word-eq xhalted heap-base arg-is sp-is saved dst-own arg-dst window align limit owned below
+    using (Moved; module Moved; module Caller)
+  module AAo = AA FS M κ tn roles word-eq xhalted heap-base arg-is using (argument-asked)
+  module BGo = BG o FS word-bytes word-eq Reg roles State (Machine.reg M) (Machine.load M) xhalted heap-base using (Budget)
+  module RLo = RL o FS word-bytes word-eq using (RunLow; sigop-gated; sigop-decodes)
+open CFC using (HeapView; enc-sv)
+open CCC using (CompiledCorr)
+open X using (Moved; module Moved)
+
+ty : BTy → Type
+ty = S.⌜_⌝ {0}
+
+-- THE DECLARATION'S HALF: at the SigOp `si`, its argument `x`, the CPU at `s₁`
+-- reaching the callee `reached`
+record Meant (hv : HeapView) (fs : FlatState) (s₁ : State) {X} (b : BTy) (si : SigOpInfo X (ty b)) (reached : Maybe Callee) (x : ⟦ X ⟧) : Set₁ where
+  open AE FS M κ tn (enc-sv hv) (λ _ → refl) (λ _ → refl) (λ _ → refl) using (stored)
+  field
+    -- it is declared: its callee is reached, and tracks its meaning
+    meaning : NotEmpty b → ⟦ b ⟧ᵇ
+    callee  : Callee
+    found   : reached ≡ just callee
+    tracked : Asks (baseOf X (baseA si)) b s₁ (valOf F X (baseA si) x) → Post b s₁ meaning (callee s₁)
+    -- the abstract machine answers that meaning, as the target reads it
+    scalar  : ∀ p {w} → place b ≡ in-reg → Layout (Written F) b (readAt tn b (meaning p)) (just w ∷ []) → w ≡ enc-sv hv (exec-sigop-output si (floc fs))
+    answer  : ∀ p → place b ≡ by-ref → sigop-answer si (floc fs) ≡ just (stored b (readAt tn b (meaning p)))
+    -- …or halts, when there is no answer
+    runs    : NotEmpty b → exec-sigop-halts si (floc fs) ≡ false
+    halts   : ¬ NotEmpty b → (b ≡ S.void) × (exec-sigop-halts si (floc fs) ≡ true)
+
+-- THE TARGET: how its call moves the machine
+record Steps (prog : AbstractTrace) (pc : ℕ) (s₁ : State) (halt : State → State) : Set where
+  field
+    next     : ∀ {s′} → Machine.Resumes M s₁ s′ → (xpc s′ ≡ blk-off prog (suc pc)) × (xhalted s′ ≡ false)
+    halt-reg : ∀ r → reg (halt s₁) r ≡ reg s₁ r
+    halt-mem : ∀ a → Machine.load M (halt s₁) a ≡ Machine.load M s₁ a
+    halt-pc  : xpc (halt s₁) ≡ blk-off prog (suc pc)
+    halt-set : xhalted (halt s₁) ≡ true
+
+private
+  -- an answer in memory is at the address `Output` has: the SigOp leaves it there
+  output-kept : ∀ {X} b (si : SigOpInfo X (ty b)) ls → place b ≡ by-ref → exec-sigop-output si ls ≡ readReg (regs ls) Output
+  output-kept S.unit    si ls ()
+  output-kept S.void    si ls ()
+  output-kept S.int     si ls ()
+  output-kept S.float   si ls ()
+  output-kept (a S.* b) si ls _ = go (effect si)
+    where go : ∀ e → exec-sigop-output-of e si ls ≡ readReg (regs ls) Output
+          go Pure       = refl
+          go Answers    = refl
+          go (Emits ())
+          go (Halts ())
+  output-kept (a S.+ b) si ls _ = go (effect si)
+    where go : ∀ e → exec-sigop-output-of e si ls ≡ readReg (regs ls) Output
+          go Pure       = refl
+          go Answers    = refl
+          go (Emits ())
+          go (Halts ())
+
+module _ {hv : HeapView} {prog fs} {s s₁ : State} {X} {b : BTy} (si : SigOpInfo X (ty b)) {halt : State → State} {reached : Maybe Callee}
+  (rl  : RLo.RunLow prog fs) (run : LocState.halted (floc fs) ≡ false) (ftq : fetch prog (fpc fs) ≡ just (instr-sigop si))
+  (ext : External (sem si)) (cc : CompiledCorr hv prog fs s) (bud : BGo.Budget hv prog fs)
+  (mv : Moved b s s₁) (st : Steps prog (fpc fs) s₁ halt)
+  (meant : ∀ x → decode-at (baseA si) (readReg (regs (floc fs)) Input1) (floc fs) ≡ just x → Meant hv fs s₁ b si reached x) where
+
+  private
+    module C = X.Caller {hv} {prog} {fs} {s} {s₁} {X} {b} si rl run ftq ext (CCC.CompiledCorr.dataCorr cc) bud mv
+      using (top; frames; no-link; in-ok; arg-range; handle; asks; kept; buffer-at)
+    D = RLo.sigop-decodes prog fs si rl run ftq
+    x = proj₁ D
+    open Meant (meant x (proj₂ D))
+    open Steps st
+
+    gated : (exec-sigop-halts si (floc fs) Data.Bool.∨ Data.Bool.not (sigop-gate (falloc fs) si (floc fs))) ≡ exec-sigop-halts si (floc fs)
+    gated = trans (cong (λ g → exec-sigop-halts si (floc fs) Data.Bool.∨ Data.Bool.not g) (RLo.sigop-gated prog fs si rl run ftq)) (or-false (exec-sigop-halts si (floc fs)))
+      where or-false : ∀ q → (q Data.Bool.∨ false) ≡ q
+            or-false true  = refl
+            or-false false = refl
+
+    false≢true : ¬ (false ≡ true)
+    false≢true ()
+
+  -- ★ what the joint reads
+  owed : J.Owed {hv} prog fs s s₁ b si halt reached
+  owed = record
+    { v       = valOf F X (baseA si) x
+    ; meaning = meaning
+    ; callee  = callee
+    ; found   = found
+    ; tracked = tracked
+    ; asks    = C.asks (AAo.argument-asked (CCC.CompiledCorr.dataCorr cc) C.in-ok (baseA si) C.arg-range (proj₂ D))
+    ; top     = C.top
+    ; corr    = cc
+    ; frames  = C.frames
+    ; no-link = C.no-link
+    ; kept    = C.kept
+    ; next    = next
+    ; goes    = λ p → trans gated (runs p)
+    ; scalar  = scalar
+    ; handle  = λ ref → trans (C.handle ref) (cong (enc-sv hv) (sym (output-kept b si (floc fs) ref)))
+    ; buffer  = λ p ref e → let (f , j , a , l , d) = C.buffer-at ref e in
+                  record { frame = f ; slot = j ; address = a ; live = l ; answer = answer p ref ; dest = d }
+    ; stops   = λ n → let (v , h) = halts n in
+        E.external-returned prog fs s (halt s₁) si {top = C.top} ext
+          (sigop-store-id si (floc fs) (cong (λ c → in-memory? (ty c)) v)) cc C.frames C.no-link
+          (record { pv-role = λ ρ {re} no ni → trans (halt-reg _) (Moved.mo-reg mv _ (dst-own (saved ρ re no ni)))
+                  ; pv-mem  = λ a _ _ → trans (halt-mem a) (Moved.mo-mem mv a) })
+          (λ e → ⊥-elim (false≢true (trans (sym (cong (λ c → ans-word (ty c)) v)) e)))
+          (trans halt-set (sym (trans gated h))) halt-pc }
+
+  -- ★ the machine, after the external call
+  external : MA.All (CompiledCorr hv prog (flat-exec-instr (instr-sigop si) prog fs)) (called halt reached s₁)
+  external = J.joint ext owed
