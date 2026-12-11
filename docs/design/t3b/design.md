@@ -428,8 +428,8 @@ stated over the op as a variable, never by comparing two spellings of `monoidFol
 
 `VLower.monoidFoldFun j wE wC own m` replaces `sumFoldFun`. Its cons block is built from the op form:
 `opIns e hFirst` ↦ `vld h cl consHead ⨾ vop s …` `opIns e hFirst` ↦ `vld h cl consHead ⨾ vop s …` (with `g = const k`: the literal made once at the entry
-(`genEntry`), in a name of its own, live through the loop and not a block parameter: no load, no copy a round): the literal hoisted to the entry,
-no load); `opCase z` ↦ `vld h cl consHead ⨾ brt h …` on the tag (no new VIns, no emission change,
+(`genEntry`), in a name of its own, live through the loop and not a block parameter: no copy a round; a load only
+where the allocator spills it); `opCase z` ↦ `vld h cl consHead ⨾ brt h …` on the tag (no new VIns, no emission change,
 monoid-target §2). Four shapes, from `own × op form`:
 
 | | op form (Int: sum, count) | case form (Bool: and, or) |
