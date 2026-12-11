@@ -30100,3 +30100,13 @@ own SigOps.**
 - **The CLI's default is still the slot path**, so until plan 0.159 T5 switches it, the theorem covers `--vcode` builds only.
 - **The inspector's statement, restated:** a built program's file is the one the driver writes of the sources the dump prints (`CertifiedFile.WrittenFrom`, i.e. `srcsAtᵛ … (inj₂ srcs) ≡ inj₂ F`; a `main` follows, as the driver errs without one). The old form named the image (`F ≡ fileOf … srcs pm`); Agda normalises a record's field types when it checks the declaration, so at the `--vcode` image that exhausted 2.7 GB. A record field must not name a compiled image of variables that let it unfold (D700's cousin; likely also the cause of the note in `Once.Certified` on `--vcode` claims at concrete settings).
 - **Checked:** `Once/Certified.agda` exit 0, with the three `VCodeCorrect/<arch>` now in its cone.
+
+### D771 — The symbol mangling is injective on every name (the user, 2026-12-11; plan 0.111)
+
+A name's part is written as its length and then its text, so a part starting with a digit ran into its length (`21x`:
+`1x` after 2, or an `x…` of 21). The injectivity proof therefore needed a premise on names, which no `CanonicalName`
+carries. **Decided:** a leading digit takes D275's generic escape (`Target.Symbol.z-encode-head`, and its Haskell copy
+`Once.Target.SymbolName`, one golden vector in both: `["1x"] ↦ once_6zu49_x`). `once-symbol-path-injective` now has no
+premise. **Rejected:** restricting `CanonicalName` to identifiers: the Spec's lexing rules already reject such names,
+operators and the compiler's own `arith.…` names are no identifiers, and 222 files use the type. No real name starts
+with a digit, so no emitted symbol changes.

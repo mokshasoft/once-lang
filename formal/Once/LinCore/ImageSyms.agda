@@ -61,7 +61,7 @@ open import Once.CCC.Codegen.ImageSymbols using (instr-defs; instr-refs; adefs; 
 open import Once.CCC.Codegen.ImageExterns using (image-externs; ext-in; ImageWF; image-externs-valid)
 open import Once.Target.Symbol using (once-symbol-path)
 open import Once.Target.SymbolFresh using (host-exhausted-symbol; alloc-record-symbol; record≢osp)
-open import Once.Target.SymbolInjective using (Peel; PeelS; once-symbol-path-injective-peel)
+open import Once.Target.SymbolInjective using (once-symbol-path-injective)
 open import Once.Arith.Machine.IR using (ArithBlock; module ArithBlock)
 open import Once.Arith.SigOp.AsBlock using (Canonical)
 open import Once.Compile.Emit using (block-symbol; block-syms)
@@ -116,16 +116,11 @@ module EI = Once.LinCore.EntriesI fmt ans bw
 module IAll = Once.LinCore.ImageAll fmt ans bw
 
 ------------------------------------------------------------------------
--- 1. ★ A BLOCK'S NAME READS BACK (D466), and is no arith block's.
+-- 1. ★ A BLOCK'S NAME is no arith block's.
 ------------------------------------------------------------------------
 
 opaque
   unfolding nameOf
-
-  nameOf-good : ∀ j → All PeelS (CanonicalName.parts (nameOf j))
-  nameOf-good j = (_ , _ , refl , refl)
-                ∷ subst Peel (sym (toList∘fromList ('b' ∷ Data.Nat.Show.charsInBase 10 j))) (_ , _ , refl , refl) ∷ []
-    where import Data.Nat.Show
 
   nameOf-two : ∀ j → length (CanonicalName.parts (nameOf j)) ≡ 2
   nameOf-two j = refl
@@ -134,29 +129,18 @@ opaque
   nameOf-lead : ∀ j → Data.List.take 1 (CanonicalName.parts (nameOf j)) ≡ "once-lincore" ∷ []
   nameOf-lead j = refl
 
--- an arith block's name reads back too
-block-good : ∀ d → All PeelS (CanonicalName.parts (bare ("arith.block." ++ˢ d)))
-block-good d = subst Peel (sym (toList-++ "arith.block." d)) (_ , _ , refl , refl) ∷ []
-
 -- ★ a block's symbol is no arith block's
 name≢block : ∀ j d → once-symbol-path (nameOf j) ≢ once-symbol-path (bare ("arith.block." ++ˢ d))
 name≢block j d e = two≢one (trans (sym (nameOf-two j)) (cong (λ c → length (CanonicalName.parts c))
-                     (once-symbol-path-injective-peel (nameOf j) (bare ("arith.block." ++ˢ d)) (nameOf-good j) (block-good d) e)))
+                     (once-symbol-path-injective (nameOf j) (bare ("arith.block." ++ˢ d)) e)))
   where two≢one : 2 ≡ 1 → ⊥
         two≢one ()
 
--- D482: the call mode's routines, their names read back too
-alloc-good : ∀ k → All PeelS (CanonicalName.parts (Once.CCC.Codegen.AllocExpand.alloc-fn k))
-alloc-good k = (_ , _ , refl , refl) ∷ subst Peel (sym (toList-++ "a" (Once.Target.Symbol.showNat k))) (_ , _ , refl , refl) ∷ []
-
-free-good : ∀ k → All PeelS (CanonicalName.parts (Once.CCC.Codegen.AllocExpand.free-fn k))
-free-good k = (_ , _ , refl , refl) ∷ subst Peel (sym (toList-++ "f" (Once.Target.Symbol.showNat k))) (_ , _ , refl , refl) ∷ []
-
 -- a routine's symbol is no arith block's (two parts, theirs one)
-routine≢block : ∀ (cn : CanonicalName) → All PeelS (CanonicalName.parts cn) → length (CanonicalName.parts cn) ≡ 2
+routine≢block : ∀ (cn : CanonicalName) → length (CanonicalName.parts cn) ≡ 2
               → ∀ d → once-symbol-path cn ≢ once-symbol-path (bare ("arith.block." ++ˢ d))
-routine≢block cn g two d e = two≢one (trans (sym two) (cong (λ c → length (CanonicalName.parts c))
-                               (once-symbol-path-injective-peel cn (bare ("arith.block." ++ˢ d)) g (block-good d) e)))
+routine≢block cn two d e = two≢one (trans (sym two) (cong (λ c → length (CanonicalName.parts c))
+                               (once-symbol-path-injective cn (bare ("arith.block." ++ˢ d)) e)))
   where two≢one : 2 ≡ 1 → ⊥
         two≢one ()
 
@@ -177,12 +161,12 @@ shape-ent refl (j , inj₁ refl) = s-fn j
 shape-ent refl (j , inj₂ refl) = s-tl j
 
 shape-good : ∀ {y} → ShapeL y → GoodL y
-shape-good (s-jl j k) = refl , nameOf-good j
-shape-good (s-fn j)   = nameOf-good j
-shape-good (s-tl j)   = refl , nameOf-good j
-shape-good s-sk       = refl , ((_ , _ , refl , refl) ∷ [])
-shape-good (s-ra k)   = alloc-good k
-shape-good (s-rf k)   = free-good k
+shape-good (s-jl j k) = refl
+shape-good (s-fn j)   = tt
+shape-good (s-tl j)   = refl
+shape-good s-sk       = refl
+shape-good (s-ra k)   = tt
+shape-good (s-rf k)   = tt
 
 shape-def : ∀ {y} → ShapeL y → DefL y
 shape-def (s-jl j k) = Once.Adequacy.LabelSymbols.d-once
@@ -202,8 +186,8 @@ shape≢block (s-jl j k) (d , refl) = head≢ (once-head (jl j k)) (fn-head (bar
 shape≢block (s-fn j)   (d , refl) = name≢block j d
 shape≢block (s-tl j)   (d , refl) = head≢ (thunk-head (tl j)) (fn-head (bare ("arith.block." ++ˢ d)))
 shape≢block s-sk       (d , refl) = head≢ (once-head Once.CCC.Codegen.AllocExpand.skip-label) (fn-head (bare ("arith.block." ++ˢ d)))
-shape≢block (s-ra k)   (d , refl) = routine≢block (Once.CCC.Codegen.AllocExpand.alloc-fn k) (alloc-good k) refl d
-shape≢block (s-rf k)   (d , refl) = routine≢block (Once.CCC.Codegen.AllocExpand.free-fn k) (free-good k) refl d
+shape≢block (s-ra k)   (d , refl) = routine≢block (Once.CCC.Codegen.AllocExpand.alloc-fn k) refl d
+shape≢block (s-rf k)   (d , refl) = routine≢block (Once.CCC.Codegen.AllocExpand.free-fn k) refl d
 
 entry≢shape : ∀ {y} → ShapeL y → entry-symbol ≢ labelSym y
 entry≢shape (s-jl j k) e = head≢ (once-head (jl j k)) refl (sym e)
@@ -771,7 +755,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
 
         good-x : ∀ {y} → ShapeX y → GoodL y
         good-x (sx sh) = shape-good sh
-        good-x (sa s b) = refl , ((_ , _ , refl , refl) ∷ [])
+        good-x (sa s b) = refl
 
         shapes-x : All ShapeX (dlabs imageˣ)
         shapes-x = Data.List.Relation.Unary.All.tabulate shape-x
@@ -967,7 +951,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
 
         good-c : ∀ {y} → ShapeC y → GoodL y
         good-c (cx sh) = shape-good sh
-        good-c (ca s b) = refl , ((_ , _ , refl , refl) ∷ [])
+        good-c (ca s b) = refl
 
         shapes-c : All ShapeC (dlabs imageᶜ)
         shapes-c = Data.List.Relation.Unary.All.tabulate shape-c

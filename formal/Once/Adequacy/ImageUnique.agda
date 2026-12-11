@@ -95,7 +95,7 @@ table-names-at doOpt (resolved (mkModule ds) is) with Parser.extractFunctions (r
 ...   | inj₂ cfs = record
         { names = emittedNames (funsOf es)
         ; syms≡ = trans (trans (tbl-go cfs []) (++-identityʳ _)) (cong reverse (ce-syms doOpt C.emptyCScope es cfs caeq))
-        ; dist  = map-allpairs-own _ (namesDistinct-sound _ (∧-elimˡ guard)) (allValidNameB-sound _ (∧-elimʳ guard))
+        ; dist  = map-allpairs-own _ (namesDistinct-sound _ (∧-elimˡ guard))
         ; valid = allValidNameB-sound _ (∧-elimʳ guard)
         }
   where

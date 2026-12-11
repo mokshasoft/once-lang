@@ -4,19 +4,14 @@
 ------------------------------------------------------------------------
 -- Once.Target.SymbolInjective
 --
--- Plan 0.50. INJECTIVITY of `once-symbol-path` under the `ValidName`
--- precondition: two resolved identities whose components are all genuine
--- lexer identifiers get DISTINCT assembly symbols. This is the clash-free
--- guarantee the mangling scheme was designed to give, proved (not assumed).
+-- Plan 0.50, D771. INJECTIVITY of `once-symbol-path`, on EVERY name: two
+-- names with one symbol are one name.
 --
 -- Why it holds: the symbol is `once_` + `_`-joined, per-component
--- `<decimal-length><z-encoded-component>` segments. The decimal length
--- prefix is self-delimiting because (a) the decimal digits are all digit
--- chars, while (b) a z-encoded LEXER identifier never starts with a digit
--- (its first char is the z-escape `z`, an underscore, or an alphabetic —
--- `isIdentStart`). So the boundary between `<length>` and `<component>` is
--- unambiguous, the length pins the component's char-count, and the whole
--- thing decodes uniquely.
+-- `<decimal-length><z-encoded-component>` segments. A component's encoding
+-- never starts with a digit (a first digit is escaped, `Symbol.z-encode-head`),
+-- so the boundary between `<length>` and `<component>` is unambiguous, the
+-- length pins the component's char-count, and the whole thing decodes uniquely.
 --
 -- The proof bottoms out at the String tool hypotheses T1/T2
 -- (`Once.Postulates`, D329), the facts the stdlib's `Data.String.Unsafe`
@@ -25,10 +20,7 @@
 -- Plan 0.159 (small postulates, plan 0.111 §5): the digit the argument
 -- needs is `isDecDigit` — one of the ten chars '0'..'9', decided on the
 -- char's CODE — not the primitive `isDigit`. The length prefix is made of
--- those ten literals, so nothing about `isDigit` was ever needed; and with
--- a code-decided digit the disjointness from `isAlpha` (formerly the
--- postulate `alpha⇒¬digit`, about two opaque primitives) is PROVED: a
--- digit is one of ten literals (`digit-elim`), on which `isAlpha` computes.
+-- those ten literals, so nothing about `isDigit` was ever needed.
 ------------------------------------------------------------------------
 
 module Once.Target.SymbolInjective where
@@ -38,9 +30,8 @@ open import Data.Char using (Char; isAlpha; toℕ)
 open import Data.Char.Properties using (_≟_) renaming (toℕ-injective to charToℕ-injective)
 open import Data.Fin using (Fin; zero; suc)
 open import Data.List using (List; []; _∷_; _++_; map; concatMap; length)
-open import Data.List.Properties using (∷-injective; ++-assoc; ++-conicalˡ)
+open import Data.List.Properties using (∷-injective; ++-assoc; ++-conicalˡ; ++-conicalʳ)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
-import Data.List.Relation.Unary.All
 open import Data.Nat using (ℕ; zero; suc; _≡ᵇ_)
 open import Data.Nat.Properties using (≡ᵇ⇒≡)
 open import Data.Nat.Show using (charsInBase)
@@ -55,16 +46,15 @@ open import Data.Empty using (⊥; ⊥-elim)
 
 open import Data.List.Properties using (map-cong; map-∘; ++-cancelˡ)
                                  renaming (map-injective to mapL-injective)
-open import Data.List.Relation.Unary.All.Properties using (map⁺)
 import Data.String as Str
 open import Data.String using (String; toList)
 open import Data.String.Properties using (toList-injective)
 open import Once.Postulates using (toList-++; toList∘fromList)
 
-open import Once.Name.Chars using (isIdentStart; isIdentContinue; toNat; opNameChars; isOpNameChar)
+open import Once.Name.Chars using (isIdentStart; isIdentContinue; toNat; isOpNameChar; decDigits; isDecDigit)
 import Data.Bool.ListAction
 open import Once.Target.Symbol
-  using (z-encode-char; z-encode-char-aux; z-encode; showNat; symbol-char?;
+  using (z-encode-char; z-encode-char-aux; z-encode-head; z-encode-chars; z-encode; showNat; symbol-char?;
          mangle-component; join-us; once-prefix; once-symbol-path; once-symbol-own)
 open import Once.Spec.Name using (CanonicalName; canonical; module CanonicalName)
 open CanonicalName using (parts)
@@ -73,15 +63,8 @@ open CanonicalName using (parts)
 -- Digit-character predicate.
 ------------------------------------------------------------------------
 
--- The ten decimal digit chars, and membership decided on the char's code:
--- unlike the primitive `isDigit` (opaque on a variable char), a `true`
--- answer here pins the char to one of ten literals (`digit-elim`).
-decDigits : List Char
-decDigits = '0' ∷ '1' ∷ '2' ∷ '3' ∷ '4' ∷ '5' ∷ '6' ∷ '7' ∷ '8' ∷ '9' ∷ []
-
-isDecDigit : Char → Bool
-isDecDigit c = Data.Bool.ListAction.any (λ k → toNat c ≡ᵇ toNat k) decDigits
-
+-- `isDecDigit` is decided on the char's code (`Name.Chars`): a `true` answer
+-- pins the char to one of ten literals (`digit-elim`).
 IsDigitC : Char → Set
 IsDigitC c = isDecDigit c ≡ true
 
@@ -103,21 +86,6 @@ among-elim Q {c} (k ∷ ks) (qk ∷ a) h = at (toNat c ≡ᵇ toNat k) refl h
 digit-elim : ∀ (Q : Char → Set) → All Q decDigits → ∀ {c} → IsDigitC c → Q c
 digit-elim Q a {c} = among-elim Q {c} decDigits a
 
-------------------------------------------------------------------------
--- `isAlpha` and the digits are disjoint — PROVED (formerly a postulate about
--- the primitive `isDigit`): a digit is a literal, on which `isAlpha` computes.
-------------------------------------------------------------------------
-alpha⇒¬digit : ∀ {c} → isAlpha c ≡ true → isDecDigit c ≡ false
-alpha⇒¬digit {c} a = at (isDecDigit c) refl
-  where
-    f≢t : false ≡ true → ⊥
-    f≢t ()
-    at : ∀ b → isDecDigit c ≡ b → isDecDigit c ≡ false
-    at false e = e
-    at true  e = ⊥-elim (f≢t (trans (sym (digit-elim (λ k → isAlpha k ≡ false)
-                   (refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ []) {c} e)) a))
-
-------------------------------------------------------------------------
 -- Every char produced by `charsInBase 10` is a digit char.
 ------------------------------------------------------------------------
 
@@ -212,8 +180,16 @@ zec-class c = zec-class-aux c (c ≟ 'z') (c ≟ '\'') (c ≟ '+') (c ≟ '*')
 -- an escape (which always starts 'z').
 ------------------------------------------------------------------------
 
+-- a component's tail, and the component (its first char escaped if a digit)
+zcsL : List Char → List Char
+zcsL = concatMap z-encode-char
+
 zencL : List Char → List Char
-zencL = concatMap z-encode-char
+zencL = z-encode-chars
+
+head-class : (c : Char) (b : Bool) → ZClass c (z-encode-head c b)
+head-class c true  = inj₂ (inj₁ (cong (λ D → 'z' ∷ 'u' ∷ (D ++ '_' ∷ [])) (toList-showNat′ (toℕ c))))
+head-class c false = zec-class c
 
 cons≢[] : ∀ {A : Set} {x : A} {xs : List A} → ¬ (x ∷ xs ≡ [])
 cons≢[] ()
@@ -222,9 +198,8 @@ cons≢[] ()
 -- Length-prefix self-delimiting machinery.
 --
 -- The decimal length-prefix `charsInBase 10 n` is made of digit chars,
--- while a z-encoded LEXER identifier starts with a NON-digit (the first
--- char is `isIdentStart` — alphabetic or `_` — or, if special, the escape
--- `z`). So in `<digits><component>…` the maximal digit run is exactly the
+-- while a z-encoded component never starts with one (a first digit is escaped:
+-- `zencL-headND`). So in `<digits><component>…` the maximal digit run is exactly the
 -- length prefix: the boundary is forced. `digit-prefix-unique` makes that
 -- precise; `len-prefix-cancel` then splits at the (now known) length.
 ------------------------------------------------------------------------
@@ -239,20 +214,6 @@ all-digits-mapped (z ∷ zs) = showDigit10-isDigit z ∷ all-digits-mapped zs
 
 charsInBase-all-digits : ∀ (n : ℕ) → All IsDigitC (charsInBase 10 n)
 charsInBase-all-digits n = all-digits-mapped _
-
--- A `true` disjunction splits into a `true` disjunct.
-∨-true-split : ∀ (a b : Bool) → (a ∨ b) ≡ true → (a ≡ true) ⊎ (b ≡ true)
-∨-true-split true  b _  = inj₁ refl
-∨-true-split false true _ = inj₂ refl
-∨-true-split false false ()
-
--- A lexer identifier-start char is never a decimal digit.
-identStart⇒¬digit : ∀ {c} → isIdentStart c ≡ true → isDecDigit c ≡ false
-identStart⇒¬digit {c} h = go (∨-true-split (isAlpha c) (toNat c ≡ᵇ toNat '_') h)
-  where
-    go : (isAlpha c ≡ true) ⊎ ((toNat c ≡ᵇ toNat '_') ≡ true) → isDecDigit c ≡ false
-    go (inj₁ a) = alpha⇒¬digit {c} a
-    go (inj₂ u) = cong isDecDigit (charToℕ-injective c '_' (≡ᵇ⇒≡ (toNat c) (toNat '_') (subst T (sym u) tt)))
 
 -- "the list is empty, or its head is a non-digit char"
 HeadNotDigit : List Char → Set
@@ -289,9 +250,7 @@ len-prefix-cancel (a ∷ A') (b ∷ B') s t leq eq =
 ------------------------------------------------------------------------
 -- Component lists → the joined symbol body, and its injectivity.
 --
--- A `NameChars` is a lexer identifier (its head `isIdentStart`) or an
--- operator name; either way, by the length-prefix argument, its z-encoding
--- starts non-digit. `mangL` is the per-component mangling at the char-list level
+-- `mangL` is the per-component mangling at the char-list level
 -- (matches `toList ∘ mangle-component`); `joinUsL'`/`withSep` the `_`-join
 -- (matches `toList ∘ join-us`). `joinL-inj` is the core: the list of
 -- components is recovered from the joined body.
@@ -299,11 +258,10 @@ len-prefix-cancel (a ∷ A') (b ∷ B') s t leq eq =
 
 open import Data.Nat.Show.Properties using (charsInBase-injective)
 
-zenc++-nonempty : ∀ {y} → ZClass y (z-encode-char y)
-                → (rest : List Char) → ¬ (z-encode-char y ++ rest ≡ [])
-zenc++-nonempty (inj₁ (t , ex , _)) rest eq rewrite ex = cons≢[] eq
-zenc++-nonempty (inj₂ (inj₁ ex))    rest eq rewrite ex = cons≢[] eq
-zenc++-nonempty (inj₂ (inj₂ (ex , _))) rest eq rewrite ex = cons≢[] eq
+zenc++-nonempty : ∀ {y e} → ZClass y e → (rest : List Char) → ¬ (e ++ rest ≡ [])
+zenc++-nonempty (inj₁ (t , refl , _))    rest eq = cons≢[] eq
+zenc++-nonempty (inj₂ (inj₁ refl))       rest eq = cons≢[] eq
+zenc++-nonempty (inj₂ (inj₂ (refl , _))) rest eq = cons≢[] eq
 
 private
   -- a generic escape's code is a digit run closed by `_`: equal escapes, equal codes
@@ -317,40 +275,39 @@ private
                          (charsInBase-all-digits (toℕ x)) (charsInBase-all-digits (toℕ y)) refl refl eq′
     in charToℕ-injective x y (charsInBase-injective 10 (toℕ x) (toℕ y) D≡) , proj₂ (∷-injective rest≡)
 
--- One induction step: peel the leading component off both sides.
-consStep : ∀ {x y} (xs ys : List Char)
-  → ZClass x (z-encode-char x) → ZClass y (z-encode-char y)
-  → z-encode-char x ++ zencL xs ≡ z-encode-char y ++ zencL ys
-  → (x ≡ y) × (zencL xs ≡ zencL ys)
-consStep xs ys (inj₁ (tx , ex , dx , _)) (inj₁ (ty , ey , dy , _)) eq rewrite ex | ey =
-  let (_    , r1) = ∷-injective eq
-      (txty , zz) = ∷-injective r1
+-- One induction step: peel the leading char's encoding off both sides.
+consStep : ∀ {x y e f} (r s : List Char)
+  → ZClass x e → ZClass y f → e ++ r ≡ f ++ s → (x ≡ y) × (r ≡ s)
+consStep r s (inj₁ (tx , refl , dx , _)) (inj₁ (ty , refl , dy , _)) eq =
+  let (txty , zz) = ∷-injective (proj₂ (∷-injective eq))
   in trans (sym dx) (trans (cong unescape txty) dy) , zz
-consStep xs ys (inj₁ (tx , ex , _ , nu)) (inj₂ (inj₁ ey)) eq rewrite ex | ey =
+consStep r s (inj₁ (tx , refl , _ , nu)) (inj₂ (inj₁ refl)) eq =
   ⊥-elim (nu (proj₁ (∷-injective (proj₂ (∷-injective eq)))))
-consStep xs ys (inj₂ (inj₁ ex)) (inj₁ (ty , ey , _ , nu)) eq rewrite ex | ey =
+consStep r s (inj₂ (inj₁ refl)) (inj₁ (ty , refl , _ , nu)) eq =
   ⊥-elim (nu (sym (proj₁ (∷-injective (proj₂ (∷-injective eq))))))
-consStep {x} {y} xs ys (inj₂ (inj₁ ex)) (inj₂ (inj₁ ey)) eq rewrite ex | ey =
-  gen-split x y (zencL xs) (zencL ys) (proj₂ (∷-injective (proj₂ (∷-injective eq))))
-consStep xs ys (inj₁ (tx , ex , _)) (inj₂ (inj₂ (ey , ¬y))) eq rewrite ex | ey =
-  ⊥-elim (¬y (sym (proj₁ (∷-injective eq))))
-consStep xs ys (inj₂ (inj₁ ex)) (inj₂ (inj₂ (ey , ¬y))) eq rewrite ex | ey =
-  ⊥-elim (¬y (sym (proj₁ (∷-injective eq))))
-consStep xs ys (inj₂ (inj₂ (ex , ¬x))) (inj₁ (ty , ey , _)) eq rewrite ex | ey =
-  ⊥-elim (¬x (proj₁ (∷-injective eq)))
-consStep xs ys (inj₂ (inj₂ (ex , ¬x))) (inj₂ (inj₁ ey)) eq rewrite ex | ey =
-  ⊥-elim (¬x (proj₁ (∷-injective eq)))
-consStep xs ys (inj₂ (inj₂ (ex , ¬x))) (inj₂ (inj₂ (ey , ¬y))) eq rewrite ex | ey =
-  let (x≡y , zz) = ∷-injective eq in x≡y , zz
+consStep {x} {y} r s (inj₂ (inj₁ refl)) (inj₂ (inj₁ refl)) eq =
+  gen-split x y r s (proj₂ (∷-injective (proj₂ (∷-injective eq))))
+consStep r s (inj₁ (tx , refl , _)) (inj₂ (inj₂ (refl , ¬y))) eq = ⊥-elim (¬y (sym (proj₁ (∷-injective eq))))
+consStep r s (inj₂ (inj₁ refl)) (inj₂ (inj₂ (refl , ¬y))) eq = ⊥-elim (¬y (sym (proj₁ (∷-injective eq))))
+consStep r s (inj₂ (inj₂ (refl , ¬x))) (inj₁ (ty , refl , _)) eq = ⊥-elim (¬x (proj₁ (∷-injective eq)))
+consStep r s (inj₂ (inj₂ (refl , ¬x))) (inj₂ (inj₁ refl)) eq = ⊥-elim (¬x (proj₁ (∷-injective eq)))
+consStep r s (inj₂ (inj₂ (refl , _))) (inj₂ (inj₂ (refl , _))) eq = ∷-injective eq
+
+zcsL-inj : ∀ (xs ys : List Char) → zcsL xs ≡ zcsL ys → xs ≡ ys
+zcsL-inj [] [] eq = refl
+zcsL-inj [] (y ∷ ys) eq = ⊥-elim (zenc++-nonempty (zec-class y) (zcsL ys) (sym eq))
+zcsL-inj (x ∷ xs) [] eq = ⊥-elim (zenc++-nonempty (zec-class x) (zcsL xs) eq)
+zcsL-inj (x ∷ xs) (y ∷ ys) eq =
+  let (x≡y , zz) = consStep (zcsL xs) (zcsL ys) (zec-class x) (zec-class y) eq
+  in cong₂ _∷_ x≡y (zcsL-inj xs ys zz)
 
 zencL-inj : ∀ (xs ys : List Char) → zencL xs ≡ zencL ys → xs ≡ ys
 zencL-inj [] [] eq = refl
-zencL-inj [] (y ∷ ys) eq = ⊥-elim (zenc++-nonempty (zec-class y) (zencL ys) (sym eq))
-zencL-inj (x ∷ xs) [] eq = ⊥-elim (zenc++-nonempty (zec-class x) (zencL xs) eq)
+zencL-inj [] (y ∷ ys) eq = ⊥-elim (zenc++-nonempty (head-class y (isDecDigit y)) (zcsL ys) (sym eq))
+zencL-inj (x ∷ xs) [] eq = ⊥-elim (zenc++-nonempty (head-class x (isDecDigit x)) (zcsL xs) eq)
 zencL-inj (x ∷ xs) (y ∷ ys) eq =
-  let (x≡y , zz) = consStep xs ys (zec-class x) (zec-class y) eq
-  in cong₂ _∷_ x≡y (zencL-inj xs ys zz)
-
+  let (x≡y , zz) = consStep (zcsL xs) (zcsL ys) (head-class x (isDecDigit x)) (head-class y (isDecDigit y)) eq
+  in cong₂ _∷_ x≡y (zcsL-inj xs ys zz)
 
 ValidIdentChars : List Char → Set
 ValidIdentChars [] = ⊥
@@ -366,51 +323,31 @@ OpNameChars (c ∷ cs) = All (λ d → isOpNameChar d ≡ true) (c ∷ cs)
 NameChars : List Char → Set
 NameChars cs = ValidIdentChars cs ⊎ OpNameChars cs
 
-private
-  -- an operator character is no digit
-  opName⇒¬digit : ∀ {c} → isOpNameChar c ≡ true → isDecDigit c ≡ false
-  opName⇒¬digit {c} = among-elim (λ k → isDecDigit k ≡ false) {c} opNameChars
-    (refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ [])
-
 mangL : List Char → List Char
 mangL cs = charsInBase 10 (length (zencL cs)) ++ zencL cs
 
--- A component whose z-encoding is a cons cell with a non-digit head: what the
--- length-prefix argument needs of it (every lexer name is one, `zencL-vic`; so is a
--- compiler name led by a letter, plan 0.146 D466).
-Peel : List Char → Set
-Peel cs = Σ[ h ∈ Char ] Σ[ t ∈ List Char ] (zencL cs ≡ h ∷ t) × (isDecDigit h ≡ false)
+-- A component's encoding never starts with a digit: a first digit is escaped.
+private
+  headND : ∀ c b → isDecDigit c ≡ b → (r : List Char) → HeadNotDigit (z-encode-head c b ++ r)
+  headND c true  _  r = refl
+  headND c false nd r = at (zec-class c)
+    where
+      at : ∀ {e} → ZClass c e → HeadNotDigit (e ++ r)
+      at (inj₁ (t , refl , _))    = refl
+      at (inj₂ (inj₁ refl))       = refl
+      at (inj₂ (inj₂ (refl , _))) = nd
 
--- z-encoding of a valid identifier: a cons cell with a non-digit head.
-zencL-vic : ∀ {cs} → NameChars cs → Peel cs
-zencL-vic {[]} (inj₁ ())
-zencL-vic {[]} (inj₂ ())
-zencL-vic {c0 ∷ cs'} n = go (zec-class c0)
-  where
-    head¬digit : NameChars (c0 ∷ cs') → isDecDigit c0 ≡ false
-    head¬digit (inj₁ (isC0 , _)) = identStart⇒¬digit {c0} isC0
-    head¬digit (inj₂ (o ∷ _))    = opName⇒¬digit {c0} o
-    go : ZClass c0 (z-encode-char c0)
-       → Σ[ h ∈ Char ] Σ[ t ∈ List Char ] (zencL (c0 ∷ cs') ≡ h ∷ t) × (isDecDigit h ≡ false)
-    go (inj₁ (tag , ex , _)) = 'z' , tag ∷ zencL cs' , cong (_++ zencL cs') ex , refl
-    go (inj₂ (inj₁ ex))      = 'z' , _ , cong (_++ zencL cs') ex , refl
-    go (inj₂ (inj₂ (ex , _))) = c0 , zencL cs'        , cong (_++ zencL cs') ex , head¬digit n
+zencL-headND : ∀ (cs : List Char) {w} → HeadNotDigit w → HeadNotDigit (zencL cs ++ w)
+zencL-headND []       h = h
+zencL-headND (c ∷ cs) {w} h =
+  subst HeadNotDigit (sym (++-assoc (z-encode-head c (isDecDigit c)) (zcsL cs) w))
+    (headND c (isDecDigit c) refl (zcsL cs ++ w))
 
-zencL-suffix-headND : ∀ {cs} (suffix : List Char)
-                    → Peel cs → HeadNotDigit (zencL cs ++ suffix)
-zencL-suffix-headND {cs} suffix vic =
-  let (h , t , zceq , hnd) = vic
-  in subst (λ z → HeadNotDigit (z ++ suffix)) (sym zceq) hnd
-
-++-cons-≢[] : ∀ (A : List Char) {h : Char} {rest : List Char} → ¬ (A ++ (h ∷ rest) ≡ [])
-++-cons-≢[] [] ()
-++-cons-≢[] (a ∷ A') ()
-
-mangL-nonempty : ∀ {d} → Peel d → ¬ (mangL d ≡ [])
-mangL-nonempty {d} vic eq =
-  let (h , t , zceq , _) = vic
-  in ++-cons-≢[] (charsInBase 10 (length (zencL d)))
-       (subst (λ z → charsInBase 10 (length (zencL d)) ++ z ≡ []) zceq eq)
+mangL-nonempty : ∀ d → ¬ (mangL d ≡ [])
+mangL-nonempty []       ()
+mangL-nonempty (c ∷ cs) eq =
+  zenc++-nonempty (head-class c (isDecDigit c)) (zcsL cs)
+    (++-conicalʳ (charsInBase 10 (length (zencL (c ∷ cs)))) (zencL (c ∷ cs)) eq)
 
 joinUsL' : List (List Char) → List Char
 withSep  : List (List Char) → List Char
@@ -419,12 +356,16 @@ joinUsL' (x ∷ xs) = x ++ withSep xs
 withSep []       = []
 withSep (x ∷ xs) = '_' ∷ (x ++ withSep xs)
 
--- Peel one mangled component (+ its arbitrary suffix) off both sides.
+withSep-headND : ∀ (xs : List (List Char)) → HeadNotDigit (withSep xs)
+withSep-headND []       = tt
+withSep-headND (x ∷ xs) = refl
+
+-- Peel one mangled component (+ what follows it) off both sides.
 peel : ∀ {c d} (wc wd : List Char)
-  → Peel c → Peel d
+  → HeadNotDigit wc → HeadNotDigit wd
   → mangL c ++ wc ≡ mangL d ++ wd
   → (c ≡ d) × (wc ≡ wd)
-peel {c} {d} wc wd vc vd eq =
+peel {c} {d} wc wd hc hd eq =
   let A = charsInBase 10 (length (zencL c))
       B = charsInBase 10 (length (zencL d))
       eq' : A ++ (zencL c ++ wc) ≡ B ++ (zencL d ++ wd)
@@ -432,33 +373,32 @@ peel {c} {d} wc wd vc vd eq =
       pu = digit-prefix-unique A B (zencL c ++ wc) (zencL d ++ wd)
              (charsInBase-all-digits (length (zencL c)))
              (charsInBase-all-digits (length (zencL d)))
-             (zencL-suffix-headND {c} wc vc) (zencL-suffix-headND {d} wd vd) eq'
+             (zencL-headND c hc) (zencL-headND d hd) eq'
       lenEq = charsInBase-injective 10 (length (zencL c)) (length (zencL d)) (proj₁ pu)
       lpc = len-prefix-cancel (zencL c) (zencL d) wc wd lenEq (proj₂ pu)
   in zencL-inj c d (proj₁ lpc) , proj₂ lpc
 
 withSep-inj : ∀ (css dss : List (List Char))
-  → withSep (map mangL css) ≡ withSep (map mangL dss)
-  → All Peel css → All Peel dss → css ≡ dss
-withSep-inj [] [] eq vc vd = refl
-withSep-inj [] (d ∷ dss') eq vc vd = ⊥-elim (cons≢[] (sym eq))
-withSep-inj (c ∷ css') [] eq vc vd = ⊥-elim (cons≢[] eq)
-withSep-inj (c ∷ css') (d ∷ dss') eq (vc0 ∷ vcs) (vd0 ∷ vds) =
+  → withSep (map mangL css) ≡ withSep (map mangL dss) → css ≡ dss
+withSep-inj [] [] eq = refl
+withSep-inj [] (d ∷ dss') eq = ⊥-elim (cons≢[] (sym eq))
+withSep-inj (c ∷ css') [] eq = ⊥-elim (cons≢[] eq)
+withSep-inj (c ∷ css') (d ∷ dss') eq =
   let (c≡d , wEq) = peel {c} {d} (withSep (map mangL css')) (withSep (map mangL dss'))
-                         vc0 vd0 (proj₂ (∷-injective eq))
-  in cong₂ _∷_ c≡d (withSep-inj css' dss' wEq vcs vds)
+                         (withSep-headND (map mangL css')) (withSep-headND (map mangL dss')) (proj₂ (∷-injective eq))
+  in cong₂ _∷_ c≡d (withSep-inj css' dss' wEq)
 
 joinL-inj : ∀ (css dss : List (List Char))
-  → joinUsL' (map mangL css) ≡ joinUsL' (map mangL dss)
-  → All Peel css → All Peel dss → css ≡ dss
-joinL-inj [] [] eq vc vd = refl
-joinL-inj [] (d ∷ dss') eq vc (vd0 ∷ _) =
-  ⊥-elim (mangL-nonempty {d} vd0 (++-conicalˡ (mangL d) (withSep (map mangL dss')) (sym eq)))
-joinL-inj (c ∷ css') [] eq (vc0 ∷ _) vd =
-  ⊥-elim (mangL-nonempty {c} vc0 (++-conicalˡ (mangL c) (withSep (map mangL css')) eq))
-joinL-inj (c ∷ css') (d ∷ dss') eq (vc0 ∷ vcs) (vd0 ∷ vds) =
-  let (c≡d , wEq) = peel {c} {d} (withSep (map mangL css')) (withSep (map mangL dss')) vc0 vd0 eq
-  in cong₂ _∷_ c≡d (withSep-inj css' dss' wEq vcs vds)
+  → joinUsL' (map mangL css) ≡ joinUsL' (map mangL dss) → css ≡ dss
+joinL-inj [] [] eq = refl
+joinL-inj [] (d ∷ dss') eq =
+  ⊥-elim (mangL-nonempty d (++-conicalˡ (mangL d) (withSep (map mangL dss')) (sym eq)))
+joinL-inj (c ∷ css') [] eq =
+  ⊥-elim (mangL-nonempty c (++-conicalˡ (mangL c) (withSep (map mangL css')) eq))
+joinL-inj (c ∷ css') (d ∷ dss') eq =
+  let (c≡d , wEq) = peel {c} {d} (withSep (map mangL css')) (withSep (map mangL dss'))
+                         (withSep-headND (map mangL css')) (withSep-headND (map mangL dss')) eq
+  in cong₂ _∷_ c≡d (withSep-inj css' dss' wEq)
 
 ------------------------------------------------------------------------
 -- String ⇄ char-list bridge, and the headline injectivity theorem.
@@ -478,7 +418,7 @@ toList-showNat : ∀ (n : ℕ) → toList (showNat n) ≡ charsInBase 10 n
 toList-showNat n = toList∘fromList (charsInBase 10 n)
 
 toList-zencode : ∀ (s : String) → toList (z-encode s) ≡ zencL (toList s)
-toList-zencode s = toList∘fromList (concatMap z-encode-char (toList s))
+toList-zencode s = toList∘fromList (z-encode-chars (toList s))
 
 toList-mangle : ∀ (s : String) → toList (mangle-component s) ≡ mangL (toList s)
 toList-mangle s =
@@ -502,19 +442,13 @@ toList-joinUs (x ∷ y ∷ xs) =
 body-rel : ∀ (p : List String) → map toList (map mangle-component p) ≡ map mangL (map toList p)
 body-rel p = trans (sym (map-∘ p)) (trans (map-cong toList-mangle p) (map-∘ p))
 
--- a component string the length-prefix argument reads back (`Peel`)
-PeelS : String → Set
-PeelS s = Peel (toList s)
-
-once-symbol-path-injective-peel :
-  ∀ (cn₁ cn₂ : CanonicalName)
-  → All PeelS (parts cn₁) → All PeelS (parts cn₂)
-  → once-symbol-path cn₁ ≡ once-symbol-path cn₂ → cn₁ ≡ cn₂
-once-symbol-path-injective-peel cn₁ cn₂ v1 v2 eq =
+-- ★ Distinct names have distinct symbols, whatever the names.
+once-symbol-path-injective :
+  ∀ (cn₁ cn₂ : CanonicalName) → once-symbol-path cn₁ ≡ once-symbol-path cn₂ → cn₁ ≡ cn₂
+once-symbol-path-injective cn₁ cn₂ eq =
   cong canonical
     (mapL-injective (λ {a} {b} → toList-injective a b)
-      (joinL-inj (map toList (parts cn₁)) (map toList (parts cn₂))
-        bodyEq (map⁺ v1) (map⁺ v2)))
+      (joinL-inj (map toList (parts cn₁)) (map toList (parts cn₂)) bodyEq))
   where
     M : CanonicalName → String
     M cn = join-us (map mangle-component (parts cn))
@@ -532,29 +466,10 @@ once-symbol-path-injective-peel cn₁ cn₂ v1 v2 eq =
                    (trans (toList-joinUs (map mangle-component (parts cn₂)))
                           (cong joinUsL' (body-rel (parts cn₂)))))
 
-once-symbol-path-injective :
-  ∀ (cn₁ cn₂ : CanonicalName)
-  → All ValidName (parts cn₁) → All ValidName (parts cn₂)
-  → once-symbol-path cn₁ ≡ once-symbol-path cn₂ → cn₁ ≡ cn₂
-once-symbol-path-injective cn₁ cn₂ v1 v2 =
-  once-symbol-path-injective-peel cn₁ cn₂ (Data.List.Relation.Unary.All.map (λ {s} v → zencL-vic {toList s} v) v1) (Data.List.Relation.Unary.All.map (λ {s} v → zencL-vic {toList s} v) v2)
+-- A bare name's symbol: the same, and its ≢-form (`NameClash`).
+once-symbol-own-injective : ∀ (x y : String) → once-symbol-own x ≡ once-symbol-own y → x ≡ y
+once-symbol-own-injective x y eq =
+  proj₁ (∷-injective (cong parts (once-symbol-path-injective (canonical (x ∷ [])) (canonical (y ∷ [])) eq)))
 
-------------------------------------------------------------------------
--- Plan 0.50 — the BARE-name corollary. `once-symbol-own` (the symbol of a
--- single top-level definition name, = `once-symbol-path (canonical [name])`)
--- is injective on ValidName names; its ≢-form is what `program-no-clash`
--- uses to lift distinct DEFINITION names to distinct emitted SYMBOLS.
-------------------------------------------------------------------------
-
-once-symbol-own-injective : ∀ (x y : String)
-  → ValidName x → ValidName y
-  → once-symbol-own x ≡ once-symbol-own y → x ≡ y
-once-symbol-own-injective x y vx vy eq =
-  proj₁ (∷-injective (cong parts
-    (once-symbol-path-injective (canonical (x ∷ [])) (canonical (y ∷ []))
-      (vx ∷ []) (vy ∷ []) eq)))
-
-once-symbol-own-≢ : ∀ (x y : String)
-  → ValidName x → ValidName y
-  → x ≢ y → once-symbol-own x ≢ once-symbol-own y
-once-symbol-own-≢ x y vx vy x≢y eq = x≢y (once-symbol-own-injective x y vx vy eq)
+once-symbol-own-≢ : ∀ (x y : String) → x ≢ y → once-symbol-own x ≢ once-symbol-own y
+once-symbol-own-≢ x y x≢y eq = x≢y (once-symbol-own-injective x y eq)
