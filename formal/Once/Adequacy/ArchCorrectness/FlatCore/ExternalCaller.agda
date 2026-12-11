@@ -372,7 +372,7 @@ module Caller {hv : HeapView} {prog fs} {s s₁ : State} {X} {b : BTy} (si : Sig
   asks : ∀ {v : ⟦ a ⟧ᵇ} → s₁ ⊩ᵃ a ∋ v → Asks a b s₁ v
   asks (ws , lay , at) = record
     { argument    = ws , lay , at
-    ; sp-aligned  = let (k , e) = FAo.low-sigop-aligned rl si ftq in
+    ; sp-aligned  = let (k , e) = FAo.low-sigop-aligned rl si ext ftq in
                     k , trans sp-at (trans sp-s (trans e (cong (λ w → k * (w * word-bytes)) align)))
     ; arg-aligned = λ i → Spot.whole (proj₁ (proj₂ (proj₂ (arg-spot i))))
     ; dst-aligned = λ i → Spot.whole (proj₁ (proj₂ (proj₂ (dst-spot i))))

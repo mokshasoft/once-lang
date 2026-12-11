@@ -6,7 +6,8 @@
 -- LEAF POINTS (`CCC.Machine.LeafPoints`, plan 0.111 S4): a point of the
 -- expansion is leaf when the primitive instruction it expands (`src`) is. An
 -- expansion calls nothing and reserves nothing, and its own jumps stay in it:
--- its labels carry its site (`SiteL`).
+-- its labels carry its site (`SiteL`). A direct call finds the expansion of
+-- the entry the program's finds (`AllocExpandPc.ft-exp`).
 ------------------------------------------------------------------------
 
 open import Once.CCC.FrameSemantics using (FrameSemantics)
@@ -27,16 +28,16 @@ open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Relation.Nullary.Negation.Core using (¬_)
-open import Once.SigOp.Info using (SigOpInfo)
-open import Once.CCC.Label using (LabelId; module LabelId)
+open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo; External)
+open import Once.CCC.Label using (LabelId; module LabelId; e-fn)
 open import Once.CCC.Codegen.LabelSeg using (once-label-of)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.AllocMin using (AllocMinI)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
-open FlatMachine {FS} using (fetch; find-label; find-label-sound)
+open FlatMachine {FS} using (fetch; find-label; find-label-sound; find-fn; find-entry-sound)
 open import Once.CCC.Codegen.AllocExpand
 open Classes
-open import Once.CCC.Codegen.AllocExpandPc {FS} using (off; off-suc; fl-exp; exp-view; ExpView; ev-alloc; ev-free; ev-chain; ev-start; ev-same; site-of)
+open import Once.CCC.Codegen.AllocExpandPc {FS} using (off; off-suc; fl-exp; ft-exp; exp-view; ExpView; ev-alloc; ev-free; ev-chain; ev-start; ev-same; site-of)
 open import Once.CCC.Codegen.AllocExpandEmitted {FS}
   using (From; from; fetch-inv; all-fetch; Gen; g-ctrl; gc-br; gc-jmp; gc-lbl; module Code)
 open import Once.CCC.Machine.LeafPoints {FS} using (Multiple; Falls; Leaves; module Leaves)
@@ -262,8 +263,9 @@ module _ (C : Classes) where
       ; lf-entry = λ k m b e lk → let f = fetch-inv C 0 P k e in
                      entry f (pick f) m b refl (trans (sym (leaf-at f)) lk)
       ; lf-start = λ k b r e → let f = fetch-inv C 0 P k e in start f (pick f) b r refl
-      ; lf-call  = λ k i e ci → let f = fetch-inv C 0 P k e in call f (pick f) ci
-      ; lf-sigop = λ k si e → let f = fetch-inv C 0 P k e in sigop f (pick f) si refl
+      ; lf-clos  = λ k e → let f = fetch-inv C 0 P k e in clos f (pick f) refl
+      ; lf-fn    = λ k g j e l fe → let f = fetch-inv C 0 P k e in fn f (pick f) g refl l fe
+      ; lf-sigop = λ k si ext e → let f = fetch-inv C 0 P k e in sigop f (pick f) si ext refl
       ; lf-fall  = fall
       ; lf-jump  = jump }
       where
@@ -273,12 +275,27 @@ module _ (C : Classes) where
         start : ∀ {k j} (f : Fr k j) → (fetch P (From.n f) ≡ just j) ⊎ Gen j → ∀ b r → j ≡ instr-ctrl (c-start b r) → (leafE k ≡ false) × Multiple (suc A) b
         start f (inj₁ fP)            b r refl = let (l , m) = L.lf-start (From.n f) b r fP in trans (leaf-at f) l , m
         start f (inj₂ (g-ctrl _ ())) b r refl
-        call : ∀ {k j} (f : Fr k j) → (fetch P (From.n f) ≡ just j) ⊎ Gen j → CallI j → leafE k ≡ false
-        call f (inj₁ fP) ci = trans (leaf-at f) (L.lf-call (From.n f) _ fP ci)
-        call f (inj₂ g)  ci = ⊥-elim (no-call g ci)
-        sigop : ∀ {k j} (f : Fr k j) → (fetch P (From.n f) ≡ just j) ⊎ Gen j → ∀ {X Y} (si : SigOpInfo X Y) → j ≡ instr-sigop si → leafE k ≡ false
-        sigop f (inj₁ fP) si refl = trans (leaf-at f) (L.lf-sigop (From.n f) si fP)
-        sigop f (inj₂ ()) si refl
+        clos : ∀ {k j} (f : Fr k j) → (fetch P (From.n f) ≡ just j) ⊎ Gen j → j ≡ instr-call-closure → leafE k ≡ false
+        clos f (inj₁ fP) refl = trans (leaf-at f) (L.lf-clos (From.n f) fP)
+        clos f (inj₂ g)  refl = ⊥-elim (no-call g tt)
+        -- the entry a direct call finds is the expansion of the one the program's finds
+        fn : ∀ {k j} (f : Fr k j) → (fetch P (From.n f) ≡ just j) ⊎ Gen j → ∀ g → j ≡ instr-ctrl (c-call-fn g) → leafE k ≡ true
+           → ∀ {t} → find-fn E g ≡ just t → leafE t ≡ true
+        fn f (inj₂ gn) g refl l fe = ⊥-elim (no-call gn tt)
+        fn {k} f (inj₁ fP) g refl l {t} fe = by (find-fn P g) refl
+          where
+            ex : ∀ {m} → find-fn P g ≡ m → find-fn E g ≡ Data.Maybe.Base.map (λ p → 0 + off C 0 P p) m
+            ex e = trans (ft-exp C 0 P (e-fn g) 0) (cong (Data.Maybe.Base.map (λ p → 0 + off C 0 P p)) e)
+            by : ∀ m → find-fn P g ≡ m → leafE t ≡ true
+            by nothing   e = ⊥-elim (just≢nothing (trans (sym (ex e)) fe))
+            by (just jP) e =
+              trans (cong L.leaf (trans (cong (src 0 P) (just-of (trans (sym fe) (ex e))))
+                                        (src-off 0 P jP (<⇒≤ (fetch-< P jP (proj₂ (find-entry-sound P (e-fn g) jP e)))))))
+                    (L.lf-fn (From.n f) g jP fP (trans (sym (leaf-at f)) l) e)
+        sigop : ∀ {k j} (f : Fr k j) → (fetch P (From.n f) ≡ just j) ⊎ Gen j → ∀ {X Y} (si : SigOpInfo X Y) → External (SigOpInfo.sem si)
+              → j ≡ instr-sigop si → leafE k ≡ false
+        sigop f (inj₁ fP) si ext refl = trans (leaf-at f) (L.lf-sigop (From.n f) si ext fP)
+        sigop f (inj₂ ()) si ext refl
 
 -- every label an image names is no expansion's, kind by kind (as `ExpandSim` has it)
 img-labels : ∀ {P : AbstractTrace}

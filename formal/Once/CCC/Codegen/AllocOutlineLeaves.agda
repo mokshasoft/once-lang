@@ -15,6 +15,7 @@ module Once.CCC.Codegen.AllocOutlineLeaves {FS : FrameSemantics} where
 
 open import Data.Bool.Base using (Bool; true; false; T)
 open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Unit.Base using (tt)
 open import Data.List.Base using (List; []; _∷_; length)
 open import Data.List.Properties using (length-++)
 open import Data.Maybe.Base using (just; nothing)
@@ -126,19 +127,20 @@ module _ (ks : List ℕ) (b₀ rsv : ℕ) (T₀ : AbstractTrace) where
     { leaf     = lf
     ; lf-entry = λ k m b e l → entry k (where-P′ k _ e) m b refl l
     ; lf-start = λ k b r e → start k (where-P′ k _ e) b r refl
-    ; lf-call  = λ k i e ci → off-rou (where-P′ k i e) (λ j _ f → no-call (rou ks j i f) ci)
-    ; lf-sigop = λ k si e → off-rou (where-P′ k _ e) (λ j _ f → no-sigop (rou ks j _ f))
+    ; lf-clos  = λ k e → off-rou (where-P′ k _ e) (λ j _ f → no-call (rou ks j _ f) tt)
+    ; lf-fn    = λ k g j e l _ → ⊥-elim (t≢f (trans (sym l) (off-rou (where-P′ k _ e) (λ q _ f → no-call (rou ks q _ f) tt))))
+    ; lf-sigop = λ k si _ e → off-rou (where-P′ k _ e) (λ j _ f → no-sigop (rou ks j _ f))
     ; lf-fall  = λ k i e fa → fall k i (where-P′ k i e) fa
     ; lf-jump  = λ k i l j e lb fl →
         trans (off-rou (where-P′ j _ (find-label-sound P′ l j fl)) (λ q _ f → no-label (rou ks q _ f) refl))
               (sym (off-rou (where-P′ k i e) (λ q _ f → no-label (rou ks q i f) lb))) }
     where
+      t≢f : true ≡ false → ⊥
+      t≢f ()
       entry : ∀ k {i} → WhereP′ k i → ∀ m b → i ≡ instr-ctrl (c-entry m b) → lf k ≡ false → Multiple (suc A) (suc b)
       entry k (w-start _ refl)     m b () l
       entry k (w-jmp _ refl)       m b () l
       entry k (w-rou j refl f)     m b refl l = ⊥-elim (t≢f (trans (sym (<ᵇ-true (fetch-< (prim-routines ks) j f))) l))
-        where t≢f : true ≡ false → ⊥
-              t≢f ()
       entry k (w-lab _ refl)       m b () l
       entry k (w-own q i′ _ ft ei) m b refl l = Rounded.r-entry R (suc q) m b (trans ft (cong just (site-same ei (λ f ()))))
       start : ∀ k {i} → WhereP′ k i → ∀ b r → i ≡ instr-ctrl (c-start b r) → (lf k ≡ false) × Multiple (suc A) b
