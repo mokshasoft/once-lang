@@ -85,7 +85,11 @@ open AllocState using (current-frame)
 open FrameSemantics using (frame-base)
 open import Data.Unit.Base using (tt)
 open import Data.Nat.Base using (_+_; _*_; _<_; z≤n; s≤s; suc; zero)
-open import Data.Nat.Properties using (*-assoc; +-comm; +-assoc; ≤-refl; ≤-reflexive; m≤m+n; *-cancelʳ-≡; +-cancelˡ-≡; +-monoʳ-<; *-monoˡ-<; m<m+n)
+open import Data.Nat.Properties using (+-comm; +-assoc; ≤-refl; ≤-reflexive; m≤m+n; *-cancelʳ-≡; +-cancelˡ-≡; +-monoʳ-<; *-monoˡ-<; m<m+n)
+open import Once.Memory.RuntimeContract using (LoaderContract; module LoaderContract; Aligned; aligned-to)
+open import Once.CCC.Target.RiscV64.RuntimeParams using (loader-align)
+open import Once.Spec.ABI using (module Convention)
+open import Once.Target.RiscV64.ABI using (lp64-riscv64)
 -- D100: the assembler's precondition (distinct emitted local labels), threaded
 -- into this arch's `loader-faithful` axiom.
 import Once.CCC.Target.RiscV64.Semantics as RS
@@ -118,7 +122,19 @@ open import Once.Memory.StackSlots using (stack-addr)
 -- one irreducible loader fact: the `sp` we are handed lies in the stack region.
 ------------------------------------------------------------------------
 postulate
-  stack-top-in-stack : InStack RS.stack-top
+  loader : LoaderContract InStack loader-align RS.stack-top
+
+stack-top-in-stack : InStack RS.stack-top
+stack-top-in-stack = LoaderContract.top-in-stack loader
+
+-- what the platform's loader gives is what an external call needs: a multiple
+-- of the convention's alignment…
+call-aligned : Aligned (Convention.sp-align-words lp64-riscv64 * Convention.word-bytes lp64-riscv64) loader-align
+call-aligned = 1 , refl
+
+-- …which is a whole number of words
+word-aligned : Aligned (Convention.word-bytes lp64-riscv64) loader-align
+word-aligned = aligned-to (Convention.sp-align-words lp64-riscv64 , refl) call-aligned
 
 entry-frame-riscv64 : FrameSemantics.Frame rv64-frame-semantics
 entry-frame-riscv64 = stack-addr RS.stack-top stack-top-in-stack , 0
@@ -201,7 +217,7 @@ entry-view cprog = record
   -- `stack-top`, and `[0, stack-top)` is virgin — which `entry-corr.untouched`
   -- discharges from `emptyMemory`. `front-lo`: the stack top is above the heap base (D367).
   ; lo        = RS.stack-top
-  ; front-lo  = m≤m+n RS.heap-front RS.stack-gap
+  ; front-lo  = m≤m+n RS.heap-front RS.stack-span
   -- D367: the heap starts one word up, so no mapped address is 0
   ; front-pos = s≤s z≤n
   ; dom-pos   = λ _ → s≤s z≤n
@@ -303,7 +319,7 @@ entry-like B = refl , refl , refl , refl , refl
              , refl
              , no-lit
              -- the loader's stack pointer is at a whole word (plan 0.111 S4)
-             , (66 + RS.stack-span * 2 , cong (528 +_) (sym (*-assoc RS.stack-span 2 8)))
+             , aligned-to word-aligned (LoaderContract.top-aligned loader)
   where
     no-ptr : ∀ (r : AbstractReg) (loc : _) → readReg (regs entry-s) r ≡ SV-Ptr loc → _
     no-ptr Input1  loc ()

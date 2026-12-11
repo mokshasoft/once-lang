@@ -20,11 +20,11 @@
 
 module Once.Memory.RuntimeContract where
 
-open import Data.Nat.Base using (ℕ; _≤_; _<_; z≤n)
-open import Data.Nat.Properties using (<-irrefl; ≤-<-trans; <-trans)
+open import Data.Nat.Base using (ℕ; _≤_; _<_; _*_; z≤n)
+open import Data.Nat.Properties using (<-irrefl; ≤-<-trans; <-trans; *-assoc)
 open import Data.Empty using (⊥)
-open import Relation.Binary.PropositionalEquality.Core using (refl)
-open import Data.Product.Base using (_×_; _,_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym)
+open import Data.Product.Base using (Σ; _×_; _,_)
 open import Relation.Nullary.Negation.Core using (¬_)
 
 -- Import core types from existing MemoryLayoutSemantics
@@ -115,3 +115,21 @@ record RuntimeContract (space : ℕ) : Set where
     , (λ { ((_ , a≤s) , (c≤a , _)) → gap a≤s stack<code c≤a })
     , (λ { ((_ , a≤h) , (c≤a , _)) → gap a≤h heap<code c≤a })
 
+------------------------------------------------------------------------
+-- WHAT THE LOADER HANDS THE PROGRAM (plan 0.111 S4): a stack pointer `top` in
+-- the stack's region, at a multiple of `align` bytes. `align` is what the
+-- PLATFORM gives (its executable format, or its start code), not what the
+-- target's calls need, which is the convention's (`Spec.ABI.Convention`): a
+-- target shows that the first suffices for the second.
+------------------------------------------------------------------------
+Aligned : ℕ → ℕ → Set
+Aligned align a = Σ ℕ (λ k → a ≡ k * align)
+
+record LoaderContract (InStack : ℕ → Set) (align top : ℕ) : Set where
+  field
+    top-in-stack : InStack top
+    top-aligned  : Aligned align top
+
+-- an address at a multiple of `align` is at a multiple of what divides it
+aligned-to : ∀ {align n a} → Aligned n align → Aligned align a → Aligned n a
+aligned-to {n = n} (m , refl) (k , refl) = k * m , sym (*-assoc k m n)

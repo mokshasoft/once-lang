@@ -34,7 +34,11 @@ open import Data.List.Base using ([])
 open import Data.Bool.Base using (false)
 open import Data.Product.Base using (proj₁; _,_; _×_)
 open import Data.Empty using (⊥)
-open import Data.Nat.Properties using (*-assoc; +-comm; +-assoc; ≤-refl; ≤-reflexive; m≤m+n; *-cancelʳ-≡; +-cancelˡ-≡; +-monoʳ-<; *-monoˡ-<; m<m+n)
+open import Data.Nat.Properties using (+-comm; +-assoc; ≤-refl; ≤-reflexive; m≤m+n; *-cancelʳ-≡; +-cancelˡ-≡; +-monoʳ-<; *-monoˡ-<; m<m+n)
+open import Once.Memory.RuntimeContract using (LoaderContract; module LoaderContract; Aligned; aligned-to)
+open import Once.CCC.Target.X86-64.RuntimeParams using (loader-align)
+open import Once.Spec.ABI using (module Convention)
+open import Once.Target.X86-64.ABI using (sysv-x86-64)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Memory.HeapAddress using (HeapLocation; sucHL; heap-loc; mkHeapRef; module HeapLocation; module HeapRef)
 open HeapLocation using (heap-offset)
@@ -58,7 +62,19 @@ x86-64-frame-semantics : FrameSemantics
 x86-64-frame-semantics = Once.CCC.Target.X86-64.FrameInstantiation.x86-64-frame-semantics ι
 
 postulate
-  stack-top-in-stack : InStack X.stack-top
+  loader : LoaderContract InStack loader-align X.stack-top
+
+stack-top-in-stack : InStack X.stack-top
+stack-top-in-stack = LoaderContract.top-in-stack loader
+
+-- what the platform's loader gives is what an external call needs: a multiple
+-- of the convention's alignment…
+call-aligned : Aligned (Convention.sp-align-words sysv-x86-64 * Convention.word-bytes sysv-x86-64) loader-align
+call-aligned = 1 , refl
+
+-- …which is a whole number of words
+word-aligned : Aligned (Convention.word-bytes sysv-x86-64) loader-align
+word-aligned = aligned-to (Convention.sp-align-words sysv-x86-64 , refl) call-aligned
 
 entry-frame-x86-64 : X86Frame
 entry-frame-x86-64 = stack-addr X.stack-top stack-top-in-stack , 0
@@ -145,7 +161,7 @@ entry-view cprog = record
   -- `[0, stack-top)` is virgin — which `entry-corr.untouched` discharges from
   -- `emptyMemory`. `front-lo`: the stack top is above the heap base (D367).
   ; lo        = X.stack-top
-  ; front-lo  = m≤m+n X.heap-front X.stack-gap
+  ; front-lo  = m≤m+n X.heap-front X.stack-span
   -- D367: the heap starts one word up, so no mapped address is 0
   ; front-pos = s≤s z≤n
   ; dom-pos   = λ _ → s≤s z≤n
@@ -283,7 +299,7 @@ entry-like B = refl , refl , refl , refl , refl
              -- no register holds a literal either (D397's word range starts)
              , no-lit
              -- the loader's stack pointer is at a whole word (plan 0.111 S4)
-             , (66 + X.stack-span * 2 , cong (528 +_) (sym (*-assoc X.stack-span 2 8)))
+             , aligned-to word-aligned (LoaderContract.top-aligned loader)
   where no-ptr : ∀ (r : AbstractReg) loc
                → readReg (regs entry-s) r ≡ SV-Ptr loc → ⊥
         no-ptr Input1  loc ()

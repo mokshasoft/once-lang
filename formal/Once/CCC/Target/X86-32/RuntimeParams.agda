@@ -14,6 +14,7 @@ module Once.CCC.Target.X86-32.RuntimeParams where
 
 open import Once.Memory.RuntimeContract
 import Once.Spec.Word
+open import Data.Nat.Base using (ℕ)
 
 ------------------------------------------------------------------------
 -- X86-32 RuntimeContract
@@ -24,3 +25,10 @@ import Once.Spec.Word
 
 postulate
   x86-32-runtime : RuntimeContract (Once.Spec.Word.Width.modulus 32)
+
+-- THE PLATFORM'S STACK ALIGNMENT, in bytes (plan 0.111 S4): the stack pointer an
+-- ELF executable starts with, by the X86-32 psABI. Another format or a bare-metal
+-- start has its own; what the calls need is the convention's
+-- (`Once.Target.X86-32.ABI`), compared in `…ArchCorrectness.X86-32.Entry`.
+loader-align : ℕ
+loader-align = 16
