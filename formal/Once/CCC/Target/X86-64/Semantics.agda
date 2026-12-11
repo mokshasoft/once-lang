@@ -192,7 +192,7 @@ heap-base : Word
 heap-base = 8
 
 postulate
-  stack-span : Word         -- how far above the heap base the loader's %rsp sits
+  stack-span : Word         -- how far above the heap the loader's stack pointer sits, in 16-byte units
 
 -- D472: the region's first 64 words are the allocator record (`SMCore.rec-size`
 -- words of 8 bytes).
@@ -203,8 +203,15 @@ postulate
 heap-front : Word
 heap-front = heap-base + 64 * 8
 
+-- plan 0.111 S4 (D769): the stack pointer a loader hands over is a multiple of
+-- 16 bytes (the ELF start state of the arch's psABI), which an external callee
+-- is owed (`Spec.ABI.Call.Asks.sp-aligned`). A fact of the platform, stated in
+-- what the model assumes of the loader.
+stack-gap : Word
+stack-gap = 8 + stack-span * 16
+
 stack-top : Word            -- the %rsp the loader hands `main`
-stack-top = heap-front + stack-span
+stack-top = heap-front + stack-gap
 
 emptyRegFile : RegFile
 emptyRegFile = mkregfile 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0

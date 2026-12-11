@@ -51,14 +51,14 @@ open import Data.Product.Base using (Σ; _×_)
 open import Data.List.Base using ([])
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Sum.Base using (_⊎_)
-open import Data.Nat.Base using (suc)
+open import Data.Nat.Base using (suc; _*_)
 open import Once.CCC.Machine.FrameFree using (ImageI)
 open import Once.CCC.Machine.AllocMin using (AllocMinI)
 open import Once.CCC.Label using (LabelId; EntryId)
 open import Relation.Binary.PropositionalEquality.Core using (refl)
 
 open import Once.CCC.Machine.SMCore
-open AllocState using (next-slot; saved-frames; block-size; frame-slots)
+open AllocState using (current-frame; next-slot; saved-frames; block-size; frame-slots)
 open LocState using (halted; heapMem; stackMem; regs)
 open import Once.CCC.Machine.Locations using (ValueLocation)
 open import Once.Type using (FitsInReg)
@@ -118,6 +118,9 @@ EntryLike fs = (fpc fs ≡ 0)
              -- stored `Int` below the modulus) starts off too (`entry-flat-wf`).
              × (∀ (r : AbstractReg) {A} (p : FitsInReg A) (v : ⟦ A ⟧)
                 → readReg (regs (floc fs)) r ≡ SV-Lit p v → ⊥)
+             -- …and the frame the loader hands over is at a whole word (plan
+             -- 0.111 S4): every frame of the run then is (`FrameBounds`).
+             × Σ ℕ (λ k → FrameSemantics.frame-base FS (current-frame (falloc fs)) ≡ k * slot-size)
 
 -- …indexed by the STATIC SLOT BUDGET `B` the prologue reserved. The entry state
 -- pins `frame-slots` to it (`reach-start`), and no reachable step can move it —

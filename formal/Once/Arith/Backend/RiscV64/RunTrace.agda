@@ -42,9 +42,10 @@ ret-past s = record s { pc = suc (pc s) }
 
 -- Plan 0.111 S3b: AN EXTERNAL CALL IS THE CALLEE'S (`CPU.Callees.call-by`): the
 -- implementation's callee for the symbol, run from the call; it returns where its
--- code leaves the machine, halts it, or runs out of memory.
+-- code leaves the machine, halts it (past the call, where the abstract machine's
+-- halting SigOp stands), or runs out of memory.
 ret-call-by : Callees → List SigOpEvent → String → State → Maybe State
-ret-call-by = call-by (λ s → record s { halted = true })
+ret-call-by = call-by (λ s → record (ret-past s) { halted = true })
 
 module _ (val : XInstr → State → Reg → Word) (call : List SigOpEvent → String → State → Maybe State) where
   module RunTrace = Core.RunTrace State Program Instr (List XInstr × ℕ)

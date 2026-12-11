@@ -821,7 +821,7 @@ entry-ptr-bounds fs (_ , _ , _ , _ , _ , hemp , semp , _ , noptr , _) = record
         go r (SV-Code c)   eq rewrite eq = tt
 
 entry-flat-wf : ∀ (fs : FlatState) → EntryLike fs → FlatWF fs
-entry-flat-wf fs (_ , _ , _ , _ , _ , hemp , semp , _ , noptr , _ , nolit) = record
+entry-flat-wf fs (_ , _ , _ , _ , _ , hemp , semp , _ , noptr , _ , nolit , _) = record
   { wf-regs  = λ r → go r (readReg (regs (floc fs)) r) refl
   ; wf-heap  = λ hl → subst (svm-below _) (sym (hemp hl)) tt
   ; wf-stack = λ f k → subst (svm-below _) (sym (semp f k)) tt

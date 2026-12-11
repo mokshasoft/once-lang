@@ -85,7 +85,7 @@ open AllocState using (current-frame)
 open FrameSemantics using (frame-base)
 open import Data.Unit.Base using (tt)
 open import Data.Nat.Base using (_+_; _*_; _<_; z≤n; s≤s; suc; zero)
-open import Data.Nat.Properties using (+-comm; +-assoc; ≤-refl; ≤-reflexive; m≤m+n; *-cancelʳ-≡; +-cancelˡ-≡; +-monoʳ-<; *-monoˡ-<; m<m+n)
+open import Data.Nat.Properties using (*-assoc; +-comm; +-assoc; ≤-refl; ≤-reflexive; m≤m+n; *-cancelʳ-≡; +-cancelˡ-≡; +-monoʳ-<; *-monoˡ-<; m<m+n)
 -- D100: the assembler's precondition (distinct emitted local labels), threaded
 -- into this arch's `loader-faithful` axiom.
 import Once.CCC.Target.RiscV64.Semantics as RS
@@ -201,7 +201,7 @@ entry-view cprog = record
   -- `stack-top`, and `[0, stack-top)` is virgin — which `entry-corr.untouched`
   -- discharges from `emptyMemory`. `front-lo`: the stack top is above the heap base (D367).
   ; lo        = RS.stack-top
-  ; front-lo  = m≤m+n RS.heap-front RS.stack-span
+  ; front-lo  = m≤m+n RS.heap-front RS.stack-gap
   -- D367: the heap starts one word up, so no mapped address is 0
   ; front-pos = s≤s z≤n
   ; dom-pos   = λ _ → s≤s z≤n
@@ -214,6 +214,8 @@ entry-view cprog = record
   ; base-front = m<m+n RS.heap-base (s≤s z≤n)
   ; front-lim  = λ ()
   ; lim-lo     = λ ()
+  ; front-slotted = 65 , refl
+  ; dom-slotted   = λ {hl} _ → suc (heap-offset hl) , refl
   }
   where
     rec-above : ∀ {hl : HeapLocation} → RecDom hl → RS.heap-base < RS.heap-base + slot-to-disp (heap-offset hl)
@@ -300,6 +302,8 @@ entry-like B = refl , refl , refl , refl , refl
              , no-ptr
              , refl
              , no-lit
+             -- the loader's stack pointer is at a whole word (plan 0.111 S4)
+             , (66 + RS.stack-span * 2 , cong (528 +_) (sym (*-assoc RS.stack-span 2 8)))
   where
     no-ptr : ∀ (r : AbstractReg) (loc : _) → readReg (regs entry-s) r ≡ SV-Ptr loc → _
     no-ptr Input1  loc ()

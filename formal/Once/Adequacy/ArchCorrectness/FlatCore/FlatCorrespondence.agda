@@ -102,7 +102,7 @@ slot-size>0 = nz⇒pos slot-size
 
 open import Data.Nat using (zero; suc; _+_; _∸_; _*_; _≡ᵇ_; _≟_; _<_; _≤_; z≤n)
 open import Once.Memory.Memory using (≡ᵇ-refl; ≢⇒≡ᵇfalse)
-open import Data.Nat.Properties using (+-comm; +-assoc; +-cancelˡ-≡; +-cancelʳ-≡; *-cancelʳ-≡; m≤m+n; <-irrefl; ≤-<-trans; <-≤-trans; +-monoʳ-<; *-monoˡ-<; ≤-refl; ≤-trans; m<n⇒m<1+n; <⇒≢; m∸n+n≡m; ≤-reflexive; m<m+n; +-identityʳ; m∸n≤m; *-identityˡ; <⇒≤)
+open import Data.Nat.Properties using (*-distribʳ-+; +-comm; +-assoc; +-cancelˡ-≡; +-cancelʳ-≡; *-cancelʳ-≡; m≤m+n; <-irrefl; ≤-<-trans; <-≤-trans; +-monoʳ-<; *-monoˡ-<; ≤-refl; ≤-trans; m<n⇒m<1+n; <⇒≢; m∸n+n≡m; ≤-reflexive; m<m+n; +-identityʳ; m∸n≤m; *-identityˡ; <⇒≤)
 open import Data.Bool using (true; false; if_then_else_; _∧_)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit.Base using (⊤; tt)
@@ -176,6 +176,14 @@ open FrameSemantics FS using (Frame; frame-base; slot-addr; slot-addr-linear; sh
 -- The three laws are exactly what the extension must re-establish and what
 -- the load/store steps consume.
 ------------------------------------------------------------------------
+-- plan 0.111 S4 (D769): a whole number of words (an external callee keeps the
+-- program's memory word by word, `Spec.ABI.Call.Frame`)
+Slotted : ℕ → Set
+Slotted a = Σ ℕ (λ k → a ≡ k * slot-size)
+
+slotted-+ : ∀ {a} n → Slotted a → Slotted (a + n * slot-size)
+slotted-+ n (k , refl) = k + n , sym (*-distribʳ-+ slot-size k n)
+
 record HeapView : Set₁ where
   constructor mkHV
   field
@@ -241,6 +249,9 @@ record HeapView : Set₁ where
     -- has never gone below it (the high-water mark is at or above it)
     front-lim  : hstarted ≡ true → hfront ≤ hlim
     lim-lo     : hstarted ≡ true → hlim ≤ lo
+    -- plan 0.111 S4 (D769): the cells and the frontier are at whole words
+    front-slotted : Slotted hfront
+    dom-slotted   : ∀ {hl : HeapLocation} → HDom hl → Slotted (haddr hl)
 open HeapView
 
 -- D488 (a3): A NEW FLOOR for the stack mark (a descent): the frontier and, once
@@ -1043,6 +1054,8 @@ descend-view hv lo' _ front-lo' = record
   ; base-front = base-front hv
   ; front-lim  = front-lim hv
   ; lim-lo     = fl-lim front-lo'
+  ; front-slotted = front-slotted hv
+  ; dom-slotted   = dom-slotted hv
   }
 
 -- (No encoding-transport lemma is needed across a descent: `descend-view` copies
@@ -1915,8 +1928,14 @@ extend-view hv st n fresh {lo'} rm = record
   ; base-front = <-≤-trans (base-front hv) (m≤m+n (hfront hv) (slots n))
   ; front-lim  = fr-lim rm
   ; lim-lo     = fr-lo rm
+  ; front-slotted = slotted-+ n (front-slotted hv)
+  ; dom-slotted   = slot
   }
   where
+    slot : ∀ {hl : HeapLocation} → ExtDom hv st n hl → Slotted (ext-addr hv st hl)
+    slot {hl} (ext-old d) = subst Slotted (sym (ext-addr-old hv st hl (fresh d))) (dom-slotted hv d)
+    slot {hl} (ext-fresh req _) =
+      subst Slotted (sym (ext-addr-fresh hv st hl req)) (slotted-+ (heap-offset hl) (front-slotted hv))
     above : ∀ {hl : HeapLocation} → ExtDom hv st n hl → heap-base < ext-addr hv st hl
     above {hl} (ext-old d) =
       subst (heap-base <_) (sym (ext-addr-old hv st hl (fresh d))) (dom-above hv d)

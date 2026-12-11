@@ -74,7 +74,7 @@ open import Once.CCC.Target.X86-32.Syntax using (slot-size)
 open import Once.CCC.Target.X86-32.AbstractToX86-32 using (slot-to-disp)
 open import Data.Empty using (⊥)
 open import Data.Nat.Base using (_*_)
-open import Data.Nat.Properties using (+-comm; +-assoc; ≤-refl; ≤-reflexive; m≤m+n; *-cancelʳ-≡; +-cancelˡ-≡; +-monoʳ-<; *-monoˡ-<; m<m+n)
+open import Data.Nat.Properties using (*-assoc; +-comm; +-assoc; ≤-refl; ≤-reflexive; m≤m+n; *-cancelʳ-≡; +-cancelˡ-≡; +-monoʳ-<; *-monoˡ-<; m<m+n)
 open import Once.Adequacy.CPU.X86-32 using (arch-semantics)
 -- `val-x86-32` lives with the arith simulation on this arch (x86-64 re-exports
 -- its own from `Adequacy.CPU.X86-64`).
@@ -237,7 +237,7 @@ entry-view cprog = record
   -- `[0, stack-top)` is virgin — which `entry-corr.untouched` discharges from
   -- `emptyMemory`. `front-lo`: the stack top is above the heap base (D367).
   ; lo        = X.stack-top
-  ; front-lo  = m≤m+n X.heap-front X.stack-span
+  ; front-lo  = m≤m+n X.heap-front X.stack-gap
   -- D367: the heap starts one word up, so no mapped address is 0
   ; front-pos = s≤s z≤n
   ; dom-pos   = λ _ → s≤s z≤n
@@ -250,6 +250,8 @@ entry-view cprog = record
   ; base-front = m<m+n X.heap-base (s≤s z≤n)
   ; front-lim  = λ ()
   ; lim-lo     = λ ()
+  ; front-slotted = 65 , refl
+  ; dom-slotted   = λ {hl} _ → suc (heap-offset hl) , refl
   }
   where
     rec-above : ∀ {hl : HeapLocation} → RecDom hl → X.heap-base < X.heap-base + slot-to-disp (heap-offset hl)
@@ -372,6 +374,8 @@ entry-like B = refl , refl , refl , refl , refl
              , refl
              -- no register holds a literal either (D397's word range starts)
              , no-lit
+             -- the loader's stack pointer is at a whole word (plan 0.111 S4)
+             , (68 + X.stack-span * 4 , cong (272 +_) (sym (*-assoc X.stack-span 4 4)))
   where no-ptr : ∀ (r : AbstractReg) loc
                → readReg (regs entry-s) r ≡ SV-Ptr loc → ⊥
         no-ptr Input1  loc ()
