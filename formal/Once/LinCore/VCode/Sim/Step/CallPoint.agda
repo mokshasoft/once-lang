@@ -36,7 +36,7 @@ module Once.LinCore.VCode.Sim.Step.CallPoint
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; Bt)
+open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; Bt; LTy; _⊕t_)
 open import Once.LinCore.Image.Machine fmt bw
 open import Once.LinCore.Image.Run fmt ans bw using (Ret)
 open import Once.LinCore.Image.Configurations fmt bw using (_∣_; _∥_; Slots; Stk; _∷ˢ_; see)
@@ -63,7 +63,7 @@ module SC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open At U ncty using (VLow; vlow; module VLow; Next; module Next; callJNext; codeOf)
   open Lowering U ncty using (callJ; lowC)
   open Rel {FS} U wordOf using (W)
-  open VRelW {FS} U wordOf using (VV; vbase)
+  open VRelW {FS} U wordOf using (VV)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; gets; set; Mem; module Mem)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState)
   open Once.LinCore.VCode.Sim.Names.N fmt ans bw {FS} ldConst using (Below; freshV-ge; freshV-below; gets-sets-fresh)
@@ -72,13 +72,18 @@ module SC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Sim.FreeKeepsWords.N fmt ans bw {FS} U wordOf ldConst using (OffE; OffS; envN-frame; stkN-frame)
   open Once.LinCore.VCode.Sim.FreeKeepsReturnStack.K fmt ans bw {FS} ds f ldConst fr wordOf using (OffR; kr-frame)
 
+  -- (T3b S6a, D768) a result of one word: an `Int` (the op form's arms), a `Unit + Unit` (the case form's)
+  data OneW : LTy → Set where
+    ow-int  : OneW (Bt int)
+    ow-bool : OneW (One ⊕t One)
+
   -- ★ a related call point, the caller's side
-  record AtCall {E Es S U′ A} (κ : Key (bsig (just E) A (Bt int))) (k : Codeᴵ (E ∷ Es ∣ Bt int ∷ S) U′) (r : Ret U′ T₀)
+  record AtCall {E Es S U′ A B} (κ : Key (bsig (just E) A B)) (k : Codeᴵ (E ∷ Es ∣ B ∷ S) U′) (r : Ret U′ T₀)
                 (es : Slots (E ∷ Es)) (v : MV A) (os : Stk S) (σ : VState) (θ : Id → ℕ) : Set where
     field
       g    : CanonicalName
       -- (D700) the callee: the universe's block, called by its index's name
-      κ∈   : (bsig (just E) A (Bt int) , κ) ∈ allK U
+      κ∈   : (bsig (just E) A B , κ) ∈ allK U
       g-at : g ≡ nameOf (idx κ∈)
       aE aV : Nm
       c    : ℕ
@@ -86,20 +91,21 @@ module SC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       at-code : VState.code σ ≡ vcall g (aE ++ aV) (c ∷ []) ⨾ cK
       argE : ValN (rdOf θ σ) (VState.env σ) aE (see es)
       argV : ValN (rdOf θ σ) (VState.env σ) aV v
-      -- whatever the callee leaves, framed off the caller's other values, the result at `c`
-      after : ∀ (x : ⟦ int ⟧b) (m′ : Mem) {L} n′
+      -- whatever the callee leaves, framed off the caller's other values, the result (any value whose words
+      -- are one word `w`, whatever the memory) at `c`
+      after : ∀ (x : MV B) (w : W) → (∀ {R} → VV R x (w ∷ [])) → (m′ : Mem) → ∀ {L} n′
             → Frm (heapOf σ) (LocState.heapMem (Mem.loc m′)) (Mem.alloc (VState.vmem σ)) (Mem.alloc m′) L
             → OffE θ L es → OffS θ L os → OffR θ L r → LocState.halted (Mem.loc m′) ≡ false
-            → VRelated k r (es ∥ mbase x ∷ˢ os) n′
-                (vstate (VState.frame σ) (VState.blocks σ) cK (set (VState.env σ) c (wordOf {int} x)) m′ (VState.stack σ))
+            → VRelated k r (es ∥ x ∷ˢ os) n′
+                (vstate (VState.frame σ) (VState.blocks σ) cK (set (VState.env σ) c w) m′ (VState.stack σ))
       -- (D705) the ids' places are the caller's
-      after-θ : ∀ (x : ⟦ int ⟧b) (m′ : Mem) {L} n′ fm oe os′ or hm′ → VRelated.v-θ (after x m′ {L} n′ fm oe os′ or hm′) ≡ θ
+      after-θ : ∀ (x : MV B) w (vv : ∀ {R} → VV R x (w ∷ [])) (m′ : Mem) {L} n′ fm oe os′ or hm′ → VRelated.v-θ (after x w vv m′ {L} n′ fm oe os′ or hm′) ≡ θ
 
-  at-call : ∀ {E Es S U′ A} {κ : Key (bsig (just E) A (Bt int))} {k : Codeᴵ (E ∷ Es ∣ Bt int ∷ S) U′} {r : Ret U′ T₀}
+  at-call : ∀ {E Es S U′ A B} {κ : Key (bsig (just E) A B)} {k : Codeᴵ (E ∷ Es ∣ B ∷ S) U′} {r : Ret U′ T₀}
               {es : Slots (E ∷ Es)} {v : MV A} {os : Stk S} {n σ}
-          → flatK? κ ≡ nothing
+          → OneW B → flatK? κ ≡ nothing
           → (V : VRelated (call κ ⨾ k) r (es ∥ v ∷ˢ os) n σ) → AtCall κ k r es v os σ (VRelated.v-θ V)
-  at-call {E = E} {Es = Es} {κ = κ} {k = k} {es = es} {v} {os} {σ = σ} nf
+  at-call {E = E} {Es = Es} {κ = κ} {k = k} {es = es} {v} {os} {σ = σ} ow-int nf
     record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow ((nE ∷ nEs) ∥ₙ (nV ∷ nOs)) (ei , ec) kk kg σL fi)
            ; v-here = (hc , hb , hf , (pe , (pV , pOs)) , ((bE , bEs) , (bV , bOs))) ; v-kr = kr ; v-run = ru } =
     record
@@ -107,19 +113,48 @@ module SC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       ; at-code = trans hc (trans (cong (λ q → proj₁ (callJ nm κ (idx ei) K σL q)) nf) (Next.at Nx))
       ; argE = envN-see nE nEs es pe
       ; argV = pV
-      ; after = λ x m′ {L} n′ fm oe os′ or hm′ → record
+      ; after = λ x w vv m′ {L} n′ fm oe os′ or hm′ → record
           { v-θ    = θ
           ; v-pt   = vp-low ρ (Next.L′ Nx)
           ; v-here = refl , hb , hf
-                   , ( envN-sets c₀ (c₀ ∷ []) (wordOf {int} x ∷ []) (nE ∷ nEs) es ((bE , bEs)) (freshV-ge 1 c₀)
+                   , ( envN-sets c₀ (c₀ ∷ []) (w ∷ []) (nE ∷ nEs) es ((bE , bEs)) (freshV-ge 1 c₀)
                          (envN-frame fm (nE ∷ nEs) es oe pe)
-                     , ( (wordOf {int} x ∷ [] , gets-sets-fresh (VState.env σ) 1 c₀ (wordOf {int} x ∷ []) refl , vbase)
-                       , stkN-sets c₀ (c₀ ∷ []) (wordOf {int} x ∷ []) nOs os bOs (freshV-ge 1 c₀) (stkN-frame fm nOs os os′ pOs) ) )
+                     , ( (w ∷ [] , gets-sets-fresh (VState.env σ) 1 c₀ (w ∷ []) refl , vv)
+                       , stkN-sets c₀ (c₀ ∷ []) (w ∷ []) nOs os bOs (freshV-ge 1 c₀) (stkN-frame fm nOs os os′ pOs) ) )
                    , ( belowA-up {c = c₀} {Ts = E ∷ Es} (nE ∷ nEs) (bE , bEs) up
                      , (freshV-below 1 c₀ , belowA-up {c = c₀} nOs bOs up) )
           ; v-kr   = subst (λ κ′ → KR _ _ κ′ _ _) (sym (Next.kk Nx)) (kr-frame fm or kr)
           ; v-run  = hm′ }
-      ; after-θ = λ x m′ {L} n′ fm oe os′ or hm′ → refl }
+      ; after-θ = λ x w vv m′ {L} n′ fm oe os′ or hm′ → refl }
+    where
+      c₀ = St.fresh σL
+      nm = (nE ∷ nEs) ∥ₙ (nV ∷ nOs)
+      K = λ nm′ σ′ → lowC nm′ k ec kk σ′
+      -- (G1) not a flat copy: the call's code (over variables, D700)
+      Nx = callJNext F nm κ (idx ei) ec kg σL nothing (subst (λ q → Fin σL (proj₂ (callJ nm κ (idx ei) K σL q)) F) nf fi)
+      up : c₀ ≤ suc c₀
+      up = Data.Nat.Properties.n≤1+n c₀
+  at-call {E = E} {Es = Es} {κ = κ} {k = k} {es = es} {v} {os} {σ = σ} ow-bool nf
+    record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow ((nE ∷ nEs) ∥ₙ (nV ∷ nOs)) (ei , ec) kk kg σL fi)
+           ; v-here = (hc , hb , hf , (pe , (pV , pOs)) , ((bE , bEs) , (bV , bOs))) ; v-kr = kr ; v-run = ru } =
+    record
+      { g = _ ; κ∈ = ei ; g-at = refl ; aE = nE ; aV = nV ; c = c₀ ; cK = codeOf F (Next.L′ Nx)
+      ; at-code = trans hc (trans (cong (λ q → proj₁ (callJ nm κ (idx ei) K σL q)) nf) (Next.at Nx))
+      ; argE = envN-see nE nEs es pe
+      ; argV = pV
+      ; after = λ x w vv m′ {L} n′ fm oe os′ or hm′ → record
+          { v-θ    = θ
+          ; v-pt   = vp-low ρ (Next.L′ Nx)
+          ; v-here = refl , hb , hf
+                   , ( envN-sets c₀ (c₀ ∷ []) (w ∷ []) (nE ∷ nEs) es ((bE , bEs)) (freshV-ge 1 c₀)
+                         (envN-frame fm (nE ∷ nEs) es oe pe)
+                     , ( (w ∷ [] , gets-sets-fresh (VState.env σ) 1 c₀ (w ∷ []) refl , vv)
+                       , stkN-sets c₀ (c₀ ∷ []) (w ∷ []) nOs os bOs (freshV-ge 1 c₀) (stkN-frame fm nOs os os′ pOs) ) )
+                   , ( belowA-up {c = c₀} {Ts = E ∷ Es} (nE ∷ nEs) (bE , bEs) up
+                     , (freshV-below 1 c₀ , belowA-up {c = c₀} nOs bOs up) )
+          ; v-kr   = subst (λ κ′ → KR _ _ κ′ _ _) (sym (Next.kk Nx)) (kr-frame fm or kr)
+          ; v-run  = hm′ }
+      ; after-θ = λ x w vv m′ {L} n′ fm oe os′ or hm′ → refl }
     where
       c₀ = St.fresh σL
       nm = (nE ∷ nEs) ∥ₙ (nV ∷ nOs)
