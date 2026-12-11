@@ -15,10 +15,14 @@
 
 module Once.Adequacy.CPU.Implements where
 
+open import Data.List.Base using (map)
+open import Data.List.Relation.Unary.All using (All)
+open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 open import Once.Spec.ABI using (Machine; Convention)
 open import Once.Spec.Numerics using (TargetNum)
-open import Once.Spec.Signature using (Signature)
+open import Once.Spec.Signature using (Signature; module Decl)
+open import Once.Name using (showCanonical; WordName)
 open import Once.Spec.Signature using (WellFormed)
 open import Once.IR.Semantics.Trace using (Interp)
 open import Once.Adequacy.SpecInterp using (toInterp)
@@ -30,6 +34,8 @@ record Implements {Reg : Set} {M : Machine Reg} {κ : Convention Reg} {tn : Targ
                   (ι : Interp) (cs : ImplCallees M κ tn) : Set where
   field
     well-formed : WellFormed (ImplCallees.signature cs)
+    distinct    : Unique (map (λ d → showCanonical (Decl.name d)) (ImplCallees.signature cs))
+    words       : All (λ d → WordName (Decl.name d)) (ImplCallees.signature cs)
     meaning     : Once.Spec.Observation.Interp (ImplCallees.signature cs)
     at-meaning  : ι ≡ toInterp tn (ImplCallees.signature cs) well-formed meaning
     conforms    : Once.Spec.ABI.Conform.Conforms (ImplCallees.signature cs) M κ tn meaning (ImplCallees.callees cs)

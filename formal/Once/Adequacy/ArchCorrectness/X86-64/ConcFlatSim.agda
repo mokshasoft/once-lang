@@ -69,6 +69,9 @@ import Once.Adequacy.CPU.X86-64.ABIMachine
 import Once.Memory.RuntimeContract
 import Once.CCC.Target.X86-64.RuntimeParams
 import Once.Adequacy.CPU.Implements
+import Once.Adequacy.ArchCorrectness.FlatCore.ExternalDeclared
+open import Once.CCC.FrameSemantics using (fs-numerics)
+open import Once.Target.Arch using (x86-64; arch-numerics)
 module Once.Adequacy.ArchCorrectness.X86-64.ConcFlatSim (o : CanonicalName)
   (FS : FrameSemantics)
   (word-eq : frame-word FS ≡ slot-size)
@@ -96,6 +99,8 @@ module Once.Adequacy.ArchCorrectness.X86-64.ConcFlatSim (o : CanonicalName)
   -- plan 0.111 S4 (c): a frame is in the stack's region, and aligned as the convention asks
   (in-stack : ∀ f → FrameSemantics.frame-base FS f ≤ Once.Memory.RuntimeContract.RuntimeContract.stack-upper Once.CCC.Target.X86-64.RuntimeParams.x86-64-runtime)
   (align-eq : suc (FrameSemantics.frame-align FS) ≡ 2)
+  -- …and its numerics are the target's
+  (num-eq : fs-numerics FS ≡ arch-numerics x86-64)
   (out-range : ∀ {hv : FC.FlatCorrespondence.HeapView FS word-eq}
                  (prog : AbstractTrace) (fs : FlatMachine.FlatState {FS}) (s : X.State)
              → RL.RunLow o FS slot-size word-eq prog fs
@@ -138,6 +143,7 @@ module Once.Adequacy.ArchCorrectness.X86-64.ConcFlatSim (o : CanonicalName)
 
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Maybe.Properties using (just-injective)
+open import Data.Product.Base using (proj₁; proj₂)
 open import Data.Bool using (true; false)
 import Data.Bool
 import Data.Unit
@@ -190,7 +196,11 @@ open import Once.Adequacy.CPU.X86-64 using (block-env-hit; block-env-sound)
 open import Once.Adequacy.RewriteOwned using (BlockOf; is-block; block-not-in-memory)
 import Once.Adequacy.ArchCorrectness.X86-64.ArithFrame as AF
 import Once.Adequacy.ArchCorrectness.X86-64.ExternalCall as XCall
-module XC = XCall o FS word-eq fmt-eq align-eq in-stack using (pre-at; typed; external-call; module Owed64)
+open import Once.Adequacy.CPU.X86-64.ABIMachine using (machine)
+open import Once.Target.X86-64.ABI using (sysv-x86-64)
+open import Once.Adequacy.CPU.Callees using (module ImplCallees)
+open import Once.Adequacy.ArchCorrectness.FlatCore.ExternalMeant FS machine sysv-x86-64 (arch-numerics x86-64) using (Meant)
+module XC = XCall o FS word-eq fmt-eq align-eq in-stack using (pre-at; typed; external-call)
 import Once.Spec.Signature as S
 open import Once.Adequacy.CPU.Callees using (callee-at)
 open import Once.IR.Semantics.Event using (toEvent)
@@ -740,18 +750,27 @@ postulate
                           -- plan 0.111 S2.4 (D769): read at the call itself, past
                           -- the move into `rsi` (`ext-pre-x86-64`)
                           → ev (once-symbol-path (SigOpInfo.name si)) (ext-pre-x86-64 si s) ≡ event-of (instr-sigop si) fs
-  -- plan 0.111 S4 (c): the DECLARATION's half of the call (`ExternalOwed.Meant`):
-  -- the callee reached is the declared one, and the abstract machine's answer is
-  -- what it is declared to give. The caller's half is proved (`ExternalCaller`).
-  external-sigop-declared : ∀ {hv : HeapView} (env : RTx.RunTrace.ArithEnv val-x86-64 (RTx.ret-call-by callees))
-                              prog fs s {A b} (si : SigOpInfo A (S.⌜_⌝ {0} b))
-                          → RunLow prog fs → x86-64-arith-table prog env
-                          → External (sem si)
-                          → CompiledCorr hv prog fs s
-                          → fetch prog (fpc fs) ≡ just (instr-sigop si)
-                          → ∀ x → Once.CCC.Machine.SMCore.AbstractExec.decode-at {FS} (SigOpInfo.baseA si) (readReg (regs (floc fs)) Input1) (floc fs) ≡ just x
-                          → XC.Owed64.Meant hv fs (ext-pre-x86-64 si s) b si
-                              (callee-at callees (Data.List.map (toEvent binary64) (LocState.ev-log (floc fs))) (once-symbol-path (SigOpInfo.name si))) x
+
+-- plan 0.111 S4 (c): the DECLARATION's half of the call (`ExternalMeant.Meant`): the
+-- op is declared (the table's last conjunct), so the callee reached is the declared
+-- one, and the abstract machine's answer is what it is declared to give
+-- (`ExternalDeclared`, from `Implements`). The caller's half: `ExternalCaller`.
+private
+  module I = Once.Adequacy.CPU.Implements.Implements implements
+  module Decl64 = Once.Adequacy.ArchCorrectness.FlatCore.ExternalDeclared FS machine sysv-x86-64 (arch-numerics x86-64) num-eq
+    (ImplCallees.signature callees) I.well-formed I.meaning I.distinct I.words I.at-meaning (ImplCallees.callees callees) I.conforms
+    using (declared; declared-meant)
+
+external-sigop-declared : ∀ env prog fs s {A b} (si : SigOpInfo A (S.⌜_⌝ {0} b))
+                        → x86-64-arith-table prog env
+                        → External (sem si)
+                        → fetch prog (fpc fs) ≡ just (instr-sigop si)
+                        → ∀ x → Once.CCC.Machine.SMCore.AbstractExec.decode-at {FS} (SigOpInfo.baseA si) (readReg (regs (floc fs)) Input1) (floc fs) ≡ just x
+                        → Meant (floc fs) (ext-pre-x86-64 si s) b si
+                            (callee-at callees (Data.List.map (toEvent binary64) (LocState.ev-log (floc fs))) (once-symbol-path (SigOpInfo.name si))) x
+external-sigop-declared env prog fs s si (_ , _ , _ , ext-ops) ext ftq =
+  Decl64.declared-meant si
+    (Decl64.declared si (subst (λ i → DeclaredIn (Once.IR.Semantics.Trace.Interp.sig i) si) I.at-meaning (proj₂ (ext-ops si (fpc fs) ext ftq))))
 
 -- plan 0.111 S4 (D769): the contract the engine asks for. (a) `env sym ≡
 -- nothing` is the file's table at this SigOp (an external SigOp names no
@@ -779,7 +798,7 @@ external-sigop-contract {hv} ev env prog fs s si rl e tab@(_ , _ , _ , miss) ext
        → hfront hv + C.FlatCorrespondence.slots (sigop-need si) ≤ xrreg s rsp
        → Data.Maybe.Relation.Unary.All.All (CompiledCorr hv prog (flat-exec-instr (instr-sigop si) prog fs))
            (RTx.ret-call-by callees (LocState.ev-log (floc fs)) (once-symbol-path (SigOpInfo.name si)) (ext-pre-x86-64 si s))
-    at si (b , refl) ext ftq rm = XC.external-call si rl run ftq ext cc rm (external-sigop-declared env prog fs s si rl tab ext cc ftq)
+    at si (b , refl) ext ftq rm = XC.external-call si rl run ftq ext cc rm (external-sigop-declared env prog fs s si tab ext ftq)
 
 ------------------------------------------------------------------------
 -- Plan 0.129 B5: THE LOOKUP HALF IS A THEOREM. A compiler-owned SigOp of the

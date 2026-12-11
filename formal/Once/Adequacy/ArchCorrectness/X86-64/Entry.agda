@@ -97,7 +97,7 @@ open FlatMachine {x86-64-frame-semantics} using (mkFlat)
 
 open import Once.Adequacy.ArchCorrectness.X86-64.ConcFlatSim o
   x86-64-frame-semantics refl refl refl (λ si → refl)
-  (RB.frame-range o ι) (RB.in-stack o ι) refl x86-64-reg-range
+  (RB.frame-range o ι) (RB.in-stack o ι) refl refl x86-64-reg-range
   (RB.LitFits.tag-fits x86-64-lit-fits) (RB.lit-fits o ι) (RB.float-fits o ι) callees implements
   using (module RunContext′; module FlatSimulation)
 open FlatSimulation.C using ()

@@ -137,6 +137,7 @@ module Once.Adequacy.ArchCorrectness.X86-32.ConcFlatSim (o : CanonicalName)
 
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Maybe.Properties using (just-injective)
+open import Data.Product.Base using (proj₁; proj₂)
 open import Data.Bool using (true; false)
 import Data.Bool
 import Data.Unit

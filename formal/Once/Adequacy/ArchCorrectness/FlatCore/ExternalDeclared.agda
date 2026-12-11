@@ -15,7 +15,8 @@ open import Data.List.Base using (map)
 open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
 open import Relation.Binary.PropositionalEquality using (_≡_)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi; module FrameSemantics)
-open import Once.Name using (showCanonical)
+open import Data.List.Relation.Unary.All using (All)
+open import Once.Name using (showCanonical; WordName)
 open import Once.Spec.ABI using (Machine; Convention; module Machine; module Call)
 open import Once.Spec.Numerics using (TargetNum; module TargetNum)
 open import Once.Spec.Signature using (Signature; WellFormed; module Decl)
@@ -27,7 +28,7 @@ module Once.Adequacy.ArchCorrectness.FlatCore.ExternalDeclared
   (FS : FrameSemantics) {Reg : Set} (M : Machine Reg) (κ : Convention Reg) (tn : TargetNum)
   (num-eq : fs-numerics FS ≡ tn)
   (Sg : Signature) (wf : WellFormed Sg) (J : Obs.Interp Sg)
-  (uniq : Unique (map (λ d → showCanonical (Decl.name d)) Sg))
+  (uniq : Unique (map (λ d → showCanonical (Decl.name d)) Sg)) (words : All (λ d → WordName (Decl.name d)) Sg)
   (at-meaning : FrameSemantics.fs-interp FS ≡ toInterp tn Sg wf J)
   (cs : Conform.Callees Sg M κ tn) (conforms : Conform.Conforms Sg M κ tn J cs)
   where
@@ -35,6 +36,7 @@ module Once.Adequacy.ArchCorrectness.FlatCore.ExternalDeclared
 open import Data.Empty using (⊥-elim)
 open import Data.List.Membership.Propositional using (_∈_)
 import Data.List.Relation.Unary.AllPairs as AllPairs
+import Data.List.Relation.Unary.All as All
 import Data.List.Relation.Unary.AllPairs.Properties as AllPairs
 open import Data.Maybe.Base using (just; nothing)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
@@ -52,6 +54,12 @@ open import Once.Type using (FitsInReg; fits-int; fits-float; fits-in-reg?)
 open import Once.Type.Core using (isVoid?; isUnit?)
 open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo; SigOpSem; mk-info'; ffiV; callsV)
 open import Once.Arith.SigOp.Builders using (arrow-sem-eff)
+import Once.SigOp.Declared
+open Once.SigOp.Declared using (DeclaredIn; constant; function)
+open import Once.Contract using (ISig)
+open import Once.Adequacy.SpecFront.Render using (render-inj)
+open import Once.Core.Decl using (toISig)
+import Once.Spec.Grade as G′
 open SigOpInfo using (name; sem)
 open import Once.Semantics.Machine using (module Value)
 open Value using (⟦_⟧)
@@ -61,7 +69,7 @@ open import Once.IR.Semantics.Event using (toEvent)
 open import Once.IR.Semantics.Trace using (calls; callOp; callKey)
 import Once.IR.Semantics.Trace as Tr
 import Once.Spec.Signature as S
-open S using (BTy; _∶_; constant; operation; argAt; NotEmpty; OneName; op)
+open S using (BTy; _∶_; operation; argAt; NotEmpty; OneName; op)
 open import Once.Spec.Core.Program Sg using (noVars)
 open import Once.CCC.Machine.SMCore using (LocState; module LocState; StoredValue; SV-Lit; SV-Tag; SV-Code; SV-Ptr; readReg; Input1; sv-as-loc; module AbstractExec)
 open LocState using (regs; ev-log)
@@ -80,14 +88,14 @@ open Machine M using (State)
 open Call M κ tn using (Asks; F)
 private
   module R = Once.Adequacy.CPU.DeclaredReads Sg wf J uniq tn using (ι; constant-read; value-read; operation-call; operation-read)
-  module G = Once.Adequacy.SpecSig Sg wf J uniq tn noVars using (ev-val; wf-at; ⌞⌟-void; ⌞⌟-unit)
+  module G = Once.Adequacy.SpecSig Sg wf J uniq tn noVars using (ev-val; mem-view; wf-at; ⌞⌟-void; ⌞⌟-unit)
 
 ty : BTy → Type
 ty = S.⌜_⌝ {0}
 
 -- AN OP IS DECLARED: its name is a declaration's, its types and its form that declaration's
 data Declared {A B} (si : SigOpInfo A B) : Set where
-  d-constant  : ∀ {b} → (name si ∶ constant b) ∈ Sg → A ≡ T.Unit → B ≡ ty b → sem si ≡ ffiV → Declared si
+  d-constant  : ∀ {b} → (name si ∶ S.constant b) ∈ Sg → A ≡ T.Unit → B ≡ ty b → sem si ≡ ffiV → Declared si
   d-value     : ∀ {a q b} → (name si ∶ S.value a q b) ∈ Sg → A ≡ ty (argAt q a) → B ≡ ty b → sem si ≡ ffiV → Declared si
   d-operation : ∀ {a q b} → (name si ∶ operation a q b) ∈ Sg → A ≡ ty (argAt q a) → B ≡ ty b
               → sem si ≡ arrow-sem-eff (isVoid? B) (isUnit? B) → Declared si
@@ -124,6 +132,46 @@ private
 
   inhabited-void : ∀ {b} → NotEmpty b → b ≢ S.void
   inhabited-void ne refl = ne
+
+private
+  not-arrow : ∀ b {D k E} → ty b ≢ (D T.⇒[ k ] E)
+  not-arrow S.unit    ()
+  not-arrow S.void    ()
+  not-arrow S.int     ()
+  not-arrow S.float   ()
+  not-arrow (_ S.* _) ()
+  not-arrow (_ S.+ _) ()
+
+  not-base : ∀ {X D k E} → Base ∅ₖ X → (D T.⇒[ k ] E) ≢ X
+  not-base (b-var {i = ()} _)
+  not-base b-Unit    ()
+  not-base b-Void    ()
+  not-base b-Int     ()
+  not-base b-Float   ()
+  not-base (b-* _ _) ()
+  not-base (b-+ _ _) ()
+
+  -- an op declared in Σ's table is declared by Σ
+  by-decl : ∀ {A B} {si : SigOpInfo A B} t → (name si ∶ t) ∈ Sg → Once.SigOp.Declared.Form si S.⌜ t ⌝ᵈ → Declared si
+  by-decl (S.constant b)            m (constant e _ a s)    = d-constant m a (sym e) s
+  by-decl (S.constant b)            m (function e _ _)      = ⊥-elim (not-arrow b e)
+  by-decl (S.value a q b)         m (constant e bB _ _)   = ⊥-elim (not-base bB e)
+  by-decl (S.value a G′.Zero b)   m (function refl x s)   = d-value m x refl s
+  by-decl (S.value a G′.One b)    m (function refl x s)   = d-value m x refl s
+  by-decl (S.value a G′.Many b)   m (function refl x s)   = d-value m x refl s
+  by-decl (operation a q b)       m (constant e bB _ _)   = ⊥-elim (not-base bB e)
+  by-decl (operation a G′.Zero b) m (function refl x s)   = d-operation m x refl s
+  by-decl (operation a G′.One b)  m (function refl x s)   = d-operation m x refl s
+  by-decl (operation a G′.Many b) m (function refl x s)   = d-operation m x refl s
+
+  in-table : ∀ {A B} {si : SigOpInfo A B} {T} → WordName (name si) → Once.SigOp.Declared.Form si T
+           → (Σ S.Decl λ d → (d ∈ Sg) × (showCanonical (Decl.name d) ≡ showCanonical (name si)) × (S.⌜ Decl.type d ⌝ᵈ ≡ T)) → Declared si
+  in-table {si = si} w f ((c ∶ t) , m , ec , refl) =
+    by-decl t (subst (λ n → (n ∶ t) ∈ Sg) (render-inj c (name si) (All.lookup words m) w ec) m) f
+
+-- ★ what a program's table says of an op (`SigOp.Declared`) is Σ's declaration
+declared : ∀ {A B} (si : SigOpInfo A B) → DeclaredIn (toISig Sg) si → Declared si
+declared si (T , m , w , f) = in-table w f (G.mem-view m)
 
 module _ {ls : LocState FS} {s₁ : State} where
   private
@@ -227,7 +275,7 @@ module _ {ls : LocState FS} {s₁ : State} where
     ty-inj : ∀ {b b′} → ty b ≡ ty b′ → b ≡ b′
     ty-inj {b} {b′} e = trans (sym (toB-⌜⌝ b)) (trans (cong Once.Core.Decl.toB e) (toB-⌜⌝ b′))
 
-    constant-case : ∀ {c b b′} {bA : Base ∅ₖ T.Unit} {cB : Base ∅ₖ (ty b)} {x} → b ≡ b′ → (c ∶ constant b′) ∈ Sg
+    constant-case : ∀ {c b b′} {bA : Base ∅ₖ T.Unit} {cB : Base ∅ₖ (ty b)} {x} → b ≡ b′ → (c ∶ S.constant b′) ∈ Sg
                   → decode-at bA I ls ≡ just x → Meant ls s₁ b (mk-info' c ffiV bA cB) (reached c) x
     constant-case {bA = bA} {cB} {x} refl m dec =
       let (p , found) = callee-found cs h one-name m in

@@ -10,7 +10,11 @@
 module Once.Adequacy.CPU.Implementing where
 
 open import Relation.Binary.PropositionalEquality.Core using (refl)
-open import Once.Spec.Signature using (Signature; WellFormed)
+open import Data.List.Base using (map)
+open import Data.List.Relation.Unary.All using (All)
+open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
+open import Once.Name using (showCanonical; WordName)
+open import Once.Spec.Signature using (Signature; WellFormed; module Decl)
 open import Once.IR.Semantics.Trace using (Interp)
 open import Once.Target.Arch using (Arch; x86-64; x86-32; riscv64; arch-numerics)
 open import Once.Target.ABI using (convention)
@@ -25,10 +29,11 @@ Implementing x86-64  = Implements
 Implementing x86-32  = Implements
 Implementing riscv64 = Implements
 
-implementing-at : (arch : Arch) (Σ : Signature) (wf : WellFormed Σ) (J : Once.Spec.Observation.Interp Σ)
+implementing-at : (arch : Arch) (Σ : Signature) (wf : WellFormed Σ)
+                  (uq : Unique (map (λ d → showCanonical (Decl.name d)) Σ)) (kw : All (λ d → WordName (Decl.name d)) Σ) (J : Once.Spec.Observation.Interp Σ)
                   (cs : Once.Spec.ABI.Conform.Callees Σ (abi-machine arch) (convention arch) (arch-numerics arch))
                 → Once.Spec.ABI.Conform.Conforms Σ (abi-machine arch) (convention arch) (arch-numerics arch) J cs
                 → Implementing arch (toInterp (arch-numerics arch) Σ wf J) (callees-at arch Σ cs)
-implementing-at x86-64  Σ wf J cs cf = record { well-formed = wf ; meaning = J ; at-meaning = refl ; conforms = cf }
-implementing-at x86-32  Σ wf J cs cf = record { well-formed = wf ; meaning = J ; at-meaning = refl ; conforms = cf }
-implementing-at riscv64 Σ wf J cs cf = record { well-formed = wf ; meaning = J ; at-meaning = refl ; conforms = cf }
+implementing-at x86-64  Σ wf uq kw J cs cf = record { well-formed = wf ; distinct = uq ; words = kw ; meaning = J ; at-meaning = refl ; conforms = cf }
+implementing-at x86-32  Σ wf uq kw J cs cf = record { well-formed = wf ; distinct = uq ; words = kw ; meaning = J ; at-meaning = refl ; conforms = cf }
+implementing-at riscv64 Σ wf uq kw J cs cf = record { well-formed = wf ; distinct = uq ; words = kw ; meaning = J ; at-meaning = refl ; conforms = cf }

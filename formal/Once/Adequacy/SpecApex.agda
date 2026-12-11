@@ -107,6 +107,7 @@ import Once.Adequacy.SpecFront.Lits as Lits
 import Once.Adequacy.SpecFront.Denote
 import Once.Adequacy.SpecFront.Meaning
 import Once.Adequacy.SpecFront.Words as Words
+open Words using (KeysW)
 import Once.Adequacy.SpecGrammar.Written as Written
 import Once.Adequacy.SpecFront.TypedBack
 
@@ -227,7 +228,7 @@ module _ (br : Bridges) where
                  J          = Implementation.interp I
              in subst (λ x → x ⊑ behaviour (arch-numerics arch) tp′ J) (sym eqE)
                       (⊑≈-trans trans (runs (signature tp′) u wf J (calleesOf I)
-                         (implementing-at arch (signature tp′) wf J (Implementation.callees I arch) (Implementation.conforms I arch))) (means J))
+                         (implementing-at arch (signature tp′) wf (VC.SigOf.uniq u) (VC.SigOf.words u) J (Implementation.callees I arch) (Implementation.conforms I arch))) (means J))
 
       completeness : ∀ tp → src ⊢ tp → Admissible (arch-numerics arch) tp →
           Σ[ bytes ∈ List Byte ] (compile arch doOpt src ≡ just bytes)
@@ -279,7 +280,7 @@ private
     Σ[ tp′ ∈ Typed ]
       (src ⊢ tp′) × Admissible (arch-numerics arch) tp′
       × Σ[ u ∈ CB.SigView-ef m ef mt (signature tp′) ] (toISig (signature tp′) ≡ LM.moduleSig-ef ef)
-          × Unique (map rname (signature tp′))
+          × Unique (map rname (signature tp′)) × KeysW (signature tp′)
           × (∀ (J : Obs.Interp (signature tp′))
              → CB.coreTr (arch-numerics arch) (signature tp′) (CB.typedProgram-ef m ef mt hvm dist (signature tp′) u) J
                ≈ behaviour (arch-numerics arch) tp′ J)
@@ -295,7 +296,7 @@ private
            → Goal-ef arch src (PM.resolved (SS.mkModule dsR) (importedOf mm dsU)) ef mt hvm (CB.dist-ef (PM.resolved (SS.mkModule dsR) (importedOf mm dsU)) eq)
   sound-ef arch src {mm} {dsU} {dsR} pm pt rds adm (inj₂ es) eq mt (ms , mi) =
     tp′ , (mm , pt′ , pms , Dn.Denoted.denotes D) , Lits.admissible-of arch rds adm ,
-    Mn.view D , trans (sym (Dn.Denoted.sig-eq D)) (teleSig≡entrySig mt) , Dn.Denoted.uniq D , Mn.same-trace D
+    Mn.view D , trans (sym (Dn.Denoted.sig-eq D)) (teleSig≡entrySig mt) , Dn.Denoted.uniq D , Dn.Denoted.keysW D , Mn.same-trace D
     where
       module Dn = Once.Adequacy.SpecFront.Denote (arch-numerics arch)
       module Mn = Once.Adequacy.SpecFront.Meaning (arch-numerics arch)
@@ -321,9 +322,9 @@ sound-of arch src srcC (mR , mt , hvm) ts (mU , pt , rmod) adm =
        → LR.ResolvesModule (B.Source.srcImports srcC) mU mR
        → _
     at refl pm pt (LR.rm rds) =
-      let (tp′ , ⊢tp′ , adm′ , u , same , uniq , means) =
+      let (tp′ , ⊢tp′ , adm′ , u , same , uniq , words , means) =
             sound-ef arch src pm pt rds adm (Parser.extractFunctions mR) refl mt hvm
-      in tp′ , ⊢tp′ , adm′ , record { view = u ; same = same ; uniq = uniq } , means
+      in tp′ , ⊢tp′ , adm′ , record { view = u ; same = same ; uniq = uniq ; words = words } , means
 
 ------------------------------------------------------------------------
 -- The completeness bridge (plan 0.121)

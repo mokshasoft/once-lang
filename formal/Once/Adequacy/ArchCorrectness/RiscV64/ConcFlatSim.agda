@@ -158,6 +158,7 @@ open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.List using (List)
 open import Data.Product.Base using (_×_; _,_; uncurry)
 open import Data.Maybe.Properties using (just-injective)
+open import Data.Product.Base using (proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality.Core using (refl; sym; trans; cong)
 
 open import Once.CCC.Target.RiscV64.Syntax using

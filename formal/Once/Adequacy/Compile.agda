@@ -37,7 +37,8 @@ open import Data.Bool using (Bool; false; true)
 open import Data.List using (List)
 import Once.CCC.Codegen.AllocExpandClasses
 import Data.List
-open import Once.Name using (showCanonical)
+open import Once.Name using (showCanonical; WordName)
+open import Data.List.Relation.Unary.All using (All)
 open import Data.Maybe using (Maybe; just; nothing; map)
 open import Data.Maybe.Relation.Binary.Pointwise as PW using (Pointwise)
 open import Data.String using (String)
@@ -474,6 +475,7 @@ module WithCPU (arch-correct : ∀ (ι : Interp) (arch : Arch) (cs : CPU.Callees
       view : CB.SigView tp Σs                -- Σs declares the module's FFI words
       same : toISig Σs ≡ sigOfT tp           -- …and nothing else, at their types
       uniq : Unique (Data.List.map (λ d → showCanonical (Decl.name d)) Σs)   -- …each under one name
+      words : All (λ d → WordName (Decl.name d)) Σs   -- …whose parts are identifiers (plan 0.111 S4)
 
   ⟦_⟧ᵈᴵ : Arch → (tp : Typed) (Σs : Signature) → SigOf tp Σs → Obs.Interp Σs → Tr Data.Unit.⊤
   ⟦ arch ⟧ᵈᴵ tp Σs u J = CB.coreTr (arch-numerics arch) Σs (CB.typedProgram tp Σs (SigOf.view u)) J
