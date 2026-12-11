@@ -57,7 +57,7 @@ open import Once.CCC.Target.RiscV64.RuntimeParams using (rv64-runtime)
 open import Once.CCC.Target.RiscV64.Syntax using (slots; slot-size)
 open import Once.Target.RiscV64.PhysReg using (sp; a0)
 open import Once.CCC.Target.RiscV64.AbstractToRiscV using (slot-to-disp)
-open import Data.Nat.Base using (_<_)
+open import Data.Nat.Base using (_<_; _≤_)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Target.RiscV64.FrameInstantiation using () renaming (rv64-frame-semantics to rv64-frame-semantics-at)
 
@@ -131,10 +131,13 @@ SlotAddrNoWrap =
 -- is a stack address by its type (`StackAddr.in-stack`), below the platform's
 -- stack top, inside the address space (`RuntimeContract.in-space`, a clause of
 -- the accepted platform contract). So this, and no premise:
+in-stack : ∀ (f : FrameSemantics.Frame rv64-frame-semantics)
+         → FrameSemantics.frame-base rv64-frame-semantics f ≤ RuntimeContract.stack-upper rv64-runtime
+in-stack (sa , _) = proj₂ (StackSlots.StackAddr.in-stack sa)
+
 frame-range : ∀ (f : FrameSemantics.Frame rv64-frame-semantics)
             → FrameSemantics.frame-base rv64-frame-semantics f < R.W.modulus
-frame-range (sa , _) =
-  ≤-<-trans (proj₂ (StackSlots.StackAddr.in-stack sa)) (RuntimeContract.stack-in-space rv64-runtime)
+frame-range f = ≤-<-trans (in-stack f) (RuntimeContract.stack-in-space rv64-runtime)
 
 -- (2) THE ONE VALUE PREMISE (D765): the Int word `out-nz` tests is a word.
 -- `out-nz` is `sltu a0, zero, a0`, over the register as a machine word;

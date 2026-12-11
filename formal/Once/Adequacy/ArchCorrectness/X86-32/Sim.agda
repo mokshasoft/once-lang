@@ -61,7 +61,7 @@ open import Once.Adequacy.ArchCorrectness.X86-32.Entry o ι callees implements x
   using (x86-32-frame-semantics; entry-frame-x86-32; entry-regs; start-flat; entry-corr; entry-wf; entry-like)
 open import Once.Adequacy.ArchCorrectness.X86-32.ConcFlatSim o
   x86-32-frame-semantics refl refl refl (λ si → refl)
-  (RB.frame-range o ι) x86-32-reg-range
+  (RB.frame-range o ι) (RB.in-stack o ι) refl refl x86-32-reg-range
   (RB.LitFits.tag-fits x86-32-lit-fits) (RB.lit-fits o ι) (RB.float-fits o ι) callees implements
  
   using (module Dispatch′; x86-32-arith-table)

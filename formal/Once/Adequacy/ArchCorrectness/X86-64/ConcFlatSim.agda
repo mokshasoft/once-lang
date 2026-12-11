@@ -155,10 +155,10 @@ open import Once.CCC.Machine.SMCore
 open LocState using (halted; regs)
 open MemOps {FS} using (readLoc)
 open import Once.CCC.Machine.Flat
-open FlatMachine {FS}
+open FlatMachine {FS} using (FlatState; fetch; fetch-All; find-label; flat-exec-instr; module FlatState)
 open FlatState using (floc; fpc)
 import Once.CCC.Target.X86-64.Semantics as X
-open import Once.Adequacy.ArchCorrectness.X86-64.StepLemmas using (je-exec; jne-exec; land)
+open import Once.Adequacy.ArchCorrectness.X86-64.StepLemmas using (fetch-exec; exec-cmp; je-exec; jne-exec; land)
 
 -- `using`: an unrestricted application copies all of the simulation (and
 -- the correspondence it re-exports) into this interface.
@@ -168,7 +168,7 @@ module FlatSimulation = Once.Adequacy.ArchCorrectness.X86-64.FlatSimulation o FS
 open FlatSimulation
 open FlatSimulation.CompiledCorrespondence using (CompiledCorr; module CompiledCorr)
 import Once.Adequacy.ArchCorrectness.X86-64.RSigopStep
-module RSigopStep = Once.Adequacy.ArchCorrectness.X86-64.RSigopStep o FS word-eq fmt-eq rsig-eq
+module RSigopStep = Once.Adequacy.ArchCorrectness.X86-64.RSigopStep o FS word-eq fmt-eq rsig-eq using (block-step-r-sigop)
 open FlatSimulation.CompiledCorrespondence.CompiledCorr using (dataCorr; pc-off)
 open import Once.CCC.Machine.FlatStoreWF FS using
   ()
@@ -200,7 +200,8 @@ open import Once.Adequacy.CPU.X86-64.ABIMachine using (machine)
 open import Once.Target.X86-64.ABI using (sysv-x86-64)
 open import Once.Adequacy.CPU.Callees using (module ImplCallees)
 open import Once.Adequacy.ArchCorrectness.FlatCore.ExternalMeant FS machine sysv-x86-64 (arch-numerics x86-64) using (Meant)
-module XC = XCall o FS word-eq fmt-eq align-eq in-stack using (pre-at; typed; external-call)
+module XC = XCall o FS word-eq fmt-eq align-eq in-stack using (pre-at; external-call)
+import Once.Adequacy.ArchCorrectness.FlatCore.ExternalCodomain as Codomain
 import Once.Spec.Signature as S
 open import Once.Adequacy.CPU.Callees using (callee-at)
 open import Once.IR.Semantics.Event using (toEvent)
@@ -240,11 +241,13 @@ open import Data.Product.Base using (uncurry)
 -- leaves the machine running (`halted s₁ ≡ false`) cannot have been a `call-sym`,
 -- i.e. `matchCall j ≡ nothing`. (The one absurd case is `call-sym`, ruled out by
 -- the halt clash; every other instruction is `matchCall … = nothing` definitionally.)
+private
+  t≢f : true ≡ false → ⊥
+  t≢f ()
+
 nonhalt-noncall : ∀ prog s j {s₁} → X.execInstr prog s j ≡ just s₁
                 → X.State.halted s₁ ≡ false → RTx.matchCall j ≡ nothing
-nonhalt-noncall prog s (call-sym lbl) eq hnh
-  with trans (cong X.State.halted (just-injective eq)) hnh
-... | ()
+nonhalt-noncall prog s (call-sym lbl) eq hnh = ⊥-elim (t≢f (trans (cong X.State.halted (just-injective eq)) hnh))
 nonhalt-noncall prog s (mov _ _)  eq hnh = refl
 nonhalt-noncall prog s (lea _ _)  eq hnh = refl
 nonhalt-noncall prog s (add _ _)  eq hnh = refl
@@ -278,43 +281,46 @@ nonhalt-noncall prog s (call-l _) eq hnh = refl
 -- once the boolean and the fetch have been rewritten; what they say is exactly
 -- `Semantics.exec`'s five clauses, read out one branch at a time.
 ------------------------------------------------------------------------
+private
+  -- a running machine's `exec` is its step's, continued
+  exec-on : ∀ n prog s {m} → X.State.halted s ≡ false → X.step-not-halted prog s ≡ m → X.exec (suc n) prog s ≡ X.exec-cont n prog m
+  exec-on n prog s h e = trans (cong (λ b → Data.Bool.if b then just s else X.exec-cont n prog (X.step-not-halted prog s)) h) (cong (X.exec-cont n prog) e)
+
+  step-at : ∀ prog s {i m} → X.fetch prog (X.State.pc s) ≡ just i → X.execInstr prog s i ≡ m → X.step-not-halted prog s ≡ m
+  step-at prog s ftq e = trans (fetch-exec {prog} {s} ftq) e
+
+  off-end : ∀ prog s → X.fetch prog (X.State.pc s) ≡ nothing → X.step-not-halted prog s ≡ just (record s { halted = true })
+  off-end prog s e rewrite e = refl
+
 x-exec-zero : ∀ prog s → X.exec 0 prog s ≡ just s
 x-exec-zero prog s = refl
 
 x-exec-halted : ∀ n prog s → X.State.halted s ≡ true → X.exec (suc n) prog s ≡ just s
-x-exec-halted n prog s h rewrite h = refl
+x-exec-halted n prog s h = cong (λ b → Data.Bool.if b then just s else X.exec-cont n prog (X.step-not-halted prog s)) h
 
 -- past the end: the machine halts IN PLACE, so whatever `exec` lands on is halted
 x-exec-end : ∀ n prog s {s'} → X.State.halted s ≡ false
            → X.fetch prog (X.State.pc s) ≡ nothing
            → X.exec (suc n) prog s ≡ just s' → X.State.halted s' ≡ true
-x-exec-end n prog s {s'} h ftn eq =
-  sym (cong X.State.halted (just-injective (trans (sym step) eq)))
-  where step : X.exec (suc n) prog s ≡ just (record s { halted = true })
-        step rewrite h | ftn = refl
+x-exec-end n prog s h ftn eq = sym (cong X.State.halted (just-injective (trans (sym (exec-on n prog s h (off-end prog s ftn))) eq)))
 
 x-exec-stuck : ∀ n prog s j → X.State.halted s ≡ false
              → X.fetch prog (X.State.pc s) ≡ just j
              → X.execInstr prog s j ≡ nothing → X.exec (suc n) prog s ≡ nothing
-x-exec-stuck n prog s j h ftq exn rewrite h | ftq | exn = refl
+x-exec-stuck n prog s j h ftq exn = exec-on n prog s h (step-at prog s ftq exn)
 
 x-exec-step-halt : ∀ n prog s j s₁ → X.State.halted s ≡ false
                  → X.fetch prog (X.State.pc s) ≡ just j
                  → X.execInstr prog s j ≡ just s₁ → X.State.halted s₁ ≡ true
                  → X.exec (suc n) prog s ≡ just s₁
-x-exec-step-halt n prog s j s₁ h ftq exq h1 rewrite h | ftq | exq | h1 = refl
+x-exec-step-halt n prog s j s₁ h ftq exq h1 = trans (exec-on n prog s h (step-at prog s ftq exq)) (cong (λ b → Data.Bool.if b then just s₁ else X.exec n prog s₁) h1)
 
 x-exec-step-run : ∀ n prog s j s₁ → X.State.halted s ≡ false
                 → X.fetch prog (X.State.pc s) ≡ just j
                 → X.execInstr prog s j ≡ just s₁ → X.State.halted s₁ ≡ false
                 → X.exec (suc n) prog s ≡ X.exec n prog s₁
-x-exec-step-run n prog s j s₁ h ftq exq h1 rewrite h | ftq | exq | h1 = refl
+x-exec-step-run n prog s j s₁ h ftq exq h1 = trans (exec-on n prog s h (step-at prog s ftq exq)) (cong (λ b → Data.Bool.if b then just s₁ else X.exec n prog s₁) h1)
 
-private
-  t≢f : true ≡ false → ⊥
-  t≢f ()
-  n≢j : ∀ {A : Set} {x : A} → nothing ≡ just x → ⊥
-  n≢j ()
 
 ------------------------------------------------------------------------
 -- THE FLAT-MACHINE INVARIANT carried through the event-trace induction.
@@ -529,15 +535,6 @@ open FlatEventTrace {FS} using (event-of)
 -- a SigOp lowers to ONE call-by-symbol on every target, which is the whole
 -- content of the arith/external dispatch — see its `sigop-lowering`.)
 
--- `execInstr` at a memory-compare with a known read (aux helper — a
--- `rewrite` inside the deep tag-branch where-block does not abstract).
-execInstr-cmp-mi : ∀ prog (s : X.State) a v
-  → X.readMem (X.State.memory s) (X.effectiveAddr s a) ≡ just v
-  → X.execInstr prog s (cmp (mem a) (imm 0))
-    ≡ just (record s { flags = X.mkflags (v ≡ᵇ 0) (v X.<ᵇ 0) false
-                     ; pc = X.State.pc s + 1 })
-execInstr-cmp-mi prog s a v rd rewrite rd = refl
-
 -- STORE-GUARD, PROVEN UNCONDITIONALLY (2026-07-31): `writeLoc (AtDynamic hl) v ≡
 -- writeLocToHeap hl v` for every StoredValue shape, the stack pointer included.
 --
@@ -576,25 +573,42 @@ execInstr-cmp-mi prog s a v rd rewrite rd = refl
 ------------------------------------------------------------------------
 -- a concrete jump to a MISSING label HALTS (it does not get stuck), so the
 -- trace takes one step and then emits nothing.
+private
+  -- what a step leads to, when it makes no call…
+  steps-to : ∀ ev env cprog s i s' → X.State.halted s ≡ false → X.fetch cprog (X.State.pc s) ≡ just i → RTx.matchCall i ≡ nothing
+           → X.execInstr cprog s i ≡ just s' → EE.StuckAt ev env cprog s' → EE.StuckAt ev env cprog s
+  steps-to ev env cprog s i s' hs ft mc ex stuck lg =
+    let (n , e) = stuck lg in suc n , trans (RTx.RunTrace.run-events-noncall val-x86-64 (RTx.ret-call-by callees) ev env lg n cprog s i hs ft mc ex) e
+
+  -- …and a halted machine: nothing more
+  stops : ∀ ev env cprog s → X.State.halted s ≡ true → EE.StuckAt ev env cprog s
+  stops ev env cprog s hd lg = 1 , RTx.RunTrace.run-events-halted val-x86-64 (RTx.ret-call-by callees) ev env lg 0 cprog s hd
+
+  running : ∀ {hv : HeapView} {prog fs s} → CompiledCorr hv prog fs s → halted (floc fs) ≡ false → X.State.halted s ≡ false
+  running cc h = trans (C.FlatCorrespondence.FlatCorr.halt-eq (dataCorr cc)) h
+
+  jmp-missing : ∀ prog s n → X.find-label prog n ≡ nothing → X.execInstr prog s (jmp n) ≡ just (record s { halted = true })
+  jmp-missing prog s n e rewrite e = refl
+
+  not-t : ∀ b → just (Data.Bool.not b) ≡ just true → b ≡ false
+  not-t false _ = refl
+  not-t true  ()
+
+  -- the register's zero test, at the machine's register
+  areg-zf : ∀ (s : X.State) r z → FlatMachine.polar {FS} z (just (X.readReg (X.State.regs s) (Once.Adequacy.ArchCorrectness.FlatCore.RegRoles.RegRoles.areg x86-64-roles r) ≡ᵇ 0)) ≡ just true
+          → FlatMachine.polar {FS} z (just (X.readReg (X.State.regs s) (Once.CCC.Target.X86-64.AbstractToX86.reg-for r) ≡ᵇ 0)) ≡ just true
+  areg-zf s r z = subst (λ q → FlatMachine.polar {FS} z (just (X.readReg (X.State.regs s) q ≡ᵇ 0)) ≡ just true) (sym (C.reg-for-areg r))
+
 stuck-c-jmp : ∀ {hv : HeapView} ev env prog fs s m → CompiledCorr hv prog fs s
   → halted (floc fs) ≡ false
   → fetch prog (fpc fs) ≡ just (instr-ctrl (c-jmp m))
   → find-label prog m ≡ nothing
   → EE.StuckAt ev env (compile-trace prog) s
-stuck-c-jmp ev env prog fs s m cc h ftq fl-eq = λ lg →
-  2 , trans (RTx.RunTrace.run-events-noncall val-x86-64 (RTx.ret-call-by callees) ev env lg 1 (compile-trace prog) s
-               (jmp (once m)) halt-s fetch-x86 refl step-eq)
-            (RTx.RunTrace.run-events-halted val-x86-64 (RTx.ret-call-by callees) ev env lg 0 (compile-trace prog) s' refl)
-  where
-    halt-s : X.State.halted s ≡ false
-    halt-s = trans (C.FlatCorrespondence.FlatCorr.halt-eq (dataCorr cc)) h
-    fetch-x86 : X.fetch (compile-trace prog) (X.State.pc s) ≡ just (jmp (once m))
-    fetch-x86 = trans (cong (X.fetch (compile-trace prog)) (pc-off cc))
-                      (fetch-block-head prog (fpc fs) (instr-ctrl (c-jmp m)) ftq)
-    s' : X.State
-    s' = record s { halted = true }
-    step-eq : X.execInstr (compile-trace prog) s (jmp (once m)) ≡ just s'
-    step-eq rewrite find-label-none-corr prog m fl-eq = refl
+stuck-c-jmp ev env prog fs s m cc h ftq fl-eq =
+  steps-to ev env (compile-trace prog) s (jmp (once m)) (record s { halted = true }) (running cc h)
+    (trans (cong (X.fetch (compile-trace prog)) (pc-off cc)) (fetch-block-head prog (fpc fs) (instr-ctrl (c-jmp m)) ftq)) refl
+    (jmp-missing (compile-trace prog) s (once m) (find-label-none-corr prog m fl-eq))
+    (stops ev env (compile-trace prog) (record s { halted = true }) refl)
 
 
 -- the TAKEN tag branch whose label is absent: `cmp` then a `je` that halts.
@@ -606,33 +620,15 @@ stuck-c-branch-tag-zero : ∀ {hv : HeapView} ev env prog fs s m loc → Compile
   → X.readMem (X.State.memory s) (X.readReg (X.State.regs s) rdi + 0) ≡ just 0
   → find-label prog m ≡ nothing
   → EE.StuckAt ev env (compile-trace prog) s
-stuck-c-branch-tag-zero ev env prog fs s m loc cc h ftq i-eq r-eq rd fl-eq = λ lg →
-  3 , trans (RTx.RunTrace.run-events-noncall val-x86-64 (RTx.ret-call-by callees) ev env lg 2 (compile-trace prog) s
-               (cmp (mem (base+disp rdi 0)) (imm 0)) halt-s fetch-cmp refl step-cmp)
-      (trans (RTx.RunTrace.run-events-noncall val-x86-64 (RTx.ret-call-by callees) ev env lg 1 (compile-trace prog) post-cmp
-               (je (once m)) halt-s fetch-je refl step-je)
-             (RTx.RunTrace.run-events-halted val-x86-64 (RTx.ret-call-by callees) ev env lg 0 (compile-trace prog) post-je refl))
-  where
-    dc = dataCorr cc
-    halt-s : X.State.halted s ≡ false
-    halt-s = trans (C.FlatCorrespondence.FlatCorr.halt-eq dc) h
-    fetch-cmp : X.fetch (compile-trace prog) (X.State.pc s)
-              ≡ just (cmp (mem (base+disp rdi 0)) (imm 0))
-    fetch-cmp = trans (cong (X.fetch (compile-trace prog)) (pc-off cc))
-                      (fetch-block-head prog (fpc fs) (instr-ctrl (c-branch-tag-zero m)) ftq)
-    post-cmp : X.State
-    post-cmp = record s { flags = X.mkflags (0 ≡ᵇ 0) (0 X.<ᵇ 0) false
-                        ; pc = X.State.pc s + 1 }
-    step-cmp : X.execInstr (compile-trace prog) s (cmp (mem (base+disp rdi 0)) (imm 0))
-             ≡ just post-cmp
-    step-cmp = execInstr-cmp-mi (compile-trace prog) s (base+disp rdi 0) 0 rd
-    fetch-je : X.fetch (compile-trace prog) (X.State.pc post-cmp) ≡ just (je (once m))
-    fetch-je = trans (cong (λ p → X.fetch (compile-trace prog) (p + 1)) (pc-off cc))
-                     (fetch-block-2nd prog (fpc fs) (instr-ctrl (c-branch-tag-zero m)) ftq)
-    post-je : X.State
-    post-je = record post-cmp { halted = true }
-    step-je : X.execInstr (compile-trace prog) post-cmp (je (once m)) ≡ just post-je
-    step-je rewrite find-label-none-corr prog m fl-eq = refl
+stuck-c-branch-tag-zero ev env prog fs s m loc cc h ftq i-eq r-eq rd fl-eq =
+  let post = record s { flags = X.mkflags (0 ≡ᵇ 0) (0 X.<ᵇ 0) false ; pc = X.State.pc s + 1 } in
+  steps-to ev env (compile-trace prog) s (cmp (mem (base+disp rdi 0)) (imm 0)) post (running cc h)
+    (trans (cong (X.fetch (compile-trace prog)) (pc-off cc)) (fetch-block-head prog (fpc fs) (instr-ctrl (c-branch-tag-zero m)) ftq)) refl
+    (exec-cmp {compile-trace prog} {s} {mem (base+disp rdi 0)} {imm 0} rd refl)
+    (steps-to ev env (compile-trace prog) post (je (once m)) (record post { halted = true }) (running cc h)
+      (trans (cong (λ p → X.fetch (compile-trace prog) (p + 1)) (pc-off cc)) (fetch-block-2nd prog (fpc fs) (instr-ctrl (c-branch-tag-zero m)) ftq)) refl
+      (trans (je-exec {compile-trace prog} {post} {once m} refl) (cong (land post) (find-label-none-corr prog m fl-eq)))
+      (stops ev env (compile-trace prog) (record post { halted = true }) refl))
 
 
 -- D641: THE REGISTER BRANCH, TAKEN TO A MISSING LABEL: `test r,r`, then the
@@ -643,57 +639,24 @@ stuck-c-branch-reg : ∀ {hv : HeapView} ev env prog fs s r z m → CompiledCorr
   → FlatMachine.polar {FS} z (just (X.readReg (X.State.regs s) (Once.Adequacy.ArchCorrectness.FlatCore.RegRoles.RegRoles.areg x86-64-roles r) ≡ᵇ 0)) ≡ just true
   → find-label prog m ≡ nothing
   → EE.StuckAt ev env (compile-trace prog) s
-stuck-c-branch-reg ev env prog fs s r true m cc h ftq w0 fl-eq = λ lg →
-  3 , trans (RTx.RunTrace.run-events-noncall val-x86-64 (RTx.ret-call-by callees) ev env lg 2 (compile-trace prog) s
-               (test (reg R) (reg R)) halt-s fetch-test refl refl)
-      (trans (RTx.RunTrace.run-events-noncall val-x86-64 (RTx.ret-call-by callees) ev env lg 1 (compile-trace prog) post-test
-               (je (once m)) halt-s fetch-j refl step-j)
-             (RTx.RunTrace.run-events-halted val-x86-64 (RTx.ret-call-by callees) ev env lg 0 (compile-trace prog) (record post-test { halted = true }) refl))
-  where
-    R = Once.CCC.Target.X86-64.AbstractToX86.reg-for r
-    halt-s : X.State.halted s ≡ false
-    halt-s = trans (C.FlatCorrespondence.FlatCorr.halt-eq (dataCorr cc)) h
-    fetch-test : X.fetch (compile-trace prog) (X.State.pc s) ≡ just (test (reg R) (reg R))
-    fetch-test = trans (cong (X.fetch (compile-trace prog)) (pc-off cc)) (fetch-block-head prog (fpc fs) (instr-ctrl (c-branch-reg r true m)) ftq)
-    post-test : X.State
-    post-test = record s { pc = X.State.pc s + 1 ; flags = X.mkflags (X.readReg (X.State.regs s) R ≡ᵇ 0) false false }
-    fetch-j : X.fetch (compile-trace prog) (X.State.pc post-test) ≡ just (je (once m))
-    fetch-j = trans (cong (λ p → X.fetch (compile-trace prog) (p + 1)) (pc-off cc)) (fetch-block-2nd prog (fpc fs) (instr-ctrl (c-branch-reg r true m)) ftq)
-    zf1 : (X.readReg (X.State.regs s) R ≡ᵇ 0) ≡ true
-    zf1 = Data.Maybe.Properties.just-injective (subst (λ q → just (X.readReg (X.State.regs s) q ≡ᵇ 0) ≡ just true) (sym (C.reg-for-areg r)) w0)
-    jt : ∀ b → b ≡ true → X.execInstr (compile-trace prog) (record s { pc = X.State.pc s + 1 ; flags = X.mkflags b false false }) (je (once m))
-                        ≡ just (record s { pc = X.State.pc s + 1 ; flags = X.mkflags b false false ; halted = true })
-    jt .true refl = trans (je-exec {compile-trace prog} {S} {once m} refl) (cong (land S) (find-label-none-corr prog m fl-eq))
-      where S = record s { pc = X.State.pc s + 1 ; flags = X.mkflags true false false }
-    step-j : X.execInstr (compile-trace prog) post-test (je (once m)) ≡ just (record post-test { halted = true })
-    step-j = jt (X.readReg (X.State.regs s) R ≡ᵇ 0) zf1
-stuck-c-branch-reg ev env prog fs s r false m cc h ftq w0 fl-eq = λ lg →
-  3 , trans (RTx.RunTrace.run-events-noncall val-x86-64 (RTx.ret-call-by callees) ev env lg 2 (compile-trace prog) s
-               (test (reg R) (reg R)) halt-s fetch-test refl refl)
-      (trans (RTx.RunTrace.run-events-noncall val-x86-64 (RTx.ret-call-by callees) ev env lg 1 (compile-trace prog) post-test
-               (jne (once m)) halt-s fetch-j refl step-j)
-             (RTx.RunTrace.run-events-halted val-x86-64 (RTx.ret-call-by callees) ev env lg 0 (compile-trace prog) (record post-test { halted = true }) refl))
-  where
-    R = Once.CCC.Target.X86-64.AbstractToX86.reg-for r
-    halt-s : X.State.halted s ≡ false
-    halt-s = trans (C.FlatCorrespondence.FlatCorr.halt-eq (dataCorr cc)) h
-    fetch-test : X.fetch (compile-trace prog) (X.State.pc s) ≡ just (test (reg R) (reg R))
-    fetch-test = trans (cong (X.fetch (compile-trace prog)) (pc-off cc)) (fetch-block-head prog (fpc fs) (instr-ctrl (c-branch-reg r false m)) ftq)
-    post-test : X.State
-    post-test = record s { pc = X.State.pc s + 1 ; flags = X.mkflags (X.readReg (X.State.regs s) R ≡ᵇ 0) false false }
-    fetch-j : X.fetch (compile-trace prog) (X.State.pc post-test) ≡ just (jne (once m))
-    fetch-j = trans (cong (λ p → X.fetch (compile-trace prog) (p + 1)) (pc-off cc)) (fetch-block-2nd prog (fpc fs) (instr-ctrl (c-branch-reg r false m)) ftq)
-    nz0 : ∀ b → just (Data.Bool.not b) ≡ just true → b ≡ false
-    nz0 false _ = refl
-    nz0 true  ()
-    zf0 : (X.readReg (X.State.regs s) R ≡ᵇ 0) ≡ false
-    zf0 = nz0 _ (subst (λ q → just (Data.Bool.not (X.readReg (X.State.regs s) q ≡ᵇ 0)) ≡ just true) (sym (C.reg-for-areg r)) w0)
-    jt : ∀ b → b ≡ false → X.execInstr (compile-trace prog) (record s { pc = X.State.pc s + 1 ; flags = X.mkflags b false false }) (jne (once m))
-                         ≡ just (record s { pc = X.State.pc s + 1 ; flags = X.mkflags b false false ; halted = true })
-    jt .false refl = trans (jne-exec {compile-trace prog} {S} {once m} refl) (cong (land S) (find-label-none-corr prog m fl-eq))
-      where S = record s { pc = X.State.pc s + 1 ; flags = X.mkflags false false false }
-    step-j : X.execInstr (compile-trace prog) post-test (jne (once m)) ≡ just (record post-test { halted = true })
-    step-j = jt (X.readReg (X.State.regs s) R ≡ᵇ 0) zf0
+stuck-c-branch-reg ev env prog fs s r true m cc h ftq w0 fl-eq =
+  let R    = Once.CCC.Target.X86-64.AbstractToX86.reg-for r
+      post = record s { pc = X.State.pc s + 1 ; flags = X.mkflags (X.readReg (X.State.regs s) R ≡ᵇ 0) false false } in
+  steps-to ev env (compile-trace prog) s (test (reg R) (reg R)) post (running cc h)
+    (trans (cong (X.fetch (compile-trace prog)) (pc-off cc)) (fetch-block-head prog (fpc fs) (instr-ctrl (c-branch-reg r true m)) ftq)) refl refl
+    (steps-to ev env (compile-trace prog) post (je (once m)) (record post { halted = true }) (running cc h)
+      (trans (cong (λ p → X.fetch (compile-trace prog) (p + 1)) (pc-off cc)) (fetch-block-2nd prog (fpc fs) (instr-ctrl (c-branch-reg r true m)) ftq)) refl
+      (trans (je-exec {compile-trace prog} {post} {once m} (just-injective (areg-zf s r true w0))) (cong (land post) (find-label-none-corr prog m fl-eq)))
+      (stops ev env (compile-trace prog) (record post { halted = true }) refl))
+stuck-c-branch-reg ev env prog fs s r false m cc h ftq w0 fl-eq =
+  let R    = Once.CCC.Target.X86-64.AbstractToX86.reg-for r
+      post = record s { pc = X.State.pc s + 1 ; flags = X.mkflags (X.readReg (X.State.regs s) R ≡ᵇ 0) false false } in
+  steps-to ev env (compile-trace prog) s (test (reg R) (reg R)) post (running cc h)
+    (trans (cong (X.fetch (compile-trace prog)) (pc-off cc)) (fetch-block-head prog (fpc fs) (instr-ctrl (c-branch-reg r false m)) ftq)) refl refl
+    (steps-to ev env (compile-trace prog) post (jne (once m)) (record post { halted = true }) (running cc h)
+      (trans (cong (λ p → X.fetch (compile-trace prog) (p + 1)) (pc-off cc)) (fetch-block-2nd prog (fpc fs) (instr-ctrl (c-branch-reg r false m)) ftq)) refl
+      (trans (jne-exec {compile-trace prog} {post} {once m} (not-t _ (areg-zf s r false w0))) (cong (land post) (find-label-none-corr prog m fl-eq)))
+      (stops ev env (compile-trace prog) (record post { halted = true }) refl))
 
 -- …and the supply record itself. Same role as `x86-64-block-steps`: the field
 -- types come FROM the record, so an interface weakened to fit one arch breaks
@@ -756,7 +719,7 @@ postulate
 -- one, and the abstract machine's answer is what it is declared to give
 -- (`ExternalDeclared`, from `Implements`). The caller's half: `ExternalCaller`.
 private
-  module I = Once.Adequacy.CPU.Implements.Implements implements
+  module I = Once.Adequacy.CPU.Implements.Implements implements using (well-formed; meaning; distinct; words; at-meaning; conforms)
   module Decl64 = Once.Adequacy.ArchCorrectness.FlatCore.ExternalDeclared FS machine sysv-x86-64 (arch-numerics x86-64) num-eq
     (ImplCallees.signature callees) I.well-formed I.meaning I.distinct I.words I.at-meaning (ImplCallees.callees callees) I.conforms
     using (declared; declared-meant)
@@ -792,7 +755,7 @@ external-sigop-contract : ∀ {hv : HeapView} (ev : RTx.RunTrace.EvExtractor val
                                  (LocState.ev-log (FlatMachine.FlatState.floc {FS} fs)) (once-symbol-path (SigOpInfo.name si)) (ext-pre-x86-64 si s))
 external-sigop-contract {hv} ev env prog fs s si rl e tab@(_ , _ , _ , miss) ext cc ftq rm run =
   proj₁ (miss si (fpc fs) ext ftq) , external-sigop-event ev env prog fs s si rl e tab ext cc ftq
-  , at si (XC.typed (SigOpInfo.conB si)) ext ftq rm
+  , at si (Codomain.typed (SigOpInfo.conB si)) ext ftq rm
   where
     at : ∀ {A B} (si : SigOpInfo A B) → Σ S.BTy (λ b → S.⌜_⌝ {0} b ≡ B) → External (sem si) → fetch prog (fpc fs) ≡ just (instr-sigop si)
        → hfront hv + C.FlatCorrespondence.slots (sigop-need si) ≤ xrreg s rsp
@@ -905,6 +868,24 @@ arith-dispatch-run {hv} prog fs s si r int cc ftq rm h .(mk-block _ NFloat e) bo
 -- Plan 0.123 α′ (e): THE RUN HALF, from the frame lemma — the link, the halt
 -- flag and the decode come from the run, the pc from the block offsets.
 ------------------------------------------------------------------------
+private
+  arith-block-run : ∀ {hv : HeapView} prog fs s {A B} (si : SigOpInfo A B)
+                  → RunLow prog fs
+                  → Internal (sem si) → CompiledCorr hv prog fs s → fetch prog (fpc fs) ≡ just (instr-sigop si)
+                  → hfront hv + C.FlatCorrespondence.slots (sigop-need si) ≤ xrreg s rsp
+                  → LocState.halted (floc fs) ≡ false
+                  → ∀ (b : ArithBlock) → BlockOf si b → ∀ {pl : List XInstr × ℕ} → pl ≡ AE.block-payload b
+                  → CompiledCorr hv prog (flat-exec-instr (instr-sigop si) prog fs) (uncurry (dispatch-arith val-x86-64) pl s)
+  arith-block-run {hv} prog fs s si r int cc ftq rm h b bo refl =
+    sigop-arith-step prog fs s (uncurry (dispatch-arith val-x86-64) (AE.block-payload b) s) si r int (block-not-in-memory bo) cc ftq h rm
+      (arith-dispatch-run {hv} prog fs s si r int cc ftq rm h b bo) refl
+      (trans (cong suc (pc-off cc))
+             (sym (trans (blk-off-suc prog (fpc fs) (instr-sigop si) ftq)
+                         -- plan 0.111 S2.4: an internal SigOp's block is its one call
+                         (trans (cong (blk-off prog (fpc fs) +_)
+                                      (cong length (sigop-code-int int (block-answer (SigOpInfo.conB si)) (once-symbol-path (SigOpInfo.name si)))))
+                                (+-comm (blk-off prog (fpc fs)) 1)))))
+
 arith-sigop-run : ∀ {hv : HeapView} (env : RTx.RunTrace.ArithEnv val-x86-64 (RTx.ret-call-by callees)) prog fs s {A B} (si : SigOpInfo A B)
                 → RunLow prog fs
                 → x86-64-arith-table prog env
@@ -913,17 +894,9 @@ arith-sigop-run : ∀ {hv : HeapView} (env : RTx.RunTrace.ArithEnv val-x86-64 (R
                 → LocState.halted (floc fs) ≡ false
                 → ∀ (pl : List XInstr × ℕ) → env (once-symbol-path (SigOpInfo.name si)) ≡ just pl
                 → CompiledCorr hv prog (flat-exec-instr (instr-sigop si) prog fs) (uncurry (dispatch-arith val-x86-64) pl s)
-arith-sigop-run {hv} env prog fs s si r t int cc ftq rm h pl hit
-  with arith-sigop-block env prog fs si t int ftq pl hit
-... | b , bo , refl =
-  sigop-arith-step prog fs s (uncurry (dispatch-arith val-x86-64) (AE.block-payload b) s) si r int (block-not-in-memory bo) cc ftq h rm
-    (arith-dispatch-run {hv} prog fs s si r int cc ftq rm h b bo) refl
-    (trans (cong suc (pc-off cc))
-           (sym (trans (blk-off-suc prog (fpc fs) (instr-sigop si) ftq)
-                       -- plan 0.111 S2.4: an internal SigOp's block is its one call
-                       (trans (cong (blk-off prog (fpc fs) +_)
-                                    (cong length (sigop-code-int int (block-answer (SigOpInfo.conB si)) (once-symbol-path (SigOpInfo.name si)))))
-                              (+-comm (blk-off prog (fpc fs)) 1)))))
+arith-sigop-run {hv} env prog fs s si r t int cc ftq rm h pl hit =
+  let (b , bo , e) = arith-sigop-block env prog fs si t int ftq pl hit
+  in arith-block-run {hv} prog fs s si r int cc ftq rm h b bo e
 
 arith-sigop-contract : ∀ {hv : HeapView} (env : RTx.RunTrace.ArithEnv val-x86-64 (RTx.ret-call-by callees)) prog fs s {A B} (si : SigOpInfo A B)
                      → RunLow prog fs

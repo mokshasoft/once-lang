@@ -62,7 +62,7 @@ open import Once.Adequacy.ArchCorrectness.RiscV64.Entry o ι callees implements 
   using (rv64-frame-semantics; entry-frame-riscv64; entry-regs; start-flat; entry-corr; entry-wf; entry-like)
 open import Once.Adequacy.ArchCorrectness.RiscV64.ConcFlatSim o
   rv64-frame-semantics refl refl refl (λ si → refl) refl riscv64-slot-addr-no-wrap
-  (RB.frame-range o ι) riscv64-reg-range
+  (RB.frame-range o ι) (RB.in-stack o ι) refl refl riscv64-reg-range
   (RB.LitFits.tag-fits riscv64-lit-fits) (RB.lit-fits o ι) (RB.float-fits o ι) callees implements
   using (module Dispatch′; riscv64-arith-table)
 open Dispatch′ using (events-agree-start; AgreeAt)

@@ -39,7 +39,7 @@ open import Data.Maybe.Base using (Maybe; just)
 import Data.Maybe.Relation.Unary.All as MA
 open import Data.Nat.Base using (zero; _+_; _*_; s≤s; z≤n)
 open import Data.Nat.Properties using (+-comm; +-assoc; ≤-trans)
-open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Product.Base using (_,_)
 open import Data.String.Base using (String)
 open import Data.Sum.Base using (inj₁)
 open import Relation.Binary.PropositionalEquality.Core using (refl; sym; trans; cong; cong₂)
@@ -58,8 +58,6 @@ import Once.Spec.ABI
 open import Once.Spec.ABI using (place; by-ref)
 import Once.Spec.Signature as S
 open S using (BTy)
-import Once.Spec.Type as T
-open import Once.Spec.Type using (Base; ∅ₖ; b-var; b-Unit; b-Void; b-Int; b-Float; b-*; b-+)
 open import Once.Target.Arch using (arch-numerics; x86-64)
 open import Once.Target.Symbol using (once-symbol-path)
 open import Once.Target.X86-64.ABI using (sysv-x86-64)
@@ -76,6 +74,7 @@ private
 open FS64.CompiledCorrespondence using (CompiledCorr; module CompiledCorr)
 open FS64.C.FlatCorrespondence using (HeapView; module HeapView)
 
+open import Once.Adequacy.ArchCorrectness.FlatCore.ExternalCodomain using (ref-block)
 import Once.Adequacy.ArchCorrectness.FlatCore.ExternalOwed as EO
 import Once.Adequacy.ArchCorrectness.FlatCore.RunLow as RL
 private
@@ -117,16 +116,6 @@ module Owed64 = EO o FS machine sysv-x86-64 (arch-numerics x86-64) x86-64-roles 
 open Owed64 using (Steps; external)
 open import Once.Adequacy.ArchCorrectness.FlatCore.ExternalMeant FS machine sysv-x86-64 (arch-numerics x86-64) using (Meant)
 
--- a SigOp's codomain is a Spec type's
-typed : ∀ {B} → Base ∅ₖ B → Σ BTy λ b → S.⌜_⌝ {0} b ≡ B
-typed (b-var {i = ()} _)
-typed b-Unit    = S.unit , refl
-typed b-Void    = S.void , refl
-typed b-Int     = S.int , refl
-typed b-Float   = S.float , refl
-typed (b-* a b) = proj₁ (typed a) S.* proj₁ (typed b) , cong₂ T._*_ (proj₂ (typed a)) (proj₂ (typed b))
-typed (b-+ a b) = proj₁ (typed a) S.+ proj₁ (typed b) , cong₂ T._+_ (proj₂ (typed a)) (proj₂ (typed b))
-
 ------------------------------------------------------------------------
 -- THE CALL: past the move of a block answer's destination into `rsi`
 ------------------------------------------------------------------------
@@ -156,14 +145,6 @@ private
   rsi-only rf v r13 n = refl
   rsi-only rf v r14 n = refl
   rsi-only rf v r15 n = refl
-
-  ref-block : ∀ b (cB : Base ∅ₖ (S.⌜_⌝ {0} b)) → place b ≡ by-ref → block-answer cB ≡ true
-  ref-block S.unit    _ ()
-  ref-block S.void    _ ()
-  ref-block S.int     _ ()
-  ref-block S.float   _ ()
-  ref-block (_ S.* _) (b-* _ _) _ = refl
-  ref-block (_ S.+ _) (b-+ _ _) _ = refl
 
   -- the call is the last instruction of its block
   one-past : ∀ d sym (s : X.State) → suc (X.State.pc (pre-at d s)) ≡ X.State.pc s + length (ext-move d ++ XS.call-sym sym ∷ [])

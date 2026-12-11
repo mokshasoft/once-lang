@@ -188,7 +188,7 @@ open FlatMachine {x86-32-frame-semantics} using (mkFlat)
 
 open import Once.Adequacy.ArchCorrectness.X86-32.ConcFlatSim o
   x86-32-frame-semantics refl refl refl (λ si → refl)
-  (RB.frame-range o ι) x86-32-reg-range
+  (RB.frame-range o ι) (RB.in-stack o ι) refl refl x86-32-reg-range
   (RB.LitFits.tag-fits x86-32-lit-fits) (RB.lit-fits o ι) (RB.float-fits o ι) callees implements
  
   using (module RunContext′; module FlatSimulation)

@@ -159,7 +159,7 @@ asR = arch-semantics
 ------------------------------------------------------------------------
 open import Once.Adequacy.ArchCorrectness.RiscV64.ConcFlatSim o
   rv64-frame-semantics refl refl refl (λ si → refl) refl riscv64-slot-addr-no-wrap
-  (RBr.frame-range o ι) riscv64-reg-range
+  (RBr.frame-range o ι) (RBr.in-stack o ι) refl refl riscv64-reg-range
   (RBr.LitFits.tag-fits riscv64-lit-fits) (RBr.lit-fits o ι)
   (RBr.float-fits o ι) callees implements
   using (module EE; module FlatSimulation)
