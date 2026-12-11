@@ -34,13 +34,16 @@ open import Once.LinCore.CoreOpt.OpsKept fmt bw using (ops-transfer)
 open import Once.LinCore.CoreOpt.LentOpsKept fmt bw using (lent-transfer)
 open import Once.LinCore.Image.Universe fmt bw using (module Program; module Univ)
 
--- ★ both passes run as the program: against any interpretation, at every budget, from every history
-core-run : ∀ {Γ} (ds : Defs Γ) (f₀ : LTm Γ One One) (ι : Interp) (k : ℕ) (h : List SigOpEvent)
-         → run ι h (approx k (Lᶜ ⟦ coreDefs ds ⟧D (coreTm ds f₀) tt tt)) ≡ run ι h (approx k (Lᶜ ⟦ ds ⟧D f₀ tt tt))
-core-run ds f₀ ι k h = trans (lent-run (optDefs ds) (opt f₀) ι k h) (opt-run ds f₀ ι k h)
+opaque
+  unfolding coreDefs coreTm
 
--- ★ whatever holds of every op of the program holds of every op after both passes
-core-transfer : ∀ {Γ} (ds : Defs Γ) (f : LTm Γ One One) {D : Sig → Set}
-              → (∀ {s} → s ∈ Univ.ops (Program.U ds f) → D s)
-              → ∀ {s} → s ∈ Univ.ops (Program.U (coreDefs ds) (coreTm ds f)) → D s
-core-transfer ds f d = lent-transfer (optDefs ds) (opt f) (ops-transfer ds f d)
+  -- ★ both passes run as the program: against any interpretation, at every budget, from every history
+  core-run : ∀ {Γ} (ds : Defs Γ) (f₀ : LTm Γ One One) (ι : Interp) (k : ℕ) (h : List SigOpEvent)
+           → run ι h (approx k (Lᶜ ⟦ coreDefs ds ⟧D (coreTm ds f₀) tt tt)) ≡ run ι h (approx k (Lᶜ ⟦ ds ⟧D f₀ tt tt))
+  core-run ds f₀ ι k h = trans (lent-run (optDefs ds) (opt f₀) ι k h) (opt-run ds f₀ ι k h)
+
+  -- ★ whatever holds of every op of the program holds of every op after both passes
+  core-transfer : ∀ {Γ} (ds : Defs Γ) (f : LTm Γ One One) {D : Sig → Set}
+                → (∀ {s} → s ∈ Univ.ops (Program.U ds f) → D s)
+                → ∀ {s} → s ∈ Univ.ops (Program.U (coreDefs ds) (coreTm ds f)) → D s
+  core-transfer ds f d = lent-transfer (optDefs ds) (opt f) (ops-transfer ds f d)

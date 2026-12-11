@@ -64,7 +64,7 @@ open import Once.Arith.Machine.IR using (ArithBlock)
 open import Once.CCC.Codegen.AllocExpandClasses using (Alloc)
 open import Once.LinCore.Inline.Defs using (inlineDefs)
 import Once.LinCore.Core.Show
-import Once.LinCore.CoreOpt.Lifted
+import Once.LinCore.CoreOpt.Pipeline
 
 -- ★ the new image's file, by a backend at its numerics (`Compile.ImageAndFile.fileAt`: the image the
 -- proof is about, over the sources in the table's order; its externs, the image's: D466)
@@ -204,11 +204,11 @@ coreTextMain arch srcs (just (T , pm)) =
       et  = Once.LinCore.Bridge.Program.Build.exprTable fmt (Once.LinCore.Bridge.Program.Build.srcOrder fmt srcs [])
       ds  = Once.LinCore.Bridge.Program.Build.ETProg.defs et
       m   = Once.LinCore.Bridge.Program.Build.mainCore fmt (Once.LinCore.Bridge.Program.Build.ETProg.rs et) pm
-  -- the core as the bridge gives it, then after the pass the image is built from (`CoreOpt.Lifted`, D746)
+  -- the core as the bridge gives it, then after the pass the image is built from (`CoreOpt.Pipeline`: `CoreOpt.Lifted`, D746, then `CoreOpt.LentPass`, T3b S6b)
   in inj₂ (Data.String.concat
              ( "-- the bridge's core\n" ∷ Once.LinCore.Core.Show.showDefs fmt ds ∷ "main = " ∷ Once.LinCore.Core.Show.showTm fmt ds m
-             ∷ "\n\n-- after CoreOpt\n" ∷ Once.LinCore.Core.Show.showDefs fmt (Once.LinCore.CoreOpt.Lifted.optDefs fmt ds)
-             ∷ "main = " ∷ Once.LinCore.Core.Show.showTm fmt (Once.LinCore.CoreOpt.Lifted.optDefs fmt ds) (Once.LinCore.CoreOpt.Lifted.opt fmt m) ∷ "\n" ∷ []))
+             ∷ "\n\n-- after CoreOpt\n" ∷ Once.LinCore.Core.Show.showDefs fmt (Once.LinCore.CoreOpt.Pipeline.coreDefs fmt ds)
+             ∷ "main = " ∷ Once.LinCore.Core.Show.showTm fmt (Once.LinCore.CoreOpt.Pipeline.coreDefs fmt ds) (Once.LinCore.CoreOpt.Pipeline.coreTm fmt ds m) ∷ "\n" ∷ []))
 coreTextMain arch srcs nothing = inj₁ "--dump-core: the module has no main"
 
 coreTextᵛ : Arch → Bool → String ⊎ List CompiledSrc → String ⊎ String

@@ -7,7 +7,7 @@
 -- DISCHARGED: only the symbol invariants (D535) open.
 --
 -- `VCode.Image.Facts.factsV` at the shape unit's O1–O3 for the compiled program
--- (its optimised core, `CoreOpt.Lifted`'s passes over the bridge's table and main),
+-- (its optimised core, `CoreOpt.Pipeline`'s passes over the bridge's table and main),
 -- at the compiler's own block evidence (`ProgramW.blocks-all`, spelled as
 -- `VCode.Image.Equation` spells it, so the evidence is met syntactically, D748):
 --   * O1–O3 `VCode.Top.Obligations.G` (`VCode.Shape.Lowering.W`'s, in `VCode.Image.Equation`'s copy, over a
@@ -30,7 +30,7 @@ open import Once.LinCore.Compile.Loader using (bw)
 open import Once.LinCore.VCode.Apex.Image using (ImgFactsV)
 import Once.LinCore.Compile.Loader
 import Once.LinCore.Bridge.Program.Build
-import Once.LinCore.CoreOpt.Lifted
+import Once.LinCore.CoreOpt.Pipeline
 import Once.LinCore.ImageSyms
 import Once.LinCore.VCode.Apex.Image
 import Once.LinCore.VCode.Compile.Emit
@@ -56,16 +56,16 @@ factsT : Once.LinCore.ImageSyms.Inv.SymInv (fs-numerics (ArchSim.FS A)) (fs-ffi 
 factsT = Once.LinCore.VCode.Image.Facts.factsV A tbl ir bf k
   -- (O1) every key's code shaped, at the compiler's evidence
   (Once.LinCore.VCode.Top.Obligations.G.ls o (ArchSim.FS A) (ArchSim.slot-size A) (ArchSim.word-eq A)
-     (Once.LinCore.CoreOpt.Lifted.optDefs (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))))
-     (Once.LinCore.CoreOpt.Lifted.opt (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.mainCore (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.rs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)))
+     (Once.LinCore.CoreOpt.Pipeline.coreDefs (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))))
+     (Once.LinCore.CoreOpt.Pipeline.coreTm (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.mainCore (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.rs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)))
      k (Backend.reg-ops B))
   -- (O2) its returns of the key's widths
   (Once.LinCore.VCode.Top.Obligations.G.lr o (ArchSim.FS A) (ArchSim.slot-size A) (ArchSim.word-eq A)
-     (Once.LinCore.CoreOpt.Lifted.optDefs (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))))
-     (Once.LinCore.CoreOpt.Lifted.opt (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.mainCore (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.rs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)))
+     (Once.LinCore.CoreOpt.Pipeline.coreDefs (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))))
+     (Once.LinCore.CoreOpt.Pipeline.coreTm (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.mainCore (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.rs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)))
      k (Backend.reg-ops B))
   -- (O3) main's shape
   (Once.LinCore.VCode.Top.Obligations.G.sm o (ArchSim.FS A) (ArchSim.slot-size A) (ArchSim.word-eq A)
-     (Once.LinCore.CoreOpt.Lifted.optDefs (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))))
-     (Once.LinCore.CoreOpt.Lifted.opt (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.mainCore (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.rs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)))
+     (Once.LinCore.CoreOpt.Pipeline.coreDefs (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))))
+     (Once.LinCore.CoreOpt.Pipeline.coreTm (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.mainCore (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.rs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)))
      k (Backend.reg-ops B))

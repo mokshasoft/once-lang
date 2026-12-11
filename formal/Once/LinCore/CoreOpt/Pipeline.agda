@@ -19,10 +19,14 @@ open import Once.LinCore.Core.Syntax fmt using (Cx; Defs; LTm; One)
 open import Once.LinCore.CoreOpt.Lifted fmt using (opt; optDefs)
 open import Once.LinCore.CoreOpt.LentPass fmt using (lentTm; lentDefs)
 
--- the labels' bodies after both passes
-coreDefs : ∀ {Γ} → Defs Γ → Defs Γ
-coreDefs ds = lentDefs (optDefs ds)
+-- (opaque: a module that names the program compares these names, never their unfolding, which
+-- runs the passes over the program's own term; measured, `VCode.Image.Facts` over 600 s without it.
+-- Only the laws, `CoreOpt.PipelineSound` and `LentOpsKept.ops-core`, unfold them.)
+opaque
+  -- the labels' bodies after both passes
+  coreDefs : ∀ {Γ} → Defs Γ → Defs Γ
+  coreDefs ds = lentDefs (optDefs ds)
 
--- the program after both passes, at its labels
-coreTm : ∀ {Γ} → Defs Γ → LTm Γ One One → LTm Γ One One
-coreTm ds f = lentTm (coreDefs ds) (opt f)
+  -- the program after both passes, at its labels
+  coreTm : ∀ {Γ} → Defs Γ → LTm Γ One One → LTm Γ One One
+  coreTm ds f = lentTm (lentDefs (optDefs ds)) (opt f)

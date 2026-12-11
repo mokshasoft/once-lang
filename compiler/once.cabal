@@ -85,6 +85,9 @@ library
       MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict
       MAlonzo.Code.Once.LinCore.CoreOpt.KnownTag
       MAlonzo.Code.Once.LinCore.CoreOpt.Lifted
+      MAlonzo.Code.Once.LinCore.CoreOpt.LentArm
+      MAlonzo.Code.Once.LinCore.CoreOpt.LentPass
+      MAlonzo.Code.Once.LinCore.CoreOpt.Pipeline
       MAlonzo.Code.Once.LinCore.Image.Universe
       MAlonzo.Code.Once.LinCore.Layout
       MAlonzo.Code.Once.LinCore.Core.LentFold.Layer

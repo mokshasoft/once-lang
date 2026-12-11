@@ -6,9 +6,9 @@
 -- IMAGE'S SYMBOL INVARIANTS FOR THE COMPILED PROGRAM, in the spelling
 -- `VCode.Top.ImageFacts.factsT` takes (`VCode.Image.Facts.IP`'s main and program, the table's
 -- blocks `VCode.Apex.Image.bsV`): `VCode.Image.SymbolsSpelling.G.sym` at the optimised core
--- (`CoreOpt.Lifted`'s passes over the bridge's table and main), the universe
+-- (`CoreOpt.Pipeline`'s passes over the bridge's table and main), the universe
 -- the file's blocks are of the original core's (`Image.Universe.univ`), its ops
--- covering the optimised core's (`CoreOpt.OpsKept.ops-opt`), canonical
+-- covering the optimised core's (`CoreOpt.LentOpsKept.ops-core`), canonical
 -- (`Bridge.Program.OpsDeclared.Table.decl-ok`, D464), as `VCode.Image.Facts`'s `named-op`.
 -- Over a variable `ArchSim` and bridge (D700); every term spelled in place.
 ------------------------------------------------------------------------
@@ -29,8 +29,8 @@ import Once.LinCore.Compile.Loader
 import Once.LinCore.Image.Universe
 import Once.LinCore.Bridge.Program.Build
 import Once.LinCore.Bridge.Program.OpsDeclared
-import Once.LinCore.CoreOpt.Lifted
-import Once.LinCore.CoreOpt.OpsKept
+import Once.LinCore.CoreOpt.Pipeline
+import Once.LinCore.CoreOpt.LentOpsKept
 import Once.LinCore.ImageSyms
 import Once.LinCore.VCode.Apex.Image
 import Once.LinCore.VCode.Compile.Emit
@@ -51,12 +51,12 @@ symT : Once.LinCore.ImageSyms.Inv.SymInv (fs-numerics (ArchSim.FS A)) (fs-ffi (A
          (Once.LinCore.VCode.Compile.Emit.Emit.frOf (fs-numerics (ArchSim.FS A)) Once.LinCore.Compile.Loader.ldConst k (Backend.reg-ops B) (Once.LinCore.VCode.Image.Facts.IP.mainV A tbl ir bf k))
          (Once.LinCore.VCode.Image.EveryInstruction.Forms.tailOf (fs-numerics (ArchSim.FS A)) {(ArchSim.FS A)} Once.LinCore.Compile.Loader.ldConst k (Backend.reg-ops B) (Once.LinCore.VCode.Image.Facts.IP.mainV A tbl ir bf k) (Once.LinCore.VCode.Image.Facts.IP.VP A tbl ir bf k))
 symT = Once.LinCore.VCode.Image.SymbolsSpelling.G.sym o (ArchSim.FS A) (ArchSim.slot-size A) (ArchSim.word-eq A)
-  (Once.LinCore.CoreOpt.Lifted.optDefs (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))))
-  (Once.LinCore.CoreOpt.Lifted.opt (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.mainCore (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.rs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)))
+  (Once.LinCore.CoreOpt.Pipeline.coreDefs (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))))
+  (Once.LinCore.CoreOpt.Pipeline.coreTm (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.mainCore (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.rs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)))
   k (Backend.reg-ops B)
   -- the file's blocks: the original core's universe
   (Once.LinCore.Image.Universe.univ (fs-numerics (ArchSim.FS A)) bw (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.mainCore (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.rs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)))
   -- its ops cover the optimised core's
-  (Once.LinCore.CoreOpt.OpsKept.ops-opt (fs-numerics (ArchSim.FS A)) bw (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.mainCore (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.rs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)))
+  (Once.LinCore.CoreOpt.LentOpsKept.ops-core (fs-numerics (ArchSim.FS A)) bw (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.mainCore (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.rs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)))
   -- canonical
   (λ m → proj₂ (Once.LinCore.Bridge.Program.OpsDeclared.Table.decl-ok (fs-numerics (ArchSim.FS A)) bw (Interp.sig (FrameSemantics.fs-interp (ArchSim.FS A))) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.sd bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf) m))

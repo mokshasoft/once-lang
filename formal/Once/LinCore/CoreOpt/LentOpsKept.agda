@@ -27,9 +27,10 @@ import Data.Bool
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.CoreOpt.Rewrite fmt using (gd?; blk?; KEnv; kid; k⊗; sub)
-open import Once.LinCore.CoreOpt.Lifted fmt using (Known; known?; lamP; lamωP; lamωᶜP; iterP; body1P; bodyωP)
+open import Once.LinCore.CoreOpt.Lifted fmt using (Known; known?; opt; optDefs; lamP; lamωP; lamωᶜP; iterP; body1P; bodyωP)
 open import Once.LinCore.CoreOpt.MaybeLaws fmt using (OkM)
-open import Once.LinCore.CoreOpt.OpsKept fmt bw using (P; ps-ds; KP; go-ok; KnownOps; known-ok; l⊆; r⊆; ⊆++; ⊆[])
+open import Once.LinCore.CoreOpt.OpsKept fmt bw using (P; ps-ds; KP; go-ok; KnownOps; known-ok; l⊆; r⊆; ⊆++; ⊆[]; ops-opt)
+open import Once.LinCore.CoreOpt.Pipeline fmt using (coreDefs; coreTm)
 open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (Verdict; forward-monoid; general)
 open import Once.LinCore.CoreOpt.LentArm fmt
   using (LAlg; lentC; Cand; cand; stepS; stepK; step; steps; again; candC; pickL; candVerdict; lentAt)
@@ -188,3 +189,11 @@ lent-transfer : ∀ {Γ} (ds : Defs Γ) (f : LTm Γ One One) {D : Sig → Set}
               → (∀ {s} → s ∈ Univ.ops (Program.U ds f) → D s)
               → ∀ {s} → s ∈ Univ.ops (Program.U (lentDefs ds) (lentTm (lentDefs ds) f)) → D s
 lent-transfer ds f d m = d (ops-lent ds f m)
+
+opaque
+  unfolding coreDefs coreTm
+
+  -- ★ both core passes (`CoreOpt.Pipeline`): the program's ops after them are among the original's
+  ops-core : ∀ {Γ} (ds : Defs Γ) (f : LTm Γ One One)
+           → Univ.ops (Program.U (coreDefs ds) (coreTm ds f)) ⊆ Univ.ops (Program.U ds f)
+  ops-core ds f m = ops-opt ds f (ops-lent (optDefs ds) (opt f) m)

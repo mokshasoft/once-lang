@@ -15,7 +15,7 @@
 --     THIS program `(ds , f)`: the one lowered, i.e. the program the
 --     emission runs. (At the bridge's program `FlatTop.ExprApexL.decl` gives
 --     it for `ExprApexL.ds`/`f₀`; the `--vcode` image is of
---     `CoreOpt.Rewrite.optDefs ds`/`CoreOpt.Rewrite.opt f₀`, whose ops are not yet related
+--     `CoreOpt.Pipeline.coreDefs ds`/`CoreOpt.Pipeline.coreTm ds f₀`, whose ops are not yet related
 --     to the unoptimised program's: see the report.)
 --   * `entry-frame`/`entry-regs`: master's start state's frame and
 --     registers (as `FlatTop.Top`'s), free;
