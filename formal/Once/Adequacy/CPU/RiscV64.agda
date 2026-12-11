@@ -56,7 +56,9 @@ import Once.CCC.Target.RiscV64.Semantics as RV
 -- DERIVES `run-trace` from `RV.run`'s step semantics, replacing the old opaque
 -- observable postulate with the real machine + three small named sub-gaps.
 import Once.Arith.Backend.RiscV64.RunTrace as RT
-open import Once.Adequacy.CPU.RiscV64.ABIMachine using (Callees)
+open import Once.Adequacy.CPU.RiscV64.ABIMachine using (Callees; machine)
+open import Once.Target.RiscV64.ABI using (lp64-riscv64)
+import Once.Adequacy.CPU.Observed as Observed
 open import Once.Adequacy.ArchCorrectness.ArithSimRiscV64 using (val-riscv64)
 
 ------------------------------------------------------------------------
@@ -65,12 +67,14 @@ open import Once.Adequacy.ArchCorrectness.ArithSimRiscV64 using (val-riscv64)
 --   * `val-riscv64`        — the concrete XInstr arith interpreter (DEFINED).
 --   * `arith-env-riscv64`  — the arith-block table (label ↦ block × N),
 --                            recoverable from the compiled program.
---   * `ev-riscv64`         — label→SigOp resolution (the inverse of the
---                            per-arch symbol lowering; correctness = conc-flat-sim).
+--   * `ev-riscv64`  — what is observed of a call (DEFINED, plan 0.111).
 ------------------------------------------------------------------------
 
-postulate
-  ev-riscv64        : String → RV.State → List SigOpEvent
+-- Plan 0.111 S4 (b): WHAT IS OBSERVED OF A CALL is defined (it was a postulate): the
+-- operation the symbol names in the implementation's signature, at the argument the
+-- machine holds (`CPU.Observed`).
+ev-riscv64 : Callees → String → RV.State → List SigOpEvent
+ev-riscv64 = Observed.observed machine lp64-riscv64
 
 -- Plan 0.107: the arith blocks are IN THE FILE, so which block a symbol names is
 -- a lookup, not a postulate (it was `arith-env-riscv64`).
@@ -109,7 +113,7 @@ block-env-sound ((s′ , p) ∷ bs) s {pl} eq = go (s′ ≟ s) eq
 -- (`RT.ret-call-by`); the world `ι` is read by no step.
 run-trace-riscv64 : Interp → Callees → RF.Image → RV.State → Tr ⊤
 run-trace-riscv64 ι cs P s =
-  Machine.trace (RT.Run.δ val-riscv64 (RT.ret-call-by cs) ev-riscv64 (block-env (RF.Image.blocks P)) (RF.Image.code P)) ([] , s)
+  Machine.trace (RT.Run.δ val-riscv64 (RT.ret-call-by cs) (ev-riscv64 cs) (block-env (RF.Image.blocks P)) (RF.Image.code P)) ([] , s)
 
 postulate
   -- The CPU's decoder (the ISA's encoding) — only ever used through

@@ -52,6 +52,7 @@ open Machine M using (State; reg)
 open Convention κ using (word-bytes; arg)
 open Call M κ tn using (F; WordsAt; []; _∷_; At; at-none; at-reg; at-mem; _⊩ᵃ_∋_)
 open RegRoles roles using (in1-reg)
+open import Once.Adequacy.CPU.Observed M κ using (ty; argument)
 
 import Once.Adequacy.ArchCorrectness.FlatCore.FlatCorrespondence as FC
 private
@@ -68,7 +69,7 @@ module _ {hv : HeapView} {fs : FlatState} {s s₁ : State} (corr : FlatCorr hv f
 
   open import Once.Adequacy.ArchCorrectness.FlatCore.ArgumentEncoded FS M κ tn
     (enc-sv hv) (λ _ → refl) (λ _ → refl) (λ _ → refl)
-    using (Encodes; encodes; LaidOut; laid-out; words-tsize)
+    using (Encodes; encodes; LaidOut; laid-out; words-tsize; mem-read)
 
   private
     ls = floc fs
@@ -111,3 +112,19 @@ module _ {hv : HeapView} {fs : FlatState} {s s₁ : State} (corr : FlatCorr hv f
   argument-asked : ∀ {A} (bt : Base ∅ₖ A) {v} → range-ok (live-frames (falloc fs)) (arg-words bt) in1 ≡ true
                  → decode-at bt in1 ls ≡ just v → s₁ ⊩ᵃ baseOf A bt ∋ valOf F A bt v
   argument-asked bt g d = decoded bt in1 refl g d
+
+  private
+    here-read : ∀ a (bt : Base ∅ₖ (ty a)) sv → in1 ≡ sv → range-ok (live-frames (falloc fs)) (arg-words bt) sv ≡ true
+              → ∀ {v} → decode-at bt sv ls ≡ just v → argument a s₁ ≡ just v
+    here-read S.unit  b-Unit  sv e g refl = refl
+    here-read S.int   b-Int   (SV-Lit fits-int v)   e g refl = cong just (holds e)
+    here-read S.float b-Float (SV-Lit fits-float v) e g refl = cong just (holds e)
+    here-read (a S.* b) (b-* _ _) (SV-Ptr (AtDynamic hl)) e g d = mem-read (a S.* b) (AtDynamic hl) (heap-words hl _ e) d
+    here-read (a S.* b) (b-* _ _) (SV-Ptr (AtStack f j))  e g d = mem-read (a S.* b) (AtStack f j) (stack-words-at f j _ e g) d
+    here-read (a S.+ b) (b-+ _ _) (SV-Ptr (AtDynamic hl)) e g d = mem-read (a S.+ b) (AtDynamic hl) (heap-words hl _ e) d
+    here-read (a S.+ b) (b-+ _ _) (SV-Ptr (AtStack f j))  e g d = mem-read (a S.+ b) (AtStack f j) (stack-words-at f j _ e g) d
+
+  -- …and the machine reads it there (`CPU.Observed.argument`)
+  argument-read : ∀ a (bt : Base ∅ₖ (ty a)) {v} → range-ok (live-frames (falloc fs)) (arg-words bt) in1 ≡ true
+                → decode-at bt in1 ls ≡ just v → argument a s₁ ≡ just v
+  argument-read a bt g d = here-read a bt in1 refl g d

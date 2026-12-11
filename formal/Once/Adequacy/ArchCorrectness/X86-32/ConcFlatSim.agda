@@ -72,6 +72,7 @@ import Once.Adequacy.CPU.Implements
 import Once.Memory.RuntimeContract
 import Once.CCC.Target.X86-32.RuntimeParams
 import Once.Adequacy.ArchCorrectness.FlatCore.ExternalDeclared
+import Once.Adequacy.ArchCorrectness.FlatCore.ExternalEvent
 open import Once.CCC.FrameSemantics using (fs-numerics)
 open import Once.Target.Arch using (x86-32; arch-numerics)
 module Once.Adequacy.ArchCorrectness.X86-32.ConcFlatSim (o : CanonicalName)
@@ -204,7 +205,7 @@ open import Once.Adequacy.CPU.X86-32.ABIMachine using (machine)
 open import Once.Target.X86-32.ABI using (fastcall-i386)
 open import Once.Adequacy.CPU.Callees using (module ImplCallees; callee-at)
 open import Once.Adequacy.ArchCorrectness.FlatCore.ExternalMeant FS machine fastcall-i386 (arch-numerics x86-32) using (Meant)
-module XC = XCall o FS word-eq fmt-eq align-eq in-stack using (pre-at; external-call)
+module XC = XCall o FS word-eq fmt-eq align-eq in-stack using (pre-at; external-call; external-held)
 import Once.Adequacy.ArchCorrectness.FlatCore.ExternalCodomain as Codomain
 import Once.Spec.Signature as S
 open import Once.IR.Semantics.Event using (toEvent)
@@ -476,7 +477,7 @@ x86-32-traceloop = record
   -- world being the frame semantics' interpretation.
   ; ret-call = RTx.ret-call-by callees
   ; dispatchArith = uncurry (dispatch-arith val-x86-32)
-  ; ev-arch = ev-x86-32 ; ArithTable = x86-32-arith-table
+  ; ev-arch = ev-x86-32 callees ; ArithTable = x86-32-arith-table
   ; sigop-call = call-sym
   -- plan 0.111 S2.4 (D769): an external call after its move (`ext-move`)
   ; sigop-lowering = λ si int → sigop-code-int int (block-answer (SigOpInfo.conB si)) (once-symbol-path (SigOpInfo.name si))
@@ -691,54 +692,9 @@ x86-32-stuck-steps = record
   ; st-c-branch-reg          = stuck-c-branch-reg
   }
 
-postulate
-  -- PER-INSTRUCTION DISPATCH residual for the cases not yet routed to `ccc-step`
-  -- (instr-sigop arith/external, control jmp/branch, memory/frame/slot). Shrinks as
-  -- each is wired (arith→run-events-arith, external→run-events-external+contract, …).
-  -- `events-running-case` RETIRED (Plan 0.54 item 6, 2026-08-01): `case`
-  -- compiles to FLAT control, `instr-case-on-tag` had no producer (deleted,
-  -- plan 0.135), and the
-  -- nested-trace correspondence it demanded is not needed at all — the
-  -- dispatch clause is `⊥`-elim like the frame ops.
-  -- THE CALL SITE'S SHAPE (D098). `events-running-call` is GONE — the
-  -- correspondence for the call is the theorem `call-step` below, over the
-  -- proven `block-step-call`. What is left is the DATAFLOW at the site, in the
-  -- `branch-tag-zero`/D073 mould: at an emitted `instr-call-closure` the
-  -- closure register holds a live heap pointer whose SECOND cell holds a code
-  -- address naming a body that exists.
-  --
-  -- Every conjunct is what the emitter arranges: `apply`'s trace loads the
-  -- closure pointer into `%ebx` (`instr-save-closure-reg`) after the `curry`
-  -- clause built the record with `instr-alloc-heap 2` and wrote
-  -- `instr-load-code-addr (ℓ o this)` into its second cell — and emitted the
-  -- matching `c-thunk (ℓ o this)`. No `X.State` in the type: this is a fact
-  -- about the ABSTRACT machine, and its discharge is the typed shape checker
-  -- (the same route the other dataflow disciplines take) plus the
-  -- `emitted-thunk-guarded` induction for the body's existence.
-
-  -- EXTERNAL SIGOP (Emits/Halts) interpretation contract — the value-carrying observable,
-  -- the honest per-(SigOp×target) TrustedBase (D061). Bundles: env maps the symbol to
-  -- `nothing` (external, not an arith block); the `ev` extractor emits EXACTLY the
-  -- abstract `event-of` (`ev ≡ machine-event` — matching the observable value); and the
-  -- concrete post-call state (ret-past) is the CompiledCorr of the flat post-state.
-  -- `sigop-external` proves the run-events emission mechanics AROUND this.
-  -- plan 0.111 S4 (a) (D769): the `env` conjunct is a theorem (below, from the
-  -- file's table); what stays postulated is the event and the post-call state,
-  -- (b) and (c), under the same premises (weaker than before, not stronger).
-  external-sigop-event : ∀ {hv : HeapView} (ev : RTx.RunTrace.EvExtractor val-x86-32 (RTx.ret-call-by callees)) (env : RTx.RunTrace.ArithEnv val-x86-32 (RTx.ret-call-by callees))
-                              prog fs s {A B} (si : SigOpInfo A B)
-                          → RunLow prog fs
-                          -- THE REAL EXTRACTOR AND ENV (2026-07-30): over arbitrary
-                          -- `ev`/`env` the emission claim is refuted by `λ _ _ → []`.
-                          → ev ≡ ev-x86-32 → x86-32-arith-table prog env
-                          → External (sem si)
-                          → CompiledCorr hv prog fs s
-                          → fetch prog (fpc fs) ≡ just (instr-sigop si)
-                          -- plan 0.111 S2.4 (D769): the same clause, read at the
-                          -- call itself, past the move into `edx` (`ext-pre-x86-32`;
-                          -- the identity unless the answer is a block)
-                          → ev (once-symbol-path (SigOpInfo.name si)) (ext-pre-x86-32 si s) ≡ event-of (instr-sigop si) fs
-
+------------------------------------------------------------------------
+-- THE TWO SIGOP CONTRACTS (D061): theorems, no postulate (plan 0.111 S4).
+------------------------------------------------------------------------
 -- plan 0.111 S4 (c): the DECLARATION's half of the call (`ExternalMeant.Meant`): the
 -- op is declared (the table's last conjunct), so the callee reached is the declared
 -- one, and the abstract machine's answer is what it is declared to give
@@ -747,7 +703,15 @@ private
   module I = Once.Adequacy.CPU.Implements.Implements implements using (well-formed; meaning; distinct; words; at-meaning; conforms)
   module Decl32 = Once.Adequacy.ArchCorrectness.FlatCore.ExternalDeclared FS machine fastcall-i386 (arch-numerics x86-32) num-eq
     (ImplCallees.signature callees) I.well-formed I.meaning I.distinct I.words I.at-meaning (ImplCallees.callees callees) I.conforms
-    using (declared; declared-meant)
+    using (Declared; declared; declared-meant)
+  module Event = Once.Adequacy.ArchCorrectness.FlatCore.ExternalEvent FS machine fastcall-i386 (arch-numerics x86-32) num-eq
+    (ImplCallees.signature callees) I.well-formed I.meaning I.distinct I.words I.at-meaning (ImplCallees.callees callees) I.conforms
+    using (declared-event)
+
+private
+  op-declared : ∀ env prog fs {A B} (si : SigOpInfo A B) → x86-32-arith-table prog env → External (sem si) → fetch prog (fpc fs) ≡ just (instr-sigop si) → Decl32.Declared si
+  op-declared env prog fs si (_ , _ , _ , ext-ops) ext ftq =
+    Decl32.declared si (subst (λ i → DeclaredIn (Once.IR.Semantics.Trace.Interp.sig i) si) I.at-meaning (proj₂ (ext-ops si (fpc fs) ext ftq)))
 
 external-sigop-declared : ∀ env prog fs s {A b} (si : SigOpInfo A (S.⌜_⌝ {0} b))
                         → x86-32-arith-table prog env
@@ -756,18 +720,16 @@ external-sigop-declared : ∀ env prog fs s {A b} (si : SigOpInfo A (S.⌜_⌝ {
                         → ∀ x → Once.CCC.Machine.SMCore.AbstractExec.decode-at {FS} (SigOpInfo.baseA si) (Once.CCC.Machine.SMCore.readReg (LocState.regs (FlatMachine.FlatState.floc {FS} fs)) Once.CCC.Machine.SMCore.Input1) (FlatMachine.FlatState.floc {FS} fs) ≡ just x
                         → Meant (FlatMachine.FlatState.floc {FS} fs) (ext-pre-x86-32 si s) b si
                             (callee-at callees (Data.List.map (toEvent binary32) (LocState.ev-log (FlatMachine.FlatState.floc {FS} fs))) (once-symbol-path (SigOpInfo.name si))) x
-external-sigop-declared env prog fs s si (_ , _ , _ , ext-ops) ext ftq =
-  Decl32.declared-meant si
-    (Decl32.declared si (subst (λ i → DeclaredIn (Once.IR.Semantics.Trace.Interp.sig i) si) I.at-meaning (proj₂ (ext-ops si (fpc fs) ext ftq))))
+external-sigop-declared env prog fs s si tab ext ftq = Decl32.declared-meant si (op-declared env prog fs si tab ext ftq)
 
 -- plan 0.111 S4 (D769): the contract the engine asks for. (a) `env sym ≡
 -- nothing` is the file's table at this SigOp (an external SigOp names no
 -- arith block, `x86-32-arith-table`'s last conjunct, D262/D464); (b) and (c)
--- are `external-sigop-event`'s and `X86-32.ExternalCall`'s.
+-- are `FlatCore.ExternalEvent`'s and `X86-32.ExternalCall`'s.
 external-sigop-contract : ∀ {hv : HeapView} (ev : RTx.RunTrace.EvExtractor val-x86-32 (RTx.ret-call-by callees)) (env : RTx.RunTrace.ArithEnv val-x86-32 (RTx.ret-call-by callees))
                             prog fs s {A B} (si : SigOpInfo A B)
                         → RunLow prog fs
-                        → ev ≡ ev-x86-32 → x86-32-arith-table prog env
+                        → ev ≡ ev-x86-32 callees → x86-32-arith-table prog env
                         → External (sem si)
                         → CompiledCorr hv prog fs s
                         → fetch prog (fpc fs) ≡ just (instr-sigop si)
@@ -779,14 +741,21 @@ external-sigop-contract : ∀ {hv : HeapView} (ev : RTx.RunTrace.EvExtractor val
                               (RTx.ret-call-by callees
                                  (LocState.ev-log (FlatMachine.FlatState.floc {FS} fs)) (once-symbol-path (SigOpInfo.name si)) (ext-pre-x86-32 si s))
 external-sigop-contract {hv} ev env prog fs s si rl e tab@(_ , _ , _ , miss) ext cc ftq rm run =
-  proj₁ (miss si (fpc fs) ext ftq) , external-sigop-event ev env prog fs s si rl e tab ext cc ftq
-  , at si (Codomain.typed (SigOpInfo.conB si)) ext ftq rm
+  proj₁ (miss si (fpc fs) ext ftq)
+  , trans (cong (λ f → f (once-symbol-path (SigOpInfo.name si)) (ext-pre-x86-32 si s)) e) (event si (Codomain.typed (SigOpInfo.conB si)) ext ftq rm)
+  , after-call si (Codomain.typed (SigOpInfo.conB si)) ext ftq rm
   where
-    at : ∀ {A B} (si : SigOpInfo A B) → Σ S.BTy (λ b → S.⌜_⌝ {0} b ≡ B) → External (sem si) → fetch prog (fpc fs) ≡ just (instr-sigop si)
+    event : ∀ {A B} (si : SigOpInfo A B) → Σ S.BTy (λ b → S.⌜_⌝ {0} b ≡ B) → External (sem si) → fetch prog (fpc fs) ≡ just (instr-sigop si)
+          → hfront hv + C.FlatCorrespondence.slots (sigop-need si) ≤ xrreg s esp
+          → ev-x86-32 callees (once-symbol-path (SigOpInfo.name si)) (ext-pre-x86-32 si s) ≡ event-of (instr-sigop si) fs
+    event si (b , refl) ext ftq rm =
+      let (g , (x , d) , held) = XC.external-held si rl run ftq ext cc rm (external-sigop-declared env prog fs s si tab ext ftq)
+      in Event.declared-event held si (op-declared env prog fs si tab ext ftq) g d
+    after-call : ∀ {A B} (si : SigOpInfo A B) → Σ S.BTy (λ b → S.⌜_⌝ {0} b ≡ B) → External (sem si) → fetch prog (fpc fs) ≡ just (instr-sigop si)
        → hfront hv + C.FlatCorrespondence.slots (sigop-need si) ≤ xrreg s esp
        → Data.Maybe.Relation.Unary.All.All (CompiledCorr hv prog (flat-exec-instr (instr-sigop si) prog fs))
            (RTx.ret-call-by callees (LocState.ev-log (FlatMachine.FlatState.floc {FS} fs)) (once-symbol-path (SigOpInfo.name si)) (ext-pre-x86-32 si s))
-    at si (b , refl) ext ftq rm = XC.external-call si rl run ftq ext cc rm (external-sigop-declared env prog fs s si tab ext ftq)
+    after-call si (b , refl) ext ftq rm = XC.external-call si rl run ftq ext cc rm (external-sigop-declared env prog fs s si tab ext ftq)
 
 ------------------------------------------------------------------------
 -- Plan 0.129 B5: THE LOOKUP HALF IS A THEOREM. A compiler-owned SigOp of the

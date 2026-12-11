@@ -100,8 +100,8 @@ module Owedr = EO o FS machine lp64-riscv64 (arch-numerics riscv64) riscv64-role
   X.State.pc XS.Program compile-trace X.find-label blk-off blk-len X.exec X.W.modulus
   (λ _ → refl) (λ _ → refl) saved refl align-eq
   (RuntimeContract.stack-upper rv64-runtime) (λ le → inj₁ (z≤n , le)) in-stack
-  using (Steps; module Steps; external)
-open Owedr using (Steps; external)
+  using (Steps; module Steps; external; Held; held)
+open Owedr using (Steps; external; Held; held)
 open import Once.Adequacy.ArchCorrectness.FlatCore.ExternalMeant FS machine lp64-riscv64 (arch-numerics riscv64) using (Meant)
 
 ------------------------------------------------------------------------
@@ -191,3 +191,14 @@ external-call : ∀ {hv : HeapView} {prog fs s X} {b : BTy} (si : SigOpInfo X (S
   → MA.All (CompiledCorr hv prog (flat-exec-instr (instr-sigop si) prog fs)) (called halt-past reached s₁)
 external-call {hv} {prog} {fs} {s} {b = b} si rl run ftq ext cc rm meant =
   external si rl run ftq ext cc rm (moved-at _ (ref-block b (SigOpInfo.conB si))) (steps si ext cc ftq) meant
+
+-- ★ …and the argument of its event
+external-held : ∀ {hv : HeapView} {prog fs s X} {b : BTy} (si : SigOpInfo X (S.⌜_⌝ {0} b)) {reached}
+  → let s₁ = pre-at (block-answer (SigOpInfo.conB si)) s in
+    RunLow prog fs → LocState.halted (floc fs) ≡ false → fetch prog (fpc fs) ≡ just (instr-sigop si)
+  → External (SigOpInfo.sem si) → CompiledCorr hv prog fs s
+  → HeapView.hfront hv + sigop-need si * 8 ≤ X.readReg (X.State.regs s) P.sp
+  → (∀ x → AbstractExec.decode-at {FS} (SigOpInfo.baseA si) (readReg (LocState.regs (floc fs)) Input1) (floc fs) ≡ just x → Meant (floc fs) s₁ b si reached x)
+  → Held fs s₁ si
+external-held {hv} {prog} {fs} {s} {b = b} si rl run ftq ext cc rm meant =
+  held si rl run ftq ext cc rm (moved-at _ (ref-block b (SigOpInfo.conB si))) (steps si ext cc ftq) meant

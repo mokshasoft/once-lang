@@ -72,7 +72,7 @@ private
            → Σ ℕ (λ M → AgreeAt (A M) o c M) → Σ ℕ (λ M → AgreeAt (A M) o′ c′ M)
   retarget refl refl x = x
 
-  run-of = λ env → RTx.Run.δ val-x86-64 (RTx.ret-call-by callees) ev-x86-64 env
+  run-of = λ env → RTx.Run.δ val-x86-64 (RTx.ret-call-by callees) (ev-x86-64 callees) env
 
 -- ★ x86-64
 x86-64-sim : ArchSim o Once.Target.X86-64.Backend.backend
@@ -107,12 +107,12 @@ x86-64-sim = record
           (N , e , c) →
             let open RoomEvents {x86-64-frame-semantics} image using (ev-start)
                 boot = ev-start N start-flat
-                agree₀ = events-agree-start (proj₁ boot) ev-x86-64 env P′ start-flat X.initState _ _ (entry-corr P′)
+                agree₀ = events-agree-start (proj₁ boot) (ev-x86-64 callees) env P′ start-flat X.initState _ _ (entry-corr P′)
                            (entry-wf 0) tt refl tb run₀ refl (cong (λ p → FlatMachine.fetch {x86-64-frame-semantics} p 0) (room-checks-∷ _ tail)) refl refl refl refl refl
                 agree = retarget (proj₁ (proj₂ boot)) (proj₂ (proj₂ boot)) agree₀
             in budget-fact-of (run-of env (compile-trace P′)) ([] , X.initState) ι (runIR (arch-numerics x86-64) (pureHalf ι) q) k (proj₁ agree) _
                  -- (the run's events named, so they are matched, not computed)
-                 (RTx.RunTrace.run-events val-x86-64 (RTx.ret-call-by callees) ev-x86-64 env [] (proj₁ agree) (compile-trace P′) X.initState) _
-                 (RTx.Run.runN-events val-x86-64 (RTx.ret-call-by callees) ev-x86-64 env (compile-trace P′) (proj₁ agree) [] X.initState)
-                 (cong (RTx.Run.outObs val-x86-64 (RTx.ret-call-by callees) ev-x86-64 env (compile-trace P′)) e)
+                 (RTx.RunTrace.run-events val-x86-64 (RTx.ret-call-by callees) (ev-x86-64 callees) env [] (proj₁ agree) (compile-trace P′) X.initState) _
+                 (RTx.Run.runN-events val-x86-64 (RTx.ret-call-by callees) (ev-x86-64 callees) env (compile-trace P′) (proj₁ agree) [] X.initState)
+                 (cong (RTx.Run.outObs val-x86-64 (RTx.ret-call-by callees) (ev-x86-64 callees) env (compile-trace P′)) e)
                  c (proj₂ agree)

@@ -64,6 +64,7 @@ import Once.Adequacy.CPU.Implements
 import Once.Memory.RuntimeContract
 import Once.CCC.Target.RiscV64.RuntimeParams
 import Once.Adequacy.ArchCorrectness.FlatCore.ExternalDeclared
+import Once.Adequacy.ArchCorrectness.FlatCore.ExternalEvent
 open import Once.CCC.FrameSemantics using (fs-numerics)
 open import Once.Target.Arch using (riscv64; arch-numerics)
 module Once.Adequacy.ArchCorrectness.RiscV64.ConcFlatSim
@@ -193,7 +194,7 @@ open import Once.Adequacy.CPU.RiscV64.ABIMachine using (machine)
 open import Once.Target.RiscV64.ABI using (lp64-riscv64)
 open import Once.Adequacy.CPU.Callees using (module ImplCallees; callee-at)
 open import Once.Adequacy.ArchCorrectness.FlatCore.ExternalMeant FS machine lp64-riscv64 (arch-numerics riscv64) using (Meant)
-module XC = XCall o FS word-eq fmt-eq align-eq in-stack using (pre-at; external-call)
+module XC = XCall o FS word-eq fmt-eq align-eq in-stack using (pre-at; external-call; external-held)
 import Once.Adequacy.ArchCorrectness.FlatCore.ExternalCodomain as Codomain
 import Once.Spec.Signature as S
 open import Once.IR.Semantics.Event using (toEvent)
@@ -406,7 +407,7 @@ riscv64-traceloop = record
   -- world being the frame semantics' interpretation.
   ; ret-call = RTr.ret-call-by callees
   ; dispatchArith = uncurry (dispatch-arith val-riscv64)
-  ; ev-arch = ev-riscv64 ; ArithTable = riscv64-arith-table
+  ; ev-arch = ev-riscv64 callees ; ArithTable = riscv64-arith-table
   ; sigop-call = call-sym
   ; sigop-lowering = λ si int → sigop-code-int int (block-answer (SigOpInfo.conB si)) (once-symbol-path (SigOpInfo.name si))
   ; ext-setup = λ si → ext-move (block-answer (SigOpInfo.conB si))
@@ -679,33 +680,8 @@ riscv64-block-steps = record
   }
 
 ------------------------------------------------------------------------
--- THE TWO SIGOP CONTRACTS (D061) — the per-(SigOp × target) TRUSTED BASE.
---
--- Postulates here as at x86-64, and for the same reason: what a SigOp's lowered
--- code does is the one thing the compiler does not itself construct. `ev`/`env`
--- are PINNED rather than quantified (2026-07-30): over an arbitrary `env` the
--- arith conclusion `env sym ≡ just pl` is refuted by `λ _ → nothing`, and over
--- an arbitrary `ev` the emission claim is refuted by `λ _ _ → []`.
+-- THE TWO SIGOP CONTRACTS (D061): theorems, no postulate (plan 0.111 S4).
 ------------------------------------------------------------------------
--- plan 0.111 S4 (a) (D769): the `env` conjunct is a theorem (below, from the
--- file's table); what stays postulated is the event and the post-call state,
--- (b) and (c), under the same premises (weaker than before, not stronger).
-postulate
-  external-sigop-event : ∀ {hv : HeapView} (ev : EE.RT.EvExtractor) (env : EE.RT.ArithEnv)
-                              prog fs s {A B} (si : SigOpInfo A B)
-                          → RLr.RunLow o FS slot-size word-eq prog fs
-                          → ev ≡ ev-riscv64
-                          → riscv64-arith-table prog env
-                          → External (sem si)
-                          → CompiledCorr hv prog fs s
-                          → fetch prog (fpc fs) ≡ just (instr-sigop si)
-                          -- plan 0.111 S2.1 (D769): the same clause, read at the
-                          -- call itself, past the moves into `a1`/`a0`
-                          -- (`ext-pre-riscv64`): no stronger, and no longer false
-                          -- for the argument register (the stubs read `a0`)
-                          → ev (once-symbol-path (SigOpInfo.name si)) (ext-pre-riscv64 si s)
-                                ≡ event-of (instr-sigop si) fs
-
 -- plan 0.111 S4 (c): the DECLARATION's half of the call (`ExternalMeant.Meant`): the
 -- op is declared (the table's last conjunct), so the callee reached is the declared
 -- one, and the abstract machine's answer is what it is declared to give
@@ -714,7 +690,15 @@ private
   module I = Once.Adequacy.CPU.Implements.Implements implements using (well-formed; meaning; distinct; words; at-meaning; conforms)
   module DeclR = Once.Adequacy.ArchCorrectness.FlatCore.ExternalDeclared FS machine lp64-riscv64 (arch-numerics riscv64) num-eq
     (ImplCallees.signature callees) I.well-formed I.meaning I.distinct I.words I.at-meaning (ImplCallees.callees callees) I.conforms
-    using (declared; declared-meant)
+    using (Declared; declared; declared-meant)
+  module Event = Once.Adequacy.ArchCorrectness.FlatCore.ExternalEvent FS machine lp64-riscv64 (arch-numerics riscv64) num-eq
+    (ImplCallees.signature callees) I.well-formed I.meaning I.distinct I.words I.at-meaning (ImplCallees.callees callees) I.conforms
+    using (declared-event)
+
+private
+  op-declared : ∀ env prog fs {A B} (si : SigOpInfo A B) → riscv64-arith-table prog env → External (sem si) → fetch prog (fpc fs) ≡ just (instr-sigop si) → DeclR.Declared si
+  op-declared env prog fs si (_ , _ , _ , ext-ops) ext ftq =
+    DeclR.declared si (subst (λ i → DeclaredIn (Once.IR.Semantics.Trace.Interp.sig i) si) I.at-meaning (proj₂ (ext-ops si (fpc fs) ext ftq)))
 
 external-sigop-declared : ∀ env prog fs s {A b} (si : SigOpInfo A (S.⌜_⌝ {0} b))
                         → riscv64-arith-table prog env
@@ -723,18 +707,16 @@ external-sigop-declared : ∀ env prog fs s {A b} (si : SigOpInfo A (S.⌜_⌝ {
                         → ∀ x → Once.CCC.Machine.SMCore.AbstractExec.decode-at {FS} (SigOpInfo.baseA si) (Once.CCC.Machine.SMCore.readReg (LocState.regs (FlatMachine.FlatState.floc {FS} fs)) Once.CCC.Machine.SMCore.Input1) (FlatMachine.FlatState.floc {FS} fs) ≡ just x
                         → Meant (FlatMachine.FlatState.floc {FS} fs) (ext-pre-riscv64 si s) b si
                             (callee-at callees (Data.List.map (toEvent binary64) (LocState.ev-log (FlatMachine.FlatState.floc {FS} fs))) (once-symbol-path (SigOpInfo.name si))) x
-external-sigop-declared env prog fs s si (_ , _ , _ , ext-ops) ext ftq =
-  DeclR.declared-meant si
-    (DeclR.declared si (subst (λ i → DeclaredIn (Once.IR.Semantics.Trace.Interp.sig i) si) I.at-meaning (proj₂ (ext-ops si (fpc fs) ext ftq))))
+external-sigop-declared env prog fs s si tab ext ftq = DeclR.declared-meant si (op-declared env prog fs si tab ext ftq)
 
 -- plan 0.111 S4 (D769): the contract the engine asks for. (a) `env sym ≡
 -- nothing` is the file's table at this SigOp (an external SigOp names no
 -- arith block, `riscv64-arith-table`'s last conjunct, D262/D464); (b) and (c)
--- are `external-sigop-event`'s and `RiscV64.ExternalCall`'s.
+-- are `FlatCore.ExternalEvent`'s and `RiscV64.ExternalCall`'s.
 external-sigop-contract : ∀ {hv : HeapView} (ev : EE.RT.EvExtractor) (env : EE.RT.ArithEnv)
                             prog fs s {A B} (si : SigOpInfo A B)
                         → RLr.RunLow o FS slot-size word-eq prog fs
-                        → ev ≡ ev-riscv64
+                        → ev ≡ ev-riscv64 callees
                         → riscv64-arith-table prog env
                         → External (sem si)
                         → CompiledCorr hv prog fs s
@@ -748,14 +730,21 @@ external-sigop-contract : ∀ {hv : HeapView} (ev : EE.RT.EvExtractor) (env : EE
                               (RTr.ret-call-by callees
                                  (LocState.ev-log (FlatMachine.FlatState.floc {FS} fs)) (once-symbol-path (SigOpInfo.name si)) (ext-pre-riscv64 si s))
 external-sigop-contract {hv} ev env prog fs s si rl e tab@(_ , _ , _ , miss) ext cc ftq rm run =
-  proj₁ (miss si (fpc fs) ext ftq) , external-sigop-event ev env prog fs s si rl e tab ext cc ftq
-  , at si (Codomain.typed (SigOpInfo.conB si)) ext ftq rm
+  proj₁ (miss si (fpc fs) ext ftq)
+  , trans (cong (λ f → f (once-symbol-path (SigOpInfo.name si)) (ext-pre-riscv64 si s)) e) (event si (Codomain.typed (SigOpInfo.conB si)) ext ftq rm)
+  , after-call si (Codomain.typed (SigOpInfo.conB si)) ext ftq rm
   where
-    at : ∀ {A B} (si : SigOpInfo A B) → Σ S.BTy (λ b → S.⌜_⌝ {0} b ≡ B) → External (sem si) → fetch prog (fpc fs) ≡ just (instr-sigop si)
+    event : ∀ {A B} (si : SigOpInfo A B) → Σ S.BTy (λ b → S.⌜_⌝ {0} b ≡ B) → External (sem si) → fetch prog (fpc fs) ≡ just (instr-sigop si)
+          → CFr.FlatCorrespondence.HeapView.hfront hv + CFr.FlatCorrespondence.slots (sigop-need si) ≤ FSimr.rreg' o FS word-eq fmt-eq s sp
+          → ev-riscv64 callees (once-symbol-path (SigOpInfo.name si)) (ext-pre-riscv64 si s) ≡ event-of (instr-sigop si) fs
+    event si (b , refl) ext ftq rm =
+      let (g , (x , d) , held) = XC.external-held si rl run ftq ext cc rm (external-sigop-declared env prog fs s si tab ext ftq)
+      in Event.declared-event held si (op-declared env prog fs si tab ext ftq) g d
+    after-call : ∀ {A B} (si : SigOpInfo A B) → Σ S.BTy (λ b → S.⌜_⌝ {0} b ≡ B) → External (sem si) → fetch prog (fpc fs) ≡ just (instr-sigop si)
        → CFr.FlatCorrespondence.HeapView.hfront hv + CFr.FlatCorrespondence.slots (sigop-need si) ≤ FSimr.rreg' o FS word-eq fmt-eq s sp
        → Data.Maybe.Relation.Unary.All.All (CompiledCorr hv prog (flat-exec-instr (instr-sigop si) prog fs))
            (RTr.ret-call-by callees (LocState.ev-log (FlatMachine.FlatState.floc {FS} fs)) (once-symbol-path (SigOpInfo.name si)) (ext-pre-riscv64 si s))
-    at si (b , refl) ext ftq rm = XC.external-call si rl run ftq ext cc rm (external-sigop-declared env prog fs s si tab ext ftq)
+    after-call si (b , refl) ext ftq rm = XC.external-call si rl run ftq ext cc rm (external-sigop-declared env prog fs s si tab ext ftq)
 
 ------------------------------------------------------------------------
 -- Plan 0.129 B5: THE LOOKUP HALF IS A THEOREM. A compiler-owned SigOp of the

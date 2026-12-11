@@ -31,7 +31,7 @@ module Once.Adequacy.ArchCorrectness.FlatCore.ArgumentEncoded
   where
 
 open import Data.Nat.Base using (zero; suc; _+_; _*_; _∸_; _⊔_; _<_; _≤_; s≤s; z≤n)
-open import Data.Nat.Properties using (+-assoc; +-identityʳ; *-distribʳ-+; +-monoʳ-<; <-≤-trans; m≤m+n; m≤m⊔n; m≤n⊔m; m+[n∸m]≡n)
+open import Data.Nat.Properties using (+-assoc; +-identityʳ; *-distribʳ-+; +-monoʳ-<; <-≤-trans; ≤-refl; m≤m+n; m≤m⊔n; m≤n⊔m; m+[n∸m]≡n)
 open import Data.List.Base using (List; []; _∷_; _++_; length)
 open import Data.List.Properties using (length-++)
 import Data.List.Relation.Unary.All as All
@@ -49,6 +49,7 @@ import Once.Spec.Type as T
 import Once.Spec.Signature as S
 open import Once.Spec.ABI.Layout using (Cell; Layout; Read; words; l-unit; l-int; l-float; l-pair; l-inl; l-inr)
 open import Once.ABI.Laws using (layout-length)
+open import Once.Adequacy.CPU.Observed M κ using (ty; stored; pair; tagged)
 open import Once.IR.Semantics.Event using (baseOf; valOf)
 open import Once.CCC.Machine.Locations using (ValueLocation; AtStack; AtDynamic)
 open import Once.CCC.Machine.FlatLeaf FS using (offset-0; offset-+)
@@ -225,3 +226,54 @@ laid-out {A = A T.+ B} (b-+ a b) {s} {ls} loc {base} {v} e r =
        → LaidOut s base (baseOf A a S.+ baseOf B b) (valOf F (A T.+ B) (b-+ a b) v)
     go (left t p)  = inl-laid (tag t) (laid-out a (sucLoc loc) (payload (m≤m⊔n (tsize A) (tsize B))) p)
     go (right t p) = inr-laid (tag t) (laid-out b (sucLoc loc) (payload (m≤n⊔m (tsize A) (tsize B))) p)
+
+------------------------------------------------------------------------
+-- The same read, by the machine (`CPU.Observed.stored`): the value's words as they are
+------------------------------------------------------------------------
+private
+  size : ∀ b → words b ≡ tsize (ty b)
+  size S.unit    = refl
+  size S.void    = refl
+  size S.int     = refl
+  size S.float   = refl
+  size (a S.* b) = cong₂ _+_ (size a) (size b)
+  size (a S.+ b) = cong₂ (λ m n → suc (m ⊔ n)) (size a) (size b)
+
+  tag-at : ∀ {s ls} {loc : ValueLocation FS} {base n k} → Encodes s ls loc base (suc k) → readLoc ls loc ≡ just (SV-Tag n) → Machine.load M s base ≡ just n
+  tag-at {n = n} e t = trans (first (s≤s z≤n) e t) (cong just (word-tag n))
+
+  payload-at : ∀ {s ls} {loc : ValueLocation FS} {base m k} → m ≤ k → Encodes s ls loc base (suc k) → Encodes s ls (sucLoc loc) (base + word-bytes) m
+  payload-at {s} {ls} {loc} {base} {m} le e =
+    subst (λ l → Encodes s ls l (base + word-bytes) m) (sym (suc-offset loc))
+      (subst (λ k → Encodes s ls (offsetLoc loc 1) (base + k) m) (+-identityʳ word-bytes) (from 1 m _ (s≤s le) e))
+
+mem-read : ∀ b {s ls} loc {base v} → Encodes s ls loc base (tsize (ty b)) → readTyped (ty b) loc ls ≡ just v → stored b s base ≡ just v
+
+private
+  mem-sum : ∀ a b {s ls} (loc : ValueLocation FS) {base v} → Encodes s ls loc base (tsize (ty (a S.+ b)))
+          → SumRead {ty a} {ty b} (readTyped (ty a) (sucLoc loc) ls) (readTyped (ty b) (sucLoc loc) ls) (readLoc ls loc) v
+          → stored (a S.+ b) s base ≡ just v
+  mem-pair : ∀ a b {s ls} (loc : ValueLocation FS) {base x y} → Encodes s ls loc base (tsize (ty (a S.* b)))
+           → (readTyped (ty a) loc ls ≡ just x) × (readTyped (ty b) (offsetLoc loc (tsize (ty a))) ls ≡ just y)
+           → stored (a S.* b) s base ≡ just (x , y)
+
+mem-read S.unit    loc e refl = refl
+mem-read S.void    loc e ()
+mem-read S.int     {ls = ls} loc {v = v} e r = trans (first (s≤s z≤n) e (int-read (readLoc ls loc) r)) (cong just (word-int v))
+mem-read S.float   {ls = ls} loc {v = v} e r = trans (first (s≤s z≤n) e (float-read (readLoc ls loc) r)) (cong just (word-flt v))
+mem-read (a S.* b) {ls = ls} loc {v = x , y} e r =
+  mem-pair a b loc e (pair-read {ty a} {ty b} (readTyped (ty a) loc ls) (readTyped (ty b) (offsetLoc loc (tsize (ty a))) ls) r)
+mem-read (a S.+ b) {ls = ls} loc e r =
+  mem-sum a b loc e (sum-read {ty a} {ty b} (readTyped (ty a) (sucLoc loc) ls) (readTyped (ty b) (sucLoc loc) ls) (readLoc ls loc) (readLoc ls (sucLoc loc)) r)
+
+mem-pair a b {s} {ls} loc {base} e (p , q) =
+  cong₂ pair (mem-read a loc (encodes λ i lt → word-at e i (<-≤-trans lt (m≤m+n (tsize (ty a)) (tsize (ty b))))) p)
+    (trans (cong (λ n → stored b s (base + n * word-bytes)) (size a))
+      (mem-read b (offsetLoc loc (tsize (ty a))) (from (tsize (ty a)) (tsize (ty b)) _ ≤-refl e) q))
+
+mem-sum a b {s} {ls} loc {base} e (left t p) =
+  trans (cong (λ m → tagged m (stored a s (base + word-bytes)) (stored b s (base + word-bytes))) (tag-at e t))
+    (cong (Data.Maybe.Base.map inj₁) (mem-read a (sucLoc loc) (payload-at (m≤m⊔n (tsize (ty a)) (tsize (ty b))) e) p))
+mem-sum a b {s} {ls} loc {base} e (right t p) =
+  trans (cong (λ m → tagged m (stored a s (base + word-bytes)) (stored b s (base + word-bytes))) (tag-at e t))
+    (cong (Data.Maybe.Base.map inj₂) (mem-read b (sucLoc loc) (payload-at (m≤n⊔m (tsize (ty a)) (tsize (ty b))) e) p))

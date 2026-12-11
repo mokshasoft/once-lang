@@ -68,7 +68,9 @@ open import Once.Target.X86-64.PhysReg using (Reg; rsp; rdi)
 open import Once.Arith.Backend.X86-64.Emit using (arith-reg)
 open import Once.Arith.Machine.Shape using (InputPath; flat-addr)
 import Once.Arith.Backend.X86-64.RunTrace as RT
-open import Once.Adequacy.CPU.X86-64.ABIMachine using (Callees)
+open import Once.Adequacy.CPU.X86-64.ABIMachine using (Callees; machine)
+open import Once.Target.X86-64.ABI using (sysv-x86-64)
+import Once.Adequacy.CPU.Observed as Observed
 open X64 using (State; readReg; readMem)
 open X64.State using (regs; memory)
 import Once.Spec.Word as OnceWord
@@ -90,7 +92,7 @@ open import Data.Maybe using (just; nothing)
 --   * `arith-env-x86-64`  — the arith-block table (which `once_arith.block.*`
 --                           label ↦ which block), extracted from the program
 --                           (step 4: derive from `prog`'s emitted blocks).
---   * `ev-x86-64`         — label→SigOp resolution: the honest boundary axiom.
+--   * `ev-x86-64`  — what is observed of a call (DEFINED, plan 0.111).
 ------------------------------------------------------------------------
 
 -- ── val-x86-64 — the concrete XInstr arith interpreter (Plan 0.54 rung B / B2.2).
@@ -162,8 +164,11 @@ val-x86-64 (XI.Xmov-fimm d dc)         s _ = round binary64 dc
 val-x86-64 (XI.Xmov-farg d p k)        s _ = path-load s p k
 val-x86-64 (XI.Xmov-out src)          s _ = rd s src
 
-postulate
-  ev-x86-64        : String → X64.State → List SigOpEvent
+-- Plan 0.111 S4 (b): WHAT IS OBSERVED OF A CALL is defined (it was a postulate): the
+-- operation the symbol names in the implementation's signature, at the argument the
+-- machine holds (`CPU.Observed`).
+ev-x86-64 : Callees → String → X64.State → List SigOpEvent
+ev-x86-64 = Observed.observed machine sysv-x86-64
 
 -- Plan 0.105: at the world `ι` the binary runs in — its external calls are
 -- answered by `ι`, and the answer lands in the return register.
@@ -204,7 +209,7 @@ block-env-sound ((s′ , p) ∷ bs) s {pl} eq = go (s′ ≟ s) eq
 -- (`RT.ret-call-by`); the world `ι` is read by no step.
 run-trace-x86-64 : Interp → Callees → RF.Image → X64.State → Tr ⊤
 run-trace-x86-64 ι cs P s =
-  Machine.trace (RT.Run.δ val-x86-64 (RT.ret-call-by cs) ev-x86-64 (block-env (RF.Image.blocks P)) (RF.Image.code P)) ([] , s)
+  Machine.trace (RT.Run.δ val-x86-64 (RT.ret-call-by cs) (ev-x86-64 cs) (block-env (RF.Image.blocks P)) (RF.Image.code P)) ([] , s)
 
 postulate
   -- decode-x86-64 — POSTULATED. Concrete byte-encoder/decoder per the

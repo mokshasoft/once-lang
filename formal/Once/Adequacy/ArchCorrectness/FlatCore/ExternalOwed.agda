@@ -69,7 +69,7 @@ open import Data.Maybe.Base using (just; nothing)
 import Data.Maybe.Relation.Unary.All as MA
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality.Core using (refl; sym; trans; cong; cong₂; subst)
-open import Once.Spec.Type using (Type)
+open import Once.Spec.Type using (Type; Base; ∅ₖ)
 open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo; effect; EffectShape; Pure; Emits; Halts; Answers; External)
 open SigOpInfo using (sem; baseA)
 import Once.Spec.Signature as S
@@ -84,7 +84,9 @@ open import Once.CCC.Machine.Flat using (module FlatMachine)
 open FlatMachine {FS} using (FlatState; fetch; module FlatState; flat-exec-instr)
 open FlatState using (floc; fpc; falloc)
 open LocState using (regs)
-open AbstractExec {FS} using (exec-sigop-output; exec-sigop-output-of; exec-sigop-halts; sigop-answer; sigop-store-id; decode-at; sigop-gate)
+open AbstractExec {FS} using (exec-sigop-output; exec-sigop-output-of; exec-sigop-halts; sigop-answer; sigop-store-id; decode-at; sigop-gate; arg-words)
+open ExecFinal {FS} using (range-ok; live-frames)
+open import Once.Adequacy.CPU.Observed M κ using (argument)
 open Machine M using (State; reg)
 open Convention κ using (word-bytes; dst; preserved)
 open Call M κ tn using (F; Asks; Post; Callee; _⊩ᵃ_∋_; _∈ʷ_)
@@ -120,7 +122,7 @@ private
     using (Owed; joint)
   module X = EX o FS M κ tn roles xreg word-eq xhalted heap-base sp-is saved window align limit owned below
     using (module Caller)
-  module AAo = AA FS M κ tn roles xreg word-eq xhalted heap-base using (argument-asked)
+  module AAo = AA FS M κ tn roles xreg word-eq xhalted heap-base using (argument-asked; argument-read)
   module RLo = RL o FS word-bytes word-eq using (RunLow; sigop-gated; sigop-decodes)
 open CFC using (HeapView; enc-sv)
 open CCC using (CompiledCorr)
@@ -157,6 +159,13 @@ private
           go Answers    = refl
           go (Emits ())
           go (Halts ())
+
+-- THE EVENT'S ARGUMENT: in range, decoded, and held by the machine at the call
+Held : ∀ {X b} → FlatState → State → SigOpInfo X (ty b) → Set
+Held {X} fs s₁ si = (range-ok (live-frames (falloc fs)) (arg-words (baseA si)) (readReg (regs (floc fs)) Input1) ≡ true)
+                  × (Σ ⟦ X ⟧ λ x → decode-at (baseA si) (readReg (regs (floc fs)) Input1) (floc fs) ≡ just x)
+                  × (∀ a (bt : Base ∅ₖ (ty a)) {x} → range-ok (live-frames (falloc fs)) (arg-words bt) (readReg (regs (floc fs)) Input1) ≡ true
+                     → decode-at bt (readReg (regs (floc fs)) Input1) (floc fs) ≡ just x → argument a s₁ ≡ just x)
 
 module _ {hv : HeapView} {prog fs} {s s₁ : State} {X} {b : BTy} (si : SigOpInfo X (ty b)) {halt : State → State} {reached : Maybe Callee}
   (rl  : RLo.RunLow prog fs) (run : LocState.halted (floc fs) ≡ false) (ftq : fetch prog (fpc fs) ≡ just (instr-sigop si))
@@ -234,3 +243,7 @@ module _ {hv : HeapView} {prog fs} {s s₁ : State} {X} {b : BTy} (si : SigOpInf
   -- ★ the machine, after the external call
   external : MA.All (CompiledCorr hv prog (flat-exec-instr (instr-sigop si) prog fs)) (called halt reached s₁)
   external = J.joint ext owed
+
+  -- ★ the event's argument is held
+  held : Held fs s₁ si
+  held = C.arg-range , D , λ a bt g d → AAo.argument-read (CCC.CompiledCorr.dataCorr cc) C.in-ok (Moved.mo-arg mv) (Moved.mo-mem mv) a bt g d
