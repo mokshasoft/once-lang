@@ -28,9 +28,8 @@ import Once.Adequacy.CPU.X86-32.ABIMachine
 import Once.Adequacy.CPU.Implements
 
 module At (o : CanonicalName) (tbl₀ : List IRFun) (ι : Interp)
-          (callees : Once.Adequacy.CPU.X86-32.ABIMachine.Callees) (implements : Once.Adequacy.CPU.Implements.Implements ι callees)
-          (l : Once.Adequacy.ArchCorrectness.X86-32.ResourceBounds.LitFits o ι) where
+          (callees : Once.Adequacy.CPU.X86-32.ABIMachine.Callees) (implements : Once.Adequacy.CPU.Implements.Implements ι callees) where
 
   -- ★ what the simulation's table finds is under a key
-  bes : BlockEnvSound (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim o tbl₀ ι callees implements l)
+  bes : BlockEnvSound (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim o tbl₀ ι callees implements)
   bes tb str eq = Data.List.Relation.Unary.Any.map proj₁ (Once.Adequacy.CPU.X86-32.block-env-sound tb str eq)

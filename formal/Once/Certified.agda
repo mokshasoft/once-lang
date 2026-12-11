@@ -47,44 +47,29 @@
 -- rather than on every lemma — which is what keeps the statements below
 -- UNCHANGED: the emitter is imported APPLIED, so each call site reads as before.
 
-
-import Once.Adequacy.ArchCorrectness.X86-64.ResourceBounds as RB
-import Once.Adequacy.ArchCorrectness.RiscV64.ResourceBounds as RBr
-import Once.Adequacy.ArchCorrectness.X86-32.ResourceBounds as RB32
-
--- Plan 0.107: the entry unit's owner is the EMITTER's (`Once.Compile.entry-owner`),
--- not a parameter — the theorem is about the program actually emitted.
-open import Once.Compile.Emit using (entry-owner)
-
 -- D765 (plan 0.159, "Certified has no unproved parameters"): the premises left.
 -- `AddrNoWrap` (each arch) and `LitFits.lit-fits` are discharged (a frame base is a
 -- stack address inside the platform's address space, `RuntimeContract.in-space`: a
 -- clause ADDED to the postulated platform records `<arch>-runtime`, so the trusted
 -- platform contract grew by it — for the user's approval at merge;
 -- a literal ends in `fromℤ`'s `norm`); `RegRange` is gone (D773: the flat machine's
--- `out-nz` checks its word). Still owed: `LitFits.tag-fits` (×3: `Emitted` bounds no tag),
--- riscv64's `SlotAddrNoWrap` (the outermost frame's top is not bounded by the
--- correspondence: a run invariant from the loader's stack top).
-module Once.Certified
-  (x86-64-lit-fits : ∀ ι → RB.LitFits entry-owner ι)
-  -- Plan 0.65: riscv64's, threaded the same way (D087). They could not
-  -- be stated until riscv64 had a correspondence to condition them on; now
-  -- they are, the apex constrains their shape instead of G2 inventing it.
-  (riscv64-slot-addr-no-wrap : ∀ ι → RBr.SlotAddrNoWrap entry-owner ι)
-  (riscv64-lit-fits : ∀ ι → RBr.LitFits entry-owner ι)
-  -- …and x86-32's (plan 0.66 X3): the arch had none while its simulation
-  -- was a whole-cloth postulate, which is precisely what a deleted apex
-  -- postulate makes visible — the resources a running program needs.
-  (x86-32-lit-fits : ∀ ι → RB32.LitFits entry-owner ι) where
+-- `out-nz` checks its word).
+-- D765 continued: `LitFits.tag-fits` (×3) is discharged — `Emitted` bounds a tag
+-- (`em-tags`: a coproduct injection's, 0 or 1, `CCC.Machine.TagBound`), proved at
+-- every image the compiler writes (slot path, outlined, expanded, `--vcode`
+-- through the VCode's own tag fact) — and riscv64's `SlotAddrNoWrap` too: a slot
+-- of a frame lies below the frame's end, which is the next frame's base or, for
+-- the outermost frame, the frame base it was reserved below (a run invariant
+-- of the flat machine, `FlatCore.OuterFrame`; the floor case is excluded by the
+-- stack pointer sitting above the heap frontier): `InSpace.slot-range`. No
+-- platform clause was added for it.
+-- Nothing is owed: no parameter is left (plan 0.111).
+module Once.Certified where
 
 -- The correctness criterion and the metatheory are the Spec's (`Once/Spec`).
 open import Once.Spec.Correct using (CorrectCompiler)
 open import Once.Spec.Metatheory using (Metatheory)
 open import Once.Compiler
-       x86-64-lit-fits
-       riscv64-slot-addr-no-wrap
-       riscv64-lit-fits
-       x86-32-lit-fits
        using (module ArchCorrectness)
 open ArchCorrectness using (arch-correctness; core-built)
 import Once.Adequacy.SpecApex as SpecApex

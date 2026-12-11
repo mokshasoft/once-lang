@@ -54,6 +54,7 @@ open import Data.Sum.Base using (_⊎_)
 open import Data.Nat.Base using (suc; _*_)
 open import Once.CCC.Machine.FrameFree using (ImageI)
 open import Once.CCC.Machine.AllocMin using (AllocMinI)
+open import Once.CCC.Machine.TagBound using (TagI)
 open import Once.CCC.Label using (LabelId; EntryId)
 open import Relation.Binary.PropositionalEquality.Core using (refl)
 
@@ -175,6 +176,8 @@ record Emitted (prog : AbstractTrace) : Set where
     -- every instruction the arch layer covers, a heap block of two words at least
     em-image  : All ImageI prog
     em-alloc  : All AllocMinI prog
+    -- D765 continued: every tag it loads is a coproduct injection's (0 or 1)
+    em-tags   : All TagI prog
     -- a call names an entry; a code address names a body; an entry is guarded:
     -- what precedes it does not fall through (a jump, a return, or the
     -- program's leave, which halts where it stands: D456)

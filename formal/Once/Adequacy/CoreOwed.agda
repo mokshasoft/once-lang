@@ -57,26 +57,23 @@ BridgedAt A tbl ir =
 
 -- ★ its externals miss its blocks' table, per arch (the simulation at the compiler's spelling of
 -- the arch's backend, `Backends.backend <arch>`, the one `CoreArch`'s glue states it at)
-module X86-64 (o : CanonicalName) (tbl₀ : List IRFun) (ι : Interp)
-              (l : RB64.LitFits o ι) where
+module X86-64 (o : CanonicalName) (tbl₀ : List IRFun) (ι : Interp) where
   A : ArchSim o (backend x86-64)
-  A = S64.x86-64-sim o tbl₀ ι l
+  A = S64.x86-64-sim o tbl₀ ι
   ext-miss : ∀ (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit) (bf : BridgedAt A tbl ir)
            → ExtMiss (ArchSim.FS A) (Once.LinCore.Apex.Arch.Image.NewImage.env o A tbl ir bf (Once.LinCore.Chosen.apex o A tbl ir bf)) (Once.LinCore.Apex.Arch.Image.NewImage.P′ o A tbl ir bf (Once.LinCore.Chosen.apex o A tbl ir bf))
-  ext-miss tbl ir bf = Once.LinCore.SlotExtMiss.ext-miss-slot o A tbl ir bf (Once.CCC.Target.X86-64.ExtMissArch.At.bes o tbl₀ ι l)
+  ext-miss tbl ir bf = Once.LinCore.SlotExtMiss.ext-miss-slot o A tbl ir bf (Once.CCC.Target.X86-64.ExtMissArch.At.bes o tbl₀ ι)
 
-module X86-32 (o : CanonicalName) (tbl₀ : List IRFun) (ι : Interp)
-              (l : RB32.LitFits o ι) where
+module X86-32 (o : CanonicalName) (tbl₀ : List IRFun) (ι : Interp) where
   A : ArchSim o (backend x86-32)
-  A = S32.x86-32-sim o tbl₀ ι l
+  A = S32.x86-32-sim o tbl₀ ι
   ext-miss : ∀ (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit) (bf : BridgedAt A tbl ir)
            → ExtMiss (ArchSim.FS A) (Once.LinCore.Apex.Arch.Image.NewImage.env o A tbl ir bf (Once.LinCore.Chosen.apex o A tbl ir bf)) (Once.LinCore.Apex.Arch.Image.NewImage.P′ o A tbl ir bf (Once.LinCore.Chosen.apex o A tbl ir bf))
-  ext-miss tbl ir bf = Once.LinCore.SlotExtMiss.ext-miss-slot o A tbl ir bf (Once.CCC.Target.X86-32.ExtMissArch.At.bes o tbl₀ ι l)
+  ext-miss tbl ir bf = Once.LinCore.SlotExtMiss.ext-miss-slot o A tbl ir bf (Once.CCC.Target.X86-32.ExtMissArch.At.bes o tbl₀ ι)
 
-module RiscV64 (o : CanonicalName) (tbl₀ : List IRFun) (ι : Interp)
-               (s : RBrv.SlotAddrNoWrap o ι) (l : RBrv.LitFits o ι) where
+module RiscV64 (o : CanonicalName) (tbl₀ : List IRFun) (ι : Interp) where
   A : ArchSim o (backend riscv64)
-  A = Srv.riscv64-sim o tbl₀ ι s l
+  A = Srv.riscv64-sim o tbl₀ ι
   ext-miss : ∀ (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit) (bf : BridgedAt A tbl ir)
            → ExtMiss (ArchSim.FS A) (Once.LinCore.Apex.Arch.Image.NewImage.env o A tbl ir bf (Once.LinCore.Chosen.apex o A tbl ir bf)) (Once.LinCore.Apex.Arch.Image.NewImage.P′ o A tbl ir bf (Once.LinCore.Chosen.apex o A tbl ir bf))
-  ext-miss tbl ir bf = Once.LinCore.SlotExtMiss.ext-miss-slot o A tbl ir bf (Once.CCC.Target.RiscV64.ExtMissArch.At.bes o tbl₀ ι s l)
+  ext-miss tbl ir bf = Once.LinCore.SlotExtMiss.ext-miss-slot o A tbl ir bf (Once.CCC.Target.RiscV64.ExtMissArch.At.bes o tbl₀ ι)

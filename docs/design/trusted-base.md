@@ -69,13 +69,13 @@ Options:
 Recommendation: **A** — it is the user's target (no trusted assumption about the tools), it costs nothing at
 run time, and it makes the Spec say what it means instead of inheriting a primitive's documentation.
 
-## The external call (plan 0.111, status 2026-12-10, branch 0.111-s2: S5 run without S3, not closed)
+## The external call (plan 0.111)
 
 | Trusted item | Where | State |
 |---|---|---|
 | `external-sigop-contract` ×3 | `ArchCorrectness/<arch>/ConcFlatSim` | **A theorem** (D769, D773): from the implementation's `Conforms`. |
 | `external-sigop-call`, `external-sigop-event` ×3 | same | **Gone** (D769, D773): theorems. |
-| `ret-call` "the callee changes nothing" | `Arith/Backend/<arch>/RunTrace` (parameter, through `ret-call-by`) | **Still the model** (false for a conforming callee, §5 of the plan); the callees are threaded (S2.3) but unread. S3b replaces it by the callee's outcome. |
+| `ret-call` "the callee changes nothing" | `Arith/Backend/<arch>/RunTrace` | **Gone** (D769): the CPU's step at an external call is the implementation's own callee (`ret-call-by callees`), which owes `Spec.ABI.Conform`. |
 | `ev-<arch>` | `Adequacy/CPU/<arch>` | **A definition** (`CPU.Observed`, D773). |
 | `RegRange` ×3 (`Certified` premise) | `Once.Certified` | **Gone** (D773): `out-nz` checks its word. |
 

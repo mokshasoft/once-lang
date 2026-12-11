@@ -47,16 +47,15 @@ import Once.CCC.Target.RiscV64.Semantics as R
 import Once.Word as W64L
 module WL = W64L.WidthLaws 64
 open import Once.CCC.Machine.SMCore
-  using (AbstractTrace; instr-load; s-addr-slot; s-tag; s-const; AbstractReg; instr-reg-op; out-nz; module LocState)
+  using (AbstractTrace; instr-load; s-tag; s-const; AbstractReg; instr-reg-op; out-nz; module LocState)
 open import Data.Bool.Base using (false)
 open import Data.Product.Base using (_,_; proj₂)
-open import Data.Nat.Properties using (≤-<-trans)
+open import Data.Nat.Properties using (≤-<-trans; <-≤-trans)
 open import Once.CCC.Target.RiscV64.Layout using (module StackSlots)
 open import Once.Memory.RuntimeContract using (module RuntimeContract)
 open import Once.CCC.Target.RiscV64.RuntimeParams using (rv64-runtime)
 open import Once.CCC.Target.RiscV64.Syntax using (slots; slot-size)
-open import Once.Target.RiscV64.PhysReg using (sp; a0)
-open import Once.CCC.Target.RiscV64.AbstractToRiscV using (slot-to-disp)
+open import Once.Target.RiscV64.PhysReg using (a0)
 open import Data.Nat.Base using (_<_; _≤_)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Target.RiscV64.FrameInstantiation using () renaming (rv64-frame-semantics to rv64-frame-semantics-at)
@@ -73,9 +72,7 @@ open import Data.Integer.Base using (ℤ)
 -- reason this module's own siblings are: nothing else reaches them, and an
 -- unimported module is invisible to the four clusters. The instantiation pins
 -- the frame semantics exactly as the bounds above do.
--- (imported, not applied: the import alone is what makes it typechecked, and
--- it now takes a resource parameter the apex will thread — `SlotAddrNoWrap`
--- below.)
+-- (imported, not applied: the import alone is what makes it typechecked.)
 
 ------------------------------------------------------------------------
 -- (HEAP EXHAUSTION, STACK EXHAUSTION and CALL DEPTH — `HeapRoom`, `StackRoom`,
@@ -84,39 +81,18 @@ open import Data.Integer.Base using (ℤ)
 -- they re-arm (`FlatCore.Budget`) gives every spending instruction its room.)
 
 ------------------------------------------------------------------------
--- THE SLOT ADDRESS DOES NOT WRAP (plan 0.65 G2, D087 class).
---
--- riscv64's fourth bound, and the one x86-64 has no counterpart for: it has no
--- `lea`, so a slot address is computed with `addi`, a real add, and `add`
--- computes `W.⊕` unconditionally (D054 — wraparound is DEFINED semantics, so
--- no no-overflow precondition may sit on the instruction). The range
--- obligation lands here instead.
---
--- CONDITIONED ON `RunAt`, like its three siblings — and it took a REFUTATION
--- to get there (2026-08-16). Written first without the run context, because
--- the engine's `bs-lea-slot` field handed an arch only the correspondence, the
--- non-halt and the fetch, the 2026-07-30 probe killed it outright:
---
---     the empty view (`HDom ≡ ⊥`, `hfront ≡ lo ≡ 0`), a current frame based at
---     address 0, every register zero, and `prog ≡ lea-slot modulus ∷ []`
---     satisfies `CompiledCorr` and the fetch — while the conclusion reads
---     `modulus * 8 < modulus`.
---
--- NOTHING IN A CORRESPONDENCE BOUNDS A SLOT INDEX. Bounding it is `RunAt`'s
--- job (`Emitted` ⇒ the shape check ⇒ `slot < frame-slots ≤ ir-stack-budget`),
--- which is precisely why the other three carry it. So the engine's field now
--- hands the `RunAt` down, and this bound has the family's shape.
-------------------------------------------------------------------------
-SlotAddrNoWrap : Set₁
-SlotAddrNoWrap =
-  ∀ {hv : FCr.FlatCorrespondence.HeapView rv64-frame-semantics refl}
-    (prog : AbstractTrace) (fs : FlatMachine.FlatState {rv64-frame-semantics})
-    (s : R.State) (slot : ℕ) (r : AbstractReg)
-  → RLr.RunLow o rv64-frame-semantics slot-size refl prog fs
-  → FSimr.CompiledCorrespondence.CompiledCorr o rv64-frame-semantics refl refl hv prog fs s
-  → FlatMachine.fetch {rv64-frame-semantics} prog
-      (FlatMachine.FlatState.fpc {rv64-frame-semantics} fs) ≡ just (instr-load (s-addr-slot slot) r)
-  → R.readReg (R.State.regs s) sp + slot-to-disp slot < R.W.modulus
+-- (THE SLOT ADDRESS DOES NOT WRAP — `SlotAddrNoWrap`, riscv64's fourth bound —
+-- STOOD HERE (plan 0.65 G2, D087 class): riscv64 has no `lea`, so a slot's
+-- address is `addi`, a real add, whose wrap had to be excluded. Unconditioned
+-- it was refutable (2026-07-30: a correspondence bounds no slot INDEX), so it
+-- was conditioned on the run. D765 continued: it is a THEOREM,
+-- `CompiledCorrespondence.InSpace.slot-range`. The slot is below its frame's
+-- reservation (the slot gate, `slot-read-in-frame`), the frame's end is at most
+-- the next frame's base (`StackWindows`' floor) or, for the outermost frame,
+-- the frame base the start reserved it below (`FlatCore.OuterFrame`, a run
+-- invariant: the other case, an end below a base of 0, puts the stack pointer
+-- at 0, under the heap frontier), and a frame base is a word (`frame-range`).
+-- No platform clause beyond `RuntimeContract.in-space` (D765) is read.)
 
 ------------------------------------------------------------------------
 -- THE MACHINE IS FINITE (plan 0.70 phase C; D765, plan 0.159).
@@ -170,23 +146,24 @@ lit-fits :
   → Once.CCC.Machine.SMCore.AbstractExec.lit-value {rv64-frame-semantics} fits-int v < R.W.modulus
 lit-fits _ _ _ v _ _ _ _ = WL.fromℤ-in-range v
 
--- The tags are still a premise: `Emitted` does not bound a tag
--- (`FrameFree.SrcW (s-tag _) = ⊤`), though every tag the compiler emits is 0 or 1.
-record LitFits : Set₁ where
-  field
-    -- `instr-load-tag-lit n` → `li a0, n`: sum/loop tags.
-    tag-fits :
-      ∀ {hv : FCr.FlatCorrespondence.HeapView rv64-frame-semantics refl}
-        (prog : AbstractTrace) (fs : FlatMachine.FlatState {rv64-frame-semantics})
-        (s : R.State) (n : ℕ) (r : AbstractReg)
-      → RLr.RunLow o rv64-frame-semantics slot-size refl prog fs
-      → FSimr.CompiledCorrespondence.CompiledCorr o rv64-frame-semantics refl refl hv prog fs s
-      → FlatMachine.fetch {rv64-frame-semantics} prog
-          (FlatMachine.FlatState.fpc {rv64-frame-semantics} fs) ≡ just (instr-load (s-tag n) r)
-      → n < R.W.modulus
+-- …and the TAGS, DISCHARGED too (D765 continued): `instr-load-tag-lit n` →
+-- `li a0, n` (sum/loop tags). A tag the image loads is a coproduct
+-- injection's, 0 or 1 (`Emitted.em-tags`, `TagBound`), read off the run
+-- (`RunLow.low-tag`), and 2 is a word.
+tag-fits :
+  ∀ {hv : FCr.FlatCorrespondence.HeapView rv64-frame-semantics refl}
+    (prog : AbstractTrace) (fs : FlatMachine.FlatState {rv64-frame-semantics})
+    (s : R.State) (n : ℕ) (r : AbstractReg)
+  → RLr.RunLow o rv64-frame-semantics slot-size refl prog fs
+  → FSimr.CompiledCorrespondence.CompiledCorr o rv64-frame-semantics refl refl hv prog fs s
+  → FlatMachine.fetch {rv64-frame-semantics} prog
+      (FlatMachine.FlatState.fpc {rv64-frame-semantics} fs) ≡ just (instr-load (s-tag n) r)
+  → n < R.W.modulus
+tag-fits prog fs _ n r run _ f =
+  <-≤-trans (RLr.low-tag o rv64-frame-semantics slot-size refl prog fs n r run f) (WL.2≤modulus 63 refl)
 
-    -- (D488: `room-fits`/`start-fits` went: a need that is no word lowers to the call
-    -- itself, `AbstractToRiscV.fits-or-out`, so no need is assumed to fit.)
+-- (D488: `room-fits`/`start-fits` went: a need that is no word lowers to the call
+-- itself, `AbstractToRiscV.fits-or-out`, so no need is assumed to fit.)
 
 ------------------------------------------------------------------------
 -- …and the float pattern, DISCHARGED (plan 0.72 P3) rather than assumed.

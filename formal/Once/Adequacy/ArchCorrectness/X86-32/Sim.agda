@@ -26,7 +26,6 @@ import Once.Adequacy.CPU.Implements
 module Once.Adequacy.ArchCorrectness.X86-32.Sim
   (o : CanonicalName) (tbl : List IRFun) (ι : Interp)
   (callees : Once.Adequacy.CPU.X86-32.ABIMachine.Callees) (implements : Once.Adequacy.CPU.Implements.Implements ι callees)
-  (x86-32-lit-fits : RB.LitFits o ι)
   where
 
 open import Data.Nat.Base using (ℕ)
@@ -56,12 +55,12 @@ import Once.Adequacy.CoreFileWF.X86-32
 import Once.Target.X86-32.Backend
 
 -- master's x86-32 apex: its machine, its entry, its arch simulation
-open import Once.Adequacy.ArchCorrectness.X86-32.Entry o ι callees implements x86-32-lit-fits
+open import Once.Adequacy.ArchCorrectness.X86-32.Entry o ι callees implements
   using (x86-32-frame-semantics; entry-frame-x86-32; entry-regs; start-flat; entry-corr; entry-wf; entry-like)
 open import Once.Adequacy.ArchCorrectness.X86-32.ConcFlatSim o
   x86-32-frame-semantics refl refl refl (λ si → refl)
   (RB.frame-range o ι) (RB.in-stack o ι) refl refl
-  (RB.LitFits.tag-fits x86-32-lit-fits) (RB.lit-fits o ι) (RB.float-fits o ι) callees implements
+  (RB.tag-fits o ι) (RB.lit-fits o ι) (RB.float-fits o ι) callees implements
  
   using (module Dispatch′; x86-32-arith-table)
 open Dispatch′ using (events-agree-start; AgreeAt)

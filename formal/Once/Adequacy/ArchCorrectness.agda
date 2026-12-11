@@ -34,9 +34,6 @@ open import Once.Spec.Name using (CanonicalName)
 
 open import Once.IR.Semantics.Trace using (Interp)
 import Once.CCC.Codegen.AllocExpandClasses
-import Once.Adequacy.ArchCorrectness.X86-64.ResourceBounds as RB
-import Once.Adequacy.ArchCorrectness.RiscV64.ResourceBounds as RBr
-import Once.Adequacy.ArchCorrectness.X86-32.ResourceBounds as RB32
 
 -- plan 0.107: the program's owner is the compiler's own (`Once.Compile.entry-owner`)
 -- — fixed, because the file the compiler emits is labelled with it.
@@ -48,18 +45,10 @@ module Once.Adequacy.ArchCorrectness
   -- the first parameters here. Plan 0.123 A.4 step 5 retired all nine: the
   -- emitted room checks make running out observable, and the budget they
   -- re-arm, `FlatCore.Budget`, gives every spending instruction its room.)
-  (x86-64-lit-fits : ∀ ι → RB.LitFits Emit.entry-owner ι)
-  -- riscv64's family, now the SAME as x86-64's plus `SlotAddrNoWrap` (plan 0.65
-  -- G3): three of them were all that existed while its simulation was
-  -- whole-cloth.
-  (riscv64-slot-addr-no-wrap : ∀ ι → RBr.SlotAddrNoWrap Emit.entry-owner ι)
-  (riscv64-lit-fits : ∀ ι → RBr.LitFits Emit.entry-owner ι)
-  -- …and x86-32's, the SAME family again (plan 0.66 X3). It had NONE until now,
-  -- for the reason D107 names: its simulation was whole-cloth, so nothing above
-  -- ever asked what resources the running program needs. One fewer than
-  -- riscv64's — `SlotAddrNoWrap` is riscv64's alone (D104: x86-32 computes a slot address
-  -- with `lea`, which carries no range obligation, exactly as x86-64 does).
-  (x86-32-lit-fits : ∀ ι → RB32.LitFits Emit.entry-owner ι) where
+  -- (D765, D773, plan 0.111: each arch's value premises stood here too — the
+  -- register range, the literals' and the tags' ranges, riscv64's slot
+  -- addresses — and all are theorems or the flat machine's own checks now.)
+  where
 
 o : CanonicalName
 o = Emit.entry-owner
@@ -81,20 +70,20 @@ import Once.Adequacy.VCodeCorrect.RiscV64
 
 x86-64-correct : ∀ (ι : Interp) (cs : CalleesOf x86-64) → Implementing x86-64 ι cs → ArchCorrect x86-64 ι cs
 x86-64-correct ι cs im = record
-  { file-wf = λ doOpt → Once.Adequacy.VCodeCorrect.X86-64.At.vcode-wf ι cs im (x86-64-lit-fits ι) doOpt Data.Bool.false AC.alloc-slab Data.Bool.false
-  ; file-tr = λ doOpt → Once.Adequacy.VCodeCorrect.X86-64.At.vcode-tr ι cs im (x86-64-lit-fits ι) doOpt Data.Bool.false AC.alloc-slab Data.Bool.false
+  { file-wf = λ doOpt → Once.Adequacy.VCodeCorrect.X86-64.At.vcode-wf ι cs im doOpt Data.Bool.false AC.alloc-slab Data.Bool.false
+  ; file-tr = λ doOpt → Once.Adequacy.VCodeCorrect.X86-64.At.vcode-tr ι cs im doOpt Data.Bool.false AC.alloc-slab Data.Bool.false
   }
 
 x86-32-correct : ∀ (ι : Interp) (cs : CalleesOf x86-32) → Implementing x86-32 ι cs → ArchCorrect x86-32 ι cs
 x86-32-correct ι cs im = record
-  { file-wf = λ doOpt → Once.Adequacy.VCodeCorrect.X86-32.At.vcode-wf ι cs im (x86-32-lit-fits ι) doOpt Data.Bool.false AC.alloc-slab Data.Bool.false
-  ; file-tr = λ doOpt → Once.Adequacy.VCodeCorrect.X86-32.At.vcode-tr ι cs im (x86-32-lit-fits ι) doOpt Data.Bool.false AC.alloc-slab Data.Bool.false
+  { file-wf = λ doOpt → Once.Adequacy.VCodeCorrect.X86-32.At.vcode-wf ι cs im doOpt Data.Bool.false AC.alloc-slab Data.Bool.false
+  ; file-tr = λ doOpt → Once.Adequacy.VCodeCorrect.X86-32.At.vcode-tr ι cs im doOpt Data.Bool.false AC.alloc-slab Data.Bool.false
   }
 
 riscv64-correct : ∀ (ι : Interp) (cs : CalleesOf riscv64) → Implementing riscv64 ι cs → ArchCorrect riscv64 ι cs
 riscv64-correct ι cs im = record
-  { file-wf = λ doOpt → Once.Adequacy.VCodeCorrect.RiscV64.At.vcode-wf ι cs im (riscv64-slot-addr-no-wrap ι) (riscv64-lit-fits ι) doOpt Data.Bool.false AC.alloc-slab Data.Bool.false
-  ; file-tr = λ doOpt → Once.Adequacy.VCodeCorrect.RiscV64.At.vcode-tr ι cs im (riscv64-slot-addr-no-wrap ι) (riscv64-lit-fits ι) doOpt Data.Bool.false AC.alloc-slab Data.Bool.false
+  { file-wf = λ doOpt → Once.Adequacy.VCodeCorrect.RiscV64.At.vcode-wf ι cs im doOpt Data.Bool.false AC.alloc-slab Data.Bool.false
+  ; file-tr = λ doOpt → Once.Adequacy.VCodeCorrect.RiscV64.At.vcode-tr ι cs im doOpt Data.Bool.false AC.alloc-slab Data.Bool.false
   }
 
 arch-correctness : ∀ (ι : Interp) (arch : Arch) (cs : CalleesOf arch) → Implementing arch ι cs → ArchCorrect arch ι cs

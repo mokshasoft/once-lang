@@ -78,6 +78,10 @@ real code that rebuilds pointers and needs memory, `unit` occupies a cell, and C
 one is the strict one: **that is the principle that decides flat** (D381 confirmed). S0 found the nested reading only in
 the Linux 3-tuple stubs (`socket`, `lseek`, on x86-64 and riscv64), which are the ones that crash.
 
+`Layout` is over **cells** (a word, or `nothing`, no word that can be read) and takes a **form**: as *read* (an
+argument), a float is any pattern that decodes to the value and padding is any cell; as *written* (an answer), a float
+is its encoding and padding is the word zero. So a caller owes little and the program gets back known words.
+
 `Layout` is total (padding by zeros, as the image writes it: `layout-total`) and length-exact (`layout-length`).
 `readWords F b ws` reads a value back from the first words of `ws` and returns the rest; `layout-read` proves that a
 value *at the target* (one `readAt` leaves unchanged: an `Int` normalised, a `Float` fitted) is read back from its
@@ -90,8 +94,7 @@ data Place = absent | in-reg | by-ref
 place : BTy → Place
 place int = in-reg ; place float = in-reg            -- a scalar is its word
 place unit = absent ; place void = absent            -- no words: nothing is passed
-place (a * b) = absent if words (a * b) = 0, else by-ref
-place (a + b) = by-ref                               -- a block: its address
+place (a * b) = by-ref ; place (a + b) = by-ref      -- a block: its address (also of no words, `unit * unit`)
 ```
 
 and one `At s r base p ws` ("the words `ws` are at place `p`, by register `r`, the block at `base`"):
@@ -139,7 +142,7 @@ is part of the question. It holds when
 
 - `argument`: `s ⊩ᵃ a ∋ v`, i.e. `Σ ws. Layout a v ws × At s arg (reg s arg) (place a) ws`;
 - `sp-aligned`: `sp` is a multiple of `sp-align-words` words;
-- `arg-aligned`, `dst-aligned`: a block's address is word-aligned;
+- `arg-aligned`, `dst-aligned`: the address of a block *that has a word* is word-aligned;
 - `stack-own`, `arg-own`, `dst-own`: the stack window, the argument block and the destination block are the program's;
 - `arg-apart`: the argument block is apart from the stack window (otherwise a stub that pushes would corrupt its own
   input);

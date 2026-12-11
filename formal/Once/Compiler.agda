@@ -15,23 +15,9 @@
 -- rather than on every lemma — which is what keeps the statements below
 -- UNCHANGED: the emitter is imported APPLIED, so each call site reads as before.
 
-
-import Once.Adequacy.ArchCorrectness.X86-64.ResourceBounds as RB
-import Once.Adequacy.ArchCorrectness.RiscV64.ResourceBounds as RBr
-import Once.Adequacy.ArchCorrectness.X86-32.ResourceBounds as RB32
-
--- Plan 0.107: the entry unit's owner is the EMITTER's (`Once.Compile.entry-owner`),
--- not a parameter — the theorem is about the program actually emitted.
-open import Once.Compile.Emit using (entry-owner)
-
 module Once.Compiler
-  (x86-64-lit-fits : ∀ ι → RB.LitFits entry-owner ι)
-  (riscv64-slot-addr-no-wrap : ∀ ι → RBr.SlotAddrNoWrap entry-owner ι)
-  (riscv64-lit-fits : ∀ ι → RBr.LitFits entry-owner ι)
-  -- …and x86-32's three (plan 0.66 X3): the arch had none while its simulation
-  -- was a whole-cloth postulate, which is precisely what a deleted apex
-  -- postulate makes visible — the resources a running program needs.
-  (x86-32-lit-fits : ∀ ι → RB32.LitFits entry-owner ι) where
+  -- (D765, D773: no premise is left.)
+  where
 
 -- The driver is where the per-arch CPU semantics are INJECTED (D054
 -- wired-not-imported). Importing `Once.Adequacy.CPU` here pulls in the
@@ -41,10 +27,6 @@ module Once.Compiler
 open import Once.Adequacy.CPU using ()
 import Once.Adequacy.ArchCorrectness
 module ArchCorrectness = Once.Adequacy.ArchCorrectness
-       x86-64-lit-fits
-       riscv64-slot-addr-no-wrap
-       riscv64-lit-fits
-       x86-32-lit-fits
        using (arch-correctness; core-built)
 -- The CLI is extracted from `Once.Extract.Root`; the correctness theorem over
 -- what it runs is `Once.Certified` (plan 0.121, D332).

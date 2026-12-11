@@ -46,6 +46,7 @@ open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Integer.Base using (ℤ; +_; -[1+_])
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; cong)
 open import Once.CCC.Label using (LabelId)
+open import Once.CCC.Machine.TagBound using (TagW)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.SigOp.Info using (SigOpSem; blockV; primV; ffiV; callsV; emitsV; haltsV; module SigOpInfo)
 open import Once.Arith.SigOp.Compare using (cmp-of)
@@ -121,7 +122,7 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
   RI (vst p j s)     = ⊤
   RI (vaddr d p j)   = ⊤
   RI (vlit d v)      = ⊤
-  RI (vtag d t)      = ⊤
+  RI (vtag d t)      = TagW t   -- D765 continued: a coproduct injection's
   RI (vnz d s)       = ⊤
   RI (vcallc c w as rs) = ⊤
 
@@ -158,9 +159,9 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
   stN-ok p o []       = []
   stN-ok p o (n ∷ ns) = tt ∷ stN-ok p (suc o) ns
 
-  tags-ok : ∀ t (ns : Nm) → All RI (Data.List.map (λ n → vtag n t) ns)
-  tags-ok t []       = []
-  tags-ok t (n ∷ ns) = tt ∷ tags-ok t ns
+  tags-ok : ∀ t → TagW t → ∀ (ns : Nm) → All RI (Data.List.map (λ n → vtag n t) ns)
+  tags-ok t w []       = []
+  tags-ok t w (n ∷ ns) = w ∷ tags-ok t w ns
 
   freeIf-ok : ∀ b p n → 1 ≤ n → All RI (freeIf b p n)
   freeIf-ok true  p n q = q ∷ []
@@ -347,7 +348,7 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
                      (jmp J (proj₁ (freshN w σ₁))) , proj₂ (freshN w σ₁))
       kk σ
       (λ J σ₁ g₁ → seqI-ok (Data.List.map (λ n → vtag n nullTag) (proj₁ (freshN w σ₁))) (jmp J (proj₁ (freshN w σ₁)))
-                           (tags-ok nullTag _) tt , g₁)
+                           (tags-ok nullTag tt _) tt , g₁)
       (λ J σ₁ g₁ → seqI-ok (vtag (hd (proj₁ (freshN w σ₁))) consTag ∷ ldN p 0 (cellOrd (Data.List.drop 1 (proj₁ (freshN w σ₁))))
                              ++ freeIf fr p (cellW lay-null w))
                            (jmp J (proj₁ (freshN w σ₁)))

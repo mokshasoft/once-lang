@@ -150,6 +150,7 @@ open import Once.Type using (fits-int)
 open import Once.CCC.Machine.FlatStoreWF FS using (FlatWF)
 open import Once.CCC.Machine.FlatPtrBounds FS using (PtrBoundsWF)
 open import Once.CCC.Machine.FrameFree using (ImageI)
+open import Once.CCC.Machine.TagBound using (tagW-<)
 open import Once.CCC.Machine.InstrSlot using (slot-of)
 open AllocState using (frame-slots; saved-frames; block-size; current-frame)
 open MemOps {FS} using (readLoc)
@@ -254,6 +255,15 @@ branch-tag-in1-ok : ∀ prog (fs : FlatState) (m : LabelId) → RunLow prog fs
                   → reg-ok (LocState.regs (floc fs)) Input1 ≡ true
 branch-tag-in1-ok prog fs m =
   lift-site (instr-ctrl (c-branch-tag-zero m)) (λ _ ()) (λ _ _ ()) _ (λ src fs₀ → RW.branch-tag-in1-ok src fs₀ m)
+    (λ _ _ _ c → c) prog fs
+
+-- D765 continued: a tag the run loads is a coproduct injection's, below 2
+-- (`Emitted.em-tags`; a check loads no tag) — so below every word modulus
+low-tag : ∀ prog (fs : FlatState) (n : ℕ) (r : AbstractReg) → RunLow prog fs
+        → fetch prog (fpc fs) ≡ just (instr-load (s-tag n) r) → n < 2
+low-tag prog fs n r =
+  lift-site′ (instr-load (s-tag n) r) (λ _ ()) (λ _ _ ()) (λ _ → n < 2)
+    (λ src fs₀ ra f → tagW-< n (fetch-All {prog = src} {k = fpc fs₀} (Emitted.em-tags (run-em ra)) f))
     (λ _ _ _ c → c) prog fs
 
 branch-tag-scrutinee-wf : ∀ prog (fs : FlatState) (m : LabelId) → RunLow prog fs

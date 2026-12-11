@@ -52,6 +52,7 @@ open import Once.CCC.Codegen.RoomChecksFacts using (All-room)
 import Once.CCC.Codegen.RoomReserve
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.FrameFree using (EmittableI; ImageI; emittable-image)
+open import Once.CCC.Machine.TagBound using (TagW; TagI; tag-load)
 import Once.CCC.Machine.AllocMin
 
 module Once.LinCore.ImageAll
@@ -104,6 +105,8 @@ module Ok (nm : CanonicalName) (U : Univ)
   src-ref : Src → Set
   src-ref (s-code ℓ)  = Σ AKey λ a → Σ (a ∈ allK U) λ p → ℓ ≡ tl (idx p) × TrEntry (idx p) (proj₂ a)
   src-ref (s-word pl) = place-ref pl
+  -- D765 continued: a tag is a coproduct injection's (`TagBound`)
+  src-ref (s-tag n)   = TagW n
   {-# CATCHALL #-}
   src-ref _           = ⊤
 
@@ -306,8 +309,8 @@ module Ok (nm : CanonicalName) (U : Univ)
 
     copy-ok : ∀ (L : ℕ → Once.CCC.Label.LabelId) e b wL → All OK (Once.LinCore.CopyLoop.copyLoop L e b wL)
     copy-ok L e b wL =
-      allcat (Once.LinCore.CopyLoop.copyPieces L e b wL) (m1 e c ∷ bro ∷ rdo ∷ m1 c p ∷ m1 q c ∷ tago ∷ wro ∷ downo ∷ (✓ ∷ []) ∷ rdo ∷ newo ∷ backo ∷ (✓ ∷ [])
-               ∷ rdo ∷ tago ∷ m1 c q ∷ wro ∷ m1 a q ∷ newo ∷ (✓ ∷ ✓ ∷ []) ∷ rdo ∷ newo ∷ (✓ ∷ []) ∷ [])
+      allcat (Once.LinCore.CopyLoop.copyPieces L e b wL) (m1 e c ∷ bro ∷ rdo ∷ m1 c p ∷ m1 q c ∷ tago tt ∷ wro ∷ downo ∷ (✓ ∷ []) ∷ rdo ∷ newo ∷ backo ∷ (✓ ∷ [])
+               ∷ rdo ∷ tago tt ∷ m1 c q ∷ wro ∷ m1 a q ∷ newo ∷ (✓ ∷ ✓ ∷ []) ∷ rdo ∷ newo ∷ (✓ ∷ []) ∷ [])
       where
         open Once.LinCore.CopyLoop.Slots b wL
         m1 : ∀ x y → All OK (mvSS x y 1)
@@ -318,8 +321,8 @@ module Ok (nm : CanonicalName) (U : Univ)
         wro = ✓ ∷ mvSP-ok b 0 wL
         newo : All OK (instr-alloc-heap (1 ⊔ wL) ∷ mov-to-input ∷ mvSP b 0 wL ++ mov-to-output ∷ store-at-slot a ∷ [])
         newo = (tt , m≤m⊔n 1 wL , tt) ∷ ✓ ∷ ++⁺ (mvSP-ok b 0 wL) (✓ ∷ ✓ ∷ [])
-        tago : ∀ {k} → All OK (instr-load-tag-lit k ∷ store-at-slot b ∷ [])
-        tago = ✓ ∷ ✓ ∷ []
+        tago : ∀ {k} → TagW k → All OK (instr-load-tag-lit k ∷ store-at-slot b ∷ [])
+        tago t = (tt , tt , t) ∷ ✓ ∷ []
         bro : ∀ {x l} → All OK (restore-input x ∷ instr-ctrl (c-branch-tag-zero l) ∷ [])
         bro = ✓ ∷ ✓ ∷ []
         downo = ✓ ∷ ++⁺ bro (++⁺ rdo (++⁺ (m1 q t) (++⁺ (m1 p q) (++⁺ (m1 c p) (++⁺ (m1 t c) (++⁺ wro (✓ ∷ [])))))))
@@ -495,6 +498,10 @@ module Img (nm : CanonicalName) {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   em-alloc : All (Once.CCC.Machine.AllocMin.AllocMinI) image
   em-alloc = tt ∷ Data.List.Relation.Unary.All.map (λ p → proj₁ (proj₂ p)) tail-ok
+
+  -- D765 continued: every tag it loads is a coproduct injection's (`Ref`'s `s-tag` case)
+  em-tags : All TagI image
+  em-tags = tt ∷ Data.List.Relation.Unary.All.map (λ {i} p → tag-load i (λ n r e → subst Ref e (proj₂ (proj₂ p)))) tail-ok
 
   -- ★ (D464) every op call of the image, room-checked, is what an op of the
   -- universe lowers to (`Ref`'s `instr-sigop` case): its block is the image's
