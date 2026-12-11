@@ -1,0 +1,26 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+-- plan 0.159 T3b S5 (D768; docs/design/t3b/design.md §6): `-` is no monoid's op, so its
+-- fold is the general one (`10 - (20 - (12 - 0))`, right to left).
+--
+-- Expected: exit 2 (10 - (20 - 12))
+-- report: fold main/effApp.1/app.0 owned general(op not a monoid: Int -)
+
+import I.Linux.Syscalls as S
+
+zeroI : Unit -> Int
+zeroI _ = 0
+
+consI : Int * Int -> Int
+consI p = fst p - snd p
+
+foldL : Mu (K Unit + K Int * Id) -> Int
+foldL = cata (case zeroI consI)
+
+-- [10, 20, 12]
+xs : Mu (K Unit + K Int * Id)
+xs = In (inr (10, In (inr (20, In (inr (12, In (inl unit)))))))
+
+main : Act Unit Void
+main = exit@S (foldL xs)

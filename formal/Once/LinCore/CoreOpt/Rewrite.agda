@@ -27,22 +27,18 @@ module Once.LinCore.CoreOpt.Rewrite (fmt : TargetNum) where
 
 open import Data.Maybe using (Maybe; just; nothing; _>>=_)
 import Data.Bool
-open import Data.Integer using (ℤ)
-import Data.Integer
 open import Once.SigOp.Info using (SigOpSem; blockV; module SigOpInfo)
 open import Once.Arith.Machine.IR using (MArithIR; aadd; ainput)
 open import Once.Arith.Machine.Shape using (go-fst; go-snd; here-int)
 open import Once.Arith.Type using (NInt)
-open import Once.LinCore.Core.FlatTypes using (int)
 open import Data.Product using (Σ; _,_; _×_)
 open import Once.LinCore.Core.Syntax fmt
-open import Once.LinCore.CoreOpt.Normalise fmt using (SV; sv-unit; sv-pair; sv-inl; sv-inr; sv-var; sv-lit; sv-op; envOf; normal)
 
 ------------------------------------------------------------------------
 -- 1. A finite block, decided (`Gd act t = Blk t`)
 ------------------------------------------------------------------------
 
--- (public: `VCode.Arm.Monoid.ImageRun` inverts the recogniser through `m2`)
+-- (public: `CoreOpt.Recognise.MonoidInversion` inverts the recogniser through `m2`)
 m2 : ∀ {X Y Z : Set} → (X → Y → Z) → Maybe X → Maybe Y → Maybe Z
 m2 h (just x) (just y) = just (h x y)
 m2 h (just x) nothing  = nothing
@@ -230,10 +226,7 @@ known? (f ∘l g)      = knownAfter (known? f) g
 known? _ = nothing
 
 ------------------------------------------------------------------------
--- 3. T1 c, the first schema's recogniser: an associative reduction. The
--- schema itself is the fold BLOCK's code (`VCode.Compile.Lower.sumFoldFun`), not a core
--- rewrite: the core's loop `liter` is graded `eff` (a `Blk` has no loop), so a
--- total fold inside `act` code cannot become one (D625).
+-- 3. The one op the monoid recogniser's table has (`CoreOpt.Recognise.Table`)
 ------------------------------------------------------------------------
 
 -- the integer add block, either operand order (`as-block` of `arith.add.int`)
@@ -246,48 +239,6 @@ isAddSem _ = Data.Bool.false
 -- the integer add sigop
 isAdd : Sig → Data.Bool.Bool
 isAdd s = isAddSem (SigOpInfo.sem (Sig.info s))
-
--- (public: `VCode.Arm.Monoid.ImageRun` inverts the recogniser through them)
-isIntList : LF → Data.Bool.Bool
-isIntList (Kone ⊕f (Kb int ⊗f Idf)) = Data.Bool.true
-{-# CATCHALL #-}
-isIntList _ = Data.Bool.false
-
-isInt : LTy → Data.Bool.Bool
-isInt (Bt int) = Data.Bool.true
-{-# CATCHALL #-}
-isInt _ = Data.Bool.false
-
--- the nil layer's result: a constant
-constOf : Maybe SV → Maybe ℤ
-constOf (just (sv-lit {int} z)) = just z
-{-# CATCHALL #-}
-constOf _ = nothing
-
--- the cons layer's result: an add of the head (`v0`) and the folded tail (`v1`); `true` when the
--- head is the add's first operand
-addIf : Sig → Data.Bool.Bool → Data.Bool.Bool → Maybe (Sig × Data.Bool.Bool)
-addIf s b Data.Bool.true  = just (s , b)
-addIf s b Data.Bool.false = nothing
-
-addOf : Maybe SV → Maybe (Sig × Data.Bool.Bool)
-addOf (just (sv-op s (sv-pair (sv-var 0) (sv-var 1)))) = addIf s Data.Bool.true (isAdd s)
-addOf (just (sv-op s (sv-pair (sv-var 1) (sv-var 0)))) = addIf s Data.Bool.false (isAdd s)
-{-# CATCHALL #-}
-addOf _ = nothing
-
-whenB : ∀ {X : Set} → Data.Bool.Bool → Maybe X → Maybe X
-whenB Data.Bool.true  m = m
-whenB Data.Bool.false m = nothing
-
--- ★ an `Int` list's fold into `Int` whose algebra is a constant `c` on nil and `+` on cons: `c`,
--- the add, its operand order. Its law (T2): `foldr (+) c xs = foldl (+) 0 xs + c`, by `+`
--- associative and commutative with unit 0, so the block is a forward loop (`VCode.Compile.Lower.sumFoldFun`)
-sumFold? : ∀ {Γ E A} (ds : Defs Γ) (F : LF) → Tm Γ E (LF∙ F A) A → Maybe (ℤ × Sig × Data.Bool.Bool)
-sumFold? {E = E} {A = A} ds F alg =
-  whenB (isIntList F Data.Bool.∧ isInt A)
-        (m2 _,_ (constOf (normal ds alg (envOf E) (sv-inl sv-unit)))
-                (addOf (normal ds alg (envOf E) (sv-inr (sv-pair (sv-var 0) (sv-var 1))))))
 
 ------------------------------------------------------------------------
 -- 4. The pass

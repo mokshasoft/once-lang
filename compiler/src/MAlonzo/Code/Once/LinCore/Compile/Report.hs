@@ -29,6 +29,7 @@ import qualified MAlonzo.Code.Data.String.Base
 import qualified MAlonzo.Code.Data.String.Properties
 import qualified MAlonzo.Code.Once.LinCore.Core.FlatTypes
 import qualified MAlonzo.Code.Once.LinCore.Core.Syntax
+import qualified MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Monoid
 import qualified MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict
 import qualified MAlonzo.Code.Once.LinCore.Image.Machine
 import qualified MAlonzo.Code.Once.LinCore.Image.Universe
@@ -130,7 +131,7 @@ data T_Own_104 = C_owned_106 | C_borrowed_108
 d_Line_110 a0 a1 = ()
 data T_Line_110
   = C_line_124 MAlonzo.Code.Once.SourcePath.T_SrcPath_60 T_Own_104
-               MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.T_Verdict_832
+               MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.T_Verdict_828
 -- Once.LinCore.Compile.Report.Line.path
 d_path_118 ::
   T_Line_110 -> MAlonzo.Code.Once.SourcePath.T_SrcPath_60
@@ -147,7 +148,7 @@ d_own_120 v0
 -- Once.LinCore.Compile.Report.Line.verdict
 d_verdict_122 ::
   T_Line_110 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.T_Verdict_832
+  MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.T_Verdict_828
 d_verdict_122 v0
   = case coe v0 of
       C_line_124 v1 v2 v3 -> coe v3
@@ -208,13 +209,13 @@ d_lineOf_134 ::
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
   Maybe
-    MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.T_Verdict_832 ->
+    MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.T_Verdict_828 ->
   Maybe T_Line_110
 d_lineOf_134 ~v0 ~v1 v2 v3 = du_lineOf_134 v2 v3
 du_lineOf_134 ::
   Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
   Maybe
-    MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.T_Verdict_832 ->
+    MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.T_Verdict_828 ->
   Maybe T_Line_110
 du_lineOf_134 v0 v1
   = let v2 = coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 in
@@ -246,7 +247,7 @@ du_foldLine_142 v0 v1
         -> coe
              du_lineOf_134 (coe du_placeOf_128 (coe v2) (coe v3))
              (coe
-                MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_verdictOf_2198
+                MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_verdictOf_2216
                 (coe v0) (coe v2) (coe v3))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.Compile.Report.consM
@@ -537,7 +538,7 @@ du_showLine_290 v0
                          MAlonzo.Code.Data.String.Base.d__'43''43'__20
                          (" " :: Data.Text.Text)
                          (coe
-                            MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.du_showVerdict_966
+                            MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.du_showVerdict_956
                             (coe v3))))))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.Compile.Report.insertS

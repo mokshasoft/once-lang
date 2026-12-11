@@ -371,6 +371,9 @@ agree; if a later pass fuses blocks (a literal or a nested op inside one `MArith
 
 Accepted shapes:
 
+- **As built in S5 (D768):** `Gen` is `g-head | g-lit k`; `MonoidFold` is `mfold nilC gen op hFirst` (the table
+  entry is not a field: `isOp` decides it from `op`); the head is any one-word base `Kb b`, read as the operand
+  only when it is `Int` (`MonoidInversion.GenAt`). The finite head, the zero and their fields come with S6.
 - **op form** (word head): the cons normal form is one table op applied to the head-side `G` and the tail.
   Read on the block's IR: `aadd a b` (the entry for `+`), where `{a , b}` is, in some order, a read of the tail
   and either a read of the head or a literal (`alit k`, or an `ainput` whose operand component is `sv-lit k`:
@@ -394,7 +397,8 @@ Accepted shapes:
 ### 4.3 The order of the checks and the rejection reasons
 
 1. `F` is `Kone ⊕f (K ⊗f Idf)` with `K` a one-word base `Kb b` or `Kone ⊕f Kone` — else `not a list of words`;
-2. the result type is the head's type, or the cons reads no head (count) — else `result not the head's type`;
+2. the result type is the head's type, or the cons reads no head (count) — else `result not the head's type`
+   (decided once the cons layer reads as a normal form; an unreadable one is check 3's reason);
 3. `nf` succeeds on nil and on each cons input, and the read counts finish within the cap — else
    `algebra not readable` (a generator it does not follow, or a cap);
 4. nil is a literal or a tag — else `nil not a constant`;
@@ -423,7 +427,8 @@ stated over the op as a variable, never by comparing two spellings of `monoidFol
 ## 5. The arm, and the early exit at a left zero
 
 `VLower.monoidFoldFun j wE wC own m` replaces `sumFoldFun`. Its cons block is built from the op form:
-`opIns e hFirst` ↦ `vld h cl consHead ⨾ vop s …` (with `g = const k`: the literal hoisted to the entry,
+`opIns e hFirst` ↦ `vld h cl consHead ⨾ vop s …` `opIns e hFirst` ↦ `vld h cl consHead ⨾ vop s …` (with `g = const k`: the literal made once at the entry
+(`genEntry`), in a name of its own, live through the loop and not a block parameter: no load, no copy a round): the literal hoisted to the entry,
 no load); `opCase z` ↦ `vld h cl consHead ⨾ brt h …` on the tag (no new VIns, no emission change,
 monoid-target §2). Four shapes, from `own × op form`:
 

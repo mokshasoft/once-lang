@@ -63,7 +63,7 @@ open import Once.LinCore.Image.Universe fmt bw using (allK; univ; module Program
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Image.Machine fmt bw using (Key; bsig; kbody1; kbodyω; kfold; kbfold; kobs; kcopy; kfree; ktr1; ktrω; ktro; ktrc; ktrf)
 open import Once.LinCore.Lower fmt bw using (nameOf)
-open import Once.LinCore.CoreOpt.Rewrite fmt using (sumFold?)
+open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (monoidFold?; mfold)
 open import Once.LinCore.CoreOpt.Recognise.Entry using (Entry; plus)
 open import Once.LinCore.CoreOpt.Recognise.Table fmt using (isOp; isOp-inv)
 open import Once.LinCore.CoreOpt.IsAdd fmt using (IsAdd; add-01; add-10)
@@ -181,7 +181,7 @@ module Made {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) where
   open ProgramW ds f (univ ds f) refl using (U; ncty; blocks-all)
   open ProgramV ds f (univ ds f) refl using (funsOf; mainV)
-  open Lowering U ncty using (mkFun; lowBlock; sumFoldFun; sumFoldOr; blockFun; tramp; tfun; trampCm; trampFm)
+  open Lowering U ncty using (mkFun; lowBlock; monoidFoldFun; monoidFoldOr; blockFun; tramp; tfun; trampCm; trampFm)
   open In U using (BIn)
   open Once.LinCore.VCode.Machine.FrameCoversCode.F fmt bw {FS} ldConst fr using (Made)
 
@@ -192,15 +192,15 @@ module Made {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   made-low {bsig nothing A B}  j κ ev = refl
   made-low {bsig (just E) A B} j κ ev = refl
 
-  made-sum : ∀ j wE wC r → Made (sumFoldFun j wE wC r)
-  made-sum j wE wC (c , s , h) = refl
+  made-sum : ∀ j wE wC r → Made (monoidFoldFun j wE wC r)
+  made-sum j wE wC (mfold c g s h) = refl
 
-  made-or : ∀ {Γ′} (ds′ : Defs Γ′) j F {E A} {pa : SrcPath} alg ev (m : Maybe _) → Made (sumFoldOr ds′ j F {E} {A} {pa} alg ev m)
+  made-or : ∀ {Γ′} (ds′ : Defs Γ′) j F {E A} {pa : SrcPath} alg ev (m : Maybe _) → Made (monoidFoldOr ds′ j F {E} {A} {pa} alg ev m)
   made-or ds′ j F {E} alg ev (just r) = made-sum j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) r
   made-or ds′ j F {pa = pa} alg ev nothing  = made-low j (kfold {at = pa} ds′ F alg) ev
 
   made-block : ∀ {σ} j (κ : Key σ) ev → Made (blockFun j κ ev)
-  made-block j (kfold ds′ F alg) ev       = made-or ds′ j F alg ev (sumFold? ds′ F alg)
+  made-block j (kfold ds′ F alg) ev       = made-or ds′ j F alg ev (monoidFold? ds′ F alg)
   made-block j κ@(kbody1 _ _ _) ev        = made-low j κ ev
   made-block j κ@(kbodyω _ _ _) ev        = made-low j κ ev
   made-block j κ@(kbfold _ _ _ _) ev      = made-low j κ ev

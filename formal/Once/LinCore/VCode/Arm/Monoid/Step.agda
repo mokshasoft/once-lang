@@ -6,7 +6,7 @@
 -- OF THE BASE SIMULATION. At a related call of a recognised list fold, the
 -- image's actual step (whatever it is: `Image.StepFunction` makes it the predicted
 -- path's first) leaves the image on the rest of the predicted path
--- (`VCode.Arm.Monoid.ImagePath.sumPath`, transported by `VCode.Sim.AheadRun.ahead-step`); the machine
+-- (`VCode.Arm.Monoid.ImagePath.foldPath`, transported by `VCode.Sim.AheadRun.ahead-step`); the machine
 -- runs the arm whole (`VCode.Sim.Step.FoldCall.sum-call`) and is related at the path's end,
 -- the fold's value on top, its log unchanged; the placement stays injective
 -- on what is held there (the list's ids left).
@@ -42,7 +42,8 @@ module Once.LinCore.VCode.Arm.Monoid.Step
 
 open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; Tm; LF∙; μt; Bt)
 open import Once.LinCore.CoreOpt.Recognise.Entry using (plus)
-open import Once.LinCore.CoreOpt.Rewrite fmt using (sumFold?)
+open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (monoidFold?; mfold)
+open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (LIST; MonoidAlg; module MonoidAlg; monoid-inv; monoidFold-inv)
 open import Once.LinCore.Image.Machine fmt bw
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Image.Run fmt ans bw using (Ret; StepI)
@@ -58,8 +59,8 @@ open import Once.LinCore.VCode.Syntax fmt using (VFun; module Machine; module St
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; cellW; muLay)
 open import Once.LinCore.Lower fmt bw using (nameOf; idx)
 open import Once.LinCore.Core.Values fmt bw using (wsz)
-open import Once.LinCore.VCode.Arm.Monoid.ImageRun fmt ans bw using (LIST; FOut; module FOut; sumFold-inv; sum-inv; SumAlg; module SumAlg)
-open import Once.LinCore.VCode.Arm.Monoid.ImagePath fmt ans bw using (SumPath; module SumPath; sumPath)
+open import Once.LinCore.VCode.Arm.Monoid.ImageRun fmt ans bw using (FOut; module FOut)
+open import Once.LinCore.VCode.Arm.Monoid.ImagePath fmt ans bw using (FoldPath; module FoldPath; foldPath)
 open import Once.LinCore.VCode.Sim.TopOperandOwned fmt ans bw using (Inj)
 open import Once.LinCore.VCode.Sim.AheadRun fmt ans bw using (ahead-step)
 open import Once.CCC.Label using (e-fn)
@@ -123,9 +124,9 @@ module ST {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (Pv : List (VFun ℕ))
           (fP : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (alg : Tm Γ′ E (LF∙ F A) A)
                   (p : (bsig (just E) (μt F) A , kfold {at = pa} ds′ F alg) ∈ allK (univ ds f)) {r}
-              → sumFold? ds′ F alg ≡ just r
+              → monoidFold? ds′ F alg ≡ just r
               → Machine.findFn {FS} {ℕ} Data.Nat._≟_ ldConst fr Pv (e-fn (nameOf (idx p)))
-                ≡ just (Lowering.sumFoldFun (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (idx p) (wsz E)
+                ≡ just (Lowering.monoidFoldFun (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (idx p) (wsz E)
                           (cellW (muLay F) (wsz (LF∙ F (μt F)))) r)) where
   open ProgramW ds f (univ ds f) refl using (U)
   open In U using (CIn)
@@ -163,27 +164,27 @@ module ST {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   module _ (A : MonoidArch) where
     -- ★★ THE FOLD CALL, A STEP: any image step from the related call
-    sum-step : ∀ {Γ′} {ds′ : Defs Γ′} {E Es S U′} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ LIST (Bt int)) (Bt int)}
+    sum-step : ∀ {Γ′} {ds′ : Defs Γ′} {E Es S U′ b} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ (LIST b) (Bt int)) (Bt int)}
                  {k : Codeᴵ (E ∷ Es ∣ Bt int ∷ S) U′} {r : Ret U′ T₀}
-                 {es : Slots (E ∷ Es)} {v : MV (μt LIST)} {os : Stk S} {n σ h} {c s hf}
+                 {es : Slots (E ∷ Es)} {v : MV (μt (LIST b))} {os : Stk S} {n σ h} {c g s hf}
                  {sh′ U″} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀} {m′ n′ t}
-             → (V : VRelated (call (kfold {at = pa} ds′ LIST alg) ⨾ k) r (es ∥ v ∷ˢ os) n σ)
+             → (V : VRelated (call (kfold {at = pa} ds′ (LIST b) alg) ⨾ k) r (es ∥ v ∷ˢ os) n σ)
              → InvH (es ∥ (v ∷ˢ os)) r n h → Inj (VRelated.v-θ V) h
-             → sumFold? ds′ LIST alg ≡ just (c , s , hf)
-             → CIn (call (kfold {at = pa} ds′ LIST alg) ⨾ k) → (k ≡ halted → ⊥)
-             → StepI (call (kfold {at = pa} ds′ LIST alg) ⨾ k) r (es ∥ v ∷ˢ os) n t c′ r′ m′ n′
+             → monoidFold? ds′ (LIST b) alg ≡ just (mfold c g s hf)
+             → CIn (call (kfold {at = pa} ds′ (LIST b) alg) ⨾ k) → (k ≡ halted → ⊥)
+             → StepI (call (kfold {at = pa} ds′ (LIST b) alg) ⨾ k) r (es ∥ v ∷ˢ os) n t c′ r′ m′ n′
              → SumStep k r es os c′ r′ m′ n′ t σ
-    sum-step {ds′ = ds′} {pa = pa} {alg = alg} {k = k} {r = r} {es = es} {v = v} {os = os} {n = n} {σ = σ} {c = c} {s = s} {hf = hf}
+    sum-step {ds′ = ds′} {b = b} {pa = pa} {alg = alg} {k = k} {r = r} {es = es} {v = v} {os = os} {n = n} {σ = σ} {c = c} {g = g} {s = s} {hf = hf}
              {c′ = c′} {r′ = r′} {m′ = m′} {n′ = n′} {t = t} V inv inj sf C nh st =
-      case sumFold-inv ds′ LIST alg sf of λ where
-        (sum-inv sa) → go sa (sumPath {ds = ds′} sa (see es) v n (ctx es refl os k r))
+      case monoidFold-inv ds′ (LIST b) alg sf of λ where
+        (monoid-inv sa) → go sa (foldPath {ds = ds′} sa (see es) v n (ctx es refl os k r))
       where
-        κ = kfold {at = pa} ds′ LIST alg
+        κ = kfold {at = pa} ds′ (LIST b) alg
 
         -- the predicted path split at its first step, its trace a variable
-        split : SumAlg ds′ alg c s hf → ∀ {w : MV (Bt int)} {n″ mt}
+        split : MonoidAlg ds′ alg c g s hf → ∀ {w : MV (Bt int)} {n″ mt}
               → (ps : StepsI (call κ ⨾ k) r (es ∥ v ∷ˢ os) n mt k r (es ∥ w ∷ˢ os) n″) → ios mt ≡ []
-              → Once.LinCore.VCode.Arm.Monoid.ImageRun.FoldR fmt ans bw s hf c (Once.LinCore.VCode.Arm.Monoid.ImageRun.elems fmt ans bw v) (er w)
+              → Once.LinCore.VCode.Arm.Monoid.ImageRun.FoldR fmt ans bw g s hf c (Once.LinCore.VCode.Arm.Monoid.ImageRun.elems fmt ans bw v) (er w)
               → loops ps ≡ 0
               → SumStep k r es os c′ r′ m′ n′ t σ
         split sa {w} {n″} ps nio fR lz =
@@ -191,7 +192,7 @@ module ST {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             (uc st₀ rest refl lps) →
               case ahead-step U C st₀ rest nio nh st of λ where
                 (rest′ , el , e₂ , et) →
-                  case sum-call A V inv inj sf plus (SumAlg.addS sa) fR n″ of λ where
+                  case sum-call A V inv inj sf plus (MonoidAlg.addS sa) (MonoidAlg.genS sa) fR n″ of λ where
                     (N , σ′ , STEPS , (REL , TH) , LOG , KP , T) → record
                       { N = N ; x = er w ; n″ = n″
                       ; rest = subst (λ z → StepsI c′ r′ m′ n′ _ k r z n″) (cong (λ z → es ∥ z ∷ˢ os) (eta-int w)) rest′
@@ -204,7 +205,7 @@ module ST {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                       ; inj′ = λ {h″} inv″ → subst (λ θ → Inj θ h″) (sym (trans (θ-subst (sym STEPS) REL) TH))
                                                (inj-less inj (held-drop es v (er w) os r inv inv″)) }
 
-        go : SumAlg ds′ alg c s hf → SumPath ds′ pa alg s hf c (see es) v n (ctx es refl os k r)
+        go : MonoidAlg ds′ alg c g s hf → FoldPath ds′ pa alg g s hf c (see es) v n (ctx es refl os k r)
            → SumStep k r es os c′ r′ m′ n′ t σ
-        go sa sp = split sa (OutI.steps (SumPath.path sp)) (SumPath.nio sp) (FOut.fr (SumPath.fo sp))
-                     (trans (OutI.lp (SumPath.path sp)) (FOut.r0 (SumPath.fo sp)))
+        go sa sp = split sa (OutI.steps (FoldPath.path sp)) (FoldPath.nio sp) (FOut.fr (FoldPath.fo sp))
+                     (trans (OutI.lp (FoldPath.path sp)) (FOut.r0 (FoldPath.fo sp)))

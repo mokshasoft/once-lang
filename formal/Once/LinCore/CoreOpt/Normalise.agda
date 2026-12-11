@@ -4,7 +4,7 @@
 ------------------------------------------------------------------------
 -- Once.LinCore.CoreOpt.Normalise — plan 0.159 T3b S3 (D764 (2), D768; docs/design/t3b/design.md §3):
 -- ★ THE NORMALISER. A core term run on symbolic inputs, at compile time, over the program's table:
--- what the fold recognisers (`CoreOpt.Rewrite.sumFold?`) read of an algebra. It replaces the
+-- what the fold recognisers (`CoreOpt.Recognise.Monoid.monoidFold?`) read of an algebra. It replaces the
 -- symbolic run `sev` (D625, D676) and follows what `sev` did (plumbing, known tags, what is lent,
 -- literals, the compiler's own SigOps), and also
 --

@@ -26,7 +26,7 @@ open import Once.Type using (fits-int)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.Product.Base using (_,_)
 open import Relation.Nullary.Decidable.Core using (Dec; yes; no; does)
-open import Once.LinCore.CoreOpt.Recognise.Entry using (Entry; unitLit)
+open import Once.LinCore.CoreOpt.Recognise.Entry using (Entry; unitLit; Gen)
 import Once.Spec.Word as OnceWord
 
 module Once.LinCore.VCode.Arm.Monoid.Answer
@@ -61,13 +61,13 @@ module A {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
   lit : ℕ → W
   lit = SV-Lit fits-int
 
-  module Ans (o : Entry) (s : Sig) (iso : isOp o s ≡ true) (hFirst : Bool) (wE : ℕ) (IntW : W → Set) (fsF : ℕ)
+  module Ans (o : Entry) (s : Sig) (iso : isOp o s ≡ true) (hFirst : Bool) (wE : ℕ) (g : Gen) (kW : W) (IntW : W → Set) (fsF : ℕ)
              (rx : ∀ h a m → IntW h → IntW a → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fsF
                  → RegEx s (argsOf hFirst h a) m)
              (rint : ∀ h a → IntW h → IntW a → IntW (rAns s (argsOf hFirst h a)))
              (litW : ∀ {b} → Lit b → W)
              (lit-int : ∀ (c : ℤ) → litW {int} c ≡ lit (fromℤ c)) where
-    open Arm s hFirst wE IntW fsF rx rint using (accOf)
+    open Arm s hFirst wE g kW IntW fsF rx rint using (accOf)
     open NC s hFirst wE (unitLit o) litW using (nilAns; isU; ansIf)
     open Once.LinCore.VCode.Arm.Monoid.OrderedFold (wordMonoid o) using (addO; lfold; rfold; reassoc; reassoc-unit)
     open Folds o using (addO-normed; lfold-normed)

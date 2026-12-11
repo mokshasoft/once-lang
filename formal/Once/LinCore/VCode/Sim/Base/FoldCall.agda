@@ -4,7 +4,7 @@
 ------------------------------------------------------------------------
 -- Once.LinCore.VCode.Sim.Base.FoldCall (was `VBaseSum`, T4b) — plan 0.159 R2b (D706/D707): ★★ THE BASE
 -- RELATION'S STEP AT A FOLD CALL. At a recognised list fold's call
--- (`sumFold? ≡ just …`) the machine runs the arm whole
+-- (`monoidFold? ≡ just …`) the machine runs the arm whole
 -- (`VCode.Arm.Monoid.Step.sum-step`), the image is left on the predicted path's rest,
 -- the base holds at its end (the continuation halted-free: the call's
 -- code's tail; the placement one-to-one: `SumStep.inj′`), the log is the
@@ -34,7 +34,7 @@ module Once.LinCore.VCode.Sim.Base.FoldCall
   where
 
 open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; Tm; LF∙; μt; Bt)
-open import Once.LinCore.CoreOpt.Rewrite fmt using (sumFold?)
+open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (monoidFold?; mfold)
 open import Once.LinCore.Image.Machine fmt bw using (Codeᴵ; _⨾_; call; kfold; bsig; Key; BSig; _⊳_)
 open import Once.SourcePath using (SrcPath)
 open BSig using (top; dom; cod)
@@ -50,7 +50,7 @@ open import Once.LinCore.VCode.Layers fmt ans bw using (locOf)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module Machine)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; cellW; muLay)
 open import Once.LinCore.Lower fmt bw using (nameOf; idx)
-open import Once.LinCore.VCode.Arm.Monoid.ImageRun fmt ans bw using (LIST)
+open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (LIST)
 open import Once.LinCore.VCode.Sim.Base.Relation fmt ans bw using (hf-nh)
 open import Once.CCC.Label using (e-fn)
 import Data.Nat
@@ -65,9 +65,9 @@ module SM {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (Pv : List (VFun ℕ))
           (fP : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (alg : Tm Γ′ E (LF∙ F A) A)
                   (p : (bsig (just E) (μt F) A , kfold {at = pa} ds′ F alg) ∈ allK (univ ds f)) {r}
-              → sumFold? ds′ F alg ≡ just r
+              → monoidFold? ds′ F alg ≡ just r
               → Machine.findFn {FS} {ℕ} Data.Nat._≟_ ldConst fr Pv (e-fn (nameOf (idx p)))
-                ≡ just (Lowering.sumFoldFun (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (idx p) (wsz E)
+                ≡ just (Lowering.monoidFoldFun (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (idx p) (wsz E)
                           (cellW (muLay F) (wsz (LF∙ F (μt F)))) r)) where
   open ProgramW ds f (univ ds f) refl using (U)
   open In U using (CIn)
@@ -78,14 +78,14 @@ module SM {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Arm.Monoid.Step.ST fmt ans bw {FS} ds f ldConst fr wordOf Pv fP using (module SumStep; sum-step)
 
   module _ (A : MonoidArch) where
-    land-sum : ∀ {Γ′} {ds′ : Defs Γ′} {E Es S U′} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ LIST (Bt int)) (Bt int)}
+    land-sum : ∀ {Γ′} {ds′ : Defs Γ′} {E Es S U′ b} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ (LIST b) (Bt int)) (Bt int)}
                  {k : Codeᴵ (E ∷ Es ∣ Bt int ∷ S) U′} {r : Ret U′ T₀}
-                 {es : Slots (E ∷ Es)} {v : MV (μt LIST)} {os : Stk S} {n σ h k₀} {c s hf}
+                 {es : Slots (E ∷ Es)} {v : MV (μt (LIST b))} {os : Stk S} {n σ h k₀} {c g s hf}
                  {sh′ U″} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀} {m′ n′ t}
-             → sumFold? ds′ LIST alg ≡ just (c , s , hf)
-             → (st : StepI (call (kfold {at = pa} ds′ LIST alg) ⨾ k) r (es ∥ v ∷ˢ os) n t c′ r′ m′ n′)
-             → InvI (es ∥ v ∷ˢ os) r n h → CIn (call (kfold {at = pa} ds′ LIST alg) ⨾ k)
-             → BaseR (call (kfold {at = pa} ds′ LIST alg) ⨾ k) r (es ∥ v ∷ˢ os) n σ k₀
+             → monoidFold? ds′ (LIST b) alg ≡ just (mfold c g s hf)
+             → (st : StepI (call (kfold {at = pa} ds′ (LIST b) alg) ⨾ k) r (es ∥ v ∷ˢ os) n t c′ r′ m′ n′)
+             → InvI (es ∥ v ∷ˢ os) r n h → CIn (call (kfold {at = pa} ds′ (LIST b) alg) ⨾ k)
+             → BaseR (call (kfold {at = pa} ds′ (LIST b) alg) ⨾ k) r (es ∥ v ∷ˢ os) n σ k₀
              → Land st σ k₀
     land-sum {σ = σ} {k₀ = k₀} {t = t} sf st inv C (base V (_ , hfk) inj hfr fok) =
       case sum-step A V (InvI.i-h inv) (inj (InvI.i-h inv)) sf C (hf-nh hfk) st of λ where

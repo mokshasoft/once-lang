@@ -60,8 +60,10 @@ open import Once.LinCore.Lower fmt bw using (nameOf; tl; idx; lentW; cmpOf; opSi
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; vblock; module VBlock; VCode; VIns; _⨾_; jmp; brt; ret; leave;
   vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vcall; vcallc)
 open import Once.LinCore.VCode.Compile.Lower fmt bw
-open import Once.LinCore.CoreOpt.Rewrite fmt using (sumFold?; isAddSem)
-open import Once.LinCore.VCode.Arm.Monoid.ImageRun fmt ans bw using (sumFold-inv; SumInv; sum-inv; module SumAlg)
+open import Once.LinCore.CoreOpt.Rewrite fmt using (isAddSem)
+open import Once.LinCore.CoreOpt.Recognise.Entry using (g-head; g-lit)
+open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (MonoidFold; module MonoidFold; mfold; monoidFold?)
+open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (LIST; monoidFold-inv; MonoidInv; monoid-inv; module MonoidAlg)
 open import Once.LinCore.VCode.Image.EveryInstruction fmt {FSm} using (AllC; AllF)
 import Once.LinCore.VCode.Arm.Monoid.AddInUniverse
 
@@ -620,28 +622,34 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
             (λ nT σ g → tt , g) []
 
   -- the recognised fold's schema, its add an op of the universe
-  sumFold-ok : ∀ j wE wC (r : ℤ × Sig × Bool) → 1 ≤ wC → OpK (proj₁ (proj₂ r)) → AllF RI (sumFoldFun j wE wC r)
-  sumFold-ok j wE wC (+_ zero , s , hf) w o =
+  monoidFold-ok : ∀ j wE wC (r : MonoidFold) → 1 ≤ wC → OpK (MonoidFold.op r) → AllF RI (monoidFoldFun j wE wC r)
+  monoidFold-ok j wE wC (mfold (+_ zero) g-head s hf) w o =
     (tt , tt) , (tt ∷ (tt , (o , (tt , (tt , tt)))) ∷ (w , tt) ∷ tt ∷ [])
-  sumFold-ok j wE wC (+_ (suc n) , s , hf) w o =
+  monoidFold-ok j wE wC (mfold (+_ zero) (g-lit _) s hf) w o =
+    (tt , (tt , tt)) , (tt ∷ (o , (tt , (tt , tt))) ∷ (w , tt) ∷ tt ∷ [])
+  monoidFold-ok j wE wC (mfold (+_ (suc n)) g-head s hf) w o =
     (tt , tt) , (tt ∷ (tt , (o , (tt , (tt , tt)))) ∷ (w , tt) ∷ (tt , (o , tt)) ∷ [])
-  sumFold-ok j wE wC (-[1+ n ] , s , hf) w o =
+  monoidFold-ok j wE wC (mfold (+_ (suc n)) (g-lit _) s hf) w o =
+    (tt , (tt , tt)) , (tt ∷ (o , (tt , (tt , tt))) ∷ (w , tt) ∷ (tt , (o , tt)) ∷ [])
+  monoidFold-ok j wE wC (mfold -[1+ n ] g-head s hf) w o =
     (tt , tt) , (tt ∷ (tt , (o , (tt , (tt , tt)))) ∷ (w , tt) ∷ (tt , (o , tt)) ∷ [])
+  monoidFold-ok j wE wC (mfold -[1+ n ] (g-lit _) s hf) w o =
+    (tt , (tt , tt)) , (tt ∷ (o , (tt , (tt , tt))) ∷ (w , tt) ∷ (tt , (o , tt)) ∷ [])
 
   private
     sum-opK : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (alg : Tm Γ′ E (LF∙ F A) A) → CIn (blockᴵ (kfold {at = pa} ds′ F alg))
-            → ∀ {c s hf} → SumInv ds′ F alg c s hf → OpK s
-    sum-opK ds′ .(Kone ⊕f (Kb int ⊗f Idf)) {pa = pa} alg ev {s = s} (sum-inv sa) =
-      s , sum-op ds′ {pa = pa} alg ev (SumAlg.consS sa) , sym (cong (opSig s) (add-cmp (SigOpInfo.sem (Sig.info s)) (SumAlg.addS sa)))
+            → ∀ {r} → MonoidInv ds′ F alg r → OpK (MonoidFold.op r)
+    sum-opK ds′ .(LIST _) {pa = pa} alg ev {mfold c g s hf} (monoid-inv sa) =
+      s , sum-op ds′ {pa = pa} alg ev (MonoidAlg.consS sa) , sym (cong (opSig s) (add-cmp (SigOpInfo.sem (Sig.info s)) (MonoidAlg.addS sa)))
 
   -- ★ a key's function
   blockFun-ok : ∀ {σ} j (κ : Key σ) ev → AllF RI (blockFun j κ ev)
-  blockFun-ok j κ@(kfold ds′ F {E} {A} alg) ev = go (sumFold? ds′ F alg) refl
+  blockFun-ok j κ@(kfold ds′ F {E} {A} alg) ev = go (monoidFold? ds′ F alg) refl
     where
-      go : ∀ m → sumFold? ds′ F alg ≡ m → AllF RI (sumFoldOr ds′ j F alg ev m)
-      go (just (c , s , hf)) q =
-        sumFold-ok j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) (c , s , hf) (cellW-ok (muLay F) _)
-                   (sum-opK ds′ F alg ev (sumFold-inv ds′ F alg q))
+      go : ∀ m → monoidFold? ds′ F alg ≡ m → AllF RI (monoidFoldOr ds′ j F alg ev m)
+      go (just r) q =
+        monoidFold-ok j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) r (cellW-ok (muLay F) _)
+                   (sum-opK ds′ F alg ev (monoidFold-inv ds′ F alg q))
       go nothing q = lowBlock-ok j κ ev
   blockFun-ok j κ@(kbody1 _ _ _) ev = lowBlock-ok j κ ev
   blockFun-ok j κ@(kbodyω _ _ _) ev = lowBlock-ok j κ ev

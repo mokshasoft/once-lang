@@ -6,121 +6,119 @@
 -- §2.3, §4.3): THE CHOICE of a fold's block, one value that the code and `--report` both read.
 --
 -- `foldVerdict ds F w alg` is a fold's verdict: `forward-monoid` (its block is an arm, a forward
--- loop: `VCode.Compile.Lower.sumFoldFun`) or `general REASON` (the image's own code, `lowBlock`).
+-- loop: `VCode.Compile.Lower.monoidFoldFun`) or `general REASON` (the image's own code, `lowBlock`).
 -- `VCode.Compile.Lower.blockFun` cases on it (through `verdictOf`, there), and `Compile.Report`
 -- prints it, so the report is the codegen's own choice, not a second recogniser beside it.
 --
--- S2 keeps today's choice: an owned fold's verdict is `CoreOpt.Rewrite.sumFold?`'s (an `Int` list
--- folded by a constant and `+`), a lent fold's is `general` (no lent arm until S6b). The reason a
--- fold is general is the first of `sumFold?`'s checks that fails, in its order (`sumWhy`); S5's
--- monoid recogniser (`Recognise.Monoid`) replaces both with the checks of design §4.3. No arch
--- argument: the verdict, and so the report, is the same on every arch (§4.2).
+-- An owned fold's verdict is the monoid recogniser's (S5: `CoreOpt.Recognise.Monoid.monoidFold?`,
+-- its reason `monoidWhy`), a lent fold's is `general` (no lent arm until S6b). No arch argument: the
+-- verdict, and so the report, is the same on every arch (§4.2).
 ------------------------------------------------------------------------
 
 open import Once.Spec.Numerics using (TargetNum)
 
 module Once.LinCore.CoreOpt.Recognise.Verdict (fmt : TargetNum) where
 
-open import Data.Bool using (Bool; true; false)
 open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Product using (_×_; _,_)
 open import Data.Integer using (ℤ; +_)
-open import Data.Nat using (zero; suc)
+open import Data.Nat using (zero)
 import Data.Integer.Show
 open import Data.String using (String; _++_)
+import Data.String
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
+open import Once.Spec.Name using (CanonicalName)
+open import Once.SigOp.Info using (SigOpInfo; SigOpSem; blockV)
+open import Once.Arith.Machine.IR using (MArithIR; alit; aflit; ainput; aadd; asub; amul; adiv; amod; aneg; ai2f; acmp; afcmp)
+open import Once.Arith.Type using (NumType; NInt; NFloat)
 open import Once.LinCore.Core.Syntax fmt
-open import Once.LinCore.CoreOpt.Rewrite fmt using (sumFold?; isIntList; isInt; constOf)
-open import Once.LinCore.CoreOpt.Normalise fmt using (normal; envOf; SV; sv-unit; sv-pair; sv-inl; sv-inr; sv-var)
+open import Once.LinCore.CoreOpt.Recognise.Entry using (Gen; g-head; g-lit)
+open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (MonoidFold; mfold; monoidFold?; monoidWhy; Reason; not-word-list; result-not-head;
+  alg-unreadable; nil-not-constant; tail-unused; tail-twice; not-op; op-not-monoid; lent-no-arm)
 
 ------------------------------------------------------------------------
--- 1. Verdicts
+-- 1. Verdicts, and the choice
 ------------------------------------------------------------------------
 
--- why a fold's block is the general code: one fixed string each (`showReason`)
-data Reason : Set where
-  not-int-list     : Reason   -- the layer is not an `Int` list's
-  result-not-int   : Reason   -- the result is not the head's type (`Int`)
-  alg-unreadable   : Reason   -- the normaliser does not follow the algebra (`CoreOpt.Normalise`), or not within its cap
-  nil-not-constant : Reason   -- the nil layer's result is not a literal
-  not-add          : Reason   -- the cons layer's result is not an add of the head and the folded tail
-  lent-no-arm      : Reason   -- a lent fold: no lent arm yet (S6b)
-
--- ★ a fold's verdict. `forward-monoid` carries what the arm's code is built from: today the sum's
--- nil constant, its add and the add's operand order (`sumFold?`'s result)
+-- ★ a fold's verdict. `forward-monoid` carries what the arm's code is built from
 data Verdict : Set where
-  forward-monoid : ℤ × Sig × Bool → Verdict
+  forward-monoid : MonoidFold → Verdict
   general        : Reason → Verdict
 
-------------------------------------------------------------------------
--- 2. Today's choice (S2)
-------------------------------------------------------------------------
+-- what `monoidFold?` read, as a verdict (its reason when it read nothing)
+monoidVerdict : Maybe MonoidFold → Reason → Verdict
+monoidVerdict (just m) why = forward-monoid m
+monoidVerdict nothing  why = general why
 
-private
-  -- the first failing check, else the rest's
-  unless : Bool → Reason → Reason → Reason
-  unless true  r rest = rest
-  unless false r rest = r
-
-  nilWhy : Maybe SV → Reason → Reason
-  nilWhy nothing  rest = alg-unreadable
-  nilWhy (just v) rest = constWhy (constOf (just v)) rest
-    where
-      constWhy : Maybe ℤ → Reason → Reason
-      constWhy (just _) rest = rest
-      constWhy nothing  rest = nil-not-constant
-
-  -- (when every check passed `sumFold?` accepted the fold and its reason is never read; `not-add`)
-  consWhy : Maybe SV → Reason
-  consWhy nothing  = alg-unreadable
-  consWhy (just _) = not-add
-
--- ★ why `sumFold?` rejects a fold: its checks in its order (the layer, the result type, the nil
--- layer read and constant, the cons layer read and an add)
-sumWhy : ∀ {Γ E A} (ds : Defs Γ) (F : LF) → Tm Γ E (LF∙ F A) A → Reason
-sumWhy {E = E} {A = A} ds F alg =
-  unless (isIntList F) not-int-list
-    (unless (isInt A) result-not-int
-      (nilWhy (normal ds alg (envOf E) (sv-inl sv-unit))
-        (consWhy (normal ds alg (envOf E) (sv-inr (sv-pair (sv-var 0) (sv-var 1)))))))
-
--- what `sumFold?` read, as a verdict (its reason when it read nothing)
-sumVerdict : Maybe (ℤ × Sig × Bool) → Reason → Verdict
-sumVerdict (just r) why = forward-monoid r
-sumVerdict nothing  why = general why
-
--- ★★ THE CHOICE: an owned fold by `sumFold?`, a lent fold general. (`ds`: the table the normaliser finds a
--- label's body in)
+-- ★★ THE CHOICE: an owned fold by `monoidFold?`, a lent fold general. (`ds`: the table the normaliser
+-- finds a label's body in)
 foldVerdict : ∀ {Γ E E′ I A} → Defs Γ → (F : LF) → (w : Hold F E E′ I) → Tm Γ (algE w) (LF∙ (algF w) A) A → Verdict
-foldVerdict ds F owns        alg = sumVerdict (sumFold? ds F alg) (sumWhy ds F alg)
+foldVerdict ds F owns        alg = monoidVerdict (monoidFold? ds F alg) (monoidWhy ds F alg)
 foldVerdict ds F (borrows p) alg = general lent-no-arm
 
--- the verdict is an arm exactly when `sumFold?` read one (what the arm proofs are stated over)
-verdict-sum : ∀ {Γ E A} (ds : Defs Γ) F (alg : Tm Γ E (LF∙ F A) A) {r}
-            → foldVerdict ds F owns alg ≡ forward-monoid r → sumFold? ds F alg ≡ just r
-verdict-sum ds F alg q = go (sumFold? ds F alg) q
+-- the verdict is an arm exactly when `monoidFold?` read one (what the arm proofs are stated over)
+verdict-monoid : ∀ {Γ E A} (ds : Defs Γ) F (alg : Tm Γ E (LF∙ F A) A) {m}
+               → foldVerdict ds F owns alg ≡ forward-monoid m → monoidFold? ds F alg ≡ just m
+verdict-monoid ds F alg q = go (monoidFold? ds F alg) q
   where
-    go : ∀ m {r} → sumVerdict m (sumWhy ds F alg) ≡ forward-monoid r → m ≡ just r
-    go (just r) refl = refl
+    go : ∀ r {m} → monoidVerdict r (monoidWhy ds F alg) ≡ forward-monoid m → r ≡ just m
+    go (just m) refl = refl
     go nothing  ()
 
 ------------------------------------------------------------------------
--- 3. Printing (design §2.3: one fixed string per reason; nothing internal)
+-- 2. Printing (design §2.3: one fixed string per reason; nothing internal)
 ------------------------------------------------------------------------
 
-showReason : Reason → String
-showReason not-int-list     = "not a list of Int"
-showReason result-not-int   = "result not the head's type"
-showReason alg-unreadable   = "algebra not readable"
-showReason nil-not-constant = "nil not a constant"
-showReason not-add          = "not an add of the head and the tail"
-showReason lent-no-arm      = "lent fold: no lent arm"
+private
+  typeS : NumType → String
+  typeS NInt   = "Int"
+  typeS NFloat = "Float"
 
--- `forward-monoid(OP[, nil=C])`: the op as the surface writes it; `nil` only when it is not the
--- unit (0)
+  -- an operator of a number type, as the surface writes it (a `Float`'s ends in a dot)
+  operS : NumType → String → String
+  operS NInt   o = "Int " ++ o
+  operS NFloat o = "Float " ++ o ++ "."
+
+  -- a block's operator: its body's root
+  rootS : ∀ {sh n} → MArithIR sh n → String
+  rootS {n = n} (alit _)      = typeS n ++ " literal"
+  rootS {n = n} (aflit _)     = typeS n ++ " literal"
+  rootS {n = n} (ainput _)    = typeS n ++ " input"
+  rootS {n = n} (aadd _ _)    = operS n "+"
+  rootS {n = n} (asub _ _)    = operS n "-"
+  rootS {n = n} (amul _ _)    = operS n "*"
+  rootS {n = n} (adiv _ _)    = operS n "/"
+  rootS {n = n} (amod _ _)    = operS n "%"
+  rootS {n = n} (aneg _)      = operS n "-"
+  rootS         (ai2f _)      = "Int to Float"
+  rootS         (acmp _ _ _)  = "Int comparison"
+  rootS         (afcmp _ _ _) = "Float comparison"
+
+  -- an op: its block's operator, or its name
+  opS : ∀ {A B} → CanonicalName → SigOpSem A B → String
+  opS c (blockV e _ _) = rootS e
+  {-# CATCHALL #-}
+  opS c _ = Data.String.intersperse "." (CanonicalName.parts c)
+
+showReason : Reason → String
+showReason not-word-list     = "not a list of words"
+showReason result-not-head   = "result not the head's type"
+showReason alg-unreadable    = "algebra not readable"
+showReason nil-not-constant  = "nil not a constant"
+showReason tail-unused       = "tail unused"
+showReason tail-twice        = "tail used twice"
+showReason not-op            = "not an op of the head and the tail"
+showReason (op-not-monoid s) = "op not a monoid: " ++ opS (SigOpInfo.name (Sig.info s)) (SigOpInfo.sem (Sig.info s))
+showReason lent-no-arm       = "lent fold: no lent arm"
+
+-- `forward-monoid(OP[, g=const K][, nil=C])`: the op as the surface writes it; `g` when the cons
+-- layer reads no head; `nil` only when it is not the unit (0)
 showVerdict : Verdict → String
-showVerdict (forward-monoid (c , s , h)) = "forward-monoid(+" ++ nilPart c ++ ")"
+showVerdict (forward-monoid (mfold c g s h)) = "forward-monoid(+" ++ genPart g ++ nilPart c ++ ")"
   where
+    genPart : Gen → String
+    genPart g-head    = ""
+    genPart (g-lit k) = ", g=const " ++ Data.Integer.Show.show k
+
     nilPart : ℤ → String
     nilPart (+_ zero) = ""
     {-# CATCHALL #-}

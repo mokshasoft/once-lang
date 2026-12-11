@@ -23,3 +23,9 @@ data Entry : Set where
 -- the unit, as the literal the loop's accumulator starts from
 unitLit : Entry → ℤ
 unitLit plus = + 0
+
+-- ★ what the cons layer gives the op beside the folded tail: the list's head, or a literal whatever
+-- the head (a count's `1`, which no round loads: the arm makes it once, before its loop)
+data Gen : Set where
+  g-head : Gen
+  g-lit  : ℤ → Gen

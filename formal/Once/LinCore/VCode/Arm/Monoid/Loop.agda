@@ -6,11 +6,12 @@
 -- on the VCode machine, as D632's spike proved it on its own machine: a
 -- loop invariant over a list segment, one step lemma per instruction.
 --
--- `VCode.Compile.Lower.sumFoldFun`'s cons block, run from a cell of a list segment
+-- `VCode.Compile.Lower.monoidFoldFun`'s cons block, run from a cell of a list segment
 -- (`LSeg`: K = 1 cells `[link, head]`, D621/D633, nil the null word
--- `SV-Tag 0`): five steps a cell (the head loaded, the add, the cell kept,
--- the link loaded, the branch), the accumulator the add's answer, every
--- heap word, the allocator, the log as they were.
+-- `SV-Tag 0`): a cell's round (the head loaded, when the op's operand is it, S5; the op, the cell
+-- kept, the link loaded, the branch), the accumulator the op's answer, every heap word, the
+-- allocator, the log as they were. An operand that is a literal (`Entry.Gen`) is in its own name from
+-- the entry on (`GenIn`), and no block of the loop binds it.
 --
 -- The add's facts (its operands decode, its answer an `Int` word again,
 -- `RegEx` at every state of the loop) are the module's parameters: the
@@ -23,12 +24,13 @@ open import Data.Nat using (ℕ; zero; suc; _+_)
 import Data.Nat
 import Data.Nat.Properties
 open import Data.Bool using (Bool; true; false; if_then_else_)
-open import Data.List using (List; []; _∷_)
+open import Data.List using (List; []; _∷_; map)
 import Data.List.Relation.Unary.All
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.Maybe.Base using (Maybe; just; nothing; maybe′)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Empty using (⊥)
+open import Data.Unit.Base using (⊤; tt)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong; cong₂)
 open import Relation.Nullary.Negation.Core using (¬_)
 open import Once.Spec.Numerics using (TargetNum)
@@ -50,6 +52,7 @@ open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
 open import Once.LinCore.Core.Values fmt bw using (Id; serial)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; VBlock; vblock; VCode; vld; vop; vmov; vfreec; brt; jmp; _⨾_; module Step; module Machine)
+open import Once.LinCore.CoreOpt.Recognise.Entry using (Gen; g-head; g-lit)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (cellLink; module Lowering)
 import Once.LinCore.VCode.Sim.Names
 import Once.LinCore.VCode.Machine.LoadCell
@@ -79,7 +82,7 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
   open Once.LinCore.VCode.Emit.RegisterSigop fmt {FS} using (module RegAns)
   open RegAns ldConst using (RegEx; rAns; module RegEx)
   open FlatMachine {FS} using (tag-test)
-  open Lowering U ncty using (consHead)
+  open Lowering U ncty using (consHead; genNm; genRound)
 
   ----------------------------------------------------------------------
   -- 1. ★ THE LIST IN THE HEAP: a segment from the word `x` to nil, its
@@ -147,10 +150,10 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
   brt-step : ∀ frm bl st t l₀ a₀ l₁ a₁ (e : Env) m {w z} → e t ≡ just w → tag-test (just w) ≡ just z → LocState.halted (Mem.loc m) ≡ false
            → stepS P (vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st)
              ≡ (if z then jumpS (vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st) l₀ a₀ else jumpS (vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st) l₁ a₁)
-  brt-step frm bl st t l₀ a₀ l₁ a₁ e m {w} {z} et tt h =
+  brt-step frm bl st t l₀ a₀ l₁ a₁ e m {w} {z} et tg h =
     trans (step-run refl h)
       (trans (cong (maybe′ (λ x → maybe′ (λ z′ → if z′ then jumpS σ l₀ a₀ else jumpS σ l₁ a₁) _ (tag-test (just x))) _) et)
-             (cong (maybe′ (λ z′ → if z′ then jumpS σ l₀ a₀ else jumpS σ l₁ a₁) _) tt))
+             (cong (maybe′ (λ z′ → if z′ then jumpS σ l₀ a₀ else jumpS σ l₁ a₁) _) tg))
     where σ = vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st
 
   gets3 : ∀ (e : Env) {x y z u v w} → e x ≡ just u → e y ≡ just v → e z ≡ just w → gets e (x ∷ y ∷ z ∷ []) ≡ just (u ∷ v ∷ w ∷ [])
@@ -187,6 +190,9 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
     ; k-hlt = Kept.k-hlt b ; k-log = trans (Kept.k-log b) (Kept.k-log a)
     ; k-flt = trans (Kept.k-flt b) (Kept.k-flt a) ; k-lft = trans (Kept.k-lft b) (Kept.k-lft a) }
 
+  kept-refl : ∀ m → LocState.halted (Mem.loc m) ≡ false → Kept m m
+  kept-refl m h = record { k-heap = λ _ → refl ; k-al = refl ; k-hlt = h ; k-log = refl ; k-flt = refl ; k-lft = refl }
+
   -- a load keeps it (only `Input1`/`Output` change)
   kept-ld : ∀ m x w → LocState.halted (Mem.loc m) ≡ false → Kept m (ldM m x w)
   kept-ld m x w h = record { k-heap = λ _ → refl ; k-al = refl ; k-hlt = h ; k-log = refl ; k-flt = refl ; k-lft = refl }
@@ -198,11 +204,56 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
     where open import Data.Unit using (tt)
 
   ----------------------------------------------------------------------
-  -- 4. ★ THE CONS BLOCK (`VCode.Compile.Lower.sumFoldFun`'s block 1, D630/D633): a
+  -- 4. ★ THE CONS BLOCK (`VCode.Compile.Lower.monoidFoldFun`'s block 1, D630/D633): a
   -- cell's round, and the loop to the end block
   ----------------------------------------------------------------------
 
-  module Arm (s : Sig) (hFirst : Bool) (wE : ℕ) (IntW : W → Set) (fsF : ℕ)
+  -- the op's operand from a cell's head word: the head, or the literal's word `kW`
+  genW : Gen → W → W → W
+  genW g-head    kW h = h
+  genW (g-lit _) kW h = kW
+
+  -- the steps of the operand's making in a round: the head's load, or none
+  genSteps : Gen → ℕ
+  genSteps g-head    = 1
+  genSteps (g-lit _) = 0
+
+  -- ★ a literal operand is in its name, from the entry on
+  GenIn : Gen → ℕ → W → Env → Set
+  GenIn g-head    w kW e = ⊤
+  GenIn (g-lit _) w kW e = e (w + 17) ≡ just kW
+
+  -- another name bound
+  gen-set : ∀ g w kW (e : Env) n x → ¬ w + 17 ≡ n → GenIn g w kW e → GenIn g w kW (set e n x)
+  gen-set g-head    w kW e n x ne i = tt
+  gen-set (g-lit _) w kW e n x ne i = trans (set-miss e n x (w + 17) ne) i
+
+  -- an environment agreeing at the literal's name
+  gen-old : ∀ g w kW (e e′ : Env) → e′ (w + 17) ≡ e (w + 17) → GenIn g w kW e → GenIn g w kW e′
+  gen-old g-head    w kW e e′ q i = tt
+  gen-old (g-lit _) w kW e e′ q i = trans q i
+
+  -- the operand made: `genRound`'s code run to the rest `k`, the operand in its name
+  record GenMade (g : Gen) (w : ℕ) (kW : W) (k : VCode ℕ) (frm : ℕ) (bl : List (VBlock ℕ)) (st : List (Machine.Susp {FS} {ℕ} Data.Nat._≟_ ldConst fr))
+                 (e : Env) (m : Mem) (h : W) : Set where
+    field
+      e′   : Env
+      m′   : Mem
+      runs : stepsS P (genSteps g) (vstate frm bl (genRound w g k) e m st) ≡ vstate frm bl k e′ m′ st
+      kpt  : Kept m m′
+      made : e′ (genNm w g) ≡ just (genW g kW h)
+      old  : ∀ n → ¬ n ≡ w + 7 → e′ n ≡ e n
+
+  gen-make : ∀ g w kW k frm bl st (e : Env) m {i h} → GenIn g w kW e → e (w + 5) ≡ just (cellPtr i)
+           → LocState.heapMem (Mem.loc m) (cellLoc i consHead) ≡ just h → LocState.halted (Mem.loc m) ≡ false
+           → GenMade g w kW k frm bl st e m h
+  gen-make g-head w kW k frm bl st e m {i} {h} gi ecl hh hm = record
+    { e′ = set e (w + 7) h ; m′ = ldM m (cellPtr i) h ; runs = ld-step frm bl k st (w + 7) (w + 5) consHead i e m ecl hh hm
+    ; kpt = kept-ld m (cellPtr i) h hm ; made = set-hit e (w + 7) h ; old = λ n ne → set-miss e (w + 7) h n ne }
+  gen-make (g-lit _) w kW k frm bl st e m gi ecl hh hm = record
+    { e′ = e ; m′ = m ; runs = refl ; kpt = kept-refl m hm ; made = gi ; old = λ n ne → refl }
+
+  module Arm (s : Sig) (hFirst : Bool) (wE : ℕ) (g : Gen) (kW : W) (IntW : W → Set) (fsF : ℕ)
              (rx : ∀ h a m → IntW h → IntW a → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fsF
                  → RegEx s (argsOf hFirst h a) m)
              (rint : ∀ h a → IntW h → IntW a → IntW (rAns s (argsOf hFirst h a))) where
@@ -210,18 +261,26 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
     ne : ∀ {a b} → a ≢ b → wE + a ≢ wE + b
     ne = nm-ne wE
 
-    -- the names, as `sumFoldFun` numbers them
+    -- the names, as `monoidFoldFun` numbers them
     a₁ cl₁ f₁ h₁ n₁ r₁ p₁ a₃ f₃ l₃ : ℕ
-    a₁ = wE + 4 ; cl₁ = wE + 5 ; f₁ = wE + 6 ; h₁ = wE + 7 ; n₁ = wE + 8 ; r₁ = wE + 9 ; p₁ = wE + 16
+    a₁ = wE + 4 ; cl₁ = wE + 5 ; f₁ = wE + 6 ; h₁ = genNm wE g ; n₁ = wE + 8 ; r₁ = wE + 9 ; p₁ = wE + 16
     a₃ = wE + 10 ; f₃ = wE + 11 ; l₃ = wE + 12
 
     consL endL : ℕ
     consL = 1
     endL  = 2
 
-    consBody : VCode ℕ
-    consBody = vld h₁ cl₁ consHead ⨾ vop s (argsOf hFirst h₁ a₁) (r₁ ∷ []) ⨾ vmov p₁ cl₁ ⨾ vld n₁ cl₁ cellLink
-               ⨾ brt n₁ endL (r₁ ∷ f₁ ∷ p₁ ∷ []) consL (r₁ ∷ n₁ ∷ f₁ ∷ [])
+    -- the code after each of the round's instructions
+    c₁ c₂ c₃ brtC consBody : VCode ℕ
+    brtC = brt n₁ endL (r₁ ∷ f₁ ∷ p₁ ∷ []) consL (r₁ ∷ n₁ ∷ f₁ ∷ [])
+    c₃ = vld n₁ cl₁ cellLink ⨾ brtC
+    c₂ = vmov p₁ cl₁ ⨾ c₃
+    c₁ = vop s (argsOf hFirst h₁ a₁) (r₁ ∷ []) ⨾ c₂
+    consBody = genRound wE g c₁
+
+    -- the operand from a cell's head
+    gen : W → W
+    gen = genW g kW
 
     -- the accumulator after the heads, the add's answer each time
     accOf : W → List W → W
@@ -232,44 +291,50 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
     lastOf i []       = i
     lastOf i (j ∷ js) = lastOf j js
 
-    -- five steps a cell
-    steps5 : List W → ℕ
-    steps5 []       = 5
-    steps5 (_ ∷ hs) = 5 + steps5 hs
+    -- a round's steps to its branch, and the loop's
+    roundN : ℕ
+    roundN = genSteps g + 3
 
-    -- the code after each of the round's instructions
-    c₁ c₂ c₃ : VCode ℕ
-    c₁ = vop s (argsOf hFirst h₁ a₁) (r₁ ∷ []) ⨾ vmov p₁ cl₁ ⨾ vld n₁ cl₁ cellLink ⨾ c₄
-      where c₄ = brt n₁ endL (r₁ ∷ f₁ ∷ p₁ ∷ []) consL (r₁ ∷ n₁ ∷ f₁ ∷ [])
-    c₂ = vmov p₁ cl₁ ⨾ vld n₁ cl₁ cellLink ⨾ brt n₁ endL (r₁ ∷ f₁ ∷ p₁ ∷ []) consL (r₁ ∷ n₁ ∷ f₁ ∷ [])
-    c₃ = vld n₁ cl₁ cellLink ⨾ brt n₁ endL (r₁ ∷ f₁ ∷ p₁ ∷ []) consL (r₁ ∷ n₁ ∷ f₁ ∷ [])
+    loopN : List W → ℕ
+    loopN []       = roundN + 1
+    loopN (_ ∷ hs) = roundN + suc (loopN hs)
 
-    brtC : VCode ℕ
-    brtC = brt n₁ endL (r₁ ∷ f₁ ∷ p₁ ∷ []) consL (r₁ ∷ n₁ ∷ f₁ ∷ [])
+    -- a block of the loop binds no literal's name
+    gset : ∀ (e : Env) n x → 17 ≢ n → GenIn g wE kW e → GenIn g wE kW (set e (wE + n) x)
+    gset e n x ne′ i = gen-set g wE kW e (wE + n) x (ne ne′) i
 
+    steps-+ : ∀ n k σ → stepsS P (n + k) σ ≡ stepsS P k (stepsS P n σ)
+    steps-+ zero    k σ = refl
+    steps-+ (suc n) k σ = steps-+ n k (stepS P σ)
 
-    -- ★ the round's first four steps: the head loaded, the add, the cell kept, the link loaded
-    record Round4 (frm : ℕ) (bl : List (VBlock ℕ)) (st : List (Machine.Susp {FS} {ℕ} Data.Nat._≟_ ldConst fr))
-                  (e : Env) (m : Mem) (i : Id) (h a f n : W) : Set where
+    -- a run, then a run from where it ended (the states are arguments: nothing runs the machine)
+    steps-then : ∀ n k σ σ′ σ″ → stepsS P n σ ≡ σ′ → stepsS P k σ′ ≡ σ″ → stepsS P (n + k) σ ≡ σ″
+    steps-then n k σ σ′ σ″ p q = trans (steps-+ n k σ) (trans (cong (stepsS P k) p) q)
+
+    -- ★ the round to its branch: the operand made, the op, the cell kept, the link loaded
+    record Round (frm : ℕ) (bl : List (VBlock ℕ)) (st : List (Machine.Susp {FS} {ℕ} Data.Nat._≟_ ldConst fr))
+                 (e : Env) (m : Mem) (i : Id) (h a f n : W) : Set where
       field
         e₄  : Env
         m₄  : Mem
-        run4 : stepsS P 4 (vstate frm bl consBody e m st) ≡ vstate frm bl brtC e₄ m₄ st
+        run4 : stepsS P roundN (vstate frm bl consBody e m st) ≡ vstate frm bl brtC e₄ m₄ st
         kpt : Kept m m₄
-        r-e : e₄ r₁ ≡ just (rAns s (argsOf hFirst h a))
+        r-e : e₄ r₁ ≡ just (rAns s (argsOf hFirst (gen h) a))
         n-e : e₄ n₁ ≡ just n
         f-e : e₄ f₁ ≡ just f
         p-e : e₄ p₁ ≡ just (cellPtr i)
+        g-e : GenIn g wE kW e₄
 
-    round4 : ∀ frm bl st (e : Env) m {i h a f n} → IntW a → IntW h
+    -- the operand's run is a variable: the round after it reads its record only
+    round-from : ∀ frm bl st (e : Env) m {i h a f n} → GenMade g wE kW c₁ frm bl st e m h → IntW a → IntW (gen h) → GenIn g wE kW e
            → e a₁ ≡ just a → e cl₁ ≡ just (cellPtr i) → e f₁ ≡ just f
            → LocState.heapMem (Mem.loc m) (cellLoc i consHead) ≡ just h → LocState.heapMem (Mem.loc m) (cellLoc i cellLink) ≡ just n
            → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fsF
-           → Round4 frm bl st e m i h a f n
-    round4 frm bl st e m {i} {h} {a} {f} {n} ia ih ea ecl ef hh hn hm al = record
+           → Round frm bl st e m i h a f n
+    round-from frm bl st e m {i} {h} {a} {f} {n} M ia ih gi ea ecl ef hh hn hm al = record
       { e₄ = e₄ ; m₄ = m₄
-      ; run4 = step+ 3 (vstate frm bl consBody e m st) (vstate frm bl c₁ e₁ m₁ st) (ld-step frm bl c₁ st h₁ cl₁ consHead i e m ecl hh hm)
-                 (step+ 2 (vstate frm bl c₁ e₁ m₁ st) (vstate frm bl c₂ e₂ m₂ st) (op-step frm bl c₂ st s (argsOf hFirst h₁ a₁) r₁ ws e₁ m₁ g hm X)
+      ; run4 = steps-then (genSteps g) 3 (vstate frm bl consBody e m st) (vstate frm bl c₁ e₁ m₁ st) (vstate frm bl brtC e₄ m₄ st) (GenMade.runs M)
+                 (step+ 2 (vstate frm bl c₁ e₁ m₁ st) (vstate frm bl c₂ e₂ m₂ st) (op-step frm bl c₂ st s (argsOf hFirst h₁ a₁) r₁ ws e₁ m₁ gs h₁m X)
                    (step+ 1 (vstate frm bl c₂ e₂ m₂ st) (vstate frm bl c₃ e₃ m₂ st) (mov-step frm bl c₃ st p₁ cl₁ e₂ m₂ cl-e₂ (Kept.k-hlt K₂))
                      (step+ 0 (vstate frm bl c₃ e₃ m₂ st) (vstate frm bl brtC e₄ m₄ st)
                         (ld-step frm bl brtC st n₁ cl₁ cellLink i e₃ m₂ cl-e₃ (trans (Kept.k-heap K₂ _) hn) (Kept.k-hlt K₂)) refl)))
@@ -277,90 +342,96 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
       ; r-e = trans (set-miss e₃ n₁ n r₁ (ne (λ ()))) (trans (set-miss e₂ p₁ (cellPtr i) r₁ (ne (λ ()))) (set-hit e₁ r₁ a′))
       ; n-e = set-hit e₃ n₁ n
       ; f-e = trans (set-miss e₃ n₁ n f₁ (ne (λ ()))) (trans (set-miss e₂ p₁ (cellPtr i) f₁ (ne (λ ())))
-                (trans (set-miss e₁ r₁ a′ f₁ (ne (λ ()))) (trans (set-miss e h₁ h f₁ (ne (λ ()))) ef)))
+                (trans (set-miss e₁ r₁ a′ f₁ (ne (λ ()))) (trans (GenMade.old M f₁ (ne (λ ()))) ef)))
       ; p-e = trans (set-miss e₃ n₁ n p₁ (ne (λ ()))) (set-hit e₂ p₁ (cellPtr i))
+      ; g-e = gset e₃ 8 n (λ ()) (gset e₂ 16 (cellPtr i) (λ ()) (gset e₁ 9 a′ (λ ()) (gen-old g wE kW e e₁ (GenMade.old M (wE + 17) (ne (λ ()))) gi)))
       }
       where
-        ws = argsOf hFirst h a
-        e₁ = set e h₁ h
-        m₁ = ldM m (cellPtr i) h
+        ws = argsOf hFirst (gen h) a
+        e₁ = GenMade.e′ M
+        m₁ = GenMade.m′ M
+        K₁ = GenMade.kpt M
+        h₁m = Kept.k-hlt K₁
         a′ = rAns s ws
-        X  = rx h a m₁ ih ia hm al
-        g : gets e₁ (argsOf hFirst h₁ a₁) ≡ just ws
-        g = gets-args e₁ hFirst (set-hit e h₁ h) (trans (set-miss e h₁ h a₁ (ne (λ ()))) ea)
+        X  = rx (gen h) a m₁ ih ia h₁m (trans (cong AllocState.frame-slots (Kept.k-al K₁)) al)
+        gs : gets e₁ (argsOf hFirst h₁ a₁) ≡ just ws
+        gs = gets-args e₁ hFirst (GenMade.made M) (trans (GenMade.old M a₁ (ne (λ ()))) ea)
         e₂ = set e₁ r₁ a′
         m₂ = proj₂ (opRun s ws 1 m₁)
         K₂ : Kept m m₂
-        K₂ = kept-trans (kept-ld m (cellPtr i) h hm) (kept-op m₁ hm X)
+        K₂ = kept-trans K₁ (kept-op m₁ h₁m X)
         e₃ = set e₂ p₁ (cellPtr i)
         e₄ = set e₃ n₁ n
         m₄ = ldM m₂ (cellPtr i) n
         K₄ : Kept m m₄
         K₄ = kept-trans K₂ (kept-ld m₂ (cellPtr i) n (Kept.k-hlt K₂))
         cl-e₂ : e₂ cl₁ ≡ just (cellPtr i)
-        cl-e₂ = trans (set-miss e₁ r₁ a′ cl₁ (ne (λ ()))) (trans (set-miss e h₁ h cl₁ (ne (λ ()))) ecl)
+        cl-e₂ = trans (set-miss e₁ r₁ a′ cl₁ (ne (λ ()))) (trans (GenMade.old M cl₁ (ne (λ ()))) ecl)
         cl-e₃ : e₃ cl₁ ≡ just (cellPtr i)
         cl-e₃ = trans (set-miss e₂ p₁ (cellPtr i) cl₁ (ne (λ ()))) cl-e₂
 
-    steps-+ : ∀ n k σ → stepsS P (n + k) σ ≡ stepsS P k (stepsS P n σ)
-    steps-+ zero    k σ = refl
-    steps-+ (suc n) k σ = steps-+ n k (stepS P σ)
+    round : ∀ frm bl st (e : Env) m {i h a f n} → IntW a → IntW (gen h) → GenIn g wE kW e
+           → e a₁ ≡ just a → e cl₁ ≡ just (cellPtr i) → e f₁ ≡ just f
+           → LocState.heapMem (Mem.loc m) (cellLoc i consHead) ≡ just h → LocState.heapMem (Mem.loc m) (cellLoc i cellLink) ≡ just n
+           → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fsF
+           → Round frm bl st e m i h a f n
+    round frm bl st e m {i} {h} {a} {f} {n} ia ih gi ea ecl ef hh hn hm al =
+      round-from frm bl st e m {i} {h} {a} {f} {n} (gen-make g wE kW c₁ frm bl st e m {i} {h} gi ecl hh hm) ia ih gi ea ecl ef hh hn hm al
 
     module Loop (frm : ℕ) (bl : List (VBlock ℕ)) (st : List (Machine.Susp {FS} {ℕ} Data.Nat._≟_ ldConst fr)) (eb : VCode ℕ)
                 (bc : blockAt bl consL ≡ just (vblock (a₁ ∷ cl₁ ∷ f₁ ∷ []) consBody))
                 (be : blockAt bl endL ≡ just (vblock (a₃ ∷ f₃ ∷ l₃ ∷ []) eb)) where
 
       Out : Env → Mem → (hs : List W) → (is : List Id) → Id → W → W → W → Set
-      Out e m hs is i h a f = Σ Env λ e′ → Σ Mem λ m′ → stepsS P (steps5 hs) (vstate frm bl consBody e m st) ≡ vstate frm bl eb e′ m′ st
-                              × e′ a₃ ≡ just (accOf a (h ∷ hs)) × e′ f₃ ≡ just f × e′ l₃ ≡ just (cellPtr (lastOf i is)) × Kept m m′
+      Out e m hs is i h a f = Σ Env λ e′ → Σ Mem λ m′ → stepsS P (loopN hs) (vstate frm bl consBody e m st) ≡ vstate frm bl eb e′ m′ st
+                              × e′ a₃ ≡ just (accOf a (map gen (h ∷ hs))) × e′ f₃ ≡ just f × e′ l₃ ≡ just (cellPtr (lastOf i is)) × Kept m m′
 
-      -- ★ THE LOOP: from a cell of the segment to the end block, the accumulator the heads' sum
-      loop : ∀ hs is {i h a f} (e : Env) m → IntW a → IntW h → Data.List.Relation.Unary.All.All IntW hs
+      -- ★ THE LOOP: from a cell of the segment to the end block, the accumulator the op over the heads' operands
+      loop : ∀ hs is {i h a f} (e : Env) m → IntW a → IntW (gen h) → Data.List.Relation.Unary.All.All IntW (map gen hs) → GenIn g wE kW e
            → e a₁ ≡ just a → e cl₁ ≡ just (cellPtr i) → e f₁ ≡ just f
            → LSeg (LocState.heapMem (Mem.loc m)) (cellPtr i) (h ∷ hs) (i ∷ is)
            → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fsF
            → Out e m hs is i h a f
       -- the link is nil: the end block, the accumulator, the first cell, this the last
-      loop [] [] {i} {h} {a} {f} e m ia ih [] ea ecl ef (_ , hh , n , hn , refl) hm al =
-        e₅ , Round4.m₄ R
-        , trans (steps-+ 4 1 (vstate frm bl consBody e m st))
-            (trans (cong (stepsS P 1) (Round4.run4 R))
-              (trans (brt-step frm bl st n₁ endL (r₁ ∷ f₁ ∷ p₁ ∷ []) consL (r₁ ∷ n₁ ∷ f₁ ∷ []) e₄ (Round4.m₄ R) (Round4.n-e R) refl (Kept.k-hlt (Round4.kpt R)))
-                     (jump-eq σ₄ endL (r₁ ∷ f₁ ∷ p₁ ∷ []) be (gets3 e₄ {r₁} {f₁} {p₁} (Round4.r-e R) (Round4.f-e R) (Round4.p-e R)))))
+      loop [] [] {i} {h} {a} {f} e m ia ih [] gi ea ecl ef (_ , hh , n , hn , refl) hm al =
+        e₅ , Round.m₄ R
+        , steps-then roundN 1 (vstate frm bl consBody e m st) σ₄ (vstate frm bl eb e₅ (Round.m₄ R) st) (Round.run4 R)
+              (trans (brt-step frm bl st n₁ endL (r₁ ∷ f₁ ∷ p₁ ∷ []) consL (r₁ ∷ n₁ ∷ f₁ ∷ []) e₄ (Round.m₄ R) (Round.n-e R) refl (Kept.k-hlt (Round.kpt R)))
+                     (jump-eq σ₄ endL (r₁ ∷ f₁ ∷ p₁ ∷ []) be (gets3 e₄ {r₁} {f₁} {p₁} (Round.r-e R) (Round.f-e R) (Round.p-e R))))
         , trans (set-miss (set (set e₄ a₃ a′) f₃ f) l₃ (cellPtr i) a₃ (ne (λ ())))
             (trans (set-miss (set e₄ a₃ a′) f₃ f a₃ (ne (λ ()))) (set-hit e₄ a₃ a′))
         , trans (set-miss (set (set e₄ a₃ a′) f₃ f) l₃ (cellPtr i) f₃ (ne (λ ()))) (set-hit (set e₄ a₃ a′) f₃ f)
         , set-hit (set (set e₄ a₃ a′) f₃ f) l₃ (cellPtr i)
-        , Round4.kpt R
+        , Round.kpt R
         where
-          R  = round4 frm bl st e m {i} {h} {a} {f} {n} ia ih ea ecl ef hh hn hm al
-          e₄ = Round4.e₄ R
-          a′ = rAns s (argsOf hFirst h a)
-          σ₄ = vstate frm bl brtC e₄ (Round4.m₄ R) st
+          R  = round frm bl st e m {i} {h} {a} {f} {n} ia ih gi ea ecl ef hh hn hm al
+          e₄ = Round.e₄ R
+          a′ = rAns s (argsOf hFirst (gen h) a)
+          σ₄ = vstate frm bl brtC e₄ (Round.m₄ R) st
           e₅ = sets e₄ (a₃ ∷ f₃ ∷ l₃ ∷ []) (a′ ∷ f ∷ cellPtr i ∷ [])
       -- the next cell: the round again, from it
-      loop (h′ ∷ hs′) (i′ ∷ is′) {i} {h} {a} {f} e m ia ih (ih′ ∷ ihs′) ea ecl ef (_ , hh , n , hn , (refl , rest′)) hm al =
+      loop (h′ ∷ hs′) (i′ ∷ is′) {i} {h} {a} {f} e m ia ih (ih′ ∷ ihs′) gi ea ecl ef (_ , hh , n , hn , (refl , rest′)) hm al =
         proj₁ Q , proj₁ (proj₂ Q)
-        , trans (steps-+ 4 (suc (steps5 hs′)) (vstate frm bl consBody e m st))
-            (trans (cong (stepsS P (suc (steps5 hs′))) (Round4.run4 R))
-              (step+ (steps5 hs′) σ₄ σ₅
-                (trans (brt-step frm bl st n₁ endL (r₁ ∷ f₁ ∷ p₁ ∷ []) consL (r₁ ∷ n₁ ∷ f₁ ∷ []) e₄ m₄ (Round4.n-e R) refl (Kept.k-hlt K₄))
-                       (jump-eq σ₄ consL (r₁ ∷ n₁ ∷ f₁ ∷ []) bc (gets3 e₄ {r₁} {n₁} {f₁} (Round4.r-e R) (Round4.n-e R) (Round4.f-e R))))
-                (proj₁ (proj₂ (proj₂ Q)))))
+        , steps-then roundN (suc (loopN hs′)) (vstate frm bl consBody e m st) σ₄ (vstate frm bl eb (proj₁ Q) (proj₁ (proj₂ Q)) st) (Round.run4 R)
+              (step+ (loopN hs′) σ₄ σ₅
+                (trans (brt-step frm bl st n₁ endL (r₁ ∷ f₁ ∷ p₁ ∷ []) consL (r₁ ∷ n₁ ∷ f₁ ∷ []) e₄ m₄ (Round.n-e R) refl (Kept.k-hlt K₄))
+                       (jump-eq σ₄ consL (r₁ ∷ n₁ ∷ f₁ ∷ []) bc (gets3 e₄ {r₁} {n₁} {f₁} (Round.r-e R) (Round.n-e R) (Round.f-e R))))
+                (proj₁ (proj₂ (proj₂ Q))))
         , proj₁ (proj₂ (proj₂ (proj₂ Q))) , proj₁ (proj₂ (proj₂ (proj₂ (proj₂ Q))))
         , proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ Q)))))
         , kept-trans K₄ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ Q))))))
         where
-          R  = round4 frm bl st e m {i} {h} {a} {f} {n} ia ih ea ecl ef hh hn hm al
-          e₄ = Round4.e₄ R
-          m₄ = Round4.m₄ R
-          K₄ = Round4.kpt R
-          a′ = rAns s (argsOf hFirst h a)
+          R  = round frm bl st e m {i} {h} {a} {f} {n} ia ih gi ea ecl ef hh hn hm al
+          e₄ = Round.e₄ R
+          m₄ = Round.m₄ R
+          K₄ = Round.kpt R
+          a′ = rAns s (argsOf hFirst (gen h) a)
           σ₄ = vstate frm bl brtC e₄ m₄ st
           e₅ = sets e₄ (a₁ ∷ cl₁ ∷ f₁ ∷ []) (a′ ∷ cellPtr i′ ∷ f ∷ [])
           σ₅ = vstate frm bl consBody e₅ m₄ st
           Q : Out e₅ m₄ hs′ is′ i′ h′ a′ f
-          Q = loop hs′ is′ {i′} {h′} {a′} {f} e₅ m₄ (rint h a ih ia) ih′ ihs′
+          Q = loop hs′ is′ {i′} {h′} {a′} {f} e₅ m₄ (rint (gen h) a ih ia) ih′ ihs′
+                (gset (set (set e₄ a₁ a′) cl₁ (cellPtr i′)) 6 f (λ ()) (gset (set e₄ a₁ a′) 5 (cellPtr i′) (λ ()) (gset e₄ 4 a′ (λ ()) (Round.g-e R))))
                 (trans (set-miss (set (set e₄ a₁ a′) cl₁ (cellPtr i′)) f₁ f a₁ (ne (λ ())))
                    (trans (set-miss (set e₄ a₁ a′) cl₁ (cellPtr i′) a₁ (ne (λ ()))) (set-hit e₄ a₁ a′)))
                 (trans (set-miss (set (set e₄ a₁ a′) cl₁ (cellPtr i′)) f₁ f cl₁ (ne (λ ()))) (set-hit (set e₄ a₁ a′) cl₁ (cellPtr i′)))
@@ -487,9 +558,6 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
         freeAll-miss′ hl nes = freeAll-miss (b ∷ serials is) s′ (Mem.alloc m) hl nes
         freeAll-hit′ : ∀ hl → Once.CCC.Codegen.AllocExpandRen.ref-of {FS} hl ∈ b ∷ serials is → LocState.heapMem (proj₁ FA) hl ≡ nothing
         freeAll-hit′ hl mm = freeAll-hit (b ∷ serials is) s′ (Mem.alloc m) hl mm
-
-  kept-refl : ∀ m → LocState.halted (Mem.loc m) ≡ false → Kept m m
-  kept-refl m h = record { k-heap = λ _ → refl ; k-al = refl ; k-hlt = h ; k-log = refl ; k-flt = refl ; k-lft = refl }
 
   -- nothing freed: kept
   freed-nil : ∀ {m₀ m₁} → Kept m₀ m₁ → Freed m₀ m₁ []

@@ -51,8 +51,10 @@ open import Once.LinCore.Image.Universe fmt bw
 open import Once.LinCore.Lower fmt bw using (nameOf; tl; idx; lentW; cmpOf; opSig; inMem)
 import Once.Arith.SigOp.Compare
 open import Once.LinCore.VCode.Syntax fmt
-open import Once.LinCore.CoreOpt.Rewrite fmt using (sumFold?; wordsOnly)
-open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (Verdict; forward-monoid; general; foldVerdict; sumVerdict; sumWhy)
+open import Once.LinCore.CoreOpt.Rewrite fmt using (wordsOnly)
+open import Once.LinCore.CoreOpt.Recognise.Entry using (Gen; g-head; g-lit)
+open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (MonoidFold; mfold; monoidFold?; monoidWhy)
+open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (Verdict; forward-monoid; general; foldVerdict; monoidVerdict)
 open import Once.SourcePath using (SrcPath)
 import Data.Bool
 open import Once.SigOp.Info using (module SigOpInfo)
@@ -685,16 +687,30 @@ module Lowering (U : Univ)
     in mkFun (e-fn (nameOf j)) (proj₁ r ++ proj₁ q)
              (lowC ((proj₁ r ∷ []) ∥ₙ (proj₁ q ∷ [])) (blockᴵ κ) ev (λ nT σ → ret (topO nT) , σ) (proj₂ q))
 
-  -- ★ plan 0.159 T1 c (D625): an `Int` list's owned fold whose algebra is `c` on nil and `+` on cons
-  -- (`CoreOpt.Rewrite.sumFold?`) as a FORWARD loop: the accumulator from 0, each cell read, freed, its head
-  -- added; at nil the constant added. Its parameters the environment's words (unread), then the list.
-  -- Block 0 the head (accumulator, cell), 1 the nil (accumulator), 2 the cons (accumulator, head, next).
-  -- an `Int` list's cons cell (D621, null-nil; D633 the link first: `cellOrd`): its head's word
+  -- ★ plan 0.159 T1 c (D625), T3b S5 (D768): a list of words' owned fold whose algebra is the literal `c` on nil
+  -- and, on cons, the op of the folded tail and of the head or a literal (`CoreOpt.Recognise.Monoid.monoidFold?`) as
+  -- a FORWARD loop: the accumulator from the unit, each cell's head taken into it, the list freed; at nil the
+  -- constant added. Its parameters the environment's words (unread), then the list.
+  -- Block 0 the head (accumulator, cell), 1 the cons (accumulator, cell, first cell), 2 the end, 3 the nil.
+  -- a list of words' cons cell (D621, null-nil; D633 the link first: `cellOrd`): its head's word
   consHead : ℕ
   consHead = 1
 
-  sumFoldFun : ℕ → ℕ → ℕ → ℤ × Sig × Bool → VFun ℕ
-  sumFoldFun j wE wC (c , s , hFirst) =
+  -- the op's generated operand (`Recognise.Entry.Gen`), over the arm's first name `w`: the cell's head, loaded by
+  -- each round (`h₁ = w + 7` from the cell `cl₁ = w + 5`); or a literal, made once before the loop and kept in its
+  -- own name (`w + 17`), no load and no copy in a round
+  genNm : ℕ → Gen → ℕ
+  genNm w g-head    = w + 7
+  genNm w (g-lit _) = w + 17
+
+  genRound genEntry : ℕ → Gen → VCode ℕ → VCode ℕ
+  genRound w g-head    k = vld (w + 7) (w + 5) consHead ⨾ k
+  genRound w (g-lit _) k = k
+  genEntry w g-head    k = k
+  genEntry w (g-lit v) k = vlit {b = int} (w + 17) v ⨾ k
+
+  monoidFoldFun : ℕ → ℕ → ℕ → MonoidFold → VFun ℕ
+  monoidFoldFun j wE wC (mfold c g s hFirst) =
     -- D630: the head only tests the node (D621: null is nil, no tag word); the cons block reads its
     -- cell, adds, and tests the next node itself (the loop rotated: its back edge is the branch).
     -- D633: no free in the loop: the first cell rides along, and at the end the list, first to last,
@@ -703,19 +719,19 @@ module Lowering (U : Univ)
     -- location, so the back edge moves nothing, as the hand's loop)
     let x = wE ; z = wE + 1
         a₀ = wE + 2 ; cl₀ = wE + 3
-        a₁ = wE + 4 ; cl₁ = wE + 5 ; f₁ = wE + 6 ; h₁ = wE + 7 ; n₁ = wE + 8 ; r₁ = wE + 9 ; p₁ = wE + 16
+        a₁ = wE + 4 ; cl₁ = wE + 5 ; f₁ = wE + 6 ; h₁ = genNm wE g ; n₁ = wE + 8 ; r₁ = wE + 9 ; p₁ = wE + 16
         a₃ = wE + 10 ; f₃ = wE + 11 ; l₃ = wE + 12
         a₂ = wE + 13 ; k₂ = wE + 14 ; r₂ = wE + 15
         head = vblock (a₀ ∷ cl₀ ∷ []) (brt cl₀ nilL (a₀ ∷ []) consL (a₀ ∷ cl₀ ∷ cl₀ ∷ []))
         cons = vblock (a₁ ∷ cl₁ ∷ f₁ ∷ [])
-                 (vld h₁ cl₁ consHead ⨾ vop s (args h₁ a₁) (r₁ ∷ []) ⨾ vmov p₁ cl₁ ⨾ vld n₁ cl₁ cellLink
-                  ⨾ brt n₁ endL (r₁ ∷ f₁ ∷ p₁ ∷ []) consL (r₁ ∷ n₁ ∷ f₁ ∷ []))
+                 (genRound wE g (vop s (args h₁ a₁) (r₁ ∷ []) ⨾ vmov p₁ cl₁ ⨾ vld n₁ cl₁ cellLink
+                  ⨾ brt n₁ endL (r₁ ∷ f₁ ∷ p₁ ∷ []) consL (r₁ ∷ n₁ ∷ f₁ ∷ [])))
         end  = vblock (a₃ ∷ f₃ ∷ l₃ ∷ []) (vfreec f₃ l₃ wC ⨾ jmp nilL (a₃ ∷ []))
         nil  = vblock (a₂ ∷ []) (nilEnd c a₂ k₂ r₂)
     in mkFun (e-fn (nameOf j)) (Data.List.upTo wE ++ x ∷ [])
              -- (D627: the cons block next to the head, the loop's side falling through; the end falls
              -- into the nil)
-             (vlit {b = int} z (+_ zero) ⨾ jmp headL (z ∷ x ∷ []) , st (wE + 17) (head ∷ cons ∷ end ∷ nil ∷ []))
+             (vlit {b = int} z (+_ zero) ⨾ genEntry wE g (jmp headL (z ∷ x ∷ [])) , st (wE + 18) (head ∷ cons ∷ end ∷ nil ∷ []))
     where
       -- the blocks' labels, in their order
       headL consL endL nilL : ℕ
@@ -735,15 +751,15 @@ module Lowering (U : Univ)
   -- where it is `forward-monoid`, else the image's code (D695: top level, so a proof names it)
   armOr : ∀ {Γ} (ds : Defs Γ) (j : ℕ) F {E A} {pa : SrcPath} (alg : Tm Γ E (LF∙ F A) A) → CIn (blockᴵ (kfold {at = pa} ds F alg))
         → Maybe Verdict → VFun ℕ
-  armOr ds j F {E} alg ev (just (forward-monoid r)) = sumFoldFun j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) r
+  armOr ds j F {E} alg ev (just (forward-monoid r)) = monoidFoldFun j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) r
   armOr ds j F {pa = pa} alg ev (just (general _))  = lowBlock j (kfold {at = pa} ds F alg) ev
   armOr ds j F {pa = pa} alg ev nothing             = lowBlock j (kfold {at = pa} ds F alg) ev
 
-  -- the same, by what `CoreOpt.Rewrite.sumFold?` read (the verdict it gives, `Recognise.Verdict.foldVerdict`):
-  -- the arm proofs case on `sumFold?`, and `blockFun` of a fold unfolds to this at `sumFold? F alg`
-  sumFoldOr : ∀ {Γ} (ds : Defs Γ) (j : ℕ) F {E A} {pa : SrcPath} (alg : Tm Γ E (LF∙ F A) A) → CIn (blockᴵ (kfold {at = pa} ds F alg))
-            → Maybe (ℤ × Sig × Bool) → VFun ℕ
-  sumFoldOr ds j F alg ev m = armOr ds j F alg ev (just (sumVerdict m (sumWhy ds F alg)))
+  -- the same, by what `CoreOpt.Recognise.Monoid.monoidFold?` read (the verdict it gives, `Recognise.Verdict.foldVerdict`):
+  -- the arm proofs case on `monoidFold?`, and `blockFun` of a fold unfolds to this at `monoidFold? F alg`
+  monoidFoldOr : ∀ {Γ} (ds : Defs Γ) (j : ℕ) F {E A} {pa : SrcPath} (alg : Tm Γ E (LF∙ F A) A) → CIn (blockᴵ (kfold {at = pa} ds F alg))
+            → Maybe MonoidFold → VFun ℕ
+  monoidFoldOr ds j F alg ev m = armOr ds j F alg ev (just (monoidVerdict m (monoidWhy ds F alg)))
 
   -- ★ block `j`'s function: a schema where its fold's verdict is an arm (T1 c), else the image's code.
   -- It cases on `verdictOf κ`, the value `Compile.Report` prints: the report is this choice
@@ -755,7 +771,7 @@ module Lowering (U : Univ)
   -- ★ the verdict picks the arm (a substitution into `blockFun`'s clause, not `refl` on the code)
   pick-arm : ∀ {Γ} (ds : Defs Γ) (j : ℕ) F {E A} {pa : SrcPath} (alg : Tm Γ E (LF∙ F A) A) (ev : CIn (blockᴵ (kfold {at = pa} ds F alg))) {r}
            → verdictOf (kfold {at = pa} ds F alg) ≡ just (forward-monoid r)
-           → blockFun j (kfold {at = pa} ds F alg) ev ≡ sumFoldFun j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) r
+           → blockFun j (kfold {at = pa} ds F alg) ev ≡ monoidFoldFun j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) r
   pick-arm ds j F alg ev q = Relation.Binary.PropositionalEquality.cong (armOr ds j F alg ev) q
 
   -- a trampoline's code from its fresh names: the cell `c`, a list of others

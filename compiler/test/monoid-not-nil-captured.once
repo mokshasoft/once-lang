@@ -1,0 +1,37 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+-- plan 0.159 T3b S5 (D768; docs/design/t3b/design.md §6): a nil that returns a captured
+-- word is no constant, so its fold is the general one (the captured word itself is the sum of another
+-- list, an arm).
+--
+-- Expected: exit 52 (10 + 20 + 12 + (4 + 6))
+-- report: fold main/effApp.1/app.0/app.0/lam.0 owned general(nil not a constant)
+
+import I.Linux.Syscalls as S
+
+zeroI : Unit -> Int
+zeroI _ = 0
+
+addPair : Int * Int -> Int
+addPair p = fst p + snd p
+
+sumL : Mu (K Unit + K Int * Id) -> Int
+sumL = cata (case zeroI addPair)
+
+nilOf : Int -> Unit -> Int
+nilOf k _ = k
+
+sumFrom : Int -> Mu (K Unit + K Int * Id) -> Int
+sumFrom k = cata (case (nilOf k) addPair)
+
+-- [10, 20, 12]
+xs : Mu (K Unit + K Int * Id)
+xs = In (inr (10, In (inr (20, In (inr (12, In (inl unit)))))))
+
+-- [4, 6]
+ys : Mu (K Unit + K Int * Id)
+ys = In (inr (4, In (inr (6, In (inl unit)))))
+
+main : Act Unit Void
+main = exit@S (sumFrom (sumL ys) xs)

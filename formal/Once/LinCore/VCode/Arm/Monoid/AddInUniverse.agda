@@ -5,7 +5,7 @@
 -- Once.LinCore.VCode.Arm.Monoid.AddInUniverse (was `ListSum.AddInUniverse`, `VImgSevOps`, T4b) — plan 0.159 (D743 item 7, the VCode image's
 -- `named-op`): ★ THE RECOGNISED FOLD'S ADD IS AN OP OF THE UNIVERSE.
 --
--- `VCode.Compile.Lower.sumFoldFun` calls the add `s` that `CoreOpt.Rewrite.sumFold?` read off the
+-- `VCode.Compile.Lower.monoidFoldFun` calls the add `s` that `CoreOpt.Recognise.Monoid.monoidFold?` read off the
 -- fold's algebra by the normaliser (`CoreOpt.Normalise`), not an op the lowering met as a
 -- `prim`. The normaliser follows the algebra's own code (`compᴵ`), and the bodies of the closures
 -- and labels that code builds or calls, each a block of the universe, whose code is inside it
@@ -35,6 +35,7 @@ open import Once.LinCore.Core.FlatTypes using (int; Lit)
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV; sv-unit; sv-pair; sv-inl; sv-inr; sv-var; sv-lit; sv-op; sv-lam1; sv-lamω; sv-lamωᶜ; sv-ct;
   envOf; pureSig; Found; found; findBody; Fuelled; give; unread; nf; step; label1; labelω; cap; normal)
+open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (LIST)
 open import Once.LinCore.Image.Machine fmt bw
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; allK; module In; module Univ)
@@ -293,17 +294,14 @@ module S (U : Univ) (kin : ∀ {κ} → κ ∈ allK U → In.BIn U κ) where
   -- ★ the list fold's block holds its algebra's code
   ----------------------------------------------------------------------
 
-  LIST : LF
-  LIST = Kone ⊕f (Kb int ⊗f Idf)
-
-  alg-in : ∀ {Γ} (ds : Defs Γ) {E A} {pa : SrcPath} (alg : Tm Γ E (LF∙ LIST A) A)
-         → CIn (blockᴵ (kfold {at = pa} ds LIST alg)) → Σ (Codeᴵ (E ∷ [] ∣ A ∷ μt LIST ∷ []) (E ∷ [] ∣ A ∷ [])) λ k → CIn (compᴵ ds alg k)
+  alg-in : ∀ {Γ} (ds : Defs Γ) {E A b} {pa : SrcPath} (alg : Tm Γ E (LF∙ (LIST b) A) A)
+         → CIn (blockᴵ (kfold {at = pa} ds (LIST b) alg)) → Σ (Codeᴵ (E ∷ [] ∣ A ∷ μt (LIST b) ∷ []) (E ∷ [] ∣ A ∷ [])) λ k → CIn (compᴵ ds alg k)
   alg-in ds alg (_ , _ , _ , _ , _ , _ , _ , c) = _ , c
 
-  -- ★★ an op the algebra's normal form gives (`VCode.Arm.Monoid.ImageRun.SumAlg.consS`) is the universe's
-  sum-op : ∀ {Γ} (ds : Defs Γ) {E} {pa : SrcPath} (alg : Tm Γ E (LF∙ LIST (Bt int)) (Bt int)) → CIn (blockᴵ (kfold {at = pa} ds LIST alg))
+  -- ★★ an op the algebra's normal form gives (`CoreOpt.Recognise.MonoidInversion.MonoidAlg.consS`) is the universe's
+  sum-op : ∀ {Γ} (ds : Defs Γ) {E b} {pa : SrcPath} (alg : Tm Γ E (LF∙ (LIST b) (Bt int)) (Bt int)) → CIn (blockᴵ (kfold {at = pa} ds (LIST b) alg))
          → ∀ {s a} → normal ds alg (envOf E) (sv-inr (sv-pair (sv-var 0) (sv-var 1))) ≡ just (sv-op s a) → s ∈ ops
-  sum-op ds {E} {pa} alg ev {s} {a} q =
+  sum-op ds {E} {b} {pa} alg ev {s} {a} q =
     go (nf cap ds alg (envOf E) (sv-inr (sv-pair (sv-var 0) (sv-var 1))) cap) q
        (nf-ops cap ds alg (proj₂ (alg-in ds {pa = pa} alg ev)) cap (envOf-ok E) (ok-inr (ok-pair ok-var ok-var)))
     where

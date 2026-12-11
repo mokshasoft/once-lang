@@ -79,6 +79,9 @@ library
       MAlonzo.Code.Once.LinCore.Core.Show
       MAlonzo.Code.Once.LinCore.CoreOpt.Normalise
       MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite
+      MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Entry
+      MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Reads
+      MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Monoid
       MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict
       MAlonzo.Code.Once.LinCore.CoreOpt.KnownTag
       MAlonzo.Code.Once.LinCore.CoreOpt.Lifted

@@ -38,7 +38,7 @@ open import Once.CCC.Label using (e-fn; e-thunk)
 module Once.LinCore.VCode.Apex.Instance (Mach : FrameSemantics) (bw : Base → ℕ) where
 
 open import Once.LinCore.Core.Syntax (fs-numerics Mach) using (One; Defs; LTm; Tm; Sig; LF∙; μt)
-open import Once.LinCore.CoreOpt.Rewrite (fs-numerics Mach) using (sumFold?)
+open import Once.LinCore.CoreOpt.Recognise.Monoid (fs-numerics Mach) using (monoidFold?)
 open import Once.LinCore.CoreOpt.Recognise.Table (fs-numerics Mach) using (isOp)
 open import Once.LinCore.Image.Machine (fs-numerics Mach) bw using (Key; BSig; bsig; kfold)
 open import Once.SourcePath using (SrcPath)
@@ -87,9 +87,9 @@ module I {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
     fP : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (alg : Tm Γ′ E (LF∙ F A) A)
            (p : (bsig (just E) (μt F) A , kfold {at = pa} ds′ F alg) ∈ allK (univ ds f)) {r}
-       → sumFold? ds′ F alg ≡ just r
+       → monoidFold? ds′ F alg ≡ just r
        → Machine.findFn {Mach} {ℕ} Data.Nat._≟_ ldConst fr Pv (e-fn (nameOf (idx p)))
-         ≡ just (Lowering.sumFoldFun (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (idx p) (wsz E)
+         ≡ just (Lowering.monoidFoldFun (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (idx p) (wsz E)
                    (cellW (muLay F) (wsz (LF∙ F (μt F)))) r)
     fP = Once.LinCore.VCode.Sim.Owed.Function.F.find-fold (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst fr wordOf
 

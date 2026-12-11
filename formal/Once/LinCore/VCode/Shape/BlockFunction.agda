@@ -4,8 +4,8 @@
 ------------------------------------------------------------------------
 -- Once.LinCore.VCode.Shape.BlockFunction (was `VShBF`, T4b) — plan 0.159, D743 item 4 (the lowering's half of
 -- `pv`): ★ A BLOCK'S FUNCTION, BY WHAT `VCode.Compile.Lower.blockFun` CHOSE: the image
--- code's (`lowBlock`), or the sum fold's schema (`sumFoldFun`) where
--- `sumFold?` read one (`bf`, an equation per case). Over these, per key:
+-- code's (`lowBlock`), or the monoid fold's schema (`monoidFoldFun`) where
+-- `monoidFold?` read one (`bf`, an equation per case). Over these, per key:
 -- its `Shape` (the schema's whole by `VCode.Arm.Monoid.Shape`, the image code's owed:
 -- `LowSh`) and its widths as a callee (`Callee`: the image code's returns
 -- owed, `LowRet`).
@@ -43,9 +43,11 @@ open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Image.Universe fmt bw
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun)
 open import Once.LinCore.VCode.Compile.Lower fmt bw
-open import Once.LinCore.CoreOpt.Rewrite fmt using (sumFold?; isAdd)
+open import Once.LinCore.CoreOpt.Rewrite fmt using (isAdd)
+open import Once.LinCore.CoreOpt.Recognise.Entry using (Gen; g-head; g-lit)
+open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (monoidFold?; mfold)
 open import Once.LinCore.VCode.Check.Soundness fmt using (retF)
-open import Once.LinCore.VCode.Arm.Monoid.ImageRun fmt ans bw using (sumFold-inv; SumInv; sum-inv; module SumAlg)
+open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (monoidFold-inv; MonoidInv; monoid-inv; module MonoidAlg)
 import Once.LinCore.VCode.Check.FromShape
 import Once.LinCore.VCode.Check.LivenessConverges
 import Once.LinCore.VCode.Arm.Monoid.Shape
@@ -61,7 +63,7 @@ private
   len-freshV (suc n) c = cong suc (len-freshV n (suc c))
 
 module BFv (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) where
-  open Lowering U ncty using (blockFun; lowBlock; sumFoldFun; sumFoldOr)
+  open Lowering U ncty using (blockFun; lowBlock; monoidFoldFun; monoidFoldOr)
   open In U using (BIn)
   module SS = Once.LinCore.VCode.Arm.Monoid.Shape.Sum fmt {FS} bw U ncty
 
@@ -71,17 +73,17 @@ module BFv (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
 
   data BF {σ} (j : ℕ) (κ : Key σ) (e : BIn (σ , κ)) : Set where
     bf-low : blockFun j κ e ≡ lowBlock j κ e → BF j κ e
-    bf-sum : ∀ {Γ′} {ds′ : Defs Γ′} {F E A} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ F A) A} (c : ℤ) (s : Sig) (hf : Bool)
-           → sumFold? ds′ F alg ≡ just (c , s , hf)
+    bf-sum : ∀ {Γ′} {ds′ : Defs Γ′} {F E A} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ F A) A} (c : ℤ) (g : Gen) (s : Sig) (hf : Bool)
+           → monoidFold? ds′ F alg ≡ just (mfold c g s hf)
            → _≡_ {A = AKey} (σ , κ) (bsig (just E) (μt F) A , kfold {at = pa} ds′ F alg)
-           → blockFun j κ e ≡ sumFoldFun j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) (c , s , hf) → BF j κ e
+           → blockFun j κ e ≡ monoidFoldFun j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) (mfold c g s hf) → BF j κ e
 
   bf : ∀ {σ} j (κ : Key σ) e → BF j κ e
-  bf j κ@(kfold ds′ F alg) e = go (sumFold? ds′ F alg) refl
+  bf j κ@(kfold ds′ F alg) e = go (monoidFold? ds′ F alg) refl
     where
-      go : ∀ m → sumFold? ds′ F alg ≡ m → BF j κ e
-      go (just (c , s , hf)) q = bf-sum {ds′ = ds′} {F = F} {alg = alg} c s hf q refl (cong (sumFoldOr ds′ j F alg e) q)
-      go nothing             q = bf-low (cong (sumFoldOr ds′ j F alg e) q)
+      go : ∀ m → monoidFold? ds′ F alg ≡ m → BF j κ e
+      go (just (mfold c g s hf)) q = bf-sum {ds′ = ds′} {F = F} {alg = alg} c g s hf q refl (cong (monoidFoldOr ds′ j F alg e) q)
+      go nothing             q = bf-low (cong (monoidFoldOr ds′ j F alg e) q)
   bf j (kbody1 _ _ _)   e = bf-low refl
   bf j (kbodyω _ _ _)   e = bf-low refl
   bf j (kbfold _ _ _ _) e = bf-low refl
@@ -116,27 +118,30 @@ module BFv (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
   LowRet : Set
   LowRet = ∀ {σ} j (κ : Key σ) e → retF (just (wsz (BSig.cod σ))) (lowBlock j κ e) ≡ true
 
-  -- (`sumFold?` read a list of `Int`s into an `Int`: the schema's widths are the key's; over the
+  -- (`monoidFold?` read a list of words into an `Int`: the schema's widths are the key's; over the
   -- cell's width a variable, so each user's spelling of it is substituted, never compared)
-  sum-callee : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} (alg : Tm Γ′ E (LF∙ F A) A) j wC c s hf → SumInv ds′ F alg c s hf
-             → CalleeF (bsig (just E) (μt F) A) (sumFoldFun j (wsz E) wC (c , s , hf))
-  sum-callee ds′ F {E} alg j wC c s hf (sum-inv sa) =
+  sum-callee : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} (alg : Tm Γ′ E (LF∙ F A) A) j wC c g s hf → MonoidInv ds′ F alg (mfold c g s hf)
+             → CalleeF (bsig (just E) (μt F) A) (monoidFoldFun j (wsz E) wC (mfold c g s hf))
+  sum-callee ds′ F {E} alg j wC c g s hf (monoid-inv sa) =
     trans (Data.List.Properties.length-++ (Data.List.upTo (wsz E))) (cong (_+ 1) (Data.List.Properties.length-upTo (wsz E)))
-    , ret1 c hf
+    , ret1 c g hf
     where
-      ret1 : ∀ c hf → retF (just 1) (sumFoldFun j (wsz E) wC (c , s , hf)) ≡ true
-      ret1 (+_ zero)    hf = refl
-      ret1 (+_ (suc n)) hf = refl
-      ret1 -[1+ n ]     hf = refl
+      ret1 : ∀ c g hf → retF (just 1) (monoidFoldFun j (wsz E) wC (mfold c g s hf)) ≡ true
+      ret1 (+_ zero)    g-head    hf = refl
+      ret1 (+_ zero)    (g-lit _) hf = refl
+      ret1 (+_ (suc n)) g-head    hf = refl
+      ret1 (+_ (suc n)) (g-lit _) hf = refl
+      ret1 -[1+ n ]     g-head    hf = refl
+      ret1 -[1+ n ]     (g-lit _) hf = refl
 
   calleeF-eq : ∀ σ {g h : VFun ℕ} → g ≡ h → CalleeF σ h → CalleeF σ g
   calleeF-eq σ refl x = x
 
   callee-of : LowRet → ∀ {σ} j {κ : Key σ} {e} → BF j κ e → Callee j κ e
   callee-of R {σ} j {κ} {e} (bf-low q) = calleeF-eq σ q (params-low j κ e , R j κ e)
-  callee-of R j (bf-sum {ds′ = ds′} {F = F} {E = E} {A = A} {alg = alg} c s hf q refl eq) =
+  callee-of R j (bf-sum {ds′ = ds′} {F = F} {E = E} {A = A} {alg = alg} c g s hf q refl eq) =
     calleeF-eq (bsig (just E) (μt F) A) eq
-      (sum-callee ds′ F {E} {A} alg j (cellW (muLay F) (wsz (LF∙ F (μt F)))) c s hf (sumFold-inv {E = E} {A = A} ds′ F alg q))
+      (sum-callee ds′ F {E} {A} alg j (cellW (muLay F) (wsz (LF∙ F (μt F)))) c g s hf (monoidFold-inv {E = E} {A = A} ds′ F alg q))
 
   -- ★★ every block's function a callee of its key's widths
   callee-all : LowRet → ∀ {σ} j (κ : Key σ) e → Callee j κ e
@@ -156,15 +161,15 @@ module BFv (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
       field sh : Shape g
 
     -- the schema's, whole
-    sum-shape : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} (alg : Tm Γ′ E (LF∙ F A) A) j wC c s hf
-              → sumFold? ds′ F alg ≡ just (c , s , hf) → ShR (sumFoldFun j (wsz E) wC (c , s , hf))
-    sum-shape {Γ′} ds′ F {E} {A} alg j wC c s hf q = ⟪
-      At.closed c hf , At.uniq c hf , At.targets c hf , At.calls VP c hf
-      , SS.VopAt.allI-sum ldConst j (wsz E) wC s (addS (sumFold-inv {E = E} {A = A} ds′ F alg q)) c hf ⟫
+    sum-shape : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} (alg : Tm Γ′ E (LF∙ F A) A) j wC c g s hf
+              → monoidFold? ds′ F alg ≡ just (mfold c g s hf) → ShR (monoidFoldFun j (wsz E) wC (mfold c g s hf))
+    sum-shape {Γ′} ds′ F {E} {A} alg j wC c g s hf q = ⟪
+      At.closed c g hf , At.uniq c g hf , At.targets c g hf , At.calls VP c g hf
+      , SS.VopAt.allI-sum ldConst j (wsz E) wC s (addS (monoidFold-inv {E = E} {A = A} ds′ F alg q)) c g hf ⟫
       where
         module At = SS.At j (wsz E) wC s
-        addS : ∀ {F′ A′} {alg′ : Tm Γ′ E (LF∙ F′ A′) A′} → SumInv ds′ F′ alg′ c s hf → isAdd s ≡ true
-        addS (sum-inv sa) = SumAlg.addS sa
+        addS : ∀ {F′ A′} {alg′ : Tm Γ′ E (LF∙ F′ A′) A′} → MonoidInv ds′ F′ alg′ (mfold c g s hf) → isAdd s ≡ true
+        addS (monoid-inv sa) = MonoidAlg.addS sa
 
     -- ★ what the image code owes, per key
     LowSh : Set
@@ -175,8 +180,8 @@ module BFv (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
 
     shape-of : LowSh → ∀ {σ} j {κ : Key σ} {e} → BF j κ e → ShR (blockFun j κ e)
     shape-of L j {κ} {e} (bf-low q) = shape-eq q ⟪ L j κ e ⟫
-    shape-of L j (bf-sum {ds′ = ds′} {F = F} {E = E} {A = A} {alg = alg} c s hf q eκ eq) =
-      shape-eq eq (sum-shape ds′ F {E} {A} alg j (cellW (muLay F) (wsz (LF∙ F (μt F)))) c s hf q)
+    shape-of L j (bf-sum {ds′ = ds′} {F = F} {E = E} {A = A} {alg = alg} c g s hf q eκ eq) =
+      shape-eq eq (sum-shape ds′ F {E} {A} alg j (cellW (muLay F) (wsz (LF∙ F (μt F)))) c g s hf q)
 
     -- ★★ every key's block function
     block-shape : LowSh → ∀ {σ} j (κ : Key σ) e → Shape (blockFun j κ e)

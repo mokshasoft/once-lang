@@ -1,0 +1,30 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+-- plan 0.159 T3b S5 (D768; docs/design/t3b/design.md §6): `+.` is not associative, so
+-- a `Float` sum is the general fold.
+--
+-- Expected: exit 23 (the sum itself is emitted, read by no one here)
+-- report: fold emitSum/effApp.1/app.0 owned general(op not a monoid: Float +.)
+
+import I.Linux.Syscalls as S
+import I.Test.Emit as E
+
+zeroF : Unit -> Float
+zeroF _ = 0.0
+
+addF : Float * Float -> Float
+addF p = fst p +. snd p
+
+sumF : Mu (K Unit + K Float * Id) -> Float
+sumF = cata (case zeroF addF)
+
+-- [1.5, 0.25]
+xs : Mu (K Unit + K Float * Id)
+xs = In (inr (1.5, In (inr (0.25, In (inl unit)))))
+
+emitSum : Act Unit Unit
+emitSum = emitF@E (sumF xs)
+
+main : Act Unit Void
+main = exit@S . ((\_ -> 23) . emitSum)

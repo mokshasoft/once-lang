@@ -1015,7 +1015,7 @@ d_kt_1546 v0 v1 v2 v3 v4 v5
                    (coe v3))
                 (coe v9))
              (coe
-                MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite.du_blk'63'_852 (coe v2)
+                MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite.du_blk'63'_806 (coe v2)
                 (coe v3)
                 (coe
                    MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8853't__188 (coe v4)

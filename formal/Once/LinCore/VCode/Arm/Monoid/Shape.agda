@@ -3,7 +3,7 @@
 
 ------------------------------------------------------------------------
 -- Once.LinCore.VCode.Arm.Monoid.Shape (was `ListSum.Shape`, `VShSum`, T4b) — plan 0.159, D743 item 4 (the lowering's half of
--- `pv`): ★ THE SUM-FOLD SCHEMA'S SHAPE (`VCode.Compile.Lower.sumFoldFun`): its entry
+-- `pv`): ★ THE MONOID FOLD SCHEMA'S SHAPE (`VCode.Compile.Lower.monoidFoldFun`): its entry
 -- closed, its blocks' parameters distinct, its jumps' targets there with
 -- their arity, no direct call, its sigops (the recognised `Int` add) of two
 -- arguments and one answer.
@@ -42,6 +42,8 @@ open import Once.Spec.Type using (b-Int; b-*)
 open import Once.LinCore.Core.Syntax fmt using (Sig; sig)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; cty; module Univ)
 open import Once.LinCore.CoreOpt.Rewrite fmt using (isAdd)
+open import Once.LinCore.CoreOpt.Recognise.Entry using (Gen; g-head; g-lit)
+open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (mfold)
 open import Once.LinCore.CoreOpt.IsAdd fmt using (IsAdd; add-01; add-10; isAdd-inv)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; module VBlock)
 open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; blockAt; lookupL; livesF)
@@ -130,16 +132,34 @@ module Names (wE : ℕ) where
 ----------------------------------------------------------------------
 
 module Sum (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) where
-  open Once.LinCore.VCode.Compile.Lower.Lowering fmt bw U ncty using (sumFoldFun)
+  open Once.LinCore.VCode.Compile.Lower.Lowering fmt bw U ncty using (monoidFoldFun)
 
   module At (j wE wC : ℕ) (s : Sig) where
     open Names wE
 
-    F : ℤ → Bool → VFun ℕ
-    F c hf = sumFoldFun j wE wC (c , s , hf)
+    F : ℤ → Gen → Bool → VFun ℕ
+    F c g hf = monoidFoldFun j wE wC (mfold c g s hf)
 
-    S₀ : ℕ → List ℕ
-    S₀ _ = []
+    -- a literal operand's name, in scope through the loop (blocks 0 and 1) from the entry
+    live : Gen → List ℕ
+    live g-head    = []
+    live (g-lit _) = nm 17 ∷ []
+
+    S₀ : Gen → ℕ → List ℕ
+    S₀ g 0             = live g
+    S₀ g 1             = live g
+    S₀ g (suc (suc _)) = []
+
+    -- one more name in scope
+    sub-∷ : ∀ xs ys y → Sub xs ys → Sub xs (y ∷ ys)
+    sub-∷ xs ys y f n m = ∨-r (n ≡ᵇ y) (f n m)
+
+    sub-hd : ∀ y ys → Sub (y ∷ []) (y ∷ ys)
+    sub-hd y ys n m = go (∨-split (n ≡ᵇ y) m)
+      where
+        go : ((n ≡ᵇ y) ≡ true) ⊎ (false ≡ true) → memN n (y ∷ ys) ≡ true
+        go (inj₁ e) = subst (λ z → z ∨ memN n ys ≡ true) (sym e) refl
+        go (inj₂ ())
 
     -- the entry: the accumulator's zero, the jump to the head with the list
     ent : ∀ a b xs → Sub (a ∷ b ∷ []) (a ∷ xs ++ b ∷ [])
@@ -153,14 +173,20 @@ module Sum (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
             two (inj₁ e) = ∨-r (n ≡ᵇ a) (mem-++ʳ n xs (b ∷ []) (subst (λ z → z ∨ false ≡ true) (sym e) refl))
             two (inj₂ ())
 
-    sc-entry : ∀ c hf → Sc S₀ (VFun.params (F c hf)) (VFun.entry (F c hf))
-    sc-entry c hf = ⟨ (λ _ ()) ⟩ , (⟨ ent (nm 1) wE (Data.List.upTo wE) ⟩ , ⟨ (λ _ ()) ⟩)
+    sc-entry : ∀ c g hf → Sc (S₀ g) (VFun.params (F c g hf)) (VFun.entry (F c g hf))
+    sc-entry c g-head hf = ⟨ (λ _ ()) ⟩ , (⟨ ent (nm 1) wE (Data.List.upTo wE) ⟩ , ⟨ (λ _ ()) ⟩)
+    sc-entry c (g-lit k) hf =
+      ⟨ (λ _ ()) ⟩ , (⟨ (λ _ ()) ⟩ , (⟨ sub-∷ (nm 1 ∷ wE ∷ []) xs (nm 17) (ent (nm 1) wE (Data.List.upTo wE)) ⟩ , ⟨ sub-hd (nm 17) xs ⟩))
+      where xs = nm 1 ∷ Data.List.upTo wE ++ wE ∷ []
 
     -- ★ the blocks: the head, the cons, the end, the nil
-    blk : ∀ l c hf {b} → blockAt (VFun.blocks (F c hf)) l ≡ just b → Sc S₀ (VBlock.params b ++ S₀ l) (VBlock.body b)
-    blk 0 c hf refl =
+    blk : ∀ l c g hf {b} → blockAt (VFun.blocks (F c g hf)) l ≡ just b → Sc (S₀ g) (VBlock.params b ++ S₀ g l) (VBlock.body b)
+    blk 0 c g-head hf refl =
       mn 3 (2 ∷ 3 ∷ []) refl , (⟨ sb (2 ∷ []) (2 ∷ 3 ∷ []) refl ⟩ , ⟨ (λ _ ()) ⟩) , (⟨ sb (2 ∷ 3 ∷ 3 ∷ []) (2 ∷ 3 ∷ []) refl ⟩ , ⟨ (λ _ ()) ⟩)
-    blk 1 c true refl =
+    blk 0 c (g-lit k) hf refl =
+      mn 3 (2 ∷ 3 ∷ 17 ∷ []) refl , (⟨ sb (2 ∷ []) (2 ∷ 3 ∷ 17 ∷ []) refl ⟩ , ⟨ (λ _ ()) ⟩)
+      , (⟨ sb (2 ∷ 3 ∷ 3 ∷ []) (2 ∷ 3 ∷ 17 ∷ []) refl ⟩ , ⟨ sb (17 ∷ []) (2 ∷ 3 ∷ 17 ∷ []) refl ⟩)
+    blk 1 c g-head true refl =
       ⟨ sb (5 ∷ []) (4 ∷ 5 ∷ 6 ∷ []) refl ⟩
       , (⟨ sb (7 ∷ 4 ∷ []) (7 ∷ 4 ∷ 5 ∷ 6 ∷ []) refl ⟩
       , (⟨ sb (5 ∷ []) (9 ∷ 7 ∷ 4 ∷ 5 ∷ 6 ∷ []) refl ⟩
@@ -168,7 +194,7 @@ module Sum (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
       , (mn 8 (8 ∷ 16 ∷ 9 ∷ 7 ∷ 4 ∷ 5 ∷ 6 ∷ []) refl
         , (⟨ sb (9 ∷ 6 ∷ 16 ∷ []) (8 ∷ 16 ∷ 9 ∷ 7 ∷ 4 ∷ 5 ∷ 6 ∷ []) refl ⟩ , ⟨ (λ _ ()) ⟩)
         , (⟨ sb (9 ∷ 8 ∷ 6 ∷ []) (8 ∷ 16 ∷ 9 ∷ 7 ∷ 4 ∷ 5 ∷ 6 ∷ []) refl ⟩ , ⟨ (λ _ ()) ⟩)))))
-    blk 1 c false refl =
+    blk 1 c g-head false refl =
       ⟨ sb (5 ∷ []) (4 ∷ 5 ∷ 6 ∷ []) refl ⟩
       , (⟨ sb (4 ∷ 7 ∷ []) (7 ∷ 4 ∷ 5 ∷ 6 ∷ []) refl ⟩
       , (⟨ sb (5 ∷ []) (9 ∷ 7 ∷ 4 ∷ 5 ∷ 6 ∷ []) refl ⟩
@@ -176,63 +202,95 @@ module Sum (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
       , (mn 8 (8 ∷ 16 ∷ 9 ∷ 7 ∷ 4 ∷ 5 ∷ 6 ∷ []) refl
         , (⟨ sb (9 ∷ 6 ∷ 16 ∷ []) (8 ∷ 16 ∷ 9 ∷ 7 ∷ 4 ∷ 5 ∷ 6 ∷ []) refl ⟩ , ⟨ (λ _ ()) ⟩)
         , (⟨ sb (9 ∷ 8 ∷ 6 ∷ []) (8 ∷ 16 ∷ 9 ∷ 7 ∷ 4 ∷ 5 ∷ 6 ∷ []) refl ⟩ , ⟨ (λ _ ()) ⟩)))))
-    blk 2 c hf refl =
+    blk 1 c (g-lit k) true refl =
+      ⟨ sb (17 ∷ 4 ∷ []) (4 ∷ 5 ∷ 6 ∷ 17 ∷ []) refl ⟩
+      , (⟨ sb (5 ∷ []) (9 ∷ 4 ∷ 5 ∷ 6 ∷ 17 ∷ []) refl ⟩
+      , (⟨ sb (5 ∷ []) (16 ∷ 9 ∷ 4 ∷ 5 ∷ 6 ∷ 17 ∷ []) refl ⟩
+      , (mn 8 (8 ∷ 16 ∷ 9 ∷ 4 ∷ 5 ∷ 6 ∷ 17 ∷ []) refl
+        , (⟨ sb (9 ∷ 6 ∷ 16 ∷ []) (8 ∷ 16 ∷ 9 ∷ 4 ∷ 5 ∷ 6 ∷ 17 ∷ []) refl ⟩ , ⟨ (λ _ ()) ⟩)
+        , (⟨ sb (9 ∷ 8 ∷ 6 ∷ []) (8 ∷ 16 ∷ 9 ∷ 4 ∷ 5 ∷ 6 ∷ 17 ∷ []) refl ⟩ , ⟨ sb (17 ∷ []) (8 ∷ 16 ∷ 9 ∷ 4 ∷ 5 ∷ 6 ∷ 17 ∷ []) refl ⟩))))
+    blk 1 c (g-lit k) false refl =
+      ⟨ sb (4 ∷ 17 ∷ []) (4 ∷ 5 ∷ 6 ∷ 17 ∷ []) refl ⟩
+      , (⟨ sb (5 ∷ []) (9 ∷ 4 ∷ 5 ∷ 6 ∷ 17 ∷ []) refl ⟩
+      , (⟨ sb (5 ∷ []) (16 ∷ 9 ∷ 4 ∷ 5 ∷ 6 ∷ 17 ∷ []) refl ⟩
+      , (mn 8 (8 ∷ 16 ∷ 9 ∷ 4 ∷ 5 ∷ 6 ∷ 17 ∷ []) refl
+        , (⟨ sb (9 ∷ 6 ∷ 16 ∷ []) (8 ∷ 16 ∷ 9 ∷ 4 ∷ 5 ∷ 6 ∷ 17 ∷ []) refl ⟩ , ⟨ (λ _ ()) ⟩)
+        , (⟨ sb (9 ∷ 8 ∷ 6 ∷ []) (8 ∷ 16 ∷ 9 ∷ 4 ∷ 5 ∷ 6 ∷ 17 ∷ []) refl ⟩ , ⟨ sb (17 ∷ []) (8 ∷ 16 ∷ 9 ∷ 4 ∷ 5 ∷ 6 ∷ 17 ∷ []) refl ⟩))))
+    blk 2 c g hf refl =
       ⟨ sb (11 ∷ 12 ∷ []) (10 ∷ 11 ∷ 12 ∷ []) refl ⟩ , (⟨ sb (10 ∷ []) (10 ∷ 11 ∷ 12 ∷ []) refl ⟩ , ⟨ (λ _ ()) ⟩)
-    blk 3 (+_ zero) hf refl = ⟨ sb (13 ∷ []) (13 ∷ []) refl ⟩
-    blk 3 (+_ (suc n)) true refl =
+    blk 3 (+_ zero) g hf refl = ⟨ sb (13 ∷ []) (13 ∷ []) refl ⟩
+    blk 3 (+_ (suc n)) g true refl =
       ⟨ (λ _ ()) ⟩ , (⟨ sb (14 ∷ 13 ∷ []) (14 ∷ 13 ∷ []) refl ⟩ , ⟨ sb (15 ∷ []) (15 ∷ 14 ∷ 13 ∷ []) refl ⟩)
-    blk 3 (+_ (suc n)) false refl =
+    blk 3 (+_ (suc n)) g false refl =
       ⟨ (λ _ ()) ⟩ , (⟨ sb (13 ∷ 14 ∷ []) (14 ∷ 13 ∷ []) refl ⟩ , ⟨ sb (15 ∷ []) (15 ∷ 14 ∷ 13 ∷ []) refl ⟩)
-    blk 3 -[1+ n ] true refl =
+    blk 3 -[1+ n ] g true refl =
       ⟨ (λ _ ()) ⟩ , (⟨ sb (14 ∷ 13 ∷ []) (14 ∷ 13 ∷ []) refl ⟩ , ⟨ sb (15 ∷ []) (15 ∷ 14 ∷ 13 ∷ []) refl ⟩)
-    blk 3 -[1+ n ] false refl =
+    blk 3 -[1+ n ] g false refl =
       ⟨ (λ _ ()) ⟩ , (⟨ sb (13 ∷ 14 ∷ []) (14 ∷ 13 ∷ []) refl ⟩ , ⟨ sb (15 ∷ []) (15 ∷ 14 ∷ 13 ∷ []) refl ⟩)
-    blk (suc (suc (suc (suc l)))) c hf ()
+    blk (suc (suc (suc (suc l)))) c g hf ()
 
-    sc-blocks : ∀ c hf → BlocksSc S₀ (VFun.blocks (F c hf))
-    sc-blocks c hf l = blk l c hf
+    sc-blocks : ∀ c g hf → BlocksSc (S₀ g) (VFun.blocks (F c g hf))
+    sc-blocks c g hf l = blk l c g hf
 
 
     -- ★ closed
-    closed : ∀ c hf → Closed (lookupL (livesF (F c hf))) (F c hf)
-    closed c hf = closed-of (F c hf) S₀ (sc-blocks c hf) (sc-entry c hf)
+    closed : ∀ c g hf → Closed (lookupL (livesF (F c g hf))) (F c g hf)
+    closed c g hf = closed-of (F c g hf) (S₀ g) (sc-blocks c g hf) (sc-entry c g hf)
 
     -- ★ every block's parameters distinct
-    uniq : ∀ c hf → all (λ b → uniqB (VBlock.params b)) (VFun.blocks (F c hf)) ≡ true
-    uniq c hf = cong₂ _∧_ (uniq-nm (2 ∷ 3 ∷ []))
+    uniq : ∀ c g hf → all (λ b → uniqB (VBlock.params b)) (VFun.blocks (F c g hf)) ≡ true
+    uniq c g hf = cong₂ _∧_ (uniq-nm (2 ∷ 3 ∷ []))
                   (cong₂ _∧_ (uniq-nm (4 ∷ 5 ∷ 6 ∷ []))
                     (cong₂ _∧_ (uniq-nm (10 ∷ 11 ∷ 12 ∷ []))
                       (cong₂ _∧_ (uniq-nm (13 ∷ [])) refl)))
 
     -- ★ the jumps' targets
-    targets : ∀ c hf → targetsF (F c hf) ≡ true
-    targets (+_ zero)    hf = refl
-    targets (+_ (suc n)) hf = refl
-    targets -[1+ n ]     hf = refl
+    targets : ∀ c g hf → targetsF (F c g hf) ≡ true
+    targets (+_ zero)    g-head    hf = refl
+    targets (+_ zero)    (g-lit _) hf = refl
+    targets (+_ (suc n)) g-head    hf = refl
+    targets (+_ (suc n)) (g-lit _) hf = refl
+    targets -[1+ n ]     g-head    hf = refl
+    targets -[1+ n ]     (g-lit _) hf = refl
 
     -- ★ no direct call
-    calls : ∀ VP c hf → callsF VP (F c hf) ≡ true
-    calls VP (+_ zero)    hf = refl
-    calls VP (+_ (suc n)) hf = refl
-    calls VP -[1+ n ]     hf = refl
+    calls : ∀ VP c g hf → callsF VP (F c g hf) ≡ true
+    calls VP (+_ zero)    g-head    hf = refl
+    calls VP (+_ zero)    (g-lit _) hf = refl
+    calls VP (+_ (suc n)) g-head    hf = refl
+    calls VP (+_ (suc n)) (g-lit _) hf = refl
+    calls VP -[1+ n ]     g-head    hf = refl
+    calls VP -[1+ n ]     (g-lit _) hf = refl
 
   -- ★ the sigops: the add, two arguments and one answer
   module VopAt (ldConst : ∀ {b} → Lit b → AbstractInstr) (j wE wC : ℕ) where
     open Once.LinCore.VCode.Emit.Vop.VopShape fmt {FS} ldConst using (vopI)
 
-    allI-sum : ∀ s → isAdd s ≡ true → ∀ c hf → allIF vopI (sumFoldFun j wE wC (c , s , hf)) ≡ true
-    allI-sum (sig (mk-info' n e bA cB)) h c hf = go e bA cB (isAdd-inv e h) c hf
+    allI-sum : ∀ s → isAdd s ≡ true → ∀ c g hf → allIF vopI (monoidFoldFun j wE wC (mfold c g s hf)) ≡ true
+    allI-sum (sig (mk-info' n e bA cB)) h c g hf = go e bA cB (isAdd-inv e h) c g hf
       where
-        go : ∀ {A B} (e : _) bA cB → IsAdd {A} {B} e → ∀ c hf → allIF vopI (sumFoldFun j wE wC (c , sig (mk-info' n e bA cB) , hf)) ≡ true
-        go _ (b-* b-Int b-Int) b-Int add-01 (+_ zero)    true  = refl
-        go _ (b-* b-Int b-Int) b-Int add-01 (+_ zero)    false = refl
-        go _ (b-* b-Int b-Int) b-Int add-01 (+_ (suc m)) true  = refl
-        go _ (b-* b-Int b-Int) b-Int add-01 (+_ (suc m)) false = refl
-        go _ (b-* b-Int b-Int) b-Int add-01 -[1+ m ]     true  = refl
-        go _ (b-* b-Int b-Int) b-Int add-01 -[1+ m ]     false = refl
-        go _ (b-* b-Int b-Int) b-Int add-10 (+_ zero)    true  = refl
-        go _ (b-* b-Int b-Int) b-Int add-10 (+_ zero)    false = refl
-        go _ (b-* b-Int b-Int) b-Int add-10 (+_ (suc m)) true  = refl
-        go _ (b-* b-Int b-Int) b-Int add-10 (+_ (suc m)) false = refl
-        go _ (b-* b-Int b-Int) b-Int add-10 -[1+ m ]     true  = refl
-        go _ (b-* b-Int b-Int) b-Int add-10 -[1+ m ]     false = refl
+        go : ∀ {A B} (e : _) bA cB → IsAdd {A} {B} e → ∀ c g hf → allIF vopI (monoidFoldFun j wE wC (mfold c g (sig (mk-info' n e bA cB)) hf)) ≡ true
+        go _ (b-* b-Int b-Int) b-Int add-01 (+_ zero)    g-head    true  = refl
+        go _ (b-* b-Int b-Int) b-Int add-01 (+_ zero)    g-head    false = refl
+        go _ (b-* b-Int b-Int) b-Int add-01 (+_ zero)    (g-lit _) true  = refl
+        go _ (b-* b-Int b-Int) b-Int add-01 (+_ zero)    (g-lit _) false = refl
+        go _ (b-* b-Int b-Int) b-Int add-01 (+_ (suc m)) g-head    true  = refl
+        go _ (b-* b-Int b-Int) b-Int add-01 (+_ (suc m)) g-head    false = refl
+        go _ (b-* b-Int b-Int) b-Int add-01 (+_ (suc m)) (g-lit _) true  = refl
+        go _ (b-* b-Int b-Int) b-Int add-01 (+_ (suc m)) (g-lit _) false = refl
+        go _ (b-* b-Int b-Int) b-Int add-01 -[1+ m ]     g-head    true  = refl
+        go _ (b-* b-Int b-Int) b-Int add-01 -[1+ m ]     g-head    false = refl
+        go _ (b-* b-Int b-Int) b-Int add-01 -[1+ m ]     (g-lit _) true  = refl
+        go _ (b-* b-Int b-Int) b-Int add-01 -[1+ m ]     (g-lit _) false = refl
+        go _ (b-* b-Int b-Int) b-Int add-10 (+_ zero)    g-head    true  = refl
+        go _ (b-* b-Int b-Int) b-Int add-10 (+_ zero)    g-head    false = refl
+        go _ (b-* b-Int b-Int) b-Int add-10 (+_ zero)    (g-lit _) true  = refl
+        go _ (b-* b-Int b-Int) b-Int add-10 (+_ zero)    (g-lit _) false = refl
+        go _ (b-* b-Int b-Int) b-Int add-10 (+_ (suc m)) g-head    true  = refl
+        go _ (b-* b-Int b-Int) b-Int add-10 (+_ (suc m)) g-head    false = refl
+        go _ (b-* b-Int b-Int) b-Int add-10 (+_ (suc m)) (g-lit _) true  = refl
+        go _ (b-* b-Int b-Int) b-Int add-10 (+_ (suc m)) (g-lit _) false = refl
+        go _ (b-* b-Int b-Int) b-Int add-10 -[1+ m ]     g-head    true  = refl
+        go _ (b-* b-Int b-Int) b-Int add-10 -[1+ m ]     g-head    false = refl
+        go _ (b-* b-Int b-Int) b-Int add-10 -[1+ m ]     (g-lit _) true  = refl
+        go _ (b-* b-Int b-Int) b-Int add-10 -[1+ m ]     (g-lit _) false = refl
