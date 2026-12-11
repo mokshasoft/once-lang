@@ -36,7 +36,7 @@ module Once.LinCore.VCode.Sim.Owed.Function
   where
 
 open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; Tm; LF∙; Sig; μt)
-open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (MonoidFold; mfold; monoidFold?)
+open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (MonoidFold; mfold; mcase; monoidFold?)
 open import Once.LinCore.Image.Machine fmt bw using (Key; BSig; bsig; kbody1; kbodyω; kfold; kbfold; kobs; kcopy; kfree; ktr1; ktrω; ktro; ktrc; ktrf)
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; allK; univ; module In; module ProgramW)
@@ -44,8 +44,8 @@ open import Once.LinCore.Lower fmt bw using (nameOf; idx)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module Machine)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; module ProgramV; cellW; muLay)
 open import Once.LinCore.Core.Values fmt bw using (wsz)
-open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (MonoidInv; monoid-inv; monoidFold-inv)
-open import Once.LinCore.VCode.Sim.Base.WhichCall fmt ans bw using (SumKey; NotSum; sk)
+open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (MonoidInv; monoid-inv; monoid-case; monoidFold-inv)
+open import Once.LinCore.VCode.Sim.Base.WhichCall fmt ans bw using (SumKey; NotSum; sk; ck)
 open import Once.LinCore.LabelsI fmt ans bw using (nameOf-inj)
 import Once.LinCore.VCode.Lowering.FindFunction
 import Once.LinCore.VCode.Sim.Relation
@@ -76,12 +76,18 @@ module F {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
            → monoidFold? ds′ F alg ≡ just (mfold c g s hf) → MonoidInv ds′ F alg (mfold c g s hf) → SumKey (kfold {at = pa} ds′ F alg)
     sumKey ds′ F alg q (monoid-inv _) = sk q
 
+    -- (S6a) a fold read as the case form is one too
+    caseKey : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (alg : Tm Γ′ E (LF∙ F A) A) {c z}
+            → monoidFold? ds′ F alg ≡ just (mcase c z) → MonoidInv ds′ F alg (mcase c z) → SumKey (kfold {at = pa} ds′ F alg)
+    caseKey ds′ F alg q (monoid-case _) = ck q
+
     -- no sum fold's: the recogniser reads nothing, the block is the image's code
     foldLow : ∀ j {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (alg : Tm Γ′ E (LF∙ F A) A) (e : CIn _)
             → NotSum (kfold {at = pa} ds′ F alg) → (m : Maybe MonoidFold) → monoidFold? ds′ F alg ≡ m
             → monoidFoldOr ds′ j F alg e m ≡ lowBlock j (kfold {at = pa} ds′ F alg) e
     foldLow j ds′ F alg e ns nothing          q = refl
     foldLow j ds′ F alg e ns (just (mfold c g s hf)) q = ⊥-elim (ns (sumKey ds′ F alg q (monoidFold-inv ds′ F alg q)))
+    foldLow j ds′ F alg e ns (just (mcase c z))      q = ⊥-elim (ns (caseKey ds′ F alg q (monoidFold-inv ds′ F alg q)))
 
   -- ★ a key no sum fold's: its block function is its block's own lowering
   block-low : ∀ j {σ} (κ : Key σ) (e : CIn _) → NotSum κ → blockFun j κ e ≡ lowBlock j κ e

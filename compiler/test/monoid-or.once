@@ -1,0 +1,37 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+-- plan 0.159 T3b S6a (D768; docs/design/t3b/design.md §6): all-or over a list of `Unit + Unit`
+-- (false = inl, true = inr), the case form: the zero true answers itself, false answers the folded
+-- tail; nil is false (the unit). Owned: the drain loop.
+--
+-- Expected: exit 12 (bits: [] 0, all false 0, a true first 4, a true last 8)
+
+import I.Linux.Syscalls as S
+
+falseB : Unit -> Unit + Unit
+falseB _ = (inl unit : Unit + Unit)
+
+trueB : Unit -> Unit + Unit
+trueB _ = (inr unit : Unit + Unit)
+
+toI : Unit + Unit -> Int
+toI b = case (\_ -> 0) (\_ -> 1) b
+
+orCons : (Unit + Unit) * (Unit + Unit) -> Unit + Unit
+orCons p = case (\_ -> snd p) trueB (fst p)
+
+orL : Mu (K Unit + K (Unit + Unit) * Id) -> Unit + Unit
+orL = cata (case falseB orCons)
+
+nilB : Mu (K Unit + K (Unit + Unit) * Id)
+nilB = In (inl unit)
+
+consB : (Unit + Unit) -> Mu (K Unit + K (Unit + Unit) * Id) -> Mu (K Unit + K (Unit + Unit) * Id)
+consB b t = In (inr (b, t))
+
+main : Act Unit Void
+main = exit@S (toI (orL nilB)
+               + 2 * toI (orL (consB (falseB unit) (consB (falseB unit) (consB (falseB unit) nilB))))
+               + 4 * toI (orL (consB (trueB unit) (consB (falseB unit) (consB (falseB unit) nilB))))
+               + 8 * toI (orL (consB (falseB unit) (consB (falseB unit) (consB (trueB unit) nilB)))))

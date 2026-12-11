@@ -27,7 +27,7 @@ module Once.LinCore.VCode.Shape.BlockFunction (fmt : TargetNum) (ans : FFIAnswer
 
 open import Data.Maybe.Base using (just; nothing)
 open import Data.Integer.Base using (ℤ; +_; -[1+_])
-open import Data.Bool.Base using (Bool; true)
+open import Data.Bool.Base using (Bool; true; false)
 open import Data.List using (List; length)
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Data.List.Membership.Propositional using (_∈_)
@@ -45,12 +45,13 @@ open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun)
 open import Once.LinCore.VCode.Compile.Lower fmt bw
 open import Once.LinCore.CoreOpt.Rewrite fmt using (isAdd)
 open import Once.LinCore.CoreOpt.Recognise.Entry using (Gen; g-head; g-lit)
-open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (monoidFold?; mfold)
+open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (monoidFold?; mfold; mcase)
 open import Once.LinCore.VCode.Check.Soundness fmt using (retF)
-open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (monoidFold-inv; MonoidInv; monoid-inv; module MonoidAlg)
+open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (monoidFold-inv; MonoidInv; monoid-inv; monoid-case; module MonoidAlg)
 import Once.LinCore.VCode.Check.FromShape
 import Once.LinCore.VCode.Check.LivenessConverges
 import Once.LinCore.VCode.Arm.Monoid.Shape
+import Once.LinCore.VCode.Arm.Monoid.ShapeCase
 
 -- a key's argument words (its top view's, then its argument's)
 argW : BSig → ℕ
@@ -66,6 +67,7 @@ module BFv (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
   open Lowering U ncty using (blockFun; lowBlock; monoidFoldFun; monoidFoldOr)
   open In U using (BIn)
   module SS = Once.LinCore.VCode.Arm.Monoid.Shape.Sum fmt {FS} bw U ncty
+  module SC = Once.LinCore.VCode.Arm.Monoid.ShapeCase.Case fmt {FS} bw U ncty
 
   ----------------------------------------------------------------------
   -- ★ what `blockFun` chose
@@ -77,12 +79,18 @@ module BFv (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
            → monoidFold? ds′ F alg ≡ just (mfold c g s hf)
            → _≡_ {A = AKey} (σ , κ) (bsig (just E) (μt F) A , kfold {at = pa} ds′ F alg)
            → blockFun j κ e ≡ monoidFoldFun j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) (mfold c g s hf) → BF j κ e
+    -- (T3b S6a) the case form's drain loop
+    bf-case : ∀ {Γ′} {ds′ : Defs Γ′} {F E A} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ F A) A} (c z : Bool)
+            → monoidFold? ds′ F alg ≡ just (mcase c z)
+            → _≡_ {A = AKey} (σ , κ) (bsig (just E) (μt F) A , kfold {at = pa} ds′ F alg)
+            → blockFun j κ e ≡ monoidFoldFun j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) (mcase c z) → BF j κ e
 
   bf : ∀ {σ} j (κ : Key σ) e → BF j κ e
   bf j κ@(kfold ds′ F alg) e = go (monoidFold? ds′ F alg) refl
     where
       go : ∀ m → monoidFold? ds′ F alg ≡ m → BF j κ e
       go (just (mfold c g s hf)) q = bf-sum {ds′ = ds′} {F = F} {alg = alg} c g s hf q refl (cong (monoidFoldOr ds′ j F alg e) q)
+      go (just (mcase c z))      q = bf-case {ds′ = ds′} {F = F} {alg = alg} c z q refl (cong (monoidFoldOr ds′ j F alg e) q)
       go nothing             q = bf-low (cong (monoidFoldOr ds′ j F alg e) q)
   bf j (kbody1 _ _ _)   e = bf-low refl
   bf j (kbodyω _ _ _)   e = bf-low refl
@@ -134,6 +142,19 @@ module BFv (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
       ret1 -[1+ n ]     g-head    hf = refl
       ret1 -[1+ n ]     (g-lit _) hf = refl
 
+  -- (S6a) the case form's: a list of `Unit + Unit` into `Unit + Unit`, one word
+  case-callee : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} (alg : Tm Γ′ E (LF∙ F A) A) j wC c z → MonoidInv ds′ F alg (mcase c z)
+              → CalleeF (bsig (just E) (μt F) A) (monoidFoldFun j (wsz E) wC (mcase c z))
+  case-callee ds′ F {E} alg j wC c z (monoid-case ca) =
+    trans (Data.List.Properties.length-++ (Data.List.upTo (wsz E))) (cong (_+ 1) (Data.List.Properties.length-upTo (wsz E)))
+    , ret1 c z
+    where
+      ret1 : ∀ c z → retF (just 1) (monoidFoldFun j (wsz E) wC (mcase c z)) ≡ true
+      ret1 false false = refl
+      ret1 false true  = refl
+      ret1 true  false = refl
+      ret1 true  true  = refl
+
   calleeF-eq : ∀ σ {g h : VFun ℕ} → g ≡ h → CalleeF σ h → CalleeF σ g
   calleeF-eq σ refl x = x
 
@@ -142,6 +163,10 @@ module BFv (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
   callee-of R j (bf-sum {ds′ = ds′} {F = F} {E = E} {A = A} {alg = alg} c g s hf q refl eq) =
     calleeF-eq (bsig (just E) (μt F) A) eq
       (sum-callee ds′ F {E} {A} alg j (cellW (muLay F) (wsz (LF∙ F (μt F)))) c g s hf (monoidFold-inv {E = E} {A = A} ds′ F alg q))
+
+  callee-of R j (bf-case {ds′ = ds′} {F = F} {E = E} {A = A} {alg = alg} c z q refl eq) =
+    calleeF-eq (bsig (just E) (μt F) A) eq
+      (case-callee ds′ F {E} {A} alg j (cellW (muLay F) (wsz (LF∙ F (μt F)))) c z (monoidFold-inv {E = E} {A = A} ds′ F alg q))
 
   -- ★★ every block's function a callee of its key's widths
   callee-all : LowRet → ∀ {σ} j (κ : Key σ) e → Callee j κ e
@@ -171,6 +196,12 @@ module BFv (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
         addS : ∀ {F′ A′} {alg′ : Tm Γ′ E (LF∙ F′ A′) A′} → MonoidInv ds′ F′ alg′ (mfold c g s hf) → isAdd s ≡ true
         addS (monoid-inv sa) = MonoidAlg.addS sa
 
+    -- (S6a) the case form's, whole
+    case-shape : ∀ j wE wC c z → ShR (monoidFoldFun j wE wC (mcase c z))
+    case-shape j wE wC c z = ⟪ At.closed c z , At.uniq c z , At.targets c z , At.calls VP c z , SC.VopAt.allI-case ldConst j wE wC c z ⟫
+      where
+        module At = SC.At j wE wC
+
     -- ★ what the image code owes, per key
     LowSh : Set
     LowSh = ∀ {σ} j (κ : Key σ) e → Shape (lowBlock j κ e)
@@ -182,6 +213,9 @@ module BFv (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
     shape-of L j {κ} {e} (bf-low q) = shape-eq q ⟪ L j κ e ⟫
     shape-of L j (bf-sum {ds′ = ds′} {F = F} {E = E} {A = A} {alg = alg} c g s hf q eκ eq) =
       shape-eq eq (sum-shape ds′ F {E} {A} alg j (cellW (muLay F) (wsz (LF∙ F (μt F)))) c g s hf q)
+
+    shape-of L j (bf-case {F = F} {E = E} c z q eκ eq) =
+      shape-eq eq (case-shape j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) c z)
 
     -- ★★ every key's block function
     block-shape : LowSh → ∀ {σ} j (κ : Key σ) e → Shape (blockFun j κ e)

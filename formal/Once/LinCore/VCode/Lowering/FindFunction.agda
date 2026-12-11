@@ -44,7 +44,7 @@ open import Once.LinCore.Lower fmt bw using (nameOf; idx)
 open import Once.LinCore.LabelsI fmt ans bw using (nameOf-inj)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; module Machine)
 open import Once.LinCore.VCode.Compile.Lower fmt bw
-open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (monoidFold?)
+open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (monoidFold?; mfold; mcase)
 
 private
   if-true : ∀ {A : Set} {b} (x y : A) → b ≡ true → (if b then x else y) ≡ x
@@ -73,8 +73,9 @@ module FB {Γ} (ds : Defs Γ) (f : LTm Γ One One) {FS : FrameSemantics}
   name-block j κ@(kfold ds′ F alg) e = go (monoidFold? ds′ F alg)
     where
       go : ∀ m → VFun.name (monoidFoldOr ds′ j F alg e m) ≡ e-fn (nameOf j)
-      go (just r)              = refl
-      go nothing               = name-low j κ e
+      go (just (mfold c g s hf)) = refl
+      go (just (mcase c z))      = refl
+      go nothing                 = name-low j κ e
   name-block j κ@(kbody1 _ _ _)   e = name-low j κ e
   name-block j κ@(kbodyω _ _ _)   e = name-low j κ e
   name-block j κ@(kbfold _ _ _ _) e = name-low j κ e

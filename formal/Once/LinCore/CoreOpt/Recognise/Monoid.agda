@@ -38,15 +38,12 @@ open import Once.LinCore.CoreOpt.Recognise.Reads fmt using (reads)
 -- 1. What is read
 ------------------------------------------------------------------------
 
--- ★ what an op-form fold is built from: nil's literal, what the cons layer takes of its head, the
--- op, and whether that is the op's first operand (the folded tail its second)
-record MonoidFold : Set where
-  constructor mfold
-  field
-    nilC   : ℤ
-    gen    : Gen
-    op     : Sig
-    hFirst : Bool
+-- ★ what a fold is read as. The op form (`mfold`): nil's literal, what the cons layer takes of its
+-- head, the op, and whether that is the op's first operand (the folded tail its second). The case
+-- form (`mcase`, T3b S6a): nil's tag `c` and the zero's tag `z` (`z = false` is `and`, `true` `or`)
+data MonoidFold : Set where
+  mfold : (nilC : ℤ) (gen : Gen) (op : Sig) (hFirst : Bool) → MonoidFold
+  mcase : (nilT zeroT : Bool) → MonoidFold
 
 ------------------------------------------------------------------------
 -- 2. The recogniser (public: `MonoidInversion` inverts it piece by piece)
@@ -121,9 +118,9 @@ readAt : Maybe Base → Bool → Maybe SV → Maybe SV → Maybe MonoidFold
 readAt nothing  i n c = nothing
 readAt (just b) i n c = whenB i (m2 mk (constOf n) (consOf c >>= inTable b))
 
--- ★ the recogniser
-monoidFold? : ∀ {Γ E A} (ds : Defs Γ) (F : LF) → Tm Γ E (LF∙ F A) A → Maybe MonoidFold
-monoidFold? {A = A} ds F alg = readAt (headBase F) (isInt A) (nilNF ds F alg) (consNF ds F alg)
+-- the op form's reader
+opFold? : ∀ {Γ E A} (ds : Defs Γ) (F : LF) → Tm Γ E (LF∙ F A) A → Maybe MonoidFold
+opFold? {A = A} ds F alg = readAt (headBase F) (isInt A) (nilNF ds F alg) (consNF ds F alg)
 
 ------------------------------------------------------------------------
 -- 2b. ★ THE CASE FORM (S6a; design §4.2): a list of `Unit + Unit` folded into `Unit + Unit` by a
@@ -195,6 +192,15 @@ caseOf n r₀ r₁ = m2 _,_ (n >>= tagOf) (r₀ >>= λ a → r₁ >>= λ b → z
 -- ★ the case form's reader: the nil's tag and the zero
 caseFold? : ∀ {Γ E A} (ds : Defs Γ) (F : LF) → Tm Γ E (LF∙ F A) A → Maybe (Bool × Bool)
 caseFold? {A = A} ds F alg = whenB (isBoolList F ∧ isBool A) (caseOf (nilNF ds F alg) (consAt ds F alg false) (consAt ds F alg true))
+
+-- the case form's reading, as a fold's
+caseM : Maybe (Bool × Bool) → Maybe MonoidFold
+caseM nothing        = nothing
+caseM (just (c , z)) = just (mcase c z)
+
+-- ★ the recogniser: the op form (a list of words), else the case form (a list of `Unit + Unit`)
+monoidFold? : ∀ {Γ E A} (ds : Defs Γ) (F : LF) → Tm Γ E (LF∙ F A) A → Maybe MonoidFold
+monoidFold? ds F alg = opFold? ds F alg <∣> caseM (caseFold? ds F alg)
 
 ------------------------------------------------------------------------
 -- 3. Why a fold is not read (design §4.3)
@@ -299,6 +305,11 @@ private
 caseWhy : ∀ {Γ E A} (ds : Defs Γ) (F : LF) → Tm Γ E (LF∙ F A) A → Reason
 caseWhy {A = A} ds F alg = boolWhy (isBool A) (nilNF ds F alg) (consAt ds F alg false) (consAt ds F alg true)
 
+-- a list of `Unit + Unit`'s: the case form's reason; any other's, the op form's
+whyAt : ∀ {Γ E A} → Bool → (ds : Defs Γ) (F : LF) → Tm Γ E (LF∙ F A) A → Reason
+whyAt true          ds F alg = caseWhy ds F alg
+whyAt {A = A} false ds F alg = listWhy (headBase F) A (nilNF ds F alg) (consNF ds F alg)
+
 -- ★ why `monoidFold?` does not read a fold (when it does, this is never looked at)
 monoidWhy : ∀ {Γ E A} (ds : Defs Γ) (F : LF) → Tm Γ E (LF∙ F A) A → Reason
-monoidWhy {A = A} ds F alg = listWhy (headBase F) A (nilNF ds F alg) (consNF ds F alg)
+monoidWhy ds F alg = whyAt (isBoolList F) ds F alg

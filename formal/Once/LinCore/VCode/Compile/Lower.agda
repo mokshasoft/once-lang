@@ -53,7 +53,7 @@ import Once.Arith.SigOp.Compare
 open import Once.LinCore.VCode.Syntax fmt
 open import Once.LinCore.CoreOpt.Rewrite fmt using (wordsOnly)
 open import Once.LinCore.CoreOpt.Recognise.Entry using (Gen; g-head; g-lit)
-open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (MonoidFold; mfold; monoidFold?; monoidWhy)
+open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (MonoidFold; mfold; mcase; monoidFold?; monoidWhy)
 open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (Verdict; forward-monoid; general; foldVerdict; monoidVerdict)
 open import Once.SourcePath using (SrcPath)
 import Data.Bool
@@ -714,44 +714,6 @@ module Lowering (U : Univ)
   genEntry w g-head    k = k
   genEntry w (g-lit v) k = vlit {b = int} (w + 17) v ⨾ k
 
-  monoidFoldFun : ℕ → ℕ → ℕ → MonoidFold → VFun ℕ
-  monoidFoldFun j wE wC (mfold c g s hFirst) =
-    -- D630: the head only tests the node (D621: null is nil, no tag word); the cons block reads its
-    -- cell, adds, and tests the next node itself (the loop rotated: its back edge is the branch).
-    -- D633: no free in the loop: the first cell rides along, and at the end the list, first to last,
-    -- is freed whole (`vfreec`: the allocator's one splice, as the hand's `SPLICE2`)
-    -- (the cell kept as the previous before its link is loaded: the link then takes the cell's own
-    -- location, so the back edge moves nothing, as the hand's loop)
-    let x = wE ; z = wE + 1
-        a₀ = wE + 2 ; cl₀ = wE + 3
-        a₁ = wE + 4 ; cl₁ = wE + 5 ; f₁ = wE + 6 ; h₁ = genNm wE g ; n₁ = wE + 8 ; r₁ = wE + 9 ; p₁ = wE + 16
-        a₃ = wE + 10 ; f₃ = wE + 11 ; l₃ = wE + 12
-        a₂ = wE + 13 ; k₂ = wE + 14 ; r₂ = wE + 15
-        head = vblock (a₀ ∷ cl₀ ∷ []) (brt cl₀ nilL (a₀ ∷ []) consL (a₀ ∷ cl₀ ∷ cl₀ ∷ []))
-        cons = vblock (a₁ ∷ cl₁ ∷ f₁ ∷ [])
-                 (genRound wE g (vop s (args h₁ a₁) (r₁ ∷ []) ⨾ vmov p₁ cl₁ ⨾ vld n₁ cl₁ cellLink
-                  ⨾ brt n₁ endL (r₁ ∷ f₁ ∷ p₁ ∷ []) consL (r₁ ∷ n₁ ∷ f₁ ∷ [])))
-        end  = vblock (a₃ ∷ f₃ ∷ l₃ ∷ []) (vfreec f₃ l₃ wC ⨾ jmp nilL (a₃ ∷ []))
-        nil  = vblock (a₂ ∷ []) (nilEnd c a₂ k₂ r₂)
-    in mkFun (e-fn (nameOf j)) (Data.List.upTo wE ++ x ∷ [])
-             -- (D627: the cons block next to the head, the loop's side falling through; the end falls
-             -- into the nil)
-             (vlit {b = int} z (+_ zero) ⨾ genEntry wE g (jmp headL (z ∷ x ∷ [])) , st (wE + 18) (head ∷ cons ∷ end ∷ nil ∷ []))
-    where
-      -- the blocks' labels, in their order
-      headL consL endL nilL : ℕ
-      headL = 0
-      consL = 1
-      endL  = 2
-      nilL  = 3
-      args : ℕ → ℕ → Nm
-      args h a = if hFirst then h ∷ a ∷ [] else a ∷ h ∷ []
-      -- the nil's constant added (none at 0)
-      nilEnd : ℤ → ℕ → ℕ → ℕ → VCode ℕ
-      nilEnd (+_ zero) a k r = ret (a ∷ [])
-      {-# CATCHALL #-}
-      nilEnd c a k r = vlit {b = int} k c ⨾ vop s (args k a) (r ∷ []) ⨾ ret (r ∷ [])
-
   -- ★ plan 0.159 T3b S6a (D768; bench/cata/hand/monoid-target.md §2b): a list of `Unit + Unit`'s owned fold whose
   -- algebra is the case form (`CoreOpt.Recognise.Monoid.caseFold?`: nil the tag `c`; the head the zero `z`, `z`;
   -- the other tag, the folded tail) as THE DRAIN LOOP: no accumulator (the cells walked hold only the unit), a
@@ -796,6 +758,46 @@ module Lowering (U : Univ)
 
   caseFoldFun : ℕ → ℕ → ℕ → Bool → Bool → VFun ℕ
   caseFoldFun j wE wC c z = mkFun (e-fn (nameOf j)) (Data.List.upTo wE ++ wE ∷ []) (CaseCode.entryC wE wC c z , st (wE + 19) (CaseCode.blocks wE wC c z))
+
+  monoidFoldFun : ℕ → ℕ → ℕ → MonoidFold → VFun ℕ
+  monoidFoldFun j wE wC (mfold c g s hFirst) =
+    -- D630: the head only tests the node (D621: null is nil, no tag word); the cons block reads its
+    -- cell, adds, and tests the next node itself (the loop rotated: its back edge is the branch).
+    -- D633: no free in the loop: the first cell rides along, and at the end the list, first to last,
+    -- is freed whole (`vfreec`: the allocator's one splice, as the hand's `SPLICE2`)
+    -- (the cell kept as the previous before its link is loaded: the link then takes the cell's own
+    -- location, so the back edge moves nothing, as the hand's loop)
+    let x = wE ; z = wE + 1
+        a₀ = wE + 2 ; cl₀ = wE + 3
+        a₁ = wE + 4 ; cl₁ = wE + 5 ; f₁ = wE + 6 ; h₁ = genNm wE g ; n₁ = wE + 8 ; r₁ = wE + 9 ; p₁ = wE + 16
+        a₃ = wE + 10 ; f₃ = wE + 11 ; l₃ = wE + 12
+        a₂ = wE + 13 ; k₂ = wE + 14 ; r₂ = wE + 15
+        head = vblock (a₀ ∷ cl₀ ∷ []) (brt cl₀ nilL (a₀ ∷ []) consL (a₀ ∷ cl₀ ∷ cl₀ ∷ []))
+        cons = vblock (a₁ ∷ cl₁ ∷ f₁ ∷ [])
+                 (genRound wE g (vop s (args h₁ a₁) (r₁ ∷ []) ⨾ vmov p₁ cl₁ ⨾ vld n₁ cl₁ cellLink
+                  ⨾ brt n₁ endL (r₁ ∷ f₁ ∷ p₁ ∷ []) consL (r₁ ∷ n₁ ∷ f₁ ∷ [])))
+        end  = vblock (a₃ ∷ f₃ ∷ l₃ ∷ []) (vfreec f₃ l₃ wC ⨾ jmp nilL (a₃ ∷ []))
+        nil  = vblock (a₂ ∷ []) (nilEnd c a₂ k₂ r₂)
+    in mkFun (e-fn (nameOf j)) (Data.List.upTo wE ++ x ∷ [])
+             -- (D627: the cons block next to the head, the loop's side falling through; the end falls
+             -- into the nil)
+             (vlit {b = int} z (+_ zero) ⨾ genEntry wE g (jmp headL (z ∷ x ∷ [])) , st (wE + 18) (head ∷ cons ∷ end ∷ nil ∷ []))
+    where
+      -- the blocks' labels, in their order
+      headL consL endL nilL : ℕ
+      headL = 0
+      consL = 1
+      endL  = 2
+      nilL  = 3
+      args : ℕ → ℕ → Nm
+      args h a = if hFirst then h ∷ a ∷ [] else a ∷ h ∷ []
+      -- the nil's constant added (none at 0)
+      nilEnd : ℤ → ℕ → ℕ → ℕ → VCode ℕ
+      nilEnd (+_ zero) a k r = ret (a ∷ [])
+      {-# CATCHALL #-}
+      nilEnd c a k r = vlit {b = int} k c ⨾ vop s (args k a) (r ∷ []) ⨾ ret (r ∷ [])
+  -- (T3b S6a) the case form: the drain loop
+  monoidFoldFun j wE wC (mcase c z) = caseFoldFun j wE wC c z
 
   -- ★ plan 0.159 T3b S2 (D768): a fold block's function, by its key's verdict (`verdictOf`): the arm
   -- where it is `forward-monoid`, else the image's code (D695: top level, so a proof names it)

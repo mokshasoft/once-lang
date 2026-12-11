@@ -1,0 +1,38 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+-- plan 0.159 T3b S6a (D768; docs/design/t3b/design.md §6): all-and over a list of `Unit + Unit`
+-- (false = inl, true = inr), the case form: the zero false answers itself, true answers the folded
+-- tail; nil is true (the unit). Owned: the drain loop (`VCode.Compile.Lower.CaseCode`), the rest of
+-- the list after a false walked to its last cell and the list freed whole.
+--
+-- Expected: exit 3 (bits: [] 1, all true 2, a false first 0, a false last 0)
+
+import I.Linux.Syscalls as S
+
+falseB : Unit -> Unit + Unit
+falseB _ = (inl unit : Unit + Unit)
+
+trueB : Unit -> Unit + Unit
+trueB _ = (inr unit : Unit + Unit)
+
+toI : Unit + Unit -> Int
+toI b = case (\_ -> 0) (\_ -> 1) b
+
+andCons : (Unit + Unit) * (Unit + Unit) -> Unit + Unit
+andCons p = case falseB (\_ -> snd p) (fst p)
+
+andL : Mu (K Unit + K (Unit + Unit) * Id) -> Unit + Unit
+andL = cata (case trueB andCons)
+
+nilB : Mu (K Unit + K (Unit + Unit) * Id)
+nilB = In (inl unit)
+
+consB : (Unit + Unit) -> Mu (K Unit + K (Unit + Unit) * Id) -> Mu (K Unit + K (Unit + Unit) * Id)
+consB b t = In (inr (b, t))
+
+main : Act Unit Void
+main = exit@S (toI (andL nilB)
+               + 2 * toI (andL (consB (trueB unit) (consB (trueB unit) (consB (trueB unit) nilB))))
+               + 4 * toI (andL (consB (falseB unit) (consB (trueB unit) (consB (trueB unit) nilB))))
+               + 8 * toI (andL (consB (trueB unit) (consB (trueB unit) (consB (falseB unit) nilB)))))

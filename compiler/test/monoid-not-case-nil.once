@@ -1,0 +1,37 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+-- plan 0.159 T3b S6a (D768; docs/design/t3b/design.md §4.3, §6): an and whose nil answers a captured
+-- `Unit + Unit` is no constant: the general fold.
+--
+-- Expected: exit 2 (bits: from false over [true] 0, from true over [true] 2)
+
+import I.Linux.Syscalls as S
+
+falseB : Unit -> Unit + Unit
+falseB _ = (inl unit : Unit + Unit)
+
+trueB : Unit -> Unit + Unit
+trueB _ = (inr unit : Unit + Unit)
+
+toI : Unit + Unit -> Int
+toI b = case (\_ -> 0) (\_ -> 1) b
+
+andCons : (Unit + Unit) * (Unit + Unit) -> Unit + Unit
+andCons p = case falseB (\_ -> snd p) (fst p)
+
+nilOf : (Unit + Unit) -> Unit -> Unit + Unit
+nilOf b _ = b
+
+andFrom : (Unit + Unit) -> Mu (K Unit + K (Unit + Unit) * Id) -> Unit + Unit
+andFrom b = cata (case (nilOf b) andCons)
+
+nilB : Mu (K Unit + K (Unit + Unit) * Id)
+nilB = In (inl unit)
+
+consB : (Unit + Unit) -> Mu (K Unit + K (Unit + Unit) * Id) -> Mu (K Unit + K (Unit + Unit) * Id)
+consB b t = In (inr (b, t))
+
+main : Act Unit Void
+main = exit@S (toI (andFrom (falseB unit) (consB (trueB unit) nilB))
+               + 2 * toI (andFrom (trueB unit) (consB (trueB unit) nilB)))

@@ -34,11 +34,11 @@ module Once.LinCore.VCode.Sim.Base.FoldCall
   where
 
 open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; Tm; LF∙; μt; Bt)
-open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (monoidFold?; mfold)
+open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (monoidFold?; mfold; mcase)
 open import Once.LinCore.Image.Machine fmt bw using (Codeᴵ; _⨾_; call; kfold; bsig; Key; BSig; _⊳_)
 open import Once.SourcePath using (SrcPath)
 open BSig using (top; dom; cod)
-open import Once.LinCore.VCode.Sim.Base.WhichCall fmt ans bw using (SumKey; NotSum; sk; sum?)
+open import Once.LinCore.VCode.Sim.Base.WhichCall fmt ans bw using (SumKey; NotSum; sk; ck; sum?)
 open import Once.LinCore.Image.Run fmt ans bw using (Ret; StepI)
 open import Once.LinCore.Image.Simulation fmt ans bw using (loops)
 open import Once.LinCore.Image.Configurations fmt bw using (_∣_; _∥_; Slots; Stk; _∷ˢ_)
@@ -50,7 +50,8 @@ open import Once.LinCore.VCode.Layers fmt ans bw using (locOf)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module Machine)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; cellW; muLay)
 open import Once.LinCore.Lower fmt bw using (nameOf; idx)
-open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (LIST)
+open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (LIST; BLIST; BOOL)
+open import Once.LinCore.VCode.Arm.Monoid.CaseForm fmt ans bw using (tagMV)
 open import Once.LinCore.VCode.Sim.Base.Relation fmt ans bw using (hf-nh)
 open import Once.CCC.Label using (e-fn)
 import Data.Nat
@@ -58,6 +59,7 @@ import Once.LinCore.VCode.Sim.Relation
 import Once.LinCore.VCode.Sim.Base.Relation
 import Once.LinCore.VCode.Sim.Step.FoldCall
 import Once.LinCore.VCode.Arm.Monoid.Step
+import Once.LinCore.VCode.Arm.Monoid.StepCase
 
 module SM {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -76,6 +78,7 @@ module SM {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open L Pv using (Land; land)
   open Once.LinCore.VCode.Sim.Step.FoldCall.SS fmt ans bw {FS} ds f ldConst fr wordOf Pv fP using (MonoidArch)
   open Once.LinCore.VCode.Arm.Monoid.Step.ST fmt ans bw {FS} ds f ldConst fr wordOf Pv fP using (module SumStep; sum-step)
+  open Once.LinCore.VCode.Arm.Monoid.StepCase.STC fmt ans bw {FS} ds f ldConst fr wordOf Pv fP using (module CaseStep; case-step)
 
   module _ (A : MonoidArch) where
     land-sum : ∀ {Γ′} {ds′ : Defs Γ′} {E Es S U′ b} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ (LIST b) (Bt int)) (Bt int)}
@@ -95,6 +98,24 @@ module SM {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                  (subst (λ z → z + 0 ≤ _) (sym (SumStep.zl S)) z≤n)
                  (SumStep.tr S)
 
+    -- (T3b S6a) the case form's: the drain arm
+    land-case : ∀ {Γ′} {ds′ : Defs Γ′} {E Es S U′} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ BLIST BOOL) BOOL}
+                  {k : Codeᴵ (E ∷ Es ∣ BOOL ∷ S) U′} {r : Ret U′ T₀}
+                  {es : Slots (E ∷ Es)} {v : MV (μt BLIST)} {os : Stk S} {n σ h k₀} {c z}
+                  {sh′ U″} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀} {m′ n′ t}
+              → monoidFold? ds′ BLIST alg ≡ just (mcase c z)
+              → (st : StepI (call (kfold {at = pa} ds′ BLIST alg) ⨾ k) r (es ∥ v ∷ˢ os) n t c′ r′ m′ n′)
+              → InvI (es ∥ v ∷ˢ os) r n h → CIn (call (kfold {at = pa} ds′ BLIST alg) ⨾ k)
+              → BaseR (call (kfold {at = pa} ds′ BLIST alg) ⨾ k) r (es ∥ v ∷ˢ os) n σ k₀
+              → Land st σ k₀
+    land-case {σ = σ} {k₀ = k₀} {t = t} sf st inv C (base V (_ , hfk) inj hfr fok) =
+      case case-step V (InvI.i-h inv) (inj (InvI.i-h inv)) sf C (hf-nh hfk) st of λ where
+        S → land (CaseStep.N S) (loops (CaseStep.rest S) + 0) (CaseStep.rest S) (CaseStep.nio S)
+                 (base (CaseStep.base S) hfk (CaseStep.inj′ S) hfr (frame-keep {σ = σ} {τ = Machine.stepsS {FS} {ℕ} Data.Nat._≟_ ldConst fr Pv (CaseStep.N S) σ} (CaseStep.keep S) fok)) refl
+                 (trans (CaseStep.log S) (sym (trans (cong (λ z → LocState.ev-log (locOf {FS} ldConst fr σ) ++ map ioEvent z) (CaseStep.iot S)) (++-identityʳ _))))
+                 (subst (λ z → z + 0 ≤ _) (sym (CaseStep.zl S)) z≤n)
+                 (CaseStep.tr S)
+
     private
       call-dec : ∀ {σ′ : BSig} {Es S U′} {κ : Key σ′} {k : Codeᴵ (top σ′ ⊳ Es ∣ cod σ′ ∷ S) U′} {r : Ret U′ T₀}
                    {es : Slots (top σ′ ⊳ Es)} {a : MV (dom σ′)} {os : Stk S} {n σ h k₀}
@@ -103,6 +124,7 @@ module SM {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                → InvI (es ∥ a ∷ˢ os) r n h → CIn (call κ ⨾ k) → BaseR (call κ ⨾ k) r (es ∥ a ∷ˢ os) n σ k₀
                → Land (StepI.i-call {κ = κ} {k = k} {r = r} {es = es} {a = a} {os = os} {n = n}) σ k₀
       call-dec (inj₁ (sk q)) owe inv C b = land-sum q StepI.i-call inv C b
+      call-dec (inj₁ (ck q)) owe inv C b = land-case q StepI.i-call inv C b
       call-dec (inj₂ ns)     owe inv C b = owe ns
 
     -- ★ step₀'s case at any call: a recognised sum fold's runs the arm, any other call's owed

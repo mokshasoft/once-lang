@@ -63,7 +63,7 @@ open import Once.LinCore.Image.Universe fmt bw using (allK; univ; module Program
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Image.Machine fmt bw using (Key; bsig; kbody1; kbodyω; kfold; kbfold; kobs; kcopy; kfree; ktr1; ktrω; ktro; ktrc; ktrf)
 open import Once.LinCore.Lower fmt bw using (nameOf)
-open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (monoidFold?; mfold)
+open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (monoidFold?; mfold; mcase)
 open import Once.LinCore.CoreOpt.Recognise.Entry using (Entry; plus)
 open import Once.LinCore.CoreOpt.Recognise.Table fmt using (isOp; isOp-inv)
 open import Once.LinCore.CoreOpt.IsAdd fmt using (IsAdd; add-01; add-10)
@@ -194,6 +194,7 @@ module Made {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   made-sum : ∀ j wE wC r → Made (monoidFoldFun j wE wC r)
   made-sum j wE wC (mfold c g s h) = refl
+  made-sum j wE wC (mcase c z)     = refl
 
   made-or : ∀ {Γ′} (ds′ : Defs Γ′) j F {E A} {pa : SrcPath} alg ev (m : Maybe _) → Made (monoidFoldOr ds′ j F {E} {A} {pa} alg ev m)
   made-or ds′ j F {E} alg ev (just r) = made-sum j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) r

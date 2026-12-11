@@ -62,8 +62,8 @@ open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; vblo
 open import Once.LinCore.VCode.Compile.Lower fmt bw
 open import Once.LinCore.CoreOpt.Rewrite fmt using (isAddSem)
 open import Once.LinCore.CoreOpt.Recognise.Entry using (g-head; g-lit)
-open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (MonoidFold; module MonoidFold; mfold; monoidFold?)
-open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (LIST; monoidFold-inv; MonoidInv; monoid-inv; module MonoidAlg)
+open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (MonoidFold; mfold; mcase; monoidFold?)
+open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (LIST; BLIST; monoidFold-inv; MonoidInv; monoid-inv; monoid-case; module MonoidAlg)
 open import Once.LinCore.VCode.Image.EveryInstruction fmt {FSm} using (AllC; AllF)
 import Once.LinCore.VCode.Arm.Monoid.AddInUniverse
 
@@ -621,8 +621,14 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
             (λ nT σ → ret (topO nT) , σ) (proj₂ (freshN (wsz A) (proj₂ (freshN (wsz E) st₀))))
             (λ nT σ g → tt , g) []
 
-  -- the recognised fold's schema, its add an op of the universe
-  monoidFold-ok : ∀ j wE wC (r : MonoidFold) → 1 ≤ wC → OpK (MonoidFold.op r) → AllF RI (monoidFoldFun j wE wC r)
+  -- what a recognised fold's schema needs of the universe: the op form's add an op of it; the case
+  -- form's drain loop, nothing (no sigop)
+  FoldOK : MonoidFold → Set
+  FoldOK (mfold _ _ s _) = OpK s
+  FoldOK (mcase _ _)     = ⊤
+
+  -- the recognised fold's schema
+  monoidFold-ok : ∀ j wE wC (r : MonoidFold) → 1 ≤ wC → FoldOK r → AllF RI (monoidFoldFun j wE wC r)
   monoidFold-ok j wE wC (mfold (+_ zero) g-head s hf) w o =
     (tt , tt) , (tt ∷ (tt , (o , (tt , (tt , tt)))) ∷ (w , tt) ∷ tt ∷ [])
   monoidFold-ok j wE wC (mfold (+_ zero) (g-lit _) s hf) w o =
@@ -635,12 +641,15 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
     (tt , tt) , (tt ∷ (tt , (o , (tt , (tt , tt)))) ∷ (w , tt) ∷ (tt , (o , tt)) ∷ [])
   monoidFold-ok j wE wC (mfold -[1+ n ] (g-lit _) s hf) w o =
     (tt , (tt , tt)) , (tt ∷ (o , (tt , (tt , tt))) ∷ (w , tt) ∷ (tt , (o , tt)) ∷ [])
+  monoidFold-ok j wE wC (mcase c z) w _ =
+    tt , (tt ∷ (tt , tt) ∷ (tt , (tt , tt)) ∷ (tt , (tt , tt)) ∷ (w , tt) ∷ (w , (tt , tt)) ∷ (tt , tt) ∷ [])
 
   private
     sum-opK : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (alg : Tm Γ′ E (LF∙ F A) A) → CIn (blockᴵ (kfold {at = pa} ds′ F alg))
-            → ∀ {r} → MonoidInv ds′ F alg r → OpK (MonoidFold.op r)
+            → ∀ {r} → MonoidInv ds′ F alg r → FoldOK r
     sum-opK ds′ .(LIST _) {pa = pa} alg ev {mfold c g s hf} (monoid-inv sa) =
       s , sum-op ds′ {pa = pa} alg ev (MonoidAlg.consS sa) , sym (cong (opSig s) (add-cmp (SigOpInfo.sem (Sig.info s)) (MonoidAlg.addS sa)))
+    sum-opK ds′ .BLIST alg ev {mcase c z} (monoid-case ca) = tt
 
   -- ★ a key's function
   blockFun-ok : ∀ {σ} j (κ : Key σ) ev → AllF RI (blockFun j κ ev)

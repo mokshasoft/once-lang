@@ -61,8 +61,25 @@ record MonoidAlg {Γ E} (ds : Defs Γ) {b} (alg : Tm Γ E (LF∙ (LIST b) (Bt in
     addS  : isAdd s ≡ true
     genS  : GenAt g b
 
+-- the layer of a list of `Unit + Unit`, and the type
+BLIST : LF
+BLIST = Kone ⊕f ((Kone ⊕f Kone) ⊗f Idf)
+
+BOOL : LTy
+BOOL = One ⊕t One
+
+-- ★ what the case reader read off the algebra
+record CaseAlg {Γ E} (ds : Defs Γ) (alg : Tm Γ E (LF∙ BLIST BOOL) BOOL) (c z : Bool) : Set where
+  field
+    nilS  : nilNF ds BLIST alg ≡ just (tagSV c)
+    zeroS : consAt ds BLIST alg z ≡ just (tagSV z)
+    unitS : consAt ds BLIST alg (not z) ≡ just (sv-var 1)
+
+-- ★ what a reading says: the op form's algebra over a list of words, or the case form's over a list of
+-- `Unit + Unit`
 data MonoidInv {Γ E} (ds : Defs Γ) : ∀ F {A} → Tm Γ E (LF∙ F A) A → MonoidFold → Set where
   monoid-inv : ∀ {b alg c g s hf} → MonoidAlg ds {b} alg c g s hf → MonoidInv ds (LIST b) {Bt int} alg (mfold c g s hf)
+  monoid-case : ∀ {alg c z} → CaseAlg ds alg c z → MonoidInv ds BLIST {BOOL} alg (mcase c z)
 
 ------------------------------------------------------------------------
 -- 2. The recogniser's pieces, inverted
@@ -253,9 +270,9 @@ private
             case inTable-inv b s g h qt of λ where
               (refl , qa , qg) → monoid-inv (record { nilS = constOf-inv _ qc ; consS = consOf-inv _ qo ; addS = qa ; genS = qg })
 
--- ★ what `monoidFold?` accepts: a list of words folded into an `Int`, by a recognised algebra
-monoidFold-inv : ∀ {Γ E A} (ds : Defs Γ) F (alg : Tm Γ E (LF∙ F A) A) {m} → monoidFold? ds F alg ≡ just m → MonoidInv ds F alg m
-monoidFold-inv {A = A} ds F alg q = go (headBase F) refl q
+-- what `opFold?` accepts: a list of words folded into an `Int`, by a recognised algebra
+opFold-inv : ∀ {Γ E A} (ds : Defs Γ) F (alg : Tm Γ E (LF∙ F A) A) {m} → opFold? ds F alg ≡ just m → MonoidInv ds F alg m
+opFold-inv {A = A} ds F alg q = go (headBase F) refl q
   where
     go : ∀ mb {m} → headBase F ≡ mb → readAt mb (isInt A) (nilNF ds F alg) (consNF ds F alg) ≡ just m → MonoidInv ds F alg m
     go (just b) e q′ =
@@ -268,20 +285,6 @@ monoidFold-inv {A = A} ds F alg q = go (headBase F) refl q
 -- the result one, the nil's normal form the tag `c`, the zero's arm its own tag `z`, the other's the
 -- folded tail (`CaseAlg`)
 ------------------------------------------------------------------------
-
--- the layer of a list of `Unit + Unit`, and the type
-BLIST : LF
-BLIST = Kone ⊕f ((Kone ⊕f Kone) ⊗f Idf)
-
-BOOL : LTy
-BOOL = One ⊕t One
-
--- ★ what the case reader read off the algebra
-record CaseAlg {Γ E} (ds : Defs Γ) (alg : Tm Γ E (LF∙ BLIST BOOL) BOOL) (c z : Bool) : Set where
-  field
-    nilS  : nilNF ds BLIST alg ≡ just (tagSV c)
-    zeroS : consAt ds BLIST alg z ≡ just (tagSV z)
-    unitS : consAt ds BLIST alg (not z) ≡ just (sv-var 1)
 
 data CaseInv {Γ E} (ds : Defs Γ) : ∀ F {A} → Tm Γ E (LF∙ F A) A → Bool → Bool → Set where
   case-inv : ∀ {alg c z} → CaseAlg ds alg c z → CaseInv ds BLIST {BOOL} alg c z
@@ -442,3 +445,18 @@ caseFold-inv {A = A} ds F alg q =
   where
     go : ∀ {c z} → F ≡ BLIST → A ≡ BOOL → caseOf (nilNF ds F alg) (consAt ds F alg false) (consAt ds F alg true) ≡ just (c , z) → CaseInv ds F alg c z
     go refl refl q′ = case-inv (caseOf-inv alg q′)
+
+------------------------------------------------------------------------
+-- 4. ★ WHAT `monoidFold?` ACCEPTS: the op form's reading, or the case form's
+------------------------------------------------------------------------
+
+monoidFold-inv : ∀ {Γ E A} (ds : Defs Γ) F (alg : Tm Γ E (LF∙ F A) A) {m} → monoidFold? ds F alg ≡ just m → MonoidInv ds F alg m
+monoidFold-inv ds F alg q = go (opFold? ds F alg) refl q
+  where
+    goC : ∀ mc {m} → caseFold? ds F alg ≡ mc → caseM mc ≡ just m → MonoidInv ds F alg m
+    goC (just (c , z)) e refl = case caseFold-inv ds F alg e of λ where
+      (case-inv ca) → monoid-case ca
+    goC nothing        e ()
+    go : ∀ mo {m} → opFold? ds F alg ≡ mo → (mo <∣> caseM (caseFold? ds F alg)) ≡ just m → MonoidInv ds F alg m
+    go (just m′) e refl = opFold-inv ds F alg e
+    go nothing   e q′   = goC (caseFold? ds F alg) refl q′

@@ -22,6 +22,7 @@ module Once.LinCore.CoreOpt.Recognise.Verdict (fmt : TargetNum) where
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Integer using (ℤ; +_)
 open import Data.Nat using (zero)
+open import Data.Bool.Base using (Bool; true; false)
 import Data.Integer.Show
 open import Data.String using (String; _++_)
 import Data.String
@@ -32,7 +33,7 @@ open import Once.Arith.Machine.IR using (MArithIR; alit; aflit; ainput; aadd; as
 open import Once.Arith.Type using (NumType; NInt; NFloat)
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.CoreOpt.Recognise.Entry using (Gen; g-head; g-lit)
-open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (MonoidFold; mfold; monoidFold?; monoidWhy; Reason; not-word-list; result-not-head;
+open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (MonoidFold; mfold; mcase; monoidFold?; monoidWhy; Reason; not-word-list; result-not-head;
   alg-unreadable; nil-not-constant; tail-unused; tail-twice; not-op; op-not-monoid; case-not-arm; lent-no-arm)
 
 ------------------------------------------------------------------------
@@ -124,4 +125,21 @@ showVerdict (forward-monoid (mfold c g s h)) = "forward-monoid(+" ++ genPart g +
     nilPart (+_ zero) = ""
     {-# CATCHALL #-}
     nilPart c         = ", nil=" ++ Data.Integer.Show.show c
+-- (S6a) the case form: `forward-monoid(and|or[, nil=T], zero=Z)`, the tags by `Bool`'s names (`inl` false)
+showVerdict (forward-monoid (mcase c z)) = "forward-monoid(" ++ opName z ++ nilT z c ++ ", zero=" ++ tagName z ++ ")"
+  where
+    tagName : Bool → String
+    tagName false = "false"
+    tagName true  = "true"
+
+    opName : Bool → String
+    opName false = "and"
+    opName true  = "or"
+
+    -- the nil's tag, when it is not the unit (the tag other than the zero)
+    nilT : Bool → Bool → String
+    nilT false true  = ""
+    nilT true  false = ""
+    nilT false false = ", nil=false"
+    nilT true  true  = ", nil=true"
 showVerdict (general r) = "general(" ++ showReason r ++ ")"
