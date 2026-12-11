@@ -415,7 +415,7 @@ sigop-regs-ext {B = B} si x b₀ r v = go (sem si) x
 
 -- AT THE SIGOP, its answer not in memory
 external-returned : ∀ {hv : HeapView} (prog : AbstractTrace) (fs : FlatState) (s s′ : State) {A B} (si : SigOpInfo A B) {top : Frame}
-                  → External (sem si) → in-memory? B ≡ false
+                  → External (sem si) → AbstractExec.sigop-store {FS} si (floc fs) ≡ floc fs
                   → CompiledCorr hv prog fs s
                   → All (In (frame-base top)) (frames-of (falloc fs))
                   → flink fs ≡ nothing
@@ -424,11 +424,11 @@ external-returned : ∀ {hv : HeapView} (prog : AbstractTrace) (fs : FlatState) 
                   → (exec-sigop-halts si (floc fs) Data.Bool.∨ Data.Bool.not (sigop-gate (falloc fs) si (floc fs))) ≡ halted (floc fs)
                   → xpc s′ ≡ blk-off prog (suc (fpc fs))
                   → CompiledCorr hv prog (flat-exec-instr (instr-sigop si) prog fs) s′
-external-returned {hv} prog fs s s′ {B = B} si {top} x nm cc ins lk pv val hl pc′ =
+external-returned {hv} prog fs s s′ {B = B} si {top} x unwritten cc ins lk pv val hl pc′ =
   subst (λ r → CompiledCorr hv prog (stepped r (AbstractExec.sigop-store {FS} si (floc fs))) s′)
         (sym (sigop-regs-ext si x (Registers.out-ok (regs (floc fs))) (regs (floc fs)) (exec-sigop-output si (floc fs))))
     (subst (λ m → CompiledCorr hv prog (stepped (ext-regs (regs (floc fs)) (exec-sigop-output si (floc fs)) (ans-word B)) m) s′)
-           (sym (AbstractExec.sigop-store-id {FS} si (floc fs) nm))
+           (sym unwritten)
       (returned-corr prog fs s s′ (exec-sigop-output si (floc fs)) (ans-word B) _ _ _ {top} cc ins lk pv val hl pc′))
   where
     stepped : Registers FS → LocState FS → FlatState

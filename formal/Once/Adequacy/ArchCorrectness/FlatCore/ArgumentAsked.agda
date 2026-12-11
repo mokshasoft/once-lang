@@ -31,17 +31,15 @@ module Once.Adequacy.ArchCorrectness.FlatCore.ArgumentAsked
   (arg-is : RegRoles.in1-reg roles ≡ Convention.arg κ)
   where
 
-open import Data.Nat.Base using (zero; suc; _+_; _*_)
-open import Data.List.Base using ([]; _∷_; length)
+open import Data.Nat.Base using (_+_; _*_)
+open import Data.List.Base using ([]; _∷_)
 open import Data.Maybe.Base using (just)
 open import Data.Product.Base using (_×_; _,_; proj₁)
 open import Relation.Binary.PropositionalEquality.Core using (refl; sym; trans; cong; subst)
 open import Once.Type using (fits-int; fits-float)
 open import Once.Spec.Type using (Type; Base; ∅ₖ; b-var; b-Unit; b-Void; b-Int; b-Float; b-*; b-+)
 import Once.Spec.Signature as S
-open import Once.Spec.ABI using (block)
-open import Once.Spec.ABI.Layout using (words; l-unit; l-int; l-float)
-open import Once.ABI.Laws using (layout-length)
+open import Once.Spec.ABI.Layout using (l-unit; l-int; l-float)
 open import Once.IR.Semantics.Event using (baseOf; valOf)
 open import Once.CCC.Machine.Locations using (AtStack; AtDynamic)
 open import Once.Memory.HeapAddress using (offsetHL)
@@ -91,12 +89,8 @@ module _ {hv : HeapView} {fs : FlatState} {s : State} (corr : FlatCorr hv fs s)
       trans (cong (λ a → Machine.load M s (reg s a + i * word-bytes)) (sym arg-is))
             (proj₁ (C.stack-arg-read i f j _ corr io e (C.range-win (live-frames (falloc fs)) n f j i lt g) r))
 
-    in-block : ∀ n ws → length ws ≡ n → WordsAt s (reg s arg) ws → At s arg (reg s arg) (block n) ws
-    in-block zero    []       refl w = at-none
-    in-block (suc n) (_ ∷ _)  _    w = at-mem refl w
-
     pair-arg : ∀ {a b v} → LaidOut s (reg s arg) (a S.* b) v → s ⊩ᵃ (a S.* b) ∋ v
-    pair-arg {a} {b} (ws , p , w) = ws , p , in-block (words (a S.* b)) ws (layout-length p) w
+    pair-arg (ws , p , w) = ws , p , at-mem refl w
 
     sum-arg : ∀ {a b v} → LaidOut s (reg s arg) (a S.+ b) v → s ⊩ᵃ (a S.+ b) ∋ v
     sum-arg (ws , p , w) = ws , p , at-mem refl w

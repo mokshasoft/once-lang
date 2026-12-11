@@ -99,19 +99,14 @@ data Place : Set where
   in-reg : Place   -- one scalar word: in the register
   by-ref : Place   -- a block of words: its address in the register
 
--- a block of `n` words
-block : ℕ → Place
-block zero    = absent
-block (suc _) = by-ref
-
--- A scalar is its word; anything else of no words is not passed; anything
--- else is a block (D447: by kind, so `Bool` = `unit + unit` is a block).
+-- By kind (D447): a scalar is its word, a product or a sum is a block (so
+-- `Bool` = `unit + unit` is one), and `unit` and `void` are not passed.
 place : BTy → Place
 place unit      = absent
 place void      = absent
 place int       = in-reg
 place float     = in-reg
-place (a S.* b) = block (words (a S.* b))
+place (a S.* b) = by-ref
 place (a S.+ b) = by-ref
 
 -- the words a value occupies in memory at a call: its words if it is a block

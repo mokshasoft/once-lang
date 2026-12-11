@@ -77,13 +77,13 @@ FramesIn fs = Σ Frame (λ top → All (In (frame-base top)) (frames (falloc fs)
 reach-frames : ∀ {prog fs} → Reachable prog 0 fs → FramesIn fs
 reach-frames (reach-start fs (_ , _ , _ , nf , _ , _ , _ , _ , _ , _ , _ , sl) b0 _) =
     AllocState.current-frame (falloc fs)
-  , (whole sl , inj₂ (≤-reflexive (trans (cong (λ b → base + b * slot-size) b0) (+-identityʳ base))))
+  , (whole (Data.Nat.Base.suc (FrameSemantics.frame-align FS)) sl , inj₂ (≤-reflexive (trans (cong (λ b → base + b * slot-size) b0) (+-identityʳ base))))
     ∷ subst (All (In base)) (sym nf) []
   where
     base = frame-base (AllocState.current-frame (falloc fs))
     -- aligned, so at a whole word
-    whole : ∀ {x m} → Σ ℕ (λ k → x ≡ k * (m * slot-size)) → Slot x
-    whole {m = m} (k , e) = k * m , trans e (sym (*-assoc k m slot-size))
+    whole : ∀ {x} m → Σ ℕ (λ k → x ≡ k * (m * slot-size)) → Slot x
+    whole m (k , e) = k * m , trans e (sym (*-assoc k m slot-size))
 reach-frames {prog} (reach-step i fs r _ _) =
   let (top , L) = reach-frames r in top , Keep.step-live (In (frame-base top)) (in-shifts (frame-base top)) i prog fs L
 
