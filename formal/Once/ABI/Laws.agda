@@ -20,6 +20,8 @@ module Once.ABI.Laws where
 
 open import Data.Empty using (⊥-elim)
 open import Data.List using (List; []; _∷_; _++_; length; drop; replicate)
+import Data.List.Relation.Unary.All as All
+open import Data.List.Relation.Unary.All.Properties using (replicate⁺)
 open import Data.List.Properties using (++-assoc; ++-identityʳ; length-++; length-replicate)
 open import Data.Maybe using (Maybe; just; nothing)
 import Data.Maybe
@@ -41,7 +43,7 @@ open import Once.Spec.Float.Encoding using (encode; decode)
 open import Once.Spec.Float.Value using (fitV)
 open import Once.Float.EncodingLaws using (decode-encode)
 open import Once.Metatheory.Float.Range using (InRange; fitV-inRange)
-open import Once.Spec.ABI.Layout using (Cell; FloatWord; Read; Written; words; Layout; l-unit; l-int; l-float; l-pair; l-inl; l-inr; readWords; after; both)
+open import Once.Spec.ABI.Layout using (Cell; Form; Read; Written; words; Layout; l-unit; l-int; l-float; l-pair; l-inl; l-inr; readWords; after; both)
 open import Once.Spec.ABI using (Machine; Convention; module Call; absent; in-reg; by-ref)
 
 ------------------------------------------------------------------------
@@ -57,15 +59,15 @@ private
 -- The layout's size and totality
 ------------------------------------------------------------------------
 
-module _ {E : FloatWord} where
+module _ {E : Form} where
 
   layout-length : ∀ {b v ws} → Layout E b v ws → length ws ≡ words b
   layout-length l-unit                    = refl
   layout-length l-int                     = refl
   layout-length (l-float _)                 = refl
   layout-length (l-pair {ws = ws} p q)    = trans (length-++ ws) (cong₂ _+_ (layout-length p) (layout-length q))
-  layout-length (l-inl _ len)             = cong suc len
-  layout-length (l-inr _ len)             = cong suc len
+  layout-length (l-inl _ len _)           = cong suc len
+  layout-length (l-inr _ len _)           = cong suc len
 
 module _ {F : FloatFormat} where
 
@@ -90,18 +92,18 @@ module _ {F : FloatFormat} where
     where
       left : Σ[ ws ∈ List Cell ] Layout (Written F) a x ws → Σ[ us ∈ List Cell ] Layout (Written F) (a S.+ b) (inj₁ x) us
       left (ws , p) = just 0 ∷ ws ++ replicate ((words a ⊔ words b) ∸ words a) (just 0)
-                    , l-inl p (padded ws (layout-length p) (m≤m⊔n (words a) (words b)))
+                    , l-inl p (padded ws (layout-length p) (m≤m⊔n (words a) (words b))) (replicate⁺ ((words a ⊔ words b) ∸ words a) refl)
   layout-total (a S.+ b) (inj₂ y) = right (layout-total b y)
     where
       right : Σ[ vs ∈ List Cell ] Layout (Written F) b y vs → Σ[ us ∈ List Cell ] Layout (Written F) (a S.+ b) (inj₂ y) us
       right (vs , q) = just 1 ∷ vs ++ replicate ((words a ⊔ words b) ∸ words b) (just 0)
-                     , l-inr q (padded vs (layout-length q) (m≤n⊔m (words a) (words b)))
+                     , l-inr q (padded vs (layout-length q) (m≤n⊔m (words a) (words b))) (replicate⁺ ((words a ⊔ words b) ∸ words b) refl)
 
 ------------------------------------------------------------------------
 -- Strict monoidal on (×, 1)
 ------------------------------------------------------------------------
 
-module _ {E : FloatWord} where
+module _ {E : Form} where
 
   -- `words` is a monoid homomorphism (BTy, *, unit) → (ℕ, +, 0)
   words-unit : words unit ≡ 0
@@ -153,8 +155,8 @@ module _ (tn : TargetNum) where
   written-read l-int  _ = l-int
   written-read (l-float {v = v} refl) fit = l-float (decode-encode F v (subst (InRange F) fit (fitV-inRange F v)))
   written-read (l-pair p q)  fit = l-pair (written-read p (cong proj₁ fit)) (written-read q (cong proj₂ fit))
-  written-read (l-inl p len) fit = l-inl (written-read p (inj₁-injective fit)) len
-  written-read (l-inr q len) fit = l-inr (written-read q (inj₂-injective fit)) len
+  written-read (l-inl {pad = pad} p len _) fit = l-inl (written-read p (inj₁-injective fit)) len (All.universal (λ _ → tt) pad)
+  written-read (l-inr {pad = pad} q len _) fit = l-inr (written-read q (inj₂-injective fit)) len (All.universal (λ _ → tt) pad)
 
   -- a value is read back from its layout, whatever follows it
   layout-read : ∀ {b v ws} → Layout (Read F) b v ws
@@ -166,7 +168,7 @@ module _ (tn : TargetNum) where
     trans (cong (λ us → both (readWords F a us) (readWords F b)) (++-assoc ws vs rest))
       (trans (cong (λ m → both m (readWords F b)) (layout-read p (vs ++ rest)))
         (cong (after (λ y′ → x , y′) 0) (layout-read q rest)))
-  layout-read {S._+_ a b} (l-inl {ws = ws} {pad = pad} p len) rest =
+  layout-read {S._+_ a b} (l-inl {ws = ws} {pad = pad} p len _) rest =
     trans (cong (λ us → after inj₁ ((words a ⊔ words b) ∸ words a) (readWords F a us)) (++-assoc ws pad rest))
       (trans (cong (after inj₁ ((words a ⊔ words b) ∸ words a)) (layout-read p (pad ++ rest)))
         (trans (cong (λ k → just (_ , drop k (pad ++ rest))) (pad-is ws pad (layout-length p) len))
@@ -175,7 +177,7 @@ module _ (tn : TargetNum) where
       pad-is : ∀ (ws pad : List Cell) {m n} → length ws ≡ m → length (ws ++ pad) ≡ n → n ∸ m ≡ length pad
       pad-is ws pad {m} lw lwp =
         trans (cong (_∸ m) (sym lwp)) (trans (cong (_∸ m) (trans (length-++ ws) (cong (_+ length pad) lw))) (m+n∸m≡n m (length pad)))
-  layout-read {S._+_ a b} (l-inr {vs = vs} {pad = pad} q len) rest =
+  layout-read {S._+_ a b} (l-inr {vs = vs} {pad = pad} q len _) rest =
     trans (cong (λ us → after inj₂ ((words a ⊔ words b) ∸ words b) (readWords F b us)) (++-assoc vs pad rest))
       (trans (cong (after inj₂ ((words a ⊔ words b) ∸ words b)) (layout-read q (pad ++ rest)))
         (trans (cong (λ k → just (_ , drop k (pad ++ rest))) (pad-is vs pad (layout-length q) len))

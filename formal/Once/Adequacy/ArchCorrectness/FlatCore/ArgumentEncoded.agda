@@ -34,6 +34,8 @@ open import Data.Nat.Base using (zero; suc; _+_; _*_; _∸_; _⊔_; _<_; _≤_; 
 open import Data.Nat.Properties using (+-assoc; +-identityʳ; *-distribʳ-+; +-monoʳ-<; <-≤-trans; m≤m+n; m≤m⊔n; m≤n⊔m; m+[n∸m]≡n)
 open import Data.List.Base using (List; []; _∷_; _++_; length)
 open import Data.List.Properties using (length-++)
+import Data.List.Relation.Unary.All as All
+open import Data.Unit.Base using (tt)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 import Data.Maybe.Base
 open import Data.Product.Base using (Σ; Σ-syntax; _×_; _,_)
@@ -188,12 +190,12 @@ private
   inl-laid : ∀ {s base a b x} → Machine.load M s base ≡ just 0 → LaidOut s (base + word-bytes) a x → LaidOut s base (a S.+ b) (inj₁ x)
   inl-laid {s} {base} {a} {b} t l = go (padded (words a ⊔ words b) (m≤m⊔n (words a) (words b)) l)
     where go : _ → LaidOut s base (a S.+ b) _
-          go (ws , p , pad , len , wp) = just 0 ∷ ws ++ pad , l-inl p len , t ∷ wp
+          go (ws , p , pad , len , wp) = just 0 ∷ ws ++ pad , l-inl p len (All.universal (λ _ → tt) pad) , t ∷ wp
 
   inr-laid : ∀ {s base a b y} → Machine.load M s base ≡ just 1 → LaidOut s (base + word-bytes) b y → LaidOut s base (a S.+ b) (inj₂ y)
   inr-laid {s} {base} {a} {b} t l = go (padded (words a ⊔ words b) (m≤n⊔m (words a) (words b)) l)
     where go : _ → LaidOut s base (a S.+ b) _
-          go (ws , p , pad , len , wp) = just 1 ∷ ws ++ pad , l-inr p len , t ∷ wp
+          go (ws , p , pad , len , wp) = just 1 ∷ ws ++ pad , l-inr p len (All.universal (λ _ → tt) pad) , t ∷ wp
 
 laid-out : ∀ {A} (bt : Base ∅ₖ A) {s ls} loc {base} {v} → Encodes s ls loc base (tsize A)
          → readTyped A loc ls ≡ just v → LaidOut s base (baseOf A bt) (valOf F A bt v)

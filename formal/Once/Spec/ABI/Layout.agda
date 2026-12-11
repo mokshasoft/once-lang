@@ -38,11 +38,12 @@
 module Once.Spec.ABI.Layout where
 
 open import Data.List using (List; []; _∷_; _++_; length; drop)
+open import Data.List.Relation.Unary.All using (All)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; zero; suc; _+_; _⊔_; _∸_)
 open import Data.Product using (_×_; _,_)
 open import Data.Sum using (inj₁; inj₂)
-open import Data.Unit using (tt)
+open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_)
 open import Once.Spec.Signature using (BTy; unit; void; int; float; ⟦_⟧ᵇ)
 import Once.Spec.Signature as S
@@ -61,30 +62,35 @@ words (a S.* b) = words a + words b
 words (a S.+ b) = suc (words a ⊔ words b)
 
 -- A CELL of a block: the word there, or `nothing`, no word that can be read
--- (`Machine.load`). A value's own cells are words; a sum's padding is any cells.
+-- (`Machine.load`). A value's own cells are words.
 Cell : Set
 Cell = Maybe Carrier
 
--- A FLOAT'S WORD: as it is read (any pattern of the value) and as it is
--- written (its encoding).
-FloatWord : Set₁
-FloatWord = FloatVal → Carrier → Set
+-- THE FORM of a layout, where a value has more than one: the word of a float,
+-- and the cell of a sum's padding. As a value is READ (an argument): any
+-- pattern of the float, any cell. As it is WRITTEN (an answer): the float's
+-- encoding, the word zero, so every cell of an answer is a known word.
+record Form : Set₁ where
+  field
+    float-word : FloatVal → Carrier → Set
+    pad-cell   : Cell → Set
+open Form
 
-Read Written : FloatFormat → FloatWord
-Read    F v w = decode F w ≡ v
-Written F v w = w ≡ encode F v
+Read Written : FloatFormat → Form
+Read    F = record { float-word = λ v w → decode F w ≡ v ; pad-cell = λ _ → ⊤ }
+Written F = record { float-word = λ v w → w ≡ encode F v ; pad-cell = λ c → c ≡ just 0 }
 
 -- `Layout E b v ws`: the value `v` of `b` occupies the cells `ws`, lowest
--- address first, its floats' words by `E`.
-data Layout (E : FloatWord) : (b : BTy) → ⟦ b ⟧ᵇ → List Cell → Set where
+-- address first, in the form `E`.
+data Layout (E : Form) : (b : BTy) → ⟦ b ⟧ᵇ → List Cell → Set where
   l-unit  : Layout E unit tt []
   l-int   : ∀ {v} → Layout E int v (just v ∷ [])
-  l-float : ∀ {v w} → E v w → Layout E float v (just w ∷ [])
+  l-float : ∀ {v w} → float-word E v w → Layout E float v (just w ∷ [])
   l-pair  : ∀ {a b x y ws vs} → Layout E a x ws → Layout E b y vs → Layout E (a S.* b) (x , y) (ws ++ vs)
-  -- a sum: the tag, the payload, then padding (any cells) to the larger side
-  l-inl   : ∀ {a b x ws pad} → Layout E a x ws → length (ws ++ pad) ≡ words a ⊔ words b
+  -- a sum: the tag, the payload, then padding to the larger side
+  l-inl   : ∀ {a b x ws pad} → Layout E a x ws → length (ws ++ pad) ≡ words a ⊔ words b → All (pad-cell E) pad
           → Layout E (a S.+ b) (inj₁ x) (just 0 ∷ ws ++ pad)
-  l-inr   : ∀ {a b y vs pad} → Layout E b y vs → length (vs ++ pad) ≡ words a ⊔ words b
+  l-inr   : ∀ {a b y vs pad} → Layout E b y vs → length (vs ++ pad) ≡ words a ⊔ words b → All (pad-cell E) pad
           → Layout E (a S.+ b) (inj₂ y) (just 1 ∷ vs ++ pad)
 
 -- READING words back: the value the first words of `ws` lay out, and the
