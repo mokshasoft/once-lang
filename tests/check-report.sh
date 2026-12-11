@@ -17,6 +17,7 @@ ONCE="$1"; TARGET="$2"; STRATA="$3"; TEST="$4"; PARAMS="$5"; OUT="$6"; shift 6
 case " $PARAMS " in *" --vcode "*) ;; *) exit 0 ;; esac
 grep -qE '^-- *report:' "$TEST" || exit 0
 extra="$(grep -oiE '^-- *report-params:.*' "$TEST" | sed -E 's/^-- *report-params: *//I' | head -1)"
+rm -f "$OUT.report"   # a failed build leaves none
 timeout "${ONCE_BUILD_TIMEOUT:-5}" "$ONCE" build --exe --target "$TARGET" $PARAMS $extra --report "$@" \
   --strata "$STRATA" "$TEST" -o "$OUT" >"$OUT.report.log" 2>&1
 if [ ! -f "$OUT.report" ]; then
