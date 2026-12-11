@@ -69,7 +69,9 @@ open FlatState using (flink; floc; fpc; falloc; fret)
 open AbstractExec {FS} using (exec-sigop-output; exec-sigop-halts; decode-at; sigop-gate)
 open AllocState using (current-frame; frame-slots; saved-frames)
 open LocState using (regs; halted; heapMem; stackMem)
-open FrameSemantics FS using (Frame; frame-base)
+open FrameSemantics FS using (Frame; frame-base; _≟F_)
+open ExecFinal {FS} using (in-window)
+open import Relation.Nullary.Decidable.Core using (Dec; yes; no)
 open RegRoles roles using (reg-of; sp-reg; out-reg; Realised)
 
 import Once.Adequacy.ArchCorrectness.FlatCore.FlatCorrespondence as FC
@@ -85,7 +87,7 @@ open import Data.Product.Base using (Σ; proj₁; proj₂)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 private
   module CFC = FC FS slot-size word-eq Reg roles State rreg memory xhalted heap-base
-    using (AddrMap; HeapView; Memory; RetAddrs; StackWindows; amap; enc-sv; frames-of; readMem; slots; windows-lower; windows-reanchor; RecDef; rec-cell-addr; Slotted; slotted-+; module FlatCorr; module HeapView)
+    using (AddrMap; enc-sv-at; Window; GapNext; window-floor; HeapView; Memory; RetAddrs; StackWindows; amap; enc-sv; frames-of; readMem; slots; windows-lower; windows-reanchor; RecDef; rec-cell-addr; Slotted; slotted-+; module FlatCorr; module HeapView)
   module CCC = CC o FS slot-size word-eq Reg roles State rreg memory xhalted heap-base link-claim
                  xpc Program compile-trace find-label blk-off blk-len exec modulus
     using (CompiledCorr; module CompiledCorr)
@@ -135,6 +137,138 @@ module Kept {mem mem′ : Memory} (sp top : ℕ) (spos : 0 < sp)
     , rets-kept xoff LK LK′ stk (frame-base f + slots b) fr rs up is rest t
     where at = ≤-trans le bd
           up = ≤-trans at (m≤m+n (frame-base f) (slots b))
+
+------------------------------------------------------------------------
+-- THE STACK AROUND AN ANSWER IN MEMORY: the callee wrote `n` words of a live
+-- frame's window, from slot `j` of frame `g` (`D`), and the abstract machine
+-- the same slots; every other word of the caller's is kept.
+------------------------------------------------------------------------
+module Answered {mem mem′ : Memory} {am : CFC.AddrMap} (sp top : ℕ) (spos : 0 < sp) (g : Frame) (j n : ℕ) (stk stk′ : StackMem FS) where
+
+  buf-lo buf-hi : ℕ
+  buf-lo = frame-base g + j * slot-size
+  buf-hi = buf-lo + n * slot-size
+
+  D : ℕ → Set
+  D a = (buf-lo ≤ a) × (a < buf-hi)
+
+  module _ (ag  : ∀ a → Slotted a → sp ≤ a → a ≤ top → ¬ D a → readMem mem′ a ≡ readMem mem a)
+           (far : ∀ f k → ¬ (f ≡ g) → stk′ f k ≡ stk f k)
+           (low : ∀ k → k < j → stk′ g k ≡ stk g k)
+           (high : ∀ k → n + j ≤ k → stk′ g k ≡ stk g k)
+           (new : ∀ k {v} → j ≤ k → k < n + j → stk′ g k ≡ just v → readMem mem′ (frame-base g + k * slot-size) ≡ just (CFC.enc-sv-at am v)) where
+
+    private
+      ends : ∀ f b → In top (f , b) → sp ≤ frame-base f → frame-base f + slots b ≤ top
+      ends f b (_ , inj₁ z) le = ⊥-elim (<-irrefl refl (<-≤-trans spos (subst (sp ≤_) z le)))
+      ends f b (_ , inj₂ e) _ = e
+
+      buf-end : ∀ k → n + j ≤ k → buf-hi ≤ frame-base g + k * slot-size
+      buf-end k le = ≤-trans (≤-reflexive (trans (Data.Nat.Properties.+-assoc (frame-base g) (j * slot-size) (n * slot-size))
+                                             (cong (frame-base g +_) (trans (+-comm (j * slot-size) (n * slot-size)) (sym (*-distribʳ-+ slot-size n j))))))
+                             (+-monoʳ-≤ (frame-base g) (*-monoˡ-≤ slot-size le))
+
+      -- a word of a live frame, the buffer's or not
+      cell : ∀ f b k {v} → In top (f , b) → sp ≤ frame-base f → k < b → (¬ (f ≡ g) → ¬ D (frame-base f + k * slot-size))
+           → CFC.Window am mem stk f b → stk′ f k ≡ just v → readMem mem′ (frame-base f + k * slot-size) ≡ just (CFC.enc-sv-at am v)
+      cell f b k {v} i at k<b apart win ev = go (f ≟F g)
+        where
+          kept : ¬ D (frame-base f + k * slot-size) → stk′ f k ≡ stk f k → readMem mem′ (frame-base f + k * slot-size) ≡ just (CFC.enc-sv-at am v)
+          kept nd e = trans (ag (frame-base f + k * slot-size) (slotted-+ k (proj₁ i)) (≤-trans at (m≤m+n (frame-base f) (k * slot-size)))
+                                (≤-trans (+-monoʳ-≤ (frame-base f) (*-monoˡ-≤ slot-size (<⇒≤ k<b))) (ends f b i at)) nd)
+                            (win k k<b v (trans (sym e) ev))
+          own : f ≡ g → Dec (k < j) → Dec (k < n + j) → readMem mem′ (frame-base f + k * slot-size) ≡ just (CFC.enc-sv-at am v)
+          own refl (yes l) _       = kept (λ d → <-irrefl refl (<-≤-trans (Data.Nat.Properties.+-monoʳ-< (frame-base f) (Data.Nat.Properties.*-monoˡ-< slot-size l)) (proj₁ d))) (low k l)
+          own refl (no ¬l) (yes h) = new k (Data.Nat.Properties.≮⇒≥ ¬l) h ev
+          own refl (no ¬l) (no ¬h) = kept (λ d → <-irrefl refl (<-≤-trans (proj₂ d) (buf-end k (Data.Nat.Properties.≮⇒≥ ¬h)))) (high k (Data.Nat.Properties.≮⇒≥ ¬h))
+          go : Dec (f ≡ g) → readMem mem′ (frame-base f + k * slot-size) ≡ just (CFC.enc-sv-at am v)
+          go (yes e) = own e (k Data.Nat.Properties.<? j) (k Data.Nat.Properties.<? (n + j))
+          go (no ne) = kept (apart ne) (far f k ne)
+
+      -- the frames above the buffer
+      past : ∀ (fl : ℕ) (fr : List (Frame × ℕ)) → buf-hi ≤ fl → sp ≤ fl → All (In top) fr → StackWindows am mem stk fl fr → StackWindows am mem′ stk′ fl fr
+      past fl []             hi le _        w                = _
+      past fl ((f , b) ∷ fr) hi le (i ∷ is) (bd , win , rest) =
+        bd
+        , (λ k k<b v ev → cell f b k i at k<b
+             (λ _ d → <-irrefl refl (<-≤-trans (proj₂ d) (≤-trans (≤-trans hi bd) (m≤m+n (frame-base f) (k * slot-size))))) win ev)
+        , past (frame-base f + slots b) fr (≤-trans hi up) (≤-trans le up) is rest
+        where at = ≤-trans le bd
+              up = ≤-trans bd (m≤m+n (frame-base f) (slots b))
+
+      past-rets : ∀ (xoff : ℕ → ℕ) (LK LK′ : ℕ → ℕ → Set) (fl : ℕ) (fr : List (Frame × ℕ)) (rs : List ℕ) → buf-hi ≤ fl → sp ≤ fl → All (In top) fr
+                → StackWindows am mem stk fl fr → RetAddrs xoff mem LK nothing fr rs → RetAddrs xoff mem′ LK′ nothing fr rs
+      past-rets xoff LK LK′ fl fr             []       hi le is sw r = _
+      past-rets xoff LK LK′ fl []             (x ∷ rs) hi le is sw ()
+      past-rets xoff LK LK′ fl ((f , b) ∷ fr) (x ∷ rs) hi le (i ∷ is) (bd , win , rest) (h , gn , t) =
+        trans (ag (frame-base f + slots b) (slotted-+ b (proj₁ i)) (≤-trans le up) (ends f b i (≤-trans le bd))
+                  (λ d → <-irrefl refl (<-≤-trans (proj₂ d) (≤-trans hi up)))) h
+        , gn
+        , past-rets xoff LK LK′ (frame-base f + slots b) fr rs (≤-trans hi up) (≤-trans le up) is rest t
+        where up = ≤-trans bd (m≤m+n (frame-base f) (slots b))
+
+      -- a frame whose window holds the buffer's last word ends above it
+      holds : ∀ f b m → n ≡ suc m → f ≡ g → ((m + j) Data.Nat.Base.<ᵇ b) ≡ true → buf-hi ≤ frame-base f + slots b
+      holds f b m refl refl lt = buf-end b (Data.Nat.Properties.<ᵇ⇒< (m + j) b (subst Data.Bool.T (sym lt) _))
+
+      -- a frame below the buffer's
+      under : ∀ f b fr m → in-window fr g (m + j) ≡ true → StackWindows am mem stk (frame-base f + slots b) fr → frame-base f + slots b ≤ buf-lo
+      under f b fr m w rest = ≤-trans (CFC.window-floor (frame-base f + slots b) fr g (m + j) w rest) (m≤m+n (frame-base g) (j * slot-size))
+
+      -- …and its return address is too (the next frame starts a word above it)
+      under-ret : ∀ f b fr m → in-window fr g (m + j) ≡ true → StackWindows am mem stk (frame-base f + slots b) fr
+                → CFC.GapNext (frame-base f + slots b) fr → frame-base f + slots b < buf-lo
+      under-ret f b []               m () rest gn
+      under-ret f b ((f′ , b′) ∷ fr) m w (_ , win , rest) gn =
+        <-≤-trans (subst (frame-base f + slots b <_) gn (subst (_< frame-base f + slots b + slot-size) (+-identityʳ _) (Data.Nat.Properties.+-monoʳ-< (frame-base f + slots b) (Data.Nat.Base.>-nonZero⁻¹ slot-size))))
+          (≤-trans (CFC.window-floor {am} {mem} {stk} (frame-base f′) ((f′ , b′) ∷ fr) g (m + j) w (≤-refl , win , rest)) (m≤m+n (frame-base g) (j * slot-size)))
+
+      either : ∀ (a b : Bool) → (a Data.Bool.∨ b) ≡ true → (a ≡ true) ⊎ (b ≡ true)
+      either true  b _ = inj₁ refl
+      either false b e = inj₂ e
+
+    -- all the live frames
+    windows : ∀ m → n ≡ suc m → ∀ (fl : ℕ) (fr : List (Frame × ℕ)) → in-window fr g (m + j) ≡ true → sp ≤ fl → All (In top) fr
+            → StackWindows am mem stk fl fr → StackWindows am mem′ stk′ fl fr
+    windows m en fl []             () le is w
+    windows m en fl ((f , b) ∷ fr) w le (i ∷ is) (bd , win , rest) = go (f ≟F g) w
+      where
+        at = ≤-trans le bd
+        up = ≤-trans at (m≤m+n (frame-base f) (slots b))
+        head : (¬ (f ≡ g) → ∀ k → k < b → ¬ D (frame-base f + k * slot-size)) → CFC.Window am mem′ stk′ f b
+        head apart k k<b v ev = cell f b k i at k<b (λ ne → apart ne k k<b) win ev
+        inner : in-window fr g (m + j) ≡ true → StackWindows am mem′ stk′ fl ((f , b) ∷ fr)
+        inner w′ = bd
+          , head (λ _ k k<b d → <-irrefl refl (<-≤-trans (Data.Nat.Properties.+-monoʳ-< (frame-base f) (Data.Nat.Properties.*-monoˡ-< slot-size k<b)) (≤-trans (under f b fr m w′ rest) (proj₁ d))))
+          , windows m en (frame-base f + slots b) fr w′ up is rest
+        go : (d : Dec (f ≡ g)) → win-pick d ((m + j) Data.Nat.Base.<ᵇ b) (in-window fr g (m + j)) ≡ true → StackWindows am mem′ stk′ fl ((f , b) ∷ fr)
+        go (no _)  w′ = inner w′
+        go (yes e) w′ = here (either _ _ w′)
+          where here : _ → StackWindows am mem′ stk′ fl ((f , b) ∷ fr)
+                here (inj₁ lt) = bd , head (λ ne → ⊥-elim (ne e)) , past (frame-base f + slots b) fr (holds f b m en e lt) up is rest
+                here (inj₂ w″) = inner w″
+
+    rets : ∀ (xoff : ℕ → ℕ) (LK LK′ : ℕ → ℕ → Set) m → n ≡ suc m → ∀ (fl : ℕ) (fr : List (Frame × ℕ)) (rs : List ℕ) → in-window fr g (m + j) ≡ true → sp ≤ fl → All (In top) fr
+         → StackWindows am mem stk fl fr → RetAddrs xoff mem LK nothing fr rs → RetAddrs xoff mem′ LK′ nothing fr rs
+    rets xoff LK LK′ m en fl fr             []       w le is sw r = _
+    rets xoff LK LK′ m en fl []             (x ∷ rs) () le is sw r
+    rets xoff LK LK′ m en fl ((f , b) ∷ fr) (x ∷ rs) w le (i ∷ is) (bd , win , rest) (h , gn , t) = go (f ≟F g) w
+      where
+        at = ≤-trans le bd
+        up = ≤-trans at (m≤m+n (frame-base f) (slots b))
+        head : ¬ D (frame-base f + slots b) → readMem mem′ (frame-base f + slots b) ≡ just (xoff x)
+        head nd = trans (ag (frame-base f + slots b) (slotted-+ b (proj₁ i)) up (ends f b i at) nd) h
+        inner : in-window fr g (m + j) ≡ true → RetAddrs xoff mem′ LK′ nothing ((f , b) ∷ fr) (x ∷ rs)
+        inner w′ = head (λ d → <-irrefl refl (<-≤-trans (under-ret f b fr m w′ rest gn) (proj₁ d))) , gn
+          , rets xoff LK LK′ m en (frame-base f + slots b) fr rs w′ up is rest t
+        go : (d : Dec (f ≡ g)) → win-pick d ((m + j) Data.Nat.Base.<ᵇ b) (in-window fr g (m + j)) ≡ true → RetAddrs xoff mem′ LK′ nothing ((f , b) ∷ fr) (x ∷ rs)
+        go (no _)  w′ = inner w′
+        go (yes e) w′ = here (either _ _ w′)
+          where here : _ → RetAddrs xoff mem′ LK′ nothing ((f , b) ∷ fr) (x ∷ rs)
+                here (inj₁ lt) = head (λ d → <-irrefl refl (<-≤-trans (proj₂ d) hi)) , gn
+                    , past-rets xoff LK LK′ (frame-base f + slots b) fr rs hi up is rest t
+                  where hi = holds f b m en e lt
+                here (inj₂ w″) = inner w″
 
 ------------------------------------------------------------------------
 -- THE LEMMA, for an answer that is not in memory: the machine's registers
