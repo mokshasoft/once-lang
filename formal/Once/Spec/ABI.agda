@@ -52,8 +52,8 @@ import Data.Maybe
 open import Data.Nat using (ℕ; zero; suc; _+_; _*_; _∸_; _≤_; _<_)
 open import Data.Product using (Σ-syntax; _×_; _,_; proj₁)
 open import Relation.Binary.PropositionalEquality using (_≡_)
-open import Relation.Nullary using (¬_)
-open import Once.Spec.Signature using (BTy; ⟦_⟧ᵇ; NotEmpty; unit; void; int; float)
+open import Relation.Nullary using (¬_; yes)
+open import Once.Spec.Signature using (BTy; ⟦_⟧ᵇ; NotEmpty; notEmpty?; unit; void; int; float)
 import Once.Spec.Signature as S
 open import Once.Spec.Word using (Carrier)
 open import Once.Spec.Numerics using (TargetNum; module TargetNum)
@@ -195,7 +195,9 @@ module Call {Reg : Set} (M : Machine Reg) (κ : Convention Reg) (tn : TargetNum)
 
   -- THE POSTCONDITION, for the meaning f at the call s
   data Post (b : BTy) (s : State) (f : NotEmpty b → ⟦ b ⟧ᵇ) : Outcome → Set where
-    answered : ∀ {s'} (p : NotEmpty b) → s ⨾ s' ⊩ʳ b ∋ readAt tn b (f p) → Frame b s s'
+    -- at the inhabitant the trace asks the world at (`Observation.after`): a sum
+    -- type may have two, and an answer may differ between them
+    answered : ∀ {s'} (p : NotEmpty b) → notEmpty? b ≡ yes p → s ⨾ s' ⊩ʳ b ∋ readAt tn b (f p) → Frame b s s'
              → Post b s f (returns s')
     no-answer : ¬ NotEmpty b → Post b s f halts
     ran-out   : Post b s f exhausts

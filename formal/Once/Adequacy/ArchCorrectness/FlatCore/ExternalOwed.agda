@@ -28,6 +28,7 @@ open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (RegRoles; mod
 
 open import Data.List.Membership.Propositional using (_∈_)
 open import Relation.Nullary.Negation.Core using (¬_)
+open import Relation.Nullary.Decidable.Core using (yes)
 open import Once.CCC.Codegen.StackDepth using (callee-window-words; sigop-need)
 
 module Once.Adequacy.ArchCorrectness.FlatCore.ExternalOwed
@@ -73,7 +74,7 @@ open import Once.Spec.Type using (Type)
 open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo; effect; EffectShape; Pure; Emits; Halts; Answers; External)
 open SigOpInfo using (sem; baseA)
 import Once.Spec.Signature as S
-open S using (BTy; ⟦_⟧ᵇ; NotEmpty)
+open S using (BTy; ⟦_⟧ᵇ; NotEmpty; notEmpty?)
 open import Once.Spec.ABI using (place; by-ref; in-reg)
 open import Once.Spec.ABI.Layout using (Layout; Written)
 open import Once.Spec.Boundary using (readAt)
@@ -132,8 +133,8 @@ record Meant (hv : HeapView) (fs : FlatState) (s₁ : State) {X} (b : BTy) (si :
     found   : reached ≡ just callee
     tracked : Asks (baseOf X (baseA si)) b s₁ (valOf F X (baseA si) x) → Post b s₁ meaning (callee s₁)
     -- the abstract machine answers that meaning, as the target reads it
-    scalar  : ∀ p {w} → place b ≡ in-reg → Layout (Written F) b (readAt tn b (meaning p)) (just w ∷ []) → w ≡ enc-sv hv (exec-sigop-output si (floc fs))
-    answer  : ∀ p → place b ≡ by-ref → sigop-answer si (floc fs) ≡ just (stored b (readAt tn b (meaning p)))
+    scalar  : ∀ p {w} → notEmpty? b ≡ yes p → place b ≡ in-reg → Layout (Written F) b (readAt tn b (meaning p)) (just w ∷ []) → w ≡ enc-sv hv (exec-sigop-output si (floc fs))
+    answer  : ∀ p → notEmpty? b ≡ yes p → place b ≡ by-ref → sigop-answer si (floc fs) ≡ just (stored b (readAt tn b (meaning p)))
     -- …or halts, when there is no answer
     runs    : NotEmpty b → exec-sigop-halts si (floc fs) ≡ false
     halts   : ¬ NotEmpty b → (b ≡ S.void) × (exec-sigop-halts si (floc fs) ≡ true)
@@ -208,8 +209,8 @@ module _ {hv : HeapView} {prog fs} {s s₁ : State} {X} {b : BTy} (si : SigOpInf
     ; goes    = λ p → trans gated (runs p)
     ; scalar  = scalar
     ; handle  = λ ref → trans (C.handle ref) (cong (enc-sv hv) (sym (output-kept b si (floc fs) ref)))
-    ; buffer  = λ p ref e → let (f , j , a , l , d) = C.buffer-at ref e in
-                  record { frame = f ; slot = j ; address = a ; live = l ; answer = answer p ref ; dest = d }
+    ; buffer  = λ p yp ref e → let (f , j , a , l , d) = C.buffer-at ref e in
+                  record { frame = f ; slot = j ; address = a ; live = l ; answer = answer p yp ref ; dest = d }
     ; stops   = λ n → let (v , h) = halts n in
         E.external-returned prog fs s (halt s₁) si {top = C.top} ext
           (sigop-store-id si (floc fs) (cong (λ c → in-memory? (ty c)) v)) cc C.frames C.no-link

@@ -58,11 +58,12 @@ import Data.Maybe.Relation.Unary.All as MA
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.String.Base using (String)
 open import Relation.Nullary.Negation.Core using (¬_)
+open import Relation.Nullary.Decidable.Core using (yes)
 open import Relation.Binary.PropositionalEquality.Core using (refl; sym; trans; cong; cong₂; subst)
 open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo; External)
 open SigOpInfo using (sem)
 import Once.Spec.Signature as S
-open S using (BTy; ⟦_⟧ᵇ; NotEmpty)
+open S using (BTy; ⟦_⟧ᵇ; NotEmpty; notEmpty?)
 open import Once.Spec.Signature using (Event)
 open import Once.Spec.ABI using (place; absent; by-ref; in-reg; inMemory)
 open import Once.Spec.ABI.Layout using (Layout; Written; words; l-int; l-float)
@@ -151,10 +152,10 @@ module _ {hv : HeapView} where
       -- what the abstract machine's step is, when an answer exists
       goes    : NotEmpty b → (exec-sigop-halts si (floc fs) Data.Bool.∨ Data.Bool.not (sigop-gate (falloc fs) si (floc fs))) ≡ false
       -- …its answer, in the register
-      scalar  : ∀ p {w} → place b ≡ in-reg → Layout (Written F) b (readAt tn b (meaning p)) (just w ∷ []) → w ≡ enc-sv hv (exec-sigop-output si (floc fs))
+      scalar  : ∀ p {w} → notEmpty? b ≡ yes p → place b ≡ in-reg → Layout (Written F) b (readAt tn b (meaning p)) (just w ∷ []) → w ≡ enc-sv hv (exec-sigop-output si (floc fs))
       -- …its answer, in memory: the buffer
       handle  : place b ≡ by-ref → reg s₁ dst ≡ enc-sv hv (exec-sigop-output si (floc fs))
-      buffer  : ∀ p {m} → place b ≡ by-ref → tsize (ty b) ≡ suc m → Buffer fs s₁ b si (readAt tn b (meaning p)) m
+      buffer  : ∀ p {m} → notEmpty? b ≡ yes p → place b ≡ by-ref → tsize (ty b) ≡ suc m → Buffer fs s₁ b si (readAt tn b (meaning p)) m
       -- …and when none does
       stops   : ¬ NotEmpty b → CompiledCorr hv prog (flat-exec-instr (instr-sigop si) prog fs) (halt s₁)
 
@@ -217,9 +218,9 @@ module _ {hv : HeapView} where
           val (trans (proj₂ (next (C.Frame.resumes fr))) (sym (goes p))) (proj₁ (next (C.Frame.resumes fr)))
 
       -- an answer in memory, of `m` words
-      in-block : ∀ {s′} (p : NotEmpty b) → place b ≡ by-ref → in-memory? (ty b) ≡ true
+      in-block : ∀ {s′} (p : NotEmpty b) → notEmpty? b ≡ yes p → place b ≡ by-ref → in-memory? (ty b) ≡ true
                → s₁ ⨾ s′ ⊩ʳ b ∋ readAt tn b (meaning p) → C.Frame b s₁ s′ → Done s′
-      in-block {s′} p ref mem (ws , lay , at) fr = by (tsize (ty b)) refl (subst (λ q → At s′ ret (reg s₁ dst) q ws) ref at)
+      in-block {s′} p yp ref mem (ws , lay , at) fr = by (tsize (ty b)) refl (subst (λ q → At s′ ret (reg s₁ dst) q ws) ref at)
         where
           by : ∀ m → tsize (ty b) ≡ m → At s′ ret (reg s₁ dst) by-ref ws → Done s′
           by zero    e (at-mem r w) =
@@ -231,22 +232,22 @@ module _ {hv : HeapView} where
               (keeps (λ { {x} (lo , hi) → subst (_≤ x) dest lo
                                         , subst (x <_) (cong₂ (λ z n → z + n * word-bytes) dest (trans (cong (λ q → inMemory q (words b)) ref) (trans (words-tsize b) e))) hi }) (kept fr))
               (λ _ → trans (trans (cong (reg s′) out-is) r) (handle ref)) (trans (proj₂ (next (C.Frame.resumes fr))) (sym (goes p))) (proj₁ (next (C.Frame.resumes fr)))
-            where open Buffer (buffer p ref e)
+            where open Buffer (buffer p yp ref e)
 
       -- where the callee's answer leaves the machine
-      back : ∀ {s′} (p : NotEmpty b) → s₁ ⨾ s′ ⊩ʳ b ∋ readAt tn b (meaning p) → C.Frame b s₁ s′ → Done s′
-      back {s′} p r@(ws , lay , at) fr = by (kind b)
+      back : ∀ {s′} (p : NotEmpty b) → notEmpty? b ≡ yes p → s₁ ⨾ s′ ⊩ʳ b ∋ readAt tn b (meaning p) → C.Frame b s₁ s′ → Done s′
+      back {s′} p yp r@(ws , lay , at) fr = by (kind b)
         where
           by : Kind b → Done s′
           by (none a m w) = in-register p (sigop-store-id si (floc fs) m) (cong (λ q → inMemory q (words b)) a) (λ e → ⊥-elim (false≢true (trans (sym w) e))) fr
           by (word a m)   = in-register p (sigop-store-id si (floc fs) m) (cong (λ q → inMemory q (words b)) a)
                               (λ _ → trans (cong (reg s′) out-is) (held (subst (λ q → At s′ ret (reg s₁ dst) q ws) a at) lay)) fr
             where held : ∀ {cs} → At s′ ret (reg s₁ dst) in-reg cs → Layout (Written F) b (readAt tn b (meaning p)) cs → reg s′ ret ≡ enc-sv hv (exec-sigop-output si (floc fs))
-                  held (at-reg e) l = trans e (scalar p a l)
-          by (blocked a m) = in-block p a m r fr
+                  held (at-reg e) l = trans e (scalar p yp a l)
+          by (blocked a m) = in-block p yp a m r fr
 
       outcome : ∀ o → Post b s₁ meaning o → MA.All Done (left halt s₁ o)
-      outcome _ (answered p r fr) = MA.just (back p r fr)
+      outcome _ (answered p yp r fr) = MA.just (back p yp r fr)
       outcome _ (no-answer n)     = MA.just (stops n)
       outcome _ ran-out           = MA.nothing
 
