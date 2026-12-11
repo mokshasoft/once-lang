@@ -326,8 +326,8 @@ executable by `objdump` in the test scripts. While `as` still exists it is a tes
 - **`<arch>-runtime`** coincides with D4 (a). Porting the Host and impl files to `Image`s gives them L1 semantics,
   which is what discharging the `<arch>-runtime` postulate needs anyway. No plan for it exists yet (plan 0.111 §5:
   "provable, to plan"); the encoder plan's S5 would be its natural home.
-- **The `Certified` premises `RegRange` (restated by D765), `LitFits`, `SlotAddrNoWrap` and `AddrNoWrap`** (plan
-  0.159) also carry `LitFits`-style facts. The encoder needs the same ones (an immediate fits its encoded width), so
+- **`LitFits`, `SlotAddrNoWrap` and `AddrNoWrap`** (plan 0.159; proved since, D765, and `RegRange` removed, D773: none
+  is a `Certified` premise now) also carry `LitFits`-style facts. The encoder needs the same ones (an immediate fits its encoded width), so
   they should be stated once and shared.
 
 ## 6. Staged plan (proposal, to become a plan file once chosen)
