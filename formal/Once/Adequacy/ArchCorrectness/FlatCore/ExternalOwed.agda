@@ -28,7 +28,7 @@ open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (RegRoles; mod
 
 open import Data.List.Membership.Propositional using (_∈_)
 open import Relation.Nullary.Negation.Core using (¬_)
-open import Once.CCC.Codegen.StackDepth using (callee-window-words)
+open import Once.CCC.Codegen.StackDepth using (callee-window-words; sigop-need)
 
 module Once.Adequacy.ArchCorrectness.FlatCore.ExternalOwed
   (o : CanonicalName)
@@ -62,6 +62,7 @@ module Once.Adequacy.ArchCorrectness.FlatCore.ExternalOwed
 
 open import Data.Bool.Base using (false; true)
 import Data.Bool
+open import Data.Nat.Base using (_+_; _*_)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List.Base using ([]; _∷_)
 open import Data.Maybe.Base using (just; nothing)
@@ -97,11 +98,10 @@ import Once.Adequacy.ArchCorrectness.FlatCore.ArgumentAsked as AA
 import Once.Adequacy.ArchCorrectness.FlatCore.AnswerEncoded as AE
 import Once.Adequacy.ArchCorrectness.FlatCore.FlatCorrespondence as FC
 import Once.Adequacy.ArchCorrectness.FlatCore.CompiledCorrespondence as CC
-import Once.Adequacy.ArchCorrectness.FlatCore.Budget as BG
 import Once.Adequacy.ArchCorrectness.FlatCore.RunLow as RL
 private
   module CFC = FC FS word-bytes word-eq Reg roles State (Machine.reg M) (Machine.load M) xhalted heap-base
-    using (HeapView; enc-sv)
+    using (HeapView; module HeapView; enc-sv)
   module CCC = CC o FS word-bytes word-eq Reg roles State (Machine.reg M) (Machine.load M) xhalted heap-base link-claim
                  xpc Program compile-trace find-label blk-off blk-len exec modulus
     using (CompiledCorr; module CompiledCorr)
@@ -111,13 +111,12 @@ private
   module J = EJ o FS M κ tn roles word-eq xhalted heap-base link-claim xpc Program compile-trace find-label blk-off blk-len exec modulus out-is
     using (Owed; joint)
   module X = EX o FS M κ tn roles word-eq xhalted heap-base arg-is sp-is saved dst-own arg-dst window align limit owned below
-    using (Moved; module Moved; module Caller)
+    using (module Caller)
   module AAo = AA FS M κ tn roles word-eq xhalted heap-base arg-is using (argument-asked)
-  module BGo = BG o FS word-bytes word-eq Reg roles State (Machine.reg M) (Machine.load M) xhalted heap-base using (Budget)
   module RLo = RL o FS word-bytes word-eq using (RunLow; sigop-gated; sigop-decodes)
 open CFC using (HeapView; enc-sv)
 open CCC using (CompiledCorr)
-open X using (Moved; module Moved)
+open import Once.Adequacy.ArchCorrectness.FlatCore.ExternalMove M κ roles using (Moved; module Moved)
 
 ty : BTy → Type
 ty = S.⌜_⌝ {0}
@@ -170,12 +169,12 @@ private
 
 module _ {hv : HeapView} {prog fs} {s s₁ : State} {X} {b : BTy} (si : SigOpInfo X (ty b)) {halt : State → State} {reached : Maybe Callee}
   (rl  : RLo.RunLow prog fs) (run : LocState.halted (floc fs) ≡ false) (ftq : fetch prog (fpc fs) ≡ just (instr-sigop si))
-  (ext : External (sem si)) (cc : CompiledCorr hv prog fs s) (bud : BGo.Budget hv prog fs)
+  (ext : External (sem si)) (cc : CompiledCorr hv prog fs s) (roomy : CFC.HeapView.hfront hv + sigop-need si * word-bytes ≤ reg s (RegRoles.sp-reg roles))
   (mv : Moved b s s₁) (st : Steps prog (fpc fs) s₁ halt)
   (meant : ∀ x → decode-at (baseA si) (readReg (regs (floc fs)) Input1) (floc fs) ≡ just x → Meant hv fs s₁ b si reached x) where
 
   private
-    module C = X.Caller {hv} {prog} {fs} {s} {s₁} {X} {b} si rl run ftq ext (CCC.CompiledCorr.dataCorr cc) bud mv
+    module C = X.Caller {hv} {prog} {fs} {s} {s₁} {X} {b} si rl run ftq ext (CCC.CompiledCorr.dataCorr cc) roomy mv
       using (top; frames; no-link; in-ok; arg-range; handle; asks; kept; buffer-at)
     D = RLo.sigop-decodes prog fs si rl run ftq
     x = proj₁ D

@@ -90,7 +90,6 @@ open RegRoles roles using (out-reg; sp-reg)
 import Once.Adequacy.ArchCorrectness.FlatCore.FlatCorrespondence as FC
 import Once.Adequacy.ArchCorrectness.FlatCore.FrameBounds as FB
 import Once.Adequacy.ArchCorrectness.FlatCore.FrameAlign as FA
-import Once.Adequacy.ArchCorrectness.FlatCore.Budget as BG
 import Once.Adequacy.ArchCorrectness.FlatCore.RunLow as RL
 import Once.Adequacy.ArchCorrectness.FlatCore.ArgumentEncoded as GE
 import Once.Adequacy.ArchCorrectness.FlatCore.AnswerEncoded as NE
@@ -102,9 +101,10 @@ private
     using (HeapView; module HeapView; FlatCorr; module FlatCorr; enc-sv; frames-of; window-floor; windows-reanchor; StackWindows; amap)
   module FBo = FB o FS word-bytes word-eq using (In; run-frames)
   module FAo = FA o FS word-bytes word-eq using (low-sigop-aligned)
-  module BGo = BG o FS word-bytes word-eq Reg roles State reg (Machine.load M) xhalted heap-base using (Budget; sigop-room)
   module RLo = RL o FS word-bytes word-eq using (RunLow; run-link-nothing; sigop-gated)
   module CFo = CF M κ tn roles xhalted sp-is saved limit owned using (frame-preserves)
+open import Once.Adequacy.ArchCorrectness.FlatCore.ExternalMove M κ roles using (Moved; module Moved)
+open Moved
 open CFC using (HeapView; FlatCorr; enc-sv; frames-of; StackWindows; amap)
 open CFC.HeapView using (hfront; lo; front-pos; front-lo)
 open FBo using (In)
@@ -112,16 +112,6 @@ open FBo using (In)
 ty : BTy → Type
 ty = S.⌜_⌝ {0}
 
-------------------------------------------------------------------------
--- The state at the call: the caller's, past the move of the destination
-------------------------------------------------------------------------
-record Moved (b : BTy) (s s₁ : State) : Set where
-  field
-    mo-reg  : ∀ r → ¬ (r ≡ dst) → reg s₁ r ≡ reg s r
-    mo-mem  : ∀ x → Machine.load M s₁ x ≡ Machine.load M s x
-    mo-halt : xhalted s₁ ≡ xhalted s
-    mo-dst  : place b ≡ by-ref → reg s₁ dst ≡ reg s out-reg
-open Moved
 
 private
   ∧-l : ∀ {a b} → a Data.Bool.∧ b ≡ true → a ≡ true
@@ -167,7 +157,7 @@ private
 ------------------------------------------------------------------------
 module Caller {hv : HeapView} {prog fs} {s s₁ : State} {X} {b : BTy} (si : SigOpInfo X (ty b))
   (rl  : RLo.RunLow prog fs) (run : LocState.halted (floc fs) ≡ false) (ftq : fetch prog (fpc fs) ≡ just (instr-sigop si))
-  (ext : External (sem si)) (corr : FlatCorr hv fs s) (bud : BGo.Budget hv prog fs) (mv : Moved b s s₁) where
+  (ext : External (sem si)) (corr : FlatCorr hv fs s) (roomy : hfront hv + sigop-need si * word-bytes ≤ reg s sp-reg) (mv : Moved b s s₁) where
 
   module G = GE FS M κ tn (enc-sv hv) (λ _ → refl) (λ _ → refl) (λ _ → refl) using (words-tsize)
   module N = NE FS M κ tn (enc-sv hv) (λ _ → refl) (λ _ → refl) (λ _ → refl) using (words-tsize; stored)
@@ -223,7 +213,7 @@ module Caller {hv : HeapView} {prog fs} {s s₁ : State} {X} {b : BTy} (si : Sig
   -- the callee's window is below the caller's stack pointer, above its heap
   callee-room : hfront hv + stack-words * word-bytes ≤ reg s₁ sp
   callee-room = subst (hfront hv + stack-words * word-bytes ≤_) (trans (cong (reg s) sp-is) (sym sp-at))
-           (subst (λ n → hfront hv + n * word-bytes ≤ reg s sp-reg) (trans (need ext) (sym window)) (BGo.sigop-room bud corr ftq))
+           (subst (λ n → hfront hv + n * word-bytes ≤ reg s sp-reg) (trans (need ext) (sym window)) roomy)
     where
       need : External (sem si) → sigop-need si ≡ callee-window-words
       need = go (sem si)
