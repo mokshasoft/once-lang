@@ -26,20 +26,28 @@ open import Data.Bool.Base using (Bool; true; false; not; _∧_; _∨_; if_then_
 open import Data.List.Base using (List; []; _∷_; filterᵇ; map; length)
 open import Data.Bool.ListAction using (all; any)
 open import Data.Nat.Base using (ℕ; zero; suc)
-open import Data.Sum.Base using (inj₁; inj₂)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 open import Once.CCC.Label using (EntryId; e-fn; _≡ᵇᴱ_)
-open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo; sigop-owner)
+open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo; SigOpSem; sigop-owner; External; ext-ffi; ext-calls; ext-emits; ext-halts)
 open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
 open import Once.LinCore.VCode.Syntax fmt
   using (VFun; module VFun; VBlock; module VBlock; VCode; VIns; _⨾_; jmp; brt; ret; leave; vop; vcall; vcallc)
 
 -- an internal SigOp (computed by the compiler's code, no call out)
+isInj₁ : ∀ {A B : Set} → A ⊎ B → Bool
+isInj₁ (inj₁ _) = true
+isInj₁ (inj₂ _) = false
+
 internal? : ∀ {A B} → SigOpInfo A B → Bool
-internal? si = by (sigop-owner (SigOpInfo.sem si))
-  where by : _ → Bool
-        by (inj₁ _) = true
-        by (inj₂ _) = false
+internal? si = isInj₁ (sigop-owner (SigOpInfo.sem si))
+
+-- an external one is not internal
+external-not-internal : ∀ {A B} {s : SigOpSem A B} → External s → isInj₁ (sigop-owner s) ≡ false
+external-not-internal ext-ffi   = refl
+external-not-internal ext-calls = refl
+external-not-internal ext-emits = refl
+external-not-internal ext-halts = refl
 
 -- an instruction a free function may hold, against a set of free names
 freeV : (EntryId → Bool) → VIns ℕ → Bool

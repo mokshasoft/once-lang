@@ -102,7 +102,7 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
       q-sig   : ∀ s as rs → P (vop s as rs) → Q (instr-sigop (Sig.info s))
       q-lit   : ∀ {b} d (v : Lit b) → P (vlit d v) → Q (ldConst v)
       q-call  : ∀ f as rs → P (vcall f as rs) → Q (instr-ctrl (c-call-fn f))
-      q-cc    : Q instr-call-closure
+      q-cc    : ∀ c w as rs → P (vcallc c w as rs) → Q instr-call-closure
       q-sv    : Q instr-save-closure-reg
       q-jmp   : ∀ ℓ → Q (instr-ctrl (c-jmp ℓ))
       q-br    : ∀ r z ℓ → Q (instr-ctrl (c-branch-reg r z ℓ))
@@ -264,7 +264,7 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
       insQ (vop s as rs)      pi = iteQ (regSig s) (vopRegQ s as rs _ pi (opRegsQ noMem spillRegs as)) (vopBufQ s as rs pi)
       insQ (vnz d s)          pi = getQ Output s ∷ q-op _ ∷ putQ d
       insQ (vcall f as rs)    pi = ++⁺ (callAreaQ as) (q-call f as rs pi ∷ fromBufQ 0 rs)
-      insQ (vcallc c w as rs) pi = getQ Input1 c ∷ q-lada _ _ _ ∷ q-lreg _ _ ∷ q-sv ∷ ++⁺ (callAreaQ as) (q-cc ∷ fromBufQ 0 rs)
+      insQ (vcallc c w as rs) pi = getQ Input1 c ∷ q-lada _ _ _ ∷ q-lreg _ _ ∷ q-sv ∷ ++⁺ (callAreaQ as) (q-cc c w as rs pi ∷ fromBufQ 0 rs)
 
       testQ : ∀ t → All Q (testC t)
       testQ t = iteQ (inReg t) [] (q-lslot _ _ ∷ [])

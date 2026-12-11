@@ -168,7 +168,7 @@ module E (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
     ; q-sslot = λ _ _ → tt , tt ; q-sat = λ _ _ _ → tt , tt
     ; q-alloc = λ _ _ _ → tt , tt ; q-free = λ _ _ _ → tt , tt ; q-chain = λ _ _ _ _ → tt , tt
     ; q-op = λ _ → tt , tt ; q-sig = λ _ _ _ _ → tt , tt ; q-lit = λ d v _ → litQ {VS} (λ p x → tt , tt) v
-    ; q-call = λ _ _ _ _ → tt , tt ; q-cc = tt , tt ; q-sv = tt , tt
+    ; q-call = λ _ _ _ _ → tt , tt ; q-cc = λ _ _ _ _ _ → tt , tt ; q-sv = tt , tt
     ; q-jmp = λ _ → tt , tt ; q-br = λ _ _ _ → tt , tt ; q-lab = λ _ → tt , tt ; q-ret = λ _ → tt , tt
     ; q-lv = tt , tt ; q-ent = λ _ _ → tt , tt }
 
@@ -204,7 +204,7 @@ module E (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
     ; q-sslot = λ _ _ → tt ; q-sat = λ _ _ _ → tt
     ; q-alloc = λ _ _ s → s ; q-free = λ _ _ s → s ; q-chain = λ _ _ _ s → s
     ; q-op = λ _ → tt ; q-sig = λ _ _ _ _ → tt ; q-lit = λ d v _ → litQ {AllocMinI} (λ p x → tt) v
-    ; q-call = λ _ _ _ _ → tt ; q-cc = tt ; q-sv = tt
+    ; q-call = λ _ _ _ _ → tt ; q-cc = λ _ _ _ _ _ → tt ; q-sv = tt
     ; q-jmp = λ _ → tt ; q-br = λ _ _ _ → tt ; q-lab = λ _ → tt ; q-ret = λ _ → tt
     ; q-lv = tt ; q-ent = λ _ _ → tt }
 
@@ -219,7 +219,7 @@ module E (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
     ; q-sslot = λ _ _ → tt ; q-sat = λ _ _ _ → tt
     ; q-alloc = λ _ _ _ → tt ; q-free = λ _ _ _ → tt ; q-chain = λ _ _ _ _ → tt
     ; q-op = λ _ → tt ; q-sig = λ _ _ _ _ → tt ; q-lit = λ d v _ → litQ {TagI} (λ p x → tt) v
-    ; q-call = λ _ _ _ _ → tt ; q-cc = tt ; q-sv = tt
+    ; q-call = λ _ _ _ _ → tt ; q-cc = λ _ _ _ _ _ → tt ; q-sv = tt
     ; q-jmp = λ _ → tt ; q-br = λ _ _ _ → tt ; q-lab = λ _ → tt ; q-ret = λ _ → tt
     ; q-lv = tt ; q-ent = λ _ _ → tt }
 
@@ -242,7 +242,7 @@ module E (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
     ; q-alloc = λ _ _ _ → tt ; q-free = λ _ _ _ → tt ; q-chain = λ _ _ _ _ → tt
     ; q-op = λ _ → tt ; q-sig = λ _ _ _ _ → tt ; q-lit = λ d v _ → litQ {CallR (progC mainF VP)} (λ p x → tt) v
     ; q-call = λ f as rs e → let F = just-of _ (lookupF VP (e-fn f)) e in found mainF VP (e-fn f) (proj₂ F)
-    ; q-cc = tt ; q-sv = tt
+    ; q-cc = λ _ _ _ _ _ → tt ; q-sv = tt
     ; q-jmp = λ _ → tt ; q-br = λ _ _ _ → tt ; q-lab = λ _ → tt ; q-ret = λ _ → tt
     ; q-lv = tt ; q-ent = λ _ _ → tt }
 
@@ -260,7 +260,7 @@ module E (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
     ; q-sslot = λ _ _ → tt ; q-sat = λ _ _ _ → tt
     ; q-alloc = λ _ _ _ → tt ; q-free = λ _ _ _ → tt ; q-chain = λ _ _ _ _ → tt
     ; q-op = λ _ → tt ; q-sig = λ _ _ _ _ → tt ; q-lit = λ d v _ → litQ {CodeR (progC mainF VP)} (λ p x → tt) v
-    ; q-call = λ _ _ _ _ → tt ; q-cc = tt ; q-sv = tt
+    ; q-call = λ _ _ _ _ → tt ; q-cc = λ _ _ _ _ _ → tt ; q-sv = tt
     ; q-jmp = λ _ → tt ; q-br = λ _ _ _ → tt ; q-lab = λ _ → tt ; q-ret = λ _ → tt
     ; q-lv = tt ; q-ent = λ _ _ → tt }
 

@@ -57,10 +57,10 @@ private
   rou-next []       j () fa
   rou-next (k ∷ ks) zero refl fa = s≤s (s≤s z≤n)
   rou-next (k ∷ ks) (suc zero) refl fa = s≤s (s≤s (s≤s z≤n))
-  rou-next (k ∷ ks) (suc (suc zero)) refl fa = ⊥-elim (proj₂ fa 0 refl)
+  rou-next (k ∷ ks) (suc (suc zero)) refl fa = ⊥-elim (proj₁ (proj₂ fa) 0 refl)
   rou-next (k ∷ ks) (suc (suc (suc zero))) refl fa = s≤s (s≤s (s≤s (s≤s (s≤s z≤n))))
   rou-next (k ∷ ks) (suc (suc (suc (suc zero)))) refl fa = s≤s (s≤s (s≤s (s≤s (s≤s (s≤s z≤n)))))
-  rou-next (k ∷ ks) (suc (suc (suc (suc (suc zero))))) refl fa = ⊥-elim (proj₂ fa 0 refl)
+  rou-next (k ∷ ks) (suc (suc (suc (suc (suc zero))))) refl fa = ⊥-elim (proj₁ (proj₂ fa) 0 refl)
   rou-next (k ∷ ks) (suc (suc (suc (suc (suc (suc j)))))) e fa = s≤s (s≤s (s≤s (s≤s (s≤s (s≤s (rou-next ks j e fa))))))
 
 module _ (ks : List ℕ) (b₀ rsv : ℕ) (T₀ : AbstractTrace) where

@@ -29,8 +29,9 @@ open import Data.Unit.Base using (⊤; tt)
 open import Data.List.Base using (List; []; _∷_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Once.CCC.Codegen.LabelSeg using (once-label-of)
 open import Data.Nat.Base using (_∸_; _+_)
-open import Data.Nat.Properties using (*-assoc; *-distribʳ-∸; ∸-+-assoc; *-distribʳ-+; *-identityˡ)
+open import Data.Nat.Properties using (*-assoc; *-distribʳ-∸; ∸-+-assoc; *-distribʳ-+; *-identityˡ; 1+n≢n)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality.Core using (refl; sym; trans; cong; subst)
@@ -125,6 +126,13 @@ module Run {prog : AbstractTrace} (LF : Leaves A prog) where
     nr : ∀ {i} → FrameFreeI i → ∀ b → i ≡ instr-ctrl (c-ret b) → ⊥
     nr n b refl = n
 
+    -- the leave halts where it stands: a step past it is no leave, and neither is what names a label
+    nl-step : ∀ {i} fs → fpc (flat-exec-instr i prog fs) ≡ suc (fpc fs) → i ≡ instr-ctrl c-leave → ⊥
+    nl-step fs e refl = 1+n≢n (sym e)
+
+    nl-lab : ∀ {i m} → once-label-of i ≡ just m → i ≡ instr-ctrl c-leave → ⊥
+    nl-lab () refl
+
   step : ∀ {i} fs → RunAt prog fs → fetch prog (fpc fs) ≡ just i → Aligned fs → Aligned (flat-exec-instr i prog fs)
   step {i} fs r ftq I = go (pcView i (frame-op-absurd prog fs i (run-emitted r) ftq))
     where
@@ -168,12 +176,12 @@ module Run {prog : AbstractTrace} (LF : Leaves A prog) where
       go (pv-suc ff n adv) = free ff (pick (adv prog fs))
         where
           pick : _ → leaf (fpc (flat-exec-instr i prog fs)) ≡ leaf (fpc fs)
-          pick (inj₁ e) = trans (cong leaf e) (lf-fall (fpc fs) i ftq (nj n , nr ff))
+          pick (inj₁ e) = trans (cong leaf e) (lf-fall (fpc fs) i ftq (nj n , nr ff , nl-step fs e))
           pick (inj₂ e) = cong (λ t → leaf (fpc t)) e
       go (pv-jump ff m ml jp) = free ff (pick (jp prog fs))
         where
           pick : JumpPost i m prog fs → leaf (fpc (flat-exec-instr i prog fs)) ≡ leaf (fpc fs)
-          pick (jp-suc e n)   = trans (cong leaf e) (lf-fall (fpc fs) i ftq (nj n , nr ff))
+          pick (jp-suc e n)   = trans (cong leaf e) (lf-fall (fpc fs) i ftq (nj n , nr ff , nl-lab ml))
           pick (jp-halt e)    = cong leaf e
           pick (jp-to q fq e) = trans (cong leaf e) (lf-jump (fpc fs) i m q ftq ml fq)
       go (pv-leave refl)      = I
@@ -183,14 +191,14 @@ module Run {prog : AbstractTrace} (LF : Leaves A prog) where
           by : CallPost prog fs → Aligned (do-call prog fs)
           by (cp-fault e)              = subst Aligned (sym e) I
           by (cp-enter ℓ j _ _ _ _ e) =
-            subst Aligned (sym e) (called-at (λ _ _ ()) j (λ _ → lf-clos (fpc fs) ftq) (lf-fall (fpc fs) _ ftq ((λ _ ()) , (λ _ ()))))
+            subst Aligned (sym e) (called-at (λ _ _ ()) j (λ _ → lf-clos (fpc fs) ftq) (lf-fall (fpc fs) _ ftq ((λ _ ()) , (λ _ ()) , (λ ()))))
       -- a direct call: at a leaf point, to a leaf point
       go (pv-call-fn f refl)  = by (find-fn prog f) refl
         where
           by : ∀ mj → find-fn prog f ≡ mj → Aligned (do-call-at (find-fn prog f) fs)
           by nothing  fe = subst (λ m → Aligned (do-call-at m fs)) (sym fe) I
           by (just j) fe = subst (λ m → Aligned (do-call-at m fs)) (sym fe)
-                             (called-at (λ _ _ ()) j lj (lf-fall (fpc fs) _ ftq ((λ _ ()) , (λ _ ()))))
+                             (called-at (λ _ _ ()) j lj (lf-fall (fpc fs) _ ftq ((λ _ ()) , (λ _ ()) , (λ ()))))
             where
               lj : leaf j ≡ false → leaf (fpc fs) ≡ false
               lj e = at (leaf (fpc fs)) refl
@@ -209,7 +217,7 @@ module Run {prog : AbstractTrace} (LF : Leaves A prog) where
               H : Head (just x) (leaf (fpc fs)) (frame-base (current-frame (falloc fs)))
               H = subst (λ m → Head m (leaf (fpc fs)) (frame-base (current-frame (falloc fs)))) lk (hd I)
               fl : leaf (suc (fpc fs)) ≡ leaf (fpc fs)
-              fl = lf-fall (fpc fs) _ ftq ((λ _ ()) , (λ _ ()))
+              fl = lf-fall (fpc fs) _ ftq ((λ _ ()) , (λ _ ()) , (λ ()))
               at : ∀ c → leaf (fpc fs) ≡ c → Head nothing (leaf (suc (fpc fs))) (frame-base (shift-frame (current-frame (falloc fs)) b))
               at true  e l = ⊥-elim (t≢f (trans (sym (trans fl e)) l))
               at false e _ = subst Al (sym eq) (al-∸ (suc b) (proj₁ (proj₂ H′)) (lf-entry (fpc fs) ℓ b ftq e))

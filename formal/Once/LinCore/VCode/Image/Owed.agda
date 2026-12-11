@@ -302,7 +302,7 @@ module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b �
     ; q-sslot = λ _ _ si () ; q-sat = λ _ _ _ si ()
     ; q-alloc = λ _ _ _ si () ; q-free = λ _ _ _ si () ; q-chain = λ _ _ _ _ si ()
     ; q-op = λ _ si () ; q-sig = λ s _ _ r → sig-at s r ; q-lit = λ d v _ → litQ {SigIn} (λ p x si ()) v
-    ; q-call = λ _ _ _ _ si () ; q-cc = λ si () ; q-sv = λ si ()
+    ; q-call = λ _ _ _ _ si () ; q-cc = λ _ _ _ _ _ si () ; q-sv = λ si ()
     ; q-jmp = λ _ si () ; q-br = λ _ _ _ si () ; q-lab = λ _ si () ; q-ret = λ _ si ()
     ; q-lv = λ si () ; q-ent = λ _ _ si () }
 

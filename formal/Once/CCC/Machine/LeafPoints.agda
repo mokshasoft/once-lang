@@ -38,7 +38,7 @@ Multiple m n = Σ ℕ (λ k → n ≡ k * m)
 
 -- a step past the instruction is a step to the next point
 Falls : AbstractInstr → Set
-Falls i = (∀ l → ¬ i ≡ instr-ctrl (c-jmp l)) × (∀ b → ¬ i ≡ instr-ctrl (c-ret b))
+Falls i = (∀ l → ¬ i ≡ instr-ctrl (c-jmp l)) × (∀ b → ¬ i ≡ instr-ctrl (c-ret b)) × ¬ i ≡ instr-ctrl c-leave
 
 record Leaves (A : ℕ) (prog : AbstractTrace) : Set where
   field

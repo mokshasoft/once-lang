@@ -151,10 +151,10 @@ module _ (C : Classes) where
     falls-of s i r {j} f fj = go (exp-view C s i) f
       where
         go : ∀ {i} → ExpView C s i → fetch (expand-at C s i) r ≡ just j → Falls i
-        go (ev-alloc k)   _ = (λ _ ()) , (λ _ ())
-        go (ev-free k)    _ = (λ _ ()) , (λ _ ())
-        go (ev-chain k)   _ = (λ _ ()) , (λ _ ())
-        go (ev-start b x) _ = (λ _ ()) , (λ _ ())
+        go (ev-alloc k)   _ = (λ _ ()) , (λ _ ()) , (λ ())
+        go (ev-free k)    _ = (λ _ ()) , (λ _ ()) , (λ ())
+        go (ev-chain k)   _ = (λ _ ()) , (λ _ ()) , (λ ())
+        go (ev-start b x) _ = (λ _ ()) , (λ _ ()) , (λ ())
         go (ev-same e)    f′ = subst Falls (sym (fetch-one r (subst (λ t → fetch t r ≡ just j) e f′))) fj
 
   ------------------------------------------------------------------------
