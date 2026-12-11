@@ -99,10 +99,10 @@ data Place : Set where
   in-reg : Place   -- one scalar word: in the register
   by-ref : Place   -- a block of words: its address in the register
 
-private
-  block : ℕ → Place
-  block zero    = absent
-  block (suc _) = by-ref
+-- a block of `n` words
+block : ℕ → Place
+block zero    = absent
+block (suc _) = by-ref
 
 -- A scalar is its word; anything else of no words is not passed; anything
 -- else is a block (D447: by kind, so `Bool` = `unit + unit` is a block).
