@@ -24,7 +24,7 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 module Once.LinCore.VCode.Image.EveryInstruction (fmt : TargetNum) {FS : FrameSemantics} where
 
 open import Data.Nat using (ℕ; suc)
-open import Data.Bool using (true; false; if_then_else_)
+open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.Unit.Base using (⊤; tt)
 open import Data.List using (List; []; _∷_; _++_)
 import Data.List
@@ -72,9 +72,10 @@ allF-any p f = allC-any p (VFun.entry f) , Data.List.Relation.Unary.All.tabulate
 -- ★ the forms the emission writes
 ------------------------------------------------------------------------
 
-module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) where
+module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (free : EntryId → Bool) where
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro
-    using (module InFun; Loc; lr; ls; moveL; movesL; pmSeq; pmOK; regSig; kind; Kind; k-reg; k-mem; k-none; funC; funsC; progC; bufOf; frOf; colOf; usesF)
+    using (module InFun; Loc; lr; ls; moveL; movesL; pmSeq; pmOK; regSig; kind; Kind; k-reg; k-mem; k-none; bufOf; colOf; usesF)
+  open Once.LinCore.VCode.Compile.Emit.Emit.Prog fmt ldConst k ro free using (funC; funsC; progC; frOf)
 
   -- (`progC mainF fs` is its start, then this)
   tailOf : VFun ℕ → List (VFun ℕ) → AbstractTrace

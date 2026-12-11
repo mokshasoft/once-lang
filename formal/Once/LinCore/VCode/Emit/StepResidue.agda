@@ -24,7 +24,7 @@
 
 open import Data.Nat using (ℕ; _≤_)
 import Data.Nat
-open import Data.Bool.Base using (true; false)
+open import Data.Bool.Base using (Bool; true; false)
 open import Data.List.Base using (List; []; _∷_)
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (inj₁; inj₂)
@@ -40,7 +40,7 @@ open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Locations using (AtDynamic; AtStack)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
-open import Once.CCC.Label using (e-thunk)
+open import Once.CCC.Label using (e-thunk; EntryId)
 open import Once.Memory.HeapAddress using (offsetHL)
 import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Check.Soundness
@@ -63,9 +63,9 @@ open import Once.LinCore.VCode.Emit.Lit fmt using (module Rel)
 open import Once.LinCore.VCode.Emit.Stop fmt using (heap-same; NS; ldOut; heapOf)
 
 module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ))
-             (k : ℕ) (ro : RegOps) (image : AbstractTrace)
+             (k : ℕ) (ro : RegOps) (free : EntryId → Bool) (image : AbstractTrace)
              (I : Once.LinCore.VCode.Emit.RegisterResidue.Inst fmt {FS} ro) where
-  open Once.LinCore.VCode.Emit.Step.Steps fmt ans bw {FS} ldConst fr VP k ro image I using (HypI; FzD; stepLive; stepStop; obsRel)
+  open Once.LinCore.VCode.Emit.Step.Steps fmt ans bw {FS} ldConst fr VP k ro free image I using (HypI; FzD; stepLive; stepStop; obsRel)
   open FlatMachine {FS} using (FlatState; module FlatState)
   open FlatStepsAPI {FS} using (FlatSteps)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; Env; gets; set; outOf; named; run; withI; faultM; stepI)
@@ -79,14 +79,14 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   open MemOps {FS} using (readLoc)
 
   module ImageFacts (kg : k Data.Nat.≤ FrameSemantics.fs-gp FS) (lc : LitC) (mainF : VFun ℕ)
-                    (img : image ≡ Once.LinCore.VCode.Compile.Emit.Emit.progC fmt ldConst k ro mainF VP)
+                    (img : image ≡ Once.LinCore.VCode.Compile.Emit.Emit.Prog.progC fmt ldConst k ro free mainF VP)
                     (nu : Once.LinCore.VCode.Emit.ImageFacts.NamesU fmt {FS} (mainF ∷ VP))
-                    (frq : ∀ f → fr f ≡ Once.LinCore.VCode.Compile.Emit.Emit.frOf fmt ldConst k ro f)
+                    (frq : ∀ f → fr f ≡ Once.LinCore.VCode.Compile.Emit.Emit.Prog.frOf fmt ldConst k ro free f)
                     (pv : All (λ f → Once.LinCore.VCode.Check.Soundness.Valid.validF fmt ldConst k ro f ≡ true
                                      × Once.LinCore.VCode.Check.Soundness.callsF fmt VP f ≡ true
                                      × Once.LinCore.VCode.Check.Soundness.allIF fmt (Once.LinCore.VCode.Emit.Vop.VopShape.vopI fmt {FS} ldConst) f ≡ true
                                      × Once.LinCore.VCode.Check.Soundness.allSF fmt (FzD f) f ≡ true) VP) where
-    open Once.LinCore.VCode.Emit.StepImageFacts.Steps.ImageFacts fmt ans bw {FS} ldConst fr VP k ro image I kg lc mainF img nu frq pv
+    open Once.LinCore.VCode.Emit.StepImageFacts.Steps.ImageFacts fmt ans bw {FS} ldConst fr VP k ro free image I kg lc mainF img nu frq pv
       using (HypR; hypOf; calleeOfE)
 
     private

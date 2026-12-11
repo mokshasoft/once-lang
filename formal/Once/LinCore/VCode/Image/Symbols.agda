@@ -141,11 +141,12 @@ module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b �
   module IO = Once.LinCore.VCode.Image.Owed.P o FS slot-size word-eq bw ds f ldConst ld k ro es
   module IP = IO.IP
   module SG = IO.SG
-  open Once.LinCore.VCode.Image.SymbolsAny.F (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst ld k ro
+  open IP using (free)
+  open Once.LinCore.VCode.Image.SymbolsAny.F (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst ld k ro free
     using (FunOK; funNoLab; labsShape; entsShape; labsDst; entsDst; jumpsIn)
-  module EE = E ldConst ld k ro
-  open Once.LinCore.VCode.Image.EveryInstruction.Forms (fs-numerics FS) {FS} ldConst k ro using (QR; tailOf; progQ; progC-tail)
-  open Once.LinCore.VCode.Compile.Emit.Emit (fs-numerics FS) ldConst k ro using (funC; frOf)
+  module EE = E ldConst ld k ro free
+  open Once.LinCore.VCode.Image.EveryInstruction.Forms (fs-numerics FS) {FS} ldConst k ro free using (QR; tailOf; progQ; progC-tail)
+  open Once.LinCore.VCode.Compile.Emit.Emit.Prog (fs-numerics FS) ldConst k ro free using (funC; frOf)
   open IP using (VP; mainV)
 
   ----------------------------------------------------------------------

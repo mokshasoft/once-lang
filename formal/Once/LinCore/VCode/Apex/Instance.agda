@@ -75,7 +75,7 @@ module I {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   -- through the lowering when a record field's type is elaborated: past 3.5 GB in `VCode.Apex.BaseSimulation`)
   opaque
     fr : VFun ℕ → ℕ
-    fr = Once.LinCore.VCode.Compile.Emit.Emit.frOf (fs-numerics Mach) ldConst k ro
+    fr = Once.LinCore.VCode.Compile.Emit.Emit.Prog.frOf (fs-numerics Mach) ldConst k ro (λ _ → false)
 
     Pv : List (VFun ℕ)
     Pv = Once.LinCore.VCode.Sim.Owed.Function.F.Prog (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst fr wordOf
@@ -104,7 +104,7 @@ module I {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     arch rsig = record
       { rx       = Once.LinCore.VCode.Apex.OwedInstance.Rx.rx2 (fs-numerics Mach) (fs-ffi Mach) bw {Mach} (univ ds f) (ProgramW.ncty ds f (univ ds f) refl)
                      wordOf ldConst fr Pv k ro rsig
-      ; fr2      = Once.LinCore.VCode.Apex.OwedInstance.Fr.frOf-2 (fs-numerics Mach) (fs-ffi Mach) bw ldConst k ro
+      ; fr2      = Once.LinCore.VCode.Apex.OwedInstance.Fr.frOf-2 (fs-numerics Mach) (fs-ffi Mach) bw ldConst k ro (λ _ → false)
       ; litW     = Once.LinCore.VCode.Arm.ListSum.Literal.LL.litW Mach bw (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) fr Pv
       ; lit-out  = Once.LinCore.VCode.Arm.ListSum.Literal.LL.lit-out Mach bw (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) fr Pv
       ; lit-kept = Once.LinCore.VCode.Arm.ListSum.Literal.LL.lit-kept Mach bw (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) fr Pv
@@ -129,7 +129,7 @@ module I {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     o-start-log = Once.LinCore.VCode.Apex.OwedInstance.Start.o-start-log (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst fr wordOf Pv entry-frame entry-regs image
 
     o-fr : ∀ g → Once.LinCore.VCode.Machine.FrameCoversCode.F.Made (fs-numerics Mach) bw {Mach} ldConst fr g → VFun.frame g ≤ fr g
-    o-fr = Once.LinCore.VCode.Apex.OwedInstance.Fr.made-frOf (fs-numerics Mach) (fs-ffi Mach) bw ldConst k ro
+    o-fr = Once.LinCore.VCode.Apex.OwedInstance.Fr.made-frOf (fs-numerics Mach) (fs-ffi Mach) bw ldConst k ro (λ _ → false)
 
     o-made : All (Once.LinCore.VCode.Machine.FrameCoversCode.F.Made (fs-numerics Mach) bw {Mach} ldConst fr) Pv
     -- (D700: `made-prog`'s list is spelled over `VCode.Apex.OwedInstance.Made`'s module copies, `Pv` over `VCode.Sim.Owed.Function.F`'s;

@@ -18,6 +18,8 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 module Once.LinCore.VCode.Image.FramesRounded (fmt : TargetNum) {FS : FrameSemantics} where
 
 open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Bool.Base using (Bool; false; if_then_else_)
+open import Once.CCC.Label using (EntryId)
 open import Data.List.Base using (List; []; _∷_; _++_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.All.Properties using (++⁺; ++⁻)
@@ -37,9 +39,10 @@ import Once.LinCore.VCode.Emit.ImageFacts
 
 open FlatMachine {FS} using (fetch; fetch-All; entry-of?)
 
-module R (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) where
-  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (progC; funC; funsC; frOf; bufOf; colOf; usesF; module InFun)
-  module EE = E ldConst ld k ro
+module R (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) (free : EntryId → Bool) (nf : ∀ e → free e ≡ false) where
+  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (bufOf; colOf; usesF; module InFun)
+  open Once.LinCore.VCode.Compile.Emit.Emit.Prog fmt ldConst k ro free using (progC; funC; funsC; frOf; alignOf)
+  module EE = E ldConst ld k ro free
 
   private
     A = RegOps.align-1 ro
@@ -60,9 +63,10 @@ module R (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
     plains []       []       = []
     plains (v ∷ vs) (n ∷ ns) = plain v n ∷ plains vs ns
 
-    -- what a frame is, its entry's words counted
+    -- what a frame is, its entry's words counted (no function free: every frame rounded)
     round : ∀ f → Multiple (suc A) (VFun.retw f Data.Nat.Base.+ frOf f)
-    round f = Once.LinCore.VCode.Compile.FrameSize.round-aligned A (VFun.retw f) _
+    round f = subst (λ b → Multiple (suc (if b then 0 else A)) (VFun.retw f Data.Nat.Base.+ frOf f)) (nf (VFun.name f))
+                (Once.LinCore.VCode.Compile.FrameSize.round-aligned (alignOf f) (VFun.retw f) _)
 
     tl : ∀ {P : AbstractInstr → Set} {x xs} → All P (x ∷ xs) → All P xs
     tl (_ ∷ a) = a

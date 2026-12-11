@@ -55,7 +55,7 @@ module G {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ)
   -- ★ the image is the compiler's
   image≡ : IP.image ≡ Once.LinCore.Compile.ImageAndFile.imageV (fs-numerics FS) ro k ds f
   image≡ =
-    trans {i = IP.image} {j = Once.LinCore.VCode.Compile.Emit.Emit.progC (fs-numerics FS) Once.LinCore.Compile.Loader.ldConst k ro mainO progO}
+    trans {i = IP.image} {j = Once.LinCore.VCode.Compile.Emit.Emit.Prog.progC (fs-numerics FS) Once.LinCore.Compile.Loader.ldConst k ro IP.free mainO progO}
           {k = Once.LinCore.Compile.ImageAndFile.imageV (fs-numerics FS) ro k ds f}
-      (cong₂ (Once.LinCore.VCode.Compile.Emit.Emit.progC (fs-numerics FS) Once.LinCore.Compile.Loader.ldConst k ro) {IP.mainV} {mainO} {IP.VP} {progO} refl vp≡)
+      (cong₂ (Once.LinCore.VCode.Compile.Emit.Emit.Prog.progC (fs-numerics FS) Once.LinCore.Compile.Loader.ldConst k ro IP.free) {IP.mainV} {mainO} {IP.VP} {progO} refl vp≡)
       refl

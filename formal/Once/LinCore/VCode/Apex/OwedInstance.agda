@@ -42,7 +42,7 @@ open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
-open import Once.CCC.Label using (e-fn)
+open import Once.CCC.Label using (e-fn; EntryId)
 open import Once.SigOp.Info using (SigOpSem; mk-info')
 open import Once.Type using (fits-int)
 open import Data.List.Membership.Propositional using (_∈_)
@@ -80,8 +80,9 @@ import Once.LinCore.VCode.Arm.ListSum.Loop
 -- ★ o-fr: the emission's sizing covers a made function's reservation
 ------------------------------------------------------------------------
 
-module Fr (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) where
-  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (sizeC; sizeBs; sizeF; bufOf; frOf; bufI; maxN)
+module Fr (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (free : EntryId → Bool) where
+  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (sizeC; sizeBs; sizeF; bufOf; bufI; maxN)
+  open Once.LinCore.VCode.Compile.Emit.Emit.Prog fmt ldConst k ro free using (frOf)
 
   private
     if-le : ∀ (b : Bool) a r → (if b then suc a else 0) ≤ suc (a + r)
@@ -150,7 +151,7 @@ module Fr (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps
     -- the buffer's slot and the save slot, in the frame's need, and so in the rounded frame
     buf-le : ∀ g → suc (bufOf g) ≤ frOf g
     buf-le g = ≤-trans (m≤m+n (suc (bufOf g)) _)
-                       (Once.LinCore.VCode.Compile.FrameSize.round-≥ (RegOps.align-1 ro) (VFun.retw g) _)
+                       (Once.LinCore.VCode.Compile.FrameSize.round-≥ (Once.LinCore.VCode.Compile.Emit.Emit.Prog.alignOf fmt ldConst k ro free g) (VFun.retw g) _)
 
     top-le : ∀ g → suc (proj₂ (sizeF g)) ≤ frOf g
     top-le g = ≤-trans (s≤s (m≤n⊔m 1 (proj₂ (sizeF g)))) (buf-le g)

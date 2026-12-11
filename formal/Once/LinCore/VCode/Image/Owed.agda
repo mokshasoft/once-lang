@@ -112,7 +112,7 @@ module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b �
   module RR = Once.LinCore.VCode.Image.Refers.R (fs-numerics FS) (fs-ffi FS) bw {FS} U ncty
   module FB = Once.LinCore.VCode.Lowering.FindFunction.FB (fs-numerics FS) (fs-ffi FS) bw ds f {FS} ldConst VFun.frame
   open RR using (RI; OpK; CodeK; TrK)
-  open IP using (VP; mainV; image)
+  open IP using (VP; mainV; image; free)
 
   ----------------------------------------------------------------------
   -- ★ every instruction the lowering wrote: main's, every function's
@@ -288,8 +288,8 @@ module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b �
   SigIn : AbstractInstr → Set
   SigIn i = ∀ {A B} (si : SigOpInfo A B) → i ≡ instr-sigop si → Σ Sig λ s → s ∈ Univ.ops U × sig si ≡ opSig s (cmpOf s)
 
-  open Forms ldConst k ro using (QR; tailOf; progQ)
-  open E ldConst ld k ro using (litQ)
+  open Forms ldConst k ro free using (QR; tailOf; progQ)
+  open E ldConst ld k ro free using (litQ)
 
   private
     sig-at : ∀ s → OpK s → SigIn (instr-sigop (Sig.info s))

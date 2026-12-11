@@ -23,6 +23,7 @@
 
 {-# OPTIONS --guardedness #-}
 
+open import Data.Bool.Base using (false)
 open import Data.Nat.Base using (ℕ)
 open import Data.List.Base using (List)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong₂; trans)
@@ -115,21 +116,21 @@ module E {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics Mach) Γ)
 
   private
     -- the compiler's image, unfolded (`Compile.ImageAndFile.imageU`'s body; `Machine.Literals.ldConst` is `Compile.Loader.ldConst`)
-    toV : Once.LinCore.VCode.Compile.Emit.Emit.progC (fs-numerics Mach) (Once.LinCore.Machine.Literals.ldConst Mach Once.LinCore.Compile.Loader.bw) k ro mainO progO ≡ Once.LinCore.Compile.ImageAndFile.imageV (fs-numerics Mach) ro k ds f
+    toV : Once.LinCore.VCode.Compile.Emit.Emit.Prog.progC (fs-numerics Mach) (Once.LinCore.Machine.Literals.ldConst Mach Once.LinCore.Compile.Loader.bw) k ro (λ _ → false) mainO progO ≡ Once.LinCore.Compile.ImageAndFile.imageV (fs-numerics Mach) ro k ds f
     toV = refl
 
   -- ★ main in any spelling `m` (`ProgramV.mainV ds f V eV` in a module's copies: `U.mainV-univ`, its
   -- universe equation found by unification), with the instance's program
   image-eqM : ∀ (m : VFun ℕ) → m ≡ mainO
-            → Once.LinCore.VCode.Compile.Emit.Emit.progC (fs-numerics Mach) (Once.LinCore.Machine.Literals.ldConst Mach Once.LinCore.Compile.Loader.bw) k ro m (Once.LinCore.VCode.Apex.Instance.I.Pv Mach Once.LinCore.Compile.Loader.bw ds f k ro entry-frame entry-regs image) ≡ Once.LinCore.Compile.ImageAndFile.imageV (fs-numerics Mach) ro k ds f
+            → Once.LinCore.VCode.Compile.Emit.Emit.Prog.progC (fs-numerics Mach) (Once.LinCore.Machine.Literals.ldConst Mach Once.LinCore.Compile.Loader.bw) k ro (λ _ → false) m (Once.LinCore.VCode.Apex.Instance.I.Pv Mach Once.LinCore.Compile.Loader.bw ds f k ro entry-frame entry-regs image) ≡ Once.LinCore.Compile.ImageAndFile.imageV (fs-numerics Mach) ro k ds f
   image-eqM m em =
-    trans {i = Once.LinCore.VCode.Compile.Emit.Emit.progC (fs-numerics Mach) (Once.LinCore.Machine.Literals.ldConst Mach Once.LinCore.Compile.Loader.bw) k ro m (Once.LinCore.VCode.Apex.Instance.I.Pv Mach Once.LinCore.Compile.Loader.bw ds f k ro entry-frame entry-regs image)} {j = Once.LinCore.VCode.Compile.Emit.Emit.progC (fs-numerics Mach) (Once.LinCore.Machine.Literals.ldConst Mach Once.LinCore.Compile.Loader.bw) k ro mainO progO} {k = Once.LinCore.Compile.ImageAndFile.imageV (fs-numerics Mach) ro k ds f}
-          (cong₂ (Once.LinCore.VCode.Compile.Emit.Emit.progC (fs-numerics Mach) (Once.LinCore.Machine.Literals.ldConst Mach Once.LinCore.Compile.Loader.bw) k ro) {m} {mainO} {Once.LinCore.VCode.Apex.Instance.I.Pv Mach Once.LinCore.Compile.Loader.bw ds f k ro entry-frame entry-regs image} {progO} em (P.pv≡ Once.LinCore.Compile.Loader.bw ds f k ro entry-frame entry-regs image))
+    trans {i = Once.LinCore.VCode.Compile.Emit.Emit.Prog.progC (fs-numerics Mach) (Once.LinCore.Machine.Literals.ldConst Mach Once.LinCore.Compile.Loader.bw) k ro (λ _ → false) m (Once.LinCore.VCode.Apex.Instance.I.Pv Mach Once.LinCore.Compile.Loader.bw ds f k ro entry-frame entry-regs image)} {j = Once.LinCore.VCode.Compile.Emit.Emit.Prog.progC (fs-numerics Mach) (Once.LinCore.Machine.Literals.ldConst Mach Once.LinCore.Compile.Loader.bw) k ro (λ _ → false) mainO progO} {k = Once.LinCore.Compile.ImageAndFile.imageV (fs-numerics Mach) ro k ds f}
+          (cong₂ (Once.LinCore.VCode.Compile.Emit.Emit.Prog.progC (fs-numerics Mach) (Once.LinCore.Machine.Literals.ldConst Mach Once.LinCore.Compile.Loader.bw) k ro (λ _ → false)) {m} {mainO} {Once.LinCore.VCode.Apex.Instance.I.Pv Mach Once.LinCore.Compile.Loader.bw ds f k ro entry-frame entry-regs image} {progO} em (P.pv≡ Once.LinCore.Compile.Loader.bw ds f k ro entry-frame entry-regs image))
           toV
 
   -- ★★ the instance's image is the compiler's `--vcode` image of `ds`, `f`
   image-eq : ∀ V (eV : Once.LinCore.Image.Universe.univ (fs-numerics Mach) Once.LinCore.Compile.Loader.bw ds f ≡ V)
-           → Once.LinCore.VCode.Compile.Emit.Emit.progC (fs-numerics Mach) (Once.LinCore.Machine.Literals.ldConst Mach Once.LinCore.Compile.Loader.bw) k ro (Once.LinCore.VCode.Compile.Lower.ProgramV.mainV (fs-numerics Mach) Once.LinCore.Compile.Loader.bw ds f V eV) (Once.LinCore.VCode.Apex.Instance.I.Pv Mach Once.LinCore.Compile.Loader.bw ds f k ro entry-frame entry-regs image)
+           → Once.LinCore.VCode.Compile.Emit.Emit.Prog.progC (fs-numerics Mach) (Once.LinCore.Machine.Literals.ldConst Mach Once.LinCore.Compile.Loader.bw) k ro (λ _ → false) (Once.LinCore.VCode.Compile.Lower.ProgramV.mainV (fs-numerics Mach) Once.LinCore.Compile.Loader.bw ds f V eV) (Once.LinCore.VCode.Apex.Instance.I.Pv Mach Once.LinCore.Compile.Loader.bw ds f k ro entry-frame entry-regs image)
            ≡ Once.LinCore.Compile.ImageAndFile.imageV (fs-numerics Mach) ro k ds f
   image-eq V eV = image-eqM (Once.LinCore.VCode.Compile.Lower.ProgramV.mainV (fs-numerics Mach) Once.LinCore.Compile.Loader.bw ds f V eV) (U.mainV-univ Once.LinCore.Compile.Loader.bw ds f V eV)
 

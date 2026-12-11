@@ -27,6 +27,8 @@ module Once.LinCore.VCode.Image.AtProgram (o : CanonicalName) (FS : FrameSemanti
 open import Data.List.Base using (List; []; _∷_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.Maybe.Base using (just)
+open import Data.Bool.Base using (Bool; false)
+open import Once.CCC.Label using (EntryId)
 open import Data.Empty using (⊥)
 open import Data.Product.Base using (_,_)
 open import Once.CCC.Machine.SMCore using (AbstractInstr; AbstractTrace; RegOps; instr-load; instr-store; s-word; p-rec)
@@ -51,10 +53,6 @@ open FlatMachine {FS} using (fetch)
 module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps)
          (es : All (In.BIn (univ ds f)) (allK (univ ds f))) where
   module SG = Once.LinCore.VCode.Shape.Program.G (fs-numerics FS) (fs-ffi FS) bw {FS} ds f ldConst k ro es
-  module EM = Once.LinCore.VCode.Image.Emitted.Em o FS slot-size word-eq ldConst ld k ro
-  module EE = E ldConst ld k ro
-  open Once.LinCore.VCode.Compile.Emit.Emit (fs-numerics FS) ldConst k ro using (progC; frOf)
-  open Forms ldConst k ro using (tailOf)
 
   -- the program over the evidence, and main
   VP : List (VFun ℕ)
@@ -62,6 +60,18 @@ module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b �
 
   mainV : VFun ℕ
   mainV = ProgramV.mainV ds f (univ ds f) refl
+
+  -- ★ which functions are free, their frames not rounded (plan 0.111): none yet
+  free : EntryId → Bool
+  free _ = false
+
+  nf : ∀ e → free e ≡ false
+  nf _ = refl
+
+  module EM = Once.LinCore.VCode.Image.Emitted.Em o FS slot-size word-eq ldConst ld k ro free
+  module EE = E ldConst ld k ro free
+  open Once.LinCore.VCode.Compile.Emit.Emit.Prog (fs-numerics FS) ldConst k ro free using (progC; frOf)
+  open Forms ldConst k ro free using (tailOf)
 
   -- ★ the image, shaped at main's frame
   image : AbstractTrace
@@ -100,13 +110,13 @@ module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b �
           → RegOps.align-1 ro ≡ FrameSemantics.frame-align FS
           → Once.Adequacy.ArchCorrectness.FlatCore.RunContext.Emitted o FS slot-size word-eq image
   emitted LS LR SM ow al =
-    EM.emitted al mainV VP refl entered (vf SM (Owed.sizes-main ow) (Owed.tags-main ow) (Owed.codes-main ow))
+    EM.emitted nf al mainV VP refl entered (vf SM (Owed.sizes-main ow) (Owed.tags-main ow) (Owed.codes-main ow))
                (vfs VP (SG.all-shape-of LS LR) (Owed.sizes ow) (Owed.tags ow) (Owed.codes ow))
 
   -- ★ its frames rounded
   rounded : RegOps.align-1 ro ≡ FrameSemantics.frame-align FS
           → Once.CCC.Machine.LeafPoints.Rounded {FS} (FrameSemantics.frame-align FS) image
-  rounded al = EM.rounded al mainV VP refl entered
+  rounded al = EM.rounded nf al mainV VP refl entered
 
   -- ★ no record word (any emitted program)
   no-lrec : ∀ p w r → fetch image p ≡ just (instr-load (s-word (p-rec w)) r) → ⊥

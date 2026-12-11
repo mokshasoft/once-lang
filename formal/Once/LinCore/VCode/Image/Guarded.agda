@@ -168,9 +168,10 @@ tgt-nx bs nx l as t e = lt-false l nx (subst (l <_) e (blockAt-< bs l (proj₁ (
 -- ★★ AT THE EMISSION
 ------------------------------------------------------------------------
 
-module G (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) where
-  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; funC; funsC; progC; bufOf; frOf; colOf; usesF)
-  module EE = E ldConst ld k ro
+module G (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) (free : EntryId → Bool) where
+  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; bufOf; colOf; usesF)
+  open Once.LinCore.VCode.Compile.Emit.Emit.Prog fmt ldConst k ro free using (funC; funsC; progC; frOf)
+  module EE = E ldConst ld k ro free
 
   module In (owner : EntryId) (B fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
     open InFun owner B fb col us

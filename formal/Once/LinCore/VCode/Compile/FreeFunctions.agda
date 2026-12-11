@@ -1,0 +1,106 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+------------------------------------------------------------------------
+-- Once.LinCore.VCode.Compile.FreeFunctions — WHICH FUNCTIONS REACH NO EXTERNAL
+-- CALL (plan 0.111, the user 2026-12-11). Only an external call needs the stack
+-- pointer aligned (`Spec.ABI.Asks`), so only the frames of functions from which
+-- one is reachable are rounded (`Emit.Prog.frOf`). A FREE function makes no
+-- external call (internal SigOps, arithmetic, are fine) and no closure call
+-- (its code is not known), and directly calls only free functions; `main`, which
+-- the Host starts aligned, is never free.
+--
+-- Freeness is by NAME, as calls are: every function of a name must qualify.
+-- `freeSet` starts from every function but `main` and drops, until nothing
+-- changes, those whose code does not qualify against the set so far (the
+-- greatest such set). Then it CHECKS the set (`valid`); if the check fails it
+-- takes no function as free, which is the rounding of every frame. The proofs
+-- read the check only (`valid-freeSet`), never the search.
+------------------------------------------------------------------------
+
+open import Once.Spec.Numerics using (TargetNum)
+
+module Once.LinCore.VCode.Compile.FreeFunctions (fmt : TargetNum) where
+
+open import Data.Bool.Base using (Bool; true; false; not; _∧_; _∨_; if_then_else_)
+open import Data.List.Base using (List; []; _∷_; filterᵇ; map; length)
+open import Data.Bool.ListAction using (all; any)
+open import Data.Nat.Base using (ℕ; zero; suc)
+open import Data.Sum.Base using (inj₁; inj₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
+open import Once.CCC.Label using (EntryId; e-fn; _≡ᵇᴱ_)
+open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo; sigop-owner)
+open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
+open import Once.LinCore.VCode.Syntax fmt
+  using (VFun; module VFun; VBlock; module VBlock; VCode; VIns; _⨾_; jmp; brt; ret; leave; vop; vcall; vcallc)
+
+-- an internal SigOp (computed by the compiler's code, no call out)
+internal? : ∀ {A B} → SigOpInfo A B → Bool
+internal? si = by (sigop-owner (SigOpInfo.sem si))
+  where by : _ → Bool
+        by (inj₁ _) = true
+        by (inj₂ _) = false
+
+-- an instruction a free function may hold, against a set of free names
+freeV : (EntryId → Bool) → VIns ℕ → Bool
+freeV S (vop s _ _)        = internal? (Sig.info s)
+freeV S (vcall g _ _)      = S (e-fn g)
+freeV S (vcallc _ _ _ _)   = false
+{-# CATCHALL #-}
+freeV S _                  = true
+
+freeC : (EntryId → Bool) → VCode ℕ → Bool
+freeC S (i ⨾ c)             = freeV S i ∧ freeC S c
+freeC S (jmp _ _)           = true
+freeC S (brt _ _ _ _ _)     = true
+freeC S (ret _)             = true
+freeC S leave               = true
+
+freeF : (EntryId → Bool) → VFun ℕ → Bool
+freeF S f = freeC S (VFun.entry f) ∧ all (λ b → freeC S (VBlock.body b)) (VFun.blocks f)
+
+-- ★ the check: main is not free, and every function of a free name qualifies
+valid : (EntryId → Bool) → VFun ℕ → List (VFun ℕ) → Bool
+valid S mainF fs = not (S (VFun.name mainF)) ∧ all (λ f → not (S (VFun.name f)) ∨ freeF S f) (mainF ∷ fs)
+
+-- a name in a list
+mem : List EntryId → EntryId → Bool
+mem xs x = any (_≡ᵇᴱ x) xs
+
+-- the search: drop the names some function of which does not qualify, as often as there are functions
+private
+  step : VFun ℕ → List (VFun ℕ) → List EntryId → List EntryId
+  step mainF fs L = filterᵇ (λ x → all (λ f → not (VFun.name f ≡ᵇᴱ x) ∨ freeF (mem L) f) (mainF ∷ fs)) L
+
+  iter : ℕ → VFun ℕ → List (VFun ℕ) → List EntryId → List EntryId
+  iter zero    mainF fs L = L
+  iter (suc n) mainF fs L = iter n mainF fs (step mainF fs L)
+
+  candidate : VFun ℕ → List (VFun ℕ) → EntryId → Bool
+  candidate mainF fs =
+    mem (iter (suc (length fs)) mainF fs (filterᵇ (λ x → not (x ≡ᵇᴱ VFun.name mainF)) (map VFun.name fs)))
+
+  none : EntryId → Bool
+  none _ = false
+
+  pick : Bool → (EntryId → Bool) → EntryId → Bool
+  pick true  S = S
+  pick false S = none
+
+-- ★ the free names: the search's, if they check
+freeSet : VFun ℕ → List (VFun ℕ) → EntryId → Bool
+freeSet mainF fs = pick (valid (candidate mainF fs) mainF fs) (candidate mainF fs)
+
+private
+  -- no name free: every function qualifies vacuously
+  none-all : ∀ (fs : List (VFun ℕ)) → all (λ f → not (none (VFun.name f)) ∨ freeF none f) fs ≡ true
+  none-all []       = refl
+  none-all (f ∷ fs) = none-all fs
+
+  picked : ∀ mainF fs b → valid (candidate mainF fs) mainF fs ≡ b → valid (pick b (candidate mainF fs)) mainF fs ≡ true
+  picked mainF fs true  e = e
+  picked mainF fs false e = none-all fs
+
+-- ★★ the set checks
+valid-freeSet : ∀ mainF fs → valid (freeSet mainF fs) mainF fs ≡ true
+valid-freeSet mainF fs = picked mainF fs (valid (candidate mainF fs) mainF fs) refl

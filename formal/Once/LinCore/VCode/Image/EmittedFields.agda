@@ -26,6 +26,7 @@ module Once.LinCore.VCode.Image.EmittedFields (fmt : TargetNum) {FS : FrameSeman
 open import Data.Nat using (ℕ; zero; suc; _≤_)
 import Data.Nat
 open import Data.Bool.Base using (Bool; true; false; _∧_)
+open import Once.CCC.Label using (EntryId)
 open import Data.Bool.ListAction using (all)
 open import Data.Unit.Base using (⊤; tt)
 open import Data.Empty using (⊥; ⊥-elim)
@@ -145,9 +146,9 @@ callsAllF VP f e =
 -- ★★ AT THE EMISSION
 ------------------------------------------------------------------------
 
-module E (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) where
-  open Forms ldConst k ro using (QR; tailOf; progQ)
-  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (progC; frOf)
+module E (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) (free : EntryId → Bool) where
+  open Forms ldConst k ro free using (QR; tailOf; progQ)
+  open Once.LinCore.VCode.Compile.Emit.Emit.Prog fmt ldConst k ro free using (progC; frOf)
 
   -- a literal's load, by its form
   litQ : ∀ {Q : AbstractInstr → Set} → (∀ {A} (p : FitsInReg A) (x : LitPayload p) → Q (instr-load-const p x)) → ∀ {b} (v : Lit b) → Q (ldConst v)
@@ -226,7 +227,7 @@ module E (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
   em-tags mainF fs tm tfs = tt ∷ progQ QT mainF fs tm tfs
 
   -- the call's scan, by `VCode.Emit.ImageFacts.Entries` (`fr`: any frame, `findFn`'s is not read)
-  module EN = Once.LinCore.VCode.Emit.ImageFacts.Entries fmt {FS} ldConst k ro ldNE VFun.frame
+  module EN = Once.LinCore.VCode.Emit.ImageFacts.Entries fmt {FS} ldConst k ro free ldNE VFun.frame
 
   found : ∀ mainF VP q {F} → lookupF VP q ≡ just F → Σ ℕ λ j → find-entry (progC mainF VP) q ≡ just j
   found mainF VP q {F} e =
