@@ -33,7 +33,7 @@ open import Once.Arith.Type using (NumType; NInt; NFloat)
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.CoreOpt.Recognise.Entry using (Gen; g-head; g-lit)
 open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (MonoidFold; mfold; monoidFold?; monoidWhy; Reason; not-word-list; result-not-head;
-  alg-unreadable; nil-not-constant; tail-unused; tail-twice; not-op; op-not-monoid; lent-no-arm)
+  alg-unreadable; nil-not-constant; tail-unused; tail-twice; not-op; op-not-monoid; case-not-arm; lent-no-arm)
 
 ------------------------------------------------------------------------
 -- 1. Verdicts, and the choice
@@ -108,6 +108,7 @@ showReason tail-unused       = "tail unused"
 showReason tail-twice        = "tail used twice"
 showReason not-op            = "not an op of the head and the tail"
 showReason (op-not-monoid s) = "op not a monoid: " ++ opS (SigOpInfo.name (Sig.info s)) (SigOpInfo.sem (Sig.info s))
+showReason case-not-arm      = "case arm not the tail or its own head"
 showReason lent-no-arm       = "lent fold: no lent arm"
 
 -- `forward-monoid(OP[, g=const K][, nil=C])`: the op as the surface writes it; `g` when the cons

@@ -21,7 +21,7 @@ open import Once.Spec.Numerics using (TargetNum)
 
 module Once.LinCore.CoreOpt.Recognise.Monoid (fmt : TargetNum) where
 
-open import Data.Bool using (Bool; true; false; _∧_; _∨_)
+open import Data.Bool using (Bool; true; false; _∧_; _∨_; not)
 open import Data.Maybe using (Maybe; just; nothing; _<∣>_; _>>=_)
 import Data.Maybe
 open import Data.Product using (_×_; _,_; proj₂)
@@ -126,6 +126,77 @@ monoidFold? : ∀ {Γ E A} (ds : Defs Γ) (F : LF) → Tm Γ E (LF∙ F A) A →
 monoidFold? {A = A} ds F alg = readAt (headBase F) (isInt A) (nilNF ds F alg) (consNF ds F alg)
 
 ------------------------------------------------------------------------
+-- 2b. ★ THE CASE FORM (S6a; design §4.2): a list of `Unit + Unit` folded into `Unit + Unit` by a
+-- case on the head. Each of the head's two tags is put in turn (D764 (3)): one arm's normal form is
+-- the folded tail, the other's its own head's tag. That tag is the monoid's zero `z`, the other the
+-- unit: `z = false` (`inl`) is `and`, `z = true` (`inr`) is `or`. The nil layer is a tag.
+------------------------------------------------------------------------
+
+-- a list of `Unit + Unit`'s layer, and the type (one level a test: `MonoidInversion` inverts each)
+isKone isIdf isBoolF isBoolLayer isBoolList : LF → Bool
+isKone Kone = true
+{-# CATCHALL #-}
+isKone _ = false
+
+isIdf Idf = true
+{-# CATCHALL #-}
+isIdf _ = false
+
+isBoolF (F ⊕f G) = isKone F ∧ isKone G
+{-# CATCHALL #-}
+isBoolF _ = false
+
+isBoolLayer (F ⊗f G) = isBoolF F ∧ isIdf G
+{-# CATCHALL #-}
+isBoolLayer _ = false
+
+isBoolList (F ⊕f G) = isKone F ∧ isBoolLayer G
+{-# CATCHALL #-}
+isBoolList _ = false
+
+isOne isBool : LTy → Bool
+isOne One = true
+{-# CATCHALL #-}
+isOne _ = false
+
+isBool (A ⊕t B) = isOne A ∧ isOne B
+{-# CATCHALL #-}
+isBool _ = false
+
+-- a tag, symbolically (`false` is `inl`, `true` is `inr`, as Once's `Bool`)
+tagSV : Bool → SV
+tagSV false = sv-inl sv-unit
+tagSV true  = sv-inr sv-unit
+
+-- the tag `t`'s normal form
+isTag : Bool → SV → Bool
+isTag t (sv-inl sv-unit) = not t
+isTag t (sv-inr sv-unit) = t
+{-# CATCHALL #-}
+isTag _ _ = false
+
+-- a normal form that is a tag
+tagOf : SV → Maybe Bool
+tagOf v = whenB (isTag false v) (just false) <∣> whenB (isTag true v) (just true)
+
+-- the two arms' normal forms (the head `inl`'s, the head `inr`'s): the zero's arm its own tag, the
+-- other the tail
+zeroOf : SV → SV → Maybe Bool
+zeroOf r₀ r₁ = whenB (isTag false r₀ ∧ isTail r₁) (just false) <∣> whenB (isTail r₀ ∧ isTag true r₁) (just true)
+
+-- the cons layer's normal form at the head's tag `t`
+consAt : ∀ {Γ E A} (ds : Defs Γ) (F : LF) → Tm Γ E (LF∙ F A) A → Bool → Maybe SV
+consAt {E = E} ds F alg t = normal ds alg (envOf E) (sv-inr (sv-pair (tagSV t) (sv-var 1)))
+
+-- the nil's tag, and the zero
+caseOf : Maybe SV → Maybe SV → Maybe SV → Maybe (Bool × Bool)
+caseOf n r₀ r₁ = m2 _,_ (n >>= tagOf) (r₀ >>= λ a → r₁ >>= λ b → zeroOf a b)
+
+-- ★ the case form's reader: the nil's tag and the zero
+caseFold? : ∀ {Γ E A} (ds : Defs Γ) (F : LF) → Tm Γ E (LF∙ F A) A → Maybe (Bool × Bool)
+caseFold? {A = A} ds F alg = whenB (isBoolList F ∧ isBool A) (caseOf (nilNF ds F alg) (consAt ds F alg false) (consAt ds F alg true))
+
+------------------------------------------------------------------------
 -- 3. Why a fold is not read (design §4.3)
 ------------------------------------------------------------------------
 
@@ -139,6 +210,7 @@ data Reason : Set where
   tail-twice       : Reason         -- … reads it more than once
   not-op           : Reason         -- … is not an op of the head (or a literal) and the tail
   op-not-monoid    : Sig → Reason   -- … is an op of them, not one of the table
+  case-not-arm     : Reason         -- (case form) an arm is neither the tail nor its own head's tag
   lent-no-arm      : Reason         -- a lent fold: no lent arm yet (S6b)
 
 private
@@ -187,6 +259,45 @@ private
   listWhy : Maybe Base → LTy → Maybe SV → Maybe SV → Reason
   listWhy nothing  A n c = not-word-list
   listWhy (just b) A n c = readWhy (sameTy b A) n (c >>= λ v → Data.Maybe.map (λ r → v , proj₂ r) (reads cap v cap))
+
+  -- the case form (§4.3 per form): (5) the tail read at most once in each arm and in one arm at least,
+  -- (6) the shape
+  armsWhy : ℕ → ℕ → Reason
+  armsWhy (suc (suc _)) t₁            = tail-twice
+  armsWhy zero          (suc (suc _)) = tail-twice
+  armsWhy (suc zero)    (suc (suc _)) = tail-twice
+  armsWhy zero          zero          = tail-unused
+  armsWhy zero          (suc zero)    = case-not-arm
+  armsWhy (suc zero)    zero          = case-not-arm
+  armsWhy (suc zero)    (suc zero)    = case-not-arm
+
+  -- (4): the nil a tag
+  caseNilWhy : Bool → ℕ → ℕ → Reason
+  caseNilWhy true  t₀ t₁ = armsWhy t₀ t₁
+  caseNilWhy false t₀ t₁ = nil-not-constant
+
+  -- an arm's normal form, its tail reads counted
+  withTail : Maybe SV → Maybe (SV × ℕ)
+  withTail c = c >>= λ v → Data.Maybe.map (λ r → v , proj₂ (proj₂ r)) (reads cap v cap)
+
+  isTagAny : SV → Bool
+  isTagAny v = isTag false v ∨ isTag true v
+
+  -- (3): the nil and both arms read
+  caseReadWhy : Maybe SV → Maybe (SV × ℕ) → Maybe (SV × ℕ) → Reason
+  caseReadWhy (just n) (just (_ , t₀)) (just (_ , t₁)) = caseNilWhy (isTagAny n) t₀ t₁
+  caseReadWhy (just n) (just _)        nothing         = alg-unreadable
+  caseReadWhy (just n) nothing         _               = alg-unreadable
+  caseReadWhy nothing  _               _               = alg-unreadable
+
+  -- (2): the result the head's type
+  boolWhy : Bool → Maybe SV → Maybe SV → Maybe SV → Reason
+  boolWhy true  n r₀ r₁ = caseReadWhy n (withTail r₀) (withTail r₁)
+  boolWhy false n r₀ r₁ = result-not-head
+
+-- ★ why `caseFold?` does not read a list of `Unit + Unit`'s fold
+caseWhy : ∀ {Γ E A} (ds : Defs Γ) (F : LF) → Tm Γ E (LF∙ F A) A → Reason
+caseWhy {A = A} ds F alg = boolWhy (isBool A) (nilNF ds F alg) (consAt ds F alg false) (consAt ds F alg true)
 
 -- ★ why `monoidFold?` does not read a fold (when it does, this is never looked at)
 monoidWhy : ∀ {Γ E A} (ds : Defs Γ) (F : LF) → Tm Γ E (LF∙ F A) A → Reason

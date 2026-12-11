@@ -15,14 +15,14 @@ open import Once.Spec.Numerics using (TargetNum)
 
 module Once.LinCore.CoreOpt.Recognise.MonoidInversion (fmt : TargetNum) where
 
-open import Data.Bool.Base using (Bool; true; false; _∧_)
+open import Data.Bool.Base using (Bool; true; false; _∧_; not; if_then_else_)
 open import Data.Integer.Base using (ℤ)
 open import Data.Maybe.Base using (Maybe; just; nothing; _<∣>_; _>>=_)
 open import Data.Nat.Base using (zero; suc)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Function.Base using (case_of_)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong; cong₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong; cong₂; trans)
 open import Once.LinCore.Core.FlatTypes using (Base; int; float)
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.CoreOpt.Rewrite fmt using (isAdd; m2)
@@ -262,3 +262,183 @@ monoidFold-inv {A = A} ds F alg q = go (headBase F) refl q
       let (i , q″) = whenB-inv (isInt A) q′
       in read-inv F alg b (headBase-inv F e) (isInt-true A i) q″
     go nothing e ()
+
+------------------------------------------------------------------------
+-- 3. ★ THE CASE FORM (S6a): `caseFold? ds F alg ≡ just (c , z)` says `F` is a list of `Unit + Unit`,
+-- the result one, the nil's normal form the tag `c`, the zero's arm its own tag `z`, the other's the
+-- folded tail (`CaseAlg`)
+------------------------------------------------------------------------
+
+-- the layer of a list of `Unit + Unit`, and the type
+BLIST : LF
+BLIST = Kone ⊕f ((Kone ⊕f Kone) ⊗f Idf)
+
+BOOL : LTy
+BOOL = One ⊕t One
+
+-- ★ what the case reader read off the algebra
+record CaseAlg {Γ E} (ds : Defs Γ) (alg : Tm Γ E (LF∙ BLIST BOOL) BOOL) (c z : Bool) : Set where
+  field
+    nilS  : nilNF ds BLIST alg ≡ just (tagSV c)
+    zeroS : consAt ds BLIST alg z ≡ just (tagSV z)
+    unitS : consAt ds BLIST alg (not z) ≡ just (sv-var 1)
+
+data CaseInv {Γ E} (ds : Defs Γ) : ∀ F {A} → Tm Γ E (LF∙ F A) A → Bool → Bool → Set where
+  case-inv : ∀ {alg c z} → CaseAlg ds alg c z → CaseInv ds BLIST {BOOL} alg c z
+
+private
+  isKone-inv : ∀ F → isKone F ≡ true → F ≡ Kone
+  isKone-inv Kone q = refl
+  isKone-inv Idf ()
+  isKone-inv Kzero ()
+  isKone-inv (Kb b) ()
+  isKone-inv (Kμ F) ()
+  isKone-inv (F ⊕f G) ()
+  isKone-inv (F ⊗f G) ()
+
+  isIdf-inv : ∀ F → isIdf F ≡ true → F ≡ Idf
+  isIdf-inv Idf q = refl
+  isIdf-inv Kone ()
+  isIdf-inv Kzero ()
+  isIdf-inv (Kb b) ()
+  isIdf-inv (Kμ F) ()
+  isIdf-inv (F ⊕f G) ()
+  isIdf-inv (F ⊗f G) ()
+
+  isBoolF-inv : ∀ F → isBoolF F ≡ true → F ≡ (Kone ⊕f Kone)
+  isBoolF-inv (F ⊕f G) q = cong₂ _⊕f_ (isKone-inv F (proj₁ (∧-inv (isKone F) q))) (isKone-inv G (proj₂ (∧-inv (isKone F) q)))
+  isBoolF-inv Idf ()
+  isBoolF-inv Kone ()
+  isBoolF-inv Kzero ()
+  isBoolF-inv (Kb b) ()
+  isBoolF-inv (Kμ F) ()
+  isBoolF-inv (F ⊗f G) ()
+
+  isBoolLayer-inv : ∀ F → isBoolLayer F ≡ true → F ≡ ((Kone ⊕f Kone) ⊗f Idf)
+  isBoolLayer-inv (F ⊗f G) q = cong₂ _⊗f_ (isBoolF-inv F (proj₁ (∧-inv (isBoolF F) q))) (isIdf-inv G (proj₂ (∧-inv (isBoolF F) q)))
+  isBoolLayer-inv Idf ()
+  isBoolLayer-inv Kone ()
+  isBoolLayer-inv Kzero ()
+  isBoolLayer-inv (Kb b) ()
+  isBoolLayer-inv (Kμ F) ()
+  isBoolLayer-inv (F ⊕f G) ()
+
+  isBoolList-inv : ∀ F → isBoolList F ≡ true → F ≡ BLIST
+  isBoolList-inv (F ⊕f G) q = cong₂ _⊕f_ (isKone-inv F (proj₁ (∧-inv (isKone F) q))) (isBoolLayer-inv G (proj₂ (∧-inv (isKone F) q)))
+  isBoolList-inv Idf ()
+  isBoolList-inv Kone ()
+  isBoolList-inv Kzero ()
+  isBoolList-inv (Kb b) ()
+  isBoolList-inv (Kμ F) ()
+  isBoolList-inv (F ⊗f G) ()
+
+  isOne-inv : ∀ A → isOne A ≡ true → A ≡ One
+  isOne-inv One q = refl
+  isOne-inv Zero ()
+  isOne-inv (A ⊗t B) ()
+  isOne-inv (A ⊕t B) ()
+  isOne-inv (Ct l X) ()
+  isOne-inv (Fn k g A B) ()
+  isOne-inv (Nu F) ()
+  isOne-inv (μt F) ()
+  isOne-inv (Bt b) ()
+
+  isBool-inv : ∀ A → isBool A ≡ true → A ≡ BOOL
+  isBool-inv (A ⊕t B) q = cong₂ _⊕t_ (isOne-inv A (proj₁ (∧-inv (isOne A) q))) (isOne-inv B (proj₂ (∧-inv (isOne A) q)))
+  isBool-inv One ()
+  isBool-inv Zero ()
+  isBool-inv (A ⊗t B) ()
+  isBool-inv (Ct l X) ()
+  isBool-inv (Fn k g A B) ()
+  isBool-inv (Nu F) ()
+  isBool-inv (μt F) ()
+  isBool-inv (Bt b) ()
+
+  isTag-inv : ∀ t v → isTag t v ≡ true → v ≡ tagSV t
+  isTag-inv false (sv-inl sv-unit) q = refl
+  isTag-inv true  (sv-inl sv-unit) ()
+  isTag-inv true  (sv-inr sv-unit) q = refl
+  isTag-inv false (sv-inr sv-unit) ()
+  isTag-inv t (sv-inl (sv-pair _ _)) ()
+  isTag-inv t (sv-inl (sv-inl _)) ()
+  isTag-inv t (sv-inl (sv-inr _)) ()
+  isTag-inv t (sv-inl (sv-var _)) ()
+  isTag-inv t (sv-inl (sv-lit _)) ()
+  isTag-inv t (sv-inl (sv-op _ _)) ()
+  isTag-inv t (sv-inl (sv-lam1 _ _ _)) ()
+  isTag-inv t (sv-inl (sv-lamω _ _ _)) ()
+  isTag-inv t (sv-inl (sv-lamωᶜ _ _ _)) ()
+  isTag-inv t (sv-inl (sv-ct _)) ()
+  isTag-inv t (sv-inr (sv-pair _ _)) ()
+  isTag-inv t (sv-inr (sv-inl _)) ()
+  isTag-inv t (sv-inr (sv-inr _)) ()
+  isTag-inv t (sv-inr (sv-var _)) ()
+  isTag-inv t (sv-inr (sv-lit _)) ()
+  isTag-inv t (sv-inr (sv-op _ _)) ()
+  isTag-inv t (sv-inr (sv-lam1 _ _ _)) ()
+  isTag-inv t (sv-inr (sv-lamω _ _ _)) ()
+  isTag-inv t (sv-inr (sv-lamωᶜ _ _ _)) ()
+  isTag-inv t (sv-inr (sv-ct _)) ()
+  isTag-inv t sv-unit ()
+  isTag-inv t (sv-pair _ _) ()
+  isTag-inv t (sv-var _) ()
+  isTag-inv t (sv-lit _) ()
+  isTag-inv t (sv-op _ _) ()
+  isTag-inv t (sv-lam1 _ _ _) ()
+  isTag-inv t (sv-lamω _ _ _) ()
+  isTag-inv t (sv-lamωᶜ _ _ _) ()
+  isTag-inv t (sv-ct _) ()
+
+  tagOf-inv : ∀ v {c} → tagOf v ≡ just c → v ≡ tagSV c
+  tagOf-inv v q =
+    case orElse-inv (whenB (isTag false v) (just false)) (whenB (isTag true v) (just true)) q of λ where
+      (inj₁ q₁) → case whenB-inv (isTag false v) q₁ of λ where
+        (e , refl) → isTag-inv false v e
+      (inj₂ q₂) → case whenB-inv (isTag true v) q₂ of λ where
+        (e , refl) → isTag-inv true v e
+
+  -- the two arms read: the zero's its own tag, the other the tail
+  zeroOf-inv : ∀ a b {z} → zeroOf a b ≡ just z → (if z then b else a) ≡ tagSV z × (if z then a else b) ≡ sv-var 1
+  zeroOf-inv a b q =
+    case orElse-inv (whenB (isTag false a ∧ isTail b) (just false)) (whenB (isTail a ∧ isTag true b) (just true)) q of λ where
+      (inj₁ q₁) → case whenB-inv (isTag false a ∧ isTail b) q₁ of λ where
+        (e , refl) → isTag-inv false a (proj₁ (∧-inv (isTag false a) e)) , isTail-inv b (proj₂ (∧-inv (isTag false a) e))
+      (inj₂ q₂) → case whenB-inv (isTail a ∧ isTag true b) q₂ of λ where
+        (e , refl) → isTag-inv true b (proj₂ (∧-inv (isTail a) e)) , isTail-inv a (proj₁ (∧-inv (isTail a) e))
+
+  -- an arm's normal form, by the head's tag
+  armAt : ∀ {Γ E A} (ds : Defs Γ) F (alg : Tm Γ E (LF∙ F A) A) z → consAt ds F alg z ≡ (if z then consAt ds F alg true else consAt ds F alg false)
+  armAt ds F alg false = refl
+  armAt ds F alg true  = refl
+
+  armNot : ∀ {Γ E A} (ds : Defs Γ) F (alg : Tm Γ E (LF∙ F A) A) z → consAt ds F alg (not z) ≡ (if z then consAt ds F alg false else consAt ds F alg true)
+  armNot ds F alg false = refl
+  armNot ds F alg true  = refl
+
+  -- the arms' reading, over the two normal forms as variables
+  arms-inv : ∀ (m₀ m₁ : Maybe SV) {z} → (m₀ >>= λ a → m₁ >>= λ b → zeroOf a b) ≡ just z
+           → (if z then m₁ else m₀) ≡ just (tagSV z) × (if z then m₀ else m₁) ≡ just (sv-var 1)
+  arms-inv (just a) (just b) {false} q = cong just (proj₁ (zeroOf-inv a b q)) , cong just (proj₂ (zeroOf-inv a b q))
+  arms-inv (just a) (just b) {true}  q = cong just (proj₁ (zeroOf-inv a b q)) , cong just (proj₂ (zeroOf-inv a b q))
+  arms-inv (just a) nothing ()
+  arms-inv nothing m₁ ()
+
+  caseOf-inv : ∀ {Γ E} {ds : Defs Γ} (alg : Tm Γ E (LF∙ BLIST BOOL) BOOL) {c z}
+             → caseOf (nilNF ds BLIST alg) (consAt ds BLIST alg false) (consAt ds BLIST alg true) ≡ just (c , z) → CaseAlg ds alg c z
+  caseOf-inv {ds = ds} alg {c} {z} q =
+    case m2-inv (nilNF ds BLIST alg >>= tagOf) (consAt ds BLIST alg false >>= λ a → consAt ds BLIST alg true >>= λ b → zeroOf a b) q of λ where
+      (c′ , z′ , qn , qz , refl) →
+        case bind-inv (nilNF ds BLIST alg) qn of λ where
+          (n , en , tn) → record
+            { nilS  = trans en (cong just (tagOf-inv n tn))
+            ; zeroS = trans (armAt ds BLIST alg z) (proj₁ (arms-inv (consAt ds BLIST alg false) (consAt ds BLIST alg true) qz))
+            ; unitS = trans (armNot ds BLIST alg z) (proj₂ (arms-inv (consAt ds BLIST alg false) (consAt ds BLIST alg true) qz)) }
+
+-- ★ what `caseFold?` accepts: a list of `Unit + Unit` folded into one, by a case-form algebra
+caseFold-inv : ∀ {Γ E A} (ds : Defs Γ) F (alg : Tm Γ E (LF∙ F A) A) {c z} → caseFold? ds F alg ≡ just (c , z) → CaseInv ds F alg c z
+caseFold-inv {A = A} ds F alg q =
+  case whenB-inv (isBoolList F ∧ isBool A) q of λ where
+    (e , q′) → go (isBoolList-inv F (proj₁ (∧-inv (isBoolList F) e))) (isBool-inv A (proj₂ (∧-inv (isBoolList F) e))) q′
+  where
+    go : ∀ {c z} → F ≡ BLIST → A ≡ BOOL → caseOf (nilNF ds F alg) (consAt ds F alg false) (consAt ds F alg true) ≡ just (c , z) → CaseInv ds F alg c z
+    go refl refl q′ = case-inv (caseOf-inv alg q′)
