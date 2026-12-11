@@ -127,7 +127,7 @@ module Calls {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open import Once.LinCore.LowerSimE {FS}
     using (CallIn; module CallIn; call-in; call-in-v; callee-frame; callee-≢; CallOut; module CallOutA; caller-win)
   open CallOutA using (co-slots; co-pc; co-halt)
-  open CallIn using (ci-frame; ci-saved; ci-slots; ci-ret; ci-pc; ci-in; ci-s₁; ci-s₂; ci-other; ci-heap; ci-next; ci-size; ci-freed; ci-halt; ci-log)
+  open CallIn using (ci-frame; ci-saved; ci-slots; ci-ret; ci-pc; ci-in; ci-io; ci-s₁; ci-s₂; ci-other; ci-heap; ci-next; ci-size; ci-freed; ci-halt; ci-log)
   open import Once.LinCore.Moves {FS}
     using (Seg; Seg-++ˡ; slot; Fr; InFr; infr; sub-in; Ran; module Ran; module Keep; r-inb; inb-pt; keep-freed-eq)
   open Ran using (r-keep; r-pc; r-next; r-old)
@@ -328,7 +328,7 @@ module Calls {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         where
           fin : Σ FlatState (λ fs₁ → FlatSteps image 7 fs fs₁
                   × CallIn fs fs₁ area b (sv₁ φ′) (sv₂ φ′) q (suc (suc (suc (fpc fs)))) (SV-Ptr (AtStack cf area))) → Goal
-          fin (fs₁ , st₁ , CI) = fin₂ (enter-n image fs₁ φ′ cf area (M ∸ wsz A) wa ne₁ (ci-in CI) pa₁ sa₁
+          fin (fs₁ , st₁ , CI) = fin₂ (enter-n image fs₁ φ′ cf area (M ∸ wsz A) wa ne₁ (ci-in CI) (ci-io CI) pa₁ sa₁
                                          (arg-win fs fs₁ (budget φ) (ws S) (wsz A) (M ∸ wsz A) area (ci-saved CI) bsl eq (≤-trans (Rel.CfgW.c-sfit C) (m≤n+m (OP φ) (EP φ)))) seg₂ h₁
                                          (b≤ent φ′ (ci-slots CI))
                                          (proj₂ (K.shape-fits p whole)))
@@ -475,7 +475,7 @@ module Calls {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                     × CallIn fs fs₁ area b (sv₁ φ′) (sv₂ φ′) q (suc (suc (suc (suc (fpc fs))))) (SV-Ptr (AtStack cf (ws Es))))
                 → IntoV s es a fs
             fin (fs₁ , st₁ , CI) =
-              fin₂ (enter-j image fs₁ φ′ cf area (M ∸ wsz A) (ws Es) (sv₂ φ′) we wa ne₁ (ci-in CI) sv₂-at
+              fin₂ (enter-j image fs₁ φ′ cf area (M ∸ wsz A) (ws Es) (sv₂ φ′) we wa ne₁ (ci-in CI) (ci-io CI) sv₂-at
                       (Data.Nat.Properties.n≤1+n (budget φ′)) pa₁ sa₁ pe₁ se₁
                       (arg-win fs fs₁ (budget C.φ) (ws S) (wsz A) (M ∸ wsz A) area (ci-saved CI) (subst (budget C.φ ≤_) (sym (h-slots H)) (Data.Nat.Properties.m≤n⇒m≤1+n (Data.Nat.Properties.n≤1+n (budget C.φ)))) (area-at (budget C.φ) (wsz A) (wsz B) (ws S) fitsB fitsB′) fitsB)
                       (λ k k< → caller-win (falloc fs₁) cf (AllocState.frame-slots (falloc fs)) (AllocState.saved-frames (falloc fs)) _ (ci-saved CI)

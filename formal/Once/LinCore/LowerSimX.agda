@@ -167,7 +167,7 @@ module SimX {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
                                    (Data.Nat.Properties.+-identityʳ (k + 0))) ex
           fin₂ : Σ FlatState (λ fs₂ → FlatSteps prog (ln wL) fs₁ fs₂ × MovedP fs₁ fs₂ loc 0 sc wL) → Goal
           fin₂ (fs₂ , st₂ , P) =
-            fin₃ (mvSP-run prog fs₂ loc src 0 wL s₂ h₂ (MovedP.p-in P) refl def₂ (λ k _ → refl) ib₂ nf₂ (λ k k′ _ _ ()) (infr Bf₂ src≤B))
+            fin₃ (mvSP-run prog fs₂ loc src 0 wL s₂ h₂ (MovedP.p-in P) (MovedP.p-io P) def₂ (λ k _ → refl) ib₂ nf₂ (λ k k′ _ _ ()) (infr Bf₂ src≤B))
             where
               h₂ : LocState.halted (floc fs₂) ≡ false
               h₂ = trans (MovedP.p-halt P) h

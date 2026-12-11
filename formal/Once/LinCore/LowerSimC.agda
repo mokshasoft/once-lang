@@ -50,7 +50,7 @@ module SimC {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
   open Rel {FS} U wordOf
   open Sim {FS} U wordOf
   open SimB {FS} U wordOf
-  open Header using (h-pc; h-in; h-alloc; h-halt; h-stack; h-words; h-other)
+  open Header using (h-pc; h-in; h-io; h-alloc; h-halt; h-stack; h-words; h-other)
   open import Once.LinCore.Moves {FS} using (Seg; slot; Fr; infr; Seg-++ˡ; Seg-++ʳ; mvSP-run; MovedW; module MovedW; mov-out-step; store-step; store-same; store-other
                                            ; Ran; ran-trans; ranW; ran-regs; ran-store; fresh-block; ran-hi; pred<; inb-write)
     renaming (ln to nsteps)
@@ -92,7 +92,7 @@ module SimC {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
       rest₁ = Seg-++ʳ prog (fpc fs) (headerTr wc lb lc lf lo) _ s
       go : Σ FlatState (λ fs₁ → FlatSteps prog 12 fs fs₁ × Header fs fs₁ wc lb lc lf lo)
          → Σ FlatState λ fs′ → FlatSteps prog (12 + (nsteps wc + 2)) fs fs′ × Built fs fs′ bot sz w lb lc lf lo
-      go (fs₁ , st₁ , H) = go₂ (mvSP-run prog fs₁ P src hdr wc seg₂ h₁ (h-in H) refl def (λ k _ → refl) ib (trans (cong (λ al → AllocState.freed al r) (h-alloc H)) fz) (λ k k′ _ _ ())
+      go (fs₁ , st₁ , H) = go₂ (mvSP-run prog fs₁ P src hdr wc seg₂ h₁ (h-in H) (h-io H) def (λ k _ → refl) ib (trans (cong (λ al → AllocState.freed al r) (h-alloc H)) fz) (λ k k′ _ _ ())
                                   (infr B₁ (Data.Nat.Properties.≤-reflexive (Data.Nat.Properties.m∸n+n≡m wcb))))
         where
           import Data.Nat.Properties
@@ -126,7 +126,7 @@ module SimC {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
               → Σ FlatState λ fs′ → FlatSteps prog (12 + (nsteps wc + 2)) fs fs′ × Built fs fs′ bot sz w lb lc lf lo
           go₂ (fs₂ , st₂ , M) =
             fs₄ ,
-            FlatSteps-++ st₁ (FlatSteps-++ st₂ (step-at fs₃ (h₂ , f₃) (mov-out-step fs₂ refl) (step-at fs₄ (h₂ , f₄)
+            FlatSteps-++ st₁ (FlatSteps-++ st₂ (step-at fs₃ (h₂ , f₃) (mov-out-step fs₂ (trans (MovedW.w-io M) (h-io H))) (step-at fs₄ (h₂ , f₄)
                    (store-step fs₃ (bot ∸ 1) (<-≤-trans (pred< one≤) (subst (bot ≤_) (sym (cong AllocState.frame-slots (w-alloc M))) B₁)) refl) done))) ,
             record { b-cell = cell ; b-top = top ; b-slots = slots ; b-heap = heap ; b-next = next ; b-halt = trans (wm-halt M) (h-halt H)
                    ; b-ran = subst (λ z → Ran (12 + (nsteps z + 2)) ((hdr + z) ∷ []) [] (AllocState.next-heap-ref (falloc fs)) bot fs fs₄) (sym lw)

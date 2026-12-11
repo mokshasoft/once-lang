@@ -106,6 +106,7 @@ record CallIn (fs fs′ : FlatState) (a b s₁ s₂ q r : ℕ) (w₂ : StoredVal
     ci-ret   : fret fs′ ≡ r ∷ fret fs
     ci-pc    : fpc fs′ ≡ suc (suc (suc (suc q)))
     ci-in    : readReg (LocState.regs (floc fs′)) Input1 ≡ SV-Ptr (AtStack (current-frame (falloc fs)) a)
+    ci-io    : Once.CCC.Machine.SMCore.Registers.in1-ok (LocState.regs (floc fs′)) ≡ true
     ci-s₁    : stackMem (floc fs′) (callee-frame (current-frame (falloc fs)) b) s₁ ≡ just (SV-Ptr (AtStack (current-frame (falloc fs)) a))
     ci-s₂    : stackMem (floc fs′) (callee-frame (current-frame (falloc fs)) b) s₂ ≡ just w₂
     ci-other : ∀ f′ x → ¬ callee-frame (current-frame (falloc fs)) b ≡ f′ → stackMem (floc fs′) f′ x ≡ stackMem (floc fs) f′ x
@@ -129,7 +130,7 @@ call-in prog fs a f e q b s₁ s₂ s≢ (g₁ , g₂ , g₃ , _) ff (h₁ , h�
   step-at fs₁ (h , g₁) (lea-step fs a la) (step-at fs₂ (h , g₂) (mov-in-step fs₁ refl) (step-at fs₃ (h , g₃) (call-step prog fs₂ f ff)
   (step-at fs₄ (h , h₁) (entry-step prog fs₃ e b) (step-at fs₅ (h , h₂) (store-step fs₄ s₂ l₂ refl)
   (step-at fs₆ (h , h₃) (mov-out-step fs₅ refl) (step-at fs₇ (h , h₄) (store-step fs₆ s₁ l₁ refl) done)))))) ,
-  record { ci-frame = refl ; ci-saved = refl ; ci-slots = refl ; ci-ret = refl ; ci-pc = refl ; ci-in = refl
+  record { ci-frame = refl ; ci-saved = refl ; ci-slots = refl ; ci-ret = refl ; ci-pc = refl ; ci-in = refl ; ci-io = refl
          ; ci-s₁ = store-same (floc fs₆) cf′ s₁ ptr
          ; ci-s₂ = trans (store-other (floc fs₆) cf′ s₁ ptr s₂ s≢) (store-same (floc fs₄) cf′ s₂ ptr)
          ; ci-other = λ f′ x ne → trans (store-frame (floc fs₆) cf′ s₁ ptr f′ x ne)
@@ -162,7 +163,7 @@ call-in-v prog fs a v f e q b s₁ s₂ s≢ (g₁ , g₂ , g₀ , g₃ , _) ff 
   (step-at fs₃ (h , g₃) (call-step prog fs₂′ f ff)
   (step-at fs₄ (h , h₁) (entry-step prog fs₃ e b) (step-at fs₅ (h , h₂) (store-step fs₄ s₂ l₂ refl)
   (step-at fs₆ (h , h₃) (mov-out-step fs₅ refl) (step-at fs₈ (h , h₄) (store-step fs₆ s₁ l₁ refl) done))))))) ,
-  record { ci-frame = refl ; ci-saved = refl ; ci-slots = refl ; ci-ret = refl ; ci-pc = refl ; ci-in = refl
+  record { ci-frame = refl ; ci-saved = refl ; ci-slots = refl ; ci-ret = refl ; ci-pc = refl ; ci-in = refl ; ci-io = refl
          ; ci-s₁ = store-same (floc fs₆) cf′ s₁ ptr
          ; ci-s₂ = trans (store-other (floc fs₆) cf′ s₁ ptr s₂ s≢) (store-same (floc fs₄) cf′ s₂ vptr)
          ; ci-other = λ f′ x ne → trans (store-frame (floc fs₆) cf′ s₁ ptr f′ x ne)
@@ -339,6 +340,7 @@ record CallInH (fs fs′ : FlatState) (b s₁ s₂ q r : ℕ) (ap vp : StoredVal
     ch-ret   : fret fs′ ≡ r ∷ fret fs
     ch-pc    : fpc fs′ ≡ suc (suc (suc (suc q)))
     ch-in    : readReg (LocState.regs (floc fs′)) Input1 ≡ ap
+    ch-io    : Once.CCC.Machine.SMCore.Registers.in1-ok (LocState.regs (floc fs′)) ≡ true
     ch-s₁    : stackMem (floc fs′) (callee-frame (current-frame (falloc fs)) b) s₁ ≡ just ap
     ch-s₂    : stackMem (floc fs′) (callee-frame (current-frame (falloc fs)) b) s₂ ≡ just vp
     ch-other : ∀ f′ x → ¬ callee-frame (current-frame (falloc fs)) b ≡ f′ → stackMem (floc fs′) f′ x ≡ stackMem (floc fs) f′ x
@@ -363,7 +365,7 @@ call-in-h prog fs s ap vp f e q b s₁ s₂ s≢ sa ov oo (g₁ , g₂ , _) ff (
   step-at fs₂ (h , g₁) (restore-step fs s ls sa) (step-at fs₃ (h , g₂) (call-step prog fs₂ f ff)
   (step-at fs₄ (h , h₁) (entry-step prog fs₃ e b) (step-at fs₅ (h , h₂) (store-step fs₄ s₂ l₂ oo)
   (step-at fs₆ (h , h₃) (mov-out-step fs₅ refl) (step-at fs₇ (h , h₄) (store-step fs₆ s₁ l₁ refl) done))))) ,
-  record { ch-frame = refl ; ch-saved = refl ; ch-slots = refl ; ch-ret = refl ; ch-pc = refl ; ch-in = refl
+  record { ch-frame = refl ; ch-saved = refl ; ch-slots = refl ; ch-ret = refl ; ch-pc = refl ; ch-in = refl ; ch-io = refl
          ; ch-s₁ = store-same (floc fs₆) cf′ s₁ ap
          ; ch-s₂ = trans (store-other (floc fs₆) cf′ s₁ ap s₂ s≢)
                      (trans (store-same (floc fs₄) cf′ s₂ (readReg (LocState.regs (floc fs₄)) Output)) (cong just ov))
@@ -396,7 +398,7 @@ call-in-c prog fs s vp f e q b s₁ s₂ s≢ sv (g₁ , g₂ , g₃ , g₄ , _)
   (step-at fs₄ (h , g₄) (call-step prog fs₃ f ff)
   (step-at fs₅ (h , h₁) (entry-step prog fs₄ e b) (step-at fs₆ (h , h₂) (store-step fs₅ s₂ l₂ refl)
   (step-at fs₇ (h , h₃) (mov-out-step fs₆ refl) (step-at fs₈ (h , h₄) (store-step fs₇ s₁ l₁ refl) done))))))) ,
-  record { ch-frame = refl ; ch-saved = refl ; ch-slots = refl ; ch-ret = refl ; ch-pc = refl ; ch-in = refl
+  record { ch-frame = refl ; ch-saved = refl ; ch-slots = refl ; ch-ret = refl ; ch-pc = refl ; ch-in = refl ; ch-io = refl
          ; ch-s₁ = store-same (floc fs₇) cf′ s₁ ap
          ; ch-s₂ = trans (store-other (floc fs₇) cf′ s₁ ap s₂ s≢) (store-same (floc fs₅) cf′ s₂ vp)
          ; ch-other = λ f′ x ne → trans (store-frame (floc fs₇) cf′ s₁ ap f′ x ne)

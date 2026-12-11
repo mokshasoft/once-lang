@@ -62,7 +62,7 @@ module SimH {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
   open import Once.LinCore.Moves {FS}
     using (Seg; Seg-++ˡ; Seg-++ʳ; slot; Fr; infr; mvPS-run; MovedP; module MovedP
           ; restore-step; free-step; freed-st; ran-free; ran-free-at; Ran; ranP; ran-trans; ran-regs; ran-pc; gate-stack)
-  open MovedP using (p-pc; p-alloc; p-heap; p-halt; p-in; p-moved; p-rest; p-frame)
+  open MovedP using (p-pc; p-alloc; p-heap; p-halt; p-in; p-io; p-moved; p-rest; p-frame)
   open import Once.LinCore.Live fmt bw using (LiveB; live-gate)
   open Once.CCC.Machine.SMCore.AbstractExec {FS} using (freeMem-miss)
   open FlatMachine {FS} using (block-base?)
@@ -87,6 +87,7 @@ module SimH {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
             → wsz X + wsz A ≤ M
             → ¬ cfc ≡ AllocState.current-frame (falloc fs)
             → readReg (LocState.regs (floc fs)) Input1 ≡ cellPtr i
+            → Registers.in1-ok (LocState.regs (floc fs)) ≡ true
             → slot fs M ≡ just (cellPtr i) → slot fs (suc M) ≡ just (SV-Ptr (AtStack cfc area))
             → VW (LocState.heapMem (floc fs)) x wx → At (LocState.heapMem (floc fs)) i o wx
             → VW (LocState.heapMem (floc fs)) a wa → SlotsAt (LocState.stackMem (floc fs) cfc) ((Mc ∸ wsz A) + area) wa
@@ -102,8 +103,8 @@ module SimH {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
                 × CfgW (LocState.heapMem (floc fs′)) (slot fs′) (frame 0 M) ([]ᵉ ∥ mpair x a ∷ˢ []ˢ)
                 × Ran (Once.LinCore.Moves.ln {FS} (wsz X) + (1 + (Once.LinCore.Moves.ln {FS} (wsz A) + (1 + 1)))) [] (serial i ∷ [])
                       (AllocState.next-heap-ref (falloc fs)) M fs fs′
-  open1-sim prog fs cfc area M Mc o fr {X} {A} {x} {a} i wx wa le ne inp eM eM′ px ax pa sa win seg h lM lv pos nd =
-    after₁ (mvPS-run prog fs (AtDynamic (cellLoc i 0)) o a′ (wsz X) seg₁ h inp refl def₁ (λ k _ → refl) (λ k k′ _ _ ()) (infr MleF b₁))
+  open1-sim prog fs cfc area M Mc o fr {X} {A} {x} {a} i wx wa le ne inp io eM eM′ px ax pa sa win seg h lM lv pos nd =
+    after₁ (mvPS-run prog fs (AtDynamic (cellLoc i 0)) o a′ (wsz X) seg₁ h inp io def₁ (λ k _ → refl) (λ k k′ _ _ ()) (infr MleF b₁))
     where
       MleF : M ≤ Fr fs
       MleF = ≤-trans (Data.Nat.Properties.n≤1+n M) (Data.Nat.Properties.<⇒≤ lM)
@@ -206,6 +207,7 @@ module SimH {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
   open0-sim : ∀ prog (fs : FlatState) (M o fr : ℕ) {X} {x : MV X} (i : Id) (wx : List W)
             → wsz X ≤ M
             → readReg (LocState.regs (floc fs)) Input1 ≡ cellPtr i
+            → Registers.in1-ok (LocState.regs (floc fs)) ≡ true
             → slot fs M ≡ just (cellPtr i)
             → VW (LocState.heapMem (floc fs)) x wx → At (LocState.heapMem (floc fs)) i o wx
             → Seg prog (fpc fs) (mvPS o (M ∸ wsz X) (wsz X) ++ restore-input M ∷ instr-free-heap fr ∷ [])
@@ -216,8 +218,8 @@ module SimH {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
                 → FlatSteps prog (Once.LinCore.Moves.ln {FS} (wsz X) + (1 + 1)) fs fs′
                 × CfgW (LocState.heapMem (floc fs′)) (slot fs′) (frame 0 M) ([]ᵉ ∥ x ∷ˢ []ˢ)
                 × Ran (Once.LinCore.Moves.ln {FS} (wsz X) + (1 + 1)) [] (serial i ∷ []) (AllocState.next-heap-ref (falloc fs)) M fs fs′
-  open0-sim prog fs M o fr {X} {x} i wx le inp eM px ax seg h lM lv pos nd =
-    after₁ (mvPS-run prog fs (AtDynamic (cellLoc i 0)) o a′ (wsz X) seg₁ h inp refl def₁ (λ k _ → refl) (λ k k′ _ _ ()) (infr (Data.Nat.Properties.<⇒≤ lM) b₁))
+  open0-sim prog fs M o fr {X} {x} i wx le inp io eM px ax seg h lM lv pos nd =
+    after₁ (mvPS-run prog fs (AtDynamic (cellLoc i 0)) o a′ (wsz X) seg₁ h inp io def₁ (λ k _ → refl) (λ k k′ _ _ ()) (infr (Data.Nat.Properties.<⇒≤ lM) b₁))
     where
       wX = wsz X
       a′ = M ∸ wX
@@ -298,7 +300,7 @@ module SimH {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
       after₁ (fs₂ , st₁ , M₁) =
         fs₃ ,
         step-at fs₁ (h , proj₁ seg) (restore-step fs M lM eM)
-          (FlatSteps-++ st₁ (step-at fs₃ (h₂ , proj₁ rest₁) (free-step fs₂ fr gate₂ refl) FlatStepsAPI.[])) ,
+          (FlatSteps-++ st₁ (step-at fs₃ (h₂ , proj₁ rest₁) (free-step fs₂ fr gate₂ (p-io M₁)) FlatStepsAPI.[])) ,
         record { c-env = tt
                ; c-stk = ((wx , vw-frame (subst (λ r → VW r x wx) (sym hp) px) (λ j k c → miss j k (nd j c))
                           , subst (λ z → SlotsAt (slot fs₂) z wx) (cong (M ∸_) (sym (Data.Nat.Properties.+-identityʳ wX))) sx) , tt)

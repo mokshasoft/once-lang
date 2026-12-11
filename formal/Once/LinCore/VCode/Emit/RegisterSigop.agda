@@ -156,19 +156,22 @@ module RSigStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
   rd-noMem fs (_ ∷ _)  []       ()
 
   -- the state with `Input1` and `Output` rewritten
-  fsW : FlatState → StoredValue FS → StoredValue FS → ℕ → FlatState
-  fsW fs i₁ o₁ n = record fs { floc = record (floc fs) { regs = record (LocState.regs (floc fs)) { input1 = i₁ ; output = o₁ } } ; fpc = n }
+  fsW : FlatState → StoredValue FS → Bool → StoredValue FS → Bool → ℕ → FlatState
+  fsW fs i₁ bi o₁ bo n = record fs { floc = record (floc fs) { regs = record (LocState.regs (floc fs)) { input1 = i₁ ; in1-ok = bi ; output = o₁ ; out-ok = bo } } ; fpc = n }
 
   -- ★ the operands' loads: the spill registers rewritten, the operands' words read off the end, the gate's checks
   record Loaded {fr} (F : FreeL fr) (fs : FlatState) (c : AbstractTrace) (ars : List ROpnd) (ws : List (StoredValue FS)) : Set where
     field
       i₁ o₁  : StoredValue FS
+      bi bo  : Bool
       pc     : ℕ
-      run-eq : runS c fs ≡ fsW fs i₁ o₁ pc
+      run-eq : runS c fs ≡ fsW fs i₁ bi o₁ bo pc
       keepI  : inI F ≡ false → i₁ ≡ Registers.input1 (LocState.regs (floc fs))
+      keepBi : inI F ≡ false → bi ≡ Registers.in1-ok (LocState.regs (floc fs))
       keepO  : inO F ≡ false → o₁ ≡ Registers.output (LocState.regs (floc fs))
-      words  : opndWords (floc (fsW fs i₁ o₁ pc)) ars ≡ just ws
-      gated  : opnds-gated (falloc fs) (floc (fsW fs i₁ o₁ pc)) ars ≡ true
+      keepBo : inO F ≡ false → bo ≡ Registers.out-ok (LocState.regs (floc fs))
+      words  : opndWords (floc (fsW fs i₁ bi o₁ bo pc)) ars ≡ just ws
+      gated  : opnds-gated (falloc fs) (floc (fsW fs i₁ bi o₁ bo pc)) ars ≡ true
       fit    : opnds-fit (FrameSemantics.fs-memop FS) ars ≡ true
 
   LdOK : ∀ {fr} → FreeL fr → FlatState → List (StoredValue FS) → Maybe (AbstractTrace × List ROpnd) → Set
@@ -189,8 +192,8 @@ module RSigStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
              → ∀ M → LdOK F fs ws M → LdOK F fs (w ∷ ws) (consR (ro-reg (gp a)) [] M)
     cons-reg F fs a w ws ow nothing          L = tt
     cons-reg F fs a w ws ow (just (c , ars)) L = record
-      { i₁ = Loaded.i₁ L ; o₁ = Loaded.o₁ L ; pc = Loaded.pc L ; run-eq = Loaded.run-eq L
-      ; keepI = Loaded.keepI L ; keepO = Loaded.keepO L
+      { i₁ = Loaded.i₁ L ; o₁ = Loaded.o₁ L ; bi = Loaded.bi L ; bo = Loaded.bo L ; pc = Loaded.pc L ; run-eq = Loaded.run-eq L
+      ; keepI = Loaded.keepI L ; keepO = Loaded.keepO L ; keepBi = Loaded.keepBi L ; keepBo = Loaded.keepBo L
       ; words = cong₂ consW ow (Loaded.words L) ; gated = Loaded.gated L ; fit = fit-reg (FrameSemantics.fs-memop FS) (gp a) ars (Loaded.fit L) }
 
     -- (D635) a memory operand, read in place
@@ -198,14 +201,14 @@ module RSigStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
             → ∀ M → LdOK F fs ws M → LdOK F fs (w ∷ ws) (consR (ro-at (Gp cb) kk) [] M)
     cons-at F fs cb kk w ws mw mo nothing          L = tt
     cons-at F fs cb kk w ws (hl , rr , rd , hm) mo (just (c , ars)) L = record
-      { i₁ = Loaded.i₁ L ; o₁ = Loaded.o₁ L ; pc = Loaded.pc L ; run-eq = Loaded.run-eq L
-      ; keepI = Loaded.keepI L ; keepO = Loaded.keepO L
+      { i₁ = Loaded.i₁ L ; o₁ = Loaded.o₁ L ; bi = Loaded.bi L ; bo = Loaded.bo L ; pc = Loaded.pc L ; run-eq = Loaded.run-eq L
+      ; keepI = Loaded.keepI L ; keepO = Loaded.keepO L ; keepBi = Loaded.keepBi L ; keepBo = Loaded.keepBo L
       ; words = cong₂ consW (subst (λ Y → ifRd Y (atWord sF kk (Registers.gp rg cb)) ≡ just w) (sym rd) (trans (cong (atWord sF kk) rr) hm)) (Loaded.words L)
       ; gated = subst (λ v → present (ExecFinal.frame-gate {FS} (falloc fs) kk (sv-as-loc v)) ∧ opnds-gated (falloc fs) sF ars ≡ true) (sym rr) (Loaded.gated L)
       ; fit = subst (λ b → opnds-fit b (ro-at (Gp cb) kk ∷ ars) ≡ true) (sym mo) refl }
       where
         rg = LocState.regs (floc fs)
-        sF = floc (fsW fs (Loaded.i₁ L) (Loaded.o₁ L) (Loaded.pc L))
+        sF = floc (fsW fs (Loaded.i₁ L) (Loaded.bi L) (Loaded.o₁ L) (Loaded.bo L) (Loaded.pc L))
 
     -- a word loaded into `Input1` (`Output` already taken, or `Input1` the last)
     cons-i : ∀ fs fsY src w ws → (∀ c′ → runS (instr-load src Input1 ∷ c′) fs ≡ runS c′ fsY)
@@ -213,22 +216,22 @@ module RSigStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
            → ∀ M → LdOK f0 fsY ws M → LdOK f1 fs (w ∷ ws) (consR (ro-reg Input1) (instr-load src Input1 ∷ []) M)
     cons-i fs fsY src w ws ld refl nothing          L = tt
     cons-i fs fsY src w ws ld refl (just (c , ars)) L = record
-      { i₁ = Loaded.i₁ L ; o₁ = Loaded.o₁ L ; pc = Loaded.pc L
+      { i₁ = Loaded.i₁ L ; o₁ = Loaded.o₁ L ; bi = Loaded.bi L ; bo = Loaded.bo L ; pc = Loaded.pc L
       ; run-eq = trans (ld c) (Loaded.run-eq L)
-      ; keepI = λ ()
-      ; keepO = λ _ → Loaded.keepO L refl
-      ; words = cong₂ consW (cong just (Loaded.keepI L refl)) (Loaded.words L) ; gated = Loaded.gated L ; fit = fit-reg (FrameSemantics.fs-memop FS) Input1 ars (Loaded.fit L) }
+      ; keepI = λ () ; keepBi = λ ()
+      ; keepO = λ _ → Loaded.keepO L refl ; keepBo = λ _ → Loaded.keepBo L refl
+      ; words = cong₂ consW (cong₂ (λ b v → ifRd b (just v)) (Loaded.keepBi L refl) (Loaded.keepI L refl)) (Loaded.words L) ; gated = Loaded.gated L ; fit = fit-reg (FrameSemantics.fs-memop FS) Input1 ars (Loaded.fit L) }
 
     cons-o : ∀ fs fsY src w ws → (∀ c′ → runS (instr-load src Output ∷ c′) fs ≡ runS c′ fsY)
            → fsY ≡ record fs { floc = record (floc fs) { regs = writeReg (LocState.regs (floc fs)) Output w } ; fpc = suc (fpc fs) }
            → ∀ M → LdOK f1 fsY ws M → LdOK f2 fs (w ∷ ws) (consR (ro-reg Output) (instr-load src Output ∷ []) M)
     cons-o fs fsY src w ws ld refl nothing          L = tt
     cons-o fs fsY src w ws ld refl (just (c , ars)) L = record
-      { i₁ = Loaded.i₁ L ; o₁ = Loaded.o₁ L ; pc = Loaded.pc L
+      { i₁ = Loaded.i₁ L ; o₁ = Loaded.o₁ L ; bi = Loaded.bi L ; bo = Loaded.bo L ; pc = Loaded.pc L
       ; run-eq = trans (ld c) (Loaded.run-eq L)
-      ; keepI = λ ()
-      ; keepO = λ ()
-      ; words = cong₂ consW (cong just (Loaded.keepO L refl)) (Loaded.words L) ; gated = Loaded.gated L ; fit = fit-reg (FrameSemantics.fs-memop FS) Output ars (Loaded.fit L) }
+      ; keepI = λ () ; keepBi = λ ()
+      ; keepO = λ () ; keepBo = λ ()
+      ; words = cong₂ consW (cong₂ (λ b v → ifRd b (just v)) (Loaded.keepBo L refl) (Loaded.keepO L refl)) (Loaded.words L) ; gated = Loaded.gated L ; fit = fit-reg (FrameSemantics.fs-memop FS) Output ars (Loaded.fit L) }
 
   -- ★ (D637) a memory word loaded into `r`: the code after it runs as from the state with `r` holding it
   ldp-eq : ∀ r cb kk w fs T → reg-in r ≡ true → LocState.halted (floc fs) ≡ false → MemW fs cb kk w
@@ -279,8 +282,8 @@ module RSigStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
   ld-go : ∀ {fr} (F : FreeL fr) mf as ws fs → LocState.halted (floc fs) ≡ false → (∀ n → FitsC (col n) fs) → RdM mf fs as ws
         → LdOK F fs ws (opRegs mf fr as)
   ld-go F mf []       []       fs h Fi rd = record
-    { i₁ = Registers.input1 (LocState.regs (floc fs)) ; o₁ = Registers.output (LocState.regs (floc fs)) ; pc = fpc fs
-    ; run-eq = refl ; keepI = λ _ → refl ; keepO = λ _ → refl ; words = refl ; gated = refl ; fit = fit-nil (FrameSemantics.fs-memop FS) }
+    { i₁ = Registers.input1 (LocState.regs (floc fs)) ; o₁ = Registers.output (LocState.regs (floc fs)) ; bi = Registers.in1-ok (LocState.regs (floc fs)) ; bo = Registers.out-ok (LocState.regs (floc fs)) ; pc = fpc fs
+    ; run-eq = refl ; keepI = λ _ → refl ; keepO = λ _ → refl ; keepBi = λ _ → refl ; keepBo = λ _ → refl ; words = refl ; gated = refl ; fit = fit-nil (FrameSemantics.fs-memop FS) }
   ld-go F mf []       (_ ∷ _)  fs h Fi ()
   ld-go F mf (_ ∷ _)  []       fs h Fi ()
   ld-go {fr} F mf (a ∷ as) (w ∷ ws) fs h Fi (ra , rd) = at (mf a) ra
@@ -421,7 +424,7 @@ module RSigStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
       T  = tailR s ars r
       Ld : Loaded f2 fs c ars ws
       Ld = subst (LdOK f2 fs ws) oe (ld-go f2 mf as ws fs h Fi rd)
-      fsL = fsW fs (Loaded.i₁ Ld) (Loaded.o₁ Ld) (Loaded.pc Ld)
+      fsL = fsW fs (Loaded.i₁ Ld) (Loaded.bi Ld) (Loaded.o₁ Ld) (Loaded.bo Ld) (Loaded.pc Ld)
       RL : MemRel B m fsL
       RL = rel-flat R _ (Loaded.pc Ld)
       PO = rsig-post (Sig.info s) ars ws r m fsL RL h (Fi r) (Loaded.gated Ld) (Loaded.fit Ld) (Loaded.words Ld) (RegEx.r-dec X) (RegEx.r-rsig X)

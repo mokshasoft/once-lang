@@ -115,7 +115,7 @@ module CallsH {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Sim {FS} U wordOf using (slots-frame)
   open import Once.LinCore.LowerSimE {FS}
     using (CallInH; module CallInH; call-in-h; call-in-c; callee-frame; callee-below; callee-≢)
-  open CallInH using (ch-frame; ch-saved; ch-slots; ch-ret; ch-pc; ch-in; ch-s₁; ch-s₂; ch-other; ch-heap; ch-next; ch-size; ch-freed; ch-halt; ch-log)
+  open CallInH using (ch-frame; ch-saved; ch-slots; ch-ret; ch-pc; ch-in; ch-io; ch-s₁; ch-s₂; ch-other; ch-heap; ch-next; ch-size; ch-freed; ch-halt; ch-log)
   open import Once.LinCore.Moves {FS}
     using (Seg; slot; Ran; module Ran; module Keep; r-inb; inb-pt; win-push; keep-freed-eq)
   open Ran using (r-keep; r-pc; r-next; r-old)
@@ -147,7 +147,7 @@ module CallsH {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                   × K.Here p whole (vw x []ᵉ ∥ a ∷ˢ []ˢ) fs′
                   × CalledH fs fs′ r (fbudget (frameOf (blockᴵ κ))) (sv₁ (frameOf (blockᴵ κ))) (SV-Ptr (AtStack cf area))
   call-core-g {X} {A} {B} {κ} p cf area o₀ i {x} {a} {fs} {fs₁} wx wa n r st₁ CH h callee≢ px ax pa sa win =
-    fin₂ (enter-jh image fs₁ φ′ cf area (M ∸ wsz A) (sv₂ φ′) {X} {A} {x} {a} i o₀ wx wa ne₁ (ch-in CH) sv₂-at
+    fin₂ (enter-jh image fs₁ φ′ cf area (M ∸ wsz A) (sv₂ φ′) {X} {A} {x} {a} i o₀ wx wa ne₁ (ch-in CH) (ch-io CH) sv₂-at
             (Data.Nat.Properties.n≤1+n (budget φ′)) pa₁ sa₁ px₁ ax₁
             (λ k k< → win-push (falloc fs) (falloc fs₁) cf _ (ch-saved CH) (win k k<)) seg₂ h₁
             (subst (budget φ′ Data.Nat.≤_) (sym (ch-slots CH)) (Data.Nat.Properties.m≤n⇒m≤1+n (Data.Nat.Properties.n≤1+n (budget φ′))))

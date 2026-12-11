@@ -234,6 +234,21 @@ module OpSim {FS : FrameSemantics} (U : Univ)
   arg-step (ST.b-* p q) prog fs bot px sx lt = lea-at prog fs bot (wsz ⌜ flatB (ST.b-* p q) ⌝) lt
   arg-step (ST.b-+ p q) prog fs bot px sx lt = lea-at prog fs bot (wsz ⌜ flatB (ST.b-+ p q) ⌝) lt
 
+  -- D769: a one-word register answer leaves `Output`'s bit set, whoever owns the sigop
+  ans-one : ∀ {B} (b : ST.Base ST.∅ₖ B) → wsz ⌜ flatB b ⌝ ≡ 1 → ans-word B ≡ true
+  ans-one (ST.b-var {i = ()} _) e
+  ans-one ST.b-Unit    ()
+  ans-one ST.b-Void    ()
+  ans-one ST.b-Int     e = refl
+  ans-one ST.b-Float   e = refl
+  ans-one (ST.b-* _ _) e = refl
+  ans-one (ST.b-+ _ _) e = refl
+
+  bit-set : ∀ {A B} {sm : Once.SigOp.Info.SigOpSem A B} (o : Once.SigOp.Info.Internal sm ⊎ Once.SigOp.Info.External sm) {a} b₀
+          → a ≡ true → bit-after o (a ∨ b₀) a ≡ true
+  bit-set (inj₁ _) b₀ e = cong (_∨ b₀) e
+  bit-set (inj₂ _) b₀ e = e
+
   lop-sim₀ : ∀ prog (fs : FlatState) (φ : Frame) (s : Sig) {Es S} {es : Slots Es} {os : Stk S} {x : MV ⌜ sdom s ⌝} {y : MV ⌜ scod s ⌝} {E}
           → in-memory? (Sig.sB s) ≡ false
           → OpValN false s x y E fs
@@ -261,7 +276,7 @@ module OpSim {FS : FrameSemantics} (U : Univ)
           -- the sigop's step at a memory `m` (its own store, which is none: `nm`)
           G : LocState FS → FlatState
           G m = record fs₂ { floc = record (floc fs₂)
-                               { regs     = writeReg (LocState.regs (floc fs₂)) Output (exec-sigop-output (info s) (floc fs₂))
+                               { regs     = sigop-regs (info s) true (writeReg (LocState.regs (floc fs₂)) Output (exec-sigop-output (info s) (floc fs₂)))
                                ; stackMem = LocState.stackMem m ; heapMem = LocState.heapMem m
                                ; halted   = exec-sigop-halts (info s) (floc fs₂) ∨ not (sigop-gate (falloc fs₂) (info s) (floc fs₂))
                                ; faulted  = AbstractExec.exec-sigop-faults {FS} (info s) (floc fs₂) ∨ (not (sigop-gate (falloc fs₂) (info s) (floc fs₂)) ∨ LocState.faulted (floc fs₂))
@@ -273,11 +288,11 @@ module OpSim {FS : FrameSemantics} (U : Univ)
           out = exec-sigop-output (info s) (at-arg fs v₀)
           a-step = arg-step (SigOpInfo.baseA (info s)) prog fs bot px sx₀ (below φ bot (Data.Nat.Properties.m∸n≤m (budget φ) (ws S)) fb)
           gt : sigop-gate (falloc fs) (info s) (at-arg fs v₀) ≡ true
-          gt = cong₂ _∧_
+          gt = cong₂ _∧_ (cong (λ b → not b ∨ true) nm) (cong₂ _∧_
                  (arg-range (SigOpInfo.baseA (info s)) fs d₀ wx
                     (subst (λ t → d₀ + t ≤ AllocState.frame-slots (falloc fs)) (sym (tsize-wsz {FS} (SigOpInfo.baseA (info s))))
                        (arg-bnd φ S (wsz ⌜ sdom s ⌝) _ (≤-trans (c-sfit C) (m≤n+m (OP φ) (EP φ))) fb)))
-                 (no-buffer _ _ v₀ _ _ nm)
+                 (no-buffer _ _ v₀ _ _ nm))
           hgate = gated (info s) (falloc fs) (at-arg fs v₀) gt
           ran₃ : exec-sigop-halts (info s) (at-arg fs v₀) ≡ false → AbstractExec.sigop-events {FS} (info s) (at-arg fs v₀) ≡ E
                → OpRan 3 (AllocState.next-heap-ref (falloc fs)) (budget φ) fs fs₃ E
@@ -302,7 +317,7 @@ module OpSim {FS : FrameSemantics} (U : Univ)
           go (suc zero) eC (g₁ , g₂ , g₃ , g₄ , _) (hf , ee , .(out ∷ []) , pw , inj₂ refl) =
             fs₄ ,
             step-at fs₁ (h , g₁) a-step (step-at fs₂ (h , g₂) (mov-in-step fs₁ refl) (step-at fs₃ (h , g₃) eq₃
-              (step-at fs₄ (h₃ , g₄) (store-step fs₃ dst (below φ dst (≤-trans (Data.Nat.Properties.m∸n≤m bot 1) (Data.Nat.Properties.m∸n≤m (budget φ) (ws S))) fb) refl) done))) ,
+              (step-at fs₄ (h₃ , g₄) (store-step fs₃ dst (below φ dst (≤-trans (Data.Nat.Properties.m∸n≤m bot 1) (Data.Nat.Properties.m∸n≤m (budget φ) (ws S))) fb) (bit-set (Once.SigOp.Info.sigop-owner (SigOpInfo.sem (info s))) true (ans-one (SigOpInfo.conB (info s)) eC))) done))) ,
             record { c-env  = envW-frame es (λ z z< → store-other (floc fs₃) cf dst out z
                                              (λ e → Data.Nat.Properties.<-irrefl (sym e) (<-≤-trans z< env≤))) (c-env C)
                    ; c-stk  = ( out ∷ [] , pw
@@ -399,7 +414,9 @@ module OpSim {FS : FrameSemantics} (U : Univ)
               fs₄ = record fs₃ { floc = record (floc fs₃) { regs = writeReg (LocState.regs (floc fs₃)) Output tw } ; fpc = suc (fpc fs₃) }
               nz-step : FlatMachine.flat-exec-instr {FS} (instr-reg-op out-nz) prog fs₃ ≡ fs₄
               nz-step = trans (cong (λ v → FlatMachine.do-nz {FS} v fs₃) ek)
-                              (cong (λ v → record fs₃ { floc = record (floc fs₃) { regs = writeReg (LocState.regs (floc fs₃)) Output (sv-nz v) } ; fpc = suc (fpc fs₃) }) ek)
+                       (trans (FlatMachine.straight-pass {FS} (instr-reg-op out-nz) fs₃
+                                (bit-set (Once.SigOp.Info.sigop-owner (SigOpInfo.sem (cmp-block-info o))) true refl))
+                              (cong (λ v → record fs₃ { floc = record (floc fs₃) { regs = writeReg (LocState.regs (floc fs₃)) Output (sv-nz v) } ; fpc = suc (fpc fs₃) }) ek))
               fs₅ = record fs₄ { floc = MemOps.writeLoc {FS} (floc fs₄) (AtStack cf dst) tw ; fpc = suc (fpc fs₄) }
               eC : wsz ⌜ scod s ⌝ ≡ 1
               eC = sym (vw-len pw)
@@ -470,7 +487,7 @@ module OpSim {FS : FrameSemantics} (U : Univ)
           a-step = arg-step (SigOpInfo.baseA si) prog fs bot px sx₀ (below φ bot (Data.Nat.Properties.m∸n≤m (budget φ) (ws S)) fb)
           -- (D751) the answer there: the contract's (D747)
           gt : Σ _ (λ v → ma ≡ just v) → sigop-gate (falloc fs) si st₀ ≡ true
-          gt (v , ev) = cong₂ _∧_
+          gt (v , ev) = cong₂ _∧_ (cong (λ b → not b ∨ true) im) (cong₂ _∧_
                  (arg-range (SigOpInfo.baseA si) fs d₀ wx
                     (subst (λ t → d₀ + t ≤ AllocState.frame-slots (falloc fs)) (sym (tsize-wsz {FS} (SigOpInfo.baseA si)))
                        (arg-bnd φ S (wsz ⌜ sdom s ⌝) _ (≤-trans (c-sfit C) (m≤n+m (OP φ) (EP φ))) fb)))
@@ -480,7 +497,7 @@ module OpSim {FS : FrameSemantics} (U : Univ)
                            (subst (_≤ AllocState.frame-slots (falloc fs)) (sym dst+)
                               (≤-trans (Data.Nat.Properties.m∸n≤m (budget φ) (ws S))
                                  (≤-trans (Data.Nat.Properties.n≤1+n _) (≤-trans (Data.Nat.Properties.n≤1+n _) fb)))))))
-                 (trans (cong (ans-had {B} (in-memory? B) (just (AtStack cf dst))) ev) (ans-had-just (in-memory? B) (just (AtStack cf dst)) v)))
+                 (trans (cong (ans-had {B} (in-memory? B) (just (AtStack cf dst))) ev) (ans-had-just (in-memory? B) (just (AtStack cf dst)) v))))
           eqh : heapMem (floc fs₃) ≡ heapMem (floc fs)
           eqh = st-heap (SigOpInfo.conB si) (in-memory? B) im ma cf dst st₀
           -- the frame outside the answer's words is as it was
@@ -555,11 +572,11 @@ module OpSim {FS : FrameSemantics} (U : Univ)
           st = at-arg fs v₀
           -- the window check, by whether the op is a compare
           gate-m : ∀ m → cmpOf s ≡ m → sigop-gate (falloc fs) (info (opSig s m)) st ≡ true
-          gate-m nothing e = cong₂ _∧_
+          gate-m nothing e = cong₂ _∧_ (cong (λ b → not b ∨ true) (inmem-false (SigOpInfo.conB (info s)) nb)) (cong₂ _∧_
             (arg-range (SigOpInfo.baseA (info s)) fs d₀ wx
                (subst (λ t → d₀ + t ≤ AllocState.frame-slots (falloc fs)) (sym (tsize-wsz {FS} (SigOpInfo.baseA (info s))))
                   (arg-bnd φ S (wsz ⌜ sdom s ⌝) _ (≤-trans (c-sfit C) (m≤n+m (OP φ) (EP φ))) fb)))
-            (no-buffer _ _ v₀ _ _ (inmem-false (SigOpInfo.conB (info s)) nb))
+            (no-buffer _ _ v₀ _ _ (inmem-false (SigOpInfo.conB (info s)) nb)))
           gate-m (just o) e = cong₂ _∧_
             (cmp-range (SigOpInfo.baseA (info s)) fs d₀ wx o (cmp-bnd φ S (wsz ⌜ sdom s ⌝) _ fb))
             refl

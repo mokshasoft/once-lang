@@ -219,7 +219,7 @@ module TrampO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
               × Ran N [] (serial i ∷ []) (AllocState.next-heap-ref (falloc fs)) (tOM F S) fs fs′
   to-open {F = F} {S} p {i} {x} {fs} T lv nd =
     case open0-sim image fs (tOM F S) hdr (hdr + wsz (cty (F , S))) i (TrO0.o-wx T)
-           (Data.Nat.Properties.m≤m⊔n (wsz (cty (F , S))) (wsz (LF∙ F (Nu F)))) (TrO0.o-in T) (TrO0.o-M T)
+           (Data.Nat.Properties.m≤m⊔n (wsz (cty (F , S))) (wsz (LF∙ F (Nu F)))) (TrO0.o-in T) (TrO0.o-io T) (TrO0.o-M T)
            (TrO0.o-x T) (TrO0.o-at T) (tO-seg0 p (TrO0.o-pc T)) (TrO0.o-run T)
            (subst (tOM F S Data.Nat.<_) (sym (TrO0.o-slots T)) (Data.Nat.Properties.m<n⇒m<1+n (Data.Nat.Properties.n<1+n (tOM F S))))
            lv (Data.Nat.s≤s Data.Nat.z≤n) nd of λ where
@@ -338,7 +338,7 @@ module TrampO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                    ; o-wx = wp ; o-cfc = cf ; o-area = area
                    ; o-x = subst (λ r → VW r x wp) (sym (cl-heap CL)) px
                    ; o-at = subst (λ r → Rel.At {FS} U wordOf r i hdr wp) (sym (cl-heap CL)) (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ words)))))
-                   ; o-in = cl-in CL
+                   ; o-in = cl-in CL ; o-io = cl-io CL
                    ; o-M = subst (λ g′ → LocState.stackMem (floc fs′) g′ M ≡ just (cellPtr i)) (sym (cl-frame CL)) (cl-s₁ CL)
                    ; o-sM = subst (λ g′ → LocState.stackMem (floc fs′) g′ (suc M) ≡ just (SV-Ptr (AtStack cf area))) (sym (cl-frame CL)) (cl-s₂ CL)
                    ; o-ne = λ e → callee-≢ cf (suc (suc M)) (sym (trans e (cl-frame CL))) } ,

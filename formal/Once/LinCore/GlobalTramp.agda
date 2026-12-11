@@ -213,7 +213,7 @@ module TrampR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                × Ran N [] (serial i ∷ []) (AllocState.next-heap-ref (falloc fs)) ((wsz X + wsz A) ⊔ wsz B) fs fs′
   tr-open1 {X = X} {A} {B} p {i} {x} {a} {fs} T lv nd =
     case open1-sim image fs (Tr0.t-cfc T) (Tr0.t-area T) (t1M X A B) (t1Mc X A B) hdr (hdr + wsz X) i (Tr0.t-wx T) (Tr0.t-wa T)
-           (Data.Nat.Properties.m≤m⊔n (wsz X + wsz A) (wsz B)) (Tr0.t-ne T) (Tr0.t-in T) (Tr0.t-M T) (Tr0.t-sM T)
+           (Data.Nat.Properties.m≤m⊔n (wsz X + wsz A) (wsz B)) (Tr0.t-ne T) (Tr0.t-in T) (Tr0.t-io T) (Tr0.t-M T) (Tr0.t-sM T)
            (Tr0.t-x T) (Tr0.t-at T) (Tr0.t-a T) (Tr0.t-arg T) (Tr0.t-win T) (t1-seg0 p (Tr0.t-pc T)) (Tr0.t-run T)
            (subst (suc (t1M X A B) Data.Nat.<_) (sym (Tr0.t-slots T)) (Data.Nat.Properties.n<1+n (suc (t1M X A B))))
            lv (Data.Nat.s≤s Data.Nat.z≤n) nd of λ where
@@ -458,7 +458,7 @@ module TrampR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                    ; t-x = subst (λ r → VW r x wx) (sym (c4-heap CL)) px
                    ; t-at = subst (λ r → Rel.At {FS} U wordOf r i hdr wx) (sym (c4-heap CL)) (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ words)))))
                    ; t-a = subst (λ r → VW r a wa) (sym (c4-heap CL)) pa
-                   ; t-in = c4-in CL
+                   ; t-in = c4-in CL ; t-io = c4-io CL
                    ; t-M = subst (λ g′ → LocState.stackMem (floc fs′) g′ M ≡ just (cellPtr i)) (sym (c4-frame CL)) (c4-s₁ CL)
                    ; t-sM = subst (λ g′ → LocState.stackMem (floc fs′) g′ (suc M) ≡ just (SV-Ptr (AtStack cf area))) (sym (c4-frame CL)) (c4-s₂ CL)
                    ; t-ne = λ e → callee-≢ cf (suc (suc M)) (sym (trans e (c4-frame CL)))

@@ -171,6 +171,7 @@ module Relate {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       t-at   : Rel.At {FS} U wordOf (LocState.heapMem (floc fs)) i hdr t-wx
       t-a    : VW (LocState.heapMem (floc fs)) a t-wa
       t-in   : readReg (LocState.regs (floc fs)) Input1 ≡ cellPtr i
+      t-io   : Registers.in1-ok (LocState.regs (floc fs)) ≡ true
       t-M    : slot fs M ≡ just (cellPtr i)
       t-sM   : slot fs (suc M) ≡ just (SV-Ptr (AtStack t-cfc t-area))
       t-ne   : ¬ t-cfc ≡ AllocState.current-frame (falloc fs)
@@ -191,6 +192,7 @@ module Relate {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       o-x    : VW (LocState.heapMem (floc fs)) x o-wx
       o-at   : Rel.At {FS} U wordOf (LocState.heapMem (floc fs)) i hdr o-wx
       o-in   : readReg (LocState.regs (floc fs)) Input1 ≡ cellPtr i
+      o-io   : Registers.in1-ok (LocState.regs (floc fs)) ≡ true
       o-M    : slot fs M ≡ just (cellPtr i)
       o-sM   : slot fs (suc M) ≡ just (SV-Ptr (AtStack o-cfc o-area))
       o-ne   : ¬ o-cfc ≡ AllocState.current-frame (falloc fs)
@@ -224,6 +226,7 @@ module Relate {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       w0-at   : Rel.At {FS} U wordOf (LocState.heapMem (floc fs)) i hdr w0-wx
       w0-a    : VW (LocState.heapMem (floc fs)) a w0-wa
       w0-in   : readReg (LocState.regs (floc fs)) Input1 ≡ cellPtr i
+      w0-io   : Registers.in1-ok (LocState.regs (floc fs)) ≡ true
       w0-s0   : slot fs 0 ≡ just (SV-Ptr (AtStack w0-af w0-area))
       w0-ne   : ¬ w0-af ≡ AllocState.current-frame (falloc fs)
       w0-lt   : AllocState.current-frame (falloc fs) ≺ w0-af

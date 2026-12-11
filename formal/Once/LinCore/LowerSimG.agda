@@ -57,6 +57,7 @@ record ClosIn (fs fs′ : FlatState) (cell : StoredValue FS) (y b s₁ s₂ q : 
     cl-ret   : fret fs′ ≡ suc (suc (suc (suc (fpc fs)))) ∷ fret fs
     cl-pc    : fpc fs′ ≡ suc (suc (suc (suc q)))
     cl-in    : readReg (LocState.regs (floc fs′)) Input1 ≡ cell
+    cl-io    : Registers.in1-ok (LocState.regs (floc fs′)) ≡ true
     cl-clo   : fclosure fs′ ≡ cell
     cl-s₁    : LocState.stackMem (floc fs′) (callee-frame (current-frame (falloc fs)) b) s₁ ≡ just cell
     cl-s₂    : LocState.stackMem (floc fs′) (callee-frame (current-frame (falloc fs)) b) s₂
@@ -84,7 +85,7 @@ closure-in prog fs x y hl ℓ e q b s₁ s₂ s≢ sx code (g₁ , g₂ , g₃ ,
   (step-at fs₄ (h , g₄) (closure-step prog fs₃ hl ℓ refl code ff)
   (step-at fs₅ (h , h₁) refl (step-at fs₆ (h , h₂) (store-step fs₅ s₂ l₂ refl)
   (step-at fs₇ (h , h₃) (mov-out-step fs₆ refl) (step-at fs₈ (h , h₄) (store-step fs₇ s₁ l₁ refl) FlatStepsAPI.[]))))))) ,
-  record { cl-frame = refl ; cl-saved = refl ; cl-slots = refl ; cl-ret = refl ; cl-pc = refl ; cl-in = refl ; cl-clo = refl
+  record { cl-frame = refl ; cl-saved = refl ; cl-slots = refl ; cl-ret = refl ; cl-pc = refl ; cl-in = refl ; cl-io = refl ; cl-clo = refl
          ; cl-s₁ = store-same (floc fs₇) cf′ s₁ cell
          ; cl-s₂ = trans (store-other (floc fs₇) cf′ s₁ cell s₂ s≢) (store-same (floc fs₅) cf′ s₂ area)
          ; cl-other = λ f′ x′ ne → trans (store-frame (floc fs₇) cf′ s₁ cell f′ x′ ne)
@@ -118,6 +119,7 @@ record ClosIn4 (fs fs′ : FlatState) (cell : StoredValue FS) (y b s₁ s₂ q :
     c4-ret   : fret fs′ ≡ suc (suc (suc (suc (suc (suc (suc (fpc fs))))))) ∷ fret fs
     c4-pc    : fpc fs′ ≡ suc (suc (suc (suc q)))
     c4-in    : readReg (LocState.regs (floc fs′)) Input1 ≡ cell
+    c4-io    : Registers.in1-ok (LocState.regs (floc fs′)) ≡ true
     c4-s₁    : LocState.stackMem (floc fs′) (callee-frame (current-frame (falloc fs)) b) s₁ ≡ just cell
     c4-s₂    : LocState.stackMem (floc fs′) (callee-frame (current-frame (falloc fs)) b) s₂
                ≡ just (SV-Ptr (AtStack (current-frame (falloc fs)) y))
@@ -148,7 +150,7 @@ closure-in4 prog fs x y hl ℓ e q b s₁ s₂ s≢ sx ib code (g₁ , g₂ , g�
   (step-at fs₇ (h , g₇) (closure-step prog fs₆ (offsetHL hl 3) ℓ refl code ff)
   (step-at fs₈ (h , h₁) refl (step-at fs₉ (h , h₂) (store-step fs₈ s₂ l₂ refl)
   (step-at fs₁₀ (h , h₃) (mov-out-step fs₉ refl) (step-at fs₁₁ (h , h₄) (store-step fs₁₀ s₁ l₁ refl) FlatStepsAPI.[])))))))))) ,
-  record { c4-frame = refl ; c4-saved = refl ; c4-slots = refl ; c4-ret = refl ; c4-pc = refl ; c4-in = refl
+  record { c4-frame = refl ; c4-saved = refl ; c4-slots = refl ; c4-ret = refl ; c4-pc = refl ; c4-in = refl ; c4-io = refl
          ; c4-s₁ = store-same (floc fs₁₀) cf′ s₁ cell
          ; c4-s₂ = trans (store-other (floc fs₁₀) cf′ s₁ cell s₂ s≢) (store-same (floc fs₈) cf′ s₂ area)
          ; c4-other = λ f′ x′ ne → trans (store-frame (floc fs₁₀) cf′ s₁ cell f′ x′ ne)
@@ -186,6 +188,7 @@ record ClosInω (fs fs′ : FlatState) (cell : StoredValue FS) (y b s q : ℕ) :
     cw-ret   : fret fs′ ≡ suc (suc (suc (suc (fpc fs)))) ∷ fret fs
     cw-pc    : fpc fs′ ≡ suc (suc q)
     cw-in    : readReg (LocState.regs (floc fs′)) Input1 ≡ cell
+    cw-io    : Registers.in1-ok (LocState.regs (floc fs′)) ≡ true
     cw-s     : LocState.stackMem (floc fs′) (callee-frame (current-frame (falloc fs)) b) s
                ≡ just (SV-Ptr (AtStack (current-frame (falloc fs)) y))
     cw-other : ∀ f′ x → ¬ callee-frame (current-frame (falloc fs)) b ≡ f′
@@ -209,7 +212,7 @@ closure-inω prog fs x y hl ℓ e q b s sx code (g₁ , g₂ , g₃ , g₄ , _) 
   step-at fs₁ (h , g₁) (restore-step fs x lx sx) (step-at fs₂ (h , g₂) (lea-step fs₁ y ly) (step-at fs₃ (h , g₃) refl
   (step-at fs₄ (h , g₄) (closure-step prog fs₃ hl ℓ refl code ff)
   (step-at fs₅ (h , h₁) refl (step-at fs₆ (h , h₂) (store-step fs₅ s ls refl) FlatStepsAPI.[]))))) ,
-  record { cw-frame = refl ; cw-saved = refl ; cw-slots = refl ; cw-ret = refl ; cw-pc = refl ; cw-in = refl
+  record { cw-frame = refl ; cw-saved = refl ; cw-slots = refl ; cw-ret = refl ; cw-pc = refl ; cw-in = refl ; cw-io = refl
          ; cw-s = store-same (floc fs₅) cf′ s area
          ; cw-other = λ f′ x′ ne → trans (store-frame (floc fs₅) cf′ s area f′ x′ ne) (clear-other (LocState.stackMem (floc fs)) cf′ b f′ x′ ne)
          ; cw-heap = refl ; cw-next = refl ; cw-size = refl ; cw-freed = refl ; cw-halt = refl ; cw-log = refl }

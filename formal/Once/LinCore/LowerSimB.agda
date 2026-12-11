@@ -19,8 +19,8 @@ open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
-open import Once.CCC.Machine.SMCore using (StoredValue)
-open import Data.Bool using (false)
+open import Once.CCC.Machine.SMCore using (StoredValue; module Registers)
+open import Data.Bool using (true; false)
 import Data.Empty
 
 module Once.LinCore.LowerSimB
@@ -126,6 +126,7 @@ module SimB {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
       h-pc    : fpc fs′ ≡ 12 + fpc fs
       h-in    : readReg (LocState.regs (floc fs′)) Input1
                 ≡ SV-Ptr (AtDynamic (heap-loc (mkHeapRef (AllocState.next-heap-ref (falloc fs))) 0))
+      h-io    : Registers.in1-ok (LocState.regs (floc fs′)) ≡ true
       h-alloc : falloc fs′ ≡ record (falloc fs) { next-heap-ref = suc (AllocState.next-heap-ref (falloc fs))
                                                ; block-size = size-with (hdr + w) (AllocState.next-heap-ref (falloc fs)) (AllocState.block-size (falloc fs)) }
       h-ret   : fret fs′ ≡ fret fs
@@ -158,7 +159,7 @@ module SimB {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
     (step-at fs₇ (h , f₇) (code-step fs₆ lc) (step-at fs₈ (h , f₈) (storeat-step fs₇ 2 refl refl fz (ib 2 (s≤s (s≤s (s≤s z≤n)))) refl refl)
     (step-at fs₉ (h , f₉) (code-step fs₈ lf) (step-at fs₁₀ (h , f₁₀) (storeat-step fs₉ 3 refl refl fz (ib 3 (s≤s (s≤s (s≤s (s≤s z≤n))))) refl refl)
     (step-at fs₁₁ (h , f₁₁) (code-step fs₁₀ lo) (step-at fs₁₂ (h , f₁₂) (storeat-step fs₁₁ 4 refl refl fz (ib 4 (s≤s (s≤s (s≤s (s≤s (s≤s z≤n)))))) refl refl) done))))))))))) ,
-    record { h-pc = refl ; h-in = refl ; h-alloc = refl ; h-ret = refl ; h-clo = refl ; h-link = refl ; h-halt = refl ; h-log = refl
+    record { h-pc = refl ; h-in = refl ; h-io = refl ; h-alloc = refl ; h-ret = refl ; h-clo = refl ; h-link = refl ; h-halt = refl ; h-log = refl
            ; h-stack = refl
            ; h-words = w0 , w1 , w2 , w3 , w4
            ; h-other = other

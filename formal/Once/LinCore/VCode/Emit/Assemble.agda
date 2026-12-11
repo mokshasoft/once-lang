@@ -565,7 +565,7 @@ import Once.Spec.Type
 open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo)
 open AbstractExec {FS} using (tsize)
 open import Once.LinCore.VCode.Emit.Joint fmt {FS} using (module Keeps)
-open import Once.LinCore.VCode.Emit.Enter fmt {FS} using (module ToBufFrames)
+open import Once.LinCore.VCode.Emit.ParamsIn fmt {FS} using (module ToBufFrames)
 open import Once.LinCore.VCode.Emit.Return fmt {FS} using (module FromBufFrames)
 open import Data.List.Relation.Unary.All.Properties using (++⁻ˡ; ++⁻ʳ)
 open import Data.List using (length)

@@ -61,7 +61,7 @@ module SimF {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
   open FlatStepsAPI {FS} using (FlatSteps; step-at; FlatSteps-++)
   open import Once.LinCore.Moves {FS}
     using (Seg; Seg-++ˡ; Seg-++ʳ; slot; Fr; InFr; infr; mvPS-run; MovedP; module MovedP; restore-step; Ran; ranP; ran-trans; ran-regs; gate-stack)
-  open MovedP using (p-pc; p-alloc; p-ret; p-clo; p-link; p-heap; p-halt; p-log; p-in; p-moved; p-rest; p-frame)
+  open MovedP using (p-pc; p-alloc; p-ret; p-clo; p-link; p-heap; p-halt; p-log; p-in; p-io; p-moved; p-rest; p-frame)
 
   private
     frame-eq : ∀ {f g x y} → AtStack {FS} f x ≡ AtStack g y → f ≡ g
@@ -97,6 +97,7 @@ module SimF {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
   arg-in : ∀ prog (fs : FlatState) (φ′ : Frame) (cf : FrameSemantics.Frame FS) (area o : ℕ) {A} {a : MV A} (wa : List W)
          → ¬ AllocState.current-frame (falloc fs) ≡ cf
          → readReg (LocState.regs (floc fs)) Input1 ≡ SV-Ptr (AtStack cf area)
+         → Registers.in1-ok (LocState.regs (floc fs)) ≡ true
          → VW (LocState.heapMem (floc fs)) a wa → SlotsAt (LocState.stackMem (floc fs) cf) (o + area) wa
          → (∀ k → k < wsz A → ExecFinal.in-window {FS} (ExecFinal.live-frames {FS} (falloc fs)) cf ((k + o) + area) ≡ true)
          → Seg prog (fpc fs) (mvPS o (budget φ′ ∸ ws (A ∷ [])) (wsz A))
@@ -104,8 +105,8 @@ module SimF {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
          → Σ FlatState λ fs′ → FlatSteps prog (Once.LinCore.Moves.ln {FS} (wsz A)) fs fs′
              × VW (LocState.heapMem (floc fs′)) a wa × SlotsAt (slot fs′) (budget φ′ ∸ ws (A ∷ [])) wa
              × MovedP fs fs′ (AtStack cf area) o (budget φ′ ∸ ws (A ∷ [])) (wsz A)
-  arg-in prog fs φ′ cf area o {A} {a} wa ne inp pa sa win seg h rd =
-    case mvPS-run prog fs (AtStack cf area) o (budget φ′ ∸ ws (A ∷ [])) (wsz A) seg h inp
+  arg-in prog fs φ′ cf area o {A} {a} wa ne inp io pa sa win seg h rd =
+    case mvPS-run prog fs (AtStack cf area) o (budget φ′ ∸ ws (A ∷ [])) (wsz A) seg h inp io
            (λ k k< → def-at {fs} {cf} {area} {o} wa sa k (subst (k <_) (sym (vw-len pa)) k<))
            (λ k k< → gate-stack (falloc fs) (k + o) cf area (win k k<))
            (λ k k′ _ _ e → ne (frame-eq e)) rd of λ where
@@ -141,6 +142,7 @@ module SimF {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
   enter-n : ∀ prog (fs : FlatState) (φ′ : Frame) (cf : FrameSemantics.Frame FS) (area o : ℕ) {A} {a : MV A} (wa : List W)
           → ¬ AllocState.current-frame (falloc fs) ≡ cf
           → readReg (LocState.regs (floc fs)) Input1 ≡ SV-Ptr (AtStack cf area)
+          → Registers.in1-ok (LocState.regs (floc fs)) ≡ true
           → VW (LocState.heapMem (floc fs)) a wa → SlotsAt (LocState.stackMem (floc fs) cf) (o + area) wa
           → (∀ k → k < wsz A → ExecFinal.in-window {FS} (ExecFinal.live-frames {FS} (falloc fs)) cf ((k + o) + area) ≡ true)
           → Seg prog (fpc fs) (mvPS o (budget φ′ ∸ ws (A ∷ [])) (wsz A))
@@ -150,8 +152,8 @@ module SimF {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
               × CfgW (LocState.heapMem (floc fs′)) (slot fs′) φ′ ([]ᵉ ∥ a ∷ˢ []ˢ)
               × Ran (Once.LinCore.Moves.ln {FS} (wsz A)) [] [] (AllocState.next-heap-ref (falloc fs)) (budget φ′) fs fs′
               × (∀ x → budget φ′ ≤ x → slot fs′ x ≡ slot fs x)
-  enter-n prog fs φ′ cf area o {A} {a} wa ne inp pa sa win seg h B′ fit =
-    case arg-in prog fs φ′ cf area o wa ne inp pa sa win seg h (infr {fs = fs} B′ (bnd-arg φ′ A fit)) of λ where
+  enter-n prog fs φ′ cf area o {A} {a} wa ne inp io pa sa win seg h B′ fit =
+    case arg-in prog fs φ′ cf area o wa ne inp io pa sa win seg h (infr {fs = fs} B′ (bnd-arg φ′ A fit)) of λ where
       (fs′ , st , pa′ , sa′ , M) →
         fs′ , st ,
         record { c-env = tt ; c-stk = ((wa , pa′ , sa′) , tt) ; c-efit = z≤n ; c-sfit = fit } ,
@@ -162,6 +164,7 @@ module SimF {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
               (we wa : List W)
           → ¬ AllocState.current-frame (falloc fs) ≡ cf
           → readReg (LocState.regs (floc fs)) Input1 ≡ SV-Ptr (AtStack cf area)
+          → Registers.in1-ok (LocState.regs (floc fs)) ≡ true
           → slot fs sv ≡ just (SV-Ptr (AtStack cf v)) → budget φ′ ≤ sv
           → VW (LocState.heapMem (floc fs)) a wa → SlotsAt (LocState.stackMem (floc fs) cf) (o + area) wa
           → VW (LocState.heapMem (floc fs)) e we → SlotsAt (LocState.stackMem (floc fs) cf) v we
@@ -174,8 +177,8 @@ module SimF {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
               × CfgW (LocState.heapMem (floc fs′)) (slot fs′) φ′ (vw e []ᵉ ∥ a ∷ˢ []ˢ)
               × Ran (Once.LinCore.Moves.ln {FS} (wsz A) + suc (Once.LinCore.Moves.ln {FS} (wsz E))) [] [] (AllocState.next-heap-ref (falloc fs)) (budget φ′) fs fs′
               × (∀ x → budget φ′ ≤ x → slot fs′ x ≡ slot fs x)
-  enter-j prog fs φ′ cf area o v sv {E} {A} {e} {a} we wa ne inp ev sv≥ pa sa pe se win winv seg h B′ lsv fitE fitA =
-    case arg-in prog fs φ′ cf area o wa ne inp pa sa win (Seg-++ˡ prog (fpc fs) (mvPS o dst (wsz A)) _ seg) h (infr {fs = fs} B′ (bnd-arg φ′ A fitA)) of λ where
+  enter-j prog fs φ′ cf area o v sv {E} {A} {e} {a} we wa ne inp io ev sv≥ pa sa pe se win winv seg h B′ lsv fitE fitA =
+    case arg-in prog fs φ′ cf area o wa ne inp io pa sa win (Seg-++ˡ prog (fpc fs) (mvPS o dst (wsz A)) _ seg) h (infr {fs = fs} B′ (bnd-arg φ′ A fitA)) of λ where
       (fs₁ , st₁ , pa₁ , sa₁ , M₁) → run₂ fs₁ st₁ pa₁ sa₁ M₁
     where
       import Data.Nat.Properties
@@ -414,6 +417,7 @@ module SimF {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
                (i : Id) (o₀ : ℕ) (we wa : List W)
            → ¬ AllocState.current-frame (falloc fs) ≡ cf
            → readReg (LocState.regs (floc fs)) Input1 ≡ SV-Ptr (AtStack cf area)
+           → Registers.in1-ok (LocState.regs (floc fs)) ≡ true
            → slot fs sv ≡ just (SV-Ptr (AtDynamic (cellLoc i o₀))) → budget φ′ ≤ sv
            → VW (LocState.heapMem (floc fs)) a wa → SlotsAt (LocState.stackMem (floc fs) cf) (o + area) wa
            → VW (LocState.heapMem (floc fs)) e we → At (LocState.heapMem (floc fs)) i o₀ we
@@ -425,8 +429,8 @@ module SimF {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
                × CfgW (LocState.heapMem (floc fs′)) (slot fs′) φ′ (vw e []ᵉ ∥ a ∷ˢ []ˢ)
                × Ran (Once.LinCore.Moves.ln {FS} (wsz A) + suc (Once.LinCore.Moves.ln {FS} (wsz E))) [] [] (AllocState.next-heap-ref (falloc fs)) (budget φ′) fs fs′
                × (∀ x → budget φ′ ≤ x → slot fs′ x ≡ slot fs x)
-  enter-jh prog fs φ′ cf area o sv {E} {A} {e} {a} i o₀ we wa ne inp ev sv≥ pa sa pe ae win seg h B′ lsv fitE fitA =
-    after₁ (arg-in prog fs φ′ cf area o wa ne inp pa sa win (Seg-++ˡ prog (fpc fs) (mvPS o dst (wsz A)) _ seg) h (infr B′ (bnd-arg φ′ A fitA)))
+  enter-jh prog fs φ′ cf area o sv {E} {A} {e} {a} i o₀ we wa ne inp io ev sv≥ pa sa pe ae win seg h B′ lsv fitE fitA =
+    after₁ (arg-in prog fs φ′ cf area o wa ne inp io pa sa win (Seg-++ˡ prog (fpc fs) (mvPS o dst (wsz A)) _ seg) h (infr B′ (bnd-arg φ′ A fitA)))
     where
       import Data.Nat.Properties
       dst = budget φ′ ∸ ws (A ∷ [])

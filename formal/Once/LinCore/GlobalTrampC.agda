@@ -256,13 +256,13 @@ module TrampC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   private
     ca-step : ∀ (n : ℕ) (fs : FlatState) (i : Id) (wx : List (StoredValue FS)) → length wx ≡ n
-            → readReg (LocState.regs (floc fs)) Input1 ≡ cellPtr i → Rel.At {FS} U wordOf (LocState.heapMem (floc fs)) i hdr wx → InBlk fs
+            → readReg (LocState.regs (floc fs)) Input1 ≡ cellPtr i → Rel.At {FS} U wordOf (LocState.heapMem (floc fs)) i hdr wx → InBlk fs → Registers.in1-ok (LocState.regs (floc fs)) ≡ true
             → FlatMachine.flat-exec-instr {FS} (contentsAddr n) image fs
               ≡ record fs { floc = record (floc fs) { regs = writeReg (LocState.regs (floc fs)) Output (SV-Ptr (AtDynamic (cellLoc i (cOff n)))) }
                           ; fpc = suc (fpc fs) }
-    ca-step zero fs i [] _ e _ _ =
-      trans (mov-out-step fs refl) (cong (λ v → record fs { floc = record (floc fs) { regs = writeReg (LocState.regs (floc fs)) Output v } ; fpc = suc (fpc fs) }) e)
-    ca-step (suc n) fs i (w ∷ wx) _ e (aw , _) I = addr-step fs hdr e refl (proj₂ (I (cellLoc i hdr) aw))
+    ca-step zero fs i [] _ e _ _ wr =
+      trans (mov-out-step fs wr) (cong (λ v → record fs { floc = record (floc fs) { regs = writeReg (LocState.regs (floc fs)) Output v } ; fpc = suc (fpc fs) }) e)
+    ca-step (suc n) fs i (w ∷ wx) _ e (aw , _) I wr = addr-step fs hdr e refl (proj₂ (I (cellLoc i hdr) aw)) wr
 
     at-cOff : ∀ (n : ℕ) {rd i} (wx : List (StoredValue FS)) → length wx ≡ n → Rel.At {FS} U wordOf rd i hdr wx → Rel.At {FS} U wordOf rd i (cOff n) wx
     at-cOff zero    []      _ _ = tt
@@ -288,7 +288,7 @@ module TrampC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   tc-open {X} {C} p l {i} {cv} {x} {wx} {fs} T s₂ pcv px ax I =
     fs₃ ,
     step-at fs₁ (h , g₁) (restore-step fs (suc w) (subst (suc w Data.Nat.<_) (sym (TrC0.c0-slots T)) (Data.Nat.Properties.m<n⇒m<1+n (Data.Nat.Properties.n<1+n (suc w)))) s₂)
-      (step-at fs₂ (h , g₂) (ca-step w fs₁ i wx (vw-len px) refl ax I)
+      (step-at fs₂ (h , g₂) (ca-step w fs₁ i wx (vw-len px) refl ax I refl)
         (step-at fs₃ (h , g₃) (store-step fs₂ (suc (suc w)) (subst (suc (suc w) Data.Nat.<_) (sym (TrC0.c0-slots T)) (Data.Nat.Properties.n<1+n (suc (suc w)))) refl) FlatStepsAPI.[])) ,
     record { c1-pc = trans (cong (λ z → suc (suc (suc z))) (TrC0.c0-pc T)) (sym (tC-pos₁ {X} {C} p l))
            ; c1-run = h ; c1-slots = TrC0.c0-slots T ; c1-i = i ; c1-af = TrC0.c0-af T ; c1-d = TrC0.c0-d T ; c1-lt = TrC0.c0-lt T
