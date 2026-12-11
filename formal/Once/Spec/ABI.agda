@@ -58,7 +58,7 @@ import Once.Spec.Signature as S
 open import Once.Spec.Word using (Carrier)
 open import Once.Spec.Numerics using (TargetNum; module TargetNum)
 open import Once.Spec.Boundary using (readAt)
-open import Once.Spec.ABI.Layout using (Cell; Layout; words; readWords)
+open import Once.Spec.ABI.Layout using (Cell; Layout; Read; Written; words; readWords)
 
 ------------------------------------------------------------------------
 -- The machine and the convention
@@ -146,10 +146,10 @@ module Call {Reg : Set} (M : Machine Reg) (κ : Convention Reg) (tn : TargetNum)
   -- THE ENCODINGS: a state holds v as the argument; a pre/post pair holds v as
   -- the answer (the destination is the pre-state's)
   _⊩ᵃ_∋_ : State → (b : BTy) → ⟦ b ⟧ᵇ → Set
-  s ⊩ᵃ b ∋ v = Σ[ ws ∈ List Cell ] (Layout F b v ws × At s arg (reg s arg) (place b) ws)
+  s ⊩ᵃ b ∋ v = Σ[ ws ∈ List Cell ] (Layout (Read F) b v ws × At s arg (reg s arg) (place b) ws)
 
   _⨾_⊩ʳ_∋_ : State → State → (b : BTy) → ⟦ b ⟧ᵇ → Set
-  s ⨾ s' ⊩ʳ b ∋ v = Σ[ ws ∈ List Cell ] (Layout F b v ws × At s' ret (reg s dst) (place b) ws)
+  s ⨾ s' ⊩ʳ b ∋ v = Σ[ ws ∈ List Cell ] (Layout (Written F) b v ws × At s' ret (reg s dst) (place b) ws)
 
   -- WINDOWS: a base address and a number of words
   Window : Set

@@ -12,7 +12,10 @@
 --
 --   int          one word: the value;
 --   float        one word: its encoding in the target's format
---                (`Spec.Float.Encoding`);
+--                (`Spec.Float.Encoding`). There is one NaN and it has many
+--                patterns: an ANSWER is the canonical one (`Written`), an
+--                ARGUMENT any that decodes to the value (`Read`), since the
+--                program's own negation flips a NaN's sign;
 --   unit         no words;
 --   a * b        a's words, then b's (flat);
 --   a + b        a tag word (0 for `inj₁`, 1 for `inj₂`), then the payload,
@@ -46,6 +49,7 @@ import Once.Spec.Signature as S
 open import Once.Spec.Word using (Carrier)
 open import Once.Spec.Float.Dyadic using (FloatFormat)
 open import Once.Spec.Float.Encoding using (encode; decode)
+open import Once.Spec.Float.Value using (FloatVal)
 
 -- A base type's size in words: static.
 words : BTy → ℕ
@@ -61,18 +65,27 @@ words (a S.+ b) = suc (words a ⊔ words b)
 Cell : Set
 Cell = Maybe Carrier
 
--- `Layout F b v ws`: the value `v` of `b` occupies the cells `ws`, lowest
--- address first, at the float format `F`.
-data Layout (F : FloatFormat) : (b : BTy) → ⟦ b ⟧ᵇ → List Cell → Set where
-  l-unit  : Layout F unit tt []
-  l-int   : ∀ {v} → Layout F int v (just v ∷ [])
-  l-float : ∀ {v} → Layout F float v (just (encode F v) ∷ [])
-  l-pair  : ∀ {a b x y ws vs} → Layout F a x ws → Layout F b y vs → Layout F (a S.* b) (x , y) (ws ++ vs)
+-- A FLOAT'S WORD: as it is read (any pattern of the value) and as it is
+-- written (its encoding).
+FloatWord : Set₁
+FloatWord = FloatVal → Carrier → Set
+
+Read Written : FloatFormat → FloatWord
+Read    F v w = decode F w ≡ v
+Written F v w = w ≡ encode F v
+
+-- `Layout E b v ws`: the value `v` of `b` occupies the cells `ws`, lowest
+-- address first, its floats' words by `E`.
+data Layout (E : FloatWord) : (b : BTy) → ⟦ b ⟧ᵇ → List Cell → Set where
+  l-unit  : Layout E unit tt []
+  l-int   : ∀ {v} → Layout E int v (just v ∷ [])
+  l-float : ∀ {v w} → E v w → Layout E float v (just w ∷ [])
+  l-pair  : ∀ {a b x y ws vs} → Layout E a x ws → Layout E b y vs → Layout E (a S.* b) (x , y) (ws ++ vs)
   -- a sum: the tag, the payload, then padding (any cells) to the larger side
-  l-inl   : ∀ {a b x ws pad} → Layout F a x ws → length (ws ++ pad) ≡ words a ⊔ words b
-          → Layout F (a S.+ b) (inj₁ x) (just 0 ∷ ws ++ pad)
-  l-inr   : ∀ {a b y vs pad} → Layout F b y vs → length (vs ++ pad) ≡ words a ⊔ words b
-          → Layout F (a S.+ b) (inj₂ y) (just 1 ∷ vs ++ pad)
+  l-inl   : ∀ {a b x ws pad} → Layout E a x ws → length (ws ++ pad) ≡ words a ⊔ words b
+          → Layout E (a S.+ b) (inj₁ x) (just 0 ∷ ws ++ pad)
+  l-inr   : ∀ {a b y vs pad} → Layout E b y vs → length (vs ++ pad) ≡ words a ⊔ words b
+          → Layout E (a S.+ b) (inj₂ y) (just 1 ∷ vs ++ pad)
 
 -- READING words back: the value the first words of `ws` lay out, and the
 -- words after it (a sum's padding skipped unread; a float by

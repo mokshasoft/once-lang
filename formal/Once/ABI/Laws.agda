@@ -41,7 +41,7 @@ open import Once.Spec.Float.Encoding using (encode; decode)
 open import Once.Spec.Float.Value using (fitV)
 open import Once.Float.EncodingLaws using (decode-encode)
 open import Once.Metatheory.Float.Range using (InRange; fitV-inRange)
-open import Once.Spec.ABI.Layout using (Cell; words; Layout; l-unit; l-int; l-float; l-pair; l-inl; l-inr; readWords; after; both)
+open import Once.Spec.ABI.Layout using (Cell; FloatWord; Read; Written; words; Layout; l-unit; l-int; l-float; l-pair; l-inl; l-inr; readWords; after; both)
 open import Once.Spec.ABI using (Machine; Convention; module Call; absent; in-reg; by-ref)
 
 ------------------------------------------------------------------------
@@ -57,15 +57,17 @@ private
 -- The layout's size and totality
 ------------------------------------------------------------------------
 
-module _ {F : FloatFormat} where
+module _ {E : FloatWord} where
 
-  layout-length : ∀ {b v ws} → Layout F b v ws → length ws ≡ words b
+  layout-length : ∀ {b v ws} → Layout E b v ws → length ws ≡ words b
   layout-length l-unit                    = refl
   layout-length l-int                     = refl
-  layout-length l-float                   = refl
+  layout-length (l-float _)                 = refl
   layout-length (l-pair {ws = ws} p q)    = trans (length-++ ws) (cong₂ _+_ (layout-length p) (layout-length q))
   layout-length (l-inl _ len)             = cong suc len
   layout-length (l-inr _ len)             = cong suc len
+
+module _ {F : FloatFormat} where
 
   private
     -- a payload of m words padded with zeros to n ≥ m words
@@ -74,30 +76,32 @@ module _ {F : FloatFormat} where
     padded ws {m} {n} len m≤n =
       trans (length-++ ws) (trans (cong₂ _+_ len (length-replicate (n ∸ m))) (m+[n∸m]≡n m≤n))
 
-  layout-total : ∀ (b : BTy) (v : ⟦ b ⟧ᵇ) → Σ[ ws ∈ List Cell ] Layout F b v ws
+  layout-total : ∀ (b : BTy) (v : ⟦ b ⟧ᵇ) → Σ[ ws ∈ List Cell ] Layout (Written F) b v ws
   layout-total unit      tt       = [] , l-unit
   layout-total void      ()
   layout-total int       v        = just v ∷ [] , l-int
-  layout-total float     v        = just (encode F v) ∷ [] , l-float
+  layout-total float     v        = just (encode F v) ∷ [] , l-float refl
   layout-total (a S.* b) (x , y)  = pair (layout-total a x) (layout-total b y)
     where
-      pair : Σ[ ws ∈ List Cell ] Layout F a x ws → Σ[ vs ∈ List Cell ] Layout F b y vs
-           → Σ[ us ∈ List Cell ] Layout F (a S.* b) (x , y) us
+      pair : Σ[ ws ∈ List Cell ] Layout (Written F) a x ws → Σ[ vs ∈ List Cell ] Layout (Written F) b y vs
+           → Σ[ us ∈ List Cell ] Layout (Written F) (a S.* b) (x , y) us
       pair (ws , p) (vs , q) = ws ++ vs , l-pair p q
   layout-total (a S.+ b) (inj₁ x) = left (layout-total a x)
     where
-      left : Σ[ ws ∈ List Cell ] Layout F a x ws → Σ[ us ∈ List Cell ] Layout F (a S.+ b) (inj₁ x) us
+      left : Σ[ ws ∈ List Cell ] Layout (Written F) a x ws → Σ[ us ∈ List Cell ] Layout (Written F) (a S.+ b) (inj₁ x) us
       left (ws , p) = just 0 ∷ ws ++ replicate ((words a ⊔ words b) ∸ words a) (just 0)
                     , l-inl p (padded ws (layout-length p) (m≤m⊔n (words a) (words b)))
   layout-total (a S.+ b) (inj₂ y) = right (layout-total b y)
     where
-      right : Σ[ vs ∈ List Cell ] Layout F b y vs → Σ[ us ∈ List Cell ] Layout F (a S.+ b) (inj₂ y) us
+      right : Σ[ vs ∈ List Cell ] Layout (Written F) b y vs → Σ[ us ∈ List Cell ] Layout (Written F) (a S.+ b) (inj₂ y) us
       right (vs , q) = just 1 ∷ vs ++ replicate ((words a ⊔ words b) ∸ words b) (just 0)
                      , l-inr q (padded vs (layout-length q) (m≤n⊔m (words a) (words b)))
 
 ------------------------------------------------------------------------
 -- Strict monoidal on (×, 1)
 ------------------------------------------------------------------------
+
+module _ {E : FloatWord} where
 
   -- `words` is a monoid homomorphism (BTy, *, unit) → (ℕ, +, 0)
   words-unit : words unit ≡ 0
@@ -108,32 +112,32 @@ module _ {F : FloatFormat} where
 
   -- the associator relates to the identity on words
   layout-assoc : ∀ {a b c x y z ws}
-               → Layout F ((a S.* b) S.* c) ((x , y) , z) ws ⇔ Layout F (a S.* (b S.* c)) (x , (y , z)) ws
+               → Layout E ((a S.* b) S.* c) ((x , y) , z) ws ⇔ Layout E (a S.* (b S.* c)) (x , (y , z)) ws
   layout-assoc = mk⇔ to from
     where
-      to : ∀ {a b c x y z ws} → Layout F ((a S.* b) S.* c) ((x , y) , z) ws → Layout F (a S.* (b S.* c)) (x , (y , z)) ws
+      to : ∀ {a b c x y z ws} → Layout E ((a S.* b) S.* c) ((x , y) , z) ws → Layout E (a S.* (b S.* c)) (x , (y , z)) ws
       to (l-pair (l-pair {ws = ws₁} {vs = ws₂} p q) {- c -} r') =
-        subst (Layout F _ _) (sym (++-assoc ws₁ ws₂ _)) (l-pair p (l-pair q r'))
-      from : ∀ {a b c x y z ws} → Layout F (a S.* (b S.* c)) (x , (y , z)) ws → Layout F ((a S.* b) S.* c) ((x , y) , z) ws
+        subst (Layout E _ _) (sym (++-assoc ws₁ ws₂ _)) (l-pair p (l-pair q r'))
+      from : ∀ {a b c x y z ws} → Layout E (a S.* (b S.* c)) (x , (y , z)) ws → Layout E ((a S.* b) S.* c) ((x , y) , z) ws
       from (l-pair {ws = ws₁} p (l-pair {ws = ws₂} {vs = ws₃} q r')) =
-        subst (Layout F _ _) (++-assoc ws₁ ws₂ ws₃) (l-pair (l-pair p q) r')
+        subst (Layout E _ _) (++-assoc ws₁ ws₂ ws₃) (l-pair (l-pair p q) r')
 
   -- the unitors relate to the identity on words
-  layout-unitˡ : ∀ {a x ws} → Layout F (unit S.* a) (tt , x) ws ⇔ Layout F a x ws
+  layout-unitˡ : ∀ {a x ws} → Layout E (unit S.* a) (tt , x) ws ⇔ Layout E a x ws
   layout-unitˡ = mk⇔ to from
     where
-      to : ∀ {a x ws} → Layout F (unit S.* a) (tt , x) ws → Layout F a x ws
+      to : ∀ {a x ws} → Layout E (unit S.* a) (tt , x) ws → Layout E a x ws
       to (l-pair l-unit p) = p
-      from : ∀ {a x ws} → Layout F a x ws → Layout F (unit S.* a) (tt , x) ws
+      from : ∀ {a x ws} → Layout E a x ws → Layout E (unit S.* a) (tt , x) ws
       from p = l-pair l-unit p
 
-  layout-unitʳ : ∀ {a x ws} → Layout F (a S.* unit) (x , tt) ws ⇔ Layout F a x ws
+  layout-unitʳ : ∀ {a x ws} → Layout E (a S.* unit) (x , tt) ws ⇔ Layout E a x ws
   layout-unitʳ = mk⇔ to from
     where
-      to : ∀ {a x ws} → Layout F (a S.* unit) (x , tt) ws → Layout F a x ws
-      to (l-pair {ws = ws₁} p l-unit) = subst (Layout F _ _) (sym (++-identityʳ ws₁)) p
-      from : ∀ {a x ws} → Layout F a x ws → Layout F (a S.* unit) (x , tt) ws
-      from {ws = ws} p = subst (Layout F _ _) (++-identityʳ ws) (l-pair p l-unit)
+      to : ∀ {a x ws} → Layout E (a S.* unit) (x , tt) ws → Layout E a x ws
+      to (l-pair {ws = ws₁} p l-unit) = subst (Layout E _ _) (sym (++-identityʳ ws₁)) p
+      from : ∀ {a x ws} → Layout E a x ws → Layout E (a S.* unit) (x , tt) ws
+      from {ws = ws} p = subst (Layout E _ _) (++-identityʳ ws) (l-pair p l-unit)
 
 ------------------------------------------------------------------------
 -- Reading back
@@ -143,30 +147,37 @@ module _ (tn : TargetNum) where
   private
     F = TargetNum.float-format tn
 
-  -- a value AT THE TARGET (`readAt` leaves it as it is) is read back from its
-  -- layout, whatever follows it
-  layout-read : ∀ {b v ws} → Layout F b v ws → readAt tn b v ≡ v
+  -- a written value AT THE TARGET (`readAt` leaves it as it is) is one read
+  written-read : ∀ {b v ws} → Layout (Written F) b v ws → readAt tn b v ≡ v → Layout (Read F) b v ws
+  written-read l-unit _ = l-unit
+  written-read l-int  _ = l-int
+  written-read (l-float {v = v} refl) fit = l-float (decode-encode F v (subst (InRange F) fit (fitV-inRange F v)))
+  written-read (l-pair p q)  fit = l-pair (written-read p (cong proj₁ fit)) (written-read q (cong proj₂ fit))
+  written-read (l-inl p len) fit = l-inl (written-read p (inj₁-injective fit)) len
+  written-read (l-inr q len) fit = l-inr (written-read q (inj₂-injective fit)) len
+
+  -- a value is read back from its layout, whatever follows it
+  layout-read : ∀ {b v ws} → Layout (Read F) b v ws
               → ∀ rest → readWords F b (ws ++ rest) ≡ just (v , rest)
-  layout-read l-unit _ rest = refl
-  layout-read l-int  _ rest = refl
-  layout-read (l-float {v = v}) fit rest =
-    cong (λ u → just (u , rest)) (decode-encode F v (subst (InRange F) fit (fitV-inRange F v)))
-  layout-read {S._*_ a b} {x , y} (l-pair {ws = ws} {vs = vs} p q) fit rest =
+  layout-read l-unit rest = refl
+  layout-read l-int  rest = refl
+  layout-read (l-float e) rest = cong (λ u → just (u , rest)) e
+  layout-read {S._*_ a b} {x , y} (l-pair {ws = ws} {vs = vs} p q) rest =
     trans (cong (λ us → both (readWords F a us) (readWords F b)) (++-assoc ws vs rest))
-      (trans (cong (λ m → both m (readWords F b)) (layout-read p (cong proj₁ fit) (vs ++ rest)))
-        (cong (after (λ y′ → x , y′) 0) (layout-read q (cong proj₂ fit) rest)))
-  layout-read {S._+_ a b} (l-inl {ws = ws} {pad = pad} p len) fit rest =
+      (trans (cong (λ m → both m (readWords F b)) (layout-read p (vs ++ rest)))
+        (cong (after (λ y′ → x , y′) 0) (layout-read q rest)))
+  layout-read {S._+_ a b} (l-inl {ws = ws} {pad = pad} p len) rest =
     trans (cong (λ us → after inj₁ ((words a ⊔ words b) ∸ words a) (readWords F a us)) (++-assoc ws pad rest))
-      (trans (cong (after inj₁ ((words a ⊔ words b) ∸ words a)) (layout-read p (inj₁-injective fit) (pad ++ rest)))
+      (trans (cong (after inj₁ ((words a ⊔ words b) ∸ words a)) (layout-read p (pad ++ rest)))
         (trans (cong (λ k → just (_ , drop k (pad ++ rest))) (pad-is ws pad (layout-length p) len))
           (cong (λ us → just (_ , us)) (drop-length pad rest))))
     where
       pad-is : ∀ (ws pad : List Cell) {m n} → length ws ≡ m → length (ws ++ pad) ≡ n → n ∸ m ≡ length pad
       pad-is ws pad {m} lw lwp =
         trans (cong (_∸ m) (sym lwp)) (trans (cong (_∸ m) (trans (length-++ ws) (cong (_+ length pad) lw))) (m+n∸m≡n m (length pad)))
-  layout-read {S._+_ a b} (l-inr {vs = vs} {pad = pad} q len) fit rest =
+  layout-read {S._+_ a b} (l-inr {vs = vs} {pad = pad} q len) rest =
     trans (cong (λ us → after inj₂ ((words a ⊔ words b) ∸ words b) (readWords F b us)) (++-assoc vs pad rest))
-      (trans (cong (after inj₂ ((words a ⊔ words b) ∸ words b)) (layout-read q (inj₂-injective fit) (pad ++ rest)))
+      (trans (cong (after inj₂ ((words a ⊔ words b) ∸ words b)) (layout-read q (pad ++ rest)))
         (trans (cong (λ k → just (_ , drop k (pad ++ rest))) (pad-is vs pad (layout-length q) len))
           (cong (λ us → just (_ , us)) (drop-length pad rest))))
     where
@@ -198,8 +209,8 @@ module _ {Reg : Set} (M : Machine Reg) (κ : Convention Reg) (tn : TargetNum) wh
     wordsOf-at {s} (at-mem _ ws-at) len = trans (cong (loadWords s (reg s arg)) (sym len)) (loadWords-at ws-at)
 
   -- the machine reads the argument the caller asked at (D383)
-  decode-asks : ∀ {a v s} → s ⊩ᵃ a ∋ v → readAt tn a v ≡ v → decode-arg s a ≡ just v
-  decode-asks {a} {v} {s} (ws , lay , at) fit =
+  decode-asks : ∀ {a v s} → s ⊩ᵃ a ∋ v → decode-arg s a ≡ just v
+  decode-asks {a} {v} {s} (ws , lay , at) =
     trans (cong (λ us → Data.Maybe.map proj₁ (readWords F a us)) (wordsOf-at at (layout-length lay)))
       (cong (Data.Maybe.map proj₁)
-        (trans (cong (readWords F a) (sym (++-identityʳ ws))) (layout-read tn lay fit [])))
+        (trans (cong (readWords F a) (sym (++-identityʳ ws))) (layout-read tn lay [])))
