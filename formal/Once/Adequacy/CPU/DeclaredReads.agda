@@ -6,7 +6,7 @@
 -- Once.Adequacy.CPU.DeclaredReads (plan 0.111 S4 (c)) — what the compiler's
 -- interpretation answers at a DECLARED op: the Spec Interpretation's meaning of
 -- that declaration. (`SpecInterp.toInterp` finds a declaration by its rendered
--- name; `SpecSig` pins the reading to it when no two render alike, `uniq`.)
+-- name; `SpecInterp.Reading` pins the reading to it when no two render alike, `uniq`.)
 ------------------------------------------------------------------------
 
 open import Data.List.Base using (map)
@@ -38,14 +38,13 @@ open import Once.IR.Semantics.Trace using (Interp; pures; calls; pureHalf; pureH
 import Once.Spec.Grade as G
 import Once.Spec.Signature as S
 open S using (_∶_; constant; operation; argAt; NotEmpty; notEmpty?; op)
-open import Once.Spec.Core.Program Sg using (noVars)
 open import Once.Type.Core using (isVoid?; isUnit?)
 open Obs Sg using (Model; World; module Model; module World)
 import Once.Adequacy.SpecInterp as SI
 open SI using (⌞_⌟; toInterp; fromB; toB)
-import Once.Adequacy.SpecSig as SSg
+import Once.Adequacy.SpecInterp.Reading
 private
-  module R = SSg Sg wf J uniq tn noVars using (Fn; pure-G; pure-const; pure-value; ans-G; ans-op)
+  module R = Once.Adequacy.SpecInterp.Reading Sg wf J uniq tn using (Fn; pure-G; pure-const; pure-value; ans-G; ans-op)
 open Obs.Interp J using (model; world)
 open Model model using (constantᵐ; valueᵐ)
 

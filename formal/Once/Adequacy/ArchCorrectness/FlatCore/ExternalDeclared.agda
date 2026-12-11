@@ -70,7 +70,6 @@ open import Once.IR.Semantics.Trace using (calls; callOp; callKey)
 import Once.IR.Semantics.Trace as Tr
 import Once.Spec.Signature as S
 open S using (BTy; _∶_; operation; argAt; NotEmpty; OneName; op)
-open import Once.Spec.Core.Program Sg using (noVars)
 open import Once.CCC.Machine.SMCore using (LocState; module LocState; StoredValue; SV-Lit; SV-Tag; SV-Code; SV-Ptr; readReg; Input1; sv-as-loc; module AbstractExec)
 open LocState using (regs; ev-log)
 open AbstractExec {FS} using (decode-at; unread?; pure-sigop-out-aux; pure-sigop-out-val; res-sv; res-just; pure-ans-at; call-ans-at; call-sigop-val; call-sigop-ans; call-sigop-ans-at; call-sigop-dec)
@@ -78,7 +77,7 @@ open import Once.Target.Symbol using (once-symbol-path)
 open import Once.Adequacy.CPU.Callees using (callee-at; implCallees)
 open import Once.Adequacy.CPU.CalleeFound using (callee-found)
 import Once.Adequacy.CPU.DeclaredReads
-import Once.Adequacy.SpecSig
+import Once.Adequacy.SpecInterp.Reading
 open import Once.Adequacy.SpecInterp using (toB; fromB; fromB-at)
 open import Once.Adequacy.ArchCorrectness.FlatCore.ExternalMeant FS M κ tn using (Meant)
 open Obs Sg using (module Model; module World)
@@ -88,7 +87,7 @@ open Machine M using (State)
 open Call M κ tn using (Asks; F)
 private
   module R = Once.Adequacy.CPU.DeclaredReads Sg wf J uniq tn using (ι; constant-read; value-read; operation-call; operation-read)
-  module G = Once.Adequacy.SpecSig Sg wf J uniq tn noVars using (ev-val; mem-view; wf-at; ⌞⌟-void; ⌞⌟-unit)
+  module G = Once.Adequacy.SpecInterp.Reading Sg wf J uniq tn using (ev-val; mem-view; wf-at; ⌞⌟-void; ⌞⌟-unit)
 
 ty : BTy → Type
 ty = S.⌜_⌝ {0}
