@@ -42,6 +42,7 @@ import qualified MAlonzo.Code.Once.LinCore.Image.Configurations
 import qualified MAlonzo.Code.Once.LinCore.Image.Machine
 import qualified MAlonzo.Code.Once.LinCore.Image.Universe
 import qualified MAlonzo.Code.Once.LinCore.Lower
+import qualified MAlonzo.Code.Once.LinCore.VCode.Compile.FreeFunctions
 import qualified MAlonzo.Code.Once.LinCore.VCode.Syntax
 import qualified MAlonzo.Code.Once.SigOp.Info
 import qualified MAlonzo.Code.Once.Spec.Name
@@ -11366,3 +11367,43 @@ du_vprog_4604 v0 v1 v2 v3 v4 v5
          MAlonzo.Code.Once.LinCore.Image.Universe.du_blocks'45'all_5834
          (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v5))
       (coe (0 :: Integer))
+-- Once.LinCore.VCode.Compile.Lower.ProgramV.freeFns
+d_freeFns_4606 ::
+  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
+  (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
+  MAlonzo.Code.Once.LinCore.Core.Syntax.T_Cx_730 ->
+  MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2552 ->
+  MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
+  MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_2622 ->
+  MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
+  MAlonzo.Code.Once.CCC.Label.T_EntryId_22 -> Bool
+d_freeFns_4606 v0 v1 v2 v3 v4 v5 ~v6
+  = du_freeFns_4606 v0 v1 v2 v3 v4 v5
+du_freeFns_4606 ::
+  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
+  (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
+  MAlonzo.Code.Once.LinCore.Core.Syntax.T_Cx_730 ->
+  MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2552 ->
+  MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
+  MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_2622 ->
+  MAlonzo.Code.Once.CCC.Label.T_EntryId_22 -> Bool
+du_freeFns_4606 v0 v1 v2 v3 v4 v5
+  = coe
+      MAlonzo.Code.Once.LinCore.VCode.Compile.FreeFunctions.du_freeSet_240
+      (coe
+         du_mainV_4598 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4)
+         (coe v5))
+      (coe
+         du_vprog_4604 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4)
+         (coe v5))
+-- Once.LinCore.VCode.Compile.Lower.ProgramV.freeFns-valid
+d_freeFns'45'valid_4608 ::
+  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
+  (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
+  MAlonzo.Code.Once.LinCore.Core.Syntax.T_Cx_730 ->
+  MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2552 ->
+  MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
+  MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_2622 ->
+  MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
+  MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
+d_freeFns'45'valid_4608 = erased
