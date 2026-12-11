@@ -12,7 +12,8 @@ open import Once.Spec.Numerics using (TargetNum)
 
 module Once.LinCore.Core.Show (fmt : TargetNum) where
 
-open import Data.Nat using (ℕ)
+open import Data.Nat using (ℕ; _∸_)
+open import Data.Product using (_×_; _,_)
 import Data.Nat.Show
 open import Data.List using (List; []; _∷_)
 open import Data.String using (String; _++_; intersperse)
@@ -20,7 +21,8 @@ open import Once.Spec.Name using (CanonicalName)
 open import Once.SigOp.Info using (module SigOpInfo)
 open import Once.LinCore.Core.Syntax fmt
 open import Once.SourcePath using (showPath)
-open import Once.LinCore.CoreOpt.Rewrite fmt using (SV; sv-unit; sv-pair; sv-inl; sv-inr; sv-var; sv-int; sv-op; sev; envOf; isAdd)
+open import Once.LinCore.CoreOpt.Normalise fmt using (SV; sv-unit; sv-pair; sv-inl; sv-inr; sv-var; sv-lit; sv-op; sv-lam1; sv-lamω; sv-lamωᶜ; sv-ct; envOf; nf; cap)
+open import Once.LinCore.CoreOpt.Rewrite fmt using (isAdd)
 import Data.Bool
 open import Once.LinCore.Core.FlatTypes using (int; float)
 open import Data.Maybe using (Maybe; just; nothing)
@@ -45,23 +47,29 @@ private
   p2 : String → String → String → String
   p2 h a b = "(" ++ h ++ " " ++ a ++ " " ++ b ++ ")"
 
--- a symbolic value (`CoreOpt.Rewrite.SV`), for reading what the recognisers see
+-- a symbolic value (`CoreOpt.Normalise.SV`), for reading what the recognisers see
 showSV : SV → String
 showSV sv-unit       = "()"
 showSV (sv-pair a b) = "<" ++ showSV a ++ "," ++ showSV b ++ ">"
 showSV (sv-inl a)    = p1 "inl" (showSV a)
 showSV (sv-inr a)    = p1 "inr" (showSV a)
 showSV (sv-var n)    = "v" ++ showℕ n
-showSV (sv-int z)    = Data.Integer.Show.show z
+showSV (sv-lit {int} z)   = Data.Integer.Show.show z
+showSV (sv-lit {float} d) = "float"
+showSV (sv-lam1 _ _ a)  = p1 "lam" (showSV a)
+showSV (sv-lamω _ _ a)  = p1 "lamω" (showSV a)
+showSV (sv-lamωᶜ _ _ a) = p1 "lamωᶜ" (showSV a)
+showSV (sv-ct a)     = p1 "clo" (showSV a)
 showSV (sv-op s a)   = p1 (sigS s ++ addTag (isAdd s)) (showSV a)
   where
     addTag : Data.Bool.Bool → String
     addTag Data.Bool.true  = "{+}"
     addTag Data.Bool.false = "{not +}"
 
-showMSV : Maybe SV → String
-showMSV (just v) = showSV v
-showMSV nothing  = "?"
+-- a normal form, with the steps it took
+showNF : Maybe (ℕ × SV) → String
+showNF (just (left , v)) = showSV v ++ " (" ++ showℕ (cap ∸ left) ++ " steps)"
+showNF nothing           = "?"
 
 carrierS : LTy → String
 carrierS (Bt int)   = "Int"
@@ -82,58 +90,58 @@ showLF (Kμ G)   = p1 "μ" (showLF G)
 showLF (F ⊕f G) = p2 "+" (showLF F) (showLF G)
 showLF (F ⊗f G) = p2 "*" (showLF F) (showLF G)
 
-showTm : ∀ {Γ E A B} → Tm Γ E A B → String
-showTm lid            = "id"
-showTm (f ∘l g)       = p2 "∘" (showTm f) (showTm g)
-showTm (f ⊗l g)       = p2 "⊗" (showTm f) (showTm g)
-showTm ρl             = "ρ"
-showTm ρl⁻            = "ρ⁻"
-showTm lul            = "λu"
-showTm lul⁻           = "λu⁻"
-showTm lassoc         = "assoc"
-showTm lassoc⁻        = "assoc⁻"
-showTm lswap          = "swap"
-showTm dup            = "dup"
-showTm drop           = "drop"
-showTm linl           = "inl"
-showTm linr           = "inr"
-showTm (lcase f g)    = p2 "case" (showTm f) (showTm g)
-showTm lzero          = "zero"
-showTm ldist          = "dist"
-showTm lIn            = "In"
-showTm lOutμ          = "Out"
-showTm (lcata F {A = A} {E = E} {at = a} owns alg) =
-  "(cata@" ++ showPath a ++ " " ++ showLF F ++ " →" ++ carrierS A ++ " [nil: " ++ showMSV (sev alg (envOf E) (sv-inl sv-unit))
-  ++ " cons: " ++ showMSV (sev alg (envOf E) (sv-inr (sv-pair (sv-var 0) (sv-var 1)))) ++ "] "
-  ++ showTm alg ++ ")"
-showTm (lcata F {at = a} (borrows _) alg) = p1 ("bcata@" ++ showPath a) (showTm alg)
-showTm (lclo F p)     = p1 "clo" (labS p)
-showTm (lapp p)       = p1 "app" (labS p)
-showTm (lend b)       = p1 "lend" (showTm b)
-showTm (blift f)      = p1 "blift" (showTm f)
-showTm (bfst f)       = p1 "bfst" (showTm f)
-showTm (bsnd f)       = p1 "bsnd" (showTm f)
-showTm (bcaseE f g)   = p2 "bcaseE" (showTm f) (showTm g)
-showTm (bout f)       = p1 "bout" (showTm f)
-showTm bcopy          = "bcopy"
-showTm (bapp p)       = p1 "bapp" (labS p)
-showTm (llam b _)     = p1 "lam" (showTm b)
-showTm (llamω b _)    = p1 "lamω" (showTm b)
-showTm lev            = "ev"
-showTm bev            = "bev"
-showTm (llamωᶜ b _)   = p1 "lamωᶜ" (showTm b)
-showTm levω           = "evω"
-showTm lunf           = "unf"
-showTm lout           = "out"
-showTm (lconst v)     = "const"
-showTm (lop s)        = p1 "op" (sigS s)
-showTm (liter f _)    = p1 "iter" (showTm f)
+showTm : ∀ {Γ E A B} → Defs Γ → Tm Γ E A B → String
+showTm ds lid            = "id"
+showTm ds (f ∘l g)       = p2 "∘" (showTm ds f) (showTm ds g)
+showTm ds (f ⊗l g)       = p2 "⊗" (showTm ds f) (showTm ds g)
+showTm ds ρl             = "ρ"
+showTm ds ρl⁻            = "ρ⁻"
+showTm ds lul            = "λu"
+showTm ds lul⁻           = "λu⁻"
+showTm ds lassoc         = "assoc"
+showTm ds lassoc⁻        = "assoc⁻"
+showTm ds lswap          = "swap"
+showTm ds dup            = "dup"
+showTm ds drop           = "drop"
+showTm ds linl           = "inl"
+showTm ds linr           = "inr"
+showTm ds (lcase f g)    = p2 "case" (showTm ds f) (showTm ds g)
+showTm ds lzero          = "zero"
+showTm ds ldist          = "dist"
+showTm ds lIn            = "In"
+showTm ds lOutμ          = "Out"
+showTm ds (lcata F {A = A} {E = E} {at = a} owns alg) =
+  "(cata@" ++ showPath a ++ " " ++ showLF F ++ " →" ++ carrierS A ++ " [nil: " ++ showNF (nf cap ds alg (envOf E) (sv-inl sv-unit) cap)
+  ++ " cons: " ++ showNF (nf cap ds alg (envOf E) (sv-inr (sv-pair (sv-var 0) (sv-var 1))) cap) ++ "] "
+  ++ showTm ds alg ++ ")"
+showTm ds (lcata F {at = a} (borrows _) alg) = p1 ("bcata@" ++ showPath a) (showTm ds alg)
+showTm ds (lclo F p)     = p1 "clo" (labS p)
+showTm ds (lapp p)       = p1 "app" (labS p)
+showTm ds (lend b)       = p1 "lend" (showTm ds b)
+showTm ds (blift f)      = p1 "blift" (showTm ds f)
+showTm ds (bfst f)       = p1 "bfst" (showTm ds f)
+showTm ds (bsnd f)       = p1 "bsnd" (showTm ds f)
+showTm ds (bcaseE f g)   = p2 "bcaseE" (showTm ds f) (showTm ds g)
+showTm ds (bout f)       = p1 "bout" (showTm ds f)
+showTm ds bcopy          = "bcopy"
+showTm ds (bapp p)       = p1 "bapp" (labS p)
+showTm ds (llam b _)     = p1 "lam" (showTm ds b)
+showTm ds (llamω b _)    = p1 "lamω" (showTm ds b)
+showTm ds lev            = "ev"
+showTm ds bev            = "bev"
+showTm ds (llamωᶜ b _)   = p1 "lamωᶜ" (showTm ds b)
+showTm ds levω           = "evω"
+showTm ds lunf           = "unf"
+showTm ds lout           = "out"
+showTm ds (lconst v)     = "const"
+showTm ds (lop s)        = p1 "op" (sigS s)
+showTm ds (liter f _)    = p1 "iter" (showTm ds f)
 
-showBody : ∀ {Γ σ} → Body Γ σ → String
-showBody (b1 b _) = p1 "once" (showTm b)
-showBody (bω b _) = p1 "many" (showTm b)
+showBody : ∀ {Γ σ} → Defs Γ → Body Γ σ → String
+showBody ds (b1 b _) = p1 "once" (showTm ds b)
+showBody ds (bω b _) = p1 "many" (showTm ds b)
 
 -- the table, oldest label first
 showDefs : ∀ {Γ} → Defs Γ → String
 showDefs ε        = ""
-showDefs {Γ ▸ _} (ds ▸ b) = showDefs ds ++ "L" ++ showℕ (len Γ) ++ " = " ++ showBody b ++ "\n"
+showDefs {Γ ▸ _} (ds ▸ b) = showDefs ds ++ "L" ++ showℕ (len Γ) ++ " = " ++ showBody ds b ++ "\n"

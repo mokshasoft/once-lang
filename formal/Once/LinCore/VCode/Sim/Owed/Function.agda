@@ -73,19 +73,19 @@ module F {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   private
     -- a fold the recogniser reads is a sum fold's key
     sumKey : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (alg : Tm Γ′ E (LF∙ F A) A) {c s hf}
-           → sumFold? F alg ≡ just (c , s , hf) → SumInv F alg c s hf → SumKey (kfold {at = pa} ds′ F alg)
+           → sumFold? ds′ F alg ≡ just (c , s , hf) → SumInv ds′ F alg c s hf → SumKey (kfold {at = pa} ds′ F alg)
     sumKey ds′ F alg q (sum-inv _) = sk q
 
     -- no sum fold's: the recogniser reads nothing, the block is the image's code
     foldLow : ∀ j {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (alg : Tm Γ′ E (LF∙ F A) A) (e : CIn _)
-            → NotSum (kfold {at = pa} ds′ F alg) → (m : Maybe (ℤ × Sig × Bool)) → sumFold? F alg ≡ m
+            → NotSum (kfold {at = pa} ds′ F alg) → (m : Maybe (ℤ × Sig × Bool)) → sumFold? ds′ F alg ≡ m
             → sumFoldOr ds′ j F alg e m ≡ lowBlock j (kfold {at = pa} ds′ F alg) e
     foldLow j ds′ F alg e ns nothing          q = refl
-    foldLow j ds′ F alg e ns (just (c , s , hf)) q = ⊥-elim (ns (sumKey ds′ F alg q (sumFold-inv F alg q)))
+    foldLow j ds′ F alg e ns (just (c , s , hf)) q = ⊥-elim (ns (sumKey ds′ F alg q (sumFold-inv ds′ F alg q)))
 
   -- ★ a key no sum fold's: its block function is its block's own lowering
   block-low : ∀ j {σ} (κ : Key σ) (e : CIn _) → NotSum κ → blockFun j κ e ≡ lowBlock j κ e
-  block-low j (kfold ds′ F alg) e ns = foldLow j ds′ F alg e ns (sumFold? F alg) refl
+  block-low j (kfold ds′ F alg) e ns = foldLow j ds′ F alg e ns (sumFold? ds′ F alg) refl
   block-low j (kbody1 _ _ _)   e ns = refl
   block-low j (kbodyω _ _ _)   e ns = refl
   block-low j (kbfold _ _ _ _) e ns = refl
@@ -142,7 +142,7 @@ module F {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   -- ★ the recognised fold's (`VCode.Sim.Base.Assembly.BB`'s `fP`) at the same `Prog` (`VCode.Lowering.FindFunction.FB.find-fold` at this module's copies)
   find-fold : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (alg : Tm Γ′ E (LF∙ F A) A) (p : (bsig (just E) (μt F) A , kfold {at = pa} ds′ F alg) ∈ allK (univ ds f)) {r}
-            → sumFold? F alg ≡ just r
+            → sumFold? ds′ F alg ≡ just r
             → Machine.findFn {FS} {ℕ} Data.Nat._≟_ ldConst fr Prog (e-fn (nameOf (idx p)))
               ≡ just (Lowering.sumFoldFun (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (idx p) (wsz E)
                         (cellW (muLay F) (wsz (LF∙ F (μt F)))) r)

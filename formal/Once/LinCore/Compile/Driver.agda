@@ -206,9 +206,9 @@ coreTextMain arch srcs (just (T , pm)) =
       m   = Once.LinCore.Bridge.Program.Build.mainCore fmt (Once.LinCore.Bridge.Program.Build.ETProg.rs et) pm
   -- the core as the bridge gives it, then after the pass the image is built from (`CoreOpt.Lifted`, D746)
   in inj₂ (Data.String.concat
-             ( "-- the bridge's core\n" ∷ Once.LinCore.Core.Show.showDefs fmt ds ∷ "main = " ∷ Once.LinCore.Core.Show.showTm fmt m
+             ( "-- the bridge's core\n" ∷ Once.LinCore.Core.Show.showDefs fmt ds ∷ "main = " ∷ Once.LinCore.Core.Show.showTm fmt ds m
              ∷ "\n\n-- after CoreOpt\n" ∷ Once.LinCore.Core.Show.showDefs fmt (Once.LinCore.CoreOpt.Lifted.optDefs fmt ds)
-             ∷ "main = " ∷ Once.LinCore.Core.Show.showTm fmt (Once.LinCore.CoreOpt.Lifted.opt fmt m) ∷ "\n" ∷ []))
+             ∷ "main = " ∷ Once.LinCore.Core.Show.showTm fmt (Once.LinCore.CoreOpt.Lifted.optDefs fmt ds) (Once.LinCore.CoreOpt.Lifted.opt fmt m) ∷ "\n" ∷ []))
 coreTextMain arch srcs nothing = inj₁ "--dump-core: the module has no main"
 
 coreTextᵛ : Arch → Bool → String ⊎ List CompiledSrc → String ⊎ String

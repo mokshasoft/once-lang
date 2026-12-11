@@ -233,14 +233,21 @@ T3c's policy file (expected lines with named exceptions, read by CI) is built on
 table, with its fuel threaded:
 
 ```agda
-nf : ℕ → Defs Γ → Tm Γ E A B → SV Γ → SV Γ → Maybe (ℕ × SV Γ)  -- fuel, table, term, env, input ↦ fuel left
-data SV (Γ : Cx) : Set where
-  sv-unit ; sv-pair ; sv-inl ; sv-inr ; sv-var ℕ ; sv-lit (Lit b) ; sv-op Sig SV       -- as today (`sv-int` ↦ `sv-lit`)
-  sv-lamω  : Tm Γ X A B → SV Γ → SV Γ           -- `llamω b`, its lent environment
-  sv-lamωᶜ : LTm Γ (X ⊗t A) B → SV Γ → SV Γ     -- `llamωᶜ b₀` (D480: owned body)
-  sv-lam1  : LTm Γ (X ⊗t A) B → SV Γ → SV Γ     -- `llam b`
-  sv-ct    : Γ ∋[ l ] σ → SV Γ → SV Γ           -- `lclo Idf p`: a label's tagged environment
+Fuelled X = ℕ → Maybe (ℕ × X)                       -- the steps left ↦ the steps left after, and the result
+nf : ℕ → Defs Γ → Tm Γ E A B → SV → SV → Fuelled SV  -- recursion depth, table, term, env, input
+normal ds t e x = map proj₂ (nf cap ds t e x cap)
+data SV : Set where                                  -- (as built in S3: not indexed by Γ)
+  sv-unit ; sv-pair ; sv-inl ; sv-inr ; sv-var ℕ ; sv-lit (Lit b) ; sv-op Sig SV   -- `sv-int` ↦ `sv-lit`
+  sv-lamω  : Defs Γ → Tm Γ X A B → SV → SV           -- `llamω b` with its table, its environment
+  sv-lamωᶜ : Defs Γ → LTm Γ (X ⊗t A) B → SV → SV     -- `llamωᶜ b₀` (D480: owned body)
+  sv-lam1  : Defs Γ → LTm Γ (X ⊗t A) B → SV → SV     -- `llam b`
+  sv-ct    : SV → SV                                 -- `lclo Idf p`: a label's tagged environment
 ```
+
+(As built, S3.) A closure's symbolic value holds its own table and body, as the machine's closure
+(`cω ds b γ`) does. `Mt`'s closure clauses are then indexed by the symbolic value itself, so no Σ-equality on
+`(Γ , ds , b)` is needed, and a label's body, which lies over its own prefix of the table (`Look ds p ds′ b`),
+needs no weakening. `sv-ct` names no label: the call (`lapp p`, `bapp p`) does.
 
 - Everything `sev` follows, clause for clause (plumbing, `ldist`, `lcase`/`bcaseE` on a known tag, `lend`,
   `blift`, `bfst`/`bsnd`, `bcopy`, literals of any base, the compiler's own SigOps, D676).
@@ -254,11 +261,13 @@ data SV (Γ : Cx) : Set where
   normaliser needs no case trees.
 - Not followed (`nothing`): `liter`, `lcata`, `lIn`, `lOutμ`, `lunf`, `lout`, `lzero`, an effectful
   application (`eff` grade), an FFI or effect SigOp (D676).
-- **Fuel, and what it bounds.** Every clause costs one unit and the remaining fuel is returned, so a call does
-  at most `n` steps in total (siblings share the fuel; it is not a depth bound). Termination is on `n` alone
-  (each recursive call is at a smaller fuel), which is needed: a β step leaves the term structure, and in the
-  core every body is typed at the same `Γ`, so D764's "a definition refers only to earlier ones" is not
-  visible to Agda. The fuel is therefore both the size cap D764 kept and the measure.
+- **Fuel, and what it bounds.** Every clause costs one step and the steps left are returned, so a call does
+  at most `cap` steps in total (siblings share them). Agda's recursion is on a separate depth, also `cap`: a
+  step count threaded through two sibling calls is not structurally smaller for the second. A β step leaves
+  the term structure, so neither the term nor the table's order is the measure.
+- **Grades are not tested.** A closure applied at any grade is followed; what keeps the run pure is that no
+  effect SigOp, loop, or fold is followed inside it (`nf` is `nothing` there), so `Out`'s `ios ≡ []` and
+  `r0` hold (`NormaliseSound.sound`).
 - **Symbolic values are trees, the walks over them are fuelled too.** `dup` makes `sv-pair x x` (shared in
   the extracted Haskell, but a tree to every function over it). The recogniser's walks over a normal form
   (the read counts of §4.3) take the same kind of fuel and give `nothing` past it. So the compile-time work
@@ -282,12 +291,11 @@ nf-sound : nf n ds t se sx ≡ just (n′ , sy) → Mt σ se E e → Mt σ sx A 
 --   r0 : rounds run ≡ 0 (it enters no loop, D704)
 ```
 
-`SV` becomes `SV Γ`, so every consumer of `SV` (`Rewrite`'s recognisers, `SymbolicRun`'s users,
-`Arm/ListSum/{ImageRun,ImageValue}`, `CoreOpt.IsAdd`, `Image.Refers`) is retyped: a mechanical change, but
-not "unchanged". `Mt` gains a clause per closure form. A closure value is `mfn i (cω {Γ'} ds' b γ) env` with
-`Γ'`, `ds'` existential in `Lam`; `Mt σ (sv-lamω b se) …` therefore holds of a value whose `Lam` is
-`(Γ , ds , b)` up to a Σ-equality on that triple (`(Γ' , ds' , b') ≡ (Γ , ds , b)`), plus `Mt σ se` on the
-environment; likewise `cωᶜ`, `c1`, and `sv-ct` for a tagged environment of label `p`. A β step is the run's
+`SV`'s consumers (`Rewrite`'s recognisers, `Arm/ListSum/{ImageRun,ImageValue,AddInUniverse}`, `Core.Show`)
+gain the table `ds` (`sumFold? ds F alg`). `Mt` gains a clause per closure form (§3.1: no Σ-equality).
+The proof that a recognised op is in the universe (`AddInUniverse.nf-ops`) now follows closure and label
+bodies: it needs that a block of the universe has its code inside it (`kin`, `Image.Universe.ProgramW.blocks-in`)
+and a typed invariant on symbolic values (`OkV`). A β step is the run's
 own application rule (the run applies the closure's `Lam` with its `ds`), so the proof is the induction on
 the fuel that `SymbolicRun.sound` is on the term, with one clause per new case. For a term the normaliser
 follows, the run is pure (`ios ≡ []`, `Plain`, `r0`): the event-free case of the bisimilarity `kt-sound`

@@ -50,7 +50,7 @@ record SumPath {Γ} (ds : Defs Γ) {E} (at : SrcPath) (alg : Tm Γ E (LF∙ LIST
     nio  : ios (OutI.mt path) ≡ []
 
 sumPath : ∀ {Γ} {ds : Defs Γ} {E} {at} {alg : Tm Γ E (LF∙ LIST (Bt int)) (Bt int)} {c s hf}
-        → SumAlg alg c s hf → (e : MV E) (v : MV (μt LIST)) (n : ℕ) (κ : Ctx e (Bt int)) → SumPath ds at alg s hf c e v n κ
+        → SumAlg ds alg c s hf → (e : MV E) (v : MV (μt LIST)) (n : ℕ) (κ : Ctx e (Bt int)) → SumPath ds at alg s hf c e v n κ
 sumPath sa e v n κ =
   let fo = sumRun sa e v n
       p  = simI (FOut.run fo) (FOut.pl fo) κ

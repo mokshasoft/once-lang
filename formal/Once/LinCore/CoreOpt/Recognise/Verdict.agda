@@ -30,7 +30,8 @@ import Data.Integer.Show
 open import Data.String using (String; _++_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 open import Once.LinCore.Core.Syntax fmt
-open import Once.LinCore.CoreOpt.Rewrite fmt using (sumFold?; isIntList; isInt; constOf; sev; envOf; SV; sv-unit; sv-pair; sv-inl; sv-inr; sv-var)
+open import Once.LinCore.CoreOpt.Rewrite fmt using (sumFold?; isIntList; isInt; constOf)
+open import Once.LinCore.CoreOpt.Normalise fmt using (normal; envOf; SV; sv-unit; sv-pair; sv-inl; sv-inr; sv-var)
 
 ------------------------------------------------------------------------
 -- 1. Verdicts
@@ -40,7 +41,7 @@ open import Once.LinCore.CoreOpt.Rewrite fmt using (sumFold?; isIntList; isInt; 
 data Reason : Set where
   not-int-list     : Reason   -- the layer is not an `Int` list's
   result-not-int   : Reason   -- the result is not the head's type (`Int`)
-  alg-unreadable   : Reason   -- the symbolic evaluator does not follow the algebra
+  alg-unreadable   : Reason   -- the normaliser does not follow the algebra (`CoreOpt.Normalise`), or not within its cap
   nil-not-constant : Reason   -- the nil layer's result is not a literal
   not-add          : Reason   -- the cons layer's result is not an add of the head and the folded tail
   lent-no-arm      : Reason   -- a lent fold: no lent arm yet (S6b)
@@ -76,30 +77,30 @@ private
 
 -- ★ why `sumFold?` rejects a fold: its checks in its order (the layer, the result type, the nil
 -- layer read and constant, the cons layer read and an add)
-sumWhy : ∀ {Γ E A} (F : LF) → Tm Γ E (LF∙ F A) A → Reason
-sumWhy {E = E} {A = A} F alg =
+sumWhy : ∀ {Γ E A} (ds : Defs Γ) (F : LF) → Tm Γ E (LF∙ F A) A → Reason
+sumWhy {E = E} {A = A} ds F alg =
   unless (isIntList F) not-int-list
     (unless (isInt A) result-not-int
-      (nilWhy (sev alg (envOf E) (sv-inl sv-unit))
-        (consWhy (sev alg (envOf E) (sv-inr (sv-pair (sv-var 0) (sv-var 1)))))))
+      (nilWhy (normal ds alg (envOf E) (sv-inl sv-unit))
+        (consWhy (normal ds alg (envOf E) (sv-inr (sv-pair (sv-var 0) (sv-var 1)))))))
 
 -- what `sumFold?` read, as a verdict (its reason when it read nothing)
 sumVerdict : Maybe (ℤ × Sig × Bool) → Reason → Verdict
 sumVerdict (just r) why = forward-monoid r
 sumVerdict nothing  why = general why
 
--- ★★ THE CHOICE: an owned fold by `sumFold?`, a lent fold general. (`ds`: S3's normaliser reads
--- the label bodies; unread today)
+-- ★★ THE CHOICE: an owned fold by `sumFold?`, a lent fold general. (`ds`: the table the normaliser finds a
+-- label's body in)
 foldVerdict : ∀ {Γ E E′ I A} → Defs Γ → (F : LF) → (w : Hold F E E′ I) → Tm Γ (algE w) (LF∙ (algF w) A) A → Verdict
-foldVerdict ds F owns        alg = sumVerdict (sumFold? F alg) (sumWhy F alg)
+foldVerdict ds F owns        alg = sumVerdict (sumFold? ds F alg) (sumWhy ds F alg)
 foldVerdict ds F (borrows p) alg = general lent-no-arm
 
 -- the verdict is an arm exactly when `sumFold?` read one (what the arm proofs are stated over)
 verdict-sum : ∀ {Γ E A} (ds : Defs Γ) F (alg : Tm Γ E (LF∙ F A) A) {r}
-            → foldVerdict ds F owns alg ≡ forward-monoid r → sumFold? F alg ≡ just r
-verdict-sum ds F alg q = go (sumFold? F alg) q
+            → foldVerdict ds F owns alg ≡ forward-monoid r → sumFold? ds F alg ≡ just r
+verdict-sum ds F alg q = go (sumFold? ds F alg) q
   where
-    go : ∀ m {r} → sumVerdict m (sumWhy F alg) ≡ forward-monoid r → m ≡ just r
+    go : ∀ m {r} → sumVerdict m (sumWhy ds F alg) ≡ forward-monoid r → m ≡ just r
     go (just r) refl = refl
     go nothing  ()
 

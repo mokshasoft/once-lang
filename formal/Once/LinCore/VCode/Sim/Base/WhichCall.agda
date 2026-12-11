@@ -40,7 +40,7 @@ open import Once.LinCore.VCode.Arm.ListSum.ImageRun fmt ans bw using (LIST; sumF
 -- ★ a recognised list sum fold's key
 data SumKey : ∀ {σ : BSig} → Key σ → Set where
   sk : ∀ {Γ′} {ds′ : Defs Γ′} {E} {alg : Tm Γ′ E (LF∙ LIST (Bt int)) (Bt int)} {c : ℤ} {s : Sig} {hf : Bool} {pa : SrcPath}
-     → sumFold? LIST alg ≡ just (c , s , hf) → SumKey (kfold {at = pa} ds′ LIST alg)
+     → sumFold? ds′ LIST alg ≡ just (c , s , hf) → SumKey (kfold {at = pa} ds′ LIST alg)
 
 NotSum : ∀ {σ : BSig} → Key σ → Set
 NotSum κ = SumKey κ → ⊥
@@ -51,8 +51,8 @@ private
 
   -- the fold's reading, with its equation
   fold? : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (alg : Tm Γ′ E (LF∙ F A) A) (m : Maybe (ℤ × Sig × Bool))
-        → sumFold? F alg ≡ m → SumKey (kfold {at = pa} ds′ F alg) ⊎ NotSum (kfold {at = pa} ds′ F alg)
-  fold? ds′ F alg (just (c , s , hf)) q = case sumFold-inv F alg q of λ where
+        → sumFold? ds′ F alg ≡ m → SumKey (kfold {at = pa} ds′ F alg) ⊎ NotSum (kfold {at = pa} ds′ F alg)
+  fold? ds′ F alg (just (c , s , hf)) q = case sumFold-inv ds′ F alg q of λ where
     (sum-inv _) → inj₁ (sk q)
   fold? ds′ F alg nothing q = inj₂ λ where
     (sk q′) → just≢nothing (trans (sym q′) q)
@@ -61,7 +61,7 @@ private
 sum? : ∀ {σ : BSig} (κ : Key σ) → SumKey κ ⊎ NotSum κ
 sum? (kbody1 _ _ _)       = inj₂ λ ()
 sum? (kbodyω _ _ _)       = inj₂ λ ()
-sum? (kfold ds′ F alg)    = fold? ds′ F alg (sumFold? F alg) refl
+sum? (kfold ds′ F alg)    = fold? ds′ F alg (sumFold? ds′ F alg) refl
 sum? (kbfold _ _ _ _)     = inj₂ λ ()
 sum? (kobs _ _ _)         = inj₂ λ ()
 sum? (kcopy _)            = inj₂ λ ()

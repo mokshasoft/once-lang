@@ -85,10 +85,11 @@ add-cmp callsV ()
 add-cmp (emitsV _) ()
 add-cmp (haltsV _) ()
 
-module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) where
+module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
+         (kin : ∀ {κ} → κ ∈ allK U → In.BIn U κ) where   -- every block inside (`Image.Universe.ProgramW.blocks-in`)
   open Lowering U ncty
   open In U using (BIn; CIn; IIn; PrimIn; inCc; inFc; inO)
-  open Once.LinCore.VCode.Arm.ListSum.AddInUniverse.S fmt bw U using (sum-op)
+  open Once.LinCore.VCode.Arm.ListSum.AddInUniverse.S fmt bw U kin using (sum-op)
 
   ----------------------------------------------------------------------
   -- ★ the property
@@ -629,18 +630,18 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
 
   private
     sum-opK : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (alg : Tm Γ′ E (LF∙ F A) A) → CIn (blockᴵ (kfold {at = pa} ds′ F alg))
-            → ∀ {c s hf} → SumInv F alg c s hf → OpK s
+            → ∀ {c s hf} → SumInv ds′ F alg c s hf → OpK s
     sum-opK ds′ .(Kone ⊕f (Kb int ⊗f Idf)) {pa = pa} alg ev {s = s} (sum-inv sa) =
       s , sum-op ds′ {pa = pa} alg ev (SumAlg.consS sa) , sym (cong (opSig s) (add-cmp (SigOpInfo.sem (Sig.info s)) (SumAlg.addS sa)))
 
   -- ★ a key's function
   blockFun-ok : ∀ {σ} j (κ : Key σ) ev → AllF RI (blockFun j κ ev)
-  blockFun-ok j κ@(kfold ds′ F {E} {A} alg) ev = go (sumFold? F alg) refl
+  blockFun-ok j κ@(kfold ds′ F {E} {A} alg) ev = go (sumFold? ds′ F alg) refl
     where
-      go : ∀ m → sumFold? F alg ≡ m → AllF RI (sumFoldOr ds′ j F alg ev m)
+      go : ∀ m → sumFold? ds′ F alg ≡ m → AllF RI (sumFoldOr ds′ j F alg ev m)
       go (just (c , s , hf)) q =
         sumFold-ok j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) (c , s , hf) (cellW-ok (muLay F) _)
-                   (sum-opK ds′ F alg ev (sumFold-inv F alg q))
+                   (sum-opK ds′ F alg ev (sumFold-inv ds′ F alg q))
       go nothing q = lowBlock-ok j κ ev
   blockFun-ok j κ@(kbody1 _ _ _) ev = lowBlock-ok j κ ev
   blockFun-ok j κ@(kbodyω _ _ _) ev = lowBlock-ok j κ ev

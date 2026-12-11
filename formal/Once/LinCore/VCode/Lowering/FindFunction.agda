@@ -70,7 +70,7 @@ module FB {Γ} (ds : Defs Γ) (f : LTm Γ One One) {FS : FrameSemantics}
   name-low {bsig (just E) A B} j κ e = refl
 
   name-block : ∀ {σ} j (κ : Key σ) e → VFun.name (blockFun j κ e) ≡ e-fn (nameOf j)
-  name-block j κ@(kfold ds′ F alg) e = go (sumFold? F alg)
+  name-block j κ@(kfold ds′ F alg) e = go (sumFold? ds′ F alg)
     where
       go : ∀ m → VFun.name (sumFoldOr ds′ j F alg e m) ≡ e-fn (nameOf j)
       go (just r)              = refl
@@ -151,7 +151,7 @@ module FB {Γ} (ds : Defs Γ) (f : LTm Γ One One) {FS : FrameSemantics}
 
   -- ★ a recognised fold's block function is the arm's
   block-sum : ∀ j {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (alg : Tm Γ′ E (LF∙ F A) A) e {r}
-            → sumFold? F alg ≡ just r
+            → sumFold? ds′ F alg ≡ just r
             → blockFun j (kfold {at = pa} ds′ F alg) e
               ≡ sumFoldFun j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) r
   block-sum j ds′ F alg e q = cong (sumFoldOr ds′ j F alg e) q
@@ -184,7 +184,7 @@ module FB {Γ} (ds : Defs Γ) (f : LTm Γ One One) {FS : FrameSemantics}
 
   -- ★★ a recognised fold's name finds the arm, in the whole program (no block evidence in the statement)
   find-fold : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (alg : Tm Γ′ E (LF∙ F A) A) (p : (bsig (just E) (μt F) A , kfold {at = pa} ds′ F alg) ∈ allK U) {r}
-            → sumFold? F alg ≡ just r
+            → sumFold? ds′ F alg ≡ just r
             → findFn Prog (e-fn (nameOf (idx p))) ≡ just (sumFoldFun (idx p) (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) r)
   find-fold ds′ F alg p q = trans (find-prog p) (cong just (block-sum (idx p) ds′ F alg (lookupA blocks-all p) q))
 

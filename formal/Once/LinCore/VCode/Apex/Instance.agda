@@ -86,7 +86,7 @@ module I {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
     fP : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (alg : Tm Γ′ E (LF∙ F A) A)
            (p : (bsig (just E) (μt F) A , kfold {at = pa} ds′ F alg) ∈ allK (univ ds f)) {r}
-       → sumFold? F alg ≡ just r
+       → sumFold? ds′ F alg ≡ just r
        → Machine.findFn {Mach} {ℕ} Data.Nat._≟_ ldConst fr Pv (e-fn (nameOf (idx p)))
          ≡ just (Lowering.sumFoldFun (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (idx p) (wsz E)
                    (cellW (muLay F) (wsz (LF∙ F (μt F)))) r)

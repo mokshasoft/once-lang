@@ -122,7 +122,7 @@ module ST {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (Pv : List (VFun ℕ))
           (fP : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (alg : Tm Γ′ E (LF∙ F A) A)
                   (p : (bsig (just E) (μt F) A , kfold {at = pa} ds′ F alg) ∈ allK (univ ds f)) {r}
-              → sumFold? F alg ≡ just r
+              → sumFold? ds′ F alg ≡ just r
               → Machine.findFn {FS} {ℕ} Data.Nat._≟_ ldConst fr Pv (e-fn (nameOf (idx p)))
                 ≡ just (Lowering.sumFoldFun (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (idx p) (wsz E)
                           (cellW (muLay F) (wsz (LF∙ F (μt F)))) r)) where
@@ -168,19 +168,19 @@ module ST {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                  {sh′ U″} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀} {m′ n′ t}
              → (V : VRelated (call (kfold {at = pa} ds′ LIST alg) ⨾ k) r (es ∥ v ∷ˢ os) n σ)
              → InvH (es ∥ (v ∷ˢ os)) r n h → Inj (VRelated.v-θ V) h
-             → sumFold? LIST alg ≡ just (c , s , hf)
+             → sumFold? ds′ LIST alg ≡ just (c , s , hf)
              → CIn (call (kfold {at = pa} ds′ LIST alg) ⨾ k) → (k ≡ halted → ⊥)
              → StepI (call (kfold {at = pa} ds′ LIST alg) ⨾ k) r (es ∥ v ∷ˢ os) n t c′ r′ m′ n′
              → SumStep k r es os c′ r′ m′ n′ t σ
     sum-step {ds′ = ds′} {pa = pa} {alg = alg} {k = k} {r = r} {es = es} {v = v} {os = os} {n = n} {σ = σ} {c = c} {s = s} {hf = hf}
              {c′ = c′} {r′ = r′} {m′ = m′} {n′ = n′} {t = t} V inv inj sf C nh st =
-      case sumFold-inv LIST alg sf of λ where
+      case sumFold-inv ds′ LIST alg sf of λ where
         (sum-inv sa) → go sa (sumPath {ds = ds′} sa (see es) v n (ctx es refl os k r))
       where
         κ = kfold {at = pa} ds′ LIST alg
 
         -- the predicted path split at its first step, its trace a variable
-        split : SumAlg alg c s hf → ∀ {w : MV (Bt int)} {n″ mt}
+        split : SumAlg ds′ alg c s hf → ∀ {w : MV (Bt int)} {n″ mt}
               → (ps : StepsI (call κ ⨾ k) r (es ∥ v ∷ˢ os) n mt k r (es ∥ w ∷ˢ os) n″) → ios mt ≡ []
               → Once.LinCore.VCode.Arm.ListSum.ImageRun.FoldR fmt ans bw s hf c (Once.LinCore.VCode.Arm.ListSum.ImageRun.elems fmt ans bw v) (er w)
               → loops ps ≡ 0
@@ -203,7 +203,7 @@ module ST {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                       ; inj′ = λ {h″} inv″ → subst (λ θ → Inj θ h″) (sym (trans (θ-subst (sym STEPS) REL) TH))
                                                (inj-less inj (held-drop es v (er w) os r inv inv″)) }
 
-        go : SumAlg alg c s hf → SumPath ds′ pa alg s hf c (see es) v n (ctx es refl os k r)
+        go : SumAlg ds′ alg c s hf → SumPath ds′ pa alg s hf c (see es) v n (ctx es refl os k r)
            → SumStep k r es os c′ r′ m′ n′ t σ
         go sa sp = split sa (OutI.steps (SumPath.path sp)) (SumPath.nio sp) (FOut.fr (SumPath.fo sp))
                      (trans (OutI.lp (SumPath.path sp)) (FOut.r0 (SumPath.fo sp)))

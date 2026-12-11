@@ -103,13 +103,13 @@ allF-map h f (ae , ab) = allC-map h (VFun.entry f) ae , Data.List.Relation.Unary
 
 module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps)
          (es : All (In.BIn (univ ds f)) (allK (univ ds f))) where
-  open ProgramW ds f (univ ds f) refl using (U; ncty; start-in)
+  open ProgramW ds f (univ ds f) refl using (U; ncty; start-in; blocks-in)
   open ProgramV ds f (univ ds f) refl using (funsOf)
   open Lowering U ncty using (blockFun; tramp)
   open In U using (BIn)
   module IP = Once.LinCore.VCode.Image.AtProgram.P o FS slot-size word-eq bw ds f ldConst ld k ro es
   module SG = Once.LinCore.VCode.Shape.Program.G (fs-numerics FS) (fs-ffi FS) bw {FS} ds f ldConst k ro es
-  module RR = Once.LinCore.VCode.Image.Refers.R (fs-numerics FS) (fs-ffi FS) bw {FS} U ncty
+  module RR = Once.LinCore.VCode.Image.Refers.R (fs-numerics FS) (fs-ffi FS) bw {FS} U ncty blocks-in
   module FB = Once.LinCore.VCode.Lowering.FindFunction.FB (fs-numerics FS) (fs-ffi FS) bw ds f {FS} ldConst VFun.frame
   open RR using (RI; OpK; CodeK; TrK)
   open IP using (VP; mainV; image)

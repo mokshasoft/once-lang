@@ -30,9 +30,10 @@ module Once.LinCore.VCode.Arm.ListSum.ImageValue
   where
 
 open import Once.LinCore.Core.Syntax fmt
-open import Once.LinCore.CoreOpt.Rewrite fmt using (isAdd; sv-op)
+open import Once.LinCore.CoreOpt.Normalise fmt using (sv-op)
+open import Once.LinCore.CoreOpt.Rewrite fmt using (isAdd)
 open import Once.LinCore.CoreOpt.IsAdd fmt using (IsAdd; add-01; add-10; isAdd-inv)
-open import Once.LinCore.CoreOpt.SymbolicRun fmt ans bw using (Mt; m-pair; m-var; m-op)
+open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Mt; m-pair; m-var; m-op)
 open import Once.LinCore.VCode.Arm.ListSum.ImageRun fmt ans bw using (addArg; σL; FoldR; f-nil; f-cons)
 open import Once.LinCore.VCode.Arm.ListSum.Reassociate (TargetNum.int-bits fmt) using (rfold; addO-⊕)
 open import Once.LinCore.Core.Values fmt bw using (MV)

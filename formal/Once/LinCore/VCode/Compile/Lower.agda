@@ -743,7 +743,7 @@ module Lowering (U : Univ)
   -- the arm proofs case on `sumFold?`, and `blockFun` of a fold unfolds to this at `sumFold? F alg`
   sumFoldOr : ∀ {Γ} (ds : Defs Γ) (j : ℕ) F {E A} {pa : SrcPath} (alg : Tm Γ E (LF∙ F A) A) → CIn (blockᴵ (kfold {at = pa} ds F alg))
             → Maybe (ℤ × Sig × Bool) → VFun ℕ
-  sumFoldOr ds j F alg ev m = armOr ds j F alg ev (just (sumVerdict m (sumWhy F alg)))
+  sumFoldOr ds j F alg ev m = armOr ds j F alg ev (just (sumVerdict m (sumWhy ds F alg)))
 
   -- ★ block `j`'s function: a schema where its fold's verdict is an arm (T1 c), else the image's code.
   -- It cases on `verdictOf κ`, the value `Compile.Report` prints: the report is this choice

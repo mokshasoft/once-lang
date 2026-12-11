@@ -198,7 +198,7 @@ module Made {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   made-or ds′ j F {pa = pa} alg ev nothing  = made-low j (kfold {at = pa} ds′ F alg) ev
 
   made-block : ∀ {σ} j (κ : Key σ) ev → Made (blockFun j κ ev)
-  made-block j (kfold ds′ F alg) ev       = made-or ds′ j F alg ev (sumFold? F alg)
+  made-block j (kfold ds′ F alg) ev       = made-or ds′ j F alg ev (sumFold? ds′ F alg)
   made-block j κ@(kbody1 _ _ _) ev        = made-low j κ ev
   made-block j κ@(kbodyω _ _ _) ev        = made-low j κ ev
   made-block j κ@(kbfold _ _ _ _) ev      = made-low j κ ev

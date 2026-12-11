@@ -4,7 +4,7 @@
 ------------------------------------------------------------------------
 -- Once.LinCore.VCode.Arm.ListSum.ImageRun (was `SumFoldRun`, T4b) — plan 0.159 R2b (D673 (a)): ★ A RECOGNISED SUM
 -- FOLD RUNS. When `CoreOpt.Rewrite.sumFold?` accepts a fold's algebra (`SumAlg`: the
--- symbolic run gives the constant `c` on nil and the add `s` of the head and
+-- normal form is the constant `c` on nil and the add `s` of the head and
 -- the folded tail on cons), the core runs the fold (`r-cata late`, the loop's
 -- free schedule) on any `Int` list, to the value `FoldR` names layer by
 -- layer, showing the world nothing, and plain (`Plain`). What the image's
@@ -33,9 +33,9 @@ module Once.LinCore.VCode.Arm.ListSum.ImageRun
 
 open import Once.LinCore.Core.Syntax fmt
 open import Once.SourcePath using (SrcPath)
-open import Once.LinCore.CoreOpt.Rewrite fmt using (SV; sv-unit; sv-pair; sv-inl; sv-inr; sv-var; sv-int; sv-op; sev; envOf;
-  sumFold?; whenB; isIntList; isInt; constOf; addOf; addIf; isAdd; m2)
-open import Once.LinCore.CoreOpt.SymbolicRun fmt ans bw using (Asg; Mt; m-unit; m-pair; m-inl; m-inr; m-var; m-int; Out; sound; m2-inv; nio-++)
+open import Once.LinCore.CoreOpt.Normalise fmt using (SV; sv-unit; sv-pair; sv-inl; sv-inr; sv-var; sv-lit; sv-op; sv-lam1; sv-lamω; sv-lamωᶜ; sv-ct; envOf; normal)
+open import Once.LinCore.CoreOpt.Rewrite fmt using (sumFold?; whenB; isIntList; isInt; constOf; addOf; addIf; isAdd; m2)
+open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Asg; Mt; m-unit; m-pair; m-inl; m-inr; m-var; m-lit; Out; normal-sound; nio-++)
 open import Once.LinCore.Core.Values fmt bw using (MV; mone; mpair; minl; minr; mbase; mmu; Trace)
 open import Once.LinCore.Events.Semantics fmt ans bw using (Run; gives; go-on; fm-gives; er; ios; ios-late; late;
   r-cata; m-id; m-b; m-one; m-inl; m-inr; m-pair)
@@ -55,14 +55,14 @@ addArg true  = sv-pair (sv-var 0) (sv-var 1)
 addArg false = sv-pair (sv-var 1) (sv-var 0)
 
 -- ★ what `sumFold?` read off the algebra
-record SumAlg {Γ E} (alg : Tm Γ E (LF∙ LIST (Bt int)) (Bt int)) (c : ℤ) (s : Sig) (hf : Bool) : Set where
+record SumAlg {Γ E} (ds : Defs Γ) (alg : Tm Γ E (LF∙ LIST (Bt int)) (Bt int)) (c : ℤ) (s : Sig) (hf : Bool) : Set where
   field
-    nilS  : sev alg (envOf E) (sv-inl sv-unit) ≡ just (sv-int c)
-    consS : sev alg (envOf E) (sv-inr (sv-pair (sv-var 0) (sv-var 1))) ≡ just (sv-op s (addArg hf))
+    nilS  : normal ds alg (envOf E) (sv-inl sv-unit) ≡ just (sv-lit {int} c)
+    consS : normal ds alg (envOf E) (sv-inr (sv-pair (sv-var 0) (sv-var 1))) ≡ just (sv-op s (addArg hf))
     addS  : isAdd s ≡ true
 
-data SumInv {Γ E} : ∀ F {A} → Tm Γ E (LF∙ F A) A → ℤ → Sig → Bool → Set where
-  sum-inv : ∀ {alg c s hf} → SumAlg alg c s hf → SumInv LIST {Bt int} alg c s hf
+data SumInv {Γ E} (ds : Defs Γ) : ∀ F {A} → Tm Γ E (LF∙ F A) A → ℤ → Sig → Bool → Set where
+  sum-inv : ∀ {alg c s hf} → SumAlg ds alg c s hf → SumInv ds LIST {Bt int} alg c s hf
 
 private
   whenB-inv : ∀ {X : Set} b {m : Maybe X} {x} → whenB b m ≡ just x → b ≡ true × m ≡ just x
@@ -119,8 +119,9 @@ private
   isInt-true (Nu F) ()
   isInt-true (μt F) ()
 
-  constOf-inv : ∀ m {c} → constOf m ≡ just c → m ≡ just (sv-int c)
-  constOf-inv (just (sv-int z)) refl = refl
+  constOf-inv : ∀ m {c} → constOf m ≡ just c → m ≡ just (sv-lit {int} c)
+  constOf-inv (just (sv-lit {int} z)) refl = refl
+  constOf-inv (just (sv-lit {float} z)) ()
   constOf-inv nothing ()
   constOf-inv (just sv-unit) ()
   constOf-inv (just (sv-pair a b)) ()
@@ -128,6 +129,10 @@ private
   constOf-inv (just (sv-inr b)) ()
   constOf-inv (just (sv-var k)) ()
   constOf-inv (just (sv-op s x)) ()
+  constOf-inv (just (sv-lam1 _ _ _)) ()
+  constOf-inv (just (sv-lamω _ _ _)) ()
+  constOf-inv (just (sv-lamωᶜ _ _ _)) ()
+  constOf-inv (just (sv-ct _)) ()
 
   -- the add's order, read with its check
   addT : ∀ s a {s′ hf} → isAdd s ≡ a → addIf s true a ≡ just (s′ , hf)
@@ -149,25 +154,41 @@ private
   addOf-inv (just (sv-inl a)) ()
   addOf-inv (just (sv-inr b)) ()
   addOf-inv (just (sv-var k)) ()
-  addOf-inv (just (sv-int z)) ()
+  addOf-inv (just (sv-lit z)) ()
+  addOf-inv (just (sv-lam1 _ _ _)) ()
+  addOf-inv (just (sv-lamω _ _ _)) ()
+  addOf-inv (just (sv-lamωᶜ _ _ _)) ()
+  addOf-inv (just (sv-ct _)) ()
   addOf-inv (just (sv-op s sv-unit)) ()
   addOf-inv (just (sv-op s (sv-inl a))) ()
   addOf-inv (just (sv-op s (sv-inr b))) ()
   addOf-inv (just (sv-op s (sv-var k))) ()
-  addOf-inv (just (sv-op s (sv-int z))) ()
+  addOf-inv (just (sv-op s (sv-lit z))) ()
+  addOf-inv (just (sv-op s (sv-lam1 _ _ _))) ()
+  addOf-inv (just (sv-op s (sv-lamω _ _ _))) ()
+  addOf-inv (just (sv-op s (sv-lamωᶜ _ _ _))) ()
+  addOf-inv (just (sv-op s (sv-ct _))) ()
   addOf-inv (just (sv-op s (sv-op s′ x))) ()
   addOf-inv (just (sv-op s (sv-pair sv-unit b))) ()
   addOf-inv (just (sv-op s (sv-pair (sv-pair a a′) b))) ()
   addOf-inv (just (sv-op s (sv-pair (sv-inl a) b))) ()
   addOf-inv (just (sv-op s (sv-pair (sv-inr a) b))) ()
-  addOf-inv (just (sv-op s (sv-pair (sv-int z) b))) ()
+  addOf-inv (just (sv-op s (sv-pair (sv-lit z) b))) ()
+  addOf-inv (just (sv-op s (sv-pair (sv-lam1 _ _ _) b))) ()
+  addOf-inv (just (sv-op s (sv-pair (sv-lamω _ _ _) b))) ()
+  addOf-inv (just (sv-op s (sv-pair (sv-lamωᶜ _ _ _) b))) ()
+  addOf-inv (just (sv-op s (sv-pair (sv-ct _) b))) ()
   addOf-inv (just (sv-op s (sv-pair (sv-op s′ a) b))) ()
   addOf-inv (just (sv-op s (sv-pair (sv-var (suc (suc k))) b))) ()
   addOf-inv (just (sv-op s (sv-pair (sv-var 0) sv-unit))) ()
   addOf-inv (just (sv-op s (sv-pair (sv-var 0) (sv-pair a b)))) ()
   addOf-inv (just (sv-op s (sv-pair (sv-var 0) (sv-inl b)))) ()
   addOf-inv (just (sv-op s (sv-pair (sv-var 0) (sv-inr b)))) ()
-  addOf-inv (just (sv-op s (sv-pair (sv-var 0) (sv-int z)))) ()
+  addOf-inv (just (sv-op s (sv-pair (sv-var 0) (sv-lit z)))) ()
+  addOf-inv (just (sv-op s (sv-pair (sv-var 0) (sv-lam1 _ _ _)))) ()
+  addOf-inv (just (sv-op s (sv-pair (sv-var 0) (sv-lamω _ _ _)))) ()
+  addOf-inv (just (sv-op s (sv-pair (sv-var 0) (sv-lamωᶜ _ _ _)))) ()
+  addOf-inv (just (sv-op s (sv-pair (sv-var 0) (sv-ct _)))) ()
   addOf-inv (just (sv-op s (sv-pair (sv-var 0) (sv-op s′ b)))) ()
   addOf-inv (just (sv-op s (sv-pair (sv-var 0) (sv-var 0)))) ()
   addOf-inv (just (sv-op s (sv-pair (sv-var 0) (sv-var (suc (suc k)))))) ()
@@ -175,27 +196,37 @@ private
   addOf-inv (just (sv-op s (sv-pair (sv-var 1) (sv-pair a b)))) ()
   addOf-inv (just (sv-op s (sv-pair (sv-var 1) (sv-inl b)))) ()
   addOf-inv (just (sv-op s (sv-pair (sv-var 1) (sv-inr b)))) ()
-  addOf-inv (just (sv-op s (sv-pair (sv-var 1) (sv-int z)))) ()
+  addOf-inv (just (sv-op s (sv-pair (sv-var 1) (sv-lit z)))) ()
+  addOf-inv (just (sv-op s (sv-pair (sv-var 1) (sv-lam1 _ _ _)))) ()
+  addOf-inv (just (sv-op s (sv-pair (sv-var 1) (sv-lamω _ _ _)))) ()
+  addOf-inv (just (sv-op s (sv-pair (sv-var 1) (sv-lamωᶜ _ _ _)))) ()
+  addOf-inv (just (sv-op s (sv-pair (sv-var 1) (sv-ct _)))) ()
   addOf-inv (just (sv-op s (sv-pair (sv-var 1) (sv-op s′ b)))) ()
   addOf-inv (just (sv-op s (sv-pair (sv-var 1) (sv-var (suc k))))) ()
 
-  inv3 : ∀ {Γ E} {alg : Tm Γ E (LF∙ LIST (Bt int)) (Bt int)} {c s hf}
-       → Σ ℤ (λ x → Σ (Sig × Bool) λ y → constOf (sev alg (envOf E) (sv-inl sv-unit)) ≡ just x
-           × addOf (sev alg (envOf E) (sv-inr (sv-pair (sv-var 0) (sv-var 1)))) ≡ just y × (x , y) ≡ (c , s , hf))
-       → SumInv LIST alg c s hf
-  inv3 {E = E} {alg = alg} (c , (s , hf) , qc , qa , refl) =
-    let ad = addOf-inv (sev alg (envOf E) (sv-inr (sv-pair (sv-var 0) (sv-var 1)))) qa
+  m2-inv : ∀ {X Y Z : Set} {h : X → Y → Z} (a : Maybe X) (b : Maybe Y) {z}
+         → m2 h a b ≡ just z → Σ X λ x → Σ Y λ y → a ≡ just x × b ≡ just y × h x y ≡ z
+  m2-inv (just x) (just y) refl = x , y , refl , refl , refl
+  m2-inv (just x) nothing ()
+  m2-inv nothing b ()
+
+  inv3 : ∀ {Γ E} {ds : Defs Γ} {alg : Tm Γ E (LF∙ LIST (Bt int)) (Bt int)} {c s hf}
+       → Σ ℤ (λ x → Σ (Sig × Bool) λ y → constOf (normal ds alg (envOf E) (sv-inl sv-unit)) ≡ just x
+           × addOf (normal ds alg (envOf E) (sv-inr (sv-pair (sv-var 0) (sv-var 1)))) ≡ just y × (x , y) ≡ (c , s , hf))
+       → SumInv ds LIST alg c s hf
+  inv3 {E = E} {ds = ds} {alg = alg} (c , (s , hf) , qc , qa , refl) =
+    let ad = addOf-inv (normal ds alg (envOf E) (sv-inr (sv-pair (sv-var 0) (sv-var 1)))) qa
     in sum-inv (record { nilS = constOf-inv _ qc ; consS = proj₁ ad ; addS = proj₂ ad })
 
-  inv2 : ∀ {Γ E A} F (alg : Tm Γ E (LF∙ F A) A) {c s hf} → F ≡ LIST → A ≡ Bt int
-       → m2 _,_ (constOf (sev alg (envOf E) (sv-inl sv-unit))) (addOf (sev alg (envOf E) (sv-inr (sv-pair (sv-var 0) (sv-var 1)))))
+  inv2 : ∀ {Γ E A} {ds : Defs Γ} F (alg : Tm Γ E (LF∙ F A) A) {c s hf} → F ≡ LIST → A ≡ Bt int
+       → m2 _,_ (constOf (normal ds alg (envOf E) (sv-inl sv-unit))) (addOf (normal ds alg (envOf E) (sv-inr (sv-pair (sv-var 0) (sv-var 1)))))
          ≡ just (c , s , hf)
-       → SumInv F alg c s hf
+       → SumInv ds F alg c s hf
   inv2 F alg refl refl m = inv3 (m2-inv _ _ m)
 
 -- ★ what `sumFold?` accepts: a list of `Int`s folded into an `Int`, by a recognised algebra
-sumFold-inv : ∀ {Γ E A} F (alg : Tm Γ E (LF∙ F A) A) {c s hf} → sumFold? F alg ≡ just (c , s , hf) → SumInv F alg c s hf
-sumFold-inv {A = A} F alg q =
+sumFold-inv : ∀ {Γ E A} (ds : Defs Γ) F (alg : Tm Γ E (LF∙ F A) A) {c s hf} → sumFold? ds F alg ≡ just (c , s , hf) → SumInv ds F alg c s hf
+sumFold-inv {A = A} ds F alg q =
   let (b , m) = whenB-inv (isIntList F ∧ isInt A) q
       (bF , bA) = ∧-inv (isIntList F) b
   in inv2 F alg (isIntList-true F bF) (isInt-true A bA) m
@@ -243,8 +274,8 @@ data FoldR (s : Sig) (hf : Bool) (c : ℤ) : List ⟦ int ⟧b → ⟦ int ⟧b 
          → FoldR s hf c (h ∷ xs) (er w)
 
 private
-  nilR : ∀ {σ s hf c} {w : MV (Bt int)} → Mt σ (sv-int c) (Bt int) w → FoldR s hf c [] (er w)
-  nilR m-int = f-nil
+  nilR : ∀ {σ s hf c} {w : MV (Bt int)} → Mt σ (sv-lit {int} c) (Bt int) w → FoldR s hf c [] (er w)
+  nilR m-lit = f-nil
 
 -- the fold's run on a list, its value, nothing shown, plain
 record FOut {Γ} (ds : Defs Γ) {E} (at : SrcPath) (alg : Tm Γ E (LF∙ LIST (Bt int)) (Bt int)) (s : Sig) (hf : Bool) (c : ℤ)
@@ -262,14 +293,14 @@ record FOut {Γ} (ds : Defs Γ) {E} (at : SrcPath) (alg : Tm Γ E (LF∙ LIST (B
 
 -- ★ the recognised fold runs on any list
 sumRun : ∀ {Γ} {ds : Defs Γ} {E} {at} {alg : Tm Γ E (LF∙ LIST (Bt int)) (Bt int)} {c s hf}
-       → SumAlg alg c s hf → (e : MV E) (v : MV (μt LIST)) (n : ℕ) → FOut ds at alg s hf c e v n
+       → SumAlg ds alg c s hf → (e : MV E) (v : MV (μt LIST)) (n : ℕ) → FOut ds at alg s hf c e v n
 sumRun {ds = ds} {alg = alg} sa e (mmu i (minl mone)) n =
-  let o = sound {σ = σT} {ds = ds} alg {e = e} {v = minl mone} n (SumAlg.nilS sa) (env-mt (λ _ _ → tt) e) (m-inl m-unit)
+  let o = normal-sound {σ = σT} {ds = ds} alg {e = e} {v = minl mone} n (SumAlg.nilS sa) (env-mt (λ _ _ → tt) e) (m-inl m-unit)
   in fout (r-cata late (m-inl (fm-gives m-one)) (go-on (Out.run o))) (nilR (Out.mt o))
           (trans (ios-late (Out.t o) i (gives (Out.w o) (Out.n′ o))) (Out.nio o)) ((_ , refl) , (tt , Out.pl o)) (Out.r0 o)
 sumRun {ds = ds} {at = a₀} {alg = alg} sa e (mmu i (minr (mpair (mbase h) tl))) n =
   let r = sumRun {at = a₀} sa e tl n
-      o = sound {σ = σL h (er (FOut.w r))} {ds = ds} alg {e = e} {v = minr (mpair (mbase h) (FOut.w r))} (FOut.n′ r) (SumAlg.consS sa) (env-mt (λ _ _ → tt) e)
+      o = normal-sound {σ = σL h (er (FOut.w r))} {ds = ds} alg {e = e} {v = minr (mpair (mbase h) (FOut.w r))} (FOut.n′ r) (SumAlg.consS sa) (env-mt (λ _ _ → tt) e)
                 (m-inr (m-pair (m-var refl) (m-var refl)))
   in fout (r-cata late (m-inr (fm-gives (m-pair m-b (go-on (fm-gives (m-id (FOut.run r))))))) (go-on (Out.run o)))
           (f-cons (FOut.fr r) (Out.mt o))
