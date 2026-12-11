@@ -292,7 +292,7 @@ carried-corr : ∀ {hv : HeapView} (prog : AbstractTrace) (fs : FlatState) (s s�
               → StackWindows (amap hv) (memory s′) stk′ (rreg s sp-reg) (frames-of (falloc fs))
               → RetAddrs (blk-off prog) (memory s′) (link-claim s′) nothing (frames-of (falloc fs)) (fret fs)
               → (ob ≡ true → rreg s′ out-reg ≡ enc-sv hv v)
-              → hb ≡ halted (floc fs)
+              → xhalted s′ ≡ hb
               → xpc s′ ≡ blk-off prog (suc (fpc fs))
               → CompiledCorr hv prog (after fs (ext-regs (regs (floc fs)) v ob) stk′ hb fb lg) s′
 carried-corr {hv} prog fs s s′ v stk′ ob hb fb lg {top} cc lk pv off sw′ ra′ val hl pc′ = record
@@ -301,7 +301,7 @@ carried-corr {hv} prog fs s s′ v stk′ ob hb fb lg {top} cc lk pv off sw′ r
       ; gp-eq       = λ i re ok → trans (pv-role pv (role-gp i) {re} (λ ()) (λ ())) (CFC.FlatCorr.gp-eq corr i re ok)
       ; out-eq      = val
       ; clos-eq     = trans (pv-role pv role-clos (λ ()) (λ ())) (CFC.FlatCorr.clos-eq corr)
-      ; halt-eq     = trans (pv-halt pv) (trans (CFC.FlatCorr.halt-eq corr) (sym hl))
+      ; halt-eq     = hl
       ; sp-eq       = trans spk (CFC.FlatCorr.sp-eq corr)
       ; frontier-eq = trans (pv-role pv role-heap (λ ()) (λ ())) (CFC.FlatCorr.frontier-eq corr)
       ; dom-fresh   = CFC.FlatCorr.dom-fresh corr
@@ -359,7 +359,7 @@ returned-corr : ∀ {hv : HeapView} (prog : AbstractTrace) (fs : FlatState) (s s
               → flink fs ≡ nothing
               → PreservesCaller (hfront hv) (frame-base top) (λ _ → ⊥) s s′
               → (ob ≡ true → rreg s′ out-reg ≡ enc-sv hv v)
-              → hb ≡ halted (floc fs)
+              → xhalted s′ ≡ hb
               → xpc s′ ≡ blk-off prog (suc (fpc fs))
               → CompiledCorr hv prog (after fs (ext-regs (regs (floc fs)) v ob) (stackMem (floc fs)) hb fb lg) s′
 returned-corr prog fs s s′ v ob hb fb lg {top} cc ins lk pv val hl pc′ =
@@ -383,7 +383,7 @@ answered-corr : ∀ {hv : HeapView} (prog : AbstractTrace) (fs : FlatState) (s s
               → (∀ k → suc m + j ≤ k → stk′ g k ≡ stackMem (floc fs) g k)
               → (∀ k {w} → j ≤ k → k < suc m + j → stk′ g k ≡ just w → readMem (memory s′) (frame-base g + k * slot-size) ≡ just (enc-sv hv w))
               → (ob ≡ true → rreg s′ out-reg ≡ enc-sv hv v)
-              → hb ≡ halted (floc fs)
+              → xhalted s′ ≡ hb
               → xpc s′ ≡ blk-off prog (suc (fpc fs))
               → CompiledCorr hv prog (after fs (ext-regs (regs (floc fs)) v ob) stk′ hb fb lg) s′
 answered-corr {hv} prog fs s s′ v stk′ ob hb fb lg {top} g j m cc ins lk win pv far low high new val hl pc′ =
@@ -421,7 +421,7 @@ external-returned : ∀ {hv : HeapView} (prog : AbstractTrace) (fs : FlatState) 
                   → flink fs ≡ nothing
                   → PreservesCaller (hfront hv) (frame-base top) (λ _ → ⊥) s s′
                   → (ans-word B ≡ true → rreg s′ out-reg ≡ enc-sv hv (exec-sigop-output si (floc fs)))
-                  → (exec-sigop-halts si (floc fs) Data.Bool.∨ Data.Bool.not (sigop-gate (falloc fs) si (floc fs))) ≡ halted (floc fs)
+                  → xhalted s′ ≡ (exec-sigop-halts si (floc fs) Data.Bool.∨ Data.Bool.not (sigop-gate (falloc fs) si (floc fs)))
                   → xpc s′ ≡ blk-off prog (suc (fpc fs))
                   → CompiledCorr hv prog (flat-exec-instr (instr-sigop si) prog fs) s′
 external-returned {hv} prog fs s s′ {B = B} si {top} x unwritten cc ins lk pv val hl pc′ =

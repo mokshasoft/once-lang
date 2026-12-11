@@ -47,7 +47,6 @@ module Once.Adequacy.ArchCorrectness.FlatCore.ExternalCaller
   (arg-dst : ¬ (Convention.arg κ ≡ Convention.dst κ))
   (window  : Convention.stack-words κ ≡ callee-window-words)
   (align   : suc (FrameSemantics.frame-align FS) ≡ Convention.sp-align-words κ)
-  (running : ∀ {s s′} → Machine.Resumes M s s′ → xhalted s′ ≡ false)
   -- the program's memory reaches from 0 to `limit` (the stack's region)
   (limit   : ℕ)
   (owned   : ∀ {a} → a ≤ limit → Machine.Owned M a)
@@ -105,7 +104,7 @@ private
   module FAo = FA o FS word-bytes word-eq using (low-sigop-aligned)
   module BGo = BG o FS word-bytes word-eq Reg roles State reg (Machine.load M) xhalted heap-base using (Budget; sigop-room)
   module RLo = RL o FS word-bytes word-eq using (RunLow; run-link-nothing; sigop-gated)
-  module CFo = CF M κ tn roles xhalted sp-is saved running limit owned using (frame-preserves)
+  module CFo = CF M κ tn roles xhalted sp-is saved limit owned using (frame-preserves)
 open CFC using (HeapView; FlatCorr; enc-sv; frames-of; StackWindows; amap)
 open CFC.HeapView using (hfront; lo; front-pos; front-lo)
 open FBo using (In)
@@ -411,12 +410,11 @@ module Caller {hv : HeapView} {prog fs} {s s₁ : State} {X} {b : BTy} (si : Sig
   kept : ∀ {s′} → C.Frame b s₁ s′ → PreservesCaller (hfront hv) T (λ x → x ∈ʷ dst-window b s₁) s s′
   kept {s′} f = record
     { pv-role = λ ρ {re} no ni → trans (PreservesCaller.pv-role pv ρ {re} no ni) (mo-reg mv _ (dst-own (saved ρ re no ni)))
-    ; pv-mem  = λ x c nd → trans (PreservesCaller.pv-mem pv x (subst (λ q → CallerWord (hfront hv) q T x) (sym role-sp₁) c) nd) (mo-mem mv x)
-    ; pv-halt = trans (PreservesCaller.pv-halt pv) (mo-halt mv) }
+    ; pv-mem  = λ x c nd → trans (PreservesCaller.pv-mem pv x (subst (λ q → CallerWord (hfront hv) q T x) (sym role-sp₁) c) nd) (mo-mem mv x) }
     where
       role-sp₁ : reg s₁ sp-reg ≡ reg s sp-reg
       role-sp₁ = trans (cong (reg s₁) sp-is) (trans sp-at (cong (reg s) (sym sp-is)))
-      pv = CFo.frame-preserves s₁ s′ f (trans (mo-halt mv) (trans (CFC.FlatCorr.halt-eq corr) run)) callee-room sp-top (below top)
+      pv = CFo.frame-preserves s₁ s′ f callee-room sp-top (below top)
 
   -- ★ the answer's buffer, when it is in memory
   buffer-at : ∀ {m} → place b ≡ by-ref → tsize (ty b) ≡ suc m

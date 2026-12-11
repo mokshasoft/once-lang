@@ -24,7 +24,6 @@ module Once.Adequacy.ArchCorrectness.FlatCore.CalleeFrame
   (xhalted : Machine.State M → Bool)
   (sp-is    : RegRoles.sp-reg roles ≡ Convention.sp κ)
   (saved    : ∀ ρ → RegRoles.Realised roles ρ → ¬ (ρ ≡ role-out) → ¬ (ρ ≡ role-in1) → RegRoles.reg-of roles ρ ∈ Convention.preserved κ)
-  (running  : ∀ {s s′} → Machine.Resumes M s s′ → xhalted s′ ≡ false)
   -- the program's memory reaches from 0 to `limit` (the stack's region)
   (limit    : ℕ)
   (owned    : ∀ {a} → a ≤ limit → Machine.Owned M a)
@@ -50,13 +49,12 @@ apart {front} s rm (_ , inj₁ lt) (lo , _) =
 apart {front} {top} {a} s rm (_ , inj₂ (le , _)) (_ , hi) =
   <-irrefl refl (<-≤-trans (subst (a <_) (m∸n+n≡m (m+n≤o⇒n≤o front rm)) hi) le)
 
-frame-preserves : ∀ {b} {front top} s s′ → Frame b s s′ → xhalted s ≡ false
+frame-preserves : ∀ {b} {front top} s s′ → Frame b s s′
                 → front + stack-words * word-bytes ≤ reg s sp → reg s sp ≤ top → top ≤ limit
                 → PreservesCaller front top (λ a → a ∈ʷ dst-window b s) s s′
-frame-preserves {b} {front} {top} s s′ fr run rm st tl = record
+frame-preserves {b} {front} {top} s s′ fr rm st tl = record
   { pv-role = λ ρ {re} no ni → Frame.regs fr _ (saved ρ re no ni)
   ; pv-mem  = λ a cw nd → Frame.memory fr a (proj₁ cw) (owned (≤-trans (in-top a (proj₂ cw)) tl)) (apart s rm (cw′ cw)) nd
-  ; pv-halt = trans (running (Frame.resumes fr)) (sym run)
   }
   where
     spr = RegRoles.sp-reg roles

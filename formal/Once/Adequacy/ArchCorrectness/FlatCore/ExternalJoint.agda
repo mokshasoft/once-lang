@@ -146,10 +146,10 @@ module _ {hv : HeapView} where
       no-link : flink fs ≡ nothing
       -- what the callee keeps, the caller keeps
       kept    : ∀ {s′} → C.Frame b s₁ s′ → PreservesCaller (hfront hv) (frame-base top) (λ x → x ∈ʷ dst-window b s₁) s s′
-      next    : ∀ {s′} → Machine.Resumes M s₁ s′ → xpc s′ ≡ blk-off prog (suc (fpc fs))
+      next    : ∀ {s′} → Machine.Resumes M s₁ s′ → (xpc s′ ≡ blk-off prog (suc (fpc fs))) × (xhalted s′ ≡ false)
 
       -- what the abstract machine's step is, when an answer exists
-      goes    : NotEmpty b → (exec-sigop-halts si (floc fs) Data.Bool.∨ Data.Bool.not (sigop-gate (falloc fs) si (floc fs))) ≡ halted (floc fs)
+      goes    : NotEmpty b → (exec-sigop-halts si (floc fs) Data.Bool.∨ Data.Bool.not (sigop-gate (falloc fs) si (floc fs))) ≡ false
       -- …its answer, in the register
       scalar  : ∀ p {w} → place b ≡ in-reg → Layout (Written F) b (readAt tn b (meaning p)) (just w ∷ []) → w ≡ enc-sv hv (exec-sigop-output si (floc fs))
       -- …its answer, in memory: the buffer
@@ -198,8 +198,7 @@ module _ {hv : HeapView} where
     keeps : ∀ {front top s s′} {D D′ : ℕ → Set} → (∀ {x} → D x → D′ x) → PreservesCaller front top D s s′ → PreservesCaller front top D′ s s′
     keeps sub pv = record
       { pv-role = PreservesCaller.pv-role pv
-      ; pv-mem  = λ x c n → PreservesCaller.pv-mem pv x c (λ d → n (sub d))
-      ; pv-halt = PreservesCaller.pv-halt pv }
+      ; pv-mem  = λ x c n → PreservesCaller.pv-mem pv x c (λ d → n (sub d)) }
 
   module _ {prog fs s s₁ X b} {si : SigOpInfo X (ty b)} {halt reached} (ext : External (sem si))
            (O : Owed prog fs s s₁ b si halt reached) where
@@ -215,7 +214,7 @@ module _ {hv : HeapView} where
       in-register p unwritten z val fr =
         E.external-returned prog fs s _ si {top = top} ext unwritten corr frames no-link
           (keeps (λ { {x} (lo , hi) → <-irrefl refl (<-≤-trans (subst (x <_) (trans (cong (λ n → reg s₁ dst + n * word-bytes) z) (+-identityʳ (reg s₁ dst))) hi) lo) }) (kept fr))
-          val (goes p) (next (C.Frame.resumes fr))
+          val (trans (proj₂ (next (C.Frame.resumes fr))) (sym (goes p))) (proj₁ (next (C.Frame.resumes fr)))
 
       -- an answer in memory, of `m` words
       in-block : ∀ {s′} (p : NotEmpty b) → place b ≡ by-ref → in-memory? (ty b) ≡ true
@@ -231,7 +230,7 @@ module _ {hv : HeapView} where
               (subst (λ x → WordsAt s′ x ws) dest w)
               (keeps (λ { {x} (lo , hi) → subst (_≤ x) dest lo
                                         , subst (x <_) (cong₂ (λ z n → z + n * word-bytes) dest (trans (cong (λ q → inMemory q (words b)) ref) (trans (words-tsize b) e))) hi }) (kept fr))
-              (λ _ → trans (trans (cong (reg s′) out-is) r) (handle ref)) (goes p) (next (C.Frame.resumes fr))
+              (λ _ → trans (trans (cong (reg s′) out-is) r) (handle ref)) (trans (proj₂ (next (C.Frame.resumes fr))) (sym (goes p))) (proj₁ (next (C.Frame.resumes fr)))
             where open Buffer (buffer p ref e)
 
       -- where the callee's answer leaves the machine

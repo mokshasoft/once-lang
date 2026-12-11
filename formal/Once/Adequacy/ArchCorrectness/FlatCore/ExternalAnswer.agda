@@ -167,7 +167,7 @@ module _ {hv : HeapView} where
                     → PreservesCaller (hfront hv) (frame-base top)
                         (λ a → (frame-base g + j * word-bytes ≤ a) × (a < frame-base g + j * word-bytes + suc m * word-bytes)) s s′
                     → (ans-word (ty b) ≡ true → Machine.reg M s′ out-reg ≡ enc-sv hv (exec-sigop-output si (floc fs)))
-                    → (exec-sigop-halts si (floc fs) Data.Bool.∨ Data.Bool.not (sigop-gate (falloc fs) si (floc fs))) ≡ halted (floc fs)
+                    → xhalted s′ ≡ (exec-sigop-halts si (floc fs) Data.Bool.∨ Data.Bool.not (sigop-gate (falloc fs) si (floc fs)))
                     → xpc s′ ≡ blk-off prog (suc (fpc fs))
                     → CompiledCorr hv prog (flat-exec-instr (instr-sigop si) prog fs) s′
   external-answered prog fs s s′ {b = b} si {top} g j m {v} {ws} x mem sz cc ins lk out win ans lay ws-at pv val hl pc′ =

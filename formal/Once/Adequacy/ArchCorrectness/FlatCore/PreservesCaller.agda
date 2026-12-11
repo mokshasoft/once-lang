@@ -35,4 +35,3 @@ record PreservesCaller (front top : ℕ) (D : ℕ → Set) (s s′ : State) : Se
   field
     pv-role : ∀ ρ → {Realised ρ} → ¬ (ρ ≡ role-out) → ¬ (ρ ≡ role-in1) → rreg s′ (reg-of ρ) ≡ rreg s (reg-of ρ)
     pv-mem  : ∀ a → CallerWord front (rreg s sp-reg) top a → ¬ D a → memory s′ a ≡ memory s a
-    pv-halt : xhalted s′ ≡ xhalted s
