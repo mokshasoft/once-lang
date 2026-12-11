@@ -733,5 +733,5 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
 
   -- ★ main: any code from the start's names, its end the leave (a user substitutes `ProgramV.mainV`'s, D700)
   main-ok : ∀ x {T} (c : Codeᴵ (One ∷ [] ∣ One ∷ []) T) ev
-          → AllF RI (mkFun x [] (lowC (([] ∷ []) ∥ₙ ([] ∷ [])) c ev (λ _ σ → leave , σ) st₀))
+          → AllF RI (mkFunW 0 x [] (lowC (([] ∷ []) ∥ₙ ([] ∷ [])) c ev (λ _ σ → leave , σ) st₀))
   main-ok x c ev = lowC-ok (([] ∷ []) ∥ₙ ([] ∷ [])) c ev (λ _ σ → leave , σ) st₀ (λ _ σ g → tt , g) []

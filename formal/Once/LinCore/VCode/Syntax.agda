@@ -110,6 +110,7 @@ record VFun (N : Set) : Set where
     params : List N
     entry  : VCode N
     blocks : List (VBlock N)
+    retw   : ℕ              -- the words its entry finds below an aligned stack pointer: a call's return word (1), none for main (0)
 
 ------------------------------------------------------------------------
 -- 2. ★ A STRAIGHT-LINE STEP, generic in the names: the environment gives the

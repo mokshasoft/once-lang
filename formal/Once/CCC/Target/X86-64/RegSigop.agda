@@ -12,6 +12,9 @@
 
 module Once.CCC.Target.X86-64.RegSigop where
 
+open import Data.Nat.Base using (pred)
+open import Once.Spec.ABI using (module Convention)
+open import Once.Target.X86-64.ABI using (sysv-x86-64)
 open import Data.Nat.Base using (ℕ)
 open import Data.Bool.Base using (Bool; true; false)
 open import Data.List.Base using (List)
@@ -57,7 +60,7 @@ arch = record
 
 -- ★ D635: x86-64's register SigOps: the chains, an operand in a register or in memory
 reg-ops : RegOps
-reg-ops = record { inline = TwoAddr.inline? arch ; mem-opnd = true }
+reg-ops = record { inline = TwoAddr.inline? arch ; mem-opnd = true ; align-1 = pred (Convention.sp-align-words sysv-x86-64) }
 
 -- ★ the lowering
 rsigop-x86 : ∀ {A B} → SigOpInfo A B → List Operand → Reg → Program

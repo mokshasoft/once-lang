@@ -217,8 +217,8 @@ module G (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
 
     -- ★ a body whose targets check ends guarded
     bodyE : ∀ f → targetsF f ≡ true → EndsG (bodyC f)
-    bodyE (vfun x fr ps c [])        t = ends-++[] _ (codeE [] _ 0 _ c (∧-l {codeT [] c} t) refl)
-    bodyE (vfun x fr ps c (b ∷ bs′)) t =
+    bodyE (vfun x fr ps c [] w)      t = ends-++[] _ (codeE [] _ 0 _ c (∧-l {codeT [] c} t) refl)
+    bodyE (vfun x fr ps c (b ∷ bs′) w) t =
       ends-++ _ _ (blocksE (b ∷ bs′) _ 0 _ b bs′ (allB (λ b₀ → codeT (b ∷ bs′) (VBlock.body b₀)) (b ∷ bs′) (∧-r {codeT (b ∷ bs′) c} t)) refl)
 
   -- ★ a function: its entry guarded by what precedes it, its end guarded

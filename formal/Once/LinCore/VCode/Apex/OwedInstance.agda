@@ -57,6 +57,7 @@ module Once.LinCore.VCode.Apex.OwedInstance
 
 open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; Sig; sig; LF∙; μt)
 open import Once.LinCore.Core.Values fmt bw using (wsz)
+import Once.LinCore.VCode.Compile.FrameSize
 open import Once.LinCore.VCode.Syntax fmt using (VFun; vfun; module VFun; VBlock; module VBlock; _⨾_; jmp; brt; ret; leave; vmov; vld; vst; vaddr; valloc; vfree; vlit; vtag; vcode; vop; vnz; vcall; vcallc; vfreec; module Step)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (needC; needB; needOp; module Lowering; module ProgramV; cellW; muLay; flatK?)
 open import Once.LinCore.Image.Universe fmt bw using (allK; univ; module ProgramW; module In; Univ; module Univ; cty)
@@ -145,8 +146,13 @@ module Fr (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps
       ≤-trans (needC-le (VFun.entry g))
         (s≤s (≤-trans (m≤n⊔m (length (VFun.params g)) (proj₂ (sizeC (VFun.entry g)))) (acc-le (VFun.blocks g) (acc₀ g))))
 
+    -- the buffer's slot and the save slot, in the frame's need, and so in the rounded frame
+    buf-le : ∀ g → suc (bufOf g) ≤ frOf g
+    buf-le g = ≤-trans (m≤m+n (suc (bufOf g)) _)
+                       (Once.LinCore.VCode.Compile.FrameSize.round-≥ (RegOps.align-1 ro) (VFun.retw g) _)
+
     top-le : ∀ g → suc (proj₂ (sizeF g)) ≤ frOf g
-    top-le g = ≤-trans (s≤s (m≤n⊔m 1 (proj₂ (sizeF g)))) (m≤m+n (suc (bufOf g)) _)
+    top-le g = ≤-trans (s≤s (m≤n⊔m 1 (proj₂ (sizeF g)))) (buf-le g)
 
   -- ★ (D541/D736) a function made as VLower makes it (`VCode.Machine.FrameCoversCode.Made`, unfolded): the emission's frame covers its reservation
   made-frOf : ∀ g → VFun.frame g ≡ 1 ⊔ (needC (VFun.entry g) ⊔ needB (VFun.blocks g)) → VFun.frame g ≤ frOf g
@@ -156,13 +162,13 @@ module Fr (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps
 
   -- every emitted frame has the buffer's slot and the save slot: two at least
   frOf-2 : ∀ g → 2 ≤ frOf g
-  frOf-2 g = ≤-trans (s≤s (m≤m⊔n 1 (proj₂ (sizeF g)))) (m≤m+n (suc (bufOf g)) _)
+  frOf-2 g = ≤-trans (s≤s (m≤m⊔n 1 (proj₂ (sizeF g)))) (buf-le g)
 
   -- ★ `Owed.o-fr` as stated (every function, made or not) is FALSE at `frOf`: the emission's sizing
   -- reads the code, not the field `VFun.frame`; a function whose field exceeds it is a counterexample
   private
     g-at : ℕ → VFun ℕ
-    g-at N = vfun (e-fn (nameOf 0)) N [] leave []
+    g-at N = vfun (e-fn (nameOf 0)) N [] leave [] 1
 
     fr-same : ∀ N → frOf (g-at N) ≡ frOf (g-at 0)
     fr-same N = refl

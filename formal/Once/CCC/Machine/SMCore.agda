@@ -541,6 +541,9 @@ record RegOps : Set₁ where
   field
     inline   : ∀ {A B} → SigOpInfo A B → Bool
     mem-opnd : Bool
+    -- the stack alignment an external call needs, in words, less one (`Convention.sp-align-words`,
+    -- plan 0.111 S2.4b): what a frame's size is rounded to
+    align-1  : ℕ
 
 -- plan 0.108: a word's truth as a tag — 0 is false (inl), anything else true
 -- (inr). Defined on the two value shapes a register word can be; `out-nz`

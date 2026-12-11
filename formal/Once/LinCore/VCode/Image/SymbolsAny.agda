@@ -493,8 +493,8 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
 
   -- a function with no blocks and no branch: no label
   funNoLab : ∀ g → VFun.blocks g ≡ [] → NB (VFun.entry g) → All NL0 (funC g)
-  funNoLab (vfun x fr ps e bs) refl nb =
-    refl ∷ refl ∷ refl ∷ ++⁺ (PF.paramsNL (vfun x fr ps e []) 0 ps) (++⁺ (IF.codeNL (vfun x fr ps e []) _ 0 0 e nb) [])
+  funNoLab (vfun x fr ps e bs w) refl nb =
+    refl ∷ refl ∷ refl ∷ ++⁺ (PF.paramsNL (vfun x fr ps e [] w) 0 ps) (++⁺ (IF.codeNL (vfun x fr ps e [] w) _ 0 0 e nb) [])
 
   funEnts : ∀ f → Ents (funC f) ≡ VFun.name f ∷ []
   funEnts f = cong (VFun.name f ∷_) (ents-ne (Data.List.drop 1 (funC f)) (EN.restNE f))

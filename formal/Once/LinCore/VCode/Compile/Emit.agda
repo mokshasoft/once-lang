@@ -28,6 +28,7 @@ open import Once.Spec.Name using (CanonicalName)
 open import Once.CCC.Label using (LabelId; mkLabelId; EntryId; e-fn; e-thunk)
 import Once.Spec.Type as ST
 open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo; effect; EffectShape; Pure)
+import Once.LinCore.VCode.Compile.FrameSize
 open import Once.CCC.Machine.SMCore
   using ( AbstractInstr; AbstractTrace; instr-ctrl; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; c-entry; c-ret; c-call-fn
         ; c-start; c-leave; load-from-slot; store-at-slot; lea-slot; restore-input; mov-to-input; mov-to-output; load-at; store-at
@@ -542,7 +543,9 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
   bufOf f = 1 ⊔ proj₂ (sizeF f)
   -- (D584) on a target with no registers (`k = 0`), at least one name slot, so the clamped colour below has
   -- one (a word, only in a function with no names); with registers the clamped colour is a register
-  frOf f  = suc (bufOf f) + (proj₂ (allocV k f) ⊔ (1 ∸ k))
+  -- (plan 0.111 S2.4b) rounded, so that the stack pointer is aligned at an external call
+  frOf f  = Once.LinCore.VCode.Compile.FrameSize.round (RegOps.align-1 ro) (VFun.retw f)
+              (suc (bufOf f) + (proj₂ (allocV k f) ⊔ (1 ∸ k)))
 
   -- (D584) a name's colour: the allocation's, inside its colours (every name of the function is, by the
   -- checker or the fallback); `0` past them — a total layout, every name's slot inside the frame
