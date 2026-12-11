@@ -1228,14 +1228,15 @@ module ExecFinal {FS : FrameSemantics} where
   range-ok fr (suc n) (SV-Code _)                = true
 
   -- D470 (3c3b): an in-memory ANSWER is written without the store gate, so its
-  -- words must lie in a live frame (D451: a caller's buffer); a heap pointer fails
+  -- words must lie in a live frame (D451: a caller's buffer); a heap pointer
+  -- fails, and (plan 0.111 S4) a word that is no address
   ans-ok : List (FrameSemantics.Frame FS × ℕ) → ℕ → StoredValue FS → Bool
   ans-ok fr zero    _                          = true
   ans-ok fr (suc n) (SV-Ptr (AtStack f j))     = in-window fr f (n + j)
   ans-ok fr (suc n) (SV-Ptr (AtDynamic _))     = false
-  ans-ok fr (suc n) (SV-Lit _ _)               = true
-  ans-ok fr (suc n) (SV-Tag _)                 = true
-  ans-ok fr (suc n) (SV-Code _)                = true
+  ans-ok fr (suc n) (SV-Lit _ _)               = false
+  ans-ok fr (suc n) (SV-Tag _)                 = false
+  ans-ok fr (suc n) (SV-Code _)                = false
 
   exec : Instr FS → LocState FS → LocState FS
 
