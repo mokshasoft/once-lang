@@ -94,6 +94,7 @@ library
       MAlonzo.Code.Once.LinCore.VCode.Syntax
       MAlonzo.Code.Once.LinCore.VCode.Compile.Emit
       MAlonzo.Code.Once.LinCore.VCode.Compile.FrameSize
+      MAlonzo.Code.Once.LinCore.VCode.Compile.FreeFunctions
       MAlonzo.Code.Once.LinCore.VCode.Compile.Lower
       MAlonzo.Code.Once.LinCore.Core.TypeEquality
       MAlonzo.Code.Once.LinCore.MoveCode

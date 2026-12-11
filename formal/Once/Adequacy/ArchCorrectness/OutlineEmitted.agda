@@ -48,7 +48,8 @@ open import Once.Adequacy.ArchCorrectness.FlatCore.RunContext o FS slot-size wor
 open import Once.CCC.Codegen.AllocExpand using (site-call; site-none; prim-routines; skip; skip-label)
 open import Once.CCC.Machine.Footprint using (HeapOpView; heapOpView; ho-alloc; ho-free; ho-chain; ho-none)
 import Once.CCC.Codegen.AllocOutlineLeaves
-open import Once.CCC.Machine.LeafPoints {FS} using (Rounded)
+open import Once.CCC.Codegen.LabelSeg using (once-label-of)
+open import Relation.Nullary.Negation.Core using (¬_)
 open import Once.CCC.Codegen.AllocOutline {FS} using (site-same; NotR; RouI; rou; rou-guard; module Out)
 
 private
@@ -98,6 +99,7 @@ module _ (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
            (ks-pos : ∀ k → k ∈ ks → 1 ≤ k)
            (sz     : ∀ q k → (fetch T q ≡ just (instr-alloc-heap k)) ⊎ (fetch T q ≡ just (instr-free-heap k)) → k ∈ ks)
            (nc     : ∀ q i f → fetch T q ≡ just i → i ≡ instr-ctrl (c-call-fn f) → NotR (e-fn f))
+           (nl     : ∀ q i m → fetch T q ≡ just i → once-label-of i ≡ just m → ¬ skip-label ≡ m)
            where
     private
       module E = Emitted em
@@ -127,8 +129,8 @@ module _ (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
       skip-all qj qr ql = qj ∷ Data.List.Relation.Unary.All.Properties.++⁺ qr (ql ∷ [])
 
     -- ★ the outlined program is emitted
-    emitted : Rounded (FrameSemantics.frame-align FS) P → Emitted P′
-    emitted rd = record
+    emitted : Emitted P′
+    emitted = record
       { em-budget = E.em-budget
       ; em-zero   = E.em-zero
       ; em-start  = start
@@ -138,7 +140,7 @@ module _ (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
       ; em-calls  = calls
       ; em-code   = code
       ; em-guard  = guard
-      ; em-leaves = Once.CCC.Codegen.AllocOutlineLeaves.leaves {FS} ks b rsv T rd
+      ; em-leaves = Once.CCC.Codegen.AllocOutlineLeaves.leaves {FS} ks b rsv T E.em-leaves sz nl nc
       }
       where
         start : ∀ k b′ rsv → fetch P′ k ≡ just (instr-ctrl (c-start b′ rsv)) → k ≡ 0

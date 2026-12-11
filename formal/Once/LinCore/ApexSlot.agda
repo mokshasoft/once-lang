@@ -104,7 +104,6 @@ module At (o : CanonicalName) {B : Backend} (A : ArchSim o B) (tbl : List IRFun)
         ; em-image = IA.em-image ; em-alloc = IA.em-alloc ; em-tags = IA.em-tags
         ; em-calls = IAF.em-calls ; em-code = IAF.em-code
         ; em-guard = IG.em-guard ; em-leaves = Once.CCC.Machine.LeafPoints.rounded-leaves {FS} rd }
-    ; rounded = rd
     ; named-op = λ si m → Once.LinCore.ImageOwned.named-call (fs-numerics FS) bw U IT.canon si (IA.sigops si m)
     ; no-lrec = IAF.no-lrec ; no-srec = IAF.no-srec
     ; sym-inv = IS.sym-inv }
@@ -115,7 +114,8 @@ module At (o : CanonicalName) {B : Backend} (A : ArchSim o B) (tbl : List IRFun)
 
 -- ★ what this lowering does not do (D772, plan 0.111 S4; `OpStep.SlotApart` is the second): it does not round its frames, so on it the stack pointer is not
 -- aligned at an external call wherever the target asks for more than a word. A hypothesis of the slot path's
--- theorems, false of most programs there; `--vcode` rounds (`VCode.Image.FramesRounded`), and is what
+-- theorems, false of most programs there; `--vcode` rounds every frame that can reach an external call
+-- (`VCode.Compile.FreeFunctions`, its leaf points `VCode.Image.FreeLeaves`), and is what
 -- `Certified` is about (D770).
 SlotRounded : ∀ (o : CanonicalName) {B : Backend} (A : ArchSim o B) → Set
 SlotRounded o A = ∀ tbl ir bf → Once.CCC.Machine.LeafPoints.Rounded {ArchSim.FS A} (FrameSemantics.frame-align (ArchSim.FS A)) (At.image o A tbl ir bf)

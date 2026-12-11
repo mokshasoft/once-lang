@@ -50,6 +50,7 @@ open import Once.LinCore.Image.Universe fmt bw
 open import Once.LinCore.Lower fmt bw using (nameOf; tl; idx; lentW; cmpOf; opSig; inMem)
 import Once.Arith.SigOp.Compare
 open import Once.LinCore.VCode.Syntax fmt
+import Once.LinCore.VCode.Compile.FreeFunctions
 open import Once.LinCore.CoreOpt.Rewrite fmt using (sumFold?; wordsOnly)
 import Data.Bool
 open import Once.SigOp.Info using (module SigOpInfo)
@@ -836,3 +837,16 @@ module ProgramV {Γ} (ds : Defs Γ) (f : LTm Γ One One) (V : Univ) (eV : univ d
 
   vprog : List (VFun ℕ)
   vprog = funsOf (allK U) blocks-all 0
+
+  -- ★ plan 0.111: the program's free functions, whose frames are not rounded (`VCode.Compile.FreeFunctions`).
+  -- (opaque: a proof compares it by name, never by evaluating the search over the program, D700)
+  opaque
+    freeFns : EntryId → Bool
+    freeFns = Once.LinCore.VCode.Compile.FreeFunctions.freeSet fmt mainV vprog
+
+  -- …valid over the program: no free function reaches an external call, main is not free
+  opaque
+    unfolding freeFns
+
+    freeFns-valid : Once.LinCore.VCode.Compile.FreeFunctions.valid fmt freeFns mainV vprog ≡ true
+    freeFns-valid = Once.LinCore.VCode.Compile.FreeFunctions.valid-freeSet fmt mainV vprog

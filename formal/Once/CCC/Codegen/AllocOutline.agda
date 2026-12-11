@@ -723,6 +723,10 @@ module Out (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
     d≡ : d ≡ suc (n + 1)
     d≡ = cong suc (Data.List.Properties.length-++ (prim-routines ks))
 
+  -- the skip label: right past the routines
+  find-skip-label : find-label P′ skip-label ≡ just (suc (suc (length (prim-routines ks))))
+  find-skip-label = find-skip
+
   -- ★ THE START: the program's start, then the jump over the routines and the
   -- skip label, reach the program's start step, shifted
   start-step : ∀ (s₀ : FlatState) → fpc s₀ ≡ 0 → fret s₀ ≡ [] → LocState.halted (floc s₀) ≡ false

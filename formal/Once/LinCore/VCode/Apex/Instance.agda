@@ -43,7 +43,7 @@ open import Once.LinCore.Image.Machine (fs-numerics Mach) bw using (Key; BSig; b
 open import Once.LinCore.Image.Universe (fs-numerics Mach) bw using (univ; allK; module ProgramW)
 open import Once.LinCore.Core.Values (fs-numerics Mach) bw using (wsz)
 open import Once.LinCore.VCode.Syntax (fs-numerics Mach) using (VFun; module VFun; module Step; module Machine)
-open import Once.LinCore.VCode.Compile.Lower (fs-numerics Mach) bw using (module Lowering; cellW; muLay)
+open import Once.LinCore.VCode.Compile.Lower (fs-numerics Mach) bw using (module Lowering; module ProgramV; cellW; muLay)
 open import Once.LinCore.Lower (fs-numerics Mach) bw using (nameOf; idx; tl)
 open import Once.LinCore.VCode.Sim.Base.WhichCall (fs-numerics Mach) (fs-ffi Mach) bw using (NotSum)
 open import Once.LinCore.VCode.Layers (fs-numerics Mach) (fs-ffi Mach) bw using (locOf)
@@ -75,7 +75,7 @@ module I {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   -- through the lowering when a record field's type is elaborated: past 3.5 GB in `VCode.Apex.BaseSimulation`)
   opaque
     fr : VFun ℕ → ℕ
-    fr = Once.LinCore.VCode.Compile.Emit.Emit.Prog.frOf (fs-numerics Mach) ldConst k ro (λ _ → false)
+    fr = Once.LinCore.VCode.Compile.Emit.Emit.Prog.frOf (fs-numerics Mach) ldConst k ro (ProgramV.freeFns ds f (univ ds f) refl)
 
     Pv : List (VFun ℕ)
     Pv = Once.LinCore.VCode.Sim.Owed.Function.F.Prog (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst fr wordOf
@@ -104,7 +104,7 @@ module I {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     arch rsig = record
       { rx       = Once.LinCore.VCode.Apex.OwedInstance.Rx.rx2 (fs-numerics Mach) (fs-ffi Mach) bw {Mach} (univ ds f) (ProgramW.ncty ds f (univ ds f) refl)
                      wordOf ldConst fr Pv k ro rsig
-      ; fr2      = Once.LinCore.VCode.Apex.OwedInstance.Fr.frOf-2 (fs-numerics Mach) (fs-ffi Mach) bw ldConst k ro (λ _ → false)
+      ; fr2      = Once.LinCore.VCode.Apex.OwedInstance.Fr.frOf-2 (fs-numerics Mach) (fs-ffi Mach) bw ldConst k ro (ProgramV.freeFns ds f (univ ds f) refl)
       ; litW     = Once.LinCore.VCode.Arm.ListSum.Literal.LL.litW Mach bw (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) fr Pv
       ; lit-out  = Once.LinCore.VCode.Arm.ListSum.Literal.LL.lit-out Mach bw (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) fr Pv
       ; lit-kept = Once.LinCore.VCode.Arm.ListSum.Literal.LL.lit-kept Mach bw (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) fr Pv
@@ -129,7 +129,7 @@ module I {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     o-start-log = Once.LinCore.VCode.Apex.OwedInstance.Start.o-start-log (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst fr wordOf Pv entry-frame entry-regs image
 
     o-fr : ∀ g → Once.LinCore.VCode.Machine.FrameCoversCode.F.Made (fs-numerics Mach) bw {Mach} ldConst fr g → VFun.frame g ≤ fr g
-    o-fr = Once.LinCore.VCode.Apex.OwedInstance.Fr.made-frOf (fs-numerics Mach) (fs-ffi Mach) bw ldConst k ro (λ _ → false)
+    o-fr = Once.LinCore.VCode.Apex.OwedInstance.Fr.made-frOf (fs-numerics Mach) (fs-ffi Mach) bw ldConst k ro (ProgramV.freeFns ds f (univ ds f) refl)
 
     o-made : All (Once.LinCore.VCode.Machine.FrameCoversCode.F.Made (fs-numerics Mach) bw {Mach} ldConst fr) Pv
     -- (D700: `made-prog`'s list is spelled over `VCode.Apex.OwedInstance.Made`'s module copies, `Pv` over `VCode.Sim.Owed.Function.F`'s;

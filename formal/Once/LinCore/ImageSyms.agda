@@ -59,6 +59,8 @@ open import Once.CCC.Codegen.RoomChecks using (room-checks)
 open import Once.CCC.Codegen.RoomChecksFacts using (fold-room; All-fold-room)
 open import Once.CCC.Codegen.ImageSymbols using (instr-defs; instr-refs; adefs; arefs; entry-symbol; part-refs; stack-refs)
 open import Once.CCC.Codegen.ImageExterns using (image-externs; ext-in; ImageWF; image-externs-valid)
+open import Once.CCC.Codegen.LabelSeg using (once-label-of)
+import Once.CCC.Codegen.AllocExpandLeaves
 open import Once.Target.Symbol using (once-symbol-path)
 open import Once.Target.SymbolFresh using (host-exhausted-symbol; alloc-record-symbol; record≢osp)
 open import Once.Target.SymbolInjective using (once-symbol-path-injective)
@@ -548,6 +550,16 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
     skip-apart q i m f (inj₁ refl) = skip-of (Data.List.Relation.Unary.All.lookup (jmp-pt image jumps-in) (fetch-∈ {FS} image (suc q) f) m refl)
     skip-apart q i m f (inj₂ (inj₁ refl)) = skip-of (Data.List.Relation.Unary.All.lookup (jmp-pt image jumps-in) (fetch-∈ {FS} image (suc q) f) m refl)
     skip-apart q i m f (inj₂ (inj₂ (_ , _ , refl))) = skip-of (Data.List.Relation.Unary.All.lookup (jmp-pt image jumps-in) (fetch-∈ {FS} image (suc q) f) m refl)
+
+    -- …and no label an instruction of it names, of any kind
+    skip-labels : ∀ q i m → fetch t q ≡ just i → once-label-of i ≡ just m → ¬ Once.CCC.Codegen.AllocExpand.skip-label ≡ m
+    skip-labels q i m f ol =
+      Once.CCC.Codegen.AllocExpandLeaves.labels-of {FS} {λ l → ¬ Once.CCC.Codegen.AllocExpand.skip-label ≡ l} {image}
+        (λ n m′ f′ → skip-of (lab-in image (fetch-∈ {FS} image n f′)))
+        (λ n m′ f′ → skip-of (Data.List.Relation.Unary.All.lookup (jmp-pt image jumps-in) (fetch-∈ {FS} image n f′) m′ refl))
+        (λ n m′ f′ → skip-of (Data.List.Relation.Unary.All.lookup (jmp-pt image jumps-in) (fetch-∈ {FS} image n f′) m′ refl))
+        (λ n r z m′ f′ → skip-of (Data.List.Relation.Unary.All.lookup (jmp-pt image jumps-in) (fetch-∈ {FS} image n f′) m′ refl))
+        (suc q) i m f ol
 
     calls-apart : ∀ q i f → fetch t q ≡ just i → i ≡ instr-ctrl (c-call-fn f)
                 → ∀ k → (¬ e-fn (Once.CCC.Codegen.AllocExpand.alloc-fn k) ≡ e-fn f) × (¬ e-fn (Once.CCC.Codegen.AllocExpand.free-fn k) ≡ e-fn f)

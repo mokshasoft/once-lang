@@ -209,15 +209,15 @@ module At {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps)
   -- `image` parameter (`VCode.Apex.Instance.I`, `VCode.Apex.BaseSimulation.Apex`): it is read by main's start memory alone (`Start.fs₁`,
   -- the `c-start` step, which reads no image: `Flat.flat-exec-instr-prog-irrelevant`)
   image₀ : AbstractTrace
-  image₀ = Once.LinCore.VCode.Compile.Emit.Emit.Prog.progC (fs-numerics Mach) ldConst k ro (λ _ → false) (ProgramV.mainV ds f (univ ds f) refl) (ProgramV.vprog ds f (univ ds f) refl)
+  image₀ = Once.LinCore.VCode.Compile.Emit.Emit.Prog.progC (fs-numerics Mach) ldConst k ro (ProgramV.freeFns ds f (univ ds f) refl) (ProgramV.mainV ds f (univ ds f) refl) (ProgramV.vprog ds f (univ ds f) refl)
 
   opaque
     unfolding Once.LinCore.VCode.Apex.Instance.I.fr Once.LinCore.VCode.Apex.Instance.I.Pv
 
     -- the instance's sizing is the emission's
-    frq : ∀ g → Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image₀ g ≡ Once.LinCore.VCode.Compile.Emit.Emit.Prog.frOf (fs-numerics Mach) ldConst k ro (λ _ → false) g
+    frq : ∀ g → Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image₀ g ≡ Once.LinCore.VCode.Compile.Emit.Emit.Prog.frOf (fs-numerics Mach) ldConst k ro (ProgramV.freeFns ds f (univ ds f) refl) g
     frq g = refl
 
     -- main's and the program's names pairwise apart
     nu : Once.LinCore.VCode.Emit.ImageFacts.NamesU (fs-numerics Mach) {Mach} (ProgramV.mainV ds f (univ ds f) refl ∷ Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image₀)
-    nu = Names.nu-at ds f (Once.LinCore.VCode.Compile.Emit.Emit.Prog.frOf (fs-numerics Mach) ldConst k ro (λ _ → false)) (ProgramV.mainV ds f (univ ds f) refl) _ _ refl
+    nu = Names.nu-at ds f (Once.LinCore.VCode.Compile.Emit.Emit.Prog.frOf (fs-numerics Mach) ldConst k ro (ProgramV.freeFns ds f (univ ds f) refl)) (ProgramV.mainV ds f (univ ds f) refl) _ _ refl

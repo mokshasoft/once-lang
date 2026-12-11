@@ -16,7 +16,9 @@
 open import Once.Spec.Name using (CanonicalName)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi; module FrameSemantics)
 open import Data.Nat.Base using (ℕ)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; trans; cong₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; trans; cong₂; sym; subst)
+open import Data.Bool.Base using (true)
+import Once.LinCore.VCode.Compile.FreeFunctions
 
 module Once.LinCore.VCode.Image.Equation (o : CanonicalName) (FS : FrameSemantics) (slot-size : ℕ)
                            (word-eq : FrameSemantics.frame-word FS ≡ slot-size) where
@@ -59,3 +61,8 @@ module G {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ)
           {k = Once.LinCore.Compile.ImageAndFile.imageV (fs-numerics FS) ro k ds f}
       (cong₂ (Once.LinCore.VCode.Compile.Emit.Emit.Prog.progC (fs-numerics FS) Once.LinCore.Compile.Loader.ldConst k ro IP.free) {IP.mainV} {mainO} {IP.VP} {progO} refl vp≡)
       refl
+
+  -- ★ the compiler's free set is valid over the image's program (`ProgramV.freeFns-valid`, along `vp≡`)
+  vd : Once.LinCore.VCode.Compile.FreeFunctions.valid (fs-numerics FS) IP.free IP.mainV IP.VP ≡ true
+  vd = subst (λ X → Once.LinCore.VCode.Compile.FreeFunctions.valid (fs-numerics FS) IP.free IP.mainV X ≡ true) (sym vp≡)
+             (Once.LinCore.VCode.Compile.Lower.ProgramV.freeFns-valid (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl)
