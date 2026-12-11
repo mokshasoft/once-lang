@@ -630,8 +630,8 @@ module FlatMachine {FS : FrameSemantics} where
   free-ok (instr-reg-op (r-sigop si as d)) loc al =
     opnds-gated al loc as ∧ present (decodeM (Once.SigOp.Info.SigOpInfo.baseA si) (opndWords loc as)) ∧ regIn FS d
     ∧ (FrameSemantics.fs-rsig FS si ∧ opnds-fit (FrameSemantics.fs-memop FS) as)
-  -- D769 (plan 0.111 S3a): `out-nz` reads `Output`, which must be written (D641)
-  free-ok (instr-reg-op out-nz) loc al = reg-ok (regs loc) Output
+  -- D769 (plan 0.111 S3a): `out-nz` reads `Output`, which must be written (D641), and a word (D773)
+  free-ok (instr-reg-op out-nz) loc al = nz-gate (regs loc)
   {-# CATCHALL #-}
   free-ok _ _ _ = true
 

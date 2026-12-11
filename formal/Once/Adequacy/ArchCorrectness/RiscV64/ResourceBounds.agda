@@ -139,27 +139,9 @@ frame-range : ∀ (f : FrameSemantics.Frame rv64-frame-semantics)
             → FrameSemantics.frame-base rv64-frame-semantics f < R.W.modulus
 frame-range f = ≤-<-trans (in-stack f) (RuntimeContract.stack-in-space rv64-runtime)
 
--- (2) THE ONE VALUE PREMISE (D765): the Int word `out-nz` tests is a word.
--- `out-nz` is `sltu a0, zero, a0`, over the register as a machine word;
--- the flat machine tests the word itself (`sv-nz`), so they agree only on a
--- word. Site-conditioned (the fetched `out-nz`, a running reached state), so
--- a free register no longer refutes it. Its proof is the flat run's WORD
--- INVARIANT (every `Int` word a reached state holds is below `modulus`: the
--- literals by `lit-fits`, the internal SigOps' results by `Once.Word`'s
--- norming, copies by the store): its EXTERNAL step — an Interpretation's
--- answer — is plan 0.111 S3's (the external call leaves words in the
--- caller-saved registers, `Once.Spec.ABI`, D767); until then the premise stands.
-RegRange : Set₁
-RegRange =
-  ∀ {hv : FCr.FlatCorrespondence.HeapView rv64-frame-semantics refl}
-    (prog : AbstractTrace) (fs : FlatMachine.FlatState {rv64-frame-semantics})
-    (s : R.State)
-  → RLr.RunLow o rv64-frame-semantics slot-size refl prog fs
-  → FSimr.CompiledCorrespondence.CompiledCorr o rv64-frame-semantics refl refl hv prog fs s
-  → LocState.halted (FlatMachine.FlatState.floc {rv64-frame-semantics} fs) ≡ false
-  → FlatMachine.fetch {rv64-frame-semantics} prog
-      (FlatMachine.FlatState.fpc {rv64-frame-semantics} fs) ≡ just (instr-reg-op out-nz)
-  → R.readReg (R.State.regs s) a0 < R.W.modulus
+-- (2) THE ONE VALUE PREMISE (D765) STOOD HERE: `RegRange`, that the Int word
+-- `out-nz` tests is a word. It is the flat machine's own check now (D773,
+-- `SMCore.nz-gate`), which a compare's 0/1 answer always passes.
 
 -- (`AddrNoWrap` — `ret-no-wrap`, "releasing the frame stays in range" —
 -- STOOD HERE: the released address plus the slot the call spent is the

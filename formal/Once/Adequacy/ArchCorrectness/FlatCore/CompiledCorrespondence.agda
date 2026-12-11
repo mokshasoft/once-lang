@@ -590,8 +590,8 @@ record BlockSteps : Set₁ where
       → halted (floc fs) ≡ false
       → fetch prog (fpc fs) ≡ just (instr-reg-op out-nz)
       → readReg (regs (floc fs)) Output ≡ SV-Lit fits-int w
-      -- D769 (plan 0.111 S3a): …written since the last external call
-      → reg-ok (regs (floc fs)) Output ≡ true
+      -- D769 (plan 0.111 S3a): …written since the last external call, and a word (D773)
+      → nz-gate (regs (floc fs)) ≡ true
       → rreg s out-reg < modulus
       → BlockStep hv prog fs s (instr-reg-op out-nz)
     -- …AND THE TWO FRAME MARKERS, the band's top end.

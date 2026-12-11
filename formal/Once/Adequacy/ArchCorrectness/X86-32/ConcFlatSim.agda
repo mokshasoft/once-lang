@@ -103,15 +103,6 @@ module Once.Adequacy.ArchCorrectness.X86-32.ConcFlatSim (o : CanonicalName)
   (align-eq : suc (FrameSemantics.frame-align FS) ≡ 4)
   -- …and its numerics are the target's
   (num-eq : fs-numerics FS ≡ arch-numerics x86-32)
-  -- …and the one VALUE fact, the Int word `out-nz` tests (`ResourceBounds.RegRange`).
-  (out-range : ∀ {hv : FC.FlatCorrespondence.HeapView FS word-eq}
-                 (prog : AbstractTrace) (fs : FlatMachine.FlatState {FS}) (s : X.State)
-             → RL.RunLow o FS slot-size word-eq prog fs
-             → FSim.CompiledCorrespondence.CompiledCorr o FS word-eq fmt-eq hv prog fs s
-             → Once.CCC.Machine.SMCore.LocState.halted (FlatMachine.FlatState.floc {FS} fs) ≡ Data.Bool.Base.false
-             → FlatMachine.fetch {FS} prog (FlatMachine.FlatState.fpc {FS} fs)
-                 ≡ just (Once.CCC.Machine.SMCore.instr-reg-op Once.CCC.Machine.SMCore.out-nz)
-             → X.readReg (X.State.regs s) eax < X.W.modulus)
   -- THE LITERAL SEAM (phase D): an emitted immediate fits in a machine word.
   -- `…ResourceBounds.LitFits`'s three fields.
   (tag-fits : ∀ {hv : FC.FlatCorrespondence.HeapView FS word-eq}
@@ -153,6 +144,8 @@ open import Data.Bool using (true; false)
 import Data.Bool
 import Data.Unit
 import Data.Nat
+import Data.Nat.Base
+import Once.Spec.Numerics
 import Data.Nat.Properties
 open import Relation.Binary.PropositionalEquality.Core using (refl; sym; trans; cong; subst)
 
@@ -948,7 +941,7 @@ x86-32-supply = record
       (InS.sp-range (dataCorr cc))
   ; start-step = λ prog fs s b rsv run cc h ft _ nf nst loq → start-step-x86-32 prog fs s b rsv cc h ft
       (InS.heap-range (dataCorr cc)) (InS.sp-range (dataCorr cc)) nf nst loq
-  ; frame-range = frame-range ; out-range = out-range
+  ; frame-range = frame-range ; mod-eq = cong (λ n → 2 Data.Nat.Base.^ Once.Spec.Numerics.TargetNum.int-bits n) num-eq
   ; tag-fits = tag-fits ; lit-fits = lit-fits ; float-fits = float-fits
   ; arith-sigop-contract = arith-sigop-contract
   ; regs-real = λ { Input1 _ → Data.Unit.tt ; Output _ → Data.Unit.tt

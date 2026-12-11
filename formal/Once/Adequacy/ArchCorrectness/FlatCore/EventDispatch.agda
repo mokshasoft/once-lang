@@ -100,7 +100,7 @@ open import Once.CCC.Machine.FlatLeft using (LeftFree)
 import Once.CCC.Machine.FlatLeft
 import Once.CCC.Machine.FlatLog
 open import Once.CCC.Machine.SMCore using (LocState)
-open import Relation.Binary.PropositionalEquality.Core using (refl; sym; trans; cong; cong₂; subst)
+open import Relation.Binary.PropositionalEquality.Core using (refl; sym; trans; cong; cong₂; subst; subst₂)
 
 ------------------------------------------------------------------------
 -- THE THREE LAYERS THIS SITS ON, instantiated here rather than passed in.
@@ -142,6 +142,8 @@ open RegRoles roles using (in1-reg; sp-reg; out-reg)
 -- (`hiding (Instr)`: the abstract machine has an `Instr` of its own, and this
 -- module's `Instr` is the CONCRETE one.)
 open import Once.CCC.Machine.SMCore hiding (Instr)
+import Data.Nat.Properties
+import Data.Bool.Base
 open AllocState using (saved-frames; current-frame; block-size; frame-slots; next-heap-ref)
 open LocState using (halted; heapMem; regs; stackMem)
 open import Once.CCC.Machine.Locations using (AtDynamic; ValueLocation; AtStack)
@@ -876,15 +878,19 @@ module Dispatch (sup : Supply) where
   out-nz-step {hv} n IH ev env prog fs s cc bg wf h ftq =
     ccc-step-bs {hv} n IH ev env prog fs s (instr-reg-op out-nz)
       (bs-out-nz bss prog fs s (proj₁ wd) cc h ftq (proj₂ wd) (out-nz-out-ok prog fs (inv-run wf) h ftq)
-                 (out-range prog fs s (inv-run wf) cc h ftq)) (λ _ → bg′) wf ftq h refl tt tt hpost
+                 rng) (λ _ → bg′) wf ftq h refl tt tt hpost
     where wd = out-nz-output-word prog fs (inv-run wf) h ftq
-          -- (D769: `Output` written, the step's register check)
+          -- (D769: `Output` written; D773: a word — the step's check)
           oo = out-nz-out-ok prog fs (inv-run wf) h ftq
+          on = cong (λ v → FlatMachine.do-nz {FS} v fs) (proj₂ wd)
+          rng : rreg s out-reg < modulus
+          rng = subst₂ _<_ (sym (trans (CFC.FlatCorr.out-eq (dataCorr cc) (nz-out (LocState.regs (floc fs)) oo)) (cong (CFC.enc-sv hv) (proj₂ wd)))) mod-eq
+                  (Data.Nat.Properties.<ᵇ⇒< _ _ (subst Data.Bool.Base.T (sym (trans (cong sv-word (sym (proj₂ wd))) (nz-sv (LocState.regs (floc fs)) oo))) tt))
           hpost : halted (floc (flat-exec-instr (instr-reg-op out-nz) prog fs)) ≡ false
-          hpost rewrite proj₂ wd | oo = h
+          hpost = trans (cong (λ f → halted (floc f)) (trans on (FlatMachine.straight-pass {FS} (instr-reg-op out-nz) fs oo))) h
           -- on an `Int` it is the straight-line step
           bg′ : Budget hv prog (flat-exec-instr (instr-reg-op out-nz) prog fs)
-          bg′ rewrite proj₂ wd = bg-str _ bg ftq refl refl refl
+          bg′ = subst (Budget hv prog) (sym on) (bg-str _ bg ftq refl refl refl)
 
   -- MEMORY load-indirect (D073: every route is a theorem now). The load-site
   -- discipline (`load-indirect-target-wf`) hands the pointer + dynamic

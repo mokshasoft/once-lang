@@ -430,6 +430,7 @@ module O {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → S
     field
       c-k   : ℕ
       c-wd  : proj₁ q ≡ SV-Lit fits-int c-k ∷ []
+      c-wrd : sv-word {FS} (SV-Lit fits-int c-k) ≡ true  -- (D773)
       c-val : ∀ {rd} → VW rd y (sv-nz (SV-Lit {FS} fits-int c-k) ∷ [])
       c-log : LocState.ev-log (Mem.loc (proj₂ q)) ≡ LocState.ev-log (Mem.loc m) ++ E
       c-hlt : LocState.halted (Mem.loc (proj₂ q)) ≡ false
@@ -446,7 +447,8 @@ module O {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → S
     record
       { c-k   = proj₁ (proj₂ (proj₂ R))
       ; c-wd  = trans (cong proj₁ (Armed.a-run A 1)) (cong (_∷ []) (proj₁ (proj₂ (proj₂ (proj₂ R)))))
-      ; c-val = vw-flat (scod s) (proj₂ (proj₂ (proj₂ (proj₂ R))))
+      ; c-wrd = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ R))))
+      ; c-val = vw-flat (scod s) (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ R)))))
       ; c-log = trans (cong (λ q → LocState.ev-log (Mem.loc (proj₂ q))) (Armed.a-run A 1)) (cong₂ _++_ (Armed.a-log A) (proj₁ (proj₂ R)))
       ; c-hlt = trans (cong (λ q → LocState.halted (Mem.loc (proj₂ q))) (Armed.a-run A 1))
                       (cong₂ (λ h g → h ∨ not (g ∧ true)) (proj₁ R) (Armed.a-range A))
@@ -461,7 +463,8 @@ module O {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → S
     record
       { c-k   = proj₁ (proj₂ (proj₂ R))
       ; c-wd  = trans (cong proj₁ (Armed.a-run A 1)) (cong (_∷ []) (proj₁ (proj₂ (proj₂ (proj₂ R)))))
-      ; c-val = vw-flat (scod s) (proj₂ (proj₂ (proj₂ (proj₂ R))))
+      ; c-wrd = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ R))))
+      ; c-val = vw-flat (scod s) (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ R)))))
       ; c-log = trans (cong (λ q → LocState.ev-log (Mem.loc (proj₂ q))) (Armed.a-run A 1)) (cong₂ _++_ (Armed.a-log A) (proj₁ (proj₂ R)))
       ; c-hlt = trans (cong (λ q → LocState.halted (Mem.loc (proj₂ q))) (Armed.a-run A 1))
                       (cong₂ (λ h g → h ∨ not (g ∧ true)) (proj₁ R) (Armed.a-range A))

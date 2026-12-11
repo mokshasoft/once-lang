@@ -26,7 +26,6 @@ import Once.Adequacy.CPU.Implements
 module Once.Adequacy.ArchCorrectness.X86-64.Sim
   (o : CanonicalName) (tbl : List IRFun) (ι : Interp)
   (callees : Once.Adequacy.CPU.X86-64.ABIMachine.Callees) (implements : Once.Adequacy.CPU.Implements.Implements ι callees)
-  (x86-64-reg-range : RB.RegRange o ι)
   (x86-64-lit-fits : RB.LitFits o ι)
   where
 
@@ -56,11 +55,11 @@ import Once.Adequacy.CoreFileWF.X86-64
 import Once.Target.X86-64.Backend
 
 -- the arch's entry (D467: moved out of master's apex), its arch simulation
-open import Once.Adequacy.ArchCorrectness.X86-64.Entry o ι callees implements x86-64-reg-range x86-64-lit-fits
+open import Once.Adequacy.ArchCorrectness.X86-64.Entry o ι callees implements x86-64-lit-fits
   using (x86-64-frame-semantics; entry-frame-x86-64; entry-regs; start-flat; entry-corr; entry-wf; entry-like)
 open import Once.Adequacy.ArchCorrectness.X86-64.ConcFlatSim o
   x86-64-frame-semantics refl refl refl (λ si → refl)
-  (RB.frame-range o ι) (RB.in-stack o ι) refl refl x86-64-reg-range
+  (RB.frame-range o ι) (RB.in-stack o ι) refl refl
   (RB.LitFits.tag-fits x86-64-lit-fits) (RB.lit-fits o ι) (RB.float-fits o ι) callees implements
   using (module Dispatch′; x86-64-arith-table)
 open Dispatch′ using (events-agree-start; AgreeAt)

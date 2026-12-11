@@ -45,7 +45,6 @@ module Once.Adequacy.ArchCorrectness.RiscV64.Entry (o : CanonicalName)
   -- until the simulation was whole-cloth nothing below had asked for them, and
   -- three of the twelve were all that had been written down. (The three room
   -- bounds left with plan 0.123 A.4 step 5: the checks and their budget.)
-  (riscv64-reg-range : RBr.RegRange o ι)
   (riscv64-slot-addr-no-wrap : RBr.SlotAddrNoWrap o ι)
   (riscv64-lit-fits : RBr.LitFits o ι) where
 
@@ -159,7 +158,7 @@ asR = arch-semantics
 ------------------------------------------------------------------------
 open import Once.Adequacy.ArchCorrectness.RiscV64.ConcFlatSim o
   rv64-frame-semantics refl refl refl (λ si → refl) refl riscv64-slot-addr-no-wrap
-  (RBr.frame-range o ι) (RBr.in-stack o ι) refl refl riscv64-reg-range
+  (RBr.frame-range o ι) (RBr.in-stack o ι) refl refl
   (RBr.LitFits.tag-fits riscv64-lit-fits) (RBr.lit-fits o ι)
   (RBr.float-fits o ι) callees implements
   using (module EE; module FlatSimulation)

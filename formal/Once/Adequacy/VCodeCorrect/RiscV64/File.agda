@@ -46,21 +46,20 @@ import Once.Adequacy.CPU.Implements
 
 module At (o : CanonicalName) (tbl₀ : List IRFun) (ι : Interp)
           (callees : Once.Adequacy.CPU.RiscV64.ABIMachine.Callees) (implements : Once.Adequacy.CPU.Implements.Implements ι callees)
-          (r : Once.Adequacy.ArchCorrectness.RiscV64.ResourceBounds.RegRange o ι)
           (s : Once.Adequacy.ArchCorrectness.RiscV64.ResourceBounds.SlotAddrNoWrap o ι)
           (l : Once.Adequacy.ArchCorrectness.RiscV64.ResourceBounds.LitFits o ι)
           (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
-          (bf : Once.LinCore.Bridge.Program.Build.Bridged (fs-numerics (ArchSim.FS (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι callees implements r s l)))
-                  (Interp.sig (FrameSemantics.fs-interp (ArchSim.FS (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι callees implements r s l)))) tbl ir) where
+          (bf : Once.LinCore.Bridge.Program.Build.Bridged (fs-numerics (ArchSim.FS (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι callees implements s l)))
+                  (Interp.sig (FrameSemantics.fs-interp (ArchSim.FS (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι callees implements s l)))) tbl ir) where
 
   -- ★★ the compiler's `--vcode` file (`Emit.fileOfᵛ`, at the image's externs `ex`), either allocator mode,
   -- runs on the CPU with master's meaning of the program (`VTop.FileTr`)…
-  file-tr : Once.LinCore.VCode.Top.File.FileTr (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι callees implements r s l) tbl ir bf (arch-gp riscv64)
-  file-tr = Once.LinCore.VCode.Top.File.file-tr (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι callees implements r s l) tbl ir bf (arch-gp riscv64)
-              (Once.CCC.Target.RiscV64.VCode.TopLink.At.rsig o tbl₀ ι callees implements r s l) (Once.CCC.Target.RiscV64.VCode.TopLink.At.I o tbl₀ ι callees implements r s l) (Once.CCC.Target.RiscV64.VCode.TopLink.At.kg o tbl₀ ι callees implements r s l)
-              (Once.CCC.Target.RiscV64.ExtMissArch.At.bes o tbl₀ ι callees implements r s l)
+  file-tr : Once.LinCore.VCode.Top.File.FileTr (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι callees implements s l) tbl ir bf (arch-gp riscv64)
+  file-tr = Once.LinCore.VCode.Top.File.file-tr (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι callees implements s l) tbl ir bf (arch-gp riscv64)
+              (Once.CCC.Target.RiscV64.VCode.TopLink.At.rsig o tbl₀ ι callees implements s l) (Once.CCC.Target.RiscV64.VCode.TopLink.At.I o tbl₀ ι callees implements s l) (Once.CCC.Target.RiscV64.VCode.TopLink.At.kg o tbl₀ ι callees implements s l)
+              (Once.CCC.Target.RiscV64.ExtMissArch.At.bes o tbl₀ ι callees implements s l)
 
   -- ★★ …and is what the assembler demands (`VTop.FileWf`)
-  file-wf : Once.LinCore.VCode.Top.File.FileWf (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι callees implements r s l) tbl ir bf (arch-gp riscv64)
-  file-wf = Once.LinCore.VCode.Top.File.file-wf (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι callees implements r s l) tbl ir bf (arch-gp riscv64)
-              (Once.CCC.Target.RiscV64.VCode.TopLink.At.rsig o tbl₀ ι callees implements r s l) (Once.CCC.Target.RiscV64.VCode.TopLink.At.I o tbl₀ ι callees implements r s l) (Once.CCC.Target.RiscV64.VCode.TopLink.At.kg o tbl₀ ι callees implements r s l)
+  file-wf : Once.LinCore.VCode.Top.File.FileWf (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι callees implements s l) tbl ir bf (arch-gp riscv64)
+  file-wf = Once.LinCore.VCode.Top.File.file-wf (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι callees implements s l) tbl ir bf (arch-gp riscv64)
+              (Once.CCC.Target.RiscV64.VCode.TopLink.At.rsig o tbl₀ ι callees implements s l) (Once.CCC.Target.RiscV64.VCode.TopLink.At.I o tbl₀ ι callees implements s l) (Once.CCC.Target.RiscV64.VCode.TopLink.At.kg o tbl₀ ι callees implements s l)

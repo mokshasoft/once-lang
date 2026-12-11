@@ -1086,7 +1086,7 @@ sim-heap-base {hv} fs s s' b corr st h0 = record
 -- dataflow fact the engine supplies (`RunWF.out-nz-output-word`).
 -- (D769: `Output` passed the register check, `ok`, as the step's gate asks)
 sim-out-nz : {hv : HeapView} (w : _) (fs : FlatState) (s s' : State) → FlatCorr hv fs s
-  → reg-ok (regs (floc fs)) Output ≡ true
+  → nz-gate (regs (floc fs)) ≡ true
   → readReg (regs (floc fs)) Output ≡ SV-Lit fits-int w
   → SetsRole s s' role-out (if w ≡ᵇ 0 then 0 else 1)
   → FlatCorr hv (flat-step-straight (instr-reg-op out-nz) fs) s'

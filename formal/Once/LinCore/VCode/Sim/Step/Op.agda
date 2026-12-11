@@ -26,7 +26,7 @@ open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.Maybe using (Maybe; just; nothing; maybe′)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Unit.Base using (tt)
-open import Data.Bool.Base using (true; false)
+open import Data.Bool.Base using (true; false; if_then_else_)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst; subst₂)
 open import Once.Arith.SigOp.Compare using (CmpAt)
 open import Once.Spec.Numerics using (TargetNum)
@@ -35,7 +35,7 @@ open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.IR.Semantics.Event using (SigOpEvent)
 open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit; FTy; funit; fvoid; fw; _f*_; _f+_)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
-open import Once.CCC.Machine.SMCore using (StoredValue; SV-Lit; sv-nz; AbstractInstr; LocState; module LocState; AllocState; module AllocState)
+open import Once.CCC.Machine.SMCore using (StoredValue; SV-Lit; sv-nz; writeReg; Output; AbstractInstr; LocState; module LocState; AllocState; module AllocState)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 
 module Once.LinCore.VCode.Sim.Step.Op
@@ -74,7 +74,7 @@ module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Lowering U ncty using (seqI; opCode)
   open Rel {FS} U wordOf using (W; VW)
   open VRelW {FS} U wordOf using (VV; vone; vpair; vinl; vinr; vbase; vv-len)
-  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; gets; set; sets; Mem; module Mem; opRun; faultM; outOf; nzRun)
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; gets; set; sets; Mem; mem; module Mem; opRun; faultM; outOf; nzRun)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; stepsS)
   open FlatMachine {FS} using (FlatState; module FlatState)
   open FlatState using (floc)
@@ -132,15 +132,6 @@ module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                        in vstate frm bl c (proj₁ q) (proj₂ q) sk) g)
 
   -- the int word's truth (definitional: `out-nz` is ungated, a register write)
-  NzOut : ℕ → Mem → Set
-  NzOut k m = (outOf (nzRun (SV-Lit fits-int k) m) ≡ sv-nz (SV-Lit fits-int k))
-            × (LocState.halted (Mem.loc (nzRun (SV-Lit fits-int k) m)) ≡ LocState.halted (Mem.loc m))
-            × (LocState.ev-log (Mem.loc (nzRun (SV-Lit fits-int k) m)) ≡ LocState.ev-log (Mem.loc m))
-            × (LocState.heapMem (Mem.loc (nzRun (SV-Lit fits-int k) m)) ≡ LocState.heapMem (Mem.loc m))
-            × (Mem.alloc (nzRun (SV-Lit fits-int k) m) ≡ Mem.alloc m)
-
-  nz-out : ∀ k m → NzOut k m
-  nz-out k m = refl , refl , refl , refl , refl
 
   ----------------------------------------------------------------------
   -- ★★ THE OP'S STEP: its code by `cmpOf`, the machine by the contract, the relation at the answer
@@ -282,12 +273,14 @@ module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           g₁  : e₁ c ≡ just w₁
           g₁  = trans (cong (λ ws′ → sets e (c ∷ []) ws′ c) (CmpOut.c-wd Q)) (set-hit e c w₁)
           e₂  = set e₁ (suc c) wn
-          m₂  = nzRun w₁ m₁
+          m₂  = mem (record (Mem.loc m₁) { regs = writeReg (writeReg (LocState.regs (Mem.loc m₁)) Output w₁) Output wn }) (Mem.alloc m₁)
           σ′  = vstate (VState.frame σ) (VState.blocks σ) cK e₂ m₂ (VState.stack σ)
           EQ  : stepsS P 2 σ ≡ σ′
           EQ  = trans (cong (stepsS P 2) eqσ)
                   (trans (cong (stepsS P 1) (op-step (VState.frame σ) (VState.blocks σ) (vnz (suc c) c ⨾ cK) (VState.stack σ) s′ na (c ∷ []) e m ga ru))
-                         (nz-step (VState.frame σ) (VState.blocks σ) cK (VState.stack σ) (suc c) c e₁ m₁ g₁ (CmpOut.c-hlt Q)))
+                         (trans (nz-step (VState.frame σ) (VState.blocks σ) cK (VState.stack σ) (suc c) c e₁ m₁ g₁ (CmpOut.c-hlt Q))
+                                (cong (λ b → let m′ = if b then m₂ else faultM (mem (record (Mem.loc m₁) { regs = writeReg (LocState.regs (Mem.loc m₁)) Output w₁ }) (Mem.alloc m₁)) in vstate (VState.frame σ) (VState.blocks σ) cK (set e₁ (suc c) (outOf m′)) m′ (VState.stack σ))
+                                      (CmpOut.c-wrd Q))))
           rdE : rdOf θ σ′ ≡ rdOf θ σ
           rdE = cong₂ (λ h a → θ , h , a) (CmpOut.c-hp Q) (CmpOut.c-al Q)
           vy  : VV (rdOf θ σ) y (wn ∷ [])

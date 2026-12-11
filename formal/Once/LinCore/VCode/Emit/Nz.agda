@@ -16,7 +16,7 @@
 {-# OPTIONS --guardedness #-}
 
 open import Data.Nat using (ℕ; suc; _+_; _<ᵇ_)
-open import Data.Bool using (true; false; if_then_else_)
+open import Data.Bool using (true; false; if_then_else_; _∧_)
 open import Data.List.Base using (List; []; _∷_)
 open import Data.Maybe using (Maybe; just; nothing)
 import Data.Maybe
@@ -112,16 +112,28 @@ module NzStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
       at : ∀ z → x ≡ z → Res (nzRun z m) fsB (runS (put d) (do-nz z fsB)) d
       -- D769: `out-nz` checks `Output`'s bit, set on the flat side (`oo`)
       at (SV-Lit fits-int n) e =
-        subst (λ G → Res (nzRun (SV-Lit fits-int n) m) fsB (runS (put d) (straight-at G (instr-reg-op out-nz) fsB)) d) (sym oo)
-        (from-fs {fsB = fs₁} {fs = fsB} (λ c → refl)
-          (inj₁ (subst (λ w → Post m₁ fs₁ (runS (put d) fs₁) d (sv-nz w)) e
-                   (put-core d m₁ fs₁ (rel-flat (rel-regs _ R) (writeReg rgB Output (sv-nz x)) (suc (fpc fsB))) h Fd refl))))
+        subst (λ G → Res (nzRun (SV-Lit fits-int n) m) fsB (runS (put d) (straight-at G (instr-reg-op out-nz) fsB)) d)
+              (sym (trans (cong (λ b → b ∧ sv-word x) oo) (cong sv-word e))) (word (sv-word {FS} (SV-Lit fits-int n)))
         where
           z  = SV-Lit fits-int n
           m₁ : Mem
           m₁ = mem (record lm { regs = writeReg (writeReg (LocState.regs lm) Output z) Output (sv-nz z) }) alm
           fs₁ : FlatState
           fs₁ = record fsB { floc = record sB { regs = writeReg rgB Output (sv-nz x) } ; fpc = suc (fpc fsB) }
+          -- D773: a word, or both fault
+          word : ∀ b → Res (if b then m₁ else faultM (withO z m)) fsB (runS (put d) (straight-at b (instr-reg-op out-nz) fsB)) d
+          word false = inj₂ (record
+            { v-halted = refl
+            ; f-halted = cong LocState.halted off
+            ; end-eq   = trans (cong (λ b → b , true) (MemRel.lft-eq R)) (sym (cong ending off))
+            ; log-eq   = trans (MemRel.log-eq R) (sym (cong LocState.ev-log off)) })
+            where
+              off : floc (runS (put d) (flat-fault fsB)) ≡ record sB { halted = true ; faulted = true }
+              off = cong floc (runS-halted (put d) (flat-fault fsB) refl)
+          word true  =
+            from-fs {fsB = fs₁} {fs = fsB} (λ c → refl)
+              (inj₁ (subst (λ w → Post m₁ fs₁ (runS (put d) fs₁) d (sv-nz w)) e
+                   (put-core d m₁ fs₁ (rel-flat (rel-regs _ R) (writeReg rgB Output (sv-nz x)) (suc (fpc fsB))) h Fd refl)))
       at (SV-Lit fits-float n) e = bad
       at (SV-Tag n)            e = bad
       at (SV-Ptr l)            e = bad

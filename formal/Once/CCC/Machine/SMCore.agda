@@ -40,6 +40,7 @@ open import Relation.Nullary using (Dec; yes; no; ¬_)
 import Relation.Nullary.Decidable
 
 -- Import FrameSemantics for Frame type
+open import Once.Spec.Numerics using (module TargetNum)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi; module FrameSemantics)
 open FrameSemantics using (fs-interp)
 open import Once.IR.Semantics.Event using (SigOpEvent; mk-event)
@@ -554,6 +555,40 @@ sv-nz (SV-Tag n)          = SV-Tag (if n ℕ.≡ᵇ 0 then 0 else 1)
 sv-nz (SV-Lit fits-float _) = SV-Tag 1
 sv-nz (SV-Ptr _)          = SV-Tag 1
 sv-nz (SV-Code _)         = SV-Tag 1
+
+-- plan 0.111 (D773): WHAT `out-nz` MAY TEST: the register was written since the last external
+-- call, and an `Int` in it is a word of the target (a wider number is in no register).
+sv-word : ∀ {FS} → StoredValue FS → Bool
+sv-word {FS} (SV-Lit fits-int w) = w ℕ.<ᵇ 2 ℕ.^ TargetNum.int-bits (fs-numerics FS)
+sv-word (SV-Lit fits-float _)    = true
+sv-word (SV-Tag _)               = true
+sv-word (SV-Ptr _)               = true
+sv-word (SV-Code _)              = true
+
+nz-gate : ∀ {FS} → Registers FS → Bool
+nz-gate r = out-ok r ∧ sv-word (output r)
+
+nz-out : ∀ {FS} (r : Registers FS) → nz-gate r ≡ true → out-ok r ≡ true
+nz-out r e = go (out-ok r) e
+  where go : ∀ b {c} → b ∧ c ≡ true → b ≡ true
+        go true _ = refl
+
+nz-sv : ∀ {FS} (r : Registers FS) → nz-gate r ≡ true → sv-word (output r) ≡ true
+nz-sv r e = go (out-ok r) e
+  where go : ∀ b {c} → b ∧ c ≡ true → c ≡ true
+        go true e′ = e′
+
+nz-both : ∀ {a b} → a ≡ true → b ≡ true → a ∧ b ≡ true
+nz-both refl refl = refl
+
+-- a compare's answer is a word
+bit-word : ∀ {FS} b → sv-word {FS} (SV-Lit fits-int (if b then 1 else 0)) ≡ true
+bit-word {FS} false = pos (Data.Nat.Properties.m^n>0 2 (TargetNum.int-bits (fs-numerics FS)))
+  where pos : ∀ {n} → 0 ℕ.< n → (0 ℕ.<ᵇ n) ≡ true
+        pos (ℕ.s≤s _) = refl
+bit-word {FS} true  = go (Data.Nat.Properties.<-≤-trans (ℕ.s≤s (ℕ.s≤s ℕ.z≤n)) (Data.Nat.Properties.^-monoʳ-≤ 2 (TargetNum.int-bits-pos (fs-numerics FS))))
+  where go : ∀ {n} → 1 ℕ.< n → (1 ℕ.<ᵇ n) ≡ true
+        go (ℕ.s≤s (ℕ.s≤s _)) = refl
 
 ------------------------------------------------------------------------
 -- LocState: Abstract Machine State

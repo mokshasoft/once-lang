@@ -240,7 +240,7 @@ out-nz-output-word = lift-site (instr-reg-op out-nz) (λ _ ()) (λ _ _ ()) _ RW.
 -- D769 (plan 0.111 S3a): the register checks of `out-nz`, the closure save and the tag branch
 out-nz-out-ok : ∀ prog (fs : FlatState) → RunLow prog fs → LocState.halted (floc fs) ≡ false
               → fetch prog (fpc fs) ≡ just (instr-reg-op out-nz)
-              → reg-ok (LocState.regs (floc fs)) Output ≡ true
+              → nz-gate (LocState.regs (floc fs)) ≡ true
 out-nz-out-ok = lift-site (instr-reg-op out-nz) (λ _ ()) (λ _ _ ()) _ RW.out-nz-out-ok (λ _ _ _ c → c)
 
 save-closure-in1-ok : ∀ prog (fs : FlatState) → RunLow prog fs → LocState.halted (floc fs) ≡ false

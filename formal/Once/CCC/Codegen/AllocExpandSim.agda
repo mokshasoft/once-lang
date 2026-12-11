@@ -859,19 +859,29 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
     subst (λ v → Rel C P Sz (do-nz (readReg (LocState.regs (floc fs)) Output) fs) (do-nz v gs))
           (sym (L.LRel.l-regs (r-loc R) Output oo)) (go (readReg (LocState.regs (floc fs)) Output) refl)
     where
-      by : ∀ b → Registers.out-ok (LocState.regs (floc fs)) ≡ b
-         → LocState.faulted (floc (straight-at b (instr-reg-op out-nz) fs)) ≡ false → Registers.out-ok (LocState.regs (floc fs)) ≡ true
+      rf = LocState.regs (floc fs)
+      rg = LocState.regs (floc gs)
+      by : ∀ b → nz-gate rf ≡ b → LocState.faulted (floc (straight-at b (instr-reg-op out-nz) fs)) ≡ false → nz-gate rf ≡ true
       by true  e _ = e
       by false e ()
-      nz-ok : ∀ v → LocState.faulted (floc (do-nz v fs)) ≡ false → Registers.out-ok (LocState.regs (floc fs)) ≡ true
-      nz-ok (SV-Lit Once.Type.fits-int _) h = by (Registers.out-ok (LocState.regs (floc fs))) refl h
+      nz-ok : ∀ v → LocState.faulted (floc (do-nz v fs)) ≡ false → nz-gate rf ≡ true
+      nz-ok (SV-Lit Once.Type.fits-int _) h = by (nz-gate rf) refl h
       nz-ok (SV-Lit Once.Type.fits-float _) ()
       nz-ok (SV-Tag _) ()
       nz-ok (SV-Ptr _) ()
       nz-ok (SV-Code _) ()
-      oo = nz-ok (readReg (LocState.regs (floc fs)) Output) nf
-      oog : Registers.out-ok (LocState.regs (floc gs)) ≡ true
-      oog = trans (L.LRel.l-ok (r-loc R) Output) oo
+      og = nz-ok (readReg rf Output) nf
+      oo = nz-out rf og
+      -- D773: the renaming keeps a word
+      sw : ∀ v → sv-word (rv (ρ R) v) ≡ sv-word v
+      sw (SV-Lit Once.Type.fits-int _)   = refl
+      sw (SV-Lit Once.Type.fits-float _) = refl
+      sw (SV-Tag _)  = refl
+      sw (SV-Ptr _)  = refl
+      sw (SV-Code _) = refl
+      oog : nz-gate rg ≡ true
+      oog = nz-both (trans (L.LRel.l-ok (r-loc R) Output) oo)
+              (trans (cong sv-word (L.LRel.l-regs (r-loc R) Output oo)) (trans (sw (readReg rf Output)) (nz-sv rf og)))
       pc = next-pc R (instr-reg-op out-nz) f refl
       flt : Rel C P Sz (flat-fault (record fs { fpc = suc (fpc fs) })) (flat-fault (record gs { fpc = suc (fpc gs) }))
       flt = core-gen R (moves-next R _ _ pc refl refl refl refl refl refl refl refl)
@@ -880,7 +890,7 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
               (r-clo R) (λ q _ → refl)
       go : ∀ v → readReg (LocState.regs (floc fs)) Output ≡ v → Rel C P Sz (do-nz v fs) (do-nz (rv (ρ R) v) gs)
       go (SV-Lit Once.Type.fits-int w) e =
-        subst₂ (Rel C P Sz) (sym (FlatMachine.straight-pass {FS} (instr-reg-op out-nz) fs oo)) (sym (FlatMachine.straight-pass {FS} (instr-reg-op out-nz) gs oog)) (
+        subst₂ (Rel C P Sz) (sym (FlatMachine.straight-pass {FS} (instr-reg-op out-nz) fs og)) (sym (FlatMachine.straight-pass {FS} (instr-reg-op out-nz) gs oog)) (
         core-straight R _ _
           (subst (λ u → L.LRel (ρ R) (Live (falloc fs)) (r-inj R) (exec-reg-op out-nz (floc fs))
                           (record (floc gs) { regs = writeReg (LocState.regs (floc gs)) Output (sv-nz u) }))

@@ -30122,3 +30122,15 @@ with a digit, so no emitted symbol changes.
   approval at merge.
 - **The compiler makes up the missing return word of `main`**, which is jumped to, not called. A Host does not know how
   Once calls.
+
+### D773 — No SigOp postulate and no `RegRange` premise: the event is read at the call, `out-nz` checks its word (2026-12-11; plan 0.111)
+
+- **The event of an external call is a definition**: `ev-<arch>` (a postulate) is `CPU.Observed.observed`: the operation
+  the symbol names in the implementation's signature, at the argument the machine holds at the call. The postulate
+  `external-sigop-event` ×3 is the theorem `FlatCore.ExternalEvent`. So no SigOp postulate is left on any target.
+- **`RegRange` ×3 is gone** (`Certified`'s value premise, D765: the `Int` that `out-nz` tests is below 2^width). It was
+  false for an interpretation that answers a non-word and the flat machine did not say so. Now the flat machine's
+  `out-nz` faults on an `Int` that is no word (`SMCore.nz-gate`, beside D769's check that `Output` is written), as
+  D458 does for the other run facts. The compiled compare answers 0 or 1 (`bit-word`), so `--vcode`'s run never faults
+  there. No codegen change, no Spec change, no change to a CPU model. The old refutation (`RegRangeRefuted` ×3) went
+  with the premise.

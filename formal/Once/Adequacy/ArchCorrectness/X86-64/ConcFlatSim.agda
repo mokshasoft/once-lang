@@ -96,20 +96,11 @@ module Once.Adequacy.ArchCorrectness.X86-64.ConcFlatSim (o : CanonicalName)
   -- (`CompiledCorrespondence.InSpace`), so this is all that is taken: a frame
   -- base is a word (`ResourceBounds.frame-range`, from the platform contract).
   (frame-range : ∀ (f : FrameSemantics.Frame FS) → FrameSemantics.frame-base FS f < X.W.modulus)
-  -- …and the one VALUE fact, the Int word `out-nz` tests (`ResourceBounds.RegRange`).
   -- plan 0.111 S4 (c): a frame is in the stack's region, and aligned as the convention asks
   (in-stack : ∀ f → FrameSemantics.frame-base FS f ≤ Once.Memory.RuntimeContract.RuntimeContract.stack-upper Once.CCC.Target.X86-64.RuntimeParams.x86-64-runtime)
   (align-eq : suc (FrameSemantics.frame-align FS) ≡ 2)
   -- …and its numerics are the target's
   (num-eq : fs-numerics FS ≡ arch-numerics x86-64)
-  (out-range : ∀ {hv : FC.FlatCorrespondence.HeapView FS word-eq}
-                 (prog : AbstractTrace) (fs : FlatMachine.FlatState {FS}) (s : X.State)
-             → RL.RunLow o FS slot-size word-eq prog fs
-             → FSim.CompiledCorrespondence.CompiledCorr o FS word-eq fmt-eq hv prog fs s
-             → Once.CCC.Machine.SMCore.LocState.halted (FlatMachine.FlatState.floc {FS} fs) ≡ Data.Bool.Base.false
-             → FlatMachine.fetch {FS} prog (FlatMachine.FlatState.fpc {FS} fs)
-                 ≡ just (Once.CCC.Machine.SMCore.instr-reg-op Once.CCC.Machine.SMCore.out-nz)
-             → X.readReg (X.State.regs s) rax < X.W.modulus)
   -- THE LITERAL SEAM (phase D): an emitted immediate fits in a machine word.
   -- `…ResourceBounds.LitFits`'s three fields.
   (tag-fits : ∀ {hv : FC.FlatCorrespondence.HeapView FS word-eq}
@@ -149,6 +140,8 @@ open import Data.Bool using (true; false)
 import Data.Bool
 import Data.Unit
 import Data.Nat
+import Data.Nat.Base
+import Once.Spec.Numerics
 import Data.Nat.Properties
 open import Relation.Binary.PropositionalEquality.Core using (refl; sym; trans; cong)
 
@@ -926,7 +919,7 @@ x86-64-supply = record
   { bss = x86-64-block-steps RSigopStep.block-step-r-sigop ; sts = x86-64-stuck-steps
   ; room-step = λ prog fs s k run cc st h ft → room-step-x86 prog fs s k cc st h ft (InS.sp-range (dataCorr cc))
   ; start-step = λ prog fs s b rsv run cc h ft → start-step-x86 prog fs s b rsv cc h ft (InS.sp-range (dataCorr cc))
-  ; frame-range = frame-range ; out-range = out-range
+  ; frame-range = frame-range ; mod-eq = cong (λ n → 2 Data.Nat.Base.^ Once.Spec.Numerics.TargetNum.int-bits n) num-eq
   ; tag-fits = tag-fits ; lit-fits = lit-fits ; float-fits = float-fits
   ; arith-sigop-contract = arith-sigop-contract
   ; regs-real = λ { Input1 _ → Data.Unit.tt ; Output _ → Data.Unit.tt

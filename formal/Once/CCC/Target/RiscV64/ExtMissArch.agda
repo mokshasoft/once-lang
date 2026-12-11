@@ -29,10 +29,9 @@ import Once.Adequacy.CPU.Implements
 
 module At (o : CanonicalName) (tbl₀ : List IRFun) (ι : Interp)
           (callees : Once.Adequacy.CPU.RiscV64.ABIMachine.Callees) (implements : Once.Adequacy.CPU.Implements.Implements ι callees)
-          (r : Once.Adequacy.ArchCorrectness.RiscV64.ResourceBounds.RegRange o ι)
           (s : Once.Adequacy.ArchCorrectness.RiscV64.ResourceBounds.SlotAddrNoWrap o ι)
           (l : Once.Adequacy.ArchCorrectness.RiscV64.ResourceBounds.LitFits o ι) where
 
   -- ★ what the simulation's table finds is under a key
-  bes : BlockEnvSound (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι callees implements r s l)
+  bes : BlockEnvSound (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι callees implements s l)
   bes tb str eq = Data.List.Relation.Unary.Any.map proj₁ (Once.Adequacy.CPU.RiscV64.block-env-sound tb str eq)

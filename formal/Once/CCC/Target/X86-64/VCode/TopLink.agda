@@ -55,24 +55,23 @@ import Once.Adequacy.CPU.Implements
 
 module At (o : CanonicalName) (tbl₀ : List IRFun) (ι : Interp)
           (callees : Once.Adequacy.CPU.X86-64.ABIMachine.Callees) (implements : Once.Adequacy.CPU.Implements.Implements ι callees)
-          (r : Once.Adequacy.ArchCorrectness.X86-64.ResourceBounds.RegRange o ι)
           (l : Once.Adequacy.ArchCorrectness.X86-64.ResourceBounds.LitFits o ι) where
 
   -- ★ the arch's register facts, at the simulation's machine and the backend's register SigOps
-  rsig : ∀ (s : Once.LinCore.Core.Syntax.Sig (fs-numerics (ArchSim.FS (Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim o tbl₀ ι callees implements r l))))
-       → Once.LinCore.CoreOpt.Rewrite.isAdd (fs-numerics (ArchSim.FS (Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim o tbl₀ ι callees implements r l))) s ≡ true
-       → FrameSemantics.fs-rsig (ArchSim.FS (Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim o tbl₀ ι callees implements r l)) (Once.LinCore.Core.Syntax.Sig.info s) ≡ true
+  rsig : ∀ (s : Once.LinCore.Core.Syntax.Sig (fs-numerics (ArchSim.FS (Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim o tbl₀ ι callees implements l))))
+       → Once.LinCore.CoreOpt.Rewrite.isAdd (fs-numerics (ArchSim.FS (Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim o tbl₀ ι callees implements l))) s ≡ true
+       → FrameSemantics.fs-rsig (ArchSim.FS (Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim o tbl₀ ι callees implements l)) (Once.LinCore.Core.Syntax.Sig.info s) ≡ true
   rsig = Once.CCC.Target.X86-64.VCode.RegisterAdd.rsig-x86-64 ι
 
-  I : Once.LinCore.VCode.Emit.RegisterResidue.Inst (fs-numerics (ArchSim.FS (Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim o tbl₀ ι callees implements r l)))
-        {ArchSim.FS (Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim o tbl₀ ι callees implements r l)} (Backend.reg-ops Once.Target.X86-64.Backend.backend)
+  I : Once.LinCore.VCode.Emit.RegisterResidue.Inst (fs-numerics (ArchSim.FS (Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim o tbl₀ ι callees implements l)))
+        {ArchSim.FS (Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim o tbl₀ ι callees implements l)} (Backend.reg-ops Once.Target.X86-64.Backend.backend)
   I = Once.CCC.Target.X86-64.VCode.Instantiation.inst-x86-64 ι
 
-  kg : arch-gp x86-64 ≤ FrameSemantics.fs-gp (ArchSim.FS (Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim o tbl₀ ι callees implements r l))
+  kg : arch-gp x86-64 ≤ FrameSemantics.fs-gp (ArchSim.FS (Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim o tbl₀ ι callees implements l))
   kg = Once.CCC.Target.X86-64.VCode.Instantiation.kg-x86-64 ι
 
   -- ★ the simulation's start is `VFlat`'s, at the sim's entry
-  start≡ : ArchSim.start (Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim o tbl₀ ι callees implements r l)
-         ≡ start-at (x86-64-frame-semantics ι) (ArchSim.entry-frame (Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim o tbl₀ ι callees implements r l))
-                    (ArchSim.entry-regs (Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim o tbl₀ ι callees implements r l))
+  start≡ : ArchSim.start (Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim o tbl₀ ι callees implements l)
+         ≡ start-at (x86-64-frame-semantics ι) (ArchSim.entry-frame (Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim o tbl₀ ι callees implements l))
+                    (ArchSim.entry-regs (Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim o tbl₀ ι callees implements l))
   start≡ = refl

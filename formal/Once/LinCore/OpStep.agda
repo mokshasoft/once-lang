@@ -397,11 +397,12 @@ module OpSim {FS : FrameSemantics} (U : Univ)
           fin : (exec-sigop-halts (cmp-block-info o) (at-arg fs v₀) ≡ false)
                 × (AbstractExec.sigop-events {FS} (cmp-block-info o) (at-arg fs v₀) ≡ E)
                 × Σ _ (λ k → (exec-sigop-output (cmp-block-info o) (at-arg fs v₀) ≡ SV-Lit fits-int k)
+                              × (sv-word {FS} (SV-Lit fits-int k) ≡ true)
                               × VW (heapMem (floc fs)) y (sv-nz (SV-Lit {FS} fits-int k) ∷ []))
               → Σ FlatState λ fs′ → FlatSteps prog 5 fs fs′
                   × CfgW (heapMem (floc fs′)) (slot fs′) φ (es ∥ y ∷ˢ os)
                   × OpRan 5 (AllocState.next-heap-ref (falloc fs)) (budget φ) fs fs′ E
-          fin (hf₀ , ee , k , ek , pw) =
+          fin (hf₀ , ee , k , ek , kw , pw) =
             fs₅ ,
             step-at fs₁ (h , g₁) a-step (step-at fs₂ (h , g₂) (mov-in-step fs₁ refl) (step-at fs₃ (h , g₃) refl
               (step-at fs₄ (hf , g₄) nz-step (step-at fs₅ (hf , g₅) (store-step fs₄ dst (below φ dst (≤-trans (Data.Nat.Properties.m∸n≤m bot 1) (Data.Nat.Properties.m∸n≤m (budget φ) (ws S))) fb) refl) done)))) ,
@@ -426,7 +427,7 @@ module OpSim {FS : FrameSemantics} (U : Univ)
               nz-step : FlatMachine.flat-exec-instr {FS} (instr-reg-op out-nz) prog fs₃ ≡ fs₄
               nz-step = trans (cong (λ v → FlatMachine.do-nz {FS} v fs₃) ek)
                        (trans (FlatMachine.straight-pass {FS} (instr-reg-op out-nz) fs₃
-                                (bit-set (Once.SigOp.Info.sigop-owner (SigOpInfo.sem (cmp-block-info o))) true refl))
+                                (nz-both (bit-set (Once.SigOp.Info.sigop-owner (SigOpInfo.sem (cmp-block-info o))) true refl) (trans (cong sv-word ek) kw)))
                               (cong (λ v → record fs₃ { floc = record (floc fs₃) { regs = writeReg (LocState.regs (floc fs₃)) Output (sv-nz v) } ; fpc = suc (fpc fs₃) }) ek))
               fs₅ = record fs₄ { floc = MemOps.writeLoc {FS} (floc fs₄) (AtStack cf dst) tw ; fpc = suc (fpc fs₄) }
               eC : wsz ⌜ scod s ⌝ ≡ 1

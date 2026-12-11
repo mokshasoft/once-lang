@@ -1554,7 +1554,7 @@ block-step-out-nz : ∀ {hv : HeapView} prog fs s w → CompiledCorr hv prog fs 
   → halted (floc fs) ≡ false
   → fetch prog (fpc fs) ≡ just (instr-reg-op out-nz)
   → readReg (regs (floc fs)) Output ≡ SV-Lit fits-int w
-  → reg-ok (regs (floc fs)) Output ≡ true
+  → nz-gate (regs (floc fs)) ≡ true
   → R.readReg (R.State.regs s) a0 < R.W.modulus
   → BlockStep hv prog fs s (instr-reg-op out-nz)
 block-step-out-nz {hv} prog fs s w cc h ft o-eq ok rng =
@@ -1570,7 +1570,7 @@ block-step-out-nz {hv} prog fs s w cc h ft o-eq ok rng =
     halt-s : R.State.halted s ≡ false
     halt-s = trans (C.FlatCorrespondence.FlatCorr.halt-eq dc) h
     x≡w : R.readReg (R.State.regs s) a0 ≡ w
-    x≡w = trans (C.FlatCorrespondence.FlatCorr.out-eq dc ok) (cong (C.FlatCorrespondence.enc-sv hv) o-eq)
+    x≡w = trans (C.FlatCorrespondence.FlatCorr.out-eq dc (nz-out (regs (floc fs)) ok)) (cong (C.FlatCorrespondence.enc-sv hv) o-eq)
     t : ℕ
     t = if w Data.Nat.≡ᵇ 0 then 0 else 1
     fetch-rv : R.fetch (compile-trace prog) (R.State.pc s) ≡ just (sltu a0 zero a0)

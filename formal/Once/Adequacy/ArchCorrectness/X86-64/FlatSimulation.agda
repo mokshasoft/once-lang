@@ -1676,7 +1676,7 @@ block-step-store-slot {hv} prog fs s r slot cc h ft slot<ns disj rr ok =
 block-step-out-nz : ∀ {hv : HeapView} prog fs s w → CompiledCorr hv prog fs s → halted (floc fs) ≡ false
   → fetch prog (fpc fs) ≡ just (instr-reg-op out-nz)
   → readReg (regs (floc fs)) Output ≡ SV-Lit fits-int w
-  → reg-ok (regs (floc fs)) Output ≡ true
+  → nz-gate (regs (floc fs)) ≡ true
   → xreadReg (xregs s) rax < X.W.modulus
   → BlockStep hv prog fs s (instr-reg-op out-nz)
 block-step-out-nz {hv} prog fs s w cc h ft o-eq ok rng =
@@ -1692,7 +1692,7 @@ block-step-out-nz {hv} prog fs s w cc h ft o-eq ok rng =
     x : ℕ
     x = xreadReg (xregs s) rax
     x≡w : x ≡ w
-    x≡w = trans (C.FlatCorrespondence.FlatCorr.out-eq dc ok) (cong (C.FlatCorrespondence.enc-sv hv) o-eq)
+    x≡w = trans (C.FlatCorrespondence.FlatCorr.out-eq dc (nz-out (regs (floc fs)) ok)) (cong (C.FlatCorrespondence.enc-sv hv) o-eq)
     halt-s : X.State.halted s ≡ false
     halt-s = trans (C.FlatCorrespondence.FlatCorr.halt-eq dc) h
     t : ℕ

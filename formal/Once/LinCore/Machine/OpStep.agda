@@ -127,6 +127,8 @@ module Agree {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
                  → (exec-sigop-halts (cmp-block-info o) (arg s fs d wx) ≡ false)
                    × (sigop-events (cmp-block-info o) (arg s fs d wx) ≡ E)
                    × Σ _ λ k → (exec-sigop-output (cmp-block-info o) (arg s fs d wx) ≡ SV-Lit fits-int k)
+                       -- D773: a word (`out-nz` tests it)
+                       × (sv-word {FS} (SV-Lit fits-int k) ≡ true)
                        × VW (LocState.heapMem (floc fs)) y (sv-nz (SV-Lit {FS} fits-int k) ∷ [])
 
   OpVal : (s : Sig) → MV ⌜ sdom s ⌝ → MV ⌜ scod s ⌝ → List SigOpEvent → FlatState → Set

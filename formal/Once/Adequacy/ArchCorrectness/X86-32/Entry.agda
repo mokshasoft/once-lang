@@ -42,7 +42,6 @@ module Once.Adequacy.ArchCorrectness.X86-32.Entry
   -- PLAN 0.70 PHASE C: the machine is finite (D087) — a fact about the running
   -- program that a loader or the emitter establishes, and a parameter is the
   -- hole its proof slots into.
-  (x86-32-reg-range : RB.RegRange o ι)
   -- (D765: the emitted `add` sites' range obligations, `AddrNoWrap`, stood here;
   -- a return's caller base is a frame base, `RB.frame-range`.)
   -- …and the LITERAL seam (phase D): an emitted immediate fits in a machine
@@ -188,7 +187,7 @@ open FlatMachine {x86-32-frame-semantics} using (mkFlat)
 
 open import Once.Adequacy.ArchCorrectness.X86-32.ConcFlatSim o
   x86-32-frame-semantics refl refl refl (λ si → refl)
-  (RB.frame-range o ι) (RB.in-stack o ι) refl refl x86-32-reg-range
+  (RB.frame-range o ι) (RB.in-stack o ι) refl refl
   (RB.LitFits.tag-fits x86-32-lit-fits) (RB.lit-fits o ι) (RB.float-fits o ι) callees implements
  
   using (module RunContext′; module FlatSimulation)

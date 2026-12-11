@@ -46,20 +46,19 @@ import Once.Adequacy.CPU.Implements
 
 module At (o : CanonicalName) (tbl₀ : List IRFun) (ι : Interp)
           (callees : Once.Adequacy.CPU.X86-32.ABIMachine.Callees) (implements : Once.Adequacy.CPU.Implements.Implements ι callees)
-          (r : Once.Adequacy.ArchCorrectness.X86-32.ResourceBounds.RegRange o ι)
           (l : Once.Adequacy.ArchCorrectness.X86-32.ResourceBounds.LitFits o ι)
           (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
-          (bf : Once.LinCore.Bridge.Program.Build.Bridged (fs-numerics (ArchSim.FS (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim o tbl₀ ι callees implements r l)))
-                  (Interp.sig (FrameSemantics.fs-interp (ArchSim.FS (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim o tbl₀ ι callees implements r l)))) tbl ir) where
+          (bf : Once.LinCore.Bridge.Program.Build.Bridged (fs-numerics (ArchSim.FS (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim o tbl₀ ι callees implements l)))
+                  (Interp.sig (FrameSemantics.fs-interp (ArchSim.FS (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim o tbl₀ ι callees implements l)))) tbl ir) where
 
   -- ★★ the compiler's `--vcode` file (`Emit.fileOfᵛ`, at the image's externs `ex`), either allocator mode,
   -- runs on the CPU with master's meaning of the program (`VTop.FileTr`)…
-  file-tr : Once.LinCore.VCode.Top.File.FileTr (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim o tbl₀ ι callees implements r l) tbl ir bf (arch-gp x86-32)
-  file-tr = Once.LinCore.VCode.Top.File.file-tr (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim o tbl₀ ι callees implements r l) tbl ir bf (arch-gp x86-32)
-              (Once.CCC.Target.X86-32.VCode.TopLink.At.rsig o tbl₀ ι callees implements r l) (Once.CCC.Target.X86-32.VCode.TopLink.At.I o tbl₀ ι callees implements r l) (Once.CCC.Target.X86-32.VCode.TopLink.At.kg o tbl₀ ι callees implements r l)
-              (Once.CCC.Target.X86-32.ExtMissArch.At.bes o tbl₀ ι callees implements r l)
+  file-tr : Once.LinCore.VCode.Top.File.FileTr (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim o tbl₀ ι callees implements l) tbl ir bf (arch-gp x86-32)
+  file-tr = Once.LinCore.VCode.Top.File.file-tr (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim o tbl₀ ι callees implements l) tbl ir bf (arch-gp x86-32)
+              (Once.CCC.Target.X86-32.VCode.TopLink.At.rsig o tbl₀ ι callees implements l) (Once.CCC.Target.X86-32.VCode.TopLink.At.I o tbl₀ ι callees implements l) (Once.CCC.Target.X86-32.VCode.TopLink.At.kg o tbl₀ ι callees implements l)
+              (Once.CCC.Target.X86-32.ExtMissArch.At.bes o tbl₀ ι callees implements l)
 
   -- ★★ …and is what the assembler demands (`VTop.FileWf`)
-  file-wf : Once.LinCore.VCode.Top.File.FileWf (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim o tbl₀ ι callees implements r l) tbl ir bf (arch-gp x86-32)
-  file-wf = Once.LinCore.VCode.Top.File.file-wf (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim o tbl₀ ι callees implements r l) tbl ir bf (arch-gp x86-32)
-              (Once.CCC.Target.X86-32.VCode.TopLink.At.rsig o tbl₀ ι callees implements r l) (Once.CCC.Target.X86-32.VCode.TopLink.At.I o tbl₀ ι callees implements r l) (Once.CCC.Target.X86-32.VCode.TopLink.At.kg o tbl₀ ι callees implements r l)
+  file-wf : Once.LinCore.VCode.Top.File.FileWf (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim o tbl₀ ι callees implements l) tbl ir bf (arch-gp x86-32)
+  file-wf = Once.LinCore.VCode.Top.File.file-wf (Once.Adequacy.ArchCorrectness.X86-32.Sim.x86-32-sim o tbl₀ ι callees implements l) tbl ir bf (arch-gp x86-32)
+              (Once.CCC.Target.X86-32.VCode.TopLink.At.rsig o tbl₀ ι callees implements l) (Once.CCC.Target.X86-32.VCode.TopLink.At.I o tbl₀ ι callees implements l) (Once.CCC.Target.X86-32.VCode.TopLink.At.kg o tbl₀ ι callees implements l)

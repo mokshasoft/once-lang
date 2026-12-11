@@ -148,6 +148,9 @@ module RT = Core.RunTrace State (List Instr) Instr Payload
 -- (`hiding (Instr)`: the abstract machine has an `Instr` of its own, and this
 -- module's `Instr` is the CONCRETE one.)
 open import Once.CCC.Machine.SMCore hiding (Instr)
+import Data.Nat.Base
+import Once.Spec.Numerics
+import Once.CCC.FrameSemantics
 open AllocState using (next-heap-ref)
 open LocState using (halted; regs)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
@@ -637,14 +640,9 @@ record Supply : Set₁ where
     -- only that a frame base is a word — a stack address, in the platform's
     -- address space (`RuntimeContract.in-space`):
     frame-range : ∀ (f : FrameSemantics.Frame FS) → FrameSemantics.frame-base FS f < modulus
-    -- …and the one VALUE fact: the Int word `out-nz` tests is a word. The
-    -- premise `…ResourceBounds.RegRange` now says only this (D765; its proof is
-    -- the flat run's word invariant, the external step's half plan 0.111 S3).
-    out-range : ∀ {hv : HeapView} prog fs s → RunAt prog fs
-             → CompiledCorr hv prog fs s
-             → halted (floc fs) ≡ false
-             → fetch prog (fpc fs) ≡ just (instr-reg-op out-nz)
-             → rreg s out-reg < modulus
+    -- …and a word is a register's (D773: that the Int `out-nz` tests is a word is
+    -- the flat machine's gate, `SMCore.nz-gate`; it was the premise `RegRange`)
+    mod-eq : 2 Data.Nat.Base.^ Once.Spec.Numerics.TargetNum.int-bits (Once.CCC.FrameSemantics.fs-numerics FS) ≡ modulus
     -- THE LITERAL SEAM: an emitted immediate fits in a machine word.
     tag-fits : ∀ {hv : HeapView} prog fs s n r → RunAt prog fs
             → CompiledCorr hv prog fs s

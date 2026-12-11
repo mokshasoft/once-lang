@@ -343,7 +343,7 @@ module OM (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue Mach)
   op-cmp n o {x = mpair (mbase i) (mbase j)} p-ret w fs lg d wx px sx =
     cong unread? (arg-dec (ST.b-* ST.b-Int ST.b-Int) fs d (argV (ST.b-* ST.b-Int ST.b-Int) fs d wx) px sx) , refl , _ ,
     arg-in (cmp-block-info (Once.Arith.SigOp.Compare.int-c o)) fits-int fs d wx px sx ,
-    tag (cmp-word (TargetNum.int-bits fmt) o i j)
+    bit-word {Mach} (cmp-word (TargetNum.int-bits fmt) o i j) , tag (cmp-word (TargetNum.int-bits fmt) o i j)
 
   -- a `Float` compare: the block's 0/1 word is the format's truth on the decoded operands
   op-fcmp : ∀ n {U} (h : Has Once.Spec.Theory.float U) (o : Sym U compare)
@@ -352,6 +352,7 @@ module OM (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue Mach)
     cong unread? (arg-dec (ST.b-* ST.b-Float ST.b-Float) fs d (argV (ST.b-* ST.b-Float ST.b-Float) fs d wx) px sx) , refl , _ ,
     trans (arg-in (cmp-block-info (Once.Arith.SigOp.Compare.flt-c (Once.Arith.CmpOp.fcmp h o))) fits-int fs d wx px sx)
           (cong (λ t → SV-Lit {Mach} fits-int (if t then 1 else 0)) (fcmp-word-at h o fmt a b)) ,
+    bit-word {Mach} (⟦ o ⟧ₛ (Models.structure fmt h) (decode (TargetNum.float-format fmt) a , decode (TargetNum.float-format fmt) b)) ,
     tag (⟦ o ⟧ₛ (Models.structure fmt h) (decode (TargetNum.float-format fmt) a , decode (TargetNum.float-format fmt) b))
 
   private

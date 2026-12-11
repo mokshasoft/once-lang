@@ -1312,7 +1312,7 @@ out-nz-output-word prog fs r h ftq = go (readReg (regs (floc fs)) Output) refl
 -- since the last external call (`out-nz`'s gate, `Flat.free-ok`)
 out-nz-out-ok : ∀ prog (fs : FlatState) → RunAt prog fs → halted (floc fs) ≡ false
               → fetch prog (fpc fs) ≡ just (instr-reg-op out-nz)
-              → reg-ok (regs (floc fs)) Output ≡ true
+              → nz-gate (regs (floc fs)) ≡ true
 out-nz-out-ok prog fs r h ftq =
   straight-ok (instr-reg-op out-nz) fs
     (at (λ v → LocState.faulted (floc (do-nz v fs))) (proj₂ (out-nz-output-word prog fs r h ftq))
