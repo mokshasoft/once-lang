@@ -31,20 +31,19 @@ open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (RegRoles; mod
 
 open import Once.CCC.Codegen.StackDepth using (callee-window-words; sigop-need; call-words; sigop-scratch)
 
+import Once.Adequacy.ArchCorrectness.FlatCore.ExternalMove
+
 module Once.Adequacy.ArchCorrectness.FlatCore.ExternalCaller
   (o : CanonicalName)
   (FS : FrameSemantics)
-  {Reg : Set} (M : Machine Reg) (κ : Convention Reg) (tn : TargetNum) (roles : RegRoles Reg)
+  {Reg P : Set} (M : Machine Reg) (κ : Convention Reg) (tn : TargetNum) (roles : RegRoles P) (xreg : Machine.State M → P → ℕ)
   ⦃ slot-size-nz : NonZero (Convention.word-bytes κ) ⦄
   (word-eq : frame-word FS ≡ Convention.word-bytes κ)
   (xhalted : Machine.State M → Bool)
   (heap-base : ℕ)
-  -- the arch's registers are the convention's
-  (arg-is  : RegRoles.in1-reg roles ≡ Convention.arg κ)
-  (sp-is   : RegRoles.sp-reg roles ≡ Convention.sp κ)
-  (saved   : ∀ ρ → RegRoles.Realised roles ρ → ¬ (ρ ≡ role-out) → ¬ (ρ ≡ role-in1) → RegRoles.reg-of roles ρ ∈ Convention.preserved κ)
-  (dst-own : ∀ {r} → r ∈ Convention.preserved κ → ¬ (r ≡ Convention.dst κ))
-  (arg-dst : ¬ (Convention.arg κ ≡ Convention.dst κ))
+  -- the correspondence's registers are the convention's
+  (sp-is   : ∀ s → xreg s (RegRoles.sp-reg roles) ≡ Machine.reg M s (Convention.sp κ))
+  (saved   : Once.Adequacy.ArchCorrectness.FlatCore.ExternalMove.Saved M κ roles xreg)
   (window  : Convention.stack-words κ ≡ callee-window-words)
   (align   : suc (FrameSemantics.frame-align FS) ≡ Convention.sp-align-words κ)
   -- the program's memory reaches from 0 to `limit` (the stack's region)
@@ -94,16 +93,16 @@ import Once.Adequacy.ArchCorrectness.FlatCore.RunLow as RL
 import Once.Adequacy.ArchCorrectness.FlatCore.ArgumentEncoded as GE
 import Once.Adequacy.ArchCorrectness.FlatCore.AnswerEncoded as NE
 import Once.Adequacy.ArchCorrectness.FlatCore.CalleeFrame as CF
-open import Once.Adequacy.ArchCorrectness.FlatCore.PreservesCaller word-bytes Reg roles State reg (Machine.load M) xhalted
+open import Once.Adequacy.ArchCorrectness.FlatCore.PreservesCaller word-bytes P roles State xreg (Machine.load M) xhalted
   using (PreservesCaller; module PreservesCaller; CallerWord)
 private
-  module CFC = FC FS word-bytes word-eq Reg roles State reg (Machine.load M) xhalted heap-base
+  module CFC = FC FS word-bytes word-eq P roles State xreg (Machine.load M) xhalted heap-base
     using (HeapView; module HeapView; FlatCorr; module FlatCorr; enc-sv; frames-of; window-floor; windows-reanchor; StackWindows; amap)
   module FBo = FB o FS word-bytes word-eq using (In; run-frames)
   module FAo = FA o FS word-bytes word-eq using (low-sigop-aligned)
   module RLo = RL o FS word-bytes word-eq using (RunLow; run-link-nothing; sigop-gated)
-  module CFo = CF M κ tn roles xhalted sp-is saved limit owned using (frame-preserves)
-open import Once.Adequacy.ArchCorrectness.FlatCore.ExternalMove M κ roles using (Moved; module Moved)
+  module CFo = CF M κ tn roles xreg xhalted sp-is saved limit owned using (frame-preserves)
+open import Once.Adequacy.ArchCorrectness.FlatCore.ExternalMove M κ roles xreg using (Moved; module Moved)
 open Moved
 open CFC using (HeapView; FlatCorr; enc-sv; frames-of; StackWindows; amap)
 open CFC.HeapView using (hfront; lo; front-pos; front-lo)
@@ -157,7 +156,7 @@ private
 ------------------------------------------------------------------------
 module Caller {hv : HeapView} {prog fs} {s s₁ : State} {X} {b : BTy} (si : SigOpInfo X (ty b))
   (rl  : RLo.RunLow prog fs) (run : LocState.halted (floc fs) ≡ false) (ftq : fetch prog (fpc fs) ≡ just (instr-sigop si))
-  (ext : External (sem si)) (corr : FlatCorr hv fs s) (roomy : hfront hv + sigop-need si * word-bytes ≤ reg s sp-reg) (mv : Moved b s s₁) where
+  (ext : External (sem si)) (corr : FlatCorr hv fs s) (roomy : hfront hv + sigop-need si * word-bytes ≤ xreg s sp-reg) (mv : Moved b s s₁) where
 
   module G = GE FS M κ tn (enc-sv hv) (λ _ → refl) (λ _ → refl) (λ _ → refl) using (words-tsize)
   module N = NE FS M κ tn (enc-sv hv) (λ _ → refl) (λ _ → refl) (λ _ → refl) using (words-tsize; stored)
@@ -202,18 +201,15 @@ module Caller {hv : HeapView} {prog fs} {s s₁ : State} {X} {b : BTy} (si : Sig
               (∧-r {ans-ok fr (ans-words (ty b)) O} (∧-r {range-ok fr (arg-words (baseA si)) I} (∧-r {sigop-regs-ok (ty b) (floc fs)} gate)))
 
     sp-s : reg s sp ≡ frame-base (AllocState.current-frame (falloc fs))
-    sp-s = trans (cong (reg s) (sym sp-is)) (CFC.FlatCorr.sp-eq corr)
+    sp-s = trans (sym (sp-is s)) (CFC.FlatCorr.sp-eq corr)
 
     sp-at : reg s₁ sp ≡ reg s sp
-    sp-at = mo-reg mv sp (dst-own (here refl))
-
-    arg-at : reg s₁ arg ≡ reg s arg
-    arg-at = mo-reg mv arg arg-dst
+    sp-at = mo-reg mv (here refl)
 
   -- the callee's window is below the caller's stack pointer, above its heap
   callee-room : hfront hv + stack-words * word-bytes ≤ reg s₁ sp
-  callee-room = subst (hfront hv + stack-words * word-bytes ≤_) (trans (cong (reg s) sp-is) (sym sp-at))
-           (subst (λ n → hfront hv + n * word-bytes ≤ reg s sp-reg) (trans (need ext) (sym window)) roomy)
+  callee-room = subst (hfront hv + stack-words * word-bytes ≤_) (trans (sp-is s) (sym sp-at))
+           (subst (λ n → hfront hv + n * word-bytes ≤ xreg s sp-reg) (trans (need ext) (sym window)) roomy)
     where
       need : External (sem si) → sigop-need si ≡ callee-window-words
       need = go (sem si)
@@ -343,7 +339,7 @@ module Caller {hv : HeapView} {prog fs} {s s₁ : State} {X} {b : BTy} (si : Sig
         by : (Σ ℕ λ n → arg-words (baseA si) ≡ suc n) → _
         by (n , e) = n , e
           , words-of n I (subst (λ m → range-ok fr m I ≡ true) e arg-range)
-              (trans arg-at (trans (cong (reg s) (sym arg-is)) (CFC.FlatCorr.in1-eq corr in-ok)))
+              (trans (mo-arg mv) (CFC.FlatCorr.in1-eq corr in-ok))
           , subst (λ m → x < reg s₁ arg + m * word-bytes) e hi′
 
     dst-words : ∀ {n} → ans-words (ty b) ≡ suc n → Words O (reg s₁ dst) n
@@ -373,9 +369,9 @@ module Caller {hv : HeapView} {prog fs} {s s₁ : State} {X} {b : BTy} (si : Sig
     stack-under {x} (_ , hi) = subst (x <_) (m∸n+n≡m (m+n≤o⇒n≤o (hfront hv) callee-room)) hi
 
   -- ★ THE CALLEE IS ASKED
-  asks : ∀ {v : ⟦ a ⟧ᵇ} → s ⊩ᵃ a ∋ v → Asks a b s₁ v
+  asks : ∀ {v : ⟦ a ⟧ᵇ} → s₁ ⊩ᵃ a ∋ v → Asks a b s₁ v
   asks (ws , lay , at) = record
-    { argument    = ws , lay , moved at
+    { argument    = ws , lay , at
     ; sp-aligned  = let (k , e) = FAo.low-sigop-aligned rl si ftq in
                     k , trans sp-at (trans sp-s (trans e (cong (λ w → k * (w * word-bytes)) align)))
     ; arg-aligned = λ i → Spot.whole (proj₁ (proj₂ (proj₂ (arg-spot i))))
@@ -387,23 +383,17 @@ module Caller {hv : HeapView} {prog fs} {s s₁ : State} {X} {b : BTy} (si : Sig
     ; dst-apart   = λ i → let (m , em , w , _) = dst-spot i in
                       (λ ia → let (n , en , u , lt) = arg-spot ia in <-irrefl refl (<-≤-trans lt (≤-trans (past en em u w) (proj₁ i))))
                     , (λ st → <-irrefl refl (<-≤-trans (stack-under st) (Spot.above w (proj₁ i)))) }
-    where
-      wordsAt : ∀ {y cs} → WordsAt s y cs → WordsAt s₁ y cs
-      wordsAt []       = []
-      wordsAt (e ∷ es) = trans (mo-mem mv _) e ∷ wordsAt es
-      moved : ∀ {p cs} → At s arg (reg s arg) p cs → At s₁ arg (reg s₁ arg) p cs
-      moved at-none      = at-none
-      moved (at-reg e)   = at-reg (trans arg-at e)
-      moved (at-mem _ w) = at-mem refl (subst (λ y → WordsAt s₁ y _) (sym arg-at) (wordsAt w))
 
   -- ★ what the callee keeps, the caller keeps
   kept : ∀ {s′} → C.Frame b s₁ s′ → PreservesCaller (hfront hv) T (λ x → x ∈ʷ dst-window b s₁) s s′
   kept {s′} f = record
-    { pv-role = λ ρ {re} no ni → trans (PreservesCaller.pv-role pv ρ {re} no ni) (mo-reg mv _ (dst-own (saved ρ re no ni)))
+    { pv-role = λ ρ {re} no ni → trans (PreservesCaller.pv-role pv ρ {re} no ni) (role-kept ρ re no ni)
     ; pv-mem  = λ x c nd → trans (PreservesCaller.pv-mem pv x (subst (λ q → CallerWord (hfront hv) q T x) (sym role-sp₁) c) nd) (mo-mem mv x) }
     where
-      role-sp₁ : reg s₁ sp-reg ≡ reg s sp-reg
-      role-sp₁ = trans (cong (reg s₁) sp-is) (trans sp-at (cong (reg s) (sym sp-is)))
+      role-sp₁ : xreg s₁ sp-reg ≡ xreg s sp-reg
+      role-sp₁ = trans (sp-is s₁) (trans sp-at (sym (sp-is s)))
+      role-kept : ∀ ρ → RegRoles.Realised roles ρ → ¬ (ρ ≡ role-out) → ¬ (ρ ≡ role-in1) → xreg s₁ (RegRoles.reg-of roles ρ) ≡ xreg s (RegRoles.reg-of roles ρ)
+      role-kept ρ re nt ni = let (r , m , e) = saved ρ re nt ni in trans (e s₁) (trans (mo-reg mv m) (sym (e s)))
       pv = CFo.frame-preserves s₁ s′ f callee-room sp-top (below top)
 
   -- ★ the answer's buffer, when it is in memory

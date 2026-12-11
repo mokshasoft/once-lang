@@ -28,7 +28,7 @@ open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (RegRoles; mod
 module Once.Adequacy.ArchCorrectness.FlatCore.ExternalJoint
   (o : CanonicalName)
   (FS : FrameSemantics)
-  {Reg : Set} (M : Machine Reg) (κ : Convention Reg) (tn : TargetNum) (roles : RegRoles Reg)
+  {Reg P : Set} (M : Machine Reg) (κ : Convention Reg) (tn : TargetNum) (roles : RegRoles P) (xreg : Machine.State M → P → ℕ)
   ⦃ slot-size-nz : NonZero (Convention.word-bytes κ) ⦄
   (word-eq : frame-word FS ≡ Convention.word-bytes κ)
   (xhalted : Machine.State M → Bool)
@@ -42,7 +42,7 @@ module Once.Adequacy.ArchCorrectness.FlatCore.ExternalJoint
   (blk-len : AbstractInstr → ℕ)
   (exec : ℕ → Program → Machine.State M → Maybe (Machine.State M))
   (modulus : ℕ)
-  (out-is : RegRoles.out-reg roles ≡ Convention.ret κ)
+  (out-is : ∀ s → xreg s (RegRoles.out-reg roles) ≡ Machine.reg M s (Convention.ret κ))
   where
 
 
@@ -90,22 +90,22 @@ import Once.Adequacy.ArchCorrectness.FlatCore.CompiledCorrespondence as CC
 import Once.Adequacy.ArchCorrectness.FlatCore.FrameBounds as FB
 import Once.Adequacy.ArchCorrectness.FlatCore.AnswerEncoded as AE
 private
-  module CFC = FC FS word-bytes word-eq Reg roles State (Machine.reg M) (Machine.load M) xhalted heap-base
+  module CFC = FC FS word-bytes word-eq P roles State xreg (Machine.load M) xhalted heap-base
     using (HeapView; module HeapView; enc-sv; frames-of)
-  module CCC = CC o FS word-bytes word-eq Reg roles State (Machine.reg M) (Machine.load M) xhalted heap-base link-claim
+  module CCC = CC o FS word-bytes word-eq P roles State xreg (Machine.load M) xhalted heap-base link-claim
                  xpc Program compile-trace find-label blk-off blk-len exec modulus
     using (CompiledCorr)
   module FBo = FB o FS word-bytes word-eq using (In)
-  module E = EC o FS word-bytes word-eq Reg roles State (Machine.reg M) (Machine.load M) xhalted heap-base link-claim
+  module E = EC o FS word-bytes word-eq P roles State xreg (Machine.load M) xhalted heap-base link-claim
                xpc Program compile-trace find-label blk-off blk-len exec modulus
     using (external-returned)
-  module A = EA o FS M κ tn roles word-eq xhalted heap-base link-claim xpc Program compile-trace find-label blk-off blk-len exec modulus
+  module A = EA o FS M κ tn roles xreg word-eq xhalted heap-base link-claim xpc Program compile-trace find-label blk-off blk-len exec modulus
     using (external-answered)
 open CFC using (HeapView; enc-sv; frames-of)
 open CFC.HeapView using (hfront)
 open CCC using (CompiledCorr)
 open FBo using (In)
-open import Once.Adequacy.ArchCorrectness.FlatCore.PreservesCaller word-bytes Reg roles State (Machine.reg M) (Machine.load M) xhalted
+open import Once.Adequacy.ArchCorrectness.FlatCore.PreservesCaller word-bytes P roles State xreg (Machine.load M) xhalted
   using (PreservesCaller; module PreservesCaller)
 
 ty : BTy → _
@@ -210,7 +210,7 @@ module _ {hv : HeapView} where
 
       -- an answer not in memory: no word of the caller's is the callee's to write
       in-register : ∀ {s′} (p : NotEmpty b) → sigop-store si (floc fs) ≡ floc fs → inMemory (place b) (words b) ≡ 0
-                  → (ans-word (ty b) ≡ true → reg s′ out-reg ≡ enc-sv hv (exec-sigop-output si (floc fs)))
+                  → (ans-word (ty b) ≡ true → xreg s′ out-reg ≡ enc-sv hv (exec-sigop-output si (floc fs)))
                   → C.Frame b s₁ s′ → Done s′
       in-register p unwritten z val fr =
         E.external-returned prog fs s _ si {top = top} ext unwritten corr frames no-link
@@ -225,13 +225,13 @@ module _ {hv : HeapView} where
           by : ∀ m → tsize (ty b) ≡ m → At s′ ret (reg s₁ dst) by-ref ws → Done s′
           by zero    e (at-mem r w) =
             in-register p (store-none si (floc fs) e) (trans (cong (λ q → inMemory q (words b)) ref) (trans (words-tsize b) e))
-              (λ _ → trans (trans (cong (reg s′) out-is) r) (handle ref)) fr
+              (λ _ → trans (trans (out-is s′) r) (handle ref)) fr
           by (suc m) e (at-mem r w) =
             A.external-answered prog fs s s′ si {top = top} frame slot m ext mem e corr frames no-link address live answer lay
               (subst (λ x → WordsAt s′ x ws) dest w)
               (keeps (λ { {x} (lo , hi) → subst (_≤ x) dest lo
                                         , subst (x <_) (cong₂ (λ z n → z + n * word-bytes) dest (trans (cong (λ q → inMemory q (words b)) ref) (trans (words-tsize b) e))) hi }) (kept fr))
-              (λ _ → trans (trans (cong (reg s′) out-is) r) (handle ref)) (trans (proj₂ (next (C.Frame.resumes fr))) (sym (goes p))) (proj₁ (next (C.Frame.resumes fr)))
+              (λ _ → trans (trans (out-is s′) r) (handle ref)) (trans (proj₂ (next (C.Frame.resumes fr))) (sym (goes p))) (proj₁ (next (C.Frame.resumes fr)))
             where open Buffer (buffer p yp ref e)
 
       -- where the callee's answer leaves the machine
@@ -241,7 +241,7 @@ module _ {hv : HeapView} where
           by : Kind b → Done s′
           by (none a m w) = in-register p (sigop-store-id si (floc fs) m) (cong (λ q → inMemory q (words b)) a) (λ e → ⊥-elim (false≢true (trans (sym w) e))) fr
           by (word a m)   = in-register p (sigop-store-id si (floc fs) m) (cong (λ q → inMemory q (words b)) a)
-                              (λ _ → trans (cong (reg s′) out-is) (held (subst (λ q → At s′ ret (reg s₁ dst) q ws) a at) lay)) fr
+                              (λ _ → trans (out-is s′) (held (subst (λ q → At s′ ret (reg s₁ dst) q ws) a at) lay)) fr
             where held : ∀ {cs} → At s′ ret (reg s₁ dst) in-reg cs → Layout (Written F) b (readAt tn b (meaning p)) cs → reg s′ ret ≡ enc-sv hv (exec-sigop-output si (floc fs))
                   held (at-reg e) l = trans e (scalar p yp a l)
           by (blocked a m) = in-block p yp a m r fr

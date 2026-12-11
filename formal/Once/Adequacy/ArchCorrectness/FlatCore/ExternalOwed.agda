@@ -31,10 +31,12 @@ open import Relation.Nullary.Negation.Core using (¬_)
 open import Relation.Nullary.Decidable.Core using (yes)
 open import Once.CCC.Codegen.StackDepth using (callee-window-words; sigop-need)
 
+import Once.Adequacy.ArchCorrectness.FlatCore.ExternalMove
+
 module Once.Adequacy.ArchCorrectness.FlatCore.ExternalOwed
   (o : CanonicalName)
   (FS : FrameSemantics)
-  {Reg : Set} (M : Machine Reg) (κ : Convention Reg) (tn : TargetNum) (roles : RegRoles Reg)
+  {Reg P : Set} (M : Machine Reg) (κ : Convention Reg) (tn : TargetNum) (roles : RegRoles P) (xreg : Machine.State M → P → ℕ)
   ⦃ slot-size-nz : NonZero (Convention.word-bytes κ) ⦄
   (word-eq : frame-word FS ≡ Convention.word-bytes κ)
   (xhalted : Machine.State M → Bool)
@@ -48,12 +50,9 @@ module Once.Adequacy.ArchCorrectness.FlatCore.ExternalOwed
   (blk-len : AbstractInstr → ℕ)
   (exec : ℕ → Program → Machine.State M → Maybe (Machine.State M))
   (modulus : ℕ)
-  (out-is  : RegRoles.out-reg roles ≡ Convention.ret κ)
-  (arg-is  : RegRoles.in1-reg roles ≡ Convention.arg κ)
-  (sp-is   : RegRoles.sp-reg roles ≡ Convention.sp κ)
-  (saved   : ∀ ρ → RegRoles.Realised roles ρ → ¬ (ρ ≡ role-out) → ¬ (ρ ≡ role-in1) → RegRoles.reg-of roles ρ ∈ Convention.preserved κ)
-  (dst-own : ∀ {r} → r ∈ Convention.preserved κ → ¬ (r ≡ Convention.dst κ))
-  (arg-dst : ¬ (Convention.arg κ ≡ Convention.dst κ))
+  (out-is  : ∀ s → xreg s (RegRoles.out-reg roles) ≡ Machine.reg M s (Convention.ret κ))
+  (sp-is   : ∀ s → xreg s (RegRoles.sp-reg roles) ≡ Machine.reg M s (Convention.sp κ))
+  (saved   : Once.Adequacy.ArchCorrectness.FlatCore.ExternalMove.Saved M κ roles xreg)
   (window  : Convention.stack-words κ ≡ callee-window-words)
   (align   : suc (FrameSemantics.frame-align FS) ≡ Convention.sp-align-words κ)
   (limit   : ℕ)
@@ -109,23 +108,23 @@ import Once.Adequacy.ArchCorrectness.FlatCore.FlatCorrespondence as FC
 import Once.Adequacy.ArchCorrectness.FlatCore.CompiledCorrespondence as CC
 import Once.Adequacy.ArchCorrectness.FlatCore.RunLow as RL
 private
-  module CFC = FC FS word-bytes word-eq Reg roles State (Machine.reg M) (Machine.load M) xhalted heap-base
+  module CFC = FC FS word-bytes word-eq P roles State xreg (Machine.load M) xhalted heap-base
     using (HeapView; module HeapView; enc-sv)
-  module CCC = CC o FS word-bytes word-eq Reg roles State (Machine.reg M) (Machine.load M) xhalted heap-base link-claim
+  module CCC = CC o FS word-bytes word-eq P roles State xreg (Machine.load M) xhalted heap-base link-claim
                  xpc Program compile-trace find-label blk-off blk-len exec modulus
     using (CompiledCorr; module CompiledCorr)
-  module E = EC o FS word-bytes word-eq Reg roles State (Machine.reg M) (Machine.load M) xhalted heap-base link-claim
+  module E = EC o FS word-bytes word-eq P roles State xreg (Machine.load M) xhalted heap-base link-claim
                xpc Program compile-trace find-label blk-off blk-len exec modulus
     using (external-returned)
-  module J = EJ o FS M κ tn roles word-eq xhalted heap-base link-claim xpc Program compile-trace find-label blk-off blk-len exec modulus out-is
+  module J = EJ o FS M κ tn roles xreg word-eq xhalted heap-base link-claim xpc Program compile-trace find-label blk-off blk-len exec modulus out-is
     using (Owed; joint)
-  module X = EX o FS M κ tn roles word-eq xhalted heap-base arg-is sp-is saved dst-own arg-dst window align limit owned below
+  module X = EX o FS M κ tn roles xreg word-eq xhalted heap-base sp-is saved window align limit owned below
     using (module Caller)
-  module AAo = AA FS M κ tn roles word-eq xhalted heap-base arg-is using (argument-asked)
+  module AAo = AA FS M κ tn roles xreg word-eq xhalted heap-base using (argument-asked)
   module RLo = RL o FS word-bytes word-eq using (RunLow; sigop-gated; sigop-decodes)
 open CFC using (HeapView; enc-sv)
 open CCC using (CompiledCorr)
-open import Once.Adequacy.ArchCorrectness.FlatCore.ExternalMove M κ roles using (Moved; module Moved)
+open import Once.Adequacy.ArchCorrectness.FlatCore.ExternalMove M κ roles xreg using (Moved; module Moved)
 
 ty : BTy → Type
 ty = S.⌜_⌝ {0}
@@ -161,7 +160,7 @@ private
 
 module _ {hv : HeapView} {prog fs} {s s₁ : State} {X} {b : BTy} (si : SigOpInfo X (ty b)) {halt : State → State} {reached : Maybe Callee}
   (rl  : RLo.RunLow prog fs) (run : LocState.halted (floc fs) ≡ false) (ftq : fetch prog (fpc fs) ≡ just (instr-sigop si))
-  (ext : External (sem si)) (cc : CompiledCorr hv prog fs s) (roomy : CFC.HeapView.hfront hv + sigop-need si * word-bytes ≤ reg s (RegRoles.sp-reg roles))
+  (ext : External (sem si)) (cc : CompiledCorr hv prog fs s) (roomy : CFC.HeapView.hfront hv + sigop-need si * word-bytes ≤ xreg s (RegRoles.sp-reg roles))
   (mv : Moved b s s₁) (st : Steps prog (fpc fs) s₁ halt)
   (meant : ∀ x → decode-at (baseA si) (readReg (regs (floc fs)) Input1) (floc fs) ≡ just x → Meant (floc fs) s₁ b si reached x) where
 
@@ -212,7 +211,7 @@ module _ {hv : HeapView} {prog fs} {s s₁ : State} {X} {b : BTy} (si : SigOpInf
     ; callee  = callee
     ; found   = found
     ; tracked = tracked
-    ; asks    = C.asks (AAo.argument-asked (CCC.CompiledCorr.dataCorr cc) C.in-ok (baseA si) C.arg-range (proj₂ D))
+    ; asks    = C.asks (AAo.argument-asked (CCC.CompiledCorr.dataCorr cc) C.in-ok (Moved.mo-arg mv) (Moved.mo-mem mv) (baseA si) C.arg-range (proj₂ D))
     ; top     = C.top
     ; corr    = cc
     ; frames  = C.frames
@@ -227,7 +226,7 @@ module _ {hv : HeapView} {prog fs} {s s₁ : State} {X} {b : BTy} (si : SigOpInf
     ; stops   = λ n → let (v , h) = halts n in
         E.external-returned prog fs s (halt s₁) si {top = C.top} ext
           (sigop-store-id si (floc fs) (cong (λ c → in-memory? (ty c)) v)) cc C.frames C.no-link
-          (record { pv-role = λ ρ {re} no ni → trans (halt-reg _) (Moved.mo-reg mv _ (dst-own (saved ρ re no ni)))
+          (record { pv-role = λ ρ {re} no ni → let (r , m , e) = saved ρ re no ni in trans (e (halt s₁)) (trans (halt-reg r) (trans (Moved.mo-reg mv m) (sym (e s))))
                   ; pv-mem  = λ a _ _ → trans (halt-mem a) (Moved.mo-mem mv a) })
           (λ e → ⊥-elim (false≢true (trans (sym (cong (λ c → ans-word (ty c)) v)) e)))
           (trans halt-set (sym (trans gated h))) halt-pc }

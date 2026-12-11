@@ -29,7 +29,7 @@ open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (RegRoles; mod
 module Once.Adequacy.ArchCorrectness.FlatCore.ExternalAnswer
   (o : CanonicalName)
   (FS : FrameSemantics)
-  {Reg : Set} (M : Machine Reg) (κ : Convention Reg) (tn : TargetNum) (roles : RegRoles Reg)
+  {Reg P : Set} (M : Machine Reg) (κ : Convention Reg) (tn : TargetNum) (roles : RegRoles P) (xreg : Machine.State M → P → ℕ)
   ⦃ slot-size-nz : NonZero (Convention.word-bytes κ) ⦄
   (word-eq : frame-word FS ≡ Convention.word-bytes κ)
   (xhalted : Machine.State M → Bool)
@@ -81,20 +81,20 @@ import Once.Adequacy.ArchCorrectness.FlatCore.CompiledCorrespondence as CC
 import Once.Adequacy.ArchCorrectness.FlatCore.FrameBounds as FB
 import Once.Adequacy.ArchCorrectness.FlatCore.ExternalCall as EC
 private
-  module CFC = FC FS word-bytes word-eq Reg roles State (Machine.reg M) (Machine.load M) xhalted heap-base
+  module CFC = FC FS word-bytes word-eq P roles State xreg (Machine.load M) xhalted heap-base
     using (HeapView; module HeapView; enc-sv; frames-of)
-  module CCC = CC o FS word-bytes word-eq Reg roles State (Machine.reg M) (Machine.load M) xhalted heap-base link-claim
+  module CCC = CC o FS word-bytes word-eq P roles State xreg (Machine.load M) xhalted heap-base link-claim
                  xpc Program compile-trace find-label blk-off blk-len exec modulus
     using (CompiledCorr)
   module FBo = FB o FS word-bytes word-eq using (In)
-  module E = EC o FS word-bytes word-eq Reg roles State (Machine.reg M) (Machine.load M) xhalted heap-base link-claim
+  module E = EC o FS word-bytes word-eq P roles State xreg (Machine.load M) xhalted heap-base link-claim
                xpc Program compile-trace find-label blk-off blk-len exec modulus
     using (answered-corr; sigop-regs-ext)
 open CFC using (HeapView; enc-sv; frames-of)
 open CFC.HeapView using (hfront)
 open CCC using (CompiledCorr)
 open FBo using (In)
-open import Once.Adequacy.ArchCorrectness.FlatCore.PreservesCaller word-bytes Reg roles State (Machine.reg M) (Machine.load M) xhalted
+open import Once.Adequacy.ArchCorrectness.FlatCore.PreservesCaller word-bytes P roles State xreg (Machine.load M) xhalted
   using (PreservesCaller)
 
 ------------------------------------------------------------------------
@@ -166,7 +166,7 @@ module _ {hv : HeapView} where
                     → Layout (Written F) b v ws → WordsAt s′ (frame-base g + j * word-bytes) ws
                     → PreservesCaller (hfront hv) (frame-base top)
                         (λ a → (frame-base g + j * word-bytes ≤ a) × (a < frame-base g + j * word-bytes + suc m * word-bytes)) s s′
-                    → (ans-word (ty b) ≡ true → Machine.reg M s′ out-reg ≡ enc-sv hv (exec-sigop-output si (floc fs)))
+                    → (ans-word (ty b) ≡ true → xreg s′ out-reg ≡ enc-sv hv (exec-sigop-output si (floc fs)))
                     → xhalted s′ ≡ (exec-sigop-halts si (floc fs) Data.Bool.∨ Data.Bool.not (sigop-gate (falloc fs) si (floc fs)))
                     → xpc s′ ≡ blk-off prog (suc (fpc fs))
                     → CompiledCorr hv prog (flat-exec-instr (instr-sigop si) prog fs) s′

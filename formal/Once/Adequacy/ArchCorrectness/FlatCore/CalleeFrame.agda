@@ -19,11 +19,13 @@ open import Once.Spec.ABI using (Machine; Convention; module Machine; module Con
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (RegRoles; module RegRoles; role-out; role-in1)
 
+import Once.Adequacy.ArchCorrectness.FlatCore.ExternalMove
+
 module Once.Adequacy.ArchCorrectness.FlatCore.CalleeFrame
-  {Reg : Set} (M : Machine Reg) (κ : Convention Reg) (tn : TargetNum) (roles : RegRoles Reg)
+  {Reg P : Set} (M : Machine Reg) (κ : Convention Reg) (tn : TargetNum) (roles : RegRoles P) (xreg : Machine.State M → P → ℕ)
   (xhalted : Machine.State M → Bool)
-  (sp-is    : RegRoles.sp-reg roles ≡ Convention.sp κ)
-  (saved    : ∀ ρ → RegRoles.Realised roles ρ → ¬ (ρ ≡ role-out) → ¬ (ρ ≡ role-in1) → RegRoles.reg-of roles ρ ∈ Convention.preserved κ)
+  (sp-is    : ∀ s → xreg s (RegRoles.sp-reg roles) ≡ Machine.reg M s (Convention.sp κ))
+  (saved    : Once.Adequacy.ArchCorrectness.FlatCore.ExternalMove.Saved M κ roles xreg)
   -- the program's memory reaches from 0 to `limit` (the stack's region)
   (limit    : ℕ)
   (owned    : ∀ {a} → a ≤ limit → Machine.Owned M a)
@@ -38,7 +40,7 @@ open import Relation.Binary.PropositionalEquality.Core using (refl; sym; trans; 
 open Machine M
 open Convention κ
 open Call M κ tn using (Frame; module Frame; _∈ʷ_; stack-window; dst-window)
-open import Once.Adequacy.ArchCorrectness.FlatCore.PreservesCaller word-bytes Reg roles State reg load xhalted
+open import Once.Adequacy.ArchCorrectness.FlatCore.PreservesCaller word-bytes P roles State xreg load xhalted
   using (PreservesCaller; CallerWord)
 
 -- a caller's word is not in the callee's stack window
@@ -53,13 +55,13 @@ frame-preserves : ∀ {b} {front top} s s′ → Frame b s s′
                 → front + stack-words * word-bytes ≤ reg s sp → reg s sp ≤ top → top ≤ limit
                 → PreservesCaller front top (λ a → a ∈ʷ dst-window b s) s s′
 frame-preserves {b} {front} {top} s s′ fr rm st tl = record
-  { pv-role = λ ρ {re} no ni → Frame.regs fr _ (saved ρ re no ni)
+  { pv-role = λ ρ {re} no ni → let (r , m , e) = saved ρ re no ni in trans (e s′) (trans (Frame.regs fr r m) (sym (e s)))
   ; pv-mem  = λ a cw nd → Frame.memory fr a (proj₁ cw) (owned (≤-trans (in-top a (proj₂ cw)) tl)) (apart s rm (cw′ cw)) nd
   }
   where
     spr = RegRoles.sp-reg roles
-    cw′ : ∀ {a} → CallerWord front (reg s spr) top a → CallerWord front (reg s sp) top a
-    cw′ {a} = subst (λ r → CallerWord front (reg s r) top a) sp-is
+    cw′ : ∀ {a} → CallerWord front (xreg s spr) top a → CallerWord front (reg s sp) top a
+    cw′ {a} = subst (λ q → CallerWord front q top a) (sp-is s)
     in-top : ∀ a → _ → a ≤ top
     in-top a (inj₁ lt)      = ≤-trans (<⇒≤ lt) (≤-trans (m+n≤o⇒m≤o front rm) st)
     in-top a (inj₂ (_ , u)) = u

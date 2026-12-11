@@ -78,7 +78,10 @@ open FS64.C.FlatCorrespondence using (HeapView; module HeapView)
 
 import Once.Adequacy.ArchCorrectness.FlatCore.ExternalOwed as EO
 import Once.Adequacy.ArchCorrectness.FlatCore.RunLow as RL
-open import Once.Adequacy.ArchCorrectness.FlatCore.ExternalMove machine sysv-x86-64 x86-64-roles using (Moved)
+private
+  xreg : X.State → Reg → ℕ
+  xreg s r = X.readReg (X.State.regs s) r
+open import Once.Adequacy.ArchCorrectness.FlatCore.ExternalMove machine sysv-x86-64 x86-64-roles xreg using (Moved; Saved)
 open RL o FS slot-size word-eq using (RunLow)
 open FlatMachine {FS} using (FlatState; fetch; flat-exec-instr; module FlatState)
 open FlatState using (floc; fpc)
@@ -95,21 +98,20 @@ private
   preserved-not-dst (there (there (there (there (there (there (there ())))))))     refl
 
   -- the roles a call keeps are callee-saved registers
-  saved : ∀ ρ → Once.Adequacy.ArchCorrectness.FlatCore.RegRoles.RegRoles.Realised x86-64-roles ρ → ¬ (ρ ≡ role-out) → ¬ (ρ ≡ role-in1)
-        → Once.Adequacy.ArchCorrectness.FlatCore.RegRoles.RegRoles.reg-of x86-64-roles ρ ∈ Once.Spec.ABI.Convention.preserved sysv-x86-64
-  saved role-sp   _ _ _ = here refl
-  saved role-clos _ _ _ = there (there (there (here refl)))
-  saved role-heap _ _ _ = there (there (there (there (there (there (here refl))))))
+  saved : Saved
+  saved role-sp   _ _ _ = rsp , here refl , λ _ → refl
+  saved role-clos _ _ _ = r12 , there (there (there (here refl))) , λ _ → refl
+  saved role-heap _ _ _ = r15 , there (there (there (there (there (there (here refl)))))) , λ _ → refl
   saved role-out  _ n _ = ⊥-elim (n refl)
   saved role-in1  _ _ n = ⊥-elim (n refl)
-  saved (role-gp zero) _ _ _                   = there (there (there (there (here refl))))
-  saved (role-gp (suc zero)) _ _ _             = there (there (there (there (there (here refl)))))
-  saved (role-gp (suc (suc zero))) _ _ _       = there (here refl)
-  saved (role-gp (suc (suc (suc k)))) _ _ _    = there (there (here refl))
+  saved (role-gp zero) _ _ _                   = r13 , there (there (there (there (here refl)))) , λ _ → refl
+  saved (role-gp (suc zero)) _ _ _             = r14 , there (there (there (there (there (here refl))))) , λ _ → refl
+  saved (role-gp (suc (suc zero))) _ _ _       = rbx , there (here refl) , λ _ → refl
+  saved (role-gp (suc (suc (suc k)))) _ _ _    = rbp , there (there (here refl)) , λ _ → refl
 
-module Owed64 = EO o FS machine sysv-x86-64 (arch-numerics x86-64) x86-64-roles word-eq X.State.halted X.heap-base FS64.x86-64-link-claim
+module Owed64 = EO o FS machine sysv-x86-64 (arch-numerics x86-64) x86-64-roles xreg word-eq X.State.halted X.heap-base FS64.x86-64-link-claim
   X.State.pc XS.Program compile-trace X.find-label blk-off blk-len X.exec X.W.modulus
-  refl refl refl saved preserved-not-dst (λ ()) refl align-eq
+  (λ _ → refl) (λ _ → refl) saved refl align-eq
   (RuntimeContract.stack-upper x86-64-runtime) (λ le → inj₁ (z≤n , le)) in-stack
   using (Steps; module Steps; external)
 open Owed64 using (Steps; external)
@@ -169,8 +171,8 @@ private
   one-past false sym s = +-comm 1 (X.State.pc s)
 
   moved-at : ∀ d {b s} → (place b ≡ by-ref → d ≡ true) → Moved b s (pre-at d s)
-  moved-at true  {s = s} r = record { mo-reg = rsi-only (X.State.regs s) _ ; mo-mem = λ _ → refl ; mo-dst = λ _ → refl }
-  moved-at false         r = record { mo-reg = λ _ _ → refl ; mo-mem = λ _ → refl ; mo-dst = λ ref → ⊥-elim (no (r ref)) }
+  moved-at true  {s = s} r = record { mo-reg = λ {r} m → rsi-only (X.State.regs s) _ r (preserved-not-dst m) ; mo-arg = refl ; mo-mem = λ _ → refl ; mo-dst = λ _ → refl }
+  moved-at false         r = record { mo-reg = λ _ → refl ; mo-arg = refl ; mo-mem = λ _ → refl ; mo-dst = λ ref → ⊥-elim (no (r ref)) }
     where no : false ≡ true → ⊥
           no ()
 
