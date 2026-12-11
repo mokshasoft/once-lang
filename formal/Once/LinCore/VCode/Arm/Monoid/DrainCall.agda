@@ -68,8 +68,8 @@ module DC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                (bh  : blockAt bl 0 ≡ just (vblock (CaseCode.cl₀ wE wC c z ∷ []) (CaseCode.headC wE wC c z)))
                (bc  : blockAt bl 1 ≡ just (vblock (CaseCode.cl₁ wE wC c z ∷ CaseCode.f₁ wE wC c z ∷ []) (CaseCode.consC wE wC c z)))
                (bu  : blockAt bl 2 ≡ just (vblock (CaseCode.cl₂ wE wC c z ∷ CaseCode.f₂ wE wC c z ∷ []) (CaseCode.contC wE wC c z)))
-               (bd  : blockAt bl 3 ≡ just (vblock (CaseCode.cl₃ wE wC c z ∷ CaseCode.f₃ wE wC c z ∷ []) (CaseCode.drainC wE wC c z)))
-               (beU : blockAt bl 4 ≡ just (vblock (CaseCode.f₄ wE wC c z ∷ CaseCode.l₄ wE wC c z ∷ []) (CaseCode.endUC wE wC c z)))
+               (bd  : blockAt bl 4 ≡ just (vblock (CaseCode.cl₃ wE wC c z ∷ CaseCode.f₃ wE wC c z ∷ []) (CaseCode.drainC wE wC c z)))
+               (beU : blockAt bl 3 ≡ just (vblock (CaseCode.f₄ wE wC c z ∷ CaseCode.l₄ wE wC c z ∷ []) (CaseCode.endUC wE wC c z)))
                (beZ : blockAt bl 5 ≡ just (vblock (CaseCode.f₅ wE wC c z ∷ CaseCode.l₅ wE wC c z ∷ []) (CaseCode.endZC wE wC c z)))
                (bn  : blockAt bl 6 ≡ just (vblock [] (CaseCode.nilC wE wC c z))) where
     open CaseCode wE wC c z
@@ -136,8 +136,8 @@ module DC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
               (bh  : blockAt (VFun.blocks F) 0 ≡ just (vblock (CaseCode.cl₀ wE wC c z ∷ []) (CaseCode.headC wE wC c z)))
               (bc  : blockAt (VFun.blocks F) 1 ≡ just (vblock (CaseCode.cl₁ wE wC c z ∷ CaseCode.f₁ wE wC c z ∷ []) (CaseCode.consC wE wC c z)))
               (bu  : blockAt (VFun.blocks F) 2 ≡ just (vblock (CaseCode.cl₂ wE wC c z ∷ CaseCode.f₂ wE wC c z ∷ []) (CaseCode.contC wE wC c z)))
-              (bd  : blockAt (VFun.blocks F) 3 ≡ just (vblock (CaseCode.cl₃ wE wC c z ∷ CaseCode.f₃ wE wC c z ∷ []) (CaseCode.drainC wE wC c z)))
-              (beU : blockAt (VFun.blocks F) 4 ≡ just (vblock (CaseCode.f₄ wE wC c z ∷ CaseCode.l₄ wE wC c z ∷ []) (CaseCode.endUC wE wC c z)))
+              (bd  : blockAt (VFun.blocks F) 4 ≡ just (vblock (CaseCode.cl₃ wE wC c z ∷ CaseCode.f₃ wE wC c z ∷ []) (CaseCode.drainC wE wC c z)))
+              (beU : blockAt (VFun.blocks F) 3 ≡ just (vblock (CaseCode.f₄ wE wC c z ∷ CaseCode.l₄ wE wC c z ∷ []) (CaseCode.endUC wE wC c z)))
               (beZ : blockAt (VFun.blocks F) 5 ≡ just (vblock (CaseCode.f₅ wE wC c z ∷ CaseCode.l₅ wE wC c z ∷ []) (CaseCode.endZC wE wC c z)))
               (bn  : blockAt (VFun.blocks F) 6 ≡ just (vblock [] (CaseCode.nilC wE wC c z))) where
 

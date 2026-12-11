@@ -54,7 +54,7 @@ module Case (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F ,
     sc-entry : ∀ c z → Sc S₀ (VFun.params (F c z)) (VFun.entry (F c z))
     sc-entry c z = ⟨ sub-++ʳ (Data.List.upTo wE) ⟩ , ⟨ (λ _ ()) ⟩
 
-    -- ★ the blocks: the head, the cons, the unit's side, the drain, the two ends, the nil
+    -- ★ the blocks: the head, the cons, the unit's side, the end without a zero, the drain, the end at one, the nil
     blk : ∀ l c z {b} → blockAt (VFun.blocks (F c z)) l ≡ just b → Sc S₀ (VBlock.params b ++ S₀ l) (VBlock.body b)
     blk 0 c z refl = mn 1 (1 ∷ []) refl , (⟨ (λ _ ()) ⟩ , ⟨ (λ _ ()) ⟩) , (⟨ sb (1 ∷ 1 ∷ []) (1 ∷ []) refl ⟩ , ⟨ (λ _ ()) ⟩)
     blk 1 c z refl =
@@ -68,13 +68,13 @@ module Case (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F ,
       , (mn 8 (8 ∷ 7 ∷ 5 ∷ 6 ∷ []) refl
         , (⟨ sb (6 ∷ 7 ∷ []) (8 ∷ 7 ∷ 5 ∷ 6 ∷ []) refl ⟩ , ⟨ (λ _ ()) ⟩)
         , (⟨ sb (8 ∷ 6 ∷ []) (8 ∷ 7 ∷ 5 ∷ 6 ∷ []) refl ⟩ , ⟨ (λ _ ()) ⟩)))
-    blk 3 c z refl =
+    blk 4 c z refl =
       ⟨ sb (9 ∷ []) (9 ∷ 10 ∷ []) refl ⟩
       , (⟨ sb (9 ∷ []) (11 ∷ 9 ∷ 10 ∷ []) refl ⟩
       , (mn 12 (12 ∷ 11 ∷ 9 ∷ 10 ∷ []) refl
         , (⟨ sb (10 ∷ 11 ∷ []) (12 ∷ 11 ∷ 9 ∷ 10 ∷ []) refl ⟩ , ⟨ (λ _ ()) ⟩)
         , (⟨ sb (12 ∷ 10 ∷ []) (12 ∷ 11 ∷ 9 ∷ 10 ∷ []) refl ⟩ , ⟨ (λ _ ()) ⟩)))
-    blk 4 c z refl = ⟨ sb (13 ∷ 14 ∷ []) (13 ∷ 14 ∷ []) refl ⟩ , (⟨ (λ _ ()) ⟩ , ⟨ (λ _ ()) ⟩)
+    blk 3 c z refl = ⟨ sb (13 ∷ 14 ∷ []) (13 ∷ 14 ∷ []) refl ⟩ , (⟨ (λ _ ()) ⟩ , ⟨ (λ _ ()) ⟩)
     blk 5 c z refl = ⟨ sb (15 ∷ 16 ∷ []) (15 ∷ 16 ∷ []) refl ⟩ , (⟨ (λ _ ()) ⟩ , ⟨ sb (17 ∷ []) (17 ∷ 15 ∷ 16 ∷ []) refl ⟩)
     blk 6 c z refl = ⟨ (λ _ ()) ⟩ , ⟨ sb (18 ∷ []) (18 ∷ []) refl ⟩
     blk (suc (suc (suc (suc (suc (suc (suc l))))))) c z ()
@@ -91,8 +91,8 @@ module Case (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F ,
     uniq c z = cong₂ _∧_ (uniq-nm (1 ∷ []))
                  (cong₂ _∧_ (uniq-nm (2 ∷ 3 ∷ []))
                    (cong₂ _∧_ (uniq-nm (5 ∷ 6 ∷ []))
-                     (cong₂ _∧_ (uniq-nm (9 ∷ 10 ∷ []))
-                       (cong₂ _∧_ (uniq-nm (13 ∷ 14 ∷ []))
+                     (cong₂ _∧_ (uniq-nm (13 ∷ 14 ∷ []))
+                       (cong₂ _∧_ (uniq-nm (9 ∷ 10 ∷ []))
                          (cong₂ _∧_ (uniq-nm (15 ∷ 16 ∷ [])) refl)))))
 
     -- ★ the jumps' targets

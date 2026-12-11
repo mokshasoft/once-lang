@@ -6,6 +6,10 @@
 -- tail; nil is false (the unit). Owned: the drain loop.
 --
 -- Expected: exit 12 (bits: [] 0, all false 0, a true first 4, a true last 8)
+-- report: fold main/effApp.1/num.0/pair.0/num.0/pair.0/num.0/pair.0/app.1/app.0 owned forward-monoid(or, zero=true)
+-- report: fold main/effApp.1/num.0/pair.0/num.0/pair.0/num.0/pair.1/num.0/pair.1/app.1/app.0 owned forward-monoid(or, zero=true)
+-- report: fold main/effApp.1/num.0/pair.0/num.0/pair.1/num.0/pair.1/app.1/app.0 owned forward-monoid(or, zero=true)
+-- report: fold main/effApp.1/num.0/pair.1/num.0/pair.1/app.1/app.0 owned forward-monoid(or, zero=true)
 
 import I.Linux.Syscalls as S
 

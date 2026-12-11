@@ -6,6 +6,8 @@
 -- (It is "some false": false -> true, true -> the tail, nil false.)
 --
 -- Expected: exit 2 (bits: [true, true] 0, [true, false] 2)
+-- report: fold main/effApp.1/num.0/pair.0/app.1/app.0 owned general(case arm not the tail or its own head)
+-- report: fold main/effApp.1/num.0/pair.1/num.0/pair.1/app.1/app.0 owned general(case arm not the tail or its own head)
 
 import I.Linux.Syscalls as S
 

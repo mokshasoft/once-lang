@@ -7,6 +7,10 @@
 -- the list after a false walked to its last cell and the list freed whole.
 --
 -- Expected: exit 3 (bits: [] 1, all true 2, a false first 0, a false last 0)
+-- report: fold main/effApp.1/num.0/pair.0/num.0/pair.0/num.0/pair.0/app.1/app.0 owned forward-monoid(and, zero=false)
+-- report: fold main/effApp.1/num.0/pair.0/num.0/pair.0/num.0/pair.1/num.0/pair.1/app.1/app.0 owned forward-monoid(and, zero=false)
+-- report: fold main/effApp.1/num.0/pair.0/num.0/pair.1/num.0/pair.1/app.1/app.0 owned forward-monoid(and, zero=false)
+-- report: fold main/effApp.1/num.0/pair.1/num.0/pair.1/app.1/app.0 owned forward-monoid(and, zero=false)
 
 import I.Linux.Syscalls as S
 

@@ -642,7 +642,7 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
   monoidFold-ok j wE wC (mfold -[1+ n ] (g-lit _) s hf) w o =
     (tt , (tt , tt)) , (tt ∷ (o , (tt , (tt , tt))) ∷ (w , tt) ∷ (tt , (o , tt)) ∷ [])
   monoidFold-ok j wE wC (mcase c z) w _ =
-    tt , (tt ∷ (tt , tt) ∷ (tt , (tt , tt)) ∷ (tt , (tt , tt)) ∷ (w , tt) ∷ (w , (tt , tt)) ∷ (tt , tt) ∷ [])
+    tt , (tt ∷ (tt , tt) ∷ (tt , (tt , tt)) ∷ (w , tt) ∷ (tt , (tt , tt)) ∷ (w , (tt , tt)) ∷ (tt , tt) ∷ [])
 
   private
     sum-opK : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (alg : Tm Γ′ E (LF∙ F A) A) → CIn (blockᴵ (kfold {at = pa} ds′ F alg))

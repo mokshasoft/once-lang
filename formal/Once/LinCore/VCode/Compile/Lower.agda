@@ -719,8 +719,8 @@ module Lowering (U : Univ)
   -- the other tag, the folded tail) as THE DRAIN LOOP: no accumulator (the cells walked hold only the unit), a
   -- branch on each cell's head tag; at the zero the rest only walked to its last cell (the list is freed whole
   -- anyway, D633), and the answer the zero; at the end without one, the nil's tag. Blocks: 0 the head, 1 the
-  -- cons (the head's tag tested), 2 the unit's side (the link), 3 the drain, 4 the end without a zero (to the
-  -- nil), 5 the end at a zero, 6 the nil. Its parameters the environment's words (unread), then the list.
+  -- cons (the head's tag tested), 2 the unit's side (the link), 3 the end without a zero (to the nil), 4 the
+  -- drain, 5 the end at a zero, 6 the nil. Its parameters the environment's words (unread), then the list.
   module CaseCode (wE wC : ℕ) (c z : Bool) where
     x cl₀ cl₁ f₁ h₁ cl₂ f₂ p₂ n₂ cl₃ f₃ p₃ n₃ f₄ l₄ f₅ l₅ r₅ r₆ : ℕ
     x = wE ; cl₀ = wE + 1
@@ -732,7 +732,7 @@ module Lowering (U : Univ)
     r₆ = wE + 18
 
     headL consL contL drainL endUL endZL nilL : ℕ
-    headL = 0 ; consL = 1 ; contL = 2 ; drainL = 3 ; endUL = 4 ; endZL = 5 ; nilL = 6
+    headL = 0 ; consL = 1 ; contL = 2 ; endUL = 3 ; drainL = 4 ; endZL = 5 ; nilL = 6
 
     -- where the cons block's branch goes at the tag 0, and at the other: the zero's side the drain
     l₀Of l₁Of : Bool → ℕ
@@ -752,8 +752,10 @@ module Lowering (U : Univ)
     nilC   = vtag r₆ (tagN c) ⨾ ret (r₆ ∷ [])
 
     blocks : List (VBlock ℕ)
+    -- (each loop's exit laid out next: the rotated branch falls into it, its back edge the branch, as the
+    -- hand's `jnz 1b`/`jnz 3b`; the cons block falls into the unit's side)
     blocks = vblock (cl₀ ∷ []) headC ∷ vblock (cl₁ ∷ f₁ ∷ []) consC ∷ vblock (cl₂ ∷ f₂ ∷ []) contC
-           ∷ vblock (cl₃ ∷ f₃ ∷ []) drainC ∷ vblock (f₄ ∷ l₄ ∷ []) endUC ∷ vblock (f₅ ∷ l₅ ∷ []) endZC
+           ∷ vblock (f₄ ∷ l₄ ∷ []) endUC ∷ vblock (cl₃ ∷ f₃ ∷ []) drainC ∷ vblock (f₅ ∷ l₅ ∷ []) endZC
            ∷ vblock [] nilC ∷ []
 
   caseFoldFun : ℕ → ℕ → ℕ → Bool → Bool → VFun ℕ

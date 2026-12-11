@@ -5,6 +5,8 @@
 -- `Unit + Unit` is no constant: the general fold.
 --
 -- Expected: exit 2 (bits: from false over [true] 0, from true over [true] 2)
+-- report: fold main/effApp.1/num.0/pair.0/app.1/app.0/app.0/lam.0 owned general(nil not a constant)
+-- report: fold main/effApp.1/num.0/pair.1/num.0/pair.1/app.1/app.0/app.0/lam.0 owned general(nil not a constant)
 
 import I.Linux.Syscalls as S
 
