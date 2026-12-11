@@ -427,7 +427,7 @@ stated over the op as a variable, never by comparing two spellings of `monoidFol
 ## 5. The arm, and the early exit at a left zero
 
 `VLower.monoidFoldFun j wE wC own m` replaces `sumFoldFun`. Its cons block is built from the op form:
-`opIns e hFirst` ↦ `vld h cl consHead ⨾ vop s …` `opIns e hFirst` ↦ `vld h cl consHead ⨾ vop s …` (with `g = const k`: the literal made once at the entry
+`opIns e hFirst` ↦ `vld h cl consHead ⨾ vop s …` (with `g = const k`: the literal made once at the entry
 (`genEntry`), in a name of its own, live through the loop and not a block parameter: no copy a round; a load only
 where the allocator spills it); `opCase z` ↦ `vld h cl consHead ⨾ brt h …` on the tag (no new VIns, no emission change,
 monoid-target §2). Four shapes, from `own × op form`:
