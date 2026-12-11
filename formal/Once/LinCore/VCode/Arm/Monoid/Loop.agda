@@ -518,6 +518,32 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
            → stepS P (vstate frm bl (jmp l as) e m st) ≡ vstate frm bl (VBlock.body b) (sets e (VBlock.params b) ws) m st
   jmp-step frm bl st l as e m eb eg h = trans (step-run refl h) (jump-eq (vstate frm bl (jmp l as) e m st) l as eb eg)
 
+  -- ★ the chain free of a segment (`vfreec f l wC`), one step, whatever code follows: its cells freed
+  freeRun : ∀ frm bl st (wC f l : ℕ) (k : VCode ℕ) (e : Env) m i hs is h → e f ≡ just (cellPtr i) → e l ≡ just (cellPtr (lastI i is))
+          → LSeg (LocState.heapMem (Mem.loc m)) (cellPtr i) (h ∷ hs) (i ∷ is) → Cells wC (Mem.alloc m) (i ∷ is)
+          → LocState.halted (Mem.loc m) ≡ false
+          → Σ Mem λ m′ → stepS P (vstate frm bl (vfreec f l wC ⨾ k) e m st) ≡ vstate frm bl k e m′ st × Freed m m′ (i ∷ is)
+  freeRun frm bl st wC f l k e m i hs is h ef el sg C hm =
+    m₁
+    , trans (freec-step frm bl k st f l wC e m ef el hm) (cong (λ q → vstate frm bl k e q st) cr)
+    , record { f-miss = λ hl nes → freeAll-miss (b ∷ serials is) s′ (Mem.alloc m) hl nes
+             ; f-hit = λ hl m′ → freeAll-hit (b ∷ serials is) s′ (Mem.alloc m) hl m′
+             ; f-M = proj₁ AL ; f-al = proj₂ AL
+             ; f-M-miss = λ x nes → trans (sym (cong (λ a → AllocState.freed a x) (proj₂ AL))) (freeAll-mark-miss (b ∷ serials is) s′ (Mem.alloc m) x nes)
+             ; f-hlt = trans (cong LocState.halted (proj₂ HL)) hm
+             ; f-log = cong LocState.ev-log (proj₂ HL) }
+    where
+      open Once.CCC.Codegen.ChainFreeOk {FS} using (freeAll-loc; freeAll-al; freeAll-miss; freeAll-hit; freeAll-mark-miss)
+      b = serial i
+      t = serial (lastI i is)
+      s′ = Mem.loc (withI (blk t) (withO (blk b) m))
+      FA = freeAll (b ∷ serials is) s′ (Mem.alloc m)
+      m₁ = mem (proj₁ FA) (proj₂ FA)
+      cr : run (instr-free-chain wC) (withI (cellPtr (lastI i is)) (withO (cellPtr i) m)) ≡ m₁
+      cr = chain-run wC m b (serials is) t (lseg-lnk i h hs is sg) (Cells.c-live C) (Cells.c-pos C) (Cells.c-uniq C) (Cells.c-below C)
+      HL = freeAll-loc (b ∷ serials is) s′ (Mem.alloc m)
+      AL = freeAll-al (b ∷ serials is) s′ (Mem.alloc m)
+
   -- ★ the end block: two steps, to the nil block with the accumulator
   module End (frm : ℕ) (bl : List (VBlock ℕ)) (st : List (Machine.Susp {FS} {ℕ} Data.Nat._≟_ ldConst fr))
              (wC a₃ f₃ l₃ a₂ nilL : ℕ) (nb : VCode ℕ) (bn : blockAt bl nilL ≡ just (vblock (a₂ ∷ []) nb)) where
@@ -528,36 +554,16 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
            → Σ Mem λ m′ → stepsS P 2 (vstate frm bl (vfreec f₃ l₃ wC ⨾ jmp nilL (a₃ ∷ [])) e m st) ≡ vstate frm bl nb (set e a₂ acc) m′ st
                × Freed m m′ (i ∷ is)
     endRun e m {acc} i hs is h ea ef el sg C hm =
-      m₁
-      , step+ 1 (vstate frm bl (vfreec f₃ l₃ wC ⨾ jmp nilL (a₃ ∷ [])) e m st) (vstate frm bl (jmp nilL (a₃ ∷ [])) e m₁ st)
-          (trans (freec-step frm bl (jmp nilL (a₃ ∷ [])) st f₃ l₃ wC e m ef el hm) (cong (λ q → vstate frm bl (jmp nilL (a₃ ∷ [])) e q st) cr))
-          (step+ 0 (vstate frm bl (jmp nilL (a₃ ∷ [])) e m₁ st) (vstate frm bl nb (set e a₂ acc) m₁ st)
-             (jmp-step frm bl st nilL (a₃ ∷ []) e m₁ bn (trans (cong (maybe′ (λ w → maybe′ (λ ws → just (w ∷ ws)) nothing (gets e [])) nothing) ea) refl) h₁)
+      proj₁ FR
+      , step+ 1 (vstate frm bl (vfreec f₃ l₃ wC ⨾ jmp nilL (a₃ ∷ [])) e m st) (vstate frm bl (jmp nilL (a₃ ∷ [])) e (proj₁ FR) st)
+          (proj₁ (proj₂ FR))
+          (step+ 0 (vstate frm bl (jmp nilL (a₃ ∷ [])) e (proj₁ FR) st) (vstate frm bl nb (set e a₂ acc) (proj₁ FR) st)
+             (jmp-step frm bl st nilL (a₃ ∷ []) e (proj₁ FR) bn (trans (cong (maybe′ (λ w → maybe′ (λ ws → just (w ∷ ws)) nothing (gets e [])) nothing) ea) refl)
+                (Freed.f-hlt (proj₂ (proj₂ FR))))
              refl)
-      , record { f-miss = λ hl nes → trans (cong (λ L → LocState.heapMem L hl) (proj₂ HL)) (trans (sym (cong (λ L → LocState.heapMem L hl) (proj₂ HL))) (freeAll-miss′ hl nes))
-               ; f-hit = λ hl m′ → freeAll-hit′ hl m′
-               ; f-M = proj₁ AL ; f-al = proj₂ AL
-               ; f-M-miss = λ x nes → trans (sym (cong (λ a → AllocState.freed a x) (proj₂ AL))) (freeAll-mark-miss (b ∷ serials is) s′ (Mem.alloc m) x nes)
-               ; f-hlt = trans (cong LocState.halted (proj₂ HL)) hm
-               ; f-log = cong LocState.ev-log (proj₂ HL) }
+      , proj₂ (proj₂ FR)
       where
-        open Once.CCC.Codegen.ChainFreeOk {FS} using (freeAll-loc; freeAll-al; freeAll-miss; freeAll-hit; freeAll-mark-miss)
-        b = serial i
-        t = serial (lastI i is)
-        s′ = Mem.loc (withI (blk t) (withO (blk b) m))
-        FA = freeAll (b ∷ serials is) s′ (Mem.alloc m)
-        m₁ = mem (proj₁ FA) (proj₂ FA)
-        cr : run (instr-free-chain wC) (withI (cellPtr (lastI i is)) (withO (cellPtr i) m)) ≡ m₁
-        cr = chain-run wC m b (serials is) t (lseg-lnk i h hs is sg) (Cells.c-live C) (Cells.c-pos C) (Cells.c-uniq C) (Cells.c-below C)
-        HL = freeAll-loc (b ∷ serials is) s′ (Mem.alloc m)
-        AL = freeAll-al (b ∷ serials is) s′ (Mem.alloc m)
-        h₁ : LocState.halted (Mem.loc m₁) ≡ false
-        h₁ = trans (cong LocState.halted (proj₂ HL)) hm
-        freeAll-miss′ : ∀ hl → All (λ x → ¬ Once.CCC.Codegen.AllocExpandRen.ref-of {FS} hl ≡ x) (b ∷ serials is)
-                      → LocState.heapMem (proj₁ FA) hl ≡ LocState.heapMem (Mem.loc m) hl
-        freeAll-miss′ hl nes = freeAll-miss (b ∷ serials is) s′ (Mem.alloc m) hl nes
-        freeAll-hit′ : ∀ hl → Once.CCC.Codegen.AllocExpandRen.ref-of {FS} hl ∈ b ∷ serials is → LocState.heapMem (proj₁ FA) hl ≡ nothing
-        freeAll-hit′ hl mm = freeAll-hit (b ∷ serials is) s′ (Mem.alloc m) hl mm
+        FR = freeRun frm bl st wC f₃ l₃ (jmp nilL (a₃ ∷ [])) e m i hs is h ef el sg C hm
 
   -- nothing freed: kept
   freed-nil : ∀ {m₀ m₁} → Kept m₀ m₁ → Freed m₀ m₁ []

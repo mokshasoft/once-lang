@@ -198,6 +198,11 @@ cellOrd (n ∷ ns) = lastN (n ∷ ns) ∷ initN (n ∷ ns)
 cellLink : ℕ
 cellLink = free-link
 
+-- (T3b S6a) a `Unit + Unit` tag's word: `false` is `inl`, 0; `true` is `inr`, 1
+tagN : Bool → ℕ
+tagN false = 0
+tagN true  = 1
+
 open Univ using (nus; cts)
 
 ------------------------------------------------------------------------
@@ -746,6 +751,51 @@ module Lowering (U : Univ)
       nilEnd (+_ zero) a k r = ret (a ∷ [])
       {-# CATCHALL #-}
       nilEnd c a k r = vlit {b = int} k c ⨾ vop s (args k a) (r ∷ []) ⨾ ret (r ∷ [])
+
+  -- ★ plan 0.159 T3b S6a (D768; bench/cata/hand/monoid-target.md §2b): a list of `Unit + Unit`'s owned fold whose
+  -- algebra is the case form (`CoreOpt.Recognise.Monoid.caseFold?`: nil the tag `c`; the head the zero `z`, `z`;
+  -- the other tag, the folded tail) as THE DRAIN LOOP: no accumulator (the cells walked hold only the unit), a
+  -- branch on each cell's head tag; at the zero the rest only walked to its last cell (the list is freed whole
+  -- anyway, D633), and the answer the zero; at the end without one, the nil's tag. Blocks: 0 the head, 1 the
+  -- cons (the head's tag tested), 2 the unit's side (the link), 3 the drain, 4 the end without a zero (to the
+  -- nil), 5 the end at a zero, 6 the nil. Its parameters the environment's words (unread), then the list.
+  module CaseCode (wE wC : ℕ) (c z : Bool) where
+    x cl₀ cl₁ f₁ h₁ cl₂ f₂ p₂ n₂ cl₃ f₃ p₃ n₃ f₄ l₄ f₅ l₅ r₅ r₆ : ℕ
+    x = wE ; cl₀ = wE + 1
+    cl₁ = wE + 2 ; f₁ = wE + 3 ; h₁ = wE + 4
+    cl₂ = wE + 5 ; f₂ = wE + 6 ; p₂ = wE + 7 ; n₂ = wE + 8
+    cl₃ = wE + 9 ; f₃ = wE + 10 ; p₃ = wE + 11 ; n₃ = wE + 12
+    f₄ = wE + 13 ; l₄ = wE + 14
+    f₅ = wE + 15 ; l₅ = wE + 16 ; r₅ = wE + 17
+    r₆ = wE + 18
+
+    headL consL contL drainL endUL endZL nilL : ℕ
+    headL = 0 ; consL = 1 ; contL = 2 ; drainL = 3 ; endUL = 4 ; endZL = 5 ; nilL = 6
+
+    -- where the cons block's branch goes at the tag 0, and at the other: the zero's side the drain
+    l₀Of l₁Of : Bool → ℕ
+    l₀Of z′ = if z′ then contL else drainL
+    l₁Of z′ = if z′ then drainL else contL
+
+    entryC headC consC contC drainC endUC endZC nilC : VCode ℕ
+    entryC = jmp headL (x ∷ [])
+    -- (D630) the head only tests the node; (D633) the first cell rides along, for the end's one free
+    headC  = brt cl₀ nilL [] consL (cl₀ ∷ cl₀ ∷ [])
+    consC  = vld h₁ cl₁ consHead ⨾ brt h₁ (l₀Of z) (cl₁ ∷ f₁ ∷ []) (l₁Of z) (cl₁ ∷ f₁ ∷ [])
+    -- (the cell kept as the previous before its link is loaded, as the op form's loop)
+    contC  = vmov p₂ cl₂ ⨾ vld n₂ cl₂ cellLink ⨾ brt n₂ endUL (f₂ ∷ p₂ ∷ []) consL (n₂ ∷ f₂ ∷ [])
+    drainC = vmov p₃ cl₃ ⨾ vld n₃ cl₃ cellLink ⨾ brt n₃ endZL (f₃ ∷ p₃ ∷ []) drainL (n₃ ∷ f₃ ∷ [])
+    endUC  = vfreec f₄ l₄ wC ⨾ jmp nilL []
+    endZC  = vfreec f₅ l₅ wC ⨾ vtag r₅ (tagN z) ⨾ ret (r₅ ∷ [])
+    nilC   = vtag r₆ (tagN c) ⨾ ret (r₆ ∷ [])
+
+    blocks : List (VBlock ℕ)
+    blocks = vblock (cl₀ ∷ []) headC ∷ vblock (cl₁ ∷ f₁ ∷ []) consC ∷ vblock (cl₂ ∷ f₂ ∷ []) contC
+           ∷ vblock (cl₃ ∷ f₃ ∷ []) drainC ∷ vblock (f₄ ∷ l₄ ∷ []) endUC ∷ vblock (f₅ ∷ l₅ ∷ []) endZC
+           ∷ vblock [] nilC ∷ []
+
+  caseFoldFun : ℕ → ℕ → ℕ → Bool → Bool → VFun ℕ
+  caseFoldFun j wE wC c z = mkFun (e-fn (nameOf j)) (Data.List.upTo wE ++ wE ∷ []) (CaseCode.entryC wE wC c z , st (wE + 19) (CaseCode.blocks wE wC c z))
 
   -- ★ plan 0.159 T3b S2 (D768): a fold block's function, by its key's verdict (`verdictOf`): the arm
   -- where it is `forward-monoid`, else the image's code (D695: top level, so a proof names it)
