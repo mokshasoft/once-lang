@@ -92,6 +92,14 @@ open Call M κ tn using (F; Asks; Post; Callee; _⊩ᵃ_∋_; _∈ʷ_)
 open RegRoles roles using (reg-of)
 open import Once.Adequacy.CPU.Callees using (called)
 
+open import Once.Adequacy.ArchCorrectness.FlatCore.ExternalMeant FS M κ tn using (Meant; module Meant)
+open import Once.Adequacy.SpecInterp using (fromB)
+open import Once.Spec.Float.Encoding using (encode)
+open import Once.Spec.Float.Value using (fitV)
+open import Once.Metatheory.Float.Range using (fitV-idem)
+open import Once.Type using (fits-int; fits-float)
+open import Once.Spec.ABI.Layout using (l-int; l-float)
+open import Data.Sum.Base using (inj₁; inj₂)
 import Once.Adequacy.ArchCorrectness.FlatCore.ExternalJoint as EJ
 import Once.Adequacy.ArchCorrectness.FlatCore.ExternalCaller as EX
 import Once.Adequacy.ArchCorrectness.FlatCore.ExternalCall as EC
@@ -121,23 +129,6 @@ open import Once.Adequacy.ArchCorrectness.FlatCore.ExternalMove M κ roles using
 
 ty : BTy → Type
 ty = S.⌜_⌝ {0}
-
--- THE DECLARATION'S HALF: at the SigOp `si`, its argument `x`, the CPU at `s₁`
--- reaching the callee `reached`
-record Meant (hv : HeapView) (fs : FlatState) (s₁ : State) {X} (b : BTy) (si : SigOpInfo X (ty b)) (reached : Maybe Callee) (x : ⟦ X ⟧) : Set₁ where
-  open AE FS M κ tn (enc-sv hv) (λ _ → refl) (λ _ → refl) (λ _ → refl) using (stored)
-  field
-    -- it is declared: its callee is reached, and tracks its meaning
-    meaning : NotEmpty b → ⟦ b ⟧ᵇ
-    callee  : Callee
-    found   : reached ≡ just callee
-    tracked : Asks (baseOf X (baseA si)) b s₁ (valOf F X (baseA si) x) → Post b s₁ meaning (callee s₁)
-    -- the abstract machine answers that meaning, as the target reads it
-    scalar  : ∀ p {w} → notEmpty? b ≡ yes p → place b ≡ in-reg → Layout (Written F) b (readAt tn b (meaning p)) (just w ∷ []) → w ≡ enc-sv hv (exec-sigop-output si (floc fs))
-    answer  : ∀ p → notEmpty? b ≡ yes p → place b ≡ by-ref → sigop-answer si (floc fs) ≡ just (stored b (readAt tn b (meaning p)))
-    -- …or halts, when there is no answer
-    runs    : NotEmpty b → exec-sigop-halts si (floc fs) ≡ false
-    halts   : ¬ NotEmpty b → (b ≡ S.void) × (exec-sigop-halts si (floc fs) ≡ true)
 
 -- THE TARGET: how its call moves the machine
 record Steps (prog : AbstractTrace) (pc : ℕ) (s₁ : State) (halt : State → State) : Set where
@@ -172,7 +163,7 @@ module _ {hv : HeapView} {prog fs} {s s₁ : State} {X} {b : BTy} (si : SigOpInf
   (rl  : RLo.RunLow prog fs) (run : LocState.halted (floc fs) ≡ false) (ftq : fetch prog (fpc fs) ≡ just (instr-sigop si))
   (ext : External (sem si)) (cc : CompiledCorr hv prog fs s) (roomy : CFC.HeapView.hfront hv + sigop-need si * word-bytes ≤ reg s (RegRoles.sp-reg roles))
   (mv : Moved b s s₁) (st : Steps prog (fpc fs) s₁ halt)
-  (meant : ∀ x → decode-at (baseA si) (readReg (regs (floc fs)) Input1) (floc fs) ≡ just x → Meant hv fs s₁ b si reached x) where
+  (meant : ∀ x → decode-at (baseA si) (readReg (regs (floc fs)) Input1) (floc fs) ≡ just x → Meant (floc fs) s₁ b si reached x) where
 
   private
     module C = X.Caller {hv} {prog} {fs} {s} {s₁} {X} {b} si rl run ftq ext (CCC.CompiledCorr.dataCorr cc) roomy mv
@@ -181,6 +172,28 @@ module _ {hv : HeapView} {prog fs} {s s₁ : State} {X} {b : BTy} (si : SigOpInf
     x = proj₁ D
     open Meant (meant x (proj₂ D))
     open Steps st
+
+    module A = AE FS M κ tn (enc-sv hv) (λ _ → refl) (λ _ → refl) (λ _ → refl) using (stored)
+
+    -- an interpretation's value, read at the target, is stored as it is
+    stored-read : ∀ c (v : ⟦ c ⟧ᵇ) → fromB tn c (readAt tn c v) ≡ A.stored c (readAt tn c v)
+    stored-read S.unit    v        = refl
+    stored-read S.void    v        = refl
+    stored-read S.int     v        = refl
+    stored-read S.float   v        = cong (encode F) (fitV-idem F v)
+    stored-read (c S.* d) (x , y)  = cong₂ _,_ (stored-read c x) (stored-read d y)
+    stored-read (c S.+ d) (inj₁ x) = cong inj₁ (stored-read c x)
+    stored-read (c S.+ d) (inj₂ y) = cong inj₂ (stored-read d y)
+
+    -- a word's answer is its value's word
+    word-of : ∀ c (v : ⟦ c ⟧ᵇ) (out : StoredValue FS) {w} → (∀ f → out ≡ SV-Lit f (fromB tn c (readAt tn c v)))
+            → place c ≡ in-reg → Layout (Written F) c (readAt tn c v) (just w ∷ []) → w ≡ enc-sv hv out
+    word-of S.unit    v out e ()
+    word-of S.void    v out e ()
+    word-of S.int     v out e _ l-int          = sym (cong (enc-sv hv) (e fits-int))
+    word-of S.float   v out e _ (l-float refl) = trans (sym (stored-read S.float v)) (sym (cong (enc-sv hv) (e fits-float)))
+    word-of (_ S.* _) v out e ()
+    word-of (_ S.+ _) v out e ()
 
     gated : (exec-sigop-halts si (floc fs) Data.Bool.∨ Data.Bool.not (sigop-gate (falloc fs) si (floc fs))) ≡ exec-sigop-halts si (floc fs)
     gated = trans (cong (λ g → exec-sigop-halts si (floc fs) Data.Bool.∨ Data.Bool.not g) (RLo.sigop-gated prog fs si rl run ftq)) (or-false (exec-sigop-halts si (floc fs)))
@@ -207,10 +220,10 @@ module _ {hv : HeapView} {prog fs} {s s₁ : State} {X} {b : BTy} (si : SigOpInf
     ; kept    = C.kept
     ; next    = next
     ; goes    = λ p → trans gated (runs p)
-    ; scalar  = scalar
+    ; scalar  = λ p yp r l → word-of b (meaning p) (exec-sigop-output si (floc fs)) (scalar p yp) r l
     ; handle  = λ ref → trans (C.handle ref) (cong (enc-sv hv) (sym (output-kept b si (floc fs) ref)))
     ; buffer  = λ p yp ref e → let (f , j , a , l , d) = C.buffer-at ref e in
-                  record { frame = f ; slot = j ; address = a ; live = l ; answer = answer p yp ref ; dest = d }
+                  record { frame = f ; slot = j ; address = a ; live = l ; answer = trans (answer p yp ref) (cong just (stored-read b (meaning p))) ; dest = d }
     ; stops   = λ n → let (v , h) = halts n in
         E.external-returned prog fs s (halt s₁) si {top = C.top} ext
           (sigop-store-id si (floc fs) (cong (λ c → in-memory? (ty c)) v)) cc C.frames C.no-link
