@@ -1143,7 +1143,7 @@ du_verdictOf_2216 v0 v1 v2
                                 -> coe
                                      MAlonzo.Code.Agda.Builtin.Maybe.C_just_16
                                      (coe
-                                        MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.du_foldVerdict_916
+                                        MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.du_foldVerdict_914
                                         (coe v0) (coe v4) (coe v14) (coe v13) (coe v6) (coe v15)
                                         (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_owns_782)
                                         (coe v10))
@@ -1162,7 +1162,7 @@ du_verdictOf_2216 v0 v1 v2
                                        -> coe
                                             MAlonzo.Code.Agda.Builtin.Maybe.C_just_16
                                             (coe
-                                               MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.du_foldVerdict_916
+                                               MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.du_foldVerdict_914
                                                (coe v0) (coe v4) (coe v17) (coe v14) (coe v6)
                                                (coe v18)
                                                (coe

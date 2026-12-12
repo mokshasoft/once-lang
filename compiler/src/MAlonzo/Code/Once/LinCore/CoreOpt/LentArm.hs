@@ -367,7 +367,7 @@ du_candVerdict_1024 v0 v1 v2 v3 v4 v5
   = case coe v5 of
       C_cand_876 v6 v7 v8
         -> coe
-             MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.du_foldVerdict_916
+             MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.du_foldVerdict_914
              (coe v0) (coe v1) (coe v6) (coe v3) (coe v4) (coe v2)
              (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_borrows_784) (coe v7)
       _ -> MAlonzo.RTE.mazUnreachableError
