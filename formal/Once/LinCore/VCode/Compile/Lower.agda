@@ -801,6 +801,78 @@ module Lowering (U : Univ)
   -- (T3b S6a) the case form: the drain loop
   monoidFoldFun j wE wC (mcase c z) = caseFoldFun j wE wC c z
 
+  -- ★ plan 0.159 T3b S6b (D768; design §5, bench/cata/hand/monoid-target.md §2a): a BORROWED (lent) fold's
+  -- arms. Nothing is freed: the list stays the lender's. The function's parameters are the lent value's words
+  -- (`Image.Machine.kbfold`: the list, then the environment's words, unread), named `wE` and `0 … wE - 1`, so
+  -- every other name is the owned arm's. (The owned arm's operand order and nil's constant are `where`-local
+  -- to `monoidFoldFun`, which its proofs unfold: they are repeated here, not shared.)
+  lentArgs : Bool → ℕ → ℕ → Nm
+  lentArgs hFirst h a = if hFirst then h ∷ a ∷ [] else a ∷ h ∷ []
+
+  lentNilEnd : Sig → Bool → ℤ → ℕ → ℕ → ℕ → VCode ℕ
+  lentNilEnd s hFirst (+_ zero) a k r = ret (a ∷ [])
+  {-# CATCHALL #-}
+  lentNilEnd s hFirst c a k r = vlit {b = int} k c ⨾ vop s (lentArgs hFirst k a) (r ∷ []) ⨾ ret (r ∷ [])
+
+  -- the op form, READ-ONLY: the forward loop with no first cell kept and no free. Blocks: 0 the head
+  -- (accumulator, cell), 1 the cons (the operand taken in, the next node tested), 2 the nil.
+  module LentOpCode (wE : ℕ) (c : ℤ) (g : Gen) (s : Sig) (hFirst : Bool) where
+    x z a₀ cl₀ a₁ cl₁ h₁ n₁ r₁ a₂ k₂ r₂ : ℕ
+    x = wE ; z = wE + 1
+    a₀ = wE + 2 ; cl₀ = wE + 3
+    a₁ = wE + 4 ; cl₁ = wE + 5 ; h₁ = genNm wE g ; n₁ = wE + 8 ; r₁ = wE + 9
+    a₂ = wE + 13 ; k₂ = wE + 14 ; r₂ = wE + 15
+
+    headL consL nilL : ℕ
+    headL = 0 ; consL = 1 ; nilL = 2
+
+    entryC headC consC nilC : VCode ℕ
+    entryC = vlit {b = int} z (+_ zero) ⨾ genEntry wE g (jmp headL (z ∷ x ∷ []))
+    headC  = brt cl₀ nilL (a₀ ∷ []) consL (a₀ ∷ cl₀ ∷ [])
+    consC  = genRound wE g (vop s (lentArgs hFirst h₁ a₁) (r₁ ∷ []) ⨾ vld n₁ cl₁ cellLink
+             ⨾ brt n₁ nilL (r₁ ∷ []) consL (r₁ ∷ n₁ ∷ []))
+    nilC   = lentNilEnd s hFirst c a₂ k₂ r₂
+
+    blocks : List (VBlock ℕ)
+    blocks = vblock (a₀ ∷ cl₀ ∷ []) headC ∷ vblock (a₁ ∷ cl₁ ∷ []) consC ∷ vblock (a₂ ∷ []) nilC ∷ []
+
+  -- the case form, OUT AT THE ZERO: a branch on each cell's head tag, the zero's side the answer `z`, the
+  -- other's the next node; at nil the nil's tag. Blocks: 0 the head, 1 the cons (the tag tested), 2 the next
+  -- node, 3 the nil, 4 the zero (each loop's exit laid out next, as the hand's `jnz 1b`).
+  module LentCaseCode (wE : ℕ) (c z : Bool) where
+    x cl₀ cl₁ h₁ cl₂ n₂ r₃ cl₄ r₄ : ℕ
+    x = wE ; cl₀ = wE + 1
+    cl₁ = wE + 2 ; h₁ = wE + 3
+    cl₂ = wE + 4 ; n₂ = wE + 5
+    r₃ = wE + 6
+    cl₄ = wE + 7 ; r₄ = wE + 8
+
+    headL consL nextL nilL zeroL : ℕ
+    headL = 0 ; consL = 1 ; nextL = 2 ; nilL = 3 ; zeroL = 4
+
+    -- where the cons block's branch goes at the tag 0, and at the other
+    l₀Of l₁Of : Bool → ℕ
+    l₀Of z′ = if z′ then nextL else zeroL
+    l₁Of z′ = if z′ then zeroL else nextL
+
+    entryC headC consC nextC nilC zeroC : VCode ℕ
+    entryC = jmp headL (x ∷ [])
+    headC  = brt cl₀ nilL [] consL (cl₀ ∷ [])
+    consC  = vld h₁ cl₁ consHead ⨾ brt h₁ (l₀Of z) (cl₁ ∷ []) (l₁Of z) (cl₁ ∷ [])
+    nextC  = vld n₂ cl₂ cellLink ⨾ brt n₂ nilL [] consL (n₂ ∷ [])
+    nilC   = vtag r₃ (tagN c) ⨾ ret (r₃ ∷ [])
+    zeroC  = vtag r₄ (tagN z) ⨾ ret (r₄ ∷ [])
+
+    blocks : List (VBlock ℕ)
+    blocks = vblock (cl₀ ∷ []) headC ∷ vblock (cl₁ ∷ []) consC ∷ vblock (cl₂ ∷ []) nextC
+           ∷ vblock [] nilC ∷ vblock (cl₄ ∷ []) zeroC ∷ []
+
+  lentFoldFun : ℕ → ℕ → MonoidFold → VFun ℕ
+  lentFoldFun j wE (mfold c g s hFirst) =
+    mkFun (e-fn (nameOf j)) (wE ∷ Data.List.upTo wE) (LentOpCode.entryC wE c g s hFirst , st (wE + 18) (LentOpCode.blocks wE c g s hFirst))
+  lentFoldFun j wE (mcase c z) =
+    mkFun (e-fn (nameOf j)) (wE ∷ Data.List.upTo wE) (LentCaseCode.entryC wE c z , st (wE + 9) (LentCaseCode.blocks wE c z))
+
   -- ★ plan 0.159 T3b S2 (D768): a fold block's function, by its key's verdict (`verdictOf`): the arm
   -- where it is `forward-monoid`, else the image's code (D695: top level, so a proof names it)
   armOr : ∀ {Γ} (ds : Defs Γ) (j : ℕ) F {E A} {pa : SrcPath} (alg : Tm Γ E (LF∙ F A) A) → CIn (blockᴵ (kfold {at = pa} ds F alg))
@@ -815,10 +887,19 @@ module Lowering (U : Univ)
             → Maybe MonoidFold → VFun ℕ
   monoidFoldOr ds j F alg ev m = armOr ds j F alg ev (just (monoidVerdict m (monoidWhy ds F alg)))
 
+  -- ★ T3b S6b (D768): a lent fold block's function, by its key's verdict: the lent arm, else the image's code
+  lentArmOr : ∀ {Γ} (ds : Defs Γ) (j : ℕ) F {E A} {pa : SrcPath} (p : lentOn ≡ Data.Bool.true)
+              (alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A) → CIn (blockᴵ (kbfold {at = pa} ds F p alg))
+            → Maybe Verdict → VFun ℕ
+  lentArmOr ds j F {E} p alg ev (just (forward-monoid r)) = lentFoldFun j (wsz E) r
+  lentArmOr ds j F {pa = pa} p alg ev (just (general _))  = lowBlock j (kbfold {at = pa} ds F p alg) ev
+  lentArmOr ds j F {pa = pa} p alg ev nothing             = lowBlock j (kbfold {at = pa} ds F p alg) ev
+
   -- ★ block `j`'s function: a schema where its fold's verdict is an arm (T1 c), else the image's code.
   -- It cases on `verdictOf κ`, the value `Compile.Report` prints: the report is this choice
   blockFun : ∀ {σ} (j : ℕ) (κ : Key σ) → CIn (blockᴵ κ) → VFun ℕ
   blockFun j κ@(kfold ds F alg) ev = armOr ds j F alg ev (verdictOf κ)
+  blockFun j κ@(kbfold ds F p alg) ev = lentArmOr ds j F p alg ev (verdictOf κ)
   {-# CATCHALL #-}
   blockFun j κ ev = lowBlock j κ ev
 
