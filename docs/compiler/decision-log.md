@@ -30415,3 +30415,21 @@ with a digit, so no emitted symbol changes.
   (copy-long-list's frame-max: x86_64 10, x86_32 11, riscv64 9; the depth table certified); `tests/codegen-measure.sh`
   reads the per-arch columns.
 - **Not changed:** the Spec, the proofs, the emitted code (`stats` is a tool beside the compiler).
+
+### D783 — What the CLI runs without a theorem, declared: the branch's 75 gaps (MERGE.md §6, 2026-12-12)
+
+- **Found.** The AST dumps (0.146-linear-core-4 at 9b106bb5a against master b96cddee0, `ast-compare.py`) list 75
+  declarations of RUNS ∖ PROVED that no line of `runs-unproved.allow` covered (master: 0). None is a lowering the
+  proof should cover; each is one of:
+  - the fold report's printer (`--report`, D768): `Compile.Report`, `Recognise.Verdict`'s `show*` and parts,
+    `SourcePath.show*`, `Driver.report*`, `ImageAndFile.reportAtV`. The choice it prints is `verdictOf`, the value the
+    lowering cases on, so the proof reads it; the printing is a report, as the warnings (D123);
+  - the core dump's printer (`--dump-core`): `Core.Show`, `Driver.coreText*`, `dumpCoreᵛ`: a diagnosis, it writes
+    no file;
+  - the slot file (`--slot`) and its unchecked form: outside the proof since D775, until T5 deletes it;
+  - `--unchecked` on the default build (D780): the register lowering's file without room checks;
+  - `Driver.assemblyFlags`, the CLI's flag dispatch: structural, as the root (D353); its checked arm is
+    `assemblyAt`, which the theorem is about.
+- **Declared** by exact name (prefixes only for whole printer modules), so a later definition beside them is a gap
+  until a decision says otherwise. The census against the dump: 75 gaps, 0 undeclared. The trust base in the same
+  comparison: 49 → 24 (added: the three `Entry.host` Host contracts, D769, for approval at the master merge).
