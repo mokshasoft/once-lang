@@ -30070,7 +30070,7 @@ own SigOps.**
 - **Amends D451:** the buffer is in its own register `dst` (2nd argument register), not the return register on entry; its window is disjoint from the argument's and the stack window's; `ret = dst` on return.
 - **Frame:** `preserved = sp ∷ others` (the platform's callee-saved set; riscv64 with `gp`, `tp`); every aligned word of `Owned` memory outside the stack window (64 words below the pre-call `sp`, replacing `sigop-call-words = 5`) and the destination window is unchanged. Memory is read a word at a time at aligned addresses (a byte-granular frame would forbid the answer's own writes). `Owned` is the calling program's own memory (its region and image), not the Host's mutable state (seL4 `start` writes `once_sel4_program_tcb`/`arg`; other threads write the Host's tables). `sp` is 16-byte aligned at the call (a codegen change, approved at merge).
 - **Conventions in the target layer** (`Once.Target.<arch>.ABI`, as `arch-numerics` is): x86-64 SysV `rdi`/`rsi`/`rax`; x86-32 fastcall `ecx`/`edx`/`eax`; riscv64 LP64 `a0`/`a1`/`a0` over the whole integer file `GPR`, the model's registers embedded by `fromPhys` (`fp` = `s0`). That a real riscv64 stub keeps `gp tp s5`–`s11`, which the model lacks, rests on the S2 stub sweep, not on the model.
-- **Platform contract, not `Post`:** the environment does not end or indefinitely block the run at an operation whose answer type is inhabited (Linux `raise`/`kill` self/`pause`/SIGPIPE, seL4 `Recv`/`Wait` with no sender). The alternative, a `Spec.Trace` end "ended by the environment", is a Spec change outside this addition and is left for the user.
+- **Platform contract, not `Post`:** the environment does not end or indefinitely block the run at an operation whose answer type is inhabited (Linux `raise`/`kill` self/`pause`/SIGPIPE, seL4 `Recv`/`Wait` with no sender). The alternative, a `Spec.Trace` end "ended by the environment", was a Spec change outside this addition; the user kept the platform contract (D776).
 - **Not covered:** FFI in (a compiled export tracking its meaning, so C can call it) is the dual statement, plan 0.137's.
 - **Modules:** Spec `Once.Spec.ABI.Layout`, `Once.Spec.ABI`, `Once.Spec.ABI.Conform` (imported by `Once.Spec`); `Once.Target.{X86-64,X86-32,RiscV64}.ABI`; `Once.ABI.Laws` (outside the Spec: it uses `Float.EncodingLaws`). The old `Spec.ABI` (`PCS`, `Class`, `Loc`, `argument`, `answer`; imported only by `Once.Spec`) is gone. No postulate, `with`, renaming, hiding or `public`.
 - **Checked:** each new module and `Once/Spec.agda` exit 0 (slot-wrapped); `Once/Certified.agda` is not in the cone. `spec-import-closure` gate OK; `with-gate`, `public-gate`, `pragma-gate`, `layer-gate`, `implementation-gate` OK; `metatheory-gate` fails on the base as well (`Metatheory/EffectSoundness/World` imports `Once.Res`), unrelated.
@@ -30260,3 +30260,25 @@ with a digit, so no emitted symbol changes.
   regenerated (`Extract.Root`, `Driver`), cabal build, once-test 1033/1034 (mul-wrap.once inherited), exit tests ×3 at
   the new default (`--vcode`): all pass but `fold-long-nat`/`-noopt` on x86_64 and riscv64 (inherited, the stack meets
   the cells, exit 134 as the Host's contract allows).
+
+### D776 — Four decisions of the user on open items: the callee's stack window, the environment's end of a run, the division guard, numbering (the user, 2026-12-12)
+
+- **The external callee's stack window is per declaration** (plan 0.111 follow-up; a `Spec.ABI` change, for approval
+  at merge). Today `Frame` keeps every word of `Owned` memory outside a flat window of 64 words below the pre-call `sp`
+  (`callee-window-words`), and every room check reserves those 64 words. The number is arbitrary: too large for a
+  small microcontroller, too small for a real C library call. Instead each interpretation states, for each of its
+  operations, the stack words its callee may use; the window moves from the convention to the callee in `Conforms`,
+  and the room check before a call asks exactly that operation's need. Alternatives not taken: a separate host stack
+  (a second stack the platform must provide; more trusted state), keeping the flat window.
+- **The environment ending or blocking a run at an operation whose answer type is inhabited stays a platform-contract
+  clause** (Linux `raise`/`kill` self/`pause`/SIGPIPE, seL4 `Recv`/`Wait` with no sender). No `Spec.Trace` end
+  "ended by the environment". This closes D767's open item: the clause is a named part of the trusted platform
+  contract, listed with it for approval at merge.
+- **Plan 0.165's guard is B1** (local labels inside an r-sigop; a predicted-not-taken branch, no new ISA modelling):
+  the simplest form, and division is rare. C1 (a fused compare-and-branch) and, later, D (division by a literal as a
+  reciprocal multiply) follow from `GOAL.md` (performance close to hand assembly) and need no further decision.
+  Plan 0.166's D3 (`Input1`/`Output` precoloured to the convention's registers) is decided by `GOAL.md` as well, and
+  D4 by measurement.
+- **Decision numbers are ignored on the branch.** At the master merge every entry of the branch is renumbered from
+  master's latest, and the references with it (the merge's own step), so collisions on the branch (D489) are not
+  fixed here.
