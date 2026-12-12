@@ -37,10 +37,11 @@ open import Once.CCC.Label using (e-fn; e-thunk)
 
 module Once.LinCore.VCode.Apex.Instance (Mach : FrameSemantics) (bw : Base → ℕ) where
 
-open import Once.LinCore.Core.Syntax (fs-numerics Mach) using (One; Defs; LTm; Tm; Sig; LF∙; μt)
+open import Once.LinCore.Core.Syntax (fs-numerics Mach) using (One; Defs; LTm; Tm; Sig; LF∙; μt; _⊗t_; shapeF; lentOn)
 open import Once.LinCore.CoreOpt.Recognise.Monoid (fs-numerics Mach) using (monoidFold?)
+open import Once.LinCore.CoreOpt.Recognise.Verdict (fs-numerics Mach) using (lentRead)
 open import Once.LinCore.CoreOpt.Recognise.Table (fs-numerics Mach) using (isOp)
-open import Once.LinCore.Image.Machine (fs-numerics Mach) bw using (Key; BSig; bsig; kfold)
+open import Once.LinCore.Image.Machine (fs-numerics Mach) bw using (Key; BSig; bsig; kfold; kbfold)
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Image.Universe (fs-numerics Mach) bw using (univ; allK; module ProgramW)
 open import Once.LinCore.Core.Values (fs-numerics Mach) bw using (wsz)
@@ -92,6 +93,14 @@ module I {Γ} (ds : Defs Γ) (f : LTm Γ One One)
          ≡ just (Lowering.monoidFoldFun (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (idx p) (wsz E)
                    (cellW (muLay F) (wsz (LF∙ F (μt F)))) r)
     fP = Once.LinCore.VCode.Sim.Owed.Function.F.find-fold (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst fr wordOf
+
+    -- (T3b S6b) the lent folds read as arms (`VCode.Sim.Owed.Function.F.find-lent`)
+    fL : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (p : lentOn ≡ true) (alg : Tm Γ′ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A)
+           (q : (bsig (just (μt F ⊗t E)) One A , kbfold {at = pa} ds′ F p alg) ∈ allK (univ ds f)) {r}
+       → lentRead ds′ F alg ≡ just r
+       → Machine.findFn {Mach} {ℕ} Data.Nat._≟_ ldConst fr Pv (e-fn (nameOf (idx q)))
+         ≡ just (Lowering.lentFoldFun (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (idx q) (wsz E) r)
+    fL = Once.LinCore.VCode.Sim.Owed.Function.F.find-lent (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst fr wordOf
 
   -- the fold arm's target facts' record, at the instance
   MonoidArch : Set₁

@@ -64,6 +64,9 @@ open import Once.LinCore.CoreOpt.Rewrite fmt using (isAddSem)
 open import Once.LinCore.CoreOpt.Recognise.Entry using (g-head; g-lit)
 open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (MonoidFold; mfold; mcase; monoidFold?)
 open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (LIST; BLIST; monoidFold-inv; MonoidInv; monoid-inv; monoid-case; module MonoidAlg)
+open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (lentRead)
+open import Once.LinCore.CoreOpt.Recognise.LentInversion fmt using (LentInv; lentRead-inv)
+open import Data.Empty using (⊥; ⊥-elim)
 open import Once.LinCore.VCode.Image.EveryInstruction fmt {FSm} using (AllC; AllF)
 import Once.LinCore.VCode.Arm.Monoid.AddInUniverse
 
@@ -651,6 +654,14 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
       s , sum-op ds′ {pa = pa} alg ev (MonoidAlg.consS sa) , sym (cong (opSig s) (add-cmp (SigOpInfo.sem (Sig.info s)) (MonoidAlg.addS sa)))
     sum-opK ds′ .BLIST alg ev {mcase c z} (monoid-case ca) = tt
 
+  -- (T3b S6b) the lent case form's schema: no free, nothing a block needs
+  lentFold-ok : ∀ j wE c z → AllF RI (lentFoldFun j wE (mcase c z))
+  lentFold-ok j wE c z = tt , (tt ∷ (tt , tt) ∷ (tt , tt) ∷ (tt , tt) ∷ (tt , tt) ∷ [])
+
+  private
+    noFold : ∀ {Γ′} {ds′ : Defs Γ′} {F E A} {alg : Tm Γ′ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A} {c g s hf} → LentInv ds′ F alg (mfold c g s hf) → ⊥
+    noFold ()
+
   -- ★ a key's function
   blockFun-ok : ∀ {σ} j (κ : Key σ) ev → AllF RI (blockFun j κ ev)
   blockFun-ok j κ@(kfold ds′ F {E} {A} alg) ev = go (monoidFold? ds′ F alg) refl
@@ -662,7 +673,12 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
       go nothing q = lowBlock-ok j κ ev
   blockFun-ok j κ@(kbody1 _ _ _) ev = lowBlock-ok j κ ev
   blockFun-ok j κ@(kbodyω _ _ _) ev = lowBlock-ok j κ ev
-  blockFun-ok j κ@(kbfold _ _ _ _) ev = lowBlock-ok j κ ev
+  blockFun-ok j κ@(kbfold ds′ F {E} {A} p alg) ev = go (lentRead ds′ F alg) refl
+    where
+      go : ∀ m → lentRead ds′ F alg ≡ m → AllF RI (lentFoldOr ds′ j F p alg ev m)
+      go (just (mcase c z))      q = lentFold-ok j (wsz E) c z
+      go (just (mfold c g s hf)) q = ⊥-elim (noFold (lentRead-inv ds′ F alg q))
+      go nothing                 q = lowBlock-ok j κ ev
   blockFun-ok j κ@(kobs _ _ _) ev = lowBlock-ok j κ ev
   blockFun-ok j κ@(kcopy _) ev = lowBlock-ok j κ ev
   blockFun-ok j κ@(kfree _) ev = lowBlock-ok j κ ev

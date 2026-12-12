@@ -247,7 +247,7 @@ du_foldLine_142 v0 v1
         -> coe
              du_lineOf_134 (coe du_placeOf_128 (coe v2) (coe v3))
              (coe
-                MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_verdictOf_2214
+                MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_verdictOf_2216
                 (coe v0) (coe v2) (coe v3))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.Compile.Report.consM
@@ -538,7 +538,7 @@ du_showLine_290 v0
                          MAlonzo.Code.Data.String.Base.d__'43''43'__20
                          (" " :: Data.Text.Text)
                          (coe
-                            MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.du_showVerdict_956
+                            MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.du_showVerdict_1056
                             (coe v3))))))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.Compile.Report.insertS

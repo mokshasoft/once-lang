@@ -33,10 +33,11 @@ open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Data.List.Membership.Propositional using (_∈_)
 import Data.List
 import Data.List.Properties
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; trans; cong; cong₂)
+import Data.Nat.Properties
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂)
 open import Once.CCC.Machine.SMCore using (AbstractInstr; RegOps)
 open import Once.LinCore.Core.FlatTypes using (Lit)
-open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LF∙; μt; Sig)
+open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LF∙; μt; Sig; One; _⊗t_; shapeF; lentOn)
 open import Once.LinCore.Core.Values fmt bw using (wsz)
 open import Once.LinCore.Image.Machine fmt bw
 open import Once.SourcePath using (SrcPath)
@@ -48,10 +49,14 @@ open import Once.LinCore.CoreOpt.Recognise.Entry using (Gen; g-head; g-lit)
 open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (monoidFold?; mfold; mcase)
 open import Once.LinCore.VCode.Check.Soundness fmt using (retF)
 open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (monoidFold-inv; MonoidInv; monoid-inv; monoid-case; module MonoidAlg)
+open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (lentRead)
+open import Once.LinCore.CoreOpt.Recognise.LentInversion fmt using (LentInv; lent-case; lentRead-inv)
+open import Data.Empty using (⊥; ⊥-elim)
 import Once.LinCore.VCode.Check.FromShape
 import Once.LinCore.VCode.Check.LivenessConverges
 import Once.LinCore.VCode.Arm.Monoid.Shape
 import Once.LinCore.VCode.Arm.Monoid.ShapeCase
+import Once.LinCore.VCode.Arm.Monoid.ShapeLent
 
 -- a key's argument words (its top view's, then its argument's)
 argW : BSig → ℕ
@@ -64,10 +69,11 @@ private
   len-freshV (suc n) c = cong suc (len-freshV n (suc c))
 
 module BFv (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) where
-  open Lowering U ncty using (blockFun; lowBlock; monoidFoldFun; monoidFoldOr)
+  open Lowering U ncty using (blockFun; lowBlock; monoidFoldFun; monoidFoldOr; lentFoldFun; lentFoldOr)
   open In U using (BIn)
   module SS = Once.LinCore.VCode.Arm.Monoid.Shape.Sum fmt {FS} bw U ncty
   module SC = Once.LinCore.VCode.Arm.Monoid.ShapeCase.Case fmt {FS} bw U ncty
+  module SL = Once.LinCore.VCode.Arm.Monoid.ShapeLent.LentCase fmt {FS} bw U ncty
 
   ----------------------------------------------------------------------
   -- ★ what `blockFun` chose
@@ -84,6 +90,15 @@ module BFv (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
             → monoidFold? ds′ F alg ≡ just (mcase c z)
             → _≡_ {A = AKey} (σ , κ) (bsig (just E) (μt F) A , kfold {at = pa} ds′ F alg)
             → blockFun j κ e ≡ monoidFoldFun j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) (mcase c z) → BF j κ e
+    -- (T3b S6b) the lent case form's loop
+    bf-lent : ∀ {Γ′} {ds′ : Defs Γ′} {F E A} {pa : SrcPath} {p : lentOn ≡ true} {alg : Tm Γ′ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A} (c z : Bool)
+            → lentRead ds′ F alg ≡ just (mcase c z)
+            → _≡_ {A = AKey} (σ , κ) (bsig (just (μt F ⊗t E)) One A , kbfold {at = pa} ds′ F p alg)
+            → blockFun j κ e ≡ lentFoldFun j (wsz E) (mcase c z) → BF j κ e
+
+  private
+    noFold : ∀ {Γ′} {ds′ : Defs Γ′} {F E A} {alg : Tm Γ′ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A} {c g s hf} → LentInv ds′ F alg (mfold c g s hf) → ⊥
+    noFold ()
 
   bf : ∀ {σ} j (κ : Key σ) e → BF j κ e
   bf j κ@(kfold ds′ F alg) e = go (monoidFold? ds′ F alg) refl
@@ -94,7 +109,12 @@ module BFv (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
       go nothing             q = bf-low (cong (monoidFoldOr ds′ j F alg e) q)
   bf j (kbody1 _ _ _)   e = bf-low refl
   bf j (kbodyω _ _ _)   e = bf-low refl
-  bf j (kbfold _ _ _ _) e = bf-low refl
+  bf j κ@(kbfold ds′ F p alg) e = go (lentRead ds′ F alg) refl
+    where
+      go : ∀ m → lentRead ds′ F alg ≡ m → BF j κ e
+      go (just (mcase c z))      q = bf-lent {ds′ = ds′} {F = F} {alg = alg} c z q refl (cong (lentFoldOr ds′ j F p alg e) q)
+      go (just (mfold c g s hf)) q = ⊥-elim (noFold (lentRead-inv ds′ F alg q))
+      go nothing                 q = bf-low (cong (lentFoldOr ds′ j F p alg e) q)
   bf j (kobs _ _ _)     e = bf-low refl
   bf j (kcopy _)        e = bf-low refl
   bf j (kfree _)        e = bf-low refl
@@ -155,6 +175,19 @@ module BFv (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
       ret1 true  false = refl
       ret1 true  true  = refl
 
+  -- (S6b) the lent case form's: the lent pair's words (the list, then `E`'s), `Unit + Unit` out, one word
+  lent-callee : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} (alg : Tm Γ′ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A) j c z → LentInv ds′ F alg (mcase c z)
+              → CalleeF (bsig (just (μt F ⊗t E)) One A) (lentFoldFun j (wsz E) (mcase c z))
+  lent-callee ds′ F {E} alg j c z (lent-case _ _) =
+    trans (cong suc (Data.List.Properties.length-upTo (wsz E))) (sym (Data.Nat.Properties.+-identityʳ (suc (wsz E))))
+    , ret1 c z
+    where
+      ret1 : ∀ c z → retF (just 1) (lentFoldFun j (wsz E) (mcase c z)) ≡ true
+      ret1 false false = refl
+      ret1 false true  = refl
+      ret1 true  false = refl
+      ret1 true  true  = refl
+
   calleeF-eq : ∀ σ {g h : VFun ℕ} → g ≡ h → CalleeF σ h → CalleeF σ g
   calleeF-eq σ refl x = x
 
@@ -167,6 +200,9 @@ module BFv (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
   callee-of R j (bf-case {ds′ = ds′} {F = F} {E = E} {A = A} {alg = alg} c z q refl eq) =
     calleeF-eq (bsig (just E) (μt F) A) eq
       (case-callee ds′ F {E} {A} alg j (cellW (muLay F) (wsz (LF∙ F (μt F)))) c z (monoidFold-inv {E = E} {A = A} ds′ F alg q))
+
+  callee-of R j (bf-lent {ds′ = ds′} {F = F} {E = E} {A = A} {alg = alg} c z q refl eq) =
+    calleeF-eq (bsig (just (μt F ⊗t E)) One A) eq (lent-callee ds′ F {E} {A} alg j c z (lentRead-inv ds′ F alg q))
 
   -- ★★ every block's function a callee of its key's widths
   callee-all : LowRet → ∀ {σ} j (κ : Key σ) e → Callee j κ e
@@ -202,6 +238,12 @@ module BFv (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
       where
         module At = SC.At j wE wC
 
+    -- (S6b) the lent case form's, whole
+    lent-shape : ∀ j wE c z → ShR (lentFoldFun j wE (mcase c z))
+    lent-shape j wE c z = ⟪ At.closed c z , At.uniq c z , At.targets c z , At.calls VP c z , SL.VopAt.allI-lent ldConst j wE c z ⟫
+      where
+        module At = SL.At j wE
+
     -- ★ what the image code owes, per key
     LowSh : Set
     LowSh = ∀ {σ} j (κ : Key σ) e → Shape (lowBlock j κ e)
@@ -216,6 +258,9 @@ module BFv (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
 
     shape-of L j (bf-case {F = F} {E = E} c z q eκ eq) =
       shape-eq eq (case-shape j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) c z)
+
+    shape-of L j (bf-lent {E = E} c z q eκ eq) =
+      shape-eq eq (lent-shape j (wsz E) c z)
 
     -- ★★ every key's block function
     block-shape : LowSh → ∀ {σ} j (κ : Key σ) e → Shape (blockFun j κ e)
