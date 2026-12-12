@@ -272,6 +272,11 @@ module Sizes (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
   entry-buf f = Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤n⊔m (length (VFun.params f)) _)
                   (Data.Nat.Properties.≤-trans (bs-acc (VFun.blocks f) _) (Data.Nat.Properties.m≤n⊔m 1 (proj₂ (sizeF f))))
 
+  -- (D778) the parameters, within the buffer (their fallback goes through it)
+  params-buf : ∀ f → length (VFun.params f) ≤ bufOf f
+  params-buf f = Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m⊔n (length (VFun.params f)) _)
+                   (Data.Nat.Properties.≤-trans (bs-acc (VFun.blocks f) _) (Data.Nat.Properties.m≤n⊔m 1 (proj₂ (sizeF f))))
+
   block-buf : ∀ f {b} → BlockIn b (VFun.blocks f) → proj₂ (sizeC (VBlock.body b)) ≤ bufOf f
   block-buf f bi = Data.Nat.Properties.≤-trans (bs-block (VFun.blocks f) _ bi) (Data.Nat.Properties.m≤n⊔m 1 (proj₂ (sizeF f)))
 

@@ -82,6 +82,8 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       gpfit    : ∀ n → (col n <ᵇ k) ≡ true → (col n <ᵇ FrameSemantics.fs-gp FS) ≡ true
       slfit    : ∀ n → (col n <ᵇ k) ≡ false → (suc (B + col n) <ᵇ FR) ≡ true
       bufit    : ∀ j′ → j′ < suc B → (j′ <ᵇ FR) ≡ true
+      -- (D778) the words passed in registers: `Gp j` for `j < k`, a register of the target
+      kgp      : k ≤ FrameSemantics.fs-gp FS
       -- (D581) the frame its code shifts by is its reservation (both `frOf f`)
       fbfr     : fb ≡ FR
       -- (D587) the function it runs, its buffer within the reserved one
@@ -109,7 +111,7 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
   -- ★ a suspended caller, at a saved frame `f` (its reservation `sl`) and a return address `rpc`
   record SavedAt (P : FunP) (sp : Susp) (f : Frame) (sl rpc : ℕ) (fs : FlatState) : Set where
     open FunP P
-    open InFun owner B fb col us using (fromBuf; codeC)
+    open InFun owner B fb col us using (callBack; codeC)
     open Walk LI Pm using (walk)
     open Defd LI Pm using (codeD)
     open Susp sp
@@ -119,8 +121,8 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       -- (D627) the block laid out after the caller's; the code falls into it
       nx     : ℕ
       lab    : ℕ
-      at     : At image rpc (fromBuf 0 sres ++ proj₁ (codeC ps nx lab scode))
-      fall   : nx < nb → fetch image (rpc + length (fromBuf 0 sres ++ proj₁ (codeC ps nx lab scode)))
+      at     : At image rpc (callBack sres ++ proj₁ (codeC ps nx lab scode))
+      fall   : nx < nb → fetch image (rpc + length (callBack sres ++ proj₁ (codeC ps nx lab scode)))
                          ≡ just (instr-ctrl (c-label (InFun.lab owner B fb col us nx)))
       -- the names live after the call, but its results: in slots, their words in the saved frame
       cross  : ∀ n → memN n (minusN (proj₁ (walk scode)) sres) ≡ true → (col n <ᵇ k) ≡ false

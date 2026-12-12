@@ -39,6 +39,7 @@ import Once.LinCore.VCode.Compile.Alloc
 import Once.LinCore.VCode.Emit.Assemble
 import Once.LinCore.VCode.Emit.Op
 import Once.LinCore.VCode.Emit.ParallelMove
+import Once.LinCore.VCode.Emit.RegPass
 import Data.Nat.Properties
 import Data.List.Properties
 import Once.Spec.Type
@@ -64,11 +65,12 @@ ite false p q = q
 
 module CodeQ (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps)
              (owner : EntryId) (B fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
-  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; regSig; movesL; pmSeq; pmOK)
+  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; regSig; movesL; pmSeq; pmOK; inRegsN)
   open InFun owner B fb col us
   module F = Once.LinCore.VCode.Emit.Assemble.Forms fmt {FS} ldConst k ro B owner fb col us
   module O = Once.LinCore.VCode.Emit.Op.OpStep fmt {FS} ldConst k ro B owner fb col us
   module PM = Once.LinCore.VCode.Emit.ParallelMove.PMove fmt {FS} ldConst k ro B
+  module RS = Once.LinCore.VCode.Emit.RegPass.RegForms fmt {FS} ldConst k ro B owner fb col us
 
   -- ★ a code at an instruction: the instruction's code, then the rest's; or (D635/D637) a load fused into
   -- the register sigop after it
@@ -221,6 +223,13 @@ module CodeQ (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
     vopRegQ s as (r ∷ r′ ∷ rs) mx                kq = vopBufQ s as (r ∷ r′ ∷ rs)
 
     -- ★ an instruction's code
+    -- (D778) a call's words: in the registers when they fit, else through the buffer
+    passQ : ∀ as → All Q (callPass as)
+    passQ as = iteQ (inRegsN (Data.List.length as)) (++⁺ (RS.toRegs-all LQ as) (q-ld _ _ ∷ q-ld _ _ ∷ [])) (++⁺ (O.toBuf-all LQ 0 as) (q-ld _ _ ∷ q-ld _ _ ∷ []))
+
+    backQ : ∀ rs → All Q (callBack rs)
+    backQ rs = iteQ (inRegsN (Data.List.length rs)) (RS.fromRegs-all LQ rs) (O.fromBuf-all LQ 0 rs)
+
     insQ : ∀ i → All Q (insC i)
     insQ (vmov d s)         = synQ (F.s-mov d s)
     insQ (vld d p j)        = synQ (F.s-ld d p j)
@@ -235,9 +244,8 @@ module CodeQ (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
                                   (iteQ (inReg s) (q-st _ _ ∷ []) (q-ld _ _ ∷ q-st _ _ ∷ []))
     insQ (vfreec f l j)     = getQ Output f ∷ getQ Input1 l ∷ q-chain j ∷ []
     insQ (vop s as rs)      = iteQ (regSig s) (vopRegQ s as rs _ (opRegsQ noMem spillRegs as)) (vopBufQ s as rs)
-    insQ (vcall f as rs)    = ++⁺ (++⁺ (O.toBuf-all LQ 0 as) (q-ld _ _ ∷ q-ld _ _ ∷ [])) (q-call f ∷ O.fromBuf-all LQ 0 rs)
-    insQ (vcallc c w as rs) =
-      getQ Input1 c ∷ q-ld _ _ ∷ q-ld _ _ ∷ q-sv ∷ ++⁺ (++⁺ (O.toBuf-all LQ 0 as) (q-ld _ _ ∷ q-ld _ _ ∷ [])) (q-cc ∷ O.fromBuf-all LQ 0 rs)
+    insQ (vcall f as rs)    = ++⁺ (passQ as) (q-call f ∷ backQ rs)
+    insQ (vcallc c w as rs) = getQ Input1 c ∷ q-ld _ _ ∷ q-ld _ _ ∷ q-sv ∷ ++⁺ (passQ as) (q-cc ∷ backQ rs)
 
     -- ★ a jump: its moves (the checked sequence, or the buffer), its jump or none
     movesQ : ∀ ps l as → All Q (movesTo ps l as)
@@ -283,7 +291,7 @@ module CodeQ (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
     codeQ ps nx m (i ⨾ c)             qs = viewQ ps nx m (i ⨾ c) qs (codeV ps nx m i c)
     codeQ ps nx m (jmp l as)          qs = jumpQ ps nx l as
     codeQ ps nx m (brt t l₀ a₀ l₁ a₁) qs = brtQ nx m t l₀ l₁ (movesTo ps l₀ a₀) (movesTo ps l₁ a₁) (movesQ ps l₀ a₀) (movesQ ps l₁ a₁) (stubOf m (movesTo ps l₀ a₀) (movesTo ps l₁ a₁) qs)
-    codeQ ps nx m (ret xs)            qs = q-ld _ _ ∷ ++⁺ (retOutQ 0 xs) (q-ret ∷ [])
+    codeQ ps nx m (ret xs)            qs = ++⁺ (iteQ (inRegsN (Data.List.length xs)) (RS.toRegs-all LQ xs) (q-ld _ _ ∷ retOutQ 0 xs)) (q-ret ∷ [])
     codeQ ps nx m leave               qs = q-lv ∷ []
     viewQ ps nx m .(i ⨾ c) qs (v-seq i c e) = subst (λ r → All Q (proj₁ r)) (sym e) (++⁺ (insQ i) (codeQ ps nx m c qs))
     viewQ ps nx m .(vld h p j ⨾ (vop s as (r ∷ []) ⨾ c)) qs (v-fuse h p j s as r c cc ars eo e) =
@@ -292,7 +300,7 @@ module CodeQ (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
 
 module Body (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (ldNE : ∀ {b} (v : Lit b) → NE (ldConst v))
             (owner : EntryId) (B fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
-  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun)
+  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; inRegsN)
   open InFun owner B fb col us
   module CQ = CodeQ ldConst k ro owner B fb col us
   module F = Once.LinCore.VCode.Emit.Assemble.Forms fmt {FS} ldConst k ro B owner fb col us
@@ -314,6 +322,10 @@ module Body (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
   paramsNE : ∀ j ns → All NE (paramsIn j ns)
   paramsNE j []       = []
   paramsNE j (n ∷ ns) = ++⁺ (F.into-Q {NE} (λ _ _ → refl) (λ _ _ → refl) (λ _ → refl) (λ _ → refl) refl ldNE n _) (paramsNE (suc j) ns)
+
+  -- (D778) the entry's parameters in
+  entryNE : ∀ prs → All NE (if inRegsN (Data.List.length prs) then regsToNames prs else paramsIn 0 prs)
+  entryNE prs = CQ.iteQ QNE (inRegsN (Data.List.length prs)) (CQ.RS.fromRegs-all (CQ.LQ QNE) prs) (paramsNE 0 prs)
 
   bodyNE : ∀ f → All NE (bodyC f)
   bodyNE f = ++⁺ (codeNE _ 0 _ (VFun.entry f)) (blocksNE _ 0 _ (VFun.blocks f))
@@ -344,7 +356,7 @@ module Entries (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
 
   -- a function's code but its entry: no entry
   restNE : ∀ f → All NE (Data.List.drop 1 (funC f))
-  restNE f = refl ∷ refl ∷ ++⁺ (B.paramsNE 0 (VFun.params f)) (B.bodyNE f)
+  restNE f = refl ∷ refl ∷ ++⁺ (B.entryNE (VFun.params f)) (B.bodyNE f)
     where module B = Body ldConst k ro ldNE (VFun.name f) (bufOf f) (frOf f) (colOf f) (usesF f)
 
   private
@@ -430,6 +442,13 @@ module Labels (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
   retNL : ∀ j xs → All (NL L) (retOut j xs)
   retNL = CQ.retOutQ QNL
 
+  -- (D778) the words moved through the registers
+  toRegsNL : ∀ xs → All (NL L) (namesToRegs xs)
+  toRegsNL = CQ.RS.toRegs-all (CQ.LQ QNL)
+
+  fromRegsNL : ∀ rs → All (NL L) (regsToNames rs)
+  fromRegsNL = CQ.RS.fromRegs-all (CQ.LQ QNL)
+
   -- ★ a code from counter `m`: no label `L`, when `L` is no stub from `m` on; its counter past `m`
   codeNL : ∀ ps nx m c → (∀ m′ → m ≤ m′ → (lab m′ ≡ᵇᴵ L) ≡ false) → All (NL L) (proj₁ (codeC ps nx m c))
   codeNL ps nx m c h = CQ.codeQ QNL ps nx m c (nl stub)
@@ -504,7 +523,7 @@ nl-go {L} (x ∷ xs) i (p ∷ ps) = go (label-of? x) refl
 module BlockLabels (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps)
                    (ldNL : ∀ {b} (v : Lit b) → label-of? (ldConst v) ≡ nothing)
                    (owner : EntryId) (B fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
-  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun)
+  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; inRegsN)
   open InFun owner B fb col us
   module LB (L : LabelId) = Labels ldConst k ro ldNL owner B fb col us L
 
@@ -592,6 +611,10 @@ module BlockLabels (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro
       absurd : ∀ {m} → nothing ≡ just m → (m ≡ᵇᴵ L) ≡ false
       absurd ()
 
+  -- (D778) the entry's parameters in: from the registers, or the copy-in
+  entryNL : ∀ L prs → All (NL L) (if inRegsN (Data.List.length prs) then regsToNames prs else paramsIn 0 prs)
+  entryNL L prs = LB.CQ.iteQ L (LB.QNL L) (inRegsN (Data.List.length prs)) (LB.fromRegsNL L prs) (paramsNL L 0 prs)
+
 -- a block found: its index below the blocks' count
 blockAt-< : ∀ bs t {b} → Once.LinCore.VCode.Compile.Alloc.blockAt fmt bs t ≡ just b → t Data.Nat.< Data.List.length bs
 blockAt-< (b ∷ bs) zero    e = Data.Nat.s≤s Data.Nat.z≤n
@@ -636,7 +659,7 @@ module FunLabels (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro :
 
   funNL-other : ∀ g o t → VFun.name g ≢ o → All (NL (labOf o t)) (funC g)
   funNL-other g o t ne =
-    nl (λ m ()) ∷ nl (λ m ()) ∷ nl (λ m ()) ∷ ++⁺ (BL.paramsNL g (labOf o t) 0 (VFun.params g)) (bodyNL-other g o t ne)
+    nl (λ m ()) ∷ nl (λ m ()) ∷ nl (λ m ()) ∷ ++⁺ (BL.entryNL g (labOf o t) (VFun.params g)) (bodyNL-other g o t ne)
 
   -- ★ the running function's own body: the scan for block `t` lands on it
   body-go : ∀ {img} f t {b} pc → Once.LinCore.VCode.Compile.Alloc.blockAt fmt (VFun.blocks f) t ≡ just b → At img pc (IF.bodyC f f)
@@ -695,7 +718,8 @@ module FunLabels (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro :
       go true d refl =
         let no  : VFun.name f ≡ o
             no  = ≡ᵇᴱ-true (VFun.name f) o d
-            P   = IF.paramsIn f 0 (VFun.params f)
+            P   = if Once.LinCore.VCode.Compile.Emit.Emit.inRegsN fmt ldConst k ro (Data.List.length (VFun.params f))
+                  then IF.regsToNames f (VFun.params f) else IF.paramsIn f 0 (VFun.params f)
             Bd  = IF.bodyC f f
             R   = funsC fs
             at₁ : At img (suc (suc (suc pc))) (P ++ Bd)
@@ -706,7 +730,7 @@ module FunLabels (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro :
             sc  : fl-go (funsC (f ∷ fs)) (labOf (VFun.name f) t) pc ≡ just (proj₁ G)
             sc  = trans (cong (λ z → fl-go z (labOf (VFun.name f) t) (suc (suc (suc pc)))) (Data.List.Properties.++-assoc P Bd R))
                     (trans (fl-go-++-miss P (Bd ++ R) (labOf (VFun.name f) t) (suc (suc (suc pc)))
-                              (nl-go P (suc (suc (suc pc))) (BL.paramsNL f (labOf (VFun.name f) t) 0 (VFun.params f))))
+                              (nl-go P (suc (suc (suc pc))) (BL.entryNL f (labOf (VFun.name f) t) (VFun.params f))))
                            (fl-go-++-hit Bd R (labOf (VFun.name f) t) _ _ (proj₁ (proj₂ (proj₂ G)))))
         in proj₁ G , proj₁ (proj₂ G)
            , subst (λ z → fl-go (funsC (f ∷ fs)) (labOf z t) pc ≡ just (proj₁ G)) no sc
@@ -759,7 +783,7 @@ module FunLabels (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro :
 module Counts (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps)
               (ldNL : ∀ {b} (v : Lit b) → label-of? (ldConst v) ≡ nothing)
               (owner : EntryId) (B fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) (t : ℕ) where
-  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun)
+  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; inRegsN)
   open InFun owner B fb col us
   module LB = Labels ldConst k ro ldNL owner B fb col us (lab t)
   module CQ = CodeQ ldConst k ro owner B fb col us
@@ -828,8 +852,9 @@ module Counts (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
                                         , Data.Nat.Properties.≤-reflexive (cnt-NL L (jumpTo ps nx l as) (LB.jumpNL ps nx l as))
   codeCnt ps nx m (brt x l₀ a₀ l₁ a₁) = brtCnt nx m x l₀ l₁ (movesTo ps l₀ a₀) (movesTo ps l₁ a₁) (CQ.movesQ LB.QNL ps l₀ a₀) (CQ.movesQ LB.QNL ps l₁ a₁)
   codeCnt ps nx m (ret xs)            = 0 , sym (Data.Nat.Properties.+-identityʳ m)
-                                        , Data.Nat.Properties.≤-reflexive (cnt-NL L (restore-input B ∷ retOut 0 xs ++ instr-ctrl (c-ret fb) ∷ [])
-                                                                             (nl (λ m′ ()) ∷ ++⁺ (LB.retNL 0 xs) (nl (λ m′ ()) ∷ [])))
+                                        , Data.Nat.Properties.≤-reflexive (cnt-NL L _
+                                            (++⁺ (LB.CQ.iteQ LB.QNL (inRegsN (Data.List.length xs)) (LB.toRegsNL xs) (nl (λ m′ ()) ∷ LB.retNL 0 xs))
+                                                 (nl (λ m′ ()) ∷ [])))
   codeCnt ps nx m leave               = 0 , sym (Data.Nat.Properties.+-identityʳ m) , Data.Nat.z≤n
   viewCnt ps nx m .(i ⨾ c) (CQ.v-seq i c e) =
     subst (λ r → CntG r m) (sym e) (seqCnt m (insC i) (codeC ps nx m c) (LB.insNL i) (codeCnt ps nx m c))
@@ -905,7 +930,7 @@ NamesU (f ∷ fs) = All (λ g → VFun.name f ≢ VFun.name g) fs × NamesU fs
 
 module ImageCnt (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (free : EntryId → Bool)
                 (ldNL : ∀ {b} (v : Lit b) → label-of? (ldConst v) ≡ nothing) (fr : VFun ℕ → ℕ) where
-  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (bufOf; colOf; usesF; module InFun)
+  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (bufOf; colOf; usesF; module InFun; inRegsN)
   open Once.LinCore.VCode.Compile.Emit.Emit.Prog fmt ldConst k ro free using (funC; funsC; progC; frOf)
   module FL = FunLabels ldConst k ro free ldNL fr
   module CN (f : VFun ℕ) (t : ℕ) = Counts ldConst k ro ldNL (VFun.name f) (bufOf f) (frOf f) (colOf f) (usesF f) t
@@ -913,9 +938,9 @@ module ImageCnt (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
   -- a function: its own labels once at most, another owner's none
   funCnt-own : ∀ f t → cnt (labOf (VFun.name f) t) (funC f) ≤ 1
   funCnt-own f t =
-    subst (_≤ 1) (sym (trans (cnt-++ (labOf (VFun.name f) t) (FL.IF.paramsIn f 0 (VFun.params f)) (FL.IF.bodyC f f))
+    subst (_≤ 1) (sym (trans (cnt-++ (labOf (VFun.name f) t) (if inRegsN (Data.List.length (VFun.params f)) then FL.IF.regsToNames f (VFun.params f) else FL.IF.paramsIn f 0 (VFun.params f)) (FL.IF.bodyC f f))
                      (cong (_+ cnt (labOf (VFun.name f) t) (FL.IF.bodyC f f))
-                           (cnt-NL _ _ (FL.BL.paramsNL f (labOf (VFun.name f) t) 0 (VFun.params f))))))
+                           (cnt-NL _ _ (FL.BL.entryNL f (labOf (VFun.name f) t) (VFun.params f))))))
       (CN.bodyCnt f t f)
 
   funCnt-other : ∀ g o t → VFun.name g ≢ o → cnt (labOf o t) (funC g) ≡ 0

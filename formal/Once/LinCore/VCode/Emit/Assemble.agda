@@ -1009,6 +1009,8 @@ module AssembleRet (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
       ln = COr.gets-len P e xs (proj₂ G)
       J = CR.joint-ret P xs frm bl e m sp st fs Rn (Live.frames L) (proj₂ G) (Live.frm L) (FunP.fbfr P)
             (trans lr ln) (subst (_≤ FunP.B P′) ln lB)
+            (Data.Nat.Properties.≤-trans (Once.LinCore.VCode.Emit.Placed.Sizes.code-buf fmt ldConst k ro (FunP.fn P) (proj₂ (Live.place L))) (FunP.fnbuf P))
+            (Data.Nat.Properties.≤-trans (Once.LinCore.VCode.Emit.Placed.Sizes.buf-pos fmt ldConst k ro (FunP.fn P′)) (FunP.fnbuf P′))
       R = proj₂ (proj₂ (proj₂ J))
       v-eq = proj₁ R
 

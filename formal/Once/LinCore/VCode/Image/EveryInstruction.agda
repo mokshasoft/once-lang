@@ -74,7 +74,7 @@ allF-any p f = allC-any p (VFun.entry f) , Data.List.Relation.Unary.All.tabulate
 
 module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (free : EntryId → Bool) where
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro
-    using (module InFun; Loc; lr; ls; moveL; movesL; pmSeq; pmOK; regSig; kind; Kind; k-reg; k-mem; k-none; bufOf; colOf; usesF)
+    using (module InFun; Loc; lr; ls; moveL; movesL; pmSeq; pmOK; regSig; kind; Kind; k-reg; k-mem; k-none; bufOf; colOf; usesF; inRegsN)
   open Once.LinCore.VCode.Compile.Emit.Emit.Prog fmt ldConst k ro free using (funC; funsC; progC; frOf)
 
   -- (`progC mainF fs` is its start, then this)
@@ -204,6 +204,21 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
       callAreaQ : ∀ as → All Q (callArea as)
       callAreaQ as = ++⁺ (toBufQ 0 as) (q-lads _ _ ∷ q-lreg _ _ ∷ [])
 
+      -- (D778) words through the registers: the checked parallel move, or the buffer
+      toRegsQ : ∀ ns → All Q (namesToRegs ns)
+      toRegsQ ns = iteQ (pmOK (toRegsP 0 ns) (pmSeq (dropSame (toRegsP 0 ns)))) (movesLQ (pmSeq (dropSame (toRegsP 0 ns))))
+                        (++⁺ (toBufQ 0 ns) (movesLQ (bufPairs 0 (Data.List.length ns))))
+
+      fromRegsQ : ∀ rs → All Q (regsToNames rs)
+      fromRegsQ rs = iteQ (pmOK (fromRegsP 0 rs) (pmSeq (dropSame (fromRegsP 0 rs)))) (movesLQ (pmSeq (dropSame (fromRegsP 0 rs))))
+                          (++⁺ (movesLQ (regPairs 0 (Data.List.length rs))) (fromBufQ 0 rs))
+
+      callPassQ : ∀ as → All Q (callPass as)
+      callPassQ as = iteQ (inRegsN (Data.List.length as)) (++⁺ (toRegsQ as) (q-lads _ _ ∷ q-lreg _ _ ∷ [])) (callAreaQ as)
+
+      callBackQ : ∀ rs → All Q (callBack rs)
+      callBackQ rs = iteQ (inRegsN (Data.List.length rs)) (fromRegsQ rs) (fromBufQ 0 rs)
+
       vopBufQ : ∀ s as rs → P (vop s as rs) → All Q (vopBuf s as rs)
       vopBufQ s as rs ps =
         ++⁺ (toBufQ 0 as) (++⁺ (argCQ kA as) (++⁺ (ansCQ kB (Data.List.length as)) (q-sig s as rs ps ∷ outCQ kB (Data.List.length as) rs)))
@@ -263,8 +278,8 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
       insQ (vcode d ℓ)        pi = intoQ d _ (q-lcode d ℓ pi)
       insQ (vop s as rs)      pi = iteQ (regSig s) (vopRegQ s as rs _ pi (opRegsQ noMem spillRegs as)) (vopBufQ s as rs pi)
       insQ (vnz d s)          pi = getQ Output s ∷ q-op _ ∷ putQ d
-      insQ (vcall f as rs)    pi = ++⁺ (callAreaQ as) (q-call f as rs pi ∷ fromBufQ 0 rs)
-      insQ (vcallc c w as rs) pi = getQ Input1 c ∷ q-lada _ _ _ ∷ q-lreg _ _ ∷ q-sv ∷ ++⁺ (callAreaQ as) (q-cc c w as rs pi ∷ fromBufQ 0 rs)
+      insQ (vcall f as rs)    pi = ++⁺ (callPassQ as) (q-call f as rs pi ∷ callBackQ rs)
+      insQ (vcallc c w as rs) pi = getQ Input1 c ∷ q-lada _ _ _ ∷ q-lreg _ _ ∷ q-sv ∷ ++⁺ (callPassQ as) (q-cc c w as rs pi ∷ callBackQ rs)
 
       testQ : ∀ t → All Q (testC t)
       testQ t = iteQ (inReg t) [] (q-lslot _ _ ∷ [])
@@ -285,7 +300,7 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
       codeQ ps nx m (i ⨾ c)             a = viewQ ps nx m (i ⨾ c) a (CQ.codeV ps nx m i c)
       codeQ ps nx m (jmp l as)          a = jumpQ ps nx l as
       codeQ ps nx m (brt t l₀ a₀ l₁ a₁) a = brtQ nx m t l₀ l₁ (movesTo ps l₀ a₀) (movesTo ps l₁ a₁) (movesQ ps l₀ a₀) (movesQ ps l₁ a₁)
-      codeQ ps nx m (ret xs)            a = q-lslot _ _ ∷ ++⁺ (retOutQ 0 xs) (q-ret _ ∷ [])
+      codeQ ps nx m (ret xs)            a = ++⁺ (iteQ (inRegsN (Data.List.length xs)) (toRegsQ xs) (q-lslot _ _ ∷ retOutQ 0 xs)) (q-ret _ ∷ [])
       codeQ ps nx m leave               a = q-lv ∷ []
       viewQ ps nx m .(i ⨾ c) (pi , a) (CQ.v-seq i c e) = subst (λ r → All Q (proj₁ r)) (sym e) (++⁺ (insQ i pi) (codeQ ps nx m c a))
       viewQ ps nx m .(vld h p j ⨾ (vop s as (r ∷ []) ⨾ c)) (pi , (po , a)) (CQ.v-fuse h p j s as r c cc ars eo e) =
@@ -301,13 +316,16 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
       paramsQ j []       = []
       paramsQ j (n ∷ ns) = ++⁺ (intoQ n _ (λ _ → q-lat _ _ _)) (paramsQ (suc j) ns)
 
+      entryQ : ∀ prs → All Q (if inRegsN (Data.List.length prs) then regsToNames prs else paramsIn 0 prs)
+      entryQ prs = iteQ (inRegsN (Data.List.length prs)) (fromRegsQ prs) (paramsQ 0 prs)
+
       bodyQ : ∀ f → AllF P f → All Q (bodyC f)
       bodyQ f (ae , ab) = ++⁺ (codeQ _ 0 _ (VFun.entry f) ae) (blocksQ _ 0 _ (VFun.blocks f) ab)
 
     -- ★★ a function, the functions, the program past its start
     funQ : ∀ f → AllF P f → All Q (funC f)
     funQ f a = q-ent _ _ ∷ q-lreg _ _ ∷ q-sslot _ _
-               ∷ ++⁺ (In.paramsQ (VFun.name f) (bufOf f) (frOf f) (colOf f) [] 0 (VFun.params f))
+               ∷ ++⁺ (In.entryQ (VFun.name f) (bufOf f) (frOf f) (colOf f) [] (VFun.params f))
                      (In.bodyQ (VFun.name f) (bufOf f) (frOf f) (colOf f) (usesF f) f a)
 
     funsQ : ∀ fs → All (AllF P) fs → All Q (funsC fs)

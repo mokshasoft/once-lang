@@ -206,7 +206,7 @@ module CovB (BL : LabelId → Set) where
 ------------------------------------------------------------------------
 
 module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) (free : EntryId → Bool) where
-  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; bufOf; colOf; usesF; regSig; kind; pmOK; pmSeq; movesL)
+  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; bufOf; colOf; usesF; regSig; kind; pmOK; pmSeq; movesL; inRegsN)
   open Once.LinCore.VCode.Compile.Emit.Emit.Prog fmt ldConst k ro free using (funC; funsC; progC; frOf)
   open Once.LinCore.VCode.Image.EveryInstruction.Forms fmt {FS} ldConst k ro free using (tailOf; progC-tail)
   open E ldConst ld k ro free using (litQ; ldNE)
@@ -256,6 +256,9 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
                      (λ v → noneO (ldNL v)) n _)
           (paramsOwn (suc j) ns)
 
+    entryOwn : ∀ prs → All (OwnL owner) (if inRegsN (length prs) then regsToNames prs else paramsIn 0 prs)
+    entryOwn prs = CQ.iteQ QO (inRegsN (length prs)) (CQ.RS.fromRegs-all (CQ.LQ QO) prs) (paramsOwn 0 prs)
+
     bodyOwn : ∀ f → All (OwnL owner) (bodyC f)
     bodyOwn f = ++⁺ (codeOwn _ 0 _ (VFun.entry f)) (blocksOwn _ 0 _ (VFun.blocks f))
 
@@ -271,7 +274,7 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
     codeNL ps nx m (i ⨾ c)             nb = viewNL ps nx m (i ⨾ c) nb (CQ.codeV ps nx m i c)
     codeNL ps nx m (jmp l as)          nb = CQ.jumpQ QN ps nx l as
     codeNL ps nx m (brt t l₀ a₀ l₁ a₁) ()
-    codeNL ps nx m (ret xs)            nb = refl ∷ ++⁺ (CQ.retOutQ QN 0 xs) (refl ∷ [])
+    codeNL ps nx m (ret xs)            nb = ++⁺ (CQ.iteQ QN (inRegsN (length xs)) (CQ.RS.toRegs-all (CQ.LQ QN) xs) (refl ∷ CQ.retOutQ QN 0 xs)) (refl ∷ [])
     codeNL ps nx m leave               nb = refl ∷ []
     viewNL ps nx m .(i ⨾ c) nb (CQ.v-seq i c e) =
       subst (λ r → All NL0 (proj₁ r)) (sym e) (++⁺ (CQ.insQ QN i) (codeNL ps nx m c nb))
@@ -283,6 +286,9 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
     paramsNL j []       = []
     paramsNL j (n ∷ ns) = ++⁺ (FF.into-Q {NL0} (λ _ _ → refl) (λ _ _ → refl) (λ _ → refl) (λ _ → refl) refl ldNL n _) (paramsNL (suc j) ns)
 
+    entryNL : ∀ prs → All NL0 (if inRegsN (length prs) then regsToNames prs else paramsIn 0 prs)
+    entryNL prs = CQ.iteQ QN (inRegsN (length prs)) (CQ.RS.fromRegs-all (CQ.LQ QN) prs) (paramsNL 0 prs)
+
     -- (jumps) the instructions' code jumps nowhere
     LQJ : O.LSQ NJ
     LQJ = record { q-ld = λ _ _ → refl ; q-st = λ _ _ → refl ; q-sig = λ _ → refl }
@@ -293,6 +299,13 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
 
     getJ : ∀ r n → NJ (get r n)
     getJ = FF.get-Q {NJ} (λ _ _ → refl) (λ _ _ → refl) (λ _ → refl) (λ _ → refl) refl ldNJ
+
+    -- (D778) a call's words: in the registers when they fit, else through the buffer
+    passJ : ∀ as → NoJ (callPass as)
+    passJ as = iteJ (inRegsN (length as)) (++⁺ (CQ.RS.toRegs-all LQJ as) (refl ∷ refl ∷ [])) (++⁺ (O.toBuf-all LQJ 0 as) (refl ∷ refl ∷ []))
+
+    backJ : ∀ rs → NoJ (callBack rs)
+    backJ rs = iteJ (inRegsN (length rs)) (CQ.RS.fromRegs-all LQJ rs) (O.fromBuf-all LQJ 0 rs)
 
     synJ : ∀ {i} → FF.SynI i → NoJ (insC i)
     synJ = FF.synQ {NJ} (λ _ _ → refl) (λ _ _ → refl) (λ _ → refl) (λ _ → refl) refl ldNJ
@@ -346,9 +359,8 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
                                   (iteJ (inReg s) (refl ∷ []) (refl ∷ refl ∷ []))
     insJ (vfreec f l j)     = getJ Output f ∷ getJ Input1 l ∷ refl ∷ []
     insJ (vop s as rs)      = iteJ (regSig s) (vopRegJ s as rs _ (opRegsJ noMem spillRegs as)) (vopBufJ s as rs)
-    insJ (vcall f as rs)    = ++⁺ (++⁺ (O.toBuf-all LQJ 0 as) (refl ∷ refl ∷ [])) (refl ∷ O.fromBuf-all LQJ 0 rs)
-    insJ (vcallc c w as rs) =
-      getJ Input1 c ∷ refl ∷ refl ∷ refl ∷ ++⁺ (++⁺ (O.toBuf-all LQJ 0 as) (refl ∷ refl ∷ [])) (refl ∷ O.fromBuf-all LQJ 0 rs)
+    insJ (vcall f as rs)    = ++⁺ (passJ as) (refl ∷ backJ rs)
+    insJ (vcallc c w as rs) = getJ Input1 c ∷ refl ∷ refl ∷ refl ∷ ++⁺ (passJ as) (refl ∷ backJ rs)
 
     movesJ : ∀ ps l as → NoJ (movesTo ps l as)
     movesJ ps l as = go (pmOK (pairsA as (ps l)) (pmSeq (pairsL as (ps l))))
@@ -367,6 +379,9 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
     paramsJ : ∀ j ns → NoJ (paramsIn j ns)
     paramsJ j []       = []
     paramsJ j (n ∷ ns) = ++⁺ (FF.into-Q {NJ} (λ _ _ → refl) (λ _ _ → refl) (λ _ → refl) (λ _ → refl) refl ldNJ n _) (paramsJ (suc j) ns)
+
+    entryJ : ∀ prs → NoJ (if inRegsN (length prs) then regsToNames prs else paramsIn 0 prs)
+    entryJ prs = iteJ (inRegsN (length prs)) (CQ.RS.fromRegs-all LQJ prs) (paramsJ 0 prs)
 
     -- (jumps) a block's label: the block there
     BL : ℕ → LabelId → Set
@@ -428,7 +443,7 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
       codeCv ps nx m (brt t l₀ a₀ l₁ a₁) q =
         brtCv nx m t l₀ l₁ (movesTo ps l₀ a₀) (movesTo ps l₁ a₁) (movesJ ps l₀ a₀) (movesJ ps l₁ a₁)
               (tgt< l₀ a₀ (∧-l {tgtOK bs l₀ a₀} q)) (tgt< l₁ a₁ (∧-r {tgtOK bs l₀ a₀} q))
-      codeCv ps nx m (ret xs)            q = cov-nj {restore-input B ∷ retOut 0 xs ++ instr-ctrl (c-ret fb) ∷ []} (refl ∷ ++⁺ (retOutJ 0 xs) (refl ∷ []))
+      codeCv ps nx m (ret xs)            q = cov-nj {proj₁ (codeC ps nx m (ret xs))} (++⁺ (iteJ (inRegsN (length xs)) (CQ.RS.toRegs-all LQJ xs) (refl ∷ retOutJ 0 xs)) (refl ∷ []))
       codeCv ps nx m leave               q = cov-nj {instr-ctrl c-leave ∷ []} (refl ∷ [])
       viewCv ps nx m .(i ⨾ c) q (CQ.v-seq i c e) =
         subst (λ r → CovP (proj₁ r)) (sym e) (cov++ (insC i) (proj₁ (codeC ps nx m c)) (cov-nj {insC i} (insJ i)) (codeCv ps nx m c q))
@@ -484,18 +499,20 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
 
   -- a function's parameters' copy-in, its body
   paramsF : VFun ℕ → AbstractTrace
-  paramsF f = InFun.paramsIn (VFun.name f) (bufOf f) (frOf f) (colOf f) [] 0 (VFun.params f)
+  paramsF f = if inRegsN (length (VFun.params f))
+              then InFun.regsToNames (VFun.name f) (bufOf f) (frOf f) (colOf f) [] (VFun.params f)
+              else InFun.paramsIn (VFun.name f) (bufOf f) (frOf f) (colOf f) [] 0 (VFun.params f)
 
   bodyF : VFun ℕ → AbstractTrace
   bodyF f = InFun.bodyC (VFun.name f) (bufOf f) (frOf f) (colOf f) (usesF f) f
 
   funOwn : ∀ f → All (OwnL (VFun.name f)) (funC f)
-  funOwn f = noneO refl ∷ noneO refl ∷ noneO refl ∷ ++⁺ (PF.paramsOwn f 0 (VFun.params f)) (IF.bodyOwn f f)
+  funOwn f = noneO refl ∷ noneO refl ∷ noneO refl ∷ ++⁺ (PF.entryOwn f (VFun.params f)) (IF.bodyOwn f f)
 
   -- a function with no blocks and no branch: no label
   funNoLab : ∀ g → VFun.blocks g ≡ [] → NB (VFun.entry g) → All NL0 (funC g)
   funNoLab (vfun x fr ps e bs w) refl nb =
-    refl ∷ refl ∷ refl ∷ ++⁺ (PF.paramsNL (vfun x fr ps e [] w) 0 ps) (++⁺ (IF.codeNL (vfun x fr ps e [] w) _ 0 0 e nb) [])
+    refl ∷ refl ∷ refl ∷ ++⁺ (PF.entryNL (vfun x fr ps e [] w) ps) (++⁺ (IF.codeNL (vfun x fr ps e [] w) _ 0 0 e nb) [])
 
   funEnts : ∀ f → Ents (funC f) ≡ VFun.name f ∷ []
   funEnts f = cong (VFun.name f ∷_) (ents-ne (Data.List.drop 1 (funC f)) (EN.restNE f))
@@ -504,7 +521,7 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
   funCl f tg =
     subst (All (λ L → L ∈ Labs (paramsF f ++ bodyF f)))
           (sym (trans (Jmps-++ (paramsF f) (bodyF f))
-                      (cong (_++ Jmps (bodyF f)) (Jmps-nj (PF.paramsJ f 0 (VFun.params f))))))
+                      (cong (_++ Jmps (bodyF f)) (Jmps-nj (PF.entryJ f (VFun.params f))))))
           (Data.List.Relation.Unary.All.map (in-suf (paramsF f) (bodyF f)) (IF.bodyCl f f tg))
 
   ----------------------------------------------------------------------

@@ -169,7 +169,7 @@ tgt-nx bs nx l as t e = lt-false l nx (subst (l <_) e (blockAt-< bs l (proj₁ (
 ------------------------------------------------------------------------
 
 module G (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) (free : EntryId → Bool) where
-  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; bufOf; colOf; usesF)
+  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; bufOf; colOf; usesF; inRegsN)
   open Once.LinCore.VCode.Compile.Emit.Emit.Prog fmt ldConst k ro free using (funC; funsC; progC; frOf)
   module EE = E ldConst ld k ro free
 
@@ -201,7 +201,7 @@ module G (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
     codeE bs ps nx m (brt t l₀ a₀ l₁ a₁) ct e =
       brtE nx m t l₀ l₁ (movesTo ps l₀ a₀) (movesTo ps l₁ a₁)
            (tgt-nx bs nx l₀ a₀ (∧-l {tgtOK bs l₀ a₀} ct) e) (tgt-nx bs nx l₁ a₁ (∧-r {tgtOK bs l₀ a₀} ct) e)
-    codeE bs ps nx m (ret xs)            ct e = ends-∷ _ _ (ends-++ (retOut 0 xs) _ (ends-ret fb))
+    codeE bs ps nx m (ret xs)            ct e = ends-++ _ _ (ends-ret fb)
     codeE bs ps nx m leave               ct e = ends-lv
     viewE bs ps nx m .(i ⨾ c) ct e (CQ.v-seq i c q) =
       subst (λ r → EndsG (proj₁ r)) (sym q) (ends-++ (insC i) _ (codeE bs ps nx m c ct e))
@@ -224,7 +224,7 @@ module G (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
 
   -- ★ a function: its entry guarded by what precedes it, its end guarded
   funE : ∀ f → targetsF f ≡ true → EndsG (funC f)
-  funE f t = ends-∷ _ _ (ends-∷ _ _ (ends-∷ _ _ (ends-++ (InFun.paramsIn (VFun.name f) (bufOf f) (frOf f) (colOf f) [] 0 (VFun.params f)) _
+  funE f t = ends-∷ _ _ (ends-∷ _ _ (ends-∷ _ _ (ends-++ (if inRegsN (length (VFun.params f)) then InFun.regsToNames (VFun.name f) (bufOf f) (frOf f) (colOf f) [] (VFun.params f) else InFun.paramsIn (VFun.name f) (bufOf f) (frOf f) (colOf f) [] 0 (VFun.params f)) _
                (In.bodyE (VFun.name f) (bufOf f) (frOf f) (colOf f) (usesF f) f t))))
 
   funG : ∀ prev f → IsGuard prev → GoodG prev (funC f)

@@ -80,6 +80,7 @@ open ExecFinal {FS} using (in-block?; heap-gate; exec-addr-at-resolved; exec-add
 open import Data.Nat using (_∸_)
 open import Once.LinCore.VCode.Syntax fmt using (module Machine; VFun; module VFun; VBlock; module VBlock; VCode; VIns; vcall; vcallc; _⨾_)
 open import Once.LinCore.VCode.Emit.Placed fmt using (Pos)
+import Once.LinCore.VCode.Emit.Placed
 import Data.List.Properties
 import Data.Bool
 open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; minusN; unionN; module Walk; defI; useI; copyOf)
@@ -91,7 +92,8 @@ open import Once.LinCore.VCode.Emit.Buffer fmt {FS} using (module BufStep)
 open import Once.LinCore.VCode.Emit.Op fmt {FS} using (module OpStep)
 open import Once.LinCore.VCode.Emit.Vop fmt {FS} using (module VopStep)
 open import Once.LinCore.VCode.Emit.SuspendedCallers fmt {FS} using (module Calls)
-open import Once.LinCore.VCode.Emit.Return fmt {FS} using (win-saved; keeps-cur)
+open import Once.LinCore.VCode.Emit.Return fmt {FS} using (win-saved; keeps-cur; module FromBufFrames)
+open import Once.LinCore.VCode.Emit.RegPass fmt {FS} using (RegsHold; regs-hold-pt; rdG; module RegStep)
 open import Once.LinCore.VCode.Emit.Stop fmt {FS} using (NS; HeapNS)
 open import Once.LinCore.VCode.Emit.Frames {FS} using (runS-other; runS-slot; runS-fret; free-run; freeB-run)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
@@ -116,8 +118,8 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
   open VopStep ldConst k ro B owner fb col us using (gets-ns)
   open BufStep ldConst k ro B owner fb col us using (Rd; BufW; module BufW; toBuf-core; rd-same)
   open ToBufFrames ldConst k ro B owner fb col us using (toBuf-free; toBuf-freeB)
-  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun)
-  open InFun owner B fb col us using (callArea; fromBuf; codeC; toBuf; get; lab)
+  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; inRegsN)
+  open InFun owner B fb col us using (callArea; callPass; callBack; namesToRegs; fromBuf; codeC; toBuf; get; lab)
   open Walk LI Pm using (walk)
   open OnWalk LI Pm col using (defs-sep)
   open FrameSemantics FS using (_≺_; ≺-irrefl; ≺-trans; shift-frame; shift-≺; shift-below)
@@ -145,6 +147,118 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
   CallPl : List (VBlock ℕ) → VCode ℕ → List ℕ → Set
   CallPl bl c rs = bl ≡ VFun.blocks (FunP.fn Pc) × Pos (FunP.fn Pc) c × length rs ≤ B
 
+  -- (D778) the callee's parameters in: from the registers when they fit, else through the caller's buffer
+  entryIn : FunP → List ℕ → AbstractTrace
+  entryIn P prs = if inRegsN (length prs) then CE.regsToNames P prs else CE.paramsIn P 0 prs
+
+  module RP (P : FunP) = RegStep ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P)
+  module FBF (P : FunP) = FromBufFrames ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P)
+  module RC = RegStep ldConst k ro B owner fb col us
+
+  LSP : (P : FunP) → CO.LSQ P Straight
+  LSP P = record { q-ld = st-load ; q-st = st-store ; q-sig = st-sigop }
+
+  LKP : (P : FunP) → CO.LSQ P Keeps
+  LKP P = record { q-ld = kp-load ; q-st = kp-store ; q-sig = λ si → keeps-of (instr-sigop si) (λ _ _ → refl) (λ _ _ → refl) }
+
+  entryIn-all : ∀ {Q : AbstractInstr → Set} (P : FunP) → CO.LSQ P Q → ∀ prs c
+              → All Q (if c then CE.regsToNames P prs else CE.paramsIn P 0 prs)
+  entryIn-all P L prs true  = RP.fromRegs-all P L prs
+  entryIn-all P L prs false = EP.paramsIn-all P (CO.LSQ.q-ld {P} L) (CO.LSQ.q-st {P} L) 0 prs
+
+  -- the words a call passes: in the registers, or in the caller's buffer (its frame's first words)
+  ArgsAt : Bool → FlatState → List (StoredValue FS) → Set
+  ArgsAt true  fs ws = RegsHold fs 0 ws
+  ArgsAt false fs ws = Holds (floc fs) (cur (falloc fs)) 0 ws
+
+  ArgsIn : Bool → FlatState → Frame → List (StoredValue FS) → Set
+  ArgsIn true  fs f ws = RegsHold fs 0 ws
+  ArgsIn false fs f ws = Holds (floc fs) f 0 ws
+
+  t≢f : true ≡ false → ⊥
+  t≢f ()
+
+  ≤ᵇ-≤ : ∀ a b → (a Data.Nat.≤ᵇ b) ≡ true → a ≤ b
+  ≤ᵇ-≤ a b q = Data.Nat.Properties.≤ᵇ⇒≤ a b (subst Data.Bool.T (sym q) tt)
+
+  -- the words, where the callee's entry finds them
+  args-in : ∀ c (fsB fsE : FlatState) g ws → (∀ i → rdG fsE i ≡ rdG fsB i) → Other g (floc fsB) (floc fsE) → ¬ g ≡ cur (falloc fsB)
+          → ArgsAt c fsB ws → ArgsIn c fsE (cur (falloc fsB)) ws
+  args-in true  fsB fsE g ws e O ne H = regs-hold-pt fsB fsE e 0 ws H
+  args-in false fsB fsE g ws e O ne H = EP.holds-other Pc {floc fsB} {floc fsE} 0 ws O ne H
+
+  -- ★ what the callee's parameters in leave
+  record EnterIn (P′ : FunP) (prs : List ℕ) (ws : List (StoredValue FS)) (m′ : Mem) (fsE fsP′ : FlatState) : Set where
+    field
+      rel   : MemRel (FunP.B P′) m′ fsP′
+      runs  : LocState.halted (floc fsP′) ≡ false
+      alloc : falloc fsP′ ≡ falloc fsE
+      names : ∀ n → memN n prs ≡ true → ∀ w → CS.setsE P′ ∅ prs ws n ≡ just w → CN.rdC P′ fsP′ (FunP.col P′ n) ≡ just w
+      other : Other (cur (falloc fsE)) (floc fsE) (floc fsP′)
+      slot  : LocState.stackMem (floc fsP′) (cur (falloc fsE)) (FunP.B P′) ≡ LocState.stackMem (floc fsE) (cur (falloc fsE)) (FunP.B P′)
+
+  params-area-of : ∀ (P′ : FunP) prs ws m′ fsE
+                 → (∀ d d′ → memN d prs ≡ true → memN d′ prs ≡ true → d′ ≢ d → FunP.col P′ d′ ≢ FunP.col P′ d)
+                 → CS.Chain P′ fsE prs ws (runS (CE.paramsIn P′ 0 prs) fsE) × MemRel (FunP.B P′) m′ (runS (CE.paramsIn P′ 0 prs) fsE)
+                   × LocState.halted (floc (runS (CE.paramsIn P′ 0 prs) fsE)) ≡ false × falloc (runS (CE.paramsIn P′ 0 prs) fsE) ≡ falloc fsE
+                   × Registers.input1 (LocState.regs (floc (runS (CE.paramsIn P′ 0 prs) fsE))) ≡ Registers.input1 (LocState.regs (floc fsE))
+                 → EnterIn P′ prs ws m′ fsE (runS (CE.paramsIn P′ 0 prs) fsE)
+  params-area-of P′ prs ws m′ fsE pdist (ch , R , h , a , _) = record
+    { rel = R ; runs = h ; alloc = a
+    ; names = CS.sets-step P′ prs ws {∅} {fsE} {runS (CE.paramsIn P′ 0 prs) fsE} {[]} {prs} ch (λ n ())
+                (λ n mn nd → ⊥-elim (t≢f (trans (sym mn) nd))) (λ n mn nd → ⊥-elim (t≢f (trans (sym mn) nd))) pdist
+    ; other = runS-other (CE.paramsIn P′ 0 prs) fsE (keeps-cur (EP.paramsIn-all P′ kp-load kp-store 0 prs))
+                (free-run (CE.paramsIn P′ 0 prs) (EP.paramsIn-free P′ 0 prs) fsE)
+    ; slot = runS-slot (FunP.B P′) (CE.paramsIn P′ 0 prs) fsE (keeps-cur (EP.paramsIn-all P′ kp-load kp-store 0 prs))
+               (freeB-run (FunP.B P′) (CE.paramsIn P′ 0 prs) (EP.paramsIn-freeB P′ 0 prs) fsE) }
+
+  -- through the caller's buffer
+  params-area : ∀ (P′ : FunP) prs ws m′ fsE fB → length prs ≡ length ws → MemRel (FunP.B P′) m′ fsE → LocState.halted (floc fsE) ≡ false
+              → AllocState.frame-slots (falloc fsE) ≡ FunP.FR P′
+              → Registers.input1 (LocState.regs (floc fsE)) ≡ SV-Ptr (AtStack fB 0) → Registers.in1-ok (LocState.regs (floc fsE)) ≡ true
+              → (∀ j′ → j′ < 0 + length ws → in-window (live-frames (falloc fsE)) fB (j′ + 0) ≡ true) → ¬ cur (falloc fsE) ≡ fB
+              → Holds (floc fsE) fB 0 ws
+              → (∀ d d′ → memN d prs ≡ true → memN d′ prs ≡ true → d′ ≢ d → FunP.col P′ d′ ≢ FunP.col P′ d)
+              → EnterIn P′ prs ws m′ fsE (runS (CE.paramsIn P′ 0 prs) fsE)
+  params-area P′ prs ws m′ fsE fB lw RE hE slt ip io winP neP HE pdist =
+    params-area-of P′ prs ws m′ fsE pdist (EP.paramsIn-core P′ prs ws 0 m′ fsE fB lw RE hE (CJ.fits P′ fsE slt) ip io winP neP HE)
+
+  -- from the registers
+  params-regs-of : ∀ (P′ : FunP) prs ws m′ fsE → 0 < FunP.B P′ → length prs ≤ FunP.B P′
+                 → RP.FromRegs P′ m′ fsE (runS (CE.regsToNames P′ prs) fsE) ∅ prs ws prs
+                 → EnterIn P′ prs ws m′ fsE (runS (CE.regsToNames P′ prs) fsE)
+  params-regs-of P′ prs ws m′ fsE bp lB FR = record
+    { rel = RP.FromRegs.rel {P′} FR ; runs = RP.FromRegs.runs {P′} FR ; alloc = RP.FromRegs.alloc {P′} FR
+    ; names = RP.FromRegs.names {P′} FR
+    ; other = runS-other (CE.regsToNames P′ prs) fsE (keeps-cur (RP.fromRegs-all P′ (LKP P′) prs))
+                (free-run (CE.regsToNames P′ prs) (RP.fromRegs-free P′ (FBF.fromBuf-free P′ 0) prs) fsE)
+    ; slot = runS-slot (FunP.B P′) (CE.regsToNames P′ prs) fsE (keeps-cur (RP.fromRegs-all P′ (LKP P′) prs))
+               (freeB-run (FunP.B P′) (CE.regsToNames P′ prs) (RP.fromRegs-freeB P′ bp prs lB (FBF.fromBuf-freeB P′ 0 prs)) fsE) }
+
+  params-regs : ∀ (P′ : FunP) prs ws m′ fsE → length prs ≡ length ws → MemRel (FunP.B P′) m′ fsE → LocState.halted (floc fsE) ≡ false
+              → AllocState.frame-slots (falloc fsE) ≡ FunP.FR P′ → 0 < FunP.B P′ → length prs ≤ FunP.B P′ → length prs ≤ k
+              → RegsHold fsE 0 ws
+              → (∀ d d′ → memN d prs ≡ true → memN d′ prs ≡ true → d′ ≢ d → FunP.col P′ d′ ≢ FunP.col P′ d)
+              → EnterIn P′ prs ws m′ fsE (runS (CE.regsToNames P′ prs) fsE)
+  params-regs P′ prs ws m′ fsE lw RE hE slt bp lB lk H pdist =
+    params-regs-of P′ prs ws m′ fsE bp lB
+      (RP.fromRegs-core P′ prs ws m′ fsE ∅ [] prs RE hE (CJ.fits P′ fsE slt)
+         (λ j′ lt → subst (λ z → (j′ <ᵇ z) ≡ true) (sym slt) (FunP.bufit P′ j′ lt)) lB lk (FunP.kgp P′) lw H (λ n ())
+         (λ n mn nd → ⊥-elim (t≢f (trans (sym mn) nd))) (λ n mn nd → ⊥-elim (t≢f (trans (sym mn) nd))) pdist)
+
+  params-in : ∀ (P′ : FunP) prs ws m′ fsE fB → ∀ c → inRegsN (length prs) ≡ c → ArgsIn c fsE fB ws
+            → length prs ≡ length ws → MemRel (FunP.B P′) m′ fsE → LocState.halted (floc fsE) ≡ false
+            → AllocState.frame-slots (falloc fsE) ≡ FunP.FR P′
+            → Registers.input1 (LocState.regs (floc fsE)) ≡ SV-Ptr (AtStack fB 0) → Registers.in1-ok (LocState.regs (floc fsE)) ≡ true
+            → (∀ j′ → j′ < 0 + length ws → in-window (live-frames (falloc fsE)) fB (j′ + 0) ≡ true) → ¬ cur (falloc fsE) ≡ fB
+            → 0 < FunP.B P′ → length prs ≤ FunP.B P′
+            → (∀ d d′ → memN d prs ≡ true → memN d′ prs ≡ true → d′ ≢ d → FunP.col P′ d′ ≢ FunP.col P′ d)
+            → EnterIn P′ prs ws m′ fsE (runS (if c then CE.regsToNames P′ prs else CE.paramsIn P′ 0 prs) fsE)
+  params-in P′ prs ws m′ fsE fB true  q A lw RE hE slt ip io winP neP bp lB pdist =
+    params-regs P′ prs ws m′ fsE lw RE hE slt bp lB (≤ᵇ-≤ (length prs) k q) A pdist
+  params-in P′ prs ws m′ fsE fB false q A lw RE hE slt ip io winP neP bp lB pdist =
+    params-area P′ prs ws m′ fsE fB lw RE hE slt ip io winP neP A pdist
+
   -- ★ the function called (for review: what the program's layout and the checker give)
   record Callee (q : EntryId) (ws : List (StoredValue FS)) (rs : List ℕ) : Set where
     field
@@ -158,10 +272,10 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
       frF   : fr F ≡ FunP.FR P
       fnF   : FunP.fn P ≡ F
       code  : At image j (instr-ctrl (c-entry o (FunP.FR P)) ∷ mov-to-output ∷ store-at-slot (FunP.B P)
-                          ∷ CE.paramsIn P 0 (VFun.params F) ++ proj₁ (CE.codeC P (FunP.ps P) 0 labE (VFun.entry F)))
+                          ∷ entryIn P (VFun.params F) ++ proj₁ (CE.codeC P (FunP.ps P) 0 labE (VFun.entry F)))
       -- (D627) the entry falls into block 0
       fallE : 0 < FunP.nb P → fetch image (suc j + length (mov-to-output ∷ store-at-slot (FunP.B P)
-                          ∷ CE.paramsIn P 0 (VFun.params F) ++ proj₁ (CE.codeC P (FunP.ps P) 0 labE (VFun.entry F))))
+                          ∷ entryIn P (VFun.params F) ++ proj₁ (CE.codeC P (FunP.ps P) 0 labE (VFun.entry F))))
                           ≡ just (instr-ctrl (c-label (CE.lab P 0)))
       arity : length (VFun.params F) ≡ length ws
       pdist : ∀ d d′ → memN d (VFun.params F) ≡ true → memN d′ (VFun.params F) ≡ true → d′ ≢ d → FunP.col P d′ ≢ FunP.col P d
@@ -204,7 +318,7 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
              → MemRel B m fsB
              → Registers.input1 (LocState.regs (floc fsB)) ≡ SV-Ptr (AtStack (cur (falloc fsB)) 0)
              → Registers.in1-ok (LocState.regs (floc fsB)) ≡ true
-             → Holds (floc fsB) (cur (falloc fsB)) 0 ws
+             → ArgsAt (inRegsN (length (VFun.params (Callee.F Ce)))) fsB ws
              → length ws ≤ AllocState.frame-slots (falloc fsB)
              → All NS ws → HeapNS (Mem.loc m)
              → Σ ℕ λ M → Σ FlatState λ fsP → Σ (FlatSteps image M fsB fsP) λ ch
@@ -226,10 +340,8 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
       ce = instr-ctrl (c-entry o FR′)
       mvo = mov-to-output
       sto = store-at-slot B′
-      pIn = CE.paramsIn P′ 0 prs
+      pIn = entryIn P′ prs
       tE = mvo ∷ sto ∷ pIn
-      t≢f : true ≡ false → ⊥
-      t≢f ()
       alB = falloc fsB
       fB = cur alB
       fsC : FlatState
@@ -255,8 +367,8 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
       eqP = trans (runS-++ (mvo ∷ sto ∷ []) pIn fsD) (cong (runS pIn) eqE)
       FE : CJ.Flat P′ fsD fsP (length tE)
       FE = CJ.straight-flat P′ tE fsD (λ _ → At-++ˡ image (suc j) tE codeE at₂)
-             (st-load _ _ ∷ st-store _ _ ∷ EP.paramsIn-all P′ st-load st-store 0 prs)
-             (kp-load _ _ ∷ kp-store _ _ ∷ EP.paramsIn-all P′ kp-load kp-store 0 prs)
+             (st-load _ _ ∷ st-store _ _ ∷ entryIn-all P′ (LSP P′) prs (inRegsN (length prs)))
+             (kp-load _ _ ∷ kp-store _ _ ∷ entryIn-all P′ (LKP P′) prs (inRegsN (length prs)))
       ch₂′ : FlatSteps image (2 + CJ.Flat.e-M {P′} FE) fsB fsP
       ch₂′ = (hB , fetch-cf) ∷ subst (λ z → FlatSteps image (1 + CJ.Flat.e-M {P′} FE) z fsP) (sym exec-cf)
                                      ((hB , fetch-ce) ∷ CJ.Flat.e-chain {P′} FE)
@@ -282,36 +394,40 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
       RE = record { al-eq = cong (λ q′ → grow-frame FR′ (enter-call q′)) (MemRel.al-eq RB)
                   ; hlt-eq = MemRel.hlt-eq RB ; flt-eq = MemRel.flt-eq RB ; lft-eq = MemRel.lft-eq RB ; log-eq = MemRel.log-eq RB
                   ; pub = pubE }
-      HE : Holds (floc fsE) fB 0 ws
-      HE = EP.holds-other P′ {floc fsB} {floc fsE} 0 ws oth neP HB
+      AE : ArgsIn (inRegsN (length prs)) fsE fB ws
+      AE = args-in (inRegsN (length prs)) fsB fsE g′ ws (λ i → refl) oth neP HB
       winP : ∀ j′ → j′ < 0 + length ws → in-window (live-frames (falloc fsE)) fB (j′ + 0) ≡ true
       winP j′ lt = win-saved (falloc fsE) fB (AllocState.frame-slots alB) (AllocState.saved-frames alB) (j′ + 0) refl neP
                      (subst (_< AllocState.frame-slots alB) (sym (Data.Nat.Properties.+-identityʳ j′)) (Data.Nat.Properties.<-≤-trans lt wl))
-      PI = EP.paramsIn-core P′ prs ws 0 m′ fsE fB (Callee.arity Ce) RE hB (CJ.fits P′ fsE refl) ip io winP neP HE
+      bpE : 0 < B′
+      bpE = Data.Nat.Properties.≤-trans (Once.LinCore.VCode.Emit.Placed.Sizes.buf-pos fmt ldConst k ro (FunP.fn P′)) (FunP.fnbuf P′)
+      lBE : length prs ≤ B′
+      lBE = Data.Nat.Properties.≤-trans
+              (subst (λ G → length (VFun.params G) ≤ Once.LinCore.VCode.Compile.Emit.Emit.bufOf fmt ldConst k ro (FunP.fn P′)) (Callee.fnF Ce)
+                     (Once.LinCore.VCode.Emit.Placed.Sizes.params-buf fmt ldConst k ro (FunP.fn P′)))
+              (FunP.fnbuf P′)
+      PI : EnterIn P′ prs ws m′ fsE fsP′
+      PI = params-in P′ prs ws m′ fsE fB (inRegsN (length prs)) refl AE (Callee.arity Ce) RE hB refl ip io winP neP bpE lBE (Callee.pdist Ce)
       aP : falloc fsP′ ≡ falloc fsE
-      aP = proj₁ (proj₂ (proj₂ (proj₂ PI)))
+      aP = EnterIn.alloc PI
       hP′ : LocState.halted (floc fsP′) ≡ false
-      hP′ = proj₁ (proj₂ (proj₂ PI))
+      hP′ = EnterIn.runs PI
       hP : LocState.halted (floc fsP) ≡ false
       hP = trans (cong (λ z → LocState.halted (floc z)) eqP) hP′
-      Kc = keeps-cur (EP.paramsIn-all P′ kp-load kp-store 0 prs)
       othP : Other g′ (floc fsE) (floc fsP′)
-      othP = runS-other pIn fsE Kc (free-run pIn (EP.paramsIn-free P′ 0 prs) fsE)
-      -- the callee's names: its parameters
-      NP = CS.sets-step P′ prs ws {∅} {fsE} {fsP′} {[]} {prs} (proj₁ PI) (λ n ())
-             (λ n mn nd → ⊥-elim (t≢f (trans (sym mn) nd))) (λ n mn nd → ⊥-elim (t≢f (trans (sym mn) nd))) (Callee.pdist Ce)
+      othP = EnterIn.other PI
       namesE : ∀ n → memN n (proj₁ (CW.walk P′ (VFun.entry F))) ≡ true → ∀ w → sets ∅ prs ws n ≡ just w → CN.rdC P′ fsP′ (col′ n) ≡ just w
       namesE n _ w en = by (memN n prs) refl
         where
           by : ∀ b → memN n prs ≡ b → CN.rdC P′ fsP′ (col′ n) ≡ just w
-          by true  p = NP n p w (trans (sym (cong (λ z → z n) (CO.sets-eq P′ ∅ prs ws))) en)
+          by true  p = EnterIn.names PI n p w (trans (sym (cong (λ z → z n) (CO.sets-eq P′ ∅ prs ws))) en)
           by false p = ⊥-elim (nj (trans (sym (CO.sets-other P′ ∅ prs ws n p)) en))
             where
               nj : nothing ≡ just w → ⊥
               nj ()
       run″ : CJ.Run P′ (vstate FR′ (VFun.blocks F) (VFun.entry F) (sets ∅ prs ws) (enterM FR′ m) stk) fsP′
       run″ = record
-        { rel    = proj₁ (proj₂ PI)
+        { rel    = EnterIn.rel PI
         ; runs   = hP′
         ; slots  = cong AllocState.frame-slots aP
         ; names  = namesE
@@ -339,7 +455,7 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
         ; rets  = trans (cong fret eqP) (runS-fret pIn fsE)
         ; other = λ g₁ j₁ ne → trans (cong (λ z → LocState.stackMem (floc z) g₁ j₁) eqP) (trans (othP g₁ j₁ ne) (oth g₁ j₁ ne))
         ; slot  = trans (cong (λ z → LocState.stackMem (floc z) g′ B′) eqP)
-                        (trans (runS-slot B′ pIn fsE Kc (freeB-run B′ pIn (EP.paramsIn-freeB P′ 0 prs) fsE)) slotE) }
+                        (trans (EnterIn.slot PI) slotE) }
 
   -- ★ the frames one deeper, from what the entry kept: the caller suspended at `fsB`
   frames-in : ∀ {q ws rs} (Ce : Callee q ws rs) {fsB fsP sp st} → EnterKeep Ce fsB fsP
@@ -375,73 +491,74 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
   -- — changes only registers); `fs` the caller's state at the call.
   ----------------------------------------------------------------------
 
-  call-tail : ∀ (i : VIns ℕ) as rs c frm bl e m st fs {ws} (Rn : Run (vstate frm bl (i ⨾ c) e m st) fs) (Fr : Frames B st fs)
-            → defI i ≡ rs → copyOf i ≡ [] → (∀ n → memN n as ≡ true → memN n (useI i) ≡ true)
-            → gets e as ≡ just ws → frm ≡ FR → length as ≤ B → CallPl bl c rs
-            → (∀ n → memN n (minusN (proj₁ (walk c)) rs) ≡ true → (col n <ᵇ k) ≡ false)
-            → RetOK (FunP.fn Pc) st
-            → ∀ {q} (Ce : Callee q ws rs) mX fs₀ (callI : AbstractInstr)
-            → MemRel B mX fs₀ → LocState.halted (floc fs₀) ≡ false → HeapNS (Mem.loc mX)
-            → falloc fs₀ ≡ falloc fs → fret fs₀ ≡ fret fs
-            → (∀ f₁ j₁ → LocState.stackMem (floc fs₀) f₁ j₁ ≡ LocState.stackMem (floc fs) f₁ j₁) → (∀ c′ → rdC fs₀ c′ ≡ rdC fs c′)
-            → At image (fpc fs₀) (callArea as ++ (callI ∷ (fromBuf 0 rs ++ proj₁ (codeC ps (Run.nx Rn) (Run.lab Rn) c))))
-            → (Run.nx Rn < nb → fetch image (fpc fs₀ + length (callArea as ++ (callI ∷ (fromBuf 0 rs ++ proj₁ (codeC ps (Run.nx Rn) (Run.lab Rn) c)))))
-                                ≡ just (instr-ctrl (c-label (lab (Run.nx Rn)))))
-            → (∀ fsB → FlatState.fclosure fsB ≡ FlatState.fclosure fs₀ → (∀ hl → LocState.heapMem (floc fsB) hl ≡ LocState.heapMem (floc fs₀) hl)
-               → flat-exec-instr callI image fsB ≡ do-call-at (just (Callee.j Ce)) fsB)
-            → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs₀ fs′) λ ch
-              → CJ.Run (Callee.P Ce) (called Ce frm bl e c rs mX st) fs′ × Frames (FunP.B (Callee.P Ce)) (susp frm bl e c rs ∷ st) fs′
-                × 1 ≤ chain-ctrls ch
-  call-tail i as rs c frm bl e m st fs {ws} Rn Fr dI cp ua g fq la pl xc rk Ce mX fs₀ callI R₀ h₀ hnsX alE fretE stE rdE at₁ fall₁ exe =
-    Flat.e-M FA + proj₁ EC , fsP , chain , proj₁ (proj₂ (proj₂ (proj₂ (proj₂ EC)))) , frames′ , ctl
+  -- (D778) the arguments passed: in registers when they fit, else into the caller's buffer; the area's address into `Input1`
+  passT : Bool → List ℕ → AbstractTrace
+  passT b as = if b then namesToRegs as ++ lea-slot 0 ∷ mov-to-input ∷ [] else callArea as
+
+  -- ★ what the pass leaves for the call
+  record Passed (b : Bool) (as : List ℕ) (ws : List (StoredValue FS)) (mX : Mem) (fs₀ fsB : FlatState) : Set where
+    field
+      flat  : Flat fs₀ fsB (length (passT b as))
+      rel   : MemRel B mX fsB
+      runs  : LocState.halted (floc fsB) ≡ false
+      alloc : falloc fsB ≡ falloc fs₀
+      rets  : fret fsB ≡ fret fs₀
+      fcl   : FlatState.fclosure fsB ≡ FlatState.fclosure fs₀
+      ip    : Registers.input1 (LocState.regs (floc fsB)) ≡ SV-Ptr (AtStack (cur (falloc fsB)) 0)
+      io    : Registers.in1-ok (LocState.regs (floc fsB)) ≡ true
+      args  : ArgsAt b fsB ws
+      slotB : LocState.stackMem (floc fsB) (cur (falloc fs₀)) B ≡ LocState.stackMem (floc fs₀) (cur (falloc fs₀)) B
+      other : Other (cur (falloc fs₀)) (floc fs₀) (floc fsB)
+      cols  : ∀ c → (c <ᵇ k) ≡ false → rdC fsB c ≡ rdC fs₀ c
+
+  -- the stack, as the area's last two forms leave it
+  holds-st : ∀ {s₁ s₂ : LocState FS} f j ws → (∀ j′ → LocState.stackMem s₂ f j′ ≡ LocState.stackMem s₁ f j′) → Holds s₁ f j ws → Holds s₂ f j ws
+  holds-st f j []       e H        = tt
+  holds-st f j (w ∷ ws) e (h , H)  = trans (e j) h , holds-st f (suc j) ws e H
+
+  -- `lea-slot 0; mov-to-input` after a straight run `t`: the area's address in `Input1`
+  addr-in : ∀ t (fs₀ : FlatState) → LocState.halted (floc (runS t fs₀)) ≡ false
+          → (0 <ᵇ AllocState.frame-slots (falloc (runS t fs₀))) ≡ true
+          → runS (t ++ lea-slot 0 ∷ mov-to-input ∷ []) fs₀ ≡ straight-go mov-to-input (straight-go (lea-slot 0) (runS t fs₀))
+  addr-in t fs₀ hA g0 =
+    trans (runS-++ t (lea-slot 0 ∷ mov-to-input ∷ []) fs₀)
+          (trans (run-cons (lea-slot 0) (mov-to-input ∷ []) (runS t fs₀) hA g0) (run-cons mov-to-input [] (straight-go (lea-slot 0) (runS t fs₀)) hA refl))
+
+  pass-area : ∀ as ws mX fs₀ → MemRel B mX fs₀ → LocState.halted (floc fs₀) ≡ false → AllocState.frame-slots (falloc fs₀) ≡ FR
+            → length as ≤ B → Rd fs₀ as ws → At image (fpc fs₀) (callArea as) → Passed false as ws mX fs₀ (runS (callArea as) fs₀)
+  pass-area as ws mX fs₀ R₀ h₀ sl₀ la rd₀ at = record
+    { flat  = straight-flat (callArea as) fs₀ (λ _ → at)
+                (++⁺ (toBuf-all LS 0 as) (st-load _ _ ∷ st-load _ _ ∷ [])) (++⁺ (toBuf-all LK 0 as) (kp-load _ _ ∷ kp-load _ _ ∷ []))
+    ; rel   = RB
+    ; runs  = trans (cong (λ z → LocState.halted (floc z)) eqB) hA
+    ; alloc = trans eAB alA
+    ; rets  = runS-fret (callArea as) fs₀
+    ; fcl   = runS-fcl (callArea as) fs₀
+    ; ip    = trans (cong (λ z → Registers.input1 (LocState.regs (floc z))) eqB) (cong (λ q′ → SV-Ptr (AtStack (cur q′) 0)) (sym eAB))
+    ; io    = cong (λ z → Registers.in1-ok (LocState.regs (floc z))) eqB
+    ; args  = subst (λ q′ → Holds (floc fsB) (cur q′) 0 ws) (sym (trans eAB alA))
+                (holds-st (cur (falloc fs₀)) 0 ws (λ j′ → cong (λ z → LocState.stackMem (floc z) (cur (falloc fs₀)) j′) eqB) (BufW.holds BW))
+    ; slotB = trans (cong (λ z → LocState.stackMem (floc z) (cur (falloc fs₀)) B) eqB)
+                    (runS-slot B (toBuf 0 as) fs₀ KcA (freeB-run B (toBuf 0 as) (toBuf-freeB 0 as la) fs₀))
+    ; other = λ f₁ j₁ ne → trans (cong (λ z → LocState.stackMem (floc z) f₁ j₁) eqB)
+                                 (runS-other (toBuf 0 as) fs₀ KcA (free-run (toBuf 0 as) (toBuf-free 0 as) fs₀) f₁ j₁ ne)
+    ; cols  = λ c _ → trans (cong (λ z → rdC z c) eqB) (BufW.others BW c) }
     where
-      sp = susp frm bl e c rs
-      al = falloc fs
-      al₀ = falloc fs₀
-      R₀′ = proj₁ (codeC ps (Run.nx Rn) (Run.lab Rn) c)
-      lea = lea-slot 0
-      mvi = mov-to-input
-      sl₀ : AllocState.frame-slots al₀ ≡ FR
-      sl₀ = trans (cong AllocState.frame-slots alE) (Run.slots Rn)
-      -- ★ the arguments out, into the buffer
-      lw : length as ≡ length ws
-      lw = gets-len e as g
-      bf : ∀ j′ → j′ < suc B → (j′ <ᵇ AllocState.frame-slots al₀) ≡ true
+      bf : ∀ j′ → j′ < suc B → (j′ <ᵇ AllocState.frame-slots (falloc fs₀)) ≡ true
       bf j′ lt = subst (λ z → (j′ <ᵇ z) ≡ true) (sym sl₀) (bufit j′ lt)
-      rd₀ : Rd fs₀ as ws
-      rd₀ = rd-same as ws rdE (gets-rd e as {ws} {fs} {proj₁ (walk (i ⨾ c))} g (λ n mn → mem-unionˡ n (useI i) _ (ua n mn)) (Run.names Rn))
       BW = toBuf-core 0 as ws mX fs₀ R₀ h₀ (fits fs₀ sl₀) bf (Data.Nat.Properties.≤-trans la (Data.Nat.Properties.n≤1+n B)) rd₀
       fsA = runS (toBuf 0 as) fs₀
-      alA : falloc fsA ≡ al₀
+      alA : falloc fsA ≡ falloc fs₀
       alA = BufW.alloc BW
       hA = BufW.runs BW
       g0 : (0 <ᵇ AllocState.frame-slots (falloc fsA)) ≡ true
       g0 = subst (λ q′ → (0 <ᵇ AllocState.frame-slots q′) ≡ true) (sym alA) (bf 0 (Data.Nat.s≤s Data.Nat.z≤n))
-      -- ★ the area's address into `Input1`
       fsB = runS (callArea as) fs₀
-      eqB : fsB ≡ straight-go mvi (straight-go lea fsA)
-      eqB = trans (runS-++ (toBuf 0 as) (lea ∷ mvi ∷ []) fs₀)
-                  (trans (run-cons lea (mvi ∷ []) fsA hA g0) (run-cons mvi [] (straight-go lea fsA) hA refl))
-      FA : Flat fs₀ fsB (length (callArea as))
-      FA = straight-flat (callArea as) fs₀ (λ _ → At-++ˡ image (fpc fs₀) (callArea as) _ at₁)
-                         (++⁺ (toBuf-all LS 0 as) (st-load _ _ ∷ st-load _ _ ∷ [])) (++⁺ (toBuf-all LK 0 as) (kp-load _ _ ∷ kp-load _ _ ∷ []))
-      hB : LocState.halted (floc fsB) ≡ false
-      hB = trans (cong (λ z → LocState.halted (floc z)) eqB) hA
-      alB = falloc fsB
-      eAB : alB ≡ falloc fsA
+      eqB : fsB ≡ straight-go mov-to-input (straight-go (lea-slot 0) fsA)
+      eqB = addr-in (toBuf 0 as) fs₀ hA g0
+      eAB : falloc fsB ≡ falloc fsA
       eAB = cong falloc eqB
-      eBal : alB ≡ al₀
-      eBal = trans eAB alA
-      fB = cur alB
-      ip : Registers.input1 (LocState.regs (floc fsB)) ≡ SV-Ptr (AtStack fB 0)
-      ip = trans (cong (λ z → Registers.input1 (LocState.regs (floc z))) eqB) (cong (λ q′ → SV-Ptr (AtStack (cur q′) 0)) (sym eAB))
-      io : Registers.in1-ok (LocState.regs (floc fsB)) ≡ true
-      io = cong (λ z → Registers.in1-ok (LocState.regs (floc z))) eqB
-      pB : fpc fsB ≡ fpc fs₀ + length (callArea as)
-      pB = Flat.e-pc FA hB
-      fetch-cf : fetch image (fpc fsB) ≡ just callI
-      fetch-cf = subst (λ p → fetch image p ≡ just callI) (trans (Data.Nat.Properties.+-identityʳ _) (sym pB))
-                       (At-++ʳ image (fpc fs₀) (callArea as) _ at₁ 0 callI refl)
+      KcA = keeps-cur (toBuf-all LK 0 as)
       RA = BufW.rel BW
       pubB : ∀ l → Pub l → readLoc (Mem.loc mX) l ≡ readLoc (floc fsB) l
       pubB (AtStack _ _) ()
@@ -453,15 +570,119 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
                   ; lft-eq = trans (MemRel.lft-eq RA) (sym (cong (λ z → LocState.left (floc z)) eqB))
                   ; log-eq = trans (MemRel.log-eq RA) (sym (cong (λ z → LocState.ev-log (floc z)) eqB))
                   ; pub = pubB }
-      -- the call instruction: the closure register and the heap as at the area's start
+
+  -- ★ (D778) the arguments in the registers
+  pass-regs : ∀ as ws mX fs₀ → MemRel B mX fs₀ → LocState.halted (floc fs₀) ≡ false → AllocState.frame-slots (falloc fs₀) ≡ FR
+            → length as ≤ B → length as ≤ k → Rd fs₀ as ws → At image (fpc fs₀) (passT true as) → Passed true as ws mX fs₀ (runS (passT true as) fs₀)
+  pass-regs as ws mX fs₀ R₀ h₀ sl₀ la lk rd₀ at = record
+    { flat  = straight-flat (passT true as) fs₀ (λ _ → at)
+                (++⁺ (RC.toRegs-all LS as) (st-load _ _ ∷ st-load _ _ ∷ [])) (++⁺ (RC.toRegs-all LK as) (kp-load _ _ ∷ kp-load _ _ ∷ []))
+    ; rel   = RB
+    ; runs  = trans (cong (λ z → LocState.halted (floc z)) eqB) hA
+    ; alloc = trans eAB alA
+    ; rets  = runS-fret (passT true as) fs₀
+    ; fcl   = runS-fcl (passT true as) fs₀
+    ; ip    = trans (cong (λ z → Registers.input1 (LocState.regs (floc z))) eqB) (cong (λ q′ → SV-Ptr (AtStack (cur q′) 0)) (sym eAB))
+    ; io    = cong (λ z → Registers.in1-ok (LocState.regs (floc z))) eqB
+    ; args  = regs-hold-pt fsA fsB (λ i → cong (λ z → rdG z i) eqB) 0 ws (RC.ToRegs.held TR)
+    ; slotB = trans (cong (λ z → LocState.stackMem (floc z) (cur (falloc fs₀)) B) eqB)
+                    (runS-slot B (namesToRegs as) fs₀ KcA (freeB-run B (namesToRegs as) (RC.toRegs-freeB bpC as (toBuf-freeB 0 as la)) fs₀))
+    ; other = λ f₁ j₁ ne → trans (cong (λ z → LocState.stackMem (floc z) f₁ j₁) eqB)
+                                 (runS-other (namesToRegs as) fs₀ KcA (free-run (namesToRegs as) (RC.toRegs-free (toBuf-free 0) as) fs₀) f₁ j₁ ne)
+    ; cols  = λ c e → trans (cong (λ z → rdC z c) eqB) (RC.ToRegs.slots TR c e) }
+    where
+      bpC : 0 < B
+      bpC = Data.Nat.Properties.≤-trans (Once.LinCore.VCode.Emit.Placed.Sizes.buf-pos fmt ldConst k ro (FunP.fn Pc)) (FunP.fnbuf Pc)
+      bf : ∀ j′ → j′ < suc B → (j′ <ᵇ AllocState.frame-slots (falloc fs₀)) ≡ true
+      bf j′ lt = subst (λ z → (j′ <ᵇ z) ≡ true) (sym sl₀) (bufit j′ lt)
+      TR = RC.toRegs-core as ws mX fs₀ R₀ h₀ (fits fs₀ sl₀) bf la lk (FunP.kgp Pc) rd₀
+      fsA = runS (namesToRegs as) fs₀
+      alA : falloc fsA ≡ falloc fs₀
+      alA = RC.ToRegs.alloc TR
+      hA = RC.ToRegs.runs TR
+      g0 : (0 <ᵇ AllocState.frame-slots (falloc fsA)) ≡ true
+      g0 = subst (λ q′ → (0 <ᵇ AllocState.frame-slots q′) ≡ true) (sym alA) (bf 0 (Data.Nat.s≤s Data.Nat.z≤n))
+      fsB = runS (passT true as) fs₀
+      eqB : fsB ≡ straight-go mov-to-input (straight-go (lea-slot 0) fsA)
+      eqB = addr-in (namesToRegs as) fs₀ hA g0
+      eAB : falloc fsB ≡ falloc fsA
+      eAB = cong falloc eqB
+      KcA = keeps-cur (RC.toRegs-all LK as)
+      RA = RC.ToRegs.rel TR
+      pubB : ∀ l → Pub l → readLoc (Mem.loc mX) l ≡ readLoc (floc fsB) l
+      pubB (AtStack _ _) ()
+      pubB (AtDynamic hl) pl = trans (MemRel.pub RA (AtDynamic hl) pl) (sym (cong (λ z → readLoc (floc z) (AtDynamic hl)) eqB))
+      RB : MemRel B mX fsB
+      RB = record { al-eq = trans (MemRel.al-eq RA) (sym eAB)
+                  ; hlt-eq = trans (MemRel.hlt-eq RA) (sym (cong (λ z → LocState.halted (floc z)) eqB))
+                  ; flt-eq = trans (MemRel.flt-eq RA) (sym (cong (λ z → LocState.faulted (floc z)) eqB))
+                  ; lft-eq = trans (MemRel.lft-eq RA) (sym (cong (λ z → LocState.left (floc z)) eqB))
+                  ; log-eq = trans (MemRel.log-eq RA) (sym (cong (λ z → LocState.ev-log (floc z)) eqB))
+                  ; pub = pubB }
+
+  pass : ∀ b as ws mX fs₀ → inRegsN (length as) ≡ b → MemRel B mX fs₀ → LocState.halted (floc fs₀) ≡ false
+       → AllocState.frame-slots (falloc fs₀) ≡ FR → length as ≤ B → Rd fs₀ as ws → At image (fpc fs₀) (passT b as)
+       → Passed b as ws mX fs₀ (runS (passT b as) fs₀)
+  pass true  as ws mX fs₀ q R₀ h₀ sl₀ la rd₀ at = pass-regs as ws mX fs₀ R₀ h₀ sl₀ la (≤ᵇ-≤ (length as) k q) rd₀ at
+  pass false as ws mX fs₀ q R₀ h₀ sl₀ la rd₀ at = pass-area as ws mX fs₀ R₀ h₀ sl₀ la rd₀ at
+
+  call-tail : ∀ (i : VIns ℕ) as rs c frm bl e m st fs {ws} (Rn : Run (vstate frm bl (i ⨾ c) e m st) fs) (Fr : Frames B st fs)
+            → defI i ≡ rs → copyOf i ≡ [] → (∀ n → memN n as ≡ true → memN n (useI i) ≡ true)
+            → gets e as ≡ just ws → frm ≡ FR → length as ≤ B → CallPl bl c rs
+            → (∀ n → memN n (minusN (proj₁ (walk c)) rs) ≡ true → (col n <ᵇ k) ≡ false)
+            → RetOK (FunP.fn Pc) st
+            → ∀ {q} (Ce : Callee q ws rs) mX fs₀ (callI : AbstractInstr)
+            → MemRel B mX fs₀ → LocState.halted (floc fs₀) ≡ false → HeapNS (Mem.loc mX)
+            → falloc fs₀ ≡ falloc fs → fret fs₀ ≡ fret fs
+            → (∀ f₁ j₁ → LocState.stackMem (floc fs₀) f₁ j₁ ≡ LocState.stackMem (floc fs) f₁ j₁) → (∀ c′ → rdC fs₀ c′ ≡ rdC fs c′)
+            → ∀ b → inRegsN (length as) ≡ b
+            → At image (fpc fs₀) (passT b as ++ (callI ∷ (callBack rs ++ proj₁ (codeC ps (Run.nx Rn) (Run.lab Rn) c))))
+            → (Run.nx Rn < nb → fetch image (fpc fs₀ + length (passT b as ++ (callI ∷ (callBack rs ++ proj₁ (codeC ps (Run.nx Rn) (Run.lab Rn) c)))))
+                                ≡ just (instr-ctrl (c-label (lab (Run.nx Rn)))))
+            → (∀ fsB → FlatState.fclosure fsB ≡ FlatState.fclosure fs₀ → (∀ hl → LocState.heapMem (floc fsB) hl ≡ LocState.heapMem (floc fs₀) hl)
+               → flat-exec-instr callI image fsB ≡ do-call-at (just (Callee.j Ce)) fsB)
+            → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs₀ fs′) λ ch
+              → CJ.Run (Callee.P Ce) (called Ce frm bl e c rs mX st) fs′ × Frames (FunP.B (Callee.P Ce)) (susp frm bl e c rs ∷ st) fs′
+                × 1 ≤ chain-ctrls ch
+  call-tail i as rs c frm bl e m st fs {ws} Rn Fr dI cp ua g fq la pl xc rk Ce mX fs₀ callI R₀ h₀ hnsX alE fretE stE rdE b qb at₁ fall₁ exe =
+    Flat.e-M FA + proj₁ EC , fsP , chain , proj₁ (proj₂ (proj₂ (proj₂ (proj₂ EC)))) , frames′ , ctl
+    where
+      sp = susp frm bl e c rs
+      al = falloc fs
+      al₀ = falloc fs₀
+      R₀′ = proj₁ (codeC ps (Run.nx Rn) (Run.lab Rn) c)
+      tP = passT b as
+      sl₀ : AllocState.frame-slots al₀ ≡ FR
+      sl₀ = trans (cong AllocState.frame-slots alE) (Run.slots Rn)
+      lw : length as ≡ length ws
+      lw = gets-len e as g
+      rd₀ : Rd fs₀ as ws
+      rd₀ = rd-same as ws rdE (gets-rd e as {ws} {fs} {proj₁ (walk (i ⨾ c))} g (λ n mn → mem-unionˡ n (useI i) _ (ua n mn)) (Run.names Rn))
+      -- ★ the arguments out, the area's address into `Input1`
+      PS = pass b as ws mX fs₀ qb R₀ h₀ sl₀ la rd₀ (At-++ˡ image (fpc fs₀) tP _ at₁)
+      fsB = runS tP fs₀
+      FA : Flat fs₀ fsB (length tP)
+      FA = Passed.flat PS
+      hB : LocState.halted (floc fsB) ≡ false
+      hB = Passed.runs PS
+      alB = falloc fsB
+      eBal : alB ≡ al₀
+      eBal = Passed.alloc PS
+      fB = cur alB
+      pB : fpc fsB ≡ fpc fs₀ + length tP
+      pB = Flat.e-pc FA hB
+      fetch-cf : fetch image (fpc fsB) ≡ just callI
+      fetch-cf = subst (λ p → fetch image p ≡ just callI) (trans (Data.Nat.Properties.+-identityʳ _) (sym pB))
+                       (At-++ʳ image (fpc fs₀) tP _ at₁ 0 callI refl)
+      RB = Passed.rel PS
+      -- the call instruction: the closure register and the heap as at the pass's start
       exec-cf : flat-exec-instr callI image fsB ≡ do-call-at (just (Callee.j Ce)) fsB
-      exec-cf = exe fsB (runS-fcl (callArea as) fs₀) (λ hl → trans (sym (pubB (AtDynamic hl) tt)) (MemRel.pub R₀ (AtDynamic hl) tt))
-      -- the arguments where the callee reads them
-      HB : Holds (floc fsB) fB 0 ws
-      HB = subst (λ q′ → Holds (floc fsB) (cur q′) 0 ws) (sym eBal)
-             (subst (λ z → Holds (floc z) (cur al₀) 0 ws) (sym eqB)
-               (EP.holds-other Pc {floc fsA} {floc (straight-go mvi (straight-go lea fsA))} {calleeF Ce fB} 0 ws (λ _ _ _ → refl)
-                               (λ q′ → ≺-irrefl (subst (_≺ fB) (trans q′ (sym (cong cur eBal))) (callee-≺ Ce fB))) (BufW.holds BW)))
+      exec-cf = exe fsB (Passed.fcl PS) (λ hl → trans (sym (MemRel.pub RB (AtDynamic hl) tt)) (MemRel.pub R₀ (AtDynamic hl) tt))
+      -- the arguments where the callee reads them: the pass's choice is the callee's (the arity)
+      eqA : b ≡ inRegsN (length (VFun.params (Callee.F Ce)))
+      eqA = trans (sym qb) (cong inRegsN (trans lw (sym (Callee.arity Ce))))
+      HB : ArgsAt (inRegsN (length (VFun.params (Callee.F Ce)))) fsB ws
+      HB = subst (λ c′ → ArgsAt c′ fsB ws) eqA (Passed.args PS)
       sl-al : AllocState.frame-slots alB ≡ FR
       sl-al = trans (cong AllocState.frame-slots eBal) sl₀
       wl : length ws ≤ AllocState.frame-slots alB
@@ -469,41 +690,37 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
              (Data.Nat.Properties.≤-trans (subst (_≤ B) lw la)
                (Data.Nat.Properties.<⇒≤ (Data.Nat.Properties.<ᵇ⇒< B FR (subst Data.Bool.T (sym (bufit B (Data.Nat.Properties.n<1+n B))) tt))))
       -- ★ the call, the callee's entry
-      EC = enter-core Ce mX fsB callI (sp ∷ st) hB fetch-cf exec-cf RB ip io HB wl (gets-ns e as g (Run.ns Rn)) hnsX
+      EC = enter-core Ce mX fsB callI (sp ∷ st) hB fetch-cf exec-cf RB (Passed.ip PS) (Passed.io PS) HB wl (gets-ns e as g (Run.ns Rn)) hnsX
       fsP = proj₁ (proj₂ EC)
       chP = proj₁ (proj₂ (proj₂ EC))
       K : EnterKeep Ce fsB fsP
       K = proj₂ (proj₂ (proj₂ (proj₂ (proj₂ EC))))
       -- ★ the caller, suspended
       DS = defs-sep i c rs dI cp (Run.apartC Rn)
-      KcA = keeps-cur (toBuf-all LK 0 as)
       g′ = calleeF Ce fB
       neB : ∀ f₁ → fB ≡ f₁ ⊎ fB ≺ f₁ → ¬ g′ ≡ f₁
       neB f₁ (inj₁ e₁) q′ = ≺-irrefl (subst (_≺ fB) (trans q′ (sym e₁)) (callee-≺ Ce fB))
       neB f₁ (inj₂ lt) q′ = ≺-irrefl (subst (_≺ f₁) q′ (≺-trans (callee-≺ Ce fB) lt))
-      keepP : ∀ f₁ j₁ → ¬ g′ ≡ f₁ → LocState.stackMem (floc fsP) f₁ j₁ ≡ LocState.stackMem (floc fsA) f₁ j₁
-      keepP f₁ j₁ ne = trans (EnterKeep.other K f₁ j₁ ne) (cong (λ z → LocState.stackMem (floc z) f₁ j₁) eqB)
       live : ∀ n → memN n (minusN (proj₁ (walk c)) rs) ≡ true → memN n (proj₁ (walk (i ⨾ c))) ≡ true
       live n mn = mem-unionʳ n (useI i) (minusN (proj₁ (walk c)) (defI i)) (subst (λ d → memN n (minusN (proj₁ (walk c)) d) ≡ true) (sym dI) mn)
       nmS : ∀ n → memN n (minusN (proj₁ (walk c)) rs) ≡ true → ∀ w → e n ≡ just w
           → LocState.stackMem (floc fsP) fB (suc (B + col n)) ≡ just w
       nmS n mn w en =
-        trans (keepP fB (suc (B + col n)) (neB fB (inj₁ refl)))
-              (subst (λ q′ → readLoc (floc fsA) (AtStack (cur q′) (suc (B + col n))) ≡ just w) (sym eAB)
-                (trans (sym (cong (λ b′ → if b′ then (if reg-ok (LocState.regs (floc fsA)) (Gp (col n)) then just (readReg (LocState.regs (floc fsA)) (Gp (col n))) else nothing)
-                                           else readLoc (floc fsA) (AtStack (cur (falloc fsA)) (suc (B + col n)))) (xc n mn)))
-                       (trans (BufW.others BW (col n)) (trans (rdE (col n)) (Run.names Rn n (live n mn) w en)))))
+        trans (EnterKeep.other K fB (suc (B + col n)) (neB fB (inj₁ refl)))
+              (trans (sym (cong (λ b′ → if b′ then (if reg-ok (LocState.regs (floc fsB)) (Gp (col n)) then just (readReg (LocState.regs (floc fsB)) (Gp (col n))) else nothing)
+                                         else readLoc (floc fsB) (AtStack fB (suc (B + col n)))) (xc n mn)))
+                     (trans (Passed.cols PS (col n) (xc n mn)) (trans (rdE (col n)) (Run.names Rn n (live n mn) w en))))
       saved : SavedAt Pc sp fB (AllocState.frame-slots alB) (suc (fpc fsB)) fsP
       saved = record
         { fr-eq = fq ; sl-eq = sl-al ; nx = Run.nx Rn ; lab = Run.lab Rn
         ; fall = λ lt → subst (λ p → fetch image p ≡ just (instr-ctrl (c-label (lab (Run.nx Rn)))))
-                              (trans (cong (fpc fs₀ +_) (Data.List.Properties.length-++ (callArea as)))
-                                (trans (sym (Data.Nat.Properties.+-assoc (fpc fs₀) (length (callArea as)) (suc (length (fromBuf 0 rs ++ R₀′)))))
-                                  (trans (Data.Nat.Properties.+-suc (fpc fs₀ + length (callArea as)) (length (fromBuf 0 rs ++ R₀′)))
-                                    (cong (λ p → suc p + length (fromBuf 0 rs ++ R₀′)) (sym pB)))))
+                              (trans (cong (fpc fs₀ +_) (Data.List.Properties.length-++ tP))
+                                (trans (sym (Data.Nat.Properties.+-assoc (fpc fs₀) (length tP) (suc (length (callBack rs ++ R₀′)))))
+                                  (trans (Data.Nat.Properties.+-suc (fpc fs₀ + length tP) (length (callBack rs ++ R₀′)))
+                                    (cong (λ p → suc p + length (callBack rs ++ R₀′)) (sym pB)))))
                               (fall₁ lt)
-        ; at = subst (λ p → At image (suc p) (fromBuf 0 rs ++ R₀′)) (sym pB)
-                     (At-∷ image (fpc fs₀ + length (callArea as)) callI _ (At-++ʳ image (fpc fs₀) (callArea as) _ at₁))
+        ; at = subst (λ p → At image (suc p) (callBack rs ++ R₀′)) (sym pB)
+                     (At-∷ image (fpc fs₀ + length tP) callI _ (At-++ʳ image (fpc fs₀) tP _ at₁))
         ; cross = xc ; names = nmS
         ; apartC = proj₂ (proj₂ DS) ; rsep = proj₁ DS ; rdist = proj₁ (proj₂ DS)
         ; D = Run.D Rn ; defd = subst (λ d → CD.codeD Pc (unionN d (Run.D Rn)) c ≡ true) dI (∧-r _ (Run.defd Rn))
@@ -512,18 +729,16 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
       eqC : cur al ≡ fB
       eqC = sym (cong cur (trans eBal alE))
       eb : LocState.stackMem (floc fsP) (cur al) B ≡ LocState.stackMem (floc fs) (cur al) B
-      eb = trans (keepP (cur al) B (neB (cur al) (inj₁ (sym eqC))))
-                 (trans (subst (λ q′ → LocState.stackMem (floc fsA) q′ B ≡ LocState.stackMem (floc fs₀) q′ B) (cong cur alE)
-                               (runS-slot B (toBuf 0 as) fs₀ KcA (freeB-run B (toBuf 0 as) (toBuf-freeB 0 as la) fs₀)))
+      eb = trans (EnterKeep.other K (cur al) B (neB (cur al) (inj₁ (sym eqC))))
+                 (trans (subst (λ q′ → LocState.stackMem (floc fsB) q′ B ≡ LocState.stackMem (floc fs₀) q′ B) (cong cur alE) (Passed.slotB PS))
                         (stE (cur al) B))
       ea : ∀ f₁ j₁ → cur al ≺ f₁ → LocState.stackMem (floc fsP) f₁ j₁ ≡ LocState.stackMem (floc fs) f₁ j₁
-      ea f₁ j₁ lt = trans (keepP f₁ j₁ (neB f₁ (inj₂ (subst (_≺ f₁) eqC lt))))
-                          (trans (runS-other (toBuf 0 as) fs₀ KcA (free-run (toBuf 0 as) (toBuf-free 0 as) fs₀) f₁ j₁
-                                             (λ q′ → ≺-irrefl (subst (_≺ f₁) (trans (cong cur (sym alE)) q′) lt)))
+      ea f₁ j₁ lt = trans (EnterKeep.other K f₁ j₁ (neB f₁ (inj₂ (subst (_≺ f₁) eqC lt))))
+                          (trans (Passed.other PS f₁ j₁ (λ q′ → ≺-irrefl (subst (_≺ f₁) (trans (cong cur (sym alE)) q′) lt)))
                                  (stE f₁ j₁))
       rest : Chain fB B st (AllocState.saved-frames alB) (fret fsB) fsP
       rest = subst (λ q′ → Chain (cur q′) B st (AllocState.saved-frames q′) (fret fsB) fsP) (sym (trans eBal alE))
-               (subst (λ rr → Chain (cur al) B st (AllocState.saved-frames al) rr fsP) (sym (trans (runS-fret (callArea as) fs₀) fretE))
+               (subst (λ rr → Chain (cur al) B st (AllocState.saved-frames al) rr fsP) (sym (trans (Passed.rets PS) fretE))
                  (chain-keep eb ea Fr))
       frames′ : Frames (FunP.B (Callee.P Ce)) (sp ∷ st) fsP
       frames′ = frames-in Ce K saved rk rest
@@ -555,12 +770,12 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
       v-eq = trans (step-eq {σ} {maybe′ (λ ws′ → callS σ (findFn VP (e-fn fn)) ws′ c rs) (faultS σ) (gets e as)} refl (vm-runs Rn))
                    (trans (cong (maybe′ (λ ws′ → callS σ (findFn VP (e-fn fn)) ws′ c rs) (faultS σ)) g)
                           (cong (λ q′ → callS σ q′ ws c rs) (Callee.found Ce)))
-      at₁ : At image (fpc fs) (callArea as ++ (cf ∷ (fromBuf 0 rs ++ R₀)))
-      at₁ = subst (At image (fpc fs)) (Data.List.Properties.++-assoc (callArea as) (cf ∷ fromBuf 0 rs) R₀) (Run.at Rn)
+      at₁ : At image (fpc fs) (callPass as ++ (cf ∷ (callBack rs ++ R₀)))
+      at₁ = subst (At image (fpc fs)) (Data.List.Properties.++-assoc (callPass as) (cf ∷ callBack rs) R₀) (Run.at Rn)
       T = call-tail (vcall fn as rs) as rs c frm bl e m st fs Rn Fr refl refl (λ n mn → mn) g fq la pl xc rk Ce m fs cf
-                    (Run.rel Rn) (Run.runs Rn) (Run.hns Rn) refl refl (λ _ _ → refl) (λ _ → refl) at₁
+                    (Run.rel Rn) (Run.runs Rn) (Run.hns Rn) refl refl (λ _ _ → refl) (λ _ → refl) (inRegsN (length as)) refl at₁
                     (λ lt → subst (λ t → fetch image (fpc fs + length t) ≡ just (instr-ctrl (c-label (lab (Run.nx Rn)))))
-                                  (Data.List.Properties.++-assoc (callArea as) (cf ∷ fromBuf 0 rs) R₀) (Run.fall Rn lt))
+                                  (Data.List.Properties.++-assoc (callPass as) (cf ∷ callBack rs) R₀) (Run.fall Rn lt))
                     (λ fsB _ _ → cong (λ z → do-call-at z fsB) (Callee.entry Ce))
 
   ----------------------------------------------------------------------
@@ -664,7 +879,7 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
                    (trans (cong (maybe′ (λ ws′ → callS (record σ { vmem = m₁ }) (findFn VP (e-thunk ℓ)) ws′ c rs) (faultS σ)) g)
                           (cong (λ q′ → callS (record σ { vmem = m₁ }) q′ ws c rs) (Callee.found Ce)))))
       -- ★ the flat machine: the closure into `Input1`, the code word's address, into `Input1`
-      at₀ : At image (fpc fs) (t₀ ++ (sv ∷ ((callArea as ++ (cc ∷ fromBuf 0 rs)) ++ R₀)))
+      at₀ : At image (fpc fs) (t₀ ++ (sv ∷ ((callPass as ++ (cc ∷ callBack rs)) ++ R₀)))
       at₀ = Run.at Rn
       mx : memN x (proj₁ (walk (vcallc x w as rs ⨾ c))) ≡ true
       mx = mem-unionˡ x (x ∷ as) _ (cong (Data.Bool._∨ memN x as) (refl-ᵇ x))
@@ -708,18 +923,18 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
       ch₄ = (h₁ , fetch-sv) ∷ []
       -- ★ from the area on, as a function's call
       -- the label after the code: past the closure's own setup
-      Y₀ = (callArea as ++ (cc ∷ fromBuf 0 rs)) ++ R₀
-      fall₄ : Run.nx Rn < nb → fetch image (fpc fs₄ + length (callArea as ++ (cc ∷ (fromBuf 0 rs ++ R₀))))
+      Y₀ = (callPass as ++ (cc ∷ callBack rs)) ++ R₀
+      fall₄ : Run.nx Rn < nb → fetch image (fpc fs₄ + length (callPass as ++ (cc ∷ (callBack rs ++ R₀))))
                                ≡ just (instr-ctrl (c-label (lab (Run.nx Rn))))
       fall₄ lt = subst (λ p → fetch image p ≡ just (instr-ctrl (c-label (lab (Run.nx Rn)))))
                        (trans (sym (Data.Nat.Properties.+-assoc (fpc fs) 4 (length Y₀)))
                          (trans (cong (_+ length Y₀) (Data.Nat.Properties.+-suc (fpc fs) 3))
                            (trans (cong (λ q′ → suc q′ + length Y₀) (sym pc₃))
-                             (cong (λ t → suc (fpc fs₃) + length t) (Data.List.Properties.++-assoc (callArea as) (cc ∷ fromBuf 0 rs) R₀)))))
+                             (cong (λ t → suc (fpc fs₃) + length t) (Data.List.Properties.++-assoc (callPass as) (cc ∷ callBack rs) R₀)))))
                        (Run.fall Rn lt)
-      at₄ : At image (fpc fs₄) (callArea as ++ (cc ∷ (fromBuf 0 rs ++ R₀)))
-      at₄ = subst (λ q′ → At image (suc q′) (callArea as ++ (cc ∷ (fromBuf 0 rs ++ R₀)))) (sym pc₃)
-              (subst (At image (suc (fpc fs + 3))) (Data.List.Properties.++-assoc (callArea as) (cc ∷ fromBuf 0 rs) R₀)
+      at₄ : At image (fpc fs₄) (callPass as ++ (cc ∷ (callBack rs ++ R₀)))
+      at₄ = subst (λ q′ → At image (suc q′) (callPass as ++ (cc ∷ (callBack rs ++ R₀)))) (sym pc₃)
+              (subst (At image (suc (fpc fs + 3))) (Data.List.Properties.++-assoc (callPass as) (cc ∷ callBack rs) R₀)
                 (At-∷ image (fpc fs + 3) sv _ (At-++ʳ image (fpc fs) t₀ _ at₀)))
       R₁ = Mid.rel M₁
       rgF = writeReg (writeReg rg₁ Output ptr) Input1 ptr
@@ -739,7 +954,7 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
                      (cong (λ z → do-call-at z fsB) (Callee.entry Ce)))
       T = call-tail (vcallc x w as rs) as rs c frm bl e m st fs Rn Fr refl refl (λ n mn → ∨-l (n Data.Nat.≡ᵇ x) mn) g fq la pl xc rk Ce
                     m₁ fs₄ cc R₄ h₁ (Run.hns Rn) aM (runS-fret (gI ∷ []) fs) (λ f₁ j₁ → get-stack x fs f₁ j₁)
-                    (λ c′ → Mid.others M₁ c′) at₄ fall₄ exe
+                    (λ c′ → Mid.others M₁ c′) (inRegsN (length as)) refl at₄ fall₄ exe
       chain = FlatSteps-++ (subst (λ z → FlatSteps image (Flat.e-M F₀) fs z) eqT (Flat.e-chain F₀))
                            (FlatSteps-++ ch₄ (proj₁ (proj₂ (proj₂ T))))
       ctl : 1 ≤ chain-ctrls chain

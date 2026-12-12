@@ -80,7 +80,53 @@ private
   none-in : ∀ j i → j ≤ i → i < j + zero → ⊥
   none-in j i le lt = Data.Nat.Properties.<-irrefl refl (Data.Nat.Properties.≤-<-trans le (subst (i <_) (Data.Nat.Properties.+-identityʳ j) lt))
 
+-- the word register `Gp i` holds (`PMove.rdL` at `lr i`, of no module parameter)
+rdG : FlatMachine.FlatState {FS} → ℕ → Maybe (StoredValue FS)
+rdG fs i = if reg-ok (LocState.regs (floc fs)) (Gp i) then just (readReg (LocState.regs (floc fs)) (Gp i)) else nothing
+
+-- ★ registers `Gp j …` hold `ws`
+RegsHold : FlatMachine.FlatState {FS} → ℕ → List (StoredValue FS) → Set
+RegsHold fs j []       = ⊤
+RegsHold fs j (w ∷ ws) = rdG fs j ≡ just w × RegsHold fs (suc j) ws
+
+-- of the registers' words alone
+regs-hold-pt : ∀ (a b : FlatMachine.FlatState {FS}) → (∀ i → rdG b i ≡ rdG a i) → ∀ j ws → RegsHold a j ws → RegsHold b j ws
+regs-hold-pt a b e j []       H       = tt
+regs-hold-pt a b e j (w ∷ ws) (h , H) = trans (e j) h , regs-hold-pt a b e (suc j) ws H
+
+-- of the registers alone
+regs-hold : ∀ (a b : FlatMachine.FlatState {FS}) → LocState.regs (floc b) ≡ LocState.regs (floc a) → ∀ j ws → RegsHold a j ws → RegsHold b j ws
+regs-hold a b e j []       H       = tt
+regs-hold a b e j (w ∷ ws) (h , H) =
+  trans (cong (λ r → if reg-ok r (Gp j) then just (readReg r (Gp j)) else nothing) e) h , regs-hold a b e (suc j) ws H
+
+-- ★ the forms of the register moves: a property of every load and store holds of each instruction (small, so
+-- the image walkers apply it without copying RegStep)
+module RegForms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
+  open OpStep ldConst k ro B owner fb col us using (LSQ; module LSQ; toBuf-all; fromBuf-all)
+  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (movesL; pmSeq; pmOK)
+  open Once.LinCore.VCode.Compile.Emit.Emit.InFun fmt ldConst k ro owner B fb col us
+    using (toRegsP; fromRegsP; dropSame; bufPairs; regPairs; namesToRegs; regsToNames; toBuf; fromBuf)
+  module PM = PMove ldConst k ro B
+
+  toRegs-allg : ∀ {Q : AbstractInstr → Set} → LSQ Q → ∀ ns c
+              → All Q (if c then movesL (pmSeq (dropSame (toRegsP 0 ns))) else (toBuf 0 ns ++ movesL (bufPairs 0 (length ns))))
+  toRegs-allg L ns true  = PM.movesL-all (LSQ.q-ld L) (LSQ.q-st L) (pmSeq (dropSame (toRegsP 0 ns)))
+  toRegs-allg L ns false = ++⁺ (toBuf-all L 0 ns) (PM.movesL-all (LSQ.q-ld L) (LSQ.q-st L) (bufPairs 0 (length ns)))
+
+  toRegs-all : ∀ {Q : AbstractInstr → Set} → LSQ Q → ∀ ns → All Q (namesToRegs ns)
+  toRegs-all L ns = toRegs-allg L ns (pmOK (toRegsP 0 ns) (pmSeq (dropSame (toRegsP 0 ns))))
+
+  fromRegs-allg : ∀ {Q : AbstractInstr → Set} → LSQ Q → ∀ rs c
+                → All Q (if c then movesL (pmSeq (dropSame (fromRegsP 0 rs))) else (movesL (regPairs 0 (length rs)) ++ fromBuf 0 rs))
+  fromRegs-allg L rs true  = PM.movesL-all (LSQ.q-ld L) (LSQ.q-st L) (pmSeq (dropSame (fromRegsP 0 rs)))
+  fromRegs-allg L rs false = ++⁺ (PM.movesL-all (LSQ.q-ld L) (LSQ.q-st L) (regPairs 0 (length rs))) (fromBuf-all L 0 rs)
+
+  fromRegs-all : ∀ {Q : AbstractInstr → Set} → LSQ Q → ∀ rs → All Q (regsToNames rs)
+  fromRegs-all L rs = fromRegs-allg L rs (pmOK (fromRegsP 0 rs) (pmSeq (dropSame (fromRegsP 0 rs))))
+
 module RegStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
+  module RF = RegForms ldConst k ro B owner fb col us
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem)
   open Rel ldConst using (MemRel; cur; module Names)
   open Names k B using (rdC)
@@ -98,10 +144,6 @@ module RegStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
   W = StoredValue FS
   gpN = FrameSemantics.fs-gp FS
 
-  -- registers `Gp j …` hold `ws`
-  RegsHold : FlatState → ℕ → List W → Set
-  RegsHold fs j []       = ⊤
-  RegsHold fs j (w ∷ ws) = PM.rdL fs (lr j) ≡ just w × RegsHold fs (suc j) ws
 
   -- the check's four facts
   A1 A2 A3 A4 : List (E.Loc × E.Loc) → List (E.Loc × E.Loc) → Bool
@@ -679,13 +721,74 @@ module RegStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
   ----------------------------------------------------------------------
 
   toRegs-all : ∀ {Q : AbstractInstr → Set} → LSQ Q → ∀ ns → All Q (namesToRegs ns)
-  toRegs-allg : ∀ {Q : AbstractInstr → Set} → LSQ Q → ∀ ns c → All Q (if c then movesL (qT ns) else (toBuf 0 ns ++ movesL (bufPairs 0 (length ns))))
-  toRegs-all L ns = toRegs-allg L ns (pmOK (alT ns) (qT ns))
-  toRegs-allg L ns true  = PM.movesL-all (LSQ.q-ld L) (LSQ.q-st L) (qT ns)
-  toRegs-allg L ns false = ++⁺ (toBuf-all L 0 ns) (PM.movesL-all (LSQ.q-ld L) (LSQ.q-st L) (bufPairs 0 (length ns)))
+  toRegs-all = RF.toRegs-all
 
   fromRegs-all : ∀ {Q : AbstractInstr → Set} → LSQ Q → ∀ rs → All Q (regsToNames rs)
-  fromRegs-allg : ∀ {Q : AbstractInstr → Set} → LSQ Q → ∀ rs c → All Q (if c then movesL (qF rs) else (movesL (regPairs 0 (length rs)) ++ fromBuf 0 rs))
-  fromRegs-all L rs = fromRegs-allg L rs (pmOK (alF rs) (qF rs))
-  fromRegs-allg L rs true  = PM.movesL-all (LSQ.q-ld L) (LSQ.q-st L) (qF rs)
-  fromRegs-allg L rs false = ++⁺ (PM.movesL-all (LSQ.q-ld L) (LSQ.q-st L) (regPairs 0 (length rs))) (fromBuf-all L 0 rs)
+  fromRegs-all = RF.fromRegs-all
+
+  ----------------------------------------------------------------------
+  -- ★ the frames' facts: no store through a pointer; slot `B` written by neither
+  ----------------------------------------------------------------------
+
+  movesL-free : ∀ q → All Free (movesL q)
+  movesL-free q = PM.movesL-to (λ _ → ⊤) (λ _ _ _ _ → tt) (λ _ _ _ _ _ → tt) q (PM.allT⊤ q)
+
+  toRegs-free : (∀ ns → All Free (toBuf 0 ns)) → ∀ ns → All Free (namesToRegs ns)
+  toRegs-freeg : (∀ ns → All Free (toBuf 0 ns)) → ∀ ns c
+               → All Free (if c then movesL (qT ns) else (toBuf 0 ns ++ movesL (bufPairs 0 (length ns))))
+  toRegs-free tb ns = toRegs-freeg tb ns (pmOK (alT ns) (qT ns))
+  toRegs-freeg tb ns true  = movesL-free (qT ns)
+  toRegs-freeg tb ns false = ++⁺ (tb ns) (movesL-free (bufPairs 0 (length ns)))
+
+  fromRegs-free : (∀ rs → All Free (fromBuf 0 rs)) → ∀ rs → All Free (regsToNames rs)
+  fromRegs-freeg : (∀ rs → All Free (fromBuf 0 rs)) → ∀ rs c
+                 → All Free (if c then movesL (qF rs) else (movesL (regPairs 0 (length rs)) ++ fromBuf 0 rs))
+  fromRegs-free fb rs = fromRegs-freeg fb rs (pmOK (alF rs) (qF rs))
+  fromRegs-freeg fb rs true  = movesL-free (qF rs)
+  fromRegs-freeg fb rs false = ++⁺ (movesL-free (regPairs 0 (length rs))) (fb rs)
+
+  lsInj : ∀ {i j} → ls i ≡ ls j → i ≡ j
+  lsInj refl = refl
+
+  -- the fallback's buffer moves: below `n ≤ B`
+  allT-reg : ∀ j n → j + n ≤ B → PM.AllT (λ d → d ≢ ls B) (regPairs j n)
+  allT-reg j zero    le = tt
+  allT-reg j (suc n) le =
+    (λ e → Data.Nat.Properties.<-irrefl (lsInj e) (Data.Nat.Properties.<-≤-trans (lt-head j n) le))
+    , allT-reg (suc j) n (le-tl j n B le)
+
+  notB-at : ∀ rs z → InN rs z → z ≢ ls B
+  notB-at rs z (n , _ , e) e′ = PM.locC-notB (col n) (trans (sym e) e′)
+
+  -- a checked sequence's targets: the results' locations, or the breaker
+  tgtF-notB : ∀ rs → ∀ z → tgtOf z (alF rs) ≡ true → z ≢ ls B
+  tgtF-notB rs z tz = notB-at rs z (tgtFR z 0 rs tz)
+
+  freeB-moves : ∀ q → PM.AllT (λ d → d ≢ ls B) q → All (FreeB B) (movesL q)
+  freeB-moves q A = PM.movesL-to (λ d → d ≢ ls B) (λ _ _ _ _ → tt) (λ _ j ne _ _ e′ → ne (cong ls e′)) q A
+
+  fromRegs-freeB : 0 < B → ∀ rs → length rs ≤ B → All (FreeB B) (fromBuf 0 rs) → All (FreeB B) (regsToNames rs)
+  fromRegs-freeBg : 0 < B → ∀ rs → length rs ≤ B → All (FreeB B) (fromBuf 0 rs) → ∀ c → pmOK (alF rs) (qF rs) ≡ c
+                  → All (FreeB B) (if c then movesL (qF rs) else (movesL (regPairs 0 (length rs)) ++ fromBuf 0 rs))
+  fromRegs-freeB bp rs le fb = fromRegs-freeBg bp rs le fb (pmOK (alF rs) (qF rs)) refl
+  fromRegs-freeBg bp rs le fb true  ok = freeB-moves (qF rs) (PM.tgt-notB bp (alF rs) (qF rs) (c2 (alF rs) (qF rs) ok) (tgtF-notB rs))
+  fromRegs-freeBg bp rs le fb false _  = ++⁺ (freeB-moves (regPairs 0 (length rs)) (allT-reg 0 (length rs) le)) fb
+
+  lr≢ls : ∀ {a b} → lr a ≢ ls b
+  lr≢ls ()
+
+  -- a checked sequence into the registers: its targets registers, or the breaker
+  inR-notB : ∀ j n z → InR j n z → z ≢ ls B
+  inR-notB j n z (i , _ , _ , e) e′ = lr≢ls (trans (sym e) e′)
+
+  allT-buf : ∀ j n → PM.AllT (λ d → d ≢ ls B) (bufPairs j n)
+  allT-buf j zero    = tt
+  allT-buf j (suc n) = (λ ()) , allT-buf (suc j) n
+
+  toRegs-freeB : 0 < B → ∀ ns → All (FreeB B) (toBuf 0 ns) → All (FreeB B) (namesToRegs ns)
+  toRegs-freeBg : 0 < B → ∀ ns → All (FreeB B) (toBuf 0 ns) → ∀ c → pmOK (alT ns) (qT ns) ≡ c
+                → All (FreeB B) (if c then movesL (qT ns) else (toBuf 0 ns ++ movesL (bufPairs 0 (length ns))))
+  toRegs-freeB bp ns tb = toRegs-freeBg bp ns tb (pmOK (alT ns) (qT ns)) refl
+  toRegs-freeBg bp ns tb true  ok =
+    freeB-moves (qT ns) (PM.tgt-notB bp (alT ns) (qT ns) (c2 (alT ns) (qT ns) ok) (λ z tz → inR-notB 0 (length ns) z (tgtTR z 0 ns tz)))
+  toRegs-freeBg bp ns tb false _  = ++⁺ tb (freeB-moves (bufPairs 0 (length ns)) (allT-buf 0 (length ns)))
