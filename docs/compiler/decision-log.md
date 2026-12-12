@@ -30453,3 +30453,28 @@ with a digit, so no emitted symbol changes.
   callee works in `[0, c)` and saves nothing, and a name across a call sits above `c`. Step 6 is then measured again
   with `P` raised to `c` (a callee saves only the callee-saved registers it writes), against the hand rows. The
   checker's (name, bound) form the spike used is the form steps 4 and 6 both need (design §3).
+
+### D785 — Plan 0.166: the register set grown is worth it, callee saves are not; steps 2–5 target spike 2b's layout, step 6 dropped (2026-12-12)
+
+- **Audit** (126 programs of `compiler/test`, x86_64): outside the roles, `r11` is the room checks' and allocation
+  sequences' scratch (thousands of uses), `rdx`/`r8`/`r9` the arith blocks', `r8` also the inline register SigOps'
+  spare (`RegSigop.arch`), and `rcx`, `rsi`, `r10` are never written (`rsi` only just before an external call, D769).
+- **Spike 2** (`wt-0166-spike7`, emitter and allocator only): ten registers, caller-saved first, a SigOp clobbering
+  `[0, 6)`. It broke every tree row (exit 1 after ~1000 instructions): an operand allocated to `r8` was overwritten by
+  the inline op's spare. The cross bound protects only names live ACROSS an instruction; a register an instruction's
+  own code uses as scratch is a role, never allocatable. **The exit tests did not see it** (220/222 as the base): only
+  the bench rows' exit codes did. So every later spike compares every bench row's exit code with the base's, and
+  the step that grows the set adds a test whose loop keeps more names live than the old set held.
+- **Spike 2b**: nine registers, `rdx r9 r10 | rcx rsi | rbx rbp r13 r14` (arith blocks clobber `[0, 3)`, external
+  calls `[0, 5)`, a Once call every register). Every row's exit code as the base, exit tests ×3 as the base.
+  `bench/cata` (`bench/cata/tools/d785-register-set-spikes.txt`): instructions 17 595 → 17 175 (−2.4%), executed
+  slot words 1707 → 1146 (−33%); the list rows −5…−7% (list-map owned slots 42 → 8), the trees about even.
+- **Spike 3**: 2b plus callee saves above `P = 5 ⊔ words passed` (a leaf works in the caller-saved block, saves nothing).
+  Total +1.8% against the base, every tree row worse than 2b. The trees' folds are recursive: a name live across the
+  recursive call is saved at the callee's entry and restored at its exit, the same two words the caller's spill cost,
+  plus the saves on paths that did not need them. So it is not the register file but the recursion that costs the
+  trees; their gain is T4d's worklist loops (plan 0.159), after which a tree's state crosses no call.
+- **Decision.** Plan 0.166's steps 2–5 build spike 2b's form, proved: per arch the allocatable registers caller-saved
+  first, every clobber set a prefix (design §3), x86-64 nine (`r8` and `r11` stay roles), x86-32 and riscv64 by the
+  same audit. Step 6 (callee saves, D4) is dropped; it is reopened only if a hand row after T4d needs a name across a
+  Once call in a register.
