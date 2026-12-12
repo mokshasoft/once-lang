@@ -4,7 +4,9 @@
 #
 # plan 0.159 T3b (D768; docs/design/t3b/design.md §6): a test's `--report` lines, asserted.
 #
-# A test lists the lines it expects with `-- report: <line>` directives. When the build params
+# A test lists the lines it expects with `--  report: <line>` directives, written with two blanks
+# after `--` so `once fmt` keeps each one whole (a comment line indented past `-- ` is kept as
+# written, Format.Comment; one blank would let it wrap a long line). When the build params
 # hold `--vcode` (the slot path has no report), the test is built once more with `--report` (and
 # its `-- report-params:` flags, e.g. `--inline`), and each listed line must be in OUTBASE.report
 # verbatim; a line whose path is `?` fails it too (every fold is placed). The lines are

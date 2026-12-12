@@ -2,11 +2,12 @@
 -- Copyright (C) 2025-2026 Jonas Claesson
 
 -- plan 0.159 T3b S5 (D768; docs/design/t3b/design.md §6): a nil that returns a captured
--- word is no constant, so its fold is the general one (the captured word itself is the sum of another
+-- word is no constant, so its fold is the general one (the captured word itself is the sum of
+-- another
 -- list, an arm).
 --
 -- Expected: exit 52 (10 + 20 + 12 + (4 + 6))
--- report: fold main/effApp.1/app.0/app.0/lam.0 owned general(nil not a constant)
+--  report: fold main/effApp.1/app.0/app.0/lam.0 owned general(nil not a constant)
 
 import I.Linux.Syscalls as S
 

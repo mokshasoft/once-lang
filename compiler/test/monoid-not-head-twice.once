@@ -5,7 +5,7 @@
 -- head twice and never the folded tail is the general fold.
 --
 -- Expected: exit 20 (10 + 10, the first head's)
--- report: fold main/effApp.1/app.0 owned general(tail unused)
+--  report: fold main/effApp.1/app.0 owned general(tail unused)
 
 import I.Linux.Syscalls as S
 

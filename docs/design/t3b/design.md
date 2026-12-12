@@ -495,7 +495,8 @@ The expected lines follow the probe's normal forms (§0): `fst p + fst p` is `+ 
   Before S6 lands its tests, the source of each borrowed test is re-dumped with the then-current compiler at
   both settings; a form that stops giving a lent fold is a finding recorded in D768, not a reason to drop the
   line.
-- **How the report is asserted.** A test lists `-- report: <line>` directives. A shared helper
+- **How the report is asserted.** A test lists `--  report: <line>` directives (two blanks after `--`, so
+  `once fmt` keeps a long one whole: a comment line indented past `-- ` is kept as written). A shared helper
   (`tests/check-report.sh`), called by `run-exit-tests.sh`, `run-exit-tests-x86_32.sh` and
   `run-exit-tests-riscv64.sh`, adds `--report` when the params hold `--vcode` and fails the test if a listed
   line is not in `OUTPUT.report` verbatim; a `?` path in a test's report fails it too (every fold placed).

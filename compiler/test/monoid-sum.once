@@ -4,14 +4,16 @@
 -- plan 0.159 T3b S2 (D768; docs/design/t3b/design.md §6): an owned Int list folded by `+` from 0 is
 -- the forward-monoid arm, and `--report` says so (asserted on the `--vcode` runs by
 -- tests/check-report.sh). The path is the fold's place in the checked,
--- inlined tree: `sumL` is linked into `main` by `TypeCheck.Link` (a `closed` splice, transparent to the
+-- inlined tree: `sumL` is linked into `main` by `TypeCheck.Link` (a `closed` splice, transparent to
+-- the
 -- path), so the fold sits at `main`'s `exit@S` argument, the function of its application (D768).
--- Lent (S6b): `bothL` folds one list twice, the first fold borrowed: the read-only op loop (no free).
+-- Lent (S6b): `bothL` folds one list twice, the first fold borrowed: the read-only op loop (no
+-- free).
 --
 -- Expected: exit 168 (sum [10, 20, 12] = 42, then 42 + 2 * 42 borrowed)
--- report: fold main/effApp.1/num.0/pair.0/app.0 owned forward-monoid(+)
--- report: fold main/effApp.1/num.0/pair.1/app.1/app.0/lam.0/pair.0/app.0 borrowed forward-monoid(+)
--- report: fold main/effApp.1/num.0/pair.1/app.1/app.0/lam.0/pair.1/app.0 owned forward-monoid(+)
+--  report: fold main/effApp.1/num.0/pair.0/app.0 owned forward-monoid(+)
+--  report: fold main/effApp.1/num.0/pair.1/app.1/app.0/lam.0/pair.0/app.0 borrowed forward-monoid(+)
+--  report: fold main/effApp.1/num.0/pair.1/app.1/app.0/lam.0/pair.1/app.0 owned forward-monoid(+)
 
 import I.Linux.Syscalls as S
 

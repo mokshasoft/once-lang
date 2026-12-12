@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: AGPL-3.0-or-later
 -- Copyright (C) 2025-2026 Jonas Claesson
 
--- Codegen corpus (plan 0.164 step 1): the `--vcode` sum-fold arm (`CoreOpt.Recognise.Monoid.monoidFold?`,
+-- Codegen corpus (plan 0.164 step 1): the `--vcode` sum-fold arm
+-- (`CoreOpt.Recognise.Monoid.monoidFold?`,
 -- `VCode.Compile.Lower.monoidFoldFun`) at the two variants no other corpus program reaches:
 --   * a NONZERO constant at nil (`nilEnd c` with c /= 0: the constant added at the end), and
 --   * the add's operands SWAPPED, the folded tail first (`<v1,v0>`, hFirst = false).

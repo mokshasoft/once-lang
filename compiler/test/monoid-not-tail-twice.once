@@ -5,7 +5,7 @@
 -- folded tail twice is the general fold.
 --
 -- Expected: exit 98 (10 + 2 * (20 + 2 * 12))
--- report: fold main/effApp.1/app.0 owned general(tail used twice)
+--  report: fold main/effApp.1/app.0 owned general(tail used twice)
 
 import I.Linux.Syscalls as S
 

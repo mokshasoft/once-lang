@@ -1,13 +1,14 @@
 -- SPDX-License-Identifier: AGPL-3.0-or-later
 -- Copyright (C) 2025-2026 Jonas Claesson
 
--- plan 0.159 T3b S6a (D768; docs/design/t3b/design.md §4.3, §6): a case on the head whose arm at false
+-- plan 0.159 T3b S6a (D768; docs/design/t3b/design.md §4.3, §6): a case on the head whose arm at
+-- false
 -- answers true (neither the folded tail nor its own head's tag) is no case form: the general fold.
 -- (It is "some false": false -> true, true -> the tail, nil false.)
 --
 -- Expected: exit 2 (bits: [true, true] 0, [true, false] 2)
--- report: fold main/effApp.1/num.0/pair.0/app.1/app.0 owned general(case arm not the tail or its own head)
--- report: fold main/effApp.1/num.0/pair.1/num.0/pair.1/app.1/app.0 owned general(case arm not the tail or its own head)
+--  report: fold main/effApp.1/num.0/pair.0/app.1/app.0 owned general(case arm not the tail or its own head)
+--  report: fold main/effApp.1/num.0/pair.1/num.0/pair.1/app.1/app.0 owned general(case arm not the tail or its own head)
 
 import I.Linux.Syscalls as S
 
@@ -29,9 +30,11 @@ someF = cata (case falseB someCons)
 nilB : Mu (K Unit + K (Unit + Unit) * Id)
 nilB = In (inl unit)
 
-consB : (Unit + Unit) -> Mu (K Unit + K (Unit + Unit) * Id) -> Mu (K Unit + K (Unit + Unit) * Id)
+consB : Unit + Unit -> Mu (K Unit + K (Unit + Unit) * Id) -> Mu (K Unit + K (Unit + Unit) * Id)
 consB b t = In (inr (b, t))
 
 main : Act Unit Void
-main = exit@S (toI (someF (consB (trueB unit) (consB (trueB unit) nilB)))
-               + 2 * toI (someF (consB (trueB unit) (consB (falseB unit) nilB))))
+main =
+  exit@S
+    (toI (someF (consB (trueB unit) (consB (trueB unit) nilB)))
+      + 2 * toI (someF (consB (trueB unit) (consB (falseB unit) nilB))))

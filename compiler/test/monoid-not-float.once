@@ -5,7 +5,7 @@
 -- a `Float` sum is the general fold.
 --
 -- Expected: exit 23 (the sum itself is emitted, read by no one here)
--- report: fold emitSum/effApp.1/app.0 owned general(op not a monoid: Float +.)
+--  report: fold emitSum/effApp.1/app.0 owned general(op not a monoid: Float +.)
 
 import I.Linux.Syscalls as S
 import I.Test.Emit as E
