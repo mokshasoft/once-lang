@@ -33,13 +33,14 @@ import Once.LinCore.Bridge.Program.Build
 import Once.LinCore.Lower
 import Once.LinCore.VCode.Compile.Lower
 import Once.LinCore.VCode.Compile.Emit
-import Once.LinCore.CoreOpt.Lifted
+import Once.LinCore.CoreOpt.Pipeline
 import Once.LinCore.Core.Syntax
 import Once.SigOp.Info
 import Data.Bool
 open import Data.Bool using (Bool; true; false)
 open import Relation.Binary.PropositionalEquality using (refl; _≡_)
 import Once.LinCore.Image.Universe
+import Once.LinCore.Compile.Report
 import Once.LinCore.Image.ArithBlocks
 import Once.LinCore.Image.Machine
 import Once.LinCore.Linearity.CopyFree
@@ -119,11 +120,27 @@ imageU io k ds f U e =
 imageV : InlineOp → ℕ → ∀ {Γ} → Once.LinCore.Core.Syntax.Defs fmt Γ → Once.LinCore.Core.Syntax.LTm fmt Γ Once.LinCore.Core.Syntax.One Once.LinCore.Core.Syntax.One → AbstractTrace
 imageV io k ds f = imageU io k ds f (Once.LinCore.Image.Universe.univ fmt bw ds f) refl
 
--- plan 0.159 T1 b (D625): the core passes first (`CoreOpt.Lifted`, D746: CoreOpt's pass with its helpers lifted, the one proved; known closures' bodies in place)
+-- plan 0.159 T1 b (D625): the core passes first (`CoreOpt.Pipeline`: `CoreOpt.Lifted`, D746, CoreOpt's pass with its helpers lifted, known closures' bodies in place; then `CoreOpt.LentPass`, T3b S6b)
 imageT : InlineOp → ℕ → Once.LinCore.Bridge.Program.Build.ETProg fmt → ∀ {T : Type} → T <: EffUU → AbstractTrace
 imageT io k et pm =
-  imageV io k (Once.LinCore.CoreOpt.Lifted.optDefs fmt (Once.LinCore.Bridge.Program.Build.ETProg.defs et))
-              (Once.LinCore.CoreOpt.Lifted.opt fmt (Once.LinCore.Bridge.Program.Build.mainCore fmt (Once.LinCore.Bridge.Program.Build.ETProg.rs et) pm))
+  imageV io k (Once.LinCore.CoreOpt.Pipeline.coreDefs fmt (Once.LinCore.Bridge.Program.Build.ETProg.defs et))
+              (Once.LinCore.CoreOpt.Pipeline.coreTm fmt (Once.LinCore.Bridge.Program.Build.ETProg.defs et) (Once.LinCore.Bridge.Program.Build.mainCore fmt (Once.LinCore.Bridge.Program.Build.ETProg.rs et) pm))
+
+-- ★ plan 0.159 T3b S2 (D768): the universe `imageT`'s image is lowered from (`imageV` computes
+-- `univ ds f` at these very arguments): the report's keys are the image's own. It is spelled
+-- with `imageT`'s argument terms verbatim, and `imageT` is NOT re-spelled through shared names: a
+-- second spelling of the concrete program makes every `refl` over `imageAtV` (`VCode.Apex.
+-- ImageEquation.T.imageAtV≡`) compare the two by evaluating the passes (D700; measured: over 420 s)
+univT : Once.LinCore.Bridge.Program.Build.ETProg fmt → ∀ {T : Type} → T <: EffUU → Once.LinCore.Image.Universe.Univ fmt bw
+univT et pm =
+  Once.LinCore.Image.Universe.univ fmt bw
+    (Once.LinCore.CoreOpt.Pipeline.coreDefs fmt (Once.LinCore.Bridge.Program.Build.ETProg.defs et))
+    (Once.LinCore.CoreOpt.Pipeline.coreTm fmt (Once.LinCore.Bridge.Program.Build.ETProg.defs et) (Once.LinCore.Bridge.Program.Build.mainCore fmt (Once.LinCore.Bridge.Program.Build.ETProg.rs et) pm))
+
+-- ★ the `--report` text of the `--vcode` image over the sources `tl` (`Compile.Report.reportText` of
+-- `univT`, the universe `imageAtV`'s image is lowered from)
+reportAtV : List CompiledSrc → ∀ {T : Type} → T <: EffUU → String
+reportAtV tl pm = Once.LinCore.Compile.Report.reportText fmt bw (univT (Once.LinCore.Bridge.Program.Build.exprTable fmt tl) pm)
 
 imageAtV : InlineOp → ℕ → List CompiledSrc → ∀ {T : Type} → T <: EffUU → AbstractTrace
 imageAtV io k tl pm = imageT io k (Once.LinCore.Bridge.Program.Build.exprTable fmt tl) pm
@@ -180,9 +197,9 @@ cellCopies tl pm =
     (Once.LinCore.Bridge.Program.Build.mainCore fmt (Once.LinCore.Bridge.Program.Build.ETProg.rs (Once.LinCore.Bridge.Program.Build.exprTable fmt tl)) pm))) 0
 
 -- ★ T4e: the same, of the `--vcode` image's universe (`imageT`: its table after the core passes,
--- `CoreOpt.Lifted`), whose blocks the register lowering names by the same `Lower.nameOf j`/`tl j`
+-- `CoreOpt.Pipeline`), whose blocks the register lowering names by the same `Lower.nameOf j`/`tl j`
 cellCopiesV : List CompiledSrc → ∀ {T : Type} → T <: EffUU → List Data.Nat.ℕ
 cellCopiesV tl pm =
   cellCopyIdx (Once.LinCore.Image.Universe.allK fmt bw (Once.LinCore.Image.Universe.univ fmt bw
-    (Once.LinCore.CoreOpt.Lifted.optDefs fmt (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable fmt tl)))
-    (Once.LinCore.CoreOpt.Lifted.opt fmt (Once.LinCore.Bridge.Program.Build.mainCore fmt (Once.LinCore.Bridge.Program.Build.ETProg.rs (Once.LinCore.Bridge.Program.Build.exprTable fmt tl)) pm)))) 0
+    (Once.LinCore.CoreOpt.Pipeline.coreDefs fmt (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable fmt tl)))
+    (Once.LinCore.CoreOpt.Pipeline.coreTm fmt (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable fmt tl)) (Once.LinCore.Bridge.Program.Build.mainCore fmt (Once.LinCore.Bridge.Program.Build.ETProg.rs (Once.LinCore.Bridge.Program.Build.exprTable fmt tl)) pm)))) 0

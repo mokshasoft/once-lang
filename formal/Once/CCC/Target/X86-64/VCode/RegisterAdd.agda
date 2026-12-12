@@ -4,7 +4,7 @@
 ------------------------------------------------------------------------
 -- Once.CCC.Target.X86-64.VCode.RegisterAdd (was `Target.X86-64.VRSig`, T4b) — plan 0.159 (D742): ★ `VCode.Apex.BaseSimulation.Apex.Rest`'s `rsig` at
 -- X86-64: the frame semantics' `fs-rsig` is its `RegSigop.arch`'s `inline`, the two-address chain
--- (by refl), so `VCode.Arm.ListSum.RegisterAdd` gives a recognised add on registers.
+-- (by refl), so `VCode.Arm.Monoid.RegisterOp` gives a recognised add on registers.
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -15,14 +15,14 @@ open import Once.IR.Semantics.Trace using (Interp)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics)
 open import Once.CCC.Target.X86-64.FrameInstantiation using (x86-64-frame-semantics)
 import Once.CCC.Target.X86-64.RegSigop
-import Once.LinCore.VCode.Arm.ListSum.RegisterAdd
+import Once.LinCore.VCode.Arm.Monoid.RegisterOp
 import Once.LinCore.Core.Syntax
-import Once.LinCore.CoreOpt.Rewrite
+import Once.LinCore.CoreOpt.Recognise.Table
 
 module Once.CCC.Target.X86-64.VCode.RegisterAdd where
 
-rsig-x86-64 : ∀ (ι : Interp) (s : Once.LinCore.Core.Syntax.Sig (fs-numerics (x86-64-frame-semantics ι)))
-            → Once.LinCore.CoreOpt.Rewrite.isAdd (fs-numerics (x86-64-frame-semantics ι)) s ≡ true
+rsig-x86-64 : ∀ (ι : Interp) e (s : Once.LinCore.Core.Syntax.Sig (fs-numerics (x86-64-frame-semantics ι)))
+            → Once.LinCore.CoreOpt.Recognise.Table.isOp (fs-numerics (x86-64-frame-semantics ι)) e s ≡ true
             → FrameSemantics.fs-rsig (x86-64-frame-semantics ι) (Once.LinCore.Core.Syntax.Sig.info s) ≡ true
-rsig-x86-64 ι = Once.LinCore.VCode.Arm.ListSum.RegisterAdd.rsig-two (fs-numerics (x86-64-frame-semantics ι)) (x86-64-frame-semantics ι)
+rsig-x86-64 ι = Once.LinCore.VCode.Arm.Monoid.RegisterOp.rsig-two (fs-numerics (x86-64-frame-semantics ι)) (x86-64-frame-semantics ι)
                   Once.CCC.Target.X86-64.RegSigop.arch (λ si → refl)

@@ -64,6 +64,7 @@ open import Data.Nat using (ℕ; zero; suc)
 open import Data.Bool using (Bool; true; false; _∨_)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Agda.Builtin.Equality using (_≡_; refl)
+open import Once.SourcePath using (SrcPath)
 import Once.LinCore.Core.FlatTypes
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.Spec.Word using (Carrier)
@@ -480,7 +481,9 @@ data Tm Γ where
   -- with no copy of `E`)
   lIn     : ∀ {F E} → Tm Γ E (LF∙ F (μt F)) (μt F)
   lOutμ   : ∀ {F E} → Tm Γ E (μt F) (LF∙ F (μt F))
-  lcata   : ∀ F {A E E′ I} (w : Hold F E E′ I) → Tm Γ (algE w) (LF∙ (algF w) A) A → Tm Γ E′ I A
+  -- (plan 0.159 T3b, D768: `at`, the checked `cata`'s source path, copied by every pass; read
+  -- only by `--report`, omitted in every pattern)
+  lcata   : ∀ F {A E E′ I} {at : SrcPath} (w : Hold F E E′ I) → Tm Γ (algE w) (LF∙ (algF w) A) A → Tm Γ E′ I A
   -- ★ D424, closed structure, defunctionalised: a closure of label `l` is its
   -- environment, tagged (no event); applying it calls `l`'s body directly.
   -- A one-shot closure is applied owned, a many-use one (D131) lent.
@@ -561,7 +564,7 @@ data Blk {Γ} where
   k-dist   : ∀ {X A B E} → Blk (ldist {X = X} {A} {B} {E})
   k-in     : ∀ {F E} → Blk (lIn {F = F} {E})
   k-out    : ∀ {F E} → Blk (lOutμ {F = F} {E})
-  k-cata   : ∀ {F A E E′ I} {w : Hold F E E′ I} {alg : Tm Γ (algE w) (LF∙ (algF w) A) A} → Blk alg → Blk (lcata F w alg)
+  k-cata   : ∀ {F A E E′ I at} {w : Hold F E E′ I} {alg : Tm Γ (algE w) (LF∙ (algF w) A) A} → Blk alg → Blk (lcata F {at = at} w alg)
   k-clo    : ∀ {F l k g X A B E} {p : Γ ∋[ l ] sg k g X A B} → Blk (lclo F {E = E} p)
   k-app    : ∀ {l X A B E} {p : Γ ∋[ l ] sg once act X A B} → Blk (lapp {E = E} p)
   k-lend   : ∀ {E X A B} {b : Tm Γ (E ⊗t X) A B} → Blk b → Blk (lend b)

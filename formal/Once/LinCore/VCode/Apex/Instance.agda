@@ -11,9 +11,9 @@
 -- start memory after `c-start` (`VCode.Apex.OwedInstance.Start.m₀`). Each fact below is
 -- `VCode.Sim.Base.Assembly.BB.Owed`'s field of its name, at this instance:
 --
---   * `arch` (`VCode.Sim.Step.FoldCall.SumArch`): the add on registers in a frame of two
+--   * `arch` (`VCode.Sim.Step.FoldCall.MonoidArch`): the add on registers in a frame of two
 --     (`Rx.rx2`, from the arch's `rsig`: `Target.<arch>.VRSig`), every `frOf` frame
---     has two (`Fr.frOf-2`), the literals and an `Int`'s word (`VCode.Arm.ListSum.Literal`),
+--     has two (`Fr.frOf-2`), the literals and an `Int`'s word (`VCode.Arm.Monoid.Literal`),
 --     the widths (`VCode.Apex.OwedMachine.bits`);
 --   * `o-lit`, `o-run₀`, `o-fs₀`, `o-start-log`, `o-fr`, `o-made`, `o-fn`
 --     (D739).
@@ -37,9 +37,12 @@ open import Once.CCC.Label using (e-fn; e-thunk)
 
 module Once.LinCore.VCode.Apex.Instance (Mach : FrameSemantics) (bw : Base → ℕ) where
 
-open import Once.LinCore.Core.Syntax (fs-numerics Mach) using (One; Defs; LTm; Tm; Sig; LF∙; μt)
-open import Once.LinCore.CoreOpt.Rewrite (fs-numerics Mach) using (isAdd; sumFold?)
-open import Once.LinCore.Image.Machine (fs-numerics Mach) bw using (Key; BSig; bsig; kfold)
+open import Once.LinCore.Core.Syntax (fs-numerics Mach) using (One; Defs; LTm; Tm; Sig; LF∙; μt; _⊗t_; shapeF; lentOn)
+open import Once.LinCore.CoreOpt.Recognise.Monoid (fs-numerics Mach) using (monoidFold?)
+open import Once.LinCore.CoreOpt.Recognise.Verdict (fs-numerics Mach) using (lentRead)
+open import Once.LinCore.CoreOpt.Recognise.Table (fs-numerics Mach) using (isOp)
+open import Once.LinCore.Image.Machine (fs-numerics Mach) bw using (Key; BSig; bsig; kfold; kbfold)
+open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Image.Universe (fs-numerics Mach) bw using (univ; allK; module ProgramW)
 open import Once.LinCore.Core.Values (fs-numerics Mach) bw using (wsz)
 open import Once.LinCore.VCode.Syntax (fs-numerics Mach) using (VFun; module VFun; module Step; module Machine)
@@ -57,7 +60,7 @@ import Once.LinCore.VCode.Sim.Owed.Function
 import Once.LinCore.VCode.Sim.Owed.Trampoline
 import Once.LinCore.VCode.Apex.OwedInstance
 import Once.LinCore.VCode.Apex.OwedMachine
-import Once.LinCore.VCode.Arm.ListSum.Literal
+import Once.LinCore.VCode.Arm.Monoid.Literal
 import Once.LinCore.VCode.Sim.Step.FoldCall
 
 module I {Γ} (ds : Defs Γ) (f : LTm Γ One One)
@@ -83,33 +86,41 @@ module I {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     m₀ : Step.Mem {Mach} {ℕ} Data.Nat._≟_ ldConst
     m₀ = Once.LinCore.VCode.Apex.OwedInstance.Start.m₀ (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst fr wordOf Pv entry-frame entry-regs image
 
-    fP : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} (alg : Tm Γ′ E (LF∙ F A) A)
-           (p : (bsig (just E) (μt F) A , kfold ds′ F alg) ∈ allK (univ ds f)) {r}
-       → sumFold? F alg ≡ just r
+    fP : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (alg : Tm Γ′ E (LF∙ F A) A)
+           (p : (bsig (just E) (μt F) A , kfold {at = pa} ds′ F alg) ∈ allK (univ ds f)) {r}
+       → monoidFold? ds′ F alg ≡ just r
        → Machine.findFn {Mach} {ℕ} Data.Nat._≟_ ldConst fr Pv (e-fn (nameOf (idx p)))
-         ≡ just (Lowering.sumFoldFun (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (idx p) (wsz E)
+         ≡ just (Lowering.monoidFoldFun (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (idx p) (wsz E)
                    (cellW (muLay F) (wsz (LF∙ F (μt F)))) r)
     fP = Once.LinCore.VCode.Sim.Owed.Function.F.find-fold (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst fr wordOf
 
+    -- (T3b S6b) the lent folds read as arms (`VCode.Sim.Owed.Function.F.find-lent`)
+    fL : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (p : lentOn ≡ true) (alg : Tm Γ′ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A)
+           (q : (bsig (just (μt F ⊗t E)) One A , kbfold {at = pa} ds′ F p alg) ∈ allK (univ ds f)) {r}
+       → lentRead ds′ F alg ≡ just r
+       → Machine.findFn {Mach} {ℕ} Data.Nat._≟_ ldConst fr Pv (e-fn (nameOf (idx q)))
+         ≡ just (Lowering.lentFoldFun (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (idx q) (wsz E) r)
+    fL = Once.LinCore.VCode.Sim.Owed.Function.F.find-lent (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst fr wordOf
+
   -- the fold arm's target facts' record, at the instance
-  SumArch : Set₁
-  SumArch = Once.LinCore.VCode.Sim.Step.FoldCall.SS.SumArch (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst fr wordOf Pv fP
+  MonoidArch : Set₁
+  MonoidArch = Once.LinCore.VCode.Sim.Step.FoldCall.SS.MonoidArch (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst fr wordOf Pv fP
 
   -- ★ the facts, proved over the instance's definitions
   opaque
     unfolding fr Pv m₀ fP
 
     -- (`rsig`: the arch computes a recognised add on registers, `Target.<arch>.VRSig`)
-    arch : (∀ (s : Sig) → isAdd s ≡ true → FrameSemantics.fs-rsig Mach (Sig.info s) ≡ true) → SumArch
+    arch : (∀ e (s : Sig) → isOp e s ≡ true → FrameSemantics.fs-rsig Mach (Sig.info s) ≡ true) → MonoidArch
     arch rsig = record
       { rx       = Once.LinCore.VCode.Apex.OwedInstance.Rx.rx2 (fs-numerics Mach) (fs-ffi Mach) bw {Mach} (univ ds f) (ProgramW.ncty ds f (univ ds f) refl)
                      wordOf ldConst fr Pv k ro rsig
       ; fr2      = Once.LinCore.VCode.Apex.OwedInstance.Fr.frOf-2 (fs-numerics Mach) (fs-ffi Mach) bw ldConst k ro
-      ; litW     = Once.LinCore.VCode.Arm.ListSum.Literal.LL.litW Mach bw (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) fr Pv
-      ; lit-out  = Once.LinCore.VCode.Arm.ListSum.Literal.LL.lit-out Mach bw (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) fr Pv
-      ; lit-kept = Once.LinCore.VCode.Arm.ListSum.Literal.LL.lit-kept Mach bw (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) fr Pv
-      ; lit-int  = Once.LinCore.VCode.Arm.ListSum.Literal.LL.lit-int Mach bw (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) fr Pv
-      ; w-int    = Once.LinCore.VCode.Arm.ListSum.Literal.LL.w-int Mach bw (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) fr Pv
+      ; litW     = Once.LinCore.VCode.Arm.Monoid.Literal.LL.litW Mach bw (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) fr Pv
+      ; lit-out  = Once.LinCore.VCode.Arm.Monoid.Literal.LL.lit-out Mach bw (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) fr Pv
+      ; lit-kept = Once.LinCore.VCode.Arm.Monoid.Literal.LL.lit-kept Mach bw (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) fr Pv
+      ; lit-int  = Once.LinCore.VCode.Arm.Monoid.Literal.LL.lit-int Mach bw (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) fr Pv
+      ; w-int    = Once.LinCore.VCode.Arm.Monoid.Literal.LL.w-int Mach bw (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) fr Pv
       ; bits     = Once.LinCore.VCode.Apex.OwedMachine.M.bits Mach bw (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) fr Pv }
 
     ----------------------------------------------------------------------

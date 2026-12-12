@@ -234,7 +234,7 @@ kt : ∀ {Γ E A B} → Tm Γ E A B → Tm Γ E A B
 kt (f ∘l g)           = ktC (kt f) (kt g) (compV (kt f))
 kt (f ⊗l g)           = kt f ⊗l kt g
 kt (lcase f g)        = lcase (kt f) (kt g)
-kt (lcata F owns alg) = lcata F owns (kt alg)
+kt (lcata F {at = a} owns alg) = lcata F {at = a} owns (kt alg)
 kt (lend b)           = lend (kt b)
 kt (blift f)          = blift (kt f)
 kt (bfst f)           = bfst (kt f)

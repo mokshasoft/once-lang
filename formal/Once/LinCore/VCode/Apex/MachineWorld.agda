@@ -15,7 +15,7 @@
 --     THIS program `(ds , f)`: the one lowered, i.e. the program the
 --     emission runs. (At the bridge's program `FlatTop.ExprApexL.decl` gives
 --     it for `ExprApexL.ds`/`f₀`; the `--vcode` image is of
---     `CoreOpt.Rewrite.optDefs ds`/`CoreOpt.Rewrite.opt f₀`, whose ops are not yet related
+--     `CoreOpt.Pipeline.coreDefs ds`/`CoreOpt.Pipeline.coreTm ds f₀`, whose ops are not yet related
 --     to the unoptimised program's: see the report.)
 --   * `entry-frame`/`entry-regs`: master's start state's frame and
 --     registers (as `FlatTop.Top`'s), free;
@@ -39,7 +39,7 @@ import Once.IR.Semantics.Trace
 module Once.LinCore.VCode.Apex.MachineWorld (Mach : FrameSemantics) (bw : Base → ℕ) where
 
 open import Once.LinCore.Core.Syntax (fs-numerics Mach) using (One; Defs; LTm; Sig)
-open import Once.LinCore.CoreOpt.Rewrite (fs-numerics Mach) using (isAdd)
+open import Once.LinCore.CoreOpt.Recognise.Table (fs-numerics Mach) using (isOp)
 open import Once.LinCore.Image.Universe (fs-numerics Mach) bw using (module Univ; module Program)
 open import Once.LinCore.Machine.Literals Mach bw using (ldConst; wordOf; w-int; w-float)
 import Once.LinCore.Machine.Op
@@ -67,7 +67,7 @@ module W {Γ} (ds : Defs Γ) (f : LTm Γ One One)
            entry-frame entry-regs (Once.LinCore.VCode.Apex.EmissionFacts.At.image₀ Mach bw ds f k ro entry-frame entry-regs)
 
   -- `Rest` from the arch's `rsig` (`Target.<arch>.VRSig.rsig-<arch>`)
-  rest : (∀ (s : Sig) → isAdd s ≡ true → FrameSemantics.fs-rsig Mach (Sig.info s) ≡ true) → Rest
+  rest : (∀ e (s : Sig) → isOp e s ≡ true → FrameSemantics.fs-rsig Mach (Sig.info s) ≡ true) → Rest
   rest r = record { rsig = r }
 
   -- ★★ the lowering's run as LayerSim takes it, in the machine's world

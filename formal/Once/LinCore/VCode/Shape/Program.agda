@@ -21,7 +21,7 @@
 -- argument words, every return the key's result words; `callOK-at`).
 --
 -- Per key (`VCode.Shape.BlockFunction`, over an abstract universe): the recognised fold's
--- schema (`sumFoldFun`) whole; the lowering's image code (`lowBlock`, every
+-- schema (`monoidFoldFun`) whole; the lowering's image code (`lowBlock`, every
 -- other key) owes its `Shape` (`LowSh`) and its returns' widths (`LowRet`).
 ------------------------------------------------------------------------
 

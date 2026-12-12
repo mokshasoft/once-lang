@@ -27,6 +27,7 @@ open import Once.Spec.Theory using (Has; Sym; symDom; symCod)
 open import Relation.Binary.PropositionalEquality using (_≡_)
 open import Data.String using (String)
 open import Once.Spec.Name using (CanonicalName)
+open import Once.SourcePath using (SrcPath)
 import Once.Spec.Core.Derived
 
 -- | Typing context (de Bruijn indexed with quantities)
@@ -300,7 +301,9 @@ data Expr {m} : ∀ {n} → Ctx m n → Usage n → Ty m → Set where
   -- Plan 0.113 B1 (standard QTT, D232's argument): the fold APPLIES its algebra
   -- once per node, so everything the algebra captures is used ω times — the
   -- usage is `Many *ᵘ Ψ`, as an eliminator's methods are in QTT.
-  cata : ∀ {n} {Γ : Ctx m n} {Ψ : Usage n} {F : Fun m} {Δₖ : KCtx m} {A} {π : Purity}
+  -- plan 0.159 T3b (D768): `at`, where it came from (`Once.SourcePath`): the checker writes
+  -- `unplaced`, the inliner the path; no proof reads it
+  cata : ∀ {n} {Γ : Ctx m n} {Ψ : Usage n} {F : Fun m} {Δₖ : KCtx m} {A} {π : Purity} {at : SrcPath}
        → WFFun Δₖ F → Expr Γ Ψ (⟦ F ⟧F A ⇒[ mk-kind Many π ] A)
        → Expr Γ (Many *ᵘ Ψ) (μ F ⇒[ mk-kind Many π ] A)
 

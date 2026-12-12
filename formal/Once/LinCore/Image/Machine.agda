@@ -51,6 +51,7 @@ open import Once.IR.Semantics.Trace using (T; call)
 open Sg using (dom; cod)
 open import Once.LinCore.Core.Values fmt bw
 open import Once.LinCore.Image.Configurations fmt bw using (Sh; _∣_; Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; see; Cfg; _∥_)
+open import Once.SourcePath using (SrcPath)
 
 ------------------------------------------------------------------------
 -- 1. BLOCKS, NAMED BY WHAT THEY RUN.
@@ -77,11 +78,13 @@ data Key : BSig → Set where
   kbody1 : ∀ {Γ g X A B} → Defs Γ → (b : Tm Γ One (X ⊗t A) B) → Gd g b → Key (bsig nothing (X ⊗t A) B)
   kbodyω : ∀ {Γ g X A B} → Defs Γ → (b : Tm Γ X A B) → Gd g b → Key (bsig (just X) A B)
   -- a fold of an algebra: the node's cell freed, each child folded (the
-  -- block calling itself), the algebra on the layer
-  kfold  : ∀ {Γ} → Defs Γ → ∀ F {E A} → Tm Γ E (LF∙ F A) A → Key (bsig (just E) (μt F) A)
+  -- block calling itself), the algebra on the layer. (plan 0.159 T3b S2, D768: `at`, the
+  -- `lcata`'s source path, copied; the block's code does not read it, only `--report` does
+  -- (`Compile.Report`); a fold's self-call names its own key, `at` included)
+  kfold  : ∀ {Γ} {at : SrcPath} → Defs Γ → ∀ F {E A} → Tm Γ E (LF∙ F A) A → Key (bsig (just E) (μt F) A)
   -- ★ D520: a LENT fold: the node in the top view beside `E`, each child folded lent (the
   -- block calling itself), the algebra on `E` and the layer lent; nothing freed
-  kbfold : ∀ {Γ} → Defs Γ → ∀ F {E A} → lentOn ≡ Data.Bool.true
+  kbfold : ∀ {Γ} {at : SrcPath} → Defs Γ → ∀ F {E A} → lentOn ≡ Data.Bool.true
          → Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A → Key (bsig (just (μt F ⊗t E)) One A)
   -- a ν's observation: `obsT` on its coalgebra and seed
   kobs   : ∀ {Γ} → Defs Γ → ∀ F S → Key (bsig nothing (Coalg F S ⊗t S) (LF∙ F (Nu F)))
@@ -246,8 +249,8 @@ mutual
  compᴵ ds (f ∘l g) k       = compᴵ ds g (compᴵ ds f k)
  compᴵ ds (f ⊗l g) k       = unpair ⨾ compᴵ ds f (rightᴵ ds g (isLid? g) (pair ⨾ k))
  compᴵ ds (lcase f g) k    = case (compᴵ ds f k) (compᴵ ds g k)
- compᴵ ds (lcata F owns alg) k  = call (kfold ds F alg) ⨾ k
- compᴵ ds (lcata F (borrows p) alg) k = call (kbfold ds F p alg) ⨾ k
+ compᴵ ds (lcata F {at = a} owns alg) k  = call (kfold {at = a} ds F alg) ⨾ k
+ compᴵ ds (lcata F {at = a} (borrows p) alg) k = call (kbfold {at = a} ds F p alg) ⨾ k
  compᴵ ds (liter f φ) k    = iloop (compᴵ ds f end) ⨾ k
  compᴵ ds (lapp p) k       = untag ⨾ call (key1 ds p) ⨾ k
  compᴵ ds (lend b) k       = elend ⨾ compᴵ ds b (eunlend ⨾ k)
@@ -292,37 +295,37 @@ mutual
  rightᴵ ds g nothing       k = swap ⨾ compᴵ ds g (swap ⨾ k)
 
 -- a fold's node: its children folded in order (calls), the layer rebuilt
-travᴵ : ∀ {Γ} (ds : Defs Γ) F {E A} (alg : Tm Γ E (LF∙ F A) A) G → ∀ {Es S T}
+travᴵ : ∀ {Γ} (ds : Defs Γ) F (at : SrcPath) {E A} (alg : Tm Γ E (LF∙ F A) A) G → ∀ {Es S T}
       → Codeᴵ (E ∷ Es ∣ LF∙ G A ∷ S) T → Codeᴵ (E ∷ Es ∣ LF∙ G (μt F) ∷ S) T
-travᴵ ds F alg Idf      k = call (kfold ds F alg) ⨾ k
-travᴵ ds F alg Kone     k = k
-travᴵ ds F alg Kzero    k = k
-travᴵ ds F alg (Kb _)   k = k
-travᴵ ds F alg (Kμ _)   k = k
-travᴵ ds F alg (G ⊕f H) k = case (travᴵ ds F alg G (prim ε linl ⨾ k)) (travᴵ ds F alg H (prim ε linr ⨾ k))
-travᴵ ds F alg (G ⊗f H) k = unpair ⨾ travᴵ ds F alg G (swap ⨾ travᴵ ds F alg H (swap ⨾ pair ⨾ k))
+travᴵ ds F pa alg Idf      k = call (kfold {at = pa} ds F alg) ⨾ k
+travᴵ ds F pa alg Kone     k = k
+travᴵ ds F pa alg Kzero    k = k
+travᴵ ds F pa alg (Kb _)   k = k
+travᴵ ds F pa alg (Kμ _)   k = k
+travᴵ ds F pa alg (G ⊕f H) k = case (travᴵ ds F pa alg G (prim ε linl ⨾ k)) (travᴵ ds F pa alg H (prim ε linr ⨾ k))
+travᴵ ds F pa alg (G ⊗f H) k = unpair ⨾ travᴵ ds F pa alg G (swap ⨾ travᴵ ds F pa alg H (swap ⨾ pair ⨾ k))
 
 -- ★ D520: a lent fold's layer, walked by views: each child folded lent beside `E` (the
 -- entry `q` names), each payload a unit; the results at the layer's shape
-travBᴵ : ∀ {Γ} (ds : Defs Γ) F {E A} (p : lentOn ≡ Data.Bool.true) (alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A) G
+travBᴵ : ∀ {Γ} (ds : Defs Γ) F (at : SrcPath) {E A} (p : lentOn ≡ Data.Bool.true) (alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A) G
        → ∀ {Es S T} → (μt F ⊗t E) ∈ Es
        → Codeᴵ (LF∙ G (μt F) ∷ Es ∣ LF∙ (shapeF G) A ∷ S) T → Codeᴵ (LF∙ G (μt F) ∷ Es ∣ S) T
-travBᴵ ds F p alg Idf      q k = epair p q ⨾ unit ⨾ call (kbfold ds F p alg) ⨾ epop ⨾ k
-travBᴵ ds F p alg Kone     q k = unit ⨾ k
-travBᴵ ds F p alg Kzero    q k = stuck ⨾ k
-travBᴵ ds F p alg (Kb _)   q k = unit ⨾ eword ⨾ k
-travBᴵ ds F p alg (Kμ _)   q k = unit ⨾ k
-travBᴵ ds F p alg (G ⊕f H) q k =
-  ecase (travBᴵ ds F p alg G (Any.there q) (prim ε linl ⨾ epop ⨾ k)) (travBᴵ ds F p alg H (Any.there q) (prim ε linr ⨾ epop ⨾ k))
-travBᴵ ds F p alg (G ⊗f H) q k =
-  efst ⨾ travBᴵ ds F p alg G (Any.there q) (epop ⨾ esnd ⨾ travBᴵ ds F p alg H (Any.there q) (epop ⨾ swap ⨾ pair ⨾ k))
+travBᴵ ds F pa p alg Idf      q k = epair p q ⨾ unit ⨾ call (kbfold {at = pa} ds F p alg) ⨾ epop ⨾ k
+travBᴵ ds F pa p alg Kone     q k = unit ⨾ k
+travBᴵ ds F pa p alg Kzero    q k = stuck ⨾ k
+travBᴵ ds F pa p alg (Kb _)   q k = unit ⨾ eword ⨾ k
+travBᴵ ds F pa p alg (Kμ _)   q k = unit ⨾ k
+travBᴵ ds F pa p alg (G ⊕f H) q k =
+  ecase (travBᴵ ds F pa p alg G (Any.there q) (prim ε linl ⨾ epop ⨾ k)) (travBᴵ ds F pa p alg H (Any.there q) (prim ε linr ⨾ epop ⨾ k))
+travBᴵ ds F pa p alg (G ⊗f H) q k =
+  efst ⨾ travBᴵ ds F pa p alg G (Any.there q) (epop ⨾ esnd ⨾ travBᴵ ds F pa p alg H (Any.there q) (epop ⨾ swap ⨾ pair ⨾ k))
 
 -- ★ D520: the lent fold's block: the node viewed, its layer walked, the algebra on `E`
 -- and the layer (paired views), the views popped; the unit input kept under the result
-bfoldᴵ : ∀ {Γ} (ds : Defs Γ) F {E A} (p : lentOn ≡ Data.Bool.true) (alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A)
+bfoldᴵ : ∀ {Γ} (ds : Defs Γ) F (at : SrcPath) {E A} (p : lentOn ≡ Data.Bool.true) (alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A)
        → Block (bsig (just (μt F ⊗t E)) One A)
-bfoldᴵ ds F p alg =
-  efst ⨾ eoutq ⨾ travBᴵ ds F p alg F (Any.there (Any.here refl))
+bfoldᴵ ds F pa p alg =
+  efst ⨾ eoutq ⨾ travBᴵ ds F pa p alg F (Any.there (Any.here refl))
     (epair p (Any.there (Any.here refl)) ⨾ compᴵ ds alg (epop ⨾ epop ⨾ epop ⨾ pair ⨾ prim ε ρl ⨾ end))
 
 -- a COPY of the viewed value, by its type: what a cell holds first, then
@@ -457,14 +460,14 @@ module _ {G : LF} where
   loopᴵ l ds alg = unit ⨾ prim ε linl ⨾ swap ⨾ pair ⨾ floop (downᴵ l) ⨾ baseᴵ l ds alg
 
 -- a fold's block: the loop where its layer is a list's, else a call per child
-foldᴵ : ∀ {Γ} (ds : Defs Γ) F {E A} (alg : Tm Γ E (LF∙ F A) A) → Maybe (LoopL F) → Block (bsig (just E) (μt F) A)
-foldᴵ ds F alg nothing        = prim ds lOutμ ⨾ travᴵ ds F alg F (compᴵ ds alg end)
-foldᴵ ds _ alg (just l@l-list) = loopᴵ l ds alg
-foldᴵ ds _ alg (just l@l-nat)  = loopᴵ l ds alg
+foldᴵ : ∀ {Γ} (ds : Defs Γ) F (at : SrcPath) {E A} (alg : Tm Γ E (LF∙ F A) A) → Maybe (LoopL F) → Block (bsig (just E) (μt F) A)
+foldᴵ ds F pa alg nothing        = prim ds lOutμ ⨾ travᴵ ds F pa alg F (compᴵ ds alg end)
+foldᴵ ds _ _ alg (just l@l-list) = loopᴵ l ds alg
+foldᴵ ds _ _ alg (just l@l-nat)  = loopᴵ l ds alg
 
 -- the loop's block, for any loop layer
-fold-loop : ∀ {Γ} (ds : Defs Γ) {G E A} (alg : Tm Γ E (LF∙ (Kone ⊕f G) A) A) (l : LoopL (Kone ⊕f G))
-          → foldᴵ ds (Kone ⊕f G) alg (just l) ≡ loopᴵ l ds alg
+fold-loop : ∀ {Γ} (ds : Defs Γ) {G E A} {at : SrcPath} (alg : Tm Γ E (LF∙ (Kone ⊕f G) A) A) (l : LoopL (Kone ⊕f G))
+          → foldᴵ ds (Kone ⊕f G) at alg (just l) ≡ loopᴵ l ds alg
 fold-loop ds alg l-list = refl
 fold-loop ds alg l-nat  = refl
 
@@ -472,8 +475,8 @@ fold-loop ds alg l-nat  = refl
 blockᴵ : ∀ {σ} → Key σ → Block σ
 blockᴵ (kbody1 ds b γ)  = elift ⨾ compᴵ ds b (epop ⨾ end)
 blockᴵ (kbodyω ds b γ)  = compᴵ ds b end
-blockᴵ (kfold ds F alg) = foldᴵ ds F alg (foldPick F)
-blockᴵ (kbfold ds F p alg) = bfoldᴵ ds F p alg
+blockᴵ (kfold {at = pa} ds F alg) = foldᴵ ds F pa alg (foldPick F)
+blockᴵ (kbfold {at = pa} ds F p alg) = bfoldᴵ ds F pa p alg
 blockᴵ (kobs ds F S)    = elift ⨾ compᴵ ds (obsT F S) (epop ⨾ end)
 blockᴵ (kcopy A)        = copyᴵ A
 blockᴵ (kfree A)        = freeᴵ A

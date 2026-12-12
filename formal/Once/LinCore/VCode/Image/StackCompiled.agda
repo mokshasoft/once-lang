@@ -43,7 +43,7 @@ open import Once.LinCore.Resources.StackBound {FS} using (Seg; Inv; module Steps
 import Once.LinCore.Core.Syntax
 import Once.LinCore.Image.Universe
 import Once.LinCore.Bridge.Program.Build
-import Once.LinCore.CoreOpt.Lifted
+import Once.LinCore.CoreOpt.Pipeline
 import Once.LinCore.Inline.Defs
 import Once.LinCore.Compile.ImageAndFile
 import Once.LinCore.VCode.Image.EmittedFields
@@ -95,8 +95,8 @@ module At (io : RegOps) (all : Bool) (a : Alloc) (inl : Bool) (srcs : List Compi
   -- (the optimised core of the sources inlined, in order, spelled in place as `imageAtV` unfolds to it:
   -- a named alias is compared by unfolding into the lowering, D700)
   seg : Seg P
-  seg = G.seg (Once.LinCore.CoreOpt.Lifted.optDefs (fs-numerics FS) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics FS) (Once.LinCore.Bridge.Program.Build.srcOrder (fs-numerics FS) (Once.LinCore.Inline.Defs.inlineDefs all srcs) []))))
-              (Once.LinCore.CoreOpt.Lifted.opt (fs-numerics FS) (Once.LinCore.Bridge.Program.Build.mainCore (fs-numerics FS) (Once.LinCore.Bridge.Program.Build.ETProg.rs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics FS) (Once.LinCore.Bridge.Program.Build.srcOrder (fs-numerics FS) (Once.LinCore.Inline.Defs.inlineDefs all srcs) []))) pm))
+  seg = G.seg (Once.LinCore.CoreOpt.Pipeline.coreDefs (fs-numerics FS) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics FS) (Once.LinCore.Bridge.Program.Build.srcOrder (fs-numerics FS) (Once.LinCore.Inline.Defs.inlineDefs all srcs) []))))
+              (Once.LinCore.CoreOpt.Pipeline.coreTm (fs-numerics FS) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics FS) (Once.LinCore.Bridge.Program.Build.srcOrder (fs-numerics FS) (Once.LinCore.Inline.Defs.inlineDefs all srcs) []))) (Once.LinCore.Bridge.Program.Build.mainCore (fs-numerics FS) (Once.LinCore.Bridge.Program.Build.ETProg.rs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics FS) (Once.LinCore.Bridge.Program.Build.srcOrder (fs-numerics FS) (Once.LinCore.Inline.Defs.inlineDefs all srcs) []))) pm))
               (FrameSemantics.fs-gp FS) io
 
   -- ★ at every step a run from a start state has not halted at, the frames in use are `F` of where it is

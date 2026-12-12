@@ -133,7 +133,7 @@ optComp f q = optV f q (compV f)
 opt (f ∘l g)       = optComp (opt f) (opt g)
 opt (f ⊗l g)       = opt f ⊗l opt g
 opt (lcase f g)    = lcase (opt f) (opt g)
-opt (lcata F w alg) = lcata F w (opt alg)
+opt (lcata F {at = a} w alg) = lcata F {at = a} w (opt alg)
 opt (lend b)       = lend (opt b)
 opt (blift f)      = blift (opt f)
 opt (bfst f)       = bfst (opt f)

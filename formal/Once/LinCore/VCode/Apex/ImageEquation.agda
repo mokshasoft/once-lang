@@ -43,7 +43,7 @@ import Once.LinCore.VCode.Sim.Owed.Function
 import Once.LinCore.Machine.Literals
 import Once.LinCore.Compile.ImageAndFile
 import Once.LinCore.Bridge.Program.Build
-import Once.LinCore.CoreOpt.Lifted
+import Once.LinCore.CoreOpt.Pipeline
 
 module Once.LinCore.VCode.Apex.ImageEquation (Mach : FrameSemantics) where
 
@@ -134,7 +134,7 @@ module E {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics Mach) Γ)
   image-eq V eV = image-eqM (Once.LinCore.VCode.Compile.Lower.ProgramV.mainV (fs-numerics Mach) Once.LinCore.Compile.Loader.bw ds f V eV) (U.mainV-univ Once.LinCore.Compile.Loader.bw ds f V eV)
 
 ------------------------------------------------------------------------
--- ★ at a table's program: the compiler's `imageAtV` is `imageV` at its core passes' output (`CoreOpt.Lifted`,
+-- ★ at a table's program: the compiler's `imageAtV` is `imageV` at its core passes' output (`CoreOpt.Pipeline`,
 -- D746; spelled as `Compile.ImageAndFile.imageT` spells it). With `E.image-eq` at that `ds`, `f` (in the same
 -- spelling: a differently spelled program's `univ ds f` is compared by evaluating the passes), the
 -- instance's image is `imageAtV`.
@@ -144,6 +144,6 @@ module T (k : ℕ) (ro : RegOps) (tl : List CompiledSrc) {Ty : Type} (pm : Ty <:
 
   imageAtV≡ : Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics Mach) ro k tl pm
             ≡ Once.LinCore.Compile.ImageAndFile.imageV (fs-numerics Mach) ro k
-                (Once.LinCore.CoreOpt.Lifted.optDefs (fs-numerics Mach) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics Mach) tl)))
-                (Once.LinCore.CoreOpt.Lifted.opt (fs-numerics Mach) (Once.LinCore.Bridge.Program.Build.mainCore (fs-numerics Mach) (Once.LinCore.Bridge.Program.Build.ETProg.rs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics Mach) tl)) pm))
+                (Once.LinCore.CoreOpt.Pipeline.coreDefs (fs-numerics Mach) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics Mach) tl)))
+                (Once.LinCore.CoreOpt.Pipeline.coreTm (fs-numerics Mach) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics Mach) tl)) (Once.LinCore.Bridge.Program.Build.mainCore (fs-numerics Mach) (Once.LinCore.Bridge.Program.Build.ETProg.rs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics Mach) tl)) pm))
   imageAtV≡ = refl

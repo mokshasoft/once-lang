@@ -37,6 +37,8 @@ open import Once.Spec.Context using (∅; [])
 open import Once.Type.DecEq using (_≟T_)
 open import Once.Spec.Name using (CanonicalName; bare)
 import Once.Surface.Syntax as SS
+open import Once.SourcePath using (SrcPath; at; step; _▸_; f-lam; f-app; f-effApp; f-pair; f-fst; f-snd; f-inl; f-inr; f-case; f-absurd; f-let; f-num; f-liftMorphism; f-morphApp; f-comp; f-copair; f-fork; f-curry; f-cata; f-ana; f-loop)
+import Data.String
 open import Once.Compile.Source using (CompiledSrc; mkCompiledSrc; Src; src)
 open CompiledSrc
 
@@ -109,37 +111,40 @@ orClosure : ∀ {m n} {Γ : Once.Spec.Context.Ctx m n} {A : Ty m} → String →
 orClosure f (just e) = SS.closed e
 orClosure f nothing  = SS.closure f
 
-inl : Bodies → ∀ {m n Γ Ψ} {A : Ty m} → SS.Expr {m} {n} Γ Ψ A → SS.Expr {m} {n} Γ Ψ A
-inl bs (SS.var i)              = SS.var i
-inl bs (SS.lam q prf b)        = SS.lam q prf (inl bs b)
-inl bs (SS.app g a)            = SS.app (inl bs g) (inl bs a)
-inl bs (SS.effApp {g = k} g a) = SS.effApp {g = k} (inl bs g) (inl bs a)
-inl bs (SS.pair a b)           = SS.pair (inl bs a) (inl bs b)
-inl bs (SS.comp' g h)          = SS.comp' (inl bs g) (inl bs h)
-inl bs (SS.copair' g h)        = SS.copair' (inl bs g) (inl bs h)
-inl bs (SS.fork' g h)          = SS.fork' (inl bs g) (inl bs h)
-inl bs (SS.curry' g)           = SS.curry' (inl bs g)
-inl bs (SS.fst' p)             = SS.fst' (inl bs p)
-inl bs (SS.snd' p)             = SS.snd' (inl bs p)
-inl bs (SS.inl' e)             = SS.inl' (inl bs e)
-inl bs (SS.inr' e)             = SS.inr' (inl bs e)
-inl bs (SS.case' s l r)        = SS.case' (inl bs s) (inl bs l) (inl bs r)
-inl bs (SS.closed e)           = SS.closed (inl bs e)
-inl bs SS.unit                 = SS.unit
-inl bs (SS.absurd e)           = SS.absurd (inl bs e)
-inl bs (SS.let' e₁ e₂)         = SS.let' (inl bs e₁) (inl bs e₂)
-inl bs (SS.int z)              = SS.int z
-inl bs (SS.float d)            = SS.float d
-inl bs (SS.num h o e)          = SS.num h o (inl bs e)
-inl bs (SS.coerce p e)         = SS.coerce p (inl bs e)
-inl bs (SS.sigOp s c)          = SS.sigOp s c
-inl bs (SS.closure {A = A} f)  = orClosure f (pick A (find f bs))
-inl bs (SS.poly x T)           = SS.poly x T
-inl bs (SS.lift-morphism m)    = SS.lift-morphism m
-inl bs (SS.morph-app m a)      = SS.morph-app m (inl bs a)
-inl bs (SS.cata w alg)         = SS.cata w (inl bs alg)
-inl bs (SS.ana w coalg)        = SS.ana w (inl bs coalg)
-inl bs (SS.loop round)         = SS.loop (inl bs round)
+-- (plan 0.159 T3b, D768: the walk carries the node's source path `p` (`Once.SourcePath`): each child
+-- one step further, `coerce`/`closed` none; a `cata` takes `p` as its `at`. A spliced body is not
+-- walked again: it keeps the path of the definition it came from.)
+inl : Bodies → SrcPath → ∀ {m n Γ Ψ} {A : Ty m} → SS.Expr {m} {n} Γ Ψ A → SS.Expr {m} {n} Γ Ψ A
+inl bs p (SS.var i)              = SS.var i
+inl bs p (SS.lam q prf b)        = SS.lam q prf (inl bs (p ▸ step f-lam 0) b)
+inl bs p (SS.app g a)            = SS.app (inl bs (p ▸ step f-app 0) g) (inl bs (p ▸ step f-app 1) a)
+inl bs p (SS.effApp {g = k} g a) = SS.effApp {g = k} (inl bs (p ▸ step f-effApp 0) g) (inl bs (p ▸ step f-effApp 1) a)
+inl bs p (SS.pair a b)           = SS.pair (inl bs (p ▸ step f-pair 0) a) (inl bs (p ▸ step f-pair 1) b)
+inl bs p (SS.comp' g h)          = SS.comp' (inl bs (p ▸ step f-comp 0) g) (inl bs (p ▸ step f-comp 1) h)
+inl bs p (SS.copair' g h)        = SS.copair' (inl bs (p ▸ step f-copair 0) g) (inl bs (p ▸ step f-copair 1) h)
+inl bs p (SS.fork' g h)          = SS.fork' (inl bs (p ▸ step f-fork 0) g) (inl bs (p ▸ step f-fork 1) h)
+inl bs p (SS.curry' g)           = SS.curry' (inl bs (p ▸ step f-curry 0) g)
+inl bs p (SS.fst' q)             = SS.fst' (inl bs (p ▸ step f-fst 0) q)
+inl bs p (SS.snd' q)             = SS.snd' (inl bs (p ▸ step f-snd 0) q)
+inl bs p (SS.inl' e)             = SS.inl' (inl bs (p ▸ step f-inl 0) e)
+inl bs p (SS.inr' e)             = SS.inr' (inl bs (p ▸ step f-inr 0) e)
+inl bs p (SS.case' s l r)        = SS.case' (inl bs (p ▸ step f-case 0) s) (inl bs (p ▸ step f-case 1) l) (inl bs (p ▸ step f-case 2) r)
+inl bs p (SS.closed e)           = SS.closed (inl bs p e)
+inl bs p SS.unit                 = SS.unit
+inl bs p (SS.absurd e)           = SS.absurd (inl bs (p ▸ step f-absurd 0) e)
+inl bs p (SS.let' e₁ e₂)         = SS.let' (inl bs (p ▸ step f-let 0) e₁) (inl bs (p ▸ step f-let 1) e₂)
+inl bs p (SS.int z)              = SS.int z
+inl bs p (SS.float d)            = SS.float d
+inl bs p (SS.num h o e)          = SS.num h o (inl bs (p ▸ step f-num 0) e)
+inl bs p (SS.coerce c e)         = SS.coerce c (inl bs p e)
+inl bs p (SS.sigOp s c)          = SS.sigOp s c
+inl bs p (SS.closure {A = A} f)  = orClosure f (pick A (find f bs))
+inl bs p (SS.poly x T)           = SS.poly x T
+inl bs p (SS.lift-morphism m)    = SS.lift-morphism m
+inl bs p (SS.morph-app m a)      = SS.morph-app m (inl bs (p ▸ step f-morphApp 0) a)
+inl bs p (SS.cata w alg)         = SS.cata {at = p} w (inl bs (p ▸ step f-cata 0) alg)
+inl bs p (SS.ana w coalg)        = SS.ana w (inl bs (p ▸ step f-ana 0) coalg)
+inl bs p (SS.loop round)         = SS.loop (inl bs (p ▸ step f-loop 0) round)
 
 ------------------------------------------------------------------------
 -- The pass over a module's definitions (source order)
@@ -151,8 +156,8 @@ closedOf (src {zero} {∅} {[]} δ am opt e) = just e
 {-# CATCHALL #-}
 closedOf _ = nothing
 
-inlSrc : ∀ {ty} → Bodies → Src ty → Src ty
-inlSrc bs (src δ am opt e) = src δ am opt (inl bs e)
+inlSrc : ∀ {ty} → Bodies → SrcPath → Src ty → Src ty
+inlSrc bs p (src δ am opt e) = src δ am opt (inl bs p e)
 
 -- a module's own definition has a bare name (`bare f`); a qualified one is never `closure f`'s
 bareOf : List String → String
@@ -168,9 +173,13 @@ addBody true  f (T , just e)  bs = (f , (T , e)) ∷ bs
 addBody true  f (T , nothing) bs = bs
 addBody false f _             bs = bs
 
+-- a definition's root path: its name, qualified parts dot-joined (plan 0.159 T3b)
+rootOf : CompiledSrc → SrcPath
+rootOf c = at (Data.String.intersperse "." (Once.Spec.Name.CanonicalName.parts (csName c))) []
+
 -- one definition, its references replaced by the bodies chosen so far
 inlCs : Bodies → CompiledSrc → CompiledSrc
-inlCs bs c = mkCompiledSrc (csName c) (csType c) (inlSrc bs (csSrc c))
+inlCs bs c = mkCompiledSrc (csName c) (csType c) (inlSrc bs (rootOf c) (csSrc c))
 
 -- ★ which definitions are inlined: ANY choice (D753); one not chosen stays a call
 Decider : Set

@@ -21,7 +21,8 @@ open import Data.Bool using (Bool; true; false)
 open import Data.List using (List; []; _∷_)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ)
-open import Data.Product using (Σ; _,_)
+open import Data.Product using (Σ; _,_; _×_)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 open import Data.String using (String)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Relation.Nullary using (yes; no)
@@ -63,7 +64,7 @@ open import Once.Arith.Machine.IR using (ArithBlock)
 open import Once.CCC.Codegen.AllocExpandClasses using (Alloc)
 open import Once.LinCore.Inline.Defs using (inlineDefs)
 import Once.LinCore.Core.Show
-import Once.LinCore.CoreOpt.Lifted
+import Once.LinCore.CoreOpt.Pipeline
 
 -- ★ the new image's file, by a backend at its numerics (`Compile.ImageAndFile.fileAt`: the image the
 -- proof is about, over the sources in the table's order; its externs, the image's: D466)
@@ -153,10 +154,40 @@ mainAtᵛ arch a inl srcs (just (T , pm)) = inj₂ (toFileOf arch (fileOfᵛ (ba
 mainAtᵛ arch a inl srcs nothing         = inj₁ "internal error: the sources have no main the program has"
 
 -- ★ D624: the definitions inlined first (`Inline.Defs`: single uses always; every one when `all`, D623's
--- speed choice), so the bridge sees their bodies
+-- speed choice), so the bridge sees their bodies. (plan 0.159 T3b S2, D768: one function, shared by
+-- the file, `srcsAtᵛ`, and the report, `reportAtᵛ`)
+vcodeSrcs : Bool → List CompiledSrc → List CompiledSrc
+vcodeSrcs all srcs = inlineDefs all srcs
+
 srcsAtᵛ : (arch : Arch) → Alloc → Bool → Bool → String ⊎ List CompiledSrc → String ⊎ FileOf arch
 srcsAtᵛ arch a inl all (inj₁ e)    = inj₁ e
-srcsAtᵛ arch a inl all (inj₂ srcs) = mainAtᵛ arch a inl (inlineDefs all srcs) (mainOf srcs)
+srcsAtᵛ arch a inl all (inj₂ srcs) = mainAtᵛ arch a inl (vcodeSrcs all srcs) (mainOf srcs)
+
+-- ★ plan 0.159 T3b S2 (D768): `--report` — the `--vcode` image's decided fold blocks
+-- (`Compile.ImageAndFile.reportAtV`: `Compile.Report` over the universe the image is lowered from),
+-- over the sources and the table order the file is built from (`vcodeSrcs`, `srcOrder`)
+reportMain : Arch → List CompiledSrc → Maybe (Σ Type (λ T → T <: EffUU)) → String ⊎ String
+reportMain arch srcs (just (T , pm)) =
+  inj₂ (Once.LinCore.Compile.ImageAndFile.reportAtV (arch-numerics arch) (Once.LinCore.Bridge.Program.Build.srcOrder (arch-numerics arch) srcs []) pm)
+reportMain arch srcs nothing         = inj₁ "--report: the module has no main"
+
+reportAtᵛ : Arch → Bool → String ⊎ List CompiledSrc → String ⊎ String
+reportAtᵛ arch all (inj₁ e)    = inj₁ e
+reportAtᵛ arch all (inj₂ srcs) = reportMain arch (vcodeSrcs all srcs) (mainOf srcs)
+
+-- ★ the report and the file are of one program: both of `vcodeSrcs all srcs` at its `main`
+report-core : ∀ arch a inl all srcs
+            → srcsAtᵛ arch a inl all (inj₂ srcs) ≡ mainAtᵛ arch a inl (vcodeSrcs all srcs) (mainOf srcs)
+            × reportAtᵛ arch all (inj₂ srcs) ≡ reportMain arch (vcodeSrcs all srcs) (mainOf srcs)
+report-core arch a inl all srcs = refl , refl
+
+reportAfter : Arch → Bool → Resolved → String ⊎ List CompiledFun → String ⊎ String
+reportAfter arch all mod (inj₁ e) = inj₁ e
+reportAfter arch all mod (inj₂ _) = reportAtᵛ arch all (srcModule Heap false mod)
+
+-- what the CLI writes to `OUTPUT.report` (`--vcode --report`; `all`: `--inline`)
+reportᵛ : Bool → Bool → Arch → Resolved → String ⊎ String
+reportᵛ all doOpt arch mod = reportAfter arch all mod (checkModule Heap doOpt arch mod)
 
 coreAtᵛ : (arch : Arch) → Alloc → Bool → Bool → Resolved → Maybe (IR ⌊ Once.Spec.Type.Unit {0} ⌋ ⌊ Once.Spec.Type.Unit {0} ⌋) → String ⊎ FileOf arch
 coreAtᵛ arch a inl all mod nothing  = inj₂ (toFileOf arch (Backend.empty (backend arch)))
@@ -173,11 +204,11 @@ coreTextMain arch srcs (just (T , pm)) =
       et  = Once.LinCore.Bridge.Program.Build.exprTable fmt (Once.LinCore.Bridge.Program.Build.srcOrder fmt srcs [])
       ds  = Once.LinCore.Bridge.Program.Build.ETProg.defs et
       m   = Once.LinCore.Bridge.Program.Build.mainCore fmt (Once.LinCore.Bridge.Program.Build.ETProg.rs et) pm
-  -- the core as the bridge gives it, then after the pass the image is built from (`CoreOpt.Lifted`, D746)
+  -- the core as the bridge gives it, then after the pass the image is built from (`CoreOpt.Pipeline`: `CoreOpt.Lifted`, D746, then `CoreOpt.LentPass`, T3b S6b)
   in inj₂ (Data.String.concat
-             ( "-- the bridge's core\n" ∷ Once.LinCore.Core.Show.showDefs fmt ds ∷ "main = " ∷ Once.LinCore.Core.Show.showTm fmt m
-             ∷ "\n\n-- after CoreOpt\n" ∷ Once.LinCore.Core.Show.showDefs fmt (Once.LinCore.CoreOpt.Lifted.optDefs fmt ds)
-             ∷ "main = " ∷ Once.LinCore.Core.Show.showTm fmt (Once.LinCore.CoreOpt.Lifted.opt fmt m) ∷ "\n" ∷ []))
+             ( "-- the bridge's core\n" ∷ Once.LinCore.Core.Show.showDefs fmt ds ∷ "main = " ∷ Once.LinCore.Core.Show.showTm fmt ds m
+             ∷ "\n\n-- after CoreOpt\n" ∷ Once.LinCore.Core.Show.showDefs fmt (Once.LinCore.CoreOpt.Pipeline.coreDefs fmt ds)
+             ∷ "main = " ∷ Once.LinCore.Core.Show.showTm fmt (Once.LinCore.CoreOpt.Pipeline.coreDefs fmt ds) (Once.LinCore.CoreOpt.Pipeline.coreTm fmt ds m) ∷ "\n" ∷ []))
 coreTextMain arch srcs nothing = inj₁ "--dump-core: the module has no main"
 
 coreTextᵛ : Arch → Bool → String ⊎ List CompiledSrc → String ⊎ String

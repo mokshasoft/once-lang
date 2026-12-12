@@ -24,6 +24,7 @@ module Once.LinCore.Bridge.IR.PassSyntax (fmt : TargetNum) where
 
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.Core.FlatTypes using (Lit)
+open import Once.SourcePath using (unplaced)
 
 ------------------------------------------------------------------------
 -- 1. THE IR: master's constructors, over the core's types.
@@ -182,7 +183,7 @@ tr (curry g f γ) = llamω (copyIn (tr f)) (tr-gd g γ)
 tr apply        = dropl ∘l lend (bsnd bev)
 tr (In F)       = lIn
 tr (out-μ F)    = lOutμ
-tr (Cata F alg) = dropl ∘l lend (lcata F owns (withE (tr alg)))
+tr (Cata F alg) = dropl ∘l lend (lcata F {at = unplaced} owns (withE (tr alg)))
 -- the environment moves into the coalgebra's cell, beside the seed
 tr (Ana F c φ)  = lunf ∘l (llamω (copyIn (tr c)) (k-copyIn (tr-blk φ)) ⊗l lid)
 tr (Out F)      = lout

@@ -109,13 +109,13 @@ module RelAt {Γ : Cx} {ρ ρ′ : Env Γ} (vρ : VEnv ρ ρ′) where
     bcaseE-r rf rg (PW.inj₁ r) rx = app rf r rx
     bcaseE-r rf rg (PW.inj₂ r) rx = app rg r rx
 
-    cataO-r : ∀ {F A E} {alg alg′ : Tm Γ E (LF∙ F A) A} → Rel alg alg′
-            → ∀ {e e′ x x′} → V E e e′ → V (μt F) x x′ → Lᶜ ρ (lcata F owns alg) e x ≈[ V A ] Lᶜ ρ′ (lcata F owns alg′) e′ x′
+    cataO-r : ∀ {F A E a a′} {alg alg′ : Tm Γ E (LF∙ F A) A} → Rel alg alg′
+            → ∀ {e e′ x x′} → V E e e′ → V (μt F) x x′ → Lᶜ ρ (lcata F {at = a} owns alg) e x ≈[ V A ] Lᶜ ρ′ (lcata F {at = a′} owns alg′) e′ x′
     cataO-r {F} {A} ra {x = x} re refl = cata-congR {ρ = ρ} {ρ′ = ρ′} {F = F} {A = A} (λ ry → app ra re ry) x
 
-    cataB-r : ∀ {F A E} {p : lentOn ≡ Data.Bool.true} {alg alg′ : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A}
+    cataB-r : ∀ {F A E a a′} {p : lentOn ≡ Data.Bool.true} {alg alg′ : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A}
             → Rel alg alg′ → ∀ {e e′ x x′} → V (μt F ⊗t E) e e′ → V One x x′
-            → Lᶜ ρ (lcata F (borrows p) alg) e x ≈[ V A ] Lᶜ ρ′ (lcata F (borrows p) alg′) e′ x′
+            → Lᶜ ρ (lcata F {at = a} (borrows p) alg) e x ≈[ V A ] Lᶜ ρ′ (lcata F {at = a′} (borrows p) alg′) e′ x′
     cataB-r {F} {A} ra {e = x , e} (refl , re) rx =
       bcata-congR {F = F} {A = A} (λ w ry → app ra (VL-refl {X = μt F} F (λ _ → refl) (coh⁻¹ F (μt F) w) , re) ry) x
 
@@ -126,12 +126,12 @@ module RelAt {Γ : Cx} {ρ ρ′ : Env Γ} (vρ : VEnv ρ ρ′) where
   case-R : ∀ {E A B C} {f f′ : Tm Γ E A C} {g g′ : Tm Γ E B C} → Rel f f′ → Rel g g′ → Rel (lcase f g) (lcase f′ g′)
   case-R rf rg = rel (case-r rf rg)
 
-  cataO-R : ∀ {F A E} {alg alg′ : Tm Γ E (LF∙ F A) A} → Rel alg alg′ → Rel (lcata F owns alg) (lcata F owns alg′)
-  cataO-R ra = rel (cataO-r ra)
+  cataO-R : ∀ {F A E a a′} {alg alg′ : Tm Γ E (LF∙ F A) A} → Rel alg alg′ → Rel (lcata F {at = a} owns alg) (lcata F {at = a′} owns alg′)
+  cataO-R {a = a} {a′ = a′} ra = rel (cataO-r {a = a} {a′ = a′} ra)
 
-  cataB-R : ∀ {F A E} {p : lentOn ≡ Data.Bool.true} {alg alg′ : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A}
-          → Rel alg alg′ → Rel (lcata F (borrows p) alg) (lcata F (borrows p) alg′)
-  cataB-R {p = p} ra = rel (cataB-r {p = p} ra)
+  cataB-R : ∀ {F A E a a′} {p : lentOn ≡ Data.Bool.true} {alg alg′ : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A}
+          → Rel alg alg′ → Rel (lcata F {at = a} (borrows p) alg) (lcata F {at = a′} (borrows p) alg′)
+  cataB-R {a = a} {a′ = a′} {p = p} ra = rel (cataB-r {a = a} {a′ = a′} {p = p} ra)
 
   lend-R : ∀ {E X A B} {b b′ : Tm Γ (E ⊗t X) A B} → Rel b b′ → Rel (lend b) (lend b′)
   lend-R rb = rel λ re rx → fmap-congR (app rb (re , proj₁ rx) (proj₂ rx)) (λ r → proj₁ rx , r)

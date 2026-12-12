@@ -484,7 +484,7 @@ d_at_82 v0 v1
                                                                    v5 v6)))
                                                         (coe ("" :: Data.Text.Text))
                                                         (coe
-                                                           MAlonzo.Code.Once.LinCore.Compile.ImageAndFile.d_linearSites_224
+                                                           MAlonzo.Code.Once.LinCore.Compile.ImageAndFile.d_linearSites_240
                                                            (coe
                                                               MAlonzo.Code.Once.Target.Arch.d_arch'45'numerics_62
                                                               (coe
@@ -510,11 +510,11 @@ d_tbl_96 ::
   [MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58] ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Sub.T__'60''58'__8 ->
-  MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2552
+  MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2556
 d_tbl_96 v0 ~v1 ~v2 = du_tbl_96 v0
 du_tbl_96 ::
   [MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58] ->
-  MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2552
+  MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2556
 du_tbl_96 v0
   = coe
       MAlonzo.Code.Once.LinCore.Bridge.Program.Build.d_defs_1346

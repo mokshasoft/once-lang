@@ -42,7 +42,7 @@ open CompiledSrc using (csName; csType; csSrc)
 open import Once.Adequacy.ElaborateLinked using (DeclIn; Refs-map)
 import Once.Surface.Syntax
 import Once.LinCore.Inline.Defs
-open import Once.LinCore.Inline.Defs using (Decider; pass; inlCs; nameOf; closedOf; addBody)
+open import Once.LinCore.Inline.Defs using (Decider; pass; inlCs; nameOf; closedOf; addBody; rootOf)
 open import Once.LinCore.Inline.Pass using (Same; module RefsKept; opt-inl)
 import Once.LinCore.Bridge.Program.Build
 module ET = Once.LinCore.Bridge.Program.Build fmt
@@ -120,7 +120,7 @@ module Walked (σ : ISig) (d : Decider) where
       c′ = inlCs bs c
       bc = bodies-suffix cs (c ∷ acc) b
       o′ : Src.opt (csSrc c′) ≡ false
-      o′ = trans (opt-inl bs (csSrc c)) (proj₁ (proj₂ bc))
+      o′ = trans (opt-inl bs {rootOf c} (csSrc c)) (proj₁ (proj₂ bc))
       r′ : K.R accᵢ (Src.expr (csSrc c′))
       r′ = K.refs-inlSrc accᵢ bs h (csSrc c)
              (Refs-map {Ps = DeclIn σ} {Ps′ = DeclIn σ} {Pc = TypeIn acc} {Pp = TypeIn acc} {Pc′ = TypeIn accᵢ} {Pp′ = TypeIn accᵢ}

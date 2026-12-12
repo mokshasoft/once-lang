@@ -112,8 +112,8 @@ module _ {Γ : Cx} (ρ : Env Γ) where
     case-s k f g f′ g′ qf qg kt (inj₁ a) = qf kt a
     case-s k f g f′ g′ qf qg kt (inj₂ b) = qg kt b
 
-    cata-s : ∀ {F A Y X} (k : KEnv {Γ} Y X) (alg : Tm Γ Y (LF∙ F A) A) alg′
-           → SubQ k alg alg′ → SubQ k (lcata F owns alg) (lcata F owns alg′)
+    cata-s : ∀ {F A Y X a} (k : KEnv {Γ} Y X) (alg : Tm Γ Y (LF∙ F A) A) alg′
+           → SubQ k alg alg′ → SubQ k (lcata F {at = a} owns alg) (lcata F {at = a} owns alg′)
     cata-s {F} k alg alg′ q kt x = cata-cong F (λ y → q kt (coh⁻¹ F _ y)) x
 
     lend-s : ∀ {Y X X′ A B} (k : KEnv {Γ} Y X) (b : Tm Γ (Y ⊗t X′) A B) b′
@@ -148,8 +148,8 @@ module _ {Γ : Cx} (ρ : Env Γ) where
     go-sound ldist k        = ldist-s {k = k}
     go-sound lIn k          = λ kt a → ≈-refl
     go-sound lOutμ k        = λ kt a → ≈-refl
-    go-sound (lcata F owns alg) k        = m1-ok {Q = SubQ k (lcata F owns alg)} (go alg k) (go-sound alg k) (cata-s k alg)
-    go-sound (lcata F (borrows p) alg) k = onlyId-s k (lcata F (borrows p) alg)
+    go-sound (lcata F {at = a} owns alg) k = m1-ok {Q = SubQ k (lcata F {at = a} owns alg)} (go alg k) (go-sound alg k) (cata-s {a = a} k alg)
+    go-sound (lcata F {at = a} (borrows p) alg) k = onlyId-s k (lcata F {at = a} (borrows p) alg)
     go-sound (lclo F p) k   = λ kt a → ≈-refl
     go-sound (lapp p) k     = λ kt a → ≈-refl
     go-sound (lend b) k     = m1-ok {Q = SubQ k (lend b)} (go b (k⊗ k kid)) (go-sound b (k⊗ k kid)) (lend-s k b)

@@ -24,6 +24,7 @@ import qualified MAlonzo.Code.Data.Bool.Base
 import qualified MAlonzo.Code.Once.LinCore.Core.FlatTypes
 import qualified MAlonzo.Code.Once.LinCore.Core.Syntax
 import qualified MAlonzo.Code.Once.LinCore.Linearity.CopyFree
+import qualified MAlonzo.Code.Once.SourcePath
 import qualified MAlonzo.Code.Once.Spec.Numerics
 
 -- Once.LinCore.Bridge.Expr.Routing._.Blk
@@ -129,10 +130,10 @@ du_k'45'rt_886 ::
 du_k'45'rt_886 v0 v1 v2
   = case coe v2 of
       C_rid_786
-        -> coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_k'45'id_1218
+        -> coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_k'45'id_1220
       C__'8728'r__794 v4 v6 v7
         -> coe
-             MAlonzo.Code.Once.LinCore.Core.Syntax.C_k'45''8728'_1232
+             MAlonzo.Code.Once.LinCore.Core.Syntax.C_k'45''8728'_1234
              (coe du_k'45'rt_886 (coe v4) (coe v1) (coe v6))
              (coe du_k'45'rt_886 (coe v0) (coe v4) (coe v7))
       C__'8855'r__804 v7 v8
@@ -141,29 +142,29 @@ du_k'45'rt_886 v0 v1 v2
                -> case coe v1 of
                     MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855't__186 v11 v12
                       -> coe
-                           MAlonzo.Code.Once.LinCore.Core.Syntax.C_k'45''8855'_1248
+                           MAlonzo.Code.Once.LinCore.Core.Syntax.C_k'45''8855'_1250
                            (coe du_k'45'rt_886 (coe v9) (coe v11) (coe v7))
                            (coe du_k'45'rt_886 (coe v10) (coe v12) (coe v8))
                     _ -> MAlonzo.RTE.mazUnreachableError
              _ -> MAlonzo.RTE.mazUnreachableError
-      C_rρ_808 -> coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_k'45'ρ_1254
+      C_rρ_808 -> coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_k'45'ρ_1256
       C_rρ'8315'_812
-        -> coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_k'45'ρ'8315'_1260
+        -> coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_k'45'ρ'8315'_1262
       C_rul_816
-        -> coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_k'45'lul_1266
+        -> coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_k'45'lul_1268
       C_rul'8315'_820
-        -> coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_k'45'lul'8315'_1272
+        -> coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_k'45'lul'8315'_1274
       C_rassoc_828
-        -> coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_k'45'assoc_1282
+        -> coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_k'45'assoc_1284
       C_rassoc'8315'_836
         -> coe
-             MAlonzo.Code.Once.LinCore.Core.Syntax.C_k'45'assoc'8315'_1292
+             MAlonzo.Code.Once.LinCore.Core.Syntax.C_k'45'assoc'8315'_1294
       C_rswap_842
-        -> coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_k'45'swap_1300
+        -> coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_k'45'swap_1302
       C_rdrop_846
-        -> coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_k'45'drop_1312
+        -> coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_k'45'drop_1314
       C_rdup_850 v4
-        -> coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_k'45'dup_1306
+        -> coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_k'45'dup_1308
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.Bridge.Expr.Routing.⟦_⟧ᵛ
 d_'10214'_'10215''7515'_902 ::

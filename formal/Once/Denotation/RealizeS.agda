@@ -44,6 +44,7 @@ open import Once.Type.Grade using (≤q-Many)
 open import Once.Surface.Syntax
   using (Expr; var; lam; app; appT; pair; num; let'; case'; int; float; unit; sigOp; closure; poly; lift-morphism;
          morph-app; coerce; cata; ana; loop; comp'; copair'; fork'; curry')
+open import Once.SourcePath using (unplaced)
 import Once.Spec.Surface.Typing Σ S nm as SU
 open SU using (Locals)
 open import Once.Spec.Float.Decimal using (signedDecimal)
@@ -104,7 +105,7 @@ realize⇐ sh (u-compose-f {p = p} uf ug) = comp' (coerce p (realize⇒ sh uf)) 
 realize⇐ sh (u-case uf ug)          = copair' (realize⇐ sh uf) (realize⇐ sh ug)
 realize⇐ sh (u-pair uf ug)          = fork' (realize⇐ sh uf) (realize⇐ sh ug)
 realize⇐ sh (u-curry u)             = curry' (realize⇐ sh u)
-realize⇐ sh (u-cata {w = w} u)      = cata w (realize⇐ sh u)
+realize⇐ sh (u-cata {w = w} u)      = cata {at = unplaced} w (realize⇐ sh u)
 realize⇐ sh (u-ana {fi = fi} u)     = anaE fi (realize⇐ sh u)
 realize⇐ sh (u-sub {p = p} u)       = coerce p (realize⇒ sh u)
 realize⇐ sh (u-lam {q = q} ≤p u)    = lam q ≤p (realize⇐ (sh-▸ sh) u)
@@ -121,7 +122,7 @@ realize↦ sh (u-case {j = j} uf ug)  =
   copair' (coerce (sub-arr (<:-refl _) (<:ᶜ⇒<: (left j)) (⊑π-refl _)) (realize↦ sh uf))
           (coerce (sub-arr (<:-refl _) (<:ᶜ⇒<: (right j)) (⊑π-refl _)) (realize↦ sh ug))
 realize↦ sh (u-pair uf ug)          = fork' (realize↦ sh uf) (realize↦ sh ug)
-realize↦ sh (u-cata {A = A} {w = w} {p = p} {o = o} u) = cata w (coerce (sub-arr p (<:-refl A) o) (realize⇒ sh u))
+realize↦ sh (u-cata {A = A} {w = w} {p = p} {o = o} u) = cata {at = unplaced} w (coerce (sub-arr p (<:-refl A) o) (realize⇒ sh u))
 
 spineE sh x (u-map {mo = mo})      = morph-app (morphMap mo) x
 spineE sh x u@(u-infer _)          = app (realize↦ sh u) x

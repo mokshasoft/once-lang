@@ -14,7 +14,7 @@
 open import Data.Nat using (ℕ; _+_; _≤_)
 import Data.Nat.Properties
 import Data.Nat
-open import Data.Bool.Base using (false)
+open import Data.Bool.Base using (false; true)
 open import Data.List.Base using (List; []; _∷_; _++_)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.Maybe.Base using (just)
@@ -35,10 +35,12 @@ module Once.LinCore.VCode.Sim.Base.Assembly
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; Tm; LF∙; μt; Sig; sdom; scod; ⌜_⌝; toF)
-open import Once.LinCore.CoreOpt.Rewrite fmt using (sumFold?)
+open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; Tm; LF∙; μt; Sig; sdom; scod; ⌜_⌝; toF; _⊗t_; shapeF; lentOn)
+open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (monoidFold?)
+open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (lentRead)
 open import Once.LinCore.Core.Meaning fmt ans using (opF)
-open import Once.LinCore.Image.Machine fmt bw using (Codeᴵ; Insᴵ; _⨾_; case; halted; kfold; bsig; Key; BSig; prim)
+open import Once.LinCore.Image.Machine fmt bw using (Codeᴵ; Insᴵ; _⨾_; case; halted; kfold; kbfold; bsig; Key; BSig; prim)
+open import Once.SourcePath using (SrcPath)
 open BSig using (top; dom; cod)
 open import Once.LinCore.Image.Run fmt ans bw using (Ret; StepI; Shuffle; Xchg)
 open import Once.LinCore.Apex.Lowered fmt ans bw using (mainᴵ)
@@ -87,7 +89,6 @@ open import Once.LinCore.VCode.Syntax fmt using (VFun; module Machine; module St
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; cellW; MuLay; muLay; lay-cell; lay-null; flatK?)
 open import Once.LinCore.Lower fmt bw using (nameOf; idx; tl)
 open import Once.LinCore.Core.Values fmt bw using (wsz)
-open import Once.LinCore.VCode.Arm.ListSum.ImageRun fmt ans bw using (LIST)
 open import Once.LinCore.VCode.Sim.TopOperandOwned fmt ans bw using (Inj)
 open import Once.CCC.Label using (e-fn; e-thunk)
 import Once.LinCore.Events.BudgetSound
@@ -120,12 +121,17 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                 → ∀ fs → LocState.ev-log (FlatMachine.FlatState.floc {FS} fs) ≡ L
                 → Agree.OpHalt {FS} (Program.U ds f) wordOf s x (evsOf tp) fs)
           (Pv : List (VFun ℕ)) (m₀ : Step.Mem {FS} {ℕ} Data.Nat._≟_ ldConst)
-          (fP : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} (alg : Tm Γ′ E (LF∙ F A) A)
-                  (p : (bsig (just E) (μt F) A , kfold ds′ F alg) ∈ allK (univ ds f)) {r}
-              → sumFold? F alg ≡ just r
+          (fP : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (alg : Tm Γ′ E (LF∙ F A) A)
+                  (p : (bsig (just E) (μt F) A , kfold {at = pa} ds′ F alg) ∈ allK (univ ds f)) {r}
+              → monoidFold? ds′ F alg ≡ just r
               → Machine.findFn {FS} {ℕ} Data.Nat._≟_ ldConst fr Pv (e-fn (nameOf (idx p)))
-                ≡ just (Lowering.sumFoldFun (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (idx p) (wsz E)
-                          (cellW (muLay F) (wsz (LF∙ F (μt F)))) r)) where
+                ≡ just (Lowering.monoidFoldFun (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (idx p) (wsz E)
+                          (cellW (muLay F) (wsz (LF∙ F (μt F)))) r))
+          (fL : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (p : lentOn ≡ true) (alg : Tm Γ′ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A)
+                  (q : (bsig (just (μt F ⊗t E)) One A , kbfold {at = pa} ds′ F p alg) ∈ allK (univ ds f)) {r}
+              → lentRead ds′ F alg ≡ just r
+              → Machine.findFn {FS} {ℕ} Data.Nat._≟_ ldConst fr Pv (e-fn (nameOf (idx q)))
+                ≡ just (Lowering.lentFoldFun (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (idx q) (wsz E) r)) where
   open In (Program.U ds f) using (CIn)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf using (VRelated; module VRelated; T₀; FrameOK; rootFun; r-blk; r-main)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; stepsS)
@@ -160,8 +166,8 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Sim.Step.LoopDispatch.SD fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-disp₁)
   open Once.LinCore.VCode.Sim.Step.BlockReturn.SR fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-ret)
   open Once.LinCore.VCode.Sim.Step.BlockCall.SB fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-callB)
-  open Once.LinCore.VCode.Sim.Step.FoldCall.SS fmt ans bw {FS} ds f ldConst fr wordOf Pv fP using (SumArch)
-  open Once.LinCore.VCode.Sim.Base.FoldCall.SM fmt ans bw {FS} ds f ldConst fr wordOf Pv fP using (land-call)
+  open Once.LinCore.VCode.Sim.Step.FoldCall.SS fmt ans bw {FS} ds f ldConst fr wordOf Pv fP using (MonoidArch)
+  open Once.LinCore.VCode.Sim.Base.FoldCall.SM fmt ans bw {FS} ds f ldConst fr wordOf Pv fP fL using (land-call)
   open Once.LinCore.VCode.Sim.Land.FlatCall.LF fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-flatOr)
 
   -- ★ a case's landing, as `BaseSim.step₀` gives it
@@ -204,7 +210,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   -- ★ the cases owed
   record Owed : Set₁ where
     field
-      arch : SumArch
+      arch : MonoidArch
       -- (D732) the instance's literal load writes the literal's word (`Machine.Literals.ld` is the flat machine's)
       o-lit : LitOK
       o-run₀      : LocState.halted (lo v₀) ≡ false

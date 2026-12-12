@@ -34,6 +34,7 @@ import qualified MAlonzo.Code.Once.Context
 import qualified MAlonzo.Code.Once.Functor.Decide
 import qualified MAlonzo.Code.Once.Generators
 import qualified MAlonzo.Code.Once.Name
+import qualified MAlonzo.Code.Once.SourcePath
 import qualified MAlonzo.Code.Once.Spec.Context
 import qualified MAlonzo.Code.Once.Spec.Float.Decimal
 import qualified MAlonzo.Code.Once.Spec.Float.Value
@@ -423,8 +424,9 @@ du_given'45'cata'45'dec_370 v0 v1 v2 v3 v4 v5 v6 v7 v8
                                   MAlonzo.Code.Once.Spec.Context.du__'42''7512'__72
                                   (coe MAlonzo.Code.Once.Spec.Grade.C_Many_12) (coe v4))
                                (coe
-                                  MAlonzo.Code.Once.Surface.Syntax.C_cata_376 v4
-                                  (MAlonzo.Code.Once.TypeCheck.Scope.d_kinds_142 (coe v0)) v2 v5)
+                                  MAlonzo.Code.Once.Surface.Syntax.C_cata_378 v4
+                                  (MAlonzo.Code.Once.TypeCheck.Scope.d_kinds_142 (coe v0))
+                                  MAlonzo.Code.Once.SourcePath.d_unplaced_72 v2 v5)
                                (coe addInt (coe (1 :: Integer)) (coe v6)) (coe v7))))
              else coe
                     seq (coe v10)
@@ -2719,7 +2721,7 @@ du_inferElabV'45'RVar'45'lookup'45'aux_2824 v0 v1
                       -> coe
                            C_success_98 (coe v3) (coe v5)
                            (coe
-                              MAlonzo.Code.Once.Surface.Syntax.du_svar'8594'expr_418 (coe v6))
+                              MAlonzo.Code.Once.Surface.Syntax.du_svar'8594'expr_420 (coe v6))
                            (coe (0 :: Integer)) (coe (0 :: Integer))
                     _ -> MAlonzo.RTE.mazUnreachableError
              _ -> MAlonzo.RTE.mazUnreachableError
@@ -3394,10 +3396,10 @@ du_givenCata'45'alg_3238 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10
                                                    (coe MAlonzo.Code.Once.Spec.Grade.C_Many_12)
                                                    (coe v5))
                                                 (coe
-                                                   MAlonzo.Code.Once.Surface.Syntax.C_cata_376 v5
+                                                   MAlonzo.Code.Once.Surface.Syntax.C_cata_378 v5
                                                    (MAlonzo.Code.Once.TypeCheck.Scope.d_kinds_142
                                                       (coe v0))
-                                                   v1
+                                                   MAlonzo.Code.Once.SourcePath.d_unplaced_72 v1
                                                    (coe
                                                       MAlonzo.Code.Once.Surface.Syntax.C_coerce_230
                                                       (coe
@@ -5268,8 +5270,9 @@ d_checkCataGo_4012 v0 v1 v2 v3 v4 v5 v6
                           MAlonzo.Code.Once.Spec.Context.du__'42''7512'__72
                           (coe MAlonzo.Code.Once.Spec.Grade.C_Many_12) (coe v9))
                        (coe
-                          MAlonzo.Code.Once.Surface.Syntax.C_cata_376 v9
-                          (MAlonzo.Code.Once.TypeCheck.Scope.d_kinds_142 (coe v1)) v7 v10)
+                          MAlonzo.Code.Once.Surface.Syntax.C_cata_378 v9
+                          (MAlonzo.Code.Once.TypeCheck.Scope.d_kinds_142 (coe v1))
+                          MAlonzo.Code.Once.SourcePath.d_unplaced_72 v7 v10)
                        (coe addInt (coe (1 :: Integer)) (coe v11)) (coe v12)
                 C_failure_128 v9 -> coe v8
                 _ -> MAlonzo.RTE.mazUnreachableError)
@@ -5374,7 +5377,7 @@ du_checkAnaGo_4040 v0 v1 v2 v3 v4 v5 v6
                           MAlonzo.Code.Once.Spec.Context.du__'42''7512'__72
                           (coe MAlonzo.Code.Once.Spec.Grade.C_Many_12) (coe v9))
                        (coe
-                          MAlonzo.Code.Once.Surface.Syntax.C_ana_394 v9
+                          MAlonzo.Code.Once.Surface.Syntax.C_ana_396 v9
                           (MAlonzo.Code.Once.TypeCheck.Scope.d_kinds_142 (coe v1)) v7 v10)
                        (coe addInt (coe (1 :: Integer)) (coe v11)) (coe v12)
                 C_failure_128 v9 -> coe v8
@@ -5403,7 +5406,7 @@ du_checkLoop_4050 v0
              (coe
                 MAlonzo.Code.Once.Spec.Context.du__'42''7512'__72
                 (coe MAlonzo.Code.Once.Spec.Grade.C_Many_12) (coe v1))
-             (coe MAlonzo.Code.Once.Surface.Syntax.C_loop_406 v1 v2)
+             (coe MAlonzo.Code.Once.Surface.Syntax.C_loop_408 v1 v2)
              (coe addInt (coe (1 :: Integer)) (coe v3)) (coe v4)
       C_failure_128 v1 -> coe v0
       _ -> MAlonzo.RTE.mazUnreachableError

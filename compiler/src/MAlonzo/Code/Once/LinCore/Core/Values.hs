@@ -31,6 +31,7 @@ import qualified MAlonzo.Code.Once.IR.Semantics.Value
 import qualified MAlonzo.Code.Once.LinCore.Core.FlatTypes
 import qualified MAlonzo.Code.Once.LinCore.Core.Syntax
 import qualified MAlonzo.Code.Once.Res
+import qualified MAlonzo.Code.Once.SourcePath
 import qualified MAlonzo.Code.Once.Spec.Numerics
 import qualified MAlonzo.Code.Once.Spec.Polynomial
 import qualified MAlonzo.Code.Once.Spec.Type
@@ -246,7 +247,7 @@ du_Coalg_90 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180
 du_Coalg_90
-  = coe MAlonzo.Code.Once.LinCore.Core.Syntax.du_Coalg_1610
+  = coe MAlonzo.Code.Once.LinCore.Core.Syntax.du_Coalg_1614
 -- Once.LinCore.Core.Values._.Defs
 d_Defs_96 a0 a1 a2 = ()
 -- Once.LinCore.Core.Values._.Gd
@@ -387,7 +388,7 @@ du_szν_854 v0 v1
          (coe
             MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855't__186
             (coe
-               MAlonzo.Code.Once.LinCore.Core.Syntax.du_Coalg_1610 (coe v0)
+               MAlonzo.Code.Once.LinCore.Core.Syntax.du_Coalg_1614 (coe v0)
                (coe v1))
             (coe v1)))
 -- Once.LinCore.Core.Values.Id
@@ -498,13 +499,13 @@ du__'8799''7522'__902 v0 v1
 d_Lam_912 a0 a1 a2 a3 a4 a5 a6 = ()
 data T_Lam_912
   = C_c1_926 MAlonzo.Code.Once.LinCore.Core.Syntax.T_Cx_730
-             MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2552
+             MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2556
              MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 AgdaAny |
     C_cω_940 MAlonzo.Code.Once.LinCore.Core.Syntax.T_Cx_730
-             MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2552
+             MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2556
              MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 AgdaAny |
     C_cω'7580'_954 MAlonzo.Code.Once.LinCore.Core.Syntax.T_Cx_730
-                   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2552
+                   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2556
                    MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 AgdaAny
 -- Once.LinCore.Core.Values.once-of
 d_once'45'of_964 ::
@@ -529,9 +530,9 @@ du_once'45'of_964 v0 v1 v2 v3 v4 v5
       C_cω_940 v6 v11 v12 v13
         -> coe
              C_c1_926 v6 v11
-             (MAlonzo.Code.Once.LinCore.Core.Syntax.d_ownω_2464
+             (MAlonzo.Code.Once.LinCore.Core.Syntax.d_ownω_2468
                 (coe v0) (coe v6) (coe v2) (coe v3) (coe v4) (coe v12))
-             (MAlonzo.Code.Once.LinCore.Core.Syntax.d_own'45'gdb_2494
+             (MAlonzo.Code.Once.LinCore.Core.Syntax.d_own'45'gdb_2498
                 (coe v0) (coe v6) (coe v1) (coe v2) (coe v3) (coe v4) (coe v12)
                 (coe v13))
       C_cω'7580'_954 v6 v11 v12 v13 -> coe C_c1_926 v6 v11 v12 v13
@@ -846,7 +847,7 @@ du_copy_1090 v0 v1 v2
                                    (coe
                                       MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855't__186
                                       (coe
-                                         MAlonzo.Code.Once.LinCore.Core.Syntax.du_Coalg_1610
+                                         MAlonzo.Code.Once.LinCore.Core.Syntax.du_Coalg_1614
                                          (coe v7) (coe v4))
                                       (coe v4))
                                    (coe v6) (coe v2)))))
@@ -856,7 +857,7 @@ du_copy_1090 v0 v1 v2
                              (coe
                                 MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855't__186
                                 (coe
-                                   MAlonzo.Code.Once.LinCore.Core.Syntax.du_Coalg_1610 (coe v7)
+                                   MAlonzo.Code.Once.LinCore.Core.Syntax.du_Coalg_1614 (coe v7)
                                    (coe v4))
                                 (coe v4))
                              (coe v6) (coe v2))))
@@ -873,7 +874,7 @@ du_copy_1090 v0 v1 v2
                                    (coe
                                       MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855't__186
                                       (coe
-                                         MAlonzo.Code.Once.LinCore.Core.Syntax.du_Coalg_1610
+                                         MAlonzo.Code.Once.LinCore.Core.Syntax.du_Coalg_1614
                                          (coe v7) (coe v4))
                                       (coe v4))
                                    (coe v6) (coe v2)))))
@@ -888,7 +889,7 @@ du_copy_1090 v0 v1 v2
                                    (coe
                                       MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855't__186
                                       (coe
-                                         MAlonzo.Code.Once.LinCore.Core.Syntax.du_Coalg_1610
+                                         MAlonzo.Code.Once.LinCore.Core.Syntax.du_Coalg_1614
                                          (coe v7) (coe v4))
                                       (coe v4))
                                    (coe v6) (coe v2))))
@@ -908,7 +909,7 @@ du_copy_1090 v0 v1 v2
                                             (coe
                                                MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855't__186
                                                (coe
-                                                  MAlonzo.Code.Once.LinCore.Core.Syntax.du_Coalg_1610
+                                                  MAlonzo.Code.Once.LinCore.Core.Syntax.du_Coalg_1614
                                                   (coe v7) (coe v4))
                                                (coe v4))
                                             (coe v6) (coe v2))))))
@@ -980,7 +981,7 @@ du_freeAll_1194 v0 v1
                        (coe
                           MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855't__186
                           (coe
-                             MAlonzo.Code.Once.LinCore.Core.Syntax.du_Coalg_1610 (coe v6)
+                             MAlonzo.Code.Once.LinCore.Core.Syntax.du_Coalg_1614 (coe v6)
                              (coe v3))
                           (coe v3))
                        (coe v5))

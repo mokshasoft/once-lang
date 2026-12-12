@@ -16,7 +16,8 @@
 -- `VCode.Compile.Lower.lowC`/`lowI` (as `ImageAll.Low`, but over the builder's state:
 -- every block the run fills has `RI` throughout, `Gd`). Then each key's
 -- function (`blockFun-ok`: the recognised fold's schema with its add an op
--- of the universe, `VCode.Arm.ListSum.AddInUniverse.sum-op`; else the image code's), its
+-- of the universe, `VCode.Arm.Monoid.AddInUniverse.sum-op`; a lent fold's read-only loop
+-- likewise, `lentFold-ok` by `lent-sum-op` (T3b S6b); else the image code's), its
 -- trampolines (`tramp-ok`), and main (`main-ok`, at any code: D700).
 ------------------------------------------------------------------------
 
@@ -54,16 +55,21 @@ open import Once.LinCore.Core.FlatTypes using (int)
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.Image.Configurations fmt bw using (_∣_)
 open import Once.LinCore.Image.Machine fmt bw
+open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Core.Values fmt bw using (wsz; hdr)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; module Univ; AKey; allK; cty; module In)
 open import Once.LinCore.Lower fmt bw using (nameOf; tl; idx; lentW; cmpOf; opSig)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; vblock; module VBlock; VCode; VIns; _⨾_; jmp; brt; ret; leave;
   vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vcall; vcallc)
 open import Once.LinCore.VCode.Compile.Lower fmt bw
-open import Once.LinCore.CoreOpt.Rewrite fmt using (sumFold?; isAddSem)
-open import Once.LinCore.VCode.Arm.ListSum.ImageRun fmt ans bw using (sumFold-inv; SumInv; sum-inv; module SumAlg)
+open import Once.LinCore.CoreOpt.Rewrite fmt using (isAddSem)
+open import Once.LinCore.CoreOpt.Recognise.Entry using (g-head; g-lit)
+open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (MonoidFold; mfold; mcase; monoidFold?)
+open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (LIST; BLIST; monoidFold-inv; MonoidInv; monoid-inv; monoid-case; module MonoidAlg)
+open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (lentRead)
+open import Once.LinCore.CoreOpt.Recognise.LentInversion fmt using (LentInv; lentRead-inv; lent-case; lent-op)
 open import Once.LinCore.VCode.Image.EveryInstruction fmt {FSm} using (AllC; AllF)
-import Once.LinCore.VCode.Arm.ListSum.AddInUniverse
+import Once.LinCore.VCode.Arm.Monoid.AddInUniverse
 
 -- a cell of `1 ⊔` words, or a header and more, has a word
 one≤⊔ : ∀ n → 1 ≤ 1 ⊔ n
@@ -85,10 +91,11 @@ add-cmp callsV ()
 add-cmp (emitsV _) ()
 add-cmp (haltsV _) ()
 
-module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) where
+module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
+         (kin : ∀ {κ} → κ ∈ allK U → In.BIn U κ) where   -- every block inside (`Image.Universe.ProgramW.blocks-in`)
   open Lowering U ncty
   open In U using (BIn; CIn; IIn; PrimIn; inCc; inFc; inO)
-  open Once.LinCore.VCode.Arm.ListSum.AddInUniverse.S fmt bw U using (sum-op)
+  open Once.LinCore.VCode.Arm.Monoid.AddInUniverse.S fmt bw U kin using (sum-op; lent-sum-op)
 
   ----------------------------------------------------------------------
   -- ★ the property
@@ -618,33 +625,85 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
             (λ nT σ → ret (topO nT) , σ) (proj₂ (freshN (wsz A) (proj₂ (freshN (wsz E) st₀))))
             (λ nT σ g → tt , g) []
 
-  -- the recognised fold's schema, its add an op of the universe
-  sumFold-ok : ∀ j wE wC (r : ℤ × Sig × Bool) → 1 ≤ wC → OpK (proj₁ (proj₂ r)) → AllF RI (sumFoldFun j wE wC r)
-  sumFold-ok j wE wC (+_ zero , s , hf) w o =
+  -- what a recognised fold's schema needs of the universe: the op form's add an op of it; the case
+  -- form's drain loop, nothing (no sigop)
+  FoldOK : MonoidFold → Set
+  FoldOK (mfold _ _ s _) = OpK s
+  FoldOK (mcase _ _)     = ⊤
+
+  -- the recognised fold's schema
+  monoidFold-ok : ∀ j wE wC (r : MonoidFold) → 1 ≤ wC → FoldOK r → AllF RI (monoidFoldFun j wE wC r)
+  monoidFold-ok j wE wC (mfold (+_ zero) g-head s hf) w o =
     (tt , tt) , (tt ∷ (tt , (o , (tt , (tt , tt)))) ∷ (w , tt) ∷ tt ∷ [])
-  sumFold-ok j wE wC (+_ (suc n) , s , hf) w o =
+  monoidFold-ok j wE wC (mfold (+_ zero) (g-lit _) s hf) w o =
+    (tt , (tt , tt)) , (tt ∷ (o , (tt , (tt , tt))) ∷ (w , tt) ∷ tt ∷ [])
+  monoidFold-ok j wE wC (mfold (+_ (suc n)) g-head s hf) w o =
     (tt , tt) , (tt ∷ (tt , (o , (tt , (tt , tt)))) ∷ (w , tt) ∷ (tt , (o , tt)) ∷ [])
-  sumFold-ok j wE wC (-[1+ n ] , s , hf) w o =
+  monoidFold-ok j wE wC (mfold (+_ (suc n)) (g-lit _) s hf) w o =
+    (tt , (tt , tt)) , (tt ∷ (o , (tt , (tt , tt))) ∷ (w , tt) ∷ (tt , (o , tt)) ∷ [])
+  monoidFold-ok j wE wC (mfold -[1+ n ] g-head s hf) w o =
     (tt , tt) , (tt ∷ (tt , (o , (tt , (tt , tt)))) ∷ (w , tt) ∷ (tt , (o , tt)) ∷ [])
+  monoidFold-ok j wE wC (mfold -[1+ n ] (g-lit _) s hf) w o =
+    (tt , (tt , tt)) , (tt ∷ (o , (tt , (tt , tt))) ∷ (w , tt) ∷ (tt , (o , tt)) ∷ [])
+  -- (the case forms split on their tags: a `vtag` of a literal tag is `TagW`'s `⊤`, D765 continued)
+  monoidFold-ok j wE wC (mcase false false) w _ =
+    tt , (tt ∷ (tt , tt) ∷ (tt , (tt , tt)) ∷ (w , tt) ∷ (tt , (tt , tt)) ∷ (w , (tt , tt)) ∷ (tt , tt) ∷ [])
+  monoidFold-ok j wE wC (mcase false true ) w _ =
+    tt , (tt ∷ (tt , tt) ∷ (tt , (tt , tt)) ∷ (w , tt) ∷ (tt , (tt , tt)) ∷ (w , (tt , tt)) ∷ (tt , tt) ∷ [])
+  monoidFold-ok j wE wC (mcase true  false) w _ =
+    tt , (tt ∷ (tt , tt) ∷ (tt , (tt , tt)) ∷ (w , tt) ∷ (tt , (tt , tt)) ∷ (w , (tt , tt)) ∷ (tt , tt) ∷ [])
+  monoidFold-ok j wE wC (mcase true  true ) w _ =
+    tt , (tt ∷ (tt , tt) ∷ (tt , (tt , tt)) ∷ (w , tt) ∷ (tt , (tt , tt)) ∷ (w , (tt , tt)) ∷ (tt , tt) ∷ [])
 
   private
-    sum-opK : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} (alg : Tm Γ′ E (LF∙ F A) A) → CIn (blockᴵ (kfold ds′ F alg))
-            → ∀ {c s hf} → SumInv F alg c s hf → OpK s
-    sum-opK ds′ .(Kone ⊕f (Kb int ⊗f Idf)) alg ev {s = s} (sum-inv sa) =
-      s , sum-op ds′ alg ev (SumAlg.consS sa) , sym (cong (opSig s) (add-cmp (SigOpInfo.sem (Sig.info s)) (SumAlg.addS sa)))
+    sum-opK : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (alg : Tm Γ′ E (LF∙ F A) A) → CIn (blockᴵ (kfold {at = pa} ds′ F alg))
+            → ∀ {r} → MonoidInv ds′ F alg r → FoldOK r
+    sum-opK ds′ .(LIST _) {pa = pa} alg ev {mfold c g s hf} (monoid-inv sa) =
+      s , sum-op ds′ {pa = pa} alg ev (MonoidAlg.consS sa) , sym (cong (opSig s) (add-cmp (SigOpInfo.sem (Sig.info s)) (MonoidAlg.addS sa)))
+    sum-opK ds′ .BLIST alg ev {mcase c z} (monoid-case ca) = tt
+
+  -- (T3b S6b) the lent arms' schemas: no free; the op form's ops its add, the case form's nothing a block needs
+  lentFold-ok : ∀ j wE (r : MonoidFold) → FoldOK r → AllF RI (lentFoldFun j wE r)
+  lentFold-ok j wE (mfold (+_ zero) g-head s hf) o =
+    (tt , tt) , (tt ∷ (tt , (o , (tt , tt))) ∷ tt ∷ [])
+  lentFold-ok j wE (mfold (+_ zero) (g-lit _) s hf) o =
+    (tt , (tt , tt)) , (tt ∷ (o , (tt , tt)) ∷ tt ∷ [])
+  lentFold-ok j wE (mfold (+_ (suc n)) g-head s hf) o =
+    (tt , tt) , (tt ∷ (tt , (o , (tt , tt))) ∷ (tt , (o , tt)) ∷ [])
+  lentFold-ok j wE (mfold (+_ (suc n)) (g-lit _) s hf) o =
+    (tt , (tt , tt)) , (tt ∷ (o , (tt , tt)) ∷ (tt , (o , tt)) ∷ [])
+  lentFold-ok j wE (mfold -[1+ n ] g-head s hf) o =
+    (tt , tt) , (tt ∷ (tt , (o , (tt , tt))) ∷ (tt , (o , tt)) ∷ [])
+  lentFold-ok j wE (mfold -[1+ n ] (g-lit _) s hf) o =
+    (tt , (tt , tt)) , (tt ∷ (o , (tt , tt)) ∷ (tt , (o , tt)) ∷ [])
+  lentFold-ok j wE (mcase false false) _ = tt , (tt ∷ (tt , tt) ∷ (tt , tt) ∷ (tt , tt) ∷ (tt , tt) ∷ [])
+  lentFold-ok j wE (mcase false true ) _ = tt , (tt ∷ (tt , tt) ∷ (tt , tt) ∷ (tt , tt) ∷ (tt , tt) ∷ [])
+  lentFold-ok j wE (mcase true  false) _ = tt , (tt ∷ (tt , tt) ∷ (tt , tt) ∷ (tt , tt) ∷ (tt , tt) ∷ [])
+  lentFold-ok j wE (mcase true  true ) _ = tt , (tt ∷ (tt , tt) ∷ (tt , tt) ∷ (tt , tt) ∷ (tt , tt) ∷ [])
+
+  private
+    lent-opK : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} {p : lentOn ≡ true} (alg : Tm Γ′ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A)
+             → CIn (blockᴵ (kbfold {at = pa} ds′ F p alg)) → ∀ {r} → LentInv ds′ F alg r → FoldOK r
+    lent-opK ds′ .(LIST _) {pa = pa} {p = p} alg ev {mfold c g s hf} (lent-op _ sa) =
+      s , lent-sum-op ds′ {pa = pa} {p = p} alg ev (MonoidAlg.consS sa) , sym (cong (opSig s) (add-cmp (SigOpInfo.sem (Sig.info s)) (MonoidAlg.addS sa)))
+    lent-opK ds′ .BLIST alg ev {mcase c z} (lent-case _ _) = tt
 
   -- ★ a key's function
   blockFun-ok : ∀ {σ} j (κ : Key σ) ev → AllF RI (blockFun j κ ev)
-  blockFun-ok j (kfold ds′ F {E} {A} alg) ev = go (sumFold? F alg) refl
+  blockFun-ok j κ@(kfold ds′ F {E} {A} alg) ev = go (monoidFold? ds′ F alg) refl
     where
-      go : ∀ m → sumFold? F alg ≡ m → AllF RI (sumFoldOr ds′ j F alg ev m)
-      go (just (c , s , hf)) q =
-        sumFold-ok j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) (c , s , hf) (cellW-ok (muLay F) _)
-                   (sum-opK ds′ F alg ev (sumFold-inv F alg q))
-      go nothing q = lowBlock-ok j (kfold ds′ F alg) ev
+      go : ∀ m → monoidFold? ds′ F alg ≡ m → AllF RI (monoidFoldOr ds′ j F alg ev m)
+      go (just r) q =
+        monoidFold-ok j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) r (cellW-ok (muLay F) _)
+                   (sum-opK ds′ F alg ev (monoidFold-inv ds′ F alg q))
+      go nothing q = lowBlock-ok j κ ev
   blockFun-ok j κ@(kbody1 _ _ _) ev = lowBlock-ok j κ ev
   blockFun-ok j κ@(kbodyω _ _ _) ev = lowBlock-ok j κ ev
-  blockFun-ok j κ@(kbfold _ _ _ _) ev = lowBlock-ok j κ ev
+  blockFun-ok j κ@(kbfold ds′ F {E} {A} p alg) ev = go (lentRead ds′ F alg) refl
+    where
+      go : ∀ m → lentRead ds′ F alg ≡ m → AllF RI (lentFoldOr ds′ j F p alg ev m)
+      go (just r) q = lentFold-ok j (wsz E) r (lent-opK ds′ F {p = p} alg ev (lentRead-inv ds′ F alg q))
+      go nothing                 q = lowBlock-ok j κ ev
   blockFun-ok j κ@(kobs _ _ _) ev = lowBlock-ok j κ ev
   blockFun-ok j κ@(kcopy _) ev = lowBlock-ok j κ ev
   blockFun-ok j κ@(kfree _) ev = lowBlock-ok j κ ev

@@ -1,0 +1,39 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+-- plan 0.159 T3b S5 (D768; docs/design/t3b/design.md §6): a fold whose cons reads no
+-- head (`1 + tail`) is the forward-monoid arm over a constant: no load of the head, the literal
+-- made
+-- once before the loop. Lent (S6b): `bothL` folds one list twice, the first fold borrowed: the
+-- read-only
+-- op loop (no free).
+--
+-- Expected: exit 12 (the length of [10, 20, 12] = 3, then 3 + 2 * 3 borrowed)
+--  report: fold main/effApp.1/num.0/pair.0/app.0 owned forward-monoid(+, g=const 1)
+--  report: fold main/effApp.1/num.0/pair.1/app.1/app.0/lam.0/pair.0/app.0 borrowed forward-monoid(+, g=const 1)
+--  report: fold main/effApp.1/num.0/pair.1/app.1/app.0/lam.0/pair.1/app.0 owned forward-monoid(+, g=const 1)
+
+import I.Linux.Syscalls as S
+
+zeroI : Unit -> Int
+zeroI _ = 0
+
+consI : Int * Int -> Int
+consI p = 1 + snd p
+
+foldL : Mu (K Unit + K Int * Id) -> Int
+foldL = cata (case zeroI consI)
+
+-- [10, 20, 12]
+xs : Mu (K Unit + K Int * Id)
+xs = In (inr (10, In (inr (20, In (inr (12, In (inl unit)))))))
+
+-- (S6b) a lent pair: the two folds of one borrowed list, each the borrowed op form
+bothL : Mu (K Unit + K Int * Id) -> Int * Int
+bothL ys = (foldL ys, foldL ys)
+
+pairAdd : Int * Int -> Int
+pairAdd p = fst p + 2 * snd p
+
+main : Act Unit Void
+main = exit@S (foldL xs + pairAdd (bothL xs))

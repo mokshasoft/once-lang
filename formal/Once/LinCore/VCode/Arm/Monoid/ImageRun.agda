@@ -1,0 +1,125 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+------------------------------------------------------------------------
+-- Once.LinCore.VCode.Arm.Monoid.ImageRun (was `SumFoldRun`, T4b) — plan 0.159 R2b (D673 (a)): ★ A RECOGNISED
+-- FOLD RUNS. When `CoreOpt.Recognise.Monoid.monoidFold?` accepts a fold's algebra (`MonoidAlg`: the
+-- normal form is the constant `c` on nil and the op `s` of the head or a literal (`Gen`) and
+-- the folded tail on cons), the core runs the fold (`r-cata late`, the loop's
+-- free schedule) on any list of its words, to the value `FoldR` names layer by
+-- layer, showing the world nothing, and plain (`Plain`). What the image's
+-- fold block is predicted to do (D673 (b)) and what the VCode loop must
+-- match (O2).
+------------------------------------------------------------------------
+
+{-# OPTIONS --guardedness #-}
+
+open import Data.Nat.Base using (ℕ; zero; suc; _+_)
+open import Data.Bool.Base using (Bool)
+open import Data.Integer.Base using (ℤ)
+open import Data.Unit.Base using (⊤; tt)
+open import Data.Product.Base using (Σ; _,_)
+open import Data.List.Base using (List; []; _∷_; _++_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; trans; cong₂)
+open import Once.Spec.Numerics using (TargetNum)
+open import Once.IR.Semantics.Trace using (FFIAnswers)
+open import Once.LinCore.Core.FlatTypes using (Base; int; ⟦_⟧b)
+
+module Once.LinCore.VCode.Arm.Monoid.ImageRun
+  (fmt : TargetNum) (ans : FFIAnswers)
+  (bw : Base → ℕ)
+  where
+
+open import Once.LinCore.Core.Syntax fmt
+open import Once.SourcePath using (SrcPath)
+open import Once.LinCore.CoreOpt.Normalise fmt using (sv-lit; sv-op; envOf)
+open import Once.LinCore.CoreOpt.Recognise.Entry using (Gen)
+open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (LIST; GenAt; at-head; at-lit; opArg; MonoidAlg; module MonoidAlg)
+open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Asg; Mt; m-unit; m-pair; m-inl; m-inr; m-var; m-lit; Out; normal-sound; nio-++)
+open import Once.LinCore.Core.Values fmt bw using (MV; mone; mpair; minl; minr; mbase; mmu; Trace)
+open import Once.LinCore.Events.Semantics fmt ans bw using (Run; gives; go-on; fm-gives; er; ios; ios-late; late;
+  r-cata; m-id; m-b; m-one; m-inl; m-inr; m-pair)
+open import Once.LinCore.Image.PlainRuns fmt ans bw using (Plain)
+open import Once.LinCore.Events.Spends fmt ans bw using (rounds)
+
+------------------------------------------------------------------------
+-- The fold's run
+------------------------------------------------------------------------
+
+-- the list a value holds
+elems : ∀ {b} → MV (μt (LIST b)) → List ⟦ b ⟧b
+elems (mmu i (minl x))                      = []
+elems (mmu i (minr (mpair (mbase h) tl)))   = h ∷ elems tl
+
+-- an element's operand: itself, or the literal
+genV : ∀ {g b} → GenAt g b → ⟦ b ⟧b → ⟦ int ⟧b
+genV at-head      h = h
+genV (at-lit {k}) h = lit {int} k
+
+-- a layer's variables: the head (`v0`), the folded tail (`v1`), each a base's; the lent environment's
+-- opaque leaves anything
+at : ∀ {b} → ⟦ b ⟧b → (A : LTy) → ⟦ A ⟧ → Set
+at {b} h (Bt b′) d = _≡_ {A = Σ Base ⟦_⟧b} (b′ , d) (b , h)
+{-# CATCHALL #-}
+at h _ _ = ⊤
+
+σL : ∀ {b} → ⟦ b ⟧b → ⟦ int ⟧b → Asg
+σL h a zero             = at h
+σL h a (suc zero)       = at {int} a
+σL h a (suc (suc k))    = λ _ _ → ⊤
+
+σT : Asg
+σT _ _ _ = ⊤
+
+-- ★ the lent environment stands for itself, when its opaque leaves stand for anything
+env-mt : ∀ {σ : Asg} → (∀ A d → σ 1000 A d) → ∀ {E} (e : MV E) → Mt σ (envOf E) E e
+env-mt h {One} mone          = m-unit
+env-mt h {A ⊗t B} (mpair a b) = m-pair (env-mt h a) (env-mt h b)
+env-mt h {Zero} e            = m-var (h _ _)
+env-mt h {A ⊕t B} e          = m-var (h _ _)
+env-mt h {Ct l X} e          = m-var (h _ _)
+env-mt h {Fn k g A B} e      = m-var (h _ _)
+env-mt h {Nu F} e            = m-var (h _ _)
+env-mt h {μt F} e            = m-var (h _ _)
+env-mt h {Bt b} e            = m-var (h _ _)
+
+-- ★ the fold's value, layer by layer: `c` on nil; on cons, what the op of the generated operand and
+-- the folded tail stands for
+data FoldR {b} (g : Gen) (s : Sig) (hf : Bool) (c : ℤ) : List ⟦ b ⟧b → ⟦ int ⟧b → Set where
+  f-nil  : FoldR g s hf c [] (lit c)
+  f-cons : ∀ {h xs a} {w : MV (Bt int)} → FoldR g s hf c xs a → Mt (σL h a) (sv-op s (opArg g hf)) (Bt int) w
+         → FoldR g s hf c (h ∷ xs) (er w)
+
+private
+  nilR : ∀ {σ b g s hf c} {w : MV (Bt int)} → Mt σ (sv-lit {int} c) (Bt int) w → FoldR {b} g s hf c [] (er w)
+  nilR m-lit = f-nil
+
+-- the fold's run on a list, its value, nothing shown, plain
+record FOut {Γ} (ds : Defs Γ) {E b} (at : SrcPath) (alg : Tm Γ E (LF∙ (LIST b) (Bt int)) (Bt int)) (g : Gen) (s : Sig) (hf : Bool) (c : ℤ)
+            (e : MV E) (v : MV (μt (LIST b))) (n : ℕ) : Set where
+  constructor fout
+  field
+    {w}  : MV (Bt int)
+    {n′} : ℕ
+    {t}  : Trace
+    run  : Run ds (lcata (LIST b) {at = at} owns alg) e v n (gives w n′) t
+    fr   : FoldR g s hf c (elems v) (er w)
+    nio  : ios t ≡ []
+    pl   : Plain run
+    r0   : rounds run ≡ 0     -- ★ D704: it enters no loop
+
+-- ★ the recognised fold runs on any list
+foldRun : ∀ {Γ} {ds : Defs Γ} {E b} {at} {alg : Tm Γ E (LF∙ (LIST b) (Bt int)) (Bt int)} {c g s hf}
+       → MonoidAlg ds alg c g s hf → (e : MV E) (v : MV (μt (LIST b))) (n : ℕ) → FOut ds at alg g s hf c e v n
+foldRun {ds = ds} {alg = alg} sa e (mmu i (minl mone)) n =
+  let o = normal-sound {σ = σT} {ds = ds} alg {e = e} {v = minl mone} n (MonoidAlg.nilS sa) (env-mt (λ _ _ → tt) e) (m-inl m-unit)
+  in fout (r-cata late (m-inl (fm-gives m-one)) (go-on (Out.run o))) (nilR (Out.mt o))
+          (trans (ios-late (Out.t o) i (gives (Out.w o) (Out.n′ o))) (Out.nio o)) ((_ , refl) , (tt , Out.pl o)) (Out.r0 o)
+foldRun {ds = ds} {at = a₀} {alg = alg} sa e (mmu i (minr (mpair (mbase h) tl))) n =
+  let r = foldRun {at = a₀} sa e tl n
+      o = normal-sound {σ = σL h (er (FOut.w r))} {ds = ds} alg {e = e} {v = minr (mpair (mbase h) (FOut.w r))} (FOut.n′ r) (MonoidAlg.consS sa) (env-mt (λ _ _ → tt) e)
+                (m-inr (m-pair (m-var refl) (m-var refl)))
+  in fout (r-cata late (m-inr (fm-gives (m-pair m-b (go-on (fm-gives (m-id (FOut.run r))))))) (go-on (Out.run o)))
+          (f-cons (FOut.fr r) (Out.mt o))
+          (trans (ios-late (FOut.t r ++ Out.t o) i (gives (Out.w o) (Out.n′ o))) (nio-++ (FOut.t r) (Out.t o) (FOut.nio r) (Out.nio o)))
+          ((_ , refl) , ((tt , FOut.pl r) , Out.pl o)) (cong₂ _+_ (FOut.r0 r) (Out.r0 o))

@@ -41,7 +41,7 @@ module Once.LinCore.Image.StepFunction
   where
 
 open import Once.LinCore.Core.Syntax fmt
-open import Once.LinCore.CoreOpt.Rewrite fmt using (internalSem)
+open import Once.LinCore.CoreOpt.Normalise fmt using (internalSem)
 open import Once.LinCore.Core.Meaning fmt ans using (opF)
 open import Once.LinCore.Core.TypeEquality fmt using (eqT; eqT-ok; eqT-refl)
 open import Once.LinCore.Core.Values fmt bw using (MV; mone; mpair; minl; minr; mmu; mfn; mnu; mct; mbase; mvF; tag; copy;

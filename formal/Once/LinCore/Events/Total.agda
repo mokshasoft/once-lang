@@ -52,6 +52,7 @@ module Once.LinCore.Events.Total
   where
 
 open import Once.LinCore.Core.Syntax fmt
+open import Once.SourcePath using (unplaced)
 open import Once.LinCore.Core.FlatTypes using (funit; fvoid; fw; _f*_; _f+_; Base; ⟦_⟧b)
 open import Once.IR.Semantics.Trace using (T; ret; call; halt; CallOp)
 open import Once.LinCore.Core.Meaning fmt ans
@@ -883,12 +884,12 @@ module _ (W : World) where
 
       -- the fold: fold its positions, run the algebra; the node freed first, or (D507,
       -- where the compiler emits the loop: `foldPick`) after the algebra step
-      cata : ∀ {E A} (k : ℕ) F (alg : Tm Γ E (LF∙ F A) A) (e : MV E) (x : MV (μt F)) (n : ℕ) (σ : WSt)
-           → Good E e → Ran⁺ ds (lcata F owns alg) e x n k σ
+      cata : ∀ {E A at} (k : ℕ) F (alg : Tm Γ E (LF∙ F A) A) (e : MV E) (x : MV (μt F)) (n : ℕ) (σ : WSt)
+           → Good E e → Ran⁺ ds (lcata F {at = at} owns alg) e x n k σ
       cata k F alg e (mmu i v) n σ ge = cataW k F alg e i v n σ ge (foldPick F) refl
 
-      cataW : ∀ {E A} (k : ℕ) F (alg : Tm Γ E (LF∙ F A) A) (e : MV E) i (v : MV (LF∙ F (μt F))) (n : ℕ) (σ : WSt)
-            → Good E e → (m : Maybe (LoopL F)) → foldPick F ≡ m → Ran⁺ ds (lcata F owns alg) e (mmu i v) n k σ
+      cataW : ∀ {E A at} (k : ℕ) F (alg : Tm Γ E (LF∙ F A) A) (e : MV E) i (v : MV (LF∙ F (μt F))) (n : ℕ) (σ : WSt)
+            → Good E e → (m : Maybe (LoopL F)) → foldPick F ≡ m → Ran⁺ ds (lcata F {at = at} owns alg) e (mmu i v) n k σ
       cataW k F alg e i v n σ ge nothing pk = case fold k F alg e F v n σ ge of λ where
         (ranM (stop y) t rm σ₁ c l s sp wo , _) → (ran (stop y) (free i ∷ (t ++ [])) (r-cata now rm stopped) σ₁ c l s (pk , sp) (wtr-[] t wo) , tt)
         (ranM (gives u n₁) t₁ rm σ₁ _ l₁ s₁ sp₁ wo₁ , gu) → case go l₁ alg e u n₁ σ₁ ge gu of λ where
@@ -902,8 +903,8 @@ module _ (W : World) where
                  (wtr-++ (t₁ ++ t₂) (wtr-++ t₁ wo₁ wo₂) (wtr-late i o)) , gw)
 
       -- ★ D520: the lent fold: walk the lent layer, run the algebra on `e` and the layer; nothing freed
-      bcata : ∀ {E A} (k : ℕ) F (p : lentOn ≡ true) (alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A) (e : MV E) i
-              (v : MV (LF∙ F (μt F))) (n : ℕ) (σ : WSt) → Good E e → Ran⁺ ds (lcata F (borrows p) alg) (mpair (mmu i v) e) mone n k σ
+      bcata : ∀ {E A at} (k : ℕ) F (p : lentOn ≡ true) (alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A) (e : MV E) i
+              (v : MV (LF∙ F (μt F))) (n : ℕ) (σ : WSt) → Good E e → Ran⁺ ds (lcata F {at = at} (borrows p) alg) (mpair (mmu i v) e) mone n k σ
       bcata k F p alg e i v n σ ge = case bfold k F p alg e F v n σ ge of λ where
         (ranMB (stop y) t rm σ₁ c l s sp wo , _) → (ran (stop y) (t ++ []) (r-bcata rm stopped) σ₁ c l s sp (wtr-[] t wo) , tt)
         (ranMB (gives u n₁) t₁ rm σ₁ _ l₁ s₁ sp₁ wo₁ , gu) → case go l₁ alg (mpair v e) u n₁ σ₁ (goodμ F v , ge) gu of λ where
@@ -912,7 +913,7 @@ module _ (W : World) where
 
       bfold : ∀ {E A} (k : ℕ) F (p : lentOn ≡ true) (alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A) (e : MV E) G
               (x : MV (LF∙ G (μt F))) (n : ℕ) (σ : WSt) → Good E e → RanMB⁺ ds F p alg e G x n k σ
-      bfold k F p alg e Idf (mmu i v) n σ ge = case bcata k F p alg e i v n σ ge of λ where
+      bfold k F p alg e Idf (mmu i v) n σ ge = case bcata {at = unplaced} k F p alg e i v n σ ge of λ where
         (ran o t r σ₁ c l s sp wo , gw) → (ranMB o t (b-id r) σ₁ c l s sp wo , gw)
       bfold k F p alg e Kone x n σ ge = (ranMB _ _ b-one σ tt k ≤-refl refl refl , tt)
       bfold k F p alg e Kzero () n σ ge
@@ -934,7 +935,7 @@ module _ (W : World) where
 
       fold : ∀ {E A} (k : ℕ) F (alg : Tm Γ E (LF∙ F A) A) (e : MV E) G (x : MV (LF∙ G (μt F))) (n : ℕ) (σ : WSt)
            → Good E e → RanM⁺ ds F alg e G x n k σ
-      fold k F alg e Idf x n σ ge = case cata k F alg e x n σ ge of λ where
+      fold k F alg e Idf x n σ ge = case cata {at = unplaced} k F alg e x n σ ge of λ where
         (ran o t r σ₁ c l s sp wo , gw) → (ranM o t (m-id r) σ₁ c l s sp wo , gw)
       fold k F alg e Kone x n σ ge = (ranM _ _ m-one σ tt k ≤-refl refl refl , tt)
       fold k F alg e Kzero () n σ ge

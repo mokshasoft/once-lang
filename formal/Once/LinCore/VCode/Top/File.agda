@@ -37,7 +37,7 @@ import Once.IR
 import Once.IRTy
 import Once.CCC.Codegen.AllocExpandClasses
 import Once.LinCore.Core.Syntax
-import Once.LinCore.CoreOpt.Rewrite
+import Once.LinCore.CoreOpt.Recognise.Table
 import Once.LinCore.VCode.Emit.RegisterResidue
 import Once.LinCore.Bridge.Program.Build
 import Once.LinCore.Compile.ImageAndFile
@@ -68,7 +68,7 @@ FileWf = (a : Once.CCC.Codegen.AllocExpandClasses.Alloc) (inl : Bool)
                             (Once.LinCore.VCode.Apex.Image.imageV A tbl ir bf k) (image-externs (Once.LinCore.VCode.Apex.Image.imageV A tbl ir bf k)))
 
 -- the arch's register facts at the simulation (`Target/<arch>/VTopLink`)
-module _ (rsig : ∀ (s : Once.LinCore.Core.Syntax.Sig (fs-numerics (ArchSim.FS A))) → Once.LinCore.CoreOpt.Rewrite.isAdd (fs-numerics (ArchSim.FS A)) s ≡ true
+module _ (rsig : ∀ e (s : Once.LinCore.Core.Syntax.Sig (fs-numerics (ArchSim.FS A))) → Once.LinCore.CoreOpt.Recognise.Table.isOp (fs-numerics (ArchSim.FS A)) e s ≡ true
                → FrameSemantics.fs-rsig (ArchSim.FS A) (Once.LinCore.Core.Syntax.Sig.info s) ≡ true)
          (I : Once.LinCore.VCode.Emit.RegisterResidue.Inst (fs-numerics (ArchSim.FS A)) {ArchSim.FS A} (Backend.reg-ops B))
          (kg : k ≤ FrameSemantics.fs-gp (ArchSim.FS A)) where

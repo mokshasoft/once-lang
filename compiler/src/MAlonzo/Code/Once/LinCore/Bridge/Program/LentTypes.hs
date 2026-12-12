@@ -28,6 +28,7 @@ import qualified MAlonzo.Code.Data.List.Relation.Unary.Any
 import qualified MAlonzo.Code.Once.LinCore.Core.FlatTypes
 import qualified MAlonzo.Code.Once.LinCore.Core.Syntax
 import qualified MAlonzo.Code.Once.LinCore.Core.TypeEquality
+import qualified MAlonzo.Code.Once.SourcePath
 import qualified MAlonzo.Code.Once.Spec.Numerics
 
 -- Once.LinCore.Bridge.Program.LentTypes._.Kd
@@ -127,7 +128,7 @@ du_shallow_798 v0 v1 v2 v3
                        (coe du_shallow_798 (coe v0) (coe v11) (coe v2) (coe v9))
                        (coe du_shallow_798 (coe v0) (coe v12) (coe v2) (coe v10))
                 _ -> coe v4
-         MAlonzo.Code.Once.LinCore.Core.Syntax.C_lend_1042 v9
+         MAlonzo.Code.Once.LinCore.Core.Syntax.C_lend_1044 v9
            -> case coe v1 of
                 MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855't__186 v10 v11
                   -> case coe v2 of
@@ -140,22 +141,22 @@ du_shallow_798 v0 v1 v2 v3
                               (coe v11) (coe v13) (coe v9)
                        _ -> coe v4
                 _ -> coe v4
-         MAlonzo.Code.Once.LinCore.Core.Syntax.C_blift_1050 v8
+         MAlonzo.Code.Once.LinCore.Core.Syntax.C_blift_1052 v8
            -> coe
                 du_shallow_798
                 (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182) (coe v1)
                 (coe v2) (coe v8)
-         MAlonzo.Code.Once.LinCore.Core.Syntax.C_bfst_1060 v9
+         MAlonzo.Code.Once.LinCore.Core.Syntax.C_bfst_1062 v9
            -> case coe v0 of
                 MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855't__186 v10 v11
                   -> coe du_shallow_798 (coe v10) (coe v1) (coe v2) (coe v9)
                 _ -> coe v4
-         MAlonzo.Code.Once.LinCore.Core.Syntax.C_bsnd_1070 v9
+         MAlonzo.Code.Once.LinCore.Core.Syntax.C_bsnd_1072 v9
            -> case coe v0 of
                 MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855't__186 v10 v11
                   -> coe du_shallow_798 (coe v11) (coe v1) (coe v2) (coe v9)
                 _ -> coe v4
-         MAlonzo.Code.Once.LinCore.Core.Syntax.C_bcaseE_1080 v9 v10
+         MAlonzo.Code.Once.LinCore.Core.Syntax.C_bcaseE_1082 v9 v10
            -> case coe v0 of
                 MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8853't__188 v11 v12
                   -> coe
@@ -163,7 +164,7 @@ du_shallow_798 v0 v1 v2 v3
                        (coe du_shallow_798 (coe v11) (coe v1) (coe v2) (coe v9))
                        (coe du_shallow_798 (coe v12) (coe v1) (coe v2) (coe v10))
                 _ -> coe v4
-         MAlonzo.Code.Once.LinCore.Core.Syntax.C_bout_1088 v8
+         MAlonzo.Code.Once.LinCore.Core.Syntax.C_bout_1090 v8
            -> case coe v0 of
                 MAlonzo.Code.Once.LinCore.Core.Syntax.C_μt_196 v9
                   -> coe
@@ -173,7 +174,7 @@ du_shallow_798 v0 v1 v2 v3
                           (coe v0))
                        (coe v1) (coe v2) (coe v8)
                 _ -> coe v4
-         MAlonzo.Code.Once.LinCore.Core.Syntax.C_bev_1150
+         MAlonzo.Code.Once.LinCore.Core.Syntax.C_bev_1152
            -> case coe v0 of
                 MAlonzo.Code.Once.LinCore.Core.Syntax.C_Fn_192 v8 v9 v10 v11
                   -> coe
@@ -184,7 +185,7 @@ du_shallow_798 v0 v1 v2 v3
                           (coe v1) (coe v2))
                        (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
                 _ -> coe v4
-         MAlonzo.Code.Once.LinCore.Core.Syntax.C_liter_1210 v8 v9
+         MAlonzo.Code.Once.LinCore.Core.Syntax.C_liter_1212 v8 v9
            -> coe
                 du_shallow_798 (coe v0) (coe v1)
                 (coe
@@ -200,7 +201,7 @@ d_shallowO_844 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
-  MAlonzo.Code.Once.LinCore.Core.Syntax.T_Own_2070 ->
+  MAlonzo.Code.Once.LinCore.Core.Syntax.T_Own_2074 ->
   [MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180]
 d_shallowO_844 ~v0 ~v1 v2 v3 v4 v5 v6
   = du_shallowO_844 v2 v3 v4 v5 v6
@@ -209,41 +210,41 @@ du_shallowO_844 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
-  MAlonzo.Code.Once.LinCore.Core.Syntax.T_Own_2070 ->
+  MAlonzo.Code.Once.LinCore.Core.Syntax.T_Own_2074 ->
   [MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180]
 du_shallowO_844 v0 v1 v2 v3 v4
   = case coe v4 of
-      MAlonzo.Code.Once.LinCore.Core.Syntax.C_o'45'bg_2082
+      MAlonzo.Code.Once.LinCore.Core.Syntax.C_o'45'bg_2086
         -> coe du_shallow_798 (coe v0) (coe v1) (coe v2) (coe v3)
-      MAlonzo.Code.Once.LinCore.Core.Syntax.C_o'45'ev_2090
+      MAlonzo.Code.Once.LinCore.Core.Syntax.C_o'45'ev_2094
         -> coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16
-      MAlonzo.Code.Once.LinCore.Core.Syntax.C_o'45'fst_2102 v10
+      MAlonzo.Code.Once.LinCore.Core.Syntax.C_o'45'fst_2106 v10
         -> case coe v0 of
              MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855't__186 v11 v12
                -> case coe v3 of
-                    MAlonzo.Code.Once.LinCore.Core.Syntax.C_bfst_1060 v17
+                    MAlonzo.Code.Once.LinCore.Core.Syntax.C_bfst_1062 v17
                       -> coe
                            du_shallowO_844 (coe v11) (coe v1) (coe v2) (coe v17) (coe v10)
                     _ -> MAlonzo.RTE.mazUnreachableError
              _ -> MAlonzo.RTE.mazUnreachableError
-      MAlonzo.Code.Once.LinCore.Core.Syntax.C_o'45'snd_2114 v10
+      MAlonzo.Code.Once.LinCore.Core.Syntax.C_o'45'snd_2118 v10
         -> case coe v0 of
              MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855't__186 v11 v12
                -> case coe v3 of
-                    MAlonzo.Code.Once.LinCore.Core.Syntax.C_bsnd_1070 v17
+                    MAlonzo.Code.Once.LinCore.Core.Syntax.C_bsnd_1072 v17
                       -> coe
                            du_shallowO_844 (coe v12) (coe v1) (coe v2) (coe v17) (coe v10)
                     _ -> MAlonzo.RTE.mazUnreachableError
              _ -> MAlonzo.RTE.mazUnreachableError
-      MAlonzo.Code.Once.LinCore.Core.Syntax.C_o'45'split_2130 v12 v13
+      MAlonzo.Code.Once.LinCore.Core.Syntax.C_o'45'split_2134 v12 v13
         -> case coe v0 of
              MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855't__186 v14 v15
                -> case coe v3 of
                     MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8728'l__856 v17 v20 v21
                       -> case coe v20 of
-                           MAlonzo.Code.Once.LinCore.Core.Syntax.C_bfst_1060 v26
+                           MAlonzo.Code.Once.LinCore.Core.Syntax.C_bfst_1062 v26
                              -> case coe v21 of
-                                  MAlonzo.Code.Once.LinCore.Core.Syntax.C_bsnd_1070 v31
+                                  MAlonzo.Code.Once.LinCore.Core.Syntax.C_bsnd_1072 v31
                                     -> coe
                                          MAlonzo.Code.Data.List.Base.du__'43''43'__32
                                          (coe
@@ -256,7 +257,7 @@ du_shallowO_844 v0 v1 v2 v3 v4
                            _ -> MAlonzo.RTE.mazUnreachableError
                     _ -> MAlonzo.RTE.mazUnreachableError
              _ -> MAlonzo.RTE.mazUnreachableError
-      MAlonzo.Code.Once.LinCore.Core.Syntax.C_o'45'case_2144 v11 v12
+      MAlonzo.Code.Once.LinCore.Core.Syntax.C_o'45'case_2148 v11 v12
         -> case coe v1 of
              MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8853't__188 v13 v14
                -> case coe v3 of
@@ -269,7 +270,7 @@ du_shallowO_844 v0 v1 v2 v3 v4
                               du_shallowO_844 (coe v0) (coe v14) (coe v2) (coe v20) (coe v12))
                     _ -> MAlonzo.RTE.mazUnreachableError
              _ -> MAlonzo.RTE.mazUnreachableError
-      MAlonzo.Code.Once.LinCore.Core.Syntax.C_o'45'fork_2166 v15 v16
+      MAlonzo.Code.Once.LinCore.Core.Syntax.C_o'45'fork_2170 v15 v16
         -> case coe v0 of
              MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855't__186 v17 v18
                -> case coe v2 of
@@ -281,9 +282,9 @@ du_shallowO_844 v0 v1 v2 v3 v4
                                     -> case coe v25 of
                                          MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855'l__868 v34 v35
                                            -> case coe v34 of
-                                                MAlonzo.Code.Once.LinCore.Core.Syntax.C_bfst_1060 v40
+                                                MAlonzo.Code.Once.LinCore.Core.Syntax.C_bfst_1062 v40
                                                   -> case coe v35 of
-                                                       MAlonzo.Code.Once.LinCore.Core.Syntax.C_bsnd_1070 v45
+                                                       MAlonzo.Code.Once.LinCore.Core.Syntax.C_bsnd_1072 v45
                                                          -> coe
                                                               MAlonzo.Code.Data.List.Base.du__'43''43'__32
                                                               (coe
@@ -305,11 +306,11 @@ du_shallowO_844 v0 v1 v2 v3 v4
                            _ -> MAlonzo.RTE.mazUnreachableError
                     _ -> MAlonzo.RTE.mazUnreachableError
              _ -> MAlonzo.RTE.mazUnreachableError
-      MAlonzo.Code.Once.LinCore.Core.Syntax.C_o'45'lift_2180 v11
+      MAlonzo.Code.Once.LinCore.Core.Syntax.C_o'45'lift_2184 v11
         -> case coe v3 of
              MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8728'l__856 v13 v16 v17
                -> case coe v16 of
-                    MAlonzo.Code.Once.LinCore.Core.Syntax.C_blift_1050 v21
+                    MAlonzo.Code.Once.LinCore.Core.Syntax.C_blift_1052 v21
                       -> coe
                            MAlonzo.Code.Data.List.Base.du__'43''43'__32
                            (coe
@@ -320,11 +321,11 @@ du_shallowO_844 v0 v1 v2 v3 v4
                               du_shallowO_844 (coe v0) (coe v1) (coe v13) (coe v17) (coe v11))
                     _ -> MAlonzo.RTE.mazUnreachableError
              _ -> MAlonzo.RTE.mazUnreachableError
-      MAlonzo.Code.Once.LinCore.Core.Syntax.C_o'45'pre_2194 v11
+      MAlonzo.Code.Once.LinCore.Core.Syntax.C_o'45'pre_2198 v11
         -> case coe v3 of
              MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8728'l__856 v13 v16 v17
                -> case coe v17 of
-                    MAlonzo.Code.Once.LinCore.Core.Syntax.C_blift_1050 v21
+                    MAlonzo.Code.Once.LinCore.Core.Syntax.C_blift_1052 v21
                       -> coe
                            MAlonzo.Code.Data.List.Base.du__'43''43'__32
                            (coe

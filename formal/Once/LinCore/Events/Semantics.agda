@@ -298,22 +298,22 @@ data Run {Γ} ds where
   -- every layer; it frees the node when `w` says (D508: first, or — D505/D507,
   -- the fold loop — after its algebra step; during the fold the cell is then
   -- live and referenced by no value). The compiler picks.
-  r-cata  : ∀ {E F A} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {i v o₁ o n t₁ t₂} (w : When)
+  r-cata  : ∀ {E F A} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {i v o₁ o n t₁ t₂} {at} (w : When)
           → RunMap ds F alg e F v n o₁ t₁ → Then (Run ds alg e) o₁ o t₂
-          → Run ds (lcata F owns alg) e (mmu i v) n o (cataTrace w i o t₁ t₂)
+          → Run ds (lcata F {at = at} owns alg) e (mmu i v) n o (cataTrace w i o t₁ t₂)
   -- ★ A8, IN-PLACE REUSE: a fold that rebuilds each node with the same functor
   -- (`lIn ∘l g`) may keep the consumed node's cell for the rebuilt node — no
   -- `free i`, no fresh `alloc`. The other rule (`r-cata`) still applies; the
   -- compiler picks. During the fold, cell `i` is live and referenced by no value.
-  r-cata-reuse : ∀ {E F} {g : Tm Γ E (LF∙ F (μt F)) (LF∙ F (μt F))} {e : MV E} {i v o₁ o n t₁ t₂}
+  r-cata-reuse : ∀ {E F} {g : Tm Γ E (LF∙ F (μt F)) (LF∙ F (μt F))} {e : MV E} {i v o₁ o n t₁ t₂} {at}
           → RunMap ds F (lIn ∘l g) e F v n o₁ t₁ → Then (λ u n₁ → Fmap (mmu i) (Run ds g e u n₁)) o₁ o t₂
-          → Run ds (lcata F owns (lIn ∘l g)) e (mmu i v) n o (t₁ ++ t₂)
+          → Run ds (lcata F {at = at} owns (lIn ∘l g)) e (mmu i v) n o (t₁ ++ t₂)
   -- ★ D520, THE LENT FOLD: the node is read where it lies, beside `e`; the children are
   -- folded lent, the algebra reads `e` and the layer lent and owns only the results.
   -- Nothing is freed and nothing copied: its events are its algebra's.
-  r-bcata : ∀ {E F A p} {alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A} {e : MV E} {i v o₁ o n t₁ t₂}
+  r-bcata : ∀ {E F A p} {alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A} {e : MV E} {i v o₁ o n t₁ t₂} {at}
           → RunMapB ds F p alg e F v n o₁ t₁ → Then (Run ds alg (mpair v e)) o₁ o t₂
-          → Run ds (lcata F (borrows p) alg) (mpair (mmu i v) e) mone n o (t₁ ++ t₂)
+          → Run ds (lcata F {at = at} (borrows p) alg) (mpair (mmu i v) e) mone n o (t₁ ++ t₂)
   -- A2: the scope lends `x` to the body, beside what was lent already; `x`
   -- comes back as it was
   r-lend  : ∀ {E X A B} {b : Tm Γ (E ⊗t X) A B} {e : MV E} {x : MV X} {a o n t}
@@ -342,7 +342,7 @@ data Run {Γ} ds where
           → Run ds f e v n o t → Weave tmp t ts t′ → TPost o (tmps ts) → Run ds f e v n o t′
 
 data RunMap {Γ} ds {E} {A} F alg e where
-  m-id   : ∀ {x o n t} → Run ds (lcata F owns alg) e x n o t → RunMap ds F alg e Idf x n o t
+  m-id   : ∀ {x o n t at} → Run ds (lcata F {at = at} owns alg) e x n o t → RunMap ds F alg e Idf x n o t
   m-one  : ∀ {x n} → RunMap ds F alg e Kone x n (gives x n) []
   m-b    : ∀ {b x n} → RunMap ds F alg e (Kb b) x n (gives x n) []
   m-μ    : ∀ {G x n} → RunMap ds F alg e (Kμ G) x n (gives x n) []
@@ -353,7 +353,7 @@ data RunMap {Γ} ds {E} {A} F alg e where
          → RunMap ds F alg e (G ⊗f H) (mpair x x′) n o (t₁ ++ t₂)
 
 data RunMapB {Γ} ds {E} {A} F p alg e where
-  b-id   : ∀ {x o n t} → Run ds (lcata F (borrows p) alg) (mpair x e) mone n o t → RunMapB ds F p alg e Idf x n o t
+  b-id   : ∀ {x o n t at} → Run ds (lcata F {at = at} (borrows p) alg) (mpair x e) mone n o t → RunMapB ds F p alg e Idf x n o t
   b-one  : ∀ {x n} → RunMapB ds F p alg e Kone x n (gives mone n) []
   b-b    : ∀ {b x n} → RunMapB ds F p alg e (Kb b) x n (gives x n) []
   b-μ    : ∀ {G x n} → RunMapB ds F p alg e (Kμ G) x n (gives mone n) []

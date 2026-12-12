@@ -519,10 +519,10 @@ module S (ι : Interp) where
     again-zero (r-tmp _ _ _) () k
 
     -- the fold: its positions folded (`soundMₖ`), then the algebra
-    soundCata : ∀ {Γ} {ds : Defs Γ} {E F A} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {w i v o₁ o n t₁ t₂}
+    soundCata : ∀ {Γ} {ds : Defs Γ} {E F A} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {w i v o₁ o n t₁ t₂} {at}
                 (rm : RunMap ds F alg e F v n o₁ t₁) (th : Then (Run ds alg e) o₁ o t₂) {k l}
-              → Spends (r-cata {i = i} w rm th) k l → UnCut (r-cata {i = i} w rm th) → ∀ {h h′} → WTr Wι h (t₁ ++ t₂) h′
-              → (TM.run ι h (approx k (Lᶜ ⟦ ds ⟧D (lcata F owns alg) (er e) (er (mmu i v)))) ≡ (evsOf (t₁ ++ t₂) , outAp o l))
+              → Spends (r-cata {i = i} {at = at} w rm th) k l → UnCut (r-cata {i = i} {at = at} w rm th) → ∀ {h h′} → WTr Wι h (t₁ ++ t₂) h′
+              → (TM.run ι h (approx k (Lᶜ ⟦ ds ⟧D (lcata F {at = at} owns alg) (er e) (er (mmu i v)))) ≡ (evsOf (t₁ ++ t₂) , outAp o l))
                 × GivesHist o h (t₁ ++ t₂) h′
     soundCata {ds = ds} {F = F} {A} {alg} {e} {v = v} {t₁ = t₁} {t₂} rm (go-on {u = u} ra) {k} {l} (_ , m , s₁ , s₂) (u₁ , u₂) {h} w =
       let (h₁ , w₁ , w₂) = wtr-split t₁ w in
@@ -619,10 +619,10 @@ module S (ι : Interp) where
         alg′ = λ z → Lᶜ ⟦ ds ⟧D alg (er e) (coh⁻¹ F A z)
 
     -- ★ D520: the lent fold: its layer walked (`soundMBₖ`), then the algebra on `e` and the layer
-    soundBCata : ∀ {Γ} {ds : Defs Γ} {E F A p} {alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A} {e : MV E} {i v o₁ o n t₁ t₂}
+    soundBCata : ∀ {Γ} {ds : Defs Γ} {E F A p} {alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A} {e : MV E} {i v o₁ o n t₁ t₂} {at}
                  (rm : RunMapB ds F p alg e F v n o₁ t₁) (th : Then (Run ds alg (mpair v e)) o₁ o t₂) {k l}
-               → Spends (r-bcata {i = i} rm th) k l → UnCut (r-bcata {i = i} rm th) → ∀ {h h′} → WTr Wι h (t₁ ++ t₂) h′
-               → (TM.run ι h (approx k (Lᶜ ⟦ ds ⟧D (lcata F (borrows p) alg) (er (mmu i v) , er e) tt)) ≡ (evsOf (t₁ ++ t₂) , outAp o l))
+               → Spends (r-bcata {i = i} {at = at} rm th) k l → UnCut (r-bcata {i = i} {at = at} rm th) → ∀ {h h′} → WTr Wι h (t₁ ++ t₂) h′
+               → (TM.run ι h (approx k (Lᶜ ⟦ ds ⟧D (lcata F {at = at} (borrows p) alg) (er (mmu i v) , er e) tt)) ≡ (evsOf (t₁ ++ t₂) , outAp o l))
                  × GivesHist o h (t₁ ++ t₂) h′
     soundBCata {ds = ds} {F = F} {A} {alg = alg} {e} {v = v} {t₁ = t₁} {t₂} rm (go-on {u = u} ra) {k} {l} (m , s₁ , s₂) (u₁ , u₂) {h} w =
       let (h₁ , w₁ , w₂) = wtr-split t₁ w in

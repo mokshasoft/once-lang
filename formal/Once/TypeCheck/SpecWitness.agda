@@ -48,6 +48,7 @@ import Once.TypeCheck.Witness as WM
 import Once.TypeCheck.Use as UM
 import Once.Denotation.RealizeS as RS
 open import Once.Surface.Syntax as SS using () renaming (Expr to SExpr)
+open import Once.SourcePath using (unplaced)
 open import Once.Denotation.ScopeRefs using (InScope)
 open import Once.Denotation.Program using (Linked)
 import Once.Spec.Surface.Generators as G
@@ -638,8 +639,8 @@ module _ {m} {ctx : NamedCtx m} where
   wt-curry-check w = proj₁ w , λ P → let open WMP P using (w-curry) in let (_ , u , r) = proj₂ w P in _ , w-curry u , cong SS.curry' r
 
   wt-cata-check : ∀ {alg F A π Ψ eE} → (wf : ST.WFFun (kinds ctx) F) → WC ctx alg (ST.⟦ F ⟧F A ⇒⟨ π ⟩ A) Ψ eE
-                → WC ctx (SX.RApp (gn G.cata) alg) (ST.μ F ⇒⟨ π ⟩ A) (LG.Many SCx.*ᵘ Ψ) (SS.cata wf eE)
-  wt-cata-check wf w = proj₁ w , λ P → let open WMP P using (w-cata) in let (_ , u , r) = proj₂ w P in _ , w-cata wf u , cong (SS.cata wf) r
+                → WC ctx (SX.RApp (gn G.cata) alg) (ST.μ F ⇒⟨ π ⟩ A) (LG.Many SCx.*ᵘ Ψ) (SS.cata {at = unplaced} wf eE)
+  wt-cata-check wf w = proj₁ w , λ P → let open WMP P using (w-cata) in let (_ , u , r) = proj₂ w P in _ , w-cata wf u , cong (SS.cata {at = unplaced} wf) r
 
   -- `c-ana`: into a stream (`final-ν`), or `T∞ B` at `eff` (`final-T∞`).
   wt-ana-check : ∀ {c F A π₀ φ Ψ eE} (ua : π₀ LG.⊑π LG.act) → (wf : ST.WFFun (kinds ctx) F)
@@ -749,6 +750,6 @@ module _ {m} {ctx : NamedCtx m} where
   wd-cata : ∀ {alg F A₁ A π′ π Ψ eE} → (wf : ST.WFFun (kinds ctx) F)
           → WI ctx alg (A₁ ST.⇒[ LG.mk-kind LG.Many π′ ] A) Ψ eE → (p : ST.⟦ F ⟧F A <: A₁) → (o : π′ LG.⊑π π)
           → WD ctx (SX.RApp (gn G.cata) alg) (ST.μ F) π A (LG.Many SCx.*ᵘ Ψ)
-               (SS.cata wf (SS.coerce (sub-arr {q = LG.Many} p (<:-refl A) o) eE))
+               (SS.cata {at = unplaced} wf (SS.coerce (sub-arr {q = LG.Many} p (<:-refl A) o) eE))
   wd-cata {A = A} wf w p o = proj₁ w , λ P → let open WMP P using (w-cata↦) in
-    let (_ , u , r) = proj₂ w P in _ , w-cata↦ wf u p o , cong (λ x → SS.cata wf (SS.coerce (sub-arr p (<:-refl A) o) x)) r
+    let (_ , u , r) = proj₂ w P in _ , w-cata↦ wf u p o , cong (λ x → SS.cata {at = unplaced} wf (SS.coerce (sub-arr p (<:-refl A) o) x)) r

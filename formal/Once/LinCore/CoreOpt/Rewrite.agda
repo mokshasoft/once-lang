@@ -27,14 +27,10 @@ module Once.LinCore.CoreOpt.Rewrite (fmt : TargetNum) where
 
 open import Data.Maybe using (Maybe; just; nothing; _>>=_)
 import Data.Bool
-open import Data.Nat using (ℕ)
-open import Data.Integer using (ℤ)
-import Data.Integer
-open import Once.SigOp.Info using (SigOpSem; blockV; primV; module SigOpInfo)
+open import Once.SigOp.Info using (SigOpSem; blockV; module SigOpInfo)
 open import Once.Arith.Machine.IR using (MArithIR; aadd; ainput)
 open import Once.Arith.Machine.Shape using (go-fst; go-snd; here-int)
 open import Once.Arith.Type using (NInt)
-open import Once.LinCore.Core.FlatTypes using (int)
 open import Data.Product using (Σ; _,_; _×_)
 open import Once.LinCore.Core.Syntax fmt
 
@@ -42,7 +38,7 @@ open import Once.LinCore.Core.Syntax fmt
 -- 1. A finite block, decided (`Gd act t = Blk t`)
 ------------------------------------------------------------------------
 
--- (public: `CoreOpt.SymbolicRun` inverts the symbolic run through them)
+-- (public: `CoreOpt.Recognise.MonoidInversion` inverts the recogniser through `m2`)
 m2 : ∀ {X Y Z : Set} → (X → Y → Z) → Maybe X → Maybe Y → Maybe Z
 m2 h (just x) (just y) = just (h x y)
 m2 h (just x) nothing  = nothing
@@ -159,8 +155,8 @@ mutual
   go ldist k        = just ldist
   go lIn k          = just lIn
   go lOutμ k        = just lOutμ
-  go (lcata F owns alg) k        = m1 (lcata F owns) (go alg k)
-  go (lcata F (borrows p) alg) k = onlyId k (lcata F (borrows p) alg)
+  go (lcata F {at = a} owns alg) k = m1 (lcata F {at = a} owns) (go alg k)
+  go (lcata F {at = a} (borrows p) alg) k = onlyId k (lcata F {at = a} (borrows p) alg)
   go (lclo F p) k   = just (lclo F p)
   go (lapp p) k     = just (lapp p)
   go (lend b) k     = m1 lend (go b (k⊗ k kid))
@@ -230,74 +226,7 @@ known? (f ∘l g)      = knownAfter (known? f) g
 known? _ = nothing
 
 ------------------------------------------------------------------------
--- 4. Reading an algebra by its meaning: a symbolic run
-------------------------------------------------------------------------
-
--- a symbolic value: the structure a term builds from named inputs (`sv-var`)
-data SV : Set where
-  sv-unit : SV
-  sv-pair : SV → SV → SV
-  sv-inl sv-inr : SV → SV
-  sv-var  : ℕ → SV
-  sv-int  : ℤ → SV
-  sv-op   : Sig → SV → SV
-
--- a lent environment's symbolic value from its type: its structure, opaque below it
-envOf : LTy → SV
-envOf One      = sv-unit
-envOf (A ⊗t B) = sv-pair (envOf A) (envOf B)
-{-# CATCHALL #-}
-envOf _        = sv-var 1000
-
--- D658, D676: a SigOp the symbolic run follows is the COMPILER'S OWN value function (an arith block, a
--- primitive: `SigOp.Info.Internal`): no event, no halt, whatever the world. A result it drops drops nothing
--- the machine would observe. (A `Pure`-shaped FFI contract is the world's: unlinked, it halts.)
-internalSem : ∀ {A B} → SigOpSem A B → Data.Bool.Bool
-internalSem (blockV _ _ _) = Data.Bool.true
-internalSem (primV _)      = Data.Bool.true
-{-# CATCHALL #-}
-internalSem _              = Data.Bool.false
-
-pureSig : Sig → Data.Bool.Bool
-pureSig s = internalSem (SigOpInfo.sem (Sig.info s))
-
--- the symbolic run of a finite term (`nothing`: a generator it does not follow, or a tag it cannot see)
-sev : ∀ {Γ E A B} → Tm Γ E A B → SV → SV → Maybe SV
-sev lid e x            = just x
-sev (f ∘l g) e x       = sev g e x >>= sev f e
-sev (f ⊗l g) e (sv-pair a b) = m2 sv-pair (sev f e a) (sev g e b)
-sev ρl e (sv-pair a _) = just a
-sev ρl⁻ e x            = just (sv-pair x sv-unit)
-sev lul e (sv-pair _ b) = just b
-sev lul⁻ e x           = just (sv-pair sv-unit x)
-sev lassoc e (sv-pair (sv-pair a b) c)  = just (sv-pair a (sv-pair b c))
-sev lassoc⁻ e (sv-pair a (sv-pair b c)) = just (sv-pair (sv-pair a b) c)
-sev lswap e (sv-pair a b) = just (sv-pair b a)
-sev dup e x            = just (sv-pair x x)
-sev drop e x           = just sv-unit
-sev linl e x           = just (sv-inl x)
-sev linr e x           = just (sv-inr x)
-sev (lcase f g) e (sv-inl a) = sev f e a
-sev (lcase f g) e (sv-inr b) = sev g e b
-sev ldist e (sv-pair x (sv-inl a)) = just (sv-inl (sv-pair x a))
-sev ldist e (sv-pair x (sv-inr b)) = just (sv-inr (sv-pair x b))
-sev (lend b) e (sv-pair x a) = m1 (sv-pair x) (sev b (sv-pair e x) a)
-sev (blift f) e x      = sev f sv-unit x
-sev (bfst f) (sv-pair e₁ _) x = sev f e₁ x
-sev (bsnd f) (sv-pair _ e₂) x = sev f e₂ x
-sev (bcaseE f g) (sv-inl e₁) x = sev f e₁ x
-sev (bcaseE f g) (sv-inr e₂) x = sev g e₂ x
-sev bcopy e x          = just e
-sev (lconst {b = int} v) e x = just (sv-int v)
-sev (lop s) e x        = Data.Bool.if pureSig s then just (sv-op s x) else nothing
-{-# CATCHALL #-}
-sev _ e x              = nothing
-
-------------------------------------------------------------------------
--- 5. T1 c, the first schema's recogniser: an associative reduction. The
--- schema itself is the fold BLOCK's code (`VCode.Compile.Lower.sumFoldFun`), not a core
--- rewrite: the core's loop `liter` is graded `eff` (a `Blk` has no loop), so a
--- total fold inside `act` code cannot become one (D625).
+-- 3. The one op the monoid recogniser's table has (`CoreOpt.Recognise.Table`)
 ------------------------------------------------------------------------
 
 -- the integer add block, either operand order (`as-block` of `arith.add.int`)
@@ -311,50 +240,8 @@ isAddSem _ = Data.Bool.false
 isAdd : Sig → Data.Bool.Bool
 isAdd s = isAddSem (SigOpInfo.sem (Sig.info s))
 
--- (public: `CoreOpt.SymbolicRun` inverts the recogniser through them)
-isIntList : LF → Data.Bool.Bool
-isIntList (Kone ⊕f (Kb int ⊗f Idf)) = Data.Bool.true
-{-# CATCHALL #-}
-isIntList _ = Data.Bool.false
-
-isInt : LTy → Data.Bool.Bool
-isInt (Bt int) = Data.Bool.true
-{-# CATCHALL #-}
-isInt _ = Data.Bool.false
-
--- the nil layer's result: a constant
-constOf : Maybe SV → Maybe ℤ
-constOf (just (sv-int z)) = just z
-{-# CATCHALL #-}
-constOf _ = nothing
-
--- the cons layer's result: an add of the head (`v0`) and the folded tail (`v1`); `true` when the
--- head is the add's first operand
-addIf : Sig → Data.Bool.Bool → Data.Bool.Bool → Maybe (Sig × Data.Bool.Bool)
-addIf s b Data.Bool.true  = just (s , b)
-addIf s b Data.Bool.false = nothing
-
-addOf : Maybe SV → Maybe (Sig × Data.Bool.Bool)
-addOf (just (sv-op s (sv-pair (sv-var 0) (sv-var 1)))) = addIf s Data.Bool.true (isAdd s)
-addOf (just (sv-op s (sv-pair (sv-var 1) (sv-var 0)))) = addIf s Data.Bool.false (isAdd s)
-{-# CATCHALL #-}
-addOf _ = nothing
-
-whenB : ∀ {X : Set} → Data.Bool.Bool → Maybe X → Maybe X
-whenB Data.Bool.true  m = m
-whenB Data.Bool.false m = nothing
-
--- ★ an `Int` list's fold into `Int` whose algebra is a constant `c` on nil and `+` on cons: `c`,
--- the add, its operand order. Its law (T2): `foldr (+) c xs = foldl (+) 0 xs + c`, by `+`
--- associative and commutative with unit 0, so the block is a forward loop (`VCode.Compile.Lower.sumFoldFun`)
-sumFold? : ∀ {Γ E A} (F : LF) → Tm Γ E (LF∙ F A) A → Maybe (ℤ × Sig × Data.Bool.Bool)
-sumFold? {E = E} {A = A} F alg =
-  whenB (isIntList F Data.Bool.∧ isInt A)
-        (m2 _,_ (constOf (sev alg (envOf E) (sv-inl sv-unit)))
-                (addOf (sev alg (envOf E) (sv-inr (sv-pair (sv-var 0) (sv-var 1))))))
-
 ------------------------------------------------------------------------
--- 3. The pass
+-- 4. The pass
 ------------------------------------------------------------------------
 
 -- a many-use closure over a known environment: its body's lent calls substituted (the closure's
@@ -411,7 +298,7 @@ optComp f q = f ∘l q
 opt (f ∘l g)       = optComp (opt f) (opt g)
 opt (f ⊗l g)       = opt f ⊗l opt g
 opt (lcase f g)    = lcase (opt f) (opt g)
-opt (lcata F w alg) = lcata F w (opt alg)
+opt (lcata F {at = a} w alg) = lcata F {at = a} w (opt alg)
 opt (lend b)       = lend (opt b)
 opt (blift f)      = blift (opt f)
 opt (bfst f)       = bfst (opt f)

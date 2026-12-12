@@ -7,7 +7,7 @@
 --
 -- `Apex.FlatTheorem.ExprApexL` gives the flat theorem from a `Lowered` of the
 -- bridge's core (`ds`, `f₀`). The `--vcode` image is of the core the
--- lowering receives, `CoreOpt.Lifted.optDefs ds`/`CoreOpt.Lifted.opt f₀` (D746:
+-- lowering receives, `CoreOpt.Pipeline.coreDefs ds`/`CoreOpt.Pipeline.coreTm ds f₀` (D746, T3b S6b:
 -- `Compile.ImageAndFile.imageT`). Here the two compose (D745's choice):
 --
 --   * `declO`: the optimised program's ops are declared
@@ -56,7 +56,7 @@ private
 open import Once.LinCore.Core.Syntax fmt using (module Sig)
 open Sig using (info)
 open import Once.LinCore.Image.Universe fmt bw using (module Program; module Univ)
-open import Once.LinCore.CoreOpt.Lifted fmt using (opt; optDefs)
+open import Once.LinCore.CoreOpt.Pipeline fmt using (coreDefs; coreTm)
 open import Once.LinCore.Apex.Lowered fmt ans bw using (Lowered; module Lowered)
 open Once.LinCore.Apex.FlatTheorem Mach bw using (Wι; obsP; module Gen; module Linked)
 
@@ -69,8 +69,8 @@ module ExprApexO (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Un
   module CO = Once.LinCore.CoreOpt.AtApex Mach bw
 
   -- the core the lowering receives (`Compile.ImageAndFile.imageT`'s)
-  dsO = optDefs XL.ds
-  fO  = opt XL.f₀
+  dsO = coreDefs XL.ds
+  fO  = coreTm XL.ds XL.f₀
 
   -- ★ its ops are declared (for `VCode.Apex.MachineWorld.W`'s `decl` at the optimised program)
   declO : ∀ {s} → s ∈ Univ.ops (Program.U dsO fO) → Declared-at (TM.Interp.sig ι) (info s) (SigOpInfo.sem (info s))

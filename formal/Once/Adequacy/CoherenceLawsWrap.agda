@@ -97,8 +97,8 @@ module _ {m n} {Γ : Ctx m n} where
   curry-cong {Ψ} {A} {B} {C} {π₀} {π} {f} {f′} (≈-intro h1) = ≈-intro (curry-congˢ {Γ = Γ} {Ψ = Ψ} {A = A} {B = B} {C = C} {π₀ = π₀} {π = π} {f = f} {f′ = f′} h1)
 
 module _ {m n} {Γ : Ctx m n} where
-  cata-cong : ∀ {Δₖ : KCtx m} {A : Ty m} {F : Fun m} {Ψ π} (wf : WFFun Δₖ F) {g g′ : Expr Γ Ψ (⟦ F ⟧F A ⇒[ mk-kind Many π ] A)} → g ≈ g′ → cata {Γ = Γ} wf g ≈ cata wf g′
-  cata-cong {A = A} {F = F} {Ψ = Ψ} {π = π} wf {g} {g′} (≈-intro h1) = ≈-intro (cata-congˢ {Γ = Γ} {A = A} {F = F} {Ψ = Ψ} {π = π} wf {g} {g′} h1)
+  cata-cong : ∀ {Δₖ : KCtx m} {A : Ty m} {F : Fun m} {Ψ π} {at at′} (wf : WFFun Δₖ F) {g g′ : Expr Γ Ψ (⟦ F ⟧F A ⇒[ mk-kind Many π ] A)} → g ≈ g′ → cata {Γ = Γ} {at = at} wf g ≈ cata {at = at′} wf g′
+  cata-cong {A = A} {F = F} {Ψ = Ψ} {π = π} {a} {a′} wf {g} {g′} (≈-intro h1) = ≈-intro (cata-congˢ {Γ = Γ} {A = A} {F = F} {Ψ = Ψ} {π = π} {a} {a′} wf {g} {g′} h1)
 
 module _ {m n} {Γ : Ctx m n} where
   ana-cong : ∀ {Δₖ : KCtx m} {A : Ty m} {F : Fun m} {Ψ π₀ φ} (wf : WFFun Δₖ F) {g g′ : Expr Γ Ψ (A ⇒[ mk-kind Many (Once.Spec.Grade.fin φ) ] ⟦ F ⟧F A)} → g ≈ g′ → ana {Γ = Γ} {π₀ = π₀} {φ = φ} wf g ≈ ana wf g′

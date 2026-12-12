@@ -55,6 +55,7 @@ open import Once.IR.Semantics.Trace using (T; call)
 open import Once.LinCore.Core.Values fmt bw
 open import Once.LinCore.Image.Configurations fmt bw using (Sh; _∣_)
 open import Once.LinCore.Image.Machine fmt bw
+open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Core.TypeEquality fmt using (eqT; eqT-ok; eqT-refl)
 open import Once.LinCore.Bridge.Program.LentTypes fmt using (Fact; elemT; holds; lentTys; lent-closed; shallowO)
 open import Data.Bool using (if_then_else_)
@@ -385,8 +386,8 @@ tmGotO : ∀ {Γ} → Defs Γ → ∀ {X A B} (b : Tm Γ X A B) → Own b → Go
 tmGot ds (f ∘l g)            = tmGot ds f ⊹ tmGot ds g
 tmGot ds (f ⊗l g)            = tmGot ds f ⊹ tmGot ds g
 tmGot ds (lcase f g)         = tmGot ds f ⊹ tmGot ds g
-tmGot ds (lcata F owns alg)       = k! (_ , kfold ds F alg) ⊹ !! (tmGot ds alg)
-tmGot ds (lcata F (borrows p) alg) = k! (_ , kbfold ds F p alg) ⊹ !! (tmGot ds alg)
+tmGot ds (lcata F {at = pa} owns alg)       = k! (_ , kfold {at = pa} ds F alg) ⊹ !! (tmGot ds alg)
+tmGot ds (lcata F {at = pa} (borrows p) alg) = k! (_ , kbfold {at = pa} ds F p alg) ⊹ !! (tmGot ds alg)
 tmGot ds (liter f φ)         = tmGot ds f
 tmGot ds (lapp p)            = k! (_ , key1 ds p)
 tmGot ds (lend b)            = tmGot ds b
@@ -798,8 +799,8 @@ module In (U : Univ) where
   BIn : AKey → Set
   BIn (σ , κ) = CIn (blockᴵ κ)
 
-  travI-in : ∀ {Γ} {ds : Defs Γ} {F E A} {alg : Tm Γ E (LF∙ F A) A} G {Es S T} {k : Codeᴵ (E ∷ Es ∣ LF∙ G A ∷ S) T}
-           → (_ , kfold ds F alg) ∈ allK U → CIn k → CIn (travᴵ ds F alg G k)
+  travI-in : ∀ {Γ} {ds : Defs Γ} {F E A} {pa : SrcPath} {alg : Tm Γ E (LF∙ F A) A} G {Es S T} {k : Codeᴵ (E ∷ Es ∣ LF∙ G A ∷ S) T}
+           → (_ , kfold {at = pa} ds F alg) ∈ allK U → CIn k → CIn (travᴵ ds F pa alg G k)
   travI-in Idf      m ck = m , ck
   travI-in Kone     m ck = ck
   travI-in Kzero    m ck = ck
@@ -809,9 +810,9 @@ module In (U : Univ) where
   travI-in (G ⊗f H) m ck = tt , travI-in G m (tt , travI-in H m (tt , tt , ck))
 
   -- ★ D520: a lent fold's layer walk: its one call is the fold's own block
-  travB-in : ∀ {Γ} {ds : Defs Γ} {F E A p} {alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A} G {Es S T}
+  travB-in : ∀ {Γ} {ds : Defs Γ} {F E A p} {pa : SrcPath} {alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A} G {Es S T}
              (q : (μt F ⊗t E) ∈ Es) {k : Codeᴵ (LF∙ G (μt F) ∷ Es ∣ LF∙ (shapeF G) A ∷ S) T}
-           → (_ , kbfold ds F p alg) ∈ allK U → CIn k → CIn (travBᴵ ds F p alg G q k)
+           → (_ , kbfold {at = pa} ds F p alg) ∈ allK U → CIn k → CIn (travBᴵ ds F pa p alg G q k)
   travB-in Idf      q m ck = tt , tt , m , tt , ck
   travB-in Kone     q m ck = tt , ck
   travB-in Kzero    q m ck = tt , ck
@@ -820,10 +821,10 @@ module In (U : Univ) where
   travB-in (G ⊕f H) q m ck = travB-in G _ m (tt , tt , ck) , travB-in H _ m (tt , tt , ck)
   travB-in (G ⊗f H) q m ck = tt , travB-in G _ m (tt , tt , travB-in H _ m (tt , tt , tt , ck))
 
-  bfold-in : ∀ {Γ} {ds : Defs Γ} F {E A p} {alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A}
-           → (_ , kbfold ds F p alg) ∈ allK U
+  bfold-in : ∀ {Γ} {ds : Defs Γ} F {E A p} {pa : SrcPath} {alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A}
+           → (_ , kbfold {at = pa} ds F p alg) ∈ allK U
            → (∀ {Es S T} {k : Codeᴵ ((LF∙ F (μt F) ⊗t E) ∷ Es ∣ A ∷ S) T} → CIn k → CIn (compᴵ ds alg k))
-           → CIn (bfoldᴵ ds F p alg)
+           → CIn (bfoldᴵ ds F pa p alg)
   bfold-in F mk ca = tt , tt , travB-in F _ mk (tt , ca (tt , tt , tt , tt , tt , tt))
 
   -- a copy or a free of a type is inside when the copies or frees of its parts are
@@ -938,10 +939,10 @@ module In (U : Univ) where
   keyω-in {ds = ds ▸ bω b γ} g here      = bodyω-in {ds = ds} {b = b} {γ = γ} (⊹ʳ (⊹ʳ g))
 
   -- ★ D507: a fold's block, the loop or a call per child
-  fold-in : ∀ {Γ} {ds : Defs Γ} F {E A} {alg : Tm Γ E (LF∙ F A) A} (m : Maybe (LoopL F))
-          → (_ , kfold ds F alg) ∈ allK U
+  fold-in : ∀ {Γ} {ds : Defs Γ} F {E A} {pa : SrcPath} {alg : Tm Γ E (LF∙ F A) A} (m : Maybe (LoopL F))
+          → (_ , kfold {at = pa} ds F alg) ∈ allK U
           → (∀ {Es S T} {k : Codeᴵ (E ∷ Es ∣ A ∷ S) T} → CIn k → CIn (compᴵ ds alg k))
-          → CIn (foldᴵ ds F alg m)
+          → CIn (foldᴵ ds F pa alg m)
   fold-in F nothing        mk ca = tt , travI-in F mk (ca tt)
   fold-in _ (just l-list) mk ca = _ , _ , _ , _ , _ , _ , _ , ca (_ , _ , _ , _ , back , _)
     where back = _ , _ , _ , (_ , _ , _ , _ , _ , _ , _ , _ , ca _)

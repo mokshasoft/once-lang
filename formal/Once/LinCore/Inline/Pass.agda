@@ -41,6 +41,7 @@ open import Once.Compile.Source using (CompiledSrc; mkCompiledSrc; module Compil
 open CompiledSrc using (csName; csType; csSrc)
 open import Once.LinCore.Inline.Defs
   using (Bodies; inl; atType; pick; find; orClosure; closedOf; inlSrc; nameOf; addBody; inlCs; Decider; pass)
+open import Once.SourcePath using (SrcPath)
 
 ------------------------------------------------------------------------
 -- 1. REFERENCES: a property of them, kept by the step and its fold.
@@ -80,7 +81,7 @@ module RefsKept (Ps : CanonicalName → Type → Set) (Pc Pp : ∀ {m} → Strin
   or-R f nothing  _             pc = pc
 
   -- ★ THE STEP, at the references: a reference stays, or becomes a body that has the property
-  refs-inl : ∀ (bs : Bodies) → BodiesR bs → ∀ {m n Γ Ψ} {A : Ty m} (e : SS.Expr {m} {n} Γ Ψ A) → R e → R (inl bs e)
+  refs-inl : ∀ (bs : Bodies) → BodiesR bs → ∀ {p : SrcPath} {m n Γ Ψ} {A : Ty m} (e : SS.Expr {m} {n} Γ Ψ A) → R e → R (inl bs p e)
   refs-inl bs h (SS.var i)              r       = r
   refs-inl bs h (SS.lam q prf b)        r       = refs-inl bs h b r
   refs-inl bs h (SS.app g a)            (x , y) = refs-inl bs h g x , refs-inl bs h a y
@@ -113,7 +114,7 @@ module RefsKept (Ps : CanonicalName → Type → Set) (Pc Pp : ∀ {m} → Strin
   refs-inl bs h (SS.loop round)         r       = refs-inl bs h round r
 
   -- …at a source
-  refs-inlSrc : ∀ (bs : Bodies) → BodiesR bs → ∀ {ty} (s : Src ty) → R (Src.expr s) → R (Src.expr (inlSrc bs s))
+  refs-inlSrc : ∀ (bs : Bodies) → BodiesR bs → ∀ {ty} {p : SrcPath} (s : Src ty) → R (Src.expr s) → R (Src.expr (inlSrc bs p s))
   refs-inlSrc bs h (src δ am opt e) r = refs-inl bs h e r
 
   -- a source's body, closed, has its source's property
@@ -137,5 +138,5 @@ Same : List CompiledSrc → List CompiledSrc → Set
 Same = Pointwise (λ c c′ → (csName c ≡ csName c′) × (csType c ≡ csType c′))
 
 -- each definition unoptimized, as before
-opt-inl : ∀ {ty} (bs : Bodies) (s : Src ty) → Src.opt (inlSrc bs s) ≡ Src.opt s
+opt-inl : ∀ {ty} (bs : Bodies) {p : SrcPath} (s : Src ty) → Src.opt (inlSrc bs p s) ≡ Src.opt s
 opt-inl bs (src δ am opt e) = refl

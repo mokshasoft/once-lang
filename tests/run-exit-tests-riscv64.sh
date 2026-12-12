@@ -67,6 +67,9 @@ for f in "$TESTDIR"/*.once; do
       echo "FAIL $name$tag: expected exit $exp, got $got (qemu-riscv64)"
       fail=$((fail+1)); failed+=("$name$tag")
     fi
+    # plan 0.159 T3b (D768): on `--vcode` runs, the test's `-- report:` lines (tests/check-report.sh)
+    "$ROOT/tests/check-report.sh" "$ONCE" riscv64 "$STRATA" "$f" "$params $opt" "$BUILD/$name$tag-r" "${Iargs[@]}" \
+      || { fail=$((fail+1)); failed+=("$name$tag(report)"); }
   done
   if [ "${#OPTS[@]}" -eq 2 ] && ! cmp -s "$BUILD/$name-noopt.trace" "$BUILD/$name.trace"; then
     echo "FAIL $name: the optimized build emits other output than --no-optimize"

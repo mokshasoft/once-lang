@@ -21,6 +21,7 @@ import qualified MAlonzo.Code.Agda.Builtin.Equality
 import qualified MAlonzo.Code.Agda.Builtin.String
 import qualified MAlonzo.Code.Data.Fin.Base
 import qualified MAlonzo.Code.Once.Context
+import qualified MAlonzo.Code.Once.SourcePath
 import qualified MAlonzo.Code.Once.Spec.Context
 import qualified MAlonzo.Code.Once.Spec.Float.Decimal
 import qualified MAlonzo.Code.Once.Spec.Grade
@@ -89,33 +90,34 @@ data T_Expr_10
     C_fork''_342 MAlonzo.Code.Once.Spec.Context.T_Usage_34
                  MAlonzo.Code.Once.Spec.Context.T_Usage_34 T_Expr_10 T_Expr_10 |
     C_curry''_360 T_Expr_10 |
-    C_cata_376 MAlonzo.Code.Once.Spec.Context.T_Usage_34
+    C_cata_378 MAlonzo.Code.Once.Spec.Context.T_Usage_34
                (MAlonzo.Code.Data.Fin.Base.T_Fin_10 ->
                 MAlonzo.Code.Once.Spec.Type.T_Kind_70)
+               MAlonzo.Code.Once.SourcePath.T_SrcPath_60
                MAlonzo.Code.Once.Spec.Type.T_WFFun_118 T_Expr_10 |
-    C_ana_394 MAlonzo.Code.Once.Spec.Context.T_Usage_34
+    C_ana_396 MAlonzo.Code.Once.Spec.Context.T_Usage_34
               (MAlonzo.Code.Data.Fin.Base.T_Fin_10 ->
                MAlonzo.Code.Once.Spec.Type.T_Kind_70)
               MAlonzo.Code.Once.Spec.Type.T_WFFun_118 T_Expr_10 |
-    C_loop_406 MAlonzo.Code.Once.Spec.Context.T_Usage_34 T_Expr_10
+    C_loop_408 MAlonzo.Code.Once.Spec.Context.T_Usage_34 T_Expr_10
 -- Once.Surface.Syntax.svar→expr
-d_svar'8594'expr_418 ::
+d_svar'8594'expr_420 ::
   Integer ->
   Integer ->
   MAlonzo.Code.Once.Spec.Context.T_Ctx_8 ->
   MAlonzo.Code.Once.Spec.Context.T_Usage_34 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Context.T_SVar_36 -> T_Expr_10
-d_svar'8594'expr_418 ~v0 ~v1 ~v2 ~v3 ~v4 v5
-  = du_svar'8594'expr_418 v5
-du_svar'8594'expr_418 ::
+d_svar'8594'expr_420 ~v0 ~v1 ~v2 ~v3 ~v4 v5
+  = du_svar'8594'expr_420 v5
+du_svar'8594'expr_420 ::
   MAlonzo.Code.Once.Context.T_SVar_36 -> T_Expr_10
-du_svar'8594'expr_418 v0
+du_svar'8594'expr_420 v0
   = case coe v0 of
       MAlonzo.Code.Once.Context.C_svar_46 v3 -> coe C_var_20 v3
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.Surface.Syntax.appT
-d_appT_440 ::
+d_appT_442 ::
   Integer ->
   Integer ->
   MAlonzo.Code.Once.Spec.Context.T_Ctx_8 ->
@@ -126,16 +128,16 @@ d_appT_440 ::
   MAlonzo.Code.Once.Spec.Grade.T_Quantity_6 ->
   MAlonzo.Code.Once.Spec.Grade.T_Purity_40 ->
   T_Expr_10 -> T_Expr_10 -> T_Expr_10
-d_appT_440 ~v0 ~v1 ~v2 v3 v4 v5 ~v6 v7 v8 v9 v10
-  = du_appT_440 v3 v4 v5 v7 v8 v9 v10
-du_appT_440 ::
+d_appT_442 ~v0 ~v1 ~v2 v3 v4 v5 ~v6 v7 v8 v9 v10
+  = du_appT_442 v3 v4 v5 v7 v8 v9 v10
+du_appT_442 ::
   MAlonzo.Code.Once.Spec.Context.T_Usage_34 ->
   MAlonzo.Code.Once.Spec.Context.T_Usage_34 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Grade.T_Quantity_6 ->
   MAlonzo.Code.Once.Spec.Grade.T_Purity_40 ->
   T_Expr_10 -> T_Expr_10 -> T_Expr_10
-du_appT_440 v0 v1 v2 v3 v4 v5 v6
+du_appT_442 v0 v1 v2 v3 v4 v5 v6
   = case coe v4 of
       MAlonzo.Code.Once.Spec.Grade.C_fin_42 v7
         -> case coe v7 of

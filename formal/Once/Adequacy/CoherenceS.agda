@@ -270,11 +270,11 @@ module _ {n} {Γ : Ctx m n} where
                           (≡→≈ (cong (λ ir → morph-app {A = A} {B = B} ir x′) (morph-unique mo mo′))))
 
   -- The fold of a synthesized algebra, converted to the functor's.
-  cata-at : ∀ {Ψ Ψ′ : Usage n} {F : Fun m} {A A′ A₁ A₁′ : Ty m} {π π′ π″} (w w′ : WFFun Δ F)
+  cata-at : ∀ {Ψ Ψ′ : Usage n} {F : Fun m} {A A′ A₁ A₁′ : Ty m} {π π′ π″} {at at′} (w w′ : WFFun Δ F)
               {x : Expr Γ Ψ (A₁ ⇒[ mk-kind Many π′ ] A)} {y : Expr Γ Ψ′ (A₁′ ⇒[ mk-kind Many π″ ] A′)}
               (p : ⟦ F ⟧F A <: A₁) (p′ : ⟦ F ⟧F A′ <: A₁′) (o : π′ ⊑π π) (o′ : π″ ⊑π π)
           → x ≅ y
-          → cata {Γ = Γ} w (coerce (sub-arr p (<:-refl A) o) x) ≅ cata w′ (coerce (sub-arr p′ (<:-refl A′) o′) y)
+          → cata {Γ = Γ} {at = at} w (coerce (sub-arr p (<:-refl A) o) x) ≅ cata {at = at′} w′ (coerce (sub-arr p′ (<:-refl A′) o′) y)
   cata-at w w′ p p′ o o′ h@(≅i refl refl _) = catad-h w w′ (coerce-h _ _ h)
 
   -- One final coalgebra: one coalgebra type, and the unfolds of related

@@ -13,7 +13,8 @@
 --     `ExprApexL.o-bridge` (the original against master's meaning) carries
 --     over.
 --
--- Both over `CoreOpt.Lifted` (the pass with its choices lifted; see there).
+-- Both over `CoreOpt.Pipeline` (`CoreOpt.Lifted`, the pass with its choices lifted, then
+-- `CoreOpt.LentPass`; plan 0.159 T3b S6b), by `CoreOpt.PipelineSound`.
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -30,7 +31,7 @@ open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 import Once.IR.Semantics.Trace as TM
 open import Once.SigOp.Info using (module SigOpInfo)
 open import Once.Denotation.Program using (Declared-at)
-import Once.LinCore.CoreOpt.Sound
+import Once.LinCore.CoreOpt.PipelineSound
 
 private
   fmt = fs-numerics Mach
@@ -41,15 +42,14 @@ open import Once.LinCore.Core.Syntax fmt using (Defs; LTm; One; module Sig)
 open Sig using (info)
 open import Once.LinCore.Apex.FlatTheorem Mach bw using (obsP)
 open import Once.LinCore.Image.Universe fmt bw using (module Program; module Univ)
-open import Once.LinCore.CoreOpt.Lifted fmt using (opt; optDefs)
-open import Once.LinCore.CoreOpt.OpsKept fmt bw using (ops-transfer)
+open import Once.LinCore.CoreOpt.Pipeline fmt using (coreDefs; coreTm)
 
 -- ★ item 1: the optimised program's ops are declared, as the original's are
 decl-opt : ∀ {Γ} (ds : Defs Γ) (f₀ : LTm Γ One One)
          → (∀ {s} → s ∈ Univ.ops (Program.U ds f₀) → Declared-at (TM.Interp.sig ι) (info s) (SigOpInfo.sem (info s)))
-         → ∀ {s} → s ∈ Univ.ops (Program.U (optDefs ds) (opt f₀)) → Declared-at (TM.Interp.sig ι) (info s) (SigOpInfo.sem (info s))
-decl-opt ds f₀ d = ops-transfer ds f₀ d
+         → ∀ {s} → s ∈ Univ.ops (Program.U (coreDefs ds) (coreTm ds f₀)) → Declared-at (TM.Interp.sig ι) (info s) (SigOpInfo.sem (info s))
+decl-opt ds f₀ d = Once.LinCore.CoreOpt.PipelineSound.core-transfer fmt ans bw ds f₀ d
 
 -- ★ item 2: the optimised program shows what the original shows, at every budget
-obs-opt : ∀ {Γ} (ds : Defs Γ) (f₀ : LTm Γ One One) (k : ℕ) → obsP (optDefs ds) (opt f₀) k ≡ obsP ds f₀ k
-obs-opt ds f₀ k = Once.LinCore.CoreOpt.Sound.opt-run fmt ans ds f₀ ι k []
+obs-opt : ∀ {Γ} (ds : Defs Γ) (f₀ : LTm Γ One One) (k : ℕ) → obsP (coreDefs ds) (coreTm ds f₀) k ≡ obsP ds f₀ k
+obs-opt ds f₀ k = Once.LinCore.CoreOpt.PipelineSound.core-run fmt ans bw ds f₀ ι k []

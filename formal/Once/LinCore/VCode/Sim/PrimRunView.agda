@@ -41,7 +41,7 @@ open import Once.LinCore.VCode.Sim.Base.Prim fmt ans bw using (weave-na)
 data Rest {Γ} (ds : Defs Γ) : ∀ {E A B} → Tm Γ E A B → MV E → MV A → Set where
   c-∘    : ∀ {E A B C} {f : Tm Γ E B C} {g : Tm Γ E A B} {e v} → Rest ds (f ∘l g) e v
   c-⊗    : ∀ {E A B C D} {f : Tm Γ E A B} {g : Tm Γ E C D} {e v} → Rest ds (f ⊗l g) e v
-  c-cata : ∀ {F E E′ I A} {w} {alg} {e v} → Rest ds (lcata F {A} {E} {E′} {I} w alg) e v
+  c-cata : ∀ {F E E′ I A at} {w} {alg} {e v} → Rest ds (lcata F {A} {E} {E′} {I} {at} w alg) e v
   c-lend : ∀ {E X A B} {b : Tm Γ (E ⊗t X) A B} {e v} → Rest ds (lend b) e v
   c-op   : ∀ {E} {s} {e : MV E} {v} → Rest ds (lop s) e v
   c-iter : ∀ {E A B} {f : Tm Γ E A (B ⊕t A)} {φ} {e v} → Rest ds (liter f φ) e v

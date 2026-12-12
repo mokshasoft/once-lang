@@ -50,6 +50,7 @@ open import Once.Surface.Properties using (erase-arg-usage)
 open import Once.Surface.CoerceIR using (runCoe-dec; voidFree?; VoidFree; coeIR; erase-eq)
 open import Once.Surface.Elaborate using (elaborate; restrictEnv; bindEnv)
 open import Once.LinCore.Inline.Defs using (Bodies; inl; atType; pick; find; orClosure)
+open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Inline.Sim fmt ρ₁ ρ₂ (proj₂ re) using (Sim; s-sem; s-∘; s-pair; s-case; s-curry; sim-refl; sim-subst)
 
 ------------------------------------------------------------------------
@@ -126,7 +127,7 @@ module _ (am₁ am₂ : AllocMode) (bs : Bodies) (hb : BodiesOK bs) where
   -- 3. ★★ THE INLINED TERM IS `Sim` THE ORIGINAL, clause for clause.
   ----------------------------------------------------------------------
 
-  sim-inl : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} (e : Expr Γ Ψ A) → Sim (elaborate am₁ (inl bs e)) (elaborate am₂ e)
+  sim-inl : ∀ {p : SrcPath} {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} (e : Expr Γ Ψ A) → Sim (elaborate am₁ (inl bs p e)) (elaborate am₂ e)
   sim-inl {Γ = Γ} (var i) = sim-refl re _
   sim-inl (lam {q' = Zero} Zero _ e) = s-curry (s-∘ (sim-inl e) (sim-refl re fst))
   sim-inl (lam {q' = Zero} One  _ e) = s-curry (s-∘ (sim-inl e) (sim-refl re fst))

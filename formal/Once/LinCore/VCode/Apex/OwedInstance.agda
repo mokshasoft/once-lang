@@ -17,7 +17,7 @@
 --     `Made g` (see the result's wiring).
 --   * `o-run₀`, `o-start-log`, `o-fs₀` (D721/D722/D728/D729): at the start
 --     memory `Start.m₀`, by refl.
---   * `arch`'s register add (`SumArch.rx`) at a frame of two slots or more
+--   * `arch`'s register add (`MonoidArch.rx`) at a frame of two slots or more
 --     (`Rx.rx2`); every `frOf` frame has two (`frOf-2`).
 ------------------------------------------------------------------------
 
@@ -60,10 +60,14 @@ open import Once.LinCore.Core.Values fmt bw using (wsz)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; vfun; module VFun; VBlock; module VBlock; _⨾_; jmp; brt; ret; leave; vmov; vld; vst; vaddr; valloc; vfree; vlit; vtag; vcode; vop; vnz; vcall; vcallc; vfreec; module Step)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (needC; needB; needOp; module Lowering; module ProgramV; cellW; muLay; flatK?)
 open import Once.LinCore.Image.Universe fmt bw using (allK; univ; module ProgramW; module In; Univ; module Univ; cty)
+open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Image.Machine fmt bw using (Key; bsig; kbody1; kbodyω; kfold; kbfold; kobs; kcopy; kfree; ktr1; ktrω; ktro; ktrc; ktrf)
 open import Once.LinCore.Lower fmt bw using (nameOf)
-open import Once.LinCore.CoreOpt.Rewrite fmt using (sumFold?; isAdd)
-open import Once.LinCore.CoreOpt.IsAdd fmt using (IsAdd; add-01; add-10; isAdd-inv)
+open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (monoidFold?; mfold; mcase)
+open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (lentRead)
+open import Once.LinCore.CoreOpt.Recognise.Entry using (Entry; plus)
+open import Once.LinCore.CoreOpt.Recognise.Table fmt using (isOp; isOp-inv)
+open import Once.LinCore.CoreOpt.IsAdd fmt using (IsAdd; add-01; add-10)
 open import Once.LinCore.VCode.Layers fmt ans bw using (locOf)
 import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Machine.FrameCoversCode
@@ -71,8 +75,8 @@ import Once.LinCore.VCode.Sim.Relation
 import Once.LinCore.VCode.Sim.Base.MainEnd
 import Once.LinCore.VCode.Emit.RegisterResidue
 import Once.LinCore.VCode.Emit.RegisterSigop
-import Once.LinCore.VCode.Arm.ListSum.Add
-import Once.LinCore.VCode.Arm.ListSum.Loop
+import Once.LinCore.VCode.Arm.Monoid.Op
+import Once.LinCore.VCode.Arm.Monoid.Loop
 
 ------------------------------------------------------------------------
 -- ★ o-fr: the emission's sizing covers a made function's reservation
@@ -178,7 +182,7 @@ module Made {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) where
   open ProgramW ds f (univ ds f) refl using (U; ncty; blocks-all)
   open ProgramV ds f (univ ds f) refl using (funsOf; mainV)
-  open Lowering U ncty using (mkFun; lowBlock; sumFoldFun; sumFoldOr; blockFun; tramp; tfun; trampCm; trampFm)
+  open Lowering U ncty using (mkFun; lowBlock; monoidFoldFun; monoidFoldOr; lentFoldFun; lentFoldOr; blockFun; tramp; tfun; trampCm; trampFm)
   open In U using (BIn)
   open Once.LinCore.VCode.Machine.FrameCoversCode.F fmt bw {FS} ldConst fr using (Made)
 
@@ -189,18 +193,28 @@ module Made {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   made-low {bsig nothing A B}  j κ ev = refl
   made-low {bsig (just E) A B} j κ ev = refl
 
-  made-sum : ∀ j wE wC r → Made (sumFoldFun j wE wC r)
-  made-sum j wE wC (c , s , h) = refl
+  made-sum : ∀ j wE wC r → Made (monoidFoldFun j wE wC r)
+  made-sum j wE wC (mfold c g s h) = refl
+  made-sum j wE wC (mcase c z)     = refl
 
-  made-or : ∀ {Γ′} (ds′ : Defs Γ′) j F {E A} alg ev (m : Maybe _) → Made (sumFoldOr ds′ j F {E} {A} alg ev m)
+  made-or : ∀ {Γ′} (ds′ : Defs Γ′) j F {E A} {pa : SrcPath} alg ev (m : Maybe _) → Made (monoidFoldOr ds′ j F {E} {A} {pa} alg ev m)
   made-or ds′ j F {E} alg ev (just r) = made-sum j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) r
-  made-or ds′ j F alg ev nothing  = made-low j (kfold ds′ F alg) ev
+  made-or ds′ j F {pa = pa} alg ev nothing  = made-low j (kfold {at = pa} ds′ F alg) ev
+
+  -- (T3b S6b) the lent arms
+  made-lent : ∀ j wE r → Made (lentFoldFun j wE r)
+  made-lent j wE (mfold c g s h) = refl
+  made-lent j wE (mcase c z)     = refl
+
+  made-lor : ∀ {Γ′} (ds′ : Defs Γ′) j F {E A} {pa : SrcPath} p alg ev (m : Maybe _) → Made (lentFoldOr ds′ j F {E} {A} {pa} p alg ev m)
+  made-lor ds′ j F {E} p alg ev (just r) = made-lent j (wsz E) r
+  made-lor ds′ j F {pa = pa} p alg ev nothing  = made-low j (kbfold {at = pa} ds′ F p alg) ev
 
   made-block : ∀ {σ} j (κ : Key σ) ev → Made (blockFun j κ ev)
-  made-block j (kfold ds′ F alg) ev       = made-or ds′ j F alg ev (sumFold? F alg)
+  made-block j (kfold ds′ F alg) ev       = made-or ds′ j F alg ev (monoidFold? ds′ F alg)
   made-block j κ@(kbody1 _ _ _) ev        = made-low j κ ev
   made-block j κ@(kbodyω _ _ _) ev        = made-low j κ ev
-  made-block j κ@(kbfold _ _ _ _) ev      = made-low j κ ev
+  made-block j (kbfold ds′ F p alg) ev    = made-lor ds′ j F p alg ev (lentRead ds′ F alg)
   made-block j κ@(kobs _ _ _) ev          = made-low j κ ev
   made-block j κ@(kcopy _) ev             = made-low j κ ev
   made-block j κ@(kfree _) ev             = made-low j κ ev
@@ -289,13 +303,13 @@ module Start {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   fs₀-of m c e s = c , e , tt
 
 ------------------------------------------------------------------------
--- ★ arch's register add (`VCode.Sim.Step.FoldCall.SumArch.rx`) at a frame of two slots or more
+-- ★ arch's register add (`VCode.Sim.Step.FoldCall.MonoidArch.rx`) at a frame of two slots or more
 ------------------------------------------------------------------------
 
 module Rx {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
           (Pv : List (VFun ℕ)) (k : ℕ) (ro : RegOps) where
-  open Once.LinCore.VCode.Arm.ListSum.Loop.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (argsOf)
+  open Once.LinCore.VCode.Arm.Monoid.Loop.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (argsOf)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; kind; k-reg)
   open Once.LinCore.VCode.Emit.RegisterResidue fmt {FS} using (module RegExOf)
   open RegExOf ldConst k ro 1 (e-fn (nameOf 0)) 0 (λ _ → 0) [] using (regEx)
@@ -303,7 +317,7 @@ module Rx {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open RegAns ldConst using (RegEx)
 
   IntW : StoredValue FS → Set
-  IntW = Once.LinCore.VCode.Arm.ListSum.Add.IntW fmt {FS} ldConst
+  IntW = Once.LinCore.VCode.Arm.Monoid.Op.IntW fmt {FS} ldConst
 
   private
     T-true : ∀ b → Data.Bool.T b → b ≡ true
@@ -327,9 +341,9 @@ module Rx {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     rx-add n _ (ST.b-* ST.b-Int ST.b-Int) cB add-10 rs true  x y m hm bf = regEx _ _ m refl (kind-int cB) refl rs hm bf ≤-refl
     rx-add n _ (ST.b-* ST.b-Int ST.b-Int) cB add-10 rs false x y m hm bf = regEx _ _ m refl (kind-int cB) refl rs hm bf ≤-refl
 
-  -- ★ `SumArch.rx` with the frame's two slots assumed (the arch's fact: it computes the add inline)
-  rx2 : (rsig : ∀ (s : Sig) → isAdd s ≡ true → FrameSemantics.fs-rsig FS (Sig.info s) ≡ true)
-      → ∀ (s : Sig) (hf : Bool) (fsF : ℕ) (h a : StoredValue FS) (m : Mem) → 2 ≤ fsF → isAdd s ≡ true → IntW h → IntW a
+  -- ★ `MonoidArch.rx` with the frame's two slots assumed (the arch's fact: it computes the add inline)
+  rx2 : (rsig : ∀ e (s : Sig) → isOp e s ≡ true → FrameSemantics.fs-rsig FS (Sig.info s) ≡ true)
+      → ∀ e (s : Sig) (hf : Bool) (fsF : ℕ) (h a : StoredValue FS) (m : Mem) → 2 ≤ fsF → isOp e s ≡ true → IntW h → IntW a
       → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fsF → RegEx s (argsOf hf h a) m
-  rx2 rsig (sig (mk-info' n e bA cB)) hf fsF h a m le sadd (x , refl) (y , refl) hm fs =
-    rx-add n e bA cB (isAdd-inv e sadd) (rsig (sig (mk-info' n e bA cB)) sadd) hf x y m hm (win m fsF le fs)
+  rx2 rsig plus (sig (mk-info' n e bA cB)) hf fsF h a m le iso (x , refl) (y , refl) hm fs =
+    rx-add n e bA cB (isOp-inv plus (sig (mk-info' n e bA cB)) iso) (rsig plus (sig (mk-info' n e bA cB)) iso) hf x y m hm (win m fsF le fs)
