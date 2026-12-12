@@ -30136,4 +30136,27 @@ own SigOps.**
     - **What the lent arms bring to those owed cases.** They emit no free, no allocation and no call: `LentOpCode` and `LentCaseCode` are `vlit`/`vld`/`vop`/`brt`/`jmp`/`ret`/`vtag`, and `callsF` holds with no call (`ShapeLent.*.calls`). So D761's per-instruction `FreedBy` needs no new clause, the list stays the lender's, and no copy block is entered.
     - **Choice: no per-arm resource predicate.** A static "frees, allocates and calls nothing" lemma on `lentFoldFun` would be consumed by nothing until `NoLeak`/`NoCopy` on `--vcode` are proved per function, so it would be an island; it is left to that proof.
     - **Checked.** The compiler binary is byte-identical to the op-form compiler's (`cmp`, sha256 91f28929d12c54b9), so every emitted `.s` is unchanged. Exit tests, the same pass/fail sets as the op-form run: x86_64 slot 216/6, `--vcode` 110/1, x86_32 `--vcode` 111/0, riscv64 `--vcode` 17/94; seL4 passed on all three.
-  - **Left for T3b.** (1) S7, the records: D768 completed with the `bench/cata` rows against the hand targets and the freeze tables; plan T3b closed; module headers. (2) The bool bench rows' borrowed form (`toI (andL xs) + 2 * toI (andL xs)`) still aborts with both compilers: the lent pass does not see two separate folds (the plan's side finding, a front-end linearity matter); the lending form `(andL xs, andL xs)` gets the arm. (3) At merge: Certified, the gates, and approval of the codegen changes (S5 to S6b).
+- **S7 built: the records; T3b closed.**
+  - **The loops against the hand targets** (x86_64, `--vcode`, read from the emitted `.s` of the `bench/cata` rows; hand: `bench/cata/hand/monoid-target.md` and `results-2026-12-10-monoid.txt`). Instructions per element:
+
+    | loop | Once | hand | gap |
+    |---|---|---|---|
+    | owned op form (`sumL`, `countL`) | 5: `addq 8(%r14),%r13` (count: `addq %rbp,%r13`, the literal in a register), keep the cell, load the link, test, `jne` | 5 | 0 |
+    | borrowed op form (`sumL`, `countL`) | 4: `addq 8(%r14),%r13` (count: `addq %rbx,%r13`), load the link, test, `jne` | 4 | 0 |
+    | borrowed case form (`andL`, `orL`) | 6: `movq 8(%r13),%rbx; testq %rbx,%rbx; je out`, load the link, test, `jne` | 5 | 1 |
+    | owned case form, walk to the zero | 7: the case form's 6, plus keep the cell | 6 | 1 |
+    | owned case form, drain | 4: keep the cell, load the link, test, `jne` | 4 | 0 |
+
+    The one-instruction gap is the same in both case loops: the tag is loaded and then tested, where the hand compares memory (`cmpq $0, 8(%rdi)`). Fusing a load into its test is an `Emit` change, left (S6a's finding). On x86_32 the count literal is spilled and reloaded every round (S5's finding).
+  - **Whole rows** (x86_64, `--vcode`, LIST_N 20000, instructions retired, exits as C's). The build loop (`ana`, unoptimised, plan item `ana`) dominates every row: owned `list-sum` 4820540 against the hand's 360108. So a row's fold cost is read from differences between rows, not from the row's total.
+    - Borrowed `list-sum` 4900567 and `list-count` 4900571 (the step-2 compiler: 8421258 and 8461260). The borrowed row minus the owned row is the lent fold: 80027 and 80029 instructions, 4.0 per element, which is the hand's 4.
+    - The bool rows in the lending form (`(andL xs, andL xs)`, all true): borrowed minus owned is 120288 for `bool-and` and 120287 for `bool-or`, 6.0 per element (the hand's 5, the tag test above). The owned bool rows are 8580621; their build makes a tag per element by a case, about 420 instructions an element.
+  - **Freeze tables** (the corpus built with `--build`, nothing approved). Over all of T3b, from S4's record (S1–S4 changed 0 builds) to the op form's (S6b): 12816 common builds and 552 changed.
+    - 72 of the changed builds are `monoid-sum`'s, slot rows included, because its source gained the lent term.
+    - The other 480 are all `--vcode`, all smaller, none with a changed RC: −47584 instructions on x86_64, −54520 on x86_32, −58376 on riscv64. They are `bench/cata` `list-count` owned (S5) and borrowed, the borrowed rows of `list-{sum,foldl}` and, under `--inline`, of `list-{expand,filter,map,mapw,rev,scan}` and `bench/sort` `sort-{bubble,insertion}`, plus `copy-long-list` and `fold-long-list`.
+    - 720 new rows: the ten new tests (`monoid-{and,or,count}`, `monoid-not-{sub,head-twice,tail-twice,nil-captured,float,case-arm,case-nil}`).
+    - Per stage: S1–S4 0 changed; S5 96; S6a 0 (+288 new); S6b step 1 0; step 2 96 (+48 from the edited sources); op form 576 (+144 from the edited sources); resource cases 0 (the same binary).
+    - Every codegen change is for approval at merge.
+  - **Open, not T3b: the bool bench's borrowed form.** `toI (andL xs) + 2 * toI (andL xs)` still aborts (134) with every compiler. These are two separate folds of one borrowed list, which the front end copies and folds twice owned (the plan's side finding). Seeing them as one lent pair is a front-end linearity matter, not the monoid arm, so it is a later plan item (the coordinator, 2026-12-12). The lending form `(andL xs, andL xs)` gets the arm today.
+  - **Module headers.** `Recognise.Monoid` (both forms; the lent reading through `Verdict.lentRead`; `lent-no-arm`'s comment), `VCode.Image.Owed` (the op transfer is `LentOpsKept.ops-core`, was `OpsKept.ops-opt`), `Shape.BlockFunction` and `Image.Refers` (the lent arms).
+  - **Left for the merge.** Certified, the gates, the codegen approval (S5 to S6b), the squash merge.
