@@ -22,7 +22,7 @@ for f in "$B"/list-*.once "$B"/tree-*.once; do
     fi
     "$T/stepcount" "$p" > "$p.counts" 2> "$p.step"
     python3 -I "$T/classify.py" "$p" "$p.counts" "$per" > "$p.cls"
-    tot=$(awk 'NR==1{print $5}' "$p.cls")
+    tot=$(awk 'NR==1{print $4}' "$p.cls")
     slot=$(awk '/slot load\/store/{print $1}' "$p.cls")
     mov=$(awk '/register move/{print $1}' "$p.cls")
     call=$(awk '/call\/ret/{print $1}' "$p.cls")

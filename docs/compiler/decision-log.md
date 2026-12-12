@@ -30323,3 +30323,30 @@ with a digit, so no emitted symbol changes.
   calls (step 6), which take the other 42%. Register moves (11–19% of all instructions) are expected to fall with
   both, since many are shuffles into and out of the area and through the few colours.
 - **Not changed:** the Spec; any emitted code (measurement only).
+
+### D778 — Arguments and results in registers, stage A: verified; the area's address still passed and kept (2026-12-12; plan 0.166, design §9)
+
+- **The convention** (`VCode/Compile/Emit`, `inRegsN a = a ≤ᵇ k`, the arch's allocatable count): a call whose
+  arguments fit passes them in `Gp 0 … a-1`, a return whose results fit returns them in `Gp 0 … r-1`, each decided by
+  its own count (caller and callee agree: the call's `length as` is the callee's `length params`, its `length rs` the
+  return's `length xs`). The moves are the jump's checked parallel move (`pmSeq`/`pmOK`, D648), the buffer the fallback.
+  **Stage A:** the caller still passes the area's address and every callee still keeps it in slot `B`, so a return
+  through the area finds it and `Calls.Top.slot` is unchanged.
+- **Proved** to `VCodeCorrect` on all three arches (so `Certified`'s theorem covers the new code; no postulate, no new
+  trusted clause): `Emit.RegPass` (`toRegs-core`/`fromRegs-core` over `ParallelMove.mvSeq`, the frames' facts;
+  `RegForms` holds the per-instruction form lemmas apart so the image walkers do not apply all of `RegStep`),
+  `Emit.Return` (`joint-ret` dispatches on `inRegsN`: `joint-ret-area`, the old proof, and `joint-ret-reg`),
+  `Emit.Enter` (the entry's parameters, `EnterIn`; the call's pass, `Passed`; `call-tail` over the pass),
+  `SuspendedCallers.SavedAt` over `callBack`, `FunP.kgp` (`k ≤ fs-gp`, an arch fact the arch supplies), and every
+  walker over the instruction forms (`ImageFacts`, `StepImageFacts`, `Image.EveryInstruction`, `SymbolsAny`, `Guarded`).
+- **Emitted code** (approval at the master merge, plan 0.164): x86_64 `bench/cata`, exact step count, **−14.7%**
+  instructions per element against the base before D778 (trees −17…−25%, lists −4…−12%;
+  `bench/cata/tools/d778-stageA-instr-per-element.txt`). The spike, which also dropped the area's address, reached
+  −24.3%: stage B (drop it where no return needs the area, design §9) is worth about ten points more. The fallback's
+  refactor (`regsToBuf`/`bufToRegs` as `movesL` over `regPairs`/`bufPairs`, so the proof reuses `mvSeq`) emits nothing
+  new: `codegen-freeze --build` over every vcode setting, 9024 builds, compiler before vs after, 0 lines differ.
+- **Checks:** `VCodeCorrect` X86-64 cone per module exit 0 (872 modules), X86-32 and RiscV64 cones exit 0, the three
+  roots exit 0; MAlonzo regenerated; exit tests ×3 as the base (x86_32 222/222; x86_64 and riscv64 220/222,
+  fold-long-nat ×2 inherited). Module times were taken beside an AST dump (about 2× inflated); `Emit.Assemble`,
+  `Emit.Step` and `Top.Flat` measured over 60 s there and are re-timed alone before more work lands on them.
+- **Not changed:** the Spec.
