@@ -5,7 +5,7 @@
 -- Once.LinCore.VCode.Sim.Base.WhichCall (was `VBaseCall`, T4b) — plan 0.159 R2b (D710): ★ WHICH CALL THE ARM
 -- TAKES. A call's key is a recognised monoid fold (`SumKey`: `kfold` of
 -- `LIST` whose algebra `monoidFold?` reads as the op form, `sk`; or, T3b S6a, of `BLIST` read as the
--- case form, `ck`; T3b S6b, a lent fold of `BLIST` read by `Recognise.Verdict.lentRead`, `lk`) or not
+-- case form, `ck`; T3b S6b, a lent fold read by `Recognise.Verdict.lentRead`: of `BLIST`, `lk`; of `LIST b`, `lo`) or not
 -- (`NotSum`), decided on the key (`sum?`): `monoidFold-inv` (`lentRead-inv`) makes the functor `LIST`
 -- (`BLIST`) when the reading succeeds. The base simulation's call case dispatches on
 -- it: a recognised fold runs its arm (`VCode.Sim.Base.FoldCall.land-sum`, `land-case`), any other
@@ -40,7 +40,7 @@ open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.CoreOpt.Recognise.Entry using (Gen)
 open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (LIST; BLIST; BOOL; monoidFold-inv; monoid-inv; monoid-case)
 open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (lentRead)
-open import Once.LinCore.CoreOpt.Recognise.LentInversion fmt using (lentRead-inv; lent-case)
+open import Once.LinCore.CoreOpt.Recognise.LentInversion fmt using (lentRead-inv; lent-case; lent-op)
 
 -- ★ a recognised list sum fold's key
 data SumKey : ∀ {σ : BSig} → Key σ → Set where
@@ -51,6 +51,10 @@ data SumKey : ∀ {σ : BSig} → Key σ → Set where
   -- (T3b S6b) a lent fold of `BLIST` that `Recognise.Verdict.lentRead` reads (the case form)
   lk : ∀ {Γ′} {ds′ : Defs Γ′} {E} {p : lentOn ≡ Data.Bool.Base.true} {alg : Tm Γ′ (LF∙ BLIST (μt BLIST) ⊗t E) (LF∙ BLIST BOOL) BOOL} {c z : Bool} {pa : SrcPath}
      → lentRead ds′ BLIST alg ≡ just (mcase c z) → SumKey (kbfold {at = pa} ds′ BLIST p alg)
+  -- (T3b S6b) a lent fold of `LIST b` that it reads (the op form)
+  lo : ∀ {Γ′} {ds′ : Defs Γ′} {E b} {p : lentOn ≡ Data.Bool.Base.true} {alg : Tm Γ′ (LF∙ (LIST b) (μt (LIST b)) ⊗t E) (LF∙ (LIST b) (Bt int)) (Bt int)}
+         {c : ℤ} {g : Gen} {s : Sig} {hf : Bool} {pa : SrcPath}
+     → lentRead ds′ (LIST b) alg ≡ just (mfold c g s hf) → SumKey (kbfold {at = pa} ds′ (LIST b) p alg)
 
 NotSum : ∀ {σ : BSig} → Key σ → Set
 NotSum κ = SumKey κ → ⊥
@@ -75,8 +79,10 @@ private
            (m : Maybe MonoidFold) → lentRead ds′ F alg ≡ m → SumKey (kbfold {at = pa} ds′ F p alg) ⊎ NotSum (kbfold {at = pa} ds′ F p alg)
   lfold? ds′ F p alg (just r) q = case lentRead-inv ds′ F alg q of λ where
     (lent-case _ _) → inj₁ (lk q)
+    (lent-op _ _)   → inj₁ (lo q)
   lfold? ds′ F p alg nothing q = inj₂ λ where
     (lk q′) → just≢nothing (trans (sym q′) q)
+    (lo q′) → just≢nothing (trans (sym q′) q)
 
 -- ★ the decision, on the key
 sum? : ∀ {σ : BSig} (κ : Key σ) → SumKey κ ⊎ NotSum κ

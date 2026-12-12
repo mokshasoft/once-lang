@@ -11,8 +11,8 @@
 -- prints it, so the report is the codegen's own choice, not a second recogniser beside it.
 --
 -- An owned fold's verdict is the monoid recogniser's (S5: `CoreOpt.Recognise.Monoid.monoidFold?`,
--- its reason `monoidWhy`); a lent fold's is `lentRead`'s (S6b: a list of `Unit + Unit` read as the case
--- form; otherwise `general`, reason `lent-no-arm`). No arch argument: the verdict, and so the report, is
+-- its reason `monoidWhy`); a lent fold's is `lentRead`'s (S6b: a list of `Unit + Unit` or of a base read
+-- as the owned one; otherwise `general`, reason `lent-no-arm`). No arch argument: the verdict, and so the report, is
 -- the same on every arch (§4.2).
 ------------------------------------------------------------------------
 
@@ -52,28 +52,26 @@ monoidVerdict (just m) why = forward-monoid m
 monoidVerdict nothing  why = general why
 
 -- ★ T3b S6b (D768): a lent fold's reading. The lent algebra's functor is `shapeF F` (a nested datum's
--- position read as `Unit`, D520), so the arm's layout is decided on `F` itself: a list of `Unit + Unit`
--- (`BListV`, where `shapeF F` is `F`), its algebra read by `monoidFold?` as the owned one's. The case form
--- only (`caseOnly`): the op form's lent loop (`VCode.Compile.Lower.LentOpCode`) is staged until its proof.
-data BListV : LF → Set where
-  is-blist : BListV (Kone ⊕f ((Kone ⊕f Kone) ⊗f Idf))
+-- position read as `Unit`, D520), so the arm's layout is decided on `F` itself: a list of `Unit + Unit` or
+-- of a base (`LentV`, where `shapeF F` is `F` by computation), its algebra read by `monoidFold?` as the
+-- owned one's: the case form (`VCode.Compile.Lower.LentCaseCode`) or the op form (`LentOpCode`).
+data LentV : LF → Set where
+  is-blist : LentV (Kone ⊕f ((Kone ⊕f Kone) ⊗f Idf))
+  is-list  : ∀ b → LentV (Kone ⊕f (Kb b ⊗f Idf))
 
-blist? : (F : LF) → Maybe (BListV F)
-blist? (Kone ⊕f ((Kone ⊕f Kone) ⊗f Idf)) = just is-blist
+lent? : (F : LF) → Maybe (LentV F)
+lent? (Kone ⊕f ((Kone ⊕f Kone) ⊗f Idf)) = just is-blist
+lent? (Kone ⊕f (Kb b ⊗f Idf))           = just (is-list b)
 {-# CATCHALL #-}
-blist? _ = nothing
+lent? _ = nothing
 
-caseOnly : Maybe MonoidFold → Maybe MonoidFold
-caseOnly (just (mcase c z))         = just (mcase c z)
-caseOnly (just (mfold c g s hFirst)) = nothing
-caseOnly nothing                    = nothing
-
-lentVia : ∀ {Γ E A} (ds : Defs Γ) {F} → Maybe (BListV F) → Tm Γ E (LF∙ (shapeF F) A) A → Maybe MonoidFold
-lentVia ds (just is-blist) alg = caseOnly (monoidFold? ds (Kone ⊕f ((Kone ⊕f Kone) ⊗f Idf)) alg)
-lentVia ds nothing         alg = nothing
+lentVia : ∀ {Γ E A} (ds : Defs Γ) {F} → Maybe (LentV F) → Tm Γ E (LF∙ (shapeF F) A) A → Maybe MonoidFold
+lentVia ds (just is-blist)     alg = monoidFold? ds (Kone ⊕f ((Kone ⊕f Kone) ⊗f Idf)) alg
+lentVia ds (just (is-list b))  alg = monoidFold? ds (Kone ⊕f (Kb b ⊗f Idf)) alg
+lentVia ds nothing             alg = nothing
 
 lentRead : ∀ {Γ E A} (ds : Defs Γ) (F : LF) → Tm Γ E (LF∙ (shapeF F) A) A → Maybe MonoidFold
-lentRead ds F alg = lentVia ds (blist? F) alg
+lentRead ds F alg = lentVia ds (lent? F) alg
 
 -- ★★ THE CHOICE: an owned fold by `monoidFold?`, a lent fold by `lentRead`. (`ds`: the table the
 -- normaliser finds a label's body in)

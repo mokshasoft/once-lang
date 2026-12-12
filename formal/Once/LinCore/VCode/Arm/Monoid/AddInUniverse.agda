@@ -298,16 +298,30 @@ module S (U : Univ) (kin : ∀ {κ} → κ ∈ allK U → In.BIn U κ) where
          → CIn (blockᴵ (kfold {at = pa} ds (LIST b) alg)) → Σ (Codeᴵ (E ∷ [] ∣ A ∷ μt (LIST b) ∷ []) (E ∷ [] ∣ A ∷ [])) λ k → CIn (compᴵ ds alg k)
   alg-in ds alg (_ , _ , _ , _ , _ , _ , _ , c) = _ , c
 
+  -- ★ an op the normal form of an algebra whose code is the universe's gives is the universe's
+  private
+    op-in : ∀ {s a B} → OkV (sv-op s a) B → s ∈ ops
+    op-in (ok-op _ m _) = m
+
+    op-go : ∀ {s a} m → map proj₂ m ≡ just (sv-op s a) → RunOK m (Bt int) → s ∈ ops
+    op-go (just (_ , .(sv-op _ _))) refl o = op-in o
+    op-go nothing ()
+
+  nf-op : ∀ {Γ} (ds : Defs Γ) {E b} (alg : Tm Γ E (LF∙ (LIST b) (Bt int)) (Bt int)) {Es S T} {k : Codeᴵ (E ∷ Es ∣ Bt int ∷ S) T}
+        → CIn (compᴵ ds alg k)
+        → ∀ {s a} → normal ds alg (envOf E) (sv-inr (sv-pair (sv-var 0) (sv-var 1))) ≡ just (sv-op s a) → s ∈ ops
+  nf-op ds {E} alg c q =
+    op-go (nf cap ds alg (envOf E) (sv-inr (sv-pair (sv-var 0) (sv-var 1))) cap) q
+          (nf-ops cap ds alg c cap (envOf-ok E) (ok-inr (ok-pair ok-var ok-var)))
+
   -- ★★ an op the algebra's normal form gives (`CoreOpt.Recognise.MonoidInversion.MonoidAlg.consS`) is the universe's
   sum-op : ∀ {Γ} (ds : Defs Γ) {E b} {pa : SrcPath} (alg : Tm Γ E (LF∙ (LIST b) (Bt int)) (Bt int)) → CIn (blockᴵ (kfold {at = pa} ds (LIST b) alg))
          → ∀ {s a} → normal ds alg (envOf E) (sv-inr (sv-pair (sv-var 0) (sv-var 1))) ≡ just (sv-op s a) → s ∈ ops
-  sum-op ds {E} {b} {pa} alg ev {s} {a} q =
-    go (nf cap ds alg (envOf E) (sv-inr (sv-pair (sv-var 0) (sv-var 1))) cap) q
-       (nf-ops cap ds alg (proj₂ (alg-in ds {pa = pa} alg ev)) cap (envOf-ok E) (ok-inr (ok-pair ok-var ok-var)))
-    where
-      op-in : ∀ {B} → OkV (sv-op s a) B → s ∈ ops
-      op-in (ok-op _ m _) = m
+  sum-op ds {pa = pa} alg ev q = nf-op ds alg (proj₂ (alg-in ds {pa = pa} alg ev)) q
 
-      go : ∀ m → map proj₂ m ≡ just (sv-op s a) → RunOK m (Bt int) → s ∈ ops
-      go (just (_ , .(sv-op s a))) refl o = op-in o
-      go nothing ()
+  -- ★★ (T3b S6b) the lent fold's: its block holds its algebra's code (the nil side's, `Image.Machine.bfoldᴵ`)
+  lent-sum-op : ∀ {Γ} (ds : Defs Γ) {E b} {pa : SrcPath} {p : lentOn ≡ true}
+                (alg : Tm Γ (LF∙ (LIST b) (μt (LIST b)) ⊗t E) (LF∙ (LIST b) (Bt int)) (Bt int))
+              → CIn (blockᴵ (kbfold {at = pa} ds (LIST b) p alg))
+              → ∀ {s a} → normal ds alg (envOf (LF∙ (LIST b) (μt (LIST b)) ⊗t E)) (sv-inr (sv-pair (sv-var 0) (sv-var 1))) ≡ just (sv-op s a) → s ∈ ops
+  lent-sum-op ds alg (_ , _ , (_ , _ , _ , _ , c) , _) q = nf-op ds alg c q
