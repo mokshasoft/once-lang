@@ -36,8 +36,8 @@ open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl
 open import Once.Postulates using (toList-++)
 open import Once.Target.Symbol using (showNat; once-symbol-own; mangle-component)
 open import Once.Target.SymbolInjective
-  using (toList-showNat; charsInBase-all-digits; zencL; zencL-inj; mangL; toList-mangle; HeadNotDigit; digit-prefix-unique;
-         isDecDigit)
+  using (toList-showNat; charsInBase-all-digits; zencL; zencL-inj; mangL; toList-mangle; HeadNotDigit; digit-prefix-unique)
+open import Once.Name.Chars using (isDecDigit)
 open import Once.Arith.CmpOp using (CmpOp; FCmpOp; fcmp; c-lt; c-le; c-gt; c-ge; c-eq; c-ne)
 open import Once.Spec.Theory using (float-rounded; float-order; float-equality; ‵==ᵈ; ‵!=ᵈ; ‵<ᵈ; ‵<=ᵈ; ‵>ᵈ; ‵>=ᵈ; ‵<; ‵<=; ‵>; ‵>=; ‵==; ‵!=)
 open import Once.Arith.Type using (NumType; NInt; NFloat)

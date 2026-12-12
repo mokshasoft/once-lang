@@ -135,15 +135,17 @@ module RetStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
       other  : Other f (floc fs) (floc fs′)
       others : ∀ c → rdC fs′ c ≡ rdC fs c
       in1    : readReg (LocState.regs (floc fs′)) Input1 ≡ readReg (LocState.regs (floc fs)) Input1
+      in1ok  : Registers.in1-ok (LocState.regs (floc fs′)) ≡ Registers.in1-ok (LocState.regs (floc fs))
       alloc  : falloc fs′ ≡ falloc fs
       runs   : LocState.halted (floc fs′) ≡ false
 
   out1-core : ∀ n j x m fs (f : Frame) → MemRel B m fs → LocState.halted (floc fs) ≡ false → FitsC (col n) fs
             → readReg (LocState.regs (floc fs)) Input1 ≡ SV-Ptr (AtStack f 0)
+            → Registers.in1-ok (LocState.regs (floc fs)) ≡ true
             → in-window (live-frames (falloc fs)) f (j + 0) ≡ true
             → ¬ f ≡ cur (falloc fs)
             → rdC fs (col n) ≡ just x → OutW m fs (runS (outOne n j) fs) f j x
-  out1-core n j x m fs f R h Fn ip win ne rn = go (col n <ᵇ k) refl
+  out1-core n j x m fs f R h Fn ip io win ne rn = go (col n <ᵇ k) refl
     where
       s₀ = floc fs
       rg = LocState.regs s₀
@@ -157,8 +159,9 @@ module RetStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
       -- the word written at `f`'s word `j` from registers `rgB` (as `rg` but for `Output`)
       outW : ∀ rgB → Registers.gp rgB ≡ Registers.gp rg → Registers.gp-ok rgB ≡ Registers.gp-ok rg
            → Registers.input1 rgB ≡ Registers.input1 rg
+           → Registers.in1-ok rgB ≡ Registers.in1-ok rg
            → ∀ x′ → x′ ≡ x → ∀ p → OutW m fs (record fs { floc = writeLocToStack (record s₀ { regs = rgB }) f (j + 0) x′ ; fpc = p }) f j x
-      outW rgB eg eo ei x′ xe p = record
+      outW rgB eg eo ei eb x′ xe p = record
         { rel    = rel-keep fS refl refl refl refl refl (λ l pl → trans (pub-write l pl) (rd-regs s₀ rgB l))
         ; at-j   = trans (subst (λ q → readLoc (writeLocToStack sB f (j + 0) x′) (AtStack f q) ≡ just x′) (Data.Nat.Properties.+-identityʳ j)
                                 (stack-same sB f (j + 0) x′))
@@ -169,6 +172,7 @@ module RetStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
         ; others = λ c → rdC-eq fS c refl (cong (λ o → o c) eo) (cong (λ g → g c) eg)
                            (trans (store-frame sB f (j + 0) x′ (cur al) (suc (B + c)) ne) (rd-regs s₀ rgB (AtStack (cur al) (suc (B + c)))))
         ; in1    = ei
+        ; in1ok  = eb
         ; alloc  = refl
         ; runs   = h }
         where
@@ -205,19 +209,20 @@ module RetStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
         let ov = okval (Registers.gp-ok rg cn) (Registers.gp rg cn) x (rd true en) in
         subst (λ b′ → OutW m fs (if b′ then fs else flat-step-straight iS fs) f j x) (sym h)
           (subst (λ Y → OutW m fs (record fs { floc = reg-guard Y s₀ (exec-store-at-resolved (live-size al) j (frame-gate al j (sv-as-loc (Registers.input1 rg))) (Registers.gp rg cn) s₀) ; fpc = suc (fpc fs) }) f j x)
-                 (sym (∧-t (∧-t (proj₁ Fn en) (proj₁ ov)) refl))
+                 (sym (∧-t (∧-t (proj₁ Fn en) (proj₁ ov)) io))
             (subst (λ z → OutW m fs (record fs { floc = reg-guard true s₀ z ; fpc = suc (fpc fs) }) f j x)
                    (sym (thru rg ip (Registers.gp rg cn)))
-              (outW rg refl refl refl (Registers.gp rg cn) (proj₂ ov) (suc (fpc fs)))))
+              (outW rg refl refl refl refl (Registers.gp rg cn) (proj₂ ov) (suc (fpc fs)))))
       go false en =
         subst (λ b′ → OutW m fs (if b′ then fs else runS (iO ∷ []) (flat-step-straight iL fs)) f j x) (sym h)
           (subst (λ G → OutW m fs (runS (iO ∷ []) (straight-at G iL fs)) f j x) (sym (proj₂ Fn en))
             (subst (λ mv → OutW m fs (runS (iO ∷ []) (record fs { floc = exec-load-with-value Output mv s₀ ; fpc = suc (fpc fs) })) f j x)
                    (sym (rd false en))
               (subst (λ b′ → OutW m fs (if b′ then fs₁ else flat-step-straight iO fs₁) f j x) (sym h)
+                (subst (λ Y → OutW m fs (record fs₁ { floc = reg-guard Y s₁ (exec-store-at-resolved (live-size al) j (frame-gate al j (sv-as-loc (Registers.input1 rg))) x s₁) ; fpc = suc (suc (fpc fs)) }) f j x) (sym io)
                 (subst (λ z → OutW m fs (record fs₁ { floc = reg-guard true s₁ z ; fpc = suc (suc (fpc fs)) }) f j x)
                        (sym (thru rgO ip x))
-                  (outW rgO refl refl refl x refl (suc (suc (fpc fs))))))))
+                  (outW rgO refl refl refl refl x refl (suc (suc (fpc fs)))))))))
         where
           rgO = writeReg rg Output x
           s₁ = record s₀ { regs = rgO }
@@ -233,29 +238,31 @@ module RetStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
       other  : Other f (floc fs) (floc fs′)
       others : ∀ c → rdC fs′ c ≡ rdC fs c
       in1    : readReg (LocState.regs (floc fs′)) Input1 ≡ readReg (LocState.regs (floc fs)) Input1
+      in1ok  : Registers.in1-ok (LocState.regs (floc fs′)) ≡ Registers.in1-ok (LocState.regs (floc fs))
       alloc  : falloc fs′ ≡ falloc fs
       runs   : LocState.halted (floc fs′) ≡ false
 
   retOut-core : ∀ j ns ws m fs (f : Frame) (sl : ℕ) → MemRel B m fs → LocState.halted (floc fs) ≡ false → (∀ n → FitsC (col n) fs)
               → readReg (LocState.regs (floc fs)) Input1 ≡ SV-Ptr (AtStack f 0)
+              → Registers.in1-ok (LocState.regs (floc fs)) ≡ true
               → (∀ j′ → j′ < sl → in-window (live-frames (falloc fs)) f (j′ + 0) ≡ true) → j + length ns ≤ sl
               → ¬ f ≡ cur (falloc fs)
               → Rd fs ns ws → RetW m fs (runS (retOut j ns) fs) f j ws
-  retOut-core j []       []       m fs f sl R h F ip win le ne r = record
-    { rel = R ; holds = tt ; keep = λ _ _ → refl ; other = λ _ _ _ → refl ; others = λ _ → refl ; in1 = refl ; alloc = refl ; runs = h }
-  retOut-core j []       (_ ∷ _)  m fs f sl R h F ip win le ne ()
-  retOut-core j (_ ∷ _)  []       m fs f sl R h F ip win le ne ()
-  retOut-core j (n ∷ ns) (w ∷ ws) m fs f sl R h F ip win le ne (r₁ , r) =
+  retOut-core j []       []       m fs f sl R h F ip io win le ne r = record
+    { rel = R ; holds = tt ; keep = λ _ _ → refl ; other = λ _ _ _ → refl ; others = λ _ → refl ; in1 = refl ; in1ok = refl ; alloc = refl ; runs = h }
+  retOut-core j []       (_ ∷ _)  m fs f sl R h F ip io win le ne ()
+  retOut-core j (_ ∷ _)  []       m fs f sl R h F ip io win le ne ()
+  retOut-core j (n ∷ ns) (w ∷ ws) m fs f sl R h F ip io win le ne (r₁ , r) =
     subst (λ z → RetW m fs z f j (w ∷ ws)) (sym (runS-++ (outOne n j) (retOut (suc j) ns) fs)) rw
     where
       open Data.Nat.Properties using (≤-trans; <-trans; n≤1+n; +-suc; m≤m+n; <-irrefl; ≤-refl)
       jlt : j < sl
       jlt = ≤-trans (subst (λ q → suc j Data.Nat.≤ q) (sym (+-suc j (length ns))) (Data.Nat.s≤s (m≤m+n j (length ns)))) le
-      S = out1-core n j w m fs f R h (F n) ip (win j jlt) ne r₁
+      S = out1-core n j w m fs f R h (F n) ip io (win j jlt) ne r₁
       fs₁ = runS (outOne n j) fs
       ea = OutW.alloc S
       T = retOut-core (suc j) ns ws m fs₁ f sl (OutW.rel S) (OutW.runs S) (λ c → fits-al {fs} {fs₁} (col c) ea (F c))
-                      (trans (OutW.in1 S) ip) (λ j′ lt → subst (λ a → in-window (live-frames a) f (j′ + 0) ≡ true) (sym ea) (win j′ lt))
+                      (trans (OutW.in1 S) ip) (trans (OutW.in1ok S) io) (λ j′ lt → subst (λ a → in-window (live-frames a) f (j′ + 0) ≡ true) (sym ea) (win j′ lt))
                       (subst (_≤ sl) (+-suc j (length ns)) le)
                       (λ e → ne (trans e (cong cur ea)))
                       (rd-same ns ws (OutW.others S) r)
@@ -268,6 +275,7 @@ module RetStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
         ; other  = λ g j′ ng → trans (RetW.other T g j′ ng) (OutW.other S g j′ ng)
         ; others = λ c → trans (RetW.others T c) (OutW.others S c)
         ; in1    = trans (RetW.in1 T) (OutW.in1 S)
+        ; in1ok  = trans (RetW.in1ok T) (OutW.in1ok S)
         ; alloc  = trans (RetW.alloc T) ea
         ; runs   = RetW.runs T }
         where
@@ -443,7 +451,7 @@ module JointRet (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       rd₁ : Rd fs₁ xs ws
       rd₁ = rd-same xs ws (proj₂ RK) (gets-rd e xs {ws} {fs} {xs} g (λ n mn → mn) (Run.names Rn))
       RW : RetW m fs₁ (runS (retOut 0 xs) fs₁) f 0 ws
-      RW = retOut-core 0 xs ws m fs₁ f sl (proj₁ RK) h (fits fs₁ (Run.slots Rn)) refl win (subst (_≤ sl) (sym lw) lsl) ne rd₁
+      RW = retOut-core 0 xs ws m fs₁ f sl (proj₁ RK) h (fits fs₁ (Run.slots Rn)) refl refl win (subst (_≤ sl) (sym lw) lsl) ne rd₁
       fs₂ = runS (retOut 0 xs) fs₁
       F₂ : Flat fs₁ fs₂ (length (retOut 0 xs))
       F₂ = straight-flat (retOut 0 xs) fs₁ (λ _ → At-++ˡ image (suc (fpc fs)) (retOut 0 xs) (cr ∷ []) (At-∷ image (fpc fs) iR _ at₀))

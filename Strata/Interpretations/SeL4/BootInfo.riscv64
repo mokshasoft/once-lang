@@ -6,10 +6,11 @@
 # Host saves it at entry (`once_sel4_bootinfo`). Offsets are seL4_BootInfo's,
 # checked against the pinned kernel.
 #
-# SigOp ABI: the argument in t0 (Input1; a tuple is one flat block of
-# words, D381), the answer in a0 (a tuple answer: written in place into
-# the buffer at the address the program put in a0, D451); every other
-# register is preserved.
+# SigOp ABI (`Once.Target.RiscV64.ABI.lp64-riscv64`, D767; plan 0.111
+# S2.1, D769): the argument in a0 (a tuple is one flat block of words,
+# D381), the answer in a0; a tuple answer is written into the destination
+# block whose address the caller passes in a1, and a0 = that address on
+# return (D4). Every other register is preserved.
 #
 # ======================================================================
 
@@ -61,14 +62,14 @@ getIPCBuffer:
 .global bootinfo_emptyStart
 .type bootinfo_emptyStart, @function
 bootinfo_emptyStart:
-    ld      a0, BI_EMPTY(t0)
+    ld      a0, BI_EMPTY(a0)
     ret
 .size bootinfo_emptyStart, .-bootinfo_emptyStart
 
 .global bootinfo_emptyEnd
 .type bootinfo_emptyEnd, @function
 bootinfo_emptyEnd:
-    ld      a0, (BI_EMPTY + SLOT_REGION_END)(t0)
+    ld      a0, (BI_EMPTY + SLOT_REGION_END)(a0)
     ret
 .size bootinfo_emptyEnd, .-bootinfo_emptyEnd
 
@@ -77,8 +78,8 @@ bootinfo_emptyEnd:
 bootinfo_untypedCount:
     addi    sp, sp, -16
     sd      t1, 0(sp)
-    ld      a0, (BI_UNTYPED + SLOT_REGION_END)(t0)
-    ld      t1, BI_UNTYPED(t0)
+    ld      t1, BI_UNTYPED(a0)
+    ld      a0, (BI_UNTYPED + SLOT_REGION_END)(a0)
     sub     a0, a0, t1
     ld      t1, 0(sp)
     addi    sp, sp, 16
@@ -88,7 +89,7 @@ bootinfo_untypedCount:
 .global bootinfo_untypedStart
 .type bootinfo_untypedStart, @function
 bootinfo_untypedStart:
-    ld      a0, BI_UNTYPED(t0)
+    ld      a0, BI_UNTYPED(a0)
     ret
 .size bootinfo_untypedStart, .-bootinfo_untypedStart
 
@@ -118,8 +119,8 @@ bootinfo_initThreadVSpace:
 bootinfo_userImageFrames:
     addi    sp, sp, -16
     sd      t1, 0(sp)
-    ld      a0, (BI_USER_IMAGE_FRAMES + SLOT_REGION_END)(t0)
-    ld      t1, BI_USER_IMAGE_FRAMES(t0)
+    ld      t1, BI_USER_IMAGE_FRAMES(a0)
+    ld      a0, (BI_USER_IMAGE_FRAMES + SLOT_REGION_END)(a0)
     sub     a0, a0, t1
     ld      t1, 0(sp)
     addi    sp, sp, 16
@@ -129,7 +130,7 @@ bootinfo_userImageFrames:
 .global bootinfo_domainInfo
 .type bootinfo_domainInfo, @function
 bootinfo_domainInfo:
-    ld      a0, BI_INIT_DOMAIN(t0)
+    ld      a0, BI_INIT_DOMAIN(a0)
     ret
 .size bootinfo_domainInfo, .-bootinfo_domainInfo
 
@@ -140,10 +141,10 @@ bootinfo_getUntyped:
     addi    sp, sp, -16
     sd      t1, 0(sp)
     sd      t2, 8(sp)
-    mv      t2, a0                      # the answer's buffer (Output, D451)
-    ld      t1, 8(t0)                   # index
+    mv      t2, a1                      # the answer's destination (D767 D4)
+    ld      t1, 8(a0)                   # index
     slli    t1, t1, UNTYPED_DESC_SIZE_BITS
-    ld      a0, 0(t0)                   # bootinfo
+    ld      a0, 0(a0)                   # bootinfo
     add     t1, t1, a0
     addi    t1, t1, BI_UNTYPED_LIST     # = &untypedList[index]
     ld      a0, UD_PADDR(t1)            # (the argument is read before the buffer is written)

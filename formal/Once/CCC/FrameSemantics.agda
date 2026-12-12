@@ -131,6 +131,10 @@ record FrameSemantics : Set₁ where
     -- be stated rather than assumed, and each frame instantiation says it.
     frame-word-pos : 0 < frame-word
 
+    -- | Plan 0.111 S4 (D772): the stack alignment an external call needs, in words, less one
+    -- (`Spec.ABI.Convention.sp-align-words`). The Host starts the program at it.
+    frame-align : ℕ
+
     -- | Plan 0.159 R4 (D529, D530): how many REGISTERS the target allocates —
     -- the flat machine's `Gp i` for `i < fs-gp` is realised (the arch's
     -- `RegRoles.gp-k`), and an image names no other `Gp`.

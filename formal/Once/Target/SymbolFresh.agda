@@ -32,7 +32,8 @@ open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym
 
 open import Once.Spec.Name using (CanonicalName)
 open import Once.Target.Symbol using (once-prefix; once-symbol-path; join-us; mangle-component)
-open import Once.Target.SymbolInjective using (charsInBase-all-digits; zencL; toList-mangle; isDecDigit)
+open import Once.Target.SymbolInjective using (charsInBase-all-digits; zencL; toList-mangle)
+open import Once.Name.Chars using (isDecDigit)
 
 private
   hd : List Char → Char

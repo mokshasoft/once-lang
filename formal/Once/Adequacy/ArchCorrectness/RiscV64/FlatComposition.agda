@@ -48,7 +48,10 @@ import Once.CCC.Target.RiscV64.Syntax as RS
 open import Once.CCC.Target.RiscV64.Syntax
   using (Program; ld; sd; add; sub; mul; sltu; addi; li; auipc; lla; lla-sym; mv; beq; bne; jal; jalr; j; ret; call; call-sym; nop; unimp; bgeu-fwd; local-1; bgeu-fwd2; local-2; label; slots)
 open import Once.Target.RiscV64.PhysReg using (sp; ra)
-open import Once.CCC.Target.RiscV64.AbstractToRiscV using (compile-abstract; regs-of; rsigop-or; reg-for; compile-trace; fits-or-out; room-code; room-fits?; start-tail; part; heap-room; heap-code; room-code′; lower-pick; lower-room-c)
+open import Once.CCC.Target.RiscV64.AbstractToRiscV using (compile-abstract; regs-of; rsigop-or; reg-for; compile-trace; fits-or-out; room-code; room-fits?; start-tail; part; heap-room; heap-code; room-code′; lower-pick; lower-room-c; sigop-code)
+open import Once.CCC.Codegen.SigOpCall using (block-answer)
+open import Once.SigOp.Info using (SigOpInfo; SigOpSem; Internal; External; sigop-owner)
+open import Data.Sum using (_⊎_; inj₁; inj₂)
 
 ------------------------------------------------------------------------
 -- WHICH INSTRUCTIONS ARE LABELS, and the three scan equations that follow.
@@ -143,6 +146,13 @@ reg-op-no-label (r-sigop si as d) = ro (regs-of as)
                      (λ _ _ _ → refl) (λ _ _ _ → refl) (λ _ _ _ → refl) (λ _ _ _ → refl) (λ _ _ _ → refl) (λ _ _ → refl) (λ _ _ → refl) refl si rs (reg-for d))
     ro nothing   = refl
 
+-- plan 0.111 S2.1 (D769): a SigOp's call, after the moves when external: no label
+sigop-no-label : ∀ {A B} {σ : SigOpSem A B} (w : Internal σ ⊎ External σ) d sym
+               → has-label (sigop-code w d sym) ≡ false
+sigop-no-label (inj₁ _) d     sym = refl
+sigop-no-label (inj₂ _) true  sym = refl
+sigop-no-label (inj₂ _) false sym = refl
+
 
 ------------------------------------------------------------------------
 -- How THIS emitter lowers each abstract instruction, as far as the scans can
@@ -200,7 +210,7 @@ headView instr-save-closure-reg = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ �
 headView (instr-free-heap _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView (instr-room q) = hv-plain (room-no-label (Room.room-h q) (Room.room-s q)) (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView (instr-alloc-heap _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
-headView (instr-sigop si) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-sigop si) = hv-plain (sigop-no-label (sigop-owner (SigOpInfo.sem si)) (block-answer (SigOpInfo.conB si)) _) (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView (instr-reg-op op) = hv-plain (reg-op-no-label op) (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView (instr-ctrl (c-label m)) = hv-clabel m refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 -- THREE instructions, where x86-64's is two: the entry label, the frame

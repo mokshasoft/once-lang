@@ -110,7 +110,7 @@ module SimL {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
              × slot fs′ y ≡ just (SV-Tag k) × (∀ z → ¬ z ≡ y → slot fs′ z ≡ slot fs z)
              × readReg (regs (floc fs′)) Input1 ≡ readReg (regs (floc fs)) Input1
     tag1 fs k y (f₁ , f₂ , _) h y< =
-      fs₂ , step-at fs₁ (h , f₁) (tag-step fs k) (step-at fs₂ (h , f₂) (store-step fs₁ y y<) FlatStepsAPI.[])
+      fs₂ , step-at fs₁ (h , f₁) (tag-step fs k) (step-at fs₂ (h , f₂) (store-step fs₁ y y< refl) FlatStepsAPI.[])
       , record { s-pc = refl ; s-keep = keep-trans (keep-regs _ _) (keep-store fs₁ y _) ; s-alloc = refl ; s-heap = refl }
       , store-same (floc fs₁) cf y _
       , (λ z ne → store-other (floc fs₁) cf y _ z (λ e → ne (sym e)))
@@ -137,7 +137,7 @@ module SimL {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
             × SlotsAt (slot fs′) b w × (∀ z → (∀ k → k < wl → ¬ z ≡ k + b) → slot fs′ z ≡ slot fs z)
             × readReg (regs (floc fs′)) Input1 ≡ cellPtr i
     rd1 fs x b wl {i} w (f₀ , s) h x< ex a len fr =
-      case mvPS-run prog fs₁ loc 0 b wl s h refl def (λ k _ → refl) (λ k k′ _ _ ()) (mkInFr (in-fr fr)) of λ where
+      case mvPS-run prog fs₁ loc 0 b wl s h refl refl def (λ k _ → refl) (λ k k′ _ _ ()) (mkInFr (in-fr fr)) of λ where
         (fs′ , st , P) → fs′ , step-at fs₁ (h , f₀) (restore-step fs x x< ex) st
                        , record { s-pc = trans (MovedP.p-pc P) (sfx (ln wl) (fpc fs)) ; s-keep = keep-trans (keep-regs _ _) (keepP P)
                                 ; s-alloc = MovedP.p-alloc P ; s-heap = MovedP.p-heap P }
@@ -176,7 +176,7 @@ module SimL {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
             × (∀ hl → (∀ k → k < wl → ¬ hl ≡ cellLoc i k) → heapMem (floc fs′) hl ≡ heapMem (floc fs) hl)
             × (∀ z → slot fs′ z ≡ slot fs z) × readReg (regs (floc fs′)) Input1 ≡ cellPtr i
     wr1 fs x b wl {i} w (f₀ , s) h x< ex sa len fr bs nf lt =
-      case mvSP-run prog fs₁ loc b 0 wl s h refl def (λ k _ → refl) ib nf (λ k k′ _ _ ()) (mkInFr (in-fr fr)) of λ where
+      case mvSP-run prog fs₁ loc b 0 wl s h refl refl def (λ k _ → refl) ib nf (λ k k′ _ _ ()) (mkInFr (in-fr fr)) of λ where
         (fs′ , st , M) → fs′ , step-at fs₁ (h , f₀) (restore-step fs x x< ex) st
                        , trans (MovedW.w-pc M) (sfx (ln wl) (fpc fs))
                        , keep-trans (keep-regs _ _) (keepW M (λ f z ne k k< ()) (inb-write (serial i) M lt bnd))
@@ -257,7 +257,7 @@ module SimL {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
              × At (heapMem (floc fs′)) (sz , n) 0 w
              × slot fs′ a ≡ just (cellPtr (sz , n)) × (∀ z → ¬ z ≡ a → slot fs′ z ≡ slot fs z)
     new1 fs a b wl sz w (f₀ , f₁ , s) h a< fr sa len fz =
-      case mvSP-run prog fs₂ loc b 0 wl (Seg-++ˡ prog (suc (suc (fpc fs))) (mvSP b 0 wl) _ s) h refl def (λ k _ → refl) ib fz (λ k k′ _ _ ()) (mkInFr (in-fr fr)) of λ where
+      case mvSP-run prog fs₂ loc b 0 wl (Seg-++ˡ prog (suc (suc (fpc fs))) (mvSP b 0 wl) _ s) h refl refl def (λ k _ → refl) ib fz (λ k k′ _ _ ()) (mkInFr (in-fr fr)) of λ where
         (fs₃ , st₃ , Wd) → fin fs₃ st₃ Wd
       where
         r = AllocState.next-heap-ref (falloc fs)
@@ -284,8 +284,8 @@ module SimL {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
         fin : ∀ fs₃ → FlatSteps prog (ln wl) fs₂ fs₃ → MovedW fs₂ fs₃ loc b 0 wl → Goal
         fin fs₃ st₃ Wd =
           fs₅ ,
-          step-at fs₁ (h , f₀) (alloc-step fs (1 ⊔ wl)) (step-at fs₂ (h , f₁) (mov-in-step fs₁)
-            (FlatSteps-++ st₃ (step-at fs₄ (h₃ , f₄) (mov-out-step fs₃) (step-at fs₅ (h₃ , f₅) (store-step fs₄ a a<₄) FlatStepsAPI.[])))) ,
+          step-at fs₁ (h , f₀) (alloc-step fs (1 ⊔ wl)) (step-at fs₂ (h , f₁) (mov-in-step fs₁ refl)
+            (FlatSteps-++ st₃ (step-at fs₄ (h₃ , f₄) (mov-out-step fs₃ (MovedW.w-io Wd)) (step-at fs₅ (h₃ , f₅) (store-step fs₄ a a<₄ refl) FlatStepsAPI.[])))) ,
           ran-trans (ran-heap fs (1 ⊔ wl)) (ran-trans (ran-regs _)
             (ran-trans (ranW Wd (λ f x ne k k< ()) (λ x k k< ()) (λ hl lt k k< → fresh-block r hl (k + 0) lt) (inb-write r Wd lt₂ bnd₂))
                        (ran-trans (ran-regs _) (ran-store fs₄ a _ (Data.Nat.Properties.n<1+n a))))) ,

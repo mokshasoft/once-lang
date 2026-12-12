@@ -74,7 +74,7 @@ module NewImageC (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Un
                    ksᶜ (CL.Sz imageᵒ) PLC.uniform
                    emitted LI.flat-sound
                    ks-pos (λ k m → OS.outline-sz ksᶜ LI.budget start-stack-words LI.tail k m) ks-in
-                   (λ q k f → OS.in-dsizes-chain image (Data.Nat.suc q) k f) SW.skip-apart SW.calls-apart
+                   (λ q k f → OS.in-dsizes-chain image (Data.Nat.suc q) k f) SW.skip-apart SW.calls-apart SW.skip-labels
                    SW.img-path SW.jmp-path SW.br-path SW.brr-path LI.no-lrec LI.no-srec
                    (table P‴ bs namedᶜ (ext-missᶜ O)) LI.flat-ir
 

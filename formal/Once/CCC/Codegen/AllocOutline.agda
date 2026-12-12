@@ -130,7 +130,10 @@ shifted-instrᵍ : ∀ (d : ℕ) (i : AbstractInstr) (p p′ : AbstractTrace) (f
 shifted-instrᵍ d (instr-load s r) p p′ fs fs' _ sh = shifted-straight d (instr-load s r) fs fs' sh
 shifted-instrᵍ d (instr-store r q) p p′ fs fs' _ sh = shifted-straight d (instr-store r q) fs fs' sh
 shifted-instrᵍ d (instr-sigop k)                        p p′ fs fs' _ sh = shifted-straight d (instr-sigop k) fs fs' sh
-shifted-instrᵍ d instr-save-closure-reg                 p p′ fs fs' _ sh = shifted-save-closure d fs fs' sh
+shifted-instrᵍ d instr-save-closure-reg                 p p′ fs fs' _ sh@(lo , _) =
+  subst (λ b → Shifted d (save-closure-at b fs) (save-closure-at (regRd (floc fs') Input1) fs'))
+        (sym (cong (λ L → regRd L Input1) lo))
+        (shifted-save-at d (regRd (floc fs') Input1) fs fs' sh)
 shifted-instrᵍ d (instr-alloc-heap k)                   p p′ fs fs' _ sh = shifted-straight d (instr-alloc-heap k) fs fs' sh
 shifted-instrᵍ d (instr-reg-op out-nz)                  p p′ fs fs' _ sh@(lo , _) =
   subst (λ v → Shifted d (do-nz v fs) (do-nz (readReg (regs (floc fs')) Output) fs'))
@@ -636,8 +639,9 @@ module Out (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
       g₂ : gate-ok (instr-free-heap k) (floc s₂) (falloc s₂) ≡ true
       g₂ = trans (bb (readReg (LocState.regs (floc fs′)) Input1)) (trans (cong₂ (λ L A → gate-ok (instr-free-heap k) L A) lo al) g)
         where
-          -- the gate reads a block's size and mark, not the frame
-          bb : ∀ v → block-base? k v (falloc s₂) ≡ block-base? k v (falloc fs′)
+          -- the gate reads a block's size and mark, not the frame (D769: and `Input1`'s bit)
+          bb : ∀ v → (block-base? k v (falloc s₂) Data.Bool.∧ reg-ok (LocState.regs (floc fs′)) Input1)
+                   ≡ (block-base? k v (falloc fs′) Data.Bool.∧ reg-ok (LocState.regs (floc fs′)) Input1)
           bb (SV-Ptr (AtDynamic hl)) = refl
           bb (SV-Ptr (AtStack _ _))  = refl
           bb (SV-Tag _)              = refl
@@ -718,6 +722,10 @@ module Out (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
 
     d≡ : d ≡ suc (n + 1)
     d≡ = cong suc (Data.List.Properties.length-++ (prim-routines ks))
+
+  -- the skip label: right past the routines
+  find-skip-label : find-label P′ skip-label ≡ just (suc (suc (length (prim-routines ks))))
+  find-skip-label = find-skip
 
   -- ★ THE START: the program's start, then the jump over the routines and the
   -- skip label, reach the program's start step, shifted

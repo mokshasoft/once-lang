@@ -336,9 +336,10 @@ ne-go : ∀ {q} xs i → All NE xs → ft-go xs q i ≡ nothing
 ne-go []       i []       = refl
 ne-go {q} (x ∷ xs) i (p ∷ ps) = trans (cong (λ mo → ft-at mo xs q i) p) (ne-go xs (suc i) ps)
 
-module Entries (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (ldNE : ∀ {b} (v : Lit b) → NE (ldConst v))
+module Entries (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (free : EntryId → Bool) (ldNE : ∀ {b} (v : Lit b) → NE (ldConst v))
                (fr : VFun ℕ → ℕ) where
-  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (funC; funsC; progC; bufOf; frOf; colOf; usesF; module InFun)
+  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (bufOf; colOf; usesF; module InFun)
+  open Once.LinCore.VCode.Compile.Emit.Emit.Prog fmt ldConst k ro free using (funC; funsC; progC; frOf)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (findFn)
 
   -- a function's code but its entry: no entry
@@ -603,9 +604,10 @@ blockAt-< (b ∷ bs) (suc t) e = Data.Nat.s≤s (blockAt-< bs t e)
 
 open import Once.CCC.Label using (≡ᵇᴱ-true; ≡ᵇᴱ-refl)
 
-module FunLabels (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps)
+module FunLabels (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (free : EntryId → Bool)
                  (ldNL : ∀ {b} (v : Lit b) → label-of? (ldConst v) ≡ nothing) (fr : VFun ℕ → ℕ) where
-  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (funC; funsC; progC; bufOf; frOf; colOf; usesF; module InFun)
+  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (bufOf; colOf; usesF; module InFun)
+  open Once.LinCore.VCode.Compile.Emit.Emit.Prog fmt ldConst k ro free using (funC; funsC; progC; frOf)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (findFn)
   module IF (f : VFun ℕ) = InFun (VFun.name f) (bufOf f) (frOf f) (colOf f) (usesF f)
   module BL (f : VFun ℕ) = BlockLabels ldConst k ro ldNL (VFun.name f) (bufOf f) (frOf f) (colOf f) (usesF f)
@@ -901,10 +903,11 @@ NamesU : List (VFun ℕ) → Set
 NamesU []       = Data.Unit.⊤
 NamesU (f ∷ fs) = All (λ g → VFun.name f ≢ VFun.name g) fs × NamesU fs
 
-module ImageCnt (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps)
+module ImageCnt (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (free : EntryId → Bool)
                 (ldNL : ∀ {b} (v : Lit b) → label-of? (ldConst v) ≡ nothing) (fr : VFun ℕ → ℕ) where
-  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (funC; funsC; progC; bufOf; frOf; colOf; usesF; module InFun)
-  module FL = FunLabels ldConst k ro ldNL fr
+  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (bufOf; colOf; usesF; module InFun)
+  open Once.LinCore.VCode.Compile.Emit.Emit.Prog fmt ldConst k ro free using (funC; funsC; progC; frOf)
+  module FL = FunLabels ldConst k ro free ldNL fr
   module CN (f : VFun ℕ) (t : ℕ) = Counts ldConst k ro ldNL (VFun.name f) (bufOf f) (frOf f) (colOf f) (usesF f) t
 
   -- a function: its own labels once at most, another owner's none

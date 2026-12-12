@@ -49,8 +49,8 @@ abstract one — read it off the signature: does it mention `X.State` /
       its ~37-site ripple in `FlatSimulation`. The concrete half of the
       transfer already exists (`FlatComposition.find-thunk-pres`).
 
-    correspondence-located, at the external-call boundary (1):
-      external-sigop-contract (row 4; to be discharged by plan 0.138 S3–S4)
+    correspondence-located, at the external-call boundary (0):
+      external-sigop-contract (row 4) DISCHARGED by plan 0.111 (D769–D773)
       (arith-block-value DISCHARGED 2026-11-05, row 3; conc-fuel DELETED by D4a, row 11;
       see THE CPU-MODEL ROOT below)
 
@@ -99,6 +99,7 @@ abstract one — read it off the signature: does it mention `X.State` /
     WHAT REMAINS, and it is now TRACKED rather than untracked — four parameters,
     threaded `Certified → Compiler → ArchCorrectness → X86-64 → ConcFlatSim`:
 
+      (ALL GONE by plan 0.111's join: D765, D773; `Certified` has no parameters)
       RegRange           a register holds a value below the modulus. Becomes a
                          theorem when the register file carries its range.
       AddrNoWrap         `ret-no-wrap`, `lo-fits` — the layout stays inside the
@@ -143,6 +144,7 @@ abstract one — read it off the signature: does it mention `X.State` /
     TWO NEW D087-CLASS PARAMETERS, threaded `Certified → Compiler →
     ArchCorrectness → X86-64 → ConcFlatSim` like the three rooms:
 
+      (historical: refuted as stated, D765, and gone, D773)
       RegRange           a register holds a value below the modulus. Trivially
                          true of any real state and NOT derivable here: `⊕`/`⊖`
                          norm their results, but `mov reg, imm n` and `lea` do
@@ -286,7 +288,7 @@ deferred proofs sharing one missing piece: the return-address component.
 | 1 | `stack-top-in-stack` | `…ArchCorrectness.X86-64` | axiom-ish | the residue of the two above: the loader's `%rsp` lies in the stack region. Could fold into `stack-top`'s own postulate by giving it type `StackPointer` instead of `Word` |
 | 2 | `entry-size` | `FlatFromObs` | invariant | → parameter, same pattern as `heap-room` |
 | 3 | `arith-block-value` | (was `*/ConcFlatSim` ×3) | — | **DISCHARGED 2026-11-05 on all three arches** (plan 0.123 α′ (f3), `*/ArithBlockValue`). x86-64 first (plan 0.123 α′ (f3), `X86-64.ArithBlockValue`): the decoded argument is the block's input at its entry state — a scalar the literal in `rdi` (D398), a compound the heap words at `rdi + 8k` below the frame (`FlatLeaf.leaf-at`, `heap-eq`, the room, D393) — its `Int` leaves are words (the store invariant, D397), and the Core (`ArithSimX86-64.block-value-x86-64`, through `normalize-preserves`) gives `rax` as the SigOp's output (`FlatCore.ArithOutput`). riscv64 (`t0`, frame `8n` below `sp`) and x86-32 (`ecx`, frame `20 + 4n` below `esp`) the same way: their ArithSim layout moved from the static link layout (`InStack`/`InHeap`) to the dispatch's (inputs outside the frame, spills inside). So plan 0.67's `arith-sigop-run` is a theorem with no residual. Before: what was left of the RUN half of `arith-sigop-contract`: the VALUE in the out register. `arith-dispatch-run` (the block's `ArithRun`) is a theorem (plan 0.123 α′ (f2)) but for that field: `*/ArithFrame` proves the subroutine keeps every role register but the result's and writes memory only in its frame, each spill slot below `required-scratch` (`XInstr.SpillBound`). Which block a compiler-owned SigOp names is PROVED (`arith-sigop-lookup`, D351); `arith-sigop-run` is a theorem (plan 0.123 α′ (e)) from the arch-free frame lemma `FlatCore.SigOpFrame.sigop-arith-step`: link, halt, decode and pc from the run, the frame from the room (D393). Which payload the call runs is PROVED to be the SigOp's own block (`arith-sigop-block`: `Named` carries `BlockOf`, and one symbol is one block, `DigestInjective.block-symbol-injective`, D395). Assumed is only that THAT block's result in the out register is the encoded SigOp output. HISTORY: was `arith-sigop-run`, which hid 87 test failures after D381 (the block read its input by the old layout, D391) and was false near the frontier (the room check did not cover the block's frame, D393) and under the old dispatch model (scratch in the caller's frame, D394). HISTORY: was all of `arith-sigop-contract`, and the lookup half was false for a primitive the arith pass left bare (a float operation over a `Float` input did not link) |
-| 4 | `external-sigop-contract` | `*/ConcFlatSim` ×3 | **stub** | conclusions are about `ev-<arch>` and `call-at-<arch>`, postulated in `…CPU.<arch>` (the binary's label→SigOp resolution and argument decoding). Its `env` half is a lookup now (`block-env`, plan 0.107; was `arith-env-x86-64`). Its table hypothesis also admits the linear core's file (D464: `ArithTable` is master's or a block list's, `BlockTable.SigNamed`); for that form the `env` half is a field of the hypothesis itself (externals miss the table), owed by the new image as `o-ext-miss`, so the postulate claims nothing new there. **To be discharged by plan 0.138 S3–S4** (the boundary; was plan 0.123 R5, user 2026-11-05): R5 rewrites `ev-arch`/`ret-call` to read and write by `Spec.ABI`, so a proof against today's register-based extractor would be redone there |
+| 4 | `external-sigop-contract` | `*/ConcFlatSim` ×3 | **RETIRED** (plan 0.111, D769–D773: a theorem, from the implementation's `Conforms`) | was: conclusions are about `ev-<arch>` and `call-at-<arch>`, postulated in `…CPU.<arch>` (the binary's label→SigOp resolution and argument decoding). Its `env` half is a lookup now (`block-env`, plan 0.107; was `arith-env-x86-64`). Its table hypothesis also admits the linear core's file (D464: `ArithTable` is master's or a block list's, `BlockTable.SigNamed`); for that form the `env` half is a field of the hypothesis itself (externals miss the table), owed by the new image as `o-ext-miss`, so the postulate claims nothing new there. **To be discharged by plan 0.138 S3–S4** (the boundary; was plan 0.123 R5, user 2026-11-05): R5 rewrites `ev-arch`/`ret-call` to read and write by `Spec.ABI`, so a proof against today's register-based extractor would be redone there |
 | 15 | `owed-run` | `Adequacy.CoreOwed` | deferred proof | NEW 2026-11-18 (plan 0.146 D466). `Certified` is over the linear core's file; its image's four run facts (`Apex.NewImage.OwedRun`: a slot the run addresses is in its frame, a closure call's cell names a body, a reached `c-ret` owes a return and releases its frame's budget) are this one postulate, generic over the arch. Master postulates the same of its own image (`RunWF`'s `call-site-shapeᴼ`, `ret-site-owesᴼ`, `ret-budget-matchesᴼ`; its `em-slots` from its scan), which step 4 deletes with the old lowering. **Route: B1.7b (D458)** — the machine gates make each fact a theorem at its step |
 | 16 | `ext-miss` ×3 | `Adequacy.CoreOwed` | deferred proof | NEW 2026-11-18 (plan 0.146 D466). The linear core's image: an external op's symbol is no arith block's in its file's table (`Interface.ExtMiss`), per arch. Master's `external-sigop-contract` (row 4) assumes the same of its own file. Route: a name discipline — an external op's name is a source name (its parts lexer names, `SymbolInjective.ValidName`), a block's `arith.block.<digest>` is none (`ImageUnique.own≢block`); owed is the walk from the module's signatures to the image's ops' names (emits/halts are not keyed in `Declared`) |
 | — | `emitted-shape-check` | (was `FlatCore.RunWF`) | — | **GONE (D367) — it was FALSE**: `c-start` drops every claim, so `terminal ∘ ⟨ id , id ⟩` fails the check under every label environment and the postulate derived `⊥`. Its consumers' site facts are THEOREMS now, read off the program's own run, which never faults (`FlatFromObs.start-sound`, from `ir-obs-correct`) |
@@ -316,9 +318,8 @@ Three undefined functions in `Once/Adequacy/CPU/X86-64.agda` once conditioned ro
   lookup half (`arith-sigop-lookup`, D351) and the run (`arith-block-value`, row 3) are theorems on all
   three arches.
 - `step-budget-x86-64` is DELETED with `conc-fuel` (D4a): the binary's trace needs no fuel.
-- `ev-<arch>` and `call-at-<arch>` remain postulated: they are the binary's label→SigOp resolution and
-  argument decoding at an external call. `external-sigop-contract` (row 4) is about them, and plan 0.138 S3–S4
-  defines them by `Spec.ABI` and discharges it.
+- `ev-<arch>` was a postulate (the argument decoding at an external call): it is DEFINED now, by `Spec.ABI`'s
+  `decode-arg` (`CPU.Observed`, plan 0.111), and row 4 is a theorem.
 
 `decode-x86-64` is honest toolchain-boundary work (Intel SDM byte encoding), not a correspondence gap.
 

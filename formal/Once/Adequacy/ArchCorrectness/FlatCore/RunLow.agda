@@ -238,6 +238,25 @@ out-nz-output-word : ∀ prog (fs : FlatState) → RunLow prog fs → LocState.h
                    → ∃ λ w → readReg (LocState.regs (floc fs)) Output ≡ SV-Lit fits-int w
 out-nz-output-word = lift-site (instr-reg-op out-nz) (λ _ ()) (λ _ _ ()) _ RW.out-nz-output-word (λ _ _ _ c → c)
 
+-- D769 (plan 0.111 S3a): the register checks of `out-nz`, the closure save and the tag branch
+out-nz-out-ok : ∀ prog (fs : FlatState) → RunLow prog fs → LocState.halted (floc fs) ≡ false
+              → fetch prog (fpc fs) ≡ just (instr-reg-op out-nz)
+              → nz-gate (LocState.regs (floc fs)) ≡ true
+out-nz-out-ok = lift-site (instr-reg-op out-nz) (λ _ ()) (λ _ _ ()) _ RW.out-nz-out-ok (λ _ _ _ c → c)
+
+save-closure-in1-ok : ∀ prog (fs : FlatState) → RunLow prog fs → LocState.halted (floc fs) ≡ false
+                    → fetch prog (fpc fs) ≡ just instr-save-closure-reg
+                    → reg-ok (LocState.regs (floc fs)) Input1 ≡ true
+save-closure-in1-ok = lift-site instr-save-closure-reg (λ _ ()) (λ _ _ ()) _ RW.save-closure-in1-ok (λ _ _ _ c → c)
+
+branch-tag-in1-ok : ∀ prog (fs : FlatState) (m : LabelId) → RunLow prog fs
+                  → LocState.halted (floc fs) ≡ false
+                  → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-tag-zero m))
+                  → reg-ok (LocState.regs (floc fs)) Input1 ≡ true
+branch-tag-in1-ok prog fs m =
+  lift-site (instr-ctrl (c-branch-tag-zero m)) (λ _ ()) (λ _ _ ()) _ (λ src fs₀ → RW.branch-tag-in1-ok src fs₀ m)
+    (λ _ _ _ c → c) prog fs
+
 -- D765 continued: a tag the run loads is a coproduct injection's, below 2
 -- (`Emitted.em-tags`; a check loads no tag) — so below every word modulus
 low-tag : ∀ prog (fs : FlatState) (n : ℕ) (r : AbstractReg) → RunLow prog fs
@@ -274,12 +293,12 @@ load-at-target-ptr prog fs r′ r k =
 
 -- D392: a non-faulting Pure SigOp's argument decoded
 sigop-decodes : ∀ prog (fs : FlatState) {A B} (si : SigOpInfo A B) → RunLow prog fs → LocState.halted (floc fs) ≡ false
-              → fetch prog (fpc fs) ≡ just (instr-sigop si) → effect si ≡ Pure
+              → fetch prog (fpc fs) ≡ just (instr-sigop si)
               → ∃ (λ a → decode-at (baseA si) (readReg (LocState.regs (floc fs)) Input1) (floc fs) ≡ just a)
-sigop-decodes prog fs si r h f pe =
+sigop-decodes prog fs si r h f =
   lift-site (instr-sigop si) (λ _ ()) (λ _ _ ())
     (λ g → ∃ (λ a → decode-at (baseA si) (readReg (LocState.regs (floc g)) Input1) (floc g) ≡ just a))
-    (λ src fs₀ r′ h′ f′ → RW.sigop-decodes src fs₀ si r′ h′ f′ pe) (λ _ _ _ c → c) prog fs r h f
+    (λ src fs₀ r′ h′ f′ → RW.sigop-decodes src fs₀ si r′ h′ f′) (λ _ _ _ c → c) prog fs r h f
 
 -- D454 (d): a non-faulting SigOp passed its window check
 sigop-gated : ∀ prog (fs : FlatState) {A B} (si : SigOpInfo A B) → RunLow prog fs → LocState.halted (floc fs) ≡ false
@@ -461,7 +480,7 @@ slot-read-in-frame prog fs slot i r h f so = slot-gate-ok i prog fs so (step-ok 
 -- D470: the machine's free gate, passed at a reached free (it did not fault)
 free-gate : ∀ prog (fs : FlatState) n → RunLow prog fs → LocState.halted (floc fs) ≡ false
           → fetch prog (fpc fs) ≡ just (instr-free-heap n)
-          → block-base? n (readReg (LocState.regs (floc fs)) Input1) (falloc fs) ≡ true
+          → (block-base? n (readReg (LocState.regs (floc fs)) Input1) (falloc fs) Data.Bool.Base.∧ reg-ok (LocState.regs (floc fs)) Input1) ≡ true
 free-gate prog fs n r h f = straight-ok (instr-free-heap n) fs (step-ok prog fs (instr-free-heap n) r h f)
 
 -- the state invariants: the lift keeps what they speak of

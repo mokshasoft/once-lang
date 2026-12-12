@@ -42,7 +42,7 @@ open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
-open import Once.CCC.Label using (e-fn)
+open import Once.CCC.Label using (e-fn; EntryId)
 open import Once.SigOp.Info using (SigOpSem; mk-info')
 open import Once.Type using (fits-int)
 open import Data.List.Membership.Propositional using (_∈_)
@@ -57,6 +57,7 @@ module Once.LinCore.VCode.Apex.OwedInstance
 
 open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; Sig; sig; LF∙; μt)
 open import Once.LinCore.Core.Values fmt bw using (wsz)
+import Once.LinCore.VCode.Compile.FrameSize
 open import Once.LinCore.VCode.Syntax fmt using (VFun; vfun; module VFun; VBlock; module VBlock; _⨾_; jmp; brt; ret; leave; vmov; vld; vst; vaddr; valloc; vfree; vlit; vtag; vcode; vop; vnz; vcall; vcallc; vfreec; module Step)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (needC; needB; needOp; module Lowering; module ProgramV; cellW; muLay; flatK?)
 open import Once.LinCore.Image.Universe fmt bw using (allK; univ; module ProgramW; module In; Univ; module Univ; cty)
@@ -70,6 +71,7 @@ open import Once.LinCore.CoreOpt.Recognise.Table fmt using (isOp; isOp-inv)
 open import Once.LinCore.CoreOpt.IsAdd fmt using (IsAdd; add-01; add-10)
 open import Once.LinCore.VCode.Layers fmt ans bw using (locOf)
 import Once.LinCore.VCode.Compile.Emit
+import Once.LinCore.VCode.Image.FunctionsWalk
 import Once.LinCore.VCode.Machine.FrameCoversCode
 import Once.LinCore.VCode.Sim.Relation
 import Once.LinCore.VCode.Sim.Base.MainEnd
@@ -82,8 +84,9 @@ import Once.LinCore.VCode.Arm.Monoid.Loop
 -- ★ o-fr: the emission's sizing covers a made function's reservation
 ------------------------------------------------------------------------
 
-module Fr (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) where
-  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (sizeC; sizeBs; sizeF; bufOf; frOf; bufI; maxN)
+module Fr (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (free : EntryId → Bool) where
+  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (sizeC; sizeBs; sizeF; bufOf; bufI; maxN)
+  open Once.LinCore.VCode.Compile.Emit.Emit.Prog fmt ldConst k ro free using (frOf)
 
   private
     if-le : ∀ (b : Bool) a r → (if b then suc a else 0) ≤ suc (a + r)
@@ -149,8 +152,13 @@ module Fr (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps
       ≤-trans (needC-le (VFun.entry g))
         (s≤s (≤-trans (m≤n⊔m (length (VFun.params g)) (proj₂ (sizeC (VFun.entry g)))) (acc-le (VFun.blocks g) (acc₀ g))))
 
+    -- the buffer's slot and the save slot, in the frame's need, and so in the rounded frame
+    buf-le : ∀ g → suc (bufOf g) ≤ frOf g
+    buf-le g = ≤-trans (m≤m+n (suc (bufOf g)) _)
+                       (Once.LinCore.VCode.Compile.FrameSize.round-≥ (Once.LinCore.VCode.Compile.Emit.Emit.Prog.alignOf fmt ldConst k ro free g) (VFun.retw g) _)
+
     top-le : ∀ g → suc (proj₂ (sizeF g)) ≤ frOf g
-    top-le g = ≤-trans (s≤s (m≤n⊔m 1 (proj₂ (sizeF g)))) (m≤m+n (suc (bufOf g)) _)
+    top-le g = ≤-trans (s≤s (m≤n⊔m 1 (proj₂ (sizeF g)))) (buf-le g)
 
   -- ★ (D541/D736) a function made as VLower makes it (`VCode.Machine.FrameCoversCode.Made`, unfolded): the emission's frame covers its reservation
   made-frOf : ∀ g → VFun.frame g ≡ 1 ⊔ (needC (VFun.entry g) ⊔ needB (VFun.blocks g)) → VFun.frame g ≤ frOf g
@@ -160,13 +168,13 @@ module Fr (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps
 
   -- every emitted frame has the buffer's slot and the save slot: two at least
   frOf-2 : ∀ g → 2 ≤ frOf g
-  frOf-2 g = ≤-trans (s≤s (m≤m⊔n 1 (proj₂ (sizeF g)))) (m≤m+n (suc (bufOf g)) _)
+  frOf-2 g = ≤-trans (s≤s (m≤m⊔n 1 (proj₂ (sizeF g)))) (buf-le g)
 
   -- ★ `Owed.o-fr` as stated (every function, made or not) is FALSE at `frOf`: the emission's sizing
   -- reads the code, not the field `VFun.frame`; a function whose field exceeds it is a counterexample
   private
     g-at : ℕ → VFun ℕ
-    g-at N = vfun (e-fn (nameOf 0)) N [] leave []
+    g-at N = vfun (e-fn (nameOf 0)) N [] leave [] 1
 
     fr-same : ∀ N → frOf (g-at N) ≡ frOf (g-at 0)
     fr-same N = refl
@@ -182,79 +190,12 @@ module Made {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) where
   open ProgramW ds f (univ ds f) refl using (U; ncty; blocks-all)
   open ProgramV ds f (univ ds f) refl using (funsOf; mainV)
-  open Lowering U ncty using (mkFun; lowBlock; monoidFoldFun; monoidFoldOr; lentFoldFun; lentFoldOr; blockFun; tramp; tfun; trampCm; trampFm)
   open In U using (BIn)
   open Once.LinCore.VCode.Machine.FrameCoversCode.F fmt bw {FS} ldConst fr using (Made)
 
-  made-mk : ∀ x ps r → Made (mkFun x ps r)
-  made-mk x ps r = refl
-
-  made-low : ∀ {σ} j (κ : Key σ) ev → Made (lowBlock j κ ev)
-  made-low {bsig nothing A B}  j κ ev = refl
-  made-low {bsig (just E) A B} j κ ev = refl
-
-  made-sum : ∀ j wE wC r → Made (monoidFoldFun j wE wC r)
-  made-sum j wE wC (mfold c g s h) = refl
-  made-sum j wE wC (mcase c z)     = refl
-
-  made-or : ∀ {Γ′} (ds′ : Defs Γ′) j F {E A} {pa : SrcPath} alg ev (m : Maybe _) → Made (monoidFoldOr ds′ j F {E} {A} {pa} alg ev m)
-  made-or ds′ j F {E} alg ev (just r) = made-sum j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) r
-  made-or ds′ j F {pa = pa} alg ev nothing  = made-low j (kfold {at = pa} ds′ F alg) ev
-
-  -- (T3b S6b) the lent arms
-  made-lent : ∀ j wE r → Made (lentFoldFun j wE r)
-  made-lent j wE (mfold c g s h) = refl
-  made-lent j wE (mcase c z)     = refl
-
-  made-lor : ∀ {Γ′} (ds′ : Defs Γ′) j F {E A} {pa : SrcPath} p alg ev (m : Maybe _) → Made (lentFoldOr ds′ j F {E} {A} {pa} p alg ev m)
-  made-lor ds′ j F {E} p alg ev (just r) = made-lent j (wsz E) r
-  made-lor ds′ j F {pa = pa} p alg ev nothing  = made-low j (kbfold {at = pa} ds′ F p alg) ev
-
-  made-block : ∀ {σ} j (κ : Key σ) ev → Made (blockFun j κ ev)
-  made-block j (kfold ds′ F alg) ev       = made-or ds′ j F alg ev (monoidFold? ds′ F alg)
-  made-block j κ@(kbody1 _ _ _) ev        = made-low j κ ev
-  made-block j κ@(kbodyω _ _ _) ev        = made-low j κ ev
-  made-block j (kbfold ds′ F p alg) ev    = made-lor ds′ j F p alg ev (lentRead ds′ F alg)
-  made-block j κ@(kobs _ _ _) ev          = made-low j κ ev
-  made-block j κ@(kcopy _) ev             = made-low j κ ev
-  made-block j κ@(kfree _) ev             = made-low j κ ev
-  made-block j κ@(ktr1 _ _ _) ev          = made-low j κ ev
-  made-block j κ@(ktrω _ _ _) ev          = made-low j κ ev
-  made-block j κ@(ktro _ _ _) ev          = made-low j κ ev
-  made-block j κ@(ktrc _ _) ev            = made-low j κ ev
-  made-block j κ@(ktrf _ _) ev            = made-low j κ ev
-
-  private
-    all-if : ∀ (b : Bool) {xs : List (VFun ℕ)} → All Made xs → All Made (if b then xs else [])
-    all-if true  a = a
-    all-if false a = []
-
-  -- (G1) a cell's copy or free trampoline, its type flat or not
-  made-trC : ∀ j T₀ m → Made (trampCm j T₀ m)
-  made-trC j T₀ nothing  = refl
-  made-trC j T₀ (just _) = refl
-
-  made-trF : ∀ j T₀ m → Made (trampFm j T₀ m)
-  made-trF j T₀ nothing  = refl
-  made-trF j T₀ (just _) = refl
-
-  made-tramp : ∀ {σ} j (κ : Key σ) → All Made (tramp j κ)
-  made-tramp j (kbody1 _ _ _)   = refl ∷ []
-  made-tramp j (kbodyω _ _ _)   = refl ∷ []
-  made-tramp j (kobs _ _ _)     = refl ∷ []
-  made-tramp j (kcopy T₀)       = all-if _ (made-trC j T₀ (flatK? (kcopy T₀)) ∷ [])
-  made-tramp j (kfree T₀)       = all-if _ (made-trF j T₀ (flatK? (kfree T₀)) ∷ [])
-  made-tramp j (kfold _ _ _)    = []
-  made-tramp j (kbfold _ _ _ _) = []
-  made-tramp j (ktr1 _ _ _)     = []
-  made-tramp j (ktrω _ _ _)     = []
-  made-tramp j (ktro _ _ _)     = []
-  made-tramp j (ktrc _ _)       = []
-  made-tramp j (ktrf _ _)       = []
-
+  -- (the walk over the program's functions: `VCode.Image.FunctionsWalk`)
   made-funs : ∀ ks (es : All BIn ks) j → All Made (funsOf ks es j)
-  made-funs []             []       j = []
-  made-funs ((σ , κ) ∷ ks) (e ∷ es) j = made-block j κ e ∷ ++⁺ (made-tramp j κ) (made-funs ks es (suc j))
+  made-funs = Once.LinCore.VCode.Image.FunctionsWalk.Walk.q-funs fmt bw ds f Made (λ _ _ _ _ → refl)
 
   -- ★★ o-made, at `Pv = VCode.Lowering.FindFunction.FB.Prog` (= `mainV ∷ funsOf (allK U) blocks-all 0`)
   made-prog : All Made (mainV ∷ funsOf (allK U) blocks-all 0)
@@ -277,7 +218,7 @@ module Start {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   -- master's start (`Start.StartR.start-fs`): outside every frame, nothing in the heap or the log,
   -- the heap counter past the one ref master reserves
   start-fs : FlatState
-  start-fs = mkFlat (mkLocState entry-regs (λ _ _ → nothing) (λ _ → nothing) false [] false false)
+  start-fs = mkFlat (mkLocState entry-regs (λ _ _ → nothing) (λ _ → nothing) false [] false false (λ _ → false))
                     (mkAllocState entry-frame [] 0 0 1 (λ _ → 0) (λ _ → false)) 0
 
   -- the emission's first instruction (`VCode.Compile.Emit.Emit.progC`: `c-start (frOf mainF) start-stack-words`), at the sizing

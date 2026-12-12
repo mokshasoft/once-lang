@@ -51,6 +51,7 @@ open import Once.LinCore.Image.Universe fmt bw
 open import Once.LinCore.Lower fmt bw using (nameOf; tl; idx; lentW; cmpOf; opSig; inMem)
 import Once.Arith.SigOp.Compare
 open import Once.LinCore.VCode.Syntax fmt
+import Once.LinCore.VCode.Compile.FreeFunctions
 open import Once.LinCore.CoreOpt.Rewrite fmt using (wordsOnly)
 open import Once.LinCore.CoreOpt.Recognise.Entry using (Gen; g-head; g-lit)
 open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (MonoidFold; mfold; mcase; monoidFold?; monoidWhy; lent-no-arm)
@@ -674,9 +675,13 @@ module Lowering (U : Univ)
   -- 4. ★ FUNCTIONS: a key's block, a cell's trampoline
   ----------------------------------------------------------------------
 
-  -- a function from its entry code and the builder's blocks
+  -- a function from its entry code and the builder's blocks, entered `w` words below an aligned stack pointer…
+  mkFunW : ℕ → EntryId → Nm → VCode ℕ × St → VFun ℕ
+  mkFunW w x ps r = vfun x (1 ⊔ (needC (proj₁ r) ⊔ needB (St.blks (proj₂ r)))) ps (proj₁ r) (St.blks (proj₂ r)) w
+
+  -- …by a call: its return word
   mkFun : EntryId → Nm → VCode ℕ × St → VFun ℕ
-  mkFun x ps r = vfun x (1 ⊔ (needC (proj₁ r) ⊔ needB (St.blks (proj₂ r)))) ps (proj₁ r) (St.blks (proj₂ r))
+  mkFun = mkFunW 1
 
   st₀ : St
   st₀ = st 0 []
@@ -1011,8 +1016,22 @@ module ProgramV {Γ} (ds : Defs Γ) (f : LTm Γ One One) (V : Univ) (eV : univ d
 
   -- main, under a name no block has (`Lower.Program′W.j₀`)
   mainV : VFun ℕ
-  mainV = mkFun (e-fn (nameOf (length (allK U)))) []
+  -- (the Host starts it: no return word)
+  mainV = mkFunW 0 (e-fn (nameOf (length (allK U)))) []
                 (lowC (([] ∷ []) ∥ₙ ([] ∷ [])) (compᴵ ds f {[]} {[]} end) (start-in {[]} {[]} tt) (λ _ σ → leave , σ) st₀)
 
   vprog : List (VFun ℕ)
   vprog = funsOf (allK U) blocks-all 0
+
+  -- ★ plan 0.111: the program's free functions, whose frames are not rounded (`VCode.Compile.FreeFunctions`).
+  -- (opaque: a proof compares it by name, never by evaluating the search over the program, D700)
+  opaque
+    freeFns : EntryId → Bool
+    freeFns = Once.LinCore.VCode.Compile.FreeFunctions.freeSet fmt mainV vprog
+
+  -- …valid over the program: no free function reaches an external call, main is not free
+  opaque
+    unfolding freeFns
+
+    freeFns-valid : Once.LinCore.VCode.Compile.FreeFunctions.valid fmt freeFns mainV vprog ≡ true
+    freeFns-valid = Once.LinCore.VCode.Compile.FreeFunctions.valid-freeSet fmt mainV vprog

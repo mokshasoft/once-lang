@@ -19,29 +19,31 @@
 open import Once.Spec.Name using (CanonicalName)
 open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
 open import Data.Nat.Base using (ℕ)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; subst)
 
 module Once.LinCore.VCode.Image.Emitted (o : CanonicalName) (FS : FrameSemantics) (slot-size : ℕ)
                                 (word-eq : FrameSemantics.frame-word FS ≡ slot-size) where
 
-open import Data.Bool.Base using (true)
+open import Data.Bool.Base using (Bool; true; false)
+open import Once.CCC.Label using (EntryId)
 open import Data.List using (List)
 open import Data.List.Relation.Unary.All using (All)
 open import Once.CCC.Machine.SMCore using (AbstractInstr; RegOps)
 open import Once.LinCore.Core.FlatTypes using (Lit)
 open import Once.CCC.FrameSemantics using (fs-numerics)
-open import Once.LinCore.VCode.Syntax (fs-numerics FS) using (VFun)
+open import Once.LinCore.VCode.Syntax (fs-numerics FS) using (VFun; module VFun)
 open import Once.LinCore.VCode.Check.Soundness (fs-numerics FS) using (targetsF; callsF)
 open import Once.LinCore.VCode.Image.EveryInstruction (fs-numerics FS) {FS} using (AllF)
 open import Once.LinCore.VCode.Image.EmittedFields (fs-numerics FS) {FS} using (LdC; SzI; TgI; CodeP; module E)
 open import Once.LinCore.VCode.Image.Guarded (fs-numerics FS) {FS} using (module G)
+open import Once.CCC.Machine.LeafPoints {FS} using (Leaves)
 import Once.LinCore.VCode.Compile.Emit
 import Once.Adequacy.ArchCorrectness.FlatCore.RunContext
 
-module Em (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) where
-  open Once.LinCore.VCode.Compile.Emit.Emit (fs-numerics FS) ldConst k ro using (progC; frOf)
-  module EE = E ldConst ld k ro
-  module GG = G ldConst ld k ro
+module Em (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) (free : EntryId → Bool) where
+  open Once.LinCore.VCode.Compile.Emit.Emit.Prog (fs-numerics FS) ldConst k ro free using (progC; frOf)
+  module EE = E ldConst ld k ro free
+  module GG = G ldConst ld k ro free
 
   -- ★ the VCode's facts `Emitted` reads, per function
   record VFacts (VP : List (VFun ℕ)) (f : VFun ℕ) : Set where
@@ -65,9 +67,10 @@ module Em (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k 
     cd = Data.List.Relation.Unary.All.map VFacts.codes
 
   -- ★★ the emitted program's `Emitted`
-  emitted : ∀ mainF VP → VFacts VP mainF → All (VFacts VP) VP
+  emitted : ∀ mainF VP → Leaves (FrameSemantics.frame-align FS) (progC mainF VP)
+          → VFacts VP mainF → All (VFacts VP) VP
           → Once.Adequacy.ArchCorrectness.FlatCore.RunContext.Emitted o FS slot-size word-eq (progC mainF VP)
-  emitted mainF VP fm fs = record
+  emitted mainF VP lv fm fs = record
     { em-budget = frOf mainF
     ; em-zero   = EE.em-zero mainF VP
     ; em-start  = EE.em-start mainF VP
@@ -76,4 +79,5 @@ module Em (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k 
     ; em-tags   = EE.em-tags mainF VP (VFacts.tags fm) (tgs fs)
     ; em-calls  = EE.em-calls mainF VP (VFacts.calls fm) (cl fs)
     ; em-code   = EE.em-code mainF VP (VFacts.codes fm) (cd fs)
-    ; em-guard  = GG.em-guard mainF VP (VFacts.targets fm) (tg fs) }
+    ; em-guard  = GG.em-guard mainF VP (VFacts.targets fm) (tg fs)
+    ; em-leaves = lv }

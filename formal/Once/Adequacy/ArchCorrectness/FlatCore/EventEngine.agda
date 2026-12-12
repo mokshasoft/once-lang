@@ -33,8 +33,10 @@
 
 open import Data.Nat.Base using (ℕ; zero; suc; _+_; _*_; _≤_; _<_; NonZero; _≡ᵇ_)
 open import Data.Bool.Base using (Bool; true; false)
+import Data.Maybe.Relation.Unary.All
 open import Data.Maybe.Base using (Maybe; just; nothing)
-open import Data.List.Base using (List; []; _++_; drop)
+open import Data.List.Base using (List; []; _∷_; _++_; drop; length)
+open import Data.List.Properties using (++-assoc)
 open import Once.IR.Semantics.Out using (stop; _▹_)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
@@ -79,6 +81,7 @@ module Once.Adequacy.ArchCorrectness.FlatCore.EventEngine
 open EI.Emitter   {FS} {Reg} E
 open EI.Machine   {FS} {Reg} {E} M
 open EI.TraceLoop {FS} {Reg} {E} {M} T
+open EI FS Reg using (Moves; moves-none; moves-one)
 
 open import Data.Product.Base using (Σ; _,_; _×_; proj₁; proj₂)
 open import Once.Type using (fits-int; fits-float)
@@ -97,8 +100,8 @@ module FlatComposition = Once.Adequacy.ArchCorrectness.FlatCore.FlatComposition 
        mfetch mfetch-nil mfetch-zero mfetch-suc
        is-label? mk-label find-label-go find-label-nil skip-law
        label-hit label-miss headView
-  using (blk-len; blk-off; drop-compile; fetch-block-2nd; fetch-block-head; fetch-drop
-        ; find-thunk-corr)
+  using (blk-len; blk-off; drop-compile; fetch-block-2nd; fetch-block-head; fetch-block-nth; fetch-drop
+        ; find-thunk-corr; drop-len-++)
 open FlatComposition
 
 import Once.Adequacy.ArchCorrectness.FlatCore.CompiledCorrespondence
@@ -138,13 +141,16 @@ module RT = Core.RunTrace State (List Instr) Instr Payload
                           xhalted xpc mfetch mexecInstr matchCall ret-call dispatchArith
   using (ArithEnv; EvExtractor; run-events; run-events-arith; run-events-exhausted
         ; run-events-external; run-events-fetch-none; run-events-halted; run-events-leave
-        ; run-events-noncall)
+        ; run-events-noncall; run-events-ret)
 
 -- unqualified, as `CompiledCorrespondence` imports it: `halted`/`regs`/… are
 -- `LocState` fields that `Machine.Flat` itself picks up this way.
 -- (`hiding (Instr)`: the abstract machine has an `Instr` of its own, and this
 -- module's `Instr` is the CONCRETE one.)
 open import Once.CCC.Machine.SMCore hiding (Instr)
+import Data.Nat.Base
+import Once.Spec.Numerics
+import Once.CCC.FrameSemantics
 open AllocState using (next-heap-ref)
 open LocState using (halted; regs)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
@@ -278,7 +284,7 @@ block-run-exec ev env h (suc L) rest cprog s {s'} eq hs' = go-h (xhalted s) refl
 ------------------------------------------------------------------------
 open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
 open FlatEventTrace {FS} using (flat-events; event-of; flat-ctrls; ctrl-of; ctrl-≤1)
-open import Data.Nat.Properties using (≤-trans; ≤-reflexive; +-identityʳ; ≤-refl)
+open import Data.Nat.Properties using (≤-trans; ≤-reflexive; +-identityʳ; ≤-refl; +-suc)
 open import Once.CCC.Codegen.StackDepth using (sigop-need)
 open import Data.Nat.Base using (s≤s; z≤n)
 
@@ -304,11 +310,12 @@ events-running-end {hv} n ev env lg prog fs s cc wf h ftq =
 -- PC-ALIGNMENT AT A SIGOP: the concrete pc fetches the compiled head of
 -- `instr-sigop si`, which is exactly its one call-by-symbol.
 sigop-concrete-fetch : ∀ {hv : HeapView} prog fs s {A B} (si : SigOpInfo A B)
+                     → Internal (sem si)
                      → CompiledCorr hv prog fs s
                      → fetch prog (fpc fs) ≡ just (instr-sigop si)
                      → mfetch (compile-trace prog) (xpc s)
                          ≡ just (sigop-call (once-symbol-path (SigOpInfo.name si)))
-sigop-concrete-fetch prog fs s si cc ftq =
+sigop-concrete-fetch prog fs s si int cc ftq =
   trans (cong (mfetch (compile-trace prog)) (pc-off cc))
   (trans (fetch-drop (compile-trace prog) (blk-off prog (fpc fs)))
   (trans (cong (λ z → mfetch z 0) (drop-compile prog (fpc fs)))
@@ -316,7 +323,7 @@ sigop-concrete-fetch prog fs s si cc ftq =
                (fetch-just-drop prog (fpc fs) (instr-sigop si) ftq))
   (trans (cong (λ z → mfetch z 0) (ct-cons (instr-sigop si) (drop (suc (fpc fs)) prog)))
   (trans (cong (λ z → mfetch (z ++ compile-trace (drop (suc (fpc fs)) prog)) 0)
-               (sigop-lowering si))
+               (sigop-lowering si int))
          (mfetch-zero (sigop-call (once-symbol-path (SigOpInfo.name si)))
                       (compile-trace (drop (suc (fpc fs)) prog))))))))
 
@@ -339,43 +346,99 @@ leave-concrete-fetch prog fs s cc ftq =
 -- ARITH (Pure) SigOp: the emitted call is fetched, matched, and dispatched to
 -- the arith block with NO event — mirroring `flat-events`' [] for a Pure SigOp.
 sigop-run-arith : ∀ {hv : HeapView} ev env lg n prog fs s {A B} (si : SigOpInfo A B) (pl : Payload)
+                → Internal (sem si)
                 → CompiledCorr hv prog fs s → halted (floc fs) ≡ false
                 → fetch prog (fpc fs) ≡ just (instr-sigop si)
                 → env (once-symbol-path (SigOpInfo.name si)) ≡ just pl
                 → RT.run-events ev env lg (suc n) (compile-trace prog) s
                     ≡ RT.run-events ev env lg n (compile-trace prog) (dispatchArith pl s)
-sigop-run-arith ev env lg n prog fs s si pl cc h ftq env-eq =
+sigop-run-arith ev env lg n prog fs s si pl int cc h ftq env-eq =
   RT.run-events-arith ev env lg n (compile-trace prog) s
     (sigop-call (once-symbol-path (SigOpInfo.name si)))
     (once-symbol-path (SigOpInfo.name si)) pl
     (trans (CFC.FlatCorr.halt-eq (dataCorr cc)) h)
-    (sigop-concrete-fetch prog fs s si cc ftq)
+    (sigop-concrete-fetch prog fs s si int cc ftq)
     (sigop-matchCall (once-symbol-path (SigOpInfo.name si)))
     (λ q → leave≢osp (SigOpInfo.name si) (sym q))
     (λ q → exhausted≢osp (SigOpInfo.name si) (sym q))
     env-eq
 
--- EXTERNAL SigOp: the same fetch and match, but the env has no block for the
--- symbol, so the loop EMITS `ev lbl s` and continues from where the call
--- returns — the world's answer in place (plan 0.105), the log grown by it.
+------------------------------------------------------------------------
+-- plan 0.111 S2.1 (D769): THE MOVES BEFORE AN EXTERNAL CALL (`ext-setup`) run
+-- as ordinary steps and emit nothing; the call is then at `ext-pre si s`.
+------------------------------------------------------------------------
+moves-pc : ∀ {P xs s s′} → Moves matchCall (mexecInstr P) xhalted xpc xs s s′
+         → xpc s′ ≡ xpc s + length xs
+moves-pc {s = s} moves-none = sym (+-identityʳ (xpc s))
+moves-pc {xs = x ∷ xs} {s = s} (moves-one _ _ _ pc₁ mv) =
+  trans (moves-pc mv) (trans (cong (_+ length xs) pc₁) (sym (+-suc (xpc s) (length xs))))
+
+moves-halted : ∀ {P xs s s′} → Moves matchCall (mexecInstr P) xhalted xpc xs s s′
+             → xhalted s ≡ false → xhalted s′ ≡ false
+moves-halted moves-none h = h
+moves-halted (moves-one _ _ h₁ _ mv) _ = moves-halted mv h₁
+
+moves-run : ∀ ev env lg n (P xs Q : List Instr) s s′
+          → Moves matchCall (mexecInstr P) xhalted xpc xs s s′
+          → xhalted s ≡ false
+          → (∀ k → mfetch P (xpc s + k) ≡ mfetch (drop k (xs ++ Q)) zero)
+          → RT.run-events ev env lg (length xs + n) P s ≡ RT.run-events ev env lg n P s′
+moves-run ev env lg n P [] Q s .s moves-none h f = refl
+moves-run ev env lg n P (x ∷ xs) Q s s′ (moves-one {s₁ = s₁} mc ex h₁ pc₁ mv) h f =
+  trans (RT.run-events-noncall ev env lg (length xs + n) P s x h
+           (trans (cong (mfetch P) (sym (+-identityʳ (xpc s))))
+                  (trans (f zero) (mfetch-zero x (xs ++ Q))))
+           mc ex)
+        (moves-run ev env lg n P xs Q s₁ s′ mv h₁
+           (λ k → trans (cong (mfetch P) (trans (cong (_+ k) pc₁) (sym (+-suc (xpc s) k)))) (f (suc k))))
+
+-- the external block's instructions, from the concrete pc on
+ext-concrete-fetch : ∀ {hv : HeapView} prog fs s {A B} (si : SigOpInfo A B)
+                   → External (sem si)
+                   → CompiledCorr hv prog fs s
+                   → fetch prog (fpc fs) ≡ just (instr-sigop si)
+                   → ∀ k → mfetch (compile-trace prog) (xpc s + k)
+                           ≡ mfetch (drop k (ext-setup si ++ (sigop-call (once-symbol-path (SigOpInfo.name si))
+                                                ∷ compile-trace (drop (suc (fpc fs)) prog)))) zero
+ext-concrete-fetch prog fs s si ext cc ftq k =
+  trans (cong (λ z → mfetch (compile-trace prog) (z + k)) (pc-off cc))
+  (trans (fetch-block-nth prog (fpc fs) k (instr-sigop si) ftq)
+  (trans (cong (λ z → mfetch (drop k (z ++ compile-trace (drop (suc (fpc fs)) prog))) zero) (sigop-lowering-ext si ext))
+         (cong (λ z → mfetch (drop k z) zero)
+               (++-assoc (ext-setup si) (sigop-call (once-symbol-path (SigOpInfo.name si)) ∷ [])
+                         (compile-trace (drop (suc (fpc fs)) prog))))))
+
+-- EXTERNAL SigOp: the moves, then the same fetch and match, but the env has no
+-- block for the symbol, so the loop EMITS `ev lbl s₁` (at the call, past the
+-- moves) and continues from where the call returns — the world's answer in
+-- place (plan 0.105), the log grown by it.
 sigop-run-external : ∀ {hv : HeapView} ev env lg n prog fs s {A B} (si : SigOpInfo A B)
+                   → External (sem si)
                    → CompiledCorr hv prog fs s → halted (floc fs) ≡ false
                    → fetch prog (fpc fs) ≡ just (instr-sigop si)
                    → env (once-symbol-path (SigOpInfo.name si)) ≡ nothing
-                   → RT.run-events ev env lg (suc n) (compile-trace prog) s
-                       ≡ ev (once-symbol-path (SigOpInfo.name si)) s
-                         ▹ RT.run-events ev env (lg ++ ev (once-symbol-path (SigOpInfo.name si)) s) n
-                              (compile-trace prog) (ret-call lg (once-symbol-path (SigOpInfo.name si)) s)
-sigop-run-external ev env lg n prog fs s si cc h ftq env-eq =
-  RT.run-events-external ev env lg n (compile-trace prog) s
+                   → RT.run-events ev env lg (length (ext-setup si) + suc n) (compile-trace prog) s
+                       ≡ ev (once-symbol-path (SigOpInfo.name si)) (ext-pre si s)
+                         ▹ RT.run-events-ret ev env (lg ++ ev (once-symbol-path (SigOpInfo.name si)) (ext-pre si s)) n
+                              (compile-trace prog) (ret-call lg (once-symbol-path (SigOpInfo.name si)) (ext-pre si s))
+sigop-run-external ev env lg n prog fs s si ext cc h ftq env-eq =
+  trans (moves-run ev env lg (suc n) (compile-trace prog) (ext-setup si) rest s (ext-pre si s) mv hs
+           (ext-concrete-fetch prog fs s si ext cc ftq))
+  (RT.run-events-external ev env lg n (compile-trace prog) (ext-pre si s)
     (sigop-call (once-symbol-path (SigOpInfo.name si)))
     (once-symbol-path (SigOpInfo.name si))
-    (trans (CFC.FlatCorr.halt-eq (dataCorr cc)) h)
-    (sigop-concrete-fetch prog fs s si cc ftq)
+    (moves-halted mv hs)
+    (trans (cong (mfetch (compile-trace prog)) (moves-pc mv))
+    (trans (ext-concrete-fetch prog fs s si ext cc ftq (length (ext-setup si)))
+    (trans (cong (λ z → mfetch z zero) (drop-len-++ (ext-setup si) rest))
+           (mfetch-zero (sigop-call (once-symbol-path (SigOpInfo.name si))) (compile-trace (drop (suc (fpc fs)) prog))))))
     (sigop-matchCall (once-symbol-path (SigOpInfo.name si)))
     (λ q → leave≢osp (SigOpInfo.name si) (sym q))
     (λ q → exhausted≢osp (SigOpInfo.name si) (sym q))
-    env-eq
+    env-eq)
+  where hs = trans (CFC.FlatCorr.halt-eq (dataCorr cc)) h
+        rest = sigop-call (once-symbol-path (SigOpInfo.name si)) ∷ compile-trace (drop (suc (fpc fs)) prog)
+        mv = ext-moves si (compile-trace prog) s hs
 
 -- A Pure SigOp emits no event (the extractor's Pure branch is []).
 event-of-pure : ∀ {A B} (si : SigOpInfo A B) fs → effect si ≡ Pure
@@ -577,14 +640,9 @@ record Supply : Set₁ where
     -- only that a frame base is a word — a stack address, in the platform's
     -- address space (`RuntimeContract.in-space`):
     frame-range : ∀ (f : FrameSemantics.Frame FS) → FrameSemantics.frame-base FS f < modulus
-    -- …and the one VALUE fact: the Int word `out-nz` tests is a word. The
-    -- premise `…ResourceBounds.RegRange` now says only this (D765; its proof is
-    -- the flat run's word invariant, the external step's half plan 0.111 S3).
-    out-range : ∀ {hv : HeapView} prog fs s → RunAt prog fs
-             → CompiledCorr hv prog fs s
-             → halted (floc fs) ≡ false
-             → fetch prog (fpc fs) ≡ just (instr-reg-op out-nz)
-             → rreg s out-reg < modulus
+    -- …and a word is a register's (D773: that the Int `out-nz` tests is a word is
+    -- the flat machine's gate, `SMCore.nz-gate`; it was the premise `RegRange`)
+    mod-eq : 2 Data.Nat.Base.^ Once.Spec.Numerics.TargetNum.int-bits (Once.CCC.FrameSemantics.fs-numerics FS) ≡ modulus
     -- THE LITERAL SEAM: an emitted immediate fits in a machine word.
     tag-fits : ∀ {hv : HeapView} prog fs s n r → RunAt prog fs
             → CompiledCorr hv prog fs s
@@ -624,12 +682,18 @@ record Supply : Set₁ where
                            → External (sem si)
                            → CompiledCorr hv prog fs s
                            → fetch prog (fpc fs) ≡ just (instr-sigop si)
+                           -- plan 0.111 S4 (c): the room the check left for the callee's
+                           -- window, and the run has not stopped
+                           → CFC.HeapView.hfront hv + slots (sigop-need si) ≤ rreg s sp-reg
+                           → LocState.halted (floc fs) ≡ false
+                           -- plan 0.111 S2.1 (D769): read at the call, past the
+                           -- moves into the convention's registers (`ext-pre`)
                            → (env (once-symbol-path (SigOpInfo.name si)) ≡ nothing)
-                             × (ev (once-symbol-path (SigOpInfo.name si)) s
+                             × (ev (once-symbol-path (SigOpInfo.name si)) (ext-pre si s)
                                  ≡ event-of (instr-sigop si) fs)
                              -- plan 0.105: at the call's return, with the world's
                              -- answer in place — answered at the FLAT log, which the
                              -- binary's log equals (`events-agree` runs from it).
-                             × CompiledCorr hv prog (flat-exec-instr (instr-sigop si) prog fs)
-                                 (ret-call (LocState.ev-log (floc fs)) (once-symbol-path (SigOpInfo.name si)) s)
+                             × Data.Maybe.Relation.Unary.All.All (CompiledCorr hv prog (flat-exec-instr (instr-sigop si) prog fs))
+                                 (ret-call (LocState.ev-log (floc fs)) (once-symbol-path (SigOpInfo.name si)) (ext-pre si s))
 -- The dispatch opens `Supply` at its own `sup`.

@@ -3,13 +3,34 @@
 #
 # riscv64 implementation of `I.Test.Emit` — the OBSERVABLE test interpretation.
 #
-# Once RV64 convention: the argument arrives in Input1 (t0), NOT a0. The shipped
-# nop `Strata/Interpretations/Test/Emit.riscv64` says a0 in its comment; that is
-# wrong, and it never showed because a nop reads nothing. The emitted call
-# sequence is `ld a0, 8(t0)` / `mv t0, a0` / `call emitF` — the value is in t0.
+# The argument arrives in a0, the convention's argument register
+# (`Once.Target.RiscV64.ABI.lp64-riscv64`, D767); the caller moves it there
+# from Input1 (t0) before the call (plan 0.111 S2.1, D769).
 #
-# Both routines preserve every role register (t0, s1 clos, s2 heap, s3 scratch,
-# s4 count) and return Unit (0) in Output (a0).
+# Both routines preserve the callee-saved registers and return Unit (0) in a0.
+#
+# A WORST-CASE conforming callee (plan 0.111 S5, D769): before returning, both
+# overwrite every caller-saved register the convention leaves unspecified after
+# a call (t0-t6, a1-a7) with a marker. An emitter that kept a live value in one
+# of them across an external call (Input1 = t0 included) makes a trace or exit
+# test go red here; a stub that preserved them hid it.
+
+.macro WORST_CASE_CALLEE
+    li      t0, 0x5eed0001
+    li      t1, 0x5eed0002
+    li      t2, 0x5eed0003
+    li      t3, 0x5eed0004
+    li      t4, 0x5eed0005
+    li      t5, 0x5eed0006
+    li      t6, 0x5eed0007
+    li      a1, 0x5eed0011
+    li      a2, 0x5eed0012
+    li      a3, 0x5eed0013
+    li      a4, 0x5eed0014
+    li      a5, 0x5eed0015
+    li      a6, 0x5eed0016
+    li      a7, 0x5eed0017
+.endm
 
 .text
 
@@ -24,7 +45,7 @@ emit:
     sd      a1, 0(sp)
     sd      a2, 8(sp)
     sd      a7, 16(sp)
-    sd      t0, 24(sp)          # the whole machine word, little-endian
+    sd      a0, 24(sp)          # the whole machine word, little-endian
     li      a0, 1               # fd = stdout
     addi    a1, sp, 24          # buf
     li      a2, 8               # count (the whole word)
@@ -35,6 +56,7 @@ emit:
     ld      a7, 16(sp)
     addi    sp, sp, 32
     li      a0, 0               # return Unit (0)
+    WORST_CASE_CALLEE
     ret
 .size emit, .-emit
 
@@ -50,15 +72,14 @@ emitF:
     sd      a1, 0(sp)
     sd      a2, 8(sp)
     sd      a7, 16(sp)
-    slli    a0, t0, 1
-    srli    a0, a0, 1           # the magnitude bits
+    sd      a0, 24(sp)          # the word, as passed
+    slli    a1, a0, 1
+    srli    a1, a1, 1           # the magnitude bits
     li      a2, 0x7ff0000000000000
-    bgtu    a0, a2, 1f          # above +inf's pattern: a NaN
-    mv      a0, t0
-    j       2f
-1:  li      a0, 0x7ff8000000000000   # THE NaN's encoding
-2:  sd      a0, 24(sp)          # the word, little-endian in memory
-    li      a0, 1               # fd = stdout
+    bleu    a1, a2, 2f          # not above +inf's pattern: no NaN
+    li      a0, 0x7ff8000000000000   # a NaN: THE NaN's encoding
+    sd      a0, 24(sp)          # the word, little-endian in memory
+2:  li      a0, 1               # fd = stdout
     addi    a1, sp, 24          # buf
     li      a2, 8               # count (the whole word)
     li      a7, 64              # SYS_write
@@ -68,5 +89,6 @@ emitF:
     ld      a7, 16(sp)
     addi    sp, sp, 32
     li      a0, 0
+    WORST_CASE_CALLEE
     ret
 .size emitF, .-emitF

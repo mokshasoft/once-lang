@@ -10,7 +10,7 @@
 -- gates `Compile.checkModule`) of a program is the register lowering's file
 -- of its INLINED sources (`Inline.Defs.inlineDefs all`, every size/speed
 -- setting: the pass at the decider `choose all`, by definition) at their
--- main (`ProgV.core-is`); a library's is the empty file. So:
+-- main (`CertifiedFile.ProgV.core-is`); a library's is the empty file. So:
 --   * the bridge's facts hold at the inlined sources
 --     (`LinCore.Inline.Bridged.At.bridged`, for every decider);
 --   * the arch's first-cata theorem (`VCodeCorrect.<arch>.File.At.file-tr`,
@@ -70,9 +70,11 @@ open import Once.CCC.FrameSemantics using (fs-numerics; module FrameSemantics)
 open import Once.CCC.Codegen.AllocExpandClasses using (Alloc)
 open import Once.Adequacy.ArchCorrectness.Interface using (ArchSim; module ArchSim)
 open import Once.Adequacy.FileRun using (AsmWF-of; run-file)
+open import Once.Adequacy.CPU using (CalleesOf)
 open import Once.Adequacy.ImageUnique using (table-names-distinct)
 open import Once.LinCore.Compile.Driver using (coreAfterᵛ; coreAtᵛ; srcsAtᵛ; mainAtᵛ; fileOfᵛ; toFileOf)
 open import Once.LinCore.Inline.Defs using (inlineDefs; choose)
+open import Once.Adequacy.CertifiedFile using (gatedᵛ; libᵛ; module ProgV)
 import Once.IR
 import Once.IRTy
 import Once.LinCore.Bridge.Program.Build
@@ -97,58 +99,19 @@ import Once.LinCore.VCode.Arm.Monoid.ForwardFold
 -- gates, then `coreAfterᵛ`), every allocator mode and size/speed setting.
 ------------------------------------------------------------------------
 
-VCodeTr : Arch → Interp → Set
-VCodeTr arch ι =
+VCodeTr : (arch : Arch) → Interp → CalleesOf arch → Set
+VCodeTr arch ι cs =
+  -- (plan 0.111 S3c, D769: at an implementation's callees `cs`)
   ∀ (doOpt all : Bool) (a : Alloc) (inl : Bool) (m : Resolved) (F : FileOf arch)
   → coreAfterᵛ arch a inl all m (checkModule Heap doOpt arch m) ≡ inj₂ F
   → ∀ (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit) → moduleToIR m ≡ just ir → moduleSig m ≡ Interp.sig ι
-  → run-file arch ι F ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram (moduleTable m) ir) ⟧IRᵗ (arch-numerics arch) ι
+  → run-file arch ι cs F ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram (moduleTable m) ir) ⟧IRᵗ (arch-numerics arch) ι
 
 VCodeWf : Arch → Interp → Set
 VCodeWf arch ι =
   ∀ (doOpt all : Bool) (a : Alloc) (inl : Bool) (m : Resolved) (F : FileOf arch)
   → coreAfterᵛ arch a inl all m (checkModule Heap doOpt arch m) ≡ inj₂ F
   → moduleSig m ≡ Interp.sig ι → AsmWF-of arch F
-
-------------------------------------------------------------------------
--- 3. WHAT THE `--vcode` DRIVER WRITES
-------------------------------------------------------------------------
-
--- the compiler's file comes after master's gates passed
-gatedᵛ : ∀ (arch : Arch) (doOpt all : Bool) (a : Alloc) (inl : Bool) (m : Resolved) {F}
-       → coreAfterᵛ arch a inl all m (checkModule Heap doOpt arch m) ≡ inj₂ F
-       → Σ (List CompiledFun) λ c → checkModule Heap doOpt arch m ≡ inj₂ c
-gatedᵛ arch doOpt all a inl m {F} e = go (checkModule Heap doOpt arch m) refl
-  where
-    go : ∀ X → checkModule Heap doOpt arch m ≡ X → Σ (List CompiledFun) λ c → checkModule Heap doOpt arch m ≡ inj₂ c
-    go (inj₁ e′) x = case trans (sym e) (cong (coreAfterᵛ arch a inl all m) x) of λ ()
-    go (inj₂ c)  x = c , x
-
--- ★ a library's file is the empty one (D467)
-libᵛ : ∀ (arch : Arch) (a : Alloc) (inl all : Bool) (m : Resolved) → moduleToIR m ≡ nothing → ∀ c
-     → coreAfterᵛ arch a inl all m (inj₂ c) ≡ inj₂ (toFileOf arch (Backend.empty (backend arch)))
-libᵛ arch a inl all m mi c = subst (λ r → coreAtᵛ arch a inl all m r ≡ inj₂ (toFileOf arch (Backend.empty (backend arch)))) (sym mi) refl
-
--- ★ a program's file: the register lowering's of its inlined sources, at their main
-module ProgV (arch : Arch) (a : Alloc) (inl all : Bool) (m : Resolved) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
-             (mi : moduleToIR m ≡ just ir) where
-  module EPm = Once.LinCore.Bridge.Program.Linked.ExprProgram
-                 (Once.LinCore.Bridge.Program.Linked.expr-program (arch-numerics arch) m ir mi (table-names-distinct m))
-
-  newF : FileOf arch
-  newF = toFileOf arch (fileOfᵛ (backend arch) a inl (arch-numerics arch) (arch-gp arch) (inlineDefs all EPm.srcs) EPm.mpm)
-
-  prog : ∀ c → coreAfterᵛ arch a inl all m (inj₂ c) ≡ inj₂ newF
-  prog c =
-    subst (λ r → coreAtᵛ arch a inl all m r ≡ inj₂ newF) (sym mi)
-      (subst (λ r → srcsAtᵛ arch a inl all r ≡ inj₂ newF) (sym EPm.src-eq)
-        (subst (λ r → mainAtᵛ arch a inl (inlineDefs all EPm.srcs) r ≡ inj₂ newF) (sym EPm.main-eq) refl))
-
-  -- ★ the compiler's `--vcode` file of a program is it
-  core-is : ∀ doOpt F → coreAfterᵛ arch a inl all m (checkModule Heap doOpt arch m) ≡ inj₂ F → F ≡ newF
-  core-is doOpt F e =
-    let (c , x) = gatedᵛ arch doOpt all a inl m e
-    in inj₂-injective (trans (sym e) (trans (cong (coreAfterᵛ arch a inl all m) x) (prog c)))
 
 ------------------------------------------------------------------------
 -- 4. AT A SIMULATION: the arch's theorem at the inlined sources' bridge,
@@ -228,7 +191,7 @@ module AtSim {B : Backend} (A : ArchSim entry-owner B) (k : ℕ) (a : Alloc) (in
                        (Once.LinCore.Inline.Bridged.At.tlᵢ (fs-numerics (ArchSim.FS A)) EP (choose all (Once.LinCore.Bridge.Program.Linked.ExprProgram.srcs EP)))) ir
     bf = record
       { tl = Once.LinCore.Bridge.Program.Build.Bridged.tl IB ; gb = Once.LinCore.Bridge.Program.Build.Bridged.gb IB ; mty = Once.LinCore.Bridge.Program.Build.Bridged.mty IB
-      ; mpm = Once.LinCore.Bridge.Program.Build.Bridged.mpm IB ; mg = Once.LinCore.Bridge.Program.Build.Bridged.mg IB ; tbl-eq = Once.LinCore.Bridge.Program.Build.Bridged.tbl-eq IB
+      ; mpm = Once.LinCore.Bridge.Program.Build.Bridged.mpm IB ; mg = Once.LinCore.Bridge.Program.Build.Bridged.mg IB ; mf = Once.LinCore.Bridge.Program.Build.Bridged.mf IB ; tbl-eq = Once.LinCore.Bridge.Program.Build.Bridged.tbl-eq IB
       ; mir = Once.LinCore.Bridge.Program.Build.Bridged.mir IB
       ; sd = subst (λ σ → Once.LinCore.Bridge.Program.Build.SrcsDecl (fs-numerics (ArchSim.FS A)) σ (Once.LinCore.Bridge.Program.Build.Bridged.tl IB)) ls (Once.LinCore.Bridge.Program.Build.Bridged.sd IB) }
       where IB = Once.LinCore.Inline.Bridged.At.bridged (fs-numerics (ArchSim.FS A)) EP (choose all (Once.LinCore.Bridge.Program.Linked.ExprProgram.srcs EP))
@@ -265,20 +228,20 @@ module AtSim {B : Backend} (A : ArchSim entry-owner B) (k : ℕ) (a : Alloc) (in
 -- 5. ★★ THE `--vcode` FILE ON ANY ARCH, over its simulation and theorem (`VCodeCorrect.Glue`)
 ------------------------------------------------------------------------
 
-module _ {arch : Arch} {ι : Interp}
+module _ {arch : Arch} {ι : Interp} {cs : CalleesOf arch}
          -- the arch's simulation at a table, its numerics, world, run of a file and assembler's check the arch's
          (A   : List IRFun → ArchSim entry-owner (backend arch))
          (num : ∀ tbl → fs-numerics (ArchSim.FS (A tbl)) ≡ arch-numerics arch)
          (int : ∀ tbl → FrameSemantics.fs-interp (ArchSim.FS (A tbl)) ≡ ι)
-         (run : ∀ tbl F → ArchSim.run-file (A tbl) F ≡ run-file arch ι (toFileOf arch F))
+         (run : ∀ tbl F → ArchSim.run-file (A tbl) F ≡ run-file arch ι cs (toFileOf arch F))
          (wf  : ∀ F → Backend.AsmWF (backend arch) F → AsmWF-of arch (toFileOf arch F))
          -- …and its first cata's theorem (`VCodeCorrect.<arch>.File.At`)
          (tr  : ∀ tbl₀ → ArchTr arch (A tbl₀))
          (fwf : ∀ tbl₀ → ArchWf arch (A tbl₀)) where
 
-  vcode-tr : VCodeTr arch ι
+  vcode-tr : VCodeTr arch ι cs
   vcode-tr doOpt all a inl m F e ir mi ls =
-    subst (λ H → run-file arch ι H ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram (moduleTable m) ir) ⟧IRᵗ (arch-numerics arch) ι)
+    subst (λ H → run-file arch ι cs H ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram (moduleTable m) ir) ⟧IRᵗ (arch-numerics arch) ι)
           (sym (ProgV.core-is arch a inl all m ir mi doOpt F e))
       (subst (λ R → R ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram (moduleTable m) ir) ⟧IRᵗ (arch-numerics arch) ι) (run (moduleTable m) _)
         (subst₂ (λ fmt ι′ → ArchSim.run-file (A (moduleTable m))

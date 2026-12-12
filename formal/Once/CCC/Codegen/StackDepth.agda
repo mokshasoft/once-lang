@@ -41,7 +41,8 @@ open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Footprint using (ctrl-of)
 open import Once.CCC.Label using (EntryId; e-fn; e-thunk; _≡ᵇᴱ_; ≡ᵇᴱ-true; LabelId; _≡ᵇᴵ_)
 open import Once.CCC.Codegen.AllocExpand using (skip-label)
-open import Once.SigOp.Info using (SigOpSem; blockV; SigOpInfo; module SigOpInfo)
+open import Once.SigOp.Info using (SigOpSem; blockV; SigOpInfo; module SigOpInfo; Internal; External; sigop-owner)
+open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Once.Arith.Machine.IR using (MArithIR)
 open import Once.Arith.Machine.Compile using (required-scratch; normalize)
 open import Once.Arith.Type using (NInt; NFloat)
@@ -57,13 +58,26 @@ block-scratch {n = NFloat} e = required-scratch e
 sigop-call-words : ℕ
 sigop-call-words = 5
 
+-- plan 0.111 S2.4 (D769, D767 D5): an EXTERNAL callee is given the convention's
+-- stack window, 64 words below the pre-call stack pointer (return address
+-- included), on every target (`Once.Target.<arch>.ABI`'s `stack-words`;
+-- `Once.Target.ABI.Window.window-agrees`). It replaces the 5 words D393 sized for
+-- arith blocks, which an external callee exceeds (S0: emit 8, seL4 34). An
+-- internal SigOp is Once's own code and keeps its measured need.
+callee-window-words : ℕ
+callee-window-words = 64
+
+call-words : ∀ {A B} {σ : SigOpSem A B} → Internal σ ⊎ External σ → ℕ
+call-words (inj₁ _) = sigop-call-words
+call-words (inj₂ _) = callee-window-words
+
 sigop-scratch : ∀ {A B} → SigOpSem A B → ℕ
 sigop-scratch (blockV e _ _) = block-scratch e
 {-# CATCHALL #-}
 sigop-scratch _              = 0
 
 sigop-need : ∀ {A B} → SigOpInfo A B → ℕ
-sigop-need si = sigop-call-words + sigop-scratch (SigOpInfo.sem si)
+sigop-need si = call-words (sigop-owner (SigOpInfo.sem si)) + sigop-scratch (SigOpInfo.sem si)
 
 ------------------------------------------------------------------------
 -- Who owns an instruction: the start's segment, or the entry last met

@@ -30,10 +30,10 @@ data T_Backend_6
   = C_constructor_40 (AgdaAny ->
                       MAlonzo.Code.Agda.Builtin.String.T_String_6)
                      (MAlonzo.Code.Once.Arith.Machine.IR.T_ArithBlock_58 -> AgdaAny)
-                     ([MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2994] ->
+                     ([MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3414] ->
                       [MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14] ->
                       [MAlonzo.Code.Agda.Builtin.String.T_String_6] -> AgdaAny)
-                     AgdaAny MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_550
+                     AgdaAny MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_750
 -- Once.Target.Backend.Backend.File
 d_File_24 :: T_Backend_6 -> ()
 d_File_24 = erased
@@ -59,7 +59,7 @@ d_payload_30 v0
 -- Once.Target.Backend.Backend.file
 d_file_32 ::
   T_Backend_6 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_2994] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3414] ->
   [MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14] ->
   [MAlonzo.Code.Agda.Builtin.String.T_String_6] -> AgdaAny
 d_file_32 v0
@@ -77,7 +77,7 @@ d_AsmWF_36 :: T_Backend_6 -> AgdaAny -> ()
 d_AsmWF_36 = erased
 -- Once.Target.Backend.Backend.reg-ops
 d_reg'45'ops_38 ::
-  T_Backend_6 -> MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_550
+  T_Backend_6 -> MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_750
 d_reg'45'ops_38 v0
   = case coe v0 of
       C_constructor_40 v2 v4 v5 v6 v8 -> coe v8

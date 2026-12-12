@@ -52,12 +52,16 @@ module IntW = OnceWord.Width 64
   using (fromℤ; modulus)
 open import Once.CCC.Target.RiscV64.Syntax
   using (ld; sd; sub; sltu; addi; li; lla; lla-sym; mv; beq; bne; jal; jalr; j; ret; call-sym; bgeu-fwd; local-1; bgeu-fwd2; local-2; label; unimp; Program; slot-size; slots)
-open import Once.Target.RiscV64.PhysReg using (Reg; a0; t0; sp; s2; fp; t1; s1; ra; t2; zero; s3; s4)
+open import Once.Target.RiscV64.PhysReg using (Reg; a0; a1; t0; sp; s2; fp; t1; s1; ra; t2; zero; s3; s4)
 open import Once.CCC.Target.RiscV64.RegSigop using (rsigop-riscv)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Once.CCC.Label using (once; callee; e-fn)
 open import Once.Spec.Name using (CanonicalName)
-open import Once.SigOp.Info using (SigOpInfo)
+open import Once.SigOp.Info using (SigOpInfo; SigOpSem; Internal; External; sigop-owner)
+import Once.CCC.Codegen.SigOpCall as SigOpCall
+open import Once.CCC.Codegen.SigOpCall using (block-answer)
+open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.String using (String)
 open import Once.Type using (fits-int; fits-float)
 
 -- Import AbstractInstr from SMCore
@@ -202,6 +206,27 @@ reg-for Output = a0
 -- (`ArithFrame.block-ccc`), no role, room check or the allocator's code names them
 reg-for (Gp zero)    = s3
 reg-for (Gp (suc _)) = s4
+
+-- plan 0.111 S2.1 (D769): the moves into the convention's registers before an
+-- external call: the destination (`a1`, from Output's `a0`) when the answer is
+-- a block (`SigOpCall.block-answer`), then the argument (`a0`, from Input1's `t0`)
+ext-move : Bool → Program
+ext-move true  = mv a1 a0 ∷ mv a0 t0 ∷ []
+ext-move false = mv a0 t0 ∷ []
+
+-- a SigOp's call on this target (`SigOpCall.Lower`, the same rule on every target)
+module SigOpLower = SigOpCall.Lower call-sym ext-move
+
+sigop-code : ∀ {A B} {σ : SigOpSem A B} → Internal σ ⊎ External σ → Bool → String → Program
+sigop-code = SigOpLower.sigop-code
+
+sigop-code-int : ∀ {A B} {σ : SigOpSem A B} → Internal σ → ∀ d sym
+               → sigop-code (sigop-owner σ) d sym ≡ call-sym sym ∷ []
+sigop-code-int = SigOpLower.sigop-code-int
+
+sigop-code-ext : ∀ {A B} {σ : SigOpSem A B} → External σ → ∀ d sym
+               → sigop-code (sigop-owner σ) d sym ≡ ext-move d ++ call-sym sym ∷ []
+sigop-code-ext = SigOpLower.sigop-code-ext
 
 -- D637: a register SigOp's operands as registers (none in memory on this arch)
 regs-of : List ROpnd → Maybe (List Reg)
@@ -348,7 +373,13 @@ compile-abstract (instr-room r) = room-code′ (Room.room-h r) (Room.room-s r)
 -- Plan 0.11: name-agnostic SigOp codegen.
 -- Emit a single symbolic call; linker resolves the name at build time
 -- to the externally-defined function body. CCC stays name-agnostic.
-compile-abstract (instr-sigop si) = call-sym (once-symbol-path (SigOpInfo.name si)) ∷ []
+-- plan 0.111 S2.1 (D769): an EXTERNAL call follows the convention
+-- (`Once.Target.RiscV64.ABI.lp64-riscv64`, D767): the argument in `a0`, moved from
+-- Input1's `t0`, and a block answer's destination in `a1` (D4), moved first from
+-- Output's `a0` (where the lowering put the buffer, D451). An internal SigOp's
+-- block is Once's own code and keeps Once's registers: the call alone.
+compile-abstract (instr-sigop si) =
+  sigop-code (sigop-owner (SigOpInfo.sem si)) (block-answer (SigOpInfo.conB si)) (once-symbol-path (SigOpInfo.name si))
 -- Plan 0.2.4.2: save closure-register. On RV64 the closure pointer
 -- lives in s1; Input1 is in t0. Move t0 into s1 so the subsequent
 -- `ld t0, 8(s1); jalr ra, t0, 0` resolves correctly.

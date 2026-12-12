@@ -26,7 +26,7 @@ open import Once.LinCore.Core.FlatTypes using (Base)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
   using ( StoredValue; SV-Ptr; SV-Tag; readReg; writeReg; Input1; Output; lea-slot; mov-to-input; instr-ctrl
-        ; c-branch-tag-zero; c-label; module AllocState; module LocState; module MemOps; module ExecFinal; sv-as-loc )
+        ; c-branch-tag-zero; c-label; module AllocState; module LocState; module MemOps; module ExecFinal; sv-as-loc; ifRd; module Registers )
 open import Once.CCC.Machine.Locations using (AtStack)
 open import Once.CCC.Label using (LabelId)
 
@@ -155,12 +155,14 @@ module SimD {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
   -- D454: the branch reads its tag through a current-frame slot inside the window
   tag-thru : ∀ (fs : FlatState) (t : ℕ)
            → readReg (LocState.regs (floc fs)) Input1 ≡ SV-Ptr (AtStack (AllocState.current-frame (falloc fs)) t)
+           → Registers.in1-ok (LocState.regs (floc fs)) ≡ true
            → Data.Nat._<_ t (AllocState.frame-slots (falloc fs))
            → tag-test (flat-read-tag (falloc fs) (floc fs)) ≡ tag-test (MemOps.readLoc {FS} (floc fs) (AtStack (AllocState.current-frame (falloc fs)) t))
-  tag-thru fs t i lt =
+  tag-thru fs t i io lt =
+    trans (cong (λ b → tag-test (ifRd b (FlatMachine.flat-read-at {FS} (floc fs) (ExecFinal.frame-gate {FS} (falloc fs) 0 (sv-as-loc (readReg (LocState.regs (floc fs)) Input1)))))) io) (
     trans (cong (λ z → tag-test (FlatMachine.flat-read-at {FS} (floc fs) (ExecFinal.frame-gate {FS} (falloc fs) 0 (sv-as-loc z)))) i)
       (cong (λ b → tag-test (FlatMachine.flat-read-at {FS} (floc fs) (ExecFinal.stack-gate {FS} b (AtStack (AllocState.current-frame (falloc fs)) t))))
-            (win-here (AllocState.current-frame (falloc fs)) (AllocState.frame-slots (falloc fs)) (AllocState.saved-frames (falloc fs)) t lt))
+            (win-here (AllocState.current-frame (falloc fs)) (AllocState.frame-slots (falloc fs)) (AllocState.saved-frames (falloc fs)) t lt)))
 
   -- ★ `case`, `inl`: the tag is 0, the branch taken to the label; the label;
   -- the payload shifted up
@@ -198,11 +200,11 @@ module SimD {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
                                          (≤-trans (Data.Nat.Properties.+-monoˡ-≤ (ws S) (≤-trans (Data.Nat.Properties.m≤m⊔n (wsz A) (wsz B)) (Data.Nat.Properties.n≤1+n _))) (c-sfit C)))
         where
           branch : FlatMachine.flat-exec-instr {FS} (instr-ctrl (c-branch-tag-zero L₁)) prog fs₂ ≡ fs₃
-          branch = trans (flat-tag-branch-yes prog fs₂ L₁ (trans (tag-thru fs₂ _ refl lt) (cong tag-test e0))) (cong (λ m → do-jump m fs₂) fl)
+          branch = trans (flat-tag-branch-yes prog fs₂ L₁ (trans (tag-thru fs₂ _ refl refl lt) (cong tag-test e0))) (cong (λ m → do-jump m fs₂) fl)
           done-shift : Σ FlatState (λ fs′ → FlatSteps prog (nsteps (wsz A)) fs₄ fs′
                          × CfgW (heapMem (floc fs′)) (slot fs′) φ (es ∥ a ∷ˢ os) × fpc fs′ ≡ nsteps (wsz A) + fpc fs₄ × Keep [] fs₄ fs′ × AllocState.next-heap-ref (falloc fs′) ≡ AllocState.next-heap-ref (falloc fs₄) × heapMem (floc fs′) ≡ heapMem (floc fs₄) × (∀ x → budget φ ≤ x → slot fs′ x ≡ slot fs₄ x)) → Res
           done-shift (fs′ , st , C′ , pc , K , nx , hp , tp) =
-            fs′ , step-at fs₁ (h , f₁) (lea-step fs t lt) (step-at fs₂ (h , f₂) (mov-in-step fs₁)
+            fs′ , step-at fs₁ (h , f₁) (lea-step fs t lt) (step-at fs₂ (h , f₂) (mov-in-step fs₁ refl)
                     (step-at fs₃ (h , f₃) branch (step-at fs₄ (h , fq) (flat-label prog fs₃ L₁) st))) ,
             C′ , pc , keep-trans k₄ K , nx , hp , tp
 
@@ -239,8 +241,8 @@ module SimD {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
           done-shift : Σ FlatState (λ fs′ → FlatSteps prog (nsteps (wsz B)) fs₃ fs′
                          × CfgW (heapMem (floc fs′)) (slot fs′) φ (es ∥ b ∷ˢ os) × fpc fs′ ≡ nsteps (wsz B) + fpc fs₃ × Keep [] fs₃ fs′ × AllocState.next-heap-ref (falloc fs′) ≡ AllocState.next-heap-ref (falloc fs₃) × heapMem (floc fs′) ≡ heapMem (floc fs₃) × (∀ x → budget φ ≤ x → slot fs′ x ≡ slot fs₃ x)) → Res
           done-shift (fs′ , st , C′ , pc , K , nx , hp , tp) =
-            fs′ , step-at fs₁ (h , f₁) (lea-step fs t lt) (step-at fs₂ (h , f₂) (mov-in-step fs₁)
-                    (step-at fs₃ (h , f₃) (flat-tag-branch-not prog fs₂ L₁ (trans (tag-thru fs₂ _ refl lt) (cong tag-test e1))) st)) ,
+            fs′ , step-at fs₁ (h , f₁) (lea-step fs t lt) (step-at fs₂ (h , f₂) (mov-in-step fs₁ refl)
+                    (step-at fs₃ (h , f₃) (flat-tag-branch-not prog fs₂ L₁ (trans (tag-thru fs₂ _ refl refl lt) (cong tag-test e1))) st)) ,
             C′ , pc , keep-trans k₃ K , nx , hp , tp
 
   open import Once.LinCore.Image.Configurations fmt bw using (see; vw)
@@ -296,12 +298,12 @@ module SimD {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
                          sq h (Data.Nat.Properties.<⇒≤ fsl) C fit)
             where
               branch : FlatMachine.flat-exec-instr {FS} (instr-ctrl (c-branch-tag-zero L₁)) prog fs₂ ≡ fs₃
-              branch = trans (flat-tag-branch-yes prog fs₂ L₁ (trans (tag-thru fs₂ _ refl lt) (cong tag-test e0))) (cong (λ m → do-jump m fs₂) fl)
+              branch = trans (flat-tag-branch-yes prog fs₂ L₁ (trans (tag-thru fs₂ _ refl refl lt) (cong tag-test e0))) (cong (λ m → do-jump m fs₂) fl)
               done-view : Σ FlatState (λ fs′ → FlatSteps prog (nsteps (wsz E₁)) fs₄ fs′
                             × CfgW (heapMem (floc fs′)) (slot fs′) φ (vw e₁ es ∥ os)
                             × MovedS fs₄ fs′ (suc (ws Es)) (ws Es + wsz (E₁ ⊕t E₂)) (wsz E₁)) → Res
               done-view (fs′ , st , C′ , M) =
-                fs′ , step-at fs₁ (h , f₁) (lea-step fs (ws Es) lt) (step-at fs₂ (h , f₂) (mov-in-step fs₁)
+                fs′ , step-at fs₁ (h , f₁) (lea-step fs (ws Es) lt) (step-at fs₂ (h , f₂) (mov-in-step fs₁ refl)
                         (step-at fs₃ (h , f₃) branch (step-at fs₄ (h , fq) (flat-label prog fs₃ L₁) st))) ,
                 C′ , m-pc M , keep-trans k₄ (keepS M) , cong AllocState.next-heap-ref (m-alloc M) , m-heap M , r-top (ranS {lo = 0} M bndV)
 
@@ -348,8 +350,8 @@ module SimD {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
                             × CfgW (heapMem (floc fs′)) (slot fs′) φ (vw e₂ es ∥ os)
                             × MovedS fs₃ fs′ (suc (ws Es)) (ws Es + wsz (E₁ ⊕t E₂)) (wsz E₂)) → Res
               done-view (fs′ , st , C′ , M) =
-                fs′ , step-at fs₁ (h , f₁) (lea-step fs (ws Es) lt) (step-at fs₂ (h , f₂) (mov-in-step fs₁)
-                        (step-at fs₃ (h , f₃) (flat-tag-branch-not prog fs₂ L₁ (trans (tag-thru fs₂ _ refl lt) (cong tag-test e1))) st)) ,
+                fs′ , step-at fs₁ (h , f₁) (lea-step fs (ws Es) lt) (step-at fs₂ (h , f₂) (mov-in-step fs₁ refl)
+                        (step-at fs₃ (h , f₃) (flat-tag-branch-not prog fs₂ L₁ (trans (tag-thru fs₂ _ refl refl lt) (cong tag-test e1))) st)) ,
                 C′ , m-pc M , keep-trans k₃ (keepS M) , cong AllocState.next-heap-ref (m-alloc M) , m-heap M , r-top (ranS {lo = 0} M bndV)
 
   ----------------------------------------------------------------------
@@ -371,7 +373,7 @@ module SimD {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
              → Σ FlatState λ fs′ → FlatSteps prog 2 fs fs′ × CfgW (heapMem (floc fs′)) (slot fs′) φ (es ∥ mbase v ∷ˢ os) × Ran 2 [] [] (AllocState.next-heap-ref (falloc fs)) (budget φ) fs fs′
   lconst-sim prog fs φ {b} {Es} {S} {es} {os} v ld eld (f₁ , f₂ , _) h Bf C fit =
     fs₂ ,
-    step-at fs₁ (h , f₁) eld (step-at fs₂ (h , f₂) (store-step fs₁ dst (<-≤-trans (<-≤-trans b1<b (Data.Nat.Properties.m∸n≤m (budget φ) (ws S))) Bf)) done) ,
+    step-at fs₁ (h , f₁) eld (step-at fs₂ (h , f₂) (store-step fs₁ dst (<-≤-trans (<-≤-trans b1<b (Data.Nat.Properties.m∸n≤m (budget φ) (ws S))) Bf) refl) done) ,
     record { c-env  = envW-frame es (λ x x< → store-other (floc fs₁) cf dst (wordOf v) x
                                      (λ e → Data.Nat.Properties.<-irrefl (sym e) (<-≤-trans x< env≤))) (c-env C)
            ; c-stk  = ( wordOf v ∷ [] , vbase

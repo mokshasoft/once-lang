@@ -32,7 +32,7 @@ open import Once.LinCore.Core.Syntax fmt
 open import Once.IR.Semantics.Trace using (T)
 open import Once.LinCore.Bridge.Expr.Translate fmt using (ty; apω; k-apω; cast; k-cast; gdB)
 open import Once.LinCore.Bridge.IR.Translate fmt using (grade)
-open import Relation.Binary.PropositionalEquality using (cong; subst)
+open import Relation.Binary.PropositionalEquality using (_≢_; cong; subst)
 open import Once.LinCore.Bridge.IR.Translate fmt using (⟪_⟫)
 open import Once.LinCore.Bridge.Expr.Translate fmt using (Rs; Lq; Lq-blk; callM; refL; Co⁺; cutS; k-cutS; pu; eraseL⁺; k-eraseL⁺)
 open import Once.LinCore.Bridge.Expr.PathUse using (PUse; []; _∷_)
@@ -248,10 +248,29 @@ GradedBodies []       = Data.Unit.⊤
 GradedBodies (c ∷ cs) = GradedBodies cs × (Src.opt (csSrc c) ≡ Data.Bool.false)
                       × Refs (λ _ _ → Data.Unit.⊤) (GradedRef (rs (exprTable cs))) (GradedRef (rs (exprTable cs))) (expr (csSrc c))
 
--- …and their FFI references declared in the signatures (master's linking premise, D257)
+-- ★ plan 0.111 S4: a reference that RESOLVES (a miss would compile to a call no file
+-- defines): its key has a definition before it
+Found : ∀ {L} → Rs L → CanonicalName → IRTy → IRTy → Gr → Set
+Found rs f A B g = rs f A B g ≢ nothing
+
+FoundRef : ∀ {L} → Rs L → ∀ {m} → String → Ty m → Set
+FoundRef rs x (A ⇒[ G.mk-kind G.Zero π ] B) = Found rs (bare x) Once.IRTy.Unit ⌊ B ⌋ (grade π)
+FoundRef rs x (A ⇒[ G.mk-kind G.One π ] B)  = Found rs (bare x) ⌊ A ⌋ ⌊ B ⌋ (grade π)
+FoundRef rs x (A ⇒[ G.mk-kind G.Many π ] B) = Found rs (bare x) ⌊ A ⌋ ⌊ B ⌋ (grade π)
+FoundRef rs x T@ST.Unit = Found rs (bare x) Once.IRTy.Unit ⌊ T ⌋ act
+FoundRef rs x T@ST.Void = Found rs (bare x) Once.IRTy.Unit ⌊ T ⌋ act
+FoundRef rs x T@(X ST.* Y) = Found rs (bare x) Once.IRTy.Unit ⌊ T ⌋ act
+FoundRef rs x T@(X ST.+ Y) = Found rs (bare x) Once.IRTy.Unit ⌊ T ⌋ act
+FoundRef rs x T@(ST.μ F) = Found rs (bare x) Once.IRTy.Unit ⌊ T ⌋ act
+FoundRef rs x T@(ST.ν F f) = Found rs (bare x) Once.IRTy.Unit ⌊ T ⌋ act
+FoundRef rs x T@ST.Int = Found rs (bare x) Once.IRTy.Unit ⌊ T ⌋ act
+FoundRef rs x T@ST.Float = Found rs (bare x) Once.IRTy.Unit ⌊ T ⌋ act
+FoundRef rs x T@(ST.var _) = Found rs (bare x) Once.IRTy.Unit ⌊ T ⌋ act
+
+-- …and their FFI references declared in the signatures (master's linking premise, D257), the others found
 SrcsDecl : ISig → List CompiledSrc → Set
 SrcsDecl σ []       = Data.Unit.⊤
-SrcsDecl σ (c ∷ cs) = Refs (DeclIn σ) (λ _ _ → Data.Unit.⊤) (λ _ _ → Data.Unit.⊤) (expr (csSrc c)) × SrcsDecl σ cs
+SrcsDecl σ (c ∷ cs) = Refs (DeclIn σ) (FoundRef (rs (exprTable cs))) (FoundRef (rs (exprTable cs))) (expr (csSrc c)) × SrcsDecl σ cs
 
 
 ------------------------------------------------------------------------
@@ -276,6 +295,12 @@ MainGraded rs (sub-arr {π = π} a sub-unit g) = Graded rs (bare "main") Once.IR
 MainGraded rs (sub-arr {π = π} a sub-void g) = Graded rs (bare "main") Once.IRTy.Unit Once.IRTy.Void (grade π)
 MainGraded rs sub-void                      = Graded rs (bare "main") Once.IRTy.Unit Once.IRTy.Void act
 
+-- …and found
+MainFound : ∀ {L} → Rs L → ∀ {ty : Type} → ty <: EffUU → Set
+MainFound rs (sub-arr {π = π} a sub-unit g) = Found rs (bare "main") Once.IRTy.Unit Once.IRTy.Unit (grade π)
+MainFound rs (sub-arr {π = π} a sub-void g) = Found rs (bare "main") Once.IRTy.Unit Once.IRTy.Void (grade π)
+MainFound rs sub-void                      = Found rs (bare "main") Once.IRTy.Unit Once.IRTy.Void act
+
 
 ------------------------------------------------------------------------
 -- 10. ★ THE BRIDGE'S FACTS of a program `ir` over `tbl`: the definitions'
@@ -292,5 +317,6 @@ record Bridged (σ : ISig) (tbl : List IRFun) (ir : M.IR Once.IRTy.Unit Once.IRT
     mty    : Type
     mpm    : mty <: EffUU
     mg     : MainGraded (rs (exprTable tl)) mpm
+    mf     : MainFound (rs (exprTable tl)) mpm
     tbl-eq : tblOf tl ≡ tbl
     mir    : ir ≡ mainEntry mpm

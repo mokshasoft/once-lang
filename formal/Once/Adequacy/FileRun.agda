@@ -29,7 +29,8 @@ AsmWF-of x86-32  = ArchSemantics.AsmWF (CPU.arch-semantics x86-32)
 AsmWF-of riscv64 = ArchSemantics.AsmWF (CPU.arch-semantics riscv64)
 
 -- the environment hands the file's program over at its entry point, and it runs
-run-file : (arch : Arch) → Interp → Emit.FileOf arch → Tr Data.Unit.⊤
-run-file x86-64  ι F = ArchSemantics.run-trace (CPU.arch-semantics x86-64)  ι F (ArchSemantics.initialState (CPU.arch-semantics x86-64)  F)
-run-file x86-32  ι F = ArchSemantics.run-trace (CPU.arch-semantics x86-32)  ι F (ArchSemantics.initialState (CPU.arch-semantics x86-32)  F)
-run-file riscv64 ι F = ArchSemantics.run-trace (CPU.arch-semantics riscv64) ι F (ArchSemantics.initialState (CPU.arch-semantics riscv64) F)
+-- (plan 0.111 S2.3, D769: against an implementation's meaning `ι` and its callees `cs`)
+run-file : (arch : Arch) → Interp → CPU.CalleesOf arch → Emit.FileOf arch → Tr Data.Unit.⊤
+run-file x86-64  ι cs F = ArchSemantics.run-trace (CPU.arch-semantics x86-64)  ι cs F (ArchSemantics.initialState (CPU.arch-semantics x86-64)  F)
+run-file x86-32  ι cs F = ArchSemantics.run-trace (CPU.arch-semantics x86-32)  ι cs F (ArchSemantics.initialState (CPU.arch-semantics x86-32)  F)
+run-file riscv64 ι cs F = ArchSemantics.run-trace (CPU.arch-semantics riscv64) ι cs F (ArchSemantics.initialState (CPU.arch-semantics riscv64) F)

@@ -179,8 +179,7 @@ module _ (C : Classes) where
 -- jumped over (`c-jmp skip-label … c-label skip-label`): the program's own code
 -- keeps its order and its end, shifted by the routines' length. Its expansion
 -- (`expand C (outline ks P)`) is the call mode: each routine's primitive becomes
--- the inline code once. The routines' names lead every part with a non-digit,
--- as the symbols' read-back needs (`LabelSymInj.GoodL`); the skip label's owner
+-- the inline code once. The skip label's owner
 -- is no block's and not the expansion's (`ImgL`).
 ------------------------------------------------------------------------
 

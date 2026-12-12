@@ -608,7 +608,7 @@ module Table (Σι : ISig) where
   open import Once.Spec.Context using (Ctx; Usage; []; _∷_)
   import Once.Spec.Context as SC
   open import Once.Spec.Name using (bare)
-  open import Once.Adequacy.ElaborateLinked using (DeclIn)
+  open import Once.Adequacy.ElaborateLinked using (DeclIn; Refs-map)
   open import Once.Denotation.SurfaceRefs using (Refs)
   open import Once.LinCore.Bridge.Expr.Translate fmt using (ty; Rs; Lq)
   open import Once.LinCore.Bridge.IR.Translate fmt using (⟪_⟫; grade)
@@ -638,7 +638,7 @@ module Table (Σι : ISig) where
   ok-table : ∀ cs → ET.SrcsDecl Σι cs → DefsOK Dc (ET.ETProg.defs (ET.exprTable cs))
   ok-table []       tt        = ε
   ok-table (c ∷ cs) (r , rs′) =
-    ok-table cs rs′ ▸₁ (ok-dc (CompiledSrc.csType c) _ (ok-val (ET.ETProg.rs (ET.exprTable cs)) (CompiledSrc.csSrc c) r) , tt)
+    ok-table cs rs′ ▸₁ (ok-dc (CompiledSrc.csType c) _ (ok-val (ET.ETProg.rs (ET.exprTable cs)) (CompiledSrc.csSrc c) (Refs-map (λ d → d) (λ _ → tt) (λ _ → tt) (Src.expr (CompiledSrc.csSrc c)) r)) , tt)
 
   -- main calls (a miss halts)
   ok-main : ∀ {L} (rs : Rs L) {T : Type} (pm : T <: EffUU) → OK Dc (ET.mainCore rs pm)

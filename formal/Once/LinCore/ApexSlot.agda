@@ -35,6 +35,8 @@ import Once.IR
 import Once.IRTy
 import Once.LinCore.Machine.Literals
 import Once.LinCore.FlatTop
+import Once.LinCore.OpStep
+open import Data.Product using (_×_)
 import Once.LinCore.Bridge.Program.Build
 import Once.LinCore.ImageAll
 import Once.LinCore.ImageGuard
@@ -43,6 +45,7 @@ import Once.LinCore.ImageSyms
 import Once.LinCore.StackImage
 import Once.LinCore.Image.Universe
 import Once.LinCore.ApexOf
+import Once.CCC.Machine.LeafPoints
 
 module Once.LinCore.ApexSlot where
 
@@ -87,21 +90,33 @@ module At (o : CanonicalName) {B : Backend} (A : ArchSim o B) (tbl : List IRFun)
   -- ★ the flat theorem through the lowering-independent route (`FlatTop.ExprApexL`), at the slot
   -- lowering's `Lowered` (`FlatTop.Top.Lw`)
   module XL = Once.LinCore.FlatTop.ExprApexL FS bw tbl ir bf ML.wordOf ML.w-int ML.w-float
+  Lw : Once.LinCore.OpStep.SlotApart (fs-numerics FS) (fs-ffi FS) bw {FS} image → _
   Lw = IT.XT.TP.Lw (λ v → ML.ld v image) XL.decl
 
   -- ★ its obligations (D538: the route any lowering takes, `ApexOf`)
-  obligations : Once.LinCore.ApexOf.Obligations A tbl ir bf
-  obligations = record
+  obligations : Once.CCC.Machine.LeafPoints.Rounded {FS} (FrameSemantics.frame-align FS) image
+              → Once.LinCore.OpStep.SlotApart (fs-numerics FS) (fs-ffi FS) bw {FS} image → Once.LinCore.ApexOf.Obligations A tbl ir bf
+  obligations rd ap = record
     { budget = IA.em-budget ; tail = IA.tail ; image-eq = refl
-    ; lowered = Lw ; low-image = refl ; low-start = refl
+    ; lowered = Lw ap ; low-image = refl ; low-start = refl
     ; emitted = record
         { em-budget = IA.em-budget ; em-zero = IAF.em-zero ; em-start = IAF.em-start
         ; em-image = IA.em-image ; em-alloc = IA.em-alloc ; em-tags = IA.em-tags
         ; em-calls = IAF.em-calls ; em-code = IAF.em-code
-        ; em-guard = IG.em-guard }
+        ; em-guard = IG.em-guard ; em-leaves = Once.CCC.Machine.LeafPoints.rounded-leaves {FS} rd }
     ; named-op = λ si m → Once.LinCore.ImageOwned.named-call (fs-numerics FS) bw U IT.canon si (IA.sigops si m)
     ; no-lrec = IAF.no-lrec ; no-srec = IAF.no-srec
     ; sym-inv = IS.sym-inv }
 
-  slot : ApexImage A tbl ir bf
-  slot = Once.LinCore.ApexOf.apexOf A tbl ir bf obligations
+  slot : Once.CCC.Machine.LeafPoints.Rounded {FS} (FrameSemantics.frame-align FS) image
+       → Once.LinCore.OpStep.SlotApart (fs-numerics FS) (fs-ffi FS) bw {FS} image → ApexImage A tbl ir bf
+  slot rd ap = Once.LinCore.ApexOf.apexOf A tbl ir bf (obligations rd ap)
+
+-- ★ what this lowering does not do (D772, plan 0.111 S4; `OpStep.SlotApart` is the second): it does not round its frames, so on it the stack pointer is not
+-- aligned at an external call wherever the target asks for more than a word. A hypothesis of the slot path's
+-- theorems, false of most programs there; `--vcode` rounds every frame that can reach an external call
+-- (`VCode.Compile.FreeFunctions`, its leaf points `VCode.Image.FreeLeaves`), and is what
+-- `Certified` is about (D770).
+SlotRounded : ∀ (o : CanonicalName) {B : Backend} (A : ArchSim o B) → Set
+SlotRounded o A = ∀ tbl ir bf → Once.CCC.Machine.LeafPoints.Rounded {ArchSim.FS A} (FrameSemantics.frame-align (ArchSim.FS A)) (At.image o A tbl ir bf)
+                       × Once.LinCore.OpStep.SlotApart (fs-numerics (ArchSim.FS A)) (fs-ffi (ArchSim.FS A)) bw {ArchSim.FS A} (At.image o A tbl ir bf)

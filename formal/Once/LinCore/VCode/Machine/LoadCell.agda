@@ -17,6 +17,7 @@ open import Data.Nat using (ℕ; zero; suc; _+_)
 import Data.Nat
 import Data.Nat.Properties
 open import Data.Bool using (true; false; if_then_else_)
+import Data.Bool
 open import Data.List using (List; []; _∷_; length)
 import Data.List
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
@@ -294,7 +295,7 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
              ≡ mem (proj₁ (Once.CCC.Codegen.ChainFreeOk.freeAll {FS} (b ∷ []) (Mem.loc (withI (Once.CCC.Codegen.AllocExpandRen.blk {FS} b) m)) (Mem.alloc m)))
                    (proj₂ (Once.CCC.Codegen.ChainFreeOk.freeAll {FS} (b ∷ []) (Mem.loc (withI (Once.CCC.Codegen.AllocExpandRen.blk {FS} b) m)) (Mem.alloc m)))
   free-run k (mem s al) b bs fr pos =
-    cong (λ g → if g then _ else faultM (withI (Once.CCC.Codegen.AllocExpandRen.blk {FS} b) (mem s al))) (Once.CCC.Codegen.ChainFreeOk.base-t {FS} k b al bs fr pos)
+    cong (λ g → if (g Data.Bool.∧ true) then _ else faultM (withI (Once.CCC.Codegen.AllocExpandRen.blk {FS} b) (mem s al))) (Once.CCC.Codegen.ChainFreeOk.base-t {FS} k b al bs fr pos)
 
   -- ★ (D734) a code address into a name (a cell header's words 1–4): ungated, `Output` the address
   code-step : ∀ frm bl c st d ℓ (e : Env) m → LocState.halted (Mem.loc m) ≡ false

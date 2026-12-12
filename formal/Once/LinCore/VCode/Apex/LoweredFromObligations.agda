@@ -27,7 +27,7 @@ open import Data.Nat.Base using (ℕ; _≤_)
 open import Data.List.Base using (List; [])
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All)
-open import Data.Bool.Base using (true)
+open import Data.Bool.Base using (true; false)
 open import Data.Maybe.Base using (nothing)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; subst)
@@ -107,16 +107,16 @@ module O {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
     -- ★ `pv` over the instance's program
     pv : All (Once.LinCore.VCode.Apex.Lowered.L.PvAt Mach bw ds f k ro entry-frame entry-regs decl rsig I kg) (Once.LinCore.VCode.Apex.Lowered.L.Pv Mach bw ds f k ro entry-frame entry-regs decl rsig I kg)
-    pv = subst (λ X → All (λ g → Once.LinCore.VCode.Check.FromShape.P.Pv (fs-numerics Mach) {Mach} ldConst k ro X (Once.LinCore.VCode.Check.LivenessConverges.fix-ok (fs-numerics Mach)) g) X) (sym eq)
-               (Once.LinCore.VCode.Shape.Program.G.pv-all (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst k ro es (LS es) LR)
+    pv = subst (λ X → All (λ g → Once.LinCore.VCode.Check.FromShape.P.V.Pv (fs-numerics Mach) {Mach} ldConst k ro X (Once.LinCore.VCode.Check.LivenessConverges.fix-ok (fs-numerics Mach)) (ProgramV.freeFns ds f (univ ds f) refl) g) X) (sym eq)
+               (Once.LinCore.VCode.Shape.Program.G.pv-all (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst k ro es (ProgramV.freeFns ds f (univ ds f) refl) (LS es) LR)
 
     -- ★ main's, over main as a variable (its code never evaluated)
     mfG : ∀ g → Once.LinCore.VCode.Apex.MainSpelling.M.ShapeT Mach bw ds f k ro es g
         → Once.LinCore.VCode.Check.Soundness.retF (fs-numerics Mach) nothing g ≡ true
         → Once.LinCore.VCode.Apex.Lowered.L.PvAt Mach bw ds f k ro entry-frame entry-regs decl rsig I kg g × Once.LinCore.VCode.Check.Soundness.retF (fs-numerics Mach) nothing g ≡ true
-    mfG g sh rt = subst (λ X → Once.LinCore.VCode.Check.FromShape.P.Pv (fs-numerics Mach) {Mach} ldConst k ro X (Once.LinCore.VCode.Check.LivenessConverges.fix-ok (fs-numerics Mach)) g
+    mfG g sh rt = subst (λ X → Once.LinCore.VCode.Check.FromShape.P.V.Pv (fs-numerics Mach) {Mach} ldConst k ro X (Once.LinCore.VCode.Check.LivenessConverges.fix-ok (fs-numerics Mach)) (ProgramV.freeFns ds f (univ ds f) refl) g
                              × Once.LinCore.VCode.Check.Soundness.retF (fs-numerics Mach) nothing g ≡ true) (sym eq)
-                        (Once.LinCore.VCode.Shape.Program.G.main-at (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst k ro es g sh rt)
+                        (Once.LinCore.VCode.Shape.Program.G.main-at (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst k ro es (ProgramV.freeFns ds f (univ ds f) refl) g sh rt)
 
     -- at main, moved to `VCode.Apex.Lowered`'s name for it (one step: never compared but syntactically)
     eqM : Once.LinCore.VCode.Apex.MainSpelling.M.mainV Mach bw ds f k ro ≡ Once.LinCore.VCode.Apex.Lowered.L.mainV Mach bw ds f k ro entry-frame entry-regs decl rsig I kg

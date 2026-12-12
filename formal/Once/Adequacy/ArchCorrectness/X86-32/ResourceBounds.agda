@@ -30,7 +30,7 @@ open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics
 -- its states are stated at one.
 module Once.Adequacy.ArchCorrectness.X86-32.ResourceBounds (o : CanonicalName) (ι : Interp) where
 
-open import Data.Nat.Base using (ℕ; suc; _+_; _<_)
+open import Data.Nat.Base using (ℕ; suc; _+_; _<_; _≤_)
 open import Data.Maybe.Base using (just)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 
@@ -84,32 +84,17 @@ x86-32-frame-semantics = x86-32-frame-semantics-at ι
 -- is a stack address by its type (`StackAddr.in-stack`), below the platform's
 -- stack top, inside the address space (`RuntimeContract.in-space`, a clause of
 -- the accepted platform contract). So this, and no premise:
+in-stack : ∀ (f : FrameSemantics.Frame x86-32-frame-semantics)
+         → FrameSemantics.frame-base x86-32-frame-semantics f ≤ RuntimeContract.stack-upper x86-32-runtime
+in-stack (sa , _) = proj₂ (StackSlots.StackAddr.in-stack sa)
+
 frame-range : ∀ (f : FrameSemantics.Frame x86-32-frame-semantics)
             → FrameSemantics.frame-base x86-32-frame-semantics f < W.modulus
-frame-range (sa , _) =
-  ≤-<-trans (proj₂ (StackSlots.StackAddr.in-stack sa)) (RuntimeContract.stack-in-space x86-32-runtime)
+frame-range f = ≤-<-trans (in-stack f) (RuntimeContract.stack-in-space x86-32-runtime)
 
--- (2) THE ONE VALUE PREMISE (D765): the Int word `out-nz` tests is a word.
--- `out-nz` is `cmp eax, 1; sbb eax, eax; add eax, 1`, modular on the machine;
--- the flat machine tests the word itself (`sv-nz`), so they agree only on a
--- word. Site-conditioned (the fetched `out-nz`, a running reached state), so
--- a free register no longer refutes it. Its proof is the flat run's WORD
--- INVARIANT (every `Int` word a reached state holds is below `modulus`: the
--- literals by `lit-fits`, the internal SigOps' results by `Once.Word`'s
--- norming, copies by the store): its EXTERNAL step — an Interpretation's
--- answer — is plan 0.111 S3's (the external call leaves words in the
--- caller-saved registers, `Once.Spec.ABI`, D767); until then the premise stands.
-RegRange : Set₁
-RegRange =
-  ∀ {hv : FCx.FlatCorrespondence.HeapView x86-32-frame-semantics refl}
-    (prog : AbstractTrace) (fs : FlatMachine.FlatState {x86-32-frame-semantics})
-    (s : X.State)
-  → RLx.RunLow o x86-32-frame-semantics slot-size refl prog fs
-  → FSimx.CompiledCorrespondence.CompiledCorr o x86-32-frame-semantics refl refl hv prog fs s
-  → LocState.halted (FlatMachine.FlatState.floc {x86-32-frame-semantics} fs) ≡ false
-  → FlatMachine.fetch {x86-32-frame-semantics} prog
-      (FlatMachine.FlatState.fpc {x86-32-frame-semantics} fs) ≡ just (instr-reg-op out-nz)
-  → X.readReg (X.State.regs s) eax < W.modulus
+-- (2) THE ONE VALUE PREMISE (D765) STOOD HERE: `RegRange`, that the Int word
+-- `out-nz` tests is a word. It is the flat machine's own check now (D773,
+-- `SMCore.nz-gate`), which a compare's 0/1 answer always passes.
 
 -- (`AddrNoWrap` — `ret-no-wrap`, "releasing the frame stays in range" —
 -- STOOD HERE: the released address plus the slot the call spent is the

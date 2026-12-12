@@ -117,7 +117,7 @@ module AddrStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
             → Res (vadM x j m) fsB (runS (InFun.into owner B fb col us d (s-addr-at r j)) fsB) d
   tail-core x j d r m fsB R h Fd Hr Hx =
     subst (λ z → Res z fsB (runS (InFun.into owner B fb col us d (s-addr-at r j)) fsB) d) (sym vm-eq)
-      (val-core (s-addr-at r j) MV d m fsB (writeReg (LocState.regs lm) Input1 x) R h Fd refl Hr ld)
+      (val-core (s-addr-at r j) MV d m fsB (writeReg (LocState.regs lm) Input1 x) R h Fd refl (λ _ → Hr) ld)
     where
       sB  = floc fsB
       al  = falloc fsB

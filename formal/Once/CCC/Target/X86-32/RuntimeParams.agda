@@ -14,6 +14,7 @@ module Once.CCC.Target.X86-32.RuntimeParams where
 
 open import Once.Memory.RuntimeContract
 import Once.Spec.Word
+open import Data.Nat.Base using (ℕ)
 
 ------------------------------------------------------------------------
 -- X86-32 RuntimeContract

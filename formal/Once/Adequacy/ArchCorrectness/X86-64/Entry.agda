@@ -19,9 +19,11 @@ open import Once.Spec.Name using (CanonicalName)
 import Once.Adequacy.ArchCorrectness.X86-64.ResourceBounds as RB
 open import Once.IR.Semantics.Trace using (Interp)
 
+import Once.Adequacy.CPU.X86-64.ABIMachine
+import Once.Adequacy.CPU.Implements
 module Once.Adequacy.ArchCorrectness.X86-64.Entry
   (o : CanonicalName) (ι : Interp)
-  (x86-64-reg-range : RB.RegRange o ι) where
+  (callees : Once.Adequacy.CPU.X86-64.ABIMachine.Callees) (implements : Once.Adequacy.CPU.Implements.Implements ι callees) where
 
 open import Data.Nat.Base using (ℕ; _+_; _<_; z≤n; s≤s; suc; zero; _*_)
 open import Data.Unit.Base using (tt)
@@ -31,6 +33,9 @@ open import Data.Bool.Base using (false)
 open import Data.Product.Base using (proj₁; _,_; _×_)
 open import Data.Empty using (⊥)
 open import Data.Nat.Properties using (+-comm; +-assoc; ≤-refl; ≤-reflexive; m≤m+n; *-cancelʳ-≡; +-cancelˡ-≡; +-monoʳ-<; *-monoˡ-<; m<m+n)
+open import Once.Memory.RuntimeContract using (HostContract; module HostContract)
+open import Once.Spec.ABI using (module Convention)
+open import Once.Target.X86-64.ABI using (sysv-x86-64)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Memory.HeapAddress using (HeapLocation; sucHL; heap-loc; mkHeapRef; module HeapLocation; module HeapRef)
 open HeapLocation using (heap-offset)
@@ -54,7 +59,10 @@ x86-64-frame-semantics : FrameSemantics
 x86-64-frame-semantics = Once.CCC.Target.X86-64.FrameInstantiation.x86-64-frame-semantics ι
 
 postulate
-  stack-top-in-stack : InStack X.stack-top
+  host : HostContract InStack (Convention.sp-align-words sysv-x86-64 * Convention.word-bytes sysv-x86-64) X.stack-top
+
+stack-top-in-stack : InStack X.stack-top
+stack-top-in-stack = HostContract.top-in-stack host
 
 entry-frame-x86-64 : X86Frame
 entry-frame-x86-64 = stack-addr X.stack-top stack-top-in-stack , 0
@@ -62,13 +70,13 @@ entry-frame-x86-64 = stack-addr X.stack-top stack-top-in-stack , 0
 -- the entry state (`FlatFromObs`'s, `Interface.start-at`): outside every frame, nothing in its
 -- heap or log, every register the tag filler (D074)
 entry-regs : Registers x86-64-frame-semantics
-entry-regs = mkRegs (SV-Tag 0) (SV-Tag 0) (λ _ → SV-Tag 0) (λ _ → false)
+entry-regs = mkRegs (SV-Tag 0) (SV-Tag 0) (λ _ → SV-Tag 0) (λ _ → false) false false
 
 entry-alloc : ℕ → AllocState {x86-64-frame-semantics}
 entry-alloc slots = mkAllocState entry-frame-x86-64 [] slots 0 1 (λ _ → 0) (λ _ → false)
 
 entry-s : LocState x86-64-frame-semantics
-entry-s = mkLocState entry-regs (λ _ _ → nothing) (λ _ → nothing) false [] false false
+entry-s = mkLocState entry-regs (λ _ _ → nothing) (λ _ → nothing) false [] false false (λ _ → false)
 
 start-flat : FlatMachine.FlatState {x86-64-frame-semantics}
 start-flat = FlatMachine.mkFlat {x86-64-frame-semantics} entry-s (entry-alloc 0) 0
@@ -87,8 +95,8 @@ open FlatMachine {x86-64-frame-semantics} using (mkFlat)
 
 open import Once.Adequacy.ArchCorrectness.X86-64.ConcFlatSim o
   x86-64-frame-semantics refl refl refl (λ si → refl)
-  (RB.frame-range o ι) x86-64-reg-range
-  (RB.tag-fits o ι) (RB.lit-fits o ι) (RB.float-fits o ι)
+  (RB.frame-range o ι) (RB.in-stack o ι) refl refl
+  (RB.tag-fits o ι) (RB.lit-fits o ι) (RB.float-fits o ι) callees implements
   using (module RunContext′; module FlatSimulation)
 open FlatSimulation.C using ()
 open FlatSimulation.C.FlatCorrespondence using (HeapView)
@@ -154,6 +162,8 @@ entry-view cprog = record
   ; base-front = m<m+n X.heap-base (s≤s z≤n)
   ; front-lim  = λ ()
   ; lim-lo     = λ ()
+  ; front-slotted = 65 , refl
+  ; dom-slotted   = λ {hl} _ → suc (heap-offset hl) , refl
   }
   where
     rec-above : ∀ {hl : HeapLocation} → RecDom hl → X.heap-base < X.heap-base + slot-to-disp (heap-offset hl)
@@ -183,11 +193,11 @@ entry-corr : ∀ (prog : AbstractTrace)
                           start-flat X.initState
 entry-corr prog = record
   { dataCorr = record
-      { gp-eq = λ _ _ () ; in1-eq  = refl
+      { gp-eq = λ _ _ () ; in1-eq  = λ ()
       -- D097: the entry `%r12` is 0 and the entry `fclosure` is the D074 tag
       -- filler, which encodes to 0 — the same match the other registers make.
       ; clos-eq  = refl
-      ; out-eq  = refl
+      ; out-eq  = λ ()
       ; halt-eq = refl
       ; sp-eq  = sym entry-frame-base   -- initState's %rsp IS the entry frame's base
       ; frontier-eq  = refl          -- initState's %r15 IS the heap base, the entry frontier (D367)
@@ -220,6 +230,7 @@ entry-corr prog = record
       ; stack-eq = ≤-reflexive (sym entry-frame-base) , (λ _ _ _ ()) , tt
       -- D488: the limit is not set before the start
       ; lim-eq = λ ()
+      ; rdead-def = λ _ ()
       }
   ; pc-off = refl
   -- NOTHING IS OWED AT ENTRY (D093): `mkFlat` starts the ghost return stack
@@ -275,6 +286,8 @@ entry-like B = refl , refl , refl , refl , refl
              , refl
              -- no register holds a literal either (D397's word range starts)
              , no-lit
+             -- the Host's stack pointer is aligned (D772) (plan 0.111 S4)
+             , HostContract.top-aligned host
   where no-ptr : ∀ (r : AbstractReg) loc
                → readReg (regs entry-s) r ≡ SV-Ptr loc → ⊥
         no-ptr Input1  loc ()

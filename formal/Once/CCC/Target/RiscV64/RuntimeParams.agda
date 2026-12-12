@@ -14,6 +14,7 @@ module Once.CCC.Target.RiscV64.RuntimeParams where
 
 open import Once.Memory.RuntimeContract
 import Once.Spec.Word
+open import Data.Nat.Base using (ℕ)
 
 ------------------------------------------------------------------------
 -- RISC-V64 RuntimeContract

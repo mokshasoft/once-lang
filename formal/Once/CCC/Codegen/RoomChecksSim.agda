@@ -149,6 +149,31 @@ module RoomSim {FS : FrameSemantics} (t : AbstractTrace) where
         land false = φ t (fpc fs) , refl , inj₁ refl
 
   private
+    -- a straight step, gated the same on both sides (the lift keeps the state
+    -- but the pc): it moves on, or faults where it stands
+    straight-lift : ∀ (fs : FlatState) (i : AbstractInstr)
+                  → Σ ℕ (λ p → (flat-step-straight i (lift fs (φ t (fpc fs))) ≡ lift (flat-step-straight i fs) p)
+                             × PcRel (fpc (flat-step-straight i fs)) p)
+    straight-lift fs i = go (gate-ok i (floc fs) (falloc fs)) refl
+      where
+        q = φ t (fpc fs)
+        go : ∀ b → gate-ok i (floc fs) (falloc fs) ≡ b
+           → Σ ℕ (λ p → (flat-step-straight i (lift fs q) ≡ lift (flat-step-straight i fs) p)
+                      × PcRel (fpc (flat-step-straight i fs)) p)
+        go true e = suc q , trans (straight-pass i (lift fs q) e) (cong (λ z → lift z (suc q)) (sym X))
+                          , Relation.Binary.PropositionalEquality.subst (λ z → PcRel z (suc q)) (sym (cong fpc X)) (pcRel-after (fpc fs))
+          where X = straight-pass i fs e
+        go false e = q , trans (cong (λ b → straight-at b i (lift fs q)) e) (cong (λ z → lift z q) (sym Y))
+                       , Relation.Binary.PropositionalEquality.subst (λ z → PcRel z q) (sym (cong fpc Y)) (inj₁ refl)
+          where Y = cong (λ b → straight-at b i fs) e
+
+    -- D769: the closure save, by its register check: it moves on either way
+    save-lift : ∀ (fs : FlatState) b
+              → Σ ℕ (λ p → (save-closure-at b (lift fs (φ t (fpc fs))) ≡ lift (save-closure-at b fs) p)
+                         × PcRel (fpc (save-closure-at b fs)) p)
+    save-lift fs true  = suc (φ t (fpc fs)) , refl , pcRel-after (fpc fs)
+    save-lift fs false = suc (φ t (fpc fs)) , refl , pcRel-after (fpc fs)
+
     -- the tag branch, by what its test found
     branch-at : ∀ (fs : FlatState) (n : _) (mb : Maybe Bool)
               → Σ ℕ (λ p → (do-branch-test mb n P′ (lift fs (φ t (fpc fs))) ≡ lift (do-branch-test mb n t fs) p)
@@ -161,7 +186,8 @@ module RoomSim {FS : FrameSemantics} (t : AbstractTrace) where
     -- `out-nz`, by the value it reads
     nz-at : ∀ (fs : FlatState) v
           → Σ ℕ (λ p → (do-nz v (lift fs (φ t (fpc fs))) ≡ lift (do-nz v fs) p) × PcRel (fpc (do-nz v fs)) p)
-    nz-at fs (SV-Lit fits-int _)   = suc (φ t (fpc fs)) , refl , pcRel-after (fpc fs)
+    -- (D769: on a word, the straight step with its register check)
+    nz-at fs (SV-Lit fits-int _)   = straight-lift fs (instr-reg-op out-nz)
     nz-at fs (SV-Lit fits-float _) = suc (φ t (fpc fs)) , refl , pcRel-after (fpc fs)
     nz-at fs (SV-Tag _)            = suc (φ t (fpc fs)) , refl , pcRel-after (fpc fs)
     nz-at fs (SV-Ptr _)            = suc (φ t (fpc fs)) , refl , pcRel-after (fpc fs)
@@ -215,7 +241,7 @@ module RoomSim {FS : FrameSemantics} (t : AbstractTrace) where
   step-lift fs i@(instr-store _ _) = gated′ fs i (λ _ _ → refl)
   step-lift fs instr-call-closure       = sv-at fs (fclosure fs)
   step-lift fs i@(instr-sigop _) = on fs i refl refl
-  step-lift fs i@instr-save-closure-reg = on fs i refl refl
+  step-lift fs instr-save-closure-reg = save-lift fs (Once.CCC.Machine.SMCore.regRd (floc fs) Once.CCC.Machine.SMCore.Input1)
   step-lift fs i@(instr-alloc-heap _) = on fs i refl refl
   step-lift fs (instr-reg-op out-nz)    = nz-at fs (readReg (LocState.regs (floc fs)) Output)
   step-lift fs i@(instr-free-heap _) = gated′ fs i (λ _ _ → refl)

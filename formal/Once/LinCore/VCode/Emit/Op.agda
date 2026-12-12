@@ -20,7 +20,7 @@
 {-# OPTIONS --guardedness #-}
 
 open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _<ᵇ_; _≡ᵇ_)
-open import Data.Bool using (Bool; true; false; if_then_else_)
+open import Data.Bool using (Bool; true; false; if_then_else_; _∧_; _∨_; not)
 open import Data.List.Base using (List; []; _∷_; length)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
@@ -40,6 +40,7 @@ open import Once.CCC.Machine.Locations using (ValueLocation; AtStack; AtDynamic)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.LinCore.Core.FlatTypes using (Lit)
 open import Once.Type using (fits-in-reg?)
+import Once.Type
 import Once.Spec.Type as ST
 
 module Once.LinCore.VCode.Emit.Op (fmt : TargetNum) {FS : FrameSemantics} where
@@ -57,7 +58,7 @@ open import Once.LinCore.VCode.Emit.Names fmt using (module Sets; module Def; �
 open import Once.LinCore.VCode.Compile.Alloc fmt using (memN)
 open import Once.LinCore.VCode.Emit.Stop fmt {FS} using (NS; ns-lit; ns-tag; ns-code; ns-heap; module Words; HeapNS; module Stopped; lw-hns)
 open import Once.LinCore.Machine.ReadLocal {FS} using (Win; module SigStep; Hi; store-hi; store-fill; Plain; typed-plain)
-open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo; effect)
+open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo; effect; SigOpSem; Internal; External; sigop-owner)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Once.Semantics.Machine using (module Value)
 open Value using (⟦_⟧)
@@ -65,7 +66,7 @@ open import Once.Memory.HeapAddress using (offsetHL)
 open FlatMachine {FS} using (FlatState; module FlatState; flat-step-straight; straight-at)
 open FlatState using (floc; falloc; fpc)
 open MemOps {FS} using (readLoc)
-open AbstractExec {FS} using (reg-guard; exec-abstract; tsize; sigop-store-at; sigop-answer)
+open AbstractExec {FS} using (reg-guard; exec-abstract; tsize; sigop-store-at; sigop-answer; sigop-regs-ok)
 open ExecFinal {FS} using (exec-load-with-value)
 
 ------------------------------------------------------------------------
@@ -209,9 +210,15 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
   RegEq : Mem → FlatState → AbstractReg → Set
   RegEq m fs r = readReg (LocState.regs (Mem.loc m)) r ≡ readReg (LocState.regs (floc fs)) r
 
+  -- D769: a register's validity bit set on both machines (the role registers'
+  -- bits are model state: a write sets them, an external call clears them)
+  Ok : AbstractReg → Mem → FlatState → Set
+  Ok r m fs = reg-ok (LocState.regs (Mem.loc m)) r ≡ true × reg-ok (LocState.regs (floc fs)) r ≡ true
+
   -- ★ `get Input1 n`, the VCode machine's `withI w`
   get-in : ∀ {m fs₀ fs a} n w → Mid m fs₀ fs a → FitsC (col n) fs → rdC fs (col n) ≡ just w
          → Mid (withI w m) fs₀ (runS (get Input1 n ∷ []) fs) a × RegEq (withI w m) (runS (get Input1 n ∷ []) fs) Input1
+           × Ok Input1 (withI w m) (runS (get Input1 n ∷ []) fs)
   get-in {m} {fs₀} {fs} {a} n w M Fn rn = go (col n <ᵇ k) refl
     where
       s₀ = floc fs
@@ -225,9 +232,9 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
       iS : AbstractInstr
       iS = instr-load (s-word (p-slot jn)) Input1
       Goal : FlatState → Set
-      Goal z = Mid (withI w m) fs₀ z a × RegEq (withI w m) z Input1
+      Goal z = Mid (withI w m) fs₀ z a × RegEq (withI w m) z Input1 × Ok Input1 (withI w m) z
       fin : ∀ w′ → w′ ≡ w → Goal (record fs { floc = record s₀ { regs = writeReg rg Input1 w′ } ; fpc = suc (fpc fs) })
-      fin w′ e = mid-regs M (writeReg (LocState.regs (Mem.loc m)) Input1 w) (writeReg rg Input1 w′) (suc (fpc fs)) refl refl , sym e
+      fin w′ e = mid-regs M (writeReg (LocState.regs (Mem.loc m)) Input1 w) (writeReg rg Input1 w′) (suc (fpc fs)) refl refl , sym e , refl , refl
       rd : ∀ b → (cn <ᵇ k) ≡ b → (if b then (if Registers.gp-ok rg cn then just (Registers.gp rg cn) else nothing)
                                    else readLoc s₀ (AtStack (cur al) jn)) ≡ just w
       rd b en = subst (λ b′ → (if b′ then (if Registers.gp-ok rg cn then just (Registers.gp rg cn) else nothing)
@@ -248,12 +255,13 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
   -- ★ `lea-slot j` on both machines: the same slot's address in `Output`
   lea : ∀ {m fs₀ fs a} j → Mid m fs₀ fs a → (j <ᵇ AllocState.frame-slots (falloc fs)) ≡ true
       → Mid (run (lea-slot j) m) fs₀ (runS (lea-slot j ∷ []) fs) a × RegEq (run (lea-slot j) m) (runS (lea-slot j ∷ []) fs) Output
+        × Ok Output (run (lea-slot j) m) (runS (lea-slot j ∷ []) fs)
   lea {m} {fs₀} {fs} {a} j M bj =
     subst (λ z → Goal z (runS (lea-slot j ∷ []) fs)) (sym v-eq)
       (subst (λ b′ → Goal mV (if b′ then fs else flat-step-straight (lea-slot j) fs)) (sym (Mid.runs M))
         (subst (λ G → Goal mV (straight-at G (lea-slot j) fs)) (sym bj)
           (mid-regs M (writeReg (LocState.regs lm) Output (SV-Ptr (AtStack (cur alm) j))) (writeReg rg Output (SV-Ptr (AtStack (cur al) j))) (suc (fpc fs)) refl refl
-          , cong (λ q → SV-Ptr (AtStack (cur q) j)) (MemRel.al-eq (Mid.rel M)))))
+          , cong (λ q → SV-Ptr (AtStack (cur q) j)) (MemRel.al-eq (Mid.rel M)) , refl , refl)))
     where
       lm = Mem.loc m
       alm = Mem.alloc m
@@ -262,22 +270,32 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
       mV : Mem
       mV = mem (record lm { regs = writeReg (LocState.regs lm) Output (SV-Ptr (AtStack (cur alm) j)) }) alm
       Goal : Mem → FlatState → Set
-      Goal z y = Mid z fs₀ y a × RegEq z y Output
+      Goal z y = Mid z fs₀ y a × RegEq z y Output × Ok Output z y
       v-eq : run (lea-slot j) m ≡ mV
       v-eq = cong (λ G → if G then mem (proj₁ (exec-abstract (lea-slot j) lm alm)) (proj₂ (exec-abstract (lea-slot j) lm alm)) else faultM m)
                   (trans (cong (λ q → j <ᵇ AllocState.frame-slots q) (MemRel.al-eq (Mid.rel M))) bj)
 
   -- ★ `mov-to-input` on both machines: `Output`'s word, alike, in `Input1`
-  mov-in : ∀ {m fs₀ fs a} → Mid m fs₀ fs a → RegEq m fs Output
+  -- (D769: the move carries `Output`'s bit, `mv-reg`: set on both, so is `Input1`'s)
+  mov-in : ∀ {m fs₀ fs a} → Mid m fs₀ fs a → RegEq m fs Output → Ok Output m fs
          → Mid (run mov-to-input m) fs₀ (runS (mov-to-input ∷ []) fs) a × RegEq (run mov-to-input m) (runS (mov-to-input ∷ []) fs) Input1
-  mov-in {m} {fs₀} {fs} {a} M eo =
-    subst (λ b′ → Goal (if b′ then fs else flat-step-straight mov-to-input fs)) (sym (Mid.runs M))
-      (mid-regs M (writeReg (LocState.regs (Mem.loc m)) Input1 (readReg (LocState.regs (Mem.loc m)) Output))
-                  (writeReg (LocState.regs (floc fs)) Input1 (readReg (LocState.regs (floc fs)) Output)) (suc (fpc fs)) refl refl
-      , eo)
+           × Ok Input1 (run mov-to-input m) (runS (mov-to-input ∷ []) fs)
+  mov-in {m} {fs₀} {fs} {a} M eo (oV , oF) =
+    subst (λ b′ → Goal mR (if b′ then fs else flat-step-straight mov-to-input fs)) (sym (Mid.runs M))
+      (subst (λ o → Goal mR (record fs { floc = record s₀ { regs = record rg { input1 = readReg rg Output ; in1-ok = o } } ; fpc = suc (fpc fs) })) (sym oF)
+        (subst (λ o → Goal (mem (record lm { regs = record (LocState.regs lm) { input1 = readReg (LocState.regs lm) Output ; in1-ok = o } }) (Mem.alloc m)) fsW) (sym oV)
+          (mid-regs M (writeReg (LocState.regs lm) Input1 (readReg (LocState.regs lm) Output))
+                      (writeReg rg Input1 (readReg rg Output)) (suc (fpc fs)) refl refl
+          , eo , refl , refl)))
     where
-      Goal : FlatState → Set
-      Goal y = Mid (run mov-to-input m) fs₀ y a × RegEq (run mov-to-input m) y Input1
+      lm = Mem.loc m
+      s₀ = floc fs
+      rg = LocState.regs s₀
+      mR = run mov-to-input m
+      fsW : FlatState
+      fsW = record fs { floc = record s₀ { regs = writeReg rg Input1 (readReg rg Output) } ; fpc = suc (fpc fs) }
+      Goal : Mem → FlatState → Set
+      Goal z y = Mid z fs₀ y a × RegEq z y Input1 × Ok Input1 z y
 
   ----------------------------------------------------------------------
   -- ★ the sigop's argument window: a heap word's (public), the buffer's
@@ -304,6 +322,10 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
       lm = Mem.loc m
       alm = Mem.alloc m
 
+  -- `mov-to-input` on the VCode machine: `Output`'s word in `Input1`
+  mv-val : ∀ m → readReg (LocState.regs (Mem.loc (run mov-to-input m))) Input1 ≡ readReg (LocState.regs (Mem.loc m)) Output
+  mv-val m = refl
+
   ptr-inj : ∀ {x y : ValueLocation FS} → SV-Ptr x ≡ SV-Ptr y → x ≡ y
   ptr-inj refl = refl
 
@@ -311,21 +333,24 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
   arg-mem : ∀ {m fs₀ fs a} → Mid m fs₀ fs a → (0 <ᵇ AllocState.frame-slots (falloc fs)) ≡ true → ∀ n → n Data.Nat.≤ a
           → Mid (run mov-to-input (run (lea-slot 0) m)) fs₀ (runS (lea-slot 0 ∷ mov-to-input ∷ []) fs) a
             × RegEq (run mov-to-input (run (lea-slot 0) m)) (runS (lea-slot 0 ∷ mov-to-input ∷ []) fs) Input1
+            × Ok Input1 (run mov-to-input (run (lea-slot 0) m)) (runS (lea-slot 0 ∷ mov-to-input ∷ []) fs)
             × (∀ loc → readReg (LocState.regs (Mem.loc (run mov-to-input (run (lea-slot 0) m)))) Input1 ≡ SV-Ptr loc
                      → Win (Mem.loc (run mov-to-input (run (lea-slot 0) m))) (floc (runS (lea-slot 0 ∷ mov-to-input ∷ []) fs)) loc n)
   arg-mem {m} {fs₀} {fs} {a} M b0 n le =
-    subst (λ z → Mid mV fs₀ z a × RegEq mV z Input1 × (∀ loc → readReg (LocState.regs (Mem.loc mV)) Input1 ≡ SV-Ptr loc → Win (Mem.loc mV) (floc z) loc n))
+    subst (λ z → Mid mV fs₀ z a × RegEq mV z Input1 × Ok Input1 mV z × (∀ loc → readReg (LocState.regs (Mem.loc mV)) Input1 ≡ SV-Ptr loc → Win (Mem.loc mV) (floc z) loc n))
           (sym (runS-++ (lea-slot 0 ∷ []) (mov-to-input ∷ []) fs))
-          (M2 , e2 , wn)
+          (M2 , e2 , ok2 , wn)
     where
       L = lea 0 M b0
       M1 = proj₁ L
-      R = mov-in M1 (proj₂ L)
+      R = mov-in M1 (proj₁ (proj₂ L)) (proj₂ (proj₂ L))
       M2 = proj₁ R
-      e2 = proj₂ R
+      e2 = proj₁ (proj₂ R)
+      ok2 = proj₂ (proj₂ R)
       mV = run mov-to-input (run (lea-slot 0) m)
       at : readReg (LocState.regs (Mem.loc mV)) Input1 ≡ SV-Ptr (AtStack (cur (falloc fs₀)) 0)
-      at = trans (lea-out 0 M b0) (cong (λ q → SV-Ptr (AtStack (cur q) 0)) (trans (MemRel.al-eq (Mid.rel M)) (Mid.alloc M)))
+      at = trans (mv-val (run (lea-slot 0) m))
+                 (trans (lea-out 0 M b0) (cong (λ q → SV-Ptr (AtStack (cur q) 0)) (trans (MemRel.al-eq (Mid.rel M)) (Mid.alloc M))))
       wn : ∀ loc → readReg (LocState.regs (Mem.loc mV)) Input1 ≡ SV-Ptr loc
          → Win (Mem.loc mV) (floc (runS (mov-to-input ∷ []) (runS (lea-slot 0 ∷ []) fs))) loc n
       wn loc e = subst (λ l → Win (Mem.loc mV) (floc (runS (mov-to-input ∷ []) (runS (lea-slot 0 ∷ []) fs))) l n)
@@ -335,11 +360,12 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
   arg-reg : ∀ {m fs₀ fs a} n w → Mid m fs₀ fs a → FitsC (col n) fs → rdC fs₀ (col n) ≡ just w → NS w → ∀ t
           → Mid (withI w m) fs₀ (runS (get Input1 n ∷ []) fs) a
             × RegEq (withI w m) (runS (get Input1 n ∷ []) fs) Input1
+            × Ok Input1 (withI w m) (runS (get Input1 n ∷ []) fs)
             × (∀ loc → readReg (LocState.regs (Mem.loc (withI w m))) Input1 ≡ SV-Ptr loc
                      → Win (Mem.loc (withI w m)) (floc (runS (get Input1 n ∷ []) fs)) loc t)
   arg-reg n w M Fn rn ns t =
     let G = get-in n w M Fn (trans (Mid.others M (col n)) rn) in
-    proj₁ G , proj₂ G , λ loc e → win-heap (proj₁ G) w ns loc e t
+    proj₁ G , proj₁ (proj₂ G) , proj₂ (proj₂ G) , λ loc e → win-heap (proj₁ G) w ns loc e t
 
   ----------------------------------------------------------------------
   -- ★★ THE SIGOP on both machines (`Machine.ReadLocal.SigStep`)
@@ -360,12 +386,13 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
   module Sigop {At Bt : ST.Ty 0} (si : SigOpInfo At Bt) {m : Mem} {fs₀ fs : FlatState} {a : ℕ} (M : Mid m fs₀ fs a)
                (i1 : RegEq m fs Input1) (o1 : in-memory? Bt ≡ true → RegEq m fs Output)
                (wn : ∀ loc → readReg (LocState.regs (Mem.loc m)) Input1 ≡ SV-Ptr loc → Win (Mem.loc m) (floc fs) loc (tsize At))
-               (place : AnsAt {Bt} fs₀ fs) where
+               (place : AnsAt {Bt} fs₀ fs)
+               (rk : sigop-regs-ok Bt (Mem.loc m) ≡ sigop-regs-ok Bt (floc fs)) where
     R = Mid.rel M
     s₁ = Mem.loc m
     s₂ = floc fs
     al = falloc fs
-    module SS = SigStep si s₁ s₂ al i1 o1 (MemRel.log-eq R) (MemRel.flt-eq R) wn
+    module SS = SigStep si s₁ s₂ al i1 o1 (MemRel.log-eq R) (MemRel.flt-eq R) wn rk
     T₁ = proj₁ (exec-abstract (instr-sigop si) s₁ al)
     T₂ = proj₁ (exec-abstract (instr-sigop si) s₂ al)
     mT : Mem
@@ -411,6 +438,15 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
     -- ★ a register answer (or none), alike
     reg-out : (fits-in-reg? Bt ≡ nothing → in-memory? Bt ≡ true) → RegEq mT fsT Output
     reg-out ok = SS.out ok
+
+    -- D769: an answer with a word leaves `Output`'s bit set, whoever owns the sigop
+    out-okT : ans-word Bt ≡ true → Registers.out-ok (LocState.regs T₂) ≡ true
+    out-okT aw = ba (sigop-owner (SigOpInfo.sem si))
+      where
+        ba : ∀ {sm : SigOpSem At Bt} (o : Internal sm ⊎ External sm)
+           → bit-after o (ans-word Bt ∨ Registers.out-ok (LocState.regs s₂)) (ans-word Bt) ≡ true
+        ba (inj₁ _) = cong (_∨ Registers.out-ok (LocState.regs s₂)) aw
+        ba (inj₂ _) = aw
 
     -- ★ a structured answer, its words alike (D562, for review: the answer is assumed to exist, `aj`)
     ans : ∀ (ib : in-memory? Bt ≡ true) v → sigop-answer si s₁ ≡ just v
@@ -637,6 +673,7 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
     field
       mid : Mid mR fs₀ fsR a
       i1  : RegEq mR fsR Input1
+      i1ok : Ok Input1 mR fsR
       wn  : ∀ loc → readReg (LocState.regs (Mem.loc mR)) Input1 ≡ SV-Ptr loc → Win (Mem.loc mR) (floc fsR) loc (tsize At)
 
   -- and the answer's place
@@ -644,7 +681,24 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
     field
       armed : Armed At fs₀ mR fsR a
       o1    : in-memory? Bt ≡ true → RegEq mR fsR Output
+      o1ok  : in-memory? Bt ≡ true → Ok Output mR fsR
       place : in-memory? Bt ≡ true → readReg (LocState.regs (floc fsR)) Output ≡ SV-Ptr (AtStack (cur (falloc fs₀)) a) × tsize Bt + a Data.Nat.≤ suc B
+
+  -- D769: the gate's register checks pass on both machines
+  sro-t : ∀ {Bt : ST.Ty 0} (s : LocState FS) → reg-ok (LocState.regs s) Input1 ≡ true
+        → (in-memory? Bt ≡ true → reg-ok (LocState.regs s) Output ≡ true) → sigop-regs-ok Bt s ≡ true
+  sro-t {Bt} s i o = subst (λ x → x ∧ (not (in-memory? Bt) ∨ reg-ok (LocState.regs s) Output) ≡ true) (sym i) (go (in-memory? Bt) refl)
+    where
+      go : ∀ b → in-memory? Bt ≡ b → (not (in-memory? Bt) ∨ reg-ok (LocState.regs s) Output) ≡ true
+      go false e = subst (λ b → (not b ∨ reg-ok (LocState.regs s) Output) ≡ true) (sym e) refl
+      go true  e = subst (λ b → (not b ∨ reg-ok (LocState.regs s) Output) ≡ true) (sym e) (o e)
+
+  rkOf : ∀ {At Bt : ST.Ty 0} {si : SigOpInfo At Bt} {fs₀ mR fsR a} → Ready si fs₀ mR fsR a
+       → sigop-regs-ok Bt (Mem.loc mR) ≡ sigop-regs-ok Bt (floc fsR)
+  rkOf {mR = mR} {fsR = fsR} RD =
+    trans (sro-t (Mem.loc mR) (proj₁ i) (λ e → proj₁ (Ready.o1ok RD e)))
+          (sym (sro-t (floc fsR) (proj₂ i) (λ e → proj₂ (Ready.o1ok RD e))))
+    where i = Armed.i1ok (Ready.armed RD)
 
   -- the answer's place, as `Sigop` asks it
   placeOf : ∀ {At Bt : ST.Ty 0} {si : SigOpInfo At Bt} {fs₀ mR fsR a} → Ready si fs₀ mR fsR a → AnsAt {Bt} fs₀ fsR
@@ -662,7 +716,8 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
 
   -- no answer in memory: nothing to place
   ans-none : ∀ {At Bt : ST.Ty 0} (si : SigOpInfo At Bt) {fs₀ mR fsR a} → in-memory? Bt ≡ false → Armed At fs₀ mR fsR a → Ready si fs₀ mR fsR a
-  ans-none si nm A = record { armed = A ; o1 = λ e → ⊥-elim (t≢f (trans (sym e) nm)) ; place = λ e → ⊥-elim (t≢f (trans (sym e) nm)) }
+  ans-none si nm A = record { armed = A ; o1 = λ e → ⊥-elim (t≢f (trans (sym e) nm)) ; o1ok = λ e → ⊥-elim (t≢f (trans (sym e) nm))
+                            ; place = λ e → ⊥-elim (t≢f (trans (sym e) nm)) }
     where
       t≢f : true ≡ false → ⊥
       t≢f ()
@@ -700,8 +755,10 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
         { armed = record
             { mid = mid-regs M (writeReg (LocState.regs lm) Output vL) (writeReg (LocState.regs s₀) Output fL) (suc (fpc fsR)) refl refl
             ; i1  = Armed.i1 A
+            ; i1ok = Armed.i1ok A
             ; wn  = λ loc e → win-regs lm s₀ _ _ loc (tsize At) (Armed.wn A loc e) }
         ; o1    = λ _ → cong (λ q → SV-Ptr (AtStack (cur q) a)) ea
+        ; o1ok  = λ _ → refl , refl
         ; place = λ _ → cong (λ q → SV-Ptr (AtStack (cur q) a)) e₀ , le }
 
   ----------------------------------------------------------------------
@@ -810,12 +867,12 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
   arm-reg : ∀ {At : ST.Ty 0} n w {m fs₀ fs a} → Mid m fs₀ fs a → FitsC (col n) fs → rdC fs₀ (col n) ≡ just w → NS w
           → Armed At fs₀ (withI w m) (runS (get Input1 n ∷ []) fs) a
   arm-reg {At} n w M Fn rn ns = let G = arg-reg n w M Fn rn ns (tsize At) in
-    record { mid = proj₁ G ; i1 = proj₁ (proj₂ G) ; wn = proj₂ (proj₂ G) }
+    record { mid = proj₁ G ; i1 = proj₁ (proj₂ G) ; i1ok = proj₁ (proj₂ (proj₂ G)) ; wn = proj₂ (proj₂ (proj₂ G)) }
 
   arm-mem : ∀ {At : ST.Ty 0} {m fs₀ fs a} → Mid m fs₀ fs a → (0 <ᵇ AllocState.frame-slots (falloc fs)) ≡ true → tsize At Data.Nat.≤ a
           → Armed At fs₀ (run mov-to-input (run (lea-slot 0) m)) (runS (lea-slot 0 ∷ mov-to-input ∷ []) fs) a
   arm-mem {At} M b0 le = let G = arg-mem M b0 (tsize At) le in
-    record { mid = proj₁ G ; i1 = proj₁ (proj₂ G) ; wn = proj₂ (proj₂ G) }
+    record { mid = proj₁ G ; i1 = proj₁ (proj₂ G) ; i1ok = proj₁ (proj₂ (proj₂ G)) ; wn = proj₂ (proj₂ (proj₂ G)) }
 
   ----------------------------------------------------------------------
   -- ★ the answer's words: held, `NS`, on both machines
@@ -943,13 +1000,22 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
       (subst (λ z → Done z (runS (put r) fsT) (sets e (r ∷ []) (outOf z ∷ [])) out) (sym v-eq) (go (LocState.halted T₂) refl))
     where
       A = Ready.armed RD
-      open Sigop si (Armed.mid A) (Armed.i1 A) (Ready.o1 RD) (Armed.wn A) (placeOf RD)
+      open Sigop si (Armed.mid A) (Armed.i1 A) (Ready.o1 RD) (Armed.wn A) (placeOf RD) (rkOf RD)
       PT = post
+      fits-word : ∀ {X} → Once.Type.FitsInReg X → ans-word X ≡ true
+      fits-word Once.Type.fits-int   = refl
+      fits-word Once.Type.fits-float = refl
+      aw : ans-word Bt ≡ true
+      aw = fw (fits-in-reg? Bt) refl
+        where
+          fw : ∀ mf → fits-in-reg? Bt ≡ mf → ans-word Bt ≡ true
+          fw nothing  q = ⊥-elim (nf q)
+          fw (just f) q = fits-word f
       go : ∀ b → LocState.halted T₂ ≡ b → Done mT (runS (put r) fsT) (sets e (r ∷ []) (outOf mT ∷ [])) out
       go true  hT = inj₂ (subst (Stop mT) (sym (runS-halted (put r) fsT hT)) (stop-T (PostS.rel PT) hT))
       go false hT = inj₁ (Post.rel Q , subst (λ e′ → NamesAt e′ fsE out) (sym (sets-eq e (r ∷ []) (outOf mT ∷ []))) nmE , Post.runs Q)
         where
-          Q = put-core r mT fsT (PostS.rel PT) hT (Frame.fit (frame-al {fs} {fsT} (PostS.alloc PT) Fr) r)
+          Q = put-core r mT fsT (PostS.rel PT) hT (Frame.fit (frame-al {fs} {fsT} (PostS.alloc PT) Fr) r) (out-okT aw)
           fsE = runS (put r) fsT
           oT : outOf mT ≡ readReg (LocState.regs (floc fsT)) Output
           oT = reg-out (λ f → ⊥-elim (nf f))
@@ -968,7 +1034,7 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
       (subst (λ z → Done z fsT e out) (sym v-eq) (go (LocState.halted T₂) refl))
     where
       A = Ready.armed RD
-      open Sigop si (Armed.mid A) (Armed.i1 A) (Ready.o1 RD) (Armed.wn A) (placeOf RD)
+      open Sigop si (Armed.mid A) (Armed.i1 A) (Ready.o1 RD) (Armed.wn A) (placeOf RD) (rkOf RD)
       PT = post
       go : ∀ b → LocState.halted T₂ ≡ b → Done mT fsT e out
       go true  hT = inj₂ (stop-T (PostS.rel PT) hT)
@@ -980,7 +1046,7 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
   ns-reg {At} {Bt} si {fs} {mR} {fsR} {a} RD nf = subst (λ z → NS (outOf z)) (sym v-eq) (go (fits-in-reg? Bt) refl) ∷ []
     where
       A = Ready.armed RD
-      open Sigop si (Armed.mid A) (Armed.i1 A) (Ready.o1 RD) (Armed.wn A) (placeOf RD)
+      open Sigop si (Armed.mid A) (Armed.i1 A) (Ready.o1 RD) (Armed.wn A) (placeOf RD) (rkOf RD)
       go : ∀ mf → fits-in-reg? Bt ≡ mf → NS (outOf mT)
       go nothing  q = ⊥-elim (nf q)
       go (just f) q = out-ns si s₁ f q
@@ -997,7 +1063,7 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
     subst (λ z → G mR′ z) (sym f-eq) (subst (λ z → G z fsT) (sym v-eq) (go (LocState.halted T₂) refl))
     where
       A = Ready.armed RD
-      open Sigop si (Armed.mid A) (Armed.i1 A) (Ready.o1 RD) (Armed.wn A) (placeOf RD)
+      open Sigop si (Armed.mid A) (Armed.i1 A) (Ready.o1 RD) (Armed.wn A) (placeOf RD) (rkOf RD)
       PT = post
       mR′ = run (instr-sigop si) mR
       G : Mem → FlatState → Set
@@ -1110,13 +1176,17 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
     bufOut-hns (suc j) n (run (load-from-slot j) m)
                (run-hns (load-from-slot j) (Mem.loc m) (Mem.alloc m) H (λ H′ → lw-hns Output (readLoc (Mem.loc m) (AtStack (AllocState.current-frame (Mem.alloc m)) j)) (Mem.loc m) H′))
 
+  -- `mov-to-input` writes a register only
+  mv-hns : ∀ s al → HeapNS s → HeapNS (proj₁ (exec-abstract mov-to-input s al))
+  mv-hns s al H = H
+
   argM-hns : ∀ kd ws m → HeapNS (Mem.loc m) → HeapNS (Mem.loc (argM kd ws m))
   argM-hns k-reg  (w ∷ _) m H = H
   argM-hns k-reg  []      m H = H
   argM-hns k-mem  ws      m H = run-hns mov-to-input (Mem.loc (run (lea-slot 0) m)) (Mem.alloc (run (lea-slot 0) m))
-                                        (run-hns (lea-slot 0) (Mem.loc m) (Mem.alloc m) H (λ H′ → H′)) (λ H′ → H′)
+                                        (run-hns (lea-slot 0) (Mem.loc m) (Mem.alloc m) H (λ H′ → H′)) (mv-hns (Mem.loc (run (lea-slot 0) m)) (Mem.alloc (run (lea-slot 0) m)))
   argM-hns k-none ws      m H = run-hns mov-to-input (Mem.loc (run (lea-slot 0) m)) (Mem.alloc (run (lea-slot 0) m))
-                                        (run-hns (lea-slot 0) (Mem.loc m) (Mem.alloc m) H (λ H′ → H′)) (λ H′ → H′)
+                                        (run-hns (lea-slot 0) (Mem.loc m) (Mem.alloc m) H (λ H′ → H′)) (mv-hns (Mem.loc (run (lea-slot 0) m)) (Mem.alloc (run (lea-slot 0) m)))
 
   ansM-hns : ∀ kd a m → HeapNS (Mem.loc m) → HeapNS (Mem.loc (ansM kd a m))
   ansM-hns k-mem  a m H = run-hns (lea-slot a) (Mem.loc m) (Mem.alloc m) H (λ H′ → H′)

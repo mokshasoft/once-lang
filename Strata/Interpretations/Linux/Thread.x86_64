@@ -1,16 +1,16 @@
-// ======================================================================
-// Thread Operations - x86_64 Implementation
-// ======================================================================
-//
-// Threading using raw Linux syscalls (clone, futex).
-// Does NOT use pthread - pure syscall implementation.
-//
-// Based on techniques from nullprogram.com
-//
-// Thread handle structure (24 bytes):
-//   [tid: 8 bytes][done: 4 bytes][pad: 4 bytes][stack: 8 bytes]
-//
-// ======================================================================
+# ======================================================================
+# Thread Operations - x86_64 Implementation
+# ======================================================================
+#
+# Threading using raw Linux syscalls (clone, futex).
+# Does NOT use pthread - pure syscall implementation.
+#
+# Based on techniques from nullprogram.com
+#
+# Thread handle structure (24 bytes):
+#   [tid: 8 bytes][done: 4 bytes][pad: 4 bytes][stack: 8 bytes]
+#
+# ======================================================================
 
 .text
 .align 16
@@ -27,41 +27,41 @@
 .equ SYS_wait4,     61
 .equ SYS_futex,     202
 
-// Clone flags
+# Clone flags
 .equ CLONE_VM,      0x00000100
 .equ SIGCHLD,       17
 
-// Futex operations
+# Futex operations
 .equ FUTEX_WAIT,    0
 .equ FUTEX_WAKE,    1
 
-// mmap constants
+# mmap constants
 .equ PROT_READ,     1
 .equ PROT_WRITE,    2
 .equ MAP_PRIVATE,   2
 .equ MAP_ANONYMOUS, 32
 .equ MAP_STACK,     0x20000
 
-// Thread stack size (4MB)
+# Thread stack size (4MB)
 .equ THREAD_STACK_SIZE, 4194304
 
-// Thread handle offsets
+# Thread handle offsets
 .equ TH_TID,        0
 .equ TH_DONE,       8
 .equ TH_STACK,      16
 .equ TH_SIZE,       24
 
-// ======================================================================
-// Thread Creation
-// ======================================================================
+# ======================================================================
+# Thread Creation
+# ======================================================================
 
-// ----------------------------------------------------------------------
-// thread_spawn - Create a new thread
-// ----------------------------------------------------------------------
-// Input: function pointer (Eff Unit Unit)
-// Output: (handle_data, handle_len) - OnceBuffer (ThreadHandle)
-//
-// Allocates stack, creates clone, returns handle for joining.
+# ----------------------------------------------------------------------
+# thread_spawn - Create a new thread
+# ----------------------------------------------------------------------
+# Input: function pointer (Eff Unit Unit)
+# Output: (handle_data, handle_len) - OnceBuffer (ThreadHandle)
+#
+# Allocates stack, creates clone, returns handle for joining.
 .global thread_spawn
 .type thread_spawn, @function
 thread_spawn:
@@ -73,11 +73,11 @@ thread_spawn:
     push    %r15
     sub     $48, %rsp
 
-    mov     %rdi, %r12          // r12 = user function
+    mov     %rdi, %r12          # r12 = user function
 
-    // Allocate thread handle (24 bytes) via mmap
-    xor     %edi, %edi          // addr = NULL
-    mov     $TH_SIZE, %esi      // size = 24
+    # Allocate thread handle (24 bytes) via mmap
+    xor     %edi, %edi          # addr = NULL
+    mov     $TH_SIZE, %esi      # size = 24
     mov     $(PROT_READ | PROT_WRITE), %edx
     mov     $(MAP_PRIVATE | MAP_ANONYMOUS), %r10d
     mov     $-1, %r8d
@@ -89,14 +89,14 @@ thread_spawn:
     cmp     $-4095, %rax
     jae     .spawn_failed
 
-    mov     %rax, %r13          // r13 = handle
+    mov     %rax, %r13          # r13 = handle
 
-    // Initialize handle
+    # Initialize handle
     movq    $0, TH_TID(%r13)
-    movl    $0, TH_DONE(%r13)   // done = 0
+    movl    $0, TH_DONE(%r13)   # done = 0
     movq    $0, TH_STACK(%r13)
 
-    // Allocate stack via mmap
+    # Allocate stack via mmap
     xor     %edi, %edi
     mov     $THREAD_STACK_SIZE, %esi
     mov     $(PROT_READ | PROT_WRITE), %edx
@@ -110,57 +110,57 @@ thread_spawn:
     cmp     $-4095, %rax
     jae     .spawn_free_handle
 
-    mov     %rax, %r14          // r14 = stack base
+    mov     %rax, %r14          # r14 = stack base
     mov     %rax, TH_STACK(%r13)
 
-    // Calculate stack top (stack grows down)
-    lea     THREAD_STACK_SIZE(%r14), %r15  // r15 = stack top
+    # Calculate stack top (stack grows down)
+    lea     THREAD_STACK_SIZE(%r14), %r15  # r15 = stack top
 
-    // Prepare child stack:
-    // Push: handle ptr, user function, return address (for wrapper)
+    # Prepare child stack:
+    # Push: handle ptr, user function, return address (for wrapper)
     sub     $8, %r15
-    mov     %r13, (%r15)        // handle ptr
+    mov     %r13, (%r15)        # handle ptr
     sub     $8, %r15
-    mov     %r12, (%r15)        // user function
+    mov     %r12, (%r15)        # user function
 
-    // Clone syscall
-    // flags = CLONE_VM | SIGCHLD
+    # Clone syscall
+    # flags = CLONE_VM | SIGCHLD
     mov     $(CLONE_VM | SIGCHLD), %edi
-    mov     %r15, %rsi          // stack
-    xor     %edx, %edx          // parent_tid = NULL
-    xor     %r10d, %r10d        // child_tid = NULL
-    xor     %r8d, %r8d          // tls = 0
+    mov     %r15, %rsi          # stack
+    xor     %edx, %edx          # parent_tid = NULL
+    xor     %r10d, %r10d        # child_tid = NULL
+    xor     %r8d, %r8d          # tls = 0
 
     mov     $SYS_clone, %rax
     syscall
 
     test    %rax, %rax
     js      .spawn_free_stack
-    jz      .spawn_child        // rax=0 means we're in child
+    jz      .spawn_child        # rax=0 means we're in child
 
-    // Parent: save tid and return handle
+    # Parent: save tid and return handle
     mov     %rax, TH_TID(%r13)
 
-    // Return buffer (handle, size)
+    # Return buffer (handle, size)
     mov     %r13, -48(%rbp)
     movq    $TH_SIZE, -40(%rbp)
     lea     -48(%rbp), %rax
     jmp     .spawn_done
 
 .spawn_child:
-    // Child execution
-    // Stack has: [user_fn][handle_ptr]
-    pop     %r12                // user function
-    pop     %r13                // handle ptr
+    # Child execution
+    # Stack has: [user_fn][handle_ptr]
+    pop     %r12                # user function
+    pop     %r13                # handle ptr
 
-    // Call user function with NULL arg
+    # Call user function with NULL arg
     xor     %edi, %edi
     call    *%r12
 
-    // Signal completion
+    # Signal completion
     movl    $1, TH_DONE(%r13)
 
-    // Wake parent
+    # Wake parent
     lea     TH_DONE(%r13), %rdi
     mov     $FUTEX_WAKE, %esi
     mov     $1, %edx
@@ -171,11 +171,11 @@ thread_spawn:
     mov     $SYS_futex, %rax
     syscall
 
-    // Exit child
+    # Exit child
     xor     %edi, %edi
     mov     $SYS_exit, %rax
     syscall
-    // Never returns
+    # Never returns
 
 .spawn_free_stack:
     mov     %r14, %rdi
@@ -204,11 +204,11 @@ thread_spawn:
     ret
 .size thread_spawn, .-thread_spawn
 
-// ----------------------------------------------------------------------
-// thread_join - Wait for thread to complete
-// ----------------------------------------------------------------------
-// Input: (handle_data, handle_len) - OnceBuffer
-// Output: Unit (NULL)
+# ----------------------------------------------------------------------
+# thread_join - Wait for thread to complete
+# ----------------------------------------------------------------------
+# Input: (handle_data, handle_len) - OnceBuffer
+# Output: Unit (NULL)
 .global thread_join
 .type thread_join, @function
 thread_join:
@@ -217,22 +217,22 @@ thread_join:
     push    %r12
     push    %r13
 
-    // Get handle
-    mov     (%rdi), %r12        // r12 = handle ptr
+    # Get handle
+    mov     (%rdi), %r12        # r12 = handle ptr
     test    %r12, %r12
     jz      .join_done
 
 .join_wait_loop:
-    // Check if done
+    # Check if done
     mov     TH_DONE(%r12), %eax
     test    %eax, %eax
     jnz     .join_reap
 
-    // Futex wait
+    # Futex wait
     lea     TH_DONE(%r12), %rdi
     mov     $FUTEX_WAIT, %esi
-    xor     %edx, %edx          // val = 0
-    xor     %r10d, %r10d        // timeout = NULL
+    xor     %edx, %edx          # val = 0
+    xor     %r10d, %r10d        # timeout = NULL
     xor     %r8d, %r8d
     xor     %r9d, %r9d
 
@@ -242,16 +242,16 @@ thread_join:
     jmp     .join_wait_loop
 
 .join_reap:
-    // Wait for child to exit (reap zombie)
+    # Wait for child to exit (reap zombie)
     mov     TH_TID(%r12), %edi
-    xor     %esi, %esi          // status = NULL
-    xor     %edx, %edx          // options = 0
-    xor     %r10d, %r10d        // rusage = NULL
+    xor     %esi, %esi          # status = NULL
+    xor     %edx, %edx          # options = 0
+    xor     %r10d, %r10d        # rusage = NULL
 
     mov     $SYS_wait4, %rax
     syscall
 
-    // Free stack
+    # Free stack
     mov     TH_STACK(%r12), %rdi
     test    %rdi, %rdi
     jz      .join_free_handle
@@ -261,7 +261,7 @@ thread_join:
     syscall
 
 .join_free_handle:
-    // Free handle
+    # Free handle
     mov     %r12, %rdi
     mov     $TH_SIZE, %esi
     mov     $SYS_munmap, %rax
@@ -275,18 +275,18 @@ thread_join:
     ret
 .size thread_join, .-thread_join
 
-// ----------------------------------------------------------------------
-// thread_detach - Spawn thread without join handle
-// ----------------------------------------------------------------------
-// Input: function pointer
-// Output: Unit (NULL)
+# ----------------------------------------------------------------------
+# thread_detach - Spawn thread without join handle
+# ----------------------------------------------------------------------
+# Input: function pointer
+# Output: Unit (NULL)
 .global thread_detach
 .type thread_detach, @function
 thread_detach:
     push    %rbp
     mov     %rsp, %rbp
 
-    // Spawn thread (ignore handle - it will self-clean)
+    # Spawn thread (ignore handle - it will self-clean)
     call    thread_spawn
 
     xor     %eax, %eax
@@ -294,17 +294,17 @@ thread_detach:
     ret
 .size thread_detach, .-thread_detach
 
-// ======================================================================
-// Synchronization Primitives
-// ======================================================================
+# ======================================================================
+# Synchronization Primitives
+# ======================================================================
 
-// ----------------------------------------------------------------------
-// mutex_init - Initialize mutex
-// ----------------------------------------------------------------------
-// Input: Unit (ignored)
-// Output: (mutex_data, mutex_len) - OnceBuffer
-//
-// Mutex is a single int32: 0 = unlocked, 1 = locked
+# ----------------------------------------------------------------------
+# mutex_init - Initialize mutex
+# ----------------------------------------------------------------------
+# Input: Unit (ignored)
+# Output: (mutex_data, mutex_len) - OnceBuffer
+#
+# Mutex is a single int32: 0 = unlocked, 1 = locked
 .global mutex_init
 .type mutex_init, @function
 mutex_init:
@@ -312,7 +312,7 @@ mutex_init:
     mov     %rsp, %rbp
     sub     $16, %rsp
 
-    // Allocate 4 bytes via mmap
+    # Allocate 4 bytes via mmap
     xor     %edi, %edi
     mov     $4, %esi
     mov     $(PROT_READ | PROT_WRITE), %edx
@@ -326,7 +326,7 @@ mutex_init:
     cmp     $-4095, %rax
     jae     .mutex_init_failed
 
-    // Initialize to 0 (unlocked)
+    # Initialize to 0 (unlocked)
     movl    $0, (%rax)
 
     mov     %rax, -16(%rbp)
@@ -345,11 +345,11 @@ mutex_init:
     ret
 .size mutex_init, .-mutex_init
 
-// ----------------------------------------------------------------------
-// mutex_lock - Acquire mutex
-// ----------------------------------------------------------------------
-// Input: (mutex_data, mutex_len) - OnceBuffer
-// Output: Unit (NULL)
+# ----------------------------------------------------------------------
+# mutex_lock - Acquire mutex
+# ----------------------------------------------------------------------
+# Input: (mutex_data, mutex_len) - OnceBuffer
+# Output: Unit (NULL)
 .global mutex_lock
 .type mutex_lock, @function
 mutex_lock:
@@ -357,19 +357,19 @@ mutex_lock:
     mov     %rsp, %rbp
     push    %r12
 
-    mov     (%rdi), %r12        // r12 = mutex ptr
+    mov     (%rdi), %r12        # r12 = mutex ptr
 
 .mutex_lock_loop:
-    // Try to acquire: cmpxchg 0 -> 1
-    xor     %eax, %eax          // expected = 0
-    mov     $1, %ecx            // new = 1
+    # Try to acquire: cmpxchg 0 -> 1
+    xor     %eax, %eax          # expected = 0
+    mov     $1, %ecx            # new = 1
     lock cmpxchg %ecx, (%r12)
-    jz      .mutex_lock_done    // acquired if ZF set
+    jz      .mutex_lock_done    # acquired if ZF set
 
-    // Wait via futex
+    # Wait via futex
     mov     %r12, %rdi
     mov     $FUTEX_WAIT, %esi
-    mov     $1, %edx            // val = 1 (locked)
+    mov     $1, %edx            # val = 1 (locked)
     xor     %r10d, %r10d
     xor     %r8d, %r8d
     xor     %r9d, %r9d
@@ -386,23 +386,23 @@ mutex_lock:
     ret
 .size mutex_lock, .-mutex_lock
 
-// ----------------------------------------------------------------------
-// mutex_unlock - Release mutex
-// ----------------------------------------------------------------------
-// Input: (mutex_data, mutex_len) - OnceBuffer
-// Output: Unit (NULL)
+# ----------------------------------------------------------------------
+# mutex_unlock - Release mutex
+# ----------------------------------------------------------------------
+# Input: (mutex_data, mutex_len) - OnceBuffer
+# Output: Unit (NULL)
 .global mutex_unlock
 .type mutex_unlock, @function
 mutex_unlock:
     push    %rbp
     mov     %rsp, %rbp
 
-    mov     (%rdi), %rdi        // rdi = mutex ptr
+    mov     (%rdi), %rdi        # rdi = mutex ptr
 
-    // Unlock: store 0
+    # Unlock: store 0
     movl    $0, (%rdi)
 
-    // Wake one waiter
+    # Wake one waiter
     mov     $FUTEX_WAKE, %esi
     mov     $1, %edx
     xor     %r10d, %r10d
@@ -417,13 +417,13 @@ mutex_unlock:
     ret
 .size mutex_unlock, .-mutex_unlock
 
-// ----------------------------------------------------------------------
-// cond_init - Initialize condition variable
-// ----------------------------------------------------------------------
-// Input: Unit (ignored)
-// Output: (cond_data, cond_len) - OnceBuffer
-//
-// Cond var is a single int32 sequence number
+# ----------------------------------------------------------------------
+# cond_init - Initialize condition variable
+# ----------------------------------------------------------------------
+# Input: Unit (ignored)
+# Output: (cond_data, cond_len) - OnceBuffer
+#
+# Cond var is a single int32 sequence number
 .global cond_init
 .type cond_init, @function
 cond_init:
@@ -431,7 +431,7 @@ cond_init:
     mov     %rsp, %rbp
     sub     $16, %rsp
 
-    // Allocate 4 bytes
+    # Allocate 4 bytes
     xor     %edi, %edi
     mov     $4, %esi
     mov     $(PROT_READ | PROT_WRITE), %edx
@@ -445,7 +445,7 @@ cond_init:
     cmp     $-4095, %rax
     jae     .cond_init_failed
 
-    movl    $0, (%rax)          // seq = 0
+    movl    $0, (%rax)          # seq = 0
 
     mov     %rax, -16(%rbp)
     movq    $4, -8(%rbp)
@@ -463,11 +463,11 @@ cond_init:
     ret
 .size cond_init, .-cond_init
 
-// ----------------------------------------------------------------------
-// cond_wait - Wait on condition variable
-// ----------------------------------------------------------------------
-// Input: ((cond_data, cond_len), (mutex_data, mutex_len))
-// Output: Unit (NULL)
+# ----------------------------------------------------------------------
+# cond_wait - Wait on condition variable
+# ----------------------------------------------------------------------
+# Input: ((cond_data, cond_len), (mutex_data, mutex_len))
+# Output: Unit (NULL)
 .global cond_wait
 .type cond_wait, @function
 cond_wait:
@@ -478,24 +478,24 @@ cond_wait:
     push    %r14
     sub     $16, %rsp
 
-    // Unpack: ((cond_data, cond_len), (mutex_data, mutex_len))
-    mov     (%rdi), %r12        // r12 = ptr to cond buffer
-    mov     8(%rdi), %r13       // r13 = ptr to mutex buffer
+    # Unpack: ((cond_data, cond_len), (mutex_data, mutex_len))
+    mov     (%rdi), %r12        # r12 = ptr to cond buffer
+    mov     8(%rdi), %r13       # r13 = ptr to mutex buffer
 
-    mov     (%r12), %r12        // r12 = cond_data
-    // Keep r13 as ptr to mutex buffer for unlock/lock calls
+    mov     (%r12), %r12        # r12 = cond_data
+    # Keep r13 as ptr to mutex buffer for unlock/lock calls
 
-    // Read current sequence
-    mov     (%r12), %r14d       // r14d = seq
+    # Read current sequence
+    mov     (%r12), %r14d       # r14d = seq
 
-    // Unlock mutex (need to pass buffer struct)
+    # Unlock mutex (need to pass buffer struct)
     mov     %r13, %rdi
     call    mutex_unlock
 
-    // Futex wait for seq to change
+    # Futex wait for seq to change
     mov     %r12, %rdi
     mov     $FUTEX_WAIT, %esi
-    mov     %r14d, %edx         // val = seq
+    mov     %r14d, %edx         # val = seq
     xor     %r10d, %r10d
     xor     %r8d, %r8d
     xor     %r9d, %r9d
@@ -503,7 +503,7 @@ cond_wait:
     mov     $SYS_futex, %rax
     syscall
 
-    // Reacquire mutex
+    # Reacquire mutex
     mov     %r13, %rdi
     call    mutex_lock
 
@@ -516,23 +516,23 @@ cond_wait:
     ret
 .size cond_wait, .-cond_wait
 
-// ----------------------------------------------------------------------
-// cond_signal - Signal one waiter
-// ----------------------------------------------------------------------
-// Input: (cond_data, cond_len) - OnceBuffer
-// Output: Unit (NULL)
+# ----------------------------------------------------------------------
+# cond_signal - Signal one waiter
+# ----------------------------------------------------------------------
+# Input: (cond_data, cond_len) - OnceBuffer
+# Output: Unit (NULL)
 .global cond_signal
 .type cond_signal, @function
 cond_signal:
     push    %rbp
     mov     %rsp, %rbp
 
-    mov     (%rdi), %rdi        // rdi = cond_data
+    mov     (%rdi), %rdi        # rdi = cond_data
 
-    // Increment sequence (atomic)
+    # Increment sequence (atomic)
     lock incl (%rdi)
 
-    // Wake one waiter
+    # Wake one waiter
     mov     $FUTEX_WAKE, %esi
     mov     $1, %edx
     xor     %r10d, %r10d
@@ -547,23 +547,23 @@ cond_signal:
     ret
 .size cond_signal, .-cond_signal
 
-// ----------------------------------------------------------------------
-// cond_broadcast - Signal all waiters
-// ----------------------------------------------------------------------
-// Input: (cond_data, cond_len) - OnceBuffer
-// Output: Unit (NULL)
+# ----------------------------------------------------------------------
+# cond_broadcast - Signal all waiters
+# ----------------------------------------------------------------------
+# Input: (cond_data, cond_len) - OnceBuffer
+# Output: Unit (NULL)
 .global cond_broadcast
 .type cond_broadcast, @function
 cond_broadcast:
     push    %rbp
     mov     %rsp, %rbp
 
-    mov     (%rdi), %rdi        // rdi = cond_data
+    mov     (%rdi), %rdi        # rdi = cond_data
 
-    // Increment sequence
+    # Increment sequence
     lock incl (%rdi)
 
-    // Wake all waiters (INT32_MAX)
+    # Wake all waiters (INT32_MAX)
     mov     $FUTEX_WAKE, %esi
     mov     $0x7fffffff, %edx
     xor     %r10d, %r10d
@@ -578,59 +578,59 @@ cond_broadcast:
     ret
 .size cond_broadcast, .-cond_broadcast
 
-// ======================================================================
-// Atomic Operations
-// ======================================================================
+# ======================================================================
+# Atomic Operations
+# ======================================================================
 
-// ----------------------------------------------------------------------
-// atomic_cas - Compare and swap
-// ----------------------------------------------------------------------
-// Input: ((addr_data, addr_len), (expected, new_val))
-// Output: Int (previous value)
+# ----------------------------------------------------------------------
+# atomic_cas - Compare and swap
+# ----------------------------------------------------------------------
+# Input: ((addr_data, addr_len), (expected, new_val))
+# Output: Int (previous value)
 .global atomic_cas
 .type atomic_cas, @function
 atomic_cas:
-    // Unpack: ((addr_data, addr_len), (expected, new_val))
-    mov     (%rdi), %r8         // r8 = ptr to addr buffer
-    mov     8(%rdi), %r9        // r9 = ptr to (expected, new_val)
+    # Unpack: ((addr_data, addr_len), (expected, new_val))
+    mov     (%rdi), %r8         # r8 = ptr to addr buffer
+    mov     8(%rdi), %r9        # r9 = ptr to (expected, new_val)
 
-    mov     (%r8), %r8          // r8 = addr_data
-    mov     (%r9), %rax         // rax = expected
-    mov     8(%r9), %rcx        // rcx = new_val
+    mov     (%r8), %r8          # r8 = addr_data
+    mov     (%r9), %rax         # rax = expected
+    mov     8(%r9), %rcx        # rcx = new_val
 
-    // cmpxchg: if [r8] == rax, set [r8] = rcx; always rax = old [r8]
+    # cmpxchg: if [r8] == rax, set [r8] = rcx; always rax = old [r8]
     lock cmpxchg %rcx, (%r8)
 
-    // rax has previous value
+    # rax has previous value
     ret
 .size atomic_cas, .-atomic_cas
 
-// ----------------------------------------------------------------------
-// atomic_add - Fetch and add
-// ----------------------------------------------------------------------
-// Input: ((addr_data, addr_len), delta)
-// Output: Int (previous value)
+# ----------------------------------------------------------------------
+# atomic_add - Fetch and add
+# ----------------------------------------------------------------------
+# Input: ((addr_data, addr_len), delta)
+# Output: Int (previous value)
 .global atomic_add
 .type atomic_add, @function
 atomic_add:
-    // Unpack: ((addr_data, addr_len), delta)
-    mov     (%rdi), %r8         // r8 = ptr to addr buffer
-    mov     8(%rdi), %rax       // rax = delta
+    # Unpack: ((addr_data, addr_len), delta)
+    mov     (%rdi), %r8         # r8 = ptr to addr buffer
+    mov     8(%rdi), %rax       # rax = delta
 
-    mov     (%r8), %r8          // r8 = addr_data
+    mov     (%r8), %r8          # r8 = addr_data
 
-    // xadd: exchange and add, returns old value
+    # xadd: exchange and add, returns old value
     lock xadd %rax, (%r8)
 
-    // rax has previous value
+    # rax has previous value
     ret
 .size atomic_add, .-atomic_add
 
-// ----------------------------------------------------------------------
-// memory_barrier - Full memory fence
-// ----------------------------------------------------------------------
-// Input: Unit (ignored)
-// Output: Unit (NULL)
+# ----------------------------------------------------------------------
+# memory_barrier - Full memory fence
+# ----------------------------------------------------------------------
+# Input: Unit (ignored)
+# Output: Unit (NULL)
 .global memory_barrier
 .type memory_barrier, @function
 memory_barrier:
@@ -639,5 +639,5 @@ memory_barrier:
     ret
 .size memory_barrier, .-memory_barrier
 
-#endif // ONCE_LINUX_X86_64_THREAD_DEFINED
+#endif # ONCE_LINUX_X86_64_THREAD_DEFINED
 

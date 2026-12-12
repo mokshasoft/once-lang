@@ -107,15 +107,20 @@ a name and a signature `A → B`. Once programs invoke them by
 composing SigOps into the IR like any other morphism.
 
 The CCC layer doesn't define what a SigOp *computes* — that's the
-plugin's job — but it does require every SigOp to satisfy a
-**CCC contract** (the `PreservesCCC` record in the code): a small
-set of proof obligations stating that the SigOp's runtime
-behaviour doesn't violate the invariants the rest of the CCC
-proofs depend on (frame preservation, scratch reclamation, alloc
-discipline, pointer discipline, …). Whoever emits a SigOp must
-discharge `PreservesCCC`; once they do, every IR composition that
-uses that SigOp inherits CCC's correctness — there is no need to
-re-prove the surrounding composition.
+plugin's job — but it does require every SigOp to follow a contract.
+
+- An **external** SigOp is an interpretation's code. Its contract is
+  `Once.Spec.ABI`: the argument and the answer are where the target's
+  convention puts them, and the callee keeps the preserved registers and
+  Once's memory (`Frame`). `Conform.Conforms` states it for every
+  declaration. It is assumed of an interpretation, never proved here: the
+  implementer discharges it.
+- An **internal** SigOp (arithmetic) is the compiler's own code, and the
+  compiler proves it.
+
+Once proves its own side of a call: that the code around it relies on
+nothing the contract does not give. (For external calls that proof is
+plan 0.111's S4, not finished.)
 
 `main : Eff Unit Unit` has no return value. The **observable
 behaviour** of a Once program is the **trace of SigOp invocations**

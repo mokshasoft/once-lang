@@ -39,21 +39,21 @@ open import Once.LinCore.VCode.Emit.StraightPost fmt {FS} using (∧-t; module P
 open FlatMachine {FS} using (FlatState; module FlatState; flat-step-straight; straight-at)
 open FlatState using (floc; falloc; fpc)
 open MemOps {FS} using (readLoc; writeLocToStack)
-open AbstractExec {FS} using (load-src; reg-guard; src-rd)
+open AbstractExec {FS} using (load-src; reg-guard; src-rd-to)
 open ExecFinal {FS} using (exec-load-with-value)
 
 -- ★ a constant source: no slot, readable on any state, its load writing `w` alone
 record Const (src : Src) (w : StoredValue FS) : Set where
   field
     c-slot : Once.CCC.Machine.InstrSlot.src-slot src ≡ nothing
-    c-rd   : ∀ s → src-rd src s ≡ true
+    c-rd   : ∀ r s → src-rd-to src r s ≡ true
     c-ld   : ∀ r s al → load-src src r s al ≡ record s { regs = writeReg (LocState.regs s) r w }
 
 c-tag : ∀ t → Const (s-tag t) (SV-Tag t)
-c-tag t = record { c-slot = refl ; c-rd = λ _ → refl ; c-ld = λ _ _ _ → refl }
+c-tag t = record { c-slot = refl ; c-rd = λ _ _ → refl ; c-ld = λ _ _ _ → refl }
 
 c-code : ∀ ℓ → Const (s-code ℓ) (SV-Code ℓ)
-c-code ℓ = record { c-slot = refl ; c-rd = λ _ → refl ; c-ld = λ _ _ _ → refl }
+c-code ℓ = record { c-slot = refl ; c-rd = λ _ _ → refl ; c-ld = λ _ _ _ → refl }
 
 module IntoStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; run; outOf)
@@ -69,7 +69,7 @@ module IntoStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
     trans (cong (λ G → if G then (let r = AbstractExec.exec-abstract {FS} (instr-load src Output) (Mem.loc m) (Mem.alloc m) in mem (proj₁ r) (proj₂ r))
                        else Step.faultM {FS} {ℕ} Data.Nat._≟_ ldConst m) gate)
           (cong (λ L → mem L (Mem.alloc m))
-                (trans (cong (λ Y → reg-guard Y (Mem.loc m) (load-src src Output (Mem.loc m) (Mem.alloc m))) (cong (_∧ true) (Const.c-rd C (Mem.loc m))))
+                (trans (cong (λ Y → reg-guard Y (Mem.loc m) (load-src src Output (Mem.loc m) (Mem.alloc m))) (cong (_∧ true) (Const.c-rd C Output (Mem.loc m))))
                        (Const.c-ld C Output (Mem.loc m) (Mem.alloc m))))
     where
       gate : FlatMachine.gate-ok {FS} (instr-load src Output) (Mem.loc m) (Mem.alloc m) ≡ true
@@ -96,14 +96,14 @@ module IntoStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
         subst (λ b′ → Post m fs (if b′ then fs else flat-step-straight (instr-load src (Gp cd)) fs) d w) (sym h)
           (subst (λ G → Post m fs (straight-at G (instr-load src (Gp cd)) fs) d w) (sym (gate (Gp cd)))
             (subst (λ Y → Post m fs (record fs { floc = reg-guard Y s₀ (load-src src (Gp cd) s₀ al) ; fpc = suc (fpc fs) }) d w)
-                   (sym (∧-t (Const.c-rd C s₀) (proj₁ Fd ed)))
+                   (sym (∧-t (Const.c-rd C (Gp cd) s₀) (proj₁ Fd ed)))
                    (subst (λ L → Post m fs (record fs { floc = L ; fpc = suc (fpc fs) }) d w) (sym (ld (Gp cd)))
                           (postGp w refl ed (suc (fpc fs))))))
       go false ed =
         subst (λ b′ → Post m fs (if b′ then fs else runS (store-at-slot jd ∷ []) (flat-step-straight (instr-load src Output) fs)) d w) (sym h)
           (subst (λ G → Post m fs (runS (store-at-slot jd ∷ []) (straight-at G (instr-load src Output) fs)) d w) (sym (gate Output))
             (subst (λ Y → Post m fs (runS (store-at-slot jd ∷ []) (record fs { floc = reg-guard Y s₀ (load-src src Output s₀ al) ; fpc = suc (fpc fs) })) d w)
-                   (sym (∧-t (Const.c-rd C s₀) refl))
+                   (sym (∧-t (Const.c-rd C Output s₀) refl))
                    (subst (λ L → Post m fs (runS (store-at-slot jd ∷ []) (record fs { floc = L ; fpc = suc (fpc fs) })) d w) (sym (ld Output))
                      (subst (λ b′ → Post m fs (if b′ then f₁ else flat-step-straight (store-at-slot jd) f₁) d w) (sym h)
                        (subst (λ G → Post m fs (straight-at G (store-at-slot jd) f₁) d w) (sym (proj₂ Fd ed))

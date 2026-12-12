@@ -42,7 +42,11 @@ open import Once.Target.X86-32.PhysReg using (Reg; eax; ecx; edx; esp; esi; ebp;
 open import Once.CCC.Target.X86-32.RegSigop using (rsigop-x86-32)
 import Data.List
 open import Once.Spec.Name using (CanonicalName)
-open import Once.SigOp.Info using (SigOpInfo)
+open import Once.SigOp.Info using (SigOpInfo; SigOpSem; Internal; External; sigop-owner)
+import Once.CCC.Codegen.SigOpCall as SigOpCall
+open import Once.CCC.Codegen.SigOpCall using (block-answer)
+open import Data.Sum using (_⊎_)
+open import Data.String using (String)
 open import Once.Type using (fits-int; fits-float)
 open import Once.Spec.Float.Dyadic using (binary32)
 open import Once.Float.Word using (round)
@@ -198,6 +202,29 @@ reg-for Output = eax
 reg-for (Gp zero)    = edi
 reg-for (Gp (suc _)) = ebp
 
+-- plan 0.111 S2.4 (D769): the moves into the convention's registers before an
+-- external call (`Once.Target.X86-32.ABI`, D767): the argument is already in
+-- `ecx` (Input1); a block answer's destination (`SigOpCall.block-answer`)
+-- moves from Output's `eax`, where the lowering put it (D451), to `dst` = `edx`
+-- (D4; edx is no role's and no Gp's, D636)
+ext-move : Bool → Program
+ext-move true  = mov (reg edx) (reg eax) ∷ []
+ext-move false = []
+
+-- a SigOp's call on this target (`SigOpCall.Lower`, the same rule on every target)
+module SigOpLower = SigOpCall.Lower call-sym ext-move
+
+sigop-code : ∀ {A B} {σ : SigOpSem A B} → Internal σ ⊎ External σ → Bool → String → Program
+sigop-code = SigOpLower.sigop-code
+
+sigop-code-int : ∀ {A B} {σ : SigOpSem A B} → Internal σ → ∀ d sym
+               → sigop-code (sigop-owner σ) d sym ≡ call-sym sym ∷ []
+sigop-code-int = SigOpLower.sigop-code-int
+
+sigop-code-ext : ∀ {A B} {σ : SigOpSem A B} → External σ → ∀ d sym
+               → sigop-code (sigop-owner σ) d sym ≡ ext-move d ++ call-sym sym ∷ []
+sigop-code-ext = SigOpLower.sigop-code-ext
+
 -- a place's memory operand: a slot esp-relative; a flat value's word k at 4k
 -- from its pointer (plan 0.123 B.4); the allocator record's word k at the
 -- record symbol plus 4k (D470/D472)
@@ -302,7 +329,11 @@ compile-abstract (instr-room r) = room-code′ (Room.room-h r) (Room.room-s r)
 -- Plan 0.11: name-agnostic SigOp codegen.
 -- Emit a single symbolic call; linker resolves the name at build time
 -- to the externally-defined function body. CCC stays name-agnostic.
-compile-abstract (instr-sigop si) = call-sym (once-symbol-path (SigOpInfo.name si)) ∷ []
+-- plan 0.111 S2.4 (D769): an EXTERNAL call follows the convention (D767): a
+-- block answer's destination in `edx` (`ext-move`); an internal SigOp's block
+-- is Once's own code: the call alone.
+compile-abstract (instr-sigop si) =
+  sigop-code (sigop-owner (SigOpInfo.sem si)) (block-answer (SigOpInfo.conB si)) (once-symbol-path (SigOpInfo.name si))
 -- Plan 0.2.4.2: save closure-register. On x86-32 the closure pointer
 -- lives in ebx (mirror of x86-64's r12); Input1 is in ecx. Move ecx
 -- into ebx so the subsequent `call [ebx + 4]` resolves correctly.

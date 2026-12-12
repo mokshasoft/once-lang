@@ -205,10 +205,11 @@ module CovB (BL : LabelId → Set) where
 -- ★★ AT THE EMISSION
 ------------------------------------------------------------------------
 
-module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) where
-  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; funC; funsC; progC; bufOf; frOf; colOf; usesF; regSig; kind; pmOK; pmSeq; movesL)
-  open Once.LinCore.VCode.Image.EveryInstruction.Forms fmt {FS} ldConst k ro using (tailOf; progC-tail)
-  open E ldConst ld k ro using (litQ; ldNE)
+module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) (free : EntryId → Bool) where
+  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; bufOf; colOf; usesF; regSig; kind; pmOK; pmSeq; movesL)
+  open Once.LinCore.VCode.Compile.Emit.Emit.Prog fmt ldConst k ro free using (funC; funsC; progC; frOf)
+  open Once.LinCore.VCode.Image.EveryInstruction.Forms fmt {FS} ldConst k ro free using (tailOf; progC-tail)
+  open E ldConst ld k ro free using (litQ; ldNE)
 
   ldNL : ∀ {b} (v : Lit b) → NL0 (ldConst v)
   ldNL = litQ {NL0} (λ p x → refl)
@@ -479,7 +480,7 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
 
   module IF (f : VFun ℕ) = C (VFun.name f) (bufOf f) (frOf f) (colOf f) (usesF f)
   module PF (f : VFun ℕ) = C (VFun.name f) (bufOf f) (frOf f) (colOf f) []
-  module EN = Once.LinCore.VCode.Emit.ImageFacts.Entries fmt {FS} ldConst k ro ldNE VFun.frame
+  module EN = Once.LinCore.VCode.Emit.ImageFacts.Entries fmt {FS} ldConst k ro free ldNE VFun.frame
 
   -- a function's parameters' copy-in, its body
   paramsF : VFun ℕ → AbstractTrace
@@ -493,8 +494,8 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
 
   -- a function with no blocks and no branch: no label
   funNoLab : ∀ g → VFun.blocks g ≡ [] → NB (VFun.entry g) → All NL0 (funC g)
-  funNoLab (vfun x fr ps e bs) refl nb =
-    refl ∷ refl ∷ refl ∷ ++⁺ (PF.paramsNL (vfun x fr ps e []) 0 ps) (++⁺ (IF.codeNL (vfun x fr ps e []) _ 0 0 e nb) [])
+  funNoLab (vfun x fr ps e bs w) refl nb =
+    refl ∷ refl ∷ refl ∷ ++⁺ (PF.paramsNL (vfun x fr ps e [] w) 0 ps) (++⁺ (IF.codeNL (vfun x fr ps e [] w) _ 0 0 e nb) [])
 
   funEnts : ∀ f → Ents (funC f) ≡ VFun.name f ∷ []
   funEnts f = cong (VFun.name f ∷_) (ents-ne (Data.List.drop 1 (funC f)) (EN.restNE f))
@@ -528,7 +529,7 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
   labsShape mainF VP n e oks =
     labs-of (img mainF VP) ((λ l ()) ∷ ++⁺ (Data.List.Relation.Unary.All.map (ownJL e) (IF.bodyOwn mainF mainF)) (funsJL VP oks))
 
-  module IC = Once.LinCore.VCode.Emit.ImageFacts.ImageCnt fmt {FS} ldConst k ro ldNL VFun.frame
+  module IC = Once.LinCore.VCode.Emit.ImageFacts.ImageCnt fmt {FS} ldConst k ro free ldNL VFun.frame
 
   -- ★ apart (names unique)
   labsDst : ∀ mainF VP → Once.LinCore.VCode.Emit.ImageFacts.NamesU fmt {FS} (mainF ∷ VP) → All JLs (Labs (img mainF VP))

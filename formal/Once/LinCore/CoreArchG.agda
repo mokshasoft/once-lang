@@ -43,6 +43,7 @@ open import Once.LinCore.Compile.Driver using (coreFileOf; coreAfter; fileOf; to
 open import Once.LinCore.CoreFile using (core-gated; core-lib; module Prog)
 open import Once.CCC.FrameSemantics using (fs-numerics; module FrameSemantics)
 open import Once.Adequacy.FileRun using (AsmWF-of; run-file)
+open import Once.Adequacy.CPU using (CalleesOf)
 import Once.CCC.Codegen.AllocExpandClasses
 import Once.IR
 import Once.IRTy
@@ -50,6 +51,7 @@ open import Once.Adequacy.ArchCorrectness.Interface using (ArchSim; module ArchS
 import Once.LinCore.Top
 import Once.LinCore.Apex.Arch.Image
 import Once.LinCore.Chosen
+import Once.LinCore.ApexSlot
 import Once.LinCore.Bridge.Program.Build
 
 ------------------------------------------------------------------------
@@ -60,18 +62,21 @@ record Glue (arch : Arch) (ι : Interp) : Set₁ where
   field
     -- its simulation, at a program's table
     A        : List IRFun → ArchSim entry-owner (backend arch)
+    -- (D772) its frames rounded: the slot path's hypothesis (`ApexSlot.SlotRounded`)
+    slot-rd  : ∀ tbl → Once.LinCore.ApexSlot.SlotRounded entry-owner (A tbl)
     -- what the new image still owes (`CoreOwed`): its externals miss its blocks' table
     ext-miss : ∀ tbl (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
                  (bf : Once.LinCore.Bridge.Program.Build.Bridged (fs-numerics (ArchSim.FS (A tbl)))
                          (Interp.sig (FrameSemantics.fs-interp (ArchSim.FS (A tbl)))) tbl ir)
-             → ExtMiss (ArchSim.FS (A tbl)) (Once.LinCore.Apex.Arch.Image.NewImage.env entry-owner (A tbl) tbl ir bf (Once.LinCore.Chosen.apex entry-owner (A tbl) tbl ir bf))
-                                           (Once.LinCore.Apex.Arch.Image.NewImage.P′ entry-owner (A tbl) tbl ir bf (Once.LinCore.Chosen.apex entry-owner (A tbl) tbl ir bf))
+             → ExtMiss (ArchSim.FS (A tbl)) (Once.LinCore.Apex.Arch.Image.NewImage.env entry-owner (A tbl) tbl ir bf (Once.LinCore.Chosen.apex entry-owner (A tbl) (slot-rd tbl) tbl ir bf))
+                                           (Once.LinCore.Apex.Arch.Image.NewImage.P′ entry-owner (A tbl) tbl ir bf (Once.LinCore.Chosen.apex entry-owner (A tbl) (slot-rd tbl) tbl ir bf))
     -- the simulation is the arch's: its numerics, its world, its run of a file, its assembler's check
     num : ∀ tbl → fs-numerics (ArchSim.FS (A tbl)) ≡ arch-numerics arch
     -- …and its general-purpose registers, the compiler's count of them (D534)
     gp  : ∀ tbl → FrameSemantics.fs-gp (ArchSim.FS (A tbl)) ≡ arch-gp arch
     int : ∀ tbl → FrameSemantics.fs-interp (ArchSim.FS (A tbl)) ≡ ι
-    run : ∀ tbl F → ArchSim.run-file (A tbl) F ≡ run-file arch ι (toFileOf arch F)
+    -- (plan 0.111 S2.3, D769: at every implementation's callees; S2 threads them, unread)
+    run : ∀ tbl F (cs : CalleesOf arch) → ArchSim.run-file (A tbl) F ≡ run-file arch ι cs (toFileOf arch F)
     wf  : ∀ F → Backend.AsmWF (backend arch) F → AsmWF-of arch (toFileOf arch F)
 
 ------------------------------------------------------------------------
@@ -81,12 +86,12 @@ record Glue (arch : Arch) (ι : Interp) : Set₁ where
 module _ {arch : Arch} {ι : Interp} (G : Glue arch ι) where
   open Glue G
 
-  core-tr : ∀ (doOpt : Bool) (m : Resolved) (F : FileOf arch) → coreFileOf arch doOpt Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false m ≡ inj₂ F
+  core-tr : ∀ (cs : CalleesOf arch) (doOpt : Bool) (m : Resolved) (F : FileOf arch) → coreFileOf arch doOpt Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false m ≡ inj₂ F
           → ∀ (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit) → moduleToIR m ≡ just ir → moduleSig m ≡ Interp.sig ι
-          → run-file arch ι F ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram (moduleTable m) ir) ⟧IRᵗ (arch-numerics arch) ι
-  core-tr doOpt m F e ir mi ls =
-    subst (λ H → run-file arch ι H ⊑ᵗ⟨ _≡_ ⟩ Tm) (sym (P.core-is doOpt F e))
-      (subst (λ R → R ⊑ᵗ⟨ _≡_ ⟩ Tm) (run tbl _)
+          → run-file arch ι cs F ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram (moduleTable m) ir) ⟧IRᵗ (arch-numerics arch) ι
+  core-tr cs doOpt m F e ir mi ls =
+    subst (λ H → run-file arch ι cs H ⊑ᵗ⟨ _≡_ ⟩ Tm) (sym (P.core-is doOpt F e))
+      (subst (λ R → R ⊑ᵗ⟨ _≡_ ⟩ Tm) (run tbl _ cs)
         (subst₂ (λ fmt ι′ → ArchSim.run-file (A tbl) (fileOf (backend arch) Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false fmt (arch-gp arch) P.EPm.srcs P.EPm.mpm)
                               ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ fmt ι′)
                 (num tbl) (int tbl)
@@ -98,7 +103,7 @@ module _ {arch : Arch} {ι : Interp} (G : Glue arch ι) where
       tbl = moduleTable m
       Tm = ⟦ just (irProgram tbl ir) ⟧IRᵗ (arch-numerics arch) ι
       module P = Prog arch Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false m ir mi using (core-is; module EPm)
-      module T = Once.LinCore.Top.Program entry-owner (A tbl) m tbl ir mi (table-names-distinct m) refl
+      module T = Once.LinCore.Top.Program entry-owner (A tbl) (slot-rd tbl) m tbl ir mi (table-names-distinct m) refl
                    (trans ls (cong Interp.sig (sym (int tbl)))) Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false
                    using (file★; bf; module N)
       O : T.N.Owed
@@ -120,6 +125,6 @@ module _ {arch : Arch} {ι : Interp} (G : Glue arch ι) where
                    (T.file-wf★ P.EPm.srcs P.EPm.src-eq P.EPm.mpm P.EPm.main-eq)))
         where
           module P = Prog arch Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false m ir mi using (core-is; module EPm)
-          module T = Once.LinCore.Top.Program entry-owner (A tbl) m tbl ir mi (table-names-distinct m) refl
+          module T = Once.LinCore.Top.Program entry-owner (A tbl) (slot-rd tbl) m tbl ir mi (table-names-distinct m) refl
                        (trans ls (cong Interp.sig (sym (int tbl)))) Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false
                        using (file-wf★)

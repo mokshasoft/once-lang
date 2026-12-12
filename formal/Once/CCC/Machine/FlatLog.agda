@@ -73,6 +73,22 @@ module LogPres {FS : FrameSemantics} where
   store-via-log (just loc) v s = writeLoc-log s loc v
   store-via-log nothing    v s = refl
 
+  -- D769: the record's loads and stores (a cleared bit, a forgotten word)
+  rec-load-log : ∀ dst k (ml : Maybe (ValueLocation FS)) s → log (rec-load dst k ml s) ≡ log s
+  rec-load-log dst k (just loc) s = go (readLoc s loc) (LocState.rdead s k)
+    where
+      go : ∀ mv d → log (rec-load-value dst mv d s) ≡ log s
+      go (just v) d     = refl
+      go nothing  true  = refl
+      go nothing  false = refl
+  rec-load-log dst k nothing    s = refl
+
+  rec-store-log : ∀ k (ml : Maybe (ValueLocation FS)) b v s → log (rec-store k ml b v s) ≡ log s
+  rec-store-log k ml true  v s = store-via-log ml v s
+  rec-store-log k (just (AtDynamic hl)) false v s = refl
+  rec-store-log k (just (AtStack _ _))  false v s = refl
+  rec-store-log k nothing               false v s = refl
+
   -- Plan 0.123 B.4 R1: the offset forms.
   load-at-log : ∀ k dst (ml : Maybe (ValueLocation FS)) s → log (exec-load-at-resolved k dst ml s) ≡ log s
   load-at-log k dst (just loc) s = load-with-log dst (readLoc s (offsetLoc loc k)) s
@@ -99,7 +115,7 @@ module LogPres {FS : FrameSemantics} where
   src-log (s-reg _)            r s alloc = refl
   src-log (s-word (p-slot k))  r s alloc = load-with-log r (readLoc s (AtStack (current-frame alloc) k)) s
   src-log (s-word (p-at r′ k)) r s alloc = load-at-log k r (ExecFinal.frame-gate {FS} alloc k (sv-as-loc (readReg (regs s) r′))) s
-  src-log (s-word (p-rec k))   r s alloc = load-via-log r (ExecFinal.rec-gate {FS} alloc k) s
+  src-log (s-word (p-rec k))   r s alloc = rec-load-log r k (ExecFinal.rec-gate {FS} alloc k) s
   src-log (s-addr-slot _)      r s alloc = refl
   src-log (s-addr-at r′ k)     r s alloc = addr-at-log r (AllocState.block-size alloc) k (ExecFinal.heap-gate {FS} (sv-as-loc (readReg (regs s) r′))) s
   src-log (s-tag _)            r s alloc = refl
@@ -109,7 +125,7 @@ module LogPres {FS : FrameSemantics} where
   place-log : ∀ r (pl : Place) s alloc → log (store-place r pl s alloc) ≡ log s
   place-log r (p-slot k)  s alloc = writeLoc-log s (AtStack (current-frame alloc) k) (readReg (regs s) r)
   place-log r (p-at r′ k) s alloc = store-at-log (ExecFinal.live-size {FS} alloc) k (ExecFinal.frame-gate {FS} alloc k (sv-as-loc (readReg (regs s) r′))) (readReg (regs s) r) s
-  place-log r (p-rec k)   s alloc = store-via-log (ExecFinal.rec-gate {FS} alloc k) (readReg (regs s) r) s
+  place-log r (p-rec k)   s alloc = rec-store-log k (ExecFinal.rec-gate {FS} alloc k) (reg-ok (regs s) r) (readReg (regs s) r) s
 
   -- ONE STEP OF THE STRUCTURED MACHINE leaves the log alone, unless it calls.
   exec-abstract-log : ∀ (i : AbstractInstr) → LogFree i → ∀ s alloc
@@ -146,7 +162,7 @@ module LogPres {FS : FrameSemantics} where
   do-test-log nothing  n prog fs = refl
 
   do-nz-log : ∀ (v : StoredValue FS) fs → flog (do-nz v fs) ≡ flog fs
-  do-nz-log (SV-Lit fits-int _)   fs = refl
+  do-nz-log (SV-Lit fits-int _)   fs = straight-keeps (λ t → flog t ≡ flog fs) (instr-reg-op out-nz) fs refl refl
   do-nz-log (SV-Lit fits-float _) fs = refl
   do-nz-log (SV-Tag _)            fs = refl
   do-nz-log (SV-Ptr _)            fs = refl
@@ -188,7 +204,7 @@ module LogPres {FS : FrameSemantics} where
   flat-exec-instr-log (instr-ctrl (c-branch-tag-zero n))     _ prog fs =
     do-test-log (tag-test (flat-read-tag (falloc fs) (floc fs))) n prog fs
   flat-exec-instr-log instr-call-closure                     _ prog fs = do-call-sv-log prog (fclosure fs) fs
-  flat-exec-instr-log instr-save-closure-reg                 _ prog fs = refl
+  flat-exec-instr-log instr-save-closure-reg                 _ prog fs = save-keeps (λ t → flog t ≡ flog fs) (regRd (floc fs) Input1) fs refl refl
   flat-exec-instr-log (instr-sigop si)         () prog fs
   flat-exec-instr-log (instr-alloc-heap n)     lf prog fs = exec-abstract-log (instr-alloc-heap n) lf (floc fs) (falloc fs)
   flat-exec-instr-log (instr-reg-op out-nz)    lf prog fs = do-nz-log (readReg (regs (floc fs)) Output) fs

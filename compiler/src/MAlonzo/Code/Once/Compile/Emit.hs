@@ -162,7 +162,7 @@ d_block'45'symbol_46 ::
   MAlonzo.Code.Agda.Builtin.String.T_String_6
 d_block'45'symbol_46 v0
   = coe
-      MAlonzo.Code.Once.Target.Symbol.d_once'45'symbol'45'own_62
+      MAlonzo.Code.Once.Target.Symbol.d_once'45'symbol'45'own_78
       (coe
          MAlonzo.Code.Once.Arith.SigOp.Block.d_block'45'name_114
          (coe

@@ -39,6 +39,7 @@ open import Once.Adequacy.RewriteOwned using (Named)
 open import Once.LinCore.Compile.Loader using (bw)
 open import Once.LinCore.Apex.ImageInterface using (ApexImage; shaped)
 import Once.Adequacy.ArchCorrectness.FlatCore.RunContext
+import Once.CCC.Machine.LeafPoints
 import Once.LinCore.Bridge.Program.Build
 import Once.LinCore.Compile.ImageAndFile
 import Once.LinCore.ImageSyms

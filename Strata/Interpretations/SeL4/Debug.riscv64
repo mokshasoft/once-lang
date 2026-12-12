@@ -5,8 +5,9 @@
 # seL4_DebugPutChar is syscall SysDebugPutChar (debug kernel) with the
 # character in a0. The syscall convention is in Host.riscv64.
 #
-# SigOp ABI: the argument in t0 (Input1; a tuple is one flat block of
-# words, D381), the answer in a0; every other register is preserved.
+# SigOp ABI (`Once.Target.RiscV64.ABI.lp64-riscv64`, D767; plan 0.111
+# S2.1, D769): the argument in a0 (a tuple is one flat block of words,
+# D381), the answer in a0; every other register is preserved.
 #
 # ======================================================================
 
@@ -59,7 +60,7 @@
 .type putChar, @function
 putChar:
     SAVE_ALL
-    andi    a0, t0, 0xff
+    andi    a0, a0, 0xff
     li      a1, 0
     li      a7, SysDebugPutChar
     ecall

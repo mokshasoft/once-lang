@@ -141,7 +141,7 @@ module OneShot {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   -- the trampoline's function (`tramp`'s one)
   hdF : List (VFun ℕ) → VFun ℕ
-  hdF []      = vfun (e-fn (nameOf 0)) 0 [] leave []
+  hdF []      = vfun (e-fn (nameOf 0)) 0 [] leave [] 1
   hdF (g ∷ _) = g
 
   module _ {Δ X A B g} (dz : Defs Δ) (b : Tm Δ One (X ⊗t A) B) (γ : Gd g b) (j : ℕ) where

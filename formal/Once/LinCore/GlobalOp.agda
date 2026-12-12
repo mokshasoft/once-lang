@@ -65,7 +65,7 @@ open import Once.LinCore.TrampAt fmt ans bw using (under; module TrImg; module T
 open import Once.LinCore.Global fmt ans bw using (module Relate)
 open import Once.LinCore.GlobalTramp fmt ans bw using (module TrampR)
 open import Once.LinCore.GlobalTrampO fmt ans bw using (module TrampO)
-open import Once.LinCore.OpStep fmt ans bw using (module OpR; module OpSim; op-n)
+open import Once.LinCore.OpStep fmt ans bw using (module OpR; module OpSim; op-n; SlotApart)
 open import Once.LinCore.Machine.OpStep fmt ans bw using (module Agree)
 open import Once.LinCore.GlobalTrView fmt ans bw using (module TrV)
 
@@ -153,53 +153,55 @@ module OpG {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Keep using (k-inb)
   open OpSim {FS} U ncty ldConst wordOf using (module OpRan)
   open OpRan using (or-frame; or-saved; or-ret; or-other; or-inb; or-log; or-next; or-old; or-top; or-al)
-  module OS = OpR {FS} U ncty ldConst wordOf image main j₀ L₀ˢ start-root
-  module OK {σ} {κ : Key σ} (p : (σ , κ) ∈ allK U) = OpR {FS} U ncty ldConst wordOf image (blockᴵ κ) (idx p) (L₀ᵇ κ p) (blockR p)
+  -- (the slot path's hypothesis, `OpStep.SlotApart`)
+  module _ (ap : SlotApart {FS} image) where
+    module OS = OpR {FS} U ncty ldConst wordOf image ap main j₀ L₀ˢ start-root
+    module OK {σ} {κ : Key σ} (p : (σ , κ) ∈ allK U) = OpR {FS} U ncty ldConst wordOf image ap (blockᴵ κ) (idx p) (L₀ᵇ κ p) (blockR p)
 
-  -- an op's answer holds no cells (`cnt-flat`): the cells held after are held before
-  op-sub : ∀ {Es} {s : Sig} {S U T} {es : Slots Es} {x : MV ⌜ sdom s ⌝} {y : MV ⌜ scod s ⌝} {os : Stk S} {r : Ret U T} i
-         → 1 ≤ (own es i + (cnt y i + held os i)) + OwnR r i → 1 ≤ (own es i + (cnt x i + held os i)) + OwnR r i
-  op-sub {s = s} {es = es} {x} {y} {os} {r} i q =
-    Data.Nat.Properties.≤-trans q (Data.Nat.Properties.+-monoˡ-≤ (OwnR r i) (Data.Nat.Properties.+-monoʳ-≤ (own es i)
-      (Data.Nat.Properties.+-monoˡ-≤ (held os i) (subst (_≤ cnt x i) (sym (cnt-flat (scod s) y i)) Data.Nat.z≤n))))
+    -- an op's answer holds no cells (`cnt-flat`): the cells held after are held before
+    op-sub : ∀ {Es} {s : Sig} {S U T} {es : Slots Es} {x : MV ⌜ sdom s ⌝} {y : MV ⌜ scod s ⌝} {os : Stk S} {r : Ret U T} i
+           → 1 ≤ (own es i + (cnt y i + held os i)) + OwnR r i → 1 ≤ (own es i + (cnt x i + held os i)) + OwnR r i
+    op-sub {s = s} {es = es} {x} {y} {os} {r} i q =
+      Data.Nat.Properties.≤-trans q (Data.Nat.Properties.+-monoˡ-≤ (OwnR r i) (Data.Nat.Properties.+-monoʳ-≤ (own es i)
+        (Data.Nat.Properties.+-monoˡ-≤ (held os i) (subst (_≤ cnt x i) (sym (cnt-flat (scod s) y i)) Data.Nat.z≤n))))
 
-  -- ★ AN ANSWERED OP (i-prim at `lop`): to the next path, its answer on the stack
-  gop : ∀ {T Γ} {ds′ : Defs Γ} {Es} {s : Sig} {S V} {k : Codeᴵ (Es ∣ ⌜ scod s ⌝ ∷ S) V} {r : Ret V T} {es : Slots Es}
-          {x : MV ⌜ sdom s ⌝} {y : MV ⌜ scod s ⌝} {os : Stk S} {n n′ h t E fs}
-          (P : Pnt (prim ds′ (lop s) ⨾ k)) → Run ds′ (lop s) mone x n (gives y n′) t
-      → InvI (es ∥ x ∷ˢ os) r n h → HereP P (es ∥ x ∷ˢ os) fs
-      → AllocState.next-heap-ref (falloc fs) ≡ n
-      → RetOK (rootOf P) (ptFin P) r (AllocState.current-frame (falloc fs)) (fret fs) (AllocState.saved-frames (falloc fs)) fs
-      → InBlk fs → OpVal s x y E fs → LiveG r (es ∥ x ∷ˢ os) fs → FreshAl (falloc fs)
-      → Arrives E k r (es ∥ y ∷ˢ os) n′ fs
-  gop {s = s} {r = r} {es = es} {x = x} {y = y} {os = os} {fs = fs} (p-start (at sb)) run inv H nx ok I ag lv F = case OS.st-op sb H ag of λ where
-    (N , fs′ , st , H′ , OR) →
-      N , fs′ , st , record { g-pt = p-start (at (next sb)) ; g-here = H′ ; g-next = trans (or-next OR) (trans nx (sym (op-n run)))
-                            ; g-ret = ctx-to (sym (or-frame OR)) (sym (or-ret OR)) (sym (or-saved OR))
-                                        (ret-top (or-other OR)
-                                           (λ y le → trans (cong (λ g → LocState.stackMem (floc fs′) g y) (sym (or-frame OR))) (or-top OR y le))
-                                           (or-old OR) (subst (FreshR r) (sym nx) (fresh-ret inv)) (away-[] r) ok)
-                            ; g-blk = or-inb OR I
-                            ; g-live = λ i q → subst (λ a → LiveId a i) (sym (or-al OR)) (lv i (op-sub {s = s} {es = es} {x = x} {y = y} {os = os} {r = r} i q))
-                            ; g-fal = subst FreshAl (sym (or-al OR)) F } , or-log OR
-  gop {s = s} {r = r} {es = es} {x = x} {y = y} {os = os} {fs = fs} (p-block p (at sb)) run inv H nx ok I ag lv F = case OK.st-op p sb H ag of λ where
-    (N , fs′ , st , H′ , OR) →
-      N , fs′ , st , record { g-pt = p-block p (at (next sb)) ; g-here = H′ ; g-next = trans (or-next OR) (trans nx (sym (op-n run)))
-                            ; g-ret = ctx-to (sym (or-frame OR)) (sym (or-ret OR)) (sym (or-saved OR))
-                                        (ret-top (or-other OR)
-                                           (λ y le → trans (cong (λ g → LocState.stackMem (floc fs′) g y) (sym (or-frame OR))) (or-top OR y le))
-                                           (or-old OR) (subst (FreshR r) (sym nx) (fresh-ret inv)) (away-[] r) ok)
-                            ; g-blk = or-inb OR I
-                            ; g-live = λ i q → subst (λ a → LiveId a i) (sym (or-al OR)) (lv i (op-sub {s = s} {es = es} {x = x} {y = y} {os = os} {r = r} i q))
-                            ; g-fal = subst FreshAl (sym (or-al OR)) F } , or-log OR
-  gop (p-tramp p pt) run inv (() , H) nx ok I ag lv F
+    -- ★ AN ANSWERED OP (i-prim at `lop`): to the next path, its answer on the stack
+    gop : ∀ {T Γ} {ds′ : Defs Γ} {Es} {s : Sig} {S V} {k : Codeᴵ (Es ∣ ⌜ scod s ⌝ ∷ S) V} {r : Ret V T} {es : Slots Es}
+            {x : MV ⌜ sdom s ⌝} {y : MV ⌜ scod s ⌝} {os : Stk S} {n n′ h t E fs}
+            (P : Pnt (prim ds′ (lop s) ⨾ k)) → Run ds′ (lop s) mone x n (gives y n′) t
+        → InvI (es ∥ x ∷ˢ os) r n h → HereP P (es ∥ x ∷ˢ os) fs
+        → AllocState.next-heap-ref (falloc fs) ≡ n
+        → RetOK (rootOf P) (ptFin P) r (AllocState.current-frame (falloc fs)) (fret fs) (AllocState.saved-frames (falloc fs)) fs
+        → InBlk fs → OpVal s x y E fs → LiveG r (es ∥ x ∷ˢ os) fs → FreshAl (falloc fs)
+        → Arrives E k r (es ∥ y ∷ˢ os) n′ fs
+    gop {s = s} {r = r} {es = es} {x = x} {y = y} {os = os} {fs = fs} (p-start (at sb)) run inv H nx ok I ag lv F = case OS.st-op sb H ag of λ where
+      (N , fs′ , st , H′ , OR) →
+        N , fs′ , st , record { g-pt = p-start (at (next sb)) ; g-here = H′ ; g-next = trans (or-next OR) (trans nx (sym (op-n run)))
+                              ; g-ret = ctx-to (sym (or-frame OR)) (sym (or-ret OR)) (sym (or-saved OR))
+                                          (ret-top (or-other OR)
+                                             (λ y le → trans (cong (λ g → LocState.stackMem (floc fs′) g y) (sym (or-frame OR))) (or-top OR y le))
+                                             (or-old OR) (subst (FreshR r) (sym nx) (fresh-ret inv)) (away-[] r) ok)
+                              ; g-blk = or-inb OR I
+                              ; g-live = λ i q → subst (λ a → LiveId a i) (sym (or-al OR)) (lv i (op-sub {s = s} {es = es} {x = x} {y = y} {os = os} {r = r} i q))
+                              ; g-fal = subst FreshAl (sym (or-al OR)) F } , or-log OR
+    gop {s = s} {r = r} {es = es} {x = x} {y = y} {os = os} {fs = fs} (p-block p (at sb)) run inv H nx ok I ag lv F = case OK.st-op p sb H ag of λ where
+      (N , fs′ , st , H′ , OR) →
+        N , fs′ , st , record { g-pt = p-block p (at (next sb)) ; g-here = H′ ; g-next = trans (or-next OR) (trans nx (sym (op-n run)))
+                              ; g-ret = ctx-to (sym (or-frame OR)) (sym (or-ret OR)) (sym (or-saved OR))
+                                          (ret-top (or-other OR)
+                                             (λ y le → trans (cong (λ g → LocState.stackMem (floc fs′) g y) (sym (or-frame OR))) (or-top OR y le))
+                                             (or-old OR) (subst (FreshR r) (sym nx) (fresh-ret inv)) (away-[] r) ok)
+                              ; g-blk = or-inb OR I
+                              ; g-live = λ i q → subst (λ a → LiveId a i) (sym (or-al OR)) (lv i (op-sub {s = s} {es = es} {x = x} {y = y} {os = os} {r = r} i q))
+                              ; g-fal = subst FreshAl (sym (or-al OR)) F } , or-log OR
+    gop (p-tramp p pt) run inv (() , H) nx ok I ag lv F
 
-  -- ★ A HALTING OP (i-opend): to a halted machine
-  gopend : ∀ {Γ} {ds′ : Defs Γ} {Es} {s : Sig} {S V} {k : Codeᴵ (Es ∣ ⌜ scod s ⌝ ∷ S) V} {es : Slots Es}
-             {x : MV ⌜ sdom s ⌝} {os : Stk S} {E fs}
-             (P : Pnt (prim ds′ (lop s) ⨾ k)) → HereP P (es ∥ x ∷ˢ os) fs → OpHalt s x E fs
-         → Σ ℕ λ N → Σ FlatState λ fs′ → FlatSteps image N fs fs′ × LocState.halted (floc fs′) ≡ true × LocState.ev-log (floc fs′) ≡ LocState.ev-log (floc fs) ++ E
-             × ending (floc fs′) ≡ ending (floc fs) × LocState.halted (floc fs) ≡ false
-  gopend (p-start (at sb)) H ag = OS.st-opend sb H ag
-  gopend (p-block p (at sb)) H ag = OK.st-opend p sb H ag
-  gopend (p-tramp p pt) (() , H) ag
+    -- ★ A HALTING OP (i-opend): to a halted machine
+    gopend : ∀ {Γ} {ds′ : Defs Γ} {Es} {s : Sig} {S V} {k : Codeᴵ (Es ∣ ⌜ scod s ⌝ ∷ S) V} {es : Slots Es}
+               {x : MV ⌜ sdom s ⌝} {os : Stk S} {E fs}
+               (P : Pnt (prim ds′ (lop s) ⨾ k)) → HereP P (es ∥ x ∷ˢ os) fs → OpHalt s x E fs
+           → Σ ℕ λ N → Σ FlatState λ fs′ → FlatSteps image N fs fs′ × LocState.halted (floc fs′) ≡ true × LocState.ev-log (floc fs′) ≡ LocState.ev-log (floc fs) ++ E
+               × ending (floc fs′) ≡ ending (floc fs) × LocState.halted (floc fs) ≡ false
+    gopend (p-start (at sb)) H ag = OS.st-opend sb H ag
+    gopend (p-block p (at sb)) H ag = OK.st-opend p sb H ag
+    gopend (p-tramp p pt) (() , H) ag

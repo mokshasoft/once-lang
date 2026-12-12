@@ -18,6 +18,8 @@ module Once.CCC.Codegen.AllocExpandStep {FS : FrameSemantics} where
 open import Data.Maybe using (Maybe; just; nothing)
 import Data.Maybe
 open import Data.Nat using (ℕ; _+_)
+open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Product.Base using (_×_; _,_)
 open import Relation.Nullary using (¬_; yes; no; Dec)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂)
 open import Once.Memory.HeapAddress using (HeapLocation; heap-loc; mkHeapRef; module HeapLocation; module HeapRef; offsetHL; _≟HL_)
@@ -110,11 +112,36 @@ open import Data.Bool using (Bool)
 import Data.Bool
 
 
+∧-l : ∀ {a b : Data.Bool.Bool} → a Data.Bool.∧ b ≡ Data.Bool.true → a ≡ Data.Bool.true
+∧-l {Data.Bool.true} _ = refl
+∧-l {Data.Bool.false} ()
+
+∧-r : ∀ {a b : Data.Bool.Bool} → a Data.Bool.∧ b ≡ Data.Bool.true → b ≡ Data.Bool.true
+∧-r {Data.Bool.true} e = e
+∧-r {Data.Bool.false} ()
+
+-- a write leaves every other register's bit
+ok-other : ∀ (rg : Registers FS) r₀ r′ v → ¬ r′ ≡ r₀ → reg-ok (writeReg rg r₀ v) r′ ≡ reg-ok rg r′
+ok-other rg Input1 Input1 v ne = Data.Empty.⊥-elim (ne refl)
+  where import Data.Empty
+ok-other rg Input1 Output v ne = refl
+ok-other rg Input1 (Gp _) v ne = refl
+ok-other rg Output Input1 v ne = refl
+ok-other rg Output Output v ne = Data.Empty.⊥-elim (ne refl)
+  where import Data.Empty
+ok-other rg Output (Gp _) v ne = refl
+ok-other rg (Gp i) Input1 v ne = refl
+ok-other rg (Gp i) Output v ne = refl
+ok-other rg (Gp i) (Gp j) v ne = gp-upd-other i j Data.Bool.true (Registers.gp-ok rg) (λ e → ne (cong Gp e))
+
 module L (ρ : ℕ → ℕ) (Lv : ℕ → Set) (inj : ∀ r r′ → Lv r → Lv r′ → ρ r ≡ ρ r′ → r ≡ r′) where
 
   record LRel (s t : LocState FS) : Set where
     field
-      l-regs  : ∀ r → readReg (LocState.regs t) r ≡ rv ρ (readReg (LocState.regs s) r)
+      -- D769: a register the primitive side has written; an unwritten one
+      -- holds a stale word on one side and a restored one on the other (the
+      -- expansion's save and restore of a role carry its bit, not its word)
+      l-regs  : ∀ r → reg-ok (LocState.regs s) r ≡ Data.Bool.true → readReg (LocState.regs t) r ≡ rv ρ (readReg (LocState.regs s) r)
       l-stack : ∀ f k → LocState.stackMem t f k ≡ Data.Maybe.map (rv ρ) (LocState.stackMem s f k)
       l-heap  : HeapR ρ Lv inj (LocState.heapMem s) (LocState.heapMem t)
       l-live  : ∀ hl v → LocState.heapMem s hl ≡ just v → Lv (ref-of hl)
@@ -134,14 +161,15 @@ module L (ρ : ℕ → ℕ) (Lv : ℕ → Set) (inj : ∀ r r′ → Lv r → Lv
     ; l-halt = l-halt R ; l-fault = l-fault R ; l-left = l-left R ; l-log = l-log R
     ; l-ok = writeReg-ok (LocState.regs s) (LocState.regs t) r v (rv ρ v) (l-ok R) }
     where
-      by : ∀ r₀ r′ → Dec (r′ ≡ r₀)
+      by : ∀ r₀ r′ → Dec (r′ ≡ r₀) → reg-ok (writeReg (LocState.regs s) r₀ v) r′ ≡ Data.Bool.true
          → readReg (writeReg (LocState.regs t) r₀ (rv ρ v)) r′ ≡ rv ρ (readReg (writeReg (LocState.regs s) r₀ v) r′)
-      by r₀ .r₀ (yes refl) =
+      by r₀ .r₀ (yes refl) _ =
         trans (writeReg-same (LocState.regs t) r₀ (rv ρ v)) (cong (rv ρ) (sym (writeReg-same (LocState.regs s) r₀ v)))
-      by r₀ r′ (no ne) =
+      by r₀ r′ (no ne) ok =
         trans (writeReg-preserves (LocState.regs t) r₀ r′ (rv ρ v) ne)
-              (trans (l-regs R r′) (cong (rv ρ) (sym (writeReg-preserves (LocState.regs s) r₀ r′ v ne))))
-      regs′ : ∀ r₀ r′ → readReg (writeReg (LocState.regs t) r₀ (rv ρ v)) r′ ≡ rv ρ (readReg (writeReg (LocState.regs s) r₀ v) r′)
+              (trans (l-regs R r′ (trans (sym (ok-other (LocState.regs s) r₀ r′ v ne)) ok)) (cong (rv ρ) (sym (writeReg-preserves (LocState.regs s) r₀ r′ v ne))))
+      regs′ : ∀ r₀ r′ → reg-ok (writeReg (LocState.regs s) r₀ v) r′ ≡ Data.Bool.true
+            → readReg (writeReg (LocState.regs t) r₀ (rv ρ v)) r′ ≡ rv ρ (readReg (writeReg (LocState.regs s) r₀ v) r′)
       regs′ r₀ r′ = by r₀ r′ (r′ ≟R r₀)
 
   -- a fault on both sides
@@ -190,11 +218,35 @@ module L (ρ : ℕ → ℕ) (Lv : ℕ → Set) (inj : ∀ r r′ → Lv r → Lv
   src-agree (s-const _ _)   R = refl
   src-agree (s-code _)      R = refl
 
+  -- D769: a move's check (the role registers' moves read unchecked)
+  mv-agree : ∀ {s t} r′ r → LRel s t → AE.mv-rd t r′ r ≡ AE.mv-rd s r′ r
+  mv-agree Input1 Input1 R = rd-agree Input1 R
+  mv-agree Input1 Output R = refl
+  mv-agree Input1 (Gp _) R = rd-agree Input1 R
+  mv-agree Output Input1 R = refl
+  mv-agree Output Output R = rd-agree Output R
+  mv-agree Output (Gp _) R = rd-agree Output R
+  mv-agree (Gp i) r      R = rd-agree (Gp i) R
+
+  src-to-agree : ∀ {s t} src r → LRel s t → AE.src-rd-to src r t ≡ AE.src-rd-to src r s
+  src-to-agree (s-reg r′)      r R = mv-agree r′ r R
+  src-to-agree (s-word p)      r R = place-agree p R
+  src-to-agree (s-addr-at r′ _) r R = rd-agree r′ R
+  src-to-agree (s-addr-slot _) r R = refl
+  src-to-agree (s-tag _)       r R = refl
+  src-to-agree (s-const _ _)   r R = refl
+  src-to-agree (s-code _)      r R = refl
+
   load-ok-agree : ∀ {s t} src r → LRel s t → AE.load-ok? src r t ≡ AE.load-ok? src r s
-  load-ok-agree src r R = cong (λ b → b Data.Bool.∧ AE.reg-in r) (src-agree src R)
+  load-ok-agree src r R = cong (λ b → b Data.Bool.∧ AE.reg-in r) (src-to-agree src r R)
+
+  st-agree : ∀ {s t} r p → LRel s t → AE.st-rd t r p ≡ AE.st-rd s r p
+  st-agree r (p-at _ _) R = rd-agree r R
+  st-agree r (p-slot _) R = rd-agree r R
+  st-agree r (p-rec _)  R = refl
 
   store-ok-agree : ∀ {s t} r p → LRel s t → AE.store-ok? r p t ≡ AE.store-ok? r p s
-  store-ok-agree r p R = cong₂ Data.Bool._∧_ (rd-agree r R) (place-agree p R)
+  store-ok-agree r p R = cong₂ Data.Bool._∧_ (st-agree r p R) (place-agree p R)
 
   -- a slot's value, read on both sides
   read-stack : ∀ {s t} f k → LRel s t → readLoc t (AtStack f k) ≡ Data.Maybe.map (rv ρ) (readLoc s (AtStack f k))
@@ -208,8 +260,8 @@ module L (ρ : ℕ → ℕ) (Lv : ℕ → Set) (inj : ∀ r r′ → Lv r → Lv
   open AbstractExec {FS} using (load-src; store-place)
 
   -- the renamed value of a register, as the expanded side reads it
-  reg-is : ∀ {s t} r → LRel s t → readReg (LocState.regs t) r ≡ rv ρ (readReg (LocState.regs s) r)
-  reg-is r R = l-regs R r
+  reg-is : ∀ {s t} r → reg-ok (LocState.regs s) r ≡ Data.Bool.true → LRel s t → readReg (LocState.regs t) r ≡ rv ρ (readReg (LocState.regs s) r)
+  reg-is r ok R = l-regs R r ok
 
   -- a register's value replaced by an equal one
   subst-reg : ∀ {s t} r {v w} → v ≡ w → LRel s (record t { regs = writeReg (LocState.regs t) r v })
@@ -367,11 +419,36 @@ module L (ρ : ℕ → ℕ) (Lv : ℕ → Set) (inj : ∀ r r′ → Lv r → Lv
   -- D527: the loads and the stores, generic in the register
   ------------------------------------------------------------------------
 
-  -- a register's value moved to another
-  reg-mov : ∀ {s t} r′ r → LRel s t
+  -- a written register's value moved to another
+  reg-mov : ∀ {s t} r′ r → reg-ok (LocState.regs s) r′ ≡ Data.Bool.true → LRel s t
           → LRel (record s { regs = writeReg (LocState.regs s) r (readReg (LocState.regs s) r′) })
                  (record t { regs = writeReg (LocState.regs t) r (readReg (LocState.regs t) r′) })
-  reg-mov {s} {t} r′ r R = subst-reg {t = t} r (sym (reg-is r′ R)) (lrel-reg r (readReg (LocState.regs s) r′) R)
+  reg-mov {s} {t} r′ r ok R = subst-reg {t = t} r (sym (reg-is r′ ok R)) (lrel-reg r (readReg (LocState.regs s) r′) R)
+
+  -- D769: a role register moved to the other, its bit with it
+  role-mov : ∀ {s t} r′ r → (r′ ≡ Input1 × r ≡ Output) ⊎ (r′ ≡ Output × r ≡ Input1) → LRel s t
+           → LRel (record s { regs = mv-reg (LocState.regs s) r′ r }) (record t { regs = mv-reg (LocState.regs t) r′ r })
+  role-mov .Input1 .Output (inj₁ (refl , refl)) R = record
+    { l-regs = λ { Input1 ok → l-regs R Input1 ok ; Output ok → l-regs R Input1 ok ; (Gp i) ok → l-regs R (Gp i) ok }
+    ; l-stack = l-stack R ; l-heap = l-heap R ; l-live = l-live R
+    ; l-halt = l-halt R ; l-fault = l-fault R ; l-left = l-left R ; l-log = l-log R
+    ; l-ok = λ { Input1 → l-ok R Input1 ; Output → l-ok R Input1 ; (Gp i) → l-ok R (Gp i) } }
+  role-mov .Output .Input1 (inj₂ (refl , refl)) R = record
+    { l-regs = λ { Input1 ok → l-regs R Output ok ; Output ok → l-regs R Output ok ; (Gp i) ok → l-regs R (Gp i) ok }
+    ; l-stack = l-stack R ; l-heap = l-heap R ; l-live = l-live R
+    ; l-halt = l-halt R ; l-fault = l-fault R ; l-left = l-left R ; l-log = l-log R
+    ; l-ok = λ { Input1 → l-ok R Output ; Output → l-ok R Output ; (Gp i) → l-ok R (Gp i) } }
+
+  -- ★ a move, checked: the role registers' carry the bit, every other a written register's word
+  mov-rel : ∀ {s t} r′ r → AE.load-ok? (s-reg r′) r s ≡ Data.Bool.true → LRel s t
+          → LRel (record s { regs = mv-reg (LocState.regs s) r′ r }) (record t { regs = mv-reg (LocState.regs t) r′ r })
+  mov-rel Input1 Output ok R = role-mov Input1 Output (inj₁ (refl , refl)) R
+  mov-rel Output Input1 ok R = role-mov Output Input1 (inj₂ (refl , refl)) R
+  mov-rel Input1 Input1 ok R = reg-mov Input1 Input1 (∧-l ok) R
+  mov-rel Input1 (Gp j) ok R = reg-mov Input1 (Gp j) (∧-l ok) R
+  mov-rel Output Output ok R = reg-mov Output Output (∧-l ok) R
+  mov-rel Output (Gp j) ok R = reg-mov Output (Gp j) (∧-l ok) R
+  mov-rel {s} (Gp i) r  ok R = reg-mov (Gp i) r (∧-r {i Data.Nat.<ᵇ FrameSemantics.fs-gp FS} (∧-l {_} {AE.reg-in r} ok)) R
 
   -- a constant the renaming fixes (a tag, a literal, a code address)
   const-to : ∀ {s t} r v → rv ρ v ≡ v → LRel s t
@@ -400,10 +477,10 @@ module L (ρ : ℕ → ℕ) (Lv : ℕ → Set) (inj : ∀ r r′ → Lv r → Lv
                                                              (record t { regs = writeReg (LocState.regs t) r (SV-Ptr (AtStack f k)) }))
         (sym cf) (lrel-reg r (SV-Ptr (AtStack cf′ k)) R)
 
-    slot-store : ∀ {s t} r k → LRel s t → LRel (store-place r (p-slot k) s al) (store-place r (p-slot k) t al′)
-    slot-store {s} {t} r k R =
+    slot-store : ∀ {s t} r k → reg-ok (LocState.regs s) r ≡ Data.Bool.true → LRel s t → LRel (store-place r (p-slot k) s al) (store-place r (p-slot k) t al′)
+    slot-store {s} {t} r k ok R =
       Relation.Binary.PropositionalEquality.subst₂ (λ f v → LRel (writeLocToStack s cf′ k (readReg (LocState.regs s) r)) (writeLocToStack t f k v))
-        (sym cf) (sym (reg-is r R))
+        (sym cf) (sym (reg-is r ok R))
         (lrel-stack-write cf′ k (readReg (LocState.regs s) r) R)
 
 

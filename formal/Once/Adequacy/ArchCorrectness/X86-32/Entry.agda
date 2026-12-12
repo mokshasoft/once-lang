@@ -30,16 +30,18 @@ open import Data.List.Base using (List)
 import Once.Denotation.Program
 open import Once.IR.Semantics.Trace using (Interp; module Interp)
 open Interp using (sig)
+import Once.Adequacy.CPU.X86-32.ABIMachine
+import Once.Adequacy.CPU.Implements
 module Once.Adequacy.ArchCorrectness.X86-32.Entry
   (o : CanonicalName)
   -- Plan 0.105: the interpretation the program runs against.
   (ι : Interp)
+  (callees : Once.Adequacy.CPU.X86-32.ABIMachine.Callees) (implements : Once.Adequacy.CPU.Implements.Implements ι callees)
   -- (`HeapRoom`, `StackRoom`, `CallRoom` stood here until plan 0.123 A.4 step 5:
   -- the room checks and their budget, `FlatCore.Budget`, retired them.)
   -- PLAN 0.70 PHASE C: the machine is finite (D087) — a fact about the running
   -- program that a loader or the emitter establishes, and a parameter is the
   -- hole its proof slots into.
-  (x86-32-reg-range : RB.RegRange o ι)
   -- (D765: the emitted `add` sites' range obligations, `AddrNoWrap`, stood here;
   -- a return's caller base is a frame base, `RB.frame-range`.)
   -- (…and the LITERAL seam, `LitFits`, stood here: D765 and D765 continued
@@ -72,6 +74,9 @@ open import Once.CCC.Target.X86-32.AbstractToX86-32 using (slot-to-disp)
 open import Data.Empty using (⊥)
 open import Data.Nat.Base using (_*_)
 open import Data.Nat.Properties using (+-comm; +-assoc; ≤-refl; ≤-reflexive; m≤m+n; *-cancelʳ-≡; +-cancelˡ-≡; +-monoʳ-<; *-monoˡ-<; m<m+n)
+open import Once.Memory.RuntimeContract using (HostContract; module HostContract)
+open import Once.Spec.ABI using (module Convention)
+open import Once.Target.X86-32.ABI using (fastcall-i386)
 open import Once.Adequacy.CPU.X86-32 using (arch-semantics)
 -- `val-x86-32` lives with the arith simulation on this arch (x86-64 re-exports
 -- its own from `Adequacy.CPU.X86-64`).
@@ -128,7 +133,10 @@ open import Once.CCC.Target.X86-32.AbstractToX86-32
 -- says where it lives. It is the honest residue of the two it replaces.
 ------------------------------------------------------------------------
 postulate
-  stack-top-in-stack : InStack X.stack-top
+  host : HostContract InStack (Convention.sp-align-words fastcall-i386 * Convention.word-bytes fastcall-i386) X.stack-top
+
+stack-top-in-stack : InStack X.stack-top
+stack-top-in-stack = HostContract.top-in-stack host
 
 entry-frame-x86-32 : X86-32Frame
 entry-frame-x86-32 = stack-addr X.stack-top stack-top-in-stack , 0
@@ -136,13 +144,13 @@ entry-frame-x86-32 = stack-addr X.stack-top stack-top-in-stack , 0
 -- the entry state (`FlatFromObs`'s, `Interface.start-at`): outside every frame, nothing in its
 -- heap or log, every register the tag filler (D074)
 entry-regs : Once.CCC.Machine.SMCore.Registers x86-32-frame-semantics
-entry-regs = Once.CCC.Machine.SMCore.mkRegs (Once.CCC.Machine.SMCore.SV-Tag 0) (Once.CCC.Machine.SMCore.SV-Tag 0) (λ _ → Once.CCC.Machine.SMCore.SV-Tag 0) (λ _ → false)
+entry-regs = Once.CCC.Machine.SMCore.mkRegs (Once.CCC.Machine.SMCore.SV-Tag 0) (Once.CCC.Machine.SMCore.SV-Tag 0) (λ _ → Once.CCC.Machine.SMCore.SV-Tag 0) (λ _ → false) false false
 
 entry-alloc : ℕ → Once.CCC.Machine.SMCore.AllocState {x86-32-frame-semantics}
 entry-alloc slots = Once.CCC.Machine.SMCore.mkAllocState entry-frame-x86-32 [] slots 0 1 (λ _ → 0) (λ _ → false)
 
 entry-s : Once.CCC.Machine.SMCore.LocState x86-32-frame-semantics
-entry-s = Once.CCC.Machine.SMCore.mkLocState entry-regs (λ _ _ → nothing) (λ _ → nothing) false [] false false
+entry-s = Once.CCC.Machine.SMCore.mkLocState entry-regs (λ _ _ → nothing) (λ _ → nothing) false [] false false (λ _ → false)
 
 start-flat : FlatMachine.FlatState {x86-32-frame-semantics}
 start-flat = FlatMachine.mkFlat {x86-32-frame-semantics} entry-s (entry-alloc 0) 0
@@ -179,8 +187,8 @@ open FlatMachine {x86-32-frame-semantics} using (mkFlat)
 
 open import Once.Adequacy.ArchCorrectness.X86-32.ConcFlatSim o
   x86-32-frame-semantics refl refl refl (λ si → refl)
-  (RB.frame-range o ι) x86-32-reg-range
-  (RB.tag-fits o ι) (RB.lit-fits o ι) (RB.float-fits o ι)
+  (RB.frame-range o ι) (RB.in-stack o ι) refl refl
+  (RB.tag-fits o ι) (RB.lit-fits o ι) (RB.float-fits o ι) callees implements
  
   using (module RunContext′; module FlatSimulation)
 open FlatSimulation.C using ()
@@ -247,6 +255,8 @@ entry-view cprog = record
   ; base-front = m<m+n X.heap-base (s≤s z≤n)
   ; front-lim  = λ ()
   ; lim-lo     = λ ()
+  ; front-slotted = 65 , refl
+  ; dom-slotted   = λ {hl} _ → suc (heap-offset hl) , refl
   }
   where
     rec-above : ∀ {hl : HeapLocation} → RecDom hl → X.heap-base < X.heap-base + slot-to-disp (heap-offset hl)
@@ -276,11 +286,11 @@ entry-corr : ∀ (prog : AbstractTrace)
                           start-flat X.initState
 entry-corr prog = record
   { dataCorr = record
-      { gp-eq = λ _ _ () ; in1-eq  = refl
+      { gp-eq = λ _ _ () ; in1-eq  = λ ()
       -- D097: the entry `%ebx` is 0 and the entry `fclosure` is the D074 tag
       -- filler, which encodes to 0 — the same match the other registers make.
       ; clos-eq  = refl
-      ; out-eq  = refl
+      ; out-eq  = λ ()
       ; halt-eq = refl
       ; sp-eq  = sym entry-frame-base   -- initState's %esp IS the entry frame's base
       ; frontier-eq  = refl          -- initState's %esi IS the heap base, the entry frontier (D367)
@@ -313,6 +323,7 @@ entry-corr prog = record
       ; stack-eq = ≤-reflexive (sym entry-frame-base) , (λ _ _ _ ()) , tt
       -- D488: the limit is not set before the start
       ; lim-eq = λ ()
+      ; rdead-def = λ _ ()
       }
   ; pc-off = refl
   -- NOTHING IS OWED AT ENTRY (D093): `mkFlat` starts the ghost return stack
@@ -368,6 +379,8 @@ entry-like B = refl , refl , refl , refl , refl
              , refl
              -- no register holds a literal either (D397's word range starts)
              , no-lit
+             -- the Host's stack pointer is aligned (D772) (plan 0.111 S4)
+             , HostContract.top-aligned host
   where no-ptr : ∀ (r : AbstractReg) loc
                → readReg (regs entry-s) r ≡ SV-Ptr loc → ⊥
         no-ptr Input1  loc ()

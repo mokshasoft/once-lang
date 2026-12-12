@@ -327,7 +327,7 @@ d_showLabelId_184 ::
 d_showLabelId_184 v0
   = coe
       MAlonzo.Code.Data.String.Base.d__'43''43'__20
-      (MAlonzo.Code.Once.Target.Symbol.d_once'45'symbol'45'path_58
+      (MAlonzo.Code.Once.Target.Symbol.d_once'45'symbol'45'path_74
          (coe d_owner_14 (coe v0)))
       (coe
          MAlonzo.Code.Data.String.Base.d__'43''43'__20
@@ -352,7 +352,7 @@ d_entrySym_192 v0
       C_e'45'thunk_24 v1 -> coe d_thunkSym_188 (coe v1)
       C_e'45'fn_26 v1
         -> coe
-             MAlonzo.Code.Once.Target.Symbol.d_once'45'symbol'45'path_58
+             MAlonzo.Code.Once.Target.Symbol.d_once'45'symbol'45'path_74
              (coe v1)
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Label.labelSym

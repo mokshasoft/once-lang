@@ -53,7 +53,7 @@ open MemOps {FS} using (readLoc)
 open AbstractExec {FS} using (unread?; exec-abstract; tsize; readTyped; readTyped-int; readTyped-float; pure-sigop-out-aux; pure-sigop-out-val; res-sv
                              ; sigop-store; sigop-store-id; sigop-gate; arg-words; ans-words; decode-at; exec-sigop-output; exec-sigop-halts
                              ; exec-sigop-faults; sigop-events; ans-had; sigop-answer)
-open ExecFinal {FS} using (range-ok; ans-ok; in-window; live-frames)
+open ExecFinal {FS} using (range-ok; ans-ok; after-arg; in-window; live-frames)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open FlatMachine {FS} using (present)
 
@@ -157,6 +157,7 @@ module RegExOf (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
               → pure-sigop-out-aux si (Mem.loc mA) (just fitB) (sv-as-loc (readReg (LocState.regs (Mem.loc mA)) Input1)) ≡ pure-sigop-out-val si fitB (just a)
       a-range : range-ok (live-frames (Mem.alloc mA)) (arg-words b) (readReg (LocState.regs (Mem.loc mA)) Input1) ≡ true
       a-alloc : Mem.alloc mA ≡ Mem.alloc m₀
+      a-io    : Registers.in1-ok (LocState.regs (Mem.loc mA)) ≡ true
       a-mem   : ∀ l → readLoc (Mem.loc mA) l ≡ readLoc (Mem.loc m₀) l
       a-hlt   : LocState.halted (Mem.loc mA) ≡ LocState.halted (Mem.loc m₀)
       a-flt   : LocState.faulted (Mem.loc mA) ≡ LocState.faulted (Mem.loc m₀)
@@ -184,7 +185,7 @@ module RegExOf (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
           → ArgOK b m₀ (run mov-to-input (run (lea-slot 0) m₀)) a
   arg-buf b m₀ {a} b0 vl dc rg =
     subst (λ z → ArgOK b m₀ (run mov-to-input z) a) (sym (lea0 m₀ b0)) (record
-      { a-dec = dc ; a-val = vl ; a-range = rg ; a-alloc = refl
+      { a-dec = dc ; a-val = vl ; a-range = rg ; a-alloc = refl ; a-io = refl
       ; a-mem = λ { (AtStack f j) → refl ; (AtDynamic hl) → refl }
       ; a-hlt = refl ; a-flt = refl ; a-lft = refl ; a-log = refl })
 
@@ -198,7 +199,7 @@ module RegExOf (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
   arg-ok (ST.b-+ _ _) ws m₀ () h le bf
   arg-ok ST.b-Int [] m₀ () h le bf
   arg-ok ST.b-Int (SV-Lit fits-int v ∷ ws) m₀ refl h le bf = record
-    { a-dec = refl ; a-val = λ si fitB → refl ; a-range = refl ; a-alloc = refl ; a-mem = rd-r (Mem.loc m₀) _
+    { a-dec = refl ; a-val = λ si fitB → refl ; a-range = refl ; a-alloc = refl ; a-io = refl ; a-mem = rd-r (Mem.loc m₀) _
     ; a-hlt = refl ; a-flt = refl ; a-lft = refl ; a-log = refl }
   arg-ok ST.b-Int (SV-Lit fits-float v ∷ ws) m₀ () h le bf
   arg-ok ST.b-Int (SV-Ptr _ ∷ ws) m₀ () h le bf
@@ -206,7 +207,7 @@ module RegExOf (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
   arg-ok ST.b-Int (SV-Code _ ∷ ws) m₀ () h le bf
   arg-ok ST.b-Float [] m₀ () h le bf
   arg-ok ST.b-Float (SV-Lit fits-float v ∷ ws) m₀ refl h le bf = record
-    { a-dec = refl ; a-val = λ si fitB → refl ; a-range = refl ; a-alloc = refl ; a-mem = rd-r (Mem.loc m₀) _
+    { a-dec = refl ; a-val = λ si fitB → refl ; a-range = refl ; a-alloc = refl ; a-io = refl ; a-mem = rd-r (Mem.loc m₀) _
     ; a-hlt = refl ; a-flt = refl ; a-lft = refl ; a-log = refl }
   arg-ok ST.b-Float (SV-Lit fits-int v ∷ ws) m₀ () h le bf
   arg-ok ST.b-Float (SV-Ptr _ ∷ ws) m₀ () h le bf
@@ -293,9 +294,10 @@ module RegExOf (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
                                 (cong (rSigopVal si Pure (just fitB)) dc)))))))
       -- the gate passes: the argument's window (`ArgOK`), no answer in memory
       gS : sigop-gate alA si sA ≡ true
-      gS = cong₂ _∧_ (ArgOK.a-range G)
+      gS = cong₂ _∧_ (cong₂ (λ i b → i ∧ (not b ∨ reg-ok (LocState.regs sA) Output)) (ArgOK.a-io G) (proj₁ RC)) (cong₂ _∧_ (ArgOK.a-range G)
              (cong (λ b → ans-ok (live-frames alA) (Data.Bool.if b then tsize (Sig.sB s) else 0) (readReg (LocState.regs sA) Output)
-                          ∧ ans-had {Sig.sB s} b (sv-as-loc (readReg (LocState.regs sA) Output)) (sigop-answer si sA)) (proj₁ RC))
+                          ∧ (not b ∨ after-arg (arg-words bA) (readReg (LocState.regs sA) Input1) (readReg (LocState.regs sA) Output))
+                          ∧ ans-had {Sig.sB s} b (sv-as-loc (readReg (LocState.regs sA) Output)) (sigop-answer si sA)) (proj₁ RC)))
       -- it decodes: no fault
       fS : exec-sigop-faults si sA ≡ false
       fS = trans (cong (λ e → AbstractExec.exec-sigop-faults-of {FS} e si sA) pe) (cong unread? (ArgOK.a-dec G))

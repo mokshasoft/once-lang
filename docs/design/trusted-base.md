@@ -69,6 +69,21 @@ Options:
 Recommendation: **A** — it is the user's target (no trusted assumption about the tools), it costs nothing at
 run time, and it makes the Spec say what it means instead of inheriting a primitive's documentation.
 
+## The external call (plan 0.111)
+
+| Trusted item | Where | State |
+|---|---|---|
+| `external-sigop-contract` ×3 | `ArchCorrectness/<arch>/ConcFlatSim` | **A theorem** (D769, D773): from the implementation's `Conforms`. |
+| `external-sigop-call`, `external-sigop-event` ×3 | same | **Gone** (D769, D773): theorems. |
+| `ret-call` "the callee changes nothing" | `Arith/Backend/<arch>/RunTrace` | **Gone** (D769): the CPU's step at an external call is the implementation's own callee (`ret-call-by callees`), which owes `Spec.ABI.Conform`. |
+| `ev-<arch>` | `Adequacy/CPU/<arch>` | **A definition** (`CPU.Observed`, D773). |
+| `RegRange` ×3 (`Certified` premise) | `Once.Certified` | **Gone** (D773): `out-nz` checks its word. |
+
+Runtime evidence (not a proof, S5): with the test stubs `Test/Emit.<arch>` now a worst-case conforming callee
+(every caller-saved register overwritten), the emitter's corpus output is unchanged on every arch and path, and
+mutant emitters that keep a value in `r8` (x86-64) or `edx` (x86-32) across a call, or pass riscv64's argument in
+`t0` only, go red in the exit tests. The apex catches none of them until the two postulate rows above go.
+
 ## Kept (out of scope here)
 
 `extensionality` (`Once.Postulates`) and `funext` (`Semantics.Value.Laws`): the logic, accepted (plan 0.111 §5).

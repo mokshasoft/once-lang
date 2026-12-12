@@ -47,24 +47,13 @@
 -- rather than on every lemma — which is what keeps the statements below
 -- UNCHANGED: the emitter is imported APPLIED, so each call site reads as before.
 
-
-import Once.Adequacy.ArchCorrectness.X86-64.ResourceBounds as RB
-import Once.Adequacy.ArchCorrectness.RiscV64.ResourceBounds as RBr
-import Once.Adequacy.ArchCorrectness.X86-32.ResourceBounds as RB32
-
--- Plan 0.107: the entry unit's owner is the EMITTER's (`Once.Compile.entry-owner`),
--- not a parameter — the theorem is about the program actually emitted.
-open import Once.Compile.Emit using (entry-owner)
-
 -- D765 (plan 0.159, "Certified has no unproved parameters"): the premises left.
 -- `AddrNoWrap` (each arch) and `LitFits.lit-fits` are discharged (a frame base is a
 -- stack address inside the platform's address space, `RuntimeContract.in-space`: a
 -- clause ADDED to the postulated platform records `<arch>-runtime`, so the trusted
 -- platform contract grew by it — for the user's approval at merge;
--- a literal ends in `fromℤ`'s `norm`); `RegRange` was REFUTABLE as stated (every
--- register of every related state, `…RegRangeRefuted`, imported below) and is
--- restated as the one value fact the engine reads, the `out-nz` word at its site
--- (its proof: the flat run's word invariant, the external step plan 0.111 S3's).
+-- a literal ends in `fromℤ`'s `norm`); `RegRange` is gone (D773: the flat machine's
+-- `out-nz` checks its word).
 -- D765 continued: `LitFits.tag-fits` (×3) is discharged — `Emitted` bounds a tag
 -- (`em-tags`: a coproduct injection's, 0 or 1, `CCC.Machine.TagBound`), proved at
 -- every image the compiler writes (slot path, outlined, expanded, `--vcode`
@@ -74,28 +63,13 @@ open import Once.Compile.Emit using (entry-owner)
 -- of the flat machine, `FlatCore.OuterFrame`; the floor case is excluded by the
 -- stack pointer sitting above the heap frontier): `InSpace.slot-range`. No
 -- platform clause was added for it.
--- Still owed: `RegRange` (×3), the `out-nz` word (plan 0.111 S3).
-module Once.Certified
-  (x86-64-reg-range : ∀ ι → RB.RegRange entry-owner ι)
-  -- Plan 0.65: riscv64's, threaded the same way (D087). They could not
-  -- be stated until riscv64 had a correspondence to condition them on; now
-  -- they are, the apex constrains their shape instead of G2 inventing it.
-  (riscv64-reg-range : ∀ ι → RBr.RegRange entry-owner ι)
-  -- …and x86-32's (plan 0.66 X3): the arch had none while its simulation
-  -- was a whole-cloth postulate, which is precisely what a deleted apex
-  -- postulate makes visible — the resources a running program needs.
-  (x86-32-reg-range : ∀ ι → RB32.RegRange entry-owner ι) where
-
--- D765: why the old `RegRange` (every register) went — its refutation, per arch
-import Once.Adequacy.ArchCorrectness.X86-64.RegRangeRefuted
-import Once.Adequacy.ArchCorrectness.X86-32.RegRangeRefuted
-import Once.Adequacy.ArchCorrectness.RiscV64.RegRangeRefuted
+-- Nothing is owed: no parameter is left (plan 0.111).
+module Once.Certified where
 
 -- The correctness criterion and the metatheory are the Spec's (`Once/Spec`).
 open import Once.Spec.Correct using (CorrectCompiler)
 open import Once.Spec.Metatheory using (Metatheory)
 open import Once.Compiler
-       x86-64-reg-range riscv64-reg-range x86-32-reg-range
        using (module ArchCorrectness)
 open ArchCorrectness using (arch-correctness; core-built)
 import Once.Adequacy.SpecApex as SpecApex

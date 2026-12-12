@@ -89,7 +89,7 @@ module G {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b �
 
   open Sh ldConst k ro VP using (LowSh; block-shape)
 
-  open Once.LinCore.VCode.Check.FromShape.P fmt {FS} ldConst k ro VP (Once.LinCore.VCode.Check.LivenessConverges.fix-ok fmt) using (Shape; Pv; pv-one; pv-of)
+  open Once.LinCore.VCode.Check.FromShape.P fmt {FS} ldConst k ro VP (Once.LinCore.VCode.Check.LivenessConverges.fix-ok fmt) using (Shape; module V)
 
   -- block `idx p`'s name finds its function, in the program
   lookup-block : ∀ {σ} {κ : Key σ} (p : (σ , κ) ∈ allK U)
@@ -146,11 +146,11 @@ module G {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b �
   all-shape-of L R = all-shape L (tramps R)
 
   -- ★★★ `pv` (`VCode.Check.FromShape.P.pv-of`), and main's (`VShMain.M.MainFacts` but the no-parameters conjunct, `refl`)
-  pv-all : LowSh → LowRet → All Pv VP
-  pv-all L R = pv-of (all-shape-of L R)
+  pv-all : ∀ free → LowSh → LowRet → All (V.Pv free) VP
+  pv-all free L R = V.pv-of free (all-shape-of L R)
 
-  main-at : ∀ g → Shape g → retF nothing g ≡ true → Pv g × retF nothing g ≡ true
-  main-at g sh rt = pv-one g sh , rt
+  main-at : ∀ free g → Shape g → retF nothing g ≡ true → V.Pv free g × retF nothing g ≡ true
+  main-at free g sh rt = V.pv-one free g sh , rt
 
   -- (the obligations, named here for a user over this module's spelling)
   LowShE : Set

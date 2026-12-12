@@ -326,7 +326,7 @@ record BlockSteps : Set₁ where
       ∀ {hv : HeapView} prog fs s n → CompiledCorr hv prog fs s
       → halted (floc fs) ≡ false
       → fetch prog (fpc fs) ≡ just (instr-free-heap n)
-      → FlatMachine.block-base? {FS} n (readReg (regs (floc fs)) Input1) (falloc fs) ≡ true
+      → (FlatMachine.block-base? {FS} n (readReg (regs (floc fs)) Input1) (falloc fs) Data.Bool.Base.∧ reg-ok (regs (floc fs)) Input1) ≡ true
       → BlockStep hv prog fs s (instr-free-heap n)
     -- D642: a chain free past its gate that did not fault (no code on any arch)
     bs-free-chain :
@@ -374,6 +374,8 @@ record BlockSteps : Set₁ where
       ∀ {hv : HeapView} prog fs s → CompiledCorr hv prog fs s
       → halted (floc fs) ≡ false
       → fetch prog (fpc fs) ≡ just instr-save-closure-reg
+      -- D769 (plan 0.111 S3a): `Input1` passed the register check
+      → reg-ok (regs (floc fs)) Input1 ≡ true
       → BlockStep hv prog fs s instr-save-closure-reg
     -- …and the group's one FOUR-premise field. The engine does not merely
     -- forward `cc`/`h`/`ft` here: it applies its own literal-fits resource
@@ -471,6 +473,16 @@ record BlockSteps : Set₁ where
       → heapMem (floc fs) (heap-loc (mkHeapRef 0) k) ≡ just w
       → CFC.RegsReal → AbstractExec.load-ok? {FS} (s-word (p-rec k)) r (floc fs) ≡ true
       → BlockStep hv prog fs s (instr-load (s-word (p-rec k)) r)
+    -- D769: …a word stored dead (`rdead`) reads whatever word the arch stored
+    -- there (`FlatCorr.rdead-def`), the register's bit cleared
+    bs-load-rec-dead :
+      ∀ {hv : HeapView} prog fs s r k → CompiledCorr hv prog fs s
+      → halted (floc fs) ≡ false
+      → fetch prog (fpc fs) ≡ just (instr-load (s-word (p-rec k)) r)
+      → heapMem (floc fs) (heap-loc (mkHeapRef 0) k) ≡ nothing
+      → LocState.rdead (floc fs) k ≡ true
+      → CFC.RegsReal → AbstractExec.load-ok? {FS} (s-word (p-rec k)) r (floc fs) ≡ true
+      → BlockStep hv prog fs s (instr-load (s-word (p-rec k)) r)
     bs-store-rec :
       ∀ {hv : HeapView} prog fs s r k → CompiledCorr hv prog fs s
       → halted (floc fs) ≡ false
@@ -544,6 +556,7 @@ record BlockSteps : Set₁ where
       ∀ {hv : HeapView} prog fs s n loc k j → CompiledCorr hv prog fs s
       → halted (floc fs) ≡ false
       → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-tag-zero n))
+      → reg-ok (regs (floc fs)) Input1 ≡ true
       → readReg (regs (floc fs)) Input1 ≡ SV-Ptr loc
       → ExecFinal.frame-gate {FS} (falloc fs) 0 (just loc) ≡ just loc
       → readLoc (floc fs) loc ≡ just (SV-Tag k)
@@ -554,6 +567,7 @@ record BlockSteps : Set₁ where
       ∀ {hv : HeapView} prog fs s n loc m → CompiledCorr hv prog fs s
       → halted (floc fs) ≡ false
       → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-tag-zero n))
+      → reg-ok (regs (floc fs)) Input1 ≡ true
       → readReg (regs (floc fs)) Input1 ≡ SV-Ptr loc
       → ExecFinal.frame-gate {FS} (falloc fs) 0 (just loc) ≡ just loc
       → FlatMachine.tag-test {FS} (readLoc (floc fs) loc) ≡ just false
@@ -576,6 +590,8 @@ record BlockSteps : Set₁ where
       → halted (floc fs) ≡ false
       → fetch prog (fpc fs) ≡ just (instr-reg-op out-nz)
       → readReg (regs (floc fs)) Output ≡ SV-Lit fits-int w
+      -- D769 (plan 0.111 S3a): …written since the last external call, and a word (D773)
+      → nz-gate (regs (floc fs)) ≡ true
       → rreg s out-reg < modulus
       → BlockStep hv prog fs s (instr-reg-op out-nz)
     -- …AND THE TWO FRAME MARKERS, the band's top end.
@@ -764,7 +780,7 @@ record BlockSteps : Set₁ where
 -- fact as `frame-range`, and the rest follows here — no premise. (D765
 -- continued: a SLOT address, `slot-range`, also reads the outermost frame's
 -- end, a run invariant of the flat machine, `OuterFrame`.) (The word `out-nz`
--- reads is a VALUE, not an address: `…ResourceBounds.RegRange`.)
+-- reads is a VALUE, not an address: the flat machine's gate `SMCore.nz-gate`, D773.)
 ------------------------------------------------------------------------
 open import Data.Nat.Properties using (≤-<-trans; +-comm; +-assoc; <-trans; +-monoʳ-<; *-monoˡ-<)
 open import Relation.Binary.PropositionalEquality using (trans; subst; cong₂)

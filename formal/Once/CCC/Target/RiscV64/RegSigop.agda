@@ -11,6 +11,9 @@
 
 module Once.CCC.Target.RiscV64.RegSigop where
 
+open import Data.Nat.Base using (pred)
+open import Once.Spec.ABI using (module Convention)
+open import Once.Target.RiscV64.ABI using (lp64-riscv64)
 open import Data.Nat using (ℕ)
 open import Data.Bool using (Bool; false)
 open import Data.Integer using (+_; -_)
@@ -39,7 +42,7 @@ arch = record
 
 -- ★ riscv64's register SigOps: the chains, every operand in a register
 reg-ops : RegOps
-reg-ops = record { inline = ThreeAddr.inline? arch ; mem-opnd = false }
+reg-ops = record { inline = ThreeAddr.inline? arch ; mem-opnd = false ; align-1 = pred (Convention.sp-align-words lp64-riscv64) }
 
 -- ★ the lowering
 rsigop-riscv : ∀ {A B} → SigOpInfo A B → List Reg → Reg → Program

@@ -40,7 +40,7 @@ open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore using (AbstractTrace; AbstractInstr; instr-sigop; instr-ctrl; c-leave; FlatCtrl)
 open import Once.CCC.Label using (Label; _≡ᵇᴸ_)
-open import Once.SigOp.Info using (SigOpInfo)
+open import Once.SigOp.Info using (SigOpInfo; Internal; External)
 open import Once.Target.Symbol using (once-symbol-path)
 open import Once.Target.SymbolFresh using (host-leave-symbol)
 open import Once.IR.Semantics.Event using (SigOpEvent)
@@ -146,16 +146,26 @@ record Machine (E : Emitter) : Set₁ where
 -- env this arch runs with, how a SigOp is lowered, and the ONE ISA
 -- enumeration the backbone needs.
 ------------------------------------------------------------------------
+-- plan 0.111 S2.1 (D769): the moves before an external call, each an ordinary
+-- step: no call, the machine running after it, the pc one on.
+data Moves {Instr State : Set} (matchCall : Instr → Maybe String) (step : State → Instr → Maybe State)
+           (halted : State → Bool) (pc : State → ℕ) : List Instr → State → State → Set where
+  moves-none : ∀ {s} → Moves matchCall step halted pc [] s s
+  moves-one  : ∀ {x xs s s₁ s₂} → matchCall x ≡ nothing → step s x ≡ just s₁ → halted s₁ ≡ false
+             → pc s₁ ≡ suc (pc s) → Moves matchCall step halted pc xs s₁ s₂
+             → Moves matchCall step halted pc (x ∷ xs) s s₂
+
 record TraceLoop (E : Emitter) (M : Machine E) : Set₁ where
   open Emitter E using (Instr; compile-abstract)
-  open Machine M using (State; mexecInstr; xhalted)
+  open Machine M using (State; mexecInstr; xhalted; xpc)
   field
     Payload : Set
     matchCall : Instr → Maybe String
     -- plan 0.105: the state after an EXTERNAL call to a label returns, at the
     -- binary's log before it — the world's answer in the return register
     -- (`RunTraceCore.ret-call`, each arch's `RunTrace.ret-call`).
-    ret-call : List SigOpEvent → String → State → State
+    -- (plan 0.111 S3b) or `nothing`: the callee ran out of memory
+    ret-call : List SigOpEvent → String → State → Maybe State
     dispatchArith : Payload → State → State
     -- pinned, not quantified: the SigOp contracts are false over an arbitrary
     -- `ev`/`env` (2026-07-30)
@@ -166,11 +176,24 @@ record TraceLoop (E : Emitter) (M : Machine E) : Set₁ where
     -- code; pinned per arch, since the contracts are false over an arbitrary
     -- table.
     ArithTable : AbstractTrace → (String → Maybe Payload) → Set
-    -- HOW A SIGOP IS LOWERED, the same on every target: to ONE call by symbol.
+    -- HOW A SIGOP IS LOWERED, the same on every target: an internal one (an
+    -- arith block, Once's own code) to ONE call by symbol…
     sigop-call : String → Instr
-    sigop-lowering : ∀ {A B} (si : SigOpInfo A B)
+    sigop-lowering : ∀ {A B} (si : SigOpInfo A B) → Internal (SigOpInfo.sem si)
                    → compile-abstract (instr-sigop si)
                      ≡ sigop-call (once-symbol-path (SigOpInfo.name si)) ∷ []
+    -- …and an external one (plan 0.111 S2.1, D769) to the MOVES into the
+    -- convention's registers (`Once.Spec.ABI.Convention`: the argument, a block
+    -- answer's destination), then the call: nothing on the x86s, whose Input1 is
+    -- the argument register; `mv a0, t0` (and `mv a1, a0` first for a block
+    -- answer) on riscv64. `ext-pre` is the state the moves leave, at the call.
+    ext-setup : ∀ {A B} → SigOpInfo A B → List Instr
+    ext-pre   : ∀ {A B} → SigOpInfo A B → State → State
+    sigop-lowering-ext : ∀ {A B} (si : SigOpInfo A B) → External (SigOpInfo.sem si)
+                       → compile-abstract (instr-sigop si)
+                         ≡ ext-setup si ++ sigop-call (once-symbol-path (SigOpInfo.name si)) ∷ []
+    ext-moves : ∀ {A B} (si : SigOpInfo A B) prog s → xhalted s ≡ false
+              → Moves matchCall (mexecInstr prog) xhalted xpc (ext-setup si) s (ext-pre si s)
     sigop-matchCall : ∀ lbl → matchCall (sigop-call lbl) ≡ just lbl
     -- …and the program's leave (D320) to one call of the Host's symbol.
     leave-lowering : compile-abstract (instr-ctrl c-leave) ≡ sigop-call host-leave-symbol ∷ []

@@ -72,7 +72,7 @@ module G {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ)
                 (Once.LinCore.Image.Universe.ProgramW.blocks-all (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl)
   module OB = Once.LinCore.VCode.Top.Obligations.G (canonical []) FS (FrameSemantics.frame-word FS) refl ds f k ro
   module SS = Once.LinCore.VCode.Image.StackSegments.F (fs-numerics FS) (fs-ffi FS) bw {FS}
-                ldConst (Once.LinCore.VCode.Image.EmittedFields.ld-loader (fs-numerics FS) {FS}) k ro
+                ldConst (Once.LinCore.VCode.Image.EmittedFields.ld-loader (fs-numerics FS) {FS}) k ro EQ.IP.free
 
   -- ★ the room-checked image of `imageV` has segments
   seg : Seg (room-checks (Once.LinCore.Compile.ImageAndFile.imageV (fs-numerics FS) ro k ds f))

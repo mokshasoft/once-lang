@@ -265,7 +265,7 @@ open import Data.Product.Base using (Σ-syntax)
 open import Once.CCC.Label using (showLabelId)
 open import Once.Target.Symbol using (once-prefix; join-us; mangle-component)
 open import Once.Target.SymbolInjective
-  using (charsInBase-all-digits; HeadNotDigit; digit-prefix-unique; zencL; zencL-inj; zencL-vic; toList-mangle; NameChars)
+  using (once-symbol-own-injective; NameChars)
 open import Once.CCC.Codegen.ImageSymbols using (entry-symbol)
 open import Once.Target.SymbolFresh using (letter≢osp)
 
@@ -295,30 +295,11 @@ entry≢osp = letter≢osp entry-symbol 'm' (toList "ain") refl refl
 
 -- a definition's symbol is no arith block's (a block name has a `.` and a letter)
 own≢block : ∀ (x d : String) → ValidName x → once-symbol-own x ≢ once-symbol-own ("arith.block." ++ˢ d)
-own≢block x d vx eq = not-valid (subst NameChars tl≡ vx)
+own≢block x d vx eq = not-valid (subst (λ z → NameChars (toList z)) (once-symbol-own-injective x bn eq) vx)
   where
     bn = "arith.block." ++ˢ d
-    ∷-inj : ∀ {a b : Char} {as bs : List Char} → a ∷ as ≡ b ∷ bs → as ≡ bs
-    ∷-inj refl = refl
-    sym-shape : ∀ (y : String) → toList (once-symbol-own y)
-              ≡ 'o' ∷ 'n' ∷ 'c' ∷ 'e' ∷ '_' ∷ (charsInBase 10 (Data.List.length (zencL (toList y))) ++ zencL (toList y))
-    sym-shape y = trans (toList-++ once-prefix (mangle-component y)) (cong ('o' ∷_) (cong ('n' ∷_) (cong ('c' ∷_)
-                    (cong ('e' ∷_) (cong ('_' ∷_) (toList-mangle y))))))
-    body≡ : charsInBase 10 (Data.List.length (zencL (toList x))) ++ zencL (toList x)
-          ≡ charsInBase 10 (Data.List.length (zencL (toList bn))) ++ zencL (toList bn)
-    body≡ = ∷-inj (∷-inj (∷-inj (∷-inj (∷-inj (trans (sym (sym-shape x)) (trans (cong toList eq) (sym-shape bn)))))))
-    hnd-x : HeadNotDigit (zencL (toList x))
-    hnd-x = let (h , t , e , nd) = zencL-vic vx in subst HeadNotDigit (sym e) nd
     bn-chars : toList bn ≡ 'a' ∷ 'r' ∷ 'i' ∷ 't' ∷ 'h' ∷ '.' ∷ 'b' ∷ 'l' ∷ 'o' ∷ 'c' ∷ 'k' ∷ '.' ∷ toList d
     bn-chars = toList-++ "arith.block." d
-    hnd-bn : HeadNotDigit (zencL (toList bn))
-    hnd-bn = subst (λ z → HeadNotDigit (zencL z)) (sym bn-chars) refl
-    tl≡ : toList x ≡ toList bn
-    Lx = Data.List.length (zencL (toList x))
-    Lb = Data.List.length (zencL (toList bn))
-    tl≡ = zencL-inj (toList x) (toList bn)
-            (proj₂ (digit-prefix-unique (charsInBase 10 Lx) (charsInBase 10 Lb) (zencL (toList x)) (zencL (toList bn))
-                      (charsInBase-all-digits Lx) (charsInBase-all-digits Lb) hnd-x hnd-bn body≡))
     not-valid : NameChars (toList bn) → ⊥
     not-valid v = dot (subst NameChars bn-chars v)
       where

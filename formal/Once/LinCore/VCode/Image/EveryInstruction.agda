@@ -24,7 +24,7 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 module Once.LinCore.VCode.Image.EveryInstruction (fmt : TargetNum) {FS : FrameSemantics} where
 
 open import Data.Nat using (ℕ; suc)
-open import Data.Bool using (true; false; if_then_else_)
+open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.Unit.Base using (⊤; tt)
 open import Data.List using (List; []; _∷_; _++_)
 import Data.List
@@ -72,9 +72,10 @@ allF-any p f = allC-any p (VFun.entry f) , Data.List.Relation.Unary.All.tabulate
 -- ★ the forms the emission writes
 ------------------------------------------------------------------------
 
-module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) where
+module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (free : EntryId → Bool) where
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro
-    using (module InFun; Loc; lr; ls; moveL; movesL; pmSeq; pmOK; regSig; kind; Kind; k-reg; k-mem; k-none; funC; funsC; progC; bufOf; frOf; colOf; usesF)
+    using (module InFun; Loc; lr; ls; moveL; movesL; pmSeq; pmOK; regSig; kind; Kind; k-reg; k-mem; k-none; bufOf; colOf; usesF)
+  open Once.LinCore.VCode.Compile.Emit.Emit.Prog fmt ldConst k ro free using (funC; funsC; progC; frOf)
 
   -- (`progC mainF fs` is its start, then this)
   tailOf : VFun ℕ → List (VFun ℕ) → AbstractTrace
@@ -101,7 +102,7 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
       q-sig   : ∀ s as rs → P (vop s as rs) → Q (instr-sigop (Sig.info s))
       q-lit   : ∀ {b} d (v : Lit b) → P (vlit d v) → Q (ldConst v)
       q-call  : ∀ f as rs → P (vcall f as rs) → Q (instr-ctrl (c-call-fn f))
-      q-cc    : Q instr-call-closure
+      q-cc    : ∀ c w as rs → P (vcallc c w as rs) → Q instr-call-closure
       q-sv    : Q instr-save-closure-reg
       q-jmp   : ∀ ℓ → Q (instr-ctrl (c-jmp ℓ))
       q-br    : ∀ r z ℓ → Q (instr-ctrl (c-branch-reg r z ℓ))
@@ -263,7 +264,7 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
       insQ (vop s as rs)      pi = iteQ (regSig s) (vopRegQ s as rs _ pi (opRegsQ noMem spillRegs as)) (vopBufQ s as rs pi)
       insQ (vnz d s)          pi = getQ Output s ∷ q-op _ ∷ putQ d
       insQ (vcall f as rs)    pi = ++⁺ (callAreaQ as) (q-call f as rs pi ∷ fromBufQ 0 rs)
-      insQ (vcallc c w as rs) pi = getQ Input1 c ∷ q-lada _ _ _ ∷ q-lreg _ _ ∷ q-sv ∷ ++⁺ (callAreaQ as) (q-cc ∷ fromBufQ 0 rs)
+      insQ (vcallc c w as rs) pi = getQ Input1 c ∷ q-lada _ _ _ ∷ q-lreg _ _ ∷ q-sv ∷ ++⁺ (callAreaQ as) (q-cc c w as rs pi ∷ fromBufQ 0 rs)
 
       testQ : ∀ t → All Q (testC t)
       testQ t = iteQ (inReg t) [] (q-lslot _ _ ∷ [])

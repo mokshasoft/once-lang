@@ -32,6 +32,11 @@ record ArchSemantics : Set₁ where
   field
     Program      : Set
     State        : Set
+    -- Plan 0.111 S2.3 (D769): AN IMPLEMENTATION'S CALLEES on this target, over
+    -- its machine (`Spec.ABI.Machine` at `State`) and convention
+    -- (`Adequacy.CPU.Callees`): the code half of the implementation the binary
+    -- runs against, beside the `Interp` (its meaning).
+    Callees      : Set
     -- Plan 0.107: THE ENVIRONMENT CONTRACT — the state in which whatever starts
     -- the program hands it over: an OS loader OR a bare-metal reset handler with
     -- its linker script (Once targets both, so nothing here may assume an OS).
@@ -46,7 +51,9 @@ record ArchSemantics : Set₁ where
     -- no answer or a fault, or never. Read off the step semantics by
     -- corecursion (`MachineTrace`), with no fuel. Plan 0.105: at an
     -- interpretation — the world the binary runs in answers its external calls.
-    run-trace    : Interp → Program → State → Tr ⊤
+    -- Plan 0.111 S2.3: and at its callees (until S3b the call still reads the
+    -- world's answer; the callees are threaded, not read).
+    run-trace    : Interp → Callees → Program → State → Tr ⊤
     decode       : List Byte → Maybe Program
     -- Assembler: asm text → bytes. The per-arch GNU `as`.
     assemble     : String → List Byte
@@ -68,14 +75,14 @@ record ArchSemantics : Set₁ where
 
   -- Executing bytes: decode, then run (aux-style, so a rewrite of the decode
   -- reduces it).
-  exec-dec : Interp → Maybe Program → Tr ⊤
-  exec-dec ι nothing     = silentTr
-  exec-dec ι (just prog) = run-trace ι prog (initialState prog)
+  exec-dec : Interp → Callees → Maybe Program → Tr ⊤
+  exec-dec ι cs nothing     = silentTr
+  exec-dec ι cs (just prog) = run-trace ι cs prog (initialState prog)
 
-  exec-bytes : Interp → List Byte → Tr ⊤
-  exec-bytes ι bytes = exec-dec ι (decode bytes)
+  exec-bytes : Interp → Callees → List Byte → Tr ⊤
+  exec-bytes ι cs bytes = exec-dec ι cs (decode bytes)
 
   -- The assembled file runs its program.
-  exec-print : ∀ (ι : Interp) (F : File) → AsmWF F
-             → exec-bytes ι (assemble (print F)) ≡ run-trace ι (program F) (initialState (program F))
-  exec-print ι F wf = cong (exec-dec ι) (as-faithful F wf)
+  exec-print : ∀ (ι : Interp) (cs : Callees) (F : File) → AsmWF F
+             → exec-bytes ι cs (assemble (print F)) ≡ run-trace ι cs (program F) (initialState (program F))
+  exec-print ι cs F wf = cong (exec-dec ι cs) (as-faithful F wf)
