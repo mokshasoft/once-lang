@@ -100,8 +100,7 @@ open import Once.LinCore.CopyLoop using (copyLoop; copyLabels)
 -- opaque: a name is compared by its index, never by its digits (only `LabelsI.nameOf-inj`
 -- and `ImageSyms` unfold it); transparent digits are normalised (well-founded digit recursion)
 -- whenever a conversion meets two copies of a key's constructors above a name.
--- D466: `once-lincore.b<j>`: each part led by a letter, so the symbol reads its parts back
--- (`SymbolInjective.once-symbol-path-injective-peel`), and `once-lincore` is no source name
+-- D466: `once-lincore.b<j>`: `once-lincore` is no source name
 -- (an identifier holds no `-`, an operator no letter)
 opaque
   nameOf : ℕ → CanonicalName

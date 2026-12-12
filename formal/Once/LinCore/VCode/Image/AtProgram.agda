@@ -19,7 +19,7 @@ open import Once.Spec.Name using (CanonicalName)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi; module FrameSemantics)
 open import Once.LinCore.Core.FlatTypes using (Base)
 open import Data.Nat.Base using (ℕ)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; subst)
 
 module Once.LinCore.VCode.Image.AtProgram (o : CanonicalName) (FS : FrameSemantics) (slot-size : ℕ)
                               (word-eq : FrameSemantics.frame-word FS ≡ slot-size) (bw : Base → ℕ) where
@@ -27,6 +27,8 @@ module Once.LinCore.VCode.Image.AtProgram (o : CanonicalName) (FS : FrameSemanti
 open import Data.List.Base using (List; []; _∷_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.Maybe.Base using (just)
+open import Data.Bool.Base using (Bool; true; false)
+open import Once.CCC.Label using (EntryId)
 open import Data.Empty using (⊥)
 open import Data.Product.Base using (_,_)
 open import Once.CCC.Machine.SMCore using (AbstractInstr; AbstractTrace; RegOps; instr-load; instr-store; s-word; p-rec)
@@ -41,6 +43,11 @@ open import Once.LinCore.VCode.Image.EmittedFields (fs-numerics FS) {FS} using (
 open import Once.LinCore.Apex.ImageInterface using (shaped)
 import Once.LinCore.VCode.Shape.Program
 import Once.LinCore.VCode.Image.Emitted
+import Once.LinCore.VCode.Image.FunctionsWalk
+import Once.LinCore.VCode.Image.FreeLeaves
+import Once.LinCore.VCode.Compile.FreeFunctions
+import Data.List.Relation.Unary.All
+import Once.CCC.Machine.LeafPoints
 import Once.LinCore.VCode.Compile.Emit
 import Once.Adequacy.ArchCorrectness.FlatCore.RunContext
 
@@ -49,10 +56,6 @@ open FlatMachine {FS} using (fetch)
 module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps)
          (es : All (In.BIn (univ ds f)) (allK (univ ds f))) where
   module SG = Once.LinCore.VCode.Shape.Program.G (fs-numerics FS) (fs-ffi FS) bw {FS} ds f ldConst k ro es
-  module EM = Once.LinCore.VCode.Image.Emitted.Em o FS slot-size word-eq ldConst ld k ro
-  module EE = E ldConst ld k ro
-  open Once.LinCore.VCode.Compile.Emit.Emit (fs-numerics FS) ldConst k ro using (progC; frOf)
-  open Forms ldConst k ro using (tailOf)
 
   -- the program over the evidence, and main
   VP : List (VFun ℕ)
@@ -60,6 +63,17 @@ module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b �
 
   mainV : VFun ℕ
   mainV = ProgramV.mainV ds f (univ ds f) refl
+
+  -- ★ which functions are free, their frames not rounded (plan 0.111): the compiler's (`ProgramV.freeFns`)
+  free : EntryId → Bool
+  free = ProgramV.freeFns ds f (univ ds f) refl
+
+
+  module EM = Once.LinCore.VCode.Image.Emitted.Em o FS slot-size word-eq ldConst ld k ro free
+  module FL = Once.LinCore.VCode.Image.FreeLeaves.F (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst ld k ro free
+  module EE = E ldConst ld k ro free
+  open Once.LinCore.VCode.Compile.Emit.Emit.Prog (fs-numerics FS) ldConst k ro free using (progC; frOf)
+  open Forms ldConst k ro free using (tailOf)
 
   -- ★ the image, shaped at main's frame
   image : AbstractTrace
@@ -88,12 +102,24 @@ module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b �
     vfs []       []       []       []       []       = []
     vfs (g ∷ gs) (h ∷ hs) (s ∷ ss) (t ∷ ts) (c ∷ cs) = vf h s t c ∷ vfs gs hs ss ts cs
 
-  -- ★★ the image's `Emitted`, from O1–O3 (`LS`, `LR`: every function's shape; `SM`: main's) and `Owed`
+  -- every function but main is entered by a call
+  private
+    entered : All (λ g → VFun.retw g ≡ 1) VP
+    entered = Once.LinCore.VCode.Image.FunctionsWalk.Entered.funs-entered (fs-numerics FS) bw ds f _ es 0
+
+  -- ★★ the image's `Emitted`, from O1–O3 (`LS`, `LR`: every function's shape; `SM`: main's) and `Owed`; its
+  -- leaf points its free functions' code (`VCode.Image.FreeLeaves`, the free set valid over this program: `vd`)
   emitted : SG.LowShE → SG.LowRetE → SG.ShapeE mainV → Owed
+          → Once.LinCore.VCode.Compile.FreeFunctions.valid (fs-numerics FS) free mainV VP ≡ true
+          → RegOps.align-1 ro ≡ FrameSemantics.frame-align FS
           → Once.Adequacy.ArchCorrectness.FlatCore.RunContext.Emitted o FS slot-size word-eq image
-  emitted LS LR SM ow =
-    EM.emitted mainV VP (vf SM (Owed.sizes-main ow) (Owed.tags-main ow) (Owed.codes-main ow))
-               (vfs VP (SG.all-shape-of LS LR) (Owed.sizes ow) (Owed.tags ow) (Owed.codes ow))
+  emitted LS LR SM ow vd al =
+    let fm = vf SM (Owed.sizes-main ow) (Owed.tags-main ow) (Owed.codes-main ow)
+        fs = vfs VP (SG.all-shape-of LS LR) (Owed.sizes ow) (Owed.tags ow) (Owed.codes ow)
+    in EM.emitted mainV VP
+         (subst (λ a → Once.CCC.Machine.LeafPoints.Leaves {FS} a image) al
+                (FL.At.leaves mainV VP vd (EM.VFacts.targets fm) (Data.List.Relation.Unary.All.map EM.VFacts.targets fs) refl entered))
+         fm fs
 
   -- ★ no record word (any emitted program)
   no-lrec : ∀ p w r → fetch image p ≡ just (instr-load (s-word (p-rec w)) r) → ⊥

@@ -26,6 +26,7 @@ module Once.LinCore.VCode.Image.EmittedFields (fmt : TargetNum) {FS : FrameSeman
 open import Data.Nat using (ℕ; zero; suc; _≤_)
 import Data.Nat
 open import Data.Bool.Base using (Bool; true; false; _∧_)
+open import Once.CCC.Label using (EntryId)
 open import Data.Bool.ListAction using (all)
 open import Data.Unit.Base using (⊤; tt)
 open import Data.Empty using (⊥; ⊥-elim)
@@ -145,9 +146,9 @@ callsAllF VP f e =
 -- ★★ AT THE EMISSION
 ------------------------------------------------------------------------
 
-module E (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) where
-  open Forms ldConst k ro using (QR; tailOf; progQ)
-  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (progC; frOf)
+module E (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) (free : EntryId → Bool) where
+  open Forms ldConst k ro free using (QR; tailOf; progQ)
+  open Once.LinCore.VCode.Compile.Emit.Emit.Prog fmt ldConst k ro free using (progC; frOf)
 
   -- a literal's load, by its form
   litQ : ∀ {Q : AbstractInstr → Set} → (∀ {A} (p : FitsInReg A) (x : LitPayload p) → Q (instr-load-const p x)) → ∀ {b} (v : Lit b) → Q (ldConst v)
@@ -167,7 +168,7 @@ module E (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
     ; q-sslot = λ _ _ → tt , tt ; q-sat = λ _ _ _ → tt , tt
     ; q-alloc = λ _ _ _ → tt , tt ; q-free = λ _ _ _ → tt , tt ; q-chain = λ _ _ _ _ → tt , tt
     ; q-op = λ _ → tt , tt ; q-sig = λ _ _ _ _ → tt , tt ; q-lit = λ d v _ → litQ {VS} (λ p x → tt , tt) v
-    ; q-call = λ _ _ _ _ → tt , tt ; q-cc = tt , tt ; q-sv = tt , tt
+    ; q-call = λ _ _ _ _ → tt , tt ; q-cc = λ _ _ _ _ _ → tt , tt ; q-sv = tt , tt
     ; q-jmp = λ _ → tt , tt ; q-br = λ _ _ _ → tt , tt ; q-lab = λ _ → tt , tt ; q-ret = λ _ → tt , tt
     ; q-lv = tt , tt ; q-ent = λ _ _ → tt , tt }
 
@@ -203,7 +204,7 @@ module E (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
     ; q-sslot = λ _ _ → tt ; q-sat = λ _ _ _ → tt
     ; q-alloc = λ _ _ s → s ; q-free = λ _ _ s → s ; q-chain = λ _ _ _ s → s
     ; q-op = λ _ → tt ; q-sig = λ _ _ _ _ → tt ; q-lit = λ d v _ → litQ {AllocMinI} (λ p x → tt) v
-    ; q-call = λ _ _ _ _ → tt ; q-cc = tt ; q-sv = tt
+    ; q-call = λ _ _ _ _ → tt ; q-cc = λ _ _ _ _ _ → tt ; q-sv = tt
     ; q-jmp = λ _ → tt ; q-br = λ _ _ _ → tt ; q-lab = λ _ → tt ; q-ret = λ _ → tt
     ; q-lv = tt ; q-ent = λ _ _ → tt }
 
@@ -218,7 +219,7 @@ module E (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
     ; q-sslot = λ _ _ → tt ; q-sat = λ _ _ _ → tt
     ; q-alloc = λ _ _ _ → tt ; q-free = λ _ _ _ → tt ; q-chain = λ _ _ _ _ → tt
     ; q-op = λ _ → tt ; q-sig = λ _ _ _ _ → tt ; q-lit = λ d v _ → litQ {TagI} (λ p x → tt) v
-    ; q-call = λ _ _ _ _ → tt ; q-cc = tt ; q-sv = tt
+    ; q-call = λ _ _ _ _ → tt ; q-cc = λ _ _ _ _ _ → tt ; q-sv = tt
     ; q-jmp = λ _ → tt ; q-br = λ _ _ _ → tt ; q-lab = λ _ → tt ; q-ret = λ _ → tt
     ; q-lv = tt ; q-ent = λ _ _ → tt }
 
@@ -226,7 +227,7 @@ module E (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
   em-tags mainF fs tm tfs = tt ∷ progQ QT mainF fs tm tfs
 
   -- the call's scan, by `VCode.Emit.ImageFacts.Entries` (`fr`: any frame, `findFn`'s is not read)
-  module EN = Once.LinCore.VCode.Emit.ImageFacts.Entries fmt {FS} ldConst k ro ldNE VFun.frame
+  module EN = Once.LinCore.VCode.Emit.ImageFacts.Entries fmt {FS} ldConst k ro free ldNE VFun.frame
 
   found : ∀ mainF VP q {F} → lookupF VP q ≡ just F → Σ ℕ λ j → find-entry (progC mainF VP) q ≡ just j
   found mainF VP q {F} e =
@@ -241,7 +242,7 @@ module E (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
     ; q-alloc = λ _ _ _ → tt ; q-free = λ _ _ _ → tt ; q-chain = λ _ _ _ _ → tt
     ; q-op = λ _ → tt ; q-sig = λ _ _ _ _ → tt ; q-lit = λ d v _ → litQ {CallR (progC mainF VP)} (λ p x → tt) v
     ; q-call = λ f as rs e → let F = just-of _ (lookupF VP (e-fn f)) e in found mainF VP (e-fn f) (proj₂ F)
-    ; q-cc = tt ; q-sv = tt
+    ; q-cc = λ _ _ _ _ _ → tt ; q-sv = tt
     ; q-jmp = λ _ → tt ; q-br = λ _ _ _ → tt ; q-lab = λ _ → tt ; q-ret = λ _ → tt
     ; q-lv = tt ; q-ent = λ _ _ → tt }
 
@@ -259,7 +260,7 @@ module E (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
     ; q-sslot = λ _ _ → tt ; q-sat = λ _ _ _ → tt
     ; q-alloc = λ _ _ _ → tt ; q-free = λ _ _ _ → tt ; q-chain = λ _ _ _ _ → tt
     ; q-op = λ _ → tt ; q-sig = λ _ _ _ _ → tt ; q-lit = λ d v _ → litQ {CodeR (progC mainF VP)} (λ p x → tt) v
-    ; q-call = λ _ _ _ _ → tt ; q-cc = tt ; q-sv = tt
+    ; q-call = λ _ _ _ _ → tt ; q-cc = λ _ _ _ _ _ → tt ; q-sv = tt
     ; q-jmp = λ _ → tt ; q-br = λ _ _ _ → tt ; q-lab = λ _ → tt ; q-ret = λ _ → tt
     ; q-lv = tt ; q-ent = λ _ _ → tt }
 

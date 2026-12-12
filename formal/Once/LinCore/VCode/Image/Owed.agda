@@ -112,7 +112,7 @@ module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b �
   module RR = Once.LinCore.VCode.Image.Refers.R (fs-numerics FS) (fs-ffi FS) bw {FS} U ncty blocks-in
   module FB = Once.LinCore.VCode.Lowering.FindFunction.FB (fs-numerics FS) (fs-ffi FS) bw ds f {FS} ldConst VFun.frame
   open RR using (RI; OpK; CodeK; TrK)
-  open IP using (VP; mainV; image)
+  open IP using (VP; mainV; image; free)
 
   ----------------------------------------------------------------------
   -- ★ every instruction the lowering wrote: main's, every function's
@@ -288,8 +288,8 @@ module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b �
   SigIn : AbstractInstr → Set
   SigIn i = ∀ {A B} (si : SigOpInfo A B) → i ≡ instr-sigop si → Σ Sig λ s → s ∈ Univ.ops U × sig si ≡ opSig s (cmpOf s)
 
-  open Forms ldConst k ro using (QR; tailOf; progQ)
-  open E ldConst ld k ro using (litQ)
+  open Forms ldConst k ro free using (QR; tailOf; progQ)
+  open E ldConst ld k ro free using (litQ)
 
   private
     sig-at : ∀ s → OpK s → SigIn (instr-sigop (Sig.info s))
@@ -302,7 +302,7 @@ module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b �
     ; q-sslot = λ _ _ si () ; q-sat = λ _ _ _ si ()
     ; q-alloc = λ _ _ _ si () ; q-free = λ _ _ _ si () ; q-chain = λ _ _ _ _ si ()
     ; q-op = λ _ si () ; q-sig = λ s _ _ r → sig-at s r ; q-lit = λ d v _ → litQ {SigIn} (λ p x si ()) v
-    ; q-call = λ _ _ _ _ si () ; q-cc = λ si () ; q-sv = λ si ()
+    ; q-call = λ _ _ _ _ si () ; q-cc = λ _ _ _ _ _ si () ; q-sv = λ si ()
     ; q-jmp = λ _ si () ; q-br = λ _ _ _ si () ; q-lab = λ _ si () ; q-ret = λ _ si ()
     ; q-lv = λ si () ; q-ent = λ _ _ si () }
 

@@ -40,6 +40,7 @@ open import Relation.Nullary using (Dec; yes; no; ¬_)
 import Relation.Nullary.Decidable
 
 -- Import FrameSemantics for Frame type
+open import Once.Spec.Numerics using (module TargetNum)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi; module FrameSemantics)
 open FrameSemantics using (fs-interp)
 open import Once.IR.Semantics.Event using (SigOpEvent; mk-event)
@@ -64,7 +65,8 @@ import Once.Spec.Type as Ty
 open import Once.Semantics.Machine using (LitPayload; module Value)
 open Value using (⟦_⟧)
 open import Once.IR.Semantics.Boundary using (atTarget)
-open import Once.SigOp.Info using (SigOpInfo; semM; effect; EffectShape; Pure; Emits; Halts; Answers; module SigOpInfo)
+open import Once.SigOp.Info using (SigOpInfo; semM; effect; EffectShape; Pure; Emits; Halts; Answers; module SigOpInfo
+                                  ; SigOpSem; blockV; primV; Internal; External; int-block; int-prim; sigop-owner)
 open SigOpInfo using (name; baseA)
 open import Once.Res using (Res; stopped; returns)
 
@@ -329,12 +331,18 @@ Gp i   ≟R Gp j   = Relation.Nullary.Decidable.map′ (cong Gp) gp-inj (i ≟ j
 -- Plan 0.159 R4 (D529): the register file `gp`, and its VALIDITY bits `gp-ok`
 -- — a write sets a register's bit, a call clears them all (caller-saved), and
 -- reading a register whose bit is clear is a fault (the instruction's gate).
+-- Plan 0.111 S3a (D769): `Input1` and `Output` have their bits too (`in1-ok`,
+-- `out-ok`). An EXTERNAL call clears `in1-ok` (the argument register is
+-- caller-saved under every convention, `Once.Spec.ABI.Frame`) and leaves
+-- `out-ok` set only when the answer has a word in the return register
+-- (`sigop-regs`); every other write sets the written register's bit.
 record Registers (FS : FrameSemantics) : Set where
   constructor mkRegs
   field
     input1 output : StoredValue FS
     gp            : ℕ → StoredValue FS
     gp-ok         : ℕ → Bool
+    in1-ok out-ok : Bool
 
 open Registers
 
@@ -348,19 +356,101 @@ readReg r Output = output r
 readReg r (Gp i) = gp r i
 
 writeReg : ∀ {FS} → Registers FS → AbstractReg → StoredValue FS → Registers FS
-writeReg r Input1 v = record r { input1 = v }
-writeReg r Output v = record r { output = v }
+writeReg r Input1 v = record r { input1 = v ; in1-ok = true }
+writeReg r Output v = record r { output = v ; out-ok = true }
 writeReg r (Gp i) v = record r { gp = gp-upd i v (gp r) ; gp-ok = gp-upd i true (gp-ok r) }
 
--- a register's validity: `Input1`/`Output` always; `Gp i` by its bit
+-- a register's validity: its bit (D529; `Input1`/`Output` since D769)
 reg-ok : ∀ {FS} → Registers FS → AbstractReg → Bool
-reg-ok r Input1 = true
-reg-ok r Output = true
+reg-ok r Input1 = in1-ok r
+reg-ok r Output = out-ok r
 reg-ok r (Gp i) = gp-ok r i
 
 -- a call clobbers every `Gp` (D524 (5) phase 1: all caller-saved)
 clear-gp : ∀ {FS} → Registers FS → Registers FS
 clear-gp r = record r { gp-ok = λ _ → false }
+
+-- Plan 0.111 S3a (D769): WHAT AN EXTERNAL CALL LEAVES IN THE ROLES. The callee
+-- is someone else's code (`Once.Spec.ABI.Call.Callee`): its `Frame` keeps the
+-- convention's preserved registers and nothing else, so the argument register
+-- holds some word afterwards (`in1-ok` cleared) and the return register holds
+-- the answer only when the answer has a word there (`w`: a scalar, or a block's
+-- destination, which the callee returns, D767 D4); `Unit` leaves it unread.
+-- An INTERNAL SigOp is Once's own code (`ArithRun`: every role but `Output`
+-- kept), so its registers are the write alone. Only the BITS depend on the
+-- owner: every value projects through `sigop-regs` by reduction, whoever owns
+-- the SigOp. An answer with no word in the register (`Unit`) is no write of
+-- it: the internal op keeps `Output`'s value (`exec-sigop-output`) and so its
+-- bit (`b₀`, the bit before), as it keeps every other role.
+bit-after : ∀ {A B : Type} {s : SigOpSem A B} → Internal s ⊎ External s → Bool → Bool → Bool
+bit-after (inj₁ _) kept ext = kept
+bit-after (inj₂ _) kept ext = ext
+
+-- the answer has a word in the return register: a scalar, or a block's address
+ans-word : Type → Bool
+ans-word Int        = true
+ans-word Float      = true
+ans-word (A * B)    = true
+ans-word (A Ty.+ B) = true
+{-# CATCHALL #-}
+ans-word _          = false
+
+sigop-regs : ∀ {FS} {A B : Type} → SigOpInfo A B → Bool → Registers FS → Registers FS
+sigop-regs {B = B} si b₀ r =
+  record r { in1-ok = bit-after (sigop-owner (SigOpInfo.sem si)) (in1-ok r) false
+           ; out-ok = bit-after (sigop-owner (SigOpInfo.sem si)) (ans-word B ∨ b₀) (ans-word B) }
+
+-- an internal SigOp's registers are its write alone, `Output`'s bit set when the answer has a word there
+sigop-regs-int : ∀ {FS} {A B : Type} (si : SigOpInfo A B) → Internal (SigOpInfo.sem si)
+               → ∀ b₀ (r : Registers FS) → sigop-regs si b₀ r ≡ record r { out-ok = ans-word B ∨ b₀ }
+sigop-regs-int {B = B} si i b₀ r = go (SigOpInfo.sem si) i
+  where go : ∀ (s : SigOpSem _ B) → Internal s
+           → record r { in1-ok = bit-after (sigop-owner s) (in1-ok r) false
+                      ; out-ok = bit-after (sigop-owner s) (ans-word B ∨ b₀) (ans-word B) } ≡ record r { out-ok = ans-word B ∨ b₀ }
+        go .(blockV _ _ _) int-block = refl
+        go .(primV _)      int-prim  = refl
+
+-- the values are the write's, whoever owns the SigOp
+sigop-regs-read : ∀ {FS} {A B : Type} (si : SigOpInfo A B) b₀ (r : Registers FS) x
+                → readReg (sigop-regs si b₀ r) x ≡ readReg r x
+sigop-regs-read si b₀ r Input1 = refl
+sigop-regs-read si b₀ r Output = refl
+sigop-regs-read si b₀ r (Gp i) = refl
+
+-- Plan 0.111 S3a (D769): A MOVE BETWEEN THE ROLE REGISTERS IS NOT A USE. The
+-- allocator's expansion (D470, `AllocExpand`) saves a role register through
+-- the other and a scratch word of its record, and puts it back, whether or not
+-- the register holds a written word (it does not after an external call, nor
+-- at the entry); the machine copies whatever it holds. So `Input1 ↔ Output`
+-- carries the bit with the word (`mv-reg`), the record's words hold a word only
+-- when the stored register's bit is set (`ExecFinal.rec-store`), and a record
+-- word holding none loads as a cleared bit (`ExecFinal.rec-load`). Every other
+-- read stays checked (D641): a copy carries the bit, a use faults on it. The
+-- values are a write's either way (`mv-reg-read`).
+mv-reg : ∀ {FS} → Registers FS → AbstractReg → AbstractReg → Registers FS
+mv-reg rg Input1 Output = record rg { output = input1 rg ; out-ok = in1-ok rg }
+mv-reg rg Output Input1 = record rg { input1 = output rg ; in1-ok = out-ok rg }
+{-# CATCHALL #-}
+mv-reg rg r′ r          = writeReg rg r (readReg rg r′)
+
+mv-reg-read : ∀ {FS} (rg : Registers FS) r′ r x → readReg (mv-reg rg r′ r) x ≡ readReg (writeReg rg r (readReg rg r′)) x
+mv-reg-read rg Input1 Input1 x      = refl
+mv-reg-read rg Input1 Output Input1 = refl
+mv-reg-read rg Input1 Output Output = refl
+mv-reg-read rg Input1 Output (Gp i) = refl
+mv-reg-read rg Input1 (Gp j) x      = refl
+mv-reg-read rg Output Input1 Input1 = refl
+mv-reg-read rg Output Input1 Output = refl
+mv-reg-read rg Output Input1 (Gp i) = refl
+mv-reg-read rg Output Output x      = refl
+mv-reg-read rg Output (Gp j) x      = refl
+mv-reg-read rg (Gp i) r x           = refl
+
+-- a cleared bit: what a record word holding no word loads (D769)
+drop-bit : ∀ {FS} → Registers FS → AbstractReg → Registers FS
+drop-bit rg Input1 = record rg { in1-ok = false }
+drop-bit rg Output = record rg { out-ok = false }
+drop-bit rg (Gp i) = record rg { gp-ok = gp-upd i false (gp-ok rg) }
 
 private
   ≡ᵇ-refl : ∀ i → (i ≡ᵇ i) ≡ true
@@ -383,13 +473,13 @@ gp-upd-other i j v f ne = cong (λ b → if b then v else f j) (≡ᵇ-ne j i ne
 writeReg-ok : ∀ {FS} (rg rg′ : Registers FS) dst v v′ → (∀ r → reg-ok rg′ r ≡ reg-ok rg r)
             → ∀ r → reg-ok (writeReg rg′ dst v′) r ≡ reg-ok (writeReg rg dst v) r
 writeReg-ok rg rg′ Input1 v v′ e Input1 = refl
-writeReg-ok rg rg′ Input1 v v′ e Output = refl
+writeReg-ok rg rg′ Input1 v v′ e Output = e Output
 writeReg-ok rg rg′ Input1 v v′ e (Gp i) = e (Gp i)
-writeReg-ok rg rg′ Output v v′ e Input1 = refl
+writeReg-ok rg rg′ Output v v′ e Input1 = e Input1
 writeReg-ok rg rg′ Output v v′ e Output = refl
 writeReg-ok rg rg′ Output v v′ e (Gp i) = e (Gp i)
-writeReg-ok rg rg′ (Gp j) v v′ e Input1 = refl
-writeReg-ok rg rg′ (Gp j) v v′ e Output = refl
+writeReg-ok rg rg′ (Gp j) v v′ e Input1 = e Input1
+writeReg-ok rg rg′ (Gp j) v v′ e Output = e Output
 writeReg-ok rg rg′ (Gp j) v v′ e (Gp i) = cong (λ b → if i ≡ᵇ j then true else b) (e (Gp i))
 
 -- Key lemma: writing to one register preserves others
@@ -452,6 +542,9 @@ record RegOps : Set₁ where
   field
     inline   : ∀ {A B} → SigOpInfo A B → Bool
     mem-opnd : Bool
+    -- the stack alignment an external call needs, in words, less one (`Convention.sp-align-words`,
+    -- plan 0.111 S2.4b): what a frame's size is rounded to
+    align-1  : ℕ
 
 -- plan 0.108: a word's truth as a tag — 0 is false (inl), anything else true
 -- (inr). Defined on the two value shapes a register word can be; `out-nz`
@@ -462,6 +555,40 @@ sv-nz (SV-Tag n)          = SV-Tag (if n ℕ.≡ᵇ 0 then 0 else 1)
 sv-nz (SV-Lit fits-float _) = SV-Tag 1
 sv-nz (SV-Ptr _)          = SV-Tag 1
 sv-nz (SV-Code _)         = SV-Tag 1
+
+-- plan 0.111 (D773): WHAT `out-nz` MAY TEST: the register was written since the last external
+-- call, and an `Int` in it is a word of the target (a wider number is in no register).
+sv-word : ∀ {FS} → StoredValue FS → Bool
+sv-word {FS} (SV-Lit fits-int w) = w ℕ.<ᵇ 2 ℕ.^ TargetNum.int-bits (fs-numerics FS)
+sv-word (SV-Lit fits-float _)    = true
+sv-word (SV-Tag _)               = true
+sv-word (SV-Ptr _)               = true
+sv-word (SV-Code _)              = true
+
+nz-gate : ∀ {FS} → Registers FS → Bool
+nz-gate r = out-ok r ∧ sv-word (output r)
+
+nz-out : ∀ {FS} (r : Registers FS) → nz-gate r ≡ true → out-ok r ≡ true
+nz-out r e = go (out-ok r) e
+  where go : ∀ b {c} → b ∧ c ≡ true → b ≡ true
+        go true _ = refl
+
+nz-sv : ∀ {FS} (r : Registers FS) → nz-gate r ≡ true → sv-word (output r) ≡ true
+nz-sv r e = go (out-ok r) e
+  where go : ∀ b {c} → b ∧ c ≡ true → c ≡ true
+        go true e′ = e′
+
+nz-both : ∀ {a b} → a ≡ true → b ≡ true → a ∧ b ≡ true
+nz-both refl refl = refl
+
+-- a compare's answer is a word
+bit-word : ∀ {FS} b → sv-word {FS} (SV-Lit fits-int (if b then 1 else 0)) ≡ true
+bit-word {FS} false = pos (Data.Nat.Properties.m^n>0 2 (TargetNum.int-bits (fs-numerics FS)))
+  where pos : ∀ {n} → 0 ℕ.< n → (0 ℕ.<ᵇ n) ≡ true
+        pos (ℕ.s≤s _) = refl
+bit-word {FS} true  = go (Data.Nat.Properties.<-≤-trans (ℕ.s≤s (ℕ.s≤s ℕ.z≤n)) (Data.Nat.Properties.^-monoʳ-≤ 2 (TargetNum.int-bits-pos (fs-numerics FS))))
+  where go : ∀ {n} → 1 ℕ.< n → (1 ℕ.<ᵇ n) ≡ true
+        go (ℕ.s≤s (ℕ.s≤s _)) = refl
 
 ------------------------------------------------------------------------
 -- LocState: Abstract Machine State
@@ -490,6 +617,12 @@ record LocState (FS : FrameSemantics) : Set where
     -- reads it through `ending`), which is how the correspondence learns that
     -- the run never faults from `ir-obs-correct` (`RunContext.Sound`).
     faulted : Bool
+    -- D769 (plan 0.111 S3a): the allocator record's words last stored from an
+    -- unwritten register (`ExecFinal.rec-store`). Such a word holds none, and
+    -- loads as a cleared bit (`rec-load`); a word never stored holds none and
+    -- faults. A ghost: no instruction reads it but that load, and the arch
+    -- has written the word (`FlatCorr.rdead-def`).
+    rdead : ℕ → Bool
 
 open LocState
 
@@ -775,6 +908,15 @@ module MemOps {FS : FrameSemantics} where
   writeHeapMem : HeapMem FS → HeapLocation → StoredValue FS → HeapMem FS
   writeHeapMem mem hl v hl' = writeHeapMem-aux (hl ≟HL hl') (mem hl') v
 
+  -- D769 (plan 0.111 S3a): a heap cell made to hold no word (a record word
+  -- given an unwritten register, `ExecFinal.rec-store`)
+  forgetHeapMem-aux : ∀ {hl hl' : HeapLocation} → Dec (hl ≡ hl') → Maybe (StoredValue FS) → Maybe (StoredValue FS)
+  forgetHeapMem-aux (yes _) _   = nothing
+  forgetHeapMem-aux (no _)  old = old
+
+  forgetHeapMem : HeapMem FS → HeapLocation → HeapMem FS
+  forgetHeapMem mem hl hl' = forgetHeapMem-aux (hl ≟HL hl') (mem hl')
+
   -- | A freed block (D470): none of its cells holds anything any more, so its
   -- address can serve a later block while the run's ids stay fresh (D430).
   clearBlock-aux : ∀ {r r′ : ℕ} → Dec (r′ ≡ r) → Maybe (StoredValue FS) → Maybe (StoredValue FS)
@@ -984,11 +1126,34 @@ module ExecFinal {FS : FrameSemantics} where
   exec-load-via-resolved dst (just loc) s = exec-load-with-value dst (readLoc s loc) s
   exec-load-via-resolved dst nothing    s = record s { halted = true ; faulted = true }
 
+  -- D769 (plan 0.111 S3a): THE RECORD'S WORDS CARRY A REGISTER'S BIT (`mv-reg`'s
+  -- note). A load of a record word holding no word clears the register's bit
+  -- (the hardware loads whatever the word holds; nothing reads it unchecked).
+  -- (`d`: the word was stored dead, `rdead`; a word never stored faults, as any)
+  rec-load-value : AbstractReg → Maybe (StoredValue FS) → Bool → LocState FS → LocState FS
+  rec-load-value dst (just v) d     s = record s { regs = writeReg (regs s) dst v }
+  rec-load-value dst nothing  true  s = record s { regs = drop-bit (regs s) dst }
+  rec-load-value dst nothing  false s = record s { halted = true ; faulted = true }
+
+  rec-load : AbstractReg → ℕ → Maybe (ValueLocation FS) → LocState FS → LocState FS
+  rec-load dst k (just loc) s = rec-load-value dst (readLoc s loc) (rdead s k) s
+  rec-load dst k nothing    s = record s { halted = true ; faulted = true }
+
+  -- …and a store of an unwritten register leaves the word holding none
+  rec-forget : ℕ → Maybe (ValueLocation FS) → LocState FS → LocState FS
+  rec-forget k (just (AtDynamic hl)) s = record s { heapMem = forgetHeapMem (heapMem s) hl ; rdead = gp-upd k true (rdead s) }
+  rec-forget k (just (AtStack _ _))  s = record s { halted = true ; faulted = true }
+  rec-forget k nothing               s = record s { halted = true ; faulted = true }
+
   -- Same shape for stores: if dst-resolution fails, halt.
   exec-store-via-resolved : Maybe (ValueLocation FS) → StoredValue FS →
                             LocState FS → LocState FS
   exec-store-via-resolved (just loc) v s = writeLoc s loc v
   exec-store-via-resolved nothing    _ s = record s { halted = true ; faulted = true }
+
+  -- D769: a record word stored from a register with its bit (`b`): the word, or none
+  rec-store : ℕ → Maybe (ValueLocation FS) → Bool → StoredValue FS → LocState FS → LocState FS
+  rec-store k g b v s = if b then exec-store-via-resolved g v s else rec-forget k g s
 
   -- Plan 0.27: `-suc` variants of the resolved load/store helpers, dispatching
   -- on the resolved Maybe address EXPLICITLY (no `with`). exec-abstract's
@@ -1087,28 +1252,43 @@ module ExecFinal {FS : FrameSemantics} where
   gate-or al k (AtDynamic hl) = inj₁ refl
 
   -- D454 (d): a value of `n` words passed BY ADDRESS (a SigOp's argument, its
-  -- answer's buffer) is inside a live frame's window when the address is a
-  -- stack one: its last word is (a window is a prefix of its frame, so every
-  -- word below is too). A heap address, a word that is no address, and a value
-  -- of no words pass.
+  -- answer's buffer) is inside a live frame's window: its last word is (a window
+  -- is a prefix of its frame, so every word below is too). A value of no words
+  -- passes; a heap address (plan 0.111 S4: the lowering copies an argument to
+  -- the call's area, and a heap block's extent is not known here) and a word
+  -- that is no address do not.
   -- (`fr` the live frames, `live-frames al`)
   range-ok : List (FrameSemantics.Frame FS × ℕ) → ℕ → StoredValue FS → Bool
   range-ok fr zero    _                          = true
   range-ok fr (suc n) (SV-Ptr (AtStack f j))     = in-window fr f (n + j)
-  range-ok fr (suc n) (SV-Ptr (AtDynamic _))     = true
-  range-ok fr (suc n) (SV-Lit _ _)               = true
-  range-ok fr (suc n) (SV-Tag _)                 = true
-  range-ok fr (suc n) (SV-Code _)                = true
+  range-ok fr (suc n) (SV-Ptr (AtDynamic _))     = false
+  range-ok fr (suc n) (SV-Lit _ _)               = false
+  range-ok fr (suc n) (SV-Tag _)                 = false
+  range-ok fr (suc n) (SV-Code _)                = false
 
   -- D470 (3c3b): an in-memory ANSWER is written without the store gate, so its
-  -- words must lie in a live frame (D451: a caller's buffer); a heap pointer fails
+  -- words must lie in a live frame (D451: a caller's buffer); a heap pointer
+  -- fails, and (plan 0.111 S4) a word that is no address
   ans-ok : List (FrameSemantics.Frame FS × ℕ) → ℕ → StoredValue FS → Bool
   ans-ok fr zero    _                          = true
   ans-ok fr (suc n) (SV-Ptr (AtStack f j))     = in-window fr f (n + j)
   ans-ok fr (suc n) (SV-Ptr (AtDynamic _))     = false
-  ans-ok fr (suc n) (SV-Lit _ _)               = true
-  ans-ok fr (suc n) (SV-Tag _)                 = true
-  ans-ok fr (suc n) (SV-Code _)                = true
+  ans-ok fr (suc n) (SV-Lit _ _)               = false
+  ans-ok fr (suc n) (SV-Tag _)                 = false
+  ans-ok fr (suc n) (SV-Code _)                = false
+
+  -- plan 0.111 S4: an answer's buffer comes after the argument's `n` words, in
+  -- the same frame, so that a callee may write the one while it reads the other
+  -- (`Once.Spec.ABI`'s `dst-apart`)
+  same-frame : ∀ {P : Set} → Dec P → Bool → Bool
+  same-frame (yes _) b = b
+  same-frame (no _)  _ = false
+
+  after-arg : ℕ → StoredValue FS → StoredValue FS → Bool
+  after-arg zero    _ _ = true
+  after-arg (suc n) (SV-Ptr (AtStack f j)) (SV-Ptr (AtStack g k)) = same-frame (FrameSemantics._≟F_ FS f g) ((n + j) <ᵇ k)
+  {-# CATCHALL #-}
+  after-arg (suc n) _ _ = false
 
   exec : Instr FS → LocState FS → LocState FS
 
@@ -2192,12 +2372,19 @@ module AbstractExec {FS : FrameSemantics} where
   ans-had-just true  (just _) _ = refl
   ans-had-just true  nothing  _ = refl
 
-  -- ★ the gate: the argument's window, the answer's buffer, and (D751) the answer there
+  -- D769 (plan 0.111 S3a): the registers it reads were written (D641's check):
+  -- the argument's, and the destination's when the answer is in memory
+  sigop-regs-ok : Type → LocState FS → Bool
+  sigop-regs-ok B s = reg-ok (regs s) Input1 ∧ (not (in-memory? B) ∨ reg-ok (regs s) Output)
+
+  -- ★ the gate: the argument's window, the answer's buffer (after the argument), and (D751) the answer there
   sigop-gate : ∀ {A B} → AllocState {FS} → SigOpInfo A B → LocState FS → Bool
   sigop-gate {A} {B} al si s =
-    range-ok (live-frames al) (arg-words (baseA si)) (readReg (regs s) Input1)
-    ∧ (ans-ok (live-frames al) (ans-words B) (readReg (regs s) Output)
-       ∧ ans-had {B} (in-memory? B) (sv-as-loc (readReg (regs s) Output)) (sigop-answer si s))
+    sigop-regs-ok B s ∧
+    (range-ok (live-frames al) (arg-words (baseA si)) (readReg (regs s) Input1)
+     ∧ (ans-ok (live-frames al) (ans-words B) (readReg (regs s) Output)
+        ∧ (not (in-memory? B) ∨ after-arg (arg-words (baseA si)) (readReg (regs s) Input1) (readReg (regs s) Output))
+        ∧ ans-had {B} (in-memory? B) (sv-as-loc (readReg (regs s) Output)) (sigop-answer si s)))
 
   sigop-store : ∀ {A B} → SigOpInfo A B → LocState FS → LocState FS
   sigop-store {B = B} si s =
@@ -2532,22 +2719,42 @@ module AbstractExec {FS : FrameSemantics} where
   src-rd (s-const _ _)   s = true
   src-rd (s-code _)      s = true
 
+  -- D769 (plan 0.111 S3a): a move between the role registers carries the bit
+  -- (`mv-reg`), so it reads unchecked; every other move is D641's
+  mv-rd : LocState FS → AbstractReg → AbstractReg → Bool
+  mv-rd s Input1 Output = true
+  mv-rd s Output Input1 = true
+  {-# CATCHALL #-}
+  mv-rd s r′ r          = reg-rd s r′
+
+  -- what a load reads, given where it writes
+  src-rd-to : Src → AbstractReg → LocState FS → Bool
+  src-rd-to (s-reg r′) r s = mv-rd s r′ r
+  {-# CATCHALL #-}
+  src-rd-to src        r s = src-rd src s
+
   -- what a load reads and writes, and what a store reads, checked
   load-ok? : Src → AbstractReg → LocState FS → Bool
-  load-ok? src r s = src-rd src s ∧ reg-in r
+  load-ok? src r s = src-rd-to src r s ∧ reg-in r
+
+  -- (D769: a record word takes the register's bit, `rec-store`: unchecked)
+  st-rd : LocState FS → AbstractReg → Place → Bool
+  st-rd s r (p-at _ _) = reg-rd s r
+  st-rd s r (p-slot _) = reg-rd s r
+  st-rd s r (p-rec _)  = reg-in r
 
   store-ok? : AbstractReg → Place → LocState FS → Bool
-  store-ok? r p s = reg-rd s r ∧ place-rd p s
+  store-ok? r p s = st-rd s r p ∧ place-rd p s
 
   reg-guard : Bool → LocState FS → LocState FS → LocState FS
   reg-guard true  s x = x
   reg-guard false s x = record s { halted = true ; faulted = true }
 
   load-src : Src → AbstractReg → LocState FS → AllocState {FS} → LocState FS
-  load-src (s-reg r′)           r s al = record s { regs = writeReg (regs s) r (readReg (regs s) r′) }
+  load-src (s-reg r′)           r s al = record s { regs = mv-reg (regs s) r′ r }
   load-src (s-word (p-slot k))  r s al = exec-load-with-value r (readLoc s (AtStack (current-frame al) k)) s
   load-src (s-word (p-at r′ k)) r s al = exec-load-at-resolved k r (frame-gate al k (sv-as-loc (readReg (regs s) r′))) s
-  load-src (s-word (p-rec k))   r s al = exec-load-via-resolved r (rec-gate al k) s
+  load-src (s-word (p-rec k))   r s al = rec-load r k (rec-gate al k) s
   load-src (s-addr-slot k)      r s al = record s { regs = writeReg (regs s) r (SV-Ptr (AtStack (current-frame al) k)) }
   load-src (s-addr-at r′ k)     r s al = exec-addr-at-resolved r (block-size al) k (heap-gate (sv-as-loc (readReg (regs s) r′))) s
   load-src (s-tag n)            r s al = record s { regs = writeReg (regs s) r (SV-Tag n) }
@@ -2558,7 +2765,7 @@ module AbstractExec {FS : FrameSemantics} where
   store-place r (p-slot k)  s al = writeLoc s (AtStack (current-frame al) k) (readReg (regs s) r)
   store-place r (p-at r′ k) s al =
     exec-store-at-resolved (live-size al) k (frame-gate al k (sv-as-loc (readReg (regs s) r′))) (readReg (regs s) r) s
-  store-place r (p-rec k)   s al = exec-store-via-resolved (rec-gate al k) (readReg (regs s) r) s
+  store-place r (p-rec k)   s al = rec-store k (rec-gate al k) (reg-ok (regs s) r) (readReg (regs s) r) s
 
   -- | Execute one abstract instruction, and a trace. (Plan 0.13.1 made
   -- them mutually recursive for the nested case-on-tag/loop; plan 0.135
@@ -2618,8 +2825,10 @@ module AbstractExec {FS : FrameSemantics} where
   -- postulates.
   -- D451: a structured answer's words are stored (`sigop-store`: the memory
   -- only; every other field is the state's own).
+  -- D769 (plan 0.111 S3a): an external one leaves `Input1` unread, and `Output`
+  -- too when the answer has no word (`sigop-regs`)
   exec-abstract (instr-sigop si) s alloc =
-    record s { regs     = writeReg (regs s) Output (exec-sigop-output si s)
+    record s { regs     = sigop-regs si (out-ok (regs s)) (writeReg (regs s) Output (exec-sigop-output si s))
              ; stackMem = stackMem (sigop-store si s)
              ; heapMem  = heapMem (sigop-store si s)
              ; halted   = exec-sigop-halts si s ∨ not (sigop-gate alloc si s)

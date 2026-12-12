@@ -26,19 +26,14 @@ open import Once.IR using (Heap)
 open import Once.Target.Arch using (Arch)
 open import Once.Compile
   using ( CompiledFun; moduleToIR; compileResolvedModule; compileResolvedModule-aux )
-open import Once.Compile.Main using (EffUU)
 open import Once.Compile.Emit using (FileOf)
 open import Data.List using (map)
 open import Data.Maybe using (just)
 open import Relation.Binary.PropositionalEquality using (trans)
-open import Once.Spec.Type using (Type)
-open import Once.Spec.Sub using (_<:_)
-open import Once.Target.Arch using (arch-numerics; arch-gp)
-open import Once.Target.Backends using (backend)
-open import Once.CompileSrc using (srcModule; mainOf; toCF; mapCF; module-src)
+open import Once.CompileSrc using (srcModule; toCF; mapCF; module-src)
 open import Once.Compile.Source using (CompiledSrc)
-open import Once.LinCore.Compile.Driver using (coreFileOf; toFileOf; fileOf)
-open import Once.LinCore.CoreFile using (module Prog)
+open import Once.LinCore.Compile.Driver using (coreFileAt)
+open import Once.Adequacy.CertifiedFile using (certified; WrittenFrom; certified-from)
 open import Once.Denotation.Admissible using (AdmissibleM; admissibleM?)
 open import Once.Parser using (Entry; extractFunctions)
 open import Once.Parser.Module.Core using (Resolved)
@@ -49,30 +44,28 @@ open import Function using (_⇔_; mk⇔)
 open import Once.Module using (ModTele; MainsEffUU)
 open import Once.Adequacy.AcceptSound using (ce-sound; scopeOf)
 open import Once.Adequacy.ModuleComplete using (ce-complete; ce-mains)
-import Once.CCC.Codegen.AllocExpandClasses
 import Once.Compile as C
 
--- | The build's file of a program (plan 0.146 D467): the linear core's image of its sources, at
--- their `main` (`LinCore.Compile.Driver.fileOf`).
-EmittedFrom : ∀ (arch : Arch) → List CompiledSrc → FileOf arch → Set
-EmittedFrom arch srcs F =
-  Σ[ T ∈ Type ] Σ[ pm ∈ T <: EffUU ] (mainOf srcs ≡ just (T , pm) × F ≡ toFileOf arch (fileOf (backend arch) Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false (arch-numerics arch) (arch-gp arch) srcs pm))
-
--- | A built program's file is the image of its sources, and those are the functions `dumpIR`
+-- | A built program's file is the one the certified driver writes of its sources (`WrittenFrom`: at
+-- their `main`), and those are the functions `dumpIR`
 -- prints (`once elaborate`: the sources' IR, `CompileSrc.module-src`). The build does not run
 -- the optimizer (D461), so `once optimize` shows an IR the file is not built from.
-build-factors : ∀ (doOpt : Bool) (arch : Arch) (mod : Resolved) (F : FileOf arch)
-              → coreFileOf arch doOpt Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false mod ≡ inj₂ F
-              → ∀ ir → moduleToIR mod ≡ just ir
-              → Σ[ srcs ∈ List CompiledSrc ]
-                  ( srcModule Heap false mod ≡ inj₂ srcs
-                  × dumpIR false mod ≡ inj₂ (showCompiledFuns (map toCF srcs))
-                  × EmittedFrom arch srcs F )
+ShowsWhatBuilds : Set
+ShowsWhatBuilds =
+  ∀ (doOpt : Bool) (arch : Arch) (mod : Resolved) (F : FileOf arch)
+  → coreFileAt certified doOpt arch mod ≡ inj₂ F
+  → ∀ ir → moduleToIR mod ≡ just ir
+  → Σ[ srcs ∈ List CompiledSrc ]
+      ( srcModule Heap false mod ≡ inj₂ srcs
+      × dumpIR false mod ≡ inj₂ (showCompiledFuns (map toCF srcs))
+      × WrittenFrom arch srcs F )
+
+build-factors : ShowsWhatBuilds
 build-factors doOpt arch mod F e ir mi =
-  P.EPm.srcs , P.EPm.src-eq
-  , trans (cong showCompiled (module-src Heap false mod)) (cong (λ r → showCompiled (mapCF r)) P.EPm.src-eq)
-  , P.EPm.mty , P.EPm.mpm , P.EPm.main-eq , P.core-is doOpt F e
-  where module P = Prog arch Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false mod ir mi
+  let (srcs , se , w) = certified-from arch doOpt mod F e ir mi
+  in srcs , se
+     , trans (cong showCompiled (module-src Heap false mod)) (cong (λ r → showCompiled (mapCF r)) se)
+     , w
 
 ------------------------------------------------------------------------
 -- `once check` accepts exactly the modules the compiler types: a typed
@@ -112,14 +105,7 @@ check-decides mod = mk⇔
 
 record VerifiedInspector : Set where
   field
-    shows-what-builds :
-      ∀ (doOpt : Bool) (arch : Arch) (mod : Resolved) (F : FileOf arch)
-      → coreFileOf arch doOpt Once.CCC.Codegen.AllocExpandClasses.alloc-slab Data.Bool.false mod ≡ inj₂ F
-      → ∀ ir → moduleToIR mod ≡ just ir
-      → Σ[ srcs ∈ List CompiledSrc ]
-          ( srcModule Heap false mod ≡ inj₂ srcs
-          × dumpIR false mod ≡ inj₂ (showCompiledFuns (map toCF srcs))
-          × EmittedFrom arch srcs F )
+    shows-what-builds : ShowsWhatBuilds
 
 verifiedInspector : VerifiedInspector
 verifiedInspector = record { shows-what-builds = build-factors }

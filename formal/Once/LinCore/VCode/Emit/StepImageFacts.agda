@@ -61,16 +61,17 @@ open import Once.LinCore.VCode.Emit.Lit fmt using (module Rel)
 open import Once.LinCore.VCode.Emit.StepSimulation fmt ans bw using (StepSim; one; Seg; module Seg)
 open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
 import Once.LinCore.VCode.Emit.RegisterResidue
+import Once.LinCore.VCode.Compile.FrameSize
 open import Once.LinCore.VCode.Emit.Assemble fmt using (module Assemble; module AssembleSt; module AssembleOp; module AssembleJmp; module AssembleBrt; module AssembleRet; module AssembleCall)
 open import Once.LinCore.VCode.Emit.SuspendedCallers fmt using (module Calls)
 open import Once.LinCore.VCode.Emit.Stop fmt using (module Stopped)
 open import Once.LinCore.VCode.Emit.RegisterSigop fmt using (module RegAns)
 
 module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ))
-             (k : ℕ) (ro : RegOps) (image : AbstractTrace)
+             (k : ℕ) (ro : RegOps) (free : EntryId → Bool) (image : AbstractTrace)
              -- (D656) the instantiation: what the emission inlines and where it reads, the arch computes and reads
              (I : Once.LinCore.VCode.Emit.RegisterResidue.Inst fmt {FS} ro) where
-  open Once.LinCore.VCode.Emit.Step.Steps fmt ans bw {FS} ldConst fr VP k ro image I
+  open Once.LinCore.VCode.Emit.Step.Steps fmt ans bw {FS} ldConst fr VP k ro free image I
   open FlatMachine {FS} using (FlatState; module FlatState)
   open FlatStepsAPI {FS} using (FlatSteps; [])
   open FlatEventTrace {FS} using (chain-ctrls)
@@ -88,13 +89,14 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   open AssembleCall {FS} ldConst fr VP k ro image using (step-vcall; step-vcallc; Cross; module CC)
   open Once.LinCore.VCode.Emit.Placed.Sizes fmt ldConst k ro using (buf-suffix; buf-head; entry-buf; block-buf; buf-pos; code-buf; ins-buf)
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (sizeC; bufI)
-  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (bufOf; frOf; colOf; usesF; module InFun)
+  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (bufOf; colOf; usesF; module InFun)
+  open Once.LinCore.VCode.Compile.Emit.Emit.Prog fmt ldConst k ro free using (frOf)
   open Once.LinCore.VCode.Compile.Check fmt using (allocV)
 
   module ImageFacts (kg : k Data.Nat.≤ FrameSemantics.fs-gp FS) (lc : LitC) (mainF : VFun ℕ)
-                    (img : image ≡ Once.LinCore.VCode.Compile.Emit.Emit.progC fmt ldConst k ro mainF VP)
+                    (img : image ≡ Once.LinCore.VCode.Compile.Emit.Emit.Prog.progC fmt ldConst k ro free mainF VP)
                     (nu : Once.LinCore.VCode.Emit.ImageFacts.NamesU fmt {FS} (mainF ∷ VP))
-                    (frq : ∀ f → fr f ≡ Once.LinCore.VCode.Compile.Emit.Emit.frOf fmt ldConst k ro f)
+                    (frq : ∀ f → fr f ≡ Once.LinCore.VCode.Compile.Emit.Emit.Prog.frOf fmt ldConst k ro free f)
                     (pv : All (λ f → Once.LinCore.VCode.Check.Soundness.Valid.validF fmt ldConst k ro f ≡ true
                                      × Once.LinCore.VCode.Check.Soundness.callsF fmt VP f ≡ true
                                      × Once.LinCore.VCode.Check.Soundness.allIF fmt (Once.LinCore.VCode.Emit.Vop.VopShape.vopI fmt {FS} ldConst) f ≡ true
@@ -110,7 +112,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
       lit-nl : ∀ {b} (v : Lit b) → FlatMachine.label-of? {FS} (ldConst v) ≡ nothing
       lit-nl v = cong (FlatMachine.label-of? {FS}) (proj₂ (proj₂ (proj₂ (lc v))))
 
-      module FL = Once.LinCore.VCode.Emit.ImageFacts.FunLabels fmt {FS} ldConst k ro lit-nl fr
+      module FL = Once.LinCore.VCode.Emit.ImageFacts.FunLabels fmt {FS} ldConst k ro free lit-nl fr
 
       ps-at : ∀ o B′ fb′ col′ us′ bs l {b} → Once.LinCore.VCode.Compile.Alloc.blockAt fmt bs l ≡ just b
             → Once.LinCore.VCode.Compile.Emit.Emit.InFun.paramsAt fmt ldConst k ro o B′ fb′ col′ us′ bs l ≡ VBlock.params b
@@ -135,7 +137,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
       -- a function's labels: each once in the image
       cntOf : ∀ (f : VFun ℕ) j → Once.LinCore.Machine.LabelCount.cnt {FS} (Once.LinCore.VCode.Compile.Emit.labOf fmt (VFun.name f) j) image Data.Nat.≤ 1
       cntOf f j = subst (λ im → Once.LinCore.Machine.LabelCount.cnt {FS} (Once.LinCore.VCode.Compile.Emit.labOf fmt (VFun.name f) j) im Data.Nat.≤ 1) (sym img)
-                        (Once.LinCore.VCode.Emit.ImageFacts.ImageCnt.imageCnt fmt {FS} ldConst k ro lit-nl fr mainF VP (VFun.name f) j nu)
+                        (Once.LinCore.VCode.Emit.ImageFacts.ImageCnt.imageCnt fmt {FS} ldConst k ro free lit-nl fr mainF VP (VFun.name f) j nu)
 
       just-inj : ∀ {a b : ℕ} → just a ≡ just b → a ≡ b
       just-inj refl = refl
@@ -143,11 +145,11 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
       labAt : ∀ f → Home f → ∀ l {b} → Once.LinCore.VCode.Compile.Alloc.blockAt fmt (VFun.blocks f) l ≡ just b → LabAtIn image f l b
       labAt f (inj₁ refl) l {b} eb = subst (λ im → LabAtIn im f l b) (sym img) r
         where
-          r : LabAtIn (Once.LinCore.VCode.Compile.Emit.Emit.progC fmt ldConst k ro mainF VP) mainF l b
+          r : LabAtIn (Once.LinCore.VCode.Compile.Emit.Emit.Prog.progC fmt ldConst k ro free mainF VP) mainF l b
           r = FL.labelAt-main mainF VP l eb
       labAt f (inj₂ (ne , fe)) l {b} eb = subst (λ im → LabAtIn im f l b) (sym img) r
         where
-          r : LabAtIn (Once.LinCore.VCode.Compile.Emit.Emit.progC fmt ldConst k ro mainF VP) f l b
+          r : LabAtIn (Once.LinCore.VCode.Compile.Emit.Emit.Prog.progC fmt ldConst k ro free mainF VP) f l b
           r = FL.labelAt mainF VP (VFun.name f) {f} l {b} ne fe eb
 
     -- ★ the jump's block, from the program
@@ -175,6 +177,10 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
         ; onlyB  = λ p fq → just-inj (trans (sym (Once.LinCore.Machine.LabelCount.cnt-find {FS} _ image 0 p (cntOf f l) fq)) (proj₁ (proj₂ (proj₂ la))))
         ; fallB  = proj₂ (proj₂ (proj₂ (proj₂ la))) }
 
+    -- (plan 0.111 S2.4b) the rounded frame holds the buffer and the name slots
+    need-≤ : ∀ f → suc (bufOf f) Data.Nat.+ (proj₂ (allocV k f) ⊔ (1 ∸ k)) Data.Nat.≤ frOf f
+    need-≤ f = Once.LinCore.VCode.Compile.FrameSize.round-≥ (Once.LinCore.VCode.Compile.Emit.Emit.Prog.alignOf fmt ldConst k ro free f) (VFun.retw f) _
+
     -- ★ the running function's parameters, from its layout (the target's registers no more than its own), its blocks
     -- placed and checked (D598)
     funP : ∀ f → validF f ≡ true → Home f → Once.LinCore.VCode.Check.Soundness.callsF fmt VP f ≡ true
@@ -185,8 +191,8 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
       ; LI = Once.LinCore.VCode.Compile.Alloc.lookupL fmt (Once.LinCore.VCode.Compile.Alloc.livesF fmt f) ; Pm = Once.LinCore.VCode.Compile.Alloc.paramsOf fmt (VFun.blocks f)
       ; ps = InFun.paramsAt (VFun.name f) (bufOf f) (frOf f) (colOf f) (usesF f) (VFun.blocks f)
       ; gpfit = λ n q → btl (Data.Nat.Properties.<-≤-trans (ltb q) kg)
-      ; slfit = λ n q → btl (s≤s (Data.Nat.Properties.+-monoʳ-< (bufOf f) (clamp-< k (proj₁ (allocV k f) n) (proj₂ (allocV k f)) q)))
-      ; bufit = λ j lt → btl (Data.Nat.Properties.≤-trans lt (Data.Nat.Properties.m≤m+n (suc (bufOf f)) (proj₂ (allocV k f) ⊔ (1 ∸ k))))
+      ; slfit = λ n q → btl (Data.Nat.Properties.≤-trans (s≤s (Data.Nat.Properties.+-monoʳ-< (bufOf f) (clamp-< k (proj₁ (allocV k f) n) (proj₂ (allocV k f)) q))) (need-≤ f))
+      ; bufit = λ j lt → btl (Data.Nat.Properties.≤-trans lt (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m+n (suc (bufOf f)) (proj₂ (allocV k f) ⊔ (1 ∸ k))) (need-≤ f)))
       ; fbfr = refl ; fn = f ; fnbuf = Data.Nat.Properties.≤-refl
       ; blk = blockAtOf f ok h ; tgts = OfValid.targetsOK f ok
       ; labU = cntOf f
@@ -244,7 +250,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
       let v   = found-all VP q pv e
           ok  = proj₁ v
           P   = funOf q e
-          EA  = Once.LinCore.VCode.Emit.ImageFacts.Entries.entryAt fmt {FS} ldConst k ro lit-ne fr mainF VP q e
+          EA  = Once.LinCore.VCode.Emit.ImageFacts.Entries.entryAt fmt {FS} ldConst k ro free lit-ne fr mainF VP q e
           j   = proj₁ EA
           IF  = InFun.paramsIn (VFun.name F) (bufOf F) (frOf F) (colOf F) (usesF F) 0 (VFun.params F)
           ps  = InFun.paramsAt (VFun.name F) (bufOf F) (frOf F) (colOf F) (usesF F) (VFun.blocks F)
@@ -255,7 +261,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
           atA : Once.LinCore.VCode.Emit.Straight.At {FS} image j ((hd ++ IF ++ E) ++ Bk)
           atA = subst (λ z → Once.LinCore.VCode.Emit.Straight.At {FS} image j z)
                       (trans (cong (hd ++_) (sym (Data.List.Properties.++-assoc IF E Bk))) (sym (Data.List.Properties.++-assoc hd (IF ++ E) Bk)))
-                      (subst (λ im → Once.LinCore.VCode.Emit.Straight.At {FS} im j (Once.LinCore.VCode.Compile.Emit.Emit.funC fmt ldConst k ro F)) (sym img) (proj₂ (proj₂ EA)))
+                      (subst (λ im → Once.LinCore.VCode.Emit.Straight.At {FS} im j (Once.LinCore.VCode.Compile.Emit.Emit.Prog.funC fmt ldConst k ro free F)) (sym img) (proj₂ (proj₂ EA)))
           atP : Once.LinCore.VCode.Emit.Straight.At {FS} image j (hd ++ IF ++ E)
           atP = Once.LinCore.VCode.Emit.Straight.At-++ˡ {FS} image j (hd ++ IF ++ E) Bk atA
           -- (D627) block 0's label after the entry's code

@@ -110,6 +110,7 @@ open import Once.LinCore.Machine.OpStep fmt ans bw using (evsOf; ioEvent)
 open import Once.LinCore.RunWord fmt ans bw using (module RunW)
 open import Once.LinCore.Start fmt ans bw using (module StartR)
 open import Once.LinCore.End fmt ans bw using (module EndR)
+open import Once.LinCore.OpStep fmt ans bw using (SlotApart)
 open import Once.LinCore.Apex.Lowered fmt ans bw using (Lowered; module Lowered; f-end; f-halt; mainᴵ)
 import Once.LinCore.Bridge.IR.Translate
 import Once.LinCore.Bridge.IR.PassMeaning
@@ -182,7 +183,9 @@ module Top {Γ} (ds : Defs Γ) (f₀ : LTm Γ One One)
                  → FlatMachine.flat-exec-instr {Mach} (ldConst v) image fs
                    ≡ record fs { floc = record (floc fs) { regs = writeReg (LocState.regs (floc fs)) Output (wordOf (lit v)) } ; fpc = suc (fpc fs) })
               -- ★ LINKED (D450): the program's ops are declared by the interpretation the machine runs against
-              (decl : ∀ {s} → s ∈ ops (Program.U ds f₀) → Declared-at (TM.Interp.sig ι) (info s) (SigOpInfo.sem (info s))) where
+              (decl : ∀ {s} → s ∈ ops (Program.U ds f₀) → Declared-at (TM.Interp.sig ι) (info s) (SigOpInfo.sem (info s)))
+              -- the lowering's own limit: no call with an answer in memory has an argument there
+              (ap : SlotApart {Mach} image) where
     open EndR {Mach} ds f₀ ldConst ld-nl wordOf using (ends)
     open RunW {Mach} ds f₀ ldConst ld-nl wordOf using (from-startC)
 
@@ -201,8 +204,8 @@ module Top {Γ} (ds : Defs Γ) (f₀ : LTm Γ One One)
     -- ★ R0 (D524): the slot lowering (`Lower`), as the apex consumes it
     Lw : Lowered {Mach} ds f₀ Wι []
     Lw = record { image = image ; start-fs = start-fs ; start-ending = refl ; start-log = refl
-                ; ends = λ st w fin → ends ld entry-frame entry-regs st (ARo.agrees-all st w) fin
-                ; from-startC = λ st w → from-startC ld entry-frame entry-regs st (ARo.agrees-all st w) }
+                ; ends = λ st w fin → ends ld ap entry-frame entry-regs st (ARo.agrees-all st w) fin
+                ; from-startC = λ st w → from-startC ld ap entry-frame entry-regs st (ARo.agrees-all st w) }
 
 
 ------------------------------------------------------------------------

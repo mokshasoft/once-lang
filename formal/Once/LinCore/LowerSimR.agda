@@ -157,6 +157,7 @@ module SimR {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
       wc-log   : LocState.ev-log (floc a′) ≡ LocState.ev-log (floc a)
       wc-stack : stackMem (floc a′) ≡ stackMem (floc a)
       wc-in    : readReg (LocState.regs (floc a′)) Input1 ≡ SV-Ptr (AtDynamic (heap-loc (mkHeapRef r) 0))
+      wc-io    : Registers.in1-ok (LocState.regs (floc a′)) ≡ true
       wc-new   : heapMem (floc a′) (heap-loc (mkHeapRef r) (k + 0)) ≡ just v
       wc-fr    : ∀ {n} → k + 0 < n → Fr (heapMem (floc a)) (heapMem (floc a′)) r n
       wc-other : ∀ hl → ¬ AtDynamic {FS} (heap-loc (mkHeapRef r) (k + 0)) ≡ AtDynamic hl → heapMem (floc a′) hl ≡ heapMem (floc a) hl
@@ -172,11 +173,12 @@ module SimR {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
             → Σ FlatState λ a′ → FlatSteps prog 4 a a′ × WC a a′ r k v
   word-copy prog a s₂ s₃ k ro r v (g₁ , g₂ , g₃ , g₄ , _) h l₂ l₃ e₂ ev e₃ ib nfr =
     a₄ ,
-    step-at a₁ (h , g₁) (restore-step a s₂ l₂ e₂) (step-at a₂ (h , g₂) (loadat-step a₁ k refl refl ev)
-    (step-at a₃ (h , g₃) (restore-step a₂ s₃ l₃ e₃) (step-at a₄ (h , g₄) (storeat-step a₃ k refl refl nfr ib) done))) ,
+    step-at a₁ (h , g₁) (restore-step a s₂ l₂ e₂) (step-at a₂ (h , g₂) (loadat-step a₁ k refl refl ev refl)
+    (step-at a₃ (h , g₃) (restore-step a₂ s₃ l₃ e₃) (step-at a₄ (h , g₄) (storeat-step a₃ k refl refl nfr ib refl refl) done))) ,
     record { wc-pc = refl ; wc-alloc = refl ; wc-ret = refl
            ; wc-halt = cong fhalted (wl-heap (floc a₃) _ v) ; wc-log = cong LocState.ev-log (wl-heap (floc a₃) _ v) ; wc-stack = cong stackMem (wl-heap (floc a₃) _ v)
            ; wc-in = cong (λ s′ → readReg (LocState.regs s′) Input1) (wl-heap (floc a₃) _ v)
+           ; wc-io = cong (λ s′ → Registers.in1-ok (LocState.regs s′)) (wl-heap (floc a₃) _ v)
            ; wc-new = readLoc-writeLoc-same (floc a₃) (AtDynamic (heap-loc (mkHeapRef r) (k + 0))) v
            ; wc-fr = λ k< → fr-store (floc a₃) r (k + 0) v k<
            ; wc-other = λ hl ne → writeLoc-preserves-other (floc a₃) _ (AtDynamic hl) v ne }
@@ -300,7 +302,7 @@ module SimR {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
                          (trans (cong (λ al → AllocState.freed al r) (trans (wc-alloc W₃) (trans (wc-alloc W₂) (wc-alloc W₁)))) fz))
                 where
                copy₄ : Σ FlatState (λ c → FlatSteps prog 4 c₃ c × WC c₃ c r 4 w₄) → _
-               copy₄ (c , st₄ , W₄) = fin (mvSP-run prog fs₁₆ (AtDynamic P) 0 hdr w segM h₁₆ in₁₆ def (λ k _ → refl) ib nf-c (λ k k′ _ _ ())
+               copy₄ (c , st₄ , W₄) = fin (mvSP-run prog fs₁₆ (AtDynamic P) 0 hdr w segM h₁₆ in₁₆ io₁₆ def (λ k _ → refl) ib nf-c (λ k k′ _ _ ())
                                           (mkInFr (λ k lt → subst (λ F′ → k + 0 < F′) (sym (cong AllocState.frame-slots al-c))
                                                      (<-≤-trans (subst (_< w) (sym (Data.Nat.Properties.+-identityʳ k)) lt) lw))))
                 where
@@ -325,6 +327,8 @@ module SimR {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
                   h₁₆ = trans (cong fhalted wl₁₆) h-c
                   in₁₆ : readReg (LocState.regs (floc fs₁₆)) Input1 ≡ SV-Ptr (AtDynamic P)
                   in₁₆ = trans (cong (λ s′ → readReg (LocState.regs s′) Input1) wl₁₆) in-c
+                  io₁₆ : Registers.in1-ok (LocState.regs (floc fs₁₆)) ≡ true
+                  io₁₆ = trans (cong (λ s′ → Registers.in1-ok (LocState.regs s′)) wl₁₆) (wc-io W₄)
                   -- the frame's slots: as at fs₂
                   stk₁₆ : ∀ f x → stackMem (floc fs₁₆) f x ≡ stackMem (floc fs₂) f x
                   stk₁₆ f x = trans (cong (λ s′ → stackMem s′ f x) wl₁₆) (trans (stk-wc W₄ f x) (trans (stk-wc W₃ f x) (trans (stk-wc W₂ f x) (stk-wc W₁ f x))))
@@ -348,12 +352,12 @@ module SimR {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
                   fin : Σ FlatState (λ fs′ → FlatSteps prog (nsteps w) fs₁₆ fs′ × MovedW fs₁₆ fs′ (AtDynamic P) 0 hdr w) → _
                   fin (fs′ , stM , M) =
                     fs′ ,
-                    step-at fs₁ (h , g₁) (alloc-step fs n) (step-at fs₂ (h , g₂) (store-step fs₁ s₃ ls₃)
+                    step-at fs₁ (h , g₁) (alloc-step fs n) (step-at fs₂ (h , g₂) (store-step fs₁ s₃ ls₃ refl)
                       (FlatSteps-++ st₁ (FlatSteps-++ st₂ (FlatSteps-++ st₃ (FlatSteps-++ st₄
                         (step-at fs₁₅ (h-c , subst (λ z → fetch prog z ≡ just mov-to-output) (sym pc-c) m₁)
-                           (mov-out-step c)
+                           (mov-out-step c (wc-io W₄))
                         (step-at fs₁₆ (h-c , subst (λ z → fetch prog (suc z) ≡ just (store-at 0)) (sym pc-c) m₂)
-                           (storeat-step fs₁₅ 0 in-c refl nf-c ib0) stM))))))) ,
+                           (storeat-step fs₁₅ 0 in-c refl nf-c ib0 refl (wc-io W₄)) stM))))))) ,
                     record { rc-pc = trans (w-pc M) (cong (λ z → nsteps w + suc (suc z)) pc-c)
                            ; rc-alloc = trans (w-alloc M) al-c
                            ; rc-ret = trans (w-ret M) (trans (wc-ret W₄) (trans (wc-ret W₃) (trans (wc-ret W₂) (wc-ret W₁))))

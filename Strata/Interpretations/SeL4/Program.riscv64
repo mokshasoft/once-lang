@@ -7,8 +7,9 @@
 # words, the last in the root task's IPC buffer, so it goes through the
 # Host's `once_sel4_invoke`.
 #
-# SigOp ABI: the argument in t0 (Input1; a tuple is one flat block of
-# words, D381), the answer in a0; every other register is preserved.
+# SigOp ABI (`Once.Target.RiscV64.ABI.lp64-riscv64`, D767; plan 0.111
+# S2.1, D769): the argument in a0 (a tuple is one flat block of words,
+# D381), the answer in a0; every other register is preserved.
 #
 # ======================================================================
 
@@ -70,9 +71,9 @@
 start:
     SAVE_ALL
     addi    sp, sp, -FRAME
-    ld      a0, 0(t0)                   # tcb
-    ld      t1, 8(t0)                   # program
-    ld      t2, 16(t0)                  # arg
+    ld      t1, 8(a0)                   # program
+    ld      t2, 16(a0)                  # arg
+    ld      a0, 0(a0)                   # tcb
     li      t3, 1
     bltu    t1, t3, 1f
     li      t3, PROGRAM_SLOTS

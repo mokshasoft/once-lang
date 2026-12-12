@@ -24,6 +24,7 @@ module Once.LinCore.VCode.Check.FromShape (fmt : TargetNum) {FS : FrameSemantics
 
 open import Data.Nat.Base using (ℕ)
 open import Data.Bool.Base using (Bool; true)
+open import Once.CCC.Label using (EntryId)
 open import Data.Bool.ListAction using (all)
 open import Data.List using (List)
 open import Data.List.Relation.Unary.All using (All)
@@ -45,14 +46,9 @@ import Once.LinCore.VCode.Compile.Emit
 
 module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (VP : List (VFun ℕ))
          (fixAll : ∀ f → fixB (lookupL (livesF f)) (paramsOf (VFun.blocks f)) 0 (VFun.blocks f) ≡ true) where
-  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (bufOf; frOf; colOf; usesF)
+  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (bufOf; colOf; usesF)
   open Valid ldConst k ro using (validF)
   open Once.LinCore.VCode.Emit.Vop.VopShape fmt {FS} ldConst using (vopI)
-
-  -- (EmitStepSim's `FzD`, spelled out)
-  FzD : VFun ℕ → VIns ℕ → VCode ℕ → Bool
-  FzD f = Once.LinCore.VCode.Emit.Joint.FuseCheck.fzDeadI fmt {FS} ldConst k ro (VFun.name f) (bufOf f) (frOf f) (colOf f) (usesF f)
-            (lookupL (livesF f)) (paramsOf (VFun.blocks f))
 
   -- ★ the lowering's facts, per function
   Shape : VFun ℕ → Set
@@ -62,14 +58,23 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps)
             × callsF VP f ≡ true
             × allIF vopI f ≡ true
 
-  -- ★ `pv`'s conjuncts, per function (as `ImageFacts` states them)
-  Pv : VFun ℕ → Set
-  Pv f = validF f ≡ true × callsF VP f ≡ true × allIF vopI f ≡ true × allSF (FzD f) f ≡ true
+  -- the facts at the emission's frame sizes, given which functions are free (plan 0.111)
+  module V (free : EntryId → Bool) where
+    open Once.LinCore.VCode.Compile.Emit.Emit.Prog fmt ldConst k ro free using (frOf)
 
-  pv-one : ∀ f → Shape f → Pv f
-  pv-one f (cl , uq , tg , cs , ai) =
-    Col.V.validF-of ldConst k ro f (fixAll f) cl uq tg , cs , ai , Gen.Fz.fz-ok ldConst k ro (VFun.name f) (bufOf f) (frOf f) (colOf f) f
+    -- (EmitStepSim's `FzD`, spelled out)
+    FzD : VFun ℕ → VIns ℕ → VCode ℕ → Bool
+    FzD f = Once.LinCore.VCode.Emit.Joint.FuseCheck.fzDeadI fmt {FS} ldConst k ro (VFun.name f) (bufOf f) (frOf f) (colOf f) (usesF f)
+              (lookupL (livesF f)) (paramsOf (VFun.blocks f))
 
-  -- ★★ `pv` over the program
-  pv-of : All Shape VP → All Pv VP
-  pv-of = Data.List.Relation.Unary.All.map (λ {f} → pv-one f)
+    -- ★ `pv`'s conjuncts, per function (as `ImageFacts` states them)
+    Pv : VFun ℕ → Set
+    Pv f = validF f ≡ true × callsF VP f ≡ true × allIF vopI f ≡ true × allSF (FzD f) f ≡ true
+
+    pv-one : ∀ f → Shape f → Pv f
+    pv-one f (cl , uq , tg , cs , ai) =
+      Col.V.validF-of ldConst k ro f (fixAll f) cl uq tg , cs , ai , Gen.Fz.fz-ok ldConst k ro (VFun.name f) (bufOf f) (frOf f) (colOf f) f
+
+    -- ★★ `pv` over the program
+    pv-of : All Shape VP → All Pv VP
+    pv-of = Data.List.Relation.Unary.All.map (λ {f} → pv-one f)

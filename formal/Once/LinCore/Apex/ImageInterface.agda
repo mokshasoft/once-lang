@@ -45,6 +45,7 @@ open import Once.Compile.Main using (EffUU)
 open import Once.Compile.Source using (CompiledSrc)
 open import Once.Adequacy.RewriteOwned using (Named)
 import Once.Adequacy.ArchCorrectness.FlatCore.RunContext
+import Once.CCC.Machine.LeafPoints
 import Once.LinCore.Bridge.Program.Build
 import Once.LinCore.Compile.ImageAndFile
 import Once.LinCore.Resources.StackBound

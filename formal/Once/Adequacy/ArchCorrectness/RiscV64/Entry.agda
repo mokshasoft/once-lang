@@ -34,17 +34,18 @@ open import Data.List.Base using (List)
 import Once.Denotation.Program
 open import Once.IR.Semantics.Trace using (Interp; module Interp)
 open Interp using (sig)
+import Once.Adequacy.CPU.RiscV64.ABIMachine
+import Once.Adequacy.CPU.Implements
 module Once.Adequacy.ArchCorrectness.RiscV64.Entry (o : CanonicalName)
   -- Plan 0.105: the interpretation the program runs against.
   (ι : Interp)
+  (callees : Once.Adequacy.CPU.RiscV64.ABIMachine.Callees) (implements : Once.Adequacy.CPU.Implements.Implements ι callees)
   -- Plan 0.65: the resource bounds, as PARAMETERS threaded from the apex (D087),
   -- symmetric with x86-64. G3 (2026-08-17) is where they finally get CONSUMED:
   -- until the simulation was whole-cloth nothing below had asked for them, and
   -- three of the twelve were all that had been written down. (The three room
   -- bounds left with plan 0.123 A.4 step 5: the checks and their budget.)
-  -- (D765: `AddrNoWrap` and `LitFits.lit-fits`, then — continued — `LitFits.tag-fits`
-  -- and `SlotAddrNoWrap` went: theorems of the run and the correspondence.)
-  (riscv64-reg-range : RBr.RegRange o ι) where
+  where
 
 import Once.CCC.Machine.SMCore
 open import Data.Nat.Base using (ℕ)
@@ -83,6 +84,9 @@ open FrameSemantics using (frame-base)
 open import Data.Unit.Base using (tt)
 open import Data.Nat.Base using (_+_; _*_; _<_; z≤n; s≤s; suc; zero)
 open import Data.Nat.Properties using (+-comm; +-assoc; ≤-refl; ≤-reflexive; m≤m+n; *-cancelʳ-≡; +-cancelˡ-≡; +-monoʳ-<; *-monoˡ-<; m<m+n)
+open import Once.Memory.RuntimeContract using (HostContract; module HostContract)
+open import Once.Spec.ABI using (module Convention)
+open import Once.Target.RiscV64.ABI using (lp64-riscv64)
 -- D100: the assembler's precondition (distinct emitted local labels), threaded
 -- into this arch's `loader-faithful` axiom.
 import Once.CCC.Target.RiscV64.Semantics as RS
@@ -115,7 +119,10 @@ open import Once.Memory.StackSlots using (stack-addr)
 -- one irreducible loader fact: the `sp` we are handed lies in the stack region.
 ------------------------------------------------------------------------
 postulate
-  stack-top-in-stack : InStack RS.stack-top
+  host : HostContract InStack (Convention.sp-align-words lp64-riscv64 * Convention.word-bytes lp64-riscv64) RS.stack-top
+
+stack-top-in-stack : InStack RS.stack-top
+stack-top-in-stack = HostContract.top-in-stack host
 
 entry-frame-riscv64 : FrameSemantics.Frame rv64-frame-semantics
 entry-frame-riscv64 = stack-addr RS.stack-top stack-top-in-stack , 0
@@ -123,13 +130,13 @@ entry-frame-riscv64 = stack-addr RS.stack-top stack-top-in-stack , 0
 -- the entry state (`FlatFromObs`'s, `Interface.start-at`): outside every frame, nothing in its
 -- heap or log, every register the tag filler (D074)
 entry-regs : Once.CCC.Machine.SMCore.Registers rv64-frame-semantics
-entry-regs = Once.CCC.Machine.SMCore.mkRegs (Once.CCC.Machine.SMCore.SV-Tag 0) (Once.CCC.Machine.SMCore.SV-Tag 0) (λ _ → Once.CCC.Machine.SMCore.SV-Tag 0) (λ _ → false)
+entry-regs = Once.CCC.Machine.SMCore.mkRegs (Once.CCC.Machine.SMCore.SV-Tag 0) (Once.CCC.Machine.SMCore.SV-Tag 0) (λ _ → Once.CCC.Machine.SMCore.SV-Tag 0) (λ _ → false) false false
 
 entry-alloc : ℕ → Once.CCC.Machine.SMCore.AllocState {rv64-frame-semantics}
 entry-alloc slots = Once.CCC.Machine.SMCore.mkAllocState entry-frame-riscv64 [] slots 0 1 (λ _ → 0) (λ _ → false)
 
 entry-s : Once.CCC.Machine.SMCore.LocState rv64-frame-semantics
-entry-s = Once.CCC.Machine.SMCore.mkLocState entry-regs (λ _ _ → nothing) (λ _ → nothing) false [] false false
+entry-s = Once.CCC.Machine.SMCore.mkLocState entry-regs (λ _ _ → nothing) (λ _ → nothing) false [] false false (λ _ → false)
 
 start-flat : FlatMachine.FlatState {rv64-frame-semantics}
 start-flat = FlatMachine.mkFlat {rv64-frame-semantics} entry-s (entry-alloc 0) 0
@@ -150,9 +157,9 @@ asR = arch-semantics
 ------------------------------------------------------------------------
 open import Once.Adequacy.ArchCorrectness.RiscV64.ConcFlatSim o
   rv64-frame-semantics refl refl refl (λ si → refl) refl
-  (RBr.frame-range o ι) riscv64-reg-range
+  (RBr.frame-range o ι) (RBr.in-stack o ι) refl refl
   (RBr.tag-fits o ι) (RBr.lit-fits o ι)
-  (RBr.float-fits o ι)
+  (RBr.float-fits o ι) callees implements
   using (module EE; module FlatSimulation)
 open EE.RunContext′ using (EntryLike)
 open FlatSimulation using ()
@@ -211,6 +218,8 @@ entry-view cprog = record
   ; base-front = m<m+n RS.heap-base (s≤s z≤n)
   ; front-lim  = λ ()
   ; lim-lo     = λ ()
+  ; front-slotted = 65 , refl
+  ; dom-slotted   = λ {hl} _ → suc (heap-offset hl) , refl
   }
   where
     rec-above : ∀ {hl : HeapLocation} → RecDom hl → RS.heap-base < RS.heap-base + slot-to-disp (heap-offset hl)
@@ -248,7 +257,7 @@ entry-corr : ∀ (prog : AbstractTrace)
                           start-flat RS.initState
 entry-corr prog = record
   { dataCorr = record
-      { gp-eq = λ _ _ () ; in1-eq = refl ; out-eq = refl
+      { gp-eq = λ _ _ () ; in1-eq = λ () ; out-eq = λ ()
       ; clos-eq = refl
       ; halt-eq = refl
       -- initState's `sp` IS the entry frame's base — TRUE only since the model
@@ -264,6 +273,7 @@ entry-corr prog = record
       ; stack-eq = ≤-reflexive (sym entry-frame-base) , (λ _ _ _ ()) , tt
       -- D488: the limit is not set before the start
       ; lim-eq = λ ()
+      ; rdead-def = λ _ ()
       }
   ; pc-off = refl
   -- NOTHING IS OWED AT ENTRY (D093): the ghost return stack starts empty.
@@ -296,6 +306,8 @@ entry-like B = refl , refl , refl , refl , refl
              , no-ptr
              , refl
              , no-lit
+             -- the Host's stack pointer is aligned (D772) (plan 0.111 S4)
+             , HostContract.top-aligned host
   where
     no-ptr : ∀ (r : AbstractReg) (loc : _) → readReg (regs entry-s) r ≡ SV-Ptr loc → _
     no-ptr Input1  loc ()

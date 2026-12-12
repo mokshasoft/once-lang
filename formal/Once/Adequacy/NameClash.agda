@@ -126,23 +126,22 @@ namesDistinct-sound names eq =
   invert (subst (Reflects (AllPairs _≢_ names)) eq (proof (allPairs? (λ x y → ¬? (x ≟ y)) names)))
 
 ------------------------------------------------------------------------
--- Lift distinct+valid NAMES to distinct SYMBOLS via the proven encoding
+-- Lift distinct NAMES to distinct SYMBOLS via the proven encoding
 -- injectivity (`once-symbol-own-≢`).
 ------------------------------------------------------------------------
 
 allpairs-head : ∀ (x : String) (xs : List String)
-  → All (λ y → x ≢ y) xs → ValidName x → All ValidName xs
+  → All (λ y → x ≢ y) xs
   → All (λ s → once-symbol-own x ≢ s) (map once-symbol-own xs)
-allpairs-head x []       []          vx []          = []
-allpairs-head x (y ∷ ys) (x≢y ∷ rest) vx (vy ∷ vys) =
-  once-symbol-own-≢ x y vx vy x≢y ∷ allpairs-head x ys rest vx vys
+allpairs-head x []       []           = []
+allpairs-head x (y ∷ ys) (x≢y ∷ rest) =
+  once-symbol-own-≢ x y x≢y ∷ allpairs-head x ys rest
 
 map-allpairs-own : ∀ (names : List String)
-  → AllPairs _≢_ names → All ValidName names
+  → AllPairs _≢_ names
   → AllPairs _≢_ (map once-symbol-own names)
-map-allpairs-own []       []        []          = []
-map-allpairs-own (x ∷ xs) (px ∷ ap) (vx ∷ vxs) =
-  allpairs-head x xs px vx vxs ∷ map-allpairs-own xs ap vxs
+map-allpairs-own []       []        = []
+map-allpairs-own (x ∷ xs) (px ∷ ap) = allpairs-head x xs px ∷ map-allpairs-own xs ap
 
 ------------------------------------------------------------------------
 -- Distinctness OF THE REAL CODEGEN OUTPUT (`C.moduleSyms`, defined in
@@ -253,8 +252,7 @@ program-no-clash (resolved (mkModule ds) is)
 ...   | inj₂ cfs =
         subst (AllPairs _≢_) (sym bridge)
           (map-allpairs-own (emittedNames (funsOf es))
-            (namesDistinct-sound  _ (∧-elimˡ guard))
-            (allValidNameB-sound _ (∧-elimʳ guard)))
+            (namesDistinct-sound  _ (∧-elimˡ guard)))
       where
         guard : (namesDistinct (emittedNames (funsOf es)) ∧ allValidNameB (emittedNames (funsOf es))) ≡ true
         guard = guard-true (thenExtract (sigsAdjacent ds nothing) (extractFunctions-go (sigsFirst ds is) nothing)) efeq

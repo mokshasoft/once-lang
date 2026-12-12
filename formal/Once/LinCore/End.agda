@@ -56,6 +56,7 @@ open import Once.LinCore.Image.NoCellPart fmt ans bw using (sub-nc; comp-nc; blo
 open import Once.LinCore.Machine.OpStep fmt ans bw using (evsOf)
 open import Once.LinCore.RunWord fmt ans bw using (module RunW)
 open import Once.LinCore.WordStep fmt ans bw using (module StepR)
+open import Once.LinCore.OpStep fmt ans bw using (SlotApart)
 open import Once.LinCore.Start fmt ans bw using (module StartR)
 open import Once.LinCore.Apex.Lowered fmt ans bw using (Final; f-end; f-halt)
 import Once.LinCore.Apex.Lowered
@@ -113,10 +114,10 @@ module EndR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   module _ (ld : ∀ {b} (v : Lit b) (fs : FlatState)
                  → FlatMachine.flat-exec-instr {FS} (ldConst v) image fs
                    ≡ record fs { floc = record (floc fs) { regs = writeReg (LocState.regs (floc fs)) Output (wordOf (lit v)) } ; fpc = Data.Nat.suc (fpc fs) })
-           (entry-frame : FrameSemantics.Frame FS) (entry-regs : Registers FS) where
+           (ap : SlotApart {FS} image) (entry-frame : FrameSemantics.Frame FS) (entry-regs : Registers FS) where
     open RunW {FS} ds f ldConst ld-nl wordOf using (AgreesAll; from-start)
     open StepR {FS} ds f ldConst ld-nl wordOf using (module Theorem)
-    open Theorem ld using (Lands)
+    open Theorem ld ap using (Lands)
     open StartR {FS} ds f ldConst ld-nl wordOf entry-frame entry-regs using (start-fs)
 
     -- how the run's end left the machine: by the start's way out, it has left
@@ -128,7 +129,7 @@ module EndR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
          → (run : StepsI main []ʳ start 1 t c′ r′ m′ n′) → AgreesAll [] run → (fin : Final c′ r′)
          → Σ ℕ λ N → Σ FlatState λ fs′ → FlatSteps image N start-fs fs′
              × LocState.halted (floc fs′) ≡ true × LocState.ev-log (floc fs′) ≡ evsOf t × EndLeft fin fs′
-    ends {t = t} {c′ = c′} {r′} {m′} {n′} run ag fin = fin-case fin (from-start ld entry-frame entry-regs run ag)
+    ends {t = t} {c′ = c′} {r′} {m′} {n′} run ag fin = fin-case fin (from-start ld ap entry-frame entry-regs run ag)
       where
         fin-case : (fn : Final c′ r′) → Lands (evsOf t) c′ r′ m′ n′ start-fs
                  → Σ ℕ λ N → Σ FlatState λ fs′ → FlatSteps image N start-fs fs′

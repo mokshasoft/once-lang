@@ -41,7 +41,7 @@ open import Once.LinCore.VCode.Emit.StraightPost fmt {FS} using (module P)
 open FlatMachine {FS} using (FlatState; module FlatState; flat-step-straight; straight-at)
 open FlatState using (floc; falloc; fpc)
 open MemOps {FS} using (readLoc; writeLocToStack)
-open AbstractExec {FS} using (load-src; reg-guard; src-rd)
+open AbstractExec {FS} using (load-src; reg-guard; src-rd; store-place)
 open ExecFinal {FS} using (exec-load-with-value)
 
 -- ★ an instruction into `Output` alone: its word and allocator read off the allocator
@@ -72,9 +72,11 @@ module OutStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
   open P ldConst k ro B col using (Post; module Post; FitsC; module At; rd-regs)
 
   -- ★ `put d`: the `Output` word into `d`'s location
+  -- (D769: `Output`'s bit set — the load and the store read it)
   put-core : ∀ d m fs → MemRel B m fs → LocState.halted (floc fs) ≡ false → FitsC (col d) fs
+           → Registers.out-ok (LocState.regs (floc fs)) ≡ true
            → Post m fs (runS (put d) fs) d (readReg (LocState.regs (floc fs)) Output)
-  put-core d m fs R h Fd = go (col d <ᵇ k) refl
+  put-core d m fs R h Fd oo = go (col d <ᵇ k) refl
     where
       s₀ = floc fs
       rg = LocState.regs s₀
@@ -87,12 +89,13 @@ module OutStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
       go true ed =
         subst (λ b′ → Post m fs (if b′ then fs else flat-step-straight (instr-load (s-reg Output) (Gp cd)) fs) d w) (sym h)
           (subst (λ Y → Post m fs (record fs { floc = reg-guard Y s₀ (load-src (s-reg Output) (Gp cd) s₀ al) ; fpc = suc (fpc fs) }) d w)
-                 (sym (proj₁ Fd ed))
+                 (sym (trans (cong (λ o → o Data.Bool.∧ (cd <ᵇ FrameSemantics.fs-gp FS)) oo) (proj₁ Fd ed)))
                  (postGp w refl ed (suc (fpc fs))))
       go false ed =
         subst (λ b′ → Post m fs (if b′ then fs else flat-step-straight (store-at-slot jd) fs) d w) (sym h)
           (subst (λ G → Post m fs (straight-at G (store-at-slot jd) fs) d w) (sym (proj₂ Fd ed))
-                 (postSl rg refl refl w refl ed (suc (fpc fs))))
+                 (subst (λ o → Post m fs (record fs { floc = reg-guard (o Data.Bool.∧ true) s₀ (store-place Output (p-slot jd) s₀ al) ; fpc = suc (fpc fs) }) d w)
+                        (sym oo) (postSl rg refl refl w refl ed (suc (fpc fs)))))
 
   -- ★ the VCode machine's `Output` instruction
   run-out : ∀ {i} (O : OutI i) m → run i m ≡ mem (record (Mem.loc m) { regs = writeReg (LocState.regs (Mem.loc m)) Output (OutI.o-word O (Mem.alloc m)) }) (OutI.o-al O (Mem.alloc m))
@@ -130,7 +133,7 @@ module OutStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
                               (trans (MemRel.pub R l pl) (sym (rd-regs s₀ _ l))) }
       F₁ : FitsC (col d) fs₁
       F₁ = fr , λ e → trans (cong (λ n → suc (B + col d) <ᵇ n) (OutI.o-slots O al)) (fsl e)
-      P₁ = put-core d m₁ fs₁ R₁ h F₁
+      P₁ = put-core d m₁ fs₁ R₁ h F₁ refl
       same : ∀ c → rdC fs₁ c ≡ rdC fs c
       same c = cong (λ f → if c <ᵇ k then (if reg-ok rg (Gp c) then just (readReg rg (Gp c)) else nothing)
                            else readLoc s₀ (AtStack f (suc (B + c)))) cur-eq

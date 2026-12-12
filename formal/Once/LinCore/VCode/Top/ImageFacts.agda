@@ -48,11 +48,11 @@ module Once.LinCore.VCode.Top.ImageFacts {o : CanonicalName} {B : Backend} (A : 
 -- ★★ the compiled program's `--vcode` image facts, from the symbol invariants alone; at main's budget and
 -- the image past its start (`VCode.Image.Facts`'s)
 factsT : Once.LinCore.ImageSyms.Inv.SymInv (fs-numerics (ArchSim.FS A)) (fs-ffi (ArchSim.FS A)) bw {(ArchSim.FS A)} (Once.LinCore.VCode.Apex.Image.bsV A tbl ir bf)
-           (Once.LinCore.VCode.Compile.Emit.Emit.frOf (fs-numerics (ArchSim.FS A)) Once.LinCore.Compile.Loader.ldConst k (Backend.reg-ops B) (Once.LinCore.VCode.Image.Facts.IP.mainV A tbl ir bf k))
-           (Once.LinCore.VCode.Image.EveryInstruction.Forms.tailOf (fs-numerics (ArchSim.FS A)) {(ArchSim.FS A)} Once.LinCore.Compile.Loader.ldConst k (Backend.reg-ops B) (Once.LinCore.VCode.Image.Facts.IP.mainV A tbl ir bf k) (Once.LinCore.VCode.Image.Facts.IP.VP A tbl ir bf k))
+           (Once.LinCore.VCode.Compile.Emit.Emit.Prog.frOf (fs-numerics (ArchSim.FS A)) Once.LinCore.Compile.Loader.ldConst k (Backend.reg-ops B) (Once.LinCore.VCode.Image.Facts.IP.free A tbl ir bf k) (Once.LinCore.VCode.Image.Facts.IP.mainV A tbl ir bf k))
+           (Once.LinCore.VCode.Image.EveryInstruction.Forms.tailOf (fs-numerics (ArchSim.FS A)) {(ArchSim.FS A)} Once.LinCore.Compile.Loader.ldConst k (Backend.reg-ops B) (Once.LinCore.VCode.Image.Facts.IP.free A tbl ir bf k) (Once.LinCore.VCode.Image.Facts.IP.mainV A tbl ir bf k) (Once.LinCore.VCode.Image.Facts.IP.VP A tbl ir bf k))
        → ImgFactsV A tbl ir bf (Once.LinCore.VCode.Apex.Image.imageV A tbl ir bf k)
-           (Once.LinCore.VCode.Compile.Emit.Emit.frOf (fs-numerics (ArchSim.FS A)) Once.LinCore.Compile.Loader.ldConst k (Backend.reg-ops B) (Once.LinCore.VCode.Image.Facts.IP.mainV A tbl ir bf k))
-           (Once.LinCore.VCode.Image.EveryInstruction.Forms.tailOf (fs-numerics (ArchSim.FS A)) {(ArchSim.FS A)} Once.LinCore.Compile.Loader.ldConst k (Backend.reg-ops B) (Once.LinCore.VCode.Image.Facts.IP.mainV A tbl ir bf k) (Once.LinCore.VCode.Image.Facts.IP.VP A tbl ir bf k))
+           (Once.LinCore.VCode.Compile.Emit.Emit.Prog.frOf (fs-numerics (ArchSim.FS A)) Once.LinCore.Compile.Loader.ldConst k (Backend.reg-ops B) (Once.LinCore.VCode.Image.Facts.IP.free A tbl ir bf k) (Once.LinCore.VCode.Image.Facts.IP.mainV A tbl ir bf k))
+           (Once.LinCore.VCode.Image.EveryInstruction.Forms.tailOf (fs-numerics (ArchSim.FS A)) {(ArchSim.FS A)} Once.LinCore.Compile.Loader.ldConst k (Backend.reg-ops B) (Once.LinCore.VCode.Image.Facts.IP.free A tbl ir bf k) (Once.LinCore.VCode.Image.Facts.IP.mainV A tbl ir bf k) (Once.LinCore.VCode.Image.Facts.IP.VP A tbl ir bf k))
 factsT = Once.LinCore.VCode.Image.Facts.factsV A tbl ir bf k
   -- (O1) every key's code shaped, at the compiler's evidence
   (Once.LinCore.VCode.Top.Obligations.G.ls o (ArchSim.FS A) (ArchSim.slot-size A) (ArchSim.word-eq A)

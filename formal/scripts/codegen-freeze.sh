@@ -226,7 +226,8 @@ case "${1:-}" in
       <(awk '{print $1"|"$2"|"$3, $4, $5, $6, $7}' "$old" | LC_ALL=C sort) \
       <(awk '{print $1"|"$2"|"$3, $4, $5, $6, $7}' "$WORK/record" | LC_ALL=C sort) \
       | awk '$2 != $6 || $5 != $9 { split($1, k, "|"); printf "  %s %s %s: %s %s %s %s -> %s %s %s %s\n", k[1], k[2], k[3], substr($2,1,12), $3, $4, $5, substr($6,1,12), $7, $8, $9 }' \
-      | tee "$WORK/changed" | head -200
+      > "$WORK/changed"
+    head -200 "$WORK/changed"
     n=$(wc -l < "$WORK/changed"); [ "$n" -gt 200 ] && echo "  ... $n lines in all"
     echo "== per target x setting totals of the changed builds (instrs, text): before -> after"
     awk '{ k = $2 " " $3; if ($5 ~ /^[0-9]+$/) bi[k] += $5; if ($6 ~ /^[0-9]+$/) bt[k] += $6;

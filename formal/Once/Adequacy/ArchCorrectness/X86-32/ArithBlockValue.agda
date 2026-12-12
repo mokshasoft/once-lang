@@ -119,12 +119,14 @@ enc-fitsN hv NFloat v = refl
 ------------------------------------------------------------------------
 module _ {hv : HeapView} (prog : AbstractTrace) (fs : FlatState) (s : X.State)
          (r : RunLow prog fs) (cc : CompiledCorr hv prog fs s) (n : ℕ)
-         (room₀ : hfront hv + (20 + 4 * n) ≤ xrreg s esp) where
+         (room₀ : hfront hv + (20 + 4 * n) ≤ xrreg s esp)
+         -- D769: the SigOp's gate checked `Input1`'s bit (`gate-io`)
+         (io : reg-ok (regs (floc fs)) Input1 ≡ true) where
 
   private
     ls = floc fs
     ecx≡ : xrreg s ecx ≡ enc-sv hv (readReg (regs ls) Input1)
-    ecx≡ = FlatCorr.in1-eq (dataCorr cc)
+    ecx≡ = FlatCorr.in1-eq (dataCorr cc) io
 
     below : ∀ {x} → x < hfront hv → x < xrreg s esp ∸ 20 ∸ 4 * n
     below lt = <-≤-trans lt (subst (hfront hv ≤_) (sym (∸-+-assoc (xrreg s esp) 20 (4 * n)))
@@ -175,7 +177,7 @@ module _ {hv : HeapView} (prog : AbstractTrace) (fs : FlatState) (s : X.State)
         cell = leaf-at P (AtStack f j) ls a dT
         win = C.FlatCorrespondence.range-win (live-frames (falloc fs)) _ f j k
                 (subst (k <_) (sym (tsize-shape (shape-pair l r′))) (off-lt P)) g
-        sar = C.FlatCorrespondence.stack-arg-read k f j _ (dataCorr cc) in1 win cell
+        sar = C.FlatCorrespondence.stack-arg-read k f j _ (dataCorr cc) io in1 win cell
         addr : xrreg s ecx + 4 * k ≡ xrreg s ecx + k * 4
         addr = cong (xrreg s ecx +_) (*-comm 4 k)
         val = trans (cong (X.readMem (X.State.memory s)) addr)
@@ -225,10 +227,21 @@ private
   ∧-l true b _ = refl
   ∧-l false b ()
 
+  ∧-r : ∀ a b → (a Data.Bool.∧ b) ≡ true → b ≡ true
+  ∧-r true b e = e
+  ∧-r false b ()
+
 gate-in : ∀ prog fs {A B} (si : SigOpInfo A B) → RunLow prog fs → LocState.halted (floc fs) ≡ false
         → fetch prog (fpc fs) ≡ just (instr-sigop si)
         → range-ok (live-frames (falloc fs)) (arg-words (baseA si)) (readReg (regs (floc fs)) Input1) ≡ true
-gate-in prog fs si r h ftq = ∧-l _ _ (sigop-gated prog fs si r h ftq)
+gate-in prog fs {B = B} si r h ftq = ∧-l _ _ (∧-r (AbstractExec.sigop-regs-ok {FS} B (floc fs)) _ (sigop-gated prog fs si r h ftq))
+
+-- D769: and its register half, `Input1` written (`sigop-regs-ok`)
+gate-io : ∀ prog fs {A B} (si : SigOpInfo A B) → RunLow prog fs → LocState.halted (floc fs) ≡ false
+        → fetch prog (fpc fs) ≡ just (instr-sigop si)
+        → reg-ok (regs (floc fs)) Input1 ≡ true
+gate-io prog fs {B = B} si r h ftq =
+  ∧-l _ _ (∧-l (AbstractExec.sigop-regs-ok {FS} B (floc fs)) _ (sigop-gated prog fs si r h ftq))
 
 ------------------------------------------------------------------------
 -- THE VALUE: the dispatch's `eax` is the SigOp's output.
@@ -240,9 +253,9 @@ value-int : ∀ {hv : HeapView} prog fs s {sh} (si : SigOpInfo (shape-as-type sh
           → hfront hv + (20 + 4 * required-scratch (normalize e)) ≤ xrreg s esp
           → xrreg (dispatch-arith val-x86-32 (emit-program (compile-abs (normalize e))) (required-scratch (normalize e)) s) eax
             ≡ enc-sv hv (exec-sigop-output si (floc fs))
-value-int {hv} prog fs s {sh} si e eq r int cc ftq h room₀ with sigop-decodes prog fs si r h ftq (internal-pure int)
+value-int {hv} prog fs s {sh} si e eq r int cc ftq h room₀ with sigop-decodes prog fs si r h ftq
 ... | a , d =
-  trans (AS.block-value-x86-32 e (fromM tn sh a) s (entry-leaves prog fs s r cc n room₀ (baseA si) (gate-in prog fs si r h ftq) d) ib)
+  trans (AS.block-value-x86-32 e (fromM tn sh a) s (entry-leaves prog fs s r cc n room₀ (gate-io prog fs si r h ftq) (baseA si) (gate-in prog fs si r h ftq) d) ib)
     (trans (cong (block-semM e tn) (toWord-fromM tn sh a))
       (trans (cong (λ t → block-semM e t a) (sym numerics-agree))
              (cong (enc-sv hv) (sym (AO.block-output si e eq (floc fs) d)))))
@@ -259,9 +272,9 @@ value-flt : ∀ {hv : HeapView} prog fs s {sh} (si : SigOpInfo (shape-as-type sh
           → hfront hv + (20 + 4 * required-scratch e) ≤ xrreg s esp
           → xrreg (dispatch-arith val-x86-32 (emit-program (compile-abs e)) (required-scratch e) s) eax
             ≡ enc-sv hv (exec-sigop-output si (floc fs))
-value-flt {hv} prog fs s {sh} si e eq r int cc ftq h room₀ with sigop-decodes prog fs si r h ftq (internal-pure int)
+value-flt {hv} prog fs s {sh} si e eq r int cc ftq h room₀ with sigop-decodes prog fs si r h ftq
 ... | a , d =
-  trans (AS.block-value-x86-32-flt e (fromM tn sh a) s (entry-leaves prog fs s r cc (required-scratch e) room₀ (baseA si) (gate-in prog fs si r h ftq) d))
+  trans (AS.block-value-x86-32-flt e (fromM tn sh a) s (entry-leaves prog fs s r cc (required-scratch e) room₀ (gate-io prog fs si r h ftq) (baseA si) (gate-in prog fs si r h ftq) d))
     (trans (cong (block-semM e tn) (toWord-fromM tn sh a))
       (trans (cong (λ t → block-semM e t a) (sym numerics-agree))
              (cong (enc-sv hv) (sym (AO.block-output-flt si e eq (floc fs) d)))))

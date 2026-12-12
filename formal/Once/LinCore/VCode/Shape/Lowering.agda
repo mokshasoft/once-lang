@@ -2008,9 +2008,9 @@ module Tp (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   goodR-all p h (g ∷ r) = ∧-i (h g) (goodR-all p h r)
 
   -- ★★ a function the builder made, from no blocks: its shape (under `CallH`), its returns
-  fun-ok : ∀ x ps (r : VCode ℕ × St) → Run (λ _ _ → ⊤) [] ps r → (CallH → Shape (mkFun x ps r)) × retF mr (mkFun x ps r) ≡ true
-  fun-ok x ps r (run R Ss ln fr ok) =
-    (λ ch → closed-of (mkFun x ps r) S bsc (GoodC.sc GC) , uq , tg , ∧-i (GoodC.cl GC ch) (goodR-all _ (λ g → GoodC.cl (proj₂ g) ch) gR) , ai)
+  fun-ok : ∀ w x ps (r : VCode ℕ × St) → Run (λ _ _ → ⊤) [] ps r → (CallH → Shape (mkFunW w x ps r)) × retF mr (mkFunW w x ps r) ≡ true
+  fun-ok w x ps r (run R Ss ln fr ok) =
+    (λ ch → closed-of (mkFunW w x ps r) S bsc (GoodC.sc GC) , uq , tg , ∧-i (GoodC.cl GC ch) (goodR-all _ (λ g → GoodC.cl (proj₂ g) ch) gR) , ai)
     , ∧-i (GoodC.rt GC) (goodR-all _ (λ g → GoodC.rt (proj₂ g)) gR)
     where
       bs = St.blks (proj₂ r)
@@ -2056,11 +2056,11 @@ module Tp (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   block-ok : ∀ {σ} j (κ : Key σ) e → mr ≡ just (wsz (BSig.cod σ))
            → (CallH → Shape (lowBlock j κ e)) × retF mr (lowBlock j κ e) ≡ true
   block-ok {bsig nothing A B} j κ e eq =
-    fun-ok (e-fn (nameOf j)) r₁ _ (blk-run κ e ([] ∥ₙ (r₁ ∷ [])) (proj₂ (freshN (wsz A) st₀)) r₁ eq
+    fun-ok 1 (e-fn (nameOf j)) r₁ _ (blk-run κ e ([] ∥ₙ (r₁ ∷ [])) (proj₂ (freshN (wsz A) st₀)) r₁ eq
                                       (tt , ((⊆-refl , len-freshV (wsz A) (St.fresh st₀)) , tt)))
     where r₁ = proj₁ (freshN (wsz A) st₀)
   block-ok {bsig (just E) A B} j κ e eq =
-    fun-ok (e-fn (nameOf j)) (r₁ ++ q₁) _
+    fun-ok 1 (e-fn (nameOf j)) (r₁ ++ q₁) _
       (blk-run κ e ((r₁ ∷ []) ∥ₙ (q₁ ∷ [])) (proj₂ (freshN (wsz A) (proj₂ (freshN (wsz E) st₀)))) (r₁ ++ q₁) eq
          (((⊆-l r₁ {q₁} ⊆-refl , len-freshV (wsz E) (St.fresh st₀)) , tt)
          , ((⊆-r r₁ {q₁} ⊆-refl , len-freshV (wsz A) (St.fresh (proj₂ (freshN (wsz E) st₀)))) , tt)))
@@ -2070,10 +2070,10 @@ module Tp (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
 
   -- ★★ main: any cell-free code from the start's names, its end the leave
   main-ok : ∀ x {T} (c : Codeᴵ (One ∷ [] ∣ One ∷ []) T) ev → NoCellC c
-          → (CallH → Shape (mkFun x [] (lowC (([] ∷ []) ∥ₙ ([] ∷ [])) c ev (λ _ σ → leave , σ) st₀)))
-            × retF mr (mkFun x [] (lowC (([] ∷ []) ∥ₙ ([] ∷ [])) c ev (λ _ σ → leave , σ) st₀)) ≡ true
+          → (CallH → Shape (mkFunW 0 x [] (lowC (([] ∷ []) ∥ₙ ([] ∷ [])) c ev (λ _ σ → leave , σ) st₀)))
+            × retF mr (mkFunW 0 x [] (lowC (([] ∷ []) ∥ₙ ([] ∷ [])) c ev (λ _ σ → leave , σ) st₀)) ≡ true
   main-ok x c ev nc =
-    fun-ok x [] _ (lowC-ok c (([] ∷ []) ∥ₙ ([] ∷ [])) ev _ st₀ nc (((⊆-[] , refl) , tt) , ((⊆-[] , refl) , tt)) ⊆-[] kleave-ok)
+    fun-ok 0 x [] _ (lowC-ok c (([] ∷ []) ∥ₙ ([] ∷ [])) ev _ st₀ nc (((⊆-[] , refl) , tt) , ((⊆-[] , refl) , tt)) ⊆-[] kleave-ok)
 
 ------------------------------------------------------------------------
 -- ★★★ THE OBLIGATIONS, each at its own return width
@@ -2096,11 +2096,11 @@ module Ob (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
 
   -- (O3), (O4): main, its code a variable (a user substitutes `ProgramV.mainV`'s, D700)
   mainSh : CallH → ∀ x {T} (c : Codeᴵ (One ∷ [] ∣ One ∷ []) T) ev → NoCellC c
-         → Shape (mkFun x [] (lowC (([] ∷ []) ∥ₙ ([] ∷ [])) c ev (λ _ σ → leave , σ) st₀))
+         → Shape (mkFunW 0 x [] (lowC (([] ∷ []) ∥ₙ ([] ∷ [])) c ev (λ _ σ → leave , σ) st₀))
   mainSh ch x c ev nc = proj₁ (Tp.main-ok U ncty ldConst k ro VP nothing x c ev nc) ch
 
   mainRet : ∀ x {T} (c : Codeᴵ (One ∷ [] ∣ One ∷ []) T) ev → NoCellC c
-          → retF nothing (mkFun x [] (lowC (([] ∷ []) ∥ₙ ([] ∷ [])) c ev (λ _ σ → leave , σ) st₀)) ≡ true
+          → retF nothing (mkFunW 0 x [] (lowC (([] ∷ []) ∥ₙ ([] ∷ [])) c ev (λ _ σ → leave , σ) st₀)) ≡ true
   mainRet x c ev nc = proj₂ (Tp.main-ok U ncty ldConst k ro VP nothing x c ev nc)
 
 ------------------------------------------------------------------------

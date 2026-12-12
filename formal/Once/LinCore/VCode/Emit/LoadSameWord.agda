@@ -38,7 +38,7 @@ open import Once.LinCore.VCode.Emit.StraightPost fmt {FS} using (∧-t; module P
 open FlatMachine {FS} using (FlatState; module FlatState; flat-step-straight; straight-at; gate-at)
 open import Once.CCC.Machine.InstrSlot using (src-slot)
 open FlatState using (floc; falloc; fpc)
-open AbstractExec {FS} using (load-src; reg-guard; src-rd)
+open AbstractExec {FS} using (load-src; reg-guard; src-rd-to)
 open ExecFinal {FS} using (exec-load-with-value)
 open import Once.LinCore.VCode.Emit.Stop fmt {FS} using (module Stopped)
 
@@ -59,7 +59,7 @@ module ValStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
   -- ★★ `into d src`, the source's load being `MV` on the flat machine, the VCode one's `Output` (its
   -- registers `rg′`) `MV` too
   val-core : ∀ src MV d m fsB rg′ → MemRel B m fsB → LocState.halted (floc fsB) ≡ false → FitsC (col d) fsB
-           → src-slot src ≡ nothing → src-rd src (floc fsB) ≡ true
+           → src-slot src ≡ nothing → (∀ dst → src-rd-to src dst (floc fsB) ≡ true)
            → (∀ dst → load-src src dst (floc fsB) (falloc fsB) ≡ exec-load-with-value dst MV (floc fsB))
            → Res (mem (exec-load-with-value Output MV (record (Mem.loc m) { regs = rg′ })) (Mem.alloc m)) fsB (runS (into d src) fsB) d
   val-core src MV d m fsB rg′ R h Fd nsl Hs ld = go (col d <ᵇ k) refl
@@ -101,13 +101,13 @@ module ValStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
         subst (λ b′ → Res (Mv MV) fsB (if b′ then fsB else flat-step-straight (instr-load src (Gp cd)) fsB) d) (sym h)
           (subst (λ o → Res (Mv MV) fsB (straight-at (gate-at o (instr-load src (Gp cd)) sB (falloc fsB)) (instr-load src (Gp cd)) fsB) d) (sym nsl)
           (subst (λ Y → Res (Mv MV) fsB (record fsB { floc = reg-guard Y sB (load-src src (Gp cd) sB (falloc fsB)) ; fpc = suc (fpc fsB) }) d)
-                 (sym (∧-t Hs (proj₁ Fd ed)))
+                 (sym (∧-t (Hs (Gp cd)) (proj₁ Fd ed)))
                  (subst (λ L → Res (Mv MV) fsB (record fsB { floc = L ; fpc = suc (fpc fsB) }) d) (sym (ld (Gp cd))) (fin-reg ed MV))))
       go false ed =
         subst (λ b′ → Res (Mv MV) fsB (if b′ then fsB else runS (store-at-slot jd ∷ []) (flat-step-straight (instr-load src Output) fsB)) d) (sym h)
           (subst (λ o → Res (Mv MV) fsB (runS (store-at-slot jd ∷ []) (straight-at (gate-at o (instr-load src Output) sB (falloc fsB)) (instr-load src Output) fsB)) d) (sym nsl)
           (subst (λ Y → Res (Mv MV) fsB (runS (store-at-slot jd ∷ []) (record fsB { floc = reg-guard Y sB (load-src src Output sB (falloc fsB)) ; fpc = suc (fpc fsB) })) d)
-                 (sym (∧-t Hs refl))
+                 (sym (∧-t (Hs Output) refl))
                  (subst (λ L → Res (Mv MV) fsB (runS (store-at-slot jd ∷ []) (record fsB { floc = L ; fpc = suc (fpc fsB) })) d) (sym (ld Output)) (fin-slot ed MV))))
 
   -- a `Res` from a state whose colours read as `fs`'s

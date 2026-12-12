@@ -74,6 +74,22 @@ module LeftPres {FS : FrameSemantics} where
   store-via-left (just loc) v s = writeLoc-left s loc v
   store-via-left nothing    v s = refl
 
+  -- D769: the record's loads and stores (a cleared bit, a forgotten word)
+  rec-load-left : ∀ dst k (ml : Maybe (ValueLocation FS)) s → lft (rec-load dst k ml s) ≡ lft s
+  rec-load-left dst k (just loc) s = go (readLoc s loc) (LocState.rdead s k)
+    where
+      go : ∀ mv d → lft (rec-load-value dst mv d s) ≡ lft s
+      go (just v) d     = refl
+      go nothing  true  = refl
+      go nothing  false = refl
+  rec-load-left dst k nothing    s = refl
+
+  rec-store-left : ∀ k (ml : Maybe (ValueLocation FS)) b v s → lft (rec-store k ml b v s) ≡ lft s
+  rec-store-left k ml true  v s = store-via-left ml v s
+  rec-store-left k (just (AtDynamic hl)) false v s = refl
+  rec-store-left k (just (AtStack _ _))  false v s = refl
+  rec-store-left k nothing               false v s = refl
+
   -- Plan 0.123 B.4 R1: the offset forms.
   load-at-left : ∀ k dst (ml : Maybe (ValueLocation FS)) s → lft (exec-load-at-resolved k dst ml s) ≡ lft s
   load-at-left k dst (just loc) s = load-with-left dst (readLoc s (offsetLoc loc k)) s
@@ -101,7 +117,7 @@ module LeftPres {FS : FrameSemantics} where
   src-left (s-reg _)          r s alloc = refl
   src-left (s-word (p-slot k))  r s alloc = load-with-left r (readLoc s (AtStack (current-frame alloc) k)) s
   src-left (s-word (p-at r′ k)) r s alloc = load-at-left k r (frame-gate alloc k (sv-as-loc (readReg (regs s) r′))) s
-  src-left (s-word (p-rec k))   r s alloc = load-via-left r (rec-gate alloc k) s
+  src-left (s-word (p-rec k))   r s alloc = rec-load-left r k (rec-gate alloc k) s
   src-left (s-addr-slot _)    r s alloc = refl
   src-left (s-addr-at r′ k)   r s alloc = addr-at-left r (AllocState.block-size alloc) k (heap-gate (sv-as-loc (readReg (regs s) r′))) s
   src-left (s-tag _)          r s alloc = refl
@@ -111,7 +127,7 @@ module LeftPres {FS : FrameSemantics} where
   place-left : ∀ r (pl : Place) s alloc → lft (store-place r pl s alloc) ≡ lft s
   place-left r (p-slot k)  s alloc = writeLoc-left s (AtStack (current-frame alloc) k) (readReg (regs s) r)
   place-left r (p-at r′ k) s alloc = store-at-left (live-size alloc) k (frame-gate alloc k (sv-as-loc (readReg (regs s) r′))) (readReg (regs s) r) s
-  place-left r (p-rec k)   s alloc = store-via-left (rec-gate alloc k) (readReg (regs s) r) s
+  place-left r (p-rec k)   s alloc = rec-store-left k (rec-gate alloc k) (reg-ok (regs s) r) (readReg (regs s) r) s
 
   -- THE LOOP leaves it alone if its body does (a fuel induction).
 
@@ -157,7 +173,7 @@ module LeftPres {FS : FrameSemantics} where
   do-test-left nothing  n prog fs = refl
 
   do-nz-left : ∀ (v : StoredValue FS) fs → flft (do-nz v fs) ≡ flft fs
-  do-nz-left (SV-Lit fits-int _)   fs = refl
+  do-nz-left (SV-Lit fits-int _)   fs = straight-keeps (λ t → flft t ≡ flft fs) (instr-reg-op out-nz) fs refl refl
   do-nz-left (SV-Lit fits-float _) fs = refl
   do-nz-left (SV-Tag _)            fs = refl
   do-nz-left (SV-Ptr _)            fs = refl
@@ -199,7 +215,7 @@ module LeftPres {FS : FrameSemantics} where
   flat-exec-instr-left (instr-ctrl (c-branch-tag-zero n))     _ prog fs =
     do-test-left (tag-test (flat-read-tag (falloc fs) (floc fs))) n prog fs
   flat-exec-instr-left instr-call-closure                     _ prog fs = do-call-sv-left prog (fclosure fs) fs
-  flat-exec-instr-left instr-save-closure-reg                 _ prog fs = refl
+  flat-exec-instr-left instr-save-closure-reg                 _ prog fs = save-keeps (λ t → flft t ≡ flft fs) (regRd (floc fs) Input1) fs refl refl
   flat-exec-instr-left (instr-sigop si)         lf prog fs = exec-abstract-left (instr-sigop si) lf (floc fs) (falloc fs)
   flat-exec-instr-left (instr-alloc-heap n)     lf prog fs = exec-abstract-left (instr-alloc-heap n) lf (floc fs) (falloc fs)
   flat-exec-instr-left (instr-reg-op out-nz)    lf prog fs = do-nz-left (readReg (regs (floc fs)) Output) fs
@@ -256,10 +272,27 @@ module FaultPres {FS : FrameSemantics} where
   load-via-fault dst (just loc) s h = load-with-fault dst (readLoc s loc) s h
   load-via-fault dst nothing    s ()
 
+  rec-load-fault : ∀ dst k (ml : Maybe (ValueLocation FS)) s → hlt (rec-load dst k ml s) ≡ false
+                 → flt (rec-load dst k ml s) ≡ flt s
+  rec-load-fault dst k (just loc) s h = go (readLoc s loc) (LocState.rdead s k) h
+    where
+      go : ∀ mv d → hlt (rec-load-value dst mv d s) ≡ false → flt (rec-load-value dst mv d s) ≡ flt s
+      go (just v) d     _ = refl
+      go nothing  true  _ = refl
+      go nothing  false ()
+  rec-load-fault dst k nothing    s ()
+
   store-via-fault : ∀ (ml : Maybe (ValueLocation FS)) v s → hlt (exec-store-via-resolved ml v s) ≡ false
                   → flt (exec-store-via-resolved ml v s) ≡ flt s
   store-via-fault (just loc) v s _ = writeLoc-fault s loc v
   store-via-fault nothing    v s ()
+
+  rec-store-fault : ∀ k (ml : Maybe (ValueLocation FS)) b v s → hlt (rec-store k ml b v s) ≡ false
+                  → flt (rec-store k ml b v s) ≡ flt s
+  rec-store-fault k ml true  v s h = store-via-fault ml v s h
+  rec-store-fault k (just (AtDynamic hl)) false v s _ = refl
+  rec-store-fault k (just (AtStack _ _))  false v s ()
+  rec-store-fault k nothing               false v s ()
 
   -- Plan 0.123 B.4 R1: the offset forms.
   load-at-fault : ∀ k dst (ml : Maybe (ValueLocation FS)) s → hlt (exec-load-at-resolved k dst ml s) ≡ false
@@ -293,7 +326,7 @@ module FaultPres {FS : FrameSemantics} where
   src-fault (s-reg _)          r s alloc _ = refl
   src-fault (s-word (p-slot k))  r s alloc h = load-with-fault r (readLoc s (AtStack (current-frame alloc) k)) s h
   src-fault (s-word (p-at r′ k)) r s alloc h = load-at-fault k r (frame-gate alloc k (sv-as-loc (readReg (regs s) r′))) s h
-  src-fault (s-word (p-rec k))   r s alloc h = load-via-fault r (rec-gate alloc k) s h
+  src-fault (s-word (p-rec k))   r s alloc h = rec-load-fault r k (rec-gate alloc k) s h
   src-fault (s-addr-slot _)    r s alloc _ = refl
   src-fault (s-addr-at r′ k)   r s alloc h = addr-at-fault r (AllocState.block-size alloc) k (heap-gate (sv-as-loc (readReg (regs s) r′))) s h
   src-fault (s-tag _)          r s alloc _ = refl
@@ -303,7 +336,7 @@ module FaultPres {FS : FrameSemantics} where
   place-fault : ∀ r (pl : Place) s alloc → hlt (store-place r pl s alloc) ≡ false → flt (store-place r pl s alloc) ≡ flt s
   place-fault r (p-slot k)  s alloc _ = writeLoc-fault s (AtStack (current-frame alloc) k) (readReg (regs s) r)
   place-fault r (p-at r′ k) s alloc h = store-at-fault (live-size alloc) k (frame-gate alloc k (sv-as-loc (readReg (regs s) r′))) (readReg (regs s) r) s h
-  place-fault r (p-rec k)   s alloc h = store-via-fault (rec-gate alloc k) (readReg (regs s) r) s h
+  place-fault r (p-rec k)   s alloc h = rec-store-fault k (rec-gate alloc k) (reg-ok (regs s) r) (readReg (regs s) r) s h
 
   -- D392: a Pure SigOp faults exactly when it halts, so one that does not halt
   -- does not fault either; D454 (d): nor does its window check (`g`), which
@@ -363,7 +396,7 @@ module FaultPres {FS : FrameSemantics} where
   do-test-fault nothing  n prog fs ()
 
   do-nz-fault : ∀ (v : StoredValue FS) fs → fhlt (do-nz v fs) ≡ false → fflt (do-nz v fs) ≡ fflt fs
-  do-nz-fault (SV-Lit fits-int _)   fs _ = refl
+  do-nz-fault (SV-Lit fits-int _)   fs h = straight-keeps (λ t → fhlt t ≡ false → fflt t ≡ fflt fs) (instr-reg-op out-nz) fs (λ _ → refl) (λ ()) h
   do-nz-fault (SV-Lit fits-float _) fs ()
   do-nz-fault (SV-Tag _)            fs ()
   do-nz-fault (SV-Ptr _)            fs ()
@@ -405,7 +438,7 @@ module FaultPres {FS : FrameSemantics} where
   flat-exec-instr-fault (instr-ctrl (c-branch-tag-zero n)) prog fs h =
     do-test-fault (tag-test (flat-read-tag (falloc fs) (floc fs))) n prog fs h
   flat-exec-instr-fault instr-call-closure                 prog fs h = do-call-sv-fault prog (fclosure fs) fs h
-  flat-exec-instr-fault instr-save-closure-reg             prog fs _ = refl
+  flat-exec-instr-fault instr-save-closure-reg             prog fs h = save-keeps (λ t → fhlt t ≡ false → fflt t ≡ fflt fs) (regRd (floc fs) Input1) fs (λ _ → refl) (λ ()) h
   flat-exec-instr-fault (instr-sigop si)         prog fs h = abs-fault (instr-sigop si) (floc fs) (falloc fs) h
   flat-exec-instr-fault (instr-alloc-heap n)     prog fs h = abs-fault (instr-alloc-heap n) (floc fs) (falloc fs) h
   flat-exec-instr-fault (instr-reg-op out-nz)    prog fs h = do-nz-fault (readReg (regs (floc fs)) Output) fs h

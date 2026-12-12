@@ -38,7 +38,8 @@ open import Once.Spec.Name using (CanonicalName)
 open import Once.CCC.Label using (Label; once; callee; sigop; LabelId; e-thunk; e-fn; labelSym; showLabelId; showPath; module LabelId)
 open LabelId using (idx; owner; path)
 open import Once.Target.Symbol using (showNat; once-symbol-path; once-prefix; join-us; mangle-component)
-open import Once.Target.SymbolInjective using (toList-showNat; charsInBase-all-digits; isDecDigit)
+open import Once.Target.SymbolInjective using (toList-showNat; charsInBase-all-digits)
+open import Once.Name.Chars using (isDecDigit)
 
 ------------------------------------------------------------------------
 -- The key

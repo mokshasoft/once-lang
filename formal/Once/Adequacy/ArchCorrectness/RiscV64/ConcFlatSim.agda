@@ -40,7 +40,7 @@ open import Once.CCC.Machine.SMCore using
   (AbstractTrace; instr-load; s-addr-slot; s-addr-at; s-tag; s-const; AbstractReg; instr-ctrl; c-ret; c-start; start-stack-words; instr-room; instr-sigop; module Room)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Target.RiscV64.Syntax using (slots)
-open import Once.Target.RiscV64.PhysReg using (sp; a0)
+open import Once.Target.RiscV64.PhysReg using (sp; a0; a1; t0)
 open import Once.Target.RiscV64.PhysReg using (Reg)
 open import Once.CCC.Target.RiscV64.AbstractToRiscV using (slot-to-disp)
 open import Data.Nat using (ℕ; suc; _+_; _<_; _≤_)
@@ -48,14 +48,25 @@ open import Once.Type using (fits-int; fits-float)
 open import Once.Spec.Float.Dyadic using (binary64)
 open import Once.Spec.Float.Decimal using (Decimal)
 open import Data.Integer.Base using (ℤ)
+import Data.Maybe.Relation.Unary.All
 open import Data.Maybe.Base using (just)
 
+open import Once.SigOp.Declared using (DeclaredIn)
+import Once.IR.Semantics.Trace
 import Data.List.Relation.Unary.All
 import Data.Bool
 import Once.SigOp.Info
 import Once.Arith.Machine.ThreeAddr
 import Once.CCC.Target.RiscV64.RegSigop
 open import Data.Product.Base using (Σ)
+import Once.Adequacy.CPU.RiscV64.ABIMachine
+import Once.Adequacy.CPU.Implements
+import Once.Memory.RuntimeContract
+import Once.CCC.Target.RiscV64.RuntimeParams
+import Once.Adequacy.ArchCorrectness.FlatCore.ExternalDeclared
+import Once.Adequacy.ArchCorrectness.FlatCore.ExternalEvent
+open import Once.CCC.FrameSemantics using (fs-numerics)
+open import Once.Target.Arch using (riscv64; arch-numerics)
 module Once.Adequacy.ArchCorrectness.RiscV64.ConcFlatSim
   (o : CanonicalName)
   (FS : FrameSemantics)
@@ -94,15 +105,11 @@ module Once.Adequacy.ArchCorrectness.RiscV64.ConcFlatSim
   -- (`CompiledCorrespondence.InSpace`), so this is all that is taken: a frame
   -- base is a word (`ResourceBounds.frame-range`, from the platform contract).
   (frame-range : ∀ (f : FrameSemantics.Frame FS) → FrameSemantics.frame-base FS f < RS.W.modulus)
-  -- …and the one VALUE fact, the Int word `out-nz` tests (`ResourceBounds.RegRange`).
-  (out-range : ∀ {hv : FCr.FlatCorrespondence.HeapView FS word-eq} (prog : AbstractTrace)
-                 (fs : FlatMachine.FlatState {FS}) (s : RS.State)
-             → RLr.RunLow o FS slot-size word-eq prog fs
-             → FSimr.CompiledCorrespondence.CompiledCorr o FS word-eq fmt-eq hv prog fs s
-             → Once.CCC.Machine.SMCore.LocState.halted (FlatMachine.FlatState.floc {FS} fs) ≡ Data.Bool.false
-             → FlatMachine.fetch {FS} prog (FlatMachine.FlatState.fpc {FS} fs)
-                 ≡ just (Once.CCC.Machine.SMCore.instr-reg-op Once.CCC.Machine.SMCore.out-nz)
-             → RS.readReg (RS.State.regs s) a0 < RS.W.modulus)
+  -- plan 0.111 S4 (c): a frame is in the stack's region, and aligned as the convention asks
+  (in-stack : ∀ f → FrameSemantics.frame-base FS f ≤ Once.Memory.RuntimeContract.RuntimeContract.stack-upper Once.CCC.Target.RiscV64.RuntimeParams.rv64-runtime)
+  (align-eq : suc (FrameSemantics.frame-align FS) ≡ 2)
+  -- …and its numerics are the target's
+  (num-eq : fs-numerics FS ≡ arch-numerics riscv64)
   (tag-fits : ∀ {hv : FCr.FlatCorrespondence.HeapView FS word-eq} (prog : AbstractTrace)
                 (fs : FlatMachine.FlatState {FS}) (s : RS.State) (n : ℕ) (r : AbstractReg)
             → RLr.RunLow o FS slot-size word-eq prog fs
@@ -124,6 +131,10 @@ module Once.Adequacy.ArchCorrectness.RiscV64.ConcFlatSim
               → FlatMachine.fetch {FS} prog (FlatMachine.FlatState.fpc {FS} fs)
                   ≡ just (instr-load (s-const fits-float v) r)
               → Once.CCC.Machine.SMCore.AbstractExec.lit-value {FS} fits-float v < RS.W.modulus)
+  -- plan 0.111 S3c (D769): the implementation's callees, and that they implement
+  -- the world this frame semantics runs in: an external call is the callee's.
+  (callees : Once.Adequacy.CPU.RiscV64.ABIMachine.Callees)
+  (implements : Once.Adequacy.CPU.Implements.Implements (FrameSemantics.fs-interp FS) callees)
   where
 
 open import Data.Nat using (ℕ; suc; _+_)
@@ -131,22 +142,26 @@ open import Data.Bool using (true; false)
 import Data.Bool
 import Data.Unit
 import Data.Nat
+import Data.Nat.Base
+import Once.Spec.Numerics
 import Data.Nat.Properties
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.List using (List)
 open import Data.Product.Base using (_×_; _,_; uncurry)
 open import Data.Maybe.Properties using (just-injective)
+open import Data.Product.Base using (proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality.Core using (refl; sym; trans; cong)
 
 open import Once.CCC.Target.RiscV64.Syntax using
   (Instr; label; ld; sd; add; sub; mul; sltu; addi; li; auipc; lla; lla-sym; mv; beq; bne; jal; jalr; j; ret; call; call-sym; nop; unimp; bgeu-fwd; local-1; bgeu-fwd2; local-2)
 import Once.CCC.Target.RiscV64.Semantics as R
-open import Once.CCC.Target.RiscV64.AbstractToRiscV using (compile-abstract; compile-trace)
+open import Once.CCC.Target.RiscV64.AbstractToRiscV using (compile-abstract; compile-trace; ext-move; sigop-code-int; sigop-code-ext)
+open import Once.CCC.Codegen.SigOpCall using (block-answer)
 open import Once.Adequacy.ArchCorrectness.RiscV64.RegRoles using (riscv64-roles)
 open import Once.Adequacy.ArchCorrectness.RiscV64.FlatComposition FS using
   (is-label?; skip-law; label-hit; label-miss; headView)
-open import Once.Adequacy.ArchCorrectness.RiscV64.StepLemmas using (execInstr-ld; jump-to-exec; land)
-open import Once.Adequacy.CPU.RiscV64 using (ev-riscv64; block-env; call-at-riscv64)
+open import Once.Adequacy.ArchCorrectness.RiscV64.StepLemmas using (fetch-exec; execInstr-ld; jump-to-exec; land)
+open import Once.Adequacy.CPU.RiscV64 using (ev-riscv64; block-env)
 import Once.Compile.Emit as Emit
 import Once.Adequacy.BlockTable as BT
 open import Once.Target.Backend using (file-table)
@@ -154,22 +169,31 @@ import Once.Arith.Backend.RiscV64.Emit as AE
 open import Once.Adequacy.CPU.RiscV64 using (block-env-hit; block-env-sound)
 open import Once.Adequacy.RewriteOwned using (BlockOf; is-block; block-not-in-memory)
 import Once.Adequacy.ArchCorrectness.RiscV64.ArithFrame as AF
+import Once.Adequacy.ArchCorrectness.RiscV64.ExternalCall as XCall
+open import Once.Adequacy.CPU.RiscV64.ABIMachine using (machine)
+open import Once.Target.RiscV64.ABI using (lp64-riscv64)
+open import Once.Adequacy.CPU.Callees using (module ImplCallees; callee-at)
+open import Once.Adequacy.ArchCorrectness.FlatCore.ExternalMeant FS machine lp64-riscv64 (arch-numerics riscv64) using (Meant)
+module XC = XCall o FS word-eq fmt-eq align-eq in-stack using (pre-at; external-call; external-held)
+import Once.Adequacy.ArchCorrectness.FlatCore.ExternalCodomain as Codomain
+import Once.Spec.Signature as S
+open import Once.IR.Semantics.Event using (toEvent)
 import Once.Adequacy.ArchCorrectness.RiscV64.ArithBlockValue o FS word-eq fmt-eq as ABV
 open import Once.Arith.Backend.XInstr.SpillBound using (SpillsWF; block-spills)
 open import Once.Arith.Backend.XInstr.CodeGen using (emit-program)
 open import Once.Arith.Machine.Compile using (compile-abs; required-scratch; normalize)
 open import Once.Arith.Machine.IR using (mk-block)
 open import Once.Arith.Type using (NInt; NFloat)
-open import Once.CCC.Codegen.StackDepth using (sigop-scratch; sigop-need)
+open import Once.CCC.Codegen.StackDepth using (sigop-scratch; sigop-need; call-words)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (role-sp; role-clos; role-heap; role-in1; role-out; role-gp)
-open import Data.Nat.Properties using (*-distribʳ-+; *-comm; m≤n+m; m+n≤o⇒n≤o; ≤-trans; +-monoʳ-≤)
+open import Data.Nat.Properties using (*-distribʳ-+; *-comm; m≤n+m; m+n≤o⇒n≤o; ≤-trans; +-monoʳ-≤; +-comm)
 open import Data.Nat using (_*_)
 open import Data.Empty using (⊥-elim)
+import Data.Empty
 open import Once.Arith.Machine.IR using (ArithBlock)
 open import Relation.Binary.PropositionalEquality.Core using (subst)
 open import Data.String.Base using (String)
 open import Data.Product.Base using (Σ)
-open import Once.Arith.Backend.CallAnswer using (answer-at)
 open import Once.CCC.Machine.SMCore using (LocState)
 open import Once.Adequacy.ArchCorrectness.ArithSimRiscV64 using (val-riscv64)
 open import Once.Arith.Backend.XInstr.Syntax using (XInstr)
@@ -184,39 +208,47 @@ import Once.Adequacy.ArchCorrectness.FlatCore.EventDispatch as Dispatch
 -- at a time — the only thing the generic engine needs from its definition.
 -- Identical to x86-64's, because the two `exec`s are written identically.
 ------------------------------------------------------------------------
+private
+  -- a running machine's `exec` is its step's, continued
+  exec-on : ∀ n prog s {m} → R.State.halted s ≡ false → R.step-not-halted prog s ≡ m → R.exec (suc n) prog s ≡ R.exec-cont n prog m
+  exec-on n prog s h e = trans (cong (λ b → Data.Bool.if b then just s else R.exec-cont n prog (R.step-not-halted prog s)) h) (cong (R.exec-cont n prog) e)
+
+  step-at : ∀ prog s {i m} → R.fetch prog (R.State.pc s) ≡ just i → R.execInstr prog s i ≡ m → R.step-not-halted prog s ≡ m
+  step-at prog s ftq e = trans (fetch-exec {prog} {s} ftq) e
+
+  off-end : ∀ prog s → R.fetch prog (R.State.pc s) ≡ nothing → R.step-not-halted prog s ≡ just (record s { halted = true })
+  off-end prog s e rewrite e = refl
+
 r-exec-zero : ∀ prog s → R.exec 0 prog s ≡ just s
 r-exec-zero prog s = refl
 
 r-exec-halted : ∀ n prog s → R.State.halted s ≡ true → R.exec (suc n) prog s ≡ just s
-r-exec-halted n prog s h rewrite h = refl
+r-exec-halted n prog s h = cong (λ b → Data.Bool.if b then just s else R.exec-cont n prog (R.step-not-halted prog s)) h
 
 -- past the end: the machine halts IN PLACE, so whatever `exec` lands on is halted
 r-exec-end : ∀ n prog s {s'} → R.State.halted s ≡ false
            → R.fetch prog (R.State.pc s) ≡ nothing
            → R.exec (suc n) prog s ≡ just s' → R.State.halted s' ≡ true
-r-exec-end n prog s {s'} h ftn eq =
-  sym (cong R.State.halted (just-injective (trans (sym step) eq)))
-  where step : R.exec (suc n) prog s ≡ just (record s { halted = true })
-        step rewrite h | ftn = refl
+r-exec-end n prog s h ftn eq = sym (cong R.State.halted (just-injective (trans (sym (exec-on n prog s h (off-end prog s ftn))) eq)))
 
 -- (`ins` rather than `j` for the fetched instruction: riscv64 HAS an
 -- instruction constructor called `j`.)
 r-exec-stuck : ∀ n prog s ins → R.State.halted s ≡ false
              → R.fetch prog (R.State.pc s) ≡ just ins
              → R.execInstr prog s ins ≡ nothing → R.exec (suc n) prog s ≡ nothing
-r-exec-stuck n prog s ins h ftq exn rewrite h | ftq | exn = refl
+r-exec-stuck n prog s ins h ftq exn = exec-on n prog s h (step-at prog s ftq exn)
 
 r-exec-step-halt : ∀ n prog s ins s₁ → R.State.halted s ≡ false
                  → R.fetch prog (R.State.pc s) ≡ just ins
                  → R.execInstr prog s ins ≡ just s₁ → R.State.halted s₁ ≡ true
                  → R.exec (suc n) prog s ≡ just s₁
-r-exec-step-halt n prog s ins s₁ h ftq exq h1 rewrite h | ftq | exq | h1 = refl
+r-exec-step-halt n prog s ins s₁ h ftq exq h1 = trans (exec-on n prog s h (step-at prog s ftq exq)) (cong (λ b → Data.Bool.if b then just s₁ else R.exec n prog s₁) h1)
 
 r-exec-step-run : ∀ n prog s ins s₁ → R.State.halted s ≡ false
                 → R.fetch prog (R.State.pc s) ≡ just ins
                 → R.execInstr prog s ins ≡ just s₁ → R.State.halted s₁ ≡ false
                 → R.exec (suc n) prog s ≡ R.exec n prog s₁
-r-exec-step-run n prog s ins s₁ h ftq exq h1 rewrite h | ftq | exq | h1 = refl
+r-exec-step-run n prog s ins s₁ h ftq exq h1 = trans (exec-on n prog s h (step-at prog s ftq exq)) (cong (λ b → Data.Bool.if b then just s₁ else R.exec n prog s₁) h1)
 
 ------------------------------------------------------------------------
 -- THE ONE ISA ENUMERATION the trace backbone needs: a step that leaves the
@@ -224,11 +256,13 @@ r-exec-step-run n prog s ins s₁ h ftq exq h1 rewrite h | ftq | exq | h1 = refl
 -- always halts. One clause per instruction; the `call-sym` case is the absurd
 -- one, ruled out by the halt clash.
 ------------------------------------------------------------------------
+private
+  t≢f : true ≡ false → Data.Empty.⊥
+  t≢f ()
+
 r-nonhalt-noncall : ∀ prog s ins {s₁} → R.execInstr prog s ins ≡ just s₁
                   → R.State.halted s₁ ≡ false → RTr.matchCall ins ≡ nothing
-r-nonhalt-noncall prog s (call-sym lbl) eq hnh
-  with trans (cong R.State.halted (just-injective eq)) hnh
-... | ()
+r-nonhalt-noncall prog s (call-sym lbl) eq hnh = ⊥-elim (t≢f (trans (cong R.State.halted (just-injective eq)) hnh))
 r-nonhalt-noncall prog s (ld _ _ _)   eq hnh = refl
 r-nonhalt-noncall prog s (sd _ _ _)   eq hnh = refl
 r-nonhalt-noncall prog s (add _ _ _)  eq hnh = refl
@@ -326,7 +360,24 @@ riscv64-arith-table prog env =
   Σ (List ArithBlock) (λ bs → Data.List.Relation.Unary.All.All (BT.SigNamed bs) prog
                                 × (env ≡ block-env (file-table AE.block-payload bs))
                                 × (∀ {A B} (si : SigOpInfo A B) k → External (sem si) → FlatMachine.fetch {FS} prog k ≡ just (instr-sigop si)
-                                     → env (once-symbol-path (SigOpInfo.name si)) ≡ nothing))
+                                     → (env (once-symbol-path (SigOpInfo.name si)) ≡ nothing) × DeclaredIn (Once.IR.Semantics.Trace.Interp.sig (FrameSemantics.fs-interp FS)) si))
+
+------------------------------------------------------------------------
+-- plan 0.111 S2.1 (D769): THE MOVES BEFORE AN EXTERNAL CALL, as the model runs
+-- them (`AbstractToRiscV.ext-move`): a block answer's destination into `a1`,
+-- then the argument into `a0` (`Once.Target.RiscV64.ABI.lp64-riscv64`).
+------------------------------------------------------------------------
+ext-pre-at : Data.Bool.Bool → R.State → R.State
+ext-pre-at = XC.pre-at
+
+ext-pre-riscv64 : ∀ {A B} → SigOpInfo A B → R.State → R.State
+ext-pre-riscv64 si = ext-pre-at (block-answer (SigOpInfo.conB si))
+
+ext-moves-at : ∀ d prog s → R.State.halted s ≡ Data.Bool.false
+             → EI.Moves FS Reg RTr.matchCall (R.execInstr prog) R.State.halted R.State.pc (ext-move d) s (ext-pre-at d s)
+ext-moves-at Data.Bool.true  prog s h =
+  EI.moves-one refl refl h (+-comm (R.State.pc s) 1) (EI.moves-one refl refl h (+-comm (R.State.pc s + 1) 1) EI.moves-none)
+ext-moves-at Data.Bool.false prog s h = EI.moves-one refl refl h (+-comm (R.State.pc s) 1) EI.moves-none
 
 riscv64-traceloop : EI.TraceLoop FS Reg riscv64-emitter riscv64-machine
 riscv64-traceloop = record
@@ -334,10 +385,16 @@ riscv64-traceloop = record
   ; matchCall = RTr.matchCall
   -- plan 0.105: an external call returns with the world's answer in `a0`, the
   -- world being the frame semantics' interpretation.
-  ; ret-call = RTr.ret-call (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-riscv64)
+  ; ret-call = RTr.ret-call-by callees
   ; dispatchArith = uncurry (dispatch-arith val-riscv64)
-  ; ev-arch = ev-riscv64 ; ArithTable = riscv64-arith-table
-  ; sigop-call = call-sym ; sigop-lowering = λ _ → refl ; sigop-matchCall = λ _ → refl
+  ; ev-arch = ev-riscv64 callees ; ArithTable = riscv64-arith-table
+  ; sigop-call = call-sym
+  ; sigop-lowering = λ si int → sigop-code-int int (block-answer (SigOpInfo.conB si)) (once-symbol-path (SigOpInfo.name si))
+  ; ext-setup = λ si → ext-move (block-answer (SigOpInfo.conB si))
+  ; ext-pre = ext-pre-riscv64
+  ; sigop-lowering-ext = λ si ext → sigop-code-ext ext (block-answer (SigOpInfo.conB si)) (once-symbol-path (SigOpInfo.name si))
+  ; ext-moves = λ si prog s h → ext-moves-at (block-answer (SigOpInfo.conB si)) prog s h
+  ; sigop-matchCall = λ _ → refl
   ; leave-lowering = refl
   ; nonhalt-noncall = r-nonhalt-noncall
   }
@@ -400,7 +457,7 @@ module FlatSimulation = Once.Adequacy.ArchCorrectness.RiscV64.FlatSimulation o F
   ; block-step-c-label; block-step-free-heap; block-step-free-chain; block-step-c-branch-reg
   ; block-step-save-closure-reg; block-step-load-tag
   ; block-step-load-slot; block-step-store-slot
-  ; block-step-load-at; block-step-store-at; block-step-load-rec; block-step-store-rec; block-step-addr-at; addr-at-no-wrap; block-step-load-at-stack; block-step-store-at-stack
+  ; block-step-load-at; block-step-store-at; block-step-load-rec; block-step-load-rec-dead; block-step-store-rec; block-step-addr-at; addr-at-no-wrap; block-step-load-at-stack; block-step-store-at-stack
   ; block-step-c-jmp
   ; block-step-c-branch-tag-zero; block-step-c-branch-tag-nz
   ; block-step-c-thunk; block-step-out-nz; block-step-c-ret
@@ -416,7 +473,7 @@ module FlatSimulation = Once.Adequacy.ArchCorrectness.RiscV64.FlatSimulation o F
 open FlatSimulation
 open FlatSimulation.CompiledCorrespondence using (CompiledCorr; BlockStep; BlockSteps)
 import Once.Adequacy.ArchCorrectness.RiscV64.RSigopStep
-module RSigopStep = Once.Adequacy.ArchCorrectness.RiscV64.RSigopStep o FS word-eq fmt-eq rsig-eq memop-eq
+module RSigopStep = Once.Adequacy.ArchCorrectness.RiscV64.RSigopStep o FS word-eq fmt-eq rsig-eq memop-eq using (block-step-r-sigop)
 open FlatSimulation.CompiledCorrespondence.CompiledCorr using (dataCorr; pc-off)
 open import Once.Adequacy.ArchCorrectness.RiscV64.FlatCorrespondence FS word-eq using
   (module FlatCorrespondence)
@@ -479,25 +536,30 @@ riscv64-addr-at prog fs s r′ r k hl cc h ft i-eq live ib run rr ok =
 ------------------------------------------------------------------------
 -- A concrete jump to a MISSING label HALTS (`jump-to`'s `nothing` branch), so
 -- it does not stick — it takes one step and then emits nothing.
+private
+  -- what a step leads to, when it makes no call…
+  steps-to : ∀ ev env cprog s i s' → R.State.halted s ≡ false → R.fetch cprog (R.State.pc s) ≡ just i → RTr.matchCall i ≡ nothing
+           → R.execInstr cprog s i ≡ just s' → StuckAt ev env cprog s' → StuckAt ev env cprog s
+  steps-to ev env cprog s i s' hs ft mc ex stuck lg =
+    let (n , e) = stuck lg in suc n , trans (EE.RT.run-events-noncall ev env lg n cprog s i hs ft mc ex) e
+
+  -- …and a halted machine: nothing more
+  stops : ∀ ev env cprog s → R.State.halted s ≡ true → StuckAt ev env cprog s
+  stops ev env cprog s hd lg = 1 , EE.RT.run-events-halted ev env lg 0 cprog s hd
+
+  running : ∀ {hv : HeapView} {prog fs s} → CompiledCorr hv prog fs s → halted (floc fs) ≡ false → R.State.halted s ≡ false
+  running cc h = trans (EE.CFC.FlatCorr.halt-eq (dataCorr cc)) h
+
 stuck-c-jmp : ∀ {hv : HeapView} ev env prog fs s m → CompiledCorr hv prog fs s
   → halted (floc fs) ≡ false
   → fetch prog (fpc fs) ≡ just (instr-ctrl (c-jmp m))
   → find-label prog m ≡ nothing
   → StuckAt ev env (compile-trace prog) s
-stuck-c-jmp ev env prog fs s m cc h ftq fl-eq = λ lg →
-  2 , trans (EE.RT.run-events-noncall ev env lg 1 (compile-trace prog) s
-               (j (once m)) halt-s fetch-rv refl step-eq)
-            (EE.RT.run-events-halted ev env lg 0 (compile-trace prog) s' refl)
-  where
-    halt-s : R.State.halted s ≡ false
-    halt-s = trans (EE.CFC.FlatCorr.halt-eq (dataCorr cc)) h
-    fetch-rv : R.fetch (compile-trace prog) (R.State.pc s) ≡ just (j (once m))
-    fetch-rv = trans (cong (R.fetch (compile-trace prog)) (pc-off cc))
-                     (EE.FlatComposition.fetch-block-head prog (fpc fs) (instr-ctrl (c-jmp m)) ftq)
-    s' : R.State
-    s' = record s { halted = true }
-    step-eq : R.execInstr (compile-trace prog) s (j (once m)) ≡ just s'
-    step-eq rewrite find-label-none-corr prog m fl-eq = refl
+stuck-c-jmp ev env prog fs s m cc h ftq fl-eq =
+  steps-to ev env (compile-trace prog) s (j (once m)) (record s { halted = true }) (running cc h)
+    (trans (cong (R.fetch (compile-trace prog)) (pc-off cc)) (EE.FlatComposition.fetch-block-head prog (fpc fs) (instr-ctrl (c-jmp m)) ftq)) refl
+    (trans (jump-to-exec {compile-trace prog} {s} {once m}) (cong (land s) (find-label-none-corr prog m fl-eq)))
+    (stops ev env (compile-trace prog) (record s { halted = true }) refl)
 
 
 stuck-c-branch-tag-zero : ∀ {hv : HeapView} ev env prog fs s m loc → CompiledCorr hv prog fs s
@@ -508,35 +570,15 @@ stuck-c-branch-tag-zero : ∀ {hv : HeapView} ev env prog fs s m loc → Compile
   → R.State.memory s (R.readReg (R.State.regs s) t0 + 0) ≡ just 0
   → find-label prog m ≡ nothing
   → StuckAt ev env (compile-trace prog) s
-stuck-c-branch-tag-zero ev env prog fs s m loc cc h ftq i-eq r-eq rd fl-eq = λ lg →
-  3 , trans (EE.RT.run-events-noncall ev env lg 2 (compile-trace prog) s
-               (ld t1 t0 0) halt-s fetch-ld refl step-ld')
-      (trans (EE.RT.run-events-noncall ev env lg 1 (compile-trace prog) post-ld
-               (beq t1 rzero (once m)) halt-s fetch-beq refl step-beq)
-             (EE.RT.run-events-halted ev env lg 0 (compile-trace prog) post-beq refl))
-  where
-    dc = dataCorr cc
-    halt-s : R.State.halted s ≡ false
-    halt-s = trans (EE.CFC.FlatCorr.halt-eq dc) h
-    fetch-ld : R.fetch (compile-trace prog) (R.State.pc s) ≡ just (ld t1 t0 0)
-    fetch-ld = trans (cong (R.fetch (compile-trace prog)) (pc-off cc))
-                     (EE.FlatComposition.fetch-block-head prog (fpc fs)
-                        (instr-ctrl (c-branch-tag-zero m)) ftq)
-    post-ld : R.State
-    post-ld = record s { regs = R.writeReg (R.State.regs s) t1 0
-                       ; pc = R.State.pc s + 1 }
-    step-ld' : R.execInstr (compile-trace prog) s (ld t1 t0 0) ≡ just post-ld
-    step-ld' = execInstr-ld (compile-trace prog) s t1 t0 0 0 rd
-    fetch-beq : R.fetch (compile-trace prog) (R.State.pc post-ld)
-              ≡ just (beq t1 rzero (once m))
-    fetch-beq = trans (cong (λ p → R.fetch (compile-trace prog) (p + 1)) (pc-off cc))
-                      (EE.FlatComposition.fetch-block-2nd prog (fpc fs)
-                         (instr-ctrl (c-branch-tag-zero m)) ftq)
-    post-beq : R.State
-    post-beq = record post-ld { halted = true }
-    step-beq : R.execInstr (compile-trace prog) post-ld (beq t1 rzero (once m))
-             ≡ just post-beq
-    step-beq rewrite find-label-none-corr prog m fl-eq = refl
+stuck-c-branch-tag-zero ev env prog fs s m loc cc h ftq i-eq r-eq rd fl-eq =
+  let post = record s { regs = R.writeReg (R.State.regs s) t1 0 ; pc = R.State.pc s + 1 } in
+  steps-to ev env (compile-trace prog) s (ld t1 t0 0) post (running cc h)
+    (trans (cong (R.fetch (compile-trace prog)) (pc-off cc)) (EE.FlatComposition.fetch-block-head prog (fpc fs) (instr-ctrl (c-branch-tag-zero m)) ftq)) refl
+    (execInstr-ld (compile-trace prog) s t1 t0 0 0 rd)
+    (steps-to ev env (compile-trace prog) post (beq t1 rzero (once m)) (record post { halted = true }) (running cc h)
+      (trans (cong (λ p → R.fetch (compile-trace prog) (p + 1)) (pc-off cc)) (EE.FlatComposition.fetch-block-2nd prog (fpc fs) (instr-ctrl (c-branch-tag-zero m)) ftq)) refl
+      (trans (jump-to-exec {compile-trace prog} {post} {once m}) (cong (land post) (find-label-none-corr prog m fl-eq)))
+      (stops ev env (compile-trace prog) (record post { halted = true }) refl))
 
 -- D641: THE REGISTER BRANCH, TAKEN TO A MISSING LABEL: the one `beq/bne` halts
 -- the machine (`find-label-none-corr`), as the flat machine halts.
@@ -555,38 +597,18 @@ stuck-c-branch-reg : ∀ {hv : HeapView} ev env prog fs s r z m → CompiledCorr
   → FlatMachine.polar {FS} z (just (R.readReg (R.State.regs s) (Once.Adequacy.ArchCorrectness.FlatCore.RegRoles.RegRoles.areg riscv64-roles r) Data.Nat.≡ᵇ 0)) ≡ just true
   → find-label prog m ≡ nothing
   → StuckAt ev env (compile-trace prog) s
-stuck-c-branch-reg ev env prog fs s r true m cc h ftq w0 fl-eq = λ lg →
-  2 , trans (EE.RT.run-events-noncall ev env lg 1 (compile-trace prog) s
-               (beq RR rzero (once m)) halt-s fetch-b refl step-b)
-            (EE.RT.run-events-halted ev env lg 0 (compile-trace prog) (record s { halted = true }) refl)
-  where
-    RR = Once.CCC.Target.RiscV64.AbstractToRiscV.reg-for r
-    halt-s : R.State.halted s ≡ false
-    halt-s = trans (EE.CFC.FlatCorr.halt-eq (dataCorr cc)) h
-    fetch-b : R.fetch (compile-trace prog) (R.State.pc s) ≡ just (beq RR rzero (once m))
-    fetch-b = trans (cong (R.fetch (compile-trace prog)) (pc-off cc))
-                    (EE.FlatComposition.fetch-block-head prog (fpc fs) (instr-ctrl (c-branch-reg r true m)) ftq)
-    zf1 : (R.readReg (R.State.regs s) RR Data.Nat.≡ᵇ 0) ≡ true
-    zf1 = just-injective (rv-zf s r true w0)
-    step-b : R.execInstr (compile-trace prog) s (beq RR rzero (once m)) ≡ just (record s { halted = true })
-    step-b = trans (cong (λ b → Data.Bool.if b then R.jump-to (compile-trace prog) s (once m) else just (record s { pc = R.State.pc s + 1 })) zf1)
-                   (trans (jump-to-exec {compile-trace prog} {s} {once m}) (cong (land s) (find-label-none-corr prog m fl-eq)))
-stuck-c-branch-reg ev env prog fs s r false m cc h ftq w0 fl-eq = λ lg →
-  2 , trans (EE.RT.run-events-noncall ev env lg 1 (compile-trace prog) s
-               (bne RR rzero (once m)) halt-s fetch-b refl step-b)
-            (EE.RT.run-events-halted ev env lg 0 (compile-trace prog) (record s { halted = true }) refl)
-  where
-    RR = Once.CCC.Target.RiscV64.AbstractToRiscV.reg-for r
-    halt-s : R.State.halted s ≡ false
-    halt-s = trans (EE.CFC.FlatCorr.halt-eq (dataCorr cc)) h
-    fetch-b : R.fetch (compile-trace prog) (R.State.pc s) ≡ just (bne RR rzero (once m))
-    fetch-b = trans (cong (R.fetch (compile-trace prog)) (pc-off cc))
-                    (EE.FlatComposition.fetch-block-head prog (fpc fs) (instr-ctrl (c-branch-reg r false m)) ftq)
-    zf0 : (R.readReg (R.State.regs s) RR Data.Nat.≡ᵇ 0) ≡ false
-    zf0 = not-t _ (rv-zf s r false w0)
-    step-b : R.execInstr (compile-trace prog) s (bne RR rzero (once m)) ≡ just (record s { halted = true })
-    step-b = trans (cong (λ b → Data.Bool.if b then just (record s { pc = R.State.pc s + 1 }) else R.jump-to (compile-trace prog) s (once m)) zf0)
-                   (trans (jump-to-exec {compile-trace prog} {s} {once m}) (cong (land s) (find-label-none-corr prog m fl-eq)))
+stuck-c-branch-reg ev env prog fs s r true m cc h ftq w0 fl-eq =
+  steps-to ev env (compile-trace prog) s (beq (Once.CCC.Target.RiscV64.AbstractToRiscV.reg-for r) rzero (once m)) (record s { halted = true }) (running cc h)
+    (trans (cong (R.fetch (compile-trace prog)) (pc-off cc)) (EE.FlatComposition.fetch-block-head prog (fpc fs) (instr-ctrl (c-branch-reg r true m)) ftq)) refl
+    (trans (cong (λ b → Data.Bool.if b then R.jump-to (compile-trace prog) s (once m) else just (record s { pc = R.State.pc s + 1 })) (just-injective (rv-zf s r true w0)))
+           (trans (jump-to-exec {compile-trace prog} {s} {once m}) (cong (land s) (find-label-none-corr prog m fl-eq))))
+    (stops ev env (compile-trace prog) (record s { halted = true }) refl)
+stuck-c-branch-reg ev env prog fs s r false m cc h ftq w0 fl-eq =
+  steps-to ev env (compile-trace prog) s (bne (Once.CCC.Target.RiscV64.AbstractToRiscV.reg-for r) rzero (once m)) (record s { halted = true }) (running cc h)
+    (trans (cong (R.fetch (compile-trace prog)) (pc-off cc)) (EE.FlatComposition.fetch-block-head prog (fpc fs) (instr-ctrl (c-branch-reg r false m)) ftq)) refl
+    (trans (cong (λ b → Data.Bool.if b then just (record s { pc = R.State.pc s + 1 }) else R.jump-to (compile-trace prog) s (once m)) (not-t _ (rv-zf s r false w0)))
+           (trans (jump-to-exec {compile-trace prog} {s} {once m}) (cong (land s) (find-label-none-corr prog m fl-eq))))
+    (stops ev env (compile-trace prog) (record s { halted = true }) refl)
 
 riscv64-stuck-steps : StuckSteps
 riscv64-stuck-steps = record
@@ -619,6 +641,7 @@ riscv64-block-steps = record
   ; bs-load-at                  = block-step-load-at
   ; bs-store-at                 = block-step-store-at
   ; bs-load-rec                 = block-step-load-rec
+  ; bs-load-rec-dead            = block-step-load-rec-dead
   ; bs-store-rec                = block-step-store-rec
   ; bs-addr-at                  = riscv64-addr-at
   ; bs-c-jmp                    = block-step-c-jmp
@@ -639,30 +662,71 @@ riscv64-block-steps = record
   }
 
 ------------------------------------------------------------------------
--- THE TWO SIGOP CONTRACTS (D061) — the per-(SigOp × target) TRUSTED BASE.
---
--- Postulates here as at x86-64, and for the same reason: what a SigOp's lowered
--- code does is the one thing the compiler does not itself construct. `ev`/`env`
--- are PINNED rather than quantified (2026-07-30): over an arbitrary `env` the
--- arith conclusion `env sym ≡ just pl` is refuted by `λ _ → nothing`, and over
--- an arbitrary `ev` the emission claim is refuted by `λ _ _ → []`.
+-- THE TWO SIGOP CONTRACTS (D061): theorems, no postulate (plan 0.111 S4).
 ------------------------------------------------------------------------
-postulate
-  external-sigop-contract : ∀ {hv : HeapView} (ev : EE.RT.EvExtractor) (env : EE.RT.ArithEnv)
-                              prog fs s {A B} (si : SigOpInfo A B)
-                          → RLr.RunLow o FS slot-size word-eq prog fs
-                          → ev ≡ ev-riscv64
-                          → riscv64-arith-table prog env
-                          → External (sem si)
-                          → CompiledCorr hv prog fs s
-                          → fetch prog (fpc fs) ≡ just (instr-sigop si)
-                          → (env (once-symbol-path (SigOpInfo.name si)) ≡ nothing)
-                            × (ev (once-symbol-path (SigOpInfo.name si)) s
-                                ≡ event-of (instr-sigop si) fs)
-                            × CompiledCorr hv prog
-                                (flat-exec-instr (instr-sigop si) prog fs)
-                                (RTr.ret-call (answer-at (Once.CCC.FrameSemantics.fs-numerics FS) (Once.CCC.FrameSemantics.FrameSemantics.fs-interp FS) call-at-riscv64)
-                                   (LocState.ev-log (FlatMachine.FlatState.floc {FS} fs)) (once-symbol-path (SigOpInfo.name si)) s)
+-- plan 0.111 S4 (c): the DECLARATION's half of the call (`ExternalMeant.Meant`): the
+-- op is declared (the table's last conjunct), so the callee reached is the declared
+-- one, and the abstract machine's answer is what it is declared to give
+-- (`ExternalDeclared`, from `Implements`). The caller's half: `ExternalCaller`.
+private
+  module I = Once.Adequacy.CPU.Implements.Implements implements using (well-formed; meaning; distinct; words; at-meaning; conforms)
+  module DeclR = Once.Adequacy.ArchCorrectness.FlatCore.ExternalDeclared FS machine lp64-riscv64 (arch-numerics riscv64) num-eq
+    (ImplCallees.signature callees) I.well-formed I.meaning I.distinct I.words I.at-meaning (ImplCallees.callees callees) I.conforms
+    using (Declared; declared; declared-meant)
+  module Event = Once.Adequacy.ArchCorrectness.FlatCore.ExternalEvent FS machine lp64-riscv64 (arch-numerics riscv64) num-eq
+    (ImplCallees.signature callees) I.well-formed I.meaning I.distinct I.words I.at-meaning (ImplCallees.callees callees) I.conforms
+    using (declared-event)
+
+private
+  op-declared : ∀ env prog fs {A B} (si : SigOpInfo A B) → riscv64-arith-table prog env → External (sem si) → fetch prog (fpc fs) ≡ just (instr-sigop si) → DeclR.Declared si
+  op-declared env prog fs si (_ , _ , _ , ext-ops) ext ftq =
+    DeclR.declared si (subst (λ i → DeclaredIn (Once.IR.Semantics.Trace.Interp.sig i) si) I.at-meaning (proj₂ (ext-ops si (fpc fs) ext ftq)))
+
+external-sigop-declared : ∀ env prog fs s {A b} (si : SigOpInfo A (S.⌜_⌝ {0} b))
+                        → riscv64-arith-table prog env
+                        → External (sem si)
+                        → fetch prog (fpc fs) ≡ just (instr-sigop si)
+                        → ∀ x → Once.CCC.Machine.SMCore.AbstractExec.decode-at {FS} (SigOpInfo.baseA si) (Once.CCC.Machine.SMCore.readReg (LocState.regs (FlatMachine.FlatState.floc {FS} fs)) Once.CCC.Machine.SMCore.Input1) (FlatMachine.FlatState.floc {FS} fs) ≡ just x
+                        → Meant (FlatMachine.FlatState.floc {FS} fs) (ext-pre-riscv64 si s) b si
+                            (callee-at callees (Data.List.map (toEvent binary64) (LocState.ev-log (FlatMachine.FlatState.floc {FS} fs))) (once-symbol-path (SigOpInfo.name si))) x
+external-sigop-declared env prog fs s si tab ext ftq = DeclR.declared-meant si (op-declared env prog fs si tab ext ftq)
+
+-- plan 0.111 S4 (D769): the contract the engine asks for. (a) `env sym ≡
+-- nothing` is the file's table at this SigOp (an external SigOp names no
+-- arith block, `riscv64-arith-table`'s last conjunct, D262/D464); (b) and (c)
+-- are `FlatCore.ExternalEvent`'s and `RiscV64.ExternalCall`'s.
+external-sigop-contract : ∀ {hv : HeapView} (ev : EE.RT.EvExtractor) (env : EE.RT.ArithEnv)
+                            prog fs s {A B} (si : SigOpInfo A B)
+                        → RLr.RunLow o FS slot-size word-eq prog fs
+                        → ev ≡ ev-riscv64 callees
+                        → riscv64-arith-table prog env
+                        → External (sem si)
+                        → CompiledCorr hv prog fs s
+                        → fetch prog (fpc fs) ≡ just (instr-sigop si)
+                        → CFr.FlatCorrespondence.HeapView.hfront hv + CFr.FlatCorrespondence.slots (sigop-need si) ≤ FSimr.rreg' o FS word-eq fmt-eq s sp
+                        → LocState.halted (FlatMachine.FlatState.floc {FS} fs) ≡ false
+                        → (env (once-symbol-path (SigOpInfo.name si)) ≡ nothing)
+                          × (ev (once-symbol-path (SigOpInfo.name si)) (ext-pre-riscv64 si s)
+                              ≡ event-of (instr-sigop si) fs)
+                          × Data.Maybe.Relation.Unary.All.All (CompiledCorr hv prog (flat-exec-instr (instr-sigop si) prog fs))
+                              (RTr.ret-call-by callees
+                                 (LocState.ev-log (FlatMachine.FlatState.floc {FS} fs)) (once-symbol-path (SigOpInfo.name si)) (ext-pre-riscv64 si s))
+external-sigop-contract {hv} ev env prog fs s si rl e tab@(_ , _ , _ , miss) ext cc ftq rm run =
+  proj₁ (miss si (fpc fs) ext ftq)
+  , trans (cong (λ f → f (once-symbol-path (SigOpInfo.name si)) (ext-pre-riscv64 si s)) e) (event si (Codomain.typed (SigOpInfo.conB si)) ext ftq rm)
+  , after-call si (Codomain.typed (SigOpInfo.conB si)) ext ftq rm
+  where
+    event : ∀ {A B} (si : SigOpInfo A B) → Σ S.BTy (λ b → S.⌜_⌝ {0} b ≡ B) → External (sem si) → fetch prog (fpc fs) ≡ just (instr-sigop si)
+          → CFr.FlatCorrespondence.HeapView.hfront hv + CFr.FlatCorrespondence.slots (sigop-need si) ≤ FSimr.rreg' o FS word-eq fmt-eq s sp
+          → ev-riscv64 callees (once-symbol-path (SigOpInfo.name si)) (ext-pre-riscv64 si s) ≡ event-of (instr-sigop si) fs
+    event si (b , refl) ext ftq rm =
+      let (g , (x , d) , held) = XC.external-held si rl run ftq ext cc rm (external-sigop-declared env prog fs s si tab ext ftq)
+      in Event.declared-event held si (op-declared env prog fs si tab ext ftq) g d
+    after-call : ∀ {A B} (si : SigOpInfo A B) → Σ S.BTy (λ b → S.⌜_⌝ {0} b ≡ B) → External (sem si) → fetch prog (fpc fs) ≡ just (instr-sigop si)
+       → CFr.FlatCorrespondence.HeapView.hfront hv + CFr.FlatCorrespondence.slots (sigop-need si) ≤ FSimr.rreg' o FS word-eq fmt-eq s sp
+       → Data.Maybe.Relation.Unary.All.All (CompiledCorr hv prog (flat-exec-instr (instr-sigop si) prog fs))
+           (RTr.ret-call-by callees (LocState.ev-log (FlatMachine.FlatState.floc {FS} fs)) (once-symbol-path (SigOpInfo.name si)) (ext-pre-riscv64 si s))
+    after-call si (b , refl) ext ftq rm = XC.external-call si rl run ftq ext cc rm (external-sigop-declared env prog fs s si tab ext ftq)
 
 ------------------------------------------------------------------------
 -- Plan 0.129 B5: THE LOOKUP HALF IS A THEOREM. A compiler-owned SigOp of the
@@ -729,13 +793,13 @@ arith-block-value  : ∀ {hv : HeapView} prog fs s {A B} (si : SigOpInfo A B)
 arith-block-value {hv} prog fs s si r int cc ftq rm h .(mk-block _ NInt e) (is-block {n = NInt} e refl refl eq) =
   ABV.value-int prog fs s si e eq r int cc ftq h
     (≤-trans (+-monoʳ-≤ (CFr.FlatCorrespondence.HeapView.hfront hv)
-               (subst (8 * required-scratch (normalize e) ≤_) (sym (cong (λ x → (5 + sigop-scratch x) * 8) eq))
+               (subst (8 * required-scratch (normalize e) ≤_) (sym (cong (λ x → (call-words (Once.SigOp.Info.sigop-owner x) + sigop-scratch x) * 8) eq))
                       (fits-W (required-scratch (normalize e)))))
              rm)
 arith-block-value {hv} prog fs s si r int cc ftq rm h .(mk-block _ NFloat e) (is-block {n = NFloat} e refl refl eq) =
   ABV.value-flt prog fs s si e eq r int cc ftq h
     (≤-trans (+-monoʳ-≤ (CFr.FlatCorrespondence.HeapView.hfront hv)
-               (subst (8 * required-scratch e ≤_) (sym (cong (λ x → (5 + sigop-scratch x) * 8) eq))
+               (subst (8 * required-scratch e ≤_) (sym (cong (λ x → (call-words (Once.SigOp.Info.sigop-owner x) + sigop-scratch x) * 8) eq))
                       (fits-W (required-scratch e))))
              rm)
 
@@ -752,13 +816,13 @@ arith-dispatch-run : ∀ {hv : HeapView} prog fs s {A B} (si : SigOpInfo A B)
 arith-dispatch-run {hv} prog fs s si r int cc ftq rm h .(mk-block _ NInt e) bo@(is-block {n = NInt} e eA eB eq) =
   frame-run s (required-scratch (normalize e)) (emit-program (compile-abs (normalize e))) _ _
     (block-spills (normalize e))
-    (subst (8 * required-scratch (normalize e) ≤_) (sym (cong (λ x → (5 + sigop-scratch x) * 8) eq)) (fits-W (required-scratch (normalize e))))
+    (subst (8 * required-scratch (normalize e) ≤_) (sym (cong (λ x → (call-words (Once.SigOp.Info.sigop-owner x) + sigop-scratch x) * 8) eq)) (fits-W (required-scratch (normalize e))))
     (m+n≤o⇒n≤o (CFr.FlatCorrespondence.HeapView.hfront hv) rm)
     (arith-block-value {hv} prog fs s si r int cc ftq rm h _ bo)
 arith-dispatch-run {hv} prog fs s si r int cc ftq rm h .(mk-block _ NFloat e) bo@(is-block {n = NFloat} e eA eB eq) =
   frame-run s (required-scratch e) (emit-program (compile-abs e)) _ _
     (block-spills e)
-    (subst (8 * required-scratch e ≤_) (sym (cong (λ x → (5 + sigop-scratch x) * 8) eq)) (fits-W (required-scratch e)))
+    (subst (8 * required-scratch e ≤_) (sym (cong (λ x → (call-words (Once.SigOp.Info.sigop-owner x) + sigop-scratch x) * 8) eq)) (fits-W (required-scratch e)))
     (m+n≤o⇒n≤o (CFr.FlatCorrespondence.HeapView.hfront hv) rm)
     (arith-block-value {hv} prog fs s si r int cc ftq rm h _ bo)
 
@@ -766,6 +830,24 @@ arith-dispatch-run {hv} prog fs s si r int cc ftq rm h .(mk-block _ NFloat e) bo
 -- Plan 0.123 α′ (e): THE RUN HALF, from the frame lemma — the link, the halt
 -- flag and the decode come from the run, the pc from the block offsets.
 ------------------------------------------------------------------------
+private
+  arith-block-run : ∀ {hv : HeapView} prog fs s {A B} (si : SigOpInfo A B)
+                  → RLr.RunLow o FS slot-size word-eq prog fs
+                  → Internal (sem si) → CompiledCorr hv prog fs s → fetch prog (fpc fs) ≡ just (instr-sigop si)
+                  → CFr.FlatCorrespondence.HeapView.hfront hv + CFr.FlatCorrespondence.slots (sigop-need si) ≤ FSimr.rreg' o FS word-eq fmt-eq s sp
+                  → LocState.halted (floc fs) ≡ false
+                  → ∀ (b : ArithBlock) → BlockOf si b → ∀ {pl : List XInstr × ℕ} → pl ≡ AE.block-payload b
+                  → CompiledCorr hv prog (flat-exec-instr (instr-sigop si) prog fs) (uncurry (dispatch-arith val-riscv64) pl s)
+  arith-block-run {hv} prog fs s si r int cc ftq rm h b bo refl =
+    sigop-arith-step prog fs s (uncurry (dispatch-arith val-riscv64) (AE.block-payload b) s) si r int (block-not-in-memory bo) cc ftq h rm
+      (arith-dispatch-run {hv} prog fs s si r int cc ftq rm h b bo) refl
+      (trans (cong suc (pc-off cc))
+             (sym (trans (blk-off-suc prog (fpc fs) (instr-sigop si) ftq)
+                         -- plan 0.111 S2.1: an internal SigOp's block is its one call
+                         (trans (cong (blk-off prog (fpc fs) +_)
+                                      (cong length (sigop-code-int int (block-answer (SigOpInfo.conB si)) (once-symbol-path (SigOpInfo.name si)))))
+                                (+-comm (blk-off prog (fpc fs)) 1)))))
+
 arith-sigop-run : ∀ {hv : HeapView} (env : EE.RT.ArithEnv) prog fs s {A B} (si : SigOpInfo A B)
                 → RLr.RunLow o FS slot-size word-eq prog fs
                 → riscv64-arith-table prog env
@@ -774,13 +856,9 @@ arith-sigop-run : ∀ {hv : HeapView} (env : EE.RT.ArithEnv) prog fs s {A B} (si
                 → LocState.halted (floc fs) ≡ false
                 → ∀ (pl : List XInstr × ℕ) → env (once-symbol-path (SigOpInfo.name si)) ≡ just pl
                 → CompiledCorr hv prog (flat-exec-instr (instr-sigop si) prog fs) (uncurry (dispatch-arith val-riscv64) pl s)
-arith-sigop-run {hv} env prog fs s si r t int cc ftq rm h pl hit
-  with arith-sigop-block env prog fs si t int ftq pl hit
-... | b , bo , refl =
-  sigop-arith-step prog fs s (uncurry (dispatch-arith val-riscv64) (AE.block-payload b) s) si r int (block-not-in-memory bo) cc ftq h rm
-    (arith-dispatch-run {hv} prog fs s si r int cc ftq rm h b bo) refl
-    (trans (cong suc (pc-off cc))
-           (sym (trans (blk-off-suc prog (fpc fs) (instr-sigop si) ftq) (+-comm (blk-off prog (fpc fs)) 1))))
+arith-sigop-run {hv} env prog fs s si r t int cc ftq rm h pl hit =
+  let (b , bo , e) = arith-sigop-block env prog fs si t int ftq pl hit
+  in arith-block-run {hv} prog fs s si r int cc ftq rm h b bo e
 
 arith-sigop-contract : ∀ {hv : HeapView} (env : EE.RT.ArithEnv) prog fs s {A B} (si : SigOpInfo A B)
                      → RLr.RunLow o FS slot-size word-eq prog fs
@@ -804,7 +882,7 @@ riscv64-supply = record
       (InS.sp-range (dataCorr cc))
   ; start-step = λ prog fs s b rsv run cc h ft _ nf nst loq → start-step-riscv64 prog fs s b rsv cc h ft
       (InS.sp-range (dataCorr cc)) nf nst loq
-  ; frame-range = frame-range ; out-range = out-range
+  ; frame-range = frame-range ; mod-eq = cong (λ n → 2 Data.Nat.Base.^ Once.Spec.Numerics.TargetNum.int-bits n) num-eq
   ; tag-fits = tag-fits ; lit-fits = lit-fits ; float-fits = float-fits
   ; arith-sigop-contract = arith-sigop-contract
   ; regs-real = λ { Input1 _ → Data.Unit.tt ; Output _ → Data.Unit.tt

@@ -38,7 +38,15 @@ zEncodeChar c
   | otherwise                          = "zu" ++ show (ord c) ++ "_"
 
 zEncode :: String -> String
-zEncode = concatMap zEncodeChar
+zEncode []       = []
+zEncode (c : cs) = zEncodeHead c ++ concatMap zEncodeChar cs
+
+-- | A component's first char (mirrors @z-encode-head@, D771): a digit takes the
+-- generic escape, or it would run into the length that precedes it.
+zEncodeHead :: Char -> String
+zEncodeHead c
+  | isDigit c = "zu" ++ show (ord c) ++ "_"
+  | otherwise = zEncodeChar c
 
 -- | A length-prefixed, z-encoded name component (mirrors @mangle-component@):
 -- the byte length of the z-encoded text, then the z-encoded text.

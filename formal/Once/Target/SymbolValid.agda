@@ -34,10 +34,11 @@ open import Once.Spec.Name using (CanonicalName; canonical)
 open CanonicalName using (parts)
 open import Once.Target.AsmSymbol using (AsmSym; AsmSymChars; sym-start; sym-continue; sym-punct)
 open import Once.Target.Symbol
-  using (z-encode-char; z-encode-char-aux; symbol-char?; showNat; once-symbol-path; once-symbol-own; once-prefix;
+  using (z-encode-char; z-encode-char-aux; z-encode-head; symbol-char?; showNat; once-symbol-path; once-symbol-own; once-prefix;
          mangle-component; join-us)
+open import Once.Name.Chars using (isDecDigit)
 open import Once.Target.SymbolInjective
-  using (zencL; mangL; joinUsL'; withSep; toList-joinUs; body-rel; charsInBase-all-digits; IsDigitC; digit-elim)
+  using (zcsL; zencL; mangL; joinUsL'; withSep; toList-joinUs; body-rel; charsInBase-all-digits; IsDigitC; digit-elim)
 open import Once.CCC.Label using (LabelId; showLabelId; showPath; labelSym; thunkSym; entrySym; once; callee; EntryId; e-thunk; e-fn)
 open LabelId using (owner; path; idx)
 
@@ -89,9 +90,17 @@ zchar-cont : ∀ (c : Char) → SymCont (z-encode-char c)
 zchar-cont c = zchar-cont-aux c (c ≟ 'z') (c ≟ '\'') (c ≟ '+') (c ≟ '*')
                                 (c ≟ '!') (c ≟ '?') (c ≟ '.') (symbol-char? c) refl
 
+zhead-cont : ∀ (c : Char) (b : Bool) → SymCont (z-encode-head c b)
+zhead-cont c true  = tt ∷ tt ∷ ++⁺ (showNat-cont (toℕ c)) (tt ∷ [])
+zhead-cont c false = zchar-cont c
+
+zcsL-cont : ∀ (cs : List Char) → SymCont (zcsL cs)
+zcsL-cont []       = []
+zcsL-cont (c ∷ cs) = ++⁺ (zchar-cont c) (zcsL-cont cs)
+
 zencL-cont : ∀ (cs : List Char) → SymCont (zencL cs)
 zencL-cont []       = []
-zencL-cont (c ∷ cs) = ++⁺ (zchar-cont c) (zencL-cont cs)
+zencL-cont (c ∷ cs) = ++⁺ (zhead-cont c (isDecDigit c)) (zcsL-cont cs)
 
 mangL-cont : ∀ (cs : List Char) → SymCont (mangL cs)
 mangL-cont cs = ++⁺ (digits-cont (Data.List.length (zencL cs))) (zencL-cont cs)

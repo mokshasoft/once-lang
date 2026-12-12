@@ -51,7 +51,7 @@ open import Data.Product.Base using (Σ; _×_)
 open import Data.List.Base using ([])
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Sum.Base using (_⊎_)
-open import Data.Nat.Base using (suc)
+open import Data.Nat.Base using (suc; _*_)
 open import Once.CCC.Machine.FrameFree using (ImageI)
 open import Once.CCC.Machine.AllocMin using (AllocMinI)
 open import Once.CCC.Machine.TagBound using (TagI)
@@ -59,7 +59,7 @@ open import Once.CCC.Label using (LabelId; EntryId)
 open import Relation.Binary.PropositionalEquality.Core using (refl)
 
 open import Once.CCC.Machine.SMCore
-open AllocState using (next-slot; saved-frames; block-size; frame-slots)
+open AllocState using (current-frame; next-slot; saved-frames; block-size; frame-slots)
 open LocState using (halted; heapMem; stackMem; regs)
 open import Once.CCC.Machine.Locations using (ValueLocation)
 open import Once.Type using (FitsInReg)
@@ -74,6 +74,7 @@ open import Once.IR using (IR)
 open import Once.IRTy using (Unit)
 open import Once.Denotation.Program using (IRFun; irProgram; LinkedProgram)
 open import Data.List.Base using (List)
+open import Once.CCC.Machine.LeafPoints {FS} using (Multiple; Leaves)
 
 -- A state a program can START in: at the first instruction, running, with nothing
 -- allocated on either side. (The apex's entry state is one — see `entry-run`.)
@@ -119,6 +120,10 @@ EntryLike fs = (fpc fs ≡ 0)
              -- stored `Int` below the modulus) starts off too (`entry-flat-wf`).
              × (∀ (r : AbstractReg) {A} (p : FitsInReg A) (v : ⟦ A ⟧)
                 → readReg (regs (floc fs)) r ≡ SV-Lit p v → ⊥)
+             -- …and the Host starts the program at the alignment an external call
+             -- needs (D772): a whole number of words (`FrameBounds`), aligned at
+             -- every external call (`FrameAlign`).
+             × Multiple (suc (FrameSemantics.frame-align FS) * slot-size) (FrameSemantics.frame-base FS (current-frame (falloc fs)))
 
 -- …indexed by the STATIC SLOT BUDGET `B` the prologue reserved. The entry state
 -- pins `frame-slots` to it (`reach-start`), and no reachable step can move it —
@@ -179,6 +184,8 @@ record Emitted (prog : AbstractTrace) : Set where
     em-calls  : ∀ k f → fetch prog k ≡ just (instr-ctrl (c-call-fn f)) → Σ ℕ (λ j → find-fn prog f ≡ just j)
     em-code   : ∀ p (ℓ : LabelId) r → fetch prog p ≡ just (instr-load (s-code ℓ) r) → Σ ℕ (λ j → find-thunk prog ℓ ≡ just j)
     em-guard  : GuardAt prog
+    -- every frame rounded, so that the stack pointer is aligned at an external call (D772)
+    em-leaves : Leaves (FrameSemantics.frame-align FS) prog
     -- (B1.7b, D458: a slot in the frame, a closure call's cell, a return owed and its budget
     -- were run fields here; they are the machine's gates now, read off a sound run:
     -- `RunWF.slot-read-in-frame`, `call-site-shape`, `ret-site-owes`, `ret-budget-matches`)

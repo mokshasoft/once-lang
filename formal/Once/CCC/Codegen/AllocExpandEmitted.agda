@@ -251,6 +251,7 @@ module Code (C : Classes) (small : 3 + count C ≤ rec-size) (in-range : ∀ k �
 
   module Em (o : CanonicalName) (slot-size : ℕ) (word-eq : FrameSemantics.frame-word FS ≡ slot-size) where
     open import Once.Adequacy.ArchCorrectness.FlatCore.RunContext o FS slot-size word-eq using (Emitted; module Emitted; GuardAt)
+    open import Once.CCC.Machine.LeafPoints {FS} using (Leaves)
 
     off0 : ∀ P → off C 0 P 0 ≡ 0
     off0 []      = refl
@@ -281,8 +282,9 @@ module Code (C : Classes) (small : 3 + count C ≤ rec-size) (in-range : ∀ k �
       found : ∀ (e : EntryId) j → find-entry P e ≡ just j → find-entry E e ≡ just (0 + off C 0 P j)
       found e j f = trans (ft-exp C 0 P e 0) (cong (Data.Maybe.map (λ p → 0 + off C 0 P p)) f)
 
-      emitted : Emitted E
-      emitted = record
+      -- (its leaf points: `AllocExpandLeaves`)
+      emitted : Leaves (FrameSemantics.frame-align FS) E → Emitted E
+      emitted lv = record
         { em-budget = em-budget
         ; em-zero = subst (λ q → fetch E q ≡ just (instr-ctrl (c-start em-budget start-stack-words))) (off0 P) (kept-at 0 _ em-zero refl)
         ; em-start = start
@@ -292,6 +294,7 @@ module Code (C : Classes) (small : 3 + count C ≤ rec-size) (in-range : ∀ k �
         ; em-calls = calls
         ; em-code = code
         ; em-guard = guard
+        ; em-leaves = lv
         }
         where
           no-gen-start : ∀ {b r} → Gen (instr-ctrl (c-start b r)) → Data.Empty.⊥

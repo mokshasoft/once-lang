@@ -14,9 +14,16 @@
 --      Downstream proofs work against this record so they're
 --      arch-generic.
 --
---   2. The bytes-level execution — `exec : Arch → Interp → List Byte → Tr ⊤`.
+--   2. The bytes-level execution — `exec : (arch : Arch) → Interp →
+--      CalleesOf arch → List Byte → Tr ⊤`.
 --      Computed by dispatching on Arch, decoding bytes, running the
 --      per-arch semantics, and reading off its trace.
+--
+--   3. Plan 0.111 S2.2–3 (D769): each arch's CPU model as a call sees it
+--      (`abi-machine`, `Spec.ABI.Machine`; the instances are
+--      `Adequacy.CPU.<arch>.ABIMachine`), and an implementation's callees
+--      over it and the arch's convention (`Target.ABI.convention`), as the
+--      run takes them (`callees-at`).
 --
 -- The TRUST point per arch is the body of its `ArchSemantics` instance
 -- — specifically the `run` function (the per-arch ISA semantics).
@@ -37,6 +44,14 @@ open import Once.Target.Arch
 import Once.Adequacy.CPU.RiscV64 as RiscV64-CPU
 import Once.Adequacy.CPU.X86-64  as X86-64-CPU
 import Once.Adequacy.CPU.X86-32  as X86-32-CPU
+import Once.Adequacy.CPU.RiscV64.ABIMachine as RiscV64-ABI
+import Once.Adequacy.CPU.X86-64.ABIMachine  as X86-64-ABI
+import Once.Adequacy.CPU.X86-32.ABIMachine  as X86-32-ABI
+open import Once.Adequacy.CPU.Callees using (implCallees)
+open import Once.Target.ABI using (ABIReg; convention)
+open import Once.Spec.ABI using (Machine)
+open import Once.Spec.Signature using (Signature)
+import Once.Spec.ABI.Conform as Conform
 
 ------------------------------------------------------------------------
 -- Per-arch instances. All three are now real (not wholesale postulates).
@@ -55,7 +70,29 @@ arch-semantics riscv64 = RiscV64-CPU.arch-semantics
 -- Top-level bytes-execution: arch-generic via `ArchSemantics`.
 ------------------------------------------------------------------------
 
+-- Plan 0.111 S2.3 (D769): an implementation's callees on the arch, as its run
+-- takes them
+CalleesOf : Arch → Set
+CalleesOf arch = ArchSemantics.Callees (arch-semantics arch)
+
 -- Plan 0.105: at an interpretation — the world that answers the binary's
--- external calls.
-exec : Arch → Interp → List Byte → Tr ⊤
-exec arch ι bytes = ArchSemantics.exec-bytes (arch-semantics arch) ι bytes
+-- external calls; plan 0.111 S2.3: and at the implementation's callees.
+exec : (arch : Arch) → Interp → CalleesOf arch → List Byte → Tr ⊤
+exec arch ι cs bytes = ArchSemantics.exec-bytes (arch-semantics arch) ι cs bytes
+
+------------------------------------------------------------------------
+-- Plan 0.111 S2.2 (D769): the arch's CPU model as a call sees it
+------------------------------------------------------------------------
+
+abi-machine : (arch : Arch) → Machine (ABIReg arch)
+abi-machine x86-64  = X86-64-ABI.machine
+abi-machine x86-32  = X86-32-ABI.machine
+abi-machine riscv64 = RiscV64-ABI.machine
+
+-- The callees of an implementation of Σ (`Spec.ABI.Conform.Callees`, over the
+-- arch's machine and convention), as the arch's run takes them.
+callees-at : (arch : Arch) (Σ : Signature)
+           → Conform.Callees Σ (abi-machine arch) (convention arch) (arch-numerics arch) → CalleesOf arch
+callees-at x86-64  Σ cs = implCallees Σ cs
+callees-at x86-32  Σ cs = implCallees Σ cs
+callees-at riscv64 Σ cs = implCallees Σ cs

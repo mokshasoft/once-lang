@@ -268,6 +268,7 @@ x86-32-frame-semantics ι = record
   ; frame-word = word-size
   ; fs-gp = 2
   ; fs-rsig = λ si → Once.CCC.Machine.SMCore.RegOps.inline Once.CCC.Target.X86-32.RegSigop.reg-ops si
+  ; frame-align = Once.CCC.Machine.SMCore.RegOps.align-1 Once.CCC.Target.X86-32.RegSigop.reg-ops
   ; fs-memop = Once.CCC.Machine.SMCore.RegOps.mem-opnd Once.CCC.Target.X86-32.RegSigop.reg-ops
   -- plan 0.74 J6: the word is at least one byte, so the target's Int width
   -- is at least one bit — which is what the literal exactness theorem needs.

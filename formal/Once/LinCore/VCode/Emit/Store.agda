@@ -48,6 +48,7 @@ open import Once.LinCore.VCode.Emit.Stop fmt {FS} using (NS; ns-lit; ns-tag; ns-
 open import Relation.Nullary using (Dec; yes; no)
 
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+open import Data.Empty using (⊥-elim)
 
 -- a heap write is the heap's write, whatever the word
 write-heap : ∀ s hl v → writeLoc s (AtDynamic hl) v ≡ writeLocToHeap s hl v
@@ -101,11 +102,11 @@ heap-write-agree : ∀ s₁ s₂ hl y → (∀ l → Pub l → readLoc s₁ l �
 heap-write-agree s₁ s₂ hl y a (AtStack f j) ()
 heap-write-agree s₁ s₂ hl y a (AtDynamic hl′) p = cong (λ o → writeHeapMem-aux (hl ≟HL hl′) o y) (a (AtDynamic hl′) p)
 
--- writing `Output` keeps every register's validity
-ok-out : ∀ (rg : Registers FS) v r → reg-ok (writeReg rg Output v) r ≡ reg-ok rg r
-ok-out rg v Input1 = refl
-ok-out rg v Output = refl
-ok-out rg v (Gp i) = refl
+-- writing `Output` keeps every other register's validity (D769: `Output`'s own bit is set)
+ok-out : ∀ (rg : Registers FS) v r → r ≢ Output → reg-ok (writeReg rg Output v) r ≡ reg-ok rg r
+ok-out rg v Input1 _  = refl
+ok-out rg v Output ne = ⊥-elim (ne refl)
+ok-out rg v (Gp i) _  = refl
 
 module StoreStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; run; withI; withO)
@@ -225,7 +226,7 @@ module StoreStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro :
                    (sym (rd false es))
                    (from-fs {fsB = fsC} {fs = fsB} (λ c → refl)
                      (tail-core x y j r Output m fsC ns (rel-flat R (writeReg rgB Output y) (suc (fpc fsB))) h
-                        (trans (cong (λ b → reg-in r ∧ b) (ok-out rgB y r)) Hr)
+                        (trans (cong (λ b → reg-in r ∧ b) (ok-out rgB y r nO)) Hr)
                         (trans (writeReg-preserves rgB Output r y nO) Hx) refl refl))))
         where
           fsC : FlatState

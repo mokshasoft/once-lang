@@ -42,7 +42,10 @@ import Once.CCC.Target.X86-32.Syntax as XS
 open import Once.CCC.Target.X86-32.Syntax
   using (Program; mov; lea; add; sub; sbb; imul; cmp; test; jmp; je; jne; call; call-sym; call-l; ret; push; pop; nop; ud2; jbe-fwd; local-1; jbe-fwd2; local-2; label; mov-code; jmp-l; reg; imm; slots)
 open import Once.Target.X86-32.PhysReg using (esp)
-open import Once.CCC.Target.X86-32.AbstractToX86-32 using (compile-abstract; compile-trace; fits-or-out; room-code; room-fits?; start-tail; part; heap-room; heap-code; room-code′; lower-pick; lower-room-c)
+open import Once.CCC.Target.X86-32.AbstractToX86-32 using (compile-abstract; compile-trace; fits-or-out; room-code; room-fits?; start-tail; part; heap-room; heap-code; room-code′; lower-pick; lower-room-c; sigop-code)
+open import Once.CCC.Codegen.SigOpCall using (block-answer)
+open import Once.SigOp.Info using (SigOpInfo; SigOpSem; Internal; External; sigop-owner)
+open import Data.Sum using (_⊎_; inj₁; inj₂)
 
 ------------------------------------------------------------------------
 -- WHICH INSTRUCTIONS ARE LABELS, and the three scan equations that follow.
@@ -136,6 +139,13 @@ open import Once.Arith.Machine.TwoAddr using (module TwoAddr)
 import Data.Unit
 import Data.List.Relation.Unary.All
 
+-- plan 0.111 S2.4 (D769): a SigOp's call, after the move when external: no label
+sigop-no-label : ∀ {A B} {σ : SigOpSem A B} (w : Internal σ ⊎ External σ) d sym
+               → has-label (sigop-code w d sym) ≡ false
+sigop-no-label (inj₁ _) d     sym = refl
+sigop-no-label (inj₂ _) true  sym = refl
+sigop-no-label (inj₂ _) false sym = refl
+
 reg-op-no-label : ∀ (op : RegOp) → has-label (compile-abstract (instr-reg-op op)) ≡ false
 reg-op-no-label out-nz = refl
 -- D636: the two-address chain: movs, adds, subs, imuls (D762), the trap — no label
@@ -195,7 +205,7 @@ headView instr-save-closure-reg = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ �
 headView (instr-free-heap _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView (instr-room q) = hv-plain (room-no-label (Room.room-h q) (Room.room-s q)) (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView (instr-alloc-heap _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
-headView (instr-sigop si) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-sigop si) = hv-plain (sigop-no-label (sigop-owner (SigOpInfo.sem si)) (block-answer (SigOpInfo.conB si)) _) (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView (instr-reg-op op) = hv-plain (reg-op-no-label op) (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView (instr-ctrl (c-label m)) = hv-clabel m refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView (instr-ctrl (c-call-fn f)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)

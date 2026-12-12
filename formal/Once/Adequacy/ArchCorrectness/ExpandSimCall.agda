@@ -56,6 +56,7 @@ open import Once.CCC.Machine.Footprint using (HeapOpView; heapOpView; ho-alloc; 
 open import Once.CCC.Codegen.AllocOutline {FS} using (module Out; NotR; JumpsTo; RouI; ri-a; ri-f; rou; site-same)
 open import Once.Adequacy.ArchCorrectness.OutlineEmitted o FS slot-size word-eq using (emitted)
 import Once.Adequacy.ArchCorrectness.ExpandSim
+open import Once.CCC.Codegen.LabelSeg using (once-label-of)
 
 module _ (C : Classes) (small : 3 + count C ≤ rec-size)
          (in-range : ∀ k → cls C k < count C) (fits : ∀ k → k ≤ bsz C k)
@@ -73,6 +74,7 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
            (szc    : ∀ q′ k → fetch T q′ ≡ just (instr-free-chain k) → k ∈ ks)
            (nj     : ∀ q′ i m → fetch T q′ ≡ just i → JumpsTo i m → ¬ skip-label ≡ m)
            (nc     : ∀ q′ i f → fetch T q′ ≡ just i → i ≡ instr-ctrl (c-call-fn f) → NotR (e-fn f))
+           (nl     : ∀ q′ i m → fetch T q′ ≡ just i → once-label-of i ≡ just m → ¬ skip-label ≡ m)
            (img    : ∀ n m → fetch P n ≡ just (instr-ctrl (c-label m)) → ImgL m)
            (jmp-lbl : ∀ n m → fetch P n ≡ just (instr-ctrl (c-jmp m)) → ImgL m)
            (br-lbl : ∀ n m → fetch P n ≡ just (instr-ctrl (c-branch-tag-zero m)) → ImgL m)
@@ -117,7 +119,7 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
 
       -- the outlined image: emitted, its run sound
       em′ : Emitted P′
-      em′ = emitted ks b rsv T em ks-pos sz nc
+      em′ = emitted ks b rsv T em ks-pos sz nc nl
 
       snd′ : Sound P′ start
       snd′ = R.sound-start start refl refl refl refl G₁ (run-sound r₀ ((refl , refl) ∷ []))

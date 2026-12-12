@@ -146,8 +146,9 @@ module FlatMachine {FS : FrameSemantics} where
   flat-read-at s nothing    = nothing
 
   -- D454: through the frame gate, as every access through a pointer register
+  -- (D769, plan 0.111 S3a: and through D641's register check of `Input1`)
   flat-read-tag : AllocState {FS} → LocState FS → Maybe (StoredValue FS)
-  flat-read-tag al s = flat-read-at s (ExecFinal.frame-gate {FS} al 0 (sv-as-loc (readReg (regs s) Input1)))
+  flat-read-tag al s = ifRd (regRd s Input1) (flat-read-at s (ExecFinal.frame-gate {FS} al 0 (sv-as-loc (readReg (regs s) Input1))))
 
   -- find-label: scan the trace for `instr-ctrl (c-label target)`.
   -- Uses the library `_≡ᵇ_` (= the target `Semantics.find-label`'s
@@ -614,10 +615,13 @@ module FlatMachine {FS : FrameSemantics} where
   opnds-fit false (ro-at r k ∷ os)  = false
 
   free-ok : AbstractInstr → LocState FS → AllocState {FS} → Bool
-  free-ok (instr-free-heap n) loc al = block-base? n (readReg (regs loc) Input1) al
+  -- (D769, plan 0.111 S3a: and the registers a free reads written, D641: the expansion
+  -- reads them as an address, `AllocExpand`)
+  free-ok (instr-free-heap n) loc al = block-base? n (readReg (regs loc) Input1) al ∧ reg-ok (regs loc) Input1
   -- (D633: a chain's ends; its walk faults off a pointer)
   free-ok (instr-free-chain n) loc al =
     block-base? n (readReg (regs loc) Output) al ∧ block-base? n (readReg (regs loc) Input1) al
+    ∧ (reg-ok (regs loc) Output ∧ reg-ok (regs loc) Input1)
   -- (D639: a register SigOp's operand words are there: a word in memory it reads as the load it fuses
   -- would, which faults on an absent word. D645: through the load's frame gate, so a slot past the live
   -- frames' windows faults. D644: and they decode as its argument, which faults an argument of another
@@ -626,6 +630,8 @@ module FlatMachine {FS : FrameSemantics} where
   free-ok (instr-reg-op (r-sigop si as d)) loc al =
     opnds-gated al loc as ∧ present (decodeM (Once.SigOp.Info.SigOpInfo.baseA si) (opndWords loc as)) ∧ regIn FS d
     ∧ (FrameSemantics.fs-rsig FS si ∧ opnds-fit (FrameSemantics.fs-memop FS) as)
+  -- D769 (plan 0.111 S3a): `out-nz` reads `Output`, which must be written (D641), and a word (D773)
+  free-ok (instr-reg-op out-nz) loc al = nz-gate (regs loc)
   {-# CATCHALL #-}
   free-ok _ _ _ = true
 
@@ -1143,6 +1149,17 @@ module FlatMachine {FS : FrameSemantics} where
   do-save-closure fs = record fs { fclosure = readReg (regs (floc fs)) Input1
                                  ; fpc      = suc (fpc fs) }
 
+  -- D769 (plan 0.111 S3a): through D641's register check of `Input1`
+  save-closure-at : Bool → FlatState → FlatState
+  save-closure-at true  fs = do-save-closure fs
+  save-closure-at false fs = flat-fault (record fs { fpc = suc (fpc fs) })
+
+  -- what holds after the save and after its fault holds after the checked save
+  save-keeps : ∀ (P : FlatState → Set) b fs → P (do-save-closure fs) → P (flat-fault (record fs { fpc = suc (fpc fs) }))
+             → P (save-closure-at b fs)
+  save-keeps P true  fs pg pf = pg
+  save-keeps P false fs pg pf = pf
+
   flat-exec-instr : AbstractInstr → AbstractTrace → FlatState → FlatState
   flat-exec-instr (instr-ctrl (c-label _))               _    fs = record fs { fpc = suc (fpc fs) }
   flat-exec-instr (instr-ctrl (c-entry _ b))             _    fs = do-thunk b fs
@@ -1167,7 +1184,7 @@ module FlatMachine {FS : FrameSemantics} where
     do-nz (readReg (regs (floc fs)) Output) fs
   -- the CALL transfers control (D092) and the closure register is flat state
   flat-exec-instr instr-call-closure                     prog fs = do-call prog fs
-  flat-exec-instr instr-save-closure-reg                 _    fs = do-save-closure fs
+  flat-exec-instr instr-save-closure-reg                 _    fs = save-closure-at (regRd (floc fs) Input1) fs
   -- the four %rsp-moving instructions also MOVE THE FRAME
   {-# CATCHALL #-}
   flat-exec-instr i                                      _    fs = flat-step-straight i fs
@@ -1423,6 +1440,11 @@ module FlatMachine {FS : FrameSemantics} where
   shifted-nz d (SV-Ptr _)            fs fs' sh = shifted-fault d (record fs { fpc = suc (fpc fs) }) (record fs' { fpc = suc (fpc fs') }) (shifted-label d fs fs' sh)
   shifted-nz d (SV-Code _)           fs fs' sh = shifted-fault d (record fs { fpc = suc (fpc fs) }) (record fs' { fpc = suc (fpc fs') }) (shifted-label d fs fs' sh)
 
+  shifted-save-at : ∀ (d : ℕ) (b : Bool) (fs fs' : FlatState)
+                  → Shifted d fs fs' → Shifted d (save-closure-at b fs) (save-closure-at b fs')
+  shifted-save-at d true  fs fs' sh = shifted-save-closure d fs fs' sh
+  shifted-save-at d false fs fs' sh = shifted-fault d (record fs { fpc = suc (fpc fs) }) (record fs' { fpc = suc (fpc fs') }) (shifted-label d fs fs' sh)
+
   shifted-instr :
     ∀ (d : ℕ) (i : AbstractInstr) (t₁ t₂ : AbstractTrace) (fs fs' : FlatState)
     → (∀ tg → find-label (t₁ ++ t₂) tg ≡ mmap (d +_) (find-label t₂ tg))
@@ -1432,7 +1454,10 @@ module FlatMachine {FS : FrameSemantics} where
   shifted-instr d (instr-load s r) t₁ t₂ fs fs' _ _ sh = shifted-straight d (instr-load s r) fs fs' sh
   shifted-instr d (instr-store r p) t₁ t₂ fs fs' _ _ sh = shifted-straight d (instr-store r p) fs fs' sh
   shifted-instr d (instr-sigop k)                        t₁ t₂ fs fs' _  _  sh = shifted-straight d (instr-sigop k) fs fs' sh
-  shifted-instr d instr-save-closure-reg                 t₁ t₂ fs fs' _  _  sh = shifted-save-closure d fs fs' sh
+  shifted-instr d instr-save-closure-reg                 t₁ t₂ fs fs' _  _  sh@(lo , _) =
+    subst (λ b → Shifted d (save-closure-at b fs) (save-closure-at (regRd (floc fs') Input1) fs'))
+          (sym (cong (λ L → regRd L Input1) lo))
+          (shifted-save-at d (regRd (floc fs') Input1) fs fs' sh)
   shifted-instr d (instr-alloc-heap k)                   t₁ t₂ fs fs' _  _  sh = shifted-straight d (instr-alloc-heap k) fs fs' sh
   shifted-instr d (instr-reg-op out-nz)                  t₁ t₂ fs fs' _  _  sh@(lo , _) =
     subst (λ v → Shifted d (do-nz v fs) (do-nz (readReg (regs (floc fs')) Output) fs'))
@@ -1606,7 +1631,7 @@ module FlatMachine {FS : FrameSemantics} where
   flink-do-branch-test nothing  n prog fs = refl
 
   flink-do-nz : ∀ (v : StoredValue FS) (fs : FlatState) → flink (do-nz v fs) ≡ flink fs
-  flink-do-nz (SV-Lit fits-int _)   fs = refl
+  flink-do-nz (SV-Lit fits-int _)   fs = flink-straight (instr-reg-op out-nz) fs
   flink-do-nz (SV-Lit fits-float _) fs = refl
   flink-do-nz (SV-Tag _)            fs = refl
   flink-do-nz (SV-Ptr _)            fs = refl
@@ -1648,7 +1673,7 @@ module FlatMachine {FS : FrameSemantics} where
   flinkView (instr-ctrl (c-branch-reg r z n))      =
     fv-pres (λ prog fs → flink-do-branch-test (polar z (reg-test (floc fs) r)) n prog fs)
   flinkView instr-call-closure                     = fv-call refl
-  flinkView instr-save-closure-reg                 = fv-pres (λ _ _ → refl)
+  flinkView instr-save-closure-reg                 = fv-pres (λ _ fs → save-keeps (λ t → flink t ≡ flink fs) (regRd (floc fs) Input1) fs refl refl)
   flinkView (instr-alloc-heap _)                   = fv-pres (λ _ _ → refl)
   flinkView (instr-sigop _)                        = fv-pres (λ _ _ → refl)
   flinkView (instr-reg-op out-nz)                  = fv-pres (λ _ fs → flink-do-nz (readReg (regs (floc fs)) Output) fs)

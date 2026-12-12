@@ -34,7 +34,7 @@ module Once.LinCore.VCode.Image.StackSegments (fmt : TargetNum) (ans : FFIAnswer
 
 open import Data.Nat using (zero; suc; _+_)
 open import Data.Nat.Properties using (+-identityʳ; +-suc)
-open import Data.Bool using (true; false)
+open import Data.Bool using (Bool; true; false)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; _++_)
 import Data.List
@@ -47,7 +47,7 @@ open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; subst)
-open import Once.CCC.Label using (LabelId)
+open import Once.CCC.Label using (LabelId; EntryId)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Machine.FrameFree using (EmittableI)
@@ -194,11 +194,12 @@ nth-inj (h ∷ hs) nu (suc j) (suc j′) e e′ q = cong suc (nth-inj hs (proj�
 -- 4. ★★ The image: its tags, its segments, its stack bounded
 ------------------------------------------------------------------------
 
-module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) where
-  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; funC; funsC; progC; bufOf; frOf; colOf; usesF)
-  open Once.LinCore.VCode.Image.SymbolsAny.F fmt ans bw {FS} ldConst ld k ro using (module IF; funOwn; funCl)
-  module EE = E ldConst ld k ro
-  module GD = Once.LinCore.VCode.Image.Guarded.G fmt {FS} ldConst ld k ro
+module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) (free : EntryId → Bool) where
+  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; bufOf; colOf; usesF)
+  open Once.LinCore.VCode.Compile.Emit.Emit.Prog fmt ldConst k ro free using (funC; funsC; progC; frOf)
+  open Once.LinCore.VCode.Image.SymbolsAny.F fmt ans bw {FS} ldConst ld k ro free using (module IF; funOwn; funCl)
+  module EE = E ldConst ld k ro free
+  module GD = Once.LinCore.VCode.Image.Guarded.G fmt {FS} ldConst ld k ro free
 
   -- a function's frame, none's 0
   frM : Maybe (VFun ℕ) → ℕ

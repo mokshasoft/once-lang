@@ -47,6 +47,9 @@ open FlatMachine {FS} using (fetch; find-fn; find-thunk; find-entry)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RunContext o FS slot-size word-eq using (Emitted; module Emitted; GuardAt)
 open import Once.CCC.Codegen.AllocExpand using (site-call; site-none; prim-routines; skip; skip-label)
 open import Once.CCC.Machine.Footprint using (HeapOpView; heapOpView; ho-alloc; ho-free; ho-chain; ho-none)
+import Once.CCC.Codegen.AllocOutlineLeaves
+open import Once.CCC.Codegen.LabelSeg using (once-label-of)
+open import Relation.Nullary.Negation.Core using (¬_)
 open import Once.CCC.Codegen.AllocOutline {FS} using (site-same; NotR; RouI; rou; rou-guard; module Out)
 
 private
@@ -96,6 +99,7 @@ module _ (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
            (ks-pos : ∀ k → k ∈ ks → 1 ≤ k)
            (sz     : ∀ q k → (fetch T q ≡ just (instr-alloc-heap k)) ⊎ (fetch T q ≡ just (instr-free-heap k)) → k ∈ ks)
            (nc     : ∀ q i f → fetch T q ≡ just i → i ≡ instr-ctrl (c-call-fn f) → NotR (e-fn f))
+           (nl     : ∀ q i m → fetch T q ≡ just i → once-label-of i ≡ just m → ¬ skip-label ≡ m)
            where
     private
       module E = Emitted em
@@ -136,6 +140,7 @@ module _ (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
       ; em-calls  = calls
       ; em-code   = code
       ; em-guard  = guard
+      ; em-leaves = Once.CCC.Codegen.AllocOutlineLeaves.leaves {FS} ks b rsv T E.em-leaves sz nl nc
       }
       where
         start : ∀ k b′ rsv → fetch P′ k ≡ just (instr-ctrl (c-start b′ rsv)) → k ≡ 0

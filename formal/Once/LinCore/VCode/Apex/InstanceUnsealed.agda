@@ -17,7 +17,8 @@
 open import Data.Nat.Base using (ℕ)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; trans; cong)
 open import Data.List.Base using (List; [])
-open import Data.Bool.Base using (true)
+open import Data.Bool.Base using (Bool; true)
+open import Once.CCC.Label using (EntryId)
 open import Data.Maybe.Base using (nothing)
 open import Once.LinCore.Core.FlatTypes using (Base; Lit; ⟦_⟧b)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi)
@@ -54,22 +55,22 @@ module G {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
 -- ★ `VCode.Emit.Start.Init.ini` at `Start`'s own names (over a variable main: the module copies compared cheaply)
 module S {FS : FrameSemantics} (ldC : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ))
-         (k : ℕ) (ro : RegOps) (image : AbstractTrace)
+         (k : ℕ) (ro : RegOps) (free : EntryId → Bool) (image : AbstractTrace)
          (entry-frame : FrameSemantics.Frame FS) (entry-regs : Registers FS)
          (mainF : VFun ℕ)
-         (img : image ≡ Once.LinCore.VCode.Compile.Emit.Emit.progC (fs-numerics Mach) ldC k ro mainF VP)
-         (fq : fr mainF ≡ Once.LinCore.VCode.Compile.Emit.Emit.frOf (fs-numerics Mach) ldC k ro mainF)
+         (img : image ≡ Once.LinCore.VCode.Compile.Emit.Emit.Prog.progC (fs-numerics Mach) ldC k ro free mainF VP)
+         (fq : fr mainF ≡ Once.LinCore.VCode.Compile.Emit.Emit.Prog.frOf (fs-numerics Mach) ldC k ro free mainF)
          (okM : Once.LinCore.VCode.Check.Soundness.Valid.validF (fs-numerics Mach) ldC k ro mainF ≡ true)
          (rtM : Once.LinCore.VCode.Check.Soundness.retF (fs-numerics Mach) nothing mainF ≡ true)
          (pmM : VFun.params mainF ≡ [])
          (P : Once.LinCore.VCode.Emit.SuspendedCallers.Calls.FunP (fs-numerics Mach) {FS} ldC fr VP k ro image)
-         (M : Once.LinCore.VCode.Emit.Start.Init.MainP (fs-numerics Mach) (fs-ffi Mach) bw {FS} ldC fr VP k ro image entry-frame entry-regs mainF
+         (M : Once.LinCore.VCode.Emit.Start.Init.MainP (fs-numerics Mach) (fs-ffi Mach) bw {FS} ldC fr VP k ro free image entry-frame entry-regs mainF
                 img fq okM rtM pmM P) where
 
   ini : Once.LinCore.VCode.Emit.Assemble.Assemble.Rel (fs-numerics Mach) {FS} ldC fr VP k ro image
           (Once.LinCore.VCode.Emit.Start.Start.v₀ (fs-numerics Mach) (fs-ffi Mach) bw {FS} ldC fr VP k ro image mainF entry-frame entry-regs)
           (Once.LinCore.VCode.Emit.Start.Start.fs₁ (fs-numerics Mach) (fs-ffi Mach) bw {FS} ldC fr VP k ro image mainF entry-frame entry-regs)
-  ini = Once.LinCore.VCode.Emit.Start.Init.ini (fs-numerics Mach) (fs-ffi Mach) bw {FS} ldC fr VP k ro image entry-frame entry-regs mainF
+  ini = Once.LinCore.VCode.Emit.Start.Init.ini (fs-numerics Mach) (fs-ffi Mach) bw {FS} ldC fr VP k ro free image entry-frame entry-regs mainF
           img fq okM rtM pmM P M
 
 module Q {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps)

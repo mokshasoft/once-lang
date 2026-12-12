@@ -8,9 +8,17 @@
 # assembleImplFiles) renames it to the mangled call symbol the codegen emits,
 # so no module-path mangling is written by hand.
 #
-# Once SysV convention: the Int argument arrives in Input1 (%rdi). `emit`
-# writes the WHOLE machine word to stdout (fd 1), little-endian, then returns
-# Unit (0).
+# Once SysV convention (`Once.Target.X86-64.ABI`, D767): the Int argument
+# arrives in %rdi. `emit` writes the WHOLE machine word to stdout (fd 1),
+# little-endian, then returns Unit (0) in %rax.
+#
+# A WORST-CASE conforming callee (plan 0.111 S5, D769): before returning, both
+# routines overwrite every caller-saved register the convention leaves
+# unspecified after a call (%rdi %rsi %rdx %rcx %r8-%r11) with a marker. An
+# emitter that kept a live value in one of them across an external call (S5's
+# probe: a value in %rdi or %r8) makes a trace or exit test go red here; a stub
+# that preserved them, as these did under the old "the callee changes nothing"
+# contract, hid it.
 #
 # It used to write only the low BYTE. That made `emit 42` and `emit 298`
 # indistinguishable, so a bug corrupting an argument's high bits would have
@@ -23,12 +31,23 @@
 # one encoding, `0x7ff8000000000000` (plan 0.150, D055). Negation flips a NaN's
 # sign bit and a host may pass any NaN pattern; neither is observable here.
 
+.macro WORST_CASE_CALLEE
+    movq    $0x5eed0001, %rdi
+    movq    $0x5eed0002, %rsi
+    movq    $0x5eed0003, %rdx
+    movq    $0x5eed0004, %rcx
+    movq    $0x5eed0005, %r8
+    movq    $0x5eed0006, %r9
+    movq    $0x5eed0007, %r10
+    movq    $0x5eed0008, %r11
+.endm
+
 .text
 .align 16
 .global emit
 .type emit, @function
 emit:
-    pushq   %rdi                # Input1 — the argument, and must survive
+    pushq   %rdi                # the argument, read below
     pushq   %rsi
     pushq   %rdx
     pushq   %rcx                # clobbered by `syscall`
@@ -47,6 +66,7 @@ emit:
     popq    %rsi
     popq    %rdi
     xorq    %rax, %rax          # return Unit (0)
+    WORST_CASE_CALLEE
     ret
 .size emit, .-emit
 
@@ -58,14 +78,13 @@ emit:
 # difference is observable precisely because a `Float` denotes its target's
 # representation (D113).
 #
-# Preserves every role register including Input1 (%rdi) — the abstract machine's
-# SigOp contract says Input1 is unchanged — and returns Unit (0) in %rax.
-# `syscall` also clobbers %rcx and %r11, so both are saved.
+# Returns Unit (0) in %rax and, like `emit`, leaves the caller-saved registers
+# holding markers (WORST_CASE_CALLEE).
 .align 16
 .global emitF
 .type emitF, @function
 emitF:
-    pushq   %rdi                # Input1 — the argument, and must survive
+    pushq   %rdi                # the argument, read below
     pushq   %rsi
     pushq   %rdx
     pushq   %rcx                # clobbered by `syscall`
@@ -91,5 +110,6 @@ emitF:
     popq    %rsi
     popq    %rdi
     xorq    %rax, %rax          # return Unit (0)
+    WORST_CASE_CALLEE
     ret
 .size emitF, .-emitF

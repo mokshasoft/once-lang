@@ -52,13 +52,13 @@ import Data.Maybe
 open import Data.Nat using (ℕ; zero; suc; _+_; _*_; _∸_; _≤_; _<_)
 open import Data.Product using (Σ-syntax; _×_; _,_; proj₁)
 open import Relation.Binary.PropositionalEquality using (_≡_)
-open import Relation.Nullary using (¬_)
-open import Once.Spec.Signature using (BTy; ⟦_⟧ᵇ; NotEmpty; unit; void; int; float)
+open import Relation.Nullary using (¬_; yes)
+open import Once.Spec.Signature using (BTy; ⟦_⟧ᵇ; NotEmpty; notEmpty?; unit; void; int; float)
 import Once.Spec.Signature as S
 open import Once.Spec.Word using (Carrier)
 open import Once.Spec.Numerics using (TargetNum; module TargetNum)
 open import Once.Spec.Boundary using (readAt)
-open import Once.Spec.ABI.Layout using (Layout; words; readWords)
+open import Once.Spec.ABI.Layout using (Cell; Layout; Read; Written; words; readWords)
 
 ------------------------------------------------------------------------
 -- The machine and the convention
@@ -99,19 +99,14 @@ data Place : Set where
   in-reg : Place   -- one scalar word: in the register
   by-ref : Place   -- a block of words: its address in the register
 
-private
-  block : ℕ → Place
-  block zero    = absent
-  block (suc _) = by-ref
-
--- A scalar is its word; anything else of no words is not passed; anything
--- else is a block (D447: by kind, so `Bool` = `unit + unit` is a block).
+-- By kind (D447): a scalar is its word, a product or a sum is a block (so
+-- `Bool` = `unit + unit` is one), and `unit` and `void` are not passed.
 place : BTy → Place
 place unit      = absent
 place void      = absent
 place int       = in-reg
 place float     = in-reg
-place (a S.* b) = block (words (a S.* b))
+place (a S.* b) = by-ref
 place (a S.+ b) = by-ref
 
 -- the words a value occupies in memory at a call: its words if it is a block
@@ -129,27 +124,27 @@ module Call {Reg : Set} (M : Machine Reg) (κ : Convention Reg) (tn : TargetNum)
   Aligned : Carrier → Set
   Aligned x = Σ[ k ∈ ℕ ] x ≡ k * word-bytes
 
-  -- the words ws, from the address a up
-  data WordsAt (s : State) : Carrier → List Carrier → Set where
+  -- the cells ws, from the address a up
+  data WordsAt (s : State) : Carrier → List Cell → Set where
     []  : ∀ {a} → WordsAt s a []
-    _∷_ : ∀ {a w ws} → load s a ≡ just w → WordsAt s (a + word-bytes) ws → WordsAt s a (w ∷ ws)
+    _∷_ : ∀ {a w ws} → load s a ≡ w → WordsAt s (a + word-bytes) ws → WordsAt s a (w ∷ ws)
 
   -- `At s r base p ws`: the words ws are at place p, by the register r, whose
   -- block (if any) is at base. A block's address is in the register: for an
   -- argument base is the register itself; for an answer base is the
   -- destination the caller gave, and the callee returns it (as C's sret).
-  data At (s : State) (r : Reg) (base : Carrier) : Place → List Carrier → Set where
+  data At (s : State) (r : Reg) (base : Carrier) : Place → List Cell → Set where
     at-none : At s r base absent []
-    at-reg  : ∀ {w} → reg s r ≡ w → At s r base in-reg (w ∷ [])
+    at-reg  : ∀ {w} → reg s r ≡ w → At s r base in-reg (just w ∷ [])
     at-mem  : ∀ {ws} → reg s r ≡ base → WordsAt s base ws → At s r base by-ref ws
 
   -- THE ENCODINGS: a state holds v as the argument; a pre/post pair holds v as
   -- the answer (the destination is the pre-state's)
   _⊩ᵃ_∋_ : State → (b : BTy) → ⟦ b ⟧ᵇ → Set
-  s ⊩ᵃ b ∋ v = Σ[ ws ∈ List Carrier ] (Layout F b v ws × At s arg (reg s arg) (place b) ws)
+  s ⊩ᵃ b ∋ v = Σ[ ws ∈ List Cell ] (Layout (Read F) b v ws × At s arg (reg s arg) (place b) ws)
 
   _⨾_⊩ʳ_∋_ : State → State → (b : BTy) → ⟦ b ⟧ᵇ → Set
-  s ⨾ s' ⊩ʳ b ∋ v = Σ[ ws ∈ List Carrier ] (Layout F b v ws × At s' ret (reg s dst) (place b) ws)
+  s ⨾ s' ⊩ʳ b ∋ v = Σ[ ws ∈ List Cell ] (Layout (Written F) b v ws × At s' ret (reg s dst) (place b) ws)
 
   -- WINDOWS: a base address and a number of words
   Window : Set
@@ -172,8 +167,8 @@ module Call {Reg : Set} (M : Machine Reg) (κ : Convention Reg) (tn : TargetNum)
     field
       argument    : s ⊩ᵃ a ∋ v
       sp-aligned  : Σ[ k ∈ ℕ ] reg s sp ≡ k * (sp-align-words * word-bytes)
-      arg-aligned : place a ≡ by-ref → Aligned (reg s arg)
-      dst-aligned : place b ≡ by-ref → Aligned (reg s dst)
+      arg-aligned : ∀ {x} → x ∈ʷ arg-window a s → Aligned (reg s arg)
+      dst-aligned : ∀ {x} → x ∈ʷ dst-window b s → Aligned (reg s dst)
       stack-own   : ∀ {x} → x ∈ʷ stack-window s → Owned x
       arg-own     : ∀ {x} → x ∈ʷ arg-window a s → Owned x
       dst-own     : ∀ {x} → x ∈ʷ dst-window b s → Owned x
@@ -200,7 +195,9 @@ module Call {Reg : Set} (M : Machine Reg) (κ : Convention Reg) (tn : TargetNum)
 
   -- THE POSTCONDITION, for the meaning f at the call s
   data Post (b : BTy) (s : State) (f : NotEmpty b → ⟦ b ⟧ᵇ) : Outcome → Set where
-    answered : ∀ {s'} (p : NotEmpty b) → s ⨾ s' ⊩ʳ b ∋ readAt tn b (f p) → Frame b s s'
+    -- at the inhabitant the trace asks the world at (`Observation.after`): a sum
+    -- type may have two, and an answer may differ between them
+    answered : ∀ {s'} (p : NotEmpty b) → notEmpty? b ≡ yes p → s ⨾ s' ⊩ʳ b ∋ readAt tn b (f p) → Frame b s s'
              → Post b s f (returns s')
     no-answer : ¬ NotEmpty b → Post b s f halts
     ran-out   : Post b s f exhausts
@@ -212,16 +209,16 @@ module Call {Reg : Set} (M : Machine Reg) (κ : Convention Reg) (tn : TargetNum)
   -- THE OBSERVATION of an argument (D383): the machine reads it at the call;
   -- the callee does not choose it
 
-  -- n words from the address x up
-  loadWords : State → Carrier → ℕ → Maybe (List Carrier)
-  loadWords s x zero    = just []
-  loadWords s x (suc n) = Data.Maybe.zipWith _∷_ (load s x) (loadWords s (x + word-bytes) n)
+  -- n cells from the address x up
+  loadWords : State → Carrier → ℕ → List Cell
+  loadWords s x zero    = []
+  loadWords s x (suc n) = load s x ∷ loadWords s (x + word-bytes) n
 
-  -- the argument's words, at its place
-  wordsOf : State → Place → ℕ → Maybe (List Carrier)
-  wordsOf s absent n = just []
-  wordsOf s in-reg n = just (reg s arg ∷ [])
+  -- the argument's cells, at its place
+  wordsOf : State → Place → ℕ → List Cell
+  wordsOf s absent n = []
+  wordsOf s in-reg n = just (reg s arg) ∷ []
   wordsOf s by-ref n = loadWords s (reg s arg) n
 
   decode-arg : State → (a : BTy) → Maybe ⟦ a ⟧ᵇ
-  decode-arg s a = Data.Maybe.map proj₁ (wordsOf s (place a) (words a) Data.Maybe.>>= readWords F a)
+  decode-arg s a = Data.Maybe.map proj₁ (readWords F a (wordsOf s (place a) (words a)))

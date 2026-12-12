@@ -55,6 +55,7 @@ open import Once.Adequacy.BlockTable using (SigNamed)
 open import Once.Target.Backend using (Backend; module Backend; file-table)
 open import Once.CCC.Codegen.ImageExterns using (ImageWF)
 open import Once.SigOp.Info using (SigOpInfo; External; module SigOpInfo)
+open import Once.SigOp.Declared using (DeclaredIn)
 open import Once.Target.Symbol using (once-symbol-path)
 open import Once.Denotation.Program using (IRProgram; runIR)
 open import Once.Denotation.Approx using (Ap; approx; endAp)
@@ -67,7 +68,7 @@ import Once.CCC.Machine.FlatStoreWF
 -- state `LinCore.Start.start-fs` and master's `FlatFromObs.start-flat` are)
 start-at : ∀ (FS : FrameSemantics) → FrameSemantics.Frame FS → Registers FS → FlatMachine.FlatState {FS}
 start-at FS entry-frame entry-regs =
-  FlatMachine.mkFlat {FS} (mkLocState entry-regs (λ _ _ → nothing) (λ _ → nothing) false [] false false)
+  FlatMachine.mkFlat {FS} (mkLocState entry-regs (λ _ _ → nothing) (λ _ → nothing) false [] false false (λ _ → false))
                           (mkAllocState entry-frame [] 0 0 1 (λ _ → 0) (λ _ → false)) 0
 
 -- a program's meaning at a budget, from the empty log
@@ -81,10 +82,10 @@ FlatShows FS image start q =
   ∀ k → Σ ℕ λ N → (FlatEventTrace.flat-events {FS} (suc N) image start ≡ (proj₁ (obs-at FS q k) , endAp (proj₂ (obs-at FS q k))))
                 × (endAp (proj₂ (obs-at FS q k)) ≡ nothing → k ≤ FlatEventTrace.flat-ctrls {FS} (suc N) image start)
 
--- an external op's symbol is no block's (the file's table misses it)
+-- an external op's symbol is no block's (the file's table misses it), and the op is declared (plan 0.111 S4)
 ExtMiss : ∀ (FS : FrameSemantics) {P : Set} → (String → Maybe P) → AbstractTrace → Set
 ExtMiss FS env prog = ∀ {A B} (si : SigOpInfo A B) k → External (SigOpInfo.sem si) → FlatMachine.fetch {FS} prog k ≡ just (instr-sigop si)
-                    → env (once-symbol-path (SigOpInfo.name si)) ≡ nothing
+                    → (env (once-symbol-path (SigOpInfo.name si)) ≡ nothing) × DeclaredIn (TM.Interp.sig (FrameSemantics.fs-interp FS)) si
 
 record ArchSim (o : CanonicalName) (B : Backend) : Set₁ where
   field
@@ -92,6 +93,8 @@ record ArchSim (o : CanonicalName) (B : Backend) : Set₁ where
     FS          : FrameSemantics
     slot-size   : ℕ
     word-eq     : FrameSemantics.frame-word FS ≡ slot-size
+    -- the backend's frames are rounded for the machine's stack alignment (D772)
+    align-eq    : RegOps.align-1 (Backend.reg-ops B) ≡ FrameSemantics.frame-align FS
     entry-frame : FrameSemantics.Frame FS
     entry-regs  : Registers FS
 

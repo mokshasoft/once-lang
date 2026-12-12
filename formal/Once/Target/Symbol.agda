@@ -36,6 +36,7 @@ open import Data.Nat using (ℕ; _≡ᵇ_)
 open import Data.Nat.Show using (showInBase)
 showNat : ℕ → String
 showNat = showInBase 10
+open import Once.Name.Chars using (isDecDigit)
 open import Once.Spec.Name using (CanonicalName; canonical; module CanonicalName)
 open CanonicalName using (parts)
 
@@ -57,8 +58,8 @@ once-prefix = "once_"
 --   • the length-prefix carries structure (clash-free) — unambiguous
 --     because a (z-encoded) component never starts with a digit, which is
 --     exactly the lexer `isIdentStart` precondition.
--- Injectivity (`once-symbol-path` injective on `ValidIdent` component
--- lists) is proved separately and composed with lexer soundness.
+-- Injectivity (`once-symbol-path`, on every name) is proved in
+-- `Once.Target.SymbolInjective`.
 ------------------------------------------------------------------------
 
 -- z-encode a single character (escape the asm-unsafe ones + `z` itself).
@@ -78,6 +79,10 @@ once-prefix = "once_"
 symbol-char? : Char → Bool
 symbol-char? c = isAlpha c ∨ isDigit c ∨ (toℕ c ≡ᵇ toℕ '_')
 
+-- the generic escape
+z-escape : Char → List Char
+z-escape c = 'z' ∷ 'u' ∷ (toList (showNat (toℕ c)) Data.List.++ '_' ∷ [])
+
 z-encode-char-aux :
   (c : Char)
   → Dec (c ≡ 'z') → Dec (c ≡ '\'') → Dec (c ≡ '+') → Dec (c ≡ '*')
@@ -91,15 +96,26 @@ z-encode-char-aux c (no _) (no _) (no _) (no _) (no _) (yes _) _ _ = 'z' ∷ 'h'
 z-encode-char-aux c (no _) (no _) (no _) (no _) (no _) (no _) (yes _) _ = 'z' ∷ 'd' ∷ []
 z-encode-char-aux c (no _) (no _) (no _) (no _) (no _) (no _) (no _) true = c ∷ []
 z-encode-char-aux c (no _) (no _) (no _) (no _) (no _) (no _) (no _) false =
-  'z' ∷ 'u' ∷ (toList (showNat (toℕ c)) Data.List.++ '_' ∷ [])
+  z-escape c
 
 z-encode-char : Char → List Char
 z-encode-char c =
   z-encode-char-aux c (c ≟ 'z') (c ≟ '\'') (c ≟ '+') (c ≟ '*')
                       (c ≟ '!') (c ≟ '?') (c ≟ '.') (symbol-char? c)
 
+-- A component's FIRST char: a digit is escaped too, or it would run into the
+-- length that precedes it (`21x` is `1x` after its length 2, or an `x…` of
+-- length 21). With this the mangling is injective on every name (D771).
+z-encode-head : Char → Bool → List Char
+z-encode-head c true  = z-escape c
+z-encode-head c false = z-encode-char c
+
+z-encode-chars : List Char → List Char
+z-encode-chars []       = []
+z-encode-chars (c ∷ cs) = z-encode-head c (isDecDigit c) Data.List.++ concatMap z-encode-char cs
+
 z-encode : String → String
-z-encode s = fromList (concatMap z-encode-char (toList s))
+z-encode s = fromList (z-encode-chars (toList s))
 
 -- One length-prefixed, z-encoded component: `<len><z-encoded chars>`.
 mangle-component : String → String
@@ -146,4 +162,7 @@ private
   _ = refl
   -- D275: any other char takes the generic escape (space = code 32)
   _ : once-symbol-path (canonical ("a b" ∷ [])) ≡ "once_7azu32_b"
+  _ = refl
+  -- D771: a leading digit is escaped (`zu49_` is the code of `1`)
+  _ : once-symbol-path (canonical ("1x" ∷ [])) ≡ "once_6zu49_x"
   _ = refl

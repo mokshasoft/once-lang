@@ -31,6 +31,8 @@ symbolNameTests = testGroup "Symbol mangling (mirrors Once.Target.Symbol)"
           mangleComponent "zp" @?= "3zzp"
       , testCase "D275: any other char takes the generic escape" $
           onceSymbolPath ["a b"] @?= "once_7azu32_b"
+      , testCase "D771: a leading digit is escaped" $
+          onceSymbolPath ["1x"] @?= "once_6zu49_x"
       ]
   , testGroup "symbols the build aliases to"
       [ testCase "I.Test.Emit.emit" $

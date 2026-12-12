@@ -105,9 +105,9 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
     kept R _ f refl h (S.step-store C P Sz R r pl (λ k e → proj₂ nr k r (cong (instr-store r) e)) f nf)
   dispatch R instr-call-closure f em ns nr h nf wf cw = kept R _ f refl h (S.step-call-clo C P Sz R f nf)
   dispatch R (instr-sigop si) f em ns nr h nf wf cw = kept R _ f refl h (S.step-sigop C P Sz R si f nf)
-  dispatch R instr-save-closure-reg f em ns nr h nf wf cw = kept R _ f refl h (S.step-save-clo C P Sz R f)
+  dispatch R instr-save-closure-reg f em ns nr h nf wf cw = kept R _ f refl h (S.step-save-clo C P Sz R f nf)
   dispatch R (instr-alloc-heap k) f em ns nr h nf wf cw = alloc-step R k f h wf cw
-  dispatch R (instr-reg-op out-nz) f em ns nr h nf wf cw = kept R _ f refl h (S.step-nz C P Sz R f)
+  dispatch R (instr-reg-op out-nz) f em ns nr h nf wf cw = kept R _ f refl h (S.step-nz C P Sz R f nf)
   dispatch R (instr-reg-op (r-sigop si as d)) f em ns nr h nf wf cw = kept R _ f refl h (S.step-rsigop C P Sz R si as d f nf)
   dispatch R (instr-free-heap k) f em ns nr h nf wf cw = 5 , free-run (FR.step-free R k f h nf)
     where

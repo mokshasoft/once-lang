@@ -2,8 +2,17 @@
 # Command-line Argument Access - RISC-V64 Implementation
 # ======================================================================
 #
-# Provides access to argc/argv by reading /proc/self/cmdline at startup.
-# Uses a constructor function to parse arguments before main().
+# Provides access to argc/argv by reading /proc/self/cmdline.
+#
+# The image is linked without a C runtime, so no .init_array constructor
+# ever runs (before 0.111 S2.5 argc/argn answered 0): the table is filled
+# lazily, by the first argc/argv/argn call (g_argv_ready).
+#
+# Convention (Once.Spec.ABI, D767): `Act Unit Int`: the argument is
+# absent (a0 not read), the answer in a0; sp gp tp s0-s11 preserved
+# (once_argv_init saves the s registers it uses); at most 8 words of
+# stack below the call-site sp. The table lives in this file's .bss
+# (the stub's own state, not the program's Owned memory, design 2.6).
 #
 # ======================================================================
 
@@ -28,6 +37,8 @@
 
 .section .bss
 .align 8
+g_argv_ready:
+    .space 8                    # 0 until once_argv_init has run
 g_argc:
     .space 8
 g_argv:
@@ -45,17 +56,21 @@ g_cmdline_buf:
 .text
 
 # ======================================================================
-# Initialization (constructor)
+# Initialization (lazy, on the first query)
 # ======================================================================
 
-.section .init_array,"aw"
-.align 8
-    .dword once_argv_init
-
-.text
+# ----------------------------------------------------------------------
+# .Largv_ensure - run once_argv_init unless it has run (tail call);
+# writes t0 only
+# ----------------------------------------------------------------------
+.Largv_ensure:
+    lla     t0, g_argv_ready
+    ld      t0, 0(t0)
+    beqz    t0, once_argv_init
+    ret
 
 # ----------------------------------------------------------------------
-# once_argv_init - Parse /proc/self/cmdline at startup
+# once_argv_init - Parse /proc/self/cmdline
 # ----------------------------------------------------------------------
 .type once_argv_init, @function
 once_argv_init:
@@ -138,6 +153,9 @@ once_argv_init:
     sd      s3, 0(t0)
 
 .init_done:
+    lla     t0, g_argv_ready
+    li      t1, 1
+    sd      t1, 0(t0)
     ld      ra, 40(sp)
     ld      s0, 32(sp)
     ld      s1, 24(sp)
@@ -159,6 +177,13 @@ once_argv_init:
 .global argc
 .type argc, @function
 argc:
+    addi    sp, sp, -16
+    sd      ra, 8(sp)
+    sd      a0, 0(sp)
+    call    .Largv_ensure
+    ld      a0, 0(sp)
+    ld      ra, 8(sp)
+    addi    sp, sp, 16
     lla     t0, g_argc
     ld      a0, 0(t0)
     ret
@@ -172,6 +197,13 @@ argc:
 .global argv
 .type argv, @function
 argv:
+    addi    sp, sp, -16
+    sd      ra, 8(sp)
+    sd      a0, 0(sp)
+    call    .Largv_ensure
+    ld      a0, 0(sp)
+    ld      ra, 8(sp)
+    addi    sp, sp, 16
     # Check bounds: 0 <= idx < g_argc
     bltz    a0, .argv_empty
 
@@ -213,6 +245,13 @@ argv:
 .global argn
 .type argn, @function
 argn:
+    addi    sp, sp, -16
+    sd      ra, 8(sp)
+    sd      a0, 0(sp)
+    call    .Largv_ensure
+    ld      a0, 0(sp)
+    ld      ra, 8(sp)
+    addi    sp, sp, 16
     # Check if argc >= 2
     lla     t0, g_argc
     ld      t0, 0(t0)

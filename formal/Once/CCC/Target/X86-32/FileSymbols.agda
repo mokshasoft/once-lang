@@ -17,7 +17,7 @@ open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong;
 open import Once.Type using (fits-int; fits-float)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Codegen.ImageSymbols using (instr-defs; instr-refs; adefs; arefs; part-refs; stack-refs)
-open import Once.CCC.Target.X86-32.AbstractToX86-32 using (ropnd-of; reg-for; compile-abstract; compile-trace; fits-or-out; room-code; room-fits?; start-tail; part; heap-room; stack-room; heap-code; stack-code; room-code′; lower-code; lower-pick)
+open import Once.CCC.Target.X86-32.AbstractToX86-32 using (ropnd-of; reg-for; compile-abstract; compile-trace; fits-or-out; room-code; room-fits?; start-tail; part; heap-room; stack-room; heap-code; stack-code; room-code′; lower-code; lower-pick; sigop-code)
 open import Data.List.Properties using (++-assoc)
 open import Data.Bool.Base using (Bool; true; false)
 open import Once.Target.SymbolFresh using (host-exhausted-symbol; alloc-record-symbol)
@@ -33,6 +33,7 @@ import Data.List.Relation.Unary.All
 import Data.List.Relation.Unary.All.Properties
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 import Once.SigOp.Info
+open import Data.Sum using (_⊎_; inj₁; inj₂)
 
 -- D488: a check is its code or its call; both define nothing and reference `once_exhausted`
 -- (`T`: what follows it in the instruction's block)
@@ -142,6 +143,21 @@ private
   refs-clean []       r []       = refl
   refs-clean (i ∷ xs) r (c ∷ cs) = cong₂ _++_ (proj₂ c) (refs-clean xs r cs)
 
+-- plan 0.111 S2.4 (D769): a SigOp's call, after the move when external,
+-- defines no label and names its symbol
+private
+  sigop-defs : ∀ {A B} {σ : Once.SigOp.Info.SigOpSem A B} (w : Once.SigOp.Info.Internal σ ⊎ Once.SigOp.Info.External σ) d sym (r : Program)
+             → label-defs (sigop-code w d sym ++ r) ≡ label-defs r
+  sigop-defs (inj₁ _) d     sym r = refl
+  sigop-defs (inj₂ _) true  sym r = refl
+  sigop-defs (inj₂ _) false sym r = refl
+
+  sigop-refs : ∀ {A B} {σ : Once.SigOp.Info.SigOpSem A B} (w : Once.SigOp.Info.Internal σ ⊎ Once.SigOp.Info.External σ) d sym (r : Program)
+             → refs (sigop-code w d sym ++ r) ≡ sym ∷ refs r
+  sigop-refs (inj₁ _) d     sym r = refl
+  sigop-refs (inj₂ _) true  sym r = refl
+  sigop-refs (inj₂ _) false sym r = refl
+
 defs-step : ∀ (i : AbstractInstr) (r : Program)
           → label-defs (compile-abstract i ++ r) ≡ instr-defs i ++ label-defs r
 defs-step (instr-load (s-reg _) _) r = refl
@@ -161,7 +177,7 @@ defs-step (instr-free-heap k) r = refl
 defs-step (instr-free-chain k) r = refl
 defs-step (instr-room q) r = room-defs (Room.room-h q) (Room.room-s q) r
 defs-step instr-call-closure r = refl
-defs-step (instr-sigop si) r = refl
+defs-step (instr-sigop si) r = sigop-defs (Once.SigOp.Info.sigop-owner (Once.SigOp.Info.SigOpInfo.sem si)) _ _ r
 defs-step instr-save-closure-reg r = refl
 defs-step (instr-alloc-heap k) r = refl
 defs-step (instr-reg-op out-nz) r = refl
@@ -196,7 +212,7 @@ refs-step (instr-free-heap k) r = refl
 refs-step (instr-free-chain k) r = refl
 refs-step (instr-room q) r = room-refs (Room.room-h q) (Room.room-s q) r
 refs-step instr-call-closure r = refl
-refs-step (instr-sigop si) r = refl
+refs-step (instr-sigop si) r = sigop-refs (Once.SigOp.Info.sigop-owner (Once.SigOp.Info.SigOpInfo.sem si)) _ _ r
 refs-step instr-save-closure-reg r = refl
 refs-step (instr-alloc-heap k) r = refl
 refs-step (instr-reg-op out-nz) r = refl

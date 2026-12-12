@@ -73,32 +73,37 @@ module Pop (prog : AbstractTrace) (x : FlatState) (h b n j₀ : ℕ) (Ld : Label
            (h≢1 : ¬ h ≡ w-s1) (h≢2 : ¬ h ≡ w-s2) (b≢0 : ¬ b ≡ 0) where
 
   I = readReg (LocState.regs (floc x)) Input1
+  -- D769: Input1's bit, saved and restored with it
+  b₁ = Registers.in1-ok (LocState.regs (floc x))
 
-  x₁  = record x   { floc = record (floc x) { regs = writeReg (LocState.regs (floc x)) Output I } ; fpc = suc (fpc x) }
-  x₂  = record x₁  { floc = writeLocToHeap (floc x₁) (rec-loc w-s1) I ; fpc = suc (fpc x₁) }
+  x₁  = record x   { floc = record (floc x) { regs = mv-reg (LocState.regs (floc x)) Input1 Output } ; fpc = suc (fpc x) }
+  x₂  = record x₁  { floc = rec-put (floc x₁) w-s1 b₁ I ; fpc = suc (fpc x₁) }
   x₃  = record x₂  { floc = record (floc x₂) { regs = writeReg (LocState.regs (floc x₂)) Output (blk b) } ; fpc = suc (fpc x₂) }
-  x₄  = record x₃  { floc = record (floc x₃) { regs = writeReg (LocState.regs (floc x₃)) Input1 (blk b) } ; fpc = suc (fpc x₃) }
+  x₄  = record x₃  { floc = record (floc x₃) { regs = mv-reg (LocState.regs (floc x₃)) Output Input1 } ; fpc = suc (fpc x₃) }
   x₅  = record x₄  { fpc = suc (fpc x₄) }
   x₆  = record x₅  { floc = record (floc x₅) { regs = writeReg (LocState.regs (floc x₅)) Output w } ; fpc = suc (fpc x₅) }
   x₇  = record x₆  { floc = writeLocToHeap (floc x₆) (rec-loc h) w ; fpc = suc (fpc x₆) }
-  x₈  = record x₇  { floc = record (floc x₇) { regs = writeReg (LocState.regs (floc x₇)) Output (blk b) } ; fpc = suc (fpc x₇) }
+  x₈  = record x₇  { floc = record (floc x₇) { regs = mv-reg (LocState.regs (floc x₇)) Input1 Output } ; fpc = suc (fpc x₇) }
   x₉  = record x₈  { floc = writeLocToHeap (floc x₈) (rec-loc w-s2) (blk b) ; fpc = suc (fpc x₈) }
-  x₁₀ = record x₉  { floc = record (floc x₉) { regs = writeReg (LocState.regs (floc x₉)) Output I } ; fpc = suc (fpc x₉) }
-  x₁₁ = record x₁₀ { floc = record (floc x₁₀) { regs = writeReg (LocState.regs (floc x₁₀)) Input1 I } ; fpc = suc (fpc x₁₀) }
+  x₁₀ = record x₉  { floc = record (floc x₉) { regs = restore (LocState.regs (floc x₉)) b₁ I } ; fpc = suc (fpc x₉) }
+  x₁₁ = record x₁₀ { floc = record (floc x₁₀) { regs = mv-reg (LocState.regs (floc x₁₀)) Output Input1 } ; fpc = suc (fpc x₁₀) }
   x₁₂ = record x₁₁ { floc = record (floc x₁₁) { regs = writeReg (LocState.regs (floc x₁₁)) Output (blk b) } ; fpc = suc (fpc x₁₁) }
   x₁₃ = record x₁₂ { fpc = j₀ }
   x₁₄ = record x₁₃ { fpc = suc j₀ }
 
   hd₂ : LocState.heapMem (floc x₂) (rec-loc h) ≡ just (blk b)
-  hd₂ = trans (hw-other (LocState.heapMem (floc x)) (rec-loc w-s1) (rec-loc h) I (rec≢ (λ e → h≢1 (sym e)))) hd
+  hd₂ = trans (pc-other b₁ (LocState.heapMem (floc x)) (rec-loc w-s1) (rec-loc h) I (rec≢ (λ e → h≢1 (sym e)))) hd
 
   lnk₂ : LocState.heapMem (floc x₂) (heap-loc (mkHeapRef b) 0) ≡ just w
-  lnk₂ = trans (hw-other (LocState.heapMem (floc x)) (rec-loc w-s1) (heap-loc (mkHeapRef b) 0) I (λ e → blk≢rec b w-s1 b≢0 (sym e))) lnk
+  lnk₂ = trans (pc-other b₁ (LocState.heapMem (floc x)) (rec-loc w-s1) (heap-loc (mkHeapRef b) 0) I (λ e → blk≢rec b w-s1 b≢0 (sym e))) lnk
 
-  sc₉ : LocState.heapMem (floc x₉) (rec-loc w-s1) ≡ just I
+  sc₉ : LocState.heapMem (floc x₉) (rec-loc w-s1) ≡ cell-of b₁ I
   sc₉ = trans (hw-other (LocState.heapMem (floc x₇)) (rec-loc w-s2) (rec-loc w-s1) (blk b) (λ ()))
           (trans (hw-other (LocState.heapMem (floc x₂)) (rec-loc h) (rec-loc w-s1) w (rec≢ h≢1))
-                 (hw-same (LocState.heapMem (floc x)) (rec-loc w-s1) I))
+                 (pc-same b₁ (LocState.heapMem (floc x)) (rec-loc w-s1) I))
+
+  dd₉ : b₁ ≡ false → LocState.rdead (floc x₉) w-s1 ≡ true
+  dd₉ e = subst (λ c → dead-upd c w-s1 (LocState.rdead (floc x)) w-s1 ≡ true) (sym e) (du-same w-s1 (LocState.rdead (floc x)))
 
   s2₁₁ : LocState.heapMem (floc x₁₁) (rec-loc w-s2) ≡ just (blk b)
   s2₁₁ = hw-same (LocState.heapMem (floc x₇)) (rec-loc w-s2) (blk b)
@@ -108,12 +113,12 @@ module Pop (prog : AbstractTrace) (x : FlatState) (h b n j₀ : ℕ) (Ld : Label
        (FlatSteps-++ (run-store-rec prog x₁ w-s1 n nx hx f₁)
        (FlatSteps-++ (run-load-rec prog x₂ h n (blk b) nx hx f₂ hd₂)
        (FlatSteps-++ (run-mov-in prog x₃ hx f₃)
-       (FlatSteps-++ (run-branch-not prog x₄ b Lb hlw refl (trans lnk₂ (cong just wp)) hx f₄)
-       (FlatSteps-++ (run-load-at0 prog x₅ b w refl lnk₂ hx f₅)
-       (FlatSteps-++ (run-store-rec prog x₆ h n nx hx f₆)
+       (FlatSteps-++ (run-branch-not prog x₄ b Lb hlw refl (trans lnk₂ (cong just wp)) refl hx f₄)
+       (FlatSteps-++ (run-load-at0 prog x₅ b w refl lnk₂ refl hx f₅)
+       (FlatSteps-++ (run-store-rec-live prog x₆ h n nx refl hx f₆)
        (FlatSteps-++ (run-mov-out prog x₇ hx f₇)
-       (FlatSteps-++ (run-store-rec prog x₈ w-s2 n nx hx f₈)
-       (FlatSteps-++ (run-load-rec prog x₉ w-s1 n I nx hx f₉ sc₉)
+       (FlatSteps-++ (run-store-rec-live prog x₈ w-s2 n nx refl hx f₈)
+       (FlatSteps-++ (run-load-saved prog x₉ w-s1 n b₁ I nx hx f₉ sc₉ dd₉)
        (FlatSteps-++ (run-mov-in prog x₁₀ hx f₁₀)
        (FlatSteps-++ (run-load-rec prog x₁₁ w-s2 n (blk b) nx hx f₁₁ s2₁₁)
        (FlatSteps-++ (run-jmp prog x₁₂ Ld j₀ fl hx f₁₂)
@@ -129,7 +134,7 @@ module Pop (prog : AbstractTrace) (x : FlatState) (h b n j₀ : ℕ) (Ld : Label
   out-other q n₁ n₂ n₃ =
     trans (hw-other (LocState.heapMem (floc x₇)) (rec-loc w-s2) q (blk b) (λ e → n₃ (sym e)))
       (trans (hw-other (LocState.heapMem (floc x₂)) (rec-loc h) q w (λ e → n₁ (sym e)))
-             (hw-other (LocState.heapMem (floc x)) (rec-loc w-s1) q I (λ e → n₂ (sym e))))
+             (pc-other b₁ (LocState.heapMem (floc x)) (rec-loc w-s1) q I (λ e → n₂ (sym e))))
 
 ------------------------------------------------------------------------
 -- The bump: the list empty (its head the sentinel), the counter's block
@@ -153,15 +158,16 @@ module Bump (prog : AbstractTrace) (x : FlatState) (h σ n j₁ m : ℕ) (Lb Ld 
             (h≢1 : ¬ h ≡ w-s1) (σ≢0 : ¬ σ ≡ 0) where
 
   I = readReg (LocState.regs (floc x)) Input1
+  b₁ = Registers.in1-ok (LocState.regs (floc x))
 
-  x₁  = record x   { floc = record (floc x) { regs = writeReg (LocState.regs (floc x)) Output I } ; fpc = suc (fpc x) }
-  x₂  = record x₁  { floc = writeLocToHeap (floc x₁) (rec-loc w-s1) I ; fpc = suc (fpc x₁) }
+  x₁  = record x   { floc = record (floc x) { regs = mv-reg (LocState.regs (floc x)) Input1 Output } ; fpc = suc (fpc x) }
+  x₂  = record x₁  { floc = rec-put (floc x₁) w-s1 b₁ I ; fpc = suc (fpc x₁) }
   x₃  = record x₂  { floc = record (floc x₂) { regs = writeReg (LocState.regs (floc x₂)) Output (blk σ) } ; fpc = suc (fpc x₂) }
-  x₄  = record x₃  { floc = record (floc x₃) { regs = writeReg (LocState.regs (floc x₃)) Input1 (blk σ) } ; fpc = suc (fpc x₃) }
+  x₄  = record x₃  { floc = record (floc x₃) { regs = mv-reg (LocState.regs (floc x₃)) Output Input1 } ; fpc = suc (fpc x₃) }
   x₅  = record x₄  { fpc = j₁ }
   x₆  = record x₅  { fpc = suc j₁ }
-  x₇  = record x₆  { floc = record (floc x₆) { regs = writeReg (LocState.regs (floc x₆)) Output I } ; fpc = suc (fpc x₆) }
-  x₈  = record x₇  { floc = record (floc x₇) { regs = writeReg (LocState.regs (floc x₇)) Input1 I } ; fpc = suc (fpc x₇) }
+  x₇  = record x₆  { floc = record (floc x₆) { regs = restore (LocState.regs (floc x₆)) b₁ I } ; fpc = suc (fpc x₆) }
+  x₈  = record x₇  { floc = record (floc x₇) { regs = mv-reg (LocState.regs (floc x₇)) Output Input1 } ; fpc = suc (fpc x₇) }
   x₉  = record x₈  { floc = record (floc x₈) { regs = writeReg (LocState.regs (floc x₈)) Output (blk (AllocState.next-heap-ref (falloc x₈))) }
                    ; falloc = record (falloc x₈) { next-heap-ref = suc (AllocState.next-heap-ref (falloc x₈))
                                                  ; block-size = size-with m (AllocState.next-heap-ref (falloc x₈)) (AllocState.block-size (falloc x₈)) }
@@ -169,28 +175,31 @@ module Bump (prog : AbstractTrace) (x : FlatState) (h σ n j₁ m : ℕ) (Lb Ld 
   x₁₀ = record x₉  { fpc = suc (fpc x₉) }
 
   hd₂ : LocState.heapMem (floc x₂) (rec-loc h) ≡ just (blk σ)
-  hd₂ = trans (hw-other (LocState.heapMem (floc x)) (rec-loc w-s1) (rec-loc h) I (rec≢ (λ e → h≢1 (sym e)))) hd
+  hd₂ = trans (pc-other b₁ (LocState.heapMem (floc x)) (rec-loc w-s1) (rec-loc h) I (rec≢ (λ e → h≢1 (sym e)))) hd
 
   sent₂ : LocState.heapMem (floc x₂) (heap-loc (mkHeapRef σ) 0) ≡ just (SV-Tag 0)
-  sent₂ = trans (hw-other (LocState.heapMem (floc x)) (rec-loc w-s1) (heap-loc (mkHeapRef σ) 0) I (λ e → blk≢rec σ w-s1 σ≢0 (sym e))) sent
+  sent₂ = trans (pc-other b₁ (LocState.heapMem (floc x)) (rec-loc w-s1) (heap-loc (mkHeapRef σ) 0) I (λ e → blk≢rec σ w-s1 σ≢0 (sym e))) sent
 
-  sc₆ : LocState.heapMem (floc x₆) (rec-loc w-s1) ≡ just I
-  sc₆ = hw-same (LocState.heapMem (floc x)) (rec-loc w-s1) I
+  sc₆ : LocState.heapMem (floc x₆) (rec-loc w-s1) ≡ cell-of b₁ I
+  sc₆ = pc-same b₁ (LocState.heapMem (floc x)) (rec-loc w-s1) I
+
+  dd₆ : b₁ ≡ false → LocState.rdead (floc x₆) w-s1 ≡ true
+  dd₆ e = subst (λ c → dead-upd c w-s1 (LocState.rdead (floc x)) w-s1 ≡ true) (sym e) (du-same w-s1 (LocState.rdead (floc x)))
 
   run : FlatSteps prog 10 x x₁₀
   run = FlatSteps-++ (run-mov-out prog x hx f₀)
        (FlatSteps-++ (run-store-rec prog x₁ w-s1 n nx hx f₁)
        (FlatSteps-++ (run-load-rec prog x₂ h n (blk σ) nx hx f₂ hd₂)
        (FlatSteps-++ (run-mov-in prog x₃ hx f₃)
-       (FlatSteps-++ (run-branch-taken prog x₄ σ Lb j₁ refl sent₂ fl hx f₄)
+       (FlatSteps-++ (run-branch-taken prog x₄ σ Lb j₁ refl sent₂ fl refl hx f₄)
        (FlatSteps-++ (run-label prog x₅ Lb hx f₅)
-       (FlatSteps-++ (run-load-rec prog x₆ w-s1 n I nx hx f₆ sc₆)
+       (FlatSteps-++ (run-load-saved prog x₆ w-s1 n b₁ I nx hx f₆ sc₆ dd₆)
        (FlatSteps-++ (run-mov-in prog x₇ hx f₇)
        (FlatSteps-++ (run-alloc prog x₈ m hx f₈)
                      (run-label prog x₉ Ld hx f₉)))))))))
 
   out-other : ∀ q → ¬ q ≡ rec-loc w-s1 → LocState.heapMem (floc x₁₀) q ≡ LocState.heapMem (floc x) q
-  out-other q ne = hw-other (LocState.heapMem (floc x)) (rec-loc w-s1) q I (λ e → ne (sym e))
+  out-other q ne = pc-other b₁ (LocState.heapMem (floc x)) (rec-loc w-s1) q I (λ e → ne (sym e))
 
 ------------------------------------------------------------------------
 -- The renaming extended at the new block
@@ -247,7 +256,7 @@ lrel-ρ : ∀ {ρ ρ′ : ℕ → ℕ} {Lv : ℕ → Set} {inj inj′} {s t} n
        → (∀ r → r < n → ρ′ r ≡ ρ r) → WF.StoreWF n s → (∀ r → Lv r → r < n)
        → L.LRel ρ Lv inj s t → L.LRel ρ′ Lv inj′ s t
 lrel-ρ {ρ} {ρ′} {Lv} {s = s} {t} n ag wf lb R = record
-  { l-regs = λ r → trans (L.LRel.l-regs R r) (sym (rv-agree ρ ρ′ n (readReg (LocState.regs s) r) ag (WF.StoreWF.wf-regs wf r)))
+  { l-regs = λ r ok → trans (L.LRel.l-regs R r ok) (sym (rv-agree ρ ρ′ n (readReg (LocState.regs s) r) ag (WF.StoreWF.wf-regs wf r)))
   ; l-stack = λ f k → trans (L.LRel.l-stack R f k) (sym (mrv-agree ρ ρ′ n (LocState.stackMem s f k) ag (WF.StoreWF.wf-stack wf f k)))
   ; l-heap = λ hl v l e → trans (cong (LocState.heapMem t) (hl-agree hl l))
                            (trans (L.LRel.l-heap R hl v l e)
@@ -471,15 +480,16 @@ module AStep (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
       ; r-frame = r-frame R ; r-saved = r-saved R ; r-slots = r-slots R ; r-next-slot = r-next-slot R
       ; r-inj = inj′
       ; r-loc = record
-          { l-regs = λ { Input1 → trans (L.LRel.l-regs (r-loc R) Input1) (sym (rv-agree (ρ R) ρ′ p _ ag (WF.StoreWF.wf-regs wf Input1)))
-                       ; Output → cong blk (sym (ext-at (ρ R) p b))
-                       ; (Gp i) → trans (L.LRel.l-regs (r-loc R) (Gp i)) (sym (rv-agree (ρ R) ρ′ p _ ag (WF.StoreWF.wf-regs wf (Gp i)))) }
+          { l-regs = λ { Input1 ok → trans (cong (λ c → Data.Bool.if c then readReg (LocState.regs (floc gs)) Input1 else _) (trans (L.LRel.l-ok (r-loc R) Input1) ok))
+                                            (trans (L.LRel.l-regs (r-loc R) Input1 ok) (sym (rv-agree (ρ R) ρ′ p _ ag (WF.StoreWF.wf-regs wf Input1))))
+                       ; Output _ → cong blk (sym (ext-at (ρ R) p b))
+                       ; (Gp i) ok → trans (L.LRel.l-regs (r-loc R) (Gp i) ok) (sym (rv-agree (ρ R) ρ′ p _ ag (WF.StoreWF.wf-regs wf (Gp i)))) }
           ; l-stack = λ f′ k′ → trans (L.LRel.l-stack (r-loc R) f′ k′) (sym (mrv-agree (ρ R) ρ′ p (LocState.stackMem (floc fs) f′ k′) ag (WF.StoreWF.wf-stack wf f′ k′)))
           ; l-heap = heap′
           ; l-live = λ hl v e′ → FA.live-old (ref-of hl) (L.LRel.l-live (r-loc R) hl v e′)
           ; l-halt = L.LRel.l-halt (r-loc R) ; l-fault = L.LRel.l-fault (r-loc R)
           ; l-left = L.LRel.l-left (r-loc R) ; l-log = L.LRel.l-log (r-loc R)
-          ; l-ok = λ { Input1 → refl ; Output → refl ; (Gp i) → L.LRel.l-ok (r-loc R) (Gp i) } }
+          ; l-ok = λ { Input1 → L.LRel.l-ok (r-loc R) Input1 ; Output → refl ; (Gp i) → L.LRel.l-ok (r-loc R) (Gp i) } }
       ; r-clo = trans (r-clo R) (sym (rv-agree (ρ R) ρ′ p (fclosure fs) ag cw))
       ; r-size = size′
       ; r-below = λ r l → below′ r (FA.live-new r l)
@@ -637,15 +647,16 @@ module AStep (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
       ; r-frame = r-frame R ; r-saved = r-saved R ; r-slots = r-slots R ; r-next-slot = r-next-slot R
       ; r-inj = inj′
       ; r-loc = record
-          { l-regs = λ { Input1 → trans (L.LRel.l-regs (r-loc R) Input1) (sym (rv-agree (ρ R) ρ′ p _ ag (WF.StoreWF.wf-regs wf Input1)))
-                       ; Output → cong blk (sym (ext-at (ρ R) p q))
-                       ; (Gp i) → trans (L.LRel.l-regs (r-loc R) (Gp i)) (sym (rv-agree (ρ R) ρ′ p _ ag (WF.StoreWF.wf-regs wf (Gp i)))) }
+          { l-regs = λ { Input1 ok → trans (cong (λ c → Data.Bool.if c then readReg (LocState.regs (floc gs)) Input1 else _) (trans (L.LRel.l-ok (r-loc R) Input1) ok))
+                                            (trans (L.LRel.l-regs (r-loc R) Input1 ok) (sym (rv-agree (ρ R) ρ′ p _ ag (WF.StoreWF.wf-regs wf Input1))))
+                       ; Output _ → cong blk (sym (ext-at (ρ R) p q))
+                       ; (Gp i) ok → trans (L.LRel.l-regs (r-loc R) (Gp i) ok) (sym (rv-agree (ρ R) ρ′ p _ ag (WF.StoreWF.wf-regs wf (Gp i)))) }
           ; l-stack = λ f′ k′ → trans (L.LRel.l-stack (r-loc R) f′ k′) (sym (mrv-agree (ρ R) ρ′ p (LocState.stackMem (floc fs) f′ k′) ag (WF.StoreWF.wf-stack wf f′ k′)))
           ; l-heap = heap′
           ; l-live = λ hl v e′ → FA.live-old (ref-of hl) (L.LRel.l-live (r-loc R) hl v e′)
           ; l-halt = L.LRel.l-halt (r-loc R) ; l-fault = L.LRel.l-fault (r-loc R)
           ; l-left = L.LRel.l-left (r-loc R) ; l-log = L.LRel.l-log (r-loc R)
-          ; l-ok = λ { Input1 → refl ; Output → refl ; (Gp i) → L.LRel.l-ok (r-loc R) (Gp i) } }
+          ; l-ok = λ { Input1 → L.LRel.l-ok (r-loc R) Input1 ; Output → refl ; (Gp i) → L.LRel.l-ok (r-loc R) (Gp i) } }
       ; r-clo = trans (r-clo R) (sym (rv-agree (ρ R) ρ′ p (fclosure fs) ag cw))
       ; r-size = size′
       ; r-below = λ r l → below′ r (FA.live-new r l)

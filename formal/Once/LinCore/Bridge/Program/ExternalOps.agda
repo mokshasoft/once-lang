@@ -6,15 +6,14 @@
 -- PROGRAM'S EXTERNAL OPS ARE NAMED BY ITS REFERENCES, word names, so their
 -- symbols are no arith block's (`Bridge.Program.ExternalNames.ExtOK`).
 --
--- `Bridge.Program.OpsDeclared`' traversal at the predicate `De s = ExtOK (info s)` (its
+-- `Bridge.Program.OpsDeclared`' traversal at the predicate `De s = ExtOK Σι (info s)` (its
 -- generic part, `OK`/`DefsOK`/`univ-ok`, is `Bridge.Program.OpsDeclared`' own; its bridge
 -- part is stated at `Bridge.Program.OpsDeclared.Ops.Dc`, whose `Declared` says nothing of an
 -- emit's or a halt's name, so it is restated here at `De`, case for case).
 -- The leaves: an FFI reference's op is named by the reference, a word name
 -- (`ElaborateLinked.DeclIn`, the checker's D329 guard; `Bridge.Program.ExternalNames.word-nb`);
 -- a numeric op and `toFloat`
--- are primitives (internal); a miss halts by the unlinked op
--- (`Bridge.Program.ExternalNames.unlinked-nb`); `as-block` keeps an external op
+-- are primitives (internal); a reference resolves (`Build.FoundRef`: no unlinked op); `as-block` keeps an external op
 -- (`Bridge.Program.ExternalNames.ext-as-block`).
 ------------------------------------------------------------------------
 
@@ -36,7 +35,7 @@ open Sig using (info)
 open import Once.LinCore.Image.Universe fmt bw using (univ; module Univ)
 open Univ using (ops)
 open import Once.LinCore.Bridge.Program.OpsDeclared fmt bw using (OK; DefsOK; ε; _▸₁_; univ-ok)
-open import Once.LinCore.Bridge.Program.ExternalNames using (ExtOK; word-nb; unlinked-nb; ext-as-block)
+open import Once.LinCore.Bridge.Program.ExternalNames using (ExtOK; ext-declared; ext-as-block)
 
 ------------------------------------------------------------------------
 -- 2. ★ THE BRIDGE'S OPS (`Bridge.Program.OpsDeclared` §2, at `De`)
@@ -67,10 +66,17 @@ open import Once.LinCore.Bridge.Expr.Routing fmt using (Rw; rid; _∘r_; _⊗r_;
 open import Data.Bool.Base using (false)
 open import Once.LinCore.Bridge.IR.PassSyntax fmt using (copyIn)
 
+open import Data.Empty using (⊥-elim)
+open import Data.String.Base using (String)
+open import Relation.Binary.PropositionalEquality using (_≢_)
+open import Once.SigOp.Declared using (constant; function)
+import Once.LinCore.Bridge.Program.Build
+open Once.LinCore.Bridge.Program.Build fmt using (FoundRef)
+
 module Ops (Σι : ISig) where
-  -- an external op's symbol is no block's (D752)
+  -- an external op's symbol is no block's (D752), and the op is declared (plan 0.111 S4)
   De : Sig → Set
-  De s = ExtOK (info s)
+  De s = ExtOK Σι (info s)
   ok-cast : ∀ {L E A A′ B B′} (p : A ≡ A′) (q : B ≡ B′) {t : Tm L E A B} → OK De t → OK De (cast p q t)
   ok-cast refl refl o = o
 
@@ -119,7 +125,7 @@ module Ops (Σι : ISig) where
   open import Once.Spec.Name using (bare)
   open import Once.IRTy using (⌊wk₀⌋)
 
-  ok-opL : ∀ {L E A B} (si : SigOpInfo A B) → ExtOK si → OK De (opL {L} {E} si)
+  ok-opL : ∀ {L E A B} (si : SigOpInfo A B) → ExtOK Σι si → OK De (opL {L} {E} si)
   ok-opL {L} {E} si d = ok-cast {L} {E} (Relation.Binary.PropositionalEquality.sym (⟪⌊⌋⟫-flat (SigOpInfo.baseA si)))
                                    (Relation.Binary.PropositionalEquality.sym (⟪⌊⌋⟫-flat (SigOpInfo.conB si)))
                                    {t = lop (sig (as-block si))} (ext-as-block si d)
@@ -134,9 +140,9 @@ module Ops (Σι : ISig) where
   ok-fnCast : ∀ {L g g′ X X′ Y Y′} (e : Fn many g X Y ≡ Fn many g′ X′ Y′) {t : LTm L X Y} → OK De t → OK De (fnCast e t)
   ok-fnCast refl o = o
 
-  ok-callM : ∀ {L g A B} (r : Maybe (Σ ℕ λ l → L ∋[ l ] sg once g One A B)) → OK De (callM r)
-  ok-callM (just (l , p)) = _
-  ok-callM nothing        = tt , ((λ _ → unlinked-nb) , tt)
+  ok-callM : ∀ {L g A B} (r : Maybe (Σ ℕ λ l → L ∋[ l ] sg once g One A B)) → r ≢ nothing → OK De (callM r)
+  ok-callM (just (l , p)) _ = _
+  ok-callM nothing        n = ⊥-elim (n refl)
   -- a closure runs its body's ops (`OK (llamωᶜ b₀ γ) = OK b₀`, D480; stated
   -- over a plain `P`, so `b₀` is never inferred through `OK`, which is not injective)
   ok-clo : ∀ {P : Set} → P → P
@@ -178,41 +184,41 @@ module Ops (Σι : ISig) where
   ok-coeR p (yes vf) o = ok-cast refl (cong ⟪_⟫ (erase-eq p vf)) o
   ok-coeR p (no _)   o = ok-coeL p , o
 
-  -- a reference runs none (a miss halts by the unlinked op, which owes nothing)
-  ok-refL : ∀ {L} (rs : Rs L) {m} (T : Ty m) (f : CanonicalName) → OK De (refL rs T f)
-  ok-refL rs (A ⇒[ G.mk-kind G.Zero π ] B) f = ok-clo (ok-callM (rs f I.Unit ⌊ B ⌋ (grade π)) , _)
-  ok-refL rs (A ⇒[ G.mk-kind G.One π ] B) f  = ok-clo (ok-callM (rs f ⌊ A ⌋ ⌊ B ⌋ (grade π)) , _)
-  ok-refL rs (A ⇒[ G.mk-kind G.Many π ] B) f = ok-clo (ok-callM (rs f ⌊ A ⌋ ⌊ B ⌋ (grade π)) , _)
-  ok-refL rs T@ST.Unit      f = ok-callM (rs f I.Unit ⌊ T ⌋ act) , tt
-  ok-refL rs T@ST.Void      f = ok-callM (rs f I.Unit ⌊ T ⌋ act) , tt
-  ok-refL rs T@(_ ST.* _)   f = ok-callM (rs f I.Unit ⌊ T ⌋ act) , tt
-  ok-refL rs T@(_ ST.+ _)   f = ok-callM (rs f I.Unit ⌊ T ⌋ act) , tt
-  ok-refL rs T@(ST.μ _)     f = ok-callM (rs f I.Unit ⌊ T ⌋ act) , tt
-  ok-refL rs T@(ST.ν _ _)   f = ok-callM (rs f I.Unit ⌊ T ⌋ act) , tt
-  ok-refL rs T@ST.Int       f = ok-callM (rs f I.Unit ⌊ T ⌋ act) , tt
-  ok-refL rs T@ST.Float     f = ok-callM (rs f I.Unit ⌊ T ⌋ act) , tt
-  ok-refL rs T@(ST.var _)   f = ok-callM (rs f I.Unit ⌊ T ⌋ act) , tt
+  -- a reference runs none: it resolves (`FoundRef`)
+  ok-refL : ∀ {L} (rs : Rs L) {m} (T : Ty m) (x : String) → FoundRef rs x T → OK De (refL rs T (bare x))
+  ok-refL rs (A ⇒[ G.mk-kind G.Zero π ] B) x n = ok-clo (ok-callM (rs (bare x) I.Unit ⌊ B ⌋ (grade π)) n , _)
+  ok-refL rs (A ⇒[ G.mk-kind G.One π ] B) x n  = ok-clo (ok-callM (rs (bare x) ⌊ A ⌋ ⌊ B ⌋ (grade π)) n , _)
+  ok-refL rs (A ⇒[ G.mk-kind G.Many π ] B) x n = ok-clo (ok-callM (rs (bare x) ⌊ A ⌋ ⌊ B ⌋ (grade π)) n , _)
+  ok-refL rs T@ST.Unit      x n = ok-callM (rs (bare x) I.Unit ⌊ T ⌋ act) n , tt
+  ok-refL rs T@ST.Void      x n = ok-callM (rs (bare x) I.Unit ⌊ T ⌋ act) n , tt
+  ok-refL rs T@(_ ST.* _)   x n = ok-callM (rs (bare x) I.Unit ⌊ T ⌋ act) n , tt
+  ok-refL rs T@(_ ST.+ _)   x n = ok-callM (rs (bare x) I.Unit ⌊ T ⌋ act) n , tt
+  ok-refL rs T@(ST.μ _)     x n = ok-callM (rs (bare x) I.Unit ⌊ T ⌋ act) n , tt
+  ok-refL rs T@(ST.ν _ _)   x n = ok-callM (rs (bare x) I.Unit ⌊ T ⌋ act) n , tt
+  ok-refL rs T@ST.Int       x n = ok-callM (rs (bare x) I.Unit ⌊ T ⌋ act) n , tt
+  ok-refL rs T@ST.Float     x n = ok-callM (rs (bare x) I.Unit ⌊ T ⌋ act) n , tt
+  ok-refL rs T@(ST.var _)   x n = ok-callM (rs (bare x) I.Unit ⌊ T ⌋ act) n , tt
 
   -- ★ a declared FFI reference: its op is the one `elaborate` links
   -- (`ElaborateLinked.sigOpIR-linked`)
   ok-sigL : ∀ {L} (A : ST.Type) (name : CanonicalName) (c : IsConcrete A) → DeclIn Σι name A → OK De (sigL {L} A name c)
   ok-sigL (Dom ⇒[ G.mk-kind G.Zero (G.fin G.pureᶠ) ] Cod) name c@(con-fun bDom cCod) d =
-    ok-clo (ok-opL (value-info name ST.b-Unit cCod) (λ _ → word-nb name (proj₂ d)) , _)
+    ok-clo (ok-opL (value-info name ST.b-Unit cCod) (ext-declared d (function refl refl refl)) , _)
   ok-sigL (Dom ⇒[ G.mk-kind G.Zero G.eff ] Cod) name c@(con-fun bDom cCod) d =
-    ok-clo (ok-opL (arrow-info (G.mk-kind G.Zero G.eff) name ST.b-Unit cCod) (λ _ → word-nb name (proj₂ d)) , _)
+    ok-clo (ok-opL (arrow-info (G.mk-kind G.Zero G.eff) name ST.b-Unit cCod) (ext-declared d (function refl refl refl)) , _)
   ok-sigL (Dom ⇒[ G.mk-kind G.Zero (G.fin G.actᶠ) ] Cod) name c@(con-fun bDom cCod) d =
-    ok-clo (ok-opL (arrow-info (G.mk-kind G.Zero G.act) name ST.b-Unit cCod) (λ _ → word-nb name (proj₂ d)) , _)
+    ok-clo (ok-opL (arrow-info (G.mk-kind G.Zero G.act) name ST.b-Unit cCod) (ext-declared d (function refl refl refl)) , _)
   ok-sigL (Dom ⇒[ G.mk-kind G.One π ] Cod) name c@(con-fun bDom cCod) d =
-    ok-clo (ok-opL (arrow-info (G.mk-kind G.One π) name bDom cCod) (λ _ → word-nb name (proj₂ d)) , _)
+    ok-clo (ok-opL (arrow-info (G.mk-kind G.One π) name bDom cCod) (ext-declared d (function refl refl refl)) , _)
   ok-sigL (Dom ⇒[ G.mk-kind G.Many π ] Cod) name c@(con-fun bDom cCod) d =
-    ok-clo (ok-opL (arrow-info (G.mk-kind G.Many π) name bDom cCod) (λ _ → word-nb name (proj₂ d)) , _)
+    ok-clo (ok-opL (arrow-info (G.mk-kind G.Many π) name bDom cCod) (ext-declared d (function refl refl refl)) , _)
   ok-sigL _ name (con-base (ST.b-var {i = ()} _)) d
-  ok-sigL {L} _ name c@(con-base ib@ST.b-Unit) d = ok-opL {L} {One} (value-info name ST.b-Unit ib) (λ _ → word-nb name (proj₂ d)) , tt
-  ok-sigL {L} _ name c@(con-base ib@ST.b-Void) d = ok-opL {L} {One} (value-info name ST.b-Unit ib) (λ _ → word-nb name (proj₂ d)) , tt
-  ok-sigL {L} _ name c@(con-base ib@ST.b-Int) d = ok-opL {L} {One} (value-info name ST.b-Unit ib) (λ _ → word-nb name (proj₂ d)) , tt
-  ok-sigL {L} _ name c@(con-base ib@ST.b-Float) d = ok-opL {L} {One} (value-info name ST.b-Unit ib) (λ _ → word-nb name (proj₂ d)) , tt
-  ok-sigL {L} _ name c@(con-base ib@(ST.b-* a b)) d = ok-opL {L} {One} (value-info name ST.b-Unit ib) (λ _ → word-nb name (proj₂ d)) , tt
-  ok-sigL {L} _ name c@(con-base ib@(ST.b-+ a b)) d = ok-opL {L} {One} (value-info name ST.b-Unit ib) (λ _ → word-nb name (proj₂ d)) , tt
+  ok-sigL {L} _ name c@(con-base ib@ST.b-Unit) d = ok-opL {L} {One} (value-info name ST.b-Unit ib) (ext-declared d (constant refl ib refl refl)) , tt
+  ok-sigL {L} _ name c@(con-base ib@ST.b-Void) d = ok-opL {L} {One} (value-info name ST.b-Unit ib) (ext-declared d (constant refl ib refl refl)) , tt
+  ok-sigL {L} _ name c@(con-base ib@ST.b-Int) d = ok-opL {L} {One} (value-info name ST.b-Unit ib) (ext-declared d (constant refl ib refl refl)) , tt
+  ok-sigL {L} _ name c@(con-base ib@ST.b-Float) d = ok-opL {L} {One} (value-info name ST.b-Unit ib) (ext-declared d (constant refl ib refl refl)) , tt
+  ok-sigL {L} _ name c@(con-base ib@(ST.b-* a b)) d = ok-opL {L} {One} (value-info name ST.b-Unit ib) (ext-declared d (constant refl ib refl refl)) , tt
+  ok-sigL {L} _ name c@(con-base ib@(ST.b-+ a b)) d = ok-opL {L} {One} (value-info name ST.b-Unit ib) (ext-declared d (constant refl ib refl refl)) , tt
 
   -- a numeric symbol is a primitive, which owes nothing (`Builders`: every
   -- numeric SigOp is internal)
@@ -228,7 +234,7 @@ module Ops (Σι : ISig) where
   -- only declared ops (calls owe nothing here: their bodies are the table's)
   module _ {L : Cx} (rs : Rs L) where
     DRefs : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} → S.Expr Γ Ψ A → Set
-    DRefs = Refs (DeclIn Σι) (λ _ _ → ⊤) (λ _ _ → ⊤)
+    DRefs = Refs (DeclIn Σι) (FoundRef rs) (FoundRef rs)
 
     -- ★ D477/D518: a read in place runs only `numL`'s ops
     ok-navC : ∀ {m} {A B : Ty m} {X C} (pc : PC A B) {u : LU A} (s : plug pc ⊑ₗ u) {t : Tm L (ty B) X C}
@@ -429,8 +435,8 @@ module Ops (Σι : ISig) where
     ok-Lq (S.num h o e) r = ok-numL′ h o , ok-Lq e r
     ok-Lq (S.coerce p f) r = ok-coeR p (voidFree? p) (ok-Lq f r)
     ok-Lq (S.sigOp {A = A} name c) r = ok-cast refl (cong ⟪_⟫ (sym (⌊wk₀⌋ A))) {t = sigL A name c ∘l drop} (ok-sigL A name c r , tt)
-    ok-Lq {A = A} (S.closure name) r = ok-refL rs A (bare name) , tt
-    ok-Lq {A = A} (S.poly name _) r = ok-refL rs A (bare name) , tt
+    ok-Lq {A = A} (S.closure name) r = ok-refL rs A name r , tt
+    ok-Lq {A = A} (S.poly name _) r = ok-refL rs A name r , tt
     ok-Lq {m = m} (S.closed e) r = ok-atEmpty {m = m} (pu e) (ok-Lq e r) , tt
     ok-Lq (S.lift-morphism mp) r = ok-clo (ok-mapT mp r , _)
     ok-Lq (S.morph-app mp x) r = ok-Lmorph mp x (mpath? mp (pth? x)) r
@@ -456,14 +462,14 @@ module Ops (Σι : ISig) where
       (_ , ok-scrutA {Γ = Γ} {Φ = pu f +ᵖ pu g} x (rdw? x) rx)
     -- ★ D522: a definition called directly: its label's call, no op
     ok-appC {Γ = Γ} {A = A} {B} f x (just (cl-def name)) rf rx =
-      ok-callM (rs (bare name) ⌊ A ⌋ ⌊ B ⌋ (grade G.pure)) , (_ , ((_ , ok-Lq x rx) , ok-rt (splitR Γ (pu f) (pu x))))
+      ok-callM (rs (bare name) ⌊ A ⌋ ⌊ B ⌋ (grade G.pure)) rf , (_ , ((_ , ok-Lq x rx) , ok-rt (splitR Γ (pu f) (pu x))))
     ok-appC {Γ = Γ} {A = A} {B} f x (just (cl-poly name _)) rf rx =
-      ok-callM (rs (bare name) ⌊ A ⌋ ⌊ B ⌋ (grade G.pure)) , (_ , ((_ , ok-Lq x rx) , ok-rt (splitR Γ (pu f) (pu x))))
+      ok-callM (rs (bare name) ⌊ A ⌋ ⌊ B ⌋ (grade G.pure)) rf , (_ , ((_ , ok-Lq x rx) , ok-rt (splitR Γ (pu f) (pu x))))
     ok-appC {Γ = Γ} {A = A} {B} f x (just (cl-coe name {A′} {B′} {π′} p vf _)) rf rx =
-      ok-fnCast (cong ⟪_⟫ (erase-eq p vf)) (ok-callM (rs (bare name) ⌊ A′ ⌋ ⌊ B′ ⌋ (grade π′)))
+      ok-fnCast (cong ⟪_⟫ (erase-eq p vf)) (ok-callM (rs (bare name) ⌊ A′ ⌋ ⌊ B′ ⌋ (grade π′)) rf)
       , (_ , ((_ , ok-Lq x rx) , ok-rt (splitR Γ (pu f) (pu x))))
     ok-appC {Γ = Γ} {A = A} {B} f x (just (cl-coeC name {A′} {B′} {π′} p vf _)) rf rx =
-      ok-fnCast (cong ⟪_⟫ (erase-eq p vf)) (ok-callM (rs (bare name) ⌊ A′ ⌋ ⌊ B′ ⌋ (grade π′)))
+      ok-fnCast (cong ⟪_⟫ (erase-eq p vf)) (ok-callM (rs (bare name) ⌊ A′ ⌋ ⌊ B′ ⌋ (grade π′)) rf)
       , (_ , ((_ , ok-Lq x rx) , ok-rt (splitR Γ (pu f) (pu x))))
     ok-appC {Γ = Γ} f x nothing rf rx = ok-appβ {Γ = Γ} f x (bl? f) rf rx
 
@@ -490,7 +496,6 @@ module Ops (Σι : ISig) where
 -- `decl`), when every definition's FFI references are.
 ------------------------------------------------------------------------
 
-import Once.LinCore.Bridge.Program.Build
 open import Once.Compile.Source using (CompiledSrc; module CompiledSrc; Src; src; module Src)
 open import Once.Compile.Main using (EffUU)
 
@@ -526,7 +531,7 @@ module Table (Σι : ISig) where
   ok-dc ST.Float      v o = o
   ok-dc (ST.var ())   v o
 
-  ok-val : ∀ {L T} (rs : Rs L) (s : Src T) → Refs (DeclIn Σι) (λ _ _ → ⊤) (λ _ _ → ⊤) (Src.expr s) → OK De (ET.val rs s)
+  ok-val : ∀ {L T} (rs : Rs L) (s : Src T) → Refs (DeclIn Σι) (FoundRef rs) (FoundRef rs) (Src.expr s) → OK De (ET.val rs s)
   ok-val rs (src {Γ = Γ} {Ψ = Ψ} δ₀ m opt e) r =
     ok-cast (cong ⟪_⟫ (cong ⌊_⌋ δ₀)) refl {t = Lq rs e ∘l eraseL⁺ Γ (pu e)} (ok-Lq rs e r , ok-rt (eraseR {d = false} Γ (pu e)))
 
@@ -536,14 +541,14 @@ module Table (Σι : ISig) where
   ok-table (c ∷ cs) (r , rs′) =
     ok-table cs rs′ ▸₁ (ok-dc (CompiledSrc.csType c) _ (ok-val (ET.ETProg.rs (ET.exprTable cs)) (CompiledSrc.csSrc c) r) , tt)
 
-  -- main calls (a miss halts)
-  ok-main : ∀ {L} (rs : Rs L) {T : Type} (pm : T <: EffUU) → OK De (ET.mainCore rs pm)
-  ok-main rs (sub-arr {π = π} a sub-unit g) = ok-callM (rs (bare "main") I.Unit I.Unit (grade π))
-  ok-main rs (sub-arr {π = π} a sub-void g) = tt , ok-callM (rs (bare "main") I.Unit I.Void (grade π))
-  ok-main rs sub-void                      = tt , ok-callM (rs (bare "main") I.Unit I.Void act)
+  -- main calls
+  ok-main : ∀ {L} (rs : Rs L) {T : Type} (pm : T <: EffUU) → ET.MainFound rs pm → OK De (ET.mainCore rs pm)
+  ok-main rs (sub-arr {π = π} a sub-unit g) n = ok-callM (rs (bare "main") I.Unit I.Unit (grade π)) n
+  ok-main rs (sub-arr {π = π} a sub-void g) n = tt , ok-callM (rs (bare "main") I.Unit I.Void (grade π)) n
+  ok-main rs sub-void n                      = tt , ok-callM (rs (bare "main") I.Unit I.Void act) n
 
   -- ★★ the bridge's program's external ops are named as declared: no block's symbol
-  ext-ok : ∀ cs → ET.SrcsDecl Σι cs → ∀ {T : Type} (pm : T <: EffUU)
+  ext-ok : ∀ cs → ET.SrcsDecl Σι cs → ∀ {T : Type} (pm : T <: EffUU) → ET.MainFound (ET.ETProg.rs (ET.exprTable cs)) pm
          → ∀ {s} → s ∈ ops (univ (ET.ETProg.defs (ET.exprTable cs)) (ET.mainCore (ET.ETProg.rs (ET.exprTable cs)) pm)) → De s
-  ext-ok cs ok pm = univ-ok De (ET.ETProg.defs (ET.exprTable cs)) (ET.mainCore (ET.ETProg.rs (ET.exprTable cs)) pm)
-                            (ok-table cs ok) (ok-main (ET.ETProg.rs (ET.exprTable cs)) pm)
+  ext-ok cs ok pm n = univ-ok De (ET.ETProg.defs (ET.exprTable cs)) (ET.mainCore (ET.ETProg.rs (ET.exprTable cs)) pm)
+                            (ok-table cs ok) (ok-main (ET.ETProg.rs (ET.exprTable cs)) pm n)

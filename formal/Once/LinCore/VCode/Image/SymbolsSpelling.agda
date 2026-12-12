@@ -45,9 +45,9 @@ module G {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ)
 
   -- ★★ the symbol invariants of the image at main's frame, past its start
   sym : Once.LinCore.ImageSyms.Inv.SymInv (fs-numerics FS) (fs-ffi FS) bw {FS} (Once.LinCore.Image.ArithBlocks.imageBlocks (fs-numerics FS) bw Uo)
-          (Once.LinCore.VCode.Compile.Emit.Emit.frOf (fs-numerics FS) Once.LinCore.Compile.Loader.ldConst k ro (Once.LinCore.VCode.Image.Equation.G.IP.mainV o FS slot-size word-eq ds f k ro))
+          (Once.LinCore.VCode.Compile.Emit.Emit.Prog.frOf (fs-numerics FS) Once.LinCore.Compile.Loader.ldConst k ro (Once.LinCore.VCode.Image.Equation.G.IP.free o FS slot-size word-eq ds f k ro) (Once.LinCore.VCode.Image.Equation.G.IP.mainV o FS slot-size word-eq ds f k ro))
           (Once.LinCore.VCode.Image.EveryInstruction.Forms.tailOf (fs-numerics FS) {FS} Once.LinCore.Compile.Loader.ldConst k ro
-             (Once.LinCore.VCode.Image.Equation.G.IP.mainV o FS slot-size word-eq ds f k ro) (Once.LinCore.VCode.Image.Equation.G.IP.VP o FS slot-size word-eq ds f k ro))
+             (Once.LinCore.VCode.Image.Equation.G.IP.free o FS slot-size word-eq ds f k ro) (Once.LinCore.VCode.Image.Equation.G.IP.mainV o FS slot-size word-eq ds f k ro) (Once.LinCore.VCode.Image.Equation.G.IP.VP o FS slot-size word-eq ds f k ro))
   sym = Once.LinCore.VCode.Image.Symbols.P.R.sym-inv o FS slot-size word-eq bw ds f
           Once.LinCore.Compile.Loader.ldConst (Once.LinCore.VCode.Image.EmittedFields.ld-loader (fs-numerics FS) {FS}) k ro
           (Once.LinCore.Image.Universe.ProgramW.blocks-all (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl)

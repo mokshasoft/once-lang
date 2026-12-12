@@ -46,7 +46,7 @@ open import Once.CCC.Machine.Locations using (AtDynamic)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
 open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
-open import Once.CCC.Label using (e-fn; e-thunk)
+open import Once.CCC.Label using (EntryId; e-fn; e-thunk)
 open import Data.List.Relation.Unary.All using ([]; _∷_)
 open import Once.Memory.HeapAddress using (offsetHL)
 import Data.Nat
@@ -70,7 +70,7 @@ open import Once.LinCore.VCode.Emit.Stop fmt using (module Stopped)
 open import Once.LinCore.VCode.Emit.RegisterSigop fmt using (module RegAns)
 
 module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ))
-             (k : ℕ) (ro : RegOps) (image : AbstractTrace)
+             (k : ℕ) (ro : RegOps) (free : EntryId → Bool) (image : AbstractTrace)
              -- (D656) the instantiation: what the emission inlines and where it reads, the arch computes and reads
              (I : Once.LinCore.VCode.Emit.RegisterResidue.Inst fmt {FS} ro) where
   open FlatMachine {FS} using (FlatState; module FlatState)
@@ -475,7 +475,8 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   -- ★★ (D584) a function's layout facts, from VEmit's layout (the clamped colours)
   ----------------------------------------------------------------------
 
-  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (bufOf; frOf; colOf; usesF; module InFun)
+  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (bufOf; colOf; usesF; module InFun)
+  open Once.LinCore.VCode.Compile.Emit.Emit.Prog fmt ldConst k ro free using (frOf)
   open Once.LinCore.VCode.Compile.Check fmt using (allocV)
 
   -- (public: EmitStepSimI uses them)

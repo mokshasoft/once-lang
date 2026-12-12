@@ -491,6 +491,63 @@ graded-ref rs x ST.Int        k = k
 graded-ref rs x ST.Float      k = k
 graded-ref rs x (ST.var i)    k = k
 
+-- ★ plan 0.111 S4: A DEFINITION'S KEY RESOLVES, at its type (the names distinct: no
+-- later definition stops the lookup at another grade)
+Typed : CanonicalName → Type → CompiledSrc → Set
+Typed f T c = (csName c ≡ f) × (csType c ≡ T)
+
+private
+  weak-found : ∀ {X Y : Set} {f : X → Y} {r : Maybe X} → r ≢ nothing → Data.Maybe.map f r ≢ nothing
+  weak-found {r = just _}  h ()
+  weak-found {r = nothing} h e = h refl
+
+  none-typed : ∀ {nm : CanonicalName} {f T} {cs : List CompiledSrc} → All.All (λ c′ → nm ≢ csName c′) cs → nm ≡ f → Any (Typed f T) cs → ⊥
+  none-typed (ne All.∷ _)  n (here (n′ , _)) = ne (trans n (sym n′))
+  none-typed (_ All.∷ nes) n (there a)       = none-typed nes n a
+
+found : ∀ (cs : List CompiledSrc) → NamesOK cs → ∀ {f T} → Any (Typed f T) cs
+      → ET.Found (ET.ETProg.rs (ET.exprTable cs)) f ⌊ ET.dcDom T ⌋ ⌊ ET.dcCod T ⌋ (ET.dcGr T)
+found (c ∷ cs) _ (here (refl , refl)) =
+  go (csName c ≟ᶜ csName c) (⌊ ET.dcDom (csType c) ⌋ ≟IRTy ⌊ ET.dcDom (csType c) ⌋) (⌊ ET.dcCod (csType c) ⌋ ≟IRTy ⌊ ET.dcCod (csType c) ⌋)
+     (ET.dcGr (csType c) ET.≟Gr ET.dcGr (csType c))
+  where
+    go : ∀ dn dd dc dg → ET.extendR-at (ET.ETProg.rs (ET.exprTable cs)) c (csName c) ⌊ ET.dcDom (csType c) ⌋ ⌊ ET.dcCod (csType c) ⌋ (ET.dcGr (csType c)) dn dd dc dg ≢ nothing
+    go (yes _) (yes _) (yes _) (yes _) ()
+    go (yes _) (yes _) (yes _) (no n)  _ = n refl
+    go (yes _) (yes _) (no n)  _       _ = n refl
+    go (yes _) (no n)  _       _       _ = n refl
+    go (no n)  _       _       _       _ = n refl
+found (c ∷ cs) (ne AP.∷ nd) {f} {T} (there a) =
+  go (csName c ≟ᶜ f) (⌊ ET.dcDom (csType c) ⌋ ≟IRTy ⌊ ET.dcDom T ⌋) (⌊ ET.dcCod (csType c) ⌋ ≟IRTy ⌊ ET.dcCod T ⌋) (ET.dcGr (csType c) ET.≟Gr ET.dcGr T)
+  where
+    go : ∀ dn dd dc dg → ET.extendR-at (ET.ETProg.rs (ET.exprTable cs)) c f ⌊ ET.dcDom T ⌋ ⌊ ET.dcCod T ⌋ (ET.dcGr T) dn dd dc dg ≢ nothing
+    go (yes n) _ _ _ _ = none-typed ne n a
+    go (no _)  _ _ _   = weak-found (found cs nd a)
+
+private
+  found-at : ∀ {L : Cx} (rs : Rs L) (x : String) (A : Type) → ET.Found rs (bare x) ⌊ ET.dcDom A ⌋ ⌊ ET.dcCod A ⌋ (ET.dcGr A) → ET.FoundRef rs x A
+  found-at rs x (A ⇒[ G.mk-kind G.Zero π ] B) k = k
+  found-at rs x (A ⇒[ G.mk-kind G.One π ] B)  k = k
+  found-at rs x (A ⇒[ G.mk-kind G.Many π ] B) k = k
+  found-at rs x ST.Unit       k = k
+  found-at rs x ST.Void       k = k
+  found-at rs x (X ST.* Y)    k = k
+  found-at rs x (X ST.+ Y)    k = k
+  found-at rs x (ST.μ F)      k = k
+  found-at rs x (ST.ν F f)    k = k
+  found-at rs x ST.Int        k = k
+  found-at rs x ST.Float      k = k
+  found-at rs x (ST.var ())   k
+
+  found-ref : ∀ (cs : List CompiledSrc) → NamesOK cs → ∀ {m} (x : String) (A : Ty m) → TypeIn cs x A → ET.FoundRef (ET.ETProg.rs (ET.exprTable cs)) x A
+  found-ref cs nd {zero}  x A t = found-at (ET.ETProg.rs (ET.exprTable cs)) x A (found cs nd t)
+  found-ref cs nd {suc m} x A ()
+
+main-found : ∀ {L : Cx} (rs : Rs L) {T : Type} (pm : T <: EffUU) → ET.Found rs (bare "main") ⌊ ET.dcDom T ⌋ ⌊ ET.dcCod T ⌋ (ET.dcGr T) → ET.MainFound rs pm
+main-found rs (sub-arr sub-unit sub-unit g) k = k
+main-found rs (sub-arr sub-unit sub-void g) k = k
+main-found rs sub-void                      k = k
+
 main-graded : ∀ {L : Cx} (rs : Rs L) {T : Type} (pm : T <: EffUU) → (∀ {D C} → ET.Graded rs (bare "main") D C (ET.dcGr T)) → ET.MainGraded rs pm
 main-graded rs (sub-arr a sub-unit g) k = k
 main-graded rs (sub-arr a sub-void g) k = k
@@ -508,7 +565,7 @@ module Prog (σ : ISig) where
               (λ {A} {x} t → graded-ref (ET.ETProg.rs (ET.exprTable cs)) x A (graded cs nd (type-grade cs t)))
               (λ {A} {x} t → graded-ref (ET.ETProg.rs (ET.exprTable cs)) x A (graded cs nd (type-grade cs t)))
               (Src.expr (csSrc c)) r) ,
-    (Refs-map (λ d → d) (λ _ → tt) (λ _ → tt) (Src.expr (csSrc c)) r , proj₂ rest)
+    (Refs-map (λ d → d) (λ {A} {x} t → found-ref cs nd x A t) (λ {A} {x} t → found-ref cs nd x A t) (Src.expr (csSrc c)) r , proj₂ rest)
     where rest = bodies-graded cs nd b
 
 ------------------------------------------------------------------------
@@ -522,7 +579,7 @@ record MainOf (srcs : List CompiledSrc) (ir : IR ⌊ ST.Unit {0} ⌋ ⌊ ST.Unit
     mty : Type
     mpm : mty <: EffUU
     mir : ir ≡ mainEntry mpm
-    min : Any (Named (bare "main") (ET.dcGr mty)) srcs
+    min : Any (Typed (bare "main") mty) srcs
 
 find-main    : ∀ (srcs : List CompiledSrc) {ir} → findMain (Data.List.map toCF srcs) ≡ just ir → MainOf srcs ir
 find-main-at : ∀ (c : CompiledSrc) (cs : List CompiledSrc) {ir} dn dt
@@ -585,13 +642,14 @@ record ExprProgram (m : P.Resolved) (ir : IR ⌊ ST.Unit {0} ⌋ ⌊ ST.Unit {0}
     mpm    : mty <: EffUU
     mir    : ir ≡ mainEntry mpm
     mg     : ET.MainGraded (ET.ETProg.rs (ET.exprTable (ET.srcOrder srcs []))) mpm
+    mf     : ET.MainFound (ET.ETProg.rs (ET.exprTable (ET.srcOrder srcs []))) mpm
     -- the sources' main is it (`CompileSrc.mainOf`: what `Emit` writes the image of)
     main-eq : mainOf srcs ≡ just (mty , mpm)
     -- the walk's facts the bridge's are derived from (`Prog.bodies-graded`, `graded`):
     -- what a source pass carries over (`LinCore.Inline.Bridged`, D753)
     names  : NamesOK (ET.srcOrder srcs [])
     bod    : Walk.Bodies (moduleSig m) (ET.srcOrder srcs [])
-    mmin   : Any (Named (bare "main") (ET.dcGr mty)) (ET.srcOrder srcs [])
+    mmin   : Any (Typed (bare "main") mty) (ET.srcOrder srcs [])
 
 -- the program's facts are used by their types: sealed, so their walk never
 -- unfolds where they are used
@@ -619,7 +677,8 @@ expr-program′ m ir mi nd = record
   ; mpm    = MainOf.mpm mo
   ; mir    = MainOf.mir mo
   ; mg     = main-graded (ET.ETProg.rs (ET.exprTable tl)) (MainOf.mpm mo)
-                         (graded tl names (any-srcOrder srcs [] (inj₁ (MainOf.min mo))))
+                         (graded tl names (AnyL.map (λ p → proj₁ p , cong ET.dcGr (proj₂ p)) (any-srcOrder srcs [] (inj₁ (MainOf.min mo)))))
+  ; mf     = main-found (ET.ETProg.rs (ET.exprTable tl)) (MainOf.mpm mo) (found tl names (any-srcOrder srcs [] (inj₁ (MainOf.min mo))))
   ; main-eq = main-of srcs fm
   ; names  = names
   ; bod    = bodies
@@ -656,6 +715,6 @@ bridged : ∀ (m : P.Resolved) (ir : IR ⌊ ST.Unit {0} ⌋ ⌊ ST.Unit {0} ⌋)
         → moduleToIR m ≡ just ir → NamesDistinct (moduleTable m) → moduleTable m ≡ tbl
         → ET.Bridged (moduleSig m) tbl ir
 bridged m ir mi nd te = record
-  { tl = ET.srcOrder EPm.srcs [] ; gb = EPm.gb ; sd = EPm.sd ; mty = EPm.mty ; mpm = EPm.mpm ; mg = EPm.mg
+  { tl = ET.srcOrder EPm.srcs [] ; gb = EPm.gb ; sd = EPm.sd ; mty = EPm.mty ; mpm = EPm.mpm ; mg = EPm.mg ; mf = EPm.mf
   ; tbl-eq = trans (sym EPm.tbl-eq) te ; mir = EPm.mir }
   where module EPm = ExprProgram (expr-program m ir mi nd)

@@ -54,6 +54,7 @@ open import Once.LinCore.Lower fmt bw using (module Program′)
 open import Once.LinCore.PointAt fmt ans bw using (module Ctl)
 open import Once.LinCore.Global fmt ans bw using (module Relate)
 open import Once.LinCore.WordStep fmt ans bw using (module StepR)
+open import Once.LinCore.OpStep fmt ans bw using (SlotApart)
 open import Once.LinCore.StepCov fmt ans bw using (step-covered)
 open import Once.LinCore.Machine.OpStep fmt ans bw using (module Agree; evsOf; ioEvent)
 open import Once.LinCore.Start fmt ans bw using (module StartR)
@@ -98,8 +99,9 @@ module RunW {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   module _ (ld : ∀ {b} (v : Lit b) (fs : FlatState)
                  → FlatMachine.flat-exec-instr {FS} (ldConst v) image fs
-                   ≡ record fs { floc = record (floc fs) { regs = writeReg (LocState.regs (floc fs)) Output (wordOf (lit v)) } ; fpc = Data.Nat.suc (fpc fs) }) where
-    open Theorem ld using (word-step; word-stepC; Lands; HaltC)
+                   ≡ record fs { floc = record (floc fs) { regs = writeReg (LocState.regs (floc fs)) Output (wordOf (lit v)) } ; fpc = Data.Nat.suc (fpc fs) })
+           (ap : SlotApart {FS} image) where
+    open Theorem ld ap using (word-step; word-stepC; Lands; HaltC)
 
     -- a landing seen from earlier: the halting op's running state, after more steps
     shift : ∀ {T sh U′} {c : Codeᴵ sh U′} {r : Ret U′ T} {m n fs fs₁ fs′ M}
