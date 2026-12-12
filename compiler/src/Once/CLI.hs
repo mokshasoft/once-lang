@@ -13,6 +13,7 @@ module Once.CLI
   , BuildOptions (..)
   , StageOptions (..)
   , CheckOptions (..)
+  , StatsOptions (..)
   , FmtOptions (..)
   , FmtMode (..)
   , OutputMode (..)
@@ -56,7 +57,7 @@ data Command
   | Elaborate StageOptions
   | Optimize StageOptions
   | Fmt FmtOptions
-  | Stats StageOptions
+  | Stats StatsOptions
   deriving (Eq, Show)
 
 -- | `once fmt` (plan 0.124): rewrite files in place, check them, or print one.
@@ -155,6 +156,14 @@ data BuildOptions = BuildOptions
   } deriving (Eq, Show)
 
 -- | Options for the check command
+-- | `stats [--target ARCH] [-o FILE] FILE`: the static costs of the image the default build emits at the
+-- target (default: the host's, as `build`; plan 0.159 T5: the register lowering's image is per arch).
+data StatsOptions = StatsOptions
+  { statsInput  :: FilePath
+  , statsOutput :: Maybe FilePath
+  , statsTarget :: Maybe Target
+  } deriving (Eq, Show)
+
 data CheckOptions = CheckOptions
   { checkInput  :: FilePath
   , checkOutput :: Maybe FilePath
@@ -280,10 +289,14 @@ runFmt opts = do
 -- Stats Command
 ------------------------------------------------------------------------
 
--- | The static costs of the program image the build emits (optimized), one
+-- | The static costs of the program image the build emits at the target (optimized), one
 -- `key value` line each (`Once.Measure`; MERGE.md §1, `tests/codegen-measure.sh`).
-runStats :: StageOptions -> IO ()
-runStats opts = runInspection (stageInput opts) (stageOutput opts) (Measure.statsFromModule True)
+runStats :: StatsOptions -> IO ()
+runStats opts = case statsTarget opts >>= bridgeArch of
+  Nothing   -> do
+    hPutStrLn stderr "stats: no target (pass --target x86_64|x86_32|riscv64)"
+    exitFailure
+  Just arch -> runInspection (statsInput opts) (statsOutput opts) (Measure.statsFromModule True arch)
 
 ------------------------------------------------------------------------
 -- Build Command
@@ -362,12 +375,10 @@ assemblyOf opts arch mod_ = do
   when (buildSlot opts) $
     hPutStrLn stderr ("warning: --slot: the slot lowering is outside the verification (D775); "
                       ++ "the verified file is the default build.")
-  when (buildUnchecked opts && buildSlot opts) $
+  when (buildUnchecked opts) $
     hPutStrLn stderr ("warning: --unchecked: the program has no room checks. Running out of memory (stack or "
                       ++ "cells) is not detected, so the verification does not cover this build: a run that "
                       ++ "runs out writes past its region.")
-  when (buildUnchecked opts && not (buildSlot opts)) $
-    hPutStrLn stderr "warning: --unchecked has no effect on the default build yet (plan 0.159 T5); with --slot it drops the room checks."
   pure (Bridge.assemblyFromModule (buildOptimize opts) (buildAlloc opts) (buildInlineAlloc opts) (buildUnchecked opts) (buildSlot opts) (buildInlineAll opts) arch mod_)
 
 runVerifiedBuild :: BuildOptions -> FilePath -> Bridge.Arch -> T.Text -> Bridge.Resolved

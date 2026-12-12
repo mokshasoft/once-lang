@@ -10,9 +10,11 @@
 # Columns of costs.tsv, one row per corpus program (compiler/test, examples, tests),
 # named by its path (`compiler_test_float-arg`):
 #   ir          IR tokens after `once optimize`
-#   instrs heap-sites heap-cells frames frame-max frame-sum
-#               static costs of the program image (`once stats`, `Once.Measure`): the
-#               same on every arch; a site counts once however often it runs
+#   instrs-<arch> heap-sites-<arch> heap-cells-<arch> frames-<arch> frame-max-<arch> frame-sum-<arch>
+#               static costs of the program image at the arch (`once stats --target`,
+#               `Once.Measure`: the register lowering's image, per arch since plan 0.159 T5; a
+#               compiler without `--target` on `stats` counts one arch-neutral image, repeated);
+#               a site counts once however often it runs
 #   text-<arch> .text bytes of the linked binary, x86_64 / x86_32 / riscv64
 # A program that does not build on an arch has `NA` there. Run-time counts are
 # plan 0.130. Flags: MEASURE_FLAGS (default none); ONCE defaults to
@@ -24,6 +26,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 STRATA="$ROOT/Strata"
 FLAGS="${MEASURE_FLAGS:-}"
 ARCHES=(x86_64 x86_32 riscv64)
+STATS="instrs heap-sites heap-cells frames frame-max frame-sum"
 RV="riscv64-unknown-linux-gnu"
 
 die() { echo "codegen-measure: $*" >&2; exit 2; }
@@ -85,18 +88,21 @@ measure() {
   [ -x "$once" ] || die "no once binary (cd compiler && cabal build exe:once)"
   mkdir -p "$out/bin"
   local tsv="$out/costs.tsv"
-  printf 'program\tir\tinstrs\theap-sites\theap-cells\tframes\tframe-max\tframe-sum' > "$tsv"
+  printf 'program\tir' > "$tsv"
+  for a in "${ARCHES[@]}"; do for k in $STATS; do printf '\t%s-%s' "$k" "$a" >> "$tsv"; done; done
   for a in "${ARCHES[@]}"; do printf '\ttext-%s' "$a" >> "$tsv"; done
   printf '\n' >> "$tsv"
   while read -r f; do
     local n; n=$(key "$f")
     local ir; ir=$( (cd "$ROOT" && "$once" optimize "$f") 2>/dev/null | grep '^  = ' \
                     | grep -oE "[A-Za-z_][A-Za-z0-9_.'-]*|<|\[|-?[0-9]+" | wc -l)
-    local st; st=$( (cd "$ROOT" && "$once" stats "$f") 2>/dev/null )
     local row="$n	$ir"
-    for k in instrs heap-sites heap-cells frames frame-max frame-sum; do
-      local v; v=$(printf '%s\n' "$st" | awk -v k="$k" '$1==k{print $2}')
-      row="$row	${v:-NA}"
+    for a in "${ARCHES[@]}"; do
+      local st; st=$( (cd "$ROOT" && { "$once" stats --target "$a" "$f" 2>/dev/null || "$once" stats "$f" 2>/dev/null; }) )
+      for k in $STATS; do
+        local v; v=$(printf '%s\n' "$st" | awk -v k="$k" '$1==k{print $2}')
+        row="$row	${v:-NA}"
+      done
     done
     for a in "${ARCHES[@]}"; do
       local bin="$out/bin/$n.$a"

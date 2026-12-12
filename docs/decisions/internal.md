@@ -71,6 +71,8 @@ decision-log entry updates the rule it changes here, in the same commit.
   them in `Gp 0…`, a return whose results fit returns them there, each by its own count; the moves are the checked
   parallel move, the caller's buffer the fallback. The buffer's address is passed only when the arguments or the
   results do not fit, and a function keeps it only when its largest return does not fit. (D779 ← D778, D777)
+- **`--unchecked`** drops the room checks from the default build's file: outside the proof, for comparison and
+  trusted inputs; the CLI warns. (D780 ← D489)
 - **Named definitions compile to direct calls** (`once_f(a)`); a closure is
   built only where a function is used as data. (D064)
 - **Closure convention**: a closure is `[env, code-addr]`; a call loads it into

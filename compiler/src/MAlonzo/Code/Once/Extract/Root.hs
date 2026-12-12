@@ -72,6 +72,7 @@ data T_Runs_6
                       MAlonzo.Code.Once.Parser.Module.Core.T_Resolved_8 ->
                       MAlonzo.Code.Data.Sum.Base.T__'8846'__30)
                      (Bool ->
+                      MAlonzo.Code.Once.Target.Arch.T_Arch_6 ->
                       MAlonzo.Code.Once.Parser.Module.Core.T_Resolved_8 ->
                       MAlonzo.Code.Data.Sum.Base.T__'8846'__30)
                      (MAlonzo.Code.Agda.Builtin.String.T_String_6 ->
@@ -211,6 +212,7 @@ d_dump'45'ir_58 v0
 d_stats_60 ::
   T_Runs_6 ->
   Bool ->
+  MAlonzo.Code.Once.Target.Arch.T_Arch_6 ->
   MAlonzo.Code.Once.Parser.Module.Core.T_Resolved_8 ->
   MAlonzo.Code.Data.Sum.Base.T__'8846'__30
 d_stats_60 v0
@@ -265,11 +267,11 @@ d_runs_70
       (coe MAlonzo.Code.Once.Compile.d_moduleToIR_1282)
       (coe MAlonzo.Code.Once.Parser.Module.Resolve.d_resolveImports_884)
       (coe MAlonzo.Code.Once.Warnings.d_warningsFor_410)
-      (coe MAlonzo.Code.Once.LinCore.Compile.Driver.d_assemblyFlags_688)
+      (coe MAlonzo.Code.Once.LinCore.Compile.Driver.d_assemblyFlags_842)
       (coe MAlonzo.Code.Once.Inspect.d_signatures_40)
       (coe MAlonzo.Code.Once.Inspect.d_check_48)
       (coe MAlonzo.Code.Once.Inspect.d_dumpIR_68)
-      (\ v0 v1 -> coe MAlonzo.Code.Once.Measure.du_statsOf_112 v1)
+      (\ v0 v1 v2 -> coe MAlonzo.Code.Once.Measure.du_statsOf_124 v1 v2)
       (coe MAlonzo.Code.Once.Format.d_formatSource_14)
-      (coe MAlonzo.Code.Once.LinCore.Compile.Driver.d_dumpCore'7515'_608)
+      (coe MAlonzo.Code.Once.LinCore.Compile.Driver.d_dumpCore'7515'_762)
       (coe MAlonzo.Code.Once.LinCore.Compile.Driver.d_report'7515'_494)

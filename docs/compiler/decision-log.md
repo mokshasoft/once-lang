@@ -30376,3 +30376,42 @@ with a digit, so no emitted symbol changes.
   exit 0, the three roots exit 0 (55–57 s each); MAlonzo regenerated; exit tests ×3 as the base (x86_32 222/222;
   x86_64 and riscv64 220/222, fold-long-nat ×2 inherited).
 - **Not changed:** the Spec.
+
+### D780 — `--unchecked` on the default build: the register lowering's file without room checks (2026-12-12; plan 0.159 T5)
+
+- **What:** `--unchecked` (D489) had no effect on the default build since D775 (the CLI said so); the slot path was the
+  only one it reached. Now it drops the room checks from the `--vcode` file too: `ImageAndFile.fileAtᵛᵘ` is
+  `fileAtᵛ` without `room-checks` (the same cells, `--alloc`/`--inline-alloc`, outliner and table), reached by
+  `Driver.assemblyFlags false true` through its own chain (`fileOfᵛᵘ` … `assemblyᵛᵘ`), so the proved `fileAtᵛ` and
+  every statement over it are untouched.
+- **Why:** plan 0.159 T5 lists it among the slot features to migrate before the slot path is deleted: the flag exists
+  for comparison with master and for trusted inputs (D489), and after the deletion the default build is the only one
+  left. OUTSIDE the proof as before: no theorem is about this file, running out of memory is not detected, and the
+  CLI warns on every such build.
+- **Emitted code** (approval at the master merge): only the `--unchecked` settings of the default build change (the
+  codegen freeze's 8 `vcode × u` settings per target, which until now repeated the checked hashes). Every checked
+  setting is unchanged: the default chain is not edited.
+- **Checks:** `Driver` and `Extract.Root` exit 0, MAlonzo regenerated, cabal build. The asm diff (`codegen-freeze.sh --build`,
+  every `--vcode` setting, the D779 compiler against this one): 9024 builds, none differs outside the `.u` settings; 4296 of
+  the 4512 `.u` builds differ (the other 216 had no room check), `.text` over them 7 527 052 → 6 264 188 bytes (−16.8%), no
+  `.u` build larger than its checked one. The `--unchecked` x86_64 exit suite 110/111: `fold-long-nat` segfaults (139, no
+  room check) where the checked build stops with 134, as expected.
+- **Not changed:** the Spec, the proofs.
+
+### D781 — `once stats` counts the default build's image, per arch (2026-12-12; plan 0.159 T5)
+
+- **What:** `once stats` counted the slot image (`imageAt`, at x86-64's numerics as an arch-neutral reference), which
+  the default build no longer emits since D775. It now counts `Driver.settingImage` at the default setting (`--vcode`
+  without `--inline`, the slab allocator) at an arch: `stats [--target ARCH]`, default the host's, as `check`. The image
+  depends on the arch (its allocatable registers and register SigOps), so frames and instructions are per arch.
+  The depth table's diagnostics run over the same image, its "(built)" line over its expansion (`expandV`, pool);
+  the copy, closure-site and linearity lines are about the source program and unchanged.
+- **The harness:** `tests/codegen-measure.sh` writes the stats columns per arch (`frames-x86_64` …). On a compiler
+  whose `stats` takes no `--target` (master's), it falls back to the one image, repeated per arch, so `measure` still
+  runs on both sides of a merge.
+- **Why:** plan 0.159 T5 lists `once stats` over the `--vcode` image among the slot features to migrate: plan 0.164's
+  measurement and MERGE.md §1's static memory figures read it, and they must describe the code the compiler emits.
+- **Checks:** `Measure` and `Extract.Root` exit 0, MAlonzo regenerated, cabal build; `once stats --target` on each arch
+  (copy-long-list's frame-max: x86_64 10, x86_32 11, riscv64 9; the depth table certified); `tests/codegen-measure.sh`
+  reads the per-arch columns.
+- **Not changed:** the Spec, the proofs, the emitted code (`stats` is a tool beside the compiler).

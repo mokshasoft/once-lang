@@ -26,9 +26,9 @@
 # so 8 slot + 16 vcode = 24 settings per target, 72 per program. `--target` is the
 # second column. `--no-optimize`, `--lib`/`--exe`, `--dump-core`, `--report` (T3b, D768), `--require-linear`
 # change no emitted byte (T5 inventory; `--no-optimize` re-checked 2026-12-10: 0 of 344
-# x86_64 builds differ, slot and vcode) and are not enumerated. Today `--unchecked` does
-# nothing under `--vcode` (T5 decides), so those 8 vcode settings repeat the others' hashes:
-# the gate shows it the day that changes.
+# x86_64 builds differ, slot and vcode) and are not enumerated. `--unchecked` under `--vcode`
+# drops the room checks (D780; until then it did nothing there and its 8 settings repeated the
+# checked hashes).
 #
 # The corpus (plan 0.164 §2): compiler/test/*.once, tests/*.once, examples/**.once (the
 # seL4 programs as the images examples/seL4/flake.nix builds, `--host SeL4`), bench/
