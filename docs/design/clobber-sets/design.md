@@ -102,10 +102,12 @@ rows, 23–27% on the trees; register moves 11–19%), taken with an exact ptrac
 clamped on this machine). After each step: the same count, VCodeCorrect ×3, the corpus freeze with every changed
 `.s` measured (plan 0.164), exit tests ×3; the decision entry records the totals.
 
-## 8. Open for the user
+## 8. Settled (the user, 2026-12-12, by GOAL.md)
 
-- Whether the `k-alloc`/`k-free` routines may use a scratch `Gp` (today they save the argument register through
-  their memory record because they have none): with clobber sets they can, at the cost of that register being
-  unavailable across allocations. Recommended: yes, one scratch from the caller-saved class.
-- The order of §5's two halves against plan 0.159's T4c rows (`list-map`, `ana`): §5 first is recommended, since
-  every row pays it.
+GOAL.md "A functional interface, assembly performance": "A value lives in a register while the target has one free,
+and in memory only when it does not; it is moved only when it must be, at a call or where control flow joins."
+
+- The `k-alloc`/`k-free` routines use a scratch `Gp` from the caller-saved class instead of saving the argument
+  register through their memory record (a value in memory while a register is free is what GOAL.md rules out).
+- §5 (arguments and results in registers, callee-saved Once calls) comes before plan 0.159's next T4c rows
+  (`list-map`, `ana`): every row pays it.
