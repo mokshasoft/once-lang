@@ -780,7 +780,7 @@ record BlockSteps : Set₁ where
 -- fact as `frame-range`, and the rest follows here — no premise. (D765
 -- continued: a SLOT address, `slot-range`, also reads the outermost frame's
 -- end, a run invariant of the flat machine, `OuterFrame`.) (The word `out-nz`
--- reads is a VALUE, not an address: `…ResourceBounds.RegRange`.)
+-- reads is a VALUE, not an address: the flat machine's gate `SMCore.nz-gate`, D773.)
 ------------------------------------------------------------------------
 open import Data.Nat.Properties using (≤-<-trans; +-comm; +-assoc; <-trans; +-monoʳ-<; *-monoˡ-<)
 open import Relation.Binary.PropositionalEquality using (trans; subst; cong₂)
