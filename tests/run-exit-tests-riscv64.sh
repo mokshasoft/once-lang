@@ -67,7 +67,7 @@ for f in "$TESTDIR"/*.once; do
       echo "FAIL $name$tag: expected exit $exp, got $got (qemu-riscv64)"
       fail=$((fail+1)); failed+=("$name$tag")
     fi
-    # plan 0.159 T3b (D768): on `--vcode` runs, the test's `-- report:` lines (tests/check-report.sh)
+    # plan 0.159 T3b (D768): on every run but `--slot` (D775), the test's `-- report:` lines (tests/check-report.sh)
     "$ROOT/tests/check-report.sh" "$ONCE" riscv64 "$STRATA" "$f" "$params $opt" "$BUILD/$name$tag-r" "${Iargs[@]}" \
       || { fail=$((fail+1)); failed+=("$name$tag(report)"); }
   done

@@ -64,6 +64,9 @@ decision-log entry updates the rule it changes here, in the same commit.
 
 ## 3. Code generation
 
+- **The build is the register lowering (`--vcode`)**, the one path the apex covers: the driver's checked settings
+  are `--vcode`'s, and the slot lowering is built only by `--slot`, outside the proof, until plan 0.159 T5
+  deletes it. (D775 ← D770, D524)
 - **Named definitions compile to direct calls** (`once_f(a)`); a closure is
   built only where a function is used as data. (D064)
 - **Closure convention**: a closure is `[env, code-addr]`; a call loads it into

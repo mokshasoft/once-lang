@@ -30230,3 +30230,33 @@ with a digit, so no emitted symbol changes.
   D458 does for the other run facts. The compiled compare answers 0 or 1 (`bit-word`), so `--vcode`'s run never faults
   there. No codegen change, no Spec change, no change to a CPU model. The old refutation (`RegRangeRefuted` ×3) went
   with the premise.
+
+### D775 — The slot lowering unwired from the apex; `--vcode` the default build (the user, 2026-12-12; plan 0.159 T5, the switch brought forward)
+
+- **Decision (the user, 2026-12-12):** "we have to remove the old slot path again. Maybe not the code but at least the
+  wiring from apex. There is no point in building those modules or editing them." The slot lowering's code stays until
+  T5 deletes it; nothing on the apex reaches it.
+- **Why the default switches with it.** A claim the apex no longer covers cannot stay the default build. The driver's
+  checked settings are the `--vcode` ones (`Driver.Path` has only `vcode`); the slot file is built only by `--slot`,
+  OUTSIDE the proof as `--unchecked` is (D489: `assemblyFlags` sends it to `assemblyCore`, with `--unchecked` to
+  `assemblyCoreᵘ`), and the CLI says so at every such build. `--vcode` is still accepted (a no-op) so scripts run.
+- **T5's condition for the switch holds** (plan 0.159 T5 step 3: `--vcode` passes the corpus on all three arches and is no
+  worse than the slot path anywhere): exit tests, every program the slot path passes passes on `--vcode` too (the
+  combined 0.111 + T3b sweep: x86_64 slot 97 / vcode 99, x86_32 97 / 100, riscv64 97 / 99); `.text` per program never
+  larger (totals x86_64 1215001 → 647377 bytes, x86_32 822391 → 387909, riscv64 1513304 → 895744; no program worse:
+  `codegen-measure.sh compare`, 0.111's compiler, default against `--vcode`).
+- **What changed.** `Driver`: `Path` loses `slot`; `coreFileAt`, `settingOrder`, `settingImage`, `settingCellCopies` lose
+  their slot clauses; `assemblyFlags`'s first flag is `--slot`. `Implementation.Cases` has only `vcode-cases`.
+  `SettingImage.file-at` loses its slot case. `Certified`: `once-bounded-stack-slot` and `StackApex` gone from the apex,
+  `Owed` loses `no-leak-slot`/`no-copy-slot`, `from-cases` one clause. The correctness theorem was already about the
+  `--vcode` file (D770); the image-level `NoCopyImage` stays (the shared image both lowerings start from). CLI:
+  `buildSlot`, `--slot`, the usage text, the `--report`/`--unchecked` messages.
+- **Effect on the proof's size.** The apex's import cone goes from 1300 to 1220 modules (20.2 → 18.5 MB of source): the
+  80 modules only the slot path's bounded stack reached (`StackApex`, `Chosen`, `ApexSlot`, `FlatTop`, `End`, `WordStep`,
+  `GlobalOp`, …), about 29 minutes of a cold per-module check. Slot-specific modules still reached through shared ones
+  (`Lower`, `Moves`, `Jumps`, `ImageSyms` via `Machine.OpStep`) leave with T5's helper moves and the AST-dump trim.
+- **Not changed:** the Spec; any proof's statement besides the claims' quantification over settings.
+- **Checks:** certified-per-module exit 0 (the cone at 4500M; the `Once.Certified` root alone at 5500M, 63 s), MAlonzo
+  regenerated (`Extract.Root`, `Driver`), cabal build, once-test 1033/1034 (mul-wrap.once inherited), exit tests ×3 at
+  the new default (`--vcode`): all pass but `fold-long-nat`/`-noopt` on x86_64 and riscv64 (inherited, the stack meets
+  the cells, exit 134 as the Host's contract allows).

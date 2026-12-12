@@ -37,8 +37,8 @@ open import Once.Compile.Source using (CompiledSrc)
 open import Once.CompileSrc using (srcModule; mainOf)
 open import Once.CCC.Codegen.ImageExterns using (image-externs)
 open import Once.LinCore.Compile.Driver
-  using (Setting; module Setting; setting; slot; vcode; coreFileAt; settingImage; settingOrder; toFileOf
-        ; coreAfter; coreAt; srcsAt; mainAt; coreAfterᵛ; coreAtᵛ; srcsAtᵛ; mainAtᵛ)
+  using (Setting; module Setting; setting; vcode; coreFileAt; settingImage; settingOrder; toFileOf
+        ; coreAfterᵛ; coreAtᵛ; srcsAtᵛ; mainAtᵛ)
 open import Once.LinCore.Inline.Defs using (inlineDefs)
 import Once.LinCore.Compile.ImageAndFile
 
@@ -62,10 +62,9 @@ FileAtSetting =
   → checkModule Heap doOpt arch m ≡ inj₂ c → moduleToIR m ≡ just ir → srcModule Heap false m ≡ inj₂ srcs → mainOf srcs ≡ just (T , pm)
   → coreFileAt s doOpt arch m ≡ inj₂ (FileFrom s arch srcs pm)
 
--- ★ proved, a case per path (and per allocator mode on `--vcode`, whose expansion is spelled apart)
+-- ★ proved, a case per path (and per allocator mode on `--vcode`, whose expansion is spelled apart;
+-- D775: the slot lowering is no checked path)
 file-at : FileAtSetting
-file-at (setting slot a inl) doOpt arch m c ir srcs pm ec mi es em =
-  via (coreAfter arch a inl m) ec (via (coreAt arch a inl m) mi (via (srcsAt arch a inl) es (via (mainAt arch a inl srcs) em refl)))
 file-at (setting (vcode all) a true) doOpt arch m c ir srcs pm ec mi es em =
   via (coreAfterᵛ arch a true all m) ec (via (coreAtᵛ arch a true all m) mi
     (via (srcsAtᵛ arch a true all) es (via (mainAtᵛ arch a true (inlineDefs all srcs)) em refl)))
