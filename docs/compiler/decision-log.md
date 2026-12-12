@@ -30433,3 +30433,23 @@ with a digit, so no emitted symbol changes.
 - **Declared** by exact name (prefixes only for whole printer modules), so a later definition beside them is a gap
   until a decision says otherwise. The census against the dump: 75 gaps, 0 undeclared. The trust base in the same
   comparison: 49 → 24 (added: the three `Entry.host` Host contracts, D769, for approval at the master merge).
+
+### D784 — Plan 0.166 D4 measured: callee-saved registers between Once functions come after the register set grows (steps 2–5 first) (2026-12-12)
+
+- **The spike** (emitter and allocator only, worktree `wt-0166-spike6` on D779, not landed). A function saves at entry,
+  in its frame's unused slots `suc B + c`, the registers `[P, w)`: `P` = the words its callers pass in registers either
+  way (`length params ⊔ retsF`, capped at `k`), `w` = the prefix it writes (its colours, its calls' words). It restores
+  them at each return. A name live across a call may take any colour at or above that call's `P` (`Alloc.crossP`,
+  `Check.checkG`), not only `≥ k`.
+- **Measured** (`bench/cata/tools/d784-step6-spike.txt`, x86_64 `--vcode`, exact step count): every row slower, total
+  17 595 → 18 726 instructions per element (+6.4%); the trees worst (tree-map owned 471.6 → 528.5, its slot traffic
+  50 → 92). Exit tests ×3 as the base (x86_32 222/222; x86_64 and riscv64 220/222, `fold-long-nat` ×2 inherited), so the
+  rule is sound in practice; it is the cost that is wrong.
+- **Why.** With today's four allocatable registers (x86-64; two on the others) a callee writes nearly all of them, so it
+  saves at entry the very registers its caller would have spilled around the call, plus those the caller never
+  needed: the traffic moves into the callee and grows. Callee-saved pays only when a callee can work in registers
+  its caller does not keep, the caller-saved class, which the allocatable set does not have yet.
+- **Decision.** Steps 2–5 first: the set grows per arch, caller-saved first (the design's prefix form), so a leaf
+  callee works in `[0, c)` and saves nothing, and a name across a call sits above `c`. Step 6 is then measured again
+  with `P` raised to `c` (a callee saves only the callee-saved registers it writes), against the hand rows. The
+  checker's (name, bound) form the spike used is the form steps 4 and 6 both need (design §3).
